@@ -84,9 +84,9 @@ end
 /-! ## The stores -/
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buf_addr (n : Nat) :
     rspOf m0 + BitVec.ofNat 64 bufOff + BitVec.ofNat 64 n = Fragment.fragBase m0 + BitVec.ofNat 64 (352 + n) := by
   unfold Fragment.fragBase
@@ -169,7 +169,7 @@ end
 /-! ## The conditions -/
 
 section
-variable [Kraken.Labels] (E : Env)
+variable [Host] (E : Env)
 
 theorem eval_rsi (h : 1 ≤ (E.vars 106).toNat) : (rsiS.eval E).toNat = (E.vars 106).toNat - 1 := by
   show (BinOp.apply .sub .W64 (E.vars 106) (BitVec.ofNat 64 1)).toNat = _

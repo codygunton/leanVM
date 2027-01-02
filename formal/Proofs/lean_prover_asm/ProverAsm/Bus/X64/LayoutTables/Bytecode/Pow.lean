@@ -66,7 +66,7 @@ abbrev HB (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : (Nat → BitVec
 
 omit [Host] in
 /-- A cut whose block is the first vector's buffer. -/
-theorem blk1 [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 24)]) (h2 : c.born = [8]) {g : Nat → BitVec 64} :
+theorem blk1 [Host] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 24)]) (h2 : c.born = [8]) {g : Nat → BitVec 64} :
     BlkIn 8 c g [(g 50, 24)] :=
   mk_blkIn (rs0 := rs0) (bl := [(50, 24)]) h1 rfl (fun q hq => by
     have hq : q < 1 := hq
@@ -98,7 +98,7 @@ theorem m1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 b1
       (HB rt σ0 m0 fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0

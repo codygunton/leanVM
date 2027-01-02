@@ -101,7 +101,7 @@ theorem ModeRun.memCall (h0 : On c s0 L m0) (h : ModeRun c s0 L m0 o1 a2 a3 s m)
 
 omit [Host] in
 /-- The `Mem`'s pointer, region `2`'s base. -/
-theorem ptr2_eval [Kraken.Labels] (m : MachineData) (ex : List Region) (ro : List Nat) (ret : BitVec 64) :
+theorem ptr2_eval [Host] (m : MachineData) (ex : List Region) (ro : List Nat) (ret : BitVec 64) :
     (Sym.ptr 2 0).eval (c.env m ex ro ret) = c.ma := by
   have := eval_ptr (c.env_base_fixed m ex ro ret (j := 2) (r := (c.ma, memBytes)) rfl) 0
   simpa using this

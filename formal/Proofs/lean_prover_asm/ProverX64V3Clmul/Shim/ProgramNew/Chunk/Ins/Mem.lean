@@ -42,7 +42,7 @@ theorem usize_win {o v : Nat} (hu : UsizeAt d (off a o) v)
     simp only [off]; rw [Repr.addr_add]; exact h (o + i) (by omega) (by omega)
 
 /-- The word a load reads from a `usize`. -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o : Nat} {b : BitVec 64} {n v : Nat}
+theorem load_usize [Host] {env : Env} {r o : Nat} {b : BitVec 64} {n v : Nat}
     (hb : env.regions[r]? = some (b, n)) (h : UsizeAt env.mem0 (b + BitVec.ofNat 64 o) v) :
     env.load r o 8 = BitVec.ofNat 64 v := by
   have hbase : env.base r = b := Env.base_eq hb
@@ -162,7 +162,7 @@ end
 /-! ## The blocks loop's ghosts across memory -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **`BlkG` in memory that agrees on the stacked buffer and `bytecode.blocks`'**, the function
 holding the extra blocks `ex'` there. -/

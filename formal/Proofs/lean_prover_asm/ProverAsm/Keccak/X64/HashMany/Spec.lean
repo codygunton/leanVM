@@ -76,7 +76,7 @@ def μ (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : 
   else (outLenN m0 / 32 - (g 70).toNat) * W m0 - stage m0 j g
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The cuts' facts, without `NoNew`. -/
 def facts (m0 : MachineData) : Nat → (Nat → BitVec 64) → MachineData → Prop
@@ -437,7 +437,7 @@ theorem hash_many_run {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (M
 
 /-- **`hash_many_from_state_uninit` meets its contract**, given `keccak_f`'s and `memcpy`'s. -/
 theorem hash_many_spec {rt : ProverAsm.Runtime.Runtime} (hp : Placed code k) (hc : HashManyCallees rt S) : HashManySpec rt S :=
-  fun _ hpre => hash_many_run ⟨fun _ _ h => Kraken.Effects.AllAcc.all h,
+  fun _ hpre => hash_many_run ⟨fun _ _ h => Kraken.Effects.AllAcc.step1 h,
     fun m h => hc.1 m h.1, fun m h => hc.2 m ⟨h.1, h.2.1, h.2.2.1⟩⟩ hp hpre
 
 /-- **`hash_many_from_state_uninit`'s contract, `keccak_f` placed**: from `memcpy`'s contract. -/
@@ -451,7 +451,7 @@ each step within `hashManyRd` and `hashManyWr`, a call of `keccak_f` its confine
 (`keccakF_specIn`), a call of `memcpy` one `LeafCallIn` step. -/
 theorem hash_many_specIn (hp : Placed code k) {kf : Nat}
     (hpf : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf) : HashManySpecIn S :=
-  fun _ hb _ hpre => hash_many_run ⟨fun _ _ h => .inl (step1Acc_iff.mp h),
+  fun _ hb _ hpre => hash_many_run ⟨fun _ _ h => .single (.inl (step1Acc_iff.mp h)),
     fun m ⟨h, hRd, hWr⟩ => (Scalar.keccakF_specIn hpf m h).of_imp fun _ _ h' =>
       .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr (step1Acc_iff.mpr h'))),
     memcpy_specR hb⟩ hp hpre

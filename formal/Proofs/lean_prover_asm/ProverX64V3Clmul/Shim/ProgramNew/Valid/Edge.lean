@@ -33,7 +33,7 @@ theorem writes_of_edgeOk2 {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : 
   exact h.1.1.2
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- `valid0`'s facts over ghosts that agree below `80`. -/
 theorem PValid0.congr {g g' : Nat → BitVec 64} {d : MachineData} (h : ∀ j < 80, g' j = g j)

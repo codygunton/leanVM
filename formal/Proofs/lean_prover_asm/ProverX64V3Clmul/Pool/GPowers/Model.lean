@@ -90,7 +90,7 @@ theorem msb_xor_small (y c : BitVec 64) (hc : c.toNat < 2 ^ 63) : (y ^^^ c).msb 
 theorem msb_mulByG (x : BitVec 64) : (mulByG x).msb = (x <<< 1).msb :=
   msb_xor_small _ _ (by split <;> decide)
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem eval_maskS (x : Sym) : (maskS x).eval env = if (x.eval env).msb then 27#64 else 0#64 := by
   simp only [maskS, Sym.eval]

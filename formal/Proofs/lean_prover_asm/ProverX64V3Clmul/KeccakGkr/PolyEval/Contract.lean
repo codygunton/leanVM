@@ -50,7 +50,7 @@ def frameBytes : Nat := 6592
 def gotSyms : List Label := ["malloc", "memset", "memmove", "free"]
 
 /-- **`PolyEval::new`'s precondition**: `out` (RDI), `&s` (RSI), `n_bytes` (RDX). -/
-structure PolyEvalPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
+structure PolyEvalPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + frameBytes + powersFrame) σ m
   df : m.df = false

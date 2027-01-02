@@ -73,7 +73,7 @@ theorem ro_wf {m : MachineData} {rs : List (BitVec 64 × Nat)}
     obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp (show rs[r]? = some (b, n) from hb)
     exact absurd (List.mem_range.mpr hlt) hr
 
-theorem ro_match [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {sz : List Nat}
+theorem ro_match [Host] {m : MachineData} {rs : List (BitVec 64 × Nat)} {sz : List Nat}
     {regs : List (Reg64 × Sym)} {labs : List (Label × Nat)} {bds : List (Sym × Nat)}
     {als : List (Sym × Nat × Int)} {vr : List (RegMm × List Sym)} (hsz : rs.map (·.2) = sz)
     (hr : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (roEnv m rs)) regs)
@@ -93,7 +93,7 @@ theorem ro_match [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)
     vregs := fun r ls h ↦ hv (r, ls) (vlookup_mem h) }
 
 /-- Every lane of a vector register as its atom. -/
-theorem lanes_ok [Kraken.Labels] (env : Env) (r : RegMm) : VecOk env (mkLanes 8 (Sym.vreg r)) (env.zmms r) := by
+theorem lanes_ok [Host] (env : Env) (r : RegMm) : VecOk env (mkLanes 8 (Sym.vreg r)) (env.zmms r) := by
   intro j hj
   have hj8 : j < 8 := by omega
   rw [vlaneAt_mkLanes]
@@ -121,16 +121,16 @@ theorem ro_walk [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)
     exact List.isEmpty_iff.mp this.1
 
 /-- A register's value at a leaf. -/
-theorem regV [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (r : Reg64) (v : Sym)
+theorem regV [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (r : Reg64) (v : Sym)
     (h : S.reg r = some v := by decide +kernel) : reg m r = v.eval env := hm.regs r v h
 
 /-- A leaf's condition has the value that the leaf says. -/
-theorem cond_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} {c : SBool} {v : Bool} (hc : CondsOk env cs)
+theorem cond_of [Host] {env : Env} {cs : List (SBool × Bool)} {c : SBool} {v : Bool} (hc : CondsOk env cs)
     (h : (c, v) ∈ cs) : c.eval env = v :=
   mem_of_allOf (P := fun p : SBool × Bool ↦ p.1.eval env = p.2) (a := (c, v)) hc h
 
 /-- A walk that writes none of the callee-saved registers. -/
-theorem regs_saved [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem regs_saved [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (h : ([Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all fun r ↦ S.reg r == some (.reg r)) = true := by decide +kernel)
     (r : Reg64) (hr : calleeSaved r = true) : m.regs.get64 r = env.regs r :=
   hm.regs r (.reg r) (beq_iff_eq.mp (List.all_eq_true.mp h r (by
@@ -139,11 +139,11 @@ theorem regs_saved [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (h
       | simp)))
 
 /-- A register that a leaf leaves alone. -/
-theorem regK [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (r : Reg64)
+theorem regK [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (r : Reg64)
     (h : S.reg r = some (.reg r) := by decide +kernel) : reg m r = env.regs r := hm.regs r _ h
 
 /-- A vector register's lane, as a leaf has it. -/
-theorem lane_of [Kraken.Labels] {env : Env} {S1 : SState} {m : MachineData} (hm : Match env S1 m)
+theorem lane_of [Host] {env : Env} {S1 : SState} {m : MachineData} (hm : Match env S1 m)
     {r : RegMm} {j : Nat} {v : Sym}
     (hj : j < 8) (h : (vlookup r S1.vregs).map (fun ls ↦ vlaneAt ls j) = some v) :
     lane64 (m.zmms.get512 r) j = v.eval env := by
@@ -173,11 +173,11 @@ section
 variable {b : BitVec 64} {rs : List Reg64} {d : DataMem} {m0 m m' : MachineData}
 
 /-- RSP as a walk's state has it. -/
-theorem Same.rsp0 [Kraken.Labels] (h : Same b rs d m0 m) {n : Nat} {Rs : List (BitVec 64 × Nat)} :
+theorem Same.rsp0 [Host] (h : Same b rs d m0 m) {n : Nat} {Rs : List (BitVec 64 × Nat)} :
     m.regs.get64 .rsp = (Sym.ptr 0 0).eval (roEnv m ((b, n) :: Rs)) :=
   h.rsp.trans (BitVec.add_zero b).symm
 
-theorem Same.step [Kraken.Labels] (h : Same b rs d m0 m) {n : Nat} {Rs : List (BitVec 64 × Nat)} {S : SState}
+theorem Same.step [Host] (h : Same b rs d m0 m) {n : Nat} {Rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (roEnv m ((b, n) :: Rs)) S m') (hd : m'.dmem = m.dmem) (hk : keeps rs S = true := by decide +kernel) :
     Same b rs d m0 m' := by
   simp only [keeps, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hk
@@ -187,7 +187,7 @@ theorem Same.step [Kraken.Labels] (h : Same b rs d m0 m) {n : Nat} {Rs : List (B
 end
 
 /-- A call that takes nothing, writes nothing but its stack and leaves the runtime alone. -/
-theorem Eff.of_scratch [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem Eff.of_scratch [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (h : CallOk rt S σ [] m) (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (scratch m S))
     (hr : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) (hd : m'.df = false) :
     Eff rt S σ σ NoG [] [] m m' := by
@@ -203,7 +203,7 @@ theorem Eff.of_scratch [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym}
+variable [Host] {env : Env} {a b : Sym}
 
 theorem ev_and : (Sym.bin .and .W64 a b).eval env = a.eval env &&& b.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -240,7 +240,7 @@ theorem of_ule (h : (SBool.or (.cmp .ult .W64 a b) (.cmp .eq .W64 a b)).eval env
   · exact Nat.le_of_lt h
   · exact Nat.le_of_eq (congrArg BitVec.toNat h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the environment's memory. -/
 theorem load1 (env : Env) (r off : Nat) : env.load r off 1 =
     BitVec.ofNat 64 ((env.mem0.get? (env.base r + BitVec.ofNat 64 off)).getD 0).toNat := by
@@ -257,7 +257,7 @@ theorem ofNat_self (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The function's return**: the word at RSP. -/
-theorem ret_pc {m0 m : MachineData} {b : BitVec 64} {n o : Nat} {Rs : List (BitVec 64 × Nat)} [Kraken.Labels]
+theorem ret_pc {m0 m : MachineData} {b : BitVec 64} {n o : Nat} {Rs : List (BitVec 64 × Nat)} [Host]
     {st : MachineState} (h : WordAt m.dmem (b + BitVec.ofNat 64 o) 8 (retOf m0).toBitVec.toNat)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 o 8).eval (roEnv m ((b, n) :: Rs)))) : st.pc = retOf m0 := by
   rw [hpc, show (Sym.load 0 o 8).eval (roEnv m ((b, n) :: Rs)) = _ from load_word rfl h, ofNat_self]

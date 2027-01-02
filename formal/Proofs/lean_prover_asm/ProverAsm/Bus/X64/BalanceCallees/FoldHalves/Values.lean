@@ -48,7 +48,7 @@ theorem flatMap_toBytes_getElem (xs : List E) {i : Nat} (hi : i < xs.length) {b 
       omega
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem nib_eval {x : Sym} : (nibS x).eval env = x.eval env >>> 60 := by
   apply BitVec.eq_of_getLsbD_eq

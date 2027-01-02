@@ -38,7 +38,7 @@ abbrev tblAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LCPI308_0").toBit
 abbrev ktblAddr [Kraken.Labels] : BitVec 64 := (Kraken.label! kernelTable.1).toBitVec
 
 /-- The table's word `i` at the entry. -/
-def tblWord [Kraken.Labels] (m0 : MachineData) (i : Nat) : BitVec 64 :=
+def tblWord [Host] (m0 : MachineData) (i : Nat) : BitVec 64 :=
   BitVec.ofInt 64 (Int.ofBytes ((List.range 8).map fun j =>
     (m0.dmem.get? (tblAddr + BitVec.ofNat 64 (8 * i + j))).getD 0))
 
@@ -796,7 +796,7 @@ structure Base [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : 
 
 /-- At `o`: block `b` (ghost 22) of the `nb` (ghost 25), its inputs at ghost 24, R14 ghost 23
 1360 bytes in; the rows of the blocks before it written. -/
-structure Po [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Po [Host] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   blk : (g 22).toNat < cur.length / 64
   nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
@@ -807,7 +807,7 @@ structure Po [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Na
 /-- At `t`: row `i` (ghost 27) of the tail, its output's address (ghost 28), the outputs' end
 (ghost 29), the table's words in YMM0 (ghosts 30 to 33); the rows before it and the vertical
 part's written. -/
-structure Pt [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Pt [Host] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   row : (g 27).toNat ≤ cur.length / 4
   r9 : g 28 = reg m0 .rdx + BitVec.ofNat 64 (24 * (g 27).toNat)
@@ -816,7 +816,7 @@ structure Pt [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Na
   rows : RowsOk cur m0 (fun j => j < (g 27).toNat ∨ j < 16 * (cur.length / 64)) d.dmem
 
 /-- After `memcpy`: as at `o`, and the block's eight groups at local `1984` (`grp`), `F192x8`s. -/
-structure Pmc [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Pmc [Host] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   blk : (g 22).toNat < cur.length / 64
   nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
@@ -826,7 +826,7 @@ structure Pmc [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : N
 
 /-- At `b`: row `i` (ghost 27) of the tail, four times it in RDI (ghost 34), its tuple at ghost 35,
 its output at ghost 28; as at `t`. -/
-structure Pb [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Pb [Host] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   row : (g 27).toNat < cur.length / 4
   r9 : g 28 = reg m0 .rdx + BitVec.ofNat 64 (24 * (g 27).toNat)
@@ -838,7 +838,7 @@ structure Pb [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Na
 
 /-- After the kernel's first call: the products of groups 0 to 3 at local 64, groups 4 to 7 still
 at 2752. -/
-structure Pk1 [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Pk1 [Host] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   blk : (g 22).toNat < cur.length / 64
   nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)
@@ -851,7 +851,7 @@ structure Pk1 [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : N
 
 /-- After the kernel's second call: the products of groups 0 to 3 at local 64, of groups 4 to 7 at
 256. -/
-structure Pk2 [Kraken.Labels] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
+structure Pk2 [Host] (S : Nat) (cur : List E) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends Base S cur m0 g d where
   blk : (g 22).toNat < cur.length / 64
   nbw : g 25 = BitVec.ofNat 64 (cur.length / 64)

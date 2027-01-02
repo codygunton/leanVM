@@ -28,7 +28,7 @@ abbrev L1 (sizes xs : List Nat) (i : Nat) : List Nat := keySort sizes (W xs 0 i)
 
 /-- The facts of both halves' insertions: the small sort's, `p` presorted (ghost 32), `sizes`'
 pointer and length (ghosts 43, 44). -/
-def IBase [Kraken.Labels] (p : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def IBase [Host] (p : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ 1 ≤ p ∧ p ≤ xs.length / 2 ∧ p ≤ 8 ∧ g 32 = BitVec.ofNat 64 p ∧ g 43 = sp ∧
     g 44 = BitVec.ofNat 64 sizes.length
@@ -41,7 +41,7 @@ def Idx1 (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) : Prop :=
 
 /-- The facts at `ia`: `p ≤ i < n / 2`, the scratch's first `i` words sorted, the second half's
 first `p`. -/
-def PIA [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PIA [Host] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx1 m0 i g ∧ p ≤ i ∧ i < xs.length / 2 ∧
     Piece m0 d 0 (keySort sizes (W xs 0 i)) ∧
@@ -49,7 +49,7 @@ def PIA [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e 
 
 /-- The facts at `ib`: `x = xs[i]` (ghost 30) stored at the scratch's word `i`, the word before it
 (31), their sizes' addresses (28, 29). -/
-def PIB [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PIB [Host] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx1 m0 i g ∧ p ≤ i ∧ i < xs.length / 2 ∧
     g 30 = BitVec.ofNat 64 (xs.getD i 0) ∧ g 31 = BitVec.ofNat 64 ((L1 sizes xs i).getD (i - 1) 0) ∧

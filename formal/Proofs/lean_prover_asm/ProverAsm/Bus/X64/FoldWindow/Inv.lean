@@ -103,14 +103,14 @@ end
 
 public section
 
-theorem gOf_keepAll [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
+theorem gOf_keepAll [Host] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
     {l : List Nat} (h : l.all (fun j => σ.lookup j == none) = true) : ∀ j ∈ l, gOf σ env j = g j := fun j hj => by
   rw [gOf_keep (by simpa using List.all_eq_true.mp h j hj), hv]
 
 /-- **The slot's scalars left kept** (ghosts 33 and 45): what the measure of the loops reads. -/
 @[expose] def K3 (g g' : Nat → BitVec 64) : Prop := g' 33 = g 33 ∧ g' 45 = g 45
 
-theorem k3_keep [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+theorem k3_keep [Host] {σ : List (Nat × Sym)} {env : Env}
     (h : [33, 45].all (fun j => σ.lookup j == none) = true) : K3 env.vars (gOf σ env) :=
   ⟨gOf_keepAll rfl h 33 (by simp), gOf_keepAll rfl h 45 (by simp)⟩
 

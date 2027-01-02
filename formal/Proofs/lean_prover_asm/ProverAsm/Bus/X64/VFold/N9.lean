@@ -6,6 +6,9 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+public meta import ProverAsm.Bus.X64.VFold.Call
+public meta import ProverAsm.Bus.X64.VFold.Local
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the first input group, the group not covered
@@ -80,7 +83,7 @@ def σN9C : List (Nat × Sym) := [(47, g2S), (37, .load 14 24 8), (46, .load 14 
 def resS (o b : Nat) : List (Nat × Nat × Nat) := (List.range' b 192).map fun y => (8, o + 8 * (y - b), y)
 
 /-- The input's runs from the second search on: their buffer (ghost 37) and count (46). -/
-structure Runs [Kraken.Labels] (inputs : Fin 3 → Vertical.Input) (i : Nat) (m0 : MachineData)
+structure Runs [Host] (inputs : Fin 3 → Vertical.Input) (i : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) : Prop where
   rb : g 37 = ibuf m0 (task inputs i).1
   rc : g 46 = BitVec.ofNat 64 (tOnes inputs i).length
@@ -90,7 +93,7 @@ words. -/
 def onesE (s47 s37 s46 : Sym) : List (Nat × Sym) := (47, s47) :: (37, s37) :: (46, s46) :: onesσ 400
 
 /-- At the rows' path `rw2`: `Ph`, `2 g` (ghost 47) not covered, the rows (48) and their count (49). -/
-structure Prw2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Prw2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
@@ -100,7 +103,7 @@ structure Prw2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (ds
 
 /-- After the first input group (`g2`): `Ph`, `2 g` (ghost 47), group `2 g` of the input staged at
 5632 (ghosts from 400), the runs. -/
-structure Pg2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pg2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d, Runs inputs i m0 g where
   g47 : g 47 = BitVec.ofNat 64 (2 * (g 31).toNat)
@@ -732,12 +735,12 @@ theorem n9_past (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S
 
 omit [Host] in
 theorem n9C_ok : callOk2 σN9C [] (resS 5632 400) n9 g2 15 wN9.S2 dirtyC [(8, 5632, 5632 + 1536)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem n9C_cv : (n9.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all
     (covered σN9C (exOf [] (resS 5632 400)) n9 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `n9`'s leaf to `memcpy`: the input's group `2 g`, copied to 5632, at `g2`. -/
 theorem n9_copy (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}

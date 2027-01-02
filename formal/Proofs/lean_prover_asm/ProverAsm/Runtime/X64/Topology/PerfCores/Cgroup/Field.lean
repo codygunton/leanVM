@@ -76,7 +76,7 @@ theorem byte_trunc (x : BitVec 64) : byteOf (UnOp.apply .trunc .W32 x) 0 = byteO
   omega
 
 section
-variable [Kraken.Labels] {env : Env} {a : Sym} {C : SBool}
+variable [Host] {env : Env} {a : Sym} {C : SBool}
 
 /-- A cleared low byte. -/
 theorem flag_off (h : C.eval env = false) :

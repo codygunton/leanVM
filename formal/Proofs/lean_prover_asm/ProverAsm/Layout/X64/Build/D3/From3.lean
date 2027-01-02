@@ -23,7 +23,7 @@ set_option Elab.async false
 
 /-- **The padding `Vec` at S3's end**: none (its capacity's word `-1`), or `PadAt` with its pointer for D3 (ghost 209)
 and in R13 (ghost 211). -/
-@[expose] public def Pad3 [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs)
+@[expose] public def Pad3 [Host] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (a : BuildArgs)
     (L : Nat) (g : Nat → BitVec 64) : RtState → BufAddrs → Bufs → MachineData → Prop := fun σ ba b d ↦
   ¬ Past3 a L ∧ g 206 = BitVec.allOnes 64 ∨
     Past3 a L ∧ (g 209 = g 207 ∧ g 211 = g 207) ∧ PadAt σ0 T sc m0 g σ ba b d

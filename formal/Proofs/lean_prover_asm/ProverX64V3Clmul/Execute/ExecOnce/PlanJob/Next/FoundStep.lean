@@ -31,7 +31,7 @@ theorem off_meet {p q : BitVec 64} {a n b m N : Nat} (h : InRange (p + BitVec.of
   omega
 
 section
-variable [Kraken.Labels] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {d d' : DataMem} {hn : VecHdr} {vn : List (String × Nat)}
+variable [Host] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {d d' : DataMem} {hn : VecHdr} {vn : List (String × Nat)}
   {ctrl : BitVec 64} {t : RawTable String Nat} {tm : String → Option Nat}
 
 /-- **The names' block and the table's have no common byte.** -/

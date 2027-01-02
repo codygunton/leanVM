@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Layout.BuildCallees
 public import ProverAsm.Witness.LayoutBuild
 public meta import ProverAsm.Witness.LayoutBuild
 public meta import ProverAsm.Contract.Layout.BuildCallees
+import ProverAsm.Heavy
 
 /-!
 # The fills' jobs' environments and a built `TABLES` hold
@@ -396,11 +397,14 @@ theorem mem_fillColRegions {kind : TableKind} {a : FillArgs} {r : BitVec 64 × N
 
 /-- The read-only data the fills' claims read is below `0x1000000`. -/
 theorem fillRodata_low : ∀ r ∈ (fillRodata : List (BitVec 64 × Nat)), r.1.toNat + r.2 ≤ 0x1000000 := by
-  decide +kernel
+  heavy_decide
 
 /-- **What `SET`'s fill's claims find of `TABLES` holds of its first environment** (`FillTables`): `TABLES` built, its
 buffers, at `0x1000000` and `0x2000000`, apart from the job's bytes and the window. -/
-theorem fillTables_built : FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF := by
+theorem fillTables_built [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.LayoutBuild.labelsB) :
+    FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF := by
+  unfold FillTables
+  rw [hl]
   refine ⟨gPowTablesMem_mono gPowTables_built.2 fun b hb i hi ↦ ?_, ?_, rfl⟩
   rotate_left
   · unfold TablesBuilt
@@ -420,9 +424,9 @@ theorem fillTables_built : FillTables .set (envF 0) argsF (gPowBlocks dmF) dmF :
       rcases List.mem_append.mp hr with hr | hr
       · have : ∀ r ∈ fillEnvRegions .set (envF 0), r.1.toNat + r.2 ≤ 0x1000000 := by decide
         exact not_inRange_mid (.inl (this r hr)) hp.1 hp.2 hin
-      · exact not_inRange_mid (.inl (fillRodata_low r hr)) hp.1 hp.2 hin
+      · exact not_inRange_mid (.inl (fillRodata_low r (by rw [hl] at hr; exact hr))) hp.1 hp.2 hin
     · exact h
-    · rw [addr_gpt] at h
+    · rw [hl, addr_gpt] at h
       exact not_inRange_mid (r := ((0x7000 : BitVec 64), 56)) (.inl (by decide)) hp.1 hp.2 h
   · obtain ⟨w, hw', rfl⟩ := mem_fillColRegions hr
     simp only [argsF, List.mem_cons, List.not_mem_nil, or_false] at hw'

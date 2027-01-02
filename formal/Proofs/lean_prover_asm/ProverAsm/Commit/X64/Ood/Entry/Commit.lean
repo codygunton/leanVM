@@ -68,7 +68,7 @@ theorem commitSlots_ok : ∀ s ∈ commitSlots, s.1 + s.2 ≤ 2888 ∧ (s.1 + s.
   decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ1 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ1 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 m1 : MachineData} {lines : Nat → BitVec 64 × Nat}
 

@@ -29,7 +29,7 @@ set_option Elab.async false
     (c.envAt k g d).vars j = g j := rfl
 
 /-- A `usize` a leaf wrote: the word at `off` of region `r`. -/
-theorem usize_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem usize_leaf [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) Sy.mem = some (v, t)) :
     UsizeAt m.dmem (b + BitVec.ofNat 64 off) (v.eval env).toNat :=

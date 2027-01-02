@@ -95,7 +95,7 @@ theorem fold_cells {T : Type} :
       rw [List.find?_cons_of_neg (by simpa using hx), hc]
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- The keys of segment `cc`'s seeds are distinct. -/
 theorem args_nodup (he : c.Entry) (cc : Nat) :
@@ -108,7 +108,7 @@ theorem args_nodup (he : c.Entry) (cc : Nat) :
 
 variable [GPowTable T] [SharedGPowTable T]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Segment `cc`'s start's memory: the run's, its seeds at or above `LOW` in place but for the first
 segment. -/
 theorem x0_mem (cc : Nat) : (c.x0 cc).1.1 = if cc = 0 then c.s.1 else

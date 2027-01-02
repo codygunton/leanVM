@@ -52,7 +52,7 @@ theorem new_args {N nl : Nat} (hN : N ≤ 57) (h1 : 1 ≤ nl) (h64 : nl ≤ 64) 
   ⟨⟨N, rfl, by omega⟩, ⟨h1, row_ge h64, Nat.min_le_right _ _⟩, by omega⟩
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem lanes1S_eval {L nl : Nat} (h24 : (env.vars 24).toNat = nl * 2 ^ (L - 6)) (h25 : (env.vars 25).toNat = L)
     (hL : 6 ≤ L) (hB : L - 6 < 64) (h1 : 1 ≤ nl) : lanes1S.eval env = BitVec.ofNat 64 (nl - 1) := by
@@ -60,7 +60,7 @@ theorem lanes1S_eval {L nl : Nat} (h24 : (env.vars 24).toNat = nl * 2 ^ (L - 6))
   simp only [BinOp.apply, low_W64, ext_W64]
   exact add_neg (lanesS_eval h24 h25 hL hB) h1 rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A left shift that loses no bit. -/
 theorem shl_toNat {x c : BitVec 64} {j : Nat} (hc : shiftCount .W64 c = j) (h : x.toNat * 2 ^ j < 2 ^ 64) :
     (BinOp.apply .shl .W64 x c).toNat = x.toNat * 2 ^ j := by
@@ -68,7 +68,7 @@ theorem shl_toNat {x c : BitVec 64} {j : Nat} (hc : shiftCount .W64 c = j) (h : 
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   exact Nat.mod_eq_of_lt h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shiftCount_of {c : BitVec 64} {j : Nat} (h : c.toNat % 64 = j) : shiftCount .W64 c = j := by
   rw [shiftCount, toNat_low, show shiftMask Width.W64 = 2 ^ 6 - 1 from rfl,
     show (2 : Nat) ^ Width.W8.bits = 2 ^ 8 from rfl, Nat.and_two_pow_sub_one_eq_mod]

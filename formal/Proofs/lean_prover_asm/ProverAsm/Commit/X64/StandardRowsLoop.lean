@@ -21,7 +21,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64 ProverAsm
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment of `b33` to `b35`: the frame, entry `j + 1` of row `i` and the row's first. -/
 def ldEnv (m0 d : MachineData) (P : BitVec 64) (dim i j : Nat) : Env :=
@@ -57,17 +57,17 @@ theorem frame_bytes {m0 : MachineData} {d : DataMem} {o : Nat} {x : BitVec 64}
   rw [← addr_add, frame_addr]; exact h i hi
 
 /-- A frame word in an environment whose region 0 is the frame. -/
-theorem load_frame [Kraken.Labels] {env : Env} {m0 : MachineData} (hb : env.base 0 = frameLo m0) {o : Nat}
+theorem load_frame [Host] {env : Env} {m0 : MachineData} (hb : env.base 0 = frameLo m0) {o : Nat}
     {x : BitVec 64} (h : W env.mem0 (fbase m0 + BitVec.ofNat 64 o) x) : env.load 0 (8 + o) 8 = x :=
   NativeRustcProverX64.Transcript.Sample.load_slot fun i hi => by rw [hb]; exact frame_bytes h i hi
 
 /-- A word in region `r`. -/
-theorem load_word [Kraken.Labels] {env : Env} {r : Nat} {a x : BitVec 64} (hb : env.base r = a)
+theorem load_word [Host] {env : Env} {r : Nat} {a x : BitVec 64} (hb : env.base r = a)
     (h : W env.mem0 a x) : env.load r 0 8 = x :=
   NativeRustcProverX64.Transcript.Sample.load_slot fun i hi => by rw [hb, Nat.zero_add]; exact h i hi
 
 /-- **A region's base aligned to 16**, as the executor's bound `alignFact r 16`. -/
-theorem align16_bound [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
+theorem align16_bound [Host] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
     ((alignFact r 16).1.eval env).toNat < (alignFact r 16).2 := by
   show (BinOp.apply .and .W64 (env.base r + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
   simp only [BinOp.apply, low_W64, ext_W64, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,
@@ -76,7 +76,7 @@ theorem align16_bound [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).to
   omega
 
 /-- **A frame word a frame block wrote**: its value `x`. -/
-theorem W_frame_write [Kraken.Labels] {m0 d d' : MachineData} {ret : BitVec 64} {S' : SState}
+theorem W_frame_write [Host] {m0 d d' : MachineData} {ret : BitVec 64} {S' : SState}
     (hm : Match (frameEnv m0 d ret) S' d') {o : Nat} (ho : o + 8 ≤ 6640) {v : Sym}
     (hw : ∀ i < 8, findWrite 0 (8 + o + i) S'.mem = some (v, i)) {x : BitVec 64}
     (hv : v.eval (frameEnv m0 d ret) = x) : W d'.dmem (fbase m0 + BitVec.ofNat 64 o) x := by
@@ -84,7 +84,7 @@ theorem W_frame_write [Kraken.Labels] {m0 d d' : MachineData} {ret : BitVec 64} 
   rw [hv, frame_addr] at this
   exact this
 
-theorem RowsSt.same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
+theorem RowsSt.same [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
     {σ : RtState} {B P : BitVec 64} {d d' : MachineData} (h : RowsSt rt S σ0 dim m0 σ B P d)
     (hd : d'.dmem = d.dmem) (hrsp : rspOf d' = fbase m0) (hdf : d'.df = d.df) : RowsSt rt S σ0 dim m0 σ B P d' where
   rsp := hrsp
@@ -98,7 +98,7 @@ theorem RowsSt.same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {di
 
 /-- **`RowsSt` across a frame block** whose writes are frame words between the dimension's and the pushed
 registers; the vector's words below `aOf dim i + j` are kept. -/
-theorem RowsSt.frame_step [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
+theorem RowsSt.frame_step [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
     {σ : RtState} {B P : BitVec 64} (c : Env0 rt S σ0 dim m0) {d d' : MachineData}
     (h : RowsSt rt S σ0 dim m0 σ B P d) {ret : BitVec 64} {S' : SState} (hm : Match (frameEnv m0 d ret) S' d')
     (hrsp : rspOf d' = fbase m0)
@@ -115,7 +115,7 @@ theorem RowsSt.frame_step [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtStat
     hr.keep fun n hn x hx => h.blkP.keep_frame c hs (by omega) hx⟩
 
 /-- `frameLo + o` is a multiple of 16 when `o` is `8` modulo `16`, as the executor's bound. -/
-theorem frame_alignAt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
+theorem frame_alignAt [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {m0 : MachineData}
     (c : Env0 rt S σ0 dim m0) {env : Env} (hb : env.base 0 = frameLo m0) {o : Nat} (ho : o % 16 = 8)
     (ho' : o < 6648) : ((alignFactAt 0 o 16).1.eval env).toNat < (alignFactAt 0 o 16).2 := by
   have hlo := c.frameLo_toNat

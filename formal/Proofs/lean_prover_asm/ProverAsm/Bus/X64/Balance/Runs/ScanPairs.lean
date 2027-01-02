@@ -58,7 +58,7 @@ structure GrpCtx [Host] (k Sr : Nat) (c : Call) (bs : List LeafBlock) (buf : Bit
 def scL : List (Nat × Nat) := [(112, 120), (184, 192), (272, 296), (640, 648), (672, 680)]
 
 /-- **No block yet** of 16 rows or more among the first `j` (directive 1584). -/
-structure Scan [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (j : Nat) (m : MachineData) : Prop where
+structure Scan [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (j : Nat) (m : MachineData) : Prop where
   body : ∃ σ'', Body c σ'' lines own0 0 m
   stay : Stay c scL ((balancePs c.m0, 288) :: own0) d0 m
   range : j ≤ bs.length
@@ -71,7 +71,7 @@ structure Scan [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64
 def pairsOf (bs : List LeafBlock) : List (Nat × Nat) := (bs.filter fun b ↦ 4 ≤ b.kappa).map fun b ↦ (b.kappa, b.rows)
 
 /-- **The pairs `xs` are in the buffer `ts`**, whose `Vec`'s capacity is at `272` and address at `280`. -/
-structure PairBuf [Kraken.Labels] (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (xs : List (Nat × Nat)) (ts : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure PairBuf [Host] (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (xs : List (Nat × Nat)) (ts : BitVec 64 × Nat) (m : MachineData) : Prop where
   body : ∃ σ'', Body c σ'' lines (vb 16 ts ++ own0) 0 m
   stay : Stay c scL ((balancePs c.m0, 288) :: own0) d0 m
   len : 0 < xs.length ∧ xs.length ≤ ts.2
@@ -81,7 +81,7 @@ structure PairBuf [Kraken.Labels] (c : Call) (own0 : List (BitVec 64 × Nat)) (l
   ptr : FW c m 280 ts.1.toNat
 
 /-- **The pairs of the first `j` blocks are collected** (directive 1605). R14 is two less than their number. -/
-structure Pairs [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (j : Nat) (ts : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure Pairs [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (j : Nat) (ts : BitVec 64 × Nat) (m : MachineData) : Prop where
   at_ : PairBuf c own0 lines d0 (pairsOf (bs.take j)) ts m
   range : j ≤ bs.length
   r12 : reg m .r12 = off buf.1 (88 * j)
@@ -116,7 +116,7 @@ theorem off_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero _
 theorem pair_same {d d' : DataMem} {a : BitVec 64} {x : Nat × Nat} (h : PairAt d a x) (he : Eqs d d' a 16) : PairAt d' a x := ⟨(he.mono (by decide)).usize h.1, (he.sub (by decide)).usize h.2⟩
 
 /-- A register of a ghost. -/
-theorem rv [Kraken.Labels] {env : Env} {d : MachineData} {r : Reg64} {i : Nat} (h : reg d r = env.vars i) : reg d r = (Sym.var i).eval env := h.trans var_eval.symm
+theorem rv [Host] {env : Env} {d : MachineData} {r : Reg64} {i : Nat} (h : reg d r = env.vars i) : reg d r = (Sym.var i).eval env := h.trans var_eval.symm
 
 /-- A step more. -/
 theorem Stay.more {c : Call} {L L' : List (Nat × Nat)} {B B' : List (BitVec 64 × Nat)} {d0 m m' : MachineData} (h : Stay c L B d0 m) (h' : Stay c L' B' m m') (ho : ∀ b ∈ B, b ∈ B')
@@ -125,15 +125,15 @@ theorem Stay.more {c : Call} {L L' : List (Nat × Nat)} {B B' : List (BitVec 64 
     rw [List.all_append, hL, Bool.and_true]
     exact List.all_eq_true.mpr fun r hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, by simp⟩))), h.own.trans (h'.own.sub ho)⟩
 
-theorem eqC_eval [Kraken.Labels] {env : Env} {a b : Sym} : (eqC a b).eval env = decide (a.eval env = b.eval env) := by
+theorem eqC_eval [Host] {env : Env} {a b : Sym} : (eqC a b).eval env = decide (a.eval env = b.eval env) := by
   simp only [eqC, SBool.eval, ProverAsm.Bus.X64.LayoutOf.DyingNext.cmp_eq]
   exact Bool.beq_eq_decide_eq _ _
 
-theorem ltC_eval [Kraken.Labels] {env : Env} {a b : Sym} : (ltC a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
+theorem ltC_eval [Host] {env : Env} {a b : Sym} : (ltC a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
   simp only [ltC, SBool.eval, ProverAsm.Bus.X64.LayoutOf.DyingNext.cmp_ult]
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym}
+variable [Host] {env : Env} {a b : Sym}
 
 theorem eq_true (h : (eqC a b).eval env = true) : a.eval env = b.eval env := of_decide_eq_true (eqC_eval ▸ h)
 theorem eq_false (h : (eqC a b).eval env = false) : a.eval env ≠ b.eval env := of_decide_eq_false (eqC_eval ▸ h)
@@ -173,7 +173,7 @@ theorem elems_push {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz 
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact ho _ (by omega) (.inl (by omega))
 
-theorem add1_eval [Kraken.Labels] {env : Env} {a : Sym} : (add1 a).eval env = a.eval env + 1#64 := by
+theorem add1_eval [Host] {env : Env} {a : Sym} : (add1 a).eval env = a.eval env + 1#64 := by
   simp only [add1, Sym.eval, ProverAsm.Bus.X64.LayoutOf.DyingNext.add_eq]
 
 section

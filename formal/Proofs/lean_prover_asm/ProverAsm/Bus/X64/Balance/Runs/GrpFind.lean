@@ -41,7 +41,7 @@ def refTo (bs : List LeafBlock) (sh : Nat × Nat) (j : Nat) : List Nat := (List.
 def ptrTo (buf : BitVec 64 × Nat) (i : Nat) : Nat := (off buf.1 (88 * i)).toNat
 
 /-- **The pointers `xs` in the buffer `ps`.** -/
-structure PtrBuf [Kraken.Labels] (c : Call) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (xs : List Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure PtrBuf [Host] (c : Call) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (xs : List Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
   body : ∃ σ'', Body c σ'' lines (vb 8 ps ++ own1) 0 m
   stay : Stay c gcL ((balancePs c.m0, 288) :: own1) d1 m
   len : 0 < xs.length ∧ xs.length ≤ ps.2
@@ -49,7 +49,7 @@ structure PtrBuf [Kraken.Labels] (c : Call) (own1 : List (BitVec 64 × Nat)) (li
   ptrs : ElemsAt UsizeAt 8 m.dmem ps.1 xs
 
 /-- **No block of the shape yet** among the first `j` (directive 1827). -/
-structure Find [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (j : Nat) (m : MachineData) : Prop where
+structure Find [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (j : Nat) (m : MachineData) : Prop where
   body : ∃ σ'', Body c σ'' lines own1 0 m
   stay : Stay c gcL ((balancePs c.m0, 288) :: own1) d1 m
   range : j < bs.length
@@ -61,7 +61,7 @@ structure Find [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64
   r12 : reg m .r12 = off buf.1 (88 * bs.length)
 
 /-- **The blocks of the shape among the first `j`** have their pointers in the buffer `ps` (directive 1853). -/
-structure Coll [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (j : Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure Coll [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (j : Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
   at_ : PtrBuf c own1 lines d1 ((refTo bs sh j).map (ptrTo buf)) ps m
   range : j < bs.length
   cap : FW c m 272 ps.2
@@ -74,14 +74,14 @@ structure Coll [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64
   r12 : reg m .r12 = off buf.1 (88 * bs.length)
 
 /-- **All blocks of the shape have their pointers in the buffer** (directive 1877). -/
-structure CollEnd [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure CollEnd [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
   at_ : PtrBuf c own1 lines d1 ((refTo bs sh bs.length).map (ptrTo buf)) ps m
   cap : FW c m 272 ps.2
   ptr : FW c m 280 ps.1.toNat
   count : FW c m 608 (refTo bs sh bs.length).length
 
 /-- **The first block of the shape is the last block** `j` (directive 1893). -/
-structure CollOne [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (j : Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure CollOne [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (j : Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
   at_ : PtrBuf c own1 lines d1 ((refTo bs sh bs.length).map (ptrTo buf)) ps m
   one : refTo bs sh bs.length = [j]
   range : j < bs.length

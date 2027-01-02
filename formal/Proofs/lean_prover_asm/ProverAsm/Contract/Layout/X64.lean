@@ -45,7 +45,7 @@ def Fragment2OrStop [Host] (start ok err : Int64) (P : MachineData → Prop)
 `σ'`: RSP as at the start, the runtime's invariant (`RtAt`), every live block still live, the mapped memory
 kept but for what the runtime owns (it may unmap it), the runtime owning only what it owned, was unmapped or is in `W`, and memory changed only where the
 runtime owns it, on the `S` bytes below RSP, where there was no data memory, and in `W`. -/
-def FragRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (W : BitVec 64 → Prop)
+def FragRt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (W : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
   rspOf m' = rspOf m ∧ RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ KeptOff σ.own m.dmem m'.dmem ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ W p) ∧
@@ -121,7 +121,7 @@ of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its 
 `mu` at most `MAX_STACKED_LOG` (`Whir.maxLogStack`); the runtime given nothing (`NoGift`: the frame is still none of its
 memory), its threads the same; the live registers and slots hold their values; memory changed only in
 the frame's clobbered slots and where `layout_of` may write (`FragRt`). -/
-def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
+def LayoutOfFragOk [Host] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ NoGift σ σ' m ∧ SameThreads σ σ' ∧
     RegsAt loc.okRegs m m' ∧
@@ -135,7 +135,7 @@ def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc 
 nothing, its `mu` above `MAX_STACKED_LOG`, and the result
 `Err(ProveError::WitnessOutOfRange { log_committed: mu })`; the live registers hold their values; memory changed
 only in the frame's clobbered slots, the result and where `layout_of` may write. -/
-def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
+def LayoutOfFragErr [Host] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
     NoGift σ σ' m ∧ SameThreads σ σ' ∧ RegsAt loc.errRegs m m' ∧

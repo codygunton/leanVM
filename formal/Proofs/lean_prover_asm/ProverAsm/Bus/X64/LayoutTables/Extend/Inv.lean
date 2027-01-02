@@ -30,7 +30,7 @@ set_option Elab.async false
 abbrev fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 96 + BitVec.ofNat 64 o
 
 section
-variable [Kraken.Labels] {W : Prop}
+variable [Host] {W : Prop}
 
 /-- **The heap** in `d`, the buffer `b'` and the clones' trees `ts'`: the runtime at some `σ` owning only `σX`'s
 memory and what was unmapped (`RtOk`); the `Vec` at RDI with buffer `b'`, length `l` and room for the `n` forms, `b'`
@@ -164,10 +164,10 @@ theorem buf_block_mem {b : Buf} (h : 0 < b.cap) : (b.ptr, 24 * b.cap) ∈ b.bloc
   simp [show b.cap ≠ 0 by omega]
 
 section
-variable [Kraken.Labels] {W : Prop} {rt : Runtime} {σ0 σ : RtState} {b b' : Buf} {l : Nat} {fs fs' : List FormRs}
+variable [Host] {W : Prop} {rt : Runtime} {σ0 σ : RtState} {b b' : Buf} {l : Nat} {fs fs' : List FormRs}
   {ts' : List (Option Node)} {m0 d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of the buffer `b'`**: `σX`'s or unmapped at the entry, none of the runtime's, data memory. -/
 theorem buf_byte (hnb : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk (σX σ0 b) m0 σ d x.1 x.2)
     {o : Nat} (ho : o < 24 * b'.cap) :
@@ -177,7 +177,7 @@ theorem buf_byte (hnb : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk 
   have hx := hnb _ (List.mem_append_left _ (buf_block_mem (b := b') (by omega)))
   exact ⟨(hx.2.2 o ho).1, (hx.2.2 o ho).2, hx.1 o ho, hx.2.1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte `σX`'s or unmapped at the entry is not one data memory then and not `σX`'s. -/
 theorem not_mine_of_new {a : BitVec 64} (h : (σX σ0 b).own a ∨ Unm m0 a)
     (h' : (m0.dmem.get? a).isSome ∧ ¬(σX σ0 b).own a) : False := by

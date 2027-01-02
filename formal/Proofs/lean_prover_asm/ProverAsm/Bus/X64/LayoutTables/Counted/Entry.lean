@@ -58,11 +58,11 @@ theorem cap_toNat (x : BitVec 64) (hx : 24 * x.toNat < 2 ^ 64) : (3#64 + x).toNa
 theorem fix_ids (m0 : MachineData) (p s : BitVec 64) (n : Nat) :
     (fix m0 p s n).map (·.1) = [21, 22, 23, 24, 25, 26] := rfl
 
-theorem sizeG_eval [Kraken.Labels] (env : Env) :
+theorem sizeG_eval [Host] (env : Env) :
     sizeG.eval env = env.vars 23 * 8#64 + 24#64 + (env.vars 23 * 8#64 + 24#64) * 2#64 := by
   simp only [sizeG, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
 
-theorem capG_eval [Kraken.Labels] (env : Env) : capG.eval env = 3#64 + env.vars 23 := by
+theorem capG_eval [Host] (env : Env) : capG.eval env = 3#64 + env.vars 23 := by
   simp only [capG, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
 
 section

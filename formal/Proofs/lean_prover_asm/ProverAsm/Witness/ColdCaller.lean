@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Runtime.Witness.Joint
 @[expose] public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {bp : Nat}
+variable [Host] {G C : Label → Nat} {bp : Nat}
 
 /-- **The byte at `p`**, the bump value `bp`: the bump word, the size of the caller's block, the program's blocks, the caller's objects, and else that of `ColdFill`. -/
 noncomputable def byteK (ws : List Nat) (bp : Nat) (G C : Label → Nat) (p : BitVec 64) : UInt8 :=
@@ -76,7 +76,7 @@ def memC (C : Label → Nat) (p : BitVec 64) : Prop :=
 def sharedK (C : Label → Nat) : BitVec 64 → Prop := sharedMem tbP (memC C) none
 
 /-- The process of `ColdFill`, with the arguments of a call of `cpu::prove`. -/
-noncomputable def mS (G C : Label → Nat) : MachineData := { regs := { rsp := 0x40000008, rsi := UInt64.ofNat progAt }, dmem := dC G C }
+noncomputable def mS (G C : Label → Nat) : MachineData := { regs := { rsp := 0x40000008, rsi := UInt64.ofNat progAt }, dmem := dC G C, fsBase := 0 }
 
 /-- The scratches: the dispatcher's, empty. -/
 noncomputable def scK (C : Label → Nat) : Scratches := ⟨fun _ ↦ tbP, C scratchDtpoffLabel, fun _ ↦ scratchEmpty⟩
@@ -88,7 +88,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
+variable [Host] {ws : List Nat} {G C : Label → Nat} {bp : Nat}
 
 theorem dK_get (p : BitVec 64) : (dK ws bp G C).get? p = if p.toNat < 0x40001000 then some (byteK ws bp G C p) else none := by
   rw [dK, get?_writeBytes _ _ _ _ _ (by decide), BitVec.sub_zero, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -160,7 +160,7 @@ theorem heap0K (hF : HostFacts G C) : HeapK ws G C σC 0x10100030 := by
 theorem nextK {σ : RtState} {h n h' : Nat} (H : HeapK ws G C σ h) (hsize : ∀ bp, ProverAsm.Runtime.WordAt (dK ws bp G C) (BitVec.ofNat 64 (h + 8)) 8 n) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0) (hb : bumpNext h n = h')
     (h64 : h' < 2 ^ 64) : HeapK ws G C (grant σ (BitVec.ofNat 64 (h + 16)) n) h' := by
   subst hb
-  have A := HeapInv.alloc (m := { regs := {}, dmem := dK ws h G C }) (d := dK ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 h0 hn (bumpK h64) (hsize _) (fun p h1 _ ↦ dK_bump h1) fun p hp ↦ dK_some (by
+  have A := HeapInv.alloc (m := { regs := {}, dmem := dK ws h G C, fsBase := 0 }) (d := dK ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 h0 hn (bumpK h64) (hsize _) (fun p h1 _ ↦ dK_bump h1) fun p hp ↦ dK_some (by
     have hp : ((dK ws h G C).get? p).isSome := hp
     rw [dK_get] at hp
     by_contra hc
@@ -178,7 +178,7 @@ theorem size_pad : ProverAsm.Runtime.WordAt (dK ws bp G C) (BitVec.ofNat 64 (0x1
 /-- The heads of the program's blocks, and the sizes. -/
 def heads : List (Nat × Nat) := [(0x10100750, 48), (0x10100790, 1), (0x101007B0, 32), (0x101007E0, 4), (0x10100800, 128), (0x10100890, 24)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem heads_ok : ∀ b ∈ heads, newHeap ≤ b.1 ∧ b.1 + 16 + b.2 ≤ newHeap + 368 ∧ 0 < b.2 ∧ b.1 + b.2 ≤ 0x1fffffe0 ∧ ProverAsm.Model.End.Repr.bsWord heapBytes (b.1 + 8 - newHeap) 8 = b.2 := by
   decide +kernel
 
@@ -198,7 +198,7 @@ theorem heapK (hF : HostFacts G C) : HeapK ws G C σK 0x101008C0 :=
     (n := 32) (h' := 0x101007E0) (fun _ ↦ size_head (by decide)) (by decide) (by decide) (by decide) (by decide)) (n := 4) (h' := 0x10100800) (fun _ ↦ size_head (by decide)) (by decide) (by decide) (by decide) (by decide))
     (n := 128) (h' := 0x10100890) (fun _ ↦ size_head (by decide)) (by decide) (by decide) (by decide) (by decide)) (n := 24) (h' := 0x101008C0) (fun _ ↦ size_head (by decide)) (by decide) (by decide) (by decide) (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem live_grants (σ : RtState) :
     (grant (grant (grant (grant (grant (grant σ (BitVec.ofNat 64 (0x10100750 + 16)) 48) (BitVec.ofNat 64 (0x10100790 + 16)) 1) (BitVec.ofNat 64 (0x101007B0 + 16)) 32)
       (BitVec.ofNat 64 (0x101007E0 + 16)) 4) (BitVec.ofNat 64 (0x10100800 + 16)) 128) (BitVec.ofNat 64 (0x10100890 + 16)) 24).live = callerBlocks.reverse ++ σ.live := by
@@ -212,20 +212,20 @@ theorem live_grants (σ : RtState) :
   rw [h1, h2, h3, h4, h5, h6]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem live_eqK : σK.live = callerBlocks.reverse ++ ((BitVec.ofNat 64 (0x10100030 + 16), 0x710) :: σC.live) := live_grants _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem live_blocksK {b : HeapBlock} (h : b ∈ callerBlocks) : b ∈ σK.live := by
   rw [live_eqK]
   exact List.mem_append_left _ (List.mem_reverse.2 h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ownC_at {q : BitVec 64} (h : σC.own q) : 0x10000000 ≤ q.toNat ∧ q.toNat < 0x20000000 := by
   have := own_iff.1 h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- None of these bytes is the runtime's. -/
 theorem free_ownC {q : BitVec 64} (h : q.toNat < 0x10000000 ∨ 0x20000000 ≤ q.toNat) : ¬ σC.own q := fun ho ↦ by
   have := ownC_at ho

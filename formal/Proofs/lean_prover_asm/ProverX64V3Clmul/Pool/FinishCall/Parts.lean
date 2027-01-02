@@ -67,11 +67,16 @@ structure PMem (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitV
   ok : PartsOk d C.d0 pp C.base c
   nw8 : NoWrap pp (24 * C.L + 8)
 
+end
+
+section
+variable [Host]
+
 /-- **A block the allocator hands out ends below `2^64`** (`Allocated`): it is live after the call, and
 `RtPost`'s `LiveMapped` gives every live block `b.1.toNat + b.2 < 2^64`. `RowSet::append`
 reads the parts' end pointer 8 bytes past their array (`PartsFit.ent`), which needs the strict bound. -/
 theorem allocated_end {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
-    {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align) (hp : p ≠ 0) :
+    {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align Host.refuses) (hp : p ≠ 0) :
     p.toNat + n < 2 ^ 64 := by
   obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, -, -, hl⟩, -⟩ := h
   · exact absurd h0 hp
@@ -720,12 +725,12 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     show rspOf st2.data = C.R
     rw [hrsp2, hrsp1, BitVec.sub_add_cancel]
   have hlive : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hres.2.1 with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    rcases hres.2.1 with ⟨-, e, -⟩ | ⟨-, -, -, e⟩
     · rw [e]; exact hb
     · rw [e]; exact List.mem_cons_of_mem _ hb
   have hnew : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, C.Born (b.1 + BitVec.ofNat 64 i) := by
     intro b hb
-    rcases hres.2.1 with ⟨-, e⟩ | ⟨-, hhand, -, e⟩
+    rcases hres.2.1 with ⟨-, e, -⟩ | ⟨-, hhand, -, e⟩
     · rw [e] at hb; exact .inl hb
     · rw [e, List.mem_cons] at hb
       rcases hb with rfl | hb
@@ -791,7 +796,11 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
   obtain ⟨hsa0, hma0, hsa1, hax1, hbx1, hcx1, hdx1, hsi1, hma1, hsa2, hax2, hbx2, hma2⟩ := tA_S
   refine walk_then hp tA_eq hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2 ⟨?_, ?_, ?_, trivial⟩
   · -- A null block: `handle_error`.
-    rintro st3 ⟨hm3, -, hpc3⟩
+    rintro st3 ⟨hm3, hcn, hpc3⟩
+    have href : Host.refuses := by
+      have h0 : cNull.eval env2 = true := hcn.1
+      rw [c_null] at h0
+      exact hres.2.1.elim (·.2.2) fun e ↦ absurd (of_decide_eq_true h0) e.1
     have hrsp3 : reg st3.data .rsp = C.R := (hm3.regs .rsp _ hsa0).trans ((renv_rsp hrsp2').symm.trans hrsp2')
     let env3 : Env := renv C.R st3.data [] [] (fun _ ↦ 0) (Host.addrOf (k + 5178)).toBitVec
     have hwf3 : env3.WFRo := by
@@ -807,7 +816,7 @@ theorem parts_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed co
     refine walk_then hp tE_eq hwf3 (by walk_ret) hpc3 hm3' ⟨?_, trivial⟩
     rintro st4 ⟨hm4, -, hpc4, -⟩
     exact .done _ (.inl (AllocEnds.alloc (.of_raw hpc4
-      (Eq.trans_ne (b := 8#64) (hm4.regs .rdi (.lit 8) tE_S) (by decide)))))
+      (Eq.trans_ne (b := 8#64) (hm4.regs .rdi (.lit 8) tE_S) (by decide)) href)))
   · -- Two outputs or more: the pairs.
     rintro st3 ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     rw [c_null] at hc2

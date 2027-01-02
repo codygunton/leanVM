@@ -34,7 +34,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S S' : Nat} {y : MleLayout} {cell : BitVec 64}
+variable [Host] {S S' : Nat} {y : MleLayout} {cell : BitVec 64}
   {m : MachineData} {c : Claim}
 
 /-- A job byte is in no `Low`. -/

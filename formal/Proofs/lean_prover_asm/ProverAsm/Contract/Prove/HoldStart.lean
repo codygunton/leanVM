@@ -29,7 +29,7 @@ open ProverAsm.Statement.TranscriptTier (InRegions)
 public section
 
 /-- **`start` writes only statics and thread-locals of the image.** -/
-theorem startWrites_image [Kraken.Labels] {tb : BitVec 64} : ∀ r ∈ startWrites tb, r ∈ proveImageAll.writable ++ proveImageAll.cells tb := by
+theorem startWrites_image [Host] {tb : BitVec 64} : ∀ r ∈ startWrites tb, r ∈ proveImageAll.writable ++ proveImageAll.cells tb := by
   have l : (ProverAsm.Statement.Build.X64.gPowTablesLabel, 56) ∈ proveImageAll.statics ∧ (keysDtpoffLabel, 24) ∈ proveImageAll.locals ∧
       (hrkDevice, 8) ∈ proveImageAll.statics ∧ (hrkAvail, 1) ∈ proveImageAll.statics ∧ (hrkInsecure, 1) ∈ proveImageAll.statics ∧
       (hrkOsFunctions, 8) ∈ proveImageAll.statics := by decide +kernel
@@ -47,7 +47,7 @@ theorem startWrites_image [Kraken.Labels] {tb : BitVec 64} : ∀ r ∈ startWrit
   · exact st l6
 
 /-- **No live block has a byte that `start` writes.** -/
-theorem live_off_writes [Kraken.Labels] {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData}
+theorem live_off_writes [Host] {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData}
     (h : CallImage proveImageAll σ tb off n unit R buf cap m) :
     ∀ b ∈ σ.live, ∀ i < b.2, ¬ InRegions (startWrites tb) (b.1 + BitVec.ofNat 64 i) := fun b hl i hi ⟨r, hr, hx⟩ ↦ by
   rcases List.mem_append.mp (startWrites_image r hr) with hr | hr
@@ -107,11 +107,11 @@ theorem start_held (himg : CallImage proveImageAll b.σ₀ tb off n unit R b.buf
   have hoff := entry_off K he hsp hdi hdx
   refine (hspec b.σ₀ x R b.buf b.cap m hp).mono fun st hx ↦ hx.imp_left fun ⟨hpc, hrsp, σ', hr, hdf, ho, hpost, hl⟩ ↦ ?_
   have hH := (held_at_start K hs).after (fun b hb ↦ live_off_writes himg b (K.held.hid b hb).1)
-    (fun q hq hq' ↦ ⟨(hoff q hq).1, fun hx ↦ hx.elim (hoff q hq).2.1 fun hx ↦ hx.elim (hoff q hq).2.2 hq'⟩) hr hl.1 hl.2.1 hl.2.2.2.2.2.2
+    (fun q hq hq' ↦ ⟨(hoff q hq).1, fun hx ↦ hx.elim (hoff q hq).2.1 fun hx ↦ hx.elim (hoff q hq).2.2 hq'⟩) hr hl.1.1 hl.1.2.1 hl.1.2.2.2.2.2.2
   rw [hdi, hdx] at hr hpost
   rw [hdx] at ho
   rw [hdi] at hl
-  exact ⟨hpc, hrsp, hdf, ho, σ', hH, hr, hpost, hl⟩
+  exact ⟨hpc, hrsp, hdf, ho, σ', hH, hr, hpost, hl.1⟩
 
 end
 

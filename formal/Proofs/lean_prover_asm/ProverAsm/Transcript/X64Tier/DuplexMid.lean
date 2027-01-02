@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
+import ProverAsm.Heavy
 
 /-!
 # `duplex`'s second rounds and its epilogue, through the symbolic executor
@@ -86,9 +87,9 @@ public theorem runX : run code (jumpTable code) cuts 258 exitS = some [⟨[], ou
 
 /-- Each second round's leaf but the last is the loop's head a round further. -/
 public theorem chkM : ∀ k < 11, EdgeChk (σM k) (mid k) (head (k + 1)) (outM k) (8 * (2 * k + 1)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The last leaf returns with the state `duplexed` and the challenge. -/
-public theorem chkX : ExitChk outX := by decide +kernel
+public theorem chkX : ExitChk outX := by heavy_decide
 
 end ProverAsm.Transcript.X64Tier.Duplex

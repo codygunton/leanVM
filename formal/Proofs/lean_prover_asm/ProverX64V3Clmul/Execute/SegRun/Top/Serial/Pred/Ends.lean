@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Trace (add_apply)
 @[expose] public section
 
 /-- **`predict`'s loop's result** `a`, in the ghosts `g` and memory `d`. -/
-structure EndD [Kraken.Labels] (c : Ctx) (X : PredX) (a : List Arg) (g : Nat → BitVec 64) (d : DataMem) : Prop where
+structure EndD [Host] (c : Ctx) (X : PredX) (a : List Arg) (g : Nat → BitVec 64) (d : DataMem) : Prop where
   ghosts : PredG c X g
   data : PredD c X g d
   args : predTo X (X.at1 c) (X.at2 c) X.f1.length = some a

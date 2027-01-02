@@ -30,7 +30,7 @@ def entryRegions (y : MleLayout) (i : Nat) (m : MachineData) : List (BitVec 64 �
     (hiAddr y i, 24)]
 
 /-- The entry's environment. -/
-abbrev entryEnv [Kraken.Labels] (y : MleLayout) (i : Nat) (m : MachineData) : Env :=
+abbrev entryEnv [Host] (y : MleLayout) (i : Nat) (m : MachineData) : Env :=
   { Env.ofMachine m (entryRegions y i m) (fun _ ↦ 0) 0 with roRegions := [1, 2, 3, 4, 5] }
 
 end
@@ -44,7 +44,7 @@ theorem toNat_ext (w : Width) (v : w.type) : (ext w v).toNat = v.toNat := by
   have := v.isLt
   cases w <;> simp [ext, Width.bits] at this ⊢ <;> omega
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `low_vars`, zero-extended. -/
 theorem lvS_eval {lv : Nat} (hlv : lv < 64) (h : env.load 3 0 1 = BitVec.ofNat 64 lv) :
@@ -54,7 +54,7 @@ theorem lvS_eval {lv : Nat} (hlv : lv < 64) (h : env.load 3 0 1 = BitVec.ofNat 6
   simp [toNat_low, Width.bits]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shiftCount_lv {lv : Nat} (hlv : lv < 64) : shiftCount .W64 (BitVec.ofNat 64 lv) = lv := by
   rw [shiftCount, toNat_low, shiftMask, show (0x3f : Nat) = 2 ^ 6 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod]
@@ -72,12 +72,12 @@ theorem shl_lv {x : Sym} {a lv : Nat} (hlv : lv < 64) (h : env.load 3 0 1 = BitV
       have : a ≤ a * 2 ^ lv := Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)
       omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_zeroL (j : Nat) : vlaneAt zeroL j = .lit 0 := by
   unfold vlaneAt zeroL
   rcases j with _ | _ | j <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lane64_zero256 (j : Nat) : lane64 (0#256) j = 0#64 := by
   simp [lane64]
 

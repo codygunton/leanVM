@@ -62,7 +62,7 @@ def BlSame (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, ∀ q, In
 def EsF (dm : DataMem) (p : BitVec 64) (n : Nat) (f : Nat → E) : Prop := ∀ i < n, EAt dm (p + BitVec.ofNat 64 (24 * i)) (f i)
 
 /-- **What a call of the library keeps**: the callee-saved registers, the frame but its ranges `dr`, the caller's bytes but those that it takes (`G`) and writes (`D`). -/
-structure Kp [Kraken.Labels] (c : LCall) (σc : RtState) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σ' : RtState) (st st' : MachineState) : Prop where
+structure Kp [Host] (c : LCall) (σc : RtState) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σ' : RtState) (st st' : MachineState) : Prop where
   regs : ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r
   lst : LSt c.dc 16 (KeepBut c σc st.data.dmem G D) dr st.data σ' st'.data
 
@@ -71,9 +71,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {σc σ' : RtState} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {st st' : MachineState}
+variable [Host] {c : LCall} {σc σ' : RtState} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {st st' : MachineState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- None of the words is in the ranges, by the offsets alone. -/
 theorem offW_of {ws : List (Nat × BitVec 64)} (h : ((ws.map (·.1)).all fun o ↦ decide (o + 8 ≤ 74480) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true) : offW dr ws := fun p hp ↦ by
   have := List.all_eq_true.mp h p.1 (List.mem_map_of_mem hp)
@@ -85,20 +85,20 @@ theorem Kp.bl {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Spong
     {bl' : List Region} (hs : ∀ b ∈ bl', b ∈ bl) (ho : ∀ b ∈ bl', ∀ q, InRange b.1 b.2 q → ¬G q ∧ ¬D q) : BlSame bl' st.data.dmem st'.data.dmem := fun b hb q hq ↦
   R.block_keep he (hs b hb) h.lst hq (ho b hb q hq).1 (ho b hb q hq).2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem BlSame.trans {bl : List Region} {d d1 d2 : DataMem} (h : BlSame bl d d1) (h' : BlSame bl d1 d2) : BlSame bl d d2 := fun b hb q hq ↦ (h' b hb q hq).trans (h b hb q hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem BlSame.sub {bl bl' : List Region} {d d' : DataMem} (h : BlSame bl d d') (hs : ∀ b ∈ bl', b ∈ bl) : BlSame bl' d d' := fun b hb ↦ h b (hs b hb)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of a block that stays. -/
 theorem BlSame.word {bl : List Region} {d d' : DataMem} (h : BlSame bl d d') {p : BitVec 64} {m : Nat} (hb : (p, m) ∈ bl) {o n v : Nat} (ho : o + n ≤ m) (hw : WordAt d (p + BitVec.ofNat 64 o) n v) :
     WordAt d' (p + BitVec.ofNat 64 o) n v := hw.of_agree fun i hi ↦ by
   rw [Prove.add_add_ofNat]
   exact h _ hb _ (inRange_of_lt p (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Elements of a block that stays. -/
 theorem EsF.same {bl : List Region} {d d' : DataMem} {p : BitVec 64} {m n : Nat} {f : Nat → E} (h : EsF d p n f) (hs : BlSame bl d d') (hb : (p, m) ∈ bl) (hm : 24 * n ≤ m) : EsF d' p n f := fun i hi ↦ by
   obtain ⟨h1, h2, h3⟩ := h i hi
@@ -111,7 +111,7 @@ theorem EsF.same {bl : List Region} {d d' : DataMem} {p : BitVec 64} {m n : Nat}
 theorem Kp.fw (h : Kp c σc dr G D σ' st st') {ws : List (Nat × BitVec 64)} (hF : FWs c st.data.dmem ws)
     (ho : ((ws.map (·.1)).all fun o ↦ decide (o + 8 ≤ 74480) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl) : FWs c st'.data.dmem ws := hF.keep h.lst (offW_of ho)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Word `i` of the list. -/
 theorem FWs.get {d : DataMem} {ws : List (Nat × BitVec 64)} (h : FWs c d ws) (i : Nat) {o : Nat} {v : BitVec 64} (hi : ws[i]? = some (o, v)) : WordAt d (c.l + BitVec.ofNat 64 o) 8 v.toNat :=
   h (o, v) (List.mem_of_getElem? hi)
@@ -155,11 +155,11 @@ theorem got_al {env : Env} (f : Label) {l : Label} {r n : Nat} (hl : l = f ++ "@
   exact (BitVec.add_zero _).symm
 
 /-- **After a refused allocation**: the code comes to `handle_error` with a layout. -/
-theorem AtL.refused (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc j st) (h0 : reg st.data .rax = 0) {jt : List (Nat × Nat)} {cuts : List Nat} {n v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+theorem AtL.refused (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc j st) (h0 : reg st.data .rax = 0) (why : Host.refuses) {jt : List (Nat × Nat)} {cuts : List Nat} {n v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
     (hw : ∃ lv, run Row.layerCode jt cuts j (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr n v].any (·.ok lf)) = true) :
     Eventually (step1 Host.exe) (fun st' ↦ RefusedExit st' ∧ Reaches st st') st := by
   refine H.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + n)).toBitVec (known := [(.rax, .lit 0)]) hw trivial trivial (ap_ro (by simp)) ⟨h0, trivial⟩ trivial trivial trivial trivial ⟨rfl, trivial⟩
-    ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st' W _ ↦ .done _ ⟨.inl ⟨W.stop.1, ?_⟩, W.reach⟩, trivial⟩
+    ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st' W _ ↦ .done _ ⟨.inl ⟨W.stop.1, ?_, why⟩, W.reach⟩, trivial⟩
   rw [W.regs (.rdi, .lit v) (List.mem_singleton_self _)]
   exact hv
 
@@ -170,11 +170,11 @@ theorem AtCall.malloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
       (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data))
     (fun R hR ↦ H.run.malloc L.malloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
   have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨hne, hR, hb⟩
-  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
+  rcases h4 with ⟨h4, hR, why⟩ | ⟨hne, hR, hb⟩
+  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 why hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
     exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
   · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
 
@@ -186,11 +186,11 @@ theorem AtCall.calloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
       BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0))))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0))))
     (fun R hR ↦ H.run.calloc L.calloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
   have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨⟨hne, hR, -⟩, hb⟩
-  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
+  rcases h4 with ⟨h4, hR, why⟩ | ⟨⟨hne, hR, -⟩, hb⟩
+  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 why hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
     exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
   · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
 

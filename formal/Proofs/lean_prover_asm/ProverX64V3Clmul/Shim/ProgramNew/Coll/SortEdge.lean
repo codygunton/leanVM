@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **32 bytes of region `11` copied** from `src` to `dst` by four 8-byte writes of loads. -/
 theorem copy32 {env : Env} {Sl : SState} {m : MachineData} (hm : Match env Sl m)
@@ -74,7 +74,7 @@ theorem elem_written {env : Env} {Sl : SState} {m : MachineData} (hm : Match env
   exact ⟨u0, hv 99 8 _ (by omega) h99 (by omega) w8, hv 100 16 _ (by omega) h100 hs3 w16,
     hv 96 24 _ (by omega) h96 (by omega) w24, hle, hlt⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An entry's 32 bytes in region `11` at `b = B + 32 e0`, the buffer's entry `e0 + k`. -/
 theorem entry_eq {B b : BitVec 64} {e0 k t : Nat} (hb : b = B + BitVec.ofNat 64 (32 * e0)) :
     b + BitVec.ofNat 64 (32 * k + t) = elemAddr B.toNat 32 (e0 + k) + BitVec.ofNat 64 t := by

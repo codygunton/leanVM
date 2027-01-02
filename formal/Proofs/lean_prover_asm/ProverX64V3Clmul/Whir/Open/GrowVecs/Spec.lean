@@ -34,7 +34,7 @@ def GrowVecsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h, SpecOrAbort (Kraken.label! entryLabel) (fun m ↦ GrowOnePreFor 24 rt S σ h m ∧ GrowFits 24 h) (GrownVec 24 8 rt S σ h (· = max (2 * h.cap.toNat) 4) h.cap.toNat)
 
 /-- The call at `m`. -/
-def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (h : VecHdr) : Fx := { Fx.of rt σ m S 64 [] [] [(reg m .rdi, 16)] with gv := h.block 24 }
+def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (h : VecHdr) : Fx := { Fx.of rt σ m S 64 [] [] [(reg m .rdi, 16)] with gv := h.block 24 }
 
 /-- The new capacity. -/
 def ncap (h : VecHdr) : Nat := max (2 * h.cap.toNat) 4
@@ -43,7 +43,7 @@ def ncap (h : VecHdr) : Nat := max (2 * h.cap.toNat) 4
 def cx (h : VecHdr) : GrowStd.Cx := ⟨8, 24 * ncap h, 24 * h.cap.toNat, h.ptr, h.block 24⟩
 
 /-- **What the call finds.** -/
-structure Ok' [Kraken.Labels] (x : Fx) (h : VecHdr) (a : BitVec 64) : Prop where
+structure Ok' [Host] (x : Fx) (h : VecHdr) (a : BitVec 64) : Prop where
   ok : Ok x
   F : x.F = 64
   gv : x.gv = h.block 24
@@ -52,10 +52,10 @@ structure Ok' [Kraken.Labels] (x : Fx) (h : VecHdr) (a : BitVec 64) : Prop where
   fit : 24 * ncap h + 8 ≤ 2 ^ 63
 
 /-- After `finish_grow`: the refusal, or the new block. -/
-structure FR (x : Fx) (h : VecHdr) (a : BitVec 64) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure FR [Host] (x : Fx) (h : VecHdr) (a : BitVec 64) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g5 : g 5 = a
   g19 : g 19 = BitVec.ofNat 64 (ncap h)
-  ans : (g 20 = 1 ∧ g 21 = 8) ∨ (g 20 = 0 ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ new = [(g 21, 24 * ncap h)] ∧
+  ans : (g 20 = 1 ∧ g 21 = 8 ∧ Host.refuses) ∨ (g 20 = 0 ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ new = [(g 21, 24 * ncap h)] ∧
     ∀ i < 24 * h.cap.toNat, d.dmem.get? (g 21 + BitVec.ofNat 64 i) = x.m0.dmem.get? (h.ptr + BitVec.ofNat 64 i))
 
 end
@@ -149,10 +149,10 @@ theorem s0 (hp : Placed code k) (hv : Ok' x h a) {Sf : Nat} (hfin : FinSpec x.rt
     have g21 : ∀ {v : BitVec 64}, WordAt d2.dmem (g 17 + BitVec.ofNat 64 16 + BitVec.ofNat 64 8) 8 v.toNat → gC [(19, nS)] [] [(0, 16, 20), (0, 24, 21)] (c0.envAt k g st.data) d2 21 = v := fun hw ↦ by
       show word d2.dmem ((c0.envAt k g st.data).base 0 + BitVec.ofNat 64 24) = _
       rw [hbE, ← shift_add _ 16 8]; exact word_at hw
-    rcases hq with ⟨w0, w1, σ', hpost, hng, hlv⟩ | ⟨q, w0, w1, hq0, hal, hsw, hby⟩
+    rcases hq with ⟨w0, w1, why, σ', hpost, hng, hlv⟩ | ⟨q, w0, w1, hq0, hal, hsw, hby⟩
     · have hE := Eff.gain (nw := []) hx hr hS' hh hdf hpost hng hlv (fun _ h ↦ absurd h List.not_mem_nil) (fun z hz ↦ .inl (ha z hz).1) hdf'
       have hF : FR x h a (h.block 24) (gC [(19, nS)] [] [(0, 16, 20), (0, 24, 21)] (c0.envAt k g st.data) d2) d2 :=
-        { g5 := g5, g19 := n1, ans := .inl ⟨g20 w0 (by decide), g21 (v := 8#64) w1⟩ }
+        { g5 := g5, g19 := n1, ans := .inl ⟨g20 w0 (by decide), g21 (v := 8#64) w1, why⟩ }
       exact ⟨_, hE.less (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ .inl h, regR hv hF.g5 hE.hp, al0 rfl rfl, fun _ ↦ hF⟩
     · obtain ⟨hE, -⟩ := Eff.swap (kp := []) hx hr hS' hh hdf hsw (fun _ h ↦ h) (fun y ↦ by show _ ↔ y ∈ h.block 24 ∧ y ∉ h.block 24; simp) fun z hz ↦ (ha z hz).1
       have hF : FR x h a [(q, 24 * ncap h)] (gC [(19, nS)] [] [(0, 16, 20), (0, 24, 21)] (c0.envAt k g st.data) d2) d2 :=
@@ -173,8 +173,8 @@ theorem sR (hp : Placed code k) (hv : Ok' x h a) (hlive : ∀ c ∈ h.block 24, 
   have f := hat.p
   have hfit := hv.fit
   refine hat.at2.walk hp wR ⟨rfl, trivial, trivial⟩ ⟨fun st' hl ↦ .done _ (.inr ?_), fun st' hl ↦ .done _ (.inl ?_), trivial⟩
-  · rcases f.ans with ⟨-, h21⟩ | ⟨h20, -⟩
-    · refine .of_raw hl.2.2.1 ?_
+  · rcases f.ans with ⟨-, h21, why⟩ | ⟨h20, -⟩
+    · refine .of_raw hl.2.2.1 ?_ why
       rw [show reg st'.data .rdi = g 21 from hl.1.regs .rdi _ rR, h21]
       decide
     · exfalso

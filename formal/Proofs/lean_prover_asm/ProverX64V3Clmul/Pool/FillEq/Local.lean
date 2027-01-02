@@ -16,7 +16,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Pool
 public section
 
 /-- **The job's invariant needs only what the trampoline reads, and the job's bytes mapped.** -/
-theorem fillInv_of_mapped [Kraken.Labels] {y : FillLayout} {d d' : DataMem} (h : FillInv y d)
+theorem fillInv_of_mapped [Host] {y : FillLayout} {d d' : DataMem} (h : FillInv y d)
     (hag : ∀ p, FillR y p → d'.get? p = d.get? p) (hm : ∀ p, FillJ y p → (d'.get? p).isSome) : FillInv y d' := by
   have hb := h.ok.base_lt
   have hh := h.ok.hp_lt

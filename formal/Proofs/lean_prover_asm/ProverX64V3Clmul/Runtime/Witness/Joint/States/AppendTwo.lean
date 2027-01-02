@@ -85,9 +85,10 @@ def layA : List (BitVec 64 × Nat) := wsA.map (fun p ↦ (p.1, 8)) ++ (List.rang
 def mA (d : DataMem) : MachineData where
   regs := { rsp := 0x21300008, rdi := 0x20010000, rsi := 0x10000520, rdx := 2 }
   dmem := d
+  fsBase := 0
 
 /-- **The caller's values.** -/
-def callA [Kraken.Labels] [End] (C : Label → Nat) (σ : RtState) : CallG where
+def callA [Host] [End] (C : Label → Nat) (σ : RtState) : CallG where
   σ := σ
   F := 0x212FFF30
   sf := aS
@@ -255,23 +256,23 @@ theorem regs_apart : [(aS, 192), blk].Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r
   decide
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {q : BitVec 64} {S : Nat}
+variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {q : BitVec 64} {S : Nat}
 
 theorem regs_eq [End] : (callA C σ).regs = [(aS, 192), (itT, 1), blk] := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region below `2 ^ 64`. -/
 theorem rg {a : BitVec 64} {n : Nat} (h : InRange a n q) (ha : a.toNat + n < 2 ^ 64) : a.toNat ≤ q.toNat ∧ q.toNat < a.toNat + n :=
   (NativeRustcX64.Sym.inRange_iff (by omega)).mp h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hdr_at {tb : Tbl} (h : InRange (aS + BitVec.ofNat 64 tb.H) 32 q) : 0x20010000 ≤ q.toNat ∧ q.toNat < 0x200100C0 := by
   cases tb <;> exact (fun h ↦ ⟨Nat.le_trans (by decide) h.1, Nat.lt_of_lt_of_le h.2 (by decide)⟩) (rg h (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stack_at (hS : S ≤ 0x120000) : StackAt (mA d) S 0x20020000 0x21300008 := ⟨rfl, by omega, by decide, by decide⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stack_rg (hS : S ≤ 0x120000) (h : scratchRet (mA d) S q) : 0x20020000 ≤ q.toNat ∧ q.toNat < 0x21300010 := by
   have h : (q - (0x21300008#64 - BitVec.ofNat 64 S)).toNat < S + 8 := h
   bv_omega

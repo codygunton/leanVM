@@ -28,7 +28,7 @@ open ProverAsm.Model.End (HeapBlock ProgramRepr)
 @[expose] public section
 
 /-- **The shared memory of `V`, for `b = true` with `TOPOLOGY` detected.** -/
-def ExecVocab.topoIf [Kraken.Labels] (V : ExecVocab) : Bool → ExecVocab
+def ExecVocab.topoIf [Host] (V : ExecVocab) : Bool → ExecVocab
   | true => V.topoed
   | false => V
 
@@ -36,7 +36,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {V : ExecVocab} {b : Bool} {σ : RtState} {d : DataMem} {H : BitVec 64 → Prop} {T : Nat}
+variable [Host] {V : ExecVocab} {b : Bool} {σ : RtState} {d : DataMem} {H : BitVec 64 → Prop} {T : Nat}
 
 /-- With `TOPOLOGY` detected, the state of `V` is enough. -/
 theorem ExecVocab.topoIf_at (h : V.Sh.At σ d H) (hT : TopologyAt T d) : (V.topoIf b).Sh.At σ d H := by
@@ -89,7 +89,7 @@ open ProverAsm.Model.End (HeapBlock)
 
 public section
 
-variable [Kraken.Labels] {V : ExecVocab} {b : Bool}
+variable [Host] {V : ExecVocab} {b : Bool}
 
 theorem topoIf_stable (hV : VStable V) : VStable (V.topoIf b) := by
   cases b with

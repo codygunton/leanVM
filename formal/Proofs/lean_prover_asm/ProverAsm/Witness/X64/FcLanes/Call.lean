@@ -49,7 +49,7 @@ def F : BitVec 64 := ((c.rsp0 - 16#64) &&& BitVec.ofNat 64 M32) - 640#64
 def rows (l w : Nat) : BitVec 64 := c.st + BitVec.ofNat 64 (4096 * l + 8 * w)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`FcLanesPre`'s facts**, by name, and the budget. -/
 structure Ok : Prop where
@@ -100,7 +100,7 @@ structure Latch (l w : Nat) (d : MachineData) : Prop where
 end
 
 /-- What the closure reads and writes (`FcLanesSpec`). -/
-abbrev Rd [Kraken.Labels] : BitVec 64 → Prop := Lanes.FcLanesRd c.S c.st c.m0
+abbrev Rd [Host] : BitVec 64 → Prop := Lanes.FcLanesRd c.S c.st c.m0
 abbrev Wr : BitVec 64 → Prop := scratchRet c.m0 c.S
 
 /-- The closure's postcondition at a machine state. -/
@@ -111,7 +111,7 @@ end Call
 
 /-- **A run of the transpose's stages** from `d` to `d'`: the next stage's start, RSP and `fcKeep`
 kept, memory `d`'s outside the frame and still mapped, the direction flag `d`'s. -/
-structure Steps [Kraken.Labels] (d d' : MachineData) : Prop where
+structure Steps [Host] (d d' : MachineData) : Prop where
   stage : Transpose.StageOk fcT d' ptrRegs []
   rsp : rspOf d' = rspOf d
   regs : ∀ r ∈ fcKeep, d'.regs.get64 r = d.regs.get64 r
@@ -123,7 +123,7 @@ end
 
 public section
 
-theorem Steps.trans [Kraken.Labels] {d1 d2 d3 : MachineData} (h1 : Steps d1 d2) (h2 : Steps d2 d3) :
+theorem Steps.trans [Host] {d1 d2 d3 : MachineData} (h1 : Steps d1 d2) (h2 : Steps d2 d3) :
     Steps d1 d3 where
   stage := h2.stage
   rsp := h2.rsp.trans h1.rsp
@@ -153,13 +153,13 @@ theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {p : BitVec 64} (hp : 
   unfold InRange at hp
   omega
 
-theorem ok_of_pre [Kraken.Labels] (h : FcLanesPre c.S c.st c.m0) (hS : 680 ≤ c.S) : c.Ok := by
+theorem ok_of_pre [Host] (h : FcLanesPre c.S c.st c.m0) (hS : 680 ≤ c.S) : c.Ok := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, hS⟩
 
 namespace Ok
 
-variable [Kraken.Labels] (h : c.Ok)
+variable [Host] (h : c.Ok)
 include h
 
 theorem rsp0_ge : c.S ≤ c.rsp0.toNat := h.stackOk.1

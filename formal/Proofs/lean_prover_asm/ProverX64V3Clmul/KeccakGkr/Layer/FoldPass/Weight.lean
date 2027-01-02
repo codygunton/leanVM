@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **After the task's quad is added** (978): the sums `v` with it, the task's segment in R12, its number there in RBX. -/
-structure Added [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
+structure Added [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
     QuadSt x P W T a v t m where
   r12 : reg m .r12 = BitVec.ofNat 64 (x.M.seg t)
   rbx : reg m .rbx = BitVec.ofNat 64 (t % x.M.tasks)
@@ -42,9 +42,9 @@ sym_walk w948 := run code jt cuts 948 s948
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
+variable [Host] {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keccakWord_iff {d : DataMem} {a w : BitVec 64} : KeccakF.WordAt d a w ↔ WordAt d a 8 w.toNat := by
   refine ⟨fun h ↦ wordAt_of_digits (by have := w.isLt; norm_num; exact this) fun i hi ↦ ?_, fun h i hi ↦ ?_⟩
   · refine (h i (by simpa using hi)).trans ?_
@@ -53,7 +53,7 @@ theorem keccakWord_iff {d : DataMem} {a w : BitVec 64} : KeccakF.WordAt d a w �
     refine (h.get? hi').trans ?_
     simp [Sym.byteOf, Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element as three words. -/
 theorem f192_iff {d : DataMem} {a : BitVec 64} {e : F192} : F192At d a e ↔ ∀ k < 3, WordAt d (a + BitVec.ofNat 64 (8 * k)) 8 (eltW e k).toNat := by
   have z : a + BitVec.ofNat 64 (8 * 0) = a := BitVec.add_zero a

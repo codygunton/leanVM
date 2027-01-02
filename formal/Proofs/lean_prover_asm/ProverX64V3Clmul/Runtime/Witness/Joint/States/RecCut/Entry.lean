@@ -372,7 +372,7 @@ theorem shape_of : RecShape (ra x) := by
 /-! ## The entry -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}
+variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}
 
 variable [End]
 
@@ -426,7 +426,7 @@ theorem arg_two (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : ThreadFac
     rw [h] at h1
     omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The plan of the commitment, in the words of `L0RowsBacking`. -/
 theorem backing_cut (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) :
     Deployment.C4.Target.L0RowsBacking (mR d).dmem (ra x).data 2 ((ra x).μ - 6 + (ra x).ρ) (ra x).ρ (rowWordsOf (ra x).nLanes) (ra x).nLanes := by

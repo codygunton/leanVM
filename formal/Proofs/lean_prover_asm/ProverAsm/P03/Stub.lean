@@ -52,7 +52,7 @@ public theorem pltJmp_of_placed [Host] {k : Nat} (h : Placed stubCode k) : PltJm
   refine s1.bind fun st hst ↦ ?_
   subst hst
   apply Host.eventually_of_interp hi.cons.2
-  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All]
+  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Kraken.Effects.All]
   unfold MachineData.load
   rw [Kraken.Effects.All_require_read_access]
   have ha := rip_label (Host.addrOf (k + 1 + 1)) (Kraken.label! "__tls_get_addr@GOTPCREL")
@@ -81,7 +81,7 @@ public theorem plt_step [Host] {k : Nat} (h : Placed stubCode k) {m : MachineDat
   show step1Acc _ _ Host.exe ⟨m, Kraken.label! ("__tls_get_addr" ++ "@PLT")⟩ _
   rw [e, ← e1]
   apply ProverAsm.Runtime.step1Acc_of_interp hi1
-  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, AddrExpr.interp, ConstExpr.interp!]
+  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!]
   unfold MachineData.load
   have ha := rip_label (Host.addrOf (k + 1 + 1)) (Kraken.label! "__tls_get_addr@GOTPCREL")
   have hl' := loadInt_of_wordAt hw
@@ -100,7 +100,13 @@ public theorem plt_step [Host] {k : Nat} (h : Placed stubCode k) {m : MachineDat
 public theorem pltJmp_of_step [Host] {k : Nat} (h : Placed stubCode k) : PltJmp "__tls_get_addr" := by
   intro m hw
   have hw' : ProverAsm.Runtime.WordAt m.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat := hw
-  exact .step _ _ (plt_step h hw').all fun st hst ↦ .done _ (by
+  have hi := h.1
+  unfold stubCode at hi
+  have e : Kraken.label! ("__tls_get_addr" ++ "@PLT") = Host.addrOf (k + 1) :=
+    (h.label (j := 0) (l := "__tls_get_addr@PLT") rfl).trans (ProverAsm.Runtime.addrOf_label (hi.getElem?_of (i := 0) rfl rfl)).symm
+  -- The library is not entered at an instruction of the program.
+  have hoff : ¬ Host.library.entry (Kraken.label! ("__tls_get_addr" ++ "@PLT")) := e ▸ instr_off (hi.getElem?_of (i := 1) rfl rfl)
+  exact .step _ _ (fun _ ↦ .inr ⟨hoff, (plt_step h hw').all⟩) fun st hst ↦ .done _ (by
     rw [hst, BitVec.ofNat_toNat, BitVec.setWidth_eq, Int64.ofBitVec_toBitVec])
 
 #guard_axioms plt_step

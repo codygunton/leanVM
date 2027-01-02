@@ -201,7 +201,7 @@ theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       ∃ g', At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w317_ok
   refine At2.walk hp hA w317s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r0 w317_rdi (.inr rfl) hpc).mono fun _ h ↦ .inl ⟨(zero_of hc.1), h⟩,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r0 w317_rdi (.inr rfl) hpc (hA.p.res.resolve_right fun h ↦ h.1 (zero_of hc.1)).2).mono fun _ h ↦ .inl ⟨(zero_of hc.1), h⟩,
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c319) he (t := 0) (by decide) hA rfl
         rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e317_319 e317_319_cov hc.1)), trivial⟩
 

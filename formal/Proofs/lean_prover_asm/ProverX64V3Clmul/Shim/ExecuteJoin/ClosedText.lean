@@ -122,6 +122,9 @@ structure Args where
 - `output`, `width`, `wrap`: the output's struct, which names a buffer of fewer than `2 ^ 32` words;
 - `align`, `flag`: the x86-64 calling convention;
 - `outside`: the return address is not in the prover's own code;
+- `thread`: the calling thread's own thread pointer, the FS base, is the host's `Host.tp`. `ExecuteCorrect` is for every host, so for every base: this names the base, it does not fix one;
+- `back`: the return address is not an entry of the C library. This leaves out a caller that jumps to the prover with a library function as the place to return to (a tail call set up to go on in the library). The rest of the library's
+  section need not be named: only at an entry is the library's answer a step;
 - `stack`, `room`: `n` bytes of stack: 32 KiB more than the C library's functions take. A worker's stack has 8224 bytes more;
 - `apart`: the input, the struct, the buffer and the stack do not overlap;
 - `own`, `heap`: none of them is the C library's or kept by the prover, and no heap block is on the stack. -/
@@ -135,6 +138,8 @@ structure Proper (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : Machine
   align : (rspOf m).toNat % 16 = 8
   flag : m.df = false
   outside : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf m ≠ Host.addrOf (k + i)
+  thread : m.fsBase = Host.tp
+  back : ¬ Host.library.entry (retOf m)
   stack : StackOk m a.n
   room : p.rt.budget + 32768 ≤ a.n ∧ p.rt.budget + 8224 ≤ p.Sw
   apart : (∀ q, a.R q → ¬ InRange (reg m .rsi) 32 q ∧ ¬ InRange a.buf (8 * a.cap) q ∧ ¬ scratchRet m a.n q) ∧
@@ -277,7 +282,10 @@ def CallsCorrect [Host] (p : Thread) (entry : Int64) : Prop :=
 A memory leak is not excluded: the text says which blocks are still there after the return, not that the prover has freed its own.
 
 Three things on what it assumes. `Library` includes that the allocator never hands out a block of `2 ^ 56` bytes or more, as each live block is shorter (`LiveMapped`, in each contract's `RtPre` and `RtPost`). `Library` is not only the C library: that `drain`, the dispatch to the thread pool, runs each task once and comes back, and that the two setups of the pool do what their contracts say, is assumed here until the theorem on the threads proves it.
-And on today's model of the machine no real process meets `Library`, as the model has no instruction that calls the system; the contracts of the C library are to change for that. -/
+And on today's model of the machine no real process meets `Library`, as the model has no instruction that calls the system; the contracts of the C library are to change for that.
+
+Two premises of each call (`Proper`) come from the C library beside the program. `thread`: the call is made by a thread whose FS base is `Host.tp`; as the theorem is for each host, that is the real thread's own base, whatever it is.
+`back`: the call does not return to an entry of the C library, as after a tail call set up to go on in a library function. -/
 def ExecuteCorrect : Prop := ∀ [Host] (p : Thread), CodeLoaded → Placement p → Library p → CallsCorrect p (Kraken.label! executeLabel)
 
 end ProverAsm.Statement.Closed

@@ -47,7 +47,7 @@ theorem fgFailureSource_of_fgSpecAl [Host] {sym : Label} {rt : Runtime} {S size 
   refine (h σ m hpre).mono fun st ⟨a, b, c⟩ ↦ ⟨a, b, fun h1 ↦ ?_⟩
   obtain ⟨-, σ', -, -, hcase⟩ := c
   rcases hcase with ⟨-, hl, hq, -⟩ | ⟨h0, -⟩
-  · exact ⟨⟨σ', hl⟩, hq⟩
+  · exact ⟨⟨σ', hl⟩, fun h ↦ (hq h).1⟩
   · rw [h0] at h1
     exact absurd h1 (by decide)
 

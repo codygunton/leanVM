@@ -117,7 +117,7 @@ end
 
 section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The value of an XOR of terms. -/
 @[expose] public def val (l : List Term) : Bool :=
@@ -197,7 +197,7 @@ theorem val_orL? {a b r : List Term} (h : orL? a b = some r) :
         cases h; rw [h3.1, h3.2, val_one]; simp
       · cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mk_at (f : Nat → List Term) {i : Nat} (hi : i < 64) : (mk f).at i = f i := by
   simp [mk, Bits.at, hi]
 
@@ -213,32 +213,32 @@ theorem litBits_sound (n : Nat) : Sound env (litBits n) (BitVec.ofNat 64 n) := f
   · rename_i h; rw [h, val_one]
   · rename_i h; rw [val_nil]; simpa using h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ext_bit_pos {w : Width} (v : BitVec w.bits) {i : Nat} (h : i < w.bits) :
     (ext w v).getLsbD i = v.getLsbD i := by
   rw [ext, BitVec.getLsbD_setWidth, decide_eq_true (Nat.lt_of_lt_of_le h (width_le' w)),
     Bool.true_and]
 where width_le' (w : Width) : w.bits ≤ 64 := by cases w <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ext_bit_neg {w : Width} (v : BitVec w.bits) {i : Nat} (h : ¬ i < w.bits) :
     (ext w v).getLsbD i = false := by
   rw [ext, BitVec.getLsbD_setWidth, BitVec.getLsbD_of_ge v i (by omega), Bool.and_false]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_bit (w : Width) (x : BitVec 64) {i : Nat} (h : i < w.bits) :
     (low w x).getLsbD i = x.getLsbD i := by
   rw [low, BitVec.getLsbD_setWidth, decide_eq_true h, Bool.true_and]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem width_le (w : Width) : w.bits ≤ 64 := by cases w <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shiftCount_lt (y : BitVec 64) : shiftCount .W64 y < 64 := by
   unfold shiftCount
   exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rotl_bit (x : BitVec 64) {s i : Nat} (hs : s < 64) (hi : i < 64) :
     (x.rotateLeft s).getLsbD i = x.getLsbD ((i + 64 - s) % 64) := by
   rw [BitVec.getLsbD_rotateLeft, Nat.mod_eq_of_lt hs]
@@ -246,7 +246,7 @@ theorem rotl_bit (x : BitVec 64) {s i : Nat} (hs : s < 64) (hi : i < 64) :
   · rw [ite_eq_left h, show (i + 64 - s) % 64 = 64 - s + i by omega]
   · rw [ite_eq_right h, show (i + 64 - s) % 64 = i - s by omega, decide_eq_true hi, Bool.true_and]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rotr_bit (x : BitVec 64) {s i : Nat} (hs : s < 64) (hi : i < 64) :
     (x.rotateRight s).getLsbD i = x.getLsbD ((i + s) % 64) := by
   rw [BitVec.getLsbD_rotateRight, Nat.mod_eq_of_lt hs]
@@ -254,10 +254,10 @@ theorem rotr_bit (x : BitVec 64) {s i : Nat} (hs : s < 64) (hi : i < 64) :
   · rw [ite_eq_left h, show (i + s) % 64 = s + i by omega]
   · rw [ite_eq_right h, show (i + s) % 64 = i - (64 - s) by omega, decide_eq_true hi, Bool.true_and]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low64 (x : BitVec 64) : low .W64 x = x := BitVec.setWidth_eq x
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ext64 (x : BitVec 64) : ext .W64 x = x := BitVec.setWidth_eq x
 
 theorem eval_bin (op : BinOp) (w : Width) (a b : Sym) :

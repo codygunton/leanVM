@@ -90,7 +90,7 @@ theorem lib2_noDf : lib2.all noDf = true := by decide +kernel
 
 /-- **Each step of the host keeps the direction flag.** -/
 theorem dfKept2 : DfKept :=
-  dfKept_of_noDf host2 (show (placeProg codes callLabels ++ lib2).all noDf = true from place_noDf codes_noDf lib2_noDf)
+  dfKept_of_noDf host2 (fun _ h ↦ h) (show (placeProg codes callLabels ++ lib2).all noDf = true from place_noDf codes_noDf lib2_noDf)
 
 /-- **`getenv` returns null.** -/
 theorem getenv2 (rt : Runtime) (S : Nat) : GetenvDbgProfSpec rt S :=

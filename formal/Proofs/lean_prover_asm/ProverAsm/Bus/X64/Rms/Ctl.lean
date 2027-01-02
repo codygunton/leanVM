@@ -262,7 +262,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+variable [Host] {σ : List (Nat × Sym)} {env : Env}
 
 theorem lkAll_eval {l : List (Nat × Sym)} (h : lkAll σ l = true) {j : Nat} {T : Sym} (hj : (j, T) ∈ l) :
     gOf σ env j = T.eval env := by
@@ -270,7 +270,7 @@ theorem lkAll_eval {l : List (Nat × Sym)} (h : lkAll σ l = true) {j : Nat} {T 
   simp only [beq_iff_eq] at this
   exact gOf_some this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keeps_sub {js js' : List Nat} (h : keeps σ js = true) (hs : ∀ j ∈ js', j ∈ js) : keeps σ js' = true :=
   List.all_eq_true.mpr fun j hj => List.all_eq_true.mp h j (hs j hj)
 

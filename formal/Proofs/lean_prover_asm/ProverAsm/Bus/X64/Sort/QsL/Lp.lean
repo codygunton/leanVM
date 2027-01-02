@@ -25,7 +25,7 @@ set_option Elab.async false
 
 /-! ## Conditions and ghosts -/
 
-theorem condsOk_mem [Kraken.Labels] {E : Env} {p : SBool × Bool} :
+theorem condsOk_mem [Host] {E : Env} {p : SBool × Bool} :
     ∀ {cs : List (SBool × Bool)}, CondsOk E cs → p ∈ cs → p.1.eval E = p.2
   | [], _, h => absurd h List.not_mem_nil
   | _ :: _, ⟨h1, h2⟩, h => by
@@ -33,7 +33,7 @@ theorem condsOk_mem [Kraken.Labels] {E : Env} {p : SBool × Bool} :
     · exact h1
     · exact condsOk_mem h2 h
 
-theorem condB_eval [Kraken.Labels] {E : Env} {lf : Leaf} {c : SBool} {b : Bool} (hc : CondsOk E lf.conds)
+theorem condB_eval [Host] {E : Env} {lf : Leaf} {c : SBool} {b : Bool} (hc : CondsOk E lf.conds)
     (h : condB c b lf = true) : c.eval E = b := by
   have mem : ∀ p ∈ lf.conds, p.1.eval E = p.2 := fun p hp => condsOk_mem hc hp
   simp only [condB, Bool.or_eq_true, List.contains_iff_mem] at h
@@ -55,7 +55,7 @@ theorem sv_low {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (18 ≤ q.1
     simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at h
     simp only [List.lookup, show (j == a) = false by simp; omega, ih h.2]
 
-theorem sv_low2 [Kraken.Labels] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+theorem sv_low2 [Host] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p Sy lim = true) {j : Nat} (hj : j < 18) :
     sv σ j = .var j := by
   simp only [edgeOk2, Bool.and_eq_true] at h
@@ -78,7 +78,7 @@ theorem edgeP_parts [Kraken.Labels] {A B : Cut2} {piv : Sym → Bool} {lf : Leaf
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 /-- Ghost 29 of an edge into a cut with ghost 29: ghost 20 plus ghost 24. -/
-theorem al29_eq [Kraken.Labels] {B : Cut2} {σ' : List (Nat × Sym)} (h : al29 B σ' = true)
+theorem al29_eq [Host] {B : Cut2} {σ' : List (Nat × Sym)} (h : al29 B σ' = true)
     (hB : B.rs.any (·.1 == 29) = true) (env : Env) : gOf σ' env 29 = gOf σ' env 20 + gOf σ' env 24 := by
   simp only [al29, hB, Bool.not_true, Bool.false_or, beq_iff_eq] at h
   show (sv σ' 29).eval env = (sv σ' 20).eval env + (sv σ' 24).eval env
@@ -91,7 +91,7 @@ theorem σOf_anC (s : Shape) (b : Bool) (Sy : SState) : σOf (anC s b) Sy = σOf
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_dec22 {x : Sym} (hx : dec22 x = true) (h1 : (E.vars 22).toNat < 2 ^ 32) (hz : 0 < (E.vars 22).toNat) :
     (x.eval E).toNat = (E.vars 22).toNat - 1 := by
@@ -198,13 +198,13 @@ theorem piv_leaf (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ 
         fun o hp => al29_eq (edgeP_parts (hall 2 o hp).1).2.2 (by simp [pl, part, rs0]) _⟩
 
 omit [Host] [Inhabited α] in
-theorem gC28_other [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} {j : Nat} (hj : j ≠ 28) :
+theorem gC28_other [Host] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} {j : Nat} (hj : j ≠ 28) :
     gC σ' [(.rax, 28)] [] E d j = (sv σ' j).eval E := by
   have h : (28 == j) = false := by simp only [beq_eq_false_iff_ne]; omega
   simp [gC, List.find?, h]
 
 omit [Host] [Inhabited α] in
-theorem gC28 [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
+theorem gC28 [Host] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
     gC σ' [(.rax, 28)] [] E d 28 = d.regs.get64 .rax := by
   simp [gC, List.find?]
 

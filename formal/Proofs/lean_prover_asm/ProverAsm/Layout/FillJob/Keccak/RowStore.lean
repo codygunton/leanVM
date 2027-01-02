@@ -93,7 +93,7 @@ def LastChk (A : Cut2) : Prop :=
     | _ => false) = true
 
 section
-variable [Kraken.Labels] (J : Job)
+variable [Host] (J : Job)
 
 /-- **The buffer with the first `m` columns of row `j` written**, the rows before it whole. -/
 def BufP (j m : Nat) (d : DataMem) : Prop :=
@@ -255,7 +255,7 @@ theorem rowsFold_succ {N : Nat} (f : Nat → Array K) (b : ProverAsm.Model.Witne
   rfl
 
 /-- The block's buffer after row `j`. -/
-theorem kBuf_succ [Kraken.Labels] (J : Job) {j : Nat} (hj : j < J.n) :
+theorem kBuf_succ [Host] (J : Job) {j : Nat} (hj : j < J.n) :
     J.bufAt shape (j + 1) = setRow (J.bufAt shape j) j
       (keccakRow (J.a.ctx .keccak) (J.kr j) (J.inp j) (LeanVM.Semantics.keccakF1600 (J.inp j))) := by
   have hin : (J.a.ctx .keccak).keccakInput (J.st + j) = J.inp j := by
@@ -290,7 +290,7 @@ theorem bufP_all {j : Nat} {d : DataMem} (h : BufP J j 137 d) (hj : j < J.n) (h1
     rfl
 
 omit [Host] in
-theorem bufP_zero [Kraken.Labels] {j : Nat} {d : DataMem} (h : BufB d (rspOf J.m0 + BitVec.ofNat 64 bufOff)
+theorem bufP_zero [Host] {j : Nat} {d : DataMem} (h : BufB d (rspOf J.m0 + BitVec.ofNat 64 bufOff)
     (J.bufAt shape j)) :
     BufP J j 0 d := fun c hc κ hκ u hu => by
   have := h c hc κ hκ u hu
@@ -389,7 +389,7 @@ theorem kn0_eval {A : Cut2} (hcA : RCut A) {P : (Nat → BitVec 64) → MachineD
 
 omit [Host] in
 /-- The facts at ghosts that keep the row's. -/
-theorem RowS.ghosts [Kraken.Labels] {j m : Nat} {g g' : Nat → BitVec 64} {d : MachineData} (h : RowS J j m g d)
+theorem RowS.ghosts [Host] {j m : Nat} {g g' : Nat → BitVec 64} {d : MachineData} (h : RowS J j m g d)
     (hg : ∀ x ∈ rKeep, g' x = g x) : RowS J j m g' d :=
   { h with
     com := ⟨h.com.1, h.com.2.1, fun x hx =>
@@ -441,7 +441,7 @@ theorem st_step (hp : Placed code k) (hJ : Start J) {A B : Cut2} {T : List (Nat 
     · exact src_word hcA hA hK hm h u (by omega)
 
 omit [Host] in
-theorem lastC_eval [Kraken.Labels] {E : Env} {j n : Nat} (h50 : E.vars 50 = BitVec.ofNat 64 j)
+theorem lastC_eval [Host] {E : Env} {j n : Nat} (h50 : E.vars 50 = BitVec.ofNat 64 j)
     (hn : E.vars 1006 = BitVec.ofNat 64 n) (hj : j < 32) (hn32 : n ≤ 32) : lastC.eval E = !decide (j + 1 = n) := by
   show (!CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (E.vars 50) (BitVec.ofNat 64 1)) (E.vars 1006)) = _
   rw [h50, hn, add64, ← BitVec.ofNat_add, eq64]
@@ -456,7 +456,7 @@ theorem lastC_eval [Kraken.Labels] {E : Env} {j n : Nat} (h50 : E.vars 50 = BitV
 
 omit [Host] in
 /-- The block's rows written are the block's buffer. -/
-theorem blockOut_n [Kraken.Labels] (h : J.st < J.nR) : blockOut .keccak J.a J.t = J.bufAt shape J.n := by
+theorem blockOut_n [Host] (h : J.st < J.nR) : blockOut .keccak J.a J.t = J.bufAt shape J.n := by
   rw [show blockOut .keccak J.a J.t = J.bufAt shape (J.cnt shape) from Blk.blockOut_eq shape J h]
   congr 1
   exact Nat.min_comm _ _

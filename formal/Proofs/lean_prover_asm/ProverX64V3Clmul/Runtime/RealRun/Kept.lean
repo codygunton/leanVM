@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Hints (tableBytes onceOff indexOff coarseOff)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def staticRanges (l : List (Label × Nat)) : List (BitVec 64 × Nat) := l.map fun x ↦ (addrOf x.1, x.2)
 

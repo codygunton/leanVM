@@ -55,7 +55,7 @@ theorem natOfBytes_map_range (g : Nat → UInt8) (n : Nat) :
     simp
 
 /-- **A load is the runtime's word.** -/
-theorem load_eq_wordOf [Kraken.Labels] (env : Env) (r off : Nat) {n : Nat} :
+theorem load_eq_wordOf [Host] (env : Env) (r off : Nat) {n : Nat} :
     env.load r off n =
       BitVec.ofNat 64 (ProverAsm.Runtime.wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =

@@ -33,7 +33,7 @@ def Thaw (E : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) (X : BitVec 64 
 /-- `malloc`. -/
 def MallocFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) : Prop :=
   E.Fn S (Kraken.label! "malloc") (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
-    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
 
 /-- `free` of a live block. -/
 def FreeFn [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) : Prop :=
@@ -78,7 +78,7 @@ theorem Thaw.call {σ σ1 : RtState} {S S1 : Nat} {m m1 : MachineData} {X X1 : B
 
 theorem MallocFn.spec {rt : Runtime} {S : Nat} {σ : RtState} (h : MallocFn E rt S σ) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "malloc")
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ E.OnStk S m)
-    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := h
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) := h
 
 theorem FreeFn.spec {rt : Runtime} {S n : Nat} {σ : RtState} (h : FreeFn E rt S σ n) : NativeRustcX64.Sym.Cfg.SpecR E.tr (Kraken.label! "free")
     (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n) ∈ σ.live ∧ (∀ i < n, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ CallRule m ∧

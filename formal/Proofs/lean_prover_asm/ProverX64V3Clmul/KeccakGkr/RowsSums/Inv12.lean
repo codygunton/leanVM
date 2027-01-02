@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The claim's hypotheses.** -/
 structure Hyp (x : Cx) (A : OpenAddrs) (I : OpenIn) : Prop extends Good x where
@@ -142,7 +142,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {x : Cx} {A : OpenAddrs} {I : OpenIn} {g g' : Nat → BitVec 64} {d : MachineData}
+variable [Host] {x : Cx} {A : OpenAddrs} {I : OpenIn} {g g' : Nat → BitVec 64} {d : MachineData}
 
 theorem Hyp.src_inv (h : Hyp x A I) : (openSrc A x.n I).Inv x.m0.dmem := h.hsrc ▸ h.inv.srcInv
 

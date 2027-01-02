@@ -696,7 +696,8 @@ theorem codes_noDf : (codes.all fun f ↦ f.code.all noDf) = true := by
 
 /-- **Each step of the host keeps the direction flag**: no directive of its program is `cld` or `std`. -/
 theorem host_dfKept : @DfKept host :=
-  dfKept_of_noDf host (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
+  dfKept_of_noDf host (fun _ h ↦ h)
+    (show (placeProg codes callLabels ++ lib).all noDf = true from place_noDf codes_noDf lib_noDf)
 
 /-- **With room in the heap, this host's `malloc` and `calloc` do not fail**, and its `free` keeps the room. This is a
 fact of the bump allocator here. No theorem on the prover's code takes it. -/
@@ -759,8 +760,8 @@ theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (star
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
 theorem host_links : @BuildLink (@instLabelsOfHost host) ∧
     NoWrap (@addrOf (@instLabelsOfHost host) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
-    @EntryProve.claim_wrap (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts⟩
+  ⟨@EntryProve.build_link host slotOf (startOf cellsAt) host_facts,
+    @EntryProve.claim_wrap host slotOf (startOf cellsAt) host_facts⟩
 
 /-- **All clauses at Prove's entry hold together on the host of all pinned functions**, with the 14 contracts of the C
 library and with no premise. -/
@@ -1102,8 +1103,8 @@ theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
 theorem linksS : @BuildLink (@instLabelsOfHost hostS) ∧
     NoWrap (@addrOf (@instLabelsOfHost hostS) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
-    @EntryProve.claim_wrap (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS⟩
+  ⟨@EntryProve.build_link hostS slotOf (startOf cellsAt) factsS,
+    @EntryProve.claim_wrap hostS slotOf (startOf cellsAt) factsS⟩
 
 theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
   @WarmProve.ThreadFacts.mk (@instLabelsOfHost hostS) (startOf cellsAt)
@@ -1141,7 +1142,7 @@ theorem stand_contracts {B S : Nat} (h : B ≤ S) (Sw : Nat) : RuntimeContracts 
     WarmProve.cellW (startOf cellsAt scratchDtpoffLabel) := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩⟩ := stand_placed
   obtain ⟨_, h6⟩ := placedS_Isa_OnceCall
-  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
+  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 trivial ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
 
 theorem stand_bcmp (S : Nat) : BcmpSpecDf S := by
   obtain ⟨⟨_, h⟩, -⟩ := stand_placed

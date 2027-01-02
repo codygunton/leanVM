@@ -24,7 +24,7 @@ open ProverAsm.Model.Witness.Tables (derefRow bitK)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {B : Blk}
+variable [Host] {B : Blk}
 
 /-- **The mode's flag `m`** as the walks compute it from the mode's byte (ghost 91): `bitK (mode == m)`. -/
 theorem flagS_eval {E : Env} {md : LeanVM.Semantics.DerefMode}

@@ -64,7 +64,7 @@ theorem EntryAt.el {d : DataMem} {p : BitVec 64} {t : LocalEntry} (h : EntryAt d
   ⟨by rw [show p + BitVec.ofNat 64 (24 * 0) = p from BitVec.add_zero p]; exact h.1, h.2.1, h.2.2.1, h.2.2.2⟩
 
 section
-variable [Kraken.Labels] {c : LCall} {x : Rx} {d : MachineData}
+variable [Host] {c : LCall} {x : Rx} {d : MachineData}
 
 /-- A byte of the frame is on the call's stack. -/
 theorem frame_ret (he : LEntry c) {q : BitVec 64} (hq : InRange c.l 74480 q) : scratchRet c.m0 c.N q := he.stk_ret (he.frameOk.1.frame_stk hq)
@@ -132,7 +132,7 @@ end
 /-! ## The regions of a template -/
 
 section
-variable [Kraken.Labels] {c : LCall} {d : MachineData}
+variable [Host] {c : LCall} {d : MachineData}
 
 /-- Read-only regions. -/
 theorem RegsAt.ro {B : Cut2} {g : Nat → BitVec 64} {rs : List (Nat × Nat)} (hrs : B.rs = (17, 74480) :: rs) (hro : (List.range rs.length).all (fun r ↦ decide (r + 1 ∈ B.ro)) = true)
@@ -193,7 +193,7 @@ theorem red_fixed [Kraken.Labels] : (addrOf ".LCPI228_3", 16) ∈ proveImageAll.
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, red_mem.1, rfl⟩)))
 
 /-- **The reduction's table**: a region, aligned, its two words. -/
-theorem Rx.Run.redTab [Kraken.Labels] {c : LCall} {x : Rx} {d : MachineData} (he : LEntry c) (hl : LinkOk proveImageAll) (h : x.Run c d) :
+theorem Rx.Run.redTab [Host] {c : LCall} {x : Rx} {d : MachineData} (he : LEntry c) (hl : LinkOk proveImageAll) (h : x.Run c d) :
     Reg1 c.dc d (addrOf ".LCPI228_3", 16) ∧ (addrOf ".LCPI228_3").toNat % 16 = 0 ∧
       (∀ i < 8, d.dmem.get? (addrOf ".LCPI228_3" + BitVec.ofNat 64 i) = some (Sym.byteOf (BitVec.ofNat 64 ProverAsm.Field.Lanes.tab0) i)) ∧
       ∀ i < 8, d.dmem.get? (addrOf ".LCPI228_3" + BitVec.ofNat 64 (8 + i)) = some (Sym.byteOf (BitVec.ofNat 64 ProverAsm.Field.Lanes.tab1) i) := by

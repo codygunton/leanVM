@@ -28,10 +28,10 @@ def OffObjs (F : BitVec 64 → Prop) (L : List (BitVec 64 × Nat)) : Prop :=
   ∀ q ∈ L, ∀ i < q.2, ¬ F (q.1 + BitVec.ofNat 64 i)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {F : BitVec 64 → Prop} {S : Nat} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {H : HoldSet} {F : BitVec 64 → Prop} {S : Nat} {σ σ' : RtState}
   {m m' : MachineData} {W : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)} {bl : List HeapBlock}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OffObjs.range (h : OffObjs F L) {b : BitVec 64 × Nat} (hb : b ∈ L) : ∀ q, F q → ¬ InRange b.1 b.2 q :=
   fun _ hq hin ↦ by
     obtain ⟨i, hi, rfl⟩ := range_offset hin

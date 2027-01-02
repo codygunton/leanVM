@@ -34,7 +34,7 @@ abbrev HBlk (bl : BitVec 64) (n : Nat) : (Nat → BitVec 64) → BitVec 64 → P
   fun _ x => InRange bl n x
 
 /-- The writes of a leaf that calls. -/
-theorem writes_of_callOk2 [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem writes_of_callOk2 [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {A B : Cut2} {p : Nat} {Sy : SState}
     {lim clim cp : List (Nat × Nat × Nat)} (h : callOk2 σ res resM A B p Sy lim clim cp = true) :
     writesWithin Sy lim = true := by

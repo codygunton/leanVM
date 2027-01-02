@@ -20,11 +20,11 @@ public section
 
 /-- **`end`'s `fp` and `next_free`** (`end = Prediction::start(b)`), at the frame's words `684` and
 `944`, four bytes each. -/
-@[expose] def EndW [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (b : Nat) (d : DataMem) : Prop :=
+@[expose] def EndW [Host] (c : Ctx) (p : Prediction Arg) (b : Nat) (d : DataMem) : Prop :=
   WordAt d (c.R + 684#64) 4 (p.start b).fp ∧ WordAt d (c.R + 944#64) 4 (p.start b).nextFree
 
 /-- `EndW` where the frame's two words are the same. -/
-theorem EndW.agree [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {b : Nat} {d d' : DataMem}
+theorem EndW.agree [Host] {c : Ctx} {p : Prediction Arg} {b : Nat} {d d' : DataMem}
     (h : EndW c p b d)
     (hfr : ∀ u, (684 ≤ u ∧ u < 688) ∨ (944 ≤ u ∧ u < 948) →
       d'.get? (c.R + BitVec.ofNat 64 u) = d.get? (c.R + BitVec.ofNat 64 u)) :

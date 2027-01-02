@@ -67,7 +67,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 /-- The frame's bytes are on the callee's side of the call's stack. -/
 theorem frame_scr (he : Entry c) {a : BitVec 64} (h : InRange c.base 112 a) : scratch c.m0 c.n a := by

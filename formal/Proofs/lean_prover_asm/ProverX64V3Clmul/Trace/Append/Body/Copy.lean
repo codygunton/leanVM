@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.Resize
 public import ProverX64V3Clmul.Trace.Append.Body.Ren
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # The copy of a table's chunks' pointers (x86-64)
@@ -111,7 +112,7 @@ theorem CopyOk.as [Host] {T : Tab} {cc : CopyCuts} (h : CopyOk T cc) : CopyAs .i
 /-! ## The states -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The copy's state**, `i` pointers copied: the resize done (`C` chunks of pointers `cp`), `dst` a
 live block of `8 C` bytes at `p`, none of them the buffer's, a chunk's or, but the old buffer's, a
@@ -210,7 +211,7 @@ local macro "copy_decide" : tactic =>
 /-! ## What the copy keeps -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The resize's state survives** a change of memory in bytes `D` of live blocks, none the
 buffer's or, but the old buffer's, a block of the start's. -/
@@ -777,7 +778,7 @@ theorem s1_spec {k : Nat} (hC : CopyAs ρ T cc) (hp : Placed T.seg k) {rt : Runt
 /-- `raw_vec::handle_error`'s block (`.LBB507_698`) reaches the stop, RSP the frame's. -/
 theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : CopyAs ρ T cc) {k : Nat} (hp : Placed T.fail2 k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail2) (hrsp : reg st.data .rsp = F)
-    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
+    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) (href : Host.refuses) :
     Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -791,7 +792,7 @@ theorem fail_stop2 {Stp : MachineState → Prop} [AllocEnds Stp] (hC : CopyAs ρ
   rintro st' ⟨hm1, -, hst⟩
   rw [hL] at hst
   obtain ⟨hpc', -⟩ := hst
-  exact .done _ (AllocEnds.alloc (.of_raw hpc' ((hm1.regs .rdi _ hv).trans_ne h0)))
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' ((hm1.regs .rdi _ hv).trans_ne h0) href))
 
 /-- **`dst`'s allocation** (`.LBB507_230`): `malloc(8 C)`, then by `C` and the overlap of `dst` with
 the buffer to the loop of 16, of 4, or `.LBB507_248`; or, the allocation failing, a stop. -/
@@ -885,7 +886,8 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
   have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
-  rw [← hC.abi.view_reg st2.data (r := .rax) rfl] at hnew
+  have hcau : reg st2.data .rax = 0 → Host.refuses := fun h0 ↦ ProverAsm.Runtime.cause_of_null ha.2.1 h0
+  rw [← hC.abi.view_reg st2.data (r := .rax) rfl] at hnew hcau
   set p := reg (ρ.view st2.data) .rax with hpdef
   have hrsp2' : reg (ρ.view st2.data) .rsp = X.F := by
     rw [ρ.view_rsp]
@@ -941,8 +943,10 @@ theorem dst_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k3 : Nat} (hC 
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- `malloc` failed.
     rintro st3 ⟨hm3, ⟨hc1, -⟩, hpc3⟩
+    rw [hA] at hc1
+    have h0 : p = 0 := by simpa using hc1
     exact Eventually.mono (fail_stop2 (Stp := Stp) hC hp3 hpc3 ((ρ.view_rsp _).symm.trans ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F)))
-      (fun t ht ↦ hm3.kept hwf2 _ (hwf2.mapped 0 _ _ rfl t ht)) hF.noWrap) fun st h ↦ ⟨p, .inr (.inr (.inr h))⟩
+      (fun t ht ↦ hm3.kept hwf2 _ (hwf2.mapped 0 _ _ rfl t ht)) hF.noWrap (hcau h0)) fun st h ↦ ⟨p, .inr (.inr (.inr h))⟩
   · rintro ⟨d, pc⟩ ⟨hm3, ⟨-, hc0, -⟩, hpc3⟩
     simp only [Stop.Ok] at hpc3
     subst hpc3

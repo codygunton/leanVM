@@ -31,7 +31,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
 
 /-! ## An entry left -/
 

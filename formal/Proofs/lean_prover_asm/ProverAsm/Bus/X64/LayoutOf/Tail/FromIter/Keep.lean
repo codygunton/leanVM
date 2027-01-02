@@ -18,7 +18,7 @@ open ProverAsm.Bus.X64.LayoutOf.Body (Blk Eff live_apart inRegions_append)
 public section
 
 /-- **The blocks `T` go and come back**, with their bytes. -/
-theorem eff_keep [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ2 : RtState} {W : BitVec 64 → Prop} {T came : List Blk}
+theorem eff_keep [Host] {rt : Runtime} {S : Nat} {σ σ2 : RtState} {W : BitVec 64 → Prop} {T came : List Blk}
     {m m' : MachineData} (E : Eff rt S σ σ2 W T (came ++ T) m m')
     (hT : ∀ y, InRegions T y → m'.dmem.get? y = m.dmem.get? y) : Eff rt S σ σ2 W [] came m m' := by
   obtain ⟨r, hl, hl2⟩ := E.live

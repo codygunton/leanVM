@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E0 : Env} {S : SState} {md : MachineData}
+variable [Host] {E0 : Env} {S : SState} {md : MachineData}
 
 /-- The bytes a store writes: the word's 24 and the state's. -/
 theorem store_off (hm : Match E0 S md) (hwf : E0.WFRo) {a : BitVec 64} (h14 : E0.regions[14]? = some (a, 32))

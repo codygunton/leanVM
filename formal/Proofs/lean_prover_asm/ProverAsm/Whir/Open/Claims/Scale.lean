@@ -70,7 +70,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {c w : E} (h23 : env.vars 23 = lw0 c) (h24 : env.vars 24 = lw1 c) (h25 : env.vars 25 = lw2 c) (h26 : env.vars 26 = lw1 c ^^^ lw0 c) (h27 : env.vars 27 = lw0 c ^^^ lw2 c)
+variable [Host] {env : Env} {c w : E} (h23 : env.vars 23 = lw0 c) (h24 : env.vars 24 = lw1 c) (h25 : env.vars 25 = lw2 c) (h26 : env.vars 26 = lw1 c ^^^ lw0 c) (h27 : env.vars 27 = lw0 c ^^^ lw2 c)
   (h28 : env.vars 28 = lw1 c ^^^ lw2 c) (h31 : env.vars 31 = lw0 w) (h32 : env.vars 32 = lw1 w) (h33 : env.vars 33 = lw2 w) (h29 : env.vars 29 = BitVec.ofNat 64 tab0) (h30 : env.vars 30 = BitVec.ofNat 64 tab1)
 include h23 h24 h25 h26 h27 h28 h31 h32 h33 h29 h30
 

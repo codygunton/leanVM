@@ -32,7 +32,7 @@ theorem loop_cC2 : LoopCut cC2 := ⟨by decide +kernel, rfl, rfl, rfl, by decide
 theorem loop_cC3 : LoopCut cC3 := ⟨by decide +kernel, rfl, rfl, rfl, by decide, by decide⟩
 
 /-- **`fp + od` as a `u32`** (`odS`), from `fp` and `od`, both `u32`s. -/
-theorem eval_odS [Kraken.Labels] {env : Env} {x y : Nat} (h115 : env.vars 115 = BitVec.ofNat 64 x)
+theorem eval_odS [Host] {env : Env} {x y : Nat} (h115 : env.vars 115 = BitVec.ofNat 64 x)
     (h112 : env.vars 112 = BitVec.ofNat 64 y) (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     odS.eval env = BitVec.ofNat 64 (addU32 x y) := by
   have hx64 : x % 2 ^ 64 = x := Nat.mod_eq_of_lt (Nat.lt_trans hx (by decide))

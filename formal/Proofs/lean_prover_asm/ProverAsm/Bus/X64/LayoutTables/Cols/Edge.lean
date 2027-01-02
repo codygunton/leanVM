@@ -58,7 +58,7 @@ theorem add_one (i : Nat) : BitVec.ofNat 64 i + BitVec.ofNat 64 1 = BitVec.ofNat
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The shorter length, `cmovb` of the column's and the name's. -/
 theorem minO_eval {lc ln : Nat} (h21 : env.load 2 8 8 = BitVec.ofNat 64 lc) (h29 : env.vars 29 = BitVec.ofNat 64 ln)
@@ -135,9 +135,9 @@ end
 /-! ## Loads at the cuts -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's 8-byte load of a `usize`. -/
 theorem load_usize {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]? = some (b, n))
     (h : UsizeAt env.mem0 (off b o) v) : env.load r o 8 = BitVec.ofNat 64 v := by
@@ -146,7 +146,7 @@ theorem load_usize {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]?
   rw [load_word hm, Env.base_eq hb]
   exact word_of_usizeAt h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's 1-byte load. -/
 theorem load_byte {r : Nat} {b : BitVec 64} {n o : Nat} {t : UInt8} (hb : env.regions[r]? = some (b, n))
     (h : BytesAt env.mem0 (off b o) [t]) : env.load r o 1 = BitVec.ofNat 64 t.toNat := by

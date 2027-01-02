@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The slot's address: the pointer plus `24 · len`. -/
-theorem slotAt_eval [Kraken.Labels] (env : Env) (p l : Nat) :
+theorem slotAt_eval [Host] (env : Env) (p l : Nat) :
     (slotAt p l).eval env = env.vars p + BitVec.ofNat 64 (24 * (env.vars l).toNat) := by
   simp only [slotAt, eval_mkAdd64, eval_mkBin, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_mul, BitVec.mul_assoc,

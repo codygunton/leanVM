@@ -28,19 +28,19 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 variable {Trace Block : Type}
 
 /-- At `.LBB32_28`: the proof's length written, within the buffer's capacity. -/
-def QFits [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+def QFits [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ bs, r.cpu C x = .ok bs ∧ bs.length ≤ c.cap ∧ PF C c x r dp rb rb bs.length 0 g d
 
 /-- Past `memcpy`: the proof's bytes in the buffer. -/
-def QCopied [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input)
+def QCopied [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input)
     (r : Run) (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   ∃ bs, r.cpu C x = .ok bs ∧ bs.length ≤ c.cap ∧ PF C c x r dp rb rb bs.length 0 g d ∧
     BytesAt d.dmem c.buf bs
 
 /-- Past the proof's buffer's `free`, the proof longer than the buffer's capacity. -/
-def QLong [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+def QLong [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ bs, r.cpu C x = .ok bs ∧ c.cap < bs.length ∧ PF C c x r dp rb [] bs.length 0 g d
 
@@ -54,7 +54,7 @@ theorem natAt_wordOf {R : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {v :
     omega)).2
 
 /-- `a ≤ b` as the walk tests it. -/
-theorem le_cond [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem le_cond [Host] (env : Env) (a b : Sym) :
     (SBool.or (.cmp .ult .W64 a b) (.cmp .eq .W64 a b)).eval env =
       decide ((a.eval env).toNat ≤ (b.eval env).toNat) := by
   show (CmpOp.apply .ult .W64 _ _ || CmpOp.apply .eq .W64 _ _) = _

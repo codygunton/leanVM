@@ -35,7 +35,7 @@ open LeanVM.Protocol.KeccakHash
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell tb q : BitVec 64} {sc : Scratches} {kind : TableKind}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {p wp cell tb q : BitVec 64} {sc : Scratches} {kind : TableKind}
   {a : FillArgs} {m : MachineData}
 
 /-- `FillGap` keeps `IN_TASK` off the windows. -/
@@ -109,8 +109,8 @@ theorem not_tableFillReturn (h1 : Wave0.Runtime.BodiesPlaced (Wave0.Runtime.Runt
     (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : Wave0.Runtime.PoolPlacement σ T p wp cell sc m.dmem) (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height)
     (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length) (he : off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel)
     (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0)
-    {t : Nat → MachineState} (hr : ProverX64V3Clmul.DispKit.Trace t) (h0 : t 0 = ⟨m, Kraken.label! v.fill⟩) (hs : ∀ n, ¬ AtStop (t n)) : ¬ Wave0.Runtime.P05TableFillReturn rt S Sw Sf Sd cell tb o := fun h ↦
-  let ⟨n, _, hn⟩ := (tableFillReturn_stops h h1 h2 h3 h4 h5 h6 h7 hk hD ht ho hpre hP hi hh hj he hne).along_trace hr h0
+    {t : Nat → MachineState} (hr : ProverX64V3Clmul.DispKit.Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h0 : t 0 = ⟨m, Kraken.label! v.fill⟩) (hs : ∀ n, ¬ AtStop (t n)) : ¬ Wave0.Runtime.P05TableFillReturn rt S Sw Sf Sd cell tb o := fun h ↦
+  let ⟨n, _, hn⟩ := (tableFillReturn_stops h h1 h2 h3 h4 h5 h6 h7 hk hD ht ho hpre hP hi hh hj he hne).along_trace hr hbase h0
   hs n hn
 
 end

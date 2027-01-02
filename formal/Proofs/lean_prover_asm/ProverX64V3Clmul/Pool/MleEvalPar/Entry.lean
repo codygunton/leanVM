@@ -52,7 +52,7 @@ structure MemOk (S : Nat) (σ : RtState) (W : BitVec 64 → Prop) (m : MachineDa
 /-- Memory `d` in a run from `m`, on the claim's own bytes: its job's bytes as at `m`, but for the other workers' slots; its
 stack and the job's bytes mapped; the saved registers and the return address in place. After `__tls_get_addr` a claim that
 runs beside others knows no more. -/
-structure MemIn [Kraken.Labels] (S : Nat) (y : MleLayout) (cell : BitVec 64) (w : Nat) (m : MachineData) (d : DataMem) :
+structure MemIn [Host] (S : Nat) (y : MleLayout) (cell : BitVec 64) (w : Nat) (m : MachineData) (d : DataMem) :
     Prop where
   same : ∀ p, MleJ y cell p → ¬ y.Slots p ∨ InRange (y.slot w) 32 p → d.get? p = m.dmem.get? p
   kept : ∀ p, scratchRet m S p ∨ MleJ y cell p → (d.get? p).isSome
@@ -61,14 +61,14 @@ structure MemIn [Kraken.Labels] (S : Nat) (y : MleLayout) (cell : BitVec 64) (w 
 
 /-- `Rd` and `Wr` hold what the trampoline of a claim of worker `w`, entered at `m`, accesses: the job's bytes but the other
 workers' slots; its stack and its worker's slot. -/
-structure MleIn [Kraken.Labels] (S : Nat) (y : MleLayout) (cell : BitVec 64) (w : Nat) (m : MachineData)
+structure MleIn [Host] (S : Nat) (y : MleLayout) (cell : BitVec 64) (w : Nat) (m : MachineData)
     (Rd Wr : BitVec 64 → Prop) : Prop where
   rd : ∀ p, MleJ y cell p → ¬ y.Slots p → Rd p
   slot : ∀ p, InRange (y.slot w) 32 p → Rd p ∧ Wr p
   stk : ∀ p, scratchRet m S p → Rd p ∧ Wr p
 
 /-- What the trampoline's proof uses of a claim's precondition. -/
-structure Ctx [Kraken.Labels] (S S' : Nat) (y : MleLayout) (cell : BitVec 64)
+structure Ctx [Host] (S S' : Nat) (y : MleLayout) (cell : BitVec 64)
     (m : MachineData) (c : Claim) : Prop where
   hS : S' + 152 ≤ S
   st : StackOk m S
@@ -143,7 +143,7 @@ theorem ofNat_wordOf {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) 
     BitVec.ofNat 64 (wordOf d a 8) = x := by
   rw [h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem reg_of_keepsAll [Host] {env : Env} {S : SState} {m : MachineData}
     {rs : List Reg64} (hregs : ∀ r v, S.reg r = some v → reg m r = v.eval env)
     (h : keepsAll S rs = true) {r : Reg64} (hr : r ∈ rs) : reg m r = env.regs r := by
   have := List.all_eq_true.mp h r hr
@@ -152,10 +152,10 @@ theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineDat
 
 
 section
-variable [Kraken.Labels] {S S' : Nat} {y : MleLayout} {cell : BitVec 64}
+variable [Host] {S S' : Nat} {y : MleLayout} {cell : BitVec 64}
   {m : MachineData} {c : Claim}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_self_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n < 2 ^ 64) :
     InRange a n (a + BitVec.ofNat 64 i) := ProverX64V3Clmul.Runtime.inRange_add hn hi
 
@@ -233,7 +233,7 @@ theorem slot_apart' (hx : Ctx S S' y cell m c) {a : BitVec 64} {n : Nat} (hn : 0
   apart_of_not_inRange (slot_lt hx) (by decide) hn
     fun i hi hin ↦ h i hi (slot_in hx.inv.ok hx.claim.2.2 hin)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_symm {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart b n' a n := by
   unfold Apart at *
   omega
@@ -426,7 +426,7 @@ variable [Host] {k : Nat}
 
 /-- The machine `st1` at the call of `__tls_get_addr`, back at `next`: the saved registers in the frame, memory as at the
 entry `m` off the frame's 152 bytes. -/
-structure AtCall [Kraken.Labels] (y : MleLayout) (m : MachineData) (next : Int64) (st1 : MachineState) : Prop where
+structure AtCall [Host] (y : MleLayout) (m : MachineData) (next : Int64) (st1 : MachineState) : Prop where
   pc : st1.pc = Kraken.label! "__tls_get_addr@PLT"
   ret : retOf st1.data = next
   rsp : rspOf st1.data = fb m + 8#64

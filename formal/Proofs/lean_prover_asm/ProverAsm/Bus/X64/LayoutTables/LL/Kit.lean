@@ -55,7 +55,7 @@ theorem blkIn_short [Kraken.Labels] {N : Nat} {c : Cut2} (h : c.rs.length ≤ N)
   omega
 
 /-- **A cut's regions from 7 on are its blocks `bl`, born.** -/
-theorem mk_blkIn7 [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
+theorem mk_blkIn7 [Host] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
     (hborn : ∀ q < bl.length, 7 + q ∈ c.born) (hb7 : ∀ j ∈ c.born, 7 ≤ j) {g : Nat → BitVec 64}
     {L : List (BitVec 64 × Nat)} (hL : ∀ x ∈ bl.map (fun p => (g p.1, p.2)), x ∈ L) : BlkIn 7 c g L := by
   intro j hj' b sz hb

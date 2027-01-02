@@ -7,6 +7,8 @@ public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Contract.Layout.ArgsUnique
+public meta import Bridge.ProverAsm.Statement.Whir.X64
+public meta import ProverAsm.Contract.Whir.PcsOpen
 
 /-!
 # The opening's entry hypotheses hold together
@@ -457,7 +459,7 @@ theorem length_nibble (t : Array E) : (ProverAsm.Contract.Whir.nibbleTables t).l
   rw [length_flatMap_const _ 64 (fun o ↦ ?_), List.length_range]
   rw [length_flatMap_const _ 32 (fun h ↦ by simp), List.length_range]
 
-theorem length_queriesBytes : queriesBytes.length = 960 := by decide +kernel
+theorem length_queriesBytes : queriesBytes.length = 960 := by heavy_decide
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   intro e he
@@ -845,7 +847,7 @@ def mO : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspO, rdi := UInt64.ofBitVec aPs, rsi := 16,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aData, r8 := UInt64.ofBitVec aConfig,
               r9 := UInt64.ofBitVec aClaims },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkO : StackOk mO S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1224,7 +1226,7 @@ def mR : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aConfig, rsi := 16,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aBasis, r8 := UInt64.ofBitVec aTarget,
               r9 := UInt64.ofBitVec aData },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkR : StackOk mR SR :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (SR + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1420,7 +1422,7 @@ theorem lanesAt : ProverAsm.Contract.Whir.LaneRoundsAt dm aLanes lr0 terms0 := b
     u 12 (by decide) rfl rfl (by decide), u 13 (by decide) rfl rfl (by decide), by decide, by decide⟩
 
 /-- The fragments' state: RSP `rspF`. -/
-def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm }
+def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm, fsBase := 0 }
 
 theorem stackOkF : StackOk mF S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1532,7 +1534,7 @@ theorem basis_pre : BasisPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW basisLoc s
 /-- The ring switch's state at `open_batch_mixed_whir_stacked`'s site (`openRingLoc`): RSP `rspF`, its frame
 holding the `RingSwitchOpen`'s claims' buffer at `104`, the `ProverState` at `280` and the `RingSwitchOpen` at
 `18072`; RBX the claims' count `1`. -/
-def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm }
+def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm, fsBase := 0 }
 
 theorem stackOkG : StackOk mG S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1633,7 +1635,7 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
 def mFR : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aOut, rsi := UInt64.ofBitVec aW, rdx := 0,
               rcx := 1, r8 := UInt64.ofBitVec aTarget },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- **`fold_rows`' entry hypotheses hold**, its table `.LCPI693_0` among the callees' at its label. -/
 theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
@@ -1649,7 +1651,7 @@ theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
 def mFR2 : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aStates, rsi := UInt64.ofBitVec aOut,
               rdx := 2, rcx := 1, r8 := UInt64.ofBitVec aTarget },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- A prefix of held bytes is held. -/
 theorem holdsAt_prefix {d : DataMem} {a : BitVec 64} {bs bs' : List UInt8} (h : HoldsAt d a bs)

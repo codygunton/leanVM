@@ -171,7 +171,9 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     (hlim : ∀ q ∈ lim, q.1 = 1 ∧ q.2.2 ≤ 296) {σ' : RtState}
     (hn : RtNow c.rc σ' st'.data.dmem) (hth : SameThreads c.σ₀ σ')
     (hpost : StartPost shimRepr c.x c.outp c.res c.σ₀ c.m0 σ' st'.data.dmem)
-    (hleaves : StartLeaves (c.S + fsz) c.tb c.σ₀ σ' c.res c.m0 st'.data) : Final c st' := by
+    (hleaves : StartLeaves (c.S + fsz) c.tb c.σ₀ σ' c.res c.m0 st'.data)
+    (hrf : fieldOf st'.data.dmem c.res 0 = 2 ^ 64 - 1 ∧ fieldOf st'.data.dmem c.res 1 % 2 ^ 32 = ProverAsm.Model.Shim.allocFailed → Host.refuses) :
+    Final c st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   have hfx := hA.fixed
   have := h.rsp
@@ -221,7 +223,7 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     hn.2.2.2 p hp
   refine .inl ⟨h1, h2, ⟨σ', ⟨⟨rtPost_saved h3 fun _ h ↦ h, hn.1, hn.2.1, ?_, fun p hp ↦ (hown p hp).elim .inl
       (.inr ∘ .inl),
-    hn.2.2.1, hth⟩, hown⟩, (hm.df.trans hdf), hout, hpost, hleaves⟩⟩
+    hn.2.2.1, hth⟩, hown⟩, (hm.df.trans hdf), hout, hpost, hleaves, hrf⟩⟩
   refine h4.mono fun q hq ↦ ?_
   rcases hq with hq | hq | hq | hq
   · rcases inLim_append.mp hq with hq | hq

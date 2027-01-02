@@ -16,7 +16,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Commit.Room
 
 public section
 
-theorem Frame.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt') {σ σ' : RtState}
+theorem Frame.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt') {σ σ' : RtState}
     {W G : BitVec 64 → Prop} {m m' : MachineData} (h : Frame rt σ σ' W G m m') : Frame rt' σ σ' W G m m' :=
   ⟨h.1, hw _ _ h.2.1, h.2.2⟩
 
@@ -60,8 +60,7 @@ theorem PackedEq.PackedEqIn.mono {Stp Stp' : MachineState → Prop} {r : List E}
     PackedEq.PackedEqIn Stp' rt rt' Sc X r :=
   fun S σ lines D m hm ↦ (h S σ lines D m hm).mono fun _ h ↦ h.imp_right (hS _)
 
-omit [Host] in
-theorem EqTab.EqTabPre.weak [Kraken.Labels] (hw : Weaker rt rt') {S : Nat} {σ : RtState}
+theorem EqTab.EqTabPre.weak (hw : Weaker rt rt') {S : Nat} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {r : List E} {m : MachineData}
     (h : EqTab.EqTabPre rt S Sc σ X lines D r m) : EqTab.EqTabPre rt' S Sc σ X lines D r m :=
   { h with rt := RtPre.weak hw h.rt }

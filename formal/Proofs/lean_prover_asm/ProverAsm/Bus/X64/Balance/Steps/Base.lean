@@ -35,7 +35,7 @@ def entryB : List Nat := [1, 2, 3, 4, 5, 6]
 theorem limOk_of {A : Cut2} {lim : List (Nat × Nat × Nat)} (h : limB A lim = true) : LimOk A entryB lim = true := h
 
 /-- A ghost below 31 that `σ` keeps. -/
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (h : keepsLow σ = true) (env : Env) {j : Nat} (hj : j < 31) :
+theorem gOf_low [Host] {σ : List (Nat × Sym)} (h : keepsLow σ = true) (env : Env) {j : Nat} (hj : j < 31) :
     gOf σ env j = env.vars j := by
   have hj' := List.all_eq_true.mp h j (List.mem_range.mpr hj)
   simp only [beq_iff_eq] at hj'
@@ -44,7 +44,7 @@ theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (h : keepsLow σ = true
   rfl
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
 
 /-- **The state's facts**: the runtime at `σ`, the entry's data memory kept, the blocks `L` the function allocated,
 the inputs as at the entry. -/

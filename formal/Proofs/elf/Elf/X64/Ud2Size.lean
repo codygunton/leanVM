@@ -256,16 +256,16 @@ accepts the ELF, the `Host` that `mkX64Host` builds places code function `i` at 
 (`Placed`), with its directive `j` at the address of `X64ElfLayout.structuralOk_addrOf`, and each
 `ud2` directive `j` of the function ends 2 bytes after it starts. -/
 theorem verifyX64Elf_ud2Size {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
-    (hok : verifyX64Elf spec elfBytes lay = .ok ()) {i : Nat} (hi : i < spec.codeFns.length) :
-    letI : Host := mkX64Host spec lay (verifyX64Elf_structuralOk hok)
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) (tp : UInt64) {i : Nat} (hi : i < spec.codeFns.length) :
+    letI : Host := mkX64Host spec lay (verifyX64Elf_structuralOk hok) tp
     ∃ k, Placed spec.codeFns[i].2 k ∧
       (∀ j ≤ spec.codeFns[i].2.length, Host.addrOf (k + j) =
         Int64.ofNat (lay.codeAddrs.getD i 0 + codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) j)) ∧
       ∀ j, spec.codeFns[i].2[j]? =
           some (Directive.instr (Instr.regular .W64 .W64 Kraken.X64.Operation.ud2) : _root_.Directive) →
         Host.addrOf (k + j + 1) = Host.addrOf (k + j) + 2 := by
-  letI : Host := mkX64Host spec lay (verifyX64Elf_structuralOk hok)
-  obtain ⟨k, hP, haddr⟩ := X64ElfLayout.structuralOk_addrOf spec lay (verifyX64Elf_structuralOk hok) hi
+  letI : Host := mkX64Host spec lay (verifyX64Elf_structuralOk hok) tp
+  obtain ⟨k, hP, haddr⟩ := X64ElfLayout.structuralOk_addrOf spec lay (verifyX64Elf_structuralOk hok) tp hi
   obtain ⟨slice, lk, hm⟩ := verifyX64Elf_match hok hi
   exact ⟨k, hP, haddr, fun _ hj => addrOf_ud2 haddr hm hj⟩
 

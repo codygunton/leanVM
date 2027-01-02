@@ -36,7 +36,7 @@ def EntryAt (ns : List FNode) (a : BitVec 64) (i : Nat) (e : BitVec 64) (n : FNo
   n ∈ ns ∧ n.a = a ∧ n.vals[i]? = some v ∧ e = a + BitVec.ofNat 64 (96 + 24 * i)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At the key's entry** (`PG`): the loop's facts, `w` words consumed, the key counted; every
 `Vec` at most `w - 1 - loW cj` long; the entry node `g 80`'s `g 79`th, its `Vec` at `g 85`. -/
@@ -70,7 +70,7 @@ theorem addr_in {b a : BitVec 64} {o lo hi N : Nat} (hN : b.toNat + N < 2 ^ 64) 
   exact ⟨t, by omega, by omega, rfl⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
 
 /-- A block the function holds: live, data memory, ending below `2^64`, each byte the runtime's at
 the entry or not data memory then. -/

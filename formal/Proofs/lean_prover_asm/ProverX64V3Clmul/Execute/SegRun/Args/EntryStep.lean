@@ -34,7 +34,7 @@ public section
 variable {c : Call}
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- **The empty table in the frame**, as `reserve_rehash` takes it. -/
@@ -126,7 +126,7 @@ theorem rehash_pre {d : MachineData} (hrt : RtNow c c.σ [] d) (hd : rspOf d = c
     obtain ⟨j, hj, h5⟩ := inH h
     exact (he.safe_frame hrt.own hj).2 ⟨l, hl, i, hi, h5.symm⟩
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- An allocated table's block, as `ArgsPost` names it. -/
 theorem block_eq {ctrl : BitVec 64} {m b : Nat} (h3 : 3 ≤ m) (hb : m + 1 = 2 ^ b) :
     HashTable.block 40 ctrl m = [cellTableBlock ctrl m] := by

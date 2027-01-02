@@ -34,7 +34,7 @@ abbrev AtF [Host] (k F S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
   At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)
 
 /-- **A cut's regions from `N` on are its blocks `bl` (base ghost, bytes), born.** -/
-theorem mk_blkIn [Kraken.Labels] {N : Nat} {c : Cut2} {rs0 bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
+theorem mk_blkIn [Host] {N : Nat} {c : Cut2} {rs0 bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
     (hN : rs0.length = N) (hborn : ∀ q < bl.length, N + q ∈ c.born) (hbN : ∀ j ∈ c.born, N ≤ j)
     {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)} (hL : ∀ x ∈ blksAt bl g, x ∈ L) : BlkIn N c g L := by
   intro j hj' b sz hb

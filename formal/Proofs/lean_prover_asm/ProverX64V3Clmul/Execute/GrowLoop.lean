@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.GrowOneAlloc
 public import ProverX64V3Clmul.Execute.GrowStep
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Heavy
 
 /-!
 # `Mem::grow`'s loop and contract (x86-64)
@@ -181,7 +182,7 @@ structure Called (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (h0 : VecHdr
   len : ps.length = n
   more : len0 + n ≤ (reg m0 .rsi).toNat / 65536
   kept : Locals S m0 st.data.dmem
-  res : reg st.data .rax = 0 ∨
+  res : reg st.data .rax = 0 ∧ Host.refuses ∨
     ∃ σ, reg st.data .rax ≠ 0 ∧ Carry rt S σ0 h0 len0 m0 n σ hv (ps ++ [reg st.data .rax]) st.data
 
 /-- **The call of `calloc`**, from the loop's head. -/
@@ -220,7 +221,7 @@ theorem head_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0) (hcallo
       (fun hp ↦ c1.mem_not_own hp (ho.resolve_right id)) fun hp ↦ (c1.stack_ok h hp).1 (ho.resolve_right id))
       (c1.locals h p hp), ?_⟩
   by_cases hp0 : reg st2.data .rax = 0
-  · exact .inl hp0
+  · exact .inl ⟨hp0, hal.2.1.elim (·.2.2) fun e ↦ absurd hp0 e.1⟩
   · rcases hal.2.1 with ⟨h0', -⟩ | ⟨-, hh, -, hl⟩
     · exact absurd h0' hp0
     · rw [hn] at hh hl
@@ -313,7 +314,7 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
   -- The run's state when RAX is a page.
   have hcarry : (postEnv k m0 st.data).regs .rax ≠ 0 →
       ∃ σ, Carry rt S σ0 h0 len0 m0 n σ hv (ps ++ [reg st.data .rax]) st.data := fun hne ↦
-    C.res.elim (fun h0' ↦ absurd h0' hne) fun ⟨σ, _, c⟩ ↦ ⟨σ, c⟩
+    C.res.elim (fun h0' ↦ absurd h0'.1 hne) fun ⟨σ, _, c⟩ ↦ ⟨σ, c⟩
   have hne : ∀ {b}, (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (postEnv k m0 st.data) = b → b = false → (postEnv k m0 st.data).regs .rax ≠ 0 :=
     fun hc hb hz ↦ by rw [zero_eval, hz, hb] at hc; exact absurd hc (by decide)
@@ -321,16 +322,20 @@ theorem post_step (hp : Placed code k) (h : GrowPre rt S σ0 h0 len0 m0)
     rw [List.getElem?_append_right (by rw [C.len]), C.len, Nat.sub_self]
     rfl
   refine walk_then hp wPost hwf ⟨trivial, trivial, rfl, trivial⟩ C.pc hm0
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st1 ⟨hm, ⟨hc1, hc2, _⟩, hpc⟩ ↦ ?_,
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, ⟨hc1, hc2, _⟩, hpc⟩ ↦ ?_,
       fun st1 ⟨hm, ⟨hc1, hc2, _⟩, hpc⟩ ↦ ?_, trivial⟩
   · -- RAX null: `handle_alloc_error`.
+    have href : Host.refuses := by
+      have h0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval (postEnv k m0 st.data) = true := hc.1
+      rw [zero_eval] at h0
+      exact C.res.elim (·.2) fun ⟨_, h, _⟩ ↦ absurd (beq_iff_eq.mp h0) h
     have hk1 : Locals S m0 st1.data.dmem := fun p hp ↦ hm.kept_ro hwf p (C.kept p hp)
     have hwf1 := failEnv_wf (k := k) h (d := st1.data) hk1
     have hm1 : Match (failEnv k m0 st1.data) failS st1.data :=
       match_ofMachine ⟨rfl, trivial⟩
         ⟨(hm.regs .rsp _ fail_rsp).trans rfl, trivial⟩ trivial trivial trivial
     exact walk_then hp wFail hwf1 ⟨rfl, trivial⟩ hpc hm1
-      ⟨fun st2 ⟨_, _, hpc2⟩ ↦ .done _ (.inl (.of_alloc hpc2.1)), trivial⟩
+      ⟨fun st2 ⟨_, _, hpc2⟩ ↦ .done _ (.inl (.of_alloc hpc2.1 href)), trivial⟩
   · -- A page, room in the table: the store.
     obtain ⟨σ, c⟩ := hcarry (hne hc2 rfl)
     obtain ⟨hrsp, hr15, -⟩ := post_regs
@@ -575,8 +580,6 @@ public theorem grow_spec [Host] {k : Nat} {rt : Runtime} {S : Nat} (hp : Placed 
   · exact .done _ (.inl hd)
   · exact loop hp hpre hcalloc hgrow ((reg m .rsi).toNat / 65536 + 1) 0 σ h0 [] st H (by omega)
 
-/-- info: 'ProverX64V3Clmul.Execute.Grow.grow_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms grow_spec
+#guard_axioms grow_spec
 
 end ProverX64V3Clmul.Execute.Grow

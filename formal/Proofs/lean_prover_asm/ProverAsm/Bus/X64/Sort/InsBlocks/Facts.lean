@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- `insertion_sort_shift_left<&LeafBlock>`'s precondition (`InsertionBlocksSpec`'s). -/
-abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List Nat) (key : Nat → Nat)
+abbrev Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List Nat) (key : Nat → Nat)
     (m : MachineData) : Prop :=
   SortPre rt S σ UsizeAt 8 2 ps m ∧ OffsetsAt σ S m (reg m .rdi) ps key
 

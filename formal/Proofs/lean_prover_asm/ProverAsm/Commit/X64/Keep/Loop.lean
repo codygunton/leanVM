@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte of one of the runtime's GOT slots. -/
 def GotB (a : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 a
@@ -51,7 +51,7 @@ theorem got_same {σ σ' : RtState} {d d' : DataMem} (h1 : GotSlots σ d) (h2 : 
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (h1.1 l hl).2.1 hin
   rw [(h2.1 l hl).1.byte hi, (h1.1 l hl).1.byte hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime could change at the start is its memory, unmapped, or a scratch's. -/
 theorem rtMem_out {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BitVec 64}
     (h : RtMem σ0 T sc.lines m0.dmem a) : σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a := by
@@ -64,7 +64,7 @@ theorem rtMem_out {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- What the runtime could change after the dispatches since the start, it could change at the start. -/

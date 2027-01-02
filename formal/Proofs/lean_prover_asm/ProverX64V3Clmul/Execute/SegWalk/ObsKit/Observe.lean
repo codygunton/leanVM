@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (below_eval atLeast_eval)
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The second own range's not-own flag**, rustc's form: `1` exactly when the cell `c` is not in
 `[lo, hi)` (ghosts `42`, `43`). -/

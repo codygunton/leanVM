@@ -28,7 +28,7 @@ set_option Elab.async false
 /-! ## The cuts' facts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The number of elements. -/
 abbrev nOf (vs : List UInt8) : Nat := vs.length / 24
@@ -121,7 +121,7 @@ theorem src_elem (p : BitVec 64) (i : Nat) :
   rw [← ofNat_mul', Nat.mul_comm]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `elemAt p x`'s value: `p + 24 x`. -/
 theorem elemAt_eval (p x : Sym) :

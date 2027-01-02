@@ -84,7 +84,7 @@ theorem den_limT {el : Nat → F192} (xs ys zs : List Nat) {k : Nat} (hk : k < 3
     rw [List.map_cons, den_cons, ih]
     simp [opV, Atom.val, xorN]
 
-theorem isL_sound [Kraken.Labels] {env : Env} {el : Nat → F192} {f : Nat → BitVec 64} {e : Tab} (he : env.vars = gv f (limbN el) e) {zs : List Nat} {k : Nat} (hk : k < 3) {s : Sym} (h : isL e zs k s = true) :
+theorem isL_sound [Host] {env : Env} {el : Nat → F192} {f : Nat → BitVec 64} {e : Tab} (he : env.vars = gv f (limbN el) e) {zs : List Nat} {k : Nat} (hk : k < 3) {s : Sym} (h : isL e zs k s = true) :
     s.eval env = limb (prodE el zs) k := by
   unfold isL at h
   split at h
@@ -93,7 +93,7 @@ theorem isL_sound [Kraken.Labels] {env : Env} {el : Nat → F192} {f : Nat → B
     exact den_limT _ _ _ hk
   · cases h
 
-theorem okT_sound [Kraken.Labels] {env : Env} {el : Nat → F192} {f f' : Nat → BitVec 64} {e T : Tab} (he : env.vars = gv f (limbN el) e) {g : Nat} {s : Sym} (h : okT e T g s = true) :
+theorem okT_sound [Host] {env : Env} {el : Nat → F192} {f f' : Nat → BitVec 64} {e T : Tab} (he : env.vars = gv f (limbN el) e) {g : Nat} {s : Sym} (h : okT e T g s = true) :
     s.eval env = gv f' (limbN el) T g := by
   unfold okT at h
   rw [Bool.and_eq_true] at h

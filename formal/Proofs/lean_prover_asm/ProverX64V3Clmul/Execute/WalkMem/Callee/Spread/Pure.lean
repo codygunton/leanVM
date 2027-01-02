@@ -270,7 +270,7 @@ theorem mem_foldl_erase_block {l : List (BitVec 64 × Nat)} {h : VecHdr} {size :
 
 /-! ## A leaf's words -/
 
-variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+variable [Host] {env : Env} {S : SState} {st : MachineData}
 
 /-- **A word no write covers** keeps the value it had in `env.mem0`. -/
 theorem word_kept (hm : Match env S st) {r : Nat} {b : BitVec 64} {sz : Nat}

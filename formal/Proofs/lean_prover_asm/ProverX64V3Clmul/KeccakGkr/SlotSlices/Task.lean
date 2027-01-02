@@ -222,7 +222,7 @@ theorem shl3 (n : Nat) : BitVec.ofNat 64 n <<< 3 = BitVec.ofNat 64 (8 * n) := by
   omega
 
 omit [Host] in
-theorem align_ok [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 32 = 0) : ((alignFact r 32).1.eval env).toNat < (alignFact r 32).2 := by
+theorem align_ok [Host] {env : Env} {r : Nat} (h : (env.base r).toNat % 32 = 0) : ((alignFact r 32).1.eval env).toNat < (alignFact r 32).2 := by
   show ((Sym.bin .and .W64 (.ptr r 0) (.lit (32 - 1))).eval env).toNat < 1
   have e : (Sym.bin .and .W64 (.ptr r 0) (.lit (32 - 1))).eval env = env.base r &&& 31#64 := by simp [Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [e, BitVec.toNat_and, show (31#64).toNat = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, h]

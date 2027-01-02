@@ -21,7 +21,7 @@ open NativeRustcX64
 
 public section
 
-variable [Kraken.Labels] {exe : Executable} {rt : Runtime} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop}
+variable [Host] {exe : Executable} {rt : Runtime} {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop}
   {st : MachineState} {P : MachineState → Prop}
 
 /-- A call of a memory function reads only the budget of the runtime. -/

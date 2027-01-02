@@ -154,7 +154,7 @@ theorem counts_ok {k : Nat} (hk : k ≤ 22) : CountsOk (St k).1 (St k).2.1 := by
 /-! ## The way to the dispatch -/
 
 section
-variable [Kraken.Labels] {c : SegRun.Top.Ctx}
+variable [Host] {c : SegRun.Top.Ctx}
 
 theorem pass_rows (h1 : c.plan = thePlan) (h2 : c.prog = theProg) (h3 : c.x0 = St 0) : ∀ k, k ≤ 5 → Serial.PassRows c (St 0) (St 0) (St k) (ems k)
   | 0, _ => by

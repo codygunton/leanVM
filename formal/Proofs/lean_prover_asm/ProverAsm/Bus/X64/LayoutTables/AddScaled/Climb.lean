@@ -29,7 +29,7 @@ set_option Elab.async false
 /-! ## The path in `other`'s tree -/
 
 /-- A region's base, through a pointer. -/
-theorem ptr_eval [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
+theorem ptr_eval [Host] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
     (h : env.regions[r]? = some (b, n)) : (Sym.ptr r 0).eval env = b := by
   show env.base r + BitVec.ofInt 64 0 = b
   rw [Env.base_eq h]

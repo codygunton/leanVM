@@ -30,7 +30,7 @@ public section
 /-! ## The sizes -/
 
 /-- **A side has fewer than `2^40` leaves.** -/
-theorem lenOf_lt {c : Call} [Kraken.Labels] (hE : AtEntry c) (s : BusState) {l : Nat} (hl : l < 3) : lenOf c.a s l < 2 ^ 40 := by
+theorem lenOf_lt {c : Call} [Host] (hE : AtEntry c) (s : BusState) {l : Nat} (hl : l < 3) : lenOf c.a s l < 2 ^ 40 := by
   have hb := sides_small hE.call.inputs.bounded
   have key : ∀ (bs : List ProverAsm.Model.Bus.Balance.Block) (r), bs ∈ [(sidesOf c.a.L).1, (sidesOf c.a.L).2.1, (sidesOf c.a.L).2.2] →
       ProverAsm.Model.Bus.Leaves.sideLen (bs.map ProverAsm.Model.Bus.Leaves.ofBalanceBlock, r) < 2 ^ 40 := fun bs r hbs ↦ by

@@ -60,7 +60,7 @@ theorem names_nodup {α : Type} [DecidableEq α] {B P P' own : List α} {old v r
   grind
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ5 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ1 σ5 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
   {m0 m m5 : MachineData} {lines5 : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {qs : List Nat} {lam : E}
 
 /-- **The state at block `_712`.** -/

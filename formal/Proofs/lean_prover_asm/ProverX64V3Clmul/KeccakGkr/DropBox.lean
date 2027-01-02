@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public meta import ProverX64V3Clmul.KeccakGkr.DropSkipBlock
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockBox
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockBox
+import ProverAsm.Heavy
 
 /-!
 # The drop of a `Box<SkipBlock>` (x86-64)
@@ -34,7 +35,7 @@ open NativeRustcX64.Sym.Cfg (RtPostFree)
 
 /-- The drop's precondition: the `SkipBlock`'s (`DropPre`), the box a live block of `nBox` bytes at
 RDI, off the stack and the return address, other than the vectors' buffers. -/
-def BoxPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf) (nBox : Nat)
+def BoxPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf) (nBox : Nat)
     (m : MachineData) : Prop :=
   DropPre rt S σ v1 v2 v3 m ∧ (reg m .rdi, nBox) ∈ σ.live ∧
     (∀ i < nBox, ¬ scratchRet m (S + 16) (reg m .rdi + BitVec.ofNat 64 i)) ∧
@@ -273,8 +274,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.DropBox.drop_box_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_box_spec
+#guard_axioms drop_box_spec
 
 end ProverX64V3Clmul.KeccakGkr.DropBox

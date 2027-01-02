@@ -36,7 +36,7 @@ def startRegions [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, and, but the start's
 regions, what code that dispatches may write (`DispatchMem`) and the transcript's memory (the `ProverState`'s
 regions at the eighth stack word), which `prove_products_with`, `send` and the sumchecks write. -/
-def Out [Kraken.Labels] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+def Out [Host] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
     (a : BalanceArgs) (m0 : MachineData) (p : BitVec 64) : Prop :=
   σ0.own p ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) p ∨
     ((DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p) ∧

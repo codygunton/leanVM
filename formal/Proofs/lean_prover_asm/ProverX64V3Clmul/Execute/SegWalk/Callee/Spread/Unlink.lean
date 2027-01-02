@@ -33,7 +33,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- **The table at the hit**, the bucket `I`, the group before it at `bef`. -/
-structure At [Kraken.Labels] (c : SCtx) (x : St) (I bef : Nat) (d : DataMem) : Prop where
+structure At [Host] (c : SCtx) (x : St) (I bef : Nat) (d : DataMem) : Prop where
   hI : I ≤ x.h.x.links.mask
   befLe : bef ≤ x.h.x.links.mask
   mir : HashTable.RawTable.mirrorPos x.h.x.links.mask I = bef + 16
@@ -50,7 +50,7 @@ structure At [Kraken.Labels] (c : SCtx) (x : St) (I bef : Nat) (d : DataMem) : P
 
 namespace At
 
-variable [Kraken.Labels] {c : SCtx} {x : St} {I bef : Nat} {d : DataMem} (E : At c x I bef d)
+variable [Host] {c : SCtx} {x : St} {I bef : Nat} {d : DataMem} (E : At c x I bef d)
   {q : BitVec 64}
 include E
 
@@ -123,7 +123,7 @@ theorem bc {o : Nat} (h1 : o < x.h.x.links.mask + 17) (hq : InRange (bucketA x.h
 end At
 
 /-- What the erase's walks keep in the registers. -/
-structure ErReg [Kraken.Labels] (c : SCtx) (x : St) (I bef : Nat) (m0 m : MachineData) : Prop where
+structure ErReg [Host] (c : SCtx) (x : St) (I bef : Nat) (m0 m : MachineData) : Prop where
   rsp : rspOf m = c.F + 8#64
   r14 : reg m .r14 = c.sa
   rax : reg m .rax = x.h.x.linkCtrl
@@ -136,7 +136,7 @@ structure ErReg [Kraken.Labels] (c : SCtx) (x : St) (I bef : Nat) (m0 m : Machin
   df : m.df = m0.df
 
 /-- **The bucket taken out**, at the pass's start. -/
-structure ErOut [Kraken.Labels] (c : SCtx) (x : St) (I len : Nat) (vh : VecHdr) (m0 m : MachineData) :
+structure ErOut [Host] (c : SCtx) (x : St) (I len : Nat) (vh : VecHdr) (m0 m : MachineData) :
     Prop where
   rsp : rspOf m = c.F + 8#64
   r14 : reg m .r14 = c.sa

@@ -439,7 +439,7 @@ theorem countsBy_dispatch {plan : Plan} {threads : Nat} {s v yp w : WalkState GP
 
 /-! ## At the cuts -/
 
-variable [Kraken.Labels] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
+variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
 /-- **The merges' words fit** after the first `j`, for a dispatch from a `HeadBy` head: `Fits` as
 `MergeHead j` holds it, and at `j = 0` what `ran_merge` asks (`hF`). -/

@@ -47,7 +47,7 @@ def clearGood (lf : Leaf) : Bool :=
     ProverX64V3Clmul.Trace.writesIn [1] lf.S && ProverX64V3Clmul.Runtime.wroteAt 1 0 1 (.lit 0) lf.S.mem
 
 /-- The walk's memory at 1414. -/
-def clearEnv [Kraken.Labels] (B it : BitVec 64) (d : MachineData) : Env :=
+def clearEnv [Host] (B it : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 632), (it, 1)] with roRegions := [] }
 
 /-- At 1418: region `0` the frame (RSP its offset `8`), `1` the result, whose address is the frame's word at `528`. -/
@@ -71,7 +71,7 @@ def endGood (lf : Leaf) : Bool :=
     endWords.all fun y => ProverX64V3Clmul.Runtime.wroteAt 1 y.1 8 (.load 0 y.2 8) lf.S.mem
 
 /-- The walk's memory at 1418. -/
-def endEnv [Kraken.Labels] (B res : BitVec 64) (d : MachineData) : Env :=
+def endEnv [Host] (B res : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 632), (res, 48)] with roRegions := [] }
 
 end

@@ -35,7 +35,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
+variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
   {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- The view's words after `__tls_get_addr` are in place. -/
@@ -64,20 +64,20 @@ theorem Ctx.words_notSlots (hx : Ctx n S S' y cell tasks P inputs W O c m) {a : 
   have := (hx.inv.1 _ hv).2.2 (i % 8) (Nat.mod_lt _ (by decide))
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem data_words {y : SlotView} : ∀ j < 2, ∃ v, (y.data + BitVec.ofNat 64 (8 * j), v) ∈ y.words := fun j hj ↦ by
   interval_cases j
   · exact ⟨y.v.toNat, by simp [SlotView.words]⟩
   · exact ⟨y.rc.toNat, by simp [SlotView.words, off]⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem v_words {y : SlotView} : ∀ j < 3, ∃ v, (y.v + BitVec.ofNat 64 (8 * j), v) ∈ y.words := fun j hj ↦ by
   interval_cases j
   · exact ⟨y.slots.toNat, by simp [SlotView.words]⟩
   · exact ⟨1, by simp [SlotView.words, off]⟩
   · exact ⟨y.T, by simp [SlotView.words, off]⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rc_words {y : SlotView} : ∀ j < 1, ∃ v, (y.rc + BitVec.ofNat 64 (8 * j), v) ∈ y.words := fun j hj ↦ by
   interval_cases j
   exact ⟨y.env.toNat, by simp [SlotView.words]⟩

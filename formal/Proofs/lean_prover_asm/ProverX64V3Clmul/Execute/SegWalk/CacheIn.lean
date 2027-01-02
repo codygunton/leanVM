@@ -18,7 +18,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- **What the cache insert takes at a handler's call after a step** (`HIn.cacheIn`), the tables `h'` with no new static group. -/
-theorem HIn.cacheInAt [Kraken.Labels] {E : RunCfg} {c : HCtx} (h : HIn E c) {h' : SegHdrs} (he : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h) (hnw : NoWrap c.sa segBytes) {m : MachineData}
+theorem HIn.cacheInAt [Host] {E : RunCfg} {c : HCtx} (h : HIn E c) {h' : SegHdrs} (he : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls c.h) (hnw : NoWrap c.sa segBytes) {m : MachineData}
     (hr : rspOf m = c.R - 8#64) (hdi : reg m .rdi = c.sa + 192#64) {rt : Runtime} {σ : RtState} {s : SegMem GPow} {tb : Option GPowHdr}
     (O : SegOn rt c.S σ c.sa h' s c.pg c.pgt c.ga c.n c.gh tb m) (hg : s.mem.g = c.s.mem.g) : TableIn E σ c.S 16 cachePools h'.cx.ctrl h'.cx.t.mask m :=
   have hw : ∀ q, InRange (reg m .rdi) 32 q → InRange c.sa segBytes q := fun q hq ↦

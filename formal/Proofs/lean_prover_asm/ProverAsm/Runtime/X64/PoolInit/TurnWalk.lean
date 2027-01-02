@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d d' : MachineData} {Bs R Us : List Topo.Blk}
   {env : Env} {Rs : List (BitVec 64 × Nat)} {Sy : SState}
 
@@ -103,14 +103,14 @@ theorem word_kept (hm : Match env Sy d') {r o w x n : Nat} {b : BitVec 64} (hb :
     unfold memByte
     rw [hf t ht]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block's word where the block agrees. -/
 theorem word_blk {d d' : DataMem} {a : BitVec 64} {o w n x : Nat} (ho : o + w ≤ n) (hn : n < 2 ^ 64)
     (he : ∀ q, InRange a n q → d'.get? q = d.get? q) (h : WordAt d (a + BitVec.ofNat 64 o) w x) :
     WordAt d' (a + BitVec.ofNat 64 o) w x := h.of_agree fun j hj ↦ he _ (by
   rw [addr_add]; exact inRange_ofNat (by omega) (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block's first word where the block agrees. -/
 theorem word_blk0 {d d' : DataMem} {a : BitVec 64} {w n x : Nat} (ho : w ≤ n) (hn : n < 2 ^ 64)
     (he : ∀ q, InRange a n q → d'.get? q = d.get? q) (h : WordAt d a w x) : WordAt d' a w x :=

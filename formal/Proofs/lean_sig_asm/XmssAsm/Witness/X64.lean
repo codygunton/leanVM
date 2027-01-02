@@ -110,19 +110,19 @@ def lay : X64ElfLayout where
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
-instance host : Host := mkX64Host spec lay lay_structuralOk
+instance host : Host := mkX64Host spec lay lay_structuralOk 0
 
 private theorem rcAddr : roundConstsAddr = (0x280 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 0 (by decide))).trans (by decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x9ba8 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy" 39848 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "memcpy" 39848 (by decide))).trans (by decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x9bb0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset" 39856 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "memset" 39856 (by decide))).trans (by decide)
 
 private theorem gotVerify : gotAddr "xmss_verify" = (0x9ba0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "xmss_verify" 39840 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "xmss_verify" 39840 (by decide))).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
@@ -146,13 +146,13 @@ private def d8 : DataMem := storeBytes d7 (0x9bb0 : BitVec 64) (Int.toBytes 8 (K
 private def dm : DataMem := storeBytes d8 (0x9ba0 : BitVec 64) (Int.toBytes 8 (Kraken.Labels.label! "xmss_verify").toBitVec.toInt)
 
 /-- Entry state of `xmss_verify` and `xmss_verify_bool`. -/
-private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
+private def sv : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
 /-- Entry state of `xmss_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
 /-- Entry state of `xmss_verify_checked` with a null public key. -/
 private def si : MachineData :=
-  { regs := { rsp := rsp, rdi := 0, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := rsp, rdi := 0, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 
@@ -347,15 +347,15 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem (reg s .rdx) msgBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem (reg s .r8) sigBytes.toList s ∧
         GotAt s wrapperStackSize [] ["xmss_verify", "memcpy", "memset"]) := by
-  obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
-  obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
-  obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
-  obtain ⟨_, hK⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by decide)
-  obtain ⟨_, hU⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
-  obtain ⟨_, hF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by decide)
-  obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
-  obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by decide)
-  obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by decide)
+  obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 0 (by decide)
+  obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 1 (by decide)
+  obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 2 (by decide)
+  obtain ⟨_, hK⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 3 (by decide)
+  obtain ⟨_, hU⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 4 (by decide)
+  obtain ⟨_, hF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 5 (by decide)
+  obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 6 (by decide)
+  obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 7 (by decide)
+  obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 8 (by decide)
   obtain ⟨hretB, -, hrc, hpkB, hmsgB, hsigB, -, -, -⟩ := bytes
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]

@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Trace.Append.Body (stack_since slotsOk_since stopsOk_false
 @[expose] public section
 
 /-- **The trampoline's constant in its place** at the fragment's start `m`. -/
-def ConstOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (rs : List (BitVec 64 × Nat))
+def ConstOff [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (rs : List (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
   ∀ q, InRange (addrOf gPowersConst) 16 q → ¬ scratchRet (entryM m) (S + 2880) q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧
     ¬ PoolBytes σ T pool wp cell sc.tbs m.dmem q ∧ ¬ InRegions rs q
@@ -47,7 +47,7 @@ abbrev pairA (F : BitVec 64) : BitVec 64 := F + BitVec.ofNat 64 2192
 abbrev viewA (F : BitVec 64) : BitVec 64 := F + BitVec.ofNat 64 1344
 
 /-- `g_powers`' job of `n` words. -/
-abbrev d1Job [Kraken.Labels] (F : BitVec 64) (n : Nat) : Job := gPowersJob (envA F) (addrOf gPowersVtableLabel) n
+abbrev d1Job [Host] (F : BitVec 64) (n : Nat) : Job := gPowersJob (envA F) (addrOf gPowersVtableLabel) n
 
 /-- **At the store that opens the dispatch** (directive 259), the fragment entered at `m0` with the runtime at `σ`, the runtime now at `σ'`:
 the buffer of `n` words at `base`. -/
@@ -96,7 +96,7 @@ def AtJob [Host] (rt : Runtime) (σ' : RtState) (T : Nat) (wp cell : BitVec 64) 
       (GPowersJ (envA F) (pairA F) (viewA F) base n) (fun _ ↦ GPowersR (envA F) (pairA F) (viewA F)) (gPowersW base n)
 
 /-- The site at the opening `o`, for the check of the window. -/
-def openCtx [Kraken.Labels] (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
+def openCtx [Host] (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := pool
   wp := wp
   F := F
@@ -233,7 +233,7 @@ what the dispatch leaves from there. -/
 /-! The pool's facts at a dispatch say nothing of the runtime's invariant. -/
 
 omit [Host] in
-private theorem barFix_rt [Kraken.Labels] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs : Nat → BitVec 64} {job : Job}
+private theorem barFix_rt [Host] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs : Nat → BitVec 64} {job : Job}
     {cell : BitVec 64} {σ : RtState}
     {l : Nat → BitVec 64 × Nat} {md : MachineData} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop}
     {stk : Nat → BitVec 64} {mem : DataMem}
@@ -241,7 +241,7 @@ private theorem barFix_rt [Kraken.Labels] {rt rt₀ : Runtime} {S c0 T off : Nat
     BarFix (dispOf rt S T tbs off job cell σ l c0 md slot priv stop stk mem) := ⟨h.bar, h.fix, h.got⟩
 
 omit [Host] in
-private theorem slotsOk_rt [Kraken.Labels] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs : Nat → BitVec 64} {job : Job}
+private theorem slotsOk_rt [Host] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs : Nat → BitVec 64} {job : Job}
     {cell : BitVec 64} {σ : RtState}
     {l : Nat → BitVec 64 × Nat} {md : MachineData} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop}
     {stk : Nat → BitVec 64} {mem : DataMem}

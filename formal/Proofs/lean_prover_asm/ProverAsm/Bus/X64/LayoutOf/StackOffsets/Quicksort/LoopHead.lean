@@ -33,7 +33,7 @@ theorem frameCut_dc : FrameCut dc := ⟨rfl, fun q hq => by simpa [dc] using hq�
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_shr3 {a : Sym} {x : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) :
     (Sym.bin .shr .W64 a (.lit 3)).eval E = BitVec.ofNat 64 (x / 8) := by
@@ -106,7 +106,7 @@ end
 /-! ## A call with results -/
 
 /-- `gC` on the frame's ghost, the results' ghosts from `18` on. -/
-theorem gC_low [Kraken.Labels] {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {E : Env}
+theorem gC_low [Host] {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {E : Env}
     {d : MachineData} (hres : (res.map (·.2)).all (fun j => decide (18 ≤ j)) = true) {j : Nat}
     (hj : j < 18) : gC σ' res [] E d j = (sv σ' j).eval E := by
   unfold gC

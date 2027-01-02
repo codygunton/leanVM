@@ -30,7 +30,7 @@ public section
 /-! ## Ghosts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_var {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
     gOf σ env j = env.vars j := by
@@ -214,7 +214,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Arith.Back.MulMid.held (M : MulM
 omit [Host] in
 /-- **The segment's words**: the page table and its length, the own ranges, the next segment's
 range, the events' capacity, pointer and length. -/
-theorem segWords [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+theorem segWords [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
     {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr}
     (H : SegHeld σ d sa h s pg pgt ga n gh tb) :
     WordAt d (sa + 72#64) 8 pgt.toNat ∧ WordAt d (sa + 80#64) 8 n ∧

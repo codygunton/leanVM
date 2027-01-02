@@ -23,7 +23,7 @@ variable {R : Run}
 
 public section
 
-variable [Kraken.Labels] (h : R.Pre)
+variable [Host] (h : R.Pre)
 include h
 
 theorem stk_noWrap : (stackBelow R.m0 R.n).toNat + (R.n + 8) ≤ 2 ^ 64 := by
@@ -50,7 +50,7 @@ theorem copies_apart {t t' : Nat} (ht : t < R.c.chunks * R.c.replicas) (ht' : t'
   unfold Apart
   omega
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- A byte of a range that does not wrap, outside a range apart from it. -/
 theorem not_in {a b : BitVec 64} {n m i : Nat} (hap : Apart a n b m) (ha : a.toNat + n ≤ 2 ^ 64)
     (hb : b.toNat + m ≤ 2 ^ 64) (hi : i < n) : ¬InRange b m (a + BitVec.ofNat 64 i) :=

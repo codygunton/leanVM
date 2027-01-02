@@ -66,7 +66,7 @@ theorem half2_getD (d : Digest256) {t : Nat} (ht : t < 8) :
   interval_cases t <;> simp [List.getD_eq_getElem?_getD, l8]
 
 /-- **The entry's facts**, from `AddRootPre`, by name. -/
-structure Entry [Kraken.Labels] (c : Call) : Prop where
+structure Entry [Host] (c : Call) : Prop where
   df : c.m0.df = false
   al : (rspOf c.m0).toNat % 16 = 8
   stack : StackOk c.m0 c.n
@@ -86,14 +86,14 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
   root : BytesAt c.m0.dmem c.ra c.bs
 
 /-- The entry's facts from the precondition. -/
-theorem Entry.of [Kraken.Labels] {c : Call}
+theorem Entry.of [Host] {c : Call}
     (h : AddRootPre c.rt c.S c.σ c.sponge c.proof c.openings c.h c.root c.m0) : Entry c :=
   let ⟨⟨hdf, hal, ⟨hs, hi, hl, hscr, hgot, hoff⟩, hps, hd, hno, hgps⟩, hrc, hg, hr⟩ := h
   ⟨hdf, hal, hs, hi, hl, hscr, hgot, hoff, hgps, hps, hd, hno, hrc, hg, hr⟩
 
 namespace Entry
 
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The regions of the entry, apart. -/
@@ -126,7 +126,7 @@ theorem psBlocks : ∀ b ∈ c.h.blocks, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.
   ⟨Disjoint.head_apart he.ps.2.2.2.2.2.2 b hb,
     Disjoint.noWrap he.ps.2.2.2.2.2.2 b (List.mem_cons_of_mem _ hb)⟩
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- The proof's block at the entry is one of the `ProverState`'s blocks. -/
 theorem old_mem : ∀ b ∈ c.old, b ∈ c.h.blocks := fun b hb => by
   simp only [PsHeap.blocks, List.mem_append]
@@ -263,7 +263,7 @@ theorem frame_scratch {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) {m :
   unfold scratch
   exact inRange_sub h (by omega) (by omega)
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- A byte of the scratch stack is one of the stack's. -/
 theorem scratch_stk {p : BitVec 64} (h : scratch c.m0 c.n p) : InRange c.stk.1 c.stk.2 p :=
   InRange.mono h (by simp only [Call.stk, stackRegion]; omega)
@@ -363,7 +363,7 @@ theorem root_fine {d : MachineData} (hf : Fine c d) : BytesAt d.dmem c.ra c.bs :
 end Entry
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`Fine` after a walk** writing in the frame's first `frameSize` bytes and the state, at a cut
 whose frame and `ProverState` are the entry's. -/

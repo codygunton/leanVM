@@ -145,7 +145,7 @@ the slots and the tables mapped, the constant in place and 16-aligned, the `tls_
 (offset `0`, local-dynamic) mapped, the words, the byte, the constant and the `tls_index` not
 wrapping around and apart from the slots, and the groups of words the code reads together (the
 environment, the view, the captures, the vectors' headers) not wrapping around. -/
-structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
+structure MleInv [Host] (y : MleLayout) (d : DataMem) : Prop where
   words : ∀ w ∈ y.words, WordAt d w.1 8 w.2
   lv_byte : WordAt d y.lvp 1 y.lv
   ok : MleOk y
@@ -170,16 +170,16 @@ structure MleInv [Kraken.Labels] (y : MleLayout) (d : DataMem) : Prop where
 /-- The job's bytes, which the trampoline's stack must not hold, and which are not the runtime's:
 those the invariant names, and the running thread's `WORKER_ID` at `cell`, which the trampoline
 reads after its call of `__tls_get_addr`. -/
-def MleJ [Kraken.Labels] (y : MleLayout) (cell : BitVec 64) (p : BitVec 64) : Prop :=
+def MleJ [Host] (y : MleLayout) (cell : BitVec 64) (p : BitVec 64) : Prop :=
   y.Slots p ∨ y.Reads p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
     InRange (addrOf mleConst) 16 p ∨ InRange (addrOf mleTlsIndex) 16 p ∨ InRange cell 8 p
 
 /-- The job that the dispatch publishes. -/
-def mleJob [Kraken.Labels] (y : MleLayout) (vt : BitVec 64) : Job :=
+def mleJob [Host] (y : MleLayout) (vt : BitVec 64) : Job :=
   ⟨y.data, vt, y.rows, Kraken.label! mleTrampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
-theorem mle_jobAt [Kraken.Labels] {d : DataMem} {p vt : BitVec 64} {y : MleLayout} (h0 : y.data ≠ 0)
+theorem mle_jobAt [Host] {d : DataMem} {p vt : BitVec 64} {y : MleLayout} (h0 : y.data ≠ 0)
     (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 y.data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 y.rows)
@@ -343,7 +343,7 @@ theorem mle_kept (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (c : Clai
   · exact fun _ h ↦ h
 
 /-- **The invariant reads no byte that a claim writes**. -/
-theorem mle_invFrame [Kraken.Labels] (y : MleLayout) : InvFrame (MleInv y) (mleW y) := by
+theorem mle_invFrame [Host] (y : MleLayout) : InvFrame (MleInv y) (mleW y) := by
   intro d d' h hk hs
   have hout : ∀ q, ¬ y.Slots q → d'.get? q = d.get? q := fun q hq ↦
     hs q fun ⟨c, hc⟩ ↦ hq (slot_in h.ok hc.1 hc.2)
@@ -363,7 +363,7 @@ theorem mle_invFrame [Kraken.Labels] (y : MleLayout) : InvFrame (MleInv y) (mleW
 /-- The invariant reads only the words, the byte `low_vars`, the constant and the `tls_index` (and
 what it needs mapped): a memory that keeps mapped memory mapped and agrees on those bytes keeps
 it. -/
-theorem MleInv.of_agree [Kraken.Labels] {y : MleLayout} {d d' : DataMem} (h : MleInv y d)
+theorem MleInv.of_agree [Host] {y : MleLayout} {d d' : DataMem} (h : MleInv y d)
     (hk : Kept d d')
     (ha : ∀ p, ((∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange y.lvp 1 p ∨
       InRange (addrOf mleConst) 16 p ∨ InRange (addrOf mleTlsIndex) 16 p) →
@@ -468,7 +468,7 @@ def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (σ 
 /-- **`mle_eval_par`'s dispatch, after `drain`**: what `drain` leaves of the job (`DrainPost`, from the
 counter at `0`, no byte left unstated but `DrainFrame`'s) folds every row's value into the slots
 (`MlePost`). -/
-theorem mlePost_of_drain [Kraken.Labels] {rt : Runtime} {S off : Nat} {cell : BitVec 64} {σ : RtState}
+theorem mlePost_of_drain [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64} {σ : RtState}
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {vt : BitVec 64}
     (ev : DataMem → Nat → BitVec 192) {y : MleLayout} (hok : MleOk y) (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))

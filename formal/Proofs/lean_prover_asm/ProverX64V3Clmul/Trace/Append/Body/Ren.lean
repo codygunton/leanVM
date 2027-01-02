@@ -116,7 +116,7 @@ def OnlyOf : List (RegRen × Leaf) → List (RegRen × Leaf) → Prop
   | l :: ls, l' :: ls' => (l'.1 = l.1 ∧ ∃ rs b, l'.2.plain = (l.2.only rs b).plain) ∧ OnlyOf ls ls'
   | _, _ => False
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The writes `ws'` are `ws`, their values equal where `ws`'s are read in `env.ren ρ`. -/
 def WritesAs (ρ : RegRen) (env : Env) : List Write → List Write → Prop
@@ -222,7 +222,7 @@ theorem RegRen.view_retOf (ρ : RegRen) (d : MachineData) : retOf (ρ.view d) = 
 
 end
 
-variable [Kraken.Labels]
+variable [Host]
 
 mutual
 
@@ -249,11 +249,11 @@ theorem _root_.NativeRustcX64.SBool.eval_ren (ρ : RegRen) (env : Env) : ∀ s :
 
 end
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allRegs_get {α : Type} (f : Reg64 → Option α) (r : Reg64) : ((allRegs.map f)[r.idx]?).getD none = f r := by
   cases r <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lookup_ren {α : Type} (ρ : RegRen) : ∀ (l : List (NativeRustcX64.Sym × α)) (x : NativeRustcX64.Sym) (p : α),
     (l.map fun a ↦ (a.1.ren ρ.f, a.2)).lookup x = some p → ∃ x0, l.lookup x0 = some p ∧ x = x0.ren ρ.f
   | [], _, _, h => by cases h
@@ -267,7 +267,7 @@ theorem lookup_ren {α : Type} (ρ : RegRen) : ∀ (l : List (NativeRustcX64.Sym
       obtain ⟨x0, h0, rfl⟩ := lookup_ren ρ l x p h
       exact ⟨x0, by rw [List.lookup_cons, beq_false_of_ne fun e ↦ hy (by rw [e])]; exact h0, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlookup_ren (ρ : RegRen) (r : RegMm) : ∀ (l : List (RegMm × List NativeRustcX64.Sym)) (ls : List NativeRustcX64.Sym),
     vlookup r (l.map fun v ↦ (v.1, v.2.map (·.ren ρ.f))) = some ls → ∃ ls0, vlookup r l = some ls0 ∧ ls = ls0.map (·.ren ρ.f)
   | [], _, h => by cases h
@@ -493,7 +493,7 @@ end
 
 /-! ## The checks of a leaf -/
 
-public theorem WritesAs.cons [Kraken.Labels] {ρ : RegRen} {env : Env} {w w' : Write} {ws ws' : List Write} (h1 : w'.r = w.r)
+public theorem WritesAs.cons [Host] {ρ : RegRen} {env : Env} {w w' : Write} {ws ws' : List Write} (h1 : w'.r = w.r)
     (h2 : w'.off = w.off) (h3 : w'.n = w.n) (h4 : w'.v.eval env = w.v.eval (env.ren ρ)) (h : WritesAs ρ env ws ws') :
     WritesAs ρ env (w :: ws) (w' :: ws') := ⟨h1, h2, h3, h4, h⟩
 

@@ -39,7 +39,7 @@ theorem run_snoc {d : DataMem} {a : BitVec 64} {M : List T} {x : T} (hv : ElemsA
     simpa [off] using hx⟩
 
 /-- The scratch's word `j`, at RSP plus a literal. -/
-theorem ev_spW [Kraken.Labels] {m0 : MachineData} {E : Env} {j : Nat} (hj : j < 8)
+theorem ev_spW [Host] {m0 : MachineData} {E : Env} {j : Nat} (hj : j < 8)
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56)) :
     (Sym.ptr 0 (-776 + 8 * (j : Int))).eval E = sp m0 + BitVec.ofInt 64 (8 * (j : Int)) := by
   rw [ev_ptr h0, ← sp_eq, BitVec.add_assoc]
@@ -47,7 +47,7 @@ theorem ev_spW [Kraken.Labels] {m0 : MachineData} {E : Env} {j : Nat} (hj : j < 
   interval_cases j <;> decide
 
 /-- **A pair stored as a comparison chooses**: the pair at region `x`'s base if `c`, else at `y`'s. -/
-theorem put_sel [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
+theorem put_sel [Host] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
     {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) {c : SBool} {x y : Nat}
     (hc : SmallP.cpB Sy r o 16 (selW c x y) = true) (hon : o + 16 ≤ n) {X Y : T} {bx b' : BitVec 64} {nx ny : Nat}
     (hx : E.regions[x]? = some (bx, nx)) (hy : E.regions[y]? = some (b', ny)) (hX : PairAt E.mem0 bx X)
@@ -260,9 +260,9 @@ theorem ev_sh4w [Kraken.Labels] {E : Env} {x : Sym} {v : Nat} (hx : x.eval E = B
 /-! ## The merge's start -/
 
 section
-variable [Kraken.Labels] (key : T → Nat) {m0 : MachineData} {pre cur : List T} {d : MachineData}
+variable [Host] (key : T → Nat) {m0 : MachineData} {pre cur : List T} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The halves sorted in the scratch: the left half's `SL`, the right's `RS` after it. -/
 theorem halves_of {SL RS : List T} (hp1 : SL.Perm (srcL cur)) (hs1 : SL.Pairwise fun x y => key x ≤ key y)
     (hv1 : EAt d (sp m0) SL) (hp2 : RS.Perm (srcR cur)) (hs2 : RS.Pairwise fun x y => key x ≤ key y)
@@ -277,7 +277,7 @@ theorem halves_of {SL RS : List T} (hp1 : SL.Perm (srcL cur)) (hs1 : SL.Pairwise
   · rw [List.drop_left' e1]; exact hs2
   · rw [e1]; exact hv2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No step from either end: the slice `cur` itself. -/
 theorem ends_zero {W : List T} (hWl : W.length = cur.length) (hv : EAt d (SsF.vC m0 pre) cur) :
     SsF.Ends key m0 pre cur W 0 0 0 (hl cur) (cur.length - hl cur) cur d := by

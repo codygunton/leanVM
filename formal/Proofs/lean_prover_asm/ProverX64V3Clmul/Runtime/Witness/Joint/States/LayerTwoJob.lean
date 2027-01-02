@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.Prove (Used)
 open ProverX64V3Clmul.KeccakGkr.Rows
 open ProverX64V3Clmul.KeccakGkr.ProveLayer (partK)
 
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Host] [End] {G C : Label → Nat}
 
 omit [End] in
 /-- **No byte that the linked file fixes is one that the pool or its threads use.** -/

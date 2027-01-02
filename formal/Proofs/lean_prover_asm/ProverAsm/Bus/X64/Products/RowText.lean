@@ -44,7 +44,7 @@ def busStack (S0 : Nat) : Nat := S0 + 73728
 /-- **What a cut inside a function keeps of the call entered at `m0`**, at a state `m` with the runtime at `σ'`, the scratches' `lines` and the heap blocks `own`. `freed`: the blocks that the call may take;
 `W`: what it may write besides what code that dispatches may write; `sp`: RSP there; `slots`: where the frame has the registers to restore. What was data memory still is, but for the runtime's and the freed
 blocks (`kept`: `free` may unmap its pages). A held block is not one that the caller keeps (`old`), and no worker's scratch line (`offLines`). -/
-structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
+structure BodyKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
     (slots : List (Reg64 × BitVec 64)) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rsp : rspOf m = sp
   df : m.df = false
@@ -61,7 +61,7 @@ structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
 
 /-- **The function returned to its caller**: the registers it keeps; the runtime and the pool, which lost no block but those of `freed`; what may have changed; the result's blocks `own`. What was data memory still is, but for
 the runtime's and the freed blocks (`kept`). No block of the result is one that the caller keeps (`old`), and none is a worker's scratch line. A block that the function does not free is not excluded. -/
-structure Back [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
+structure Back [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
     (own : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
@@ -132,7 +132,7 @@ abbrev productsCode : List Directive := ProverX64V3Clmul.Bus.GkrProveProductsWit
 def gf (m0 : MachineData) (o : Nat) : BitVec 64 := areaAt m0 3072 o
 
 /-- **What a cut in `prove_products_with` keeps of the call `g` entered at `m0`** (`BodyKept`). The call takes the leaves' blocks and may take the proof's. -/
-abbrev ProductsKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData) (σ' : RtState)
+abbrev ProductsKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   BodyKept rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) (gf m0 0) (rbpSlots m0) m0 σ' lines own m
 

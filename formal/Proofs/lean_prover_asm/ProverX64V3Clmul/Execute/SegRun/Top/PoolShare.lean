@@ -27,7 +27,7 @@ variable [Host] {c : Ctx} {tb cell : BitVec 64} {off Sd : Nat} {σs : RtState} {
 
 omit [Host] in
 /-- The setups' objects are writable objects or thread-locals of their image. -/
-theorem objs_rw [Kraken.Labels] {o : Obj} (ho : o ∈ setupObjs) {q : BitVec 64} (hq : InRange (o.at tb).1 (o.at tb).2 q) :
+theorem objs_rw [Host] {o : Obj} (ho : o ∈ setupObjs) {q : BitVec 64} (hq : InRange (o.at tb).1 (o.at tb).2 q) :
     ProverAsm.Statement.TranscriptTier.InRegions (setupImage.writable ++ setupImage.cells tb) q := by
   have hi := (show ∀ o ∈ setupObjs, o.In setupImage by decide +kernel) o ho
   cases o with

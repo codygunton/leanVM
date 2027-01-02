@@ -102,7 +102,7 @@ def InSlot (p : BitVec 64) : Prop := ∃ b, x.sl = some b ∧ InRange b 2560000 
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**: `BlockLanesPre`'s facts and the budget. -/
 structure Ok (x : Ctx) : Prop where
@@ -136,7 +136,7 @@ end
 /-! ## Addresses -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.lo_toNat (hx : Ok x) : x.lo.toNat = x.rsp0.toNat - x.S := by
   have := hx.stack.1
@@ -154,12 +154,12 @@ theorem Ok.q_pos (hx : Ok x) : 0 < x.q := by
   · rw [h, Nat.mul_zero] at this; omega
   · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The last round: between the last committed state's and `24`. -/
 theorem last_le (x : Ctx) : x.last ≤ 24 ∧ 24 - x.depth ≤ x.last := by
   unfold Ctx.last; split <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem q_le (x : Ctx) : x.q ≤ 24 := Nat.div_le_self _ _
 
 /-- **The frame's place**: `32`-aligned, `1304` to `1320` bytes below the entry's RSP, with the
@@ -415,10 +415,10 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
     (hthr : SameThreads x.σ0 σ) (hk0 : KeptOff x.σ0.own x.m0.dmem m1.dmem)
     (hhole : ∀ q, InHole q → Unm x.m0 q → (m1.dmem.get? q).isNone)
     (h : ∃ σ', Allocated x.rt S σ σ' m1 m2 (reg m2 .rax) (reg m1 .rdi).toNat
-      (MallocAligned (reg m1 .rdi).toNat)) :
+      (MallocAligned (reg m1 .rdi).toNat) Host.refuses) :
     let n := (reg m1 .rdi).toNat; let p := reg m2 .rax
     ∃ σ', RtPost x.rt S σ σ' (fun _ ↦ False) m1 m2 ∧
-      ((p = 0 ∧ RtNow x bs m2.dmem) ∨
+      ((p = 0 ∧ RtNow x bs m2.dmem ∧ Host.refuses) ∨
         (p ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m1 m2 p n ∧ MallocAligned n p ∧
           RtNow x ((p, n) :: bs) m2.dmem)) := by
   intro n p
@@ -427,9 +427,9 @@ theorem RtNow.malloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
   have hcell : ∀ i < 0, ∀ q, InRange (scratchCell ((fun _ ↦ (0 : BitVec 64)) i) 0) scratchCellBytes q →
       ¬ scratch m1 S q := fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
   refine ⟨σ', hpost, ?_⟩
-  rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
+  rcases hres with ⟨h0, hl, hr'⟩ | ⟨hne, hh, hal, hl⟩
   · exact .inl ⟨h0, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _) hown hthr
-      hk0 hhole hkh hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]) hborn⟩
+      hk0 hhole hkh hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]) hborn, hr'⟩
   · refine .inr ⟨hne, hh, hal, ProverAsm.Witness.X64.Tramp.RtNow.of_rtPost (tls0 _ _) (tls0 _ _)
       hown hthr hk0 hhole hkh hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb
@@ -457,7 +457,7 @@ end
 /-! ## From the precondition -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry's facts** from `BlockLanesPre` (with the round constants among the tables), for
 a callee's stack `S'` of at least `linear`'s and the `lanes` closure's. -/

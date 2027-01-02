@@ -95,7 +95,7 @@ public section
 /-! ## A walk over the frame -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m m0 : MachineData} {rs : List (Nat × Nat)} {ws : List (Nat × Sym)}
+variable [Host] {env : Env} {S : SState} {m m0 : MachineData} {rs : List (Nat × Nat)} {ws : List (Nat × Sym)}
 
 /-- A slot that the walk wrote. -/
 theorem frame_word (hm : Match env S m) (hb0 : env.regions[0]? = some (fr m0 0, 520))
@@ -132,10 +132,10 @@ theorem frame_load (hb0 : env.regions[0]? = some (fr m0 0, 520)) {o v : Nat} (h 
 end
 
 section
-variable [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {m0 : MachineData} {cell : BitVec 64} {line : BitVec 64 × Nat}
+variable [Host] {κ : SrcKind} {y : GJob κ} {m0 : MachineData} {cell : BitVec 64} {line : BitVec 64 × Nat}
   {t : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The slots that hold the loop's frame.** -/
 theorem winWords_at {w : Nat × BitVec 64} (hw : w ∈ winWords y m0 cell line) :
     (w.1 = 32 ∨ (56 ≤ w.1 ∧ w.1 + 8 ≤ 88) ∨ w.1 = 104 ∨ w.1 = 152 ∨ (168 ≤ w.1 ∧ w.1 + 8 ≤ 264) ∨ 464 ≤ w.1) ∧
@@ -144,7 +144,7 @@ theorem winWords_at {w : Nat × BitVec 64} (hw : w ∈ winWords y m0 cell line) 
   rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl <;> simp only <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The loop's frame survives** a change of the other slots. -/
 theorem WLoop.move {d d' : DataMem} (h : WLoop y m0 cell line t d)
     (hs : ∀ o, o < 520 → (o = 23 ∨ (32 ≤ o ∧ o < 40) ∨ (56 ≤ o ∧ o < 88) ∨ (104 ≤ o ∧ o < 112) ∨

@@ -19,11 +19,11 @@ open ProverAsm.Statement.Commit (UsizeAt KsAt)
 
 public section
 
-variable [Kraken.Labels] {L : Lay} {x : Ctx}
+variable [Host] {L : Lay} {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The block's facts across a leaf that keeps their ghosts. -/
-theorem InB.step [Kraken.Labels] {t G b : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (h : InB x t G b g d) (hB : Base x g' d')
+theorem InB.step [Host] {t G b : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (h : InB x t G b g d) (hB : Base x g' d')
     (e : ∀ j, 44 ≤ j → j < 56 → g' j = g j) : InB x t G b g' d' :=
   { hB with t1 := h.t1, t2 := h.t2, g50 := (e 50 (by decide) (by decide)).trans h.g50, g51 := (e 51 (by decide) (by decide)).trans h.g51
             g52 := (e 52 (by decide) (by decide)).trans h.g52, hG := h.hG, g45 := (e 45 (by decide) (by decide)).trans h.g45
@@ -32,7 +32,7 @@ theorem InB.step [Kraken.Labels] {t G b : Nat} {g g' : Nat → BitVec 64} {d d' 
             g46 := (e 46 (by decide) (by decide)).trans h.g46, g47 := (e 47 (by decide) (by decide)).trans h.g47
             g48 := (e 48 (by decide) (by decide)).trans h.g48, g49 := (e 49 (by decide) (by decide)).trans h.g49 }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem usizeAt_congr {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
     (hd : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : UsizeAt d' a n :=
   ⟨h.1, fun i hi ↦ (hd i (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi)).trans (h.2 i hi)⟩

@@ -111,7 +111,7 @@ theorem halves (x : BitVec 64) : BinOp.apply .or .W64 (UnOp.apply .trunc .W32 x)
   · simp [h, hi]
   · simp [h, hi, show 32 + (i - 32) = i by omega]
 
-theorem whole_eval [Kraken.Labels] (env : Env) (s : Sym) : (whole s).eval env = s.eval env := by
+theorem whole_eval [Host] (env : Env) (s : Sym) : (whole s).eval env = s.eval env := by
   unfold whole
   split
   · split

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Ret
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsSpec
+import ProverAsm.Heavy
 
 /-!
 # `stack_offsets`' contract
@@ -184,12 +185,8 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.stackOffsets_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms stackOffsets_spec
+#guard_axioms stackOffsets_spec
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.stackOffsets_spec'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms stackOffsets_spec'
+#guard_axioms stackOffsets_spec'
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets

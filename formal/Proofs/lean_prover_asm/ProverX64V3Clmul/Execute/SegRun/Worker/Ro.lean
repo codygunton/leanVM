@@ -44,7 +44,7 @@ theorem frob_mapped {d : DataMem} {a q : BitVec 64} (h : Field.Inv.FrobeniusAt d
 variable {T : Type}
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **A byte the worker only reads**: data memory at the entry, not the runtime's, off the worker's
 stack, not what it writes, none of `TABLE`'s memory at the entry. -/
@@ -227,7 +227,7 @@ theorem kitRo_safe {q : BitVec 64} (hq : InRegions c.K.ro q) : c.SafeRo q := by
 end
 
 /-- The read-only data's regions are not empty. -/
-theorem walkConsts_pos [Kraken.Labels] : ∀ r ∈ walkConsts, 0 < r.2 := by
+theorem walkConsts_pos [Host] : ∀ r ∈ walkConsts, 0 < r.2 := by
   intro r hr
   unfold walkConsts at hr
   rcases List.mem_append.mp hr with hr | hr

@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 /-- A 4-byte load of a word `v`. -/
-theorem load4_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
+theorem load4_of_wordAt [Host] {env : Env} {r off v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 4 v) :
     env.load r off 4 = BitVec.ofNat 64 v := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, wordOf_eq_ofBytes]
@@ -32,7 +32,7 @@ theorem load4_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
 
 /-- The runtime's precondition at a smaller stack, `j` bytes below, after writes to bytes `W` it does not own, none a GOT
 slot's. -/
-theorem RtPre.down_off [Kraken.Labels] {rt : Runtime} {S S' j : Nat} {σ : RtState}
+theorem RtPre.down_off [Host] {rt : Runtime} {S S' j : Nat} {σ : RtState}
     {m m' : MachineData} {W : BitVec 64 → Prop} (h : RtPre rt S' σ m) (hle : S + j ≤ S')
     (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j) (hk : Kept m.dmem m'.dmem) (hw : SameOutside m.dmem m'.dmem W)
     (hown : ∀ p, W p → ¬ σ.own p)
@@ -70,7 +70,7 @@ structure Opened (k : Nat) (m m1 : MachineData) : Prop where
 
 /-- A step of the witness's code. -/
 theorem stepAny {P : MachineState → Prop} {s : MachineState} (h : step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) s P) :
-    step1 Host.exe s P := allIn_all h
+    Eventually (step1 Host.exe) P s := .one (allIn_all h)
 
 /-- **`Once::call` on the word `3`**: the word set to `1`, then the closure's entry. -/
 theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} (σ : RtState) (f : Int64) (m : MachineData)
@@ -183,11 +183,11 @@ theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runt
   subst hpc2
   have hc := blk hp (i := 59) (b := oc2) rfl (by simp [oc2])
   have hc' := blk hp (i := 60) (b := oc3) rfl (by simp [oc3])
-  refine .step _ _ (stepAny (store32_step (instrAt hc (i := 0) (by decide)) (a := reg m .rdi) (fun p ↦ (base_addr _ _ _ p).trans ?_)
+  refine NativeRustcX64.Eventually.bind (stepAny (store32_step (instrAt hc (i := 0) (by decide)) (a := reg m .rdi) (fun p ↦ (base_addr _ _ _ p).trans ?_)
     (by rw [hd2]; exact hwm) hnw (fun _ _ ↦ trivial) rfl)) ?_
   · rw [show (0 : Int64).toBitVec = 0#64 by decide, BitVec.add_zero]; exact hdi2
   rintro _ rfl
-  refine .step _ _ (stepAny (store_step (instrAt hc (i := 1) (by decide)) (a := rspOf m - 8#64) (fun p ↦ (base_addr _ _ _ p).trans ?_)
+  refine NativeRustcX64.Eventually.bind (stepAny (store_step (instrAt hc (i := 1) (by decide)) (a := rspOf m - 8#64) (fun p ↦ (base_addr _ _ _ p).trans ?_)
     (fun i hi ↦ put4_kept _ _ _ _ ?_) ?_ (fun _ _ ↦ trivial) rfl)) ?_
   · show reg d2 .rsp + (-8 : Int64).toBitVec = _
     rw [show (-8 : Int64).toBitVec = -8#64 by decide, hsp2, BitVec.sub_eq_add_neg]
@@ -197,14 +197,14 @@ theorem once_begin (hp : NativeRustcX64.Placed libc k) (hdf : DfKept) {rt : Runt
     unfold InRange; bv_omega
   · unfold NoWrap; bv_omega
   rintro _ rfl
-  refine .step _ _ (stepAny (movr_step (instrAt hc (i := 2) (by decide)) rfl)) ?_
+  refine NativeRustcX64.Eventually.bind (stepAny (movr_step (instrAt hc (i := 2) (by decide)) rfl)) ?_
   rintro _ rfl
-  refine .step _ _ (stepAny (lea_step (instrAt hc (i := 3) (by decide)) (v := rspOf m - 8#64) (fun p ↦ (base_addr _ _ _ p).trans ?_) rfl)) ?_
+  refine NativeRustcX64.Eventually.bind (stepAny (lea_step (instrAt hc (i := 3) (by decide)) (v := rspOf m - 8#64) (fun p ↦ (base_addr _ _ _ p).trans ?_) rfl)) ?_
   · show reg d2 .rsp + (-8 : Int64).toBitVec = _
     rw [show (-8 : Int64).toBitVec = -8#64 by decide, hsp2, BitVec.sub_eq_add_neg]
   rintro _ rfl
   rw [show Host.addrOf (k + off 59 + 3 + 1) = Host.addrOf (k + off 60 + 0) from nxt (i := 59) (b := oc2) rfl]
-  refine .step _ _ (stepAny (callr_step (instrAt hc' (i := 0) (by decide)) (fun i hi ↦ put_kept _ _ _ _ (put4_kept _ _ _ _ ?_)) ?_
+  refine NativeRustcX64.Eventually.bind (stepAny (callr_step (instrAt hc' (i := 0) (by decide)) (fun i hi ↦ put_kept _ _ _ _ (put4_kept _ _ _ _ ?_)) ?_
     (fun _ _ ↦ trivial) rfl)) ?_
   · show (d2.dmem.get? (rspOf m - 8#64 - 8#64 + BitVec.ofNat 64 i)).isSome
     rw [hd2]
@@ -242,21 +242,21 @@ theorem once_end (hp : NativeRustcX64.Placed libc k) {m m1 m2 : MachineData} (o 
   have h0 : ∀ q, InRange (rspOf m) 8 q → InRange (rspOf m - 16#64) 24 q := fun q hq ↦ by
     unfold InRange at *; bv_omega
   rw [o.ret]
-  refine .step _ _ (stepAny (load_step (instrAt hc (i := 1) (by decide)) (a := rspOf m - 8#64) (v := reg m .rdi)
+  refine NativeRustcX64.Eventually.bind (stepAny (load_step (instrAt hc (i := 1) (by decide)) (a := rspOf m - 8#64) (v := reg m .rdi)
     (fun p ↦ (base_addr _ _ _ p).trans ?_) (o.slot.of_agree fun i hi ↦ hfr _ (h8 i hi)) ?_ (fun _ _ ↦ trivial) rfl)) ?_
   · rw [show (0 : Int64).toBitVec = 0#64 by decide, BitVec.add_zero]; exact hsp
   · unfold NoWrap; bv_omega
   rintro _ rfl
-  refine .step _ _ (stepAny (store32_step (instrAt hc (i := 2) (by decide)) (a := reg m .rdi) (fun p ↦ (base_addr _ _ _ p).trans ?_)
+  refine NativeRustcX64.Eventually.bind (stepAny (store32_step (instrAt hc (i := 2) (by decide)) (a := reg m .rdi) (fun p ↦ (base_addr _ _ _ p).trans ?_)
     hw o.nowrap (fun _ _ ↦ trivial) rfl)) ?_
   · show reg m .rdi + (0 : Int64).toBitVec = _
     rw [show (0 : Int64).toBitVec = 0#64 by decide, BitVec.add_zero]
   rintro _ rfl
-  refine .step _ _ (stepAny (lea_step (instrAt hc (i := 3) (by decide)) (v := rspOf m) (fun p ↦ (base_addr _ _ _ p).trans ?_) rfl)) ?_
+  refine NativeRustcX64.Eventually.bind (stepAny (lea_step (instrAt hc (i := 3) (by decide)) (v := rspOf m) (fun p ↦ (base_addr _ _ _ p).trans ?_) rfl)) ?_
   · show rspOf m2 + (8 : Int64).toBitVec = _
     rw [show (8 : Int64).toBitVec = 8#64 by decide, hsp]; bv_omega
   rintro _ rfl
-  refine .step _ _ (stepAny (retq_step (instrAt hc (i := 4) (by decide)) (fun i hi ↦ put4_kept _ _ _ _ ?_) h2 (fun _ _ ↦ trivial) rfl)) ?_
+  refine NativeRustcX64.Eventually.bind (stepAny (retq_step (instrAt hc (i := 4) (by decide)) (fun i hi ↦ put4_kept _ _ _ _ ?_) h2 (fun _ _ ↦ trivial) rfl)) ?_
   · have hq : InRange (rspOf m) 8 (rspOf m + BitVec.ofNat 64 i) := inRange_ofNat hi (by decide)
     show (m2.dmem.get? (rspOf m + BitVec.ofNat 64 i)).isSome
     rw [hfr _ (h0 _ hq)]

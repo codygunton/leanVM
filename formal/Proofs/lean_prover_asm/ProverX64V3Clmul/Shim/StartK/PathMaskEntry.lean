@@ -46,7 +46,7 @@ theorem pathMask_pinned : (".LCPI1124_0", pathMask) ∈ ProverAsm.Statement.X64.
   exact List.mem_flatten.mpr ⟨ProverAsm.Statement.X64.proverConstants, by simp only [List.mem_cons, true_or, or_true], h1⟩
 
 /-- The premise is `PathMaskAt`, in the form of the image relation. -/
-theorem pathMaskImage_iff [Kraken.Labels] {d : DataMem} : FileAt pathMaskImage d ↔ PathMaskAt d := by
+theorem pathMaskImage_iff [Host] {d : DataMem} : FileAt pathMaskImage d ↔ PathMaskAt d := by
   refine ⟨fun h ↦ part_zero h List.mem_cons_self, fun h ↦ ⟨fun _ ht ↦ (List.not_mem_nil ht).elim, fun p hp ↦ ?_,
     fun _ hs ↦ (List.not_mem_nil hs).elim, fun _ hj ↦ (List.not_mem_nil hj).elim⟩⟩
   obtain rfl := List.mem_singleton.mp hp
@@ -54,7 +54,7 @@ theorem pathMaskImage_iff [Kraken.Labels] {d : DataMem} : FileAt pathMaskImage d
   exact h
 
 /-- **The premise from loaded read-only tables**, each of the statement's at its label. -/
-theorem pathMaskImage_of_rodata [Kraken.Labels] {d : DataMem}
+theorem pathMaskImage_of_rodata [Host] {d : DataMem}
     (h : ∀ t ∈ ProverAsm.Statement.X64.proverRodata, BytesAt d (addrOf t.1) t.2) : FileAt pathMaskImage d :=
   pathMaskImage_iff.mpr (h _ pathMask_pinned)
 

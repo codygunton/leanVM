@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **In claim `c`'s loop, at the memory `d`.** -/
-structure InLoop [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost)
+structure InLoop [Host] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost)
     (line : BitVec 64 × Nat) (len : Nat) (d : DataMem) : Prop where
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
   stk : rspOf m0 = D.stk c.worker
@@ -118,13 +118,13 @@ theorem fr0_toNat {m0 : MachineData} {N : Nat} (h0 : StackOk m0 N) (hN : 512 ≤
   exact Nat.sub_add_cancel (Nat.le_trans hN h0.1)
 
 /-- A word of the pass. -/
-theorem GJob.Inv.word [Kraken.Labels] {y : GJob} {d : DataMem} (h : y.Inv d) (i o v : Nat)
+theorem GJob.Inv.word [Host] {y : GJob} {d : DataMem} (h : y.Inv d) (i o v : Nat)
     (hi : (gpassWords y.gp y.src y.stream)[i]? = some (o, v)) : WordAt d (y.pass + BitVec.ofNat 64 o) 8 v := by
   obtain ⟨⟨-, -, -, -, -, hw, -⟩, -⟩ := h
   exact ProverAsm.Bus.X64.wordAt_of_usizeAt (hw (o, v) (List.mem_of_getElem? hi))
 
 /-- The window does not wrap around. -/
-theorem GJob.Inv.win_nw [Kraken.Labels] {y : GJob} {d : DataMem} (h : y.Inv d) : y.w.toNat + y.winLen ≤ 2 ^ 64 :=
+theorem GJob.Inv.win_nw [Host] {y : GJob} {d : DataMem} (h : y.Inv d) : y.w.toNat + y.winLen ≤ 2 ^ 64 :=
   h.1.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 section

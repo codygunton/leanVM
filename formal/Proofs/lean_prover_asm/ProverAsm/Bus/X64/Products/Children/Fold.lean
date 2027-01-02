@@ -23,7 +23,7 @@ open LeanVM.Parameters
 
 public section
 
-variable [Kraken.Labels] {env : Env} {S : SState} {d : MachineData}
+variable [Host] {env : Env} {S : SState} {d : MachineData}
 
 /-- **The first half of a turn.** -/
 theorem half_vals (hm : Match env S d) (h : halfOk S = true) {c : Nat → E} {low : E} (hr : ∀ i < 4, ∀ m < 3, env.vars (31 + 3 * i + m) = lwk m (c i)) (hl : ∀ m < 3, env.vars (20 + m) = lwk m low) :

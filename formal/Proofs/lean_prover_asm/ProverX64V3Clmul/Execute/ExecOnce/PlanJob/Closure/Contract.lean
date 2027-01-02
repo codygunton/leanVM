@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecutePlanClosure0
 import ProverAsm.Heavy
@@ -41,7 +42,7 @@ def PartIn (N : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (h : PartHdr) 
 
 /-- **The closure's precondition**, with `S` bytes of stack: the environment at RDI, the tasks in RSI and RDX; the words of the captures, the
 lists, the hints and their names, the constants among `R`; the slots `W`'s; fewer than `2 ^ 32` hints; no block. -/
-structure ClosPre [Kraken.Labels] (S : Nat) (y : ClosArgs) (R W : BitVec 64 → Prop) (cs : List Region) (m : MachineData) : Prop where
+structure ClosPre [Host] (S : Nat) (y : ClosArgs) (R W : BitVec 64 → Prop) (cs : List Region) (m : MachineData) : Prop where
   fn : FnPre S R W cs m
   gotStack : ∀ q, scratchRet m S q → GotApart q 1
   block : cs = []
@@ -61,7 +62,7 @@ structure ClosPre [Kraken.Labels] (S : Nat) (y : ClosArgs) (R W : BitVec 64 → 
   wr : ∀ q, y.e.Slots y.start y.stop q → W q
 
 /-- **The closure's postcondition**: each task's part is in its slot; the claim's blocks are the parts'. -/
-def ClosPost [Kraken.Labels] (y : ClosArgs) (m : MachineData) (cs' : List Region) (m' : MachineData) : Prop :=
+def ClosPost [Host] (y : ClosArgs) (m : MachineData) (cs' : List Region) (m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ hs, cs'.Perm (prevBlocks hs y.start y.stop) ∧ BlocksIn m'.dmem cs' ∧
     cs'.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ ∀ t, y.start ≤ t → t < y.stop →
       PartIn (HintNames m.dmem y.ls y.hp) m'.dmem (y.e.slot t) (hs t) (numberTask (taskHints y.ls t))
@@ -77,6 +78,15 @@ def closEnds (y : ClosArgs) : Nat := endsFrom y.ls y.start (y.stop - y.start)
 /-- **The closure in a claim**, with `S` bytes of stack. -/
 def ClosFn [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (stop : MachineState → Prop) : Prop :=
   ∀ y, AllocFn rt S tb stop (closEnds y) (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel) (ClosPre S y) (ClosPost y)
+
+/-- **The closure's contract in a claim of a dispatch**: its only stop is a failed allocation, with the cause that the contract of the pool asks for (`orCause`). -/
+def ClosFns [H : Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (Cs : MachineState → Prop) : Prop :=
+  (∀ st, allocN H st → Cs st) ∧ ∀ short : Prop, @ClosFn (Host.because short) rt S tb (orCause allocN Cs short)
+
+/-- On the caller's own thread the cause is the host's. -/
+theorem ClosFns.here [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {Cs : MachineState → Prop} (h : ClosFns rt S tb Cs) : ClosFn rt S tb Cs := by
+  have h1 := h.2 Host.refuses
+  rwa [show orCause allocN Cs Host.refuses = Cs from funext fun st ↦ propext ⟨fun hs ↦ hs.elim (h.1 st) id, .inr⟩] at h1
 
 /-! ## The model -/
 

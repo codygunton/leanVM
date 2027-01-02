@@ -79,8 +79,8 @@ theorem arM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   have hedge := fun {pad : List (BitVec 64 × Nat)} (hF : GFacts rt σ0 m0 0 rAr0 pad g st.data)
       {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P g st'.data) =>
     g_edge (A := arM) (B := arM1) (p := 10) (by decide) rfl hA hF hbl hm hpc arM_edge arM_cov hbd hP
-  rcases hA.p with ⟨h0, hF⟩ | ⟨h0, h8, hF⟩
-  · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inl ⟨h0, hleaf hF⟩)
+  rcases hA.p with ⟨h0, hF, hr⟩ | ⟨h0, h8, hF⟩
+  · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inl ⟨h0, hleaf hF, hr⟩)
   · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inr ⟨h0, h8, hleaf hF⟩)
 
 /-- **The null test**, from `arM1` to `arB`: a null block stops at `handle_alloc_error`; a block is region 10. -/
@@ -89,7 +89,7 @@ theorem arM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g' 48, 624)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 48, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 48 ≠ 0 := fun h0 => by
     have := (zero_test (.var 48) hc.1).mpr h0

@@ -61,7 +61,7 @@ public section
 
 section fix
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem cntL_eval (env : Env) : cntL.eval env = cntS.eval env := by
   simp only [cntL, cntS, Sym.eval, UnOp.apply, BinOp.apply, ext, low, Width.bits,
@@ -80,7 +80,7 @@ theorem fixV_eval (env : Env) (v : Sym) : (fixV v).eval env = v.eval env := by
   · rw [h2]; exact (countsL_eval env).symm
   · rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem findWrite_fix (r i : Nat) :
     ∀ ws : List Write, findWrite r i (ws.map fun w ↦ { w with v := fixV w.v }) =
       (findWrite r i ws).map fun p ↦ (fixV p.1, p.2)
@@ -113,7 +113,7 @@ theorem K_zero {x : LeanVM.Parameters.K} (h : x.lane.toBitVec = 0#64) : x = 0 :=
   rfl
 
 /-- The top limb's zero test (`testq %rdi, %rdi`), from the ghosts. -/
-theorem top_eval [Kraken.Labels] {env : Env} (hK : Kq w v env.vars) :
+theorem top_eval [Host] {env : Env} (hK : Kq w v env.vars) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.var 28) (.var 28)) (.lit 0)).eval env =
       decide (w.c2 = 0) := by
   have h28 : env.vars 28 = w.c2.lane.toBitVec := hK.1.2.2
@@ -126,7 +126,7 @@ theorem top_eval [Kraken.Labels] {env : Env} (hK : Kq w v env.vars) :
   · exact K_zero
   · intro h; rw [h]; rfl
 
-theorem top_not_eval [Kraken.Labels] {env : Env} (hK : Kq w v env.vars) :
+theorem top_not_eval [Host] {env : Env} (hK : Kq w v env.vars) :
     (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.var 28) (.var 28)) (.lit 0))).eval env =
       !decide (w.c2 = 0) := by
   show (!(SBool.cmp .eq .W64 (.bin .and .W64 (.var 28) (.var 28)) (.lit 0)).eval env) = _

@@ -10,6 +10,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+public meta import ProverAsm.Bus.X64.Balance.LeafChk
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s jobs loop: the walks
@@ -47,11 +49,11 @@ slice (`S1`, an edge that writes nothing, region 8 new). -/
 def cJbChk (s : Nat) (S1 : SState) : Bool :=
   quietChk σJc (cJb s) (cJc s) 8 S1
 
-theorem w_cJb0_ok : cJbChk 0 w_cJb0.S1 = true := by decide +kernel
+theorem w_cJb0_ok : cJbChk 0 w_cJb0.S1 = true := by heavy_decide
 
-theorem w_cJb1_ok : cJbChk 1 w_cJb1.S1 = true := by decide +kernel
+theorem w_cJb1_ok : cJbChk 1 w_cJb1.S1 = true := by heavy_decide
 
-theorem w_cJb2_ok : cJbChk 2 w_cJb2.S1 = true := by decide +kernel
+theorem w_cJb2_ok : cJbChk 2 w_cJb2.S1 = true := by heavy_decide
 
 /-- `primitives::multilinear::mle_eval_par`'s symbol. -/
 def mleEvalParSym : String := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par"
@@ -67,11 +69,11 @@ def cbM (s : Nat) : CallB :=
 /-- `cJc s`'s walk's one leaf, the call of `mle_eval_par`. -/
 def cJcChk (s : Nat) (S : SState) : Bool := leafOk (cJc s) (.callTo (cbM s)) ⟨[], S, .call mleEvalParSym 5274⟩
 
-theorem w_cJc0_ok : cJcChk 0 w_cJc0.S0 = true := by decide +kernel
+theorem w_cJc0_ok : cJcChk 0 w_cJc0.S0 = true := by heavy_decide
 
-theorem w_cJc1_ok : cJcChk 1 w_cJc1.S0 = true := by decide +kernel
+theorem w_cJc1_ok : cJcChk 1 w_cJc1.S0 = true := by heavy_decide
 
-theorem w_cJc2_ok : cJcChk 2 w_cJc2.S0 = true := by decide +kernel
+theorem w_cJc2_ok : cJcChk 2 w_cJc2.S0 = true := by heavy_decide
 
 /-- The registers that the call keeps, at the call: the point's buffer, the job's address, `κ` and the column. -/
 def cJcRegs (S : SState) : Bool := S.reg .rbx == some (.var 55) && S.reg .r13 == some (.ptr 7 0) && S.reg .rbp == some (.var 141) && S.reg .r12 == some (.var 142)
@@ -98,11 +100,11 @@ def cbO (s : Nat) : CallB :=
 def cJmChk (s : Nat) (S : SState) : Bool :=
   leafOk (cJm s) (.callTo (cbO s)) ⟨[], S, .call ProverAsm.Statement.TranscriptTier.observeSym 5277⟩
 
-theorem w_cJm0_ok : cJmChk 0 w_cJm0.S0 = true := by decide +kernel
+theorem w_cJm0_ok : cJmChk 0 w_cJm0.S0 = true := by heavy_decide
 
-theorem w_cJm1_ok : cJmChk 1 w_cJm1.S0 = true := by decide +kernel
+theorem w_cJm1_ok : cJmChk 1 w_cJm1.S0 = true := by heavy_decide
 
-theorem w_cJm2_ok : cJmChk 2 w_cJm2.S0 = true := by decide +kernel
+theorem w_cJm2_ok : cJmChk 2 w_cJm2.S0 = true := by heavy_decide
 
 sym_walk w_cJo0 := run code jumpTargets cutsK (cJo 0).i (cJo 0).S
 
@@ -121,11 +123,11 @@ def cbS (s : Nat) : CallB :=
 def cJoChk (s : Nat) (S : SState) : Bool :=
   leafOk (cJo s) (.callTo (cbS s)) ⟨[], S, .call ProverAsm.Contract.Bus.BalanceCallees.sendLabel 5284⟩
 
-theorem w_cJo0_ok : cJoChk 0 w_cJo0.S0 = true := by decide +kernel
+theorem w_cJo0_ok : cJoChk 0 w_cJo0.S0 = true := by heavy_decide
 
-theorem w_cJo1_ok : cJoChk 1 w_cJo1.S0 = true := by decide +kernel
+theorem w_cJo1_ok : cJoChk 1 w_cJo1.S0 = true := by heavy_decide
 
-theorem w_cJo2_ok : cJoChk 2 w_cJo2.S0 = true := by decide +kernel
+theorem w_cJo2_ok : cJoChk 2 w_cJo2.S0 = true := by heavy_decide
 
 sym_walk w_cJs0 := run code jumpTargets cutsK (cJs 0).i (cJs 0).S
 
@@ -233,24 +235,24 @@ def cJwChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
     leafOk (cJw s) (.edge (cJb s) 7 (some [(143, adS (.lit 16) (.var 143)), (36, adS (.var 36) (.lit 1))])
       (some claimWs)) ⟨[], S2, .at 5257⟩
 
-theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 = true := by decide +kernel
-theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 = true := by decide +kernel
-theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 = true := by decide +kernel
-theorem w_cJa0_ok : cJaChk 0 w_cJa0.S0 w_cJa0.S1 = true := by decide +kernel
-theorem w_cJa1_ok : cJaChk 1 w_cJa1.S0 w_cJa1.S1 = true := by decide +kernel
-theorem w_cJa2_ok : cJaChk 2 w_cJa2.S0 w_cJa2.S1 = true := by decide +kernel
-theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 = true := by decide +kernel
-theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 = true := by decide +kernel
-theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 = true := by decide +kernel
-theorem w_cJz0_ok : cJzChk 0 w_cJz0.S0 w_cJz0.S1 = true := by decide +kernel
-theorem w_cJz1_ok : cJzChk 1 w_cJz1.S0 w_cJz1.S1 = true := by decide +kernel
-theorem w_cJz2_ok : cJzChk 2 w_cJz2.S0 w_cJz2.S1 = true := by decide +kernel
-theorem w_cJg0_ok : cJgChk 0 w_cJg0.S0 = true := by decide +kernel
-theorem w_cJg1_ok : cJgChk 1 w_cJg1.S0 = true := by decide +kernel
-theorem w_cJg2_ok : cJgChk 2 w_cJg2.S0 = true := by decide +kernel
-theorem w_cJw0_ok : cJwChk 0 w_cJw0.S0 w_cJw0.S1 w_cJw0.S2 = true := by decide +kernel
-theorem w_cJw1_ok : cJwChk 1 w_cJw1.S0 w_cJw1.S1 w_cJw1.S2 = true := by decide +kernel
-theorem w_cJw2_ok : cJwChk 2 w_cJw2.S0 w_cJw2.S1 w_cJw2.S2 = true := by decide +kernel
+theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 = true := by heavy_decide
+theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 = true := by heavy_decide
+theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 = true := by heavy_decide
+theorem w_cJa0_ok : cJaChk 0 w_cJa0.S0 w_cJa0.S1 = true := by heavy_decide
+theorem w_cJa1_ok : cJaChk 1 w_cJa1.S0 w_cJa1.S1 = true := by heavy_decide
+theorem w_cJa2_ok : cJaChk 2 w_cJa2.S0 w_cJa2.S1 = true := by heavy_decide
+theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 = true := by heavy_decide
+theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 = true := by heavy_decide
+theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 = true := by heavy_decide
+theorem w_cJz0_ok : cJzChk 0 w_cJz0.S0 w_cJz0.S1 = true := by heavy_decide
+theorem w_cJz1_ok : cJzChk 1 w_cJz1.S0 w_cJz1.S1 = true := by heavy_decide
+theorem w_cJz2_ok : cJzChk 2 w_cJz2.S0 w_cJz2.S1 = true := by heavy_decide
+theorem w_cJg0_ok : cJgChk 0 w_cJg0.S0 = true := by heavy_decide
+theorem w_cJg1_ok : cJgChk 1 w_cJg1.S0 = true := by heavy_decide
+theorem w_cJg2_ok : cJgChk 2 w_cJg2.S0 = true := by heavy_decide
+theorem w_cJw0_ok : cJwChk 0 w_cJw0.S0 w_cJw0.S1 w_cJw0.S2 = true := by heavy_decide
+theorem w_cJw1_ok : cJwChk 1 w_cJw1.S0 w_cJw1.S1 w_cJw1.S2 = true := by heavy_decide
+theorem w_cJw2_ok : cJwChk 2 w_cJw2.S0 w_cJw2.S1 w_cJw2.S2 = true := by heavy_decide
 
 end
 

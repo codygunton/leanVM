@@ -31,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {sp : Sponge}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {sp : Sponge}
 
 /-- **`.LBB220_288`** (`c1598`): the accumulators freed, the transcript's sponge after the segment,
 region `8` the reduction table. -/

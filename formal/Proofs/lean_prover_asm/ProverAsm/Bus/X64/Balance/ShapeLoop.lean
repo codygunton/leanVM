@@ -52,7 +52,7 @@ abbrev E429 (a : BalanceArgs) : (Nat → BitVec 64) → Prop := Wide a [138] (si
 
 theorem mul_apply (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by simp [BinOp.apply, low, ext]
 
-theorem endS_eval [Kraken.Labels] (env : Env) :
+theorem endS_eval [Host] (env : Env) :
     endS.eval env = env.vars 2 + (env.vars 8 + env.vars 8 * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 := by
   simp only [endS, mul40S, addS, mulS, Sym.eval, add_apply, mul_apply]
 
@@ -200,7 +200,7 @@ theorem dec_zero {x : BitVec 64} (h1 : 1 ≤ x.toNat) : x - BitVec.ofNat 64 1 = 
 
 omit [Host] in
 /-- A scalar round's test, `x - 1 ≠ 0`. -/
-theorem dec_cond [Kraken.Labels] {env : Env} {b : Bool}
+theorem dec_cond [Host] {env : Env} {b : Bool}
     (h : (SBool.not (.cmp .eq .W64 (subS (.var 134) (.lit 1)) (.lit 0))).eval env = b) :
     (env.vars 134 - BitVec.ofNat 64 1 = 0#64) = (b = false) := by
   simp only [subS, SBool.eval, Sym.eval, CmpOp.apply, sub_apply, low, Width.bits, BitVec.setWidth_eq] at h
@@ -209,7 +209,7 @@ theorem dec_cond [Kraken.Labels] {env : Env} {b : Bool}
 
 omit [Host] in
 /-- The pull side's test, `R15 = end`. -/
-theorem end_cond [Kraken.Labels] {env : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.var 2) endS).eval env = b) :
+theorem end_cond [Host] {env : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.var 2) endS).eval env = b) :
     (env.vars 2 + (env.vars 8 + env.vars 8 * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 = env.vars 2) = (b = true) := by
   simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, endS_eval] at h
   subst h

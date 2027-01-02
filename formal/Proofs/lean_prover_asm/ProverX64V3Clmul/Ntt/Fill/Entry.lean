@@ -68,7 +68,7 @@ theorem entry_acc {exe : Executable} (s : MachineState) (P : MachineState → Pr
     · exact absurd (List.mem_singleton.mpr rfl) hro
     · simp at hb'
 
-variable [Kraken.Labels]
+variable [Host]
 
 omit h in
 /-- **The machine at the entry** is `entryS`'s. -/

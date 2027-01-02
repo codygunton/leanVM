@@ -73,11 +73,11 @@ def saved : List (Nat × Reg64) :=
   [(16, .rbx), (24, .r12), (32, .r13), (40, .r14), (48, .r15), (56, .rbp)]
 
 /-- **The call's precondition.** -/
-def Pre [Kraken.Labels] : Prop :=
+def Pre [Host] : Prop :=
   SegCallPre c.rt (c.S + 64) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
 
 /-- The step from the entry to memory `d`. -/
-def Run [Kraken.Labels] (W : BitVec 64 → Prop) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
+def Run [Host] (W : BitVec 64 → Prop) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
     (tb1 : Option GPowHdr) (σ2 : RtState) (h2 : SegHdrs) (s2 : SegMem GPow) (tb2 : Option GPowHdr)
     (m m' : MachineData) : Prop :=
   SegStep c.rt (c.S + 64) σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 W σ2 h2 s2 tb2 m m'
@@ -87,7 +87,7 @@ end SCtx
 /-- **In the body, at memory `d`**: the run from the entry a step to the machine `s1` in the tables
 `h1`, on it with the call's stack; the saved registers and the return address in place; the own cells
 the entry's. -/
-structure SB [Kraken.Labels] (c : SCtx) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
+structure SB [Host] (c : SCtx) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
     (tb1 : Option GPowHdr) (d : DataMem) : Prop where
   step : c.Run (scratch c.m0 (c.S + 64)) c.σ c.h c.s c.tb σ1 h1 s1 tb1 c.m0 (c.up d)
   on : SegOn c.rt (c.S + 64) σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 (c.up d)
@@ -99,9 +99,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : SCtx}
+variable [Host] {c : SCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame is the 64 bytes below the entry's RSP. -/
 theorem SCtx.R_eq (c : SCtx) : c.R = c.F + 64#64 := (BitVec.sub_add_cancel _ _).symm
 

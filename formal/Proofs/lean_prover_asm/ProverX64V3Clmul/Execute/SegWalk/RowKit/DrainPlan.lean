@@ -56,7 +56,7 @@ abbrev P0 : Array (Nat × Nat) := r.sD.seg.pending
 /-- **The machine after `i` passes of the drain.** -/
 abbrev D (i : Nat) : SegMem GPow := r.sD.drained r.t i
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The machine on its segment as `sc`**, the tables' facts `E`. -/
 def SegQ (sc : SegMem GPow) (E : RtState → SegHdrs → Option GPowHdr → Prop)
@@ -65,7 +65,7 @@ def SegQ (sc : SegMem GPow) (E : RtState → SegHdrs → Option GPowHdr → Prop
 
 /-- **The drain's start**: the machine on its segment as `sD`, the pending counts' length as the
 code reads it (`T.lenS`). -/
-def qTag [Host] (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def qTag (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.SegQ r.sD anyE d ∧ r.T.lenS.eval ((tagCut r.T).envAt k g d) = BitVec.ofNat 64 r.P0.size
 
 /-- The pending counts' block with room for them, at `ph.ptr`, holds `P0`. -/

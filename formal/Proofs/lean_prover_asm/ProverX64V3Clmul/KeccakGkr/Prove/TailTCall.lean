@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_born Frame.drop_gift)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace ProvePre
 
@@ -46,13 +46,13 @@ theorem opening_not_prov {p : BitVec 64} (hp : InRange (reg c.m0 .rdi) 48 p) : �
 
 end ProvePre
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hT_pv {pv : VecHdr} {p : BitVec 64} (hp : InRegions (pv.block 1) p) :
     InRegions (hT c pv).blocks p := by
   obtain ⟨b, hb, hin⟩ := hp
   exact ⟨b, by simp only [hT, PsHeap.blocks, List.mem_append]; exact .inl (.inl hb), hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks of the transcript with another proof block: that block's, or the others'. -/
 theorem hT_swap {pv pv' : VecHdr} {p : BitVec 64} (hp : InRegions (hT c pv').blocks p) :
     InRegions (pv'.block 1) p ∨ InRegions (hT c pv).blocks p := by

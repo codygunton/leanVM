@@ -26,7 +26,7 @@ def memRegions (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow) : List Region :=
 regions (`memRegions`) pairwise apart, apart from `TABLE` and its blocks and the module's constants,
 none the runtime's or a GOT slot; the links' static empty group (`EmptyGroupOk`) apart from them and
 from `TABLE`; no byte of the `Mem` in a live block (`liveOff`). -/
-structure MemHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (ma : BitVec 64) (hm : MemHdrs)
+structure MemHeld [Host] (σ : RtState) (d : DataMem) (ma : BitVec 64) (hm : MemHdrs)
     (x : Mem GPow) (tb : Option GPowHdr) : Prop where
   full : MemFullAt d ma hm x
   mapped : Mapped d ma memBytes

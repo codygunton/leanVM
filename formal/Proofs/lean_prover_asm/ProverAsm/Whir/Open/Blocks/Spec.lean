@@ -133,7 +133,7 @@ structure AtMal (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb ce
 
 /-- **From 2316**: a null answer ends the process; else `__tls_get_addr` is called. -/
 theorem from_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hsub : ∀ b ∈ own1, b ∈ own) (h : AtMal rt S σ T pool wp tb cell sc a m0 own1 m1 σ' own p st.data)
-    (hpc : st.pc = Host.addrOf (k + 2316)) (hit : st.data.dmem.get? (itAt tb) = some 0) : Eventually (step1 Host.exe) (fun e ↦ (p = 0 ∧ FailStop e) ∨
+    (hpc : st.pc = Host.addrOf (k + 2316)) (hit : st.data.dmem.get? (itAt tb) = some 0) : Eventually (step1 Host.exe) (fun e ↦ (p = 0 ∧ e.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg e.data .rdi ≠ 0) ∨
       (p ≠ 0 ∧ e.pc = Kraken.label! "__tls_get_addr@PLT" ∧ retOf e.data = Host.addrOf (k + 2340) ∧ reg e.data .rdi = addrOf inTaskTlsIndexLabel ∧ reg e.data .rbp = BitVec.ofNat 64 (nb a) ∧
         reg e.data .r14 = BitVec.ofNat 64 a.stack.length ∧ St rt S σ T pool wp tb cell sc a m0 own1 m1 (openFrame + 8) σ' sc.lines own (wordsC a m0 p) e.data ∧
         e.data.dmem.get? (itAt tb) = some 0)) st := by
@@ -312,11 +312,11 @@ theorem to_tls (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : MallocS
     have S1 : St rt S σ T pool wp tb cell sc a m0 own1 st.data (openFrame + 8) σ' sc.lines own1 (wordsB a) e.data := ⟨hb, hSame, hW⟩
     refine malloc_step H E.args hmal hSr (by decide) (by decide) hk1 hl.2.2.1 hdi (by omega) hre fun r σ2 hpc2 hsp2 hstay her hr2 hx ↦ ?_
     have hsame2 : Same m0 a.ps [] own1 e.data.dmem r.data.dmem := ⟨hstay.2.1, hstay.2.2.1, hstay.2.2.2⟩
-    rcases hx with ⟨h0, hk2⟩ | ⟨h0, -, hnew, hk2⟩
+    rcases hx with ⟨h0, why, hk2⟩ | ⟨h0, -, hnew, hk2⟩
     · have hM : AtMal rt S σ T pool wp tb cell sc a m0 own1 st.data σ2 own1 0 r.data := ⟨S1.step (kept_clr H (by omega) hk2) hsame2 (by decide +kernel) rfl, h0, (hstay.1 .rbp rfl).trans rbp, (hstay.1 .r14 rfl).trans r14⟩
       refine (eventually_reaches (from_malloc E (fun _ h ↦ h) hM (hpc2.trans hl.2.2.2) (task_zero hk2.inTask))).mono fun z ⟨hz, hrz⟩ ↦ ?_
       rcases hz with ⟨-, hz⟩ | ⟨hz, -⟩
-      · exact .inl (malloc_refused (by decide +kernel) hre hl.2.2.1 hl.2.2.2 her hpc2 hsp2 h0 hrz hz)
+      · exact .inl (malloc_refused (by decide +kernel) hre hl.2.2.1 hl.2.2.2 her hpc2 hsp2 h0 hrz ⟨hz.1, hz.2, why⟩)
       · exact absurd rfl hz
     · have hM : AtMal rt S σ T pool wp tb cell sc a m0 own1 st.data σ2 ((reg r.data .rax, nb a) :: own1) (reg r.data .rax) r.data :=
         ⟨S1.step (kept_clr H (by omega) hk2) hsame2 (by decide +kernel) rfl, rfl, (hstay.1 .rbp rfl).trans rbp, (hstay.1 .r14 rfl).trans r14⟩

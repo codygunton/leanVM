@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb
     : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d d1 : MachineData} {l : Nat → BitVec 64 × Nat} {fr : List (BitVec 64 × Nat)} {Ex Ex2 : BitVec 64 → Prop}

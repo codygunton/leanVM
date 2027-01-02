@@ -58,7 +58,7 @@ def noLow (d : DataMem) : DataMem :=
   (((((((d.erase 0).erase 1).erase 2).erase 3).erase 4).erase 5).erase 6).erase 7
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- **The memory**: the call's data `es`, and the heap's blocks with the bytes `cs`. -/
 def heapMem (G C : Label → Nat) (es : List Ent) (ns : List Nat) (cs : List Ent) : DataMem :=
@@ -142,7 +142,7 @@ theorem grantsEnts_place : ∀ (ns : List Nat) (h : Nat), 0x10000010 ≤ h → e
       exact ⟨p1, p2, p3.imp_right fun p ↦ ⟨by omega, p.2⟩⟩
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent}
+variable [Host] {G C : Label → Nat} {es : List Ent}
 
 /-- **The allocations**, one after the other. -/
 theorem HeapAt.steps : ∀ (ns : List Nat) {σ : RtState} {d : DataMem} {h : Nat}, HeapAt σ d h → (∀ n ∈ ns, 0 < n) → endFrom h ns ≤ 0x1fffffe0 →

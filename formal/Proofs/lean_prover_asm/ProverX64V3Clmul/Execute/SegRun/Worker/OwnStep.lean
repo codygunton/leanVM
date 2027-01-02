@@ -33,11 +33,11 @@ open ProverX64V3Clmul.Execute.ExecuteRunClosure0 (code)
 public section
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-! ## The result's slot -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Prediction::own`'s constant `LOW` among the worker's constants. -/
 theorem low_mem : (ownLowLabel, [0, 0, 1, 0]) ∈ workerConsts := by
   simp [workerConsts]
@@ -105,7 +105,7 @@ theorem gOwn {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat} (h
   simp only [gC, hn, List.find?_nil]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Two `u32` at `a` and `a + 4`** are the word `pack32` of them. -/
 theorem word_pack {d : DataMem} {a : BitVec 64} {u v : Nat} (hu : WordAt d a 4 u)
     (hv : WordAt d (a + 4#64) 4 v) : word d a = pack32 u v := by
@@ -160,7 +160,7 @@ theorem BodyAt.keep {d d' : DataMem} {ctrl : BitVec 64} {t : RawTable Nat Cell} 
 /-! ## The precondition -/
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
   (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : List Region}
   {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl xb F d) (hbase : rspOf d = c.fr.base)
 include he h hbase
@@ -246,7 +246,7 @@ end
 /-! ## `PpO` from the cut's words -/
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels]
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host]
 
 /-- **`PpO` but the seeds' table's header**: the table's body in memory (`BodyAt`). -/
 def PpO0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -262,14 +262,14 @@ def PpO0 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     g 105 = pack32 ((own32 c.p (c.ka cc) (c.kb cc))[2]'(by simp [own32]))
       ((own32 c.p (c.ka cc) (c.kb cc))[3]'(by simp [own32]))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `retain` keeps the mask. -/
 theorem retain_mask_rep {t : RawTable Nat Cell} {m : Nat → Option Cell} (hr : t.Rep foldHash m)
     (p : Nat → Cell → Bool) : (t.retain p).mask = t.mask :=
   (RawTable.Rep.foldErase p t.fullList t m hr (List.nodup_range.filter _)
     fun _ hi ↦ of_mem_fullList hi).2.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A table's `growth_left` and `items` are at most its mask plus one. -/
 theorem growth_items_le {t : RawTable Nat Cell} {m : Nat → Option Cell} (hr : t.Rep foldHash m) :
     t.growth ≤ t.mask + 1 ∧ t.items ≤ t.mask + 1 := by

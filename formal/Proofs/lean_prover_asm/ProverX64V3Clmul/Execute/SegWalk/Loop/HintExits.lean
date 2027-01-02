@@ -149,7 +149,7 @@ theorem al200_ok {R : BitVec 64} (h : R.toNat % 16 = 0) :
   decide
 
 /-- The loop matches `hSX`. -/
-theorem On.matchX [Kraken.Labels] {c : Ctx} {s : LS} {m : MachineData} (h : On c s m)
+theorem On.matchX [Host] {c : Ctx} {s : LS} {m : MachineData} (h : On c s m)
     {ret : BitVec 64} : Match (c.env m [] [] ret) hSX m :=
   h.handler_match (fun _ h ↦ absurd h List.not_mem_nil) (fun q hq ↦ by
       rw [List.mem_singleton.1 hq]
@@ -168,7 +168,7 @@ theorem res_addrAt (c : Ctx) (b j : Nat) :
     ← BitVec.ofNat_add]
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData} {S : SState}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData} {S : SState}
 
 /-- **The frame's bytes copied** from region `0`'s `b + 8 + o` to the result's `o`: those of the
 error at `b(%rsp)` (`Arith.res_copy` at `192`). -/

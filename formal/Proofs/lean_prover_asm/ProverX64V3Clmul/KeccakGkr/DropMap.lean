@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Box
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Box
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockMap
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockMap
+import ProverAsm.Heavy
 
 /-!
 # The drop of the reduction's remaining slots, an iterator over `Slot<(Box<SkipBlock>, Vec<[u64; 7]>)>` (x86-64)
@@ -47,7 +48,7 @@ abbrev L : Lay where
 /-- **The drop's precondition**: `Pre` for the `len` slots left at `p` in the buffer `buf`, the
 iterator's buffer, current pointer and end (`p + 128 len`) at bytes 0, 8 and 24, and each slot's
 words. -/
-structure BoxMapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (buf p cap0 : BitVec 64)
+structure BoxMapPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (buf p cap0 : BitVec 64)
     (len nOut : Nat) (xs : Nat → BoxSlot) (m : MachineData) : Prop
     extends Pre L rt S σ cap0 buf p len nOut (fun i ↦ (xs i).blocks) m where
   wbuf : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 0) buf
@@ -314,8 +315,6 @@ theorem drop_map_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.DropMap.drop_map_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_map_spec
+#guard_axioms drop_map_spec
 
 end ProverX64V3Clmul.KeccakGkr.DropMap

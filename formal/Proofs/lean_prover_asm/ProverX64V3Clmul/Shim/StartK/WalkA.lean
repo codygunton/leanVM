@@ -140,20 +140,20 @@ theorem ptr23 {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
 
 omit [Host] in
 omit [Host] in
-theorem ev_var [Kraken.Labels] (env : Env) (j : Nat) : (Sym.var j).eval env = env.vars j := rfl
+theorem ev_var [Host] (env : Env) (j : Nat) : (Sym.var j).eval env = env.vars j := rfl
 
 omit [Host] in
 theorem ap_and_self [Kraken.Labels] (x : BitVec 64) : BinOp.and.apply .W64 x x = x := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
 
 omit [Host] in
-theorem ap_shr32 [Kraken.Labels] (x : BitVec 64) : (BinOp.shr.apply .W64 x 32#64 = 0#64) ↔ x.toNat < 2 ^ 32 := by
+theorem ap_shr32 [Host] (x : BitVec 64) : (BinOp.shr.apply .W64 x 32#64 = 0#64) ↔ x.toNat < 2 ^ 32 := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
   simp only [BinOp.apply, low_W64, ext_W64, hs]
   exact shr32_eq0 x
 
 omit [Host] in
-theorem lo7 [Kraken.Labels] (x y : BitVec 64) (hy : y.toNat = 7) :
+theorem lo7 [Host] (x y : BitVec 64) (hy : y.toNat = 7) :
     (low .W8 x &&& low .W8 y = 0#8) ↔ x.toNat % 8 = 0 := by
   have h7 : low .W8 y = 7#8 := by
     apply BitVec.eq_of_toNat_eq

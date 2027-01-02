@@ -38,7 +38,7 @@ segment's fixups and overlay (`SegFixupsAt`), none of those bytes the last addre
 the frame; the jump table, not wrapping and outside the frame; the counts mapped, not the last address, outside the frame and apart
 from those reads; the frame's
 words of the chunks' buffers and counts and of the fixups' end. -/
-structure SegAt [Kraken.Labels] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
+structure SegAt [Host] (m : MachineData) (d : DataMem) (o : BitVec 64) (s : Segment)
     (fp ctrl : BitVec 64) (t : RawTable Over) (cp : Nat → BitVec 64) (nch : Nat → Nat)
     (addr : Nat → BitVec 64) (l : List (BitVec 64 × Nat)) : Prop where
   seg : SegFixupsAt d o s fp ctrl t cp nch addr l
@@ -71,7 +71,7 @@ variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- The fixup's bytes: mapped, not wrapping, apart from the frame. -/
-theorem fixup_region [Kraken.Labels] {m : MachineData} {d : DataMem} {o : BitVec 64} {s : Segment}
+theorem fixup_region [Host] {m : MachineData} {d : DataMem} {o : BitVec 64} {s : Segment}
     {fp ctrl : BitVec 64} {t : RawTable Over} {cp : Nat → BitVec 64} {nch : Nat → Nat}
     {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)}
     (h : SegAt m d o s fp ctrl t cp nch addr l) (hnf : NoWrap (stackBelow m 208) 216) {i : Nat}
@@ -176,7 +176,7 @@ theorem fix_head (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
 
 omit [Host] in
 /-- **The jump table's target** is the arm of the fixup's table. -/
-theorem eval_jtTarget [Kraken.Labels] {env : Env} {tb : Nat}
+theorem eval_jtTarget [Host] {env : Env} {tb : Nat}
     (hb3 : env.base 3 = addrOf fixupsJT) (htb : tblSym.eval env = BitVec.ofNat 64 tb)
     (htb6 : tb < 6) (hjt : JTEntryAt env.mem0 tb) : jtTarget.eval env = addrOf (fixupsArm tb) := by
   obtain ⟨v, hv, he⟩ := hjt
@@ -516,7 +516,7 @@ theorem fix_spec (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Seg
 omit [Host] in
 /-- **A segment's reads survive its fixups**: after a fixup of the segment (`FixPost`), the segment's
 facts hold of the new memory. -/
-theorem SegAt.after_fix [Kraken.Labels] {m st0 st : MachineData} {o : BitVec 64} {s : Segment}
+theorem SegAt.after_fix [Host] {m st0 st : MachineData} {o : BitVec 64} {s : Segment}
     {fp ctrl : BitVec 64} {t : RawTable Over} {cp : Nat → BitVec 64} {nch : Nat → Nat}
     {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)}
     (h : SegAt m st0.dmem o s fp ctrl t cp nch addr l) {j : Nat} (hj : j < s.fixups.size)

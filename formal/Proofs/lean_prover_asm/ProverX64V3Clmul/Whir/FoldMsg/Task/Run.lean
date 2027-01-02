@@ -467,7 +467,7 @@ theorem sK (hc : Placed FoldAndMsgLsbClosure0.code k) (hp : TaskPre A F G r S m)
 
 omit [Host] in
 /-- The sums with the stage's. -/
-theorem acc_next [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} (hs : accC σ 80 (fun i ↦ .bin .xor .W64 (.var (80 + i)) (.var (120 + i))) = true) {u v : Sums} (h1 : Acc env.vars 80 u)
+theorem acc_next [Host] {σ : List (Nat × Sym)} {env : Env} (hs : accC σ 80 (fun i ↦ .bin .xor .W64 (.var (80 + i)) (.var (120 + i))) = true) {u v : Sums} (h1 : Acc env.vars 80 u)
     (h2 : Acc env.vars 120 v) : Acc (gOf σ env) 80 (sxor u v) := fun i hi ↦ by
   rw [accC_get hs hi, half_sxor, ← h1 i hi, ← h2 i hi]
   show BinOp.apply .xor .W64 (env.vars (80 + i)) (env.vars (120 + i)) = _

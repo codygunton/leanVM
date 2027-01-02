@@ -32,16 +32,14 @@ variable [Host] {x : Fx} {v : Cx} {k : Nat} {w : Vc} {g : Nat → BitVec 64} {st
 /-- At a cut with the list. -/
 abbrev AtV (x : Fx) (k : Nat) (v : Cx) (w : Vc) (c : Cut2) (F : (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop := ∃ g, HAt x k c (w.new v) F g st
 
-omit [Host] in
-theorem few_ [Kraken.Labels] (hv : Ok' x v) : v.gs.length < 2 ^ 51 ∧ 2 ^ v.c < 2 ^ 51 ∧ 0 < 2 ^ v.c := by
+theorem few_ (hv : Ok' x v) : v.gs.length < 2 ^ 51 ∧ 2 ^ v.c < 2 ^ 51 ∧ 0 < 2 ^ v.c := by
   have h := hv.few
   have h0 := Nat.two_pow_pos v.c
   unfold Cx.N at h
   exact ⟨Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ h0) h, Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ hv.n0) h, h0⟩
 
-omit [Host] in
 /-- The groups after a step that writes no block. -/
-theorem keep0 [Kraken.Labels] {env : Env} {new : List (BitVec 64 × Nat)} {m m' : MachineData} (hv : Ok' x v) (hm : v.gb ∈ new) (hs : Same x new m.dmem m'.dmem (InLim env []))
+theorem keep0 {env : Env} {new : List (BitVec 64 × Nat)} {m m' : MachineData} (hv : Ok' x v) (hm : v.gb ∈ new) (hs : Same x new m.dmem m'.dmem (InLim env []))
     (h : Has v.gs.length v.G v.gp m) : Has v.gs.length v.G v.gp m' := h.keep hs hm hv.cap fun _ _ ↦ noW
 
 /-- The address of a group, as a number. -/
@@ -153,7 +151,7 @@ theorem s89 (hp : Placed code k) (hv : Ok' x v) {new : List (BitVec 64 × Nat)} 
   refine At2.walkReach hp h.at2 w89 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl hr ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
   · have h79 := h.to hv.ok (Base.good79 hv _) hv.F hl e89a fun hp1 hs ↦
       { g5 := f.g5, g18 := f.g18, g34 := f.g34, g20 := f.g20, g21 := f.g21, hasG := f.hasG.keep hs f.mem hv.cap fun _ _ ↦ noW }
-    refine At2.walkReach hp h79.at2 w79 ⟨rfl, trivial⟩ ⟨fun st2 hl2 hr2 ↦ .done _ (.inl ⟨g24.trans (isT q hl.2.1.1), ⟨hl2.2.2.1, ?_⟩, hr.trans hr2⟩), trivial⟩
+    refine At2.walkReach hp h79.at2 w79 ⟨rfl, trivial⟩ ⟨fun st2 hl2 hr2 ↦ .done _ (.inl ⟨g24.trans (isT q hl.2.1.1), ⟨hl2.2.2.1, ?_, (f.got.resolve_right fun h ↦ h.1 (isT q hl.2.1.1)).2.2⟩, hr.trans hr2⟩), trivial⟩
     rw [show reg st2.data .rdi = _ from hl2.1.regs .rdi _ r79]
     show BitVec.ofNat 64 8 ≠ 0
     decide

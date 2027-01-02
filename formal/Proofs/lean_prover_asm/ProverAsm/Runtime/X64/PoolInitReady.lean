@@ -29,15 +29,16 @@ open NativeRustcX64 ProverAsm.Statement.Commit.X64
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes that `PoolSetUp` lets the setup write of the program's memory: `POOL`, and std's statics that a spawn writes. -/
 def PoolInitWrites (T : Nat) (tb q : BitVec 64) : Prop :=
   InRange (addrOf poolLabel) 16 q ∨ (2 ≤ T ∧ InStatics (spawnStatics tb) q)
 
+omit [Host] in
 /-- **The program's bytes that a pool ready for a dispatch names**, beside `SCRATCH`: the statics that a dispatch
 reads, the count of panics, `IN_TASK`, what a worker's start only reads, and the statics that it writes. -/
-def PoolProg (tb cell q : BitVec 64) : Prop :=
+def PoolProg [Kraken.Labels] (tb cell q : BitVec 64) : Prop :=
   DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨ q = tb + addrOf inTaskDtpoffLabel ∨
     ThreadRo q ∨ ∃ l ∈ startStatics, InRange (addrOf l.1) l.2 q
 
@@ -92,10 +93,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {off : Nat}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {off : Nat}
   {line : BitVec 64 × Nat} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mapped byte that the runtime does not own was not taken from the runtime. -/
 theorem not_taken {q : BitVec 64} (hm : (m.dmem.get? q).isSome) (ho : ¬ σ.own q) :
     ¬ (σ.own q ∨ (m.dmem.get? q).isNone) := fun h => h.elim ho (not_none_of_some hm)

@@ -30,7 +30,7 @@ NtNtBa_5alloc6GlobalECs1Q7I9Pn6ABD_14pcs_x86v3clmul"
 public theorem reserveLbl_eq : reserveLbl = pcsReserveSym := by simp [reserveLbl, pcsReserveSym]
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `a > b` and `b ≥ a` at once: no run. -/
 theorem gt_ge_false {env : Env} {a b : Sym}
@@ -60,7 +60,7 @@ theorem needS_eval {env : Env} {c : Nat} (h43 : env.vars 43 = BitVec.ofNat 64 c)
     Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (show c < 2 ^ 64 by omega),
     show 7 % 2 ^ 64 = 7 from rfl, Nat.mod_eq_of_lt hc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The length's word, as a number. -/
 theorem len_toNat {len : Nat} (h : len * 8 < 2 ^ 64) : (BitVec.ofNat 64 len).toNat = len := by
   rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
@@ -144,7 +144,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 omit [Host] in
 /-- The tile's length below `2^61`: its words are the output's. -/
-theorem TS.chunk8 [Kraken.Labels] (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (h : TS x g d) :
+theorem TS.chunk8 [Host] (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (h : TS x g d) :
     8 * x.c.chunk ≤ 2 ^ 64 := by
   have hle := hx.tile_le h.2.2.2.1 h.2.2.1
   have hnw := hx.noWrapR _ out_mem

@@ -339,7 +339,7 @@ theorem staged_afterMemset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (h
       have hy3 : d3.regs.get64 .rdi = BitVec.ofNat 64 c.cb :=
         (hm3.regs .rdi (.bin .mul .W64 (.var 50) (.var 49)) rfl).trans hcbE
       refine Eventually.monoR ((div_step hp (d := 105) (w := .W32) (Or.inl rfl) (r := .rdi) rfl hm3 hx3 hy3
-        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_).of_imp hr.lift) fun st4 h4 => ?_
+        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_).of_lift hr.lift) fun st4 h4 => ?_
       · show g 44 = _
         rw [hlow 44 (by decide) (by decide), gE_quot (by decide)]
         rfl
@@ -440,7 +440,7 @@ theorem staged_afterMemset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (h
       have hy3 : d3.regs.get64 .rdi = BitVec.ofNat 64 c.cb :=
         (hm3.regs .rdi (.bin .mul .W64 (.var 50) (.var 49)) rfl).trans hcbE
       refine Eventually.monoR ((div_step hp (d := 105) (w := .W32) (Or.inl rfl) (r := .rdi) rfl hm3 hx3 hy3
-        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_).of_imp hr.lift) fun st4 h4 => ?_
+        (hm3.regs .rdx (.lit 0) rfl) hr32 hc32 hcb0 (i := 44) (j := 45) ?_ ?_).of_lift hr.lift) fun st4 h4 => ?_
       · show g 44 = _
         rw [hlow 44 (by decide) (by decide), gE_quot (by decide)]
         rfl

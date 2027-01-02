@@ -50,6 +50,7 @@ def places : List (BitVec 64 × Nat) := (List.range 22).map (fun j ↦ (sA + Bit
 def mS (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x10000520, rsi := 22 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem blocks_eq : blocksAt bump0 sizesS = blocksS := by decide +kernel
 
@@ -87,7 +88,7 @@ theorem ps_get (j : Nat) (h : j < ps.length) : ps[j] = ptr j := by simp [ps]
 theorem ps_up : ps.Pairwise (· < ·) := by decide +kernel
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem} [End]
+variable [Host] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem} [End]
 
 /-- **What the sorts ask holds at `mS`**, with `S` bytes of stack, for each runtime whose invariant holds there; `n0` is the least number of pointers that the sort takes. -/
 theorem sort_pre_two (K : Nat → Nat) (hK : ∀ j, K j < 2 ^ 64) {rt : Runtime} (H : Grown G C σ d blocksS) (hd : ∀ e ∈ ents K, HoldsAt d e.1 e.2.2) (hi : rt.Inv σ d) (hF : HostFacts G C) (hS : S ≤ 0x100008) {n0 : Nat} (hn : n0 ≤ 22) :

@@ -25,7 +25,7 @@ open Row (lf LayerArgs)
 @[expose] public section
 
 /-- **The facts that a round keeps but the table's.** -/
-structure RdRest [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (bd : List E) (m : MachineData) : Prop where
+structure RdRest [Host] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (bd : List E) (m : MachineData) : Prop where
   words0 : Words0 a m0 P.toPtrs1 m
   words1 : Words1 a m0 m
   words3 : Words3 a m0 P.toPtrs2 x m
@@ -41,7 +41,7 @@ structure RdRest [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) 
   sizes : a.table.2 = 7200 * nRows a ∧ a.pads.2 = 9600
 
 /-- **The facts that a round keeps.** -/
-structure RdHeld [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (bd : List E) (tw : TailStateW) (padsW : Array WRow) (m : MachineData) : Prop
+structure RdHeld [Host] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (bd : List E) (tw : TailStateW) (padsW : Array WRow) (m : MachineData) : Prop
     extends RdRest a m0 P x bd m where
   table : TableOk a m0 h tw padsW m
 
@@ -71,7 +71,7 @@ theorem FrB.mem {R R' : List (Nat × Nat)} (hs : ∀ ab ∈ R, ab ∈ R') {q : B
   exact ⟨ab, hs _ hab, h⟩
 
 /-- **The facts hold where the bytes they speak of are the same.** -/
-theorem RdRest.to [Kraken.Labels] (H : RdRest a m0 P x bd m) (hd : Same (FrB m0 restR) m.dmem m'.dmem) (ho : Same (BlB (P.blocks a.claim.point.length)) m.dmem m'.dmem) : RdRest a m0 P x bd m' := by
+theorem RdRest.to [Host] (H : RdRest a m0 P x bd m) (hd : Same (FrB m0 restR) m.dmem m'.dmem) (ho : Same (BlB (P.blocks a.claim.point.length)) m.dmem m'.dmem) : RdRest a m0 P x bd m' := by
   have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ restR) → Same (FrB m0 R) m.dmem m'.dmem := fun hR q hq ↦ hd q (hq.mem hR)
   have sb : ∀ {L : List Region}, (∀ b ∈ L, b ∈ P.blocks a.claim.point.length) → Same (BlB L) m.dmem m'.dmem := fun hL q ⟨b, hb, hq⟩ ↦ ho q ⟨b, hL b hb, hq⟩
   have blk : ∀ {p : BitVec 64} {n : Nat}, (p, n) ∈ P.blocks a.claim.point.length → Same (InRange p n) m.dmem m'.dmem := fun hp q hq ↦ ho q ⟨_, hp, hq⟩
@@ -91,12 +91,12 @@ theorem RdRest.to [Kraken.Labels] (H : RdRest a m0 P x bd m) (hd : Same (FrB m0 
   · have := H.lenB
     exact inRange_at (by omega)
 
-theorem RdHeld.to [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) (hd : Same (FrB m0 heldR) m.dmem m'.dmem) (ho : Same (ObjB a P h tw) m.dmem m'.dmem) : RdHeld a m0 P h x bd tw padsW m' :=
+theorem RdHeld.to [Host] (H : RdHeld a m0 P h x bd tw padsW m) (hd : Same (FrB m0 heldR) m.dmem m'.dmem) (ho : Same (ObjB a P h tw) m.dmem m'.dmem) : RdHeld a m0 P h x bd tw padsW m' :=
   ⟨H.toRdRest.to (fun q hq ↦ hd q (hq.mem (by decide))) fun q hq ↦ ho q (.inl hq),
     H.table.congr (fun q hq ↦ hd q (hq.mem (by decide))) (fun q hq ↦ ho q (.inr (.inl hq))) fun q hq ↦ ho q (.inr (.inr hq))⟩
 
 /-- The same facts for another state of the loop on the same table. -/
-theorem RdHeld.table_of [Kraken.Labels] {tw' : TailStateW} (H : RdHeld a m0 P h x bd tw padsW m) (hl : tw'.layout = tw.layout) (hs : tw'.src = tw.src) : RdHeld a m0 P h x bd tw' padsW m :=
+theorem RdHeld.table_of [Host] {tw' : TailStateW} (H : RdHeld a m0 P h x bd tw padsW m) (hl : tw'.layout = tw.layout) (hs : tw'.src = tw.src) : RdHeld a m0 P h x bd tw' padsW m :=
   ⟨H.toRdRest, by
     obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8⟩ := H.table
     exact ⟨t1, t2, by rw [hl]; exact t3, by rw [hl]; exact t4, by rw [hl]; exact t5, by rw [hl, hs]; exact t6, t7, t8⟩⟩
@@ -109,7 +109,7 @@ abbrev bindFr : List (Nat × Nat) := words0R ++ words1R ++ [(8, 16), (312, 320),
 @[expose] def bindBl (P : Ptrs3) : List Region := [(P.basis, 147456), (P.toField, 147456), (P.polys, 38400), (P.bound, 48), (P.eval, 442368), (P.split, 115200), (P.consts, 38400)]
 
 /-- **After `bind`**: one challenge more on the next point, and the claim's new value. -/
-theorem RdHeld.bindTo [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) {ch : E} {st' : LeanVM.Prover.KeccakGkr.PackState} (hlt : x.rs.length < a.claim.point.length)
+theorem RdHeld.bindTo [Host] (H : RdHeld a m0 P h x bd tw padsW m) {ch : E} {st' : LeanVM.Prover.KeccakGkr.PackState} (hlt : x.rs.length < a.claim.point.length)
     (hd : Same (FrB m0 bindFr) m.dmem m'.dmem)
     (hb : Same (BlB (bindBl P)) m.dmem m'.dmem) (hr : Same (InRange (half a h).1 (38400 * tw.layout.len)) m.dmem m'.dmem) (hp : Same (InRange a.pads.1 76800) m.dmem m'.dmem)
     (h1 : FW m0 m' 1432 a.claim.point.length) (h2 : FW m0 m' 1440 P.point.toNat) (h3 : FW m0 m' 1448 (x.rs ++ [ch]).length)
@@ -136,7 +136,7 @@ theorem RdHeld.bindTo [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) {ch 
     exact hlt
 
 /-- The rows of the table are in its half, and the half is in the scratch's first block. -/
-theorem RdHeld.rows_in [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) :
+theorem RdHeld.rows_in [Host] (H : RdHeld a m0 P h x bd tw padsW m) :
     38400 * tw.layout.len ≤ 8 * (half a h).2 ∧ ∀ b : Bool, (half a b).1 = a.table.1 + BitVec.ofNat 64 (if b then 38400 * nRows a else 0) ∧
       (if b then 38400 * nRows a else 0) + 8 * (half a b).2 ≤ 8 * a.table.2 := by
   refine ⟨?_, fun b ↦ ?_⟩
@@ -155,18 +155,18 @@ theorem RdHeld.rows_in [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) :
       omega
 
 /-- A byte of the scratch's two blocks is one that a stretch keeps. -/
-theorem LRun.scratch_keep [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} (he : LEntry c)
+theorem LRun.scratch_keep [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} (he : LEntry c)
     (R : LRun c lines bl sp pf pv σ m) {q : BitVec 64} (hq : ProverAsm.Statement.TranscriptTier.InRegions (ProverX64V3Clmul.KeccakGkr.Prove.scratchBlocks c.tb c.pdb) q) : Keep c σ m.dmem q := by
   have hb := R.fix_off he (.inr (.inr (out_rs (.inr hq))))
   refine ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hb (.inr (by rw [e]; rfl)), fun h ↦ hb (.inl h), fun hs ↦ (he.rsOff q (out_rs (.inr hq))).1 (he.stk_ret hs)⟩
 
 /-- A byte of a block that the run holds is one that a stretch keeps. -/
-theorem LRun.blk_keep [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} (he : LEntry c)
+theorem LRun.blk_keep [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} (he : LEntry c)
     (R : LRun c lines bl sp pf pv σ m) {b : Region} (hb : b ∈ bl) {q : BitVec 64} (hq : InRange b.1 b.2 q) : Keep c σ m.dmem q := by
   have hn := R.live_off (R.blocks b hb).1 hq
   refine ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hn (.inr (by rw [e]; rfl)), fun h ↦ hn (.inl h), fun hs ↦ (R.block_off he hb hq).1 (he.stk_ret hs)⟩
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ σ' : RtState}
 
 /-- **The blocks' bytes are among those that a stretch keeps.** -/
 theorem RdHeld.keep (he : LEntry (a.call rt S m0)) (R : LRun (a.call rt S m0) lines bl sp pf pv σ m) (hsub : ∀ b ∈ P.blocks a.claim.point.length, b ∈ bl) (H : RdHeld a m0 P h x bd tw padsW m)

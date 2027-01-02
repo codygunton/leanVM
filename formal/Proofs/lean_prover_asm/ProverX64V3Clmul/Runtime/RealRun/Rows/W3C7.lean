@@ -43,7 +43,7 @@ def layoutOfAreas (s : Stop) : List (BitVec 64 × Nat) := [(s.reg .rdi, 208), (s
 
 /-- `LayoutOfPre rt S σ logBc logMem rows m` at `layout_of`'s entry by its parts, but `rt.Inv`: `S := buildStack`, `logBc := rsi`, `logMem := rdx`,
 `rows :=` the six words at RCX. -/
-def layoutOfPreParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+def layoutOfPreParts [Host] (R : Rec) (s : Stop) : List (String × Bool) :=
   let S := buildStack s
   [("RtPre", rtPreB R s S), ("Mapped rdi 208", mappedAtB s (s.reg .rdi) 208), ("Words6At rcx", mappedAtB s (s.reg .rcx) 48),
    ("Regions", regionsB R s S (layoutOfAreas s)), ("logBc ≤ 31", decide (regNat s "rsi" ≤ 31)), ("logMem ≤ 32", decide (regNat s "rdx" ≤ 32)),

@@ -30,7 +30,7 @@ open ProverAsm.Model.Witness.Tables (runRows)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The head's ghosts** from the head on: the height (`60`), the table's rows' count (`61`). -/
 def GH (c : Call) (g : Nat → BitVec 64) : Prop :=

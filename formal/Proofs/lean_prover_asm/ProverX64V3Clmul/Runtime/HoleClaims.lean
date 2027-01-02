@@ -63,7 +63,7 @@ theorem dispatchAt_unhole (h : DispatchAt (holeRt rt d0) S T tbs off job cell (w
 
 omit [Host] in
 /-- **A dispatch's end with the hole owned**, from the one at `rt`, which leaves the hole alone. -/
-theorem drainEnd_hole [Kraken.Labels] {c : Nat} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop} {σ' : RtState}
+theorem drainEnd_hole [Host] {c : Nat} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop} {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} {m' : MachineData} (h : DrainEnd S T job c eff Free rt σ tbs off lines m m' σ' lines')
     (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) :
     DrainEnd S T job c eff Free (holeRt rt d0) (withHole σ d0) tbs off lines m m' (withHole σ' d0) lines' where

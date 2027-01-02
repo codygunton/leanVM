@@ -127,7 +127,7 @@ dispatch reads apart from what the call writes (`SharedApart`), but what no code
 make one `tls_index` for the module; the workers' scratches off the stack, as `InlineDispatchPre` asks
 for a dispatch inlined in the function's code; no byte of the hole data memory (`HoleUnmapped`), which a dispatch of claims that
 allocate asks. -/
-def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def FromCommittedPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (sh : Shape) (instances : Nat) (col : Array K)
     (m : MachineData) : Prop :=
   let rs := fromCommittedRegions m col ++ tableRegions fromCommittedTables ++
@@ -165,7 +165,7 @@ and the padding's (`2560000` bytes, when blocks follow) fresh heap blocks (`Fres
 a dispatch); memory changed only in the result's bytes (`resultBytes`: the slot and these blocks) and what code that
 dispatches may write, the pool ready for the next dispatch (`DispatchPostAt`, no block freed that was live at the entry);
 the hole kept; no other new live block than these and the workers' lines (`NewLiveIn`). -/
-def FromCommittedPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def FromCommittedPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (sh : Shape) (instances : Nat) (col : Array K)
     (m m' : MachineData) : Prop :=
   let W := fromCommitted sh instances (ProverAsm.Model.KeccakGkr.Witness.colBuf col) fun _ ↦ 0

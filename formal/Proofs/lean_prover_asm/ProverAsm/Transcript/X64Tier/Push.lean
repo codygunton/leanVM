@@ -29,7 +29,7 @@ open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `PsCallPre` of the call `c`, with `n` bytes of stack and the regions `extra`. -/
 abbrev PsPre (c : PsCall) (n : Nat) (extra : List Region) : Prop :=
@@ -90,7 +90,7 @@ theorem psBlocks : ∀ b ∈ c.h.blocks, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.
   ⟨Disjoint.head_apart he.ps.2.2.2.2.2.2 b hb,
     Disjoint.noWrap he.ps.2.2.2.2.2.2 b (List.mem_cons_of_mem _ hb)⟩
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- The proof's block at the entry is one of the `ProverState`'s blocks. -/
 theorem old_mem : ∀ b ∈ c.old, b ∈ c.h.blocks := fun b hb => by
   simp only [PsHeap.blocks, List.mem_append]
@@ -149,7 +149,7 @@ theorem stk_toNat : (stackRegion c.m0 n).1.toNat = (rspOf c.m0).toNat - n := by
   simp only [stackRegion, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- A byte of the scratch stack is one of the stack's. -/
 theorem scratch_stk {p : BitVec 64} (h : scratch c.m0 n p) :
     InRange (stackRegion c.m0 n).1 (stackRegion c.m0 n).2 p :=
@@ -256,9 +256,9 @@ structure PushMid (c : PsCall) (n : Nat) (s' : Sponge) (nb : Nat) (σ' : RtState
   disj : Disjoint ((c.ps, psSize) :: { c.h with proof := pv }.blocks)
   stkApart : ∀ b ∈ pv.block 1, Apart (stackRegion c.m0 n).1 (stackRegion c.m0 n).2 b.1 b.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PushMid` reads the machine state's memory only. -/
-theorem PushMid.congr [Kraken.Labels] {c : PsCall} {n : Nat} {s' : Sponge} {nb : Nat} {σ' : RtState}
+theorem PushMid.congr [Host] {c : PsCall} {n : Nat} {s' : Sponge} {nb : Nat} {σ' : RtState}
     {pv : VecHdr} {d d' : MachineData} (h : d'.dmem = d.dmem) (hm : PushMid c n s' nb σ' pv d) :
     PushMid c n s' nb σ' pv d' where
   kept := by rw [h]; exact hm.kept
@@ -285,7 +285,7 @@ abbrev Fine (c : PsCall) (n : Nat) (p : BitVec 64) : Prop := scratch c.m0 n p �
 section
 variable {c : PsCall} {n : Nat} {extra : List Region} {s' : Sponge} {nb : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Part of a range is apart from what the range is apart from. -/
 theorem Apart.off {a b : BitVec 64} {n m o k : Nat} (h : Apart a n b m) (hnw : NoWrap b m)
     (hle : o + k ≤ m) (hk : 0 < k) : Apart a n (b + BitVec.ofNat 64 o) k := by
@@ -293,7 +293,7 @@ theorem Apart.off {a b : BitVec 64} {n m o k : Nat} (h : Apart a n b m) (hnw : N
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The openings' blocks are among the `ProverState`'s. -/
 theorem PsCall.oblock_mem {c : PsCall} {q : Region} (hq : q ∈ c.oblocks) : q ∈ c.h.blocks := by
   simp only [PsCall.oblocks, PsHeap.blocks, List.mem_append] at hq ⊢
@@ -748,9 +748,9 @@ structure PushMidRt (c : PsCall) (n : Nat) (s' : Sponge) (nb : Nat) (σ' : RtSta
   disj : Disjoint ((c.ps, psSize) :: { c.h with proof := pv }.blocks)
   stkApart : ∀ b ∈ pv.block 1, Apart (stackRegion c.m0 n).1 (stackRegion c.m0 n).2 b.1 b.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PushMidRt` reads the machine state's memory only. -/
-theorem PushMidRt.congr [Kraken.Labels] {c : PsCall} {n : Nat} {s' : Sponge} {nb : Nat} {σ' : RtState}
+theorem PushMidRt.congr [Host] {c : PsCall} {n : Nat} {s' : Sponge} {nb : Nat} {σ' : RtState}
     {pv : VecHdr} {d d' : MachineData} (h : d'.dmem = d.dmem) (hm : PushMidRt c n s' nb σ' pv d) :
     PushMidRt c n s' nb σ' pv d' where
   kept := by rw [h]; exact hm.kept

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Linear.Store
 public import ProverAsm.Witness.X64.Lanes.Call
+import ProverAsm.Heavy
 
 /-!
 # `positions::linear` meets its contract
@@ -38,14 +39,14 @@ def LinearSpecIn [Host] : Prop :=
     (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LinearPost m st.data) ⟨m, Kraken.label! linearSym⟩
 
 /-- The return's environment: region 0 the frame, the pushes and the return address. -/
-def xEnv [Kraken.Labels] (m0 d : MachineData) : Env := xT.env d [(frameOf m0, stackSize)] fun _ ↦ 0
+def xEnv [Host] (m0 d : MachineData) : Env := xT.env d [(frameOf m0, stackSize)] fun _ ↦ 0
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- **`out`'s bytes are `linearSliced` of `a`'s** once the 1600 stores are done. -/
 theorem out_bytes (hpre : Pre m0) {d : MachineData} (h : OutDone m0 1600 d) :
@@ -189,8 +190,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Witness.X64.Linear.linear_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms linear_spec
+#guard_axioms linear_spec
 
 end ProverAsm.Witness.X64.Linear

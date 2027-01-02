@@ -345,7 +345,7 @@ end
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} {a b x : Sym} {r o j sz v : Nat} {bs : BitVec 64}
+variable [Host] {env : Env} {S : SState} {m : MachineData} {a b x : Sym} {r o j sz v : Nat} {bs : BitVec 64}
 
 /-- `sete`, `setne`: a boolean as the low byte. -/
 theorem set_val {c : SBool} : ((Sym.bin .merge .W8 x (.ite c (.lit 1) (.lit 0))).eval env).toNat % 2 ^ 8 =
@@ -397,7 +397,7 @@ end
 /-! ## Walks in the frame -/
 
 section
-variable [Kraken.Labels] {E : Env} {L : SState} {f c c' o n v s t h s' t' h' n' : Nat} {m0 m m1 : MachineData}
+variable [Host] {E : Env} {L : SState} {f c c' o n v s t h s' t' h' n' : Nat} {m0 m m1 : MachineData}
   {p q : BitVec 64} {l : List (Reg64 × Nat)}
 
 /-- A word of the frame that a walk leaves. -/
@@ -490,7 +490,7 @@ theorem Rg.leaf (hE : EnvOf E m (regsOf f m0 [] [])) (hm : Match E L m1) :
     simp only [rgChk, List.all_cons, Bool.and_eq_true, beq_iff_eq] at h
     exact ⟨(hm.regs _ _ h.1).trans (hE.ptr (r := 0) rfl rfl), Rg.leaf hE hm h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The registers after a callee's return. -/
 theorem Rg.back (hs : ∀ r, calleeSaved r = true → reg m1 r = reg m r) (hsp : rspOf m1 = fr f m0 + BitVec.ofNat 64 8) :
     ∀ {l : List (Reg64 × Nat)}, l.all (fun q ↦ calleeSaved q.1) = true → Rg f m0 m l → Rg f m0 m1 ((.rsp, 8) :: l) := by

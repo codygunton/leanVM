@@ -32,7 +32,7 @@ theorem σI_keep : ∀ j ∈ [50, 51, 53, 54, 55, 58, 59, 62, 63], σI.lookup j 
 theorem σO_acc : ∀ l < 3, ∀ j < 4, σO.lookup (70 + 4 * l + j) = some (.lit 0) := by decide +kernel
 
 section eval
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The two halves of an accumulator after a group**, together: the eight products are added. -/
 theorem acc_step {l k : Nat} (hl : l < 3) (hk : k < 2) {f : Nat → BitVec 64}

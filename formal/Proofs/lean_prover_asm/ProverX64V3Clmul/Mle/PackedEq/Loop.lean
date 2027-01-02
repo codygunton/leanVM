@@ -40,7 +40,7 @@ def blockOf (r : List E) (c : Nat) : ProverAsm.FieldE.Weights8 :=
 
 /-- **The loop's state at its head**, `c` blocks packed: the registers, memory the same as at the
 loop's entry `m6` outside the blocks packed, which hold `blockOf`. -/
-structure LoopAt [Kraken.Labels] (buf p out F rbp0 : BitVec 64) (W : Nat) (r : List E)
+structure LoopAt [Host] (buf p out F rbp0 : BitVec 64) (W : Nat) (r : List E)
     (m6 : MachineData) (c : Nat) (m : MachineData) : Prop where
   rax : reg m .rax = p
   rbx : reg m .rbx = buf
@@ -89,7 +89,7 @@ theorem blend_eq (x : BitVec 64) :
     rw [show 32 + (i - 32) = i by omega]
     simp [hi]
 
-theorem blendS_eval [Kraken.Labels] (env : Env) (o : Nat) :
+theorem blendS_eval [Host] (env : Env) (o : Nat) :
     (blendS o).eval env = (Sym.load 0 o 8).eval env := by
   simp only [blendS, Sym.eval, blend_eq]
 
@@ -144,7 +144,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {buf p out F rbp0 : BitVec 64} {W : Nat} {r : List E} {m6 : MachineData}
+variable [Host] {buf p out F rbp0 : BitVec 64} {W : Nat} {r : List E} {m6 : MachineData}
 
 /-- **A word of `buf`**, in memory that agrees with the loop's entry on `buf`: word `t` of entry
 `x` of the `eq` table. -/

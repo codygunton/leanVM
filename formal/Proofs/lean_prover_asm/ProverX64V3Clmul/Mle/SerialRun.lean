@@ -33,11 +33,11 @@ open ProverX64V3Clmul.Mle.FillTab (Born)
 
 /-- What a run from `m0` that returns at RDI writes: the stack, the result, and bytes the runtime owned or that
 were unmapped at the entry. -/
-def TW [Kraken.Labels] (S : Nat) (σ : RtState) (m0 : MachineData) (q : BitVec 64) : Prop :=
+def TW [Host] (S : Nat) (σ : RtState) (m0 : MachineData) (q : BitVec 64) : Prop :=
   scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q ∨ Born σ m0 q
 
 /-- **The run from the entry `m0` to `m`**, the runtime from `σ` to `σc`. -/
-abbrev Run [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
+abbrev Run [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
     (m : MachineData) : Prop :=
   Frame rt σ σc (TW S σ m0) (fun _ ↦ False) m0 m
 
@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {m0 m m' : MachineData}
 
 /-- An area is off the stack. -/
 theorem area_off {a : BitVec 64} {n : Nat} (hA : FoldLadder.Area S σ m0 a n) (hst : StackOk m0 S) :
@@ -68,7 +68,7 @@ theorem stack_not_born (hrt : RtPre rt S σ m0) {q : BitVec 64} (hq : scratchRet
     ¬ Born σ m0 q := fun hb ↦
   hb.elim (hrt.2.2.2.1 q hq) (KeccakGkr.not_isNone_of_isSome (mapped_of_scratchRet hrt.1 hq))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of `Born` bytes is apart from a range with none. -/
 theorem apart_born {a buf : BitVec 64} {n N : Nat} (hn : 0 < n) (hN : 0 < N) (hnw : NoWrap a n)
     (hnb : ∀ i < n, ¬ Born σ m0 (a + BitVec.ofNat 64 i)) (hb : ∀ j < N, Born σ m0 (buf + BitVec.ofNat 64 j)) :

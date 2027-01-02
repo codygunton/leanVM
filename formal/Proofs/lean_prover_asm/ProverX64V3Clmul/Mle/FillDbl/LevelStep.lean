@@ -46,7 +46,7 @@ def skipC : SBool :=
     (.ite (.cmp .ult .W64 (and3S .rsi) (and3S .r14)) (and3S .rsi) (and3S .r14))) (.lit 0)
 
 /-- The head's environment: region 0 the frame, region 1 `r_i`, read-only. -/
-abbrev headEnv [Kraken.Labels] (m0 d : MachineData) (i : Nat) : Env :=
+abbrev headEnv [Host] (m0 d : MachineData) (i : Nat) : Env :=
   { Env.ofMachine d [(stackBelow m0 152, 160), (reg m0 .rdi + BitVec.ofNat 64 (24 * i), 24)] with
     roRegions := [1] }
 
@@ -59,7 +59,7 @@ public section
 
 /-! ## The head's conditions -/
 
-variable [Kraken.Labels] {env : Env} {i n : Nat}
+variable [Host] {env : Env} {i n : Nat}
 
 theorem halves_eval (hi : i < 60) (h10 : env.regs .r10 = BitVec.ofNat 64 i)
     (h11 : env.regs .r11 = 2#64) (hbx : env.regs .rbx = 1#64) :
@@ -137,13 +137,13 @@ theorem skipC_eval {h : Nat} (hsi : env.regs .rsi = BitVec.ofNat 64 h)
 
 /-! ## Memory -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_mono {a b : BitVec 64} {n n' m : Nat} (h : Apart a n b m) (hn : n' ≤ n) :
     Apart a n' b m := by
   unfold Apart at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem noWrap_mono {a : BitVec 64} {n n' : Nat} (h : NoWrap a n) (hn : n' ≤ n) : NoWrap a n' := by
   unfold NoWrap at *
   omega
@@ -169,7 +169,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {r : List E} {m0 : MachineData} {i : Nat}
+variable [Host] {r : List E} {m0 : MachineData} {i : Nat}
 
 /-- What both of the head's leaves keep: the level's registers, memory but the spills, the table. -/
 structure HeadOut (m0 : MachineData) (d d' : MachineData) : Prop where
@@ -209,7 +209,7 @@ theorem headOut {d : MachineData} (hpre : FillDblPre r m0) (hL : LevelAt r m0 i 
     rw [inRange_iff (noWrap_mono hnwF (by omega))]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `j` of the `n` bytes from `a`, apart from the `m` bytes from `b`, is not in `b`'s first
 `c ≤ m`. -/
 theorem not_inRange_add {a b : BitVec 64} {n m c j : Nat} (hap : Apart a n b m) (hnwa : NoWrap a n)
@@ -219,7 +219,7 @@ theorem not_inRange_add {a b : BitVec 64} {n m c j : Nat} (hap : Apart a n b m) 
     rw [toNat_add_ofNat (by omega)]
     omega) (inRange_mono h hc)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `r[i]`, as `LevelEnd` takes it. -/
 theorem getD_eq {i : Nat} (hi : i < r.length) : r[i]?.getD 0 = r[i] := by
   rw [List.getElem?_eq_getElem hi, Option.getD_some]
@@ -261,7 +261,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {r : List E} {m0 : MachineData} {i : Nat} {d : MachineData}
+variable [Host] {r : List E} {m0 : MachineData} {i : Nat} {d : MachineData}
 
 /-- **The tail's state** after the head of a level of `half < 4`. -/
 theorem tailAt_of_head (hpre : FillDblPre r m0) (hi : i < r.length) (hL : LevelAt r m0 i i d)

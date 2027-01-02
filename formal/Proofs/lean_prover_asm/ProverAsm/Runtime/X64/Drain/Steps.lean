@@ -277,17 +277,17 @@ theorem Saves.of_agree (h : Saves x d)
 theorem Saves.wrote (g : Geo x) (h : Saves x d) (hw : Wrote x d d') : Saves x d' :=
   h.of_agree fun _ h1 h2 ↦ hw.1 _ (g.not_own (by omega) h2)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment of the walks after the prologue: the frame, and the `Pool`. -/
 abbrev envL (x u : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine u [(rspOf x - 80#64, 88), (reg x .rdi, poolBytes)] (fun _ ↦ 0) ret
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem envL_wf (g : Geo x) {u : MachineData} (hf : Frm x u.dmem) (ret : BitVec 64) : (envL x u ret).WF :=
   Env.wf_of ⟨⟨hf.1, g.nw⟩, ⟨hf.2, g.pool⟩, trivial⟩ (List.pairwise_pair.mpr g.apart)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sp_at (u : MachineData) (h : rspOf u = rspOf x - 72#64) :
     u.regs.get64 .rsp = rspOf x - 80#64 + BitVec.ofInt 64 8 := by
   show rspOf u = _
@@ -327,7 +327,7 @@ theorem tasks_lt {u : MachineData} (h : At x job T v u) : job.tasks < 2 ^ 64 := 
 
 omit [Host] in
 /-- A load of a word. -/
-theorem load_word [Kraken.Labels] {env : Env} {r o n w : Nat}
+theorem load_word [Host] {env : Env} {r o n w : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) n w) :
     env.load r o n = BitVec.ofNat 64 w := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, LibcWitness.wordOf_eq_ofBytes]

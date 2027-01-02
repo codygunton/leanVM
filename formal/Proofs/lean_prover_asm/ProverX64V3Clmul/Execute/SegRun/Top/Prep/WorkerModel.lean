@@ -24,9 +24,9 @@ open ProverX64V3Clmul.Execute.SegRun (segOwn segReads seg0)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {s t v yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
+variable [Host] {c : Ctx} {s t v yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bound `j` of the dispatch. -/
 theorem bs_getD {n threads j : Nat} (hj : j ≤ segmentCount n threads) :
     (Pass.bs n threads).getD j 0 = bound n (segmentCount n threads) j :=

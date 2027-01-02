@@ -23,7 +23,7 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf load_of_wordAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The lane head's ghost: the lane. -/
 def lVars (l : Nat) (j : Nat) : BitVec 64 := if j = 84 then BitVec.ofNat 64 l else 0
@@ -38,7 +38,7 @@ end
 public section
 
 /-- YMM9 the mask, as a template's lanes. -/
-theorem vecOk_mask8 [Kraken.Labels] {env : Env} {x : BitVec 512}
+theorem vecOk_mask8 [Host] {env : Env} {x : BitVec 512}
     (hy : ∀ j, 64 * j < 512 → lane64 x j = if j < 4 then BitVec.ofNat 64 mask8 else 0) :
     VecOk env mask8Lanes x := by
   intro j hj
@@ -49,7 +49,7 @@ theorem vecOk_mask8 [Kraken.Labels] {env : Env} {x : BitVec 512}
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 /-- The frame is mapped at a loop head. -/

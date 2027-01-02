@@ -140,7 +140,7 @@ theorem holdPi (i : Nat) (h : i < entsPi.length) : HoldsAt dmPi entsPi[i].1 ents
 
 /-- The entry state. -/
 def sPi : MachineData :=
-  { regs := { rsp := 0x10008, rdi := 0x2000, rsi := 4, rdx := 0x3000, rcx := 1 }, dmem := dmPi }
+  { fsBase := 0, regs := { rsp := 0x10008, rdi := 0x2000, rsi := 4, rdx := 0x3000, rcx := 1 }, dmem := dmPi }
 
 theorem gotPi : gotAddr "memcpy" = 40#64 := by decide
 

@@ -23,7 +23,7 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs Lean
 /-- **After the claim's last task**: the calls' effects up to `Same` but for the bytes `Acc` leaves
 unstated, RSP the frame's `8`, RBP, R12, R13 and the frame's bytes from `8` kept, the kept bytes the
 start's, memory changed only in `Wr`, the direction flag clear. -/
-structure Exit [Kraken.Labels] (x : Ctx) (m : MachineData) : Prop where
+structure Exit [Host] (x : Ctx) (m : MachineData) : Prop where
   acc : ∃ G σ, Acc x.rt x.Stk x.σ0 x.T x.lines x.lines x.m0 x.j x.J x.H G σ m.dmem (x.E x.c.stop)
   rsp : reg m .rsp = x.F + 8#64
   saved : x.Saved3 m
@@ -181,7 +181,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
   have ec2 : reg st2.data x.L.cR = BitVec.ofNat 64 (t + x.L.inc.toNat) := (hreg2 _ hcs.1).trans ec
   have hstop : x.c.stop < 2 ^ 64 := by
     have := h.stop_le; have := Nat.div_le_self x.held (2 ^ x.lr); have := h.fh; omega
-  refine (ret_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) C hp
+  refine (ret_walk (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) C hp
     ⟨fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial⟩ h.frNw
     (fun i hi ↦ acc2.kept _ (h.frSafe i hi).not_rtMem (h.frSafe i hi).2.2.1) (hpc2.trans hret) (by rw [hrsp2, ersp])
     ebx ec2 hstop (by have := hd.hi; omega)).bind fun st4 ⟨hd4, hrsp4, hk, hcR, hdf4, hcase⟩ ↦ ?_

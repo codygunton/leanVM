@@ -32,7 +32,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **After the pop** of `p`: the head's facts with the stack `todo`, and the links' probe's. -/
-structure Popped [Kraken.Labels] (c : SCtx) (x : St) (th : VecHdr) (todo : List Nat) (p : Nat)
+structure Popped [Host] (c : SCtx) (x : St) (th : VecHdr) (todo : List Nat) (p : Nat)
     (m : MachineData) : Prop extends Head c x th todo m where
   probe : ProbeAt c.E c.F c.sa c.vp x.h.x.linkCtrl x.h.x.links p m
 
@@ -56,7 +56,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : SCtx} {x : St} {th : VecHdr} {todo : List Nat} {p : Nat}
+variable [Host] {c : SCtx} {x : St} {th : VecHdr} {todo : List Nat} {p : Nat}
   {tmp : List Region} {m m' : MachineData}
 
 /-- The same memory keeps the head's facts. -/
@@ -70,7 +70,7 @@ theorem Popped.of_same (h : Popped c x th todo p m) (P : c.Pre) (hs : Same m m')
     Popped c x th todo p m' :=
   ⟨h.toHead.of_mem P hs.mem hs.rsp hs.r14 hs.df, h.probe.of_same hs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The stack across a leaf or call** that keeps its header's words and its block. -/
 theorem StackAt.keep {d d' : DataMem} (h : StackAt c th todo d)
     (hw : ∀ o n, o = 40 ∨ o = 48 → fw c d o n → fw c d' o n)
@@ -78,7 +78,7 @@ theorem StackAt.keep {d d' : DataMem} (h : StackAt c th todo d)
   ⟨hw 40 _ (.inl rfl) h.cap, hw 48 _ (.inr rfl) h.ptr, h.le, h.lt,
     h.vec.keep (by simpa using h.le) hb, h.cells⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A stack with a cell has a block. -/
 theorem StackAt.block {d : DataMem} (h : StackAt c th todo d) (hne : todo ≠ []) :
     th.block 4 = [(th.ptr, 4 * th.cap.toNat)] := by
@@ -108,14 +108,14 @@ theorem SInv.tabE (h : SInv c x tmp m) (P : c.Pre) (hm0 : x.h.x.links.mask ≠ 0
     ∀ i < k, c.E.Rd m.dmem ((tableBlk x.h).1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun _ hi ↦
   (h.blkE P (tableBlk_mem hm0) (inRange_of_off (h.offBlk P (tableBlk_mem hm0)).2.1 (by simp only [tableBlk]; omega) (Hints.inRange_off0 hi))).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A control byte, `o` on from the control bytes, as an offset in the table's block. -/
 theorem ctrl_eq_base (h : SegHdrs) (o : Nat) : h.x.linkCtrl + BitVec.ofNat 64 o =
     (tableBlk h).1 + BitVec.ofNat 64 (32 * (h.x.links.mask + 1) + o) := by
   simp only [tableBlk]
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, ← eq_base_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A bucket as an offset in the table's block. -/
 theorem bucket_eq_base (h : SegHdrs) {I : Nat} (hI : I ≤ h.x.links.mask) :
     bucketA h.x.linkCtrl I =

@@ -123,7 +123,7 @@ structure TreeAt (g : ProductsArgs) (m0 : MachineData) (B : Bufs) (o n : Nat) (t
 
 section heads
 
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData)
 
 /-- **The head of the loop that builds the trees' levels (310)**, with `t` trees built. Those are at 672 and after it; the others are the caller's `Leaves`. Nothing was sent. The words at 576 to 2608 are functions
 of the depth. -/

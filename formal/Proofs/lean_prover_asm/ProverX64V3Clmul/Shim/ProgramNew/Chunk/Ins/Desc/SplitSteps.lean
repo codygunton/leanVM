@@ -227,7 +227,7 @@ theorem byteOf0_congr {x y : BitVec 64} (h : x.setWidth 8 = y.setWidth 8) :
   exact this
 
 /-- `sideS`'s low byte is `1`. -/
-theorem sideS_byte [Kraken.Labels] (env : Env) :
+theorem sideS_byte [Host] (env : Env) :
     byteOf (sideS.eval env) 0 = byteOf ((Sym.lit 1).eval env) 0 := by
   show byteOf (UnOp.apply .trunc .W32 (BinOp.apply .merge .W8
     (BinOp.apply .sub .W64 (env.vars 83) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 1))) 0 =
@@ -255,7 +255,7 @@ theorem sa_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} {S0 S1 : SState
     (hw1 : writesWithin S1 [] = true) (cov : (SA' i).dirty.all (covered [] [] (SA' i) (SB i)) = true)
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S (SA i) (PSA rt r cj w i) g st) :
     Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ r.In S (SB i) (SP rt r cj w QSB) st') st := by
-  obtain ⟨ns, n, hP, hl, he, hat, hn, hna, hh0, h11, -⟩ := hA.p
+  obtain ⟨ns, n, hP, hl, he, hat, hn, hna, hh0, h11, -, hrf⟩ := hA.p
   have hnat := hat n hn
   have hb11 : ((SA i).envAt r.k g st.data).base 11 = g 80 := Env.base_eq (n := 368) rfl
   have hbase : Coll.BaseOk (SA' i) = true := rfl
@@ -280,8 +280,9 @@ theorem sa_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} {S0 S1 : SState
         rw [← sideS_byte]
         exact hk
   refine At2.walk hr.1 hA' hw ⟨trivial, trivial, trivial⟩ ⟨fun st' hlf => ?_, fun st' hlf => ?_, trivial⟩
-  · obtain ⟨hm, -, hpc⟩ := hlf
-    exact (st329_leaf hr.1 hA' rfl (by decide) hm rsp0 hpc).mono fun _ h => .inl h
+  · obtain ⟨hm, hc, hpc⟩ := hlf
+    exact (st329_leaf hr.1 hA' rfl (by decide) hm rsp0 hpc (hrf (by
+      have := hc.1; simpa [c81, SBool.eval, Sym.eval, Chunk.eq64, Chunk.and64] using this))).mono fun _ h => .inl h
   · obtain ⟨hm, hc, hpc⟩ := hlf
     have hc1 : c81.eval ((SA' i).envAt r.k g st.data) = false := hc.1
     have h81 : g 81 ≠ 0 := by

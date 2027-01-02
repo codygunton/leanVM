@@ -84,9 +84,9 @@ theorem tm_regions {i w ret : Nat} {ns : List Nat} {regs : List (Reg64 × Sym)} 
     (tm i ns w regs words labels ret vregs bounds).regions (gh m0 rs vs) = frameReg m0 2456 64 :: rs := tm_regionsG hns hl
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData} {r r' W : BitVec 64 × Nat} {q : BitVec 64}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData} {r r' W : BitVec 64 × Nat} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Apart blocks have apart parts, an empty part too. -/
 theorem apart_part {a b : BitVec 64} {n n' o k : Nat} (h : Apart a n b n') (hn : a.toNat + n < 2 ^ 64) (ho : o + k ≤ n) : Apart (off a o) k b n' := by
   unfold Apart at *
@@ -126,9 +126,9 @@ theorem ro_seen (hE : AtEntry c) (b : Body c σ' lines own δ m) (hr : r ∈ roR
   have hnw := (R.off r hr).1.1
   exact ⟨h0, hnw, fun i hi ↦ (R.now hE.home b.call ⟨r, hr, inRange_lt' hi⟩).2.1, fun q hq ↦ (R.now hE.home b.call ⟨r, hr, hq⟩).2.2.2.2.2, fun i hi hq ↦ hargs i hi ⟨r, hr, hq⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack arguments are in no constant. -/
-theorem args_ro [Kraken.Labels] (h : AtEntry c) : ∀ i < 64, ¬ InRegions roRs (off (off (rspOf c.m0) 8) i) := fun i hi ⟨r, hr, hin⟩ ↦ by
+theorem args_ro [Host] (h : AtEntry c) : ∀ i < 64, ¬ InRegions roRs (off (off (rspOf c.m0) 8) i) := fun i hi ⟨r, hr, hin⟩ ↦ by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -⟩ := h.call.pre
   have hr0 : (off (rspOf c.m0) 8, 64) ∈ (off (rspOf c.m0) 8, 64) :: ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] := List.mem_cons_self
   have hi' : InRange (off (rspOf c.m0) 8) 64 (off (off (rspOf c.m0) 8) i) := inRange_lt' hi

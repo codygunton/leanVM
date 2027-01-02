@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Field.Powers (lo64 hi64 eval_cl_lo eval_cl_hi)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `k`'s lanes at `1325`: R15, RBX, R14. -/
 def kOf (env : Env) : F192 := ⟨env.regs .r15, env.regs .rbx, env.regs .r14⟩

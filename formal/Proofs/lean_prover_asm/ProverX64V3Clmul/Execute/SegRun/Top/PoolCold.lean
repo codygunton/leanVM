@@ -26,7 +26,7 @@ theorem scratchEmpty_byte {q : BitVec 64} : ¬ InRange (lineBlock scratchEmpty).
   simp [InRange, lineBlock, scratchEmpty]
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {line : BitVec 64 × Nat} {m m' : MachineData}
+variable [Host] {I : Image} {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {line : BitVec 64 × Nat} {m m' : MachineData}
   {q : BitVec 64}
 
 /-- **Where a byte of a pool that a setup makes comes from**: memory of the runtime's or unmapped before the setup, an object of the image or of the

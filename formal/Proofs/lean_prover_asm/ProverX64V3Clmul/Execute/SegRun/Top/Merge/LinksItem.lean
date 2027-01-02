@@ -130,9 +130,9 @@ theorem wFreedV_leaf : LeafQ wFreedV.S0 [] := by decide +kernel
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low half of a small word. -/
 theorem low32 {a : Nat} : low .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 32 a := by
   apply BitVec.eq_of_toNat_eq

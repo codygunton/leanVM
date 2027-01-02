@@ -81,7 +81,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The slow paths' conditions do not hold. -/
 theorem joinBad_off {B p : BitVec 64} {d : MachineData} (h : WaitEnd p d.dmem) :

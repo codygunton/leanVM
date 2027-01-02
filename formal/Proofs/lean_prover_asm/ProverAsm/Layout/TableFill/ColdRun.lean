@@ -56,12 +56,12 @@ structure SetupWalk (C : FnC) (cuts : List Nat) (back s' : Nat) : Prop where
   regs : (C.nR :: C.hR :: C.envR.toList).all (fun r ↦ keptRegs.any fun x ↦ decide (x = r)) = true
 
 /-- The memory of `m` with the thread's `IN_TASK` clear, as at a fill's entry. -/
-def Call.offTask [Kraken.Labels] (c : Call) (m : MachineData) : MachineData := { m with dmem := m.dmem.insert c.it 0 }
+def Call.offTask [Host] (c : Call) (m : MachineData) : MachineData := { m with dmem := m.dmem.insert c.it 0 }
 
 /-- **The setup of the pool in the fill's run**, with `n` threads: called at `m` with the runtime at `σ1`, returned at
 `me` with the runtime at
 `σ'`, the pool at `p` and the workers' array at `wp`. `Pl` is what the setup's contract says of the pool's place. -/
-structure PoolMade [Kraken.Labels] (c : Call) (n Si : Nat)
+structure PoolMade [Host] (c : Call) (n Si : Nat)
     (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (σ1 σ' : RtState) (p wp : BitVec 64)
     (m me : MachineData) : Prop where
   two : 2 ≤ n
@@ -78,18 +78,18 @@ structure PoolMade [Kraken.Labels] (c : Call) (n Si : Nat)
 so only with one thread or
 with a table of at most `runRows` rows; or the fill set the pool up, and the postcondition holds from the setup on, on
 the pool that it made. -/
-def ColdPost [Kraken.Labels] (c : Call) (n Si : Nat)
+def ColdPost [Host] (c : Call) (n Si : Nat)
     (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (m' : MachineData) : Prop :=
   ((n < 2 ∨ c.a.height ≤ runRows) ∧ FillPost c m') ∨
     ∃ σ1 σ' p wp m me, PoolMade c n Si Pl σ1 σ' p wp m me ∧ FillPost (c.warm n σ' p wp (c.offTask me)) m'
 
 /-- **`ColdPost` with the setup's call named**: no call of the setup is named in the fill, or the pool is the one of the call `t`, its return `b` and its data `r`. -/
-def ColdPostBy [Kraken.Labels] (c : Call) (n Si : Nat) (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (o : Option (MachineState × MachineState × SetupRun)) (m' : MachineData) : Prop :=
+def ColdPostBy [Host] (c : Call) (n Si : Nat) (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (o : Option (MachineState × MachineState × SetupRun)) (m' : MachineData) : Prop :=
   (o = none ∧ (n < 2 ∨ c.a.height ≤ runRows) ∧ FillPost c m') ∨
     ∃ t b r me, o = some (t, b, r) ∧ me.dmem = b.data.dmem ∧ PoolMade c n Si Pl r.σ r.σ' r.p r.wp t.data me ∧ FillPost (c.warm n r.σ' r.p r.wp (c.offTask me)) m'
 
 /-- The part of the setup's placement that a fill uses: what a dispatch and the pool's threads use is in no scratch. -/
-def PlaceOk [Kraken.Labels] (tb : BitVec 64) (off : Nat)
+def PlaceOk [Host] (tb : BitVec 64) (off : Nat)
     (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) : Prop :=
   ∀ σ' line T p wp d, Pl σ' line T p wp d → ∀ q, PoolBytes σ' T p wp (tb + addrOf workerIdDtpoffLabel) σ'.tls d q →
     ¬ InRegions ((setUpScratches σ' off line).regions T) q
@@ -98,7 +98,7 @@ end
 
 public section
 
-theorem ColdPostBy.post [Kraken.Labels] {c : Call} {n Si : Nat} {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {o : Option (MachineState × MachineState × SetupRun)} {m' : MachineData}
+theorem ColdPostBy.post [Host] {c : Call} {n Si : Nat} {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {o : Option (MachineState × MachineState × SetupRun)} {m' : MachineData}
     (h : ColdPostBy c n Si Pl o m') : ColdPost c n Si Pl m' := h.imp (·.2) fun ⟨_, _, _, _, _, _, h⟩ ↦ ⟨_, _, _, _, _, _, h⟩
 
 theorem insert_get {d : DataMem} {a : BitVec 64} {v : UInt8} : (d.insert a v).get? a = some v ∧
@@ -108,7 +108,7 @@ theorem insert_get {d : DataMem} {a : BitVec 64} {v : UInt8} : (d.insert a v).ge
   simp [Ne.symm hq]
 
 /-- What a dispatch and the pool's threads use depends on the workers' array only. -/
-theorem poolBytes_congr [Kraken.Labels] {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+theorem poolBytes_congr [Host] {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64}
     {d d' : DataMem}
     (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) {q : BitVec 64} (hq : PoolBytes σ T p wp cell tbs
     d' q) :
@@ -122,7 +122,7 @@ theorem poolBytes_congr [Kraken.Labels] {σ : RtState} {T : Nat} {p wp cell : Bi
   · exact .inr (.inr hq)
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- At the entry itself. -/
 theorem Now.refl (he : Entry c) : Now c c.σ c.sc.lines c.m0.dmem where

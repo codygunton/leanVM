@@ -21,7 +21,7 @@ open ProverAsm.Commit.X64.RunLayers (At2.learnAll)
 public section
 
 /-- **The addresses of the single row's elements.** -/
-theorem odd_addr [Kraken.Labels] {E : Env} {A : OpenAddrs} {s : Nat} (hsl : s < 2 ^ 64) (h53 : (Sym.var 53).eval E = A.claim)
+theorem odd_addr [Host] {E : Env} {A : OpenAddrs} {s : Nat} (hsl : s < 2 ^ 64) (h53 : (Sym.var 53).eval E = A.claim)
     (h45 : (Sym.var 45).eval E = A.packP) (h47 : (Sym.var 47).eval E = A.eqP) (h49 : (Sym.var 49).eval E = A.inP) (h51 : (Sym.var 51).eval E = A.sumsP)
     (h76 : (Sym.var 76).eval E = BitVec.ofNat 64 s) (h77 : (Sym.var 77).eval E = BitVec.ofNat 64 (48 * s))
     (h78 : (Sym.var 78).eval E = BitVec.ofNat 64 (24 * s)) :
@@ -40,7 +40,7 @@ theorem odd_addr [Kraken.Labels] {E : Env} {A : OpenAddrs} {s : Nat} (hsl : s < 
     pv_add' h78 (pv_zero h47), pv_add' h78 (pv_zero h49), pv_add' h77 (pv_zero h51)⟩
 
 section
-variable [Kraken.Labels] {x : Cx} {A : OpenAddrs} {I : OpenIn} {t s : Nat}
+variable [Host] {x : Cx} {A : OpenAddrs} {I : OpenIn} {t s : Nat}
 
 /-- The inputs' ghosts are not the single row's start's. -/
 theorem P732.of_eq {g g' : Nat → BitVec 64} {d : MachineData} (hP : P732 x A I t s g d)
@@ -177,7 +177,7 @@ theorem odd_alias (h : Hyp x A I) {E E' : Env} {d : MachineData} (hP : P732 x A 
 
 omit [Host] in
 /-- **The bounds' checks pass.** -/
-theorem odd_checks [Kraken.Labels] (h : Hyp x A I) {E : Env} {d : MachineData} (hP : P732 x A I t s E.vars d) :
+theorem odd_checks [Host] (h : Hyp x A I) {E : Env} {d : MachineData} (hP : P732 x A I t s E.vars d) :
     ∀ c ∈ [(Sym.bin .shr .W64 (.var 76) (.lit 4), Sym.var 46), (.var 76, .var 48), (.var 76, .var 50), (.var 76, .var 52)],
       ¬ (SBool.not (.cmp .ult .W64 c.1 c.2)).eval E = true := by
   have hn := h.nums hP.t2

@@ -43,7 +43,7 @@ abbrev bF (hc : IndexHdr) (t : Index) (g : Nat → BitVec 64) : List Region :=
 
 /-- At `86`, after the old tags' `free`: the new slots zero, the new tags zero, the slots' header
 new; the old slots in ghost `34`, their capacity in ghost `37`. -/
-structure FI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure FI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   n : g 21 = BitVec.ofNat 64 t.slots.size
   n58 : t.slots.size < 2 ^ 58
@@ -55,7 +55,7 @@ structure FI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : Index
   hdr : VecHdrAt d.dmem (aOf m0) ⟨BitVec.ofNat 64 (2 * t.slots.size), g 29⟩ (2 * t.slots.size)
 
 /-- **The re-insertion after `i` old slots**: `Index.regrow t i` at the `Index`, in the new blocks. -/
-structure RI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure RI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (i : Nat) : Prop where
   n : g 21 = BitVec.ofNat 64 t.slots.size
   n58 : t.slots.size < 2 ^ 58
@@ -65,18 +65,18 @@ structure RI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : Index
   idx : IndexAt d.dmem (aOf m0) (hN g) (t.regrow i)
 
 /-- At `100`: old slot `i` at offset ghost `35`, region `5` (ghost `36`). -/
-def PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PR [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i < t.slots.size, g 35 = BitVec.ofNat 64 (16 * i) ∧ g 36 = g 34 + g 35 ∧
     RI rt S σ hc t m0 g d i
 
 /-- At `106`, after old slot `i`'s re-insertion. -/
-def PJ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PJ [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i < t.slots.size, g 35 = BitVec.ofNat 64 (16 * i) ∧ RI rt S σ hc t m0 g d (i + 1)
 
 /-- At `107`, every old slot re-inserted. -/
-def PK [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PK [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RI rt S σ hc t m0 g d t.slots.size
 
@@ -105,7 +105,7 @@ theorem indexAt_empty {d : DataMem} {a sl tg : BitVec 64} {N : Nat}
   · rw [Array.toList_replicate]; exact ht
 
 /-- Two tracked blocks of the growth, a sublist in order, are apart. -/
-theorem GC.blk_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
+theorem GC.blk_apart [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
     {t : Index} {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (gc : GC rt S σ hc t m0 Q bs d) {r r' : Region} (h : [r, r'].Sublist bs) :
     Apart r.1 r.2 r'.1 r'.2 :=
@@ -113,14 +113,14 @@ theorem GC.blk_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc
     (List.pairwise_cons.mp (List.pairwise_cons.mp gc.apart.2).2).2)
 
 /-- A tracked block is apart from the `Index`. -/
-theorem GC.idx_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
+theorem GC.idx_apart [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
     {t : Index} {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (gc : GC rt S σ hc t m0 Q bs d) {r : Region} (h : r ∈ bs) :
     Apart (aOf m0) indexBytes r.1 r.2 :=
   (List.pairwise_cons.mp (List.pairwise_cons.mp gc.apart.2).2).1 r h
 
 /-- A tracked block does not wrap around. -/
-theorem GC.blk_nw [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
+theorem GC.blk_nw [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr}
     {t : Index} {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
     (gc : GC rt S σ hc t m0 Q bs d) {r : Region} (h : r ∈ bs) : r.1.toNat + r.2 ≤ 2 ^ 64 :=
   gc.apart.1 r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))
@@ -195,7 +195,7 @@ theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : 
     (hA : AtI k S σ m0 (hc.blocks t.slots.size) cC (PC C.rt S σ hc t m0) g st) :
     Eventually C.tr (fun st' ↦ AllocAbort st' ∨
       ∃ g', AtI k S σ m0 (hc.blocks t.slots.size) fC (FI C.rt S σ hc t m0) g' st') st := by
-  obtain ⟨hpre, h21, h58, -, h34, h37, -, hci⟩ := hA.p
+  obtain ⟨hpre, h21, h58, -, h34, h37, -, hnull, hci⟩ := hA.p
   have hB := base5_ghosts hA rfl rfl
   have hb1 : (cC.envAt k g st.data).base 1 = aOf m0 := by rw [← hB.a]; rfl
   have hr0 : (cC.envAt k g st.data).regions[0]? = some (rspOf m0 - 80#64, 88) := by
@@ -207,9 +207,12 @@ theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : 
       BitVec.and_self, beq_eq_false_iff_ne] at h
     exact h
   refine At2.walkE hC.toOk hp hA (cut_in (c := cC) hC hac hpre rfl (by decide) (by decide) hB (fun b n h ↦ by cases h)) wC ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
-        hm wC_S0_rsp s181 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 fun h0 ↦
-          let ⟨_, hv, hne⟩ := s181_rdi; hne ((h.2 _ hv).symm.trans h0)),
+    ⟨fun st' ⟨hm, hcs, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
+        hm wC_S0_rsp s181 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 (fun h0 ↦
+          let ⟨_, hv, hne⟩ := s181_rdi; hne ((h.2 _ hv).symm.trans h0)) (hnull (by
+            have h := hcs.1
+            simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h
+            exact h))),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   · -- The old tags' capacity is `n`, never `0`.
     exfalso

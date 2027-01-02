@@ -38,7 +38,7 @@ def _root_.ProverX64V3Clmul.Shim.Ctx.lent (b : ProverX64V3Clmul.Shim.Ctx) (rt : 
 def holeSet (d : DataMem) : HoldSet := ⟨InHole, [], d, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- **The runtime that Prove's code after the call sees**: the shared memory is its own, the hole `d` stays unmapped, each block that it shows meets `N`, and it owns each block of `L` from the time it is given back. -/
-noncomputable def lentRt [Kraken.Labels] (rt : Runtime) (Sh : Shared) (K P : BitVec 64 → Prop) (N : HeapBlock → Prop) (L : List HeapBlock) (d : DataMem) : Runtime :=
+noncomputable def lentRt [Host] (rt : Runtime) (Sh : Shared) (K P : BitVec 64 → Prop) (N : HeapBlock → Prop) (L : List HeapBlock) (d : DataMem) : Runtime :=
   (((sharedRt rt Sh K P).hold (holeSet d)).watch fun s ↦ ∀ c ∈ s.live, N c).track L
 
 /-- **The bytes `F` are off what the call from `b` uses**: its objects, the jump tables, the input's areas and the GOT slots; they are data memory, and not the runtime's. -/
@@ -221,7 +221,7 @@ theorem ended_weaken {Sh' : Shared} {C : Callees (EntryTypes Trace Block)} {r : 
 end
 
 section
-variable [Kraken.Labels] {σ : RtState} {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
+variable [Host] {σ : RtState} {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
 
 /-- **The ready state holds its memory without the image's statics and without `KEYS`**, which none of its parts needs. -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.ReadyState.trim (h : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M d) (hl : ImageLink proveImageAll tb) (ho : ScratchDtpoff off)

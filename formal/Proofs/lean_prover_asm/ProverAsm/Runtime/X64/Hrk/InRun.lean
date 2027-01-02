@@ -149,7 +149,7 @@ theorem ReadFailed.mono (hl : Seen.Le V W) (h : ReadFailed V e) : ReadFailed W e
   let ⟨m, m', h1, h2⟩ := h
   ⟨m, m', hl.3 _ _ h1, h2⟩
 
-theorem NoDevice.mono [Kraken.Labels] {m : MachineData} (hl : Seen.Le V W) (h : NoDevice V e m) : NoDevice W e m :=
+theorem NoDevice.mono [Host] {m : MachineData} (hl : Seen.Le V W) (h : NoDevice V e m) : NoDevice W e m :=
   ⟨h.1.imp_right (.mono hl), h.2.imp (.mono hl) (.mono hl)⟩
 
 end

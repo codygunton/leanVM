@@ -67,7 +67,7 @@ theorem and_low {x : Nat} (hx : x < 2 ^ 64) {k : Nat} (hk : k ≤ 64) :
     Nat.mul_comm]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_sub (a b : Sym) : (Sym.bin .sub .W64 a b).eval E = a.eval E - b.eval E := by
   simp [Sym.eval, BinOp.apply, low, ext]
@@ -121,7 +121,7 @@ theorem rcopy_zero (q : Nat → Bool) (cur : List Nat) : rcopy q cur 0 = lcopy q
 
 /-- **A partition's right part's copy after `cc` words**, with the side `q`: `cur`'s words
 `rcopy q cur cc`, the right part's length (ghost 66). -/
-def PRW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PRW [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PCW q L ℓ m0 sizes xs A cur B e c sp pp (rcopy q cur cc) g d ∧
     g 66 = BitVec.ofNat 64 (cur.filter fun x => !q x).length ∧ cc ≤ (cur.filter fun x => !q x).length
@@ -130,7 +130,7 @@ def PRW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (siz
 before the last multiple of `16`: the scratch's end less `32` bytes (ghost 61), `-cc` (62), `v + 96`
 past the copied words (63), the multiple of `16` and its negation (65, 64), the regions' bases (67,
 68): the scratch's `16` words before the copied ones, `v`'s `16` words after them. -/
-def PW16 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PW16 [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PRW q L ℓ m0 sizes xs A cur B e c sp pp cc g d ∧
     g 61 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - 4)) ∧ g 62 = -BitVec.ofNat 64 cc ∧
@@ -144,7 +144,7 @@ def PW16 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (si
 /-- **The copy by four words** (`w4`) after `cc` words, four more left before the last multiple of
 `4`: the scratch's `4` words before the copied ones (ghosts 61, 67), `cc` (62), `v` past the left
 part (63), the multiple of `4` (65), `v`'s `4` words after the copied ones (68). -/
-def PW4 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PW4 [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PRW q L ℓ m0 sizes xs A cur B e c sp pp cc g d ∧
     g 61 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - cc - 4)) ∧ g 62 = BitVec.ofNat 64 cc ∧
@@ -155,7 +155,7 @@ def PW4 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (siz
 
 /-- **The copy by one word** (`w1`) after `cc` words, one more left: the scratch's word before the
 copied ones (ghosts 61, 67), `v`'s index after them (62) and its word (68). -/
-def PW1 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PW1 [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PRW q L ℓ m0 sizes xs A cur B e c sp pp cc g d ∧
     g 61 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - cc - 1)) ∧

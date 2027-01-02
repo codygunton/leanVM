@@ -27,7 +27,7 @@ set_option Elab.async false
 
 public section
 
-theorem pw_weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
+theorem pw_weak [Host] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
     {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData}
     (h : PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 g d) :

@@ -72,7 +72,7 @@ private theorem prove_prepared (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
   obtain ⟨_, _, _, _, _, E⟩ := P.sections
   have hbuf : ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) := fun ⟨h1, h2⟩ ↦ (P.legal.hyp.output.2.2.2.2 h1).1 (BitVec.eq_of_toNat_eq h2)
   rcases publication_ends_run (Block := Unit) P.hints P.listed P.more P.entry P.execution P.core P.link E P.execLink P.objects P.library P.profile P.room.1 P.room.2.1 P.room.2.2 ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.kept P.valid P.rate
-    P.trace P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
+    P.trace P.base P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
   swap
   · exact ⟨n, .inr (.inr (.random h))⟩
   cases h with
@@ -115,26 +115,26 @@ private theorem with_core {k ke : Nat} {σ : RtState} {M : BitVec 64 → Prop} {
   rw [h.rsp, A.frame.rsp, BitVec.sub_sub, ← BitVec.ofNat_add]
 
 /-- **From `start`'s return**: the call of `execute_with`, or the entry's return with status 4. -/
-private theorem from_start (hl : AllPlaced) (hc : c.Legal) (hr : Trace r) {k i j : Nat} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverExecute.code k) (A : AtStart c k (r i)) (hb : BackFrom (r i).data (r j))
+private theorem from_start (hl : AllPlaced) (hc : c.Legal) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) {k i j : Nat} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverExecute.code k) (A : AtStart c k (r i)) (hb : BackFrom (r i).data (r j))
     (hp : StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x (r i).data (r j).data) :
     ∃ n, j ≤ n ∧ (ExecuteCoreCall c (r n) ∨ fieldOf (r j).data.dmem (reg (r i).data .rdi) 0 = 2 ^ 64 - 1 ∧ BackFrom c.m (r n) ∧ status (r n).data = 4 ∧ OutputWritten (r n).data.dmem (reg c.m .rsi) 0 0) := by
   have e : r i = ⟨(r i).data, Kraken.label! startLabel⟩ := by rw [← A.pc]
   have A' : AtStart c k ⟨(r i).data, Kraken.label! startLabel⟩ := e ▸ A
   by_cases hs : fieldOf (r j).data.dmem (reg (r i).data .rdi) 0 = 2 ^ 64 - 1
-  · obtain ⟨n, hn, d1, d2, d3, -⟩ := (ExecuteJoin.started_refused c k _ _ hl hk hc A' hb hp hs).2.along_trace hr rfl
+  · obtain ⟨n, hn, d1, d2, d3, -⟩ := (ExecuteJoin.started_refused c k _ _ hl hk hc A' hb hp hs).2.along_trace hr hbase rfl
     exact ⟨n, hn, .inr ⟨hs, d1, d2, d3⟩⟩
   obtain ⟨ke, hke⟩ := placed_at hl.1 2 (b := 7) rfl rfl
-  obtain ⟨n1, h1, c1, σ, M, t, p, bl, a2⟩ := (ExecuteJoin.started_ok c k _ _ hl hk hc A' hb hp hs).along_trace hr rfl
-  obtain ⟨n, h2, a3⟩ := (ExecuteJoin.to_execute_with c k ke σ M t p bl _ hl hke hc a2).along_trace hr (show r n1 = ⟨(r n1).data, Kraken.label! ExecuteJoin.executeCoreLabel⟩ by rw [← c1])
+  obtain ⟨n1, h1, c1, σ, M, t, p, bl, a2⟩ := (ExecuteJoin.started_ok c k _ _ hl hk hc A' hb hp hs).along_trace hr hbase rfl
+  obtain ⟨n, h2, a3⟩ := (ExecuteJoin.to_execute_with c k ke σ M t p bl _ hl hke hc a2).along_trace hr hbase (show r n1 = ⟨(r n1).data, Kraken.label! ExecuteJoin.executeCoreLabel⟩ by rw [← c1])
   exact ⟨n, h1.trans h2, .inl (with_core hc hke a2 a3)⟩
 
 /-- **The run of Execute from its entry to the core call, with no premise**: a stop is a failed allocation or an end in a request for random bytes, inside the call of `start` at the place `i`. Its cause is not named. -/
 theorem execute_prepared_or_stop (hl : AllPlaced) (hc : c.Legal) {V : Seen} {e : BitVec 64} (hr : Trace r) (hH : HrkCallsOn r c.rt c.rt.budget e V) (h0 : r 0 = c.start) :
     ∃ n, ExecuteCoreCall c (r n) ∨ (BackFrom c.m (r n) ∧ status (r n).data = 4 ∧ OutputWritten (r n).data.dmem (reg c.m .rsi) 0 0) ∨ ∃ i ≤ n, (r i).pc = Kraken.label! startLabel ∧ (AllocAbort (r n) ∨ RandomBytesEnd r V e i n) := by
   obtain ⟨k, hk⟩ := placed_at hl.1 9 (b := 5) rfl rfl
-  obtain ⟨i, -, A⟩ := (ExecuteJoin.entry_to_start c k hl hk hc).along_trace hr h0
-  obtain ⟨j, hj, ⟨hb, hp⟩ | h⟩ := ExecuteJoin.start_comes_back hl hc hr hH A
-  · obtain ⟨n, -, h | h⟩ := from_start hl hc hr hk A hb hp
+  obtain ⟨i, -, A⟩ := (ExecuteJoin.entry_to_start c k hl hk hc).along_trace hr (by rw [h0]; exact hc.thread) h0
+  obtain ⟨j, hj, ⟨hb, hp⟩ | h⟩ := ExecuteJoin.start_comes_back hl hc hr (by rw [h0]; exact hc.thread) hH A
+  · obtain ⟨n, -, h | h⟩ := from_start hl hc hr (by rw [h0]; exact hc.thread) hk A hb hp
     · exact ⟨n, .inl h⟩
     · exact ⟨n, .inr (.inl h.2)⟩
   · exact ⟨j, .inr (.inr ⟨i, hj, A.pc, h⟩)⟩
@@ -143,11 +143,11 @@ theorem execute_prepared_or_stop (hl : AllPlaced) (hc : c.Legal) {V : Seen} {e :
 private theorem prepared_on (h2 : StartEndsFrom) (hA : AgainOn) (hl : AllPlaced) (hc : c.Legal) {V : Seen} {e : BitVec 64} (hr : Trace r) (hH : HrkCallsOn r c.rt c.rt.budget e V) (h0 : r 0 = c.start) :
     ∃ n, ExecuteCoreCall c (r n) ∨ (BackFrom c.m (r n) ∧ status (r n).data = 4 ∧ OutputWritten (r n).data.dmem (reg c.m .rsi) 0 0 ∧ NoMemory r 0 n) ∨ End e r n := by
   obtain ⟨k, hk⟩ := placed_at hl.1 9 (b := 5) rfl rfl
-  obtain ⟨i, -, A⟩ := (ExecuteJoin.entry_to_start c k hl hk hc).along_trace hr h0
-  obtain ⟨j, -, hb, hp, hn⟩ | ⟨j, h⟩ := ExecuteJoin.start_ends h2 hA hl hk hc hr hH h0 A
+  obtain ⟨i, -, A⟩ := (ExecuteJoin.entry_to_start c k hl hk hc).along_trace hr (by rw [h0]; exact hc.thread) h0
+  obtain ⟨j, -, hb, hp, hn⟩ | ⟨j, h⟩ := ExecuteJoin.start_ends h2 hA hl hk hc hr (by rw [h0]; exact hc.thread) hH h0 A
   swap
   · exact ⟨j, .inr (.inr h)⟩
-  obtain ⟨n, h1, h | ⟨hs, d1, d2, d3⟩⟩ := from_start hl hc hr hk A hb hp
+  obtain ⟨n, h1, h | ⟨hs, d1, d2, d3⟩⟩ := from_start hl hc hr (by rw [h0]; exact hc.thread) hk A hb hp
   · exact ⟨n, .inl h⟩
   · exact ⟨n, .inr (.inl ⟨d1, d2, d3, ExecuteJoin.noMemory_from (hn hs) h1⟩)⟩
 
@@ -167,7 +167,7 @@ private theorem core_unmask [H : Host] {c : ExecuteJoin.Call} {N : Nat → Prop}
 theorem executeProgramPrepared_of_pieces (cause : ∀ [Host], CauseOfStart) (again : ∀ [Host], AgainOn) [Host] : ExecuteProgramPrepared := by
   intro c hl hc r V e ht A h0
   have hr : retOf (r 0).data = retOf c.m := by rw [h0]; rfl
-  obtain ⟨u, φ, P, hu, hH, hu0⟩ := ExecuteJoin.stands_still ht A h0
+  obtain ⟨u, φ, P, hu, hH, hu0⟩ := ExecuteJoin.stands_still ht hc.back A h0
   obtain ⟨j, h⟩ := @prepared_on (ExecuteJoin.exitOf c) c u (@ExecuteJoin.startEnds_of_cause (ExecuteJoin.exitOf c) (@cause (ExecuteJoin.exitOf c))) (@again (ExecuteJoin.exitOf c)) (ExecuteJoin.placed_exit hl hc) (ExecuteJoin.legal_exit hl hc A) V e hu hH hu0
   refine ⟨φ j, fun l hl' ↦ hr ▸ P.off j l hl', ?_⟩
   rcases h with h | ⟨h1, h2, h3, h4⟩ | h

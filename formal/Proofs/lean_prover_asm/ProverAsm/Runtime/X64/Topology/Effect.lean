@@ -40,7 +40,7 @@ def Zone (σ : RtState) (take : List Blk) (m : MachineData) (p : BitVec 64) : Pr
 
 /-- **The effect of a call** from `m` in the runtime's state `σ` to `m'` in `σ'`, writing `G`, taking the blocks
 `take` and giving the blocks `give`. -/
-structure Eff [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
+structure Eff [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop)
     (take give : List Blk) (m m' : MachineData) : Prop where
   post : RtPostRel rt S σ σ' (fun p ↦ G p ∨ InBlks take p) (InBlks take) m m'
   own : ∀ p, σ'.own p → Zone σ take m p
@@ -51,11 +51,11 @@ structure Eff [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : B
   new : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ p, InRange b.1 b.2 p → Zone σ take m p
 
 /-- **The entry of a call** that takes the blocks `take`: they are live, each once, and off the call's stack. -/
-def CallOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (take : List Blk) (m : MachineData) : Prop :=
+def CallOk [Host] (rt : Runtime) (S : Nat) (σ : RtState) (take : List Blk) (m : MachineData) : Prop :=
   CallPre rt S σ m ∧ (∃ R, σ.live.Perm (take ++ R)) ∧ ∀ p, InBlks take p → ¬ scratchRet m S p
 
 /-- **The `n` out bytes at `a`**: the caller's, in no GOT slot of the runtime's. -/
-def OutOk [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
+def OutOk [Host] (σ : RtState) (S : Nat) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   CallerBytes σ S m a n ∧ GotApart a n
 
 /-- No bytes. -/
@@ -78,17 +78,17 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 64 → Prop} {take give : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 64 → Prop} {take give : List Blk}
   {m m' : MachineData} {p : BitVec 64} {n : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_inBlks_nil : ¬ InBlks [] p := fun ⟨_, h, _⟩ ↦ nomatch h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inBlks_single {b : Blk} : InBlks [b] p ↔ InRange b.1 b.2 p :=
   ⟨fun ⟨_, h, h'⟩ ↦ by rw [List.mem_singleton] at h; exact h ▸ h', fun h ↦ ⟨b, List.mem_singleton_self _, h⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem InBlks.of_perm {bs bs' : List Blk} (h : bs.Perm bs') (hp : InBlks bs p) : InBlks bs' p :=
   let ⟨b, hb, h'⟩ := hp
   ⟨b, h.mem_iff.mp hb, h'⟩
@@ -128,13 +128,13 @@ theorem zone_off_stack (h : RtPre rt S σ m) (ht : ∀ p, InBlks take p → ¬ s
 /-! ## The allocator's calls -/
 
 /-- `malloc`, and Rust's allocation entries. -/
-theorem Eff.of_allocated {A : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n A) (hd : m'.df = false) :
+theorem Eff.of_allocated {A : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n A Host.refuses) (hd : m'.df = false) :
     Eff rt S σ σ' NoG [] (if p = 0 then [] else [(p, n)]) m m' := by
   obtain ⟨hp, hc, hh⟩ := h
   have hz : ∀ q, σ'.own q → Zone σ [] m q := fun q hq ↦
     (hp.2.2.2.2.1 q hq).imp id fun h ↦ h.elim .inl fun h ↦ h.elim
   refine ⟨rtPost_mono hp (fun _ h ↦ h.elim) fun _ h ↦ h.elim, hz, fun R hR ↦ ⟨[], ?_⟩, fun b hb q hq ↦ ?_, hh, hd, fun b hb ↦ ?_⟩
-  · rcases hc with ⟨h0, hl⟩ | ⟨h0, -, -, hl⟩
+  · rcases hc with ⟨h0, hl, -⟩ | ⟨h0, -, -, hl⟩
     · rw [ite_eq_left h0, hl]
       exact hR
     · rw [ite_eq_right h0, hl]
@@ -146,7 +146,7 @@ theorem Eff.of_allocated {A : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m
       subst hb
       obtain ⟨i, hi, rfl⟩ := inRange_off hq
       exact (hH.2.2 i hi).1.imp id fun h ↦ h.elim .inl fun h ↦ h.elim
-  · rcases hc with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+  · rcases hc with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
     · exact .inl (hl ▸ hb)
     · rw [hl] at hb
       refine (List.mem_cons.mp hb).symm.imp id fun hb q hq ↦ ?_
@@ -169,12 +169,12 @@ theorem Eff.of_free (h : FreePost rt S σ n m m') (h0 : reg m .rdi ≠ 0) (hd : 
     exact this
 
 /-- `realloc` of a live block: moved and resized, or left as it is. -/
-theorem Eff.of_realloc {a q : BitVec 64} {n0 : Nat} (hh : HoleKept m m') (hd : m'.df = false)
-    (h : (q = 0 ∧ RtPost rt S σ σ' NoG m m' ∧ σ'.live = σ.live) ∨
+theorem Eff.of_realloc {why : Prop} {a q : BitVec 64} {n0 : Nat} (hh : HoleKept m m') (hd : m'.df = false)
+    (h : (q = 0 ∧ RtPost rt S σ σ' NoG m m' ∧ σ'.live = σ.live ∧ why) ∨
       (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange a n0) (InRange a n0) m m' ∧ Handed S σ σ' (InRange a n0) m m' q n ∧
         σ'.live = (q, n) :: σ.live.erase (a, n0))) :
     Eff rt S σ σ' NoG [(a, n0)] [if q = 0 then (a, n0) else (q, n)] m m' := by
-  rcases h with ⟨h0, hp, hl⟩ | ⟨h0, hp, hH, hl⟩
+  rcases h with ⟨h0, hp, hl, -⟩ | ⟨h0, hp, hH, hl⟩
   · rw [ite_eq_left h0]
     refine ⟨rtPost_mono hp (fun _ h ↦ h.elim) fun _ h ↦ h.elim, fun p hp' ↦ ?_, fun R hR ↦ ⟨[], by rw [hl]; exact hR⟩,
       fun b hb p hp' ↦ ?_, hh, hd, fun b hb ↦ .inl (hl ▸ hb)⟩
@@ -198,7 +198,7 @@ theorem Eff.of_realloc {a q : BitVec 64} {n0 : Nat} (hh : HoleKept m m') (hd : m
       obtain ⟨i, hi, rfl⟩ := inRange_off hp'
       exact (hH.2.2 i hi).1.imp id fun h ↦ h.imp id inBlks_single.mpr
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `memcpy`: the callee-saved registers, and memory but for the call's stack and the destination. -/
 theorem memcpy_same (h : UpToScratch S MemcpyPost m m') :
     Saved m m' ∧ SameOutside m.dmem m'.dmem fun p ↦ scratch m S p ∨ InRange (reg m .rdi) (reg m .rdx).toNat p := by

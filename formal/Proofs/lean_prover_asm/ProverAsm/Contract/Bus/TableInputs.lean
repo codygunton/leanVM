@@ -51,7 +51,7 @@ def PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : E) (n
 /-- `powers`' return: at RDI a `Vec<F192>` of capacity `n` with the specification's `powers x n`, its buffer the one new
 live block (none for `n = 0`), handed out during the call; memory changed only in the result and the runtime's; the
 runtime owns none of the result; the hole kept; the direction flag clear. -/
-def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : E) (n : Nat) (m m' : MachineData) : Prop :=
+def PowersPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : E) (n : Nat) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
     m'.df = false ∧ VecEAt m'.dmem a p (LeanVM.Protocol.Verifier.powers x n) ∧ UsizeAt m'.dmem a n ∧
@@ -94,7 +94,7 @@ def ScaledPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusFo
 /-- `scaled`'s return: at RDI the form `f` scaled by `w`, its two `Vec`s of capacities their lengths, their buffers the
 only new live blocks (none for an empty one; without a product its address is `8`), handed out during the call; memory changed only in the result and the
 runtime's; the runtime owns none of the result; the hole kept; the direction flag clear. -/
-def ScaledPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusForm) (w : E) (m m' : MachineData) :
+def ScaledPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusForm) (w : E) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := f.coeffs.size; let k := f.prods.length
   ∃ (σ' : RtState) (cp pp : BitVec 64), RtPost rt S σ σ' (InRange a 72) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧

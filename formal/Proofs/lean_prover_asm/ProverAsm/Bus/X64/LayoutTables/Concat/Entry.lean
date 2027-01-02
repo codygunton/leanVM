@@ -34,7 +34,7 @@ def fixT (n : Nat) : List (Nat × BitVec 64) := [(21, BitVec.ofNat 64 n)]
 def bufOf (g : Nat → BitVec 64) : Buf := ⟨(g 21).toNat, g 22⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At `vec`**, the total `n`: the buffer's capacity `n`, its pointer nonzero and 8-byte aligned, its block the
 call's one new live block. -/
@@ -45,7 +45,7 @@ def PV (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) : (Nat → Bi
 end
 
 /-- `x < v` unsigned, the branch's test. -/
-theorem ult_test [Kraken.Labels] {env : Env} (x : Sym) (v : Nat) {b : Bool}
+theorem ult_test [Host] {env : Env} (x : Sym) (v : Nat) {b : Bool}
     (h : (SBool.cmp .ult .W64 x (.lit v)).eval env = b) :
     b = true ↔ (x.eval env).toNat < (BitVec.ofNat 64 v).toNat := by
   rw [← h]
@@ -328,7 +328,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
     omega
   have h21' : (g 21).toNat = fa.length + fb.length := by rw [h21, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb]
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have h0 : g 22 ≠ 0 := fun h => by
       have := (zero_test (env := post.envAt k g st.data) (.var 22) (b := false)
           (by simpa [SBool.eval] using hc.1)).mpr h
@@ -354,7 +354,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       intro x hx
       rw [List.mem_singleton.mp hx]
       exact hnb.kept hk
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 22, hc, hA.p)))
 
 end
 

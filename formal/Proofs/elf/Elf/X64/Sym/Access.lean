@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Beside
 public import Elf.X64.Sym.Basic
 
 /-!
@@ -7,7 +8,7 @@ public import Elf.X64.Sym.Basic
 
 `Kraken.Effects.AllAcc Rd Wr post`: Kraken's `Effects.All post` with the accesses that Kraken's
 semantics asks for checked, every read (`require_read_access`) of bytes of `Rd` and every write
-(`require_write_access`) of bytes of `Wr`; `Sym.step1Acc Rd Wr exe` is `step1 exe` with that check.
+(`require_write_access`) of bytes of `Wr`; `Sym.step1Acc Rd Wr exe` is `_root_.step1 exe` with that check.
 They are the runtime contracts' `AllIn` and `step1In` (`Elf.X64.Sym.WalkIn`), here without the
 runtime's statement.
 
@@ -163,15 +164,37 @@ theorem _root_.Eventually.of_imp {σ : Type} {R₁ R₂ : σ → (σ → Prop) �
   | done s hp => exact .done s hp
   | step s mid hs _ ih => exact .step s mid (himp _ _ hs) ih
 
+/-- One step is a run. -/
+theorem _root_.Eventually.single {σ : Type} {R : σ → (σ → Prop) → Prop} {P : σ → Prop} {s : σ} (h : R s P) : Eventually R P s :=
+  .step _ P h fun _ h ↦ .done _ h
+
+/-- A run under one step relation is a run under another one, if each step of the first is a run of the second. -/
+theorem _root_.Eventually.of_lift {σ : Type} {R₁ R₂ : σ → (σ → Prop) → Prop}
+    (hlift : ∀ s P, R₁ s P → Eventually R₂ P s) {P : σ → Prop} {s : σ} (h : Eventually R₁ P s) :
+    Eventually R₂ P s := by
+  induction h with
+  | done s hp => exact .done s hp
+  | step s mid hs _ ih => exact eventually_trans _ _ _ _ (hlift _ _ hs) ih
+
 /-- A run to `p` is a run to any weaker `q`, under any step relation. -/
 theorem _root_.Eventually.monoR {σ : Type} {R : σ → (σ → Prop) → Prop} {p q : σ → Prop} {s : σ}
     (h : Eventually R p s) (k : ∀ s', p s' → q s') : Eventually R q s :=
   eventually_weaken _ p q s k h
 
-/-- A run whose accesses are in `Rd` and `Wr` is a run. -/
-theorem _root_.Eventually.step1 {exe : Executable} {P : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (step1 exe) P s :=
+/-- A run whose accesses are in `Rd` and `Wr` is a run of the machine. -/
+theorem _root_.Eventually.ofAcc {exe : Executable} {P : MachineState → Prop} {s : MachineState}
+    (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (_root_.step1 exe) P s :=
   Eventually.of_imp (fun _ _ h => Kraken.Effects.AllAcc.all h) h
+
+/-- A step of the program whose accesses are in `Rd` and `Wr` is a run beside the library, in each thread. -/
+theorem _root_.Kraken.Effects.AllAcc.step1 [Host] {P : MachineState → Prop} {s : MachineState}
+    (h : (Host.exe.step s .done).AllAcc Rd Wr P) : Eventually (NativeRustcX64.step1 Host.exe) P s :=
+  .one (Kraken.Effects.AllAcc.all h)
+
+/-- A run of the program whose accesses are in `Rd` and `Wr` is a run beside the library, in each thread. -/
+theorem _root_.Eventually.step1 [Host] {P : MachineState → Prop} {s : MachineState}
+    (h : Eventually (step1Acc Rd Wr Host.exe) P s) : Eventually (NativeRustcX64.step1 Host.exe) P s :=
+  h.ofAcc.beside
 
 /-- A run whose accesses are in `Rd` and `Wr` has them in larger sets. -/
 theorem _root_.Eventually.accMono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)

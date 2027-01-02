@@ -103,7 +103,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.RowSetAt.agree {a : BitVec 64}
 
 /-- **The `Mem` held** where memory agrees on its footprint and `TABLE`'s memory, the runtime
 unchanged (`MemHeld.frame`). -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.agree [Kraken.Labels] {σ : RtState}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.agree [Host] {σ : RtState}
     {ma : BitVec 64} {hm : WalkMem.MemHdrs} {x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow}
     {tb : Option ProverX64V3Clmul.Hints.GPowHdr} (H : WalkMem.MemHeld σ d ma hm x tb)
     (hag : ∀ p, WalkMem.memFoot ma hm x p ∨ ProverX64V3Clmul.Hints.TableMem tb p →

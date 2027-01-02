@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Keccak.X64.FirstNonce.Prologue
+import ProverAsm.Heavy
 
 /-!
 # `first_nonce` of the `x86v3clmul` tier meets its contract
@@ -60,7 +61,7 @@ theorem to_node {tr : MachineState → (MachineState → Prop) → Prop} {j j' :
 /-- **From a cut of a batch**: the function returns, or the machine reaches the next cut, of
 smaller measure. -/
 theorem node_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 24 Out0 H0 (node (posOf m0) j) (fact m0 j) g st) :
@@ -95,7 +96,7 @@ theorem node_step {tr : MachineState → (MachineState → Prop) → Prop}
 /-- **`first_nonce`'s run**: from its entry, in a state `FirstNoncePre` describes, the machine
 returns as `FirstNoncePost` says. -/
 theorem firstNonce_run {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) :
     Eventually tr (Done m0) ⟨m0, Kraken.label! firstNonceSym⟩ := by
   rw [hp.label entry_label, Nat.add_zero]
@@ -109,12 +110,10 @@ end
 
 /-- **`first_nonce` meets its contract**, placed anywhere in the program. -/
 theorem firstNonce_correct [Host] {k : Nat} (hp : Placed code k) : FirstNonceSpec :=
-  fun _ hpre => firstNonce_run (fun _ _ h => h.all) hp hpre
+  fun _ hpre => firstNonce_run (fun _ _ h => h.step1) hp hpre
 
 end
 
-/-- info: 'ProverAsm.Keccak.X64.FirstNonce.firstNonce_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms firstNonce_correct
+#guard_axioms firstNonce_correct
 
 end ProverAsm.Keccak.X64.FirstNonce

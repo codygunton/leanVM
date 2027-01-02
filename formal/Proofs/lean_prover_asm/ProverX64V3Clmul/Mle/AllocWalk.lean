@@ -45,12 +45,12 @@ def parCalls [Host] (k : Nat) : List (Label × Int64) := [("malloc", Host.addrOf
 theorem null_of_cond {a : BitVec 64} (h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 a a) (BitVec.ofNat 64 0) = true) : a = 0 := by
   simpa [CmpOp.apply, BinOp.apply] using h
 
-/-- **A walk to a call of `handle_error`** with `v ≠ 0` in RDI ends at the stop of a failed allocation. -/
+/-- **A walk to a call of `handle_error`** with `v ≠ 0` in RDI, after a refused request, ends at the stop of a failed allocation. -/
 theorem alloc_of_walk [Host] {code : List Directive} {k : Nat} (hp : Placed code k)
     {i j : Nat} {l : Label} {S' : SState}
     (hw : run code (jumpTable code) [] i (init [8] [(.rsp, .ptr 0 8)]) = some [⟨[], S', .call l j⟩])
     (hl : l = rawVecHandleErrorLabel) {st : MachineState} (v : Nat) (hdi : RdiIs S' st.data v)
-    (hv : BitVec.ofNat 64 v ≠ 0)
+    (hv : BitVec.ofNat 64 v ≠ 0) (href : Host.refuses)
     (hpc : st.pc = Host.addrOf (k + i)) (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop} (hR : ∀ st, FailStop st → R st) :
     Eventually (step1 Host.exe) R st := by
@@ -70,7 +70,7 @@ theorem alloc_of_walk [Host] {code : List Directive} {k : Nat} (hp : Placed code
         rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel], trivial⟩
       trivial trivial trivial
   refine walk_then hp hw hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
-    ⟨fun st' h ↦ .done _ (hR _ ⟨by rw [← hl]; exact h.2.2.1, ?_⟩), trivial⟩
+    ⟨fun st' h ↦ .done _ (hR _ ⟨by rw [← hl]; exact h.2.2.1, ?_, href⟩), trivial⟩
   rcases hdi with e | ⟨r, e, h1⟩
   · rw [show reg st'.data .rdi = BitVec.ofNat 64 v from h.1.regs _ _ e]
     exact hv

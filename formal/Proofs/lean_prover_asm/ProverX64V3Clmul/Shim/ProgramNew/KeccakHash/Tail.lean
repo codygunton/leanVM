@@ -267,7 +267,7 @@ theorem memcpy_step {rt : Runtime} {σ : RtState} {bs : List UInt8} {Sm : Nat} (
 omit [Host] in
 /-- **A lane as the last block's XOR reads it** is the state's: from its copy, from R12 or from the
 state. -/
-theorem lane_byte [Kraken.Labels] {o j : Nat} {d : MachineData} (h : Md S m0 o A t P d) (hj : j < 136)
+theorem lane_byte [Host] {o j : Nat} {d : MachineData} (h : Md S m0 o A t P d) (hj : j < 136)
     {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} :
     byteOf ((laneS (j / 8)).eval (Env.ofMachine d ((frAt m0, 536) :: rs) vs ret)) (j % 8) =
       fb m0 d (8 + j) := by

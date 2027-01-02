@@ -25,7 +25,7 @@ theorem resCapTo_alloc [Host] {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64
   fun σ h m ⟨h1, h2, h3⟩ ↦ (reserve_cap_relabel id (by rwa [map_relabel_id])
     (ProverAsm.Runtime.X64.FinishGrow.fgSpecQ_of_fgSpec (ProverAsm.Runtime.X64.FinishGrow.fg_spec hpf hmal hre
       (S := Sr + 80) (Nat.le_refl _)) (Nat.dvd_refl 8)) rfl (by omega) hn (by decide) σ h m h1 h2 h3).mono
-    fun _ hs ↦ hs.imp_right fun ⟨h4, h5⟩ ↦ .inr ⟨h4, h5⟩
+    fun _ hs ↦ hs.imp_right fun ⟨h4, h5, hr⟩ ↦ ⟨.inr ⟨h4, h5⟩, hr⟩
 
 end
 

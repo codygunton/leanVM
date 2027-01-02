@@ -33,7 +33,7 @@ set_option Elab.async false
 sym_walk wPre := run code (jumpTable code) cuts pre.i pre.S
 
 /-- After `__tls_get_addr`: the runtime at some `σ1` with the entry's live blocks. -/
-def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
+def PC [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (∃ σ1, RtH rt σ0 m0 σ1 d ∧ σ1.live = σ0.live) ∧ Bases P c g
 

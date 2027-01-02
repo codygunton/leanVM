@@ -6,6 +6,8 @@ public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverX64V3Clmul.Hints.Contract
 public import Elf.X64.DfHost
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.CallLabels
+public meta import ProverAsm.Witness.ImageProveFits
 
 /-!
 # The finite checks of a host for a whole call
@@ -26,13 +28,13 @@ public section
 /-- **Each label of `callLabels` has its window.** -/
 @[expose] def CallWindows [Kraken.Labels] : Prop := ∀ l ∈ callLabels, addrOf l = BitVec.ofNat 64 (idxAddr callLabels l)
 
-theorem call_few : callLabels.length ≤ 4096 := by decide +kernel
+theorem call_few : callLabels.length ≤ 4096 := by heavy_decide
 
-theorem path_mem : hrkPathError ∈ callLabels := by decide +kernel
+theorem path_mem : hrkPathError ∈ callLabels := by heavy_decide
 
-theorem table_mem : ProverX64V3Clmul.Hints.tableLabel ∈ callLabels := by decide +kernel
+theorem table_mem : ProverX64V3Clmul.Hints.tableLabel ∈ callLabels := by heavy_decide
 
-theorem tables_mem : ProverAsm.Statement.Build.X64.gPowTablesLabel ∈ callLabels := by decide +kernel
+theorem tables_mem : ProverAsm.Statement.Build.X64.gPowTablesLabel ∈ callLabels := by heavy_decide
 
 /-! ## Three sections -/
 
@@ -48,15 +50,15 @@ theorem three_ok {a b c : Nat} (h1 : a + 0x4000 ≤ b) (h2 : b + 0x4000 ≤ c) (
     flatSecsOk seqSizes [sec a, sec b, sec c] 0 = true := by
   simp only [flatSecsOk, sec, nops_size, h1, h2, h3, decide_true, Bool.and_self]
 
-theorem prefix_mem : ProverAsm.Bus.X64.LayoutTables.inPrefixLabel ∈ proveLabels := by decide +kernel
+theorem prefix_mem : ProverAsm.Bus.X64.LayoutTables.inPrefixLabel ∈ proveLabels := by heavy_decide
 
-theorem head_mem : ProverAsm.Statement.Bus.keccakHeadLabel ∈ proveLabels := by decide +kernel
+theorem head_mem : ProverAsm.Statement.Bus.keccakHeadLabel ∈ proveLabels := by heavy_decide
 
-theorem write_mem : ProverAsm.Runtime.strWriteVtLabel ∈ proveLabels := by decide +kernel
+theorem write_mem : ProverAsm.Runtime.strWriteVtLabel ∈ proveLabels := by heavy_decide
 
 theorem three_ne : ProverAsm.Bus.X64.LayoutTables.inPrefixLabel ≠ ProverAsm.Statement.Bus.keccakHeadLabel ∧
     ProverAsm.Bus.X64.LayoutTables.inPrefixLabel ≠ ProverAsm.Runtime.strWriteVtLabel ∧
-    ProverAsm.Statement.Bus.keccakHeadLabel ≠ ProverAsm.Runtime.strWriteVtLabel := by decide +kernel
+    ProverAsm.Statement.Bus.keccakHeadLabel ≠ ProverAsm.Runtime.strWriteVtLabel := by heavy_decide
 
 /-! ## No `cld`, no `std` -/
 

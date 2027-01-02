@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `parallel::WORKER_ID`'s thread-local value. -/
 def workerIdLabel : Label :=

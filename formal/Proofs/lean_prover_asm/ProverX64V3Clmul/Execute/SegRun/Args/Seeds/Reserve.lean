@@ -39,7 +39,7 @@ open ProverAsm.Model.Segments (foldHash)
 @[expose] public section
 
 /-- **The entry**: an empty table without a block at RDI, `add` in RSI. -/
-structure Ent [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m : MachineData) : Prop where
+structure Ent [Host] (S add : Nat) (W : BitVec 64 → Prop) (m : MachineData) : Prop where
   stack : StackOk m S
   df : CallRule m
   got : HeapSeen m S
@@ -56,7 +56,7 @@ structure Ent [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m : Machin
 def Fit (add b : Nat) : Prop := (∃ e, b = 2 ^ e ∧ 2 ≤ e) ∧ add ≤ capOf (b - 1) ∧ b < 2 ^ 60
 
 /-- **The return**: the header at RDI is that of a new table, in the only block. -/
-def End [Kraken.Labels] (add : Nat) (m0 : MachineData) (cs' : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
+def End [Host] (add : Nat) (m0 : MachineData) (cs' : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ st.data.df = false ∧ RetSame m0 st.data ∧
     ∃ (p : BitVec 64) (n : Nat), cs' = [(p, nbN 40 n)] ∧ Fit add n ∧ NewTab st.data.dmem (reg m0 .rdi) p 40 n
@@ -69,7 +69,7 @@ def exP (nb : BitVec 64) (b : Nat) : List (Nat × BitVec 64) :=
   [(32, nb + BitVec.ofNat 64 (ctrlOff 40 b)), (40, BitVec.ofNat 64 (b - 1)), (48, BitVec.ofNat 64 (capOf (b - 1)))]
 
 /-- **The state after the call.** -/
-structure At32 [Kraken.Labels] (S add : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (nb : BitVec 64) (b : Nat) (m : MachineData) : Prop where
+structure At32 [Host] (S add : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (nb : BitVec 64) (b : Nat) (m : MachineData) : Prop where
   frm : Frm S 112 8 (exP nb b) pu m0 m
   bk : Fit add b
   align : nb.toNat % 16 = 0

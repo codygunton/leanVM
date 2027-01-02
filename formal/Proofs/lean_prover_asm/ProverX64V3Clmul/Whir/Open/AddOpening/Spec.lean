@@ -58,7 +58,7 @@ structure Cx where
 def Cx.v (v : Cx) : BitVec 64 := v.ps + BitVec.ofNat 64 264
 
 /-- **What the call finds.** -/
-structure Ok' [Kraken.Labels] (x : Fx) (v : Cx) : Prop where
+structure Ok' [Host] (x : Fx) (v : Cx) : Prop where
   ok : Ok x
   F : x.F = 32
   gv : x.gv = v.hd.block 24
@@ -258,7 +258,7 @@ end
 /-! ## The contract -/
 
 /-- The call at `m`. -/
-@[expose] def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (hd : VecHdr) : Fx :=
+@[expose] def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (hd : VecHdr) : Fx :=
   { Fx.of rt σ m S 32 [] [(reg m .rsi, 24)] [(reg m .rdi + BitVec.ofNat 64 264, 24)] with gv := hd.block 24 }
 
 /-- **The calls of `add_merkle_opening` that may end at a refused allocation.** -/

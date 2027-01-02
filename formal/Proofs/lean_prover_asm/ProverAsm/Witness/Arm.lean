@@ -4,6 +4,7 @@ public import ProverAsm.Transcript.Arm
 public import Bridge.Elf.Arm.BinaryBridge
 public import XmssAsm.Arm
 public import XmssAsm.Witness.Mem
+import ProverAsm.Heavy
 
 /-!
 # Non-vacuity witness for the AArch64 statements of the prover's transcript
@@ -302,22 +303,12 @@ end ProverAsm.Witness.Arm
 
 end
 
-/-- info: 'ProverAsm.Witness.Arm.new_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.Arm.new_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.Arm.new_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.Arm.observe_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.Arm.observe_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.Arm.observe_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.Arm.sample_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.Arm.sample_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.Arm.sample_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.Arm.absorb_nonce_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.Arm.absorb_nonce_hypotheses_hold_together
+#guard_axioms ProverAsm.Witness.Arm.absorb_nonce_hypotheses_hold_together
 
-/-- info: 'ProverAsm.Witness.Arm.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Witness.Arm.theorems_apply
+#guard_axioms ProverAsm.Witness.Arm.theorems_apply

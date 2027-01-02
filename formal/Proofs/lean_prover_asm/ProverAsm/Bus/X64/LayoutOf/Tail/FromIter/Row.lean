@@ -293,7 +293,8 @@ theorem row_step (r : Rd z k T D X Qx) (hR : Dep [30, 31, 32, 33] R) (hmal : Mal
   rw [Bool.and_eq_true] at ck
   have h29 := (AtO.fact hB).1.2.2
   refine Eventually.bind (p := fun st2 ↦ ∃ g', AtF z k c84 (fun g ↦ mal (g 36) (32 * fs.length) ++ X) (fun g d ↦
-    ((R g ∧ Ri fp fs.length g) ∧ (g 36 ≠ 0 → Al8 (g 36))) ∧ Qx d) g' st2) ?_ fun st2 ⟨g3, hC⟩ ↦ ?_
+    ((R g ∧ Ri fp fs.length g) ∧ ((g 36 = 0 → Host.refuses) ∧ (g 36 ≠ 0 → Al8 (g 36)))) ∧ Qx d) g' st2) ?_
+    fun st2 ⟨g3, hC⟩ ↦ ?_
   · refine At2.walk r.hp hB (cuts := cuts) (jt := jumpTable code) w82 ⟨rfl, trivial⟩ ⟨fun st9 ⟨hm, _, hpc⟩ ↦
       AtO.alloc (sz := 32 * fs.length) r.hz hB hm hpc hmal (by rw [r.hF]; omega) (r.hF.symm ▸ ck.1)
         (r.hF.symm ▸ ck.2) ?_
@@ -310,13 +311,14 @@ theorem row_step (r : Rd z k T D X Qx) (hR : Dep [30, 31, 32, 33] R) (hmal : Mal
       rw [hg 34 (by decide), hg 35 (by decide)]
       exact h2
   clear hB h29 ck
-  have hal : g3 36 ≠ 0 → Al8 (g3 36) := by
+  have hcs : (g3 36 = 0 → Host.refuses) ∧ (g3 36 ≠ 0 → Al8 (g3 36)) := by
     obtain ⟨-, ρ, H⟩ := hC.p
     exact (H.box _ fun _ _ _ ↦ rfl).1.2
+  have hal := hcs.2
   by_cases h0 : g3 36 = 0
   · refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w84 ⟨trivial, trivial, rfl, trivial⟩
       ⟨fun st9 ⟨_, hcd, _⟩ ↦ ?_, fun st9 ⟨_, hcd, _⟩ ↦ ?_, fun st9 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc
-        (.inr ⟨rfl, g84⟩))), trivial⟩
+        (.inr ⟨rfl, g84⟩) (hcs.1 h0))), trivial⟩
     all_goals
       have hb := hcd.2.1
       dsimp only at hb

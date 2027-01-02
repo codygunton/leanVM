@@ -23,7 +23,7 @@ namespace NativeRustcX64.Sym
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`lock cmpxchg src, a` when RAX is the destination's word**: the word `src` stored at `a`,
 ZF set, the other flags unknown; `none` unless RAX is, symbolically, the destination's load. -/

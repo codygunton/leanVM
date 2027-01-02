@@ -181,7 +181,7 @@ def frameAbove (s : Stop) : BitVec 64 × Nat := (s.reg .rsp, s.thread.stackHi - 
 
 /-- **`CalleesPre S (s.σP R) T pool wp tb cell ts rs m`** by its parts, the pool's ghosts of `Pool.lean`, `tb := sc.tbs 0`. `GrindShared`'s bytes:
 the pool's memory (`poolRanges`), the statics a dispatch reads (`dispatchRanges`), `GLOBAL_PANIC_COUNT` and the thread's `IN_TASK`. -/
-def calleesPreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) :
+def calleesPreParts [Host] (R : Rec) (s : Stop) (S : Nat) (ts : List (Label × List UInt8)) (rs : List (BitVec 64 × Nat)) :
     List (String × Bool) :=
   let tabs := ts ++ ProverAsm.Statement.Whir.X64.calleeTables
   let inTask := (s.tbs 0 + addrOf inTaskDtpoffLabel, 1)
@@ -227,7 +227,7 @@ def inSortedB (bs : Array (Nat × Nat)) (p : Nat) : Bool := match lastBelow bs p
   | none => false
 
 /-- `(s.σP R).own` at a byte: in the runtime's regions, off the live blocks (sorted once, `inSortedB`) and the threads' variables. -/
-def ownPF [Kraken.Labels] (R : Rec) (s : Stop) : Nat → Bool :=
+def ownPF [Host] (R : Rec) (s : Stop) : Nat → Bool :=
   let own := s.ownRanges R; let tls := s.tlsRanges; let live := liveSorted s
   fun p ↦ inRegionsB own p && !inSortedB live p && !inRegionsB tls p
 
@@ -244,7 +244,7 @@ def keptOffF (s0 s : Stop) (ex : Nat → Bool) : Bool :=
 
 /-- **`Fresh S (s0.σP R) (s.σP R) s0.data s.data p n`**: the block is live at `s` and was not at `s0`, mapped and not wrapping, each byte the
 runtime's or unmapped at `s0`, not the runtime's at `s`, and off `s0`'s `S` bytes of stack and the return address (`Handed`). -/
-def freshB [Kraken.Labels] (R : Rec) (s0 s : Stop) (S : Nat) (p : BitVec 64) (n : Nat) : Bool :=
+def freshB [Host] (R : Rec) (s0 s : Stop) (S : Nat) (p : BitVec 64) (n : Nat) : Bool :=
   let stk := [(s0.reg .rsp - BitVec.ofNat 64 S, S + 8)]
   let own0 := ownPF R s0; let own := ownPF R s
   mappedAtB s p n && noWrapB p n && ((s.liveBV).getD []).contains (p, n) && !((s0.liveBV).getD []).contains (p, n) &&

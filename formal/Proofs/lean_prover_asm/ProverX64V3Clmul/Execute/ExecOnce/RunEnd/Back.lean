@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.WalkMem (WalkW)
 @[expose] public section
 
 /-- `X` is off the program's bytes, the public input, the GOT slots and the two label regions. -/
-structure XRegs [Kraken.Labels] (c : Call) (X : BitVec 64 → Prop) : Prop where
+structure XRegs [Host] (c : Call) (X : BitVec 64 → Prop) : Prop where
   prog : ∀ a, X a → ¬InRange c.prog 216 a
   pub : ∀ a, X a → ¬InRange c.pub 48 a
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬X (gotAddr l + BitVec.ofNat 64 i)
@@ -66,7 +66,7 @@ theorem seg_lims : (lim0 ++ limE ++ segClim).all (fun q ↦ retD.any fun r ↦ r
 theorem segRes_ge : ∀ q ∈ segRes, 180 ≤ q.2.2 := by decide
 
 /-- The ghosts below the run's words are kept over the call. -/
-theorem gC_low [Kraken.Labels] {E : Env} {d2 : MachineData} {j : Nat} (hj : j < 180) : gC [] [] segRes E d2 j = E.vars j := by
+theorem gC_low [Host] {E : Env} {d2 : MachineData} {j : Nat} (hj : j < 180) : gC [] [] segRes E d2 j = E.vars j := by
   have h : segRes.find? (fun q ↦ q.2.2 == j) = none := List.find?_eq_none.mpr fun q hq he ↦ by
     have := segRes_ge q hq
     simp only [beq_iff_eq] at he

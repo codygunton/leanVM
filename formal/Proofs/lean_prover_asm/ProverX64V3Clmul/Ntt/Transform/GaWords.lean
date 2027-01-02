@@ -113,7 +113,7 @@ theorem toNat_of {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 n) (hn : n <
   rw [h, toNat_lit hn]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-! `σV`'s ghosts for the pass's words, each at its literal index. -/
 
@@ -320,7 +320,7 @@ theorem Call.PassV.congr {c : Call} {g g' : Nat → BitVec 64} (h : c.PassV g) (
 
 /-- **The loads that the setup reads**: the window's words, length, `num_ntts` and first row; the message's words,
 length and lanes from the source's record. -/
-structure Call.Loads [Kraken.Labels] (c : Call) (E : Env) : Prop where
+structure Call.Loads [Host] (c : Call) (E : Env) : Prop where
   w : E.load 1 0 8 = c.a.w
   len : E.load 1 8 8 = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts)
   num : E.load 1 16 8 = BitVec.ofNat 64 c.a.numNtts

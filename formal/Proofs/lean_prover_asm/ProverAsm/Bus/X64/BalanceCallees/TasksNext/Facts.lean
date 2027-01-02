@@ -134,9 +134,9 @@ theorem inLim_wr (h : TasksNextPre rt S σ shapes groups it m0) (hS : 112 ≤ S)
 end
 
 public section
-variable [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData}
+variable [Host] {env : Env} {Sy : SState} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's 8-byte load of a `usize`. -/
 theorem load_usize {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]? = some (b, n))
     (h : UsizeAt env.mem0 (off b o) v) : env.load r o 8 = BitVec.ofNat 64 v := by
@@ -145,7 +145,7 @@ theorem load_usize {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]?
   rw [ProverAsm.Bus.X64.LayoutTables.load_word hm, Env.base_eq hb]
   exact word_of_usizeAt h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's 1-byte load. -/
 theorem load_byte {r : Nat} {b : BitVec 64} {n o : Nat} {t : UInt8} (hb : env.regions[r]? = some (b, n))
     (h : BytesAt env.mem0 (off b o) [t]) : env.load r o 1 = BitVec.ofNat 64 t.toNat := by

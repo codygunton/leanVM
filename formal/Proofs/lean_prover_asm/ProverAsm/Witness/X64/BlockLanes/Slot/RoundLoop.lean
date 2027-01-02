@@ -67,7 +67,7 @@ theorem wRL_within : writesWithin wRL.S0 [(0, 0, 64)] = true := by decide +kerne
 theorem rLT_some : ∀ r ∈ allRegs, (rLT.S.reg r).isSome = true := by decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's ghosts. -/
 @[expose] public def rlVars (A Sv : BitVec 64) (B c : Nat) (j : Nat) : BitVec 64 :=
@@ -100,9 +100,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rl_wf {m : MachineData} {A Sv : BitVec 64} {B c : Nat} (h : RLoopOk m A Sv B c) :
     (rlEnv m A Sv B c).WFRo := by
   refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)

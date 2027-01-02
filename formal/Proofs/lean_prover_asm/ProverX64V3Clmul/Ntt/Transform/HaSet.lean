@@ -39,7 +39,7 @@ structure HandTls [Host] (k : Nat) (B : BitVec 64) (tasks : Nat) (words : List (
   words : ∀ y ∈ words, WordAt st.data.dmem (B + BitVec.ofNat 64 y.1) 8 y.2
 
 /-- **After the test of `IN_TASK`**, from `d0` at 1231: the flag set, its address at `(%rsp)`, the registers kept. -/
-structure HandFlag [Kraken.Labels] (B it : BitVec 64) (d0 d : MachineData) : Prop where
+structure HandFlag [Host] (B it : BitVec 64) (d0 d : MachineData) : Prop where
   rsp : rspOf d = B + 8#64
   rbp : reg d .rbp = reg d0 .rbp
   tasks : reg d .r14 = reg d0 .r14

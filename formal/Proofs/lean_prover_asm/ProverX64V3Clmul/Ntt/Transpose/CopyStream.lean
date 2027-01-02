@@ -35,11 +35,11 @@ def restOf (x : Ctx) (g : Nat → BitVec 64) : Nat := 8 * x.c.chunk - fstOf x g
 def blocksOf (x : Ctx) (g : Nat → BitVec 64) : Nat := restOf x g - restOf x g % 64
 
 /-- **After the first `memcpy`** (`c322`). -/
-def P322 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P322 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PC x g d (fstOf x g) ∧ g 60 = BitVec.ofNat 64 (fstOf x g) ∧ g 61 = BitVec.ofNat 64 (restOf x g)
 
 /-- **In the blocks' loop** (`c334`), `q` blocks copied. -/
-def P334 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P334 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 60 = BitVec.ofNat 64 (fstOf x g) ∧ g 61 = BitVec.ofNat 64 (restOf x g) ∧
     g 66 = BitVec.ofNat 64 (blocksOf x g) ∧ g 62 = g 44 + BitVec.ofNat 64 (fstOf x g) ∧
     g 63 = BitVec.ofNat 64 32 + (BitVec.ofNat 64 (fstOf x g) + g 54) ∧
@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The stream copy's counts: the tile's bytes, the first count, the rest, the blocks. -/
 theorem PC.counts (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} {o : Nat} (h : PC x g d o) :

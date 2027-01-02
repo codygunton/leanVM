@@ -31,13 +31,13 @@ public section
 
 /-- `divl 8(%rsp)`. -/
 abbrev divStk : Directive :=
-  .instr (.regular .W64 .W32 (.div (.mem ⟨some (.reg .rsp), none, .int64 8⟩)))
+  .instr (.regular .W64 .W32 (.div (.mem ⟨some (.reg .rsp), none, .int64 8, none⟩)))
 
 /-- RSP 32 bytes into the 64-byte region 0, whose word at 40 is variable 7. -/
 def start : SState := { init [64] [(.rsp, .ptr 0 32)] with known := [⟨0, 40, 8, .var 7⟩] }
 
 /-- `8(%rsp)`, four bytes. -/
-abbrev stk8 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 8⟩
+abbrev stk8 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 8, none⟩
 
 /-- The divisor the executor reads at `8(%rsp)`. -/
 def divisor : Sym := (start.readRM stk8).getD (.lit 0)

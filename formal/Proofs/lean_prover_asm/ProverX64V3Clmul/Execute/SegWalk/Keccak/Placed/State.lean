@@ -39,7 +39,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' isNone_of_kept not_isNone
 /-- **Regions off the handler's writes and the machine** in the runtime `σ`, the tables `h`, the
 machine `s` and `TABLE` `tb`: apart from the frame, the callees' stack, the machine's regions, its
 empty groups and `TABLE`, none of their bytes the runtime's. -/
-structure BlocksOff [Kraken.Labels] (c : OpCtx) (σ : RtState) (h : SegHdrs) (s : SegMem GPow)
+structure BlocksOff [Host] (c : OpCtx) (σ : RtState) (h : SegHdrs) (s : SegMem GPow)
     (tb : Option GPowHdr) (bs : List Region) : Prop where
   frame : ∀ b ∈ bs, Apart b.1 b.2 (frameReg c.R).1 (frameReg c.R).2
   stack : ∀ b ∈ bs, Apart b.1 b.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 16)
@@ -52,7 +52,7 @@ structure BlocksOff [Kraken.Labels] (c : OpCtx) (σ : RtState) (h : SegHdrs) (s 
 `h1`, `TABLE` `tb1`, `keccak_steps`' header `hk'`), the run from the entry holding the temporary
 blocks `T` too; `keccak_steps`' 24 bytes, its block and `T` off the handler's writes and the
 machine (`BlocksOff`); `T` live, apart from each other, from `keccak_steps` and the rows' blocks. -/
-structure PAt [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+structure PAt [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (σ1 : RtState) (h1 : SegHdrs) (s : SegMem GPow) (tb1 : Option GPowHdr)
     (hk' : VecHdr) (T : List Region) (m : MachineData) : Prop extends OpEnd c (fw c) m where
   step : OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
@@ -149,7 +149,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : OpCtx} {S : Nat} {σ1 σ2 : RtState} {h1 h2 : SegHdrs}
+variable [Host] {c : OpCtx} {S : Nat} {σ1 σ2 : RtState} {h1 h2 : SegHdrs}
   {s s' : SegMem GPow} {tb1 tb2 : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
 
 /-- **Regions off the machine across a step of it**: the regions, mapped, not wrapping, not empty,

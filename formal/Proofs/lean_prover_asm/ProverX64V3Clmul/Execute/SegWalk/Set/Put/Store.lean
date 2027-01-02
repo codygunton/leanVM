@@ -52,7 +52,7 @@ theorem word_eq_iff {a b : E} : a = b ↔ a.c0.lane.toBitVec = b.c0.lane.toBitVe
     rfl
 
 /-- **The state's test** (`movzbl 28(%rax)`, `cmpb $2`): the cell is not written. -/
-theorem state_eval [Kraken.Labels] {env : Env} {a : BitVec 64} {x : Cell} (hb : env.base 2 = a)
+theorem state_eval [Host] {env : Env} {a : BitVec 64} {x : Cell} (hb : env.base 2 = a)
     (hx : CellAt env.mem0 a x) :
     (SBool.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 2 28 1)) (.lit 2)).not.eval env =
       decide (x.state ≠ .written) := by
@@ -62,7 +62,7 @@ theorem state_eval [Kraken.Labels] {env : Env} {a : BitVec 64} {x : Cell} (hb : 
   cases x.state <;> rfl
 
 /-- The old state's register (`movzbl 28(%rax), %ebx`). -/
-theorem stateReg_eval [Kraken.Labels] {env : Env} {a : BitVec 64} {x : Cell} (hb : env.base 2 = a)
+theorem stateReg_eval [Host] {env : Env} {a : BitVec 64} {x : Cell} (hb : env.base 2 = a)
     (hx : CellAt env.mem0 a x) :
     (Sym.un (.zext .W8) .W32 (.load 2 28 1)).eval env = BitVec.ofNat 64 (stateCode x.state) := by
   show UnOp.apply (.zext .W8) .W32 ((Sym.load 2 28 1).eval env) = _
@@ -70,7 +70,7 @@ theorem stateReg_eval [Kraken.Labels] {env : Env} {a : BitVec 64} {x : Cell} (hb
   cases x.state <;> rfl
 
 /-- A byte of a cut's range `(r, lo, hi)`, its region not wrapping: in the bytes from `b + lo`. -/
-theorem inLim_range [Kraken.Labels] {env : Env} {r lo hi sz : Nat} {b : BitVec 64}
+theorem inLim_range [Host] {env : Env} {r lo hi sz : Nat} {b : BitVec 64}
     (hb : env.regions[r]? = some (b, sz)) (hnw : NoWrap b sz) (hhi : hi ≤ sz) {p : BitVec 64}
     (h : InLim env [(r, lo, hi)] p) : InRange (b + BitVec.ofNat 64 lo) (hi - lo) p := by
   obtain ⟨q, hq, b', sz', hb', h1, h2⟩ := h

@@ -104,7 +104,7 @@ theorem powers_getElem (x : E) (n i : Nat) (hi : i < (LeanVM.Protocol.Verifier.p
 
 /-! ## The entry -/
 
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ : RtState} {x : E} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S n : Nat} {σ : RtState} {x : E} {m m' : MachineData}
 
 /-- **The contract's entry state is the proof's.** -/
 theorem pre_of (h : PowersPre rt (S + powersFrame) σ x n m) :
@@ -233,7 +233,7 @@ theorem post_of (hpre : PowersPre rt (S + powersFrame) σ x n m)
       unfold Apart at this
       omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`powers` meets its contract**, `malloc` meeting its own. -/
 theorem powersSpec [Host] {k S0 : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.FieldPowers.code k)
     (hmal : MallocSpec rt S0) (hS : S0 + powersFrame ≤ S) : PowersSpec rt S := by

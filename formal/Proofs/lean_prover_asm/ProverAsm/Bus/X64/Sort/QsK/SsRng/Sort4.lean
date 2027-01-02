@@ -30,7 +30,7 @@ set_option Elab.async false
 /-! ## The picks' values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `16` times a truncated byte. -/
 theorem ev_iCz (c : SBool) :
@@ -59,7 +59,7 @@ theorem ev_c5 {ur ul n n' : Nat} {a b : BitVec 64} {x y : T} (hur : E.regions[ur
 end
 
 section
-variable [Kraken.Labels] {E : Env} {cur : List T} {v : BitVec 64} {r o nr : Nat}
+variable [Host] {E : Env} {cur : List T} {v : BitVec 64} {r o nr : Nat}
   (hb : E.regions[r]? = some (el v o, nr)) (hv : ElemsAt PairAt 16 E.mem0 v cur) (ho : o + 4 ≤ cur.length)
 include hb hv ho
 
@@ -124,13 +124,13 @@ theorem ev_picks {pa pb pc pd : Sym} (ha : pa.eval E = el v (nA keyR cur o))
 end
 
 /-- The addresses of a group's `a` to `d`, from its first element's `w`. -/
-theorem ev_pAddr [Kraken.Labels] {E : Env} {v : BitVec 64} {o : Nat} {x ix : Sym}
+theorem ev_pAddr [Host] {E : Env} {v : BitVec 64} {o : Nat} {x ix : Sym}
     (hx : x.eval E = el v o) {kk : Nat} (hk : o ≤ kk) (hix : ix.eval E = BitVec.ofNat 64 (16 * (kk - o))) :
     (Sym.bin .add .W64 x ix).eval E = el v kk := by
   rw [ev_add, hx, hix, el_off _ hk]
 
 /-- `c`'s address, `32` past its index's. -/
-theorem ev_pC [Kraken.Labels] {E : Env} {v : BitVec 64} {o kk : Nat} {s : Sym} (h2 : o + 2 ≤ kk)
+theorem ev_pC [Host] {E : Env} {v : BitVec 64} {o kk : Nat} {s : Sym} (h2 : o + 2 ≤ kk)
     (hs : s.eval E = el v o + BitVec.ofNat 64 (16 * (kk - o - 2))) :
     (Sym.bin .add .W64 (.lit 32) s).eval E = el v kk := by
   rw [ev_add, ev_lit, hs, BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add,

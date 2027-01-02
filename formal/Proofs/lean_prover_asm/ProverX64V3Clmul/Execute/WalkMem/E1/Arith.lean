@@ -58,12 +58,12 @@ theorem toNat_ofNat_lt {x : Nat} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = 
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
 /-- A word's load. -/
-theorem load_of_wordAt [Kraken.Labels] {env : Env} {r off n v : Nat}
+theorem load_of_wordAt [Host] {env : Env} {r off n v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     env.load r off n = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2]
 
-variable [Kraken.Labels] {env : Env} {fp v o : Nat}
+variable [Host] {env : Env} {fp v o : Nat}
 
 /-- **`fp + x`**, both below `2^32`. -/
 theorem cellSum_eval (h0 : env.load 0 56 8 = BitVec.ofNat 64 fp)

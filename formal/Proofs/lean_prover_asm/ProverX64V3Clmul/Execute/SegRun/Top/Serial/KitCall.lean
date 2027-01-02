@@ -157,7 +157,7 @@ theorem Px.call (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (h
 
 omit [Host] in
 /-- **A callee that writes only its stack** leaves the runtime as it was. -/
-theorem quiet_ret [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} (hpre : RtPre rt S σ m)
+theorem quiet_ret [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} (hpre : RtPre rt S σ m)
     (hs : SameOutside m.dmem m'.dmem (scratch m S)) (hsv : NativeRustcX64.Saved m m') :
     RtPost rt S σ σ (fun _ ↦ False) m m' ∧ HoleKept m m' := by
   obtain ⟨hst, hinv, hla, hsr, hgs, hgo⟩ := hpre
@@ -169,9 +169,9 @@ theorem quiet_ret [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' 
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
   exact hst.2.2 i (by omega)
 
-/-- **What an allocator's call gives**: null and no block, or the block of `n` bytes at the result. -/
+/-- **What an allocator's call gives**: null, no block and the refusal, or the block of `n` bytes at the result. -/
 @[expose] def Got (q : BitVec 64) (n : Nat) (nb : List Region) : Prop :=
-  (q = 0#64 ∧ nb = []) ∨ (q ≠ 0#64 ∧ nb = [(q, n)])
+  (q = 0#64 ∧ nb = [] ∧ Host.refuses) ∨ (q ≠ 0#64 ∧ nb = [(q, n)])
 
 /-- **An allocator's call**: RAX, the ghost `j`, is null or a new block of `n` bytes, with the facts `Z`. -/
 theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (hA0 : A.rs = baseRs ++ ws0)
@@ -186,7 +186,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     {al : BitVec 64 → Prop} {Z : MachineData → Prop}
     (hrun : ∀ σ, RtPre X.c.rt (X.c.S + walkFrame) σ st1.data → CallRule st1.data →
       Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧
-        (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data s.data (reg s.data .rax) n al) ∧ Z s.data ∧
+        (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data s.data (reg s.data .rax) n al Host.refuses) ∧ Z s.data ∧
           s.data.df = false) ⟨st1.data, Kraken.label! l⟩)
     {Q' : List Region → (Nat → BitVec 64) → DataMem → Prop}
     (hpost : ∀ σ' m2 nb, Got (reg m2 .rax) n nb → Z m2 → (reg m2 .rax ≠ 0 → al (reg m2 .rax)) →
@@ -198,7 +198,7 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
       (gC σs [(.rax, j)] [] (A.envAt X.c.k g st.data) st2.data) st2) st1 := by
   refine (Px.call hX hA hA0 hAw hrs hal hbd hfa hm hrsp hpc hσ hj hok hcv hF (fun q hq ↦ absurd hq List.not_mem_nil)
     (Stp := fun _ ↦ False) (Q' := Q')
-    (Qc := fun σ m2 ↦ (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data m2 (reg m2 .rax) n al) ∧ Z m2 ∧
+    (Qc := fun σ m2 ↦ (∃ σ', Allocated X.c.rt (X.c.S + walkFrame) σ σ' st1.data m2 (reg m2 .rax) n al Host.refuses) ∧ Z m2 ∧
       m2.df = false)
     (fun σ hS h1 h2 ↦ (hrun σ (hS.sofar.rtPre_callee h1) (hS.sofar.callRule hX.layout h1 h2)).mono fun s h ↦ .inl h)
     fun σ m2 hS ⟨⟨σ', hrt, hc, hh⟩, hZ, hdf⟩ ↦ ?_).mono fun st2 h ↦ h.elim id False.elim
@@ -208,9 +208,9 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     rw [hf]
   have hgift : ∀ q, σ'.own q → σ.own q ∨ (st1.data.dmem.get? q).isNone := fun q hq ↦
     (hrt.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim
-  rcases hc with ⟨h0, hl⟩ | ⟨h0, hH, ha, hl⟩
+  rcases hc with ⟨h0, hl, hw⟩ | ⟨h0, hH, ha, hl⟩
   · exact ⟨σ', [], _, hrt, fun _ h ↦ False.elim h, hgift, hh, List.nodup_nil, fun b hb ↦ absurd hb List.not_mem_nil,
-      fun x ↦ by rw [hl]; simp, hdf, fun hS2 hk ↦ hpost σ' m2 [] (.inl ⟨h0, rfl⟩) hZ (fun h ↦ absurd h0 h) hS2 hk ej⟩
+      fun x ↦ by rw [hl]; simp, hdf, fun hS2 hk ↦ hpost σ' m2 [] (.inl ⟨h0, rfl, hw⟩) hZ (fun h ↦ absurd h0 h) hS2 hk ej⟩
   · exact ⟨σ', [(reg m2 .rax, n)], _, hrt, fun _ h ↦ False.elim h, hgift, hh, List.nodup_singleton _,
       fun b hb ↦ by rw [List.mem_singleton.mp hb]; exact hH, fun x ↦ by rw [hl, List.mem_cons, List.mem_singleton],
       hdf, fun hS2 hk ↦ hpost σ' m2 _ (.inr ⟨h0, rfl⟩) hZ (fun _ ↦ ha) hS2 hk ej⟩

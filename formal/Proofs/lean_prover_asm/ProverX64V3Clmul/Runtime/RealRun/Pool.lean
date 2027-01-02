@@ -224,18 +224,18 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_ofNat_sub (a p : BitVec 64) : a + BitVec.ofNat 64 (p - a).toNat = p := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_of_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n) (hp : InRange a n p) : (d.get? p).isSome := by
   have := h _ hp
   rwa [add_ofNat_sub] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_of_all {rs : List (BitVec 64 × Nat)} (h : (rs.all fun r ↦ mappedAtB s r.1 r.2) = true) {p : BitVec 64} (hp : InRegions rs p) : (s.data.dmem.get? p).isSome := by
   obtain ⟨r, hr, hp⟩ := hp
   exact isSome_of_mapped (mappedAt_of (List.all_eq_true.mp h r hr)) hp
@@ -253,11 +253,11 @@ theorem offOwn_all {rs : List (BitVec 64 × Nat)} (h : rs.all (offOwnB R s) = tr
   obtain ⟨r, hr, hp⟩ := hp
   exact offOwn_of (List.all_eq_true.mp h r hr) hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_append {rs rs' : List (BitVec 64 × Nat)} {p : BitVec 64} : InRegions (rs ++ rs') p ↔ InRegions rs p ∨ InRegions rs' p := by
   simp only [InRegions, List.mem_append, or_and_right, exists_or]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_cons {r : BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {p : BitVec 64} : InRegions (r :: rs) p ↔ InRange r.1 r.2 p ∨ InRegions rs p := by
   simp only [InRegions, List.mem_cons, or_and_right, exists_or, exists_eq_left]
 
@@ -268,7 +268,7 @@ theorem gotApart_byte {rs : List (BitVec 64 × Nat)} (h : ∀ p, InRegions rs p 
 
 /-! ## From the sets to the regions -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordAt_iff (hf : fits s.dataRegions = true) {a : BitVec 64} {n v : Nat} (h : WordAt s.data.dmem a n v) : wordVal s a n = v := (wordOf_data hf a n).symm.trans h.2
 
 theorem started_of (hf : fits s.dataRegions = true) {i : Nat} (h : WordAt s.data.dmem (onceAddr s.workers i) 4 0) : s.started i = true := by
@@ -303,7 +303,7 @@ theorem threadWord_in {i : Nat} {q : BitVec 64} (h : ThreadWord s.tbs i q) : InR
   · rw [ite_eq_left h0]
     exact .inr ⟨_, List.mem_map.mpr ⟨l, hl, rfl⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_pos {T i : Nat} (h0 : 0 < i) (hi : i < T) : i ∈ (List.range T).filter (0 < ·) := List.mem_filter.mpr ⟨List.mem_range.mpr hi, decide_eq_true h0⟩
 
 theorem startMem_in {q : BitVec 64} (h : StartMem (s.σP R) s.threadCount s.tbs q) : InRegions (startRanges R s) q := by
@@ -398,7 +398,7 @@ theorem poolLive_of (hf : fits s.dataRegions = true) (h : poolLiveB R s = true) 
     rw [e]
     exact ⟨(handle hi hs).1, (handle hi hs).2, fun _ ↦ threadOf_eq hf i, recAligned_of ha h0 hi hs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchAt_of {cell : BitVec 64} {line : BitVec 64 × Nat} (h : scratchAtB s cell line = true) : ScratchAt s.data.dmem cell line := by
   simp only [scratchAtB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h

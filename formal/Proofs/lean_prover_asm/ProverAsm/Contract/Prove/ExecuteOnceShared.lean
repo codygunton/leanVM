@@ -68,7 +68,7 @@ def OnceSlot (XR : ExecRepr Trace Block) (d : DataMem) (a : BitVec 64) (bl : Lis
       (fun k ↦ fieldOf d a (k + 1)) d (.error (.execution e)) bl
 
 /-- The buffer of the `Vec` of lanes at a call of `execute_once`. -/
-def onceBuf [Kraken.Labels] (m : MachineData) : List HeapBlock :=
+def onceBuf [Host] (m : MachineData) : List HeapBlock :=
   vecBlock 200 (fieldOf m.dmem (reg m .r9) 0) (fieldOf m.dmem (reg m .r9) 1)
 
 /-- What a call of `execute_once` writes: the slot (RDI), the `Vec` (R9) and the flag's byte. -/
@@ -88,7 +88,7 @@ shared memory `H`; `SegCall`, and `SegReads` for the program and the public inpu
 `align`: the code stores its frame's vectors with aligned moves (179548, `vmovaps %xmm0, 112(%rsp)`), and the set-ups of
 `TOPOLOGY` and `POOL` and `drain` ask the same of their calls. That the program is `start`'s on `x`, so that each hint's
 `pc` lies in the program, is no clause: `PR.only (StartProgram x)` says it (`ProgramRepr.only`). -/
-structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData)
+structure ExecuteOncePre [Host] (V : ExecVocab) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData)
     (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (seg : Bool) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
@@ -123,7 +123,7 @@ structure ExecuteOncePre [Kraken.Labels] (V : ExecVocab) (Z : BitVec 64 → Prop
 /-- `execute_once`'s postcondition: `SharedStep`, the slot, the `Vec` and its buffer written, the buffer and the named
 blocks of the shared memory perhaps freed; a result `o` with lanes `ks` that `R` allows, in the slot and in the `Vec`;
 each of their blocks live, and from `Source` (a buffer that the call keeps is from the buffer that it got). -/
-def ExecuteOncePost [Kraken.Labels] (V : ExecVocab) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime)
+def ExecuteOncePost [Host] (V : ExecVocab) (R : OnceRel Trace Block) (XR : ExecRepr Trace Block) (rt : Runtime)
     (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program) (seg : Bool)
     (m m' : MachineData) : Prop :=
   ∃ σ' H', SharedStep V rt S σ σ' H H'

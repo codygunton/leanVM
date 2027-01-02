@@ -6,6 +6,10 @@ public import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.MaxVals
 import all ProverX64V3Clmul.Execute.ExecOnce.Walks8
 import ProverAsm.Heavy
 import Elf.X64.Sym.Cfg.DecideFast
+public meta import Elf.X64.Sym.Cfg.DecideFast
+public meta import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Kit
+public meta import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Links
+public meta import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.MaxVals
 
 /-!
 # `execute_once` (x86-64): the largest execution count (1320 to 2854)
@@ -102,13 +106,13 @@ theorem mx_edges1 :
     edgeOk2 σA1 (born12 c2767) (born12 c2805) 12 wv2767.S1 limE = true ∧
     edgeOk2 σA2 (born12 c2767) (born12 c2833) 12 wv2767.S2 limE = true ∧
     edgeOk2 σA3 (born12 c2767) (born12 c2846) 12 wv2767.S3 limE = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mx_edges2 :
     edgeOk2 σB (born12 c2805) (born12 c2805) 12 wv2805.S0 limE = true ∧
     edgeOk2 σB' (born12 c2805) c2813 12 wv2805.S0 limE = true ∧
     edgeOk2 σC c2813 c2816 12 wv2813.S0 limE = true ∧ edgeOk2 σD c2816 c2818 12 wv2816.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mx_edges3 :
     edgeOk2 [(275, redD)] c2818 c2854 12 wv2818.S0 limE = true ∧
@@ -120,7 +124,7 @@ theorem mx_edges3 :
     edgeOk2 σG2 c2838 (born12 c2846) 12 wv2838.S0 limE = true ∧
     edgeOk2 σHd (born12 c2846) (born12 c2846) 12 wv2846.S0 limE = true ∧
     edgeOk2 [(275, cmovS)] (born12 c2846) c2854 12 wv2846.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mx_writes :
     writesWithin wv1320.S0 lim1320 = true ∧ writesWithin wv1320.S1 lim1320 = true ∧
@@ -129,13 +133,13 @@ theorem mx_writes :
     writesWithin wv2816.S0 [] = true ∧ writesWithin wv2818.S0 [] = true ∧ writesWithin wv2818.S1 [] = true ∧
     writesWithin wv2818.S2 [] = true ∧ writesWithin wv2833.S0 [] = true ∧ writesWithin wv2838.S0 [] = true ∧
     writesWithin wv2846.S0 [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The new lanes, one at a time. -/
 theorem mx_lanes : (∀ j < 16, sv σA1 (244 + j) = bcS ct0) ∧ (∀ j < 16, sv σB (244 + j) = lane32 j) ∧
     (∀ j < 16, sv σB' (244 + j) = lane32 j) ∧ ∀ j < 4, sv σC (269 + j) =
       pmaxS (pmaxS (.var (244 + j)) (.var (248 + j))) (pmaxS (.var (252 + j)) (.var (256 + j))) := by
-  decide +kernel
+  heavy_decide
 
 theorem cutX_mx : CutX c1320 [] ∧ CutX (born12 c2767) [(183, 4)] ∧ CutX (born12 c2805) [(260, 128)] ∧ CutX c2813 [] ∧
     CutX c2816 [] ∧ CutX c2818 [] ∧ CutX (born12 c2833) [(265, 16)] ∧ CutX c2838 [] ∧
@@ -215,7 +219,7 @@ end
 /-! ## Windows -/
 
 section
-variable [Kraken.Labels] {E : Env} {e : Sym} {i : Nat}
+variable [Host] {E : Env} {e : Sym} {i : Nat}
 
 /-- A window's base. -/
 theorem winS_eval (h : e.eval E = BitVec.ofNat 64 i) :
@@ -357,14 +361,14 @@ theorem idx_add {x y : Nat} {a b : BitVec 64} (ha : a = BitVec.ofNat 64 x) (hb :
   rw [ha, hb, BitVec.ofNat_add]
 
 /-- `cmp`/`jne` on two indices. -/
-theorem ne_eval [Kraken.Labels] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
+theorem ne_eval {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
     (hb : b.eval E = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (SBool.cmp .eq .W64 a b).eval E = decide (x = y) := by
   show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _
   rw [ha, hb, cmp_eq_nat hx hy]
 
 omit [Host] in
-theorem not_eval [Kraken.Labels] {E : Env} {b : SBool} {p : Prop} [Decidable p] (h : b.eval E = decide p) :
+theorem not_eval [Host] {E : Env} {b : SBool} {p : Prop} [Decidable p] (h : b.eval E = decide p) :
     (SBool.not b).eval E = !decide p := by
   show (!b.eval E) = _
   rw [h]

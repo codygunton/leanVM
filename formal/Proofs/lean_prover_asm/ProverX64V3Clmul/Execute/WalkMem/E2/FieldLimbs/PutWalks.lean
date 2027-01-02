@@ -8,6 +8,7 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `FieldLimbs` handler (x86-64): the three inlined puts
@@ -241,7 +242,7 @@ theorem conts_quiet : quietLeaf [.r14, .r15, .rbp] c0a.S0 = true ∧
     quietLeaf [.r14, .r15, .rbp] c0b.S0 = true ∧ quietLeaf [.r14, .r15, .rbp] c1a.S0 = true ∧
     quietLeaf [.r14, .r15] c1b.S0 = true ∧ c1b.S0.reg .rbp = some (.ptr 2 0) ∧
     quietLeaf [.r14] c2W.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

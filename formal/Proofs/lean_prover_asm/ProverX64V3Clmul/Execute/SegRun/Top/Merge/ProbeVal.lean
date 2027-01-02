@@ -93,7 +93,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem eval_foldS {s : Sym} {x : Nat} (hs : s.eval E = BitVec.ofNat 64 x) (hx : x < 2 ^ 32) :
     (foldS s).eval E = BitVec.ofNat 64 (foldHash x) := by
@@ -204,13 +204,13 @@ theorem eval_offA {X : Sym} {I : Nat} (h : X.eval E = BitVec.ofNat 64 I) :
   rw [h]
   exact Worker.step79_apply _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The overlay's bucket, `48` below its end. -/
 theorem over_bkt (ctrl : BitVec 64) (I : Nat) :
     ctrl + (0 - BitVec.ofNat 64 (48 * I)) =
       ctrl - BitVec.ofNat 64 (48 * (I + 1)) + BitVec.ofInt 64 48 := bucket_alias ctrl I
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The arguments' bucket, `40` below its end. -/
 theorem args_bkt (ctrl : BitVec 64) (I : Nat) :
     BinOp.apply .add .W64 ctrl (BinOp.apply .mul .W64 (-(BitVec.ofNat 64 I * 5#64))
@@ -223,7 +223,7 @@ theorem args_bkt (ctrl : BitVec 64) (I : Nat) :
 
 /-! ## Numbers -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `u32` truncated. -/
 theorem trunc32_apply {k : Nat} (hk : k < 2 ^ 32) :
     UnOp.apply .trunc .W32 (BitVec.ofNat 64 k) = BitVec.ofNat 64 k := by
@@ -231,7 +231,7 @@ theorem trunc32_apply {k : Nat} (hk : k < 2 ^ 32) :
   simp only [UnOp.apply, toNat_ext, toNat_low, BitVec.toNat_ofNat, Width.bits]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The group's position, masked. -/
 theorem and_pos {a b : BitVec 64} {mask pos : Nat} (hb : b = BitVec.ofNat 64 mask)
     (hm : mask < 2 ^ 64) (h : a.toNat &&& mask = pos) :
@@ -244,7 +244,7 @@ theorem and_pos {a b : BitVec 64} {mask pos : Nat} (hb : b = BitVec.ofNat 64 mas
   rw [BitVec.toNat_and, hb, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm,
     Nat.mod_eq_of_lt hp, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next group's position, not yet masked. -/
 theorem next_pos {a b : BitVec 64} {mask pos stride : Nat} (ha : a = BitVec.ofNat 64 pos)
     (hb : b.toNat = stride % 2 ^ 64) (hm : mask < 2 ^ 64) :
@@ -256,7 +256,7 @@ theorem next_pos {a b : BitVec 64} {mask pos stride : Nat} (ha : a = BitVec.ofNa
   refine congrArg (· &&& mask) ?_
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next stride. -/
 theorem next_stride {b : BitVec 64} {stride : Nat} (hb : b.toNat = stride % 2 ^ 64) :
     (BinOp.apply .add .W64 (BitVec.ofNat 64 16) b).toNat = (stride + 16) % 2 ^ 64 := by

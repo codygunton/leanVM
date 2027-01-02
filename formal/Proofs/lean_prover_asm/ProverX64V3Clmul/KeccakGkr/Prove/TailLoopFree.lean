@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- A byte of the ranges `lim` of the frame's region (its offsets below `2016`) is on the entry's
 stack. -/
@@ -56,7 +56,7 @@ theorem inLim_off (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.bas
   rw [add_add_ofNat, toNat_add_ofNat _ _ (by omega)] at hlo hhi
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `LoopB`'s layouts in a later memory whose frame's pieces and run's blocks (but the old claim's
 blocks `ob`) kept their bytes. -/
 theorem LoopB.held {ob bl : List Region} {pb wb : BitVec 64 × Nat} {a : OpenMoved}

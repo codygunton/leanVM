@@ -55,6 +55,7 @@ def esP : List Ent := inP ++ [ent 0x20212000#64 [1, 0, 0], ent 0x20213000#64 [1,
 def mP (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20210000, rsi := 0x20212000, rdx := 0, rcx := 0x20214000, r8 := 0x20213000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-! ## `accumulate_form` -/
 
@@ -73,6 +74,7 @@ def esA : List Ent := inA ++ [ent 0x20212000#64 [1, 0, 0], ent 0x20214000#64 [4,
 def mA (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20210000, rsi := 0x20212000, rdx := 0, rcx := 0x20214000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The places of entries. -/
 def regsOf (es : List Ent) : List (BitVec 64 × Nat) := es.map fun e ↦ (e.1, e.2.1)
@@ -131,7 +133,7 @@ theorem tables_mem : pushTermsTable ∈ proveImageAll.tables ∧ accumulateTable
 
 theorem jumps_mem : (pushTermsJT, pushTermsArms) ∈ proveImageAll.jumps ∧ (accumulateFormJT, accumulateFormArms) ∈ proveImageAll.jumps := by decide +kernel
 
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ : RtState} {rt : Runtime} {S : Nat}
+variable [Host] [End] {G C : Label → Nat} {σ : RtState} {rt : Runtime} {S : Nat}
 
 omit [End] in
 theorem ro_read (hF : HostFacts G C) {t : Label × List UInt8} (ht : t ∈ proveImageAll.tables) (hl : t.2.length = 16)
@@ -143,7 +145,7 @@ theorem ro_read (hF : HostFacts G C) {t : Label × List UInt8} (ht : t ∈ prove
     exact e ▸ this
   · exact read_jump hF hj
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- Entries in memory are kept by a memory that agrees on their places. -/
 theorem holds_of {es : List Ent} {d' : DataMem} (hl : ∀ e ∈ es, e.2.2.length = e.2.1 ∧ e.2.1 < 2 ^ 64) (h : ∀ e ∈ es, HoldsAt d e.1 e.2.2)
     (hd : ∀ p, InRegions (regsOf es) p → d'.get? p = d.get? p) : ∀ e ∈ es, HoldsAt d' e.1 e.2.2 := fun e he i hi ↦ by

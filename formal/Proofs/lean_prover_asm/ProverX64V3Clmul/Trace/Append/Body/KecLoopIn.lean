@@ -91,7 +91,7 @@ sym_walk wKlNext := run kecInSeg (jumpTable kecInSeg) kCuts 7 xinS
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the `KECCAK` table's inline loop takes**, memory `m0`'s: the job's layout `L` meets an inline loop's context (`KCtx .krow`);
 the frame does not reach the address space's end; the task count at `F + 128`, off the rows. -/
@@ -107,7 +107,7 @@ structure KRegs (L : AppendLayout) (F : BitVec 64) (t : Nat) (m : MachineData) :
   rdx : reg m .rdx = L.e
   rdi : reg m .rdi = BitVec.ofNat 64 t
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The spill slot holds none of the job's bytes. -/
 theorem KecCtx.hJ {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} (h : KecCtx L F m0) :
     ∀ p, scratchRet (xSpillM F m0) 16 p → ¬ L.J .krow p := fun p hp ↦
@@ -145,7 +145,7 @@ def KNext (k : Nat) (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) (t : N
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `KECCAK` table's tasks done** (`.LRowSetAppend_634`): RSP the frame, the direction flag clear, memory `m0`'s kept, with
 all the tasks' rows written outside the spill slot. -/

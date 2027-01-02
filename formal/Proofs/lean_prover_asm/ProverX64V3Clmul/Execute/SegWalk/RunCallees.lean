@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **The bytes that a call on the segment's machine `s` at `sa` takes** (`SegCallPre`), in the tables `h`: its stack, the segment, its own and read cells, the page
 table, the g-power table, the read-only data. The segment's blocks are live (`RunCfg.Ok.live`). -/
-structure SegIn [Kraken.Labels] (E : RunCfg) (S : Nat) (sa : BitVec 64) (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
+structure SegIn [Host] (E : RunCfg) (S : Nat) (sa : BitVec 64) (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (m : MachineData) : Prop where
   stk : E.OnStk S m
   seg : Owns E (InRange sa segBytes)
@@ -124,7 +124,7 @@ public section
 variable {E : RunCfg} {z : HCtx}
 
 /-- **The frame stays data memory over a step**: it is not the runtime's and none of the tables' blocks. -/
-theorem FrameOk.mapped_step [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {R sa : BitVec 64}
+theorem FrameOk.mapped_step [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {R sa : BitVec 64}
     {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop}
     {m m' : MachineData} (F : FrameOk σ m.dmem R sa h s pg pgt ga n gh tb) (D : Disjoint (segRegions sa ga pgt n pg h gh s.mem.g))
     (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m') {p : BitVec 64} (hp : InRange (frameReg R).1 (frameReg R).2 p) :
@@ -133,7 +133,7 @@ theorem FrameOk.mapped_step [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : R
     ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' F.noWrap (D.1 _ (mem_segRegions hb)) (F.seg _ (mem_segRegions hb)) hp hin
 
 /-- **No byte of the segment's blocks is frozen.** -/
-theorem SegIn.not_frozen [Kraken.Labels] {S : Nat} {sa : BitVec 64} {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
+theorem SegIn.not_frozen [Host] {S : Nat} {sa : BitVec 64} {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
     {gh : GPowHdr} {m : MachineData} (hin : SegIn E S sa h s pg pgt ga n gh m) {σ : RtState} {d : DataMem} {tb : Option GPowHdr}
     (H : SegHeld σ d sa h' s' pg pgt ga n gh tb) (hg : s'.mem.g = s.mem.g) {b : Region} (hb : b ∈ h'.blocks) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ E.Frozen d q :=
   SegHeld.not_frozen H (hg ▸ hin.frozen) hb hq
@@ -145,7 +145,7 @@ theorem SegIn.has_block [Host] {S : Nat} {sa : BitVec 64} {h h' : SegHdrs} {s s'
   has_live hE hinv hla (H.live b hb).1 fun _ hq ↦ hin.not_frozen H hg hb hq
 
 /-- **What a call on the segment takes at a handler's call**, RSP at the frame's return slot, the machine a step later. -/
-theorem HIn.segIn [Kraken.Labels] (h : HIn E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) {h' : SegHdrs} {s' : SegMem GPow}
+theorem HIn.segIn [Host] (h : HIn E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) {h' : SegHdrs} {s' : SegMem GPow}
     (hown : s'.seg.own = z.s.seg.own) (hrd : segReads s'.seg = segReads z.s.seg) (hg : s'.mem.g = z.s.mem.g) (he : ∀ e ∈ emptyCtrls h', e ∈ emptyCtrls z.h) :
     SegIn E z.S z.sa h' s' z.pg z.pgt z.ga z.n z.gh m where
   stk := h.onStk hr

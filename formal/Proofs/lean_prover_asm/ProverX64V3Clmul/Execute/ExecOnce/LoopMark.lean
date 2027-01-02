@@ -164,7 +164,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem leS_eval {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
     (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) : (leS a b).eval E = decide (x ≤ y) := by

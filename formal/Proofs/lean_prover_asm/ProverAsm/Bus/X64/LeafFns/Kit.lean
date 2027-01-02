@@ -82,7 +82,7 @@ theorem AtO.stay (C : z.Ok) {A0 : Cut2} {g0 : Nat → BitVec 64} {P0 : (Nat → 
 
 omit [Host] in
 /-- **A word that a leaf wrote.** -/
-theorem wrote [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat} {b : BitVec 64}
+theorem wrote [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat} {b : BitVec 64}
     (hb : env.regions[r]? = some (b, n)) {vs : List (Nat × Sym)} (h : wr S r vs = true) {o : Nat} {v : Sym}
     (hv : (o, v) ∈ vs) (ho : o + 8 ≤ n) : UsizeAt m.dmem (off b o) (v.eval env).toNat := by
   refine ProverAsm.Bus.X64.LayoutTables.usizeAt_of_bytes fun i hi ↦ ?_

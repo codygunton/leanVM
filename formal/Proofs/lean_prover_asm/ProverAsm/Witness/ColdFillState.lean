@@ -75,7 +75,7 @@ def bytA (i : Nat) : UInt8 :=
 def gptC : List Nat := [2 ^ 16, 0x10000020, 2 ^ 16, 2 ^ 16, 0x10080030, 2 ^ 16, 0]
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The windows of `TOPOLOGY` and of `TABLES`. -/
 abbrev topoAt : Nat := idxAddr proveLabels topologyLabel
@@ -169,7 +169,7 @@ def σC : RtState := ⟨fun p ↦ InRange bumpW 16 p ∨ (0x10100030 ≤ p.toNat
     InHdr ([] ++ [0x10000018, 0x10080028]) p,
   [(BitVec.ofNat 64 0x10000020, 0x80000), (BitVec.ofNat 64 0x10080030, 0x80000)], wtls 0, wthr 0, fun _ ↦ 0⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime owns, by address. -/
 theorem own_iff {p : BitVec 64} : σC.own p ↔ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000010) ∨
     (0x10100030 ≤ p.toNat ∧ p.toNat < 0x20000000) ∨ (0x10000018 ≤ p.toNat ∧ p.toNat < 0x10000020) ∨
@@ -188,7 +188,7 @@ theorem own_iff {p : BitVec 64} : σC.own p ↔ (0x10000000 ≤ p.toNat ∧ p.to
     · exact ⟨0x10000018, by simp, rgN' h (by decide)⟩
     · exact ⟨0x10080028, by simp, rgN' h (by decide)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a live block, by address. -/
 theorem live_at {b : BitVec 64 × Nat} (hb : b ∈ σC.live) {q : BitVec 64} (h : InRange b.1 b.2 q) :
     (0x10000020 ≤ q.toNat ∧ q.toNat < 0x10080020) ∨ (0x10080030 ≤ q.toNat ∧ q.toNat < 0x10100030) := by
@@ -329,7 +329,7 @@ theorem dX_off {p : BitVec 64} (h : p.toNat < 0x10000000 ∨ 0x28000000 ≤ p.to
 
 /-! ## The statics -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem two_statics : ((topologyLabel, 24) : Label × Nat) ∈ proveImageAll.statics ∧
     ((gPowTablesLabel, 56) : Label × Nat) ∈ proveImageAll.statics ∧
     ((topologyLabel, 24) : Label × Nat) ≠ (gPowTablesLabel, 56) := by decide +kernel
@@ -346,7 +346,7 @@ theorem windows_at (hF : HostFacts G C) : (0x1000000 ≤ topoAt ∧ topoAt + 0x4
   rw [e1, e2, nat_ofNat (by omega), nat_ofNat (by omega)] at hA
   exact ⟨⟨a1, a2⟩, ⟨b1, b2⟩, hA⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem in_window {T n x : Nat} (h : ¬ (x < T ∨ T + n ≤ x)) : T ≤ x ∧ x < T + n := by omega
 
 theorem in_static {s : Label × Nat} (hF : HostFacts G C) (hs : s ∈ proveImageAll.statics) {A n : Nat}
@@ -394,7 +394,7 @@ theorem dC_high (hF : HostFacts G C) {q : BitVec 64} (hq : 0x28000000 ≤ q.toNa
   obtain ⟨⟨t1, t2⟩, ⟨p1, p2⟩, -⟩ := windows_at hF
   exact dX_off (.inr hq) (by omega) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A window's address is a multiple of `8`. -/
 theorem idx_mod {L : List Label} {l : Label} {A : Nat} (h : A = idxAddr L l) : A % 8 = 0 := by
   subst h

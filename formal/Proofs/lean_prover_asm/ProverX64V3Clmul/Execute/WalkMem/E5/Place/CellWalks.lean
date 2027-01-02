@@ -94,7 +94,7 @@ def deadZ : SBool × Bool → Bool
   | _ => false
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`lowZero8`'s values have low byte zero.** -/
 theorem lowZero8_eval (x : Sym) (h : lowZero8 x = true) : (x.eval env).setWidth 8 = 0#8 := by

@@ -47,6 +47,7 @@ def mRow : MachineData where
   regs := { rax := 0x1000, rdx := 64, rsi := 0x10e0, r8 := 64, r14 := 8, r12 := 0x1100, r15 := 8, r9 := 0x10e0 }
   zmms := { zmm0 := ProverAsm.FieldE.gSpill.zeroExtend 512 }
   dmem := dRow
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem dRow_mapped {a : BitVec 64} {n : Nat} (h : 0x1000 ≤ a.toNat ∧ a.toNat + n ≤ 0x1140) : Mapped dRow a n := fun i hi => by
   have e : (a + BitVec.ofNat 64 i - 0x1000#64).toNat < 320 := by bv_omega
@@ -109,11 +110,13 @@ variable [End]
 def mPowers : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 0x20003100, rdx := 3 }
   dmem := dT slotOf (startOf cellsAt) esM
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The call of `eq_eval`: the result at RDI, the same three scalars twice. -/
 def mPoint : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 0x20003100, rdx := 3, rcx := 0x20003100, r8 := 3 }
   dmem := dT slotOf (startOf cellsAt) esM
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mPowers_mem : mPowers.dmem = dT slotOf (startOf cellsAt) esM := by delta mPowers; exact Eq.refl _
 

@@ -113,7 +113,7 @@ theorem σS2_lo : ∀ q ∈ σS2, 80 ≤ q.1 := by decide
 theorem σS2_hi : ∀ q ∈ σS2, q.1 < 88 := by decide
 
 /-- **The lanes after the second stage**, from the first's. -/
-theorem S2L_of [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat}
+theorem S2L_of [Host] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat}
     (hT : K.ofLane (UInt64.ofBitVec (E.vars 30)) = a.tws.getD 1 0) (hS1 : S1L a d0 E.vars i c) :
     S2L a d0 (gOf σS2 E) i c := by
   intro r hr w hw t ht
@@ -183,7 +183,7 @@ end
 /-! ## The stores -/
 
 /-- **A stored word**, row `j`, lane `t` of half `w`: the schedule's. -/
-theorem outS_val [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat} {mul : Bool}
+theorem outS_val [Host] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat} {mul : Bool}
     (hT : K.ofLane (UInt64.ofBitVec (E.vars 31)) = a.tws.getD 2 0)
     (hmul : mul = false → a.tws.getD 2 0 = 0) (hS2 : S2L a d0 E.vars i c) {j w t : Nat} (hj : j < 4)
     (hw : w < 2) (ht : t < 4) :

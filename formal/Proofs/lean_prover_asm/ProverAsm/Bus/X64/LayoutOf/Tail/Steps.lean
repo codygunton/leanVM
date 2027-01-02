@@ -72,7 +72,7 @@ theorem lookup_none {σs : List (Nat × Sym)} {j : Nat} (h : σs.all (fun q ↦ 
   simp only [bne_iff_ne, ne_eq]
   omega
 
-theorem gC_low [Kraken.Labels] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+theorem gC_low [Host] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     (h : newG σs res resM = true) {env : Env} {d : MachineData} {j : Nat} (hj : j < 90) :
     gC σs res resM env d j = env.vars j := by
   simp only [newG, Bool.and_eq_true] at h
@@ -87,7 +87,7 @@ theorem gC_low [Kraken.Labels] {σs : List (Nat × Sym)} {res : List (Reg64 × N
     simp only [beq_iff_eq]
     omega
 
-theorem gOf_low [Kraken.Labels] {σs : List (Nat × Sym)} (h : newG σs [] [] = true) {env : Env} {j : Nat} (hj : j < 90) :
+theorem gOf_low [Host] {σs : List (Nat × Sym)} (h : newG σs [] [] = true) {env : Env} {j : Nat} (hj : j < 90) :
     gOf σs env j = env.vars j := by
   simp only [newG, Bool.and_eq_true] at h
   simp only [gOf, sv, lookup_none h.1.1 hj, Option.getD_none, Sym.eval]

@@ -26,7 +26,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 @[expose] public section
 
 /-- **What the frame's top holds**: the saved registers and the return address of the call entered at `m0`. -/
-structure TopSaved [Kraken.Labels] (C : FnC) (c : Call) (F : BitVec 64) (d : DataMem) : Prop where
+structure TopSaved [Host] (C : FnC) (c : Call) (F : BitVec 64) (d : DataMem) : Prop where
   regs : ∀ p ∈ C.saved, BitVec.ofNat 64 (wordOf d (F + BitVec.ofNat 64 p.2) 8) = reg c.m0 p.1
   ret : Int64.ofBitVec (BitVec.ofNat 64 (wordOf d (F + BitVec.ofNat 64 (C.fsz - 8)) 8)) = retOf c.m0
 
@@ -63,7 +63,7 @@ structure AtTest [Host] (C : FnC) (c : Call) (F : BitVec 64) (y : FillEnv) (σc 
 
 /-- **The frame at `F`** of a function entered at `m0` with `S` bytes of stack, `Sd` of them for a claim below the
 frame. -/
-structure FrameAt [Kraken.Labels] (C : FnC) (S Sd : Nat) (m0 : MachineData) (F : BitVec 64) : Prop where
+structure FrameAt [Host] (C : FnC) (S Sd : Nat) (m0 : MachineData) (F : BitVec 64) : Prop where
   stack : StackOk m0 S
   low : (rspOf m0).toNat - S + (Sd + drainFrame + 8) ≤ F.toNat
   high : F.toNat + C.fsz ≤ (rspOf m0).toNat + 8
@@ -104,11 +104,11 @@ theorem quiet_run [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hM : MemSp
   | done s h => exact .done _ h
   | step s mid h _ ih =>
     rcases h with h | h
-    · exact .step _ _ (Kraken.Effects.AllAcc.all (NativeRustcX64.Sym.step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
+    · exact NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (NativeRustcX64.Sym.step1Acc_iff.mpr (step1In_writes h))) fun s1 hm => ih s1 hm.1
     · exact Eventually.bind (memCall_step1 hM h) fun s1 hm => ih s1 hm.1
 
 section
-variable [Kraken.Labels] {C : FnC} {c : Call} {F : BitVec 64} {d d' : DataMem}
+variable [Host] {C : FnC} {c : Call} {F : BitVec 64} {d d' : DataMem}
 
 /-- The frame's top is as it was when its bytes are. -/
 theorem TopSaved.agree (h : TopSaved C c F d) (h56 : 56 ≤ C.fsz) (hm : ∀ q, InRange F C.fsz q → (d.get? q).isSome)
@@ -127,7 +127,7 @@ end
 
 namespace FrameAt
 section
-variable [Kraken.Labels] {C : FnC} {S Sd : Nat} {m0 : MachineData} {F q : BitVec 64} (h : FrameAt C S Sd m0 F)
+variable [Host] {C : FnC} {S Sd : Nat} {m0 : MachineData} {F q : BitVec 64} (h : FrameAt C S Sd m0 F)
 include h
 
 /-- The frame does not wrap around. -/

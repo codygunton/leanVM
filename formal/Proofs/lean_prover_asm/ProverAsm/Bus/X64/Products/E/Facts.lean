@@ -57,14 +57,14 @@ def blkG (t : Fin 3) : Nat := [28, 38, 39][t]
 
 /-- **Tree `t`'s clone done**: its block `b` the dangling `8` when `ones` is empty, else live in `σ`, a
 block the runtime handed out during the call, holding `ones`. -/
-def CloneOk [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
+def CloneOk [Host] (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (b : BitVec 64)
     (ones : List (Nat × Nat)) : Prop :=
   (ones = [] ∧ b = 8#64) ∨
     (ones ≠ [] ∧ (b, 16 * ones.length) ∈ σ.live ∧ NewBlk σ0 m0 σ d b (16 * ones.length) ∧ RangesAt d.dmem b ones)
 
 /-- **At a cut of `E` after `f`**, the first `n` clones done: `Base`, the `Leaves`' ghosts and the
 `Leaves` as at the entry, `D` at ghost 26, the runtime at some `σ` that keeps the entry's live blocks, the transcript at `σ` as at the entry. -/
-structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (n : Nat)
+structure PE [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
@@ -76,7 +76,7 @@ structure PE [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (
 /-- **After clone `t`'s `malloc`** (`pmC`), its `ones` nonempty: `PE`'s facts with the first `t` clones
 done, and the block (ghost `blkG t`) null, or a block of `16 n` bytes the runtime handed out during
 the call, live. -/
-structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (t : Fin 3)
+structure PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs) (t : Fin 3)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g
@@ -91,7 +91,7 @@ structure PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) 
 /-- **At `bl`**, `E`'s exit: `PE` with the three clones done, `D` below `64`, `IN_TASK`'s address (the
 word at `72(%rsp)`, ghost 40 plus its `@DTPOFF`) the dispatcher's, its byte clear, the pool ready and
 the three `Leaves` and the transcript as at the entry, all at the runtime's `σ`. -/
-structure PBl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
+structure PBl [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (T : Nat) (pool wp cell dtpoff : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   ones : OnesG a g

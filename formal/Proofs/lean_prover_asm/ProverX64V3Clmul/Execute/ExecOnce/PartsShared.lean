@@ -33,7 +33,7 @@ def loopConstRegions [Kraken.Labels] : List Region := [(addrOf anon14, 16), (add
 
 /-- **The constants that the parts' loop reads, at the start `m0` of the run**: data memory that the run never writes
 (`HeapByte`), aligned and apart, and their bytes; and the hole unmapped, as `prove_execution`'s segment has it. -/
-structure LoopConsts [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure LoopConsts [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop where
   mapped : ∀ r ∈ loopConstRegions, Mapped m0.dmem r.1 r.2
   noWrap : ∀ r ∈ loopConstRegions, NoWrap r.1 r.2
   off : ∀ r ∈ loopConstRegions, ∀ q, InRange r.1 r.2 q → ¬ HeapByte Z σ0 m0 q
@@ -56,7 +56,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
+variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
   {rt : Runtime} {S : Nat} {H : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {seg : Bool}
 

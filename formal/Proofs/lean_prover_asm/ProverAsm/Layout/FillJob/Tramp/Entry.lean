@@ -42,7 +42,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
 /-! ## The memory at the entry -/
 
@@ -50,7 +50,7 @@ variable [Kraken.Labels] {O : Offs} {x : Ctx}
 theorem Ok.memOk (hx : Ok O x) : MemOk x x.m0 :=
   ⟨fun _ _ ↦ rfl, hx.df⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The windows at the entry**: nothing written. -/
 theorem winOk_init (x : Ctx) : WinOk x x.cl.start 0 0 x.m0.dmem := by
   intro i' _ _ o _

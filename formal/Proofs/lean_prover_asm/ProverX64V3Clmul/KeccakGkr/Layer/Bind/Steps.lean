@@ -286,7 +286,7 @@ theorem call_walk (hp : Placed code k) (P : c.Pre) {md : MachineData} (K : Mem c
 
 omit [Host] in
 /-- The round constants along the run. -/
-theorem Mem.rc [Kraken.Labels] {d : DataMem} (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) : RcAt d := by
+theorem Mem.rc [Host] {d : DataMem} (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) : RcAt d := by
   have G := P.geo
   have hrcS : (rcAddr, rcSize) ∈ c.statics := by simp [Call.statics, Args.extra]
   have hrcW : ∀ q, InRange rcAddr rcSize q → ¬ c.W q := fun q hq' hw ↦ by
@@ -310,7 +310,7 @@ theorem Mem.rc [Kraken.Labels] {d : DataMem} (K : Mem c sp pf pv hq pts σ d) (P
 
 omit [Host] in
 /-- The regions of a call of `add_scalar` are pairwise apart. -/
-theorem Mem.disjointAdd [Kraken.Labels] {d : DataMem} {md : MachineData} (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) (hr : rspOf md = c.base) {o : Nat}
+theorem Mem.disjointAdd [Host] {d : DataMem} {md : MachineData} (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) (hr : rspOf md = c.base) {o : Nat}
     (ho : o + 24 ≤ 72) : Disjoint ((rspOf md - BitVec.ofNat 64 c.n1, c.n1) :: [(rcAddr, rcSize), (c.a.cf + BitVec.ofNat 64 o, scalarSize)] ++
       (c.a.ps, psSize) :: { c.h with proof := pv }.blocks) := by
   obtain ⟨n1, n2, n3, n4, n5⟩ := P.nums

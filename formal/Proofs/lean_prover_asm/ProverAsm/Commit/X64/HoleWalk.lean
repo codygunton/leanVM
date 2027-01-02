@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 public section
 
 /-- **The hole left alone from `m0` to `d` is so to the end `d'` of a walk from `d`.** -/
-theorem hole_walk [Kraken.Labels] {m0 d d' : MachineData} {env : Env} {S' : SState} (hh : HoleKept m0 d)
+theorem hole_walk [Host] {m0 d d' : MachineData} {env : Env} {S' : SState} (hh : HoleKept m0 d)
     (hwf : env.WFRo) (h0 : env.mem0 = d.dmem) (hm : Match env S' d') : HoleKept m0 d' := fun p hp hn => by
   have hnd := hh p hp hn
   rw [hm.outside p fun r b n hr ⟨h1, h2⟩ => ?_, h0]

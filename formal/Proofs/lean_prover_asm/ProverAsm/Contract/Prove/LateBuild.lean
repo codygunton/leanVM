@@ -22,7 +22,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {S T : Nat} {σe σ1 σ2 : RtState} {pool wp cell tb : BitVec 64}
+variable [Host] {rt rt₀ : Runtime} {S T : Nat} {σe σ1 σ2 : RtState} {pool wp cell tb : BitVec 64}
     {sc : Scratches}
   {me m1 m2 : MachineData} {o n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {a : BuildArgs}
   {lines' : Nat → BitVec 64 × Nat}

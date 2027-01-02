@@ -49,7 +49,7 @@ theorem kAt_ofNat_xor (x y : Nat) :
 
 /-- **A leaf that xors `m` words of the top chunk into the bottom chunk's**: word `t` of the bottom
 chunk after it is the sum of the two words before. -/
-theorem xor_leaf [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+theorem xor_leaf [Host] {env : Env} {Sy : SState} {d' : MachineData}
     (hm : Match env Sy d') {m : Nat} {b13 b14 : BitVec 64} {n13 n14 : Nat}
     (h13 : env.regions[13]? = some (b13, n13)) (h14 : env.regions[14]? = some (b14, n14))
     (hn : 8 * m ≤ n14) (hw : ∀ t < m, ∀ u < 8, findWrite 14 (8 * t + u) Sy.mem = some (xorS t, u))
@@ -150,7 +150,7 @@ theorem word_apart {n r l q c m : Nat} (hl : l < n) (hcm : c + m ≤ n)
 /-- **The add loop's step on a chunk**: a leaf that xors `m` words of row pair `j`'s top row from
 lane `c` (region `13`) into its bottom row's (region `14`), writing nothing else, is `c + m` lanes
 done. -/
-theorem Rows.chunk [Kraken.Labels] {a : LoneArgs} {d0 : DataMem} {env : Env} {Sy : SState}
+theorem Rows.chunk [Host] {a : LoneArgs} {d0 : DataMem} {env : Env} {Sy : SState}
     {d' : MachineData} (hm : Match env Sy d') (hwf : env.WFRo) {j c m n13 n14 : Nat}
     (h : Rows a d0 env.mem0 j c) (htw : a.tw = 0) (hj : j < a.half) (hcm : c + m ≤ a.n)
     (hnw : a.blk.toNat + 8 * a.be ≤ 2 ^ 64) (hbe : a.be = 2 * (a.n * a.half))
@@ -427,7 +427,7 @@ theorem to_c239 (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2}
 
 omit [Host] in
 /-- The writes of a leaf in region `14`, a chunk of the block, are in the block. -/
-theorem inBlk14 [Kraken.Labels] {E : Env} {b : BitVec 64} {n W : Nat}
+theorem inBlk14 [Host] {E : Env} {b : BitVec 64} {n W : Nat}
     (h14 : E.regions[14]? = some (b, n)) (h1 : a.blk.toNat ≤ b.toNat)
     (h2 : b.toNat + W ≤ a.blk.toNat + 8 * a.be) (hnw : a.blk.toNat + 8 * a.be ≤ 2 ^ 64)
     {l : List (Nat × Nat × Nat)} (hl : l.all (fun q => q.1 == 14 && decide (q.2.2 ≤ W)) = true) :
@@ -516,7 +516,7 @@ theorem add_neg_ofNat {x d : Nat} (hd : d ≤ x) (hx : x < 2 ^ 64) (hd' : d < 2 
 
 omit [Host] in
 /-- The test of a row's end, `j + 1 = half`. -/
-theorem lastRow [Kraken.Labels] {g : Nat → BitVec 64} {j : Nat} (hadd : AddG a g) (hrow : AddRow a g j)
+theorem lastRow [Host] {g : Nat → BitVec 64} {j : Nat} (hadd : AddG a g) (hrow : AddRow a g j)
     (hj : j < a.half) (hhw : a.half < 2 ^ 64) {b : Bool}
     (hb : CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 30) (BitVec.ofNat 64 1)) (g 32) = b) :
     j + 1 = a.half ↔ b = true := by

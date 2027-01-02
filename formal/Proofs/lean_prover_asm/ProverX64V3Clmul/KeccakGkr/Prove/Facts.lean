@@ -70,24 +70,24 @@ def RelC (c : Call) (p : BitVec 64) : Prop := c.σ.own p ∨ oldLine c p ∨ Pro
 
 /-- **The outer memory**: the runtime's, the `S - 8` bytes below the frame's region, and the bytes
 the dispatches may write (`X.W` of the entry's lines, in the entry's memory). -/
-def Out [Kraken.Labels] (c : Call) (a : BitVec 64) : Prop :=
+def Out [Host] (c : Call) (a : BitVec 64) : Prop :=
   c.σ.own a ∨ InRange c.lo (c.S - 8) a ∨ c.X.W c.lines c.m0.dmem a
 
 /-- A region the function may touch, as it was at the entry: not wrapping, data memory, none of its
 bytes outer memory. -/
-def Clean [Kraken.Labels] (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
+def Clean [Host] (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
   NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i)
 
 /-- **The entry's facts**: `ProvePre`. -/
-abbrev Entry [Kraken.Labels] (c : Call) : Prop :=
+abbrev Entry [Host] (c : Call) : Prop :=
   ProvePre c.rt c.S c.σ c.X c.Sc c.lines c.Rd c.w c.committed c.output c.sp c.pf c.os c.h
     c.m0
 
 /-- A byte of a constant that the dispatch may read too (`RoByte`), at the entry. -/
-abbrev Ro [Kraken.Labels] (c : Call) : BitVec 64 → Prop := RoByte c.S c.σ c.X c.lines c.h c.m0
+abbrev Ro [Host] (c : Call) : BitVec 64 → Prop := RoByte c.S c.σ c.X c.lines c.h c.m0
 
 /-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] (c : Call) : Nat → BitVec 64 := entryG c.m0 2008 (gotLabs gotS)
+abbrev gE [Host] (c : Call) : Nat → BitVec 64 := entryG c.m0 2008 (gotLabs gotS)
 
 end
 
@@ -126,7 +126,7 @@ theorem stackRegion_eq (c : Call) :
 
 namespace ProvePre
 
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The call's stack's bounds: its lowest byte `lo`, the frame's region's base. -/

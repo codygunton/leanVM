@@ -207,7 +207,7 @@ theorem join_spec (hp : Placed code k) {n : Nat} {g : Nat → BitVec 64} {st : M
 
 /-- **After the hit batch's `first_nonce`** (`afterBatch`): window `n`'s facts, its first hitting
 task `i`, that batch's first passing nonce `x`, in RDX (ghost 38), the tag `1` (ghost 37). -/
-def Pb [Kraken.Labels] (c : Call) (n i : Nat) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pb (c : Call) (n i : Nat) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pl c n g d ∧ (List.range 512).find? (winPred c n) = some i ∧
     firstPassing (tmplOf c.sponge) (posOf c.sponge) ⟨BitVec.ofNat 64 ((512 * n + i) * 64)⟩
       ⟨BitVec.ofNat 64 ((512 * n + i) * 64 + 64)⟩ (grindMask Whir.queryGrindingBits) = some x ∧

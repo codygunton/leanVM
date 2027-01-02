@@ -123,7 +123,7 @@ theorem LevelAt.copy {d d' : DataMem} {s : Builder} {j f m : Nat} {X T : BitVec 
 
 /-- At `cM`, after chunk `k`'s tops: the builder after chunk `k`, chunk `k + 1`'s index (ghost 46), rows (47)
 and bytes left (45). -/
-def PM [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PM [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB rt S lanes σ0 m0 X Y st np up ups fp done first xs (cutSt st first xs (g 23).toNat (k + 1)) g d ∧
@@ -145,11 +145,11 @@ def TopsArgs (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (x
     reg m .rdi = np + BitVec.ofNat 64 (32 * (first >>> st.cut + a)) ∧ reg m .rsi = x ∧ (reg m .rdx).toNat = 32 * w
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The slot of a node of the cut tree from the cut up**, by address: `np` plus `32` times its flat index,
 which is below `2^(K - cut)` exactly at level `cut`. -/
 theorem slot_index {K j i : Nat}

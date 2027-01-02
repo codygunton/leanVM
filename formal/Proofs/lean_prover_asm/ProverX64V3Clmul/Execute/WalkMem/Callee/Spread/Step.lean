@@ -37,7 +37,7 @@ structure BHeld (σ : RtState) (d : DataMem) (B : List Region) (tb : Option GPow
 of stack: memory changed only in `B`, `TABLE`'s memory and `W`; the runtime owns only what it owned,
 what was unmapped and `B`'s bytes; `B` swapped for `B'` and `TABLE`'s new blocks, each new one handed
 out. -/
-structure BStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (B : List Region)
+structure BStep [Host] (rt : Runtime) (S : Nat) (σ : RtState) (B : List Region)
     (tb : Option GPowHdr) (W : BitVec 64 → Prop) (σ' : RtState) (B' : List Region)
     (tb' : Option GPowHdr) (m m' : MachineData) : Prop where
   frame : Frame rt σ σ' (fun p ↦ InRegions B p ∨ TableMem tb' p ∨ W p) (InRegions B) m m'
@@ -46,7 +46,7 @@ structure BStep [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (B : Lis
   handed : ∀ b ∈ B', b ∈ B ∨ Handed S σ σ' (InRegions B) m m' b.1 b.2
   tableHanded : ∀ b ∈ tableNew tb tb', Handed S σ σ' (InRegions B) m m' b.1 b.2
 
-variable [Kraken.Labels] {rt : Runtime} {S S1 : Nat} {σ σ1 σ2 : RtState}
+variable [Host] {rt : Runtime} {S S1 : Nat} {σ σ1 σ2 : RtState}
   {B B1 B2 : List Region} {tb tb1 tb2 : Option GPowHdr} {W W1 W2 : BitVec 64 → Prop}
   {m m1 m2 : MachineData}
 

@@ -35,7 +35,7 @@ def blocksW (g : Nat → BitVec 64) (ba : BufAddrs) (b : Bufs) : List (BitVec 64
 /-- **The model's buffers in memory**, as `BufMem` says, without the windows' words; the blocks `xs` are live and
 apart
 from the buffers' too. -/
-structure WitMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (xs : List (BitVec 64 × Nat))
+structure WitMem [Host] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (xs : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (ba : BufAddrs)
     (b : Bufs) (σ : RtState) (d : MachineData) : Prop where
   q : ba.q = g 95
@@ -72,7 +72,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d d' : MachineData} {l : Nat → BitVec 64 × Nat} {fr xs ys : List (BitVec 64 × Nat)} {Ex : BitVec 64 → Prop}
@@ -88,10 +88,10 @@ theorem WitMem.byte (h : WitMem σ0 m0 a xs g ba b σ d) {x : BitVec 64 × Nat} 
   have hf := h.fresh x hx (by omega)
   exact ⟨hf.1, hf.2.2.2.2 i hi, hf.2.2.1 i hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blockApart_symm {x y : BitVec 64 × Nat} (h : BlockApart x y) : BlockApart y x := fun q h1 h2 ↦ h q h2 h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The end's blocks before the first `free`: the windows', `g_powers`' buffer and the witness's are `blocksE`'s. -/
 theorem blocksE_perm (g : Nat → BitVec 64) (ba : BufAddrs) (b : Bufs) :
     (blocksE g ba b).Perm ([(g 173, 16 * nCols), gbOf g] ++ blocksW g ba b) := by

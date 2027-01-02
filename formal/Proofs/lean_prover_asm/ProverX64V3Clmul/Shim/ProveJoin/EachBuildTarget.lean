@@ -45,7 +45,15 @@ open ProverX64V3Clmul.Mle.EvalPar (evalParCalls)
 section
 variable [H : Host] {N : Nat → Prop} [DecidablePred N]
 
-private theorem vecExit_unmask {st : MachineState} (h : @VecExit (@instLabelsOfHost (H.mask N)) st) : VecExit st := by rwa [mask_inst] at h
+private theorem refusedExit_mask : @Cut.RefusedExit (H.mask N) = @Cut.RefusedExit H := by
+  funext st
+  unfold Cut.RefusedExit
+  rw [vecExit_mask]
+  unfold ProverAsm.Runtime.BoxExit
+  rw [mask_inst]
+  rfl
+
+private theorem vecExit_unmask {st : MachineState} (h : @VecExit (H.mask N) st) : VecExit st := by rwa [vecExit_mask] at h
 
 private theorem rustAlloc_unmask {ka : Nat} {e : Int64} {s t : MachineState} (h : @Stage.FailedIn (H.mask N) (@rustAllocStage (H.mask N) ka e) s t) : (rustAllocStage ka e).FailedIn s t := by
   obtain ⟨d, hd, c, r, h1, h2, h3, h4, h5, -, h6⟩ := h
@@ -55,11 +63,10 @@ private theorem rustAlloc_unmask {ka : Nat} {e : Int64} {s t : MachineState} (h 
   simp only [rustAllocStage, List.mem_cons, List.not_mem_nil, or_false] at hm
   rcases hm with rfl | rfl <;> trivial
 
-private theorem fg_unmask {kf : Nat} {s t : MachineState} (h : @StageStop (H.mask N) (@fgStage (H.mask N) kf (@VecExit (@instLabelsOfHost (H.mask N)))) s t) : StageStop (fgStage kf VecExit) s t := by
-  have e : @fgStage (H.mask N) kf (@VecExit (@instLabelsOfHost (H.mask N))) = fgStage kf VecExit := by
+private theorem fg_unmask {kf : Nat} {s t : MachineState} (h : @StageStop (H.mask N) (@fgStage (H.mask N) kf (@VecExit (H.mask N))) s t) : StageStop (fgStage kf VecExit) s t := by
+  have e : @fgStage (H.mask N) kf (@VecExit (H.mask N)) = fgStage kf VecExit := by
     unfold fgStage
-    simp only [mask_addrOf]
-    rw [mask_inst]
+    simp only [mask_addrOf, vecExit_mask]
   rw [e] at h
   refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   simp only [fgStage, List.mem_cons, List.not_mem_nil, or_false] at hc
@@ -68,7 +75,7 @@ private theorem fg_unmask {kf : Nat} {s t : MachineState} (h : @StageStop (H.mas
 private theorem bl_unmask {e : Int64} {s t : MachineState} (h : @StageStop (H.mask N) (@blStage (H.mask N) e) s t) : StageStop (blStage e) s t := by
   have e' : @blStage (H.mask N) e = blStage e := by
     unfold blStage
-    rw [mask_inst]
+    rw [vecExit_mask]
   rw [e'] at h
   refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   simp only [blStage, List.mem_cons, List.not_mem_nil, or_false] at hc
@@ -77,7 +84,7 @@ private theorem bl_unmask {e : Int64} {s t : MachineState} (h : @StageStop (H.ma
 private theorem calloc_unmask {e : Int64} {s t : MachineState} (h : @StageStop (H.mask N) (@callocStage (H.mask N) e) s t) : StageStop (callocStage e) s t := by
   have e' : @callocStage (H.mask N) e = callocStage e := by
     unfold callocStage
-    rw [mask_inst]
+    rw [vecExit_mask]
   rw [e'] at h
   refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   obtain rfl := List.mem_singleton.1 hc
@@ -87,13 +94,13 @@ private theorem calloc_unmask {e : Int64} {s t : MachineState} (h : @StageStop (
 private theorem stageOf_unmask {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@Cut.stageOf (H.mask N) F k lo hi) s0 st) (hd : Cut.dtorsOf F lo hi = []) : StageStop (Cut.stageOf F k lo hi) s0 st := by
   have e : (@Cut.stageOf (H.mask N) F k lo hi).libs = (Cut.stageOf F k lo hi).libs := by
     simp only [Cut.stageOf, Cut.allocsOf, Cut.sitesOf, mask_addrOf]
-    rw [mask_inst]
+    rw [refusedExit_mask]
   refine stageStop_unmask (fun c hc ↦ ⟨e ▸ hc, ?_⟩) (fun d hd ↦ ?_) rfl hd h
   · obtain ⟨_, -, hc⟩ := List.mem_filterMap.1 hc
     obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 hc
     rfl
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hd
-    exact ⟨SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort, List.mem_map.2 ⟨l, hl, rfl⟩, rfl, fun _ _ ⟨h1, h2⟩ ↦ ⟨reaches_unmask h1, by rwa [mask_inst] at h2⟩⟩
+    exact ⟨SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort, List.mem_map.2 ⟨l, hl, rfl⟩, rfl, fun _ _ ⟨h1, h2⟩ ↦ ⟨reaches_unmask h1, by rwa [allocAbort_mask] at h2⟩⟩
 
 /-- **A named stop of `layout_of` at the masked host is one at the first host.** -/
 theorem layoutStop_unmask {k : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@layoutStage (H.mask N) k) s0 st) : StageStop (layoutStage k) s0 st := stageOf_unmask h (by decide +kernel)
@@ -132,8 +139,7 @@ theorem buildStop_unmask {kR cd ka : Nat} {s0 st : MachineState} (h : @StageStop
     obtain rfl := List.mem_singleton.1 mem
     have e : @runCalls (H.mask N) kR = runCalls kR := by
       unfold runCalls
-      simp only [mask_addrOf]
-      rw [mask_inst]
+      simp only [mask_addrOf, vecExit_mask]
     dsimp only [runDisp] at at_ null
     rw [e] at null
     rw [adr] at at_
@@ -312,6 +318,14 @@ theorem legalCall_exit {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.
   refine @LegalCall.mk (exitOf b) _ _ _ _ _ _ _ _ (@ProverX64V3Clmul.Shim.EntryHyp.mk (exitOf b) _ _ _ (entryBase_exit a1) ?_ (statics_exit a3)) ?_ i3 ?_ ?_ i6 ?_ i8 ?_ ?_ i11 i12
   all_goals rwa [mask_inst]
 
+/-- What the stages from here on leave alone speaks of labels and of memory only. -/
+private theorem untouched_unmask {S T : Nat} {σ : RtState} {pool wp : BitVec 64} {sc : Scratches} {freed : List (BitVec 64 × Nat)} {m : MachineData} {q : BitVec 64} {N : Nat → Prop} [DecidablePred N]
+    (h : @Untouched (H.mask N) S σ T pool wp sc freed m q) : Untouched S σ T pool wp sc freed m q := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  refine ⟨h1, h2, ?_, h4, h5⟩
+  unfold PoolOff at h3 ⊢
+  rwa [mask_inst] at h3
+
 /-- The end of the build back at the first host, with the buffer. -/
 private theorem endPlace_of {s j : Nat} {σ σ' : RtState} {M : BitVec 64 → Prop} {a : BuildArgs} {T : Nat} {pool wp p w : BitVec 64} {sc : Scratches} {msg : List K} {len : Nat} (hB : @BuildEntry (exitOf c.b) c.b c.x c.R c.M c.t c.tb c.off c.cd c.ex σ M a (r s))
     (I : @LegalCall (exitOf c.b) c.b c.x c.R c.tb (c.tb + addrOf workerIdDtpoffLabel) c.off c.M c.t) (hE : @AtBuildEnd (exitOf c.b) c.cd c.b.rt (execStack c.b + 8) σ' T pool wp c.tb c.off sc msg c.x c.W p len w (r j))
@@ -320,8 +334,8 @@ private theorem endPlace_of {s j : Nat} {σ σ' : RtState} {M : BitVec 64 → Pr
     hB.buffer I hE hK
   have hP := letI : Host := exitOf c.b
     hB.pool I hE.ready hK.pool
-  rw [mask_inst] at hU hP
-  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, atBuildEnd_unmask hE, hU, hP⟩
+  rw [mask_inst] at hP
+  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, atBuildEnd_unmask hE, fun q hq ↦ ⟨(hU q hq).1, untouched_unmask (hU q hq).2⟩, hP⟩
 
 /-- **From the start of the build to its end**: each stop is a named one of the build, or an end of the pool's setup, if the build found no pool and has two threads or more. -/
 theorem start_to_buildEnd (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {s : Nat} {σ : RtState} {M : BitVec 64 → Prop} {a : BuildArgs} (h : StartPlace c r s σ M a) :
@@ -340,17 +354,21 @@ theorem start_to_buildEnd (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Ru
   have hclaim : @NoWrap (@addrOf (@instLabelsOfHost (exitOf c.b)) claimOnceVtableLabel) (vtableCallMut + 8) := by rw [mask_inst]; exact L.link.claim
   have hW := L.witness
   have hst : r s = ⟨(r s).data, @Host.addrOf (exitOf c.b) (c.cd + 118)⟩ := by rw [← h118]
-  have ht : @Trace (exitOf c.b) (inCall c r) := hr.trace.haltAt
+  have ht : @Trace (exitOf c.b) (inCall c r) := hr.trace.haltAt fun _ ha ↦ List.mem_singleton.1 ha ▸ hr.back
+  have hub : (inCall c r 0).data.fsBase = @Host.tp (exitOf c.b) := by
+    show (haltAt _ r 0).data.fsBase = _
+    rw [haltAt_zero, h0]
+    exact hr.base
   have run := letI : Host := exitOf c.b
     have hC := ColdLibsDf.of_contracts B.contracts B.df (by have := B.build; show c.b.rt.budget + 124488 ≤ c.b.S - 3968 + 8; omega) B.worker
     show Eventually (step1 Host.exe) (fun st ↦ (StageStop (buildStage (runCalls c.kR) c.cd c.ka) ⟨(r s).data, Host.addrOf (c.cd + 118)⟩ st ∨
         (PoolUninit (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) ∧ OrOff (PoolOwn (inCall c r) c.b.rt c.tb c.off) (inCall c r) st) ∨
       st.pc = Host.addrOf (c.cd + 2656) ∧ ∃ cut, RetainedCut c.b.rt (execStack c.b + 8) c.cd σ _ c.tb c.off c.x _ _ a (r s).data cut st) ⟨(r s).data, Host.addrOf (c.cd + 118)⟩ from by
       by_cases hu : PoolUninit (r s).data.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem
-      · exact (packets_retained_cold ((setupsEnd_own ht B.df).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) (runCode a1 a2 a3) hka hkR F hC hpow hR hfrom.ready hu).mono fun _ h ↦ h.imp_left fun h ↦ h.imp_right fun ⟨_, _, h⟩ ↦ ⟨hu, h.1⟩
+      · exact (packets_retained_cold ((setupsEnd_own ht hub B.df).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) (runCode a1 a2 a3) hka hkR F hC hpow hR hfrom.ready hu).mono fun _ h ↦ h.imp_left fun h ↦ h.imp_right fun ⟨_, _, h⟩ ↦ ⟨hu, h.1⟩
       · exact (packets_retained_named (runCode a1 a2 a3) hka hkR F hC hpow hR hfrom.ready hfrom.safe hu).mono fun _ h ↦ h.imp_left .inl
   rw [← hst] at run
-  obtain ⟨j, h1, h2, h3⟩ := next_of_eventually (E := fun _ ↦ False) hr.trace hs (by rw [h0]; exact run)
+  obtain ⟨j, h1, h2, h3⟩ := next_of_eventually (E := fun _ ↦ False) hr.trace (by rw [h0]; exact hr.base) (by rw [h0]; exact hr.back) hs (by rw [h0]; exact run)
   refine ⟨j, h1, h2, (h3.resolve_left id).imp (fun hj ↦ hj.imp (fun hj ↦ .build h1 (h118.trans (mask_addrOf _)) (buildStop_unmask hj)) fun ⟨hu, hj⟩ ↦ ⟨by rwa [mask_inst] at hu, ?setup⟩) fun ⟨hpc, cut, hcut⟩ ↦ ?built⟩
   case setup =>
     obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.b.m0]) r
@@ -402,7 +420,11 @@ theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r)
   have hmask : @ProverAsm.Runtime.Hrk.PathMaskAt (@instLabelsOfHost (exitOf c.b)) c.b.m0.dmem := by rw [mask_inst]; exact L.mask
   have I := legalCall_exit L.call
   have cellEq : c.tb + addrOf workerIdDtpoffLabel = c.tb + @addrOf (@instLabelsOfHost (exitOf c.b)) workerIdDtpoffLabel := by rw [mask_inst]
-  have hu : @Trace (exitOf c.b) (inCall c r) := hr.trace.haltAt
+  have hu : @Trace (exitOf c.b) (inCall c r) := hr.trace.haltAt fun _ ha ↦ List.mem_singleton.1 ha ▸ hr.back
+  have hub : (inCall c r 0).data.fsBase = @Host.tp (exitOf c.b) := by
+    show (haltAt _ r 0).data.fsBase = _
+    rw [haltAt_zero, h0]
+    exact hr.base
   have hu0 : inCall c r 0 = ⟨c.b.m0, @Host.addrOf (exitOf c.b) c.b.k⟩ := by
     show haltAt _ r 0 = _
     rw [haltAt_zero, hr.start, mask_addrOf]
@@ -423,7 +445,7 @@ theorem front_each (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r)
     obtain rfl : c.ex = ex := Except.ok.inj (f7.symm.trans hx)
     exact ⟨c.Rp, f8⟩
   have run := letI : Host := exitOf c.b
-    publication_ends_run (Block := Unit) f1 a1 a2 hp a3 hkp lk E hlk hxo hB hge f2 f3 f4 ⟨I.hyp.align, I.hyp.df⟩ I hoff f5 (Nat.lt_of_le_of_lt f6.2 (by decide)) hu hu0 hH hmask hT0 hrep
+    publication_ends_run (Block := Unit) f1 a1 a2 hp a3 hkp lk E hlk hxo hB hge f2 f3 f4 ⟨I.hyp.align, I.hyp.df⟩ I hoff f5 (Nat.lt_of_le_of_lt f6.2 (by decide)) hu hub hu0 hH hmask hT0 hrep
   rcases run with run | ⟨i, h | h | h⟩
   rotate_left
   · exact .inr (.inr ⟨i, .inl h⟩)

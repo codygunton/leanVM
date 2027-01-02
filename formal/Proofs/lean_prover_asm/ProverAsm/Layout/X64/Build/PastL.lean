@@ -44,7 +44,7 @@ abbrev TabB [Kraken.Labels] (q : BitVec 64) : Prop := InRange (addrOf gPowTables
 
 /-- **The runtime and the pool at a later point `d`**, with the runtime at `σ` and the workers' lines `l`, from the
 start `m0`. -/
-structure PastLAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+structure PastLAt [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs)
     (it : BitVec 64) (m0 : MachineData) (l : Nat → BitVec 64 × Nat) (fr : List (BitVec 64 × Nat)) (Ex : BitVec 64 →
@@ -64,7 +64,7 @@ structure PastLAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (
   tab : ∀ q, Ex q → TabB q
 
 /-- **`PastLAt` for a pool that is ready.** -/
-abbrev PastL [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+abbrev PastL [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs)
     (it : BitVec 64) (m0 : MachineData) (l : Nat → BitVec 64 × Nat) (fr : List (BitVec 64 × Nat)) (Ex : BitVec 64 →
     Prop) (σ : RtState) (d : MachineData) : Prop :=
@@ -74,7 +74,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs}
   {m0 d d1 d2 : MachineData} {l l2 : Nat → BitVec 64 × Nat} {fr fr2 : List (BitVec 64 × Nat)}
@@ -82,7 +82,7 @@ variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState
 
 /-! ## Loose bytes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem loose_mono {lines : Nat → BitVec 64 × Nat} {rs rs' : List (BitVec 64 × Nat)} {m : DataMem}
     (hs : ∀ b ∈ rs, b ∈ rs') {q : BitVec 64}
     (h : Loose σ0 T lines rs m q) : Loose σ0 T lines rs' m q := h.imp_right fun ⟨r, hr, hin⟩ ↦ ⟨r, hs r hr, hin⟩
@@ -95,7 +95,7 @@ theorem taken_live (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
     (hb : b ∈ a.taken) : b ∈ σ0.live :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.1 b (List.mem_append_left _ hb)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A line with a byte is not empty. -/
 theorem line_pos {x : BitVec 64 × Nat} {q : BitVec 64} (h : InRange (lineBlock x).1 (lineBlock x).2 q) : 0 < x.2 :=
   Nat.pos_of_ne_zero fun h0 ↦ by

@@ -38,7 +38,7 @@ open ProverX64V3Clmul.Shim.StartK (startWrites)
 public section
 
 /-- **It is one of the stops of `ClaimStop`.** -/
-theorem limitStop_claim [Kraken.Labels] {adv : LeanVM.Prover.Exec.Advice} {st : MachineState} (h : LimitStop adv st) : ClaimStop st := claimStop_of h.join
+theorem limitStop_claim [Host] {adv : LeanVM.Prover.Exec.Advice} {st : MachineState} (h : LimitStop adv st) : ClaimStop st := claimStop_of h.join
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}

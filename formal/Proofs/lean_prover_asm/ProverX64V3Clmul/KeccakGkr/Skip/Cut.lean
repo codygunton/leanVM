@@ -48,7 +48,7 @@ inductive Base
   deriving DecidableEq
 
 /-- The address of a base in a machine state, with the variables `V`. -/
-def Base.addr [Kraken.Labels] (m : MachineData) (V : Nat → BitVec 64) : Base → BitVec 64
+def Base.addr [Host] (m : MachineData) (V : Nat → BitVec 64) : Base → BitVec 64
   | .reg r => m.regs.get64 r
   | .label l => (Kraken.Labels.label! l).toBitVec
   | .var i => V i
@@ -62,12 +62,12 @@ structure Layout where
   cands : List (Nat × Nat × Nat)
 
 /-- The regions placed in a machine state, with the variables `V`. -/
-def Layout.at [Kraken.Labels] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
+def Layout.at [Host] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :
     List (BitVec 64 × Nat) :=
   L.regions.map fun p => (p.1.addr m V, p.2)
 
 /-- The environment of a cut: the machine `m`, the regions placed in it, the variables `V`. -/
-def Layout.env [Kraken.Labels] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) : Env :=
+def Layout.env [Host] (L : Layout) (m : MachineData) (V : Nat → BitVec 64) : Env :=
   { Env.ofMachine m (L.at m V) V with roRegions := L.ro }
 
 /-- The labels at regions' bases. -/
@@ -89,7 +89,7 @@ def Layout.S (L : Layout) (T : CutT) : SState :=
     known := T.words, vregs := T.vregs }
 
 /-- **The machine `m` is at template `T`** of layout `L`, with the variables `V`. -/
-def AtCut [Kraken.Labels] (L : Layout) (T : CutT) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
+def AtCut [Host] (L : Layout) (T : CutT) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
   (L.env m V).WFRo ∧ Match (L.env m V) (L.S T) m
 
 /-! ## The checks -/
@@ -189,7 +189,7 @@ inductive Step
 
 /-- The jumps of a chain go where they say: each target value is its label's address, given the
 variables. -/
-def JumpsOk [Kraken.Labels] (V : Nat → BitVec 64) (ss : List Step) : Prop :=
+def JumpsOk [Host] (V : Nat → BitVec 64) (ss : List Step) : Prop :=
   ∀ s ∈ ss, match s with
     | .at => True
     | .jmp t l _ => ∀ env : Env, env.vars = V → Int64.ofBitVec (t.eval env) = Kraken.Labels.label! l
@@ -200,7 +200,7 @@ end
 
 public section
 
-theorem eval_closed [Kraken.Labels] {e1 e2 : Env} (hv : e1.vars = e2.vars)
+theorem eval_closed [Host] {e1 e2 : Env} (hv : e1.vars = e2.vars)
     (hr : e1.regions = e2.regions) : ∀ s : Sym, closedB s = true → s.eval e1 = s.eval e2
   | .lit _, _ => rfl
   | .var _, _ => by simp only [Sym.eval, hv]
@@ -341,7 +341,7 @@ theorem wordsOk_sound {L : Layout} {S : SState} {ws : List Write} (h : wordsOk L
   · exact .inl (List.all_eq_true.mp h w hw)
 
 section
-variable [Kraken.Labels] {L : Layout} {A B T : CutT} {V : Nat → BitVec 64} {S : SState}
+variable [Host] {L : Layout} {A B T : CutT} {V : Nat → BitVec 64} {S : SState}
   {mA mB : MachineData}
 
 theorem Layout.env_regions (L : Layout) (m : MachineData) (V : Nat → BitVec 64) :

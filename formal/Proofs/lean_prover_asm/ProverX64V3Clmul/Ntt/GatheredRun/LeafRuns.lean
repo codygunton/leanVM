@@ -101,7 +101,7 @@ theorem twR_in {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Addit
     obtain ⟨rfl, rfl⟩ := nttAt_bufs hN hN'
       (ProverAsm.Commit.X64.RunLayers.agree_of h0.1 hblk hb hoff hap)
     exact {
-      lift := lift_in
+      lift := fun s P h => .step _ _ (lift_in s P h) fun _ h => .done _ h
       stack := fun q hq => hst q (hsc q hq)
       table := fun r hr q hq => hrd r (by rw [← hself]; exact hr) q hq
       pools := htab }
@@ -135,7 +135,7 @@ theorem leaf_conf {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Ad
       List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩), hq⟩)
   have hst : ∀ q, scratchRet m S q → Rd q ∧ Wr q := fun q hq => ⟨hR q (.inr (.inr (.inr (.inr hq)))), hW q (.inr hq)⟩
   refine ⟨{
-    lift := lift_in
+    lift := fun s P h => .step _ _ (lift_in s P h) fun _ h => .done _ h
     stack := hst
     block := fun q hq => ⟨hR q (.inr (.inr (.inl hq))), hW q (.inl hq)⟩
     ro := fun x hx q hq => ?_

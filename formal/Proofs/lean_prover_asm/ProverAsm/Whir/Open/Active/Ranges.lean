@@ -38,7 +38,7 @@ attribute [local irreducible] openClaims openPowers equalBlocks
 def RangeAt (d : DataMem) (p : BitVec 64) (r : Nat × Nat) : Prop := UsizeAt d p r.1 ∧ UsizeAt d (off p 8) r.2
 
 /-- **Directive 3033**: claims `c` on have no range yet. `gamma` is at `gp`. -/
-structure AtRange [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtRange [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (c : Nat) (gp : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [] (rangeTerms a c) (openClaims a).2.1.toList ((5256, gp.toNat) :: rangeWords a pw) m
   size : (openClaims a).1.size = a.rest.length * blocks a
@@ -50,7 +50,7 @@ structure AtRange [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   rbp : reg m .rbp = BitVec.ofNat 64 (openLane a - 10)
 
 /-- **Directive 2997**: each claim has its range. -/
-structure AtRanged [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtRanged [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [] (rangeTerms a a.rest.length) (openClaims a).2.1.toList ((24, blocks a) :: (64, openLane a - 10) :: (varWords a ++ (midWords a pw).drop 2)) m
   size : (openClaims a).1.size = a.rest.length * blocks a
@@ -58,7 +58,7 @@ structure AtRanged [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   rbp : reg m .rbp = BitVec.ofNat 64 (openLane a - 10)
 
 /-- **Directive 3016**: the range `lo` to `hi` of claim `c` is known, and the `Vec` at `rp` has room for it. -/
-structure AtRangePush [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtRangePush [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (c : Nat) (gp : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [] (rangeTerms a c) (openClaims a).2.1.toList
     ((5256, gp.toNat) :: (32, (off gp (24 * (c * blocks a) + 16)).toNat) :: (56, (a.rest.length - (c + 1)) * blocks a) :: rangeWords a pw) m
@@ -82,7 +82,7 @@ theorem ranges_len (a : OpenArgs) (c : Nat) : (rangeTerms a c).ranges.length = c
 
 theorem rangeAt_eqs {d d' : DataMem} {p : BitVec 64} {r : Nat × Nat} (h : Eqs d d' p 16) (hx : RangeAt d p r) : RangeAt d' p r := rangeAt_keep h hx
 
-theorem range_label : ProverX64V3Clmul.Std.RawVecGrowOne3.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+theorem range_label : ProverX64V3Clmul.Std.RawVecGrowOne3.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
 
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData} {k c : Nat}
   {lines : Nat → BitVec 64 × Nat} {own x : List (BitVec 64 × Nat)} {e pt pw : BitVec 64 × Nat} {ct cw : Nat} {s0 st : MachineState} {calls : List LibSite} {gp q : BitVec 64}

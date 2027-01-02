@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Pool.GPowers (mulAsm mulAsm_eq mulHi mulHi_tailHigh_lt wor
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem mixD_eval (h8 : env.regs .r8 = mixMul) : mixD.eval env = mixB (env.regs .rsi) := by
   simp [mixD, Sym.eval, BinOp.apply, low, ext, shiftCount, shiftMask, h8, mixB]

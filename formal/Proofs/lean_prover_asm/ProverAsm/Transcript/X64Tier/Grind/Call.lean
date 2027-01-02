@@ -46,15 +46,15 @@ abbrev n : Nat := grindStack c.S
 abbrev stk : Region := stackRegion c.m0 c.n
 
 /-- The thread's `IN_TASK` byte. -/
-abbrev it [Kraken.Labels] : BitVec 64 := c.tb + addrOf inTaskDtpoffLabel
+abbrev it [Host] : BitVec 64 := c.tb + addrOf inTaskDtpoffLabel
 
 /-- The regions the call's stack is apart from: `first_nonce`'s tables, the state, its blocks. -/
-abbrev rest [Kraken.Labels] : List Region := tableRegions firstNonceTables ++ (c.ps, psSize) :: c.h.blocks
+abbrev rest [Host] : List Region := tableRegions firstNonceTables ++ (c.ps, psSize) :: c.h.blocks
 
 end Call
 
 /-- **The entry's facts**, `GrindPre`'s by name. -/
-structure Entry [Kraken.Labels] (c : Call) : Prop where
+structure Entry [Host] (c : Call) : Prop where
   df : c.m0.df = false
   align : (rspOf c.m0).toNat % 16 = 8
   stack : StackOk c.m0 c.n
@@ -101,7 +101,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
 
 namespace Entry
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The closure's vtable's 48 bytes are none of the pool's memory. -/
 theorem vtPool {c : Call} (he : Entry c) :
@@ -216,12 +216,12 @@ theorem old_off {q : BitVec 64} (hq : InRegions c.old q) :
 end Entry
 
 /-- The proof's old block is among the regions the stack is apart from. -/
-theorem old_rest [Kraken.Labels] {c : Call} {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
+theorem old_rest [Host] {c : Call} {b : Region} (hb : b ∈ c.old) : b ∈ c.stk :: c.rest :=
   List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _
     (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))
 
 /-- A byte off the stack, the tables, the state, its blocks and the scratches is off all of them but the tables. -/
-theorem off_call [Kraken.Labels] {c : Call} {q : BitVec 64}
+theorem off_call [Host] {c : Call} {q : BitVec 64}
     (h : ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) :
     ¬InRegions (c.stk :: (c.ps, psSize) :: c.h.blocks ++ c.sc.regions c.T) q ∧ ¬c.σ.own q := by
   refine ⟨fun ⟨r, hr, hin⟩ ↦ h.1 ⟨r, ?_, hin⟩, h.2⟩
@@ -235,11 +235,11 @@ theorem off_call [Kraken.Labels] {c : Call} {q : BitVec 64}
 
 /-- **A byte of the pool's memory or of what its threads write** at their start or while they wait (`LateMem`), at the
 entry: what a dispatch may write of theirs. -/
-abbrev PoolByte [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+abbrev PoolByte [Host] (c : Call) (q : BitVec 64) : Prop :=
   PoolMem c.p c.wp c.T c.m0.dmem q ∨ 2 ≤ c.T ∧ LateMem c.σ c.T c.sc.tbs q
 
 section
-variable [Kraken.Labels] {c : Call} {q : BitVec 64}
+variable [Host] {c : Call} {q : BitVec 64}
 
 /-- A byte of a thread's record. -/
 theorem PoolByte.of_record {i : Nat} (h0 : 0 < i) (hi : i < c.T) (h : InRange (c.σ.thr i) threadBytes q) :
@@ -318,7 +318,7 @@ end
 /-- **What a run may write besides `grind`'s frame**: the stack below the frame, the runtime's
 memory, the pool's and its threads' (`PoolByte`; with two threads or more: with one the code never dispatches), the
 workers' scratches and what they regrow into, and the proof's old block. -/
-def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def Out [Host] (c : Call) (q : BitVec 64) : Prop :=
   InRange c.stk.1 (c.n - 672) q ∨ c.σ.own q ∨
     (2 ≤ c.T ∧ PoolByte c q) ∨
     ScratchFree c.σ c.T c.sc.tbs c.sc.off c.sc.lines c.m0.dmem q ∨ InRegions c.old q
@@ -326,25 +326,25 @@ def Out [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
 /-- **What a run of `grind` may release before the proof's growth**: the runtime's memory at the entry,
 what was not data memory there, and the workers' scratch lines (a dispatch frees and regrows them).
 The cuts up to the growth state `KeptRel (rtRel c.R0)`. -/
-def Call.R0 [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def Call.R0 [Host] (c : Call) (q : BitVec 64) : Prop :=
   RtMem c.σ c.T c.sc.lines c.m0.dmem q
 
 /-- **What a run of `grind` may release**: `c.R0`, and the proof's old block (its growth `realloc`s it).
 The cuts from the growth on state `KeptRel (rtRel c.R0)`. -/
-def Call.R [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def Call.R [Host] (c : Call) (q : BitVec 64) : Prop :=
   c.R0 q ∨ InRegions c.old q
 
-theorem Call.R0_R [Kraken.Labels] {c : Call} {q : BitVec 64} (h : c.R0 q) : c.R q := .inl h
+theorem Call.R0_R [Host] {c : Call} {q : BitVec 64} (h : c.R0 q) : c.R q := .inl h
 
 /-- What a run may release is outer memory. -/
-theorem Call.R0_out [Kraken.Labels] {c : Call} {q : BitVec 64} (h : c.R0 q) : Out c q := by
+theorem Call.R0_out [Host] {c : Call} {q : BitVec 64} (h : c.R0 q) : Out c q := by
   rcases h with h | h | ⟨i, hi, h⟩
   · exact .inr (.inl h)
   · exact .inr (.inr (.inr (.inl (.inr (.inr h)))))
   · exact .inr (.inr (.inr (.inl (.inl ⟨i, hi, .inr h⟩))))
 
 /-- A byte that may not be released and was data memory at the entry is still data memory. -/
-theorem Call.kept_at [Kraken.Labels] {c : Call} {d : DataMem} {q : BitVec 64}
+theorem Call.kept_at [Host] {c : Call} {d : DataMem} {q : BitVec 64}
     (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel c.R0) c.m0.dmem d) (hq : ¬c.R0 q)
     (hm : (c.m0.dmem.get? q).isSome) : (d.get? q).isSome :=
   hk.getRt hq hm
@@ -361,7 +361,7 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.relax_rt [Host] {k : Nat} {m0 : Machin
 
 /-- **The proof's old block as at the entry**: `Out` lets the proof's growth write it; nothing
 before the growth does. -/
-def OldAt [Kraken.Labels] (c : Call) (d : MachineData) : Prop :=
+def OldAt [Host] (c : Call) (d : MachineData) : Prop :=
   ∀ q, InRegions c.old q → d.dmem.get? q = c.m0.dmem.get? q
 
 /-- **The `ProverState` past its `FiatShamirState` as at the entry**: the proof's and the openings'
@@ -371,7 +371,7 @@ def TailAt (c : Call) (d : MachineData) : Prop :=
     d.dmem.get? (c.ps + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.ps + BitVec.ofNat 64 i)
 
 /-- **No byte of the stack, the tables, the state or its blocks is in a worker's scratch.** -/
-theorem Entry.not_scratch [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+theorem Entry.not_scratch [Host] {c : Call} (he : Entry c) {q : BitVec 64}
     (hreg : InRegions (c.stk :: c.rest) q) {i : Nat} (hi : i < c.T)
     (hs : InScratch (scratchCell (c.sc.tbs i) c.sc.off) (c.sc.lines i) q) : False := by
   refine he.scratch q ?_ hreg
@@ -382,7 +382,7 @@ theorem Entry.not_scratch [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 
       List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, hs⟩
 
 /-- **A byte of the stack above its first `n - 672` bytes, or of the state, is no outer memory.** -/
-theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+theorem Entry.not_out [Host] {c : Call} (he : Entry c) {q : BitVec 64}
     (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q)
     (hlow : ¬InRange c.stk.1 (c.n - 672) q) : ¬Out c q := by
   have hreg : InRegions (c.stk :: c.rest) q := hq.elim (fun h ↦ ⟨_, List.mem_cons_self .., h⟩)
@@ -407,7 +407,7 @@ theorem Entry.not_out [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
   · exact he.not_block hq (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)) h
 
 /-- **A byte of the stack or of the state is none a run may release before the growth.** -/
-theorem Entry.not_R0 [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+theorem Entry.not_R0 [Host] {c : Call} (he : Entry c) {q : BitVec 64}
     (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q) : ¬c.R0 q := by
   have hreg : InRegions (c.stk :: c.rest) q := hq.elim (fun h ↦ ⟨_, List.mem_cons_self .., h⟩)
     fun h ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)), h⟩
@@ -427,17 +427,17 @@ theorem Entry.not_R0 [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
   · exact he.not_scratch hreg hi (.inr hs)
 
 /-- **A byte of the stack or of the state is none a run may release.** -/
-theorem Entry.not_R [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+theorem Entry.not_R [Host] {c : Call} (he : Entry c) {q : BitVec 64}
     (hq : InRange c.stk.1 c.stk.2 q ∨ InRange c.ps psSize q) : ¬c.R q := by
   rintro (h | ⟨b, hb, h⟩)
   · exact he.not_R0 hq h
   · exact he.not_block hq (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)) h
 
-theorem Call.R0_of_own [Kraken.Labels] {c : Call} {q : BitVec 64} (h : c.σ.own q) : c.R0 q := Or.inl h
+theorem Call.R0_of_own [Host] {c : Call} {q : BitVec 64} (h : c.σ.own q) : c.R0 q := Or.inl h
 
 /-- A byte of the stack, the tables, the state or its blocks, not the runtime's and mapped at the entry,
 is none a run of `grind` may release before the proof's growth. -/
-theorem not_R0_of [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+theorem not_R0_of [Host] {c : Call} (he : Entry c) {q : BitVec 64}
     (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q) (hmap : (c.m0.dmem.get? q).isSome) :
     ¬c.R0 q := by
   rintro (h | h | ⟨i, hi, hs⟩)
@@ -450,7 +450,7 @@ theorem not_R0_of [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
 
 /-- A byte off the call's memory, the workers' cells and the runtime's memory, mapped at the entry, is none a run may
 release before the growth. -/
-theorem not_R0_off [Kraken.Labels] {c : Call} {q : BitVec 64}
+theorem not_R0_off [Host] {c : Call} {q : BitVec 64}
     (hoff : ¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) (hmap : (c.m0.dmem.get? q).isSome) :
     ¬c.R0 q := by
   rintro (h | h | ⟨i, hi, hs⟩)
@@ -462,7 +462,7 @@ theorem not_R0_off [Kraken.Labels] {c : Call} {q : BitVec 64}
       List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), hs⟩
 
 /-- A byte of a worker's `SCRATCH` cell, mapped at the entry, is none a run may release before the growth. -/
-theorem not_R0_cell [Kraken.Labels] {c : Call} (he : Entry c) {i : Nat} (hi : i < c.T) {q : BitVec 64}
+theorem not_R0_cell [Host] {c : Call} (he : Entry c) {i : Nat} (hi : i < c.T) {q : BitVec 64}
     (hq : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q)
     (hmap : (c.m0.dmem.get? q).isSome) : ¬c.R0 q := by
   have htls := he.ready.1.2.2.2.1
@@ -478,7 +478,7 @@ theorem not_R0_cell [Kraken.Labels] {c : Call} (he : Entry c) {i : Nat} (hi : i 
 
 /-- **A byte of `first_nonce`'s tables**: mapped at the entry, none of the stack, not `IN_TASK`,
 no outer memory. -/
-theorem Entry.tables_off [Kraken.Labels] {c : Call} (he : Entry c) {q : BitVec 64}
+theorem Entry.tables_off [Host] {c : Call} (he : Entry c) {q : BitVec 64}
     (hq : InRegions (tableRegions firstNonceTables) q) :
     (c.m0.dmem.get? q).isSome ∧ ¬InRange c.stk.1 c.stk.2 q ∧ ¬InRange c.it 1 q ∧ ¬Out c q := by
   obtain ⟨r, hr, hin⟩ := hq

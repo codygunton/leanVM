@@ -46,7 +46,7 @@ theorem mret_pm (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hrl :
     Eventually ρ.tr (fun st2 ↦
       r.At k pmCut (qPm r) (gC [] [] [] ((mretCut keccakT).envAt k g st.data) st2.data) st2 ∨
         ρ.Stp st2) st1 := by
-  obtain ⟨hg, hdf, hmod, hnn⟩ := hA.p
+  obtain ⟨hg, hdf, hmod, -, hnn⟩ := hA.p
   set E := (mretCut keccakT).envAt k g st.data with hE
   have hrs : (mretCut keccakT).rs = rs0 ++ [] := rfl
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
@@ -376,8 +376,8 @@ theorem mid_run (hU : Under ρ k r.ctx) (P : r.Loc) (hTr : r.T = keccakT) (hrl :
       (fun st' ↦ (∃ g', r.At k (hdrCut keccakT) r.qHdr g' st') ∨ ρ.Stp st') st := by
     intro g st hS
     refine hU.walk hS (cut0 hU.ok hU.hin rfl ro2_mkCut hS.p.1 _) wMret ⟨trivial, rfl, trivial⟩ ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-    · obtain ⟨hm, -, hpc⟩ := hl
-      exact (mret_stop hU hS hm hpc).monoR fun _ h ↦ .inr h
+    · obtain ⟨hm, hc, hpc⟩ := hl
+      exact (mret_stop hU hS hm hc hpc).monoR fun _ h ↦ .inr h
     · obtain ⟨hm, hc, hpc⟩ := hl
       refine (mret_pm hU P hTr hrl hPM hS hm hc hpc).bindR fun st2 h2 ↦ ?_
       rcases h2 with h2 | h2

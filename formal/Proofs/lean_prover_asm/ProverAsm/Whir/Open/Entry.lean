@@ -25,20 +25,20 @@ open LeanVM.Parameters
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 : MachineData} {q : BitVec 64}
 
 /-- The blocks that the call takes. -/
 local notation "taken" => a.owned ++ a.psBufs.blocks
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_append {l l' : List (BitVec 64 × Nat)} : InRegions (l ++ l') q ↔ InRegions l q ∨ InRegions l' q :=
   ⟨fun ⟨r, hr, h⟩ ↦ (List.mem_append.mp hr).imp (fun hr ↦ ⟨r, hr, h⟩) fun hr ↦ ⟨r, hr, h⟩,
     fun h ↦ h.elim (fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_left _ hr, h⟩) fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_right _ hr, h⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ps_region : (a.ps, proverStateBytes) ∈ a.regions := by simp [OpenArgs.regions]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState` and the taken blocks are among the call's regions. -/
 theorem region_of {r : BitVec 64 × Nat} (h : r ∈ (a.ps, proverStateBytes) :: taken) : r ∈ a.regions ++ a.owned ++ a.psBufs.blocks := by
   rw [List.append_assoc]
@@ -133,7 +133,7 @@ theorem args_got (hI : OpenImage S σ T pool wp tb cell sc a m0) : ∀ i < 16, G
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 m : MachineData}
   {f : Nat}
 
 /-- **What a cut keeps, after the first writes**: these are on the stack below the return address, with the registers to restore in their places. The held blocks are the caller's. -/

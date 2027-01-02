@@ -46,7 +46,7 @@ def σEx15 : List (Nat × Sym) :=
   [(70, .var 43), (71, .var 44), (72, .lit 1), (73, sum0S), (74, sum1S), (75, sum2S)]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim)
 
 /-- **At `.LBB677_15`'s first lookup**: the row's product's coefficients. -/
 abbrev P115 : (Nat → BitVec 64) → MachineData → Prop := PIn rt σ0 m0 P c (Sl15 m0 P c) Red3

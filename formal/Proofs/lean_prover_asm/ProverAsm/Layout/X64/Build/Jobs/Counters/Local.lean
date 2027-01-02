@@ -114,7 +114,7 @@ theorem counters_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {
 
 /-- **Memory after the dispatch**: every slot `i < n` of the column is `gpow[bytecode_count[i]]`'s word, every other
 byte is as at `drain`'s call, but for `drain`'s stack, the pool's counts, `Free` and the runtime's memory. -/
-theorem counters_end [Kraken.Labels] {rt : Runtime} {S T off : Nat} {y : CountersEnv} {vt : BitVec 64} {w n : Nat}
+theorem counters_end [Host] {rt : Runtime} {S T off : Nat} {y : CountersEnv} {vt : BitVec 64} {w n : Nat}
     {gpow : Array K}
     {bc : Array Nat} {Free : BitVec 64 → Prop} {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64
     × Nat}
@@ -174,7 +174,7 @@ theorem counters_value {κ : Nat} {img : MemoryImage κ}
 /-- **The column is the model's**: with `gpow` and `bytecode_count` the run's and `n` the bytecode's padded length `2 ^
 logBytecode`, slot `i < n` of the column after the dispatch holds word `i` of `BYTECODE_FINAL_COUNTERS` in `build`'s
 `Witness::columns`, when its bytes are off what the dispatch leaves unstated. -/
-theorem counters_end_model [Kraken.Labels] {κ : Nat} {img : MemoryImage κ}
+theorem counters_end_model [Host] {κ : Nat} {img : MemoryImage κ}
     {acc : Rows} {bytecode : List K} {L : Protocol.Verifier.Layout}
     (hL : buildLayout bytecode κ (acc.tabs.toList.map (·.size)) = some L)
     (hmem : acc.mem.size = 2 ^ κ) (hbc : acc.bc.size = 2 ^ L.logBytecode)

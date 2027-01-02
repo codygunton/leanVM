@@ -52,7 +52,7 @@ theorem findWrite_other {r i : Nat} {w : Write} {ws : List Write} (h : w.r ≠ r
 
 /-! ## A byte written from a load -/
 
-variable [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+variable [Host] {env : Env} {S : SState} {m' : MachineData}
 
 /-- **A byte a leaf wrote from a load of region `r0`**: the byte there in `env.mem0`, mapped. -/
 theorem Match.load_byte (hm : Match env S m') {r : Nat} {b : BitVec 64} {sz j : Nat}
@@ -82,14 +82,14 @@ theorem Match.get?_off (hm : Match env S m') (hwf : env.WFRo) {q : BitVec 64}
     (h : ¬ Written env S q) : m'.dmem.get? q = env.mem0.get? q :=
   hm.get?_mem0_ro hwf h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low byte of a byte zero-extended and truncated. -/
 theorem byteOf_trunc_zext (y : BitVec 64) :
     Sym.byteOf (UnOp.apply .trunc .W8 (UnOp.apply (.zext .W8) .W32 y)) 0 = Sym.byteOf y 0 := by
   apply UInt8.toNat_inj.mp
   simp [Sym.byteOf, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The error at copied bytes**: memory whose 104 bytes at `a'` are those of a `NewErrAt` at `a`. -/
 theorem NewErrAt.of_copy {d d' : DataMem} {a a' : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
     {eb : List Region} (h : NewErrAt d a f pc eb)

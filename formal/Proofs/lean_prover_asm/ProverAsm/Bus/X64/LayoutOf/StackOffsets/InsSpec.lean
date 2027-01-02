@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsJ
+import ProverAsm.Heavy
 
 /-!
 # `insertion_sort_shift_left`'s contract
@@ -122,8 +123,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.Ins.insertion_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms insertion_spec
+#guard_axioms insertion_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Ins

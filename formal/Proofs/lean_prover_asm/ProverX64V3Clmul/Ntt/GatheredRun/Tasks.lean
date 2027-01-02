@@ -223,6 +223,11 @@ variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : 
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64}
   {J₀ I stop : MachineState → Prop} {k ka kf kr N : Nat}
 
+/-- The site's facts name no stop, and no cause of a refused request. -/
+theorem Site.because {D : Disp} {κ : SrcKind} {y : GJob κ} (h : Site D y) (short : Prop) (stop : MachineState → Prop) : @Site (Host.because short) { D with stop } κ y := by
+  have e := h.ok.toStop stop
+  because_of h at short
+
 /-- **A dispatch of the gathered pass's job**, from its opening to the end of the site's wait, given its last run. -/
 theorem dispatch_last {κ : SrcKind} {y : GJob κ} (hd : DrainSpecMachine rt S cell off)
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
@@ -235,20 +240,22 @@ theorem dispatch_last {κ : SrcKind} {y : GJob κ} (hd : DrainSpecMachine rt S c
     (hstop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       Site (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y ∧
-      LastRun k (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y) :
+      ∀ (short : Prop) (own : MachineState → Prop), (∀ st, @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st → own st) →
+        @LastRun (Host.because short) k (dispOf rt S T tbs off job cell σ lines 0 m slot priv own stk mem) κ y) :
     Eventually (step1 Host.exe) (fun st => stop st ∨ st.pc = out ∧ I st ∧
       (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
+  have hC := (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCause (kf := kf)).mono hstop
   have e := there_wp hA.there
   subst e
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (fun γ d => LocalReal
     (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem) True y.W (y.Q m.dmem) γ d) slot out
-    priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
-    hA.quiet hA.stops fun stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp_right ?_
-  · exact LocalJob.dispatch (hA.entry stk mem) P
-      (localJob_of_last hk hkr hka hkf (hS stk mem P).2 (hS stk mem P).1 ⟨hroom, hA.cells, hg, hfit⟩ hstop)
+    priv J₀ I (fun short st => @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st ∨ stop st) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
+    hA.quiet (hC.ok hA.stops) fun short stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp hC.drain ?_
+  · exact @LocalJob.dispatch (Host.because short) _ _ _ _ _ _ _ _ ((hA.restop (hC.ok hA.stops short)).entry stk mem) P
+      (@localJob_of_last (Host.because short) _ _ _ _ _ _ _ hk hkr hka hkf ((hS stk mem P).2 short _ fun _ => .inl) ((hS stk mem P).1.because short _) ⟨hroom, hA.cells, hg, hfit⟩ fun _ => .inl)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_of_runs (m' := { m with dmem := st.data.dmem })
       (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem)
@@ -260,7 +267,7 @@ theorem dispatch_tasks {y : GJob} (hd : DrainSpecMachine rt S cell off)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : LoopCalls k N)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hT : ∀ short : Prop, @LoopCalls (Host.because short) k N)
     (hL : LaneOk y) (htk : job.tasks = y.gp.step / 8) (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18)
     (hroom : rt.budget + 640 ≤ S) (hN : rt.budget + N ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen)
@@ -272,8 +279,10 @@ theorem dispatch_tasks {y : GJob} (hd : DrainSpecMachine rt S cell off)
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
   dispatch_last hd hA hk hkr hka hkf hgp hg (GJob.need_fits hg) hroom hn hm hstop fun stk mem P =>
-    ⟨hS stk mem P, fun _ _ _ _ _ _ hco S A ht hg' hpl hh => task_run hk hT (hS stk mem P)
-      ⟨hroom, hA.cells, hg, GJob.need_fits hg⟩ hL htk hN hco S A ht hg' hpl hh⟩
+    ⟨hS stk mem P, fun short own _ => by
+      have t := @task_run (Host.because short)
+      intro _ _ _ _ _ _ hco S A ht hg' hpl hh
+      exact t hk (hT short) ((hS stk mem P).because short own) ⟨hroom, hA.cells, hg, GJob.need_fits hg⟩ hL htk hN hco S A ht hg' hpl hh⟩
 
 end
 

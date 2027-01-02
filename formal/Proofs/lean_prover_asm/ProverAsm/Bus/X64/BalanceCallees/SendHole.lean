@@ -20,7 +20,7 @@ open NativeRustcX64
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ τ : RtState} {H G Rel : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ τ : RtState} {H G Rel : BitVec 64 → Prop} {m m' : MachineData}
 
 /-- `RtPost.of_fence` for a call that takes blocks back. -/
 theorem RtPostRel.of_fence (hn : ∀ p, H p → (m.dmem.get? p).isNone) (h : RtPostRel (rt.fence H) S (σ.guard H) τ G Rel m m') :

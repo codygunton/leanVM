@@ -40,9 +40,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `G_SPILL`'s two words. -/
 theorem spillWord_lohi :
     ProverX64V3Clmul.Mle.EqEval.spillWord = gSpillLo + 2 ^ 64 * gSpillHi := by

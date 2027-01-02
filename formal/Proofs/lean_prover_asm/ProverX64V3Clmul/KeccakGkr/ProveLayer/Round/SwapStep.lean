@@ -42,7 +42,7 @@ structure NewTab (a : LayerArgs) (m0 : MachineData) (h : Bool) (tw : TailStateW)
   padRows : RowsAt m.dmem a.pads.1 pads 2
 
 /-- **A pass is done** and round `i` is to go (`6060`). The words of the two halves are not yet exchanged: the table is in the half that the frame names as the next target. Conditions not shown together. -/
-structure SwapCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
+structure SwapCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
   range : 4 ≤ i ∧ i < a.claim.point.length
@@ -69,7 +69,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {el : Nat → F192} {at_ : List (Sym × List Nat)}
+variable [Host] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {el : Nat → F192} {at_ : List (Sym × List Nat)}
 
 theorem isX_sound {env : Env} (ha : AtOk env el at_) {p : List Nat} {s : Sym} (h : isX at_ p s = true) : s.eval env = xorN (limbN el) p := by
   unfold isX at h

@@ -89,7 +89,7 @@ theorem loadAvx_all {s : MachineData} {a : BitVec 64} {w : AvxWidth} {ret : w.ty
   exact h _
 
 omit [Host] in
-theorem ptr8_eval [Kraken.Labels] (env : Env) : (Sym.ptr 0 8).eval env = env.base 0 + 8#64 := by
+theorem ptr8_eval [Host] (env : Env) : (Sym.ptr 0 8).eval env = env.base 0 + 8#64 := by
   show env.base 0 + BitVec.ofInt 64 8 = _
   rfl
 

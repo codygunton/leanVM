@@ -253,21 +253,21 @@ public theorem X64ElfLayout.flatProg_all (spec : X64ElfSpec) (lay : X64ElfLayout
   · simp [x64RodataFlatSec, hlabel, hbytes]
   · simp [x64GotFlatSec, hlabel, hword]
 
-private theorem mkX64Host_prog' (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
-    (mkX64Host spec lay hst).prog = lay.flatProg spec := rfl
+private theorem mkX64Host_prog' (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) (tp : UInt64) :
+    (mkX64Host spec lay hst tp).prog = lay.flatProg spec := rfl
 
 /-- The program of the `Host` that `mkX64Host` builds is `lay.flatProg spec`; not by `rfl` where
 `mkX64Host`'s body is not exposed. -/
-public theorem mkX64Host_prog (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
-    (mkX64Host spec lay hst).prog = lay.flatProg spec :=
-  mkX64Host_prog' spec lay hst
+public theorem mkX64Host_prog (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) (tp : UInt64) :
+    (mkX64Host spec lay hst tp).prog = lay.flatProg spec :=
+  mkX64Host_prog' spec lay hst tp
 
 /-- `X64ElfLayout.flatProg_all` for the program of the `Host` that `mkX64Host` builds. -/
-public theorem mkX64Host_prog_all (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true)
+public theorem mkX64Host_prog_all (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) (tp : UInt64)
     (p : Directive → Bool) (hcode : spec.codeFns.all (fun f => f.2.all p) = true)
     (hlabel : ∀ l, p (.label l) = true) (hbytes : ∀ a, p (.byteArray a) = true)
     (hword : ∀ n c, p (.word n c) = true) :
-    (mkX64Host spec lay hst).prog.all p = true := by
+    (mkX64Host spec lay hst tp).prog.all p = true := by
   rw [mkX64Host_prog]
   exact X64ElfLayout.flatProg_all spec lay p hcode hlabel hbytes hword
 
@@ -328,8 +328,8 @@ private theorem ofNat_add_ofNat (a b : Nat) : Int64.ofNat a + Int64.ofNat b = In
 end, at `j` its length) at the function's address plus the bytes of the directives before it
 (`codeOffset`, from the function's instruction sizes in `lay`). -/
 public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hst : lay.structuralOk spec = true) {i : Nat} (hi : i < spec.codeFns.length) :
-    letI : Host := mkX64Host spec lay hst
+    (hst : lay.structuralOk spec = true) (tp : UInt64) {i : Nat} (hi : i < spec.codeFns.length) :
+    letI : Host := mkX64Host spec lay hst tp
     ∃ k, Placed spec.codeFns[i].2 k ∧ ∀ j ≤ spec.codeFns[i].2.length,
       Host.addrOf (k + j) =
         Int64.ofNat (lay.codeAddrs.getD i 0 + codeOffset spec.codeFns[i].2 (lay.instrSizes.getD i []) j) := by
@@ -337,7 +337,7 @@ public theorem X64ElfLayout.structuralOk_addrOf (spec : X64ElfSpec) (lay : X64El
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨⟨⟨⟨hlenC, hlenS⟩, _⟩, hb⟩, hflatOk⟩, _⟩ := hst'
   have hnodup := mkX64Host_nodup spec lay hst
-  letI host : Host := mkX64Host spec lay hst
+  letI host : Host := mkX64Host spec lay hst tp
   have hmem : x64CodeFlatSec lay.codeAddrs[i] spec.codeFns[i].2 lay.instrSizes[i] ∈ lay.sortedSections spec :=
     (mem_sortByVaddr _ _).mpr (mem_rawSections_code spec lay hlenC hlenS hi)
   have hgetC : lay.codeAddrs.getD i 0 = lay.codeAddrs[i] := by

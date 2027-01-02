@@ -63,8 +63,8 @@ theorem okFJ0 : edgeOk2 (σL ++ [(26, dS), (28, .lit 8)]) f j0 24 wkF.S3 [(8, 0,
   heavy_decide
 
 /-- At `f`'s `malloc` leaf: RSP 8 below the local area's base, RDI `16 n0`. -/
-theorem wkF_S4_rsp : wkF.S4.reg .rsp = some (.ptr 8 (-8)) := by decide +kernel
-theorem wkF_S4_rdi : wkF.S4.reg .rdi = some (shl4 (onesLen 0)) := by decide +kernel
+theorem wkF_S4_rsp : wkF.S4.reg .rsp = some (.ptr 8 (-8)) := by heavy_decide
+theorem wkF_S4_rdi : wkF.S4.reg .rdi = some (shl4 (onesLen 0)) := by heavy_decide
 
 /-- `f → c0.pmC`: `malloc(16 n0)`, its block (ghost 28) in RAX. -/
 theorem okFPm0 :

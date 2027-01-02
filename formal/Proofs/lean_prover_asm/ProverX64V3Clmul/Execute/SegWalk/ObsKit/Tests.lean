@@ -104,7 +104,7 @@ theorem past_eval {a : Nat} (ha : a < 2 ^ 64) :
   show _ = decide (268435456 < a)
   by_cases h1 : a < 268435456 <;> by_cases h2 : a = 268435456 <;> simp [h1, h2] <;> omega
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem bytes_eval (j o : Nat) :
     (Sym.un (.bytes o 4) .W64 (.var j)).eval env =

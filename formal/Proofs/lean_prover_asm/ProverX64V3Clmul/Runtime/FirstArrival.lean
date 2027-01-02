@@ -188,19 +188,27 @@ variable [H : Host] {Bad : Int64 → Prop} {G G' : MachineState → Prop} {t : N
 
 /-! ## All runs -/
 
-/-- **The first arrival is the plain text at the host with data at `Bad`.** -/
-theorem firstAt_iff : FirstAt Bad G s ↔ Eventually (step1 (@Host.exe (H.mask (AtBad Bad)))) G s := by
-  refine ⟨fun h ↦ ?_, eventually_shut⟩
+/-- **The first arrival is the plain text at the host with data at `Bad`**, in the host's thread (`hb`), where no address of `Bad` is an entry of the library (`hL`). -/
+theorem firstAt_iff (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hb : s.data.fsBase = Host.tp) :
+    FirstAt Bad G s ↔ Eventually (@step1 (H.mask (AtBad Bad)) (@Host.exe (H.mask (AtBad Bad)))) G s := by
+  refine ⟨fun h ↦ ?_, eventually_shut hL hb⟩
+  clear hb
   induction h with
   | done s h => exact .done _ h
-  | step s mid hs _ ih => exact .step _ mid ((step_shut hs.1).2 hs.2) ih
+  | step s mid hs _ ih => exact .step _ mid (fun _ ↦ (step_shut hs.1).2 hs.2) ih
+
+/-- A run before the first arrival keeps the FS base. -/
+theorem FirstAt.keepsBase (h : FirstAt Bad G s) : FirstAt Bad (fun r ↦ G r ∧ r.data.fsBase = s.data.fsBase) s := by
+  induction h with
+  | done s h => exact .done _ ⟨h, rfl⟩
+  | step s mid hs _ ih => exact .step _ _ ⟨hs.1, stepOn_fs hs.2⟩ fun r hr ↦ eventually_weaken _ _ _ _ (fun _ h ↦ ⟨h.1, h.2.trans hr.2⟩) (ih r hr.1)
 
 /-- **A theorem for each host gives the first arrival**, from its premises `P` at the host with data at `Bad`. -/
-theorem firstAt_of_hosts {P : Host → Prop} (h : ∀ [H : Host], P H → Eventually (step1 Host.exe) G s) (hP : P (H.mask (AtBad Bad))) : FirstAt Bad G s :=
-  firstAt_iff.2 (@h (H.mask (AtBad Bad)) hP)
+theorem firstAt_of_hosts (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hb : s.data.fsBase = Host.tp) {P : Host → Prop} (h : ∀ [H : Host], P H → Eventually (step1 Host.exe) G s) (hP : P (H.mask (AtBad Bad))) : FirstAt Bad G s :=
+  (firstAt_iff hL hb).2 (@h (H.mask (AtBad Bad)) hP)
 
 /-- It gives the plain text. -/
-theorem FirstAt.run (h : FirstAt Bad G s) : Eventually (step1 Host.exe) G s := h.of_imp fun _ _ h ↦ h.2
+theorem FirstAt.run (h : FirstAt Bad G s) : Eventually (step1 Host.exe) G s := h.of_imp fun _ _ h _ ↦ h.2
 
 /-- **One after the other.** -/
 theorem FirstAt.bind (h : FirstAt Bad G s) (k : ∀ s', G s' → FirstAt Bad G' s') : FirstAt Bad G' s := eventually_trans _ _ _ _ h k
@@ -213,7 +221,7 @@ theorem FirstAt.sub {Bad' : Int64 → Prop} (h : FirstAt Bad G s) (hb : ∀ a, B
 /-! ## One execution -/
 
 /-- **An execution that stays at its first place in `Bad`** is one of the host with data there. -/
-theorem Trace.haltAt (ht : Trace t) : @Trace (H.mask (AtBad Bad)) (haltAt Bad t) := by
+theorem Trace.haltAt (hL : ∀ a, Bad a → ¬ Host.library.entry a) (ht : Trace t) : @Trace (H.mask (AtBad Bad)) (haltAt Bad t) := by
   by_cases he : ∃ n, Bad (t n).pc
   swap
   · have hn : ∀ n, ¬ Bad (t n).pc := fun n hn ↦ he ⟨n, hn⟩
@@ -223,9 +231,9 @@ theorem Trace.haltAt (ht : Trace t) : @Trace (H.mask (AtBad Bad)) (haltAt Bad t)
   rw [haltAt_first hn hf]
   by_cases hc : ∃ k, k < Host.prog.length ∧ Host.addrOf k = (t n).pc ∧ 0 < Host.layout.size k
   · obtain ⟨k, hl, e, hz⟩ := hc
-    exact ht.frozen (fun Q h ↦ mask_stuck (M := AtBad Bad) hl hz (show Bad (Host.addrOf k) from e ▸ hn) (m := (t n).data) (Q := Q) (by rw [e]; exact h)) hf
+    exact ht.frozen (fun Q h ↦ mask_stuck (M := AtBad Bad) hl hz (show Bad (Host.addrOf k) from e ▸ hn) (m := (t n).data) (Q := Q) (by rw [e]; exact (h.resolve_left fun h ↦ hL _ hn h.1).2)) hf
   -- without code at this address the state stays by itself
-  have hs : ∀ Q : MachineState → Prop, step1 (@Host.exe (H.mask (AtBad Bad))) (t n) Q ↔ Q (t n) := fun Q ↦ @step_none (H.mask (AtBad Bad)) (t n).pc (fun k hl ha ↦ by
+  have hs : ∀ Q : MachineState → Prop, @Host.step (H.mask (AtBad Bad)) (t n) Q ↔ Q (t n) := fun Q ↦ (or_iff_right fun h ↦ hL _ hn h.1).trans <| (and_iff_right (hL _ hn)).trans <| @step_none (H.mask (AtBad Bad)) (t n).pc (fun k hl ha ↦ by
     rw [show (H.mask (AtBad Bad)).layout.size k = _ from mask_size k]
     exact Nat.eq_zero_of_not_pos fun hz ↦ hc ⟨k, Nat.lt_of_lt_of_eq hl maskProg_length, (mask_addrOf k).symm.trans ha, hz⟩) (t n).data Q
   intro j
@@ -237,20 +245,21 @@ theorem Trace.haltAt (ht : Trace t) : @Trace (H.mask (AtBad Bad)) (haltAt Bad t)
     exact .inl ⟨⟨fun _ ↦ True, (hs _).2 trivial⟩, fun Q hQ ↦ (hs Q).1 hQ⟩
 
 /-- **An execution of the host with data at `Bad`** is one of the first host, or it starts one up to its first place in `Bad`, and stays there. -/
-theorem Trace.of_exit (ht : @Trace (H.mask (AtBad Bad)) t) : ((∀ n, ¬ Bad (t n).pc) ∧ Trace t) ∨ ∃ n u, Bad (t n).pc ∧ (∀ j < n, ¬ Bad (t j).pc) ∧ Trace u ∧ (∀ j ≤ n, u j = t j) ∧ ∀ j, n ≤ j → t j = t n := by
+theorem Trace.of_exit (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (ht : @Trace (H.mask (AtBad Bad)) t) : ((∀ n, ¬ Bad (t n).pc) ∧ Trace t) ∨ ∃ n u, Bad (t n).pc ∧ (∀ j < n, ¬ Bad (t j).pc) ∧ Trace u ∧ (∀ j ≤ n, u j = t j) ∧ ∀ j, n ≤ j → t j = t n := by
   by_cases he : ∃ n, Bad (t n).pc
   swap
   · exact .inl ⟨fun n h ↦ he ⟨n, h⟩, Trace.unshut ht fun n h ↦ he ⟨n, h⟩⟩
   obtain ⟨n, hn, hf⟩ := first_place he
-  obtain ⟨u, hu, e⟩ := Trace.thaw ht hf
+  obtain ⟨u, hu, e⟩ := Trace.thaw hlv ht hf
   refine .inr ⟨n, u, hn, hf, hu, e, fun j hj ↦ ?_⟩
   induction j, hj using Nat.le_induction with
   | base => rfl
   | succ j _ ih =>
     rcases ht j with ⟨⟨Q, hQ⟩, h⟩ | h
     · rw [ih] at hQ h
-      rcases step_mask hQ with ⟨-, -, hs⟩ | hs
-      · exact h (· = t n) (hs _ rfl)
+      have hl : ¬ Host.library.entry (t n).pc := hL _ hn
+      rcases step_mask_raw (hQ.resolve_left fun h ↦ hl h.1).2 with ⟨-, -, hs⟩ | hs
+      · exact h (· = t n) (.inr ⟨hl, hs _ rfl⟩)
       · exact absurd (show ExitAt (AtBad Bad) (t n).pc from fun k _ ha _ ↦ by unfold AtBad; rw [ha]; exact hn) hs.1
     · exact h.2.trans ih
 
@@ -267,14 +276,16 @@ theorem FirstAt.place_le (h : FirstAt Bad G s) (ht : Trace t) (h0 : t 0 = s) {n 
 variable {P Stop : MachineState → Prop}
 
 /-- **The end of a call, before which nothing is at the return address**: from "it returns with `P`, or it stops" at the host with data at the return address. -/
-theorem first_return (h : Eventually (step1 (@Host.exe (H.mask (AtBad (· = retOf m))))) (fun st ↦ (BackFrom m st ∧ P st) ∨ Stop st) s) (ht : Trace t) (h0 : t 0 = s) :
+theorem first_return (hL : ¬ Host.library.entry (retOf m)) (hb : s.data.fsBase = Host.tp)
+    (h : Eventually (@step1 (H.mask (AtBad (· = retOf m))) (@Host.exe (H.mask (AtBad (· = retOf m))))) (fun st ↦ (BackFrom m st ∧ P st) ∨ Stop st) s) (ht : Trace t) (h0 : t 0 = s) :
     ∃ j, (∀ i < j, (t i).pc ≠ retOf m) ∧ ((BackFrom m (t j) ∧ P (t j)) ∨ Stop (t j)) :=
-  let ⟨j, h1, h2⟩ := (firstAt_iff.2 h).place ht h0; ⟨j, h2, h1⟩
+  let ⟨j, h1, h2⟩ := ((firstAt_iff (fun _ e ↦ e ▸ hL) hb).2 h).place ht h0; ⟨j, h2, h1⟩
 
 /-- **The first place at the return address is a right return, or the call stopped before it came there.** `hS`: no stop is at the return address. -/
-theorem right_return (h : Eventually (step1 (@Host.exe (H.mask (AtBad (· = retOf m))))) (fun st ↦ (BackFrom m st ∧ P st) ∨ Stop st) s) (hS : ∀ st, Stop st → st.pc ≠ retOf m) (ht : Trace t) (h0 : t 0 = s)
+theorem right_return (hL : ¬ Host.library.entry (retOf m)) (hb : s.data.fsBase = Host.tp)
+    (h : Eventually (@step1 (H.mask (AtBad (· = retOf m))) (@Host.exe (H.mask (AtBad (· = retOf m))))) (fun st ↦ (BackFrom m st ∧ P st) ∨ Stop st) s) (hS : ∀ st, Stop st → st.pc ≠ retOf m) (ht : Trace t) (h0 : t 0 = s)
     {n : Nat} (hn : (t n).pc = retOf m) (hf : ∀ i < n, (t i).pc ≠ retOf m) : (BackFrom m (t n) ∧ P (t n)) ∨ ∃ j < n, Stop (t j) := by
-  obtain ⟨j, hj, h1⟩ := (firstAt_iff.2 h).place_le ht h0 (n := n) hn
+  obtain ⟨j, hj, h1⟩ := ((firstAt_iff (fun _ e ↦ e ▸ hL) hb).2 h).place_le ht h0 (n := n) hn
   rcases h1 with h1 | h1
   · rcases Nat.eq_or_lt_of_le hj with rfl | hlt
     · exact .inl h1

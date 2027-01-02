@@ -54,6 +54,7 @@ def mB (d : DataMem) (W : Witness) : MachineData where
     rsp := 0x20200008, rdi := 0x20201000, rsi := 0x20210000, rdx := ⟨BitVec.ofNat 64 (sidesOf W.layout).1.length⟩, rcx := 0x20211000,
     r8 := ⟨BitVec.ofNat 64 (sidesOf W.layout).2.1.length⟩, r9 := 0x20212000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem colsA_eq (W : Witness) : (argsB W).colsA = W.cols := by
   show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
@@ -76,11 +77,11 @@ public section
 
 /-! ## The image's objects -/
 
-theorem tablesB : ∀ t ∈ balanceRodata, t ∈ proveImageAll.tables := by decide +kernel
+theorem tablesB : ∀ t ∈ balanceRodata, t ∈ proveImageAll.tables := by heavy_decide
 
-theorem slotsB : ∀ v ∈ vtB, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem slotsB : ∀ v ∈ vtB, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
-theorem jumpsB : (pushTermsJT, pushTermsArms) ∈ proveImageAll.jumps ∧ (accumulateFormJT, accumulateFormArms) ∈ proveImageAll.jumps := by decide +kernel
+theorem jumpsB : (pushTermsJT, pushTermsArms) ∈ proveImageAll.jumps ∧ (accumulateFormJT, accumulateFormArms) ∈ proveImageAll.jumps := by heavy_decide
 
 theorem rs_place : ∀ r ∈ rsB, (0x20000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000) ∧ (r.1.toNat + r.2 ≤ 0x20100000 ∨ 0x20200008 + 8 ≤ r.1.toNat) := by decide
 
@@ -201,7 +202,7 @@ theorem blocks_in (h : Honest W) : ∀ r ∈ balanceBlocks (mB d W) (argsB W), 0
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl <;> (simp only [BitVec.toNat_ofNat]; omega)
 
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ : RtState} {rt : Runtime}
+variable [Host] [End] {G C : Label → Nat} {σ : RtState} {rt : Runtime}
 
 omit [End] in
 theorem ro_read (hF : HostFacts G C) : ∀ r ∈ roB, Read r := fun r hr ↦ by

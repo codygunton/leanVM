@@ -55,6 +55,7 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
     (hP : ∀ d2 : MachineData,
       BlkG rt r cj (ex ++ newBlk (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) d2 j) n) g d2 →
       AgreeBlks ex st.data.dmem d2.dmem →
+      (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) d2 j = 0 → Host.refuses) →
       P' (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) d2) d2) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ r.At S B P' (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) st2.data) st2) st1 := by
@@ -122,7 +123,7 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
     · rename_i h0
       rw [List.append_nil]
       have hlv : σ'.live = σ.live := by
-        rcases hal'.2.1 with ⟨-, h⟩ | ⟨h, -⟩
+        rcases hal'.2.1 with ⟨-, h, -⟩ | ⟨h, -⟩
         · exact h
         · exact absurd h0 h
       refine rtIn_iff.mpr ⟨σ', RtInAt.call hpre hrtA hpost hk1 hdf2 (fun _ h => h.elim) hsc
@@ -137,7 +138,8 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
       (fun q b m hq i hi => hk01 _ (hA.wf.mapped q b m hq i hi)) (fun q b m hq i hi h => ?_),
     nofun, fresh2_none hp, by rw [hal]; nofun, by rw [hbd]; nofun, fun a h => ?_,
     hP st2.data (blkG_of hb (hagN.mono fun b hb => List.mem_append_left _ hb) hrt2)
-      (hagN.mono fun b hb => List.mem_append_right _ hb)⟩
+      (hagN.mono fun b hb => List.mem_append_right _ hb)
+      fun h0 => hal'.2.1.elim (·.2.2) fun h => absurd (hj.symm.trans h0) h.1⟩
   · -- a region's byte: none of the footprint
     rcases Nat.lt_or_ge q 11 with hlt | hge
     · obtain ⟨ho, hu, -, hsc'⟩ := Err.base_byte hpre hS hA hrs hlab hlt hq hi

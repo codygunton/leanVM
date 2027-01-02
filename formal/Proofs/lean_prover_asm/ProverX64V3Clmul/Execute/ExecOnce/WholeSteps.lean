@@ -270,13 +270,13 @@ end
 
 /-- `AllocationStop` gives `AllocAbort`: at `handle_error`, RDI is not `0` in both. -/
 theorem allocAbort_of_allocation {st : MachineState} (h : AllocationStop st) : AllocAbort st := by
-  obtain ⟨⟨l, hl, hpc⟩, h0⟩ := h
+  obtain ⟨⟨l, hl, hpc⟩, hr, h0⟩ := h
   simp only [ProverAsm.Statement.allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl
-  · exact .of_alloc hpc
-  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩⟩
-  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩⟩
-  · exact .of_raw hpc (h0 hpc)
+  · exact .of_alloc hpc hr
+  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩, hr⟩
+  · exact ⟨⟨_, by simp [ProverAsm.Statement.allocFailureEntries], hpc⟩, .inl ⟨_, by simp [ProverAsm.Runtime.abortEntries], hpc⟩, hr⟩
+  · exact .of_raw hpc (h0 hpc) hr
 
 /-- **Outside the two setups, `RunStop` lists only entries of a failed allocation**: with `SegMode.alloc` and `AllocCause`, a state that `RunStop` lists is at the entry of a failed allocation
 (`AllocAbort`), or in `Et` or `Ep` inside a call of a setup. `AllocAbort` speaks of addresses of labels. That no overflow's or panic's entry has the address of a failed allocation's entry is not proved and not a premise here. -/
@@ -285,7 +285,7 @@ theorem RunStop.allocOnly {Et Ep At : MachineState → Prop} {tb : BitVec 64} {o
     AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ∃ (m : MachineData) (Si : Nat), At ⟨m, Host.addrOf (cd + 118)⟩ ∧
       ProverAsm.Contract.Prove.EntryImage.PoolStopInOf Ep (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st := by
   cases h with
-  | alloc h => exact .inl (h.elim id fun h ↦ h.elim allocAbort_of_allocation fun h ↦ .of_raw h.1 h.2)
+  | alloc h => exact .inl (h.elim id fun h ↦ h.elim allocAbort_of_allocation fun h ↦ .of_raw h.1 h.2.1 h.2.2)
   | setup h => exact .inr (.inl h)
   | pool hm h => exact .inr (.inr ⟨_, _, hm, h⟩)
   | segment h => exact .inl h

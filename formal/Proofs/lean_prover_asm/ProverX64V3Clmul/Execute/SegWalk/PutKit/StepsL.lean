@@ -145,7 +145,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {cg : Nat}
+variable [Host] {env : Env} {cg : Nat}
 
 /-- The ghosts `cg` and `33` agree on their low 32 bits. -/
 abbrev Low33 (env : Env) (cg : Nat) : Prop := low .W32 (env.vars cg) = low .W32 (env.vars 33)

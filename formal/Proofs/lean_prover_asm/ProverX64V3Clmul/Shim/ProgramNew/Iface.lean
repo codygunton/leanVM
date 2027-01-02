@@ -126,7 +126,7 @@ def NewFrom (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
 /-- `TABLES`' buffers in `d` are its buffers at the entry or blocks not live then: a block live at
 the entry (the compiled program's, say) never becomes one. Where `Tb` holds, `TABLES` is built: it has buffers
 (`built_of_tabFrom`). Its 56 bytes are the entry's, or it was not built then and is now (`TabSince`). -/
-def TabFrom [Kraken.Labels] (Tb : Prop) (σ0 : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
+def TabFrom [Host] (Tb : Prop) (σ0 : RtState) (m0 : MachineData) (d : DataMem) : Prop :=
   (Tb → gPowBlocks d ≠ []) ∧ (∀ b ∈ gPowBlocks d, b ∈ gPowBlocks m0.dmem ∨ b ∉ σ0.live) ∧ TabSince m0.dmem d
 
 /-- **The runtime along the function**, the function holding the blocks `nb`: the direction flag
@@ -134,7 +134,7 @@ clear; the runtime at `σ`; `TABLES`; every block live at the entry live; the bl
 not then among `nb` or `TABLES`' buffers, all handed out since the entry (`NewFrom`); `nb` handed
 out since the entry, none of them `TABLES`' buffers; `TABLES`' buffers its buffers at the entry or
 new, and `TABLES` built where `Tb` holds (`TabFrom`); the hole as at the entry (`HoleKept`). -/
-def RtIn [Kraken.Labels] (Tb : Prop) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
+def RtIn [Host] (Tb : Prop) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ, ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
     KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
@@ -246,7 +246,7 @@ end Run
 /-! ## The boundary cuts' facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- The encode loop's ghosts: `n` (30) positive, below `2^57`; the stacked buffer (31) 8-byte
 aligned (`calloc`'s); `prog`'s buffer (33); the stacked buffer's capacity (36) `16 n`; the

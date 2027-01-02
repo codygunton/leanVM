@@ -119,7 +119,7 @@ theorem BuildPlace.to_buildEnd (claim : NoWrap (addrOf claimOnceVtableLabel) (vt
   -- the ends of a setup that the run from Prove's entry calls
   let G : MachineState → Prop := fun st ↦ AllocAbort st ∨ SetupStopOf (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st
   have hE : ∀ d, PoolInitIn (fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off := fun d ↦
-    ((setupStops_ends (G := G) (setupsEnd_run P.trace L) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h).poolIn (Nat.le_add_right _ 8) L.df (pool_at_build L)).hole d
+    ((setupStops_ends (G := G) (setupsEnd_run P.trace P.base L) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h).poolIn (Nat.le_add_right _ 8) L.df (pool_at_build L)).hole d
   have run : ∀ n, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n) := fun n ↦ P.start ▸ P.trace.runs (Nat.zero_le n)
   have stop : ∀ {n}, BuildStopOf (fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) b.rt ke tb off m1 (r n) → StopAt r b tb off V eno n := fun {n} h ↦ by
     rcases h with h | ⟨-, -, _, -, _, _, h, -⟩
@@ -127,13 +127,13 @@ theorem BuildPlace.to_buildEnd (claim : NoWrap (addrOf claimOnceVtableLabel) (vt
     · rcases h.resolve_right fun hn ↦ hn (run n) with h | h
       · exact .memory h
       · exact .setup (setupStop_on_run ⟨n, rfl⟩ h)
-  obtain ⟨j1, a1, h⟩ := (packets_retained_all_ends (fun _ ↦ hE) (runCode P.listed P.more P.execution) F hB hpow hrest hR hM).along_trace P.trace hz
+  obtain ⟨j1, a1, h⟩ := (packets_retained_all_ends (fun _ ↦ hE) (runCode P.listed P.more P.execution) F hB hpow hrest hR hM).along_trace P.trace P.base hz
   rcases h with h | ⟨-, _, -, h⟩
   · exact ⟨j1, a1, .inr (stop h)⟩
-  obtain ⟨j2, a2, h⟩ := h.along_trace P.trace rfl
+  obtain ⟨j2, a2, h⟩ := h.along_trace P.trace P.base rfl
   rcases h with h | ⟨-, -, h⟩
   · exact ⟨j2, a1.trans a2, .inr (stop h)⟩
-  obtain ⟨j3, a3, h⟩ := h.along_trace P.trace rfl
+  obtain ⟨j3, a3, h⟩ := h.along_trace P.trace P.base rfl
   rcases h with h | ⟨p, h⟩
   · exact ⟨j3, a1.trans (a2.trans a3), .inr (stop h)⟩
   obtain ⟨σ', T, pool, wp, sc, msg, p', len, he⟩ := RetainedCut.atBuildEnd h p F hrest (Nat.le_add_left _ _) claim hW
@@ -165,29 +165,29 @@ theorem build_to_ood (claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMu
   have mem : ∀ {n}, MemoryAbort (r n) → StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n := fun h ↦ h.elim (fun h ↦ .inl (.memory h)) fun h ↦ .inr (.inl h)
   have late : ∀ {q n}, j ≤ n → StopIf (oodCallStage kh kv (SubSite.stage mleEvalParLabel (failStage (evalParCalls km kl kp kq)))) (FewThreads T) (r q) (r n) → StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n := fun {q n} hn h ↦
     h.elim (fun h ↦ mem (.inl (.of_stop (oodStage_alloc h)))) fun h ↦ .inr (.inr ⟨h.2, j, hn, T, E.ready.1.1, h.1⟩)
-  obtain ⟨q, a1, h | ⟨pc, σq, pv, -, -, -, -, -, -, -, -, h⟩⟩ := run.along_trace P.trace rfl
+  obtain ⟨q, a1, h | ⟨pc, σq, pv, -, -, -, -, -, -, -, -, h⟩⟩ := run.along_trace P.trace P.base rfl
   · exact ⟨q, hj.trans a1, .inr (mem (.inl (.of_stop (transcriptStage_alloc h))))⟩
   have hq := hj.trans a1
-  obtain ⟨n1, b1, h | ⟨-, -, _, _, -, -, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n1, b1, h | ⟨-, -, _, _, -, -, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n1, hq.trans b1, .inr (mem (commitStage_memory h))⟩
-  obtain ⟨n2, b2, h | ⟨-, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n2, b2, h | ⟨-, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n2, hq.trans (b1.trans b2), .inr (mem (commitStage_memory h))⟩
-  obtain ⟨n3, b3, h | ⟨-, -, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n3, b3, h | ⟨-, -, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n3, hq.trans (b1.trans (b2.trans b3)), .inr (mem (commitStage_memory h))⟩
   have c3 := b1.trans (b2.trans b3)
-  obtain ⟨n4, b4, h | ⟨-, -, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n4, b4, h | ⟨-, -, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n4, hq.trans (c3.trans b4), .inr (late (a1.trans (c3.trans b4)) h)⟩
-  obtain ⟨n5, b5, h | ⟨-, -, -, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n5, b5, h | ⟨-, -, -, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n5, hq.trans (c3.trans (b4.trans b5)), .inr (late (a1.trans (c3.trans (b4.trans b5))) h)⟩
   have c5 := c3.trans (b4.trans b5)
-  obtain ⟨n6, b6, h | ⟨-, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n6, b6, h | ⟨-, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n6, hq.trans (c5.trans b6), .inr (late (a1.trans (c5.trans b6)) h)⟩
-  obtain ⟨n7, b7, h | ⟨-, -, -, -, _, _, _, -, -, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n7, b7, h | ⟨-, -, -, -, _, _, _, -, -, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n7, hq.trans (c5.trans (b6.trans b7)), .inr (late (a1.trans (c5.trans (b6.trans b7))) h)⟩
   have c7 := c5.trans (b6.trans b7)
-  obtain ⟨n8, b8, h | ⟨-, h⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n8, b8, h | ⟨-, h⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n8, hq.trans (c7.trans b8), .inr (late (a1.trans (c7.trans b8)) h)⟩
-  obtain ⟨n9, b9, h | ⟨pc', stop, -, -⟩⟩ := h.along_trace P.trace rfl
+  obtain ⟨n9, b9, h | ⟨pc', stop, -, -⟩⟩ := h.along_trace P.trace P.base rfl
   · exact ⟨n9, hq.trans (c7.trans (b8.trans b9)), .inr (late (a1.trans (c7.trans (b8.trans b9))) h)⟩
   have c9 := c7.trans (b8.trans b9)
   exact ⟨n9, hq.trans c9, .inl ⟨B, hq.trans c9, pc', q, _, _, _, _, _, _, _, _, _, hq, c9, pc, stop⟩⟩

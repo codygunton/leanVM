@@ -131,7 +131,7 @@ theorem slot_plus (c : Ctx) (o n : Nat) : c.slot o + BitVec.ofNat 64 n = c.slot 
 
 omit [Host] in
 /-- A test the leaf's conditions say false (`condFalse`). -/
-theorem condFalse_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+theorem condFalse_of [Host] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
     {x : SBool} (hx : condFalse cs x = true) : x.eval env = false := by
   simp only [condFalse, hasC, Bool.or_eq_true, decide_eq_true_eq] at hx
   rcases hx with hx | hx
@@ -142,7 +142,7 @@ theorem condFalse_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h 
 
 omit [Host] in
 /-- A test the leaf's conditions say true (`condTrue`). -/
-theorem condTrue_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+theorem condTrue_of [Host] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
     {x : SBool} (hx : condTrue cs x = true) : x.eval env = true := by
   simp only [condTrue, hasC, Bool.or_eq_true, decide_eq_true_eq] at hx
   rcases hx with hx | hx

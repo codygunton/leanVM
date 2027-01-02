@@ -145,7 +145,7 @@ end
 
 /-- **The size test passed**: the size `size · new_cap` does not overflow and is at most
 `2^63 - align`, for an alignment (ghost 8) of at most `2^63`. -/
-theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 9223372036854775808)
+theorem cOk_spec [Host] {env : Env} (h8 : (env.vars 8).toNat ≤ 9223372036854775808)
     (h : cOk.eval env = true) :
     (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63 ∧
       (nbytes.eval env).toNat = (env.vars 9).toNat * (env.vars 2).toNat := by
@@ -183,7 +183,7 @@ theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 922337
 
 /-- **The size test passes** when the size `size · new_cap` and the alignment (ghost 8) fit in
 `2^63` bytes. -/
-theorem cOk_of_le [Kraken.Labels] {env : Env}
+theorem cOk_of_le [Host] {env : Env}
     (h : (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63) :
     cOk.eval env = true := by
   simp only [cOk, lim8, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
@@ -212,7 +212,7 @@ theorem cOk_of_le [Kraken.Labels] {env : Env}
     simp [BitVec.unsigned, hxy, ← Int.natCast_mul, hP]
   simp [h1, h2]
 
-theorem cLe_spec [Kraken.Labels] {env : Env} {b : Bool}
+theorem cLe_spec [Host] {env : Env} {b : Bool}
     (h : cLe.eval env = b) : b = decide ((env.vars 8).toNat ≤ (nbytes.eval env).toNat) := by
   subst h
   simp only [cLe, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
@@ -228,7 +228,7 @@ theorem cLe_spec [Kraken.Labels] {env : Env} {b : Bool}
     have : ¬a = x := fun h => hx (by simp [← h])
     simp [BitVec.ult, this, show ¬ a.toNat < x.toNat by omega]
 
-theorem cZero_spec [Kraken.Labels] {env : Env} {x : Sym} {b : Bool} (h : (cZero x).eval env = b) :
+theorem cZero_spec [Host] {env : Env} {x : Sym} {b : Bool} (h : (cZero x).eval env = b) :
     b = decide (x.eval env = 0#64) := by
   subst h
   simp [cZero, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits]
@@ -284,13 +284,13 @@ layout's alignment, is not `0` (`0` is `CapacityOverflow`, which `handle_error` 
 holds `0` and a new block of `n = size · new_cap` bytes with `n + al ≤ 2^63`, aligned as
 `malloc`'s (`MallocAligned n`), handed out, holding the old block's first bytes, which replaces
 the old block among the live blocks. In both cases the hole is left alone (`HoleKept`). -/
-def FgPostAl [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
+def FgPostAl [Host] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPostRel rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a)
       (InRegions (old size m)) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ (n + al ≤ 2 ^ 63 → q ≠ 0) ∧ HoleKept m m') ∨
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ (n + al ≤ 2 ^ 63 → q ≠ 0 ∧ Host.refuses) ∧ HoleKept m m') ∨
       (word m'.dmem out = 0#64 ∧ n + al ≤ 2 ^ 63 ∧ q ≠ 0 ∧ MallocAligned n q ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
@@ -335,7 +335,7 @@ def FgPreQ [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtStat
 
 /-- `finish_grow`'s postcondition for the alignment `al`: `FgPostAl al`, and a new block (the
 tag `0`) aligned to `al`. -/
-def FgPostQ [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
+def FgPostQ [Host] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
     (m m' : MachineData) : Prop :=
   FgPostAl al rt S size σ m m' ∧
     (word m'.dmem (reg m .rdi) = 0#64 → (word m'.dmem (reg m .rdi + 8#64)).toNat % al = 0)
@@ -360,17 +360,17 @@ theorem FgPreAl.args [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState
 @[expose] def MallocP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m
 
-@[expose] def MallocQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false
+@[expose] def MallocQ [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false
 
 /-- `realloc`'s precondition and postcondition for the old size `n0`, as `ReallocSpec` states them. -/
 @[expose] def ReallocP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧ NoWrap (reg m .rdi) n0 ∧
     (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧ 0 < (reg m .rsi).toNat ∧ CallRule m
 
-@[expose] def ReallocQ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
+@[expose] def ReallocQ [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
   let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-  (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+  (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
     (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
       MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
       σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false
@@ -463,7 +463,7 @@ theorem word_of_bytes {d : DataMem} {a x : BitVec 64}
   simp [Nat.mod_eq_of_lt x.isLt]
 
 /-- A word a leaf wrote. -/
-theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem word_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
     word m.dmem (b + BitVec.ofNat 64 off) = v.eval env := by
@@ -712,7 +712,7 @@ def PostP (rt : Runtime) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : 
     (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63 ∧ HoleKept m0 d ∧
     ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
-    ((g 20 = 0 ∧ σ1.live = σ0.live) ∨ (g 20 ≠ 0 ∧ MallocAligned (nbOf size m0) (g 20) ∧
+    ((g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨ (g 20 ≠ 0 ∧ MallocAligned (nbOf size m0) (g 20) ∧
       Handed S σ0 σ1 (InRegions (old size m0)) m0 d (g 20) (nbOf size m0) ∧
       BytesAt d.dmem (g 20)
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧
@@ -1017,7 +1017,7 @@ theorem post_of_alloc (hpre : FgPreAl rt S size σ0 m0) {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → InRegions (old size m0) a) {d1 d2 : MachineData} {σ1 : RtState}
     (hk1 : Kept m0.dmem d1.dmem) {Gr : BitVec 64 → Prop} (hpost : RtPostRel rt Sr σ0 σ1 G Gr d1 d2) (hdf2 : d2.df = false)
     (hb : nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63) (hh : HoleKept m0 d2) {g : Nat → BitVec 64}
-    (hres : (g 20 = 0 ∧ σ1.live = σ0.live) ∨
+    (hres : (g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 20 ≠ 0 ∧ Handed Sr σ0 σ1 G d1 d2 (g 20) (nbOf size m0) ∧
       MallocAligned (nbOf size m0) (g 20) ∧
       BytesAt d2.dmem (g 20)
@@ -1375,8 +1375,8 @@ theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {regs : List 
     · exact .inr (.inl h)
     · exact .inr (.inr h)
   rcases hw with ⟨hw, h20, hw8⟩ | ⟨hw0, hq, hw8⟩
-  · rcases hcase with ⟨-, hl⟩ | ⟨h0, -⟩
-    · refine .inl ⟨hw, hl, fun _ h => ?_, hh'⟩
+  · rcases hcase with ⟨-, hl, hrf⟩ | ⟨h0, -⟩
+    · refine .inl ⟨hw, hl, fun _ => ⟨fun h => ?_, hrf⟩, hh'⟩
       rw [hw8, show g 8 = reg m0 .r8 from hA.fixed.regs .r8] at h
       have := hpre.2.2.1.1
       rw [h] at this

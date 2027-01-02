@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The bytes that a claim's own code reads and writes. -/
-abbrev Rd0 [Kraken.Labels] (D : Disp) (x : IpArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
+abbrev Rd0 [Host] (D : Disp) (x : IpArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jRd D True (fun _ => x.R) (fun _ _ => False) c m0 γ
 abbrev Wr0 (D : Disp) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jWr D True (fun _ _ => False) c m0 γ

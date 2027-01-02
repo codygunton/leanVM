@@ -48,7 +48,7 @@ theorem iterAt_agree {d d' : DataMem} {it : BitVec 64} {a : NumHdr} {e : PlanEnv
     | some j => exact ⟨hf.1, hf.2.1, w (o := 40) (by decide) hf.2.2.1, w (o := 48) (by decide) hf.2.2.2⟩
 
 section
-variable [Kraken.Labels] {c : NC} {cur cur' : List Region} {st : MachineState}
+variable [Host] {c : NC} {cur cur' : List Region} {st : MachineState}
 
 /-- **The return in a memory that agrees** on the claim's own bytes and its blocks. -/
 theorem Ret.agree (he : c.Entry) (h : Ret c cur st) {d' : DataMem} (hd : ∀ q, c.x.Own q ∨ InWords cur q → d'.get? q = st.data.dmem.get? q) :

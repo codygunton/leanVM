@@ -132,7 +132,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 /-- **A range apart from the writable regions is outer memory.** -/
 theorem out_of_apart (hL : Layout c) {x : Region} (hx : NoWrap x.1 x.2)

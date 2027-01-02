@@ -38,7 +38,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64}
 
 theorem own_live (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own m) {b : BitVec 64 × Nat} (hb : b ∈ own) :
@@ -251,17 +251,17 @@ theorem cons_nodup {b : BitVec 64 × Nat} {σ'' : RtState} {d : DataMem} {l : Li
 /-- **`malloc(n)`**: RAX is null and nothing changed, or a new held block. -/
 theorem malloc_step (hmal : MallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! "malloc")
     (hdi : (reg st.data .rdi).toNat = n) (h0 : 0 < n) (hr : Reaches s0 st)
-    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∨ reg st'.data .rax ≠ 0 ∧ MallocAligned n (reg st'.data .rax) ∧ own' = (reg st'.data .rax, n) :: own) →
+    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ MallocAligned n (reg st'.data .rax) ∧ own' = (reg st'.data .rax, n) :: own) →
       KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own' st'.data → After m0 rw s0 st "malloc" [] own st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine rt_step H (hmal σ') hSr h hpc (fun h1 h2 ↦ ⟨h1, by omega, h2⟩) hr fun m' ⟨⟨σ'', hp, hc, hh⟩, hdf⟩ ↦ ?_
   rw [hdi] at hc
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
-  rcases hc with ⟨hx, hlv⟩ | ⟨hx, hha, hal, hlv⟩
+  rcases hc with ⟨hx, hlv, why⟩ | ⟨hx, hha, hal, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e
-    exact cont st' σ'' own (.inl ⟨hx, rfl⟩) hk (hf ▸ ha)
+    exact cont st' σ'' own (.inl ⟨hx, rfl, why⟩) hk (hf ▸ ha)
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [(reg m' .rax, n)], (reg m' .rax, n) :: own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp [or_comm], fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim,
       fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun b hb q hq ↦ ?_, fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hb ↦ .inl ⟨hb, List.not_mem_nil⟩,
       cons_nodup hp.2.2.1 hlv (fun c hc ↦ h.own.live c hc) (own_nodup h), fun st' e hk ha ↦ ?_⟩
@@ -297,7 +297,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : KeptAt r
 /-- **`realloc`** of the held block `b` to `n` bytes: RAX is null and nothing changed, or a held block in the place of `b`, with its first bytes. -/
 theorem realloc_step (hre : ReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) {b : BitVec 64 × Nat} (hb : b ∈ own)
     (hpc : st.pc = Kraken.label! "realloc") (hdi : reg st.data .rdi = b.1) (hsi : (reg st.data .rsi).toNat = n) (h0 : 0 < n) (hr : Reaches s0 st)
-    (null : ∀ st' σ'', reg st'.data .rax = 0 → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st "realloc" [] own st' → Eventually (step1 Host.exe) R st')
+    (null : ∀ st' σ'', reg st'.data .rax = 0 → Host.refuses → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st "realloc" [] own st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'', reg st'.data .rax ≠ 0 → MallocAligned n (reg st'.data .rax) → BytesAt st'.data.dmem (reg st'.data .rax) (bytesOf st.data.dmem b.1 (min b.2 n)) →
       KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' ((reg st'.data .rax, n) :: own.filter (· ∉ [b])) st'.data → After m0 rw s0 st "realloc" [] (own.filter (· ∉ [b])) st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -311,11 +311,11 @@ theorem realloc_step (hre : ReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : Kept
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
   refine rt_step H (hre σ' b.2) hSr h hpc (fun h1 h2 ↦ ⟨h1, by rw [hdi]; exact hl, by rw [hdi]; exact hm, by rw [hdi]; exact hw, by rw [hdi]; exact hoff, by omega, h2⟩) hr fun m' ⟨⟨σ'', hc, hh⟩, hdf⟩ ↦ ?_
   rw [hdi, hsi] at hc
-  rcases hc with ⟨hx, hp, hlv⟩ | ⟨hx, hp, hha, hal, hby, hlv⟩
+  rcases hc with ⟨hx, hp, hlv, why⟩ | ⟨hx, hp, hha, hal, hby, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e
-    exact null st' σ'' hx hk (hf ▸ ha)
+    exact null st' σ'' hx why hk (hf ▸ ha)
   · have he : ∀ c, c ∈ σ'.live.erase b ↔ c ∈ σ'.live ∧ c ≠ b := fun c ↦ ProverAsm.Transcript.X64Tier.mem_erase_iff_of_apart h.la.2.1 hpos
     refine ⟨σ'', _, _, [b], [(reg m' .rax, n)], (reg m' .rax, n) :: own.filter (· ∉ [b]), [], hp, hh, hdf, fun c ↦ ?_, fun b' hb' ↦ List.mem_singleton.mp hb' ▸ hb, fun q hq ↦ .inl (inb q hq),
       fun q hq _ ↦ inb q hq, inb, fun c hc q hq ↦ ?_, fun c hc ↦ (List.mem_cons.mp hc).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hc ↦ .inl (by simpa using hc),
@@ -335,7 +335,7 @@ theorem realloc_step (hre : ReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : Kept
 theorem memalign_step (hpm : PosixMemalignSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data)
     (hpc : st.pc = Kraken.label! "posix_memalign") {o k : Nat} (hdi : reg st.data .rdi = gf m0 o) (ho : o + 8 ≤ 3072) (hsi : (reg st.data .rsi).toNat = 2 ^ k) (hk : 3 ≤ k)
     (hdx : (reg st.data .rdx).toNat = n) (h0 : 0 < n) (hr : Reaches s0 st)
-    (null : ∀ st' σ'', (reg st'.data .rax).setWidth 32 ≠ 0 → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st "posix_memalign" [] own st' →
+    (null : ∀ st' σ'', (reg st'.data .rax).setWidth 32 ≠ 0 → Host.refuses → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st "posix_memalign" [] own st' →
       Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'' (q : BitVec 64), (reg st'.data .rax).setWidth 32 = 0 → q.toNat % 2 ^ k = 0 → WordAt st'.data.dmem (gf m0 o) 8 q.toNat →
       KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' ((q, n) :: own) st'.data → After m0 rw s0 st "posix_memalign" [(o, o + 8)] own st' → Eventually (step1 Host.exe) R st') :
@@ -373,7 +373,7 @@ theorem memalign_step (hpm : PosixMemalignSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h
     obtain ⟨j, hj, e⟩ : ∃ j < 8, gotAddr l + BitVec.ofNat 64 i = gf m0 o + BitVec.ofNat 64 j := ⟨_, hx, (eq_add_off).symm⟩
     exact H.rt.2.2.2.2.2 l hl i hi (e ▸ hs j hj)
   · rw [hdi, hdx, hsi] at hc
-    rcases hc with ⟨hx, q, hp, hng, hwd, hha, hal, hlv⟩ | ⟨hx, hp, hlv⟩
+    rcases hc with ⟨hx, q, hp, hng, hwd, hha, hal, hlv⟩ | ⟨hx, hp, hlv, why⟩
     · refine ⟨σ'', _, fun _ ↦ False, [], [(q, n)], (q, n) :: own, [(o, o + 8)], hp, hh, hdf, fun b ↦ by rw [hlv]; simp [or_comm], fun _ hb ↦ absurd hb List.not_mem_nil, fun q hq ↦ .inr ?_, fun q hq ho' ↦ ?_,
         fun _ hx ↦ hx.elim, fun b hb q hq ↦ ?_, fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hb ↦ .inl ⟨hb, List.not_mem_nil⟩,
         cons_nodup hp.2.2.1 hlv (fun c hc ↦ h.own.live c hc) (own_nodup h), fun st' e hk ha ↦ ?_⟩
@@ -392,7 +392,7 @@ theorem memalign_step (hpm : PosixMemalignSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h
     · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
         fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
       subst e
-      exact null st' σ'' hx hk (hf ▸ ha)
+      exact null st' σ'' hx why hk (hf ▸ ha)
 
 end
 

@@ -77,7 +77,7 @@ sym_walk kpOpen := run code jumpTargets (partCuts [649]) 620 (lockS 74480)
   | some l => l
   | none => []
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-! Each check of the site's walks is a theorem of its own, so that no definition needs all of them at once. -/
 
@@ -102,7 +102,7 @@ theorem partH_cT (env : Env) (perf eff : Nat) (hp : env.load 2 0 8 = BitVec.ofNa
   simp only [Bool.or_eq_true, decide_eq_true_eq]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partH_ok : leafOk partK partRs kpHead.S2 = true ∧ leafOk partK partRs kpHead.S3 = true ∧ leafOk partK partRs kpHead.S3 = true := by
   heavy_decide
 
@@ -151,29 +151,29 @@ theorem partH_ok : leafOk partK partRs kpHead.S2 = true ∧ leafOk partK partRs 
   o0_S := by heavy_decide
   saved := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partD_okL : leavesOk (lockGood partK partRs .r12 .rbx [.rbp, .r14] 2382 .rdx false) lockBad
     (leavesOf (run code jumpTargets partPool 620 (lockS 74480))) = true := by
   rw [kpLock]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partD_okS : setupOk partR .r12 .rbx (krW [.rbp, .r14] .rdx false) (DispWake.got partW).sysR (DispWake.got partW).head
     (leavesOf (run code jumpTargets partPool 2382 (wake0S .r12))) = true := by
   rw [kpSetup]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partD_okC : callOk .r12 (krW [.rbp, .r14] .rdx false) partK.back (leavesOf (run code jumpTargets partPool 658 (callS 74480))) = true := by
   rw [kpCall]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partD_okJ : j0Ok .r12 [.rbp, .r14] 664 .rdx false (leavesOf (run code jumpTargets partPool 661 (joinS .r12))) = true := by
   rw [kpJ0]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partD_okCl : leavesOk (closeGood .r12 [.rbp, .r14] 680 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets partPool 664 (joinS .r12))) = true := by
   rw [kpClose]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partD_okU : leavesOk (unlockGood partK [.rbp, .r14]) unlockBad
     (leavesOf (run code jumpTargets partPool 680 (unS 74480 40 80 .r12))) = true := by
   rw [kpUn]; heavy_decide
@@ -221,12 +221,12 @@ theorem partD_okU : leavesOk (unlockGood partK [.rbp, .r14]) unlockBad
   okLo := by decide
   okCs := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partI_okI : inlOk partK [(.rbx, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r14, .kept .r14)]
     (leavesOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))) = true := by
   rw [kpInl]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r14, .kept .r14)]
     (leavesOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))) = true := by
   rw [kpClr]; heavy_decide
@@ -256,7 +256,7 @@ theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12), (.rbp, .kept .
 theorem partOpen : run code jumpTargets (partCuts [649]) partH.pool (lockS 74480) = some (leavesOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) :=
   kpOpen.trans (by rw [kpOpen]; rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partOpen_ok : leavesOk (fun lf ↦ lockCore partK partRs .r12 649 lf && (openRest lf && [Reg64.rbp, .r14].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
     (leavesOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) = true := by
   rw [kpOpen]; heavy_decide
@@ -271,7 +271,7 @@ theorem partOpen_ok : leavesOk (fun lf ↦ lockCore partK partRs .r12 649 lf && 
   len := 20
   over := 19
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partC_ok : partC.Ok code where
   own := ⟨rfl, rfl⟩
   check := by decide +kernel

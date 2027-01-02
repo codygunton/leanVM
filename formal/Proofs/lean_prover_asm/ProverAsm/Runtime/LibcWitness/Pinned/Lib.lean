@@ -28,7 +28,7 @@ variable [Host] {k kc ks ko B : Nat}
 /-- **What a claim's run needs of the host**, from the placed library and the pinned `Once::call`. -/
 theorem lib_pinned {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
-    (ho : NativeRustcX64.Placed OnceCall.code ko) :
+    (ho : NativeRustcX64.Placed OnceCall.code ko) (hR : Host.refuses := by trivial) :
     LibOk (wrt B) (BitVec.ofNat 64 tlsBase) (OnceWalk.Opened ko (wrt B)) := by
   have C : ∀ S, CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := fun S ↦ cContracts hp hno hc hs
   exact {
@@ -40,7 +40,7 @@ theorem lib_pinned {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : 
     calloc := fun S ↦ (C S).calloc
     tls := fun S ↦ (C S).tls
     plt := (C 0).plt
-    cxa := fun S ↦ cxaReturns hp hno
+    cxa := fun S ↦ (C S).cxaReturns
     memalign := fun S ↦ (C S).memalign
     malloc := fun S ↦ (C S).malloc
     free := fun S ↦ (C S).free
@@ -64,7 +64,7 @@ theorem drain_pinned {lt lo lp : Option String}
     (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
-    (ho : NativeRustcX64.Placed OnceCall.code ko) {S : Nat} {cell : BitVec 64} {off : Nat} :
+    (ho : NativeRustcX64.Placed OnceCall.code ko) (hR : Host.refuses := by trivial) {S : Nat} {cell : BitVec 64} {off : Nat} :
     DrainSpec (wrt B) S cell off :=
   drain_spec hp hno (lib_pinned hp hno hc hs ho)
 

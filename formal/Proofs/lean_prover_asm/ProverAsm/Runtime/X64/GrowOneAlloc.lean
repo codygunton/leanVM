@@ -33,7 +33,7 @@ set_option Elab.async false
 
 /-- **`grow_one`'s entry**, for elements of `size` bytes: the 16 bytes at RDI are `W`'s, off the stack, and hold the capacity and the pointer `h`; its block
 is `cs`, off the function's own bytes. -/
-structure GrowIn [Kraken.Labels] (size S : Nat) (h : VecHdr) (R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) :
+structure GrowIn [Host] (size S : Nat) (h : VecHdr) (R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) :
     Prop where
   df : CallRule m
   stack : StackOk m S
@@ -53,10 +53,10 @@ def GrowOut (size align : Nat) (h : VecHdr) (m : MachineData) (cs' : List (BitVe
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, the error's first word (ghost 22) not `0` for a size
 in bounds, or `0` and the pointer (ghost 22) the new block. -/
-def PostA [Kraken.Labels] (size al S : Nat) (R W : BitVec 64 → Prop) (h : VecHdr) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
+def PostA [Host] (size al S : Nat) (R W : BitVec 64 → Prop) (h : VecHdr) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    ((g 21 = 1#64 ∧ (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → g 22 ≠ 0)) ∨ (g 21 = 0#64 ∧ size * (g 20).toNat < 2 ^ 63 ∧ (g 22).toNat % 8 = 0 ∧
+    ((g 21 = 1#64 ∧ (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses)) ∨ (g 21 = 0#64 ∧ size * (g 20).toNat < 2 ^ 63 ∧ (g 22).toNat % 8 = 0 ∧
       BlocksMapped d.dmem [(g 22, size * (g 20).toNat)] ∧ (∀ q, InWords [(g 22, size * (g 20).toNat)] q → ¬ AllocRd S R W m0 [] q) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧ cs' = [(g 22, size * (g 20).toNat)]))
 
@@ -219,7 +219,7 @@ theorem call_go {al j : Nat} {PF : (BitVec 64 → Prop) → (BitVec 64 → Prop)
 theorem post_go {al : Nat} (hp : NativeRustcX64.Placed code k) (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (I : GrowIn size S h R W cs m0) (hS : 48 ≤ S) (hdvd : align ∣ 8)
     (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
-      (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st)
+      (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → reg st.data .rdi ≠ 0 ∧ Host.refuses) → stop st)
     {g : Nat → BitVec 64} {st : MachineState} {cs' : List (BitVec 64 × Nat)}
     (hA : At2 k m0 48 (AllocOut S R W m0 (LowStack S 48 m0)) NoH (post n) (PostA size al S R W h m0 cs') g st (allocRel S R W m0)) :
     AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop (fun cs' st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -272,7 +272,7 @@ theorem grow_one_alloc_gen {sym : Label} {al j : Nat} (h : VecHdr)
     (hbr : ∀ R W cs m, FgBase size Sf R W cs m → 8 ≤ nbOf size m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → PF R W cs m)
     (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
-      (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st)
+      (size * max (2 * h.cap.toNat) 4 + al ≤ 2 ^ 63 → reg st.data .rdi ≠ 0 ∧ Host.refuses) → stop st)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hal : 0 < al) :
     AllocFn rt S tb stop j (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h) := by
   intro R W cs m0 I
@@ -293,7 +293,7 @@ theorem grow_one_alloc_fit {sym : Label} (h : VecHdr) (hp : NativeRustcX64.Place
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : AllocFn rt Sf tb stop 1 (Kraken.label! fgL) (FgIn size Sf) fun m ↦ FgOut size (reg m .r8).toNat m)
     (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" →
-      (size * max (2 * h.cap.toNat) 4 + align ≤ 2 ^ 63 → reg st.data .rdi ≠ 0) → stop st)
+      (size * max (2 * h.cap.toNat) 4 + align ≤ 2 ^ 63 → reg st.data .rdi ≠ 0 ∧ Host.refuses) → stop st)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64) (hdvd : align ∣ 8) (h0 : 0 < align) :
     AllocFn rt S tb stop 1 (Kraken.label! sym) (GrowIn size S h) (GrowOut size align h) := by
   have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd

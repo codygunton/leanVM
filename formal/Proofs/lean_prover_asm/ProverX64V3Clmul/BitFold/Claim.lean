@@ -28,7 +28,7 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 /-- The state that stands for the runtime's: it owns what the claim, holding the blocks `bs`, does not, but for the function's blocks `bl`. -/
-def cst [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs bl : List (BitVec 64 × Nat)) : RtState where
+def cst [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs bl : List (BitVec 64 × Nat)) : RtState where
   own q := ¬ AllocRd S R W m bs q ∧ ¬ InWords bl q
   live := bl
   tls _ := 0
@@ -36,7 +36,7 @@ def cst [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (
   arg _ := 0
 
 /-- **A claim at the call of `BitFold::new`** on the weights `ws`, in the state `m`, with `S'` bytes of stack for `malloc` and its kind. -/
-structure CallIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
+structure CallIn [Host] (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
     (m : MachineData) : Prop where
   budget : rt.budget ≤ S'
   stack : StackOk m (newStack S')
@@ -58,7 +58,7 @@ structure CallIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (R W : BitVec 64 �
 
 /-- **What the claim knows at the return** `st` of such a call: the `BitFold` with its new blocks `T` and `N`, and its own bytes as they were but on
 the function's stack and in the result. -/
-structure CallOut [Kraken.Labels] (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
+structure CallOut [Host] (S S' : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (ws : List E)
     (m : MachineData) (st : MachineState) (T N : BitVec 64) : Prop where
   pc : st.pc = retOf m
   rsp : rspOf st.data = rspOf m + 8#64
@@ -77,7 +77,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs bs' : List (BitVec 64 × Nat)} {q : BitVec 64}
+variable [Host] {S : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs bs' : List (BitVec 64 × Nat)} {q : BitVec 64}
 
 theorem _root_.ProverAsm.Runtime.AllocRd.more (hs : ∀ b ∈ bs, b ∈ bs') (h : AllocRd S R W m0 bs q) : AllocRd S R W m0 bs' q := by
   rcases h with h | h | h | h | ⟨b, hb, hq⟩
@@ -87,7 +87,7 @@ theorem _root_.ProverAsm.Runtime.AllocRd.more (hs : ∀ b ∈ bs, b ∈ bs') (h 
   · exact .inr (.inr (.inr (.inl h)))
   · exact .inr (.inr (.inr (.inr ⟨b, hs b hb, hq⟩)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem _root_.ProverAsm.Runtime.AllocWr.more (hs : ∀ b ∈ bs, b ∈ bs') (h : AllocWr S W m0 bs q) : AllocWr S W m0 bs' q := by
   rcases h with h | h | ⟨b, hb, hq⟩
   · exact .inl h
@@ -152,11 +152,11 @@ theorem CallIn.heap (h : CallIn rt S S' R W m0 bs ws m) {bl : List (BitVec 64 ×
 /-- **`malloc`'s return**, as the runs of `BitFold::new` read it. -/
 theorem CallIn.ret (h : CallIn rt S S' R W m0 bs ws m) {bl bs' : List (BitVec 64 × Nat)} {n : Nat} {st st' : MachineState}
     (hM : MalAt (cl t rt S S' R W m0 bs ws m) (cst S R W m0 bs bl) bl n st) (hc : CallBack S S' R W m0 (bl ++ bs) (fun _ ↦ False) st st')
-    (hr : reg st'.data .rax = 0 ∧ bs' = bl ++ bs ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
+    (hr : reg st'.data .rax = 0 ∧ bs' = bl ++ bs ∧ Host.refuses ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
       MallocAligned (reg st.data .rdi).toNat (reg st'.data .rax) ∧ bs' = (reg st'.data .rax, (reg st.data .rdi).toNat) :: (bl ++ bs)) (hpos : ∀ b ∈ bl, 0 < b.2)
     (ht0 : reg st'.data .rax = 0 → t (cst S R W m0 bs bl) bl)
     (ht1 : reg st'.data .rax ≠ 0 → t (cst S R W m0 bs ((reg st'.data .rax, n) :: bl)) ((reg st'.data .rax, n) :: bl)) :
-    ∃ bl', bs' = bl' ++ bs ∧ (reg st'.data .rax = 0 ∧ bl' = bl ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) n ∧ bl' = (reg st'.data .rax, n) :: bl) ∧
+    ∃ bl', bs' = bl' ++ bs ∧ (reg st'.data .rax = 0 ∧ bl' = bl ∧ Host.refuses ∨ NewBlock S R W m0 (bl ++ bs) st'.data.dmem (reg st'.data .rax) n ∧ bl' = (reg st'.data .rax, n) :: bl) ∧
       MalRet (cl t rt S S' R W m0 bs ws m) (cst S R W m0 bs bl) bl n st st' := by
   have hrd : ∀ q, AllocRd S R W m0 (bl ++ bs) q ↔ ¬ (cst S R W m0 bs bl).own q := fun q ↦ by
     constructor
@@ -181,8 +181,8 @@ theorem CallIn.ret (h : CallIn rt S S' R W m0 bs ws m) {bl bs' : List (BitVec 64
   have hold : ∀ b ∈ bl, Mapped st'.data.dmem b.1 b.2 := fun b hb i hi ↦ hc.mapped _
     (.inr (.inr (.inr (.inr ⟨b, List.mem_append_left _ hb, inRange_of_lt _ hi⟩)))) ((hM.rt.handed b hb).1 i hi)
   rw [hM.rdi] at hr
-  rcases hr with ⟨h0, hbs⟩ | ⟨hB, -, hbs⟩
-  · refine ⟨bl, hbs, .inl ⟨h0, rfl⟩, hc.pc, hc.rsp, hc.df, eff, cst S R W m0 bs bl, .inl ⟨h0, ?_⟩⟩
+  rcases hr with ⟨h0, hbs, hrf⟩ | ⟨hB, -, hbs⟩
+  · refine ⟨bl, hbs, .inl ⟨h0, rfl, hrf⟩, hc.pc, hc.rsp, hc.df, eff, cst S R W m0 bs bl, .inl ⟨h0, ?_, hrf⟩⟩
     exact ⟨False.elim, hM.rt.own, ⟨rfl, rfl⟩, hM.rt.live, fun b hb ↦ ⟨hold b hb, (hM.rt.handed b hb).2⟩, hM.rt.apart, ht0 h0⟩
   · refine ⟨(reg st'.data .rax, n) :: bl, hbs, .inr ⟨hB, rfl⟩, hc.pc, hc.rsp, hc.df, eff, cst S R W m0 bs ((reg st'.data .rax, n) :: bl), .inr ⟨hB.ne, ?_⟩⟩
     have off' : ∀ i < n, ¬ AllocRd S R W m0 (bl ++ bs) (reg st'.data .rax + BitVec.ofNat 64 i) := fun i hi ↦ hB.off _ (inRange_of_lt _ hi)
@@ -264,7 +264,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
     · exact ⟨_, List.mem_singleton_self _, hq⟩
   have hA2' := ProverAsm.Commit.X64.Keep.At2.weaken hA2 (P' := Pa1 (fun q ↦ T ≠ 0 ∧ InRange T (tableBytes * (ws.length / 8)) q) (cl t1 rt S S' R W m0 bs ws m)) fun hP ↦ by
     obtain ⟨σ, hσ⟩ := hP.rt
-    refine ⟨hP.rows, hP.g22, ⟨σ, hσ.imp (And.imp_right fun hn ↦ rtNow_tie hn fun hs ↦ ⟨hs, fun h ↦ absurd rfl h⟩)
+    refine ⟨hP.rows, hP.g22, ⟨σ, hσ.imp (And.imp_right (And.imp_left fun hn ↦ rtNow_tie hn fun hs ↦ ⟨hs, fun h ↦ absurd rfl h⟩))
       fun ⟨h0, hn⟩ ↦ ⟨h0, rtNow_tie hn fun hs ↦ ⟨hs, fun _ ↦ ?_⟩⟩⟩, hP.df, hP.inB⟩
     have hpos : 0 < tableBytes * (ws.length / 8) := hM.pos
     have hin := hP.inB h0
@@ -310,7 +310,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
     · exact ⟨_, List.mem_cons_self, hq⟩
   have hA5' := ProverAsm.Commit.X64.Keep.At2.weaken hA5 (P' := Pa2 (fun q ↦ N ≠ 0 ∧ InRange N (entryBytes * (24 * (ws.length / 8))) q) (cl t2 rt S S' R W m0 bs ws m)) fun hP ↦ by
     obtain ⟨σ, hσ⟩ := hP.rt
-    refine ⟨hP.rows, hP.g22, hP.df, hP.t0, ⟨σ, hσ.imp (And.imp_right fun hn ↦ rtNow_tie hn fun _ h ↦ absurd h (by simp))
+    refine ⟨hP.rows, hP.g22, hP.df, hP.t0, ⟨σ, hσ.imp (And.imp_right (And.imp_left fun hn ↦ rtNow_tie hn fun _ h ↦ absurd h (by simp)))
       fun ⟨h0, hn⟩ ↦ ⟨h0, rtNow_tie hn fun hs _ ↦ ?_⟩⟩, hP.tabs, hP.inB⟩
     have hpos : 0 < entryBytes * (24 * (ws.length / 8)) := hM4.pos
     have hin := hP.inB h0

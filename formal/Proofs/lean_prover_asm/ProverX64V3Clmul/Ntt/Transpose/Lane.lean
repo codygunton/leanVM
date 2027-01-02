@@ -29,7 +29,7 @@ set_option Elab.async false
 /-- **A tile's facts** from `.L…_13` to its end: the regions' and values' ghosts, the tile `t` (ghost
 `30`) in `[lo, hi)`, the tiles before it done, the bytes the closure only reads as at the entry, the
 direction flag clear. -/
-def TS [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def TS [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HG x g ∧ VG x g ∧ (reg x.m0 .rsi).toNat ≤ (g 30).toNat ∧ (g 30).toNat < (reg x.m0 .rdx).toNat ∧
     Done x (g 30).toNat d.dmem ∧ MemOk x d.dmem ∧ d.df = false
 
@@ -44,7 +44,7 @@ def σ192 : List (Nat × Sym) :=
     (37, .load 10 0 8), (36, .load 9 0 8), (54, .load 8 16 8)]
 
 /-- **At the lane loop's head** (`c192`). -/
-def PL [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PL [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   TS x g d ∧ g 36 = BitVec.ofNat 64 x.c.tileRows ∧ g 37 = BitVec.ofNat 64 x.c.rowWords ∧
     (g 47).toNat < x.c.rowWords ∧ g 55 = g 54 + BitVec.ofNat 64 (8 * (g 47).toNat) ∧ g 48 = g 55 ∧
     g 52 = g 55 + BitVec.ofNat 64 (8 * x.c.rowWords) ∧
@@ -125,7 +125,7 @@ theorem wordAt_m1 {d : DataMem} {c : BitVec 64}
   simp only [List.getElem_map, List.getElem_range]
   interval_cases i <;> rfl
 
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **`.L…_13`'s regions are none of the runtime's memory at the entry** (`RtMem`): a byte of the
 first fourteen regions of a cut whose regions those are was data memory, not the runtime's and in

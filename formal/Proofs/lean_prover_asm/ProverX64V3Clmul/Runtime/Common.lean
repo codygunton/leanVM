@@ -197,7 +197,7 @@ theorem RtPre.of_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m
 /-- **The runtime's precondition after a push and writes `W`**: RSP `j` bytes lower, the mapped bytes
 kept, and memory changed only in the `j` bytes below the old RSP, the old scratch stack's top, and in `W`,
 none of the runtime's and apart from its GOT slots. -/
-theorem RtPre.of_pushW_rt [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_pushW_rt [Host] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     {W : BitVec 64 → Prop} (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (fun q ↦ InRange (rspOf m - BitVec.ofNat 64 j) j q ∨ W q))
@@ -242,7 +242,7 @@ theorem RtPre.of_pushW_rt [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtSta
       rw [BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm j S]] at this
 
 /-- `RtPre.of_pushW_rt` where all data memory is kept. -/
-theorem RtPre.of_pushW [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_pushW [Host] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     {W : BitVec 64 → Prop} (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (fun q ↦ InRange (rspOf m - BitVec.ofNat 64 j) j q ∨ W q))
@@ -253,7 +253,7 @@ theorem RtPre.of_pushW [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState}
 
 /-- **The runtime's precondition after a push**: RSP `j` bytes lower, the mapped bytes kept, and
 memory changed only in the `j` bytes below the old RSP, the old scratch stack's top. -/
-theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_push [Host] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
@@ -262,7 +262,7 @@ theorem RtPre.of_push [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} 
     fun _ _ _ _ h ↦ h
 
 /-- `RtPre.of_push` in a function that states what it keeps with `rtRel`. -/
-theorem RtPre.of_push_rt [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_push_rt [Host] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
     (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
@@ -294,7 +294,7 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
 /-- **A job's run keeps the runtime's state**: from the runtime's state `σ` and the workers'
 scratches `lines` in place, a run that keeps mapped memory mapped and writes only bytes `W` off
 them (`OffRt`) leaves both as they were (`RtStep` to `σ` and `lines`). -/
-theorem rtStep_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat → BitVec 64}
+theorem rtStep_of_offRt [Host] {rt : Runtime} {T off : Nat} {tbs : Nat → BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} {W : BitVec 64 → Prop}
     (hrt : RtAt rt σ m.dmem) (htls : TlsScratch σ T tbs off lines m.dmem)
     (hk : Kept m.dmem m'.dmem) (hW : SameOutside m.dmem m'.dmem W)

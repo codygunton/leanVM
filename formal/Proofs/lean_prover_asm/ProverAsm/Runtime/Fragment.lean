@@ -95,7 +95,7 @@ theorem not_scratchRet_of_offStack {m : MachineData} {S : Nat} {a q : BitVec 64}
   exact not_apart ho.1 hnw hq hs ho.2
 
 section
-variable [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {Sf size : Nat}
+variable [Host] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {Sf size : Nat}
   {rs ix : List (BitVec 64 × Nat)} {m : MachineData}
 
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.noWrap
@@ -111,7 +111,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.gotApart
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m ix) : GotApart (fragBase m) (size + 8) :=
   h.2.2.2.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Regions off the stack hold no byte of it** (`OffStack`, stated by byte), with the stack in place. -/
 theorem not_scratchRet_of_offStacks {m : MachineData} {S : Nat} {rs : List (BitVec 64 × Nat)} (hst : StackOk m S)
     (h : ∀ r ∈ rs, OffStack m S r.1 r.2) : ∀ p, InRegions rs p → ¬ scratchRet m S p :=
@@ -228,7 +228,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.not_own
       cases this
     · exact hX a h1 ha
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A callee's stack** entered at the frame's base with `Sr + 8 ≤ S` bytes is the stack below the frame,
 and below the frame's bytes. -/
 theorem callee_scratch {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S) {d : MachineData}
@@ -261,7 +261,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.call_apart
     omega
   · exact hX a (hG a hg) ha
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A callee's own stack** (its `Sr` bytes and return address), entered at the frame's base with
 `Sr + 8 ≤ S`, is the start's. -/
 theorem callee_scratchRet {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S) {d : MachineData}
@@ -347,7 +347,7 @@ theorem callee_rtPre_of {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : R
     RtPre rt Sr σ d :=
   callee_rtPre_on hrt0 hSr hd hk hinv hla hgot fun a hs h => hown a h (callee_scratchRet hrt0.1 hSr hd hs)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Off the start's stack is off a callee's**: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.OffStack.callee {S Sr : Nat} (hstk : StackOk m S)
     (hSr : Sr + 8 ≤ S) {d : MachineData} (hd : rspOf d = fragBase m) {a : BitVec 64} {n : Nat}

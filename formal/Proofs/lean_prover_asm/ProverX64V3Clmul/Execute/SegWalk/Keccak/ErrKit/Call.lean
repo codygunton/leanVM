@@ -46,7 +46,7 @@ def climErrAt (eo : Nat) : List (Nat × Nat × Nat) := [(0, eo + 8, eo + 112)]
 
 /-- **An error exit's body**, the machine `z.s` unchanged, the error at `eo(%rsp)`
 (`FrameAddress.ErrBody`'s with `ErrStoredAt`). -/
-def ErrBodyAt [Kraken.Labels] (z : HCtx) (eo tag : Nat) (m : MachineData) : Prop :=
+def ErrBodyAt [Host] (z : HCtx) (eo tag : Nat) (m : MachineData) : Prop :=
   ∃ σ' eb, ProverX64V3Clmul.KeccakGkr.Frame z.rt z.σ σ'
       (fun p ↦ SegW z.sa z.h z.s.seg z.pg z.n p ∨ TableMem z.tb p ∨ z.W p)
       (InRegions z.h.blocks) z.m0 m ∧
@@ -63,7 +63,7 @@ def Keep (z : HCtx) (d : MachineData) : Prop :=
 
 /-- **The facts after `ExecError::new`**, the error at `eo(%rsp)`: the ghosts' facts `Q`, the
 direction flag, the error's capacity (ghost 40) below `2 ^ 63`, the exit's body, memory kept. -/
-def PQ [Kraken.Labels] (z : HCtx) (eo : Nat) (Q : (Nat → BitVec 64) → Prop) (t : Nat)
+def PQ [Host] (z : HCtx) (eo : Nat) (Q : (Nat → BitVec 64) → Prop) (t : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Q g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBodyAt z eo t d ∧ Keep z d
 

@@ -30,7 +30,7 @@ set_option maxRecDepth 100000
 public section
 
 /-- The frame's state. -/
-@[expose] def mL : MachineData := { regs := { rsp := UInt64.ofBitVec rspL }, dmem := dm }
+@[expose] def mL : MachineData := { regs := { rsp := UInt64.ofBitVec rspL }, dmem := dm, fsBase := 0 }
 
 /-- A word of the frame's group. -/
 theorem uL (i : Nat) (hi : i < groups[22].length) {a : BitVec 64} {n : Nat} (ha : groups[22][i].1 = a)
@@ -164,7 +164,7 @@ theorem stackOkL : StackOk mL (Srow + 8) :=
 
 set_option maxHeartbeats 2000000 in
 /-- **All that `SelectedRowsAtL0` asks of the state holds in one state.** -/
-theorem l0_handoff : L0RowsHandoff rt Srow σ0 1 0x4000 0x5000 0x6000 scW 16 1 ⟨aEv, aTb, aNodes⟩ stackW [] [0] 8 aGrp mL := by
+theorem l0_handoff [H : Host] (hl : @instLabelsOfHost H = labelsW) : L0RowsHandoff rt Srow σ0 1 0x4000 0x5000 0x6000 scW 16 1 ⟨aEv, aTb, aNodes⟩ stackW [] [0] 8 aGrp mL := by
   have hbuf : CodewordBuf dm aPk = some (aCw, 131072) := by
     unfold CodewordBuf
     rw [wordL 7 (by decide) (a := aPk) rfl rfl (by decide), wordL 14 (by decide) (a := off aPk 56) (by decide) rfl (by decide),
@@ -174,7 +174,7 @@ theorem l0_handoff : L0RowsHandoff rt Srow σ0 1 0x4000 0x5000 0x6000 scW 16 1 �
     ((wordL 7 (by decide) rfl rfl (by decide)).symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2) (by decide)
   have htab : TablesAt mL (Srow + 8) runLayersTables := tablesAt_of mL rfl (by decide) _ (by decide +kernel)
   unfold L0RowsHandoff
-  rw [stackW_len, l0Positions_zero]
+  rw [hl, stackW_len, l0Positions_zero]
   dsimp only
   rw [show frameAt mL 1504 = aPk from rfl, show mL.dmem = dm from rfl, hbuf]
   refine ⟨rfl, by decide, rtPre_at mL rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkL, noWrap_of (by decide),

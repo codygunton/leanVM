@@ -5,8 +5,8 @@
     "Runtime.StderrWriteStr", "Runtime.StderrWriteAll", "Runtime.LockContended", "Runtime.FmtRefString", "Runtime.FmtLowerHex",
     "Runtime.ThreadInitDrop", "Runtime.ThreadInnerDropSlow", "Runtime.LazyKeyLazyInit",
     "Runtime.DropBoxFnOnceSlice", "Runtime.VecVecU8GrowOne", "Runtime.SpanDrop", "Runtime.EnteredSpanDrop",
-    "Runtime.ThreadCellInitClosure", "Verifier.KeccakOutputWordWindows", "Verifier.KeccakInputWordWindows",
-    "Runtime.ThreadStart"
+    "Runtime.ThreadCellInitClosure", "Runtime.AbortInternal", "Verifier.KeccakOutputWordWindows",
+    "Verifier.KeccakInputWordWindows", "Runtime.ThreadStart"
   ],
   "aside": ["Runtime.ThreadStart"],
   "lists": [

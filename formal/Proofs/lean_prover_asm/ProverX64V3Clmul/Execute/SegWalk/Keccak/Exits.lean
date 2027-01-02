@@ -139,7 +139,7 @@ theorem wk10562_S0 :
 /-! ## The words copied from registers -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData} {S : SState}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData} {S : SState}
 
 /-- **A result's word from a register**: a leaf writing the result's bytes `d` to `d + 8` from `w`,
 `w` the word at `a`. -/

@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Pool.GPowers (mulAsm mulAsm_eq mulHi mulHi_tailHigh_lt)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `k` from EDX. -/
 theorem trunc_eval {k : Nat} (hk : k < 2 ^ 32)

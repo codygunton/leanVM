@@ -24,7 +24,7 @@ theorem eqConsts_sub : ∀ t ∈ eqConsts, t ∈ tableRodata := fun t ht ↦ by
   simp only [eqConsts, tableRodata, tableConsts, List.mem_cons, List.mem_append] at ht ⊢
   tauto
 
-variable [Kraken.Labels] {c : TCall}
+variable [Host] {c : TCall}
 
 theorem eqRo_sub : ∀ r ∈ eqRo, r ∈ consts := fun r hr ↦ by
   rcases List.mem_append.mp hr with hr | hr

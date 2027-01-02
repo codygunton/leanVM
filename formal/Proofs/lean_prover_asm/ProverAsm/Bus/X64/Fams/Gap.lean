@@ -103,7 +103,7 @@ theorem row_bounds (hpre : FamsPre rt S pairs rows identity values r identityPai
 
 omit [Host] in
 /-- `4 (x - 2 first)`, as the code computes it at `sg`. -/
-theorem q4_toNat [Kraken.Labels] {env : Env} (h3 : (env.vars 3).toNat = index) (hi : 32 * index < 2 ^ 62)
+theorem q4_toNat [Host] {env : Env} (h3 : (env.vars 3).toNat = index) (hi : 32 * index < 2 ^ 62)
     {x : Sym} (h1 : 32 * index ≤ (x.eval env).toNat) (h2 : (x.eval env).toNat ≤ 32 * index + 32) :
     ((q4 x).eval env).toNat = 4 * ((x.eval env).toNat - 32 * index) := by
   have hr : row0.eval env = BitVec.ofNat 64 (32 * index) := by
@@ -167,7 +167,7 @@ theorem size_load (hpre : FamsPre rt S pairs rows identity values r identityPair
 omit [Host] in
 /-- The row's right half's address, as the code computes it: the identity row when the rows hold no
 `8 row + 8`. -/
-theorem rightS_eval [Kraken.Labels] {env : Env} {row : Nat} {o8 o192 n : Sym} (hsz : values.size < 2 ^ 60)
+theorem rightS_eval [Host] {env : Env} {row : Nat} {o8 o192 n : Sym} (hsz : values.size < 2 ^ 60)
     (h8 : (o8.eval env).toNat = 8 * row) (hr : 8 * row + 4 ≤ values.size)
     (h192 : o192.eval env = BitVec.ofNat 64 (192 * row + 96)) (hn : n.eval env = BitVec.ofNat 64 values.size)
     (hp : env.load 12 8 8 = valsP m0) : (rightS o8 o192 n).eval env = rightA values m0 row := by

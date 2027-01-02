@@ -130,7 +130,7 @@ theorem C2_ok : C2.Ok C2Fx where
   hcs := .inr rfl
   wm := wC2m
   lm :=
-    List.forall_mem_cons.2 ⟨.stop (by decide +kernel),
+    List.forall_mem_cons.2 ⟨.stop (by decide +kernel) (.head _),
     List.forall_mem_cons.2 ⟨.t (.tail _ (.head _)) (.of C2.σmt (by decide +kernel) fun _ ↦ rfl),
     List.forall_mem_cons.2 ⟨.v (.tail _ (.tail _ (.tail _ (.head _)))) (.head _)
       (.of C2.σmv (by decide +kernel) fun _ ↦ ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, rfl⟩),

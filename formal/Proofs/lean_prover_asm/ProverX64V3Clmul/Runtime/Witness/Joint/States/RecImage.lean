@@ -28,7 +28,7 @@ theorem grind_mem : ∀ v ∈ grindVtables, (v.1, vtableCall, v.2) ∈ proveImag
 theorem nonce_labels : (firstNonceTables.map (·.1)).Nodup := by decide +kernel
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat} {x : In}
+variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat} {x : In}
 
 /-- An object of the image has a byte, above address 8. -/
 theorem obj_at (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) {n : Nat} (hn : 0 < n) : 0 < ((addrOf l, n) : BitVec 64 × Nat).2 ∧ 8 ≤ ((addrOf l, n) : BitVec 64 × Nat).1.toNat := by

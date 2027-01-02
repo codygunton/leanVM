@@ -202,7 +202,7 @@ theorem toBitVec_rot (u : UInt64) {n : Nat} (hn : n < 64) :
     · simp [Nat.mod_eq_of_lt hn]
       omega
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- A normal form's value. -/
 def NF.eval : NF → BitVec 64
@@ -239,7 +239,7 @@ theorem eval_ofList_flat (a : NF) : (ofList (flat a)).eval env = a.eval env := b
   | xor a r _ ih => simp only [flat, ofList, NF.eval, ih]
   | _ => simp [flat, ofList, NF.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem insertNF_perm (x : NF) : ∀ l, (insertNF x l).Perm (x :: l)
   | [] => List.Perm.refl _
   | y :: l => by
@@ -248,7 +248,7 @@ theorem insertNF_perm (x : NF) : ∀ l, (insertNF x l).Perm (x :: l)
     · exact List.Perm.refl _
     · exact ((insertNF_perm x l).cons y).trans (List.Perm.swap x y l)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sortNF_perm : ∀ l, (sortNF l).Perm l
   | [] => List.Perm.refl _
   | x :: l => (insertNF_perm x _).trans ((sortNF_perm l).cons x)
@@ -349,22 +349,22 @@ def nfOps (rc : NF) : LaneOps NF where
   rotl := mkRol
   chi a b c := mkXor a (.and (.not b) c)
 
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem nfOps_xor (r : NF) : (nfOps r).xor = mkXor := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem nfOps_rotl (r : NF) : (nfOps r).rotl = mkRol := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem nfOps_chi (r : NF) : (nfOps r).chi = fun a b c => mkXor a (.and (.not b) c) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem nfOps_splat (r : NF) (u : UInt64) : (nfOps r).splat u = r := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem u64Ops_xor : u64Ops.xor = (· ^^^ ·) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem u64Ops_rotl : u64Ops.rotl = Keccak.rot := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem u64Ops_chi : u64Ops.chi = fun a b c => a ^^^ (~~~b &&& c) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 @[simp] theorem u64Ops_splat (u : UInt64) : u64Ops.splat u = u := rfl
 
 /-- A normal form has the value of a word. -/

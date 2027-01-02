@@ -58,9 +58,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the window: its word, its lane, its byte. -/
 theorem win_index {w q : BitVec 64} {held n : Nat} (hn : 0 < n) (hq : InRange w (8 * (held * n)) q) :
     ∃ i l j, i < held ∧ l < n ∧ j < 8 ∧ q = w + BitVec.ofNat 64 (8 * (i * n + l) + j) := by

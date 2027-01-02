@@ -63,28 +63,30 @@ theorem theorems_hold : SphincsAsm.Statement.X64.Theorems where
   verifyCorrect := NativeRustcX64.SphincsVerifier.verify_correct
   verifyConfined := NativeRustcX64.SphincsVerifier.verify_confined
   wrapperBoolConfined := NativeRustcX64.Wrapper.verify_bool_confined
-  wrapperBoolCorrect := fun {_ _ _ _ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+  wrapperBoolCorrect := fun {h _ _ _ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
-    have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+    have ⟨_, hev⟩ := @NativeRustcX64.Wrapper.verify_bool_confined h.alone _ _ _ _ _ _ _ _ _ _ hBool.alone hVerify.alone hMemcpy.alone
+      hMemset.alone hKeccakF.alone hUpdate.alone hFinalize.alone hHash.alone hWots.alone hTree.alone
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame, ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
   wrapperCheckedInvalid := NativeRustcX64.Wrapper.verify_checked_invalid
-  wrapperCheckedInvalidCorrect := fun {_ _} hChk initState retAddr errCode hsp8 hRetAddr hErr => by
-    have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_checked_invalid hChk initState retAddr errCode hsp8 hRetAddr hErr
+  wrapperCheckedInvalidCorrect := fun {h _} hChk initState retAddr errCode hsp8 hRetAddr hErr => by
+    have ⟨_, hev⟩ := @NativeRustcX64.Wrapper.verify_checked_invalid h.alone _ hChk.alone initState retAddr errCode hsp8 hRetAddr hErr
     refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hdmem, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     have hd1 : d₁' = NativeRustc.restrictMemory initState.dmem [(NativeRustcX64.rspOf initState, NativeRustcX64.SphincsVerifier.retAddrSize)] := hdmem
     subst hd1
     exact ⟨hpc, hrsp, hrax, frame_dmemUnchanged hframe, ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
   wrapperCheckedValidConfined := NativeRustcX64.Wrapper.verify_checked_valid_confined
-  wrapperCheckedValidCorrect := fun {_ _ _ _ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+  wrapperCheckedValidCorrect := fun {h _ _ _ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
       pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
-    have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+    have ⟨_, hev⟩ := @NativeRustcX64.Wrapper.verify_checked_valid_confined h.alone _ _ _ _ _ _ _ _ _ _ hChk.alone hVerify.alone hMemcpy.alone
+      hMemset.alone hKeccakF.alone hUpdate.alone hFinalize.alone hHash.alone hWots.alone hTree.alone
       pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
@@ -99,7 +101,7 @@ theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.X64.Verify
     kKeccakF hKeccakF kUpdate hUpdate kFinalize hFinalize kHash hHash kWots hWots kTree hTree
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
     hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
-  have ⟨_, hev⟩ := hConf hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+  have ⟨_, hev⟩ := @hConf host.alone _ hVerify.alone _ hMemcpy.alone _ hMemset.alone _ hKeccakF.alone _ hUpdate.alone _ hFinalize.alone _ hHash.alone _ hWots.alone _ hTree.alone
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
     hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
@@ -187,9 +189,9 @@ open SphincsAsm.Statement.BinaryX64 NativeRustcX64.BinaryBridge in
 array that `verifyX64Elf` accepts against `sphincsX64ElfSpecFor mode` satisfies, on `mkX64Host`, the
 conclusions of `VerifyConfined` and of the confined theorems of the wrappers that `mode` includes. -/
 theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined mode := by
-  intro elfBytes lay hok
-  have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok
-  let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok)
+  intro elfBytes lay hok tp
+  have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok tp
+  let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok) tp
   have hlen : 9 ≤ (sphincsX64ElfSpecFor mode).codeFns.length := by cases mode <;> decide
   obtain ⟨_, hVerify⟩   := hPlaced 0 (by omega)
   obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by omega)

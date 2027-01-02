@@ -75,9 +75,9 @@ public section
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's low half, as a number. -/
 theorem low32_ofNat (v : Nat) : low .W32 (BitVec.ofNat 64 v) = BitVec.ofNat 32 v := by
   apply BitVec.eq_of_toNat_eq

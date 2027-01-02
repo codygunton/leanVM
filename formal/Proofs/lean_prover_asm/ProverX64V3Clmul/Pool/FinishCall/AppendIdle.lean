@@ -23,7 +23,7 @@ public section
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' σ : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS d : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' σ : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS d : DataMem}
   {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
 
 /-- **`run`'s frame is `Idle` for `RowSet::append`'s call**: each of its 2448 bytes from `R` on. -/
@@ -51,7 +51,7 @@ theorem Here.idle_frame (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m1) {q : BitVec
     · exact .inr ⟨hT, hl⟩
     · exact .inl ⟨i, hi, .inr hw⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the outputs or of their sources is one that the call keeps. -/
 theorem mem_callBp {b : BitVec 64 × Nat} (hb : b ∈ F.A.Bs) : b ∈ F.A.Bp pp F.L := List.mem_append_right _ hb
 

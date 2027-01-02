@@ -42,7 +42,7 @@ abbrev Out (σ : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 abbrev FrameCut (c : Cut2) : Prop := Kit.FrameCut F c
 
 /-- A cut's facts. -/
-abbrev Pq [Kraken.Labels] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
+abbrev Pq [Host] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Kit.Pq F rt σ S m0 B Q g d
 
@@ -59,12 +59,12 @@ def XQ (xs : List Ent) (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineDa
   ∃ ys : List Ent, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys
 
 /-- **Where a run of `quicksort` ends**: its return, `SortBcPost`. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m0 : MachineData)
+def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortBcPost rt S σ xs m0 st.data
 
 /-- **`quicksort`'s precondition as a sort with a scratch**, reading the ancestor pivot, if any. -/
-theorem pre_base [Kraken.Labels] {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List Ent} {m0 : MachineData}
+theorem pre_base [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List Ent} {m0 : MachineData}
     (hpre : QsPre rt S σ L xs m0) : ∃ rm, Base rt S σ xs rm m0 ∧
       (reg m0 .r9 = 0 ∧ rm = [] ∨ reg m0 .r9 ≠ 0 ∧ rm = [(reg m0 .r9, 32)]) := by
   obtain ⟨hrt, hdf, hv, hn, -, hms, -, -, ha, hend⟩ := hpre
@@ -137,7 +137,7 @@ theorem sub_ofNat {i j : Nat} (h : j ≤ i) :
   rw [BitVec.ofNat_add, BitVec.add_sub_cancel]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_add64 (a b : Sym) : (add64 a b).eval E = a.eval E + b.eval E := ev_add a b
 
@@ -176,7 +176,7 @@ def Win.Ok (m0 : MachineData) (xs : List Ent) (w : Win) : Prop :=
 def Win.Dis (w w' : Win) : Prop := w.scr ≠ w'.scr ∨ w.o + w.n ≤ w'.o ∨ w'.o + w'.n ≤ w.o
 
 /-- A cut's regions with its windows `ws`. -/
-def winRs [Kraken.Labels] (m0 : MachineData) (ws : List Win) : List (BitVec 64 × Nat) :=
+def winRs [Host] (m0 : MachineData) (ws : List Win) : List (BitVec 64 × Nat) :=
   (rspOf m0 - BitVec.ofNat 64 F, 152) :: (gotAddr "memcpy", 8) :: ws.map fun w => (w.addr m0, w.n)
 
 /-- **The bytes a leaf keeps**: of the slice, of `n` entries, those outside `[v1, v2)`; of the scratch, of `k`,
@@ -455,12 +455,12 @@ end
 /-! ## Entries as words -/
 
 /-- The words `vs` are the entry `e`'s. -/
-def EvalE [Kraken.Labels] (E : Env) (vs : List Sym) (e : Ent) : Prop :=
+def EvalE [Host] (E : Env) (vs : List Sym) (e : Ent) : Prop :=
   (vs.getD 0 (.lit 0)).eval E = BitVec.ofNat 64 e.1 ∧ (vs.getD 1 (.lit 0)).eval E = BitVec.ofNat 64 e.2.1 ∧
     (vs.getD 2 (.lit 0)).eval E = BitVec.ofNat 64 e.2.2.1 ∧ (vs.getD 3 (.lit 0)).eval E = BitVec.ofNat 64 e.2.2.2
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **An entry a leaf wrote**: its four words at the byte `o` of region `r`. -/
 theorem ent_put {Sy : SState} {m : MachineData} (hm : Match E Sy m) {r o n : Nat} {b : BitVec 64}

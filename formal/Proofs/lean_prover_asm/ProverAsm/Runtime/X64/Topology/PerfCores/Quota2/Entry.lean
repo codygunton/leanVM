@@ -37,7 +37,7 @@ abbrev preW (u : JU) (C P D Q N : BitVec 64) : List (Nat × BitVec 64) :=
   (24, C) :: (32, P) :: (vecW 72 D Q N ++ u.ws)
 
 /-- **The state before the path's length is in the frame.** -/
-def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+def Pre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (u : JU) (C P D Q N : BitVec 64) (m : MachineData) : Prop :=
   N.toNat ≤ D.toNat ∧ ∃ σ, Cr rt S σ0 tb R m0 8 σ (pL C P D Q u.B) (preW u C P D Q N) m
 
@@ -87,10 +87,10 @@ sym_walk w2751 := run code jumpTargets [] 2751 frameS
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m : MachineData}
   {u : JU} {C P E D Q N : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem in_preW : ∀ q ∈ preW u C P D Q N, q.1 ∈ [24, 32] ++ ([72, 80, 88] ++ PerfCores.wk) := fun q hq ↦ by
   rcases List.mem_cons.mp hq with rfl | hq
   · simp
@@ -127,7 +127,7 @@ theorem PV.addL {al dl : BitVec 64} (h : PV rt S σ0 tb R m0 u.B (endW u.cb u.pb
   simp only [pW, vecW, List.cons_append, List.nil_append, List.mem_cons] at hq ⊢
   rcases hq with h | h | h | h | h | h | h | h | h | h <;> simp only [h, true_or, or_true]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The cgroup's path's block is one of the state's. -/
 theorem mem_ag : ∀ b ∈ bufBlk u.ag u.cg.toNat, b ∈ pL C P D Q u.B := fun _ h ↦
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h))

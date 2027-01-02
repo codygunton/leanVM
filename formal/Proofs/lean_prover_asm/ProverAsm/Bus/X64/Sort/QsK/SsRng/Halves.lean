@@ -47,12 +47,12 @@ theorem arg_sp8 (b : BitVec 64) (n : Nat) :
   ac_rfl
 
 /-- `16 h` past `v`, as the code computes it. -/
-theorem arg_hS [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) :
+theorem arg_hS [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) :
     (sh4 hS).eval E = BitVec.ofNat 64 (16 * (n / 2)) :=
   ev_sh4 (ev_hS h21 (by omega)) (by omega)
 
 /-- `n - h`, as the code computes it. -/
-theorem ev_nh [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+theorem ev_nh [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (Sym.bin .sub .W64 (.var 21) hS).eval E = BitVec.ofNat 64 (n - n / 2) := by
   rw [SmallP.ev_sub, ev_var, h21, ev_hS h21 hn, sub_eq_iff_eq_add, ← BitVec.ofNat_add, Nat.sub_add_cancel (by omega)]
 

@@ -56,7 +56,7 @@ def evalV (j0 : Nat) (vs : List (BitVec 64)) : Sym → Option (BitVec 64)
   | _ => none
 
 /-- **`evalV` is the value** in an environment whose ghosts from `j0` are `vs`. -/
-theorem evalV_eval [Kraken.Labels] {env : Env} {j0 : Nat} {vs : List (BitVec 64)}
+theorem evalV_eval [Host] {env : Env} {j0 : Nat} {vs : List (BitVec 64)}
     (hv : ∀ i (h : i < vs.length), env.vars (j0 + i) = vs[i]) :
     ∀ {s : Sym} {x : BitVec 64}, evalV j0 vs s = some x → s.eval env = x
   | .lit n, x, h => by simp only [evalV, Option.some.injEq] at h; subst h; rfl

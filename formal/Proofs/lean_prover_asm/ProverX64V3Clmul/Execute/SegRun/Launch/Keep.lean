@@ -70,7 +70,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 /-! ## The predicates -/
 
 /-- **The outputs' block**: `segs` outputs from `ob`. -/
-abbrev outBlock [Kraken.Labels] (c : Ctx) (n : Nat) (ob : BitVec 64) : Region :=
+abbrev outBlock [Host] (c : Ctx) (n : Nat) (ob : BitVec 64) : Region :=
   (ob, outBytes * segmentCount n c.threads)
 
 /-- **What the merge needs beside the objects and the outputs**, in memory `d` (the module doc). -/
@@ -109,7 +109,7 @@ structure MergeKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
 
 /-- **The `Mem`'s `pages` pages are at `pg`**: the words of the page table (its pointer the `Mem`'s
 word at `8`). -/
-def PgIs [Kraken.Labels] (c : Ctx) (d : DataMem) (pages : Nat) (pg : Nat → BitVec 64) : Prop :=
+def PgIs [Host] (c : Ctx) (d : DataMem) (pages : Nat) (pg : Nat → BitVec 64) : Prop :=
   ∀ pt : BitVec 64, WordAt d (c.ma + 8#64) 8 pt.toNat →
     ∀ i < pages, WordAt d (pt + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
 
@@ -139,7 +139,7 @@ def ObjsCells [Host] (c : Ctx) (yp : WalkState GPow) (pg : Nat → BitVec 64)
     ObjsHeld c σ tb d (withCells yp f) es bl
 
 /-- **The cells no segment owns are `yp`'s.** -/
-def CellsRest [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+def CellsRest [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (pg : Nat → BitVec 64) (d : DataMem) : Prop :=
   ∀ k < pageCells * yp.1.pages, (∀ j < segmentCount n c.threads,
       ¬ p.Owns ((Pass.bs n c.threads).getD j 0) ((Pass.bs n c.threads).getD (j + 1) 0) k) →
@@ -147,7 +147,7 @@ def CellsRest [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Ar
 
 /-- **The segments' results at `Ran`** (`Ran.ran`'s body, its witnesses named): the outputs at `ob`,
 the pages at `pg`, output `j`'s blocks `obl j`. -/
-def RanSegs [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+def RanSegs [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (ob : BitVec 64) (pg : Nat → BitVec 64) (obl : Nat → List Region) (own : List Region)
     (d : DataMem) : Prop :=
   (ob, outBytes * segmentCount n c.threads) ∈ own ∧ (∀ j < segmentCount n c.threads, obl j ⊆ own) ∧
@@ -281,7 +281,7 @@ end
 
 /-- **A cell a segment owns is in the pages** `m.reserve(reach)` left (`segments.rs:246`): the
 predicted frames lie below the heap at the loop's start, the predicted heaps up to `reach`. -/
-theorem Pass.owns_lt [Kraken.Labels] {c : Ctx} {s t v yp : WalkState GPow} {p : Prediction Arg}
+theorem Pass.owns_lt [Host] {c : Ctx} {s t v yp : WalkState GPow} {p : Prediction Arg}
     {n : Nat} (hp : Pass c s t p n v)
     (hyp : yp = (ProverAsm.Model.Segments.execDriver c.plan).prepare v
       (ProverAsm.Model.Segments.reach p n)) {j : Nat} (hj : j < segmentCount n c.threads) {k : Nat}

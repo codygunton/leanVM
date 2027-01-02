@@ -69,7 +69,7 @@ theorem filled_step {lo hi : Nat} {d d' : DataMem} (hF : Filled y gpow bc m lo h
 
 /-- **Memory after a leaf that writes the slot** (region 5, at `b`): the slot's bytes the word's,
 every other byte the leaf's entry's. -/
-theorem get?_slot [Kraken.Labels] {env : Env} {S' : SState} {st : MachineData} (hm : Match env S' st)
+theorem get?_slot [Host] {env : Env} {S' : SState} {st : MachineData} (hm : Match env S' st)
     (hwf : env.WFRo) {b : BitVec 64} (hr : env.regions[5]? = some (b, 8)) (hmem : S'.mem = slotMem)
     (q : BitVec 64) :
     st.dmem.get? q = if (q - b).toNat < 8 then some (Sym.byteOf ((Sym.load 4 0 8).eval env) (q - b).toNat)

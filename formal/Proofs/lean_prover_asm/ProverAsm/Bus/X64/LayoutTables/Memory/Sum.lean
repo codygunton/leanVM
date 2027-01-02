@@ -44,7 +44,7 @@ theorem recsIn_rF {F : Nat} {hz : List Nat} {fs : List (Nat × FormRs)} (h : ∀
   exact h f hf
 
 /-- **The sum at the frame's `o`**: of height `0`, or its tree occupied. -/
-def Occ [Kraken.Labels] (F : Nat) (m0 : MachineData) (o : Nat) (d : MachineData) : Prop :=
+def Occ [Host] (F : Nat) (m0 : MachineData) (o : Nat) (d : MachineData) : Prop :=
   RecOK d.dmem (off (frB F m0) o)
 
 section
@@ -54,7 +54,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
 omit [Host] in
 /-- `Occ` when the records' bytes and blocks are kept. -/
-theorem occ_keep [Kraken.Labels] {d d' : MachineData} {s : GShape} (hat : GAt (rF hz fs) d.dmem (frB F m0) s)
+theorem occ_keep [Host] {d d' : MachineData} {s : GShape} (hat : GAt (rF hz fs) d.dmem (frB F m0) s)
     (hrs : ∀ q ∈ (rF hz fs).recs, Same d.dmem d'.dmem (off (frB F m0) q.1) (off (frB F m0) q.1) q.2)
     (hag : Agree d.dmem d'.dmem (s.blocks (rF hz fs))) {o : Nat} {f0 : FormRs} (hr0 : (o, f0) ∈ fs)
     (hX : Occ F m0 o d) : Occ F m0 o d' := by
@@ -201,7 +201,7 @@ theorem gat_rotF {q : Nat × FormRs} {fs : List (Nat × FormRs)} {hz : List Nat}
 
 omit [Host] in
 /-- **The facts with the first record made the last.** -/
-theorem rot [Kraken.Labels] {q : Nat × FormRs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
+theorem rot [Host] {q : Nat × FormRs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
     (h : Held rt σ0 m0 F P (rF hz (q :: fs)) pad g d) : Held rt σ0 m0 F P (rF hz (fs ++ [q])) pad g d := by
   obtain ⟨hdf, hQ, hpad, σ, s, hrt, hperm, hnb, hat⟩ := h
   obtain ⟨s', hat', hp⟩ := gat_rotF hat

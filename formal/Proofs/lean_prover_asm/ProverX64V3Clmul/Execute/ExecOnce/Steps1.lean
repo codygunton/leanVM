@@ -60,7 +60,7 @@ structure Entry1 [Kraken.Labels] (c : Call) (nc h : Nat) : Prop where
   hints : WordAt c.m0.dmem (c.prog + 96#64) 8 h
   hintsFit : 32 * h ≤ 2 ^ 63 - 8
 
-theorem Entry1.hintsLt [Kraken.Labels] {c : Call} {nc h : Nat} (he1 : Entry1 c nc h) :
+theorem Entry1.hintsLt [Host] {c : Call} {nc h : Nat} (he1 : Entry1 c nc h) :
     32 * h < 2 ^ 64 := by
   have := he1.hintsFit
   omega
@@ -85,7 +85,7 @@ def IdxOk (nc : Nat) (g : Nat → BitVec 64) (d : DataMem) (bl : List Region) : 
   (nc = 0 ∧ g 32 = 4#64 ∧ bl = []) ∨ (nc ≠ 0 ∧ bl = [(g 32, 4 * nc)] ∧ Zeros d (g 32) (4 * nc))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Every P1 cut's facts; ghost 30 is `main_frame`, ghost 36 the first pages' cells `max(main_frame, 2)`. -/
 structure P1Base (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -97,9 +97,10 @@ structure P1Base (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData)
   g36 : g 36 = BitVec.ofNat 64 (max c.mf 2)
 
 /-- After `calloc` (`calRet`). -/
-structure PCal (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure PCal [Host] (c : Call) (nc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends P1Base c nc g d where
   nz : nc ≠ 0
+  null : g 32 = 0 → Host.refuses
   rt : g 32 ≠ 0 → ∃ σ', c.fr.RtNow σ' [(g 32, 4 * nc)] d ∧ Zeros d.dmem (g 32) (4 * nc)
 
 /-- The index table stored (`sz`). -/
@@ -113,10 +114,11 @@ structure PMal (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData)
   g33 : g 33 = BitVec.ofNat 64 h
 
 /-- After `malloc(32 h)` (`malRet`). -/
-structure PMalRet (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure PMalRet [Host] (c : Call) (nc h : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends P1Base c nc g d where
   g33 : g 33 = BitVec.ofNat 64 h
   hnz : h ≠ 0
+  null : g 34 = 0 → Host.refuses
   rt : g 34 ≠ 0 → ∃ σ' bl, c.fr.RtNow σ' ((g 34, 32 * h) :: bl) d ∧ IdxOk nc g d.dmem bl ∧
     (nc ≠ 0 → Apart (g 34) (32 * h) (g 32) (4 * nc))
 
@@ -437,7 +439,7 @@ theorem ok_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
       exact (frame_cov (A := ok) (B := calRet) (mA := []) (mB := []) rfl rfl rfl rfl (by rfl) a ha).elim
         .inl fun h => .inr (.inl h)
     · have h32 : gC σOk [(.rax, 32)] [] E st2.data 32 = reg st2.data .rax := rfl
-      refine ⟨⟨hdf2, hO.mf, hO.none, hn, hO.g30, h36⟩, hnz, fun hne => ?_⟩
+      refine ⟨⟨hdf2, hO.mf, hO.none, hn, hO.g30, h36⟩, hnz, fun h0 => hcase.elim (·.2.2) fun e => absurd h0 e.1, fun hne => ?_⟩
       rw [h32] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
@@ -453,7 +455,8 @@ theorem calRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       AllocAbort st') st := by
   have hC : PCal c nc g st.data := hA.p
   refine At2.walk hp hA wCalRet ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide)
+      (hC.null (of_decide_eq_true (zE.symm.trans (by simpa only [SBool.eval, Bool.not_eq_false'] using hc.1)))))),
       trivial⟩
   have h32 : g 32 ≠ 0 := fun h0 => by
     have h1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 32) (.var 32)) (.lit 0)).eval
@@ -560,7 +563,7 @@ theorem mal_step (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc h)
         rcases hI1 with hI1 | ⟨h0, rfl, hzr⟩
         · exact .inl hI1
         · exact .inr ⟨h0, rfl, zeros_call he hrt1 hrsp1 hpost (List.mem_singleton_self _) hzr⟩
-      refine ⟨⟨hdf2, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩, hM.g33, by omega, fun hne => ?_⟩
+      refine ⟨⟨hdf2, hM.mf, hM.none, hM.g31, hM.g30, hM.g36⟩, hM.g33, by omega, fun h0 => hcase.elim (·.2.2) fun e => absurd h0 e.1, fun hne => ?_⟩
       rw [h34] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
       · exact absurd h0 hne
@@ -582,7 +585,8 @@ theorem malRet_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} 
       AllocAbort st') st := by
   have hR : PMalRet c nc h g st.data := hA.p
   refine At2.walk hp hA wMalRet ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide)
+      (hR.null (of_decide_eq_true (zE.symm.trans hc.1))))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   have h34 : g 34 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1

@@ -35,7 +35,7 @@ public section
   | _ => true
 
 /-- **A guarded leaf whose conditions hold does not return from `OnceLock::initialize`** when the test fails. -/
-theorem onceGuard_ne [Kraken.Labels] {E : Env} (h : onceS.eval E = false) {l : Leaf} (hg : onceGuard l = true)
+theorem onceGuard_ne [Host] {E : Env} (h : onceS.eval E = false) {l : Leaf} (hg : onceGuard l = true)
     (hc : ∀ c ∈ l.conds, c.1.eval E = c.2) : ∀ i ∈ onceRets, l.stop ≠ .at i ∧ ∀ f, l.stop ≠ .call f i := by
   intro i hi
   refine ⟨fun hs ↦ ?_, fun f hs ↦ ?_⟩ <;> simp only [onceGuard, hs] at hg

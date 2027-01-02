@@ -28,7 +28,7 @@ open ProverAsm.Statement (TableDataAt OutRegion)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R W : BitVec 64 → Prop}
+variable [Host] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R W : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {d d' : DataMem}
 
 /-! ## The objects' bytes -/

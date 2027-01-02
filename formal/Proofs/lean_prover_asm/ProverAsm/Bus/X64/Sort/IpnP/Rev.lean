@@ -53,7 +53,7 @@ theorem and_m8 (a : Nat) (h : a < 2 ^ 64) : a &&& (2 ^ 64 - 8) = 8 * (a / 8) := 
   · simp [hi]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The reverse's end offset. -/
 theorem ev_endS {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : 24 * n < 2 ^ 64) :

@@ -49,7 +49,7 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_write)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `u32` truncation of a value below `2^32`. -/
 theorem trunc_eval {e : Sym} {a : Nat} (h : e.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
@@ -122,7 +122,7 @@ end
 /-- **A copy's facts**: the handler's frame at the piece's entry, the copy's own ghosts, the cell
 below `2^28`; the frame ranges `fr` the copy writes lie in the frame; its cuts' aligned frame words
 `os` are each `8` past a multiple of `16`. -/
-structure LPre [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (os : List Nat) : Prop
+structure LPre [Host] (X : PCtx) (fr : List (Nat × Nat)) (os : List Nat) : Prop
     extends HFrame X.d where
   ex : ExOk X
   tlt : X.t < 2 ^ 28
@@ -138,7 +138,7 @@ structure Shape (B : Cut2) (rest : List (Nat × Nat)) (os : List Nat) : Prop whe
 
 /-- **A word's lane as the code writes it**: `l`'s low 8 bytes are `x`, under any ghosts the kit
 keeps. -/
-def LaneSym [Kraken.Labels] (X : PCtx) (x : UInt64) (l : Sym) : Prop :=
+def LaneSym [Host] (X : PCtx) (x : UInt64) (l : Sym) : Prop :=
   ∀ env : Env, Gh X env.vars → (l.eval env).toNat % 256 ^ 8 = x.toNat
 
 /-- The word's three lanes (ghosts `30`, `31`, `32`) in the frame from `vo` (region 0 from
@@ -1085,7 +1085,7 @@ theorem same_leaf0 (H : LPre X fr os) {A B : Cut2} (SA : Shape A [(22, 32)] os)
 
 omit [Host] in
 /-- **The not-own test** (`testb` of the flag's byte, ghost 34): zero exactly for an own cell. -/
-theorem flag_eval [Kraken.Labels] {env : Env} (h : Flag X env.vars) :
+theorem flag_eval [Host] {env : Env} (h : Flag X env.vars) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.var 34) (.var 34)) (.lit 0)).eval env = X.d.s.own X.t := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars 34) (env.vars 34)) (BitVec.ofNat 64 0) = _
   have hm : ∀ x y : BitVec 64, BinOp.apply .and .W8 x y = ext .W8 (low .W8 x &&& low .W8 y) :=
@@ -1096,7 +1096,7 @@ theorem flag_eval [Kraken.Labels] {env : Env} (h : Flag X env.vars) :
 
 omit [Host] in
 /-- The events' words: capacity, pointer, length. -/
-theorem ev_words [Kraken.Labels] {σ : RtState} {d : DataMem} {h : SegHdrs} {s : SegMem GPow}
+theorem ev_words [Host] {σ : RtState} {d : DataMem} {h : SegHdrs} {s : SegMem GPow}
     {tb : Option GPowHdr} (H : SegHeld σ d X.d.sa h s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb)
     {env : Env} (hb : env.base 1 = X.d.sa) (hd : env.mem0 = d) :
     (Sym.load 1 0 8).eval env = BitVec.ofNat 64 h.x.events.cap.toNat ∧
@@ -1188,7 +1188,7 @@ theorem room_leaf (H : LPre X fr os) {A B : Cut2} (SA : Shape A [] os) (SB : Sha
 
 omit [Host] in
 /-- **The full list of events in the frame's machine**: the leaf's test (length = capacity) in the model's terms. -/
-theorem ev_full [Kraken.Labels] {σ : RtState} {d : DataMem} {h : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
+theorem ev_full [Host] {σ : RtState} {d : DataMem} {h : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
     (H : SegHeld σ d X.d.sa h s X.d.pg X.d.pgt X.d.ga X.d.n X.d.gh tb) {env : Env} (hb : env.base 1 = X.d.sa) (hd : env.mem0 = d)
     (hfull : CmpOp.apply .eq .W64 ((Sym.load 1 16 8).eval env) ((Sym.load 1 0 8).eval env) = true) :
     h.x.events.cap.toNat = s.seg.events.size := by

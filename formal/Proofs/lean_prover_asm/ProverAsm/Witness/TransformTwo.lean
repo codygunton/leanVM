@@ -82,13 +82,14 @@ def tabParts (ts : List (Label × List UInt8)) : List (Label × Nat × Nat) := t
 abbrev aJ : BitVec 64 := 0x20007000#64
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- **The entry.** -/
 def mT (G C : Label → Nat) (e : Int64) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20004000, rsi := 0x20010000, rdx := 0x20001000, rcx := 1, r8 := 0x20002000,
             r9 := 0x20005000 }
   dmem := dT G C (esT e)
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The memory that the runtime could hand out at the entry: the job's `Fresh`. -/
 def FT (C : Label → Nat) (d : DataMem) (q : BitVec 64) : Prop := RtMem sT 2 (scW C).lines d q
@@ -158,7 +159,7 @@ theorem regions_two (e : Int64) :
   rw [show (aT e).N = 8 from rfl, length_evals, win_bytes, msg_len]
   rfl
 
-theorem tab_parts [Kraken.Labels] (ts : List (Label × List UInt8)) :
+theorem tab_parts [Host] (ts : List (Label × List UInt8)) :
     tableRegions ts = (tabParts ts).map partOf := by
   unfold tableRegions tabParts
   rw [List.map_map]
@@ -181,7 +182,7 @@ theorem parts_quiet : ∀ p ∈ tabParts transformTables, Quiet p.1 ∧ p.2.1 + 
   exact ⟨⟨table_label (transform_mem ht), h⟩, by dsimp only; omega⟩
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {e : Int64} {S : Nat}
+variable [Host] {G C : Label → Nat} {e : Int64} {S : Nat}
 
 theorem regs_two (hF : HostFacts G C) : CallRegs (rsT ++ (tabParts transformTables).map partOf) 0x200F0008 0x20100008 :=
   .append hF (area_regs (by decide +kernel) (by unfold Apart; decide +kernel)) (by decide +kernel)
@@ -234,17 +235,17 @@ theorem busy_fresh (hF : HostFacts G C) {q : BitVec 64} (h : Busy q) : ¬ FT C (
   · have := win_low hF h
     omega
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem job_area {q : BitVec 64} (h : retJ aJ q) : 0x20007000 ≤ q.toNat ∧ q.toNat < 0x20007008 :=
   rgN (A := 0x20007000) (n := 8) h (by decide)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem heap_block {d : DataMem} {q : BitVec 64} (h : HeapAt HT d q) : 0x100004D0 ≤ q.toNat ∧ q.toNat < 0x10000510 := by
   obtain ⟨b, hb, h⟩ := h
   obtain rfl := List.mem_singleton.mp hb
   exact rgN (A := 0x100004D0) (n := 64) h (by decide)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The job's bytes, its heap's with them, by address. -/
 theorem job_at {d : DataMem} {q : BitVec 64} (h : JobByte (retJ aJ) HT d q) :
     (0x20007000 ≤ q.toNat ∧ q.toNat < 0x20007008) ∨ (0x100004D0 ≤ q.toNat ∧ q.toNat < 0x10000510) :=
@@ -293,7 +294,7 @@ theorem ntt_two : NttAt (dT G C (esT e)) 0x20010000#64 0x20011000#64 0x20020000#
     rw [ProverAsm.Contract.Commit.length_nttTables]
     decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem usize_eq {d : DataMem} {a : BitVec 64} {n k : Nat} (h : UsizeAt d a n) (h' : UsizeAt d a k) : n = k := by
   have h1 := ProverAsm.Witness.TranscriptTier.wordAt8 h.2
   have h2 := ProverAsm.Witness.TranscriptTier.wordAt8 h'.2
@@ -324,7 +325,7 @@ theorem window_two (e : Int64) : WindowAt (dT G C (esT e)) (aT e).win (aT e).w (
     show 0x21000000 + 8 * (256 * 4096) ≤ 2 ^ 64 by decide, show 0x21000000 % 8 = 0 by decide,
     map_two (A := 0x21000000) (n := 8 * (256 * 4096)) (by decide)⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem retJ_mem {i : Nat} (hi : i < 8) : retJ aJ (aJ + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi
 
 /-- **The trusted precondition**, for each program and each stack of the sink. -/

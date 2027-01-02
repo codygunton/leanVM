@@ -75,7 +75,7 @@ theorem sv_lo {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ decide (60 ≤ q
   rfl
 
 /-- **An edge's ghosts below `60`**, its substitution of ghosts from `60`. -/
-theorem gOf_lo [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ decide (60 ≤ q.1)) = true)
+theorem gOf_lo [Host] {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ decide (60 ≤ q.1)) = true)
     {env : Env} {g : Nat → BitVec 64} (henv : env.vars = g) : lo (gOf σ env) = lo g :=
   lo_congr fun j hj ↦ by
     show (sv σ j).eval env = g j
@@ -85,7 +85,7 @@ theorem gOf_lo [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦
 /-! ## What the phase keeps -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The streams' words (ghosts `36` to `41`), the first six of `AreasW`. -/
 def StreamsW (c : SC) (g : Nat → BitVec 64) : Prop :=
@@ -169,7 +169,7 @@ theorem FCore.frame0 {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {name
     fun h0 ↦ by
       rw [hhdr.field (k := 0) (by omega)]
       exact hcs (by rw [← hhdr.field (k := 1) (by omega)]; exact h0)⟩, hA⟩, hbeq⟩
-  · obtain ⟨h32, h30, hle, hcap, hNA, hNR⟩ := hN
+  · obtain ⟨h32, h30, hle, hcap, hNA, hNR, hNB⟩ := hN
     have hsl : AgreeAt d.dmem d'.dmem (g 31) (16 * names.length) := by
       by_cases hc : (g 30).toNat = 0
       · have : names.length = 0 := by omega
@@ -183,7 +183,7 @@ theorem FCore.frame0 {c : SC} {g : Nat → BitVec 64} {d d' : MachineData} {name
         fieldOf d'.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 =
           fieldOf d.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 := fun j hj ↦
       (hsl.shift (o := 16 * j) (m := 16) (by omega)).field (by omega)
-    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_⟩
+    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_, hNB⟩
     · have hx := hNR j hj i (by simpa [ByteArray.length_toList] using hi)
       exact hR _ hx.1 hx.2
     · rw [hf0 j hj]
@@ -281,7 +281,7 @@ def PVw4 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (g 60).toNat = rest.length - runLen rest ∧ g 62 = BitVec.ofNat 64 (pcOf (rest.getD 0 [])) ∧
     ((g 69 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
         BytesAt d.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0] ∧
-        Leads (start c.hd c.ct) o (fail allocFailed) ∧ FCore c (lo g) d names prog m lists arms []) ∨
+        Fails c o allocFailed ∧ FCore c (lo g) d names prog m lists arms []) ∨
       (g 69 = g 68 ∧ g 71 = 0#64 ∧ g 70 ≠ 0#64 ∧ (g 70).toNat % 8 = 0 ∧
         40 * (g 68).toNat + 8 ≤ 2 ^ 63 ∧
         Leads (start c.hd c.ct) o (listAt names m (pcOf (rest.getD 0 [])) []

@@ -24,7 +24,7 @@ open ProverAsm.Commit.X64.Finish (AtF)
 @[expose] public section
 
 /-- **What a sink call reads up to its first load of the `Once` word**: `prefixRd` without the header's `OnceLock`. -/
-def prefixRdO [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+def prefixRdO [Host] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m S q ∨ InRange (reg m .rdi) 8 q ∨
     (InRange (word m.dmem (reg m .rdi)) 328 q ∧ ¬InRange (off (word m.dmem (reg m .rdi)) 288) 24 q) ∨
     InRange (gotAddr "memcpy") 8 q
@@ -37,7 +37,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np up :
 takes the program's steps
 within `Rd` and `Wr`. `Rd` need not hold a byte of the `OnceLock`, and the word can have any value (`AbsorbPreL`). -/
 theorem claim_toLoadG {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {kc ka : Nat}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {kc ka : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hkc : Kraken.label! Sink.closureLabel = Host.addrOf kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {m : MachineData}

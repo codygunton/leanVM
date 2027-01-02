@@ -43,7 +43,7 @@ public section
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels] {env : Env} {x : Sym} {c : Nat}
+variable [Host] {env : Env} {x : Sym} {c : Nat}
 
 /-- `test cl, cl` of a byte: `je`. -/
 theorem tst0 (h : (x.eval env).toNat = c) (hc : c < 256) :
@@ -121,7 +121,7 @@ theorem off_eval {i : Nat} (h : env.vars 22 = BitVec.ofNat 64 i) : offS.eval env
     BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A loaded byte. -/
 theorem load_byte {r : Nat} {b : UInt8} (h : env.mem0.get? (env.base r) = some b) :
     (env.load r 0 1).toNat = b.toNat := by
@@ -182,7 +182,7 @@ theorem bytes_take {d : DataMem} {q : BitVec 64} {xs ys : List UInt8} (h : Bytes
   rw [h i (by rw [List.length_append]; omega), List.getElem_append_left hi]
 
 section
-variable [Kraken.Labels] [View] {rt : Runtime} {S : Nat} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {a : BitVec 64}
+variable [Host] [View] {rt : Runtime} {S : Nat} {σ0 : RtState} {L : List (BitVec 64 × Nat)} {a : BitVec 64}
   {b0 : SBuf} {m0 d1 : MachineData}
 
 /-- Part of the bytes read. -/

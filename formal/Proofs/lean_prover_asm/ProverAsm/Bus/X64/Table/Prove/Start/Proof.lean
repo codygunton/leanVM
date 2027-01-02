@@ -216,9 +216,9 @@ public theorem head [Host] {c : TCall} {k Sr : Nat} (he : Entry c) (hp : Placed 
       exact of_decide_eq_true h
     have hx : RefusedExit st4 := refused_raw hl4.2.2.1 (by
       rw [show reg st4.data .rdi = BitVec.ofNat 64 8 from tmpl_reg hl4 (show wBuf.S0.reg .rdi = some (.lit 8) by decide +kernel)]
-      decide)
+      decide) ((hown.resolve_right fun h ↦ h.1 h0).2.2)
     exact refused_malloc (i := 33) (by decide) hx (hl2.2.2.2 ▸ a3.answered (· = 0) h0 st4 hr4)
-  · obtain ⟨h0, rfl⟩ | ⟨-, -, rfl⟩ := hown
+  · obtain ⟨h0, rfl, -⟩ | ⟨-, -, rfl⟩ := hown
     · have h := hl4.2.1.1
       change CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st3.data .rax) (reg st3.data .rax)) (BitVec.ofNat 64 0) = false at h
       rw [zero64] at h

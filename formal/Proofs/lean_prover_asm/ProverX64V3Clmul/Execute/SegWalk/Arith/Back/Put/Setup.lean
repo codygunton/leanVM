@@ -40,7 +40,7 @@ def bFr : List (Nat × Nat) := [(144, 8), (208, 8)]
 
 /-- **The facts at every cut**: the ghosts, the direction flag clear, the machine stepped to `s'`
 with `Q`. -/
-def BF [Kraken.Labels] (X : PCtx) (s' : SegMem GPow) (Q : SegHdrs → Prop) (g : Nat → BitVec 64)
+def BF [Host] (X : PCtx) (s' : SegMem GPow) (Q : SegHdrs → Prop) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Gh X g ∧ d.df = false ∧ Stepped X bFr s' Q d
 
@@ -50,50 +50,50 @@ def Hn (X : PCtx) : (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ a ↦ ¬ InRange (frameReg X.c.R).1 (frameReg X.c.R).2 a
 
 /-- At `entry` (8805): the entry's machine. -/
-def BE [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def BE [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   BF X X.s fun _ ↦ True
 
 /-- At `ens` (8813): `ensure` done; `t`'s low half (ghost 49). -/
-def BN [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BN [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s0 X) (fun _ ↦ g 49 = BitVec.ofNat 64 X.t) g
 
 /-- At `pgSlot` (8839): an own cell, its page one of the `n`; the cell's offset in its page
 (ghost 36), the page's index (ghost 37); the not-own flag. -/
-def BP [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BP [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s0 X) (fun _ ↦ X.s.own X.t = true ∧ X.t / pageCells < X.c.n ∧
     g 36 = BitVec.ofNat 64 (cellBytes * (X.t % pageCells)) ∧
     g 37 = BitVec.ofNat 64 (X.t / pageCells) ∧ Flag X g) g
 
 /-- At `cell` (8844): the slot's cell at ghost 22, where it lies; the not-own flag. -/
-def BC [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def BC [Host] (X : PCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BF X (s1 X) (fun h2 ↦ CellAt d.dmem (g 22) (cx X) ∧ SlotPlace X h2 (g 22) ∧ Flag X g) g d
 
 /-- At `stored` (8867): the cell was not written; its old state (ghost 48); the flag. -/
-def BT [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BT [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s2 X) (fun _ ↦ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧ Flag X g) g
 
 /-- At `grow` (8876): not own; the old state; the events' length (ghost 38) below the capacity. -/
-def BG [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BG [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s2 X) (fun h2 ↦ X.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
     g 38 = BitVec.ofNat 64 (s2 X).seg.events.size ∧
     (s2 X).seg.events.size < h2.x.events.cap.toNat) g
 
 /-- At `evSlot` (8882): as at `grow`, the events' pointer (ghost 39). -/
-def BV [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BV [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s2 X) (fun h2 ↦ X.s.own X.t = false ∧ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state) ∧
     g 38 = BitVec.ofNat 64 (s2 X).seg.events.size ∧
     (s2 X).seg.events.size < h2.x.events.cap.toNat ∧ g 39 = h2.x.events.ptr) g
 
 /-- At `linked` (8889): the event pushed if not own; the old state. -/
-def BL [Kraken.Labels] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
+def BL [Host] (X : PCtx) (g : Nat → BitVec 64) : MachineData → Prop :=
   BF X (s3 X) (fun _ ↦ (cx X).state ≠ .written ∧
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state)) g
 
 /-- At `afterSpread` (9571) and `exit` (8895): `put` done. -/
-def BX [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def BX [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   BF X (X.s.put X.t X.v) fun _ ↦ True
 
 /-- **At cut `B` under `P`**, for some ghosts. -/

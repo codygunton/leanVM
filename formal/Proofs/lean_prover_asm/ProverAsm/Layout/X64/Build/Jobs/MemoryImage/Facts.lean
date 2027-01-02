@@ -38,11 +38,11 @@ namespace Ctx
 variable (x : Ctx)
 
 /-- Block `t`'s page in R11: the page, `0` past the pages. -/
-def pageW [Kraken.Labels] (t : Nat) : BitVec 64 :=
+def pageW [Host] (t : Nat) : BitVec 64 :=
   if t / 64 < x.mem.pages.size then x.y.pages (t / 64) else 0
 
 /-- Cell `i`'s address: in its page, `Cell::UNWRITTEN` past the pages. -/
-def cellAddr [Kraken.Labels] (i : Nat) : BitVec 64 :=
+def cellAddr [Host] (i : Nat) : BitVec 64 :=
   if i / 2 ^ 16 < x.mem.pages.size then x.y.pages (i / 2 ^ 16) + BitVec.ofNat 64 (32 * (i % 2 ^ 16))
   else addrOf unwrittenCellLabel
 
@@ -69,7 +69,7 @@ theorem wordOf_ofBytes (d : DataMem) (a : BitVec 64) (n : Nat) :
     rw [natOfBytes_append_single, List.length_map, List.length_range, ← hw, ih, Nat.mul_comm]
 
 /-- **A load of `n` bytes that hold `v`** is `v`. -/
-theorem load_wordAt [Kraken.Labels] {env : Env} {r o n v : Nat}
+theorem load_wordAt [Host] {env : Env} {r o n v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) n v) :
     env.load r o n = BitVec.ofNat 64 v := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, wordOf_ofBytes]
@@ -111,7 +111,7 @@ theorem wordAt_kBytes {d : DataMem} {a : BitVec 64} {v : LeanVM.Parameters.K}
 /-! ## Memory at a cut -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- A word of a read region is as at the entry in memory changed only where the claim may change it. -/
 theorem Ok.word_in (hx : Ok x) {d : DataMem} (hs : SameOutside x.m0.dmem d x.Mod)

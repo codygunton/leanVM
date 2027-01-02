@@ -137,7 +137,7 @@ def base : List (Nat × BitVec 64) :=
     (184, reg x.m0 .r14), (192, reg x.m0 .r15), (200, reg x.m0 .rbp)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the claim only reads. -/
 def Fix (q : BitVec 64) : Prop := x.R q ∨ HeapGot q
@@ -151,7 +151,7 @@ def Go [Host] (End : List (BitVec 64 × Nat) → MachineState → Prop) (n : Nat
 end Ctx
 
 /-- **What the claim's entry gives.** -/
-structure Ctx.Ok {K : Nat} [Kraken.Labels] (x : Ctx K) : Prop where
+structure Ctx.Ok {K : Nat} [Host] (x : Ctx K) : Prop where
   stack : StackOk x.m0 x.S
   room : 216 + newStack x.S' ≤ x.S
   budget : x.rt.budget ≤ x.S'
@@ -171,7 +171,7 @@ structure Ctx.Ok {K : Nat} [Kraken.Labels] (x : Ctx K) : Prop where
 
 /-- **The memory that the body keeps**: the claim's stack is data memory, the bytes that the claim only reads and the return address are as at the
 entry, and the frame has its words, `l` those that the place in the body adds. -/
-structure Fm {K : Nat} [Kraken.Labels] (x : Ctx K) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
+structure Fm {K : Nat} [Host] (x : Ctx K) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
   stk : ∀ q, scratchRet x.m0 x.S q → (d.get? q).isSome
   fix : ∀ q, x.Fix q → d.get? q = x.m0.dmem.get? q
   ret : ∀ i < 8, d.get? (x.B + BitVec.ofNat 64 (208 + i)) = x.m0.dmem.get? (x.B + BitVec.ofNat 64 (208 + i))
@@ -193,7 +193,7 @@ end
 public section
 
 section
-variable {K : Nat} [Kraken.Labels] {x : Ctx K}
+variable {K : Nat} [Host] {x : Ctx K}
 
 namespace Ctx.Ok
 variable (hx : x.Ok)

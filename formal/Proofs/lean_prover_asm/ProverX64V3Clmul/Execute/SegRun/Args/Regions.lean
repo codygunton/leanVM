@@ -26,12 +26,12 @@ open ProverX64V3Clmul.Execute.SegRun.Fr (apart_of_heapish)
 @[expose] public section
 
 /-- The base regions. -/
-def baseList [Kraken.Labels] (c : Call) : List (BitVec 64 × Nat) :=
+def baseList [Host] (c : Call) : List (BitVec 64 × Nat) :=
   [(c.base, frameSize + 8), (c.out, 32), (c.pr, 96), (addrOf emptyTableLabel, 32),
     (addrOf mulLookupLabel, 16), (addrOf lanesLookupLabel, 16), (addrOf stepLabel, 16)]
 
 /-- The base regions' ghosts. -/
-structure BaseG [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop where
+structure BaseG [Host] (c : Call) (g : Nat → BitVec 64) : Prop where
   g17 : g 17 = c.base
   rdi : g Reg64.rdi.idx = c.out
   rsi : g Reg64.rsi.idx = c.pr
@@ -47,7 +47,7 @@ public section
 variable {c : Call}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An edge keeps the base ghosts it does not give. -/
 theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g)
@@ -57,7 +57,7 @@ theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g)
     by rw [hk 19 (by decide)]; exact h.g19, by rw [hk 20 (by decide)]; exact h.g20,
     by rw [hk 21 (by decide)]; exact h.g21⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `σ` gives no ghost below all of its own. -/
 theorem lookup_lt {σ : List (Nat × Sym)} {m : Nat} (h : ∀ q ∈ σ, m ≤ q.1) {j : Nat} (hj : j < m) :
     σ.lookup j = none := by
@@ -90,7 +90,7 @@ theorem baseList_len : (baseList c).length = 7 := rfl
 end
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- **The base regions are clean**, and none empty. -/
@@ -111,7 +111,7 @@ abbrev WinKind (B : Cut2) (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
   (Clean c b n ∧ Apart b n c.base (frameSize + 8) ∧ Apart b n c.out 32 ∧ r ∈ B.ro ∧ r ∉ B.born) ∨
     ((∀ i < n, Heapish c (b + BitVec.ofNat 64 i)) ∧ r ∈ B.born)
 
-omit he [Kraken.Labels] in
+omit he [Host] in
 /-- The base regions that are not read-only: the frame and the result. -/
 theorem base_rw {B : Cut2} (hro : ∀ r < 7, r ∈ B.ro ↔ r ∈ baseRo) {r : Nat} (hr : r < 7)
     (hn : r ∉ B.ro) : r = 0 ∨ r = 1 := by

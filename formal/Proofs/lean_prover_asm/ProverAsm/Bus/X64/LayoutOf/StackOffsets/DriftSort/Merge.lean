@@ -35,7 +35,7 @@ theorem frameCut_cp : FrameCut cp := ⟨rfl, fun q hq => by simpa [cp, mcut] usi
 
 /-- **The facts at `mh2`**: the loop's state, the top's index (ghost 50) one below the stack's
 length, two entries or more. -/
-def PMh2 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PMh2 [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ ∃ W N R rs ds,
     Loop m0 sizes xs eager W (N ++ R) rs ds (g 25).toNat d.dmem ∧
@@ -72,19 +72,19 @@ abbrev StartAt (m0 : MachineData) (g : Nat → BitVec 64) (W : List Nat) : Prop 
   g 55 = reg m0 .rdi + BitVec.ofNat 64 (8 * W.length)
 
 /-- **The facts at `m51`**: a merge of the top run (ghost 51) and the previous one (25). -/
-def PM51 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PM51 [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Mrg m0 sizes xs eager g d.dmem fun _ X Y =>
     RunOk sizes (reg m0 .rcx).toNat eager (g 51).toNat X ∧ RunOk sizes (reg m0 .rcx).toNat eager (g 25).toNat Y
 
 /-- **The facts at `qa`**, the `quicksort` of the unsorted left run (so the sort lazy). -/
-def PQa [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PQa [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ eager = false ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
     X.length ≤ (reg m0 .rcx).toNat ∧ RunOk sizes (reg m0 .rcx).toNat eager (g 25).toNat Y ∧ StartAt m0 g W
 
 /-- **The facts at `ql`**, the left run sorted. -/
-def PQl [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PQl [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
     X.Pairwise (KeyLe sizes) ∧ RunOk sizes (reg m0 .rcx).toNat eager (g 25).toNat Y ∧ StartAt m0 g W
@@ -148,7 +148,7 @@ theorem Done.one_le {m0 : MachineData} {sizes xs : List Nat} {eager : Bool} {g :
 /-! ## The stack in the frame -/
 
 /-- A byte the frame holds, loaded. -/
-theorem load_byte [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n off v : Nat}
+theorem load_byte [Host] {E : Env} {r : Nat} {b : BitVec 64} {n off v : Nat}
     (hb : E.regions[r]? = some (b, n)) (h : BytesAt E.mem0 (b + BitVec.ofNat 64 off) [UInt8.ofNat v])
     (hv : v < 256) : E.load r off 1 = BitVec.ofNat 64 v := by
   rw [Env.load_of_bytesAt (n := 1) (bs := [UInt8.ofNat v]) rfl (by rw [Env.base_eq hb]; exact h), ofBytes_natCast]
@@ -239,7 +239,7 @@ theorem split_top {sizes : List Nat} {kk : Nat} {eager : Bool} {W rs : List Nat}
   rwa [List.head?_append_of_ne_nil _ (List.ne_nil_of_length_pos (by simp; omega))] at hhd
 
 section
-variable [Kraken.Labels] {E : Env} {b : BitVec 64} {rs ds : List Nat}
+variable [Host] {E : Env} {b : BitVec 64} {rs ds : List Nat}
 
 /-- **The top's depth**, read from the frame at the stack's length. -/
 theorem load_depth (hb : E.regions[0]? = some (b, 824)) (h : StackAt E.mem0 b rs ds) (hd : DepthsOk ds)
@@ -514,7 +514,7 @@ theorem mh2_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
 
 omit [Host] in
 /-- A short count in 64 bits, doubled plus one. -/
-theorem sorted_toNat [Kraken.Labels] {E : Env} {n : Nat} (h : (E.vars 54).toNat = n) (hn : n < 2 ^ 62) :
+theorem sorted_toNat [Host] {E : Env} {n : Nat} (h : (E.vars 54).toNat = n) (hn : n < 2 ^ 62) :
     ((sortedS (.var 54)).eval E).toNat = 2 * n + 1 := by
   show (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (E.vars 54) (BitVec.ofNat 64 2)) (BitVec.ofNat 64 1)).toNat = _
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, h]
@@ -620,7 +620,7 @@ theorem and_self_eq0 (x : BitVec 64) :
 
 omit [Host] in
 /-- **The merge's start**, `v`'s word `W.length`. -/
-theorem start_eval [Kraken.Labels] {E : Env} {v : BitVec 64} {w s : Nat} (h5 : E.vars 5 = v)
+theorem start_eval [Host] {E : Env} {v : BitVec 64} {w s : Nat} (h5 : E.vars 5 = v)
     (h23 : (E.vars 23).toNat = w + s) (h54 : (E.vars 54).toNat = s) (hw : 8 * (w + s) < 2 ^ 64) :
     startS.eval E = v + BitVec.ofNat 64 (8 * w) := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .mul .W64 (BinOp.apply .sub .W64 (E.vars 23) (E.vars 54))

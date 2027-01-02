@@ -50,13 +50,13 @@ abbrev contC : SBool := .not (.cmp .eq .W64 (.var 24) (.bin .add .W64 (.var 23) 
 abbrev byteC : SBool := .not (.cmp .eq .W8 (.un (.zext .W8) .W32 (.load 2 0 1)) (.load 3 0 1))
 
 /-- The outer loop's test with the other branch taken (`je` to the panic). -/
-theorem loop_pos [Kraken.Labels] {env : Env} {b : Bool}
+theorem loop_pos [Host] {env : Env} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.var 20) (.lit 1)) (.var 2)).eval env = b) : loopC.eval env = !b := by
   show (!_) = !b
   rw [h]
 
 /-- The test after a compare with the other branch taken (`jne` to the miss). -/
-theorem found_neg [Kraken.Labels] {env : Env} {R : Sym} {b : Bool} (h : (SBool.not (foundC R)).eval env = b) :
+theorem found_neg [Host] {env : Env} {R : Sym} {b : Bool} (h : (SBool.not (foundC R)).eval env = b) :
     (foundC R).eval env = !b := by
   rw [← h]
   show _ = (!!_)

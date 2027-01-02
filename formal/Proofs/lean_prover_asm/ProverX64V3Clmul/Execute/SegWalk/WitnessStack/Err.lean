@@ -165,7 +165,7 @@ theorem nums (H : WitnessPre c rd r sp es) (hh : HintAt c.m0.dmem c.q base len) 
 
 omit [Host] in
 /-- **`b = fp + base`**, both `u32`s. -/
-theorem bSym_eval [Kraken.Labels] {env : Env} {fp b : Nat}
+theorem bSym_eval [Host] {env : Env} {fp b : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 b)
     (hfp : fp < 2 ^ 32) (hb : b < 2 ^ 32) : bSym.eval env = BitVec.ofNat 64 (fp + b) := by
   have hb' : Sym.bytesOf (BitVec.ofNat 64 b) 0 4 = BitVec.ofNat 64 b := by
@@ -185,7 +185,7 @@ abbrev runSym : Sym :=
 
 omit [Host] in
 /-- **The test `b + len ≤ MAX_CELLS`** (`b + len < MAX_CELLS + 1`). -/
-theorem runLt_eval [Kraken.Labels] {env : Env} {fp b l : Nat}
+theorem runLt_eval [Host] {env : Env} {fp b l : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 b)
     (h36 : env.vars 36 = BitVec.ofNat 64 l) (hfp : fp < 2 ^ 32) (hb : b < 2 ^ 32)
     (hl : l < 2 ^ 32) :

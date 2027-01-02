@@ -19,7 +19,7 @@ all cuts have the start's ghosts, `g_powers`' words and `Past` (`PA`).
 8-aligned; pairwise apart.
 - `walkP`: the facts across a walk that writes the frame, `IN_TASK` and such blocks.
 - `edgeP`: an edge between two cuts.
-- `callEffP`, `allocP`, `freeP`: a call into the runtime, an allocator's call, `free` of such a block.
+- `callEffP`, `allocPR`, `freeP`: a call into the runtime, an allocator's call, `free` of such a block.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -232,7 +232,7 @@ theorem writes_of_edgeOk2 {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S' : 
 /-! ## Bytes -/
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σs σ σ' : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σs σ σ' : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches}
   {a : BuildArgs} {m0 d d1 d2 : MachineData} {g : Nat → BitVec 64}
 
@@ -275,13 +275,13 @@ theorem fresh_byte (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
     rw [he] at hs
     exact hs.elim ((h.read hIt).2.1 l hl) fun hu => unm_none hu (h.read_mapped hIt l hl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem below_ret {q : BitVec 64} (hq : Below S m0 q) : scratchRet m0 S q := by
   unfold scratchRet
   unfold Below InRange at hq
   exact Nat.lt_of_lt_of_le hq (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`g_powers`' words stay** where memory keeps its bytes. -/
 theorem done_agree (hD : Done g d (nOf g)) (hs : ∀ q, InRange (g 22) (8 *
     (g 26).toNat) q → d1.dmem.get? q = d.dmem.get? q) :

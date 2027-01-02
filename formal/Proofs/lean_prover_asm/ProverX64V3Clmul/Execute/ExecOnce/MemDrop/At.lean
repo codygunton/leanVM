@@ -26,7 +26,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- The environment of `tS`'s blocks: the frame, the `Mem`, `free`'s GOT slot. -/
-abbrev TE [Kraken.Labels] (m0 m : MachineData) (a : BitVec 64) (ret : BitVec 64 := 0) : Env :=
+abbrev TE [Host] (m0 m : MachineData) (a : BitVec 64) (ret : BitVec 64 := 0) : Env :=
   ME m0 m [(a, memBytes), got] ret
 
 end

@@ -67,10 +67,10 @@ theorem leaf_eq (poly : Array E) (cols k rate r : Nat) :
     simp [Nat.mul_comm, Nat.add_comm]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem eq_one {x y : BitVec 64} (h : InRange x 1 y) : y = x := by
   unfold InRange at h
   have : (y - x).toNat = 0 := by omega

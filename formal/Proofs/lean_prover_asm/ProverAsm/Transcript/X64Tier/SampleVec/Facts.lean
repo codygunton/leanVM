@@ -111,7 +111,7 @@ theorem F192At.of_bytes {d : DataMem} {a : BitVec 64} {x : E} (h : BytesAt d a x
 
 /-- **24 bytes a walk copied** into region `r` by three 8-byte loads from `o'` of region `r'` and
 stores. -/
-theorem copy24 [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem copy24 [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hsz : 24 ≤ sz)
     {r' o' : Nat} {bs : List UInt8} (hlen : bs.length = 24)
     (hsrc : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs)
@@ -145,7 +145,7 @@ theorem fsAt_cleared {d d' : DataMem} {a : BitVec 64} {s : Sponge} (h : FsAt d a
     hat (8 + j) (by rw [hBl]; simp [stateSize] at hj ⊢; omega), List.getElem_drop]
 
 /-- **The tag word of a state**: `tagOf` of its sponge. -/
-theorem load_tagOf [Kraken.Labels] {env : Env} {r : Nat} {s : Sponge}
+theorem load_tagOf [Host] {env : Env} {r : Nat} {s : Sponge}
     (h : FsAt env.mem0 (env.base r) s) : env.load r 0 8 = tagOf s := by
   obtain ⟨B, hB, hat⟩ := h
   have h8 : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 0) (B.take 8) := fun i hi ↦ by
@@ -191,18 +191,18 @@ def W (N : Nat) (m0 : MachineData) (buf : BitVec 64) (a : BitVec 64) : Prop :=
     InRange buf (24 * nOf m0) a
 
 /-- The base of `malloc`'s GOT slot, ghost 18. -/
-def Labs [Kraken.Labels] (g : Nat → BitVec 64) : Prop := g 18 = gotAddr "malloc"
+def Labs [Host] (g : Nat → BitVec 64) : Prop := g 18 = gotAddr "malloc"
 
 /-- What `malloc` did, called from `m1` with RSP the frame's base, returning `buf` in `m2`, and
 memory since at `d` (`W`). -/
-def Mal [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData)
+def Mal [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData)
     (buf : BitVec 64) (d : MachineData) : Prop :=
   0 < nOf m0 ∧ nOf m0 < 384307168202282326 ∧
     ∃ (m1 m2 : MachineData) (σ' : RtState),
       reg m1 .rdi = BitVec.ofNat 64 (24 * nOf m0) ∧
       rspOf m1 = rspOf m0 - BitVec.ofNat 64 frameSize ∧ SameOutside m0.dmem m1.dmem (Frame m0) ∧
       KeptRel (rtRel σ.own) m0.dmem m1.dmem ∧
-      Allocated rt Sm σ σ' m1 m2 buf (24 * nOf m0) (MallocAligned (24 * nOf m0)) ∧
+      Allocated rt Sm σ σ' m1 m2 buf (24 * nOf m0) (MallocAligned (24 * nOf m0)) Host.refuses ∧
       Kept m2.dmem d.dmem ∧ SameOutside m2.dmem d.dmem (W N m0 buf) ∧ d.df = false
 
 /-- A range the precondition gives: data memory at the entry, not wrapping, not the runtime's. -/
@@ -214,7 +214,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sm N : Nat} {σ : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {Sm N : Nat} {σ : RtState} {m0 : MachineData}
 
 /-- **Memory since `malloc` after a step** that keeps mapped memory and the direction flag and
 writes only in `W`. -/
@@ -232,7 +232,7 @@ theorem Mal.df {buf : BitVec 64} {d : MachineData} (hmal : Mal rt Sm N σ m0 buf
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h⟩ := hmal
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte mapped at `malloc`'s call and not the runtime's is no byte of the block.** -/
 theorem handed_ne {S : Nat} {σ σ' : RtState} {m1 m2 : MachineData} {buf : BitVec 64} {n : Nat}
     (hh : Handed S σ σ' (fun _ ↦ False) m1 m2 buf n) {q : BitVec 64}
@@ -246,7 +246,7 @@ theorem handed_ne {S : Nat} {σ σ' : RtState} {m1 m2 : MachineData} {buf : BitV
     exact absurd hmap (by decide)
   · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Ranges that share no byte and do not wrap are apart. -/
 theorem apart_of_ne {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (ha : NoWrap a n)
     (h : ∀ i < n, ∀ j < n', a + BitVec.ofNat 64 i ≠ b + BitVec.ofNat 64 j) : Apart a n b n' := by
@@ -296,7 +296,7 @@ theorem buf_apart {buf : BitVec 64} {d : MachineData} (hmal : Mal rt Sm N σ m0 
     rw [← he, h] at this
     exact absurd this (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `malloc`'s scratch stack, below the frame, is on the callees' stack. -/
 theorem scratch_below {m1 : MachineData} (hr1 : rspOf m1 = rspOf m0 - BitVec.ofNat 64 frameSize)
     (hSm : Sm + frameSize ≤ N) (hN : N ≤ (rspOf m0).toNat) {a : BitVec 64}

@@ -99,9 +99,10 @@ def entsX : List Ent := [(BitVec.ofNat 64 bcP, 4, z 4), (BitVec.ofNat 64 exP, 29
 def mX (d : DataMem) : MachineData where
   regs := { rsp := 0x3FFFFC08, rdi := 0x28000500, rsi := 0x28000400, rdx := 0x3FFFFC60, rcx := 0x3FFFFD88, r8 := 0x28000640, r9 := 1 }
   dmem := dX d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The entry of Prove that the records name: the call of `cpu::prove` itself, with the library's budget `B`. -/
-noncomputable def bX [Kraken.Labels] [End] (ws : List Nat) (G C : Label → Nat) (B : Nat) : ProverX64V3Clmul.Shim.Ctx := ⟨0, mQ ws G C, wrt B, stackX, σQ, 0, 0⟩
+noncomputable def bX [Host] [End] (ws : List Nat) (G C : Label → Nat) (B : Nat) : ProverX64V3Clmul.Shim.Ctx := ⟨0, mQ ws G C, wrt B, stackX, σQ, 0, 0⟩
 
 end
 
@@ -459,9 +460,9 @@ theorem sharedStateX (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) 
 /-- The bytes that the run from the call of `cpu::prove` may write. -/
 abbrev zoneX (ws : List Nat) (G C : Label → Nat) (p : BitVec 64) : Prop := callMine stackX (mQ ws G C) p ∨ HeldMem σQ (sharedQ G C) p
 
-omit [Host] [End] H in
+omit H in
 /-- The callee's stack and the frame are the call's own stack. -/
-theorem stack_zone [Kraken.Labels] [End] (h : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010) : scratchRet (mQ ws G C) stackX q := by
+theorem stack_zone (h : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010) : scratchRet (mQ ws G C) stackX q := by
   unfold scratchRet
   rw [show rspOf (mQ ws G C) = 0x40000008#64 from rfl, show 0x40000008#64 - BitVec.ofNat 64 stackX = BitVec.ofNat 64 0x3FFE0008 by decide, show stackX + 8 = 0x20008 by decide]
   exact rgN' (by omega) (by decide)

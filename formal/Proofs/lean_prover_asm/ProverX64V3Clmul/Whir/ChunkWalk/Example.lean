@@ -35,7 +35,7 @@ def exMem (ws : List Nat) (l : BitVec 64) (bs : List UInt8) : DataMem :=
 def exM (ws : List Nat) (l : BitVec 64) (bs : List UInt8) (sp s e : Nat) : MachineData :=
   { regs := { rsp := UInt64.ofBitVec (exP sp), rdi := UInt64.ofBitVec (exP 0), rsi := UInt64.ofBitVec (BitVec.ofNat 64 s),
               rdx := UInt64.ofBitVec (BitVec.ofNat 64 e) },
-    dmem := exMem ws l bs }
+    dmem := exMem ws l bs, fsBase := 0 }
 
 /-- The bytes `bs'` are in the array from byte `o`. -/
 def holds (ws : List Nat) (o : Nat) (bs' : List UInt8) : Bool :=

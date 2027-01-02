@@ -108,7 +108,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Machi
 
 /-- **From the rounds' end the test**, the batch's first nonce kept. -/
 theorem post_step_first {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 post (fact m0 23) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' st' ∧
@@ -145,7 +145,7 @@ theorem post_step_first {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From the rounds' end the test**. -/
 theorem post_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 post (fact m0 23) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' st' ∧
@@ -342,7 +342,7 @@ theorem none_leaf (hst : StackOk m0 firstNonceStack) {t : Nat} (ht : t < 4)
 /-- **The test at lane `t`**: the lane passes and the function returns it; or the next lane; or
 the next batch, its first nonce 4 more; or the range is done and the function returns none. -/
 theorem test_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     {t : Nat} (ht : t < 4) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (test t) (fact m0 (24 + t)) g st) :
     Eventually tr (fun st' => Done m0 st' ∨ ∃ j' g',

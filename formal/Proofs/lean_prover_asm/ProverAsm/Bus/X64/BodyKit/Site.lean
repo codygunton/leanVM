@@ -34,7 +34,7 @@ structure TaskStep (it : BitVec 64) (m s : MachineData) : Prop where
 
 /-- **What a site asks of the entry** besides `Home`: `IN_TASK` is none of the bytes that a dispatch or a worker's start reads, nor of a GOT slot, `GLOBAL_PANIC_COUNT` does not wrap around, and the job's vtable is read-only data
 off what the pool and its threads use. -/
-structure SiteHome [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw : List (BitVec 64 × Nat)) (m0 : MachineData) (vt : Label) : Prop where
+structure SiteHome [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw : List (BitVec 64 × Nat)) (m0 : MachineData) (vt : Label) : Prop where
   reads : ¬ DispatchReads pool wp T cell m0.dmem (tb + addrOf inTaskDtpoffLabel)
   thread : 2 ≤ T → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel)
   got : GotApart (tb + addrOf inTaskDtpoffLabel) 1
@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [LocalArea] [Kraken.Labels] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [LocalArea] [Host] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m s : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {q : BitVec 64} {C : SiteC}
 
 local notation "Kept'" => KeptAt rt S σ T pool wp tb cell sc
@@ -57,7 +57,7 @@ local notation "it" => tb + addrOf inTaskDtpoffLabel
 /-- The state `m` with RSP at the top of the local area: the entry of the site's function, for the pool's contract. -/
 @[expose] def topOf (m0 m : MachineData) : MachineData := { m with regs := m.regs.set64 .rsp (rspOf m0 - BitVec.ofNat 64 (depth m0 - LocalArea.bytes)) }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem top_rsp : rspOf (topOf m0 m) = rspOf m0 - BitVec.ofNat 64 (depth m0 - LocalArea.bytes) := by
   show (m.regs.set64 .rsp _).get64 .rsp = _
   exact get64_set64_self _ _ _

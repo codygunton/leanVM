@@ -229,7 +229,7 @@ theorem events_at_own
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)
     {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState} {m0 m : MachineData}
     -- The call of `execute_once` in the execution `r` from Prove's entry.
-    (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) :
+    (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) :
     EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n := by
   refine ⟨⟨B.contracts, eventsLinked_of hl hm A.loaded, B.df⟩, ?_⟩
   have hN := fun hu ↦ namedEnds (hC hu) hu hr h0
@@ -257,7 +257,7 @@ theorem events_at_own
     hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
   rw [← hk] at seed
-  obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn
+  obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hbase hn
   · exact ⟨j, hj, .inl (stop_on j (h.resolve_right fun hn ↦ hn (runs j)))⟩
   obtain ⟨c, hc, hcj, hcold, hpool⟩ := call_tight (rt := b.rt) (Sl := b.rt.budget) hks c2 c3 A.loaded B.contracts B.df h1 h2 h3 hGw (hn ▸ hr.runs hj) h
   replace hc : RunCallTight b.rt tb off S ks x program m c := hc
@@ -277,7 +277,7 @@ theorem events_at_own
   rw [← C.plan, ← C.seed] at hfit'
   rw [← C.tls] at L1
   obtain ⟨j', hj', h | ⟨c', a1, L2, F2, hw2, h⟩⟩ := segRun_each_lib (U := PoolUninit b.m0.dmem) (Stop := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st)
-    (Setup := fun st ↦ PoolStopOf Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hr hcj c2.merge (by rw [C.rt]; exact .of_contracts B.contracts) hfit' (hK ▸ ⟨tightKit_bare R', hnl⟩) L1 F C.pre
+    (Setup := fun st ↦ PoolStopOf Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hr hbase hcj c2.merge (by rw [C.rt]; exact .of_contracts B.contracts) hfit' (hK ▸ ⟨tightKit_bare R', hnl⟩) L1 F C.pre
     (by rw [C.rt, C.tls]; exact B.contracts.1) (by rw [C.stack]; omega) hpool (C.seed ▸ loopBy_seed) (C.seed ▸ ShortBy.start hv A.made) (fun hw ↦ cold (hcold hw)) (fun _ h ↦ .inl (.inl h))
     (fun hu ↦ by rw [C.rt, C.tls]; exact (setupStops_ends (hN hu) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨hu, h⟩).poolEnds)
     (fun hu Si hS h ↦ by
@@ -301,7 +301,7 @@ theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteE
     -- Only for a process with no pool: the conditions of the two setups.
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩)
     {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 : RtState} {m0 m : MachineData}
-    (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl false m) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) :
+    (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl false m) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) :
     ∃ j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x program) .never (r j)) := by
   have hN := fun hu ↦ namedEnds (hC hu) hu hr h0
   obtain ⟨c1, -, -⟩ := execCode_of_listPlaced hl
@@ -328,7 +328,7 @@ theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteE
     hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
   rw [← hk] at seed
-  obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn
+  obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hbase hn
   · exact ⟨j, hj, .inl (stop_on j (h.resolve_right fun hn ↦ hn (runs j)))⟩
   obtain ⟨-, -, pb, bl', -, hpc, -, -, hpre⟩ := h
   let c : SegRun.Top.Ctx :=

@@ -28,7 +28,7 @@ variable {Stp : MachineState → Prop}
 
 /-- **The equal partition's copy by sixteen words** (`x16`): the first partition's, `v` past the left
 part (ghost 69). -/
-def PX16 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PX16 [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PW16 q L ℓ m0 sizes xs A cur B e c sp pp cc g d ∧
     g 69 = g 22 + BitVec.ofNat 64 (8 * (cur.filter q).length)
@@ -36,7 +36,7 @@ def PX16 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (si
 /-- **By four words** (`x4`) after `cc` words: the scratch's `4` words before the copied ones (ghosts
 61, 67), `cc` (62), `v` past the left part (69), the multiple of `4` (65), `v`'s `4` words after the
 copied ones (68). -/
-def PX4 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PX4 [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PRW q L ℓ m0 sizes xs A cur B e c sp pp cc g d ∧
     g 61 = reg m0 .rdx + BitVec.ofNat 64 (8 * (cur.length - cc - 4)) ∧ g 62 = BitVec.ofNat 64 cc ∧
@@ -46,7 +46,7 @@ def PX4 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (siz
     cc % 4 = 0 ∧ cc + 4 ≤ 4 * ((cur.filter fun x => !q x).length / 4)
 
 /-- **By one word** (`x1`): the first partition's, `v` past the left part (ghost 69). -/
-def PX1 [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PX1 [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp cc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PW1 q L ℓ m0 sizes xs A cur B e c sp pp cc g d ∧
     g 69 = g 22 + BitVec.ofNat 64 (8 * (cur.filter q).length)
@@ -74,7 +74,7 @@ theorem keySort_eqP {sizes cur : List Nat} {pp : Nat}
   exact keySort_short sizes (by simp)
 
 /-- **The right part as `cur`**: `v` holds `(A ++ l) ++ R ++ B`, the left part `l` the pivot alone. -/
-theorem sub_right [Kraken.Labels] {m0 : MachineData} {sizes xs A cur B : List Nat} {pp : Nat}
+theorem sub_right [Host] {m0 : MachineData} {sizes xs A cur B : List Nat} {pp : Nat}
     {g g' : Nat → BitVec 64} {d : MachineData}
     (hl1 : cur.filter (qE sizes cur pp) = [cur.getD pp 0])
     (h : SubW m0 sizes xs A cur B (rcopy (qE sizes cur pp) cur

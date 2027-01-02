@@ -71,7 +71,7 @@ theorem trunc_merge (x y : BitVec 64) :
   by_cases h8 : i < 8 <;> simp [h8, hi]
 
 /-- **A symbol of `k` and `c` alone**: its value is its value in `EKC`. -/
-theorem eval_kc [Kraken.Labels] {env : Env} {s : Sym}
+theorem eval_kc [Host] {env : Env} {s : Sym}
     (he : s.eval env = @Sym.eval noLabels (envKC (env.vars 2) (env.vars 22)) s) {k c : Nat}
     (h2 : env.vars 2 = BitVec.ofNat 64 k) (h22 : env.vars 22 = BitVec.ofNat 64 c) : s.eval env = vKC k c s := by
   rw [he, h2, h22]
@@ -89,7 +89,7 @@ theorem entW_mem : ∀ w ∈ entW, w ∈ cT1.words := by decide +kernel
 
 theorem entW_none : ∀ w ∈ entW, ∀ t < 8, findWrite 0 (w.off + t) cT1.S.mem = none := by decide +kernel
 
-theorem ite_eq_lit [Kraken.Labels] {env : Env} {i j : Nat} (h : env.vars 24 = BitVec.ofNat 64 i) (a b : Sym) :
+theorem ite_eq_lit [Host] {env : Env} {i j : Nat} (h : env.vars 24 = BitVec.ofNat 64 i) (a b : Sym) :
     (Sym.ite (.cmp .eq .W64 (.var 24) (.lit j)) a b).eval env =
       if (BitVec.ofNat 64 i == BitVec.ofNat 64 j) = true then a.eval env else b.eval env := by
   show (if CmpOp.apply .eq .W64 (env.vars 24) (BitVec.ofNat 64 j) = true then a.eval env else b.eval env) = _

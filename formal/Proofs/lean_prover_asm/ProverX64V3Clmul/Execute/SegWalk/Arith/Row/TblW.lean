@@ -9,6 +9,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.Cfg.Call2
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `Xor`/`Mul` handler (x86-64), `row`: the tables' walks
@@ -57,7 +58,7 @@ sym_walk wRowX := run code jt [xorT.fin] xorT.row (rowCut xorT).S
 public section
 
 /-- The row's offset in its chunk, `24 len`. -/
-theorem rowOffS_eval [Kraken.Labels] (E : Env) (x : Sym) (n : Nat)
+theorem rowOffS_eval [Host] (E : Env) (x : Sym) (n : Nat)
     (hx : x.eval E = BitVec.ofNat 64 n) :
     (rowOffS x).eval E = BitVec.ofNat 64 (24 * n) := by
   show (mkBin .mul .W64 (RowKit.n3Of x) (.lit 8)).eval E = _
@@ -76,15 +77,15 @@ theorem mulOk : mulT.Ok where
 
 theorem ok_drainM : drainOk mulT wTagM.S0 wTagM.S1 wLoopM.S0 wLoopM.S1 wGrownM.S0 wBodyM.S0 wDrainedM.S0
     wDrainedM.S1 wMretM.S1 wMretM.S2 wPushedM.S0 wHdrSM.S0 wHdrM.S0 wRowM.S0 = true := by
-  decide +kernel
+  heavy_decide
 
-theorem ok_bornM : (bornList mulT).all id = true := by decide +kernel
+theorem ok_bornM : (bornList mulT).all id = true := by heavy_decide
 
-theorem mem_tagM : wTagM.S0.mem = tagMem mulT ∧ wTagM.S1.mem = tagMem mulT := by decide +kernel
-theorem mem_bodyM : wBodyM.S0.mem = bodyMem mulT := by decide +kernel
+theorem mem_tagM : wTagM.S0.mem = tagMem mulT ∧ wTagM.S1.mem = tagMem mulT := by heavy_decide
+theorem mem_bodyM : wBodyM.S0.mem = bodyMem mulT := by heavy_decide
 theorem mem_drainedM : wDrainedM.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
-    wDrainedM.S1.mem = drainedMem := by decide +kernel
-theorem mem_hdrSM : wHdrSM.S0.mem = hdrSMem mulT := by decide +kernel
+    wDrainedM.S1.mem = drainedMem := by heavy_decide
+theorem mem_hdrSM : wHdrSM.S0.mem = hdrSMem mulT := by heavy_decide
 theorem mem_rowM : rowMemOk mulT wRowM.S0 := by unfold rowMemOk; decide +kernel
 theorem rsp_pushM : pushRsp wMretM.S0 wDrainedM.S1 wMretM.S1 wPushedM.S0 wHdrSM.S0 wHdrM.S0 wRowM.S0 := by
   unfold pushRsp; decide +kernel
@@ -137,15 +138,15 @@ theorem xorOk : xorT.Ok where
 
 theorem ok_drainX : drainOk xorT wTagX.S0 wTagX.S1 wLoopX.S0 wLoopX.S1 wGrownX.S0 wBodyX.S0 wDrainedX.S0
     wDrainedX.S1 wMretX.S1 wMretX.S2 wPushedX.S0 wHdrSX.S0 wHdrX.S0 wRowX.S0 = true := by
-  decide +kernel
+  heavy_decide
 
-theorem ok_bornX : (bornList xorT).all id = true := by decide +kernel
+theorem ok_bornX : (bornList xorT).all id = true := by heavy_decide
 
-theorem mem_tagX : wTagX.S0.mem = tagMem xorT ∧ wTagX.S1.mem = tagMem xorT := by decide +kernel
-theorem mem_bodyX : wBodyX.S0.mem = bodyMem xorT := by decide +kernel
+theorem mem_tagX : wTagX.S0.mem = tagMem xorT ∧ wTagX.S1.mem = tagMem xorT := by heavy_decide
+theorem mem_bodyX : wBodyX.S0.mem = bodyMem xorT := by heavy_decide
 theorem mem_drainedX : wDrainedX.S0.mem = ⟨0, 0, 8, .retAddr⟩ :: drainedMem ∧
-    wDrainedX.S1.mem = drainedMem := by decide +kernel
-theorem mem_hdrSX : wHdrSX.S0.mem = hdrSMem xorT := by decide +kernel
+    wDrainedX.S1.mem = drainedMem := by heavy_decide
+theorem mem_hdrSX : wHdrSX.S0.mem = hdrSMem xorT := by heavy_decide
 theorem mem_rowX : rowMemOk xorT wRowX.S0 := by unfold rowMemOk; decide +kernel
 theorem rsp_pushX : pushRsp wMretX.S0 wDrainedX.S1 wMretX.S1 wPushedX.S0 wHdrSX.S0 wHdrX.S0 wRowX.S0 := by
   unfold pushRsp; decide +kernel

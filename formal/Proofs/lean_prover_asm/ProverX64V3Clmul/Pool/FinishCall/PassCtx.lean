@@ -38,7 +38,7 @@ namespace SiteG
 
 @[expose] public section
 
-variable [Kraken.Labels] (F : SiteG)
+variable [Host] (F : SiteG)
 
 /-- `run`'s frame and stack. -/
 structure CtxStack : Prop where
@@ -83,7 +83,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : SiteG} {rt : Runtime} {d d' : DataMem}
+variable [Host] {F : SiteG} {rt : Runtime} {d d' : DataMem}
 
 /-! ## The runtime and the stack -/
 
@@ -229,7 +229,7 @@ theorem PassCtx.pool_nw (h : F.PassCtx rt) (hT : 2 ≤ F.T) : NoWrap F.p poolByt
 theorem PassCtx.arr_not_pool (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : BitVec 64} (hq : InRange F.wp (workerBytes * F.T) q) : ¬ InRange F.p poolBytes q :=
   not_inRange_of_apart (h.poolPre hT).workers (h.pool_nw hT) (PoolAt.array (h.poolPre hT).pool).2 hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Pool` word at offsets that the window does not write. -/
 theorem win_pool (hnw : NoWrap F.p poolBytes) (hret : ∀ q, InRange F.p poolBytes q → ¬ InRange (F.R - 8#64) 8 q) {i : Nat} (hi : i < poolBytes)
     (h8 : 8 ≤ i) (he : i < 256 ∨ 264 ≤ i) : ¬ F.WinW (F.p + BitVec.ofNat 64 i) := by
@@ -263,7 +263,7 @@ theorem lateFree_pool (h : F.PassCtx rt) (hT : 2 ≤ F.T) {q : BitVec 64} (hq : 
       exact this) (by have := h.T59; unfold workerBytes; omega)))⟩
     exact ⟨.inl (.inl hm), .inl hm⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An offset of the `Pool` in one of its words. -/
 theorem pool_in (hnw : NoWrap F.p poolBytes) {o n i : Nat} (hi : i < poolBytes) (hon : o + n ≤ poolBytes) (hn : 0 < n) :
     InRange (F.p + BitVec.ofNat 64 o) n (F.p + BitVec.ofNat 64 i) ↔ o ≤ i ∧ i < o + n := by

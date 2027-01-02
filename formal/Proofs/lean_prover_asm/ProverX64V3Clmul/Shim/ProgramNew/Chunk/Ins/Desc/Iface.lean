@@ -100,7 +100,7 @@ def _root_.ProverX64V3Clmul.Shim.ProgramNew.Chunk.FNode.AtIns (d : DataMem) (n :
     n.h = 0 ∧ n.edges = []
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The blocks loop's facts mid-insert**, block `cj`, the `w`th word the key: the function holds
 the nodes' blocks `ns` and `ex`; each `Vec` at most `w - 1 - loW cj` long; room for one more entry. -/
@@ -138,7 +138,7 @@ holds its block when not `0`. -/
 def PSA (cj w i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ ns n, PBase rt r cj w ns (if g 81 = 0 then [] else [(g 81, 368)]) g d ∧
     Links ns (g 69) (g 70).toNat ∧ entries ns = (g 71).toNat ∧ (∀ m ∈ ns, m.At d.dmem) ∧ n ∈ ns ∧
-    n.a = g 80 ∧ n.h = 0 ∧ n.vals.length = 11 ∧ i ≤ 11
+    n.a = g 80 ∧ n.h = 0 ∧ n.vals.length = 11 ∧ i ≤ 11 ∧ (g 81 = 0 → Host.refuses)
 
 /-- The middle entry's `Vec` (`91` capacity, `92` buffer, `93` length): within its capacity, below
 `2^63`, at most `w - 1 - loW cj` long, of capacity at most `2^15` (`VecsOk`'s). -/

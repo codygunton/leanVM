@@ -77,8 +77,8 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : c.tie = fun _ bl ↦ ∀ b 
   have ho : ∀ b ∈ bl, b.1.toNat % 8 = 0 := by
     have := hrt.tie
     rwa [ht] at this
-  rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, hg, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive (by rw [ht]; exact ho)⟩
+  rcases hal.2 with ⟨h0, hlive, hr⟩ | ⟨h0, hH, hg, hlive⟩
+  · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive (by rw [ht]; exact ho), hr⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt hk hal.1 hH hlive (by rw [ht]; exact fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ hg 3 (by decide) h8) (ho b))⟩
 
 /-- **`BitFold::new`'s run and its named stops**: a panic for a row that is not of one of the lengths `chunkCounts`, or one of the two `malloc`s that
@@ -101,7 +101,7 @@ theorem new_ends_out (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : Mallo
   have key : ∀ {σ' : RtState} {bl : List (BitVec 64 × Nat)} {n : Nat} {st st' : MachineState}, MalRet c σ' bl n st st' →
       rt.DataOk (fun _ ↦ False) st'.data.dmem ∧ (reg st'.data .rax ≠ 0 → ∀ q, InRange (reg st'.data .rax) n q → ∀ b, ¬ rt.Fixes q b) := fun {σ1 bl n st st2} h ↦ by
     obtain ⟨-, -, -, -, σ2, hc⟩ := h
-    have hi : RtAt rt σ2 st2.data.dmem := by rcases hc with ⟨_, h⟩ | ⟨_, h⟩ <;> exact h.at' trivial
+    have hi : RtAt rt σ2 st2.data.dmem := by rcases hc with ⟨_, h, -⟩ | ⟨_, h⟩ <;> exact h.at' trivial
     refine ⟨.of_inv hi.1 fun _ h ↦ h.elim, fun hne q hq ↦ ?_⟩
     rcases hc with ⟨h0, _⟩ | ⟨_, h⟩
     · exact absurd h0 hne

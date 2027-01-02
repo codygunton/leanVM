@@ -43,7 +43,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `call` slot of the vtable `vtl`** is off all that the call and the pool's threads write; `it` is `IN_TASK`'s
 byte. -/

@@ -535,9 +535,9 @@ theorem absorb_nonce_confined : AbsorbNonceConfined := by
 /-- `transcript_absorb_nonce` binds a grinding nonce: `absorb_nonce_confined` on the whole
 memory, by the frame of a restricted run. -/
 theorem absorb_nonce_correct : AbsorbNonceCorrect :=
-  fun hAbsorbNonce hKeccakF sponge nonce initState retAddr hyps =>
+  fun {h _ _} hAbsorbNonce hKeccakF sponge nonce initState retAddr hyps =>
     returns_of_frame (fun _ _ hsub h ↦ stateAt_of_memSub hsub h)
-      (absorb_nonce_confined hAbsorbNonce hKeccakF sponge nonce initState retAddr hyps).2
+      (@absorb_nonce_confined h.alone _ _ hAbsorbNonce.alone hKeccakF.alone sponge nonce initState retAddr hyps).2
 
 end
 

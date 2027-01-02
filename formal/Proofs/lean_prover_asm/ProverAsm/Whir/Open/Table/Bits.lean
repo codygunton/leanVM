@@ -162,7 +162,7 @@ public section
 /-! ## The product's words -/
 
 section
-variable [Kraken.Labels] {env : Env} {s : E} {w j : Nat}
+variable [Host] {env : Env} {s : E} {w j : Nat}
 
 theorem one_bit : ∀ w : Fin 192, BinOp.shl.apply .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 w.val) = 1#64 <<< (w.val % 64) := by decide +kernel
 
@@ -208,7 +208,7 @@ theorem product_words : (rW j 0).eval env = lw0 (coordinateBasis w * s) ∧ (rW 
 end
 
 section
-variable [Kraken.Labels] {env : Env} {b s : E} (h19 : env.vars 19 = lw2 s ^^^ lw0 s) (h21 : env.vars 21 = lw0 b ^^^ lw2 b) (h23 : env.vars 23 = pl (lw0 b) (lw0 s)) (h24 : env.vars 24 = ph (lw0 b) (lw0 s)) (h25 : env.vars 25 = pl (lw1 b) (lw1 s))
+variable [Host] {env : Env} {b s : E} (h19 : env.vars 19 = lw2 s ^^^ lw0 s) (h21 : env.vars 21 = lw0 b ^^^ lw2 b) (h23 : env.vars 23 = pl (lw0 b) (lw0 s)) (h24 : env.vars 24 = ph (lw0 b) (lw0 s)) (h25 : env.vars 25 = pl (lw1 b) (lw1 s))
   (h26 : env.vars 26 = ph (lw1 b) (lw1 s)) (h27 : env.vars 27 = BitVec.ofNat 64 tab0) (h28 : env.vars 28 = BitVec.ofNat 64 tab1)
 include h19 h21 h23 h24 h25 h26 h27 h28
 

@@ -68,7 +68,7 @@ theorem lane_out (hp : NativeRustcX64.Placed code k) (h : Site D t) (r : Rest D 
     (fun q hq => lane_rd h rdi hx tok hc (by rw [h54] at hq; exact hq))
     (fun q hq => lane_wr (d := d) (u := u) (line := line) (σ := γ.rt) tok hc (by rw [h54] at hq; exact hq))
     (lane_loopIn hp hx _ (Nat.lt_succ_self _) hA)
-  refine (Eventually.of_imp (fun s P hs => (jConf D t c m0 γ).lift s P hs) run).bindR fun _ ⟨g1, h306, e1⟩ => ?_
+  refine (Eventually.of_lift (fun s P hs => (jConf D t c m0 γ).lift s P hs) run).bindR fun _ ⟨g1, h306, e1⟩ => ?_
   have hcp : CopyIn (jConf D t c m0 γ) (jctx D t c m0 γ.rt line u d) (g1 54) := by
     rw [e1, h54]
     exact copy_in h rdi r.pre.2.2.2.2.1 hx tok hc h1 h2

@@ -124,7 +124,7 @@ def oneMem : Instr → Bool
 
 /-- The number in the displacement. -/
 def dispA : AddrExpr → Option Int64
-  | ⟨_, _, .int64 v⟩ => some v
+  | ⟨_, _, .int64 v, _⟩ => some v
   | _ => none
 
 def dispRm {w : Width} : RegOrMem w → Option Int64
@@ -219,9 +219,13 @@ private theorem addr_ok (h : evalX64Const pc nx adr e = some v) (a : AddrExpr) :
     | some b =>
       obtain ⟨r, s⟩ := b
       cases r <;> cases s <;> rfl
+  have h3 : (a.seg == a.seg) = true := by
+    cases a.seg with
+    | none => rfl
+    | some b => cases b; rfl
   unfold addrMatches setA constMatches
   dsimp only
-  rw [h1, h2, h]
+  rw [h1, h2, h3, h]
   simp [evalX64Const]
 
 private theorem rm_ok (h : evalX64Const pc nx adr e = some v) {w : Width} (a : RegOrMem w) :
@@ -354,7 +358,7 @@ theorem match_setDisp {i : Instr} (hi : oneMem i = true) (h : evalX64Const pc nx
 /-! ## The decoded instruction is its own `setDisp` -/
 
 private theorem dispA_ok {a : AddrExpr} (h : dispA a = some v) : setA (.int64 v) a = a := by
-  obtain ⟨b, i, d⟩ := a
+  obtain ⟨b, i, d, g⟩ := a
   cases d <;> cases h
   rfl
 

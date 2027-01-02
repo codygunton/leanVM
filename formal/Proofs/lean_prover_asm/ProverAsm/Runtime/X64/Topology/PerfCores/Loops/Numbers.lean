@@ -43,7 +43,7 @@ end
 public section
 
 /-- A flag's byte in a cleared register. -/
-theorem setb [Kraken.Labels] {c : SBool} (env : Env) :
+theorem setb [Host] {c : SBool} (env : Env) :
     ∃ b ≤ 1, (Sym.bin .merge .W8 (.lit 0) (.ite c (.lit 1) (.lit 0))).eval env = BitVec.ofNat 64 b := by
   cases h : c.eval env
   · refine ⟨0, by decide, ?_⟩

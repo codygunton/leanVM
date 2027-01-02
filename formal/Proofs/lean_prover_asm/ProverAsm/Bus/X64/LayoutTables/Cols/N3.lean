@@ -6,6 +6,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Cols.Cuts
 public import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutColsClosure0
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutColsClosure0
+import ProverAsm.Heavy
 
 /-!
 # `cols` for three names
@@ -212,9 +213,6 @@ theorem cols3_spec [Host] {k S : Nat} (hp : Placed code k) (hfs : 56 ≤ S) : Co
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.Cols.N3.cols3_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms cols3_spec
+#guard_axioms cols3_spec
 
 end ProverAsm.Bus.X64.LayoutTables.Cols.N3

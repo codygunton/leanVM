@@ -22,7 +22,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Runtime.HashTable.RawTable ProverAsm.
 public section
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 theorem cur_zero (t : Tab C) (nm : Nat) : cur t nm 0 = N0 C nm := by
   unfold cur; rw [done_zero]; rfl

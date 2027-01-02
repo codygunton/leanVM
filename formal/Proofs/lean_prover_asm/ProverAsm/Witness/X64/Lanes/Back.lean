@@ -25,7 +25,7 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf load_of_wordAt wordOf_eq_of
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The back edge's environment at `d`: R13 the commit's, ghost `30`. -/
 def bEnv (c : Call) (w : Nat) (d : MachineData) : Env :=
@@ -40,7 +40,7 @@ public section
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 theorem h8F : 8 ≤ c.F.toNat := by have := h.F_ge; omega
@@ -185,7 +185,7 @@ theorem rbp_ptr140 {w : Nat} {d d' : MachineData} {S : SState} (hm : Match (bEnv
   rw [BitVec.ofInt_ofNat]
   exact sub_add_ofNat (a := 48) (b := 40) (by decide) (by decide)
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 theorem shl9_succ (w : Nat) : BitVec.ofNat 64 (w + 1) <<< 9 = (BitVec.ofNat 64 w <<< 9) + 512#64 := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_add, BitVec.toNat_ofNat, Nat.shiftLeft_eq]

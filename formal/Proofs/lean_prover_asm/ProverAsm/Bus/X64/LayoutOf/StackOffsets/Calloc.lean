@@ -122,9 +122,8 @@ theorem UsizesAt.set {d d' : DataMem} {b : BitVec 64} {l : List Nat} {i v : Nat}
     rw [off, addr_add]
     exact he _ (by omega) (by omega)
 
-omit [Host] in
 /-- **After `calloc(8 n, 1)`**: `pc`'s facts, the order's buffer kept. -/
-theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Nat → BitVec 64}
+theorem calloc_pc {σ1 : RtState} {d1 d2 : MachineData} {g' : Nat → BitVec 64}
     (hrt1 : RtAt rt σ0 m0 σ1 d1) (hlive : σ1.live = (g' 26, 8 * sizes.length) :: σ0.live)
     (hnb : NewBlk σ0 m0 σ1 d1 (g' 26) (8 * sizes.length)) (h0 : g' 26 ≠ 0)
     (h8 : (g' 26).toNat % 8 = 0) (hord : UsizesAt d1.dmem (g' 26) (offsetsOrder sizes))
@@ -132,7 +131,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     (hrdi : (reg d1 .rdi).toNat = 8 * sizes.length) (hrsi : (reg d1 .rsi).toNat = 1)
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hscr : ∀ i < 8 * sizes.length, ¬scratch d1 Sr (g' 26 + BitVec.ofNat 64 i))
-    (hpost : CallocPost rt Sr σ1 d1 d2) (hdf2 : d2.df = false) (h32 : g' 32 = reg d2 .rax) :
+    (hpost : CallocPost rt Sr σ1 d1 d2 Host.refuses) (hdf2 : d2.df = false) (h32 : g' 32 = reg d2 .rax) :
     PPc rt σ0 m0 sizes g' d2 := by
   obtain ⟨σ2, hal, hz⟩ := hpost
   have hp := hal.1
@@ -161,7 +160,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     ⟨fun i hi => hp.keep.getRt (hnb.2.2 i hi).2 (hnb.1 i hi), hnb.2.1, fun i hi => ⟨(hnb.2.2 i hi).1, hnot2 i hi⟩⟩, h0, h8, ?_⟩
   rw [h32]
   rcases hal.2 with ⟨hq, hl⟩ | ⟨hq, hH, hal8, hl⟩
-  · exact .inl ⟨hq, by rw [hl, hlive]⟩
+  · exact .inl ⟨hq, by rw [hl.1, hlive], hl.2⟩
   · rw [hrdsi] at hH hal8 hl hz
     obtain ⟨-, hzb⟩ := hz hq
     refine .inr ⟨hq, by rw [hl, hlive], ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩,

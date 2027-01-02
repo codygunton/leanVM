@@ -48,14 +48,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f F n : Nat} {q : BitVec 64} {r : BitVec 64 × Nat} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Seen.keep (h : Seen S m0 n d r) (hd : ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) : Seen S m0 n d' r :=
   ⟨h.pos, h.noWrap, fun i hi ↦ by rw [hd _ (inRange_lt' hi)]; exact h.map i hi, h.stack, h.args⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of such a region. -/
 theorem Seen.part (h : Seen S m0 n d r) {o k : Nat} (ho : o + k ≤ r.2) (hk : 0 < k) : Seen S m0 n d (off r.1 o, k) := by
   have hw := h.noWrap
@@ -69,12 +69,12 @@ theorem Seen.part (h : Seen S m0 n d r) {o k : Nat} (ho : o + k ≤ r.2) (hk : 0
   have := h.map (o + i) (by omega)
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The body's RSP, 8 bytes into the frame's region. -/
 theorem body_rsp (F : Nat) : rspOf m0 - BitVec.ofNat 64 F = rspOf m0 - BitVec.ofNat 64 (F + 8) + BitVec.ofNat 64 8 := by
   rw [BitVec.ofNat_add, ← BitVec.sub_sub, BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The code offset `o` in the frame's region. -/
 theorem frame_slot (o : Nat) : (frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8) = slot m0 F o := by
   unfold slot frameReg
@@ -87,13 +87,13 @@ theorem frame_slot (o : Nat) : (frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8) = s
   ac_nf
   simp [← BitVec.sub_eq_add_neg]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of the frame, as a template asks it. -/
 theorem fr_word {o v : Nat} (h : WordAt d (slot m0 F o) 8 v) : WordAt d ((frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8)) 8 v := by
   rw [frame_slot]
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The same for a word with the value `v`, where the template has `x`. -/
 theorem word_in {o v : Nat} {x : BitVec 64} (h : WordAt d (slot m0 F o) 8 v) (hx : x.toNat = v) : WordAt d ((frameReg m0 F n).1 + BitVec.ofNat 64 (o + 8)) 8 x.toNat := by
   rw [hx]

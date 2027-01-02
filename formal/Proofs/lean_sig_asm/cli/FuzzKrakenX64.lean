@@ -123,7 +123,7 @@ def evalSeq (instrs : List Instr) (regs : Reg64s) (sf : StatusFlags) (seed : UIn
   let labels : Labels := { label? := fun _ => some 0 }
   let rsp : UInt64 := 0x7fff_0000
   let stack : DataMem := (List.range 64).foldl (fun m i => m.insert (BitVec.ofNat 64 (rsp.toNat - 64 + i)) 0) ∅
-  instrs.foldlM (init := { regs := { regs with rsp := rsp }, status := sf, dmem := stack }) fun data instr =>
+  instrs.foldlM (init := { fsBase := 0, regs := { regs with rsp := rsp }, status := sf, dmem := stack }) fun data instr =>
     go (@Instr.interp labels instr data ⟨0, 4⟩ (fun s' => .done ⟨s', 4⟩) (fun pc' s' => .done ⟨s', pc'⟩))
 where
   go : Effects → Except String MachineData

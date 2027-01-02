@@ -42,16 +42,14 @@ theorem g0_reg (r : Reg64) : g0 m0 r.idx = m0.regs.get64 r := by
 theorem g0_17 : g0 m0 17 = rspOf m0 - BitVec.ofNat 64 56 := by
   rw [g0, entryG_low (by decide)]; rfl
 
-omit [Host] in
 /-- The stack's bounds at the entry. -/
-theorem stack_facts [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) :
+theorem stack_facts (hpre : Sort4Pre rt S σ sizes xs m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hpre.1.1.1, hpre.1.1.2.1⟩
 
-omit [Host] in
 /-- A byte of the frame, the 64 bytes from 56 below the entry's RSP: on the stack, data memory, not
 the runtime's. -/
-theorem frame_ok [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
+theorem frame_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 56 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a ∧ (m0.dmem.get? a).isSome ∧ ¬σ.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -66,9 +64,8 @@ theorem frame_ok [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 
     (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega) (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega)
   exact hpre.1.1.2.2 i hi
 
-omit [Host] in
 /-- A range off the stack is apart from the frame. -/
-theorem apart_frame [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {b : BitVec 64} {n : Nat}
+theorem apart_frame (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {b : BitVec 64} {n : Nat}
     (h : OffStack m0 S b n) : Apart (rspOf m0 - BitVec.ofNat 64 56) 64 b n := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h2 := h.2
@@ -180,9 +177,8 @@ theorem leaf_fr {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g
       subst hq
       exact Or.inl (frame_region hA hc.1 hb (le_refl 56) h1 h2)
 
-omit [Host] in
 /-- **The four words at RDI**, where memory is as at the entry but in `Fr`. -/
-theorem src_of [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
+theorem src_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
     (h : SameOutside m0.dmem d (Fr m0)) : UsizesAt d (reg m0 .rdi) xs := by
   obtain ⟨-, hlen, hv, -, -, -, -, ⟨hoff, -⟩, -⟩ := id hpre
   have hoffV : OffStack m0 S (reg m0 .rdi) 32 := (hoff (reg m0 .rdi, 32) (by simp)).1
@@ -199,9 +195,8 @@ theorem src_of [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 �
   · have := usizes_mapped hv i (by rw [hlen]; exact hi)
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at this; cases this
 
-omit [Host] in
 /-- **`sizes`**, where memory is as at the entry but in `Fr`. -/
-theorem sizes_of [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
+theorem sizes_of (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {d : DataMem}
     (h : SameOutside m0.dmem d (Fr m0)) : UsizesAt d (reg m0 .rdx) sizes := by
   obtain ⟨-, -, -, -, hsz, -, -, ⟨hoff, -⟩, -⟩ := id hpre
   have hoffS : OffStack m0 S (reg m0 .rdx) (8 * sizes.length) :=
@@ -251,10 +246,9 @@ def Elem (m0 : MachineData) (sizes : List Nat) (a : BitVec 64) : Prop :=
   (∃ x < sizes.length, a = reg m0 .rdx + BitVec.ofNat 64 (8 * x)) ∨
     ∃ i < 4, a = reg m0 .rdi + BitVec.ofNat 64 (8 * i)
 
-omit [Host] in
 /-- **An element's 8 bytes**: data memory at the entry, not wrapping, apart from the frame and from
 the destination. -/
-theorem elem_ok [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
+theorem elem_ok (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {a : BitVec 64}
     (h : Elem m0 sizes a) :
     Mapped m0.dmem a 8 ∧ NoWrap a 8 ∧ Apart a 8 (rspOf m0 - BitVec.ofNat 64 56) 64 ∧
       Apart a 8 (reg m0 .rsi) 32 := by
@@ -287,10 +281,9 @@ theorem elem_ok [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 �
     · unfold Apart at hFV ⊢; rw [ht]; omega
     · unfold Apart at hDV ⊢; rw [ht]; omega
 
-omit [Host] in
 /-- **New element regions**: from `p` on, read-only elements of 8 bytes; the regions that are not
 read-only the frame and the destination; none born. -/
-theorem fresh_elems [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {B : Cut2}
+theorem fresh_elems (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hborn : B.born = [])
     (hel : ∀ r, p ≤ r → ∀ bb n, (B.regions g')[r]? = some (bb, n) →

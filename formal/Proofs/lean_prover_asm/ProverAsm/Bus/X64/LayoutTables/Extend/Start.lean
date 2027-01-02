@@ -40,7 +40,7 @@ abbrev σ0Head (e34 : Sym) : List (Nat × Sym) :=
     (35, .bin .add .W64 slotS (.lit 0))]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `cmpq` with `ja`: the branch is taken when `x` is above `y`. -/
 theorem gt_test (x y : Sym) {b : Bool}

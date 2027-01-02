@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
 /-- **Across a dispatch**, from the runtime at `σ1` with the entry's lines to `σ'` with `lines'`. -/
 theorem RInv.drain {σ1 σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
@@ -59,7 +59,7 @@ theorem RInv.drain {σ1 σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {m m'
 
 namespace RX.Pre
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The captures are in the frame**, from `fb + 16`. -/
 theorem reads_frame (hFnw : X.fb.toNat + 184 ≤ 2 ^ 64) {r : BitVec 64 × Nat} (hr : r ∈ Replicate.reads X.env X.cap) :
     X.fb.toNat + 16 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ X.fb.toNat + 176 := by

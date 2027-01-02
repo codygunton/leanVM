@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 public section
 
-variable [Kraken.Labels] {x : Cx}
+variable [Host] {x : Cx}
 
 /-- **The chain's words are in memory.** -/
 theorem chain_base (h : Good x) {env : Env}
@@ -72,7 +72,7 @@ theorem chain_base (h : Good x) {env : Env}
   · have e : ∀ i < 8, UInt8.ofNat (constWord / 256 ^ (8 + i)) = Sym.byteOf (BitVec.ofNat 64 ProverAsm.Field.Lanes.tab1) i := by decide +kernel
     exact (hk.byte (i := 8 + i) (by omega)).trans (congrArg some (e i hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and15_zero {a : BitVec 64} (h : a.toNat % 16 = 0) : (a &&& 15#64).toNat < 1 := by
   rw [BitVec.toNat_and, show (15#64).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega

@@ -72,7 +72,7 @@ theorem Half.wf_facts {h : Half} (hw : h.wfB = true) :
   exact ⟨⟨hw.1.1.1.1.1, hw.1.1.1.1.2.1⟩, hw.1.1.1.2, hw.1.1.2, hw.1.2, hw.2⟩
 
 section
-variable [Kraken.Labels] {env : Env} {x : UInt32}
+variable [Host] {env : Env} {x : UInt32}
 
 /-- A register's low 32 bits. -/
 theorem eval_t32 {r : Reg64} (h : (env.regs r).toNat % 2 ^ 32 = x.toNat) :
@@ -82,7 +82,7 @@ theorem eval_t32 {r : Reg64} (h : (env.regs r).toNat % 2 ^ 32 = x.toNat) :
   have := x.toNat_lt
   rw [trunc32_toNat, h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_low32 (x : UInt32) : (BitVec.ofNat 64 x.toNat).toNat % 2 ^ 32 = x.toNat := by
   have := x.toNat_lt
   rw [BitVec.toNat_ofNat]; omega
@@ -139,7 +139,7 @@ theorem eval_pgOff {h : Half} (hc : env.regs h.cR = BitVec.ofNat 64 x.toNat) :
 end
 
 /-- **The half's registers after a leaf** that keeps them. -/
-theorem Body.of_leaf [Kraken.Labels] {c : SCtx} {L : Lay} {x y : UInt32} {st st' : MachineData}
+theorem Body.of_leaf [Host] {c : SCtx} {L : Lay} {x y : UInt32} {st st' : MachineData}
     (R : Body (c.lctx L) x y 0 st) (h9 : L.k9 = false) {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {ret : BitVec 64} {s : Bool} {ks : List Reg64} {vr : List (RegMm × List Sym)}
     {rv : List (Reg64 × Sym)} {mem : List Write} {S : SState}

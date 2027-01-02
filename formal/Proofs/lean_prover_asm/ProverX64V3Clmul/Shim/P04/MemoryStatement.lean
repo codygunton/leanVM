@@ -41,13 +41,13 @@ def P04PowersAlloc [Host] (rt : Runtime) (S : Nat) : Prop :=
     WordAt st.data.dmem (rspOf st.data + 160#64) 8 n →
     0 < n → n < 2 ^ 61 → (reg st.data .rdi).toNat = 8 * n →
     MallocSpec rt S →
-    step1 Host.exe st (fun callee =>
+    _root_.step1 Host.exe st (fun callee =>
       CallEdge k 187 "malloc" st callee ∧ RtPre rt S σ callee.data ∧
       (reg callee.data .rdi).toNat = 8 * n ∧
       Eventually (step1 Host.exe) (fun st' =>
         st'.pc = Host.addrOf (k + 187) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         ∃ σ', Allocated rt S σ σ' callee.data st'.data (reg st'.data .rax)
-          (8 * n) (MallocAligned (8 * n))) callee)
+          (8 * n) (MallocAligned (8 * n)) Host.refuses) callee)
 
 /-- P.04 inline padding zero. Directives 1038–1049 build the pair at RSP+2192:
 its first word points to RSP+240 and its second word points to the chunk view
@@ -102,7 +102,7 @@ def P04BuildCopy [Host] (rt : Runtime) (S : Nat) : Prop :=
     NoWrap dst n → NoWrap src n → Apart dst n src n →
     (∀ q, InRange dst n q ∨ InRange src n q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) →
     MemcpySpec rt S →
-    step1 Host.exe st (fun callee =>
+    _root_.step1 Host.exe st (fun callee =>
       CallEdge k 2632 "memcpy" st callee ∧ StackOk callee.data S ∧ MemcpyPre callee.data ∧
       reg callee.data .rdi = dst ∧ reg callee.data .rsi = src ∧ (reg callee.data .rdx).toNat = n ∧
       Eventually (step1 Host.exe) (fun st' =>
@@ -126,7 +126,7 @@ def P04PagesFree [Host] (rt : Runtime) (S : Nat) : Prop :=
     p ≠ 0 → (p, n) ∈ σ.live → Mapped st.data.dmem p n → NoWrap p n →
     (∀ q, InRange p n q → ¬ scratchRet st.data (S + 8) q) →
     FreeSpec rt S →
-    step1 Host.exe st (fun callee =>
+    _root_.step1 Host.exe st (fun callee =>
       CallEdge k 2643 "free" st callee ∧ reg callee.data .rdi = p ∧ FreePre rt S σ n callee.data ∧
       Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 2643) ∧
         rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧ FreePost rt S σ n callee.data st'.data) callee)

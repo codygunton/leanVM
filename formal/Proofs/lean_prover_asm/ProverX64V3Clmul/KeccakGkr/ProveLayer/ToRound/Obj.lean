@@ -37,7 +37,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {a b : Region}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {a b : Region}
 
 theorem KeptB.ok (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) (h : KeptB c bl b) : NoWrap b.1 b.2 :=
   h.elim (fun h ↦ (R.frame.2.2.1.2.2 b (R.blocks b h).1).2.1) fun h ↦ (he.rsOk b h).1
@@ -60,7 +60,7 @@ theorem run_nodup (R : LRun c lines bl sp pf pv σ m) : bl.Nodup :=
     unfold Apart at h
     omega : bl.Pairwise (· ≠ ·))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of an object is in it. -/
 theorem sub_in {o n : Nat} (h : o + n ≤ b.2) {q : BitVec 64} (hq : InRange (b.1 + BitVec.ofNat 64 o) n q) : InRange b.1 b.2 q := by
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
@@ -148,7 +148,7 @@ end
 /-! ## The claim's weights -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
 /-- **Weight `i` of the claim**, along the run. -/
 theorem LRun.weightAt (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {i : Nat} (hi : i < c.cl.weights.length) :
@@ -188,7 +188,7 @@ theorem LRun.weightAt (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {i : N
   have := mv (o := 0) (by decide) (v := (toF (c.cl.weights[i])).c0) (by rw [BitVec.add_zero]; exact word_of_leBytes e0.2.1)
   rwa [BitVec.add_zero] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element at an address as three words of a walk. -/
 theorem elem_words {d : DataMem} {p : BitVec 64} {x : E} (h : ElemAt d p x) :
     WordAt d (p + BitVec.ofNat 64 0) 8 (toF x).c0.toNat ∧ WordAt d (p + BitVec.ofNat 64 8) 8 (toF x).c1.toNat ∧ WordAt d (p + BitVec.ofNat 64 16) 8 (toF x).c2.toNat := by

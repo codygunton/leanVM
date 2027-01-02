@@ -78,14 +78,15 @@ theorem regions_apart : regionsA.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := b
 def mA (d : DataMem) : MachineData where
   regs := { rsp := 0x21000008, rdi := .ofBitVec oA, rsi := .ofBitVec sA, rdx := 9, rcx := 12, r8 := .ofBitVec bA, r9 := 32768 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The moved arguments: the equality table and the instance's sums and weights, with their blocks. -/
 def movedA (eq : Array E) (ai : AtInstance) : OpenMoved := ⟨eq, ai, (tA, 512), (uA, 512), (vA, 4096), (zA, 4096)⟩
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {S B : Nat}
+variable [Host] [End] {G C : Label → Nat} {S B : Nat}
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The sums and weights at the instance, for a column and a claim. -/
 theorem instance_new {P : Nat} (hP : 5 ≤ P) {col : Array K} {cl first : KeccakClaim} {eq bw : Array E} (hbw : bw.size = 4096) :
     InstanceAt ⟨fun n ↦ col.getD n 0, P, cl, eq, fun o z ↦ (ProverAsm.Model.KeccakGkr.slotWeights (ProverAsm.Model.KeccakGkr.shapeOf P) first 1 ((ProverAsm.Model.KeccakGkr.shapeOf P).segments - 1)).getD (64 * o + z) 0,
@@ -224,7 +225,7 @@ for one Keccak state, each claim of the right lengths and each instance point, a
 theorem open_rows_two : ∃ (_ : Host) (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverAsm.Contract.Bus.Rows.BusCalls rt S0 Sw tb cell off ∧ Placed openCode k ∧ openStack S0 ≤ S ∧ rt.budget = S0 ∧
     ∀ state : KeccakState, ∀ cl : KeccakClaim, cl.point.length = 6 → cl.weights.length = 1600 → cl.mu.length = 16 → ∀ inst : List E, inst.length = 9 →
       ∃ (a : OpenCall) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 #[state] a.col ∧ a.claim = cl ∧ a.inst = inst ∧ 0 < a.rounds ∧ OpenEntry rt S tb cell off a m := by
-  obtain ⟨H, hF, hT, hB, hP⟩ := host_two
+  obtain ⟨H, hF, hT, hB, hP, -⟩ := host_two
   let _ := H
   obtain ⟨_⟩ := end_exists
   obtain ⟨k, hk⟩ := hP.open'

@@ -123,7 +123,7 @@ public section
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem leftW_ev {n l : Nat} (h14 : env.regs .r14 = BitVec.ofNat 64 n) (hbp : env.regs .rbp = BitVec.ofNat 64 l)
     (h : l ≤ n) : leftW.eval env = BitVec.ofNat 64 (n - l) := sub_ev (a := .reg .r14) (b := .reg .rbp) h14 hbp h
@@ -162,7 +162,7 @@ theorem blocksW_ev {l u : Nat} (hbp : env.regs .rbp = BitVec.ofNat 64 l) (hu : e
   rw [← hbp, ← hu]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block's words: `w << n`. -/
 theorem shl_ev {w n : Nat} (hn : n < 64) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 w) (BitVec.ofNat 64 n) = BitVec.ofNat 64 (2 ^ n * w) := by
@@ -172,7 +172,7 @@ theorem shl_ev {w n : Nat} (hn : n < 64) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mod_mul_mod, Nat.mul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low byte of a register whose low byte is `v`'s. -/
 theorem low_merge (x v : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x v) = low .W8 v := by
   apply BitVec.eq_of_toNat_eq
@@ -183,7 +183,7 @@ theorem low_merge (x v : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x v) = low
   simp only [Width.bits] at h ⊢
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The code's test of two flags: each is a byte of a register that the code sets, and their `or` is not 0. -/
 theorem flags_ev (x y : BitVec 64) (p q : Bool) :
     (!CmpOp.apply .eq .W8 (BinOp.apply .or .W8 (BinOp.apply .merge .W8 x (if p then BitVec.ofNat 64 1 else
@@ -226,7 +226,7 @@ theorem nextW_ev {r L : Nat} (h : (Sym.load 0 16 8).eval env = BitVec.ofNat 64 L
 end
 
 /-- A test that is negated. -/
-theorem neg_ev [Kraken.Labels] {env : Env} {c : SBool} {P : Prop} (h : c.eval env = true ↔ P) :
+theorem neg_ev [Host] {env : Env} {c : SBool} {P : Prop} (h : c.eval env = true ↔ P) :
     (SBool.not c).eval env = true ↔ ¬ P := by
   rw [← h]
   show (!c.eval env) = true ↔ _
@@ -281,7 +281,7 @@ theorem Ok.walk (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S : 
 
 omit [Host] in
 /-- A row that the call must leave right is in the sub-block, and in a block that the last sweep does. -/
-theorem out_alive [Kraken.Labels] (P : RunLayersLivePre X.S X.D X.ev X.tb X.a X.m0) {q : Nat} (h : q ∈ X.a.rowsOut)
+theorem out_alive [Host] (P : RunLayersLivePre X.S X.D X.ev X.tb X.a X.m0) {q : Nat} (h : q ∈ X.a.rowsOut)
     (L : Nat) : q < 2 ^ (X.a.N - X.a.outer) ∧ Alive X.a L q := by
   unfold RunLayersArgs.rowsOut at h
   have hp := P.live

@@ -85,19 +85,19 @@ def Temps (d : DataMem) (fr : BitVec 64) (ts : List Temp) : Prop :=
   ∀ t ∈ ts, FormsAt d (off fr t.o) t.fs t.s ∧ 0 < t.fs.length ∧ (t.o, 24) ∈ recsD
 
 /-- **Before a drop**: phase H's facts with the temporaries' blocks new besides; the temporaries on the frame. -/
-def FStage [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ts : List Temp)
+def FStage [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ts : List Temp)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HFacts rt σ0 m0 280 (tempBlocks ts) g d ∧ Temps d.dmem (fr0 m0) ts
 
 /-- **After a drop, before its `free`**: phase H's facts with the dropped `Vec`'s buffer `b` and the temporaries'
 blocks new besides; its header at `o`; the temporaries on the frame. -/
-def DStage [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (o : Nat) (b : Buf) (ts : List Temp)
+def DStage [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (o : Nat) (b : Buf) (ts : List Temp)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HFacts rt σ0 m0 280 (b.block 24 ++ tempBlocks ts) g d ∧ (∃ len, VecHdrAt d.dmem (off (fr0 m0) o) b len) ∧
     (o, 24) ∈ recsD ∧ Temps d.dmem (fr0 m0) ts
 
 /-- With no temporary left, `h343`'s facts. -/
-theorem fStage_nil [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {g : Nat → BitVec 64}
+theorem fStage_nil [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {g : Nat → BitVec 64}
     {d : MachineData} (h : FStage rt σ0 m0 [] g d) : HFacts rt σ0 m0 280 [] g d := h.1
 
 /-! ## Memory facts -/

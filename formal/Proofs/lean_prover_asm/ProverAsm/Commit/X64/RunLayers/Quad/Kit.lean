@@ -57,7 +57,7 @@ def offs [Kraken.Labels] (a : QuadArgs) : List (BitVec 64 × Nat) :=
 instance : Frame 800 680 := ⟨by decide⟩
 instance : Slots 680 slots := ⟨by decide⟩
 
-instance [Kraken.Labels] : Layout QuadPre ".LCPI636_0" QuadArgs.env QuadArgs.self QuadArgs.blk
+instance [Host] : Layout QuadPre ".LCPI636_0" QuadArgs.env QuadArgs.self QuadArgs.blk
     QuadArgs.N QuadArgs.be QuadArgs.b QuadArgs.cells QuadArgs.cellRegions offs where
   parts h := by
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
@@ -70,7 +70,7 @@ instance [Kraken.Labels] : Layout QuadPre ".LCPI636_0" QuadArgs.env QuadArgs.sel
       simp [QuadArgs.cellRegions]
 
 /-- `R13`'s regions: the pushes' frame, the frame, the others off the stack. -/
-theorem R13_ok [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} :
+theorem R13_ok [Host] {a : QuadArgs} {m0 : MachineData} :
     RegOk 680 m0 (offs a) (R13 a m0) :=
   regOk_of (by unfold offs; simp) (by unfold offs; simp) (by unfold offs; simp) fun x hx => by
     simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -78,13 +78,13 @@ theorem R13_ok [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} :
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [offs]
 
 /-- The regions `R13`: off the stack, the pushes' frame or the frame. -/
-theorem R13_cases [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} {r : Nat} {x : BitVec 64 × Nat}
+theorem R13_cases [Host] {a : QuadArgs} {m0 : MachineData} {r : Nat} {x : BitVec 64 × Nat}
     (h : (R13 a m0)[r]? = some x) :
     x ∈ offs a ∨ x = (rspOf m0 - BitVec.ofNat 64 48, 56) ∨ x = (fBase 680 m0, 680) :=
   R13_ok.cases h
 
 /-- The regions `R10`: the first of `R13`'s. -/
-theorem R10_ok [Kraken.Labels] {a : QuadArgs} {m0 : MachineData} : RegOk 680 m0 (offs a) (R10 a m0) :=
+theorem R10_ok [Host] {a : QuadArgs} {m0 : MachineData} : RegOk 680 m0 (offs a) (R10 a m0) :=
   fun r x hr => R13_ok r x (by
     unfold R13
     rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1]

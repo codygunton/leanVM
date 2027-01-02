@@ -25,7 +25,7 @@ variable [Host] {k : Nat} {c : Call} {it : BitVec 64} {σ : RtState} {ls : Nat �
 
 omit [Host] in
 /-- **The record between two passes** is the record from 820 on. -/
-theorem Call.LateP.toM [Kraken.Labels] (h : c.LateP it σ ls d) : c.LateM it σ ls d :=
+theorem Call.LateP.toM [Host] (h : c.LateP it σ ls d) : c.LateM it σ ls d :=
   ⟨h.core.mono fun _ => Or.inl, h.words, h.new⟩
 
 /-- The facts at a cut of the passes, as the code from 820 on takes them. -/

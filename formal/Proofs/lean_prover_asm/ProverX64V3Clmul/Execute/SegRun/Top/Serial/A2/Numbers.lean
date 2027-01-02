@@ -56,7 +56,7 @@ section
 variable {p : Prediction Arg} {n s k : Nat}
 
 /-- **A qualified prediction's numbers.** -/
-theorem fits_of_qual [Kraken.Labels] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p.at2.nextFree)
+theorem fits_of_qual [Host] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p.at2.nextFree)
     (hq : qualifies p n nf0 heap0 (segmentCount n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) :
     Fits p n (segmentCount n c.threads) := by
   obtain ⟨h1, h2, -, h4⟩ := qualifies_eq_true.mp hq
@@ -71,7 +71,7 @@ theorem fits_of_qual [Kraken.Labels] {c : Ctx} {nf0 heap0 : Nat} (hn : nf0 ≤ p
   exact Nat.le_trans h2 hn
 
 /-- **A pass that dispatches `p` qualified it.** -/
-theorem fits_of_ready [Kraken.Labels] {c : Ctx} {t v : WalkState GPow} (h : prep (execDriver (T := GPow) c.plan)
+theorem fits_of_ready [Host] {c : Ctx} {t v : WalkState GPow} (h : prep (execDriver (T := GPow) c.plan)
     c.threads t (.ready p n v)) :
     Fits p n (segmentCount n c.threads) := by
   rcases hm : (execDriver (T := GPow) c.plan).mark ((execDriver (T := GPow) c.plan).pc t) with _ | mk

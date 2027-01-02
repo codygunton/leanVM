@@ -28,7 +28,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 /-- **The claim is at the entry of `Once::call`** at `st`, for the cell `O`, with the closure `f` and `S'` bytes of its stack for the closure: the claim's part of
 `OncePre`. -/
-structure OnceEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
+structure OnceEntry [Host] (O : OnceCell) (rt : Runtime) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (f : Int64) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! onceCallLabel
   budget : rt.budget ≤ S'
@@ -43,7 +43,7 @@ structure OnceEntry [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S S' : Nat) (
 
 /-- **The closure's entry**, in the call `o` that has just begun, in a state `st` whose own bytes are as `o.m1` has them (other claims may have run): the claim's
 part of `OnceCallback`. -/
-structure OnceBegun [Kraken.Labels] (O : OnceCell) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
+structure OnceBegun [Host] (O : OnceCell) (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (f : Int64) (o : OnceRun) (st st' : MachineState) : Prop where
   size : o.S = S'
   entry : o.m = st.data
@@ -59,7 +59,7 @@ structure OnceBegun [Kraken.Labels] (O : OnceCell) (S S' : Nat) (R W : BitVec 64
   stack : StackOk o.m1 S'
 
 /-- **The initializer's return**, in the open call `o`, with the value built and its blocks `hs` in the claim's hands: the claim's part of `OnceEndIn`. -/
-structure OnceRet [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
+structure OnceRet [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
     (st : MachineState) : Prop where
   budget : rt.budget ≤ o.S
   pc : st.pc = retOf o.m1
@@ -73,7 +73,7 @@ structure OnceRet [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (m : M
   mine : ∀ b ∈ hs, b ∈ bs
 
 /-- **`Once::call` has published and returned** to `st'`, from the initializer's return at `st`. -/
-structure OncePub [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
+structure OncePub [Host] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (o : OnceRun)
     (st st' : MachineState) : Prop where
   pc : st'.pc = retOf o.m
   rsp : rspOf st'.data = rspOf o.m + 8#64
@@ -85,7 +85,7 @@ structure OncePub [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → 
 
 /-- **The published blocks `hs` are apart from what is the claim's own**, its blocks `bs` among it: data memory in `d`, off the hole
 and the runtime's GOT slots, and none of the job's bytes `O.Z`. The cell's bytes are data memory too. -/
-structure SeenOk [Kraken.Labels] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+structure SeenOk [Host] (O : OnceCell) (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs hs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   off : ∀ q, InWords hs q → ¬ AllocRd S R W m bs q
   hole : ∀ q, InWords hs q → ¬ InHole q
   mapped : ∀ q, InWords hs q → (d.get? q).isSome
@@ -137,7 +137,7 @@ def OnceGo [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
         OnceGo O rt S tb R W m stop End k bs' md' st') st
 
 /-- **The return of claim `c`**, entered at `m`, which keeps the blocks `bs`: its fact `Q`. -/
-def OnceEnd [Kraken.Labels] (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m : MachineData) (bs : List (BitVec 64 × Nat))
+def OnceEnd [Host] (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧
     st.data.df = false ∧ Q c bs st.data.dmem
@@ -603,33 +603,38 @@ theorem EntryAt.errno [Host] {D : Disp} (E : EntryAt D) (P : Placed D.S D.T D.st
   · exact hfix (gotAddr "__errno_location") (by unfold InRange; bv_omega) (fx _ (by unfold InRange; bv_omega))
   · exact hfix a (by unfold InRange; bv_omega) (fx _ (by unfold InRange; bv_omega))
 
+/-- Claims that allocate, keep blocks and share an `Once` cell are safe on the machine, for one place of their stacks. -/
+theorem ClaimRunOnce.safe [H : Host] {D : Disp} {ids : Prop} {J : BitVec 64 → Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat}
+    (hrun : ClaimRunOnce O D.rt D.S D.T D.tbs ids D.job D.cell J R W Q N D.stop D.m.dmem) (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) (hU : OnceUse D.T D.job.tasks J O R W Q D.m.dmem)
+    (hJ : JobOk D J R W) (hfix : ∀ q, O.A q → ¬ D.Fixed q) (hhu : HoleUnmapped D.m.dmem) (hew : NoWrap (gotAddr "__errno_location") 8)
+    (hnw : ids → ∀ w < D.T, NoWrap (D.tbs w + addrOf workerIdDtpoffLabel) 8) :
+    ∃ (X : Type) (I : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' → CellReal D False O W Q { γ with rt := σ' } d') I fp :=
+  OnceJob.dispatch E P (ClaimRunOnce.onceJob (U := False) (E.ok P) (hJ.bytes E hB P) hU hfix hrun (E.errno P hew hU.noWrap fun q hq ↦ hfix q (.inl hq)) (E.hole P hhu) fun h ↦ ⟨E.idsOk, fun w hw ↦ ⟨E.idAt w, by rw [E.idAt]; exact hnw h w hw⟩⟩)
+
 section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
-  {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
+  {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop₀ : MachineState → Prop} {stop : Prop → MachineState → Prop}
 
 /-- **A dispatch of claims that allocate, keep blocks and share an `Once` cell**, from the opening of the dispatch to the end of the site's wait: a claim stops, or the
 site is at `out` in a state of `I`, the wait over, and memory is as `CellReal` says. Premises of the entry: no byte of the hole is data memory (`hhu`), and the GOT
 slot of `__errno_location` does not wrap around (`hew`). -/
 theorem ClaimRunOnce.dispatch (hd : DrainSpecMachine rt S cell off)
-    (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {ids : Prop}
-    {J : BitVec 64 → Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat}
-    (hrun : ClaimRunOnce O rt S T tbs ids job cell J R W Q N stop m.dmem) (hU : OnceUse T job.tasks J O R W Q m.dmem)
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
-    (hfix : ∀ stk mem q, O.A q → ¬ (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem).Fixed q) (hhu : HoleUnmapped m.dmem)
+    (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
+    {J : BitVec 64 → Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Prop → Claim → Nat}
+    (hrun : ∀ short : Prop, @ClaimRunOnce (Host.because short) O rt S T tbs ids job cell J R W Q (N short) (stop short) m.dmem) (hU : OnceUse T job.tasks J O R W Q m.dmem)
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
+    (hfix : ∀ stk mem q, O.A q → ¬ (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem).Fixed q) (hhu : HoleUnmapped m.dmem)
     (hew : NoWrap (gotAddr "__errno_location") 8) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
-      ∃ γ, CellReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False O W Q γ st.data.dmem) o := by
-  have e := there_wp hA.there
+    Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      ∃ γ, CellReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False O W Q γ st.data.dmem) o := by
+  have e := there_wp hA0.there
   subst e
-  obtain ⟨μ, hopen⟩ := hA.opened
-  refine (hd T job 0 σ tbs lines (fun γ d ↦ CellReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False O
-    W Q γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    obtain ⟨X, Inv, fp, h⟩ := OnceJob.dispatch E P (ClaimRunOnce.onceJob (U := False)
-      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) (E.ok P) ((hJ stk mem).bytes E (hA.pool stk mem) P) hU (hfix stk mem) hrun
-      (E.errno P hew hU.noWrap fun q hq ↦ hfix stk mem q (.inl hq)) (E.hole P hhu) fun hid ↦ ⟨E.idsOk, fun w hw ↦ ⟨rfl, hnw hid w hw⟩⟩)
-    exact ⟨X, Inv, fp, h⟩
+  obtain ⟨μ, hopen⟩ := hA0.opened
+  refine (hd T job 0 σ tbs lines (fun γ d ↦ CellReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False O
+    W Q γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+  · have hA := hA0.restop (hst short)
+    exact ClaimRunOnce.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hU ((hJ stk mem).restop (stop short)) (hfix stk mem) hhu hew hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, hγ⟩
 

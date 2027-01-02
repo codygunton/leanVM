@@ -47,7 +47,7 @@ def Cpu (d : DataMem) (P : BitVec 64) (e : Nat) : Prop :=
   1 ≤ e ∧ bt d (P + BitVec.ofNat 64 e) = 47 ∧ ∀ i, e < i → i < e + 8 → bt d (P + BitVec.ofNat 64 i) ≠ 47
 
 /-- **The state while the path ends in `/cpu.max`.** -/
-structure FB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure FB [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (l : JL) (ws : List (Nat × BitVec 64)) (d : Nat) (C P E D Q N : BitVec 64) (e : Nat) (m : MachineData) : Prop where
   pv : PV rt S σ0 tb R m0 l.B ws d C P E D Q N m
   cpu : Cpu m.dmem P e
@@ -64,15 +64,15 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S d : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m m' :
+variable [Host] {rt : Runtime} {S d : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m m' :
   MachineData} {l : JL} {C P E D Q N : BitVec 64} {e : Nat} {ws ws' : List (Nat × BitVec 64)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JL.wk (l : JL) : ∀ q ∈ l.ws, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JL.fsk (l : JL) (m0 : MachineData) : ∀ q ∈ l.fs m0, q.1 ∈ PerfCores.wk := fun q hq ↦ by
   rcases List.mem_cons.mp hq with rfl | hq
   · simp

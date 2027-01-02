@@ -52,7 +52,7 @@ theorem segBlocks_blU {bl : Nat → List Region} {lo cc : Nat} {xb : List Region
   rw [e1, List.range'_1_concat, List.flatMap_append, List.flatMap_singleton, e2, blU_self, e3]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `RtNow` depends on its blocks' membership only. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Fr.RtNow.congr {f : Fr} {σ' : RtState}
@@ -131,7 +131,7 @@ theorem Mid.finish {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {xb : L
     exact h.xbFoot a hb 0 hpos
       (.inr (.inl ⟨a, List.mem_append_left _ ha, inRange_of_lt _ hpos⟩))
 
-omit [Kraken.Labels] [GPowTable T] [SharedGPowTable T] in
+omit [Host] [GPowTable T] [SharedGPowTable T] in
 /-- **The walk's objects' image is an out** (`objs_out`) owning the walk's blocks (`heap_move`),
 its first word (the streams' capacity) below `2 ^ 63`. -/
 theorem objs_img {y : WalkState T × SegOut} {bo : List Region} {dw d : DataMem} {o : BitVec 64}

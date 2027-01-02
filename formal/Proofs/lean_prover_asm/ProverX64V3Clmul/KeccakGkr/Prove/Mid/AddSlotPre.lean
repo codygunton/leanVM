@@ -29,9 +29,9 @@ open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The proof's old block is one of the transcript's blocks. -/
 theorem proofB_blocks {p : BitVec 64} (hp : ProofB c p) : InRegions c.h.blocks p := by
   obtain ⟨b, hb, hin⟩ := hp

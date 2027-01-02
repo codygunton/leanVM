@@ -27,10 +27,10 @@ set_option Elab.async false
 def lentRs (c : Call) (tk : List (BitVec 64 × Nat)) : List (BitVec 64 × Nat) := (bf c.m0 1392, 96) :: (bf c.m0 272, 288) :: (balancePs c.m0, 288) :: (c.a.ps.heap.blocks ++ tk)
 
 /-- The constants that the callee reads. -/
-def prodRo [Kraken.Labels] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tableRegions productsRodata
+def prodRo [Host] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tableRegions productsRodata
 
 /-- What its jobs read. -/
-def jobRo [Kraken.Labels] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
+def jobRo [Host] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
 
 end
 
@@ -44,13 +44,13 @@ theorem inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
 theorem inRegions_mono {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64} (h : ∀ r ∈ rs, r ∈ rs') (hq : InRegions rs q) : InRegions rs' q := hq.imp fun _ ⟨h1, h2⟩ ↦ ⟨h _ h1, h2⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem mem_tables {r : BitVec 64 × Nat} (h : r ∈ tableRegions productsRodata) : r ∈ roRs := by
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, List.mem_append_right _ ht, rfl⟩))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_vts {v : Label × Label} (h : v ∈ gkrVtables ++ fillEqVtables) : v ∈ balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables :=
   (List.mem_append.mp h).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))) fun h ↦ List.mem_append_right _ h
 

@@ -25,11 +25,11 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 abbrev fr (m0 : MachineData) : BitVec 64 := rspOf m0 - 112#64
 
 /-- The regions the walks write: the frame, the statics. -/
-def wrs [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def wrs [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(fr m0, 120), (la hrkAvail, 1), (la hrkInsecure, 1), (la hrkDevice, 8), (la hrkOsFunctions, 8)]
 
 /-- The regions they only read. -/
-def rds [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def rds [Host] : List (BitVec 64 × Nat) :=
   [(gotAddr "getrandom", 8), (gotAddr "__errno_location", 8), (gotAddr "read", 8), (gotAddr "syscall", 8),
     (la hrkOsTable, 24), (la ".LJTI1119_0", 152), (la ".LJTI1119_1", 152)]
 
@@ -38,7 +38,7 @@ def Low (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
   (rspOf m0).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - 48
 
 /-- The function's writes. -/
-def Wr [Kraken.Labels] (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨ Stat p
+def Wr [Host] (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨ Stat p
 
 /-- The caller's registers and the return address, by their place in the frame. -/
 def saves (m0 : MachineData) : List (Nat × BitVec 64) :=
@@ -46,12 +46,12 @@ def saves (m0 : MachineData) : List (Nat × BitVec 64) :=
     (104, reg m0 .rbp), (112, (retOf m0).toBitVec)]
 
 /-- **The entry**: the contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop
     extends Base rt S σ0 m0 where
   stat : RandomStatics m0.dmem
 
 /-- **A state of the body**, the runtime at `σ`. -/
-structure Body [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure Body [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop where
   run : Run rt σ0 σ (Wr S m0) m0 m
   rsp : reg m .rsp = fr m0 + 8#64
@@ -60,18 +60,18 @@ structure Body [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Ma
 
 /-- **A state of the body from which the function can return**: the caller's registers in the frame, the statics
 valid. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop extends Body rt S σ0 m0 σ m where
   saved : ∀ q ∈ saves m0, WordAt m.dmem (fr m0 + BitVec.ofNat 64 q.1) 8 q.2.toNat
   stat : RandomStatics m.dmem
 
 /-- The environment of a walk from `m`, `ex` the thread's `errno` where the walk reads it. -/
-def envAt [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) (ex : Option (BitVec 64)) : Env :=
+def envAt [Host] (m0 m : MachineData) (ret : BitVec 64) (ex : Option (BitVec 64)) : Env :=
   { Env.ofMachine m (wrs m0 ++ (rds ++ ex.toList.map (·, 4))) (fun _ ↦ 0) ret with
     roRegions := List.range' 5 (7 + ex.toList.length) }
 
 /-- **The state at a call the body makes**, from the body's state `m`. -/
-structure Called [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure Called [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (m m1 : MachineData) : Prop where
   run : Run rt σ σ (Low S m0) m m1
   quiet : Quiet σ m m1
@@ -84,7 +84,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 m2 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 m2 : MachineData}
   {ret e : BitVec 64} {ex : Option (BitVec 64)}
 
 /-! ## The entry's facts -/
@@ -92,7 +92,7 @@ variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 
 theorem fr_toNat (he : RtPre rt S σ0 m0) (hS : 112 ≤ S) : (fr m0).toNat = (rspOf m0).toNat - 112 :=
   toNat_sub_of_le (S := 112) (Nat.le_trans hS he.1.1)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_scratch (hS : S ≤ (rspOf m0).toNat) {p : BitVec 64} (h : Low S m0 p) : scratch m0 S p := by
   unfold Low at h
   rw [scratch_iff hS]

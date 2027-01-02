@@ -31,7 +31,7 @@ public section
 /-! ## The function's memory -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame. -/
 @[expose] def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=

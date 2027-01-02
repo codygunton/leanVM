@@ -51,7 +51,7 @@ def σO : List (Nat × Sym) :=
 ghost 47), the row index `t` (41) and its offset `16 + 24t` (40); the second half (42) and its rows
 (44); the outputs (43); the rows left after the chunk (45), the next chunk (46); the `Vec` of the
 first `wc + t` outputs. -/
-def PIh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
+def PIh [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows : List E) (w : Nat) (r : E) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ (g 24).toNat = capOf rows.length w ∧ capOf rows.length w < lmax ∧
     g 30 = lw0 r ∧ g 31 = lw1 r ∧ g 34 = lw2 r ∧
@@ -67,12 +67,12 @@ def PIh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (rows 
 
 /-! ## The arithmetic -/
 
-theorem m24_eval [Kraken.Labels] {env : Env} {x : Sym} : (m24 x).eval env = BitVec.ofNat 64 (24 * (x.eval env).toNat) := by
+theorem m24_eval [Host] {env : Env} {x : Sym} : (m24 x).eval env = BitVec.ofNat 64 (24 * (x.eval env).toNat) := by
   apply BitVec.eq_of_toNat_eq
   simp only [m24, Sym.eval, add64, mul64, BitVec.toNat_mul, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-theorem w3_eval [Kraken.Labels] {env : Env} : (Sym.bin .mul .W64 w3 (.lit 8)).eval env =
+theorem w3_eval [Host] {env : Env} : (Sym.bin .mul .W64 w3 (.lit 8)).eval env =
     BitVec.ofNat 64 (24 * (env.vars 2).toNat) := by
   apply BitVec.eq_of_toNat_eq
   simp only [w3, Sym.eval, add64, mul64, BitVec.toNat_mul, BitVec.toNat_add, BitVec.toNat_ofNat]

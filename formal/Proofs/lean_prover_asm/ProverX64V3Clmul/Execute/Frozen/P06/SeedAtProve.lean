@@ -64,6 +64,7 @@ open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites StartRefusedAt StartEnd
 structure StartMeets [Host] (rt : Runtime) (startStack L : Nat) (tls : BitVec 64) (x : Input) (V : Seen) (e : BitVec 64) (r : Nat → MachineState) (i : Nat) : Prop where
   place : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k ∧ (r i).pc = Host.addrOf k
   trace : Trace r
+  base : (r 0).data.fsBase = Host.tp
   calls : HrkCallsOn r rt L e V
   pre : ∃ σ R buf cap, σ.tls 0 = tls ∧ StartPreK rt startStack (StartWrites tls) tls σ x R buf cap (r i).data
   mask : PathMaskAt (r i).data.dmem
@@ -99,8 +100,8 @@ variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {st
 theorem StartMeets.goes {x : Input} {V : Seen} {e : BitVec 64} {r : Nat → MachineState} {i : Nat} (h : StartMeets rt startStack L tls x V e r i) (hRC : RuntimeContracts rt L Sw tls cell off) (hG : GetenvDbgProfSpec rt L)
     (hF : SeedLinked fns) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) (hS : SeedStacks startStack L Sw) :
     ∃ σ j, i ≤ j ∧ ((r j).pc = retOf (r i).data ∧ rspOf (r j).data = rspOf (r i).data + 8#64 ∧ StartPostTables rt startStack σ x (r i).data (r j).data ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
-  obtain ⟨⟨k, hk, hpc⟩, ht, hL, ⟨σ, R, buf, cap, h1, h2⟩, h3⟩ := h
-  exact ⟨σ, (p06_seedFixed hRC hG hF hdk hS).1 k hk r i V e ht hL σ x R buf cap (r i).data (by rw [← hpc]) h1 h2 h3⟩
+  obtain ⟨⟨k, hk, hpc⟩, ht, hb, hL, ⟨σ, R, buf, cap, h1, h2⟩, h3⟩ := h
+  exact ⟨σ, (p06_seedFixed hRC hG hF hdk hS).1 k hk r i V e ht hb hL σ x R buf cap (r i).data (by rw [← hpc]) h1 h2 h3⟩
 
 /-- **The second clause gives its conclusion at this state**: the interpreter's call, of which the first facts stand here, or an end with a name. -/
 theorem OnceMeets.goes {x : Input} {p : ProverAsm.Model.Shim.Program} {c : ExecOnce.Call} {seg : Bool} {w : RunStart} {st : MachineState} (h : OnceMeets rt L tls cell off kl x p c seg w st) (hRC : RuntimeContracts rt L Sw tls cell off)
@@ -122,13 +123,13 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R M : BitVec 64 → Prop} 
 
 /-- **One execution of the prover from its entry comes to the call of `start` with the premises of the first clause.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (_hrule : CallRule b.m0) (I : LegalCall b x R tb cell off M t) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (_hrule : CallRule b.m0) (I : LegalCall b x R tb cell off M t) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) : ∃ i, StartMeets b.rt b.S b.rt.budget tb x V eno r i := by
   obtain ⟨i, -, m, hi, hat, hpre, -⟩ := (to_start (PR := shimRepr) I.hyp I.image hp L.path I.hole I.ready.random I.live fun q hq hx ↦
-    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace hr h0
+    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace hr hbase h0
   obtain ⟨ks, hks⟩ : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k :=
     hl (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) (a := ProverAsm.Statement.X64.proveFns) rfl, List.mem_of_getElem? (i := 8) rfl⟩)
-  refine ⟨i, ⟨ks, hks, by rw [hi]; exact hks.label (j := 0) rfl⟩, hr, hL, ⟨b.σ₀, R, b.buf, b.cap, I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls, by rw [hi]; exact startPre_fixed hpre⟩, by
+  refine ⟨i, ⟨ks, hks, by rw [hi]; exact hks.label (j := 0) rfl⟩, hr, hbase, hL, ⟨b.σ₀, R, b.buf, b.cap, I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls, by rw [hi]; exact startPre_fixed hpre⟩, by
     rw [hi]; exact ProverX64V3Clmul.Shim.StartK.pathMask_start I.image (ProverX64V3Clmul.Shim.StartK.pathMaskImage_iff.2 hmask) hat⟩
 
 /-- **One execution of the prover from its entry comes to a call of `execute_once`** (`OwnOnce`); or in the place of it to a `BeforeOnce`.
@@ -136,7 +137,7 @@ The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at t
 theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (_hrule : CallRule b.m0)
-    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0) :
     ∃ n, AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n := by
   have K := runCode hl hm hcd
@@ -145,7 +146,7 @@ theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlace
   have b1 := B.build
   have b2 := B.once
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
-  refine entry_on_start (G := fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) hp L I hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask)
+  refine entry_on_start (G := fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) hp L I hr hbase h0 (startOnTrace_calls hl B hT0 hr hbase hL I.image hmask)
     (fun k h ↦ .inr (.inr (.inr h))) (fun k h ↦ .inr (.inr (.inl h))) fun r1 hr1 hruns ↦ ?_
   have done : ∀ {st : MachineState}, (AtOwnOnce b tb off So (callMem tb M t) x st ∨ EarlyBack (Block := Block) noRun b tb off M x st ∨ AllocAbort st) →
       Later r 0 (fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) st := fun h i _ hi ↦ by
@@ -179,15 +180,15 @@ theorem seed_at_prove (Block : Type)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- One execution from the entry, and its calls that ask for random bytes.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
     -- Only for a process with no pool.
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
     (RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec b.rt b.rt.budget ∧ SeedLinked pinnedFns ∧ ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off ∧ SeedStacks b.S b.rt.budget Sw) ∧
       (∃ i, StartMeets b.rt b.S b.rt.budget tb x V eno r i) ∧
       ∃ n, (∃ p c seg w, OnceMeets b.rt b.rt.budget tb (tb + addrOf workerIdDtpoffLabel) off kl x p c seg w (r n)) ∨ BeforeOnce Block b tb off M x V eno r n := by
   obtain ⟨hst, hroom⟩ := seedStacks_of_library B h1 h2 h3
-  refine ⟨⟨B.contracts, hge, seedLinked_of hl hm hT0, B.df, hst⟩, start_at_prove hl hp L hrule I hr h0 hL hmask, ?_⟩
-  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr h0 hL hmask hT0
+  refine ⟨⟨B.contracts, hge, seedLinked_of hl hm hT0, B.df, hst⟩, start_at_prove hl hp L hrule I hr hbase h0 hL hmask, ?_⟩
+  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr hbase h0 hL hmask hT0
   swap
   · exact ⟨n, .inr h⟩
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
@@ -212,15 +213,15 @@ theorem events_at_prove (Block : Type)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- One execution from the entry, and its calls that ask for random bytes.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
     -- Only for a process with no pool.
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
       ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) := by
-  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr h0 hL hmask hT0
+  obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B hrule I hMx hρ hr hbase h0 hL hmask hT0
   · cases seg with
-    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc]))⟩
-    | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc])⟩)⟩
+    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr hbase h0 (by rw [← hpc]))⟩
+    | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr hbase h0 (by rw [← hpc])⟩)⟩
   · exact ⟨n, .inr (.inl h)⟩
 
 end

@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Pool.TopologyPerfCores (code jumpTargets)
 @[expose] public section
 
 /-- **The path in the frame**, its zero byte written: RBP holds its length. -/
-def Nul [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+def Nul [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (l : JL) (C P E D Q : BitVec 64) (e : Nat) (m : MachineData) : Prop :=
   FB rt S σ0 tb R m0 l (l.fs m0) 8 C P E D Q 0#64 e m ∧ reg m .rbp = E ∧
     m.dmem.get? (HashSet.fr fsz m0 + BitVec.ofNat 64 (328 + E.toNat)) = some 0

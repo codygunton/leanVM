@@ -28,7 +28,7 @@ set_option Elab.async false
 
 /-- At `c4`: the rows' count `n` (ghost 20), their bytes (21), the row's (22); the outer memory's part
 `X` (the builder's buffers) as at the entry. -/
-def P4 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+def P4 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 X σ0 d ∧ (g 22).toNat = st.leaves.rowBytes ∧
     (g 21).toNat = 8 * xs.length ∧ (g 20).toNat = 8 * xs.length / st.leaves.rowBytes ∧

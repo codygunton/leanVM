@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 public section
 
 section
-variable [Kraken.Labels] {c : CC}
+variable [Host] {c : CC}
 
 /-- The entry's ghosts. -/
 abbrev gE (c : CC) : Nat → BitVec 64 := entryG c.m0 frameSize labs

@@ -180,7 +180,7 @@ def P11 (S : Nat) (a : QuadArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d :
 
 omit [Host] in
 /-- `c10`'s regions. -/
-theorem c10_R [Kraken.Labels] {g : Nat → BitVec 64} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48)
+theorem c10_R [Host] {g : Nat → BitVec 64} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48)
     (h5 : g 5 = a.env) (hG : G10 a m0 g) : c10.regions g = R10 a m0 := by
   obtain ⟨g18, g19, g20, g21, g22, g25, g26, g27, g28⟩ := hG
   show [(g 17, 56), (g 5, 72), (g 18, 8), (g 19, 32), (g 20, 680), (g 21, 8), (g 22, 16), (g 25, 8),
@@ -190,7 +190,7 @@ theorem c10_R [Kraken.Labels] {g : Nat → BitVec 64} (h17 : g 17 = rspOf m0 - B
 
 omit [Host] in
 /-- The regions of a cut with `rs13`'s. -/
-theorem rs13_R [Kraken.Labels] {B : Cut} (hB : B.rs = rs13) {g : Nat → BitVec 64}
+theorem rs13_R [Host] {B : Cut} (hB : B.rs = rs13) {g : Nat → BitVec 64}
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48) (h5 : g 5 = a.env) (hG : G11 a m0 g) :
     B.regions g = R13 a m0 := by
   obtain ⟨⟨g18, g19, g20, g21, g22, g25, g26, g27, g28⟩, g23, g24⟩ := hG

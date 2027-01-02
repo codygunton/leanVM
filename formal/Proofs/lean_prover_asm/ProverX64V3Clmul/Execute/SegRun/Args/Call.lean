@@ -88,7 +88,7 @@ abbrev AtC [Host] (k : Nat) (c : Call) (H : (Nat → BitVec 64) → BitVec 64 �
 
 /-- **The entry's facts**: `ArgsPreG`; the runtime is the run's; the bytes that the call takes: its stack and the result to write; to read, the prediction, its
 arguments, the empty table and the constants. Nothing that it may write is frozen. -/
-structure Entry [Kraken.Labels] (c : Call) : Prop extends ArgsPreG c.rt c.S c.σ c.p c.hc c.hd c.ha c.m0 where
+structure Entry [Host] (c : Call) : Prop extends ArgsPreG c.rt c.S c.σ c.p c.hc c.hd c.ha c.m0 where
   rtE : c.rt = c.ρ.rt
   stkE : c.ρ.OnStk (c.S + argsFrame) c.m0
   outE : ∀ d q, InRange c.out 32 q → c.ρ.Rd d q ∧ c.ρ.Wr d q
@@ -100,7 +100,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop extends ArgsPreG c.rt c.S c.σ
 
 /-- **The runtime at `σ'` in `d`** (`Fr.RtNow`), the live blocks the function's `blocks` and the caller's in some
 order, as `ArgsPost` counts them. -/
-structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
+structure RtNow [Host] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop extends c.fr.RtNow σ' blocks d where
   perm : σ'.live.Perm (blocks ++ c.σ.live)
 
@@ -108,7 +108,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-! ## The entry's regions -/
 

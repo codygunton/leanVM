@@ -55,7 +55,7 @@ def initFrame (m : MachineData) : List Region := initSlots.map fun s ↦ (frameA
 memory,
 the round constants at their label, the IV at `184(%rbp)` and the public input at `(%r9)`; the bytes read apart from
 the stack and the frame (they may share bytes with each other: nobody writes them). -/
-structure InitPre [Kraken.Labels] (S : Nat) (iv pi : Digest256) (m : MachineData) : Prop where
+structure InitPre [Host] (S : Nat) (iv pi : Digest256) (m : MachineData) : Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 0
   stack : StackOk m S

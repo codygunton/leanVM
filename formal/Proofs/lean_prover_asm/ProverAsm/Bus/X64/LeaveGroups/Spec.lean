@@ -29,7 +29,7 @@ def node : Nat → Cut2
   | 0 => h | 1 => bs | 2 => b6 | 3 => b8 | 4 => cp | _ => on
 
 /-- The group loop's facts. -/
-def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs) :
+def fact [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PH rt σ0 m0 ly b | 1 => PBs rt σ0 m0 ly b | 2 => PB6 rt σ0 m0 ly b | 3 => PB8 rt σ0 m0 ly b
   | 4 => PCp rt σ0 m0 ly b | _ => POn rt σ0 m0 ly b

@@ -33,14 +33,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr N start deep n : Nat} {σ0 : RtSt
 
 omit [Host] in
 /-- The count of parts that the growth asks for, 1 or 2. -/
-theorem grow_more [Kraken.Labels] {env : Env} {b : SBool} :
+theorem grow_more [Host] {env : Env} {b : SBool} :
     1 ≤ ((Sym.bin .sub .W64 (.lit 2) (.ite b (.lit 1) (.lit 0))).eval env).toNat := by
   show 1 ≤ (BinOp.apply .sub .W64 (BitVec.ofNat 64 2)
     (if b.eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)).toNat
   cases b.eval env <;> decide
 
 omit [Host] in
-theorem grow_few [Kraken.Labels] {env : Env} {b : SBool} :
+theorem grow_few [Host] {env : Env} {b : SBool} :
     ((Sym.bin .sub .W64 (.lit 2) (.ite b (.lit 1) (.lit 0))).eval env).toNat ≤ 2 := by
   show (BinOp.apply .sub .W64 (BitVec.ofNat 64 2)
     (if b.eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)).toNat ≤ 2

@@ -103,7 +103,7 @@ theorem Call.PoolAt.lanes (P : NumPlaced ks kl k0 k1 k2 kt)
     E.free (stream := stream) h hp hs hin ht hS hNt (.inr hq)
   have hg : (c.gjob ev tb stream).gp.g ≤ 18 := Nat.le_trans (Nat.min_le_right _ _)
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
-  refine (dispatch_tasks (y := c.gjob ev tb stream) hd hDA hkg hkr hka hkf (P.loopCalls hkg (Nat.le_refl _))
+  refine (dispatch_tasks (y := c.gjob ev tb stream) hd hDA hkg hkr hka hkf (fun short => @NumPlaced.loopCalls (Host.because short) _ _ _ _ _ _ (P.because short) _ _ hkg (Nat.le_refl _))
     (hp.laneOk hA.p.1.1.plan.2.2.2.2.2.2.2.2.2 hmsg ev tb hal) rfl hp.passGp_ok hg (by omega) hroom hp.window_nw
     (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) hnull fun stk mem P => ?_).mono
     fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>

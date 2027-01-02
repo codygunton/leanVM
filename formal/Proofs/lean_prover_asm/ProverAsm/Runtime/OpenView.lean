@@ -22,7 +22,7 @@ def put (d : DataMem) (a v : BitVec 64) : Nat → DataMem
   | 0 => d
   | n + 1 => (put d a v n).insert (a + BitVec.ofNat 64 n) (byteOf v n)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The certificate's values, at the opening. -/
 def Ctx.slotV (K : Ctx) (fin : Vals) (o : Nat) : BitVec 64 := ((fin.slots.lookup o).getD (.lit 0)).eval (K.E 0 1#64)
@@ -80,7 +80,7 @@ theorem put_off {d : DataMem} {a v q : BitVec 64} (h : ¬ InRange a 8 q) : (put 
 theorem put_bytes {d : DataMem} {a v : BitVec 64} : Bytes (put d a v 8) a 8 v := fun i hi ↦ by
   rw [put_in (inRange_at hi (by decide)), BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
-variable [Kraken.Labels] {K : Ctx} {fin : Vals} {ret : Int64}
+variable [Host] {K : Ctx} {fin : Vals} {ret : Int64}
 
 theorem slotsMem_off {q : BitVec 64} (d : DataMem) : ∀ {l : List Nat}, (∀ o ∈ l, ¬ InRange (K.F + BitVec.ofNat 64 o) 8 q) →
     (K.slotsMem fin d l).get? q = d.get? q
@@ -101,7 +101,7 @@ theorem slotsMem_at (d : DataMem) {o : Nat} : ∀ {l : List Nat}, (∀ a ∈ l, 
       refine (slotsMem_at d (fun a ha b hb ↦ hs a (List.mem_cons_of_mem _ ha) b (List.mem_cons_of_mem _ hb)) ho).congr fun i hi ↦ ?_
       exact put_off (hs o h a List.mem_cons_self he _ (inRange_at hi (by decide)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem put_kept {d : DataMem} {a v q : BitVec 64} (h : (d.get? q).isSome) : ((put d a v 8).get? q).isSome := by
   by_cases hq : InRange a 8 q
   · rw [put_in hq]; rfl

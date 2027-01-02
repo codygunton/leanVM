@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Median3.StepM
+import ProverAsm.Heavy
 
 /-!
 # `median3_rec`'s contract
@@ -25,7 +26,7 @@ set_option Elab.async false
 variable {Stp : MachineState → Prop}
 
 /-- Where a run of `median3_rec` ends: its return with `Median3Post`, or `Stp`. -/
-def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
     (v : BitVec 64)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Median3Post rt S σ xs v m0 st.data) ∨
@@ -38,7 +39,7 @@ variable [Host] {rt : Runtime} {S S' N : Nat} {σ : RtState} {sizes xs : List Na
 omit [Host] in
 /-- The exit's `RtPost` with the data memory kept outside the runtime's entry memory: `rtPost_frame`
 with `KeptRel` in place of `Kept`. -/
-theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem rtPost_frame_rt [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : SavedRel (rtRel σ.own) m m')
     (hk : KeptRel (rtRel σ.own) m.dmem m'.dmem) (hinv : rt.Inv σ m'.dmem)
     (hso : SameOutside m.dmem m'.dmem
@@ -168,10 +169,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.Median3.median3_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
-#print axioms median3_spec
+#guard_axioms median3_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Median3

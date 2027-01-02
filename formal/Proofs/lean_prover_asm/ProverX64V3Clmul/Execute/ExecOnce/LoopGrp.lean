@@ -53,7 +53,7 @@ theorem ok_G : edgeOk2 [] p525 c612 12 wk525.S0 lim0 = true ∧ edgeOk2 σNx p52
     edgeOk2 σMt p525 b537 12 wk525.S2 lim0 = true := ok_p525F
 
 section
-variable [Kraken.Labels] {E : Env} {t : HashTable.RawTable String Nat} {s : String} {n : Nat}
+variable [Host] {E : Env} {t : HashTable.RawTable String Nat} {s : String} {n : Nat}
 
 /-- A ghost `σ` gives, its value never unfolded. -/
 theorem gOf_at {σ : List (Nat × Sym)} {j : Nat} {x : Sym} (h : σ.lookup j = some x) : gOf σ E j = x.eval E := by
@@ -69,7 +69,7 @@ theorem zeroS_eval {M : Sym} (h : (M.eval E).toNat < 2 ^ 16) :
   rw [show low .W32 (ext .W32 (low .W32 (M.eval E))) = low .W32 (M.eval E) by simp [low, ext],
     show low .W32 (BitVec.ofNat 64 0) = 0 from rfl, low32_eq_zero h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes compared as numbers; on any two, so that nothing is computed. -/
 theorem dec_byte (a b : UInt8) : decide (a.toNat = b.toNat) = decide (a = b) := decide_eq_decide.mpr UInt8.toNat_inj
 

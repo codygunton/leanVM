@@ -74,7 +74,7 @@ theorem rest (hp : Placed code k) (h : Hyp x A I) (hl : Lift tr x.Rd x.Wr) {g : 
     Eventually.bindR (chunks hp h hl (x.c.stop - x.c.start - 1) x.c.start (by omega) h3) fun _ ⟨_, h4⟩ ↦ s938 hp h hl h4
 
 omit [Host] in
-theorem Hyp.of [Kraken.Labels] {n : Nat} (h : Fits prol (openSrc A n I) tabL n x) : Hyp x A I :=
+theorem Hyp.of [Host] {n : Nat} (h : Fits prol (openSrc A n I) tabL n x) : Hyp x A I :=
   { h.toGood with hsrc := h.hsrc.trans (by rw [h.hn]), hlc := h.hlc, hfsz := h.hfsz }
 
 /-- To the call. -/

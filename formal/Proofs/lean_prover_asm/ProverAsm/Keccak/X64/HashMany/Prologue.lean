@@ -227,7 +227,7 @@ theorem len_rot56 : rot56Shuffle.length = 32 := by decide +kernel
 theorem len_w1 (w : UInt64) : (wordsBytes [w]).length = 8 := by simp [wordsBytes, wordBytes]
 
 /-- A table's words in a cut, from its bytes at its label. -/
-theorem table_words [Kraken.Labels] {d : DataMem} {l : Label} {bs : List UInt8}
+theorem table_words [Host] {d : DataMem} {l : Label} {bs : List UInt8}
     (hb : BytesAt d (Kraken.Labels.label! l).toBitVec bs) (hok : WordsOk bs) {r : Nat} {E : Env}
     (hbase : E.base r = (Kraken.Labels.label! l).toBitVec) :
     ∀ w ∈ wordsOf r bs, ∀ i < w.n,
@@ -244,12 +244,12 @@ theorem table_words [Kraken.Labels] {d : DataMem} {l : Label} {bs : List UInt8}
 /-! ## The regions of the entry -/
 
 section
-variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
+variable [Host] {S : Nat} {m0 : MachineData}
 
 theorem tableAt_mem {t : Label × List UInt8} (ht : t ∈ hashManyTables)
     (h : TablesAt m0 (hashManyStack S) hashManyTables) : TableAt m0 (hashManyStack S) t := h t ht
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `BufAt` is mapped, does not wrap and is apart from the stack window. -/
 theorem bufAt_apart {n : Nat} {b : BitVec 64} {len : Nat} (h : BufAt m0 n b len)
     {a : BitVec 64} {sz : Nat} (hn : n ≤ (rspOf m0).toNat) (ha : (rspOf m0).toNat - n ≤ a.toNat)

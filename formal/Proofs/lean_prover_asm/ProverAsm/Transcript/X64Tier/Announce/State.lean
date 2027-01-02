@@ -62,7 +62,7 @@ from there. -/
 def stkFrame (m0 : MachineData) (n : Nat) : Region := (frameAt m0 8 - BitVec.ofNat 64 n, n + 2880)
 
 /-- **What holds at the start** `m0`, with `n` bytes of stack below the virtual RSP. -/
-structure Base [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Base [Host] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   align : (rspOf m0).toNat % 16 = 0
   low : n ≤ (rspOf m0).toNat
   low16 : 16 ≤ n
@@ -97,7 +97,7 @@ theorem heapOf_blocks (pv : VecHdr) : (heapOf pv).blocks = pv.block 1 := by
   simp [heapOf, PsHeap.blocks, VecHdr.block]
 
 /-- **The state before a scalar.** -/
-structure St [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure St [Host] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (sponge : Sponge) (proof : List UInt8) (pv : VecHdr) (d : MachineData) : Prop where
   df : d.df = false
   inv : rt.Inv σ d.dmem
@@ -114,7 +114,7 @@ structure St [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : Mach
   hole : HoleKept m0 d
 
 section
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The base's address. -/
 theorem Base.stk_toNat (hb : Base rt n σ0 m0) : (stkFrame m0 n).1.toNat = (rspOf m0).toNat + 8 - n := by
@@ -122,7 +122,7 @@ theorem Base.stk_toNat (hb : Base rt n σ0 m0) : (stkFrame m0 n).1.toNat = (rspO
   show (frameAt m0 8 - BitVec.ofNat 64 n).toNat = _
   rw [Fragment.sub_toNat (by rw [Init.slotN hb.noWrap (by decide)]; omega), Init.slotN hb.noWrap (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The numbers of the stack region: from `n` bytes below `r + 8` to `r + 2888`. -/
 theorem stk_sum {r n : Nat} (h2 : n ≤ r) (h3 : r + 2888 ≤ 2 ^ 64) :
     r + 8 - n + (n + 2880) = r + 2888 ∧ r + 2888 ≤ 2 ^ 64 := by

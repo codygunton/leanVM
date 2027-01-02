@@ -141,7 +141,7 @@ theorem getD_new_weights {ws : Array (ℕ → BitVec 64)} {k j : Nat} (hj : j < 
   getD_map_extract hj hws _ _
 
 /-- A runtime state that owns no new mapped byte keeps a mapped byte off it. -/
-theorem OffRt.of_own [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem OffRt.of_own [Host] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d : DataMem} {p : BitVec 64} (h : OffRt σ T tbs off lines p)
     (hm : (d.get? p).isSome) (ho : ∀ q, σ'.own q → σ.own q ∨ (d.get? q).isNone) :
     OffRt σ' T tbs off lines p :=
@@ -232,7 +232,7 @@ theorem inBox {pl : Place} {p : BitVec 64} (hp : InRange pl.box hdrOff p) : InRa
 /-- **A claim's start and return**: at the start `m` the job's invariant, its bytes off the stack,
 the job's heap (`HeapPre`), the runtime's state `σ`, the job's bytes and the stack off the runtime;
 the claim's worker one of the slots; the return `m'` as `ClaimOut` has it. -/
-structure EffCtx [Kraken.Labels] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+structure EffCtx [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (E : SkipEnv) (M : SkipModel) (WitInv : DataMem → Prop) (WitFp Keep : BitVec 64 → Prop)
     (σ σ' : RtState) (lines : Nat → BitVec 64 × Nat) (pl : Place) (c : Claim)
     (m m' : MachineData) : Prop where
@@ -247,7 +247,7 @@ structure EffCtx [Kraken.Labels] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 
 
 namespace EffCtx
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {E : SkipEnv} {M : SkipModel} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
   {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat} {pl : Place} {c : Claim} {m m' : MachineData}
   (h : EffCtx rt S tbs off E M WitInv WitFp Keep σ σ' lines pl c m m')
@@ -394,7 +394,7 @@ theorem get_eq_full (hf : SlotFull m.dmem E c.worker) {p : BitVec 64} (hm : (m.d
     m'.dmem.get? p = m.dmem.get? p :=
   h.get_eq hm ho hs (fun _ ↦ hb) (fun hnf ↦ absurd hf hnf)
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- A byte of a header word: in the box, past its sums. -/
 theorem hdr_byte {b : BitVec 64} (hb : NoWrap b boxBytes) {k x : Nat} (hk : k < 3) (hx : x < 8) :
     InRange b boxBytes (hdrAddr b k 1 + BitVec.ofNat 64 x) ∧
@@ -730,7 +730,7 @@ end EffCtx
 /-- **A claim's contract** from Closure1's return on it: the effect up to `SkipSame` outside the
 run's frame (the witness is the return's memory), the runtime's step with the scratches as they
 were, the job's heap in place. -/
-theorem claim_effect [Kraken.Labels] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem claim_effect [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {E : SkipEnv} {M : SkipModel} {vt : BitVec 64} {WitInv : DataMem → Prop}
     {WitFp Keep : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop} {c : Claim}
     (hcl : ClaimOf M.T M.tasks c) {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat} {pl : Place}

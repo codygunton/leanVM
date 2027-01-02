@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): from `cSteps` to `cFailA`, `cCmp` and `cAllocB`
@@ -98,7 +99,7 @@ environment nor the kit. -/
     (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (tb : Option GPowHdr)
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 (bnd n c.threads j) ∧ g 52 ≠ 0#64 ∧ m.df = false ∧ NF88 c (g 45) m.dmem ∧
-    ∃ (σ' : RtState) (ab bb : List Region), (reg m .rax = 0 ∧ bb = [] ∨
+    ∃ (σ' : RtState) (ab bb : List Region), (reg m .rax = 0 ∧ bb = [] ∧ Host.refuses ∨
       reg m .rax ≠ 0 ∧ bb = [(reg m .rax, 8 * (g 52).toNat)]) ∧
     HeadB c s t yp p n j es' bl own (ab ++ bb) σ' tb m.dmem ∧
     AEnd c p (bnd n c.threads j) ab m.dmem ∧ LinesOffLv c.threads lines (ab ++ (bl ++ own)) ∧
@@ -533,7 +534,7 @@ theorem steps_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
         (slot_in hj (show 280 + i < outBytes by unfold outBytes; omega)))).symm
     rcases hcase with ⟨h0, hs2⟩ | ⟨hq, hs2⟩
     · -- a null result: no block
-      refine ⟨[], .inl ⟨h0, rfl⟩, hB1.of_step hL hS (fun _ hu _ ↦ hfr _ (hso1.frame_hi (inRange_off0 hu)))
+      refine ⟨[], .inl ⟨h0, rfl, ProverAsm.Runtime.cause_of_null hal.2.1 h0⟩, hB1.of_step hL hS (fun _ hu _ ↦ hfr _ (hso1.frame_hi (inRange_off0 hu)))
           (nb := []) hs2
         (fun b hb ↦ absurd hb List.not_mem_nil)
         ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩

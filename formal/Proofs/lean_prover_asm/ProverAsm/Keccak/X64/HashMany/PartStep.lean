@@ -63,9 +63,9 @@ theorem sv_σ4_ne (S : SState) {i : Nat} (h : i < 84 ∨ 87 < i) : sv (σ4 S) i 
     · dsimp only; omega
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No partial word: the partial words are zero. -/
 theorem partW_zero (h : partN m0 = 0) (G j : Nat) : partW m0 G j = 0 := by
   have hXp : blkN m0 + 8 * wordsN m0 + partN m0 = lenN m0 := by

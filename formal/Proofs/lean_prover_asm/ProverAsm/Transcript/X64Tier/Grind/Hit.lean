@@ -35,7 +35,7 @@ sym_walk wDup1 := run code (jumpTable code) cuts afterDup1.i afterDup1.S
 
 /-- **The search finds the hit batch's nonce**: no batch before window `n` hit, the window's first
 hitting task `i`, that batch's first passing nonce `x`. -/
-theorem found_of_pb [Kraken.Labels] {c : Call} {n i : Nat} {x : UInt64}
+theorem found_of_pb [Host] {c : Call} {n i : Nat} {x : UInt64}
     (hpend : c.sponge.pending.length ≤ 4) (hn : n < 1024)
     (hno : ∀ b < 512 * n, batchHits (tmplOf c.sponge) (posOf c.sponge)
       (grindMask Whir.queryGrindingBits) b = false)
@@ -62,19 +62,19 @@ theorem found_of_pb [Kraken.Labels] {c : Call} {n i : Nat} {x : UInt64}
   rfl
 
 /-- `IN_TASK`'s byte, the hit path's heap part. -/
-abbrev HIt [Kraken.Labels] (c : Call) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a => a = c.it
+abbrev HIt [Host] (c : Call) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a => a = c.it
 
 /-- **On the hit path**, the nonce `x` (ghost 38): the direction flag clear, the round constants,
 the proof's old block as at the entry, `IN_TASK` clear, the search's nonce `x`, the `ProverState`
 past its `FiatShamirState` as at the entry, and the runtime and the pool after calls that
 dispatch. -/
-def Qh [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Qh [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RcAt d.dmem ∧ OldAt c d ∧ WordAt d.dmem c.it 1 0 ∧
     grindFound c.sponge = some (LeanVM.Prover.nonceOf x.toNat) ∧ g 38 = x.toBitVec ∧ TailAt c d ∧
     ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the hit** (`hit`): `Qh`, the state as at the entry. -/
-def Ph [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Ph [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ Qh c x g d
 
 /-- The sponge at `join1`: four scalars waiting, the `duplexed` one. -/
@@ -82,13 +82,13 @@ def sH (c : Call) : Sponge := if c.sponge.pending.length = 4 then duplexed c.spo
 
 /-- After a `duplex` of the sponge `s` on the hit path: `Qh`, the state `duplexed`, its challenge
 at the frame's offset 40. -/
-def Pdup [Kraken.Labels] (c : Call) (x : UInt64) (s : Sponge) (g : Nat → BitVec 64)
+def Pdup [Host] (c : Call) (x : UInt64) (s : Sponge) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Qh c x g d ∧ FsAt d.dmem (g 5) (duplexed s) ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 40) (challengeOf (duplexed s).state).toBytes
 
 /-- After the state's `duplex` (`afterDup1`): `Pdup` of the state's sponge, four scalars waited. -/
-def Pd1 [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pd1 [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pdup c x c.sponge g d ∧ c.sponge.pending.length = 4
 
 /-- What the hit path's walks before a `duplex` write: the frame, the `FiatShamirState`. -/
@@ -99,11 +99,11 @@ the state. -/
 abbrev climH : List (Nat × Nat × Nat) := [(0, 40, 64), (1, 0, 240)]
 
 /-- At `join1`: `Qh`, the state `sH`'s, its count `p < 4` (ghost 39). -/
-def Pj1 [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pj1 [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Qh c x g d ∧ FsAt d.dmem (g 5) (sH c) ∧ (g 39).toNat = (sH c).pending.length
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- `first_nonce`'s tables are apart from the state. -/

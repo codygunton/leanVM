@@ -83,7 +83,7 @@ the wrapper's entry takes no step). -/
 def zeroedWrapperRequestFirstAt [Host] (site : MachineState) (bytes align : Nat) : Prop :=
   ∀ callee : MachineState,
     Eventually (fun (s : MachineState) (P : MachineState → Prop) ↦
-      s.pc ≠ Kraken.label! rustAllocZeroedLabel ∧ step1 Host.exe s P) (· = callee) site →
+      s.pc ≠ Kraken.label! rustAllocZeroedLabel ∧ _root_.step1 Host.exe s P) (· = callee) site →
     callee.pc = Kraken.label! rustAllocZeroedLabel → ZeroedRequest callee bytes align
 
 /-- No state at the wrapper's entry that `site` reaches differs from `site`: the run does not
@@ -189,7 +189,7 @@ theorem ZeroedCall.step (h : ZeroedCall k i m st) (hpos : 0 < (reg st.data .rdi)
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + i) ∧
       rspOf st'.data = rspOf m ∧
       (∃ σ', Allocated rt S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat
-          (fun p ↦ p.toNat % (reg st.data .rsi).toNat = 0) ∧
+          (fun p ↦ p.toNat % (reg st.data .rsi).toNat = 0) Host.refuses ∧
         (reg st'.data .rax ≠ 0 → BytesAt st'.data.dmem (reg st'.data .rax)
           (List.replicate (reg st.data .rdi).toNat 0))) ∧ st'.data.df = false) st :=
   (Spec.apply (hspec σ) h.pc ⟨hrt, hpos, h.pow, h.align, .of (by

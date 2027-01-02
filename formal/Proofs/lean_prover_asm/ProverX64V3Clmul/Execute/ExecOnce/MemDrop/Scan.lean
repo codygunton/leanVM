@@ -53,7 +53,7 @@ theorem init_reg' (rs : List Nat) (l : List (Label × Nat)) (b : List (Sym × Na
   cases r <;> rfl
 
 /-- A register a block leaves as it is keeps its value. -/
-theorem kept_of [Kraken.Labels] {env : Env} {S0 S' : SState} {m m' : MachineData} {r : Reg64}
+theorem kept_of [Host] {env : Env} {S0 S' : SState} {m m' : MachineData} {r : Reg64}
     (hm : Match env S0 m) (hm' : Match env S' m') (h0 : S0.reg r = some (.reg r))
     (h1 : S'.reg r = some (.reg r)) : m'.regs.get64 r = m.regs.get64 r :=
   reg_kept hm hm' (h1.trans h0.symm) (by rw [h0]; rfl)
@@ -120,7 +120,7 @@ theorem sub_sub_ofNat (a : BitVec 64) (x y : Nat) :
   rw [BitVec.sub_sub, BitVec.ofNat_add]
 
 /-- A 16-aligned base satisfies `alignFact`. -/
-theorem align16 [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
+theorem align16 [Host] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
     ((alignFact r 16).1.eval env).toNat < (alignFact r 16).2 := by
   simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
   rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero,

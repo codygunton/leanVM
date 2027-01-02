@@ -38,7 +38,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem rel_rcNF (j : Nat) : Rel E (rcNF j) (keccakRC.getD j 0) := by
   simp only [Rel, rcNF, NF.eval, Sym.eval]

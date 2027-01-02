@@ -40,7 +40,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 
 /-- **`PoolWayNew` survives the release's writes**: words of the `Pool` from `p + 536` to `p + 560` (its locks and the panic's
@@ -135,7 +135,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- A line of a worker at the entry with a byte `q` is a live block there. -/
 theorem lineLiveE (h : AppendCallPre rt S Sw Sd C m) (hT : 2 ≤ C.T) {i : Nat} {q : BitVec 64} (hi : i < C.T)

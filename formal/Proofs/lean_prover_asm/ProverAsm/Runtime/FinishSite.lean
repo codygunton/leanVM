@@ -98,7 +98,7 @@ def JTEntryAt [Kraken.Labels] (d : DataMem) (i : Nat) : Prop :=
 
 /-- What the fixups' trampoline reads: the chain's words, the outputs (584 bytes each),
 `segBytes`, and its jump table's six entries. -/
-def FixupsLayout.Reads [Kraken.Labels] (F : FixupsLayout) (p : BitVec 64) : Prop :=
+def FixupsLayout.Reads [Host] (F : FixupsLayout) (p : BitVec 64) : Prop :=
   (∃ a, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) ∧
     InRange a 8 p) ∨ InRange F.base (584 * F.L) p ∨ F.segBytes p ∨ InRange (addrOf fixupsJT) 24 p
 
@@ -145,11 +145,11 @@ def CountsLayout.Reads (C : CountsLayout) (p : BitVec 64) : Prop :=
   ∃ a, C.words a ∧ InRange a 8 p
 
 /-- The fixups' job: `⌈L / w⌉` tasks. -/
-def finishFixupsJob [Kraken.Labels] (data vt : BitVec 64) (w L : Nat) : Job :=
+def finishFixupsJob [Host] (data vt : BitVec 64) (w L : Nat) : Job :=
   ⟨data, vt, (L + w - 1) / w, Kraken.label! finishFixupsTrampoline⟩
 
 /-- The count pass's job: `⌈P / 4096⌉` tasks. -/
-def finishCountsJob [Kraken.Labels] (data vt : BitVec 64) (P : Nat) : Job :=
+def finishCountsJob [Host] (data vt : BitVec 64) (P : Nat) : Job :=
   ⟨data, vt, (P + 4096 - 1) / 4096, Kraken.label! finishCountsTrampoline⟩
 
 /-! ## `u32` words -/
@@ -311,7 +311,7 @@ def FixupsLayout.out (F : FixupsLayout) (k : Nat) : BitVec 64 := F.base + BitVec
 
 /-- The fixups' bytes, which the trampoline's stack must not hold: what it reads and the segments'
 words. -/
-def FixupsLayout.J [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
+def FixupsLayout.J [Host] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
     (p : BitVec 64) : Prop :=
   F.Reads p ∨ ∃ k < F.L, segReg fx k p
 
@@ -328,7 +328,7 @@ bytes the trampoline reads for it among `F.segBytes`; the segments' words mapped
 the trampoline reads; the outputs mapped and ending below `2 ^ 64`; the jump table in place, not wrapping
 around; no other byte of the job (`F.Low`) the last address `2 ^ 64 - 1`, so that none of its words wraps
 around. -/
-structure FixupsInv [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
+structure FixupsInv [Host] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout)
     (d : DataMem) : Prop where
   env : FinishFixupsEnvAt F d
   segs : ∀ k < F.L, ∃ s fp ctrl t cp nch addr,
@@ -349,7 +349,7 @@ theorem reads8 {R : BitVec 64 → Prop} {a : BitVec 64} (hR : ∀ i < 8, R (a + 
 
 /-- The fixups' invariant survives a change of memory that keeps what the trampoline reads and keeps
 mapped memory mapped. -/
-theorem FixupsInv.of_reads [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout}
+theorem FixupsInv.of_reads [Host] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout}
     {d d' : DataMem} (h : FixupsInv fx F d) (hk : Kept d d')
     (hag : ∀ p, F.Reads p → d'.get? p = d.get? p) : FixupsInv fx F d' := by
   have hw : ∀ {a v}, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨
@@ -370,7 +370,7 @@ theorem FixupsInv.of_reads [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)
       exact inRange_add_ofNat _ (by omega) (by decide), h.jtNw, h.low⟩
 
 /-- **The fixups' invariant reads no segment's word.** -/
-theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
+theorem fixupsInv_frame [Host] (fx : Nat → List (BitVec 64 × Nat)) (F : FixupsLayout) :
     InvFrame (FixupsInv fx F) (fixupsW fx F.w F.L) := by
   refine invFrame_of_apart (U := F.Reads) (fun d d' h hk hag ↦ h.of_reads hk hag)
     (fun d h t _ p hp ↦ ?_)

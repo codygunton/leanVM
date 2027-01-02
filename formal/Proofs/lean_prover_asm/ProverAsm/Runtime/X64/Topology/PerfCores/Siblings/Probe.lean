@@ -106,7 +106,7 @@ structure Kr (ctrl : BitVec 64) (P : Pm) (K : Ky) (m : MachineData) : Prop where
   r14 : reg m .r14 = P.q + BitVec.ofNat 64 (8 * K.i)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
   (P : Pm) (K : Ky) (ctrl : BitVec 64) (t : SetTab)
 
 /-- **Before the group `n`**, at `2535`: RCX is `1` if there is a slot. -/
@@ -190,7 +190,7 @@ theorem pos_next {t : SetTab} {x n : Nat} (hm : t.mask < 2 ^ 60) (hn : 16 * n �
   rw [show 16 + (16 * n + t.probeAt x n) = t.probeAt x n + 16 * n + 16 by omega]
 
 /-- `-24` times a bucket. -/
-theorem neg24_eval [Kraken.Labels] {env : Env} (s : Sym) :
+theorem neg24_eval [Host] {env : Env} (s : Sym) :
     (neg24 s).eval env = -BitVec.ofNat 64 (24 * (s.eval env).toNat) := by
   simp only [neg24, addS, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64]
   generalize s.eval env = z
@@ -214,7 +214,7 @@ theorem Kr.next {ctrl : BitVec 64} {P : Pm} {K : Ky} {m m1 : MachineData} (h : K
     (hr _ (by simp)).trans h.r14⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R : List Blk} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R : List Blk} {m0 m : MachineData}
   {P : Pm} {K : Ky} {ctrl : BitVec 64} {t : SetTab} {x n : Nat} {s g g' : BitVec 64}
 
 /-- The state before the next group. -/

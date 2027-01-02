@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64 (inRange_sub)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The windows' array at frame offset `o`**, its first `i` entries: window `j`'s tag (`1` for a window of the
 height, `0` for an empty one) and, for a window of the height, its address. -/
@@ -40,7 +40,7 @@ def PadAt (c : Call) (o i : Nat) (d : DataMem) : Prop :=
   ∀ j < i, ∀ t < 32, ∀ s < 8, d.get? (fb O c + BitVec.ofNat 64 (o + 256 * j + 8 * t + s)) =
     some (Sym.byteOf (kWord (c.kind.padding.getD j 0)) s)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `usize` moved: the bytes at `a'` of `d'` those at `a` of `d`. -/
 theorem usize_move {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : UsizeAt d a n)
     (he : ∀ i < 8, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : UsizeAt d' a' n :=
@@ -48,7 +48,7 @@ theorem usize_move {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : UsizeAt d 
     rw [he i (by rw [NativeRustc.length_wordBytes] at hi; exact hi)]
     exact h.2 i hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The array moved**: the bytes at frame offset `o'` of `d'` those at `o` of `d`. -/
 theorem ArrAt.move {c : Call} {o o' i : Nat} {d d' : DataMem} (h : ArrAt c o i d)
     (he : ∀ x < 16 * i, d'.get? (fb O c + BitVec.ofNat 64 (o' + x)) = d.get? (fb O c + BitVec.ofNat 64 (o + x))) :
@@ -62,14 +62,14 @@ theorem ArrAt.move {c : Call} {o o' i : Nat} {d d' : DataMem} (h : ArrAt c o i d
       show o + 16 * j + 8 + t = o + (16 * j + 8 + t) by omega]
     exact he _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The array kept** where the bytes are. -/
 theorem ArrAt.keep {c : Call} {o i : Nat} {d d' : DataMem} (h : ArrAt c o i d)
     (he : ∀ x < 16 * i, d'.get? (fb O c + BitVec.ofNat 64 (o + x)) = d.get? (fb O c + BitVec.ofNat 64 (o + x))) :
     ArrAt c o i d' :=
   h.move he
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The padding block moved**: the bytes at frame offset `o'` of `d'` those at `o` of `d`. -/
 theorem PadAt.move {c : Call} {o o' i : Nat} {d d' : DataMem} (h : PadAt c o i d)
     (he : ∀ x < 256 * i, d'.get? (fb O c + BitVec.ofNat 64 (o' + x)) = d.get? (fb O c + BitVec.ofNat 64 (o + x))) :
@@ -78,7 +78,7 @@ theorem PadAt.move {c : Call} {o o' i : Nat} {d d' : DataMem} (h : PadAt c o i d
     show o + (256 * j + 8 * t + s) = o + 256 * j + 8 * t + s by omega]
   exact h j hj t ht s hs
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The padding block kept** where the bytes are. -/
 theorem PadAt.keep {c : Call} {o i : Nat} {d d' : DataMem} (h : PadAt c o i d)
     (he : ∀ x < 256 * i, d'.get? (fb O c + BitVec.ofNat 64 (o + x)) = d.get? (fb O c + BitVec.ofNat 64 (o + x))) :

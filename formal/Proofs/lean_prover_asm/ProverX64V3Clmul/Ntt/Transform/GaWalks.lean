@@ -49,16 +49,16 @@ def σ461 : List (Nat × Sym) :=
   [(80, .var 2), (81, .bin .add .W64 (.var 30) (.label ProverAsm.Runtime.inTaskDtpoffLabel)), (82, .lit 3)]
 
 theorem w439_0 : edgeOk2 σ461 c439 c461 7 w439.S0 limF = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w439_cov : (c439.dirty ++ limF).all (covered σ461 [] c439 c461) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w439_inh : inherits σ461 [] c439.toCut c461.toCut 7 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w439_w : writesWithin w439.S0 limF = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The pass's setup -/
 
@@ -71,17 +71,17 @@ sym_walk w491 := run AdditiveNttF64Transform.code jt gCuts 491 (afterDiv 92 93 w
 /-- The divisions at 485 (`divq`) and 490 (`divl`), by R11. -/
 theorem code_div461 : AdditiveNttF64Transform.code[485]? = some (divDir .W64 .r11) ∧
     AdditiveNttF64Transform.code[490]? = some (divDir .W32 .r11) := by
-  decide +kernel
+  heavy_decide
 
 /-- At the divisions: RAX the window's length, RDX `0`, R11 its `num_ntts`. -/
 theorem w461_div : w461.S1.reg .rax = some (.load 1 8 8) ∧ w461.S1.reg .rdx = some (.lit 0) ∧
     w461.S1.reg .r11 = some (.load 1 16 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c461k`'s state reads none of its divisions' ghosts, `90` to `93`. -/
 theorem c461k_free : stFree (some 90) c461k.S = true ∧ stFree (some 91) c461k.S = true ∧
     stFree (some 92) c461k.S = true ∧ stFree (some 93) c461k.S = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The edge into `c602`: R12, R14, RBX, R15 and the pass's words. -/
 def σ602 (S : SState) : List (Nat × Sym) :=
@@ -147,27 +147,27 @@ def topoN : Sym := .bin .add .W64 (.load 5 8 8) (.load 5 0 8)
 def σ87 : List (Nat × Sym) := [(87, gaN)]
 
 theorem w602_0 : edgeOk2 σ87 c602 c722 8 w602.S0 dirtyG = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w602_1 : edgeOk2 σ87 c602 c722 8 w602.S1 dirtyG = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w602_2 : edgeOk2 σ87 c602 c619 8 w602.S1 dirtyG = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w602_cov : (c602.dirty ++ dirtyG).all (covered σ87 [] c602 c722) = true ∧
     (c602.dirty ++ dirtyG).all (covered σ87 [] c602 c619) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The inline path -/
 
 sym_walk w722 := run AdditiveNttF64Transform.code jt [452, 728] c722.i c722.S
 
 theorem w722_1 : edgeOk2 [] c722 c728 8 w722.S1 dirtyG = true := by
-  decide +kernel
+  heavy_decide
 
 theorem w722_cov : (c722.dirty ++ dirtyG).all (covered [] [] c722 c728) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

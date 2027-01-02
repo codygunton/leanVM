@@ -195,7 +195,7 @@ end
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
+variable [Host] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs} {x : Mem GPow}
   {tb : Option GPowHdr}
 
 /-- **The `Mem` held after one cell's store**: memory kept mapped, changed only in cell `c`'s 32

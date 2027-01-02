@@ -43,7 +43,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {d : Nat}
 
 /-- **The bytes of the frame** are none of the named ones. -/

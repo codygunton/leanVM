@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
 public meta import ProverAsm.Witness.X64.Tramp.Round.Walks
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 namespace ProverAsm.Witness.X64.Tramp.Fc
 
@@ -95,43 +96,43 @@ theorem fwP_facts : fwP.S0.reg .rax = some (.var 24) ∧ fwP.S0.reg .rcx = some 
     fwP.S0.reg .r11 = some (.label rcLabel) ∧ fwP.S0.reg .r12 = some (.ptr 0 928) ∧
     fwP.S0.reg .r13 = some (.ptr 0 896) ∧ fwP.S0.reg .r15 = some (.ptr 0 992) ∧ fwP.S0.mem = [] ∧
     ∀ r ∈ [Reg64.rbx, .rbp, .r14], fwP.S0.reg r = some (.reg r) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The lane loop's head**, for every lane. -/
-theorem ch_ok : ∀ L < 25, chOk L = true := by decide +kernel
+theorem ch_ok : ∀ L < 25, chOk L = true := by heavy_decide
 
 theorem fwI_bytes : ∀ i < 64, findWrite 0 i fwI.S0.mem = some (chiSym (8 * (i / 8)), i % 8) := by
-  decide +kernel
+  heavy_decide
 
-theorem fwI_mem : fwI.S1.mem = fwI.S0.mem := by decide +kernel
+theorem fwI_mem : fwI.S1.mem = fwI.S0.mem := by heavy_decide
 
-theorem fwI_within : writesWithin fwI.S0 [(0, 0, 64)] = true := by decide +kernel
+theorem fwI_within : writesWithin fwI.S0 [(0, 0, 64)] = true := by heavy_decide
 
 theorem fwI_regs0 : fwI.S0.reg .rax = some (.var 30) ∧ fwI.S0.reg .rcx = some (.var 31) ∧
     fwI.S0.reg .rsi = some (.var 32) ∧ fwI.S0.reg .rdi = some (.var 33) ∧
     fwI.S0.reg .r8 = some (.bin .add .W64 (.lit 64) (.var 34)) ∧ fwI.S0.reg .rdx = some (.var 35) ∧
     ∀ r ∈ fcChiKept, fwI.S0.reg r = some (.reg r) := by
-  decide +kernel
+  heavy_decide
 
 theorem fwI_regs1 : fwI.S1.reg .rax = some (.bin .add .W64 (.lit 4096) (.var 30)) ∧
     fwI.S1.reg .rcx = some (.bin .add .W64 (.lit 4096) (.var 31)) ∧
     fwI.S1.reg .r8 = some (.bin .add .W64 (.lit 64) (.var 34)) ∧
     fwI.S1.reg .rdx = some (.bin .add .W64 (.var 35) (.lit 1)) ∧
     ∀ r ∈ fcChiKept, fwI.S1.reg r = some (.reg r) := by
-  decide +kernel
+  heavy_decide
 
 theorem fwE_facts : fwE.S0.reg .rax = some (.lit 0) ∧ fwE.S0.reg .rcx = some (.lit 64) ∧
     fwE.S0.reg .rbx = some (.var 50) ∧ fwE.S0.reg .rsp = some (.ptr 0 0) ∧ fwE.S0.mem = [] ∧
     ∀ r ∈ fcEntryKept, fwE.S0.reg r = some (.reg r) := by
-  decide +kernel
+  heavy_decide
 
 theorem fwL_bytes : ∀ i < 64, findWrite 0 i fwL.S3.mem =
     some (.bin .xor .W64 onesLane (.load 0 (8 * (i / 8)) 8), i % 8) := by
-  decide +kernel
+  heavy_decide
 
-theorem fwL_within : writesWithin fwL.S3 [(0, 0, 64)] = true := by decide +kernel
+theorem fwL_within : writesWithin fwL.S3 [(0, 0, 64)] = true := by heavy_decide
 
-theorem fwL_nil : fwL.S0.mem = [] ∧ fwL.S1.mem = [] := by decide +kernel
+theorem fwL_nil : fwL.S0.mem = [] ∧ fwL.S1.mem = [] := by heavy_decide
 
 theorem fwL_regs : fwL.S0.reg .rax = some (.var 40) ∧ fwL.S0.reg .rcx = some (.lit 64) ∧
     fwL.S1.reg .rax = some (.bin .add .W64 (.var 40) (.lit 1)) ∧ fwL.S1.reg .rcx = some (.lit 64) ∧
@@ -140,7 +141,7 @@ theorem fwL_regs : fwL.S0.reg .rax = some (.var 40) ∧ fwL.S0.reg .rcx = some (
       (.bin .add .W64 (.var 40) (.lit 1)) (.lit 64)) ∧
     ∀ r ∈ fcIotaKept, fwL.S0.reg r = fiT.S.reg r ∧ fwL.S1.reg r = fiT.S.reg r ∧
       fwL.S3.reg r = fiT.S.reg r := by
-  decide +kernel
+  heavy_decide
 
 end
 

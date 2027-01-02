@@ -31,14 +31,14 @@ def OpIn (B : Blk) (j : Nat) (a : BitVec 64) : Prop :=
 /-- **The facts at the `Op`'s tag check** (`opC`): the row (region 6), its address (ghost 90), its `pc` (ghost 38),
 the `Op`
 (region 7, ghost 25 = 54). -/
-def AtOp [Kraken.Labels] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def AtOp [Host] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh shape B g ∧ Com shape B d ∧ ∃ j, RowF shape B j g d ∧ RowAt B j (g 23) d ∧
     g 90 = g 23 ∧ g 38 = BitVec.ofNat 64 (row B j).pc ∧ g 54 = g 25 ∧ OpIn B j (g 25)
 
 section
-variable [Kraken.Labels] {B : Blk}
+variable [Host] {B : Blk}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The row at a leaf** from a cut, the row's bytes unchanged. -/
 theorem rowAt_agree {j : Nat} {a : BitVec 64} {d d' : MachineData} (h : RowAt B j a d)
     (hrd : ∀ q, B.a.reads q → d'.dmem.get? q = d.dmem.get? q) : RowAt B j a d' :=

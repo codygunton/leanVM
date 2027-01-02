@@ -25,7 +25,7 @@ open ProverAsm.Statement.Commit.X64
 
 /-- **A byte that no setup can have given to the pool**: data memory at the call, none of the runtime's, off the
 dispatcher's `SCRATCH`, its line and its `WORKER_ID`, and off the statics that a thread's start writes. -/
-structure Clear [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (m : MachineData)
+structure Clear [Host] (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (m : MachineData)
     (q : BitVec 64) :
     Prop where
   mapped : (m.dmem.get? q).isSome
@@ -55,7 +55,7 @@ private theorem thread_words : (∀ l ∈ threadSyms, l ∈ setupImage.got) ∧ 
   decide +kernel
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64}
+variable [Host] {I : Image} {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {tb p wp : BitVec 64}
     {line : BitVec 64 × Nat}
   {m m' m1 m2 : MachineData} {q : BitVec 64}
 

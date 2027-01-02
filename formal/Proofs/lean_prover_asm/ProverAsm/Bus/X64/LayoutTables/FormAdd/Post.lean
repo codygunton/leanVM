@@ -33,7 +33,7 @@ theorem root_mem (n : Node) : ∃ sz, (n.addr, sz) ∈ n.blocks := by
   exact ⟨Node.size edges, by simp [Node.blocks, Node.addr]⟩
 
 /-- A loaded word's value. -/
-theorem toNat_load [Kraken.Labels] {env : Env} {r o v : Nat} (h : env.load r o 8 = BitVec.ofNat 64 v)
+theorem toNat_load [Host] {env : Env} {r o v : Nat} (h : env.load r o 8 = BitVec.ofNat 64 v)
     (hv : v < 2 ^ 64) : ((Sym.load r o 8).eval env).toNat = v := by
   show (env.load r o 8).toNat = v
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv]

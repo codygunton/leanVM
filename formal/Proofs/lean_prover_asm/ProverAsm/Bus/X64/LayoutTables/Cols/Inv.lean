@@ -47,7 +47,7 @@ theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} 
   rfl
 
 /-- An edge whose ghosts are all below 28 keeps the names', the current name's and the indices' ghosts. -/
-theorem keep_hi [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, q.1 < 28) {env : Env}
+theorem keep_hi [Host] {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, q.1 < 28) {env : Env}
     {cs ns : List String} {pn : List (BitVec 64)} {j : Nat} (hN : Names ns pn env.vars) (hC : Cur ns pn j env.vars)
     (hF : Found cs ns j env.vars) :
     Names ns pn (gOf σ env) ∧ Cur ns pn j (gOf σ env) ∧ Found cs ns j (gOf σ env) := by

@@ -23,7 +23,7 @@ open Bump
 public section
 
 /-- **The own cell's address** from its page's pointer and its offset. -/
-theorem cellAddrOf_eval [Kraken.Labels] {coff : Sym} (hco : CellOff coff) {env : Env}
+theorem cellAddrOf_eval [Host] {coff : Sym} (hco : CellOff coff) {env : Env}
     {pg : Nat → BitVec 64} {c : Nat} {x : Sym} (h30 : env.vars 30 = BitVec.ofNat 64 c)
     (hx : x.eval env = pg (c / pageCells)) : (cellAddrOf coff x).eval env = cellAddr pg c := by
   simp only [cellAddrOf, eval_mkAdd64, eval_mkBin]

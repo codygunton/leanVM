@@ -65,7 +65,7 @@ def FrameAt (y : FillEnv) (a : FillArgs) (t : Nat) (m : MachineData) : Prop :=
 byte
 of the piece's stack (`S` bytes below RSP, the return address, the frame) is a slot's. The trampoline has it from
 `GotSeen`. -/
-def GotAt [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+def GotAt [Host] (S : Nat) (m : MachineData) : Prop :=
   (∀ l ∈ ["memset", "memcpy"], WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8) ∧
     ∀ q, BlockStk S frameSize m q → ¬ CallGot q
 

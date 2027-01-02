@@ -52,7 +52,7 @@ def SeedAt (x : ProverAsm.Statement.Input) (program publicInput : BitVec 64)
     BytesAt m.dmem publicInput (piBytes (publicInputDigest x.input))
 
 /-- **The pool is off the scratches and off `TABLES`**: what a dispatch and a worker read, the threads' own blocks, and the buffers. -/
-def PoolPlacementAt [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def PoolPlacementAt [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (d : DataMem) : Prop :=
   (∀ q, DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q → ¬ InRegions (sc.regions T) q) ∧
     (2 ≤ T → StartApart σ T sc.tbs) ∧
@@ -61,7 +61,7 @@ def PoolPlacementAt [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : Bit
       ¬ (DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q) ∧ ¬ InRegions (sc.regions T) q
 
 /-- **The state of the pool for a dispatch**, with the regions `rs` of the caller off it: no pool yet and a known topology, or a pool that is ready. -/
-def DispatchAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64)
+def DispatchAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64)
     (tlsOff : Nat) (rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let callers := (rspOf m - BitVec.ofNat 64 S, S + 2888) :: rs
   (∃ T line, T < 2 ^ 64 ∧ TopologyAt T m.dmem ∧ ColdAt proveImage rt σ tb tlsOff line m ∧
@@ -73,14 +73,14 @@ def DispatchAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : Bit
     ScratchPre T sc callers ∧ BlocksOffPool σ pool wp T sc.tbs m.dmem callers
 
 /-- **The image's objects are mapped**, off the runtime and off the live blocks. -/
-def ImageOff [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
+def ImageOff [Host] (σ : RtState) (tb : BitVec 64) (m : MachineData) : Prop :=
   ∀ r ∈ proveImage.fixed ++ proveImage.writable ++ proveImage.cells tb,
     Mapped m.dmem r.1 r.2 ∧
     ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q
 
 /-- **The start of the build at directive 118**: the arguments `a` are those of a run of `x.prog` with the memory `img` and the steps `steps`; the layout is the model's; the
 runtime, the frame, the image, the pool and the seed are as the caller leaves them. `hold`: the blocks that the caller keeps, among them the program's and `TABLES`' buffers. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64)
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64)
     (tlsOff : Nat) (x : ProverAsm.Statement.Input) (publicInput : BitVec 64)
     {κ : Nat} (img : MemoryImage κ) (steps : Array Step)
     (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) : Prop where
@@ -150,7 +150,7 @@ def stackBase (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (frameWord m 448)
 
 /-- **The window at 1856**, before the `KECCAK` state's writer runs: the stack's buffer is allocated, the state's words lie in it at the layout's place, mapped, aligned and off
 the blocks and all other columns; and the lanes' blocks are as at the start. The buffer's content is not specified. -/
-def WindowAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ₀ σ : RtState) (tb : BitVec 64)
+def WindowAt [Host] (rt : Runtime) (S : Nat) (σ₀ σ : RtState) (tb : BitVec 64)
     (tlsOff : Nat) (a : BuildArgs) (m₀ m : MachineData) : Prop :=
   let sh := shape a
   let q := stackBase m
@@ -187,8 +187,8 @@ def WindowAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ₀ σ : RtState) (tb :
         Apart p (8 * words) (off q (8 * other.index)) (8 * 2 ^ other.variableCount)
 
 /-- **A failed allocation**, not a capacity that overflows. -/
-def AllocationStop [Kraken.Labels] (st : MachineState) : Prop :=
-  AtAllocFailure st ∧
+def AllocationStop [Host] (st : MachineState) : Prop :=
+  AtAllocFailure st ∧ Host.refuses ∧
     (st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0)
 
 /-- **The stops of the build** from its start `entry`: a failed allocation; or, with no pool at the start and two threads or more, a stop inside the pool's setup that this run
@@ -207,14 +207,14 @@ def ProgramPowersAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
   GPowTablesAt σ d ∧ ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 0
 
 /-- **`TABLES` stays**, if it was built: the same header, buffers and bytes. -/
-def PowersKept [Kraken.Labels] (σ : RtState) (d d' : DataMem) : Prop :=
+def PowersKept [Host] (σ : RtState) (d d' : DataMem) : Prop :=
   ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 0 →
     ProgramPowersAt σ d' ∧ TablesBuilt d' ∧ gPowBlocks d' = gPowBlocks d ∧
     ∀ q, InRegions ((addrOf gPowTablesLabel, 56) :: gPowBlocks d) q → d'.get? q = d.get? q
 
 /-- **The state after the build**, at 2656 and at 2658: the witness's stack `w.q` as the commitment's message, the layout, the pool, the image and the runtime for the calls that
 follow. `freed`: the trace's blocks before its drop, none after it. -/
-def PacketAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
+def PacketAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (a : BuildArgs)
     (hold freed : List (BitVec 64 × Nat)) (entry window : MachineData)
     (T : Nat) (pool wp : BitVec 64) (sc : Scratches)

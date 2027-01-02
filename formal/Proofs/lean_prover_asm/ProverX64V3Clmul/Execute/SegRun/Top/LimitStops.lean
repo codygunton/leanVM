@@ -40,7 +40,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop joinStop_ok allocAbort_o
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
 /-- **A failed allocation, or a stop of a dispatch where some instruction's hints look at more cells than the limit.** -/
-@[expose] public def LimitStop [Kraken.Labels] (adv : LeanVM.Prover.Exec.Advice) (st : MachineState) : Prop := AllocAbort st ∨ eventsFit adv = false ∧ JoinStop st
+@[expose] public def LimitStop [Host] (adv : LeanVM.Prover.Exec.Advice) (st : MachineState) : Prop := AllocAbort st ∨ eventsFit adv = false ∧ JoinStop st
 
 @[expose] public section
 
@@ -51,7 +51,7 @@ inductive SegMode
   | alloc
 
 /-- **The stops `Sg` of `segments::run`, as far as the mode allows them.** -/
-def SegMode.Stops [Kraken.Labels] : SegMode → (MachineState → Prop) → MachineState → Prop
+def SegMode.Stops [Host] : SegMode → (MachineState → Prop) → MachineState → Prop
   | .any, Sg, st => Sg st
   | .limit adv, Sg, st => AllocAbort st ∨ eventsFit adv = false ∧ Sg st
   | .alloc, _, st => AllocAbort st
@@ -67,21 +67,21 @@ end
 public section
 
 /-- Within the limit it is a failed allocation. -/
-theorem LimitStop.abort [Kraken.Labels] {adv : LeanVM.Prover.Exec.Advice} {st : MachineState} (h : LimitStop adv st) (hf : eventsFit adv = true) : AllocAbort st :=
+theorem LimitStop.abort [Host] {adv : LeanVM.Prover.Exec.Advice} {st : MachineState} (h : LimitStop adv st) (hf : eventsFit adv = true) : AllocAbort st :=
   h.resolve_right fun h ↦ Bool.noConfusion (hf.symm.trans h.1)
 
 /-- It is a stop of a dispatch. -/
-theorem LimitStop.join [Kraken.Labels] {adv : LeanVM.Prover.Exec.Advice} {st : MachineState} (h : LimitStop adv st) : JoinStop st :=
+theorem LimitStop.join [Host] {adv : LeanVM.Prover.Exec.Advice} {st : MachineState} (h : LimitStop adv st) : JoinStop st :=
   h.elim (fun h ↦ .inl h.1) And.right
 
 /-- **They may be the stops of a dispatch's claims.** -/
-theorem limitStop_ok [Kraken.Labels] {adv : LeanVM.Prover.Exec.Advice} : StopsOk (LimitStop adv) := by
+theorem limitStop_ok [Host] {adv : LeanVM.Prover.Exec.Advice} : StopsOk (LimitStop adv) := by
   cases hf : eventsFit adv with
   | false => exact ⟨fun st h ↦ joinStop_ok.1 st h.join, .inr fun _ h ↦ .inr ⟨hf, .inr h⟩⟩
-  | true => exact ⟨fun st h ↦ joinStop_ok.1 st h.join, .inl fun _ h ↦ (h.abort hf).2⟩
+  | true => exact ⟨fun st h ↦ joinStop_ok.1 st h.join, .inl fun _ h ↦ (h.abort hf).2.1⟩
 
 section
-variable [Kraken.Labels] {Sg Sg' : MachineState → Prop} {st : MachineState}
+variable [Host] {Sg Sg' : MachineState → Prop} {st : MachineState}
 
 /-- A failed allocation is allowed in each mode. -/
 theorem SegMode.ofAbort (md : SegMode) (hA : ∀ st, AllocAbort st → Sg st) (h : AllocAbort st) : md.Stops Sg st := by

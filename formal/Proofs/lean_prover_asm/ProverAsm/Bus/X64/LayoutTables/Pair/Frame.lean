@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A test of `cmp` with `jne`: the branch is not taken when the two values are equal. -/
-theorem eq_cond [Kraken.Labels] {env : Env} {x y : Sym} {b : Bool}
+theorem eq_cond [Host] {env : Env} {x y : Sym} {b : Bool}
     (h : (SBool.cmp .eq .W64 x y).not.eval env = b) : b = false ↔ x.eval env = y.eval env := by
   rw [← h]
   simp [SBool.eval, CmpOp.apply, low]
@@ -50,7 +50,7 @@ theorem Mine.not_unm (h : Mine σ0 bP bL S m0 a) : ¬Unm m0 a := fun hu => by
 theorem Mine.not_hp (h : Mine σ0 bP bL S m0 a) {g : Nat → BitVec 64} : ¬Hp σ0 bP bL m0 g a :=
   fun h' => h'.elim h.not_x h.not_unm
 
-theorem Mine.not_own [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : MachineData}
+theorem Mine.not_own [Host] {rt : Runtime} {σ : RtState} {d : MachineData}
     (h : Mine σ0 bP bL S m0 a) (hrt : RtOk rt (σX σ0 bP bL) m0 σ d) : ¬σ.own a :=
   fun ho => (hrt.2 a ho).elim h.not_x h.not_unm
 
@@ -705,7 +705,7 @@ theorem fixed_kept (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {k :
 omit [Host] in
 /-- **A leaf's copy**: the 24 bytes of region `rd` hold the words loaded from region `rs`, whose bytes
 are those at `a` in `d0`. -/
-theorem moved_bytes [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem moved_bytes [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rs rd : Nat} {b : BitVec 64} (hb : env.regions[rd]? = some (b, 24))
     (hw : ∀ j < 3, ∀ t < 8, findWrite rd (8 * j + t) Sy.mem = some (.load rs (8 * j) 8, t))
     {d0 : DataMem} {a : BitVec 64}

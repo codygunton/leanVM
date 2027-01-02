@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte of one of the entry's lines. -/
 def oldLine (c : LCall) (p : BitVec 64) : Prop :=

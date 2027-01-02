@@ -53,7 +53,7 @@ def limIn (lim : List (Nat × Nat × Nat)) (rr : Nat) (ws : List (Nat × Nat)) :
 def InWs (ws : List (Nat × Nat)) (t : Nat) : Prop := ∃ p ∈ ws, p.1 ≤ t ∧ t < p.2
 
 /-- Bytes a walk wrote, a known value's. -/
-theorem wrote_bytes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wrote_bytes [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rr : Nat} {b : BitVec 64} {n o len : Nat} {v : Sym} (hb : env.regions[rr]? = some (b, n))
     (hon : o + len ≤ n) (hw : ∀ t < len, findWrite rr (o + t) S.mem = some (v, t)) :
     ∀ t < len, m.dmem.get? (b + BitVec.ofNat 64 o + BitVec.ofNat 64 t) =
@@ -64,7 +64,7 @@ theorem wrote_bytes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
   rw [hw t ht]
 
 /-- A `usize` a walk wrote, of literal value. -/
-theorem wrote_usize [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wrote_usize [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rr : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[rr]? = some (b, n))
     (hon : o + 8 ≤ n) (hv : v < 2 ^ 64)
     (hw : ∀ t < 8, findWrite rr (o + t) S.mem = some (.lit v, t)) :
@@ -74,7 +74,7 @@ theorem wrote_usize [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
     Nat.mod_eq_of_lt hv] at this
 
 /-- A 2-byte length a walk wrote, of literal value. -/
-theorem wrote_len [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wrote_len [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rr : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[rr]? = some (b, n))
     (hon : o + 2 ≤ n) (hv : v < 2 ^ 16)
     (hw : ∀ t < 2, findWrite rr (o + t) S.mem = some (.lit v, t)) :

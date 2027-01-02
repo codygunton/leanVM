@@ -67,9 +67,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem loop_wf {m : MachineData} {A Sv : BitVec 64} {B c : Nat} (h : LoopOk m A Sv B c) :
     (loopEnv m A Sv B c).WFRo := by
   refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)
@@ -130,9 +130,9 @@ theorem cLT_some : ∀ r ∈ allRegs, (cLT.S.reg r).isSome = true := by decide +
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The byte at offset `i` of the chunk at offset `c` of `A`. -/
 theorem addr_shift (A : BitVec 64) (c i : Nat) :
     A + BitVec.ofNat 64 c + BitVec.ofNat 64 i = A + BitVec.ofNat 64 (c + 64) + BitVec.ofNat 64 (i - 64) ∨
@@ -143,23 +143,23 @@ theorem addr_shift (A : BitVec 64) (c i : Nat) :
     rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
       show c + i = c + 64 + (i - 64) by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_shift (x : BitVec 64) (c : Nat) : x + BitVec.ofNat 64 (c + 64) = x + BitVec.ofNat 64 c + 64#64 := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_shift {x : BitVec 64} {c : Nat} (h : (x + BitVec.ofNat 64 c).toNat + 64 < 2 ^ 64) :
     (x + BitVec.ofNat 64 (c + 64)).toNat = (x + BitVec.ofNat 64 c).toNat + 64 := by
   rw [add_shift, BitVec.toNat_add_of_lt (by rw [show (64#64).toNat = 64 from rfl]; omega)]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_off {x : BitVec 64} {i n : Nat} (hx : x.toNat + n ≤ 2 ^ 64) (hi : i < n) :
     (x + BitVec.ofNat 64 i).toNat = x.toNat + i := by
   rw [BitVec.toNat_add_of_lt (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addr_more (x : BitVec 64) (c i : Nat) :
     x + BitVec.ofNat 64 (c + 64) + BitVec.ofNat 64 i = x + BitVec.ofNat 64 c + BitVec.ofNat 64 (64 + i) := by
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, Nat.add_assoc]

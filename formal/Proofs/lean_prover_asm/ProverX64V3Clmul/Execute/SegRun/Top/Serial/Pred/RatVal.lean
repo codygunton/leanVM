@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Field.Powers (lo64 hi64 lo64_xor hi64_xor eval_cl_lo eval_
 /-! ## Ghosts replaced -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment whose ghosts are `σ`'s values in `env`. -/
 def substEnv (σ : Nat → Sym) (env : Env) : Env := { env with vars := fun i ↦ (σ i).eval env }
@@ -130,7 +130,7 @@ structure UnredAt (g : Nat → BitVec 64) (u : F192Unreduced) : Prop where
   h2 : g 36 = hi64 u.d2
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A product's lanes** (`BQ.red`) from its unreduced qwords. -/
 theorem red_eval {E : Env} {u : F192Unreduced} (h : UnredAt E.vars u) :
@@ -156,7 +156,7 @@ abbrev kG (g : Nat → BitVec 64) : F192 := f3 g 13 23 14
 /-- `φ²(k)` as the code forms it: `(k0, k1 + k2, k1)`. -/
 def phi2 (g : Nat → BitVec 64) : F192 := ⟨g 13, g 23 ^^^ g 14, g 23⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem phi2_eq (g : Nat → BitVec 64) : phi2 g = (kG g).frobenius.frobenius := by
   rw [frobenius_frobenius]; rfl
 

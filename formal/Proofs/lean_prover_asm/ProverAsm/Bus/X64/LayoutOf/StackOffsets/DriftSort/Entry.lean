@@ -32,11 +32,11 @@ theorem frameCut_c0 : FrameCut c0 := ⟨rfl, fun q hq => by simpa [c0] using hq�
 theorem frameCut_c1 : FrameCut c1 := ⟨rfl, fun q hq => by simpa [c1] using hq⟩
 
 /-- The facts at `c0`: the GOT slot, `e`, `v` holding `xs`. -/
-def P0 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P0 [Host] (m0 : MachineData) (xs : List Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 18 = gotAddr "memcpy" ∧ g 19 = reg m0 .r9 ∧ UsizesAt d.dmem (reg m0 .rdi) xs
 
 /-- The facts at `c1`: the closure's regions, `v` holding `xs`. -/
-def P1 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (c : BitVec 64) (g : Nat → BitVec 64)
+def P1 [Host] (m0 : MachineData) (xs : List Nat) (c : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Clo m0 c g ∧ UsizesAt d.dmem (reg m0 .rdi) xs
 

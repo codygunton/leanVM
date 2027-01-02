@@ -41,8 +41,8 @@ theorem load_snd (E : Env) (r o : Nat) : E.load r (o + 8) 8 = BitVec.ofNat 64 (e
 theorem copyW_of {S : SState} {r o : Nat} {src : Env → Nat × Nat} {v0 v1 : Sym}
     (h0 : ∀ t < 8, findWrite r (o + t) S.mem = some (v0, t))
     (h1 : ∀ t < 8, findWrite r (o + 8 + t) S.mem = some (v1, t))
-    (e0 : ∀ [Kraken.Labels] (E : Env), v0.eval E = E.load (src E).1 (src E).2 8)
-    (e1 : ∀ [Kraken.Labels] (E : Env), v1.eval E = E.load (src E).1 ((src E).2 + 8) 8) : CopyW S r o src := by
+    (e0 : ∀ [Host] (E : Env), v0.eval E = E.load (src E).1 (src E).2 8)
+    (e1 : ∀ [Host] (E : Env), v1.eval E = E.load (src E).1 ((src E).2 + 8) 8) : CopyW S r o src := by
   intro w hw
   match w, hw with
   | 0, _ => exact ⟨v0, h0, e0⟩
@@ -61,7 +61,7 @@ theorem wrOk_at {r : Nat} {S : SState} {ws : List (Nat × Sym)} (h : wrOk r S ws
   simpa using List.all_eq_true.mp this t (List.mem_range.mpr ht)
 
 /-- A flag's byte set in a register's low byte, tested: the flag. -/
-theorem tst_merge [Kraken.Labels] {E : Env} {x : Sym} {c : SBool} :
+theorem tst_merge [Host] {E : Env} {x : Sym} {c : SBool} :
     (SBool.not (.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))
       (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))) (.lit 0))).eval E = c.eval E := by
   cases h : c.eval E <;>
@@ -71,7 +71,7 @@ theorem tst_merge [Kraken.Labels] {E : Env} {x : Sym} {c : SBool} :
 
 /-! ## Ghosts -/
 
-theorem gOf_head [Kraken.Labels] {E : Env} {j : Nat} {s : Sym} {σ : List (Nat × Sym)} :
+theorem gOf_head [Host] {E : Env} {j : Nat} {s : Sym} {σ : List (Nat × Sym)} :
     gOf ((j, s) :: σ) E j = s.eval E := by
   simp [gOf, sv, List.lookup]
 
@@ -101,7 +101,7 @@ end
 /-! ## Offsets -/
 
 /-- An offset of one of two addresses. -/
-theorem sub_ite [Kraken.Labels] {E : Env} {c : SBool} {p : Bool} {a b q : Sym} {X Y : BitVec 64}
+theorem sub_ite [Host] {E : Env} {c : SBool} {p : Bool} {a b q : Sym} {X Y : BitVec 64}
     (hc : c.eval E = p) (ha : (Sym.bin .sub .W64 a q).eval E = X) (hb : (Sym.bin .sub .W64 b q).eval E = Y) :
     (Sym.bin .sub .W64 (.ite c a b) q).eval E = if p then X else Y := by
   cases p
@@ -122,7 +122,7 @@ def σBOf (p3 p4 n4 : SBool) (A B C D : Sym) : List (Nat × Sym) :=
     (25, .bin .sub .W64 (.ite p4 D (.ite p3 B C)) (.ptr 1 0))]
 
 /-- **`sort4_stable`'s picks.** -/
-theorem sigB_of [Kraken.Labels] {lt : Nat × Nat → Nat × Nat → Bool} {E : Env} {i0 : Nat} {p3 p4 n4 : SBool}
+theorem sigB_of [Host] {lt : Nat × Nat → Nat × Nat → Bool} {E : Env} {i0 : Nat} {p3 p4 n4 : SBool}
     {A B C D : Sym} (h3 : p3.eval E = c3E lt E i0) (h4 : p4.eval E = c4E lt E i0) (hn : n4.eval E = !c4E lt E i0)
     (hA : (Sym.bin .sub .W64 A (.ptr 1 0)).eval E = oA E i0) (hB : (Sym.bin .sub .W64 B (.ptr 1 0)).eval E = oB E i0)
     (hC : (Sym.bin .sub .W64 C (.ptr 1 0)).eval E = oC E i0) (hD : (Sym.bin .sub .W64 D (.ptr 1 0)).eval E = oD E i0) :
@@ -148,7 +148,7 @@ def lastChk (s : Shape) (ws : List (Nat × Sym)) (cs : List SBool) (lf : Leaf) :
 the ends' meeting. -/
 theorem last_of {s : Shape} {lt : Nat × Nat → Nat × Nat → Bool} {ws : List (Nat × Sym)} {cs : List SBool}
     (hw : ∀ S, wrOk 1 S ws = true → UpW lt S 48 ∧ DownW lt S 64)
-    (hc : ∀ c ∈ cs, ∀ [Kraken.Labels] (E : Env), AlHyp (cm s 3) E → c.eval E = true → ¬MetE lt E)
+    (hc : ∀ c ∈ cs, ∀ [Host] (E : Env), AlHyp (cm s 3) E → c.eval E = true → ¬MetE lt E)
     {lv : List Leaf} (h : lv.all (lastChk s ws cs) = true) : ∀ lf ∈ lv, LastSem lt (s := s) lf := by
   intro lf hm
   have := List.all_eq_true.mp h lf hm

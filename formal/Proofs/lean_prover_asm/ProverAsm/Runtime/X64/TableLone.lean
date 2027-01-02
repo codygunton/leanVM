@@ -20,11 +20,11 @@ open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome)
 
 public section
 
-variable [Kraken.Labels] {K V : Type} {size add S : Nat} {E : DataMem → BitVec 64 → K → V → Prop} {hash : K → Nat}
+variable [Host] {K V : Type} {size add S : Nat} {E : DataMem → BitVec 64 → K → V → Prop} {hash : K → Nat}
   {ps : List (Label × List UInt8)} {extra : MachineData → Prop} {rt : Runtime} {σ σ' : RtState} {ctrl ctrl' : BitVec 64} {t t' : RawTable K V}
   {mp : K → Option V} {R : BitVec 64 → Prop} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The header's bytes are data memory. -/
 theorem RawTableAtBy.hdr_mapped {d : DataMem} {a p : BitVec 64} (h : RawTableAtBy size E d a ctrl t) (hp : InRange a 32 p) :
     (d.get? p).isSome := by
@@ -41,7 +41,7 @@ theorem RawTableAtBy.hdr_mapped {d : DataMem} {a p : BitVec 64} (h : RawTableAtB
   · exact hs (o := 16) h.growth h2 h'
   · exact hs (o := 24) h.items h3 (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem block_regions {b : Region} (hb : b ∈ block size ctrl t.mask) : b ∈ regions size ctrl t.mask := by
   unfold regions
   split

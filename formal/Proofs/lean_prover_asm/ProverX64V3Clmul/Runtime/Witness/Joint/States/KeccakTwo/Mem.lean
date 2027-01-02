@@ -174,7 +174,7 @@ theorem data_keccak : Data entK where
     decide
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {R : BitVec 64 → Prop}
+variable [Host] [End] {G C : Label → Nat} {R : BitVec 64 → Prop}
 
 theorem wit_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20002000) (witWs.flatMap (leBytes 8)) := dT_holds data_keccak (BitVec.ofNat 64 0x20002000, 88, witWs.flatMap (leBytes 8)) (.head _)
 theorem ext_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20003000) (extWs.flatMap (leBytes 8)) := dT_holds data_keccak (BitVec.ofNat 64 0x20003000, 40, extWs.flatMap (leBytes 8)) (.tail _ (.head _))
@@ -272,7 +272,7 @@ end
 /-! ## A dispatch's memory -/
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {es es' : List Ent}
+variable [Host] [End] {G C : Label → Nat} {es es' : List Ent}
 
 /-- The dispatch of the pool of two threads. -/
 abbrev dispK (C : Label → Nat) : Disp := mleDisp 2 pE wE cellW (scW C) sT.thr
@@ -280,12 +280,12 @@ abbrev dispK (C : Label → Nat) : Disp := mleDisp 2 pE wE cellW (scW C) sT.thr
 /-- The labels of the objects that a dispatch or a worker's start reads. -/
 def readLabels : List Label := roLabels ++ [inTaskTlsIndexLabel, vtLabel, fillConst]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem fillConst_label : fillConst ∈ proveLabels := by decide +kernel
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem vt_label : vtLabel ∈ proveLabels := by decide +kernel
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The round constants' label is none of these. -/
 theorem rc_apart : (∀ s ∈ busyStatics, s.1 ≠ ProverAsm.Statement.Keccak.rcLabel) ∧ ProverAsm.Statement.Keccak.rcLabel ∉ readLabels := by decide +kernel
 
@@ -358,7 +358,7 @@ theorem disp_model (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) : Di
 /-- **The runtime's state**: the two-thread state, which also owns the hole (`Runtime.unmapped`). -/
 def sK : RtState := sT.addOwn InHole
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem own_kinds {q : BitVec 64} (h : sK.own q) : (0x10000000 ≤ q.toNat ∧ q.toNat < 0x20000000) ∨ 2 ^ 62 ≤ q.toNat := h.imp (fun h ↦ (own_at h).1) fun h ↦ h.1
 
 theorem none_hole (hD : Data es) : NoneOf InHole (dT G C es) := fun q hq ↦ dT_none hD (by have : 2 ^ 62 ≤ q.toNat := hq.1; omega)

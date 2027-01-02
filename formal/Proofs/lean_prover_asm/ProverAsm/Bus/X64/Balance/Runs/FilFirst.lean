@@ -28,7 +28,7 @@ local macro "ev" l:(Lean.Parser.Tactic.location)? : tactic =>
 @[expose] public section
 
 /-- **`filled`'s first buffer** `x`, of one block (directive 1904). R15 is the first sorted block. -/
-structure First [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps : BitVec 64 × Nat) (x : BitVec 64) (m : MachineData) : Prop where
+structure First [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps : BitVec 64 × Nat) (x : BitVec 64) (m : MachineData) : Prop where
   held : Held c bs buf own1 lines d1 js ps [(x, 88)] m
   ok : x ≠ 0 ∧ x.toNat % 8 = 0
   count : FW c m 608 js.length
@@ -36,7 +36,7 @@ structure First [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 6
   rbx : reg m .rbx = x
 
 /-- **`filled` is the model's group** (directive 1958). -/
-structure Made [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
+structure Made [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
   fil : Fil c bs buf own1 lines d1 js ps fb ft (filledOf (blksOf bs js)) [] m
 
 end

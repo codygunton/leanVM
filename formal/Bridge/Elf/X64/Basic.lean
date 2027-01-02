@@ -30,13 +30,6 @@ open Kraken (label!)
 `movq sym@GOTPCREL(%rip), %reg`. -/
 def gotLabel (l : Label) : Label := l ++ "@GOTPCREL"
 
-/-- RSP's value. -/
-def rspOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsp
-
-/-- Where `ret` goes from `m`: the 8 bytes at RSP, as Kraken's `ret` reads them. -/
-def retOf (m : MachineData) : Int64 :=
-  Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt m.dmem (rspOf m) 8).getD 0))
-
 /-- **A function's contract**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably reaches the return address `retOf m`, with RSP 8 above its value in `m`, in a state
 `m'` with `Q m m'`. -/

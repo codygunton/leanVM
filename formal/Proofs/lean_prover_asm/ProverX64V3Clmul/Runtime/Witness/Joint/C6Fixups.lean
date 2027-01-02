@@ -95,6 +95,7 @@ abbrev dT0 : DataMem := TwoState.dT slotOf (startOf cellsAt) (esF itT)
 def m0F (d : DataMem) : MachineData where
   regs := { rsp := 0x20100988 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -854,7 +855,7 @@ theorem vt_word' (tb : Tbl) : WordAt dF (tb.vt + BitVec.ofNat 64 vtableCall) 8 (
   exact slot_word (vt_quiet' tb).2
 
 omit [End] in
-theorem tlsld_mem : inTaskTlsld ∈ proveImageAll.tls := by decide +kernel
+theorem tlsld_mem : inTaskTlsld ∈ proveImageAll.tls := by heavy_decide
 
 theorem xtls_word : WordAt dF (addrOf inTaskTlsld + 8#64) 8 0 := by
   have h := (TwoState.index_at factsS (dataF itT) tlsld_mem).2.2
@@ -1083,6 +1084,7 @@ end
 def m567 [End] : MachineData where
   regs := { rsp := 0x20100000 }
   dmem := dF
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem placed_closure02 : ∃ k, NativeRustcX64.Placed ExecuteRunClosure02.code k :=
   placedS (f := Place.Execute3.fExecuteRunClosure02) (Place.Lists.in_Execute3 (by repeat (first | exact List.Mem.head _ | apply List.Mem.tail))) (by decide +kernel)

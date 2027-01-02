@@ -24,9 +24,9 @@ open ProverAsm.Commit.X64.Keep (ImageAt LinkOff dispatchStatics threadStatics ru
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem absorb_mem {t : Label × List UInt8} (ht : t ∈ absorbTables) : t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
   show t ∈ proveOnlyAll.tables
@@ -34,14 +34,14 @@ theorem absorb_mem {t : Label × List UInt8} (ht : t ∈ absorbTables) : t ∈ p
   simp only [List.mem_append]
   simp only [ht, true_or]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem claim_mem : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots := by
   refine List.mem_append_right _ ?_
   show _ ∈ proveOnlyAll.slots
   unfold proveOnlyAll
   simp only [List.mem_append, List.mem_singleton, eq_self, true_or]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sinkVt_mem :
     ∃ f, (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall, f) ∈ proveImageAll.slots := by
   have h : ∃ f, (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall, f) ∈
@@ -53,7 +53,7 @@ theorem sinkVt_mem :
   simp only [List.mem_append]
   simp only [h, true_or, or_true]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem transform_mem {t : Label × List UInt8} (ht : t ∈ transformTables) :
     t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
@@ -62,13 +62,13 @@ theorem transform_mem {t : Label × List UInt8} (ht : t ∈ transformTables) :
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem errno_mem : "__errno_location" ∈ proveImageAll.got := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_mem : scratchTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem runClosure_jump : (".LJTI627_0", runClosureJt) ∈ proveImageAll.jumps := by decide +kernel
 
 /-- **The statics that a dispatch reads or a worker's start writes are among Prove's writable statics**, each inside
@@ -91,25 +91,26 @@ theorem statics_in {s : BitVec 64 × Nat} (hs : s ∈ dispatchStatics ++ threadS
 theorem sinkRo_fixed {r : BitVec 64 × Nat} (hr : r ∈ sinkRo) : r ∈ proveImageAll.fixed := by
   rcases List.mem_append.mp hr with hr | hr
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-    exact table_fixed (absorb_mem ht)
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact slot_fixed claim_mem
-    · obtain rfl := List.mem_singleton.mp hr
-      exact got_fixed errno_mem
+    exact table_fixed (I := proveImageAll) (absorb_mem ht)
+  · rcases List.mem_cons.mp hr with h | hr
+    · rw [h]
+      exact slot_fixed (I := proveImageAll) (s := (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel)) claim_mem
+    · rw [List.mem_singleton.mp hr]
+      exact got_fixed (I := proveImageAll) errno_mem
 
 /-- The group of the sink's tables, `transform`'s tables and the sink's two words. -/
 abbrev sinkGroup : List (Label × List UInt8) × List (Label × Nat) :=
   (absorbTables ++ transformTables, [(claimOnceVtableLabel, vtableCallMut),
     (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall)])
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sinkGroup_mem : sinkGroup ∈ proveImageAll.groups := List.mem_append_right _ List.mem_cons_self
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No two of the sink's tables have the same bytes, so `GroupApart` asks that they are apart. -/
 theorem absorb_bytes : absorbTables.Pairwise fun t t' ↦ t.2 ≠ t'.2 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No table of the sink has the bytes of one of `transform`'s. Three of `transform`'s have the same bytes. -/
 theorem absorb_transform_bytes : ∀ t ∈ absorbTables, ∀ t' ∈ transformTables, t.2 ≠ t'.2 := by decide +kernel
 
@@ -125,7 +126,7 @@ theorem LinkOk.sinkVt_off (h : LinkOk proveImageAll) {q : BitVec 64} (hq : InRan
   obtain ⟨f, hf⟩ := sinkVt_mem
   have nw : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → NoWrap r.1 r.2 := fun hr =>
     h.noWrap _ (List.mem_append_left _ hr)
-  have hs : NoWrap commitSinkSlot.1 8 := nw (slot_fixed hf)
+  have hs : NoWrap commitSinkSlot.1 8 := nw (slot_fixed (I := proveImageAll) (s := (ProverAsm.Statement.Commit.X64.commitSinkVtableLabel, vtableCall, f)) hf)
   have key : Apart r.1 r.2 commitSinkSlot.1 8 ∨ Apart commitSinkSlot.1 8 r.1 r.2 := by
     obtain ⟨-, h2, h3⟩ := List.pairwise_append.mp h.sink_apart
     rcases List.mem_append.mp hr with hr | hr
@@ -139,40 +140,64 @@ theorem LinkOk.sinkVt_off (h : LinkOk proveImageAll) {q : BitVec 64} (hq : InRan
   · exact Fragment.not_apart (nw (sinkRo_fixed hr)) hs hin hq hk
   · exact Fragment.not_apart hs (nw (sinkRo_fixed hr)) hq hin hk
 
+/-- A region of `transform`'s tables is fixed and apart from a region that the sink's code only reads. -/
+theorem LinkOk.tables_key_tr (h : LinkOk proveImageAll) {r r' : BitVec 64 × Nat}
+    (hr : r ∈ ProverAsm.Statement.tableRegions transformTables)
+    (hr' : r' ∈ sinkRo) : r ∈ proveImageAll.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
+  have htab : ∀ {t}, t ∈ proveImageAll.tables → (addrOf t.1, t.2.length) ∈ proveImageAll.readOnly := fun ht =>
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  refine ⟨table_fixed (I := proveImageAll) (transform_mem ht), ?_⟩
+  obtain ⟨h1, -, h3⟩ := h.groups _ sinkGroup_mem
+  rcases List.mem_append.mp hr' with hr' | hr'
+  · obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
+    obtain ⟨t', ht', h0⟩ := List.mem_map.mp hr'
+    rw [← h0]
+    exact .inr (h4 t' ht' t ht (absorb_transform_bytes t' ht' t ht))
+  · rcases List.mem_cons.mp hr' with h0 | hr'
+    · rw [h0]
+      exact .inl (h3 t (List.mem_append_right _ ht) (claimOnceVtableLabel, vtableCallMut) List.mem_cons_self)
+    · rw [List.mem_singleton.mp hr']
+      exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
+        (List.mem_append_left _ errno_mem))
+
+/-- `SCRATCH`'s `tls_index` is fixed and apart from a region that the sink's code only reads. -/
+theorem LinkOk.tables_key_tls (h : LinkOk proveImageAll) {r' : BitVec 64 × Nat} (hr' : r' ∈ sinkRo) :
+    (addrOf scratchTlsIndexLabel, 16) ∈ proveImageAll.fixed ∧
+      (Apart (addrOf scratchTlsIndexLabel) 16 r'.1 r'.2 ∨ Apart r'.1 r'.2 (addrOf scratchTlsIndexLabel) 16) := by
+  have hslot : claimOnceSlot ∈ proveImageAll.readOnly := List.mem_append_right _ (List.mem_append_left _
+    (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))
+  have htab : ∀ {t}, t ∈ proveImageAll.tables → (addrOf t.1, t.2.length) ∈ proveImageAll.readOnly := fun ht =>
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
+  refine ⟨tls_fixed (I := proveImageAll) scratch_mem, .inl ?_⟩
+  rcases List.mem_append.mp hr' with hr' | hr'
+  · obtain ⟨t, ht, h0⟩ := List.mem_map.mp hr'
+    rw [← h0]
+    exact h.tlsOff _ scratch_mem _ (htab (absorb_mem ht))
+  · rcases List.mem_cons.mp hr' with h0 | hr'
+    · rw [h0]
+      exact h.tlsOff _ scratch_mem _ hslot
+    · rw [List.mem_singleton.mp hr']
+      exact h.gotOff _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, scratch_mem, rfl⟩)) _
+        (List.mem_append_left _ errno_mem)
+
+/-- A region of `transform`'s tables or `SCRATCH`'s `tls_index` is fixed and apart from a region that the sink's code
+only reads. -/
+theorem LinkOk.tables_key (h : LinkOk proveImageAll) {r r' : BitVec 64 × Nat}
+    (hr : r ∈ ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)])
+    (hr' : r' ∈ sinkRo) : r ∈ proveImageAll.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
+  rcases List.mem_append.mp hr with hr | hr
+  · exact h.tables_key_tr hr hr'
+  · rw [List.mem_singleton.mp hr]
+    exact h.tables_key_tls hr'
+
 /-- **`transform`'s tables and `SCRATCH`'s `tls_index` share no byte with what the sink's code only reads.** -/
 theorem LinkOk.tables_off (h : LinkOk proveImageAll) {r : BitVec 64 × Nat}
     (hr : r ∈ ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)]) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ InRegions sinkRo q := fun ⟨r', hr', hin⟩ => by
   have nw : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → NoWrap r.1 r.2 := fun hr =>
     h.noWrap _ (List.mem_append_left _ hr)
-  have hslot : claimOnceSlot ∈ proveImageAll.readOnly := List.mem_append_right _ (List.mem_append_left _
-    (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))
-  have htab : ∀ {t}, t ∈ proveImageAll.tables → (addrOf t.1, t.2.length) ∈ proveImageAll.readOnly := fun ht =>
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
-  have key : r ∈ proveImageAll.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
-    rcases List.mem_append.mp hr with hr | hr
-    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-      refine ⟨table_fixed (transform_mem ht), ?_⟩
-      obtain ⟨h1, -, h3⟩ := h.groups _ sinkGroup_mem
-      rcases List.mem_append.mp hr' with hr' | hr'
-      · obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
-        obtain ⟨t', ht', rfl⟩ := List.mem_map.mp hr'
-        exact .inr (h4 t' ht' t ht (absorb_transform_bytes t' ht' t ht))
-      · rcases List.mem_cons.mp hr' with rfl | hr'
-        · exact .inl (h3 t (List.mem_append_right _ ht) _ List.mem_cons_self)
-        · obtain rfl := List.mem_singleton.mp hr'
-          exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
-            (List.mem_append_left _ errno_mem))
-    · obtain rfl := List.mem_singleton.mp hr
-      refine ⟨tls_fixed scratch_mem, .inl ?_⟩
-      rcases List.mem_append.mp hr' with hr' | hr'
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr'
-        exact h.tlsOff _ scratch_mem _ (htab (absorb_mem ht))
-      · rcases List.mem_cons.mp hr' with rfl | hr'
-        · exact h.tlsOff _ scratch_mem _ hslot
-        · obtain rfl := List.mem_singleton.mp hr'
-          exact h.gotOff _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, scratch_mem, rfl⟩)) _
-            (List.mem_append_left _ errno_mem)
+  have key := h.tables_key hr hr'
   rcases key.2 with hk | hk
   · exact Fragment.not_apart (nw key.1) (nw (sinkRo_fixed hr')) hq hin hk
   · exact Fragment.not_apart (nw (sinkRo_fixed hr')) (nw key.1) hin hq hk
@@ -196,26 +221,26 @@ theorem imageAt_of (hl : LinkOk proveImageAll) (hf : FileAt proveImageAll m.dmem
     (hh : HeldApart proveImageAll σ tb n unit R buf cap m) (T : Nat) :
     ImageAt T m.dmem where
   tab t ht _ := ⟨hf.table t (absorb_mem ht),
-    hl.noWrap _ (List.mem_append_left _ (table_fixed (absorb_mem ht))),
-    hl.linkOff (table_fixed (absorb_mem ht))⟩
-  slot := hl.linkOff (slot_fixed claim_mem)
+    hl.noWrap _ (List.mem_append_left _ (table_fixed (I := proveImageAll) (absorb_mem ht))),
+    hl.linkOff (table_fixed (I := proveImageAll) (absorb_mem ht))⟩
+  slot := hl.linkOff (slot_fixed (I := proveImageAll) (s := (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel)) claim_mem)
   apart := hl.sink_apart.sublist ((List.Sublist.refl _).append (.cons_cons _ (List.nil_sublist _)))
   sinkVt _ hq := hl.sinkVt_off hq
   inputs := fun _ hr _ hq => hl.tables_off hr hq
-  errnoWrap := hl.noWrap _ (List.mem_append_left _ (got_fixed errno_mem))
+  errnoWrap := hl.noWrap _ (List.mem_append_left _ (got_fixed (I := proveImageAll) errno_mem))
   errnoStatics := fun q hq ⟨s, hs, hin⟩ =>
-    (hl.linkOff (got_fixed errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, hin⟩
-  errnoOne _ := ⟨(hh.held _ (List.mem_append_left _ (got_fixed errno_mem))).1,
-    hl.got _ (List.mem_append_left _ (got_fixed errno_mem))⟩
-  index := ⟨(hh.held _ (List.mem_append_left _ (tls_fixed scratch_mem))).1,
-    hl.noWrap _ (List.mem_append_left _ (tls_fixed scratch_mem)), ho.tls _ scratch_mem⟩
-  indexOff := hl.linkOff (tls_fixed scratch_mem)
-  runJt := ⟨hl.noWrap _ (List.mem_append_left _ (jump_fixed runClosure_jump)), fun i hi => by
+    (hl.linkOff (got_fixed (I := proveImageAll) errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, hin⟩
+  errnoOne _ := ⟨(hh.held _ (List.mem_append_left _ (got_fixed (I := proveImageAll) errno_mem))).1,
+    hl.got _ (List.mem_append_left _ (got_fixed (I := proveImageAll) errno_mem))⟩
+  index := ⟨(hh.held _ (List.mem_append_left _ (tls_fixed (I := proveImageAll) scratch_mem))).1,
+    hl.noWrap _ (List.mem_append_left _ (tls_fixed (I := proveImageAll) scratch_mem)), ho.tls _ scratch_mem⟩
+  indexOff := hl.linkOff (tls_fixed (I := proveImageAll) scratch_mem)
+  runJt := ⟨hl.noWrap _ (List.mem_append_left _ (jump_fixed (I := proveImageAll) runClosure_jump)), fun i hi => by
     obtain ⟨v, hw, he⟩ := hf.jump _ runClosure_jump i hi
     refine ⟨v.toNat, hw, ?_⟩
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
     exact he⟩
-  runJtOff := hl.linkOff (jump_fixed runClosure_jump)
+  runJtOff := hl.linkOff (jump_fixed (I := proveImageAll) runClosure_jump)
   cxa := ho.cxa
 
 /-- `imageAt_of` at a first call. -/

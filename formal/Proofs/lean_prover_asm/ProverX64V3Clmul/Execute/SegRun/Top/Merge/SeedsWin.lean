@@ -51,7 +51,7 @@ def KitRoOff [Host] (c : Ctx) : Prop :=
     ¬ c.σ0.own q ∧ (c.m0.dmem.get? q).isSome ∧ ¬ WalkMem.WalkW c.m0 c.bl0 q
 
 /-- **A read-only window** of `sz` bytes at `b`, output `j` at `o`: see the module's docstring. -/
-structure WinOk [Kraken.Labels] (c : Ctx) (d : DataMem) (o b : BitVec 64) (sz : Nat) : Prop where
+structure WinOk [Host] (c : Ctx) (d : DataMem) (o b : BitVec 64) (sz : Nat) : Prop where
   map : Mapped d b sz
   noWrap : NoWrap b sz
   wrs : ∀ r ∈ Top.wrs c, Apart b sz r.1 r.2

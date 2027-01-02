@@ -97,9 +97,9 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (InTab tab_safe tab_obj ma_obj live_not_tab)
 @[expose] public section
 /-- The writes of the failed end: the result's 9 bytes too. -/
-def X3 [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := X2 c p ∨ InRange c.res 9 p
+def X3 [Host] (c : Ctx) (p : BitVec 64) : Prop := X2 c p ∨ InRange c.res 9 p
 /-- **`Ok(false)` in the result's slot.** -/
-def FalseAt [Kraken.Labels] (c : Ctx) (d : DataMem) : Prop :=
+def FalseAt [Host] (c : Ctx) (d : DataMem) : Prop :=
   WordAt d c.res 8 (2 ^ 64 - 1) ∧ WordAt d (c.res + 8#64) 1 0
 end
 public section

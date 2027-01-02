@@ -71,7 +71,7 @@ def savW (i : Nat) : BitVec 64 :=
   [reg x.m0 .rbx, reg x.m0 .r12, reg x.m0 .r13, reg x.m0 .r14, reg x.m0 .r15, reg x.m0 .rbp, word x.m0.dmem (rspOf x.m0)].getD i 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the claim reads besides its own bytes, and what it writes besides its stack. -/
 def RN : BitVec 64 → Prop := RdNum True x.tb (PassRd x.E x.R x.WRd)
@@ -81,7 +81,7 @@ abbrev rd (bs : List (BitVec 64 × Nat)) : BitVec 64 → Prop := AllocRd x.S x.R
 abbrev wr (bs : List (BitVec 64 × Nat)) : BitVec 64 → Prop := AllocWr x.S x.WN x.m0 bs
 
 /-- The claim's own steps. -/
-abbrev tr [Host] (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose (x.rd bs) (x.wr bs)
+abbrev tr (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose (x.rd bs) (x.wr bs)
 
 /-- **The bytes of each kind**, `p` the buffer. -/
 def In (p : Option (BitVec 64)) : Kd → BitVec 64 → Prop
@@ -97,7 +97,7 @@ end
 end Cx
 
 /-- **What the claim's entry gives.** -/
-structure Cx.Ok [Kraken.Labels] (x : Cx) (WInv : DataMem → Prop) : Prop where
+structure Cx.Ok [Host] (x : Cx) (WInv : DataMem → Prop) : Prop where
   lt : x.c.start < x.c.stop
   le : x.c.stop ≤ x.M.nTasks
   w : x.c.worker < x.M.T
@@ -122,20 +122,20 @@ structure Cx.Ok [Kraken.Labels] (x : Cx) (WInv : DataMem → Prop) : Prop where
   got : GotSeen x.m0 x.S
 
 /-- **A buffer in the claim's hands**, which holds the blocks `bs`. -/
-structure Buf [Kraken.Labels] (x : Cx) (bs : List (BitVec 64 × Nat)) (a : BitVec 64) : Prop where
+structure Buf [Host] (x : Cx) (bs : List (BitVec 64 × Nat)) (a : BitVec 64) : Prop where
   noWrap : NoWrap a (bufBytes x.M)
   wr : ∀ q, InRange a (bufBytes x.M) q → x.wr bs q
   off : ∀ q, InRange a (bufBytes x.M) q → ¬ (x.RN q ∨ HeapGot q) ∧ ¬ scratchRet x.m0 x.S q ∧ ¬ (passSlot x.L x.M).Line x.c.worker q ∧ ¬ RowsOut x.L x.M x.c q
 
 /-- The buffer, if there is one yet. -/
-def BufO [Kraken.Labels] (x : Cx) (bs : List (BitVec 64 × Nat)) (p : Option (BitVec 64)) : Prop := ∀ a, p = some a → Buf x bs a
+def BufO [Host] (x : Cx) (bs : List (BitVec 64 × Nat)) (p : Option (BitVec 64)) : Prop := ∀ a, p = some a → Buf x bs a
 
 /-- A region of one kind. -/
-def Rg [Kraken.Labels] (x : Cx) (p : Option (BitVec 64)) (r : Kd × BitVec 64 × Nat) : Prop :=
+def Rg [Host] (x : Cx) (p : Option (BitVec 64)) (r : Kd × BitVec 64 × Nat) : Prop :=
   0 < r.2.2 ∧ NoWrap r.2.1 r.2.2 ∧ ∀ i < r.2.2, x.In p r.1 (r.2.1 + BitVec.ofNat 64 i)
 
 /-- **The memory that the body keeps**, with the words `l` of the locals. -/
-structure Mem [Kraken.Labels] (x : Cx) (p : Option (BitVec 64)) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
+structure Mem [Host] (x : Cx) (p : Option (BitVec 64)) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
   map : ∀ κ q, x.In p κ q → (d.get? q).isSome
   low : ∀ q, scratchRet x.m0 x.S q → (d.get? q).isSome
   fix : ∀ q, x.In p .fix q → d.get? q = x.m0.dmem.get? q
@@ -178,7 +178,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop}
+variable [Host] {x : Cx} {WInv : DataMem → Prop}
 
 namespace Cx.Ok
 variable (hx : x.Ok WInv)

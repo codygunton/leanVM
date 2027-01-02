@@ -109,11 +109,11 @@ theorem ln_eq : ProverAsm.Model.Layout.layoutOf 3 5 #v[2, 1, 1, 1, 1, 1] = LN :=
   unfold LN
   exact layoutK_eq _ _ _
 
-theorem ln_small : LayoutSmall LN = true := by decide +kernel
+theorem ln_small : LayoutSmall LN = true := by heavy_decide
 
-theorem ln_room : layoutR LN ≤ 100000 := by decide +kernel
+theorem ln_room : layoutR LN ≤ 100000 := by heavy_decide
 
-theorem ln_mu : LN.shape.mu = 16 := by decide +kernel
+theorem ln_mu : LN.shape.mu = 16 := by heavy_decide
 
 /-- The heap addresses of the blocks that the arguments name: the page, the buffer of the pages' addresses, the lanes. -/
 structure Places where
@@ -241,7 +241,7 @@ theorem rows_rec : rowsOf (powIndex 5) imgN progN.logSize stepsN = ⟨(record em
   (rowsOf_eq (powIndex 5) imgN progN opsN stepsN emitsN matches_run reads_lt (by decide)).1
 
 /-- The run's `KECCAK` row. -/
-theorem krow_run : (record emitsN rec0).rows.keccak.toList = [⟨5, 0, .replicate 30 0, 0, 27, .replicate 4 0⟩] := by decide +kernel
+theorem krow_run : (record emitsN rec0).rows.keccak.toList = [⟨5, 0, .replicate 30 0, 0, 27, .replicate 4 0⟩] := by heavy_decide
 
 theorem trace_rec : traceN = (record emitsN rec0).rows.toTables := by
   have h0 : (record emitsN rec0).rows.xor.toList = [⟨0, 0, 0, 0, 0, 0⟩, ⟨6, 0, 4, 3, 3, 0⟩] := by decide +kernel
@@ -256,9 +256,9 @@ theorem trace_rec : traceN = (record emitsN rec0).rows.toTables := by
   simp only [List.map_cons, List.map_nil, ProverAsm.Model.Trace.Krow.toTables, e1, e2]
   rfl
 
-theorem mem_rec : (record emitsN rec0).memCount.map UInt32.toNat = (Array.range 32).map cntN := by decide +kernel
+theorem mem_rec : (record emitsN rec0).memCount.map UInt32.toNat = (Array.range 32).map cntN := by heavy_decide
 
-theorem bc_rec : (record emitsN rec0).bytecodeCount.map UInt32.toNat = #[1, 1, 1, 1, 1, 1, 1, 0] := by decide +kernel
+theorem bc_rec : (record emitsN rec0).bytecodeCount.map UInt32.toNat = #[1, 1, 1, 1, 1, 1, 1, 0] := by heavy_decide
 
 theorem counts_run : rowCounts progN imgN stepsN = #v[2, 1, 1, 1, 1, 1] := by
   have hl : ∀ i (hi : i < 6), (((record emitsN rec0).rows.expand (powIndex 5) imgN progN).getD i #[]).size = (#v[2, 1, 1, 1, 1, 1] : Vector Nat 6)[i] := by

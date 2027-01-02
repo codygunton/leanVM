@@ -15,7 +15,7 @@ open ProverAsm.Threads.Lift (StepAt)
 
 /-- **A fatal end of a call from the site `u`** (its stack budget `B`): the library's `abort` (`FatalStop lib`), its
 return address's 8 bytes within the call's stack (`callStk`). -/
-def CallFatal [Kraken.Labels] (lib : Int64 → Prop) (B : Nat) (u : MachineData) (st : MachineState) : Prop :=
+def CallFatal [Host] (lib : Int64 → Prop) (B : Nat) (u : MachineData) (st : MachineState) : Prop :=
   FatalStop lib st ∧ ∀ j < 8, callStk u B (rspOf st.data + BitVec.ofNat 64 j)
 
 section
@@ -38,7 +38,7 @@ theorem lib_atF {Bl : G → BitVec 64 → Nat → Prop} {Kl : G → Nat → Prop
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q ∧
           FatalEnd rt Call lib Bl Kl (Wl g) g s Q →
         Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
     (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q)

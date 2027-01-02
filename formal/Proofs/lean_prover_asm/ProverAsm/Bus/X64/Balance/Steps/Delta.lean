@@ -28,7 +28,7 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (load_usize)
 @[expose] public section
 
 /-- `48 x`, as the delta's loop computes it. -/
-theorem nbytes3_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
+theorem nbytes3_eval [Host] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
     (hn : 48 * n < 2 ^ 64) : (nbytes3 x).eval env = BitVec.ofNat 64 (48 * n) := by
   show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (x.eval env) (BinOp.apply .mul .W64 (x.eval env)
     (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4) = _
@@ -52,9 +52,9 @@ def CoefG (g : Nat → BitVec 64) (c : LeanVM.Parameters.E) : Prop :=
     g 1002 = BitVec.ofNat 64 (limbW c 2)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low 4 bytes of a small `usize`. -/
 theorem load4_small {r o n : Nat} (hn : n < 3) (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) n) :
     env.load r o 4 = BitVec.ofNat 64 n := by
@@ -156,7 +156,7 @@ def DeltaV (Ld : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineDa
 /-! ## Kits for the edges -/
 
 /-- The ghosts an edge's `σ` does not set keep their values. -/
-theorem keepG [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem keepG [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (env : Env) {qs : List Nat} (h : qs.all (fun q => !(σl.map Prod.fst).contains q) = true) :
     ∀ q ∈ qs, gOf (sigmaOf A B Sy) env q = env.vars q := fun q hq => by
   have hn := List.all_eq_true.mp h q hq

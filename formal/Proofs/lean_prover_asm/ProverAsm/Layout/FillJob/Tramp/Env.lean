@@ -27,7 +27,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment's regions of the cuts. -/
 def envRegs (O : Offs) (x : Ctx) : List (BitVec 64 × Nat) :=
@@ -48,9 +48,9 @@ end
 end
 
 public section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem memcpy_mem : "memcpy" ∈ runtimeSyms := by decide
 
 /-- A region of the environment the claims read. -/
@@ -68,7 +68,7 @@ theorem Ok.gotRegion (hx : Ok O x) : RegOk x (gotAddr "memcpy", 8) := by
   exact ⟨Nat.zero_lt_succ _, hnw, fun i hi ↦ ⟨hw.1 i hi, hx.gotOff memcpy_mem hi⟩, fun i hi ↦
     .inr (.inr ⟨"memcpy", List.mem_cons_self, inRange_off _ hi⟩)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fillEnvRegions_mem {kind : TableKind} {y : FillEnv} :
     (y.data, 40) ∈ fillEnvRegions kind y ∧ (y.hp, 8) ∈ fillEnvRegions kind y ∧
       (y.pad, 8 * runRows * kind.nCommittedColumns) ∈ fillEnvRegions kind y ∧ (y.np, 8) ∈ fillEnvRegions kind y ∧
@@ -136,7 +136,7 @@ theorem Ok.frame_ok (hx : Ok O x) : NoWrap (x.fr O) (O.fsz + 8) ∧ ∀ i < O.fs
 
 /-! ## The cuts' environments -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes in two ranges of which one's are `P` and the other's not: apart. -/
 theorem apart_of_bytes {b b' : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n')
     {P : BitVec 64 → Prop} (h1 : ∀ i < n, P (b + BitVec.ofNat 64 i)) (h2 : ∀ j < n', ¬ P (b' + BitVec.ofNat 64 j)) :
@@ -235,7 +235,7 @@ theorem fresh_of_regs (hx : Ok O x) {B : Cut2} {g' : Nat → BitVec 64} {d : Mac
       (hq.2.2.1 j hj).2 (.inl h)) fun i hi ↦ not_not.mpr (hx.frameByte hi).1
   unfold Apart; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range of region `0`, the frame's: one of the frame's bytes. -/
 theorem inLim0 {env : Env} (h0 : env.regions[0]? = some (x.fr O, O.fsz + 8)) {lo hi : Nat}
     (hhi : hi ≤ O.fsz + 8) {a : BitVec 64} (h : InLim env [(0, lo, hi)] a) :
@@ -255,7 +255,7 @@ theorem Ok.inLim0_stk (hx : Ok O x) {env : Env} (h0 : env.regions[0]? = some (x.
   obtain ⟨i, hi, rfl⟩ := inLim0 h0 hhi h
   exact .inl (hx.frameByte hi).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Two cuts with the frame as region `0`**: a range of it in one is a range of it in the other. -/
 theorem inLim0_move {env env' : Env} {b : BitVec 64} {n : Nat} (h0 : env.regions[0]? = some (b, n))
     (h0' : env'.regions[0]? = some (b, n)) {lo hi : Nat} {a : BitVec 64} (h : InLim env [(0, lo, hi)] a) :

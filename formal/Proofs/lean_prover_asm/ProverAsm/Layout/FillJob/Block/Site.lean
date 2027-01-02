@@ -82,7 +82,7 @@ structure Sites where
 def rowKeep : List Nat := [17, 18, 19, 20, 21, 22, 26, 27, 36]
 
 section
-variable [Kraken.Labels] (sh : Shape) (K : Sites) (B : Blk)
+variable [Host] (sh : Shape) (K : Sites) (B : Blk)
 
 /-- **The facts at site `s`'s phase `ph`** (row `j`). -/
 def AtSite (s ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -91,7 +91,7 @@ def AtSite (s ph : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 section
-variable [Kraken.Labels] {sh : Shape} {K : Sites} {B : Blk}
+variable [Host] {sh : Shape} {K : Sites} {B : Blk}
 
 /-- **The site's value after `clmul`**: the walk's reduction of the product's words (ghosts 44, 45) is
 `kWord (g_at x)`. -/
@@ -112,7 +112,7 @@ def bdOf (e : Sym) : List (Sym × Nat) :=
   [(.un (.zext .W16) .W32 e, 65536), (.bin .shr .W32 (.un .trunc .W32 e) (.lit 16), 65536)]
 
 /-- **A site's `TABLES` indices are below `2^16`.** -/
-theorem bdOf_lt [Kraken.Labels] (env : Env) (e : Sym) : ∀ q ∈ bdOf e, (q.1.eval env).toNat < q.2 := by
+theorem bdOf_lt [Host] (env : Env) (e : Sym) : ∀ q ∈ bdOf e, (q.1.eval env).toNat < q.2 := by
   intro q hq
   simp only [bdOf, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl

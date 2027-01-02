@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Products.VMessage.Block.DefsC
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.MessageClosure0
+import ProverAsm.Heavy
 
 /-! # `vertical::message`'s task: the `add_message` block's walk 31, from `c30` to `c31` -/
 
@@ -21,11 +22,11 @@ sym_walk w31 := run code jt [c31.i] c30.i c30.S
 
 public section
 
-theorem edge31 : edgeOk2 (σAt w31.S0 c31 1036) c30 c31 9 w31.S0 dirtyB = true := by decide +kernel
+theorem edge31 : edgeOk2 (σAt w31.S0 c31 1036) c30 c31 9 w31.S0 dirtyB = true := by heavy_decide
 
-theorem facts31 : factsOk Rz (σAt w31.S0 c31 1036) F30 F31 (fun _ _ _ => []) = true := by decide +kernel
+theorem facts31 : factsOk Rz (σAt w31.S0 c31 1036) F30 F31 (fun _ _ _ => []) = true := by heavy_decide
 
-theorem keep31 : accKeep (σAt w31.S0 c31 1036) F30 F31 = true := by decide +kernel
+theorem keep31 : accKeep (σAt w31.S0 c31 1036) F30 F31 = true := by heavy_decide
 
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}

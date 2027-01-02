@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.ClaimAlloc
+public import ProverAsm.Runtime.X64.CauseDispatch
 public import ProverAsm.Runtime.Bytes
 
 /-!
@@ -136,7 +136,6 @@ section
 variable [Host] {rt : Runtime} {S off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
-omit [Host] in
 /-- **What a dispatch of claims on their workers' slots leaves**, where the claims leave the workers' scratches alone: the slots after a tiling of the tasks; a slot's blocks are live,
 lie in memory that the runtime could hand out at the dispatch's start, and are neither another slot's nor the workers' scratch lines. -/
 theorem _root_.ProverAsm.Runtime.SlotReal.outS [Kraken.Labels] {D : Disp} {A : Prop} {K : Slots} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {M : DataMem}
@@ -160,7 +159,7 @@ claims `cs` that tile the tasks; each has done its part; worker `w`'s slot is em
 blocks are live and lie in memory that the runtime could hand out at the dispatch's start. -/
 theorem Ok.dispatch (hd : DrainSpecMachine rt S cell off) (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {ids : Prop}
     {N : Claim → Nat} (h : s.Ok T job.tasks J R O Q m.dmem)
-    (hrun : ClaimRunSlots rt S T tbs ids job cell J s.slots (fun _ ↦ R) (s.Wr O) (fun c _ ↦ Q c) N stop m.dmem)
+    (hrun : EachCause (fun h s' ↦ @ClaimRunSlots h rt S T tbs ids job cell J s.slots (fun _ ↦ R) (s.Wr O) (fun c _ ↦ Q c) N s' m.dmem) stop)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J (fun _ ↦ R) (s.Wr O))
     (hhu : HoleUnmapped m.dmem) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
@@ -168,7 +167,7 @@ theorem Ok.dispatch (hd : DrainSpecMachine rt S cell off) (hA : DispatchAt rt S 
         (∀ w < T, s.After w (cs.filter (·.worker == w)) st.data.dmem ∧ ∀ b ∈ s.slots.H w st.data.dmem, b ∈ γ.rt.live ∧
           ∀ q, InRange b.1 b.2 q → RtMem σ T lines m.dmem q) ∧
         LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False (s.Wr O) (fun c _ ↦ Q c) γ st.data.dmem) o := by
-  refine (ClaimRunSlots.dispatch hd hA hrun h.use hJ hhu hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
+  refine (ClaimRunSlots.dispatch_each hd hA hrun h.use hJ hhu hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
   obtain ⟨cs, gs, h5, h6, h7, h8⟩ := h4.out
   exact ⟨cs, γ, h5, h6, fun w hw ↦ ⟨(h7 w hw).1, fun b hb ↦ ((h7 w hw).2 b hb).2⟩, h8⟩
 

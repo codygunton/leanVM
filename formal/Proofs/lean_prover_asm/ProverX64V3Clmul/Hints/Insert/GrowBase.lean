@@ -24,10 +24,10 @@ open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Kecca
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σ' : RtState} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σ' : RtState} {m0 d d' : MachineData}
   {old : List Region} {Q : RtState → Prop} {bs : List Region}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_ret {m : MachineData} {n : Nat} {p : BitVec 64} (h : scratch m n p) :
     scratchRet m n p := by
   unfold scratch InRange at h; unfold scratchRet InRange; omega
@@ -141,7 +141,7 @@ theorem Frame.after_call {m1 m2 : MachineData} {Gc Gr : BitVec 64 → Prop}
       omega
   exact Frame.absorb (h.mono hW fun _ h ↦ h) hG
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A handed-out block is apart** from a range of data memory the runtime did not own. -/
 theorem handed_apart {d1 : DataMem} {b r : BitVec 64} {N M : Nat} (hN : 0 < N) (hM : 0 < M)
     (hb : ∀ i < N, σc.own (b + BitVec.ofNat 64 i) ∨ (d1.get? (b + BitVec.ofNat 64 i)).isNone)

@@ -36,7 +36,7 @@ def Safe [Kraken.Labels] (σ' : RtState) (a : BitVec 64) : Prop := ¬σ'.own a �
 
 /-- **The runtime at `σ'` in `d`**: its state; it owns only heapish bytes and the old block; its
 live blocks `bl` then `L`, each of `bl` handed out from the entry. -/
-structure RtNow [Kraken.Labels] {C : Copy} (c : Ctx C) (σ' : RtState) (L bl : List Region) (d : MachineData) :
+structure RtNow [Host] {C : Copy} (c : Ctx C) (σ' : RtState) (L bl : List Region) (d : MachineData) :
     Prop where
   at' : RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p ∨ InRegions c.blk p
@@ -48,13 +48,13 @@ structure RtNow [Kraken.Labels] {C : Copy} (c : Ctx C) (σ' : RtState) (L bl : L
 abbrev Ctx.rel {C : Copy} (c : Ctx C) : Option (BitVec 64 → Prop) := rtRel fun p ↦ c.σ.own p ∨ InRegions c.blk p
 
 /-- The runtime's state in `d`, the caller's blocks live. -/
-def Alive [Kraken.Labels] {C : Copy} (c : Ctx C) (d : MachineData) : Prop := ∃ σ' bl, RtNow c σ' c.σ.live bl d
+def Alive [Host] {C : Copy} (c : Ctx C) (d : MachineData) : Prop := ∃ σ' bl, RtNow c σ' c.σ.live bl d
 
 end
 
 public section
 
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 theorem mapped_kept {d d' : DataMem} (hk : Kept d d') {a : BitVec 64} {n : Nat}
     (h : Mapped d a n) : Mapped d' a n := fun i hi => hk _ (h i hi)

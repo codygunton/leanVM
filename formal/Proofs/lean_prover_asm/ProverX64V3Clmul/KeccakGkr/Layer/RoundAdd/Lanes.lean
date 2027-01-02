@@ -30,7 +30,7 @@ def laneTerms (F : PowerField) (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ) (
 
 /-- **The iteration's loads are the model's words**: Barrett's third word, the modulus' words
 (broadcast in the frame), the rows', the split weights' and the constants' words at the entries. -/
-structure LanesOk [Kraken.Labels] (env : Env) (F : PowerField) (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ)
+structure LanesOk [Host] (env : Env) (F : PowerField) (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ)
     (p0 q1 q2 : ℕ) : Prop where
   b2 : ∀ j < 4, (bcS b2Off j).eval env = BitVec.ofNat 64 (F.barrett 2)
   md : ∀ k < 3, ∀ j < 4, (bcS (mdOff k) j).eval env = BitVec.ofNat 64 (F.modulus k)
@@ -60,13 +60,13 @@ theorem mulSplit_congr₂ (F : PowerField) {a a' : ℕ → ℕ} {sp sp' : ℕ �
   simp only [PowerField.mulSplit, PowerField.addSplit, show List.range 3 = [0, 1, 2] from rfl, List.foldl_cons,
     List.foldl_nil, ha 0 (by decide), ha 1 (by decide), ha 2 (by decide)]
 
-variable [Kraken.Labels] {env : Env} {F : PowerField} {a c : ℕ → ℕ} {t : Fin 4 → ℕ → ℕ}
+variable [Host] {env : Env} {F : PowerField} {a c : ℕ → ℕ} {t : Fin 4 → ℕ → ℕ}
   {p0 q1 q2 : ℕ}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem width_eq : width = 1600 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_word {x : ℕ} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 

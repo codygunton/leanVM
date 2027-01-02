@@ -30,7 +30,7 @@ structure EntryFacts [Host] (c : Ctx) : Prop where
 
 /-- **The call `c` comes from the call `e` with the precondition**: it is `e`, or `e` after a setup of the pool from a point of `e` (`Sofar`), where `pn` are blocks
 that the setup made. -/
-def Origin [Kraken.Labels] (e c : Ctx) : Prop :=
+def Origin [Host] (e c : Ctx) : Prop :=
   c = e ∨ ∃ (σ σ1 : RtState) (pn lv : List Region) (tb : Option GPowHdr) (W : BitVec 64 → Prop) (d d1 : DataMem),
     Sofar e σ lv tb d ∧ SetupStep e W σ d σ1 d1 ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧ c = e.rebase σ1 pn
 

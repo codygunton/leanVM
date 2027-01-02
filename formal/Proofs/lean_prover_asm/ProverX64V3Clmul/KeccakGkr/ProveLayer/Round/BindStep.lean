@@ -61,7 +61,7 @@ theorem coefsW_length (a : LayerArgs) (i : Nat) (s : E) (tw : TailStateW) (padsW
   split <;> rfl
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
 /-- The run's frame is the cut's. -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Base.body {rt : Runtime} {S : Nat} {a : LayerArgs} {m0 : MachineData} (h : Base (a.call rt S m0) lines bl sp pf pv σ 16 m) : Body rt S a m0 lines bl sp pf pv σ m :=

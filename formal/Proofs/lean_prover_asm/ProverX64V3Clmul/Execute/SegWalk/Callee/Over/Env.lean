@@ -49,19 +49,19 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Base.kept {E : RunCfg} {F sa : BitVec 64} {d d' : DataMem} (h : Base E F sa d) (hk : Kept d d') :
     Base E F sa d' :=
   ⟨fun i hi ↦ hk _ (h.frame i hi), h.frameNw, fun i hi ↦ hk _ (h.seg i hi), h.segNw, h.apart, h.own⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Off.kept {E : RunCfg} {F sa b : BitVec 64} {n : Nat} {d d' : DataMem} (h : Off E F sa d b n)
     (hk : Kept d d') (hrd : ∀ i < n, E.Rd d' (b + BitVec.ofNat 64 i)) : Off E F sa d' b n :=
   ⟨fun i hi ↦ hk _ (h.1 i hi), h.2.1, h.2.2.1, h.2.2.2.1, hrd⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The environment is well formed.** -/
 theorem oenv_wf {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base E F sa st.dmem)
@@ -108,7 +108,7 @@ theorem oenv_wf {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (B
       · omega
       · exact hw (hr r h1 h2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The environment is well formed**, the further regions pairwise apart. -/
 theorem oenv_wfA {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base E F sa st.dmem)
@@ -146,7 +146,7 @@ theorem oenv_wfA {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (
       rw [e, e'] at this
       exact hsym this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The environment's regions are the run's**, the further ones `rs` as `RAcc` says. -/
 theorem oenv_inA {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base E F sa st.dmem)
@@ -161,7 +161,7 @@ theorem oenv_inA {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (
   | 1, h => cases h; exact (hb.own _ _ (.inr (hin hi))).imp_right fun h _ ↦ h
   | r + 2, h => exact hrs r b n h i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The environment's regions are the run's**, the further ones only read. -/
 theorem oenv_in {E : RunCfg} {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hb : Base E F sa st.dmem)
@@ -184,7 +184,7 @@ theorem oenv_rdi {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × 
   show reg st .rdi = sa + BitVec.ofInt 64 0
   rw [h, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The base of region `r + 2`. -/
 theorem oenv_base {F sa : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}

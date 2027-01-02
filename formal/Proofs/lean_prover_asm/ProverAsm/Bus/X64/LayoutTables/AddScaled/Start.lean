@@ -169,7 +169,7 @@ end
 /-! ## The entry's walk -/
 
 /-- `testq; setne` of `x` and of `y`, `andb`, `cmpb $1`: both nonzero. -/
-theorem both_nz [Kraken.Labels] {env : Env} (x y a : Sym) :
+theorem both_nz [Host] {env : Env} (x y a : Sym) :
     (SBool.cmp .eq .W8
       (.bin .merge .W8 (.bin .merge .W8 x
           (.ite (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).not (.lit 1) (.lit 0)))

@@ -55,7 +55,7 @@ def clearRanges (L fs : List (Nat × Nat)) : Bool := fs.all fun r ↦ clear L r.
 def clearOffs (L : List (Nat × Nat)) (wo : List Nat) : Bool := wo.all fun o ↦ clear L o && Nat.ble (o + 8) (openFrame + 24)
 
 /-- **Between two steps.** -/
-structure Bag [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (d1 : DataMem) (kb : List (BitVec 64 × Nat))
+structure Bag [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (d1 : DataMem) (kb : List (BitVec 64 × Nat))
     (fs : List (Nat × Nat)) (f : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (s : Sponge) (ws : List (Nat × Nat)) (m : MachineData) : Prop where
   hold : Hold rt S σ T pool wp tb cell sc a m0 f σ' own s ws m
   sub : ∀ b ∈ kb, b ∈ own
@@ -94,14 +94,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData} {d1 : DataMem}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData} {d1 : DataMem}
   {kb own own' : List (BitVec 64 × Nat)} {fs fs' L : List (Nat × Nat)} {f f' : Nat} {s s' : Sponge} {ws ws' : List (Nat × Nat)}
 
 local notation "taken" => a.owned ++ a.psBufs.blocks
 local notation "Hold'" => Hold rt S σ T pool wp tb cell sc a m0
 local notation "Bag'" => Bag rt S σ T pool wp tb cell sc a m0 d1 kb
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clearOffs_all {wo : List Nat} (hw : ws.map (·.1) = wo) (h : clearOffs L wo = true) : clearAll L ws = true := by
   subst hw
   exact h
@@ -449,7 +449,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
     {wo : List Nat} (hwo : ws.map (·.1) = wo) (hok : (clearOffs [] wo && clearRanges [] fs) = true) (hr : Reaches s0 st)
     (cont : ∀ st' σ'' own', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Bag' fs openFrame σ'' own' s ws st'.data →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches st st' → Reaches s0 st' →
-      (reg st'.data .rax ≠ 0 → (reg st'.data .rax, n) ∈ own' ∧ (reg st'.data .rax, n) ∉ kb ∧ ∀ i < n, st'.data.dmem.get? (reg st'.data .rax + BitVec.ofNat 64 i) = st.data.dmem.get? (e.1 + BitVec.ofNat 64 i)) →
+      (reg st'.data .rax ≠ 0 → (reg st'.data .rax, n) ∈ own' ∧ (reg st'.data .rax, n) ∉ kb ∧ ∀ i < n, st'.data.dmem.get? (reg st'.data .rax + BitVec.ofNat 64 i) = st.data.dmem.get? (e.1 + BitVec.ofNat 64 i)) → (reg st'.data .rax = 0 → Host.refuses) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have H := E.home
   have hk := b.hold.kept
@@ -466,7 +466,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
   have e2 : (InRegions [] : BitVec 64 → Prop) = fun _ ↦ False := by funext q; simp [InRegions]
   have e3 : (fun q ↦ False ∨ InRegions [e] q) = InRange e.1 e.2 := by funext q; simp [InRegions]
   have e4 : (InRegions [e] : BitVec 64 → Prop) = InRange e.1 e.2 := by funext q; simp [InRegions]
-  rcases hx with ⟨hz, hp, hl⟩ | ⟨hz, hp, hh, -, hby, hl⟩
+  rcases hx with ⟨hz, hp, hl, why⟩ | ⟨hz, hp, hh, -, hby, hl⟩
   · have hp' : RtPostRel rt Sr σ' σ'' (fun q ↦ False ∨ InRegions [] q) (InRegions []) st.data st'.data := by rw [e1, e2]; exact hp
     have hno : ∀ b ∈ ([] : List (BitVec 64 × Nat)), b ∈ own := fun _ h ↦ absurd h List.not_mem_nil
     have hk' := swap_kept H hk (by omega) E.size hp' hno hsp hdf (fun c ↦ by rw [hl]; simp) (.inl rfl) (Nat.zero_le _) (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ h.elim) fun _ h ↦ h.elim
@@ -475,7 +475,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
     have hfr := swap_frame (L := []) H hk (by omega) E.size hp' hno E.args fun _ _ h ↦ h.elim
     have hos : OwnSame own st.data.dmem st'.data.dmem := swap_own H hk (by omega) E.size hp' hno (fun c hc ↦ ⟨hc, List.not_mem_nil⟩) fun _ _ _ _ h ↦ h
     exact cont st' σ'' own hpc' hsp (b.next (b.hold.step hk' b.hold.taken hfr (fun c hc ↦ hos c (b.hold.taken c hc)) (swap_ps H hk (by omega) E.size hp' hno fun _ _ h ↦ h) (fun _ h ↦ h) (clearOffs_all hwo hok.1)) b.sub hfr
-      (fun c hc ↦ hos c (b.sub c hc)) (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') fun h ↦ absurd hz h
+      (fun c hc ↦ hos c (b.sub c hc)) (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') (fun h ↦ absurd hz h) fun _ ↦ why
   · obtain ⟨p, hpe⟩ : ∃ p, reg st'.data .rax = p := ⟨_, rfl⟩
     rw [hpe] at hz hh hby hl
     have hp' : RtPostRel rt Sr σ' σ'' (fun q ↦ False ∨ InRegions [e] q) (InRegions [e]) st.data st'.data := by rw [e3, e4]; exact hp
@@ -497,7 +497,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
       rw [Nat.min_eq_right hn] at hby
       exact fun i hi ↦ copied (fun i hi ↦ hm i (by omega)) hby hi
     exact cont st' σ'' _ hpc' hsp (b.next (b.hold.step hk' (fun c hc ↦ hsw c (hkt c hc)) hfr (fun c hc ↦ hos c (hkt c hc)) (swap_ps H hk (by omega) E.size hp' hold fun _ _ h ↦ h) (fun _ h ↦ h) (clearOffs_all hwo hok.1)) hsw hfr
-      hos (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') fun _ ↦ by rw [hpe]; exact ⟨mem_swapped.mpr (.inl List.mem_cons_self), fun hx ↦ hkp hx, fun i hi ↦ hcp i hi⟩
+      hos (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') (fun _ ↦ by rw [hpe]; exact ⟨mem_swapped.mpr (.inl List.mem_cons_self), fun hx ↦ hkp hx, fun i hi ↦ hcp i hi⟩) fun h ↦ absurd (hpe.symm.trans h) hz
 
 end
 

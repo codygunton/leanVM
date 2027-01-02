@@ -62,7 +62,7 @@ theorem mem_lend {σ : RtState} {bs : List (BitVec 64 × Nat)} {b : BitVec 64 ×
     b ∈ (lend σ bs).live ↔ b ∈ σ.live ∧ b ∉ bs := by simp [lend]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs rs ro : List (BitVec 64 × Nat)}
 
 /-- The GOT slot of `__errno_location`, the last clause of `CommitPre`. -/
@@ -76,6 +76,11 @@ theorem CommitPre.swapRt {rt' : Runtime} {loc : CommitLoc} (h : CommitPre rt' S 
   obtain ⟨h1, h2, h3, ⟨h4, -, h5⟩, h6⟩ := h
   exact ⟨h1, h2, h3, ⟨h4, hi, h5⟩, h6⟩
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- **The blocks `bs` can be lent at `m`**: they are live; and none of their bytes is in a worker's
 scratch, one that the pool reads or its threads use, or one of what the commitment and `ood_sample` read, the GOT slot of `__errno_location` among them (`errno`). -/
 structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
@@ -88,6 +93,12 @@ structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Sc
     (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) :: (commitConsts ++ oodRo)) q
   errno : ∀ q, InRegions bs q → ¬ InRange (gotAddr "__errno_location") 8 q
 
+end
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs rs ro : List (BitVec 64 × Nat)}
+
 /-- A lent block is off the frame. -/
 theorem LendOff.frame (hb : LendOff σ S T pool wp cell sc msg bs m) (hla : LiveApart σ m.dmem)
     (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) {q : BitVec 64} (hq : InRegions bs q) :
@@ -95,7 +106,7 @@ theorem LendOff.frame (hb : LendOff σ S T pool wp cell sc msg bs m) (hla : Live
   obtain ⟨b, hbs, hin⟩ := hq
   exact Fragment.not_apart (hla.2.2 b (hb.live b hbs)).2.1 hF.noWrap hin hf (hF.stackOffLive b (hb.live b hbs))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem liveApart_lend (hla : LiveApart σ m.dmem) (hl : ∀ b ∈ bs, b ∈ σ.live) : LiveApart (lend σ bs) m.dmem := by
   refine ⟨fun b hb i hi ho => ?_, hla.2.1.sublist List.filter_sublist, fun b hb => hla.2.2 b (mem_lend.mp hb).1⟩
   obtain ⟨hb, hnb⟩ := mem_lend.mp hb
@@ -165,7 +176,7 @@ theorem regionsRo_lend {ts : List (BitVec 64 × Nat)} (h : RegionsRo σ m S rs t
   h.of_entry fun r hr => ⟨(h.entry hr).1, fun i hi ho => ho.elim ((h.entry hr).2.1 i hi) fun hq =>
     hoff _ hq ⟨r, hr, inRange_add _ hi⟩, (h.entry hr).2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rodata_lend (h : RodataSafe σ pool wp T m.dmem rs) (hoff : ∀ q, InRegions bs q → ¬ InRegions rs q) :
     RodataSafe (lend σ bs) pool wp T m.dmem rs := fun r hr =>
   ⟨(h r hr).1, fun i hi => ⟨fun ho => ho.elim ((h r hr).2 i hi).1 fun hq => hoff _ hq ⟨r, hr, inRange_add _ hi⟩,

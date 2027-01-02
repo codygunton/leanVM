@@ -128,7 +128,7 @@ theorem TqChk.mk {A B : Cut2} {q : Nat} {lv : List Leaf} (hw : run code jt cuts 
 def stored (S : SState) (o : Nat) : Sym := ((firstOverlap 0 o 8 S.mem).map (·.v)).getD (.lit 0)
 
 /-- The frame words of count `q` and the input and output words, as a lookup's more facts. -/
-def QX [Kraken.Labels] (J : Job) (L : List (Nat × Nat × Val)) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) :
+def QX [Host] (J : Job) (L : List (Nat × Nat × Val)) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) :
     Prop :=
   FrW J j L m ∧ Vals J j ioT g
 

@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Callee.Closure20
 public import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.MemConflict
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `Mem::conflict` (x86-64)
@@ -617,8 +618,6 @@ public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
 
 end
 
-/-- info: 'ProverX64V3Clmul.Execute.WalkMem.Conflict.memConflict_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms memConflict_spec
+#guard_axioms memConflict_spec
 
 end ProverX64V3Clmul.Execute.WalkMem.Conflict

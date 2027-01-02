@@ -27,7 +27,7 @@ open ProverAsm.FieldE (F192Unreduced pair)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The dispatch's end** (`c1529`): the seam's facts, `T` (`127`) and its two counts (`128`,
 `129`), the buffer (`131`) a block of the run, its accumulators' values combining to `accM c`. -/
@@ -55,9 +55,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem MidK.congr' (h : MidK c g d) (e : ∀ i < 114, g' i = g i) : MidK c g' d := by
   have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
   have e35 := e 35 (by decide); have e36 := e 36 (by decide); have e37 := e 37 (by decide)
@@ -68,7 +68,7 @@ theorem MidK.congr' (h : MidK c g d) (e : ∀ i < 114, g' i = g i) : MidK c g' d
     by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem AtI.congr' (h : AtI c g d) (e : ∀ i < 114, g' i = g i) : AtI c g' d := by
   have e81 := e 81 (by decide); have e82 := e 82 (by decide); have e83 := e 83 (by decide)
   have e84 := e 84 (by decide); have e85 := e 85 (by decide); have e86 := e 86 (by decide)
@@ -77,7 +77,7 @@ theorem AtI.congr' (h : AtI c g d) (e : ∀ i < 114, g' i = g i) : AtI c g' d :=
     by rw [e86, e84]; exact h.cwLen, by rw [e88]; exact h.bw, by rw [e89, e87]; exact h.bwLen,
     by rw [e82]; exact h.sumsAl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk1239_congr' (e : ∀ i < 114, g' i = g i) : blk1239 c g' = blk1239 c g := by
   simp only [blk1239, keptBl, segBl, e 35 (by decide), e 36 (by decide), e 38 (by decide),
     e 43 (by decide), e 51 (by decide), e 52 (by decide), e 81 (by decide), e 82 (by decide),
@@ -93,7 +93,7 @@ theorem P1529.congr (h : P1529 c g d) (e : ∀ i < 141, g' i = g i) : P1529 c g'
   run := by rw [blk1239_congr' fun i hi ↦ e i (by omega), e 131 (by decide)]; exact h.run
   acc := by rw [e 131 (by decide)]; exact h.acc
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem decT_same {buf : BitVec 64} {T : Nat} {dd dd' : DataMem}
     (hs : ∀ p, dd'.get? p = dd.get? p) : decT buf T dd' = decT buf T dd := by
   funext w

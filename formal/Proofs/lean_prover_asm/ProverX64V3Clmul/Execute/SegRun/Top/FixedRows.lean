@@ -95,7 +95,7 @@ theorem rowFields_br {e : Emit} {tb : Tbl} (h : tableOf e.ins = tb.idx) {cs : Li
 /-- **`RowSet::append`'s end is the steps' rows appended**, from the outputs' rows at the call (`hW`: their
 deltas done, no offset) and their offsets (`hO`), where the steps' rows are the outputs', one after the other
 (`hE`). -/
-theorem rows_call [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {G : CallG} {m : MachineData}
+theorem rows_call [Host] {rt : Runtime} {S Sw Sd : Nat} {G : CallG} {m : MachineData}
     (h : AppendCallPre rt S Sw Sd G m) {rh : List RowsHdr} (hrs : RowSetAt m.dmem G.sf rh)
     {R : Nat → List PassRow} {D off : Nat → Nat → Nat} {hr : Tbl → Nat → RowsHdr}
     (hR : ∀ (tb : Tbl), ∀ p < G.P, RowsAt m.dmem (G.rs p + BitVec.ofNat 64 tb.H) (hr tb p)

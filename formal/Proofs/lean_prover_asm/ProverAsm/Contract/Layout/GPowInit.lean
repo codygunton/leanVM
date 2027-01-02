@@ -50,7 +50,7 @@ def powersFrom (x s : K) (n : Nat) : List K := (List.range n).map fun i ↦ x * 
 def KWordAt (d : DataMem) (a : BitVec 64) (x : K) : Prop := KsAt d a [x]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `clmul`'s constants are none of the runtime's: a call into the runtime keeps them. -/
 def ClmulRodataSafe (σ : RtState) : Prop :=

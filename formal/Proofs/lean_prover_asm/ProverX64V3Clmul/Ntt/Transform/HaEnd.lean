@@ -34,18 +34,18 @@ set_option Elab.async false
 
 /-- **The bytes that may differ from `transform`'s entry** after `hand_over`: those before it, the job's, and the
 result. -/
-def Call.HandW [Kraken.Labels] (c : Call) (it q : BitVec 64) : Prop :=
+def Call.HandW [Host] (c : Call) (it q : BitVec 64) : Prop :=
   c.LateS it q ∨ JobByte c.J c.H c.m0.dmem q ∨ c.j.Fresh q ∨ InRange (reg c.m0 .rdi) 48 q
 
 /-- The bytes where memory may differ from the sink's effect on the entry's, but for the job's. -/
-def Call.EndW [Kraken.Labels] (c : Call) (it q : BitVec 64) : Prop :=
+def Call.EndW [Host] (c : Call) (it q : BitVec 64) : Prop :=
   DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨
     InRange c.a.src 32 q ∨ q = it
 
 /-- **After the sink's last call**, the runtime at `σ`, the workers' lines `ls`, `bs` the blocks in the order of the
 sink's calls, `f` the defer flag: the window's rows are finished, or with the flag they are the rows before the deep
 layers. -/
-structure Call.EndAt [Kraken.Labels] (c : Call) (it : BitVec 64) (f : Bool) (bs : List Nat)
+structure Call.EndAt [Host] (c : Call) (it : BitVec 64) (f : Bool) (bs : List Nat)
     (ls : Nat → BitVec 64 × Nat) (σ : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
   df : m.df = false

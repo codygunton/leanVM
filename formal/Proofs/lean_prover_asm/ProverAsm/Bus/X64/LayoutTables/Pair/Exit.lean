@@ -44,7 +44,7 @@ theorem len_written : ∀ t < 8, findWrite 1 (40 + t) wT2.S0.mem = some (mkAdd64
   decide +kernel
 
 /-- The heap with its two buffers swapped. -/
-theorem Heap.swap [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {bP bL : Buf} {m0 : MachineData} {cP cL : Buf}
+theorem Heap.swap [Host] {rt : Runtime} {σ0 : RtState} {bP bL : Buf} {m0 : MachineData} {cP cL : Buf}
     {xP xL : List UInt8} {d : MachineData} (h : Heap rt σ0 bP bL m0 cP cL xP xL d) :
     Heap rt σ0 bP bL m0 cL cP xL xP d := by
   obtain ⟨σ, hrt, hperm, hP, hL⟩ := h

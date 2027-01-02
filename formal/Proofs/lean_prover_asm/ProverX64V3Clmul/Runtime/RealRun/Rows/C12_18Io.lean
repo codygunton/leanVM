@@ -37,12 +37,12 @@ def hrkSym : String := symOf ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code
 def pathMaskBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 3, 0]
 
 /-- `StderrFree`'s four words, as a check. -/
-def stderrFreeB [Kraken.Labels] (s : Stop) : Bool :=
+def stderrFreeB [Host] (s : Stop) : Bool :=
   let a := addrOf "_RNvNvNtNtCs8ZKwes1zzDd_3std2io5stdio6stderr8INSTANCE"
   wordAtB s a 8 0 && wordAtB s (a + 8#64) 4 0 && wordAtB s (a + 12#64) 4 0 && wordAtB s (a + 16#64) 8 0
 
 /-- `EprintPre.ids`: a thread with no id has a counter that can count one more. -/
-def eprintIdsB [Kraken.Labels] (s : Stop) : Bool :=
+def eprintIdsB [Host] (s : Stop) : Bool :=
   let cell := s.tbOf + addrOf "_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2id2ID@DTPOFF"
   !decide (wordVal s cell 8 = 0) ||
     decide (wordVal s (addrOf "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER") 8 + 1 < 2 ^ 64)

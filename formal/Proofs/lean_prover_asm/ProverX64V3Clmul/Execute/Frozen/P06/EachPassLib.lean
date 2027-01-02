@@ -39,7 +39,7 @@ public section
 variable [Host] {r : Nat → MachineState} {Stop Setup : MachineState → Prop} {c e : Ctx} {s x : WalkState GPow} {off S Sd i : Nat} {tls cell : BitVec 64} {st : MachineState}
 
 /-- **`segRun_each`, with the library of the call that runs at each pass** (`CallLib`, `LaunchLib`): each pass of the model's run in the execution `r`, or a stop, which may also be later than the pass's head. `U`: the pool was not set up; only then a setup's stops are asked for. -/
-theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (hi : r i = ⟨e.m0, Host.addrOf e.k⟩) (hp : Merge.MergePlaced) (hR : LibSpecs e.rt e.rt.budget) (hf : RunFits e.plan e.x0) (hk : FewKit e.K)
+theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hi : r i = ⟨e.m0, Host.addrOf e.k⟩) (hp : Merge.MergePlaced) (hR : LibSpecs e.rt e.rt.budget) (hf : RunFits e.plan e.x0) (hk : FewKit e.K)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hpre : Leave.StartPre e) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S) (hpool : PoolRest e e.σ0 e.tb0 e.bl0 e.m0.dmem) (hx : LoopBy e.x0) (hx' : ShortBy e.x0)
     (hU : e.E.writes e.m0 (addrOf poolLabel) → U) (h1 : ∀ st, AllocAbort st → Stop st) (h2 : U → PoolEnds Stop e.rt (e.σ0.tls 0) off)
     (hset : U → ∀ Si, e.rt.budget ≤ Si → PoolInitSpec e.rt Si (e.σ0.tls 0) off → PoolInitIn Setup e.rt Si (e.σ0.tls 0) off) (hn : PassHead e.plan e.threads e.x0 k s) :
@@ -76,7 +76,7 @@ theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r
         cases Walk.det walk hw'
         cases body_det pass hb'
         exact .inr ⟨c', hc', hs', h⟩
-  obtain ⟨j, hj, h | ⟨c, hc, hs, h⟩⟩ := head.along_trace hr hi
+  obtain ⟨j, hj, h | ⟨c, hc, hs, h⟩⟩ := head.along_trace hr hbase hi
   · exact ⟨j, hj, .inl h⟩
   obtain ⟨⟨hla, L1, F1⟩, hw⟩ := hc
   have hf1 : RunFits c.plan c.x0 := by rw [hla.plan, hla.start]; exact hf
@@ -84,7 +84,7 @@ theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r
   have hN := KitStops.narrow (Stp := AllocAbort) (off := off) (Sc := S) hp (by rw [hla.rt]; exact hR : LibSpecs c.rt c.rt.budget) hf1 fun _ h ↦ h
   have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
   obtain ⟨_, hps⟩ := F1.closure
-  refine ⟨j, hj, .inr ⟨c, hla, L1, F1, hw, pass_onTrace hr L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
+  refine ⟨j, hj, .inr ⟨c, hla, L1, F1, hw, pass_onTrace hr hbase L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
     (fun P σ1 l lv tb d1 F' ↦ Prep.claimRuns_narrow (c := coldCtx c P σ1 l lv tb d1) hps F'.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) (fun σ1 pn ↦ Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F1.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) ?_ hs.1 hs.2 h⟩⟩
   intro h' Si hSi hsp
   rw [hla.rt] at hSi

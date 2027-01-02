@@ -83,7 +83,7 @@ def StartPre [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (σ : RtS
 
 /-- `start`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the slot, the
 output's `length` and `fault_pc` (both `0`) and the statics memory `SM`, `StartPost`. -/
-def StartPostM [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
+def StartPostM [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop)
     (σ : RtState) (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let outp := reg m .rdx
   ∃ σ', RtPostW rt S σ σ' (fun p ↦ InRange res 296 p ∨ InRange (at' outp 16) 16 p ∨ SM p) m m' ∧
@@ -116,7 +116,7 @@ live and off the call's stack, the witness slice of `program`'s witness in live 
 stack (`WitnessIn`), the public input `x.input`, the rate `ρ`; the slot, the program and the public
 input apart from the runtime's memory and the call's stack, the slot from the runtime's GOT slots.
 -/
-def CpuProvePre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+def CpuProvePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
@@ -144,14 +144,14 @@ def CpuProvePreGot [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ (GotApart res 296 ∧ GotApart pa 216) ∧
     (rspOf m).toNat % 16 = 8
 
-theorem CpuProvePreGot.toPre [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
+theorem CpuProvePreGot.toPre [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
     (h : CpuProvePreGot PR rt S σ x program bl ρ m) : CpuProvePre PR rt S σ x program bl ρ m :=
   have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
   ⟨h1, h2.df, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.1, h13⟩
 
 /-- RSP at the entry, `8` off a multiple of 16 (the ABI's). -/
-theorem CpuProvePreGot.align [Kraken.Labels] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
+theorem CpuProvePreGot.align [Host] {PR : ProgramRepr} {rt : Runtime} {S : Nat} {σ : RtState} {x : Input}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {m : MachineData}
     (h : CpuProvePreGot PR rt S σ x program bl ρ m) : (rspOf m).toNat % 16 = 8 := h.2.2.2.2.2.2.2.2.2.2.2.2
 
@@ -167,7 +167,7 @@ def KeepsLivePos (σ σ' : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2 → b �
 
 /-- `cpu::prove`'s postcondition: the runtime from `σ` to some `σ'`, every live block that is not
 empty still live, memory changed in the slot, `CpuProvePost`. -/
-def CpuProvePostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
+def CpuProvePostM [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
@@ -204,7 +204,7 @@ def CpuProveSpec [Host] {Trace Block : Type} (PR : ProgramRepr)
 /-- The drop glue of a `Program` at RDI holding `p` with its blocks `bl`, live: the runtime's
 precondition; the 216 bytes and the hint map's jump table (`HintsJtAt`) apart from its memory, its
 GOT slots and the call's stack; no byte of the blocks in either or on the call's stack. -/
-def ProgramDropPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+def ProgramDropPre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (p : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) : Prop :=
   let jt := (Kraken.label! hintsJtLabel).toBitVec
   RtPre rt S σ m ∧ CallRule m ∧ PR.programAt m.dmem (reg m .rdi) p bl ∧ bl.Nodup ∧

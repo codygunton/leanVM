@@ -77,7 +77,7 @@ def zeroRows (a : RecArgs) (qs : List Nat) : List E := qs.flatMap fun q ↦ Prov
 
 /-- **Directive 3525, block `_548`: the opened rows are written** in the `Vec` at 136, its buffer `vp`, of capacity `64` for each query. RBP is the number of the queries, R12 the tree's cut, R14 the `Vec`'s
 length. Words 224 and 560 are the group rows' address and number of words, word 16 the words of a row, word 80 the number of the queries. -/
-structure RowsWritten [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 mQ : MachineData) (own : List (BitVec 64 × Nat))
+structure RowsWritten [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 mQ : MachineData) (own : List (BitVec 64 × Nat))
     (qp : BitVec 64) (qs : List Nat) (v2 : Nat) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (gp rp vp : BitVec 64) (gc rc : Nat) (m : MachineData) : Prop where
   since : Since rt S σ T pool wp tb cell sc a m0 mQ own [(vp, 24 * (64 * qs.length)), (rp, 8 * rc), (gp, 8 * gc)] recFrame σ' lines m
   words : Words a m0 qp qs v2 m

@@ -182,7 +182,7 @@ end
 /-! ## The store's bytes -/
 
 public section store
-variable [Kraken.Labels] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
+variable [Host] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
   {m : MachineData}
 
 open NativeRustcX64.Sym in

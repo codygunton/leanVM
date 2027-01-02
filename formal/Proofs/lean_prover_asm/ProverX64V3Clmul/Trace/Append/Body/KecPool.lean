@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.XSite
 public meta import ProverX64V3Clmul.Trace.Append.States
+import ProverAsm.Heavy
 
 /-!
 # The pooled dispatch of the `KECCAK` table: the pinned code (x86-64)
@@ -118,7 +119,7 @@ theorem kec_labels :
     Execute.RowSetAppend.code[b760Offset]? = some (.label ".LRowSetAppend_628") ∧
     Execute.RowSetAppend.code[b707Offset]? = some (.label ".LRowSetAppend_587") ∧
     Execute.RowSetAppend.code[b713Offset]? = some (.label ".LRowSetAppend_592") := by
-  decide +kernel
+  heavy_decide
 
 /-- `drain`'s return is block 708's first directive; the wait's end is block 713's. -/
 theorem kec_ret : kecSite.ret = b708Offset := rfl
@@ -127,23 +128,23 @@ theorem kec_out : kecSite.ret + kecSite.last = b713Offset := rfl
 /-- The certificate's check accepts the window; its values at `drain`'s call are fixed. -/
 theorem kec_check :
     Open.check kecSite.cert kecSite.fin code kecSite.head 60 kecSite.win (Open.openSt kecSite.L.pr [] kecSite.cert) = true := by
-  decide +kernel
+  heavy_decide
 
-theorem kec_fixed : kecSite.fin.fixed kecSite.cert = true := by decide +kernel
+theorem kec_fixed : kecSite.fin.fixed kecSite.cert = true := by heavy_decide
 
 /-- At `drain`'s call: R12 the pool, RBX as at the opening, R13 `2 ^ 63`. -/
 theorem kec_fin : kecSite.fin.regs.lookup .r12 = some (.var 1) ∧ kecSite.fin.regs.lookup .rbx = some (.var 21) ∧
     kecSite.kn.all (fun x ↦ Open.callee.any (fun r ↦ decide (r = x.1)) &&
       decide (kecSite.fin.regs.lookup x.1 = some (.lit x.2))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The wait's check accepts its code. -/
 theorem kec_waitCheck :
     Quiet.check kecSite.L.pr kecSite.slots kecSite.waitCode kecSite.last (Quiet.start kecSite.kn) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- At the wait's end RSP, R12 and RBX are as at the call. -/
-theorem kec_waitRegs : kecSite.waitKeeps [.r12, .rbx] = true := by decide +kernel
+theorem kec_waitRegs : kecSite.waitKeeps [.r12, .rbx] = true := by heavy_decide
 
 /-- **The checks of the `KECCAK` table's pooled path.** -/
 theorem kecSite_ok : kecSite.Ok where
@@ -158,7 +159,7 @@ theorem kecSite_ok : kecSite.Ok where
   kn := kec_fin.2.2
   waitCheck := kec_waitCheck
   waitRegs := kec_waitRegs
-  waitLast := by decide +kernel
+  waitLast := by heavy_decide
 
 /-- **The walks of the `KECCAK` table's pooled path**, from `POOL`'s test (block 701) to the opening store. -/
 theorem kecSite_code : kecSite.Code b701Offset 9 9 128 where

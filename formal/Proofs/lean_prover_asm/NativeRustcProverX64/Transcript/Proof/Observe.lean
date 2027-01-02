@@ -457,9 +457,9 @@ theorem observe_confined : ObserveConfined := by
 /-- **`transcript_observe` absorbs a scalar**: `observe_confined` on the whole memory, by the frame
 of a restricted run. -/
 theorem observe_correct : ObserveCorrect :=
-  fun hObserve hKeccakF sponge x initState retAddr hyps ↦
+  fun {h _ _} hObserve hKeccakF sponge x initState retAddr hyps ↦
     returns_of_frame (fun _ _ hsub h ↦ stateAt_of_memSub hsub h)
-      (observe_confined hObserve hKeccakF sponge x initState retAddr hyps).2
+      (@observe_confined h.alone _ _ hObserve.alone hKeccakF.alone sponge x initState retAddr hyps).2
 
 end
 

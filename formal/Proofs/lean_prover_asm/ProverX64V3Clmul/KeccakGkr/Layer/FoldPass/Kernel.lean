@@ -128,7 +128,7 @@ theorem out_at {k j : Nat} (hk : k < 3) (hj : j < 1600) : J.out (1600 * k + j) =
   rw [e, ite_eq_left (by omega), h1, h2]
 
 /-- **A stored word is the folded row's**, from the check of its term. -/
-theorem row_word [Kraken.Labels] {env : Env} {b2 v : Sym} {md l : ℕ → Sym} {r : ℕ → ℕ → Sym} {sp : ℕ → ℕ → ℕ → Sym} {k j : Nat} (hk : k < 3) (hj : j < 1600)
+theorem row_word [Host] {env : Env} {b2 v : Sym} {md l : ℕ → Sym} {r : ℕ → ℕ → Sym} {sp : ℕ → ℕ → ℕ → Sym} {k j : Nat} (hk : k < 3) (hj : j < 1600)
     (hF : ConstsOk env J.F b2 md) (hl : ∀ k < 3, ((l k).eval env).toNat = J.L (1600 * k + j)) (hr : ∀ b < J.N, ∀ k < 3, ((r b k).eval env).toNat = J.R b (1600 * k + j))
     (hsp : ∀ b < J.N, ∀ k < 3, ∀ m < 3, ((sp b k m).eval env).toNat = J.F.split (J.E b) k m) (hc : XorForm.check v (foldS J.N b2 md l r sp k) = true) :
     (v.eval env).toNat = J.out (1600 * k + j) := by
@@ -137,7 +137,7 @@ theorem row_word [Kraken.Labels] {env : Env} {b2 v : Sym} {md l : ℕ → Sym} {
     (fun b hb k hk ↦ (hr b hb k hk).trans (congrArg (J.R b) (by show _ = k * 1600 + j; omega))) hsp hk, out_at hk hj]
 
 /-- A word that the run loads, as a number. -/
-theorem load_nat [Kraken.Labels] {env : Env} {r o v : Nat} {b : BitVec 64} (hb : env.base r = b) (h : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 v) :
+theorem load_nat [Host] {env : Env} {r o v : Nat} {b : BitVec 64} (hb : env.base r = b) (h : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 v) :
     ((Sym.load r o 8).eval env).toNat = v := by
   have hv : v < 2 ^ 64 := by rw [← h.2]; exact wordOf_lt_pow _ _ 8
   have e : (Sym.load r o 8).eval env = BitVec.ofNat 64 v := ld hb h
@@ -237,7 +237,7 @@ theorem KAt.frame (h : KAt J x0 tmp s0 i d) {o v : Nat} (ho : o + 8 ≤ 1472) (h
       omega
 
 /-- **What an iteration leaves**, from its stored words. -/
-theorem KAt.next [Kraken.Labels] (h : KAt J x0 tmp s0 i d) (hi : i < 400) {ret : BitVec 64} {ro : List Nat}
+theorem KAt.next [Host] (h : KAt J x0 tmp s0 i d) (hi : i < 400) {ret : BitVec 64} {ro : List Nat}
     (hwf : (wenv d (J.regs (32 * i) rowSpan) ro ret).WFRo) {S : SState} {d' : MachineData} (hm : Match (wenv d (J.regs (32 * i) rowSpan) ro ret) S d')
     (hw : writesWithin S ([(J.N + 2, 0, 32), (J.N + 2, 12800, 12832), (J.N + 2, 25600, 25632)] ++ tmp.map fun z ↦ (0, z.1, z.2)) = true)
     (hf : ∀ k < 3, ∀ c < 4, wrote8 S (J.N + 2) (12800 * k + 8 * c) = true)

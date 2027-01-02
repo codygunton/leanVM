@@ -31,10 +31,10 @@ open ProverAsm.Model.Hints (GPow)
 namespace RC
 
 /-- The callees' outer memory of the piece. -/
-abbrev O [Kraken.Labels] (r : RC) : BitVec 64 → Prop := FrameAddress.Out r.ctx
+abbrev O [Host] (r : RC) : BitVec 64 → Prop := FrameAddress.Out r.ctx
 
 /-- **The piece's facts at a cut**: the ghosts, the direction flag clear, the cut's own `Q`. -/
-def PF [Kraken.Labels] (r : RC) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def PF [Host] (r : RC) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh r.c r.isXor r.aa r.ab r.ac g ∧ d.df = false ∧ Q g d
 
@@ -132,7 +132,7 @@ theorem same_nw {A : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {
 
 omit [Host] in
 /-- **The machine on its segment, memory reading the same.** -/
-theorem Seg.of_same [Kraken.Labels] {sc : SegMem GPow} {X : SegHdrs → Prop} {d d' : MachineData}
+theorem Seg.of_same [Host] {sc : SegMem GPow} {X : SegHdrs → Prop} {d d' : MachineData}
     (hS : r.Seg sc X d) (he : ∀ p, d'.dmem.get? p = d.dmem.get? p) : r.Seg sc X d' :=
   have ⟨hown, σc, hc, tbc, hs, hX⟩ := hS
   ⟨hown, σc, hc, tbc, hs.of_same he, hX⟩

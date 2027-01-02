@@ -33,7 +33,7 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 /-! ## The bytes that the pool's code uses -/
 
 section
-variable [Kraken.Labels] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {Sf size : Nat}
+variable [Host] {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {Sf size : Nat}
   {rs ix : List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- What the pool's threads may write at any time is of their memory. -/
@@ -67,7 +67,7 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.written
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The message's lane blocks at the start `m0`: its words over `2^(log_n - 6)`. -/
 def nLanesOf (m0 : MachineData) : Nat := proveCommitLoc.msgLen m0 / 2 ^ (proveCommitLoc.logN m0 - 6)
@@ -141,7 +141,7 @@ change at the start. -/
 abbrev relK (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) : Option (BitVec 64 → Prop) :=
   rtRel (RtMem σ0 T sc.lines m0.dmem)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte not data memory after kept memory was not data memory before. -/
 theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
     (h : (d.get? a).isNone) : Unm m0 a := by
@@ -153,13 +153,13 @@ theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : 
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte not data memory before the first dispatch was the runtime's at the start or not data memory then. -/
 theorem own_or_unm {σ0 : RtState} {m0 : MachineData} {d : DataMem} (hk : KeptOff σ0.own m0.dmem d) {a : BitVec 64}
     (h : (d.get? a).isNone) : σ0.own a ∨ Unm m0 a :=
   ProverX64V3Clmul.Runtime.isNone_of_keptOff hk h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte not data memory along the fragment is one that the runtime could change at the start. -/
 theorem rtMem_of_none {σ0 : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {d : DataMem}
     (hk : KeptOff (RtMem σ0 T lines m0.dmem) m0.dmem d) {a : BitVec 64} (h : (d.get? a).isNone) :
@@ -206,7 +206,7 @@ theorem RtK.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell :
     · exact h.2.2.2.1 p ho
     · exact own_or_unm hk hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks a call made live, each `Fresh`, came from the runtime's memory or from what was not data
 memory at the call. -/
 theorem new_of_fresh {σ σ' : RtState} {Sr : Nat} {d1 d2 : MachineData}
@@ -220,7 +220,7 @@ theorem new_of_fresh {σ σ' : RtState} {Sr : Nat} {d1 d2 : MachineData}
   · exact .inr hu
   · exact hf.elim
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block a call handed out is one along the fragment**: `Fresh` from a runtime state that owns only what
 the start's owned or what was not data memory then, the start's live blocks apart from its memory and mapped. -/
 theorem freshK_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
@@ -354,7 +354,7 @@ def slotsW : List (Nat × Nat) :=
     (320, 72), (480, 328), (1264, 40), (1344, 328), (1712, 48), (2688, 32), (2792, 48), (2720, 72), (2880, 8),
     (2840, 40)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slots_eq (m : MachineData) :
     proveCommitLoc.frame m ++ proveCommitLoc.results m = slotsW.map fun s => (frameAt m s.1, s.2) := rfl
 
@@ -369,7 +369,7 @@ fields. -/
 def SlotW (m0 : MachineData) (a : BitVec 64) : Prop :=
   InRange (Fragment.fragBase m0) 8 a ∨ InRegions (proveCommitLoc.frame m0 ++ proveCommitLoc.results m0) a
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of ranges `InSlots` checks** is one the fragment may write. -/
 theorem slotW_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {lim : List (Nat × Nat × Nat)}
@@ -455,12 +455,12 @@ theorem slotW_not {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp ce
 
 /-! ## The bytes the pool reads -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n ≤ n') : InRange a n' q := by
   unfold InRange at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a mapped range is data memory. -/
 theorem mapped_at {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) (h : InRange a n q) :
     (d.get? q).isSome := by

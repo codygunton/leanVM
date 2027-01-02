@@ -80,7 +80,7 @@ def Z3 (x : E) (g : Nat → BitVec 64) : Prop :=
   g 66 ^^^ zv (g 62) = lw0 x ∧ g 67 ^^^ zv (g 63) = lw1 x ∧ red (g 60) (g 61) = lw2 x
 
 section
-variable [Kraken.Labels] {env : Env} {x y : E}
+variable [Host] {env : Env} {x y : E}
   (p0 : env.load 10 0 8 = lw0 x) (p1 : env.load 10 8 8 = lw1 x) (p2 : env.load 10 16 8 = lw2 x)
   (e0 : env.load 11 0 8 = lw0 y) (e1 : env.load 11 8 8 = lw1 y) (e2 : env.load 11 16 8 = lw2 y)
 include p0 p1 p2 e0 e1 e2
@@ -113,7 +113,7 @@ theorem n_c2 : red ((nc2 cl).eval env) ((nc2 ch).eval env) = lw2 (x * y) := by
 end
 
 section
-variable [Kraken.Labels] {env : Env} {a x : E}
+variable [Host] {env : Env} {a x : E}
 
 theorem sum_limb0 (h66 : env.vars 66 ^^^ zv (env.vars 62) = lw0 x) (h50 : env.vars 50 = lw0 a) :
     sum0S.eval env = lw0 (a + x) := by
@@ -151,16 +151,16 @@ theorem lookup_none_of_lt {σ : List (Nat × Sym)} {n : Nat} (hσ : ∀ q ∈ σ
     rw [List.lookup_cons, show (j == q.1) = false from beq_eq_false_iff_ne.mpr (by omega)]
     exact ih fun q' h => hσ q' (List.mem_cons_of_mem _ h)
 
-theorem gOf_lt [Kraken.Labels] {σ : List (Nat × Sym)} {n : Nat} (hσ : ∀ q ∈ σ, n ≤ q.1) {env : Env}
+theorem gOf_lt [Host] {σ : List (Nat × Sym)} {n : Nat} (hσ : ∀ q ∈ σ, n ≤ q.1) {env : Env}
     {j : Nat} (hj : j < n) : gOf σ env j = env.vars j := by
   show ((σ.lookup j).getD (.var j)).eval env = _
   rw [lookup_none_of_lt hσ hj]
   rfl
 
 section
-variable [Kraken.Labels] {P : Prm} {c : Claim} {g g' : Nat → BitVec 64}
+variable [Host] {P : Prm} {c : Claim} {g g' : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The facts of the ghosts below `60`**, kept where they are. -/
 theorem front_keep (h : ∀ j < 60, g' j = g j) {t j : Nat} {x : E} (hLp : Lp P c g t)
     (hRw : Rw P c g t j) (hRB : RowB P g t j) (hAcc : Acc x g) (hb : Bases P c g) :
@@ -173,7 +173,7 @@ theorem front_keep (h : ∀ j < 60, g' j = g j) {t j : Nat} {x : E} (hLp : Lp P 
     h 50 (by decide), h 51 (by decide), h 52 (by decide), h 53 (by decide)] at *
   exact ⟨hLp, hRw, hRB, hAcc, hb⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The chunks' loop's facts**, kept where the ghosts below `45` are. -/
 theorem lp_keep (h : ∀ j < 45, g' j = g j) {t : Nat} (hLp : Lp P c g t) (hb : Bases P c g) :
     Lp P c g' t ∧ Bases P c g' := by

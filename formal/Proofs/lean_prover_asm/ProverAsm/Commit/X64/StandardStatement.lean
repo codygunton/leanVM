@@ -29,7 +29,7 @@ export ProverAsm.Statement.Commit.X64 (OffStack Regions RegionsRo nttRegions Fre
 abbrev standardTables : List (Label × List UInt8) := ProverAsm.Statement.Commit.X64.standardPools
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The part of `StandardPre` the run uses from the entry: the runtime at `σ`, the result's 48 bytes at RDI mapped,
 `standard`'s constant pools at their labels, the result and the pools off the stack and not the runtime's, the
@@ -52,7 +52,7 @@ namespace ProverAsm.Commit.X64
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`StandardPre` gives `StdPre`**: its pools are a prefix of `standardTables`, their regions some of its tables'. -/
 theorem StdPre.of_pre {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m : MachineData}

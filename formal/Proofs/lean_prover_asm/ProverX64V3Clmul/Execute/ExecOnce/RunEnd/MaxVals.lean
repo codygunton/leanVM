@@ -117,20 +117,20 @@ theorem pm_const (a : Nat) : ∀ k, pm (fun _ ↦ a) (k + 1) = a
 /-! ## Dwords -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem loS_nat (x : Sym) : ((loS x).eval E).toNat = (x.eval E).toNat % 2 ^ 32 := by
   show (ext .W32 (low .W32 (x.eval E))).toNat = _
   rw [toNat_ext, toNat_low]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `cmp`/`jb` on 64 bits. -/
 theorem ult64 (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   show (low .W64 x).ult (low .W64 y) = _
   rw [low_W64, low_W64]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shift32 : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
 
 theorem bcHi_nat (x : Sym) : ((bcHi x).eval E).toNat = (x.eval E).toNat / 2 ^ 32 := by
@@ -153,7 +153,7 @@ theorem mxS_nat {a b : Sym} (ha : (a.eval E).toNat < 2 ^ 32) (hb : (b.eval E).to
   · rw [decide_eq_false h, ite_eq_right (by decide)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A dword and another 32 bits up. -/
 theorem or_shl {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) :
     (BinOp.apply .or .W64 x (BinOp.apply .shl .W64 y (BitVec.ofNat 64 32))).toNat = x.toNat + 2 ^ 32 * y.toNat := by
@@ -168,19 +168,19 @@ theorem packS_nat {a b : Sym} (hb : (b.eval E).toNat < 2 ^ 32) :
   show (BinOp.apply .or .W64 ((loS a).eval E) (BinOp.apply .shl .W64 (b.eval E) (BitVec.ofNat 64 32))).toNat = _
   rw [or_shl (by omega) hb, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A lane's halves are dwords. -/
 theorem hi_lt (v : BitVec 64) : v.toNat / 2 ^ 32 < 2 ^ 32 := by
   have := v.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mx_lt (v : BitVec 64) : mx v < 2 ^ 32 := by
   have := hi_lt v
   unfold mx
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `mx` of a lane made of two dwords. -/
 theorem mx_of {v : BitVec 64} {a b : Nat} (ha : a < 2 ^ 32) (h : v.toNat = a + 2 ^ 32 * b) : mx v = max a b := by
   unfold mx
@@ -262,7 +262,7 @@ end
 /-! ## Loads -/
 
 /-- **A lane loaded from two dwords.** -/
-theorem mx_load [Kraken.Labels] {env : Env} {r o : Nat} {a b : Nat} (h1 : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 4 a)
+theorem mx_load [Host] {env : Env} {r o : Nat} {a b : Nat} (h1 : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 4 a)
     (h2 : WordAt env.mem0 (env.base r + BitVec.ofNat 64 (o + 4)) 4 b) : mx (env.load r o 8) = max a b := by
   have hs := ProverX64V3Clmul.Pool.GPowers.wordOf_add env.mem0 (env.base r + BitVec.ofNat 64 o) 4 4
   rw [addr_add, h1.2, h2.2] at hs
@@ -275,7 +275,7 @@ theorem mx_load [Kraken.Labels] {env : Env} {r o : Nat} {a b : Nat} (h1 : WordAt
   rw [BitVec.toNat_ofNat, show (8 : Nat) = 4 + 4 from rfl, hs, Nat.mod_eq_of_lt (by omega)]
   norm_num
 
-theorem load4 [Kraken.Labels] {env : Env} {r o a : Nat} (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 4 a) :
+theorem load4 [Host] {env : Env} {r o a : Nat} (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 4 a) :
     (env.load r o 4).toNat = a ∧ a < 2 ^ 32 := by
   have l1 := ProverX64V3Clmul.Pool.GPowers.wordOf_lt env.mem0 (env.base r + BitVec.ofNat 64 o) 4
   rw [h.2] at l1

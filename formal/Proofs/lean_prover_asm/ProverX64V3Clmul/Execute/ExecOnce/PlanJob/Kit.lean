@@ -43,7 +43,7 @@ structure Fun where
 
 namespace Fun
 
-variable [Kraken.Labels] (x : Fun)
+variable [Host] (x : Fun)
 
 /-- The frame's base. -/
 abbrev base : BitVec 64 := rspOf x.m0 - BitVec.ofNat 64 x.F
@@ -112,7 +112,7 @@ theorem at_off {b q : BitVec 64} {n : Nat} (h : InRange b n q) : ∃ i < n, q = 
   ⟨(q - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
 section
-variable [Kraken.Labels] {x : Fun} {old cur : List Region} {b : BitVec 64} {n : Nat}
+variable [Host] {x : Fun} {old cur : List Region} {b : BitVec 64} {n : Nat}
 
 /-- RSP and the frame as numbers. -/
 theorem Fun.Ok.rsp (h : x.Ok old) : x.S + x.F ≤ (rspOf x.m0).toNat ∧ (rspOf x.m0).toNat + 8 ≤ 2 ^ 64 ∧
@@ -185,7 +185,7 @@ theorem apart_own {b' : BitVec 64} {n' : Nat} (hn : 0 < n) (hn' : 0 < n') (h : �
   obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
   exact h i hi (hj' ▸ h' j hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a window in a block. -/
 theorem Fun.Within.byte {q : Region} (hw : Fun.Within b n q) {i : Nat} (hi : i < n) :
     InRange q.1 q.2 (b + BitVec.ofNat 64 i) := by
@@ -203,7 +203,7 @@ theorem Fun.Cur.perm {cur' : List Region} {d : DataMem} (h : x.Cur cur d) (hp : 
 theorem Fun.Cur.kept {d d' : DataMem} (h : x.Cur cur d) (hk : Kept d d') : x.Cur cur d' :=
   fun b hb ↦ ⟨fun i hi ↦ hk _ ((h b hb).1 i hi), (h b hb).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's regions are the base ones, then its windows. -/
 theorem Fun.Base.regions {B : Cut2} {mB : List (Nat × Nat)} {g : Nat → BitVec 64} (hb : x.Base g) (hrs : B.rs = x.rs ++ mB) :
     B.regions g = x.bl ++ mB.map fun p ↦ (g p.1, p.2) := by

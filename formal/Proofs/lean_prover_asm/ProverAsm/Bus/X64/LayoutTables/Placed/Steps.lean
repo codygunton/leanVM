@@ -91,7 +91,7 @@ theorem leafX0 {σ1 : RtState} (hC : Ctx 384 S [] σ1 m0) {c : Cut2} {P0 : (Nat 
 
 omit [Host] in
 /-- **A cut's regions from 8 on are its blocks `bl`, born.** -/
-theorem mk_blkIn8 [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
+theorem mk_blkIn8 [Host] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
     (hborn : ∀ q < bl.length, 8 + q ∈ c.born) (hb8 : ∀ j ∈ c.born, 8 ≤ j) {g : Nat → BitVec 64}
     {L : List (BitVec 64 × Nat)} (hL : ∀ x ∈ bl.map (fun p => (g p.1, p.2)), x ∈ L) : BlkIn 8 c g L := by
   intro j hj' b sz hb

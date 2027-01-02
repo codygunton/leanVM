@@ -8,6 +8,8 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Store
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Rules
 
 /-!
 # One more coordinate in the sum
@@ -57,15 +59,15 @@ sym_walk w467 := run code (jumpTable code) cuts c467.i c467.S
 sym_walk w473 := run code (jumpTable code) cuts c473.i c473.S
 sym_walk w481 := run code (jumpTable code) cuts (pk c481 at42 0 32).i (pk c481 at42 0 32).S
 
-theorem k453 : (toOk 272 4 [1] c453 c481 [] w453.S0 && toOk 272 4 [1] c453 c457 [] w453.S0) = true := by decide +kernel
-theorem k457 : toOk 272 4 [1] c457 c467 [(44, newC)] w457.S1 = true := by decide +kernel
+theorem k453 : (toOk 272 4 [1] c453 c481 [] w453.S0 && toOk 272 4 [1] c453 c457 [] w453.S0) = true := by heavy_decide
+theorem k457 : toOk 272 4 [1] c457 c467 [(44, newC)] w457.S1 = true := by heavy_decide
 theorem k467 : (callOk2 [] [(.rax, 64)] [] c467 c473 c473.rs.length w467.S0 [(0, 0, 272)] [] [] &&
-    callCk 272 4 [1] c467 c473 [] [(.rax, 64)] [] w467.S0 [(0, 0, 272)] []) = true := by decide +kernel
+    callCk 272 4 [1] c467 c473 [] [(.rax, 64)] [] w467.S0 [(0, 0, 272)] []) = true := by heavy_decide
 theorem g467 : w467.S0.reg .rdi = some (.var 39) ∧ w467.S0.reg .rsi = some (.bin .shl .W64 (.var 44) (.lit 5)) := by
-  decide +kernel
-theorem k473 : toOk 272 4 [1] c473 c481 [(39, .var 64), (43, .var 44)] w473.S1 = true := by decide +kernel
-theorem g473 : w473.S0.reg .rdi = some (.lit 8) := by decide +kernel
-theorem k481 : (pkCk 272 c481 at42 0 32 && stCk c481 c349 at42 σ481 w481.S0) = true := by decide +kernel
+  heavy_decide
+theorem k473 : toOk 272 4 [1] c473 c481 [(39, .var 64), (43, .var 44)] w473.S1 = true := by heavy_decide
+theorem g473 : w473.S0.reg .rdi = some (.lit 8) := by heavy_decide
+theorem k481 : (pkCk 272 c481 at42 0 32 && stCk c481 c349 at42 σ481 w481.S0) = true := by heavy_decide
 
 end
 
@@ -208,7 +210,7 @@ theorem grow (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.rt Sr
   have ck := k467
   rw [Bool.and_eq_true] at ck
   obtain ⟨⟨hRg, ⟨h39, h42, h44⟩, ⟨h40, hc⟩, hw⟩, hQ⟩ := AtO.fact hB
-  refine Eventually.bind (p := fun st2 ↦ (∃ g', AtF z k c473 (fun _ ↦ (q, 32 * cap) :: rest) (fun g _ ↦ g 64 = 0) g'
+  refine Eventually.bind (p := fun st2 ↦ (∃ g', AtF z k c473 (fun _ ↦ (q, 32 * cap) :: rest) (fun g _ ↦ g 64 = 0 ∧ Host.refuses) g'
       st2) ∨ ∃ p g', AtF z k c473 (fun _ ↦ (p, 32 * (2 * cap)) :: rest) (fun g d ↦ ((R g ∧ ((g 42).toNat = cs.length ∧
         (g 44).toNat = 2 * cap) ∧ Rm D T rem g ∧ Cw t g) ∧ g 64 = p ∧ p ≠ 0 ∧ Al8 p) ∧
           (ArrAt CoordE 32 d p cs [] ∧ Qr d)) g' st2) ?_ fun st2 h ↦ ?_
@@ -233,13 +235,13 @@ theorem grow (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.rt Sr
     · exact hd.move coordE_movable (fun i hi ↦ hs i (by omega)) fun _ h ↦ (inRegions_nil h).elim
   clear hB hQ
   rcases h with ⟨g2, hC⟩ | ⟨p, g2, hC⟩
-  · refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w473 ⟨rfl, trivial, trivial⟩
-      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g473⟩))), fun st1 ⟨_, hcd, _⟩ ↦ ?_,
-        trivial⟩
-    have h0 : g2 64 = 0 := by
+  · have hz : g2 64 = 0 ∧ Host.refuses := by
       obtain ⟨-, ρ, H⟩ := hC.p
       exact H.box _ fun _ _ _ ↦ rfl
-    exact Bool.noConfusion ((null_test (.var 64) hcd.1).mp h0)
+    refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w473 ⟨rfl, trivial, trivial⟩
+      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g473⟩) hz.2)), fun st1 ⟨_, hcd, _⟩ ↦ ?_,
+        trivial⟩
+    exact Bool.noConfusion ((null_test (.var 64) hcd.1).mp hz.1)
   · have rp : Rd z k T D ((p, 32 * (2 * cap)) :: rest) (Bq p cs Qr) := r.buf (by omega) (by omega)
     obtain ⟨⟨⟨hRg, ⟨h42, h44⟩, ⟨h40, hc⟩, hw⟩, h64, hp0, hal⟩, -⟩ := AtO.fact hC
     refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w473 ⟨rfl, trivial, trivial⟩

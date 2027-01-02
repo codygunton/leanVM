@@ -107,7 +107,7 @@ end
 /-! ## The state -/
 
 /-- A cursor's step. -/
-@[expose] def stp [Kraken.Labels] (c : Ctx) (t u : WalkState GPow) (i : Nat) : Nat := curs c u i - curs c t i
+@[expose] def stp [Host] (c : Ctx) (t u : WalkState GPow) (i : Nat) : Nat := curs c u i - curs c t i
 
 /-- The ghosts that no step from 549 to 704 changes. -/
 @[expose] def stGh : List Nat := [47, 51, 55, 56, 57, 58, 61, 62, 64, 65, 90, 101, 102, 105, 106, 108, 109]
@@ -135,7 +135,7 @@ structure Ps where
 @[expose] def Ps.N (p : Ps) : Nat := p.t.2.1.streams.size
 
 /-- **What every cut from 549 to 704 has**: the pass, `frame1`, the cursors at 109. -/
-structure Mid [Kraken.Labels] (c : Ctx) (p : Ps) (g : Nat → BitVec 64) (d : DataMem) : Prop where
+structure Mid [Host] (c : Ctx) (p : Ps) (g : Nat → BitVec 64) (d : DataMem) : Prop where
   tw : Tw c p.s p.y p.t p.u p.mark p.e p.sm p.es' g
   f1 : F1Own c p.y p.t g p.fb d
   cur : Fill (g 109) (curs c p.u) p.N d
@@ -337,7 +337,7 @@ end
 /-! ## Conditions and values -/
 
 section
-variable [Kraken.Labels] {E : Env} {x y : Sym} {a b : Nat} {r : Bool}
+variable [Host] {E : Env} {x y : Sym} {a b : Nat} {r : Bool}
 
 /-- `<` in 64 bits. -/
 theorem ult64 (hx : x.eval E = BitVec.ofNat 64 a) (hy : y.eval E = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)

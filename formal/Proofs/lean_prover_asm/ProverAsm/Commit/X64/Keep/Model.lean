@@ -62,7 +62,7 @@ theorem keepLog_le : keepLog T m0 ≤ codeLogOf m0 := by
   split <;> omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
 
 /-- `new`'s builder is `commitKeeping`'s. -/
 theorem builder0_eq (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :

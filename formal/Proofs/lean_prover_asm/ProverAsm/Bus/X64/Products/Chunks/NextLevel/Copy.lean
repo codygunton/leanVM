@@ -177,7 +177,7 @@ theorem copy_parts (y : ChunksView) (t : Nat) :
   omega
 
 /-- A walk's writes in the frame region, by offsets. -/
-theorem within_fb [Kraken.Labels] {env : Env} {fbv : BitVec 64} {n : Nat}
+theorem within_fb [Host] {env : Env} {fbv : BitVec 64} {n : Nat}
     (hr : env.regions[0]? = some (fbv, n)) {lim : List (Nat × Nat × Nat)} (hl : ∀ q ∈ lim, q.1 = 0)
     {a : BitVec 64}
     (h : ∃ q ∈ lim, ∃ b sz, env.regions[q.1]? = some (b, sz) ∧ b.toNat + q.2.1 ≤ a.toNat ∧
@@ -195,7 +195,7 @@ theorem byteOf_word {d : DataMem} {a : BitVec 64} {x : BitVec 64} (h : WordAt d 
 /-! ## The claim's facts at task `t` -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Host] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The chunk's bytes are the destination's. -/
@@ -304,7 +304,7 @@ end
 /-! ## The environments -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A pointer into the frame, region `0`. -/
 theorem ptr0_eval {t : Tpl} {d : MachineData} {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
@@ -404,7 +404,7 @@ theorem Nums.join (N : Nums S Sm m y t) {d5 d1 d2 : DataMem} {c b : Nat} (hcb : 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Host] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The chunk's bytes from its offset `c`, mapped. -/

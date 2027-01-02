@@ -75,19 +75,19 @@ def kr0 (m0 : MachineData) : List (Reg64 × BitVec 64) :=
   [(.rbp, frm 304 m0 + BitVec.ofNat 64 296), (.rbx, reg m0 .rdi)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 304 σ0 [] (wsF (ou m0)) σ0.live m0 pu cs d σ [] kr m
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) :
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) :
     Prop where
   io : IoOk rt S σ0 tb [] m0
   out : OutN σ0 S tb m0 (reg m0 .rdi) 176
   path : CStrAt σ0 S m0 (reg m0 .rdx)
 
 /-- The result's words. -/
-def Res [Kraken.Labels] (d : DataMem) (a : BitVec 64) : Prop :=
+def Res [Host] (d : DataMem) (a : BitVec 64) : Prop :=
   WordAt d a 8 (2 ^ 64 - 1) ∨ WordAt d a 8 1 ∨
     (WordAt d a 8 2 ∧ ∃ v, OsErr d v ∧ WordAt d (a + 8#64) 8 v.toNat)
 
@@ -106,7 +106,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {kr : List (Reg64 × BitVec 64)} {ret a b : BitVec 64} {e : Option (BitVec 64)}
 
 theorem Entry.fn (he : Entry rt S σ0 tb m0) (hS : 304 ≤ S) : Fn rt S 304 σ0 [] (wsF (ou m0)) rsI m0 :=

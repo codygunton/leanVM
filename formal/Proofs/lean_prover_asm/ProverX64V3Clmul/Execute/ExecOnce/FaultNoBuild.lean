@@ -186,6 +186,27 @@ private theorem mem_build (h : BuildPlaced ke k1 k2 k3 k4 k5) {G : Nat × List D
   · exact ⟨by simp [fillBodies], h.fill4⟩
   · exact ⟨by simp [fillBodies], h.fill5⟩
 
+/-- No directive is data. -/
+private def codeOnly (F : List Directive) : Bool := F.all fun
+  | .byteArray _ | .word _ _ => false
+  | _ => true
+
+omit H in
+private theorem build_code : codeOnly ProverX64V3Clmul.Prove.CpuProveExecution.code = true ∧ ∀ F ∈ fillBodies, codeOnly F = true := by decide +kernel
+
+/-- **No entry of the C library is in the build.** -/
+theorem build_noLib (hb : BuildPlaced ke k1 k2 k3 k4 k5) {a : Int64} (h : InFns (buildFns ke k1 k2 k3 k4 k5) a) : ¬ Host.library.entry a := fun he ↦ by
+  obtain ⟨F, hF, j, hj, hz, rfl⟩ := h
+  have key : ∀ {G : List Directive} {k i : Nat}, codeOnly G = true → Placed G k → i < G.length → F.1 + j = k + i → False := fun {G k i} hG hp hi e ↦ by
+    have h1 : Host.prog[k + i]? = some G[i] := List.isInfixAt_iff_getElem?.1 hp.1 i hi
+    have h2 := List.all_eq_true.1 hG _ (List.getElem_mem hi)
+    have h3 := Host.library.off (F.1 + j) _ (e ▸ h1) hz he
+    revert h2 h3
+    cases G[i] <;> simp [IsData]
+  rcases mem_build hb hF with rfl | ⟨h1, h2⟩
+  · exact key (i := 69 + j) build_code.1 hb.exec (by dsimp only at hj; rw [List.length_drop] at hj; omega) (by dsimp only; omega)
+  · exact key (build_code.2 _ h1) h2 hj rfl
+
 /-- **A function beside the build is placed at the host with the code of the build masked.** -/
 theorem placed_beside (hb : BuildPlaced ke k1 k2 k3 k4 k5) {F : List Directive} {i : Nat} (hF : ∀ G ∈ ProverX64V3Clmul.Prove.CpuProveExecution.code :: fillBodies, apart F G = true) (h : Placed F i) : @Placed (closedHost (buildFns ke k1 k2 k3 k4 k5)) F i :=
   h.mask fun j hj hz hc ↦ by
@@ -267,17 +288,19 @@ private theorem envAt_mask (c : Cut) : @Cut.envAt (H.mask N) c = @Cut.envAt H c 
   unfold Cut.envAt
   simp only [mask_addrOf]
 
-/-- No step starts in the code that is data. -/
-private theorem closed_stuck {fs : List (Nat × List Directive)} {st : MachineState} (hn : InFns fs st.pc) : ∀ Q, ¬ step1 (@Host.exe (closedHost fs)) st Q := fun Q hs ↦ by
+/-- No step starts in the code that is data, if the library has none of it. -/
+private theorem closed_stuck {fs : List (Nat × List Directive)} {st : MachineState} (hL : ¬ Host.library.entry st.pc) (hn : InFns fs st.pc) : ∀ Q, ¬ @Host.step (closedHost fs) st Q := fun Q hs ↦ by
+  rcases hs with ⟨h, -⟩ | ⟨-, hs⟩
+  · exact hL h
   obtain ⟨F, hF, j, hj, hz, e⟩ := id hn
   have hlt : F.1 + j < Host.prog.length := Nat.lt_of_not_ge fun hge ↦ by
     rw [Kraken.Layout.size, List.getElem?_eq_none hge] at hz
     exact Nat.lt_irrefl 0 hz
   exact mask_stuck (M := AtBad (InFns fs)) hlt hz (show InFns _ (Host.addrOf (F.1 + j)) from e ▸ hn) (m := st.data) (Q := Q) (by rw [← e]; exact hs)
 
-private theorem stopOrPoolEnd_unmask {ke k1 k2 k3 k4 k5 : Nat} {tb : BitVec 64} {off : Nat} {s s' : MachineState} (h : @StopOrPoolEnd (closedHost (buildFns ke k1 k2 k3 k4 k5)) tb off s s') : NoBuildEnd ke k1 k2 k3 k4 k5 tb off s s' := by
+private theorem stopOrPoolEnd_unmask {ke k1 k2 k3 k4 k5 : Nat} (hb : BuildPlaced ke k1 k2 k3 k4 k5) (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) {tb : BitVec 64} {off : Nat} {s s' : MachineState} (h : @StopOrPoolEnd (closedHost (buildFns ke k1 k2 k3 k4 k5)) tb off s s') : NoBuildEnd ke k1 k2 k3 k4 k5 tb off s s' := by
   rcases h with h | ⟨rt, S, σ, T, m, h1, h2, h3, h4⟩
-  · refine (topologyEnd_unmask (fun _ h ↦ ?_) h).imp_left .inl
+  · refine (topologyEnd_unmask (fun _ ↦ build_noLib hb) hlv (fun _ h ↦ ?_) h).imp_left .inl
     unfold AtStop at h
     rwa [closed_inst] at h
   · rw [closed_inst] at h1 h2 h3 h4
@@ -417,11 +440,23 @@ private theorem restarted_mask {PR : ProverAsm.Model.End.ProgramRepr} {σ' : RtS
   refine @Restarted.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ _ _ (restart_mask a1) a2 ?_ ?_ (base_mask a5) ?_ ?_ ?_ ?_ ?_ a11 ?_ ?_
   all_goals rwa [mask_inst]
 
+private theorem sharedCall_mask {PR : ProverAsm.Model.End.ProgramRepr} {σs σ : RtState} {ms m : MachineData} {H' : BitVec 64 → Prop} {S : Nat} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+    (h : SharedCall PR tb cell off σs ms H' S σ program bl m) : @SharedCall (H.mask N) PR tb cell off σs ms H' S σ program bl m := by
+  obtain ⟨s1, s2, s3, s4, s5, s6⟩ := h
+  refine @SharedCall.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ ⟨?_, s1.2⟩ s2 s3 ?_ ?_ s6
+  · have h1 := s1.1
+    unfold readyVocab readyShared tableShared Shared.and at h1 ⊢
+    dsimp only at h1 ⊢
+    rwa [mask_inst]
+  all_goals rwa [mask_inst]
+
 /-- **What is known at the call of `cpu::prove` is known at each masked host.** -/
 private theorem known_mask {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {st : MachineState} (K : CallKnown b tb off x R M t σ program bl st)
     (hld : @ExecLoaded (H.mask N) (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (callMem tb M t st.data.dmem) p) σ st.data tb off) : @CallKnown (H.mask N) ProverAsm.Model.End.Repr.shimShape b tb off x R M t σ program bl st := by
   obtain ⟨⟨a1, a2, a3, a4⟩, h2, -, h4, σ', m1, m, L, d, Z, z1, z2, z3, z5, z4⟩ := K
   refine ⟨@AtProve.mk ProverAsm.Model.End.Repr.shimShape (H.mask N) _ _ _ _ _ _ _ _ _ _ a1 ?_ ?_ ?_, ?_, ?_, ?_, σ', m1, m, L, d, (by rw [mask_inst]; exact restarted_mask Z), ?_, ?_, z3, ?_, frame_mask z4⟩
+  · rw [mask_inst]; exact a2
+  · rw [mask_inst]; exact sharedCall_mask a3
   all_goals rwa [mask_inst]
 
 end
@@ -439,17 +474,19 @@ section
 variable [Host] {t : Nat → MachineState} {M : Nat → Prop} {P : MachineState → Prop} {s : MachineState}
 
 /-- **An execution comes to what each run comes to, and before that it is at no masked address**, if no run steps from one. -/
-public theorem off_along_trace (ht : Trace t) (h : Eventually (stepOff M) P s) : ∀ {i : Nat}, t i = s → ∃ n, i ≤ n ∧ P (t n) ∧ ∀ j, i ≤ j → j < n → ¬ ExitAt M (t j).pc := by
+public theorem off_along_trace (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h : Eventually (stepOff M) P s) : ∀ {i : Nat}, t i = s → ∃ n, i ≤ n ∧ P (t n) ∧ ∀ j, i ≤ j → j < n → Host.library.entry (t j).pc ∨ ¬ ExitAt M (t j).pc := by
   induction h with
   | done s h => exact fun {i} hi ↦ ⟨i, Nat.le_refl _, hi ▸ h, fun j h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
   | step s mid hs _ ih =>
     intro i hi
     subst hi
-    obtain ⟨-, h⟩ := (ht i).resolve_right fun h ↦ h.1 ⟨_, hs.2⟩
-    obtain ⟨n, h1, h2, h3⟩ := ih _ (h mid hs.2) rfl
+    have hs := hs ((ht.base i).trans hbase)
+    have hx : (Host.library.entry (t i).pc ∨ ¬ ExitAt M (t i).pc) ∧ Host.step (t i) mid := hs.elim (fun h ↦ ⟨.inl h.1, .inl h⟩) fun h ↦ ⟨.inr h.2.1, .inr ⟨h.1, h.2.2⟩⟩
+    obtain ⟨-, h⟩ := (ht i).resolve_right fun h ↦ h.1 ⟨_, hx.2⟩
+    obtain ⟨n, h1, h2, h3⟩ := ih _ (h mid hx.2) rfl
     refine ⟨n, Nat.le_of_succ_le h1, h2, fun j h4 h5 ↦ ?_⟩
     rcases Nat.eq_or_lt_of_le h4 with rfl | h4
-    · exact hs.1
+    · exact hx.1
     · exact h3 j h4 h5
 
 end
@@ -528,11 +565,11 @@ theorem entry_any {ke pc : Nat} {f : Exec.Fault} {r : Nat → MachineState} {E :
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
-    (hmask : PathMaskAt b.m0.dmem) (ht : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hmask : PathMaskAt b.m0.dmem) (ht : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hleaf : ∀ G : Nat → Prop, (∀ k, AtStop (r k) → G k) → (∀ k, E k → G k) → ∀ a m, AtStart b m → r a = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.startLabel⟩ → LeafLater r a G b.rt b.rt.budget) :
     ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
-  refine entry_on_start (Refused := fun k ↦ (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k) W.prove L I ht h0 (fun G hR hA m hat hpre K ↦ ?_) (fun _ ↦ id) (fun _ h ↦ .inl (.inr (.inl (.stop (allocAbort_ok.1 _ h))))) fun s hs hrun ↦ ?_
-  · exact .done _ (start_of_leaf_placed hs0 hsp hrp B hT0 I.image hmask ht (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ hleaf G (fun k h ↦ hR k (.inl (.inr (.inl (.stop h))))) (fun k h ↦ hR k (.inr h)) a m hat hs) hpre K)
+  refine entry_on_start (Refused := fun k ↦ (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k) W.prove L I ht hbase h0 (fun G hR hA m hat hpre K ↦ ?_) (fun _ ↦ id) (fun _ h ↦ .inl (.inr (.inl (.stop (allocAbort_ok.1 _ h))))) fun s hs hrun ↦ ?_
+  · exact .done _ (start_of_leaf_placed hs0 hsp hrp B hT0 I.image hmask ht hbase (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ hleaf G (fun k h ↦ hR k (.inl (.inr (.inl (.stop h))))) (fun k h ↦ hR k (.inr h)) a m hat hs) hpre K)
   · refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_placed W hlk hxo B I hMx hs)).bind fun st ⟨h, hrun'⟩ ↦ ?_
     rcases h with h | ⟨hpc, σ, program, bl, C⟩
     · exact .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, .inl (.inl (hi ▸ h))⟩
@@ -556,6 +593,8 @@ theorem fail_off_call
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `lib`: a library call, while it runs, executes no instruction of the build.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    -- Each library call has an answer.
+    (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails, at its call of `cpu::prove`.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
@@ -571,7 +610,7 @@ theorem fail_off_call
     rw [closed_inst]; exact library_open B lib
   have h := back_any (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) (way_open hb (wayPlaced_of_list hl hm hp hb.exec)) hpath' hxo' B' lib.profile h1 h2 h3 I' hv hρ hx C'
   rw [closed_inst] at h
-  exact eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_right stopOrPoolEnd_unmask) (eventually_unmask h)
+  exact eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_right (stopOrPoolEnd_unmask hb hlv)) (eventually_unmask h)
 
 /-- **One execution of the host with the build closed, from Prove's entry**, comes to its return, to a stop entry or a named end of a setup, or to a place in `E`. `hleaf`: what `hashmap_random_keys` does on it. -/
 private theorem fail_entry_closed {r : Nat → MachineState} {E : Nat → Prop}
@@ -580,10 +619,12 @@ private theorem fail_entry_closed {r : Nat → MachineState} {E : Nat → Prop}
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `lib`: a library call, while it runs, executes no instruction of the build.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    -- Each library call has an answer.
+    (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f)) (hmask : PathMaskAt b.m0.dmem)
-    (ht : @Trace (closedHost (buildFns ke k1 k2 k3 k4 k5)) r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : @Trace (closedHost (buildFns ke k1 k2 k3 k4 k5)) r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hleaf : @RandomPlaced (closedHost (buildFns ke k1 k2 k3 k4 k5)) → ∀ G : Nat → Prop, (∀ k, AtStop (r k) → G k) → (∀ k, E k → G k) → ∀ a m, AtStart b m → r a = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.startLabel⟩ →
       @LeafLater (closedHost (buildFns ke k1 k2 k3 k4 k5)) r a G b.rt b.rt.budget) :
     ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
@@ -599,8 +640,8 @@ private theorem fail_entry_closed {r : Nat → MachineState} {E : Nat → Prop}
   have hMx' : ∀ q, M q → ¬ InRegions (@Image.readOnly (@instLabelsOfHost (closedHost (buildFns ke k1 k2 k3 k4 k5))) execOnly) q := by rw [closed_inst]; exact hMx
   obtain ⟨R1, R2⟩ := randomPlaced_open hb (randomPlaced_of_list hl) (hl (ProverX64V3Clmul.Prove.LeanvmProverPinStart.entryLabel, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) rfl, List.mem_of_getElem? (i := 8) rfl⟩))
   have h := entry_any (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) (r := r) (E := E) (way_open hb (wayPlaced_of_list hl hm hp hb.exec)) R2 (startPlaced_open hb (startPlaced_of_list hl)) R1 L' hlk' hT0' hxo' B' lib.profile h1 h2 h3 I' hMx' hv hρ hx hmask' ht
-    (by rw [mask_addrOf]; exact h0) (by rw [closed_inst]; exact hleaf R1)
-  exact h.imp fun _ ↦ Or.imp_left (.imp_right fun h ↦ stopOrPoolEnd_unmask (by rw [mask_addrOf] at h; exact h))
+    hbase (by rw [mask_addrOf]; exact h0) (by rw [closed_inst]; exact hleaf R1)
+  exact h.imp fun _ ↦ Or.imp_left (.imp_right fun h ↦ stopOrPoolEnd_unmask hb hlv (by rw [mask_addrOf] at h; exact h))
 
 end
 
@@ -621,10 +662,10 @@ theorem build_start (hb : BuildPlaced ke k1 k2 k3 k4 k5) : InFns (buildFns ke k1
     rw [e, h5]
 
 /-- Steps that do not start in the build, on one execution. -/
-private theorem along {P : MachineState → Prop} {s : MachineState} {c : Nat} (hb : BuildPlaced ke k1 k2 k3 k4 k5) (ht : Trace T) (h : Eventually (stepOff (AtBad (InFns (buildFns ke k1 k2 k3 k4 k5)))) P s) (hc : T c = s) :
+private theorem along {P : MachineState → Prop} {s : MachineState} {c : Nat} (hb : BuildPlaced ke k1 k2 k3 k4 k5) (ht : Trace T) (hbase : (T 0).data.fsBase = Host.tp) (h : Eventually (stepOff (AtBad (InFns (buildFns ke k1 k2 k3 k4 k5)))) P s) (hc : T c = s) :
     ∃ n, c ≤ n ∧ P (T n) ∧ ∀ j, c ≤ j → j < n → ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118) := by
-  obtain ⟨n, g1, g2, g3⟩ := off_along_trace ht h hc
-  have key : ∀ j, c ≤ j → j < n → ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc := fun j h4 h5 h ↦ g3 j h4 h5 fun k _ e _ ↦ by
+  obtain ⟨n, g1, g2, g3⟩ := off_along_trace ht hbase h hc
+  have key : ∀ j, c ≤ j → j < n → ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc := fun j h4 h5 h ↦ (g3 j h4 h5).elim (build_noLib hb h) fun g ↦ g fun k _ e _ ↦ by
     show InFns (buildFns ke k1 k2 k3 k4 k5) (Host.addrOf k)
     rwa [e]
   exact ⟨n, g1, g2, fun j h4 h5 ↦ ⟨key j h4 h5, fun e ↦ key j h4 h5 (e ▸ build_start hb)⟩⟩
@@ -638,15 +679,17 @@ theorem fail_no_build_call
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `lib`: a library call, while it runs, executes no instruction of the build.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    -- Each library call has an answer.
+    (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails, at its call of `cpu::prove`.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (C : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `T` is one execution.
-    (ht : Trace T) {c : Nat} (hc : T c = ⟨m, Kraken.label! cpuProveLabel⟩) :
+    (ht : Trace T) (hbase : (T 0).data.fsBase = Host.tp) {c : Nat} (hc : T c = ⟨m, Kraken.label! cpuProveLabel⟩) :
     ∃ n, c ≤ n ∧ (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨m, Kraken.label! cpuProveLabel⟩ (T n)) ∧
       ∀ j, c ≤ j → j < n → ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc ∧ (T j).pc ≠ Host.addrOf (ke + 118) :=
-  along hb ht (fail_off_call hl hm hp hb L hxo B lib h1 h2 h3 I hv hρ hx C) hc
+  along hb ht hbase (fail_off_call hl hm hp hb L hxo B lib hlv h1 h2 h3 I hv hρ hx C) hc
 
 /-- **Requests for random bytes that make no build have the contracts that `p05_call` takes.** -/
 theorem RandomNoBuild.on {rt : Runtime} {e : BitVec 64} {V : Hrk.Seen} (h : RandomNoBuild ke k1 k2 k3 k4 k5 T rt e V) : HrkCallsOn T rt rt.budget e V := by
@@ -657,8 +700,8 @@ theorem RandomNoBuild.on {rt : Runtime} {e : BitVec 64} {V : Hrk.Seen} (h : Rand
   exact ⟨fun σ m hm ↦ eventually_of_off (eventually_unmask (h1 σ m hm)), fun σ m hm ↦ (h2 σ m hm).callThen, fun σ m hm ↦ (h3 σ m hm).callThen, fun σ m hm ↦ (h4 σ m hm).callThen, fun σ m hm ↦ (h5 σ m hm).callThen⟩
 
 /-- **Contracts by which each request returns, at the host where the code of the build is data, give `RandomNoBuild`** for each execution. -/
-theorem randomNoBuild_of_calls {rt : Runtime} {e : BitVec 64} {V : Hrk.Seen} (ht : Trace T) (h : @HrkCalls (closedHost (buildFns ke k1 k2 k3 k4 k5)) rt rt.budget e V) : RandomNoBuild ke k1 k2 k3 k4 k5 T rt e V :=
-  @HrkCallsWith.mk (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ (@HrkCallsWith.errno (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h) (fun σ m hm ↦ (@HrkCallsWith.getrandom (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff ht fun _ h ↦ ⟨h.1, h.2.1⟩) (fun σ m hm ↦ (@HrkCallsWith.syscall (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff ht fun _ h ↦ ⟨h.1, h.2.1⟩) (fun σ m hm ↦ (@HrkCallsWith.read (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff ht fun _ h ↦ ⟨h.1, h.2.1⟩) (fun σ m hm ↦ (@HrkCallsWith.open64 (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff ht fun _ h ↦ ⟨h.1, h.2.1⟩)
+theorem randomNoBuild_of_calls {rt : Runtime} {e : BitVec 64} {V : Hrk.Seen} (hb : BuildPlaced ke k1 k2 k3 k4 k5) (ht : Trace T) (hbase : (T 0).data.fsBase = Host.tp) (h : @HrkCalls (closedHost (buildFns ke k1 k2 k3 k4 k5)) rt rt.budget e V) : RandomNoBuild ke k1 k2 k3 k4 k5 T rt e V :=
+  @HrkCallsWith.mk (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ (@HrkCallsWith.errno (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h) (fun σ m hm i hi ↦ ((@HrkCallsWith.getrandom (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff (fun _ ↦ build_noLib hb) (by rw [← hi]; exact (ht.base i).trans hbase) ht fun _ h ↦ ⟨h.1, h.2.1⟩) i hi) (fun σ m hm i hi ↦ ((@HrkCallsWith.syscall (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff (fun _ ↦ build_noLib hb) (by rw [← hi]; exact (ht.base i).trans hbase) ht fun _ h ↦ ⟨h.1, h.2.1⟩) i hi) (fun σ m hm i hi ↦ ((@HrkCallsWith.read (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff (fun _ ↦ build_noLib hb) (by rw [← hi]; exact (ht.base i).trans hbase) ht fun _ h ↦ ⟨h.1, h.2.1⟩) i hi) (fun σ m hm i hi ↦ ((@HrkCallsWith.open64 (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ h σ m hm).callOff (fun _ ↦ build_noLib hb) (by rw [← hi]; exact (ht.base i).trans hbase) ht fun _ h ↦ ⟨h.1, h.2.1⟩) i hi)
 
 /-- **One execution of Prove on an input on which the executor fails makes no build**: from Prove's entry it comes to Prove's return, to a stop entry (a refusal of random bytes is one) or to a named end of a setup (`NoBuildEnd`), and before that the calling thread is at no
 instruction of the build, so not at 118. Or it is at no such instruction for ever, and in its call of `start` the requests for random bytes are asked again for ever, or one has no return.
@@ -669,11 +712,13 @@ theorem fail_no_build
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `lib`: a library call, while it runs, executes no instruction of the build.
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    -- Each library call has an answer.
+    (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     -- `T` is one execution from Prove's entry.
-    (ht : Trace T) (h0 : T 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : Trace T) (hbase : (T 0).data.fsBase = Host.tp) (h0 : T 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `T` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     {V : Hrk.Seen} {eno : BitVec 64} (hL : RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) :
     (∃ n, (((T n).pc = retOf b.m0 ∧ rspOf (T n).data = rspOf b.m0 + 8#64) ∨ NoBuildEnd ke k1 k2 k3 k4 k5 tb off ⟨b.m0, Host.addrOf b.k⟩ (T n)) ∧
@@ -695,17 +740,17 @@ theorem fail_no_build
     have hn := Nat.find_spec hB
     have hmin : ∀ j < Nat.find hB, ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T j).pc := fun j ↦ Nat.find_min hB
     generalize Nat.find hB = n at hn hmin
-    have ht' := ht.frozen (closed_stuck hn) hmin
-    obtain ⟨k, h⟩ := fail_entry_closed (r := fun j ↦ T (min j n)) (E := @StartEndlessAt (closedHost (buildFns ke k1 k2 k3 k4 k5)) b eno fun j ↦ T (min j n)) hl hm hp hb L hlk hT0 hxo B lib h1 h2 h3 I hMx hv hρ hx hmask ht'
-      (by simpa only [Nat.zero_min] using h0) fun hr G hG hE a m hat hs ↦ @leafLater_back (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ _ hr (calls_cm (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) hL fun _ _ h ↦ h.frozen hn) ht' (fun _ k _ _ _ h ↦ hG k (refused (r := fun j ↦ T (min j n)) h)) fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, by rw [closed_inst]; exact hs, hat, h2⟩
+    have ht' := ht.frozen (closed_stuck (build_noLib hb hn) hn) hmin
+    obtain ⟨k, h⟩ := fail_entry_closed (r := fun j ↦ T (min j n)) (E := @StartEndlessAt (closedHost (buildFns ke k1 k2 k3 k4 k5)) b eno fun j ↦ T (min j n)) hl hm hp hb L hlk hT0 hxo B lib hlv h1 h2 h3 I hMx hv hρ hx hmask ht' (show (T (min 0 n)).data.fsBase = Host.tp by rw [Nat.zero_min]; exact hbase)
+      (by simpa only [Nat.zero_min] using h0) fun hr G hG hE a m hat hs ↦ @leafLater_back (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ _ hr (calls_cm (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) hL fun _ _ h ↦ h.frozen hn) ht' (show (T (min 0 n)).data.fsBase = Host.tp by rw [Nat.zero_min]; exact hbase) (fun _ k _ _ _ h ↦ hG k (refused (r := fun j ↦ T (min j n)) h)) fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, by rw [closed_inst]; exact hs, hat, h2⟩
     rcases h with h | h
     · exact .inl ⟨min k n, h, fun j hj ↦ off (hmin j (Nat.lt_of_lt_of_le hj (Nat.min_le_right _ _)))⟩
     · exact absurd h (endless_frozen hn)
   · -- `T` never comes to the build: it is an execution of the closed host
     have hoff : ∀ n, ¬ InFns (buildFns ke k1 k2 k3 k4 k5) (T n).pc := fun n h ↦ hB ⟨n, h⟩
     have ht' : @Trace (closedHost (buildFns ke k1 k2 k3 k4 k5)) T := ht.shut hoff
-    obtain ⟨k, h⟩ := fail_entry_closed (r := T) (E := fun k ↦ @StartEndlessAt (closedHost (buildFns ke k1 k2 k3 k4 k5)) b eno T k ∨ @StartBlockedAt (closedHost (buildFns ke k1 k2 k3 k4 k5)) b T k) hl hm hp hb L hlk hT0 hxo B lib h1 h2 h3 I hMx hv hρ hx hmask ht'
-      h0 fun hr G hG hE a m hat hs ↦ @leafLater_on (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ _ hr (calls_cm (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) hL fun _ _ h ↦ h.callThen) ht' (fun _ k _ _ _ h ↦ hG k (refused h)) (fun i mh h1 h2 ↦ hE i (.inl ⟨a, m, mh, h1, by rw [closed_inst]; exact hs, hat, h2⟩))
+    obtain ⟨k, h⟩ := fail_entry_closed (r := T) (E := fun k ↦ @StartEndlessAt (closedHost (buildFns ke k1 k2 k3 k4 k5)) b eno T k ∨ @StartBlockedAt (closedHost (buildFns ke k1 k2 k3 k4 k5)) b T k) hl hm hp hb L hlk hT0 hxo B lib hlv h1 h2 h3 I hMx hv hρ hx hmask ht' hbase
+      h0 fun hr G hG hE a m hat hs ↦ @leafLater_on (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ _ hr (calls_cm (H := closedHost (buildFns ke k1 k2 k3 k4 k5)) hL fun _ _ h ↦ h.callThen) ht' hbase (fun _ k _ _ _ h ↦ hG k (refused h)) (fun i mh h1 h2 ↦ hE i (.inl ⟨a, m, mh, h1, by rw [closed_inst]; exact hs, hat, h2⟩))
         fun i k mh h1 h2 ↦ hE k (.inr ⟨a, i, m, mh, h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h, by rw [closed_inst]; exact hs, hat, h2⟩)
     rcases h with h | h
     · exact .inl ⟨k, h, fun j _ ↦ off (hoff j)⟩

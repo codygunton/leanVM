@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {bl new : List (BitVec 64 × Nat)}
+variable [Host] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {bl new : List (BitVec 64 × Nat)}
 
 /-- **More blocks, and data.** -/
 theorem Grown.more (hF : HostFacts G C) (H : Grown G C σ d bl) {h : Nat} (hi : HeapInv σ d h) {ns : List Nat} {es : List Ent} (h0 : ∀ n ∈ ns, 0 < n) (hn : nexts h ns ≤ 0x1fffff00)
@@ -131,7 +131,7 @@ theorem Grown.more (hF : HostFacts G C) (H : Grown G C σ d bl) {h : Nat} (hi : 
       rw [A.unm q (by rw [h2]; rfl)]
       exact H.same q hq ha
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The same for runtimes that also own bytes `U`. -/
 theorem Later.addOwn {es : List Ent} (L : Later σ σ' d d' new es) (U : BitVec 64 → Prop) :
     Later { σ with own := fun q ↦ σ.own q ∨ U q } { σ' with own := fun q ↦ σ'.own q ∨ U q } d d' new es :=

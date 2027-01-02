@@ -227,25 +227,25 @@ def rdB : List (BitVec 64 × Nat) :=
     (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]
 
 theorem gotAddr_B : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
-  decide +kernel
+  heavy_decide
 
-theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0 := by decide +kernel
+theorem gotLabel_B : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = 0 := by heavy_decide
 
-theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by decide +kernel
-theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by decide +kernel
-theorem addr_tls : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide +kernel
-theorem addr_dtp : addrOf inTaskDtpoffLabel = (0x2000 : BitVec 64) := by decide +kernel
-theorem addr_gpc : addrOf globalPanicCountLabel = (0x1000 : BitVec 64) := by decide +kernel
-theorem addr_panic : ProverAsm.Statement.TranscriptTier.panicCountAddr = (0x1000 : BitVec 64) := by decide +kernel
-theorem addr_rc : ProverAsm.Statement.TranscriptTier.rcAddr = (0x82800 : BitVec 64) := by decide +kernel
-theorem addr_gpow : addrOf gPowersConst = (0x82A00 : BitVec 64) := by decide +kernel
-theorem addr_gpt : addrOf gPowTablesLabel = (0x7000 : BitVec 64) := by decide +kernel
+theorem addr_topology : addrOf topologyLabel = (0x2000 : BitVec 64) := by heavy_decide
+theorem addr_pool : addrOf poolLabel = (0x3000 : BitVec 64) := by heavy_decide
+theorem addr_tls : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by heavy_decide
+theorem addr_dtp : addrOf inTaskDtpoffLabel = (0x2000 : BitVec 64) := by heavy_decide
+theorem addr_gpc : addrOf globalPanicCountLabel = (0x1000 : BitVec 64) := by heavy_decide
+theorem addr_panic : ProverAsm.Statement.TranscriptTier.panicCountAddr = (0x1000 : BitVec 64) := by heavy_decide
+theorem addr_rc : ProverAsm.Statement.TranscriptTier.rcAddr = (0x82800 : BitVec 64) := by heavy_decide
+theorem addr_gpow : addrOf gPowersConst = (0x82A00 : BitVec 64) := by heavy_decide
+theorem addr_gpt : addrOf gPowTablesLabel = (0x7000 : BitVec 64) := by heavy_decide
 
 /-- Table `i` at `tabAddr i`, in `[0x80000, 0xE0000)` and before the next, aligned. -/
 theorem tab_ok : ∀ i (h : i < allTables.length),
     (Kraken.label! allTables[i].1).toBitVec = BitVec.ofNat 64 (tabAddr i) ∧ 0x80000 ≤ tabAddr i ∧
       tabAddr i + allTables[i].2.length ≤ 0xE0000 ∧ tabAddr i % tableAlign allTables[i].1 = 0 := by
-  decide +kernel
+  heavy_decide
 
 /-- The vtables' regions in the witness. -/
 def vtB : List (BitVec 64 × Nat) :=
@@ -256,26 +256,26 @@ def vtB : List (BitVec 64 × Nat) :=
 /-- The vtables: the build's jobs' at `0x90000`, the tables' at `0x91000`, the fills' at `0x92000`, `0x40` apart;
 `TABLES`' initializer's at `0x93000`; the `tls_index` at `0x38000`. -/
 theorem vt_B : vtableRegions buildVtables ++ tlsIndexRegions [0x38000] = vtB := by
-  decide +kernel
+  heavy_decide
 
 theorem jobVt_ok : ∀ i < buildJobVtables.length,
     addrOf (buildJobVtables.getD i default).1 = BitVec.ofNat 64 (0x90000 + 0x40 * i) := by
-  decide +kernel
+  heavy_decide
 
 theorem tableVt_ok : ∀ v ∈ tableVtables, tableVtLabels.idxOf v.vtable < 5 ∧
     addrOf v.vtable = BitVec.ofNat 64 (0x91000 + 0x40 * tableVtLabels.idxOf v.vtable) ∧
     Kraken.label! v.nCommitted = 0 ∧ Kraken.label! v.padding = 0 ∧ Kraken.label! v.fill = 0 := by
-  decide +kernel
+  heavy_decide
 
 theorem ro_bound : ∀ r ∈ roB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x1000 ∧ r.2 = 8) ∨
       (r.1.toNat = 0x7000 ∧ r.2 = 56) ∨ (r.1.toNat = 0x38000 ∧ r.2 = 16)) := by
-  decide +kernel
+  heavy_decide
 
 theorem rd_bound : ∀ r ∈ rdB, r.1.toNat + r.2 ≤ 2 ^ 64 ∧
     ((0x80000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0xE0000) ∨ (r.1.toNat = 0x7000 ∧ r.2 = 56) ∨
       (r.1.toNat = 0x38000 ∧ r.2 = 16)) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The memory -/
 
@@ -379,7 +379,7 @@ theorem layOkB : LayOk ((entsB ++ bufEnts).map fun e ↦ (e.1, e.2.1)) := by
       8 * 2 ^ 16)] from rfl]
   decide +kernel
 
-theorem entsB_len : ∀ e ∈ entsB, e.2.2.length = e.2.1 := by decide +kernel
+theorem entsB_len : ∀ e ∈ entsB, e.2.2.length = e.2.1 := by heavy_decide
 
 theorem bufEnts_len : ∀ e ∈ bufEnts, e.2.2.length = e.2.1 := by
   intro e he
@@ -598,7 +598,7 @@ theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x
       (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)],
     r.1.toNat + r.2 ≤ 2 ^ 64 ∧ ∀ i < r.2,
       entsB.any (fun e ↦ decide (e.1.toNat ≤ r.1.toNat + i ∧ r.1.toNat + i < e.1.toNat + e.2.2.length)) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- A region whose every byte is in a region of the memory is data memory. -/
 theorem mapped_in {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64)
@@ -690,7 +690,7 @@ theorem vtablesB : VtablesAt dmB buildJobVtables :=
 
 theorem fillVt_ok : ∀ i < tableFillVtables.length,
     addrOf (tableFillVtables.getD i default).1 = BitVec.ofNat 64 (0x92000 + 0x40 * i) := by
-  decide +kernel
+  heavy_decide
 
 theorem fillVtablesB : VtablesAt dmB tableFillVtables :=
   vtablesAt_ents (by decide) fillVt_ok fun _ he ↦
@@ -774,7 +774,7 @@ theorem nColumns_210 : ProverAsm.Model.Layout.Verifier.nColumnsRs = 210 := by de
 theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
     (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 8 := by
-  decide +kernel
+  heavy_decide
 
 /-- The layout: no block, the placements `pls`, every height and row count `0` but `KECCAK`'s height, its floor `9`.
 -/
@@ -811,7 +811,7 @@ def argsB : BuildArgs where
 
 /-- The fragment's entry state: the program in R12, the steps in RBX. -/
 def sB : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rsp, r12 := UInt64.ofBitVec pg, rbx := UInt64.ofBitVec bk }, dmem := dmB }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rsp, r12 := UInt64.ofBitVec pg, rbx := UInt64.ofBitVec bk }, dmem := dmB }
 
 theorem rsp8 : (rspOf sB - BitVec.ofNat 64 8).toNat = 0xFFFF8 := by decide
 
@@ -1326,7 +1326,7 @@ theorem stack_fits : ProverAsm.Statement.Keccak.linearStack + 1400 + 8 ≤ stack
 def sBL : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspBL, rdi := UInt64.ofBitVec resBL, rsi := 12,
               rdx := UInt64.ofBitVec slotBL },
-    dmem := dmB }
+    dmem := dmB, fsBase := 0 }
 
 /-- **`block_lanes_into`'s preconditions hold**: depth `12`, the slot `None`, no stack. -/
 theorem blockLanesInto_pre : BlockLanesIntoPre rt 0 σB 12 sBL := by

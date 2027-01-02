@@ -45,7 +45,7 @@ theorem inRange_nat {a p : BitVec 64} {k : Nat} (h1 : a.toNat ≤ p.toNat)
 
 section
 
-variable [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {ws : List Write}
+variable [Host] {env : Env} {S : SState} {d : MachineData} {ws : List Write}
 
 /-- **A leaf's exact writes keep the rest**: memory outside their ranges is the cut's. -/
 theorem write_same (hm : Match env S d) (hwf : env.WFRo) (hw : wrOk S ws = true) :

@@ -42,7 +42,7 @@ open ProverAsm.Commit.X64 (InRange.exists not_inRange_of_apart')
 
 /-- **The segment workers' shared reads**: the call's, and the g-power table taken into the
 frame. -/
-def launchReads [Kraken.Labels] (c : Ctx) (r : Fx) (p : BitVec 64) : Prop :=
+def launchReads [Host] (c : Ctx) (r : Fx) (p : BitVec 64) : Prop :=
   c.K.reads p ∨ InRegions (gpowRegions (c.R + 1744#64) r.gh r.t) p
 
 /-- **What the segment workers need at the launch beside `Launch`** and what it keeps (`LaunchKeep`), memory `d`: the taken g-power table's blocks `gh`, the function's and

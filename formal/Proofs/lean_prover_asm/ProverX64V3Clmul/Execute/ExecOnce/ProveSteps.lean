@@ -174,7 +174,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {Block : Type} {N N' : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {V : ExecVocab} {R : EntryImage.OnceRel RunTrace Block} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop}
+variable [Host] {Block : Type} {N N' : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {V : ExecVocab} {R : EntryImage.OnceRel RunTrace Block} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop}
   {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
 
 /-- `execute_once`'s postcondition for more page counts. -/

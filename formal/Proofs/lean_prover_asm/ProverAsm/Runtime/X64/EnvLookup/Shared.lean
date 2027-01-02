@@ -28,12 +28,12 @@ open ProverAsm.Contract.Prove.EntryImage (readyVocab stat_ready)
 @[expose] public section
 
 /-- **The shared state has `ENV_LOCK`, free.** -/
-def LockShared [Kraken.Labels] (Sh : Shared) : Prop := ∀ {σ : RtState} {d : DataMem} {H : BitVec 64 → Prop}, Sh.At σ d H →
+def LockShared [Host] (Sh : Shared) : Prop := ∀ {σ : RtState} {d : DataMem} {H : BitVec 64 → Prop}, Sh.At σ d H →
   WordAt d (addrOf envLockLabel) 4 0 ∧ ∀ q, InRange (addrOf envLockLabel) 12 q → H q
 
 /-- **What the caller of the lookup states** at the runtime `rt`: as `EnvVarPre`, without the lock. The key's bytes and the slots are none of the
 runtime's. -/
-structure EnvVarCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure EnvVarCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   rtp : RtPre rt S σ m
   align : (rspOf m).toNat % 16 = 8
   df : m.df = false
@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
 
 /-- **`execute_with`'s shared state has the lock, free.** -/
 theorem lockShared_vocab {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} :

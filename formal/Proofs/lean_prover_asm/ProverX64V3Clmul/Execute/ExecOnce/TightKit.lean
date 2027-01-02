@@ -100,7 +100,7 @@ theorem objsAt_wide [WalkMem.SitesLaw] {d : DataMem} {ma ra la : BitVec 64} {x :
     exact ⟨q, sl, n1, n2, n3, n4, fun j hj ↦ hs _ (n5 j hj)⟩
 
 /-- **`walk::<Mem>`'s postcondition for more reads.** -/
-theorem _root_.ProverX64V3Clmul.Execute.WalkMem.WalkMemPost.wide [WalkMem.SitesLaw] [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {plan : Plan} {prog : LeanIsaProgram}
+theorem _root_.ProverX64V3Clmul.Execute.WalkMem.WalkMemPost.wide [WalkMem.SitesLaw] [Host] {rt : Runtime} {S : Nat} {σ : RtState} {plan : Plan} {prog : LeanIsaProgram}
     {x : Mem ProverAsm.Model.Hints.GPow × Run × Array LeanVM.Semantics.KeccakState} {es : List ProverAsm.Model.Trace.Emit} {stop : Stop} {bl : List Region} {m m' : MachineData} (hs : ∀ q, R' q → R q)
     (h : WalkMemPost (tightKit R') rt S σ plan prog x es stop bl m m') : WalkMemPost (fixedKit R rowsHeld) rt S σ plan prog x es stop bl m m' := by
   obtain ⟨⟨σ', bl', eb, tn, tb', h1, h2, h3, h4, h5, h6, h7, h8⟩, hh⟩ := h
@@ -112,7 +112,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.WalkMemPost.wide [WalkMem.SitesL
     exact ⟨h8.1, objsAt_wide hs h8.2.1, h8.2.2⟩
 
 /-- **`segments::run`'s postcondition for more reads.** -/
-theorem SegRunPostShared.wide [WalkMem.SitesLaw] [Kraken.Labels] {V : ExecVocab} {rt : Runtime} {S threads : Nat} {σ : RtState} {H : BitVec 64 → Prop} {plan : Plan} {prog : LeanIsaProgram}
+theorem SegRunPostShared.wide [WalkMem.SitesLaw] [Host] {V : ExecVocab} {rt : Runtime} {S threads : Nat} {σ : RtState} {H : BitVec 64 → Prop} {plan : Plan} {prog : LeanIsaProgram}
     {x : Mem ProverAsm.Model.Hints.GPow × Run × Array LeanVM.Semantics.KeccakState} {es : List ProverAsm.Model.Trace.Emit} {bl : List Region} {m m' : MachineData}
     (hs : ∀ q, R' q → R q) (h : SegRunPostShared (tightKit R') V rt S σ H plan prog threads x es bl m m') :
     SegRunPostShared (fixedKit R rowsHeld) V rt S σ H plan prog threads x es bl m m' := by

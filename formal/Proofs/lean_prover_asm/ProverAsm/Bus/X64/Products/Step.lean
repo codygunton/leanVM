@@ -52,7 +52,7 @@ def KeepsBase (σ : List (Nat × Sym)) : Bool := σ.all fun q => keyOk q.1
 /-- A base ghost. -/
 def BaseG (j : Nat) : Prop := j < 26 ∨ 400 ≤ j ∧ j < 414
 
-theorem gOf_base [Kraken.Labels] {σ : List (Nat × Sym)} (h : KeepsBase σ = true) {env : Env} {j : Nat}
+theorem gOf_base [Host] {σ : List (Nat × Sym)} (h : KeepsBase σ = true) {env : Env} {j : Nat}
     (hj : BaseG j) : gOf σ env j = env.vars j := by
   have : σ.lookup j = none := by
     induction σ with
@@ -71,7 +71,7 @@ theorem keyOk_not {j : Nat} (h : keyOk j = true) (hj : BaseG j) : False := by
   omega
 
 /-- The base ghosts after a call: neither `σ`'s nor a result's. -/
-theorem gC_base [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+theorem gC_base [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     (hk : KeepsBase σ = true) (hr : (exOf res resM).all keyOk = true) {env : Env} {d2 : MachineData}
     {j : Nat} (hj : BaseG j) : gC σ res resM env d2 j = env.vars j := by
   simp only [exOf, List.all_append, List.all_map, Bool.and_eq_true, List.all_eq_true, Function.comp] at hr

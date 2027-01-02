@@ -34,7 +34,7 @@ theorem frameCut_rv : FrameCut rv := ⟨rfl, fun q hq => by simpa [rv, mcut] usi
 `8 t` of its words swapped with their mirrors, `8 t + 8` at most `v8 = 8 (L / 16)` (41, its negation
 42); `L` (40), `L / 2` (39); the front's pointers (47, 43 its middle) at word `8 t`, the back's (48,
 and 44 + 8 · 45 its middle) at word `L - 8 - 8 t`, the run's end (46). -/
-def PRv [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PRv [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W R rs ds L t, RunCtx m0 sizes xs eager c g W R rs ds d.dmem ∧
     UsizesAt d.dmem (reg m0 .rdi) (W ++ revK (R.take L) (8 * t) ++ R.drop L) ∧ Adj (Dir sizes true) R L ∧
@@ -116,7 +116,7 @@ theorem revK_succ_getD (T : List Nat) {j p : Nat} (hj : j < T.length / 2) (hp : 
     simp only [e]
 
 /-- A sorted run's encoding, `2 L + 1`, as the code computes it. -/
-theorem sortedS_val [Kraken.Labels] {E : Env} {a : Sym} {L : Nat} (ha : a.eval E = BitVec.ofNat 64 L)
+theorem sortedS_val [Host] {E : Env} {a : Sym} {L : Nat} (ha : a.eval E = BitVec.ofNat 64 L)
     (hL : L < 2 ^ 62) : ((sortedS a).eval E).toNat = 2 * L + 1 := by
   show (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (a.eval E) (BitVec.ofNat 64 2)) (BitVec.ofNat 64 1)).toNat = _
   rw [ha]

@@ -35,7 +35,7 @@ theorem outsBlocks_sub {obl obl' : Nat → List Region} : ∀ {L : Nat},
     rw [outsBlocks_succ, outsBlocks_succ]
     exact (outsBlocks_sub fun i hi ↦ h i (Nat.lt_succ_of_lt hi)).append (h L (Nat.lt_succ_self L))
 
-variable [Kraken.Labels] {c : Ctx} {yp : WalkState GPow} {own own' : List Region} {ob : BitVec 64}
+variable [Host] {c : Ctx} {yp : WalkState GPow} {own own' : List Region} {ob : BitVec 64}
   {obl obl' : Nat → List Region} {L : Nat} {d : DataMem}
 
 /-- **The outputs held with fewer blocks**: each output's list a sublist of the one before (`hs`), the

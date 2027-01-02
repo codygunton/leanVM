@@ -11,31 +11,31 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 public section
 
 theorem second0_0 : step2Ok 0 0 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_1 : step2Ok 0 1 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_2 : step2Ok 0 2 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_3 : step2Ok 0 3 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_4 : step2Ok 0 4 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_5 : step2Ok 0 5 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_6 : step2Ok 0 6 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_7 : step2Ok 0 7 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem second0_8 : step2Ok 0 8 = true := by
-  decide +kernel
+  heavy_decide
 
 
 end

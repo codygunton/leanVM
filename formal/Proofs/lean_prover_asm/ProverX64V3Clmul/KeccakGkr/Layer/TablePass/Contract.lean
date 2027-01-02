@@ -123,7 +123,7 @@ def tableCalls [Host] (k : Nat) : List LibSite := [.c "calloc" (Host.addrOf (k +
 
 /-- **The job at the dispatch's start**: its memory (`PassIn` with the write's `TableInv`), and what refutes the closure's panics. The witness has the blocks of the
 layer's rounds, and `live` and `group` are even: a block gives two rows. -/
-structure TableIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : PassEnv) (T : TableEnv) (slots dst : BitVec 64) (W : TableModel) (P : PassModel) (R : RoundPtrs)
+structure TableIn [Host] (rt : Runtime) (S S' : Nat) (E : PassEnv) (T : TableEnv) (slots dst : BitVec 64) (W : TableModel) (P : PassModel) (R : RoundPtrs)
     (e : DataMem) : Prop where
   mem : PassIn E (tableLay slots dst) (W.pass P) R (TableInv E T W) (TableRd E T W) e
   room : tableFrame + addFrame + S' ≤ S
@@ -145,6 +145,24 @@ public section
 variable [Host] {k kA S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {vt cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+/-- The job does not name the cause of a refused request. -/
+theorem TableIn.because {E : PassEnv} {T : TableEnv} {slots dst : BitVec 64} {W : TableModel} {P : PassModel} {R : RoundPtrs} {e : DataMem}
+    (h : TableIn rt S S' E T slots dst W P R e) (short : Prop) : @TableIn (Host.because short) rt S S' E T slots dst W P R e := by
+  have h1 := h.mem.because short
+  because_of h at short
+
+theorem tableCalls_exits : AllocExits (tableCalls k) := fun s hs st h _ ↦ by
+  obtain rfl := List.mem_singleton.1 hs
+  exact FailStop.alloc h
+
+/-- The claims' walk for each cause of a refused request. -/
+theorem table_each (hruns : TableRuns) (hp : Placed code k) (hpA : Placed RoundAdd.code kA) (hst : ∀ s, ClaimNull (tableCalls k) s → stop s)
+    {E : PassEnv} {T : TableEnv} {slots dst : BitVec 64} {W : TableModel} {P : PassModel} {R : RoundPtrs} {e : DataMem} (h : TableIn rt S S' E T slots dst W P R e) :
+    EachCause (fun h s ↦ @PassRun h rt S tbs cell E (tableLay slots dst) (W.pass P) R vt (Host.addrOf (k + 0)) (TableRd E T W) (fun _ ↦ 2) s e) stop :=
+  ⟨_, (CauseStops.null (calls := fun h ↦ @tableCalls h k) (fun h ↦ @tableCalls_exits h k) fun short hs ↦ .cons (LibSite.vecTo short hs) .nil).mono hst, fun short ↦ by
+    have t := @hruns (Host.because short)
+    exact t hp hpA (fun _ h ↦ h) (h.because short)⟩
+
 /-- **`Layer::table`'s dispatch**, from its claims' walk (`pass_dispatch`): every row of the table is `RowMaps::rows`' (`tableWr`). -/
 theorem table_dispatch (hruns : TableRuns) (hp : Placed code k) (hpA : Placed RoundAdd.code kA) (hst : ∀ s, ClaimNull (tableCalls k) s → stop s)
     {E : PassEnv} {T : TableEnv} {slots dst : BitVec 64} {W : TableModel} {P : PassModel} {R : RoundPtrs}
@@ -156,7 +174,7 @@ theorem table_dispatch (hruns : TableRuns) (hp : Placed code k) (hpA : Placed Ro
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < (W.pass P).T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       PassLeft (tableLay slots dst) (W.pass P) (dispOf rt S (W.pass P).T tbs off (passJob E (W.pass P) vt (Host.addrOf (k + 0))) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o :=
-  pass_dispatch hd hA h.mem (.inr rfl) (hruns hp hpA hst h) hJ hhu hnw
+  pass_dispatch hd hA h.mem (.inr rfl) (table_each hruns hp hpA hst h) hJ hhu hnw
 
 #guard_axioms table_dispatch
 

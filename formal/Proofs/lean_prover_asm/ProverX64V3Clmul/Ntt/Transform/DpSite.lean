@@ -70,7 +70,7 @@ theorem deepVt_mem : (deepInPlaceVtableLabel, (transformVtables.lookup deepInPla
     transformVtables := by
   decide +kernel
 
-theorem deepSite_ok [Kraken.Labels] : deepSite.Ok where
+theorem deepSite_ok [Host] : deepSite.Ok where
   env := by decide
   vt := deepVt_mem
   tasks := fun _ hp => hp.handTasks_le

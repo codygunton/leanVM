@@ -27,7 +27,7 @@ open LeanVM.Parameters (K ofK)
 
 /-- **At `join2`**: the ghosts, the direction flag; the machine stepped to `s1` (its ranges
 the entry's); the word `w` (ghost 27); both checks passed. -/
-def PJ [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) (s1 : SegMem GPow) (w : K)
+def PJ [Host] (c : HCtx) (ptr size nf : Nat) (s1 : SegMem GPow) (w : K)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh c ptr size nf g ∧ d.df = false ∧ SegMem.SameRanges c.s s1 ∧ g 27 = w.lane.toBitVec ∧
     c.fp + ptr < maxCells ∧ nf + size ≤ maxCells ∧
@@ -42,7 +42,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {c : HCtx} {ptr size nf : Nat}
 
 omit [Host] in
 /-- **The pointer's cell** `fp + ptr`, both `u32`s. -/
-theorem cellS_eval [Kraken.Labels] {env : Env} {fp p : Nat}
+theorem cellS_eval [Host] {env : Env} {fp p : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 p)
     (hfp : fp < 2 ^ 32) (hp : p < 2 ^ 32) : cellS.eval env = BitVec.ofNat 64 (fp + p) := by
   have hb : Sym.bytesOf (BitVec.ofNat 64 p) 0 4 = BitVec.ofNat 64 p := by
@@ -57,7 +57,7 @@ theorem cellS_eval [Kraken.Labels] {env : Env} {fp p : Nat}
 
 omit [Host] in
 /-- **`next_free + size`** as the code stores it at `1092(%rsp)`, below `2^32`. -/
-theorem nf'S_eval [Kraken.Labels] {env : Env} {nf size : Nat}
+theorem nf'S_eval [Host] {env : Env} {nf size : Nat}
     (h37 : env.vars 37 = BitVec.ofNat 64 nf) (h36 : ((env.vars 36).setWidth 32).toNat = size)
     (hlt : nf + size < 2 ^ 32) :
     ((Sym.un .trunc .W32 nf'S).eval env).toNat = nf + size := by

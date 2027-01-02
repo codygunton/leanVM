@@ -69,7 +69,7 @@ variable [Host] {X : Px a2Fx} {nb : List Region} {g : Nat → BitVec 64} {st : M
 
 omit [Host] in
 /-- **The bucket's address** (`r9 + 8 r11`) is 40 bytes above its window. -/
-theorem bucket_alias [Kraken.Labels] (S : Scan T mm ctrl (ren g) G j0 v u) (B : Bkt T ctrl (ren g) G v i)
+theorem bucket_alias [Host] (S : Scan T mm ctrl (ren g) G j0 v u) (B : Bkt T ctrl (ren g) G v i)
     (h263 : g 263 = stp (g 257)) {E : Env} (hE : E.vars = g) (hb : E.base 13 = g 264) :
     (Sym.bin .add .W64 (.var 259) (.bin .mul .W64 (.var 263) (.lit 8))).eval E = E.base 13 + BitVec.ofInt 64 40 := by
   have h := B.alias S (E := { E with vars := ren g }) rfl (r := 13) hb
@@ -133,7 +133,7 @@ theorem to_group (hX : X.Ok) {σ : RtState} {d : DataMem} (hS : Since X.c X.tb (
 
 omit [Host] in
 /-- The scan's ghosts at its start. -/
-theorem ta_ghosts [Kraken.Labels] {E : Env} (hs : T.Shape) (hc : E.vars 253 = ctrl)
+theorem ta_ghosts [Host] {E : Env} (hs : T.Shape) (hc : E.vars 253 = ctrl)
     (h255 : E.vars 255 = BitVec.ofNat 64 T.fullList.length) (hgrp : CtrlAt E 13 T (16 * 0)) :
     HeadQ mm ctrl T 0 0 0 (gOf σTa0 E) := by
   have e81 : ren (gOf σTa0 E) 81 = (Worker.notGrpS 13).eval E := rfl
@@ -150,7 +150,7 @@ theorem ta_ghosts [Kraken.Labels] {E : Env} (hs : T.Shape) (hc : E.vars 253 = ct
 
 omit [Host] in
 /-- The `Mem`'s words in the scan's ghosts. -/
-theorem ta_mem [Kraken.Labels] {E : Env} : gOf σTa0 E 260 = (Sym.load 3 736 8).eval E ∧
+theorem ta_mem [Host] {E : Env} : gOf σTa0 E 260 = (Sym.load 3 736 8).eval E ∧
     gOf σTa0 E 261 = (Sym.load 3 8 8).eval E ∧ gOf σTa0 E 262 = (Sym.load 3 16 8).eval E := ⟨rfl, rfl, rfl⟩
 
 /-- **The scan's start** (1372 to 1383). -/

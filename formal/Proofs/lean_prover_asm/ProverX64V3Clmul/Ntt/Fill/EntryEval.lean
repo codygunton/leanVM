@@ -40,7 +40,7 @@ theorem reg_eq (r : Reg64) : reg R.m0 r = BitVec.ofNat 64 (reg R.m0 r).toNat := 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- `a > b` of two values below `2^64`. -/
-theorem aboveC_eval [Kraken.Labels] {env : Env} {a b : Sym} {na nb : Nat} (ha : a.eval env = BitVec.ofNat 64 na)
+theorem aboveC_eval [Host] {env : Env} {a b : Sym} {na nb : Nat} (ha : a.eval env = BitVec.ofNat 64 na)
     (hb : b.eval env = BitVec.ofNat 64 nb) (hna : na < 2 ^ 64) (hnb : nb < 2 ^ 64) :
     (aboveC a b).eval env = decide (nb < na) := by
   simp only [aboveC, SBool.eval]
@@ -72,7 +72,7 @@ theorem load_rw : R.env0.load 1 40 8 = BitVec.ofNat 64 R.st.rowWords :=
 theorem lt_fields : R.st.len < 2 ^ 64 ∧ R.st.nLanes < 2 ^ 64 ∧ R.st.msgRows < 2 ^ 64 :=
   ⟨(stageAt h).2.2.2.2.2.2.1, (stageAt h).2.2.2.2.2.2.2.1, (stageAt h).2.2.2.2.2.2.2.2.2.1⟩
 
-variable [Kraken.Labels]
+variable [Host]
 
 omit h in
 theorem eval_rows : rowsS.eval R.env0 = BitVec.ofNat 64 R.rows := by
@@ -113,7 +113,7 @@ theorem eval_laneC {j : Nat} (hj : j < 8) : (laneC j).eval R.env0 = decide (j < 
   rw [eval_octS hj, eval_padS h, ult_ofNat (by omega) hpad]
   exact decide_eq_decide.mpr (lt_p_iff hj).symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stage is whole rows below `2^60` words: rustc's mask of its length keeps it. -/
 theorem mask_len : BitVec.ofNat 64 1152921504606846912 &&& reg R.m0 .rdx = reg R.m0 .rdx := by
   have hl := len_eq h

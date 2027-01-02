@@ -121,7 +121,7 @@ theorem gOf_nil {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} :
 
 omit [Host] in
 /-- A test of a ghost against `0`. -/
-theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
+theorem eval_eq0 [Host] (env : Env) (j : Nat) :
     (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = (env.vars j == 0#64) := by
   show (low .W64 (env.vars j) == low .W64 (BitVec.ofNat 64 0)) = _
   simp [low]

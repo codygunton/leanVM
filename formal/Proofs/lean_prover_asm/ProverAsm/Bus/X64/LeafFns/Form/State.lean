@@ -38,7 +38,7 @@ def wlF (m : MachineData) : List Blk := [(reg m .rcx, 72)]
 def pa (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (gv r0 : List Blk) : Pm := ⟨rt, S, 80, σ, m, wlF m, gv, r0⟩
 
 /-- **What the precondition says of memory.** -/
-structure Fy [Kraken.Labels] (z : Pm) (inputs : BitVec 64 → Prop) : Prop where
+structure Fy [Host] (z : Pm) (inputs : BitVec 64 → Prop) : Prop where
   ok : z.Ok
   w : ∀ a, InRange (reg z.m0 .rsi) 24 a → RO z a
   c : ∀ a, inputs a → (z.m0.dmem.get? a).isSome → RO z a

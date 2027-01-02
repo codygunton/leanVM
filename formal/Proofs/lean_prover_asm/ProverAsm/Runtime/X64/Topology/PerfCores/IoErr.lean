@@ -19,7 +19,7 @@ open ProverAsm.Runtime.Topo.HashSet (ne64)
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {a : Sym}
+variable [Host] {env : Env} {a : Sym}
 
 /-- The rest by `4`, on 32 bits. -/
 theorem and3 : (Sym.bin .and .W32 (.un .trunc .W32 a) (.lit 3)).eval env =

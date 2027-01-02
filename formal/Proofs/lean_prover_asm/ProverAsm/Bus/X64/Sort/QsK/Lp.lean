@@ -26,7 +26,7 @@ set_option Elab.async false
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_and_self64 (x : Sym) : (Sym.bin .and .W64 x x).eval E = x.eval E := by
   show BinOp.apply .and .W64 (x.eval E) (x.eval E) = _
@@ -162,13 +162,13 @@ theorem σPiv_parts {σ' : List (Nat × Sym)} {piv : Sym → Bool} (h : σPiv σ
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 omit [Host] in
-theorem gC28_other [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} {j : Nat} (hj : j ≠ 28) :
+theorem gC28_other [Host] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} {j : Nat} (hj : j ≠ 28) :
     gC σ' [(.rax, 28)] [] E d j = (sv σ' j).eval E := by
   have h : (28 == j) = false := by simp only [beq_eq_false_iff_ne]; omega
   simp [gC, List.find?, h]
 
 omit [Host] in
-theorem gC28 [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
+theorem gC28 [Host] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
     gC σ' [(.rax, 28)] [] E d 28 = d.regs.get64 .rax := by
   simp [gC, List.find?]
 

@@ -63,7 +63,7 @@ theorem res_err {g : Nat → BitVec 64} {r : Except ExecError (Bool × (WalkStat
   exact h150 h.2.2.1
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The test of the result's first word. -/
 theorem cond_res {E : Env} {g : Nat → BitVec 64} (hv : E.vars 150 = g 150) {b : Bool}
@@ -89,7 +89,7 @@ theorem cond_byte {E : Env} {g : Nat → BitVec 64} (hv : E.vars 151 = g 151) {b
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   constructor <;> intro h <;> simp_all
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `zext` of a byte to 32 bits. -/
 theorem zext8_ofNat {v : Nat} (hv : v < 256) :
     (UnOp.zext .W8).apply .W32 (BitVec.ofNat 64 v) = BitVec.ofNat 64 v := by

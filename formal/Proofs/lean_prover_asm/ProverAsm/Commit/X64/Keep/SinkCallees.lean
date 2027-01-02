@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Commit.X64.Keep.RunSink
 public import ProverAsm.Commit.X64.Keep.SinkGoal
 public import ProverAsm.Commit.X64.Keep.SinkCall
@@ -39,7 +40,7 @@ namespace ProverAsm.Commit.X64.Keep
 open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Keccak
-open ProverAsm.Contract.Commit (SinkStepsRealizedOnceTo dispatchRo)
+open ProverAsm.Contract.Commit (SinkStepsRealizedOnceTo SinkStepsRealizedAt dispatchRo)
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 @[expose] public section
@@ -77,12 +78,19 @@ theorem SinkSite.run (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) (
   obtain ⟨σp, dp, hps, hg⟩ := h.flags
   exact ⟨h.pre, h.stack, hF, h.image, ⟨σp, dp, hps⟩, h.ctx, flags_of_pin hps hg⟩
 
-/-- **The sink's code realizes the published claims' steps on the window `w`, its callees placed.** The calls run at the
+/-- The site's facts do not name the cause of a refused request. -/
+theorem SinkSite.because (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) (short : Prop) : @SinkSite (Host.because short) rt S σ0 T pool wp cell sc msg m0 pin cx a := by
+  because_of h at short
+
+theorem _root_.ProverAsm.Commit.X64.Absorb.AbsorbCode.because (h : Absorb.AbsorbCode) (short : Prop) : @Absorb.AbsorbCode (Host.because short) := by
+  because_of h at short
+
+/-- **The sink's code realizes the published claims' steps on the window `w`, its callees placed.** Under one host. The calls run at the
 same time on the pool's `T` threads. The only stop is that of `calloc`'s call in the closure at `kf`. -/
-theorem sinkRealized_callees (hk : Absorb.AbsorbCode) {kf : Nat}
+theorem sinkRealized_at (hk : Absorb.AbsorbCode) {kf : Nat}
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
-    SinkStepsRealizedOnceTo (ClaimNull (Once.boxCalls kf)) InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
+    SinkStepsRealizedAt (ClaimNull (Once.boxCalls kf)) InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
       (readJ m0 4 pin) (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
       (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
@@ -96,6 +104,22 @@ theorem sinkRealized_callees (hk : Absorb.AbsorbCode) {kf : Nat}
   obtain ⟨_, hpm⟩ := hk.complete
   exact sinkStepsRealizedOnce_read (h.run (Nat.le_trans (Nat.le_add_left _ _) h3)) h.hole
     ⟨hpc, hpa, hpi, hpf, hb, h1⟩ hpm h2 hb (hk.leafHashIn S0) h3 hb (hk.hashManyIn S0) (Nat.le_refl _) fun _ h ↦ h
+
+/-- **The sink's code realizes the published claims' steps on the window `w`, its callees placed.** The calls run at the
+same time on the pool's `T` threads. The only stop is that of `calloc`'s call in the closure at `kf`. -/
+theorem sinkRealized_callees (hk : Absorb.AbsorbCode) {kf : Nat}
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf) (hb : rt.budget ≤ S0)
+    (hSs : Absorb.absorbStack S0 ≤ Ss) (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
+    SinkStepsRealizedOnceTo (ClaimNull (Once.boxCalls kf)) InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
+      (readJ m0 4 pin) (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
+      (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
+      (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
+      (sinkL m0 (ctrWords m0 pin)) (· = lockWord m0) (runLab cx σ0 T sc 4 m0 pin a w) runL0
+      (readPReady cx σ0 T sc 4 m0 msg pin a w)
+      (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc)) :=
+  ⟨_, .null (calls := fun h ↦ @Once.boxCalls h kf) (fun h ↦ @Once.boxCalls_exits h kf) fun _ hs ↦ .cons ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, h.2.1, hs h.2.2⟩⟩ .nil, fun short ↦ by
+    have h' := @sinkRealized_at (Host.because short)
+    exact h' (hk.because short) hpf hb hSs (h.because short)⟩
 
 /-- **`sinkRealized_callees` in the form that `transform`'s call takes** (`WinRealizedOnceTo`). -/
 theorem winRealized_callees (hk : Absorb.AbsorbCode) {kf : Nat}

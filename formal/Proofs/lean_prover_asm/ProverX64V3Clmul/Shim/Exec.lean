@@ -60,7 +60,7 @@ theorem exec_pc_lt {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Na
   omega
 
 /-- A word of the result as `bytes 0 4` of its ghost. -/
-theorem bytes4_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g) (k : Nat) :
+theorem bytes4_var {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g) (k : Nat) :
     (Sym.un (.bytes 0 4) .W64 (.var (70 + k))).eval env = BitVec.ofNat 64 (resF g k % 2 ^ 32) := by
   rw [bytes4_eval]
   show BitVec.ofNat 64 ((env.vars (70 + k)).toNat % 2 ^ 32) = _
@@ -68,7 +68,7 @@ theorem bytes4_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env
   rfl
 
 /-- The condition `w & w = 0` on the result's word `k`. -/
-theorem and0_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g) (k : Nat) :
+theorem and0_var {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g) (k : Nat) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.var (70 + k)) (.var (70 + k))) (.lit 0)).eval env =
       decide (resF g k = 0) := by
   rw [eval_cmp0, eval_and_self]
@@ -78,7 +78,7 @@ theorem and0_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.v
   exact propext ⟨fun h ↦ by simp [resF, h], fun h ↦ BitVec.eq_of_toNat_eq (by simpa [resF] using h)⟩
 
 /-- The result's top bit: its first word's. -/
-theorem msb_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g) :
+theorem msb_var {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g) :
     (SBool.msb .W64 (.bin .and .W64 (.var 70) (.var 70))).eval env = decide (2 ^ 63 ≤ resF g 0) := by
   rw [eval_msb_and]
   show (env.vars 70).msb = _

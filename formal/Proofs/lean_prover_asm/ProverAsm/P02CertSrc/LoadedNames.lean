@@ -47,7 +47,7 @@ def exprLabels : ConstExpr → List Label
 
 /-- By pattern, so that Lean refuses this definition if `AddrExpr` gets a field. -/
 def addrLabels : AddrExpr → List Label
-  | ⟨_, _, d⟩ => exprLabels d
+  | ⟨_, _, d, _⟩ => exprLabels d
 
 def rmLabels {w : Width} : RegOrMem w → List Label
   | .reg _ => []
@@ -68,7 +68,7 @@ def relLabels : RelRegOrMem → List Label
 
 /-- The labels in the operands, for each form. -/
 def operationLabels {w : Width} : Operation w → List Label
-  | .mov d s | .add d s | .adc d s | .sub d s | .sbb d s | .cmp d s | .test d s | .and d s | .or d s | .xor d s
+  | .mov d s | .movbe d s | .add d s | .adc d s | .sub d s | .sbb d s | .cmp d s | .test d s | .and d s | .or d s | .xor d s
   | .bt d s | .bts d s | .btr d s | .btc d s => rmLabels d ++ opdLabels s
   | .movsx d s | .movzx d s => rmLabels d ++ rmLabels s
   | .push s => opdLabels s
@@ -86,7 +86,7 @@ def operationLabels {w : Width} : Operation w → List Label
   | .rorx _ s e => rmLabels s ++ exprLabels e
   | .jcc _ l | .jrcxz l | .loop _ l => [l]
   | .jmp t | .call t => relLabels t
-  | .cbw | .movs _ | .stos _ | .bswap _ | .cld | .std | .ret | .nop | .ud2 | .pause | .fence _ => []
+  | .cbw | .movs _ | .stos _ | .bswap _ | .cld | .std | .ret | .nop | .ud2 | .pause | .endbr64 | .fence _ => []
 
 /-- **The labels in the operands of an instruction.** -/
 def instrLabels : Instr → List Label
@@ -256,8 +256,8 @@ theorem layoutAddr_at {X : List (FlatSec Instr ConstExpr)} {l : Label} {a : Nat}
     · cases h
 
 /-- **An address in the prover's part is the host's**, whatever `lib` is. -/
-theorem own_host (hX : lay.structuralOkExt spec (P ++ lib) = true) :
-    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
+theorem own_host {Lb Rf tp} (hX : lay.structuralOkExt spec (P ++ lib) = true) :
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX Lb Rf tp
     ∀ l a, layoutAddr spec lay P l = some a → (addrOf l).toNat = a := by
   intro l a h
   obtain ⟨⟨s, hs, hj⟩, hlt⟩ := layoutAddr_at h
@@ -333,9 +333,9 @@ theorem nameBinding_of_at {f : File} {l : Label} {a : Nat} (h : bindsAt f l a = 
 
 /-- **Each thread-local label of the layout has the file's own binding.** It is once in the prover's part, not in
 `lib`, and the host has it at the offset of the one symbol of its name. -/
-theorem tls_of_check (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File}
+theorem tls_of_check {Lb Rf tp} (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File}
     (h : tlsOk f (layoutAddr spec lay P) (secLabels (lay.rawSectionsExt spec P)) (secLabels lib) = true) :
-    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX Lb Rf tp
     ∀ l ∈ secLabels (lay.rawSectionsExt spec (P ++ lib)), isTls l = true →
       l ∉ secLabels lib ∧ (secLabels (lay.rawSectionsExt spec P)).count l = 1 ∧
         ∃ a, TlsBinding f l a ∧ (addrOf l).toNat = a := by
@@ -372,9 +372,9 @@ theorem tls_of_check (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File
 - a label in an operand of the prover's code is in the prover's part and not in `lib`, and its address there, with which
   the code is compared, is the host's;
 - a label of `lib` is not in the prover's part, and `.symtab` does not define it. -/
-theorem names_of_check (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File}
+theorem names_of_check {Lb Rf tp} (hX : lay.structuralOkExt spec (P ++ lib) = true) {f : File}
     (h : namesOk f (layoutAddr spec lay P) (lay.rawSectionsExt spec P) lib = true) :
-    letI : Host := mkX64HostExt spec lay (P ++ lib) hX
+    letI : Host := mkX64HostExt spec lay (P ++ lib) hX Lb Rf tp
     (∀ l ∈ secLabels (lay.rawSectionsExt spec P), ∃ a, NameBinding f l a ∧ (addrOf l).toNat = a) ∧
     (∀ c ∈ proveImageAll.locals, ∃ s, f.symtab.filter (fun t ↦ t.name ++ "@DTPOFF" == c.1) = [s] ∧ c.2 ≤ s.size) ∧
     (∀ l ∈ secLabels (lay.rawSectionsExt spec (P ++ lib)), isTls l = true →

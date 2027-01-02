@@ -73,7 +73,7 @@ theorem apart_of_not_inRange {s a : BitVec 64} {n : Nat} (hs : NoWrap s 8) (ha :
 /-- **The runtime's GOT slots, as the loader's**: from `RtPre`, the slots of `syms` (of
 `runtimeSyms`) hold their functions, do not wrap, are pairwise apart, apart from the stack and from
 `areas` (which do not wrap, are not empty and hold no byte of a slot), and are not the runtime's. -/
-theorem RtPre.gotAt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+theorem RtPre.gotAt [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
     (h : RtPre rt S σ m) {syms : List Label} (hs : syms.Sublist runtimeSyms)
     {areas : List (BitVec 64 × Nat)} (ha : ∀ x ∈ areas, NoWrap x.1 x.2 ∧ 0 < x.2 ∧ GotApart x.1 x.2) :
     GotAt m S areas syms ∧ ∀ l ∈ syms, ∀ i < 8, ¬σ.own (gotAddr l + BitVec.ofNat 64 i) := by

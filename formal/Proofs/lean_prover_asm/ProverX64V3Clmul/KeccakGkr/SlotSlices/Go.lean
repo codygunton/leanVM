@@ -27,11 +27,11 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlicesClosure0Closure1
 abbrev SlotNone (x : Ctx) (d : DataMem) : Prop := WordAt d (x.sl + BitVec.ofNat 64 0) 8 (2 ^ 64 - 1)
 
 /-- **The slot at the claim's entry**: not initialized; or a vector at `p` of the bytes `a`, the claim's to write. -/
-def SlotIn [Kraken.Labels] (x : Ctx) : Prop :=
+def SlotIn [Host] (x : Ctx) : Prop :=
   SlotNone x x.m0.dmem ∨ ∃ p a, SlotAt x x.m0.dmem p a ∧ Blk x p []
 
 /-- **What the claim starts from**, given its blocks `bs` at the return: the slot's vector, or zeros in the new block. -/
-def From [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (p : BitVec 64) (a : Nat → UInt8) : Prop :=
+def From [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (p : BitVec 64) (a : Nat → UInt8) : Prop :=
   SlotAt x x.m0.dmem p a ∧ bs = [] ∨ SlotNone x x.m0.dmem ∧ bs = [(p, x.len)] ∧ a = fun _ ↦ 0
 
 /-- The body before the slot is initialized, at directive `i`, with the slot as at the entry. -/
@@ -239,22 +239,22 @@ theorem seg16 (hx : x.Ok) (hp : Placed code k) (hstop : x.stop < 2 ^ 64) {st : M
 abbrev Ctx.newRs (x : Ctx) : List (BitVec 64 × Nat) := [(x.cl, 24), (x.p1, 8), (x.p2, 8), (x.p3, 8)]
 
 /-- **`malloc` failed**: the claim's stop, which names the call. -/
-theorem fail526 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Body x k 526 st) (hrax : reg st.data .rax = 0) : Eventually (x.tr bs) (ClaimNull (sliceCalls k)) st := by
+theorem fail526 (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Body x k 526 st) (hrax : reg st.data .rax = 0) : Eventually (x.tr bs) (ClaimNull (sliceCalls k)) st := by
   have hr := h.frame (bs := bs)
   have ne : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval (x.env st.data [] [] 0) = false → False := fun hc ↦ by
     have e : (x.env st.data [] [] 0).regs .rax = 0#64 := hrax
     simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at hc
     exact hc e
-  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 526)) VecExit) (by simp [sliceCalls]) h.pc hrax
-    (hr.walkR (fun _ _ h ↦ h) hx hp w526F (ret := 0) h.pc h.frMatch ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim,
+  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 526)) VecExit) (by simp [sliceCalls]) h.pc hrax href
+    (hr.walkR (fun _ _ h ↦ .single h) hx hp w526F (ret := 0) h.pc h.frMatch ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨h1, _, h3⟩ ↦ ?_, fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim,
     fun st1 ⟨_, c1, _⟩ ↦ (ne c1.2.1).elim, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   have hr1 : Regs x bs st1.data.dmem [] [] := ⟨fun i hi ↦ h1.kept_ro (hr.wf hx) _ (h.mem.fr i hi), fun _ h ↦ absurd h List.not_mem_nil, List.not_mem_nil,
     fun i r h ↦ by simp at h⟩
-  refine hr1.walkR (fun _ _ h ↦ h) hx hp x605 (ret := (Host.addrOf (k + 609)).toBitVec) h3
+  refine hr1.walkR (fun _ _ h ↦ .single h) hx hp x605 (ret := (Host.addrOf (k + 609)).toBitVec) h3
     (match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨frame_known (h1.regs .rsp (.ptr 0 8) (by decide +kernel)), trivial⟩ trivial trivial trivial) ⟨rfl, trivial⟩
     ⟨fun st2 ⟨h2, _, h4⟩ ↦ .done _ ⟨h4.1, ?_⟩, trivial⟩
   rw [show reg st2.data .rdi = _ from h2.regs .rdi (.lit 8) (by decide +kernel)]
-  exact (by decide : 8#64 ≠ 0#64)
+  exact ⟨(by decide : 8#64 ≠ 0#64), href⟩
 
 /-- **To the count of the slots**, past the check of the vector's size. -/
 theorem seg509 (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : Pre x k 509 st) (hrcx : reg st.data .rcx = x.cl)
@@ -371,8 +371,8 @@ theorem claim_go (hx : x.Ok) (hp : Placed code k) (hst : ∀ s, ClaimNull (slice
     refine ⟨hMid _ _ (hslot' _ own5), ?_⟩
     have B5 : Body x k 526 st5 := ⟨hc5.pc.trans hret4, by rw [hc5.rsp, hrsp4], hc5.df, m5⟩
     rw [AllocGo]
-    rcases hres with ⟨h0, rfl⟩ | ⟨nb, -, rfl⟩
-    · exact Eventually.monoR (fail526 hx hp B5 h0) fun _ h ↦ .inl (hst _ h)
+    rcases hres with ⟨h0, rfl, hr⟩ | ⟨nb, -, rfl⟩
+    · exact Eventually.monoR (fail526 hr hx hp B5 h0) fun _ h ↦ .inl (hst _ h)
     · rw [elen] at nb ⊢
       have hb : Blk x (reg st5.data .rax) [(reg st5.data .rax, x.len)] := ⟨nb.noWrap, fun i hi ↦ by
         have hin := inRange_ofNat (a := reg st5.data .rax) hi (by omega)

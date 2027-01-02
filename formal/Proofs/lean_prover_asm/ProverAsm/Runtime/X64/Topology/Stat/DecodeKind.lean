@@ -48,9 +48,9 @@ sym_walk w5 := run code jumpTargets [] 5 (roCut [8, 1] [(.rsp, .ptr 0 0)] [] [] 
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack word that the function returns through. -/
 theorem stk_ok {m : MachineData} {S : Nat} (h : StackOk m S) : Mapped m.dmem (rspOf m) 8 ∧ NoWrap (rspOf m) 8 := by
   have := h.2.1

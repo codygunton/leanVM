@@ -22,7 +22,7 @@ set_option Elab.async false
 
 /-- **G's facts with the result's buffer**: the block `malloc(624)` handed out, being filled without the buffer,
 is the buffer at ghosts `g'` that name it (ghost 22) and keep `cols`' columns. -/
-theorem GFacts.toBuf [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {n : Nat} {r : GRecs}
+theorem GFacts.toBuf [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {n : Nat} {r : GRecs}
     (hb : r.buf = false) {g g' : Nat → BitVec 64} {d : MachineData}
     (h : GFacts rt σ0 m0 n r [(g 48, 624)] g d) (h22 : g' 22 = g 48)
     (hg : ∀ i < n, g' (31 + i) = g (31 + i)) : GFacts rt σ0 m0 n { r with buf := true } [] g' d := by

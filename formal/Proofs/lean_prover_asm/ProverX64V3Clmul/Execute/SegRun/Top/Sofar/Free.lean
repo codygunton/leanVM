@@ -51,7 +51,7 @@ theorem nodup_live {σ : RtState} {d : DataMem} (h : LiveApart σ d) : σ.live.N
 
 section
 
-variable [Kraken.Labels] {σ σ' : RtState} {d : DataMem} {tb : Option GPowHdr}
+variable [Host] {σ σ' : RtState} {d : DataMem} {tb : Option GPowHdr}
 
 /-- `TABLE`'s blocks, once built: live, data memory, not wrapping. -/
 theorem tableBlocks_live {hb : GPowHdr} (h : DlogTableAt σ d (some hb)) :

@@ -30,7 +30,7 @@ set_option Elab.async false
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
 /-- At a `div`: the runtime at the entry, and for the 32-bit one, `n` and `2w` below `2^32`. -/
-def PD [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
+def PD [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n w : Nat) (c32 : Bool) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ (c32 = true → n < 2 ^ 32 ∧ 2 * w < 2 ^ 32)
 

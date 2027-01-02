@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 @[expose] public section
 
 /-- A block the run allocated: live in `σc`, of `Born` bytes off the scratches' lines. -/
-structure Block [Kraken.Labels] (σ : RtState) (m0 : MachineData) (X : Disp) (σc : RtState)
+structure Block [Host] (σ : RtState) (m0 : MachineData) (X : Disp) (σc : RtState)
     (linesc : Nat → BitVec 64 × Nat) (a : BitVec 64) (n : Nat) : Prop where
   pos : 0 < n
   live : (a, n) ∈ σc.live
@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m m' : MachineData}
 

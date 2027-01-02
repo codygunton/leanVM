@@ -31,7 +31,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 /-- `32 len` (`shlq $5`). -/
-theorem shl5_eval [Kraken.Labels] {E : Env} {x : Sym} {n : Nat}
+theorem shl5_eval [Host] {E : Env} {x : Sym} {n : Nat}
     (h : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (Sym.bin .shl .W64 x (.lit 5)).eval E = BitVec.ofNat 64 (32 * n) := by
   have h5 : shiftCount .W64 (BitVec.ofNat 64 5) = 5 := rfl

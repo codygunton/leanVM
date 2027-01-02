@@ -55,7 +55,7 @@ theorem loose_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : M
 clear and RSP `8` modulo `16`; the runtime's precondition (`looseRt`); the result and the stack arguments data memory; the
 `ProverState` at the eighth stack word and the round constants in place (`PsPre`); all these regions pairwise apart, off
 the stack, none of the runtime's and apart from the GOT slots. -/
-structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
+structure BalanceEntry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -74,7 +74,7 @@ the verifier's (`LayoutBuilt`); the constants in place, off the stack, none of t
 
 Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but `spansWrap` and
 `ownersWrap`, which it gets with the port of the code that reads the spans and the owners. -/
-structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
+structure BalanceInputs [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop extends BalanceEntry rt S σ a m where
   inputsAt : a.InputsAt m m.dmem
   stable : ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d
@@ -95,7 +95,7 @@ dispatch reads apart from the result, the `ProverState`'s regions and the stack 
 scratch on the stack.
 
 Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause. -/
-structure BalancePool [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure BalancePool [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BalanceArgs) (m : MachineData) : Prop where
   ready : PoolReady σ T pool wp cell sc m.dmem
   shared : SharedApart σ S pool wp T cell sc (preRs m a) m []  -- ro = []: the result, the stack arguments and the `ProverState`, all written

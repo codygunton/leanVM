@@ -53,7 +53,7 @@ theorem block_nodup (h : VecHdr) (k : Nat) : (h.block k).Nodup := by
   split <;> simp
 
 /-- **A finished table's blocks are distinct.** -/
-theorem TabOut.nodup [Kraken.Labels] {t : Tbl} {C : CallG} {m : MachineData} {hc : VecHdr} {cp : Nat → BitVec 64} {d : DataMem}
+theorem TabOut.nodup [Host] {t : Tbl} {C : CallG} {m : MachineData} {hc : VecHdr} {cp : Nat → BitVec 64} {d : DataMem}
     (h : TabOut t C m hc cp d) (hs : BufSep t C hc cp) : (outBlk t C hc cp).Nodup := by
   have hcb : 0 < t.cb := by cases t <;> decide
   unfold outBlk

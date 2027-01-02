@@ -40,14 +40,14 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 /-- **The bytes the `MUL` table's resize keeps**: its resize's (`Krd .mul`: the fixed bytes but the `RowSet` words of the `XOR`
 and `MUL` tables) but `IN_TASK`, which the `XOR` table's publication writes. -/
-def mulKr [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
+def mulKr [Host] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
   (C.ghost m.dmem).Krd .mul q ∧ ¬ InRange C.it 1 q
 
 /-- **What the `MUL` table's resize needs at `.LBB507_105`** (the machine `m0`, the runtime `σL`) and `MulStart` does not
 carry, against the entry `m`, the bytes `K` that the resize keeps; and the parts' blocks, live at `σL`, their bytes as at the
 entry (what the `MUL` table's job reads of the parts); and what the tables before have left (`OutAtOff`): the entry's saved registers
 and return address, the bytes that the call does not touch, and those tables finished. -/
-structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
+structure TabGap [Host] (t : Tbl) (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState)
     (K : BitVec 64 → Prop) : Prop where
   hdrOff : ∀ q, C.Hdr t q → ¬ σL.own q ∧ ¬ InLive σL q
   buf : ∀ q, InRegions ((C.hc0 t).block 24) q → m0.dmem.get? q = m.dmem.get? q ∧ ¬ σL.own q
@@ -64,7 +64,7 @@ structure TabGap [Kraken.Labels] (t : Tbl) (S : Nat) (C : CallG) (m m0 : Machine
   saved : OutAtOff t.idx S C m σL m0.dmem
 
 /-- `TabGap` for the `MUL` table. -/
-abbrev MulGap [Kraken.Labels] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) : Prop :=
+abbrev MulGap [Host] (S : Nat) (C : CallG) (m m0 : MachineData) (σL : RtState) (K : BitVec 64 → Prop) : Prop :=
   TabGap .mul S C m m0 σL K
 
 /-- **The workers' lines `l` are none of the blocks of the tables from `t` on**, for `C`'s threads: what the resize of table
@@ -123,7 +123,7 @@ public section
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- The call's stack at the entry is the frame and the stack below it (`low`) and the frame up to the return address. -/
 theorem AppendCallPre.scr_split (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 64} (hq : scratchRet m (S + 224) q) :
@@ -151,14 +151,14 @@ theorem AppendCallPre.scr_split (h : AppendCallPre rt S Sw Sd C m) {q : BitVec 6
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- The entry's lines are none of the `RowSet`'s blocks. -/
 theorem linesOff_entry (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {t : Tbl} : LinesOff C C.lines t :=
   fun i hi _ ↦ ⟨fun _ _ hm ↦ h.linesB hT i hi (List.mem_append_left _ (CallG.mem_sfBlks hm)),
     fun hm ↦ h.linesB hT i hi (List.mem_append_right _ hm)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Lines off the tables from `t` on are not the old buffer of such a table. -/
 theorem LinesOff.buf {l : Nat → BitVec 64 × Nat} {t t' : Tbl} (hl : LinesOff C l t) (ht : t.idx ≤ t'.idx) {i : Nat}
     (hi : i < C.T) (hp : 0 < (l i).2) {b : BitVec 64 × Nat} (hb : b ∈ (C.hc0 t').block 24) : lineBlock (l i) ≠ b :=

@@ -166,7 +166,7 @@ theorem node_zx {j : Nat} (hj : j < 8) : node (29 + j) = zx j := by
     ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fr : Front)
 
 /-- The cuts' facts. -/
 def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

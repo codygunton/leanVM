@@ -43,7 +43,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {O : OnceCell} {F : List (BitVec 64 × Nat)} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData} {md : OnceMode}
+variable [Host] {O : OnceCell} {F : List (BitVec 64 × Nat)} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData} {md : OnceMode}
   {d : DataMem}
 
 /-- In each mode, the blocks that the claim may only read. -/

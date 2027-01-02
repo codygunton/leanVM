@@ -56,7 +56,7 @@ def term0 (ws ss : Array E) (u : Nat) : E := ws.getD (2 * u) 0 * ss.getD (2 * u)
 def term2 (ws ss : Array E) (u : Nat) : E := (ws.getD (2 * u) 0 + ws.getD (2 * u + 1) 0) * (ss.getD (2 * u) 0 + ss.getD (2 * u + 1) 0)
 
 /-- **A round of the share in its tables**: what every cut of the round has before the tables are folded. R15 and RBX are the tables. -/
-structure Tabs [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure Tabs [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (r : Nat) (wb sb : BitVec 64) (ws ss : Array E) (n : Nat) (m : MachineData) : Prop where
   ctx : Ctx c F z Fs Cs pv s sp bytes σ' lines [(wb, 24 * ws.size), (sb, 24 * ss.size)] m
   weights : EsAt m.dmem wb ws.toList
@@ -70,14 +70,14 @@ structure Tabs [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs :
   halfS : FW c m 56 n
 
 /-- **Before the first `add_scalar`** (directive 5835): the two coefficients that are sent, at `272` and `320`. -/
-structure AtSums [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtSums [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (r : Nat) (wb sb : BitVec 64) (ws ss : Array E) (n : Nat) (m : MachineData) : Prop where
   tabs : Tabs c F z Fs Cs pv s sp bytes σ' lines r wb sb ws ss n m
   c0 : BytesAt m.dmem (bf c.m0 272) (sumTo n (term0 ws ss)).toBytes
   c2 : BytesAt m.dmem (bf c.m0 320) (sumTo n (term2 ws ss)).toBytes
 
 /-- The ghosts of a loop over the pairs, at pair `j`: the sums `a` of the first loop and `b` of the second, and the third's words. -/
-def pairG [Kraken.Labels] (wb sb : BitVec 64) (ws ss : Array E) (o n j : Nat) (a b : E) (x y w : BitVec 64) : List (BitVec 64) :=
+def pairG [Host] (wb sb : BitVec 64) (ws ss : Array E) (o n j : Nat) (a b : E) (x y w : BitVec 64) : List (BitVec 64) :=
   [nibAddr, wb + BitVec.ofNat 64 (48 * j), sb + BitVec.ofNat 64 (48 * j), wb, sb, BitVec.ofNat 64 n, BitVec.ofNat 64 (o + 48 * j), BitVec.ofNat 64 (n - j), lwk 0 a, lwk 1 a, lwk 2 a, 0,
     lwk 0 (ws.getD (2 * j) 0), lwk 1 (ws.getD (2 * j) 0), lwk 2 (ws.getD (2 * j) 0), lwk 0 (ws.getD (2 * j + 1) 0), lwk 1 (ws.getD (2 * j + 1) 0), lwk 2 (ws.getD (2 * j + 1) 0),
     lwk 0 (ss.getD (2 * j) 0), lwk 1 (ss.getD (2 * j) 0), lwk 2 (ss.getD (2 * j) 0), lwk 0 (ss.getD (2 * j + 1) 0), lwk 1 (ss.getD (2 * j + 1) 0), lwk 2 (ss.getD (2 * j + 1) 0),
@@ -118,7 +118,7 @@ theorem step_add (o a j : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitV
   omega
 
 /-- A loop's last test: it ends when no pair is left. -/
-theorem left_zero [Kraken.Labels] {env : Env} {x : Sym} {n j : Nat} {b : Bool} (hn : n < 2 ^ 64) (hj : j < n) (hx : x.eval env = BitVec.ofNat 64 (n - j)) (h : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 x (.lit 1)) (.lit 0))).eval env = b) :
+theorem left_zero [Host] {env : Env} {x : Sym} {n j : Nat} {b : Bool} (hn : n < 2 ^ 64) (hj : j < n) (hx : x.eval env = BitVec.ofNat 64 (n - j)) (h : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 x (.lit 1)) (.lit 0))).eval env = b) :
     b = false ↔ j + 1 = n := by
   simp only [SBool.eval, Sym.eval, hx, step_sub hj] at h
   have h1 := BackWalks.eq_zero (x := BitVec.ofNat 64 (n - (j + 1))) rfl
@@ -129,9 +129,9 @@ theorem left_zero [Kraken.Labels] {env : Env} {x : Sym} {n j : Nat} {b : Bool} (
 section
 variable {k : Nat} {st' : MachineState} {lv i : Nat} {Y D : Nat → Sym} {y d a : E} {r : Reg64} {v : RegMm}
 
-theorem gv_eval [Kraken.Labels] {env : Env} {g : Nat} {x : E} (h : ∀ m < 3, env.vars (g + m) = lwk m x) : ∀ m < 3, (gv g m).eval env = lwk m x := h
+theorem gv_eval [Host] {env : Env} {g : Nat} {x : E} (h : ∀ m < 3, env.vars (g + m) = lwk m x) : ∀ m < 3, (gv g m).eval env = lwk m x := h
 
-theorem gx_eval [Kraken.Labels] {env : Env} {g : Nat} {x y : E} (h : ∀ m < 3, env.vars (g + m) = lwk m x) (h' : ∀ m < 3, env.vars (g + 3 + m) = lwk m y) : ∀ m < 3, (gx g m).eval env = lwk m (x + y) := fun m hm ↦ by
+theorem gx_eval [Host] {env : Env} {g : Nat} {x y : E} (h : ∀ m < 3, env.vars (g + m) = lwk m x) (h' : ∀ m < 3, env.vars (g + 3 + m) = lwk m y) : ∀ m < 3, (gx g m).eval env = lwk m (x + y) := fun m hm ↦ by
   show BinOp.apply .xor .W64 (env.vars _) (env.vars _) = _
   rw [h m hm, h' m hm, xor64, lwk_add hm]
 

@@ -139,7 +139,7 @@ theorem qOf_mul (a b : F192) : qOf (mulUnreduced a b) 0 = lo a.c0 b.c0 ^^^ lo (a
   simp only [qOf, List.getD_cons_zero, List.getD_cons_succ, mulUnreduced_eq, lane_xor, (lane_clmul _ _).1, (lane_clmul _ _).2, and_self]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_x (a b : Sym) : (xS a b).eval E = a.eval E ^^^ b.eval E := by simp [xS, Sym.eval, BinOp.apply]
 theorem ev_cl (a b : Sym) : (clS a b).eval E = lo (a.eval E) (b.eval E) := by simp [clS, Sym.eval, BinOp.apply, lo]
@@ -179,7 +179,7 @@ end
 /-! ## The regions that the body reads -/
 
 section
-variable [Kraken.Labels] {x : Cx} (hx : x.Ok)
+variable [Host] {x : Cx} (hx : x.Ok)
 include hx
 
 /-- The numbers of a claim's tasks. -/
@@ -192,7 +192,7 @@ theorem Cx.Ok.nums {i : Nat} (hi : i < x.c.stop) : (i + 1) * x.M.chunk ≤ x.M.e
   have h6 : x.c.stop < 2 ^ 64 := by rw [← hx.rdx]; exact BitVec.isLt _
   exact ⟨by omega, by omega, by omega, by omega, LibcWitness.WordAt.lt64 hx.inv.chunk, h6⟩
 
-omit hx [Kraken.Labels] in
+omit hx [Host] in
 /-- `n` words are data memory. -/
 theorem map_words {d : DataMem} {a : BitVec 64} {n : Nat} {f : Nat → BitVec 64} (h : WordsAt d a n f) : Mapped d a (8 * n) := fun i hi ↦ by
   have := (h (i / 8) (by omega)).1 (i % 8) (Nat.mod_lt _ (by decide))
@@ -210,7 +210,7 @@ theorem Cx.Ok.foldR : Rg x (x.E.fold, 32) :=
 theorem Cx.Ok.aiR : Rg x (x.E.ai, 24) :=
   rg (by decide) hx.inv.noWrap.2.2.2.2.2.2.1 hx.inv.ai.2.2 fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))
 
-omit hx [Kraken.Labels] in
+omit hx [Host] in
 /-- An entry of a table is a region of the table. -/
 theorem entry_sub {a : BitVec 64} {n o m : Nat} (h : NoWrap a n) (ho : o + m ≤ n) (h0 : 0 < m) :
     NoWrap (a + BitVec.ofNat 64 o) m ∧ ∀ q, InRange (a + BitVec.ofNat 64 o) m q → InRange a n q := by
@@ -245,7 +245,7 @@ theorem hv (j : Nat) (hj : j < 4) : 64 * j < AvxWidth.W512.bits := by
   omega
 
 /-- The steps of a walk are the claim's. -/
-theorem tr_acc : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → x.tr s P := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+theorem tr_acc : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → Eventually x.tr P s := fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
 
 /-- **From a task's head**: its first step, or its end if it has no step. -/
 theorem task_go (hx : x.Ok) (hp : Placed code k) (h : AtTask x k i st) :

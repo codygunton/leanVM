@@ -34,12 +34,12 @@ open LeanVM.Parameters (E)
 
 /-- **An iteration's piece's facts**: the kit's (`LPre`: the handler's frame at the head, the
 loop's own ghosts, the cell below `2^28`), the bit's word's zero lanes. -/
-structure BPre [Kraken.Labels] (X : PCtx) : Prop extends LPre X fr alOs where
+structure BPre [Host] (X : PCtx) : Prop extends LPre X fr alOs where
   v1 : X.v.c1.lane.toNat = 0
   v2 : X.v.c2.lane.toNat = 0
 
 /-- At `lane`: the head's facts, the bit's lane `j / 64` (ghost 49). -/
-def PLn [Kraken.Labels] (X : PCtx) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+def PLn [Host] (X : PCtx) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PH X g m ∧ g 49 = BitVec.ofNat 64 (j / 64)
 
 end

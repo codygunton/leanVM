@@ -126,7 +126,7 @@ omit [Host] in
 /-- **No region outside the new buffer has a byte of the old buffer**: not the frame, the table's header or `malloc`'s GOT slot.
 With `xrsz_regions`, the resize's code reads no byte of the old buffer after the reserve, but where the new buffer is made of
 the same bytes. (The runtime's own code may: the old buffer is then its memory.) -/
-theorem RInit.old_unread [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
+theorem RInit.old_unread [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hi : RInit rt S m0 K X X.d0) (hF : FrameFit S X.F) {q : BitVec 64}
     (hq : InRange (X.F - 8#64) 176 q ∨ hdr X.hb q ∨ InRange (gotAddr "malloc") 8 q) : ¬ InRegions (X.hc0.block 24) q :=
   fun hb ↦ by

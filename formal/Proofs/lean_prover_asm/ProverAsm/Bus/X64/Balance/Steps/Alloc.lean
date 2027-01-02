@@ -26,7 +26,7 @@ open ProverAsm.Commit.X64 (unm_of_kept)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
     {L : List (BitVec 64 × Nat)}
 
 /-- **The state's facts across an allocation**, entered at the frame's base with `Sr` bytes of stack, that hands
@@ -34,14 +34,14 @@ out the block of `n` bytes at `p` or fails (`p = 0`); the old blocks' bytes kept
 theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hs : StateB rt σ0 m0 a σ L d1) {σ1 : RtState}
     (hpost : RtPost rt Sr σ σ1 (fun _ ↦ False) d1 d2) {p : BitVec 64} {n : Nat} (hn : 0 < n)
-    (hal : (p = 0 ∧ σ1.live = σ.live) ∨
+    (hal : (p = 0 ∧ σ1.live = σ.live ∧ Host.refuses) ∨
       (p ≠ 0 ∧ Handed Sr σ σ1 (fun _ ↦ False) d1 d2 p n ∧ σ1.live = (p, n) :: σ.live)) :
     StateB rt σ0 m0 a σ1 (got p n ++ L) d2 ∧ ∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q := by
   obtain ⟨hrt, hk0, hB, hin⟩ := hs
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   have hkl : KeepsLive σ σ1 := fun b hb => by
-    rcases hal with ⟨-, he⟩ | ⟨-, -, he⟩ <;> rw [he]
+    rcases hal with ⟨-, he, -⟩ | ⟨-, -, he⟩ <;> rw [he]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hown1 : ∀ q, σ1.own q → σ.own q ∨ d1.dmem.get? q = none := fun q hq => by
@@ -98,7 +98,7 @@ theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d
 end
 
 /-- A call's ghost below 31, when its `σ` keeps them and its results' are from 31 on. -/
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+theorem gC_low [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     (hσ : keepsLow σ = true) (hex : (exOf res resM).all (fun j => decide (31 ≤ j)) = true) (env : Env)
     (d : MachineData) {j : Nat} (hj : j < 31) : gC σ res resM env d j = env.vars j := by
   have hres : res.find? (fun q => q.2 == j) = none := List.find?_eq_none.mpr fun q hq he => by
@@ -147,7 +147,7 @@ theorem alloc_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
-    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al Host.refuses) ∧ d2.df = false)
     (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A (entryB ++ XA) g L →
       Q σ L g st.data → StateB rt σ0 m0 a σ1 (got (reg st2.data .rax) n ++ L) st2.data →
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →
@@ -230,7 +230,7 @@ theorem alloc_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A 
     (hspec : ∀ σ, Spec (Kraken.Labels.label! l) (Pc σ) (Qc σ))
     (hPc : ∀ σ, RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
-    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+    (hQ : ∀ σ d2, Qc σ st1.data d2 → (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al Host.refuses) ∧ d2.df = false)
     (hB : ∀ (st2 : MachineState) σ σ1 L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L →
       Q σ L g st.data → StateB rt σ0 m0 a σ1 (got (reg st2.data .rax) n ++ L) st2.data →
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →

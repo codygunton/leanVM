@@ -150,7 +150,7 @@ theorem callocTo (h : CallocAt Stp k rt S) {n : Nat} (hn : 8 ≤ n) :
       ⟨frame_split hpost (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) fun q hq ↦ (inRegions_nil hq).elim, hpost.1.1, hdf,
           hhole, ⟨σ.live, .rfl, h1⟩,
         fun b hb a ha ↦ (h2 b hb a ha).imp_right .inl⟩
-    rcases hres with ⟨h0, hl⟩ | ⟨h0, hh, -, hl⟩
+    rcases hres with ⟨h0, hl, -⟩ | ⟨h0, hh, -, hl⟩
     · rw [h0, mal, ite_eq_left rfl]
       exact hE [] (by rw [hl]; exact .rfl) fun _ h ↦ nomatch h
     · rw [mal_ne h0]

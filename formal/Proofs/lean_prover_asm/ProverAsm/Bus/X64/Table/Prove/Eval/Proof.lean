@@ -65,7 +65,7 @@ def doneOk (S : SState) : Bool := QuietAt S 8 [(1888, 1904)] && decide (S.reg .r
 
 theorem done_ok : doneOk wDone.S0 = true := by decide +kernel
 
-theorem eval_rC [Kraken.Labels] (env : Env) (h : env.vars 40 = gSpillOf (env.vars 42 >>> 60)) : rC.eval env = ProverAsm.Field.reduceHalves (env.vars 41) (env.vars 42) ^^^ env.vars 39 := by
+theorem eval_rC [Host] (env : Env) (h : env.vars 40 = gSpillOf (env.vars 42 >>> 60)) : rC.eval env = ProverAsm.Field.reduceHalves (env.vars 41) (env.vars 42) ^^^ env.vars 39 := by
   rw [← reduce_asm, ← h]
   simp only [rC, eval_xr, eval_zS, Sym.eval, BodyKit.mul64, mul8_eq]
   ac_rfl

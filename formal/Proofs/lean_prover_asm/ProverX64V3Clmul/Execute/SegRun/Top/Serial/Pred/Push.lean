@@ -87,7 +87,7 @@ theorem b8_shl8 (x : BitVec 64) : b8 (BinOp.apply .shl .W64 x (BitVec.ofNat 64 8
 theorem b8_trunc8 (x : BitVec 64) : b8 (UnOp.apply .trunc .W8 x) = b8 x := b8_ext _
 
 /-- The state byte is `Written`. -/
-theorem stT_eval [Kraken.Labels] {E : Env} (h : b8 (E.vars 186) = 2) : (stT.eval E).toNat % 256 = 2 := by
+theorem stT_eval [Host] {E : Env} (h : b8 (E.vars 186) = 2) : (stT.eval E).toNat % 256 = 2 := by
   rw [mod256_b8]
   have e : b8 ((Sym.un (.bytes 0 1) .W64 (.var 186)).eval E) = 2 := by
     rw [← h]
@@ -105,7 +105,7 @@ theorem trunc32_mod {n : Nat} : (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)).toN
   omega
 
 /-- The entry's place: `48 len` past the block. -/
-theorem argE_eval [Kraken.Labels] {E : Env} {n : Nat} (h : E.vars 152 = BitVec.ofNat 64 n) :
+theorem argE_eval [Host] {E : Env} {n : Nat} (h : E.vars 152 = BitVec.ofNat 64 n) :
     argE.eval E = E.vars 151 + BitVec.ofNat 64 (48 * n) := by
   have key : ∀ x : BitVec 64, BinOp.apply .shl .W64 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x (BitVec.ofNat 64 2)))
       (BitVec.ofNat 64 4) = x * BitVec.ofNat 64 48 := fun x ↦ by
@@ -122,7 +122,7 @@ theorem argE_eval [Kraken.Labels] {E : Env} {n : Nat} (h : E.vars 152 = BitVec.o
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
   rw [← Nat.mul_mod, Nat.mul_comm]
 
-theorem inLim_append [Kraken.Labels] {E : Env} {l l' : List (Nat × Nat × Nat)} {p : BitVec 64} (h : InLim E (l ++ l') p) :
+theorem inLim_append [Host] {E : Env} {l l' : List (Nat × Nat × Nat)} {p : BitVec 64} (h : InLim E (l ++ l') p) :
     InLim E l p ∨ InLim E l' p := by
   obtain ⟨q, hq, h⟩ := h
   exact (List.mem_append.mp hq).imp (fun hq ↦ ⟨q, hq, h⟩) fun hq ↦ ⟨q, hq, h⟩

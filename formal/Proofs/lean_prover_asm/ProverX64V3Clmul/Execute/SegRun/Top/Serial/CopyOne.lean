@@ -131,7 +131,7 @@ theorem C1_ok : C1.Ok C1Fx where
   hcs := .inl rfl
   wm := wC1m
   lm :=
-    List.forall_mem_cons.2 ⟨.stop (by decide +kernel),
+    List.forall_mem_cons.2 ⟨.stop (by decide +kernel) (.head _),
     List.forall_mem_cons.2 ⟨.v (.tail _ (.tail _ (.tail _ (.head _)))) (.head _)
       (.of C1.σmv (by decide +kernel) fun _ ↦ ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, rfl⟩),
     List.forall_mem_cons.2 ⟨.qe (.tail _ (.tail _ (.tail _ (.head _)))) (.inl (.tail _ (.tail _ (.head _))))

@@ -44,7 +44,7 @@ def xOf (B : Blk) (j : Nat) : Nat → Nat
 def valG (s : Nat) : Nat := 31 + s
 
 section
-variable [Kraken.Labels] (B : Blk)
+variable [Host] (B : Blk)
 
 /-- **The row** at `a`, row `j` of the block: its 16 bytes are bytes the claims read, not wrapping. -/
 def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
@@ -128,7 +128,7 @@ theorem valG_mem {s : Nat} (h1 : 1 ≤ s) (h4 : s ≤ 4) : valG s ∈ tfKeep := 
   rcases (by omega : s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4) with rfl | rfl | rfl | rfl <;> decide
 
 /-- **`SET`'s sites.** -/
-def sites [Kraken.Labels] : Sites where
+def sites [Host] : Sites where
   TF := TF
   x := xOf
   last := 5

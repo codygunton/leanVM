@@ -184,7 +184,7 @@ theorem to_filled (hp : Placed code k) (hE : AtEntry c) (hpc : st.pc = Host.addr
     exact hD.1.2.2.2.2
   have hJgot : ∀ q, LeavesJ (jobOf c B V G ts s) q → GotApart q 1 := fun q hq ↦ (use_byte (Sr := 0) H hk0 (by omega) (by omega) (by decide) U hq).2.2.1.2.1
   have claims : ∀ T, ∃ N : Claim → Nat, ClaimRunAlloc c.rt Sd T c.sc.tbs False (workOf c B V G ts s).job c.cell (workOf c B V G ts s).Inv (workOf c B V G ts s).J (loopEff (workOf c B V G ts s).task) (workOf c B V G ts s).W
-      (fun _ ↦ (workOf c B V G ts s).R) N (ClaimNull (leafCalls kf)) := fun T ↦ hrun T c.sc.tbs (jobOf c B V G ts s) _ jobOf_filled (jobOf_room hE hA1) hgot hJgot
+      (fun _ ↦ (workOf c B V G ts s).R) N (ClaimNull (leafCalls kf)) := fun T ↦ hrun Host.refuses T c.sc.tbs (jobOf c B V G ts s) _ jobOf_filled (jobOf_room hE hA1) hgot hJgot
   have fin : ∀ {Sr : Nat} {e : MachineData} {σ2 : RtState} {l2 : Nat → BitVec 64 × Nat} {st' : MachineState}, Sr + 2456 ≤ c.S → Ended k c Sr σ1 lines (workOf c B V G ts s) st1.data e σ2 l2 st' →
       Eventually (step1 Host.exe) (fun st' ↦ ClaimNull (leafCalls kf) st' ∨ st'.pc = Host.addrOf (k + 2588) ∧ ∃ σ2 l2, AtFilled c F B V G ts s sp σ2 l2 st'.data) st' := fun h D ↦
     (clear_step hp hE (by omega) h b D U (.refl _)).mono fun _ ⟨hp2, R⟩ ↦ .inr ⟨hp2, _, _, filled_of_ran hE (by omega) h hA1 R⟩
@@ -192,7 +192,9 @@ theorem to_filled (hp : Placed code k) (hE : AtEntry c) (hpc : st.pc = Host.addr
   rcases hpc2 with hpc2 | ⟨hpc2, hT⟩
   · obtain ⟨N, hN⟩ := claims 1
     exact (lone_step (Sr := Sd + 776) hp hE (by omega) (by omega) (Nat.le_refl _) b hpc2 (opened_more O (by omega)) hOk U rfl hA1.r12 rfl hN (by rw [hE.call.tbs]; exact L) (.refl st2)).bind fun st3 h3 ↦ h3.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, _, _, D⟩ ↦ fin (by omega) D
-  · obtain ⟨N, hN⟩ := claims c.T
+  · have hN : EachCause (fun h s' ↦ ∃ N, @ClaimRunAlloc h c.rt Sd c.T c.sc.tbs False (workOf c B V G ts s).job c.cell (workOf c B V G ts s).Inv (workOf c B V G ts s).J (loopEff (workOf c B V G ts s).task)
+        (workOf c B V G ts s).W (fun _ ↦ (workOf c B V G ts s).R) N s') (ClaimNull (leafCalls kf)) :=
+      ⟨_, sites_cause, fun short ↦ hrun short c.T c.sc.tbs (jobOf c B V G ts s) _ jobOf_filled (jobOf_room hE hA1) hgot hJgot⟩
     have O' : Begun (Sd + 136) 2456 c.tb c.m0 st1.data st2.data := (opened_more O (by omega)).begun
     have hhu : HoleUnmapped st1.data.dmem := fun q hq ↦ b.hole q hq (hE.call.hole q hq)
     refine (site_done site_ok hp H hk0 (taskOff_entry hE) (by omega) O' (by decide) (by decide) rfl hT (roAt_entry hE) vt_region hOk U (by decide) (by decide) hhu rfl rfl

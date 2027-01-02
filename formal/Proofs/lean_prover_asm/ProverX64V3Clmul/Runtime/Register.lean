@@ -48,7 +48,7 @@ def entryS : SState :=
 /-- The function's precondition, for the runtime `rt` with a stack budget `S` for
 `__cxa_thread_atexit_impl` and its state `σ`: the runtime's precondition with 56 more bytes of stack, the
 calling rule, and the GOT slot of `__cxa_thread_atexit_impl` holding a nonzero address. -/
-def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def RegisterPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt (S + 56) σ m ∧ CallRule m ∧ GotAt m (S + 56) [] ["__cxa_thread_atexit_impl"] ∧
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
@@ -104,7 +104,7 @@ theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 
 /-- **The runtime's precondition after a frame's writes**: RSP unchanged, the mapped bytes kept, and
 memory changed only in the `j` bytes below RSP, which the stack budget gave up. -/
-theorem RtPre.of_frame [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
+theorem RtPre.of_frame [Host] {rt : Runtime} {S j : Nat} {σ : RtState} {m m' : MachineData}
     (h : RtPre rt (S + j) σ m) (hr : rspOf m' = rspOf m) (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem (InRange (rspOf m - BitVec.ofNat 64 j) j)) :
     RtPre rt S σ m' := by

@@ -36,7 +36,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym}
+variable [Host] {env : Env} {a b : Sym}
 
 theorem eq64 : (SBool.cmp .eq .W64 a b).eval env = decide (a.eval env = b.eval env) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]
@@ -94,7 +94,7 @@ theorem ofNat_neg_one {N : Nat} (hN : N + 1 = 2 ^ 64) : BitVec.ofNat 64 N = -1#6
   rw [BitVec.toNat_ofNat, BitVec.toNat_neg, BitVec.toNat_ofNat]
   omega
 
-theorem neg1 [Kraken.Labels] {env : Env} : (Sym.lit 18446744073709551615).eval env = -1#64 :=
+theorem neg1 [Host] {env : Env} : (Sym.lit 18446744073709551615).eval env = -1#64 :=
   ofNat_neg_one (by decide)
 
 /-- A register's low half, sign-extended, kept and cut again. -/

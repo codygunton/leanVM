@@ -215,7 +215,7 @@ bytes of the returned `String`, data memory
 that does not wrap around, none of the runtime's, apart from its GOT slots and from the call's stack; every byte the
 call reads for its caller, and the constants', data memory that does not wrap around, none of the
 runtime's, off the call's stack and its return address and not the result's. -/
-def FormatInnerPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece)
+def FormatInnerPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece)
     (args : List FmtArg) (ts : List (List UInt8)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ (reg m .rdx).toNat % 2 = 0 ∧
     (∀ p ∈ ps, p.ok = true) ∧ (fmtTemplate ps).length < 2 ^ 62 ∧ fmtArgCount ps = args.length ∧
@@ -252,7 +252,7 @@ def FormatInnerSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## A larger stack budget -/
 
-theorem FormatInnerPre.down [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {ps : List FmtPiece}
+theorem FormatInnerPre.down [Host] {rt : Runtime} {S S' : Nat} {σ : RtState} {ps : List FmtPiece}
     {args : List FmtArg} {ts : List (List UInt8)} {m : MachineData}
     (hle : S ≤ S') (h : FormatInnerPre rt S' σ ps args ts m) : FormatInnerPre rt S σ ps args ts m := by
   obtain ⟨hrt, hdf, hev, hok, hlt, hn, ht, ha, hc, ⟨o1, o2, o3, o4, o5⟩, hr⟩ := h

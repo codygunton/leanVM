@@ -47,7 +47,7 @@ theorem lfRegions_tail (m : MachineData) :
     (lfRegions m).tail = proveLayoutOfLoc.reads m ++ [(proveLayoutOfLoc.result m, 16)] := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState}
   {m : MachineData}
 
 /-- **A region of `LayoutOfFragPre` apart from the frame** with its return slot: apart from the frame's bytes

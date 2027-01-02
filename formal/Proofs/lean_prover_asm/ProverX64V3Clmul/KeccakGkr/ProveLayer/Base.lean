@@ -30,7 +30,7 @@ public section
 @[expose] def OffR (dr : List (Nat × Nat)) (j : Nat) : Prop := ∀ ab ∈ dr, ¬ (ab.1 ≤ j ∧ j < ab.2)
 
 /-- **The state between cuts** (see the module's docstring). -/
-structure LSt [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (dr : List (Nat × Nat))
+structure LSt [Host] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (dr : List (Nat × Nat))
     (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop where
   fr : FrameOk skipK c
   off : ∀ q, X q → ¬ skipK.Stk c q
@@ -44,7 +44,7 @@ structure LSt [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (
     m.dmem.get? (c.base + BitVec.ofNat 64 j) = m0.dmem.get? (c.base + BitVec.ofNat 64 j)
   hole : HoleKept m0 m
 
-variable [Kraken.Labels] {c : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)}
+variable [Host] {c : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)}
   {m0 m m' : MachineData} {σ σ' : RtState}
 
 theorem gotApart_ne {q : BitVec 64} (h : GotApart q 1) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
@@ -188,7 +188,7 @@ theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
   · have := (h.fr.out_stack h').2
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A callee's stack and return address** from region `0`'s `8`: the frame's lowest `16` bytes or
 the callees' stack below the frame. -/
 theorem scratchRet_low {K : DispSite} (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {Si : Nat}
@@ -260,7 +260,7 @@ return address `ret`. -/
 @[expose] def Reg1 (c : DispCtx) (m : MachineData) (e : BitVec 64 × Nat) : Prop :=
   0 < e.2 ∧ Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ ∀ q, InRange e.1 e.2 q → ¬ InRange c.base 74480 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges without a common byte are apart. -/
 theorem apart_of_off {a b : BitVec 64} {n l : Nat} (ha : NoWrap a n) (hb : NoWrap b l) (hn : 0 < n)
     (hl : 0 < l) (h : ∀ q, InRange a n q → ¬ InRange b l q) : Apart b l a n := by
@@ -340,9 +340,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : DispCtx} {m : MachineData}
+variable [Host] {c : DispCtx} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regionsOk_append : ∀ {ss ss' : List Nat} {es es' : List (BitVec 64 × Nat)}, RegionsOk ss es →
     ss.length = es.length → RegionsOk ss' es' → RegionsOk (ss ++ ss') (es ++ es')
   | [], _, [], _, _, _, h => h

@@ -39,23 +39,25 @@ def buildTs : List (Label × List UInt8) :=
 
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The build's vtables and the `tls_index` of `IN_TASK`. -/
 def buildVt : List (BitVec 64 × Nat) := vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
+omit [Host] in
 /-- The build's tables and `g_powers`' constant, which may share bytes with each other. -/
-def buildRot : List (BitVec 64 × Nat) := tableRegions buildTs ++ [(addrOf gPowersConst, 16)]
+def buildRot [Kraken.Labels] : List (BitVec 64 × Nat) := tableRegions buildTs ++ [(addrOf gPowersConst, 16)]
 
+omit [Host] in
 /-- **The linked file's part**: the build's vtables, tables and constants are apart from the two vtables that a pool's
 thread reads at its start. The build's own read-only data may share bytes with each other: no step writes them. That
 they are apart from the `tls_index` and from the GOT slots is in `LinkOk`. -/
-def BuildLink : Prop :=
+def BuildLink [Kraken.Labels] : Prop :=
   ∀ r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot,
     ∀ v ∈ ([(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)),
       Apart r.1 r.2 v.1 v.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buildTs_mem {t : Label × List UInt8} (ht : t ∈ buildTs) : t ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
   show t ∈ proveOnlyAll.tables
@@ -64,14 +66,14 @@ theorem buildTs_mem {t : Label × List UInt8} (ht : t ∈ buildTs) : t ∈ prove
   simp only [List.mem_append] at ht ⊢
   rcases ht with ((((h | h) | h) | h) | h) | h <;> simp only [h, true_or, or_true]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buildTs_pos : ∀ t ∈ buildTs, 0 < t.2.length := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buildVtables_mem {v : Label × Nat} (hv : v ∈ buildVtables) : v ∈ proveImageAll.reads :=
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hv)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buildVtables_pos : ∀ v ∈ buildVtables, 0 < v.2 := by decide +kernel
 
 variable {r : BitVec 64 × Nat}
@@ -129,7 +131,7 @@ theorem threadRo_build (hl : LinkOk proveImageAll) (hc : BuildLink) {q : BitVec 
   · exact Fragment.not_apart (hnwf (tls_fixed (threadIndex_mem l hl'))) hnw hq hx
       (hl.tlsOff l (threadIndex_mem l hl') r hro)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buildJobSlots : (∀ v ∈ buildJobVtables, (v.1, vtableCall, v.2) ∈ proveOnlyAll.slots) ∧
     ∀ v ∈ tableFillVtables, (v.1, vtableCall, v.2) ∈ proveOnlyAll.slots := by
   constructor <;> intro v hv <;> [have h : _ ∈ callSlots buildJobVtables := List.mem_map.mpr ⟨v, hv, rfl⟩;
@@ -137,7 +139,7 @@ theorem buildJobSlots : (∀ v ∈ buildJobVtables, (v.1, vtableCall, v.2) ∈ p
   · unfold proveOnlyAll
     simp only [List.mem_append, h, true_or, or_true]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tableSlots {v : TableVtable} (hv : v ∈ tableVtables) {s : Label × Nat × Label}
     (hs : s ∈ [(v.vtable, tableNCommitted, v.nCommitted), (v.vtable, tablePadding, v.padding),
       (v.vtable, tableFill, v.fill)]) : s ∈ proveOnlyAll.slots := by
@@ -146,18 +148,18 @@ theorem tableSlots {v : TableVtable} (hv : v ∈ tableVtables) {s : Label × Nat
   unfold proveOnlyAll
   exact List.mem_append_right _ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tableVt_mem : ∀ v ∈ tableVtables, (v.vtable, 56) ∈ buildVtables := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem jobVt_mem : ∀ v ∈ buildJobVtables ++ tableFillVtables, (v.1, vtableCall + 8) ∈ buildVtables := by
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem initVt_mem : (gPowInitVtableLabel, 40) ∈ buildVtables ∧
     (gPowInitVtableLabel, 32, gPowInitLabel) ∈ proveImageAll.slots := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem only_slots {s : Label × Nat × Label} (hs : s ∈ proveOnlyAll.slots) : s ∈ proveImageAll.slots :=
   List.mem_append_right _ hs
 

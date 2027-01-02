@@ -26,7 +26,7 @@ public section
 /-! ## Memory -/
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C} {d d' : MachineData}
+variable [Host] {C : Copy} {c : Ctx C} {d d' : MachineData}
 
 /-- **A table in memory that is the same in its block.** -/
 theorem TabAt.same (ok : C.Ok) {ctrl : BitVec 64} {t : Tab C} (h : TabAt d.dmem ctrl t) (hN : BlkN C.esz ctrl t.mask)

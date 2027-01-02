@@ -94,7 +94,7 @@ theorem calleeSaved_cases {r : Reg64} (h : calleeSaved r = true) :
 /-! ## The facts after the call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The plan's numbers** in the ghosts, whose first gathered pass reads the lanes: `P430` without the facts on the
 machine's data. -/

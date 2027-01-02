@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt₀ rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The layout's placements, one a column** (`BuildPre`'s clause): `210`. -/
@@ -97,7 +97,7 @@ end
 /-! ## Before the first stacked placement -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At `cA k`**: the allocations' blocks (`X829`), the placements at ghost 171 the start's at 40, the first `k`
 unplaced. -/
@@ -105,7 +105,7 @@ def XA (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   X829 σs m0 a g σ d ∧ g 171 = g 40 ∧ k ≤ 210 ∧ ∀ i < k, a.layout.placements.getD i none = none
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `X829` reads no ghost from 164 on. -/
 theorem X829.congr {σs : RtState} {m0 : MachineData} {a : BuildArgs}
     {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData} (h : X829 σs m0 a g σ d)

@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **A new region 7 in a block the runtime handed out**, at a cut whose other regions are the start's. -/
 theorem fresh_win (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {B : Cut2}
@@ -55,14 +55,14 @@ end
 
 /-- The tuples' block (ghost 33): the runtime at some `σ1` with the block the one new live block, 256 bytes,
 16-aligned; the `ProverState` as at the entry; the arguments' ghosts the start's; the direction flag clear. -/
-def BlkP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (g : Nat → BitVec 64)
+def BlkP [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
     σ1.live = (g 33, 256) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 33) 256 ∧ PsKept σ0 m0 a σ1 d
 
 /-- **At the loop's head (61) before tuple `k`**, a column `n` words: the tuple's region at `16 k` in the block,
 `16 - k` columns left (ghost 38), the column's address (39) and bytes (41); the tuples before it in place. -/
-def P61 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n k : Nat) (g :
+def P61 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n k : Nat) (g :
     Nat → BitVec 64)
     (d : MachineData) : Prop :=
   BlkP rt σ0 m0 a g d ∧ (g 27).toNat = n * 16 ∧ k < 16 ∧ g 34 = g 33 + BitVec.ofNat 64 (16 * k) ∧
@@ -70,14 +70,14 @@ def P61 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : B
     g 41 = BitVec.ofNat 64 (8 * n) ∧ ∀ j < k, TupleAt d.dmem (g 33) (g 26) n j
 
 /-- **Before `layout` (75)**: the 16 tuples in the block, their count (ghost 40). -/
-def P75 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat) (g : Nat → BitVec
+def P75 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat) (g : Nat → BitVec
     64)
     (d : MachineData) : Prop :=
   BlkP rt σ0 m0 a g d ∧ (g 27).toNat = n * 16 ∧ g 40 = BitVec.ofNat 64 16 ∧
     ∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j
 
 /-- `n ≤ x` as the walks test it (`jbe`). -/
-theorem le_cond [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem le_cond [Host] (env : Env) (a b : Sym) :
     ((SBool.cmp .ult .W64 a b).or (.cmp .eq .W64 a b)).eval env =
       decide ((a.eval env).toNat ≤ (b.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low]
@@ -105,7 +105,7 @@ theorem inLim_split {env : Env} {l : List (Nat × Nat × Nat)} {a : BitVec 64} (
   · exact .inl ⟨q, List.mem_filter.mpr ⟨hq, by simpa using hp⟩, b, sz, hb, h1, h2⟩
 
 /-- The ghosts an edge's `σ` leaves unbound keep their values. -/
-theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {c : Cut} {g : Nat → BitVec 64} {d : MachineData}
+theorem gOf_none [Host] {σ : List (Nat × Sym)} {c : Cut} {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} {j : Nat} (h : σ.lookup j = none) : gOf σ (c.env g d ret) j = g j := by
   show ((σ.lookup j).getD (.var j)).eval _ = _
   rw [h]
@@ -429,7 +429,7 @@ theorem step46 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
   have g46 : ∀ j ∈ [26, 27, 33], gOf σ46 (c46.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; rcases hj with rfl | rfl | rfl <;> rfl)
   refine At2.walk hp hA (cuts := cutsA) (jt := jumpTargets) w46 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w46_rsp (.inl rfl) hpc).mono fun _ h =>
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w46_rsp (.inl rfl) hpc (ProverAsm.Runtime.cause_of_null halt (zero_cond' hc.1))).mono fun _ h =>
       .inl ⟨(hA.m.regs .rax _ rfl).trans (zero_cond' hc.1), h⟩,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => absurd (hcond hc.1) Bool.false_ne_true, trivial⟩
   have h33 : g 33 ≠ 0 := nz_cond hc.2.1

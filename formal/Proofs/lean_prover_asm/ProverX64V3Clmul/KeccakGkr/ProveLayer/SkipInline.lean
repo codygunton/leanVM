@@ -29,7 +29,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {K : DispSite} {c : DispCtx} {hslots : List (Nat × Nat × DVal)} {n : Nat}
+variable [Host] {K : DispSite} {c : DispCtx} {hslots : List (Nat × Nat × DVal)} {n : Nat}
   {E : SkipEnv} {M : SkipModel} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
   {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d0 : MachineData}
 

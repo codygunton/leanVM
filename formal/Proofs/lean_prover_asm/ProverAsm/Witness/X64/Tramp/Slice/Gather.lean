@@ -135,7 +135,7 @@ theorem wC_good : ∀ lv, run runT.code (jumpTable runT.code) [141, 161] 141 (gT
 
 public section
 
-theorem gEnv_vars [Kraken.Labels] (n : Nat) (m : MachineData) (j : Nat) : (Sym.var j).eval (gEnv n m) = gVars m j :=
+theorem gEnv_vars [Host] (n : Nat) (m : MachineData) (j : Nat) : (Sym.var j).eval (gEnv n m) = gVars m j :=
   rfl
 
 theorem gEnv_vars' (n : Nat) (m : MachineData) : (gEnv n m).vars = gVars m := rfl
@@ -186,7 +186,7 @@ theorem gAlias_ok (m : MachineData) :
   rw [this, BitVec.add_zero]
 
 /-- **The template describes a turn's start.** -/
-theorem turn_match [Kraken.Labels] {n : Nat} {m : MachineData} (h : TurnOk n m) : Match (gEnv n m) (gT n).S m := by
+theorem turn_match [Host] {n : Nat} {m : MachineData} (h : TurnOk n m) : Match (gEnv n m) (gT n).S m := by
   rcases caseOk_n h.case with rfl | rfl | rfl
   all_goals
     refine Tpl.match_of (by simp [RegionsOk, gT, gRegions]) (fun p hp ↦ ?_) (fun p hp ↦ by
@@ -199,16 +199,16 @@ theorem turn_match [Kraken.Labels] {n : Nat} {m : MachineData} (h : TurnOk n m) 
       subst hp
       exact gAlias_ok m
 
-theorem cEnd_eval [Kraken.Labels] (n : Nat) (m : MachineData) :
+theorem cEnd_eval [Host] (n : Nat) (m : MachineData) :
     cEnd.eval (gEnv n m) = (reg m .r11 + 16#64 == 512#64) := by
   simp [cEnd, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, gEnv_vars', gVars,
     BitVec.add_comm]
 
-theorem cOut0_eval [Kraken.Labels] (n : Nat) (m : MachineData) :
+theorem cOut0_eval [Host] (n : Nat) (m : MachineData) :
     cOut0.eval (gEnv n m) = !decide ((reg m .rdi).toNat < (reg m .rbx).toNat) := by
   simp [cOut0, SBool.eval, CmpOp.apply, Sym.eval, low_W64, gEnv_vars', gVars, BitVec.ult]
 
-theorem cIn1_eval [Kraken.Labels] (n : Nat) {m : MachineData} (h : (reg m .rdi).toNat + 2 < 2 ^ 64) :
+theorem cIn1_eval [Host] (n : Nat) {m : MachineData} (h : (reg m .rdi).toNat + 2 < 2 ^ 64) :
     cIn1.eval (gEnv n m) = decide ((reg m .rdi).toNat + 1 < (reg m .rbx).toNat) := by
   simp only [cIn1, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, gEnv_vars',
     gVars, BitVec.ult, BitVec.toNat_add, BitVec.toNat_ofNat]
@@ -216,7 +216,7 @@ theorem cIn1_eval [Kraken.Labels] (n : Nat) {m : MachineData} (h : (reg m .rdi).
   rw [Nat.mod_eq_of_lt (by omega)]
 
 /-- **A row's word at a good leaf**: the row's when it is an input, `0` when it is not. -/
-theorem row_val [Kraken.Labels] {n : Nat} {m : MachineData} (h : TurnOk n m)
+theorem row_val [Host] {n : Nat} {m : MachineData} (h : TurnOk n m)
     {cs : List (SBool × Bool)} (hc : CondsOk (gEnv n m) cs) {v : Sym} {cIn cOut : SBool × Bool}
     {o : Nat} {P : Prop} [Decidable P] (hin : cIn.1.eval (gEnv n m) = cIn.2 → P)
     (hout : cOut.1.eval (gEnv n m) = cOut.2 → ¬ P) (hg : RowGood n cs v cIn cOut o = true) :
@@ -311,7 +311,7 @@ theorem leaf_sound [Host] {n k : Nat} {m : MachineData} (h : TurnOk n m) {lf : L
   · cases hg
 
 /-- A turn's accesses: the frame's 16 bytes, and the rows, which it only reads. -/
-theorem turn_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} (n : Nat) {m : MachineData}
+theorem turn_in [Host] {Rd Wr : BitVec 64 → Prop} (n : Nat) {m : MachineData}
     (hf : ∀ i < 16, Rd (gBase m + BitVec.ofNat 64 i) ∧ Wr (gBase m + BitVec.ofNat 64 i))
     (hr : ∀ i < n, Rd (reg m .r10 + BitVec.ofNat 64 i)) : ProverAsm.Runtime.EnvIn Rd Wr (gEnv n m) := by
   intro r b sz hb i hi

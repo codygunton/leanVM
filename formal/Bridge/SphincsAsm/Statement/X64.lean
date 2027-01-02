@@ -29,6 +29,9 @@ public import Bridge.NativeRustcX64.Wrapper.Code.Checked
 The end theorem is `SphincsAsm.X64.theorems_hold : Theorems`, proved in
 `Proofs/lean_sig_asm/SphincsAsm/X64.lean` under Lean's three standard axioms.
 
+The step `step1` is `NativeRustcX64.step1` (`Elf/X64/Host.lean`): the machine's own step, with what library the host has beside the program as abstract steps (the host of a linked file,
+`mkX64Host`, has none), and only from states whose FS base is `Host.tp`. So each theorem here is for each host, its `tp` among the rest.
+
 Statement-only module defining `VerifyCorrect`, `VerifyConfined`, and `Theorems` for the
 x86-64 `sphincs_verify` assembly over Kraken's `Host`. Imports no proof or `Sym`
 modules.

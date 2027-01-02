@@ -25,7 +25,7 @@ open Witness (putRunSeg)
 @[expose] public section
 
 /-- **The segment is `s0`**, the machine's. -/
-def SegIs [Kraken.Labels] (c : HCtx) (s0 : SegMem GPow) (d : MachineData) : Prop :=
+def SegIs [Host] (c : HCtx) (s0 : SegMem GPow) (d : MachineData) : Prop :=
   ∃ σ hdr tb, SegHeld σ d.dmem c.sa hdr s0 c.pg c.pgt c.ga c.n c.gh tb
 
 /-- **At the pop's call** `iC`: RDI the result at `ro(%rsp)`, RSI the stream, RDX `len`; the segment `s0`. -/

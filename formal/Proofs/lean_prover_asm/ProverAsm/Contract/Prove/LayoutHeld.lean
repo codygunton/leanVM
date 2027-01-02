@@ -44,7 +44,7 @@ structure HoldsImage [Kraken.Labels] (I : Image) (H : HoldSet) : Prop where
 end
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {I : Image} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+variable [Host] {rt : Runtime} {H : HoldSet} {I : Image} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
 
 /-- The held image at a call, for regions with no held byte. -/
 theorem HoldsImage.read (h : HoldsImage I H) (hF : HeldAt H S σ m) {areas : List (BitVec 64 × Nat)}

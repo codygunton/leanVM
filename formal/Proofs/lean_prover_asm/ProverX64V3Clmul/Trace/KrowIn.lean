@@ -112,7 +112,7 @@ theorem pro_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
       omega
     cases hb
     exact (hScr _ (hfr i hi)).2
-  refine Cfg.walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp wProIn hwf ⟨trivial, trivial, trivial⟩ hRdE hWrE rfl hm0
+  refine Cfg.walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp wProIn hwf ⟨trivial, trivial, trivial⟩ hRdE hWrE rfl hm0
     ⟨?_, ?_, trivial⟩
   · rintro st ⟨-, ⟨hc, -⟩, -⟩
     exfalso
@@ -256,7 +256,7 @@ theorem head_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     intro r b n hb hr
     have : r < 4 := (List.getElem?_eq_some_iff.mp hb).1
     exact absurd (by simp only [env, List.mem_cons, List.not_mem_nil]; omega) hr
-  refine Cfg.walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp wHeadIn hwf ⟨trivial, trivial, trivial, trivial⟩ hRdE hWrE
+  refine Cfg.walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp wHeadIn hwf ⟨trivial, trivial, trivial, trivial⟩ hRdE hWrE
     hpc hm0 ⟨?_, ?_, ?_, trivial⟩
   · -- `t` past the task count: the bounds check's panic, unreachable.
     rintro st' ⟨-, ⟨hc1, -⟩, -⟩
@@ -357,7 +357,7 @@ theorem next_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     obtain rfl : r = 0 := by omega
     cases hb
     exact ⟨rfl, fun i hi ↦ (hScr _ (scratchRet_of_frame hst hS (Cfg.inRange_base_add (by omega)))).1⟩
-  refine Cfg.walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp wNextIn hwf ⟨trivial, trivial, trivial⟩
+  refine Cfg.walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp wNextIn hwf ⟨trivial, trivial, trivial⟩
     (fun r b n hb ↦ (hreg r b n hb).2)
     (fun r b n hb hr ↦ absurd (by rw [(hreg r b n hb).1]; exact List.mem_singleton_self 0) hr) hpc hm0 ⟨?_, ?_, trivial⟩
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc1, -⟩, hpc'⟩
@@ -524,7 +524,7 @@ theorem row_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
       simp only [rowRegs, List.take_succ_cons, List.take_zero, List.mem_cons]
       simp
     · exact ⟨by omega, fun _ ↦ hRow i hi⟩
-  refine Cfg.walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp wRowIn hwf ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine Cfg.walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp wRowIn hwf ⟨trivial, trivial, trivial, trivial, trivial⟩
     (fun r b n hb i hi ↦ by
       by_cases h4 : r < 4
       · exact (hreg r b n hb i hi).1 h4
@@ -614,7 +614,7 @@ theorem epi_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     obtain rfl : r = 0 := by omega
     cases hb
     exact hScr _ (scratchRet_of_frame hst hS (Cfg.inRange_base_add hi))
-  refine Cfg.walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp wEpiIn hwf.toWFRo ⟨trivial, trivial⟩
+  refine Cfg.walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp wEpiIn hwf.toWFRo ⟨trivial, trivial⟩
     (fun r b n hb i hi ↦ (hfr r b n hb i hi).1) (fun r b n hb _ i hi ↦ (hfr r b n hb i hi).2) hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
   simp only [Stop.Ok] at hpc'

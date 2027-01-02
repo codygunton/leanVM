@@ -173,7 +173,7 @@ theorem tlsGetAddr_plt (hp : Placed (libcOf N) k) : PltJmp "__tls_get_addr" := b
         BitVec.sub_add_cancel]
       rfl
     simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp,
-      AddrExpr.interp, MachineData.load, ConstExpr.interp!]
+      MachineData.linear, MachineData.linearAt, AddrExpr.interp, MachineData.load, ConstExpr.interp!]
     rw [ha, show Width.W64.bytes = 8 from rfl, hld]
     unfold Kraken.require_access
     dsimp only

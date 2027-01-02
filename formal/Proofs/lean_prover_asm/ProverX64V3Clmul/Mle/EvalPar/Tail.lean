@@ -67,7 +67,7 @@ structure AtDone [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
 
 /-- **What the tail leaves**: the run's state at `m'`, no block newly live but the scratches'
 lines, the callee-saved registers kept, the value at the result. -/
-def TailPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def TailPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (table : List K) (pt : List E) (m0 m' : MachineData) : Prop :=
   (∃ σ' lines', Mid rt S σ X lines m0 σ' lines' m' ∧ NewLiveIn σ σ' X.T lines lines' []) ∧
     (∀ r, calleeSaved r = true → m'.regs.get64 r = m0.regs.get64 r) ∧ m'.df = false ∧
@@ -119,10 +119,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and15_toNat (x : BitVec 64) : (BinOp.apply .and .W64 x (BitVec.ofNat 64 15)).toNat = x.toNat % 16 := by
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_and]
   exact Nat.and_two_pow_sub_one_eq_mod x.toNat 4

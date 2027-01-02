@@ -197,7 +197,7 @@ def PcsOpenArgs.queryArray [Kraken.Labels] (a : PcsOpenArgs) : BitVec 64 × Nat 
 /-- **What the opening asks of the counts' array**, which is a region of its arguments (`OpenPre`) and read-only data
 here. It is aligned as the pinned assembly's `.p2align 3`. It is apart from the runtime's GOT slots, from the tables
 that the opening reads, and from what a dispatch and the pool's threads use. -/
-def QueryArrayPre [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches)
+def QueryArrayPre [Host] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches)
     (a : PcsOpenArgs) (d : DataMem) : Prop :=
   let q := a.queryArray
   q.1.toNat % 8 = 0 ∧ GotApart q.1 q.2 ∧ ApartTables q.1 q.2 (openTables ++ calleeTables) ∧
@@ -220,7 +220,7 @@ the `WhirConfig` and the claims' `Vec` that the call builds:
 - the vtables and the `tls_index` that the opening asks for, off the stack and none of the runtime's (`pcsOpenRo`);
 - no byte of the workers' scratches on the stack, as the `WhirConfig` is in the call's frame;
 - the `Committed` in RSI, its point `z` of `μ` coordinates in a live block (`oodBlock`), which the call frees. -/
-def PcsOpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def PcsOpenPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m : MachineData) : Prop :=
   let ts := openTables ++ pcsOpenTables
   let rs := a.regions ++ a.owned ++ [a.oodBlock m.dmem] ++ a.psBufs.blocks
@@ -252,7 +252,7 @@ def PcsOpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
 
 /-- `pcs::open`'s return: `OpenPost` on the claims `rest ++ [ood]`, the out-of-domain point's block freed with the
 taken ones. -/
-def PcsOpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def PcsOpenPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m m' : MachineData) : Prop :=
   let given := a.owned ++ [a.oodBlock m.dmem] ++ a.psBufs.blocks
   ∃ σ' sponge' proof' openings' bufs',

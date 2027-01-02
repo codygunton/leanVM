@@ -30,13 +30,13 @@ def tOut (x : Cx) (t : Nat) : BitVec 64 := x.L.dst + BitVec.ofNat 64 (38400 * x.
 def headN (d : Nat) : Nat := (d + 56) / 64 * 64 - d
 
 /-- **The memory in the copy of the task `t`**, its first `c` bytes in the table. -/
-structure CopyM [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (d : DataMem) : Prop where
+structure CopyM [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (d : DataMem) : Prop where
   body : Body x a (lTask x W T a t) v t d
   buf : BufRows x a t (x.M.n t) d
   cp : ∀ i < c, d.get? (tOut x t + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
 
 /-- **In the copy**: the registers that it keeps. -/
-structure CopySt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c t' : Nat) (m : MachineData) : Prop where
+structure CopySt [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c t' : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   mem : CopyM x W T a v t c m.dmem
@@ -45,13 +45,13 @@ structure CopySt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : Bit
   r15 : reg m .r15 = BitVec.ofNat 64 t'
 
 /-- Between the two `memcpy`s: the first part's length in RBX, the address in RBP, the rest's length in R12. -/
-structure MidSt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (m : MachineData) : Prop extends CopySt x W T a v t c t m where
+structure MidSt [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (m : MachineData) : Prop extends CopySt x W T a v t c t m where
   rbx : reg m .rbx = BitVec.ofNat 64 (headN (tOut x t).toNat)
   rbp : reg m .rbp = tOut x t
   r12 : reg m .r12 = BitVec.ofNat 64 (38400 * x.M.n t - headN (tOut x t).toNat)
 
 /-- At the loop's head, `i` bytes after the first part copied, of `l`. -/
-structure LoopSt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i l : Nat) (m : MachineData) : Prop extends
+structure LoopSt [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i l : Nat) (m : MachineData) : Prop extends
     MidSt x W T a v t (headN (tOut x t).toNat + i) m where
   rax : reg m .rax = BitVec.ofNat 64 l
   rcx : reg m .rcx = tOut x t + BitVec.ofNat 64 (headN (tOut x t).toNat)
@@ -87,9 +87,9 @@ sym_walk w46 := run code jt cuts 46 sT
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t c : Nat}
+variable [Host] {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t c : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A number below `2 ^ 64` rounded down to a multiple of `64`. -/
 theorem nat_and64 {n : Nat} (hn : n < 2 ^ 64) : n &&& 2 ^ 6 * (2 ^ 58 - 1) = n - n % 64 := by
   rw [show n - n % 64 = 2 ^ 6 * (n / 2 ^ 6) by omega]
@@ -104,7 +104,7 @@ theorem nat_and64 {n : Nat} (hn : n < 2 ^ 64) : n &&& 2 ^ 6 * (2 ^ 58 - 1) = n -
       simp
   · simp [h6]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and64 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551552).toNat = x.toNat - x.toNat % 64 := by
   rw [BitVec.toNat_and, show (BitVec.ofNat 64 18446744073709551552).toNat = 2 ^ 6 * (2 ^ 58 - 1) from rfl]
   exact nat_and64 x.isLt

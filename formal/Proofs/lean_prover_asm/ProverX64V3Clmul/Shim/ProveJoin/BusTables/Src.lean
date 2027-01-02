@@ -75,7 +75,7 @@ structure Src (m0 : MachineData) (own : List (BitVec 64 × Nat)) (L : LoopIn) (d
   forms : ∀ l < 3, ∀ t < 6, ∃ cp pp, FormAt d (L.P l + BitVec.ofNat 64 (72 * t)) cp pp (L.form l t) ∧ Held own cp (24 * (L.form l t).coeffs.size) ∧ Held own pp (40 * (L.form l t).prods.length)
 
 /-- The read-only data of `scaled`. -/
-structure ScaledRo [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop where
+structure ScaledRo [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop where
   ro : RoAt S σ T pool wp tb cell sc blocks rw m0 (ProverAsm.Statement.tableRegions scaledTables)
   tables : ProverAsm.Statement.TablesAt m0 S scaledTables
   align : (addrOf ".LCPI334_0").toNat % 16 = 0

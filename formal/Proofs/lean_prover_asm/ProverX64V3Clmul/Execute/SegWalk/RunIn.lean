@@ -39,12 +39,12 @@ def Has (E : RunCfg) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop :=
 
 /-- **Frozen bytes are shared blocks**: `G`, the g-power table's, or `bounded_dlog`'s table's once it is published (`TABLE` holds `tb` in `d0`, and `d` has the
 same bytes there). -/
-def FrozenIsTable [Kraken.Labels] (E : RunCfg) (G : BitVec 64 → Prop) : Prop :=
+def FrozenIsTable [Host] (E : RunCfg) (G : BitVec 64 → Prop) : Prop :=
   ∀ σ d0 d tb, DlogTableAt σ d0 tb → (∀ q, TableMem tb q → d.get? q = d0.get? q) → ∀ q, E.Frozen d q → TableMem tb q ∨ G q
 
 /-- **The handler's frame, its callees' stack and the segment's machine are the run `E`'s bytes.** The segment's blocks are not here: they are live
 (`RunCfg.Ok.live`). -/
-structure HBytes [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop where
+structure HBytes [Host] (E : RunCfg) (z : HCtx) : Prop where
   rt : z.rt = E.rt
   frame : ∀ q, InRange (frameReg z.R).1 (frameReg z.R).2 q → E.Stk q
   below : ∀ q, InRange (z.R - 8#64 - BitVec.ofNat 64 z.S) (z.S + 8) q → E.Stk q
@@ -72,11 +72,11 @@ structure HBytes [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop where
 
 /-- **What a handler takes of the run `E`**: its bytes (`HBytes`), and room for one element more in the segment's lists, so that a growth is valid, if the run
 needs it. -/
-structure HIn [Kraken.Labels] (E : RunCfg) (z : HCtx) : Prop extends HBytes E z where
+structure HIn [Host] (E : RunCfg) (z : HCtx) : Prop extends HBytes E z where
   room : Room E z.s 1 1
 
 /-- **The bytes that `ExecError::new` takes** beside the runtime's (`ErrNewPre`): its stack, the error, the fault, the program's sites, its strings. -/
-structure ErrIn [Kraken.Labels] (E : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) : Prop where
+structure ErrIn [Host] (E : RunCfg) (σ : RtState) (S : Nat) (m : MachineData) : Prop where
   stk : E.OnStk S m
   out : Owns E (InRange (reg m .rdi) errBytes)
   fault : Reads E (InRange (reg m .rcx) faultBytes)
@@ -94,7 +94,7 @@ def ExecErrorNewE [Host] (E : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The bytes that an insert in the table at RDI takes** beside its block, which is live: its stack, the header, its pools, the static empty
 group, nothing frozen in what it may write. -/
-structure TableIn [Kraken.Labels] (E : RunCfg) (σ : RtState) (S size : Nat) (pools : List (Label × List UInt8)) (ctrl : BitVec 64) (mask : Nat) (m : MachineData) : Prop where
+structure TableIn [Host] (E : RunCfg) (σ : RtState) (S size : Nat) (pools : List (Label × List UInt8)) (ctrl : BitVec 64) (mask : Nat) (m : MachineData) : Prop where
   stk : E.OnStk S m
   hdr : Owns E (InRange (reg m .rdi) 32)
   pools : Reads E (InRegions (HashTable.poolRegions pools))
@@ -137,7 +137,7 @@ theorem has_live [Host] (hE : E.Ok) {σ : RtState} {d : DataMem} (hinv : E.rt.In
   (hE.live σ d hinv hla _ ⟨b, hb, inRange_at _ hi⟩).imp_right fun h ↦ h (hf _ (inRange_at _ hi))
 
 /-- **The segment's regions are off the table.** -/
-theorem SegHeld.off_table [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
+theorem SegHeld.off_table [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
     {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} (H : SegHeld σ d sa hd s pg pgt ga n gh tb) {q : BitVec 64}
     (hq : InRegions (segRegions sa ga pgt n pg hd gh s.mem.g) q) : ¬ TableMem tb q := by
   obtain ⟨b, hm, hq⟩ := hq
@@ -148,7 +148,7 @@ theorem SegHeld.off_table [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : Bit
       ((H.offTable b hm).2 x rfl y hy) hq ht
 
 /-- The segment and its blocks are off the g-power table's blocks. -/
-theorem SegHeld.off_g [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
+theorem SegHeld.off_g [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
     {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} (H : SegHeld σ d sa hd s pg pgt ga n gh tb) {q : BitVec 64}
     (hq : InRange sa segBytes q ∨ InRegions hd.blocks q) : ¬ InRegions (gh.blocks s.mem.g) q := by
   rintro ⟨y, hy, hin⟩
@@ -162,18 +162,18 @@ theorem SegHeld.off_g [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 
       (hap b (List.mem_append_right _ hb) y hy) h hin
 
 /-- **No byte of the segment's blocks is frozen.** -/
-theorem SegHeld.not_frozen [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
+theorem SegHeld.not_frozen [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64}
     {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} (H : SegHeld σ d sa hd s pg pgt ga n gh tb) (hfz : FrozenIsTable E (InRegions (gh.blocks s.mem.g)))
     {b : Region} (hb : b ∈ hd.blocks) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ E.Frozen d q := fun hf ↦
   (hfz σ d d tb H.table (fun _ _ ↦ rfl) q hf).elim (H.off_table ⟨b, mem_segRegions hb, hq⟩) (H.off_g (.inr ⟨b, hb, hq⟩))
 
 /-- **`Thaw` from shared blocks that the call may not write.** -/
-theorem thaw_of [Kraken.Labels] {G : BitVec 64 → Prop} (hfz : FrozenIsTable E G) {σ σ0 : RtState} {S : Nat} {m : MachineData} {tb : Option GPowHdr} (hT : DlogTableAt σ0 m.dmem tb)
+theorem thaw_of [Host] {G : BitVec 64 → Prop} (hfz : FrozenIsTable E G) {σ σ0 : RtState} {S : Nat} {m : MachineData} {tb : Option GPowHdr} (hT : DlogTableAt σ0 m.dmem tb)
     {X : BitVec 64 → Prop} (hoff : ∀ q, TableMem tb q ∨ G q → ¬ CallW σ S m X q) : Thaw E σ S m X := fun d hd q hq hf ↦
   hoff q (hfz σ0 m.dmem d tb hT (fun p hp ↦ hd p (hoff p (.inl hp))) q hf) hq
 
 /-- **A call on the segment that writes `X` of the segment and its blocks** freezes nothing that it may write. -/
-theorem SegOn.thaw [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow}
+theorem SegOn.thaw [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {hd : SegHdrs} {s : SegMem GPow}
     {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} {m : MachineData}
     (hfz : FrozenIsTable E (InRegions (gh.blocks s.mem.g))) (O : SegOn rt S σ sa hd s pg pgt ga n gh tb m) {X : BitVec 64 → Prop}
     (hX : ∀ q, X q → InRange sa segBytes q ∨ InRegions hd.blocks q) :
@@ -186,7 +186,7 @@ theorem SegOn.thaw [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa :
     exact (hX q h).elim (fun h ↦ ⟨_, List.mem_cons_self, h⟩) fun ⟨b, hb, h⟩ ↦ ⟨b, mem_segRegions hb, h⟩
   · exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome h3 h
 
-theorem HBytes.not_frozen [Kraken.Labels] (h : HBytes E z) {σ : RtState} {d : DataMem} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
+theorem HBytes.not_frozen [Host] (h : HBytes E z) {σ : RtState} {d : DataMem} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
     (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {b : Region} (hb : b ∈ hd.blocks) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ E.Frozen d q :=
   SegHeld.not_frozen H (hg ▸ h.frozen) hb hq
 
@@ -196,16 +196,16 @@ theorem HBytes.has_block [Host] (h : HBytes E z) (hE : E.Ok) {σ : RtState} {d :
     Has E d b.1 b.2 := has_live hE (h.rt ▸ hinv) hla (H.live b hb).1 fun _ hq ↦ h.not_frozen H hg hb hq
 
 /-- An own cell of the segment is the run's. -/
-theorem HBytes.has_cell [Kraken.Labels] (h : HBytes E z) {k : Nat} (hk : k < pageCells * z.n) (ho : segOwn z.s.seg k = true) (d : DataMem) :
+theorem HBytes.has_cell [Host] (h : HBytes E z) {k : Nat} (hk : k < pageCells * z.n) (ho : segOwn z.s.seg k = true) (d : DataMem) :
     Has E d (cellAddr z.pg k) cellBytes := fun _ hi ↦ h.own d _ ⟨k, hk, ho, inRange_at _ hi⟩
 
 /-- **A call into the runtime that is given nothing keeps the claim's memory** (`RunCfg.Full`). -/
-theorem HBytes.kept [Kraken.Labels] (h : HBytes E z) (hF : E.Full) {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+theorem HBytes.kept [Host] (h : HBytes E z) (hF : E.Full) {S : Nat} {σ σ' : RtState} {m m' : MachineData}
     {G : BitVec 64 → Prop} (hp : RtPre z.rt S σ m) (hrt : RtPost z.rt S σ σ' G m m') : Kept m.dmem m'.dmem :=
   hF.kept (h.rt ▸ hp.2.1) (h.rt ▸ hrt.2.1) hrt.2.2.1 (G := fun _ ↦ False) (fun _ h ↦ h.elim) hrt.1.2
 
 /-- A callee's stack, from RSP at the frame's return slot. -/
-theorem HBytes.onStk [Kraken.Labels] (h : HBytes E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) : E.OnStk z.S m := fun q hq ↦ by
+theorem HBytes.onStk [Host] (h : HBytes E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) : E.OnStk z.S m := fun q hq ↦ by
   unfold scratchRet at hq
   rw [hr] at hq
   exact h.below q hq
@@ -226,7 +226,7 @@ theorem HBytes.errIn [Host] (h : HBytes E z) (hE : E.Ok) {m : MachineData} (hr :
   thaw := SegOn.thaw (hg ▸ h.frozen) O fun _ h ↦ h.elim
 
 /-- **What the cache insert takes at a handler's call.** -/
-theorem HBytes.cacheIn [Kraken.Labels] (h : HBytes E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
+theorem HBytes.cacheIn [Host] (h : HBytes E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
     (hdi : reg m .rdi = z.sa + 192#64) {rt : Runtime} {σ : RtState} {s : SegMem GPow} {tb : Option GPowHdr}
     (O : SegOn rt z.S σ z.sa z.h s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g) : TableIn E σ z.S 16 cachePools z.h.cx.ctrl z.h.cx.t.mask m :=
   have hw : ∀ q, InRange (reg m .rdi) 32 q → InRange z.sa segBytes q := fun q hq ↦
@@ -260,7 +260,7 @@ theorem HBytes.cut [Host] (h : HBytes E z) (hE : E.Ok) {A : Cut} {g : Nat → Bi
   exact ⟨this.1, fun _ ↦ this.2⟩
 
 /-- A word a load from a region of `n ≤ 8` bytes reads. -/
-theorem wordAt_load [Kraken.Labels] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem wordAt_load [Host] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
     (hmap : Mapped env.mem0 (b + BitVec.ofNat 64 o) n) (hn : n ≤ 8) :
     WordAt env.mem0 (b + BitVec.ofNat 64 o) n (env.load r o n).toNat := by
   refine ⟨hmap, ?_⟩

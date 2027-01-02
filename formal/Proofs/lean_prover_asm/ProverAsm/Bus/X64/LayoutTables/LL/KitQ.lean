@@ -176,7 +176,7 @@ theorem l_keepQ (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S) {c : C
 omit [Host] in
 /-- **The regions from 7 of a cut whose region 7 is the constant's leaf**: the leaf the record's block, the others
 `bl` among the blocks `pad`. -/
-theorem blkQ [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ (51, 544) :: bl)
+theorem blkQ [Host] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ (51, 544) :: bl)
     (hborn : ∀ q < bl.length + 1, 7 + q ∈ c.born) (hb7 : ∀ j ∈ c.born, 7 ≤ j) {g : Nat → BitVec 64}
     {d : DataMem} {s : GShape} (hat : GAt rK d (frB 544 m0) s)
     (hx : UsizeAt d (frB 544 m0 + BitVec.ofNat 64 8) (g 51).toNat) {pad : List (BitVec 64 × Nat)}

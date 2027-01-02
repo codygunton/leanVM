@@ -181,7 +181,7 @@ def a1Check (f : Label → Option Nat) : Bool :=
     stopLs.all (neB f threadStartLabel) && threadTlsIndexes.all (eqB f · currentTlsIndexLabel)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte of the image the start reads** is in a region of `startImageLs`. -/
 theorem startImage_mem {q : BitVec 64} (h : StartImage q) : ∃ x ∈ startImageLs, InRange x.at x.2.2 q := by

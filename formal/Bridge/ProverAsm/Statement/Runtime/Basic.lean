@@ -285,6 +285,7 @@ Each is a Rust function of type `!` or a C function that does not return (`abort
 process aborts, or the unwinding ends at the C entry point's error path). -/
 def stopEntries : List Label := [
     "abort",
+    "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal",
     "_Unwind_Resume",
     "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler",
     "_RNvCs5fGHjzWXRav_7___rustc18___rust_start_panic",
@@ -327,13 +328,12 @@ def stopEntries : List Label := [
     "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
 
-/-- The stop entries that end the process at once (std's allocation failure does: `std::alloc::rust_oom` aborts). The program calls the C library's `abort` at one place, in std's `abort_internal`, and only
-`std::process::abort` calls that function, so a run of the program that aborts is at `std::process::abort` first. This is by reading the pinned assembly: `abort_internal` is not among the functions that the certificate places.
-An end that contains `LibAbort` does not exclude that std aborted first; `DtorNoMemory` does, by its cause. -/
+/-- The stop entries that end the process at once (std's allocation failure does: `std::alloc::rust_oom` aborts). Std's `abort_internal` has the program's only call of the C library's `abort`, so a run of the
+program that aborts is at `abort_internal` first. An end that contains `LibAbort` does not exclude that std aborted first; `DtorNoMemory` does, by its cause. -/
 def abortEntries : List Label := [
     "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
     "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler", "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom", "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
-    "abort"]
+    "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal", "abort"]
 
 /-- `alloc::raw_vec::handle_error`. -/
 def rawVecHandleErrorLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
@@ -347,10 +347,10 @@ def AtStop [Kraken.Labels] (st : MachineState) : Prop := ∃ l ∈ stopEntries, 
 /-- **The C library ends the process**: the machine is at `abort`. This does not exclude that std aborted first (`abortEntries`). -/
 def LibAbort [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! "abort"
 
-/-- **A possible run from `a` to `b`**: each state before `b` can step, and the next one is among the results of its step, whatever the machine leaves open. -/
+/-- **A possible run from `a` to `b`**, calls of the library as one step each: each state before `b` can step, and the next one is among the results of its step, whatever the machine or the library leaves open. -/
 inductive Reaches [Host] : MachineState → MachineState → Prop
   | refl (a : MachineState) : Reaches a a
-  | step {a b c : MachineState} : (∃ Q, step1 Host.exe a Q) → (∀ Q : MachineState → Prop, step1 Host.exe a Q → Q b) → Reaches b c → Reaches a c
+  | step {a b c : MachineState} : (∃ Q, Host.step a Q) → (∀ Q : MachineState → Prop, Host.step a Q → Q b) → Reaches b c → Reaches a c
 
 /-- **A contract whose run may stop**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably either returns as in `Spec` (to `retOf m`, with RSP 8 above, in a state `m'` with

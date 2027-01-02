@@ -160,9 +160,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`MidK` across a change of memory** that keeps the run's kept blocks and the first claim's
 `mu` in the frame. -/
 theorem MidK.keep (h : MidK c g d) (hag : AgreeBl (keptBl c g) d.dmem d'.dmem)
@@ -188,7 +188,7 @@ theorem MidK.keep (h : MidK c g d) (hag : AgreeBl (keptBl c g) d.dmem d'.dmem)
     eq := sliceE_keepCap h.eq (by simpa using h.eqLen.2.1)
       (hb (b := (g 52, 24 * (g 51).toNat)) (by simp [keptBl])) }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Table `k ≥ 2`: no slots. -/
 theorem slotsM_ge2 {k : Nat} (hk : 2 ≤ k) : slotsM c k = [] := by
   have : (wtsM c).getD k #[] = #[] := by
@@ -198,7 +198,7 @@ theorem slotsM_ge2 {k : Nat} (hk : 2 ≤ k) : slotsM c k = [] := by
   rw [slotsM, this]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The slots' buffers, kept: each table's slots. -/
 theorem slotsAgree {dd dd' : DataMem} (h0 : AgreeBl (capBl (g 103) (g 104) 8) dd dd')
     (h1 : AgreeBl (capBl (g 105) (g 106) 8) dd dd') (hl0 : (slotsM c 0).length ≤ (g 104).toNat)
@@ -290,7 +290,7 @@ theorem RunAt.agree_stack (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl 
     AgreeBl bl d.dmem d'.dmem := fun b hb i hi ↦
   hs (b.1 + BitVec.ofNat 64 i) fun hx ↦ he.block_not_stack h hb (inRange_of_lt b.1 hi) (hW _ hx)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The first claim's `mu` across a change of memory** that misses region `0`'s bytes `1576` to
 `1576 + n`. -/
 theorem agree_mu {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) {n : Nat}

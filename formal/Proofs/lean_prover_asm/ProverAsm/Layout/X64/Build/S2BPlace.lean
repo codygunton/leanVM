@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`carve`'s state after the first `t` pairs** in the ghosts and the memory: the count placed (178), `q`'s
 cursor (179) and rest (180), the windows at ghost 173. -/
@@ -59,14 +59,14 @@ def XEnd (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 
       g 182 = g 95 + BitVec.ofNat 64 (8 * placed) ∧ g 183 = BitVec.ofNat 64 ((g 94).toNat - placed) ∧
       WinsAt d.dmem (g 173) (baQ (g 95)) wins
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Blks` of a sublist. -/
 theorem Blks.sub {σs : RtState} {m0 : MachineData} {gb : BitVec 64 × Nat}
     {L L' : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData} (hb : Blks σs m0 gb L σ d)
     (hs : L'.Sublist L) : Blks σs m0 gb L' σ d :=
   ⟨fun x hx hp => hb.1 x (hs.subset hx) hp, hb.2.sublist hs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `X919` reads no ghost from 174 on. -/
 theorem X919.congr {σs : RtState} {m0 : MachineData} {a : BuildArgs}
     {g g' : Nat → BitVec 64} {σ : RtState} {d : MachineData} (hx : X919 σs m0 a g σ d)

@@ -38,7 +38,7 @@ theorem max_eq (x : BitVec 64) :
     simp; omega
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The climb's height**: `log2 max(n / 4, 1)`. -/
 theorem hSym_eval : (hSym.eval env).toNat = climbHeight 4 (env.vars 20).toNat := by
@@ -51,7 +51,7 @@ theorem hSym_eval : (hSym.eval env).toNat = climbHeight 4 (env.vars 20).toNat :=
   rw [eq_toNat, ite_eq_right (by simpa [BitVec.toNat_eq] using hne), bsr_toNat hne, hm]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The climb's height is at most `log2 n`. -/
 theorem climbHeight_le (n : Nat) : climbHeight 4 n ≤ Nat.log2 n ∨ n = 0 := by
   rcases Nat.eq_zero_or_pos n with h | h
@@ -74,7 +74,7 @@ theorem twoNSym_eval {N : Nat} (h42 : env.vars 42 = BitVec.ofNat 64 N) (hN : 2 *
   rw [h42, add_toNat (by simp; omega)]
   simp; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `usize`'s low byte, loaded. -/
 theorem load_byte {r off : Nat} {b : BitVec 64} {n v : Nat} (hb : env.regions[r]? = some (b, n))
     (h : UsizeAt env.mem0 (b + BitVec.ofNat 64 off) v) : env.load r off 1 = BitVec.ofNat 64 (v % 256) := by

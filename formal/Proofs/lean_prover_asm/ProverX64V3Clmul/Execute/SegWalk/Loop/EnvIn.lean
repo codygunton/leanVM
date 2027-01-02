@@ -93,11 +93,11 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Has.at_range {d : DataMem} {b : 
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
 /-- The loop's bytes at its head's state. -/
-theorem LoopInv.loopIn [Kraken.Labels] {a : Start} {s : LS} {m : MachineData} (h : LoopInv c a s m) (hCI : CallIn E c a) : LoopIn E c s m :=
+theorem LoopInv.loopIn [Host] {a : Start} {s : LS} {m : MachineData} (h : LoopInv c a s m) (hCI : CallIn E c a) : LoopIn E c s m :=
   hCI.loopIn h.on h.acc.toAcc h.model.mem
 
 /-- **A range of the plan's is the run's to read.** -/
-theorem LoopIn.plan [Kraken.Labels] {s s' : LS} {m : MachineData} {d d' : DataMem} (h : LoopIn E c s m) (H : Held c s' d) {x : Region} (hx : PlanRange c x) :
+theorem LoopIn.plan [Host] {s s' : LS} {m : MachineData} {d d' : DataMem} (h : LoopIn E c s m) (H : Held c s' d) {x : Region} (hx : PlanRange c x) :
     ∀ q, InRange x.1 x.2 q → E.Rd d' q := h.at (H.planReads x hx).2 d'
 
 /-- **An element of the taken streams' `Vec` is the run's.** -/

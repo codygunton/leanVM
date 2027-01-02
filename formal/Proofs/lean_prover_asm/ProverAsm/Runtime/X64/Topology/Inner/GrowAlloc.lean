@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Isa.RawVecInnerFinishGrow (code jumpTargets)
 abbrev old (m0 : MachineData) : List Blk := bufBlk (reg m0 .rdx) (reg m0 .rsi).toNat
 
 /-- **The entry**: the contract's precondition. -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 (old m0) m0
   out : OutOk σ0 S m0 (reg m0 .rdi) 24
   off : ∀ i < 24, ¬ InBlks (old m0) (reg m0 .rdi + BitVec.ofNat 64 i)
@@ -55,7 +55,7 @@ abbrev envG [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
   wenv 48 m0 [(reg m0 .rdi, 24)] rds m ret
 
 /-- **The state between two walks**, holding the blocks `L`: RBX the result, R14 the size, R15 the word `1`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData)
     (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 (old m0) (Wr S m0) R m0 σ L m
   fr : Fr 48 8 [] pu cs m0 m
@@ -64,7 +64,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List
   r15 : reg m .r15 = 1#64
 
 /-- What the function's run reaches: its return. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     (Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (old m0) (old m0) m0 st.data ∧
       WordAt st.data.dmem (reg m0 .rdi) 8 1) ∨
@@ -82,7 +82,7 @@ theorem saved_all (r : Reg64) (h : calleeSaved r = true) : r ∈ cs ∨ r ∈ pu
     | simp [cs, pu]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {L R : List Blk} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {L R : List Blk} {m0 m m1 : MachineData}
   {ret : BitVec 64}
 
 theorem Ent.pre (he : Ent rt S σ0 m0) : RtPre rt S σ0 m0 := he.ok.1.1

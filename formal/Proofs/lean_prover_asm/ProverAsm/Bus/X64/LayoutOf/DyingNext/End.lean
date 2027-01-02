@@ -39,7 +39,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {fr : Fron
 
 omit [Host] in
 /-- `testq` with `je`: the value is zero. -/
-theorem zero_cond [Kraken.Labels] {env : Env} {x : Sym} {b : Bool}
+theorem zero_cond [Host] {env : Env} {x : Sym} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval env = b) :
     b = true ↔ x.eval env = 0 := by
   rw [← h]

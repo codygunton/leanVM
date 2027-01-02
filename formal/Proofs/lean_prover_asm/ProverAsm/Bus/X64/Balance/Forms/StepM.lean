@@ -24,7 +24,7 @@ open ProverAsm.Commit.X64.Absorb (and_self_apply eq_apply)
 @[expose] public section
 
 /-- **A test's fall-through**: `test %r, %r` then `je` not taken, the register (ghost `j`) nonzero. -/
-theorem nz_of_test [Kraken.Labels] {env : Env} {j : Nat}
+theorem nz_of_test [Host] {env : Env} {j : Nat}
     (hc : CondsOk env [(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false)]) :
     env.vars j ≠ 0 := fun h0 => by
   have h1 := hc.1
@@ -39,7 +39,7 @@ theorem z_of_test [Kraken.Labels] {env : Env} {j : Nat}
   exact BitVec.eq_of_toNat_eq (by simpa using h1)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **A region of the frame or the entry's**: its bytes data memory at the entry, none of the runtime's then. -/
 theorem reg_entry (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2} {g : Nat → BitVec 64}

@@ -54,7 +54,7 @@ theorem shuffle_lane {M : BitVec 256} {s : Nat → BitVec 64}
   rw [hM', lane64_eq_lane, ProverAsm.FieldLanes64.lane_gSpill H j (by show j < 4; exact hj),
     hH j hj]
 
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- `G_SPILL_256`'s lanes are `spillL`'s. -/
 theorem vecOk_spillL : VecOk env spillL (ProverAsm.FieldLanes64.gSpillTable .W256) := by

@@ -103,7 +103,7 @@ theorem eq32_apply {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`wAllocB`'s and `wVecB16`'s rest after sixteen at a time**: `rest 16 len`. -/
 theorem rest16_eval (E : Env) :

@@ -74,7 +74,7 @@ theorem to_packet (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) 
       reg st'.data .r15 = t ∧ reg st'.data .rbp = e ∧ FrameWords m st'.data (packWords t v i) ∧
       (∀ q, InBlks ((t, 48) :: N) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InStatics (spawnStatics tb) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∃ σ2 R', (reg st'.data .rax = 0 ∧ TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((t, 48) :: N) R' st'.data) ∨
+      ∃ σ2 R', (reg st'.data .rax = 0 ∧ TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((t, 48) :: N) R' st'.data ∧ Host.refuses) ∨
         (reg st'.data .rax ≠ 0 ∧
           TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((reg st'.data .rax, 48) :: (t, 48) :: N) R' st'.data)) st := by
   have hsym : "malloc" ∈ runtimeSyms := by decide

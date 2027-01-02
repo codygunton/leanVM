@@ -27,19 +27,19 @@ open ProverX64V3Clmul.Shim.ExecuteWith (AtFirstOnce OnceLeft once_called second_
 
 public section
 
-theorem SharedReturn.unpooled [Kraken.Labels] {Trace Block : Type} {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {Z : BitVec 64 → Prop} {σ0 σ σ' : RtState}
+theorem SharedReturn.unpooled [Host] {Trace Block : Type} {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {XR : ExecRepr Trace Block} {rt : Runtime} {S : Nat} {Z : BitVec 64 → Prop} {σ0 σ σ' : RtState}
     {m0 m m' : MachineData} {e : Execution (EntryTypes Trace Block)} {ks : Blocks} {bl ebl kbl : List HeapBlock} {H H' : BitVec 64 → Prop} (h : SharedReturn (V.pooled hV W) XR rt S Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) :
     SharedReturn V XR rt S Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl ∧ PoolOf W m'.dmem :=
   ⟨⟨h.pre, ⟨h.shared.1.1, h.shared.2⟩, h.objs, h.live, h.run, h.step.unpooled.1, h.vec, h.out, h.tag, h.exec, h.topo⟩, h.step.unpooled.2⟩
 
 /-- What the runtime of `cpu::prove`'s walk keeps with the fact, it keeps without it. -/
-theorem inv_unpooled [Kraken.Labels] {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {rt : Runtime} {Z K P : BitVec 64 → Prop} {σv σ : RtState} {m0 : MachineData} {d : DataMem}
+theorem inv_unpooled [Host] {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {rt : Runtime} {Z K P : BitVec 64 → Prop} {σv σ : RtState} {m0 : MachineData} {d : DataMem}
     (h : (segRt (sharedRt rt (V.pooled hV W).Sh K P) Z σv m0).Inv σ d) : (segRt (sharedRt rt V.Sh K P) Z σv m0).Inv σ d := by
   obtain ⟨⟨s, hs, ⟨r, H, d₁, h1, h2, h3, ⟨h4, h4'⟩, h5⟩, hr⟩, hw⟩ := h
   exact ⟨⟨s, hs, ⟨r, H, d₁, h1, h2, h3, ⟨h4.1, h4'⟩, h5⟩, hr⟩, hw⟩
 
 /-- **`execute_with`'s postcondition without the fact.** -/
-theorem post_unpooled [Kraken.Labels] {Trace Block : Type} {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {B : List HeapBlock → List HeapBlock → Prop} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
+theorem post_unpooled [Host] {Trace Block : Type} {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {B : List HeapBlock → List HeapBlock → Prop} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {Z K P : BitVec 64 → Prop} {σv σ : RtState} {m0 m m' : MachineData} {S : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     (h : CpuProve.ExecuteWithPostB B C XR (segRt (sharedRt rt (V.pooled hV W).Sh K P) Z σv m0) S σ x program m m') : CpuProve.ExecuteWithPostB B C XR (segRt (sharedRt rt V.Sh K P) Z σv m0) S σ x program m m' := by
   obtain ⟨σ', ⟨⟨h1, h2, h3⟩, h4⟩, h5⟩ := h

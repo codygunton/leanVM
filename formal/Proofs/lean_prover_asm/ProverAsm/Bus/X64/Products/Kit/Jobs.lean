@@ -20,7 +20,7 @@ open ProverAsm.Runtime.X64.DispSite
 @[expose] public section
 
 /-- **The claims of a dispatch ran**, from `drain`'s call `m` to the memory `d`: in some order of them, each byte that the dispatch itself does not change is as their effects leave it. -/
-def Ran [Kraken.Labels] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (wp : BitVec 64) (sc : Scratches) (eff : Claim → DataMem → DataMem) (n : Nat) (m : MachineData) (d : DataMem)
+def Ran [Host] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (wp : BitVec 64) (sc : Scratches) (eff : Claim → DataMem → DataMem) (n : Nat) (m : MachineData) (d : DataMem)
     (_ : RtState) (_ : Nat → BitVec 64 × Nat) : Prop :=
   ∃ cs, Tiles T 0 n cs ∧ ∀ q, ¬ Hole Sd T σ l (LateFree σ wp T sc.tbs) m q → d.get? q = (runClaims eff cs m.dmem).get? q
 
@@ -29,7 +29,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sd T : Nat} {σ σ1 : RtState} {wp : BitVec 64} {sc : Scratches} {l l1 : Nat → BitVec 64 × Nat} {job : Job} {eff : Claim → DataMem → DataMem}
+variable [Host] {rt : Runtime} {Sd T : Nat} {σ σ1 : RtState} {wp : BitVec 64} {sc : Scratches} {l l1 : Nat → BitVec 64 × Nat} {job : Job} {eff : Claim → DataMem → DataMem}
   {Wr : BitVec 64 → Prop} {m : MachineData} {d : DataMem}
 
 /-- What the pool's contract leaves is a job's end at a site. -/
@@ -47,7 +47,7 @@ end
 theorem claim_first {T n : Nat} (hT : 0 < T) (h0 : 0 < n) : ClaimOf T n ⟨0, 1, 0⟩ := ⟨Nat.one_pos, h0, hT⟩
 
 /-- **The place of a job's bytes**, from what the site shows of them. -/
-theorem jobPlace_of [Kraken.Labels] {D : Disp} {J Wr : BitVec 64 → Prop} {R : Claim → BitVec 64 → Prop} (h : JobOk D J R fun _ ↦ Wr) (hT : 0 < D.T) (h0 : 0 < D.job.tasks) : JobPlace D J Wr :=
+theorem jobPlace_of [Host] {D : Disp} {J Wr : BitVec 64 → Prop} {R : Claim → BitVec 64 → Prop} (h : JobOk D J R fun _ ↦ Wr) (hT : 0 < D.T) (h0 : 0 < D.job.tasks) : JobPlace D J Wr :=
   ⟨h.mapped, h.off, fun q hq ↦ h.writes _ q (claim_first hT h0) hq⟩
 
 /-! ## `chunks_mut` -/

@@ -53,7 +53,7 @@ theorem freedL_sub {up : BitVec 64} {ups : List (BitVec 64)} {cnt : Nat → Nat}
   List.mem_cons_of_mem _ (freedL_inner hj hf)
 
 /-- The function's return. -/
-def DDone [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (up : BitVec 64) (ups : List (BitVec 64))
+def DDone [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (up : BitVec 64) (ups : List (BitVec 64))
     (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ DropPost rt S σ0 up ups cnt fp n m0 st.data
 

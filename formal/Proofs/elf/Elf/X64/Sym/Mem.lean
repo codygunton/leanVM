@@ -570,10 +570,11 @@ theorem eval_constSym {c : ConstExpr} {x : Sym} (h : constSym c = some x)
     all_goals first | exact eval_lit_toNat env _ | rfl
 
 /-- **An address operand is Kraken's** (64-bit addresses). -/
-theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a = some x)
+theorem Match.ea (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a = some x)
     (p : Std.Rco Int64) :
     (a.interp (address_size := ⟨.W64⟩) m.regs p).zeroExtend 64 = x.eval env := by
-  obtain ⟨base, idx, disp⟩ := a
+  obtain ⟨base, idx, disp, _ | seg⟩ := a
+  case some => cases h
   unfold SState.addr at h
   dsimp only at h
   split at h
@@ -625,6 +626,17 @@ theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a =
         | none => exact ofInt_addr _ _ (disp.interp! p) _ _ hB (hI _ nofun fun _ => rfl)
         | some ix =>
           exact ofInt_addr _ _ (disp.interp! p) _ _ hB (hI _ (fun _ _ h => by cases h; rfl) nofun)
+
+/-- The linear address of an operand that has a symbolic address: it has no segment. -/
+theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a = some x) (p : Std.Rco Int64) :
+    @MachineData.linear _ ⟨.W64⟩ m a p = x.eval env := by
+  have hs : a.seg = none := by
+    obtain ⟨_, _, _, _ | _⟩ := a
+    · rfl
+    · cases h
+  unfold MachineData.linear
+  rw [hs]
+  exact hm.ea h p
 
 /-- Add a symbolic description of initial bytes without changing the actual write footprint.
 For a GOT slot use `v := .label target` and an alias `(.label (gotLabel target), r, off)`. -/

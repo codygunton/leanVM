@@ -161,7 +161,7 @@ theorem Since.same {a : BalanceArgs} {σ0 σ : RtState} {m0 d d' : MachineData} 
     Since a σ0 m0 σ d' := ⟨hm ▸ h.mem, h.live, ⟨fun p h1 h2 => by rw [hm]; exact h.fresh.1 p h1 h2, h.fresh.2⟩, fun q hq => by rw [hm]; exact h.result q hq⟩
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **`PSideG`'s facts with the runtime at `σ`**: the transcript the script `R` leaves on the model's `(w, β, ζ)`,
 the `ProverState`'s sponge and bytes `O r cs` of the script's (`TrMod`, `noObs` for none); its claims
@@ -234,7 +234,7 @@ def PH (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
 
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/
@@ -246,8 +246,8 @@ theorem PSideG.same {s : Nat} {R : List E × E × List E → Script (List (Array
     (hm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : PSideG rt S σ0 m0 a o s R C W O Q g d' := by
   obtain ⟨h1, h2, h3, σ, hrt, h4, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,
     h11, h12, h13, hq⟩ := h
-  obtain ⟨r, z, st, df, dm⟩ := d'
-  obtain ⟨r0, z0, st0, df0, dm0⟩ := d
+  obtain ⟨r, z, st, df, dm, fb⟩ := d'
+  obtain ⟨r0, z0, st0, df0, dm0, fb0⟩ := d
   simp only at hm hdf
   subst hm hdf
   exact ⟨h1, h2, h3, σ, hrt, h4.same rfl, w, beta, zeta, sp, bytes, h5, h6, h7, fs, cs, sp', bytes', L, h8, h9, hW, h10,

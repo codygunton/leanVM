@@ -22,7 +22,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ghosts at the entry `m0`: `entryG`'s, the stack arguments' words from 23. -/
 def startG (m0 : MachineData) (j : Nat) : BitVec 64 :=
@@ -75,7 +75,7 @@ theorem eq_add_dist {b p : BitVec 64} (h : b.toNat ≤ p.toNat) : p = b + BitVec
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
 /-- `Regions` of a prefix of the regions. -/

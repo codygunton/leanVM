@@ -63,11 +63,11 @@ def cur (base : BitVec 64) (n start t : Nat) (d1 : DataMem) : DataMem :=
 def Below (m : MachineData) (S : Nat) (q : BitVec 64) : Prop := InRange (rspOf m - BitVec.ofNat 64 S) (S - 40) q
 
 /-- `memset`'s address, which the prologue loads from its GOT slot into R12. -/
-def memsetBV [Kraken.Labels] : BitVec 64 := (Kraken.label! "memset").toBitVec
+def memsetBV [Host] : BitVec 64 := (Kraken.label! "memset").toBitVec
 
 /-- The task loop's head at task `t` of a claim from `start`, in a run from `m` with `e` the environment's word, `d1`
 the memory after the prologue: memory `cur` outside the stack below the frame. -/
-structure LoopAt [Kraken.Labels] (S : Nat) (m : MachineData) (e base : BitVec 64) (n start : Nat) (d1 : DataMem)
+structure LoopAt [Host] (S : Nat) (m : MachineData) (e base : BitVec 64) (n start : Nat) (d1 : DataMem)
     (t : Nat) (m' : MachineData) : Prop where
   r14 : reg m' .r14 = BitVec.ofNat 64 t
   rbx : reg m' .rbx = reg m .rdx
@@ -82,7 +82,7 @@ structure LoopAt [Kraken.Labels] (S : Nat) (m : MachineData) (e base : BitVec 64
 
 /-- What a run of the trampoline from `m` knows throughout: the stack, the job's bytes apart from it, the job's
 invariant at the entry, and `d1`, the memory after the prologue, `m`'s but for the pushes. -/
-structure Ctx [Kraken.Labels] (S S' : Nat) (m : MachineData) (data e v base : BitVec 64) (n : Nat) (d1 : DataMem) :
+structure Ctx [Host] (S S' : Nat) (m : MachineData) (data e v base : BitVec 64) (n : Nat) (d1 : DataMem) :
     Prop where
   hS : S' + 48 ≤ S
   st : StackOk m S
@@ -95,7 +95,7 @@ structure Ctx [Kraken.Labels] (S S' : Nat) (m : MachineData) (data e v base : Bi
 
 /-- **The bytes of the walk on the tasks `[start, stop)` are within `Rd` and `Wr`**: the claim's stack, what the job's
 invariant states, `memset`'s GOT slot, the tasks' words. -/
-structure Within [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (S : Nat) (m : MachineData) (data e v base : BitVec 64)
+structure Within [Host] (Rd Wr : BitVec 64 → Prop) (S : Nat) (m : MachineData) (data e v base : BitVec 64)
     (n start stop : Nat) :
     Prop where
   stack : ∀ q, scratchRet m S q → Rd q ∧ Wr q
@@ -106,7 +106,7 @@ structure Within [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (S : Nat) (m : Mac
 
 /-- The prologue's effect: `stop` in RBX, `start` in R14, `e` in R15, `memset`'s address in R12, RSP 40 below,
 RBP, R13 and the direction flag kept, memory the same but for the pushes, which `Saves` gives. -/
-def ProOut [Kraken.Labels] (e : BitVec 64) (m m' : MachineData) : Prop :=
+def ProOut [Host] (e : BitVec 64) (m m' : MachineData) : Prop :=
   reg m' .rbx = reg m .rdx ∧ reg m' .r14 = reg m .rsi ∧ reg m' .r15 = e ∧ reg m' .r12 = memsetBV ∧
     rspOf m' = stackBelow m 40 ∧ reg m' .rbp = reg m .rbp ∧ reg m' .r13 = reg m .r13 ∧
     SameOutside m.dmem m'.dmem (InRange (stackBelow m 40) 40) ∧ Kept m.dmem m'.dmem ∧ Saves m m'.dmem ∧ m'.df = m.df
@@ -217,7 +217,7 @@ theorem inWordsOf_zero {base q : BitVec 64} {lo hi k : Nat} (h : InWordsOf [base
 
 namespace Ctx
 
-variable [Kraken.Labels] {S S' n : Nat} {m : MachineData} {data e v base : BitVec 64} {d1 : DataMem}
+variable [Host] {S S' n : Nat} {m : MachineData} {data e v base : BitVec 64} {d1 : DataMem}
   (C : Ctx S S' m data e v base n d1)
 
 include C
@@ -228,13 +228,13 @@ theorem n61 : n ≤ 2 ^ 61 := by have := C.cols; omega
 
 theorem rsp : S ≤ (rspOf m).toNat ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 := ⟨C.st.1, C.st.2.1⟩
 
-omit [Kraken.Labels] C in
+omit [Host] C in
 /-- The bytes the trampoline reads are job bytes. -/
 theorem readsJ {q : BitVec 64} (h : InRegions (padTailReads data e v) q) : PadTailJ data e v base n q := by
   obtain ⟨r, hr, hq⟩ := h
   exact ⟨r, List.mem_cons_of_mem _ hr, hq⟩
 
-omit [Kraken.Labels] C in
+omit [Host] C in
 /-- The column's bytes are job bytes. -/
 theorem colJ {q : BitVec 64} (h : InRange base (8 * n) q) : PadTailJ data e v base n q :=
   ⟨(base, 8 * n), List.mem_cons_self, h⟩

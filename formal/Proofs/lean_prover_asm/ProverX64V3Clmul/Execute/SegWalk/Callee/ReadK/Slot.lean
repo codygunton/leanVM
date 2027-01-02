@@ -83,7 +83,7 @@ theorem inR_iff {b p : BitVec 64} {N o n : Nat} (hnw : NoWrap b N) (ho : o < N) 
   rw [ProverX64V3Clmul.Execute.SegWalk.inRange_toNat (by unfold NoWrap; omega), e]
 
 /-- **What a leaf writes**: memory changed only in its writes' bytes. -/
-theorem leaf_outside [Kraken.Labels] {env : Env} (hwf : env.WFRo) {S : SState} {st' : MachineData}
+theorem leaf_outside [Host] {env : Env} (hwf : env.WFRo) {S : SState} {st' : MachineData}
     (hm : Match env S st') {mem : List Write} (hmem : S.mem = mem) {X : BitVec 64 → Prop}
     (h : AllOf (fun w ↦ ∃ b sz, env.regions[w.r]? = some (b, sz) ∧
       ∀ p, InRange (b + BitVec.ofNat 64 w.off) w.n p → X p) mem) :
@@ -106,7 +106,7 @@ variable [Host] {k : Nat} {c : RCtx} {x : UInt32} {σ1 : RtState} {h1 : SegHdrs}
 
 omit [Host] in
 /-- **A body's leaf** keeps the body's registers. -/
-theorem Rg.leaf [Kraken.Labels] {st st' : MachineData} (R : Rg c x st)
+theorem Rg.leaf [Host] {st st' : MachineData} (R : Rg c x st)
     {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {ks : List Reg64}
     {rv : List (Reg64 × Sym)} {mem : List Write} {S : SState}
     (hm : Match (renv c.F c.sa st rs ro ret) S st') (hS : body ks rv mem S = true) :
@@ -122,7 +122,7 @@ theorem Rg.leaf [Kraken.Labels] {st st' : MachineData} (R : Rg c x st)
 
 omit [Host] in
 /-- **A call's leaf** keeps them but RSP, at the return address. -/
-theorem Rg.call [Kraken.Labels] {st st' : MachineData} (R : Rg c x st)
+theorem Rg.call [Host] {st st' : MachineData} (R : Rg c x st)
     {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {ks : List Reg64}
     {rv : List (Reg64 × Sym)} {mem : List Write} {S : SState}
     (hm : Match (renv c.F c.sa st rs ro ret) S st') (hS : called ks rv mem S = true) :
@@ -140,26 +140,26 @@ theorem Rg.call [Kraken.Labels] {st st' : MachineData} (R : Rg c x st)
 
 omit [Host] in
 /-- The body's environment, with no further region. -/
-theorem RB.wf0 [Kraken.Labels] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
+theorem RB.wf0 [Host] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
     {ret : BitVec 64} : (renv c.F c.sa st [] [] ret).WFRo :=
   renv_wf (B.base P) (by simp) (by simp)
 
 omit [Host] in
 /-- The body's environment is the run's, with no further region. -/
-theorem RB.in0 [Kraken.Labels] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
+theorem RB.in0 [Host] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
     {ret : BitVec 64} : OIn c.E (renv c.F c.sa st [] [] ret) :=
   renv_in (B.base P) .nil
 
 omit [Host] in
 /-- With one to read. -/
-theorem RB.in1 [Kraken.Labels] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
+theorem RB.in1 [Host] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
     {ret : BitVec 64} {b : BitVec 64} {n : Nat} (h : Off c.E c.F c.sa st.dmem b n) :
     OIn c.E (renv c.F c.sa st [(b, n)] [2] ret) :=
   renv_in (B.base P) (.read h.2.2.2.2)
 
 omit [Host] in
 /-- With one to write. -/
-theorem RB.in1w [Kraken.Labels] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
+theorem RB.in1w [Host] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
     {ret : BitVec 64} {b : BitVec 64} {n : Nat}
     (h : ∀ i < n, c.E.Rd st.dmem (b + BitVec.ofNat 64 i) ∧ c.E.Wr st.dmem (b + BitVec.ofNat 64 i)) :
     OIn c.E (renv c.F c.sa st [(b, n)] [] ret) :=
@@ -167,20 +167,20 @@ theorem RB.in1w [Kraken.Labels] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 
 
 omit [Host] in
 /-- With one. -/
-theorem RB.wf1 [Kraken.Labels] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
+theorem RB.wf1 [Host] (P : c.Pre) {st : MachineData} (B : RB c σ1 h1 s1 tb1 st.dmem)
     {ret : BitVec 64} {ro : List Nat} {b : BitVec 64} {n : Nat} (h : Off c.E c.F c.sa st.dmem b n) :
     (renv c.F c.sa st [(b, n)] ro ret).WFRo :=
   renv_wf (B.base P) (by simp) fun e he ↦ by rw [List.mem_singleton.1 he]; exact h
 
 omit [Host] in
 /-- `bodyS`'s state with nothing more. -/
-theorem Rg.match0 [Kraken.Labels] {st : MachineData} (R : Rg c x st) {ret : BitVec 64} :
+theorem Rg.match0 [Host] {st : MachineData} (R : Rg c x st) {ret : BitVec 64} :
     Match (renv c.F c.sa st [] [] ret) (bodyS [] []) st :=
   match_body trivial R.rsp R.r12 trivial trivial
 
 omit [Host] in
 /-- `atS`'s state: region 2 at the register `r`. -/
-theorem Rg.matchAt [Kraken.Labels] {st : MachineData} (R : Rg c x st) {ret : BitVec 64}
+theorem Rg.matchAt [Host] {st : MachineData} (R : Rg c x st) {ret : BitVec 64}
     {ro : List Nat} {n : Nat} {r : Reg64} {b : BitVec 64} (hr : reg st r = b) :
     Match (renv c.F c.sa st [(b, n)] ro ret) (atS ro n r) st := by
   refine match_body ⟨rfl, trivial⟩ R.rsp R.r12 ⟨?_, trivial⟩ trivial
@@ -189,7 +189,7 @@ theorem Rg.matchAt [Kraken.Labels] {st : MachineData} (R : Rg c x st) {ret : Bit
 
 omit [Host] in
 /-- A byte of the callee's return address and the locals is below the pushes. -/
-theorem RCtx.Pre.loc_low [Kraken.Labels] (P : c.Pre) {o n : Nat} (ho : o < 48) (h : o + n ≤ 48)
+theorem RCtx.Pre.loc_low [Host] (P : c.Pre) {o n : Nat} (ho : o < 48) (h : o + n ≤ 48)
     {p : BitVec 64} (hp : InRange (c.F + BitVec.ofNat 64 o) n p) : c.Low p := by
   have := P.S_le; have := P.top; have hF := P.F_toNat
   rw [inR_iff (N := 48) (by unfold NoWrap; omega) ho h, hF] at hp
@@ -197,7 +197,7 @@ theorem RCtx.Pre.loc_low [Kraken.Labels] (P : c.Pre) {o n : Nat} (ho : o < 48) (
 
 omit [Host] in
 /-- **The body's locals written**: the same machine. -/
-theorem RB.locals [Kraken.Labels] {d d2 : DataMem} (P : c.Pre) (B : RB c σ1 h1 s1 tb1 d)
+theorem RB.locals [Host] {d d2 : DataMem} (P : c.Pre) (B : RB c σ1 h1 s1 tb1 d)
     (hk : Kept d d2) (hw : SameOutside d d2 c.Low) : RB c σ1 h1 s1 tb1 d2 :=
   B.write P hk hw (fun _ h ↦ .inr h) rfl (fun _ h ↦ h)
     (B.on.held.agree hk fun p hp ↦ hw p fun h ↦ notFoot B.on (P.low_stack h) hp) rfl (.refl _)
@@ -442,7 +442,7 @@ theorem page_stage (hE : c.E.Ok) (hp : Placed SegmentClosure17.code k) (P : c.Pr
 
 omit [Host] in
 /-- **A bucket's cell** is a region apart from the frame and the segment. -/
-theorem RB.bucketOff [Kraken.Labels] {d : DataMem} (P : c.Pre) (B : RB c σ1 h1 s1 tb1 d) {j : Nat}
+theorem RB.bucketOff [Host] {d : DataMem} (P : c.Pre) (B : RB c σ1 h1 s1 tb1 d) {j : Nat}
     (hj : j ≤ h1.x.over.mask) (hf : (h1.x.over.ctrl j).toNat < 0x80) :
     Off c.E c.F c.sa d (bucketAt h1.x.overCtrl j + 8#64) 32 := by
   obtain ⟨b, hb, o, hle, hbo⟩ := B.on.held.overCell_at hj hf

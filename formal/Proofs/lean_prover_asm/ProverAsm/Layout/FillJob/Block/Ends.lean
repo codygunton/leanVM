@@ -24,11 +24,11 @@ open ProverAsm.Model.Witness.Tables (TableKind)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {S frameSize bufOff : Nat} {kind : TableKind}
+variable [Host] {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The frame region does not wrap.** -/
 theorem frame_noWrap (hstk : StackOk m0 S) (hS8 : 8 ≤ S) (hnw : NoWrap (rspOf m0) frameSize) :
     NoWrap (Fragment.fragBase m0) (frameSize + 8) := by
@@ -177,7 +177,7 @@ end
 /-! ## The end -/
 
 section
-variable [Kraken.Labels] {S frameSize bufOff : Nat} {kind : TableKind}
+variable [Host] {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 m : MachineData}
 

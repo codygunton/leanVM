@@ -34,7 +34,7 @@ abbrev roomC : SBool :=
     (.not (.cmp .eq .W64 nS (.bin .sub .W64 (.load 1 0 8) (.load 1 16 8))))
 
 /-- **The room test**: taken when the `n` forms do not fit after the `l` elements in the capacity `c`. -/
-theorem room_iff [Kraken.Labels] {env : Env} {bb : Bool} {c l n : Nat} (hl : l ≤ c) (hc : c < 2 ^ 64)
+theorem room_iff [Host] {env : Env} {bb : Bool} {c l n : Nat} (hl : l ≤ c) (hc : c < 2 ^ 64)
     (hn : n < 2 ^ 64) (h0 : env.load 1 0 8 = BitVec.ofNat 64 c) (h16 : env.load 1 16 8 = BitVec.ofNat 64 l)
     (hN : nS.eval env = BitVec.ofNat 64 n) (h : roomC.eval env = bb) : bb = true ↔ c < l + n := by
   rw [gt_test _ _ h, hN]

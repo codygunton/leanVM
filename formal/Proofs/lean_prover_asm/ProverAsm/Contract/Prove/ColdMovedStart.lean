@@ -39,7 +39,7 @@ set_option Elab.async false
 
 public section
 
-private theorem all_sub [Kraken.Labels] {tb : BitVec 64} : imageRegions proveImage tb ⊆ imageList tb := fun _ hr ↦ by
+private theorem all_sub [Host] {tb : BitVec 64} : imageRegions proveImage tb ⊆ imageList tb := fun _ hr ↦ by
   rcases List.mem_append.mp hr with hr | hr
   · exact List.mem_append_left _ (prove_sub_all.all hr)
   · exact List.mem_append_right _ (prove_sub_all.cells tb hr)

@@ -101,7 +101,7 @@ def Reads (inputs : BitVec 64 → Prop) (P : DataMem → Prop) (d : DataMem) : P
 the products' constants (`productsRodata`) and `memcpy`'s and `memset`'s GOT slots apart from what it
 writes, the regions `outs`; its environment `P` read from the bytes `inputs` (`Reads`); the regions
 mapped, off the stack and pairwise apart; the inputs apart from them and from the stack. -/
-def TaskPre [Kraken.Labels] (S : Nat) (inputs : BitVec 64 → Prop) (P : DataMem → Prop)
+def TaskPre [Host] (S : Nat) (inputs : BitVec 64 → Prop) (P : DataMem → Prop)
     (outs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   m.df = false ∧ StackOk m S ∧ (rspOf m).toNat % 16 = 8 ∧ RodataPre S productsRodata outs m ∧
     GotAt m S outs ["memcpy", "memset"] ∧ Reads inputs P m.dmem ∧
@@ -111,7 +111,7 @@ def TaskPre [Kraken.Labels] (S : Nat) (inputs : BitVec 64 → Prop) (P : DataMem
 
 /-- `memcpy` and `memset` may be called in the closure (`DataRule`): RSP `8` modulo `16`, the direction flag clear, the
 fixed bytes of the library's data in place, none of them in the closure's stack or `outs`. -/
-def TaskData [Kraken.Labels] (rt : Runtime) (S : Nat) (outs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+def TaskData [Host] (rt : Runtime) (S : Nat) (outs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   DataRule rt (fun p ↦ scratchRet m S p ∨ InRegions outs p) m
 
 /-- A closure's return: the direction flag clear, the callee-saved registers and mapped memory kept,
@@ -192,7 +192,7 @@ identity's runs sorted (`runs` finds the first by `partition_point`); `eq`'s low
 (`SplitEq::sum` shifts by `loBits & 63`, `shlx`/`shrx`, the model by `loBits`); the full pairs
 within the rows (`SplitEq::sum`'s block end `((p >> loBits) + 1) << loBits` is a 64-bit word, which
 wraps to a loop without end at a pair of `2 ^ 63`); a factor of `eq` for each pair (`EqCovers`). -/
-def RmsPre [Kraken.Labels] (S : Nat) (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq)
+def RmsPre [Host] (S : Nat) (R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq)
     (values : Array E) (index : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ RmsEnvAt inputs d (reg m .rsi) R fullPairs identity eq values)
       [(reg m .rdi, 96)] m ∧
@@ -235,7 +235,7 @@ sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed 
 rows and the rows half the scalars' rows of four, each rounded up (else the code takes a slice past
 its end); a factor of `eq` for each pair
 (`EqCovers`); `memcpy` may be called (`TaskData`). -/
-def FamsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
+def FamsPre [Host] (rt : Runtime) (S : Nat) (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
     (r : E) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (dst : BitVec 64) (index : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FamsEnvAt inputs d (reg m .rsi) pairs rows identity values r identityPairs eq dst)
@@ -282,7 +282,7 @@ def LoFits (eq : SplitEq) (groups : Nat) : Prop := min groups (2 ^ (eq.loBits - 
 /-- The task's entry state: the task in RDX, below the tasks; the `SplitEq` fitting the groups, its `lo8` covering their low
 indices; the identity's runs sorted (the code finds a group's run by binary search, `partition_point`); `memcpy` may be
 called (`TaskData`). -/
-def VMessagePre [Kraken.Labels] (rt : Runtime) (S : Nat) (values : Array E) (ones : List (Nat × Nat))
+def VMessagePre [Host] (rt : Runtime) (S : Nat) (values : Array E) (ones : List (Nat × Nat))
     (eq : SplitEq) (task : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ VMessageEnvAt inputs d (reg m .rsi) values ones eq) [(reg m .rdi, 96)] m ∧
     (reg m .rdx).toNat = task ∧ task * Vertical.TASK < (values.size + 63) / 64 ∧
@@ -356,7 +356,7 @@ def vfoldOut (dst : Fin 3 → BitVec 64) (j : Fin 3 × Nat) : BitVec 64 × Nat :
 /-- The task's entry state: the task in RDX, below the tasks; the outputs 32-aligned (the groups'
 `vmovntdq` stores); `eq` fits each tree's output groups (`EqFits`), its `lo8` covering their low indices (`LoFits`); each
 input as the code reads it (`VInputOk`); `memcpy` and `memset` may be called (`TaskData`). -/
-def VFoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
+def VFoldPre [Host] (rt : Runtime) (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E)
     (eq : SplitEq) (dst : Fin 3 → BitVec 64) (i : Nat) (inp : BitVec 64 → Prop) (m : MachineData) :
     Prop :=
   TaskPre S inp (fun d ↦ VFoldEnvAt inp d (reg m .rsi) inputs r eq dst)
@@ -389,7 +389,7 @@ def FoldWindowEnvAt (inp : BitVec 64 → Prop) (d : DataMem) (env : BitVec 64) (
 /-- The window's entry state: the first row `base` in RSI, the output's `4·n` slots at RDX, RCX; the
 identity's runs sorted; the output 8-aligned (`Stream::copy` copies the bytes past its streamed
 blocks as `rest & 56`); the fixed bytes of the library's data in place, none of them written (`memcpy` reads them). -/
-def FoldWindowPre [Kraken.Labels] (rt : Runtime) (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
+def FoldWindowPre [Host] (rt : Runtime) (S : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
     (base n : Nat) (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   TaskPre S inputs (fun d ↦ FoldWindowEnvAt inputs d (reg m .rdi) identity values r)
       [(reg m .rdx, 24 * (4 * n))] m ∧
@@ -485,7 +485,7 @@ def Inv [Kraken.Labels] (y : SlotView) (d : DataMem) : Prop :=
 
 /-- The bytes the trampoline reads or writes: the words, the slots, the `tls_index`, the running
 thread's `WORKER_ID` at `cell`. -/
-def J [Kraken.Labels] (y : SlotView) (cell : BitVec 64) (p : BitVec 64) : Prop :=
+def J [Host] (y : SlotView) (cell : BitVec 64) (p : BitVec 64) : Prop :=
   y.Slots p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange (addrOf tlsIndex) 16 p ∨ InRange cell 8 p
 
 end SlotView

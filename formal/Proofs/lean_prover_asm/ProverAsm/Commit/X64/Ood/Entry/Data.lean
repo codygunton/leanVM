@@ -87,7 +87,7 @@ def OodStop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (
         OffLines T lines' (proofBlockOf m0 d.dmem)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64}
   {m0 m d : MachineData} {lines : Nat → BitVec 64 × Nat} {buf : BitVec 64} {cap : Nat}
 

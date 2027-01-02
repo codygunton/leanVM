@@ -74,7 +74,7 @@ theorem c330_432m : (c330.dirty ++ []).all (covered (σS1 13 true) [] c330 (c432
   decide
 
 /-- The block's chunks at lane `c` under the edge `σ330` (or `σ320`, which extends it). -/
-theorem chunk_σ [Kraken.Labels] {a : QuadArgs} {σ : List (Nat × Sym)} (hσ : ∀ r < 4, sv σ (64 + r) = a8 (42 + r)) {E : Env}
+theorem chunk_σ [Host] {a : QuadArgs} {σ : List (Nat × Sym)} (hσ : ∀ r < 4, sv σ (64 + r) = a8 (42 + r)) {E : Env}
     {i c : Nat} (h58 : E.vars 58 = BitVec.ofNat 64 c) (h42 : E.vars 42 = a.shape.row 0 i)
     (h43 : E.vars 43 = a.shape.row 1 i) (h44 : E.vars 44 = a.shape.row 2 i) (h45 : E.vars 45 = a.shape.row 3 i) :
     ChunkG a (gOf σ E) i c := fun r hr => by
@@ -118,7 +118,7 @@ theorem y1_bot {a : QuadArgs} {d0 : DataMem} {i l p : Nat} (hp : p < 2) :
   simp only [show ¬p + 2 < 2 by omega, ↓reduceIte]
 
 /-- **The lanes after the first stage**, from the chunks' words, the input's. -/
-theorem S1L_of [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {b i c : Nat} {mul : Bool}
+theorem S1L_of [Host] {a : QuadArgs} {d0 : DataMem} {E : Env} {b i c : Nat} {mul : Bool}
     (hT : K.ofLane (UInt64.ofBitVec (E.vars 29)) = a.tws.getD 0 0)
     (hmul : mul = false → a.tws.getD 0 0 = 0)
     (hld : ∀ r < 4, ∀ w < 2, ∀ t < 4, kOf (ld b r w t) E = xin a d0 i (c + 4 * w + t) r) :

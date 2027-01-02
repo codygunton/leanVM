@@ -23,7 +23,7 @@ public section
 theorem InWords.perm {bs bs' : List (BitVec 64 × Nat)} (h : bs.Perm bs') {q : BitVec 64} (hq : InWords bs q) : InWords bs' q :=
   hq.imp fun _ hb ↦ ⟨h.mem_iff.mp hb.1, hb.2⟩
 
-theorem AllocRd.perm [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
+theorem AllocRd.perm [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
     (h : bs.Perm bs') {q : BitVec 64} (hq : AllocRd S R W m bs q) : AllocRd S R W m bs' q :=
   hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right (InWords.perm h))))
 
@@ -31,11 +31,11 @@ theorem AllocWr.perm {S : Nat} {W : BitVec 64 → Prop} {m : MachineData} {bs bs
     {q : BitVec 64} (hq : AllocWr S W m bs q) : AllocWr S W m bs' q :=
   hq.imp_right (Or.imp_right (InWords.perm h))
 
-theorem CallBack.perm [Kraken.Labels] {S S₀ : Nat} {R W X : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
+theorem CallBack.perm [Host] {S S₀ : Nat} {R W X : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
     {st st' : MachineState} (h : bs'.Perm bs) (hb : CallBack S S₀ R W m bs X st st') : CallBack S S₀ R W m bs' X st st' :=
   ⟨hb.pc, hb.rsp, hb.regs, hb.df, fun q hq ↦ hb.mem q (hq.perm h), fun q hq ↦ hb.mapped q (hq.perm h)⟩
 
-theorem NewBlock.perm [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
+theorem NewBlock.perm [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs bs' : List (BitVec 64 × Nat)}
     {d : DataMem} {p : BitVec 64} {n : Nat} (h : bs'.Perm bs) (hb : NewBlock S R W m bs d p n) : NewBlock S R W m bs' d p n :=
   { hb with off := fun q hq hr ↦ hb.off q hq (hr.perm h) }
 
@@ -83,25 +83,25 @@ theorem AllocGo.perm : ∀ (k : Nat) (bs bs' : List (BitVec 64 × Nat)) (st : Ma
       exact .tls h pc idx nw fun st' h1 h2 ↦ go hp (k st' (h1.perm hp) h2)
     | malloc h pc pos k =>
       refine .malloc h pc pos fun st' cs h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩
-      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl⟩))
+      rcases h2 with ⟨h2, rfl, hr'⟩ | ⟨h2, h3, rfl⟩
+      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl, hr'⟩))
       · exact go (hp.cons _) (k st' _ (h1.perm hp) (.inr ⟨h2.perm hp, h3, rfl⟩))
     | calloc h pc pos k =>
       refine .calloc h pc pos fun st' cs ⟨h1, h2⟩ ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, h4, rfl⟩
-      · exact go hp (k st' bs ⟨h1.perm hp, .inl ⟨h2, rfl⟩⟩)
+      rcases h2 with ⟨h2, rfl, hr'⟩ | ⟨h2, h3, h4, rfl⟩
+      · exact go hp (k st' bs ⟨h1.perm hp, .inl ⟨h2, rfl, hr'⟩⟩)
       · exact go (hp.cons _) (k st' _ ⟨h1.perm hp, .inr ⟨h2.perm hp, h3, h4, rfl⟩⟩)
     | memalign h pc al pos nw out k =>
       refine .memalign h pc al pos nw (fun q hq ↦ ⟨(out q hq).1.perm hp, (out q hq).2⟩) fun st' cs h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
-      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl⟩))
+      rcases h2 with ⟨h2, rfl, hr'⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
+      · exact go hp (k st' bs (h1.perm hp) (.inl ⟨h2, rfl, hr'⟩))
       · exact go (hp.cons _) (k st' _ (h1.perm hp) (.inr ⟨h2, p, h3, h4.perm hp, h5, rfl⟩))
     | @free S₀ h pc b mem arg k =>
       exact .free h pc (hp.mem_iff.mp mem) arg fun st' h1 ↦ go (hp.erase b) (k st' (h1.perm (hp.erase b)))
     | @realloc S₀ h pc b mem arg pos k =>
       refine .realloc h pc (hp.mem_iff.mp mem) arg pos fun st' cs h1 ↦ ?_
-      rcases h1 with ⟨h1, h2, rfl⟩ | ⟨h1, h2, h3, h4, rfl⟩
-      · exact go hp (k st' bs (.inl ⟨h1, h2.perm hp, rfl⟩))
+      rcases h1 with ⟨h1, h2, rfl, hr'⟩ | ⟨h1, h2, h3, h4, rfl⟩
+      · exact go hp (k st' bs (.inl ⟨h1, h2.perm hp, rfl, hr'⟩))
       · exact go ((hp.erase b).cons _) (k st' _ (.inr ⟨h1.perm (hp.erase b), h2.perm (hp.erase b), h3, h4, rfl⟩))
 
 end

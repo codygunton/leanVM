@@ -39,7 +39,7 @@ theorem not_pathMask [Kraken.Labels] {d : DataMem} (h : BadMask d) : ¬ PathMask
   absurd ((h' 0 (by decide)).symm.trans (h 0 (by decide))) (by decide)
 
 /-- The constant keeps these bytes. -/
-theorem BadMask.keep [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {W : BitVec 64 → Prop} (h : BadMask m.dmem) (he : Base rt S σ m) (hr : Run rt σ σ' W m m')
+theorem BadMask.keep [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {W : BitVec 64 → Prop} (h : BadMask m.dmem) (he : Base rt S σ m) (hr : Run rt σ σ' W m m')
     (hW : ∀ p, W p → scratchRet m S p ∨ Stat p) : BadMask m'.dmem := fun i hi ↦ by
   obtain ⟨h1, h2, h3⟩ := he.read_ok (r := (la ".LCPI1124_0", 16)) (by simp [hrkReads, hrkImageReads]) hi
   exact (hr.get_eq (he.img.2.2.2.2.2.1 i hi) h1 fun hw ↦ (hW _ hw).elim h2 h3).trans (h i hi)

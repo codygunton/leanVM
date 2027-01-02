@@ -50,8 +50,9 @@ def VwNew (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (n c p l : Nat) : P
 
 /-- **`vec_with`'s result**: `ALLOC_FAILED` (the capacity all ones, the status the pointer's low
 `u32`, the live blocks unchanged), or the `Vec` (`VwNew`). -/
-def VwOut (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (n c p l : Nat) : Prop :=
-  (c = 2 ^ 64 - 1 ∧ p % 2 ^ 32 = allocFailed ∧ σ1.live = σ0.live) ∨ VwNew S σ0 σ1 m0 d n c p l
+def VwOut [Host] (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (n c p l : Nat) : Prop :=
+  (c = 2 ^ 64 - 1 ∧ p % 2 ^ 32 = allocFailed ∧ σ1.live = σ0.live ∧
+    (4 * n + 4 ≤ 2 ^ 63 → Host.refuses)) ∨ VwNew S σ0 σ1 m0 d n c p l
 
 /-- `AllocArm`'s count (word `4`): the kind `4`, below `2^32`, at most the sizes left; `arm` past
 it. -/
@@ -61,14 +62,14 @@ def CntOk (arms : List Nat) (m0 : MachineData) (d : DataMem) : Prop :=
 /-- **After `vec_with`** (`vwRet`): DF clear, the count, R15 (ghost `45`) the count, ghost `46` the
 sizes' pointer, the runtime at some `σ1` given nothing, the hole as at the entry, the result in the
 ghosts `42` to `44`. -/
-def VwP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat)
+def VwP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ CntOk arms m0 d.dmem ∧ (g 45).toNat = w m0 4 ∧ (g 46).toNat = szp m0 ∧
     ∃ σ1, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
       VwOut S σ0 σ1 m0 d (w m0 4) (g 42).toNat (g 43).toNat (g 44).toNat
 
 /-- **Past the copy** (`vwCp`): as `VwP`, the `Vec` (not `ALLOC_FAILED`) in the frame's words. -/
-def CpP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat)
+def CpP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ CntOk arms m0 d.dmem ∧ (g 45).toNat = w m0 4 ∧ (g 46).toNat = szp m0 ∧
     ∃ σ1 c p l, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧ VecAt d.dmem m0 c p l ∧
@@ -77,7 +78,7 @@ def CpP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Na
 /-- **The sizes' loop at index `i`**, the `Vec` `(n, q, i)` in the frame (`n` the count), the
 runtime at `σ1`: RBP `8 i` (ghost `47`); the block of `4 n` bytes at `q` live and handed out; the
 first `i` sizes below `2^32` and in the block. -/
-def SzF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat) (m0 : MachineData)
+def SzF [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) (σ1 : RtState) (q i : Nat) : Prop :=
   RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧ VecAt d.dmem m0 (w m0 4) q i ∧
     (g 47).toNat = 8 * i ∧ i < w m0 4 ∧ q ≠ 0 ∧ q % 4 = 0 ∧ 4 * w m0 4 + 4 ≤ 2 ^ 63 ∧
@@ -87,7 +88,7 @@ def SzF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Na
 
 /-- **The sizes' loop** (`szLoop`): DF clear, the count, R15 `8 n` (ghost `45`), ghost `46` the
 sizes' pointer, at some index (`SzF`). -/
-def SzP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat)
+def SzP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ CntOk arms m0 d.dmem ∧ (g 45).toNat = 8 * w m0 4 ∧ (g 46).toNat = szp m0 ∧
     ∃ σ1 q i, SzF rt S σ0 arms m0 g d σ1 q i
@@ -95,7 +96,7 @@ def SzP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (arms : List Na
 /-- **`BAD_INPUT` past the allocation** (`err108`): `decodeHint` failing on the answer `true`; the
 frame's `Vec`'s capacity `c` and pointer `p`: no block for `c = 0`, else the live block of `4 c`
 bytes at `p`, handed out. -/
-def E108P [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String)
+def E108P [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String)
     (arms : List Nat) (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) [true]
       (.error badInput) ∧
@@ -109,7 +110,7 @@ def E108P [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List
 
 /-- **After `free` of the block** (`freed`): `BAD_INPUT` at `out`, `decodeHint` failing on `true`,
 the runtime at some `σ2` given nothing, the live blocks the entry's. -/
-def FreedP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (names : List String) (arms : List Nat)
+def FreedP [Host] (rt : Runtime) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) [true]
       (.error badInput) ∧ StatusRHintAt d.dmem (reg m0 .rdi) (.error badInput) ∧

@@ -38,7 +38,7 @@ def Saved (B : Nat) (m0 : MachineData) (sv : List (Nat × BitVec 64)) (m : Machi
   ∀ q ∈ sv, WordAt m.dmem (base B m0 + BitVec.ofNat 64 q.1) 8 q.2.toNat
 
 /-- A region that a walk from `m` only reads: off the function's stack and off the writer's regions. -/
-def ReadAt [Kraken.Labels] (S : Nat) (a : BitVec 64) (m0 m : MachineData) (r : BitVec 64 × Nat) : Prop :=
+def ReadAt [Host] (S : Nat) (a : BitVec 64) (m0 m : MachineData) (r : BitVec 64 × Nat) : Prop :=
   0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ i < r.2, (m.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome ∧ ¬ scratchRet m0 S (r.1 + BitVec.ofNat 64 i) ∧
     ¬ InRegions (writerRegions a) (r.1 + BitVec.ofNat 64 i)
 
@@ -55,7 +55,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sf B : Nat} {σ0 σ σ' : RtState} {a : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S Sf B : Nat} {σ0 σ σ' : RtState} {a : BitVec 64} {m0 m m1 : MachineData}
   {W : BitVec 64 → Prop}
 
 section

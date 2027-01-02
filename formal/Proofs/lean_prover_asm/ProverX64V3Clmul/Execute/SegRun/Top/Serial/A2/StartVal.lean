@@ -105,7 +105,7 @@ theorem add32 {a b : Nat} (h : a + b < 2 ^ 32) :
   simp only [BinOp.apply, ext, low, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits]
   omega
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **`p.start(k)`'s frame and `next_free`** in the ghosts of 1339: `at2`'s `fp`, `nf` and the steps `ds`, `dn`. -/
 theorem startKS_eval {fp nf ds dn k : Nat} (h210 : E.vars 210 = pair32 fp nf) (h218 : E.vars 218 = pair32 ds dn)

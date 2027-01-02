@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 /-- **An allocation of `n` bytes from `m` that left `d` with the block `q`**, and the runtime at `σ'`. -/
-structure Taken [Kraken.Labels] (σ σ' : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
+structure Taken [Host] (σ σ' : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
     Prop where
   inv : ∃ h, HeapInv σ' d h
   apart : LiveApart σ' d
@@ -40,7 +40,7 @@ structure Taken [Kraken.Labels] (σ σ' : RtState) (m : MachineData) (d : DataMe
   threads : SameThreads σ σ'
 
 /-- The core's block. -/
-theorem AllocOk.taken [Kraken.Labels] {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64} {n : Nat}
+theorem AllocOk.taken [Host] {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64} {n : Nat}
     (h : AllocOk σ m d q n) : Taken σ (grant σ q n) m d q n where
   inv := h.inv
   apart := h.apart
@@ -61,7 +61,7 @@ theorem AllocOk.taken [Kraken.Labels] {σ : RtState} {m : MachineData} {d : Data
   threads := ⟨rfl, rfl⟩
 
 /-- The block handed out, in a state that keeps the allocation's memory mapped. -/
-theorem Taken.handed [Kraken.Labels] {B S : Nat} {σ σ' : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
+theorem Taken.handed [Host] {B S : Nat} {σ σ' : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
     {n : Nat} (h : Taken σ σ' m d q n) (hpre : RtPre (wrt B) S σ m) (G : BitVec 64 → Prop) {m' : MachineData}
     (hk : Kept d m'.dmem) : Handed S σ σ' G m m' q n :=
   ⟨fun i hi => hk _ (h.mapped i hi), h.nowrap, fun i hi =>
@@ -69,7 +69,7 @@ theorem Taken.handed [Kraken.Labels] {B S : Nat} {σ σ' : RtState} {m : Machine
 
 /-- **The aligned block**: `d` is `m` with the filler's header at `h + 8`, the block's header at `q - 8` and the bump
 word after the block. -/
-theorem aligned_ok [Kraken.Labels] {σ : RtState} {m : MachineData} {d : DataMem} {h q n : Nat}
+theorem aligned_ok [Host] {σ : RtState} {m : MachineData} {d : DataMem} {h q n : Nat}
     (hi : HeapInv σ m.dmem h) (hla : LiveApart σ m.dmem) (hg : GotSlots σ m.dmem) (h0 : 0 < n) (hq : h + 48 ≤ q)
     (h16 : q % 16 = 0) (hn : q + n ≤ 0x1ffffff0) (hw0 : WordAt d bumpW 8 (bumpNext (q - 16) n))
     (hw1 : WordAt d (BitVec.ofNat 64 (h + 8)) 8 (q - h - 32)) (hw2 : WordAt d (BitVec.ofNat 64 (q - 8)) 8 n)

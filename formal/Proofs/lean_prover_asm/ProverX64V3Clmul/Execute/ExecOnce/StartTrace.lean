@@ -44,18 +44,18 @@ variable [Host] {t' : Nat → MachineState} {Refused : Nat → Prop} {b : Prover
 /-- **The run from Prove's entry on one execution**: what follows `start`'s return is `h`. -/
 theorem entry_on_start {G : Nat → Prop} (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (I : LegalCall b x R tb cell off M t)
     -- `t'` is one execution from Prove's entry. `hstart`: `start`'s contract at the call that Prove makes, on `t'`. It allows a refusal.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
     (hG : ∀ k, Refused k → G k) (hA : ∀ k, AllocAbort (t' k) → G k)
     (h : ∀ r, StartReturned shimRepr b tb x r → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r → Eventually (step1 Host.exe) (Later t' 0 G) r) : ∃ k, G k := by
-  have := (later_of_eventually ht (entry_started_cont I.hyp I.image hp (hstart G hG hA) L.path I.hole I.ready.random I.live (fun q hq hx ↦
+  have := (later_of_eventually ht hbase (entry_started_cont I.hyp I.image hp (hstart G hG hA) L.path I.hole I.ready.random I.live (fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr ↦ later_at ht h0 (h r hr))) 0 (Nat.le_refl _) h0
   exact this.imp fun _ h ↦ h.2
 
 /-- **`start`'s contract on the execution `t'`, from the contracts of the single calls that ask for random bytes**: they may refuse, ask for the same call again for ever, or have no return. `hmask`: the bytes of the path's constant at Prove's entry. -/
-theorem startOnTrace_calls {So : Nat} {V : Hrk.Seen} {eno : BitVec 64} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (ht : Trace t') (hL : HrkCallsOn t' b.rt b.rt.budget eno V)
+theorem startOnTrace_calls {So : Nat} {V : Hrk.Seen} {eno : BitVec 64} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (hL : HrkCallsOn t' b.rt b.rt.budget eno V)
     (himg : CallImage proveImageAll b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) :
     StartOnTrace t' (fun k ↦ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k) shimRepr b tb x R :=
-  fun _ hR hA m hat hpre K ↦ .done _ (start_of_leaf hl B hT0 himg hmask ht (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ leafLater_on (randomPlaced_of_list hl) hL ht
+  fun _ hR hA m hat hpre K ↦ .done _ (start_of_leaf hl B hT0 himg hmask ht hbase (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ leafLater_on (randomPlaced_of_list hl) hL ht hbase
     (fun i k mh h1 h2 h3 ↦ hR k (.inl ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩)) (fun i mh h1 h2 ↦ hR i (.inr (.inl ⟨a, m, mh, h1, hs, hat, h2⟩))) fun i k mh h1 h2 ↦ hR k (.inr (.inr ⟨a, i, m, mh, h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h, hs, hat, h2⟩))) hpre K)
 
 end

@@ -51,14 +51,14 @@ def Std0 (c : Cut2) : Bool :=
 
 /-- **The runtime at `σ` in `d`**, the blocks `F` freed: its state, and its memory what it owned at
 the entry, what was not data memory then, or a freed block; the threads those of the entry. -/
-def RtF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
+def RtF [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
   RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions F a) ∧ SameThreads σ0 σ
 
 /-- **The memory at a cut**: the trees' blocks the live `L` and the freed `F`; the runtime at some
 `σ` after `F`, its live blocks `L` and the others of the entry's; the direction flag clear; the
 live blocks as at the entry; the hole as at the entry (`HoleKept`). -/
-def Mem [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ns : List (Option Node))
+def Mem [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ns : List (Option Node))
     (L F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   d.df = false ∧ (L ++ F).Perm (treeBlocks ns) ∧
     (∃ σ σr, RtF rt σ0 m0 F σ d ∧ σ0.live.Perm (treeBlocks ns ++ σr) ∧ σ.live.Perm (L ++ σr)) ∧

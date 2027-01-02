@@ -32,11 +32,11 @@ open ProverX64V3Clmul.Shim.ExecuteWith (AtFirstOnce)
 @[expose] public section
 
 /-- **The blocks that the witness's elements name at a call of `execute_once` at `m`**, in the runtime's state `σ` with the shared memory `H`: live, with no shared byte, none of the lanes' buffer. -/
-def OwnElems [Kraken.Labels] (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (program : ProverAsm.Model.Shim.Program) : Prop :=
+def OwnElems [Host] (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (program : ProverAsm.Model.Shim.Program) : Prop :=
   ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m
 
 /-- **What a caller of `cpu::prove` owns at the call at `m`**: the arguments with the witness in memory, where each block that an element names is in `Lw`; and the blocks `Lw` are live. -/
-def CallerOwn [CallShape] [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) (Lw : List HeapBlock) : Prop :=
+def CallerOwn [CallShape] [Host] (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) (Lw : List HeapBlock) : Prop :=
   CpuProvePreGot (owned Lw) rt S σ x program bl ρ m ∧ InputsOff (owned Lw) H (fun _ ↦ False) S σ program bl m ∧ ∀ b ∈ Lw, b ∈ σ.live
 
 end
@@ -44,7 +44,7 @@ end
 public section
 
 /-- The shared reads grow with the witness's blocks. -/
-theorem eoReadsOf_mono [Kraken.Labels] {f : Call} {wb wb' pb : List Region} {q : BitVec 64} (h : ∀ b ∈ wb, b ∈ wb') (hq : eoReadsOf f wb pb q) : eoReadsOf f wb' pb q :=
+theorem eoReadsOf_mono [Host] {f : Call} {wb wb' pb : List Region} {q : BitVec 64} (h : ∀ b ∈ wb, b ∈ wb') (hq : eoReadsOf f wb pb q) : eoReadsOf f wb' pb q :=
   hq.imp_right (.imp_left fun ⟨b, hb, hin⟩ ↦ ⟨b, (List.mem_append.1 hb).elim (List.mem_append_left _) fun hb ↦ List.mem_append_right _ (h b hb), hin⟩)
 
 variable [Host] {rt : Runtime} {S1 : Nat} {V : ExecVocab} {Z H : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool}

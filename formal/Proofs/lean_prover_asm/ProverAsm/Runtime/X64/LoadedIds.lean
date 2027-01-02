@@ -39,11 +39,11 @@ public section
 theorem counter_static : (threadIdCounterLabel, 8) ∈ proveImageAll.statics := by decide +kernel
 
 /-- **At the first call of a process that loaded the file, no thread id is given yet.** -/
-theorem counter_of_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray} (hX : lay.structuralOkExt spec X = true)
+theorem counter_of_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray} {Lb Rf tp} (hX : lay.structuralOkExt spec X = true)
     (h : counterOk spec lay X bs = true) {k : Nat} {blk : BitVec 64} {d : DataMem} (hF : BytesFirst spec lay X bs k blk d) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     WordAt d (addrOf threadIdCounterLabel) 8 0 := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   unfold counterOk at h
   split at h
   · next f hf => exact staticWord_zero (hF f hf) (layoutAddr_host hX) (beq_iff_eq.mp h)

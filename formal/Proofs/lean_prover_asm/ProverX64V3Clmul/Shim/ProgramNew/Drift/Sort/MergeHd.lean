@@ -101,7 +101,7 @@ theorem DoneM.one_le {m0 : MachineData} {xs : List Ent} {eager : Bool} {g : Nat 
 /-! ## The stack in the frame -/
 
 /-- A byte the frame holds, loaded. -/
-theorem load_byte [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n off v : Nat}
+theorem load_byte [Host] {E : Env} {r : Nat} {b : BitVec 64} {n off v : Nat}
     (hb : E.regions[r]? = some (b, n)) (h : BytesAt E.mem0 (b + BitVec.ofNat 64 off) [UInt8.ofNat v])
     (hv : v < 256) : E.load r off 1 = BitVec.ofNat 64 v := by
   rw [Env.load_of_bytesAt (n := 1) (bs := [UInt8.ofNat v]) rfl (by rw [Env.base_eq hb]; exact h), ofBytes_natCast]
@@ -179,7 +179,7 @@ theorem split_top {kk : Nat} {eager : Bool} {W : List Ent} {rs : List Nat} {prev
   rwa [List.head?_append_of_ne_nil _ (List.ne_nil_of_length_pos (by simp; omega))] at hhd
 
 section
-variable [Kraken.Labels] {E : Env} {b : BitVec 64} {rs ds : List Nat}
+variable [Host] {E : Env} {b : BitVec 64} {rs ds : List Nat}
 
 /-- **The top's depth**, read from the frame at the stack's length. -/
 theorem load_depth (hb : E.regions[0]? = some (b, 792)) (h : StackAt E.mem0 b rs ds) (hd : DepthsOk ds)

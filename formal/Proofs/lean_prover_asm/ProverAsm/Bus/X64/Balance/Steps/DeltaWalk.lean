@@ -25,7 +25,7 @@ open ProverAsm.Contract.Bus.BalanceCallees (TermGrowOneSpec)
 /-! ## Conditions -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A 4-byte tag `m` that is `n`. -/
 theorem c32_t {m n : Nat} (hv : env.load 7 0 4 = BitVec.ofNat 64 m) (hm : m < 3) (hn : n < 3)

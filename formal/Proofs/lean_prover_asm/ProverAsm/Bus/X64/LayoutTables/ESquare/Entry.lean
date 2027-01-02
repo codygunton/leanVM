@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.ESquare.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.ESquare
+import ProverAsm.Heavy
 
 /-!
 # `E::square`: the walks and their checks; from the entry to the last load
@@ -42,11 +43,11 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 def σLd : List (Nat × Sym) := ldRegs.map fun p => (p.2, (wEntry.S0.reg p.1).getD (.lit 0))
 
 /-- The edge's check. -/
-theorem ld_edge : edgeOk2 σLd entry ld 2 wEntry.S0 [(0, 0, 48)] = true := by decide +kernel
+theorem ld_edge : edgeOk2 σLd entry ld 2 wEntry.S0 [(0, 0, 48)] = true := by heavy_decide
 
 /-- The frame's writes are `ld`'s dirty range. -/
 theorem ld_covered : ([(0, 0, 48)] : List (Nat × Nat × Nat)).all (covered σLd [] entry ld) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The walk from `ld`, checked here with the entry walk's values -/
 
@@ -55,11 +56,11 @@ sym_walk w := run code (jumpTable code) cuts ld.i ld.S
 /-- The word the walk stores at `out`'s offset `off`. -/
 def storeT (off : Nat) : Sym := ((findWrite 2 off w.S0.mem).map (·.1)).getD (.lit 0)
 
-theorem store0 : ∀ t < 8, findWrite 2 (0 + t) w.S0.mem = some (storeT 0, t) := by decide +kernel
+theorem store0 : ∀ t < 8, findWrite 2 (0 + t) w.S0.mem = some (storeT 0, t) := by heavy_decide
 
-theorem store1 : ∀ t < 8, findWrite 2 (8 + t) w.S0.mem = some (storeT 8, t) := by decide +kernel
+theorem store1 : ∀ t < 8, findWrite 2 (8 + t) w.S0.mem = some (storeT 8, t) := by heavy_decide
 
-theorem store2 : ∀ t < 8, findWrite 2 (16 + t) w.S0.mem = some (storeT 16, t) := by decide +kernel
+theorem store2 : ∀ t < 8, findWrite 2 (16 + t) w.S0.mem = some (storeT 16, t) := by heavy_decide
 
 /-- A word at `ld` over the entry's values, the loads of `x` (region 1 there) as variables 30 to 32. -/
 def back (s : Sym) : Option Sym := (substV σLd (Lin.norm s)).bind (ldVars 1 30)
@@ -74,23 +75,23 @@ def hiS (a : Sym) : Sym := .bin .shr .W64 a (.lit 32)
 theorem limb0_check :
     (back (storeT 0)).map (Lin.checkN 200 · (Lin.reduceShortS (Lin.spreadS (xS 0)) (Lin.spreadS (hiS (xS 0))))) =
       some true := by
-  decide +kernel
+  heavy_decide
 
 /-- **Limb 1**: `c2` squared. -/
 theorem limb1_check :
     (back (storeT 8)).map (Lin.checkN 200 · (Lin.reduceShortS (Lin.spreadS (xS 2)) (Lin.spreadS (hiS (xS 2))))) =
       some true := by
-  decide +kernel
+  heavy_decide
 
 /-- **Limb 2**: `c1` squared plus `c2` squared. -/
 theorem limb2_check :
     (back (storeT 16)).map (Lin.checkN 200 · (Lin.reduceShortS (xorS (Lin.spreadS (xS 1)) (Lin.spreadS (xS 2)))
       (xorS (Lin.spreadS (hiS (xS 1))) (Lin.spreadS (hiS (xS 2)))))) = some true := by
-  decide +kernel
+  heavy_decide
 
 /-- The return: to the return address, the callee-saved registers restored, the writes the frame's
 and `out`'s. -/
-theorem exit_ok : exitOk 48 ld.toCut w.S0 (.var 16) [(0, 0, 48), (2, 0, 24)] = true := by decide +kernel
+theorem exit_ok : exitOk 48 ld.toCut w.S0 (.var 16) [(0, 0, 48), (2, 0, 24)] = true := by heavy_decide
 
 
 section

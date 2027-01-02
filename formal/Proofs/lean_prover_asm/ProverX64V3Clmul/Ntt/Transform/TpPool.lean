@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The stack argument's word and `IN_TASK`'s byte `it` are none of the pool's bytes.** -/
-structure Call.CallerPool [Kraken.Labels] (c : Call) (it : BitVec 64) : Prop where
+structure Call.CallerPool [Host] (c : Call) (it : BitVec 64) : Prop where
   arg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q
   it : ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem it
 

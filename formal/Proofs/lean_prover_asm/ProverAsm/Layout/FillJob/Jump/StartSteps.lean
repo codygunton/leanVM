@@ -29,7 +29,7 @@ set_option Elab.async false
 /-! ## The guard's conditions -/
 
 section
-variable [Kraken.Labels] (E : Env)
+variable [Host] (E : Env)
 
 /-- The guard: RCX at most R14. -/
 theorem eval_guard :
@@ -65,7 +65,7 @@ theorem eval_min2 (a b : Sym) :
   · simp [CmpOp.apply, low_W64, BitVec.ult, h]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x - y` of `y ≤ x`, from `-y + x` and from `x - y`. -/
 theorem toNat_negAdd {x y : BitVec 64} (h : y.toNat ≤ x.toNat) : (-y + x).toNat = x.toNat - y.toNat := by
   rw [BitVec.add_comm, ← BitVec.sub_eq_add_neg, BitVec.toNat_sub_of_le (BitVec.le_def.mpr h)]

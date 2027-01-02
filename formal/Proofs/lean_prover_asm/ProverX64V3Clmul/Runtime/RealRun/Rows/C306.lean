@@ -48,14 +48,14 @@ def grindTables [Kraken.Labels] : List (BitVec 64 × Nat) := tableRegions Keccak
 def grindVts [Kraken.Labels] : List (BitVec 64 × Nat) := vtableRegions (dispatchVtables grindVtables)
 
 /-- `PoolReads`: the dispatch's reads, `GLOBAL_PANIC_COUNT` and the workers' cells. -/
-def grindReads [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ cellRanges s s.threadCount
+def grindReads [Host] (s : Stop) : List (BitVec 64 × Nat) := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ cellRanges s s.threadCount
 
 /-- `GrindShared` and `WorkerMem`. -/
 def grindShared (h : Host) (R : Rec) (s : Stop) : List (BitVec 64 × Nat) := letI : Host := h
   poolRanges s ++ dispatchRanges s ++ [panicRange, inTaskByte h s] ++ workerRanges R s
 
 /-- `T < 2`: no pool. -/
-def grindAlone [Kraken.Labels] (s : Stop) : Bool := decide (s.threadCount < 2)
+def grindAlone [Host] (s : Stop) : Bool := decide (s.threadCount < 2)
 
 /-- **C3.06.** -/
 def c306 : Row where

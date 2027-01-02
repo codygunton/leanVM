@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.State
 def blockLabel : Label :=
   "_RNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu6layout9layout_ofs0_0B7_"
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `bytecode_block(count)`'s entry state, with `S` bytes of stack and the runtime at `σ`: the
 `Block`'s 40 bytes at RDI, `log_bytecode` in RSI, the count's 32 bytes `cnt` at RDX (moved in),

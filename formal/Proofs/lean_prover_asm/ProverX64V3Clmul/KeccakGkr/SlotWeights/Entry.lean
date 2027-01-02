@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The label regions' bases: `malloc`'s and `free`'s GOT slots, the reduction table. -/
-structure Labs [Kraken.Labels] (g : Nat → BitVec 64) : Prop where
+structure Labs [Host] (g : Nat → BitVec 64) : Prop where
   malloc : g 18 = gotAddr "malloc"
   free : g 19 = gotAddr "free"
   table : g 20 = addrOf tableLabel
@@ -39,17 +39,17 @@ structure Labs [Kraken.Labels] (g : Nat → BitVec 64) : Prop where
 def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- At the entry: the labels, the direction flag, memory as at the entry outside the frame. -/
-def PE [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ SameOutside m0.dmem d.dmem (Fr m0)
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 frameBytes labs
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 frameBytes labs
 
 end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
@@ -111,7 +111,7 @@ theorem frame_not_out (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count 
     omega
   · exact hpre.dNotStack p h' hsr
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `G_SPILL`'s two words. -/
 theorem spillWord_eq :
     ProverX64V3Clmul.Mle.EqEval.spillWord = gSpillLo + 2 ^ 64 * gSpillHi := by

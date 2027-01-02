@@ -70,7 +70,7 @@ theorem reg_byte (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ 
 
 omit [Host] in
 /-- The ghosts below `18` across a call: the cut's. -/
-theorem gC_low [Kraken.Labels] {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM lim clim cp : List (Nat × Nat × Nat)}
+theorem gC_low [Host] {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM lim clim cp : List (Nat × Nat × Nat)}
     {p : Nat} {Sy : SState} (hok : callOk2 σ' res resM A B p Sy lim clim cp = true) (E : Env) (d2 : MachineData)
     {j : Nat} (hj : j < 18) : gC σ' res resM E d2 j = E.vars j := by
   simp only [callOk2, Bool.and_eq_true] at hok

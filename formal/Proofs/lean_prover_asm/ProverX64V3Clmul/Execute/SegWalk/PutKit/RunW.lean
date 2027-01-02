@@ -47,7 +47,7 @@ def Lanes.zero : Lanes := ⟨.var 30, .lit 0, .lit 0⟩
 def Lanes.full : Lanes := ⟨.var 30, .var 31, .var 32⟩
 
 /-- **The lanes are the word's**, under any ghosts the kit keeps. -/
-def Lanes.Ok [Kraken.Labels] (X : PCtx) (L : Lanes) : Prop :=
+def Lanes.Ok [Host] (X : PCtx) (L : Lanes) : Prop :=
   LaneSym X X.v.c0.lane L.l0 ∧ LaneSym X X.v.c1.lane L.l1 ∧ LaneSym X X.v.c2.lane L.l2
 
 /-- The store's atoms over the lanes `L`: `written` (`w`), each lane the word's (`b0`, `b1`,
@@ -157,7 +157,7 @@ theorem CutsW.Ok.cellCut {C : CutsW} {os : List Nat} (hC : C.Ok os) :
   | _, .head _ => hC.toOk.cellCut
   | A, .tail _ h => hC.cellsOk A h
 
-variable [Kraken.Labels] {X : PCtx}
+variable [Host] {X : PCtx}
 
 /-- A lane's value, under the kit's ghosts. -/
 theorem LaneSym.eval_eq {x : UInt64} {l : Sym} (h : LaneSym X x l) {env : Env}

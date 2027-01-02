@@ -53,9 +53,8 @@ theorem reads_b (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) {c : Cut2}
     fun i hi => load_size (by rw [hs i hi, hb i hi, h3]) (sizes_of hpre hS hfr) (hx i hi), hx,
     by rw [show (2 : Nat) = Reg64.rcx.idx from rfl, hfix.regs .rcx]; exact hrcx⟩
 
-omit [Host] in
 /-- Each size is a word. -/
-theorem sizes_lt [Kraken.Labels] (hpre : Sort4Pre rt S σ sizes xs m0) (j : Nat) : sizes.getD j 0 < 2 ^ 64 := by
+theorem sizes_lt (hpre : Sort4Pre rt S σ sizes xs m0) (j : Nat) : sizes.getD j 0 < 2 ^ 64 := by
   by_cases hj : j < sizes.length
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
     exact (hpre.2.2.2.2.1.2 j hj).1

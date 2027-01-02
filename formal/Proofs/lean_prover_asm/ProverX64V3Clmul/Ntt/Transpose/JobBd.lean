@@ -36,12 +36,12 @@ def gx (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat) : Ctx 
 
 /-- **The bytes that a boundary's cut speaks of**: the closure's frame with its return address, the worker's cell, the
 shared bytes. -/
-def Own [Kraken.Labels] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (q : BitVec 64) : Prop :=
+def Own [Host] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (q : BitVec 64) : Prop :=
   (∃ i < 184, q = rspOf m0 - 176#64 + BitVec.ofNat 64 i) ∨
     InRange (scratchCell (D.tbs c.worker) D.off) scratchCellBytes q ∨ Shared t D.job.data q
 
 /-- **Claim `c` at tile `u`**, entered at `m0`, with the blocks `tk` in its worker's hands and the scratch at rest. -/
-structure Base [Kraken.Labels] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat)
+structure Base [Host] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (u : Nat)
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
   stk : rspOf m0 = D.stk c.worker
@@ -72,7 +72,7 @@ def Nx [Host] (k : Nat) (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData)
   Base D t c m0 u tk st ∧ ((u < c.stop ∧ AtHead k D t c m0 u st) ∨ (u = c.stop ∧ Returned m0 st))
 
 /-- **What `LocalJob.walk` says of the ghost state** at the start of a segment of claim `c`. -/
-structure Here [Kraken.Labels] (D : Disp) (c : Claim) (γ : Ghost) (d : DataMem) : Prop where
+structure Here [Host] (D : Disp) (c : Claim) (γ : Ghost) (d : DataMem) : Prop where
   claim : ClaimOf D.T D.job.tasks c
   ghost : GhostOk D.rt D.T γ d
   solid : Solid D γ d

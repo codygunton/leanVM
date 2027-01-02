@@ -38,25 +38,25 @@ structure Ctx where
 /-- No heap part. -/
 def noH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes that a claim reads: the job's, and `memset`'s GOT slot. -/
 def RdG (y : Layout) (q : BitVec 64) : Prop := Reads y q ∨ InRange (gotAddr "memset") 8 q
 
 namespace Ctx
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The buffer's bytes. -/
 def Buf (x : Ctx) (q : BitVec 64) : Prop := InRange x.y.buf (24 * x.y.N) q
 
 /-- The bytes the claim may read. -/
 def Rd (x : Ctx) (q : BitVec 64) : Prop := RdG x.y q ∨ regionsW x.y.reg x.y.tasks x.c q ∨ scratchRet x.m0 x.S q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes the claim may write. -/
 def Wr (x : Ctx) (q : BitVec 64) : Prop := regionsW x.y.reg x.y.tasks x.c q ∨ scratchRet x.m0 x.S q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The outer memory of the cuts: the buffer, and the callees' stack. -/
 def Out (L : Lay) (x : Ctx) (q : BitVec 64) : Prop :=
   x.Buf q ∨ ((rspOf x.m0).toNat - x.S ≤ q.toNat ∧ q.toNat + fsz L < (rspOf x.m0).toNat)
@@ -111,9 +111,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {L : Lay} {x : Ctx}
+variable [Host] {L : Lay} {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The two layouts' numbers. -/
 theorem lay_nums (h : L = L1 ∨ L = L2) :
     (L.K = 1 ∨ L.K = 2) ∧ L.d = 16 * (L.K - 1) ∧ L.xsz = 1512 * L.K + 24 := by rcases h with rfl | rfl <;> decide
@@ -147,7 +147,7 @@ theorem Base.read {g : Nat → BitVec 64} {d : MachineData} (h : Ok L x) (hB : B
     d.dmem.get? q = x.m0.dmem.get? q :=
   hB.fr q fun hn ↦ hn.elim (fun hs ↦ (h.off q (LibcWitness.scratch_scratchRet hs)).1 hq) fun hb ↦ h.sep q hb hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges with no common byte are apart. -/
 theorem apart_of {a b : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m)
     (h : ∀ i < n, ∀ j < m, a + BitVec.ofNat 64 i ≠ b + BitVec.ofNat 64 j) : Apart a n b m := by
@@ -157,12 +157,12 @@ theorem apart_of {a b : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m)
   obtain ⟨j, hj, e2⟩ := addr_of_range h2.1 h2.2
   exact h i hi j hj (e1.symm.trans e2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_off {a : BitVec 64} {n i : Nat} (h : NoWrap a n) (hi : i < n) : (a + BitVec.ofNat 64 i).toNat = a.toNat + i := by
   unfold NoWrap at h
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rsB_eq : rsB L = [(17, fsz L + 8), (5, 8), (20, 16), (21, 24), (22, 8), (23, 40), (24, 24), (25, 24), (26, 8), (18, 8), (19, 512)] := rfl
 
 /-- The objects of the read-only regions of every cut: bytes that the job reads, not wrapping around. -/
@@ -262,7 +262,7 @@ theorem Ok.freshRo (h : Ok L x) {g : Nat → BitVec 64} {d : MachineData} (hf : 
 
 /-! ## The two rules -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem edge_lim {σ : List (Nat × Sym)} {A B : Cut2} {S : SState} {lim : List (Nat × Nat × Nat)}
     (h : edgeOkF 18 σ A B 11 S lim = true) : writesWithin S lim = true := by
   unfold edgeOkF at h

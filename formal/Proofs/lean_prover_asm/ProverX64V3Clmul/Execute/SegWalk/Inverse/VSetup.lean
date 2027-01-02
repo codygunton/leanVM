@@ -72,7 +72,7 @@ def m0 (v : VC) : MachineData :=
 
 /-- **The piece's precondition**: the handler's frame at the entry; `k`'s lanes in R13, R14,
 R12; the cell `p` in RBX; the segment at `0(%rsp)`; `F64::inv`'s stack within the callees'. -/
-structure Pre [Kraken.Labels] (v : VC) : Prop extends HFrame v.d where
+structure Pre [Host] (v : VC) : Prop extends HFrame v.d where
   stack : Field.Inv.invStack ≤ v.d.S
   r13 : reg v.d.m0 .r13 = v.w.c0.lane.toBitVec
   r14 : reg v.d.m0 .r14 = v.w.c1.lane.toBitVec
@@ -85,7 +85,7 @@ def WrF (v : VC) (p : BitVec 64) : Prop :=
   ∃ q ∈ dirtyV, (v.d.R - 8#64).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (v.d.R - 8#64).toNat + q.2.2
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (v : VC) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (v : VC) (g : Nat → BitVec 64) : Prop where
   base : g 17 = v.d.R - 8#64
   lk : g 62 = addrOf spill1Label
   k0 : g 13 = v.kF.c0
@@ -98,7 +98,7 @@ structure Gh [Kraken.Labels] (v : VC) (g : Nat → BitVec 64) : Prop where
 def ghKeys : List Nat := [13, 14, 17, 20, 23, 39, 62]
 
 /-- **The piece's facts at a cut**: the ghosts, the direction flag clear, the cut's own `Q`. -/
-def PF [Kraken.Labels] (v : VC) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def PF [Host] (v : VC) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   v.Gh g ∧ d.df = false ∧ Q g d
 
@@ -126,7 +126,7 @@ abbrev Q (M : MachineData → Prop) (V : (Nat → BitVec 64) → Prop) (g : Nat 
 
 /-- **The entry's ghosts**: the fixed ones of `m0` with `fsz = 8`; the segment, `k`'s lane 1,
 the cell, the lookup. -/
-def gE [Kraken.Labels] (v : VC) (j : Nat) : BitVec 64 :=
+def gE [Host] (v : VC) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG v.m0 8 j
   else if j = 20 then v.d.sa else if j = 23 then v.kF.c1 else if j = 39 then BitVec.ofNat 64 v.p
   else if j = 62 then addrOf spill1Label else 0

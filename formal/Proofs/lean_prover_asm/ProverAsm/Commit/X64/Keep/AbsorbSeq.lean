@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics
 @[expose] public section
 
 /-- **`absorb`'s precondition is the weak one and the flags' `Stage`.** -/
-theorem absorbPre_iff [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder} {np up : BitVec 64}
+theorem absorbPre_iff [Host] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m : MachineData} :
     AbsorbPre rt S lanes σ st np up ups fp done first xs m ↔
@@ -126,7 +126,7 @@ theorem flagsAt_byte {d : DataMem} {st : Builder} {f : BitVec 64} {n : Nat} {don
 tree of two blocks or more, its flags allocated, the block `g` not done. The memory of `m'` has the block's flag set. It
 has the builder at the same address with the same buffers, and its header, counters and boxes as in `m`. Then
 `AbsorbPre` holds of `m'` for no builder `st'`, no done blocks `done'`, no rows and no runtime state. -/
-theorem not_absorbPre_claimed [Kraken.Labels] {rt rt' : Runtime} {S S' lanes : Nat} {σ σ' : RtState}
+theorem not_absorbPre_claimed [Host] {rt rt' : Runtime} {S S' lanes : Nat} {σ σ' : RtState}
     {st st' : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {f : BitVec 64} {n : Nat} {done done' : Nat → Bool}
     {first first' : Nat} {xs xs' : List K} {m m' : MachineData} (hl0 : 0 < lanes) (hl : lanes ≤ 512) (hn : 1 < n)
     (h : AbsorbPre rt S lanes σ st np up ups (some (f, n)) done first xs m) {g : Nat} (hg : g < n)

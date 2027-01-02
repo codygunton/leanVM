@@ -33,7 +33,7 @@ set_option linter.unusedSectionVars false
 def offLabel : Label := "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu6layout13offset_coords"
 
 /-- What `offset_coords` takes: `cs` at RDX, their heap blocks `hb`, the base in RSI; the loaded image. -/
-def OffPre [Kraken.Labels] (S h base : Nat) (cs : List Coord) (hb : List Blk) (σ : RtState) (m : MachineData) : Prop :=
+def OffPre [Host] (S h base : Nat) (cs : List Coord) (hb : List Blk) (σ : RtState) (m : MachineData) : Prop :=
   VecE CoordE 32 m.dmem (reg m .rdx) cs hb ∧ (reg m .rsi).toNat = base ∧ OffsOk base cs ∧ coordsHeight cs ≤ h ∧
     ImageRead layoutImage σ S ((reg m .rdi, 24) :: (reg m .rdx, 24) :: hb) m
 

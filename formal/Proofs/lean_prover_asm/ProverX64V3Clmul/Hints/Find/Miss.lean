@@ -65,7 +65,7 @@ theorem resolve_lt {t : GPow} (hinv : t.Inv) {x : K} {r : Nat} (h : t.resolve x 
 /-! ## `bounded_dlog`'s result -/
 
 /-- The tag byte of an `Option<u128>`, from its tag word. -/
-theorem load_tag [Kraken.Labels] {env : Env} {r o : Nat} {b : Bool}
+theorem load_tag [Host] {env : Env} {r o : Nat} {b : Bool}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 (if b then 1 else 0)) :
     (UnOp.apply (.zext .W8) .W32 (env.load r o 1)).getLsbD 0 = b := by
   have hl : env.load r o 1 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 o) 8 % 256) := by
@@ -79,7 +79,7 @@ theorem load_tag [Kraken.Labels] {env : Env} {r o : Nat} {b : Bool}
   cases b <;> rfl
 
 /-- The low word of an `Option<u128>`'s value. -/
-theorem load_lo [Kraken.Labels] {env : Env} {r o : Nat} {w : Nat}
+theorem load_lo [Host] {env : Env} {r o : Nat} {w : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 16 w) :
     env.load r o 8 = BitVec.ofNat 64 (w % 2 ^ 64) := by
   rw [load_eq_wordOf, (ProverX64V3Clmul.Pool.GPowers.wordAt16 h).1]

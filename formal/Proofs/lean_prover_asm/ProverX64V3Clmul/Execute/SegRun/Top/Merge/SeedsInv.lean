@@ -174,7 +174,7 @@ end
 
 section
 
-variable [Kraken.Labels] {T : RawTable Nat Cell} {ctrl : BitVec 64} {g : Nat → BitVec 64}
+variable [Host] {T : RawTable Nat Cell} {ctrl : BitVec 64} {g : Nat → BitVec 64}
   {G v i : Nat}
 
 /-- **`bucketEnd`**: `40 tzcnt(mask)` below the group's buckets' end. -/

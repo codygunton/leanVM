@@ -81,7 +81,7 @@ theorem get_words (sb : SkipBlock) (i : Nat) :
   simp [SkipBlock.get, carry_eq]
 
 /-- **The run's halves are the slot's sums' words**, for the slot's sums `acc` at region 0. -/
-theorem halfS_eval [Kraken.Labels] {env : Env} {acc : Nat → Ymm}
+theorem halfS_eval [Host] {env : Env} {acc : Nat → Ymm}
     (hld : ∀ k < 4, ∀ j : Fin 4, env.load 0 (32 * k + 8 * j) 8 = acc k j) {k : Nat} (hk : k < 4) :
     (halfS k 0).eval env = lo (Ymm.sum (acc k)) ∧ (halfS k 1).eval env = hi (Ymm.sum (acc k)) := by
   have h0 := hld k hk 0
@@ -98,7 +98,7 @@ theorem halfS_eval [Kraken.Labels] {env : Env} {acc : Nat → Ymm}
 
 /-- **`SkipBlock::get`, as the run computes it**: with slot `i`'s sums at region 0, R11,
 R8 ⊕ R10, RSI ⊕ RBX and R9 ⊕ R12 after `gsum` (`gsum_out`) are `get`'s four words. -/
-theorem get_eval [Kraken.Labels] {env : Env} (sb : SkipBlock) (i : Nat)
+theorem get_eval [Host] {env : Env} (sb : SkipBlock) (i : Nat)
     (hld : ∀ k < 4, ∀ j : Fin 4, env.load 0 (32 * k + 8 * j) 8 = sb.acc i k j) :
     (halfS 0 0).eval env = sb.get i 0 ∧
     (halfS 1 0).eval env ^^^ (halfS 0 1).eval env = sb.get i 1 ∧

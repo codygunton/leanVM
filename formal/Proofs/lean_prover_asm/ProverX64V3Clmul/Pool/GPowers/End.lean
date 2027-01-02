@@ -17,7 +17,7 @@ open Classical
 public section
 
 /-- **Memory after the dispatch**, but for `drain`'s stack, the pool's counts, `Free` and the runtime's memory. -/
-theorem gPowers_end [Kraken.Labels] {rt : Runtime} {S T n : Nat} {data vt base cell : BitVec 64} {Free : BitVec 64 → Prop} {σ σ' : RtState}
+theorem gPowers_end [Host] {rt : Runtime} {S T n : Nat} {data vt base cell : BitVec 64} {Free : BitVec 64 → Prop} {σ σ' : RtState}
     {tbs : Nat → BitVec 64} {off : Nat} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} (gw : Nat → BitVec 64)
     (hb : base.toNat + 8 * n < 2 ^ 64) (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (h : DrainEnd S T (gPowersJob data vt n) 0 (gPowersEff gw base n) Free rt σ tbs off lines m m' σ' lines') {p : BitVec 64}

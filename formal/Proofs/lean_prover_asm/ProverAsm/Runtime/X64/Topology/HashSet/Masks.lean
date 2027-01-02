@@ -42,9 +42,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {r : Nat} {f : Nat → UInt8} {n : Nat} {x : BitVec 64}
+variable [Host] {env : Env} {r : Nat} {f : Nat → UInt8} {n : Nat} {x : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem testBit7 (b : UInt8) : b.toNat.testBit 7 = decide (0x80 ≤ b.toNat) := by
   have := b.toNat_lt
   rw [Nat.testBit, Nat.shiftRight_eq_div_pow]

@@ -46,7 +46,7 @@ theorem m16_el (a : BitVec 64) {n : Nat} (hn : 1 ≤ n) :
 /-! ## Into the merge -/
 
 section
-variable [Kraken.Labels] {E : Env} {m0 : MachineData} {pre cur : List T}
+variable [Host] {E : Env} {m0 : MachineData} {pre cur : List T}
 
 /-- The ghosts of an edge into the merge from the right half, its front `x` (`v + 16 h` in the scratch). -/
 abbrev gMgX (x : Sym) : List (Nat × Sym) :=

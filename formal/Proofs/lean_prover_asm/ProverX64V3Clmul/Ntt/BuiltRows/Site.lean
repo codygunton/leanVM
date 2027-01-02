@@ -334,7 +334,7 @@ def At3 [Host] (k ka kf : Nat) (D : Disp) (x : BrArgs) (c : Claim) (m0 : Machine
   ∃ line len, (tk = lineTok line ∧ Ready k x m0 i (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf x m0 i (cellOf D c) line len sv nc st ∧
       Frame (bodyW x m0 i (cellOf D c)) m0 st.data.dmem ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 
@@ -432,7 +432,7 @@ structure Cx [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) (c : Claim) (m
   ghost : GhostOk D.rt D.T γ d
 
 /-- The bytes that a claim's own code reads and writes before the copies: no byte of the output. -/
-abbrev Rd0 [Kraken.Labels] (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
+abbrev Rd0 [Host] (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jRd D True (fun _ => x.R) (fun _ _ => False) c m0 γ
 abbrev Wr0 (D : Disp) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jWr D True (fun _ _ => False) c m0 γ
@@ -444,7 +444,7 @@ def Loc (D : Disp) (x : BrArgs) (i : Nat)
   BrPre D x c m0 ∧ st.data.df = false ∧ i < c.stop ∧ A c m0 i tk st
 
 /-- `SegPost` before the copies: no rows, no fact of the claim's. -/
-abbrev Post0 [Kraken.Labels] (D : Disp)
+abbrev Post0 [Host] (D : Disp)
     (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) (c : Claim) (m0 : MachineData)
     (e : Nat) (γ : Ghost) (st : MachineState) (fr : BitVec 64 → Prop) (st' : MachineState) : Prop :=
   SegPost D True False (fun _ _ => False) (fun _ _ _ => True) (fun _ => 0) B c m0 e γ st fr st'

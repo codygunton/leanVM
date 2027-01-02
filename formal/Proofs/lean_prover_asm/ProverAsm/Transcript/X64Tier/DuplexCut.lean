@@ -224,7 +224,7 @@ theorem RawFsAt.mapped {d : DataMem} {a : BitVec 64} {ground : Option E} {lanes 
     NativeProver.Transcript.length_lanesBytes, length_wordBytes] at this
 
 /-- The bytes of a write whose value is `w`. -/
-theorem get?_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem get?_of_write [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))
     {o t : Nat} (hw : WholeAt S r o) (ht : t < 8) (hn : o + t < n) :
     m.dmem.get? (b + BitVec.ofNat 64 (o + t)) = some (byteOf ((wordV S r o).eval env) t) := by
@@ -248,7 +248,7 @@ theorem cut_base2 {c : Cut} (hc : c.rs = cutRs) (g : Nat → BitVec 64) (d : Mac
   simp [Env.base, cut_regions hc]
 
 /-- A head's or a mid's alias holds when ghost 18 is the round constants' address. -/
-theorem alias_ok [Kraken.Labels] {c : Cut} (hc : c.rs = cutRs) (ha : c.aliases = rcAlias)
+theorem alias_ok [Host] {c : Cut} (hc : c.rs = cutRs) (ha : c.aliases = rcAlias)
     {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (h : g 18 = rcAt) :
     ∀ q ∈ c.aliases, q.1.eval (c.env g d ret) = (c.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
@@ -261,7 +261,7 @@ theorem head_rs (k : Nat) : (head k).rs = cutRs := rfl
 theorem mid_rs (k : Nat) : (mid k).rs = cutRs := rfl
 
 section
-variable [Kraken.Labels] {ground : Option E} {lanes : KeccakState} {n : Nat} {m0 : MachineData}
+variable [Host] {ground : Option E} {lanes : KeccakState} {n : Nat} {m0 : MachineData}
 
 /-- The regions of the precondition: the stack, the round constants, the state, RDI's bytes,
 apart, none wrapping. -/
@@ -284,13 +284,13 @@ theorem pre_base (hpre : DuplexRawPre ground lanes n m0) :
   simp only [duplexStack] at h1
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fs_eq {g : Nat → BitVec 64} (hf : Fixed m0 296 g) : fsG g = reg m0 .rsi := hf.regs .rsi
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem out_eq {g : Nat → BitVec 64} (hf : Fixed m0 296 g) : outG g = reg m0 .rdi := hf.regs .rdi
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frame_eq {g : Nat → BitVec 64} (hf : Fixed m0 296 g) :
     g 17 = rspOf m0 - BitVec.ofNat 64 296 :=
   hf.base_eq
@@ -319,7 +319,7 @@ theorem table_kept (hpre : DuplexRawPre ground lanes n m0) {d : DataMem} {g : Na
   have hi' : i < 192 := by rwa [Scalar.rcBytes_length] at hi
   rw [hfr _ (not_xd hpre hf nR hi' aSR.symm aRF aRO), hpre.2.2.1 i hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A write of a walk within the frame's first 296 bytes is in `Xd`. -/
 theorem xd_of_lim {c : Cut} (hc0 : (c.rs[0]?) = some (17, 304)) {g : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} (hwf : (c.env g d ret).WFRo) {g' : Nat → BitVec 64}

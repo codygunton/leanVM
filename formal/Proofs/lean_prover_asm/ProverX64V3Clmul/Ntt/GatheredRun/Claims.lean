@@ -126,7 +126,7 @@ def Q (y : GJob κ) (d : DataMem) (c : Claim) (bs : List (BitVec 64 × Nat)) (M 
 def gotSyms : List Label := ["memcpy", "memset", "posix_memalign", "free", "__cxa_thread_atexit_impl"]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions that every claim reads and none writes. A source in the window has no message. Its code reads the jump
 table. -/
@@ -165,7 +165,7 @@ variable {κ : SrcKind} {y : GJob κ}
 /-! ## The claims' bytes -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem GJob.env_reads (y : GJob κ) : (y.env, 32) ∈ y.reads := by
   cases κ <;> exact List.mem_append_left _ List.mem_cons_self
@@ -213,7 +213,7 @@ theorem GJob.W.apart (hn : y.winLen ≤ 2 ^ 64) {c c' : Claim} (h : RangesApart 
   omega
 
 /-- **`LocalJob.apart`**, for a window apart from what the claims read. -/
-theorem GJob.claim_apart [Kraken.Labels] (hn : y.winLen ≤ 2 ^ 64) (hoff : ∀ q, InRange y.w y.winLen q → ¬ y.R q)
+theorem GJob.claim_apart [Host] (hn : y.winLen ≤ 2 ^ 64) (hoff : ∀ q, InRange y.w y.winLen q → ¬ y.R q)
     {c c' : Claim} (h : RangesApart c c') {q : BitVec 64} (hq : y.W c q) : ¬ y.W c' q ∧ ¬ y.R q :=
   ⟨hq.apart hn h, hoff q hq.win⟩
 
@@ -223,7 +223,7 @@ theorem GJob.Q.frame {d M M' : DataMem} {c : Claim} {bs : List (BitVec 64 × Nat
   ⟨h.1, fun q hq => (hag q hq).trans (h.2 q hq)⟩
 
 /-- **What the closure needs of memory holds** where memory agrees on the shared regions and maps the window. -/
-theorem GJob.Inv.agree [Kraken.Labels] {d d' : DataMem} (h : y.Inv d)
+theorem GJob.Inv.agree [Host] {d d' : DataMem} (h : y.Inv d)
     (hs : ∀ q, InRegions y.reads q → d'.get? q = d.get? q) (hw : Mapped d' y.w y.winLen) : y.Inv d' := by
   obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, w1, w2, w3, w4, w5, w6, w7, -⟩, hN, hT, hS⟩ := h
   -- a region's bytes, and a word in it

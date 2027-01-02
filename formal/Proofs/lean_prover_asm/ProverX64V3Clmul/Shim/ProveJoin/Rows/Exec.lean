@@ -89,7 +89,7 @@ def poolOf (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) 
 
 /-- **The whole stack of the call entered at `mx`**, `S` bytes below its RSP with its return address, at a state `m` of the body: it is data memory, and none of it is the runtime's, in a live heap block, or a GOT
 slot. The body and its callees write their frames there. RSP is as at the entry, `8` modulo `16`. -/
-structure FrameKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState) (m : MachineData) : Prop where
+structure FrameKept [Host] (S : Nat) (mx : MachineData) (σ' : RtState) (m : MachineData) : Prop where
   rule : (rspOf mx).toNat % 16 = 8
   stack : StackOk {m with regs := mx.regs} S
   own : ∀ q, scratchRet mx S q → ¬ σ'.own q
@@ -104,25 +104,25 @@ structure FrameKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState)
 - `places`: where the pool and its threads are (`PoolPlaces`), with two threads or more.
 
 It does not say that what the program only reads is off what the threads only read: the linker can make one `tls_index` for both. -/
-structure ImageKept [Kraken.Labels] (mx : MachineData) (tb cell : BitVec 64) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (m : MachineData) : Prop where
+structure ImageKept [Host] (mx : MachineData) (tb cell : BitVec 64) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (m : MachineData) : Prop where
   same : ∀ q, FixedByte q → m.dmem.get? q = mx.dmem.get? q
   off : ∀ q, InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q → (m.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q
   threads : ∀ i < T', ∀ q, TlsByte sc' i q → ¬ FixedByte q
   places : 2 ≤ T' → PoolPlaces σ' T' pool' wp' cell sc' m.dmem
 
 /-- **What the call entered at `mx` may change up to a cut**: its stack, the runtime's memory, unmapped memory, the statics and the pool (`ReturnW`), the result, the two arguments' structures and the blocks that the call takes. -/
-def ExecWrites [Kraken.Labels] (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData) (p : BitVec 64) : Prop :=
+def ExecWrites [Host] (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData) (p : BitVec 64) : Prop :=
   scratch mx S p ∨ σ.own p ∨ (mx.dmem.get? p).isNone ∨ ReturnW σ tb (poolOf cold T pool wp sc) mx.dmem p ∨
     InRegions ((reg mx .rdi, 296) :: (reg mx .rdx, 296) :: (reg mx .rcx, 24) :: (ebl ++ kbl)) p
 
 /-- A byte of `gpow`'s tables: of their static, or of one of their two blocks. -/
-def PowByte [Kraken.Labels] (d : DataMem) (q : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q
+def PowByte [Host] (d : DataMem) (q : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q
 
 /-- **The call's own memory is apart from what it shares**, at a state `m` of the call entered at `mx`, which holds the blocks `own`:
 
 - `mine`: a byte of the stack or of a held block is none that a dispatch reads, none of the pool's threads' words or of `IN_TASK`, and none of `gpow`'s tables;
 - `powers`: `gpow`'s tables are data memory, and no code after the build changes them: they are none of the runtime's, of the scratches', or of the pool's and its threads' memory. -/
-structure ApartKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' tb cell : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+structure ApartKept [Host] (S : Nat) (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' tb cell : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   mine : ∀ q, scratchRet mx S q ∨ InRegions own q → ¬ DispatchReads pool' wp' T' cell m.dmem q ∧ ¬ WorkerMem σ' wp' T' sc'.tbs m.dmem q ∧ (∀ i < T', ¬ TlsByte sc' i q) ∧
     q ≠ tb + addrOf inTaskDtpoffLabel ∧ (2 ≤ T' → ¬ ThreadRo q) ∧ ¬ PowByte m.dmem q
   powers : ∀ q, PowByte m.dmem q → (m.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions (sc'.regions T') q ∧ ¬ PoolMem pool' wp' T' m.dmem q ∧ (2 ≤ T' → ¬ LateMem σ' T' sc'.tbs q) ∧
@@ -139,7 +139,7 @@ call takes.
 - `source`: what the code may change from here on, it may change at the entry;
 - `taken`, `offLines`, `own`: the held blocks are in their places, none is a block that the caller keeps, and none is a scratch's lines, which a dispatch may take;
 - `frame`, `image`, `apart`: the call's stack and the linked file's objects are in their places, and the call's own memory is apart from what it shares. -/
-structure ExecKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
+structure ExecKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
     (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = xf mx 0 - BitVec.ofNat 64 δ
   df : m.df = false
@@ -267,7 +267,7 @@ def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → ListPlaced → MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
     ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68848 ≤ Sw → HoleOff b.rt → InputModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
-    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
+    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
 
 /-- **C8.01, the bus's inputs** (`cpu/mod.rs`): from the entry of `prove_execution` to its call of `leaf::prove_balance`, over the witness's build, the stack's commitment and the out-of-domain value.
@@ -304,8 +304,8 @@ def ViewHandoff [Host] : Prop :=
       a.L = W.layout ∧ a.colsA = W.cols ∧ Views own W q a ∧ VecKAt st.data.dmem (xf mx 1824) q stack ∧ ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ a.InputsAt st.data st.data.dmem
 
 theorem viewHandoff_of [Host] (h : BusCallInputs) : ViewHandoff := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi
-  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi
+  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
   rintro ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, h⟩
   obtain ⟨⟨t, ht, hW⟩, -⟩ := h.start
   exact ⟨h.pc, t, W, own, a, q, stack, ht, hW, h.data.1, h.data.2, h.views, h.commitment.2.1, h.commitment.1, h.call.inputs.inputsAt⟩

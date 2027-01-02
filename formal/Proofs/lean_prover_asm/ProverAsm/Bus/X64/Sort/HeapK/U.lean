@@ -112,19 +112,19 @@ theorem swC3 : swapOk shape.sz wC7.S3 = true := by decide +kernel
 theorem swC4 : swapOk shape.sz wC7.S4 = true := by decide +kernel
 
 /-- Element `x`'s address, `v + 8 x`. -/
-theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
+theorem helem [Host] (E : Env) (x : Sym) :
     (shape.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (shape.sz * (x.eval E).toNat) := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .mul .W64 (x.eval E) (BitVec.ofNat 64 8)) = _
   rw [Coarsen.add64, mul64, show shape.sz = 8 from rfl, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq,
     BitVec.mul_comm]
 
 /-- The right child `2 node + 2`, as `lea 2(R9)` forms it. -/
-theorem hk2 [Kraken.Labels] (E : Env) : shape.k2.eval E = BitVec.ofNat 64 2 + E.vars 24 := by
+theorem hk2 [Host] (E : Env) : shape.k2.eval E = BitVec.ofNat 64 2 + E.vars 24 := by
   show BinOp.apply .add .W64 (E.vars 24) (BitVec.ofNat 64 2) = _
   rw [Coarsen.add64, BitVec.add_comm]
 
 /-- Region 2's alias at `sf2`: `v + 8 (2 node)` is the right child `16` below. -/
-theorem hal2 [Kraken.Labels] (E : Env) (n : Nat) (h24 : E.vars 24 = BitVec.ofNat 64 (2 * n))
+theorem hal2 [Host] (E : Env) (n : Nat) (h24 : E.vars 24 = BitVec.ofNat 64 (2 * n))
     (h25 : E.vars 25 = BitVec.ofNat 64 (2 * n + 2)) :
     shape.al2.1.eval E = (shape.elemAt (.var 25)).eval E + BitVec.ofInt 64 shape.al2.2 := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .mul .W64 (E.vars 24) (BitVec.ofNat 64 8)) =
@@ -134,11 +134,11 @@ theorem hal2 [Kraken.Labels] (E : Env) (n : Nat) (h24 : E.vars 24 = BitVec.ofNat
   ring
 
 /-- An element, as the load of its word. -/
-theorem key [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat}
+theorem key [Host] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat}
     (hb : E.regions[r]? = some (b, n)) (h : UsizeAt E.mem0 b x) : E.load r 0 8 = BitVec.ofNat 64 x :=
   Coarsen.load_usize hb (by rw [BitVec.add_zero]; exact h)
 
-theorem hlt [Kraken.Labels] (E : Env) (x y : Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hlt [Host] (E : Env) (x y : Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : UsizeAt E.mem0 b1 x)
     (hy : UsizeAt E.mem0 b2 y) : ltC.eval E = decide (¬y ≤ x) := by
   show CmpOp.apply .ult .W64 (E.load 1 0 8) (E.load 2 0 8) = _
@@ -146,7 +146,7 @@ theorem hlt [Kraken.Labels] (E : Env) (x y : Nat) {b1 b2 : BitVec 64} {n1 n2 : N
     Nat.mod_eq_of_lt hx.1, Nat.mod_eq_of_lt hy.1]
   exact decide_eq_decide.2 Nat.not_le.symm
 
-theorem hpick [Kraken.Labels] (E : Env) (x y : Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hpick [Host] (E : Env) (x y : Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : UsizeAt E.mem0 b1 x)
     (hy : UsizeAt E.mem0 b2 y) :
     pickS.eval E = E.vars 23 + BitVec.ofNat 64 (if y ≤ x then 0 else 1) := by

@@ -80,12 +80,12 @@ theorem inRange_piece {a p : BitVec 64} {n o k : Nat} (ho : o + k ≤ n)
   omega
 
 section
-variable [Kraken.Labels] {m : MachineData} {a : BitVec 64} {n : Nat}
+variable [Host] {m : MachineData} {a : BitVec 64} {n : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wrE_regs (r : Reg64) : (wrE m a n).regs r = reg m r := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wrE_region {r : Nat} {b : BitVec 64} {sz : Nat} (h : (wrE m a n).regions[r]? = some (b, sz)) :
     r = 0 ∧ b = a ∧ sz = n := by
   change [(a, n)][r]? = some (b, sz) at h
@@ -95,7 +95,7 @@ theorem wrE_region {r : Nat} {b : BitVec 64} {sz : Nat} (h : (wrE m a n).regions
   · rw [List.getElem?_cons_succ, List.getElem?_nil] at h
     cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wrE_wf (h : Rd m.dmem a n) : (wrE m a n).WFRo where
   noWrap r b sz hb := by
     obtain ⟨-, rfl, rfl⟩ := wrE_region hb

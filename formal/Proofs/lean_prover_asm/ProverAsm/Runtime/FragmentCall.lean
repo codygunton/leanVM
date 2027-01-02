@@ -54,7 +54,7 @@ theorem RegionsOff.append (h : RegionsOff σ0 S m0 R) (h' : RegionsOff σ0 S m0 
     RegionsOff σ0 S m0 (R ++ R') := fun p ⟨r, hr, hin⟩ =>
   (List.mem_append.mp hr).elim (fun hr => h p ⟨r, hr, hin⟩) fun hr => h' p ⟨r, hr, hin⟩
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The precondition's regions**, mapped at the start. -/
 theorem regionsOff_regions (hstk : StackOk m0 S) (hreg : Regions σ0 m0 S R)
@@ -114,7 +114,7 @@ end
 /-! ## The runtime along the fragment -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The fragment's outer memory: what code that dispatches may write from `m0`, but the cuts' ranges `R`. -/
 def OutF (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (m0 : MachineData)
@@ -166,7 +166,7 @@ theorem RtF.upTo {rt : Runtime} {σ0 σ : RtState} {T Sr : Nat} {sc : Scratches}
     have hr : scratchRet d Sr a := Nat.lt_of_lt_of_le hsc (Nat.le_add_right _ _)
     ⟨hPc.2.2.2.1 a hr, fun l hl i hi he => hPc.2.2.2.2.2 l hl i hi (he ▸ hr)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte not data memory after kept memory was not data memory before. -/
 theorem unm_of_kept {m0 : MachineData} {d : DataMem} (hk : Kept m0.dmem d) {a : BitVec 64}
     (h : (d.get? a).isNone) : Unm m0 a := by
@@ -187,7 +187,7 @@ theorem RtF.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches
   ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
     fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block a call handed out is one along the fragment**: handed out (`Handed`, no gift) by a call from a
 runtime state that owns only what the start's owned or what was not data memory then, live after it, the
 start's live blocks apart from its memory and mapped. -/
@@ -216,7 +216,7 @@ theorem RtF.post_rt {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratc
   ⟨hpost.inv, hpost.apart, hpost.got, fun a ha => (hng a ha).elim (h.2.2.2.1 a) fun hn => hk.isNoneRt hn,
     fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `freshF_of_handed` in a function that has kept all data memory but what the runtime owned at the start. -/
 theorem freshF_of_handed_rt {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
     (hla0 : LiveApart σ0 m0.dmem) (hk : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
@@ -235,14 +235,14 @@ theorem freshF_of_handed_rt {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr 
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block a call handed out (`Fresh`) is one along the fragment.** -/
 theorem freshF_of_fresh {σ0 σ σ' : RtState} {m0 d1 d2 : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}
     (hla0 : LiveApart σ0 m0.dmem) (hk : Kept m0.dmem d1.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
     (hf : Fresh Sr σ σ' d1 d2 b.1 b.2) (hn : 0 < b.2) : FreshF σ0 σ' m0 b d2 :=
   freshF_of_handed hla0 hk hσ hf.1 hf.2.1 hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out along the fragment stays one at a later runtime state that keeps it live, its live blocks
 mapped. -/
 theorem FreshF.post {σ0 σ σ' : RtState} {m0 d d' : MachineData} {b : BitVec 64 × Nat} (h : FreshF σ0 σ m0 b d)
@@ -272,7 +272,7 @@ section
 variable {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {m0 : MachineData}
   {R : List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The cuts' ranges are off a callee's footprint**: none of the runtime's at a state `σ` that owns only what
 the start's owned or what was not data memory then, nor a callee's stack (entered at the frame's base with
 `Sr + 8 ≤ S`). -/
@@ -331,12 +331,12 @@ theorem idMem_offFrag {cell : BitVec 64} {rs ix : List (BitVec 64 × Nat)} {size
   exact (hF.sharedApart.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr h⟩))).2.2.2
     ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The runtime's memory at the start is the outer memory of a fragment that does not dispatch. -/
 theorem outO_own (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64} (hp : σ0.own p) : OutO S σ0 m0 R p :=
   ⟨.inl hp, fun hk => (hoff p hk).1 hp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack below the frame is the outer memory of a fragment that does not dispatch. -/
 theorem outO_below (hoff : RegionsOff σ0 S m0 R) {p : BitVec 64}
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutO S σ0 m0 R p :=

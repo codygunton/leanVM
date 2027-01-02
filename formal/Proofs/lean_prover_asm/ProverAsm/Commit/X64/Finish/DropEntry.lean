@@ -30,7 +30,7 @@ set_option Elab.async false
 sym_walk wdEntry := run code (jumpTable code) dCuts dEntry.i dEntry.S
 
 /-- At `dA`: the flags' buffer given back, the runtime at some `σ`. -/
-def PdA [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ups : List (BitVec 64)) (cnt : Nat → Nat)
+def PdA [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ups : List (BitVec 64)) (cnt : Nat → Nat)
     (fp : BitVec 64) (n : Nat) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ, RtIn rt σ0 m0 (Xd ups cnt fp n) σ d ∧ LiveIn σ0 σ [(fp, n)]
 

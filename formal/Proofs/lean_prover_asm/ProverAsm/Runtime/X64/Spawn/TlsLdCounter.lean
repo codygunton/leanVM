@@ -30,7 +30,12 @@ theorem tsize (n : Nat) : (Kraken.Layout.apply tprog tlay).sizeBefore n = 0 := b
 /-- A host with two labels, at address `16`. -/
 @[reducible] def tlsHost : Host where
   prog := tprog
+  tp := 0
   layout := tlay
+  library := .none _ _
+  refuses := True
+  secs := []
+  secs_law := by simp
   addr_determines_offset := fun j k _ ↦ by rw [tsize, tsize]
 
 /-- A worker's thread-local image from the loader's words alone. -/
@@ -64,7 +69,7 @@ theorem tlsLdRuntimeImageAt_not_provable : ¬ ∀ (h : Host) (I : Image) (σ : R
   intro H
   letI := tlsHost
   let σ0 : RtState := { own := fun _ ↦ False, live := [], tls := fun _ ↦ 0, thr := fun _ ↦ 0, arg := fun _ ↦ 0 }
-  have hl : LoaderAt ({} : Image) 16 {} :=
+  have hl : LoaderAt ({} : Image) 16 {fsBase := 0} :=
     { got := fun _ hl ↦ absurd hl List.not_mem_nil
       weak := fun _ hl ↦ absurd hl List.not_mem_nil
       tls := fun _ hl ↦ absurd hl List.not_mem_nil
@@ -76,7 +81,7 @@ theorem tlsLdRuntimeImageAt_not_provable : ¬ ∀ (h : Host) (I : Image) (σ : R
         unfold CxaThreadAtexitLinked
         rw [tlabel _ (Or.inl rfl)]
         decide }
-  exact absurd (H tlsHost {} σ0 0 16 0 0 {} hl).1 (by decide)
+  exact absurd (H tlsHost {} σ0 0 16 0 0 {fsBase := 0} hl).1 (by decide)
 
 #guard_axioms tlsLdRuntimeImageAt_not_provable
 

@@ -23,7 +23,7 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 public section
 
 section
-variable [Kraken.Labels] {Z X M : BitVec 64 → Prop} {σ σ1 σ' : RtState} {m m1 m' : MachineData} {tb pool wp : BitVec 64} {off T : Nat} {sc : Scratches}
+variable [Host] {Z X M : BitVec 64 → Prop} {σ σ1 σ' : RtState} {m m1 m' : MachineData} {tb pool wp : BitVec 64} {off T : Nat} {sc : Scratches}
 
 /-- **The memory that is kept has no byte of `X`, nor has the heap there**, if `X` is off all that the run from `m`, the runtime at `σ`, may write or give to the heap. `hM`, `hs`: at the build's
 start `m1` the ready state's memory `M` and the heap come from there. -/

@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A load is the word `wordOf` reads at the region's base. -/
-theorem env_load [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem env_load [Host] (env : Env) (r off n : Nat) :
     env.load r off n = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes]
   congr 3

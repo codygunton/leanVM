@@ -81,7 +81,7 @@ theorem _root_.ProverX64V3Clmul.Shim.StartProgram.publicInput {x : Input} {progr
   exact hpub
 
 /-- The walk's shared reads are those of a call with the same program, frame and program's blocks. -/
-theorem reads_eq [Kraken.Labels] {c c' : Call} {pb : List Region} (h1 : c'.prog = c.prog)
+theorem reads_eq [Host] {c c' : Call} {pb : List Region} (h1 : c'.prog = c.prog)
     (h2 : c'.fr.base = c.fr.base)
     (h3 : programBlocks c'.m0.dmem c'.prog = programBlocks c.m0.dmem c.prog) :
     eoReadsOf c' (elemsBlocks c.m0.dmem c.wit 0 c.n) pb = eoReads c pb := by

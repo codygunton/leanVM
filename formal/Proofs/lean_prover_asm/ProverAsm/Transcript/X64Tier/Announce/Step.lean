@@ -37,7 +37,7 @@ def callOf (rt : Runtime) (n : Nat) (σ : RtState) (sponge : Sponge) (proof : Li
   ⟨rt, n, σ, sponge, proof, [], heapOf pv, vm R0 d⟩
 
 /-- **The state at the next site**: the scalar `x` observed and sent, the registers `qs`. -/
-def After [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : MachineData) (v : Nat → BitVec 64)
+def After [Host] (rt : Runtime) (n : Nat) (σ0 : RtState) (m0 : MachineData) (v : Nat → BitVec 64)
     (sponge : Sponge) (proof : List UInt8) (qs : List (Reg64 × Sym)) (d : MachineData) : Prop :=
   (∃ σ' pv', St rt n σ0 m0 σ' sponge proof pv' d) ∧ RegsHold m0 v (rspR :: qs) d
 
@@ -52,7 +52,7 @@ theorem Site.wf_spec {s : Site} (h : s.wf = true) : s.n < 4 ∧ simple (.var s.v
     (h7 w hw).2⟩⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData} {σ : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {n : Nat} {σ0 : RtState} {m0 : MachineData} {σ : RtState} {sponge : Sponge}
   {proof : List UInt8} {pv : VecHdr} {d : MachineData} {v : Nat → BitVec 64}
 
 /-- The frame region is data memory along the fragment. -/

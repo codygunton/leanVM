@@ -92,7 +92,7 @@ theorem aM0_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 aB0 (fun g d => AFacts rt σ0 m0 { vec := false } [(g 103, 6)] g d ∧ True) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAM0 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 103, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hnz : g 103 ≠ 0 := fun h0 => by
     have := (zero_test (.var 103) hc.1).mpr h0

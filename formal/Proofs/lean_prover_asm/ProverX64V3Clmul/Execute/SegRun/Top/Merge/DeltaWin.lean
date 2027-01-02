@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Execute.SegRun (slot outBytes)
 @[expose] public section
 
 /-- **A window that may be written**: `WinOk`, apart from every base region. -/
-structure WinW [Kraken.Labels] (c : Ctx) (d : DataMem) (o b : BitVec 64) (sz : Nat) : Prop where
+structure WinW [Host] (c : Ctx) (d : DataMem) (o b : BitVec 64) (sz : Nat) : Prop where
   ok : WinOk c d o b sz
   base : ∀ r ∈ Top.baseRegions c, Apart b sz r.1 r.2
 
@@ -51,14 +51,14 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 omit [Host] in
 /-- A read-only window at a later memory. -/
-theorem WinOk.kept [Kraken.Labels] {c : Ctx} {b : BitVec 64} {sz : Nat}
+theorem WinOk.kept [Host] {c : Ctx} {b : BitVec 64} {sz : Nat}
     (h : WinOk c d o b sz)
     (hk : Kept d d') : WinOk c d' o b sz :=
   ⟨fun i hi ↦ hk _ (h.map i hi), h.noWrap, h.wrs, h.out, h.obj⟩
 
 omit [Host] in
 /-- A window at a later memory. -/
-theorem WinW.kept [Kraken.Labels] {c : Ctx} {b : BitVec 64} {sz : Nat}
+theorem WinW.kept [Host] {c : Ctx} {b : BitVec 64} {sz : Nat}
     (h : WinW c d o b sz)
     (hk : Kept d d') : WinW c d' o b sz := ⟨h.ok.kept hk, h.base⟩
 

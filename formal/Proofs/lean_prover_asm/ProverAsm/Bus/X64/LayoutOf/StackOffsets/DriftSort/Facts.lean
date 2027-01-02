@@ -35,12 +35,12 @@ abbrev RegsOk (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2) (g : Nat �
   ScratchSort.RegsOk 816 σ S m0 B g
 
 /-- A cut's facts. -/
-abbrev Pq [Kraken.Labels] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
+abbrev Pq [Host] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ScratchSort.Pq 816 rt σ S m0 B Q g d
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 816 (gotLabs syms)
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 816 (gotLabs syms)
 
 /-- The regions of `drift::sort`'s precondition that it only reads: `sizes`, the closure, the
 captured `sizes`' pointer and length. -/

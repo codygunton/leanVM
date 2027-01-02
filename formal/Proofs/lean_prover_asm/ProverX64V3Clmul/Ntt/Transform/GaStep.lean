@@ -62,7 +62,7 @@ theorem fbase_mod {x : BitVec 64} (h : x.toNat % 16 = 8) : (x - BitVec.ofNat 64 
   omega
 
 /-- A ghost below `n` that `σ`, naming ghosts from `n` on, keeps. -/
-theorem gOf_lt [Kraken.Labels] {σ : List (Nat × Sym)} {n : Nat}
+theorem gOf_lt [Host] {σ : List (Nat × Sym)} {n : Nat}
     (h : σ.all (fun q => decide (n ≤ q.1)) = true) (env : Env) {j : Nat} (hj : j < n) :
     gOf σ env j = env.vars j := by
   refine gOf_none ?_ env
@@ -76,7 +76,7 @@ theorem gOf_lt [Kraken.Labels] {σ : List (Nat × Sym)} {n : Nat}
 /-! ## The facts from 461 on -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`IN_TASK`'s byte `it` is apart from the call**: in none of the cuts' regions, none of the runtime's, data memory
 at the entry, in no GOT slot of the runtime. -/
@@ -121,7 +121,7 @@ variable {c : Call} {Sc : Nat} {it : BitVec 64} {g g' : Nat → BitVec 64} {d d'
 /-- The passes' facts without the plan. -/
 theorem Call.DAt.memAt (h : c.DAt Sc it g d) : c.MemAt Sc it g d := ⟨h.df, h.addr, h.stk, h.mem, h.rt⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The plan's numbers for ghosts that agree below `30`. -/
 theorem Call.PlanAt.congr (h : c.PlanAt g) (hg : ∀ j < 30, g' j = g j) : c.PlanAt g' := by
   obtain ⟨h20, h21, h22, h23, h24, h25, h26, h27, h29, hr⟩ := h

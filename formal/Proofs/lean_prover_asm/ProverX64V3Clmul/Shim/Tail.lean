@@ -33,7 +33,7 @@ variable {Trace Block : Type}
 direction flag clear, the witness's `Vec` (ghosts 21, 24, 25) and the program's bytes (100 to 126)
 the run's, the output's words (66, 67) and the status (29, or `0` in the first loop) and the
 buffer's bytes `W`'s. -/
-structure LF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+structure LF [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (st : Bool) (todo : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rt : Rt c todo r.dh d.dmem
   df : d.df = false

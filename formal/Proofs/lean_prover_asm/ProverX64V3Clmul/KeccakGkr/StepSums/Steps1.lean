@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift MemsetR)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- In task `t` of the claim. -/
 structure AtT (x : Ctx) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base x g d where
@@ -73,11 +73,11 @@ public section
 
 /-! ## Values -/
 
-theorem ev_eq [Kraken.Labels] (env : Env) (a b : Sym) : (SBool.cmp .eq .W64 a b).eval env = decide (a.eval env = b.eval env) := by
+theorem ev_eq [Host] (env : Env) (a b : Sym) : (SBool.cmp .eq .W64 a b).eval env = decide (a.eval env = b.eval env) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]
   exact beq_eq_decide _ _
 
-theorem ev_ult [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem ev_ult [Host] (env : Env) (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval env = decide ((a.eval env).toNat < (b.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult]
 
@@ -91,7 +91,7 @@ theorem toNat_ofNat_of {a : Nat} (ha : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat =
 theorem elA_add (y : Layout) (a b : Nat) : y.elA (a + b) = y.elA a + BitVec.ofNat 64 (24 * b) := by
   rw [Layout.elA, Layout.elA, Nat.mul_add, BitVec.ofNat_add, BitVec.add_assoc]
 
-variable [Kraken.Labels] {L : Lay} {x : Ctx}
+variable [Host] {L : Lay} {x : Ctx}
 
 /-- The steps, as whole chunks, below the address space. -/
 theorem Ok.nums (h : Ok L x) : x.y.n = 512 * x.y.tasks ∧ 0 < x.y.tasks ∧ 24 * x.y.K * x.y.n < 2 ^ 64 ∧ x.y.n < 2 ^ 64 ∧
@@ -116,7 +116,7 @@ theorem Ok.nums (h : Ok L x) : x.y.n = 512 * x.y.tasks ∧ 0 < x.y.tasks ∧ 24 
     rw [he]
     exact (rspOf x.m0 - x.y.buf).isLt
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The buffer at a cut, across a change of memory off the buffer. -/
 theorem buffer_congr {t G b : Nat} {d d' : MachineData} (hd : ∀ q, x.Buf q → d'.dmem.get? q = d.dmem.get? q) (h : x.Buffer t G b d) :
     x.Buffer t G b d' := by

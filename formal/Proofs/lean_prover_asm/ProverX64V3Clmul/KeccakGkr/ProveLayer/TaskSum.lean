@@ -164,8 +164,7 @@ theorem ld_limb {d : DataMem} {p : BitVec 64} {N : Nat} {f : Nat → E} (h : EsF
   | 1, _ => exact h3.2.1
   | 2, _ => exact h3.2.2
 
-omit [Host] in
-theorem elS_eval [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} {b i : Reg64} {p : BitVec 64} {u v : Nat} (h1 : reg m b = p + BitVec.ofNat 64 u)
+theorem elS_eval {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} {b i : Reg64} {p : BitVec 64} {u v : Nat} (h1 : reg m b = p + BitVec.ofNat 64 u)
     (h2 : reg m i = BitVec.ofNat 64 v) : (elS b i).eval (VEnv m c.dc rs ro vs ret) = p + BitVec.ofNat 64 (u + 24 * v) := by
   unfold elS
   ev [h1, h2]

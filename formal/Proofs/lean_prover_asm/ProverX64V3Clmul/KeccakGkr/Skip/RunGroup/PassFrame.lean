@@ -273,7 +273,7 @@ theorem block1_closed {h : Nat} (hh : h < 2) (b : Nat) : closedB (block1 h 0 b) 
     rfl
 
 section
-variable [Kraken.Labels] {V : Nat → BitVec 64} {m : MachineData} {h : Nat}
+variable [Host] {V : Nat → BitVec 64} {m : MachineData} {h : Nat}
 
 /-- A state's template from a template that has its registers and its words. -/
 theorem AtCut.weaken {T : CutT} {regs : List (Reg64 × Sym)} {ws : List Write} (hA : AtCut lay T V m) (hr : ∀ p ∈ regs, T.regs.lookup p.1 = some p.2)

@@ -64,7 +64,7 @@ variable (wins : Nat → List Window) (words : List E) (len : Nat) (T wp : BitVe
 def Arr (a : Array E) (g : Nat → BitVec 64) (d : DataMem) : Prop := g 29 ≠ 0 ∧ (g 29).toNat % 8 = 0 ∧ EsAt d (g 29) a.toList
 
 /-- After `malloc`. -/
-def PM (g : Nat → BitVec 64) (_ : DataMem) : Prop := g 29 ≠ 0 → (g 29).toNat % 8 = 0
+def PM [Host] (g : Nat → BitVec 64) (_ : DataMem) : Prop := (g 29 = 0 → Host.refuses) ∧ (g 29 ≠ 0 → (g 29).toNat % 8 = 0)
 
 /-- The first `i` zeros. -/
 def PZ (i : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop := Arr (Array.replicate i 0) g d ∧ g 41 = off (g 29) (24 * i)

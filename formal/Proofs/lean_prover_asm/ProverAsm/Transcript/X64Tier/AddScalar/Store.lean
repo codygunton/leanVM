@@ -97,7 +97,7 @@ theorem stored_facts {c : Call} (he : Entry c) {g : Nat → BitVec 64} {st : Mac
 omit [Host] in
 /-- The proof's capacity, pointer and length as an environment over the `ProverState` (region 1)
 loads them. -/
-theorem vec_loads {c : Call} {σ : RtState} {hv : VecHdr} [Kraken.Labels] {E : Env}
+theorem vec_loads {c : Call} {σ : RtState} {hv : VecHdr} [Host] {E : Env}
     (h : BytesVecAt σ E.mem0 (c.ps + BitVec.ofNat 64 proofOff) hv c.proof) (hb : E.base 1 = c.ps) :
     E.load 1 240 8 = hv.cap ∧ E.load 1 248 8 = hv.ptr ∧
       E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by

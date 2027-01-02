@@ -45,7 +45,7 @@ theorem execOnly_rest : (execOnly.rest execTables).parts.map (fun p ↦ (p.1, p.
       (strWriteVtLabel, 32), (fixVt, 48), (cntVt, 48), (Disp.eoVt, 48)] ++ appendVts.map fun v ↦ (v.1, vtableCall + 8) := by
   decide +kernel
 
-variable [Kraken.Labels] {f : File} {m : MachineData}
+variable [Host] {f : File} {m : MachineData}
 
 /-- **The body of `ExecOnlyAt.file`.** -/
 theorem execOnly_file (hT : TablesIn f proverRodata) (hL : ReadOnlyLoaded f m.dmem)

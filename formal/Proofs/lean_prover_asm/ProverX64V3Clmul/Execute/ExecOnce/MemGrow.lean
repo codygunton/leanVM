@@ -38,7 +38,7 @@ open ProverX64V3Clmul.Hints (GPowHdr GPowAt)
 @[expose] public section
 
 /-- **From 1074 on**: the `Mem` in the frame, `n` pages with the cells `cells`; its blocks and the others distinct. -/
-structure PMem [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
+structure PMem [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
     (h : GPowHdr) (pt : VecHdr) (pg : Nat → BitVec 64) (n used : Nat) (cells : Nat → Cell) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends PAft c g0 (memBlk pt pg n h u ++ bl) M g d where
   s : MemS c u h pt pg n used cells d.dmem

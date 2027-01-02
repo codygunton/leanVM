@@ -30,7 +30,7 @@ set_option Elab.async false
 /-! ## The picks' values -/
 
 /-- The code's compare's byte is the key's order. -/
-theorem lessF_lt [Kraken.Labels] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : Wd x) (hy : Wd y)
+theorem lessF_lt [Host] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : Wd x) (hy : Wd y)
     (ha0 : a0.eval E = BitVec.ofNat 64 x.1) (ha1 : a1.eval E = BitVec.ofNat 64 x.2)
     (hb0 : b0.eval E = BitVec.ofNat 64 y.1) (hb1 : b1.eval E = BitVec.ofNat 64 y.2) :
     (InsUU.lessF a0 a1 b0 b1).eval E =
@@ -42,7 +42,7 @@ theorem lessF_lt [Kraken.Labels] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : W
   · rw [ite_eq_left ((lexLe_key hy.2 hx.2).mpr (by omega)), decide_eq_false h]; rfl
 
 /-- The code's compare, tested: the key's order. -/
-theorem tz_lt [Kraken.Labels] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : Wd x) (hy : Wd y)
+theorem tz_lt [Host] {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : Wd x) (hy : Wd y)
     (ha0 : a0.eval E = BitVec.ofNat 64 x.1) (ha1 : a1.eval E = BitVec.ofNat 64 x.2)
     (hb0 : b0.eval E = BitVec.ofNat 64 y.1) (hb1 : b1.eval E = BitVec.ofNat 64 y.2) :
     (tz (InsUU.lessF a0 a1 b0 b1)).eval E = !SmallP.ltB keyUU x y := by
@@ -83,7 +83,7 @@ theorem ev_iDz [Kraken.Labels] {E : Env} {c : Sym} {p : Bool}
   rw [hc]; cases p <;> decide
 
 /-- The compare of the pairs at two regions' bases. -/
-theorem ev_c5 [Kraken.Labels] {E : Env} {ur ul n n' : Nat} {a b : BitVec 64} {x y : T}
+theorem ev_c5 [Host] {E : Env} {ur ul n n' : Nat} {a b : BitVec 64} {x y : T}
     (hur : E.regions[ur]? = some (a, n)) (hul : E.regions[ul]? = some (b, n')) (hx : PairAt E.mem0 a x)
     (hy : PairAt E.mem0 b y) : (c5 ur ul).eval E = SmallP.ltB keyUU x y := by
   have z : ∀ c : BitVec 64, c + BitVec.ofNat 64 0 = c := fun c => BitVec.add_zero c
@@ -94,7 +94,7 @@ theorem ev_c5 [Kraken.Labels] {E : Env} {ur ul n n' : Nat} {a b : BitVec 64} {x 
     (pair_lt hy) x0 x1 y0 y1, Bool.not_not]
 
 section
-variable [Kraken.Labels] {E : Env} {cur : List T} {v : BitVec 64} {r o nr : Nat}
+variable [Host] {E : Env} {cur : List T} {v : BitVec 64} {r o nr : Nat}
   (hb : E.regions[r]? = some (el v o, nr)) (hv : ElemsAt PairAt 16 E.mem0 v cur) (ho : o + 4 ≤ cur.length)
 include hb hv ho
 
@@ -173,7 +173,7 @@ end
 /-! ## Into `s8`: the groups' regions -/
 
 section
-variable [Kraken.Labels] {m0 : MachineData} {pre cur : List T} {E : Env}
+variable [Host] {m0 : MachineData} {pre cur : List T} {E : Env}
 
 /-- **`s8`'s aliases**, from its regions: `v[0, 4)`, `v[h, h + 4)`, the scratch's `[0, 4)` and `[h, h + 4)`. -/
 theorem al_s8 {h : Nat} (hh : h < 2 ^ 28) (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
@@ -195,7 +195,7 @@ theorem al_s8 {h : Nat} (hh : h < 2 ^ 28) (h0 : E.regions[0]? = some (rspOf m0 -
 end
 
 /-- The ghosts of `s8`'s regions (`gB4`): `v + 16 h`, the scratch, its `[h]`. -/
-theorem ev_gB4 [Kraken.Labels] {m0 : MachineData} {pre : List T} {E : Env} {h : Nat} (hh : h < 2 ^ 28)
+theorem ev_gB4 [Host] {m0 : MachineData} {pre : List T} {E : Env} {h : Nat} (hh : h < 2 ^ 28)
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56)) (h20 : E.vars 20 = vC m0 pre)
     (h31 : E.vars 31 = BitVec.ofNat 64 h) :
     vHs.eval E = el (vC m0 pre) h ∧ (Sym.ptr 0 (-776)).eval E = sp m0 ∧

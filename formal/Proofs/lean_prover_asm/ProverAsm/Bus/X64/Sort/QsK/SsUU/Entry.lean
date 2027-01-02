@@ -33,7 +33,7 @@ theorem rsp_eq (m0 : MachineData) :
   congr 1
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `16 x`. -/
 theorem ev_sh4 {x : Sym} {h : Nat} (hx : x.eval E = BitVec.ofNat 64 h) (hh : h < 2 ^ 60) :

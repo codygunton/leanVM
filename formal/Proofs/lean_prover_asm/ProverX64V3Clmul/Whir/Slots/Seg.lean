@@ -205,7 +205,7 @@ theorem PSt.walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp :
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts i (p.S vl) = some lv)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (p.env bs st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (p.env bs st.data) k st' → Eventually tr R st') lv) : Eventually tr R st :=
-  walk_thenR hlift hp hw h.wf hret (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) h.pc h.m cont
+  walk_thenR (fun s P h ↦ .single (hlift s P h)) hp hw h.wf hret (fun r a n hb j hj ↦ (hin r a n hb j hj).1) (fun r a n hb hr j hj ↦ (hin r a n hb j hj).2 hr) h.pc h.m cont
 
 theorem PSt.wf' (h : PSt p bs k i m0 vl b tab st) {S : SState} {d : MachineData} (hm : Match (p.env bs st.data) S d) : (p.env bs d).WFRo :=
   ⟨h.wf.noWrap, fun r a n hb j hj ↦ hm.kept_ro h.wf _ (h.wf.mapped r a n hb j hj), h.wf.disjointOf⟩

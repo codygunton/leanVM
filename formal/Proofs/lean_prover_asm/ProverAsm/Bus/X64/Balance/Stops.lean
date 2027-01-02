@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+import ProverAsm.Heavy
 
 /-!
 # `leaf::prove_balance`'s panic blocks
@@ -256,7 +257,7 @@ structure Returned (k i : Nat) (f : Label) (c st : MachineState) : Prop where
 allocation. -/
 theorem refused_frame {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {n d d' v : Nat}
     {lf : Leaf} (hw : run code jt [] d (init [n] [(.rsp, .ptr 0 8)]) = some [lf])
-    (hs : lf.stop = .call rawVecHandleErrorLabel d') (hv : lf.S.reg .rdi = some (.lit v)) (h0 : BitVec.ofNat 64 v ≠ 0)
+    (hs : lf.stop = .call rawVecHandleErrorLabel d') (hv : lf.S.reg .rdi = some (.lit v)) (h0 : BitVec.ofNat 64 v ≠ 0) (href : Host.refuses)
     {st : MachineState} {b : BitVec 64} (hpc : st.pc = Host.addrOf (k + d)) (hnw : NoWrap b n)
     (hmap : Mapped st.data.dmem b n) (hr : rspOf st.data = b + 8#64) :
     Eventually (step1 Host.exe) VecExit st := by
@@ -288,7 +289,7 @@ theorem refused_frame {code : List Directive} {jt : List (Nat × Nat)} (hp : Pla
     rw [hs] at hok
     refine .done _ ⟨hok.1, ?_⟩
     rw [show NativeRustcX64.reg st'.data .rdi = _ from hh.1.regs .rdi _ hv]
-    exact h0
+    exact ⟨h0, href⟩
 
 /-- The frame at a leaf with RSP 8 into region 0. -/
 theorem leaf_frame {m0 : MachineData} {Out : BitVec 64 → Prop}
@@ -313,12 +314,12 @@ theorem refused_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 �
     {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 fsz Out H A P g st rel)
     (h0 : A.rs[0]? = some (17, fsz + 72)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d = 1665 ∨ d = 1669) (hpc : st'.pc = Host.addrOf (k + d)) :
+    (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d = 1665 ∨ d = 1669) (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) :
     Eventually (step1 Host.exe) VecExit st' := by
   obtain ⟨h1, h2, h3⟩ := leaf_frame hA h0 hm hrsp
   rcases hd with rfl | rfl
-  · exact refused_frame hp wStop1665 rfl (v := 8) rfl (by decide) hpc h1 h2 h3
-  · exact refused_frame hp wStop1669 rfl (v := 8) rfl (by decide) hpc h1 h2 h3
+  · exact refused_frame hp wStop1665 rfl (v := 8) rfl (by decide) href hpc h1 h2 h3
+  · exact refused_frame hp wStop1669 rfl (v := 8) rfl (by decide) href hpc h1 h2 h3
 
 /-- **A leaf at a panic block**, RSP 8 into region 0 (the frame, `fsz + 72` bytes): the run is at a stop. -/
 theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}

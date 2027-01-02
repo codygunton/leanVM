@@ -153,7 +153,7 @@ private theorem trail_split {X Y : List MachineState} (h : Trail b T st) (e : b 
       obtain ⟨T1, h1, h2, h3, h4⟩ := ih h.2 e'
       exact ⟨q :: T1, by rw [h1]; rfl, by rw [h2]; rfl, ⟨h.1, h3⟩, h4⟩
 
-private theorem trail_init {l : List MachineState} {q : MachineState} (h : Trail a (l ++ [q]) st) : ∃ c, Trail a l c ∧ ∃ Q, step1 Host.exe c Q := by
+private theorem trail_init {l : List MachineState} {q : MachineState} (h : Trail a (l ++ [q]) st) : ∃ c, Trail a l c ∧ ∃ Q, Host.step c Q := by
   induction l generalizing a with
   | nil => exact ⟨a, rfl, h.1.1⟩
   | cons d l ih => obtain ⟨c, h1, h2⟩ := ih h.2; exact ⟨c, ⟨h.1, h1⟩, h2⟩
@@ -172,12 +172,12 @@ theorem Trace.shift (ht : Trace t) (p : Nat) : Trace fun k ↦ t (p + k) := fun 
 
 /-- **Each place `i` has a place `n ≤ i` with the same state, before which the machine did not stop.** At `n` the machine stops, or `n = i`. -/
 theorem Trace.trail (ht : Trace t) (i : Nat) : ∃ n ≤ i, (∀ j, n ≤ j → j ≤ i → t j = t n) ∧ Trail (t 0) (states t 0 n) (t n) := by
-  suffices h : ∃ n ≤ i, (∀ j, n ≤ j → j ≤ i → t j = t n) ∧ Trail (t 0) (states t 0 n) (t n) ∧ (n = i ∨ ¬ ∃ Q, step1 Host.exe (t n) Q) from h.imp fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+  suffices h : ∃ n ≤ i, (∀ j, n ≤ j → j ≤ i → t j = t n) ∧ Trail (t 0) (states t 0 n) (t n) ∧ (n = i ∨ ¬ ∃ Q, Host.step (t n) Q) from h.imp fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   induction i with
   | zero => exact ⟨0, Nat.le_refl _, fun j _ h ↦ by rw [Nat.le_zero.1 h], rfl, .inl rfl⟩
   | succ i ih =>
     obtain ⟨n, h1, h2, h3, h4⟩ := ih
-    by_cases hs : ∃ Q, step1 Host.exe (t n) Q
+    by_cases hs : ∃ Q, Host.step (t n) Q
     · obtain rfl := h4.resolve_right (not_not_intro hs)
       refine ⟨n + 1, Nat.le_refl _, fun j h h' ↦ by rw [Nat.le_antisymm h' h], ?_, .inl rfl⟩
       rw [states_succ, Nat.zero_add]
@@ -204,16 +204,16 @@ theorem OnEach.at (h : OnEach R T (t i)) (ht : Trace t) : ∃ n, R (T ++ states 
     · exact absurd ⟨mid, h1⟩ h2
 
 /-- **A given execution has a place where `P` holds of its own states**, if each trace from its first state has one. -/
-theorem EachTrace.met (h : EachTrace (t 0) P) (ht : Trace t) : ∃ n, Met t P n := by
-  obtain ⟨n, h1, h2⟩ := OnEach.at (i := 0) h ht
+theorem EachTrace.met (h : EachTrace (t 0) P) (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) : ∃ n, Met t P n := by
+  obtain ⟨n, h1, h2⟩ := OnEach.at (i := 0) (h hb) ht
   rw [Nat.zero_add] at h1
   exact ⟨n, h1, h2⟩
 
 /-- The same from a place `p` of the execution. -/
-theorem EachTrace.met_from (h : EachTrace b P) (ht : Trace t) (hp : t p = b) : ∃ n, Met (fun k ↦ t (p + k)) P n := EachTrace.met (t := fun k ↦ t (p + k)) (hp ▸ h) (ht.shift p)
+theorem EachTrace.met_from (h : EachTrace b P) (ht : Trace t) (hp : t p = b) (hb : b.data.fsBase = Host.tp) : ∃ n, Met (fun k ↦ t (p + k)) P n := EachTrace.met (t := fun k ↦ t (p + k)) (hp ▸ h) (ht.shift p) (hp ▸ hb)
 
 /-- **A chain from the first state and then `t i` gives `P` of this execution's own states.** -/
-theorem CanEach.met (h : CanEach (t 0) [t 0] (t i) P) (ht : Trace t) : ∃ n, Met t P n := by
+theorem CanEach.met (h : CanEach (t 0) [t 0] (t i) P) (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) : ∃ n, Met t P n := by
   obtain ⟨n, h0, e, h1⟩ := ht.trail i
   replace e := e i h0 (Nat.le_refl _)
   have hM : ∃ M, Names (t 0 :: states t 0 n) M ∧ [t 0] ++ [t i] <+ M := by
@@ -221,15 +221,15 @@ theorem CanEach.met (h : CanEach (t 0) [t 0] (t i) P) (ht : Trace t) : ∃ n, Me
     | zero => exact ⟨[t 0, t 0], .again (.refl _), e ▸ .refl _⟩
     | succ n => exact ⟨_, .refl _, .cons_cons _ (List.singleton_sublist.2 (by rw [states_succ, e, Nat.zero_add]; exact List.mem_append_right _ (List.mem_singleton_self _)))⟩
   obtain ⟨M, h2, h3⟩ := hM
-  obtain ⟨m, h4, M', h5, -, h6⟩ := OnEach.at (i := n) ((h _ M _ (e ▸ h1) h2 h3).trace (e ▸ h1) |> (e ▸ ·)) ht
+  obtain ⟨m, h4, M', h5, -, h6⟩ := OnEach.at (i := n) ((h hb _ M _ (e ▸ h1) h2 h3).trace (e ▸ h1) |> (e ▸ ·)) ht
   have e2 := states_append t 0 n m
   rw [Nat.zero_add] at e2
   rw [← e2] at h4 h5
   exact ⟨n + m, h4, M', h5, h6 _ (.refl _)⟩
 
 /-- A fact of a state of this execution, for `P` that holds of each list with such a state after the first one. -/
-theorem Trace.met (ht : Trace t) (h : Q (t i)) (hP : ∀ L q, Q q → [t 0, q] <+ L → P L) : ∃ n, Met t P n :=
-  CanEach.met (i := i) (.pure fun L hL ↦ hP L _ h hL) ht
+theorem Trace.met (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : Q (t i)) (hP : ∀ L q, Q q → [t 0, q] <+ L → P L) : ∃ n, Met t P n :=
+  CanEach.met (i := i) (.pure fun L hL ↦ hP L _ h hL) ht hb
 
 /-- **`Met`, cut at the last state that the claim needs**: where `P` needs only a part of the list that ends with `f`, `P'` holds of the execution's states up to a place where it is at `f`. -/
 theorem Met.cut {P' : MachineState → List MachineState → Prop} (h : Met t P n) (hP : ∀ L, P L → ∃ A f, A ++ [f] <+ L ∧ ∀ L', A ++ [f] <+ L' → P' f L') : ∃ k ≤ n, Met t (P' (t k)) k := by
@@ -255,10 +255,10 @@ theorem OnEach.of_trace (h : ∀ t, Trace t → t 0 = st → ∃ n, Trail (t 0) 
   refine Classical.byContradiction fun hn ↦ ?_
   -- where `R` can still be missed, there is a next state where it can be missed, or the machine stops
   have next : ∀ x : { x : List MachineState × MachineState // ¬ OnEach R x.1 x.2 }, ∃ y : { x : List MachineState × MachineState // ¬ OnEach R x.1 x.2 },
-      ((∃ Q, step1 Host.exe x.1.2 Q) ∧ StepTo Host.exe x.1.2 y.1.2 ∧ y.1.1 = x.1.1 ++ [y.1.2]) ∨ ((¬ ∃ Q, step1 Host.exe x.1.2 Q) ∧ y = x) := fun ⟨x, hx⟩ ↦ by
-    by_cases hs : ∃ Q, step1 Host.exe x.2 Q
+      ((∃ Q, Host.step x.1.2 Q) ∧ StepTo Host.exe x.1.2 y.1.2 ∧ y.1.1 = x.1.1 ++ [y.1.2]) ∨ ((¬ ∃ Q, Host.step x.1.2 Q) ∧ y = x) := fun ⟨x, hx⟩ ↦ by
+    by_cases hs : ∃ Q, Host.step x.2 Q
     · obtain ⟨Q, hQ⟩ := hs
-      refine Classical.byContradiction fun hc ↦ hx (.step (fun q ↦ Q q ∧ StepTo Host.exe x.2 q) (all_meet hQ) fun q hq ↦ Classical.byContradiction fun h ↦ hc ⟨⟨(x.1 ++ [q], q), h⟩, .inl ⟨⟨Q, hQ⟩, hq.2, rfl⟩⟩)
+      refine Classical.byContradiction fun hc ↦ hx (.step (fun q ↦ Q q ∧ StepTo Host.exe x.2 q) (stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet hQ)) fun q hq ↦ Classical.byContradiction fun h ↦ hc ⟨⟨(x.1 ++ [q], q), h⟩, .inl ⟨⟨Q, hQ⟩, hq.2, rfl⟩⟩)
     · exact ⟨⟨x, hx⟩, .inr ⟨hs, rfl⟩⟩
   choose f hf using next
   let x : Nat → { x : List MachineState × MachineState // ¬ OnEach R x.1 x.2 } := fun n ↦ Nat.rec ⟨(T, st), hn⟩ (fun _ ↦ f) n
@@ -332,11 +332,11 @@ private theorem OnEach.grow (h : OnEach R T st) (hT : Trail b T st) : OnEach (fu
   induction h with
   | done h => exact fun h1 h2 ↦ .done ⟨⟨h2, h1⟩, h⟩
   | step mid hs _ ih =>
-    exact fun ⟨r, h1⟩ h2 ↦ .step (fun q ↦ mid q ∧ StepTo Host.exe _ q) (all_meet hs) fun q hq ↦ ih q hq.1 ⟨r ++ [q], by rw [h1, List.append_assoc]⟩ (h2.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)
+    exact fun ⟨r, h1⟩ h2 ↦ .step (fun q ↦ mid q ∧ StepTo Host.exe _ q) (stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet hs)) fun q hq ↦ ih q hq.1 ⟨r ++ [q], by rw [h1, List.append_assoc]⟩ (h2.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)
 
 /-- **A callee in a chain for each trace.** `h`: each execution from the call `a` comes to a return, or it has met the states of a list `S` with `Way`, in their order. `hr`: from each return the chain goes on. `hs`: the list `S` is an end. -/
 theorem CanEach.call {Ret : MachineState → Prop} {Way : List MachineState → Prop} (h : ∀ t, Trace t → t 0 = a → ∃ k, Ret (t k) ∨ ∃ S, Visits t 0 S k ∧ Way S)
-    (hr : ∀ q, Ret q → Runs Host.exe b a → Runs Host.exe a q → CanEach b (C ++ [a]) q P) (hs : ∀ S L, Way S → C ++ [a] ++ S <+ L → P L) : CanEach b C a P := fun T M st hT hM hc ↦ by
+    (hr : ∀ q, Ret q → Runs Host.exe b a → Runs Host.exe a q → CanEach b (C ++ [a]) q P) (hs : ∀ S L, Way S → C ++ [a] ++ S <+ L → P L) : CanEach b C a P := fun hb T M st hT hM hc ↦ by
   -- the call is a state of the trace
   obtain ⟨u, v, rfl, h1, h2⟩ := List.append_sublist_iff.1 hc
   obtain ⟨v1, v, rfl⟩ := List.append_of_mem (List.singleton_sublist.1 h2)
@@ -357,7 +357,7 @@ theorem CanEach.call {Ret : MachineState → Prop} {Way : List MachineState → 
     rcases hk with hk | ⟨S, hv, hS⟩
     · obtain ⟨M', h3, h4⟩ := visits_names (X := X) (S := [t k]) (p := 0) hj hn ⟨k, Nat.zero_le _, rfl, Nat.le_refl _⟩ (M := u ++ v1 ++ [t 0]) (by simpa [states, ← e1] using hX)
       rw [hj k hn (Nat.le_refl _)] at h4 hk
-      exact (hr _ hk hT1.runs ht1.runs _ M' _ hT2 (e2 ▸ h3) (((hu.append (.refl [t 0])).append (.refl [t n])).trans h4)).mono fun _ _ ⟨M2, j1, _, j3⟩ ↦ ⟨M2, j1, j3⟩
+      exact (hr _ hk hT1.runs ht1.runs hb _ M' _ hT2 (e2 ▸ h3) (((hu.append (.refl [t 0])).append (.refl [t n])).trans h4)).mono fun _ _ ⟨M2, j1, _, j3⟩ ↦ ⟨M2, j1, j3⟩
     · obtain ⟨M', h3, h4⟩ := visits_names (X := X) (p := 0) hj hn hv (M := u ++ v1 ++ [t 0]) (by simpa [states, ← e1] using hX)
       exact .done ⟨M', e2 ▸ h3, fun L hL ↦ hs S L hS (((hu.append (.refl [t 0])).append (.refl S)).trans (h4.trans hL))⟩
   -- on the given trace

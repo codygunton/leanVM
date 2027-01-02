@@ -23,14 +23,14 @@ open LeanVM.Protocol.KeccakHash (wordBytes)
 open SphincsAsm.Witness (HoldsAt storeBytes holdsAt_storeBytes holdsAt_storeBytes_other)
 
 /-- The host constructed by the linked-ELF statement at the extracted layout. -/
-public instance host : Host := mkX64Host vmX64ElfSpec lay lay_structuralOk
+public instance host : Host := mkX64Host vmX64ElfSpec lay lay_structuralOk 0
 
 private theorem placement :
     AllPlaced ∧
       (∀ j (hj : j < vmX64ElfSpec.rodataSecs.length),
         Kraken.label! vmX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
       (∀ l a, lay.lookupGot l = some a → Kraken.label! (gotLabel l) = Int64.ofNat a) :=
-  X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_structuralOk
+  X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_structuralOk 0
 
 private def ctx : UInt64 := 0x10000000
 private def rsp : UInt64 := 0x70000008
@@ -144,7 +144,7 @@ private theorem holdsAt_storeRegions {rs : List Segment}
         (by exact Or.symm hxy)
 
 private def memory : DataMem := storeRegions regions
-private def state : MachineData := { regs := { rsp := rsp, rdi := ctx }, dmem := memory }
+private def state : MachineData := { fsBase := 0, regs := { rsp := rsp, rdi := ctx }, dmem := memory }
 
 private theorem inBounds {x : Segment} (hx : x ∈ regions) : x.1.toNat + x.2.length ≤ 2 ^ 64 :=
   of_decide_eq_true (List.all_eq_true.mp bounded (span x) (List.mem_map_of_mem hx))
