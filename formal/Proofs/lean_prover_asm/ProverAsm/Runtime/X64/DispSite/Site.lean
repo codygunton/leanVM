@@ -260,7 +260,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hfin := hC.fin
   unfold SiteC.finOk at hfin
   simp only [Bool.and_eq_true, beq_iff_eq] at hfin
-  obtain ⟨⟨hfin, hfl⟩, hfw⟩ := hfin
+  obtain ⟨⟨⟨hfin, hfl⟩, hfw⟩, hlw⟩ := hfin
   have callee : ∀ {r}, SiteC.isCallee r = true → r ∈ Open.callee := fun hr ↦ by
     obtain ⟨x, hx, he⟩ := List.any_eq_true.1 hr
     exact of_decide_eq_true he ▸ hx
@@ -280,6 +280,21 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     have := callee this.1
     rw [he] at this
     simp [Open.callee] at this
+  have hlkm : ∀ r ∈ C.lk.toList, reg m r = pool + BitVec.ofNat 64 536 ∧ r ≠ .rsp := fun r hr ↦ by
+    cases hw : C.lkw with
+    | false =>
+      have := hkpm r (List.mem_append_left _ (by rw [hw]; exact hr))
+      exact ⟨this.1.trans (O.pub.lk r hr), this.2⟩
+    | true =>
+      rw [hw] at hlw
+      have := List.all_eq_true.1 hlw r hr
+      simp only [Bool.and_eq_true, beq_iff_eq] at this
+      refine ⟨(hmr r _ (callee this.1) this.2).trans ?_, fun he ↦ ?_⟩
+      · show BinOp.apply .add .W64 pool (BitVec.ofNat 64 536) = _
+        simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
+      · have := callee this.1
+        rw [he] at this
+        simp [Open.callee] at this
   have hdfm : m.df = false := by rw [hm, Open.view_df]; exact O.pub.df
   have hk1 : Kept o.data.dmem m.dmem := fun q hq ↦ by rw [hm]; exact Open.view_kept hq
   have hF8 : (F - 8#64).toNat = F.toNat - 8 := Fragment.sub_toNat (n := 8) (by omega)
@@ -513,7 +528,7 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
           · have := List.all_eq_true.1 hfl _ hx
             simp only [Bool.and_eq_true, beq_iff_eq] at this
             exact hmr r (.lit n) (callee this.1) this.2
-          exact ((hkpm r (keep_or.2 (.inr (keptR_kn hx)))).1.trans (O.pub.kept' r (keptR_kn hx))).trans
+          exact ((hkpm r (keep_kept (keptR_kn hx))).1.trans (O.pub.kept' r (keptR_kn hx))).trans
               (P.kn _ hx)) hret1 hC.chk
       have hal : (reg (KO.view C.fins (Host.addrOf (k + C.ret)) o.data) .rdi).toNat % 128 = 0 := by
         rw [show reg (KO.view C.fins (Host.addrOf (k + C.ret)) o.data) .rdi = pool from hvr.1]
@@ -550,9 +565,9 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     · exact .inl hstop
     obtain ⟨o1, o2, o3, o4⟩ := wait_out hC hp hI3 hpc3
     have e8 : rspOf m + 8#64 = F := by rw [hrspm, BitVec.sub_add_cancel]
-    have kp : ∀ r ∈ C.lk.toList ++ C.keptE, reg st3.data r = reg o.data r := fun r hr ↦ by
-      have hk := hkpm r (keep_or.2 ((List.mem_append.1 hr).imp_right keptR_of))
-      exact (o2 r hk.2 (.inr hr)).trans hk.1
+    have kp : ∀ r ∈ C.keptE, reg st3.data r = reg o.data r := fun r hr ↦ by
+      have hk := hkpm r (keep_kept (keptR_of hr))
+      exact (o2 r hk.2 (.inr (List.mem_append_right _ hr))).trans hk.1
     refine .inr ⟨m, {
       rspm := hrspm
       ret := hret1
@@ -578,8 +593,8 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       pc := by rw [hpc3, Nat.add_assoc]
       rsp := o1.trans e8
       pR := (o2 _ hC.cert.2.2.1 (.inl rfl)).trans hpRm
-      lk := fun r hr ↦ (kp r (List.mem_append_left _ hr)).trans (O.pub.lk r hr)
-      kept := fun r hr ↦ (kp r (List.mem_append_right _ (keptE_of hr))).trans (O.pub.kept' r (keptR_of (keptE_of hr)))
+      lk := fun r hr ↦ (o2 r (hlkm r hr).2 (.inr (List.mem_append_left _ hr))).trans (hlkm r hr).1
+      kept := fun r hr ↦ (kp r (keptE_of hr)).trans (O.pub.kept' r (keptR_of (keptE_of hr)))
       waits := fun r j hr ↦ by rw [o4 r j hr, e8]
       df := o3
       waited := by rwa [hrdi] at hw3

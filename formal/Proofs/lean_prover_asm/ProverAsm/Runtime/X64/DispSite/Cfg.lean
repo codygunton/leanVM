@@ -91,6 +91,8 @@ structure SiteC where
   relX : List Nat
   lits : List (Reg64 × Nat) := []
   wrs : List (Nat × Reg64) := []
+  /-- Whether the window sets `lk` to the lock's address once more. -/
+  lkw : Bool := false
 
 namespace SiteC
 
@@ -106,7 +108,10 @@ def keptR : List Reg64 := C.keptE ++ C.kn.map (·.1)
 def known : List (Reg64 × Nat) := C.kn ++ C.lits
 
 /-- The registers, besides the pool's, that the site keeps from the publication's end to `drain`'s call. -/
-def keep : List Reg64 := C.lk.toList ++ C.keptR
+def keep : List Reg64 := (if C.lkw then [] else C.lk.toList) ++ C.keptR
+
+/-- The lock's address, where the window computes it. -/
+def lockF : Sym := .bin .add .W64 (.var 1) (.lit 536)
 
 /-- The register `r`'s variable at the opening. -/
 def regVar (r : Reg64) : Nat := 20 + allRegs.idxOf r
@@ -166,7 +171,8 @@ def isCallee (r : Reg64) : Bool := Open.callee.any fun x ↦ decide (x = r)
 def finOk : Bool :=
   isCallee C.pR && C.fins.regs.lookup C.pR == some (.var 1) &&
     C.keep.all (fun r ↦ isCallee r && C.fins.regs.lookup r == some (.var (regVar r))) &&
-    C.lits.all (fun x ↦ isCallee x.1 && C.fins.regs.lookup x.1 == some (.lit x.2)) && C.wrs.all fun p ↦ C.fins.slots.lookup p.1 == some (.var (regVar p.2))
+    C.lits.all (fun x ↦ isCallee x.1 && C.fins.regs.lookup x.1 == some (.lit x.2)) && C.wrs.all (fun p ↦ C.fins.slots.lookup p.1 == some (.var (regVar p.2))) &&
+    (!C.lkw || C.lk.toList.all fun r ↦ isCallee r && C.fins.regs.lookup r == some lockF)
 
 /-- What the code after the wait uses, as at the call. -/
 def waitRegs : List (Reg64 × Quiet.AV) :=
@@ -252,7 +258,7 @@ theorem inW_spec {l : List (Nat × Nat)} {w : Write} (h : SiteC.inW l w = true) 
 
 variable {C : SiteC}
 
-theorem keep_or {r : Reg64} : r ∈ C.keep ↔ r ∈ C.lk.toList ∨ r ∈ C.keptR := List.mem_append
+theorem keep_kept {r : Reg64} (h : r ∈ C.keptR) : r ∈ C.keep := List.mem_append_right _ h
 
 theorem keptE_of {r : Reg64} (h : (r, RV.kept) ∈ C.regs) : r ∈ C.keptE := List.mem_filterMap.2 ⟨(r, .kept), h, rfl⟩
 
