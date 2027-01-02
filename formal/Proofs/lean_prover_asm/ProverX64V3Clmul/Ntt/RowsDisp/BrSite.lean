@@ -76,7 +76,7 @@ theorem DrainEntry.brAt (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c 
     (hb : ∀ q, c.Reads X x.Out q → m0.dmem.get? q = c.m0.dmem.get? q) (hrt : c.rt.budget + 288 ≤ S)
     (hN0 : c.rt.budget + N0 + 208 ≤ S) {slot : BitVec 64 → Prop} (hsl : ∀ q, slot q → scratchRet c.m0 c.S q)
     {stk : Nat → BitVec 64} {mem : DataMem} {D : Disp} (hD : D = c.disp X S σ ls m slot stk mem
-      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf))) (EA : EntryAt D)
+      (ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf))) (EA : EntryAt D)
     (hB : BarFix D) (P : ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem) : BrAt D x kb ka kf kr N0 := by
   have use := fun q hq => E.bytes (q := q) h hX hp hS hO hr hD EA P hq
   have same : ∀ q, InRegions x.rs q → D.mem.get? q = c.m0.dmem.get? q := fun q hq =>

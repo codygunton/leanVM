@@ -271,7 +271,7 @@ theorem from151 (hp : NativeRustcX64.Placed code k) (hsy : StatxSyscallSpec rt S
     rfl
   have hdx : reg st'.data .rdx = 0 := hm.regs .rdx (.lit 0) rfl
   have h9 : reg st'.data .r9 = 0 := hm.regs .r9 (.lit 0) rfl
-  refine CallSpec.go (hsy σ) hpc'.1
+  refine CallSpec.go (hsys := fun _ ↦ .inr (BitVec.eq_of_toNat_eq hdi)) (hsy σ) hpc'.1
     ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, hdi, .inr ⟨hdx, h9⟩⟩ (fun _ ↦ .inr)
     fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_
   obtain ⟨σ1, ef⟩ := of_once ho
@@ -430,7 +430,7 @@ theorem from105 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt
   have h9 : reg st'.data .r9 = frm 304 m0 + BitVec.ofNat 64 8 := (hm.regs .r9 (.ptr 0 8) rfl).trans (ptr_frm 8)
   have hbuf := (hf.frm_out hM1.body (hM1.rsp.trans (BitVec.add_zero _)) hS (o := 8) (n := 256) (by decide)
     (by decide)).1
-  refine CallSpec.go (hsy σ) hpc'.1
+  refine CallSpec.go (hsys := fun _ ↦ .inr (BitVec.eq_of_toNat_eq hdi)) (hsy σ) hpc'.1
     ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1, hdi, .inl (by
       rw [hdx', h9]
       exact ⟨(hpa.walk hf (by decide) hs).at_call hf hM1 hS, hbuf⟩)⟩ (fun _ ↦ .inr) fun st2 ⟨h1, h2, ho, hcc⟩ ↦ ?_

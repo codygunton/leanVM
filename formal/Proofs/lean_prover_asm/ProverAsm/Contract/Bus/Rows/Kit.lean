@@ -5,6 +5,7 @@ public import ProverAsm.Contract.Prove.Cut
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 public import ProverAsm.Contract.Bus.BalanceEntry
+public import ProverX64V3Clmul.DropGlue.Contract
 public import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 public import Bridge.ProverX64V3Clmul.Code.Bus.LeafBlockFill
 public import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
@@ -86,6 +87,29 @@ structure Back [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   kept : KeptOff (fun q ↦ RtMem σ T sc.lines m0.dmem q ∨ InRegions freed q) m0.dmem st.data.dmem
   old : ∀ b ∈ own, b ∈ σ.live → b ∈ freed ∨ b ∈ sc.blocks T
   own : OwnOk S m0 σ' own
+
+/-! ### The blocks that a result's drop frees
+
+The caller frees a `Vec`'s buffer if its capacity is not `0`, whatever its length, and it has to free each block once. So a result says more than that its bytes are held: the addresses that its drop frees, read from memory, are
+those of blocks that are each named once (`Named`). -/
+
+/-- **The addresses `addrs` name held blocks**, each once. -/
+def Named (own : List (BitVec 64 × Nat)) (addrs : List (BitVec 64)) : Prop := ∃ bl : List (BitVec 64 × Nat), bl.map (·.1) = addrs ∧ bl.Nodup ∧ ∀ b ∈ bl, b ∈ own
+
+open ProverX64V3Clmul.DropGlue (vecFree arrayFree ptrOf) in
+/-- What the drop of a `Vec` at `a` frees, whose elements of `size` bytes have a `Vec` at each offset of `os`: the elements', then its own buffer. -/
+def vecsFree (size : Nat) (os : List Nat) (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
+  arrayFree size (ptrOf d a 1) (ProverAsm.Model.End.fieldOf d a 2) (fun p ↦ os.flatMap fun o ↦ vecFree d (off p o)) ++ vecFree d a
+
+/-- What the drops of a `BusProof` at `a` free: the claims, the point, the three sides' forms. -/
+def busFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
+  vecsFree 56 [0] d a ++ ProverX64V3Clmul.DropGlue.vecFree d (off a 24) ++ (List.range 3).flatMap fun l ↦ vecsFree 72 [0, 24] d (off a (48 + 24 * l))
+
+/-- What the drop of the table sumcheck's result at `a` frees: for each table its point and its values, then the array. -/
+def claimsFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) := vecsFree claimsBytes [0, 24] d a
+
+/-- The proof's block of the `ProverState` at `ps`. -/
+def proofFree (d : DataMem) (ps : BitVec 64) : List (BitVec 64) := ProverX64V3Clmul.DropGlue.vecFree d (off ps TranscriptTier.proofOff)
 
 /-- The registers that `prove_products_with` and `table_sumcheck::prove` push, below the return address at `RSP`, and RBP their frame pointer. -/
 def rbpSlots (m0 : MachineData) : List (Reg64 × BitVec 64) :=

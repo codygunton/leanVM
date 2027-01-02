@@ -486,6 +486,14 @@ libcw_dr_ret:
 
 def cxa : List Directive := ⸨prog|
 __cxa_thread_atexit_impl:
+  xorl %eax, %eax
+  retq ⸩
+
+def cxa0 : List Directive := ⸨prog|
+__cxa_thread_atexit_impl:
+  xorl %eax, %eax ⸩
+
+def cxar : List Directive := ⸨prog|
   retq ⸩
 
 /-! ## `Once::call` -/

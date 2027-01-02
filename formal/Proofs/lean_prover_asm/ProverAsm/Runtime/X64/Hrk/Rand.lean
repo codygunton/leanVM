@@ -509,7 +509,7 @@ theorem at20 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
       rw [h0] at hw
       exact hw
     have hlab : st1.pc = Kraken.label! "getrandom" := hpc1.trans (by rw [hg.2.2]; exact Int64.ofBitVec_toBitVec _)
-    refine hX.call hlab (by rw [hret]; exact hA1) (by rw [show rspOf st1.data = _ from hc.rsp]; exact own_frame) (CallSpec.apply (hW.getrandom σ) hlab
+    refine hX.call hlab (by rw [hret]; exact hA1) (by rw [show rspOf st1.data = _ from hc.rsp]; exact own_frame) (fun h ↦ absurd h (by decide)) (CallSpec.apply (hW.getrandom σ) hlab
       ⟨⟨hslot, fun h0 ↦ hg.1 (hg.2.2.trans h0)⟩, hc.pre he hS hM.toBody, by rw [hsi]; exact ⟨hB.1, hB.2.1⟩, by rw [hfl]; exact flags_ok hins.1,
         by rw [hdi, hsi]; exact hcb⟩)
       fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ Y hE hD ↦ ?_
@@ -572,7 +572,7 @@ theorem at54 (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRustcX64
       Eventually (step1 Host.exe) (E q F) st1 := by
     intro st1 hc hpc1 hret hbx h14 hdx hsi hdi h12 h15 h13 hfl
     obtain ⟨hcb, hG⟩ := hc.buffer he hS hM.toBody hB
-    refine hX.call hpc1 (by rw [hret]; exact hA2) (by rw [show rspOf st1.data = _ from hc.rsp]; exact own_frame) (CallSpec.apply (hW.syscall σ) hpc1
+    refine hX.call hpc1 (by rw [hret]; exact hA2) (by rw [show rspOf st1.data = _ from hc.rsp]; exact own_frame) (fun _ ↦ hdi) (CallSpec.apply (hW.syscall σ) hpc1
       ⟨hc.pre he hS hM.toBody, by rw [hdi]; rfl, by rw [hdx]; exact ⟨hB.1, hB.2.1⟩,
         by rw [hfl]; exact flags_ok hins.1, by rw [hsi, hdx]; exact hcb⟩)
       fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ Y hE hD ↦ ?_

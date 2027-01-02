@@ -129,9 +129,9 @@ theorem TlsGetAddrSpec.hold {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) : TlsG
       ⟨σ'.hold H, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl), hold_live_eq hl, e, hh⟩, c⟩
 
 theorem CxaThreadAtexitSpec.hold (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (rt.hold H) S :=
-  fun σ m ⟨hp, h1⟩ ↦ by
+  fun σ m hp h1 h2 ↦ by
     obtain ⟨r, rfl, hr, hF⟩ := hp.unhold
-    exact (h r m ⟨hr, h1⟩).mono fun _ ⟨a, b, ⟨σ', hA, hl, hh⟩, c⟩ ↦ ⟨a, b,
+    exact (h r m hr h1 h2).mono fun _ ↦ .imp_left fun ⟨a, b, ⟨σ', hA, hl, hh⟩, c⟩ ↦ ⟨a, b,
       ⟨σ'.hold H, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl), hold_live_eq hl, hh⟩, c⟩
 
 end

@@ -122,7 +122,7 @@ structure LocalJob [Host] (D : Disp) (U A : Prop) (R W : Claim → BitVec 64 →
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U A W Q n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st₁ (SegPost D U A W Q n B c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st₁ (SegPost D U A W Q n B c m0 i γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) D.stop st₁
           (SegPost D U A W Q n B c m0 i γ st fun _ ↦ False)) st
   done : ∀ c m0 tk st, ClaimOf D.T D.job.tasks c → B c m0 (n c) tk st →
     st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -260,11 +260,11 @@ theorem jWr_cases {c : Claim} {m0 : MachineData} {q : BitVec 64} (h : jWr D U W 
       InWords (γ.tok c.worker) q :=
   h.imp id (Or.imp id (Or.imp id fun ⟨b, hb, _, hq⟩ ↦ ⟨b, hb, hq⟩))
 
-theorem segEnd_of {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun} {rd wr oR oW held Sh : BitVec 64 → Prop} {st : MachineState}
+theorem segEnd_of {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun} {rd wr oR oW held Sh : BitVec 64 → Prop} {st : MachineState}
     {G : (BitVec 64 → Prop) → MachineState → Prop} {G' : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hG : ∀ fr st', G fr st' → G' fr on st')
-    (h : G (fun _ ↦ False) st ∨ FreeIn rt rd wr st G ∨ ReallocIn rt rd wr st G ∨ RtCallIn rt tb rd wr st (G fun _ ↦ False)) :
-    SegEnd Host.exe rt tb on rd wr oR oW held Sh st G' := by
+    (h : G (fun _ ↦ False) st ∨ FreeIn rt rd wr st G ∨ ReallocIn rt rd wr st G ∨ RtCallIn rt tb rd wr stop st (G fun _ ↦ False)) :
+    SegEnd Host.exe rt tb on rd wr oR oW held Sh stop st G' := by
   rcases h with h | ⟨S, σ, k, hb, h1, h2, h3, h4, h5⟩ | ⟨S, σ, k, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ | h
   · exact .inl (hG _ _ h)
   · exact .inr (.inr (.inl ⟨S, σ, k, hb, h1, h2, h3, h4, fun st' h ↦ hG _ _ (h5 st' h)⟩))

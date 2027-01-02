@@ -36,7 +36,7 @@ theorem nul_frame {rt : Runtime} {sp : BitVec 64} {d : DataMem} (hs : StartStack
 `13`), or the start runs at `M`. -/
 theorem adv_at53 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -47,7 +47,7 @@ theorem adv_at53 (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 12 := by
@@ -73,8 +73,8 @@ theorem adv_at53 (hsys : lib (Kraken.label! "syscall"))
   rcases tcall_upto (Kx := fun _ ↦ True) (Wn := fun _ ↦ False) hsys hsp
       hlib hy hFW hstk hap hwa hG hI hcnt hnr hown hpl tsSelf53 callLeaf_sites.2.2.2.1 (by decide)
       (List.mem_append_left _ hls) hl hlf hT
-      common.stack common.image common.rtGot common.gotNoWrap df common.dtors hp hmM count dtors (fun _ _ ↦ trivial)
-      (fun _ h ↦ h.elim) (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
+      common.stack common.image common.rtGot common.gotNoWrap df common.dtors hp hmM count dtors
+      (fun _ _ _ ↦ trivial) (fun _ h ↦ h.elim) (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
       (fun s2 hce hsite ↦
         have hl2 : lib s2.pc := hce.1 ▸ hl
         ⟨lib_at (Lg := fun g ↦ Lg g ∧ True) (Rl := fun _ ↦ noBytes) (Wl := fun _ ↦ noBytes)
@@ -120,7 +120,7 @@ theorem adv_at53 (hsys : lib (Kraken.label! "syscall"))
 `named_run` to the box's load (58, stage `14`), or the start runs at `M`. -/
 theorem adv_at56 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -131,7 +131,7 @@ theorem adv_at56 (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 13 := by
@@ -162,8 +162,8 @@ theorem adv_at56 (hsys : lib (Kraken.label! "syscall"))
   rcases tcall_upto (Kx := fun _ ↦ True) (Wn := fun _ ↦ False) hsys hsp
       hlib hy hFW hstk hap hwa hG hI hcnt hnr hown hpl tsName56 callLeaf_sites.2.2.2.2.1 (by decide)
       (List.mem_append_left _ hls) hl hlf hT
-      common.stack common.image common.rtGot common.gotNoWrap df common.dtors hp hmM count dtors (fun _ _ ↦ trivial)
-      (fun _ h ↦ h.elim) (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
+      common.stack common.image common.rtGot common.gotNoWrap df common.dtors hp hmM count dtors
+      (fun _ _ _ ↦ trivial) (fun _ h ↦ h.elim) (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
       (fun s2 hce hsite ↦
         have hl2 : lib s2.pc := hce.1 ▸ hl
         have hrsi2 : ∀ d, reg (view s2 d).data .rsi = sp - 80#64 + 8#64 := fun _ ↦
