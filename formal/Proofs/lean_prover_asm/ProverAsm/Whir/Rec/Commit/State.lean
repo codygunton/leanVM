@@ -3,6 +3,7 @@ module
 public import ProverAsm.Whir.Rec.Commit.RoWalk
 public import ProverAsm.Whir.Rec.Kit.Cuts
 public import ProverAsm.Whir.Rec.Commit.Small
+import ProverAsm.Whir.Rec.Kit.Heap
 import ProverAsm.Heavy
 
 /-!
@@ -27,12 +28,17 @@ set_option linter.unusedSectionVars false
 abbrev frN : Nat := recFrame + 8 + 8
 
 /-- **A state on the way**, RSP `f` below the entry's: `own1` are the blocks held at the cut with memory `d1`, `own` those held now. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData)
+structure MidBase [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData)
     (d1 : DataMem) (own1 : List (BitVec 64 × Nat)) (f : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (m : MachineData) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m
   frame : FrSame m0 recFrame frN L d1 m.dmem
   same : OwnSame own1 d1 m.dmem
   sub : ∀ b ∈ own1, b ∈ own
+
+/-- **A state on the way at which the `ProverState`'s bytes are those of the cut.** -/
+structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData)
+    (d1 : DataMem) (own1 : List (BitVec 64 × Nat)) (f : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (m : MachineData) : Prop extends MidBase rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m where
+  state : ∀ q, InRange ps proverStateBytes q → m.dmem.get? q = d1.get? q
 
 end
 
@@ -48,12 +54,16 @@ local notation "Mid'" => Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1
 variable (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8)
 include H hAr
 
+omit hAr in
+/-- The `ProverState` is off the stack. -/
+theorem ps_stk {q : BitVec 64} (hq : InRange ps proverStateBytes q) : ¬ scratchRet m0 S q := fun hx ↦ H.stk_blocks hx ⟨_, List.mem_cons_self, hq⟩
+
 /-- **A walk.** -/
 theorem Mid.leaf (h : Mid' recFrame σ' lines' own L st.data) (hS : recFrame + 8 ≤ S) (hA : Reads A recFrame 8 S m0 st.data.dmem g ro) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') {f' o : Nat}
     (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = recFrame + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true) (hlim : frameLim recFrame lim = true) :
     Mid' f' σ' lines' own (L ++ frOf lim) st'.data := by
   obtain ⟨h1, h2, h3⟩ := ro_leaf H hAr hA h.kept (by decide) hS hl hsp ho hw hlim
-  exact ⟨h1, h.frame.trans h2, h.same.trans fun b hb q hq ↦ h3 q (h.kept.own_stk H (h.sub b hb) hq), h.sub⟩
+  exact ⟨⟨h1, h.frame.trans h2, h.same.trans fun b hb q hq ↦ h3 q (h.kept.own_stk H (h.sub b hb) hq), h.sub⟩, fun q hq ↦ (h3 q (ps_stk H hq)).trans (h.state q hq)⟩
 
 /-- **A call into the runtime**, entered with its return address pushed, that frees none of the cut's blocks. `L'`: the ranges of the frame that it is given. -/
 theorem Mid.call (h : Mid' (recFrame + 8) σ' lines' own L m) (hSr : Sr + (recFrame + 8) ≤ S) (hp : RtPostRel rt Sr σ' σ'' G Gr m m') (hsp : rspOf m' = rspOf m + 8#64) (hdf : m'.df = false)
@@ -75,7 +85,8 @@ theorem Mid.call (h : Mid' (recFrame + 8) σ' lines' own L m) (hSr : Sr + (recFr
     apply BitVec.eq_of_toNat_eq
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, toNat_add_ofNat _ _ (by rw [H.sub hS]; omega), H.sub hS, H.sub (by omega)]
     omega
-  refine ⟨h.kept.rtCall H h48 hSr hp hrsp hdf hlive hold hmine hGo hGr hnew how hn, h.frame.trans (frSame_rt H hAr h.kept hSr hp fun o ho hg ↦ ?_), h.same.trans ?_, hsub⟩
+  refine ⟨⟨h.kept.rtCall H h48 hSr hp hrsp hdf hlive hold hmine hGo hGr hnew how hn, h.frame.trans (frSame_rt H hAr h.kept hSr hp fun o ho hg ↦ ?_), h.same.trans ?_, hsub⟩, fun q hq ↦
+    (ps_same_rt H h.kept (by decide) hSr hp (fun q hq hg ↦ ?_) _ (List.mem_singleton_self _) q hq).trans (h.state q hq)⟩
   · rcases hG _ hg with ⟨o', ho', he, r, hr', h1, h2, -⟩ | hq
     · have e1 := H.slot_nat hAr.wrap (F := recFrame) (by omega) ho
       have e2 := H.slot_nat hAr.wrap (F := recFrame) (by omega) ho'
@@ -93,6 +104,10 @@ theorem Mid.call (h : Mid' (recFrame + 8) σ' lines' own L m) (hSr : Sr + (recFr
     · have hb2 : b' ∈ own := (hold b' hb').resolve_right fun h0 ↦ by rw [h0] at hq'; exact absurd hq' (Nat.not_lt_zero _)
       obtain rfl := live_eq h.kept.la (h.kept.own.live b (h.sub b hb)) (h.kept.own.live b' hb2) hq hq'
       exact hold1 b hb hb'
+  · rcases hG q hg with ⟨o, ho, rfl, -⟩ | hq'
+    · exact (slot_cases H hAr (F := recFrame) (by omega) ho).1.2.2 ⟨_, List.mem_cons_self, hq⟩
+    · obtain ⟨b, hb, hin⟩ := oldown q hq'
+      exact h.kept.own_ps H hb hin hq
 
 /-- **A call that only used its stack.** -/
 theorem Mid.quiet (h : Mid' (recFrame + 8) σ' lines' own L m) {n : Nat} (hn : n + (recFrame + 8) ≤ S) (hq : Quiet n m st') : Mid' recFrame σ' lines' own L st'.data := by
@@ -104,7 +119,8 @@ theorem Mid.quiet (h : Mid' (recFrame + 8) σ' lines' own L m) {n : Nat} (hn : n
     apply BitVec.eq_of_toNat_eq
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, toNat_add_ofNat _ _ (by rw [H.sub hS]; omega), H.sub hS, H.sub (by omega)]
     omega
-  refine ⟨h.kept.walk H (by omega) hrsp hq.df hq.kept hq.same fun q hx ↦ h.kept.callee_mine H (by decide) hn hx, ?_, h.same.trans fun b hb q hx ↦ hq.same q fun hs ↦ ?_, h.sub⟩
+  refine ⟨⟨h.kept.walk H (by omega) hrsp hq.df hq.kept hq.same fun q hx ↦ h.kept.callee_mine H (by decide) hn hx, ?_, h.same.trans fun b hb q hx ↦ hq.same q fun hs ↦ ?_, h.sub⟩, fun q hx ↦
+    (hq.same q fun hs ↦ ps_stk H hx (H.stkR.mpr (by have := (h.kept.callee_stk H hn).mp hs; omega))).trans (h.state q hx)⟩
   · have := h.frame.trans (L' := []) fun o ho _ ↦ hq.same _ (slot_scratch H hAr h.kept hn ho)
     rwa [List.append_nil] at this
   · have := (h.kept.callee_stk H hn).mp hs

@@ -79,7 +79,7 @@ theorem observe_back (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs
     (hk : CallKept rt S σ T pool wp tb cell sc (recFrame + 8) (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own m) (hn : observeStack + (recFrame + 8) ≤ S)
     (hps : ProverAsm.Statement.Whir.ProverStateAt m.dmem a.ps sp proof openings pb) (hbl : ∀ b ∈ pb.blocks, b ∈ own) (hrdi : reg m .rdi = a.ps) {y : E} {m' : MachineData} (hpost : ObservePost sp y m m')
     (hsp : rspOf m' = rspOf m + 8#64) :
-    Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ' lines' own ([] ++ []) m' ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
+    MidBase rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ' lines' own ([] ++ []) m' ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
       ProverAsm.Statement.Whir.ProverStateAt m'.dmem a.ps (observed sp y) proof openings pb := by
   obtain ⟨h1, h2, h3, h4⟩ := hpost
   rw [hrdi] at h1 h2
@@ -87,7 +87,7 @@ theorem observe_back (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs
   have hst : ∀ {q}, InRange a.ps ProverAsm.Statement.Transcript.stateSize q → InRange a.ps 288 q := fun {q} h ↦ by
     unfold InRange ProverAsm.Statement.Transcript.stateSize at *
     omega
-  have hM := (Mid.start hk).wrote H hAr (L' := []) hn hsp h4 h3.2 (W := InRange a.ps ProverAsm.Statement.Transcript.stateSize) h2 (fun q hq ↦ .inr (.inl (hst hq)))
+  have hM := (Mid.start hk).toMidBase.wrote H hAr (L' := []) hn hsp h4 h3.2 (W := InRange a.ps ProverAsm.Statement.Transcript.stateSize) h2 (fun q hq ↦ .inr (.inl (hst hq)))
     (fun o ho hq ↦ ((slot_cases H hAr (F := recFrame) (by omega) ho).1.2.2 ⟨_, List.mem_cons_self, hst hq⟩).elim) fun b hb q hq hw ↦ hk.own_ps H hb hq (hst hw)
   refine ⟨hM, h3.1, proverState_fs (fun o' k' h6 h7 i hi ↦ h2 _ fun h ↦ ?_) hM.same hbl h1 hps⟩
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add] at h

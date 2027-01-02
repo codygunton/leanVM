@@ -43,7 +43,7 @@ theorem go_memalign (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmem : Po
         ((reg r.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, OfrWord m0 o q.toNat r.data ∧ q.toNat % 64 = 0 ∧ (q, N) ∉ own ∧ Built' σ'' ((q, N) :: own) ((q, N) :: x) Te F more' r.data) → Eventually (step1 Host.exe) R r) :
     Eventually (step1 Host.exe) R c := by
   obtain ⟨hk1, hs1⟩ := hc
-  refine memalign_step E.home E.args hmem hSr (by decide) (by decide) hk1 hpc ho hdi hsi hdx h0 hr fun r σ2 hpc2 hsp2 hst her hr2 hx ↦ ?_
+  refine memalign_step E.home E.args hmem hSr (by decide) (by decide) hk1 hpc ho hdi hsi ⟨by decide, 6, by decide, rfl⟩ hdx h0 hr fun r σ2 hpc2 hsp2 hst her hr2 hx ↦ ?_
   have h2 : Same m0 a.ps [(o, o + 8)] own c.data.dmem r.data.dmem := ⟨hst.2.1, hst.2.2.1, hst.2.2.2⟩
   have h3 : Same m0 a.ps (L ++ [(o, o + 8)]) own m.dmem r.data.dmem := hs1.trans h2 fun _ h ↦ h
   have hw : ∀ w ∈ more', OfrWord m0 w.1 w.2 r.data := h3.words hk fun w hw ↦ B.mid.more w (hs w hw)

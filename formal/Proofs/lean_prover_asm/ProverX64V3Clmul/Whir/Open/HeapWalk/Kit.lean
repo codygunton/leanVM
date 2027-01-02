@@ -81,12 +81,13 @@ def Live (x : Fx) (new : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop := x.Rd
 /-- **The bytes that a step which writes `W` leaves as they were.** -/
 def Same (x : Fx) (new : List (BitVec 64 × Nat)) (d d' : DataMem) (W : BitVec 64 → Prop) : Prop := ∀ q, Live x new q → ¬ W q → d'.get? q = d.get? q
 
-/-- **What a cut's regions are**: the frame; read-only bytes of the caller; bytes of the caller that the function writes, or parts of blocks. A region that is written is apart from the others. -/
+/-- **What a cut's regions are**: the frame; read-only bytes of the caller; bytes of the caller that the function writes, or parts of blocks. A region that is written is apart from the others. A bound is the alignment of a slot of the frame, or of a region. -/
 structure Regs (x : Fx) (A : Cut2) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop where
   fr : A.rs[0]? = some (17, x.F + 8)
   lo : 0 ∉ A.born ∧ 0 ∉ A.ro
   dirty : A.dirty = [(0, 0, x.F)]
-  bound : ∀ q ∈ A.bounds, ∃ o, q = alignFactAt 0 o 16 ∧ (o + 8) % 16 = 0
+  bound : ∀ q ∈ A.bounds, (∃ o, q = alignFactAt 0 o 16 ∧ (o + 8) % 16 = 0) ∨
+    ∃ r e b n, q = alignFactAt r 0 (2 ^ e) ∧ e < 64 ∧ (A.regions g)[r]? = some (b, n) ∧ b.toNat % 2 ^ e = 0
   get : ∀ r b n, r ≠ 0 → (A.regions g)[r]? = some (b, n) → (r ∉ A.born ∧ r ∈ A.ro ∧ In x.Rd b n) ∨ (r ∈ A.born ∧ (In x.Wr b n ∨ Bl new b n))
   sep : ∀ r r' b n b' n', r ≠ 0 → r' ≠ 0 → r ≠ r' → (A.regions g)[r]? = some (b, n) → (A.regions g)[r']? = some (b', n') → (r ∉ A.ro ∨ r' ∉ A.ro) → Apart b n b' n'
 
@@ -311,7 +312,7 @@ theorem Shape.regs (hs : Shape L rd rb ow B) (hF : L.F = x.F) (hal : ∀ o ∈ L
   refine ⟨by rw [hs.rs, hF]; rfl, ⟨by rw [hs.born]; simp, by rw [hs.ro]; simp⟩, by rw [hs.dirty, hF], fun q hq ↦ ?_, fun r b n hr hb ↦ ?_, fun r r' b n b' n' hr hr' hne hb hb' hro ↦ ?_⟩
   · rw [hs.bounds] at hq
     obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hq
-    exact ⟨o, rfl, hal o ho⟩
+    exact .inl ⟨o, rfl, hal o ho⟩
   · rcases hs.get hr hb with ⟨e1, e2, p, hp', rfl, rfl⟩ | ⟨e1, e2, p, hp', rfl, rfl⟩ | ⟨i, p, -, e1, e2, hp', rfl, rfl⟩
     · exact .inl ⟨e2, e1, h1 p hp'⟩
     · exact .inr ⟨e2, .inr (h2 p hp')⟩
@@ -400,7 +401,13 @@ theorem Regs.fresh (h : Regs x A new g) (hx : Ok x) (hf : Fixed x.m0 x.F g) (hp 
 /-- The aligned slots of the frame. -/
 theorem Regs.bounds (h : Regs x B new g) (hx : Ok x) (hf : Fixed x.m0 x.F g) {ret : BitVec 64} : ∀ q ∈ B.bounds, (q.1.eval (B.env g d ret)).toNat < q.2 := by
   intro q hq
-  obtain ⟨o, rfl, ho⟩ := h.bound q hq
+  rcases h.bound q hq with ⟨o, rfl, ho⟩ | ⟨r, e, b, n, rfl, he, hr, hb⟩
+  swap
+  · show (((B.env g d ret).base r + BitVec.ofInt 64 0) &&& BitVec.ofNat 64 (2 ^ e - 1)).toNat < 1
+    have h2 : 2 ^ e < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) he
+    rw [show (B.env g d ret).base r = b from Env.base_eq hr, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+      Nat.and_two_pow_sub_one_eq_mod, hb]
+    exact Nat.zero_lt_one
   have hb : (B.env g d ret).base 0 = g 17 := Env.base_eq (show (B.env g d ret).regions[0]? = some (g 17, x.F + 8) from by
     show (B.regions g)[0]? = _; rw [Cut.regions_get, h.fr]; rfl)
   have h1 := hx.fb hf

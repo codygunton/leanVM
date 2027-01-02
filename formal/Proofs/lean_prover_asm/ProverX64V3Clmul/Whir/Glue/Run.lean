@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.Glue.Pass
+public import ProverX64V3Clmul.Whir.FnDisp.Alone
 
 /-!
 # `glue`'s job meets its contract
@@ -277,7 +278,14 @@ theorem glue_run : GlueRun := fun k hp rt S T vt cell A b s w n Stp hS ↦ by
     chunksRun_of glue_ok' hS mapped fun c m h tr hl _ ↦ loop ⟨hp, hl, h⟩
   exact narrow (J := glueJob A b s w n) rdn_sub h
 
+/-- **`glue`'s trampoline called alone** makes all entries. -/
+theorem glue_alone' (hp : Placed WhirGlueClosure0.code k) (hS : 904 ≤ S) (hw : 0 < w) (hn : 0 < n) : (glueJob A b s w n).Alone S (Host.addrOf k) := by
+  have h : (Jn (newG A b s) A b s w n).Alone S (Host.addrOf k) := FnDisp.alone_of glue_ok' hS mapped hn hw fun c m h tr hl ↦ loop ⟨hp, hl, h⟩
+  exact fun m h1 h2 h3 h4 h5 h6 h7 ↦ h m h1 h2 h3 h4 h5 (fun p hs hb ↦ h6 p hs (hb.imp_left (Or.imp_right (rdn_sub p))))
+    ⟨h7.data, h7.cl, h7.view, h7.base, h7.widthAt, h7.len, h7.width, h7.noWrap, h7.mapped, h7.fits, fun p hp hq ↦ h7.apart p hp (hq.imp_right (rdn_sub p)), h7.src⟩
+
 #guard_axioms glue_run
+#guard_axioms glue_alone'
 
 end
 

@@ -41,24 +41,24 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : N
 
 /-- **A stretch starts** at a state. -/
 theorem Mid.start (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) : Mid rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own f σ' lines' own [] m :=
-  ⟨h, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ h ↦ h⟩
+  ⟨⟨h, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ h ↦ h⟩, fun _ _ ↦ rfl⟩
 
 /-- **Two stretches as one.** -/
 theorem Mid.trans (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) (h' : Mid rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own f' σ'' lines'' own' L' m') :
     Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f' σ'' lines'' own' (L ++ L') m' :=
-  ⟨h'.kept, h.frame.trans h'.frame, h.same.trans (h'.same.sub h.sub), fun b hb ↦ h'.sub b (h.sub b hb)⟩
+  ⟨⟨h'.kept, h.frame.trans h'.frame, h.same.trans (h'.same.sub h.sub), fun b hb ↦ h'.sub b (h.sub b hb)⟩, fun q hq ↦ (h'.state q hq).trans (h.state q hq)⟩
 
 /-- **Fewer blocks followed.** -/
 theorem Mid.less (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) {own2 : List (BitVec 64 × Nat)} (h2 : ∀ b ∈ own2, b ∈ own1) :
-    Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own2 f σ' lines' own L m := ⟨h.kept, h.frame, h.same.sub h2, fun b hb ↦ h.sub b (h2 b hb)⟩
+    Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own2 f σ' lines' own L m := ⟨⟨h.kept, h.frame, h.same.sub h2, fun b hb ↦ h.sub b (h2 b hb)⟩, h.state⟩
 
 /-- Two stretches that follow the same blocks. -/
 theorem Mid.trans_keep (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) (h' : Mid rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own1 f' σ'' lines'' own' L' m') :
     Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f' σ'' lines'' own' (L ++ L') m' :=
-  ⟨h'.kept, h.frame.trans h'.frame, h.same.trans h'.same, h'.sub⟩
+  ⟨⟨h'.kept, h.frame.trans h'.frame, h.same.trans h'.same, h'.sub⟩, fun q hq ↦ (h'.state q hq).trans (h.state q hq)⟩
 
 /-- **A word of the frame is kept.** -/
-theorem Mid.word (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own f σ' lines' own' L m') {o v : Nat} (hw : FrWord m0 o v m) (hc : clear L o = true) (ho : o + 8 ≤ frN) : FrWord m0 o v m' :=
+theorem MidBase.word (h : MidBase rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own f σ' lines' own' L m') {o v : Nat} (hw : FrWord m0 o v m) (hc : clear L o = true) (ho : o + 8 ≤ frN) : FrWord m0 o v m' :=
   h.frame.frWord hw hc ho
 
 end

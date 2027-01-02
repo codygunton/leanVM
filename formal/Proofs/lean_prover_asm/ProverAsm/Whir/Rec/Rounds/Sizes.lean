@@ -116,7 +116,7 @@ theorem sampleN_length : ∀ (n : Nat) (ps : ProverState) (r : List E × ProverS
 
 end
 
-section
+public section
 
 variable {π : KeccakState → KeccakState} {levels : List Whir.Level} {start before s s' : LevelState} {l : Nat} {level next : Whir.Level}
 

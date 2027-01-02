@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # A `posix_memalign` of the opening's body
 
-- `memalign_step`: a call of `posix_memalign` from a cut, for 64-byte alignment, with its out word in the frame. It returns a code that is not `0` and the held blocks are as they were, or `0` and a new held block whose address is in the out word.
+- `memalign_step`: a call of `posix_memalign` from a cut, with its out word in the frame. It returns a code that is not `0` and the held blocks are as they were, or `0` and a new held block whose address is in the out word.
 - `memalign_refused`: where a call of the opening's code was refused, the exit that the code then comes to is a named stop.
 -/
 
@@ -24,15 +24,23 @@ set_option linter.unusedSectionVars false
 public section
 
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
-  {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {F n N o : Nat} {s0 st : MachineState} {R : MachineState → Prop}
+  {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {F n N o al : Nat} {s0 st : MachineState} {R : MachineState → Prop}
 
-/-- **`posix_memalign` of `N` bytes**, called from the body, with the out word at the code offset `o`. -/
+/-- **`posix_memalign` of `N` bytes at a multiple of `al`**, called from the body, with the out word at the code offset `o`. -/
 theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hmem : PosixMemalignSpec rt Sr) (hSr : Sr + (F + 8) ≤ S) (hF : 48 ≤ F)
     (h16 : (F + 8) % 16 = 0) (h : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! "posix_memalign") (ho : o + 8 + 48 ≤ F)
-    (hdi : reg st.data .rdi = slot m0 F o) (hsi : reg st.data .rsi = BitVec.ofNat 64 64) (hdx : (reg st.data .rdx).toNat = N) (h0 : 0 < N) (hr : Reaches s0 st)
+    (hdi : reg st.data .rdi = slot m0 F o) (hsi : reg st.data .rsi = BitVec.ofNat 64 al) (hal : al < 2 ^ 64 ∧ ∃ j, 3 ≤ j ∧ al = 2 ^ j) (hdx : (reg st.data .rdx).toNat = N) (h0 : 0 < N) (hr : Reaches s0 st)
     (cont : ∀ st' σ'', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Stay ps m0 F n [(o, o + 8)] own st.data st'.data → Reaches st st' → Reaches s0 st' →
+<<<<<<< HEAD
       ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ Host.refuses ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
         ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % 64 = 0 ∧ (q, N) ∉ own ∧
+||||||| 98db9c5866
+      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
+        ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % 64 = 0 ∧ (q, N) ∉ own ∧
+=======
+      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
+        ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % al = 0 ∧ (q, N) ∉ own ∧
+>>>>>>> 8aa2952f0c
           CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' ((q, N) :: own) st'.data) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
   have V := spot_slot (Sr := Sr) (old := []) H hAr h hF hSr (fun _ hb ↦ absurd hb List.not_mem_nil) ho
@@ -41,7 +49,7 @@ theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr 
   have hnow := fun q hq ↦ L.now H h (by omega) (hin q hq)
   have hmine : ∀ q, InRange (slot m0 F o) 8 q → Mine S ps own m0 q := fun q hq ↦ ((L _ (List.mem_singleton_self _)).2 q hq).1
   have hP : PosixMemalignPre rt Sr σ' st.data ∧ CallRule st.data := by
-    refine ⟨⟨h.rtPre H (Sr := Sr) (by omega) hSr, ⟨6, by decide, by rw [hsi]; rfl⟩, ?_, ?_, fun i hi ↦ ?_, fun l hl i hi hx ↦ ?_, hdx ▸ h0⟩, h.rule H h16 (by omega)⟩
+    refine ⟨⟨h.rtPre H (Sr := Sr) (by omega) hSr, hal.2.imp fun _ h ↦ h.imp_right fun h ↦ by rw [hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hal.1, h], ?_, ?_, fun i hi ↦ ?_, fun l hl i hi hx ↦ ?_, hdx ▸ h0⟩, h.rule H h16 (by omega)⟩
     · rw [hdi]; exact (mine_data H h (by omega) hmine).1
     · rw [hdi]; exact (L _ (List.mem_singleton_self _)).1
     · rw [hdi]
@@ -52,7 +60,7 @@ theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr 
   have hrun := hmem σ' st.data hP
   rw [← hpc] at hrun
   refine (eventually_reaches hrun).bind fun st' ⟨⟨hpc', hsp, ⟨σ'', hx, _⟩, hdf⟩, hr'⟩ ↦ ?_
-  simp only [hdx, hdi, hsi] at hx
+  simp only [hdx, hdi, hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hal.1] at hx
   have hsp' : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 F := by
     rw [hsp, h.rsp, BitVec.ofNat_add, ← BitVec.sub_sub]
     exact BitVec.sub_add_cancel _ _
