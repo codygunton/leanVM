@@ -82,8 +82,8 @@ def CommitToBus [Host] : Prop := Rows.Stretch commitEnd balanceCall
   fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb,
     BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb (r j)
 
-/-- **C8.01, the first part**: from the entry of `prove_execution` to 3748. -/
-def FromCommit [Host] : Prop := FromExecution execJobAllocs commitEnd fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
+/-- **C8.01, the first part**: from the entry of `prove_execution` to 3748. The ends may be at any call in the text of the function: the calls that let the proof's `Vec` grow are at its end. -/
+def FromCommit [Host] : Prop := FromExecution execJobAllocs execCode.length fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
   ∃ W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes,
     CommitReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes st
 

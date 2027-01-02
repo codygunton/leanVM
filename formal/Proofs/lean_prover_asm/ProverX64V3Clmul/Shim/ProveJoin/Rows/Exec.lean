@@ -256,7 +256,9 @@ structure BusCall [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtim
 
 /-- **A row of `prove_execution`**, on each execution `r` that is at its entry at the place `i`: for each call that `cpu::prove` makes after a run of the executor (`AtProveExecution`), the run comes to `Cut`; or it ends before its build with an error of the
 input (`FrontErr`: a read of an unwritten cell, or a witness too large); or an allocation was refused; or std ended the process for its threads (`ManyThreads`: `mle_eval_par` runs before the bus). The premises are those of `prove_execution_ends`,
-that all the prover's functions are placed, since the run goes on past the code that `RunCode` names, and that a worker has the stack for the largest job of the leaves (`buildLeaves_sufficient`). -/
+that all the prover's functions are placed, since the run goes on past the code that `RunCode` names, and that a worker has the stack for the largest job of the leaves (`buildLeaves_sufficient`).
+
+`hi` bounds the calls of the ends by their place in the text, and not in the run: the compiler puts the calls that let a `Vec` grow at the end of the code, so a row whose run can make one takes `execCode.length`. -/
 def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     (Cut : (cd : Nat) → (x : ProverAsm.Statement.Input) → (rt : Runtime) → (S : Nat) → (σ : RtState) → (cold : Option Nat) → (T : Nat) → (pool wp tb cell : BitVec 64) → (off : Nat) → (sc : Scratches) →
       (ebl kbl : List HeapBlock) → (mx : MachineData) → MachineState → Prop) : Prop :=
@@ -288,13 +290,13 @@ are as the opening will take them.
 The ends are the cut, a return with an error of the input before the build, a refused allocation, an end for the count of threads, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to
 the cut once. -/
 def BusCallInputs [Host] : Prop :=
-  FromExecution execJobAllocs balanceCall fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
+  FromExecution execJobAllocs execCode.length fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
     ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb st
 
 /-- **C7.09, the columns' views**: the same run to the same call, and of it the columns alone: each committed column of the specification's witness lies in the stack at its placement, each virtual one in a held
 block, and the call's blocks, owners and spans are the layout's (`InputsAt`). `BusCallInputs` gives it (`viewHandoff_of`), so the two rows have one proof. -/
 def ViewHandoff [Host] : Prop :=
-  FromExecution execJobAllocs balanceCall fun _ x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦ st.pc = Kraken.label! proveBalanceLabel ∧
+  FromExecution execJobAllocs execCode.length fun _ x _ _ _ _ _ _ _ _ _ _ _ _ _ mx st ↦ st.pc = Kraken.label! proveBalanceLabel ∧
     ∃ (t : LeanVM.Semantics.Execution x.prog) (W : Witness) (own : List (BitVec 64 × Nat)) (a : BalanceArgs) (q : BitVec 64) (stack : List K), x.execution = .ok t ∧ witness? x.prog x.input t = some W ∧
       a.L = W.layout ∧ a.colsA = W.cols ∧ Views own W q a ∧ VecKAt st.data.dmem (xf mx 1824) q stack ∧ ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ a.InputsAt st.data st.data.dmem
 
