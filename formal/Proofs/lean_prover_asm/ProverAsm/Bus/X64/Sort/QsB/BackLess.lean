@@ -29,7 +29,7 @@ sym_walk w4 := run code jumpTargets [229, 244, 251] 229 (S0 rs4)
 sym_walk w1 := run code jumpTargets [244, 251] 244 (S0 rs1)
 
 /-- The registers that the copy leaves alone. -/
-@[expose] def keep : List Reg64 := [.rsp, .rbx, .r12, .r13, .r14]
+@[expose] def keep : List Reg64 := [.rsp, .rbx, .r12, .r13, .r14, .rbp]
 
 /-- What the copy reads all along: `a` words of the left part from `p`, `r` of the right one after them. -/
 structure CE (Z : Ctx) (B0 : Abs) (p a r : Nat) : Prop where
@@ -64,7 +64,7 @@ theorem ones (hp : Placed code k) (hY : Z.Ok) (e : CE Z B0 p a r) (cont : ∀ B 
       cells [Abs.ret, h1, b13] at hc2
       rw [show BitVec.ofNat 64 (a + i) + 1#64 = BitVec.ofNat 64 (a + i + 1) from (BitVec.ofNat_add _ 1).symm, ofN_inj (by omega) (by omega)] at hc2
       generalize hB : Cells.next _ _ _ = C at hR2
-      have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hk r hr, ← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
+      have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hk r hr, ← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
       have g : Bk B0 C (p + a) (a + r) r (i + 1) := h.one hi fun x ↦ by rw [← hB]; states; cells [Abs.ret]
     · exact ih _ (by omega) (i + 1) C st' rfl (by omega) g ck (by rw [← hB]; states; cells [Abs.ret, h1]; rw [← BitVec.ofNat_add]; rfl) (by rw [← hB]; states; cells [Abs.ret, h2]; adi) hR2 hs2
     · have ei : i + 1 = r := by omega
@@ -95,7 +95,7 @@ theorem fours (hp : Placed code k) (hY : Z.Ok) (e : CE Z B0 p a r) (cont : ∀ B
       rw [e4] at hc2
       simp only [ofN_inj (show 4 * (r / 4) < 2 ^ 64 by omega) (show i + 4 < 2 ^ 64 by omega), ofN_inj (show r < 2 ^ 64 by omega) (show 4 * (r / 4) < 2 ^ 64 by omega)] at hc2
       generalize hB : Cells.next _ _ _ = C at hR2
-      have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hk r hr, ← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
+      have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hk r hr, ← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
       have g : Bk B0 C (p + a) (a + r) r (i + 4) := h.four hi (by omega) fun x ↦ by rw [← hB]; states; cells [Abs.ret, Nat.reduceMul]
     · exact ih _ (by omega) (i + 4) C st' rfl (by omega) (by omega) g ck (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, bcnt, bbx, b13]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, bcnt, bbx, b13]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, bcnt, bbx, b13]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, bcnt, bbx, b13]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, bcnt, bbx, b13]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) hR2 hs2
     · have ei : i + 4 = r := by omega
@@ -141,7 +141,7 @@ theorem sixteens (hp : Placed code k) (hY : Z.Ok) (e : CE Z B0 p a r) (cont : �
         · intro e; congr 1; omega
       simp only [toI, ofN_inj (show r < 2 ^ 64 by omega) (show 16 * (r / 16) < 2 ^ 64 by omega)] at hc2
       generalize hB : Cells.next _ _ _ = C at hR2
-      have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hk r hr, ← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
+      have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hk r hr, ← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
       have g : Bk B0 C (p + a) (a + r) r (i + 16) := h.sixteen hi (by omega) fun x ↦ by rw [← hB]; states; cells [Abs.ret, Nat.reduceMul]
     · exact ih _ (by omega) (i + 16) C st' rfl (by omega) (by omega) g ck (by rw [← hB]; states; cells [Abs.ret, h1]; rw [show 18446744073709551600#64 = BitVec.ofInt 64 (-16) from rfl, oI_add]; congr 1; omega) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, h6, bcnt, bbx, b13, b12, t4]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, h6, bcnt, bbx, b13, b12, t4]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, h6, bcnt, bbx, b13, b12, t4]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, h6, bcnt, bbx, b13, b12, t4]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) (by rw [← hB]; states; cells [Abs.ret, h1, h2, h3, h4, h5, h6, bcnt, bbx, b13, b12, t4]; try (first | done | rfl | adi | adr | (rw [BitVec.add_comm]; adi))) hR2 hs2
     · have ei : i + 16 = r := by omega
@@ -174,9 +174,9 @@ theorem back (hp : Placed code k) (hY : Z.Ok) (e : CE Z B0 p a r) {st : MachineS
     have cM : ∀ x, C.M x = B0.M x := fun x ↦ by rw [← hB]; states; cells [Abs.ret]
   · have r0 : r = 0 := by omega
     subst r0
-    exact cont C st' ⟨fun t ht ↦ absurd ht (Nat.not_lt_zero _), fun x _ ↦ cM x⟩ (by intro r hr; rw [← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])) hR2 hs2
+    exact cont C st' ⟨fun t ht ↦ absurd ht (Nat.not_lt_zero _), fun x _ ↦ cM x⟩ (by intro r hr; rw [← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])) hR2 hs2
   all_goals
-    have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
+    have ck : ∀ x ∈ keep, C.r x = B0.r x := fun r hr ↦ by rw [← hB]; simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> (states; cells [Abs.ret])
     have e' : CE Z C p a r := ⟨hN, hNB, hl, (ck _ (by simp [keep])).trans e.rbx, (ck _ (by simp [keep])).trans e.r12, (ck _ (by simp [keep])).trans e.r13, (ck _ (by simp [keep])).trans e.cnt⟩
     have z : Bk C C (p + a) (a + r) r 0 := ⟨fun t ht ↦ absurd ht (Nat.not_lt_zero _), fun _ _ ↦ rfl⟩
     have fin : ∀ D st', Bk C D (p + a) (a + r) r r → (∀ x ∈ keep, D.r x = C.r x) → Rel Z D m st'.data → st'.pc = Host.addrOf (k + 251) → Eventually (step1 Host.exe) Q st' := fun D st' h1 h2 h3 h4 ↦
