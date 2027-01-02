@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Start.Theorem
+import ProverX64V3Clmul.Runtime.Threads.Start.BufNew
 import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Next
 import ProverX64V3Clmul.Runtime.Threads.Pool.Rely
 
@@ -10,6 +11,9 @@ move `k` of the worker, the others' keeps are asked only for the moments before 
 keeps `F` (`Lift.QuietAt`). `start_safe` asks its rely for the moves before `M` that are not the thread's own; a move
 of the thread at `k` needs none of them at `k`, so `start_safe` up to `k + 1` asks them only before `k`.
 
+- `step_born`, `born_spawn`, `born_entry` (the slot's `born`): at a thread's first moment (none at `k`, a thread `t`
+  at `k + 1`) the move at `k` was a spawn by the thread `who k`, which made `t` (`Step.spawn`); its buffer is empty,
+  its view memory; on x86 (`SpawnOk`) `t` runs at the spawner's RDX with RDI its RCX, its block and stack `L`'s;
 - `keepOn_succ`, `countOn_succ`, `boxOn_succ`, `keysHeld_succ`, `noRead_succ`: a premise of `start_safe` up to `k`
   is one up to `k + 1` when the move at `k` is the thread's own;
 - `start_move`: `start_safe`'s premises with the others' keeps before `k`, the library's facts up to `k + 1`, no end
@@ -23,6 +27,73 @@ of the thread at `k` needs none of them at `k`, so `start_safe` up to `k + 1` as
 namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+
+/-! ## A worker's birth -/
+
+section
+variable {Lx Mx Bx Gx : Type} {A : Arch Lx Mx Bx Gx}
+
+/-- **A step that makes thread `i` is a spawn by the stepping thread `j`** (`Step.spawn`): `j` ran with an empty
+buffer, the spawn made `t` from `j`'s state and memory, and the new memory and library's state are the spawn's. -/
+theorem step_born {j i : Nat} {S S' : Sys Lx Mx Bx Gx} (h : Step A j S S') (h0 : S.thr i = none) {t : Thr Lx}
+    (h1 : S'.thr i = some t) :
+    ∃ tp g l, S.thr j = some tp ∧ tp.mode = .run ∧ S.buf j = [] ∧
+      A.spawn tp.tb S.lib (tp.st, S.mem) g (l, S'.mem) (some t) ∧ S'.lib = g ∧
+      S'.thr j = some { tp with st := l } ∧ S'.buf i = [] := by
+  cases h with
+  | spawn j' ht hm hb _ hs =>
+    have hij : i ≠ j := by
+      rintro rfl
+      rw [ht] at h0
+      cases h0
+    have hi' : i = j' := by
+      by_contra hne
+      simp [hij, hne, h0] at h1
+    subst hi'
+    simp only [hij, ↓reduceIte] at h1
+    subst h1
+    exact ⟨_, _, _, ht, hm, hb, hs, rfl, by simp, by simp⟩
+  | _ =>
+    exfalso
+    simp only [Sys.set] at h1
+    split at h1 <;> (try split at h1) <;> simp_all
+
+/-- **A thread's first moment** (none at `k`, `t` at `k + 1`): the move at `k` was `who k`'s spawn of `t`. -/
+theorem born_spawn (r : Run A) {i k : Nat} (h0 : (r.s k).thr i = none) {t : Thr Lx}
+    (h1 : (r.s (k + 1)).thr i = some t) :
+    ∃ tp g l, (r.s k).thr (r.who k) = some tp ∧ tp.mode = .run ∧ (r.s k).buf (r.who k) = [] ∧
+      A.spawn tp.tb (r.s k).lib (tp.st, (r.s k).mem) g (l, (r.s (k + 1)).mem) (some t) ∧ (r.s (k + 1)).lib = g ∧
+      (r.s (k + 1)).thr (r.who k) = some { tp with st := l } ∧ (r.s (k + 1)).buf i = [] := by
+  rcases r.next k with h | h | ⟨-, -, h⟩
+  · exact step_born h h0 h1
+  · rw [Lift.flush_thr h, h0] at h1
+    cases h1
+  · rw [h, h0] at h1
+    cases h1
+
+end
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+/-- **A worker's starting state, from its spawn** (x86, `SpawnOk`): at its first moment `k + 1` its buffer is empty
+and its view is memory, which is the spawn's `dmem`; it runs at the start routine (the spawner's RDX) with its
+argument (the spawner's RCX) in RDI, the direction flag clear, RSP `8` modulo `16` with its word in the stack of the
+thread `i'` of `L` whose block `t` has. What else `start_safe` asks at the entry (`StartMid`: the box, the record,
+the thread-locals) is the spawner's, not the spawn's. -/
+theorem born_entry {rt : Runtime} {L : PoolLayout} (hSO : SpawnOk Call Spawn rt L) (r : Run (arch lib Call Spawn))
+    {i k : Nat} (h0 : (r.s k).thr i = none) {t : Thr MachineState} (h1 : (r.s (k + 1)).thr i = some t) :
+    (r.s (k + 1)).buf i = [] ∧ (r.s (k + 1)).view (arch lib Call Spawn) i = (r.s (k + 1)).mem ∧
+      ∃ tp, (r.s k).thr (r.who k) = some tp ∧ ∃ i' < L.T, t.tb = L.tb i' ∧ t.mode = .run ∧
+        t.st.pc = Int64.ofBitVec (reg (view tp.st (r.s k).mem).data .rdx) ∧
+        reg t.st.data .rdi = reg (view tp.st (r.s k).mem).data .rcx ∧ t.st.data.df = false ∧
+        (rspOf t.st.data).toNat % 16 = 8 ∧ InRange (L.stack i').1 (L.stack i').2 (rspOf t.st.data) ∧
+        InRange (L.stack i').1 (L.stack i').2 (rspOf t.st.data + 7#64) := by
+  obtain ⟨tp, g, l, ht, -, -, hs, -, -, hb⟩ := born_spawn r h0 h1
+  refine ⟨hb, by simp [Sys.view, hb, Arch.view], tp, ht, (hSO _ _ _ _ _ _ hs.1).2.1 t rfl⟩
+
+end
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -151,6 +222,13 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {r : Run (arch lib Call Spawn)} {i k : Nat} {O : BitVec 64 → Prop}
+
+/-- **The slot's birth case** (`Rn`'s buffer clause at the first moment): a thread's buffer at its first moment
+holds no entry, so it is on any `O`. -/
+theorem born_bufIn (h0 : (r.s k).thr i = none) {t : Thr MachineState} (h1 : (r.s (k + 1)).thr i = some t) :
+    Pool.BufIn r i (k + 1) O := fun e he ↦ by
+  rw [Start.buf_new r h0 h1] at he
+  cases he
 
 /-- **A move that keeps the bytes off `O` keeps the thread's buffer on `O`**: its own step buffers no entry naming a
 byte off `O` (`Lift.QuietAt`'s buffer clause), and another thread's move or a flush adds no entry to it. -/
