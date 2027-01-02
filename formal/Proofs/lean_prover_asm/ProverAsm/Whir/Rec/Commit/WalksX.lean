@@ -4,7 +4,7 @@ public import ProverAsm.Whir.Rec.Commit.Walks1
 public meta import ProverAsm.Whir.Rec.Commit.Walks1
 
 /-!
-# The encode's refused allocation: its walk (x86-64)
+# The encode: the walks of its refused allocation and of a jump (x86-64)
 -/
 
 namespace ProverAsm.Whir.Rec.Commit
@@ -24,6 +24,14 @@ def atX : Cut2 where
   words := []
   ret := 7571
 
+/-- The jump after the 64-bit division (directive 2670). -/
+def atA2j : Cut2 where
+  i := 2670
+  rs := [(17, 7840)]
+  regs := [(.rsp, .ptr 0 8)]
+  words := []
+
+sym_walk wA2j := run code [(2670, 2675)] [2675] atA2j.i atA2j.S
 sym_walk wX := run code [] [] atX.i atX.S
 
 end
