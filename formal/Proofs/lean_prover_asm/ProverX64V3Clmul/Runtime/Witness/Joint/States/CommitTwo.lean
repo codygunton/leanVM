@@ -60,6 +60,42 @@ theorem filter_own : (ownC.filter fun c ↦ c.1 = aQ ∨ c.1 = aZ) = [(aQ, 40960
 
 theorem cols_ok : colsB.Nodup ∧ takP.Nodup ∧ (∀ c ∈ colsB, c ∈ regsR ∧ 0x1010e2d0 ≤ c.1.toNat ∧ c ∉ takP) ∧ ∀ c ∈ takP, c ∈ regsR ∧ 0x1010e2d0 ≤ c.1.toNat := by decide +kernel
 
+section
+variable {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K}
+
+/-- **The commitment**, in each memory with the bytes, where its blocks are held. -/
+theorem commitment_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} (H : InMem d W z ps sp q) (V : Vals W z ps sp q) (hp : Mapped d (fA 2192) 240) (hM : M.dmem = d) (t : ∀ b ∈ takP, b ∈ own) :
+    CommitmentKept own 2 sInput W z (mxC dx) aQ q ⟨aEv, aTb, aNodes⟩ aZ M := by
+  obtain ⟨hm, hl⟩ := mu_of V.honest
+  unfold CommitmentKept
+  rw [xf_eq, xf_eq, hm, hl, hM]
+  refine ⟨hm ▸ V.cut, stack_at H V, .inr ⟨(aQ, 409600), t _ (by simp [takP]), rfl, by rw [V.len]⟩, committed_at H V hp,
+    .inr ⟨(aZ, 384), t _ (by simp [takP]), rfl, by rw [V.point]⟩, fun b hb ↦ ?_, backing_at H V, V.len⟩
+  rw [data_blocks H] at hb
+  refine t b ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl | rfl | rfl <;> simp [takP]
+
+/-- The transcript's arguments. -/
+abbrev psC (ps : ProverState) (sp : Sponge) : ProverAsm.Statement.Bus.X64.PsArgs := ⟨sp, ps.proof, [], ⟨⟨248, aProof⟩, ⟨0, 8⟩, []⟩⟩
+
+theorem taken_at {own : List (BitVec 64 × Nat)} {dx : DataMem} {M : MachineData} (H : InMem d W z ps sp q) (hM : M.dmem = d) (hf : (own.filter fun c ↦ c.1 = aQ ∨ c.1 = aZ) = [(aQ, 409600), (aZ, 384)]) :
+    takenLater own (psC ps sp).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC dx) M = takP := by
+  unfold takenLater
+  rw [xf_eq, hM, data_blocks H, hf]
+  rfl
+
+/-- The blocks of the `Layout`, as its drop frees them. -/
+abbrev layC (d : DataMem) : List (BitVec 64 × Nat) := ProverAsm.Contract.Bus.LayoutDrop.layoutBlocks L1 d (fA 1896)
+
+theorem lay_mem_at (H : InMem d W z ps sp q) {b : BitVec 64 × Nat} (h : b ∈ layC d) : b ∈ ownC ∧ b.1.toNat < 0x1010e2d0 := by
+  have h := (lay_perm H).subset h
+  have h1 := toB_at h
+  have h2 := own_pos (List.mem_append_left regsR h)
+  exact ⟨List.mem_append_left _ h, by omega⟩
+
+end
+
 /-! ## The state of the process -/
 
 section
@@ -113,35 +149,12 @@ theorem Now.kept : ExecKept ProverAsm.Witness.States.holeLib sC (held σL) none 
 
 /-! ## The commitment -/
 
-theorem Now.commitment : CommitmentKept ownC 2 sInput W z (mxC (dxC G C W)) aQ q ⟨aEv, aTb, aNodes⟩ aZ (mdC (dmC d W z ps sp q)) := by
-  obtain ⟨hm, hl⟩ := mu_of P.vals.honest
-  have H := P.inMem
-  have t : ∀ b ∈ takP, b ∈ ownC := fun b hb ↦ List.mem_append_right _ (cols_ok.2.2.2 b hb).1
-  unfold CommitmentKept
-  rw [xf_eq, xf_eq, hm, hl]
-  refine ⟨hm ▸ P.vals.cut, stack_at H P.vals, .inr ⟨(aQ, 409600), t _ (by simp [takP]), rfl, by rw [P.vals.len]⟩, committed_at H P.vals (P.proc.mapped (by decide +kernel)),
-    .inr ⟨(aZ, 384), t _ (by simp [takP]), rfl, by rw [P.vals.point]⟩, fun b hb ↦ ?_, backing_at H P.vals, P.vals.len⟩
-  rw [show (mdC (dmC d W z ps sp q)).dmem = dmC d W z ps sp q from rfl, data_blocks H] at hb
-  refine t b ?_
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
-  rcases hb with rfl | rfl | rfl | rfl <;> simp [takP]
+theorem Now.commitment : CommitmentKept ownC 2 sInput W z (mxC (dxC G C W)) aQ q ⟨aEv, aTb, aNodes⟩ aZ (mdC (dmC d W z ps sp q)) :=
+  commitment_at P.inMem P.vals (P.proc.mapped (by decide +kernel)) rfl fun b hb ↦ List.mem_append_right _ (cols_ok.2.2.2 b hb).1
 
-/-- The transcript's arguments. -/
-abbrev psC (ps : ProverState) (sp : Sponge) : ProverAsm.Statement.Bus.X64.PsArgs := ⟨sp, ps.proof, [], ⟨⟨248, aProof⟩, ⟨0, 8⟩, []⟩⟩
+theorem Now.taken : takenLater ownC (psC ps sp).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC (dxC G C W)) (mdC (dmC d W z ps sp q)) = takP := taken_at P.inMem rfl filter_own
 
-theorem Now.taken : takenLater ownC (psC ps sp).heap ⟨aEv, aTb, aNodes⟩ aQ aZ (mxC (dxC G C W)) (mdC (dmC d W z ps sp q)) = takP := by
-  unfold takenLater
-  rw [xf_eq, show (mdC (dmC d W z ps sp q)).dmem = dmC d W z ps sp q from rfl, data_blocks P.inMem, filter_own]
-  rfl
-
-/-- The blocks of the `Layout`, as its drop frees them. -/
-abbrev layC (d : DataMem) : List (BitVec 64 × Nat) := ProverAsm.Contract.Bus.LayoutDrop.layoutBlocks L1 d (fA 1896)
-
-theorem Now.lay_mem {b : BitVec 64 × Nat} (h : b ∈ layC (dmC d W z ps sp q)) : b ∈ ownC ∧ b.1.toNat < 0x1010e2d0 := by
-  have h := (lay_perm P.inMem).subset h
-  have h1 := toB_at h
-  have h2 := own_pos (List.mem_append_left regsR h)
-  exact ⟨List.mem_append_left _ h, by omega⟩
+theorem Now.lay_mem {b : BitVec 64 × Nat} (h : b ∈ layC (dmC d W z ps sp q)) : b ∈ ownC ∧ b.1.toNat < 0x1010e2d0 := lay_mem_at P.inMem h
 
 /-! ## The state -/
 
