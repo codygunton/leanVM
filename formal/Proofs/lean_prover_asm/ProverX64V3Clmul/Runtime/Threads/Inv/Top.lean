@@ -50,6 +50,17 @@ variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
 
 /-! ## The premises -/
 
+/-- **A run of one claim, as the sequential proofs have it**: its states from the trampoline's entry at `m` to its
+return, each an end of the claim's confined step (`RunStepOff`, as `SeqOffLib.Claims` walks) from the one before. -/
+def ClaimTrace (rt : Runtime) (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
+    (J R : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m : MachineData)
+    (tr : List MachineState) : Prop :=
+  ClaimPre S job cell Inv J (fun _ _ ↦ True) c m ∧ tr.head? = some ⟨m, job.entry⟩ ∧
+    (∀ k s s', tr[k]? = some s → tr[k + 1]? = some s' →
+      ∀ post, RunStepOff lib Host.exe rt.loose (fun q ↦ R q ∨ W c q ∨ scratchRet m S q)
+        (fun q ↦ W c q ∨ scratchRet m S q) s post → post s') ∧
+    ∃ s, tr.getLast? = some s ∧ RetOf (fun _ _ ↦ True) m s
+
 /-- **The data of a site**: the code's places (the workers' loop `k`, `drain` `kD`, the site's function `kS`), the
 workers' frames and parking (`sp0`, `num`, `Bo`, `K`, `Kb`, `box`), the library's live blocks, the image and the
 threads' own bytes (`Bl`, `Img`, `Th`), the workers' `WORKER_ID` cells (`tbs`, `off`, `cell`), the workers in their
@@ -151,7 +162,13 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
     DispatchAt rt d.S L.T d.tbs d.off d.job d.cell σ lines L.wp o (d.vw σ o) (d.slot (d.vw σ o)) d.priv
       (Host.addrOf (d.kS + d.P.out)) (d.J₀ σ o)
       (Quiet.Inv ⟨L.p, d.vw σ o, d.P.pR, d.P.offs⟩ (d.kS + d.P.ret) d.P.table) d.stop
-  claims : SiteClaims lib rt d.S L.T d.job d.JobAt d.JInv d.J d.R d.eff d.W d.stop
+  claimsInv : ∀ d', d.JobAt d' → d.JInv d'
+  claimsRun : ∀ cell, (∀ q, InRange cell 8 q → ¬ d.J q ∧ ¬ d.R q) →
+    Shape L.T d.job d.JInv d.J d.R d.eff d.W ∧
+      SeqOffLib.Claims lib rt d.S L.T d.job cell d.JInv d.J d.eff d.W (fun _ ↦ d.R) d.stop
+  claimsFenced : ∀ cell c m (tr : List MachineState), ClaimTrace lib rt d.S d.job cell d.JInv d.J d.R d.W c m tr →
+    NtFenced Host.exe tr
+  noPanic : ∀ st, d.stop st → EndStop lib st
   atOpen : SiteAtOpen d.P d.kS rt d.S L.T d.cell L.p d.F d.job d.JobAt d.o (d.vw d.σ d.o)
   tail : TailTo d.P d.kS L.p d.o₂ d.o
   outEq : out = Host.addrOf (d.kS + d.P.out)
@@ -171,8 +188,22 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
     (∀ q, X64.Mine L H q → (S0.view (arch lib Call Spawn) 0).get? q = d.o₂.data.dmem.get? q) ∧
     IdleView rt d.S L.T L.wp d.tbs (d.slot (d.vw d.σ d.o)) d.priv L H d.σ d.σ' d.o (d.vw d.σ d.o)
       (S0.view (arch lib Call Spawn) 0)
-  start : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 →
-    WinStart lib Call Spawn r L rt d.k d.sp0 d.num d.Bo d.K d.Kb d.St 0
+  h0 : Pool.BufsOk S0
+  gs : ¬ Closed (wordsAt S0.mem L.p).entry → (wordsAt S0.mem L.p).entry = 0
+  P0 : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → PoolAt r L.p L.T 0
+  cw : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → CW r L.p L.T 0
+  hb0e : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → ∀ j, 1 ≤ j → j < L.T →
+    BufIn r j 0 fun q ↦ ¬ OffFs L.p (d.sp0 j - 376#64) (d.Bo j) q
+  hPS0 : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → ∀ j, 1 ≤ j → j < L.T → ¬ d.St j →
+    ¬ (Walked0 d.k r L.p (d.sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * d.num j)) j ∧ XAtL r L j 0) → ParkStart0 d.k r L rt j (d.num j) (d.sp0 j)
+  hSt : ∀ j, d.St j → 1 ≤ j ∧ j < L.T
+  hthr : ∀ j, d.St j → (S0.thr j).isSome
+  hfK : ∀ j, d.St j → ∀ q, InRange (wframe (d.sp0 j - 376#64)) 80 q → d.K j q
+  hY : ∀ j, 1 ≤ j → j < L.T → ParkLayAt L rt j (d.num j) (d.sp0 j)
+  harr0 : ∀ j, 1 ≤ j → j < L.T → WordAt (S0.view (arch lib Call Spawn) j) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat
+  hcT : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) 8 q →
+    InRange (L.tls j).1 (L.tls j).2 q
   starts : ∀ i, d.St i → StartAt0 lib Call Spawn rt L S0 i
   fenced : BufFenced (S0.buf 0)
   buf0 : ∀ e ∈ (S0.buf 0).flatten, ∀ x ∈ e.bytes, X64.Mine L H x.1
