@@ -35,7 +35,7 @@ namespace ProverAsm.Threads.Inv
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
 open ProverAsm.Threads.Pool ProverAsm.Threads.Site ProverAsm.Threads.DrainWalk ProverAsm.Threads.Start
-open ProverAsm.Threads.Lift (Quiet At Keeps IS)
+open ProverAsm.Threads.Lift (Quiet QuietAt At Keeps IS)
 
 section
 variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
@@ -113,12 +113,21 @@ def ReadsOffAt (r : Run (arch lib Call Spawn)) (L : PoolLayout) (j : Nat) : Prop
     Reads lib Call t.tb (r.s j).lib t.st ((r.s j).view (arch lib Call Spawn) 0) q →
       ¬ WorkerW L q ∧ ¬ Call.own (r.s j).lib q
 
+/-- **Thread 0's step at `j` keeps the array's pointer and length** (`p + poolWorkers`, 16 bytes), which idle workers
+read on their park path (W 69-98, `Inv/LOADS.md`): on its view, the library owning none of them after, and it adds no
+entry naming one to its buffer. A NAMED hypothesis on BETWEEN's ledger: `IdleBytes` leaves these bytes out until the
+seam's trusted group adds them (they are written once, in the pool's setup). -/
+def ArrKeptAt (r : Run (arch lib Call Spawn)) (L : PoolLayout) (j : Nat) : Prop :=
+  QuietAt r 0 (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) j ∧
+    ∀ q, InRange (L.p + BitVec.ofNat 64 poolWorkers) 16 q → ¬ Call.own (r.s (j + 1)).lib q
+
 /-- **Thread 0's named discipline from `n` to `k`**: it writes no byte of `IdleW L` (the pool's words, the idle
 pool's bytes, the statics its threads write), each of its moves is atomic and off the library, its buffer stays
 fenced (`BufFenced`: its own `sfence`s, and the library's fenced calls by `MemCalls`' `fenced` clause and
 `OthersFenced`), so the next opening's handover holds; and each of its steps hands the library no byte of `IdleW L`
 (`OwnKeptAt`, F'), and reads no byte that idle or starting workers write and none of the library's (`ReadsOffAt`,
-R': `WorkerW`, W1), while it may read the generation and `Pool::entry` (W2) and its own fields of the pool's block.
+R': `WorkerW`, W1), while it may read the generation and `Pool::entry` (W2) and its own fields of the pool's block;
+and keeps the array's pointer and length (`ArrKeptAt`, a named hypothesis).
 BETWEEN discharges the last two from `StepMine`: a stretch step reads nothing outside `Mine` (widened by W2) but
 through a library call's contract, and its calls' footprints and frees are off `IdleW L`.
 WINDOW's `after` uses them: the first keeps the pool's words and the workers' bytes off the library, the second
@@ -126,7 +135,8 @@ keeps a worker's library call atomic while thread 0 runs. -/
 def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   Quiet r 0 (IdleW L) n k ∧ (∀ j, n ≤ j → j < k → AtomicAt lib Call Spawn r 0 j ∧ LibOffAt lib Call Spawn r 0 j) ∧
     (∀ j, n ≤ j → j ≤ k → BufFenced ((r.s j).buf 0)) ∧
-    ∀ j, n ≤ j → j < k → IS r 0 j → OwnKeptAt lib Call Spawn r L j ∧ ReadsOffAt lib Call Spawn r L j
+    ∀ j, n ≤ j → j < k → IS r 0 j →
+      OwnKeptAt lib Call Spawn r L j ∧ ReadsOffAt lib Call Spawn r L j ∧ ArrKeptAt lib Call Spawn r L j
 
 /-! ## WINDOW: the invariant's theorem, one site -/
 

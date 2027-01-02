@@ -293,6 +293,17 @@ x86 side:
    read from a view that is arbitrary off the private bytes). Rulings: the read-only class next (limit 250), then the
    handle as a `ShW` owned by a START (`once_mem`; `pub_view` gives thread 0 the handle after it saw the `Once` word at
    `0`: every wake loop tests it first, `E` 433-435).
+   **The read-only class (landed, +169 net):** `Cls.rv` (the values), `Cls.roF` (those a free worker reads),
+   `Cls.roOf p` (`roF` at a free phase, else `ro`), `RoAg R C F m`; `Classified` (`ev`, `own`, `ownE`, `wr`, `td`) and
+   `HeldCls` speak only of views with `RoAg (C.roOf p)`; `Classified.ro` (`roF ⊆ ro`; `ro` off Trk, pv, own, Sw) and
+   `nowRo` (an entry landing at once names none); `HeldOk.ro` (a read-only byte is `Free`, memory holds its value),
+   kept by `held_flush/phase/claim`, `HeldOk.ro_view`; after `out` `PrivW.ro` (roF in memory, named by no buffer),
+   `PrivW.ro_view`, `free_noRo`, kept by `privW_*` and `pool_move`'s new `hqr` (thread 0's moves). On x86:
+   `X64Inst.roF` (roF ⊆ `IdleW` ∪ `p+576..591`) and `Disc`'s new one-step conjunct `ArrKeptAt` (thread 0 keeps the
+   array's pointer and length: the NAMED hypothesis on BETWEEN's ledger until `IdleBytes` gains `[p+576, p+592)`).
+   `inv_start` asks `HeldOk.ro` at S0. Owed: the x86 `C.ro`/`roF`/`rv` (definitional, with the concrete Cls);
+   `nowRo` (the library owns no read-only byte); the claims' rely over `ro` (a claim reads the GOT: `Claims.frame`
+   is over `Xc ∪ pv ∪ H`).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -335,7 +346,10 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`LOADS.md`: 0 loads in no class with the start-Once and read-only classes as named (both owed in Gen).
+`Inv/`: 11,359 lines (after the read-only class).
+
+`LOADS.md`: 0 loads in no class with the start-Once and read-only classes as named (read-only landed; start-Once
+owed).
 
 `Inv/`: 11,190 lines (after the uniform fix, `claim_off_drainFrame`, `prog_enabled`).
 

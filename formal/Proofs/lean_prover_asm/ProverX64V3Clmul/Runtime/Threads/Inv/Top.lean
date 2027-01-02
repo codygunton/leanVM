@@ -170,6 +170,9 @@ structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (ou
   laws : Gen.Laws (arch lib Call Spawn) x64Rd
   own : C.own = x64Own L
   pv : C.pv = x64Pv L
+  /-- The read-only bytes a free worker reads are kept by thread 0 after `out`: bytes of `IdleW L` or the array's
+  pointer and length (`Inv/LOADS.md`). -/
+  roF : ∀ x, C.roF x → IdleW L x ∨ InRange (L.p + BitVec.ofNat 64 poolWorkers) 16 x
   T : P.T = L.T
   words : P.gen = L.p ∧ P.ctr = L.p + 128#64 ∧ P.ent = L.p + BitVec.ofNat 64 poolEntry ∧ P.exi = L.p + 384#64
   ok : P.Ok

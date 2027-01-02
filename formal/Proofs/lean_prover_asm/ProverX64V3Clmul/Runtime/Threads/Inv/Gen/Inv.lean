@@ -248,7 +248,7 @@ one byte it holds or of the library (so a block it takes back has no such pair);
 shared words' bytes, the guarded bytes of a word not begun and the bytes a complete word published are no thread's,
 not the library's, and no buffer names one (a word is written by locked steps only; what it guards is its winner's
 while it runs); the published bytes are off the tracked, private and free workers' bytes and off the words (they
-were the winner's). -/
+were the winner's). The read-only bytes are free and hold their values in memory (`ro`). -/
 structure HeldOk (S : Sys L M B G) : Prop where
   apart : ∀ i j, i < P.T → j < P.T → i ≠ j → ∀ x, Hb i x → ¬ Hb j x
   off : ∀ i < P.T, ∀ x, Hb i x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ C.ro x
@@ -260,6 +260,7 @@ structure HeldOk (S : Sys L M B G) : Prop where
   inc : ∀ k < P.ns, (P.sh k).inc (wv R P S k) → ∀ x, (P.sh k).g x → Free R P Hb Lo S x
   done : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →
     Free R P Hb Lo S x ∧ ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
+  ro : ∀ x, C.ro x → Free R P Hb Lo S x ∧ R.byte S.mem x = C.rv x
 
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, at the states `ms`, each at a phase `ps i`
 read off its protocol state `ls i` (`Ph.pre`), which is its state but in a claim, thread 0 the dispatcher, and

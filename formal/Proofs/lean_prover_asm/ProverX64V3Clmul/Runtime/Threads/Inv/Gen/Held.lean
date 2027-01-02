@@ -285,15 +285,24 @@ theorem HeldOk.hok {i : Nat} (hi : i < P.T) : HOk C P Lo S.lib (Hb i) := fun x h
 
 /-- **A move of a thread at a phase names no held byte** (`HeldCls.wr`; the library takes back nothing). -/
 theorem HeldOk.phase_names (hHC : HeldCls A R C P Lo) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {g' : G} {l : L}
-    {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s) (hmv : Moves A tb S.lib (s, m) g' (l, es)) :
+    {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s) (hro : RoAg R C (C.roOf p) m)
+    (hmv : Moves A tb S.lib (s, m) g' (l, es)) :
     ∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x := fun e he x hn j hj hb ↦ by
   obtain ⟨h1, h2, h3, -⟩ := hh.off j hj x hb
-  rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn with h | h | h | h | h
+  rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hro hmv e he x hn with h | h | h | h | h
   · exact h1 h
   · exact h2 _ h
   · exact h3 _ h
   · exact hh.lib j hj x hb h
-  · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hsm hmv x h)
+  · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv x h)
+
+/-- **Each thread's view has the read-only values**: memory has them and no buffer names a read-only byte. -/
+theorem HeldOk.ro_view (hL : Laws A R) {j : Nat} (hj : j < P.T) : RoAg R C C.ro (S.view A j) := fun x hx ↦ by
+  rw [byte_sview hL, lv_off fun e he ↦ (hh.ro x hx).1.2.2 j hj e he]; exact (hh.ro x hx).2
+
+/-- **Each thread's view has the read-only values of any phase** (`Cls.roOf`). -/
+theorem HeldOk.roOf_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) (p : Ph) :
+    RoAg R C (C.roOf p) (S.view A j) := fun x hx ↦ hh.ro_view hL hj x (hcls.roOf_ro p hx)
 
 /-- **A thread's view of a shared word is memory's**: no buffer names a word's byte. -/
 theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk R C P) {i k : Nat} (hi : i < P.T) (hk : k < P.ns) :
@@ -303,17 +312,17 @@ theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk R C P) {i k : Nat} (hi : i < 
 /-- **A move of a thread at a phase keeps the shared words**: it names no word's byte (`HeldCls.wr`). -/
 theorem HeldOk.phase_wv (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) {S' : Sys L M B G} {i : Nat}
     {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s)
-    (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) :
+    (hro : RoAg R C (C.roOf p) m) (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) :
     ∀ k < P.ns, (P.sh k).v (R.byte S'.mem) = (P.sh k).v (R.byte S.mem) := fun k hk ↦
   hso.vc k hk _ _ fun x hb ↦ sd_mem hL hsd fun e he hn ↦ by
     have hf := hh.sw x ⟨k, hk, hb⟩
     obtain ⟨o1, o2, o3⟩ := hso.off k hk x (.inl hb)
-    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn with h | h | h | h | h
+    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hro hmv e he x hn with h | h | h | h | h
     · exact o1 h
     · exact o2 _ h
     · exact o3 _ h
     · exact hf.1 h
-    · exact hf.1 (hHC.lo _ _ _ _ _ _ _ _ hp hsm hmv x h)
+    · exact hf.1 (hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv x h)
 
 /-- **Memory's shared words after a claim's step are those of the view it leaves**: a locked step writes memory as its
 view; another names no word's byte (`HStep`: a word's bytes are no thread's and not the library's). -/
@@ -460,7 +469,9 @@ theorem held_flush (hL : Laws A R) (hso : ShOk R C P)
     · rw [hbj j hji] at hg'; exact ⟨g', hg', List.Sublist.refl _⟩
   refine ⟨⟨hh.apart, hh.off, fun j hj x hx ↦ by rw [hlib]; exact hh.lib j hj x hx,
     fun j hj e he x hn k hk hkj ↦ hh.buf j hj e (hsub j e he) x hn k hk hkj, fun j hj g' hg' ↦ ?_,
-    hh.run.same hthr (fun j hne ↦ ?_) hv hwd, hsw, hinc, hdone⟩, fun k hk x hx ↦ ?_, hshr⟩
+    hh.run.same hthr (fun j hne ↦ ?_) hv hwd, hsw, hinc, hdone, fun x hx ↦
+      ⟨(hh.ro x hx).1.mv (by rw [hlib]; exact id) (fun _ _ h ↦ h) fun j e he _ ↦ hsub j e he,
+        (hfm x (hh.ro x hx).1).trans (hh.ro x hx).2⟩⟩, fun k hk x hx ↦ ?_, hshr⟩
   · obtain ⟨g, hg, hs⟩ := hgs j g' hg'
     rw [hlib]; exact (hh.td j hj g hg).sublist hs
   · by_cases hji : j = i
@@ -536,18 +547,20 @@ theorem run_step {S' : Sys L M B G} {i : Nat} (hex : ∀ j < P.T, ∃ t, S.thr j
 private, a free worker's or a library's byte), the library takes back nothing (`HeldCls.lo`), and its new group names
 no byte of the library (`HeldCls.held`), so its groups keep `HeldOk.td`; it names no free byte off the tracked, private
 and free workers' bytes, so it keeps the shared words. -/
-theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) {S' : Sys L M B G} {i : Nat}
+theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) (hcls : Classified A R C P)
+    {S' : Sys L M B G} {i : Nat}
     (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s)
+    (hro : RoAg R C (C.roOf p) m)
     (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S') :
     HeldOk A R C P Hb Lo S' ∧ (∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x) ∧ ShR R P S.mem S'.mem ∧
       ShR R P (A.view (S.view A i) es) (S'.view A i) := by
-  have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hsm hmv
-  have hnm := hh.phase_names hHC hp hsm hmv
-  have hhd := hHC.held _ _ _ _ _ _ _ _ hp hsm hmv
+  have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv
+  have hnm := hh.phase_names hHC hp hsm hro hmv
+  have hhd := hHC.held _ _ _ _ _ _ _ _ hp hsm hro hmv
   obtain ⟨hbe, hbg⟩ := sd_buf hsd
   have hnn : ∀ x, Free R P Hb Lo S x → ¬ P.Trk x → (∀ tb, ¬ C.pv tb x) → (∀ tb, ¬ C.own tb x) →
       ∀ e ∈ es, ¬ R.Names e x := fun x hf h1 h2 h3 e he hn ↦ by
-    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn with h | h | h | h | h
+    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hro hmv e he x hn with h | h | h | h | h
     · exact h1 h
     · exact h2 _ h
     · exact h3 _ h
@@ -557,7 +570,11 @@ theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo)
     ⟨sd_mem hL hsd (hnn x hf h1 h2 h3), hf.mv (hlo x) (fun _ _ h ↦ h) (sd_bufx hsd (hnn x hf h1 h2 h3))⟩
   have hh' : HeldOk A R C P Hb Lo S' := by
     refine ⟨hh.apart, hh.off, fun j hj x hb hx ↦ hh.lib j hj x hb (hlo x hx), fun j hj e he x hn k hk hkj ↦ ?_,
-      fun j hj g' hg' ↦ ?_, hrun, hsw, hinc, hdone⟩
+      fun j hj g' hg' ↦ ?_, hrun, hsw, hinc, hdone, fun x hx ↦ ?_⟩
+    rotate_left 2
+    · obtain ⟨o1, o2, o3, -⟩ := hcls.ro.2 x hx
+      have hn := hnn x (hh.ro x hx).1 o1 o2 o3
+      exact ⟨(hh.ro x hx).1.mv (hlo x) (fun _ _ h ↦ h) (sd_bufx hsd hn), (sd_mem hL hsd hn).trans (hh.ro x hx).2⟩
     · by_cases hji : j = i
       · subst hji
         rcases hbe e he with he | he
@@ -586,7 +603,8 @@ buffer names it. The step names no byte another thread holds. The shared words: 
 a locked step on memory, so memory's words are those of the views it reads and leaves, and move along their
 protocols (`ShR` of memory); a word not begun keeps its guarded bytes free; a complete word keeps what it published,
 and the step that completes one publishes bytes the claimer held and lets go. -/
-theorem held_claim (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T) {tb : BitVec 64}
+theorem held_claim (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P) {S' : Sys L M B G} {i : Nat}
+    (hi : i < P.T) {tb : BitVec 64}
     {s : L} {es : List B} {H' : BitVec 64 → Prop} (hsd : SD A S S' i s S'.lib es)
     (hhs : HStep A R C P Lo tb s (S.view A i) S.lib S'.lib es (Hb i) H')
     (hgv : ¬ A.direct s → A.wake s = none → ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives S.lib S'.lib e)
@@ -683,7 +701,11 @@ theorem held_claim (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {i : Na
       · exact (hpub k hk hd x hx).1⟩
   refine ⟨fun a b ha hb hab x hx hy ↦ ?_, fun j hj x hx ↦ ?_, fun j hj x hx hl ↦ ?_,
     fun j hj e he x hn k hk hkj hx ↦ ?_, fun j hj g' hg' ↦ ?_, hrun, fun x hx ↦ (hsw x hx).1,
-    fun k hk hinc x hg ↦ ?_, fun k hk hd x hx ↦ ?_⟩
+    fun k hk hinc x hg ↦ ?_, fun k hk hd x hx ↦ ?_, fun x hx ↦ ?_⟩
+  rotate_left 7
+  · obtain ⟨o1, o2, -, o4⟩ := hcls.ro.2 x hx
+    have h := hq x (hh.ro x hx).1 o1 o2 o4 fun k hk hg _ ↦ absurd hx (hso.gro k hk x hg).1
+    exact ⟨h.2.2, h.2.1.trans (hh.ro x hx).2⟩
   · by_cases hai : a = i
     · subst hai; rw [upd_same] at hx; rw [hu b (Ne.symm hab)] at hy
       exact hnot hb (Ne.symm hab) hx hy

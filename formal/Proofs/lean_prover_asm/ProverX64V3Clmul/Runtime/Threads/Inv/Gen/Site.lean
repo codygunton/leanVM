@@ -220,7 +220,9 @@ the move from `s` to `l` is a library call that refused the thread's request (on
 state `s` owes a futex wake on `a` (a `Once` winner between its `xchg` that found QUEUED and its wake of all); `sm s`,
 the bytes of memory as the state `s` last saw them (on x86 the state's own `dmem`, which its step leaves as the view
 it wrote): on its thread's private bytes they are the thread's view (`Priv.sm`), so a step may read its own stack
-(a frame word, a saved register) from its state. -/
+(a frame word, a saved register) from its state; `rv`, the read-only bytes' values, which every view has
+(`HeldOk.ro`), and `roF`, the read-only bytes a free worker reads, which every worker's view keeps after `out` too
+(`PrivW.ro`; on x86 the job's words are read-only only up to `out`: thread 0 writes them at the next dispatch). -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
@@ -231,6 +233,11 @@ structure Cls (L : Type) where
   nul : L → L → Prop
   pw : L → BitVec 64 → Prop
   sm : L → BitVec 64 → Option UInt8
+  rv : BitVec 64 → Option UInt8
+  roF : BitVec 64 → Prop
+
+/-- The read-only bytes a move at the phase `p` may read: at a free phase `roF`, else all of them. -/
+def Cls.roOf {L : Type} (C : Cls L) (p : Ph) : BitVec 64 → Prop := if p.free then C.roF else C.ro
 
 variable {L M B G : Type}
 
@@ -240,6 +247,9 @@ variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site)
 /-- **The memory `m` a thread whose pointer is `tb` reads agrees with its state `s` on its private bytes** (`Cls.sm`):
 the moves the classification speaks of are from such a memory only. -/
 def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop := ∀ x, C.pv tb x → R.byte m x = C.sm s x
+
+/-- **The memory `m` has the read-only values on the bytes `F`** (`Cls.rv`). -/
+def RoAg (F : BitVec 64 → Prop) (m : M) : Prop := ∀ x, F x → R.byte m x = C.rv x
 
 /-- The step's entries leave the tracked bytes: none names one, or it is a step on memory that keeps them. -/
 def Q (s : L) (m : M) (es : List B) : Prop :=
@@ -302,23 +312,42 @@ a free worker, a locked step on memory or a futex call among them, names only it
 lands at once (the library's own bytes) names no tracked byte and no thread's private byte; no thread at a phase
 spawns; every move's entries name no other thread's private byte (`wr`), and no two of them the same private byte of
 its own (`td`). Each speaks only of the memories that agree with the state on its private bytes (`SmAg`: a step reads
-its own frame from its state), and a move leaves its state's copy as the view it wrote there (`smv`). -/
+its own frame from its state) and have the read-only values on the read-only bytes of its phase (`RoAg`, `roOf`: a
+step reads the array's pointer, the job, the GOT from memory), and a move leaves its state's copy as the view it wrote
+there (`smv`). The read-only bytes are off the tracked, private, free workers' and shared words' bytes, `roF` among
+them, and an entry landing at once names none (`ro`, `nowRo`). -/
 structure Classified : Prop where
-  ev : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
-    Ev A R C P p s m l es
-  own : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → p.free → ¬ A.direct s →
+  ev : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
+  own : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m → p.free → ¬ A.direct s →
     Moves A tb g (s, m) g' (l, es) → ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
-  ownE : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → p.free → Moves A tb g (s, m) g' (l, es) →
-    ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x ∨ In8 P.ent x
+  ownE : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m → p.free →
+    Moves A tb g (s, m) g' (l, es) → ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x ∨ In8 P.ent x
   noClaim : ∀ s c, C.ph s ≠ some (.claim c)
   now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
-  wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
-    ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x
+  wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x
   nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
-  td : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
-    TD R (C.pv tb) es
+  td : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
   smv : ∀ tb g s m g' l es, Moves A tb g (s, m) g' (l, es) → SmAg R C tb (A.view m es) l
+  ro : (∀ x, C.roF x → C.ro x) ∧
+    ∀ x, C.ro x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
+  nowRo : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.ro x
+
+variable {A R C P} in
+/-- The read-only bytes of a phase are read-only bytes. -/
+theorem Classified.roOf_ro (h : Classified A R C P) (p : Ph) {x : BitVec 64} (hx : C.roOf p x) : C.ro x := by
+  unfold Cls.roOf at hx
+  split at hx
+  · exact h.ro.1 x hx
+  · exact hx
+
+variable {A R C P} in
+/-- A memory with every read-only value has those of any phase. -/
+theorem Classified.roAg (h : Classified A R C P) {p : Ph} {m : M} (hr : RoAg R C C.ro m) : RoAg R C (C.roOf p) m :=
+  fun x hx ↦ hr x (h.roOf_ro p hx)
 
 /-- **A claim's step, as the invariant needs it** (claim `c`, the claimer's thread pointer `tb`, from `s`, the
 library's state `g` after it, to `l` with the entries `es`): its entries on the tracked bytes are on `c`'s output, no
@@ -476,12 +505,12 @@ names only tracked bytes, its own private bytes, the bytes a free worker may wri
 after it; it gives no byte back to the library; the entries that join the buffer name no byte of the library after it.
 -/
 structure HeldCls (Lo : G → BitVec 64 → Prop) : Prop where
-  wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
-    ∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ C.own tb x ∨ Lo g x ∨ Lo g' x
-  lo : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
-    ∀ x, Lo g' x → Lo g x
-  held : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
-    ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x
+  wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → ∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ C.own tb x ∨ Lo g x ∨ Lo g' x
+  lo : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → ∀ x, Lo g' x → Lo g x
+  held : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x
 
 /-- **The moves keep the live blocks** (`Bk g q n`: the library's state `g` has a live block of `n` bytes at `q`):
 a move of a thread at a phase keeps every live block; a claimer's move keeps every live block whose first byte it

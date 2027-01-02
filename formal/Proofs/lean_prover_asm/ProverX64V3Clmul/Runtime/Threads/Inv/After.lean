@@ -145,7 +145,11 @@ theorem aft_flush (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) {S
     rintro (rfl | h) j h1 hj x hx
     · rw [htbs j hj] at hx; exact hmem x fun e he hn ↦ hS.pbuf 0 hw e he x hn j hj (by omega) hx
     · omega
-  refine ⟨⟨Gen.pool_move hL hcls hS.pool (.inr hf) hq hqv, fun j hj ↦ by rw [hthr']; exact hS.thr j hj,
+  have hqr : (w = 0 ∨ P.T ≤ w) → ∀ x, C.roF x → x64Rd.byte S'.mem x = x64Rd.byte S.mem x ∧
+      ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, x64Rd.Names e x → e ∈ (S.buf j).flatten := fun _ x hx ↦ by
+    obtain ⟨-, -, -, -, hpw⟩ := hS.pool
+    exact ⟨hmem x fun e he hn ↦ (hpw.ro x hx).2 w hw e he hn, fun j _ e he _ ↦ hsub j e he⟩
+  refine ⟨⟨Gen.pool_move hL hcls hS.pool (.inr hf) hq hqv hqr, fun j hj ↦ by rw [hthr']; exact hS.thr j hj,
     fun j hj ↦ by rw [hbj j (by omega)]; exact hS.bufT j hj, by rw [hlib']; exact hS.idle,
     fun e he ↦ hS.b0 e (hsub 0 e he), fun i hi e he ↦ hS.pbuf i hi e (hsub i e he), fun i h1 hi g hg ↦ ?_⟩,
     fun i h1 hi x hx ↦ ?_⟩
@@ -181,10 +185,11 @@ theorem aft_stepW (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P)
   have hp : C.ph t.st = some (ps w) := by rw [hst]; exact (hth w h1 hw).2
   have hsm := hpw.sm w h1 hw t ht
   have hfree := hlg.free w h1 hw
+  have hro := hpw.ro_view hL hw hfree
   have hbo : ∀ i < P.T, i ≠ w → S'.buf i = S.buf i := fun i hi hiw ↦
     let ⟨_, hti⟩ := hS.thr i hi; step_buf_other hs hiw hti
   have hpool : Gen.PoolOk A x64Rd C P S' :=
-    Gen.pool_move hL hcls hS.pool (.inl hs) (fun h ↦ by omega) fun h ↦ by omega
+    Gen.pool_move hL hcls hS.pool (.inl hs) (fun h ↦ by omega) (fun h ↦ by omega) fun h ↦ by omega
   have hthr' : ∀ j < P.T, ∃ t, S'.thr j = some t := fun j hj ↦
     let ⟨_, htj⟩ := hS.thr j hj; let ⟨t', ht', _⟩ := Gen.step_tb hs htj; ⟨t', ht'⟩
   have hidle : NoOwn Call (IdleW L) S'.lib := by
@@ -214,7 +219,7 @@ theorem aft_stepW (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P)
       · subst hiw
         rcases hnew e he with he | he
         · exact hS.pbuf i hi e he x hn j hj hji
-        · exact hcls.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn (L.tb j) (hne j hj hji)
+        · exact hcls.wr _ _ _ _ _ _ _ _ hp hsm hro hmv e he x hn (L.tb j) (hne j hj hji)
       · rw [hbo i hi hiw] at he; exact hS.pbuf i hi e he x hn j hj hji
     · by_cases hiw : i = w
       · subst hiw
@@ -223,7 +228,7 @@ theorem aft_stepW (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P)
         · rcases List.mem_append.mp hg with hg | hg
           · exact hS.td i h1' hi g hg
           · rw [List.mem_singleton.mp hg, ← htw]
-            exact Gen.td_sub (hcls.td _ _ _ _ _ _ _ _ hp hsm hmv) List.filter_sublist
+            exact Gen.td_sub (hcls.td _ _ _ _ _ _ _ _ hp hsm hro hmv) List.filter_sublist
       · rw [hbo i hi hiw] at hg; exact hS.td i h1' hi g hg
     · rw [Gen.byte_sview hL, Gen.byte_sview hL, hbo i hi hiw]
       refine Gen.lv_congr _ ?_
@@ -242,18 +247,21 @@ theorem aft_stepW (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P)
       refine Gen.lv_congr _ ?_
       rw [hm, Gen.byte_view hL]
       have hv : S.view A w = S.mem := by simp [Sys.view, hb00, Arch.view]
-      exact Gen.lv_off (fun e he hn ↦ hcls.wr _ _ _ _ _ _ _ _ hp (hv ▸ hsm) hmv e he x hn (L.tb i) (hne i hi hiw) hx) _
+      exact Gen.lv_off (fun e he hn ↦
+        hcls.wr _ _ _ _ _ _ _ _ hp (hv ▸ hsm) (hv ▸ hro) hmv e he x hn (L.tb i) (hne i hi hiw) hx) _
   · exact absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)
 
 /-- **Thread 0's step, keeping `Disc`, keeps `AftSt`, and every worker's view of its private bytes**: its view keeps
 `IdleW L` (`Quiet`), the library takes none of it (`OwnKeptAt`), so memory keeps the generation, the entry word and
-the workers' private bytes, which its buffer names neither before nor after. -/
+the workers' private bytes, which its buffer names neither before nor after; the read-only bytes a free worker reads
+are in `IdleW L` or the array's pointer and length, which it keeps too (`ArrKeptAt`). -/
 theorem aft_step0 (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) (hpv : C.pv = x64Pv L)
+    (hroI : ∀ x, C.roF x → IdleW L x ∨ InRange (L.p + BitVec.ofNat 64 poolWorkers) 16 x)
     (hT : P.T = L.T) (hg : P.gen = L.p) (he : P.ent = L.p + BitVec.ofNat 64 poolEntry)
     (hinj : ∀ a b, a < P.T → b < P.T → L.tb a = L.tb b → a = b) (h0T : 0 < P.T) {r : Run A} {j : Nat}
     (hS : AftSt lib Call Spawn L C P (r.s j)) (htbs : ∀ k, k < P.T → Gen.tbOf (r.s j) k = L.tb k)
     (hs : Step A 0 (r.s j) (r.s (j + 1))) (hQ : QuietAt r 0 (IdleW L) j)
-    (hF : OwnKeptAt lib Call Spawn r L j) :
+    (hF : OwnKeptAt lib Call Spawn r L j) (hA : ArrKeptAt lib Call Spawn r L j) :
     AftSt lib Call Spawn L C P (r.s (j + 1)) ∧
       ∀ i, 1 ≤ i → i < P.T → Gen.Agree x64Rd (C.pv (L.tb i)) ((r.s (j + 1)).view A i) ((r.s j).view A i) := by
   have hidle : NoOwn Call (IdleW L) (r.s (j + 1)).lib := fun q hq ↦ hF q hq (hS.idle q hq)
@@ -298,7 +306,27 @@ theorem aft_step0 (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) (h
     rw [htbs k hk] at hx
     exact hnm x (hpvI k h1 hk x hx) (fun e h hn ↦ hS.pbuf 0 h0T e h x hn k hk (by omega) hx)
       (fun e h hn ↦ hpb0 e h x hn k hk (by omega) hx)
-  refine ⟨⟨Gen.pool_move hL hcls hS.pool (.inl hs) hq hqv, fun k hk ↦ ?_, step_bufT hs h0T hS.bufT, hidle, hb0',
+  have hqr : (0 = 0 ∨ P.T ≤ 0) → ∀ x, C.roF x → x64Rd.byte (r.s (j + 1)).mem x = x64Rd.byte (r.s j).mem x ∧
+      ∀ i < P.T, ∀ e ∈ ((r.s (j + 1)).buf i).flatten, x64Rd.Names e x → e ∈ ((r.s j).buf i).flatten :=
+    fun _ x hx ↦ by
+      obtain ⟨-, -, -, -, hpw⟩ := hS.pool
+      have hb : ∀ e ∈ ((r.s j).buf 0).flatten, ¬ x64Rd.Names e x := fun e he ↦ (hpw.ro x hx).2 0 h0T e he
+      have hnew' : ∀ e ∈ ((r.s (j + 1)).buf 0).flatten, x64Rd.Names e x → e ∈ ((r.s j).buf 0).flatten := by
+        intro e he' hn
+        rcases hroI x hx with hI | hI
+        · exact (hnew e he' x hn).resolve_right fun h ↦ h hI
+        · rcases hA.1.2 e he' with h | h
+          · exact h
+          · obtain ⟨y, hy, rfl⟩ := hn; exact absurd hI (h y hy)
+      have hb' : ∀ e ∈ ((r.s (j + 1)).buf 0).flatten, ¬ x64Rd.Names e x := fun e he hn ↦ hb e (hnew' e he hn) hn
+      refine ⟨?_, fun i hi e he hn ↦ ?_⟩
+      · rcases hroI x hx with hI | hI
+        · exact hnm x hI hb hb'
+        · exact mem_keep hL hb hb' (hA.1.1 x ⟨hI, hA.2 x hI⟩)
+      · by_cases hi0 : i = 0
+        · subst hi0; exact hnew' e he hn
+        · rwa [hbo i hi hi0] at he
+  refine ⟨⟨Gen.pool_move hL hcls hS.pool (.inl hs) hq hqv hqr, fun k hk ↦ ?_, step_bufT hs h0T hS.bufT, hidle, hb0',
     fun i hi e he' x hn k hk hki ↦ ?_, fun i h1 hi g hg' ↦ ?_⟩, fun i h1 hi x hx ↦ ?_⟩
   · obtain ⟨_, htk⟩ := hS.thr k hk
     obtain ⟨t', ht', -⟩ := Gen.step_tb hs htk
@@ -343,8 +371,10 @@ theorem now_own {l : MachineState} {g : G} {e : Ent} {q : BitVec 64} (h : (A).no
 move of the worker leaves on the memory it sees (memory, for a locked step), stays on its view. -/
 theorem worker_view (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) {S S' : Sys MachineState DataMem Ent G}
     {w : Nat} {t : Thr MachineState} (ht : S.thr w = some t) {p : Gen.Ph} (hp : C.ph t.st = some p)
-    (hsm : Gen.SmAg x64Rd C t.tb (S.view A w) t.st) (hs : Step A w S S') {q : BitVec 64}
-    (hq : ∀ g m l es, Gen.SmAg x64Rd C t.tb m t.st → Moves A t.tb S.lib (t.st, m) g (l, es) →
+    (hsm : Gen.SmAg x64Rd C t.tb (S.view A w) t.st) (hro : Gen.RoAg x64Rd C (C.roOf p) (S.view A w))
+    (hs : Step A w S S') {q : BitVec 64}
+    (hq : ∀ g m l es, Gen.SmAg x64Rd C t.tb m t.st → Gen.RoAg x64Rd C (C.roOf p) m →
+      Moves A t.tb S.lib (t.st, m) g (l, es) →
       ((A).direct t.st → m = S.mem) → ¬ Call.own g q → x64Rd.byte ((A).view m es) q = x64Rd.byte m q)
     (ho : ¬ Call.own S'.lib q) : (S'.view A w).get? q = (S.view A w).get? q := by
   have hsv : ∀ (t' : Thr MachineState) (m : DataMem) (b : List (List Ent)) (g : G),
@@ -356,7 +386,7 @@ theorem worker_view (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) 
     have ho' : ¬ Call.own g q := ho
     -- the entries that land at once name bytes the library owns after, so not `q`
     have hnq : ∀ e ∈ es, (A).now t.st g e = true → ¬ x64Rd.Names e q := fun e _ hn hne ↦ ho' (now_own hn hne)
-    have hes := hq g _ l es hsm hmv (fun h ↦ absurd h hd) ho'
+    have hes := hq g _ l es hsm hro hmv (fun h ↦ absurd h hd) ho'
     rw [Gen.byte_view hL] at hes
     rw [hsv]
     change x64Rd.byte _ q = x64Rd.byte (S.view A w) q
@@ -369,19 +399,19 @@ theorem worker_view (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) 
   | execD ht' _ _ _ hb _ hmv hv =>
     rw [ht] at ht'; cases ht'
     rw [hsv, hv0 hb, ← hv]
-    exact hq _ _ _ _ (hv0 hb ▸ hsm) hmv (fun _ ↦ rfl) ho
+    exact hq _ _ _ _ (hv0 hb ▸ hsm) (hv0 hb ▸ hro) hmv (fun _ ↦ rfl) ho
   | sleep ht' _ hb _ _ =>
     rw [hsv, hv0 hb]; rfl
   | wake W R ht' _ hb _ hmv hv _ _ _ =>
     rw [ht] at ht'; cases ht'
     show ((A).view _ (S.buf w).flatten).get? q = _
     rw [hv0 hb, hb, ← hv]
-    exact hq _ _ _ _ (hv0 hb ▸ hsm) hmv (fun _ ↦ rfl) ho
+    exact hq _ _ _ _ (hv0 hb ▸ hsm) (hv0 hb ▸ hro) hmv (fun _ ↦ rfl) ho
   | spurious ht' _ => rw [hsv]; rfl
   | resume ht' _ hb hmv hv =>
     rw [ht] at ht'; cases ht'
     rw [hsv, hv0 hb, ← hv]
-    exact hq _ _ _ _ (hv0 hb ▸ hsm) hmv (fun _ ↦ rfl) ho
+    exact hq _ _ _ _ (hv0 hb ▸ hsm) (hv0 hb ▸ hro) hmv (fun _ ↦ rfl) ho
   | spawn j ht' _ _ _ hsp =>
     rw [ht] at ht'; cases ht'
     exact absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)
@@ -391,16 +421,18 @@ library's after it), and adds no entry naming one to its buffer. -/
 theorem keep_step (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) {M : BitVec 64 → Prop}
     (hown : ∀ tb x, C.own tb x → ¬ M x) (hent : ∀ x, Gen.In8 P.ent x → ¬ M x)
     {S S' : Sys MachineState DataMem Ent G} {w : Nat} {t : Thr MachineState} (ht : S.thr w = some t) {p : Gen.Ph}
-    (hp : C.ph t.st = some p) (hsm : Gen.SmAg x64Rd C t.tb (S.view A w) t.st) (hf : p.free) (hs : Step A w S S') :
+    (hp : C.ph t.st = some p) (hsm : Gen.SmAg x64Rd C t.tb (S.view A w) t.st)
+    (hro : Gen.RoAg x64Rd C (C.roOf p) (S.view A w)) (hf : p.free) (hs : Step A w S S') :
     (∀ q, M q → ¬ Call.own S'.lib q → (S'.view A w).get? q = (S.view A w).get? q) ∧
       ∀ e ∈ (S'.buf w).flatten, e ∈ (S.buf w).flatten ∨ ∀ y ∈ e.bytes, ¬ M y.1 := by
-  refine ⟨fun q hM ho ↦ worker_view hL hcls ht hp hsm hs (fun g m l es hsm' hmv _ hog ↦ ?_) ho, fun e he ↦ ?_⟩
+  refine ⟨fun q hM ho ↦ worker_view hL hcls ht hp hsm hro hs (fun g m l es hsm' hro' hmv _ hog ↦ ?_) ho,
+    fun e he ↦ ?_⟩
   · rw [Gen.byte_view hL]
     refine Gen.lv_off (fun e he hn ↦ ?_) _
     by_cases hnw : (A).now t.st g e = true
     · exact hog (now_own hnw hn)
     · have he' : e ∈ (A).held t.st g es := List.mem_filter.mpr ⟨he, by simpa using hnw⟩
-      rcases hcls.ownE _ _ _ _ _ _ _ _ hp hsm' hf hmv e he' q hn with h | h
+      rcases hcls.ownE _ _ _ _ _ _ _ _ hp hsm' hro' hf hmv e he' q hn with h | h
       · exact hown _ _ h hM
       · exact hent _ h hM
   · rcases Gen.step_shape hs ht with ⟨-, hb, -⟩ | ⟨g, l, es, hd, hmv, -, hb, -⟩ | ⟨g, l, es, -, -, -, hb, -⟩ |
@@ -410,7 +442,8 @@ theorem keep_step (hL : Gen.Laws A x64Rd) (hcls : Gen.Classified A x64Rd C P) {M
       split at he
       · exact .inl he
       · rw [List.flatten_append, List.flatten_singleton, List.mem_append] at he
-        refine he.imp id fun he y hy ↦ hown _ _ (hcls.own _ _ _ _ _ _ _ _ hp hsm hf hd hmv e he y.1 ⟨y, hy, rfl⟩)
+        refine he.imp id fun he y hy ↦
+          hown _ _ (hcls.own _ _ _ _ _ _ _ _ hp hsm hro hf hd hmv e he y.1 ⟨y, hy, rfl⟩)
     · rw [hb] at he; simp at he
     · exact absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)
 
@@ -480,7 +513,7 @@ theorem aft_start {n : Nat} (hn : NotOut lib Call Spawn r out 0 n)
   have htb : ∀ j < P.T, Gen.tbOf (r.s n) j = L.tb j := fun j hj ↦ by
     obtain ⟨t, ht⟩ := hex j hj
     rw [Gen.tbOf_some ht, (thr_bnd hX hTA h0 ht).2]
-  refine ⟨⟨Gen.inv_poolOk hW.claims hX.laws (hiv n le_rfl) ht0 hph, hex, hbT,
+  refine ⟨⟨Gen.inv_poolOk hW.claims hX.laws hX.cls (hiv n le_rfl) ht0 hph, hex, hbT,
     (hW.lgIdle _ (win_invL hX hW h0 hn n le_rfl).2).2,
     fun e he x hn ↦ ⟨fun h ↦ hoff0 e he x hn (Gen.Site.trk_gen h), fun h ↦ hoff0 e he x hn (Gen.Site.trk_ent h)⟩,
     fun i hi e he x hn j hj hji ↦ by rw [← htb j hj]; exact hpr.buf i hi e he x hn j hj hji,
@@ -505,8 +538,8 @@ theorem aft_move {n k : Nat} (hD : Disc lib Call Spawn r L n k)
     have hw := (thr_bnd hX hTA h0 ht).1
     by_cases hw0 : r.who m = 0
     · have hIS : IS r 0 m := ⟨hw0, hw0 ▸ hs⟩
-      obtain ⟨h1, h2⟩ := aft_step0 hX.laws hX.cls hX.pv hX.T hX.words.1 hX.words.2.2.1 hinj hT0 hS htbs hIS.2
-        (hD.1 m hnm hmk hIS) (hD.2.2.2 m hnm hmk hIS).1
+      obtain ⟨h1, h2⟩ := aft_step0 hX.laws hX.cls hX.pv hX.roF hX.T hX.words.1 hX.words.2.2.1 hinj hT0 hS htbs
+        hIS.2 (hD.1 m hnm hmk hIS) (hD.2.2.2 m hnm hmk hIS).1 (hD.2.2.2 m hnm hmk hIS).2.2
       exact ⟨h1, fun i h1' hi _ ↦ h2 i h1' hi⟩
     · obtain ⟨h1, h2⟩ := aft_stepW hX.laws hX.cls hinj hW.keepIdle hS hok (by omega) hw
         (fun t ht ↦ (thr_bnd hX hTA h0 ht).2) hs
@@ -604,7 +637,7 @@ theorem after_atomic {n k : Nat} (hn : NotOut lib Call Spawn r out 0 n)
         have hrd0 := hrd
         rw [h0'] at hrd0
         have hpvL : x64Pv L (L.tb i) q := by rw [← hX.pv]; exact hpv
-        exact ((hD.2.2.2 j' (by omega) (by omega) hIS).2 t' ht0 q hrd0).1
+        exact ((hD.2.2.2 j' (by omega) (by omega) hIS).2.1 t' ht0 q hrd0).1
           (pv_worker (fun a b ha hb ↦ hinj a b (by rw [hX.T]; exact ha) (by rw [hX.T]; exact hb)) h1
             (by rw [← hX.T]; exact hiT) hpvL).1
       · obtain ⟨p', hp', -⟩ := pool_ph (aft_run hX hW hTA hSO h0 hD hinj hT0 hS j' (by omega) (by omega)).pool
@@ -694,7 +727,7 @@ theorem win_after (H : List (BitVec 64 × Nat)) : ∀ n, NotOut lib Call Spawn r
     obtain ⟨-, -, -, -, hpw⟩ := hSk.pool
     exact keep_step hX.laws hX.cls hownM
       (fun x hx hM ↦ hM.2.2.1 (.inr (.inl (by rw [hX.words.2.2.1] at hx; exact hx)))) ht hp
-      (hpw.sm _ (by omega) (thr_bnd hX hTA h0 ht).1 t ht) hf hst
+      (hpw.sm _ (by omega) (thr_bnd hX hTA h0 ht).1 t ht) (hpw.ro_view hX.laws (thr_bnd hX hTA h0 ht).1 hf) hf hst
 
 /-- **The others keep off the bytes thread 0 reads between dispatches** (`IdleRo`: the generation, `Pool::entry`,
 `ThreadRo`), from its first arrival at `out` while it keeps `Disc`: no worker's buffer names one, and a worker's
@@ -725,15 +758,16 @@ theorem win_keepRo : ∀ n, NotOut lib Call Spawn r out 0 n → (∃ t, (r.s n).
   · obtain ⟨t, ht⟩ := Gen.step_thr hst
     obtain ⟨p, hp, hf⟩ := pool_ph ⟨ps, ls, hth, hlg, hpw⟩ (by omega) (thr_bnd hX hTA h0 ht).1 ht
     have hsm := hpw.sm _ (by omega) (thr_bnd hX hTA h0 ht).1 t ht
+    have hro := hpw.ro_view hX.laws (thr_bnd hX hTA h0 ht).1 hf
     -- the generation and the entry word: a free worker's move leaves the tracked bytes
     have htrk : P.Trk q → ((r.s (k + 1)).view A (r.who k)).get? q = ((r.s k).view A (r.who k)).get? q :=
-      fun hq ↦ worker_view hX.laws hX.cls ht hp hsm hst (fun g m l es hsm' hmv hdir _ ↦
-        free_trk hX.laws (hX.cls.ev _ _ _ _ _ _ _ _ hp hsm' hmv) hf (fun hd ↦ by rw [hdir hd]; exact hlg.closed)
-          hq) ho
+      fun hq ↦ worker_view hX.laws hX.cls ht hp hsm hro hst (fun g m l es hsm' hro' hmv hdir _ ↦
+        free_trk hX.laws (hX.cls.ev _ _ _ _ _ _ _ _ hp hsm' hro' hmv) hf
+          (fun hd ↦ by rw [hdir hd]; exact hlg.closed) hq) ho
     rcases hR with hR | hR | hR
     · exact htrk (hgT _ hR)
     · exact htrk (heT _ hR)
-    · exact (keep_step hX.laws hX.cls (M := ThreadRo) hW.ro.1 (fun x hx hr ↦ hW.ro.2 x hr hx) ht hp hsm hf
+    · exact (keep_step hX.laws hX.cls (M := ThreadRo) hW.ro.1 (fun x hx hr ↦ hW.ro.2 x hr hx) ht hp hsm hro hf
         hst).1 q hR ho
 
 /-- **WINDOW's conclusion from the invariant**: for a site whose data reads the threads by `C` and the site by `P`,

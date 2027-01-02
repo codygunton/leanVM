@@ -115,15 +115,17 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
       ∀ e ∈ es, ∀ x, R.Names e x → ∀ k < P.T, k ≠ i → ¬ Hb k x := by
     intro m g l es hmv hm
     have hsm : SmAg R C t.tb m t.st := hm ▸ hpr.sm i hi t ht
+    have hro : RoAg R C C.ro m := hm ▸ hh.ro_view hL hi
     rcases thr_cases hthr hph hms hbody hi ht with ⟨ci, hpi, hP, hprog⟩ | ⟨-, hp, -⟩
     · by_cases htk : C.ph t.st = some .take
-      · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm hmv, hcls.td _ _ _ _ _ _ _ _ htk hsm hmv, fun e _ hn x hne ↦
+      · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv,
+          hcls.td _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
           ⟨hcls.now _ _ _ _ (by rw [htk]; simp) hn hne, fun tb' ↦ hcls.nowPv _ _ _ _ tb' (by rw [htk]; simp) hn hne⟩,
-          fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ htk hsm hmv) (by simp)
+          fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv) (by simp)
             (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
               (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
               fun ⟨c', h, _⟩ ↦ (by cases h),
-          fun e he x hn k hk _ ↦ hh.phase_names hHC htk hsm hmv e he x hn k hk⟩
+          fun e he x hn k hk _ ↦ hh.phase_names hHC htk hsm (hcls.roAg hro) hmv e he x hn k hk⟩
       · subst hm
         obtain ⟨⟨-, hwr, hwp, htdp, hnow⟩, -, -, hnext⟩ :=
           hC.step ci t.tb (ls i) S.lib t.st (S.view A i) g l es _ _ hprog htk hmv hlc
@@ -138,13 +140,14 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
         · obtain rfl := hok.ww c ci x hc hci hw' hw
           exact hji (hP.uniq j i c hj hi (by rw [hpj]; rfl) (by rw [hpi]; rfl))
     · have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hp, h])
-      exact ⟨hcls.wr _ _ _ _ _ _ _ _ hp hsm hmv, hcls.td _ _ _ _ _ _ _ _ hp hsm hmv, fun e _ hn x hne ↦
+      exact ⟨hcls.wr _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv,
+        hcls.td _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
         ⟨hcls.now _ _ _ _ (by rw [hp]; simp) hn hne, fun tb' ↦ hcls.nowPv _ _ _ _ tb' (by rw [hp]; simp) hn hne⟩,
-        fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hp hsm hmv) hno'
+        fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv) hno'
           (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
             (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
             fun ⟨c', h, _⟩ ↦ absurd (h ▸ hp) (hcls.noClaim _ c'),
-        fun e he x hn k hk _ ↦ hh.phase_names hHC hp hsm hmv e he x hn k hk⟩
+        fun e he x hn k hk _ ↦ hh.phase_names hHC hp hsm (hcls.roAg hro) hmv e he x hn k hk⟩
   rcases step_shape hs ht with ⟨hm, hb, hth⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, hli, hlj⟩ |
       ⟨g, l, es, hb0, hmv, hm, hb, hbj, hli, hlj⟩ | ⟨g, l, m, o, hsp⟩
   · have hv : ∀ k, S'.view A k = S.view A k := fun k ↦ by simp only [Sys.view, hm, hb]

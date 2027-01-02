@@ -27,6 +27,24 @@ The classes, and what the invariant says of a view there:
   start slot (HANDOFF 4f). `D` 124-211 are landing pads, reached only by unwinding, which `noPanic` excludes.
 - **before S0 / after out / no dispatch**: thread 0's code outside the invariant's window.
 
+## After `out`: what a free worker reads, and what keeps it from thread 0
+
+After `out`, thread 0 runs code that belongs to no site, bound only by `Disc` over `IdleW` (`BetweenRun.lean`:
+`IdleBytes` (Design), `L.statics`, the counter and `exited`). A free worker (idle, gated, parked, or still in its
+start: `exited` counts only the workers that joined) reads:
+
+| bytes | read at | kept by |
+| --- | --- | --- |
+| its stack, TLS (`CURRENT`, `id::ID`, `WORKER_ID`, `IN_TASK`), `errno` | everywhere | `IdleBytes` (the worker's TLS, `errno`, stack) and `Cls.sm` |
+| generation `p` | W 51, 63, 76, 103, 191, 207 | `IdleBytes` (`InRange L.p 8`) |
+| entry word `p+256` | W 195, 201 (gated) | `IdleBytes` (`poolEntry`) |
+| exited `p+384` | W 205 (the exit's own `lock inc`) | `IdleW` (`poolExited`) |
+| array pointer and length `p+576..591` | W 14, 21 (start), 69, 72, 95, 98 (park path) | **NONE**: the NAMED hypothesis of `PoolOk` ("thread 0 keeps `p+576..591` after `out`"), on BETWEEN's ledger; `IdleBytes` gains it in the seam's trusted group (plan owner) |
+| slot `i`: handle +0, `Once` +8, parked byte +16 | W 31, 244 (start), 75, 102 | `IdleBytes` (`InRange L.wp (workerBytes * L.T)`) |
+| the record `h`: `Arc` counts (+0, +8), parker word (+40) | W 27, 39, 83, 86, 89, 139, 145, 154, 160, 261, 274 | `IdleBytes` (`L.record i`, `threadBytes` = 48), if `h = L.record i`: `CURRENT - 16 = L.record i` is owed by the start slot |
+| GOT slots (`syscall`, `__errno_location`, `pthread_setspecific`), `COUNTER`, `DTORS`, the start's statics | W 48, 49 (start); 116-184 (excluded path) | `L.statics` ⊆ `IdleW` (their docstring lists them) |
+| `TOPOLOGY`, the job `p+512..535`, the vtable, the counter | `drain` only | not read at a free phase (`drain` runs only joined; `roF` leaves them out) |
+
 | region | directive | operand | class | what |
 | --- | --- | --- | --- | --- |
 | W | 14 | `[r14+584]` | read-only | array pointer/length `p+576`/`p+584` |
