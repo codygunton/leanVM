@@ -79,11 +79,12 @@ theorem sum_low4 (f : Nat → Nat) {v : Nat} (h : ((List.range 8).map fun i ↦ 
     rw [show List.range 8 = List.range 4 ++ (List.range 4).map (4 + ·) from rfl, List.map_append, List.sum_append, List.map_map, ← List.sum_map_mul_left]
     refine congrArg (((List.range 4).map fun i ↦ f i * 256 ^ i).sum + ·) (congrArg List.sum (List.map_congr_left fun i _ ↦ ?_))
     show f (4 + i) * 256 ^ (4 + i) = _
-    rw [Nat.pow_add, show 256 ^ 4 = 2 ^ 32 from rfl, Nat.mul_left_comm]
+    rw [Nat.pow_add, show 256 ^ 4 = 2 ^ 32 by decide, Nat.mul_left_comm]
   rw [e] at h
   rcases Nat.eq_zero_or_pos ((List.range 4).map fun i ↦ f (4 + i) * 256 ^ i).sum with h0 | h0
-  · rw [h0] at h; exact h
-  · exact absurd (Nat.le_mul_of_pos_right (2 ^ 32) h0) (by omega)
+  · rwa [h0, Nat.mul_zero, Nat.add_zero] at h
+  · have := Nat.le_mul_of_pos_right (2 ^ 32) h0
+    omega
 
 /-- The low half of a word that fits it. -/
 theorem word_low4 {dm : DataMem} {p : BitVec 64} {v : Nat} (h : WordAt dm p 8 v) (hv : v < 2 ^ 32) : WordAt dm p 4 v :=
@@ -97,6 +98,28 @@ theorem firstL_m (h5 : 5 ≤ packLog a.steps) : (firstL a).m = 2 ^ (packLog a.st
   show 2 * 2 ^ (packLog a.steps - 5) = _
   rw [show packLog a.steps - 4 = packLog a.steps - 5 + 1 by omega, Nat.pow_succ, Nat.mul_comm]
 
+omit [Host] in
+/-- The test of the shape's size. -/
+theorem smP_eval [Kraken.Labels] {m : MachineData} {ret : BitVec 64} (h : WordAt m.dmem (lf m0 1392) 8 (packLog a.steps + 4)) (h51 : packLog a.steps ≤ 51) : smP.eval (sE m (a.call rt S m0) [] [] [] ret) = decide (packLog a.steps < 6) := by
+  have hw4 := word_low4 h (by omega)
+  rw [show lf m0 1392 = (a.call rt S m0).l + BitVec.ofNat 64 1408 from (lf_eq (a.call rt S m0) 1392).trans (congrArg (fun n ↦ (a.call rt S m0).l + BitVec.ofNat 64 n) (by decide : 1392 + 16 = 1408))] at hw4
+  have e : (Sym.load 0 1408 4).eval (sE m (a.call rt S m0) [] [] [] ret) = BitVec.ofNat 64 (packLog a.steps + 4) := eval_load (r := 0) (off := 1408) hw4
+  show BitVec.ult (NativeRustcX64.Sym.low .W32 ((Sym.load 0 1408 4).eval _)) (NativeRustcX64.Sym.low .W32 (BitVec.ofNat 64 10)) = _
+  rw [e, BitVec.ult, Round.low_nat (.inl ⟨rfl, by omega⟩), Round.low_nat (.inl ⟨rfl, by decide⟩)]
+  exact decide_eq_decide.mpr (by omega)
+
+omit [Host] in
+/-- `n - 6`, as the code adds it. -/
+theorem less6 {n : Nat} (h : 6 ≤ n) (hn : n < 2 ^ 64) : BitVec.ofNat 64 n + BitVec.ofNat 64 18446744073709551610 = BitVec.ofNat 64 (n - 6) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+omit [Host] in
+/-- A word of the frame at the machine's offset, as `FW` has it. -/
+theorem fwD [Kraken.Labels] {c : LCall} {m : MachineData} {o o' v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 o') 8 v) (e : o' = o + 16) : FW c.m0 m o v := by
+  subst e; exact fw_of h
+
 /-- **The table's point, and `eq_table` of it** (`4951` to `4983`). -/
 theorem PadsAt.point (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) (packLog a.steps) d) (hs : a.pads.2 = 9600) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
     (hSe : Fits (a.call rt S m0) (frameSize + stackFor (firstPt a).length Sc)) (H : PadsAt k rt S a d m0 lines P x sp pf pv B V C w st)
@@ -109,40 +132,31 @@ theorem PadsAt.point (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt
   have hlen : a.claim.point.length = packLog a.steps + 1 := N.point
   have hm := firstL_m (a := a) h5
   have hm47 : (firstL a).m < 2 ^ 64 := by rw [hm]; exact Nat.pow_lt_pow_right (by decide) (by omega)
-  have hpz : ∀ {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64} (o : Nat), (Sym.ptr 0 (.ofNat (o + 16))).eval (sE m (a.call rt S m0) fx w r ret) = lf m0 o := fun o ↦ (ev_ptr0 (c := a.call rt S m0) (o + 16)).trans (lf_eq (a.call rt S m0) o).symm
+  have hpz : ∀ {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64} (o o' : Nat), o' = o + 16 → (Sym.ptr 0 (.ofNat o')).eval (sE m (a.call rt S m0) fx w r ret) = lf m0 o := fun o o' h ↦ h ▸ (ev_ptr0 (c := a.call rt S m0) (o + 16)).trans (lf_eq (a.call rt S m0) o).symm
   have hk : ∀ b ∈ (a.pads.1, 8 * a.pads.2) :: (w, 384) :: mBl a P B V C, KeptB (a.call rt S m0) ((w, 384) :: mBl a P B V C) b := fun b h ↦ (List.mem_cons.mp h).elim (fun e ↦ e ▸ pads_kept (c := a.call rt S m0)) fun h ↦ .inl h
   have sub : ∀ b ∈ mBl a P B V C, b ∈ (a.pads.1, 8 * a.pads.2) :: (w, 384) :: mBl a P B V C := fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
   refine walkO hp he A 4983 (fx := []) [] [] (nw := 0) qpRun (by decide) rfl nil_ob nil_ob .nil nil_ob trivial trivial trivial trivial trivial fun T hT s1 W1 b1 E1 ↦ ?_
   have f56 := fe' (fx := []) (w := []) (r := []) (ret := (Host.addrOf (k + 4983)).toBitVec) (c := a.call rt S m0) H.core.held.sk.nRest
   have f80 := fe' (fx := []) (w := []) (r := []) (ret := (Host.addrOf (k + 4983)).toBitVec) (c := a.call rt S m0) H.core.m
-  have c10 : smP.eval (oE st.data (a.call rt S m0) [] [] [] (k + 4983)) = decide (packLog a.steps < 6) := by
-    have hw4 := word_low4 H.core.held.sizes.nLog (by omega)
-    rw [show lf m0 1392 = (a.call rt S m0).l + BitVec.ofNat 64 1408 from lf_eq (a.call rt S m0) 1392] at hw4
-    have e : (Sym.load 0 1408 4).eval (oE st.data (a.call rt S m0) [] [] [] (k + 4983)) = BitVec.ofNat 64 (packLog a.steps + 4) := eval_load (r := 0) (off := 1408) hw4
-    show BitVec.ult (NativeRustcX64.Sym.low .W32 ((Sym.load 0 1408 4).eval _)) (NativeRustcX64.Sym.low .W32 (BitVec.ofNat 64 10)) = _
-    rw [e, BitVec.ult, Round.low_nat (.inl ⟨rfl, by omega⟩), Round.low_nat (.inl ⟨rfl, by decide⟩)]
-    exact decide_eq_decide.mpr (by omega)
+  have c10 := smP_eval (rt := rt) (S := S) (ret := (Host.addrOf (k + 4983)).toBitVec) H.core.held.sizes.nLog h51
   have key : ∀ b : Bool, T = toP1 b → Goes k s0 M s1 := by
     rintro b rfl
     have hb : decide (packLog a.steps < 6) = b := c10.symm.trans (W1.conds (smP, b) (by simp [toP1]))
     have E1 : Eff (a.call rt S m0) ((a.pads.1, 8 * a.pads.2) :: (w, 384) :: mBl a P B V C) [(0, 16), (1800, 1824), (1544, 1560), (1872, 1880), (1136, 1144)] st.data.dmem s1.data.dmem := E1 _ fun b h ↦ ⟨hk b h, nil_ob⟩
     have A1 := W1.call he A (fun q ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil) rfl rfl
-    have hpow6 : ¬packLog a.steps < 6 → 4 ≤ (firstL a).m := fun h ↦ by rw [hm]; exact (show 4 = 2 ^ 2 from rfl) ▸ Nat.pow_le_pow_right (Nat.succ_pos 1) (by omega)
+    have hpow6 : ¬packLog a.steps < 6 → 4 ≤ (firstL a).m := fun h ↦ by rw [hm]; exact (by decide : 4 = 2 ^ 2).trans_le (Nat.pow_le_pow_right (by decide) (by omega))
     obtain ⟨e, he6, hel, hpt, hsi, hdx⟩ : ∃ e, e ≤ 6 ∧ e < a.claim.point.length ∧ firstPt a = a.claim.point.drop e ∧ reg s1.data .rsi = a.pb.1 + BitVec.ofNat 64 (24 * e) ∧ reg s1.data .rdx = BitVec.ofNat 64 (a.claim.point.length - e) := by
       have rsi := W1.regs (.rsi, _) (List.mem_cons_self ..)
       have rdx := W1.regs (.rdx, _) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       cases b
       · rw [decide_eq_false_iff_not] at hb
-        refine ⟨6, by decide, by omega, ?_, rsi.trans ((ev_add _ _).trans (congrArg (· + _) (fe (c := a.call rt S m0) H.core.held.sk.words1.point))), rdx.trans ((ev_add _ _).trans ?_)⟩
+        refine ⟨6, by decide, by omega, ?_, rsi.trans ((ev_add _ _).trans (congrArg₂ (· + ·) (fe (c := a.call rt S m0) H.core.held.sk.words1.point) (congrArg (BitVec.ofNat 64) (by decide : 144 = 24 * 6)))), rdx.trans ((ev_add _ _).trans ?_)⟩
         · unfold firstPt
           rw [ite_eq_left (Nat.min_eq_right (hpow6 hb)), List.drop_drop]
         · rw [fe' (c := a.call rt S m0) H.core.held.sk.words1.nPoint]
-          show BitVec.ofNat 64 _ + BitVec.ofNat 64 18446744073709551610 = _
-          apply BitVec.eq_of_toNat_eq
-          simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-          omega
+          exact less6 (by omega) (by omega)
       · rw [decide_eq_true_eq] at hb
-        refine ⟨5, by decide, by omega, ?_, rsi.trans (fe (c := a.call rt S m0) H.core.held.sk.restPtr), rdx.trans f56⟩
+        refine ⟨5, by decide, by omega, ?_, rsi.trans ((fe (c := a.call rt S m0) H.core.held.sk.restPtr).trans (congrArg (fun n ↦ a.pb.1 + BitVec.ofNat 64 n) (by decide : 120 = 24 * 5))), rdx.trans f56⟩
         unfold firstPt
         have : (firstL a).m = 2 := by rw [hm, show packLog a.steps - 4 = 1 by omega]; rfl
         rw [this, ite_eq_right (by decide)]
@@ -165,7 +179,7 @@ theorem PadsAt.point (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt
           have hk' := hk q hq
           have hsh : ¬(a.call rt S m0).X.Shared lines s1.data.dmem y := hk'.elim (fun h ↦ (A1.run.blOff q h y hy).1) fun h ↦ A1.run.stackX y (.inr (.inr (.inr ⟨q, h, hy⟩)))
           exact ⟨hk'.keep he A1.run hy, fun h ↦ hsh (.inl (.inr (.inr h))), fun h ↦ hsh (.inl (h.resolve_right id))⟩
-        refine .done _ (.inl ⟨σ2, l2, eb, A2, K2.regs, E2, fw_of (c := a.call rt S m0) w0, fw_of (c := a.call rt S m0) w8, fw_of (c := a.call rt S m0) w16, fun j hj ↦ ?_⟩)
+        refine .done _ (.inl ⟨σ2, l2, eb, A2, K2.regs, E2, fwD (c := a.call rt S m0) w0 (by decide), fwD (c := a.call rt S m0) w8 (by decide), fwD (c := a.call rt S m0) w16 (by decide), fun j hj ↦ ?_⟩)
         obtain ⟨b0, b1, b2⟩ := hE j hj
         rw [ProverAsm.Mle.eqTable_getD _ hj]
         exact ⟨Round.word_kw b0, Round.word_kw b1, Round.word_kw b2⟩
@@ -183,8 +197,8 @@ theorem PadsAt.point (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt
         exact inRange_of_lt _ (show 38400 * z + (8 * j + i) < 8 * a.pads.2 by omega)⟩, ⟨padsIn, hpw, rfl⟩,
       ⟨k2 (by decide) (wn (v := fL 800) (by simp [toP1]) (by rw [hm]; exact f80) hm47), k2 (by decide) (wn (v := fL 288) (by simp [toP1]) (fe' (c := a.call rt S m0) H.core.words.live) hlv),
         k2 (by decide) (wn (v := fL 480) (by simp [toP1]) (fe' (c := a.call rt S m0) H.core.segs') (by decide))⟩,
-      k2 (by decide) (wn (v := grpS) (by simp [toP1]) ?_ (by omega)), ⟨k2 (by decide) (wp (by simp [toP1]) (hpz 1032)), k2 (by decide) (wp (by simp [toP1]) (hpz 1088))⟩, k2 (by decide) (wp (by simp [toP1]) (hpz 1464)), ⟨w0, w8, w16⟩, hE⟩
-      ((sv2 .rbx rfl).trans ((W1.regs (.rbx, fL 800) (by simp [toP1])).trans (by rw [hm]; exact f80))) ((sv2 .r15 rfl).trans ((W1.regs (.r15, .ptr 0 1264) (by simp [toP1])).trans (hpz 1248)))
+      k2 (by decide) (wn (v := grpS) (by simp [toP1]) ?_ (by omega)), ⟨k2 (by decide) (wp (v := .ptr 0 1048) (by simp [toP1]) (hpz 1032 1048 (by decide))), k2 (by decide) (wp (v := .ptr 0 1104) (by simp [toP1]) (hpz 1088 1104 (by decide)))⟩, k2 (by decide) (wp (v := .ptr 0 1480) (by simp [toP1]) (hpz 1464 1480 (by decide))), ⟨w0, w8, w16⟩, hE⟩
+      ((sv2 .rbx rfl).trans ((W1.regs (.rbx, fL 800) (by simp [toP1])).trans (by rw [hm]; exact f80))) ((sv2 .r15 rfl).trans ((W1.regs (.r15, .ptr 0 1264) (by simp [toP1])).trans (hpz 1248 1264 (by decide))))
     rw [← hm] at f80
     refine (nv_ite (nv_lt f80 (nv_lit 4) hm47 (by decide)) f80 (nv_lit 4)).trans ?_
     split
