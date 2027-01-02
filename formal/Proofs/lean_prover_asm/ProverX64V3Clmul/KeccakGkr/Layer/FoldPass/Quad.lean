@@ -77,7 +77,8 @@ omit [Host] in
 theorem FOk.pad [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.seg t + 4800 ≤ x.E.nPads ∧ x.E.nPads < 2 ^ 64 := by
   have h1 := (hx.toOk.task ht).1
   have h2 : 4800 * x.M.segments ≤ x.E.nPads := hx.inp.lens.1
-  exact ⟨by omega, by rw [← (hx.inv.1 6 (by decide)).2]; exact wordOf_lt_pow _ _ 8⟩
+  have h3 : WordAt x.e (x.E.write + BitVec.ofNat 64 (8 * 6)) 8 x.E.nPads := hx.inv.1 6 (by decide)
+  exact ⟨by omega, by rw [← h3.2]; exact wordOf_lt_pow _ _ 8⟩
 
 section
 variable [Kraken.Labels] {E : Env} {g : Nat}
@@ -85,12 +86,22 @@ variable [Kraken.Labels] {E : Env} {g : Nat}
 omit [Host] in
 theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eval E).toNat = 1 % g ∧ (one48T.eval E).toNat = 4800 * (1 % g) := by
   have c : (SBool.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))).eval E = !decide (g = 1) := by rw [cv_not, cv_eq, h, tn_lit]
-  unfold oneT one48T
-  rw [tn_ite, c, Sym.eval, Sym.eval, c]
+  have e : ∀ n : Nat, (Sym.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit n) (.lit 0)).eval E = if g = 1 then 0#64 else BitVec.ofNat 64 n := fun n ↦ by
+    rw [Sym.eval, c]
+    by_cases h1 : g = 1 <;> simp [h1, Sym.eval]
+  have e1 : (oneT.eval E).toNat = (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if g = 1 then 0#64 else BitVec.ofNat 64 1)).toNat := by
+    rw [← e 1]; rfl
+  rw [e1, show one48T.eval E = _ from e 4800]
   by_cases h1 : g = 1
-  · subst h1; exact ⟨by simp [Sym.eval]; decide, by simp [Sym.eval]⟩
-  · rw [Nat.mod_eq_of_lt (by omega : 1 < g)]
-    simp [Sym.eval, h1]; decide
+  · subst h1; decide
+  · rw [Nat.mod_eq_of_lt (by omega : 1 < g), ite_eq_right h1, ite_eq_right h1]; decide
+
+omit [Host] [Kraken.Labels] in
+/-- **A row that is in the buffer passes the slice's check.** -/
+theorem slice_ok {i e : Nat} (h : i < e) (he : e ≤ 4) :
+    ¬ (18446744073709551616 - i * 4800 % 18446744073709551616 + 4800 * e) % 18446744073709551616 < 4800 ∧
+      ¬ (18446744073709551616 - 4800 * i + 4800 * e) % 18446744073709551616 < 4800 := by
+  interval_cases e <;> interval_cases i <;> decide
 
 end
 
@@ -188,7 +199,7 @@ theorem quad1_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   · exact rem_go hx hp ht (by decide) (by decide +kernel) (by decide) h3 (key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r10 _ (by decide +kernel)).trans
       (pad (by omega)))) (h1.regs .rax (.lit 2) (by decide +kernel)) (h1.regs .rdx (.lit 0) (by decide +kernel))
   · omega
-  · omega
+  · exact ((slice_ok m1 g2).2 cc.1).elim
   · exact rem_go hx hp ht (by decide) (by decide +kernel) (by decide) h3 (key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r10 _ (by decide +kernel)).trans
       (buf (by omega)))) (h1.regs .rax (.lit 2) (by decide +kernel)) (h1.regs .rdx (.lit 0) (by decide +kernel))
   · exact ⟨h3, key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r10 _ (by decide +kernel)).trans (buf (by omega))),
@@ -196,7 +207,7 @@ theorem quad1_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
 
 omit [Host] in
 /-- The address of a row of the quad, as the code computes it from `k % group`. -/
-theorem qPtr_val [Kraken.Labels] {m : MachineData} {n : Nat} (hg : 0 < x.M.group ∧ x.M.group ≤ 4) (hs : 4800 * x.M.seg t < 2 ^ 64) (e8 : (Sym.reg .r8).eval (wenv m [(x.B, x.F)] [] 0) = x.E.pads)
+theorem qPtr_val [Kraken.Labels] {m : MachineData} {n : Nat} (hg : 0 < x.M.group ∧ x.M.group ≤ 4) (e8 : (Sym.reg .r8).eval (wenv m [(x.B, x.F)] [] 0) = x.E.pads)
     (ea : (Sym.load 0 24 8).eval (wenv m [(x.B, x.F)] [] 0) = a) (eB : ((Sym.reg .rbx).eval (wenv m [(x.B, x.F)] [] 0)).toNat = x.M.seg t)
     (eD : ((Sym.reg .rdx).eval (wenv m [(x.B, x.F)] [] 0)).toNat = n % x.M.group) :
     (¬ n % x.M.group < x.M.n t → (Sym.bin .add .W64 (.reg .r8) (.bin .mul .W64 (.bin .mul .W64 (.reg .rbx) (.lit 4800)) (.lit 8))).eval (wenv m [(x.B, x.F)] [] 0) = qPtr x a t n) ∧
@@ -216,7 +227,7 @@ theorem quad2_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   obtain ⟨W1, hm, eN, ea, eC, e14, eI, eB⟩ := h.env hx hb ht
   have m1 := Nat.mod_lt 2 g1
   have eD : ((Sym.reg .rdx).eval (wenv st.data [(x.B, x.F)] [] 0)).toNat = 2 % x.M.group := (congrArg _ hdx).trans ((BitVec.toNat_ofNat _ _).trans (Nat.mod_eq_of_lt (by omega)))
-  obtain ⟨pad, buf⟩ := qPtr_val (a := a) (t := t) ⟨g1, g2⟩ (by omega) h.r8 ea eB eD
+  obtain ⟨pad, buf⟩ := qPtr_val (a := a) (t := t) ⟨g1, g2⟩ h.r8 ea eB eD
   have key : ∀ {S : SState} {s : MachineState}, Match (wenv st.data [(x.B, x.F)] [] 0) S s.data → writesWithin S [] = true → S.reg .rsp = some (.ptr 0 8) → stays S (pickRegs 2) = true →
       reg s.data .r11 = qPtr x a t 2 → Picked x P W T a v t 3 s.data := fun h1 c1 c2 c3 h11 ↦ by
     have K := h.keep hx ht (by decide) ((h1.regs .rsp _ c2).trans h.rsp.symm) h1.df (quiet W1.wf h1 c1) (stays_at h1 c3)
@@ -232,7 +243,7 @@ theorem quad2_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   · exact rem_go hx hp ht (by decide) (by decide +kernel) (by decide) h3 (key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r11 _ (by decide +kernel)).trans
       (pad (by omega)))) (h1.regs .rax (.lit 3) (by decide +kernel)) (h1.regs .rdx (.lit 0) (by decide +kernel))
   · omega
-  · omega
+  · exact ((slice_ok m1 g2).1 cc.1).elim
   · exact rem_go hx hp ht (by decide) (by decide +kernel) (by decide) h3 (key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r11 _ (by decide +kernel)).trans
       (buf (by omega)))) (h1.regs .rax (.lit 3) (by decide +kernel)) (h1.regs .rdx (.lit 0) (by decide +kernel))
   · exact ⟨h3, key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r11 _ (by decide +kernel)).trans (buf (by omega))),
@@ -258,7 +269,7 @@ theorem quad3_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   obtain ⟨W1, hm, eN, ea, eC, e14, eI, eB⟩ := h.env hx hb ht
   have m1 := Nat.mod_lt 3 g1
   have eD : ((Sym.reg .rdx).eval (wenv st.data [(x.B, x.F)] [] 0)).toNat = 3 % x.M.group := (congrArg _ hdx).trans ((BitVec.toNat_ofNat _ _).trans (Nat.mod_eq_of_lt (by omega)))
-  obtain ⟨pad, buf⟩ := qPtr_val (a := a) (t := t) ⟨g1, g2⟩ (by omega) h.r8 ea eB eD
+  obtain ⟨pad, buf⟩ := qPtr_val (a := a) (t := t) ⟨g1, g2⟩ h.r8 ea eB eD
   have key : ∀ {S : SState} {s : MachineState}, Match (wenv st.data [(x.B, x.F)] [] 0) S s.data → writesWithin S [] = true → S.reg .rsp = some (.ptr 0 8) →
       stays S [.rbp, .r13, .r14, .r15, .rbx, .rdi, .r9, .r10, .r11] = true → reg s.data .rax = qPtr x a t 3 → Quad x P W T a v t s.data := fun h1 c1 c2 c3 hax ↦ by
     have s4 := stays_at h1 c3
@@ -272,7 +283,7 @@ theorem quad3_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   · omega
   · exact ⟨h3, key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .rax _ (by decide +kernel)).trans (pad (by omega)))⟩
   · omega
-  · omega
+  · exact ((slice_ok m1 g2).1 cc.1).elim
   · exact ⟨h3, key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .rax _ (by decide +kernel)).trans (buf (by omega)))⟩
 
 /-- **The quad's four rows**, from 838. -/
