@@ -41,11 +41,12 @@ public theorem values [Host] {c : TCall} {k i Sr Sm Sd ke km kp kl kf kd : Nat} 
     (hp : Placed ProverX64V3Clmul.Bus.Closure0Closure0Closure02.code ke) (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code km)
     (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp) (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl) (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hSd : evalsStack c ≤ Sd) (hS : Sd + drainFrame + 3840 + 120 ≤ c.S)
-    (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) (hhu : HoleUnmapped c.m0.dmem) :
+    (hhu : HoleUnmapped c.m0.dmem) :
     Stretch k 5090 (ClaimCut c i σ' lines P d res cb sp bytes pv)
       fun st ↦ At k 5302 (fun m ↦ ∃ σ'' lines' evp, EvalsCut c i σ'' lines' P d res cb (evp, ncols c i) sp bytes pv m) st ∨ ClaimNull (evalsCalls km kp) st := by
   refine stretch_trans (head he hpc hmal hSr) ?_
   rintro m ⟨σ2, evp, h, g, hax⟩
+  have hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8 := (he.home (by omega)).rt.2.2.2.2.1.2.2
   have hS0 : 3952 ≤ c.S := by omega
   refine (eventually_reaches (task_set he hpc hS0 m ⟨h, g, hax⟩)).bind fun st ⟨hst, hr⟩ ↦ ?_
   rcases hst with (⟨hpc1, h1⟩ | ⟨hpc1, h1⟩) | hst
