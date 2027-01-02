@@ -264,6 +264,14 @@ theorem Free.mv {S S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop} {x : Bit
     (hbuf : ∀ j, ∀ e ∈ (S'.buf j).flatten, R.Names e x → e ∈ (S.buf j).flatten) : Free R P Hb' Lo S' x :=
   ⟨fun hl ↦ h.1 (hlo hl), fun i hi hb ↦ h.2.1 i hi (hhb i hi hb), fun j hj e he hn ↦ h.2.2 j hj e (hbuf j e he hn) hn⟩
 
+variable (R C P Lo) in
+/-- **`HeldOk.rq` and `HeldOk.rg` at `S'`**. -/
+def RqOk (S' : Sys L M B G) : Prop :=
+  (∀ x, C.rq x → ¬ Lo S'.lib x ∧
+    (C.rd (R.byte S'.mem) x → R.byte S'.mem x = C.rv x ∧ ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, ¬ R.Names e x) ∧
+    ∀ j < P.T, tbOf S' j ≠ C.rqo x → ∀ e ∈ (S'.buf j).flatten, ¬ R.Names e x) ∧
+  ∀ x y, C.rq x → C.rgb x y → ¬ Lo S'.lib y ∧ ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, ¬ R.Names e y
+
 section
 variable {S : Sys L M B G} (hh : HeldOk A R C P Hb Lo S)
 include hh
@@ -296,13 +304,92 @@ theorem HeldOk.phase_names (hHC : HeldCls A R C P Lo) {tb : BitVec 64} {s : L} {
   · exact hh.lib j hj x hb h
   · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv x h)
 
-/-- **Each thread's view has the read-only values**: memory has them and no buffer names a read-only byte. -/
-theorem HeldOk.ro_view (hL : Laws A R) {j : Nat} (hj : j < P.T) : RoAg R C C.ro (S.view A j) := fun x hx ↦ by
-  rw [byte_sview hL, lv_off fun e he ↦ (hh.ro x hx).1.2.2 j hj e he]; exact (hh.ro x hx).2
+/-- **Each thread's view of a guard is memory's**: no buffer names a guard's byte. -/
+theorem HeldOk.rd_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) {x : BitVec 64}
+    (hx : C.rq x) : C.rd (R.byte (S.view A j)) x ↔ C.rd (R.byte S.mem) x :=
+  hcls.rdc x _ _ hx fun y hy ↦ by rw [byte_sview hL, lv_off fun e he ↦ (hh.rg x y hx hy).2 j hj e he]
+
+/-- **Each thread's view has the read-only values**: memory has them and no buffer names a read-only byte, nor a
+guarded one whose guard reads complete (in the view: memory's). -/
+theorem HeldOk.ro_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) :
+    RoAg R C C.roA (S.view A j) := fun x hx ↦ by
+  rcases hx with hx | ⟨hq, hd⟩
+  · rw [byte_sview hL, lv_off fun e he ↦ (hh.ro x hx).1.2.2 j hj e he]; exact (hh.ro x hx).2
+  · obtain ⟨hv, hb⟩ := (hh.rq x hq).2.1 ((hh.rd_view hL hcls hj hq).1 hd)
+    rw [byte_sview hL, lv_off fun e he ↦ hb j hj e he]; exact hv
 
 /-- **Each thread's view has the read-only values of any phase** (`Cls.roOf`). -/
 theorem HeldOk.roOf_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) (p : Ph) :
-    RoAg R C (C.roOf p) (S.view A j) := fun x hx ↦ hh.ro_view hL hj x (hcls.roOf_ro p hx)
+    RoAg R C (C.roOf p) (S.view A j) := hcls.roAg (hh.ro_view hL hcls hj)
+
+/-- **A move that names no guarded read-only byte and no guard's byte keeps `HeldOk.rq`, `HeldOk.rg`**, when memory
+keeps those bytes, no buffer gains an entry naming one, the library takes none and the threads keep their pointers. -/
+theorem HeldOk.rq_keep (hcls : Classified A R C P) {S' : Sys L M B G}
+    (hm : ∀ x, RqB C x → R.byte S'.mem x = R.byte S.mem x)
+    (hb : ∀ x, RqB C x → ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, R.Names e x → e ∈ (S.buf j).flatten)
+    (hlo : ∀ x, RqB C x → Lo S'.lib x → Lo S.lib x) (htb : ∀ j < P.T, tbOf S' j = tbOf S j) :
+    RqOk R C P Lo S' := by
+  refine ⟨fun x hx ↦ ?_, fun x y hx hy ↦ ?_⟩
+  · have hrd : C.rd (R.byte S'.mem) x ↔ C.rd (R.byte S.mem) x :=
+      hcls.rdc x _ _ hx fun y hy ↦ hm y (.inr ⟨x, hx, hy⟩)
+    refine ⟨fun hl ↦ (hh.rq x hx).1 (hlo x (.inl hx) hl), fun hd ↦ ?_, fun j hj hne e he hn ↦ ?_⟩
+    · obtain ⟨hv, hbb⟩ := (hh.rq x hx).2.1 (hrd.1 hd)
+      exact ⟨(hm x (.inl hx)).trans hv, fun j hj e he hn ↦ hbb j hj e (hb x (.inl hx) j hj e he hn) hn⟩
+    · exact (hh.rq x hx).2.2 j hj (by rwa [← htb j hj]) e (hb x (.inl hx) j hj e he hn) hn
+  · exact ⟨fun hl ↦ (hh.rg x y hx hy).1 (hlo y (.inr ⟨x, hx, hy⟩) hl),
+      fun j hj e he hn ↦ (hh.rg x y hx hy).2 j hj e (hb y (.inr ⟨x, hx, hy⟩) j hj e he hn) hn⟩
+
+/-- **A start's move keeps `HeldOk.rq`, `HeldOk.rg`** (`RqSt`): it names a guarded byte only as its owner before the
+guard reads complete, a guard's byte only as a locked step; the locked move that completes a guard leaves the byte
+its value in memory and the owner's buffer empty, and no other buffer names it (only the owner's could). -/
+theorem HeldOk.rq_start (hL : Laws A R) (hcls : Classified A R C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T)
+    {tb : BitVec 64} {s : L} {g' : G} {es : List B} (hsd : SD A S S' i s g' es) (hst : RqSt A R C tb s (S.view A i) es)
+    (hlo : ∀ x, Lo S'.lib x → Lo S.lib x) (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) (hti : tbOf S i = tb)
+    (hdtb : ∀ j < P.T, j ≠ i → tbOf S j ≠ tb) :
+    RqOk R C P Lo S' := by
+  obtain ⟨ha, hb, -, hd⟩ := hst
+  have hdir : A.direct s → S.view A i = S.mem ∧ S'.mem = A.view S.mem es ∧ S'.buf i = [] := fun h ↦ by
+    rcases hsd.2 with ⟨h', -⟩ | ⟨hb0, hm, hb'⟩
+    · exact absurd h h'
+    · exact ⟨by simp [Sys.view, hb0, Arch.view], hm, hb'⟩
+  have hbuf : ∀ j, ∀ e ∈ (S'.buf j).flatten, e ∈ (S.buf j).flatten ∨ (j = i ∧ e ∈ es) := fun j e he ↦ by
+    by_cases hji : j = i
+    · subst hji
+      exact ((sd_buf hsd).1 e he).imp id fun h ↦ ⟨rfl, held_mem h⟩
+    · rw [hsd.1 j hji] at he; exact .inl he
+  refine ⟨fun x hx ↦ ⟨fun hl ↦ (hh.rq x hx).1 (hlo x hl), fun hd' ↦ ?_, fun j hj hne e he hn ↦ ?_⟩,
+    fun x y hx hy ↦ ⟨fun hl ↦ (hh.rg x y hx hy).1 (hlo y hl), fun j hj e he hn ↦ ?_⟩⟩
+  · have hrdv := hh.rd_view hL hcls hi hx
+    -- a move that names `x` does so before its guard reads complete
+    have hnx : C.rd (R.byte S.mem) x → ∀ e ∈ es, ¬ R.Names e x := fun h e he hn ↦
+      (ha e he x hn hx).2 (hrdv.2 h)
+    have hkeep : C.rd (R.byte S.mem) x → ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, ¬ R.Names e x :=
+      fun h j hj e he hn ↦ (hbuf j e he).elim (fun h' ↦ ((hh.rq x hx).2.1 h).2 j hj e h' hn)
+        fun ⟨_, he'⟩ ↦ hnx h e he' hn
+    by_cases hdr : A.direct s
+    · obtain ⟨hv, hm, hb'⟩ := hdir hdr
+      rw [hm] at hd' ⊢
+      by_cases hd0 : C.rd (R.byte S.mem) x
+      · rw [byte_view hL, lv_off (hnx hd0)]
+        exact ⟨((hh.rq x hx).2.1 hd0).1, hkeep hd0⟩
+      · rw [hv] at hd
+        obtain ⟨-, htq, hval⟩ := hd x hx hd0 hd'
+        refine ⟨hval, fun j hj e he hn ↦ ?_⟩
+        by_cases hji : j = i
+        · subst hji; rw [hb'] at he; simp at he
+        · rw [hsd.1 j hji] at he
+          exact (hh.rq x hx).2.2 j hj (htq ▸ hdtb j hj hji) e he hn
+    · have hg : ∀ y, C.rgb x y → R.byte S'.mem y = R.byte S.mem y := fun y hy ↦
+        sd_mem hL hsd fun e he hn ↦ hdr (hb e he y hn x hx hy).1
+      have hd0 : C.rd (R.byte S.mem) x := (hcls.rdc x _ _ hx hg).1 hd'
+      rw [sd_mem hL hsd (hnx hd0)]
+      exact ⟨((hh.rq x hx).2.1 hd0).1, hkeep hd0⟩
+  · rcases hbuf j e he with h | ⟨rfl, he'⟩
+    · exact (hh.rq x hx).2.2 j hj (by rwa [← htbS j hj]) e h hn
+    · exact hne (by rw [htbS j hj, hti]; exact (ha e he' x hn hx).1)
+  · rcases hbuf j e he with h | ⟨rfl, he'⟩
+    · exact (hh.rg x y hx hy).2 j hj e h hn
+    · rw [(hdir (hb e he' y hn x hx hy).1).2.2] at he; simp at he
 
 /-- **A thread's view of a shared word is memory's**: no buffer names a word's byte. -/
 theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk R C P) {i k : Nat} (hi : i < P.T) (hk : k < P.ns) :
@@ -451,7 +538,7 @@ theorem HeldOk.sd_shr (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {Hb'
 
 /-- **A flush keeps the held bytes**, every thread's view of those it holds, and the shared words (the entry that
 lands names no free byte). -/
-theorem held_flush (hL : Laws A R) (hso : ShOk R C P)
+theorem held_flush (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P)
     (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) {S' : Sys L M B G} {i : Nat}
     (hi : i < P.T) (hf : Flush A i S S') :
     HeldOk A R C P Hb Lo S' ∧ (∀ k < P.T, Agree R (Hb k) (S'.view A k) (S.view A k)) ∧ ShR R P S.mem S'.mem := by
@@ -463,6 +550,20 @@ theorem held_flush (hL : Laws A R) (hso : ShOk R C P)
     · rw [hm, hL.apply, lastV_nn fun hn ↦ hx.2.2 i hi e (by rw [hb]; simp) hn]
   obtain ⟨hsw, hinc, hdone, hshr, hv⟩ := hh.sh_quiet hso (S' := S') (Hb' := Hb) fun x hx _ _ _ ↦
     ⟨hfm x hx, hx.mv (by rw [hlib]; exact id) (fun _ _ h ↦ h) fun j e he _ ↦ hsub j e he⟩
+  -- the guarded read-only bytes: the guards stay (no buffer names them), a complete one's byte is named by none
+  have hmem : ∀ x, (∀ e ∈ (S.buf i).flatten, ¬ R.Names e x) → R.byte S'.mem x = R.byte S.mem x := fun x hx ↦ by
+    obtain ⟨-, hc | ⟨Pe, e, Qe, hb, -, hm, -⟩⟩ := flush_flat hL hf (hh.td i hi)
+    · rw [hc.2.1]
+    · rw [hm, hL.apply, lastV_nn fun hn ↦ hx e (by rw [hb]; simp) hn]
+  have htb' : ∀ j < P.T, tbOf S' j = tbOf S j := fun j _ ↦ by simp [tbOf, hthr]
+  have hrq : ∀ x, C.rq x → ¬ Lo S'.lib x ∧
+      (C.rd (R.byte S'.mem) x → R.byte S'.mem x = C.rv x ∧ ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, ¬ R.Names e x) ∧
+      ∀ j < P.T, tbOf S' j ≠ C.rqo x → ∀ e ∈ (S'.buf j).flatten, ¬ R.Names e x := fun x hx ↦ by
+    refine ⟨by rw [hlib]; exact (hh.rq x hx).1, fun hd ↦ ?_,
+      fun j hj hne e he ↦ (hh.rq x hx).2.2 j hj (by rwa [← htb' j hj]) e (hsub j e he)⟩
+    have hrd := hcls.rdc x _ _ hx fun y hy ↦ hmem y fun e he ↦ (hh.rg x y hx hy).2 i hi e he
+    obtain ⟨hv, hb⟩ := (hh.rq x hx).2.1 (hrd.1 hd)
+    exact ⟨(hmem x fun e he ↦ hb i hi e he).trans hv, fun j hj e he ↦ hb j hj e (hsub j e he)⟩
   have hgs : ∀ j, ∀ g' ∈ S'.buf j, ∃ g ∈ S.buf j, g'.Sublist g := fun j g' hg' ↦ by
     by_cases hji : j = i
     · subst hji; exact (flush_flat hL hf (hh.td j hi)).1 g' hg'
@@ -471,7 +572,9 @@ theorem held_flush (hL : Laws A R) (hso : ShOk R C P)
     fun j hj e he x hn k hk hkj ↦ hh.buf j hj e (hsub j e he) x hn k hk hkj, fun j hj g' hg' ↦ ?_,
     hh.run.same hthr (fun j hne ↦ ?_) hv hwd, hsw, hinc, hdone, fun x hx ↦
       ⟨(hh.ro x hx).1.mv (by rw [hlib]; exact id) (fun _ _ h ↦ h) fun j e he _ ↦ hsub j e he,
-        (hfm x (hh.ro x hx).1).trans (hh.ro x hx).2⟩⟩, fun k hk x hx ↦ ?_, hshr⟩
+        (hfm x (hh.ro x hx).1).trans (hh.ro x hx).2⟩, hrq, fun x y hx hy ↦
+      ⟨by rw [hlib]; exact (hh.rg x y hx hy).1, fun j hj e he ↦ (hh.rg x y hx hy).2 j hj e (hsub j e he)⟩⟩,
+    fun k hk x hx ↦ ?_, hshr⟩
   · obtain ⟨g, hg, hs⟩ := hgs j g' hg'
     rw [hlib]; exact (hh.td j hj g hg).sublist hs
   · by_cases hji : j = i
@@ -549,9 +652,10 @@ no byte of the library (`HeldCls.held`), so its groups keep `HeldOk.td`; it name
 and free workers' bytes, so it keeps the shared words. -/
 theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) (hcls : Classified A R C P)
     {S' : Sys L M B G} {i : Nat}
-    (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s)
-    (hro : RoAg R C (C.roOf p) m)
-    (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S') :
+    (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {l : L} {es : List B} (hp : C.ph s = some p)
+    (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C (C.roOf p) (S.view A i))
+    (hmv : Moves A tb S.lib (s, S.view A i) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S')
+    (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) (hti : tbOf S i = tb) (hdtb : ∀ j < P.T, j ≠ i → tbOf S j ≠ tb) :
     HeldOk A R C P Hb Lo S' ∧ (∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x) ∧ ShR R P S.mem S'.mem ∧
       ShR R P (A.view (S.view A i) es) (S'.view A i) := by
   have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv
@@ -569,8 +673,15 @@ theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo)
   obtain ⟨hsw, hinc, hdone, hshr, -⟩ := hh.sh_quiet hso (S' := S') (Hb' := Hb) fun x hf h1 h2 h3 ↦
     ⟨sd_mem hL hsd (hnn x hf h1 h2 h3), hf.mv (hlo x) (fun _ _ h ↦ h) (sd_bufx hsd (hnn x hf h1 h2 h3))⟩
   have hh' : HeldOk A R C P Hb Lo S' := by
+    have hrq : RqOk R C P Lo S' := by
+      by_cases hps : p = .start
+      · subst hps
+        exact hh.rq_start hL hcls hi hsd (hcls.rqSt _ _ _ _ _ _ _ hp hsm hro hmv) hlo htbS hti hdtb
+      · have hnq := hcls.rqOff _ _ _ _ _ _ _ _ hp hps hsm hro hmv
+        exact hh.rq_keep hcls (fun x hx ↦ sd_mem hL hsd fun e he hn ↦ hnq e he x hn hx)
+          (fun x hx j _ ↦ sd_bufx hsd (fun e he hn ↦ hnq e he x hn hx) j) (fun x _ ↦ hlo x) htbS
     refine ⟨hh.apart, hh.off, fun j hj x hb hx ↦ hh.lib j hj x hb (hlo x hx), fun j hj e he x hn k hk hkj ↦ ?_,
-      fun j hj g' hg' ↦ ?_, hrun, hsw, hinc, hdone, fun x hx ↦ ?_⟩
+      fun j hj g' hg' ↦ ?_, hrun, hsw, hinc, hdone, fun x hx ↦ ?_, hrq.1, hrq.2⟩
     rotate_left 2
     · obtain ⟨o1, o2, o3, -⟩ := hcls.ro.2 x hx
       have hn := hnn x (hh.ro x hx).1 o1 o2 o3
@@ -608,7 +719,7 @@ theorem held_claim (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P
     {s : L} {es : List B} {H' : BitVec 64 → Prop} (hsd : SD A S S' i s S'.lib es)
     (hhs : HStep A R C P Lo tb s (S.view A i) S.lib S'.lib es (Hb i) H')
     (hgv : ¬ A.direct s → A.wake s = none → ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives S.lib S'.lib e)
-    (hrun : RunOk A R C P (upd Hb i H') S') :
+    (hrun : RunOk A R C P (upd Hb i H') S') (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) :
     HeldOk A R C P (upd Hb i H') Lo S' ∧ (∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ Hb j x) ∧
       ShR R P S.mem S'.mem ∧ ShR R P (A.view (S.view A i) es) (S'.view A i) := by
   have hnm := hh.claim_names hL hso hi hhs
@@ -694,6 +805,25 @@ theorem held_claim (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P
   have hu : ∀ j, j ≠ i → upd Hb i H' j = Hb j := fun j hj ↦ upd_ne Hb H' hj
   obtain ⟨hbe, hbg⟩ := sd_buf hsd
   have hshr : ShR R P S.mem S'.mem := fun k hk ↦ ⟨hrl k hk, fun hd x hx ↦ ((hpub k hk hd x hx).2.1).symm⟩
+  -- the guarded read-only bytes and their guards: a free worker's bytes, off everything a claim names
+  have hrqlo : ∀ x, RqB C x → ¬ Lo S.lib x := fun x hx ↦ by
+    rcases hx with hx | ⟨y, hy, hg⟩
+    · exact (hh.rq x hx).1
+    · exact (hh.rg y x hy hg).1
+  have hnq : ∀ e ∈ es, ∀ x, R.Names e x → ¬ RqB C x := fun e he x hn hx ↦ by
+    obtain ⟨o1, o2, ⟨tb0, ho⟩, o4⟩ := hcls.rqS x hx
+    rcases h1 e he x hn with h | h | h | h | h | h | ⟨-, h⟩
+    · exact o1 h
+    · exact o2 _ h
+    · exact (hh.off i hi x h).2.2.1 tb0 ho
+    · exact (h3 x h).2.2.2.1 tb0 ho
+    · exact hrqlo x hx h
+    · exact (h4 x h).elim (hrqlo x hx) fun h ↦ (hh.off i hi x h).2.2.1 tb0 ho
+    · exact o4 h
+  have hrq : RqOk R C P Lo S' := hh.rq_keep hcls (fun x hx ↦ sd_mem hL hsd fun e he hn ↦ hnq e he x hn hx)
+    (fun x hx j _ ↦ sd_bufx hsd (fun e he hn ↦ hnq e he x hn hx) j)
+    (fun x hx hl ↦ (h4 x hl).elim id fun h ↦ absurd h fun h' ↦
+      let ⟨_, _, ⟨tb0, ho⟩, _⟩ := hcls.rqS x hx; (hh.off i hi x h').2.2.1 tb0 ho) htbS
   suffices hh' : HeldOk A R C P (upd Hb i H') Lo S' from
     ⟨hh', hnm, hshr, hh.sd_shr hL hso hh' hshr hi hsd fun hdr x hx ↦ by
       rcases hx with hs | ⟨k, hk, hd, hx⟩
@@ -701,7 +831,7 @@ theorem held_claim (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P
       · exact (hpub k hk hd x hx).1⟩
   refine ⟨fun a b ha hb hab x hx hy ↦ ?_, fun j hj x hx ↦ ?_, fun j hj x hx hl ↦ ?_,
     fun j hj e he x hn k hk hkj hx ↦ ?_, fun j hj g' hg' ↦ ?_, hrun, fun x hx ↦ (hsw x hx).1,
-    fun k hk hinc x hg ↦ ?_, fun k hk hd x hx ↦ ?_, fun x hx ↦ ?_⟩
+    fun k hk hinc x hg ↦ ?_, fun k hk hd x hx ↦ ?_, fun x hx ↦ ?_, hrq.1, hrq.2⟩
   rotate_left 7
   · obtain ⟨o1, o2, -, o4⟩ := hcls.ro.2 x hx
     have h := hq x (hh.ro x hx).1 o1 o2 o4 fun k hk hg _ ↦ absurd hx (hso.gro k hk x hg).1

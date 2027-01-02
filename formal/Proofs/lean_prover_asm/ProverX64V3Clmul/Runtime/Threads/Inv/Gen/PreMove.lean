@@ -304,7 +304,7 @@ theorem sd_nil {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} (h : SD A S S' i s
 theorem pre_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} (hpre : Pre A R C P V S ps ls) {i : Nat} (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     {tb : BitVec 64} {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
-    (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) (ls i)) (hro : RoAg R C C.ro (S.view A i)) :
+    (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) (ls i)) (hro : RoAg R C C.roA (S.view A i)) :
     ∃ p', C.ph l = some p' ∧ (Pre A R C P V S' (upd ps i p') (upd ls i l) ∨
       Pub A R C P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) (fun _ ↦ 0)) := by
   have hev := hcls.ev tb g0 (ls i) (S.view A i) g l es (ps i) hph hsm (hcls.roAg hro) hmv

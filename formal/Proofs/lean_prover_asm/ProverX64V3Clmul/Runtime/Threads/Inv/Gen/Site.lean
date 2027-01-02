@@ -222,7 +222,10 @@ the bytes of memory as the state `s` last saw them (on x86 the state's own `dmem
 it wrote): on its thread's private bytes they are the thread's view (`Priv.sm`), so a step may read its own stack
 (a frame word, a saved register) from its state; `rv`, the read-only bytes' values, which every view has
 (`HeldOk.ro`), and `roF`, the read-only bytes a free worker reads, which every worker's view keeps after `out` too
-(`PrivW.ro`; on x86 the job's words are read-only only up to `out`: thread 0 writes them at the next dispatch). -/
+(`PrivW.ro`; on x86 the job's words are read-only only up to `out`: thread 0 writes them at the next dispatch);
+`rq`, the GUARDED read-only bytes, their value `rv` once their guard word (bytes `rgb x`) reads complete (`rd`),
+written before that only by their owner's start (thread pointer `rqo x`; on x86 a worker's slot's handle, guarded
+by the slot's `Once` word, which thread 0's wake loops test before they read the handle). -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
@@ -235,9 +238,19 @@ structure Cls (L : Type) where
   sm : L → BitVec 64 → Option UInt8
   rv : BitVec 64 → Option UInt8
   roF : BitVec 64 → Prop
+  rq : BitVec 64 → Prop
+  rgb : BitVec 64 → BitVec 64 → Prop
+  rd : (BitVec 64 → Option UInt8) → BitVec 64 → Prop
+  rqo : BitVec 64 → BitVec 64
+
+/-- The read-only bytes of the memory whose bytes are `f`: the read-only ones and the guarded ones whose guard reads
+complete. -/
+def Cls.roA {L : Type} (C : Cls L) (f : BitVec 64 → Option UInt8) (x : BitVec 64) : Prop :=
+  C.ro x ∨ C.rq x ∧ C.rd f x
 
 /-- The read-only bytes a move at the phase `p` may read: at a free phase `roF`, else all of them. -/
-def Cls.roOf {L : Type} (C : Cls L) (p : Ph) : BitVec 64 → Prop := if p.free then C.roF else C.ro
+def Cls.roOf {L : Type} (C : Cls L) (p : Ph) : (BitVec 64 → Option UInt8) → BitVec 64 → Prop :=
+  if p.free then fun _ x ↦ C.roF x else C.roA
 
 variable {L M B G : Type}
 
@@ -249,7 +262,21 @@ the moves the classification speaks of are from such a memory only. -/
 def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop := ∀ x, C.pv tb x → R.byte m x = C.sm s x
 
 /-- **The memory `m` has the read-only values on the bytes `F`** (`Cls.rv`). -/
-def RoAg (F : BitVec 64 → Prop) (m : M) : Prop := ∀ x, F x → R.byte m x = C.rv x
+def RoAg (F : (BitVec 64 → Option UInt8) → BitVec 64 → Prop) (m : M) : Prop :=
+  ∀ x, F (R.byte m) x → R.byte m x = C.rv x
+
+/-- **A guarded read-only byte or a byte of its guard**. -/
+def RqB (x : BitVec 64) : Prop := C.rq x ∨ ∃ y, C.rq y ∧ C.rgb y x
+
+/-- **A move of the start of the thread `tb` on the guarded read-only bytes** (from the view `m`): it names one only as
+its owner and before its guard reads complete; it names a guard's byte only as a locked step on memory, as the owner;
+a guard read complete stays so; the move that completes one is locked, the owner's, and leaves the byte its value. -/
+def RqSt (tb : BitVec 64) (s : L) (m : M) (es : List B) : Prop :=
+  (∀ e ∈ es, ∀ x, R.Names e x → C.rq x → tb = C.rqo x ∧ ¬ C.rd (R.byte m) x) ∧
+  (∀ e ∈ es, ∀ y, R.Names e y → ∀ x, C.rq x → C.rgb x y → A.direct s ∧ tb = C.rqo x) ∧
+  (∀ x, C.rq x → C.rd (R.byte m) x → C.rd (R.byte (A.view m es)) x) ∧
+  ∀ x, C.rq x → ¬ C.rd (R.byte m) x → C.rd (R.byte (A.view m es)) x →
+    A.direct s ∧ tb = C.rqo x ∧ R.byte (A.view m es) x = C.rv x
 
 /-- The step's entries leave the tracked bytes: none names one, or it is a step on memory that keeps them. -/
 def Q (s : L) (m : M) (es : List B) : Prop :=
@@ -335,18 +362,26 @@ structure Classified : Prop where
   ro : (∀ x, C.roF x → C.ro x) ∧
     ∀ x, C.ro x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
   nowRo : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.ro x
+  rqS : ∀ x, RqB C x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∃ tb, C.own tb x) ∧ ¬ P.Sw x
+  rdc : ∀ x (f f' : BitVec 64 → Option UInt8), C.rq x → (∀ y, C.rgb x y → f y = f' y) → (C.rd f x ↔ C.rd f' x)
+  rqOff : ∀ tb g s m g' l es p, C.ph s = some p → p ≠ .start → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → ∀ e ∈ es, ∀ x, R.Names e x → ¬ RqB C x
+  rqSt : ∀ tb g s m g' l es, C.ph s = some .start → SmAg R C tb m s → RoAg R C (C.roOf .start) m →
+    Moves A tb g (s, m) g' (l, es) → RqSt A R C tb s m es
 
 variable {A R C P} in
 /-- The read-only bytes of a phase are read-only bytes. -/
-theorem Classified.roOf_ro (h : Classified A R C P) (p : Ph) {x : BitVec 64} (hx : C.roOf p x) : C.ro x := by
+theorem Classified.roOf_ro (h : Classified A R C P) (p : Ph) {f : BitVec 64 → Option UInt8} {x : BitVec 64}
+    (hx : C.roOf p f x) : C.roA f x := by
   unfold Cls.roOf at hx
   split at hx
-  · exact h.ro.1 x hx
+  · exact .inl (h.ro.1 x hx)
   · exact hx
 
 variable {A R C P} in
 /-- A memory with every read-only value has those of any phase. -/
-theorem Classified.roAg (h : Classified A R C P) {p : Ph} {m : M} (hr : RoAg R C C.ro m) : RoAg R C (C.roOf p) m :=
+theorem Classified.roAg (h : Classified A R C P) {p : Ph} {m : M} (hr : RoAg R C C.roA m) :
+    RoAg R C (C.roOf p) m :=
   fun x hx ↦ hr x (h.roOf_ro p hx)
 
 /-- **A claim's step, as the invariant needs it** (claim `c`, the claimer's thread pointer `tb`, from `s`, the

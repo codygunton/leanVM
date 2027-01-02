@@ -115,7 +115,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
       ∀ e ∈ es, ∀ x, R.Names e x → ∀ k < P.T, k ≠ i → ¬ Hb k x := by
     intro m g l es hmv hm
     have hsm : SmAg R C t.tb m t.st := hm ▸ hpr.sm i hi t ht
-    have hro : RoAg R C C.ro m := hm ▸ hh.ro_view hL hi
+    have hro : RoAg R C C.roA m := hm ▸ hh.ro_view hL hcls hi
     rcases thr_cases hthr hph hms hbody hi ht with ⟨ci, hpi, hP, hprog⟩ | ⟨-, hp, -⟩
     · by_cases htk : C.ph t.st = some .take
       · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv,
@@ -177,7 +177,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
 
 /-- **A flush leaves every thread's view of its private bytes, and a claimer's of its claim's bytes**, at a state
 of the invariant with its witnesses. -/
-theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P)
+theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P) (hcls : Classified A R C P)
     (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
     {ps : Nat → Ph}
     {jc : Nat → Nat} (hbT : ∀ j, P.T ≤ j → S.buf j = [])
@@ -192,7 +192,7 @@ theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P)
     | head hne => exact hne hb
     | pass k _ hk => rw [hb] at hk; cases hk
   obtain ⟨-, hpv⟩ := priv_flush hL hpr hi hf
-  refine ⟨(hpv j hj).1, (hpv j hj).2, fun c hpj x hx ↦ ?_, (held_flush hh hL hso hwd hi hf).2.1 j hj⟩
+  refine ⟨(hpv j hj).1, (hpv j hj).2, fun c hpj x hx ↦ ?_, (held_flush hh hL hso hcls hwd hi hf).2.1 j hj⟩
   obtain ⟨hP, hc⟩ := inv_claim hbody hj hpj
   obtain ⟨N, hN, -, hv, -⟩ := flush_data hL hf (hP.td i hi)
   refine hv j x (Site.trk_xc hc hx) ?_

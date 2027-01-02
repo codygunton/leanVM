@@ -161,7 +161,7 @@ theorem ctr_take (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat →
 theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T) {s : L}
     (hph : C.ph s = some (ps i)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
-    (hsd : SD A S S' i s g es) (hmv : Moves A tb g0 (s, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C C.ro (S.view A i))
+    (hsd : SD A S S' i s g es) (hmv : Moves A tb g0 (s, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C C.roA (S.view A i))
     (hno : ps i ≠ .out) :
     W R S P.ctr ≤ W R S' P.ctr := by
   have hev := hcls.ev tb g0 s (S.view A i) g l es (ps i) hph hsm (hcls.roAg hro) hmv
@@ -226,7 +226,7 @@ theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : G 
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hlc : Lc S.lib) {i : Nat} (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) (hno : C.ph t.st ≠ some .out)
     {g : G} {l : L} {es : List B} (hsd : SD A S S' i t.st g es) (hmv : Moves A t.tb S.lib (t.st, S.view A i) g (l, es))
-    (hsm : SmAg R C t.tb (S.view A i) t.st) (hro : RoAg R C C.ro (S.view A i)) :
+    (hsm : SmAg R C t.tb (S.view A i) t.st) (hro : RoAg R C C.roA (S.view A i)) :
     W R S P.ctr ≤ W R S' P.ctr := by
   have hti : t.st = ms i := by have := hthr i; rw [ht] at this; simpa [hi] using this
   by_cases hcl : ∃ c, ps i = .claim c
@@ -252,7 +252,7 @@ theorem ctr_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : 
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
-    (hpr : Priv A R C P S) (hrv : ∀ i < P.T, RoAg R C C.ro (S.view A i)) (hlc : Lc S.lib) {i : Nat}
+    (hpr : Priv A R C P S) (hrv : ∀ i < P.T, RoAg R C C.roA (S.view A i)) (hlc : Lc S.lib) {i : Nat}
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     W R S P.ctr ≤ W R S' P.ctr := by
   rcases h with hf | ⟨hs, hno⟩

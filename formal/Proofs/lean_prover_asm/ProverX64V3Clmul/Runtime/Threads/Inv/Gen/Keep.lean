@@ -326,7 +326,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     InvK A R C P V Prog Hb fl Lo Post S.mem X S' i ls ps := by
   have hphi : C.ph (ls i) = some (ps i) := by rw [(hph i hi).1, Ph.pre_of hnc]
   have hsm : SmAg R C t.tb (S.view A i) (ls i) := by rw [← hts]; exact hpr.sm i hi t ht
-  have hro : RoAg R C C.ro (S.view A i) := hh.ro_view hL hi
+  have hro : RoAg R C C.roA (S.view A i) := hh.ro_view hL hcls hi
   -- the threads' modes: the mover owes no wake and names no shared word, so a sleeper and a winner keep theirs
   have hwv := hh.phase_wv hL hC.sh hHC hphi hsm (hcls.roAg hro) hmv hsd
   have hrn : RunOk A R C P Hb S' := by
@@ -345,6 +345,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   have htS : tbOf S i = t.tb := tbOf_some ht
   obtain ⟨hh', hnm, hshm, hshi⟩ := held_phase hh hL hC.sh hHC hcls hi hphi hsm (hcls.roAg hro) hmv hsd hrn
+    (fun j hj ↦ let ⟨_, h⟩ := hex j hj; tbOf_eq htb h) htS fun j hj hji ↦ htS ▸ hpr.dtb j i hj hi hji
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (s := ls i) (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv e he x hn tb' (htS ▸ hne))
     (htS ▸ hcls.td _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv)
@@ -487,6 +488,7 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
         · obtain ⟨⟨t'', h1, h2, -⟩, -⟩ := step_other hs hji htj
           exact ⟨j, hj, t'', h1, h2 ▸ hn, fun x hx ↦ by rw [upd_ne Hb H' hji]; exact hg x hx⟩
   obtain ⟨hh', hnm, hshm, hshi⟩ := held_claim hh hL hC.sh hcls hi hsd hhs hgv' hrn
+    fun j hj ↦ let ⟨_, h⟩ := thr_some (s := ms j) (by rw [hthr j]; simp [hj]); tbOf_eq htb h
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
@@ -542,7 +544,7 @@ theorem inv_settle (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls
     · rw [upd_ne ps _ hji] at hf; exact hown j t' h1 hj ht' hf
 
 /-- **Every flush keeps the pool's invariant, with its witnesses.** -/
-theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok)
+theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
     {S S' : Sys L M B G} {i : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hf : Flush A i S S') :
     InvW A R C P V Prog Post Hb fl Lo S' ls ms ps jc ∧ ShR R P S.mem S'.mem := by
@@ -554,7 +556,7 @@ theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok
     | head hne => exact hne hb
     | pass k _ hk => rw [hb] at hk; cases hk
   obtain ⟨hpr', hpvf⟩ := priv_flush hL hpr hi hf
-  obtain ⟨hh', hvh, hshm⟩ := held_flush hh hL hC.sh hC.word hi hf
+  obtain ⟨hh', hvh, hshm⟩ := held_flush hh hL hC.sh hcls hC.word hi hf
   refine ⟨?_, hshm⟩
   refine ⟨fun j ↦ by rw [hthr']; exact hthr j, fun j hj ↦ by rw [hbj j (by omega)]; exact hbT j hj,
     hph, hms, ?_, fun j t h1 hj ht hfr e he ↦ hown j t h1 hj (by rw [← hthr']; exact ht) hfr e (flush_sub hf j e he),
@@ -574,7 +576,7 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     InvK A R C P V Prog Hb fl Lo Post S.mem (NulMove C S S' i) S' i ls ps := by
   rcases h with hf | ⟨hs, hno⟩
-  · obtain ⟨hI', hsh⟩ := inv_flush_w hL hC hok hI hf
+  · obtain ⟨hI', hsh⟩ := inv_flush_w hL hC hok hcls hI hf
     exact ⟨Hb, fl, ls, ms, ps, jc, hI', .inl, fun _ _ ↦ ⟨rfl, rfl, rfl⟩, hsh⟩
   obtain ⟨hthr, hbT, hph, hms, hbody, hown, hpr, hh⟩ := hI
   · obtain ⟨t, ht⟩ := step_thr hs
@@ -635,6 +637,8 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
           obtain ⟨j, hj, tj, htj, hn, hg⟩ := hh.run.rn k hk hi' hd
           obtain ⟨t'', h1, h2⟩ := thr_st (hth j) htj
           exact ⟨j, hj, t'', h1, h2 ▸ hn, hg⟩
+      have hrq : RqOk R C P Lo S' := hh.rq_keep hcls (fun x _ ↦ by rw [hm]) (fun x _ j _ e he _ ↦ by rwa [hb] at he)
+        (fun x _ hl ↦ by rwa [hlb] at hl) fun j _ ↦ htj j
       have hh' : HeldOk A R C P Hb Lo S' :=
         ⟨hh.apart, hh.off, fun j hj x hx ↦ by rw [hlb]; exact hh.lib j hj x hx,
           fun j hj e he ↦ by rw [hb] at he; exact hh.buf j hj e he,
@@ -643,7 +647,7 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
           fun k hk h x hx ↦ by
             rw [wv, hm] at h; rw [hm] at hx
             obtain ⟨h1, h2⟩ := hh.done k hk h x hx; exact ⟨hfr x h1, h2⟩,
-          fun x hx ↦ ⟨hfr x (hh.ro x hx).1, by rw [hm]; exact (hh.ro x hx).2⟩⟩
+          fun x hx ↦ ⟨hfr x (hh.ro x hx).1, by rw [hm]; exact (hh.ro x hx).2⟩, hrq.1, hrq.2⟩
       refine hback ⟨Hb, fl, ls₁, ms, ps₁, jc, ⟨fun j ↦ by rw [hth]; exact hthr j, fun j hj ↦ by rw [hb]; exact hbT j hj,
         hph, hms, body_same hm hb htj hth hbody, ⟨fun j t' h1 hj ht' hfr e he ↦ ?_,
           priv_same hm hb htj hth hpr, hh'⟩⟩,
@@ -734,7 +738,7 @@ theorem others_free_apart (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo
     have hi : i < P.T := Classical.byContradiction fun h ↦ by simp [h] at hti
     simp only [Option.map_some, hi, ↓reduceIte, Option.some.injEq] at hti
     have hsm := hpr.sm i hi t ht
-    have hro := hh.ro_view hL hi
+    have hro := hh.ro_view hL hcls hi
     -- the move `Moves A t.tb S.lib (t.st, d) S'.lib (l, es)` of thread `i` from the view `d` it reads
     have hmv : ∀ d l es, Moves A t.tb S.lib (t.st, d) S'.lib (l, es) → d = S.view A i → Lo S.lib x := by
       intro d l es hmv hd

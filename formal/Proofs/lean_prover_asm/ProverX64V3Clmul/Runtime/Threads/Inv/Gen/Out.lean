@@ -192,7 +192,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hinc : ∀ k < P.ns, (P.sh k).inc (wv R P S k) → ∀ x, (P.sh k).g x → Free R P (fun _ _ ↦ False) Lo S x)
     (hdone : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →
       Free R P (fun _ _ ↦ False) Lo S x ∧ ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x)
-    (hro : ∀ x, C.ro x → Free R P (fun _ _ ↦ False) Lo S x ∧ R.byte S.mem x = C.rv x) :
+    (hro : ∀ x, C.ro x → Free R P (fun _ _ ↦ False) Lo S x ∧ R.byte S.mem x = C.rv x) (hrq : RqOk R C P Lo S) :
     Inv A R C P (S.view A 0) Prog Post Lo S :=
   have hnc : ∀ i < P.T, ∀ c, ps i ≠ .claim c := fun i hi c h ↦ by
     by_cases h0' : i = 0
@@ -214,7 +214,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     b1 := fun h ↦ by rw [h0] at h; cases h
     td := htd }, fun _ ↦ rfl⟩, hlg.ownBuf, hpr,
     ⟨fun _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ h ↦ h.elim, fun _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ _ _ _ h ↦ h,
-      fun i hi g hg ↦ td_mono (hlt i hi g hg) fun _ _ _ _ hx ↦ hx.resolve_left id, hrun, hsw, hinc, hdone, hro⟩⟩
+      fun i hi g hg ↦ td_mono (hlt i hi g hg) fun _ _ _ _ hx ↦ hx.resolve_left id, hrun, hsw, hinc, hdone, hro, hrq.1, hrq.2⟩⟩
 
 end ProverAsm.Threads.Inv.Gen
 

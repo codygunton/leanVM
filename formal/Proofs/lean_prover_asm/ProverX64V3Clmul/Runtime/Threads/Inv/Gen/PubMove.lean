@@ -43,7 +43,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     (hwk : C.wk (ls i) = decide (i ≠ 0)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
     (hsd : SD A S S' i (ls i) g es) (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es))
-    (hsm : SmAg R C tb (S.view A i) (ls i)) (hro : RoAg R C C.ro (S.view A i)) (hlc : Lc g0)
+    (hsm : SmAg R C tb (S.view A i) (ls i)) (hro : RoAg R C C.roA (S.view A i)) (hlc : Lc g0)
     (hno : ps i ≠ .out) (hli : (S'.thr i).map Thr.st = some l)
     (hpv : PvK A R C P Hb S S' i) (hown : tbOf S i = tb ∧ tbOf S' i = tb ∧ Agree R (C.pv tb) (S'.view A i) (A.view (S.view A i) es))
     (hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es))

@@ -286,7 +286,11 @@ x86 side:
    buffer (own ∪ box24 ∪ tp8). Finding (d2): `x64Own`'s array disjunct covers EVERY worker's record: cut it to the
    worker's own slot (and keep `p + poolWorkers` out of its statics disjunct if `L.statics` can hold it).
    Owed to the start slot (PoolInv13, `LOADS.md`): a started worker has `id::ID ≠ 0` and `CURRENT > 2` in its TLS,
-   so the loop's `ThreadId::new`/`Thread::new` path (W 116-131) is on no phase.
+   so the loop's `ThreadId::new`/`Thread::new` path (W 116-131) is on no phase; `CURRENT - 16 = L.record i` (the
+   parker word the worker parks on is the one thread 0 wakes through the handle); and `Classified.rqSt` (`RqSt`):
+   the start names slot `i`'s handle only before its `Once` completes, the `Once` word only by locked steps, and the
+   completing step is locked and leaves the handle `rv` (= `L.record i`). `once_mem`/`OnceWoken`'s consumer may read
+   the handle through `RoAg roA` (`HeldOk.ro_view`) if it asks the same.
 4h. **Load classes (PoolInv13).** `LOADS.md`, written by `scripts/load-classes.py` (exits 1 on a load in no class):
    every load of the workers' loop, `drain`, one dispatch (`execute_once`) and the three wake loops, by view class.
    FOUND FALSE first: `Classified.ev`/`own` at the park path's xchg (W 72→75, 98→102: the array pointer `p+576`
@@ -304,6 +308,23 @@ x86 side:
    `inv_start` asks `HeldOk.ro` at S0. Owed: the x86 `C.ro`/`roF`/`rv` (definitional, with the concrete Cls);
    `nowRo` (the library owns no read-only byte); the claims' rely over `ro` (a claim reads the GOT: `Claims.frame`
    is over `Xc ∪ pv ∪ H`).
+   **The guarded read-only bytes (landed, +176 net; the plan owner's (b), in place of a start-owned `ShW`):** `Cls.rq`
+   (on x86 slot `i`'s handle), `rgb x` its guard's bytes (the slot's `Once` word), `rd f x` "the guard reads complete"
+   (`0`), `rqo x` the owner's thread pointer; `Cls.roA f x := ro x ∨ rq x ∧ rd f x`, `roOf p` (`roF` at a free phase,
+   else `roA`), `RoAg F m := ∀ x, F (byte m) x → byte m x = rv x`. `HeldOk.rq`: not the library's; once the guard reads
+   complete in memory the byte holds `rv` there and no buffer names it; before, only its owner's buffer may name it
+   (the plan owner's other half); `HeldOk.rg`: no buffer names a guard byte, so `HeldOk.rd_view` (a thread's VIEW of a
+   guard is memory's: the plan owner's first condition) and `ro_view` give `RoAg roA` of every view. Kept by
+   `held_flush`, `held_phase` (`Classified.rqOff`: a move at a phase but `.start` names no `RqB` byte; `.start`:
+   `HeldOk.rq_start` from `Classified.rqSt` = `RqSt`), `held_claim` (`Classified.rqS`: `RqB` bytes are a free worker's,
+   off Trk, pv, Sw, so off everything `HStep` names), `rq_keep`; `Classified.rdc` (`rd` reads the guard's bytes
+   only); `RqOk` (both clauses); `inv_start` asks `RqOk` at S0. Owed on x86: `rqOff` at the loop's and thread 0's
+   PCs (no step of theirs names slot `+0..15`: LOADS.md), `rqSt` (the start slot, 4f), the concrete `rq`/`rgb`/`rd`.
+   **Owed (Lane B's stop cause, F2):** `DrainEnds`' stop end here is `Ends .. (EndStop lib)`: it names no cause. The
+   cause is the ghost flag (`InvW`'s `fl`, `Cls.nul`, pinned by `inv_move_w`'s `NulMove`: some claimer's move of
+   this dispatch was refused, a null allocator answer or `__cxa_thread_atexit_impl`'s fatal end); tying it to the
+   rebuild's `DrainEnds` stop clause ("short := some claim's allocator request in this dispatch got null") is owed
+   when that statement lands here (not in this branch's trusted `Design/X64.lean`).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -345,6 +366,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 11,535 lines (after the guarded read-only bytes).
 
 `Inv/`: 11,359 lines (after the read-only class).
 

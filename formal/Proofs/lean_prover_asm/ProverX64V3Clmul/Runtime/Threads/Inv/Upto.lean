@@ -70,8 +70,8 @@ theorem fr_move (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x6
         IW Hb' fl' Call.own S' ls' ms' ps' jc' ∧ ps' i = ps i ∧ ls' i = ls i ∧ Hb' i = Hb i := by
   obtain ⟨hthr, hbT, hph, hms, hbody, -, hpr, hh⟩ := id hI
   rcases h with hf | ⟨hs, hwi, hno⟩
-  · obtain ⟨htb, hpv, hX, hH⟩ := Gen.flush_keep hL hok hC.sh hC.word hbT hbody hpr hh hf hi
-    refine ⟨htb, fun x hx ↦ ?_, Hb, fl, ls, ms, ps, jc, (Gen.inv_flush_w hL hC hok hI hf).1, rfl, rfl, rfl⟩
+  · obtain ⟨htb, hpv, hX, hH⟩ := Gen.flush_keep hL hok hC.sh hcls hC.word hbT hbody hpr hh hf hi
+    refine ⟨htb, fun x hx ↦ ?_, Hb, fl, ls, ms, ps, jc, (Gen.inv_flush_w hL hC hok hcls hI hf).1, rfl, rfl, rfl⟩
     rcases hx with hx | hx | ⟨c, hp, hx⟩
     · exact hpv x hx
     · exact hH x hx
