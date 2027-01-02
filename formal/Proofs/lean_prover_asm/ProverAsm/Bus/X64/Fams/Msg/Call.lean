@@ -21,7 +21,7 @@ lies below the return slot (`Sm + 3840 ≤ S`).
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_low)
@@ -59,6 +59,7 @@ public theorem at2_widen [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Ou
 public section
 variable [Host] {rt : Runtime} {S Sm pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- A byte of the task's rows is of the output's kind. -/
 theorem out_kb (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) {a : BitVec 64}
@@ -93,7 +94,7 @@ from the output's and from the callee's stack) to `B` (`baseRs 712`): `len` byte
 stage to `dst` in the task's rows; at `B` the facts `Q'` from the copy and the memory the walk and the
 callee kept. -/
 theorem mcall (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 3840 ≤ S) {A B : Cut2}
+    (hcpy : MemcpyW C rt Sm) (hSm : Sm + 3840 ≤ S) {A B : Cut2}
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OC S (famsOut dst r eq values rows pairs identity identityPairs index) m0)
       (Hw pairs rows identity values r identityPairs eq dst index m0) A
@@ -126,7 +127,7 @@ theorem mcall (hpre : FamsPre rt S pairs rows identity values r identityPairs eq
         ¬((rspOf m0).toNat - 3840 - Sm ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 3840) →
         d2.dmem.get? a = st.data.dmem.get? a) →
       Q' (gOf σ (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually C.tr (fun st2 =>
       At2 k m0 48 (OC S (famsOut dst r eq values rows pairs identity identityPairs index) m0)
         (Hw pairs rows identity values r identityPairs eq dst index m0) B
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d)
@@ -183,6 +184,18 @@ theorem mcall (hpre : FamsPre rt S pairs rows identity values r identityPairs eq
     · omega
   have hstk : ∀ {a : BitVec 64}, (rspOf m0).toNat - 3840 - Sm ≤ a.toNat → a.toNat < (rspOf m0).toNat - 3840 →
       Out S m0 a := fun h1 h2 => (TaskPre.Out_iff hpre.1 (by omega)).mpr ⟨by omega, by omega⟩
+  have hcw : ∀ a, CopyMem Sm st1.data a → scratchRet m0 S a ∨ InRegions (outs pairs rows identity values r identityPairs eq dst index m0) a := by
+    intro a h
+    rcases h with h | h
+    · rw [hdi, hdx] at h
+      exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), (inRange_iff hnwO).mpr (hdO h)⟩
+    · refine .inl ?_
+      have e : (rspOf st1.data - BitVec.ofNat 64 Sm).toNat = (rspOf m0).toNat - 3840 - Sm := by
+        rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), ersp]
+      unfold scratchRet at h ⊢
+      rw [inRange_iff (by rw [e]; omega), e] at h
+      rw [inRange_iff (by rw [hS0]; omega), hS0]
+      omega
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ DataRule rt (CopyMem Sm st1.data) st1.data := by
     have hsk : ∀ n, n ≤ Sm → StackOk st1.data n := fun n hn => by
       have e : (rspOf st1.data - BitVec.ofNat 64 n).toNat = (rspOf m0).toNat - 3840 - n := by
@@ -195,18 +208,7 @@ theorem mcall (hpre : FamsPre rt S pairs rows identity values r identityPairs eq
     have h16 : (rspOf m0).toNat % 16 = 8 := hpre.1.2.2.1
     refine ⟨?_, hsk Sm le_rfl, hpre.2.2.2.2.2.2.2.2.2.2.2.sub (.of (by rw [ersp]; omega) ((hm.df).trans hB.df))
       (fun a ha => (hso1 a fun h => ha ((lim_wr hpre hS hAr hB hf hlim' h).imp_left (hsr a))).trans
-        (hB.mem a fun h => ha (h.imp_left (hsr a)))) fun a h => ?_⟩
-    swap
-    · rcases h with h | h
-      · rw [hdi, hdx] at h
-        exact .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), (inRange_iff hnwO).mpr (hdO h)⟩
-      · refine .inl ?_
-        have e : (rspOf st1.data - BitVec.ofNat 64 Sm).toNat = (rspOf m0).toNat - 3840 - Sm := by
-          rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), ersp]
-        unfold scratchRet at h ⊢
-        rw [inRange_iff (by rw [e]; omega), e] at h
-        rw [inRange_iff (by rw [hS0]; omega), hS0]
-        omega
+        (hB.mem a fun h => ha (h.imp_left (hsr a)))) hcw⟩
     unfold MemcpyPre
     dsimp only
     rw [hdi, hsi, hdx]
@@ -220,7 +222,7 @@ theorem mcall (hpre : FamsPre rt S pairs rows identity values r identityPairs eq
       rcases hdl with h | h
       · have := hapO; unfold Apart at this; rw [hS0] at this; omega
       · omega
-  refine Eventually.mono (At2.call hA hm hpc hcpy hPc hi (σ := σ) (res := []) (resM := []) (p := 17)
+  refine Eventually.monoR (At2.callR (tr := C.tr) hA hm hpc (SpecW.specR hcpy) ⟨hPc, fun q hq => WIn.sub (W := TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0) q (hcw q hq)⟩ hi (σ := σ) (res := []) (resM := []) (p := 17)
     (lim := limB ++ [(8, 0, 8)]) (clim := []) (cp := []) (H' := Hw pairs rows identity values r identityPairs eq dst index m0)
     (P' := fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧ Q' g d)
     (Rc := fun a => scratch st1.data Sm a ∨ InRange dst' len a) hok fun st2 hq => ?_) fun st2 h => h

@@ -178,7 +178,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
     have u8 := ProverAsm.Bus.X64.LayoutTables.usize_leaf (off := 8) hm hb1 (by decide) (wordIn_find w8)
     have u16 := ProverAsm.Bus.X64.LayoutTables.usize_leaf (off := 16) hm hb1 (by decide) (wordIn_find w16)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at u0
-    refine .done _ (.inl (.inl ⟨e1, e2, σ0, BitVec.ofNat 64 8, hpost, ?_, ?_, .inl ⟨by rw [hL], rfl⟩, e3⟩))
+    refine .done _ (.inl (.inl ⟨e1, e2, σ0, BitVec.ofNat 64 8, hpost, fun _ h => .inl h, ?_, ?_, .inl ⟨by rw [hL], rfl⟩, e3⟩))
     · rw [show (ProverAsm.Model.Bus.Balance.foldHalves r v.toArray).toList = [] from hout]
       exact ⟨⟨0, u0, u8, u16, le_refl _, by decide, by decide, by decide⟩,
         ⟨by unfold NoWrap; simp, fun i hi => by simp at hi⟩⟩

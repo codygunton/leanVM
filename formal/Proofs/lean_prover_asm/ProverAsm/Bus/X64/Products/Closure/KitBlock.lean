@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.Closure.KitAbs
 public import ProverAsm.Bus.X64.Products.Closure.KitAcc
 public import Elf.X64.Sym.Cfg.At2
+public import ProverAsm.Bus.X64.Products.Closure.KitWrites
 
 /-!
 # The closures' kit: a straight block of field arithmetic, walk by walk
@@ -22,6 +23,7 @@ namespace ProverAsm.Bus.X64.Products.Closure
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk)
+open ProverAsm.Runtime.X64
 
 @[expose] public section
 
@@ -82,11 +84,11 @@ def LoadsOkG [Host] {k : Nat} (C : BlkCtx k) (Q : (Nat → BitVec 64) → Machin
   ∀ g d, Q g d → ∀ r off q, R.load r off = some q → (C.c0.envAt k g d).load r off 8 = lwk q.2.1 (R.val q.1 q.2.2)
 
 /-- A step of the block, from `A` to `B` with the accumulators' sums `S` to `S'`. -/
-def BStepG [Host] {k : Nat} (C : BlkCtx k) (m0 : MachineData) (fsz : Nat) (Out : BitVec 64 → Prop)
+def BStepG [Host] (W : WConf) {k : Nat} (C : BlkCtx k) (m0 : MachineData) (fsz : Nat) (Out : BitVec 64 → Prop)
     (H : (Nat → BitVec 64) → BitVec 64 → Prop) (Q : (Nat → BitVec 64) → MachineData → Prop) (R : Arith α)
     (A B : Cut2) (F F' : List (Nat × Fact α)) (S S' : Nat → E) : Prop :=
   ∀ g st, At2 k m0 fsz Out H A (PBk Q C.Gh R F S) g st →
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < C.low, g' j = g j) ∧
+    Eventually W.tr (fun st' => ∃ g', (∀ j < C.low, g' j = g j) ∧
       At2 k m0 fsz Out H B (PBk Q C.Gh R F' S') g' st') st
 
 end
@@ -133,7 +135,7 @@ theorem accHas_sound {F' : List (Nat × Fact α)} (h : accHas F' = true) :
   exact h
 
 section
-variable [Host] {k : Nat} (C : BlkCtx k)
+variable [Host] {W : WConf} {k : Nat} (C : BlkCtx k)
 
 /-- A block cut's regions. -/
 theorem BlkCtx.regions {c : Cut2} (hc : c.rs = C.rs) (g : Nat → BitVec 64) (d : MachineData) :
@@ -172,12 +174,12 @@ theorem bstepG {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed cod
     (hacc : ∀ env : Env, FactsHold R F env.vars → AccInv F env.vars S →
       (∀ r off q, R.load r off = some q → env.load r off 8 = lwk q.2.1 (R.val q.1 q.2.2)) →
       AccInv F' (gOf (σAt lf.S B fresh) env) S')
-    {g : Nat → BitVec 64} {st : MachineState}
+    (hW : BlkW W C.c0.toCut m0 fsz Q) (hAo : A'.ro = C.c0.ro) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz Out H A' (PBk Q C.Gh R F S) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < C.low, g' j = g j) ∧
+    Eventually W.tr (fun st' => ∃ g', (∀ j < C.low, g' j = g j) ∧
       At2 k m0 fsz Out H B (PBk Q C.Gh R F' S') g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
-  refine At2.walk hp hA hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
+  refine At2.walkWr hp hA (wIn_congr (hAr.trans C.c0_rs.symm) hAo (hW.wr g st.data hA.fixed hq)) hw ⟨by show Stop.RetOk _ _ lf.stop; rw [hstop]; trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   rw [hstop] at hpc
   have hlow : ∀ j < C.low, gOf (σAt lf.S B fresh) (A'.envAt k g st.data) j = g j := fun j hj =>
@@ -219,10 +221,10 @@ theorem bstepKG {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed co
     (hw : run code jt [B.i] A'.i A'.S = some [lf]) (hstop : lf.stop = .at B.i)
     (hok : edgeOk2 (σAt lf.S B fresh) A' B C.rs.length lf.S C.dirty = true)
     (hf : factsOk Rc (σAt lf.S B fresh) F F' (fun _ _ _ => []) = true)
-    (hk : accKeep (σAt lf.S B fresh) F F' = true) :
-    BStepG C m0 fsz Out H Q R A' B F F' S S :=
+    (hk : accKeep (σAt lf.S B fresh) F F' = true) (hW : BlkW W C.c0.toCut m0 fsz Q) (hAo : A'.ro = C.c0.ro) :
+    BStepG W C m0 fsz Out H Q R A' B F F' S S :=
   fun _ _ hA => bstepG C hp hH hR hRc hAr hBr hAd hBd hBa hBb hQ hload hfresh hw hstop hok hf
-    (fun _ _ hI _ => accInv_keep hI hk) hA
+    (fun _ _ hI _ => accInv_keep hI hk) hW hAo hA
 
 /-- **A step of the block adding `formula`'s products to the accumulators.** -/
 theorem bstepNG {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {m0 : MachineData}
@@ -238,23 +240,23 @@ theorem bstepNG {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed co
     (hw : run code jt [B.i] A'.i A'.S = some [lf]) (hstop : lf.stop = .at B.i)
     (hok : edgeOk2 (σAt lf.S B fresh) A' B C.rs.length lf.S C.dirty = true)
     (hf : factsOk Rc (σAt lf.S B fresh) F F' (mulSumSpec Rc formula) = true)
-    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) :
-    BStepG C m0 fsz Out H Q R A' B F F' S (fun j => S j + mulSumVal R formula j) :=
+    (hn : accNew (σAt lf.S B fresh) F' = true) (hh : accHas F' = true) (hW : BlkW W C.c0.toCut m0 fsz Q) (hAo : A'.ro = C.c0.ro) :
+    BStepG W C m0 fsz Out H Q R A' B F F' S (fun j => S j + mulSumVal R formula j) :=
   fun _ _ hA => bstepG C hp hH hR hRc hAr hBr hAd hBd hBa hBb hQ hload hfresh hw hstop hok hf
     (fun _ hF hI hl => accInv_step hR (by rw [hRc, hS]; exact hf) hF hl hI (accNew_sound hn)
-      (accHas_sound hh)) hA
+      (accHas_sound hh)) hW hAo hA
 
 end
 
 variable [Host] {k : Nat} in
 /-- Two steps of the block. -/
-theorem BStepG.trans {C : BlkCtx k} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
+theorem BStepG.trans {W : WConf} {C : BlkCtx k} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {Q : (Nat → BitVec 64) → MachineData → Prop} {R : Arith α}
     {A' B D : Cut2} {F F' F'' : List (Nat × Fact α)} {S S' S'' : Nat → E}
-    (h1 : BStepG C m0 fsz Out H Q R A' B F F' S S') (h2 : BStepG C m0 fsz Out H Q R B D F' F'' S' S'') :
-    BStepG C m0 fsz Out H Q R A' D F F'' S S'' := fun g st hA =>
-  Eventually.bind (h1 g st hA) fun _ ⟨g', hl, hB⟩ =>
-    Eventually.mono (h2 g' _ hB) fun _ ⟨g'', hl', hC⟩ =>
+    (h1 : BStepG W C m0 fsz Out H Q R A' B F F' S S') (h2 : BStepG W C m0 fsz Out H Q R B D F' F'' S' S'') :
+    BStepG W C m0 fsz Out H Q R A' D F F'' S S'' := fun g st hA =>
+  Eventually.bindR (h1 g st hA) fun _ ⟨g', hl, hB⟩ =>
+    Eventually.monoR (h2 g' _ hB) fun _ ⟨g'', hl', hC⟩ =>
       ⟨g'', fun j hj => (hl' j hj).trans (hl j hj), hC⟩
 
 end

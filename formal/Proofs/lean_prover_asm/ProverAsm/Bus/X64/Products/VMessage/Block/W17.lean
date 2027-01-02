@@ -137,10 +137,11 @@ theorem has17 : accHas F17 = true := by decide +kernel
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **Walk 17**, a step of the block adding the first half's products (`formulaA`). -/
 theorem bs17 (hp : Placed code k) (hQ : QKeep k Q) (hload : LoadsOk k Q G e) :
-    BStep k m0 Out Q G e c16 c17 F16 F17 S
+    BStep C k m0 Out Q G e c16 c17 F16 F17 S
       (fun j => S j + Closure.mulSumVal (arith 8 G e) formulaA j) :=
   bstepN (A := c16) (B := c17) hp rfl rfl rfl rfl rfl rfl hQ hload (by decide) w17 rfl edge17 facts17
     new17 has17

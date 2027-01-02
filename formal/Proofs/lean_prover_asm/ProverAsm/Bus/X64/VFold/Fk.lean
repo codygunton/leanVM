@@ -21,7 +21,7 @@ is the two input groups folded (`Pfk`).
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -118,6 +118,7 @@ theorem tbl_bytes : ∀ i < 4, ∀ t < 8, (reduceNibbles ++ reduceNibbles)[8 * i
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- The challenge at the entry: an `F192x8` of `r` at the environment's word 5. -/
 theorem chal_x8 (hpre : VFoldPre rt S inputs r eq dst i inp m0) : X8At m0.dmem (envW m0 5) (fun _ => r) := by
@@ -161,7 +162,7 @@ fact `X` carried. -/
 theorem fz_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) fz (fun g d => Pfz S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (AtCX k S inputs dst i m0 X fk (fun S inputs dst i m0 => Pfk S inputs r dst i m0)) st := by
   obtain ⟨hP, hx⟩ := hA.p
   obtain ⟨-, -, h21, -, -, -, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
@@ -185,7 +186,7 @@ theorem fz_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
       GrpOk env o w := fun hs v m q => load_of_byteOf fun t ht => by
     rw [hm0, hb8, ← addr_add]
     exact hs v m q t ht
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFz ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFz ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hkeep : ∀ j < 200, gOf σFk env j = g j := fun j hj => sv_keep (σFk_none hj)
   refine .done _ (to_loop hpre hS rfl rfl rfl hA hP.toPh (fun j hj => σFk_none (by omega)) (σFk_none (by decide))

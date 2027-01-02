@@ -30,10 +30,11 @@ theorem keep4 : accKeep (σAt w4.S0 c4 484) F3 F4 = true := by decide +kernel
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **Walk 4**, a step of the block keeping the accumulators. -/
 theorem bs4 (hp : Placed code k) (hQ : QKeep k Q) (hload : LoadsOk k Q G e) :
-    BStep k m0 Out Q G e c3 c4 F3 F4 S S :=
+    BStep C k m0 Out Q G e c3 c4 F3 F4 S S :=
   bstepK (A := c3) (B := c4) hp rfl rfl rfl rfl rfl rfl hQ hload (by decide) w4 rfl edge4 facts4
     keep4
 

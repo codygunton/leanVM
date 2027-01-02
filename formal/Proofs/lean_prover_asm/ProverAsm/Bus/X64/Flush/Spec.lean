@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Block
 public import ProverX64V3Clmul.Pool.Basic
 public import Bridge.ProverX64V3Clmul.Code.Bus.MessageFlush
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Flush.Writes
+public import ProverAsm.Bus.X64.Products.SpecsW
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.MessageFlush
 public meta import ProverAsm.Bus.X64.Flush.Prod
 public meta import ProverAsm.Bus.X64.Flush.Entry
@@ -29,7 +31,7 @@ namespace ProverAsm.Bus.X64.Flush
 open NativeRustcX64 Kraken.X64 LeanVM.Parameters ProverAsm.Lanes ProverAsm.FieldLanes ProverAsm.FieldE
   ProverAsm.FieldLanes64 ProverAsm.FieldLanes64.Tactic ProverAsm.Contract.Bus.Callees ProverAsm.Statement.Commit
   ProverAsm.Statement ProverAsm.Statement.Bus ProverAsm.Runtime ProverX64V3Clmul ProverX64V3Clmul.Pool
-  ProverX64V3Clmul.Bus.MessageFlush ProverAsm.Model.Gkr ProverAsm.Model.Gkr.Vertical
+  ProverX64V3Clmul.Bus.MessageFlush ProverAsm.Model.Gkr ProverAsm.Model.Gkr.Vertical ProverAsm.Runtime.X64
 
 public section
 
@@ -57,15 +59,15 @@ theorem table_val : Int.ofBytes ((reduceNibbles ++ reduceNibbles).drop 0 |>.take
 section
 variable [Host]
 
-/-- **A block placed at `k`**, `N` directives, run on Kraken's semantics into a state from which the machine
-inevitably reaches `G`. -/
-theorem block_then {ds : List Directive} {k N : Nat} (hk : ds.IsInfixAt Host.prog k) (hN : ds.length = N)
-    {s : MachineData} {G : MachineState → Prop}
+/-- **A block placed at `k`**, `N` directives that write only the message at `a`, run on Kraken's semantics into a state from which the
+machine inevitably reaches `G`. -/
+theorem block_then {C : WConf} {a : BitVec 64} (hW : ∀ q, InRange a 480 q → C.Wr q) {ds : List Directive} (hds : ∀ d ∈ ds, WrD d) {k N : Nat}
+    (hk : ds.IsInfixAt Host.prog k) (hN : ds.length = N) {s : MachineData} (ha : s.regs.get64 .rdi = a) {G : MachineState → Prop}
     (h : (Directives.interp (List.zipWith Kraken.Sized.mk ds (List.ofFn fun i : Fin N ↦ Host.layout.size (k + i.val)))
-      s (Host.addrOf k) (fun a s' ↦ .done ⟨s', a⟩)).All (Eventually (step1 Host.exe) G)) :
-    Eventually (step1 Host.exe) G ⟨s, Host.addrOf k⟩ := by
+      s (Host.addrOf k) (fun a s' ↦ .done ⟨s', a⟩)).All (Eventually C.tr G)) :
+    Eventually C.tr G ⟨s, Host.addrOf k⟩ := by
   subst hN
-  refine eventually_trans _ _ _ _ (eventually_of_directives hk ?_) fun _ h ↦ h
+  refine eventually_trans _ _ _ _ (eventually_of_directivesW hW hk hds ha ?_) fun _ h ↦ h
   rwa [sizesFrom_eq_ofFn]
 
 /-- Where a block placed at `k` ends. -/
@@ -109,10 +111,10 @@ section
 variable [Host] {k : Nat}
 
 set_option maxHeartbeats 1000000 in
-/-- **`Message::flush` meets its contract**, for any stack. -/
-theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
-  unfold FlushSpec Spec
-  intro eq msg m hpre
+/-- **`Message::flush` meets its contract**, for any stack, under every run that bounds its writes. -/
+theorem flush_specW {C : WConf} (hp : Placed code k) (S : Nat) : Products.FlushSpecW C S := by
+  intro eq msg m ⟨hpre, hWa⟩
+  have hW : ∀ q, InRange (reg m .rdi) 480 q → C.Wr q := fun q hq ↦ hWa q (.inr ⟨_, List.mem_singleton_self _, hq⟩)
   obtain ⟨hst, ⟨hsums, htot, hblkU⟩, hal, hblk, ⟨e, heU, ⟨-, ⟨q, hvq, hesq⟩, -⟩, -, heap, hhi⟩, hoff, htab, hapt⟩ :=
     hpre
   obtain ⟨-, -, hqU, hlenU, -⟩ := id hvq
@@ -197,11 +199,11 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
     rw [hRes_eq, htf]
   -- The run.
   rw [show Kraken.label! flushLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl, Nat.add_zero]
-  refine block_then hk0 lProg_length (l_spec _ m _ _ _ W (hw 0 0) (hw 0 1) (hw 0 2) (hw 1 0) (hw 1 1) (hw 1 2)
+  refine block_then hW wr_l hk0 lProg_length (by rfl) (l_spec _ m _ _ _ W (hw 0 0) (hw 0 1) (hw 0 2) (hw 1 0) (hw 1 1) (hw 1 2)
     (hw 2 0) (hw 2 1) (hw 2 2) (hw 3 0) (hw 3 1) (hw 3 2) hal fun z h4 h3 h6 h8 h7 h9 h10 h5 h2 h11 h1 h0 ↦ ?_)
   simp only [Kraken.Effects.All]
   rw [block_end hk0 lProg_length]
-  refine block_then hk1 zProg_length (z_spec _ _ _ _ _ ?_ hal fun z' e4 e3 e6 e8 e7 e9 e10 e5 e2 e11 e1 e0 ↦ ?_)
+  refine block_then hW wr_z hk1 zProg_length (by rfl) (z_spec _ _ _ _ _ ?_ hal fun z' e4 e3 e6 e8 e7 e9 e10 e5 e2 e11 e1 e0 ↦ ?_)
   · intro c hc
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     have hs : ∀ {a : BitVec 64} {n : Nat} {v : Int}, Mem.loadInt m.dmem a n = some v →
@@ -211,7 +213,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
       hs (hw 2 2), hs (hw 3 0), hs (hw 3 1), hs (hw 3 2)]
   simp only [Kraken.Effects.All]
   rw [block_end hk1 zProg_length, show k + 13 + 13 = k + 26 from rfl]
-  refine block_then hk2 sProg_length (s_spec _ _ _ _ _ (BitVec.ofNat 64 msg.block) e q
+  refine block_then hW wr_s hk2 sProg_length (by rfl) (s_spec _ _ _ _ _ (BitVec.ofNat 64 msg.block) e q
     (BitVec.ofNat 64 eq.hi.size) ?_ ?_ ?_ ?_ ?_ fun st ↦ ?_)
   · show Mem.loadInt D (rdi + BitVec.ofNat 64 480) 8 = some ((BitVec.ofNat 64 msg.block).toNat : Int)
     rw [loadInt_zst fun i _ ↦ by rw [off_off_sub]; omega, loadInt_usize hblkU, BitVec.toNat_ofNat,
@@ -236,7 +238,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
     exact hblk
   simp only [Kraken.Effects.All]
   rw [block_end hk2 sProg_length, show k + 26 + 7 = k + 33 from rfl]
-  refine block_then hk3 rProg_length (r_spec _ _ _ _ _ q' (lo_of (e4.trans h4)) (hi_of (e4.trans h4))
+  refine block_then hW wr_r hk3 rProg_length (by rfl) (r_spec _ _ _ _ _ q' (lo_of (e4.trans h4)) (hi_of (e4.trans h4))
     (lo_of (e3.trans h3)) (hi_of (e3.trans h3)) (lo_of (e6.trans h6)) (hi_of (e6.trans h6))
     (lo_of (e8.trans h8)) (hi_of (e8.trans h8)) (lo_of (e7.trans h7)) (hi_of (e7.trans h7))
     (lo_of (e9.trans h9)) (hi_of (e9.trans h9)) (lo_of (e10.trans h10)) (hi_of (e10.trans h10))
@@ -254,7 +256,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
       some ((tquads (tq msg.total) c).toNat : Int) := fun c ↦ by
     rw [← NativeRustcX64.Hasher.add_ofNat_add]
     exact loadInt_regBytes hDtot c
-  refine block_then hk4 hProg_length (h_spec _ _ _ _ _ (red q') m0 m9 m7 m8 m5 m1 m2 x (hx 0 0 rfl) (hx 1 8 rfl)
+  refine block_then hW wr_h hk4 hProg_length (by rfl) (h_spec _ _ _ _ _ (red q') m0 m9 m7 m8 m5 m1 m2 x (hx 0 0 rfl) (hx 1 8 rfl)
     (hx 2 16 rfl) (tq msg.total) (ht 0) (ht 1) (ht 2) hal fun z3 V hV ↦ ?_)
   simp only [Kraken.Effects.All]
   rw [block_end hk4 hProg_length, show k + 128 + 106 = k + 234 from rfl]
@@ -263,7 +265,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
     rw [loadInt_congr fun i hi ↦ get?_fin_out V (by
       rw [← hrspE i]
       exact le_trans (by decide) (le_sub_of_apart hoff.2 hoff.1 hrspN (by omega))), hv]
-  refine block_then hk5 tProg_length (t_spec _ _ _ _ _ v hfin ?_)
+  refine block_then hW wr_t hk5 tProg_length (by rfl) (t_spec _ _ _ _ _ v hfin ?_)
   simp only [Kraken.Effects.All]
   obtain ⟨hM, hO, hK⟩ := post_fin (S := S) htot hblkU hVf
   refine .done _ ⟨?_, rfl, hM, hO, ⟨fun r hr ↦ ?_, hK⟩, rfl⟩
@@ -271,6 +273,9 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
     rw [retOf, hv]
     rfl
   · cases r <;> first | rfl | exact absurd hr (by decide)
+
+/-- The sequential contract. -/
+theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := fun eq msg ↦ (flush_specW hp S eq msg).spec
 
 end
 

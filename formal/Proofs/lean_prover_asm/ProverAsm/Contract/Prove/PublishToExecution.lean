@@ -60,7 +60,7 @@ variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Na
 
 /-- A `TABLES` that was built in `w` is built where it is kept. -/
 theorem TablesKept.built {w d : DataMem} {σ : RtState} {H : BitVec 64 → Prop} (h : TablesKept w σ d H) (hb : TablesBuilt w) : TablesBuilt d :=
-  (Moved.word fun i hi ↦ ((h hb).1 _ (.inl (by
+  (Moved.word fun i hi ↦ ((h.1 hb).1 _ (.inl (by
     rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
     exact inRange_offset (by omega)))).2).trans hb
 

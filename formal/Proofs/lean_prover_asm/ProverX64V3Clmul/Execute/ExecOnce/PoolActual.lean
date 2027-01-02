@@ -60,7 +60,7 @@ theorem listedStop_entry {b : ProverX64V3Clmul.Shim.Ctx} {st : MachineState} (h 
 
 /-- **A stop in `layout_of` is a stop entry** too. -/
 theorem layoutStop_entry {rt : Runtime} {m : MachineData} {d z : Nat} (h : LayoutStop r rt S ke m d z) : AtStop (r z) :=
-  let ⟨_, _, _, h⟩ := h
+  let ⟨_, _, _, h, _⟩ := h
   SegRun.Top.Prep.allocAbort_ok.1 _ h.2.1
 
 /-- **A failed request for random bytes ends at a stop entry**: `panic_fmt`, or `unwrap_failed`. -/

@@ -300,9 +300,9 @@ private theorem warm_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     show WordAt _ (P.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
     rw [h1]
     exact hclear⟩
-  exact (Prep.launch_joined_at Prep.allocAbort_ok hcl hp L hcnt AS hw (fun _ ↦ hF.scratch) (S := P.Sd - SegRun.workerFrame)
+  exact (Prep.launch_joined_of (N := False) Prep.allocAbort_ok hcl hp L hcnt AS hw nofun (S := P.Sd - SegRun.workerFrame)
     (by omega) (by omega) (hdr _ (by omega) r2) hR.1 hR.2 (fun q hq ↦ A.ctx.stat (.inl (.inl (topo_reads hE _ q hq)))) hbx).mono fun st' h ↦
-      h.elim .inl fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)
+      h.elim .inl fun ⟨nb, σ', tb', h1, _, _, h2, h3, h4⟩ ↦ .inr ⟨bl, own ++ nb, σ', tb', h1, h1.ran.site, h3, h2, h4 s' gs hrun⟩
 
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The dispatch with no pool.** -/

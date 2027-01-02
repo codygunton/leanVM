@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.RoOff
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.EntryFresh
 public import ProverX64V3Clmul.Execute.SegRun.Top.From
 import ProverX64V3Clmul.Execute.SegRun.Top.Leave.EntryRebase
+import ProverAsm.Contract.Prove.PoolStays
 import ProverAsm.Heavy
 
 /-!
@@ -177,7 +178,7 @@ theorem ColdStart.of_setup (so : Sofar c σ lv tb d) (C : ColdSite I c σ (c.σ0
       ro := S1.ro
       blks := S1.blks
       table := S1.table }
-    held := ⟨hoff, fun _ hq ↦ .inl hq⟩
+    held := ⟨hoff, fun _ hq ↦ .inl hq, fun h ↦ .inl (.of_ready S1.ready h)⟩
     entry := (hpre.rebase so H hpn).fresh so1 hE hstat hsh1 }
 
 namespace ColdStart
