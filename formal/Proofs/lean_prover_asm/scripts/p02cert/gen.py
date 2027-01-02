@@ -639,7 +639,7 @@ theorem library {{E : List (Kraken.Label × Option Nat)}} {{lib : List (FlatSec 
     LibraryFacts fs ts Xs E lib := by
   have hX := gap_of_addrs whole.1 whole.2 secs_out imports_new room h
   have hst : ∀ s ∈ importedStops, s ∈ imports := fun s hs ↦ by simpa using List.all_eq_true.mp stops_imported s hs
-  exact ⟨hX, import_addr whole.1 imports_new h hX, stops_lib whole.1 imports_new out_ok hst stops h, ends_lib whole.1 imports_new out_ok hst ends h,
+  exact ⟨hX, fun _ _ _ ↦ import_addr whole.1 imports_new h hX, stops_lib whole.1 imports_new out_ok hst stops h, ends_lib whole.1 imports_new out_ok hst ends h,
     topo_lib whole.1 imports_new out_ok hst topo_std h, lib_closed whole.1 imports_new out_ok h⟩
 
 /-- **The names with the library**: each label of the library is an import, a name that the prover\'s part does not have, with no `@`, that the file does not define; so `namesOk` holds with `lib`, not only with `[]`. -/
@@ -917,9 +917,10 @@ theorem ne_of_all {l : Kraken.Label} (h : imports.all (fun i ↦ !Nat.beq (label
   have := List.all_eq_true.mp h i hi
   simp [e] at this
 
-/-- **`FileFacts` of the publication for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the layout `Xs ++ lib`. There `abort` and `_Unwind_Resume`, which the file imports, have an address, so the stop entries are `LabelsAlone` (`labelsAlone_stopLabels`). -/
+/-- **`FileFacts` of the publication for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the layout `Xs ++ lib`. There `abort` and `_Unwind_Resume`, which the file imports, have an address, so the stop entries are `LabelsAlone` (`labelsAlone_stopLabels`). `hq`: the library does not come back from a stop entry that is its own. -/
 theorem p08_file_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
-    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp} :
+    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp}
+    (hq : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp; QuietAt (stopsL.map fun l ↦ Kraken.label! l)) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     ∃ kp ke kl, FileFacts kp ke kl :=
   file_of_lib (linked_file hb) (library h) h (fun s hs ↦ whole.1.own s hs)
@@ -928,7 +929,7 @@ theorem p08_file_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t
       rw [List.contains_iff_mem.mpr hm] at this
       cases this⟩)
     ⟨by rw [Cert.address]; exact pos_of_any p08_addresses.1, by rw [Cert.address]; exact pos_of_any p08_addresses.2⟩
-    ⟨ne_of_all imports_ne_topology, ne_of_all imports_ne_pool⟩
+    ⟨ne_of_all imports_ne_topology, ne_of_all imports_ne_pool⟩ hq
 
 /-- **`LabelsAlone poolEnds` for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the three functions of std at which `POOL`\'s setup can end are each alone at their address in the host of `Xs ++ lib`. -/
 theorem p08_ends_lib {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}

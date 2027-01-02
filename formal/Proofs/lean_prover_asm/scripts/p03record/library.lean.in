@@ -116,10 +116,11 @@ theorem lib_addrs : LibAddrs imports proveImageAll.weak entries lib where
 /-- The layout with the recorded library is structurally right. -/
 theorem lib_layout : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true := (library lib_addrs).choose
 
-/-- **P.08's file part in the host of the linked file with the library at the recorded addresses**, with no premise on the library left. -/
-theorem p08_file_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {Lb Rf tp} :
+/-- **P.08's file part in the host of the linked file with the library at the recorded addresses**. One premise on the library is left, on its answers: it does not come back from a stop entry that is its own (`abort`, `_Unwind_Resume`). -/
+theorem p08_file_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {Lb Rf tp}
+    (hq : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp; Frozen.P08.QuietAt (Frozen.P08.stopsL.map fun l ↦ Kraken.label! l)) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
-    ∃ kp ke kl, Frozen.P08.FileFacts kp ke kl := p08_file_lib hb lib_addrs
+    ∃ kp ke kl, Frozen.P08.FileFacts kp ke kl := p08_file_lib hb lib_addrs hq
 
 /-- **The three functions of std at which `POOL`'s setup can end** (`poolEnds`, the list of `poolEndLabels`) **are each alone at their address, in the same host.** -/
 theorem p08_ends_recorded {Lb Rf tp} :
