@@ -203,6 +203,9 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ2 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
   {m0 m m' : MachineData} {lines l2 : Nat → BitVec 64 × Nat} {pb : PsBufs} {sp : Sponge} {threads q : Nat} {X X' own2 own' : List (BitVec 64 × Nat)} {L : List (Nat × Nat)}
 
+/-- The words of the frame that all cuts of level `0` name from the projection on. -/
+@[expose] def baseClear (L : List (Nat × Nat)) : Bool := [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928].all fun o ↦ clear L o
+
 /-- The words of the frame that the cuts of the lift name: those of `ZeroBase` and `LanesBase`, the lanes at 1168, the rings' tables at `q`, two sizes. -/
 @[expose] def liftClear (q : Nat) (L : List (Nat × Nat)) : Bool :=
   [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928, 336, 208].all (fun o ↦ clear L o) && clear L 688 24 && clear L 1168 248 && clear L q 24
@@ -238,17 +241,29 @@ theorem lanes_same (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.b
     simp only [Bool.and_eq_true]
     exact ⟨⟨⟨clear_sub c3 (by decide) (by decide), clear_sub c3 (by decide) (by decide)⟩, clear_sub c3 (by decide) (by decide)⟩, c2⟩) (by decide) (by decide)
 
-/-- **What all cuts share** stays, with other blocks held. -/
-theorem zero_keep {ps : ProverAsm.Model.Transcript.ProverState} (hb : ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp X ps m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m')
-    (how : own' = X' ++ (stayBlocks a m0.dmem ++ pb.blocks)) (h2 : ∀ b ∈ stayBlocks a m0.dmem ++ pb.blocks, b ∈ own2) (hc : liftClear q L = true) : ZeroBase rt S σ T pool wp tb cell sc a m0 σ2 l2 pb sp X' ps m' := by
-  obtain ⟨c1, -⟩ := liftClear_parts hc
-  have wd : ∀ {o v : Nat}, FrWord m0 o v m → o ∈ [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928, 336, 208] → o + 8 ≤ frN → FrWord m0 o v m' := fun hw ho h8 ↦ hM.frame.frWord hw (c1 _ ho) h8
+/-- **What all cuts share** stays over a stretch that leaves its words, with other blocks held. -/
+theorem zero_keep0 {ps : ProverAsm.Model.Transcript.ProverState} (hb : ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp X ps m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m')
+    (how : own' = X' ++ (stayBlocks a m0.dmem ++ pb.blocks)) (h2 : ∀ b ∈ stayBlocks a m0.dmem ++ pb.blocks, b ∈ own2) (c1 : baseClear L = true) : ZeroBase rt S σ T pool wp tb cell sc a m0 σ2 l2 pb sp X' ps m' := by
+  have c1 := List.all_eq_true.mp c1
+  have wd : ∀ {o v : Nat}, FrWord m0 o v m → o ∈ [216, 368, 536, 544, 736, 2064, 2072, 2080, 2648, 7824, 72, 8, 160, 680, 928] → o + 8 ≤ frN → FrWord m0 o v m' := fun hw ho h8 ↦ hM.frame.frWord hw (c1 _ ho) h8
   refine ⟨how ▸ hM.kept, hb.same.trans (hM.same.sub fun b hb ↦ h2 b (List.mem_append_left _ hb)), fun w hw ↦ wd (hb.words w hw) (by revert w; simp [zeroWords1]) (by revert w; simp [zeroWords1]), wd hb.tag (by decide) (by decide), hb.holds, ?_⟩
   exact Eqs.proverState (Eqs.ofOwn hM.held (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hM.same (fun b hb ↦ h2 b (List.mem_append_right _ hb)) hb.state
 
-theorem more_keep (h : ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') (hc : liftClear q L = true) :
+theorem more_keep0 (h : ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') (c1 : baseClear L = true) :
     ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m' := fun w hw ↦
-  hM.frame.frWord (h w hw) ((liftClear_parts hc).1 _ (by revert w; simp [zeroWords2])) (by revert w; simp [zeroWords2])
+  hM.frame.frWord (h w hw) (List.all_eq_true.mp c1 _ (by revert w; simp [zeroWords2])) (by revert w; simp [zeroWords2])
+
+omit [Host] in
+theorem liftClear_base (hc : liftClear q L = true) : baseClear L = true := List.all_eq_true.mpr fun o ho ↦ (liftClear_parts hc).1 o (by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho ⊢
+  omega)
+
+/-- The same over a stretch that also leaves what the lift names. -/
+theorem zero_keep {ps : ProverAsm.Model.Transcript.ProverState} (hb : ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp X ps m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m')
+    (how : own' = X' ++ (stayBlocks a m0.dmem ++ pb.blocks)) (h2 : ∀ b ∈ stayBlocks a m0.dmem ++ pb.blocks, b ∈ own2) (hc : liftClear q L = true) : ZeroBase rt S σ T pool wp tb cell sc a m0 σ2 l2 pb sp X' ps m' := zero_keep0 hb hM how h2 (liftClear_base hc)
+
+theorem more_keep (h : ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m) (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own2 recFrame σ2 l2 own' L m') (hc : liftClear q L = true) :
+    ∀ w ∈ zeroWords2 a tb, FrWord m0 w.1 w.2 m' := more_keep0 h hM (liftClear_base hc)
 
 /-- **The lanes and the second copy of the challenges** stay. -/
 theorem lanes_keep {lr : ProverAsm.Model.Whir.Induce.LaneRounds} {xs : List E} {v : Nat} (h : LanesAt a m0 1168 lr m) (hr : ∃ p, VecEAt m.dmem (fr m0 688) p xs ∧ FrWord m0 688 v m)
