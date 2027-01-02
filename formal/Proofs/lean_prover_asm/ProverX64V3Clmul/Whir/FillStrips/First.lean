@@ -36,14 +36,14 @@ omit [Host] in
 theorem sNo {i r : Nat} : Shape (L (pd b)) [] [] (cNo i r (pd b)) := ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **The way to `handle_error`.** -/
-theorem errNo {tr : MachineState → (MachineState → Prop) → Prop} {x : Fx} (C : Ctx x (L (pd b)) (Gj A D) code k tr) {q : Nat × Nat}
+theorem errNo {tr : MachineState → (MachineState → Prop) → Prop} {x : Fx} (C : Ctx x (L (pd b)) (Gj A D) code k tr) {q : Nat × Nat} (href : Host.refuses)
     (hq : q ∈ [(2176, 2180), (2180, 2184), (2185, 2189)])
     (hA : At2 k x.m0 (L (pd b)).F (x.Out (L (pd b)).F) noH (cNo q.1 q.2 (pd b)) (PB x (L (pd b)).N (Gj A D) P) g st) : Eventually tr VecExit st := by
   refine C.go sNo hA (by simp) noOwn (kNo b q hq) no_dead (fun e he ↦ ?_) fun e he _ SS st' hm hck hpc ↦ ?_
   · simp only [eNo, List.mem_singleton] at he; subst he; rfl
   · simp only [eNo, List.mem_singleton] at he
     subst he
-    exact .done _ (vecExit hm hpc (beq_iff_eq.mp hck) (by decide))
+    exact .done _ (vecExit hm hpc (beq_iff_eq.mp hck) (by decide) href)
 
 /-- **An own region in the block `b1`**: the elements from `8 * e` on. -/
 theorem data8 (hs : Sg (Fixs A D) (fillW A D c) m S bs d) (hb : b1 ∈ bs) (h2 : b1.2 = 24576) {u : Nat} (hu : u < 128) (hg : g 57 = b1.1 + BitVec.ofNat 64 (192 * u)) :
@@ -130,18 +130,18 @@ theorem toH (hp : Placed code k) (h : Clm A D c m S) (hb : padR m = b) (hS : 113
   simp only [callE, Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, and_true] at hck
   obtain ⟨⟨hco, hrsp⟩, hrdi⟩ := hck
   refine .done _ (.inr (hcl.malloc (B := cA (pd b)) (j := 50) hs0 hF h1 sP sCut hm hpc hco hrsp (N := 24576) (by rw [show reg st2.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl)
-    (by decide) (by decide) (by cases b <;> decide +kernel) (by cases b <;> decide) rfl rfl fun st3 bs' g3 hs3 h3 hr hg ↦ ?_))
+    (by decide) (by decide) (by cases b <;> decide +kernel) (by cases b <;> decide) rfl rfl fun st3 bs' g3 hs3 h3 hr hnl hg ↦ ?_))
   have ha : Arg c g3 := h1.p.p.of fun i hi ↦ hg i (by omega)
   have C3 := hcl.ctx (rt := rt) hs3 hp
   by_cases h0 : g3 50 = 0
-  · refine Cl.runs (Eventually.monoR (hcl.null (Cs := sites k) (by simp [cA, Lay.cut]) h3 (j := 50) (by cases b <;> rfl) h0 ?_) fun _ h ↦ .inl (hstop _ h))
+  · refine Cl.runs (Eventually.monoR (hcl.null (Cs := sites k) (by simp [cA, Lay.cut]) h3 (j := 50) (by cases b <;> rfl) h0 (hnl h0) ?_) fun _ h ↦ .inl (hstop _ h))
     have C4 : Ctx (fxOf (Fixs A D) (fillW A D c) m S bs' st3.data.dmem) (L (pd b)) (Gj A D) code k (step1Acc _ _ Host.exe) := ⟨hp, fun _ _ h ↦ h, C3.ok, C3.con⟩
     refine C4.go sCut h3 (by simp) noOwn (kA b) no_dead (fun e he ↦ ?_) fun e he hcs SS st4 hm hck hpc ↦ ?_
     · simp only [eA, List.mem_cons, List.not_mem_nil, or_false] at he; rcases he with rfl | rfl <;> trivial
     simp only [eA, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
     · obtain ⟨g4, h4⟩ := edTo (P' := fun _ _ ↦ True) (σ := []) (y := fun _ ↦ true) C4 h3 sCut sNo hm hpc hck rfl rfl fun _ ↦ trivial
-      exact errNo C4 (q := (2176, 2180)) (by simp) h4
+      exact errNo C4 (hnl h0) (q := (2176, 2180)) (by simp) h4
     · have := hcs (zeroS (v 50), false) (by simp [Ed.to])
       rw [zero_eval] at this
       exact absurd h0 (of_decide_eq_false this)

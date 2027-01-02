@@ -227,7 +227,7 @@ theorem rows_folded (hp : Placed recCode k) (hpd : Placed spanCode kd) (halloc :
   have hM4 := hM3.trans_keep hM4
   have x13 := (rg4 .r13 rfl).trans x13
   have x14 : reg s4.data .r14 = BitVec.ofNat 64 8 := rg4 .r14 rfl
-  refine alloc_mid halloc H hAr hSr site_vals (Mid.start hM4.kept) hl4.2.2.1 hl4.2.2.2 hr4 (n := 24 * q) (by omega) ?_ (rg4 .rsi rfl) (fun s5 σ5 hM5 hpc5 h0 hsv5 hr5 hstop ↦ ?_) fun s5 σ5 hM5 hpc5 h0 hal8 hno hsv5 hr5 ↦ ?_
+  refine alloc_mid halloc H hAr hSr site_vals (Mid.start hM4.kept) hl4.2.2.1 hl4.2.2.2 hr4 (n := 24 * q) (by omega) ?_ (rg4 .rsi rfl) (fun s5 σ5 hM5 hpc5 h0 hR hsv5 hr5 hstop ↦ ?_) fun s5 σ5 hM5 hpc5 h0 hal8 hno hsv5 hr5 ↦ ?_
   · rw [(rg4 .rdi rfl).trans e24]
     exact nat64 (by omega)
   all_goals
@@ -263,7 +263,7 @@ theorem rows_folded (hp : Placed recCode k) (hpd : Placed spanCode kd) (halloc :
       simp only [atV, List.mem_cons, List.not_mem_nil, or_false] at hp'
       rcases hp' with rfl | rfl
       · exact .inl rfl
-      · exact .inr ⟨8, rfl, rg6 .r14 rfl⟩) rfl hl6.2.2 hr6 fun st' h1 h2 ↦ .inr (hstop st' h1 h2)
+      · exact .inr ⟨8, rfl, rg6 .r14 rfl⟩) rfl hl6.2.2 hr6 (by assumption) fun st' h1 h2 ↦ .inr (hstop st' h1 h2)
   swap
   · exfalso
     have h1 : (_ : BitVec 64) = BitVec.ofNat 64 0 := (not_eq hl6.2.1.1).mpr rfl

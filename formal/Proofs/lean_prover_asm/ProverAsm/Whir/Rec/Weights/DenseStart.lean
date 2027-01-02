@@ -131,7 +131,7 @@ theorem dense_start (hp : Placed recCode k) (hsk : SkSpec ks rt Sk) (halloc : Ru
     have := wide_fr hAT hl3 h
     rwa [e, nat64 hx] at this
   have hdi3 : reg s3.data .rdi = BitVec.ofNat 64 (8 * (mu + 1)) := (hl3.1.regs .rdi (.bin .mul .W64 (.var 20) (.lit 8)) rfl).trans e8
-  refine alloc_mid halloc H hAr hSr site_inverses (Mid.start hM3'.kept) hl3.2.2.1 hl3.2.2.2 hr3 (n := 8 * (mu + 1)) (by omega) (by rw [hdi3, nat64 (by omega)]) (hl3.1.regs .rsi (.lit 8) rfl) (fun s4 σ4 hM4 hpc4 h0 hsv4 hr4 hstop ↦ ?_)
+  refine alloc_mid halloc H hAr hSr site_inverses (Mid.start hM3'.kept) hl3.2.2.1 hl3.2.2.2 hr3 (n := 8 * (mu + 1)) (by omega) (by rw [hdi3, nat64 (by omega)]) (hl3.1.regs .rsi (.lit 8) rfl) (fun s4 σ4 hM4 hpc4 h0 hR hsv4 hr4 hstop ↦ ?_)
     fun s4 σ4 hM4 hpc4 h0 _ hno4 hsv4 hr4 ↦ ?_
   all_goals
     let gA := gv s4.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [reg s4.data .rax, sp]
@@ -148,7 +148,7 @@ theorem dense_start (hp : Placed recCode k) (hsk : SkSpec ks rt Sk) (halloc : Ru
       exact ⟨rfl, .inl ⟨rfl, by decide, w128⟩⟩
   · -- The allocation was refused.
     obtain ⟨hM5, -⟩ := seg_leaf (own1 := (sp, 8 * (mu + 1)) :: own) H hAr hS hM4.kept hAA (hE0 _) (fun _ h ↦ h) hl5 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide +kernel) fun p hp' ↦ absurd hp' List.not_mem_nil
-    exact refused_at H hS hp hM5.kept wAx ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ .inl (List.mem_singleton.mp hp')) rfl hl5.2.2 hr5 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+    exact refused_at H hS hp hM5.kept wAx ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ .inl (List.mem_singleton.mp hp')) rfl hl5.2.2 hr5 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
   · exact absurd ((is_eq hl5.2.1.1).mp ((and_same _).trans h0)) (by decide)
   · exact absurd ((and_same _).symm.trans ((is_eq hl5.2.1.1).mpr rfl)) h0
   -- The loop.

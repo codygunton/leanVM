@@ -128,7 +128,7 @@ theorem packs_room (hp : Placed recCode k) (hmem : PosixMemalignSpec rt Sr) (hSr
     refine seg_walk H hS hp hk2 vA1 hA2 (extra_nil _) hpc2' (by seg_regs rA1) (by seg_words rA1 [List.nil_append] [w3136]) (fun p hp' ↦ absurd hp' List.not_mem_nil) (fun p hp' ↦ absurd hp' List.not_mem_nil)
       (fun p hp' ↦ absurd hp' List.not_mem_nil) (fun p hp' ↦ absurd hp' List.not_mem_nil) ⟨trivial, trivial, trivial, trivial⟩ (.refl s2) ⟨fun s3 hl3 hr3 ↦ ?_, fun s3 hl3 _ ↦ ?_, fun s3 hl3 _ ↦ ?_, trivial⟩
     · obtain ⟨hM3, -⟩ := seg_leaf (own1 := own) H hAr hS hk2 hA2 (extra_nil _) (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide +kernel) fun p hp' ↦ absurd hp' List.not_mem_nil
-      refine refused_at (d := 64) H hS hp hM3.kept vAR ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (rec_lib (fails := fun v ↦ v.setWidth 32 ≠ 0) site_packs rfl hr1 hl.2.2.1 hl.2.2.2 her hpc2 hsp2 h0 h1 h2)
+      refine refused_at (d := 64) H hS hp hM3.kept vAR ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (rec_lib (fails := fun v ↦ v.setWidth 32 ≠ 0) site_packs rfl hr1 hl.2.2.1 hl.2.2.2 her hpc2 hsp2 h0 h1 h2)
       simp only [rAR, List.mem_cons, List.not_mem_nil, or_false] at hp'
       exact hp'.imp_right fun h ↦ ⟨64, by rw [h], by rw [h]; exact (hl3.1.regs .r14 (.reg .r14) rfl).trans r14⟩
     all_goals

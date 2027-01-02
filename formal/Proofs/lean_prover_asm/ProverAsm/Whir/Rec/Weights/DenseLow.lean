@@ -103,7 +103,7 @@ theorem room_low (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hms : M
   have f600 : FrWord m0 600 mu s1.data := hM1.word w600 (by decide) (by decide)
   have rg1 : ∀ r {v : Sym}, wB.S2.reg r = some v → reg s1.data r = v.eval (atB.envAt k gB st.data) := fun r v h ↦ hl1.1.regs r v h
   have hdi1 : reg s1.data .rdi = BitVec.ofNat 64 (P * 8) := (rg1 .rdi rfl).trans eP8
-  refine alloc_mid halloc H hAr hSr site_low (Mid.start hM1.kept) hl1.2.2.1 hl1.2.2.2 hr1 (n := 8 * P) (by omega) (by rw [hdi1, nat64 (by omega), Nat.mul_comm]) (rg1 .rsi (v := .lit 8) rfl) (fun s2 σ2 hM2 hpc2 h0 hsv2 hr2 hstop ↦ ?_)
+  refine alloc_mid halloc H hAr hSr site_low (Mid.start hM1.kept) hl1.2.2.1 hl1.2.2.2 hr1 (n := 8 * P) (by omega) (by rw [hdi1, nat64 (by omega), Nat.mul_comm]) (rg1 .rsi (v := .lit 8) rfl) (fun s2 σ2 hM2 hpc2 h0 hR hsv2 hr2 hstop ↦ ?_)
     fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
   all_goals
     obtain ⟨hEg, hgw⟩ := got_region H hM2.kept (l := "memset") (by decide)
@@ -126,7 +126,7 @@ theorem room_low (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hms : M
   · exact (rax_not hl3.2.1.2.1 h0).elim
   · -- The allocation was refused.
     obtain ⟨hM3, -⟩ := seg_leaf (own1 := own) H hAr hS hM2.kept hAL hEg (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide +kernel) fun p hp' ↦ absurd hp' List.not_mem_nil
-    refine refused_at H hS hp hM3.kept wX1 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+    refine refused_at H hS hp hM3.kept wX1 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
     simp only [atX1, List.mem_cons, List.not_mem_nil, or_false] at hp'
     exact hp'.imp_right fun h ↦ ⟨8, by rw [h], by rw [h]; exact (hl3.1.regs .r12 (.reg .r12) rfl).trans ((hsv2 .r12 rfl).trans (rg1 .r12 (v := .lit 8) rfl))⟩
   · have h := congrArg BitVec.toNat ((and_same (BitVec.ofNat 64 P)).symm.trans ((is_eq hl3.2.1.1).mpr rfl))

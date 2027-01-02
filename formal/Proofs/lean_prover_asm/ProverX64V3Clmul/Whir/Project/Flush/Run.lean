@@ -41,7 +41,7 @@ structure Res (pf pm ps : BitVec 64) (b : Bool) (f : Nat → E) (m : E) (s : Nat
   sums : Els d ps 64 fun i ↦ s i + if b then f i * m else 0
 
 /-- **The code's constants**, which the claim reads: `memcpy`'s slot and the table of the products. -/
-structure Cst [Kraken.Labels] (x : Fx) : Prop where
+structure Cst [Host] (x : Fx) : Prop where
   got : In x.Rd (gotAddr "memcpy") 8
   gotW : W8 x.m0.dmem (gotAddr "memcpy") (Kraken.label! "memcpy").toBitVec
   tab : In x.Rd (addrOf ".LCPI731_0") 32
@@ -61,7 +61,7 @@ def G [Kraken.Labels] (pf pm ps : BitVec 64) : Nat → BitVec 64
 def Gh [Kraken.Labels] (pf pm ps : BitVec 64) (g : Nat → BitVec 64) : Prop := ∀ j, 18 ≤ j → j < 23 → g j = G pf pm ps j
 
 /-- After the copy. -/
-structure Q46 [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (pf pm ps : BitVec 64) (f : Nat → E) (m : E) (s : Nat → E) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure Q46 [Host] (x : Fx) (new : List (BitVec 64 × Nat)) (pf pm ps : BitVec 64) (f : Nat → E) (m : E) (s : Nat → E) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   gh : Gh pf pm ps g
   tag : W8 d.dmem pf 0
   copy : Els d.dmem (g 17 + 320#64) 64 f

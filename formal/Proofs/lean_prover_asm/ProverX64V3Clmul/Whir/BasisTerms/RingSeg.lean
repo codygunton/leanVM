@@ -213,8 +213,7 @@ theorem msO (R : Rn tr rt k A D nB N c m S) (hsC : ShapeL L [] loc C) (hsC' : Sh
   rw [inRange_iff (by rw [e1]; have := (rspOf m).isLt; omega), e1, ex] at hr
   omega
 
-omit [Host] in
-theorem align_at [Kraken.Labels] {env : Env} {r o : Nat} (h : (env.base r + BitVec.ofNat 64 o).toNat % 16 = 0) : ((alignFactAt r o 16).1.eval env).toNat < (alignFactAt r o 16).2 := by
+theorem align_at {env : Env} {r o : Nat} (h : (env.base r + BitVec.ofNat 64 o).toNat % 16 = 0) : ((alignFactAt r o 16).1.eval env).toNat < (alignFactAt r o 16).2 := by
   show (BinOp.apply .and .W64 ((Sym.ptr r o).eval env) (BitVec.ofNat 64 15)).toNat < 1
   rw [and64, ev_ptr, BitVec.toNat_and, toNat_ofNat_of (by decide), show (15 : Nat) = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, h]
   decide

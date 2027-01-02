@@ -114,7 +114,7 @@ theorem slots_block (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Re
   obtain ⟨hsv, hf2, hs2, hq2⟩ := hst
   have hpc2' := hpc2.trans hret
   have sv : ∀ {r : Reg64} {v : BitVec 64}, calleeSaved r = true → reg st1.data r = v → reg st2.data r = v := fun h e ↦ (hsv _ h).trans e
-  rcases hx with ⟨h0, hk2⟩ | ⟨h0, buf, hw, hal, hnew, hk2⟩
+  rcases hx with ⟨h0, hR, hk2⟩ | ⟨h0, buf, hw, hal, hnew, hk2⟩
   · -- The block was refused.
     have hax : ∀ b, (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = b → b = true := fun b h ↦ by
       rw [eax_zero, decide_eq_false h0] at h
@@ -142,7 +142,7 @@ theorem slots_block (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Re
         · exact .inl rfl
         · exact .inr (.inr ((rg3 .rbx rfl).trans (sv rfl rbx)))
         · exact .inr (.inr ((rg3 .r14 rfl).trans (sv rfl r14)))
-      · refine .done _ (stop _ (rec_lib (fails := fun v ↦ v.setWidth 32 ≠ 0) site_slots rfl hr1 hpc1 hret her hpc2 hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
+      · refine .done _ (stop _ (rec_lib (fails := fun v ↦ v.setWidth 32 ≠ 0) site_slots rfl hr1 hpc1 hret her hpc2 hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_, hR⟩)))
         exact fun h ↦ absurd ((hl4.1.regs .rdi _ rfl).symm.trans h) (show BitVec.ofNat 64 128 ≠ 0 by decide)
     all_goals decide
   · -- The block is there.

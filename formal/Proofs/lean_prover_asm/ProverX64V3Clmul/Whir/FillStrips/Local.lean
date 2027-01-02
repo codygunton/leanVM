@@ -170,7 +170,7 @@ theorem toL (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW 
     show (BinOp.apply .mul .W64 (cntS.eval _) (BitVec.ofNat 64 8)).toNat = _
     rw [mul64, ecnt _ rfl rfl, ← BitVec.ofNat_mul, toNat_ofNat_of (by omega), Nat.mul_comm]
   refine .done _ (.inr (hcl.malloc (B := cAl0 (pd b)) (j := 51) hs hF hA sF0 sCut hm hpc hco hrsp erdi (by omega) (by omega) (by cases b <;> decide +kernel) (by cases b <;> decide) rfl rfl
-    fun st3 bs' g3 hs3 h3 hr hg ↦ ?_))
+    fun st3 bs' g3 hs3 h3 hr hnl hg ↦ ?_))
   -- the numbers of the walk over the nonzeros
   have kS : ∀ q, fillW A D c q ∨ InWords [b1] q → st3.data.dmem.get? q = st.data.dmem.get? q := h3.p.p
   have hK3 : Kd A D c w st3.data.dmem := hK.of h (by omega) fun q hq ↦ kS q (.inl hq)
@@ -211,14 +211,14 @@ theorem toL (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW 
   have q51 : g5 51 = g3 51 := h7.p.p.1.2
   have C3 := hcl.ctx (rt := rt) hs3 hp
   by_cases h0 : g3 51 = 0
-  · refine Cl.runs (Eventually.monoR (hcl.null (Cs := sites k) (by simp [cAl, Lay.cut]) h7 (j := 51) (by cases b <;> rfl) (q51.trans h0) ?_) fun _ h ↦ .inl (hstop _ h))
+  · refine Cl.runs (Eventually.monoR (hcl.null (Cs := sites k) (by simp [cAl, Lay.cut]) h7 (j := 51) (by cases b <;> rfl) (q51.trans h0) (hnl h0) ?_) fun _ h ↦ .inl (hstop _ h))
     have C4 : Ctx (fxOf (Fixs A D) (fillW A D c) m S bs' st3.data.dmem) (L (pd b)) (Gj A D) code k (step1Acc _ _ Host.exe) := ⟨hp, fun _ _ h ↦ h, C3.ok, C3.con⟩
     refine C4.go sCut h7 (by simp) noOwn (kAl b) no_dead (fun e he ↦ ?_) fun e he hcs SS st4 hm hck hpc ↦ ?_
     · simp only [eAl, List.mem_cons, List.not_mem_nil, or_false] at he; rcases he with rfl | rfl <;> trivial
     simp only [eAl, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl
     · obtain ⟨g6, h8⟩ := edTo (P' := fun _ _ ↦ True) (σ := []) (y := fun _ ↦ true) C4 h7 sCut sNo hm hpc hck rfl rfl fun _ ↦ trivial
-      exact errNo C4 (q := (2185, 2189)) (by simp) h8
+      exact errNo C4 (hnl h0) (q := (2185, 2189)) (by simp) h8
     · have := hcs (zeroS (v 51), false) (by simp [Ed.to])
       rw [zero_eval] at this
       exact absurd (q51.trans h0) (of_decide_eq_false this)

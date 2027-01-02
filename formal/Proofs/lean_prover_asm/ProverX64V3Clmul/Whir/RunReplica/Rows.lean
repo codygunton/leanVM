@@ -146,9 +146,8 @@ theorem rows64 (hN : Nums D c rep) : D.rows * 16 < 2 ^ 64 := by
   have e : D.keep = D.rows * 1024 := rfl
   omega
 
-omit [Host] in
 /-- **The test of the last row.** -/
-theorem last_eval [Kraken.Labels] {env : Env} (hN : Nums D c rep) (hr : r < D.rows) (e51 : env.vars 51 = BitVec.ofNat 64 ((D.rows - r) * 16)) :
+theorem last_eval {env : Env} (hN : Nums D c rep) (hr : r < D.rows) (e51 : env.vars 51 = BitVec.ofNat 64 ((D.rows - r) * 16)) :
     lastS.eval env = decide (r + 1 = D.rows) := by
   have h64 := rows64 hN
   have e : (Sym.bin .sub .W64 (.var 51) (.lit 16)).eval env = BitVec.ofNat 64 ((D.rows - (r + 1)) * 16) := by
@@ -159,9 +158,8 @@ theorem last_eval [Kraken.Labels] {env : Env} (hN : Nums D c rep) (hr : r < D.ro
   · rw [decide_eq_true hc, decide_eq_true (by omega)]
   · rw [decide_eq_false hc, decide_eq_false (by omega)]
 
-omit [Host] in
 /-- **The table's alignment**, as the cuts of the steps ask for it. -/
-theorem tabBd [Kraken.Labels] {env : Env} {d : DataMem} {N : Nat} {g : Nat → BitVec 64} (src : SumSrc R.A D d) (hb : env.base 13 = g 18)
+theorem tabBd {env : Env} {d : DataMem} {N : Nat} {g : Nat → BitVec 64} (src : SumSrc R.A D d) (hb : env.base 13 = g 18)
     (hc : ∀ j, 18 ≤ j → j < N → g j = Gj R D c j) (hN : 18 < N := by decide) : ∀ q ∈ [alignFact 13 32], (q.1.eval env).toNat < q.2 := by
   intro q hq
   rw [List.mem_singleton] at hq

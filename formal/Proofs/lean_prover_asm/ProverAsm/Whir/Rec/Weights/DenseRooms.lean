@@ -99,7 +99,7 @@ theorem room_high (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : 
   have f440 : FrWord m0 440 (mu - mu / 2) s1.data := g1 (by omega) (v := .bin .and .W32 (.bin .sub .W32 (.un .trunc .W32 (.var 22)) (.var 21)) (.lit 63)) (by decide +kernel) eh
   have hdi1 : reg s1.data .rdi = BitVec.ofNat 64 (Q * 8) := (rg1 .rdi rfl).trans eQ8
   refine alloc_mid halloc H hAr hSr site_high (Mid.start hM1.kept) hl1.2.2.1 hl1.2.2.2 hr1 (n := 8 * Q) (by omega) (by rw [hdi1, nat64 (by omega), Nat.mul_comm]) (rg1 .rsi (v := .lit 8) rfl)
-    (fun s2 σ2 hM2 hpc2 h0 hsv2 hr2 hstop ↦ ?_) fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
+    (fun s2 σ2 hM2 hpc2 h0 hR hsv2 hr2 hstop ↦ ?_) fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
   all_goals
     let g2 := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [reg s2.data .rax, BitVec.ofNat 64 Q]
     have hA2 : WideAt m0 recFrame [] atHa g2 := rfl
@@ -113,7 +113,7 @@ theorem room_high (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : 
   · exact (rax_not hl3.2.1.1 h0).elim
   · -- The allocation was refused.
     obtain ⟨hMr, -⟩ := seg_leaf (own1 := own) H hAr hS hM2.kept hA2 (extra_nil _) (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide +kernel) fun p hp' ↦ absurd hp' List.not_mem_nil
-    refine refused_at H hS hp hMr.kept wX2 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+    refine refused_at H hS hp hMr.kept wX2 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
     simp only [atX2, List.mem_cons, List.not_mem_nil, or_false] at hp'
     exact hp'.imp_right fun h ↦ ⟨8, by rw [h], by rw [h]; exact (hl3.1.regs .r14 (.reg .r14) rfl).trans ((hsv2 .r14 rfl).trans (rg1 .r14 (v := .lit 8) rfl))⟩
   swap
@@ -169,7 +169,7 @@ theorem room_sks (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hms : M
   have f552 := hM1.word w552 (by decide) (by decide)
   have hdi1 : reg s1.data .rdi = BitVec.ofNat 64 (mu * 8) := (rg1 .rdi rfl).trans e8
   refine alloc_mid halloc H hAr hSr site_sks (Mid.start hM1.kept) hl1.2.2.1 hl1.2.2.2 hr1 (n := 8 * mu) (by omega) (by rw [hdi1, nat64 (by omega), Nat.mul_comm]) (rg1 .rsi (v := .lit 8) rfl)
-    (fun s2 σ2 hM2 hpc2 h0 hsv2 hr2 hstop ↦ ?_) fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
+    (fun s2 σ2 hM2 hpc2 h0 hR hsv2 hr2 hstop ↦ ?_) fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
   all_goals
     let g2 := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [reg s2.data .rax, 0, BitVec.ofNat 64 mu]
     have hA2 : WideAt m0 recFrame [] atSa g2 := rfl
@@ -187,7 +187,7 @@ theorem room_sks (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hms : M
     obtain ⟨hMr, -⟩ := seg_leaf (own1 := own) H hAr hS hM2.kept hA2 (extra_nil _) (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := [(0, 80, 88), (0, 368, 376)]) (by decide +kernel) fun p hp' ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
       rcases hp' with rfl | rfl <;> exact .inl ⟨rfl, by decide⟩
-    refine refused_at H hS hp hMr.kept wX3 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+    refine refused_at H hS hp hMr.kept wX3 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
     simp only [atX3, List.mem_cons, List.not_mem_nil, or_false] at hp'
     exact hp'.imp_right fun h ↦ ⟨8, by rw [h], by rw [h]; exact (hl3.1.regs .r14 (.reg .r14) rfl).trans ((hsv2 .r14 rfl).trans (rg1 .r14 (v := .lit 8) rfl))⟩
   swap
@@ -332,7 +332,7 @@ theorem room_tens (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : 
   have rg1 : ∀ r {v : Sym}, wTe.S1.reg r = some v → reg s1.data r = v.eval (atTe.envAt k g st.data) := fun r v h ↦ hl1.1.regs r v h
   have hdi1 : reg s1.data .rdi = BitVec.ofNat 64 (8 * 2 ^ (mu / 2)) := (rg1 .rdi rfl).trans e8
   refine alloc_mid halloc H hAr hSr site_tens hM1 hl1.2.2.1 hl1.2.2.2 hr1 (n := 8 * 2 ^ (mu / 2)) (by omega) (by rw [hdi1, nat64 (by omega)]) (rg1 .rsi (v := .lit 8) rfl)
-    (fun s2 σ2 hM2 hpc2 h0 hsv2 hr2 hstop ↦ ?_) fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
+    (fun s2 σ2 hM2 hpc2 h0 hR hsv2 hr2 hstop ↦ ?_) fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
   all_goals
     let g2 := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [reg s2.data .rax, BitVec.ofNat 64 (mu / 2), BitVec.ofNat 64 q, qp, BitVec.ofNat 64 mu, BitVec.ofNat 64 (mu + 1)]
     have hA2 : WideAt m0 recFrame [] atTa g2 := rfl
@@ -351,7 +351,7 @@ theorem room_tens (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : 
       · exact ⟨rfl, .inl ⟨rfl, by decide, word_nat (hM2.word w120 (by decide) (by decide))⟩⟩
   · -- The allocation was refused.
     obtain ⟨hMr, -⟩ := seg_leaf (own1 := own) H hAr hS hM2.kept hA2 (extra_nil _) (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide +kernel) fun p hp' ↦ absurd hp' List.not_mem_nil
-    refine refused_at H hS hp hMr.kept wX4 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+    refine refused_at H hS hp hMr.kept wX4 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
     simp only [atX4, List.mem_cons, List.not_mem_nil, or_false] at hp'
     exact hp'.imp_right fun h ↦ ⟨8, by rw [h], by rw [h]; exact (hl3.1.regs .r14 (.reg .r14) rfl).trans ((hsv2 .r14 rfl).trans (rg1 .r14 (v := .lit 8) rfl))⟩
   · exact absurd ((is_eq hl3.2.1.2.1).mp ((and_same _).trans h0)) (by decide)

@@ -24,7 +24,7 @@ theorem env_vars [Host] {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : Machin
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 @[expose] public section
 
@@ -94,16 +94,16 @@ end
 
 public section
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem back (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addNeg {c n : Nat} (h : 2 ^ 64 - c ≤ n) (hc : c ≤ 2 ^ 64) : BitVec.ofNat 64 n + BitVec.ofNat 64 c = BitVec.ofNat 64 (n - (2 ^ 64 - c)) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem subNeg {c n : Nat} (hc : c ≤ 2 ^ 64) : BitVec.ofNat 64 n - BitVec.ofNat 64 c = BitVec.ofNat 64 (n + (2 ^ 64 - c)) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]

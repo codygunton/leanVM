@@ -346,17 +346,17 @@ theorem toT (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW 
   have sAb : Shape (L (pd b)) [] [] (cAb (pd b)) := sCut
   have bAb : baseOk (L (pd b)) (cAb (pd b)) = true := by cases b <;> decide +kernel
   have lAb : ∀ p ∈ (cAb (pd b)).labels, (cAb (pd b)).labels.lookup p.1 = some p.2 := by cases b <;> decide
-  refine .done _ (.inr (hcl.malloc (B := cAb (pd b)) (j := 52) hs hF hA sGe sAb hm hpc hco hrsp erdi (by omega) (by omega) bAb lAb rfl rfl fun st3 bs' g3 hs3 h3 hr hg ↦ ?_))
+  refine .done _ (.inr (hcl.malloc (B := cAb (pd b)) (j := 52) hs hF hA sGe sAb hm hpc hco hrsp erdi (by omega) (by omega) bAb lAb rfl rfl fun st3 bs' g3 hs3 h3 hr hnl hg ↦ ?_))
   have kS : ∀ q, fillW A D c q ∨ InWords [b2, b1] q → st3.data.dmem.get? q = st.data.dmem.get? q := h3.p.p
   have hM3 : ScM A D c b1 b2 w (cnt' D w) st3.data.dmem := ⟨⟨hM.kd.of h (by omega) fun q hq ↦ kS q (.inl hq), wa_keep hM.dw N1 (by omega) fun q hq ↦ kS q (.inr ⟨b1, by simp, hq⟩)⟩,
     wa_keep hM.loc N2 (by omega) fun q hq ↦ kS q (.inr ⟨b2, by simp, hq⟩)⟩
   by_cases h0 : g3 52 = 0
-  · refine Cl.runs (Eventually.monoR (hcl.null (Cs := sites k) (by simp [cAb, Lay.cut]) h3 (j := 52) (by cases b <;> rfl) h0 ?_) fun _ h ↦ .inl (hstop _ h))
+  · refine Cl.runs (Eventually.monoR (hcl.null (Cs := sites k) (by simp [cAb, Lay.cut]) h3 (j := 52) (by cases b <;> rfl) h0 (hnl h0) ?_) fun _ h ↦ .inl (hstop _ h))
     have C3 := hcl.ctx (rt := rt) hs3 hp
     have C4 : Ctx (fxOf (Fixs A D) (fillW A D c) m S bs' st3.data.dmem) (L (pd b)) (Gj A D) code k (step1Acc _ _ Host.exe) := ⟨hp, fun _ _ h ↦ h, C3.ok, C3.con⟩
     refine C4.run sAb h3 (by simp) noOwn (kAb b) trivial ⟨⟨trivial, fun _ SS st4 hm hck hpc ↦ ?_⟩, ⟨trivial, fun ⟨h1, _⟩ ↦ ?_⟩, trivial⟩
     · obtain ⟨g6, h8⟩ := edTo (P' := fun _ _ ↦ True) (σ := []) (y := fun _ ↦ true) C4 h3 sAb sNo hm hpc hck rfl rfl fun _ ↦ trivial
-      exact errNo C4 (q := (2180, 2184)) (by simp) h8
+      exact errNo C4 (hnl h0) (q := (2180, 2184)) (by simp) h8
     · exact absurd h0 (of_decide_eq_false (zero_eval.symm.trans h1))
   have htop := (hr.resolve_left fun h ↦ h0 h.1).2
   obtain rfl : bs' = [(g3 52, 8 * cnt' D w), b2, b1] := (hr.resolve_left fun h ↦ h0 h.1).1

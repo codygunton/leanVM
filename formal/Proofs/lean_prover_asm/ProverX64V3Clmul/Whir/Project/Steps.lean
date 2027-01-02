@@ -171,7 +171,7 @@ theorem HAt.div (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (
       have := (h32 rfl).2
       simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
     | false => rw [va, ite_eq_right (by decide), ite_eq_right (by decide), low_W64, ha]; exact toNat_ofNat_of hN
-  refine Eventually.thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) (step_divAcc (i := i) (j := j) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hc) h3.at2.m
+  refine Eventually.thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) (step_divAcc (i := i) (j := j) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hc) h3.at2.m
     (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hD; cases b32 <;> exact absurd hD (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
   · rw [udivW, vax, vlow]; exact gi
   · rw [umodW, vax, vlow]; exact gj

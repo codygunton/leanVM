@@ -106,7 +106,7 @@ theorem outs_room (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : 
   have a15 : reg s1.data .r15 = BitVec.ofNat 64 mu := (rg .r15 (v := .bin .and .W32 (.var 20) (.lit 63)) rfl).trans e63
   have a14 : reg s1.data .r14 = BitVec.ofNat 64 8 := rg .r14 (v := .lit 8) rfl
   have adi : reg s1.data .rdi = BitVec.ofNat 64 (24 * 2 ^ mu) := (rg .rdi (v := .bin .shl .W64 (.lit 24) (.bin .and .W32 (.var 20) (.lit 63))) rfl).trans edi
-  refine alloc_mid halloc H hAr hSr site_outs (Mid.start hM1.kept) hl.2.2.1 hl.2.2.2 hr1 (n := 24 * 2 ^ mu) (by omega) (by rw [adi, nat64 (by omega)]) (rg .rsi (v := .lit 8) rfl) (fun s2 σ2 hM2 hpc2 h0 hsv2 hr2 hstop ↦ ?_)
+  refine alloc_mid halloc H hAr hSr site_outs (Mid.start hM1.kept) hl.2.2.1 hl.2.2.2 hr1 (n := 24 * 2 ^ mu) (by omega) (by rw [adi, nat64 (by omega)]) (rg .rsi (v := .lit 8) rfl) (fun s2 σ2 hM2 hpc2 h0 hR hsv2 hr2 hstop ↦ ?_)
     fun s2 σ2 hM2 hpc2 h0 h8 hno2 hsv2 hr2 ↦ ?_
   all_goals
     let g2 := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [reg s2.data .rax, BitVec.ofNat 64 mu, BitVec.ofNat 64 (mu / 2)]
@@ -118,7 +118,7 @@ theorem outs_room (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : 
       (fun p hp' ↦ absurd hp' List.not_mem_nil) (fun p hp' ↦ absurd hp' List.not_mem_nil) ⟨trivial, trivial, trivial⟩ (.refl s2) ⟨fun s3 hl3 hr3 ↦ ?_, fun s3 hl3 hr3 ↦ ?_, trivial⟩
   · -- The buffer was refused.
     obtain ⟨hM3, -⟩ := seg_leaf (own1 := own) H hAr hS hM2.kept hA2 (extra_nil _) (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide +kernel) fun p hp' ↦ absurd hp' List.not_mem_nil
-    refine refused_at (d := 8) H hS hp hM3.kept vBR ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+    refine refused_at (d := 8) H hS hp hM3.kept vBR ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ ?_) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
     simp only [rBR, List.mem_cons, List.not_mem_nil, or_false] at hp'
     exact hp'.imp_right fun h ↦ ⟨8, by rw [h], by rw [h]; exact (hl3.1.regs .r14 (.reg .r14) rfl).trans ((hsv2 .r14 rfl).trans a14)⟩
   · exact absurd ((is_eq hl3.2.1.1).mp ((and_same _).trans h0)) (by decide)

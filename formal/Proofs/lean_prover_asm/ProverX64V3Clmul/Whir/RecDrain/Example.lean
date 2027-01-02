@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Whir.RecDrain.Contract
+public import ProverX64V3Clmul.Whir.ExampleLabels
 public import ProverAsm.Witness.Commit
 
 /-!
@@ -22,8 +23,11 @@ set_option maxRecDepth 100000
 @[expose] public section
 
 /-- The `tls_index` at `0x1000`, the table at `0x2000`, the runtime's GOT slots from `0x3000`. -/
-@[instance_reducible] def exLabels : Kraken.Labels := ⟨fun l ↦ some <|
-  if l = tlsIdxLabel then 0x1000 else if l = tabLabel then 0x2000 else if l ∈ runtimeSyms.map gotLabel then Int64.ofNat (0x3000 + 8 * (runtimeSyms.map gotLabel).idxOf l) else 0⟩
+def exLab (l : Label) : Int64 :=
+  if l = tlsIdxLabel then 0x1000 else if l = tabLabel then 0x2000 else if l ∈ runtimeSyms.map gotLabel then Int64.ofNat (0x3000 + 8 * (runtimeSyms.map gotLabel).idxOf l) else 0
+
+/-- The labels that the proofs read. -/
+def exNeeded : List Label := [tlsIdxLabel, tabLabel] ++ runtimeSyms.map gotLabel
 
 def exP : Prm where
   T := 2
@@ -52,8 +56,6 @@ end
 
 public section
 
-attribute [local instance] exLabels
-
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by decide +kernel
 theorem hold (i : Nat) (h : i < ents.length) : HoldsAt mem ents[i].1 ents[i].2.2 := holdsAt_storeAll ents {} ents_len layOk _ (List.getElem_mem h)
@@ -69,11 +71,13 @@ theorem slots_mapped : Mapped mem exP.base 256 := mapped_of (hold 8 (by decide))
 theorem slot_eq {i : Nat} (hi : i < 2) : exP.slot i = exP.base + BitVec.ofNat 64 (128 * i) ∧ 128 * i + 32 ≤ 256 := ⟨rfl, by omega⟩
 
 /-- **The premises of `rec_run` hold together**, for a pool of two threads. -/
-theorem rec_example : RecIn exP mem ∧ RecPlaces exP fun q ↦ rdB exP q ∨ InRange exP.base 256 q := by
+theorem rec_example [Host] (hl : LabelsAt exLab exNeeded) : RecIn exP mem ∧ RecPlaces exP fun q ↦ rdB exP q ∨ InRange exP.base 256 q := by
   have hs : ∀ i < 2, OptEAt mem (exP.slot i) none := fun i hi ↦ by
     rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl
     · exact word 8 0 (by decide) (by decide) (by decide) (by decide +kernel)
     · exact word 8 128 (by decide) (by decide) (by decide) (by decide +kernel)
+  have ht : (Kraken.label! tlsIdxLabel).toBitVec = 0x1000 := (congrArg Int64.toBitVec (hl _ (by decide +kernel))).trans (by decide +kernel)
+  have hb : (Kraken.label! tabLabel).toBitVec = 0x2000 := (congrArg Int64.toBitVec (hl _ (by decide +kernel))).trans (by decide +kernel)
   refine ⟨⟨fun cell hc ha ↦ show RecDrainInvOf (fun _ ↦ True) exP.T exP.data exP.v exP.rc exP.mc exP.pv exP.ev cell exP.base exP.pp exP.ep exP.p exP.eq mem from
     ⟨word 0 0 (by decide) (by decide) (by decide) (by decide +kernel), word 0 8 (by decide) (by decide) (by decide) (by decide +kernel),
       word 1 0 (by decide) (by decide) (by decide) (by decide +kernel), word 1 8 (by decide) (by decide) (by decide) (by decide +kernel),
@@ -82,16 +86,16 @@ theorem rec_example : RecIn exP mem ∧ RecPlaces exP fun q ↦ rdB exP q ∨ In
       word 4 8 (by decide) (by decide) (by decide) (by decide +kernel), word 4 16 (by decide) (by decide) (by decide) (by decide +kernel),
       word 5 8 (by decide) (by decide) (by decide) (by decide +kernel), word 5 16 (by decide) (by decide) (by decide) (by decide +kernel),
       by decide, ⟨by unfold NoWrap; decide, hold 6 (by decide)⟩, ⟨by unfold NoWrap; decide, hold 7 (by decide)⟩, by unfold NoWrap; decide, by decide,
-      fun i hi _ ↦ ⟨⟨none, hs i hi⟩, fun j hj ↦ ?_⟩, ?_, by unfold NoWrap; decide +kernel, ?_, ?_, by decide +kernel, by unfold NoWrap; decide +kernel, by unfold Apart; decide +kernel,
-      fun r hr ↦ ?_, by unfold Apart; decide, by unfold Apart; decide⟩, hs, by decide, by unfold Apart; decide +kernel⟩, fun q h ↦ .inl h, fun q h ↦ ⟨.inr h, ?_⟩⟩
+      fun i hi _ ↦ ⟨⟨none, hs i hi⟩, fun j hj ↦ ?_⟩, ?_, by unfold NoWrap; rw [ht]; decide +kernel, ?_, ?_, by rw [hb]; decide +kernel, by unfold NoWrap; rw [hb]; decide +kernel, by unfold Apart; rw [hb]; decide +kernel,
+      fun r hr ↦ ?_, by unfold Apart; decide, by unfold Apart; decide⟩, hs, by decide, by unfold Apart; rw [show tlsA = 0x1000 from ht]; decide +kernel⟩, fun q h ↦ .inl h, fun q h ↦ ⟨.inr h, ?_⟩⟩
   · have := (slot_eq hi).2
     rw [show slotAddr exP.base i = _ from (slot_eq hi).1, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact slots_mapped _ (by omega)
-  · rw [show (Kraken.label! tlsIdxLabel).toBitVec = 0x1000 by decide +kernel]
+  · rw [ht]
     exact mapped_of (hold 9 (by decide)) 16 (by decide)
-  · rw [show (Kraken.label! tlsIdxLabel).toBitVec = 0x1000 by decide +kernel]
+  · rw [ht]
     exact word 9 8 (by decide) (by decide) (by decide) (by decide +kernel)
-  · rw [show (Kraken.label! tabLabel).toBitVec = 0x2000 by decide +kernel]
+  · rw [hb]
     exact hold 10 (by decide)
   · simp only [envRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -100,7 +104,7 @@ theorem rec_example : RecIn exP mem ∧ RecPlaces exP fun q ↦ rdB exP q ∨ In
     have e : exP.base.toNat = 0x2000800 ∧ slotBytes * exP.T = 256 := by decide
     rw [e.1, e.2] at hq
     have := q.isLt
-    exact ProverAsm.Witness.Commit.gotApart_at (g := 0x3000) (by decide +kernel) (by omega) (by decide) (.inl (by omega))
+    exact ProverAsm.Witness.Commit.gotApart_at (g := 0x3000) (fun l hL ↦ by rw [hl.gotAddr (List.mem_append_right _ (List.mem_map_of_mem hL))]; exact (by decide +kernel : ∀ l ∈ runtimeSyms, (exLab (gotLabel l)).toBitVec = BitVec.ofNat 64 (0x3000 + 8 * runtimeSyms.idxOf l)) l hL) (by omega) (by decide) (.inl (by omega))
 
 #guard_axioms rec_example
 

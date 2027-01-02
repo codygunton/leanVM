@@ -35,6 +35,10 @@ structure RecIn [Host] (P : Prm) (e : DataMem) : Prop where
   few : slotBytes * P.T < 2 ^ 62
   tls : Apart tlsA 16 P.base (slotBytes * P.T)
 
+/-- The same memory at the host with another cause of a refusal. -/
+theorem RecIn.because [Host] {P : Prm} {e : DataMem} (short : Prop) (h : RecIn P e) : @RecIn (Host.because short) P e :=
+  @RecIn.mk (Host.because short) _ _ h.inv h.empty h.few h.tls
+
 /-- The environment's words, as `envRegions`, without the worker's number. -/
 def rdEnv (P : Prm) : List (BitVec 64 × Nat) := [(P.data, 16), (P.v, 24), (P.rc, 8), (P.mc, 16), (P.pv + 8#64, 16), (P.ev + 8#64, 16)]
 

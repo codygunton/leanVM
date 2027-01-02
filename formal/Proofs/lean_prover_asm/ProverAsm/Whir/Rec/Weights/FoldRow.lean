@@ -72,7 +72,7 @@ theorem refused_at {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home
     (hw : run recCode jt' cuts' A.i A.S = some [⟨[], S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i1⟩])
     (hrs : (A.rs = [(17, recFrame + 16)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = [])) (hret : A.ret = i1)
     (hregs : ∀ p ∈ A.regs, p = (.rsp, .ptr 0 8) ∨ ∃ n, p.2 = .lit n ∧ reg st.data p.1 = BitVec.ofNat 64 n) (hdi : S0.reg .rdi = some (.lit d)) (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
-    {R : MachineState → Prop} (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') (hd : BitVec.ofNat 64 d ≠ 0 := by decide) : Eventually (step1 Host.exe) R st := by
+    (href : Host.refuses) {R : MachineState → Prop} (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') (hd : BitVec.ofNat 64 d ≠ 0 := by decide) : Eventually (step1 Host.exe) R st := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hrs
   let g := gv st.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) []
   have hA : WideAt m0 recFrame [] A g := by
@@ -82,7 +82,7 @@ theorem refused_at {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home
   have hE : Extra S m0 st.data [] := ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩
   refine seg_walk H hS hp hk hw hA hE hpc (fun p hp' ↦ (hregs p hp').imp_right fun ⟨n, a, b⟩ ↦ .inr (by rw [a]; exact b)) (fun w hw ↦ absurd (h2 ▸ hw) List.not_mem_nil) (fun p hp' ↦ absurd (h3 ▸ hp') List.not_mem_nil)
     (fun p hp' ↦ absurd (h4 ▸ hp') List.not_mem_nil) (fun p hp' ↦ absurd (h5 ▸ hp') List.not_mem_nil) (fun p hp' ↦ absurd (h6 ▸ hp') List.not_mem_nil)
-    ⟨by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial⟩ hr ⟨fun st3 hl3 hr3 ↦ .done _ (stop st3 hr3 (.inl ⟨hl3.2.2.1, ?_⟩)), trivial⟩
+    ⟨by show (Host.addrOf (k + A.ret)).toBitVec = _; rw [hret], trivial⟩ hr ⟨fun st3 hl3 hr3 ↦ .done _ (stop st3 hr3 (.inl ⟨hl3.2.2.1, ?_, href⟩)), trivial⟩
   rw [show reg st3.data .rdi = _ from hl3.1.regs .rdi _ hdi]
   exact hd
 
@@ -195,7 +195,7 @@ theorem row_turn (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
     exact .inl ⟨rfl, by decide⟩
   obtain ⟨hM1, -, rg1, -⟩ := seg_leaf H hAr hS hk hA3 hE3 hM.sub hl1 (f' := recFrame + 8) (o := 0) rfl (by omega) w_lims.2.2.2.2.1 limC_in
   have hM1 := (hM.trans_keep hM1).norm (L' := limR) (by decide)
-  refine alloc_mid halloc H hAr hSr site_row hM1 hl1.2.2.1 hl1.2.2.2 hr1 (n := 24 * N) (by omega) ?_ (rg1 .rsi rfl) (fun st2 σ2 hM2 hpc2 h0 hsv2 hr2 hstop ↦ ?_) fun st2 σ2 hM2 hpc2 h0 hal8 hno hsv2 hr2 ↦ ?_
+  refine alloc_mid halloc H hAr hSr site_row hM1 hl1.2.2.1 hl1.2.2.2 hr1 (n := 24 * N) (by omega) ?_ (rg1 .rsi rfl) (fun st2 σ2 hM2 hpc2 h0 hR hsv2 hr2 hstop ↦ ?_) fun st2 σ2 hM2 hpc2 h0 hal8 hno hsv2 hr2 ↦ ?_
   · rw [rg1 .rdi rfl]
     exact nat64 hN64
   · -- Refused.
@@ -222,7 +222,7 @@ theorem row_turn (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
     · obtain rfl := List.mem_singleton.mp hp'
       exact ⟨0, _, rfl, rfl, rfl⟩
     · obtain ⟨hM3, -, -, -⟩ := seg_leaf (own1 := own) H hAr hS hk2 hA4 hE4 (fun _ h ↦ h) hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide) fun p hp' ↦ absurd hp' List.not_mem_nil
-      exact refused_at H hS hp hM3.kept wC ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ .inl (List.mem_singleton.mp hp')) rfl hl3.2.2 hr3 fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
+      exact refused_at H hS hp hM3.kept wC ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (fun p hp' ↦ .inl (List.mem_singleton.mp hp')) rfl hl3.2.2 hr3 (by assumption) fun st' h1 h2 ↦ stop _ (hstop st' h1 h2)
     · exact absurd h0 fun h ↦ absurd ((is_eq hl3.2.1.1).mp ((and_same _).trans h)) (by decide)
   -- The copy.
   have hk2 := hM2.kept
