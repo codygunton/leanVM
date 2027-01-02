@@ -140,7 +140,7 @@ private theorem poolAtStart_mask : @PoolAtStart (H.mask N) = @PoolAtStart H := b
   simp only [noPool_mask]
   rw [mask_inst]
 
-private theorem tlsByte_mask : @TlsByte (H.mask N) = @TlsByte H := by
+theorem tlsByte_mask : @TlsByte (H.mask N) = @TlsByte H := by
   funext x0 x1 x2
   unfold TlsByte
   rw [mask_inst]
@@ -311,7 +311,7 @@ private theorem startKept_mask : @StartKept (H.mask N) = @StartKept H := by
     exact @StartKept.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ _
       (by same_at_mask h0 [setupLeft_mask]) (by same_at_mask h1 [setupLeft_mask]) (by same_at_mask h2 [setupLeft_mask]) (by same_at_mask h3 [setupLeft_mask]) (by same_at_mask h4 [setupLeft_mask]) (by same_at_mask h5 [setupLeft_mask]) (by same_at_mask h6 [setupLeft_mask]) (by same_at_mask h7 [setupLeft_mask]) (by same_at_mask h8 [setupLeft_mask]) (by same_at_mask h9 [setupLeft_mask]) (by same_at_mask h10 [setupLeft_mask]) (by same_at_mask h11 [setupLeft_mask]) (by same_at_mask h12 [setupLeft_mask]) (by same_at_mask h13 [setupLeft_mask])
 
-private theorem buildPreAt_mask : @BuildPreAt (H.mask N) = @BuildPreAt H := by
+theorem buildPreAt_mask : @BuildPreAt (H.mask N) = @BuildPreAt H := by
   delta BuildPreAt
   simp only [poolAtStart_mask]
   rw [mask_inst]

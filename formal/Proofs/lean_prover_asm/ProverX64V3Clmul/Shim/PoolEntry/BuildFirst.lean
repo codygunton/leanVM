@@ -31,7 +31,7 @@ namespace ProverX64V3Clmul.Shim.PoolEntry
 open NativeRustcX64 NativeRustcX64.Sym Wave0.Runtime Frozen.P05
 open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove.Progress
-open ProverAsm.Contract.Prove.EntryImage (joinedAt_mask at2_mask pd_mask)
+open ProverAsm.Contract.Prove.EntryImage (joinedAt_mask at2_mask pd_mask buildPreAt_mask tlsByte_mask)
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.TableFill
 open ProverX64V3Clmul.DispKit ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Prove (CpuProveExecution.code)
@@ -52,7 +52,7 @@ structure BuildContracts [Host] (rt : Runtime) (S Sw Sb Sm : Nat) (tb cell : Bit
   committed : NCommittedSpec
 
 /-- **The result of the build's clause** at the end `m'` of a build from `m`: the pool after one dispatch, its placement, and `IN_TASK` clear. -/
-def BuildKept [Kraken.Labels] (rt : Runtime) (σ : RtState) (T : Nat) (p wp cell tb : BitVec 64) (sc : Scratches) (a : BuildArgs) (m m' : MachineData) : Prop :=
+def BuildKept [Host] (rt : Runtime) (σ : RtState) (T : Nat) (p wp cell tb : BitVec 64) (sc : Scratches) (a : BuildArgs) (m m' : MachineData) : Prop :=
   ∃ σ' lines, DispatchRt rt σ σ' p wp cell T sc a.taken lines m m' ∧ PoolPlacement σ' T p wp cell { sc with lines := lines } m'.dmem ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
 
 /-- **The pool over the build on one execution `r`**, which is at 118 at the place `i1`: the cuts at 1856, 2009 and 2656, each at the first place at its address from the last one on, or a stop no later; at 2656 the result (`BuildKept`). A stop is a failed allocation (`FailStop`), and only where the arguments do not
@@ -208,6 +208,46 @@ private theorem x20_cut : @X20 (cutHost H n) = @X20 H := by
   unfold X20
   simp only [joinedAt_mask]
 
+private theorem stopOk_cut : @StopOk (cutHost H n) = @StopOk H := by
+  have hf : @FailStop (cutHost H n) = @FailStop H := by
+    funext st
+    unfold FailStop
+    rw [mask_inst]
+    rfl
+  have hs : @AtStop (@instLabelsOfHost (cutHost H n)) = @AtStop (@instLabelsOfHost H) := congrArg @AtStop mask_inst
+  funext x0 x1
+  refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · obtain ⟨h1, h2⟩ := h
+    rw [hf] at h1
+    rw [hs] at h2
+    exact ⟨h1, h2⟩
+  · obtain ⟨h1, h2⟩ := h
+    refine @StopOk.mk (cutHost H n) _ _ ?_ ?_
+    · rw [hf]; exact h1
+    · rw [hs]; exact h2
+
+private theorem preHeld_cut : @BuildPreHeld (cutHost H n) = @BuildPreHeld H := by
+  delta BuildPreHeld
+  simp only [buildPreAt_mask]
+
+/-- `h` is the goal, but for the host (cut or not) at which the labels are taken. -/
+local macro "field_cut" h:ident : tactic =>
+  `(tactic| first | exact $h | (rw [mask_inst] at $h:ident; exact $h) | (rw [mask_inst]; exact $h))
+
+private theorem placement_cut : @PoolPlacement (cutHost H n) = @PoolPlacement H := by
+  funext x0 x1 x2 x3 x4 x5 x6
+  refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := h
+    simp only [tlsByte_mask] at h3
+    exact ⟨by field_cut h1, by field_cut h2, by field_cut h3, by field_cut h4⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := h
+    exact @PoolPlacement.mk (cutHost H n) _ _ _ _ _ _ _ (by field_cut h1) (by field_cut h2) (by simp only [tlsByte_mask]; field_cut h3) (by field_cut h4)
+
+private theorem kept_cut : @BuildKept (cutHost H n) = @BuildKept H := by
+  delta BuildKept
+  simp only [placement_cut]
+  rw [mask_inst]
+
 private theorem bodies_cut (hc : Placed CpuProveExecution.code k) (hs : siteOk CpuProveExecution.code n = true) (hb : BodiesPlaced buildAll) : @BodiesPlaced (cutHost H (k + n)) buildAll := fun c h ↦
   (hb c h).imp fun _ ↦ placed_cut hc hs (List.all_eq_true.1 all_apart c h)
 
@@ -218,45 +258,44 @@ end
 section
 variable {H H' : Host} {Stp : MachineState → Prop} {rt : Runtime} {S Sw Sbuild Sb Sm Ss Sr Sd S2 : Nat} {tb cell : BitVec 64} {off k : Nat} {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
-private theorem first1856 (hH : H' = cutHost H (k + 1856)) (hst : @StopOk (@instLabelsOfHost H) Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
-    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h : @BuildPreHeld (@instLabelsOfHost H) rt Sbuild σ T p wp cell tb sc proveBuildLoc a m) (hN : ∀ x, x = @Host.addrOf H (k + 1856) → ¬ H.library.entry x) (hb0 : m.fsBase = H.tp) :
+private theorem first1856 (hH : H' = cutHost H (k + 1856)) (hst : @StopOk H Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
+    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (h : @BuildPreHeld H rt Sbuild σ T p wp cell tb sc proveBuildLoc a m) (hN : ∀ x, x = @Host.addrOf H (k + 1856) → ¬ H.library.entry x) (hb0 : m.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (k + 1856)) (fun s ↦ @X18 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s ∨ Stp s) ⟨m, @Host.addrOf H (k + 118)⟩ := by
-  have hst' : StopOk Stp a := by rw [hH, @cut_inst H _]; exact hst
+  have hst' : StopOk Stp a := by rw [hH, @stopOk_cut H _]; exact hst
   have hb' : BodiesPlaced buildAll := hH ▸ @bodies_cut H _ _ hp cut_sites.1 hb
   obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of ((@execution_cuts H H' k hp).1 hH) hb'
-  have r := to1856 (Stp := Stp) hc hs (lib_of C hst'.fail hb' hSs h1 h2 h3 h4) (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (by rw [hH, @cut_inst H _]; exact h)
+  have r := to1856 (Stp := Stp) hc hs (lib_of C hst'.fail hb' hSs h1 h2 h3 h4) (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (by rw [hH, @preHeld_cut H _]; exact h)
   subst hH
   simp only [mask_addrOf, x18_cut] at r
   exact (@firstAt_iff H _ _ _ hN hb0).2 r
 
-private theorem first2009 (hH : H' = cutHost H (k + 2009)) (hst : @StopOk (@instLabelsOfHost H) Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
-    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (htb : sc.tbs 0 = tb) (h : @BuildPreHeld (@instLabelsOfHost H) rt Sbuild σ T p wp cell tb sc proveBuildLoc a m)
+private theorem first2009 (hH : H' = cutHost H (k + 2009)) (hst : @StopOk H Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
+    (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw) (htb : sc.tbs 0 = tb) (h : @BuildPreHeld H rt Sbuild σ T p wp cell tb sc proveBuildLoc a m)
     {s : MachineState} (hX : @X18 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s) (hN : ∀ x, x = @Host.addrOf H (k + 2009) → ¬ H.library.entry x) (hb0 : s.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (k + 2009)) (fun e ↦ Stp e ∨ e.pc = @Host.addrOf H (k + 2009) ∧ True ∧ @X20 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s e) s := by
-  have hst' : StopOk Stp a := by rw [hH, @cut_inst H _]; exact hst
+  have hst' : StopOk Stp a := by rw [hH, @stopOk_cut H _]; exact hst
   have hb' : BodiesPlaced buildAll := hH ▸ @bodies_cut H _ _ hp cut_sites.2.1 hb
   obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of ((@execution_cuts H H' k hp).2.1 hH) hb'
-  have r := to2009 (Stp := Stp) hc hs (lib_of C hst'.fail hb' hSs h1 h2 h3 h4) htb (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (s := s) (by rw [hH, @cut_inst H _]; exact h) (by rw [hH, @x18_cut H _]; exact hX)
+  have r := to2009 (Stp := Stp) hc hs (lib_of C hst'.fail hb' hSs h1 h2 h3 h4) htb (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (s := s) (by rw [hH, @preHeld_cut H _]; exact h) (by rw [hH, @x18_cut H _]; exact hX)
   subst hH
   simp only [mask_addrOf, x20_cut] at r
   exact (@firstAt_iff H _ _ _ hN hb0).2 r
 
-private theorem first2656 {Sp Sf SdFill : Nat} (hH : H' = cutHost H (k + 2656)) (hst : @StopOk (@instLabelsOfHost H) Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
+private theorem first2656 {Sp Sf SdFill : Nat} (hH : H' = cutHost H (k + 2656)) (hst : @StopOk H Stp a) (hp : @Placed H CpuProveExecution.code k) (hb : @BodiesPlaced H buildAll) (C : BuildContracts rt S Sw Sb Sm tb cell sc.off)
     (hs : BuildStacks (rt.withBudget S) Sbuild Sr Ss Sd S2 Sm) (hSs : 13696 ≤ Ss) (h1 : S ≤ Sr) (h2 : Sb ≤ Sr) (h3 : S ≤ Sd) (h4 : Sd ≤ Sw)
     (hSp : Sp + 8 ≤ Sbuild) (hSf : Sf + 8 ≤ Sbuild) (f1 : S ≤ SdFill) (f2 : SdFill ≤ Sw) (f3 : S + 72464 ≤ Sf) (f4 : 72464 + SdFill + drainFrame ≤ Sf) (hcs : ClaimStack rt SdFill) (hSp2 : S + 512 ≤ Sp)
-    (h : @BuildPreHeld (@instLabelsOfHost H) rt Sbuild σ T p wp cell tb sc proveBuildLoc a m) (hP : @PoolPlacement (@instLabelsOfHost H) σ T p wp cell sc m.dmem) (hτ : TausFit a.layout)
+    (h : @BuildPreHeld H rt Sbuild σ T p wp cell tb sc proveBuildLoc a m) (hP : @PoolPlacement H σ T p wp cell sc m.dmem) (hτ : TausFit a.layout)
     {s e : MachineState} (hX : @X20 H (rt.withBudget S) Sbuild k σ T p wp cell tb sc a m s e) (hN : ∀ x, x = @Host.addrOf H (k + 2656) → ¬ H.library.entry x) (hb0 : e.data.fsBase = H.tp) :
-    @FirstAt H (· = @Host.addrOf H (k + 2656)) (fun st ↦ Stp st ∨ st.pc = @Host.addrOf H (k + 2656) ∧ @BuildKept (@instLabelsOfHost H) rt σ T p wp cell tb sc a m st.data) e := by
-  have hst' : StopOk Stp a := by rw [hH, @cut_inst H _]; exact hst
+    @FirstAt H (· = @Host.addrOf H (k + 2656)) (fun st ↦ Stp st ∨ st.pc = @Host.addrOf H (k + 2656) ∧ @BuildKept H rt σ T p wp cell tb sc a m st.data) e := by
+  have hst' : StopOk Stp a := by rw [hH, @stopOk_cut H _]; exact hst
   have hb' : BodiesPlaced buildAll := hH ▸ @bodies_cut H _ _ hp cut_sites.2.2 hb
   have hp' := (@execution_cuts H H' k hp).2.2 hH
   obtain ⟨_, _, _, _, _, _, _, hc⟩ := code_of hp' hb'
   have L := lib_of C hst'.fail hb' hSs h1 h2 h3 h4
   have r := to2656 (Stp := Stp) hc hs L C.copy (fills_of hp' C hb' L hs.lib hSp hSf f1 f2 f3 f4 hcs hSp2) (σ := σ) (T := T) (p := p) (wp := wp) (a := a) (m := m) (s := s) (e := e)
-    (by rw [hH, @cut_inst H _]; exact h) (by rw [hH, @cut_inst H _]; exact hP) hτ (by rw [hH, @x20_cut H _]; exact hX)
+    (by rw [hH, @preHeld_cut H _]; exact h) (by rw [hH, @placement_cut H _]; exact hP) hτ (by rw [hH, @x20_cut H _]; exact hX)
   subst hH
-  simp only [mask_addrOf] at r
-  rw [mask_inst] at r
+  simp only [mask_addrOf, kept_cut] at r
   exact (@firstAt_iff H _ _ _ hN hb0).2 r
 
 end

@@ -96,7 +96,7 @@ example (B S : Nat) (hS : 832 + B ≤ S) (r : Nat → MachineState) (p : Nat) (�
   obtain ⟨_, h4⟩ := P.openC
   obtain ⟨_, h5⟩ := P.interrupted
   obtain ⟨_, h6⟩ := P.once
-  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 r p σ m ht (hL.calls.on ht hb) h0 hm hc
+  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 r p σ m ht hb (hL.calls.on ht hb) h0 hm hc
 
 end
 

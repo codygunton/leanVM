@@ -76,7 +76,7 @@ def SCtx.Chg (C : SCtx) (q : BitVec 64) : Prop :=
   C.Born q ∨ InRange C.sv 24 q ∨ wakeSt C.R C.S q
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **What the loop takes** at its start. -/
 structure SFix (rt : Runtime) (C : SCtx) : Prop where

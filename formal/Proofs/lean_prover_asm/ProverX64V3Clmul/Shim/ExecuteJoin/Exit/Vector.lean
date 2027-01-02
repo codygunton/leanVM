@@ -41,14 +41,14 @@ theorem dword_of (d : DataMem) (a : BitVec 64) {j : Nat} (hj : j < 4) : wordOf d
 
 /-- **`vpmovzxdq` from memory** at directive `i`: the four `u32` at `A` in the register `r`. -/
 theorem zx_step [Host] {k : Nat} (hp : Placed ec k) {i : Nat} {r : RegMm} {sw : AvxWidth} {a : AddrExpr} (hc : ec[i]? = some (.instr (.avx .W64 .W256 (.vpmovzx .W32 .W64 (.ymm r) (.mem (w := sw) a))))) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) {A : BitVec 64}
-    (hA : ∀ p, (a.interp (address_size := ⟨.W64⟩) st.data.regs p).zeroExtend 64 = A) (hmap : Mapped st.data.dmem A 16) :
+    (hseg : a.seg = none) (hA : ∀ p, (a.interp (address_size := ⟨.W64⟩) st.data.regs p).zeroExtend 64 = A) (hmap : Mapped st.data.dmem A 16) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (i + 1)) ∧ st'.data.regs = st.data.regs ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧ (∀ r', r ≠ r' → st'.data.zmms.get512 r' = st.data.zmms.get512 r') ∧
       ∀ j < 4, lane64 (st'.data.zmms.get512 r) j = BitVec.ofNat 64 (wordOf st.data.dmem (A + BitVec.ofNat 64 (4 * j)) 4)) st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
   refine Eventually.step1 (Host.eventually_of_interpE (env := Env.ofMachine m [(A, 16)]) (Cfg.placed_infix hp hc) ?_)
-  simp only [Directive.interp, Instr.interp, AvxOperation.interp, AvxRegOrMem.interpLowBytes]
+  simp only [Directive.interp, Instr.interp, AvxOperation.interp, AvxRegOrMem.interpLowBytes, MachineData.linear, MachineData.linearAt, hseg]
   rw [hA]
   refine Kraken.Effects.AllAcc.read (fun j hj ↦ ⟨0, A, 16, rfl, j, hj, rfl⟩) ?_
   have hl : Mem.loadInt m.dmem A (AvxWidth.W256.bits / Width.W64.bits * Width.W32.bytes) = some ((wordOf m.dmem A 16 : Nat) : Int) := by
