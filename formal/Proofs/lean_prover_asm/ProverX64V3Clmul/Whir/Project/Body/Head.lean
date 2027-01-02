@@ -20,11 +20,11 @@ public section
 macro "nums_at " n:term:max p:term:max " at " h:ident : tactic => `(tactic| (simp only [nv, nb, ok, okB, env_vars, Nat.reduceLeDiff, Nat.reduceSub, Nat.reducePow, ite_true, ite_false, Nat.reduceLT, true_and, and_true,
   false_implies, true_implies, implies_true, forall_const, Nat.not_lt_zero, Nat.and_self, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true', Bool.not_eq_false', Nat.le_refl,
   Bool.and_eq_true, Bool.or_eq_true, Bool.and_eq_false_iff, Bool.or_eq_false_iff, ($n).v24, ($n).v25, ($n).v26, ($n).v27, ($n).v29, ($n).v30, ($n).v31, ($n).v33, ($n).v53, ($n).v60, ($n).v61,
-  ($n).v62, ($n).v63, ($n).v64, ($n).v65, ($p).lane, ($p).lo, ($p).hi, ($p).blk'] at $h:ident))
+  ($n).v62, ($n).v63, ($n).v64, ($n).v65, ($n).v69, ($p).lane, ($p).lo, ($p).hi, ($p).blk'] at $h:ident))
 macro "nums " n:term:max p:term:max : tactic => `(tactic| (simp only [nv, nb, ok, okB, env_vars, Nat.reduceLeDiff, Nat.reduceSub, Nat.reducePow, ite_true, ite_false, Nat.reduceLT, true_and, and_true,
   false_implies, true_implies, implies_true, forall_const, Nat.not_lt_zero, Nat.and_self, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true', Bool.not_eq_false', Nat.le_refl,
   Bool.and_eq_true, Bool.or_eq_true, Bool.and_eq_false_iff, Bool.or_eq_false_iff, ($n).v24, ($n).v25, ($n).v26, ($n).v27, ($n).v29, ($n).v30, ($n).v31, ($n).v33, ($n).v53, ($n).v60, ($n).v61,
-  ($n).v62, ($n).v63, ($n).v64, ($n).v65, ($p).lane, ($p).lo, ($p).hi, ($p).blk']))
+  ($n).v62, ($n).v63, ($n).v64, ($n).v65, ($n).v69, ($p).lane, ($p).lo, ($p).hi, ($p).blk']))
 
 /-- What a condition of a leaf says of the numbers. -/
 theorem cond_nb [Kraken.Labels] {E : Env} {c : SBool} {v : Bool} (h : c.eval E = v) (ho : okB E c) : nb E c = v := (nb_eval c ho).symm.trans h
