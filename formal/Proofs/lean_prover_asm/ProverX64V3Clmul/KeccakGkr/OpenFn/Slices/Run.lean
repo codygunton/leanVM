@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.SlotSlices (sliceCalls slotK slotW SlotVec valE accOf slots_total)
-open ProverAsm.Contract.Prove.Cut (allocsOf sitesOf callsIn)
+open ProverAsm.Contract.Prove.Cut (allocsOf sitesOf)
 
 set_option Elab.async false
 
