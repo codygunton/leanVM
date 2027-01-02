@@ -18,7 +18,7 @@ first group is below its last).
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (badd bsub bmul band bshl bshr bult)
@@ -84,6 +84,7 @@ theorem msgAt_first {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 theorem g0_17 : g0 m0 17 = rspOf m0 - BitVec.ofNat 64 48 := by
   rw [g0, entryG_low (by decide)]; rfl
@@ -258,14 +259,20 @@ theorem en_bs (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 �
 /-- **The prologue** to `f`: the frame pushed, RSP realigned, the local area and the return slot new
 on the stack, the groups' count's word and the `SplitEq`'s header new read-only regions. -/
 theorem en_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (fun st => ∃ g, At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) f (PF S m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (by omega)
   have hst := TaskPre.stack hpre.1
   have hlt := locTop_le hpre hS
   have h48 := TaskPre.rsp_sub_toNat hpre.1 (n := 48) (by omega)
-  refine At2.walk hp hA (cuts := [f.i]) (jt := jt) wEn ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wIn_of (l := [(17, 56), (5, 96)]) (by decide) fun p h => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+    rcases h with rfl | rfl
+    · exact wIn_frame (outs := [(reg m0 .rdi, 96)]) hA.fixed (show 48 ≤ S by omega)
+    · show ∀ i < 96, C.Wr (g0 m0 5 + BitVec.ofNat 64 i)
+      rw [show g0 m0 5 = reg m0 .rdi from hA.fixed.regs .rdi]
+      exact wIn_out (m0 := m0) (S := S) (outs := [(reg m0 .rdi, 96)]) (List.mem_singleton_self _)) (cuts := [f.i]) (jt := jt) wEn ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entryT.envAt k (g0 m0) m0
   have hr := entry_regions (k := k) (m0 := m0) (d := m0)
   have hb0 : env.base 0 = rspOf m0 - BitVec.ofNat 64 48 := by
@@ -473,7 +480,7 @@ theorem f_acc {env : Env} :
 theorem ft_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) f (PF S m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually C.tr
       (AtL k S values ones eq task m0 lc (task * Vertical.TASK) (task * Vertical.TASK) (fun _ => True)) st := by
   obtain ⟨hB, h36, h23⟩ := hA.p
   have hf := hA.fixed
@@ -482,7 +489,7 @@ theorem ft_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have hlast : task * 32 < lastG values task := by unfold lastG; simp only [Vertical.TASK]; omega
   have hlg : lastG values task ≤ (values.size + 63) / 64 := Nat.min_le_right _ _
   have hv := hpre.2.2.2.1
-  refine At2.walk hp hA (cuts := [lc.i, 2220]) (jt := jt) wFt ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1) (cuts := [lc.i, 2220]) (jt := jt) wFt ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the exit before the loop: never
     exfalso

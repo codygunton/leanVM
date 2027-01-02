@@ -435,7 +435,7 @@ def messageSmallRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   Statement.tableRegions messageSmallTables ++ Statement.vtableRegions (Statement.dispatchVtables messageSmallVtables)
 
 /-- `message_small`'s entry state, with `S` bytes of stack: the calling rule; the runtime at `σ`; the result's 48 bytes at RDI;
-the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
+the summand `s` at RSI, its 96 bytes not wrapping around; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
 `at_one` on the stack. The summand, the state, `eqr`, the table and the vtables (`messageSmallRo`) are in the bytes `inputs`, off the stack, apart from
 the result and not the runtime's. Nor are the two words of the arguments on the stack, which the code reads after its allocations, and they are apart
 from the result.
@@ -449,7 +449,7 @@ def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s :
     (∀ c < s.width, X8At d (off (reg m .rdx) (192 * c)) (state c)) ∧ EsAt d (reg m .r8) eqr
   CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
-    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
+    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ NoWrap (reg m .rsi) 96 ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
     half ≤ 4 ∧ half ≤ eqr.length ∧ stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
     (∀ t ∈ messageSmallTables, Statement.TableDataAt m.dmem t) ∧ VtablesAt m.dmem messageSmallVtables ∧
     Regions σ m S [(reg m .rdi, 48), (off (rspOf m) 8, 16)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧

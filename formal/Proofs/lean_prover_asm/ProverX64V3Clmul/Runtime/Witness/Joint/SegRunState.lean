@@ -45,28 +45,11 @@ theorem ready_of [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : Pro
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
       HeapInv σ (t j).data.dmem Cells1216.bump0 ∧ 0x20000000 + 2896 ≤ (rspOf (t j).data).toNat ∧ TopologyAt T (t j).data.dmem := by
   have hS : 1312 + 128448 ≤ S0 := Nat.le_trans (Nat.le_max_left _ _) P.stack
-  obtain ⟨t, ht, h0⟩ := trace_exists ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
   obtain ⟨_, hw⟩ := (PlacedCode.runCode P.list P.more P.execution).executeWith
-  obtain ⟨j, -, w, g1, g2, g3, -⟩ := (publish_through_once (Sc := S0 - 1024) P.prove hw E.start P.call.shared P.call.tables E.onceClosed (hmc _) (by
-    show 8000 + 5136 + 2896 + 672 ≤ S0 - 1024
-    omega) (by omega)).along_trace ht h0
-  obtain ⟨p1, -, -, -, -, -, -, -, -, -, p2, -⟩ := E.start.pre
-  have hr : S0 ≤ (rspOf m0).toNat := p1.1.1
-  have same : ∀ {a : BitVec 64}, ¬ scratchRet m0 S0 a → ¬ InRange (reg m0 .rdi) 296 a → (∀ l ∈ runtimeSyms, ¬ InRange (gotAddr l) 8 a) → (t j).data.dmem.get? a = m0.dmem.get? a :=
-    once_same g1 g2 (by omega) hr (by omega)
-  have hsh := E.start.shared
-  refine ⟨t, j, ht, h0, g2.pc, { g3 with prog := (ProverAsm.Model.End.programAt_only.1 g3.prog).1, inputs := g3.inputs }, hi.frame fun p hp ↦ same (fun hx ↦ p1.2.2.2.1 p hx hp) (fun hx ↦ ?_)
-    fun l hl hx ↦ ?_, ?_, ProverX64V3Clmul.Runtime.TopologyAt.of_agree hT fun i hi ↦ ?_⟩
-  · obtain ⟨i, hi, rfl⟩ := range_exists hx
-    exact ((p2 _ (List.mem_cons_self ..)).2.2 i hi).1 hp
-  · obtain ⟨i, hi, rfl⟩ := range_exists hx
-    exact (p1.2.2.2.2.1.1 l hl).2.2 i hi hp
-  · have := once_stack g1 g2 (by omega)
-    omega
-  · have hH := (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ m0).topology hsh.1 _ (show InRange (addrOf topologyLabel) 24 _ from inRange_offset (Nat.lt_of_lt_of_le hi (by decide : topoBytes ≤ 24)))
-    refine same (hsh.2 _ (.inl hH)).1 ((hsh.2 _ (.inl hH)).2 _ (List.mem_cons_self ..)) fun l hl hx ↦ ?_
-    obtain ⟨n, hn, he⟩ := range_exists hx
-    exact ((readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ m0).Sh.off hsh.1 _ hH).2.2 l hl n hn (by rw [← he]; unfold InRange; simp)
+  obtain ⟨t, j, ht, h0, hpc, hpre, hown, hr, hT'⟩ := once_reached (So := 8000 + segRunFrame + frameSize) P.prove hw E.start P.call.shared P.call.tables (hmc _) (by
+    show 8000 + 5136 + 2896 + 1696 ≤ S0
+    omega) hT
+  exact ⟨t, j, ht, h0, hpc, hpre, hi.frame hown, by omega, hT'⟩
 
 /-- **`execute_once`'s call, reached, with the heap as at `cpu::prove`'s call.** The program has one instruction, no hint, no stream and an empty frame. -/
 theorem once_ready : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)

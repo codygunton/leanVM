@@ -73,7 +73,7 @@ abbrev Next (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs :
   NextS AtStop C k S rt σ xs m0 tail tfact tμ b st'
 
 /-- **The scan's steps**: nodes `0` to `2`. -/
-theorem scan_cut_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
+theorem scan_cut_step {L : Nat} (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le L) (hL : ∀ E : Env, E.vars 4 = BitVec.ofNat 64 xs.length → (limS.eval E).toNat % 2 ^ 32 ≤ L) (hp : Placed Cd.code k)
     (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {n : Nat} (hn : n < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP C k S xs m0 (node C tail n) (fact C rt σ xs m0 tfact n) g st) :
     Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st := by
@@ -87,7 +87,7 @@ theorem scan_cut_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Pl
       exact h
   have scan : ∀ down, AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g st →
       Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (2 ^ 69 + (2 ^ 64 - (g 20).toNat))) st :=
-    fun down hA => Eventually.mono (scan_step hq hp hpre hS hA) fun st' h => by
+    fun down hA => Eventually.mono (scan_step hq hL hp hpre hS hA) fun st' h => by
       rcases h with h | ⟨g', h, hl⟩ | ⟨g', h⟩
       · exact .inl h
       · exact .inr ⟨scanNode down, g', toScan down g' st' h, by rw [μ_scan]; have := h20 g'; omega⟩

@@ -74,6 +74,9 @@ theorem tasks_drop {shapes : List (Nat × Nat)} {groups : List (List LeafBlock)}
     congr 1
     omega
 
+/-- **Where the iterator's closure panics**: a height below `16`, or an empty group. -/
+def Bad (shapes : List (Nat × Nat)) (groups : List (List LeafBlock)) : Prop := (∃ sh ∈ shapes, sh.1 < 4) ∨ [] ∈ groups
+
 end
 
 end ProverAsm.Bus.X64.BalanceCallees.TasksNext

@@ -82,6 +82,9 @@ end
 
 public section
 
+/-- **`prove_products_with` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem products_dtors : dtorsOf productsCode 0 productsCode.length = [] := by decide +kernel
+
 /-- The first and the last round that C8.04 speaks of, at an even and at an odd depth: depth 4 has the step `1` with two rounds, depth 5 the steps `1` and `2` with one and three. The step `0` has no round
 of four children: its point has no coordinate. -/
 example : (List.range 4).map (leftAt 4) = [4, 2, 0, 0] ∧ (List.range 4).map (leftAt 5) = [5, 4, 2, 0] := by decide

@@ -173,7 +173,7 @@ theorem BuildInCutsOf.first {Ep : MachineState → Prop} {L D : List MachineStat
 /-- `KeptOn` from `RetainedCut`: its last clause is the run to 2658. -/
 theorem kept_on_in {μ : ChainKind} {w e : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) :
     CanIn μ b0 C0 e (fun L ↦ KeptOn rt S k σ M tb tlsOff x pi hold a m w e L (C0 ++ [e])) := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, hf⟩ := id h
+  obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, -, hf⟩ := id h
   exact .next hf fun f ⟨q1, σd, q2, q3, q4⟩ _ _ ↦ .pure fun _ hL ↦ ⟨h, f, hL, .inr ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩
 
 /-- `kept_on_in` for some path (`Can`). -/
@@ -289,7 +289,7 @@ private theorem inCuts_two_made_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 S
   obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, hK, hY⟩ := Cx.Ended.backReady (rt := rt) (σ := σ)
     (c := coldCxOf Ep rt S Si tlsOff T k σ tb 0#64 0#64 line x.prog img steps a m) rfl rfl E.start n1 F.dispatcher
     hseed (fun q hq ↦ (F.seedOff q hq).2.2.2.1) (F.rate.1 ▸ F.rate.2) hkeep n6 h2 hT hR hQ hE
-  exact kept_on_in (retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle)
+  exact kept_on_in (retained_of_build K B F hpow W hpc hEnd t hK hY htb hoff hT hle ⟨fun _ h ↦ topologyAt_unique ht h, fun hu ↦ absurd hc.once hu⟩)
 
 /-- The run where a pool is there at 118, or none is needed. -/
 private theorem inPool_warm_in {μ : ChainKind} {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
@@ -345,7 +345,10 @@ private theorem inPool_warm_in {μ : ChainKind} {Ep : MachineState → Prop} (K 
   obtain ⟨w, E, t⟩ := WarmStart.endAt W hB hE.2 hQ hseed (F.rate.1 ▸ F.rate.2) hkeep n6
   obtain ⟨σ', lines', _, -, -, -, -, -, hD, -, hit, -, hs', -⟩ := BuildPostRtTabs.toEnd hE.1
   have hp := ProverAsm.Layout.X64.Build.Back.placed_of_build W.buildPre W.placed hD hs'
-  exact (kept_on_in (retained_of_build K B F hpow W hpc E t (W.retained hR hS hB hE.2) (W.stays hR hS hB) htb W.offEq hT hw.stackLe)).mono fun _ _ h ↦
+  have hpl : PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem := W.ready
+  obtain ⟨_, -, -, -, -, -, hDb, -⟩ := id hB
+  exact (kept_on_in (retained_of_build K B F hpow W hpc E t (W.retained hR hS hB hE.2) (W.stays hR hS hB) htb W.offEq hT hw.stackLe
+    ⟨fun _ h ↦ topologyAt_unique hpl.1.1 h, fun _ ↦ ⟨hDb.2.2.2.2.2.2.2, .of_ready hpl⟩⟩)).mono fun _ _ h ↦
     ⟨h, .inl ⟨hpc, σ', lines', hD, ⟨hp.scratch, hp.starts, hp.tables, hp.buffers⟩, hit⟩⟩
 
 /-- **`build_inPool_ends_in`, and with no pool at 118 and two threads or more the pool at 2656 is the one that the setup of `POOL` made** in this run: its call and its return come after 118 and before 2656 (`BuildInSetupOf`). -/

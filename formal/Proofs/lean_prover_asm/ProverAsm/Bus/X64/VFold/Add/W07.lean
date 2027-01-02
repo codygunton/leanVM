@@ -30,11 +30,12 @@ theorem keep7 : accKeep (σAt w7.S0 c7 532) F6 F7 = true := by decide +kernel
 variable [Host] {k : Nat} {m0 : MachineData} {Out W : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **Walk 7**, a step of the block keeping the accumulators. -/
 theorem bs7 (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
     (hload : LoadsOkG (blkCtx (k := k)) Q (arith 15 G e)) :
-    BStepV k m0 Out W Q G e c6 c7 F6 F7 S S :=
+    BStepV C k m0 Out W Q G e c6 c7 F6 F7 S S :=
   bsK hp hQ hload rfl rfl rfl rfl rfl rfl (by decide) w7 rfl edge7 facts7 keep7
 
 end

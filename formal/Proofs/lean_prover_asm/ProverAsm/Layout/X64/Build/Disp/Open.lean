@@ -31,6 +31,7 @@ structure SiteB (C : SiteC) : Prop extends C.Ok where
   code : C.code = ProverX64V3Clmul.Prove.CpuProveExecution.code
   frame : C.N = 2888
   kn : C.kn = []
+  tkO : C.tkO = none
 
 /-- **A byte that a job's claims may use** at `d`: data memory, none of the pool's, the runtime's or the workers'
 scratches', and not on the stack below the frame. -/

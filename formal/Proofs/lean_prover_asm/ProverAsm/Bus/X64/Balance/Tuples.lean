@@ -24,7 +24,7 @@ def c61 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .bin .shr .W64 (.var 27) (.lit 4)), (.r12, .var 4), (.r13, .var 37),
     (.r14, .var 38), (.rcx, .ptr 7 8), (.rsi, .var 39), (.rdx, .var 41), (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW ++ [blkW]
-  dirty := dirtyF ++ [(7, 0, 16)]
+  dirty := dirtyE ++ [(7, 0, 16)]
   born := [7]
   labels := labsF
   ro := roF
@@ -38,7 +38,7 @@ def c75 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rdi, .ptr 0 1304), (.rsi, .var 4), (.rdx, .var 3), (.rbx, .var 3), (.r12, .var 4),
     (.r13, .var 40), (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW ++ [blkW]
-  dirty := dirtyF
+  dirty := dirtyE
   labels := labsF
   ro := roF
   ret := 76

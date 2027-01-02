@@ -313,7 +313,7 @@ theorem rate_of_known_pool {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : 
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   obtain rfl := I.cellEq
-  rcases h with h | ⟨hpc, σ, program, bl, A, -, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩
+  rcases h with h | ⟨hpc, σ, program, bl, A, -, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩
   · exact .done _ (.inr h)
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = _ := hpc

@@ -15,7 +15,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.Rebuild (RbArgs)
@@ -434,7 +434,7 @@ theorem run {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.
     (hkl : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.StageFill.code kl)
     (hent : Kraken.label! runSite.tramp = Host.addrOf (kb + 0)) (hb1 : rt.budget + 448 ≤ Sd)
     (hb2 : rt.budget + N0 + 368 ≤ Sd) (hb3 : 504 ≤ Sd) :
-    Eventually (step1 Host.exe) (fun st => (AllocAbort st ∨ LibAbort st) ∨ RunEnd (h.site.call (2 ^ (N - deep) / 8))
+    Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨ RunEnd (h.site.call (2 ^ (N - deep) / 8))
       (rbX N start deep maxG nl n msg ps m0 cs ev tb g) k st1.data st) st1 := by
   have hnt : 2 ^ (N - deep) / 8 ≤ 2 ^ 62 := by
     have hN63 := h.reb.N_le

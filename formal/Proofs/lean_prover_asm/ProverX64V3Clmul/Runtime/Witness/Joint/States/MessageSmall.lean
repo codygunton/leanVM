@@ -190,7 +190,7 @@ theorem message_pre_two (I : In) {rt : Runtime} (H : Grown G C σ d blocksM) (hd
     have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := a) hi)
     omega)
   refine ⟨⟨show (0x20200008#64).toNat % 16 = 8 by decide, rfl⟩, H.rtPre hF hi hm hs, low 0x20001000#64 48 (by decide), data_at I fun e he ↦ hd e (List.mem_append_left _ he), fun d' h' ↦ data_at I fun e he i hi ↦ ?_,
-    rfl, show (0x10000600#64).toNat + 192 * 3 ≤ 2 ^ 64 by decide, by rw [List.length_ofFn]; rfl, arg (List.mem_of_getElem? (i := 0) rfl) (by have := I.le; omega), I.le, by rw [List.length_ofFn]; exact I.le, ?_, low 0x20200010#64 16 (by decide),
+    rfl, show (0x10000600#64).toNat + 192 * 3 ≤ 2 ^ 64 by decide, show (0x20002000#64).toNat + 96 ≤ 2 ^ 64 by decide, by rw [List.length_ofFn]; rfl, arg (List.mem_of_getElem? (i := 0) rfl) (by have := I.le; omega), I.le, by rw [List.length_ofFn]; exact I.le, ?_, low 0x20200010#64 16 (by decide),
     fun t ht ↦ (H.file hF).table t (tables_mem t ht), fun v hv ↦ H.slot hF (v := (v.1, vtableCall, v.2)) (slots_mem v hv),
     (H.regionsRo hF (H.regs hF out_place out_apart) (ts := []) (fun _ h ↦ absurd h List.not_mem_nil) hs).1, fun p ⟨r, h, hp⟩ ↦ ⟨r, List.mem_append_right _ h, hp⟩, fun p ⟨r, h, hp⟩ ↦ ?_⟩
   · rw [← hd e (List.mem_append_left _ he) i hi]

@@ -106,7 +106,7 @@ theorem data_prod : Data esP where
 theorem prod_place : ∀ r ∈ rsP, (0x20000000 ≤ r.1.toNat ∨ r = (qT, 64)) ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧
     (r.1.toNat + r.2 ≤ 0x200F0008 ∨ 0x20100008 + 8 ≤ r.1.toNat) := by decide
 
-theorem blk_place : ∀ b ∈ blkP, 0x20000000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x28000000 ∧ 0 < b.2 ∧ b.2 < 2 ^ 61 := by decide
+theorem blk_place : ∀ b ∈ blkP, 0x20000000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x28000000 ∧ 0 < b.2 ∧ b.2 < 2 ^ 56 := by decide
 
 theorem prod_quiet : ∀ l ∈ partsP.map (·.1), ∀ s ∈ busyStatics, s.1 ≠ l := by decide +kernel
 

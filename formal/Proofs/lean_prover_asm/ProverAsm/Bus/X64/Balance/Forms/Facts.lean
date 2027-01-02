@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Cuts
 public import ProverAsm.Bus.X64.Balance.Call
+public import ProverAsm.Bus.X64.Balance.Quiet
 public import ProverAsm.Contract.Bus.Balance
 
 /-!
@@ -69,10 +70,11 @@ section
 variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (X : XFacts)
 
 /-- **The state's facts**: the runtime at `σ`, the entry's data memory kept, the part before's facts on a snapshot,
-the blocks `L` this part allocated, the inputs as at the entry. -/
+the blocks `L` this part allocated, the inputs as at the entry, the hole left alone and each new live block in
+memory that was not in use (`Fresh`). -/
 def StateOk (σ : RtState) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RtAt rt σ0 m0 σ d ∧ KeptRel (rtRel σ0.own) m0.dmem d.dmem ∧ Snap X S m0 σ g d.dmem L ∧ Blocks σ0 m0 σ d L ∧
-    InputsKept a m0 d.dmem
+    InputsKept a m0 d.dmem ∧ ProverAsm.Bus.X64.Balance.Fresh σ0 m0 σ d
 
 /-- What every cut of this part has: the state's facts with the blocks it allocated, the current side's `Lc`
 (newest first, the side's forms' block last) before the older sides' `Lo`, and its own facts `Q` on them. -/
@@ -82,7 +84,7 @@ def Base (Q : List (BitVec 64 × Nat) → List (BitVec 64 × Nat) → (Nat → B
 
 /-- **The start's facts** (3467), as the part before gives them: `X` on the current state. -/
 def PS (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ X g σ d.dmem
+  d.df = false ∧ InputsKept a m0 d.dmem ∧ ArgsG g m0 ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧ X g σ d.dmem ∧ ProverAsm.Bus.X64.Balance.Fresh σ0 m0 σ d
 
 end
 
@@ -103,14 +105,26 @@ def FormOk (b : BitVec 64) (t : Nat) (p : BitVec 64) : Prop :=
 /-- **The tables before `t` finished** in the forms' block at `b`, their coefficients' blocks among `L`. -/
 def TablesOk (b : BitVec 64) (t : Nat) : Prop := ∀ t' < t, ∃ p, CoefOk d L p (wd t') ∧ FormOk d b t' p
 
-/-- **The current side's tables before `t` finished**: their coefficients' blocks, at ghosts `210 + t'`, among `L`. -/
-def CurOk (g : Nat → BitVec 64) (t : Nat) : Prop := ∀ t' < t, CoefOk d L (g (210 + t')) (wd t')
+/-- `TablesOk` with the coefficients' addresses `p`. -/
+def TablesP (b : BitVec 64) (p : Nat → BitVec 64) (t : Nat) : Prop := ∀ t' < t, CoefOk d L (p t') (wd t') ∧ FormOk d b t' (p t')
+
+/-- The coefficients' blocks of the first `t` tables, at `p`. -/
+def coefL (p : Nat → BitVec 64) (t : Nat) : List (BitVec 64 × Nat) := (List.range t).map fun t' => (p t', 24 * wd t')
+
+/-- The blocks of the first `s` sides: the forms' blocks at ghosts `78 + s'`, the coefficients' at `p s'`. -/
+def sidesL (g : Nat → BitVec 64) (p : Nat → Nat → BitVec 64) (s : Nat) : List (BitVec 64 × Nat) :=
+  (List.range s).flatMap fun s' => (g (78 + s'), 432) :: coefL (p s') 6
+
+/-- **The current side's tables before `t` finished**: their coefficients' blocks, at ghosts `210 + t'`, are `L`. -/
+def CurOk (g : Nat → BitVec 64) (t : Nat) : Prop :=
+  L.Perm (coefL (fun t' => g (210 + t')) t) ∧ ∀ t' < t, CoefOk d L (g (210 + t')) (wd t')
 
 /-- **A finished side**: its forms' block at `b`, one of `L`, aligned to 16, and its six tables. -/
 def SideOk (b : BitVec 64) : Prop := (b, 432) ∈ L ∧ b.toNat % 16 = 0 ∧ TablesOk d L b 6
 
-/-- The sides before `s` finished, their blocks at ghosts `78 + s'`. -/
-def SidesOk (g : Nat → BitVec 64) (s : Nat) : Prop := ∀ s' < s, SideOk d L (g (78 + s'))
+/-- **The sides before `s` finished**, their forms' blocks at ghosts `78 + s'`; `L` is their blocks, each once. -/
+def SidesOk (g : Nat → BitVec 64) (s : Nat) : Prop := ∃ p : Nat → Nat → BitVec 64, L.Perm (sidesL g p s) ∧
+  ∀ s' < s, (g (78 + s'), 432) ∈ L ∧ (g (78 + s')).toNat % 16 = 0 ∧ TablesP d L (g (78 + s')) (p s') 6
 
 end
 
@@ -148,6 +162,35 @@ def PD : (Nat → BitVec 64) → MachineData → Prop :=
     g 34 = 0 ∧ g 35 = BitVec.ofNat 64 8 ∧ g 36 = 0
 
 end
+
+/-- A finished side of `SidesOk`. -/
+theorem SidesOk.side {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {s s' : Nat}
+    (h : SidesOk d L g s) (hs : s' < s) : SideOk d L (g (78 + s')) :=
+  let ⟨p, _, h⟩ := h
+  let ⟨hb, hal, ht⟩ := h s' hs
+  ⟨hb, hal, fun t' ht' => ⟨p s' t', ht t' ht'⟩⟩
+
+/-- No side is finished. -/
+theorem SidesOk.zero {d : DataMem} {g : Nat → BitVec 64} : SidesOk d [] g 0 :=
+  ⟨fun _ _ => 0, .nil, fun _ h => absurd h (Nat.not_lt_zero _)⟩
+
+/-- One more table's coefficients. -/
+theorem coefL_succ (p : Nat → BitVec 64) (t : Nat) : coefL p (t + 1) = coefL p t ++ [(p t, 24 * wd t)] := by
+  simp [coefL, List.range_succ]
+
+theorem coefL_congr {p p' : Nat → BitVec 64} {t : Nat} (h : ∀ t' < t, p' t' = p t') : coefL p' t = coefL p t :=
+  List.map_congr_left fun t' ht => by rw [h t' (List.mem_range.mp ht)]
+
+/-- One more side's blocks. -/
+theorem sidesL_succ (g : Nat → BitVec 64) (p : Nat → Nat → BitVec 64) (s : Nat) :
+    sidesL g p (s + 1) = sidesL g p s ++ (g (78 + s), 432) :: coefL (p s) 6 := by
+  simp [sidesL, List.range_succ, List.flatMap_append]
+
+theorem sidesL_congr {g g' : Nat → BitVec 64} {p p' : Nat → Nat → BitVec 64} {s : Nat}
+    (h : ∀ s' < s, g' (78 + s') = g (78 + s')) (hp : ∀ s' < s, p' s' = p s') : sidesL g' p' s = sidesL g p s :=
+  List.flatMap_congr fun s' hs => by
+    have hs := List.mem_range.mp hs
+    rw [h s' hs, hp s' hs]
 
 /-! ## The snapshot along the part -/
 

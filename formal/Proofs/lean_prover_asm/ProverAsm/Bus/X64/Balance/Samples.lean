@@ -57,7 +57,7 @@ def c437 : Cut2 where
   rs := rsS
   regs := [(.rsp, .ptr 0 8), (.rax, .var 79), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2), (.rbp, .var 8)]
   words := sampW ++ [r9W]
-  dirty := dirtyF ++ [(7, 0, 240)]
+  dirty := dirtyE ++ [(7, 0, 240)]
   born := [7]
   bounds := alignS
   aliases := [(.var 30, 7, 0)]
@@ -81,7 +81,7 @@ def cS (k : Nat) : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 30), (.r12, .var 79), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2),
     (.rbp, .var 8)]
   words := sampW ++ [r9W] ++ bufW (k - 1) ++ outW (k - 1) ++ [spW]
-  dirty := dirtyF ++ [(7, 0, 240), (8, 0, 384)]
+  dirty := dirtyE ++ [(7, 0, 240), (8, 0, 384)]
   born := [7, 8]
   bounds := alignS
   aliases := [(.var 30, 7, 0), (.var 79, 8, 0)]
@@ -99,7 +99,7 @@ def cB : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 30), (.r12, .var 79), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2),
     (.rbp, .var 8)]
   words := sampW ++ [r9W] ++ bufW 16 ++ betaW ++ [spW]
-  dirty := dirtyF ++ [(7, 0, 240), (8, 0, 384)]
+  dirty := dirtyE ++ [(7, 0, 240), (8, 0, 384)]
   born := [7, 8]
   bounds := alignS
   aliases := [(.var 30, 7, 0), (.var 79, 8, 0)]

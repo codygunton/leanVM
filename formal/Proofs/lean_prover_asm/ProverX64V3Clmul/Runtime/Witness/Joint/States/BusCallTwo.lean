@@ -22,7 +22,7 @@ thread and the library of the thread model can hold on one host only after the s
 
 The result is at `0x20201000`, the `ProverState` at `0x20202000`, with a sponge of zeros, an empty proof and no opening. It is no state that a run is shown to reach.
 
-`bytecode_ro`, which no clause of `BalanceCall` asks, holds there too: the bytecode is in none of the constants, vtables and indexes that `mle_eval_par` and the threads read.
+`bytecode_ro` is the clause `bytecodeRo` of `BalanceCall`: the bytecode is in none of the constants, vtables and indexes that `mle_eval_par` and the threads read.
 -/
 
 namespace ProverAsm.Witness.BusTwo
@@ -218,6 +218,11 @@ theorem ro_read (hF : HostFacts G C) : ∀ r ∈ roB, Read r := fun r hr ↦ by
     · exact read_jump hF jumpsB.1
     · exact read_jump hF jumpsB.2
 
+omit [End] in
+/-- Two objects of the image under different labels are apart. -/
+theorem objects_apart (hF : HostFacts G C) {x y : Label × Nat} (hx : x.1 ∈ proveLabels ∧ x.2 ≤ 0x4000) (hy : y.1 ∈ proveLabels ∧ y.2 ≤ 0x4000) (hne : x.1 ≠ y.1) : Apart (addrOf x.1) x.2 (addrOf y.1) y.2 :=
+  inside_apart (r := (addrOf x.1, x.2)) (r' := (addrOf y.1, y.2)) (windows hF) hx.1 hy.1 hne ⟨_, hF.data _ hx.1, Nat.le_refl _, Nat.add_le_add_left hx.2 _⟩ ⟨_, hF.data _ hy.1, Nat.le_refl _, Nat.add_le_add_left hy.2 _⟩
+
 /-- **What the state is**: the two-thread state with the call's data, for a runtime whose invariant holds. -/
 structure At (G C : Label → Nat) (rt : Runtime) (σ : RtState) (d : DataMem) (W : Witness) : Prop where
   facts : HostFacts G C
@@ -371,7 +376,7 @@ theorem balance_inputs_two (hS : S ≤ 0x100000) : BalanceInputs rt S σ (argsB 
   exact {
     df := rfl
     align := show (0x20200008#64).toNat % 16 = 8 by decide
-    rt := H.rtPre hF A.inv rfl hs
+    rt := ProverAsm.Contract.Bus.Balance.loose_pre (H.rtPre hF A.inv rfl hs)
     result := A.mapped (a := 0x20201000#64) (by decide)
     top := show (0x20200008#64).toNat + 72 ≤ 2 ^ 64 by decide
     args := A.mapped (a := 0x20200010#64) (by decide)
@@ -426,6 +431,22 @@ theorem At.off {p : BitVec 64 → Prop} (hp : ∀ q, p q → ¬ Busy q ∧ q.toN
   rw [he] at h2
   omega
 
+/-- The bytecode's slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem bytecode_ro : ∀ q, InRange (BitVec.ofNat 64 (stackArg (mB d W) 4)) (8 * (argsB W).L.bytecode.length) q →
+    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := fun q hq ↦ by
+  rw [args_word A.data 4 0x2021A000 (by decide) rfl (by decide), show (argsB W).L.bytecode.length = 32 from A.honest.code_length] at hq
+  have hq := rgN (A := 0x2021A000) (n := 8 * 32) hq (by decide)
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, free_ro A.facts (.inl ⟨by omega, by omega⟩)⟩
+  have st : Read r := by
+    rcases List.mem_append.mp hr with hr | hr
+    · exact ro_read A.facts r (List.mem_append_left _ hr)
+    · refine read_vtables A.facts (fun v hv ↦ slotsB v ?_) r hr
+      simp only [List.mem_append] at hv ⊢
+      tauto
+  have h1 := st.2.1
+  have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hx
+  omega
+
 /-- **The entry of `prove_balance`, with two threads.** -/
 theorem balance_call_two (hS : S ≤ 0x100000) : BalanceCall rt S σ 2 pE wE tbP cellW (scW C) (argsB W) (mB d W) := by
   have hF := A.facts
@@ -453,33 +474,19 @@ theorem balance_call_two (hS : S ≤ 0x100000) : BalanceCall rt S σ 2 pE wE tbP
       have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
       omega⟩
     bytecode := by rw [args_word A.data 4 0x2021A000 (by decide) rfl (by decide)]; decide
+    bytecodeRo := bytecode_ro A
     hole := fun q hq ↦ by
       have hq : 2 ^ 62 ≤ q.toNat := hq.1
       rw [show (mB d W).dmem.get? q = none from A.grown.none (by omega)]
-      rfl }
+      rfl
+    rcOff := objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, ProverAsm.Statement.TranscriptTier.rcSize)) hF ⟨tls_label oodIndex_mem.1, by decide⟩ ⟨table_label rc_table, by decide⟩ (by decide +kernel) }
 
-/-! ## The second worker, and where the bytecode is -/
+/-! ## The second worker -/
 
 /-- **The second worker is there**: the topology has two threads, the pool is set up, and the second thread exists. -/
 theorem worker_there : TopologyAt 2 (mB d W).dmem ∧ PoolPre pE wE 2 ((scW C).tbs 0 + addrOf inTaskDtpoffLabel) cellW σ (mB d W).dmem ∧ σ.tls 1 ≠ 0 := by
   obtain ⟨h1, -, -, h2, -⟩ := A.grown.ready A.facts A.threads
   exact ⟨h1.1, h1.2.1 (Nat.le_refl _), (h2 (Nat.le_refl _)).2.1 1 (by decide) (by decide)⟩
-
-/-- The bytecode's slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
-theorem bytecode_ro : ∀ q, InRange (BitVec.ofNat 64 (stackArg (mB d W) 4)) (8 * (argsB W).L.bytecode.length) q →
-    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := fun q hq ↦ by
-  rw [args_word A.data 4 0x2021A000 (by decide) rfl (by decide), show (argsB W).L.bytecode.length = 32 from A.honest.code_length] at hq
-  have hq := rgN (A := 0x2021A000) (n := 8 * 32) hq (by decide)
-  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, free_ro A.facts (.inl ⟨by omega, by omega⟩)⟩
-  have st : Read r := by
-    rcases List.mem_append.mp hr with hr | hr
-    · exact ro_read A.facts r (List.mem_append_left _ hr)
-    · refine read_vtables A.facts (fun v hv ↦ slotsB v ?_) r hr
-      simp only [List.mem_append] at hv ⊢
-      tauto
-  have h1 := st.2.1
-  have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hx
-  omega
 
 end
 
@@ -512,15 +519,13 @@ theorem balance_placed : ∃ k, Placed balanceCode k :=
   PlacedLists.list_of (fun _ h ↦ placed2 h) (ProverX64V3Clmul.Bus.LeafProveBalance.entryLabel, ProverX64V3Clmul.Bus.LeafProveBalance.code)
     (List.mem_flatten.mpr ⟨ProverAsm.Statement.X64.busFns, List.mem_of_getElem? (i := 0) rfl, List.mem_of_getElem? (i := 73) rfl⟩)
 
-/-- **All premises of the rows C8.02, C8.06 and C8.07 hold together**, with a ready pool of two threads whose second worker is there; the bytecode is there in none of the objects that the threads read. -/
+/-- **All premises of the rows C8.02, C8.06 and C8.07 hold together**, with a ready pool of two threads whose second worker is there. -/
 theorem bus_rows_two : BusCalls holeLib holeLib.budget workerStack tbP cellW offH ∧ HoleOff holeLib ∧ ∃ k S σ pool wp sc a m, Placed balanceCode k ∧ busStack holeLib.budget ≤ S ∧ sc.off = offH ∧
-    BalanceCall holeLib S σ 2 pool wp tbP cellW sc a m ∧ (TopologyAt 2 m.dmem ∧ PoolPre pool wp 2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) cellW σ m.dmem ∧ σ.tls 1 ≠ 0) ∧
-    ∀ q, InRange (BitVec.ofNat 64 (stackArg m 4)) (8 * a.L.bytecode.length) q →
-      ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := by
+    BalanceCall holeLib S σ 2 pool wp tbP cellW sc a m ∧ (TopologyAt 2 m.dmem ∧ PoolPre pool wp 2 (sc.tbs 0 + addrOf inTaskDtpoffLabel) cellW σ m.dmem ∧ σ.tls 1 ≠ 0) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨σ, d, W, A⟩ := at_exists hostFacts2 ProverAsm.Witness.ColdFill.threads2
   obtain ⟨k, hk⟩ := balance_placed
-  exact ⟨busCalls_two offH, ProverAsm.Witness.States.holeOff_lib, k, 0x100000, σ, pE, wE, _, argsB W, mB d W, hk, by decide, rfl, balance_call_two A (Nat.le_refl _), worker_there A, bytecode_ro A⟩
+  exact ⟨busCalls_two offH, ProverAsm.Witness.States.holeOff_lib, k, 0x100000, σ, pE, wE, _, argsB W, mB d W, hk, by decide, rfl, balance_call_two A (Nat.le_refl _), worker_there A⟩
 
 /-- **Each of the three rows speaks of a run**: for each cut that a row of `prove_balance` names (`LeavesAtProductsCall`, `DecompositionLoop` and `BytecodeShareReturn` are such rows), there is a state with two threads
 from which the run comes to the cut or to a refused allocation. -/

@@ -151,6 +151,7 @@ theorem StageStop.places {calls : List LibSite} (hc : AllocExits calls) {s0 st :
     · exact .sub commitWith_transform call entry ⟨ends.1, ends.2.atStop hc⟩
     · exact .sub commitWith_finish call entry ends
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
 end
 

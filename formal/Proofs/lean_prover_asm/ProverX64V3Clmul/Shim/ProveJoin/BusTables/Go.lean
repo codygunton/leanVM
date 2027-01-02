@@ -59,9 +59,9 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {k : Nat} {s0 st : MachineState} {R : MachineState → Prop}
 
 /-- **A walk of the stretch.** -/
-theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed peCode k) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' own st.data) {cs : List Nat} {i ret : Nat}
-    {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)} {ro : List Nat} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {al : List Nat} {aliases : List (Sym × Nat × Int)} {es : List Exp} {j : List (Nat × Nat)}
-    (hw : walkOk cs (tm i ret regs words rs ro labels vregs al aliases) es j = true) (vs : List (BitVec 64)) (n : Nat) (hl : limOk n es = true) (hal : (al.all fun o ↦ Nat.beq (o % 16) 0 && Nat.blt o 2888) = true)
+theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed peCode k) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' own st.data) {js : List (Nat × Nat)} {cs : List Nat} {i ret : Nat}
+    {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)} {ro : List Nat} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {al : List Nat} {aliases : List (Sym × Nat × Int)} {es : List Exp}
+    (hw : walkOkJ js cs (tm i ret regs words rs ro labels vregs al aliases) es = true) (vs : List (BitVec 64)) (n : Nat) (hl : limOk n es = true) (hal : (al.all fun o ↦ Nat.beq (o % 16) 0 && Nat.blt o 2888) = true)
     (hpc : st.pc = Host.addrOf (k + i)) (hr : ∀ r ∈ extra m0 vs rs, Seen S m0 st.data.dmem r) (hp : (extra m0 vs rs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
     (h1 : n = 0 ∨ ∃ r, (extra m0 vs rs)[0]? = some r ∧ n ≤ r.2 ∧ ∀ q, InRange r.1 r.2 q → InRegions own q) (hs : Reaches s0 st)
     (hregs : AllOf (fun r ↦ reg st.data r.1 = r.2.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)) regs)
@@ -74,7 +74,7 @@ theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed 
     (hret : AllOf (fun e ↦ e.stop.RetOk ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k) es) (h8' : (es.all fun e ↦ e.words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
     (cont : AllOf (fun e ↦ ∀ st', Got S m0 (extra m0 vs rs) ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k e st.data.dmem s0 st' →
       KeptAt rt S σ T pool wp tb cell sc (2944 - e.o) blocks W m0 σ' lines' own st'.data → Eventually (step1 Host.exe) R st') es) : Eventually (step1 Host.exe) R st := by
-  unfold walkOk at hw
+  unfold walkOkJ at hw
   split at hw
   swap
   · cases hw

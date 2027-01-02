@@ -18,7 +18,7 @@ group not covered, ghost 50 its output's address.
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
 open ProverAsm.Bus.X64.Products.Closure
@@ -44,6 +44,7 @@ public section
 section
 variable [Host] {rt : Runtime} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- The ghosts `σ33` keeps: the message's total, the folded group. -/
 theorem σ33_kept {env : Env} {j : Nat}
@@ -76,7 +77,7 @@ theorem c32_ms (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
     (hload : LoadsOkG (Add.blkCtx (k := k)) Q (arith 15 G e)) {S0 : Nat → E} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) Add.c32 (PBk Q Add.BlkG (arith 15 G e) Add.F32 S0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 100, j ≠ 50 → g' j = g j) ∧
+    Eventually C.tr (fun st' => ∃ g', (∀ j < 100, j ≠ 50 → g' j = g j) ∧
       At2 k m0 48 (Out S m0) (Hv inputs dst i m0) ms (fun g d => Pms S inputs dst i m0 g d ∧ Q' g d ∧
         AccInv Add.accFacts g fun j => S0 j + mulSumVal (arith 15 G e) formulaB j) g' st') st := by
   obtain ⟨hq, hg, hF, hI⟩ := hA.p
@@ -86,7 +87,7 @@ theorem c32_ms (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp 
   have hok := edgeOk2_of_edgeOkF Add.edge33
   have hww : writesWithin Add.w33.S0 dirtyB = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.2
-  refine At2.walk hp hA (cuts := [ms.i]) (jt := jumpTargets) Add.w33 ⟨trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hPh.toBase) (cuts := [ms.i]) (jt := jumpTargets) Add.w33 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := Add.c32.envAt k g st.data
   let G' := gOf Add.σ33 env
