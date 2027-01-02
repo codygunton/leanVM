@@ -28,6 +28,8 @@ private theorem open_once : (claimOnceVtableLabel, vtableCallMut, claimOnceClosu
 
 private theorem open_vtables : ∀ v ∈ (openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables) ++ TranscriptTier.grindVtables, (v.1, vtableCall + 8) ∈ proveImageAll.reads := by heavy_decide
 
+private theorem open_grind : (TranscriptTier.grindVtableLabel, 48) ∈ proveImageAll.reads := by heavy_decide
+
 /-- What the opening only reads is among what the program only reads. -/
 theorem open_fixed [Host] : ∀ r ∈ openReadOnly, r ∈ proveImageAll.fixed ∧ 0 < r.2 := by
   have tab : ∀ ts : List (Label × List UInt8), (∀ t ∈ ts, t ∈ (openTables ++ calleeTables) ++ openJobTables) → ∀ r ∈ tableRegions ts, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun ts hs r hr ↦ by
@@ -48,7 +50,8 @@ theorem open_fixed [Host] : ∀ r ∈ openReadOnly, r ∈ proveImageAll.fixed �
   unfold openRo at hr
   rcases List.mem_append.mp hr with hr | hr
   swap
-  · exact grind r hr
+  · obtain rfl := List.mem_singleton.mp hr
+    exact ⟨read_fixed (l := (TranscriptTier.grindVtableLabel, 48)) open_grind, show 0 < 48 by decide⟩
   rcases List.mem_append.mp hr with hr | hr
   swap
   · exact vts _ (fun v hv ↦ List.mem_append_left _ hv) r hr
