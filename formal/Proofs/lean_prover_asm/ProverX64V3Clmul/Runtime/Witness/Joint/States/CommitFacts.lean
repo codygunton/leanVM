@@ -87,7 +87,7 @@ theorem data_at (V : Vals W z ps sp q) : ProverDataAt d (fA 2192) ⟨aEv, aTb, a
   have c0 : cutOf 11 = 0 := by decide
   unfold ProverDataAt
   rw [V.len, word_eq]
-  simp only [show 16 - 6 + 1 = 11 from rfl, show 51200 / 2 ^ (16 - 6) = 50 by decide, show rowWordsOf 50 = 56 by decide, show 2 ^ (16 - 6) = 1024 by decide]
+  simp only [show 16 - 6 + 1 = 11 from rfl, show rowWordsOf 50 = 56 by decide, show 2 ^ (16 - 6) = 1024 by decide]
   unfold CodewordAt NttAt CutTreeAt
   simp only [fo, c0, Nat.reduceAdd]
   exact ⟨⟨word H (by decide +kernel), word H (by decide +kernel), word H (by decide +kernel), 1, 11, word H (by decide +kernel), word H (by decide +kernel), Nat.le_refl _, by decide,
@@ -110,10 +110,10 @@ theorem committed_at (V : Vals W z ps sp q) (hm : Mapped d (fA 2192) 240) : Comm
 /-- The blocks of the commitment. -/
 theorem data_blocks : ProverAsm.Commit.X64.Keep.dataBlocks ⟨aEv, aTb, aNodes⟩ d (fA 2192) = [(aEv, 528), (aTb, 67584), (aNodes, 131040), (aCw, 917504)] := by
   have e : ∀ {o v : Nat}, (o, v) ∈ fw → wordOf d (fA o) 8 = v := fun h ↦ (wordAt H h).2
-  unfold ProverAsm.Commit.X64.Keep.dataBlocks ProverAsm.Commit.X64.Keep.codewordBlock CodewordBuf
+  unfold ProverAsm.Commit.X64.Keep.dataBlocks ProverAsm.Commit.X64.Keep.codewordBlock
   simp only [fo, Nat.reduceAdd]
   rw [e (o := 2264) (v := 66) (by decide +kernel), e (o := 2288) (v := 11) (by decide +kernel), e (o := 2312) (v := 4095) (by decide +kernel), e (o := 2192) (v := 0) (by decide +kernel), e (o := 2248) (v := aCw.toNat) (by decide +kernel),
-    e (o := 2256) (v := 114688) (by decide +kernel)]
+    e (o := 2240) (v := 114688) (by decide +kernel)]
   rfl
 
 /-! ## The transcript -/
@@ -128,15 +128,15 @@ theorem ps_at {σ : RtState} [Kraken.Labels] (V : Vals W z ps sp q) (hl : (aProo
   refine ⟨⟨⟨_, spB_state V.holds.bound V.ground, other H (e := (fA 960, 240, spB sp)) 0 rfl⟩, ⟨?_, ?_, big H (e := (aProof, 248, ps.proof)) 6 rfl⟩, ?_, fun b hb ↦ absurd hb List.not_mem_nil, rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i), ?_⟩, V.ground, hr⟩
   · rw [e]
     unfold ProverAsm.Statement.TranscriptTier.VecHdrAt
-    rw [e1, e2, V.proof]
-    exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel), Nat.le_refl _⟩
+    rw [show 960 + ProverAsm.Statement.TranscriptTier.proofOff = 1200 from rfl, e1, e2, V.proof]
+    exact ⟨wordAt H (v := 248) (by decide +kernel), wordAt H (v := aProof.toNat) (by decide +kernel), wordAt H (by decide +kernel), Nat.le_refl _⟩
   · intro b hb
     obtain rfl := List.mem_singleton.1 (show b ∈ [(aProof, 248)] from hb)
     exact ⟨hl, hm, noWrap_of (by decide)⟩
   · rw [e]
     unfold ProverAsm.Statement.TranscriptTier.VecHdrAt
-    rw [e3, e4]
-    exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel), Nat.le_refl _⟩
+    rw [show 960 + ProverAsm.Statement.TranscriptTier.openingsOff = 1224 from rfl, e3, e4]
+    exact ⟨wordAt H (v := 0) (by decide +kernel), wordAt H (v := 8) (by decide +kernel), wordAt H (v := 0) (by decide +kernel), Nat.le_refl _⟩
   · show ProverAsm.Statement.TranscriptTier.Disjoint [(fA 960, 288), (aProof, 248)]
     refine ⟨fun r hr ↦ ?_, List.pairwise_pair.2 (by unfold Apart; decide +kernel)⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -164,7 +164,7 @@ theorem layout_at : LayoutIn d (fA 1896) (layoutBlocks L1 d (fA 1896)) L1 := by
   intro d' hd
   obtain ⟨h1, h2⟩ := lay_holds H
   obtain ⟨hL, hp⟩ := lay_of h1 h2
-  have m : Moved d d' (fA 1896) (fA 1896) 208 := fun i hi ↦ hd _ (.inl (inRange_add hi))
+  have m : ProverAsm.Contract.Prove.Moved d d' (fA 1896) (fA 1896) 208 := fun i hi ↦ hd _ (.inl (inRange_add hi))
   exact ⟨layoutAt_move hL m fun q hq ↦ hd q (.inr hq), (layoutBlocks_move hL m fun q hq ↦ hd q (.inr hq)).symm⟩
 
 theorem sides_at (V : Honest W) (hw : ∀ b ∈ layB.map toB, NoWrap b.1 b.2) {d' : DataMem} (hd : ∀ p, InRange (fA 1896) 208 p ∨ InRegions (layoutBlocks L1 d (fA 1896)) p → d'.get? p = d.get? p) :
@@ -177,12 +177,13 @@ theorem sides_at (V : Honest W) (hw : ∀ b ∈ layB.map toB, NoWrap b.1 b.2) {d
 
 /-! ## The virtual columns -/
 
+omit H in
 /-- The `Vec` of one virtual column, in the array at `a`. -/
 theorem vecs_at {a : BitVec 64} {n c k : Nat} (hW : Honest W) (h : HoldsAt d a (vecsB W n c k)) {i : Nat} (hi : i < n) (hk : k + n ≤ 63) :
     VecAt d (off a (24 * i)) (colP (k + i)) (colL W (c + i)).length ∧ UsizeAt d (off a (24 * i)) 0x8000 := by
   have hc := colL_le hW (c + i)
   have e : (colP (k + i)).toNat = 0x102835d0 + 0x40010 * (k + i) := by unfold colP; rw [BitVec.toNat_ofNat]; omega
-  exact vecAt_of (chunks_at (s := 24) n (fun _ _ ↦ length_hdr _ _ _) h i hi) ⟨hc, by decide, fun h0 ↦ by rw [h0] at e; simp at e, by omega⟩
+  exact vecAt_of (chunks_at (s := 24) n (fun _ _ ↦ length_hdr _ _ _) h i hi) ⟨hc, by decide, fun h0 ↦ by rw [h0, show (0 : BitVec 64).toNat = 0 from rfl] at e; omega, by omega⟩
 
 theorem col_at (hW : Honest W) {i : Nat} (hi : i < 63) : KsAt d (colP i) (colL W (116 + i)) := by
   have hc := colL_le hW (116 + i)
@@ -199,7 +200,7 @@ theorem free_at {o n c k : Nat} {a : BitVec 64} (hW : Honest W) (hv : (o, n) ∈
   have f2 : fieldOf d (fA o) 2 = n := fieldOf_of_usizeAt (by rw [fo]; exact word H hv.2.2)
   have hp : ptrOf d (fA o) 1 = a := by unfold ptrOf; rw [f1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have inner : ∀ i < n, vecFree d (a + BitVec.ofNat 64 (24 * i)) = [colP (k + i)] := fun i hi ↦ by
-    obtain ⟨⟨-, -, g1, -⟩, g0⟩ := vecs_at H hW h hi hk
+    obtain ⟨⟨-, -, g1, -⟩, g0⟩ := vecs_at hW h hi hk
     have k0 : fieldOf d (off a (24 * i)) 0 = 0x8000 := fieldOf_of_usizeAt (by rw [show off (off a (24 * i)) (8 * 0) = off a (24 * i) from BitVec.add_zero _]; exact g0)
     have k1 : fieldOf d (off a (24 * i)) 1 = (colP (k + i)).toNat := fieldOf_of_usizeAt g1
     unfold vecFree ptrOf
@@ -209,9 +210,7 @@ theorem free_at {o n c k : Nat} {a : BitVec 64} (hW : Honest W) (hv : (o, n) ∈
   · unfold vecVecFree arrayFree
     rw [hp, f2]
     congr 1
-    · rw [← List.flatMap_singleton']
-      rw [List.flatMap_map]
-      exact List.flatMap_congr fun i hi ↦ inner i (List.mem_range.1 hi)
+    · exact (List.flatMap_congr fun i hi ↦ inner i (List.mem_range.1 hi)).trans List.map_eq_flatMap.symm
     · unfold vecFree
       rw [f0, hp, ite_eq_right (by omega)]
   · unfold vecVecReads
@@ -238,7 +237,7 @@ theorem virt_at (hW : Honest W) : ∀ s ∈ ProverX64V3Clmul.Shim.ProveJoin.BusI
   have key : ∀ {a : BitVec 64} {n c k : Nat}, HoldsAt d a (vecsB W n c k) → k + n ≤ 63 → c = 116 + k → (∀ i < n, (colP (k + i), 0x40000) ∈ colsB) → ∀ i < n, ∃ b : BitVec 64,
       UsizeAt d (off a (24 * i + 8)) b.toNat ∧ UsizeAt d (off a (24 * i + 16)) (colL W (c + i)).length ∧ b ≠ 0 ∧ b.toNat % 8 = 0 ∧ KsAt d b (colL W (c + i)) ∧
         ∃ n, (b, n) ∈ colsB ∧ 8 * (colL W (c + i)).length ≤ n := fun {a n c k} h hk hc hm i hi ↦ by
-    obtain ⟨⟨-, -, g1, g2, -, -, g3, g4⟩, -⟩ := vecs_at H hW h hi hk
+    obtain ⟨⟨-, -, g1, g2, -, -, g3, g4⟩, -⟩ := vecs_at hW h hi hk
     have e : ∀ j, off (off a (24 * i)) j = off a (24 * i + j) := fun j ↦ by unfold off; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     rw [e] at g1 g2
     have hl := colL_le hW (c + i)
