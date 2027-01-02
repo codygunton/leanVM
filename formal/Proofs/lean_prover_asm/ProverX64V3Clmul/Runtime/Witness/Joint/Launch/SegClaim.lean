@@ -35,6 +35,8 @@ structure AtClaim [Host] (rt : Runtime) (j : SegJob GPow) (e : DataMem) (J : Bit
   counts : j.pcs = 1
   kit : ∃ reads Ent, j.K = SegWalk.Kit.workerKit reads Ent ∧ ∀ q, plR q → reads q
   block : Has e (pl, 2128, wf pW)
+  /-- The plans' block is off the table of the powers. -/
+  offTable : ∀ q, plR q → ¬ InRange j.E.ga ProverX64V3Clmul.Hints.gpowBytes q ∧ ¬ InRegions (j.F e) q
 
 section
 variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {σ0 σ : RtState} {xb : List Region} {d0 d : DataMem}
@@ -61,7 +63,7 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
   have hq := fun q h ↦ Prep.launch_quiet (S := c.rt.budget + 6128) L hH W.place W.reads.1 (q := q) h
   have so := L.sofar
   let m := claimMachine ec (Prep.launchJob ec (c.rt.budget + 6128) (St 5) pred 22 obA pg r blV (ownV ++ []) hc hd ha hpv hs hcv ent pcs).E.env d
-  have rt1 : RtPre c.rt (c.S + WalkMem.walkFrame) σ m := Sofar.rtPre_callee (m := m) so rfl
+  have rt1 : RtPre c.rt (c.S + WalkMem.walkFrame) σ m := Sofar.rtPre_callee (c := ec) (m := m) so rfl
   have hle : c.rt.budget + 6128 + SegRun.workerFrame ≤ c.S + WalkMem.walkFrame := by
     rw [R.stack]
     show c.rt.budget + 6128 + 2096 ≤ c.rt.budget + 6688 + 2688
@@ -75,12 +77,10 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
     bv_omega
   have low : ∀ q, scratchRet m (c.S + WalkMem.walkFrame) q → ∀ i, 24 ≤ i → i < 2448 → (ec).R + BitVec.ofNat 64 i ≠ q := fun q h i h1 h2 e ↦ by
     subst e
-    unfold scratchRet InRange at h
-    rw [hrsp] at h
-    have := rt1.1.1
-    have := rt1.1.2.1
-    rw [hrsp] at *
-    bv_omega
+    rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff rt1.1.1 rt1.1.2.1, hrsp, n2, BitVec.toNat_add, n5, BitVec.toNat_ofNat] at h
+    unfold NoWrap at n4
+    have hz : 2448 ≤ (rspOf (ec).m0).toNat := Nat.le_trans (Nat.le_trans (Nat.le_add_right 2448 _) (Nat.le_add_left _ _)) n3
+    omega
   have frame : ∀ i < 2448, scratchRet (ec).m0 ((ec).S + segRunFrame) ((ec).R + BitVec.ofNat 64 i) := fun i hi ↦
     (frame_stack so.rtPre.1.1 (Nat.le_refl _) (ProverAsm.Runtime.inRange_add hi)).1
   refine ⟨_, _, m, {
@@ -91,7 +91,7 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
       rdi := rfl
       rsi := rfl
       rdx := rfl
-      stack := rt1.1.down hle
+      stack := ProverAsm.Runtime.StackOk.down rt1.1 hle
       align := (so.callRule L.layout hrsp rfl).1
       off := fun q h hJ ↦ ?_
       df := rfl
@@ -108,7 +108,8 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
     bounds := ec_bs R
     counts := ?_
     kit := ⟨_, _, rfl, fun _ h ↦ .inl h⟩
-    block := H.plan }⟩
+    block := H.plan
+    offTable := fun q hp ↦ ?_ }⟩
   · rcases hq q hJ with ⟨i, h1, h2, h3⟩ | h3
     · exact low q (sub q h) i h1 h2 h3
     · refine h3.1.stk ?_
@@ -134,8 +135,8 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
     · exact h3.1.m
   · have ho := (hh.free q h1 h2).1
     refine ⟨fun hJ ↦ ?_, fun h ↦ rt1.2.2.2.1 q (sub q h) ho, fun ⟨l, hl, hin⟩ ↦ ?_⟩
-    · rcases hq q hJ with ⟨i, -, h2, rfl⟩ | h3
-      · exact so.rtPre.2.2.2.1 _ (frame i h2) ho
+    · rcases hq q hJ with ⟨i, -, hi, rfl⟩ | h3
+      · exact so.rtPre.2.2.2.1 _ (frame i hi) ho
       · exact h3.1.off.1 ho
     · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
       exact (rt1.2.2.2.2.1.1 l hl).2.2 i hi ho
@@ -143,6 +144,25 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
     have h2 := L.now.countsLen
     rw [show (ec).ra + 24#64 + 16#64 = (ec).ra + 40#64 by rw [BitVec.add_assoc]; rfl] at h1
     exact h1.2.symm.trans h2.2
+  · have hnot : (pl, 2128) ∉ objB := fun h ↦ (E.ok.objsIn _ h).2 (List.mem_singleton_self _)
+    have hb : (pl, 2128) ∈ σ.live := H.so.swap.keeps _ (E.ok.live (E.blocks _ (List.mem_cons_self ..))) hnot
+    refine ⟨fun h ↦ (so.live_safe hb hp).2 ?_, fun ⟨b, h, hin⟩ ↦ ?_⟩
+    · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists h
+      have hi : i < 648 := hi
+      have := frame (1744 + i) (by omega)
+      rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+    · have h1 : b ∈ r.gh.blocks r.t := by
+        have h : b ∈ SegWalk.Kit.gBlocksOf (Prep.launchReads ec r) (machine ec 2006 d).data.dmem ((ec).R + 1744#64) (St 5).1.g := h
+        rw [← L.table, Prep.launch_gBlocks L.layout L.sofar L.now fun _ _ ↦ rfl] at h
+        exact h
+      have h2 := L.now.tableOwn b h1
+      have e := ProverX64V3Clmul.Pool.FinishCall.live_eq so.apart (so.live_of_lv (List.mem_append_right _ h2)) hb hin hp
+      subst e
+      rcases List.mem_append.1 h2 with h2 | h2
+      · rcases List.mem_append.1 h2 with h2 | h2
+        · exact absurd h2 (by decide)
+        · exact hnot (by unfold objB; simp only [List.mem_append]; exact .inl (.inl (.inr h2)))
+      · cases h2
 
 end
 

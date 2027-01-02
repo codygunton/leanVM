@@ -10,7 +10,8 @@ JUMP's row before its target is `JumpRowBeforeTarget` (`JumpRowTarget.lean`), th
 **Open**: a serial KECCAK whose write ends in a conflict (`C6.16:LateConflict`).
 
 `Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; `Joint.Launch.keccak_input_met` has a call of
-`keccak_input`. No state at an opcode's handler is shown.
+`keccak_input`. `Joint.Launch.serial_keccak_met` and `Joint.Launch.seg_keccak_met` have a state at the KECCAK handler of each walk, which the machine reaches from the walk's call. The state at
+the call of `walk::<Segment>` is built; no run from the claim's entry to it is shown. No state at the handler of another opcode is shown.
 -/
 
 namespace Deployment.C6.Target
