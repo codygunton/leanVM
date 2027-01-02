@@ -173,6 +173,28 @@ x86 side:
    `WinInst.claims := claimsB_of ..`.
    Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
    run-defined `short` would make it depend on the run).
+4c. **The third class: shared words (plan owner's GO, not started; first, before the fields of 5).** Finding
+   (PoolInv9): as Gen stands, `hrel`/`Claims.frame`/`AtomFacts.cothers` are FALSE for the claims of sites 1, 36,
+   47, 48, 50: `Gen.Site` has only `rd` (constant: `Pub.rd`) and `wr c` (one claim's, disjoint, read by no other
+   claim); a `Once` word is written by whichever claim wins and read by the others. Second finding: a `Once` waiter
+   futex-waits, so `Claims.wait`, `HeldOk.run`, `inv_cstep`'s "a claimer is never woken" and `DecC` in `live_out` are
+   false for those claims too. Pure sites are unaffected (empty class).
+   Shape (plan owner): a shared WORD with a protocol (its states, the allowed move relation, monotone: `Once`
+   INCOMPLETE/RUNNING/QUEUED/COMPLETE, the racy atomic's own), written only by locked steps, read by aligned loads;
+   plus the BYTES it guards, owned by the winner while RUNNING (as held bytes: `Hb`), read-only for all after
+   COMPLETE. A claim's rely: agreement on its bytes AND each shared word moved by the relation's closure. One lemma:
+   loads see only their own buffer and a locked write drains it, so a guarded byte read after COMPLETE is the
+   winner's value. ONE form for this and C12.15's `SharedOnce` (`onceWaiterWaits`/`onceWaiterResumes` on a-thstart
+   ask exactly this rely: "the others write the word only INCOMPLETE → RUNNING, RUNNING → COMPLETE, and its waiter
+   bit"); look at the start's `Once` (`Start/OnceSegs.lean`, agent ThreadStart39) first. Plan in Gen:
+   `Site.sw k` (index set), `sword k`, `smv k : Nat → Nat → Prop`, `sdone k`, `sg k` (guarded bytes); `Ok`: words
+   apart from `rd`, `wr`, the pool's words; `Trk` gains them; `Pub` gains a clause per word (value reached from its
+   initial one by `smv*`; guarded bytes held by the RUNNING winner or agreeing with the published value after
+   COMPLETE); `CStep` lets a claim write a shared word by a locked step along `smv`; `Claims.frame` takes the
+   word's `smv*` and the guarded bytes' agreement when COMPLETE; `Claims.wait` becomes "waits only on a shared
+   word not COMPLETE" with `HeldOk.run` and the wake of `inv_cstep` adjusted; `DecC` falls except at a wait, whose
+   end is the winner's COMPLETE (FairWorkers). Estimate: safety ~250 lines, liveness ~200-400. First example:
+   site 36 with two claims on one `Once`.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -213,3 +235,5 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 ## Measured
 
 `Inv/`: 9,047 lines (after the flag and the calloc/memalign glue); `ClaimCallStep.lean` 516, `ClaimRun.lean` 223.
+`Handed`'s `p ≠ 0` is on rebuild2-secs (3e034b9d3b); here `moves_memalign` still takes it as the premise `hnz`
+until the rebuild lands.
