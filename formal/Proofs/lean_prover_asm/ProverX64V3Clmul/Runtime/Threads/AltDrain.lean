@@ -6,8 +6,10 @@ import ProverAsm.Runtime.LibcWitness.Confine
 
 At a host whose `drain` label is moved to fake data bytes at `g` (`moveHostWith … true …`), `g` can be an entry of the
 library (`drainLib`): a call of `drain` is then one step, to any answer in `DrainAns`. An answer `t` to the call at
-`st₀` is a state from which, for every instance of `DrainSpecMachine` whose premises hold and whose site calls `drain`
-at `st₀` (`DrainAt`), the host's run reaches the contract's end. So `DrainSpecMachine` holds at that host
+`st₀` is a state from which, for every instance of `DrainSpecMachine` whose premises hold and whose opening reaches
+`st₀` through the site's states (`HostSucc`, so the instance's sequential view is of `st₀`'s memory), the host's run
+reaches the contract's end (`DrainAt`). Without that reach an instance could take any other view `m`, of other inputs,
+and no state would answer it. So `DrainSpecMachine` holds at that host
 (`drainSpec_drainHost`), and a landed theorem that takes it as a premise applies there as a whole.
 
 `DrainAns` quantifies over every library that agrees with `K`'s off `g` (`AgreeOff`), not over the drain host's own:
@@ -49,15 +51,42 @@ abbrev DrainEnd (m : MachineData) (Post : Ghost → DataMem → Prop) (out : Int
     (st : MachineState) : Prop :=
   stop st ∨ st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem
 
-/-- **An answer to the call of `drain` at `st₀`**, at this host: for every instance whose premises hold and whose site
-is in `J` at `st₀` with `m`'s RSP and RDI, the host's run from `t` reaches the contract's end. -/
+/-- `t` is a successor of `s` at the host: an answer of the library at one of its entries, else a state the machine's
+step can reach (not all of its ends differ from `t`). -/
+def HostSucc (s t : MachineState) : Prop :=
+  (Host.library.entry s.pc ∧ Host.library.ans s t) ∨
+    (¬ Host.library.entry s.pc ∧ ¬ (Executable.step Host.exe s .done).All (· ≠ t))
+
+omit [Host] in
+/-- Every end of an effect is one of its ends. -/
+theorem all_ends {P R : MachineState → Prop} : ∀ {e : Effects}, e.All P →
+    (∀ t, ¬ e.All (· ≠ t) → R t) → e.All fun t ↦ P t ∧ R t
+  | .done a, h, hR => ⟨h, hR a fun h' ↦ h' rfl⟩
+  | @Kraken.Effects.undefined _ _ _ _, h, hR => fun v ↦ all_ends (h v) fun t ht ↦ hR t fun h' ↦ ht (h' v)
+  | .require_read_access _ ok, h, hR => all_ends (e := ok ()) h hR
+  | .require_write_access _ ok, h, hR => all_ends (e := ok ()) h hR
+  | .require_exec_access _ ok, h, hR => all_ends (e := ok ()) h hR
+  | .unimplemented _, h, _ | .gp_unaligned .., h, _ | .divide_error, h, _ | .invalid_opcode, h, _
+  | .unaligned_sp .., h, _ | .nonmem_load .., h, _ | .nonmem_store .., h, _ | .nonmem_rmw .., h, _ => h.elim
+
+/-- **A host step reaches only successors.** -/
+theorem step1_succ {s : MachineState} {Q : MachineState → Prop} (h : step1 Host.exe s Q) :
+    step1 Host.exe s fun t ↦ Q t ∧ HostSucc s t := fun hb ↦ by
+  rcases h hb with ⟨he, ha⟩ | ⟨he, hm⟩
+  · exact .inl ⟨he, fun t ht ↦ ⟨ha t ht, .inl ⟨he, ht⟩⟩⟩
+  · exact .inr ⟨he, all_ends hm fun t ht ↦ .inr ⟨he, ht⟩⟩
+
+/-- **An answer to the call of `drain` at `st₀`**, at this host: for every instance whose premises hold, whose opening
+`o` reaches `st₀` through states of `J` (so `st₀` is this site's call, on `o`'s memory), and whose site is at `st₀`
+with `m`'s RSP and RDI, the host's run from `t` reaches the contract's end. -/
 def DrainAt (st₀ t : MachineState) : Prop :=
   ∀ (rt : Runtime) (S : Nat) (cell : BitVec 64) (off T : Nat) (job : Job) (c : Nat) (σ : RtState)
     (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat) (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop)
     (out : Int64) (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat)
     (wp : BitVec 64) (o : MachineState) (m : MachineData),
     DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m
-      (J st₀ → rspOf st₀.data = rspOf m → reg st₀.data .rdi = reg m .rdi →
+      (Relation.ReflTransGen (fun s s' ↦ J s' ∧ HostSucc s s') o st₀ → rspOf st₀.data = rspOf m →
+        reg st₀.data .rdi = reg m .rdi →
         Eventually (step1 Host.exe) (DrainEnd m Post out I stop) t)
 
 /-- **A step of the machine at an entry of the library leaves the state as it is** (`Start.step_lib_stays`, from
@@ -184,32 +213,35 @@ theorem drainSpec_drainHost
   let _ : Host := drainHost K g n hs hf
   intro T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 hq hw h13 h14
   -- the answer to the call of `drain`, `DrainAt` at this host's own library
-  have hans : ∀ st t, J st → st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf m →
+  have hans : ∀ st t, Relation.ReflTransGen (fun s s' ↦ J s' ∧ HostSucc s s') o st →
+      st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf m →
       reg st.data .rdi = reg m .rdi → Host.library.ans st t →
-      Eventually (step1 Host.exe) (DrainEnd m Post out I stop) t := fun st t hJ hpc hr hd ha ↦ by
+      Eventually (step1 Host.exe) (DrainEnd m Post out I stop) t := fun st t hR hpc hr hd ha ↦ by
     have hg : st.pc = g := hpc.trans (drainHost_label K g n hs hf)
     have ha' : DrainAns K g n hs hf st t := by
       change (if st.pc = g then _ else _) at ha
       simpa only [hg, ↓reduceIte] using ha
     exact ha'.2 _ (drainLib_agree K g n hs hf) rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o
-      m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 hq hw h13 h14 hJ hr hd
+      m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 hq hw h13 h14 hR hr hd
   -- from each state of the site's `J`, by the bound `μ`
-  have hJ : ∀ k st, μ st = k → J st → Eventually (step1 Host.exe) (DrainEnd m Post out I stop) st := by
+  have hJ : ∀ k st, μ st = k → J st → Relation.ReflTransGen (fun s s' ↦ J s' ∧ HostSucc s s') o st →
+      Eventually (step1 Host.exe) (DrainEnd m Post out I stop) st := by
     intro k
     induction k using Nat.strong_induction_on with
     | _ k ih =>
-      intro st hk hJ
+      intro st hk hJ hR
+      have next : step1 Host.exe st (fun t ↦ J t ∧ μ t < μ st) →
+          Eventually (step1 Host.exe) (DrainEnd m Post out I stop) st := fun hs1 ↦
+        .step st _ (step1_succ hs1) fun t ht ↦ ih _ (hk ▸ ht.1.2) t rfl ht.1.1 (hR.tail ⟨ht.1.1, ht.2⟩)
       rcases hq.quiet st hJ with ⟨hpc, hr, hd⟩ | ⟨a, -, hs1⟩ | ⟨a, -, -, hs1⟩ | ⟨S', -, -, -, hpc, hfw, hcr, hret⟩
       · exact .step st _ (fun _ ↦ .inl ⟨.inr (hpc.trans (drainHost_label K g n hs hf)), fun t ha ↦ ha⟩)
-          fun t ha ↦ hans st t hJ hpc hr hd ha
-      · exact .step st _ (step1_of_step1In hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))
-          fun t ht ↦ ih _ (hk ▸ ht.2) t rfl ht.1
-      · exact .step st _ (step1_of_step1In hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))
-          fun t ht ↦ ih _ (hk ▸ ht.2) t rfl ht.1
-      · exact .step st _ (fun _ ↦ .inl ⟨hsys st hpc, fun t ha ↦ hret t (hfx S' st t hpc hfw hcr ha)⟩)
-          fun t ht ↦ ih _ (hk ▸ ht.2) t rfl ht.1
+          fun t ha ↦ hans st t hR hpc hr hd ha
+      · exact next (step1_of_step1In hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))
+      · exact next (step1_of_step1In hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))
+      · exact next fun _ ↦ .inl ⟨hsys st hpc, fun t ha ↦ hret t (hfx S' st t hpc hfw hcr ha)⟩
   -- the opening: `Pool::entry` is closed at `o`, and the step stores `0`, so it moves
-  refine .step o _ (step1_of_step1In hq.opens ?_) fun t ht ↦ hJ _ t rfl ht.2
+  refine .step o _ (step1_succ (step1_of_step1In hq.opens ?_)) fun t ht ↦
+    hJ _ t rfl ht.1.2 (.single ⟨ht.1.2, ht.2⟩)
   rintro ⟨h0, -⟩
   obtain ⟨v, hv, hv'⟩ := hq.shut
   have hv0 : v = 0 := hv'.2.symm.trans h0.2
