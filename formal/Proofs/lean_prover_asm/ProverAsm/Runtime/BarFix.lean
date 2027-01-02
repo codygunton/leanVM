@@ -43,7 +43,7 @@ structure CallSince [Kraken.Labels] (T : Nat) (pool wp : BitVec 64) (rs : List (
   ids : WorkerIdsSet T wp σ.tls d → WorkerIdsSet T wp σ.tls d'
 
 section
-variable [Kraken.Labels] {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
+variable [Host] {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
   {d d1 d2 : DataMem}
 
 theorem CallSince.refl : CallSince T pool wp rs σ l d σ l d where
@@ -164,7 +164,7 @@ structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
     ¬ InRegions (sc.regions T ++ rs) q
 
 /-- `SharedApart` for fewer regions, none of the read-only ones `ro` among them. -/
-theorem SharedApart.of_sub [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scratches}
+theorem SharedApart.of_sub [Host] {σ : RtState} {S : Nat} {pool wp : BitVec 64} {T : Nat} {cell : BitVec 64} {sc : Scratches}
     {rs rs' : List (BitVec 64 × Nat)} {m : MachineData} {ro : List (BitVec 64 × Nat)} (h : SharedApart σ S pool wp T cell sc rs m ro) (hs : ∀ r ∈ rs', r ∈ rs)
     (hro : ∀ r ∈ rs', r ∉ ro) :
     SharedApart σ S pool wp T cell sc rs' m [] := by
@@ -185,7 +185,7 @@ structure SiteOn (m md : MachineData) (S S' : Nat) (pool : BitVec 64) (slot priv
   slot : ∀ q, slot q ∨ priv q → scratchRet m S q ∧ ¬ scratchRet md (S' + drainFrame) q
 
 /-- `EntryAt`'s clauses `bar` and `fix`; and no other GOT slot of the runtime than `__tls_get_addr`'s is barred. -/
-structure BarFix [Kraken.Labels] (D : Disp) : Prop where
+structure BarFix [Host] (D : Disp) : Prop where
   bar : ∀ q, D.Barred q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ RtMem D.σ D.T D.lines D.m.dmem q ∧
     ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
   fix : ∀ q, D.Fixed q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ RtMem D.σ D.T D.lines D.m.dmem q ∧
@@ -229,7 +229,7 @@ theorem ret {m : MachineData} {n : Nat} (hst : StackOk m n) {q : BitVec 64} (hq 
   omega
 
 /-- Two GOT slots of the runtime share no byte. -/
-theorem got_disjoint [Kraken.Labels] {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {l l' : Label} (hl : l ∈ runtimeSyms)
+theorem got_disjoint [Host] {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {l l' : Label} (hl : l ∈ runtimeSyms)
     (hl' : l' ∈ runtimeSyms) (hne : l ≠ l') {q : BitVec 64} (h1 : InRange (gotAddr l) 8 q) (h2 : InRange (gotAddr l') 8 q) : False := by
   have hap : Apart (gotAddr l) 8 (gotAddr l') 8 ∨ Apart (gotAddr l') 8 (gotAddr l) 8 := by
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hl
@@ -254,18 +254,18 @@ theorem got_disjoint [Kraken.Labels] {σ : RtState} {d : DataMem} (hg : GotSlots
 end BarFix
 
 /-- The dispatch as `DrainSpecMachine` describes it. -/
-abbrev dispOf [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
+abbrev dispOf [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (c0 : Nat) (m : MachineData) (slot priv : BitVec 64 → Prop) (stop : MachineState → Prop)
     (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
   ⟨rt, S, T, tbs, off, job, cell, σ, lines, c0, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,
     WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
 
 /-- The pool's bytes and its threads', in the memory of the call's entry. -/
-abbrev PoolBytes [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
+abbrev PoolBytes [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T tbs d q
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {c0 : Nat} {stk : Nat → BitVec 64}
   {mem : DataMem} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} {q : BitVec 64}
 
@@ -339,9 +339,9 @@ theorem free_byte (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs job
     · exact h1 (.inl (.inr (.inr (.inr (.inl h)))))
     · exact h1 (.inr (.inl ⟨w, hw, .inr h⟩))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A claim may write it too, if it is not of the job's vtable, `drain`'s return address, the site's slots or a word that only the threads' code reads. -/
-theorem free_write [Kraken.Labels] (h1 : ¬ PoolBytes σ0 T pool wp cell sc.tbs m.dmem q) (h2 : GotApart q 1)
+theorem free_write [Host] (h1 : ¬ PoolBytes σ0 T pool wp cell sc.tbs m.dmem q) (h2 : GotApart q 1)
     (h3 : ¬ InRange (job.vtable + BitVec.ofNat 64 vtableCall) 8 q) (h4 : ¬ InRange (rspOf md) 8 q) (h5 : ¬ slot q)
     (h6 : ¬ ThreadRo q) :
     ¬ Disp.Fixed (dispOf rt S' T sc.tbs sc.off job cell σ lines c0 md slot priv stop stk mem) q := by
@@ -362,7 +362,7 @@ end
 open BarFix in
 /-- **The pool's bytes at a dispatch**, from the entry of the call that dispatches (`EntryOk`), the way to the dispatch (`CallSince`) and the
 site's place on the call's stack (`SiteOn`). -/
-theorem barFix_of_since [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem barFix_of_since [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
     {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {c0 : Nat} {stk : Nat → BitVec 64}
     {mem : DataMem} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} (hT2 : 2 ≤ T)
     (E : EntryOk rt S σ0 T pool wp cell sc rs job.vtable m) (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines md.dmem)
@@ -509,7 +509,7 @@ theorem barFix_of_since [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : 
     · exact hng (hsh q (.inr (.inr ⟨hT2, h⟩))).2.2.1
 
 /-- **The site's slots stay as they are during the dispatch** (`Disp.SlotsOk`): they are the call's stack above `drain`'s. -/
-theorem slotsOk_of_since [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+theorem slotsOk_of_since [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
     {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {c0 : Nat} {stk : Nat → BitVec 64}
     {mem : DataMem} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} (hT2 : 2 ≤ T)
     (E : EntryOk rt S σ0 T pool wp cell sc rs job.vtable m) (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines md.dmem)

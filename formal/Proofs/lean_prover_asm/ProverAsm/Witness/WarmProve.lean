@@ -297,7 +297,7 @@ def dW (G C : Label → Nat) : DataMem := writeBytes ∅ 0#64 (bytW topoAt poolA
 /-- The state: the registers of an entry. -/
 def mW (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
-  fsBase := 0
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   dmem := dW G C
 
 theorem dW_get (p : BitVec 64) :

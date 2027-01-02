@@ -1,6 +1,7 @@
 module
 
 public import Kraken.X64.Parser
+public import ProverAsm.Runtime.LibcWitness.ThreadBase
 public meta import Kraken.X64.Parser
 
 /-!

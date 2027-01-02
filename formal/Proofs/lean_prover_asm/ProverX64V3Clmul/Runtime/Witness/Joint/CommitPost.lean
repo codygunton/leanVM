@@ -200,7 +200,7 @@ theorem HeapAt.step {σ : RtState} {d : DataMem} {h n h' : Nat} (H : HeapAt σ d
       ProverAsm.Runtime.WordAt (storeAll d (grantEnts h n)) a 8 v := fun {a v} hv hm => by
     have := ProverAsm.Witness.TranscriptTier.wordAt8 (w := UInt64.ofNat v) (hh _ hm)
     rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv] at this
-  have A := HeapInv.alloc (m := { fsBase := 0, regs := {}, dmem := d }) (d := storeAll d (grantEnts h n)) H.1 H.2.1 H.2.2 h0 hn
+  have A := HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := {}, dmem := d }) (d := storeAll d (grantEnts h n)) H.1 H.2.1 H.2.2 h0 hn
     (word hnext List.mem_cons_self) (word (by omega) (List.mem_cons_of_mem _ List.mem_cons_self)) (fun p h1 h2 => ?_)
     (storeAll_kept _ _ fun e he => by
       rw [hlen e he]

@@ -124,7 +124,7 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by
   apply structuralOk_of_linear <;> decide +kernel
 
 /-- **The witness host.** -/
-@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk 0
+@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk modelTp
 
 /-- No function of the witness host is the library's: its C library is code. -/
 theorem host_noLib : ∀ a, ¬ Host.library.entry a := fun _ h ↦ h
@@ -132,12 +132,12 @@ theorem host_noLib : ∀ a, ¬ Host.library.entry a := fun _ h ↦ h
 /-- The witness host's allocator may refuse. -/
 theorem host_refuses : Host.refuses := trivial
 
-theorem host_tp : Host.tp = 0 := by
+theorem host_tp : Host.tp = modelTp := by
   unfold host mkX64Host
   rfl
 
 theorem host_all : host.prog.all noZmmsDf = true :=
-  mkX64Host_prog_all spec lay lay_structuralOk 0 noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
+  mkX64Host_prog_all spec lay lay_structuralOk modelTp noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ ↦ rfl)
 
 theorem host_dfKept : DfKept := dfKept_of_all (fun _ h ↦ h) host_all

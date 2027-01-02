@@ -104,7 +104,7 @@ variable (F : FinG)
 abbrev C (σ2 : RtState) (m2 : DataMem) : SCtx :=
   ⟨F.R, F.sv, F.base, F.L, F.ln, F.nl, σ2, F.h0, m2, F.len0, F.B0, F.S, F.Sr, F.Sm⟩
 
-variable [Host]
+variable [Kraken.Labels]
 
 /-- What `finish` writes itself, but its stack: `steps`' header, `IN_TASK`; and what it may give back or pass on:
 `steps`' block, the `RowSet` with its blocks, the outputs' blocks. -/
@@ -141,31 +141,29 @@ structure CntOut (rt : Runtime) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) 
 
 /-! ## The bytes -/
 
-omit [Host] in
 /-- **A byte that only the two passes may write until the call**: `Still`, and none of `steps`' header and block, which
 `finish` writes between the passes and the call. -/
-structure Firm [Kraken.Labels] (q : BitVec 64) : Prop extends F.Still q where
+structure Firm (q : BitVec 64) : Prop extends F.Still q where
   steps : ¬ InRegions (F.h0.block 200) q
   sv : ¬ InRange F.sv 24 q
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- A byte that the passes write by their own effect: a count that a fixup adds to, or one that the count pass makes
 serial. -/
 def PassW (q : BitVec 64) : Prop :=
   (∃ k < F.L, segReg F.fx k q) ∨ ∃ j < F.P, slotReg F.tot F.seg F.L j q
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- **The sources' bytes that a pass may write before `RowSet::append` reads them**: the outputs' rows (the fixups add
 to their counts) and their offsets (which the count pass makes serial), of the outputs with a chunk of rows. -/
 def SrcReads (q : BitVec 64) : Prop :=
   ∃ tb : Tbl, ∃ j < F.L, ∃ c < F.A.nc tb j,
     InRange (F.A.src tb j c) (tb.kind.size * F.A.cl tb j c) q ∨ InRange (F.A.op j) (4 * F.A.ol j) q
 
-omit [Host] in
 /-- **The other bytes that `RowSet::append` or the way to it reads**: the `RowSet`'s 192 bytes, its chunks' pointers,
 the vtables' `call` slots, `IN_TASK`'s TLS descriptor, the statics, `WORKER_ID`, the sources' chunks' `Vec`s, the
 outputs. -/
-def Reads [Kraken.Labels] (q : BitVec 64) : Prop :=
+def Reads (q : BitVec 64) : Prop :=
   InRange F.rows 192 q ∨ (∃ tb : Tbl, ∃ c < F.A.c0 tb, InRange (centry (F.A.hc0 tb).ptr c + 8#64) 8 q) ∨
     (∃ tb : Tbl, InRange (tb.vt + BitVec.ofNat 64 vtableCall) 8 q) ∨ InRange (addrOf inTaskTlsld) 16 q ∨
     Statics q ∨ InRange F.cell 8 q ∨
@@ -292,7 +290,7 @@ structure FinBytes : Prop where
   xtlsNw : NoWrap (addrOf inTaskTlsld) 16
   xtlsOff : WordAt F.d (addrOf inTaskTlsld + 8#64) 8 0
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- **Each source row's pc is below its output's offsets' count.** NOTHING ON THIS BASE SUPPLIES THIS. `RowSet::append`
 indexes the offsets by the pc, with no test that this proof uses; the passes leave each pc as it is (`After.same`,
 `FinBytes.pcKeep`), so the bound is about `L567`'s memory. Its producer is the segments' run: a segment's rows are the
