@@ -53,6 +53,11 @@ theorem bv_add64 (x y : BitVec 64) : BinOp.add.apply .W64 x y = x + y := by
   simp only [BitVec.setWidth_eq]
 
 omit [Kraken.Labels] in
+theorem bv_sub64 (x y : BitVec 64) : BinOp.sub.apply .W64 x y = x - y := by
+  show BitVec.setWidth 64 (BitVec.setWidth 64 x - BitVec.setWidth 64 y) = _
+  simp only [BitVec.setWidth_eq]
+
+omit [Kraken.Labels] in
 theorem bv_eq64 (x y : BitVec 64) : CmpOp.eq.apply .W64 x y = decide (x = y) := by
   show (BitVec.setWidth 64 x == BitVec.setWidth 64 y) = _
   rw [BitVec.setWidth_eq, BitVec.setWidth_eq]
@@ -77,11 +82,13 @@ theorem ptr_eval (E : Env) (r o : Nat) : (Sym.ptr r (o : Int)).eval E = E.base r
 
 theorem ptr0_eval (E : Env) (r : Nat) : (Sym.ptr r 0).eval E = E.base r := (ptr_eval E r 0).trans (BitVec.add_zero _)
 
+/-- A register at the start of a region. -/
+theorem reg_base {E : Env} {x p : BitVec 64} {r : Nat} (h : x = p) (hE : E.base r = p) : x = (Sym.ptr r 0).eval E := h.trans ((ptr0_eval E r).trans hE).symm
+
 /-- `n - 1`, as the code has it. -/
 theorem pred_eval {E : Env} {v : Sym} {n : Nat} (h : v.eval E = BitVec.ofNat 64 (n + 1)) : (pred v).eval E = BitVec.ofNat 64 n := by
-  rw [ad_eval, h]
-  show _ + (18446744073709551615 : BitVec 64) = _
-  rw [show (18446744073709551615 : BitVec 64) = -1 by decide, ← BitVec.sub_eq_add_neg, BitVec.ofNat_add]
+  show BinOp.sub.apply .W64 _ _ = _
+  rw [bv_sub64, h, BitVec.ofNat_add]
   exact BitVec.add_sub_cancel _ _
 
 end

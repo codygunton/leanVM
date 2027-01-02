@@ -144,14 +144,14 @@ theorem drop_loop (b : Bool) {ptr : BitVec 64} {z : Nat} {v : Nat → BitVec 64}
       omega
     obtain ⟨cap, p1, w1, w2, hb⟩ := (hv 0 _ rfl).keep fun i hi ↦ h.same _ hin' _ (inRange_lt' (by simp only; omega))
     obtain ⟨hs, ha⟩ := block_got H h.kept hin' free_sym (o := 24 * (j + 0)) (n := 24) (by simp only; omega) (by decide)
-    have one : ∀ {t : Bool} {E : Env}, E.vars 25 = BitVec.ofNat 64 (es.length + 1) → (isE (.var 25) (.lit 1)).eval E = t → (t = true ↔ es = []) := fun {t E} h1 h2 ↦ by
-      rw [isE_iff h2]
-      show E.vars 25 = 1 ↔ _
-      rw [h1, ← List.length_eq_zero_iff]
-      refine ⟨fun h ↦ ?_, fun h ↦ by rw [h]; rfl⟩
+    have one : ∀ {t : Bool} {E : Env}, E.vars 25 = BitVec.ofNat 64 (es.length + 1) → (isE (pred (.var 25)) (.lit 0)).eval E = t → (t = true ↔ es = []) := fun {t E} h1 h2 ↦ by
+      rw [isE_iff h2, pred_eval (v := .var 25) h1]
+      show _ = 0#64 ↔ _
+      rw [← List.length_eq_zero_iff]
+      refine ⟨fun h ↦ ?_, fun h ↦ by rw [h]⟩
       have := congrArg BitVec.toNat h
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, show (1 : BitVec 64).toNat = 1 from rfl] at this
-      omega
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      exact this
     -- the next element
     have next : ∀ st' σ'', Here' (at2 b 5391 5411) (blocksOf es ++ own) (blocksOf es ++ own) σ'' st' → es ≠ [] → AllOf (fun r ↦ reg st'.data r.1 = val v r.2) (loopR b) →
         reg st'.data (curR b) = ptr + BitVec.ofNat 64 (24 * j + 8) + 24#64 → reg st'.data (cntR b) = BitVec.ofNat 64 es.length → Eventually (step1 Host.exe) R st' := fun st' σ'' h' h0 h1 h2 h3 ↦
@@ -250,7 +250,7 @@ theorem bytes_eq {d d' : DataMem} {o o' n : Nat} {u : Nat → BitVec 64} (h : �
 /-- **The drop of the elements of one of the two `Vec`s of virtual columns**: the code is at the loop's head, or, with no element, after it. -/
 theorem drop_elems (b : Bool) {ptr : BitVec 64} {es : List (Option (BitVec 64 × Nat))} {v : Nat → BitVec 64} (hel : ∀ i b, es[i]? = some b → VecIs d0 ptr (24 * i) b) (hro : es ≠ [] → ∃ z, (ptr, z) ∈ own ∧ 24 * es.length ≤ z)
     (h : Here' (if es = [] then at2 b 5397 5417 else at2 b 5391 5411) (blocksOf es ++ own) (blocksOf es ++ own) σ' st) (hk : AllOf (fun r ↦ reg st.data r.1 = val v r.2) (loopR b))
-    (hc : es ≠ [] → reg st.data (curR b) = 8#64 + ptr ∧ reg st.data (cntR b) = BitVec.ofNat 64 es.length)
+    (hc : es ≠ [] → reg st.data (curR b) = ptr + 8#64 ∧ reg st.data (cntR b) = BitVec.ofNat 64 es.length)
     (cont : ∀ st' σ'', Here' (at2 b 5397 5417) own own σ'' st' → AllOf (fun r ↦ reg st'.data r.1 = val v r.2) (loopR b) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   by_cases h0 : es = []
   · subst h0
@@ -258,7 +258,7 @@ theorem drop_elems (b : Bool) {ptr : BitVec 64} {es : List (Option (BitVec 64 ×
   · rw [ite_eq_right h0] at h
     obtain ⟨z, hz, hl⟩ := hro h0
     obtain ⟨h2, h3⟩ := hc h0
-    exact drop_loop H hpl hfree hSr b es 0 h0 (by omega) hz (fun i b hi ↦ by rw [Nat.zero_add]; exact hel i b hi) h hk (h2.trans (BitVec.add_comm _ _)) h3 cont
+    exact drop_loop H hpl hfree hSr b es 0 h0 (by omega) hz (fun i b hi ↦ by rw [Nat.zero_add]; exact hel i b hi) h hk h2 h3 cont
 
 omit H hpl hfree hSr in
 theorem VecIs.same {d d' : DataMem} {own' : List (BitVec 64 × Nat)} (hs : OwnSame own' d d') {o z : Nat} {b : Option (BitVec 64 × Nat)} (hm : (p, z) ∈ own') (ho : o + 16 ≤ z) (h : VecIs d p o b) : VecIs d' p o b :=
@@ -325,7 +325,7 @@ theorem drop_columns {sl : BitVec 64} {zs : Nat} {ca pa cb pb : BitVec 64} {ea e
   -- from the empty `Vec`s on
   have rest : ∀ s3, Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 [(1848, 1896)] s2.data.dmem (if ea = [] then 5397 else 5391) (blocksOf ea ++ (oa.toList ++ (blocksOf eb ++ (ob.toList ++ own)))) (blocksOf ea ++ (oa.toList ++ (blocksOf eb ++ (ob.toList ++ own)))) σ2 s3 →
       EmptyAt s3.data.dmem m0 1848 → EmptyAt s3.data.dmem m0 1872 → WordAt s3.data.dmem (fr m0 192) 8 cb.toNat → AllOf (fun r ↦ reg s3.data r.1 = val (ghosts m0 vs) r.2) colR →
-      (ea ≠ [] → reg s3.data .r15 = 8#64 + pa ∧ reg s3.data .rbp = BitVec.ofNat 64 ea.length) → Eventually (step1 Host.exe) R s3 := fun s3 h3 e1 e2 w3 k3 c3 ↦ by
+      (ea ≠ [] → reg s3.data .r15 = pa + 8#64 ∧ reg s3.data .rbp = BitVec.ofNat 64 ea.length) → Eventually (step1 Host.exe) R s3 := fun s3 h3 e1 e2 w3 k3 c3 ↦ by
     have same3 : OwnSame (blocksOf ea ++ (oa.toList ++ (blocksOf eb ++ (ob.toList ++ own)))) d0 s3.data.dmem := h2.same.trans h3.same
     have fin : ∀ s4 σ4, Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 [] s3.data.dmem 5422 own own σ4 s4 → Eventually (step1 Host.exe) R s4 := fun s4 σ4 h4 ↦ by
       have hw : ∀ {o v : Nat}, o + 8 ≤ 2888 → WordAt s3.data.dmem (fr m0 o) 8 v → WordAt s4.data.dmem (fr m0 o) 8 v := fun ho hw ↦ h4.frame.word rfl ho hw
@@ -348,7 +348,7 @@ theorem drop_columns {sl : BitVec 64} {zs : Nat} {ca pa cb pb : BitVec 64} {ea e
       have same5 : OwnSame (ob.toList ++ own) d0 s3.data.dmem := same3.sub fun c hc ↦ by
         rcases List.mem_append.mp hc with hc | hc <;> simp [hc]
       have step : ∀ s6, Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 [] s3.data.dmem (if eb = [] then 5417 else 5411) (blocksOf eb ++ (ob.toList ++ own)) (blocksOf eb ++ (ob.toList ++ own)) σ5 s6 → reg s6.data .rbx = pb →
-          (eb ≠ [] → reg s6.data .r14 = 8#64 + pb ∧ reg s6.data .r12 = BitVec.ofNat 64 eb.length) → Eventually (step1 Host.exe) R s6 := fun s6 h6 r1 r2 ↦
+          (eb ≠ [] → reg s6.data .r14 = pb + 8#64 ∧ reg s6.data .r12 = BitVec.ofNat 64 eb.length) → Eventually (step1 Host.exe) R s6 := fun s6 h6 r1 r2 ↦
         drop_elems H hpl hfree hSr true (ptr := pb) (v := ghosts m0 vs) (elms hB (fun c hc ↦ List.mem_append_left _ hc) same5) (lmem hB fun c hc ↦ List.mem_append_left _ hc) h6 ⟨r1, trivial⟩ r2 last
       refine go H hpl h5.kept okTest [0, 0, 0, 0, pb, BitVec.ofNat 64 eb.length] 0 rfl rfl h5.pc (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) h5.reach ⟨r1, r2, trivial⟩ trivial rfl trivial trivial trivial ⟨trivial, trivial, trivial⟩ rfl
         ⟨fun s6 G K ↦ ?_, fun s6 G K ↦ ?_, trivial⟩

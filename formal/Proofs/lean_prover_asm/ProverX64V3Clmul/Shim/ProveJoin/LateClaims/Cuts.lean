@@ -56,10 +56,10 @@ abbrev colR : List (Reg64 × Sym) := [(.r13, .var 18), (.r14, .var 19), (.rbx, .
 abbrev eMove : List Exp := [into "free" 5376 [] (colR ++ [(.rbp, .var 20), (.rdi, .var 42)]) (fw 192 (.var 21) :: (fws 320 24 15 ++ fws 816 39 3)) [(192, 200), (320, 440), (816, 840)]]
 abbrev cEmpty : Cut2 := tm 5376 0 (colR ++ [(.rbp, .var 20)]) []
 abbrev emptyW : List Write := [fw 1848 (.lit 0), fw 1856 (.lit 8), fw 1864 (.lit 0), fw 1872 (.lit 0), fw 1880 (.lit 8), fw 1888 (.lit 0)]
-abbrev eEmpty : List Exp := [here 5397 [(isZ (.var 20), true)] colR emptyW [(1848, 1896)], here 5391 [(isZ (.var 20), false)] (colR ++ [(.rbp, .var 20), (.r15, ad (.lit 8) (.var 19))]) emptyW [(1848, 1896)]]
+abbrev eEmpty : List Exp := [here 5397 [(isZ (.var 20), true)] colR emptyW [(1848, 1896)], here 5391 [(isZ (.var 20), false)] (colR ++ [(.rbp, .var 20), (.r15, ad (.var 19) (.lit 8))]) emptyW [(1848, 1896)]]
 
 /-- `n - 1`. -/
-abbrev pred (v : Sym) : Sym := ad v none1
+abbrev pred (v : Sym) : Sym := .bin .sub .W64 v (.lit 1)
 
 /-- The registers that the loop over a `Vec`'s elements keeps: `b` says which of the two copies of the loop. -/
 abbrev loopR : Bool → List (Reg64 × Sym)
@@ -71,13 +71,13 @@ abbrev cntR (b : Bool) : Reg64 := if b then .r12 else .rbp
 
 /-- The head of a loop: the cursor is 8 bytes into the `Vec` in region 1, `var 25` the number left. -/
 abbrev cHead (b : Bool) : Cut2 := tm (at2 b 5391 5411) (at2 b 5396 5416) (loopR b ++ [(curR b, .ptr 1 8), (cntR b, .var 25)]) [⟨1, 0, 8, .var 20⟩, ⟨1, 8, 8, .var 21⟩, ⟨2, 0, 8, .label "free"⟩] [(24, 24), (26, 8)] [1, 2] [(gotLabel "free", 2)]
-abbrev eHead (b : Bool) : List Exp := [here (at2 b 5397 5417) [(isE (.var 20) (.lit 0), true), (isE (.var 25) (.lit 1), true)] (loopR b) [] [],
-  here (at2 b 5391 5411) [(isE (.var 20) (.lit 0), true), (isE (.var 25) (.lit 1), false)] (loopR b ++ [(curR b, .ptr 1 32), (cntR b, pred (.var 25))]) [] [],
+abbrev eHead (b : Bool) : List Exp := [here (at2 b 5397 5417) [(isE (.var 20) (.lit 0), true), (isE (pred (.var 25)) (.lit 0), true)] (loopR b) [] [],
+  here (at2 b 5391 5411) [(isE (.var 20) (.lit 0), true), (isE (pred (.var 25)) (.lit 0), false)] (loopR b ++ [(curR b, .ptr 1 32), (cntR b, pred (.var 25))]) [] [],
   into "free" (at2 b 5396 5416) [(isE (.var 20) (.lit 0), false)] (loopR b ++ [(curR b, .ptr 1 8), (cntR b, .var 25), (.rdi, .var 21)]) [] []]
 /-- After `free`. -/
 abbrev cNext (b : Bool) : Cut2 := tm (at2 b 5396 5416) 0 (loopR b ++ [(curR b, .var 24), (cntR b, .var 25)]) []
-abbrev eNext (b : Bool) : List Exp := [here (at2 b 5397 5417) [(isE (.var 25) (.lit 1), true)] (loopR b) [] [],
-  here (at2 b 5391 5411) [(isE (.var 25) (.lit 1), false)] (loopR b ++ [(curR b, ad (.lit 24) (.var 24)), (cntR b, pred (.var 25))]) [] []]
+abbrev eNext (b : Bool) : List Exp := [here (at2 b 5397 5417) [(isE (pred (.var 25)) (.lit 0), true)] (loopR b) [] [],
+  here (at2 b 5391 5411) [(isE (pred (.var 25)) (.lit 0), false)] (loopR b ++ [(curR b, ad (.lit 24) (.var 24)), (cntR b, pred (.var 25))]) [] []]
 
 /-- The first `Vec`'s own buffer. -/
 abbrev restR : List (Reg64 × Sym) := [(.rbx, .var 22), (.r12, .var 23)]
@@ -85,7 +85,7 @@ abbrev cOuterA : Cut2 := tm 5397 5402 colR [⟨1, 0, 8, .label "free"⟩] [(24, 
 abbrev eOuterA : List Exp := [here 5402 [(isZ (.var 18), true)] restR [] [], into "free" 5402 [(isZ (.var 18), false)] (restR ++ [(.rdi, .var 19)]) [] []]
 /-- Is the second `Vec` empty? -/
 abbrev cTest : Cut2 := tm 5402 0 restR []
-abbrev eTest : List Exp := [here 5417 [(isZ (.var 23), true)] [(.rbx, .var 22)] [] [], here 5411 [(isZ (.var 23), false)] (restR ++ [(.r14, ad (.lit 8) (.var 22))]) [] []]
+abbrev eTest : List Exp := [here 5417 [(isZ (.var 23), true)] [(.rbx, .var 22)] [] [], here 5411 [(isZ (.var 23), false)] (restR ++ [(.r14, ad (.var 22) (.lit 8))]) [] []]
 /-- The second `Vec`'s own buffer. -/
 abbrev cOuterB : Cut2 := tm 5417 5422 [(.rbx, .var 21)] [fw 192 (.var 20), ⟨1, 0, 8, .label "free"⟩] [(24, 8)] [1] [(gotLabel "free", 1)]
 abbrev eOuterB : List Exp := dropped 5422 []
