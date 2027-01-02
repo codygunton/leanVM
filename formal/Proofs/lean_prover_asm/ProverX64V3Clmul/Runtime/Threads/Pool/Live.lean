@@ -6,7 +6,7 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Self
 `WordsOff` (`wordsOff_of_live`) asks, in every state of a run, that the library is in order (`Call.ok`) and that the
 pool's words are bytes of a live block (or of the image). The library's state changes only at a library call, at a
 spawn (`pthread_create`'s contract), and nowhere else: an instruction, a flush, a sleep or a wake-up for no reason
-leave it (`moves_lib`, `step_lib`, `flush_lib`). So a fact of the library's state holds along a run when every call
+leave it (`moves_keep`, `step_lib`, `flush_lib`). So a fact of the library's state holds along a run when every call
 and every spawn keep it (`lib_run`):
 
 - `ok_run`: `ok`, kept by every call (`LibCalls.ok_keep`); a spawn's is a premise (`Spawn`'s contract says nothing of
@@ -34,7 +34,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 
 /-- **A move keeps a fact of the library's state** that its call, if it is at a library call, keeps: an instruction
 leaves the state. -/
-theorem moves_lib {Q : G → Prop} {tb : BitVec 64} {g g' : G} {s : MachineState × DataMem}
+theorem moves_keep {Q : G → Prop} {tb : BitVec 64} {g g' : G} {s : MachineState × DataMem}
     {s' : MachineState × List Ent} (h : Moves (arch lib Call Spawn) tb g s g' s') (hQ : Q g)
     (hc : lib s.1.pc → Call.call tb g (view s.1 s.2) (fun _ _ ↦ True) →
       Call.call tb g (view s.1 s.2) (fun g' _ ↦ Q g')) : Q g' := by
@@ -50,12 +50,12 @@ theorem step_lib {Q : G → Prop} {S S' : Sys MachineState DataMem Ent G} {i : N
       Call.call t.tb S.lib (view t.st d) (fun g' _ ↦ Q g'))
     (hsp : ∀ t, S.thr i = some t → ∀ d g' l o, Spawn t.tb S.lib (view t.st d) g' l o → Q g') : Q S'.lib := by
   cases h with
-  | exec ht _ _ _ _ _ hm _ => exact moves_lib hm hQ (hc _ ht _)
-  | execD ht _ _ _ _ _ hm _ => exact moves_lib hm hQ (hc _ ht _)
+  | exec ht _ _ _ _ _ hm _ => exact moves_keep hm hQ (hc _ ht _)
+  | execD ht _ _ _ _ _ hm _ => exact moves_keep hm hQ (hc _ ht _)
   | sleep => exact hQ
-  | wake _ _ ht _ _ _ hm _ _ _ => exact moves_lib hm hQ (hc _ ht _)
+  | wake _ _ ht _ _ _ hm _ _ _ => exact moves_keep hm hQ (hc _ ht _)
   | spurious => exact hQ
-  | resume ht _ _ hm _ => exact moves_lib hm hQ (hc _ ht _)
+  | resume ht _ _ hm _ => exact moves_keep hm hQ (hc _ ht _)
   | spawn _ ht _ _ _ hs => exact hsp _ ht _ _ _ _ hs.1
 
 omit [Host] in

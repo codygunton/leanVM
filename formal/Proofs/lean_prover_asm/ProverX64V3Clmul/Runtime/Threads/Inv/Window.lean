@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Inv.Upto
+import ProverX64V3Clmul.Runtime.Threads.Pool.Live
 
 /-!
 # WINDOW from the invariant: up to thread 0's first arrival at `out`
@@ -32,7 +33,11 @@ variable (lib Call Spawn) in
 sleep (`modes0`); what `Atomic` and `LibOff` ask of the steps (`atom`, `Lg`, `libf`, `lg0`); at each state of the
 invariant, a running thread with an empty buffer steps, ends the process or is thread 0 at `out` (`safe`), thread 0
 at the place `out` is at the phase `out` (`outPh`), and there, with every claim's `Post`, in `I`, the wait over, `Post`
-of its view (`atOut`); and no thread at a phase stands at a place of `A` (`avoid`). -/
+of its view (`atOut`); and no thread at a phase stands at a place of `A` (`avoid`). After `out` (`After.lean`): a
+state of `Lg` is in order and owns no byte of `IdleW L` (`lgIdle`); a free worker's move from a state in order that
+owns none keeps that (`keepIdle`: the allocator keeps live blocks, `AllocCalls`, and the pool's blocks are live), and
+its steps off the library there touch no byte the library owns (`freeOff`); no byte a free worker may write is one of
+the read-only words only the threads' code reads, and none of those is the entry word's (`ro`). -/
 structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64) (I : MachineState → Prop)
     (Post : DataMem → Prop) (As : List Int64) (C : Gen.Cls MachineState) (P : Gen.Site)
     (Prog : Nat → BitVec 64 → MachineState → DataMem → Prop) (PostC : Nat → DataMem → Prop) (Lg : G → Prop) :
@@ -43,6 +48,14 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
   atom : AtomFacts lib Call C P
   libf : LibFacts lib Call Spawn C Lg
   lg0 : Lg S0.lib
+  lgIdle : ∀ g, Lg g → Call.ok g ∧ NoOwn Call (IdleW L) g
+  keepIdle : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
+    (p : Gen.Ph), C.ph s = some p → p.free → Call.ok g → NoOwn Call (IdleW L) g → Moves A tb g (s, m) g' (l, es) →
+    NoOwn Call (IdleW L) g'
+  freeOff : ∀ (g : G) (s : MachineState) (m : DataMem) (p : Gen.Ph), Call.ok g → NoOwn Call (IdleW L) g →
+    C.ph s = some p → p.free → ¬ lib s.pc →
+    stepS Host.exe (view s m) fun _ rs ws ↦ ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own g a
+  ro : (∀ tb x, C.own tb x → ¬ ThreadRo x) ∧ ∀ x, ThreadRo x → ¬ Gen.In8 P.ent x
   safe : ∀ S, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC S → ∀ i t, S.thr i = some t → t.mode = .run →
     S.buf i = [] → (∃ S', Step A i S S') ∨ EndStop lib t.st ∨ C.ph t.st = some .out
   outPh : ∀ S t, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC S → S.thr 0 = some t → t.st.pc = out →
@@ -145,6 +158,11 @@ holds along every run from a state where it holds. -/
 theorem spawn_ok {rt : Runtime} {L : PoolLayout} (hSO : SpawnOk Call Spawn rt L) :
     ∀ tb g st g' st' o, Spawn tb g st g' st' o → Call.ok g → Call.ok g' :=
   fun tb g st g' st' o hs ↦ (hSO tb g st g' st' o hs).2.2
+
+/-- **The library is in order along every run** from a state where it is (`Pool.ok_run`, spawns by `spawn_ok`). -/
+theorem ok_along {rt : Runtime} {L : PoolLayout} (hSO : SpawnOk Call Spawn rt L) (r : Run (arch lib Call Spawn))
+    (h0 : Call.ok (r.s 0).lib) : ∀ m, Call.ok (r.s m).lib :=
+  Pool.ok_run r h0 (spawn_ok hSO)
 
 end
 

@@ -26,22 +26,27 @@ x86 side:
 - `Upto.lean`: `Fr`, `fr_move`, `fr_window`, `st_window`, `AtomFacts`, `atomicAt_upto`; `LibFacts`, `step_lib`,
   `lg_run`, `libOffAt_upto`.
 - `Window.lean`: `WinInst`; `win_inv`, `win_safe`, `win_upto`, `win_atOut`, `win_avoid`, `win_live`: WinConcl's
-  `safe`, `upto`, `atOut`, `avoid`, `live` from `X64Inst` + `WinInst`.
+  `safe`, `upto`, `atOut`, `avoid`, `live` from `X64Inst` + `WinInst`; `spawn_ok`, `ok_along` (`Call.ok` along every
+  run from `Call.ok` at its start: Pool/Live's `moves_lib` renamed `moves_keep`, so Pool/Live imports beside
+  Pool/Mapped).
+- `After.lean`: **WINDOW proved from the invariant**: `window_of` (WinConcl from `X64Inst`, `WinInst`, `ThreadsAt`,
+  `SpawnOk`), its `after` by `win_after`: `AftSt` (pool legal, threads `0..T-1`, library owning no byte of `IdleW`,
+  thread 0's buffer off gen/ent, no buffer on another's private byte, workers' TD) at the arrival at `out`
+  (`aft_start`, from the invariant and `lgIdle`) and kept by each move while thread 0 keeps `Disc` (`aft_step0`:
+  `Quiet` + F'; `aft_stepW`: classified, `keepIdle`; `aft_flush`); workers' atomicity across `out` (`pv_window`:
+  `fr_window` then `aft_frame`; readers: `AtomFacts.others`, thread 0 by R'); KeepMine by `keep_step`
+  (`Classified.own`, `ownE`). Also `win_keepRo`: BETWEEN's `keepE` (KeepOn of `IdleRo`: gen, entry word, `ThreadRo`)
+  under `Disc n k`. No spawn after `out` is DERIVED there (threads `0..T-1` all present, `ThreadsAt` allows no other).
+- `Shape.lean`: `Disc` has two more one-step conjuncts for thread 0 (Main's approval, the plan owner's split):
+  `OwnKeptAt` (F': the library takes no byte of `IdleW`) and `ReadsOffAt` (R': reads off `WorkerW`, W1, and the
+  library's bytes; it may read gen/entry, W2, and its own fields of the pool's block, 536..560, which are in no
+  forbidden set). BETWEEN discharges them from `StepMine`.
 
 ## Open
 
-1. WinConcl's `after` (not proved). Its `NoOwn Call (Mine L (Held ..)) ..` conjunct is dropped (Main's ruling): RUN
-   discharges it from BetweenStep's stretch (RunsMine's heldStep), as its docstring says. Left: others'
-   AtomicAt/LibOffAt after `out`, workers' safety (`Gen.pool_safe`), KeepMine (`Gen.pool_keep` + the mover's step:
-   needs `Classified` to cover a free worker's step on memory too: entries on `own tb` or the entry word), `PoolOk`
-   (`Gen.pool_run`, bounded to `k`). All need the library to own no byte of the generation and `Pool::entry` after
-   each of thread 0's steps (Disc's `Quiet` exempts bytes the library owns after): the pool's block live across
-   thread 0's calls after `out` is BETWEEN's ground too (Pool/Live `block_run` asks that no thread frees it).
-   `Call.ok` along the run: `SpawnOk` now says a spawn keeps it (trusted, read and approved), so `Window.spawn_ok` with
-   `Pool.ok_run` proves it from `Call.ok` at S0 (Pool/Live clashes with Pool/Mapped's `moves_lib` on import) (a premise, owed at S0). The pool's bytes not the library's: to be
-   derived from AllocCalls/PoolLive, not assumed. What rests on live blocks relies on NO SPAWN AFTER THE POOL'S
-   SETUP (named in `SpawnOk`'s docstring; `SpawnOk` has no `LiveKept`): name it wherever the route uses it.
-2. Every field below is one step from an invariant state (or a state fact at S0); none may stay a premise.
+1. Every field below is one step from an invariant state (or a state fact at S0); none may stay a premise.
+2. Next: `WinInst.claims` (Main's ruling: `Gen.Claims` TAKES the set of library states, `Call.ok` kept along the run
+   by `ok_along`, in which the claims' calls hold), then `WinInst.safe` at the claim phases.
 3. Stage 4: recorded-host premises; the two-thread example.
 
 ## The instance's fields (X64Inst, WinInst): status
@@ -63,9 +68,17 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
 | WinInst.atom (reads, wr, others) | owed by: the claims' footprints (`RunStepOff`), the walks |
 | WinInst.libf, lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
+| WinInst.lgIdle | owed by: the concrete `Lg` (definitional: ok and NoOwn of `IdleW`) |
+| WinInst.keepIdle | owed by: a free worker's calls (`alloc_keeps`, the pool's blocks live, futex and start calls) |
+| WinInst.freeOff | owed by: the free phases' walks, `OwnApart`, NoOwn `IdleW`, `AllocCalls` (image) |
+| WinInst.ro | owed by: the layout (`ThreadRo` off the pool's block); `x64Own`'s statics must leave out `ThreadRo` (the GOT slots of `threadSyms` if `L.statics` holds them): narrow `x64Own` then |
+| Classified.ownE | owed by: the free phases' per-instruction cases (the join's `lock cmpxchg` on the entry word, futex calls) |
+| `ThreadsAt`, `SpawnOk` | Window's own premises (used by `window_of`) |
 | WinInst.safe | owed by: the walks and the claims' safety (hardest, second) |
 | WinInst.outPh, atOut, avoid | owed by: the concrete Cls, `hsite`, `avoid*` |
 | spawns keep `Call.ok` (Pool/Live `ok_run`'s `hsp`) | proved: `Window.spawn_ok` (from `SpawnOk`'s new clause) |
+| `Call.ok` along the run | proved: `Window.ok_along` (from `Call.ok` at S0, via `lgIdle` at `lg0`) |
+| WinConcl.after, the whole of WinConcl | proved: `After.win_after`, `After.window_of` |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Next: `WinInst.claims` (design, not started in Lean)
@@ -90,4 +103,4 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 6,028 lines; `Gen/` 4,689 (`Frame.lean` 199), `Upto.lean` 233, `Window.lean` 138.
+`Inv/`: 6,772 lines; `Gen/` 4,693, `Upto.lean` 233, `Window.lean` 169, `After.lean` 677.

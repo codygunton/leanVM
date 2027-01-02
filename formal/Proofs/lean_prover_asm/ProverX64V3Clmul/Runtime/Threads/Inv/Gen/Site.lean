@@ -232,7 +232,9 @@ def Ev : Ph → L → M → L → List B → Prop
   | .out, _, _, _, _ => True
 
 /-- **The machine's steps are classified**: every move of a thread at a phase is that phase's `Ev`; a free
-worker's buffered step adds entries on its own bytes only (`Cls.own`), not merely on no tracked byte; an entry that
+worker's buffered step adds entries on its own bytes only (`Cls.own`), not merely on no tracked byte, and any move of
+a free worker, a locked step on memory or a futex call among them, names only its own bytes or the entry word
+(`ownE`) with the entries that do not land at once; an entry that
 lands at once (the library's own bytes) names no tracked byte and no thread's private byte; no thread at a phase
 spawns; every move's entries name no other thread's private byte (`wr`), and no two of them the same private byte of
 its own (`td`). -/
@@ -240,6 +242,8 @@ structure Classified : Prop where
   ev : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
   own : ∀ tb g s m g' l es p, C.ph s = some p → p.free → ¬ A.direct s → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
+  ownE : ∀ tb g s m g' l es p, C.ph s = some p → p.free → Moves A tb g (s, m) g' (l, es) →
+    ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x ∨ In8 P.ent x
   now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
   wr : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →

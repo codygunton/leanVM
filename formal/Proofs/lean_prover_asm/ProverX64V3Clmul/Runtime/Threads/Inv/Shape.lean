@@ -35,7 +35,7 @@ namespace ProverAsm.Threads.Inv
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
 open ProverAsm.Threads.Pool ProverAsm.Threads.Site ProverAsm.Threads.DrainWalk ProverAsm.Threads.Start
-open ProverAsm.Threads.Lift (Quiet At Keeps)
+open ProverAsm.Threads.Lift (Quiet At Keeps IS)
 
 section
 variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
@@ -89,13 +89,44 @@ theorem cut_refuses_before_stop {r : Run (arch lib Call Spawn)} {i k : Nat} (hn 
 
 /-! ## Thread 0's discipline -/
 
+/-- **Thread 0's step at `j` hands the library no byte of `IdleW L`**: a byte of it that the library does not own
+before the step it does not own after (no `free` or `realloc` of the pool's blocks, no call that takes one over). -/
+def OwnKeptAt (r : Run (arch lib Call Spawn)) (L : PoolLayout) (j : Nat) : Prop :=
+  ∀ q, IdleW L q → ¬ Call.own (r.s j).lib q → ¬ Call.own (r.s (j + 1)).lib q
+
+omit [Host] in
+/-- **What idle or starting workers write (W1)**: the workers' entries of the array from the first worker's on, and of
+each worker (`0 < i`) its thread record, its thread-locals (`WORKER_ID` and the start's among them), its `errno` word
+and its stack; and the statics a start writes (`L.statics`). Of the pool's block only the array's entries are here:
+the generation and `Pool::entry` (W2, read-only for idle workers, so fixed while the pool is idle) are not, nor are
+thread 0's own fields of the block (from 536 to 560). -/
+def WorkerW (L : PoolLayout) (q : BitVec 64) : Prop :=
+  InRange (L.wp + BitVec.ofNat 64 workerBytes) (workerBytes * (L.T - 1)) q ∨ L.statics q ∨
+    ∃ i, 0 < i ∧ i < L.T ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+      InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q)
+
+/-- **Thread 0's step at `j` reads no byte of W1 and none of the library's** (`Reads`: its instruction's read spans,
+or its library call's footprint), so no worker's library call that writes its own bytes is seen half done by it. It
+MAY read the generation and `Pool::entry` (W2: no idle worker writes them) and its own fields of the pool's block. -/
+def ReadsOffAt (r : Run (arch lib Call Spawn)) (L : PoolLayout) (j : Nat) : Prop :=
+  ∀ t, (r.s j).thr 0 = some t → ∀ q,
+    Reads lib Call t.tb (r.s j).lib t.st ((r.s j).view (arch lib Call Spawn) 0) q →
+      ¬ WorkerW L q ∧ ¬ Call.own (r.s j).lib q
+
 /-- **Thread 0's named discipline from `n` to `k`**: it writes no byte of `IdleW L` (the pool's words, the idle
-pool's bytes, the statics its threads write), each of its moves is atomic and off the library, and its buffer stays
+pool's bytes, the statics its threads write), each of its moves is atomic and off the library, its buffer stays
 fenced (`BufFenced`: its own `sfence`s, and the library's fenced calls by `MemCalls`' `fenced` clause and
-`OthersFenced`), so the next opening's handover holds. -/
+`OthersFenced`), so the next opening's handover holds; and each of its steps hands the library no byte of `IdleW L`
+(`OwnKeptAt`, F'), and reads no byte that idle or starting workers write and none of the library's (`ReadsOffAt`,
+R': `WorkerW`, W1), while it may read the generation and `Pool::entry` (W2) and its own fields of the pool's block.
+BETWEEN discharges the last two from `StepMine`: a stretch step reads nothing outside `Mine` (widened by W2) but
+through a library call's contract, and its calls' footprints and frees are off `IdleW L`.
+WINDOW's `after` uses them: the first keeps the pool's words and the workers' bytes off the library, the second
+keeps a worker's library call atomic while thread 0 runs. -/
 def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   Quiet r 0 (IdleW L) n k ∧ (∀ j, n ≤ j → j < k → AtomicAt lib Call Spawn r 0 j ∧ LibOffAt lib Call Spawn r 0 j) ∧
-    ∀ j, n ≤ j → j ≤ k → BufFenced ((r.s j).buf 0)
+    (∀ j, n ≤ j → j ≤ k → BufFenced ((r.s j).buf 0)) ∧
+    ∀ j, n ≤ j → j < k → IS r 0 j → OwnKeptAt lib Call Spawn r L j ∧ ReadsOffAt lib Call Spawn r L j
 
 /-! ## WINDOW: the invariant's theorem, one site -/
 
