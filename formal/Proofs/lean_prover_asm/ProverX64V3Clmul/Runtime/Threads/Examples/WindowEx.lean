@@ -59,14 +59,15 @@ theorem pthread_not_mem (hO : OtherApart) : ¬ MemPc (Kraken.label! "pthread_cre
   rintro (e | e | e | e) <;> exact h (by simp [e])
 
 /-- **`WinLib` at a host with the recorded host's facts**: the library `C` of `libModel_exists` for the bytes
-`ThEx L`, `spawnAt` for `pthread_create`, the pool `BlEx`, the image `HostImage`. -/
+`ThEx L`, `spawnAt` for `pthread_create`, the pool `BlEx`, the image `HostImage`; `C` in order at every state and
+owning the state's own bytes `g.O` only. -/
 theorem winLib_rec {lib : Int64 → Prop} (F : RecFacts lib) (rt : Runtime) (L : PoolLayout) (i : Nat)
     (sp : BitVec 64) :
     ∃ C : LibCalls (WLib fun q ↦ ThEx L q ∨ HostImage q), LibModel rt C lib L.errnoOff ∧ OwnApart C (ThEx L) ∧
-      WinLib lib C (spawnAt L i sp) rt (BlEx L) HostImage (ThEx L) := by
-  obtain ⟨C, hM, -, hA⟩ := libModel_exists F.apart F.start F.other rt lib F.text L.errnoOff (ThEx L)
+      WinLib lib C (spawnAt L i sp) rt (BlEx L) HostImage (ThEx L) ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
+  obtain ⟨C, hM, -, hA, hok, hown⟩ := libModel_exists F.apart F.start F.other rt lib F.text L.errnoOff (ThEx L)
   obtain ⟨B, K, hc⟩ := hM
-  refine ⟨C, ⟨B, K, hc⟩, hA, ?_⟩
+  refine ⟨C, ⟨B, K, hc⟩, hA, ?_, hok, hown⟩
   exact
     { hsys := F.text.entries _ (by simp [libEntries])
       hsp := fun _ _ _ _ _ _ h ↦ h.1 ▸ pthread_lib F.text

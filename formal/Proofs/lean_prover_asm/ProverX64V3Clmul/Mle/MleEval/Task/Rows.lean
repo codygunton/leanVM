@@ -8,8 +8,8 @@ import ProverAsm.Runtime.X64.CallRuleTac
 /-!
 # `mle_eval` with three or more coordinates, on any thread: the rows (x86-64)
 
-`rows_task`: from 35 (`At35`), `malloc(24 R)` and the row loop (`rows_run`), to `L24` (247, `At247`)
-with every row's `dot_base` against `packed_eq`'s weights at `buf`, or to `handle_error`. As `rows_c`,
+`rows_task`: from 35 (`At35`), `malloc(24 R)` and the row loop (`rows_in`), to `L24` (247, `At247`)
+with every row's `dot_base` against `packed_eq`'s weights at `buf`, or to the return of the `malloc` that failed. As `rows_c`,
 without a dispatch's shared memory in the run.
 -/
 
@@ -23,6 +23,7 @@ open ProverAsm.Contract.Commit.MleEvalPar (MleEvalTaskPre mleEvalTables)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Born)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
+open NativeRustcX64.Sym.Cfg (call_leafR)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 @[expose] public section
@@ -59,14 +60,14 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table : List K} {point : List E}
-  {m0 : MachineData} {p : BitVec 64}
+  {m0 : MachineData} {p : BitVec 64} {ρ : RunCfg} {kp : Nat}
 
 /-- **The rows**: from 35, `malloc(24 R)` and the row loop, to `L24` (`At247`) or an allocation failure. -/
-theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack Sc ≤ S)
+theorem rows_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState} (H : At35 k rt S σ point m0 σc p st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
-    (cont : ∀ σc' buf st', At247 k rt S σ table point m0 σc' p buf st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ s ∈ mleCalls k kp, ∀ st, FailAt ρ s st → R st)
+    (cont : ∀ σc' buf st', At247 k rt S σ table point m0 σc' p buf st' → Eventually ρ.tr R st') :
+    Eventually ρ.tr R st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, htab, hlen, hlen2, -, hpl, hle, -, htabs, -⟩ := hpre0
@@ -125,7 +126,8 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
       (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg d .r13)))) (reg d .r13) = _
     rw [hr15, hr13, hb1, hb2, hb3]
   obtain ⟨hmC2, hspC2, hdiC2, hbpC2, h14C2, h15C2, hkC2⟩ := c2_out
-  refine walk_then hp wC2 hwf1 (by simp [AllOf, Stop.RetOk, env1, gotEnv]) H.pc hm1
+  refine G.acc.walk hp wC2 hwf1 (.of ⟨rwIn (hg.frm G.acc g _),
+    roIn (by simp [env1, gotEnv]) fun _ hi ↦ G.got_in hmIn (by decide) _ hi, trivial⟩) (by simp [AllOf, Stop.RetOk, env1, gotEnv]) H.pc hm1
     ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
   · -- No row: never.
     obtain ⟨-, hc, -⟩ := h
@@ -165,7 +167,8 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
     rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
     omega
-  refine call_leaf hpc2 (hmal σc) ⟨hrtc, by rw [hrdic]; omega, (by call_rule hm2.df.trans H.df)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
+  refine call_leafR hpc2 (G.malloc σc).spec ⟨⟨hrtc, by rw [hrdic]; omega, (by call_rule hm2.df.trans H.df)⟩,
+    fun q hq ↦ hg.stk q (g.sub hrspc (by omega) q hq)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σm, hal3⟩, hdf3⟩ := hpost3
   rw [hrdic] at hal3
   set m3 := st3.data with hm3def
@@ -195,12 +198,28 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
       (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg d .r13))) = _
     rw [hr15, hr13, hb1, hb2]
   have h2Ln : 2 ^ L ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) hLn
-  refine walk_then hp wC3 hwf3 (by simp [AllOf, Stop.RetOk]) hpc3 hm3
-    ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩
+  have hin3 : EnvIn (ρ.Rd m3.dmem) (ρ.Wr m3.dmem) env3 := .of ⟨rwIn (hg.frm G.acc g _), trivial⟩
+  have hnz : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env3 = false → reg m3 .rax ≠ 0 := fun hc ↦ by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+      beq_eq_false_iff_ne] at hc
+    exact hc
+  by_cases hbuf0 : reg m3 .rax = 0
   · -- A null result: `handle_error`.
-    obtain ⟨hm4, -, hpc4⟩ := h
-    exact alloc_at_frame hp g.st wP309 (by simp [allocFailureEntries]) hpc4
-      ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi)) hR
+    refine .done _ (hR _ List.mem_cons_self st3 ⟨hpc3, hbuf0, walk_thenIn hp wC3 hwf3 hin3 (by simp [AllOf, Stop.RetOk]) hpc3 hm3
+      ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩⟩)
+    · exact fail_at_frame hp g.st wP309 stops_rdi.1 (by decide) h.2.2
+        ((h.1.regs _ _ hspC3').trans rfl) (fun i hi ↦ h.1.kept_ro hwf3 _ (hFm3 i hi)) (hg.frm G.acc g _)
+    · have hc := h.2.1
+      simp only [CondsOk, AllOf, and_true] at hc
+      exact absurd hbuf0 (hnz hc.2)
+    · have hc := h.2.1
+      simp only [CondsOk, AllOf, and_true] at hc
+      exact absurd hbuf0 (hnz hc.2)
+  refine G.acc.walk hp wC3 hwf3 hin3 (by simp [AllOf, Stop.RetOk]) hpc3 hm3
+    ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩
+  · have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env3 = true := h.2.1.1
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc
+    exact absurd hc hbuf0
   rotate_left
   · -- `2^L > |table|`: never.
     obtain ⟨-, hc4, -⟩ := h
@@ -216,7 +235,7 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
     rcases Nat.lt_or_eq_of_le h2Ln with h | h
     · exact (c2.1 h).elim
     · exact (c2.2 (by rw [h])).elim
-  obtain ⟨hm4, hc4, hpc4⟩ := h
+  obtain ⟨hm4, -, hpc4⟩ := h
   set m4 := st4.data with hm4def
   have hd34 : m4.dmem = m3.dmem := hm4.dmem_eq_ro hwf3 hmC3
   have hreg4 : ∀ r v, wC3.S1.reg r = some v → reg m4 r = v.eval env3 := fun r v hv ↦ hm4.regs r v hv
@@ -272,13 +291,6 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
       simp only [show tableAlign ".LCPI751_0" = 16 by decide] at this
       exact Nat.lt_one_iff.mpr this
   -- `malloc`'s block.
-  have hbuf0 : reg m3 .rax ≠ 0 := by
-    simp only [CondsOk, AllOf, and_true] at hc4
-    have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env3 = false :=
-      hc4.2
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
-      beq_eq_false_iff_ne] at hc
-    exact hc
   set buf := reg m3 .rax with hbufdef
   obtain ⟨-, hh, -, hl3⟩ := hal3.2.1.resolve_left fun h ↦ hbuf0 h.1
   have hN : 0 < 24 * rOf n := by omega
@@ -336,7 +348,9 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
     rw [hr14', hW88, hsh]
     split <;> rfl
   obtain ⟨hmC4, hcxC4, hdxC4, hsiC4, h8C4, hspC4, hkC4, hv0C4, hspC4'⟩ := c4_out
-  refine walk_then hp wC4 hwf4 (by simp [AllOf, Stop.RetOk]) hpc4 hm4'
+  refine G.acc.walk hp wC4 hwf4 (.of ⟨rwIn (hg.frm G.acc g _),
+    roIn (by simp [env4]) fun i hi ↦ hg.const_in _ (l := ".LCPI751_0") (bs := reduceShuffleBytes) (by simp [mleEvalTables])
+      (by rwa [show reduceShuffleBytes.length = 16 by decide]), trivial⟩) (by simp [AllOf, Stop.RetOk]) hpc4 hm4'
     ⟨fun st5 h ↦ ?_, fun st5 h ↦ ?_, fun st5 h ↦ ?_, trivial⟩
   · -- `8 |low| ≠ 2^L`: never.
     obtain ⟨-, hc5, -⟩ := h
@@ -426,10 +440,16 @@ theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack
   have hkd : ∀ q ∈ [Reg64.rbx, .r12, .r13], reg mc q = reg d q := fun q hq ↦ reg_of_keepsAll hreg2 hkC2 hq
   have hr12m : reg m5 .r12 = reg m0 .rsi := by
     rw [hk5 .r12 (by simp), hk4 .r12 (by simp), hreg3 .r12 (by simp), hkd .r12 (by simp), H.r12]
-  refine Eventually.bind (rows_run hp hrpre (rOf n) 0 st5 (by simp [Xr])
+  have hrin : RowIn Xr (ρ.Rd m5.dmem) (ρ.Wr m5.dmem) := by
+    rw [hd45, hd34]
+    exact {
+      buf := fun i hi ↦ G.live_in C2.2.1 C2.2.2.1 (show (buf, 24 * rOf n) ∈ σm.live by rw [hl3]; exact List.mem_cons_self) hi
+      wp := fun i hi ↦ (G.live_in C2.2.1 C2.2.2.1 (show (p, 192 * wOf n) ∈ σm.live by rw [hl3]; exact List.mem_cons_of_mem _ hpLive) hi).1
+      tp := fun i hi ↦ hg.table_in _ (by rw [hnT]; exact hi) }
+  refine Eventually.bindR (G.acc.run st5 _ (rows_in hp hrpre hrin (rOf n) 0 st5 (by simp [Xr])
     ⟨hpc5, ⟨fun _ _ ↦ rfl, hx0, hdf5, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hreg5 _ _ hcxC4,
       by rw [hr12m]; simp [Xr], by rw [hk5 .r15 (by simp), hk4 .r15 (by simp), hr15']; simp [Xr, hRP],
-      show 0 < rOf n by omega, fun x hx ↦ absurd hx (Nat.not_lt_zero _)⟩) fun st6 A ↦ ?_
+      show 0 < rOf n by omega, fun x hx ↦ absurd hx (Nat.not_lt_zero _)⟩)) fun st6 A ↦ ?_
   set m6 := st6.data with hm6def
   have hbufB : ∀ i < 24 * rOf n, Born σ m0 (buf + BitVec.ofNat 64 i) := fun i hi ↦
     Run.born C1 (by

@@ -153,7 +153,7 @@ theorem drainEnds_premises_of [Host] (hA : LibApart) (hS : StartApart glibcAlloc
       (∃ t, S0.thr 1 = some t ∧ t.mode = .asleep a) ∧
       ThreadsAt lib C noSpawn exL S0 ∧ LibModel rt C lib exL.errnoOff ∧ OwnApart C (ThreadsOwn exL) ∧
       SpawnOk C noSpawn rt exL := by
-  obtain ⟨C, hLM, -, hOA⟩ := Start.libModel_exists hA hS hO rt lib hT exL.errnoOff (ThreadsOwn exL)
+  obtain ⟨C, hLM, -, hOA, -, -⟩ := Start.libModel_exists hA hS hO rt lib hT exL.errnoOff (ThreadsOwn exL)
   exact ⟨_, C, exS pc0 pcW a (WLib.empty _), rfl, ⟨_, rfl, rfl, rfl⟩, ⟨_, rfl, rfl⟩,
     threadsAt_noSpawn (exS_threads pc0 pcW a _) (exS_stacks pc0 pcW a _), hLM, hOA, noSpawn_ok rt⟩
 

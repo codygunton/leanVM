@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # One call of Prove in a run with few threads and thread ids left (x86-64)
 
 **`prove_run_room`**: `prove_run_known` with the premise `IdsLeft` more. A stop inside `POOL`'s setup is then a failed allocation, a refused thread or an assertion on a thread's attributes, where for each refusal a
-possible run from the entry to the stop makes the call and it returns an error, or an end of a new thread's start (`W`).
+possible run from the entry to the stop makes the call and it returns an error, an end of a new thread's start (`W`), or no memory for a destructor's record.
 
 **Open**: `FewThreads` and `IdsLeft`, which no theorem gives for a process, and the other premises of `prove_run_known`.
 -/

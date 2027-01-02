@@ -16,6 +16,8 @@ for a caller on any thread, without the dispatch's shared memory that `FillTabSp
 `malloc`'s GOT slot (which the entry's walk reads on the path that this precondition rules out), off the
 stack and the return address.
 
+`fill_serial_in` is its run within its bytes (`FillSerIn`).
+
 `FillSerPost`: `out[x] = eq(r, x)`, memory changed only in `out` and on the stack, the callee-saved
 registers, the mapped memory and the direction flag kept.
 -/
@@ -66,6 +68,16 @@ structure FillSerPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
   apOS32 : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill32) 32
   apOS16 : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill16) 16
 
+/-- **`fill_eq_table`'s bytes below `2^16` entries are the run's**: it writes `out` and its stack, and reads `r`, the constants and the GOT slot besides. -/
+structure FillSerIn [Kraken.Labels] (r : List E) (m : MachineData) (Rd Wr : BitVec 64 → Prop) : Prop where
+  out : ∀ i < 24 * 2 ^ r.length, Rd (reg m .rdx + BitVec.ofNat 64 i) ∧ Wr (reg m .rdx + BitVec.ofNat 64 i)
+  stk : ∀ q, scratchRet m levelBytes q → Rd q ∧ Wr q
+  rR : ∀ i < 24 * r.length, Rd (reg m .rdi + BitVec.ofNat 64 i)
+  one : ∀ i < 16, Rd (addrOf oneConst + BitVec.ofNat 64 i)
+  s32 : ∀ i < 32, Rd (addrOf spill32 + BitVec.ofNat 64 i)
+  s16 : ∀ i < 16, Rd (addrOf spill16 + BitVec.ofNat 64 i)
+  got : ∀ i < 8, Rd (gotAddr "malloc" + BitVec.ofNat 64 i)
+
 /-- **`fill_eq_table`'s postcondition below `2^16` entries.** -/
 def FillSerPost (r : List E) (m m' : MachineData) : Prop :=
   (∀ x < 2 ^ r.length,
@@ -78,12 +90,13 @@ end
 
 public section
 
-variable [Host] {k kf : Nat}
+variable [Host] {k kf : Nat} {Rd Wr : BitVec 64 → Prop}
 
-/-- **`fill_eq_table` below `2^16` entries**, on any thread: it returns with the table. -/
-theorem fill_serial_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (r : List E) : Spec (Kraken.label! entryLabel) (FillSerPre r) (FillSerPost r) := by
-  intro m0 hpre
+/-- **`fill_eq_table`'s run within its bytes below `2^16` entries**, on any thread: it returns with the table. -/
+theorem fill_serial_in (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    {r : List E} {m0 : MachineData} (hpre : FillSerPre r m0) (hg : FillSerIn r m0 Rd Wr) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillSerPost r m0 st.data)
+      ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   have hst := hpre.stack
   unfold levelBytes at hst
@@ -130,7 +143,8 @@ theorem fill_serial_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFil
     rw [hpre.rcx, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide),
       decide_eq_true (show 2 ^ r.length < 65536 by omega)] at h
     cases h
-  refine walk_then hp wEntry hwf0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
+  have hin0 : EnvIn Rd Wr env0 := .of ⟨rwIn fun i hi ↦ hg.stk _ (hsr (EqTabSer.inRange_add hFnw hi)), roIn (by simp [env0]) hg.got, trivial⟩
+  refine walk_thenIn hp wEntry hwf0 hin0 (by simp [AllOf, Stop.RetOk, env0]) rfl hm0
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
   · -- `|out| ≠ 2^n`: never.
     obtain ⟨-, hc, -⟩ := h
@@ -215,7 +229,18 @@ theorem fill_serial_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFil
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF r d hfill)
+    have hgD : FillDbl.FillDblIn r d Rd Wr := {
+      out := by rw [hreg .rdx (by simp)]; exact hg.out
+      frame := fun i hi ↦ by
+        rw [hsbs]
+        refine hg.stk _ (hsr ?_)
+        rw [Runtime.inRange_iff (by rw [hfb]; omega), hfb, toNat_add (by rw [h152]; omega), h152]
+        omega
+      rR := by rw [hreg .rdi (by simp)]; exact hg.rR
+      one := hg.one
+      s32 := hg.s32
+      s16 := hg.s16 }
+    refine Eventually.bindR (FillDbl.fill_eq_doubling_in hpF hfill hgD)
       fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ ⟨?_, ?_, ?_⟩
     · rw [hpc']
       exact retOf_congr hrsp fun j hj ↦ hsame _ fun hin ↦ by
@@ -234,6 +259,12 @@ theorem fill_serial_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFil
             omega)))]
         exact hsame q fun hin ↦ hq (.inl (hscr hin))
       · cases q <;> simp [calleeSaved] at hq <;> exact hreg _ (by simp)
+
+/-- **`fill_eq_table` below `2^16` entries**, on any thread: it returns with the table. -/
+theorem fill_serial_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
+    (r : List E) : Spec (Kraken.label! entryLabel) (FillSerPre r) (FillSerPost r) := fun _ hpre ↦
+  (fill_serial_in (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpF hpre ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩,
+    fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).step1
 
 end
 

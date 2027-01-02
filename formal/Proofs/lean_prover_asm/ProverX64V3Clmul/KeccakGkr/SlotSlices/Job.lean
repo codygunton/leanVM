@@ -207,7 +207,7 @@ theorem JobIn.ok (hj : JobIn k x tbs ids job J e) {c : Claim} (hc : ClaimOf x.T 
 theorem slices_run (hp : Placed code k) (hst : ∀ s, ClaimNull (sliceCalls k) s → x.stp s) {cell : BitVec 64} (hj : JobIn k x tbs ids job J e)
     (task : ∀ c m, ClaimOf x.T job.tasks c → (x.at tbs ids δ c m).Ok → (∀ q, x.R q → m.dmem.get? q = e.get? q) → TaskOk (x.at tbs ids δ c m) k δ) :
     ClaimRunSlots x.rt x.S x.T tbs ids job cell J (slotK x.arr x.slots δ) (fun _ ↦ x.R) (slotW x) (fun _ _ _ ↦ True) (fun _ ↦ 2) x.stp e := by
-  intro c hc m ks hpre hg hn hJ he hI hh
+  intro c hc m ks hpre hg hn hJ _ he hI hh
   have hx := hj.ok hc hpre hg (hn hj.ids) hJ he hh
   have hsm := hj.small
   have hslot : SlotIn (x.at tbs ids δ c m) := by

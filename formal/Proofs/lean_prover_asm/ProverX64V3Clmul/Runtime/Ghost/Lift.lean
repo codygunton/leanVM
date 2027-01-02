@@ -227,6 +227,13 @@ theorem ghost_realloc {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n0 : Na
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m₁ m') ∧ m'.df = false) :=
   fun _ h ↦ .step _ _ (.inr (.realloc hb h.2.1 rfl h.1 h.2.2 fun _ h ↦ h)) fun _ h ↦ .done _ h
 
+/-- **`posix_memalign`'s**, which writes its result's word on the claim's stack. -/
+theorem ghost_posix_memalign {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "posix_memalign")
+    (fun m₁ ↦ (PosixMemalignPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ CallRule m₁) ∧
+      (∀ q, scratchRet m₁ S' q → scratchRet m S q) ∧ ∀ q, InRange (reg m₁ .rdi) 8 q → scratchRet m S q)
+    (fun m₁ m' ↦ PosixMemalignBack (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) :=
+  fun _ h ↦ .step _ _ (.inr (.memalign hb h.2.1 rfl h.1 h.2.2 fun _ h ↦ h)) fun _ h ↦ .done _ h
+
 /-- **`free`'s**, of a live block. -/
 theorem ghost_free {S' : Nat} (hb : rt.budget ≤ S') (σ : RtState) (n : Nat) : SpecR (ClaimStep rt S tb R W X H m) (Kraken.label! "free")
     (fun m₁ ↦ (RtPre (ghostRt rt S tb R W X m) S' σ m₁ ∧ (reg m₁ .rdi, n) ∈ σ.live ∧ CallRule m₁) ∧

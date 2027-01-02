@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # A stop of `prove_run_fit` and `prove_run_allocOnly` is no overflow's and no panic's entry, where the stop entries have different addresses (x86-64)
 
-`AllocAbort` compares `pc` with addresses of labels. With `StopsInj` (`stops_inj_of_layout`, from the check `stopsApart` on the layout; it speaks of the 40 entries that the file has itself, not of `abort` and `_Unwind_Resume`) it says which entry it is (`AllocExact`):
+`AllocAbort` compares `pc` with addresses of labels. With `StopsInj` (`stops_inj_of_layout`, from the check `stopsApart` on the layout; it speaks of all stop entries but `_Unwind_Resume`) it says which entry it is (`AllocExact`):
 
 - `RunStop.exact`: the kinds `alloc` and `segment` of a stop, for any stops of `layout_of`. The two setups and `layout_of` keep their own cases, where another entry is possible;
 - **`RunStop.allocOnly_exact`**: where `layout_of` ends at failed allocations too, only the two setups are left;

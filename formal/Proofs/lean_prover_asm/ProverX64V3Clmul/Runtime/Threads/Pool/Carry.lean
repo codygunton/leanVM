@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Keep0
+import ProverX64V3Clmul.Runtime.Threads.Start.After
 
 /-!
 # Thread 0's steps from the previous close to the opening keep the pool's invariant (threads, step 2)
@@ -10,15 +11,8 @@ the sites) or store `0` to the counter; then the store to `exited`, then no step
 entry word (`OpenTail`). The windows `CW` and `Win` (`Pool/Window.lean`) carry the facts across the other threads'
 moves (`tail_carry`), and each of thread 0's steps keeps `PoolAt` (`tail_keep`).
 
-A site's window is stated on the real run re-based at `w` (`Run.after`), so its moment `0` is `w`.
+A site's window is stated on the real run re-based at `w` (`Run.after`, `Start/After.lean`), so its moment `0` is `w`.
 -/
-
-/-- **The run from moment `w` on** (a site's window re-based at `w`): a run again, moment `n` being `w + n`. -/
-def ProverAsm.Threads.Run.after {L M B G : Type} {A : ProverAsm.Threads.Arch L M B G} (r : ProverAsm.Threads.Run A)
-    (w : Nat) : ProverAsm.Threads.Run A where
-  s n := r.s (w + n)
-  who n := r.who (w + n)
-  next n := by simpa only [Nat.add_assoc] using r.next (w + n)
 
 namespace ProverAsm.Threads.Pool
 
