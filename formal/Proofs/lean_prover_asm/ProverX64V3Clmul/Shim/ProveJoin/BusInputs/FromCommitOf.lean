@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # The commitment has returned (x86-64)
 
-`AtPacket.returned`: all that `CommitReturned` says at 3748, from the run up to there and the plan of the commitment (`DataBacking`).
+`AtPacket.returned`: all that `CommitReturned` says at 3748, from the run up to there. `fromCommit`: the first part of C8.01, from the entry of `prove_execution` to 3748.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.BusInputs
@@ -33,10 +33,6 @@ variable [Host] {Block : Type} {cold : Option Nat} {rt : Runtime} {S : Nat} {σ 
 local notation "piX" => publicInputDigest x.input
 local notation "wit" => witnessBlocks m2.dmem (frameAt m2 1824)
 local notation "lay" => layoutBlocks a.layout m2.dmem (frameAt m2 1896)
-
-/-- **The commitment at 2192 has the plan of its sizes** (`DataBacking`), for the number of threads and for a message of the stack's length, with the sizes that the frame has at 3748. -/
-def PlanAtEnd (mx : MachineData) (d : DataMem) : Prop :=
-  ∀ (T : Nat) (msg : List K), TopologyAt T d → msg.length = wordOf d (xf mx 1840) 8 → Deployment.C4.Target.DataBacking d (xf mx 2192) T (wordOf d (xf mx 2416) 8) (wordOf d (xf mx 2424) 8) msg
 
 omit [Host] in
 /-- **Named blocks**: of blocks that are each named once and share no byte, those at the addresses of the stack and of the point are these two. -/
@@ -74,8 +70,7 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
     (hstop : StopAt rt (S + 8) σ3 T' pool' wp' cell sc' Y.q.toList (announced (seeded iv piX) (sizesOf m2)) (announcedBytes (sizesOf m2)) m3 σe lines (Given σ' T' sc' (traceBlocks m2.dmem (frameAt m2 536)) m2) st.data)
     (h3 : rspOf m3 = rspOf m2 ∧ proveCommitLoc.msg m3 = proveCommitLoc.msg m2 ∧ proveCommitLoc.logN m3 = proveCommitLoc.logN m2 ∧ proveCommitLoc.rate m3 = proveCommitLoc.rate m2)
     (hw : WordsKept m2 st.data) (hin : ∀ w ∈ inputSlots piX, ProverAsm.Runtime.WordAt st.data.dmem (frameAt m2 w.1) 8 w.2.toNat) (hsz : CommitSizes Y.q.toList m2)
-    (hg : GotApart (reg mx .rsi) 216) (hso : ∀ q, InRange (reg mx .rsi) 216 q → ¬ StatByte tb q ∧ ¬ InRange (addrOf dlogTableLabel) 664 q) (hsl : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ InRange (reg mx .rsi) 216 q) (hnew : ∀ b ∈ bl, b ∉ ebl ++ kbl)
-    (hbk : PlanAtEnd mx st.data.dmem) :
+    (hg : GotApart (reg mx .rsi) 216) (hso : ∀ q, InRange (reg mx .rsi) 216 q → ¬ StatByte tb q ∧ ¬ InRange (addrOf dlogTableLabel) 664 q) (hsl : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ InRange (reg mx .rsi) 216 q) (hnew : ∀ b ∈ bl, b ∉ ebl ++ kbl) :
     ∃ W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes,
       CommitReturned cd x rt (S + hF.P + 8) σ cold T pool wp tb cell off' sc ebl kbl mx W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes st := by
   have hpre := Z.entry.pre.1.1
@@ -97,7 +92,7 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
   have hmu30 : W.layout.stackLog ≤ 30 := by have := hsz.logLe; rwa [Z.built.mu, hmu] at this
   have hlog : proveCommitLoc.logN m3 = W.layout.stackLog := h3.2.2.1.trans (Z.built.mu.trans hmu)
   have hrate : proveCommitLoc.rate m3 = x.rho := h3.2.2.2.trans (wrate.trans hrho)
-  obtain ⟨σ2, lines2, buf, cap, m, hmr, ⟨hm1, hm2⟩, hpost, hmore, -, b, hdata, hapart, hkeep, hoffl, hgiven⟩ := hstop
+  obtain ⟨σ2, lines2, buf, cap, m, hmr, ⟨hm1, hm2⟩, hpost, hmore, ⟨_, -, -, -, hplan⟩, b, hdata, hapart, hkeep, hoffl, hgiven⟩ := hstop
   have hmf : ∀ o, frameAt m o = xf mx o := fun o ↦ by rw [← hfr]; unfold frameAt; rw [hmr]
   have hlogm : proveOodLoc.logN m = W.layout.stackLog := hm1.trans hlog
   have hratem : frameWord m 136 = x.rho := hm2.trans hrate
@@ -167,16 +162,7 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
   have hmem : ∀ c, c ∈ vecBlock st.data.dmem (xf mx 1824) 8 :: (colBlocks st.data.dmem (xf mx 1848) (xf mx 1872) 36 27 ++ (lay ++ (dataBlocks b st.data.dmem (xf mx 2192) ++ (claimBlockOf m3 st.data.dmem :: [proofBlockOf m3 st.data.dmem])))) → c ∈ own := fun c hc ↦ hperm.mem_iff.2 hc
   have eo : ∀ o k, ProverAsm.Statement.Commit.off (xf mx o) k = xf mx (o + k) := fun o k ↦ by unfold ProverAsm.Statement.Commit.off xf; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   have ea : ∀ o k, ProverAsm.Statement.at' (xf mx o) k = xf mx (o + k) := eo
-  have hplan : Deployment.C4.Target.DataBacking st.data.dmem (xf mx 2192) T' W.layout.stackLog x.rho Y.q.toList := by
-    have hl := hmore.logN.2
-    have hr := hmore.rate.2
-    rw [hmf] at hl hr
-    have h := hbk T' Y.q.toList Z.carried.ready.1.1 (by
-      have h := hw.2 1840 (by decide)
-      rw [Z.frame] at h
-      rw [ProverAsm.Model.End.Repr.wordOf_agree h, ← Z.frame]
-      exact hsz.len.symm)
-    rwa [hl, hr, hratem, hm1, hlog] at h
+  rw [hlog, hrate, hfr] at hplan
   -- the witness in memory
   obtain ⟨-, -, -, ⟨⟨v0, -, -, -, -, n1, n2, n3⟩, -⟩, hf', -, -⟩ := Z.carriedW hw
   rw [hf'] at v0 n1 n2 n3
@@ -267,32 +253,20 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
       rw [show (⟨pv, ⟨0, p⟩, []⟩ : PsHeap).blocks = _ from hpb]
       exact taken_ok hperm hnd hinj }
 
-/-- **The run from the entry to 3748 with the plan of the commitment**: `entry_to_packet`, whose end also has `PlanAtEnd`. -/
-def EntryToPlan : Prop :=
-  ∀ {Block : Type} (C : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
-    (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → PlacedCode.ListPlaced → PlacedCode.MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
-    ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → InputModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
-    AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
-    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧
-      ((∃ t, x.execution = .ok t ∧ ∃ R : ReplayFacts x.prog x.input t, RunKnownAt x.prog t.memory R.steps e program ks ∧
-        PacketReached cd b.rt (execStack b + 8) σ cold T pool wp tb cell off sc e program ks (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) x.prog t.memory R.steps ebl kbl mx (r j) ∧
-        PlanAtEnd mx (r j).data.dmem) ∨
-      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused execJobAllocs cd execCode.length cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
-
-/-- **C8.01's first part** from the run to 3748 with the plan of the commitment. -/
-theorem fromCommit_of (H : EntryToPlan) : FromCommit := by
+/-- **C8.01's first part**: each execution from the entry of `prove_execution` comes to 3748 with the commitment made, or to an end of the row. -/
+theorem fromCommit : FromCommit := by
   intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hSw X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i ht hi
-  obtain ⟨j, hj, h⟩ := H C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hSw X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i ht hi
-  refine ⟨j, hj, h.imp_left fun ⟨t, hex, R, _, hp, hbk⟩ ↦ ?_⟩
+  obtain ⟨j, hj, h⟩ := entry_to_packet K hl L E B X A ht hi
+  refine ⟨j, hj, h.imp_left fun ⟨t, hex, R, _, hp⟩ ↦ ?_⟩
   obtain ⟨hH, -, hCa, hcell, hS⟩ := entry_held L B A
   obtain ⟨hpc, σ1, d, m1, a, σ', T', pool', wp', sc', Y, Q, m2, σe, lines, σ3, m3, Z, F, -, -, hstop, h3, -, hw, hin, hsz⟩ := atPacket_of hH hcell hp
   have hx := X.valid
   have hs := A.prove.made.stacked hx
   obtain ⟨Hh, he⟩ := A.entry
   rw [hS]
-  exact Z.returned hpc hex R hx.1 (by rw [hs]) hs F hstop h3 hw hin hsz hCa.got (fun q hq ↦ struct_off he hq) (struct_live B A) hCa.new hbk
+  exact Z.returned hpc hex R hx.1 (by rw [hs]) hs F hstop h3 hw hin hsz hCa.got (fun q hq ↦ struct_off he hq) (struct_live B A) hCa.new
 
-#guard_axioms fromCommit_of
+#guard_axioms fromCommit
 #guard_axioms AtPacket.returned
 
 end ProverX64V3Clmul.Shim.ProveJoin.BusInputs

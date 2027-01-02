@@ -102,7 +102,7 @@ def TransformSpecOnceTo (Stp StpS : MachineState → Prop) (Bad : BitVec 64 → 
     (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
     ProverAsm.Contract.Commit.Room.SpecVia Stp (Kraken.label! transformLabel)
       (ProverAsm.Contract.Commit.TransformPreOnceTo StpS Bad Host.exe rt S Ss σ T pool wp cell sc a j J H)
-      fun m m' => TransformPost rt S σ T pool wp cell sc a j H m m' ∧ HoleKept m m'
+      fun m m' => TransformPost rt S σ T pool wp cell sc a j H m m' ∧ HoleKept m m' ∧ ExactPlanAt T a (reg m .rdi) m'.dmem
 
 /-- `WholeParts` for the call `c`. -/
 abbrev Call.Parts (c : Call) (Ss k Sc St Sg Sr : Nat) : Prop :=

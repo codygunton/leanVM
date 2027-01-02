@@ -100,6 +100,12 @@ theorem OodStop.posts (h : OodStop rt S σ0 T pool wp cell sc msg sponge proof m
   obtain ⟨σ', lines, buf, cap, m, hpre, -, -, σe, _, hq, -⟩ := h
   exact ⟨σ', lines, buf, cap, m, hpre, oodPost_iff.mpr ⟨σe, hq⟩⟩
 
+/-- **The `ProverData` at 3748 has the plan of its commitment**, for `T` threads. -/
+theorem OodStop.backing (h : OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 d) :
+    Deployment.C4.Target.DataBacking d.dmem (frameAt m0 2192) T (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg := by
+  obtain ⟨_, _, _, _, _, -, -, -, _, _, -, -, -, ⟨_, -, -, -, h⟩, -⟩ := h
+  exact h
+
 /-- The proof's header is what the words say. -/
 theorem proofHdr_eq (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) : proofHdr m0 = pv := by
   obtain ⟨h1, h2, -⟩ := e.ps.2.1.1
@@ -205,7 +211,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
         · exact hfr (o := 2360) (n := 56) (by decide) hx
       · obtain ⟨s, hs, rfl⟩ := slot_end ha.rsp hb
         exact (held_frag hRt hS e (e.frame.inFrag_slot (slots_ok s hs).1.2.2 hx)).1 (.inl hc)
-  obtain ⟨b, hd, hm, hap⟩ := id hdat'
+  obtain ⟨b, hd, hm, hap, -⟩ := id hdat'
   have hcl : claimBlockOf m0 d.dmem = (zp, 24 * zcap) := (List.cons.inj (List.cons.inj hblocks).2).1
   have hbC : claimBlockOf m d.dmem = claimBlockOf m0 d.dmem := by unfold claimBlockOf; rw [fa]
   have hbP : proofBlockOf m d.dmem = proofBlockOf m0 d.dmem := by unfold proofBlockOf; rw [fa]
