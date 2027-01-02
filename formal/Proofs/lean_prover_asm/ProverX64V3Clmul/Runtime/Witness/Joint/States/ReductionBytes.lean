@@ -32,6 +32,7 @@ open ProverX64V3Clmul.Runtime.Witness.Joint (blocksAt nexts)
 open ProverX64V3Clmul.KeccakGkr.Prove (WitnessMAt ExtentAt blockWords)
 open ProverAsm.Model.KeccakGkr.Stage (stageWitness)
 open XmssAsm.Witness (HoldsAt)
+open ProverX64V3Clmul.Shim.ProveJoin.BusInputs (length_E)
 
 set_option maxRecDepth 100000
 

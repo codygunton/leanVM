@@ -38,6 +38,7 @@ open ProverX64V3Clmul.Runtime.Witness.Joint (blocksAt nexts)
 open ProverAsm.Statement.Whir (StackPoint StackClaimsAt pointOf)
 open ProverX64V3Clmul.Shim.ProveJoin.BusTables hiding fw
 open XmssAsm.Witness (HoldsAt)
+open ProverX64V3Clmul.Shim.ProveJoin.BusInputs (length_E)
 
 set_option maxRecDepth 100000
 
