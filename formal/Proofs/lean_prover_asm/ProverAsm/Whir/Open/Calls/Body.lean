@@ -158,9 +158,13 @@ theorem task_got (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Body rt 
 
 /-! ## Walks -/
 
+/-- Fewer bytes of stack arguments. -/
+theorem _root_.ProverAsm.Whir.Rec.Kit.Args.fewer {N n : Nat} (h : Args σ T pool wp tb cell sc taken a.ps m0 n) (hN : N ≤ n) : Args σ T pool wp tb cell sc taken a.ps m0 N :=
+  ⟨by have := h.wrap; omega, fun i hi ↦ h.map i (by omega), fun i hi ↦ h.still i (by omega), fun i hi ↦ h.task i (by omega)⟩
+
 /-- **The cut's facts at a leaf.** -/
 theorem open_leaf (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) {st' : MachineState} (h : Body rt S σ T pool wp tb cell sc a m0 openFrame σ' lines own st.data)
-    (hwf : (A.envAt k g st.data).WFRo) (h0 : (A.regions g)[0]? = some (frameReg m0 openFrame 16)) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') (hwr : ∀ b ∈ wr, b ∈ own)
+    (hwf : (A.envAt k g st.data).WFRo) {N : Nat} (h0 : (A.regions g)[0]? = some (frameReg m0 openFrame N)) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') (hwr : ∀ b ∈ wr, b ∈ own)
     {o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = openFrame + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true) (hlim : LimOk A g tb wr lim) :
     Body rt S σ T pool wp tb cell sc a m0 f' σ' lines own st'.data ∧ Same m0 a.ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
       ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (A.regions g)[p.1]? = some (b, n) → ¬ InRange b n q) → st'.data.dmem.get? q = st.data.dmem.get? q := by
@@ -262,9 +266,9 @@ theorem open_leaf (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) {st' : Machi
       · exact hr p hp hp0 b n hb (inr hb (h5 b n hb).1 h3 h4)
 
 /-- **A walk of the body** from a template with the frame and the regions `rs`, with vector registers and bounds; `wr` are the blocks that it writes. -/
-theorem open_walk_all (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Body rt S σ T pool wp tb cell sc a m0 openFrame σ' lines own st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own)
-    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) (hbd : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k g st.data)).toNat < p.2) (hrs : A.regions g = frameReg m0 openFrame 16 :: rs)
-    (hr : ∀ r ∈ rs, Seen S m0 16 st.data.dmem r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i))
+theorem open_walk_all {N : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Body rt S σ T pool wp tb cell sc a m0 openFrame σ' lines own st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) (hbd : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k g st.data)).toNat < p.2) (hrs : A.regions g = frameReg m0 openFrame N :: rs)
+    (hr : ∀ r ∈ rs, Seen S m0 N st.data.dmem r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i))
     (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
     (hwords : ∀ w ∈ A.words, WordAt st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)).toNat)
     (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
@@ -274,15 +278,16 @@ theorem open_walk_all (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Bod
       (∀ {o f' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + f' = openFrame + 8 → writesWithin lf.S lim = true → LimOk A g tb wr lim →
         Body rt S σ T pool wp tb cell sc a m0 f' σ' lines own st'.data ∧ Same m0 a.ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
           ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (A.regions g)[p.1]? = some (b, n) → ¬ InRange b n q) → st'.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
-  have hfm : Mapped st.data.dmem (frameReg m0 openFrame 16).1 (frameReg m0 openFrame 16).2 := fun i hi ↦ by
-    have := frameReg_map E.home E.args h.kept E.stack i hi
-    by_cases hq : (frameReg m0 openFrame 16).1 + BitVec.ofNat 64 i = itAt tb
+      Eventually (step1 Host.exe) R st') lv) (hN : N ≤ 16 := by decide) : Eventually (step1 Host.exe) R st := by
+  have hA : Args σ T pool wp tb cell sc taken a.ps m0 N := E.args.fewer hN
+  have hfm : Mapped st.data.dmem (frameReg m0 openFrame N).1 (frameReg m0 openFrame N).2 := fun i hi ↦ by
+    have := frameReg_map E.home hA h.kept E.stack i hi
+    by_cases hq : (frameReg m0 openFrame N).1 + BitVec.ofNat 64 i = itAt tb
     · rw [hq]; exact h.map
     · rwa [clr_ne hq] at this
-  refine walk_all (F := openFrame) (n := 16) E.home E.args E.stack hfm E.placed hw hv hbd hrs hr hp hpc hregs hwords hlab hal hret hs
+  refine walk_all (F := openFrame) (n := N) E.home hA E.stack hfm E.placed hw hv hbd hrs hr hp hpc hregs hwords hlab hal hret hs
     (allOf_of_forall fun lf hlf st' hl hr' ↦ mem_of_allOf cont hlf st' hl hr' fun lim hsp ho hwn hlim ↦ ?_)
-  exact open_leaf E h (tmpl_wf E.home E.args E.stack hfm hrs hr hp) (by rw [hrs]; rfl) hl hwr hsp ho hwn hlim
+  exact open_leaf E h (tmpl_wf E.home hA E.stack hfm hrs hr hp) (by rw [hrs]; rfl) hl hwr hsp ho hwn hlim
 
 /-- `open_walk_all` for a template with neither. -/
 theorem open_walk (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Body rt S σ T pool wp tb cell sc a m0 openFrame σ' lines own st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own)
