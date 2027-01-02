@@ -138,9 +138,9 @@ theorem leaves_go (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.BuildLeavesCl
 
 /-- **Each claim of the leaves' job in its own bytes** (`LeavesRun`): the trampoline placed at `k`, `LeafBlock::fill` at `kf`, `products_into` and its kernel at `kpi` and `kk`; the
 library has `Sr` bytes of stack, at least the runtime's budget. -/
-theorem leavesRun (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0.code k) (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Bus.LeafBlockFill.code kf)
+theorem leavesRunAt (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0.code k) (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Bus.LeafBlockFill.code kf)
     (hpp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi) (hpk : NativeRustcX64.Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk)
-    {rt : Runtime} {S S' Sr : Nat} (hb : rt.budget ≤ Sr) (hSr : Sr + 3704 ≤ S') (hSk : 4096 ≤ S') (hS : S' + fsz ≤ S) (cell : BitVec 64) : LeavesRun rt S kf cell := by
+    {rt : Runtime} {S S' Sr : Nat} (hb : rt.budget ≤ Sr) (hSr : Sr + 3704 ≤ S') (hSk : 4096 ≤ S') (hS : S' + fsz ≤ S) (cell : BitVec 64) : LeavesRunAt rt S kf cell := by
   intro T tbs y vt hf hr hgp hga
   have one : ∀ c, ∃ K, ∀ m : MachineData, (ClaimOf T (leavesJob y vt).tasks c ∧ ClaimPre S (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) (fun _ _ ↦ True) c m ∧
       GotSeen m S ∧ HoleUnmapped m.dmem) →
@@ -159,6 +159,13 @@ theorem leavesRun (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.BuildLeavesCl
       · exact ⟨0, fun h ↦ absurd h h'⟩
   choose N hN using one
   exact ⟨N, fun c hc m h1 h2 _ h3 ↦ hN c m ⟨hc, h1, h2, h3⟩⟩
+
+/-- **`leavesRunAt` for each cause of a refused request.** -/
+theorem leavesRun (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0.code k) (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Bus.LeafBlockFill.code kf)
+    (hpp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi) (hpk : NativeRustcX64.Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk)
+    {rt : Runtime} {S S' Sr : Nat} (hb : rt.budget ≤ Sr) (hSr : Sr + 3704 ≤ S') (hSk : 4096 ≤ S') (hS : S' + fsz ≤ S) (cell : BitVec 64) : LeavesRun rt S kf cell := fun short ↦ by
+  have t := @leavesRunAt (Host.because short)
+  exact t hp hpf hpp hpk hb hSr hSk hS cell
 
 #guard_axioms leavesRun
 

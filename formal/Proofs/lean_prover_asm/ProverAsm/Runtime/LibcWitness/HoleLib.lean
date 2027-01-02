@@ -242,11 +242,11 @@ theorem drain_unmapped (hL : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses)
     bv_omega
   have C : CContracts ((wrt B).unmapped U) B (BitVec.ofNat 64 tlsBase) := (cContracts (B := B) (S := B) hp hno hc hs hR).unmapped hL
   have L : LoneLib ((wrt B).unmapped U) (BitVec.ofNat 64 tlsBase) := ⟨(loneLib_pinned (B := B) hp hno hc hs ho hR).mem.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), C.plt, C.tls, C.cxa, C.memalign, C.malloc, C.calloc, C.free, C.realloc⟩
-  refine (DrainWalk.drain_alone hd ho L C.futexWake ?_ htn htb hpre hce hrt hoff P hen hex hqo hq hsafe).mono ?_
+  refine (DrainWalk.drain_alone hd ho L C.futexWake ?_ htn htb hpre hce hrt hoff P hen hex hqo hq (hsafe Host.refuses)).mono ?_
   · rintro _ _ d ⟨r, rfl, h, -⟩ ⟨r', rfl, h', -⟩ q ho
     exact ho.imp_left (DrainWalk.ownFixed_witness B r r' d h h' q)
   rintro st (h | ⟨h1, h2, h3, γ, h4, h5⟩)
-  · exact .inl h
+  · exact .inl ⟨_, id, h⟩
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩
 
 end

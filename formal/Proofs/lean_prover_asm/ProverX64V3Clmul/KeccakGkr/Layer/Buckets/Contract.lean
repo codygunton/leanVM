@@ -397,6 +397,24 @@ section
 variable [Host] {k kL S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {vt cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+/-- The job does not name the cause of a refused request. -/
+theorem PartIn.because {E : PartEnv} {M : PartModel} {e : DataMem} (h : PartIn rt S S' E M e) (short : Prop) : @PartIn (Host.because short) rt S S' E M e := by
+  because_of h at short
+
+theorem partCalls_exits : AllocExits (partCalls k) := fun s hs st h _ ↦ by
+  simp only [partCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl <;> exact FailStop.alloc h
+
+/-- The claims' walk for each cause of a refused request. -/
+theorem part_each (hruns : PartRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, ClaimNull (partCalls k) s → stop s)
+    {E : PartEnv} {M : PartModel} {e : DataMem} (h : PartIn rt S S' E M e) :
+    EachCause (fun h s ↦ @ClaimRunSlots h rt S M.T tbs True (partJob E M vt (Host.addrOf (k + 0))) cell (PartJ E M) (partSlot E M).slots (fun _ ↦ PartRd E M)
+      ((partSlot E M).Wr fun _ _ ↦ False) (fun _ _ _ ↦ True) (fun _ ↦ 4) s e) stop :=
+  ⟨_, (CauseStops.null (calls := fun h ↦ @partCalls h k) (fun h ↦ @partCalls_exits h k) fun short hs ↦
+    .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) .nil))).mono hst, fun short ↦ by
+    have t := @hruns (Host.because short)
+    exact t hp hpL (fun _ h ↦ h) (h.because short)⟩
+
 /-- **`pack_products_buckets`' dispatch**, from its claims' walk: a claim stops, or the site is at `out` in a state of `I`, the wait over, and the sums are done (`PartLeft`). -/
 theorem part_dispatch (hruns : PartRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, ClaimNull (partCalls k) s → stop s)
     {E : PartEnv} {M : PartModel} (h : PartIn rt S S' E M m.dmem) (hd : DrainSpecMachine rt S cell off)
@@ -405,7 +423,7 @@ theorem part_dispatch (hruns : PartRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       PartLeft E M (dispOf rt S M.T tbs off (partJob E M vt (Host.addrOf (k + 0))) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  refine (ClaimRunSlots.dispatch hd hA (hruns hp hpL hst h) h.ok.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦
+  refine (ClaimRunSlots.dispatch_each hd hA (part_each hruns hp hpL hst h) h.ok.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦
     ⟨h1, h2, h3, h4.outS.imp fun _ h ↦ ⟨γ, h⟩⟩
   obtain ⟨P1, P2⟩ := hJ stk mem
   refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun _ q _ hq ↦ .inl (.inl hq), fun c q hc hq ↦ ?_⟩

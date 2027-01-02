@@ -55,11 +55,16 @@ def OutsDone (out : Nat → DataMem → DataMem) (outs : Nat → List (BitVec 64
   bs = [] ∧ ∀ q, (∃ i, c.start ≤ i ∧ i < c.stop ∧ InRegions (outs i) q) → d.get? q = (loopEff out c e).get? q
 
 /-- **A `drain_into_slots` job's claims, confined** (`SlotJobSpec`'s parameters, with the regions `outs i` that task `i` writes), for any set of stops. -/
-def SlotRunIn [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView) (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop)
+def SlotRunInAt [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView) (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop)
     (inputs : BitVec 64 → Prop) (val : Nat → List E) (out : Nat → DataMem → DataMem) (outs : Nat → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) : Prop :=
   ∀ tbs stop e, y.Good P inputs W e → GotOff (y.Bytes inputs W) →
     ClaimRunSlots rt S y.T tbs True ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell (y.Bytes inputs W) (y.keep val e)
       (fun _ ↦ y.Rd inputs) (slotOutW y outs) (OutsDone out outs e) (fun _ ↦ 1) stop e
+
+/-- **`SlotRunInAt` for each cause of a refused request**, as the contract of the pool takes it. The claims ask for no memory. -/
+def SlotRunIn [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView) (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop)
+    (inputs : BitVec 64 → Prop) (val : Nat → List E) (out : Nat → DataMem → DataMem) (outs : Nat → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) : Prop :=
+  ∀ short : Prop, @SlotRunInAt (Host.because short) rt S cell i y vt tasks P inputs val out outs W
 
 /-- **`round_message_scalar`'s job, confined** (`RmsJobSpec`). -/
 def RmsRunIn [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
@@ -312,8 +317,8 @@ theorem SlotRunIn.dispatch (hd : DrainSpecMachine rt S cell off)
   have ew := there_wp hA.there
   subst ew
   have hst := hgood.1.2.2.2.1
-  refine (ClaimRunSlots.dispatch hd hA (hrun tbs stop m.dmem hgood ((hJ (fun _ ↦ 0) m.dmem).gotOff hA.rtAt.2.2)) (hgood.use hok hsp) (fun stk mem ↦ (hJ stk mem).ok (fun _ q h ↦ .inl (.inr (.inl h)))
-    fun c q hc h ↦ h.imp (SlotView.slotB_in hst hc.2.2) fun h ↦ ?_) hhu fun _ ↦ hnw).mono fun st h ↦ h.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_, ?_⟩
+  refine (ClaimRunSlots.dispatch hd hA (fun _ ↦ hA.stops) (fun short ↦ hrun short tbs stop m.dmem hgood ((hJ (fun _ ↦ 0) m.dmem).gotOff hA.rtAt.2.2)) (hgood.use hok hsp) (fun stk mem ↦ (hJ stk mem).ok (fun _ q h ↦ .inl (.inr (.inl h)))
+    fun c q hc h ↦ h.imp (SlotView.slotB_in hst hc.2.2) fun h ↦ ?_) hhu fun _ ↦ hnw).mono fun st h ↦ h.imp DrainStop.plain fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_, ?_⟩
   · obtain ⟨i, hi, -, -, h⟩ := out_lt hc h
     exact hok.inW i hi _ h
   · exact ⟨γ.rt, slotEnd (D := dispOf rt S y.T tbs off ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem)

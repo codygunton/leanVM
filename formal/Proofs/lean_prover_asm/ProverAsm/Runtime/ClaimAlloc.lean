@@ -323,6 +323,11 @@ theorem ClaimRunAlloc.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat
     (h : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop) : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop' := fun c hc m h1 h2 h3 h4 ↦
   AllocGo.mono_stop hs _ _ _ (h c hc m h1 h2 h3 h4)
 
+theorem ClaimRunSlots.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {cell : BitVec 64} {J : BitVec 64 → Prop} {K : Slots}
+    {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat} {stop stop' : MachineState → Prop} {e : DataMem} (hs : ∀ st, stop st → stop' st)
+    (h : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop e) : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop' e := fun c hc m ks h1 h2 h3 h4 h5 h6 h7 h8 ↦
+  AllocGo.mono_stop hs _ _ _ (h c hc m ks h1 h2 h3 h4 h5 h6 h7 h8)
+
 /-- No claim writes those slots. -/
 theorem HeapGot.fixed [Host] {D : Disp} {q : BitVec 64} (h : HeapGot q) : D.Fixed q := by
   obtain ⟨l, hl, -, h⟩ := h
@@ -1122,8 +1127,8 @@ theorem ClaimRunSlots.dispatch (hd : DrainSpecMachine rt S cell off)
 /-- **A dispatch of claims that allocate and keep no block**, with the premises and the result of `ClaimRunIn.dispatch`. -/
 theorem ClaimRunAlloc.dispatch (hd : DrainSpecMachine rt S cell off)
     (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
-    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Claim → Nat}
-    (hrun : ∀ short : Prop, @ClaimRunAlloc (Host.because short) rt S T tbs ids job cell Inv J eff W R N (stop short)) (hc : Confined eff W R cell)
+    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Prop → Claim → Nat}
+    (hrun : ∀ short : Prop, @ClaimRunAlloc (Host.because short) rt S T tbs ids job cell Inv J eff W R (N short) (stop short)) (hc : Confined eff W R cell)
     (hap : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
     (hInv : ∀ c d, ClaimOf T job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d)

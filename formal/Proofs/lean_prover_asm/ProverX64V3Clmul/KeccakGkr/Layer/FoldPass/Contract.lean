@@ -123,6 +123,24 @@ public section
 variable [Host] {k kA S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {vt cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+/-- The job does not name the cause of a refused request. -/
+theorem FoldIn.because {E : PassEnv} {T : FoldEnv} {slots dst : BitVec 64} {W : FoldModel} {P : PassModel} {R : RoundPtrs} {e : DataMem}
+    (h : FoldIn rt S S' E T slots dst W P R e) (short : Prop) : @FoldIn (Host.because short) rt S S' E T slots dst W P R e := by
+  have h1 := h.mem.because short
+  because_of h at short
+
+theorem foldCalls_exits : AllocExits (foldCalls k) := fun s hs st h _ ↦ by
+  obtain rfl := List.mem_singleton.1 hs
+  exact FailStop.alloc h
+
+/-- The claims' walk for each cause of a refused request. -/
+theorem fold_each (hruns : FoldRuns) (hp : Placed code k) (hpA : Placed RoundAdd.code kA) (hst : ∀ s, ClaimNull (foldCalls k) s → stop s)
+    {E : PassEnv} {T : FoldEnv} {slots dst : BitVec 64} {W : FoldModel} {P : PassModel} {R : RoundPtrs} {e : DataMem} (h : FoldIn rt S S' E T slots dst W P R e) :
+    EachCause (fun h s ↦ @PassRun h rt S tbs cell E (foldLay slots dst) (W.pass P) R vt (Host.addrOf (k + 0)) (FoldRd E T W) (fun _ ↦ 2) s e) stop :=
+  ⟨_, (CauseStops.null (calls := fun h ↦ @foldCalls h k) (fun h ↦ @foldCalls_exits h k) fun short hs ↦ .cons (LibSite.vecTo short hs) .nil).mono hst, fun short ↦ by
+    have t := @hruns (Host.because short)
+    exact t hp hpA (fun _ h ↦ h) (h.because short)⟩
+
 /-- **`Round::fold`'s dispatch**, from its claims' walk (`pass_dispatch`): every row of the table is `fold_row`'s (`foldWr`). -/
 theorem fold_dispatch (hruns : FoldRuns) (hp : Placed code k) (hpA : Placed RoundAdd.code kA) (hst : ∀ s, ClaimNull (foldCalls k) s → stop s)
     {E : PassEnv} {T : FoldEnv} {slots dst : BitVec 64} {W : FoldModel} {P : PassModel} {R : RoundPtrs}
@@ -134,7 +152,7 @@ theorem fold_dispatch (hruns : FoldRuns) (hp : Placed code k) (hpA : Placed Roun
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < (W.pass P).T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       PassLeft (foldLay slots dst) (W.pass P) (dispOf rt S (W.pass P).T tbs off (passJob E (W.pass P) vt (Host.addrOf (k + 0))) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o :=
-  pass_dispatch hd hA h.mem (.inl rfl) (hruns hp hpA hst h) hJ hhu hnw
+  pass_dispatch hd hA h.mem (.inl rfl) (fold_each hruns hp hpA hst h) hJ hhu hnw
 
 #guard_axioms fold_dispatch
 

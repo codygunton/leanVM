@@ -275,7 +275,7 @@ theorem wr_off (H : Home') (h : Kept' F blocks ps m0 σ' lines' own m) (U : JobU
 theorem work_jobAt (H : Home') (h : Kept' F blocks ps m0 σ' lines' own m) (t : TaskOff T pool wp tb cell m0) (hSr : Sd + 136 + F ≤ S) {s : MachineData} (b : Begun (Sd + 136) F tb m0 m s) (hF : 48 ≤ F) (hT : 2 ≤ T)
     (R : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (hvt : (addrOf C.vt, vtableCall + 8) ∈ ts) (hOk : w.Ok cell m) (U : JobUse S F σ T pool wp tb cell sc blocks ps own m0 C.frW w) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F)
     (hhu : HoleUnmapped m.dmem) (hdata : w.job.data = slot m0 F C.env) (hvte : w.job.vtable = addrOf C.vt) (hentry : VtableSlotAt m0.dmem (addrOf C.vt) vtableCall w.job.entry)
-    (htasks : w.job.tasks = (C.tkVal s (rspOf m0 - BitVec.ofNat 64 F)).toNat) (hd : DrainSpecMachine rt Sd cell sc.off) (hrun : ClaimRunAlloc rt Sd T sc.tbs False w.job cell w.Inv w.J (loopEff w.task) w.W (fun _ ↦ w.R) N stop) :
+    (htasks : w.job.tasks = (C.tkVal s (rspOf m0 - BitVec.ofNat 64 F)).toNat) (hd : DrainSpecMachine rt Sd cell sc.off) (hrun : EachCause (fun h s ↦ ∃ N, @ClaimRunAlloc h rt Sd T sc.tbs False w.job cell w.Inv w.J (loopEff w.task) w.W (fun _ ↦ w.R) N s) stop) :
     X64.DispSite.JobAt C rt (S - 8) σ' T pool wp cell { sc with lines := lines' } (atTop m0 m) (rspOf m0 - BitVec.ofNat 64 F) Sd lines' σ' w.job w.J (fun _ ↦ w.R) w.W (loopEff w.task) w.Wr stop s := by
   have hdr : drainFrame = 128 := rfl
   have h1 := H.rsp
@@ -297,7 +297,7 @@ theorem work_jobAt (H : Home') (h : Kept' F blocks ps m0 σ' lines' own m) (t : 
       obtain ⟨f1, f2, -⟩ := R.free q hr
       exact own_ro h (U.wr q hq) (mapped_in (R.map _ hvt) (BarFix.sub hx (Nat.le_refl _) (show vtableCall + 8 ≤ 2 ^ 32 by decide))) f1 f2
     · exact u2 (.inl (.inr (.inr (.inr (.inr hx)))))
-  · refine ClaimRunAlloc.dispatch hd hA hrun hOk.confined (fun c c' _ _ ha q hq ↦ hOk.apart c c' ha q hq) hJ
+  · refine ClaimRunAlloc.dispatch_each hd hA hrun hOk.confined (fun c c' _ _ ha q hq ↦ hOk.apart c c' ha q hq) hJ
       (fun c d _ hag hmj ↦ hOk.inv d (fun q hq ↦ ((hag q (.inl hq)).trans (hm q (hOk.reads q hq))).trans (jsame q (hOk.reads q hq))) hmj) (fun q hq ↦ ?_) False.elim
     have := holeUnmapped_begun H h t hSr b hhu q hq
     rw [← Option.not_isSome] at this ⊢
@@ -309,7 +309,7 @@ theorem work_jobAt (H : Home') (h : Kept' F blocks ps m0 σ' lines' own m) (t : 
 theorem site_done (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (H : Home') (h : Kept' F blocks ps m0 σ' lines' own m) (t : TaskOff T pool wp tb cell m0) (hSr : Sd + 136 + F ≤ S) (b : Begun (Sd + 136) F tb m0 m st.data)
     (hF : F % 16 = 8) (hN : C.N ≤ F) (hkn : C.kn = []) (hT : 2 ≤ T) (R : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (hvt : (addrOf C.vt, vtableCall + 8) ∈ ts) (hOk : w.Ok cell m) (U : JobUse S F σ T pool wp tb cell sc blocks ps own m0 C.frW w)
     (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F) (hF48 : 48 ≤ F) (hhu : HoleUnmapped m.dmem) (hdata : w.job.data = slot m0 F C.env) (hvte : w.job.vtable = addrOf C.vt) (hentry : VtableSlotAt m0.dmem (addrOf C.vt) vtableCall w.job.entry)
-    (htasks : w.job.tasks = (C.tkVal st.data (rspOf m0 - BitVec.ofNat 64 F)).toNat) (hd : DrainSpecMachine rt Sd cell sc.off) (hrun : ClaimRunAlloc rt Sd T sc.tbs False w.job cell w.Inv w.J (loopEff w.task) w.W (fun _ ↦ w.R) N stop) (hst : StopsOk stop)
+    (htasks : w.job.tasks = (C.tkVal st.data (rspOf m0 - BitVec.ofNat 64 F)).toNat) (hd : DrainSpecMachine rt Sd cell sc.off) (hrun : EachCause (fun h s ↦ ∃ N, @ClaimRunAlloc h rt Sd T sc.tbs False w.job cell w.Inv w.J (loopEff w.task) w.W (fun _ ↦ w.R) N s) stop) (hst : StopsOk stop)
     (hbud : rt.budget ≤ Sd + drainFrame) (hpc : st.pc = Host.addrOf (k + C.start)) (hrsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 F) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ2 l2, st'.pc = Host.addrOf (k + C.fin) ∧ rspOf st'.data = rspOf m0 - BitVec.ofNat 64 F ∧ st'.data.df = false ∧
       (∀ p ∈ C.regs, reg st'.data p.1 = p.2.val C.slots st.data (rspOf m0 - BitVec.ofNat 64 F) p.1) ∧
