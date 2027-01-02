@@ -12,6 +12,7 @@ import ProverAsm.Heavy
 
 The `RawVec` (capacity, address) is at the word `o` of the frame; its block is held: `own = l1 ++ v.block size ++ l2`.
 
+- `calloc_step`: `calloc`, which gives zero bytes.
 - `grow_step`: `grow_one`.
 - `reserve_vec_step`: `do_reserve_and_handle`, with the contract `ReserveFits`, whose only stop is a refused allocation.
 -/
@@ -140,6 +141,31 @@ theorem grown_vec_step {P : Nat → Prop} {keep : Nat} (hSr : Sr + LocalArea.byt
     refine cont st' σ'' v' hk ha hraw.1 ?_ hP hsz hal hby
     rw [gf_add]
     exact hraw.2
+
+/-- **`calloc(k, 1)`**, of `n` bytes: RAX is null and nothing changed, or a new held block of zero bytes. -/
+theorem calloc_step {n : Nat} {own : List (BitVec 64 × Nat)} (hcal : CallocSpec rt Sr) (hSr : Sr + LocalArea.bytes + 112 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! "calloc")
+    (hdi : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (h0 : 0 < n) (hr : Reaches s0 st)
+    (null : ∀ (st' : MachineState) (σ'' : RtState), reg st'.data .rax = 0 → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st "calloc" [] own st' → Eventually (step1 Host.exe) R st')
+    (cont : ∀ (st' : MachineState) (σ'' : RtState), reg st'.data .rax ≠ 0 → MallocAligned n (reg st'.data .rax) → BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) →
+      KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' ((reg st'.data .rax, n) :: own) st'.data → After m0 rw s0 st "calloc" [] own st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  refine rt_step H (hcal σ') hSr h hpc (fun h1 h2 ↦ ⟨h1, by omega, h2⟩) hr fun m' ⟨⟨σ'', ⟨hp, hc, hh⟩, hz⟩, hdf⟩ ↦ ?_
+  rw [hdi] at hc hz
+  have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
+  rcases hc with ⟨hx, hlv⟩ | ⟨hx, hha, hal, hlv⟩
+  · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
+      fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
+    subst e
+    exact null st' σ'' hx hk (hf ▸ ha)
+  · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [(reg m' .rax, n)], (reg m' .rax, n) :: own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp [or_comm], fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim,
+      fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun b hb q hq ↦ ?_, fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hb ↦ .inl ⟨hb, List.not_mem_nil⟩,
+      cons_nodup hp.2.2.1 hlv (fun c hc ↦ h.own.live c hc) (own_nodup h), fun st' e hk ha ↦ ?_⟩
+    · obtain rfl := List.mem_singleton.mp hb
+      have := (hha.2.2 _ hq).1
+      rw [eq_add_off] at this
+      exact this.imp_right fun hx ↦ .inl (hx.resolve_right id)
+    · subst e
+      exact cont st' σ'' hx hal (hz hx).2 hk (hf ▸ ha)
 
 /-- **`grow_one`** of the `Vec` at `o`, which is full. -/
 theorem grow_step (hg : GrowOneAbortFor l size 8 rt Sr) (hSr : Sr + LocalArea.bytes + 112 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' (l1 ++ v.block size ++ l2) st.data)

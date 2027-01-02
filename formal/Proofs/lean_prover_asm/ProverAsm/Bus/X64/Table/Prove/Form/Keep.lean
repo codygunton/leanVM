@@ -47,7 +47,7 @@ structure GroupStart [Host] (X : Ctx) (σ' : RtState) (v e : VecHdr) (st : Machi
 end
 
 /-- The edges, the zero ones among them. -/
-abbrev Ctx.all (X : Ctx) : List (Nat × Nat × E) := edgeFold X.t.prods
+public abbrev Ctx.all (X : Ctx) : List (Nat × Nat × E) := edgeFold X.t.prods
 
 /-- The first `k` edges less the zero ones. -/
 def Ctx.kept (X : Ctx) (k : Nat) : List (Nat × Nat × E) := (X.all.take k).filter (·.2.2 ≠ 0)
@@ -131,7 +131,7 @@ section
 variable (G : Good X)
 include G
 
-theorem all_facts : (∀ x ∈ X.all, x.1 < X.n ∧ x.2.1 < X.n) ∧ X.all.length < 2 ^ 32 := by
+public theorem all_facts : (∀ x ∈ X.all, x.1 < X.n ∧ x.2.1 < X.n) ∧ X.all.length < 2 ^ 32 := by
   have h := es_facts G X.t.prods.length
   have hp := G.sizes.2.2.2.2
   rw [show X.es X.t.prods.length = X.all from congrArg edgeFold (List.take_of_length_le le_rfl)] at h
@@ -157,7 +157,7 @@ theorem buf_block (h : Buf st.data.dmem e 5 edgeR l) (hj : j + k ≤ l.length) (
 
 omit G in
 /-- The words of a record, as a region's. -/
-theorem rec_words {i : Nat} (h : Buf st.data.dmem e 5 edgeR l) (hj : j < l.length) (a : Nat) (ha : 40 * k + 8 * a = 40 * j + 8 * i) (hi : i < 5) : ByteWord st.data.dmem (off e.ptr (40 * k) + BitVec.ofNat 64 (8 * a)) 8 (edgeR l[j] i) := by
+public theorem rec_words {i : Nat} (h : Buf st.data.dmem e 5 edgeR l) (hj : j < l.length) (a : Nat) (ha : 40 * k + 8 * a = 40 * j + 8 * i) (hi : i < 5) : ByteWord st.data.dmem (off e.ptr (40 * k) + BitVec.ofNat 64 (8 * a)) 8 (edgeR l[j] i) := by
   rw [off_add, ha]
   exact .of (h.ws.get hj hi) rfl
 

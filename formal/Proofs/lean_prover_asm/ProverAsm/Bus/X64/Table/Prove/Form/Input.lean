@@ -69,6 +69,10 @@ theorem Buf.set (h : Buf d v K r l) {x : α} {i : Nat} (hi : i < l.length) (hs :
     (hn : ∀ j < K, ProverAsm.Runtime.WordAt d' (off v.ptr (8 * K * i + 8 * j)) 8 (r x j).toNat) : Buf d' v K r (l.set i x) :=
   ⟨by rw [List.length_set]; exact h.le, h.size, h.ne, h.al, h.ws.set hi (Nat.mul_le_mul_left _ h.le) hs hn⟩
 
+theorem at_zero {p x : BitVec 64} (h : ProverAsm.Runtime.WordAt d p 8 x.toNat) : ByteWord d (p + BitVec.ofNat 64 0) 8 x := by
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  exact .of h rfl
+
 theorem at_place {p : BitVec 64} {a o b x : Nat} (h : ProverAsm.Runtime.WordAt d (off (off p a) o) 8 x) (e : a + o = b) : ProverAsm.Runtime.WordAt d (off p b) 8 x := by
   rwa [off_off, e] at h
 
