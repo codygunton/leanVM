@@ -14,7 +14,7 @@ After the slots' sums (`7357`) each segment's groups without a row of the table 
 
 - `gaRun`, `gbRun`: the number of segments, by a division, and the loop's registers;
 - `gcRun`: a turn's head (`7425`): the four slices and where the weights are;
-- `gdRun`: eight weights more, in six vector registers (`7457`); `geRun`, `gfRun`: one weight more (`7517`);
+- `SumAt`, `SumAt.Ok`: eight weights more, in six vector registers, and one weight more, here (`padAt`, from `7457`) and after the first table's pass (`firstAt`, from `5558`);
 - `ggRun`, `ghRun`: the call of `Round::add`, and the next turn or the end (`7538`).
 -/
 
@@ -63,6 +63,18 @@ def toGC (b : Bool) : To where
   conds := [(.not (.cmp .ult .W64 (fL 192) (.lit 192)), b)]
   more S := (if b then [RegMm.mm0, .mm1, .mm2, .mm3, .mm4, .mm5] else [.mm0]).all fun r ↦ (List.range (if b then 4 else 2)).all fun j ↦ laneIs S r j (· = .lit 0)
 
+/-- **Where the code adds elements up** in six vector registers: at eight more, at the ones that are left, at one more, at the sum; the register with their number. -/
+structure SumAt where
+  eights : Nat
+  rest : Nat
+  one : Nat
+  sum : Nat
+  rn : Reg64
+
+/-- In a fold's pass, and in the first table's. -/
+def padAt : SumAt := ⟨7457, 7514, 7517, 7524, .r13⟩
+def firstAt : SumAt := ⟨5558, 5615, 5618, 5625, .rbx⟩
+
 /-- Where the eights' next element is. -/
 abbrev vcA : List (Sym × Nat × Int) := [(.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rcx) (.lit 2))) (.lit 8)), 1, 0)]
 /-- The registers of an eight's sums: for limb `t`, the elements of the lower four and of the upper four. -/
@@ -77,16 +89,16 @@ def vcEnd (S : SState) : Bool := laneIs S .mm0 0 (isX vcL (limbs (List.range 16)
 
 abbrev vcC : SBool := .not (.cmp .eq .W64 (.reg .r12) (.bin .add .W64 (.lit 8) (.reg .rcx)))
 /-- After eight elements: the next eight, the ones, or the sum. -/
-def toGD : List To := [{ stop := .at 7457, conds := [(vcC, true)], regs := [(.rcx, .bin .add .W64 (.lit 8) (.reg .rcx))] ++ keepRs [.rax, .rbx, .r12, .r13, .r15], more := vcOk },
-  { stop := .at 7524, conds := [(.cmp .eq .W64 (.reg .r13) (.reg .r12), true), (vcC, false)], regs := keepRs [.rax, .rbx, .r12, .r13, .r15], more := vcEnd },
-  { stop := .at 7514, conds := [(.cmp .eq .W64 (.reg .r13) (.reg .r12), false), (vcC, false)], regs := [(.rdx, .reg .r12)] ++ keepRs [.rax, .rbx, .r12, .r13, .r15], more := vcEnd }]
+def toGD (A : SumAt) : List To := [{ stop := .at A.eights, conds := [(vcC, true)], regs := [(.rcx, .bin .add .W64 (.lit 8) (.reg .rcx))] ++ keepRs [.rax, .rbx, .r12, .r13, .r15], more := vcOk },
+  { stop := .at A.sum, conds := [(.cmp .eq .W64 (.reg A.rn) (.reg .r12), true), (vcC, false)], regs := keepRs [.rax, .rbx, .r12, .r13, .r15], more := vcEnd },
+  { stop := .at A.rest, conds := [(.cmp .eq .W64 (.reg A.rn) (.reg .r12), false), (vcC, false)], regs := [(.rdx, .reg .r12)] ++ keepRs [.rax, .rbx, .r12, .r13, .r15], more := vcEnd }]
 
-def toGE : To := { stop := .at 7517, regs := [(.rsi, .bin .sub .W64 (.reg .r13) (.reg .rdx))] ++ keepRs [.rax, .rbx, .rcx, .rdx, .r12, .r13, .r15], more := fun S ↦ laneIs S .mm0 0 (· = .vreg .mm0 0) && laneIs S .mm0 1 (· = .vreg .mm0 1) }
+def toGE (A : SumAt) : To := { stop := .at A.one, regs := [(.rsi, .bin .sub .W64 (.reg A.rn) (.reg .rdx))] ++ keepRs [.rax, .rbx, .rcx, .rdx, .r12, .r13, .r15], more := fun S ↦ laneIs S .mm0 0 (· = .vreg .mm0 0) && laneIs S .mm0 1 (· = .vreg .mm0 1) }
 
 abbrev onA : List (Sym × Nat × Int) := [(.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.bin .add .W64 (.reg .rdx) (.bin .mul .W64 (.reg .rdx) (.lit 2))) (.lit 8)), 1, 0)]
 /-- One element more, and the next one (`b`) or the sum. -/
-def toGF (b : Bool) : To where
-  stop := .at (if b then 7517 else 7524)
+def toGF (A : SumAt) (b : Bool) : To where
+  stop := .at (if b then A.one else A.sum)
   regs := [(.rcx, .bin .xor .W64 (.reg .rcx) (.load 1 16 8)), (.rdx, .bin .add .W64 (.reg .rdx) (.lit 1)), (.rsi, .bin .sub .W64 (.reg .rsi) (.lit 1))] ++ keepRs [.rax, .rbx, .r12, .r13, .r15]
   conds := [(.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .rsi) (.lit 1)) (.lit 0)), b)]
   more S := laneIs S .mm0 0 (· = .bin .xor .W64 (.vreg .mm0 0) (.load 1 0 8)) && laneIs S .mm0 1 (· = .bin .xor .W64 (.vreg .mm0 1) (.load 1 8 8))
@@ -98,6 +110,13 @@ def toGG : To where
   regs := [(.rdi, .ptr 0 1152), (.rsi, .ptr 0 2448), (.rdx, .ptr 0 11472), (.rcx, .ptr 0 49872)] ++ keepRs [.rbx, .r12, .r13, .r15]
   words := [(0, 49872, .vreg .mm0 0), (0, 49880, .vreg .mm0 1), (0, 49888, .reg .rcx)]
   fr := [(49872, 49896)]
+
+/-- **The walks of these places.** -/
+structure SumAt.Ok (A : SumAt) : Prop where
+  eight : ∃ lv, run code jumpTargets [A.eights, A.rest, A.sum] A.eights (sS [] [] [192] [] vcA [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5] [] [] []) = some lv ∧ lv.all (fun lf ↦ (toGD A).any (·.ok lf)) = true
+  ones : ∃ lv, run code jumpTargets [A.one, A.sum] A.rest (sS [] [] [] [] [] [.mm0] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGE A].any (·.ok lf)) = true
+  one : ∃ lv, run code jumpTargets [A.one, A.sum] A.one (sS [] [] [24] [] onA [.mm0] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGF A true, toGF A false].any (·.ok lf)) = true
+  rn : A.rn ∈ [Reg64.rbx, .r12, .r13, .r15]
 
 /-- After the call, the next segment (`b`) or the end. -/
 def toGH (b : Bool) : To where
@@ -113,14 +132,14 @@ theorem gaRun : ∃ lv, run code jumpTargets [7368, 7402, 7538] 7357 (sS [] [] [
 theorem gbRun (b : Bool) : ∃ lv, run code jumpTargets [7425, 7538] (if b then 7403 else 7369) (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ (toGB b).any (·.ok lf)) = true := by
   cases b <;> exact ranOk_get (by heavy_decide)
 theorem gcRun : ∃ lv, run code jumpTargets [7457, 7514] 7425 (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGC true, toGC false].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem gdRun : ∃ lv, run code jumpTargets [7457, 7514, 7524] 7457 (sS [] [] [192] [] vcA [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5] [] [] []) = some lv ∧ lv.all (fun lf ↦ toGD.any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem geRun : ∃ lv, run code jumpTargets [7517, 7524] 7514 (sS [] [] [] [] [] [.mm0] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGE].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem gfRun : ∃ lv, run code jumpTargets [7517, 7524] 7517 (sS [] [] [24] [] onA [.mm0] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGF true, toGF false].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem padAt_ok : padAt.Ok := ⟨ranOk_get (by heavy_decide), ranOk_get (by heavy_decide), ranOk_get (by heavy_decide), by simp [padAt]⟩
+theorem firstAt_ok : firstAt.Ok := ⟨ranOk_get (by heavy_decide), ranOk_get (by heavy_decide), ranOk_get (by heavy_decide), by simp [firstAt]⟩
 theorem ggRun : ∃ lv, run code jumpTargets [] 7524 (sS [] [] [] [] [] [.mm0] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGG].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem ghRun : ∃ lv, run code jumpTargets [7425, 7538] 7533 (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toGH true, toGH false].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 end
 
-#guard_axioms gdRun
+#guard_axioms padAt_ok
+#guard_axioms firstAt_ok
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Round

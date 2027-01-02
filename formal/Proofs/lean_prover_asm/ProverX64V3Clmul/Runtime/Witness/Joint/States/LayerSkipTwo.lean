@@ -82,12 +82,10 @@ theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : Bit
 section
 variable [Kraken.Labels] [End] {G C : Label → Nat}
 
-/-- **The entry and what the linked file has there**, for a library that owns the hole. -/
-theorem layer_linked_two {S B : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
-    (hcol : ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 inputs col) {n : Nat} (hn : n < keccakDepth) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600) (hmu : cl.mu.length = 16) :
-    ∃ (a : ProveLayer.Row.LayerArgs) (m : MachineData), a.X.T = 2 ∧ ProveLayer.Row.LayerEntry ((wrt B).unmapped InHole) S tbP cellW (C scratchDtpoffLabel) a n m ∧ LinkedAt ((wrt B).unmapped InHole) S tbP a m := by
-  obtain ⟨a, m, e1, -, -, -, h, ⟨e2, e3⟩, ⟨_, g⟩, hd⟩ := layer_entry_good (B := B) hF hT hS h1 h2 hcol hn hp hw hmu
-  refine ⟨rowArgs a InHole, m, e1, row_addOwn h fun q hq ↦ g.none' q (Nat.le_trans (by decide) hq.1), ⟨⟨fun q hq ↦ ?_, idx_zero hF hd, vt_wrap hF, ?_⟩, ?_, ?_⟩⟩
+/-- **What the linked file has at a good state**, for a library that owns the hole. -/
+theorem linked_at {S B h : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) {a : Rows.LayerArgs} {m : MachineData} (e2 : a.X = XG C) (e3 : a.lines = (scW C).lines) (g : Good C a.σ m.dmem h)
+    (hd : ∀ q : BitVec 64, q.toNat < 0x5000000 → m.dmem.get? q = (dT G C esM).get? q) : LinkedAt ((wrt B).unmapped InHole) S tbP (rowArgs a InHole) m := by
+  refine ⟨⟨fun q hq ↦ ?_, idx_zero hF hd, vt_wrap hF, ?_⟩, ?_, ?_⟩
   · show ¬ProverX64V3Clmul.KeccakGkr.Prove.Used a.X a.lines m.dmem q
     rw [e2, e3]
     exact img_free hF hT g hq
@@ -102,6 +100,13 @@ theorem layer_linked_two {S B : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) (
   · show a.X.tb = tbP
     rw [e2]
     exact tb_eq.symm
+
+/-- **The entry and what the linked file has there**, for a library that owns the hole. -/
+theorem layer_linked_two {S B : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
+    (hcol : ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 inputs col) {n : Nat} (hn : n < keccakDepth) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600) (hmu : cl.mu.length = 16) :
+    ∃ (a : ProveLayer.Row.LayerArgs) (m : MachineData), a.X.T = 2 ∧ ProveLayer.Row.LayerEntry ((wrt B).unmapped InHole) S tbP cellW (C scratchDtpoffLabel) a n m ∧ LinkedAt ((wrt B).unmapped InHole) S tbP a m := by
+  obtain ⟨a, m, e1, -, -, -, h, ⟨e2, e3⟩, ⟨_, g⟩, hd⟩ := layer_entry_good (B := B) hF hT hS h1 h2 hcol hn hp hw hmu
+  exact ⟨rowArgs a InHole, m, e1, row_addOwn h fun q hq ↦ g.none' q (Nat.le_trans (by decide) hq.1), linked_at hF hT e2 e3 g hd⟩
 
 end
 

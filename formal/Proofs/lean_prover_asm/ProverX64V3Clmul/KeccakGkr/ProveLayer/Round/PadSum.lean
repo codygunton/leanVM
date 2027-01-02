@@ -41,6 +41,9 @@ structure PdS [Host] (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl : List R
   rax : reg m .rax = b.1 + BitVec.ofNat 64 o
   kr : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15], reg m r = reg s0 r
 
+/-- The elements that an eights' turn names: the next eight, and the partial sums. -/
+def vcE (f : Nat → E) (j e : Nat) : E := if e < 8 then f (8 * j + e) else ∑ i ∈ Finset.range j, f (8 * i + (e - 8))
+
 /-- **The eight partial sums** after `j` turns, in the lanes of the six registers. -/
 def AccV (f : Nat → E) (m : MachineData) (j : Nat) : Prop := ∀ h < 2, ∀ q < 4, ∀ t < 3, lane64 (m.zmms.get512 (vcR t h)) q = limb (toF (∑ i ∈ Finset.range j, f (8 * i + (4 * h + q)))) t
 
@@ -74,7 +77,7 @@ theorem sum_lanes (f : Nat → E) (j : Nat) : ((List.range 8).map fun q ↦ ∑ 
     ring
 
 section
-variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {K : List Region} {b : Region} {o n : Nat} {f : Nat → E} {s0 : MachineData} {st : MachineState}
+variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {K : List Region} {b : Region} {o n : Nat} {f : Nat → E} {s0 : MachineData} {st : MachineState} {Z : SumAt}
 
 /-- The next state keeps the same. -/
 theorem PdS.to (H : PdS c lines bl sp pf pv σ K b o n f s0 st.data) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) {m : MachineData} (p : Base c lines bl sp pf pv σ 16 m) (E : Eff c K [(0, 16)] st.data.dmem m.dmem)
@@ -95,17 +98,16 @@ theorem elem_load {m : MachineData} {ro : List Nat} {ret : BitVec 64} {p : BitVe
   · exact KeccakF.load_of_wordAt (by rw [hb]; exact h1)
   · exact KeccakF.load_of_wordAt (by rw [hb]; exact h2)
 
-/-- The elements that an eights' turn names: the next eight, and the partial sums. -/
-private def vcE (f : Nat → E) (j e : Nat) : E := if e < 8 then f (8 * j + e) else ∑ i ∈ Finset.range j, f (8 * i + (e - 8))
-
 omit [Host] in
-private theorem vcE_sum (f : Nat → E) (j : Nat) : ((List.range 16).map (vcE f j)).sum = ∑ k ∈ Finset.range (8 * (j + 1)), f k := by
+/-- The sixteen elements of a turn add up to the sum so far. -/
+theorem vcE_sum (f : Nat → E) (j : Nat) : ((List.range 16).map (vcE f j)).sum = ∑ k ∈ Finset.range (8 * (j + 1)), f k := by
   rw [sum_eights, ← sum_lanes]
   simp only [show List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] from rfl, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, vcE]
   norm_num
   ring
 
-private theorem vcL_ok {m : MachineData} {ro : List Nat} {ret : BitVec 64} {p : BitVec 64} {j : Nat} (h : ∀ e < 8, ElemAt m.dmem (p + BitVec.ofNat 64 (24 * e)) (f (8 * j + e))) (A : AccV f m j) :
+/-- The leaves of an eights' walk are its elements. -/
+theorem vcL_ok {m : MachineData} {ro : List Nat} {ret : BitVec 64} {p : BitVec 64} {j : Nat} (h : ∀ e < 8, ElemAt m.dmem (p + BitVec.ofNat 64 (24 * e)) (f (8 * j + e))) (A : AccV f m j) :
     AtOk (LEnv m c.dc [(p, 192)] ro ret) (fun e ↦ toF (vcE f j e)) vcL := by
   intro q hq
   simp only [vcL, List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range] at hq
@@ -116,25 +118,25 @@ private theorem vcL_ok {m : MachineData} {ro : List Nat} {ret : BitVec 64} {p : 
     exact A h' hh q hq t ht
 
 /-- Lanes and a register that a walk leaves with a sum of the elements `xs` named. -/
-private theorem isX_lane {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {at_ : List (Sym × List Nat)} {g : Nat → E} (ha : AtOk env (fun e ↦ toF (g e)) at_) {r : RegMm} {q : Nat} (hq : q < 8) {t : Nat} (ht : t < 3) {xs : List Nat}
+theorem isX_lane {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {at_ : List (Sym × List Nat)} {g : Nat → E} (ha : AtOk env (fun e ↦ toF (g e)) at_) {r : RegMm} {q : Nat} (hq : q < 8) {t : Nat} (ht : t < 3) {xs : List Nat}
     (h : laneIs S r q (isX at_ (limbs xs t)) = true) : lane64 (m.zmms.get512 r) q = limb (toF (xs.map g).sum) t := by
   obtain ⟨v, hv, e⟩ := laneIs_get h hq hm
   rw [e, isX_sound ha hv, xorN_limbs ht, sumE_toF]
 
-private theorem isX_reg {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {at_ : List (Sym × List Nat)} {g : Nat → E} (ha : AtOk env (fun e ↦ toF (g e)) at_) {r : Reg64} {t : Nat} (ht : t < 3) {xs : List Nat}
+theorem isX_reg {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {at_ : List (Sym × List Nat)} {g : Nat → E} (ha : AtOk env (fun e ↦ toF (g e)) at_) {r : Reg64} {t : Nat} (ht : t < 3) {xs : List Nat}
     (h : regIs S r (isX at_ (limbs xs t)) = true) : reg m r = limb (toF (xs.map g).sum) t := by
   obtain ⟨v, hv, e⟩ := regIs_get h hm
   rw [e, isX_sound ha hv, xorN_limbs ht, sumE_toF]
 
-/-- **Eight elements more** (`7457`): the next eight, the sum, or the ones that are left. -/
-theorem PdS.eight (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (r12 : reg s0 .r12 = BitVec.ofNat 64 (8 * (n / 8))) (r13 : reg s0 .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60)
-    {j : Nat} (hj : j < n / 8) (H : PdS c lines bl sp pf pv σ K b o n f s0 st.data) (rcx : reg st.data .rcx = BitVec.ofNat 64 (8 * j)) (A : AccV f st.data j) (hpc : st.pc = Host.addrOf (k + 7457)) :
-    Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ (j + 1 < n / 8 ∧ st'.pc = Host.addrOf (k + 7457) ∧ reg st'.data .rcx = BitVec.ofNat 64 (8 * (j + 1)) ∧ AccV f st'.data (j + 1) ∨
-      st'.pc = Host.addrOf (k + 7524) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k) ∨
-      st'.pc = Host.addrOf (k + 7514) ∧ reg st'.data .rdx = BitVec.ofNat 64 (8 * (n / 8)) ∧ 8 * (n / 8) < n ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range (8 * (n / 8)), f k))) st := by
+/-- **Eight elements more**: the next eight, the sum, or the ones that are left. -/
+theorem PdS.eight (hZ : Z.Ok) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (r12 : reg s0 .r12 = BitVec.ofNat 64 (8 * (n / 8))) (rn : reg s0 Z.rn = BitVec.ofNat 64 n) (hn : n < 2 ^ 60)
+    {j : Nat} (hj : j < n / 8) (H : PdS c lines bl sp pf pv σ K b o n f s0 st.data) (rcx : reg st.data .rcx = BitVec.ofNat 64 (8 * j)) (A : AccV f st.data j) (hpc : st.pc = Host.addrOf (k + Z.eights)) :
+    Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ (j + 1 < n / 8 ∧ st'.pc = Host.addrOf (k + Z.eights) ∧ reg st'.data .rcx = BitVec.ofNat 64 (8 * (j + 1)) ∧ AccV f st'.data (j + 1) ∨
+      st'.pc = Host.addrOf (k + Z.sum) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k) ∨
+      st'.pc = Host.addrOf (k + Z.rest) ∧ reg st'.data .rdx = BitVec.ofNat 64 (8 * (n / 8)) ∧ 8 * (n / 8) < n ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range (8 * (n / 8)), f k))) st := by
   have hj8 : 8 * j + 8 ≤ n := by omega
   have hreg := (hK b hb).sub he H.pt.run H.pt.rsp H.pt.df (o := o + 24 * (8 * j)) (n := 192) (by decide) (by omega)
-  refine H.pt.walkS hp he hpc 0 (w := []) (r := [(b.1 + BitVec.ofNat 64 (o + 24 * (8 * j)), 192)]) gdRun rfl ⟨rfl, rfl⟩ ⟨rfl, trivial⟩ (fun _ h ↦ absurd h List.not_mem_nil) (fun b h ↦ List.mem_singleton.mp h ▸ hreg) .nil
+  refine H.pt.walkS hp he hpc 0 (w := []) (r := [(b.1 + BitVec.ofNat 64 (o + 24 * (8 * j)), 192)]) hZ.eight rfl ⟨rfl, rfl⟩ ⟨rfl, trivial⟩ (fun _ h ↦ absurd h List.not_mem_nil) (fun b h ↦ List.mem_singleton.mp h ▸ hreg) .nil
     (fun _ h ↦ absurd h List.not_mem_nil) trivial ⟨?_, trivial⟩ trivial trivial trivial fun T hT s1 W p1 L1 ↦ ?_
   · show reg st.data .rax + (reg st.data .rcx + reg st.data .rcx * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 = Env.base _ 1 + BitVec.ofInt 64 0
     rw [H.rax, rcx, Env.base_eq (b := b.1 + BitVec.ofNat 64 (o + 24 * (8 * j))) (n := 192) rfl, show (BitVec.ofNat 64 2 : BitVec 64) = 2#64 from rfl, show (BitVec.ofNat 64 8 : BitVec 64) = 8#64 from rfl, Round.tri_toNat, Prove.add_add_ofNat]
@@ -144,14 +146,14 @@ theorem PdS.eight (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEn
     exact H.els _ (by omega)
   have at_ := vcL_ok (c := c) (ro := roL 0 0 1) (ret := (Host.addrOf (k + 0)).toBitVec) hel A
   have e12 := (H.kr .r12 (by simp)).trans r12
-  have e13 := (H.kr .r13 (by simp)).trans r13
+  have e13 := (H.kr Z.rn hZ.rn).trans rn
   have cC : vcC.eval (sE st.data c [] [] [(b.1 + BitVec.ofNat 64 (o + 24 * (8 * j)), 192)] (Host.addrOf (k + 0)).toBitVec) = !decide (n / 8 = j + 1) := by
     show (!decide (reg st.data .r12 = BitVec.ofNat 64 8 + reg st.data .rcx)) = _
     rw [e12, rcx, ← BitVec.ofNat_add, decNat (by omega) (by omega)]
     congr 1
     exact decide_eq_decide.mpr (by omega)
-  have cE : (SBool.cmp .eq .W64 (.reg .r13) (.reg .r12)).eval (sE st.data c [] [] [(b.1 + BitVec.ofNat 64 (o + 24 * (8 * j)), 192)] (Host.addrOf (k + 0)).toBitVec) = decide (n = 8 * (n / 8)) := by
-    show decide (reg st.data .r13 = reg st.data .r12) = _
+  have cE : (SBool.cmp .eq .W64 (.reg Z.rn) (.reg .r12)).eval (sE st.data c [] [] [(b.1 + BitVec.ofNat 64 (o + 24 * (8 * j)), 192)] (Host.addrOf (k + 0)).toBitVec) = decide (n = 8 * (n / 8)) := by
+    show decide (reg st.data Z.rn = reg st.data .r12) = _
     rw [e12, e13, decNat (by omega) (by omega)]
   have E1 : Eff c K [(0, 16)] st.data.dmem s1.data.dmem := by
     have := walk_eff he H.pt.run L1 hK fun _ h ↦ absurd h List.not_mem_nil
@@ -178,43 +180,43 @@ theorem PdS.eight (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEn
       simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, vcE, ite_eq_left (show 4 * h + q < 8 by omega), ite_eq_right (show ¬8 + 4 * h + q < 8 by omega), show 8 + 4 * h + q - 8 = 4 * h + q by omega, add_zero]
       rw [add_comm]
   · have h1 := cC.symm.trans (W.conds (vcC, false) (by simp))
-    have h2 := cE.symm.trans (W.conds (.cmp .eq .W64 (.reg .r13) (.reg .r12), true) (by simp))
+    have h2 := cE.symm.trans (W.conds (.cmp .eq .W64 (.reg Z.rn) (.reg .r12), true) (by simp))
     simp only [Bool.not_eq_false', decide_eq_true_eq] at h1 h2
     refine .done _ ⟨H1 rfl (by simp [keepRs]), .inr (.inl ⟨W.stop, ?_⟩)⟩
     have := fin hl h1
     rwa [← h2] at this
   · have h1 := cC.symm.trans (W.conds (vcC, false) (by simp))
-    have h2 := cE.symm.trans (W.conds (.cmp .eq .W64 (.reg .r13) (.reg .r12), false) (by simp))
+    have h2 := cE.symm.trans (W.conds (.cmp .eq .W64 (.reg Z.rn) (.reg .r12), false) (by simp))
     simp only [Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not] at h1 h2
     exact .done _ ⟨H1 rfl (by simp [keepRs]), .inr (.inr ⟨W.stop, (W.regs (.rdx, .reg .r12) (by simp)).trans e12, by omega, fin hl h1⟩)⟩
 
 /-- **All the eights.** -/
-theorem PdS.eights (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (r12 : reg s0 .r12 = BitVec.ofNat 64 (8 * (n / 8))) (r13 : reg s0 .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
-    ∀ (N j : Nat) (st : MachineState), n / 8 - j = N → j < n / 8 → PdS c lines bl sp pf pv σ K b o n f s0 st.data → reg st.data .rcx = BitVec.ofNat 64 (8 * j) → AccV f st.data j → st.pc = Host.addrOf (k + 7457) →
-      Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ (st'.pc = Host.addrOf (k + 7524) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k) ∨
-        st'.pc = Host.addrOf (k + 7514) ∧ reg st'.data .rdx = BitVec.ofNat 64 (8 * (n / 8)) ∧ 8 * (n / 8) < n ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range (8 * (n / 8)), f k))) st := by
+theorem PdS.eights (hZ : Z.Ok) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (r12 : reg s0 .r12 = BitVec.ofNat 64 (8 * (n / 8))) (rn : reg s0 Z.rn = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
+    ∀ (N j : Nat) (st : MachineState), n / 8 - j = N → j < n / 8 → PdS c lines bl sp pf pv σ K b o n f s0 st.data → reg st.data .rcx = BitVec.ofNat 64 (8 * j) → AccV f st.data j → st.pc = Host.addrOf (k + Z.eights) →
+      Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ (st'.pc = Host.addrOf (k + Z.sum) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k) ∨
+        st'.pc = Host.addrOf (k + Z.rest) ∧ reg st'.data .rdx = BitVec.ofNat 64 (8 * (n / 8)) ∧ 8 * (n / 8) < n ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range (8 * (n / 8)), f k))) st := by
   intro N
   induction N with
   | zero => intro j st hN hj; omega
   | succ N ih =>
     intro j st hN hj H rcx A hpc
-    refine (H.eight hp he hK hb hle r12 r13 hn hj rcx A hpc).bind fun s1 ⟨H1, h1⟩ ↦ ?_
+    refine (H.eight hZ hp he hK hb hle r12 rn hn hj rcx A hpc).bind fun s1 ⟨H1, h1⟩ ↦ ?_
     rcases h1 with ⟨h1, h2, h3, h4⟩ | h1
     · exact ih (j + 1) s1 (by omega) h1 H1 h3 h4 h2
     · exact .done _ ⟨H1, h1⟩
 
-/-- **One element more** (`7517`). -/
-theorem PdS.ones (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (hn : n < 2 ^ 60) :
+/-- **One element more**. -/
+theorem PdS.ones (hZ : Z.Ok) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (hn : n < 2 ^ 60) :
     ∀ (N j : Nat) (st : MachineState), n - j = N → j < n → PdS c lines bl sp pf pv σ K b o n f s0 st.data → reg st.data .rdx = BitVec.ofNat 64 j → reg st.data .rsi = BitVec.ofNat 64 (n - j) →
-      InXmm st.data .mm0 (reg st.data .rcx) (∑ k ∈ Finset.range j, f k) → st.pc = Host.addrOf (k + 7517) →
-      Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + 7524) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) st := by
+      InXmm st.data .mm0 (reg st.data .rcx) (∑ k ∈ Finset.range j, f k) → st.pc = Host.addrOf (k + Z.one) →
+      Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + Z.sum) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) st := by
   intro N
   induction N with
   | zero => intro j st hN hj; omega
   | succ N ih =>
     intro j st hN hj H rdx rsi A hpc
     have hreg := (hK b hb).sub he H.pt.run H.pt.rsp H.pt.df (o := o + 24 * j) (n := 24) (by decide) (by omega)
-    refine H.pt.walkS hp he hpc 0 (w := []) (r := [(b.1 + BitVec.ofNat 64 (o + 24 * j), 24)]) gfRun rfl ⟨rfl, rfl⟩ ⟨rfl, trivial⟩ (fun _ h ↦ absurd h List.not_mem_nil) (fun b h ↦ List.mem_singleton.mp h ▸ hreg) .nil
+    refine H.pt.walkS hp he hpc 0 (w := []) (r := [(b.1 + BitVec.ofNat 64 (o + 24 * j), 24)]) hZ.one rfl ⟨rfl, rfl⟩ ⟨rfl, trivial⟩ (fun _ h ↦ absurd h List.not_mem_nil) (fun b h ↦ List.mem_singleton.mp h ▸ hreg) .nil
       (fun _ h ↦ absurd h List.not_mem_nil) trivial ⟨?_, trivial⟩ trivial trivial trivial fun T hT s1 W p1 L1 ↦ ?_
     · show reg st.data .rax + (reg st.data .rdx + reg st.data .rdx * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 = Env.base _ 1 + BitVec.ofInt 64 0
       rw [H.rax, rdx, Env.base_eq (b := b.1 + BitVec.ofNat 64 (o + 24 * j)) (n := 24) rfl, show (BitVec.ofNat 64 2 : BitVec 64) = 2#64 from rfl, show (BitVec.ofNat 64 8 : BitVec 64) = 8#64 from rfl, Round.tri_toNat, Prove.add_add_ofNat]
@@ -222,7 +224,7 @@ theorem PdS.ones (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEnt
     have hel : ElemAt st.data.dmem (b.1 + BitVec.ofNat 64 (o + 24 * j) + BitVec.ofNat 64 (24 * 0)) (f j) := by
       rw [Prove.add_add_ofNat]; exact H.els _ hj
     have ld : ∀ {t : Nat}, t < 3 → (Sym.load 1 (24 * 0 + 8 * t) 8).eval (sE st.data c [] [] [(b.1 + BitVec.ofNat 64 (o + 24 * j), 24)] (Host.addrOf (k + 0)).toBitVec) = limb (toF (f j)) t := fun ht ↦ elem_load (ro := roL 0 0 1) hel ht
-    have main : ∀ g, T = toGF g → Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + 7524) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) s1 := by
+    have main : ∀ g, T = toGF Z g → Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + Z.sum) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) s1 := by
       rintro g rfl
       have H1 : PdS c lines bl sp pf pv σ K b o n f s0 s1.data := H.to hb hle p1 (walk_eff he H.pt.run L1 hK fun _ h ↦ absurd h List.not_mem_nil) fun r hr ↦ W.keptS (List.mem_append_right _ (List.mem_map.mpr ⟨r, hr, rfl⟩))
       have cC : (!decide (n - j = 1)) = g := by
@@ -263,21 +265,37 @@ theorem PdS.ones (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEnt
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
     exact hT.elim (main true) (main false)
 
-/-- **The ones that are left** (`7514`). -/
-theorem PdS.rest (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (hn : n < 2 ^ 60) (r13 : reg s0 .r13 = BitVec.ofNat 64 n) {j : Nat} (hj : j < n)
-    (H : PdS c lines bl sp pf pv σ K b o n f s0 st.data) (rdx : reg st.data .rdx = BitVec.ofNat 64 j) (A : InXmm st.data .mm0 (reg st.data .rcx) (∑ k ∈ Finset.range j, f k)) (hpc : st.pc = Host.addrOf (k + 7514)) :
-    Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + 7524) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) st := by
-  refine H.pt.walkS hp he hpc 0 (w := []) (r := []) geRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
+/-- **The ones that are left**. -/
+theorem PdS.rest (hZ : Z.Ok) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (hn : n < 2 ^ 60) (rn : reg s0 Z.rn = BitVec.ofNat 64 n) {j : Nat} (hj : j < n)
+    (H : PdS c lines bl sp pf pv σ K b o n f s0 st.data) (rdx : reg st.data .rdx = BitVec.ofNat 64 j) (A : InXmm st.data .mm0 (reg st.data .rcx) (∑ k ∈ Finset.range j, f k)) (hpc : st.pc = Host.addrOf (k + Z.rest)) :
+    Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + Z.sum) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) st := by
+  refine H.pt.walkS hp he hpc 0 (w := []) (r := []) hZ.ones rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
     (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT s1 W p1 L1 ↦ ?_
   obtain rfl := List.mem_singleton.mp hT
   have H1 : PdS c lines bl sp pf pv σ K b o n f s0 s1.data := H.to hb hle p1 (walk_eff he H.pt.run L1 hK fun _ h ↦ absurd h List.not_mem_nil) fun r hr ↦ W.keptS (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> simp [toGE, keepRs])
   obtain ⟨S1, hm, hl⟩ := W.raw
   simp only [toGE, Bool.and_eq_true] at hl
   obtain ⟨a0, a1, a2⟩ := A
-  refine H1.ones hp he hK hb hle hn (n - j) j s1 rfl hj ((W.keptS (by simp [toGE, keepRs])).trans rdx) ?_ ⟨lane_eq hm (by decide) hl.1 a0, lane_eq hm (by decide) hl.2 a1, (W.keptS (by simp [toGE, keepRs])).trans a2⟩ W.stop
-  refine (W.regs (.rsi, .bin .sub .W64 (.reg .r13) (.reg .rdx)) (by simp [toGE])).trans ?_
-  show reg st.data .r13 - reg st.data .rdx = _
-  rw [(H.kr .r13 (by simp)).trans r13, rdx, sub64 (by omega) (by omega)]
+  refine H1.ones hZ hp he hK hb hle hn (n - j) j s1 rfl hj ((W.keptS (by simp [toGE, keepRs])).trans rdx) ?_ ⟨lane_eq hm (by decide) hl.1 a0, lane_eq hm (by decide) hl.2 a1, (W.keptS (by simp [toGE, keepRs])).trans a2⟩ W.stop
+  refine (W.regs (.rsi, .bin .sub .W64 (.reg Z.rn) (.reg .rdx)) (by simp [toGE])).trans ?_
+  show reg st.data Z.rn - reg st.data .rdx = _
+  rw [(H.kr Z.rn hZ.rn).trans rn, rdx, sub64 (by omega) (by omega)]
+
+/-- **All the elements**, from registers that are zero: by eights first (`g`), or one by one. -/
+theorem PdS.all (hZ : Z.Ok) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) (hK : ∀ b ∈ K, KeptB c bl b) (hb : b ∈ K) (hle : o + 24 * n ≤ b.2) (r12 : reg s0 .r12 = BitVec.ofNat 64 (8 * (n / 8))) (rn : reg s0 Z.rn = BitVec.ofNat 64 n)
+    (hn : n < 2 ^ 60) (h0 : 0 < n) {g : Bool} (hg : g = true → 8 ≤ n) (H : PdS c lines bl sp pf pv σ K b o n f s0 st.data) (rcx : reg st.data .rcx = 0#64) (rdx : g = false → reg st.data .rdx = 0#64)
+    (zl : ∀ r ∈ (if g then [RegMm.mm0, .mm1, .mm2, .mm3, .mm4, .mm5] else [.mm0]), ∀ q < (if g then 4 else 2), lane64 (st.data.zmms.get512 r) q = 0#64) (hpc : st.pc = Host.addrOf (k + if g then Z.eights else Z.rest)) :
+    Eventually (step1 Host.exe) (fun st' ↦ PdS c lines bl sp pf pv σ K b o n f s0 st'.data ∧ st'.pc = Host.addrOf (k + Z.sum) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ k ∈ Finset.range n, f k)) st := by
+  cases g with
+  | true =>
+    have hg := hg rfl
+    refine (H.eights hZ hp he hK hb hle r12 rn hn _ 0 st rfl (by omega) rcx (fun h hh q hq t ht ↦ ?_) hpc).bind fun s2 ⟨H2, h2⟩ ↦ ?_
+    · rw [Finset.sum_range_zero, zl _ (by interval_cases h <;> interval_cases t <;> simp [vcR]) q hq]
+      interval_cases t <;> rfl
+    · rcases h2 with ⟨h2, h3⟩ | ⟨h2, h3, h4, h5⟩
+      · exact .done _ ⟨H2, h2, h3⟩
+      · exact H2.rest hZ hp he hK hb hle hn rn h4 h3 h5 h2
+  | false => exact H.rest hZ hp he hK hb hle hn rn h0 (rdx rfl) ⟨zl _ (by simp) 0 (by simp), zl _ (by simp) 1 (by simp), rcx⟩ hpc
 
 end
 
@@ -285,5 +303,6 @@ end
 
 #guard_axioms PdS.eights
 #guard_axioms PdS.rest
+#guard_axioms PdS.all
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Round

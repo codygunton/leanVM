@@ -34,7 +34,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **What the rounds need**: the callees' contracts, the jobs and `Round::add` in the file, the library at the dispatch, and the entry's bounds. Conditions not shown together. -/
+/-- **What the rounds need**: the callees' contracts, the jobs and `Round::add` in the file, the library at the dispatch, and the entry's bounds. The conditions hold together: `layer_round_two` in `LayerRoundTwo.lean`. -/
 structure RoundCtx [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (k Sl Si Sc Sb S' Sj : Nat) : Prop where
   coef : CoefCtx rt S a m0 Sl Si Sc Sb
   placed : NativeRustcX64.Placed ProverProveLayer.code k

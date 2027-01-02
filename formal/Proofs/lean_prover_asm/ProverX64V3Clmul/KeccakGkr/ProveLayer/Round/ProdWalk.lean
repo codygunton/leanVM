@@ -25,8 +25,9 @@ set_option Elab.async false
 
 /-- There are no weights to free. -/
 abbrev noE (o : Nat) : SBool := .cmp .eq .W64 (fL o) (.lit 0)
-/-- The flag of a quad. -/
-abbrev fgS (v : Nat) : Sym := .un .trunc .W32 (.bin .merge .W8 (.reg .rdx) (.lit v))
+/-- The flag of a quad, in the low byte of a register that had `s`. -/
+abbrev flS (s : Sym) (v : Nat) : Sym := .un .trunc .W32 (.bin .merge .W8 s (.lit v))
+abbrev fgS (v : Nat) : Sym := flS (.reg .rdx) v
 /-- The ranges that the walk to the free writes. -/
 abbrev paF : List (Nat × Nat) := [(112, 128), (208, 224), (272, 288), (368, 384), (720, 724)]
 
