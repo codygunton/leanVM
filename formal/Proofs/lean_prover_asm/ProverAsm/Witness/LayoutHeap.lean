@@ -591,7 +591,7 @@ theorem layout_perm {L : LayoutRs} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 
 /-- `layout_perm` with the blocks' membership alone. -/
 theorem layout_ok {L : LayoutRs} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a) ((layoutW h L).flatMap w)) (hb : Holds d (layoutH h L)) (ho : LayoutSmall L = true) (h16 : h % 16 = 0)
     (hN : layoutN h L < 2 ^ 63) : LayoutAt d (BitVec.ofNat 64 a) L ∧ ∀ b ∈ layoutBlocks L d (BitVec.ofNat 64 a), b ∈ (layoutH h L).map toB :=
-  (layout_perm hw hb ho h16 hN).imp_right fun h _ ↦ h.subset
+  (layout_perm hw hb ho h16 hN).imp_right fun h _ hb ↦ h.subset hb
 
 end
 
