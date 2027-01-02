@@ -81,16 +81,14 @@ theorem Inp.low_stack {a : BitVec 64} (h : InRange (rspOf m0 - BitVec.ofNat 64 S
 theorem Inp.not_out {a : BitVec 64} (h1 : ¬σ0.own a) (h2 : ¬scratchRet m0 S a) : ¬Out σ0 S m0 a :=
   fun ho ↦ ho.elim h1 fun ho ↦ h2 (I.low_stack ho)
 
-/-- A block of the state's is apart from the constant, the state and, when there is one, the `ones`. -/
+/-- A block of the state's is apart from the state, the `ones` and the constant. -/
 theorem Inp.apart_blocks {y : BitVec 64 × Nat} (hy : y ∈ b.blocks) :
-    Apart oneAddr 24 y.1 y.2 ∧ Apart (reg m0 .rdi) 104 y.1 y.2 ∧
-      (0 < ly.ones.length → Apart b.op (16 * ly.ones.length) y.1 y.2) := by
+    Apart oneAddr 24 y.1 y.2 ∧ Apart (reg m0 .rdi) 104 y.1 y.2 ∧ (0 < ly.ones.length → Apart b.op (16 * ly.ones.length) y.1 y.2) := by
   have h := I.pairwise
   simp only [preRegs, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil,
     List.cons_append, List.nil_append, List.pairwise_cons] at h
-  exact ⟨h.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ hy)), h.2.1 _ (List.mem_append_right _ hy), fun h0 ↦
-    (List.pairwise_append.mp h.2.2).2.2 _ (List.mem_filter.mpr ⟨List.mem_singleton_self _,
-      decide_eq_true (Nat.mul_pos (by decide) h0)⟩) _ hy⟩
+  exact ⟨h.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ hy)), h.2.1 _ (List.mem_append_right _ hy),
+    fun h0 ↦ (List.pairwise_append.mp h.2.2).2.2 _ (ones_region h0) _ hy⟩
 
 /-- A byte of a range apart from every block, none wrapping, is in no block. -/
 theorem Inp.not_in_blocks {x : BitVec 64 × Nat} (hnw : NoWrap x.1 x.2)

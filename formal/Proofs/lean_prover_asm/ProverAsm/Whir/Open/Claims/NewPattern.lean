@@ -129,7 +129,7 @@ theorem factors_made (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : M
   have hnb : ∀ c ∈ own, c ≠ (fb, 320) := fun c hc e ↦ hnm (e ▸ hc)
   refine go_copy (b := (fb, 320)) (b' := (b, 32 * a.μ)) (n := 320) (more' := formWords a pw i p1 p2) E hcpy hSr B2 hc2 (by decide +kernel) rfl (fun _ h ↦ h) List.mem_cons_self (List.mem_cons_of_mem _ hbo) (Ne.symm (hnb _ hbo)) (by decide) (Nat.le_refl _)
     (by simp only; omega) hl2.2.2.1 (go_reg hl2 .rdi (.var 19) (by decide +kernel) rfl) (go_reg hl2 .rsi (.var 20) (by decide +kernel) rfl) (by rw [go_reg hl2 .rdx (.var 21) (by decide +kernel) rfl]; rfl) hz2
-    fun y hpc3 hsv3 hcp hsm3 hr3 B3 ↦ .done _ (.inr ⟨hr3, hpc3.trans hl2.2.2.2, σ2, _, fb, ⟨B3, by simp, ?_, ?_⟩, ⟨fun j hj ↦ ?_, ?_, ?_, ?_, al⟩, ?_, ?_, ?_⟩)
+    fun y hpc3 hsv3 hcp hsm3 _ hr3 B3 ↦ .done _ (.inr ⟨hr3, hpc3.trans hl2.2.2.2, σ2, _, fb, ⟨B3, by simp, ?_, ?_⟩, ⟨fun j hj ↦ ?_, ?_, ?_, ?_, al⟩, ?_, ?_, ?_⟩)
   · exact low_keep b1 hsm3.held (List.mem_filter.mpr ⟨List.mem_cons_of_mem _ hbo, decide_eq_true (hnb _ hbo)⟩) (low_keep b1 hsm.held hbo h.low)
   · exact (hsv3 .rbx rfl).trans (go_reg hl2 .rbx (.var 20) (by decide +kernel) rfl)
   · have h1 := low_keep b1 hsm.held hbo h.low j hj

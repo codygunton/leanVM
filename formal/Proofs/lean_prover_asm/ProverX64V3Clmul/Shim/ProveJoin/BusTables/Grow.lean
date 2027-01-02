@@ -81,15 +81,16 @@ theorem copy_step (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (h : K
     have hi' : i < n := by simpa [NativeRustcX64.bytesOf] using hi
     exact (hs _ fun hx ↦ offs _ (inRange_lt' hi') hx).trans (h3 i hi)
 
-/-- **`do_reserve_and_handle`** of the `RawVec` at offset `o` of the frame, with `len` of its `cap` elements of `size` bytes in use, for `add` more. -/
-theorem grow_step {size : Nat} (hgrow : Runtime.ReserveStopFor Runtime.AllocAbort coreReserveSym size 8 rt Sr) (hSr : Sr + 2888 + 112 ≤ S)
-    (h : KeptAt rt S σ T pool wp tb cell sc (2936 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! coreReserveSym) (hr : Reaches s0 st)
+/-- **`do_reserve_and_handle`**, a copy `sym` of it (with the alignment in RCX and the size in R8 where `la`, else the size in RCX), of the `RawVec` at offset `o` of the frame, with `len` of its `cap` elements of `size` bytes in use, for `add` more. -/
+theorem grow_any {size : Nat} {sym : Label} {la : Bool} (hgrow : ∀ h m, ReservePreFor size 8 la rt Sr σ' h m → h.cap.toNat ≤ (reg m .rsi).toNat + (reg m .rdx).toNat → (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 52 → (reg m .rcx).toNat = (if la then 8 else size) →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ReservePostFor size 8 rt Sr σ' h m st.data) ∨ Runtime.AllocAbort st) ⟨m, Kraken.label! sym⟩) (hSr : Sr + 2888 + 112 ≤ S)
+    (h : KeptAt rt S σ T pool wp tb cell sc (2936 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! sym) (hr : Reaches s0 st)
     (stop : ∀ st', Reaches st st' → Runtime.AllocAbort st' → R st')
     {o : Nat} {v : VecHdr} {len add : Nat} (ho : o + 16 ≤ 2888) (w1 : WordAt st.data.dmem (fr m0 o) 8 v.cap.toNat) (w2 : WordAt st.data.dmem (fr m0 (o + 8)) 8 v.ptr.toNat)
     (hv : ∀ b ∈ v.block size, b ∈ own) (hl : len ≤ v.cap.toNat) (hadd : v.cap.toNat ≤ len + add) (hfew : len + add < 2 ^ 52)
-    (hdi : reg st.data .rdi = fr m0 o) (hsi : (reg st.data .rsi).toNat = len) (hdx : (reg st.data .rdx).toNat = add) (hcx : (reg st.data .rcx).toNat = 8) (h8 : (reg st.data .r8).toNat = size)
+    (hdi : reg st.data .rdi = fr m0 o) (hsi : (reg st.data .rsi).toNat = len) (hdx : (reg st.data .rdx).toNat = add) (hcx : (reg st.data .rcx).toNat = if la then 8 else size) (h8 : la = true → (reg st.data .r8).toNat = size)
     (cont : ∀ (st' : MachineState) (σ'' : RtState) (v' : VecHdr), KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' (v'.block size ++ own.filter (· ∉ v.block size)) st'.data →
-      After m0 rw s0 st coreReserveSym [(o, o + 16)] (own.filter (· ∉ v.block size)) st' → WordAt st'.data.dmem (fr m0 o) 8 v'.cap.toNat → WordAt st'.data.dmem (fr m0 (o + 8)) 8 v'.ptr.toNat →
+      After m0 rw s0 st sym [(o, o + 16)] (own.filter (· ∉ v.block size)) st' → WordAt st'.data.dmem (fr m0 o) 8 v'.cap.toNat → WordAt st'.data.dmem (fr m0 (o + 8)) 8 v'.ptr.toNat →
       len + add ≤ v'.cap.toNat → size * v'.cap.toNat < 2 ^ 63 → v'.ptr.toNat % 8 = 0 → BytesAt st'.data.dmem v'.ptr (bytesOf st.data.dmem v.ptr (size * len)) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
@@ -113,7 +114,7 @@ theorem grow_step {size : Nat} (hgrow : Runtime.ReserveStopFor Runtime.AllocAbor
     · exact ⟨‹_›, List.mem_singleton.mp hb⟩
   have hstkb : ∀ b ∈ v.block size, ∀ q, InRange b.1 b.2 q → ¬ scratchRet m0 S q := fun b hb q hq ↦ h.own_stk H (hv b hb) hq
   refine callee_step H (Q := ReservePostFor size 8 rt Sr σ' v st.data) (E := Runtime.AllocAbort) hSr h hpc (fun hp hc ↦ ?_) hr (fun st' hr' he ↦ .done _ (stop st' hr' he)) fun m' hq ↦ ?_
-  · have := hgrow σ' v st.data ⟨hc, hp, ?_, by omega, fun b hb ↦ ⟨h.own.live b (hv b hb), (own_live h (hv b hb)).1, (own_live h (hv b hb)).2.1⟩, fun _ ↦ ⟨hcx, h8⟩, ?_, ?_, ?_⟩ (by omega) (by rw [hsi, hdx]; exact hfew)
+  · have := hgrow v st.data ⟨hc, hp, ?_, by omega, fun b hb ↦ ⟨h.own.live b (hv b hb), (own_live h (hv b hb)).1, (own_live h (hv b hb)).2.1⟩, fun e ↦ ⟨by rw [hcx, e]; rfl, h8 e⟩, ?_, ?_, ?_⟩ (by omega) (by rw [hsi, hdx]; exact hfew) hcx
     · rw [← hpc] at this
       exact this
     · rw [hdi]
@@ -193,6 +194,20 @@ theorem grow_step {size : Nat} (hgrow : Runtime.ReserveStopFor Runtime.AllocAbor
         · exact h4 (own_eq h h3 (hv c hc) (ProverAsm.Runtime.inRange_self hpos) hx ▸ hc)
     · subst e
       exact cont st' σ'' v' hk ha hraw.1 (by have := hraw.2; rw [fr_add]; exact this) hcap hsz hal hby
+
+
+/-- **The prover's own `do_reserve_and_handle`** of the `RawVec` at offset `o` of the frame, with `len` of its `cap` elements of `size` bytes in use, for `add` more. -/
+theorem grow_step {size : Nat} (hgrow : Runtime.ReserveStopFor Runtime.AllocAbort coreReserveSym size 8 rt Sr) (hSr : Sr + 2888 + 112 ≤ S)
+    (h : KeptAt rt S σ T pool wp tb cell sc (2936 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! coreReserveSym) (hr : Reaches s0 st)
+    (stop : ∀ st', Reaches st st' → Runtime.AllocAbort st' → R st')
+    {o : Nat} {v : VecHdr} {len add : Nat} (ho : o + 16 ≤ 2888) (w1 : WordAt st.data.dmem (fr m0 o) 8 v.cap.toNat) (w2 : WordAt st.data.dmem (fr m0 (o + 8)) 8 v.ptr.toNat)
+    (hv : ∀ b ∈ v.block size, b ∈ own) (hl : len ≤ v.cap.toNat) (hadd : v.cap.toNat ≤ len + add) (hfew : len + add < 2 ^ 52)
+    (hdi : reg st.data .rdi = fr m0 o) (hsi : (reg st.data .rsi).toNat = len) (hdx : (reg st.data .rdx).toNat = add) (hcx : (reg st.data .rcx).toNat = 8) (h8 : (reg st.data .r8).toNat = size)
+    (cont : ∀ (st' : MachineState) (σ'' : RtState) (v' : VecHdr), KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' (v'.block size ++ own.filter (· ∉ v.block size)) st'.data →
+      After m0 rw s0 st coreReserveSym [(o, o + 16)] (own.filter (· ∉ v.block size)) st' → WordAt st'.data.dmem (fr m0 o) 8 v'.cap.toNat → WordAt st'.data.dmem (fr m0 (o + 8)) 8 v'.ptr.toNat →
+      len + add ≤ v'.cap.toNat → size * v'.cap.toNat < 2 ^ 63 → v'.ptr.toNat % 8 = 0 → BytesAt st'.data.dmem v'.ptr (bytesOf st.data.dmem v.ptr (size * len)) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  grow_any H (la := true) (fun v m h1 h2 h3 _ ↦ hgrow σ' v m h1 h2 h3) hSr h hpc hr stop ho w1 w2 hv hl hadd hfew hdi hsi hdx hcx (fun _ ↦ h8) cont
 
 end
 

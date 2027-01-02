@@ -451,4 +451,6 @@ end
 
 end
 
+#guard_axioms go
+
 end ProverAsm.Bus.X64.Sort.Cells

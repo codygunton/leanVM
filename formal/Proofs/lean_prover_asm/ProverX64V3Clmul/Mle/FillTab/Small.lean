@@ -23,7 +23,7 @@ public section
 theorem fill_small [Host] {k kf : Nat} (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     {Stp : MachineState → Prop} {rt : Runtime} {Sc : Nat} {X : Disp} {r : List E} (hr : r.length < 16) :
     FillTabIn Stp rt Sc X r := fun _ _ _ _ hpre ↦
-  headR hp hpF hpre (fun _ ↦ .inl) fun h ↦ absurd h (by omega)
+  headR hp hpF hpre (fun _ _ ↦ .inl) fun h ↦ absurd h (by omega)
 
 end
 

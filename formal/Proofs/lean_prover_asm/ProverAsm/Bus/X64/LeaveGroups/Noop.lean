@@ -89,7 +89,7 @@ theorem Inp.noop_post (hS : 256 ≤ S) {m' : MachineData} (hsv : SavedRel (rtRel
       hs.mono fun a h ↦ .inr (.inl (I.frame_scratch hS h).1), fun p h ↦ .inl h,
       ProverAsm.Runtime.LibcWitness.GotSlots.frame I.rt.2.2.2.2.1 fun l hl i hi ↦
         hs _ fun h ↦ I.rt.2.2.2.2.2 l hl i hi (I.frame_scratch hS h).2, rfl, rfl⟩,
-    hdf, hh, fun x hx _ ↦ hx, I.live, fun p ⟨r, hr, hp⟩ ↦ ?_, ?_, ?_, rfl, .inl rfl⟩
+    hdf, hh, fun x hx _ ↦ hx, fun x hx ↦ .inl hx, I.live, fun p ⟨r, hr, hp⟩ ↦ ?_, ?_, ?_, rfl, .inl ⟨rfl, hst⟩⟩
   · exact rt.inv_frame σ0 _ _ I.rt.2.1 fun p hp ↦ hs p fun h ↦ I.rt.2.2.2.1 p (I.frame_scratch hS h).2 hp
   · simp only [List.mem_singleton] at hr
     subst hr

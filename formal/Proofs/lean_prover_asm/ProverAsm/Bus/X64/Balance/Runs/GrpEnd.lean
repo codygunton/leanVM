@@ -9,6 +9,7 @@ import ProverAsm.Bus.X64.LayoutOf.DyingNext.Kit
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Contract.Prove.ProgressUp
 import ProverAsm.Bus.X64.Sort.InsBlocks.Spec
+import ProverAsm.Bus.X64.Sort.MainB.Closed
 import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
 
@@ -347,16 +348,21 @@ theorem filLib_of {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS)
   have hp := placed_at hB (d := 10) (i := 13) rfl rfl
   exact ⟨ProverAsm.Contract.Prove.Progress.rustAllocSpec_up (rustAlloc_of hB) (by omega), hcp.up (by omega), hfr.up (by omega), term_grow (placed_at hB (d := 0) (i := 75) rfl rfl) hp (hmal.up (by omega)) (hre.up (by omega)), block_grow (placed_at hB (d := 0) (i := 68) rfl rfl) hp (hmal.up (by omega)) (hre.up (by omega))⟩
 
-/-- **The two sorts of the blocks' pointers**, from `driftsort_main<&LeafBlock>`'s contract: the insertion sort is proved. -/
-theorem blockSorts_of {S0 Sw offS S : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hdrift : BlocksHoleSpec driftsortBlocksLabel c.rt S 21 201) : BlockSorts c.rt S where
+/-- **The two sorts of the blocks' pointers**, with the stack that the larger one needs. -/
+theorem blockSorts_of {S0 Sw offS S : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : S0 + 7512 ≤ S) : BlockSorts c.rt S where
   few ps key hn σ := by
     obtain ⟨_, hp⟩ := placed_at hB (d := 0) (i := 65) rfl rfl
     have h := blocks_hole (l := insertionBlocksLabel) (S := S) (n0 := 2) (n1 := 201) (fun rt σ ps key _ ↦ ProverAsm.Bus.X64.Sort.InsBlocks.insertion_blocks_nostop (rt := rt) hp σ ps key) c.rt
     exact fun m hm ↦ h σ ps key m ⟨hm.1, hn, hm.2⟩
-  many ps key hn σ := fun m hm ↦ hdrift σ ps key m ⟨hm.1, hn, hm.2⟩
+  many ps key hn σ := by
+    obtain ⟨-, -, hcp, -⟩ := hB.contracts.1
+    have h := ProverAsm.Bus.X64.Sort.MainB.driftsort_closed (rt := c.rt) (S := S) (n1 := 201)
+      ⟨placed_at hB (d := 0) (i := 66) rfl rfl, placed_at hB (d := 0) (i := 67) rfl rfl, placed_at hB (d := 0) (i := 64) rfl rfl, placed_at hB (d := 0) (i := 63) rfl rfl⟩
+      (placed_at hB (d := 0) (i := 72) rfl rfl) hcp hS (by decide)
+    exact fun m hm ↦ h σ ps key m ⟨hm.1, hn, hm.2⟩
 
-/-- **From the levels' buffers to the groups** (1584 to 2280), or a refused allocation. `hdrift`: `driftsort_main<&LeafBlock>`'s contract, for at most `201` pointers. -/
-theorem groups_step {S0 Sw offS : Nat} {F : Fix} {B : Blk} {V : Lev} {s : BusState} {sp : Sponge} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hdrift : BlocksHoleSpec driftsortBlocksLabel c.rt (S0 + 15072) 21 201) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (h : AtLevels c F B V s sp σ' lines st.data)
+/-- **From the levels' buffers to the groups** (1584 to 2280), or a refused allocation. -/
+theorem groups_step {S0 Sw offS : Nat} {F : Fix} {B : Blk} {V : Lev} {s : BusState} {sp : Sponge} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (h : AtLevels c F B V s sp σ' lines st.data)
     (hpc : st.pc = Host.addrOf (k + 1584)) (hs : Reaches s0 st) (hR : ∀ st', BalanceRefused k s0 st' → R st') (cont : ∀ G σ' st', AtGroups c F B V G s sp σ' lines st'.data → st'.pc = Host.addrOf (k + 2280) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have C := grpCtx_of (s0 := s0) hB hp hS hE h
   have hL := filLib_of hB
@@ -366,7 +372,7 @@ theorem groups_step {S0 Sw offS : Nat} {F : Fix} {B : Blk} {V : Lev} {s : BusSta
     fun j hj ↦ ProverAsm.Model.Bus.Leaves.onto_leafBlocks (by rw [List.getD_eq_getElem _ _ hj]; exact List.getElem_mem hj)⟩
   refine shapes_step hB hp hS hE h hpc hs hR fun ts st1 K1 p1 s1 ↦ ?_
   refine grps_start (gs := groupsM c.a s) C hL.alloc K1 few p1 s1 hR fun G eG st2 K2 p2 s2 ↦ ?_
-  refine groups_all C S hL (blockSorts_of hB hdrift) hat.1 (by omega) (fun sh hsh ↦ ?_) rfl hR (fun G' st3 e3 K3 p3 s3 ↦ groups_done C h (by omega) K3 (by rw [e3]; exact K1.buf.at_.buf.1) p3 s3 (cont G')) _ 0 G st2 (Nat.add_zero _) K2.len.1 eG K2 p2 s2
+  refine groups_all C S hL (blockSorts_of hB (by omega)) hat.1 (by omega) (fun sh hsh ↦ ?_) rfl hR (fun G' st3 e3 K3 p3 s3 ↦ groups_done C h (by omega) K3 (by rw [e3]; exact K1.buf.at_.buf.1) p3 s3 (cont G')) _ 0 G st2 (Nat.add_zero _) K2.len.1 eG K2 p2 s2
   obtain ⟨b, hb, -, e⟩ := mem_shapes.mp hsh
   exact ⟨b, hb, e⟩
 

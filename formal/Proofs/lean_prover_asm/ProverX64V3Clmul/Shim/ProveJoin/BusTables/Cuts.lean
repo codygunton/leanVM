@@ -190,8 +190,8 @@ def walkOkJ (js : List (Nat × Nat)) (cs : List Nat) (A : Cut2) (es : List Exp) 
   | some lv => allOk A lv es
   | none => false
 
-/-- The same, with the jumps of this stretch. -/
-abbrev walkOk (cs : List Nat) (A : Cut2) (es : List Exp) : Bool := walkOkJ jt cs A es
+/-- The same, by default with the jumps of this stretch. -/
+abbrev walkOk (cs : List Nat) (A : Cut2) (es : List Exp) (j : List (Nat × Nat) := jt) : Bool := walkOkJ j cs A es
 
 /-- `v = 0`, as `test` has it. -/
 abbrev isZ (v : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 v v) (.lit 0)

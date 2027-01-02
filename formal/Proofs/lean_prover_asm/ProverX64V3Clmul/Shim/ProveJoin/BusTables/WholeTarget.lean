@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 /-!
 # C8.08: from the bus's return to the call of the table sumcheck
 
-`busToTables`: `prove_execution` draws `ξ`, makes the six inputs and calls `table_sumcheck::prove`, or an allocation that it names was refused.
+**`BusToTables`**, proved by `busToTables`: `prove_execution` draws `ξ`, makes the six inputs and calls `table_sumcheck::prove`, or an allocation that it names was refused.
 
 `run` is the code, `entry` the start, `table_call` the callee's precondition. Here the library's contracts come from the execution (`ProveLibraryDf`), and the callees' from their placed code.
 -/
@@ -135,7 +135,26 @@ theorem inputs_own {L : LoopIn} {arr : BitVec 64} {g : Nat → Bufs3} (D : Done 
 
 end
 
-/-- **C8.08, the stretch**: from the bus's return to the call of the table sumcheck. -/
+end ProverX64V3Clmul.Shim.ProveJoin.BusTables
+
+namespace Deployment.C8.Target
+
+open ProverX64V3Clmul.Shim.ProveJoin.BusTables
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverX64V3Clmul.Shim.ProveJoin.Rows
+open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Bus.Rows ProverAsm.Contract.Bus.TableInputs ProverAsm.Bus.X64.BodyKit ProverAsm.Bus.X64.Stages ProverAsm.Model.Bus.Stages
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
+open ProverAsm.Statement.Whir (DataBufs)
+open ProverAsm.Statement.RawVec (coreReserveSym)
+open ProverAsm.Statement.TranscriptTier (duplexed FsAt)
+open ProverAsm.Model.End (HeapBlock)
+open ProverAsm.Model.OrchA.BusFollows (widthOf)
+open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
+
+/-- **C8.08, the stretch**: from the bus's return to the call of the table sumcheck. It draws `ξ` and makes the six inputs. -/
+def BusToTables [Host] : Prop := Stretch busNext tableCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ BusReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)
+  fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ TablesCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j
+
+/-- **`BusToTables` holds**, with no premise. -/
 theorem busToTables [Host] : BusToTables := by
   intro cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx r i H j hj ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, c, hic, hcj, A, B⟩
   obtain ⟨_, _, _, ctx, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, K, hl, -, -, -, Blib, -, -, -, AP, hr, -⟩ := H
@@ -235,4 +254,4 @@ theorem busToTables [Host] : BusToTables := by
 
 #guard_axioms busToTables
 
-end ProverX64V3Clmul.Shim.ProveJoin.BusTables
+end Deployment.C8.Target

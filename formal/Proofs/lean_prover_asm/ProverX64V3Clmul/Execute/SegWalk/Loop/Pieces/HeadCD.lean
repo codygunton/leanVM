@@ -116,7 +116,7 @@ theorem headMid_quiet {n : Nat} {s : LS} {st st' : MachineState} (hI : LoopInv c
 `WalkModel.streams`). -/
 theorem head_c (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} {st : MachineState}
     (h : HeadMid k c a 146 n (fun s ↦ c.stop = .first ∧ ∃ l, c.plan.lists s.r.pc = some l) st) :
-    Eventually E.tr (fun st ↦ ExitSt k c a st ∨ E.Stp st ∨
+    Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ False ∨
       HeadMid k c a 175 n (fun s ↦ reached (segInterp c.plan) c.stop (xOf a s) = false) st) st := by
   obtain ⟨hpc, s, hI, hn, hr10, hhead, hpcLt, w12, w184, hrax, hstop, l, hl⟩ := h
   have hon := hI.on
@@ -270,8 +270,8 @@ theorem head_c (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} 
       obtain ⟨hI'', hag2⟩ := hI'.quiet hwf2 hm'' hmem2 hrsp2 hr152 rfl
       have w12' : WordAt st'.data.dmem (c.slot 12) 4 pc := w12.of_agree fun _ _ ↦ hag _
       have hfpW := hon'.held.fp
-      refine .done _ (.inl (exitSt_of hI'' hpc'' (b := true)
-        (Walk.stopped (s := xOf a s) hhead (by rw [hreach]; simpa using h3')) ?_ ?_ ?_))
+      refine .done _ (.inl ⟨⟨s, hI.model.rel, hn, .inr (by rw [hreach]; simpa using h3')⟩, exitSt_of hI'' hpc'' (b := true)
+        (Walk.stopped (s := xOf a s) hhead (by rw [hreach]; simpa using h3')) ?_ ?_ ?_⟩)
       · rw [show reg st''.data .rax = _ from hm''.regs _ _ hraxS2]
         show (env2.load 0 20 4).toNat % 2 ^ 32 = pc
         rw [show env2.load 0 20 4 = _ from c.load_slot w12', toNat_ofNat64 (by omega),
@@ -293,7 +293,7 @@ theorem head_c (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} 
 theorem head_d (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} {st : MachineState}
     (h : HeadMid k c a 163 n (fun s ↦ (∃ p q r, c.stop = .at p q r) ∧
       ∃ l, c.plan.lists s.r.pc = some l) st) :
-    Eventually E.tr (fun st ↦ ExitSt k c a st ∨ E.Stp st ∨
+    Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ False ∨
       HeadMid k c a 175 n (fun s ↦ reached (segInterp c.plan) c.stop (xOf a s) = false) st) st := by
   obtain ⟨hpc, s, hI, hn, hr10, hhead, hpcLt, w12, w184, hrax, ⟨p, q, r, hstop⟩, l, hl⟩ := h
   have hon := hI.on
@@ -374,8 +374,8 @@ theorem head_d (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} 
       have h3' := of_decide_eq_true h3
       obtain ⟨hmem2, hraxS2, hrbxS2, hrcxS2, hrsp2, hr152⟩ := hwD2_S0
       obtain ⟨hI'', -⟩ := hI'.quiet hwf2 hm'' hmem2 hrsp2 hr152 rfl
-      refine .done _ (.inl (exitSt_of hI'' hpc'' (b := true)
-        (Walk.stopped (s := xOf a s) hhead (by rw [hreach]; simpa using h3')) ?_ ?_ ?_))
+      refine .done _ (.inl ⟨⟨s, hI.model.rel, hn, .inr (by rw [hreach]; simpa using h3')⟩, exitSt_of hI'' hpc'' (b := true)
+        (Walk.stopped (s := xOf a s) hhead (by rw [hreach]; simpa using h3')) ?_ ?_ ?_⟩)
       · rw [show reg st''.data .rax = _ from hm''.regs _ _ hraxS2]
         show (env2.load 0 1096 4).toNat % 2 ^ 32 = pc
         rw [show env2.load 0 1096 4 = _ from c.load_slot (hag' w1088), toNat_ofNat64 (by omega),

@@ -80,7 +80,7 @@ def RV.wsavs : RV → List Nat
 `frW` are the frame's slots (offset, size) that the publication writes; the job's environment is at `env(%rsp)`.
 `lits` are the registers that the window sets to a literal, `wrs` the frame's words that it writes, each with the register that it stores there. These words are among `frW`.
 `pO` holds the pool at the opening, where that is not yet `pR`; then `pslot` is the frame's word that the publication writes the pool to, and from which the window and the release read it.
-`tkO`: the frame's word that holds the count of the tasks, where no register `tk` does. -/
+`tkO`: the frame's word that holds the count of the tasks, where no register `tk` does. `lkW` are the registers into which the window puts the lock's address. -/
 structure SiteC where
   code : List Directive
   jt : List (Nat × Nat)
@@ -110,6 +110,7 @@ structure SiteC where
   pO : Reg64 := pR
   pslot : Option Nat := none
   tkO : Option Nat := none
+  lkW : List Reg64 := []
 
 namespace SiteC
 
@@ -209,7 +210,7 @@ def finOk : Bool :=
 /-- What the code after the wait uses, as at the call. -/
 def waitRegs : List (Reg64 × Quiet.AV) :=
   (.rsp, .ini .rsp 0) :: (C.pR, .ini C.pR 0) :: ((C.lk.toList ++ C.keptE ++ C.vias.map (·.2)).map (fun r ↦ (r, .ini r 0)) ++
-    C.regs.filterMap fun p ↦ match p.2 with | .wait j | .wsav _ j => some (p.1, .slot j) | _ => none)
+    (C.regs.filterMap (fun p ↦ match p.2 with | .wait j | .wsav _ j => some (p.1, .slot j) | _ => none) ++ C.lkW.map fun r ↦ (r, .ini C.pR 536)))
 
 def waitOk : Bool :=
   C.table.all fun x ↦ decide (x.1 ≤ C.out) && (decide (x.1 ≠ C.out) || (decide (x.2.ph = .waited) &&
@@ -218,7 +219,7 @@ def waitOk : Bool :=
 /-! ## The release -/
 
 /-- At the wait's end: region 0 the frame's `N` bytes, region 1 the `Pool`, region 2 `GLOBAL_PANIC_COUNT`. -/
-def relS : SState := initRo [2] [C.N, 640, 8] ((.rsp, .ptr 0 0) :: (C.pR, .ptr 1 0) :: C.lk.toList.map (·, .ptr 1 536))
+def relS : SState := initRo [2] [C.N, 640, 8] ((.rsp, .ptr 0 0) :: (C.pR, .ptr 1 0) :: (C.lk.toList ++ C.lkW).map (·, .ptr 1 536))
   [(globalPanicCountLabel, 2)] [] (C.lslot.toList.map (fun o ↦ (.load 0 o 8, 1, 536)) ++ C.pslot.toList.map fun o ↦ (.load 0 o 8, 1, 0))
 
 abbrev gpcU : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1)) (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0))
@@ -488,7 +489,7 @@ structure RelEnd (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : MachineData) (
 
 /-- **The release**, with the values that the wait leaves. -/
 theorem rel_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + (C.ret + C.out))) (hrsp : rspOf st.data = F)
-    (hpR : reg st.data C.pR = pool) (hlkR : ∀ r ∈ C.lk.toList, reg st.data r = pool + BitVec.ofNat 64 536) (hdf : st.data.df = false)
+    (hpR : reg st.data C.pR = pool) (hlkR : ∀ r ∈ C.lk.toList ++ C.lkW, reg st.data r = pool + BitVec.ofNat 64 536) (hdf : st.data.df = false)
     (hfm : Mapped st.data.dmem F C.N) (hfn : NoWrap F C.N) (hpm : Mapped st.data.dmem pool 640) (hpn : NoWrap pool 640)
     (hgn : NoWrap (addrOf globalPanicCountLabel) 8) (h01 : Apart F C.N pool 640) (h02 : Apart F C.N (addrOf globalPanicCountLabel) 8)
     (h12 : Apart pool 640 (addrOf globalPanicCountLabel) 8)
