@@ -250,7 +250,7 @@ theorem objs_kind {x : BitVec 64 × Nat} (hx : x ∈ (jobX c r i g q rs v s P d)
   have fr : ∀ {o n : Nat}, (o, n) ∈ expFr → (∃ o' n', ((gf c.m0 o, n) : BitVec 64 × Nat) = (gf c.m0 o', n') ∧ (o', n') ∈ expFr) := fun h ↦ ⟨_, _, rfl, h⟩
   have fo : ∀ {o j n : Nat}, (o + j, n) ∈ expFr → (∃ o' n', ((off (gf c.m0 o) j, n) : BitVec 64 × Nat) = (gf c.m0 o', n') ∧ (o', n') ∈ expFr) := fun {o j n} h ↦ ⟨_, _, by rw [gf_add], h⟩
   rcases List.mem_append.mp hy with hy | hy
-  · simp only [ExpandJob.chain, List.mem_cons, List.not_mem_nil, or_false] at hy
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hy
     rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact .inl (fr (o := 1472) (n := 16) (by decide))
     · exact .inl (fr (o := 640) (n := 24) (by decide))
@@ -357,7 +357,7 @@ theorem in_at (hem : Empties m.dmem s c.T) : (jobX c r i g q rs v s P d).In m.dm
     obtain ⟨k, hk⟩ := Nat.pow_dvd_pow 2 h3
     omega
   · rcases List.mem_append.mp hx with hx | hx
-    · simp only [ExpandJob.chain, List.mem_cons, List.not_mem_nil, or_false] at hx
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact fw ⟨env.get 6 rfl, env.get 7 rfl, trivial⟩
       · exact fw ⟨env.get 3 rfl, env.get 4 rfl, env.nat 5 rfl hT, trivial⟩
@@ -368,11 +368,12 @@ theorem in_at (hem : Empties m.dmem s c.T) : (jobX c r i g q rs v s P d).In m.dm
       · exact fw ⟨run.get 3 rfl, run.get 4 rfl, trivial⟩
       · have e0 : off v (192 * (0 * sideOf c r i d)) = v := by rw [Nat.zero_mul]; exact BitVec.add_zero v
         have e1 : off v (192 * (1 * sideOf c r i d)) = off v (192 * sideOf c r i d) := by rw [Nat.one_mul]
+        have b17 : sideOf c r i d < 2 ^ 64 := Nat.lt_trans z1 (by decide)
         have b16 : taskBlocks * widthOf i d < 2 ^ 64 := by have z : 16 * widthOf i d < 2 ^ 64 := (by have := z2; omega); exact z
         exact fw (o := 1536) (vs := [(off v (192 * (0 * sideOf c r i d))).toNat, taskBlocks * widthOf i d, sideOf c r i d, (off v (192 * (1 * sideOf c r i d))).toNat, taskBlocks * widthOf i d, sideOf c r i d])
-          ⟨e0.symm ▸ clo.get 10 rfl, clo.nat 11 rfl b16, clo.nat 12 rfl (by omega), e1.symm ▸ clo.get 13 rfl, clo.nat 14 rfl b16, clo.nat 15 rfl (by omega), trivial⟩
+          ⟨e0.symm ▸ clo.get 10 rfl, clo.nat 11 rfl b16, clo.nat 12 rfl b17, e1.symm ▸ clo.get 13 rfl, clo.nat 14 rfl b16, clo.nat 15 rfl b17, trivial⟩
       · exact fw ⟨clo.get 0 rfl, clo.get 1 rfl, clo.get 2 rfl, clo.get 3 rfl, (ecols ▸ clo.nat 4 rfl (by omega) : FW c m 736 (inp c i).cols.length), clo.get 5 rfl, clo.get 6 rfl, clo.get 7 rfl, clo.get 8 rfl, clo.nat 9 rfl hsz, trivial⟩
-      · exact fw ⟨bw.nat 1 rfl (by omega), trivial⟩
+      · exact fw ⟨(bw.nat 1 rfl (Nat.lt_trans z4 (by decide)) : FW c m 1720 (blocksOf c r)), trivial⟩
       · exact fw ⟨n16, trivial⟩
       · exact fw ⟨h.job.buf.half, trivial⟩
       · exact fw ⟨hE.clo.width, trivial⟩
@@ -430,11 +431,13 @@ theorem in_at (hem : Empties m.dmem s c.T) : (jobX c r i g q rs v s P d).In m.dm
   · have hr0 := H.rsp
     have hd := H.depth
     have hv := H.gf_nat (o := 1152) (by decide)
-    have hs := H.sixteen
+    have hs : (rspOf c.m0).toNat % 16 = 8 := H.align
+    have eB : LocalArea.bytes = 3840 := rfl
     show (gf c.m0 1152).toNat % 32 = 0
     unfold BodyKit.depth at hv hd
     omega
-  · obtain ⟨-, -, -, a4, a5⟩ := hE.rights t (hE.len.symm ▸ ht)
+  · have ht : t < (tab d i).form.groups.length := ht
+    obtain ⟨-, -, -, a4, a5⟩ := hE.rights t (hE.len.symm ▸ ht)
     have e : rightOf (tab d i).form.groups t = (tab d i).form.groups[t].2 := by rw [rightOf, ← List.getElem_eq_getD (h := ht)]
     rw [e] at a5
     exact ⟨a5, by show (rs.getD t 0).toNat % 32 = 0; omega⟩
@@ -447,7 +450,7 @@ theorem in_at (hem : Empties m.dmem s c.T) : (jobX c r i g q rs v s P d).In m.dm
   · obtain ⟨⟨b1, b2⟩, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 t (expand_tables t ht)
     exact ⟨b1.keep (ro _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, expand_tables t ht, rfl⟩)))))), b2⟩
   · have hx := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    exact word_same hx.2.2 ((ro (addrOf workerIdTlsIndexLabel, 16) (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (.tail _ (.head _))))))).part 8 8 (by decide))
+    exact word_same hx.2.2 ((ro (addrOf workerIdTlsIndexLabel, 16) (List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (.tail _ (.head _))))))).part 8 8 (show 8 + 8 ≤ 16 by decide))
   · show NoWrap v (192 * (2 * sideOf c r i d))
     rw [← Nat.mul_assoc]
     exact hvw
