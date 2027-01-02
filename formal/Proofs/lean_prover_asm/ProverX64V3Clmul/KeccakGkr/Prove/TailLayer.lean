@@ -201,14 +201,14 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryI
   have hlay : Layered c pl (reg st1.data .r8).toNat cl sp pf := by rw [hr81]; exact hwh.runs
   refine sub_back (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))) hrs hpc (At2.callS (Stp := AllocAbort)
     (Pc := fun m ↦ m = st1.data) (Qc := fun m m' ↦ ProveLayerPost c.rt c.S σc c.X lines pl c.w cl (tbOf g) (pdOf g) sp pf c.os (hT c pv) m m') hA hm hpc
-    (fun m hm' ↦ hm' ▸ hpl lines _ pv σc Rd' cl (lastPb g) (lastWb g) (tbOf g) (pdOf g) sp pf _ hrun1 hr1 (fun _ h ↦ h.1) hlay hsz hPc hIm) rfl rfl
+    (fun m hm' ↦ hm' ▸ hpl lines _ pv σc Rd' cl (lastPb g) (lastWb g) (tbOf g) (pdOf g) sp pf _ hrun1 hr1 hrdx1 (fun _ ↦ .rfl) hlay hsz hPc hIm) rfl rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := climPL) (cp := [])
     (Rc := RcOfT c env) e2002 fun st2 hq ↦ ?_)
   obtain ⟨cl', sp', pf', σ2, pb', wb', hdr, hcl', hpw', htc⟩ := hq
   rw [hr81] at hdr
   rw [hrdi1] at hcl' htc
   rw [hrsi1] at htc
-  obtain ⟨hrp, hdf2, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
+  obtain ⟨hrp, hdf2, _, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
   let bl := claimBlocks (lastPb g) (lastWb g) ++ loopRest g a
   -- The run after the call: the new claim's blocks handed out.
   have hf592 : FramePiece c (fa c 592, 456) := ⟨592, by norm_num, by norm_num, rfl⟩

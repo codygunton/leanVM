@@ -76,11 +76,11 @@ theorem tables_return (h : ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cel
 /-- **The Keccak reduction at its call**, from C9.17:wholeKeccak. -/
 theorem reduction_returns (h : ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (H : InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i) {j : Nat} (hj : i ≤ j)
     (A : ReductionCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j) : ∃ j', j ≤ j' ∧ (ReductionReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j' ∨ MemoryAbort (r j')) := by
-  obtain ⟨hr, hl, -, hS, Sw, B⟩ := H.callees
+  obtain ⟨hr, hl, hh, hS, Sw, B⟩ := H.callees
   obtain ⟨k, hk⟩ := placed_at hl 6 (b := 58) rfl rfl
   obtain ⟨v, e, o, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, b, ptrs, c, A⟩ := A
   obtain ⟨hpc, -, -, -, -, call, hm, -⟩ := id A
-  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) (keccakSteps v.W) (keccakColumn v.W) c ((callee_stacks _).2.1.trans hS) rfl call).along_trace hr (hm ▸ state_at hpc)
+  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B hh k hk (S - 2944) (keccakSteps v.W) (keccakColumn v.W) c ((callee_stacks _).2.1.trans hS) rfl call).along_trace hr (hm ▸ state_at hpc)
   refine ⟨j', hj', h.imp (fun h ↦ ⟨v, e, o, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, b, ptrs, c, j, hj, hj', A, h⟩) fun ⟨_, hc, h⟩ ↦ stageStop_abort (fun s hs ↦ keccakJobs_abort hc s hs _) h⟩
 
 /-- **The opening at its call**, from C10.12:pcsOpen and the two facts on values. -/

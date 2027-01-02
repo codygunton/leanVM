@@ -52,7 +52,7 @@ theorem tCallPost_of (R : ORun c lines bl sp pf pv σ d) (hr : ∀ r, calleeSave
     · exact .inr (.inr (.inr (.inl (.inr (.inr h)))))
     · exact .inr (.inr (.inr (.inr h)))
   refine ⟨⟨⟨hr, fun p hp ↦ f1 p fun h ↦ hp (h.imp_right (hG p))⟩, f2, f3, fun p hp ↦ f4 p fun h ↦ hp ?_, fun p hp ↦ (f5 p hp).imp_right fun h ↦ h.imp_right (h5 p), f6, f7⟩, hdf, fun p hp ↦ gv_of (f5 p hp |>.imp_right fun h ↦ h.imp_right id),
-    fun b hb h0 h1 h2 h3 ↦ R.keep b hb h0 (fun h ↦ (List.mem_append.mp h).elim h1 h3) h2, R.hole, pv, R.ps, fun p hp ↦ gv_of (R.pvFrom p hp), lines, R.disp, R.since, fun i hi p hp ↦ gv_of (R.linesFrom i hi p hp),
+    fun b hb h0 h1 h2 h3 ↦ R.keep b hb h0 (fun h ↦ (List.mem_append.mp h).elim h1 h3) h2, fun b hb h p hp ↦ gv_of (R.newLive b hb h p hp), R.hole, pv, R.ps, fun p hp ↦ gv_of (R.pvFrom p hp), lines, R.disp, R.since, fun i hi p hp ↦ gv_of (R.linesFrom i hi p hp),
     fun q hq ↦ R.stackX q (.inr (hq.imp_right .inl)), fun b hb ↦ ⟨(R.blocks b hb).1, (R.blocks b hb).2.1, fun p hp ↦ ?_⟩⟩
   · rcases h with h | (h | h | h | h) | h | h
     · exact .inl h
@@ -187,7 +187,7 @@ theorem slotsCut_return (hp : Placed openCode k) (L : Lib c S) (hadd : AddScalar
   rw [nat (by omega)] at o1 o3 o4
   rw [show c.out + BitVec.ofNat 64 0 = c.out from BitVec.add_zero _] at o1
   have oat : ∀ o, at' c.out o = c.out + BitVec.ofNat 64 o := fun _ ↦ rfl
-  refine ⟨x.opening, sp2, pf2, σ', (ob, c.nv + 6), P.slices, ?_, ⟨?_, ?_⟩, o1, o2, o4, o5, ?_⟩
+  refine ⟨x.opening, sp2, pf2, σ', (ob, c.nv + 6), P.slices, ?_, ⟨?_, ?_⟩, o1, o2, o4, o5, ?_, ?_⟩
   · refine (congrArg (fun s ↦ drive s c.sp c.pf) (open_eq_openSent (i := c.input) he.facts.steps rfl he.facts.eq he.facts.inst)).trans ?_
     unfold OpenInput.openSent
     rw [drive_bind, show qkeccakSlotBits = 6 from rfl, Q.drive]
@@ -206,6 +206,8 @@ theorem slotsCut_return (hp : Placed openCode k) (L : Lib c S) (hadd : AddScalar
     · next h => simp only [SlotState.opening, List.getD_eq_getElem?_getD]; rw [List.getElem?_append_right (by omega), h1]
   · refine vecEAt_of (b := P.slices) (by rw [oat]; exact o4) (by rw [oat, Prove.add_add_ofNat]; exact o5) (by rw [oat, Prove.add_add_ofNat]; show WordAt _ _ 8 x.slices.length; rw [hsl]; exact o6) (by show x.slices.length ≤ _; rw [hsl]; exact hs64) c1 bk2.2.1 bk2.2.2.1 Q.slAl (by show EsF _ _ x.slices.length _; rw [hsl]; exact R.slices)
       (fun i hi ↦ .inl (by rw [oat, Prove.add_add_ofNat]; exact inRange_of_lt _ (by omega))) fun q hq ↦ .inr ⟨_, by rw [hcb]; exact List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
+  · rw [hcb]
+    exact R.run.blApart
   · rw [hcb]
     exact tCallPost_of R.run R.regs R.df
 

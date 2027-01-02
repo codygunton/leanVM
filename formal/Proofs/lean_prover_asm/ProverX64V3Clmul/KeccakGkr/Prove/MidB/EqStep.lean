@@ -62,6 +62,7 @@ theorem RunT.dispatch (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p)
     (hpos : ∀ b ∈ bl, 0 < b.2) {nb : Region} (hnbl : nb ∈ σ2.live)
     (hnbB : ∀ p, InRange nb.1 nb.2 p → σc.own p ∨ (d.dmem.get? p).isNone)
     (hnbL : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
@@ -116,6 +117,13 @@ theorem RunT.dispatch (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
       (fun p hp ↦ prov_cases (hcur p hp)),
     fun b hb hp hpf hnl ↦ hkeep b (h.keep b hb hp hpf hnl) hp fun i hi he' ↦
       he.live_not_prov hb hp hpf hnl (h.linesFrom i hi _ (by rw [← he']; exact inRange_first hp)),
+    fun b hb hnb p hp ↦ by
+      by_cases hc : b ∈ σc.live
+      · exact h.newLive b hc hnb p hp
+      · rcases hnl b hb hc p hp with h' | h' | h'
+        · exact h.born (.inl h')
+        · exact h.born (.inr h')
+        · exact hcur p h',
     fun b hb ↦ ?_, fun b hb p hp ↦ ?_, hdisp, fun i hi p hp ↦ ?_, fun q hq hs ↦ ?_, ?_, h.pvFrom,
     fun hT ↦ since_trans_give (h.since hT) (hsi hT) fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil⟩
   · -- the writes: the run's, the stack's, the dispatch's
@@ -432,7 +440,7 @@ theorem eq_step : EqStepStmt := by
     (clim := [cstk, (0, 592, 616)]) (cp := []) (Rc := RcOfT c env) e1664 fun st2 hq ↦ ?_).mono
     fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
   obtain ⟨hsv, hdf2, -, σ2, buf, hf2, hw0, hw8, hw16, hvals, hbne, hbal, hlive, hown, hkeep, l',
-    hdisp, hnew, hnb, hsi, -⟩ := hq
+    hdisp, hnew, hnb, hsi, hnl⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   set N := 2 ^ (segment c).length with hN
   have hN64 : N < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
@@ -529,7 +537,8 @@ theorem eq_step : EqStepStmt := by
   have hR : RunT c l' ((buf, 24 * N) :: bl) sp pf pv σ2 st2.data :=
     hrun1.dispatch he hr1 (W := InRange (c.base + BitVec.ofNat 64 592) 24) hf2
       (fun p hp ↦ by obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp; exact he.frame_stack (by omega))
-      hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) hsi hpos hlive
+      hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) hsi
+      (ProverX64V3Clmul.KeccakGkr.SlotWeights.newLive_of hnl hown hnew) hpos hlive
       (fun p hp ↦ by obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp; exact hown j hj) hnb
   have hNpos : 0 < 24 * N := by positivity
   have hpos2 : ∀ b ∈ (buf, 24 * N) :: bl, 0 < b.2 := fun b hb ↦

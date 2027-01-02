@@ -200,6 +200,7 @@ structure RunAt (c : Call) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
     (σc : RtState) (d : MachineData) : Prop where
   frame : Frame c.rt c.σ σc (Wr c) (oldLine c) c.m0 d
   keep : ∀ b ∈ c.σ.live, 0 < b.2 → (∀ i < c.X.T, b ≠ lineBlock (c.lines i)) → b ∈ σc.live
+  newLive : ∀ b ∈ σc.live, b ∉ c.σ.live → ∀ p, InRange b.1 b.2 p → c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p
   blocks : ∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p
   blOff : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p
   disp : DispAt c.X σc lines d.dmem
@@ -359,7 +360,7 @@ end ProvePre
 
 /-- **At the entry**: the run's own state, the entry's lines, no block. -/
 theorem RunAt.entry (he : Entry c) : RunAt c c.lines [] c.sp c.σ c.m0 :=
-  ⟨Frame.refl he.rt, fun _ h _ _ ↦ h, fun _ h ↦ absurd h List.not_mem_nil,
+  ⟨Frame.refl he.rt, fun _ h _ _ ↦ h, fun _ h hn ↦ absurd h hn, fun _ h ↦ absurd h List.not_mem_nil,
     fun _ h ↦ absurd h List.not_mem_nil, he.disp, fun i hi _ hp ↦ .inr (.inr ⟨i, hi, hp⟩),
     fun q hq ↦ hq.elim (he.stackX q) fun h ↦ he.objX q (.inr (.inr h)), he.ps, fun _ ↦ .refl⟩
 
@@ -442,6 +443,14 @@ theorem RunAt.off_of_born (he : Entry c) (h : RunAt c lines bl sp' σc d) {p : B
   · exact (h.disp.own p hs).1 hp
   · exact not_isNone_of_isSome (h.disp.mapped p hs) hp
 
+/-- A newly live block whose bytes were the runtime's or unmapped at a state of the run: they were the runtime's, unmapped or old lines' at the entry, and are none of the shared ones. -/
+theorem RunAt.newOk (h : RunAt c lines bl sp' σc d) {σ2 : RtState}
+    (hn : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → σc.own p ∨ (d.dmem.get? p).isNone) :
+    ∀ b ∈ σ2.live, b ∈ σc.live ∨
+      ∀ p, InRange b.1 b.2 p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p :=
+  fun b hb ↦ (hn b hb).imp_right fun h' p hp ↦ ⟨h.born (h' p hp), fun hs ↦ (h' p hp).elim (h.disp.own p hs).1
+    (not_isNone_of_isSome (h.disp.mapped p hs))⟩
+
 /-- A block of the run is live, so none of its bytes is the runtime's, and each is data memory. -/
 theorem RunAt.block_off (h : RunAt c lines bl sp' σc d) {b : Region} (hb : b ∈ bl) {p : BitVec 64}
     (hp : InRange b.1 b.2 p) : ¬σc.own p ∧ (d.dmem.get? p).isSome := by
@@ -476,7 +485,7 @@ theorem RunAt.write (he : Entry c) (h : RunAt c lines bl sp' σc d) (hk : Kept d
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hs q (hnW q (.inl (Disp.shared_of_array hT hq)))
   refine ⟨Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
-      fun p hp ↦ ?_, h.keep, h.blocks,
+      fun p hp ↦ ?_, h.keep, h.newLive, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q hq ↦ hs q (hnW q (.inl hq)),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
@@ -510,7 +519,7 @@ theorem RunAt.keep_call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
 /-- **A call into the runtime** from a state `d` at RSP `2000` below the entry's: its effect a
 `Frame` from the call that writes `W'` (the stack or the transcript) and gives `G'` (bytes the
 runtime's, unmapped or old lines' at the entry, none shared); each live block still live but blocks
-given back, no new one with a shared byte (`hnew`); the new blocks `bl'` live, their bytes the runtime's, unmapped or old lines' at the
+given back, a new one from the runtime's memory, unmapped memory or the old lines at the entry and with no shared byte (`hnew`); the new blocks `bl'` live, their bytes the runtime's, unmapped or old lines' at the
 entry; the transcript after the call, its sponge `sp''`. -/
 theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtState}
     {W' G' : BitVec 64 → Prop} (hf : Frame c.rt σc σ2 W' G' d d')
@@ -518,7 +527,8 @@ theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtStat
     (hG' : ∀ p, G' p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
-    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨
+      ∀ p, InRange b.1 b.2 p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
@@ -541,9 +551,11 @@ theorem RunAt.call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtStat
   refine ⟨Frame.drop_gift ((h.frame.trans hf).mono
       (fun p hp ↦ hp.elim id fun hw ↦ (hW' p hw).elim .inl fun h ↦ .inr (.inl h)) fun _ h ↦ h)
       fun p hp ↦ (hG' p hp).1, h.keep_call he hlive,
+    fun b hb hnb ↦ (hnew b hb).elim (fun h' ↦ h.newLive b h' hnb) fun h' p hp ↦ (h' p hp).1,
     fun b hb ↦ ⟨(hbl' b hb).1, fun p hp ↦ ((hbl' b hb).2 p hp).1⟩,
     fun b hb p hp ↦ by rw [hsh]; exact ((hbl' b hb).2 p hp).2,
-    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hG' q hq).2) (fun i hi hpos ↦ ?_) hnew,
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hG' q hq).2) (fun i hi hpos ↦ ?_)
+      fun b hb ↦ (hnew b hb).imp_right fun h' p hp ↦ (h' p hp).2,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps,
     fun hT ↦ since_give (h.since hT) hf (fun q hq ↦ .inl (hG' q hq).1) (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT).pool).2
       (fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_workers hT hq))
@@ -576,7 +588,7 @@ theorem RunAt.ps_call (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtS
 that writes the stack and the bytes the dispatch may write (`X.W lines`), and gives back the current
 scratch lines; the live blocks of positive size kept but those lines; the dispatch's shared memory
 again with the lines `lines'`, from the runtime's memory, unmapped memory or `X.W lines`; the
-pool's threads as `CallSince` says (`hsi`). The run's blocks, of positive size, stay; the new blocks `nb`, live, their
+pool's threads as `CallSince` says (`hsi`); the newly live blocks from the memory that the runtime could change (`hnl`). The run's blocks, of positive size, stay; the new blocks `nb`, live, their
 bytes the runtime's, unmapped or the lines' at the call and none of the new lines', join them. -/
 theorem RunAt.dispatch (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtState}
     {W' : BitVec 64 → Prop}
@@ -588,6 +600,7 @@ theorem RunAt.dispatch (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : Rt
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p)
     (hpos : ∀ b ∈ bl, 0 < b.2) {nb : List Region}
     (hnb : ∀ b ∈ nb, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (σc.own p ∨ (d.dmem.get? p).isNone ∨
@@ -646,6 +659,13 @@ theorem RunAt.dispatch (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : Rt
         ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p)
       (fun p hp ↦ ?_) fun _ h ↦ h) fun p hp ↦ .inr (.inr (.inr (.inr hp)))) hcur,
     fun b hb hp hnl ↦ hkeep b (h.keep b hb hp hnl) hp fun i hi he' ↦ ?_,
+    fun b hb hnb p hp ↦ by
+      by_cases hc : b ∈ σc.live
+      · exact h.newLive b hc hnb p hp
+      · rcases hnl b hb hc p hp with h' | h' | h'
+        · exact h.born (.inl h')
+        · exact h.born (.inr h')
+        · exact hcur p h',
     fun b hb ↦ ?_, fun b hb p hp ↦ ?_, hdisp, fun i hi p hp ↦ ?_, fun q hq hs ↦ ?_, ?_,
     fun hT ↦ (h.since hT).trans (hsi hT)⟩
   · -- the writes

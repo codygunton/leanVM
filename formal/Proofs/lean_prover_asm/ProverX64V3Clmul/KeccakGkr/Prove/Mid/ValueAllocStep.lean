@@ -425,7 +425,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
       (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ by
         rw [hl] at hb
         rcases List.mem_cons.mp hb with rfl | hb
-        · exact .inr fun p hp ↦ (hrun1.off_of_born he (hnew p hp)).1
+        · exact .inr fun p hp ↦ ⟨hrun1.born (hnew p hp), (hrun1.off_of_born he (hnew p hp)).1⟩
         · exact .inl hb) (bl' := (q, 128 * c.X.T) :: blk1239 c g) (fun b hb ↦ ?_)
       hps⟩, fun b hb ↦ ?_, List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hdj⟩⟩
     · rcases List.mem_cons.mp hb with rfl | hb

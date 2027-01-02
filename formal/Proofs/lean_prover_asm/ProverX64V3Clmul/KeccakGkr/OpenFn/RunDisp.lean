@@ -43,6 +43,7 @@ theorem ORun.dispatchZ (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {r
     (hkeep : ∀ b ∈ σc.live, 0 < b.2 → (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live) (hdisp : DispAt c.X σ2 lines' d'.dmem)
     (hnew : ∀ q, LineB c lines' q → Born σc d.dmem q ∨ c.X.W lines d.dmem q)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∈ σc.live ∨ (∀ q, InRange b.1 b.2 q → Born σc d.dmem q ∨ LineB c lines q) ∨ ∃ i < c.X.T, b = lineBlock (lines' i))
     (hnb : ∀ b ∈ nb, b ∈ σ2.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc d.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q)
     (hap : nb.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
     ORun c lines' (nb ++ bl) sp' pf' pv σ2 d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ E q) dr d σ2 d' := by
@@ -92,7 +93,7 @@ theorem ORun.dispatchZ (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {r
       · exact .inr (.inl hq)
       · exact .inr (.inr (hE q hq))
   refine ⟨⟨Frame.drop_gift (Frame.drop_born ((h.frame.trans hf).mono (W' := fun q ↦ Wr c q ∨ Prov c q) (fun q hq ↦ ?_) fun _ h ↦ h) fun q hq ↦ ?_) fun q hq ↦ hcur q hq,
-      ?_, h.hole.trans hF.hole, fun b hb hpos h1 h2 ↦ ?_, fun b hb ↦ ?_, List.pairwise_append.mpr ⟨hap, h.blApart, fun a ha b hb ↦ ?_⟩, fun b hb q hq ↦ ?_, hdisp,
+      ?_, h.hole.trans hF.hole, fun b hb hpos h1 h2 ↦ ?_, fun b hb hnb' q hq ↦ ?_, fun b hb ↦ ?_, List.pairwise_append.mpr ⟨hap, h.blApart, fun a ha b hb ↦ ?_⟩, fun b hb q hq ↦ ?_, hdisp,
       fun i hi q hq ↦ hnewP q ⟨i, hi, hq⟩, fun q hq ↦ off' q (h.stackX q hq) (hstk q hq), fun q hq ↦ off' q (h.argsX q hq) fun hb ↦ he.args_notProv hq (h.born hb), ?_, h.pvFrom, fun hT ↦ ?_⟩, ?_⟩
   · rcases hq with hq | hq
     · exact .inl hq
@@ -116,6 +117,11 @@ theorem ORun.dispatchZ (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {r
     · exact h.fix_off he (.inl h1) (.inr hp)
   · -- a block of the entry
     exact hkeep b (h.keep b hb hpos h1 h2) hpos fun i hi e ↦ he.live_notProv hb h1 h2 (inRange_first hpos) (hcur _ ⟨i, hi, by rw [← e]; exact inRange_first hpos⟩)
+  · -- a new live block
+    rcases hnl b hb with h' | h' | ⟨i, hi, rfl⟩
+    · exact h.newLive b h' hnb' q hq
+    · exact (h' q hq).elim h.born (hcur q)
+    · exact hnewP q ⟨i, hi, hq⟩
   · rcases List.mem_append.mp hb with hb | hb
     · exact ⟨(hnb b hb).1, (hnb b hb).2.1, fun q hq ↦ ((hnb b hb).2.2 q hq).1.elim h.born (hcur q)⟩
     · exact ⟨hkeep b (h.blocks b hb).1 (h.blocks b hb).2.1 (hblL b hb), (h.blocks b hb).2⟩
@@ -161,13 +167,14 @@ theorem ORun.dispatch (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) (hr
     (hkeep : ∀ b ∈ σc.live, 0 < b.2 → (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live) (hdisp : DispAt c.X σ2 lines' d'.dmem)
     (hnew : ∀ q, LineB c lines' q → Born σc d.dmem q ∨ c.X.W lines d.dmem q)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∈ σc.live ∨ (∀ q, InRange b.1 b.2 q → Born σc d.dmem q ∨ LineB c lines q) ∨ ∃ i < c.X.T, b = lineBlock (lines' i))
     (hnb : ∀ b ∈ nb, b ∈ σ2.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc d.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q)
     (hap : nb.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
     ORun c lines' (nb ++ bl) sp' pf' pv σ2 d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ E q) dr d σ2 d' := by
   obtain ⟨-, -, hSi'⟩ := h.callPre he hr hdf hSi
   have hfr := he.frameOk.1
   refine h.dispatchZ he (r := 8) hr hdf (fun q hq ↦ ⟨scratchRet_stk hfr hr hSi' (scratch_ret hq), fun j hj h1 e ↦ ?_⟩) hF (by rw [hr', hr]; exact Prove.add_add_ofNat c.l 8 8) hdf' hlow hW hE hkeep hdisp hnew hsi
-    hnb hap
+    hnl hnb hap
   exact (h.lst he (r := 8) hr hdf).offScratch hSi' h1 hj (e ▸ scratch_ret hq)
 
 end

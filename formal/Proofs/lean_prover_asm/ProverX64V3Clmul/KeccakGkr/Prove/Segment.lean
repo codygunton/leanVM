@@ -408,7 +408,7 @@ theorem seg_call (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → Machine
     · rcases hlive with ⟨-, -, h⟩ | ⟨-, h, hbn⟩ <;> rw [h] at hb
       · exact .inl hb
       · rcases List.mem_cons.mp hb with rfl | hb
-        · exact .inr fun q hq ↦ (hrun1.off_of_born he ((hbn q hq).imp id id)).1
+        · exact .inr fun q hq ↦ ⟨hrun1.born ((hbn q hq).imp id id), (hrun1.off_of_born he ((hbn q hq).imp id id)).1⟩
         · exact .inl hb
     · unfold segBl at hb
       split at hb

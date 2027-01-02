@@ -257,7 +257,7 @@ theorem folds_pool (hp : Placed WitnessProve.code k) (he : Entry c) {st0 : Machi
     E.join q (fun h ↦ hF (.inr (.inl (by rw [h]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))) fun h ↦ hF (.inl ⟨hT, hT, .inl h⟩)
   have hFS : ∀ {q}, ¬ c.X.Shared lines st0.data.dmem q → ¬ c.X.Fixed st0.data.dmem q := fun h hf ↦ h (Disp.shared_iff.mpr (.inl hf))
   have hnbF := newBlocks_fixed hdisp hN.new
-  have A := Away.openedN (K := kitK1) he hh.away hT (foldsVt_kit he) hh.rsp kitD1.okSl hP.p.p.run.2.1 hBf s4 E hN.new
+  have A := Away.openedN (K := kitK1) he hh.away hT (foldsVt_kit he) hh.rsp kitD1.okSl hP.p.p.run.2.1 hBf s4 E (newLive_kept OF.memV.keep.kept s6) hN.new
   refine ⟨lines', γ.rt, tn, E.pc, E.rsp, E.regs, E.kept, fun q hq ↦ E.same q fun hx ↦ hq ?_, ?_, ⟨fun t ht ↦ ?_, hN.new, hN.pos, hN.apart⟩, A⟩
   · rcases hx with hx | hx | hx | hx
     · exact .inl hx

@@ -679,14 +679,14 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryIm
     · exact .inr (.inr ((hrun1.blocks r hb).2 p hin))
   refine sub_back (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) hrs hpc (At2.callS (Stp := AllocAbort)
     (Pc := fun m ↦ m = st1.data) (Qc := fun m m' ↦ OpenKPost c.rt (c.S - 32) σc c.X lines (shM c) c.committed cl a sp pf c.os (hT c pv) m m') hA hm hpc
-    (fun m hm' ↦ hm' ▸ hopen lines _ pv σc Rd' cl (lastPb g) (lastWb g) a sp pf _ hrun1 hr1 (fun _ h ↦ h.1)
+    (fun m hm' ↦ hm' ▸ hopen lines _ pv σc Rd' cl (lastPb g) (lastWb g) a sp pf _ hrun1 hr1 hrdi1 hrsi1 (fun _ h ↦ h.1)
       (fun b hb ↦ by
         rcases List.mem_append.mp hb with hb | hb
         · exact List.mem_append_left _ hb
         · exact hmemC b hb) hcont.runs hcont.eq hcont.ai hPc hIm) rfl rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := limO) (clim := climO) (cp := [])
     (Rc := RcOfT c env) e2046 fun st2 hq ↦ ?_)
-  obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, w1, w2, w3, w4, htc⟩ := hq
+  obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, w1, w2, w3, w4, hob, htc⟩ := hq
   have hrp := htc.1
   have hg' : gC [] [] [] env st2.data = g := rfl
   refine ⟨callEffG (N := c.S - 32) (σc := σc) (fun q hq ↦ ?_) hrp.1.2
@@ -761,7 +761,7 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryIm
       exact ⟨List.mem_append_right _ hb, not_mem_of_pairwise hdisj hpos hb⟩
     · rw [← hce]
       exact (List.pairwise_append.mp hdisj).2.1
-    · exact ⟨w1, w2, w3, w4, htc⟩
+    · exact ⟨w1, w2, w3, w4, hob, htc⟩
 
 end
 

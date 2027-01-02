@@ -299,6 +299,7 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
     (h.blOff b hb p hp).2 (proofB_ps hpb)
   refine ⟨σ', pv, ⟨(h.frame.trans hf0).mono (fun p hp ↦ ?_) fun _ hp ↦ hp,
     fun b hb hpos' hpf hnl ↦ hlive b (h.keep b hb hpos' hnl) hpos' fun ⟨q, hq, hin⟩ ↦ ?_,
+    fun b hb hnb p hp ↦ ((hswap b).mp hb).elim (fun h' ↦ prov_of_born (h.newLive b h'.1 hnb p hp)) fun h' ↦ h.src_prov (hsrc p ⟨b, h', hp⟩),
     fun b hb ↦ ⟨hlive b (h.blocks b hb).1 (hpos b hb) (hpb_b b hb _ (inRange_first (hpos b hb))),
       fun p hp ↦ prov_of_born ((h.blocks b hb).2 p hp)⟩,
     fun b hb p hp ↦ ⟨by rw [hsh]; exact (h.blOff b hb p hp).1,

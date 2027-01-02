@@ -184,7 +184,7 @@ theorem block_not_rd (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : Lis
 theorem RunAt.sub {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
     {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d) {bl' : List Region}
     (hs : ∀ b ∈ bl', b ∈ bl) : RunAt c lines bl' sp σc d :=
-  ⟨h.frame, h.keep, fun b hb ↦ h.blocks b (hs b hb), fun b hb ↦ h.blOff b (hs b hb), h.disp,
+  ⟨h.frame, h.keep, h.newLive, fun b hb ↦ h.blocks b (hs b hb), fun b hb ↦ h.blOff b (hs b hb), h.disp,
     h.linesFrom, h.stackX, h.ps, h.since⟩
 
 omit [Kraken.Labels] in
@@ -650,7 +650,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (σ := []) (res := []) (resM := swRes) (p := 8) (lim := lim0) (clim := [cstk, (0, 208, 232)])
     (cp := []) (Rc := RcOf c env) e267 fun st2 hq ↦ ?_).mono
     fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
-  obtain ⟨hsv, hdf2, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
+  obtain ⟨hsv, hdf2, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, hnl, l', hdisp,
     hnew, hnb, harr⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   rw [hSS] at hf2
@@ -741,7 +741,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (fun p hp ↦ by
       obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp
       exact he.frame_stack (by omega))
-    hkeep hdisp hnew harr (nb := (buf, 24 * len)) (by positivity) hlive
+    hkeep hdisp hnew harr hnl (nb := (buf, 24 * len)) (by positivity) hlive
     (fun p hp ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
       exact hown j hj)

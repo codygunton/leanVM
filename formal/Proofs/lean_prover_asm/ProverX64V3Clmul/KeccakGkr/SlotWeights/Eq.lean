@@ -332,7 +332,8 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
         (m0.dmem.get? (buf + BitVec.ofNat 64 i)).isNone := fun i hi ↦
       (hown i hi).imp_right (isNone_of_kept hk1)
     refine ⟨⟨?_, ?_, ?_⟩, ⟨σ', l', (f1.trans hf2).mono (fun p hp ↦ ?_) (fun p hp ↦ ?_), ?_,
-      fun p hp ↦ oldLine_d hpre hp, hkeep, ?_, hdisp, fun i hi p hp ↦ ?_, ?_, harr0⟩, hdf2,
+      fun p hp ↦ oldLine_d hpre hp, hkeep, fun b hb hnb p hp ↦
+        (newLive_of harr.2 hown hnew b hb hnb p hp).imp_right (Or.imp_left (isNone_of_kept hk1)), ?_, hdisp, fun i hi p hp ↦ ?_, ?_, harr0⟩, hdf2,
       g21, g23, by rw [g22]; exact hbne, by rw [g22]; exact hval⟩
     · rw [hg 18 (by decide) (by decide) (by decide)]; exact hlab.malloc
     · rw [hg 19 (by decide) (by decide) (by decide)]; exact hlab.free

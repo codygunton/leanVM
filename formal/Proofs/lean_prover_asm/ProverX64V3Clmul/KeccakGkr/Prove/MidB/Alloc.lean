@@ -82,7 +82,8 @@ theorem RunT.rtCall (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
   refine ⟨(h.frame.trans hf).mono
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs)))
       (fun _ hp ↦ hp.elim id False.elim),
-    fun q hq hpos hpf hnl ↦ hlive q (h.keep q hq hpos hpf hnl), fun b hb ↦ ?_,
+    fun q hq hpos hpf hnl ↦ hlive q (h.keep q hq hpos hpf hnl),
+    fun b hb hnb ↦ (hnew b hb).elim (fun h' ↦ h.newLive b h' hnb) fun h' p hp ↦ h.born (h' p hp), fun b hb ↦ ?_,
     fun b hb p hp ↦ ?_,
     h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun _ hq ↦ hq.elim) (fun i hi hpos ↦ hlive _ ((h.disp.tls i hi).2.1 hpos))
       fun b hb ↦ (hnew b hb).imp_right fun hn q hq ↦ hnS q ((hn q hq).elim .inl fun h' ↦ .inr (.inr (.inr h'))),
@@ -193,7 +194,7 @@ theorem RunT.write (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kep
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hs q (hnW q (.inl (Disp.shared_of_array hT hq)))
   refine ⟨Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
-      fun p hp ↦ ?_, h.keep, h.blocks,
+      fun p hp ↦ ?_, h.keep, h.newLive, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q hq ↦ hs q (hnW q (.inl hq)),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,

@@ -8,7 +8,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 # `prove_layer`'s layouts and scripts (x86-64)
 
 The vocabulary `prove_layer`'s callees' contracts share (`Bind`, `RoundAdd`, `Pass`, `FoldPass`).
-`prove_layer`'s own contract is `Prove.ProveLayerSpec` (`Prove/TailCallees.lean`).
+`prove_layer`'s own contract is `Prove.ProveLayerPre` and `Prove.ProveLayerPost` (`Prove/TailCallees.lean`).
 
 `play` runs a script of sends and samples on a sponge: a send is `observed` and the scalar's 24
 bytes appended to the proof (`add_scalar`), a sample is `sampled` (the inlined `sample`).

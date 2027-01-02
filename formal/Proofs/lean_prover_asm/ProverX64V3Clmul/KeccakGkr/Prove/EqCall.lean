@@ -217,6 +217,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p)
     {nb : Region} (hnb0 : 0 < nb.2) (hnbl : nb ∈ σ2.live)
     (hnbB : ∀ p, InRange nb.1 nb.2 p → σc.own p ∨ (d.dmem.get? p).isNone ∨
       ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p)
@@ -231,7 +232,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     · exact .inl (he.scratch_call hr1 hp)
     · exact .inl (hW p hp)
     · exact .inr hp
-  have hR := hr.dispatch he hf hW' hkeep hdisp hnew hsi h.pos (nb := [nb]) fun b hb ↦ by
+  have hR := hr.dispatch he hf hW' hkeep hdisp hnew hsi hnl h.pos (nb := [nb]) fun b hb ↦ by
     rw [List.mem_singleton] at hb
     subst hb
     exact ⟨hnbl, fun p hp ↦ ⟨hnbB p hp, fun i hi hl ↦ hnbL i hi p hl hp⟩⟩
@@ -362,7 +363,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (cp := []) (Rc := RcOf c env) e244 fun st2 hq ↦ ?_).mono
     fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
   obtain ⟨hsv, hdf2, -, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
-    hnew, hnb, harr, -⟩ := hq
+    hnew, hnb, harr, hnl⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   set N := 2 ^ c.output.instance.length with hN
   have hN59 : N < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) (by rw [hil]; exact h59)
@@ -450,7 +451,8 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (fun p hp ↦ by
       obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp
       exact he.frame_stack (by omega))
-    hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) harr (nb := (buf, 24 * N)) (by positivity) hlive
+    hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) harr
+    (ProverX64V3Clmul.KeccakGkr.SlotWeights.newLive_of hnl hown hnew) (nb := (buf, 24 * N)) (by positivity) hlive
     (fun p hp ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
       exact (hown j hj).imp_right .inl)

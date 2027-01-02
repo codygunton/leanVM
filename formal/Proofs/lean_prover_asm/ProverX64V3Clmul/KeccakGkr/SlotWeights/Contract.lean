@@ -37,7 +37,7 @@ the model's `slotWeights`; the run's effect a `Frame` from the entry that writes
 and `D`, and hands the runtime only the workers' scratches' lines; `buf` nonzero and `8`-aligned,
 its block live, its bytes the
 runtime's, unmapped or the old lines' at the entry; the live blocks of positive size kept but the
-old lines; the dispatch's shared memory again, its new lines from the runtime's memory, unmapped
+old lines; a newly live block from the runtime's memory, unmapped memory or an old line; the dispatch's shared memory again, its new lines from the runtime's memory, unmapped
 memory or `D` and none of `buf`, the workers' array unchanged.
 -/
 
@@ -197,6 +197,7 @@ def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (∀ i < 24 * len, σ.own (buf + BitVec.ofNat 64 i) ∨
       (m.dmem.get? (buf + BitVec.ofNat 64 i)).isNone ∨ oldLine (buf + BitVec.ofNat 64 i)) ∧
     (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → RtMem σ X.T lines m.dmem p) ∧
     ∃ lines', DispAt X σ' lines' m'.dmem ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
         σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧

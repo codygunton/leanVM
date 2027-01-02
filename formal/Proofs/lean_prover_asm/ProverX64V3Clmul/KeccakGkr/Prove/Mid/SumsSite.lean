@@ -274,7 +274,7 @@ theorem sums_pool (hp : Placed WitnessProve.code k) (he : Entry c) {st0 : Machin
     · exact .inr (.inl hx)
     · exact .inr (.inr (.inl ⟨hT, hx⟩))
     · exact .inr (.inr (.inr hx))
-  · exact Away.opened (K := kitK2) he hh.away hT (sumsVt_kit he) hh.rsp kitD2.okSl H.run.2.1 hBf hend.step.2.2.2.1 E
+  · exact Away.opened (K := kitK2) he hh.away hT (sumsVt_kit he) hh.rsp kitD2.okSl H.run.2.1 hBf hend.step.2.2.2.1 E (newLive_kept OF.memV.keep.kept hend.step.2.2.2.2.2.1)
   · refine f192At_agree (p9 e hee) fun j hj' ↦ ?_
     have hin : InRange y.buf (24 * y.N) (y.elA e + BitVec.ofNat 64 j) := by
       rw [show y.elA e = y.buf + BitVec.ofNat 64 (24 * e) from rfl, add_add_ofNat]

@@ -73,8 +73,8 @@ theorem P1239.of_dmem (h : P1239 c g d) {d' : MachineData} (hd : d'.dmem = d.dme
   obtain ⟨hk, hai, htls, hrun⟩ := h
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdisj⟩ := hrun
   have hr' : RunAt c lines (blk1239 c g) (sp1 c) σc d' := by
-    obtain ⟨f, kp, bls, blo, dsp, lf, sx, ps, arr⟩ := hr
-    exact ⟨f.congr hd, kp, bls, by rw [hd]; exact blo, by rw [hd]; exact dsp, lf,
+    obtain ⟨f, kp, nl, bls, blo, dsp, lf, sx, ps, arr⟩ := hr
+    exact ⟨f.congr hd, kp, nl, bls, by rw [hd]; exact blo, by rw [hd]; exact dsp, lf,
       by rw [hd]; exact sx, by rw [hd]; exact ps, by rw [hd]; exact arr⟩
   refine ⟨?_, ?_, htls, ⟨lines, σc, hr'⟩, hpos, hdisj⟩
   · obtain ⟨df, g30, g31, g56, seg, sl, sc, sc0, pt, pl, cl, wl, mu, eq, el, v⟩ := hk

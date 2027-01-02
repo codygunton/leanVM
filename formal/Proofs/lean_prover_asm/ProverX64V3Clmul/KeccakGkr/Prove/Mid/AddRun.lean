@@ -197,7 +197,7 @@ theorem RunAt.state (he : Entry c) (h : RunAt c lines bl sp σc d) (hk : Kept d.
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hs q (hnS q (Disp.shared_of_array hT hq))
   refine ⟨ProverX64V3Clmul.KeccakGkr.SlotWeights.Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
-      fun p hp ↦ ?_, h.keep, h.blocks,
+      fun p hp ↦ ?_, h.keep, h.newLive, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
@@ -245,6 +245,7 @@ theorem PAcc.state (he : Entry c) (h : PAcc c sp g d) (hk : Kept d.dmem d'.dmem)
 theorem RunAt.toRunT (h : RunAt c lines bl sp σc d) : RunT c lines bl sp c.pf c.h.proof σc d where
   frame := h.frame.mono (fun _ hp ↦ .inl hp) fun _ hp ↦ .inl hp
   keep := fun b hb hpos _ hnl ↦ h.keep b hb hpos hnl
+  newLive := fun b hb hnb p hp ↦ (h.newLive b hb hnb p hp).elim .inl fun h' ↦ .inr (h'.elim .inl fun h'' ↦ .inr (.inl h''))
   blocks := fun b hb ↦ ⟨(h.blocks b hb).1, fun p hp ↦ ((h.blocks b hb).2 p hp).elim .inl
     fun h' ↦ .inr (h'.elim .inl fun h'' ↦ .inr (.inl h''))⟩
   blOff := fun b hb p hp ↦ ⟨(h.blOff b hb p hp).1, fun h' ↦ (h.blOff b hb p hp).2 (.inl h'),

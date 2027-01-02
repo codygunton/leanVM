@@ -196,7 +196,7 @@ theorem ORun.slotWeights (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 160 ≤ S
   rcases hs with ⟨h1, h2, hpost, hhk⟩ | hab'
   swap
   · exact .done _ (hab st' hab' hre)
-  obtain ⟨hsv, hdf', σ', buf, hF, w0, w8, w16', hE, -, hal, hlive, hown, hkeep, lines', hdisp, hnew, hnb, hsi'⟩ := hpost
+  obtain ⟨hsv, hdf', σ', buf, hF, w0, w8, w16', hE, -, hal, hlive, hown, hkeep, hnl, lines', hdisp, hnew, hnb, hsi'⟩ := hpost
   rw [hdi] at hF w0 w8 w16'
   have hN : 0 < 24 * (64 * 2 ^ c.shape.slotLog) := Nat.mul_pos (by decide) (Nat.mul_pos (by decide) (Nat.two_pow_pos _))
   have hnb' : ∀ b ∈ [(buf, 24 * (64 * 2 ^ c.shape.slotLog))], b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc st.data.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q := fun b hb ↦ by
@@ -209,7 +209,7 @@ theorem ORun.slotWeights (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 160 ≤ S
     (fun q hq ↦ hq.imp (fun hq ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩) .inl) (fun _ hq ↦ hq.elim) hkeep hdisp
-    (fun q ⟨i, hi, hq⟩ ↦ (hnew i hi q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) .inr) hsi' hnb' (List.pairwise_singleton ..)
+    (fun q ⟨i, hi, hq⟩ ↦ (hnew i hi q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) .inr) hsi' (fun b hb ↦ or_iff_not_imp_left.mpr fun hn ↦ .inl fun q hq ↦ or_assoc.mpr (hnl b hb hn q hq)) hnb' (List.pairwise_singleton ..)
   exact cont st' σ' lines' buf h1 (fun r hr ↦ hsv.1 r hr) a1 a2 w0 (by rw [← Prove.add_add_ofNat]; exact w8) (by rw [← Prove.add_add_ofNat]; exact w16') hE hal hre
 
 end
