@@ -207,11 +207,6 @@ theorem drG_cover {dr : List (Nat × Nat)} (h : (dr.all fun ab ↦ decide (ab.2 
 section
 variable [Host] {k S : Nat} {c : LCall} {P d₀ : Nat} {lines : Nat → BitVec 64 × Nat} {bl0 : List Region} {σ0 σ : RtState} {s0 st : MachineState} {ob sb : BitVec 64}
 
-/-- No step is a stretch. -/
-theorem Ke.start {bl : List Region} {i : Nat} (he : LEntry c) {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} (H : AtL k c lines bl sp' pf' pv σ i st) (rs : List Reg64) {dr : List (Nat × Nat)} {D : BitVec 64 → Prop} (h : (0, 16) ∈ dr) :
-    Ke c rs dr (fun _ ↦ False) D σ σ st st :=
-  ((Ke.refl he H rs).cover h fun _ hab ↦ ⟨(0, 16), h, List.mem_singleton.mp hab ▸ ⟨Nat.le_refl _, Nat.le_refl _⟩⟩).mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) fun _ h ↦ h.elim
-
 /-- The frame's words that a group reads. -/
 abbrev Wg3 (c : LCall) (ob sb : BitVec 64) : List (Nat × BitVec 64) := [(80, ob), (48, sb), (176, c.wb.1 + BitVec.ofNat 64 40)]
 

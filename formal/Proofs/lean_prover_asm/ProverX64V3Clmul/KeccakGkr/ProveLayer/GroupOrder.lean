@@ -114,6 +114,11 @@ theorem Ke.cover [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} 
       obtain ⟨ab', h1, h2, h3⟩ := hd ab hab
       exact ho ab' h1 ⟨Nat.le_trans h2 hj'.1, Nat.lt_of_lt_of_le hj'.2 h3⟩, L.hole⟩⟩
 
+/-- No step is a stretch. -/
+theorem Ke.start {i : Nat} (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc i st) (rs : List Reg64) {dr : List (Nat × Nat)} {D : BitVec 64 → Prop} (h : (0, 16) ∈ dr) :
+    Ke c rs dr (fun _ ↦ False) D σc σc st st :=
+  ((Ke.refl he H rs).cover h fun _ hab ↦ ⟨(0, 16), h, List.mem_singleton.mp hab ▸ ⟨Nat.le_refl _, Nat.le_refl _⟩⟩).mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) fun _ h ↦ h.elim
+
 omit [Host] in
 /-- A part of the frame is not the caller's. -/
 theorem Ke.dropFr [Kraken.Labels] (he : LEntry c) {rs : List Reg64} {dr : List (Nat × Nat)} {G : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} {o n : Nat} (ho : o + n ≤ 74480)
