@@ -43,13 +43,13 @@ theorem entry_call : callOk2 σPm [(.rax, 26)] [] entry pm 6 wEntry.S1 [(0, 0, 2
   decide +kernel
 
 /-- Where a run of `leave_groups` ends: its return with the contract's postcondition, or a refused allocation. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ly : Layer) (b : LayerBufs) (m0 : MachineData)
+def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (ly : Layer) (b : LayerBufs) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ LeaveGroupsPost rt S σ0 ly b m0 st.data) ∨ AllocStop st
 
 /-- After `malloc`: the ghosts, the groups' bytes as at the entry; RAX (ghost 26) null with the live blocks as
 they were, or a new live block of `1536 n` bytes. -/
-def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Konst ly b g ∧ g 22 = BitVec.ofNat 64 (nG ly) ∧ GrpKept m0 b d ∧
     ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 26 = 0 ∧ σ1.live = σ0.live) ∨

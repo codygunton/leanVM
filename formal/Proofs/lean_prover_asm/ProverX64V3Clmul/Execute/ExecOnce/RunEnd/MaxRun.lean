@@ -357,7 +357,7 @@ theorem idx_add {x y : Nat} {a b : BitVec 64} (ha : a = BitVec.ofNat 64 x) (hb :
   rw [ha, hb, BitVec.ofNat_add]
 
 /-- `cmp`/`jne` on two indices. -/
-theorem ne_eval [Host] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
+theorem ne_eval {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
     (hb : b.eval E = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (SBool.cmp .eq .W64 a b).eval E = decide (x = y) := by
   show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _

@@ -118,7 +118,7 @@ theorem elem_bytes {d : DataMem} {p : BitVec 64} {k : Nat} {v : Nat → BitVec 6
     show i % 24 % 8 = i % 8 by omega]
 
 /-- **A walk's load of a limb**, the region's base element `j`. -/
-theorem load_limb [Kraken.Labels] {env : Env} {a : BitVec 64} {xs : List E} (h : EsAt env.mem0 a xs) {r j i l : Nat}
+theorem load_limb [Host] {env : Env} {a : BitVec 64} {xs : List E} (h : EsAt env.mem0 a xs) {r j i l : Nat}
     (hb : env.base r = a + BitVec.ofNat 64 (24 * j)) (hi : j + i < xs.length) (hl : l < 3) : env.load r (24 * i + 8 * l) 8 = limb (xs.getD (j + i) 0) l :=
   load_word (by rw [hb, add_ofNat_add, show 24 * j + (24 * i + 8 * l) = 24 * (j + i) + 8 * l by omega]) (es_word h hi hl)
 

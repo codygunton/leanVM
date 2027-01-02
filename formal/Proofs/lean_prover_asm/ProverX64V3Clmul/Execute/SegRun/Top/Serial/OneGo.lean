@@ -241,9 +241,10 @@ theorem one_go (G : Lib c) (h : One287 c s es' st) :
     have h2' : (px fmFx c (itOf c) g2 tb bl [] σ0 d0).At (f1m.withRet 5009) _ _ g2 st2 :=
       At2.withRet h2.re go_leaves.2.2.2.1 5009
     refine At2.walkRet G.placed h2 go_leaves.2.2.2.1 wZm 5009 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
-      ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ .done _ (.inr (.inr (.of_raw hpc3.1 (by
+      ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ .done _ (.inr (.inr (.of_raw hpc3.1 (by
         rw [show reg st3.data .rdi = _ from hm3.regs .rdi _ go_stop]
-        exact show (BitVec.ofNat 64 8 : BitVec 64) ≠ 0 by decide)))), fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
+        exact show (BitVec.ofNat 64 8 : BitVec 64) ≠ 0 by decide)
+        (hgot.elim (·.2.2) fun h ↦ absurd ((Merge.cond_nz (E := (f1m.withRet 5009).envAt c.k g2 st2.data) hc3.1).2 rfl) h.1)))), fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
     have h90 : g2 90 ≠ 0#64 := fun h0 ↦ absurd ((Merge.cond_nz (E := (f1m.withRet 5009).envAt c.k g2 st2.data) hc3.1).1 h0)
       (by decide)
     obtain rfl : nb = [(g2 90, 32 * grew y t)] := hgot.elim (fun h ↦ absurd h.1 h90) (·.2)

@@ -254,7 +254,7 @@ theorem blk_live {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {cb sb : 
   have hlm := h.rt.at'.2.1.2.2 _ hlive
   exact ⟨hsb, hm, hlm.2.1, Nat.lt_trans hlm.2.2.2.1 (by decide)⟩
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The iterator, its ghosts unchanged. -/
 theorem Iter.congr {t0 : RawTable Nat Cell} {ctrl : BitVec 64} {g g' : Nat → BitVec 64}
     {G j0 v : Nat} (h : Iter t0 ctrl g G j0 v)
@@ -270,7 +270,7 @@ theorem Iter.congr {t0 : RawTable Nat Cell} {ctrl : BitVec 64} {g g' : Nat → B
   items := by rw [hid 70 (by decide)]; exact h.items
   growth := by rw [hid 71 (by decide)]; exact h.growth
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A table with a full bucket left to visit has items. -/
 theorem Iter.items_ne {t0 : RawTable Nat Cell} {ctrl : BitVec 64} {g : Nat → BitVec 64}
     {G j0 v : Nat} (h : Iter t0 ctrl g G j0 v) {m : Nat → Option Cell} (hr : t0.Rep foldHash m) :
@@ -319,7 +319,7 @@ theorem Rt.leaf (he : c.Entry) {g g' : Nat → BitVec 64} {cc : Nat} {cb sb : Li
     rw [hi 41 (by decide)]
     exact filled_frame he hmid (by simp) h0 hs (le_refl _) hfil
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- `inner` in loop A, but at its next group. -/
 theorem inner_A (g : Nat → BitVec 64) :
     inner 11 g = (g 72).toNat * 2 ^ 80 + 7 * 2 ^ 68 ∧ inner 13 g = (g 72).toNat * 2 ^ 80 + 5 * 2 ^ 68 ∧
@@ -329,7 +329,7 @@ theorem inner_A (g : Nat → BitVec 64) :
     inner 12 g = (g 72).toNat * 2 ^ 80 + 6 * 2 ^ 68 + (2 ^ 64 - (g 75).toNat) :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- `inner` in loop B, but at its next group. -/
 theorem inner_B (g : Nat → BitVec 64) :
     inner 19 g = (g 72).toNat * 2 ^ 80 + 5 * 2 ^ 68 ∧ inner 21 g = (g 72).toNat * 2 ^ 80 + 3 * 2 ^ 68 ∧

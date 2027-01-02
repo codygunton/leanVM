@@ -106,7 +106,7 @@ theorem InSeg.ne_zero {g : Nat → BitVec 64} {cc : Nat} {xb : List Region} {F :
   obtain ⟨-, -, -, -, σ', bl, hmid⟩ := h
   exact (hmid.rt.at'.2.1.2.2 b ((hmid.rt.live b).mpr (.inl (List.mem_append_left _ hb)))).2.2.1
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The cursors' blocks with `n = 0`: none. -/
 theorem CursB.nil {g : Nat → BitVec 64} {cb : List Region} (h : CursB c g cb) (hn : c.nn = 0) :
     cb = [] := h.elim (fun h ↦ h.2) fun h ↦ absurd hn (by omega)
