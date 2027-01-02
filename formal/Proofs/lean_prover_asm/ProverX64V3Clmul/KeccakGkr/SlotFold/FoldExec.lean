@@ -281,6 +281,9 @@ theorem ok_m : edgeOkF 18 [] mC bC 3 wM.S0 [] = true ∧
     (mC.dirty ++ []).all (covered [] [] mC bC) = true ∧ wM.S0.mem = [] := by
   heavy_decide
 
+/-- `handle_error`'s argument after a refused allocation: the alignment. -/
+theorem ok_m_rdi : wM.S1.reg .rdi = some (.lit 8) := by heavy_decide
+
 theorem ok_b : edgeOkF 18 σB bC hC 3 wB.S0 (lim0 ++ [(3, 0, 24)]) = true ∧
     bC.dirty.all (covered σB [] bC hC) = true ∧
     lim0.all (covered σB [] bC hC) = true ∧

@@ -114,7 +114,7 @@ theorem edgeEntry (hpre : FoldPre rt S σ T cp tab c m0)
     show E.base 0 + BitVec.ofInt 64 48 = _
     rw [hb0]; rfl
   -- The run to the call.
-  have hrun0 : Run rt S σ m0 [] m0 := ⟨σ, ⟨Frame.refl hpre.rt, fun _ h _ ↦ h, .refl _⟩, fun _ h ↦ by cases h⟩
+  have hrun0 : Run rt S σ m0 [] m0 := ⟨σ, ⟨Frame.refl hpre.rt, fun _ h _ ↦ h, .refl _⟩, (fun _ h ↦ by cases h), fun _ h ↦ .inl h, fun _ h ↦ by cases h⟩
   have hrun1 : Run rt S σ m0 [] st1.data :=
     Run.step hpre hrun0 (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun p hp ↦
       .inl (.inl (inLim0_scratch hn hreg (by simp [lim0]) hp))

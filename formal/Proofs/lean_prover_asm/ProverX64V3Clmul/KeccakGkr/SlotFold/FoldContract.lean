@@ -27,7 +27,8 @@ pairwise apart.
 direction flag clear; `out` holds `(cap, buf, 64 P)` with `P = tab.length / 128` pairs and `64 P ≤ cap`, entry `i`
 at `buf + 24 i` the model's `foldSlots tab c`; the run's effect a `Frame` from the entry that writes
 the stack and `out` and gives the runtime nothing; `buf`'s block of `cap` entries live, its bytes the
-runtime's or no data memory at the entry; the live blocks of positive size still live; the hole of the
+runtime's or no data memory at the entry; the live blocks of positive size still live,
+and no other new one; `buf` a multiple of `8`; the hole of the
 C library's data as at the entry.
 -/
 
@@ -84,7 +85,8 @@ def FoldPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tab : List
       ((ProverAsm.Model.KeccakGkr.foldSlots tab.toArray c).getD i 0)) ∧
     (buf, 24 * cap.toNat) ∈ σ'.live ∧
     (∀ p, InRange buf (24 * cap.toNat) p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
-    (∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live) ∧ HoleKept m m'
+    (∀ b ∈ σ.live, 0 < b.2 → b ∈ σ'.live) ∧ (∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (buf, 24 * cap.toNat)) ∧
+    buf.toNat % 8 = 0 ∧ HoleKept m m'
 
 /-- **`fold`'s contract**, given `next`'s, `malloc`'s and `do_reserve_and_handle`'s. -/
 def FoldSpec [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T cp : BitVec 64) (tab : List E)

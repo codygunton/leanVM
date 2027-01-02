@@ -53,10 +53,11 @@ structure RunTo [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : Ma
   live : ∀ b ∈ σ.live, 0 < b.2 → b ∈ σc.live
   hole : HoleKept m0 d
 
-/-- **The run so far**, the blocks `bl` live and born. -/
+/-- **The run so far**, the blocks `bl` live, born and multiples of `8`, and no other new one live. -/
 def Run [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (bl : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
-  ∃ σc : RtState, RunTo rt S σ m0 σc d ∧ ∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → Born σ m0 p
+  ∃ σc : RtState, RunTo rt S σ m0 σc d ∧ (∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → Born σ m0 p) ∧
+    (∀ b ∈ σc.live, b ∈ σ.live ∨ b ∈ bl) ∧ ∀ b ∈ bl, b.1.toNat % 8 = 0
 
 /-- The precondition's ranges, as numbers: the stack's `S + 400` bytes and the return address
 below the entry's RSP; `out`, the table, `c` and the reduction table off it and apart. -/
@@ -161,7 +162,7 @@ theorem Run.step (hpre : FoldPre rt S σ T cp tab c m0) {bl : List (BitVec 64 ×
     (h : Run rt S σ m0 bl d) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem Wk)
     (hW : ∀ p, Wk p → W S m0 p ∨ ∃ b ∈ bl, InRange b.1 b.2 p) : Run rt S σ m0 bl d' := by
-  obtain ⟨σc, ⟨hf, hlv, hh⟩, hb⟩ := h
+  obtain ⟨σc, ⟨hf, hlv, hh⟩, hb, hnew⟩ := h
   have hrt : RtAt rt σc d.dmem := hf.rtAt
   have hmap : ∀ p, W S m0 p → (m0.dmem.get? p).isSome ∧ ¬ σ.own p := fun p hp ↦ by
     rcases hp with hp | hp
@@ -198,7 +199,7 @@ theorem Run.step (hpre : FoldPre rt S σ T cp tab c m0) {bl : List (BitVec 64 ×
       · exact (Frame.live_off hf (hb b hbm).1 hin).2 l hl i hi rfl
   refine ⟨σc, ⟨Frame.drop_w (W' := fun p ↦ ∃ b ∈ bl, InRange b.1 b.2 p)
     ((hf.trans f2).mono (fun p hp ↦ ?_) fun _ h ↦ h.elim id id) fun p ⟨b, hbm, hin⟩ ↦
-      (hb b hbm).2 p hin, hlv, hh.trans (HoleKept.of_sameOutside hs hmapd)⟩, hb⟩
+      (hb b hbm).2 p hin, hlv, hh.trans (HoleKept.of_sameOutside hs hmapd)⟩, hb, hnew⟩
   rcases hp with hp | hp
   · exact .inl hp
   · rcases hW p hp with h | h
@@ -255,10 +256,11 @@ theorem Run.ofRt (hpre : FoldPre rt S σ T cp tab c m0) {bl' : List (BitVec 64 �
     {G Gr : BitVec 64 → Prop} {σ2 : RtState} (hpost : RtPostRel rt Sc σc σ2 G Gr d d') (hGr : ∀ p, Gr p → G p)
     (hG : ∀ p, G p → Born σ m0 p ∨ (W S m0 p ∧ ¬ σ2.own p ∧ (d'.dmem.get? p).isSome))
     (hbl : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p → Born σ m0 p)
-    (hlv : ∀ b ∈ σ.live, 0 < b.2 → b ∈ σc.live → b ∈ σ2.live) (hh : HoleKept d d') :
+    (hlv : ∀ b ∈ σ.live, 0 < b.2 → b ∈ σc.live → b ∈ σ2.live) (hh : HoleKept d d')
+    (hnew : ∀ b ∈ σ2.live, b ∈ σ.live ∨ b ∈ bl') (hal : ∀ b ∈ bl', b.1.toNat % 8 = 0) :
     Run rt S σ m0 bl' d' := by
   refine ⟨σ2, ⟨Frame.drop_g' ((h.frame.trans (Frame.of_postRel hpost hGr)).mono (fun p hp ↦ ?_) fun p hp ↦
-    hp.elim False.elim id) hG, fun b hb h0 ↦ hlv b hb h0 (h.live b hb h0), h.hole.trans hh⟩, hbl⟩
+    hp.elim False.elim id) hG, fun b hb h0 ↦ hlv b hb h0 (h.live b hb h0), h.hole.trans hh⟩, hbl, hnew, hal⟩
   rcases hp with hp | hp
   · exact hp
   · exact .inl (scratch_callee hpre hSc hr hp).1
