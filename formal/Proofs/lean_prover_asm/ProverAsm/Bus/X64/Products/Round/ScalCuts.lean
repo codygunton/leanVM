@@ -16,6 +16,7 @@ called in turn for each 16 pairs and its messages are summed, and the old buffer
 namespace ProverAsm.Bus.X64.Products.Round.Scal
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Bus.X64.Products.Kit
+open ProverAsm.Bus.X64.Products (famsLabel)
 open ProverAsm.Bus.X64.Products.Two (both zeroC errL)
 open ProverAsm.Bus.X64.Products.Round.Last (at0 tr)
 open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
@@ -50,6 +51,7 @@ def atBlock (t : Nat) : Cut2 where
   rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8), (.rax, .var 20), (.rbx, .var 21), (.r12, at0 (tr t)), (.r14, at0 (648 + 8 * t))]
   words := [fw (tr t + 80) (.var 22), fw (tr t + 88) (.var 23)]
+  ret := 8897
 
 /-- **The runs are halved** (6498): their `Vec` is ghosts 20 to 22. -/
 def atRows : Cut2 where
@@ -125,6 +127,80 @@ def atMove : Cut2 where
   rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8)]
   words := (List.range 36).map fun i ↦ fw (672 + 8 * i) (.var (20 + i))
+
+/-! ## What the walks give -/
+
+/-- The ranges of the frame that a turn writes, besides the state of the tree and its message. -/
+def wrF : List (Nat × Nat) :=
+  [(40, 64), (96, 104), (128, 192), (224, 256), (304, 312), (336, 344), (384, 392), (464, 472), (992, 1056), (1216, 1280), (1344, 1368), (1440, 1448), (1472, 1568), (1680, 1704), (2128, 2152), (2448, 2456), (2616, 2624), (2936, 2944)]
+@[inherit_doc wrF] def wr (t : Nat) : List (Nat × Nat) := wrF ++ [(tr t, tr t + 24), (tr t + 72, tr t + 104), (672 + 96 * t, 672 + 96 * t + 96)]
+
+/-- The number of the folded rows, from that of the values. -/
+def rowsS : Sym := .bin .add .W64 (.bin .shr .W64 (.var 20) (.lit 3)) (.ite (.cmp .bit .W32 (.var 20) (.lit 2)) (.lit 1) (.lit 0))
+
+/-- The bytes of `a` rows. -/
+def bytesS (a : Sym) : Sym := .bin .add .W64 (.bin .shl .W64 a (.lit 5)) (.bin .mul .W64 (.bin .shl .W64 a (.lit 5)) (.lit 2))
+
+def wHead (t : Nat) : List Want :=
+  [{ dead := true, conds := [(.cmp .eq .W64 rowsS (.lit 0), true)] },
+    { call := true, stop := some (.call rustAllocLabel 6394), conds := [(.cmp .eq .W64 rowsS (.lit 0), false)], regs := [(.rdi, bytesS rowsS), (.rsi, .lit 8), (.rbx, rowsS), (.r12, at0 (tr t)), (.r14, at0 (648 + 8 * t))] ++ both
+      wr := [(56, 64), (128, 136), (1680, 1704), (2616, 2624)], words := [(56, .lit t), (128, .lit 8), (1680, .var 21), (1688, .var 22), (1696, .var 23), (2616, rowsS)] }]
+
+def wNull : List Want := [{ call := true, stop := some (.call errL 8897), regs := (.rdi, .lit 8) :: both }]
+
+def wBlock (t : Nat) : List Want :=
+  [{ stop := some (.at 6413), regs := [(.rcx, .var 22), (.rax, .bin .shl .W64 (.var 23) (.lit 4)), (.rdx, .bin .add .W64 (.var 22) (.bin .shl .W64 (.var 23) (.lit 4)))] ++ both, wr := [(40, 56), (336, 344), (384, 392), (464, 472), (1440, 1448)]
+     words := [(40, .var 20), (48, at0 (tr t)), (336, .bin .mul .W64 (.var 21) (.lit 4)), (464, at0 (tr t + 72)), (1440, at0 (656 + 8 * t))] },
+    { dead := true, conds := [(.not (zeroC (.var 20)), false)] }]
+
+def wRows : List Want :=
+  [{ stop := some (.at 6504), regs := [(.rax, .var 21), (.r14, .bin .shl .W64 (.var 22) (.lit 4)), (.rcx, .bin .add .W64 (.var 21) (.bin .shl .W64 (.var 22) (.lit 4)))] ++ both, wr := [(2128, 2152)], words := [(2128, .var 20), (2136, .var 21), (2144, .var 22)] }]
+
+/-- The number of the pairs of folded rows, and that of the tasks. -/
+def pairsS : Sym := .bin .sub .W64 (.var 24) (.bin .shr .W64 (.var 24) (.lit 1))
+@[inherit_doc pairsS] def tasksS : Sym := .bin .sub .W64 (.bin .sub .W64 (.bin .shr .W64 pairsS (.lit 4)) (.lit 18446744073709551615)) (.ite (.cmp .ult .W64 (.bin .and .W32 pairsS (.lit 15)) (.lit 1)) (.lit 1) (.lit 0))
+
+/-- Whether a pool is not asked for. -/
+def fewC : SBool := .or (.cmp .ult .W64 (.var 24) (.lit 2047)) (.cmp .eq .W64 (.var 24) (.lit 2047))
+
+def wPairs (t : Nat) : List Want :=
+  [{ dead := true, conds := [(zeroC (.var 24), true)] },
+    { stop := some (.at 6686), conds := [(zeroC (.var 24), false)], regs := [(.rbx, .lit 0), (.r12, tasksS), (.r14, .var 23), (.r15, .lit t)] ++ both, wr := [(128, 192), (224, 256), (992, 1056), (1216, 1280), (1344, 1368), (2448, 2456), (2936, 2944)]
+      words := ((List.range 12).map fun i ↦ (accOff.getD i 0, .lit 0)) ++ [(1344, .var 20), (1352, .var 21), (1360, .var 22), (2448, pairsS), (2936, .var 23), (1216, at0 2448), (1224, at0 2616), (1232, at0 2128), (1240, at0 (tr t)), (1248, at0 1680), (1256, at0 1344), (1264, at0 1728),
+        (1272, at0 2936)] },
+    { dead := true, conds := [(fewC, false)] }]
+
+/-- RBX is `a`, and R12, R14 and R15 stay. -/
+def four (a : Sym) : List (Reg64 × Sym) := [(.rbx, a), (.r12, .reg .r12), (.r14, .reg .r14), (.r15, .reg .r15)] ++ both
+
+def wTask : List Want := [{ call := true, stop := some (.call famsLabel 6692), regs := [(.rdi, at0 1472), (.rsi, at0 1216), (.rdx, .var 20)] ++ four (.var 20) }]
+
+/-- The gathered message with the task's. -/
+def sumV : List (Nat × Sym) := (List.range 12).map fun i ↦ (accOff.getD i 0, .bin .xor .W64 (.var (34 + i)) (.var (22 + i)))
+
+def wSum : List Want :=
+  let n : Sym := .bin .add .W64 (.var 20) (.lit 1)
+  let w : Want := { wr := [(128, 192), (224, 256)], words := sumV }
+  [{ w with stop := some (.at 6686), conds := [(.not (.cmp .eq .W64 (.var 21) n), true)], regs := [(.rbx, n), (.r12, .var 21), (.r14, .reg .r14), (.r15, .reg .r15)] ++ both },
+    { w with stop := some (.at 7028), conds := [(.not (.cmp .eq .W64 (.var 21) n), false)], regs := [(.r14, .reg .r14), (.r15, .reg .r15)] ++ both }]
+
+def wFree (ret : Nat) (ks : List (Reg64 × Sym)) : List Want :=
+  [{ stop := some (.at ret), conds := [(.cmp .eq .W64 (.var 20) (.lit 0), true)], regs := ks ++ both },
+    { call := true, stop := some (.call "free" ret), conds := [(.cmp .eq .W64 (.var 20) (.lit 0), false)], regs := (.rdi, .var 21) :: (ks ++ both) }]
+
+def wStore (t : Nat) : List Want :=
+  [{ stop := some (.at 7045), regs := [(.rbx, at0 (tr t)), (.r15, .reg .r15)] ++ both, wr := [(1472, 1496), (tr t, tr t + 24), (tr t + 96, tr t + 104)]
+     words := [(tr t, .var 21), (tr t + 8, .var 20), (tr t + 16, .var 21), (tr t + 96, .bin .shr .W64 (.var 22) (.lit 1)), (1472, .var 23), (1480, .var 24), (1488, .var 25)] }]
+
+def wOnes (t : Nat) : List Want := [{ stop := some (.at 7056), regs := (.r15, .reg .r15) :: both, wr := [(tr t + 72, tr t + 96)], words := [(tr t + 72, .var 20), (tr t + 80, .var 21), (tr t + 88, .var 22)] }]
+
+def wNext (t : Nat) : List Want :=
+  [{ stop := some (.at (if t = 2 then 7336 else 6371)), regs := [(.r14, .reg .r14), (.r15, .lit (t + 1))] ++ both, wr := [(672 + 96 * t, 672 + 96 * t + 96)], words := (List.range 12).map fun i ↦ (672 + 96 * t + 8 * i, .var (20 + i)) }]
+
+/-- The places of the three messages. -/
+def moveL : List (Nat × Nat) := ProverAsm.Bus.X64.Products.Frame.messageOff.map fun o ↦ (o, o + 8)
+
+def wMove : List Want := [{ stop := some (.at 8474), regs := both, wr := moveL, words := (List.range 36).map fun i ↦ (ProverAsm.Bus.X64.Products.Frame.messageOff.getD i 0, .var (20 + i)) }]
 
 end
 

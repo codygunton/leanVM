@@ -181,15 +181,15 @@ theorem kept_words {C : Co} {n : Nat} {e : BitVec 64} {m : MachineData} (W : Wd 
   · refine frame_in (k := k) (st := ⟨m, 0⟩) H hrs (show ByteWord m.dmem (gf m0 C.oEnd) 8 (gs 20) from ?_)
     rw [h20]; exact .of W.fin rfl
 
-/-- **A refused allocation** of four runs or more. -/
-theorem refused (H : Home') (hp : Placed productsCode k) {A : Cut2} (hA : A.regs = [(.rsp, .ptr 0 8), (.rax, .lit 0)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = []) {ws : List Want} {cuts : List Nat}
-    (hw : walkOk productsCode jumpTargets cuts A ws = true) (hst : stays [(0, 3072)] ws = true) (hrs : A.regions (ghosts m0 []) = frameReg m0 :: []) {w : Want} (e : ws = [w]) {ret : Nat} (hws : w.stop = some (.call errL ret)) (hwd : w.dead = false) (hwr : w.wrR = [])
+/-- **A refused allocation**, with the words `fs` of the frame. -/
+theorem refused_at (H : Home') (hp : Placed productsCode k) {A : Cut2} {fs : List (Nat × Sym)} (hA : A.regs = [(.rsp, .ptr 0 8), (.rax, .lit 0)] ∧ A.words = fs.map (fun x ↦ fw x.1 x.2) ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = []) {ws : List Want} {cuts : List Nat}
+    (hw : walkOk productsCode jumpTargets cuts A ws = true) (hst : stays [(0, 3072)] ws = true) (hrs : A.regions (ghosts m0 []) = frameReg m0 :: []) (hfs : AllOf (fun x : Nat × Sym ↦ FW m0 st.data x.1 (x.2.eval (A.envAt k (ghosts m0 []) st.data)).toNat) fs) {w : Want} (e : ws = [w]) {ret : Nat} (hws : w.stop = some (.call errL ret)) (hwd : w.dead = false) (hwr : w.wrR = [])
     (hrg : (Reg64.rdi, Sym.lit 8) ∈ w.regs) (P : Path' L hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Host.addrOf (k + A.i)) (hx : reg st.data .rax = 0) {f : Label} {c : MachineState} (hc : ∀ C : BitVec 64 → Prop, C (reg st.data .rax) → ∀ st'', Reaches st st'' → AnsweredVia s0 f (retOf c.data) C (fun _ _ ↦ True) st'')
     {r : Nat} (hr : 0 < r) (hret : retOf c.data = Host.addrOf (k + r)) {nm : Label} (hcl : (calls.any fun c ↦ c == (r - 1, some nm)) = true) (hlk : allocOf.lookup nm = some (f, (· = 0))) (stop : ∀ st', ProductsRefused k s0 st' → R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨a1, a2, a3, a4, a5, a6⟩ := hA
   subst e
   have P0 : Path' [(0, 3072)] [] st.data lines (depth m0) l1 l2 σ' pv sp bytes st.data := Path.start P.kept P.tr fun _ h ↦ by cases h
-  refine P0.want H (psIn g m0) hp (c := (0, 0)) hw hst hrs (fun _ h ↦ by cases h) .nil hpc (fun p hp' ↦ ?_) (fun _ h ↦ by rw [a2] at h; cases h) (fun _ h ↦ by rw [a3] at h; cases h) (fun _ h ↦ by rw [a4] at h; cases h) (fun _ h ↦ by rw [a5] at h; cases h)
+  refine P0.want H (psIn g m0) hp (c := (0, 0)) hw hst hrs (fun _ h ↦ by cases h) .nil hpc (fun p hp' ↦ ?_) (fun w hw' ↦ by rw [a2] at hw'; obtain ⟨x, hx', rfl⟩ := List.mem_map.mp hw'; exact frame_in H hrs (.of (mem_of_allOf hfs hx') rfl)) (fun _ h ↦ by rw [a3] at h; cases h) (fun _ h ↦ by rw [a4] at h; cases h) (fun _ h ↦ by rw [a5] at h; cases h)
     (fun _ h ↦ by rw [a6] at h; cases h) (.inl (by simp [hwr])) (fun w' hw' p hp' ↦ by rw [List.mem_singleton.mp hw', hwr] at hp'; cases hp') (Reaches.refl _) ⟨fun st1 G hs1 _ ↦ .done _ (stop _ ?_), trivial⟩
   · rw [a1] at hp'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
@@ -201,6 +201,13 @@ theorem refused (H : Home') (hp : Placed productsCode k) {A : Cut2} (hA : A.regs
     refine lib_stop (i := r - 1) hcl hlk ?_ (.inl ⟨h1, by rw [h2]; show BitVec.ofNat 64 8 ≠ 0; decide⟩)
     rw [Nat.sub_add_cancel hr, ← hret]
     exact hc _ hx _ hs1
+
+/-- **A refused allocation** of four runs or more. -/
+theorem refused (H : Home') (hp : Placed productsCode k) {A : Cut2} (hA : A.regs = [(.rsp, .ptr 0 8), (.rax, .lit 0)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = []) {ws : List Want} {cuts : List Nat}
+    (hw : walkOk productsCode jumpTargets cuts A ws = true) (hst : stays [(0, 3072)] ws = true) (hrs : A.regions (ghosts m0 []) = frameReg m0 :: []) {w : Want} (e : ws = [w]) {ret : Nat} (hws : w.stop = some (.call errL ret)) (hwd : w.dead = false) (hwr : w.wrR = [])
+    (hrg : (Reg64.rdi, Sym.lit 8) ∈ w.regs) (P : Path' L hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Host.addrOf (k + A.i)) (hx : reg st.data .rax = 0) {f : Label} {c : MachineState} (hc : ∀ C : BitVec 64 → Prop, C (reg st.data .rax) → ∀ st'', Reaches st st'' → AnsweredVia s0 f (retOf c.data) C (fun _ _ ↦ True) st'')
+    {r : Nat} (hr : 0 < r) (hret : retOf c.data = Host.addrOf (k + r)) {nm : Label} (hcl : (calls.any fun c ↦ c == (r - 1, some nm)) = true) (hlk : allocOf.lookup nm = some (f, (· = 0))) (stop : ∀ st', ProductsRefused k s0 st' → R st') : Eventually (step1 Host.exe) R st :=
+  refused_at (fs := []) H hp hA hw hst hrs trivial e hws hwd hwr hrg P hpc hx hc hr hret hcl hlk stop
 
 set_option maxHeartbeats 2000000 in
 /-- **The second loop**: from its head with `i` runs read to the end, with the `Vec` of the kept ones. -/
