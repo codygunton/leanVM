@@ -87,15 +87,17 @@ theorem StopIf.named {G : Stage} {c : Prop} {st : MachineState} (h : StopIf G c 
 theorem StopIf.weaken {G : Stage} {c c' : Prop} {st : MachineState} (h : StopIf G c s0 st) (hc : c' → c) : StopIf G c' s0 st :=
   h.imp_right fun h ↦ ⟨fun h' ↦ h.1 (hc h'), h.2⟩
 
-/-- **A named stop of a later part of the run** is one of a stage that has the part's calls, callees and dispatches. -/
+/-- **A named stop of a later part of the run** is one of a stage that has the part's calls, callees and dispatches, and its callees of `dtors`. -/
 theorem _root_.ProverAsm.Runtime.StageStop.up {G G' : Stage} {s1 st : MachineState} (h : StageStop G s1 st) (hr : Reaches s0 s1)
-    (hl : ∀ x ∈ G.libs, x ∈ G'.libs) (hs : ∀ x ∈ G.subs, x ∈ G'.subs) (hd : ∀ x ∈ G.disps, x ∈ G'.disps) : StageStop G' s0 st := by
+    (hl : ∀ x ∈ G.libs, x ∈ G'.libs) (hs : ∀ x ∈ G.subs, x ∈ G'.subs) (hd : ∀ x ∈ G.disps, x ∈ G'.disps)
+    (ht : ∀ x ∈ G.dtors, x ∈ G'.dtors := by exact fun _ h ↦ h) : StageStop G' s0 st := by
   cases h with
   | lib mem at_ answered =>
     obtain ⟨c, r, h1, h2⟩ := answered
     exact .lib (hl _ mem) at_ ⟨c, r, ⟨hr.trans h1.1, h1.2⟩, h2⟩
   | sub mem call entry ends => exact .sub (hs _ mem) (hr.trans call) entry ends
   | claim mem arrives at_ run null => exact .claim (hd _ mem) (hr.trans arrives) at_ run null
+  | record mem call entry run at_ => exact .record (ht _ mem) (hr.trans call) entry run at_
 
 /-- **A contract with its stops named** (`StopIf`, from the call's entry). -/
 @[expose] def SpecNamed (G : Stage) (c : Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=

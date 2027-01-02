@@ -110,6 +110,9 @@ end
 
 public section
 
+/-- **`table_sumcheck::prove` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem table_dtors : dtorsOf tableCode 0 tableCode.length = [] := by decide +kernel
+
 /-- The point at both ends: no challenge, all zero; all challenges, the specification's point. -/
 example (n : Nat) : chiOf n [] = List.replicate n 0 := by simp [chiOf]
 example (rs : List E) : chiOf rs.length rs = rs.reverse := by simp [chiOf]

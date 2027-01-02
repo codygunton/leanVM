@@ -49,7 +49,7 @@ def DeepAndHandOver [Host] : Prop :=
     (∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) →
     c.AtM k c.inTask c842 (fun _ => True) mid →
     Eventually (step1 Host.exe) (fun sel => c.MidEnd k c.inTask sel ∧
-      Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨
+      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨
         c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem) sel) mid
 
 /-- **The premises of `DeepAndHandOver` on the call `c`**, without that on the state at 842. -/
@@ -70,8 +70,8 @@ public section
 
 theorem DeepAndHandOver_holds [Host] : DeepAndHandOver := by
   intro c Ss k Sc St Sg Sr σ0 sc0 mCommit msg b w buf pin mid _ _ _ _ _ H E hP hsink hst hC hfr h
-  have hr : ∀ st, (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ c.Returned st →
-      (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem :=
+  have hr : ∀ st, ProverX64V3Clmul.Runtime.MemoryAbort st ∨ c.Returned st →
+      ProverX64V3Clmul.Runtime.MemoryAbort st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem :=
     fun _ => Or.imp_right fun h => ⟨h, h.2.2.2.2⟩
   refine (Call.s842_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool h).mono fun sel h =>
     ⟨h, Eventually.mono ?_ hr⟩

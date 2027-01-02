@@ -23,7 +23,7 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
 open ProverX64V3Clmul.DispKit (BackFrom)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (MemoryAbort)
 open ProverAsm.Contract.Prove.Cut
 open ProverAsm.Contract.Bus.Rows ProverX64V3Clmul.Shim.ProveJoin.Rows
 
@@ -124,13 +124,13 @@ theorem prove_return (h1 : ToExecution)
     obtain ⟨j, hj, e⟩ := first n
     rw [← e] at ho hr
     exact ⟨j, hj, ho, h5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j hj hr.back, hr⟩
-  have abort : ∀ n, AllocAbort (r n) → Ends eno r := fun n ha ↦ by
+  have abort : ∀ n, MemoryAbort (r n) → Ends eno r := fun n ha ↦ by
     obtain ⟨j, hj, e⟩ := first n
     exact h4 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j hj (e ▸ ha)
   rcases prove_errors P with ⟨n, h | h | ⟨i, c, σ, program, bl, m, B⟩⟩
   · exact .inr (.inr (good n h.1.outcome h.2))
   · cases h with
-    | memory h => exact .inl (abort n h)
+    | memory h => exact .inl (abort n (.inl h))
     | setup h => exact .inl (h6 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H n h)
     | random h => exact .inl (h8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H n h)
   obtain ⟨C, Rel, σ1, e, ks, ebl, kbl, mx, cold, T, pool, wp, sc, q, hq, E⟩ := h1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m n B
