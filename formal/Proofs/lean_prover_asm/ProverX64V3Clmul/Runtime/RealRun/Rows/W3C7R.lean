@@ -113,6 +113,7 @@ def fromExecutionK (stop : String) : List Premise := [
   .notChecked "AtProveExecution.pool" "no check yet: the state at the entry of prove_execution, with the executor's values",
   .notChecked "AtProveExecution.given" "no check yet: the state at the entry of prove_execution, with the executor's values",
   .notChecked "Trace" "a statement on the model",
+  .notChecked "fsBase" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
   .notChecked "eq_r" "free: r and i, an execution that is at the entry at the place i"] ++ contractsOf "ProveLibraryDf.contracts"
 
 /-- `BuildStack rt S` (`Bundles.lean`: the stack at 118 that main's segment theorems ask), by its parts, at `rt.budget = budget`. -/
