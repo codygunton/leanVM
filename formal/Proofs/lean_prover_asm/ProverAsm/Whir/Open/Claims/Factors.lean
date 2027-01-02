@@ -105,9 +105,9 @@ theorem claim_data (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hi : i < a
     unfold claimAt; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]; cases a.rest[i] <;> rfl
   have e2 : (pointOf a.μ a.rest[i]).offset = (claimAt a i).offset := by
     unfold claimAt; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]; cases a.rest[i] <;> rfl
-  have hp : (a.claimPtrs[i], 24 * (claimAt a i).lowPoint.length) ∈ a.regions.tail := by
+  have hp : 0 < (claimAt a i).lowPoint.length → (a.claimPtrs[i], 24 * (claimAt a i).lowPoint.length) ∈ a.regions.tail := fun h0 ↦ by
     have : (a.claimPtrs[i], a.rest[i]) ∈ List.zip a.claimPtrs a.rest := List.mem_iff_getElem?.mpr ⟨i, List.getElem?_zip_eq_some.mpr ⟨List.getElem?_eq_getElem hcl', List.getElem?_eq_getElem hi⟩⟩
-    refine List.mem_append_right _ (List.mem_map.mpr ⟨_, this, ?_⟩)
+    refine List.mem_append_right _ (List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, this, ?_⟩, decide_eq_true (by simp only; omega)⟩)
     simp only [e1]
   have hq : (a.claims, stackClaimBytes * a.rest.length) ∈ a.regions.tail := by simp [OpenArgs.regions]
   rw [e1] at hv hpt hfit
@@ -144,7 +144,7 @@ theorem claim_data (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hi : i < a
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact key _ (by omega)
   obtain ⟨cap, hc, h8, h16, -⟩ := hv
-  have seenP : ∀ j (h : j < (claimAt a i).lowPoint.length), Seen S m0 16 m.dmem (off p (24 * j), 24) := fun j hj ↦ (clr_arg E hB hp (by simp only; omega) hmp).part (by simp only; omega) (by decide)
+  have seenP : ∀ j (h : j < (claimAt a i).lowPoint.length), Seen S m0 16 m.dmem (off p (24 * j), 24) := fun j hj ↦ (clr_arg E hB (hp (by omega)) (by simp only; omega) hmp).part (by simp only; omega) (by decide)
   have inP : ∀ j (h : j < (claimAt a i).lowPoint.length) q, InRange (off p (24 * j)) 24 q → InRange p (24 * (claimAt a i).lowPoint.length) q := fun j hj q hq ↦ by
     obtain ⟨t, ht, rfl⟩ := range_ex hq
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -157,8 +157,8 @@ theorem claim_data (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hi : i < a
     rw [clr_ne (arg_byte hE hq (hsub _ (inRange_lt' hj))).2.2.2.2.1]
     exact (key j hj).symm ▸ hmc j hj
   · have h1 := esBytes_get hpt.2 hj
-    exact fun t ht ↦ (clr_keep E hB hp (by rw [h1 t ht]; rfl) (inP j hj _ (inRange_lt' (by rwa [NativeProver.Transcript.length_toBytes] at ht)))).trans (h1 t ht)
-  · exact arg_own hE hk hp (mapped_keep hmp (inP j hj q hq)) (inP j hj q hq) hb hx
+    exact fun t ht ↦ (clr_keep E hB (hp (by omega)) (by rw [h1 t ht]; rfl) (inP j hj _ (inRange_lt' (by rwa [NativeProver.Transcript.length_toBytes] at ht)))).trans (h1 t ht)
+  · exact arg_own hE hk (hp (by omega)) (mapped_keep hmp (inP j hj q hq)) (inP j hj q hq) hb hx
 
 /-- **One factor.** -/
 theorem factor_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) {j : Nat} (hj : j < a.μ)
