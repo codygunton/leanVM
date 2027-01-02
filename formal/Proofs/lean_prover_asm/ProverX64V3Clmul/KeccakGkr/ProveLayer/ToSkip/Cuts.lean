@@ -187,17 +187,26 @@ structure GroupsCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d 
   groupsVec : FW m0 m 2432 (nGroups a) ∧ FW m0 m 2440 g.toNat ∧ FW m0 m 2448 (nGroups a)
   groups : ∀ j < nGroups a, Skip.WordsAt m.dmem (g + BitVec.ofNat 64 (24 * j)) 3 (groupPolys (basisAt x.s) a.claim j)
 
+/-- The words that a skip round has: those of `WordsV`, but the operands of a product by the point are gone (the skip phase writes their places); the point's split form stays. -/
+structure WordsR (a : LayerArgs) (m0 : MachineData) (P : Ptrs1) (d : Nat) (x : LayerState) (m : DataMem) : Prop where
+  packW : WordAt m (lf m0 8) 8 P.packW.toNat
+  limit : WordAt m (lf m0 640) 8 (2 ^ 63 - 128)
+  point : SplitAt m (lf m0 1416) (lf m0 992) x.s
+  value : ElemAt m (lf m0 1888) (x.value a.claim)
+  kappa : SplitAt m (lf m0 1648) (lf m0 1000) (kappaOf x.s)
+  perPack : PerPackAt a d P m
+
 /-- **The head of skip round `i`** (2975), `i ≤ 3`: the ternary sums `sums` at RBX, `3 ^ (4 - i)` of them, whose coefficients are those of the specification's round; the next claim's point has `i` coordinates. -/
 structure RoundHead [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends Common rt S a d i m0 lines P.toPtrs1
-      (polyBlocks P.toPtrs1 P.basis P.toField P.polys ++ [(P.sums, 24 * 3 ^ (4 - i)), (P.point, 24 * a.claim.point.length)]) x sp pf pv σc m where
+      ((P.point, 24 * a.claim.point.length) :: (P.sums, 24 * 3 ^ (4 - i)) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   range : i < 4
   r15 : reg m .r15 = BitVec.ofNat 64 i
   rdi : reg m .rdi = lf m0 5312
   rbx : reg m .rbx = P.sums
-  wordsV : WordsV a m0 P.toPtrs1 d x m.dmem
+  wordsR : WordsR a m0 P.toPtrs1 d x m.dmem
   field : PowerFieldAt m0 P.basis P.toField x.s m.dmem
   polysPtr : FW m0 m 344 P.polys.toNat
   polys : PolysAt a P.polys x.s m.dmem

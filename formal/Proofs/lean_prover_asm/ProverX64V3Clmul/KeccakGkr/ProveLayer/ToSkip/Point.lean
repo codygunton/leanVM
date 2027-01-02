@@ -71,14 +71,14 @@ def toSquare : To where
   words := [(0, 49872, .load 0 2384 8), (0, 49880, .load 0 2392 8), (0, 49888, .load 0 2400 8), (0, 48, .load 0 2392 8), (0, 56, .load 0 2400 8)]
   fr := [(48, 64), (49872, 49896)]
 
-abbrev xS (a b : Sym) : Sym := .bin .xor .W64 a b
+abbrev ptXor (a b : Sym) : Sym := .bin .xor .W64 a b
 
 /-- At `<E as Mul>::mul`: `t² + t + x⁶¹`. -/
 def toMul : To where
   stop := .call eMulLabel 1272
   rsp := 8
   regs := [(.rdi, .ptr 0 (.ofNat 2416)), (.rsi, .ptr 0 (.ofNat 11472)), (.rdx, .label ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.199"), (.r14, .reg .r14)]
-  words := [(0, 11472, xS (.lit 2305843009213693952) (xS (.reg .rbx) (.load 0 11472 8))), (0, 11480, xS (.load 0 48 8) (.load 0 11480 8)), (0, 11488, xS (.load 0 56 8) (.load 0 11488 8))]
+  words := [(0, 11472, ptXor (.lit 2305843009213693952) (ptXor (.reg .rbx) (.load 0 11472 8))), (0, 11480, ptXor (.load 0 48 8) (.load 0 11480 8)), (0, 11488, ptXor (.load 0 56 8) (.load 0 11488 8))]
   fr := [(11472, 11496)]
 
 /-- At `mu_at`: the point. -/
@@ -191,7 +191,7 @@ theorem toF_offset : toF keccakPointOffset = ⟨2305843009213693952#64, 0#64, 0#
   show (⟨(toF keccakPointOffset).c0, (toF keccakPointOffset).c1, (toF keccakPointOffset).c2⟩ : ProverAsm.FieldE.F192) = _
   rw [h.1, h.2.1, h.2.2]
 
-theorem ev_xor [Kraken.Labels] (a b : Sym) (env : Env) : (xS a b).eval env = a.eval env ^^^ b.eval env := by
+theorem ev_xor [Kraken.Labels] (a b : Sym) (env : Env) : (ptXor a b).eval env = a.eval env ^^^ b.eval env := by
   show BinOp.apply .xor .W64 _ _ = _
   simp [BinOp.apply]
 
