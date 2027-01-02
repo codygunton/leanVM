@@ -49,11 +49,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr T : Nat} {σ0 : RtState} {pool wp
 /-- **From the entry to the end of the samples** (0 to 776), over the outer memory of the code that does not dispatch.
 -/
 theorem quiet_to776 {Stp : MachineState → Prop} (hp : Placed code k) (hmal : MallocSpec rt Sr) (hlay : LeafLayoutOr Stp rt Sr) (hD : DuplexSpec)
-    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hDS : duplexStack + fsz ≤ S) :
+    (h : BalanceInputs rt S σ0 a m0) (hi : rt.Inv σ0 m0.dmem) (hSr : Sr + fsz ≤ S) (hDS : duplexStack + fsz ≤ S) :
     Eventually (step1 Host.exe) (fun st => Refused776 Stp k ⟨m0, Host.addrOf (k + c0.i)⟩ st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB
       (PSm rt σ0 m0 a (ShQ a) (2 ^ a.L.logBytecode) 17) g st (rtRel σ0.own)) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
-  refine Eventually.bind (entry_step hp hmal hSr h) fun s1 ⟨c, r0, hc, _, h1⟩ => ?_
+  refine Eventually.bind (entry_step hp hmal hSr h hi) fun s1 ⟨c, r0, hc, _, h1⟩ => ?_
   have r1 := r0.trans hc.run
   refine Eventually.bind (eventually_reaches (tuples_step hp h hS h1)) fun s2 ⟨h2, r2⟩ =>
     h2.elim (fun h2 => .done _ (.inl (.inl ⟨45, c, s1, .inl rfl, r0, hc, h2.1, r2, h2.2⟩))) fun ⟨_, h2⟩ => ?_
@@ -69,12 +69,12 @@ theorem quiet_to776 {Stp : MachineState → Prop} (hp : Placed code k) (hmal : M
 /-- **From the entry to the end of the samples** (0 to 776): a refused allocation, or `cB` with the pool ready for the
 first dispatch (`P776`), over the outer memory of the code that dispatches. -/
 theorem run_to776 {Stp : MachineState → Prop} (hp : Placed code k) (hmal : MallocSpec rt Sr) (hlay : LeafLayoutOr Stp rt Sr) (hD : DuplexSpec)
-    (h : BalanceInputs rt S σ0 a m0) (hpool : BalancePool S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
+    (h : BalanceInputs rt S σ0 a m0) (hi : rt.Inv σ0 m0.dmem) (hpool : BalancePool S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz ≤ S)
     (hDS : duplexStack + fsz ≤ S) :
     Eventually (step1 Host.exe) (fun st => Refused776 Stp k ⟨m0, Host.addrOf (k + c0.i)⟩ st ∨ ∃ σ g, At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) cB
       (P776 rt σ0 T pool wp cell sc m0 a σ) g st (rtRel σ0.own)) ⟨m0, Host.addrOf (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
-  refine (quiet_to776 hp hmal hlay hD h hSr hDS).mono fun st hst => hst.imp_right fun ⟨g, hA⟩ => ?_
+  refine (quiet_to776 hp hmal hlay hD h hi hSr hDS).mono fun st hst => hst.imp_right fun ⟨g, hA⟩ => ?_
   obtain ⟨σ, hP⟩ := hA.p
   have hrt : RtAt rt σ0 m0 σ st.data := hP.1.1.2.2.2.2.2.2.2.1
   have hk := hP.1.2.1

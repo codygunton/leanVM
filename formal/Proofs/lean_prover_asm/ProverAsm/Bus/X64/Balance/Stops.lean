@@ -101,6 +101,12 @@ sym_walk wStop5993 := run code jumpTargets [] 5993 (init [fsz + 72] [(.rsp, .ptr
 sym_walk wStop5998 := run code jumpTargets [] 5998 (init [fsz + 72] [(.rsp, .ptr 0 8)])
 sym_walk wStop6003 := run code jumpTargets [] 6003 (init [fsz + 72] [(.rsp, .ptr 0 8)])
 
+/-- The layout that a refused allocation's block passes to `handle_error`: after `__rust_alloc`, R15's; after `malloc(432)`, `8`. -/
+theorem wStop3818_rdi : wStop3818.S0.reg .rdi = some (.reg .r15) := by decide +kernel
+theorem wStop4747_rdi : wStop4747.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wStop4749_rdi : wStop4749.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wStop4751_rdi : wStop4751.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 end
 
 public section
