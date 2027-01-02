@@ -140,7 +140,7 @@ theorem plan_end (hM : PlanMem s.dmem e ls hp) {m : MachineData} (hwp : BitVec.o
 
 /-- **`Plan::new`'s job at the site.** -/
 theorem PlanAt.jobTo (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s) (hd : DrainSpecMachine rt Sd cell sc.off)
-    (hcl : ∀ w < T, ClosFn rt Sd (sc.tbs w) stop) :
+    (hcl : ∀ w, ClosFns rt Sd (sc.tbs w) stop) :
     JobTo site rt S σ0 T pool wp cell sc mE F Sd l σ (planJob e) (planJ s.dmem e ls hp) (fun _ ↦ JobRd s.dmem e ls hp) (fun c ↦ e.Slots c.start c.stop)
       (fun _ d σ' l' ↦ PlanEnd s.dmem e ls hp T σ l d σ' l') (e.Slots 0 e.tasks) stop s := by
   have hW : ∀ c q, ClaimOf T e.tasks c → e.Slots c.start c.stop q → e.Slots 0 e.tasks q := fun c q hc ↦ slots_sub h.mem.slotsNW (Nat.le_of_lt hc.1) hc.2.1
@@ -160,9 +160,11 @@ theorem PlanAt.jobTo (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s)
     unfold NoWrap at h1
     show e.tasks < _
     omega
-  · have hrun := plan_claims (T := T) (tbs := sc.tbs) (job := planJob e) (cell := cell) (J := planJ s.dmem e ls hp) h.mem hcl rfl rfl rfl fun _ h ↦ h
-    refine (ClaimRunSlots.dispatch hd hA (ids := False) (fun c hc m' ks h1 h2 h3 h4 hh h5 ↦ hrun c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
-      (h5 q hq).trans (hm q (hq.1.imp_right (hW c q hc)))) (plan_use h.mem rfl _) hJ (fun q hq ↦ ?hole) (fun hx ↦ False.elim hx)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+  · have hrun := fun short ↦ @plan_claims (Host.because short)
+    have hca : ∀ st, allocN _ st → stop st := (hcl 0).1
+    refine (ClaimRunSlots.dispatch hd hA (ids := False) (orCause_ok allocN_ok hA.stops) (fun short c hc m' ks h1 h2 h3 h4 hh h5 ↦
+      hrun short (T := T) (tbs := sc.tbs) (job := planJob e) (cell := cell) (J := planJ s.dmem e ls hp) (h.mem.because short) (fun w _ ↦ (hcl w).2 short) rfl rfl rfl (fun _ h ↦ h) c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
+      (h5 q hq).trans (hm q (hq.1.imp_right (hW c q hc)))) (plan_use h.mem rfl _) hJ (fun q hq ↦ ?hole) (fun hx ↦ False.elim hx)).mono fun st hx ↦ hx.imp (fun h ↦ h.stop allocN_here (hca _)) fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case done =>
       obtain ⟨-, -, -, -, -, hγ⟩ := hγ.out
       obtain ⟨h1, h2⟩ := plan_end h.mem (there_wp hA.there) hγ
@@ -175,7 +177,7 @@ theorem PlanAt.jobTo (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s)
 theorem plan_site (hp' : NativeRustcX64.Placed site.code k) {s : MachineState} (P : Pt site rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
     (hpc : s.pc = Host.addrOf (k + 262)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk stop)
     (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s.data) (hd : DrainSpecMachine rt Sd cell sc.off)
-    (hcl : ∀ w < T, ClosFn rt Sd (sc.tbs w) stop) :
+    (hcl : ∀ w, ClosFns rt Sd (sc.tbs w) stop) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteTo site k rt T pool wp cell sc F Sd l σ (planJ s.data.dmem e ls hp)
       (fun _ d σ' l' ↦ PlanEnd s.data.dmem e ls hp T σ l d σ' l') (e.Slots 0 e.tasks) s.data σ1 l1 st) s :=
   site_to site_ok hp' P hpc hrsp hdf hbud hst (h.jobTo hd hcl)

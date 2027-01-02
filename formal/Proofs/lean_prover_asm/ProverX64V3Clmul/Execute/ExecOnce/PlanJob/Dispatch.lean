@@ -174,7 +174,7 @@ theorem dispatch_381_of (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     {Stp Cs : MachineState → Prop} {w : DataMem} {W : BitVec 64 → Prop} (hW : PoolUninit ms.dmem → PoolEndsOf W Stp rt tb off) (hp0 : ∀ r Hq d, Sh'.At r d Hq → PoolOf W d) (hset : StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, Sh'.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLinkOf (PoolOf W) Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
@@ -401,7 +401,7 @@ theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     {Stp Cs : MachineState → Prop} {w : DataMem} (hset : StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, Sh'.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
@@ -416,7 +416,7 @@ theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs 
     {Stp Cs : MachineState → Prop} (hset : StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) :
@@ -431,7 +431,7 @@ theorem planDispatchP (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
     {Stp Cs : MachineState → Prop} (hset : StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
-    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs)
     (hlink : ∀ r Hq L d, c.fr.RtNow (plainView r Hq) L d → c.fr.Keeps d → Sh'.At r d.dmem Hq →
       HeldLink Sh' (readyVocab tb cell off σs ms) rt (InRegions (proveImage.writable ++ proveImage.cells tb)) r d Hq) :
     PlanDispatchP Stp R k c nc hs ctrl N tb (EoDone c nc hs ctrl N) := fun _ _ hA ↦

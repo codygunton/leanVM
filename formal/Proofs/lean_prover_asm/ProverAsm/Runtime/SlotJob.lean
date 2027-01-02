@@ -152,7 +152,7 @@ theorem LocalEnd.mono [Host] {e : MachineData} {X : BitVec 64 → Prop} {D : Dis
   obtain ⟨cs, gs, l, h1, h2, h3⟩ := h
   exact ⟨cs, gs, l, h1, fun c hc ↦ ⟨hQ _ _ (h2 c hc).1, (h2 c hc).2⟩, h3⟩
 
-theorem Safe.post_mono [Host] {D : Disp} {Post Post' : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop}
+theorem Safe.post_mono {H : Host} {D : Disp} {Post Post' : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop}
     {fp : X → Conf → Nat → Foot} (h : Safe D Post Inv fp) (hp : ∀ γ M, Post γ M → Post' γ M) : Safe D Post' Inv fp :=
   ⟨h.init, h.good, h.start, h.move, h.ret, fun x C hI hw hn M hv hid ↦ hp _ _ (h.fin x C hI hw hn M hv hid)⟩
 

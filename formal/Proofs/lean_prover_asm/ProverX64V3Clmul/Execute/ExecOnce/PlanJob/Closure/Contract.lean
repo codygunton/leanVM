@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next.Contract
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecutePlanClosure0
 import ProverAsm.Heavy
@@ -77,6 +78,15 @@ def closEnds (y : ClosArgs) : Nat := endsFrom y.ls y.start (y.stop - y.start)
 /-- **The closure in a claim**, with `S` bytes of stack. -/
 def ClosFn [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (stop : MachineState → Prop) : Prop :=
   ∀ y, AllocFn rt S tb stop (closEnds y) (Kraken.label! ProverX64V3Clmul.Execute.ExecutePlanClosure0.entryLabel) (ClosPre S y) (ClosPost y)
+
+/-- **The closure's contract in a claim of a dispatch**: its only stop is a failed allocation, with the cause that the contract of the pool asks for (`orCause`). -/
+def ClosFns [H : Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (Cs : MachineState → Prop) : Prop :=
+  (∀ st, allocN H st → Cs st) ∧ ∀ short : Prop, @ClosFn (Host.because short) rt S tb (orCause allocN Cs short)
+
+/-- On the caller's own thread the cause is the host's. -/
+theorem ClosFns.here [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {Cs : MachineState → Prop} (h : ClosFns rt S tb Cs) : ClosFn rt S tb Cs := by
+  have h1 := h.2 Host.refuses
+  rwa [show orCause allocN Cs Host.refuses = Cs from funext fun st ↦ propext ⟨fun hs ↦ hs.elim (h.1 st) id, .inr⟩] at h1
 
 /-! ## The model -/
 
