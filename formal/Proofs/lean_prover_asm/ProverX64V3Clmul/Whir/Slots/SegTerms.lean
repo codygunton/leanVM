@@ -105,7 +105,7 @@ end
 
 public section
 
-theorem lookA_sound [Host] {env : Env} {s : Sym} {g : Loc} (h : lookA s = some g) : s.eval env = gSpillOf (g.sym.eval env >>> 60) := by
+theorem lookA_sound [Kraken.Labels] {env : Env} {s : Sym} {g : Loc} (h : lookA s = some g) : s.eval env = gSpillOf (g.sym.eval env >>> 60) := by
   unfold lookA at h
   split at h
   · rename_i m g' _

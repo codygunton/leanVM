@@ -31,7 +31,7 @@ def Loose (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat) (rs : List
 /-- **From one memory of a call to a later one**, with the runtime's states and the workers' lines there: nothing is unmapped, owned by the
 runtime or a worker's line that was not `Loose`; the threads and the workers' array's place are the same; a worker started since has
 the record that the runtime's state names; the workers' own numbers, in the blocks that the runtime's state names, are kept (`ids`). -/
-structure CallSince [Host] (T : Nat) (pool wp : BitVec 64) (rs : List (BitVec 64 × Nat)) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
+structure CallSince [Kraken.Labels] (T : Nat) (pool wp : BitVec 64) (rs : List (BitVec 64 × Nat)) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (d : DataMem)
     (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (d' : DataMem) : Prop where
   kept : KeptOff (Loose σ T lines rs d) d d'
   own : ∀ q, σ'.own q → Loose σ T lines rs d q
@@ -151,7 +151,7 @@ end
 /-- **What the entry `m` of a function that dispatches says of the pool's bytes**: the runtime, the pool and its threads in place
 (`RtPre`, `PoolReady`, `SharedApart`); the workers' scratches off the stack; the blocks `rs` that the function may give back off the stack,
 the GOT and the words that only the threads' code reads (a contract that lists a read-only region on one of them has it not in `rs`: `SharedApart.of_sub`); and the `call` slot of the job's vtable `vt` mapped and off all of these. -/
-structure EntryOk [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure EntryOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (rs : List (BitVec 64 × Nat)) (vt : BitVec 64) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   ready : PoolReady σ T pool wp cell sc m.dmem

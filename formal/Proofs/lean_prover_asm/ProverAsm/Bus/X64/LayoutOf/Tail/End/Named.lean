@@ -71,11 +71,11 @@ theorem named_null {l : Label} {i : Nat} {c r st : MachineState} (hl : l = "mall
   · obtain ⟨h0, hm⟩ := own_sites.1 i hi
     have hm := stageOf_lib (k := k) (f := "malloc") (fails := (· = 0)) rfl hm
     rw [Nat.sub_add_cancel h0] at hm
-    exact .lib hm hs.symm ha
+    exact .lib hm (hs.1.elim (fun h ↦ .inr ⟨h, hs.2⟩) fun h ↦ .inl ⟨h.1, h.2, hs.2⟩) ha
   · obtain ⟨h0, hm⟩ := own_sites.2 i hi
     have hm := stageOf_lib (k := k) (f := "calloc") (fails := (· = 0)) rfl hm
     rw [Nat.sub_add_cancel h0] at hm
-    exact .lib hm hs.symm ha
+    exact .lib hm (hs.1.elim (fun h ↦ .inr ⟨h, hs.2⟩) fun h ↦ .inl ⟨h.1, h.2, hs.2⟩) ha
 
 /-- **The callees' contracts, their stops tied to their calls.** -/
 theorem calL_ends {rt : Runtime} {Sc : Nat} (C : CalL AllocAbort rt Sc) : CalL (Ends k s0) rt Sc :=

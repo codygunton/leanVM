@@ -18,7 +18,7 @@ open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 section
 variable [Host]
 
-theorem refusedExit_abort {st : MachineState} (h : RefusedExit st) : AllocAbort st := h.elim (fun h ↦ .of_raw h.1 h.2) .of_alloc
+theorem refusedExit_abort {st : MachineState} (h : RefusedExit st) : AllocAbort st := h.elim (fun h ↦ .of_raw h.1 h.2.1 h.2.2) fun h ↦ .of_alloc h.1 h.2
 
 theorem sites_exit {k : Nat} {calls : List (Nat × Label)} {s : LibSite} (h : s ∈ sitesOf k calls) : s.exit = RefusedExit := by
   unfold sitesOf at h

@@ -133,25 +133,18 @@ theorem fail_leafB_raw (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896)) {tgt : Nat → Option EdgeB}
     {lim : List (Nat × Nat × Nat)} {lf : Leaf} (hl : leafOkB A tgt lim lf = true) (hf : failLf lf = true)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) : Eventually (step1 Host.exe) FailStop st1 := by
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) (href : Host.refuses) :
+    Eventually (step1 Host.exe) FailStop st1 := by
   obtain ⟨d, hd, hc⟩ := failLf_at hf
   rcases leafOkB_cases hl with ⟨i, hs, -, hrsp⟩ | ⟨i, e, hs, hi, -⟩ | ⟨l, e, hs, -⟩
   · rw [hs] at hpc
-    exact fail_leaf_rawB hp hA hrs hm hrsp hf hs hpc
+    exact fail_leaf_rawB hp hA hrs hm hrsp hf hs hpc href
   · rw [hd] at hs
     cases hs
     rw [hc] at hi
     cases hi
   · rw [hd] at hs
     rcases hs with hs | hs <;> cases hs
-
-/-- **A leaf at a failed allocation's call** (`failLf`) that `leafOkB` accepts: the run is in `Stp`. -/
-theorem fail_leafB (a : BuildArgs) {Stp : MachineState → Prop} [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
-    (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896)) {tgt : Nat → Option EdgeB}
-    {lim : List (Nat × Nat × Nat)} {lf : Leaf} (hl : leafOkB A tgt lim lf = true) (hf : failLf lf = true)
-    {st1 : MachineState} (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 lf.stop) : Eventually (step1 Host.exe) Stp st1 :=
-  (fail_leafB_raw hp hA hrs hl hf hm hpc).mono fun s h => StopOk.fail (a := a) s h
 
 end
 

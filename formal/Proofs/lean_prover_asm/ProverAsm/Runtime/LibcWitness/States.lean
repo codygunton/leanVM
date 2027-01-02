@@ -35,7 +35,7 @@ def memOf (rb hb : Nat → UInt8) : DataMem :=
 
 /-- `memOf rb hb` with RSP at `0x40000000`. -/
 def machOf (rb hb : Nat → UInt8) : MachineData where
-  fsBase := 0
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   regs := { rsp := 0x40000000 }
   dmem := memOf rb hb
 

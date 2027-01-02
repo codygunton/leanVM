@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Prove
+public import ProverAsm.Runtime.LibcWitness.ThreadBase
 
 /-!
 # The System V conjuncts of `EntryPre` together
@@ -20,7 +21,7 @@ open NativeRustcX64 ProverAsm.Statement
 
 /-- An entry state: RSP at `0x6000008`, the direction flag at Kraken's default. -/
 def abiState : MachineData where
-  fsBase := 0
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   regs := { rsp := 0x6000008 }
 
 theorem abiState_abi : (rspOf abiState).toNat % 16 = 8 ∧ abiState.df = false := by decide +kernel

@@ -197,6 +197,12 @@ theorem firstAt_iff (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hb : s.data
   | done s h => exact .done _ h
   | step s mid hs _ ih => exact .step _ mid (fun _ ↦ (step_shut hs.1).2 hs.2) ih
 
+/-- A run before the first arrival keeps the FS base. -/
+theorem FirstAt.keepsBase (h : FirstAt Bad G s) : FirstAt Bad (fun r ↦ G r ∧ r.data.fsBase = s.data.fsBase) s := by
+  induction h with
+  | done s h => exact .done _ ⟨h, rfl⟩
+  | step s mid hs _ ih => exact .step _ _ ⟨hs.1, stepOn_fs hs.2⟩ fun r hr ↦ eventually_weaken _ _ _ _ (fun _ h ↦ ⟨h.1, h.2.trans hr.2⟩) (ih r hr.1)
+
 /-- **A theorem for each host gives the first arrival**, from its premises `P` at the host with data at `Bad`. -/
 theorem firstAt_of_hosts (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hb : s.data.fsBase = Host.tp) {P : Host → Prop} (h : ∀ [H : Host], P H → Eventually (step1 Host.exe) G s) (hP : P (H.mask (AtBad Bad))) : FirstAt Bad G s :=
   (firstAt_iff hL hb).2 (@h (H.mask (AtBad Bad)) hP)

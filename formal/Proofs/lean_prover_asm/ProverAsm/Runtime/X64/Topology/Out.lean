@@ -24,8 +24,8 @@ open ProverX64V3Clmul.DispKit (Trace BackFrom CallThen eventually_of_all_traces)
 
 @[expose] public section
 
-/-- **In each execution the call at `st` comes to `P` if it returns.** Nothing is said of whether it returns. -/
-def OnRuns [Host] : Hrk.CallRel := fun st P ↦ ∀ t, Trace t → CallThen t st P
+/-- **In each execution of the host's thread the call at `st` comes to `P` if it returns.** Nothing is said of whether it returns. -/
+def OnRuns [Host] : Hrk.CallRel := fun st P ↦ ∀ t, Trace t → (t 0).data.fsBase = Host.tp → CallThen t st P
 
 /-- **The ends of the setup**, with the named calls of `TopoStop` as its stops. -/
 abbrev TopoOut [Host] : MachineState → Prop := TopologyInitEnd TopoStop
@@ -69,8 +69,8 @@ theorem request_out {l : Label} (hl : l ∈ topoRequests) (hsys : l = "syscall" 
   by_cases hu : ∃ t, Trace t ∧ t 0 = st ∧ ∀ j, 0 < j → ¬ BackFrom st.data (t j)
   · obtain ⟨t, h1, h2, h3⟩ := hu
     exact .done _ (.inr (.request ⟨l, hl, hpc, hsys, t, h1, h2, .inl h3⟩))
-  · refine eventually_of_all_traces fun t ht h0 ↦ ?_
-    rcases h t ht 0 h0 with ⟨j, -, hj⟩ | hn
+  · refine .ofThread fun hb ↦ eventually_of_all_traces fun t ht h0 ↦ ?_
+    rcases h t ht (by rw [h0]; exact hb) 0 h0 with ⟨j, -, hj⟩ | hn
     · exact ⟨j, .inl hj⟩
     · exact absurd ⟨t, ht, h0, hn⟩ hu
 
@@ -127,8 +127,8 @@ theorem ask_loop {l : Label} (hl : l ∈ topoRequests) {e : BitVec 64} {a : Int6
 
 /-- A contract with less asked, and less said. -/
 theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.weaken {l : Label} {P' : MachineData → Prop} {Q' : MachineData → MachineData → Prop} (h : CallSpec OnRuns l P Q) (hP : ∀ m, P' m → P m)
-    (hQ : ∀ m m', P' m → Q m m' → Q' m m') : CallSpec OnRuns l P' Q' := fun m hm t ht i hi ↦
-  (h m (hP m hm) t ht i hi).imp_left fun ⟨j, hj, h1, h2, h3⟩ ↦ ⟨j, hj, h1, h2, hQ _ _ hm h3⟩
+    (hQ : ∀ m m', P' m → Q m m' → Q' m m') : CallSpec OnRuns l P' Q' := fun m hm t ht hb i hi ↦
+  (h m (hP m hm) t ht hb i hi).imp_left fun ⟨j, hj, h1, h2, h3⟩ ↦ ⟨j, hj, h1, h2, hQ _ _ hm h3⟩
 
 /-- **A walk that is cut at certain states** (`Cut`), from its start `st`: it comes to its goal, or there is an execution from the start that after each place is in such a state once more. -/
 theorem reads_end {Goal Cut : MachineState → Prop}

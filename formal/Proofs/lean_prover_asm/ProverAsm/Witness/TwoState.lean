@@ -71,7 +71,7 @@ def Busy (q : BitVec 64) : Prop :=
     (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) ∨ ∃ s ∈ busyStatics, Win s.1 q
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- The memory with the allocation. -/
 def dH (G C : Label → Nat) : DataMem := storeAll (dW G C) heapEnts

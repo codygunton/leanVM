@@ -25,13 +25,13 @@ def busStack (S0 : Nat) : Nat := S0 + 73728
 
 /-- **The vtables `vs` of a function's jobs, which `drain` reads after the function wrote its frame**: off what the call writes (`rw`), off the stack, none of the runtime's, of the pool's or of the
 scratches'. (`TablePre` has these clauses.) -/
-def VtablesOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (rw : List (BitVec 64 × Nat)) (vs : List (Label × Label)) (m : MachineData) : Prop :=
+def VtablesOff [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (rw : List (BitVec 64 × Nat)) (vs : List (Label × Label)) (m : MachineData) : Prop :=
   let ro := vtableRegions (dispatchVtables vs)
   RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro
 
 /-- **The bytes `p` are none that a dispatch reads or that the pool's threads may write at any time**, and not the dispatcher's `IN_TASK`. So they stay across every dispatch of the call, which changes
 both. -/
-def ThreadsOff [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (p : BitVec 64 → Prop) (d : DataMem) : Prop :=
+def ThreadsOff [Host] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (p : BitVec 64 → Prop) (d : DataMem) : Prop :=
   ∀ q, p q → ¬ (DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q) ∧ q ≠ tb + addrOf inTaskDtpoffLabel
 
 /-- **The bus's data are those of an honest run**: the layout and the columns are the specification's witness of an execution. Of it follow the columns' lengths, the sizes' bounds, and that the push
@@ -51,7 +51,7 @@ overflows; and five clauses that the precondition does not have:
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
 Conditions not shown together: no example state is a whole honest run, and the example of the parts (`Witness/BusRows.lean`) has one thread. -/
-structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
+structure BalanceCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
   pre : BalancePre rt S σ T pool wp cell sc a m
   inputs : BalanceInputs rt S σ a m
   tbs : sc.tbs 0 = tb
@@ -74,7 +74,7 @@ def bf (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - 2456#64 + BitVec.o
 def balancePs (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
 
 /-- **What a cut in `prove_balance` keeps of the call `a` entered at `m0`** (`BodyKept`), RSP `δ` below the body's (`8` at a callee's entry), and the inputs. The call may take the proof's block alone. -/
-structure BalanceKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (σ' : RtState)
+structure BalanceKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop extends
     BodyKept rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) (bf m0 0 - BitVec.ofNat 64 δ)
       [(.rbx, bf m0 2408), (.r12, bf m0 2416), (.r13, bf m0 2424), (.r14, bf m0 2432), (.r15, bf m0 2440), (.rbp, bf m0 2448)] m0 σ' lines own m where
@@ -94,7 +94,7 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 vtables are none of the bytes that a dispatch reads from the pool or that the pool's threads write (`vtablesOff`), so they stay across each dispatch, during which a worker can start;
 and so are its constants: off the scratches, the dispatcher's `IN_TASK` and the GOT slots. `runs`: each run of ones that a tree lists ends in the tree. Without it a layer could list so many
 runs that a `Vec` of them has no size, which is a panic. -/
-structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
+structure ProductsCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
   root : rootOf g.D (g.P 1) = rootOf g.D (g.P 0)
@@ -163,7 +163,7 @@ def DecompositionLoop [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) 
       ∀ l < 3, FormsHeld own st.data.dmem (bf m0 (1888 + 24 * l)) (sideForms a s l)
 
 /-- **`leaf::prove_balance` has returned at `st`**, from its call at `m0`. `BytecodeShareReturn` says what it gives. -/
-def BalanceBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+def BalanceBack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   ∃ σ' own s sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) m0 σ' own st ∧
     transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs m0) a.ps sp bytes ∧
     ClaimsHeld own st.data.dmem (reg m0 .rdi) (busProofOf a s).claims ∧ VecHeld own st.data.dmem (off (reg m0 .rdi) 24) s.point ∧

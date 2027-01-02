@@ -299,7 +299,11 @@ theorem c60_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (hcase.resolve_right fun h => h.1 (by
+        have h0 := hc.1
+        change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 34) (g 34)) (BitVec.ofNat 64 0) = true at h0
+        rw [eq64, and64, BitVec.and_self] at h0
+        simpa using h0)).2.2))
   · have hr16 : 16 ≤ r := by
       have hc1 := hc.1
       simp only [SBool.eval, Bool.not_eq_true'] at hc1

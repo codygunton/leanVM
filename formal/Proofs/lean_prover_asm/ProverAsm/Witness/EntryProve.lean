@@ -127,7 +127,7 @@ theorem stack_low {n : Nat} (hn : n ≤ 0x4000) :
 /-- The entry's state: `EntryLoaded`'s with this memory. -/
 def mP (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
-  fsBase := 0
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   dmem := dP G C
 
 theorem dP_get (p : BitVec 64) :

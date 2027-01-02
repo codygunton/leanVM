@@ -195,7 +195,7 @@ theorem nextQ {σ : RtState} {h n h' : Nat} (H : HeapQ ws G C σ h) (hn : (h, n)
       rw [← heap_split, Nat.add_sub_cancel' (by omega)] at this
       exact this
     exact ⟨fun i hi ↦ by rw [hr i hi]; rfl, (word_eq hr).trans k5⟩
-  have A := HeapInv.alloc (m := { fsBase := 0, regs := {}, dmem := dQ ws h G C }) (d := dQ ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 k3 k4 (bumpQ h64) hsize
+  have A := HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := {}, dmem := dQ ws h G C }) (d := dQ ws (bumpNext h n) G C) H.1 H.2.1 H.2.2 k3 k4 (bumpQ h64) hsize
     (fun p h1 _ ↦ dQ_bump h1) fun p hp ↦ dQ_some (by
       have hp : ((dQ ws h G C).get? p).isSome := hp
       rw [dQ_get] at hp

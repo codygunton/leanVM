@@ -23,9 +23,8 @@ open NativeRustcX64.Sym (findWrite)
 public section
 variable [Host] {k : Nat}
 
-omit [Host] in
 /-- A C function's GOT slot's bytes, from the word `GotSlots` gives. -/
-theorem got_bytes [Host] {env : Env} {r : Nat} {f : Label} (hb : env.base r = gotAddr f)
+theorem got_bytes {env : Env} {r : Nat} {f : Label} (hb : env.base r = gotAddr f)
     (h : WordAt env.mem0 (gotAddr f) 8 (Kraken.label! f).toBitVec.toNat) :
     ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (0 + i)) =
       some (Sym.byteOf ((Sym.label f).eval env) i) := fun i hi ↦ by
@@ -34,13 +33,12 @@ theorem got_bytes [Host] {env : Env} {r : Nat} {f : Label} (hb : env.base r = go
 
 /-- The environment of a block from `callS f`: the frame's `33896` bytes from `F - 8` and `f`'s GOT
 slot, read-only; the return address `ret`. -/
-@[expose] def callEnv [Host] (m : MachineData) (F : BitVec 64) (f : Label) (ret : Int64) :
+@[expose] def callEnv (m : MachineData) (F : BitVec 64) (f : Label) (ret : Int64) :
     Env :=
   { Env.ofMachine m [(F - 8#64, 33896), (gotAddr f, 8)] (fun _ ↦ 0) ret.toBitVec with
     roRegions := [1] }
 
-omit [Host] in
-theorem callEnv_wf [Host] {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+theorem callEnv_wf {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
     (hfrM : Mapped m.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hgM : Mapped m.dmem (gotAddr f) 8) (hgN : NoWrap (gotAddr f) 8)
     (hap : Apart (F - 8#64) 33896 (gotAddr f) 8) : (callEnv m F f ret).WFRo := by

@@ -370,7 +370,7 @@ theorem cA_stepC (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt
         exact NewB.of_malloc hx.1.2.2 hnew
       · rw [he 22 (by omega), he 26 (by omega), h166]
         rcases hnew with h0 | ⟨-, hnl⟩
-        · exact .inl h0
+        · exact .inl h0.1
         · rcases hbuf with h0 | hf
           · exact .inr (.inl h0)
           · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))

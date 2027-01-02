@@ -304,7 +304,7 @@ theorem lane8_bit {n : Nat} {m : BitVec n} {j q b : Nat} (hb : b < 8) :
 
 /-- **The table looked up by a nibble** (`vpshufb`), the table's lanes `tl` (a literal, or words loaded from
 the table's label): the executor's lane is `spill` of the nibble. -/
-theorem shuf_spill_of [Host] {env : Env} {tl lm : List Sym} (ht : VecOk env tl tabVec) {m : BitVec 128}
+theorem shuf_spill_of [Kraken.Labels] {env : Env} {tl lm : List Sym} (ht : VecOk env tl tabVec) {m : BitVec 128}
     (hm : VecOk env lm m) {j : Nat} (hj : j < 2) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
     (shufLaneSym tl lm j).eval env = spill v := by
   have h := vecOk_shuffleBytesSym (w := .W128) ht hm j (by simp only [AvxWidth.bits]; omega)
@@ -361,7 +361,7 @@ theorem shuf_spill_of [Host] {env : Env} {tl lm : List Sym} (ht : VecOk env tl t
 
 /-- **The table looked up by a nibble** (`vpshufb`): the executor's lane is `spill` of the
 nibble. -/
-theorem shuf_spill [Host] {env : Env} {lm : List Sym} {m : BitVec 128} (hm : VecOk env lm m)
+theorem shuf_spill [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 128} (hm : VecOk env lm m)
     {j : Nat} (hj : j < 2) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
     (shufLaneSym tabV lm j).eval env = spill v :=
   shuf_spill_of (tabV_ok env) hm hj hv h16
@@ -462,7 +462,7 @@ theorem lane_shuf_spill4 {m : BitVec 256} {j : Nat} (hj : j < 4) {v : BitVec 64}
 
 /-- **The table looked up by a nibble** (`vpshufb` of 256 bits): the executor's lane is `spill` of
 the nibble. -/
-theorem shuf_spill4 [Host] {env : Env} {lm : List Sym} {m : BitVec 256} (hm : VecOk env lm m)
+theorem shuf_spill4 [Kraken.Labels] {env : Env} {lm : List Sym} {m : BitVec 256} (hm : VecOk env lm m)
     {j : Nat} (hj : j < 4) {v : BitVec 64} (hv : lane64 m j = v) (h16 : v.toNat < 16) :
     (shufLaneSym tabV4 lm j).eval env = spill v := by
   have h := vecOk_shuffleBytesSym (w := .W256) (tabV4_ok env) hm j (by simp only [AvxWidth.bits]; omega)

@@ -281,7 +281,7 @@ def allocEnts (h n : Nat) : List Ent := [(bumpW, 8, w (bumpNext h n)), (BitVec.o
 theorem alloc_step {σ : RtState} {d : DataMem} {h n : Nat} (hi : HeapInv σ d h) (hla : LiveApart σ d)
     (hg : GotSlots σ d) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0) (hh : 0x10000010 ≤ h)
     (e1 : (bumpNext h n).toUInt64.toNat = bumpNext h n) (e2 : n.toUInt64.toNat = n) :
-    AllocOk σ { fsBase := 0, dmem := d } (storeAll d (allocEnts h n)) (BitVec.ofNat 64 (h + 16)) n ∧
+    AllocOk σ { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, dmem := d } (storeAll d (allocEnts h n)) (BitVec.ofNat 64 (h + 16)) n ∧
       HeapInv (grant σ (BitVec.ofNat 64 (h + 16)) n) (storeAll d (allocEnts h n)) (bumpNext h n) := by
   have hb : bumpW.toNat = 0x10000000 := rfl
   have hH : (BitVec.ofNat 64 (h + 8)).toNat = h + 8 := by rw [BitVec.toNat_ofNat]; omega
@@ -302,7 +302,7 @@ theorem alloc_step {σ : RtState} {d : DataMem} {h n : Nat} (hi : HeapInv σ d h
   dsimp only [allocEnts] at w0 w1
   rw [e1] at w0
   rw [e2] at w1
-  refine HeapInv.alloc (m := { fsBase := 0, dmem := d }) hi hla hg h0 hn w0 w1 (fun p h1 h2 => storeAll_off fun e he => ?_)
+  refine HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, dmem := d }) hi hla hg h0 hn w0 w1 (fun p h1 h2 => storeAll_off fun e he => ?_)
     (storeAll_kept _ _ fun e he => ?_)
   · refine ⟨hlen e he, ?_⟩
     simp only [allocEnts, List.mem_cons, List.not_mem_nil, or_false] at he

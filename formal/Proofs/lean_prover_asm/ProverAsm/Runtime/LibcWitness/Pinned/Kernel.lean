@@ -69,7 +69,7 @@ variable [Host] {rt : Runtime} {k S : Nat} {σ : RtState} {m m' : MachineData}
 
 /-- A contract by which each call returns, as one for each execution. -/
 theorem onRuns_of {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : Spec (Kraken.label! l) P Q) : CallSpec OnRuns l P Q :=
-  fun m hm _ ht ↦ (h m hm).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩
+  fun m hm _ ht hb ↦ (h m hm).callThen ht hb fun _ h ↦ ⟨h.1, h.2.1⟩
 
 /-- **A call of a function that returns `0`.** -/
 theorem zero_run (hdf : DfKept) {l : Label} (hp : NativeRustcX64.Placed (zeroCode l) k) (h : CallPre rt S σ m) :

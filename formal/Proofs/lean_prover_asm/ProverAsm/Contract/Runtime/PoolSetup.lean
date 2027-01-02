@@ -22,7 +22,7 @@ open NativeRustcX64
 
 @[expose] public section
 
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **The statics that `POOL`'s setup writes**, on the thread with thread-local storage at `tb`: `POOL`'s 16 bytes
 and, with two
