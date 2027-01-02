@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 A stretch of the body goes from a cut to the next one by walks and calls. Here is what each of them keeps, for all stretches.
 
 - `Stretch`: a stretch's statement. Its ends are the next cuts and the refused allocations of the function (`TableRefused`).
-- `Stay L bs`: what a step leaves: RBP, the frame but for the ranges `L`, the blocks `bs`, the regions that no call takes (the result, the transcript, the openings). `Stay.quiet` gives it for a walk that writes the
+- `Stay L bs` (`StayW` for the regions `W`): what a step leaves: RBP, the frame but for the ranges `L`, the blocks `bs`, the regions that no call takes (the result, the transcript, the openings). `Stay.quiet` gives it for a walk that writes the
   frame alone, `Stay.after` for a call, `Stay.trans` for both.
 - `Body.stay`: the shared part of a cut across it. `FW`, `Words0`, ..., `Rounds`, `Finals` have each such a lemma; the offsets that `L` has to be clear of are checked by `decide`.
 - `table_walk`: a walk from a template whose ghost 18 is RBP and that writes the frame alone.
@@ -49,12 +49,15 @@ abbrev KeptC [Kraken.Labels] (c : TCall) (f : Nat) (σ' : RtState) (lines : Nat 
 /-- The entry, for the steps of the kit. -/
 abbrev HomeC [Kraken.Labels] (c : TCall) : Prop := Home c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) (c.a.written c.m0) c.m0
 
-/-- **What a step leaves as it was**, from `m` to `m'`. -/
-structure Stay (c : TCall) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
+/-- **What a step leaves as it was**, from `m` to `m'`: RBP, the frame but for the ranges `L`, the blocks `bs`, and the regions `W`. -/
+structure StayW (c : TCall) (W : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
   rbp : reg m' .rbp = reg m .rbp
   frame : FrSame c.m0 L m.dmem m'.dmem
   blocks : OwnSame bs m.dmem m'.dmem
-  own : ∀ q, InRegions (ownWrites c) q → m'.dmem.get? q = m.dmem.get? q
+  own : ∀ q, InRegions W q → m'.dmem.get? q = m.dmem.get? q
+
+/-- **What a step leaves as it was** that writes none of the regions that the body writes: not the transcript, not the result. -/
+abbrev Stay (c : TCall) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop := StayW c (ownWrites c) L bs m m'
 
 /-- The words of the frame at `os` are in no range of `L`. -/
 def clearAll (L : List (Nat × Nat)) (os : List Nat) : Bool := os.all fun o ↦ clear L o && Nat.ble (o + 8) 3840
@@ -70,21 +73,26 @@ end
 public section
 
 section
-variable {c : TCall} {L L' : List (Nat × Nat)} {bs bs' : List (BitVec 64 × Nat)} {m m' m'' : MachineData}
+variable {c : TCall} {W : List (BitVec 64 × Nat)} {L L' : List (Nat × Nat)} {bs bs' : List (BitVec 64 × Nat)} {m m' m'' : MachineData}
 
-theorem Stay.refl : Stay c [] bs m m := ⟨rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl⟩
+theorem StayW.refl : StayW c W [] bs m m := ⟨rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl⟩
 
-theorem Stay.trans (h : Stay c L bs m m') (h' : Stay c L' bs' m' m'') (hb : ∀ b ∈ bs', b ∈ bs) : Stay c (L ++ L') bs' m m'' :=
+theorem StayW.trans (h : StayW c W L bs m m') (h' : StayW c W L' bs' m' m'') (hb : ∀ b ∈ bs', b ∈ bs) : StayW c W (L ++ L') bs' m m'' :=
   ⟨h'.rbp.trans h.rbp, h.frame.trans h'.frame, (h.blocks.sub hb).trans h'.blocks, fun q hq ↦ (h'.own q hq).trans (h.own q hq)⟩
 
-theorem Stay.sub (h : Stay c L bs m m') (hb : ∀ b ∈ bs', b ∈ bs) : Stay c L bs' m m' := ⟨h.rbp, h.frame, h.blocks.sub hb, h.own⟩
+theorem StayW.sub (h : StayW c W L bs m m') (hb : ∀ b ∈ bs', b ∈ bs) : StayW c W L bs' m m' := ⟨h.rbp, h.frame, h.blocks.sub hb, h.own⟩
+
+/-- **The same without the regions**, for a step that writes the transcript. -/
+theorem StayW.weak (h : StayW c W L bs m m') : StayW c [] L bs m m' := ⟨h.rbp, h.frame, h.blocks, fun _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil⟩
+
+theorem StayW.more (h : StayW c W L bs m m') (hl : ∀ r ∈ L, r ∈ L') : StayW c W L' bs m m' := ⟨h.rbp, fun i hi hr ↦ h.frame i hi fun r hm ↦ hr r (hl r hm), h.blocks, h.own⟩
 
 theorem clearAll_at {os : List Nat} (h : clearAll L os = true) {o : Nat} (ho : o ∈ os) : clear L o = true ∧ o + 8 ≤ 3840 := by
   have := List.all_eq_true.mp h o ho
   simpa only [Bool.and_eq_true, Nat.ble_eq] using this
 
 /-- **A word of the frame** that the step leaves. -/
-theorem Stay.word (h : Stay c L bs m m') {os : List Nat} (hc : clearAll L os = true) {o v : Nat} (ho : o ∈ os) (hw : FW c m o v) : FW c m' o v :=
+theorem StayW.word (h : StayW c W L bs m m') {os : List Nat} (hc : clearAll L os = true) {o v : Nat} (ho : o ∈ os) (hw : FW c m o v) : FW c m' o v :=
   h.frame.word (clearAll_at hc ho).1 (clearAll_at hc ho).2 hw
 
 /-- The bytes of a block that the step leaves. -/
@@ -93,20 +101,20 @@ theorem _root_.ProverAsm.Bus.X64.BodyKit.OwnSame.same {d d' : DataMem} (h : OwnS
 
 /-! ## The parts of a cut -/
 
-theorem Words0.stay (h : Words0 c m) (s : Stay c L bs m m') (hc : clearAll L [632, 440, 1936] = true := by decide) : Words0 c m' :=
+theorem Words0.stay (h : Words0 c m) (s : StayW c W L bs m m') (hc : clearAll L [632, 440, 1936] = true := by decide) : Words0 c m' :=
   ⟨s.word hc (by decide) h.n, s.word hc (by decide) h.ps, s.word hc (by decide) h.out⟩
 
-theorem WordsZ.stay (h : WordsZ c m) (s : Stay c L bs m m') (hc : clearAll L [1712, 672] = true := by decide) : WordsZ c m' :=
+theorem WordsZ.stay (h : WordsZ c m) (s : StayW c W L bs m m') (hc : clearAll L [1712, 672] = true := by decide) : WordsZ c m' :=
   ⟨s.word hc (by decide) h.ptr, s.word hc (by decide) h.len⟩
 
-theorem Words1.stay {P : Ptrs} (h : Words1 c P m) (s : Stay c L bs m m') (hc : clearAll L [1344, 1352, 1360, 1280, 1288, 312, 1264, 1904] = true := by decide) : Words1 c P m' :=
+theorem Words1.stay {P : Ptrs} (h : Words1 c P m) (s : StayW c W L bs m m') (hc : clearAll L [1344, 1352, 1360, 1280, 1288, 312, 1264, 1904] = true := by decide) : Words1 c P m' :=
   ⟨⟨s.word hc (by decide) h.tables.1, s.word hc (by decide) h.tables.2.1, s.word hc (by decide) h.tables.2.2⟩, ⟨s.word hc (by decide) h.eqr.1, s.word hc (by decide) h.eqr.2⟩,
     ⟨s.word hc (by decide) h.chi.1, s.word hc (by decide) h.chi.2⟩, s.word hc (by decide) h.limit⟩
 
-theorem Words2.stay [Kraken.Labels] (h : Words2 c m) (s : Stay c L bs m m') (hc : clearAll L [88, 1912, 1920] = true := by decide) (hz : clearAll L [1712, 672] = true := by decide) : Words2 c m' :=
+theorem Words2.stay [Kraken.Labels] (h : Words2 c m) (s : StayW c W L bs m m') (hc : clearAll L [88, 1912, 1920] = true := by decide) (hz : clearAll L [1712, 672] = true := by decide) : Words2 c m' :=
   ⟨s.word hc (by decide) h.inTask, s.word hc (by decide) h.fs, s.word hc (by decide) h.last, h.zeta.stay s hz⟩
 
-theorem WordsC.stay [Kraken.Labels] {res : BitVec 64} (h : WordsC c res m) (s : Stay c L bs m m') (hc : clearAll L [32, 224, 352, 1120] = true := by decide) : WordsC c res m' :=
+theorem WordsC.stay [Kraken.Labels] {res : BitVec 64} (h : WordsC c res m) (s : StayW c W L bs m m') (hc : clearAll L [32, 224, 352, 1120] = true := by decide) : WordsC c res m' :=
   ⟨h.align, s.word hc (by decide) h.inTask, s.word hc (by decide) h.res, s.word hc (by decide) h.six, s.word hc (by decide) h.proof⟩
 
 /-- A block of the frame is one that the step leaves, or it is empty. -/
@@ -114,22 +122,22 @@ theorem Ptrs.block_same {d d' : DataMem} {P : Ptrs} {n : Nat} (h : OwnSame bs d 
     Same d d' b.1 b.2 := same_filter (l := [(P.eqr.1, 24 * P.eqr.2), (P.chi, 24 * n)]) (fun _ hx ↦ h.same (hb _ (List.mem_append_right _ hx)) le_rfl) hm
 
 /-- **The tables across a step.** -/
-theorem tables_stay {P : Ptrs} {rows : Nat → Nat} {ts : List Table} (h : TablesAt m.dmem P.tables c.a P.bufs rows ts) (h6 : ts.length ≤ 6) (s : Stay c L bs m m') (hb : ∀ b ∈ P.tabs, b ∈ bs) :
+theorem tables_stay {P : Ptrs} {rows : Nat → Nat} {ts : List Table} (h : TablesAt m.dmem P.tables c.a P.bufs rows ts) (h6 : ts.length ≤ 6) (s : StayW c W L bs m m') (hb : ∀ b ∈ P.tabs, b ∈ bs) :
     TablesAt m'.dmem P.tables c.a P.bufs rows ts := h.keep h6 fun r hr ↦ s.blocks.same (hb r hr) le_rfl
 
 /-- **The weights across a step.** -/
-theorem eqr_stay {P : Ptrs} {eqr : Array E} (h : EqrAt c P eqr m) (s : Stay c L bs m m') (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs) (hc : clearAll L [1296] = true := by decide) : EqrAt c P eqr m' := by
+theorem eqr_stay {P : Ptrs} {eqr : Array E} (h : EqrAt c P eqr m) (s : StayW c W L bs m m') (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs) (hc : clearAll L [1296] = true := by decide) : EqrAt c P eqr m' := by
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨s.word hc (by decide) h1, h2, es_keep h3 ((Ptrs.block_same s.blocks hb (List.mem_cons_self)).head ?_)⟩
   rw [Array.length_toList]
   exact Nat.mul_le_mul_left _ h2
 
 /-- **The point across a step.** -/
-theorem chi_stay {P : Ptrs} {chi : List E} (h : Statement.Bus.EsAt m.dmem P.chi chi) (hl : chi.length ≤ c.a.n) (s : Stay c L bs m m') (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs) :
+theorem chi_stay {P : Ptrs} {chi : List E} (h : Statement.Bus.EsAt m.dmem P.chi chi) (hl : chi.length ≤ c.a.n) (s : StayW c W L bs m m') (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs) :
     Statement.Bus.EsAt m'.dmem P.chi chi :=
   es_keep h ((Ptrs.block_same s.blocks hb (List.mem_cons_of_mem _ List.mem_cons_self)).head (Nat.mul_le_mul_left _ hl))
 
-theorem low_stay {o : Nat} {x : E} (h : LowAt m.dmem (tf c.m0 o) x) (s : Stay c L bs m m') (hc : clearAll L [o, o + 8] = true := by decide) : LowAt m'.dmem (tf c.m0 o) x := by
+theorem low_stay {o : Nat} {x : E} (h : LowAt m.dmem (tf c.m0 o) x) (s : StayW c W L bs m m') (hc : clearAll L [o, o + 8] = true := by decide) : LowAt m'.dmem (tf c.m0 o) x := by
   have e : tf c.m0 o + 8#64 = tf c.m0 (o + 8) := (gf_add c.m0 o 8).symm
   refine ⟨s.word hc List.mem_cons_self h.1, ?_⟩
   have h2 := h.2
@@ -139,7 +147,7 @@ theorem low_stay {o : Nat} {x : E} (h : LowAt m.dmem (tf c.m0 o) x) (s : Stay c 
 end
 
 section
-variable [Host] {c : TCall} {L : List (Nat × Nat)} {bs bl bl' : List (BitVec 64 × Nat)} {m m' : MachineData} {σ' σ'' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {sp : Sponge}
+variable [Host] {c : TCall} {W : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {bs bl bl' : List (BitVec 64 × Nat)} {m m' : MachineData} {σ' σ'' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {sp : Sponge}
   {bytes : List UInt8} {pv : VecHdr}
 
 omit [Host] in
@@ -157,7 +165,7 @@ theorem Entry.opens (he : Entry c) : ∀ b ∈ openBlocks c.a.ps.heap, b ∈ c.�
 theorem Body.keptC (H : HomeC c) (h : Body c σ' lines bl sp bytes pv m) : KeptC c (depth c.m0) σ' lines (bl ++ pv.block 1) m := (kept_body H).mp h.kept
 
 /-- **The transcript across a step** that leaves the proof's block. -/
-theorem Stay.transcript (he : Entry c) (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hT : TranscriptIn σ' m.dmem (reg c.m0 .r8) c.a.ps sp bytes pv) (s : Stay c L bs m m')
+theorem StayW.transcript (he : Entry c) (H : HomeC c) {f : Nat} {own : List (BitVec 64 × Nat)} (hT : TranscriptIn σ' m.dmem (reg c.m0 .r8) c.a.ps sp bytes pv) (s : Stay c L bs m m')
     (hk : KeptC c f σ'' lines' own m') (hb : ∀ b ∈ pv.block 1, b ∈ bs ∧ b ∈ own) : TranscriptIn σ'' m'.dmem (reg c.m0 .r8) c.a.ps sp bytes pv := by
   have spl : ∀ b ∈ ({ c.a.ps.heap with proof := pv } : TranscriptTier.PsHeap).blocks, b ∈ pv.block 1 ∨ b ∈ openBlocks c.a.ps.heap := fun b hb ↦ by
     unfold TranscriptTier.PsHeap.blocks at hb
@@ -176,7 +184,7 @@ theorem Body.stay (he : Entry c) (H : HomeC c) (h : Body c σ' lines bl sp bytes
 
 /-- **What the cuts of the rounds share, across a step.** -/
 theorem Rounds.stay {P : Ptrs} {rows : Nat → Nat} {ts : List Table} {eqr : Array E} {chi : List E} (h : Rounds c σ' lines P sp bytes pv rows ts eqr chi m)
-    (hB : Body c σ'' lines' (P.blocks c.a.n) sp bytes pv m') (s : Stay c L bs m m') (h6 : ts.length ≤ 6) (hl : chi.length ≤ c.a.n) (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs)
+    (hB : Body c σ'' lines' (P.blocks c.a.n) sp bytes pv m') (s : StayW c W L bs m m') (h6 : ts.length ≤ 6) (hl : chi.length ≤ c.a.n) (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs)
     (hc : (clearAll L [632, 440, 1936] && clearAll L [1344, 1352, 1360, 1280, 1288, 312, 1264, 1904] && clearAll L [88, 1912, 1920] && clearAll L [1712, 672] && clearAll L [1296]) = true := by decide) :
     Rounds c σ'' lines' P sp bytes pv rows ts eqr chi m' := by
   simp only [Bool.and_eq_true] at hc
@@ -184,7 +192,7 @@ theorem Rounds.stay {P : Ptrs} {rows : Nat → Nat} {ts : List Table} {eqr : Arr
   exact ⟨hB, h.words0.stay s c1, h.words1.stay s c2, h.words2.stay s c3 c4, tables_stay h.tables h6 s fun b hx ↦ hb b (List.mem_append_left _ hx), eqr_stay h.eqr s hb c5, chi_stay h.chi hl s hb⟩
 
 /-- **What the cuts after the rounds share, across a step.** -/
-theorem Finals.stay {P : Ptrs} {d : Driver} (h : Finals c σ' lines P d bl sp bytes pv m) (hB : Body c σ'' lines' (P.blocks c.a.n ++ bl') sp bytes pv m') (s : Stay c L bs m m') (h6 : d.tables.length ≤ 6)
+theorem Finals.stay {P : Ptrs} {d : Driver} (h : Finals c σ' lines P d bl sp bytes pv m) (hB : Body c σ'' lines' (P.blocks c.a.n ++ bl') sp bytes pv m') (s : StayW c W L bs m m') (h6 : d.tables.length ≤ 6)
     (hl : d.chi.length ≤ c.a.n) (hb : ∀ b ∈ P.blocks c.a.n, b ∈ bs) (hc : (clearAll L [632, 440, 1936] && clearAll L [1344, 1352, 1360, 1280, 1288, 312, 1264, 1904]) = true := by decide) :
     Finals c σ'' lines' P d bl' sp bytes pv m' := by
   simp only [Bool.and_eq_true] at hc
@@ -277,6 +285,10 @@ variable [Host] {c : TCall} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {
 /-- **A call leaves** the frame but for `L`, the blocks `bs`, and the regions that no call takes. -/
 theorem Stay.after {l : Label} {L : List (Nat × Nat)} {bs : List (BitVec 64 × Nat)} (h : After c.m0 (ownWrites c) s0 st l L bs st') : Stay c L bs st.data st'.data :=
   ⟨h.regs .rbp rfl, h.frame, h.blocks, fun q hq ↦ h.written q hq id⟩
+
+/-- **A call that writes the bytes `V` of the transcript leaves** the frame but for `L` and the blocks `bs`. -/
+theorem StayW.after {l : Label} {L : List (Nat × Nat)} {bs : List (BitVec 64 × Nat)} {V : BitVec 64 → Prop} (h : After c.m0 (ownWrites c) s0 st l L bs st' V) : StayW c [] L bs st.data st'.data :=
+  ⟨h.regs .rbp rfl, h.frame, h.blocks, fun _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil⟩
 
 /-- **A walk of the body whose leaves write the frame alone**, from a template whose first registers are RSP and RBP. At each leaf: what the cut keeps, and what stays (`Stay`). -/
 theorem table_walk (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own st.data) (hbp : reg st.data .rbp = rspOf c.m0 - 8#64) (hpl : Placed tableCode k) {vs : List (BitVec 64)}
