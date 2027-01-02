@@ -559,11 +559,11 @@ regions apart, `LayoutApart`). -/
 theorem ok_keepP {tb : BitVec 64} {s l : MachineState} (hlay : LayoutApart L) (hth : LoopTh L tb s)
     (hr : ∀ r ∈ baseR, reg l.data r = reg s.data r) {X : BitVec 64 → Prop}
     (hoff : ∀ q, x64Pv L tb q → ¬ InRange (rspOf s.data) 72 q → ¬ X q → l.data.dmem.get? q = s.data.dmem.get? q)
-    (hXt : ∀ i, L.tb i = tb → ∀ q, X q → ¬ InRange (L.tls i).1 (L.tls i).2 q)
+    (hXt : ∀ i < L.T, L.tb i = tb → ∀ q, X q → ¬ InRange (L.tls i).1 (L.tls i).2 q)
     (hfw : ∀ o ∈ [8, 16], ∀ j < 8, l.data.dmem.get? (rspOf s.data + BitVec.ofNat 64 o + BitVec.ofNat 64 j) =
       s.data.dmem.get? (rspOf s.data + BitVec.ofNat 64 o + BitVec.ofNat 64 j))
     (hmap : Mapped l.data.dmem (rspOf l.data) 72) (hok : LoopOk L m0 s) :
-    LoopOk L m0 l ∧ recOf L l = recOf L s ∧ ((∀ i, L.tb i = tb → ∀ q, X q → ¬ InRange (L.record i) 8 q) →
+    LoopOk L m0 l ∧ recOf L l = recOf L s ∧ ((∀ i < L.T, L.tb i = tb → ∀ q, X q → ¬ InRange (L.record i) 8 q) →
       ∀ {lo hi'}, CntIn L lo hi' s → CntIn L lo hi' l) := by
   have hsp : rspOf l.data = rspOf s.data := hr .rsp (by simp [baseR])
   obtain ⟨i, h0, hi, htb, hst, htl, h8, -⟩ := hth
@@ -584,11 +584,11 @@ theorem ok_keepP {tb : BitVec 64} {s l : MachineState} (hlay : LayoutApart L) (h
     rw [hrec]
     refine wordAt_of_agree (fun j hj ↦ ?_) hcur
     have htq := htl a ha _ (inRange_add _ hj (by omega))
-    exact hoff _ ⟨i, hi, htb, .inl htq⟩ (hapart 0 0 (by decide) _ rfl _ htq) (fun hx ↦ hXt i htb _ hx htq)
+    exact hoff _ ⟨i, hi, htb, .inl htq⟩ (hapart 0 0 (by decide) _ rfl _ htq) (fun hx ↦ hXt i hi htb _ hx htq)
   · rw [hrec, hri]; rw [hri] at hw
     exact wordAt_of_agree (fun j hj ↦ hoff _ ⟨i, hi, htb, .inr (.inr (.inr ⟨h0, inRange_add _ (by omega) (by omega)⟩))⟩
       (hapart 4 0 (by decide) _ rfl _ (inRange_add _ (by unfold threadBytes; omega) (by unfold threadBytes; omega)))
-      (fun hx ↦ hXc i htb _ hx (inRange_add _ hj (by omega)))) hw
+      (fun hx ↦ hXc i hi htb _ hx (inRange_add _ hj (by omega)))) hw
 
 omit [Host] in
 theorem baseR_sub {K : LK} : ∀ r ∈ baseR, r ∈ K.regs := by
@@ -661,11 +661,11 @@ theorem facts_keepP {K : LK} {tb : BitVec 64} {s l : MachineState} (hlay : Layou
     (hok : LoopOk L m0 s) (hc : CntFact L K s) (hpf : PlaceFact L K s) :
     LoopOk L m0 l ∧ CntFact L K l ∧ PlaceFact L K l ∧ phOf K l = phOf K s ∧ loopRem K l = loopRem K s := by
   obtain ⟨hokl, hrec, hcnt⟩ := ok_keepP (X := fun _ ↦ False) hlay hth (fun r h ↦ hr r (baseR_sub r h))
-    (fun q hq hf _ ↦ hoff q hq hf) (fun _ _ _ h ↦ h.elim) (fun o ho ↦ hfw o (by simp at ho ⊢; omega)) hmap hok
+    (fun q hq hf _ ↦ hoff q hq hf) (fun _ _ _ _ h ↦ h.elim) (fun o ho ↦ hfw o (by simp at ho ⊢; omega)) hmap hok
   obtain ⟨k1, k2, k3⟩ := place_keep hr hf (fun o ho ↦ hfw o (by simp [ho])) hrec hpf
   refine ⟨hokl, ?_, k1, k2, k3⟩
   unfold CntFact at hc ⊢
-  split <;> (rename_i h; simp only [h] at hc; exact hcnt (fun _ _ _ h ↦ h.elim) hc)
+  split <;> (rename_i h; simp only [h] at hc; exact hcnt (fun _ _ _ _ h ↦ h.elim) hc)
 
 omit [Host] in
 theorem unwr_of {S : SState} {os : List Nat} (h : unwr S os = true) {o : Nat} (ho : o ∈ os) : unwr S [o] = true := by
@@ -767,9 +767,9 @@ theorem XIn.word (h : XIn L m0 K tb d0 pc0 m S' cs l) {o : Nat} (ho : o + 8 ≤ 
 theorem XIn.base_ok (hlay : LayoutApart L) (h : XIn L m0 K tb d0 pc0 m S' cs l) :
     LoopOk L m0 l ∧ recOf L l = recOf L ⟨d0, pc0⟩ ∧ ∀ {lo hi'}, CntIn L lo hi' ⟨d0, pc0⟩ → CntIn L lo hi' l :=
   have hk := ok_keepP (X := fun _ ↦ False) hlay h.th0 (h.keep h.base) (fun q hq hf _ ↦ h.pv q hq hf)
-    (fun _ _ _ h ↦ h.elim) (fun o ho j hj ↦ h.word (by simp at ho; omega)
+    (fun _ _ _ _ h ↦ h.elim) (fun o ho j hj ↦ h.word (by simp at ho; omega)
     (unwr_of h.u (by simp at ho ⊢; omega)) j hj) (h.sp ▸ bm_mapped h.ej h.ok.2.2.2.2.1) h.ok
-  ⟨hk.1, hk.2.1, hk.2.2 fun _ _ _ h ↦ h.elim⟩
+  ⟨hk.1, hk.2.1, hk.2.2 fun _ _ _ _ h ↦ h.elim⟩
 
 /-- The frame word `[rsp+64]` unwritten: the remembered generation of the park. -/
 theorem XIn.rem64 (h : XIn L m0 K tb d0 pc0 m S' cs l) (hu : unwr S' [64] = true) :
