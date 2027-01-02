@@ -14,8 +14,9 @@ sections are placed code, and hold its entries' labels):
   places off the library, with nothing known of the code they come from;
 - `not_lib_run`, `not_lib_code`, `not_lib_codePc`: a directive of placed code that reaches one of positive size
   through directives of size zero, none of them data, is at no place of the library. The start's functions hold no
-  data and end in an instruction (`RunCode`), except `register`, cut at a label, which the image follows by one
-  (`RegTail`).
+  data and end in an instruction (`RunCode`), except `register`, cut at a label, whose end is at no place of the
+  library (`RegTail`: the image follows every section by a `.word` filler, `flattenProg`, so no instruction follows
+  the cut; `not_lib_end`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -95,6 +96,24 @@ theorem not_lib_run (hT : TextOk lib) : ∀ (n k : Nat),
       rw [show k + 1 + m = k + (m + 1) by omega]
       exact hd (m + 1) (by omega)
 
+/-- **A directive that reaches a place off the library through directives of size zero, none of them data, is at no
+place of the library**: the directives from `k` below `k + n` are not data, and `k + n` is at no place of the
+library. -/
+theorem not_lib_end (hT : TextOk lib) : ∀ (n k : Nat),
+    (∀ m < n, ∃ d, Host.prog[k + m]? = some d ∧ ¬ IsData d) → ¬ lib (Host.addrOf (k + n)) →
+    ¬ lib (Host.addrOf k)
+  | 0, k, _, he, hl => he hl
+  | n + 1, k, hd, he, hl => by
+    obtain ⟨d, hd0, hnd⟩ := hd 0 (Nat.zero_lt_succ _)
+    by_cases h0 : 0 < Host.layout.size k
+    · exact hnd (hT.off k d hd0 h0 hl)
+    · have hs : Host.addrOf (k + 1) = Host.addrOf k := by
+        simpa [show Host.layout.size k = 0 by omega] using Host.addrOf_succ hd0
+      refine not_lib_end hT n (k + 1) (fun m hm ↦ ?_) (by rwa [show k + 1 + n = k + (n + 1) by omega])
+        (by rw [hs]; exact hl)
+      rw [show k + 1 + m = k + (m + 1) by omega]
+      exact hd (m + 1) (by omega)
+
 /-- A directive the machine runs or passes: not data. -/
 def isCodeD : Directive → Bool
   | .byteArray _ | .word _ _ => false
@@ -140,11 +159,14 @@ theorem not_lib_code (hT : TextOk lib) {c : List Directive} {k j : Nat} (hp : Pl
       exact instr_size_pos (Cfg.placed_infix hp he).cons.1
   | _ => simp [isInstrD] at hi
 
-/-- **`register`'s code is followed in the image by an instruction**: it is cut at a label (`.LRegister_2`, where
-the function's tail goes on), so its last directive reaches its bytes only past the code. -/
+variable (lib) in
+/-- **`register`'s code ends at no place of the library**: it is cut at a label (`.LRegister_2`, where the function's
+tail goes on), which is at the address past the code. The image follows the code by a `.word` filler, not by the
+tail's instructions (`flattenProg`), so this is a fact of the library's places, proved at the recorded host
+(`ProverAsm/P03/RegEnd.lean`). -/
 def RegTail : Prop :=
   ∀ k, Placed ProverX64V3Clmul.Runtime.Register.code k →
-    ∃ i, Host.prog[k + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i)
+    ¬ lib (Host.addrOf (k + ProverX64V3Clmul.Runtime.Register.code.length))
 
 /-- A code with a label is placed at one index at most: the label is the first of its name in the image. -/
 theorem Placed.eq_of_label {c : List Directive} {k k' j : Nat} {l : Label} (h1 : Placed c k) (h2 : Placed c k')
@@ -158,32 +180,28 @@ theorem Placed.eq_of_label {c : List Directive} {k k' j : Nat} {l : Label} (h1 :
   simp only [Option.some.injEq] at this
   omega
 
-/-- `RegTail` from `register`'s placement at `kr` and the instruction the image has after it. -/
+/-- `RegTail` from `register`'s placement at `kr` and its end off the library there. -/
 theorem regTail_of {kr : Nat} (hkr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
-    (ht : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i)) : RegTail :=
+    (ht : ¬ lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length))) : RegTail lib :=
   fun k hk ↦ by
     obtain rfl := Placed.eq_of_label hkr hk (j := 24) (l := ".LRegister_2") (by decide +kernel)
     exact ht
 
-/-- **A directive of `register` is at no place of the library**: its code holds no data, and the image follows it by
-an instruction (`RegTail`). -/
-theorem not_lib_reg (hT : TextOk lib) (hR : RegTail) {k j : Nat}
+/-- **A directive of `register` is at no place of the library**: its code holds no data, and its end is at no place
+of the library (`RegTail`). -/
+theorem not_lib_reg (hT : TextOk lib) (hR : RegTail lib) {k j : Nat}
     (hp : Placed ProverX64V3Clmul.Runtime.Register.code k) (hj : j < ProverX64V3Clmul.Runtime.Register.code.length) :
     ¬ lib (Host.addrOf (k + j)) := by
-  obtain ⟨i, hi⟩ := hR k hp
-  refine not_lib_run hT (ProverX64V3Clmul.Runtime.Register.code.length - j) (k + j) (fun m hm ↦ ?_) ?_
+  refine not_lib_end hT (ProverX64V3Clmul.Runtime.Register.code.length - j) (k + j) (fun m hm ↦ ?_) ?_
   · rw [Nat.add_assoc]
-    by_cases hm' : j + m < ProverX64V3Clmul.Runtime.Register.code.length
-    · exact code_at hp (by decide +kernel) hm'
-    · rw [show j + m = ProverX64V3Clmul.Runtime.Register.code.length by omega]
-      exact ⟨_, hi, by simp [IsData]⟩
+    exact code_at hp (by decide +kernel) (by omega)
   · rw [show k + j + (ProverX64V3Clmul.Runtime.Register.code.length - j) =
       k + ProverX64V3Clmul.Runtime.Register.code.length by omega]
-    exact instr_size_pos hi
+    exact hR k hp
 
 /-- **A directive of the start's functions is at no place of the library** (`CodePc`): each function holds no data
-and ends in an instruction (`RunCode`), but `register`, which the image follows by one (`RegTail`). -/
-theorem not_lib_codePc (hT : TextOk lib) (hR : RegTail) {pc : Int64} (h : CodePc pc) : ¬ lib pc := by
+and ends in an instruction (`RunCode`), but `register`, whose end is at no place of the library (`RegTail`). -/
+theorem not_lib_codePc (hT : TextOk lib) (hR : RegTail lib) {pc : Int64} (h : CodePc pc) : ¬ lib pc := by
   obtain ⟨c, hc, k, j, hp, hj, rfl⟩ := h
   simp only [startCodes, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

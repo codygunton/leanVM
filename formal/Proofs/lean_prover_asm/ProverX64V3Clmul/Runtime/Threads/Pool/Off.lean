@@ -2170,7 +2170,7 @@ theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState 
     (hH : Start.StartHyp Call Lg R tp (Start.StartKept L i box tp dp p wp np nl num) (Start.StartWr L i box tp wp num))
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
+    (hstk : Start.StartStackIn L i rt sp) (hfit : Start.StartTlsFit)
     (hap : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hba : Start.StartBoxApart box dp p np nl)
     (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
@@ -2181,7 +2181,7 @@ theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState 
     StartOffTo r F p i sp t0.tb wp tp x0 num 0 N :=
   ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ hMN ↦ Start.startSafeAt_upto (fun M' _ hs he ↦
     hS hTA hLM hOA hSO r hr0 i M' t0 sp box tp dp p wp np x0 num nl o (fun k _ ↦ hlg k) hH hF hx0 hal ht0 hrun hstk
-      htls hap hca hba hwa hmid hs he (hkeep M') ho (hcount M') (hbox M') (hboxL M')) hstop M hMN⟩
+      hfit hap hca hba hwa hmid hs he (hkeep M') ho (hcount M') (hbox M') (hboxL M')) hstop M hMN⟩
 
 /-- **`StartOff` at the run's start for a worker at its start's end** (at 51, at a named abort, or refused). -/
 theorem startOff_end0 {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
