@@ -58,7 +58,7 @@ theorem poolMem_since (hT2 : 2 ≤ T) (L : CallSince T pool wp rs σ0 sc.lines m
 end
 
 section
-variable [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {d : DataMem} {vt : BitVec 64}
 
 /-- **A call's own writes keep the workers' numbers**, from its entry `m`: what it writes is its stack, the runtime's memory, a GOT slot or
@@ -268,7 +268,7 @@ theorem PoolIdle.of_pre {it : BitVec 64} {d : DataMem} (h : PoolPre pool wp T it
   let ⟨_, _, _, _, a, b, c, e, f, _⟩ := h.pool
   ⟨a, b, c, h.closed, e, f⟩
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem PoolIdle.of_agree {d d' : DataMem} (h : PoolIdle pool wp T d) (ha : ∀ i < poolBytes, d'.get? (pool + BitVec.ofNat 64 i) = d.get? (pool + BitVec.ofNat 64 i)) :
     PoolIdle pool wp T d' := by
   have key : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (pool + BitVec.ofNat 64 o) n v → WordAt d' (pool + BitVec.ofNat 64 o) n v := fun ho hw ↦
