@@ -2543,7 +2543,24 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     instruction; Main: prove it at the recorded host in `RecFacts`' form, else owed: `drafts/live/SETUP-OWED.md`).
     `rmw_mem` takes `LibOffInstr` (Pool passes `H.hlib.instr`). Pool/Site/Drain still take `LibOffProg` (the next
     pool worker switches them: `OffHyp.hlib` to `TextOk`, `ProgPc` uses by `offText`/`not_lib_code`).
-  - Merged fork main 1269e6d6e4 (a-thstart 63b6d453a3 landed there).
+  - Merged fork main 1269e6d6e4 (a-thstart 63b6d453a3 landed there; `fix-place-index` changed nothing).
+  - 618a88cb1a: `libCalls_all_exist`/`libModel_exists` end with `(∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q`
+    (WindowExample2's request: `WLib.empty` is a state in order owning nothing). 6e607e73f5: a-winex's
+    `Threads/DrainEndsEx.lean` (e633e2089e) cherry-picked, its destructuring `⟨C, hLM, -, hOA, -, -⟩` (WindowExample2
+    makes the same edit). fef2ab8d12: `OneHostClash.lib_stays`/`data_stuck` were a copy of `Start.step_lib_stays`:
+    gone, `mallocSpec_empty` uses the start's. Gate list for these: `/tmp/ts31-gate2.txt` (ts31's plus `OneHostClash`,
+    `DrainEndsEx`).
+  - The split's one risk is checked (Main's order): every contract the start's calls use keeps `B` and `K`
+    (`MemCalls`, `TlsCalls`: library state unchanged; `ErrnoCallIn`, `FutexWakeIn`/`FutexWaitIn`: `g' = g`;
+    `StartCallIn`: `LiveKept`, `pthread_key_delete` but `keyOf m`; `AllocCallIn`: every key, every block but the one
+    freed or reallocated). No trusted change.
+  - (a1) notes: a rely for `StartHyp` at the example: `R d d' :=` kept bytes equal, a nonzero `DTORS` stays nonzero,
+    `DTORS` and the count stay mapped; `wr` holds as the thread's writes `X ⊆ StartWr` agree on `X` and `DtorsWhole X`;
+    `lib` needs `Lg g → ∀ q, StartKept q ∨ DTORS q ∨ count q → ¬ C.own g q`, true of every `g` the example reaches if
+    `Lg g := g = WLib.empty` along a window where thread 0 only waits (futex calls keep `g`). The entry memory at the
+    recorded host: `ProverAsm/P03/Loaded.lean` (`fileLoadedAt`, `fixed_seg`: the loaded file's words from the
+    recording), or `ProverAsm/Contract/Prove/ImageHere.lean`'s `threadImage` from `ImageHere`. `OneHostClash.clash`
+    does not hit (a1): `StartSafe` asks no one-thread contract (`MallocSpec`).
   - **Order (Main)**: (a1) `StartSafe`'s premises together, T = 2, thread 0 in drain's wait loop, the worker at
     `thread_start`'s entry; its row `partly` (startSafe_of's `DtorsLive`/`BoxBlock` over the worker's own moves not
     shown); then the split; then (a2) `startSafe_of`'s premises at the same state (row `yes`).
