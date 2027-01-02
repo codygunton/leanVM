@@ -42,7 +42,7 @@ def BufG (x : Ctx) (bf : Option (BitVec 64)) (g : Nat → BitVec 64) : Prop :=
 def TmG (x : Ctx) (g : Nat → BitVec 64) : Prop := g 35 = x.tp ∧ g 36 = BitVec.ofNat 64 x.T
 
 /-- After `posix_memalign`. -/
-def AmQ (x : Ctx) (bf : Option (BitVec 64)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def AmQ [Host] (x : Ctx) (bf : Option (BitVec 64)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PwQ x g d ∧ TmG x g ∧ 0 < x.T ∧ match bf with
     | none => (g 34).setWidth 32 ≠ 0 ∧ Host.refuses
     | some p => (g 34).setWidth 32 = 0 ∧ g 38 = p ∧ p ≠ 0

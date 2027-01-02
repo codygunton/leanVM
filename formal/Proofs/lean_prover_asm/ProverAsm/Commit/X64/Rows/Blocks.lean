@@ -363,7 +363,7 @@ theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8)
     exact (edge_cov hA hc hB hd (gk 17 (by decide)) ht h).imp_right (Or.imp_right .inl)
   · rw [hj]
     rcases hal2.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-    · exact .inl ⟨h0, σ2, hrt2, by rw [hl2, hl1], hnb2⟩
+    · exact .inl ⟨h0, σ2, hrt2, by rw [hl2.1, hl1], hnb2⟩
     · rw [hdi] at hl2 hH hal8
       refine .inr ⟨h0, σ2, hrt2, by rw [hl2, hl1]; rfl, fun b hb => ?_⟩
       rcases List.mem_cons.mp hb with rfl | hb

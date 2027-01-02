@@ -260,7 +260,7 @@ theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
         cases this
     · -- the block
       rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
-      · exact .inl ⟨h0, hl⟩
+      · exact .inl ⟨h0, hl.1⟩
       · refine .inr ⟨h0, hl, ⟨hH.1, hH.2.1, fun i hi ↦ ⟨?_, (hH.2.2 i hi).2.1⟩⟩, hal16⟩
         rcases (hH.2.2 i hi).1 with h | h | h
         · exact .inl h

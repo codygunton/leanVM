@@ -424,7 +424,7 @@ theorem one_cas30 [Host] {k : Nat} (hp : Placed LazyKeyLazyInit.code k) {m : Mac
   obtain ⟨v, hv⟩ := LibcWitness.loadInt_mapped hmap
   have hk := Cfg.placed_infix hp LazyInit.casD_at
   refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
-  simp only [LazyInit.casD, LazyInit.casAddr, Directive.interp, Instr.interp, Operation.interp, AddrExpr.interp,
+  simp only [LazyInit.casD, LazyInit.casAddr, Directive.interp, Instr.interp, Operation.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp,
     ConstExpr.interp!, ThreadStart.rip_at, MachineData.rmw, Kraken.Effects.rmw]
   rw [show (Kraken.label! LazyInit.dtorsLabel).toBitVec = addrOf dtorsKeyLabel from rfl]
   refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ allS_write hn (by decide) fun _ ↦ ?_)

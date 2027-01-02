@@ -24,7 +24,7 @@ theorem narrow [Host] {J : ChunkJob} {Rd' : BitVec 64 → Prop} (hR : ∀ q, Rd'
     {Stp : MachineState → Prop} (h : ({ J with Rd := Rd' } : ChunkJob).ChunksRun rt S T vt cell entry Stp) : J.ChunksRun rt S T vt cell entry Stp := by
   intro c hc m ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ hg
   have hr : ∀ q, ({ J with Rd := Rd' } : ChunkJob).Reads q → J.Reads q := fun q hq ↦ hq.imp id (hR q)
-  exact Eventually.thenR (fun s P hs ↦ runStepIn_mono (fun q hq ↦ hq.imp (hr q) id) (fun _ hq ↦ hq) hs)
+  exact Eventually.thenR (fun s P hs ↦ .single (runStepIn_mono (fun q hq ↦ hq.imp (hr q) id) (fun _ hq ↦ hq) hs))
     (h c hc m ⟨h1, h2, h3, h4, h5, fun p hp hj ↦ h6 p hp (hj.imp (hr p) id), h7,
       ⟨h8.data, h8.cl, h8.view, h8.base, h8.widthAt, h8.len, h8.width, h8.noWrap, h8.mapped, h8.fits, fun p hp hq ↦ h8.apart p hp (hr p hq), h8.src⟩, h9, h10⟩ hg)
     fun _ hst ↦ .done _ hst
