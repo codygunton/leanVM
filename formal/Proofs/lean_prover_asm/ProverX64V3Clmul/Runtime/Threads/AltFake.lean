@@ -357,4 +357,47 @@ theorem keptOff_strip (h : KeptOff R d d') (hR : ∀ q, ¬ F q → R q → ¬ X 
 
 end Rel
 
+/-! ## A dispatching callee's return at the placements -/
+
+section Ret
+variable [Kraken.Labels]
+
+omit [Kraken.Labels] in
+/-- **No worker of the fake pool starts**: `Woken` holds between two memories where every `Once` word reads `1`. -/
+theorem woken_idle {T : Nat} {wp : BitVec 64} {thr : Nat → BitVec 64} {d d' : DataMem}
+    (h' : ∀ i < T, WordAt d' (onceAddr wp i) 4 1) (h : ∀ i < T, WordAt d (onceAddr wp i) 4 1) :
+    Woken T wp thr d d' := fun i _ hi ↦
+  ⟨fun h0 ↦ absurd (h0.2.symm.trans (h i hi).2) (by decide),
+    fun _ h0 ↦ absurd (h0.2.symm.trans (h' i hi).2) (by decide)⟩
+
+omit [Kraken.Labels] in
+/-- **The hole at the placements**: no real memory maps the hole (`HoleUnmapped`), and no fake byte is in it. -/
+theorem holeKept_place {X X' F : BitVec 64 → Prop} {m m' : MachineData} {f f' : DataMem}
+    (hhole' : HoleUnmapped m'.dmem) (hF : ∀ q, F q → ¬ InHole q) :
+    HoleKept { m with dmem := stripOf X F m.dmem f } { m' with dmem := stripOf X' F m'.dmem f' } := fun q hq _ ↦ by
+  show (stripOf X' F m'.dmem f').get? q |>.isNone
+  by_cases hx : X' q
+  · rw [stripOf_X (fun h ↦ hF q h hq) hx]; rfl
+  · rw [stripOf_nX (fun h ↦ hF q h hq) hx]; exact hhole' q hq
+
+/-- **The pool and the runtime after a dispatching call, at the placements** (`DispatchRt`): the counter runtime at
+the return (`hrt'`), the fake pool ready and idle there (`hpr'`, `FakePool`), and the pinned states'
+live blocks, lines, runtime bytes and threads as the call leaves them (`hlive`, `hlines`, `hnew`, `hown`, `hth`). -/
+theorem dispatchRt_place {rt : Runtime} {σ σ' : RtState} {p wp cell : BitVec 64} {T : Nat} {sc : Scratches}
+    {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} (hrt' : RtAt rt σ' m'.dmem)
+    (hlive : ∀ b ∈ σ.live, b ∉ sc.blocks T → b ∈ σ'.live)
+    (hpr' : PoolReady σ' T p wp cell { sc with lines := lines' } m'.dmem)
+    (hf' : FakePool p wp T m'.dmem)
+    (hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q → RtMem σ T sc.lines m.dmem q)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → RtMem σ T sc.lines m.dmem q)
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions (sc.blocks T) q)
+    (hth : SameThreads σ σ') :
+    DispatchRt rt σ σ' p wp cell T sc [] lines' m m' :=
+  ⟨hrt', fun b hb hnb _ ↦ hlive b hb hnb, hpr', fun q hq ↦
+    .inl ⟨hq.1, (hf'.mem hq).elim .inl (.inr ∘ .inl)⟩,
+    fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ .inl (hnew b hb hnb q hq),
+    fun q hq ↦ (hown q hq).elim .inl fun h ↦ h.elim (.inr ∘ .inl) fun h ↦ .inr (.inr (by simpa using h)), hth⟩
+
+end Ret
+
 end ProverAsm.Threads.AltLib
