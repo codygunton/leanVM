@@ -192,14 +192,14 @@ def backS : Sym := addS (v 61) (.lit (2 ^ 64 - 8))
 def atTop : SBool := eqS backS (v 52)
 /-- The steps of a word down, to the cut `B` after it. -/
 def dIns (z : Bool) : List (SBool × Bool) := [(atTop, !z)]
-def eIns (z : Bool) (s p : Nat) (C : Bool → Cut2) (B : Cut2) (σ : List (Nat × Sym)) : List Ed :=
+def eIns (z : Bool) (p : Nat) (C : Bool → Cut2) (B : Cut2) (σ : List (Nat × Sym)) : List Ed :=
   if z then [.to (L p) (C true) B σ [(atTop, true)] [(22, 0, 16)] (stores 22 0 2 fun j ↦ if j = 0 then v 63 else v 64)]
   else [toIns p (C false) C backS (v 63) ld0 [(atTop, false), (ltS (v 63) ld0, true)] [(22, 16, 24)] (stores 22 2 1 fun _ ↦ v 64),
     .to (L p) (C false) B σ [(atTop, false), (ltS (v 63) ld0, false)] [(22, 8, 24)] (stores 22 1 2 fun j ↦ if j = 0 then v 63 else v 64)]
-def eQ2 (z : Bool) (s p : Nat) : List Ed := eIns z s p (fun z ↦ cQ2 z s p) (cQ3 s p) [(57, v 59)]
+def eQ2 (z : Bool) (s p : Nat) : List Ed := eIns z p (fun z ↦ cQ2 z s p) (cQ3 s p) [(57, v 59)]
 def eQ3 (s p : Nat) : List Ed :=
   [.to (L p) (cQ3 s p) (cQ5 s p) [] [(.not lt10, true)], toIns p (cQ3 s p) (fun z ↦ cQ4 z s p) (pl (v 59) 8) ld8 ld0 [(.not lt10, false)] [] fun _ ↦ true]
-def eQ4 (z : Bool) (s p : Nat) : List Ed := eIns z s p (fun z ↦ cQ4 z s p) (cQ5 s p) []
+def eQ4 (z : Bool) (s p : Nat) : List Ed := eIns z p (fun z ↦ cQ4 z s p) (cQ5 s p) []
 def lastQ : SBool := eqS (pl (v 59) 16) (v 66)
 def eQ5 (s p : Nat) : List Ed :=
   [.to (L p) (cQ5 s p) (cR s p) [] [(lastQ, true)], .to (L p) (cQ5 s p) (cQ1 s p) [(59, pl (v 59) 16), (57, pl (v 59) 8)] [(lastQ, false)]]
