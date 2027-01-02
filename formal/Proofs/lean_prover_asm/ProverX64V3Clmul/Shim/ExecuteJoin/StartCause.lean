@@ -92,7 +92,7 @@ theorem start_caused (hv : ValidInput c.x) (L : StartHost c.rt c.rt.budget c.tb)
         bv_omega))
   -- an address of `A` is first met at `i + n`
   have at_n : (r (i + min p n)).pc ∈ A → min p n = n := fun h ↦ Nat.le_antisymm (Nat.min_le_right _ _) (Nat.le_of_not_lt fun hl ↦ hmin _ hl h)
-  have cause : why → ProverAsm.Statement.Closed.NoMemory r i (i + n) := fun ⟨a, ha, h1, h2, h3⟩ ↦ ⟨i + a, i + (a + 1), by omega, by omega, by omega, h1, h2, h3⟩
+  have cause : why → ProverAsm.Statement.Closed.NoMemory r i (i + n) := fun ⟨a, ha, h1, h2, h3⟩ ↦ ⟨i + a, i + (a + 1), by omega, by omega, by omega, h1, ⟨h2, fun _ _ _ ↦ by omega⟩, h3⟩
   refine ⟨i + min p n, Nat.le_add_right _ _, ?_⟩
   rcases hp with ⟨h1, h2⟩ | h1 | ⟨h, m, h1, h2⟩
   · have h1 : BackFrom (r (i + min 0 n)).data (r (i + min p n)) := h1

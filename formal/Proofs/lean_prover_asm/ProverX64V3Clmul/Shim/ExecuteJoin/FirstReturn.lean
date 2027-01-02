@@ -130,7 +130,7 @@ theorem legal_exit (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V
   have hcell : @Call.cell (@instLabelsOfHost (exitOf c)) c = c.cell := by
     unfold Call.cell
     rw [mask_inst]
-  refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ (by rw [hcell]; exact A.contracts) A.library A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out a31 a32
+  refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ A.answers (by rw [hcell]; exact A.code) A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out a31 a32
   · rwa [mask_inst]
   · rwa [byte_mask]
   all_goals rwa [mask_inst]
@@ -404,8 +404,8 @@ are proved. -/
 theorem atExit_of {Sb Sc kl : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop} (hl : AllPlaced) (hc : c.Legal) (hk : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hP : addrOf poolLabel ≠ 0)
     (hS : Clear Frozen.P08.setupBodies [retOf c.m]) (L : LibraryPassesNoExit [retOf c.m] c.rt Sb Sc c.Sw At Ks c.tb c.off) (E : EnvironmentUnset [retOf c.m] c.rt Sb) (T : ThreadsPassNoExit [retOf c.m] c.rt Sc c.Sw Ks c.tb c.off W)
     (R : @HrkCallsWith (exitOf c) c.rt (CallOff (· ∈ [retOf c.m]) r) (fun _ _ _ _ ↦ True) c.rt.budget e V) : AtExit c r V e where
-  contracts := Frozen.P08.runtime_exitHost hS hl.1 hk ht hP (Nat.le_trans (Nat.le_add_right _ _) hc.room.worker) L E T
-  library := Frozen.P08.libDf_exitHost hS hl.1 hk ht hP L E T
+  answers := hc.answers.masked
+  code := (@runtimeCode_iff (exitOf c) _ _ _ _ _ _ hc.answers.masked).2 ⟨Frozen.P08.runtime_exitHost hS hl.1 hk ht hP (Nat.le_trans (Nat.le_add_right _ _) hc.room.worker) L E T, Frozen.P08.libDf_exitHost hS hl.1 hk ht hP L E T⟩
   profile := E.dbgProf
   random := R
 

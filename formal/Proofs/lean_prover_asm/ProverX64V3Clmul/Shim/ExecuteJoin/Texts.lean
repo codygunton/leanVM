@@ -49,7 +49,7 @@ open ProverAsm.Model.Trace (Emit)
 open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 open ProverAsm.Runtime.Spawn (StartRefused)
 open ProverAsm.Statement.TranscriptTier (InRegions)
-open ProverX64V3Clmul.DispKit (BackFrom LibDf NamedSetupStop SetupConditions SetupStopIn Trace)
+open ProverX64V3Clmul.DispKit (BackFrom LibDf LibraryAnswers NamedSetupStop RuntimeCode SetupConditions SetupStopIn Trace)
 open ProverX64V3Clmul.Execute.ExecOnce (ExecLink execImage ExecLoaded ExecOnlyAt KeptByte KeptState serialExec)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 open ProverX64V3Clmul.Runtime (AllocAbort)
@@ -118,7 +118,7 @@ structure Room (c : Call) : Prop where
 
 - What a caller sees to: `input` to `inputHole`, `room`. They are the premises of the end statement, with more stack named, and with the call's objects off what the process keeps.
 - What the process has: `run` to `pool`. An earlier call leaves these (`Kept`).
-- What the host and the linked file give: `contracts` to `fits`.
+- What the host and the linked file give: `answers` to `fits`.
 
 `profile`: `DBG_PROF` is not set, an approved limit of the statement. `fits`: no instruction's hints look at more than `2 ^ 30 - 8` cells; `ValidInput` does not give it. `outside`: the return address is not in the prover's own code.
 `thread`: the call is made by the host's thread: the thread pointer is `Host.tp`. `back`: the return address is no entry of the C library. -/
@@ -142,8 +142,8 @@ structure Legal [Host] (c : Call) : Prop where
   run : RtPre c.rt c.n c.σ c.m
   kept : KeptState c.σ c.tb c.off c.M c.t c.m
   pool : c.pool.At c.σ c.tb c.cell c.off c.m.dmem
-  contracts : RuntimeContracts c.rt c.rt.budget c.Sw c.tb c.cell c.off
-  library : LibDf c.rt c.rt.budget c.tb c.off
+  answers : LibraryAnswers c.rt c.rt.budget c.tb
+  code : RuntimeCode c.rt c.rt.budget c.Sw c.tb c.cell c.off
   profile : GetenvDbgProfSpec c.rt c.rt.budget
   image : CallImage proveImageAll c.σ c.tb c.off c.n 8 c.R c.buf c.cap c.m
   execOnly : ExecOnlyAt c.σ c.tb c.n 8 c.R c.buf c.cap c.m
@@ -155,6 +155,12 @@ structure Legal [Host] (c : Call) : Prop where
   outside : ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf c.m ≠ Host.addrOf (k + i)
   thread : c.m.fsBase = Host.tp
   back : ¬ Host.library.entry (retOf c.m)
+
+/-- The runtime's contracts, from the library's answers and the pool's code. -/
+theorem Legal.contracts [Host] {c : Call} (h : c.Legal) : RuntimeContracts c.rt c.rt.budget c.Sw c.tb c.cell c.off := h.code.contracts h.answers
+
+/-- `bcmp` and the setups return with the direction flag clear. -/
+theorem Legal.library [Host] {c : Call} (h : c.Legal) : LibDf c.rt c.rt.budget c.tb c.off := h.code.libDf h.answers
 
 end Call
 
@@ -428,8 +434,8 @@ def EntryReturn : Prop := ∀ c : Call, AllPlaced → c.Legal → ∀ (r : Nat �
 
 /-- **The library at the host with data at the return address**, for the execution `r`. -/
 structure AtExit (c : Call) (r : Nat → MachineState) (V : Seen) (e : BitVec 64) : Prop where
-  contracts : @RuntimeContracts (exitOf c) c.rt c.rt.budget c.Sw c.tb c.cell c.off
-  library : @LibDf (exitOf c) c.rt c.rt.budget c.tb c.off
+  answers : @LibraryAnswers (exitOf c) c.rt c.rt.budget c.tb
+  code : @RuntimeCode (exitOf c) c.rt c.rt.budget c.Sw c.tb c.cell c.off
   profile : @GetenvDbgProfSpec (exitOf c) c.rt c.rt.budget
   random : @ProverAsm.Runtime.Hrk.HrkCallsWith (exitOf c) c.rt (ProverX64V3Clmul.DispKit.CallOff (· ∈ [retOf c.m]) r) (fun _ _ _ _ ↦ True) c.rt.budget e V
 

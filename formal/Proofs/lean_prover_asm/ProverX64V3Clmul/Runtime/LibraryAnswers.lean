@@ -7,6 +7,7 @@ public import ProverAsm.Runtime.X64.LoneClaim
 public import ProverAsm.Runtime.X64.PoolInit.Library
 public import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
 import ProverAsm.Runtime.X64.OnceCall
+import ProverAsm.Runtime.X64.PoolInit.SpecOf
 import ProverAsm.Heavy
 
 /-!
@@ -20,6 +21,9 @@ A contract (`Spec`) says what a call comes to in the end. It does not say what t
 Both come from one premise on the C library, **`LibraryAnswers`**: a call of it is one step, to its return, as its contract says. Then it holds its contracts at each host with data at other addresses than its entries.
 
 `RuntimeContracts` has more than the C library: the setups of `TOPOLOGY` and `POOL`, and `drain`. They are the prover's own code, and a run of them passes many addresses. **`SetupsPass`** is what is needed of them at the masked host. `Once::call` is proved from its placed code.
+
+**`RuntimeCode`** is what `RuntimeContracts` and `LibDf` have beside the C library: contracts of code of the linked file, and two facts on the model. The end theorems take `LibraryAnswers` and `RuntimeCode`. **`runtimeCode_iff`**: beside `LibraryAnswers`,
+`RuntimeCode` says the same as `RuntimeContracts` and `LibDf` together. So nothing is asked beyond these and the answers.
 
 **`runtime_mask`**, `libDf_mask`: these premises give `RuntimeContracts` and `LibDf` at the masked host. **`LibraryAnswers.contracts`**: the C library's contracts at the host itself.
 -/
@@ -52,6 +56,23 @@ structure LibraryAnswers [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop
   tls : ∀ σ, Answers (Kraken.label! "__tls_get_addr") (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧ CallRule m)
     fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧ m'.df = false
   log10 : Answers (Kraken.label! "log10") (fun m ↦ StackOk m S ∧ CallRule m ∧ 0 < m.zmms.zmm0.toNat % 2 ^ 64 ∧ m.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet m S) m.dmem) (NoEffectPost S)
+
+/-- **What the end theorems ask of the runtime beside the C library**, with `S` bytes of stack, for a worker `Sw`:
+
+- `fits`, `cellAt`: the model's budget and its law on the threads' records; `WORKER_ID` is at `cell`;
+- `plt`: the linkage table's entry of `__tls_get_addr`. It is code of the linked file;
+- `topology`, `pool`: the setups of `TOPOLOGY` and `POOL`, which return with the direction flag clear or are at one of their ends. They are proved from the functions of the C library and the system that they call, and a new thread's start (`LibraryContracts.runtime`);
+- `drainAt`, `drain`: the dispatch to the pool, until the theorem on the threads proves it;
+- `once`: `Once::call`, proved from its placed code (`onceCall_spec`). -/
+structure RuntimeCode [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop where
+  fits : RuntimeFits rt S
+  cellAt : cell = tb + addrOf workerIdDtpoffLabel
+  plt : PltJmp "__tls_get_addr"
+  topology : Topo.TopologyInitDfIn (TopologyInitEnd AtStop) rt S tb
+  pool : PoolInitEnds rt S tb off
+  drainAt : DrainSpec rt S cell off
+  drain : ∀ S', S ≤ S' → S' ≤ Sw → DrainSpec rt S' cell off
+  once : ∀ S', OnceCallSpec rt S'
 
 /-- **The pool's own code passes no address of `B`**: the contracts of the two setups and of `drain` hold also at the host with data at `B`. Of the setups also that they return with the direction flag clear.
 
@@ -135,6 +156,46 @@ theorem LibraryAnswers.contracts (L : @LibraryAnswers K rt S tb) (hp : @PltJmp K
   · unfold Log10Spec at h12; rw [mask_inst] at h12; exact fun m hm ↦ run_same (h12 m hm)
   · unfold CxaThreadAtexitSpec DtorNoMemory at h13 ⊢; rw [mask_inst] at h13; exact fun σ m g1 g2 g3 ↦ run_same (h13 σ m g1 g2 g3)
 
+/-- **The library's answers are the same where code of the program is data.** So at such a host the premise on the C library asks for nothing more. -/
+theorem LibraryAnswers.masked {M : Nat → Prop} [DecidablePred M] (L : @LibraryAnswers K rt S tb) : @LibraryAnswers (K.mask M) rt S tb := by
+  obtain ⟨⟨a1, a2, a3, a4, a5, a6⟩, ⟨r1, r2⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := L
+  refine @LibraryAnswers.mk (K.mask M) _ _ _ (@AllocAnswers.mk (K.mask M) _ _ ?_ ?_ ?_ ?_ ?_ ?_) (@RecordAnswers.mk (K.mask M) _ _ ?_ ?_) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ <;> rw [mask_inst]
+  · exact a1
+  · exact a2
+  · exact a3
+  · exact a4
+  · exact a5
+  · exact a6
+  · exact r1
+  · exact r2
+  · exact h1
+  · exact h2
+  · exact h3
+  · exact h4
+  · exact h5
+  · exact h6
+  · exact h7
+  · exact h8
+  · exact h9
+  · exact h10
+
+/-- **The premises of the end theorems give `RuntimeContracts`**: the C library's part is from its answers. -/
+theorem RuntimeCode.contracts (P : @RuntimeCode K rt S Sw tb cell off) (L : @LibraryAnswers K rt S tb) : @RuntimeContracts K rt S Sw tb cell off := by
+  let _ := K
+  obtain ⟨C, -⟩ := L.contracts P.plt
+  exact ⟨⟨P.fits, P.cellAt, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa, P.topology.init.spec fun _ h ↦ h, P.pool.spec, P.drainAt, P.once S⟩, P.drain, P.once⟩
+
+/-- **And `LibDf`.** -/
+theorem RuntimeCode.libDf (P : @RuntimeCode K rt S Sw tb cell off) (L : @LibraryAnswers K rt S tb) : @LibDf K rt S tb off :=
+  @LibDf.mk K _ _ _ _ (L.contracts P.plt).2 P.topology P.pool
+
+/-- **Beside the library's answers, `RuntimeCode` is what `RuntimeContracts` and `LibDf` say.** So `LibraryAnswers` and `RuntimeCode` ask for nothing beyond these two and the answers. -/
+theorem runtimeCode_iff (L : @LibraryAnswers K rt S tb) : @RuntimeCode K rt S Sw tb cell off ↔ @RuntimeContracts K rt S Sw tb cell off ∧ @LibDf K rt S tb off := by
+  let _ := K
+  refine ⟨fun P ↦ ⟨P.contracts L, P.libDf L⟩, fun ⟨C, D⟩ ↦ ?_⟩
+  obtain ⟨⟨f1, f2, -, -, -, -, -, -, -, -, -, -, -, f3, -, -, -, -, f4, -⟩, f5, f6⟩ := C
+  exact ⟨f1, f2, f3, D.topology, D.pool, f4, f5, f6⟩
+
 /-- **The runtime's contracts at the host with data at `B`**, from those at the first host, the library's answers, and what the pool's code passes. `hO`: `Once::call` has no instruction at an address of `B`. -/
 theorem runtime_mask (C : @RuntimeContracts K rt S Sw tb cell off) (L : @LibraryAnswers K rt S tb) (hp : @PltJmp (K.mask (@AtBad K B)) "__tls_get_addr") (T : @SetupsPass K B rt S Sw tb cell off) (hw : S ≤ Sw)
     (hO : ∃ k, @NativeRustcX64.Placed (K.mask (@AtBad K B)) ProverX64V3Clmul.Isa.OnceCall.code k) : @RuntimeContracts (K.mask (@AtBad K B)) rt S Sw tb cell off := by
@@ -163,3 +224,6 @@ end ProverX64V3Clmul.DispKit
 #guard_axioms ProverX64V3Clmul.DispKit.libDf_mask
 #guard_axioms ProverX64V3Clmul.DispKit.LibraryAnswers.lone_mask
 #guard_axioms ProverX64V3Clmul.DispKit.LibraryAnswers.contracts
+#guard_axioms ProverX64V3Clmul.DispKit.RuntimeCode.contracts
+#guard_axioms ProverX64V3Clmul.DispKit.runtimeCode_iff
+#guard_axioms ProverX64V3Clmul.DispKit.LibraryAnswers.masked

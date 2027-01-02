@@ -220,8 +220,8 @@ theorem legal_of (L : Placement p) (B : Library p) {a : Args} (h : Inv p σ K m)
     run := ⟨C.stack, hr.1, hr.2.1, fun q hq ↦ (cb (stk hq)).1, hr.2.2, fun l hl i hi hq ↦ got (stk hq) l hl i hi (self_range _)⟩
     kept := hk
     pool := hP
-    contracts := B.contracts
-    library := B.flag
+    answers := B.answers
+    code := B.code
     profile := B.profile
     image := I
     execOnly := X
@@ -269,14 +269,14 @@ theorem executeCorrect_of (h : ∀ [Host], ProverX64V3Clmul.Shim.ExecuteJoin.Fir
   obtain ⟨c, hc, rfl, hrt, rfl, hx, hbuf, hcap, hn, htb, hoff, hSw, hK, hP⟩ := legal_of L B hI C
   have placed : ProverX64V3Clmul.Shim.ExecuteJoin.AllPlaced := ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩
   have out : ProverX64V3Clmul.Shim.ExecuteJoin.AtExit c r anyAnswer e := {
-    contracts := by
-      have L1 := @Library.contracts (Frozen.P08.exitHost [retOf c.m]) p hH.library
+    answers := by rw [hrt, htb]; exact @Library.answers (Frozen.P08.exitHost [retOf c.m]) p hH.library
+    code := by
+      have L1 := @Library.code (Frozen.P08.exitHost [retOf c.m]) p hH.library
       have e1 : @addrOf (@instLabelsOfHost (Frozen.P08.exitHost [retOf c.m])) workerIdDtpoffLabel = addrOf workerIdDtpoffLabel := by rw [mask_inst]
       rw [e1] at L1
       unfold ProverX64V3Clmul.Shim.ExecuteJoin.Call.cell
       rw [hrt, htb, hoff, hSw]
       exact L1
-    library := by rw [hrt, htb, hoff]; exact @Library.flag (Frozen.P08.exitHost [retOf c.m]) p hH.library
     profile := by rw [hrt]; exact @Library.profile (Frozen.P08.exitHost [retOf c.m]) p hH.library
     random := by rw [hrt]; exact hH.random }
   obtain ⟨j, hj, h1 | ⟨h1, h3, h5, -, h4⟩⟩ := h c placed hc r anyAnswer e hr out h0
