@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.ReductionBytes
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.ReductionValues
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.DispatchFacts
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.KeccakTwo.Call
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Stages
@@ -66,26 +67,6 @@ theorem vts_read : ∀ l ∈ [foldsVt, sumsVt, vVt], (l, 48) ∈ proveImageAll.r
 
 /-- The registers of the call: the result's place, the witness, the transcript, the column at `c`, the output claim. -/
 def regsK (c : BitVec 64) : Reg64s := { rsp := 0x3FE488, rdi := 0x3FEEE0, rsi := 0x3FE670, rdx := 0x3FE850, rcx := ⟨c⟩, r8 := 0x8000, r9 := 0x3FEB40 }
-
-/-! ## The output claim's point -/
-
-section
-variable {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K} {s : BusState} {xi : E} {chi : List E} {r : E} {o : ProverAsm.Model.Orch.OutputClaim} {sp4 : Sponge} {bytes : List UInt8}
-
-/-- **The output claim's point has nine coordinates**, those of the `KECCAK` table. -/
-theorem inst_len (V : RVals W z ps sp q s xi chi r o sp4 bytes) : o.inst.length = 9 := by
-  obtain ⟨zs, rfl⟩ := V.out
-  rw [(output_sizes zs _).1]
-  have e : (lateV W z ps sp s xi chi).evals.getD opKeccak default = tableClaim chi (tabP (argsE W ps sp) s xi 5) := by
-    show ((tablesOf (argsE W ps sp) s xi).map (tableClaim chi)).getD 5 default = _
-    rw [tabs_eq, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by decide)]
-    rfl
-  rw [e]
-  show (chi.take (W.layout.tableLogHeights.getD 5 0)).length = 9
-  rw [V.base.honest.heights, List.length_take, V.chiLen]
-  rfl
-
-end
 
 /-! ## The state -/
 
@@ -391,7 +372,7 @@ theorem Now.entry : ProverX64V3Clmul.KeccakGkr.Prove.Entry (callK C σ W o sp4 (
 theorem Now.call : KeccakCall ProverAsm.Witness.States.holeLib (sC - 2944) tbP cellW (C scratchDtpoffLabel) (keccakSteps W) (keccakColumn W) (callK C σ W o sp4 (ps.proof ++ bytes) f g mK) := by
   have L := P.low
   have hF := P.proc.hF
-  have hk : keccakSteps W = 0 := by unfold keccakSteps; rw [rows_of P.vals.base.honest]; rfl
+  have hk := steps_zero P.vals.base.honest
   have hl := (loaded hF).loader
   exact {
     pre := P.entry
