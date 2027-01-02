@@ -142,7 +142,9 @@ private theorem step_keeps (hp : Placed code k) (ht : Trace t) {j : Nat} {ins : 
     Sp (rspOf (t n).data) (t n).data.df (t (n + 1)).data ∧ Kept (t n).data.dmem (t (n + 1)).data.dmem := by
   rw [hc, Bool.or_false] at hf
   rcases ht n with ⟨⟨Q, hs⟩, hto⟩ | ⟨-, e⟩
-  · exact ⟨(hto _ (step1_flat (prog_get hp hj) hf hpc hs)).2, hto _ (step1_mapped hs)⟩
+  · have hl : ¬ Host.library.entry (t n).pc := hpc ▸ instr_off (prog_get hp hj)
+    have h1 := (hs.resolve_left fun h ↦ hl h.1).2
+    exact ⟨(hto _ (.inr ⟨hl, step1_flat (prog_get hp hj) hf hpc h1⟩)).2, hto _ (.inr ⟨hl, step1_mapped h1⟩)⟩
   · rw [e]
     exact ⟨⟨rfl, rfl⟩, fun _ h ↦ h⟩
 
@@ -152,8 +154,10 @@ private theorem call_keeps (hp : Placed code k) (ht : Trace t) {j : Nat} {ins : 
     (Sp (rspOf (t n).data - 8#64) (t n).data.df (t (n + 1)).data ∧ Kept (t n).data.dmem (t (n + 1)).data.dmem ∧
       SameOutside (t n).data.dmem (t (n + 1)).data.dmem (InRange (rspOf (t n).data - 8#64) 8)) ∨ ∀ r, n ≤ r → t r = t n := by
   rcases ht n with ⟨⟨Q, hs⟩, hto⟩ | ⟨hn, e⟩
-  · have h := hto _ (step1_call (prog_get hp hj) hc hpc hs)
-    exact .inl ⟨h.2.1, hto _ (step1_mapped hs), h.2.2⟩
+  · have hl : ¬ Host.library.entry (t n).pc := hpc ▸ instr_off (prog_get hp hj)
+    have h1 := (hs.resolve_left fun h ↦ hl h.1).2
+    have h := hto _ (.inr ⟨hl, step1_call (prog_get hp hj) hc hpc h1⟩)
+    exact .inl ⟨h.2.1, hto _ (.inr ⟨hl, step1_mapped h1⟩), h.2.2⟩
   · refine .inr fun r hr ↦ ?_
     induction r, hr using Nat.le_induction with
     | base => rfl
