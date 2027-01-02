@@ -41,7 +41,7 @@ abbrev LgBox (Lg : G → Prop) (box : BitVec 64) (g : G) : Prop :=
 is live and no library place is there (`not_lib_codePc`, from the library's text); at a library's entry other than
 `free`'s, or at the placed stub `__tls_get_addr@PLT` (not a place of the library, so not `free`'s), RSP in the 160
 bytes below `sp`, the box is live. -/
-theorem boxInv_ok (hlib : TextOk lib) (hR : RegTail) (hfree : lib (Kraken.label! glibcAlloc.free))
+theorem boxInv_ok (hlib : TextOk lib) (hR : RegTail lib) (hfree : lib (Kraken.label! glibcAlloc.free))
     (sp : BitVec 64) : InvOk lib sp (BoxInv sp) where
   code s h := by
     have hc := h.code

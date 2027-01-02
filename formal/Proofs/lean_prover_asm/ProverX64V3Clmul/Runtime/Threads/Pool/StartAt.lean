@@ -168,14 +168,14 @@ plus 16. -/
 theorem parkStart0_after {b n₀ x : Nat} {w64 : BitVec 64} {pre : Prop} (hN : NoStopBefore r L.T b) (hi : 1 ≤ i)
     (hiT : i < L.T) (hnb : n₀ ≤ b) (hbk : ∀ m', n₀ < m' → m' ≤ b → ¬ Back k r i m') (hb0 : ¬ Back k r i n₀)
     (hx : 2 ≤ x) (hx63 : x + 3 < 2 ^ 63)
-    (H : ParkHyp Call k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff
-      (OffFp L.p (sp0 - 376#64) (ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-        BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff)) n₀ L.T b)
-    (h0 : PPos k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff
-      (OffFp L.p (sp0 - 376#64) (ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-        BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff)) x pre n₀ n₀) :
+    (H : ParkHyp Call k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tb i) (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tb i) L.errnoOff
+      (OffFp L.p (sp0 - 376#64) (ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tb i) (addrOf currentDtpoffLabel),
+        BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tb i) L.errnoOff)) n₀ L.T b)
+    (h0 : PPos k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tb i) (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tb i) L.errnoOff
+      (OffFp L.p (sp0 - 376#64) (ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tb i) (addrOf currentDtpoffLabel),
+        BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tb i) L.errnoOff)) x pre n₀ n₀) :
     ParkStart0 k (r.after b) L rt i num sp0 := by
   have hback : ∀ m', n₀ ≤ m' → m' ≤ b → ¬ Back k r i m' := fun m' h1 h2 hb ↦ by
     rcases Nat.eq_or_lt_of_le h1 with e | e
@@ -195,11 +195,11 @@ second case) with its words (`XAtL`), running with its block (`hpk`), its `ParkH
 theorem parkStart0_of_park {b n₀ : Nat} (P : ParkFeet Call k r L rt i num b sp0 Wf) (hN : NoStopBefore r L.T b)
     (hi : 1 ≤ i) (hnb : n₀ ≤ b) (hbk : ∀ m', n₀ < m' → m' ≤ b → ¬ Back k r i m')
     (hpk : ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr i = some t₀ →
-      ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
+      ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
         t₀.st (Vw r i n₀) →
-      t₀.mode = .run ∧ t₀.tb = (L.tls i).1)
+      t₀.mode = .run ∧ t₀.tb = (L.tb i))
     {t₀ : Thr MachineState} (ht₀ : (r.s n₀).thr i = some t₀) (hw : WReg k (sp0 - 376#64) L.p 69 t₀.st)
-    (hR : WRegs (sp0 - 376#64) (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
+    (hR : WRegs (sp0 - 376#64) (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
       t₀.st (Vw r i n₀))
     (h64 : W64 (sp0 - 376#64) t₀.st (Vw r i n₀)) (hX : XAtL r L i n₀) :
     ParkStart0 k (r.after b) L rt i num sp0 := by
@@ -233,7 +233,7 @@ theorem noStopBefore_of_not {w n T : Nat} (h : ¬ StopBefore r w (w + n)) : NoSt
 words there) and not back at its loop since (`Back`). -/
 def StOut (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (sp0 : Nat → BitVec 64) (num : Nat → Nat)
     (St : Nat → Prop) (b j : Nat) : Prop :=
-  St j ∧ ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+  St j ∧ ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) ∧ ∀ m', 0 < m' → m' ≤ b → ¬ Back k r j m'
 
 /-- **The next window's start at a wait's end `b`** (`WinStart` on `r.after b`, the workers still in their start
@@ -256,19 +256,19 @@ theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat �
     (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j b)
     (hPF : ∀ j, 1 ≤ j → j < L.T → ParkFeet Call k r L rt j (num j) b (sp0 j) Wf)
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr j = some t₀ →
-      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
-      t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
+      t₀.mode = .run ∧ t₀.tb = (L.tb j))
     (hBoW : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ WordByte L.p q)
     (hW : ∀ j, 1 ≤ j → j < L.T →
       WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
-        (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
+        (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
         (Bo j) j b)
     (hob : ∀ j, 1 ≤ j → j < L.T →
-      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) L.T b)
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) → ParkStart0 k r L rt j (num j) (sp0 j))
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q) :
@@ -285,7 +285,7 @@ theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat �
     · exact hob j hj hjT n₀ hfrom b hn (fun m' h1 h2 ↦ hbk m' h1 h2.le) (fun m' _ h2 ↦ hN m' h2 j hj hjT) hN le_rfl
   -- a worker not still in its start and not walked at `b` is on its parking path there
   have hpark : ∀ j, 1 ≤ j → j < L.T → ¬ StOut k r L sp0 num St b j →
-      ¬ (Walked0 k (r.after b) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ¬ (Walked0 k (r.after b) L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL (r.after b) L j 0) →
       ParkStart0 k (r.after b) L rt j (num j) (sp0 j) := by
     intro j hj hjT hS hW0

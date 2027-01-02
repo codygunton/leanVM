@@ -105,7 +105,7 @@ structure ClosedPool (rt : Runtime) (L : PoolLayout) (d : SiteData (G := G)) (St
   hb0e : ∀ r : Run (arch lib Call Spawn), r.s 0 = S → ∀ j, 1 ≤ j → j < L.T →
     BufIn r j 0 fun q ↦ ¬ OffFs L.p (d.sp0 j - 376#64) (d.Bo j) q
   hPS0 : ∀ r : Run (arch lib Call Spawn), r.s 0 = S → ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-    ¬ (Walked0 d.k r L.p (d.sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+    ¬ (Walked0 d.k r L.p (d.sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * d.num j)) j ∧ XAtL r L j 0) → ParkStart0 d.k r L rt j (d.num j) (d.sp0 j)
   hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T
   hthr : ∀ j, St j → (S.thr j).isSome

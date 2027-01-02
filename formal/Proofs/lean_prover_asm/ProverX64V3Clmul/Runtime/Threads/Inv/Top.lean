@@ -147,10 +147,10 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   hT4 : 4 * L.T < 2 ^ 64
   hT32 : L.T < 2 ^ 32
   hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨d.sp0 j - 376#64, L.p,
-    Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * d.num j), 0#64⟩ rt (L.record j) L.wp
-    (L.tls j).1 L.errnoOff q → d.Bo j q
+    Start.blockOf (L.tb j) (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * d.num j), 0#64⟩ rt (L.record j) L.wp
+    (L.tb j) L.errnoOff q → d.Bo j q
   xF : ∀ j, 1 ≤ j → j < L.T →
-    ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+    ∀ q, XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
       ¬ InRange (wframe (d.sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q
   bog : ∀ j q, 1 ≤ j → j < L.T → d.Bo j q → ¬ GenByte L.p q
   hPA : PoolApart L L.p (fun j ↦ d.sp0 j - 376#64) d.Bo d.K (fun j ↦ L.record j) d.box
@@ -198,14 +198,14 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   hb0e : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → ∀ j, 1 ≤ j → j < L.T →
     BufIn r j 0 fun q ↦ ¬ OffFs L.p (d.sp0 j - 376#64) (d.Bo j) q
   hPS0 : ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → ∀ j, 1 ≤ j → j < L.T → ¬ d.St j →
-    ¬ (Walked0 d.k r L.p (d.sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+    ¬ (Walked0 d.k r L.p (d.sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * d.num j)) j ∧ XAtL r L j 0) → ParkStart0 d.k r L rt j (d.num j) (d.sp0 j)
   hSt : ∀ j, d.St j → 1 ≤ j ∧ j < L.T
   hthr : ∀ j, d.St j → (S0.thr j).isSome
   hfK : ∀ j, d.St j → ∀ q, InRange (wframe (d.sp0 j - 376#64)) 80 q → d.K j q
   hY : ∀ j, 1 ≤ j → j < L.T → ParkLayAt L rt j (d.num j) (d.sp0 j)
   harr0 : ∀ j, 1 ≤ j → j < L.T → WordAt (S0.view (arch lib Call Spawn) j) (L.p + BitVec.ofNat 64 576) 8 L.wp.toNat
-  hcT : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) 8 q →
+  hcT : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) 8 q →
     InRange (L.tls j).1 (L.tls j).2 q
   starts : ∀ i, d.St i → StartAt0 lib Call Spawn rt L S0 i
   fenced : BufFenced (S0.buf 0)

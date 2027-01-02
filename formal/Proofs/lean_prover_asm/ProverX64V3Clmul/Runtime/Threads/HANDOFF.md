@@ -1851,8 +1851,11 @@ fields `sys`, `startLib`, `memLib`, `tlsLib`, `freeLib`: they are theorems from 
   unknown number (C locale), 0.4 KiB for a known one.
 
 **Use parameters** (30th read; the end theorem fixes them; also at `DrainEnds` as a comment): `S0` (the site's state;
-`ThreadsAt` discharged from the setup), `L.p` (`reg m .rdi` at the site's call of `drain`), `L.stack`, `L.tls` (the
-real sizes), `L.statics` (lane B's rows 11 to 13), `L.tp`, `L.record` (the real ones), `out` (the site's
+`ThreadsAt` discharged from the setup), `L.p` (`reg m .rdi` at the site's call of `drain`), `L.tls` (the program's
+`PT_TLS` size, ending at the thread pointer), `L.stack` (the real stacks; a worker's the USABLE stack, below its static
+TLS and TCB, which glibc's `allocate_stack` puts at the top of its stack mapping: measured `[lo, tb - 0x130)`,
+REALRUN-LAYOUT.md), `L.statics` (lane B's rows 11 to 13), `L.errnoOff`, `L.rseqOff`, `L.record` (the real ones),
+`out` (the site's
 `DrainOutAt`), `I` (the site's `QuietWait` invariant), `Post` (the job's), `H` (from the job's `Post`), `A` (P.08's
 cuts), `rt` (the runtime); `StartSafe`'s `Lg` is `Call.ok`, its `R` framed by `StartHyp`, its `F` the complement of
 `StartWr`.
@@ -3109,6 +3112,56 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `keyOf m`, not `DTORS`' key (`LiveKept … (· = keyOf m)`); (3) `start_safe` derives `DtorsLive`/`BoxBlock` from (1)
     and (2). Size: the kit and stages 0-17 are ~7300 lines with 87 kit calls; ~15 kit lemmas and ~10 call kinds
     change: 3-5 worker sessions.
+- **Worker `ThreadStart32`** (gate list `/tmp/ts32-gate3.txt` on Lucy = ts31-gate3 + `ProverAsm.P03.StartHost` +
+  `Examples.WaitRun`; P02Cert/P03Rec generated in a-thstart by `scripts/p03record/build.sh --generate-only`):
+  - 350c1edb35: **hkrT was false at every `mkX64HostExt` host** (`flattenProg` puts a `.word` filler after every
+    section; KNOWN-FAULTS-A). `RegTail lib` is now "register's end at no place of the library" (`not_lib_end`);
+    `ProverAsm/P03/StartHost.lean`: `startHost_recorded`, every premise of `start_safe` on code, labels and library
+    places at the recorded host (placements, `regEnd_recorded`, `cxa_recorded`, `dtors_align_recorded`).
+    `drafts/live/HOST-PREMISES.md` (section start_safe; WindowExample's rewrite had dropped it once).
+  - cb866be0d4: `Examples/WaitRun.lean` (`wait_run`: thread 0 waiting for ever at any `QuietWait` site, a `Run`),
+    `Examples/MemOf.lean` (a-winex's).
+  - **TLS repair (plan owner: APPROVED, form (b); trusted; NOT committed, in the worktree)**: at the recorded host
+    every @DTPOFF is negative: `tb` is the END of the program's TLS block (`drafts/live/TLS-LAYOUT.md`: block
+    [tb-160, tb), errno tb-264, rseq tb-352; the byte map, padding 89..95). Done in the worktree, gate list + Pool
+    FeetL/ReplFeet/SiteFeet GREEN: `PoolLayout.tb` (= `(tls).1 + size`), field `rseqOff`, `L.tp` dropped, `Rseq L i`,
+    `PoolLayout.regions`, `LayoutApart`, `TlsIn` (every label ending `@DTPOFF`: its bytes up to `tb` in `L.tls i`),
+    `ThreadsAt` = old two clauses + `LayoutApart L ∧ TlsIn L`; every `(L.tls i).1` meaning the block pointer is
+    `(L.tb i)` (perl, 36 files); `RealRun/IdleOf.lean` (`tls i := (s.tbs i, 0)`); `exL` real (160, -264, -352),
+    `exL_apart`, `exL_tlsIn (DtpoffIn 160)`, `threadsAt_noSpawn` takes both. Trusted diff:
+    `drafts/live/TLS-REPAIR-TRUSTED.diff` (Main sends it to the reader; lands with the recorded example).
+    **Left**: `ProverAsm/P03/TlsLayout.lean` (in ProverAsmP03's globs) builds but for `dtp_ok`: `decide +kernel`
+    does not reduce `String.endsWith` (well-founded). Replace the check by a kernel-reducible one (e.g.
+    `"@DTPOFF".toList <:+ l.toList` via `List.IsSuffix`, proving `l.endsWith "@DTPOFF" = true →` it, or state `TlsIn`
+    with the list suffix after the reader's yes); then `threads_two_recorded` (the two-thread example with the real
+    size) closes. Landed theorems that had ThreadsAt and StartTlsIn together (degenerate at the recorded host before
+    the repair): `Start.start_safe`, `Start.startSafe_of`, `Pool.startOff_of_safe` (and `StartSafe`'s statement).
+  - `Examples/ReplWait.lean` (untracked, fails): replicate's wait as `WaitRun`'s site; fixes: `omit [Host]` on
+    `repl_runCode`, its `decide +kernel` hits maxRecDepth (set it, or check `RunCode` on the wait's 19 directives
+    only), `replM_ret` (`Nat.mod_eq_of_lt` form `% 256 ^ 8`), `Ctx.Ok` has 6 fields, `get64_set64` lemma names.
+  - (a1) next: ReplWait, the worker's entry memory (`StartMid` at entry, with `fillW`), the run premises over
+    `wait_run`'s run, the P03 closure; row stays 'no, in work' until then.
+- **Worker `ThreadStart33`** (gate list `/tmp/ts33-gate.txt` on Lucy = ts32-gate3 without P03 + Pool `FeetL`,
+  `ReplFeet`, `SiteFeet`; with `realrun`, `ProverAsm.P03.StartHost`, `ProverAsm.P03.TlsLayout`; on fork main
+  161a22098d, P02Cert/P03Rec regenerated): the TLS repair landed in ONE commit with the 35th read's R1-R4
+  (`THREADS-review.md`):
+  - R1 (P1): `NewThr L i q` is `∃ r ∈ L.regions i, InRange r.1 r.2 q`: the new thread's block, `errno` word (which
+    `pthread_create` zeroes in the creator's call), `rseq` area, stack and record.
+  - R2: `TlsIn` keeps `String.endsWith`; `Start.startTlsIn_of` bridges it by core's
+    `String.endsWith_eq_endsWith_toSlice`, `Slice.endsWith_string_iff`, `copy_toSlice` (list suffix). A kernel scan
+    of every label for the suffix timed out (about 0.1 s a label): `dtpoffIn_recorded` now reads the certificate's
+    names check instead (`names_of_check` with `library_names`: every `@DTPOFF` label has `TlsBinding`, in the
+    block of 160 bytes of `linked_file`; `tls_off_le`).
+  - R3: `StartSafe`'s premise `StartTlsIn L i t0.tb` is now the label fact `StartTlsFit` (each start word: its label
+    resolves to `a`, its width ≤ `(0 - a).toNat`); `start_safe` derives `StartTlsIn` from `ThreadsAt`'s `TlsIn`
+    (`startTlsIn_of`); `startTlsFit_recorded` (P03/TlsLayout) proves it at the recorded host; row C12_09Start:
+    `byTheorem`, and `ThreadsAt.LayoutApart`, `ThreadsAt.TlsIn` added (41 keys).
+  - R4: `PoolLayout.regions` has the record `(L.record i, threadBytes)` as a fifth kind, so `LayoutApart` puts the
+    records apart; `exL_apart` covers it.
+  - Use parameters (above): a worker's `L.stack` is its usable stack, below its static TLS and TCB.
+  - `threads_two_recorded`: `DrainEnds`' premises with two threads in `exL` (real sizes) at the recorded host.
+  - Left: (a1) ReplWait (untracked in the worktree: `omit [Host]`, `maxRecDepth` applied; rest as above), the split,
+    (a2), example (b), `once_mem`/`once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

@@ -131,14 +131,14 @@ structure WinSetup (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
   mapF : ∀ j m, 1 ≤ j → j < L.T → Hz m → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80
   refused : ∀ j, 1 ≤ j → j < L.T → RefusedIn lib Call Spawn k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) Hz
   hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, Hz n₀ → (r.s n₀).thr j = some t₀ →
-    ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+    ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
-    t₀.mode = .run ∧ t₀.tb = (L.tls j).1
+    t₀.mode = .run ∧ t₀.tb = (L.tb j)
   hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
-    Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
-    (L.tls j).1 L.errnoOff q → Bo j q
+    Start.blockOf (L.tb j) (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
+    (L.tb j) L.errnoOff q → Bo j q
   xF : ∀ j, 1 ≤ j → j < L.T →
-    ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+    ∀ q, XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
       ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q
   bog : ∀ j q, 1 ≤ j → j < L.T → Bo j q → ¬ GenByte L.p q
   hPA : PoolApart L L.p (fun j ↦ sp0 j - 376#64) Bo K (fun j ↦ L.record j) box
@@ -161,7 +161,7 @@ structure WinStart (r : Run (arch lib Call Spawn)) (L : PoolLayout) (rt : Runtim
   hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn (r.after w) j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q
   hPF0 : ∀ j, 1 ≤ j → j < L.T → ∀ Wf, ParkFeet Call k (r.after w) L rt j (num j) 0 (sp0 j) Wf
   hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-    ¬ (Walked0 k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+    ¬ (Walked0 k (r.after w) L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL (r.after w) L j 0) → ParkStart0 k (r.after w) L rt j (num j) (sp0 j)
   hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T
   hthr : ∀ j, St j → (((r.after w).s 0).thr j).isSome
@@ -177,7 +177,7 @@ structure WinRely (r : Run (arch lib Call Spawn)) (L : PoolLayout) (k : Nat) (sp
     (num : Nat → Nat) (Bo K : Nat → BitVec 64 → Prop) (Kb : Nat → Nat → BitVec 64 → Prop) (St : Nat → Prop)
     (w : Nat) (Hz : Nat → Prop) : Prop where
   hS : ∀ j, St j → StartInH lib Call Spawn k (r.after w) L.p (sp0 j - 376#64)
-    (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j) j
+    (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j) j
     (OffFs L.p (sp0 j - 376#64) (Bo j)) (fun m ↦ StartRl (K j) (L.record j) (Kb j (w + m))) fun m ↦ Hz (w + m)
   hlib : ∀ i m, St i → Hz (w + m) → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i (w + m) q) ∨ DtorsB q →
     ¬ Call.own ((r.after w).s (m + 1)).lib q

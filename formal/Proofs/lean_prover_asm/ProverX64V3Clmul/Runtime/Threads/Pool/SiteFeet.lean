@@ -46,7 +46,7 @@ def WorkerWords (L : PoolLayout) (j : Nat) (q : BitVec 64) : Prop :=
 theorem words_in {k : Nat} {r : Run (arch lib Call Spawn)} {L : PoolLayout} {rt : Runtime} {j num N : Nat}
     {sp0 : BitVec 64} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt j num N sp0 Wf) {q : BitVec 64}
     (hq : FWordByte (sp0 - 376#64) q ∨
-      XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q) :
+      XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q) :
     WorkerWords L j q := by
   rcases hq with hq | hq | hq
   · have Y := P.hY
@@ -67,7 +67,7 @@ theorem words_not_own {x : MachineData} {S : Nat} {L : PoolLayout} {rt : Runtime
     {sp0 : BitVec 64} (Y : ParkLayAt L rt j num sp0) (hx : rspOf x = (sp0 - 376#64) - 8#64) (hS : S + 200 < 2 ^ 64)
     (hOwn : ∀ q, Own x S q → InRange (L.stack j).1 (L.stack j).2 q) {q : BitVec 64}
     (hq : FWordByte (sp0 - 376#64) q ∨
-      XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q) :
+      XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q) :
     ¬ Own x S q := by
   unfold ParkLayAt at Y
   intro ho
@@ -176,8 +176,8 @@ theorem accIn_gen {f : PF} {s : BitVec 64 × Nat} {a : BitVec 64} {n : Nat} (h :
 the frame in the worker's stack, apart from the pool. -/
 theorem parkWr_gen {L : PoolLayout} {rt : Runtime} {j num : Nat} {sp0 : BitVec 64}
     (Y : ParkLayAt L rt j num sp0) {q : BitVec 64} (hq : GenByte L.p q) :
-    ¬ ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num),
-      0#64⟩ rt (L.record j) L.wp (L.tls j).1 L.errnoOff q := by
+    ¬ ParkWr ⟨sp0 - 376#64, L.p, Start.blockOf (L.tb j) (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num),
+      0#64⟩ rt (L.record j) L.wp (L.tb j) L.errnoOff q := by
   unfold ParkLayAt at Y
   rintro (h | h | h | h | h)
   · exact accIn_gen Y.aFlag Y.nwP hq h
@@ -203,8 +203,8 @@ generation (`hwS`, the start's layout, as `startWr_offFs`'s `hw` for the words).
 theorem poolBo_gen {L : PoolLayout} {rt : Runtime} {j num : Nat} {sp0 box tp : BitVec 64}
     (Y : ParkLayAt L rt j num sp0) (hwS : ∀ q, Start.StartWr L j box tp L.wp num q → ¬ GenByte L.p q)
     {q : BitVec 64} (hq : GenByte L.p q) :
-    ¬ PoolBo L j box tp L.wp num ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record j) (L.tls j).1 L.errnoOff q :=
+    ¬ PoolBo L j box tp L.wp num ⟨sp0 - 376#64, L.p, Start.blockOf (L.tb j) (addrOf currentDtpoffLabel),
+      BitVec.ofNat 64 (3 * num), 0#64⟩ rt (L.record j) (L.tb j) L.errnoOff q :=
   fun h ↦ h.elim (fun h ↦ hwS q h hq) (parkWr_gen Y hq)
 
 omit [Host] in
@@ -421,24 +421,24 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hPF0 : ∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) → ParkStart0 k r L rt j (num j) (sp0 j))
     (mapF : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) b)
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, n₀ ≤ b → (r.s n₀).thr j = some t₀ →
-      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
-      t₀.mode = .run ∧ t₀.tb = (L.tls j).1)
+      t₀.mode = .run ∧ t₀.tb = (L.tb j))
     (hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
-      Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
-      (L.tls j).1 L.errnoOff q → Bo j q)
+      Start.blockOf (L.tb j) (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
+      (L.tb j) L.errnoOff q → Bo j q)
     (xF : ∀ j, 1 ≤ j → j < L.T →
-      ∀ q, XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+      ∀ q, XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
         ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q)
     -- the starts
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
-    (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+    (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
       (fun m ↦ StartRl (K j) (L.record j) (Kb j m)) b)
     (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q)
@@ -448,7 +448,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hRw : ∀ j m, 1 ≤ j → j < L.T → m < b → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q ∨
       InRange (L.p + BitVec.ofNat 64 0) 8 q ∨ InRange (L.p + BitVec.ofNat 64 256) 8 q → RoW j m q)
     (hrd : ∀ j m, 1 ≤ j → j < L.T → m < b →
-      (∃ n₀, n₀ ≤ m ∧ OffFrom k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      (∃ n₀, n₀ ≤ m ∧ OffFrom k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) (Bo j) j n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r j m') →
       IS r j m → ∀ t, (r.s m).thr j = some t →
         ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → RoW j m q)
@@ -462,14 +462,14 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (h0A : ∀ m q, m < b → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ W0 m q)
     (h0C : ∀ i, 1 ≤ i → i < L.T → ∀ m q, m < b → InRange (L.record i) 8 q → ¬ W0 m q)
     (h0U : ∀ i, 1 ≤ i → i < L.T → ∀ m q, m < b →
-      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
     (hDS : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.stack i).1 (L.stack i).2 q → ¬ Dw j m q)
     -- what the dispatch's drains may write but the counter (their buffers at entry, stacks and claims' bytes) apart
     -- from the pool
     (hDP : ∀ q, (∃ u, D u ∧ (B u q ∨ Own (X u) S q ∨ ∃ c, W c q)) → ¬ InRange L.p poolBytes q)
     (hDC : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i → InRange (L.record i) 8 q → ¬ Dw j m q)
     (hDU : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, m < b → j ≠ i →
-      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
     (hlib : ∀ i m, St i → m < b → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
       ¬ Call.own (r.s (m + 1)).lib q)
     (hD : ∀ i m, St i → m < b → DtorsOnce r i m) (hmap : ∀ i m, St i → m < b → DtorsMapped r i (m + 1))
@@ -483,7 +483,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     -- first arrivals at `drain`'s entry after a join), and the workers' joins before `b` fall in one stretch from
     -- `a` over which the entry word stays open
     (hDs : ∀ u, D u → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (b + 1)
+      (fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (b + 1)
       u)
     (hnD : ∀ u, D u → n u = drN L.T (n 0) u)
     (hwin : OpenWindow r L.p a b) (hab : a ≤ b)
@@ -526,7 +526,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     -- out of `drain` and `Q`
     (hent : ∀ j n' t, 1 ≤ j → j < L.T → n' ≤ b → (r.s n').thr j = some t →
       AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
-        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
       ∃ u, D u ∧ th u = j ∧ n u = n' ∧ X u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
     (hmX : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (exitedAt L.p) 8)
@@ -553,12 +553,12 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (∀ m ≤ b, PoolAt r L.p L.T m) ∧
     (∀ j, 1 ≤ j → j < L.T →
       WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r L.p (sp0 j - 376#64)
-        (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
+        (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64)
         (Bo j) j b) ∧
     (∀ j, 1 ≤ j → j < L.T →
       ParkFeet Call k r L rt j (num j) b (sp0 j) (PoolWf (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0)) ∧
     ∀ j, 1 ≤ j → j < L.T →
-      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) L.T b := by
   obtain ⟨hgs, h0P, hBog, hCW, htail⟩ := PS
   -- the generation's history before the window: none, the window starting at moment `0`
@@ -700,14 +700,14 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       · exact .inr ⟨h1, h2, ho⟩
   -- the words a worker's `drain` keeps: off what `drain` writes, and the library's never
   have hKd : ∀ u, D u → 1 ≤ th u → th u < L.T → ∀ q, FWordByte (sp0 (th u) - 376#64) q ∨
-        XB (Start.blockOf (L.tls (th u)).1 (addrOf currentDtpoffLabel)) (L.record (th u) + 16#64) q →
+        XB (Start.blockOf (L.tb (th u)) (addrOf currentDtpoffLabel)) (L.record (th u) + 16#64) q →
       ¬ InRange (frame (X u)) 88 q ∧ ¬ InRange ctr 8 q ∧ ¬ Own (X u) S q ∧ ∀ c, ¬ W c q := fun u hD hj hjT q hq ↦
     have hno := words_not_own (hPF0 (th u) hj hjT).hY (hXsp u hD hj hjT) hS200 (hOwnS u hD hj hjT) hq
     have hw := words_in (hPF0 (th u) hj hjT) hq
     ⟨fun hf ↦ hno (own_fr (hl.geo u) hf), fun hc ↦ hcw (th u) hj hjT q hc hw, hno,
       fun c hc ↦ hWw (th u) hj hjT c q hc hw⟩
   have hKl : ∀ j, 1 ≤ j → j < L.T → ∀ k q, FWordByte (sp0 j - 376#64) q ∨
-        XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+        XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
       ¬ Call.own (r.s k).lib q := fun j hj hjT k q hq ↦ by
     have P := hPF0 j hj hjT
     rcases words_in P hq with h | h | h
@@ -734,7 +734,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   -- a drain entered before `b` is among the canonical ones up to `b`
   have hDsb : ∀ u, D u → n u < b → Drains k r L.p (fun j ↦ sp0 j - 376#64)
-      (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u :=
+      (fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T b u :=
     fun u hD hub ↦ by
       have h := drains_le (n0 := n 0) (m := b - 1) (hDs u hD) (by rw [← hnD u hD]; omega)
       rwa [show b - 1 + 1 = b by omega] at h
@@ -747,13 +747,13 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- the drains entered by `m` lie in the canonical set up to `m + 1`, of at most `2^48` where the workers' joins
   -- below `m` are counted (`JoinsUpTo`)
   let Um : Nat → Finset Nat := fun m ↦ drainsSet k r L.p (fun j ↦ sp0 j - 376#64)
-    (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (m + 1)
+    (fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j)) L.T (m + 1)
   have hUm : ∀ u m, D u → n u ≤ m → u ∈ Um m := fun u m hD h ↦
     drains_mem (drains_le (n0 := n 0) (hDs u hD) (by rw [← hnD u hD]; exact h))
   have hroomU : ∀ m, m ≤ b → JoinsUpTo r L.p L.T m → job.tasks + 4096 * ((Um m).card + 2) ≤ 2 ^ 64 :=
     fun m hmb hFJ ↦ by
       have hc : (Um m).card ≤ 2 ^ 48 := drains_card (k := k) (sp := fun j ↦ sp0 j - 376#64)
-        (cura := fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        (cura := fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (q56 := fun j ↦ BitVec.ofNat 64 (3 * num j)) (b := m + 1) hT32 fun j hj hjT ↦
         joins_window_le hFJ (B := m + 1 - 1) (by omega) (by omega) hwin hj hjT
       exact Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left 4096 (Nat.add_le_add_right hc 2)) _) hroom
@@ -876,7 +876,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- `drain`'s clauses for a worker at each horizon `M ≤ b`: its arrivals up to `M` are drains of the dispatch
   have hDrL : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
       (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
-      DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+      DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M := by
     intro M hg hM hFJ j hj hjT
     have hsf := fun M' (hM' : M' ≤ M) ↦ hsafe M' (by omega) (fun j' m' h ↦ hg j' m' (by omega))
@@ -884,13 +884,13 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     -- `drain` keeps the loop frame's words and `CURRENT` and the count at each of its steps below `M`
     have hkeep : ∀ n' t, (r.s n').thr j = some t →
         AtDrain k (sp0 j - 376#64) L.p (view t.st ((r.s n').view (arch lib Call Spawn) j)) →
-        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
+        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
         ∀ m, n' ≤ m → m < M →
         (∀ n'', n' ≤ n'' → n'' ≤ m →
           ¬ Ended r j (view t.st ((r.s n').view (arch lib Call Spawn) j)).data AtStop n'') → IS r j m →
         Lift.Keeps (fun q ↦ FWordByte (sp0 j - 376#64) q ∨
-            XB (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
+            XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q)
           ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j) := by
       intro n' t ht hat har m h1 h2 hne hIS
       obtain ⟨u, hD, rfl, rfl, hX⟩ := hent j n' t hj hjT (by omega) ht hat har
