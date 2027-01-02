@@ -156,7 +156,8 @@ theorem memcpyL (h : Ok L.F x) (hC : ConOk x L G) (hmc : ∀ s P, MemCallIn rt.l
   refine ⟨⟨f1.mono fun q hq ↦ ?_, fun q hq ↦ .inl (.inr ?_), fun r' bb n' hb i hi hs ↦ ?_, f4, f3⟩, fun c hc ↦ absurd hc List.not_mem_nil,
     fresh2_none (by rw [hsA.rs, hsB.rs]), hal _, hbd _, fun q hq ↦ ?_,
     ⟨f5, hP.con, fun q hq ↦ (hsm q (nS q (.inl hq)) fun hi ↦ h.apart q hq (dOwn q hi).1).trans (hP.fix q hq),
-      fun q hq ↦ f4 q (mO q (.inr hq)), hM _ (fun i hi ↦ (f2 i hi).trans (hsame _ (nS _ (hsR i hi)))) hsm⟩⟩
+      fun q hq ↦ f4 q (mO q (.inr hq)),
+      fun q h1 h2 ↦ (hsm q (fun hs ↦ h2 (LibcWitness.scratch_scratchRet hs)) fun hi ↦ h1 (dOwn q hi).1).trans (hP.off q h1 h2), hM _ (fun i hi ↦ (f2 i hi).trans (hsame _ (nS _ (hsR i hi)))) hsm⟩⟩
   · rcases hq with hq | hq
     · have := (inRange_iff wp).1 (dOwn q hq).2
       exact .inl ⟨_, List.mem_singleton_self _, g p.1, p.2, hsA.own_get hp g, by simpa using this⟩

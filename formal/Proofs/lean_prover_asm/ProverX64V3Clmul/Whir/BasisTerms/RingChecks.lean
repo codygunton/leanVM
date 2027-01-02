@@ -51,6 +51,9 @@ theorem divS (b : Bool) : BasisTermsClosure02.code[(cSD b).i]? = some (divDir (i
     (cSD b).S.reg .r11 = some (.var 71) := by
   cases b <;> decide +kernel
 
+/-- The epilogue's first instruction writes no memory. -/
+theorem noWriteX : writesWithin wX.S0 [] = true := by decide +kernel
+
 /-! ## The products -/
 
 /-- Limb `l` of entry `e` of the four of the low factor, and of the high factor's entry. -/

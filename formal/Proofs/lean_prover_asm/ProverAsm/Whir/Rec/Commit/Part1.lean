@@ -207,7 +207,7 @@ theorem sizes_walk (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (H : Home
     rw [e18, (clz_log _ (by omega)).1, hO.fold, ProverAsm.Commit.X64.Keep.ult_nat (by omega) (by decide)]
     exact decide_eq_false (by omega)
   have no : ∀ {b : Bool} {C : Prop}, b = false → b = true → C := fun h1 h2 ↦ absurd (h1.symm.trans h2) (by decide)
-  have mid0 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own recFrame σ' lines' own [] st.data := ⟨hk, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ h ↦ h⟩
+  have mid0 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own recFrame σ' lines' own [] st.data := ⟨⟨hk, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ h ↦ h⟩, fun _ _ ↦ rfl⟩
   have fin : ∀ (lf : Leaf) (v : Sym), lf.stop = .call standardLabel 2500 → lf.S.reg .rsp = some (.ptr 0 0) → writesWithin lf.S limC = true →
       (lf.S.reg .rdi = some (.ptr 0 1512) ∧ lf.S.reg .rsi = some (.bin .add .W64 (.var 31) (.bin .sub .W64 (.bin .xor .W64 (.un .clz .W64 (.var 18)) (.lit 63)) (.var 30))) ∧ lf.S.reg .rbx = some (.var 30) ∧
         lf.S.reg .r14 = some (.bin .sub .W64 (.bin .xor .W64 (.un .clz .W64 (.var 18)) (.lit 63)) (.var 30)) ∧ lf.S.reg .r15 = some (.var 18) ∧ lf.S.reg .r13 = some (.lit 1)) →

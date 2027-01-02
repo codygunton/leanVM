@@ -108,14 +108,14 @@ theorem bytes_opt {d : DataMem} {a : BitVec 64} {x : E} (ht : UsizeAt d a 1) (hx
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
-  {m0 : MachineData}
+  {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **The slot written back and the return**: memory the claim's effect but on the stack, the
 runtime's memory and where the entry had none. -/
-theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem ex_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually tr (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       SavedRel (rtRel σ0.own) m0 st'.data ∧ st'.data.df = false ∧ KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem ∧
       (∃ σ1, RtH rt σ0 m0 σ1 st'.data ∧ σ1.live = σ0.live) ∧
       SameOutside (recDrainEff P.base P.p P.eq c m0.dmem) st'.data.dmem
@@ -123,16 +123,16 @@ theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, x, hx, h72, h73, h74, h75⟩ := hA.p
   have hc : Std0 ex = true := by decide +kernel
   have h17 := base17 hA
-  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.1
+  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.rdi
   have h18 := base18 hA hc
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hlt := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hnw9 := slot_noWrap (inv_slots hpre.2.2.2.2.2.2.1).1 hwk
+  have hlt := hpre.lt
+  have hwk := hpre.wk
+  have hnw9 := slot_noWrap (inv_slots hpre.inv).1 hwk
   set E0 := ex.envAt k g st.data with hE0
   have hb9 : E0.regions[9]? = some (P.slot c.worker, 32) := by
     show (ex.regions g)[9]? = _; rw [regions_eq hc h17 h5 h18 hb (by decide)]; rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEx ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wEx ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hpc', hrsp, hsv, hso⟩ := At2.exit hA hm hpc (lim := [(9, 0, 32)]) (by decide +kernel)
   -- the slot's bytes

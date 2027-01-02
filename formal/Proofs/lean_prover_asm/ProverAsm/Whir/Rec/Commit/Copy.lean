@@ -16,6 +16,7 @@ namespace ProverAsm.Whir.Rec.Commit
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Whir.Rec.Kit
+open ProverAsm.Statement.Whir (proverStateBytes)
 
 set_option linter.unusedSectionVars false
 
@@ -35,10 +36,10 @@ theorem rsp_back (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallK
   omega
 
 /-- **A call that wrote `W` and its stack.** `hW`: each byte of `W` is in a range `L'` of the frame or in no block of the cut and no byte of the frame. -/
-theorem Mid.wrote (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 (recFrame + 8) σ' lines' own L m)
+theorem MidBase.wrote (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (h : MidBase rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 (recFrame + 8) σ' lines' own L m)
     (hn : Sr + (recFrame + 8) ≤ S) {m' : MachineData} (hsp : rspOf m' = rspOf m + 8#64) (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem fun q ↦ W q ∨ scratch m Sr q) (hm : ∀ q, W q → Mine S ps own m0 q) (hf : ∀ o < frN, W (slot m0 recFrame o) → ∃ r ∈ L', r.1 ≤ o ∧ o < r.2)
-    (ho : ∀ b ∈ own1, ∀ q, InRange b.1 b.2 q → ¬ W q) : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines' own (L ++ L') m' := by
+    (ho : ∀ b ∈ own1, ∀ q, InRange b.1 b.2 q → ¬ W q) : MidBase rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines' own (L ++ L') m' := by
   have hS : recFrame + 8 ≤ S := by omega
   refine ⟨h.kept.walk H (Nat.le_trans (by decide) hS) (rsp_back H h.kept hS hsp) (hdf.trans h.kept.df.symm) hk hs fun q hx ↦ hx.elim (hm q) fun hx ↦ h.kept.callee_mine H (by decide) hn hx,
     h.frame.trans fun o hlt hr ↦ hs _ fun hx ↦ hx.elim (fun hx ↦ ?_) (slot_scratch H hAr h.kept hn hlt), h.same.trans fun b hb q hx ↦ hs q fun hs ↦ hs.elim (ho b hb q hx) fun hs ↦ ?_, h.sub⟩
@@ -46,6 +47,14 @@ theorem Mid.wrote (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
     exact (hr r hr').elim (fun h ↦ absurd h (by omega)) fun h ↦ absurd h (by omega)
   · have := (h.kept.callee_stk H hn).mp hs
     exact h.kept.own_stk H (h.sub b hb) hx (H.stkR.mpr (by omega))
+
+/-- So with a call that does not write the `ProverState`. -/
+theorem Mid.wrote (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 (recFrame + 8) σ' lines' own L m)
+    (hn : Sr + (recFrame + 8) ≤ S) {m' : MachineData} (hsp : rspOf m' = rspOf m + 8#64) (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem fun q ↦ W q ∨ scratch m Sr q) (hm : ∀ q, W q → Mine S ps own m0 q) (hf : ∀ o < frN, W (slot m0 recFrame o) → ∃ r ∈ L', r.1 ≤ o ∧ o < r.2)
+    (ho : ∀ b ∈ own1, ∀ q, InRange b.1 b.2 q → ¬ W q)
+    (hq : ∀ q, InRange ps proverStateBytes q → ¬ W q) : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines' own (L ++ L') m' :=
+  ⟨h.toMidBase.wrote H hAr hn hsp hdf hk hs hm hf ho, fun q hx ↦ (hs q fun hs ↦ hs.elim (hq q hx) fun hs ↦ ps_stk H hx (H.stkR.mpr (by have := (h.kept.callee_stk H hn).mp hs; omega))).trans (h.state q hx)⟩
 
 /-- The addresses of a range of the frame and of RSP at a call. -/
 theorem frame_nat (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKept rt S σ T pool wp tb cell sc (recFrame + 8) blocks ps m0 σ' lines' own m) (hS : recFrame + 8 ≤ S) {o : Nat} (ho : o ≤ recFrame) :
@@ -103,7 +112,7 @@ theorem copy_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   obtain ⟨-, hb, hso, hsv⟩ := hq
   rw [hdi, hsi, hdx] at hb
   rw [hdi, hdx] at hso
-  refine cont st' (hM.wrote H hAr hSr hsp' hdf hkept (W := InRange (fr m0 o) n) (fun q hq ↦ ?_) (fun q hq ↦ (f3 q hq).1) (fun o' ho' hq ↦ ?_) fun b hb q hq hx ↦ ?_) hpc' hsv.1 (fun i hi ↦ ?_) hr'
+  refine cont st' (hM.wrote H hAr hSr hsp' hdf hkept (W := InRange (fr m0 o) n) (fun q hq ↦ ?_) (fun q hq ↦ (f3 q hq).1) (fun o' ho' hq ↦ ?_) (fun b hb q hq hx ↦ ?_) fun q hq hx ↦ ?_) hpc' hsv.1 (fun i hi ↦ ?_) hr'
   · have h1 := hso q fun h ↦ hq (.inl h)
     have h2 := hds q fun h ↦ hq (.inr h)
     exact h2.trans h1
@@ -116,6 +125,8 @@ theorem copy_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   · obtain ⟨i, hi, rfl⟩ := slot_of hx
     have hs := slot_cases H hAr (F := recFrame) (by omega) (o := o + i) (by omega)
     exact (hk.own_src (hM.sub b hb) hq).elim hs.1.1 fun ⟨r, hr, hi⟩ ↦ hs.1.2.2 ⟨r, List.mem_cons_of_mem _ hr, hi⟩
+  · obtain ⟨i, hi, rfl⟩ := slot_of hx
+    exact (slot_cases H hAr (F := recFrame) (by omega) (o := o + i) (by omega)).1.2.2 ⟨_, List.mem_cons_self, hq⟩
   · have h1 := hds (fr m0 o + BitVec.ofNat 64 i) fun h ↦ (f3 _ (inRange_lt' hi)).2 (by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega)
     have h2 := ProverAsm.Bus.X64.LayoutTables.same_of_bytesOf hb hp (o := 0) (m := n) (by omega) i hi
     have e0 : ∀ a : BitVec 64, off a 0 = a := fun a ↦ by unfold off; simp

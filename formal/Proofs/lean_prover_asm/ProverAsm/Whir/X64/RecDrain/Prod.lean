@@ -299,12 +299,12 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState} {m0 : MachineData}
 
 /-- A vector of the job, at a cut whose memory there is the entry's. -/
-theorem es_kept (hpre : Pre rt S P c σ0 m0) {d : DataMem} (hkr : KeptR σ0 S m0 P c d) {a : BitVec 64}
+theorem es_kept (hpre : Pre S P c σ0 m0) {d : DataMem} (hkr : KeptR σ0 S m0 P c d) {a : BitVec 64}
     {xs : List E} (hes : EsAt m0.dmem a xs) (hJ : ∀ j < 24 * xs.length, P.J (a + BitVec.ofNat 64 j))
     (hap : Apart a (24 * xs.length) P.base (slotBytes * P.T)) : EsAt d a xs := by
   have hnw := hes.1
-  have hslnw := slot_noWrap (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hsl := slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hap
+  have hslnw := slot_noWrap (inv_slots hpre.inv).1 hpre.wk
+  have hsl := slot_apart (inv_slots hpre.inv).1 hpre.wk hap
   refine ⟨hnw, fun j hj => ?_⟩
   have hj' : j < 24 * xs.length := by rwa [flatMap_toBytes_length] at hj
   rw [hkr _ (mine_of hpre (hJ j hj') (by rw [hes.2 j hj]; rfl))
@@ -312,9 +312,9 @@ theorem es_kept (hpre : Pre rt S P c σ0 m0) {d : DataMem} (hkr : KeptR σ0 S m0
   exact hes.2 j hj
 
 /-- **`p` and `eq`** at a cut whose memory there is the entry's. -/
-theorem es_rows (hpre : Pre rt S P c σ0 m0) {d : DataMem} (hkr : KeptR σ0 S m0 P c d) :
+theorem es_rows (hpre : Pre S P c σ0 m0) {d : DataMem} (hkr : KeptR σ0 S m0 P c d) :
     EsAt d P.pp P.p ∧ EsAt d P.ep P.eq := by
-  obtain ⟨-, hesp, hese, happ, hape⟩ := inv_rows hpre.2.2.2.2.2.2.1
+  obtain ⟨-, hesp, hese, happ, hape⟩ := inv_rows hpre.inv
   exact ⟨es_kept hpre hkr hesp (fun j hj => .inr (.inr (.inr (.inr (.inl
       (inRange_self (by have := hesp.1; unfold NoWrap at this; omega) hj)))))) happ,
     es_kept hpre hkr hese (fun j hj => .inr (.inr (.inr (.inr (.inr
