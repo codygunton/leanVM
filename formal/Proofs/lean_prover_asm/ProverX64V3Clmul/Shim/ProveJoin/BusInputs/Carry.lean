@@ -73,21 +73,37 @@ private theorem self_mem {b : BitVec 64 × Nat} (h0 : 0 < b.2) : InRange b.1 b.2
 
 variable {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
 
-/-- `OodStop` at the state `d` with the runtime there at `σe` and the scratches with the lines `lines'`. -/
-def StopAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (m0 : MachineData) (σe : RtState) (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
+/-- `OodStop` at the state `d` with the runtime there at `σe` and the scratches with the lines `lines'`; each byte of the blocks that the commitment and the transcript own there is one of `G`. -/
+def StopAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (m0 : MachineData) (σe : RtState) (lines' : Nat → BitVec 64 × Nat) (G : BitVec 64 → Prop) (d : MachineData) : Prop :=
   ∃ σ' lines buf cap m, rspOf m = rspOf m0 ∧ (frameWord m 120 = proveCommitLoc.logN m0 ∧ frameWord m 136 = proveCommitLoc.rate m0) ∧
     ProverAsm.Commit.X64.Ood.OodPostAt rt S σ' σe T pool wp cell { sc with lines := lines } proveOodLoc (ProverAsm.Statement.TranscriptTier.rootObserved sponge (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) buf cap msg m d ∧
     ProverAsm.Commit.X64.Ood.OodMore σe (ProverAsm.Statement.TranscriptTier.rootObserved sponge (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) msg m d ∧
     ProverAsm.Commit.X64.Keep.DataAt σ0 σe T sc lines' m0 msg (ProverAsm.Commit.X64.Ood.Entry.endBlocks m0 d.dmem) (frameAt m0 2192) d.dmem ∧
     ∃ b, ProverAsm.Statement.Whir.ProverDataAt d.dmem (frameAt m0 2192) b (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
       ProverAsm.Commit.X64.Keep.BlocksApart (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) ∧
-      OpenKeeps rt S σ0 T pool wp cell sc m0 d.dmem (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem] σe lines' d
+      OpenKeeps rt S σ0 T pool wp cell sc m0 d.dmem (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem] σe lines' d ∧
+      ∀ r ∈ ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem ++ [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem], 0 < r.2 → ∀ q, InRange r.1 r.2 q → G q
+
+omit [Kraken.Labels] in
+/-- **The memory fixes the buffers of a `ProverData`.** -/
+theorem dataBlocks_unique {d : DataMem} {p : BitVec 64} {b b' : ProverAsm.Statement.Whir.DataBufs} {N ρ : Nat} (h : ProverAsm.Statement.Whir.ProverDataAt d p b N ρ msg) (h' : ProverAsm.Statement.Whir.ProverDataAt d p b' N ρ msg) :
+    b = b' := by
+  obtain ⟨-, ⟨⟨⟨_, -, a1, -⟩, -⟩, ⟨_, -, a2, -⟩, -⟩, ⟨⟨_, -, a3, -⟩, -⟩, -⟩ := h
+  obtain ⟨-, ⟨⟨⟨_, -, b1, -⟩, -⟩, ⟨_, -, b2, -⟩, -⟩, ⟨⟨_, -, b3, -⟩, -⟩, -⟩ := h'
+  have key : ∀ {a x y : BitVec 64}, UsizeAt d a x.toNat → UsizeAt d a y.toNat → x = y := fun h h' ↦
+    BitVec.eq_of_toNat_eq ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h').2)
+  obtain ⟨_, _, _⟩ := b
+  obtain ⟨_, _, _⟩ := b'
+  obtain rfl := key a1 b1
+  obtain rfl := key a2 b2
+  obtain rfl := key a3 b3
+  rfl
 
 /-- **The run from 2656 to 3748**: `m` is the state at 2656, `m3` at 3267 and `m'` at 3748; `bs` are the trace's blocks. The premises are what `drop_commit_to` says of the first part, and what is known at 2656. -/
 theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m bs q) (hr : rspOf m3 = rspOf m)
     {rs ro : List (BitVec 64 × Nat)} (hla : LiveApart σ m.dmem) (hP : PoolReady σ T pool wp cell sc m.dmem) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hb : LendOff σ S T pool wp cell sc msg bs m)
     (ho : OodEntry S σ3 T pool wp cell sc msg sponge proof pv p0 m3) (hq : OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 m') :
-    ∃ σ' lines, Carried rt S σ T pool wp cell sc bs m σ' lines m' ∧ StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σ' lines m' := by
+    ∃ σ' lines, Carried rt S σ T pool wp cell sc bs m σ' lines m' ∧ StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σ' lines (Given σ T sc bs m) m' := by
   have hQ : ∀ q, Untouched S σ T pool wp sc bs m q → m'.dmem.get? q = m.dmem.get? q := fun q h ↦ untouched_commit h hst hpv hr hP hF hb ho hq
   have harr : 2 ≤ T → ∀ p, InRange wp (workerBytes * T) p → m3.dmem.get? p = m.dmem.get? p := fun h2 p hp ↦ by
     have hm : PoolMem pool wp T m.dmem p := ⟨h2, .inr (.inl hp)⟩
@@ -100,9 +116,9 @@ theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (
     · exact .inl (.inr (.inl h))
     · exact .inr h
   obtain ⟨σ1, l1, buf, cap, m1, -, ⟨hr1, hway⟩, hwd, σe, lines, hpost, hmore, hD, hdat, hhole, hbuf⟩ := hq
-  have hat : StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σe lines m' := ⟨σ1, l1, buf, cap, m1, hr1, hwd, hpost, hmore, hdat, hbuf⟩
   rw [proofHdr_eq ho] at hway
   obtain ⟨haRt, haKept, -, haLive, haFresh⟩ := hway
+  have hpost0 := hpost
   obtain ⟨_, _, _, _, hrs, -, -, hk2, -⟩ := hpost
   -- what the second part may change of the runtime's kind, in the words of 2656
   have g3 : ∀ q, RtMem σ3 T sc.lines m3.dmem q ∨ InRegions (pv.block 1) q → Given σ T sc bs m q := fun q h ↦ by
@@ -116,6 +132,45 @@ theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (
     · exact g3 q (ProverAsm.Runtime.rtMem_trans haRt haKept h)
     · obtain rfl := List.mem_singleton.1 hc
       exact g3 q (haFresh q h)
+  have hat : StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σe lines (Given σ T sc bs m) m' := by
+    obtain ⟨b, h1, h2, h3⟩ := hbuf
+    refine ⟨σ1, l1, buf, cap, m1, hr1, hwd, hpost0, hmore, hdat, b, h1, h2, h3, fun r hr h0 q hq ↦ ?_⟩
+    obtain ⟨ptr, cap', zp, zcap, -, -, -, -, -, -, ⟨_, -, u248, -⟩, u240, hreg, ⟨_, -, u8, -⟩, -, u0, hfz, -⟩ := hpost0
+    have fa : ∀ o, frameAt m1 o = frameAt m3 o := fun o ↦ by unfold frameAt; rw [hr1]
+    rcases List.mem_append.1 hr with hr | hr
+    · rcases List.mem_append.1 hr with hr | hr
+      · obtain ⟨b', h1', hm, -⟩ := hdat
+        rw [dataBlocks_unique h1 h1'] at hr
+        exact g3 q (.inl ((hm r hr h0).1.2.2 q hq))
+      · obtain rfl := List.mem_singleton.1 hr
+        have e : ProverAsm.Commit.X64.Ood.claimBlockOf m3 m'.dmem = (zp, 24 * zcap) := by
+          replace u8 : UsizeAt m'.dmem (off (frameAt m3 2360) 8) zp.toNat := by rw [← fa]; exact u8
+          replace u0 : UsizeAt m'.dmem (frameAt m3 2360) zcap := by rw [← fa]; exact u0
+          unfold ProverAsm.Commit.X64.Ood.claimBlockOf
+          rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt u8).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u0).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        rw [e] at hq
+        obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hfz.1.2.1 hq
+        rcases (hfz.1.2.2 i hi).1 with h | h | h
+        · exact g1 _ (.inl (.inl h))
+        · exact g1 _ (.inl (.inr (.inl h)))
+        · exact h.elim
+    · obtain rfl := List.mem_singleton.1 hr
+      have e : ProverAsm.Commit.X64.Ood.proofBlockOf m3 m'.dmem = (ptr, cap') := by
+        replace u248 : UsizeAt m'.dmem (off (frameAt m3 960) 248) ptr.toNat := by rw [← fa]; exact u248
+        replace u240 : UsizeAt m'.dmem (off (frameAt m3 960) 240) cap' := by rw [← fa]; exact u240
+        unfold ProverAsm.Commit.X64.Ood.proofBlockOf
+        rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt u248).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u240).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      rw [e] at hq
+      rcases hreg.1 with h | h
+      · exact g1 q (.inr ⟨(buf, cap), List.mem_singleton_self _, (List.cons.inj h).1 ▸ hq⟩)
+      · obtain ⟨-, hw, hb⟩ := h _ (List.mem_singleton_self _)
+        obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hw hq
+        rcases (hb i hi).1 with h | h | ⟨b, hb, h⟩ | h
+        · exact g1 _ (.inl (.inl h))
+        · exact g1 _ (.inl (.inr (.inl h)))
+        · obtain rfl := List.mem_singleton.1 hb
+          exact g1 _ (.inr ⟨_, List.mem_singleton_self _, h⟩)
+        · exact g1 _ (.inl h)
   have ge : ∀ q, RtMem σe T lines m'.dmem q → Given σ T sc bs m q := fun q h ↦
     g1 q ((ProverAsm.Runtime.rtMem_trans hD (hk2.mono fun q h ↦ h.imp_right fun h ↦ ⟨_, List.mem_singleton_self _, h⟩) h))
   have hfresh3 : ∀ b ∈ σ3.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → Given σ T sc bs m q := fun b hb ↦ (hst.newLive b hb).imp_right fun h q hq ↦ hlent (h q hq)

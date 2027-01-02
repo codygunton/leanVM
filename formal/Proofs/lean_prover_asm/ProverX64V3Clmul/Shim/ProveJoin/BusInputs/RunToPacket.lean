@@ -75,7 +75,7 @@ theorem run_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks kf 
     (b : At2656 rt S σ T pool wp cell sc msg iv pi p len w m) (hI : ImageSource S σ T cell sc m) (h4 : proveCommitLoc.rate m ≤ 4) :
     Eventually (step1 Host.exe) (fun st ↦ RunStops (transcriptStage kh) (commitStage (transformCalls kg kc) k kn ks kf) Eo k ⟨m, Host.addrOf (k + 2656)⟩ st ∨
       st.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines σ3 m3, Carried rt S σ T pool wp cell sc (traceBlocks m.dmem (frameAt m 536)) m σ' lines st.data ∧
-        StopAt rt S σ3 T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)) (announcedBytes (sizesOf m)) m3 σ' lines st.data ∧
+        StopAt rt S σ3 T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)) (announcedBytes (sizesOf m)) m3 σ' lines (Given σ T sc (traceBlocks m.dmem (frameAt m 536)) m) st.data ∧
         (rspOf m3 = rspOf m ∧ proveCommitLoc.msg m3 = proveCommitLoc.msg m ∧ proveCommitLoc.logN m3 = proveCommitLoc.logN m ∧ proveCommitLoc.rate m3 = proveCommitLoc.rate m) ∧
         KsAt st.data.dmem (proveCommitLoc.msg m) msg ∧ WordsKept m st.data ∧ (∀ w ∈ inputSlots pi, WordAt st.data.dmem (frameAt m w.1) 8 w.2.toNat) ∧ reg st.data .rbp = BitVec.ofNat 64 (frameWord m3 1696)) ⟨m, Host.addrOf (k + 2656)⟩ := by
   refine (eventually_reaches (build_to_packet_input hEo hP hp hkn hks hkf hkg hkc hkv hkh hR hbudget hbc hSw hS hdrop hSd hmle b hI h4)).bind fun commit ⟨h, r0⟩ ↦ ?_

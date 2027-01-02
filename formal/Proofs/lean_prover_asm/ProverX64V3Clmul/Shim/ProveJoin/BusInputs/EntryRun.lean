@@ -36,7 +36,7 @@ variable [Host] {Block : Type} {C : Callees (EntryTypes RunTrace Block)} {b : Pr
 /-- **The run from 2656, in the state `m2`, is at 3748 in the state `m'`**, as `run_to_packet` says it, for the runtime at `σ'` at 2656. -/
 def PacketEnd (rt : Runtime) (S : Nat) (σ' : RtState) (T' : Nat) (pool' wp' cell : BitVec 64) (sc' : Scratches) (msg : List K) (iv pi : Digest256) (m2 m' : MachineData) : Prop :=
   ∃ σe lines σ3 m3, Carried rt S σ' T' pool' wp' cell sc' (traceBlocks m2.dmem (frameAt m2 536)) m2 σe lines m' ∧
-    ProverX64V3Clmul.Shim.ProveJoin.BusInputs.StopAt rt S σ3 T' pool' wp' cell sc' msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m2)) (announcedBytes (sizesOf m2)) m3 σe lines m' ∧
+    ProverX64V3Clmul.Shim.ProveJoin.BusInputs.StopAt rt S σ3 T' pool' wp' cell sc' msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m2)) (announcedBytes (sizesOf m2)) m3 σe lines (Given σ' T' sc' (traceBlocks m2.dmem (frameAt m2 536)) m2) m' ∧
     (rspOf m3 = rspOf m2 ∧ proveCommitLoc.msg m3 = proveCommitLoc.msg m2 ∧ proveCommitLoc.logN m3 = proveCommitLoc.logN m2 ∧ proveCommitLoc.rate m3 = proveCommitLoc.rate m2) ∧
     KsAt m'.dmem (proveCommitLoc.msg m2) msg ∧ WordsKept m2 m' ∧ (∀ w ∈ inputSlots pi, WordAt m'.dmem (frameAt m2 w.1) 8 w.2.toNat) ∧ reg m' .rbp = BitVec.ofNat 64 (frameWord m3 1696)
 
@@ -46,7 +46,7 @@ def PacketReached (cd : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Opt
   st.pc = Host.addrOf (cd + commitEnd) ∧ ∃ σ1 m1 a σ' T' pool' wp' sc' W Q m2, WarmStartAt cold rt S σ1 tb off prog img steps a T pool wp sc m1 ∧
     BuiltFrom cold rt (warmHold σ tb T pool wp sc mx.dmem) S σ T pool wp cell tb off sc e program ks iv pi mx a σ1 m1 σ' T' pool' wp' sc' W Q m2 ∧
     BuildStep (InRange (frameRegion S m1).1 (frameRegion S m1).2) σ1 (startPool cold T pool wp sc) (sc.blocks T) tb (buildFreed a m1) m1 σ' T' pool' wp' sc' (witnessBlocks m2.dmem (proveBuildLoc.witness m1)) m2 ∧
-    (∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl) ∧
+    (∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl) ∧ (∃ d, At118At cold rt (warmHold σ tb T pool wp sc mx.dmem) mx S σ T pool wp cell tb sc mx d σ1 m1 ∧ a.layout = proveLayoutOfLoc.layoutRs d) ∧
     PacketEnd rt S σ' T' pool' wp' cell sc' W.q.toList iv pi m2 st.data
 
 /-- **From the entry of `prove_execution` to 3748**, on each execution. There the executor's run is the one of the specification's executor. -/
@@ -169,11 +169,11 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   · obtain ⟨j3, l3, (h | h) | ⟨hpc3, h⟩⟩ := run _ (fun st ↦ StageStop (toPacketStage execCode cd (ProverAsm.Contract.Prove.Cut.regAllocsOf ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR ++ transformCalls kg kc)) (r i) st) (fun _ _ h h0 ↦ ood_end exec_calls h0 h) (hmle.1 hfew)
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inl (.inl ⟨_, hjobs, .inl h⟩)))⟩
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inl (.inl ⟨_, hjobs, .inl h⟩)))⟩
-    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨tx, hex, Rp, hrun, hpc3, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hst, hF, hsty, hfr, h⟩⟩
+    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨tx, hex, Rp, hrun, hpc3, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hst, hF, hsty, hfr.1, hfr.2, h⟩⟩
   · obtain ⟨j3, l3, (h | h) | ⟨hpc3, h⟩⟩ := run _ AtStop (fun _ _ h _ ↦ ood_atStop h) hmle.2
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inl (.inl ⟨_, hjobs, .inl h⟩)))⟩
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inr (hmany l3 hfew h)))⟩
-    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨tx, hex, Rp, hrun, hpc3, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hst, hF, hsty, hfr, h⟩⟩
+    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨tx, hex, Rp, hrun, hpc3, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hst, hF, hsty, hfr.1, hfr.2, h⟩⟩
 
 end
 

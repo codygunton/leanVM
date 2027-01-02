@@ -66,7 +66,7 @@ structure CommitReturned [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt :
   virtual : VirtualAt st.data.dmem mx (W.cols.toList.map Array.toList) columns
   program : WordAt st.data.dmem (xf mx 224) 8 program.toNat ∧ WordAt st.data.dmem (off program 136) 8 bytes.toNat ∧ WordAt st.data.dmem (off program 144) 8 W.layout.bytecode.length ∧
     KsAt st.data.dmem bytes W.layout.bytecode ∧ bytes ≠ 0 ∧ bytes.toNat % 8 = 0 ∧
-    ∀ p, InRange program 152 p ∨ InRange bytes (8 * W.layout.bytecode.length) p → BusTables.Free S mx σ' T' pool' wp' tb sc' own st.data.dmem p ∧ GotApart p 1
+    ∀ p, InRange program 152 p ∨ InRange bytes (8 * W.layout.bytecode.length) p → BusTables.Free S mx σ' T' pool' wp' tb sc' own st.data.dmem p ∧ GotApart p 1 ∧ ¬ InRegions proveImageAll.fixed p
   bound : WordAt st.data.dmem (xf mx 920) 8 (2 ^ 63 - 8)
   shape : WordAt st.data.dmem (xf mx 2112) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).nLog ∧
     WordAt st.data.dmem (xf mx 2120) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).depth ∧ WordAt st.data.dmem (xf mx 2128) 8 (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)

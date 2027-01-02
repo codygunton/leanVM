@@ -103,12 +103,12 @@ variable {cold : Option Nat} [Host] {rt : Runtime} {S T k ka kR : Nat} {pool wp 
 
 local notation "Hw" => warmHold σ tb T pool wp sc mx.dmem
 
-/-- **The run from the entry `mx` has ended the build at `m2`** (`BuiltFrom`), from its start at `m1`, with the start itself (`WarmStartAt`), for the run of `prog` with the memory `img` and the steps `steps`, and the build as a step, which hands back blocks of the run and of the lanes only. -/
+/-- **The run from the entry `mx` has ended the build at `m2`** (`BuiltFrom`), from its start at `m1`, with the start itself (`WarmStartAt`), for the run of `prog` with the memory `img` and the steps `steps`, and the build as a step, which hands back blocks of the run and of the lanes only, and the state `d` at 69 that made the layout. -/
 def BuiltKept (cold : Option Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (off : Nat) (sc : Scratches) (e : Execution (EntryTypes RunTrace Block)) (program : ProverAsm.Model.Shim.Program) (ks : Blocks) (ebl kbl : List HeapBlock)
     (iv pi : LeanVM.Protocol.Digest256) (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (σ1 : RtState) (m1 m2 : MachineData) : Prop :=
   ∃ a σ' T' pool' wp' sc' W Q, WarmStartAt cold rt S σ1 tb off prog img steps a T pool wp sc m1 ∧ BuiltFrom cold rt (warmHold σ tb T pool wp sc mx.dmem) S σ T pool wp cell tb off sc e program ks iv pi mx a σ1 m1 σ' T' pool' wp' sc' W Q m2 ∧
     BuildStep (InRange (frameRegion S m1).1 (frameRegion S m1).2) σ1 (startPool cold T pool wp sc) (sc.blocks T) tb (buildFreed a m1) m1 σ' T' pool' wp' sc' (witnessBlocks m2.dmem (proveBuildLoc.witness m1)) m2 ∧
-    ∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl
+    (∀ b ∈ buildFreed a m1, b ∈ ebl ++ kbl) ∧ ∃ d, At118At cold rt (warmHold σ tb T pool wp sc mx.dmem) mx S σ T pool wp cell tb sc mx d σ1 m1 ∧ a.layout = proveLayoutOfLoc.layoutRs d
 
 /-- **118 to 2656** from a state that the front reached: `BuiltKept`, or a named stop of the build's stage, or, where the process has no pool, an end in the setup of `POOL`, which ends in `Ep` only. -/
 theorem to_built_named [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData} {σ1 : RtState} {M : BitVec 64 → Prop} {Ep : MachineState → Prop} (hEp : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (holeRt rt d) Si tb off) (K : RunCode k)
@@ -158,7 +158,7 @@ theorem to_built_named [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData} {
     rcases hx with hx | ⟨hpc, σ', lines, W', Q, E, D, ⟨e1, e2⟩, hole, hy⟩
     · exact .inl (.inl hx)
     · obtain ⟨hA, hI⟩ := E.at2656 F D e1 e2 hw
-      exact .inr ⟨hpc, a, σ', T, pool, wp, _, W', Q, F, ⟨⟨d, h1⟩, hs, E, D, e1, e2, fun _ ↦ ⟨rfl, rfl, rfl, rfl⟩, nofun, hole1.trans hole, ⟨_, _, hA⟩, hI⟩, hy, hfreed⟩
+      exact .inr ⟨hpc, a, σ', T, pool, wp, _, W', Q, F, ⟨⟨d, h1⟩, hs, E, D, e1, e2, fun _ ↦ ⟨rfl, rfl, rfl, rfl⟩, nofun, hole1.trans hole, ⟨_, _, hA⟩, hI⟩, hy, hfreed, _, h1, hlay⟩
   | some nt =>
     obtain ⟨hn, line, rfl, hcold, hcal⟩ := hG
     obtain rfl : T = 1 := W.poolReady.1
@@ -174,7 +174,7 @@ theorem to_built_named [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData} {
       rcases hx with hx | ⟨hpc, σ', lines, W', Q, E, D, ⟨e1, e2⟩, hole, hy⟩
       · exact .inl (.inl hx)
       · obtain ⟨hA, hI⟩ := E.at2656 F D e1 e2 hw
-        exact .inr ⟨hpc, a, σ', 1, pool, wp, _, W', Q, F, ⟨⟨d, h1⟩, hs, E, D, e1, e2, nofun, fun _ h ↦ Option.some.inj h, hole1.trans hole, ⟨_, _, hA⟩, hI⟩, hy.wider fun q ↦ return_one F.loader.scratch, hfreed⟩
+        exact .inr ⟨hpc, a, σ', 1, pool, wp, _, W', Q, F, ⟨⟨d, h1⟩, hs, E, D, e1, e2, nofun, fun _ h ↦ Option.some.inj h, hole1.trans hole, ⟨_, _, hA⟩, hI⟩, hy.wider fun q ↦ return_one F.loader.scratch, hfreed, _, h1, hlay⟩
     refine (cold_named hEp K hka hkR F hh hspan B hl (fun q hq hx ↦ ?_) hcold1 h2 hn hseed (fun q hq hx ↦ ?_) hrate hkeep hnew hR).mono fun st hx ↦ ?_
     · exact hcal.reads q hq (h1.reads_in hX h hx)
     · refine hcal.late q hx ?_
@@ -182,7 +182,7 @@ theorem to_built_named [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData} {
     rcases hx with hx | ⟨hpc, σ', p, wp', sc', W', Q, E, D, ⟨e1, e2⟩, hole, hy⟩
     · exact .inl (hx.imp_right fun h ↦ ⟨rfl, h⟩)
     · obtain ⟨hA, hI⟩ := E.at2656 F D e1 e2 hw
-      exact .inr ⟨hpc, a, σ', nt, p, wp', sc', W', Q, F, ⟨⟨d, h1⟩, hs, E, D, e1, e2, nofun, fun _ h ↦ Option.some.inj h, hole1.trans hole, ⟨_, _, hA⟩, hI⟩, hy, hfreed⟩
+      exact .inr ⟨hpc, a, σ', nt, p, wp', sc', W', Q, F, ⟨⟨d, h1⟩, hs, E, D, e1, e2, nofun, fun _ h ↦ Option.some.inj h, hole1.trans hole, ⟨_, _, hA⟩, hI⟩, hy, hfreed, _, h1, hlay⟩
 
 end
 
