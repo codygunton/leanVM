@@ -179,9 +179,9 @@ variable [Host] {k : Nat} {c : Ctx} {a : Start} {L : Nat}
 
 /-- **The hint loop's body**: from `TopSt`, the hint's handler's entry (`Pieces.top`), given the
 spills' frame law. -/
-theorem top_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : MachineState}
+theorem top_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat} {st : MachineState}
     (h : TopSt k c a L s0 i st) :
-    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ WStop W c a st) st := by
+    Eventually (step1 Host.exe) (HintSt k c a L s0 i) st := by
   obtain ⟨hpc, s, l, hp, sp, hi, pass, hl, hup, same, ptrs, hon, hit, w1016, w744, w968, hrdx,
     hrbp, acc⟩ := h
   -- The plan's facts at the pc, and the hint's.
@@ -381,13 +381,13 @@ theorem top_step {W : Prop} (hpl : Placed ExecuteMem.code k) {s0 : LS} {i : Nat}
       (UnOp.apply (.sext .W32) .W64 (env.load 9 (0 + ((Sym.bin .mul .W64 (.load 5 0 4) (.lit 4)).eval env).toNat) 4)) = _
     rw [hmul, hld, hsx, add64_eval]
     exact hvt
-  refine .done _ (.inl ⟨s, l, hp, sp, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, same,
+  refine .done _ ⟨s, l, hp, sp, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, same,
     ⟨ptrs0, hhp, hsp⟩, ⟨hon', hiter, ⟨w448, ?_, ?_, ?_⟩, ?_, w96, ?_, ?_,
       fun hs ↦ Nat.lt_of_lt_of_le ((pass.wf.streams s0.r.pc l hl).1 _ (List.getElem_mem hi) hs)
         (Nat.le_trans pass.streams.1 (Nat.le_of_eq (fold_streams hup).symm)), ?_, ?_,
       pass.wf.1 s0.r.pc l hl _ (List.getElem_mem hi), pass.wf.2 s0.r.pc l hl _ (List.getElem_mem hi),
       ⟨hfields', htag'⟩, hmap', ⟨hnwH, hrdH⟩,
-      fun p hp' ↦ hrefs' p hp'⟩, acc.step hon hstep, ?_⟩)
+      fun p hp' ↦ hrefs' p hp'⟩, acc.step hon hstep, ?_⟩
   · exact wordAt_keep w1016 (hkeepSlot (by decide) (by decide) (by decide))
   · exact wordAt_keep w744 (hkeepSlot (by decide) (by decide) (by decide))
   · exact wordAt_keep w968 (hkeepSlot (by decide) (by decide) (by decide))

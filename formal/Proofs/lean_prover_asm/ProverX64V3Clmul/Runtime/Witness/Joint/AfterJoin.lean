@@ -16,7 +16,7 @@ library's contracts, the stack), and those on the state in the call of `segments
 - `p07_ends_joint` (`ran_ends`);
 - `p08_append_joint` (`p08AppendCountFixup`).
 
-**No pre-state is shown.** No theorem here says that a state inside `segments::run` meets the other premises (`AtRan`, `AtFin`, `SiteIn`, `AtSite`, `EntryPre` and the model's run).
+**No pre-state is shown here.** `Launch/Join.lean` has a state at the join that meets all premises of `finishFrame`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
