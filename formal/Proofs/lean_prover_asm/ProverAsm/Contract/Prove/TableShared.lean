@@ -78,8 +78,9 @@ theorem babyTable_inv : babyTable.Inv := by
       · have hin : InRange b.1 b.2 b.1 := inRange_self (hg.blocks_pos babyTable_inv hb)
         exact hk b (hbl b hb).1 ⟨b.1, hB b hb _ hin, hin⟩
 
+omit [Host] in
 /-- `TABLE` is not built: its `Once` word is `3`. -/
-@[expose] def TableCold (d : DataMem) : Prop :=
+@[expose] def TableCold [Kraken.Labels] (d : DataMem) : Prop :=
   ProverAsm.Runtime.WordAt d (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 3
 
 /-- **The names of `execute_with`'s contract for the pinned prover**, since the start `ms` with the runtime at `σs`: the

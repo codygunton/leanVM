@@ -259,11 +259,10 @@ theorem sharedHold_got {V : ExecVocab} (h : CallImage proveImageAll σ tb off n 
 
 /-- **What `cpu::prove`'s call has**, `m` its entry with the runtime at `σ`, `σs`, `ms` Prove's entry:
 
-omit [Host] in
 - `shared`, `inputs`, `hole`: what `cpu_prove_ready` asks beside `CpuProvePreGot`;
 - `image`: the loaded image, at this call;
 - `off`: the call's stack, its objects and the shared memory have no byte that the image fixes. -/
-structure SharedCall [Kraken.Labels] (PR : ProgramRepr) (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData)
+structure SharedCall (PR : ProgramRepr) (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData)
     (H : BitVec 64 → Prop) (S : Nat) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (m : MachineData) : Prop where
   shared : SharedAt (readyVocab tb cell off σs ms) S σ H

@@ -37,7 +37,7 @@ open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 /-- **The words for the shared memory**: its state, what a call writes of it, and the blocks of it that a call may free.
 `H` is the memory that the state holds at the call. `topology`: it has `TOPOLOGY`. `congr`: the two
 sets read only that memory. -/
-structure ExecVocab [Host] where
+structure ExecVocab [Kraken.Labels] where
   Sh : Shared
   writes : RtState → DataMem → (BitVec 64 → Prop) → BitVec 64 → Prop
   frees : RtState → DataMem → (BitVec 64 → Prop) → HeapBlock → Prop

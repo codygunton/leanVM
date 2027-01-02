@@ -86,7 +86,7 @@ structure ProveModel {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (R
 
 /-- **The memory that the prover's calls share** in one call of Prove, once `start` has built `TABLES` in the memory
 `d`: `M`, that a call holds at Prove's entry, `TABLES`' buffers, the statics, and `TABLE`'s if it is built (`t`). -/
-abbrev callMem [Host] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
+abbrev callMem [Kraken.Labels] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
     (d : DataMem) : BitVec 64 → Prop :=
   sharedMem tb (withTables M d) t
 
