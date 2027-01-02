@@ -178,6 +178,7 @@ theorem bit_at (T : Tk x k kf ka kd y t o) {L' : List (Nat × Nat)} (hl : l < 3)
   rw [hq']
   exact (H.reg h2).trans c3
 
+omit [Host] in
 /-- The bits of a limb are done. -/
 theorem Kw.done {d : DataMem} {c : Nat} (hc : c < 64) (h : Kw x Q i (64 * l + c + 1) d) (hz : Cur (sg Q) i l (c + 1) 0) : Kw x Q i (64 * (l + 1)) d := h.congr fun w _ b _ ↦ by
   have := hz.zero w b
