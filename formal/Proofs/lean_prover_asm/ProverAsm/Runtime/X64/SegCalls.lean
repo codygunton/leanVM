@@ -54,8 +54,8 @@ section
 variable [Host] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
   {P P' : MachineState → Prop} {k n : Nat}
 
-theorem QuietIn.call {stop : MachineState → Prop} (hs : ∀ st', LibAbort st' → stop st') (h : QuietIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P :=
-  h.imp_right fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ .inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' ⟨a, b, c, _, d⟩ ↦ h st' ⟨a, b, c, d⟩, fun st' h _ ↦ hs st' h⟩
+theorem QuietIn.call {stop : MachineState → Prop} (hs : ∀ st', LibAbort st' → Host.refuses → stop st') (h : QuietIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P :=
+  h.imp_right fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ .inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' ⟨a, b, c, _, d⟩ ↦ h st' ⟨a, b, c, d⟩, hs⟩
 
 theorem AlignedIn.call {stop : MachineState → Prop} (h : AlignedIn rt k n Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P := .inr (.inr (.inl h.2.2))
 

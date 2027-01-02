@@ -201,7 +201,7 @@ theorem localJob_of_last {κ : SrcKind} {y : GJob κ}
     | 0, _, hb =>
       exact (seg0 hk h id (show 1 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' => .inr (.inr (.inr (.inr h')))
     | 1, _, hb =>
-      exact (seg1 hk hkr h (fun _ h => hstop _ (.inr h)) id (show 2 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' =>
+      exact (seg1 hk hkr h (fun _ h hr => hstop _ (.inr ⟨h, hr⟩)) id (show 2 ≠ 5 by decide) hco hb hg hpl).monoR fun _ h' =>
         .inr (h'.imp_right fun h' => .inr (.inr h'))
     | 2, _, ⟨r, a⟩ =>
       exact (seg2 hk hka hkf h hG id (show 3 ≠ 5 by decide) (fun _ _ h' => h') hco r a hg hpl htok).monoR

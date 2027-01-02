@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.MemLibc
 public import ProverAsm.Model.SipHash
 public import ProverX64V3Clmul.Shim.StartK.CalleesDef
 public import ProverX64V3Clmul.Shim.StartK.Placed
@@ -16,10 +17,10 @@ import ProverX64V3Clmul.Shim.Start.Callees.WitnessVecDrop
 import ProverAsm.Heavy
 
 /-!
-# `start`'s callees from the runtime's contracts
+# `start`'s callees from the library's contracts on memory
 
 - `programNew_of_contracts`: `Program::new`'s contract with `TABLES`' history (`ProgramNewAllocSpec`), from the placed
-  code (`StartPlaced`), `RuntimeContracts rt S0 Sw tb cell off` and `TABLES` not at address `0`.
+  code (`StartPlaced`), `MemLibc rt S0` and `TABLES` not at address `0`.
 - `startCalleesCore_of_contracts`: every field of `StartCalleesCore` from the same premises.
 - `startCallees_of_contracts`: every field of `StartCallees` from the same premises and `RandomStateSpec`.
 
@@ -32,7 +33,7 @@ needs at most `S0 + 240`.
 - `RandomStateSpec rt S SM tb`, the contract of `RandomState::new`'s keys. It rests on the contract of
   `hashmap_random_keys`.
 - `StartPlaced`: `startPlaced_of_list` (`Shim/StartK/PlacedOfList.lean`) gives it from `ListPlaced`.
-- `RuntimeContracts`, and that `TABLES` is not at address `0`.
+- `MemLibc`, and that `TABLES` is not at address `0`.
 -/
 
 namespace ProverX64V3Clmul.Shim.StartK
@@ -43,11 +44,11 @@ open ProverAsm.Runtime.X64.GrowOneCopies (fg_specAl_pin)
 
 public section
 
-variable [Host] {rt : Runtime} {S0 Sw S : Nat} {tb cell : BitVec 64} {off : Nat}
+variable [Host] {rt : Runtime} {S0 S : Nat} {tb : BitVec 64}
 
 /-- **`Program::new`'s contract**, its stops only failed allocations, from the placed code and the runtime's
 contracts. -/
-theorem programNew_of_contracts (hp : StartPlaced) (h : RuntimeContracts rt S0 Sw tb cell off)
+theorem programNew_of_contracts (hp : StartPlaced) (h : MemLibc rt S0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S) :
     ProgramNew.ProgramNewAllocSpec rt S := by
   obtain ⟨k, hpn⟩ := hp.programNew
@@ -78,11 +79,11 @@ theorem programNew_of_contracts (hp : StartPlaced) (h : RuntimeContracts rt S0 S
 /-- **`start`'s callees but `RandomState::new` meet their contracts**, for the hasher `sipU32`: from their code and the runtime's
 contracts at `S0`. -/
 theorem startCalleesCore_of_contracts (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (h : MemLibc rt S0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S) :
     StartCalleesCore rt S ProverAsm.Model.SipHash.sipU32 := by
   have hpn := programNew_of_contracts hp h hT0 hS
-  obtain ⟨⟨-, -, hcpy, -, hset, -, hmal, -, hre, -, hfree, -⟩, -⟩ := h
+  obtain ⟨hcpy, -, hset, hmal, -, hre, -, hfree, -⟩ := h
   obtain ⟨_, hfg3⟩ := hp.finishGrow
   have hfg : ∀ size, ProverAsm.Runtime.X64.FinishGrow.FgSpecAl
       ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt (S0 + 80) size :=
@@ -135,7 +136,7 @@ theorem startCalleesCore_of_contracts (hp : StartPlaced)
 /-- **`start`'s callees meet their contracts**: `startCalleesCore_of_contracts`, with the contract of `RandomState::new`'s keys, a
 premise. -/
 theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (h : MemLibc rt S0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hrk : RandomStateSpec rt S SM tb) : StartCallees rt S ProverAsm.Model.SipHash.sipU32 SM tb :=
   { startCalleesCore_of_contracts hp h hT0 hS with randomState := hrk }

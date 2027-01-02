@@ -11,7 +11,7 @@ The theorems on the prover's code hold for every host. `Host.refuses` is one pro
 The cause comes from the same theorem at another host, made from the execution `r`.
 
 - `Host.second B no why`: the program of the first host with data at the addresses `B`, its library without the answers `no`, and `why` for `Host.refuses`.
-- `Trace.second`: an execution that comes to `B` first at its place `j`, and has no answer in `no` before `j`, is one of the second host, in which it stands still from `j` on.
+- `Trace.second`: an execution that stands still from its first place at `B` on (`Trace.haltAt`), and has no answer in `no`, is one of the second host.
 - **`ends_with_cause`**: a function that ends at the addresses `B`, in success, or in a failure for which each host gives `Host.refuses`. In each execution it ends at the first place at `B`, in success, or in a failure with an answer in `no` on the way.
 
 An answer is not asked for. In a state where the first library has only answers in `no`, the second has none. Then each set is surely reached from there (`Eventually`), so each contract holds there. The execution is at no such state.
@@ -116,6 +116,15 @@ theorem second_meets_off {r : Nat → MachineState} (hr : @Trace K r) (hbase : (
       exact ih _ (second_step hr (hf a h1) (hno a h1) (hs ((@Trace.base K r hr a).trans hbase))) (a + 1) (by omega) rfl
   exact key _ h i (Nat.le_refl _) rfl
 
+/-- **An execution of the program with data at `B` is one of the second host**, if it has no answer in `no`. So a theorem on one execution can be used there, as one on all runs can. -/
+theorem _root_.ProverX64V3Clmul.DispKit.Trace.second {u : Nat → MachineState} (hu : @Trace (K.mask (@AtBad K B)) u) (hno : ∀ j, (@Host.library K).entry (u j).pc → ¬ no (u j) (u (j + 1))) : @Trace (K.second B no why) u := fun j ↦ by
+  by_cases he : (@Host.library K).entry (u j).pc
+  · have next : ∀ R : MachineState → Prop, @Host.step (K.mask (@AtBad K B)) (u j) R → R (u (j + 1)) := fun R hR ↦ ((hu j).resolve_right fun h ↦ h.1 ⟨R, hR⟩).2 R hR
+    exact .inl ⟨⟨fun _ ↦ True, .inl ⟨he, fun _ _ ↦ trivial⟩⟩, fun Q hQ ↦ (hQ.resolve_right fun h ↦ h.1 he).2 _ ⟨next (@Host.library K |>.ans (u j)) (.inl ⟨he, fun _ h ↦ h⟩), hno j he⟩⟩
+  · have same : ∀ Q : MachineState → Prop, @Host.step (K.second B no why) (u j) Q ↔ @Host.step (K.mask (@AtBad K B)) (u j) Q := fun Q ↦
+      ⟨fun h ↦ .inr (h.resolve_left fun h ↦ he h.1), fun h ↦ .inr (h.resolve_left fun h ↦ he h.1)⟩
+    exact (hu j).imp (fun ⟨⟨Q, h1⟩, h2⟩ ↦ ⟨⟨Q, (same Q).2 h1⟩, fun Q hQ ↦ h2 Q ((same Q).1 hQ)⟩) fun ⟨h1, h2⟩ ↦ ⟨fun ⟨Q, h⟩ ↦ h1 ⟨Q, (same Q).1 h⟩, h2⟩
+
 /-- **The cause of a failure, in one execution.** `T`: at the program with data at `B`, and for each cause `why`, where the library gives an answer in `no` only if `why` holds, the function ends at `B`, in success or in a failure with `why`.
 Then in the execution `r`, entered at the place `i`, the function ends at the first place `j` at `B`, in success, or in a failure, and the library gave an answer in `no` between `i` and `j`.
 
@@ -166,3 +175,4 @@ end
 end NativeRustcX64
 
 #guard_axioms NativeRustcX64.ends_with_cause
+#guard_axioms ProverX64V3Clmul.DispKit.Trace.second
