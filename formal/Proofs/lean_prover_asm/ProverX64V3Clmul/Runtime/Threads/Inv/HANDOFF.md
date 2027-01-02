@@ -174,7 +174,7 @@ x86 side:
    Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
    run-defined `short` would make it depend on the run).
 4c. **The third class: shared words. SAFETY LANDED (6139131e56, PoolInv10); site 36's example landed (3e009d26c3);
-   LIVENESS not landed (limit 650 lines, agreed), blocked on the trusted wake-count change below.**
+   LIVENESS not started (limit 650 lines, agreed); the trusted wake-count change it needs LANDED (d4d149b5d9).**
    Landed, Gen: `ShW` (word bytes `b`, value `v`, protocol `mv` and its closure `Rl`, `inc`, `done`, guarded static
    bytes `g`, published bytes `pub` read off memory), `Site.ns`/`Site.sh`; `ShOk R C P` (static: `v`/`pub` read their
    own bytes, monotone protocol, words/guarded bytes off Trk/pv/own/ro, apart) as `Claims.sh`; pure sites: `ns := 0`,
@@ -188,11 +188,13 @@ x86 side:
    (= `onceWaiterResumes`' word premise), `once_rely_done` (= `dlogOnceAcquire`'s view premise). Owed for the
    example: the begin/queue/xchg steps as `HStep` moves (needs the concrete Cls).
    **FOUND FALSE (told Main):** the trusted `Step.wake` woke a nonempty SUBSET of the sleepers, so with two Once
-   waiters asleep the second may sleep for ever after COMPLETE (std does one futex_wake_all). Fix drafted, GO given
-   for a-poolinv, awaiting the reader's OK (read 41): `docs/ai/prover-fv/drafts/live/WAKE-COUNT.diff`, applied
-   UNCOMMITTED in this worktree (Run.lean `Arch.wake` with a count, `Step.wake`'s count form, `wake_one`,
+   waiters asleep the second may sleep for ever after COMPLETE (std does one futex_wake_all). Fixed, reader's read 41
+   OK, committed alone as d4d149b5d9 (goes with Inv/ after the rebuild, on Cody's list) (Run.lean `Arch.wake` with a
+   count, `Step.wake`'s count form, `wake_one`,
    `mem_of_nodup_lt`; X64's count = RCX low 32 bits, signed; `OnceCallWalk.wake_count` (RCX = i32::MAX by decide);
-   Check's `wake_only`/`wake_not_lost` for every sleeper, `wake_one_strands` keeps the old failure). Commit it alone.
+   Check's `wake_only`/`wake_not_lost` for every sleeper, `wake_one_strands` keeps the old failure; notes K1 (RCX 0
+   no wake in the model) and K2 (the 137 wait's bitset not in the wait shape: no proof may rest on "a 137 wait
+   sleeps until woken" until it is)).
    Liveness plan (plan owner: the FULL form, one lemma for the Once's and the pool's sleepers): `Cls.pw` (a state owes
    a wake on an address); `ShW.fa` (the futex address), `ShW.q` (values one sleeps on: QUEUED, running by `ShOk`);
    `Claims.word` (`A.word m fa = v`); `Claims.wait` → waits only on a word's `fa` at a `q` value, holding no guarded
