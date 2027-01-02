@@ -187,7 +187,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hoe : Off R (In8 P.ent) (S.buf 0).flatten) (hog : Off R (In8 P.gen) (S.buf 0).flatten)
     (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g) (hpr : Priv R C P S)
     (hlt : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (Lo S.lib) g)
-    (hrun : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none)
+    (hrun : RunOk A R C P (fun _ _ ↦ False) S)
     (hsw : ∀ x, P.Sw x → Free R P (fun _ _ ↦ False) Lo S x)
     (hinc : ∀ k < P.ns, (P.sh k).inc (wv R P S k) → ∀ x, (P.sh k).g x → Free R P (fun _ _ ↦ False) Lo S x)
     (hdone : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →

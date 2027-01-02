@@ -211,6 +211,25 @@ structure Priv (S : Sys L M B G) : Prop where
 /-- The value of the shared word `k` in memory. -/
 abbrev wv (S : Sys L M B G) (k : Nat) : Nat := (P.sh k).v (R.byte S.mem)
 
+/-- **A sleeper whose word left the value it slept on has a wake pending** (the one lemma's statement, for the
+pool's futexes and the shared words'): each sleeper, asleep on `a`, is at a futex wait on `a` with a value `v`; if
+the wait is one of `Tr`, the word at `a` still holds `v`, or some thread's state owes a wake on `a` (`Pw`). -/
+def Pend (Tr : L → BitVec 64 → Nat → Prop) (Pw : L → BitVec 64 → Prop) (S : Sys L M B G) : Prop :=
+  ∀ j t a, S.thr j = some t → t.mode = .asleep a → ∃ v, A.wait t.st = some (a, v) ∧
+    (Tr t.st a v → A.word S.mem a = v ∨ ∃ i ti, S.thr i = some ti ∧ Pw ti.st a)
+
+/-- A claim's wait on a shared word: at no phase, on the word's futex address, at a value one sleeps on. -/
+def ShTr (s : L) (a : BitVec 64) (v : Nat) : Prop := C.ph s = none ∧ ∃ k < P.ns, a = (P.sh k).fa ∧ (P.sh k).q v
+
+/-- **The threads' modes, for the liveness**: a thread that is not running is at a futex wait (`wt`); a claim's
+sleeper whose word left its value has a wake pending (`sl`); a running word's guarded bytes are held by a thread at
+no phase, its winner (`rn`). -/
+structure RunOk (Hb : Nat → BitVec 64 → Prop) (S : Sys L M B G) : Prop where
+  wt : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none
+  sl : Pend A (ShTr C P) C.pw S
+  rn : ∀ k < P.ns, ¬ (P.sh k).inc ((P.sh k).v (R.byte S.mem)) → ¬ (P.sh k).done ((P.sh k).v (R.byte S.mem)) →
+    ∃ i < P.T, ∃ t, S.thr i = some t ∧ C.ph t.st = none ∧ ∀ x, (P.sh k).g x → Hb i x
+
 variable (Lo : G → BitVec 64 → Prop) in
 /-- **A byte no thread holds**, not the library's, named by no buffer. -/
 def Free (S : Sys L M B G) (x : BitVec 64) : Prop :=
@@ -220,18 +239,18 @@ variable (Lo : G → BitVec 64 → Prop) in
 /-- **The bytes the threads hold** (`Hb i`, ghost: the blocks thread `i` took from the library in its claims, `Lo`
 the library's bytes): apart from each other, off the tracked bytes, every thread's private bytes, the bytes a free
 worker may write and the read-only bytes, none the library's; no other thread's buffer names one; no group of a thread's buffer has two entries on
-one byte it holds or of the library (so a block it takes back has no such pair); a thread that is not running is at
-a futex wait (so a claimer, which never waits, is running and no `resume` moves it). The shared words' bytes, the
-guarded bytes of a word not begun and the bytes a complete word published are no thread's, not the library's, and no
-buffer names one (a word is written by locked steps only; what it guards is its winner's while it runs); the
-published bytes are off the tracked, private and free workers' bytes and off the words (they were the winner's). -/
+one byte it holds or of the library (so a block it takes back has no such pair); the threads' modes are `RunOk`. The
+shared words' bytes, the guarded bytes of a word not begun and the bytes a complete word published are no thread's,
+not the library's, and no buffer names one (a word is written by locked steps only; what it guards is its winner's
+while it runs); the published bytes are off the tracked, private and free workers' bytes and off the words (they
+were the winner's). -/
 structure HeldOk (S : Sys L M B G) : Prop where
   apart : ∀ i j, i < P.T → j < P.T → i ≠ j → ∀ x, Hb i x → ¬ Hb j x
   off : ∀ i < P.T, ∀ x, Hb i x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ C.ro x
   lib : ∀ i < P.T, ∀ x, Hb i x → ¬ Lo S.lib x
   buf : ∀ j < P.T, ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ∀ i < P.T, i ≠ j → ¬ Hb i x
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (fun x ↦ Hb i x ∨ Lo S.lib x) g
-  run : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none
+  run : RunOk A R C P Hb S
   sw : ∀ x, P.Sw x → Free R P Hb Lo S x
   inc : ∀ k < P.ns, (P.sh k).inc (wv R P S k) → ∀ x, (P.sh k).g x → Free R P Hb Lo S x
   done : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →
