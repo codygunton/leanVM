@@ -167,13 +167,14 @@ def Views (own : List (BitVec 64 × Nat)) (W : Witness) (q : BitVec 64) (a : Bal
       | some p => a.colBufs.getD i 0 = off q (8 * p.index)
       | none => Held own (a.colBufs.getD i 0) (8 * (a.cols.getD i []).length)
 
-/-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
+/-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack, whole lanes as many as the layout has, so each column that the layout places is in the buffer; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
 buffers held; and the plan that the `ProverData` was made with, for `T` threads (`DataBacking`), from which the opening rebuilds rows. -/
 def CommitmentKept (own : List (BitVec 64 × Nat)) (T : Nat) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (q : BitVec 64) (stack : List K) (bufs : DataBufs) (zb : BitVec 64)
     (m : MachineData) : Prop :=
   ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ VecKAt m.dmem (xf mx 1824) q stack ∧ Held own q (8 * stack.length) ∧
     ProverAsm.Contract.Whir.CommittedAt m.dmem (xf mx 2192) bufs W.layout.stackLog x.rho stack zb z.1 z.2 ∧ Held own zb (24 * z.1.length) ∧ (∀ b ∈ dataBlocks bufs m.dmem (xf mx 2192), b ∈ own) ∧
-    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack
+    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack ∧
+    stack.length = W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6)
 
 /-! ### The words of the frame that the code after the bus reads -/
 

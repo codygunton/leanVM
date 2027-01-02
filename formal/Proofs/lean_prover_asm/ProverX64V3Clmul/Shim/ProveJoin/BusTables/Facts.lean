@@ -415,10 +415,30 @@ theorem placed_apart {L : Layout} (hL : L.placements = (placementsOf (kappasOf L
       rw [Nat.succ_mul] at this
       omega
 
+/-- **A committed column of the tables** lies in the layout's whole lanes. -/
+theorem placed_in {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).1) (hlog : L.stackLog = (placementsOf (kappasOf L)).2.1) (hl : L.stackLanes = (placementsOf (kappasOf L)).2.2) {c : Nat} (h6 : 6 ≤ c) {p : Placement}
+    (h : L.placements.getD c none = some p) : p.index + 2 ^ p.variableCount ≤ L.stackLanes * 2 ^ (L.stackLog - 6) := by
+  have h6' : 6 ≤ L.stackLog := by rw [hlog, placementsOf_eq]; exact (Nat.le_max_left _ _).trans' (by decide)
+  have ht := (committed_bounds _ _ h6' (placedTotal_le _ L hlog)).1
+  have hl' : L.stackLanes = committedLanes (placedTotal (kappasOf L)) L.stackLog := by rw [hl, placementsOf_eq, hlog, placementsOf_eq]
+  rw [← hl', Nat.shiftLeft_eq] at ht
+  refine Nat.le_trans ?_ ht
+  have tile := (blocks_tile (ks := kappasOf L)).1
+  rcases placed_home hL h6 h with ⟨m1, e1, e2⟩ | ⟨s, hs, -, e1, e2⟩
+  · rw [e1, e2]
+    exact tile c m1
+  · have h1 := tile qkeccak (qkeccak_mem_blockColsOf _ _ _)
+    have h2 := Nat.mul_le_mul_right (2 ^ p.variableCount) (show s + 1 ≤ 64 by omega)
+    rw [Nat.succ_mul] at h2
+    rw [e2] at h1
+    rw [e1]
+    omega
+
 end
 
 #guard_axioms proof_short
 #guard_axioms input_prods_pos
 #guard_axioms placed_apart
+#guard_axioms placed_in
 
 end ProverX64V3Clmul.Shim.ProveJoin.BusTables

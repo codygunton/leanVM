@@ -79,7 +79,7 @@ theorem commitment_keep {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} 
     (h1 : ∀ i < 24, m'.dmem.get? (xf mx 1824 + BitVec.ofNat 64 i) = m.dmem.get? (xf mx 1824 + BitVec.ofNat 64 i)) (h2 : ∀ i < 240, m'.dmem.get? (xf mx 2192 + BitVec.ofNat 64 i) = m.dmem.get? (xf mx 2192 + BitVec.ofNat 64 i))
     (hb : ∀ b ∈ own, b ∈ dataBlocks bufs m.dmem (xf mx 2192) ∨ b.1 = q ∨ b.1 = zb → b ∈ own' ∧ ∀ p, InRange b.1 b.2 p → m'.dmem.get? p = m.dmem.get? p) :
     CommitmentKept own' T x W z mx q stack bufs zb m' ∧ dataBlocks bufs m'.dmem (xf mx 2192) = dataBlocks bufs m.dmem (xf mx 2192) := by
-  obtain ⟨c1, ⟨c2, c3⟩, c4, ⟨c5, c6, ⟨⟨c7, c8⟩, c9, c10⟩, c11, c12⟩, c13, c14, c15⟩ := h
+  obtain ⟨c1, ⟨c2, c3⟩, c4, ⟨c5, c6, ⟨⟨c7, c8⟩, c9, c10⟩, c11, c12⟩, c13, c14, c15, c16⟩ := h
   have hd := dataBlocks_copy bufs (p := xf mx 2192) (p' := xf mx 2192) (d := m.dmem) (d' := m'.dmem) fun i hi ↦ h2 i (by omega)
   have keep : ∀ {a : BitVec 64} {n : Nat}, Held own a n → a = q ∨ a = zb → Held own' a n ∧ ∀ i < n, m'.dmem.get? (a + BitVec.ofNat 64 i) = m.dmem.get? (a + BitVec.ofNat 64 i) := fun {a n} h ha ↦ by
     rcases h with rfl | ⟨b, hb', rfl, hn⟩
@@ -89,7 +89,7 @@ theorem commitment_keep {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} 
   obtain ⟨k1, k2⟩ := keep c4 (.inl rfl)
   obtain ⟨k3, k4⟩ := keep c13 (.inr rfl)
   have P := fun {o n : Nat} (h : o + n ≤ 240) ↦ part_same h2 (o := o) (n := n) h
-  refine ⟨⟨c1, ⟨vecAt_keep c2 h1, ksAt_same c3 k2⟩, k1, ⟨?_, ?_, ⟨⟨vecAt_keep c7 (P (by decide)), ProverAsm.Bus.X64.Sret.esAt_congr c8 k4⟩, ?_, ?_⟩, usize_copy c11 (P (by decide)), usize_copy c12 (P (by decide))⟩, k3, ?_, ?_⟩, hd⟩
+  refine ⟨⟨c1, ⟨vecAt_keep c2 h1, ksAt_same c3 k2⟩, k1, ⟨?_, ?_, ⟨⟨vecAt_keep c7 (P (by decide)), ProverAsm.Bus.X64.Sret.esAt_congr c8 k4⟩, ?_, ?_⟩, usize_copy c11 (P (by decide)), usize_copy c12 (P (by decide))⟩, k3, ?_, ?_, c16⟩, hd⟩
   · intro i hi
     rw [h2 i hi]
     exact c5 i hi
