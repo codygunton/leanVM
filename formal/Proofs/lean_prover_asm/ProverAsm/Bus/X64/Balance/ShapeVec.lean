@@ -183,14 +183,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceA
 theorem lcpi_load (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
-    (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) (hd : A.dirty = dirtyF) {t : Label × List UInt8}
+    (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) (hd : A.dirty = dirtyE) {t : Label × List UInt8}
     (ht : t ∈ balanceRodata) {ws : List Nat} (hws : t.2 = wordsLE ws) (hlt : ∀ w ∈ ws, w < 2 ^ 64) {r m : Nat}
     (hr : (A.regions g)[r]? = some ((Kraken.Labels.label! t.1).toBitVec, m)) {i : Nat} (hi : i < ws.length) :
     (A.envAt k g st.data).load r (8 * i) 8 = BitVec.ofNat 64 ws[i] := by
   obtain ⟨⟨hb, -⟩, hbuf⟩ := h.tables t ht
   have hb' : BytesAt st.data.dmem (Kraken.Labels.label! t.1).toBitVec (wordsLE ws) := fun j hj => by
     have hj' : j < t.2.length := by rw [hws]; exact hj
-    rw [table_kept h hS hA hrs hlab (by rw [hd]; exact dirtyF_ok) ht hj', hb j hj']
+    rw [table_kept h hS hA hrs hlab (by rw [hd]; exact dirtyE_ok) ht hj', hb j hj']
     simp only [hws]
   have hnw : NoWrap (Kraken.Labels.label! t.1).toBitVec (8 * ws.length) := by
     have := hbuf.2.1; rwa [hws, length_wordsLE] at this
@@ -201,7 +201,7 @@ theorem lcpi_words (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) {w : List (Nat × Nat)}
     {al : List (Sym × Nat × Int)} (hrs : A.rs = rsL ++ w) (hal : A.aliases = aliL ++ al) (hlab : A.labels = labsF)
-    (hd : A.dirty = dirtyF) :
+    (hd : A.dirty = dirtyE) :
     (Sym.load 7 0 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63) ∧
       (Sym.load 8 0 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63) ∧
       (Sym.load 8 8 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63) := by
@@ -222,7 +222,7 @@ theorem flipT_eval (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) {w : List (Nat × Nat)}
     {al : List (Sym × Nat × Int)} (hrs : A.rs = rsL ++ w) (hal : A.aliases = aliL ++ al) (hlab : A.labels = labsF)
-    (hd : A.dirty = dirtyF) (hf : Flips g) : ∀ t ∈ flipT, t.eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63) := by
+    (hd : A.dirty = dirtyE) (hf : Flips g) : ∀ t ∈ flipT, t.eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63) := by
   obtain ⟨-, h80, h88⟩ := lcpi_words h hS hA hrs hal hlab hd
   intro t ht
   simp only [flipT, List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -266,21 +266,21 @@ def EF (m0 : MachineData) (a : BalanceArgs) (l : Nat) (g : Nat → BitVec 64) : 
 /-- The shape of the vector loops' cuts. -/
 theorem cV_facts {l : Nat} (hl : l < 2) :
     (cV l).rs = rsL ++ [(133, 608)] ∧ (cV l).aliases = aliL ++ [(.var 160, 9, 600)] ∧ (cV l).labels = labsF ∧
-      (cV l).dirty = dirtyF ∧ (cV l).bounds = [alignFact 8 16] ∧ (cV l).ro = roF ++ [7, 8, 9] ∧ (cV l).born = [] ∧
+      (cV l).dirty = dirtyE ∧ (cV l).bounds = [alignFact 8 16] ∧ (cV l).ro = roF ++ [7, 8, 9] ∧ (cV l).born = [] ∧
       jOf (cV l).i = List.range' 140 16 ∧ flOf (cV l).i = true ∧ tabOf (cV l).i = true := by
   rcases (show l = 0 ∨ l = 1 by omega) with rfl | rfl <;>
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 theorem cF_facts {l : Nat} (hl : l < 2) :
     (cF l).rs = rsL ++ [(133, 128)] ∧ (cF l).aliases = aliL ++ [(.var 160, 9, 120)] ∧ (cF l).labels = labsF ∧
-      (cF l).dirty = dirtyF ∧ (cF l).bounds = [alignFact 8 16] ∧ (cF l).ro = roF ++ [7, 8, 9] ∧ (cF l).born = [] ∧
+      (cF l).dirty = dirtyE ∧ (cF l).bounds = [alignFact 8 16] ∧ (cF l).ro = roF ++ [7, 8, 9] ∧ (cF l).born = [] ∧
       jOf (cF l).i = List.range' 140 4 ∧ flOf (cF l).i = true ∧ tabOf (cF l).i = true := by
   rcases (show l = 0 ∨ l = 1 by omega) with rfl | rfl <;>
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
 
 theorem cS1_facts {l : Nat} (hl : l < 2) :
     (cS1 l).rs = rsL ++ [(133, 8)] ∧ (cS1 l).aliases = aliL ++ [] ∧ (cS1 l).labels = labsF ∧
-      (cS1 l).dirty = dirtyF ∧ (cS1 l).bounds = [alignFact 8 16] ∧ (cS1 l).ro = roF ++ [7, 8, 9] ∧
+      (cS1 l).dirty = dirtyE ∧ (cS1 l).bounds = [alignFact 8 16] ∧ (cS1 l).ro = roF ++ [7, 8, 9] ∧
       (cS1 l).born = [] := by
   rcases (show l = 0 ∨ l = 1 by omega) with rfl | rfl <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
@@ -396,7 +396,8 @@ theorem v_round (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl
   have hW' := wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 608)]) (by rw [hrs]; rfl) hlab hd
     (w := 608) (b9 := 40 * i0 + 16) (i0 := i0) (by rw [Cut.regions_get, hrs]; simp [rsL, rsF_eq, h133]) (c := 16)
       (by omega)
-    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩) (edgeSh_max hok)
+    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩)
+    (fun o ho => by obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ho; exact ⟨m, List.mem_range.mp hm, by omega⟩) (edgeSh_max hok)
     (by rw [hj]; decide) (fun _ => flipT_eval h hS hA hrs hal hlab hd hfl) (by rw [hj]; exact hW)
   rw [hj] at hW'
   have hfl' : Flips g' := flips_step (edgeSh_max hok) hf (fun _ => hfl) (lcpi_words h hS hA hrs hal hlab hd).1
@@ -449,7 +450,8 @@ theorem v_exitS (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl
   have hW' := wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 608)]) (by rw [hrs]; rfl) hlab hd
     (w := 608) (b9 := 40 * i0 + 16) (i0 := i0) (by rw [Cut.regions_get, hrs]; simp [rsL, rsF_eq, h133]) (c := 16)
       (by omega)
-    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩) (edgeSh_max hok)
+    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩)
+    (fun o ho => by obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ho; exact ⟨m, List.mem_range.mp hm, by omega⟩) (edgeSh_max hok)
     (by rw [hjB]; rfl) (fun _ => flipT_eval h hS hA hrs hal hlab hd hfl) (by rw [hj]; exact hW)
   rw [hjB] at hW'
   exact sh_edge h hS hA (fun _ => lab_ghosts hA.m hrs hal rfl) hok hl' (by decide) htB hrsB halB hbB hroB hbornB
@@ -512,7 +514,8 @@ theorem v_exitF (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl
   have hW' := wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 608)]) (by rw [hrs]; rfl) hlab hd
     (w := 608) (b9 := 40 * i0 + 16) (i0 := i0) (by rw [Cut.regions_get, hrs]; simp [rsL, rsF_eq, h133]) (c := 16)
       (by omega)
-    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩) (edgeSh_max hok)
+    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩)
+    (fun o ho => by obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ho; exact ⟨m, List.mem_range.mp hm, by omega⟩) (edgeSh_max hok)
     (by rw [hjB]; decide) (fun _ => flipT_eval h hS hA hrs hal hlab hd hfl) (by rw [hj]; exact hW)
   rw [hjB] at hW'
   have hfl' : Flips g' := flips_step (edgeSh_max hok) hfB (fun _ => hfl) (lcpi_words h hS hA hrs hal hlab hd).1
@@ -568,7 +571,8 @@ theorem f_round (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl
   have hW' := wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 128)]) (by rw [hrs]; rfl) hlab hd
     (w := 128) (b9 := 40 * i0 + 16) (i0 := i0) (by rw [Cut.regions_get, hrs]; simp [rsL, rsF_eq, h133]) (c := 4)
       (by omega)
-    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩) (edgeSh_max hok)
+    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩)
+    (fun o ho => by obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ho; exact ⟨m, List.mem_range.mp hm, by omega⟩) (edgeSh_max hok)
     (by rw [hj]; decide) (fun _ => flipT_eval h hS hA hrs hal hlab hd hfl) (by rw [hj]; exact hW)
   rw [hj] at hW'
   have hfl' : Flips g' := flips_step (edgeSh_max hok) hf (fun _ => hfl) (lcpi_words h hS hA hrs hal hlab hd).1
@@ -620,7 +624,8 @@ theorem f_exitS (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl
   have hW' := wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 128)]) (by rw [hrs]; rfl) hlab hd
     (w := 128) (b9 := 40 * i0 + 16) (i0 := i0) (by rw [Cut.regions_get, hrs]; simp [rsL, rsF_eq, h133]) (c := 4)
       (by omega)
-    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩) (edgeSh_max hok)
+    (fun m hm => ⟨40 * m, List.mem_map.mpr ⟨m, List.mem_range.mpr hm, rfl⟩, by omega⟩)
+    (fun o ho => by obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ho; exact ⟨m, List.mem_range.mp hm, by omega⟩) (edgeSh_max hok)
     (by rw [hjB]; rfl) (fun _ => flipT_eval h hS hA hrs hal hlab hd hfl) (by rw [hj]; exact hW)
   rw [hjB] at hW'
   exact sh_edge h hS hA (fun _ => lab_ghosts hA.m hrs hal rfl) hok hl' (by decide) htB hrsB halB hbB hroB hbornB

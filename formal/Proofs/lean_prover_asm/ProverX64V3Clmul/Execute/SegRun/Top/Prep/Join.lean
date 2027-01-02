@@ -52,13 +52,17 @@ def ClaimRuns [Host] (J : MachineState → Prop) (c : Ctx) (S : Nat) : Prop :=
       (∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) → LaunchRuns J c P σ l (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) tb st.data.dmem
 
 /-- **The merge's first cut with the model's segments**: `Merge.AtRan`, the outputs at `ob`, which the frame's word `536` has, output `i` the model's segment `i`. An empty links'
-table has the static group (`LinksStatic`) if it had it in the memory `d`, before the dispatch. -/
-def JoinedAt [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (ob : BitVec 64)
+table has the static group (`LinksStatic`) if it had it in the memory `d`, before the dispatch. `N`: where the pool is held (`SiteOf`). -/
+def JoinedOf [Host] (N : Prop) (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (ob : BitVec 64)
     (d : DataMem) (st' : MachineState) : Prop :=
-  ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteIn c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧ (ExecOnce.LinksStatic d c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
+  ∃ nb σ' tb', Merge.AtRan c s t yp p n es' bl (own ++ nb) σ' tb' st' ∧ SiteOf N c σ' tb' (bl ++ (own ++ nb)) st'.data.dmem ∧ (ExecOnce.LinksStatic d c.ma → ExecOnce.LinksStatic st'.data.dmem c.ma) ∧ (∃ pg obl, RanSegs c yp p n ob pg obl (own ++ nb) st'.data.dmem) ∧
     WordAt st'.data.dmem (c.R + 536#64) 8 ob.toNat ∧
     ∀ (s' : WalkState GPow) (gs : List SegOut), RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
       ∀ i g, gs[i]? = some g → SegRun.SlotAt st'.data.dmem (slot ob i) (some g)
+
+/-- **`JoinedOf` where the environment is one that `finish` takes** (`ReadsOff`, `SiteIn`). -/
+def JoinedAt [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (ob : BitVec 64)
+    (d : DataMem) (st' : MachineState) : Prop := JoinedOf (ReadsOff c) c s t yp p n es' bl own ob d st'
 
 end
 
@@ -89,17 +93,17 @@ theorem JoinedAt.from {d1 : DataMem} {st' : MachineState} (h : JoinedAt c s t yp
   have ⟨nb, σ', tb', h1, h2, h3, h4⟩ := h
   ⟨nb, σ', tb', h1, h2, h3 ∘ hd, h4⟩
 
-/-- **`launch_joined` for each stop set `J`** of the claims (`hr`). -/
-theorem launch_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : ClaimRuns J c S) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+/-- **`launch_joined` for each stop set `J`** of the claims (`hr`), with the pool held where `N` holds (`hfit`). -/
+theorem launch_joined_of {N : Prop} {J : MachineState → Prop} (hJ : StopsOk J) (hr : ClaimRuns J c S) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s)
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q)
-    (hfit : ReadsOff c → ScratchDtpoff P.off) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+    (hfit : N → SiteNamed c P) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
     (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) :
-    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedOf N c s t yp p n es' bl own ob st.data.dmem st') st := by
   obtain ⟨v, hv, hyp⟩ := L.launch.pass
   have hR := launch_room hcnt hv hyp
   obtain ⟨hc, hd, ha, hpv, hs, hcv, ent, pcs, hH⟩ := L.hdrs
@@ -107,11 +111,24 @@ theorem launch_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : Clai
   obtain ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3⟩ := launch_ran L hH hR A.toPoolSite A.inTask hro hgr hw hfit hEr hbx hcnt ho
   exact ⟨nb, σ', tb', h1, hsi, hls', ⟨pg', obl, h2⟩, h3, fun _ _ hrun ↦ ran_slots h1 h2 hrun⟩
 
+/-- **`launch_joined` for each stop set `J`** of the claims (`hr`). -/
+theorem launch_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : ClaimRuns J c S) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+    (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s)
+    (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q)
+    (hfit : ReadsOff c → SiteNamed c P) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+    (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
+    (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
+      ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
+    (hEr : ∀ q, c.E.reads (c.virt st.data.dmem) q → (site c P σ l st.data.dmem).Still q)
+    (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) :
+    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedAt c s t yp p n es' bl own ob st.data.dmem st') st :=
+  launch_joined_of hJ hr hp L hcnt A hw hfit hSd hbud hdr hro hgr hEr hbx
+
 /-- **The segments' dispatch, from the launch to the merge's first cut** (see the module's docstring). -/
 theorem launch_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hcnt : CountsBy s)
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q)
-    (hfit : ReadsOff c → ScratchDtpoff P.off) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+    (hfit : ReadsOff c → SiteNamed c P) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → (site c P σ l st.data.dmem).Still q)
@@ -159,7 +176,7 @@ theorem setupW_obj {tls : BitVec 64} {T : Nat} {q : BitVec 64} (h : PoolWrites t
 /-- **`lock_joined` for each stop set `J`** of the claims (`hr`). -/
 theorem lock_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : ClaimRuns J c S) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r ⟨st.data, Host.addrOf (c.k + 2006)⟩) (hcnt : CountsBy s) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
-    (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → ScratchDtpoff P.off)
+    (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → SiteNamed c P)
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
     (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
@@ -179,7 +196,7 @@ theorem lock_joined_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : ClaimR
 at 2006 with the data of the lock. -/
 theorem lock_joined {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code ks)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r ⟨st.data, Host.addrOf (c.k + 2006)⟩) (hcnt : CountsBy s) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
-    (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → ScratchDtpoff P.off)
+    (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q) (hfit : ReadsOff c → SiteNamed c P)
     (hwit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
     (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
@@ -337,7 +354,7 @@ theorem launch_joined_cold_at {Stp J : MachineState → Prop} (hJ : StopsOk J) (
       Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ JoinedAt (c.rebase σ1 pn) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   refine (launch_setup hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun st1 h ↦ h.imp_right fun ⟨σ1, pn, p', wp, h⟩ ↦
     ⟨σ1, pn, ⟨h.at', h.new, h.step⟩, ?_⟩
-  exact (lock_joined_at (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hJ (hcal h.at' h.new h.step) hp h.launch hcnt h.pool h.wr (fun _ ↦ C.cold.loader.scratch) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
+  exact (lock_joined_at (c := c.rebase σ1 pn) (P := coldPlace σ1 tls p' wp off Sd) (l := coldLines line) hJ (hcal h.at' h.new h.step) hp h.launch hcnt h.pool h.wr (fun _ ↦ ⟨C.cold.loader.scratch, fun _ ↦ .inr (hW _ (.inl (.inl (inRange_self (by decide))))).1⟩) h.wit hSd hbud hdr (fun q hq ↦ h.quiet q (hro q hq))
     (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ h.pool.ctx.stat (.inl (.inl (hEr _ q hq)))) (h.rbx.trans hbx) h.at'.1).mono fun _ h1 ↦ h1.imp_right (·.from fun hl ↦ hl.kept h.links)
 
 /-- **The segments' dispatch in a process with no pool** (see the module's docstring): the pool's setup in the call, to the lock (2028), then the dispatch of the rebased call,
@@ -371,6 +388,7 @@ end ProverX64V3Clmul.Execute.SegRun.Top.Prep
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.claimRuns_join
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_setup_call
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_joined_at
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_joined_of
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.lock_joined_at
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_joined
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_joined_cold_at

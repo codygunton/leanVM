@@ -187,12 +187,13 @@ theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack
   · have h2 : ∀ q ∈ wordsR, calleeSaved q.1 = true ∧ q.2 < 3 := by decide
     exact (hb.regs q.1 (h2 q hq).1).trans ((hm.regs _ _ (l4 q hq)).trans (hld q.2 (h2 q hq).2))
 
-/-- **`send` at its call.** -/
-theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
+/-- **The run comes to `send`'s call** with its precondition; a return as `SendPost` says is the fragment's exit. -/
+theorem send_call (hp : Placed code k) (hS : 16 ≤ S)
     (h1 : SitePre rt S σ sponge proof openings h x xa ps m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 5919)) (hd : Mid S sponge x xa ps m st.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
-      ∃ σ' pv, SitePost balanceSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∨ AtStop st) st := by
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! sendLabel ∧ retOf st1.data = Host.addrOf (k + 5925) ∧
+      AtCall balanceSite S balanceSite.spill (observed sponge x) x ps m st1.data ∧ SendPre rt (S - 8) σ (observed sponge x) proof openings h x.toBytes st1.data ∧
+      (∀ r ∈ balanceSite.keep, reg st1.data r = reg m r)) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
   have hF : balanceSite.frame = 2528 := rfl
   rw [hF] at n2
@@ -250,15 +251,24 @@ theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ 
     · show (cS.envAt k g st.data).base 0 + BitVec.ofInt 64 ((280 : Nat) : Int) = _
       rw [hb0, BitVec.ofInt_natCast]
       exact Init.frag_at m (by decide)
-  refine call_leafS hpc1 (hSe σ (observed sponge x) proof openings h x.toBytes)
-    (send_pre h1.toSiteAt balance_ok hS hcall)
-    (fun st2 hpc2 hsp2 hq => .done _ (.inl ⟨hpc2, ?_⟩)) fun st2 hs => .done _ (.inr hs)
-  obtain ⟨σ', pv, hpost, -, -⟩ := send_post h1.toSiteAt balance_ok hS hcall (fun r hr => by
-    simp only [balanceSite, List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl
-    · exact (hm.regs _ _ (l3 (.rbp, .var 20) (by simp [keptS]))).trans (hv 20)
-    · exact (hm.regs _ _ (l3 (.r13, .var 21) (by simp [keptS]))).trans (hv 21)
-    · exact (hm.regs _ _ (l3 (.r14, .var 22) (by simp [keptS]))).trans (hv 22)) hsp2 hq
+  refine .done _ ⟨hpc1.1, hpc1.2, hcall, send_pre h1.toSiteAt balance_ok hS hcall, fun r hr => ?_⟩
+  simp only [balanceSite, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl
+  · exact (hm.regs _ _ (l3 (.rbp, .var 20) (by simp [keptS]))).trans (hv 20)
+  · exact (hm.regs _ _ (l3 (.r13, .var 21) (by simp [keptS]))).trans (hv 21)
+  · exact (hm.regs _ _ (l3 (.r14, .var 22) (by simp [keptS]))).trans (hv 22)
+
+/-- **`send` at its call.** -/
+theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
+    (h1 : SitePre rt S σ sponge proof openings h x xa ps m) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 5919)) (hd : Mid S sponge x xa ps m st.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5925) ∧
+      ∃ σ' pv, SitePost balanceSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∨ AtStop st) st := by
+  refine (send_call hp hS h1 hpc hd).bind fun st1 ⟨hl, hret, hcall, hpre, hr⟩ => ?_
+  have h2 := hSe σ (observed sponge x) proof openings h x.toBytes st1.data hpre
+  rw [← hl] at h2
+  refine h2.mono fun st2 hs => hs.imp_left fun ⟨hpc2, hsp2, hq⟩ => ⟨hpc2.trans hret, ?_⟩
+  obtain ⟨σ', pv, hpost, -, -⟩ := send_post h1.toSiteAt balance_ok hS hcall hr hsp2 hq
   exact ⟨σ', pv, hpost⟩
 
 /-- **The inlined `add_scalar` of `prove_balance`**: the scalar observed and appended, or a stop in the allocator, given

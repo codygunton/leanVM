@@ -82,13 +82,13 @@ theorem base_not_buf (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = base
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [hA.fixed.regs .rdi]
-    exact not_inRange_of_apart hib hnwi hnwb hi
+    exact not_inRange_of_apart_pos hib hnwi hnwb hi
   | 2, _, hb, _ =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [hA.fixed.regs .rsi]
-    exact not_inRange_of_apart hob hnwo hnwb hi
+    exact not_inRange_of_apart_pos hob hnwo hnwb hi
   | 3, _, hb, hbase =>
     simp only [baseRs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.some.injEq, Prod.mk.injEq] at hb
@@ -106,7 +106,7 @@ theorem base_not_buf (he : EntryBase c x R) {A : Cut2} (hrs : A.rs.take 6 = base
       Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨-, rfl⟩ := hb
     rw [← hbase, hlb ".LJTI32_0" 5 rfl]
-    exact not_inRange_of_apart hjb hnwj hnwb hi
+    exact not_inRange_of_apart_pos hjb hnwj hnwb hi
 
 /-- A byte of the callees' stack is calm. -/
 theorem below_calm (he : EntryBase c x R) {a : BitVec 64} (h : c.Below a) : c.Calm a :=
@@ -193,6 +193,9 @@ theorem fits_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
       · unfold Apart
         omega
     · obtain ⟨⟨-, -, -, hsb, -⟩, hnwS, -⟩ := objs_apart he
+      -- The proof is not empty, so neither is the buffer.
+      have hpos : 0 < bs.length := proveBytes_pos hres
+      replace hsb := hsb (by omega)
       have := he.rsp
       have hs := stack_toNat he
       have hbt := Ctx.base_toNat he

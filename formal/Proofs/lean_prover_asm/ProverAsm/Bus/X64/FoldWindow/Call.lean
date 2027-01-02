@@ -20,7 +20,7 @@ the frame (`Ch`).
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Witness.X64.Tramp (Copied)
 
@@ -42,6 +42,7 @@ theorem ks1_out : ∀ j < rs1.length, (ks1.getD j .frm).apart .out = true := by 
 section
 variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- **A callee's stack**, entered with RSP 8 below the frame: `Sm` bytes below it. -/
 theorem stackOk_call (hI : Inp S identity values r base n m0) (hSm : Sm + 448 ≤ S) {d : MachineData}
@@ -133,7 +134,7 @@ theorem lowW_keep (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c :
 /-- **A call of `memcpy`** from a cut whose regions are `rs1` to the next with the same: `len` bytes
 from `src` in the frame to `dst`, in the frame (the stage, `clim`) or in the output; at `B` its facts
 `Q'` from the copy and the memory the walk and the callee kept. -/
-theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpySpec rt Sm)
+theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) (hcpy : MemcpyW C rt Sm)
     (hdr : DataRule rt (Wt S n m0) m0)
     (hSm : Sm + 448 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
@@ -157,7 +158,7 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
     (hQ : ∀ d2 : MachineData, Copied st1.data.dmem d2.dmem dst src len →
       (∀ a, ¬Ch S m0 dst len a → d2.dmem.get? a = st.data.dmem.get? a) →
       Q' (gOf σ (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually C.tr (fun st2 =>
       At2 k m0 440 (Out S n m0) NoH B (fun g d => Bs S n m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st2)
       st1 := by
   let env := A.envAt k g st.data
@@ -196,9 +197,18 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
     · exact .inr ((out_iff hI).mpr (by omega))
     · omega
   have hsc1 := fun {a : BitVec 64} => scratch_call hI hSm ersp (a := a)
+  have hcw : ∀ a, CopyMem Sm st1.data a → Wt S n m0 a := by
+    intro a ha
+    rcases ha with h | h
+    · rw [hdi, hdx] at h
+      exact (hdr' h).imp (fun h => by rw [scratchRet_iff hI]; omega) id
+    · refine .inl ?_
+      rw [ProverAsm.Bus.X64.Products.scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
+      rw [scratchRet_iff hI]
+      omega
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ DataRule rt (CopyMem Sm st1.data) st1.data := by
     refine ⟨?_, stackOk_call hI hSm hk0 ersp,
-      hdr.sub (.of (by rw [ersp]; have := hI.rsp8; omega) ((hm.df).trans hB.df)) (fun a ha => ?_) fun a ha => ?_⟩
+      hdr.sub (.of (by rw [ersp]; have := hI.rsp8; omega) ((hm.df).trans hB.df)) (fun a ha => ?_) hcw⟩
     rotate_left
     · refine (hso1 a fun h => ha (.inl ?_)).trans (hB.mem a fun h => ha ?_)
       · rw [scratchRet_iff hI]
@@ -206,13 +216,6 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
         unfold FrameW at this
         omega
       · exact h.imp (fun h => by rw [scratch_iff hI] at h; rw [scratchRet_iff hI]; omega) id
-    · rcases ha with h | h
-      · rw [hdi, hdx] at h
-        exact (hdr' h).imp (fun h => by rw [scratchRet_iff hI]; omega) id
-      · refine .inl ?_
-        rw [ProverAsm.Bus.X64.Products.scratchRet_iff (stackOk_call hI hSm hk0 ersp), ersp] at h
-        rw [scratchRet_iff hI]
-        omega
     unfold MemcpyPre
     dsimp only
     rw [hdi, hsi, hdx]
@@ -226,7 +229,8 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
     · omega
     · unfold outN at h this; omega
     · omega
-  refine Eventually.mono (At2.call hA hm hpc hcpy hPc hi (σ := σ) (res := []) (resM := []) (p := 12)
+  refine Eventually.monoR (At2.callR (tr := C.tr) hA hm hpc (SpecW.specR hcpy) ⟨hPc, fun q hq => WIn.sub (W := TaskW S [(reg m0 .rdx, outN n)] m0) q
+    ((hcw q hq).imp id fun h => ⟨_, List.mem_singleton_self _, h⟩)⟩ hi (σ := σ) (res := []) (resM := []) (p := 12)
     (lim := limC) (clim := clim) (cp := []) (H' := NoH) (P' := fun g d => Bs S n m0 g d ∧ Q' g d)
     (Rc := fun a => scratch st1.data Sm a ∨ InRange (reg m0 .rdx) (outN n) a) hok fun st2 hq => ?_)
     fun st2 h => h

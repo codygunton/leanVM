@@ -19,7 +19,7 @@ offset ghost 107 regions 12 and 13) or, with no 64 bytes after the head, to the 
 namespace ProverAsm.Bus.X64.FoldWindow
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Coarsen (add64 sub64 eq64 and64 ult64)
 open ProverAsm.Witness.X64.Tramp (Copied)
@@ -169,6 +169,7 @@ theorem QK.congr {n : Nat} {id : List (Nat × Nat)} {values : Array E} {r : E} {
 section
 variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}
   {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdx, outN n)] m0)]
 
 /-- The slot's address. -/
 theorem Sl.a_toNat (hI : Inp S identity values r base n m0) {g : Nat → BitVec 64} {k0 : Nat}
@@ -223,10 +224,10 @@ theorem notCh (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {g : Nat
 
 /-- **The head's `memcpy`**: the slot's first bytes to its next 64-byte boundary, to `c348`. -/
 theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
+    (hcpy : MemcpyW C rt Sm) (hdr : DataRule rt (Wt S n m0) m0) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64}
       {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c348 (fun g d => Bs S n m0 g d ∧ Q348 n identity values r base m0 g d) g' st' ∧
       g' 33 = g 33) st := by
   obtain ⟨hB, k0, hq⟩ := hA.p
@@ -240,7 +241,7 @@ theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity value
   unfold outN at ho hn hle
   have hal := hI.align
   have hs4 := hq.sl.four
-  refine At2.walk hp hA (cuts := cuts) (jt := jt) wC328 ⟨rfl, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hI hS hA) (cuts := cuts) (jt := jt) wC328 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := c328.envAt k g st.data
   have b0 : env.base 0 = g 17 := base_rs (rs := rs1) rfl (by decide)
@@ -273,7 +274,7 @@ theorem c328_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity value
     hq.b1.2.1 hq.b1.2.2 hm hpc rfl (.inl rfl) cC328 (by decide) hrsp (len := hd g) hdi hsi hdx (.inr (.inl ⟨by omega, by unfold outN; omega⟩))
     (fun a ha => .inr ?_)
     ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
-    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) fun d2 hcp hch => ?_).mono
+    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) fun d2 hcp hch => ?_).monoR
     fun st2 h => ⟨_, h, hkp 33 (by simp [sG])⟩
   · rw [inRange_iff (by omega)] at ha
     rw [out_iff hI]; unfold outN; omega

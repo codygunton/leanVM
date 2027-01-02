@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Call
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Bus.X64.Products.SpecsW
 
 /-!
 # `fold_scalar`'s trampoline: a task's run (x86-64)
@@ -22,7 +23,7 @@ namespace ProverAsm.Bus.X64.Products.FoldScalarTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.GkrQuaternaryLayerStateClosure0
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Model.Gkr ProverAsm.Bus.X64.Products.ChunksArith
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
 open ProverX64V3Clmul.Calib (stackBelow_toNat)
@@ -188,16 +189,15 @@ theorem ev_not (c : SBool) : (SBool.not c).eval env = !c.eval env := rfl
 end
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
+variable [Host] {k : Nat} {rt : Runtime} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
   {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The words the trampoline reads, at the task loop's head. -/
-theorem Hyp.wordAt (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem Hyp.wordAt (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st)
     {w : BitVec 64 × Nat} (hw : w ∈ y.words) : WordAt st.data.dmem w.1 8 w.2 :=
-  h.done.wordAt hx.valsFit hx.inv hw fun _ hi ↦ hx.toCtx.word_off hw hi
+  h.done.wordAt hx.valsFit hx.inv.2.2.1 (hx.inv.1 _ hw) fun _ hi ↦ hx.toCtx.word_off hw hi
 
 theorem frame32_toNat (hx : Ctx S S' y inputs cl m) :
     (stackBelow m 32).toNat = (rspOf m).toNat - 32 := by
@@ -206,7 +206,7 @@ theorem frame32_toNat (hx : Ctx S S' y inputs cl m) :
   exact stackBelow_toNat (by omega)
 
 /-- **The head's environment is well formed** at the task loop's head. -/
-theorem head_wf (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem head_wf (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
     (headEnv k m y a b c p st.data).WFRo := by
   have hinv := hx.inv
@@ -294,7 +294,7 @@ theorem head_match {st : MachineData} (hsp : rspOf st = stackBelow m 24) (hr14 :
 
 /-- **The head's environment** at the task loop's head: well formed, matching, its loads the
 view's and the chain's words. -/
-theorem head_ok (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem head_ok (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
     HeadOk k m y a b c p e R t st.data := by
   have hW : ∀ w ∈ y.words, WordAt (headEnv k m y a b c p st.data).mem0 w.1 8 w.2 :=
@@ -355,27 +355,44 @@ theorem Saves.of_agree (hst : StackOk m S) (h24 : 24 ≤ S) {d d' : DataMem} (hs
   refine ⟨hsv.1.of_agree fun i hi ↦ hag _ ?_ ?_, hsv.2.1.of_agree fun i hi ↦ hag _ ?_ ?_,
     hsv.2.2.of_agree fun i hi ↦ hag _ ?_ ?_⟩ <;> unfold stackBelow <;> bv_omega
 
+/-- The head writes only its frame. -/
+theorem headEnv_wIn {C : WConf} [ChW C S y cl m] (hx : Ctx S S' y inputs cl m) {k : Nat} {a b c p : BitVec 64} {st : MachineData} :
+    (headEnv k m y a b c p st).WIn C.Wr := by
+  rintro r x n h hro i hi
+  rcases r with _ | r
+  · cases h
+    have h32 := frame32_toNat hx
+    have := hx.st.1
+    have := hx.st.2.1
+    have := hx.hS
+    refine ChW.stk (S := S) (y := y) (c := cl) (m := m) _ ?_
+    rw [scratchRet_iff hx.st, toNat_add_ofNat _ _ (by omega)]
+    omega
+  · rw [headEnv_ro] at hro
+    rcases r with _ | _ | _ | _ | _ | _ | r
+    iterate 6 exact (hro (by simp)).elim
+    simp [headEnv_regions, headRo] at h
+
 end
 
 /-! ## The head's run to the window's call -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
+variable [Host] {C : WConf} {k : Nat} {rt : Runtime} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
-  {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
+  {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData} [ChW C S y cl m]
 
 /-- **From `L9` to the call** (`b3`, `b4`), whichever `div` the count came from: the window's
 arguments, the next task in R15, memory the head's but for the return address. -/
 theorem from_l9 (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+    (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st)
     (hk : HeadOk k m y a b c p e R t st.data) (htk : t < y.tasks)
     {S3 S3' S4 : SState} {x3 x4 : Exit} (h3 : exec b3 S3 = some (S3', x3)) (hx3 : x3 = .fall)
     (h4 : exec b4 S3' = some (S4, x4)) (hco : CallOut S4 x4)
     {st3 : MachineState} (hpc : st3.pc = Host.addrOf (k + b3Offset))
     (hm : Match (headEnv k m y a b c p st.data) S3 st3.data) :
-    Eventually (step1 Host.exe) (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st3 := by
+    Eventually C.tr (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st3 := by
   unfold CallOut at hco
   obtain ⟨hx4, hrdi, hrsi, hrdx, hrcx, hrsp, hr15, hr14, hkeep, hmem⟩ := hco
   subst hx4
@@ -392,12 +409,12 @@ theorem from_l9 (hp : Placed code k)
     simp only [offS, ev_bin, ev_reg, hk.w, hk.si]
   have hoff2 : offS.eval (headEnv k m y a b c p st.data) = BitVec.ofNat 64 (y.width * t) :=
     hoff.trans (mul_apply _ _)
-  refine exec_at_ro (at_code hp b3_in_code (by decide)) h3 hk.wf (fun _ h ↦ by rw [hx3] at h; cases h)
+  refine exec_atW (at_code hp b3_in_code (by decide)) h3 hk.wf (fun _ h ↦ by rw [hx3] at h; cases h) (headEnv_wIn hx.toCtx)
     hpc hm fun st3' hm3 hp3 ↦ ?_
   rw [hx3] at hp3
   simp only [PcOk] at hp3
   rw [Nat.add_assoc, b3_next] at hp3
-  refine exec_at_ro (at_code hp b4_in_code (by decide)) h4 hk.wf (fun _ _ ↦ headEnv_ret) hp3 hm3
+  refine exec_atW (at_code hp b4_in_code (by decide)) h4 hk.wf (fun _ _ ↦ headEnv_ret) (headEnv_wIn hx.toCtx) hp3 hm3
     fun st4 hm4 hp4 ↦ .done _ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hm4.kept_ro hk.wf, ?_⟩
   · exact hp4.1
   · rw [hp4.2, Nat.add_assoc, b4_next]
@@ -433,9 +450,9 @@ theorem from_l9 (hp : Placed code k)
 (`n | w` below `2 ^ 32` or not), the 32-bit (`L4`) or the 64-bit `div` and its count test, then
 `from_l9`. -/
 theorem head_call (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+    (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
-    Eventually (step1 Host.exe) (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st := by
+    Eventually C.tr (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st := by
   have hk := head_ok (a := a) (b := b) (c := c) (p := p) hx h
   have htk : t < y.tasks := Nat.lt_of_lt_of_le h.ht.2 hx.le
   have hpos : 0 < y.width := hx.inv.2.2.2.1
@@ -453,8 +470,8 @@ theorem head_call (hp : Placed code k)
         omega
       exact Nat.lt_of_le_of_lt (Nat.div_le_of_le_mul (by omega)) hn
   -- `b6`: the width is not zero.
-  refine exec_at_ro (at_code hp b6_in_code (by decide)) h6.run hk.wf
-    (fun _ h ↦ by rw [h6_exit] at h; cases h) h.pc hk.hm fun s6 hm6 hp6 ↦ ?_
+  refine exec_atW (at_code hp b6_in_code (by decide)) h6.run hk.wf
+    (fun _ h ↦ by rw [h6_exit] at h; cases h) (headEnv_wIn hx.toCtx) h.pc hk.hm fun s6 hm6 hp6 ↦ ?_
   rw [h6_exit] at hp6
   have hp6' := pc_cond_false hp6 (by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (wS.eval (headEnv k m y a b c p st.data))
@@ -463,8 +480,8 @@ theorem head_call (hp : Placed code k)
     exact test_ne_zero hpos hw)
   rw [Nat.add_assoc, b6_next] at hp6'
   -- `b7`: `n | w` below `2 ^ 32` or not.
-  refine exec_at_ro (at_code hp b7_in_code (by decide)) h7.run hk.wf
-    (fun _ h ↦ by rw [h7_exit] at h; cases h) hp6' hm6 fun s7 hm7 hp7 ↦ ?_
+  refine exec_atW (at_code hp b7_in_code (by decide)) h7.run hk.wf
+    (fun _ h ↦ by rw [h7_exit] at h; cases h) (headEnv_wIn hx.toCtx) hp6' hm6 fun s7 hm7 hp7 ↦ ?_
   rw [h7_exit] at hp7
   have hc7 : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 nS wS) (.lit 32)) (.lit 0)).eval
       (headEnv k m y a b c p st.data) = decide (y.len ||| y.width < 2 ^ 32) := by
@@ -488,8 +505,8 @@ theorem head_call (hp : Placed code k)
     have hp7' := (pc_cond_true hp7 (by rw [hc7]; exact decide_eq_true h32)).trans
       (hp.label label_4_at)
     have hb11 := at_code hp b11_in_code (by decide)
-    refine exec_at_ro (hb11.slice' 0 3 (by decide)) h11a.run hk.wf
-      (fun _ h ↦ by rw [h11a_regs.1] at h; cases h) (by rw [Nat.add_zero]; exact hp7') hm7
+    refine exec_atW (hb11.slice' 0 3 (by decide)) h11a.run hk.wf
+      (fun _ h ↦ by rw [h11a_regs.1] at h; cases h) (headEnv_wIn hx.toCtx) (by rw [Nat.add_zero]; exact hp7') hm7
       fun s11 hm11 hp11 ↦ ?_
     rw [h11a_regs.1] at hp11
     simp only [PcOk, show (slice b11 0 3).length = 3 by decide, Nat.add_zero] at hp11
@@ -501,7 +518,7 @@ theorem head_call (hp : Placed code k)
     have hr9' := hm11.regs .r9 _ hr9
     simp only [ev_un, hk.n, hk.w] at hrax' hr9'
     obtain ⟨hq, hrm⟩ := div32_apply hn32 hw32
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r9) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divW (Or.inl rfl) (r := .r9) (i := 0) (j := 1)
       (by have h := hb11.slice' 3 1 (by decide)
           rwa [show slice b11 3 1 = [divDir .W32 .r9] by decide +kernel] at h)
       hm11 (by rw [hm11.regs .rdx _ hrdx]; rfl) (by rw [hr9']; exact low_ne_zero32 hpos hw32)
@@ -509,8 +526,8 @@ theorem head_call (hp : Placed code k)
       fun s hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
     rw [← divS_eq] at hms
-    refine exec_at_ro (hb11.slice' 4 4 (by decide)) h11b.run hk.wf
-      (fun _ h ↦ by rw [h11b_exit] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
+    refine exec_atW (hb11.slice' 4 4 (by decide)) h11b.run hk.wf
+      (fun _ h ↦ by rw [h11b_exit] at h; cases h) (headEnv_wIn hx.toCtx) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
     rw [h11b_exit] at hp'
     have hp9 := (pc_cond_true hp' hlt).trans (hp.label label_9_at)
     exact from_l9 hp hx h hk htk h3b.run h3b_exit h4b.run h4b_out hp9 hm'
@@ -518,8 +535,8 @@ theorem head_call (hp : Placed code k)
     have hp7' := pc_cond_false hp7 (by rw [hc7]; exact decide_eq_false h32)
     rw [Nat.add_assoc, b7_next] at hp7'
     have hb8 := at_code hp b8_in_code (by decide)
-    refine exec_at_ro (hb8.slice' 0 2 (by decide)) h8a.run hk.wf
-      (fun _ h ↦ by rw [h8a_regs.1] at h; cases h) (by rw [Nat.add_zero]; exact hp7') hm7
+    refine exec_atW (hb8.slice' 0 2 (by decide)) h8a.run hk.wf
+      (fun _ h ↦ by rw [h8a_regs.1] at h; cases h) (headEnv_wIn hx.toCtx) (by rw [Nat.add_zero]; exact hp7') hm7
       fun s8 hm8 hp8 ↦ ?_
     rw [h8a_regs.1] at hp8
     simp only [PcOk, show (slice b8 0 2).length = 2 by decide, Nat.add_zero] at hp8
@@ -531,7 +548,7 @@ theorem head_call (hp : Placed code k)
     have hr9' := hm8.regs .r9 _ hr9
     simp only [hk.n, hk.w] at hrax' hr9'
     obtain ⟨hq, hrm⟩ := div64_apply hn hw
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r9) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divW (Or.inr rfl) (r := .r9) (i := 0) (j := 1)
       (by have h := hb8.slice' 2 1 (by decide)
           rwa [show slice b8 2 1 = [divDir .W64 .r9] by decide +kernel] at h)
       hm8 (by rw [hm8.regs .rdx _ hrdx]; rfl) (by rw [hr9']; exact low_ne_zero64 hpos hw)
@@ -539,8 +556,8 @@ theorem head_call (hp : Placed code k)
       fun s hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
     rw [← divS_eq] at hms
-    refine exec_at_ro (hb8.slice' 3 4 (by decide)) h8b.run hk.wf
-      (fun _ h ↦ by rw [h8b_exit] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
+    refine exec_atW (hb8.slice' 3 4 (by decide)) h8b.run hk.wf
+      (fun _ h ↦ by rw [h8b_exit] at h; cases h) (headEnv_wIn hx.toCtx) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
     rw [h8b_exit] at hp'
     have hp9 := (pc_cond_true hp' hlt).trans (hp.label label_9_at)
     exact from_l9 hp hx h hk htk h3a.run h3a_exit h4a.run h4a_out hp9 hm'
@@ -549,12 +566,11 @@ theorem head_call (hp : Placed code k)
 
 /-- **After the head**: the window writes task `t`'s values at its chunk (`call_pre`, `Done.step`);
 `b5` takes the next task, or the epilogue after the last. -/
-theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
-    (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem after_call (hp : Placed code k) (hfw : FoldWindowSpecW C rt S')
+    (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st)
     {st4 : MachineState} (hc : CallAt k m y e R cl t st.data.dmem st4) :
-    Eventually (step1 Host.exe) (Next k S y (vals values r identity R fullRows) cl m t) st4 := by
-  have htk : t < y.tasks := Nat.lt_of_lt_of_le h.ht.2 hx.le
+    Eventually C.tr (Next k S y (vals values r identity R fullRows) cl m t) st4 := by
   have hS0 := hx.st.1
   have hS1 := hx.st.2.1
   have hSS := hx.hS
@@ -562,9 +578,17 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
   have hD4 : y.Done (vals values r identity R fullRows) m.dmem cl (scratch m S) t st4.data.dmem :=
     ⟨fun q hq ↦ (hc.so q fun h' ↦ hq (frame8_scratch hx.toCtx h')).trans (h.done.1 q hq),
       fun q hq ↦ hc.kept q (h.done.2 q hq)⟩
-  have hpre := call_pre hx htk hc.sp hc.df hD4 hc.di hc.si hc.dx hc.cx
-  refine (Spec.apply (hfw identity values r (t * R) (min R (fullRows - t * R)) inputs) hc.pc
-    hpre).bind fun st5 ⟨hpc5, hrsp5, hdf5, hsv5, hso5, hes5⟩ ↦ ?_
+  have hpre := call_pre hx h.ht hc.sp hc.df hD4 hc.di hc.si hc.dx hc.cx
+  refine (SpecW.apply (hfw identity values r (t * R) (min R (fullRows - t * R)) inputs) hc.pc hpre fun q hq ↦ ?_).bindR fun st5 ⟨hpc5, hrsp5, hdf5, hsv5, hso5, hes5⟩ ↦ ?_
+  · refine hq.elim (fun h' ↦ ChW.stk (S := S) (y := y) (c := cl) (m := m) q ?_) fun ⟨x, hx', hqx⟩ ↦ ChW.out (y := y) (c := cl) S m q ⟨t, h.ht.1, h.ht.2, ?_⟩
+    · have := callee_stack hx.toCtx hc.sp h'
+      rw [scratchRet_iff hx.st]
+      omega
+    · rw [List.mem_singleton] at hx'
+      subst hx'
+      refine (ChunksView.inRange_chunk_iff hx.inv.2.2.1).mp ?_
+      rw [chunk_snd hx t, ← hc.dx]
+      exact hqx
   -- What the window changed: its chunk and its stack.
   have hwin : ∀ q, InRegions [(reg st4.data .rdx, 24 * (4 * min R (fullRows - t * R)))] q ∨
       scratch st4.data S' q →
@@ -603,8 +627,8 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     · omega
   -- `b5`: the next task, or the epilogue.
   have hpc5' : st5.pc = Host.addrOf (k + b5Offset) := hpc5.trans hc.ret
-  refine exec_at (at_code hp b5_in_code (by decide)) n5.run (Env.wf_nil st5.data)
-    (fun _ h ↦ by rw [n5_out.1] at h; cases h) hpc5' (match_nil st5.data) fun st6 hm6 hp6 ↦ ?_
+  refine exec_atW (at_code hp b5_in_code (by decide)) n5.run (Env.wf_nil st5.data).toWFRo
+    (fun _ h ↦ by rw [n5_out.1] at h; cases h) (fun _ _ _ h ↦ nomatch h) hpc5' (match_nil st5.data) fun st6 hm6 hp6 ↦ ?_
   obtain ⟨hx5, hrsi6, hkeep6, hmem6⟩ := n5_out
   rw [hx5] at hp6
   have regs6 : ∀ r ∈ [Reg64.rbx, .rsp, .rbp, .r12, .r13, .r14, .r15],
@@ -648,11 +672,11 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     · exact (regs6 .r14 (by simp)).trans ((hsv5.1 .r14 rfl).trans hc.r14)
 
 /-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue. -/
-theorem task_step (hp : Placed code k) (hfw : FoldWindowSpec rt S')
-    (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem task_step (hp : Placed code k) (hfw : FoldWindowSpecW C rt S')
+    (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
-    Eventually (step1 Host.exe) (Next k S y (vals values r identity R fullRows) cl m t) st :=
-  (head_call hp hx h).bind fun _ hc ↦ after_call hp hfw hx h hc
+    Eventually C.tr (Next k S y (vals values r identity R fullRows) cl m t) st :=
+  (head_call hp hx h).bindR fun _ hc ↦ after_call hp hfw hx h hc
 
 end
 

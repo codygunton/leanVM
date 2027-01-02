@@ -67,7 +67,7 @@ theorem frame_area (hS : S ≤ 65536) {q : BitVec 64}
     omega
 
 /-- A byte outside `Area` that is none of the runtime's and that no thread uses. -/
-theorem start_byte (hF : HostFacts G C) (hS : S ≤ 65536) {q : BitVec 64} (h1 : 648 ≤ q.toNat)
+theorem start_byte (hF : HostFacts G C) (hS : S ≤ 65536) {q : BitVec 64} (h1 : 4744 ≤ q.toNat)
     (h2 : q.toNat < 0x40001000) (ha : ¬ Area q) (ho : ¬ sT.own q) (hc : ¬ InRegions ((scW C).regions 2) q)
     (hu : ¬ (DispatchReads pE wE 2 cellW (dT G C esC) q ∨ WorkerMem sT wE 2 tbE (dT G C esC) q))
     (hl : ¬ LateMem sT 2 tbE q) : StartByte S sT 2 pE wE cellW (scW C) (mC G C) q where
