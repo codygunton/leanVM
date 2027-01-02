@@ -52,7 +52,7 @@ theorem facts_of {x : Nat → E} {g : Nat → BitVec 64} {F : List (Nat × Fact 
   rw [List.map_singleton, List.sum_singleton]
 
 /-- **A reduction in a register**: its value. -/
-theorem redJ_eval [Kraken.Labels] {env : Env} {lo hi : Nat} {T : Sym} (h : redJ lo hi T = true) : T.eval env = ProverAsm.Field.Lanes.red (env.vars lo) (env.vars hi) := by
+theorem redJ_eval [Host] {env : Env} {lo hi : Nat} {T : Sym} (h : redJ lo hi T = true) : T.eval env = ProverAsm.Field.Lanes.red (env.vars lo) (env.vars hi) := by
   simp only [redJ, List.any_eq_true, List.mem_range] at h
   obtain ⟨j, hj, sh, hsh, hs⟩ := h
   have hmk : ∀ y : Sym, (jn (ProverAsm.Bus.X64.ProductsInto.Kernel.shr60 y)).eval env = y.eval env >>> 60 := fun y ↦ by rw [eval_jn]; exact ProverAsm.Bus.X64.ProductsInto.Kernel.shr64 _ (by decide)
@@ -65,7 +65,7 @@ theorem redJ_eval [Kraken.Labels] {env : Env} {lo hi : Nat} {T : Sym} (h : redJ 
   rfl
 
 /-- A limb that is reduced in a register. -/
-theorem red_val [Kraken.Labels] {x : Nat → E} {F : List (Nat × Fact RD)} {σe : List (Nat × Sym)} {env : Env} (h : FactsHold (prodA x) F env.vars) {j lo hi : Nat} {P : RD} (hr : (σe.lookup j).any (redJ lo hi) = true)
+theorem red_val [Host] {x : Nat → E} {F : List (Nat × Fact RD)} {σe : List (Nat × Sym)} {env : Env} (h : FactsHold (prodA x) F env.vars) {j lo hi : Nat} {P : RD} (hr : (σe.lookup j).any (redJ lo hi) = true)
     (h1 : (lo, Fact.net P 2 0 false) ∈ F) (h2 : (hi, Fact.net P 2 0 true) ∈ F) : gOf σe env j = lwk 2 (pVal x P) := by
   cases hT : σe.lookup j with
   | none => rw [hT] at hr; cases hr
