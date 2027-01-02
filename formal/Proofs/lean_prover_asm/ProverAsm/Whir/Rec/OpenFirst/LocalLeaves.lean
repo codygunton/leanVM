@@ -87,7 +87,7 @@ variable [Host] {rt : Runtime} {S Sk : Nat} {σ σ1 σ2 : RtState} {T : Nat} {po
 theorem GroupsAt.now (hG : GroupsAt rt S σ T pool wp' tb cell sc a m0 mQ own qp qs v2 σ1 lines gp rp vp wp gc rc wc mG) {own' : List (BitVec 64 × Nat)} {f : Nat} {m : MachineData} {L : List (Nat × Nat)}
     (hM : Mid rt S σ T pool wp' tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines own' mG L ((a.ps, proverStateBytes) :: (openBs qs wp vp rp gp wc rc gc ++ own)) f m) (h1 : missAll L stayR = true)
     (h2 : missAll L groupR = true) (h3 : missAll L liveR = true) : Stay a m0 qs v2 gp rp vp gc rc m ∧ GroupVec a m0 qs wp wc m ∧ Live a m0 qp qs rp m :=
-  ⟨hG.stay.keep hM.frame h1 hM.same (by simp [openBs]) (by simp [openBs]) (by simp [openBs]), hG.groups.keep hM.frame h2 hM.same (by simp [openBs]), hG.live.keep hM.frame h3⟩
+  ⟨hG.stay.keep hM.frame h1 hM.same (by simp [openBs]) (by simp [openBs]) (by simp [openBs]) hM.r14, hG.groups.keep hM.frame h2 hM.same (by simp [openBs]), hG.live.keep hM.frame h3⟩
 
 theorem leaf_site : ("_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" : Label) = ProverAsm.Statement.Keccak.leafHashSym := rfl
 
@@ -173,7 +173,7 @@ theorem hash_leaves (hp : Placed recCode k) (hlh : LeafHashSpec rt Sk) (hn : lea
       · exact hM1.kept.own_ps H (b := (lp, 32 * (2 * (leaves a qs).length - 1))) List.mem_cons_self hx' hq
       · exact hfresh (live_eq hM1.kept.la (hM1.kept.own.live _ List.mem_cons_self) (hM1.kept.own.live _ (List.mem_cons_of_mem _ hb)) hx' hq ▸ hb)
     have hM2 : Mid rt S σ T pool wp' tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines ((lp, 32 * (2 * (leaves a qs).length - 1)) :: own1) st1.data [] ((a.ps, proverStateBytes) :: own1) recFrame st2.data :=
-      ⟨hk2, hf2, fun b hb q hq ↦ hx2 b ((List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) q hq (hlp b hb q hq)⟩
+      ⟨⟨hk2, hf2, fun b hb q hq ↦ hx2 b ((List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) q hq (hlp b hb q hq)⟩, hsv2 .r14 rfl⟩
     have hM02 := (hM.next hM1 (by decide) fun _ h ↦ h).next hM2 (by decide) fun _ h ↦ h
     have hlev := leaves_level (d := st2.data.dmem) (X := lp) d4 d5 (by rw [← hnn]; exact hd2)
     have rbp2 : reg st2.data .rbp = BitVec.ofNat 64 n := (hsv2 .rbp rfl).trans rbp

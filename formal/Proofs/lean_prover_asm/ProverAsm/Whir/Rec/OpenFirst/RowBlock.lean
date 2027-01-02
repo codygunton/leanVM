@@ -126,11 +126,11 @@ theorem row_copy {v : Fin 5 → BitVec 64} (hv : v 0 = BitVec.ofNat 64 N ∧ v 1
     omega
   have dx : (NativeRustcX64.Sym.bin .add .W64 (.var (1000 + 360)) (.bin .mul .W64 (.bin .add .W64 (.bin .mul .W64 (.var 25) (.lit 8)) (.lit 8)) (.var (1000 + 16)))).eval E = rp + BitVec.ofNat 64 (8 * laneStart w n idx i + 96) := by
     exact row_src f360 (x := .var 25) (j := idx i) rfl (f (16, w) (List.mem_of_getElem? (i := 0) rfl)) (by show (idx i * 8 + 8) * w = _; rw [← Nat.mul_add, l1]; ring)
-  have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [] = true →
+  have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [] = true → lf.S.reg .r14 = some (.reg .r14) →
       (lf.S.reg .rax = some (.var 18) ∧ lf.S.reg .r10 = some (.var (1000 + 40)) ∧ lf.S.reg .r11 = some (.var 21) ∧ lf.S.reg .r13 = some (.var 22) ∧ lf.S.reg .rbp = some (.var 23) ∧ lf.S.reg .rbx = some (.var (1000 + 216)) ∧
         lf.S.reg .r12 = some (.var 25)) → CopyAt rt S σ T pool wp tb cell sc blocks ps m0 σ2 lines2 own' own st.data b G (laneStart w n idx i) n (idx i) v 0 st'.data :=
-    fun {lf st'} hl hsp hw hg ↦ by
-    obtain ⟨hm, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr hM hS hA extra_nil .nil D.held hl hsp (by omega) hw rfl trivial
+    fun {lf st'} hl hsp hw h14 hg ↦ by
+    obtain ⟨hm, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr hM hS hA extra_nil .nil D.held hl hsp (by omega) hw rfl trivial h14
     exact ⟨hm, leaf_reg hl hg.1, ((leaf_reg hl hg.2.1).trans f40).trans hv.1.symm, Eq.trans (leaf_reg hl hg.2.2.1) hv.2.1.symm, Eq.trans (leaf_reg hl hg.2.2.2.1) hv.2.2.1.symm, Eq.trans (leaf_reg hl hg.2.2.2.2.1) hv.2.2.2.1.symm,
       ((leaf_reg hl hg.2.2.2.2.2.1).trans f216).trans hv.2.2.2.2.symm, leaf_reg hl hg.2.2.2.2.2.2,
       fun _ h ↦ absurd h (Nat.not_lt_zero _), Nat.zero_le _⟩
@@ -143,13 +143,13 @@ theorem row_copy {v : Fin 5 → BitVec 64} (hv : v 0 = BitVec.ofNat 64 N ∧ v 1
     ⟨fun st' hl _ ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
   · exact absurd ((and_same b).symm.trans (cond_zero hl.2.1.1)) h0
   · have hc := isT q16 hl.2.1.1
-    exact copy_sixteen H hAr hS hp D cont (n / 16) 0 (by omega) (by omega) st' hl.2.2 (next hl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) ((leaf_reg hl rfl).trans dx) (leaf_reg hl (v := .lit 0) rfl)
+    exact copy_sixteen H hAr hS hp D cont (n / 16) 0 (by omega) (by omega) st' hl.2.2 (next hl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) ((leaf_reg hl rfl).trans dx) (leaf_reg hl (v := .lit 0) rfl)
       ((leaf_reg hl (v := .var (1000 + 2592)) rfl).trans (f (2592, _) (List.mem_of_getElem? (i := 15) rfl))) hr'
   · have hc := isT q4 hl.2.1.2.2.1
-    exact copy_four H hAr hS hp D cont (n / 4) 0 (by omega) (by omega) st' hl.2.2 (next hl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) (leaf_reg hl (v := .lit 0) rfl)
+    exact copy_four H hAr hS hp D cont (n / 4) 0 (by omega) (by omega) st' hl.2.2 (next hl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) (leaf_reg hl (v := .lit 0) rfl)
       ((leaf_reg hl (v := .var (1000 + 2600)) rfl).trans (f (2600, _) (List.mem_of_getElem? (i := 16) rfl))) hr'
-  · exact rest hl.2.2 (next hl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) (leaf_reg hl (v := .lit 0) rfl) (leaf_reg hl (v := .lit 0) rfl) hr'
-  · exact rest hl.2.2 (next hl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) (leaf_reg hl (v := .lit 0) rfl) (leaf_reg hl (v := .lit 0) rfl) hr'
+  · exact rest hl.2.2 (next hl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) (leaf_reg hl (v := .lit 0) rfl) (leaf_reg hl (v := .lit 0) rfl) hr'
+  · exact rest hl.2.2 (next hl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans cx) (leaf_reg hl (v := .lit 0) rfl) (leaf_reg hl (v := .lit 0) rfl) hr'
 
 
 end

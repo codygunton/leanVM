@@ -92,7 +92,7 @@ theorem row_head (halloc : RustAllocSpec rt Sr) (hSr0 : Sr + (recFrame + 16) ≤
       FrSame m0 recFrame (recFrame + 8 + 8) rowL st.data.dmem st'.data.dmem → OwnSame ((ps, proverStateBytes) :: own) st.data.dmem st'.data.dmem →
       (FrWord m0 40 N st'.data ∧ FrWord m0 96 N st'.data ∧ FrWord m0 3136 N st'.data ∧ FrWord m0 3144 tp.toNat st'.data) →
       (FrWord m0 128 gp.toNat st'.data ∧ FrWord m0 176 (rp + BitVec.ofNat 64 (8 * (w - n))).toNat st'.data ∧ FrWord m0 216 l st'.data ∧ FrWord m0 360 (rp + (96#64 - BitVec.ofNat 64 (8 * n))).toNat st'.data ∧ FrWord m0 528 (rp + 24#64).toNat st'.data) →
-      reg st'.data .r10 = BitVec.ofNat 64 N → reg st'.data .r11 = tp → reg st'.data .r13 = BitVec.ofNat 64 0 → reg st'.data .rbp = sp → reg st'.data .rbx = BitVec.ofNat 64 l → reg st'.data .rdi = gp → Reaches s0 st' → Go Z st') : Go Z st := by
+      reg st'.data .r10 = BitVec.ofNat 64 N → reg st'.data .r11 = tp → reg st'.data .r13 = BitVec.ofNat 64 0 → reg st'.data .rbp = sp → reg st'.data .rbx = BitVec.ofNat 64 l → reg st'.data .rdi = gp → reg st'.data .r14 = reg st.data .r14 → Reaches s0 st' → Go Z st') : Go Z st := by
   have hfr : recFrame = 7816 := rfl
   have hSr : Sr + (recFrame + 8) ≤ S := by omega
   have hM := Mid.start (L := [(40, 48), (96, 104)]) (R := (ps, proverStateBytes) :: own) hk
@@ -186,7 +186,7 @@ theorem row_head (halloc : RustAllocSpec rt Sr) (hSr0 : Sr + (recFrame + 16) ≤
       ⟨z (u := .var (1000 + 40)) rfl (v g40) (by omega), z (u := .var (1000 + 96)) rfl (v g96) (by omega), z (u := .var (1000 + 40)) rfl (v g40) (by omega), zp (u := .var 18) rfl rfl⟩
       ⟨zp (u := .var (1000 + 344)) rfl g344, zp rfl e176, z (u := .var (1000 + 352)) rfl g352 l1, zp rfl e360, zp (u := .bin .add .W64 (.var (1000 + 224)) (.lit 24)) rfl (add_eval g224 rfl)⟩
       ((leaf_reg hl3 (v := .var (1000 + 40)) rfl).trans (v g40)) (leaf_reg hl3 (v := .var 18) rfl) (leaf_reg hl3 (v := .lit 0) rfl) (leaf_reg hl3 (v := .var 19) rfl)
-      ((leaf_reg hl3 (v := .var (1000 + 352)) rfl).trans g352) ((leaf_reg hl3 (v := .var (1000 + 344)) rfl).trans g344) hr3
+      ((leaf_reg hl3 (v := .var (1000 + 352)) rfl).trans g352) ((leaf_reg hl3 (v := .var (1000 + 344)) rfl).trans g344) (hM3.r14.trans ((hsv2 .r14 rfl).trans hM1.r14)) hr3
   · have hz : ¬ ¬ ((SBool.cmp .eq .W64 (.bin .and .W64 (.var 18) (.var 18)) (.lit 0)).eval E2 = true) := fun hx ↦ by
       have h1 : (!(SBool.cmp .eq .W64 (.bin .and .W64 (.var 18) (.var 18)) (.lit 0)).eval E2) = false := hl.2.1.1
       rw [Bool.not_eq_false'] at h1

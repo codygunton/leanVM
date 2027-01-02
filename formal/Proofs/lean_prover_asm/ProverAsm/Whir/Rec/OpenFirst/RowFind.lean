@@ -110,8 +110,9 @@ theorem head_next {A : Cut2} {es : List (BitVec 64 × Nat)} {x y : BitVec 64} {r
     (hA : Mid8At m0 es A (mg m0 mA es (x :: y :: BitVec.ofNat 64 N :: tp :: BitVec.ofNat 64 i :: sp :: BitVec.ofNat 64 l :: gp :: rest) ws))
     (hl : lf.Holds (A.envAt k (mg m0 mA es (x :: y :: BitVec.ofNat 64 N :: tp :: BitVec.ofNat 64 i :: sp :: BitVec.ofNat 64 l :: gp :: rest) ws) st.data) k st') (hsp : lf.S.reg .rsp = some (.ptr 0 (8 : Nat)))
     (hw : writesWithin lf.S [] = true)
-    (hg : lf.S.reg .r10 = some (.var 20) ∧ lf.S.reg .r11 = some (.var 21) ∧ lf.S.reg .r13 = some (.var 22) ∧ lf.S.reg .rbp = some (.var 23) ∧ lf.S.reg .rbx = some (.var 24) ∧ lf.S.reg .rdi = some (.var 25)) : Head' st'.data := by
-  obtain ⟨hm, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE hO (fun b hb ↦ List.mem_cons.mp hb) hl hsp (by omega) hw rfl trivial
+    (hg : lf.S.reg .r10 = some (.var 20) ∧ lf.S.reg .r11 = some (.var 21) ∧ lf.S.reg .r13 = some (.var 22) ∧ lf.S.reg .rbp = some (.var 23) ∧ lf.S.reg .rbx = some (.var 24) ∧ lf.S.reg .rdi = some (.var 25))
+    (h14 : lf.S.reg .r14 = some (.reg .r14) := by rfl) : Head' st'.data := by
+  obtain ⟨hm, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE hO (fun b hb ↦ List.mem_cons.mp hb) hl hsp (by omega) hw rfl trivial h14
   exact ⟨hm, leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2.1, leaf_reg hl hg.2.2.2.2.1, leaf_reg hl hg.2.2.2.2.2⟩
 
 /-- **The binary search** ends at the leaf. -/

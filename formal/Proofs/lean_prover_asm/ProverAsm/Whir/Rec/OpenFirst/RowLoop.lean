@@ -88,6 +88,7 @@ structure _root_.ProverAsm.Whir.Rec.OpenFirst.LoopAt (rt : Runtime) (S : Nat) (�
   toks : RowToks n G (laneStart w n idx) tp bs i m
   frame : FrSame m0 recFrame (recFrame + 8 + 8) [(0, 8)] mS.dmem m.dmem
   same : OwnSame ((ps, proverStateBytes) :: R) mS.dmem m.dmem
+  r14 : reg m .r14 = reg mS .r14
 
 local notation "Loop'" => LoopAt rt S σ T pool wp tb cell sc blocks ps m0
 
@@ -103,7 +104,7 @@ theorem row_turn {mS : MachineData} {bs : Nat → BitVec 64} (hT : (tp, 24 * N) 
   obtain ⟨z1, z2, z3, z4, z5, z6, z7⟩ := C.sizes
   have hT' : (tp, 24 * N) ∈ news (8 * n) bs i ++ own := List.mem_append_right _ hT
   refine row_find H hAr hS hp C (i := i) hN hpc ⟨Mid.start h.kept, h10, h11, h13, hbp, hbx, hdi⟩ hr fun st1 hpc1 h1 hax1 h121 hr1 ↦ ?_
-  refine row_block H hAr hS hp C halloc hSr0 hN hpc1 h1 hax1 h121 hr1 stop fun st2 σ2 b hpc2 hk2 hno hf2 hs2 hb2 ax2 r102 r112 r132 rbp2 rbx2 rdx2 rdi2 hr2 ↦ ?_
+  refine row_block H hAr hS hp C halloc hSr0 hN hpc1 h1 hax1 h121 hr1 stop fun st2 σ2 b hpc2 hk2 hno hf2 hs2 hb2 ax2 r102 r112 r132 rbp2 rbx2 rdx2 rdi2 r142 hr2 ↦ ?_
   have f : ∀ {o v : Nat}, FrWord m0 o v st.data → clear [(0, 8)] o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st2.data := fun hw hc ho ↦ hf2.frWord hw hc ho
   have w680 := f (o := 680) (C.words (680, 8 * n) (List.mem_of_getElem? (i := 12) rfl)) (by decide) (by decide)
   have w96 := f (o := 96) (C.words (96, N) (List.mem_of_getElem? (i := 3) rfl)) (by decide) (by decide)
@@ -113,7 +114,7 @@ theorem row_turn {mS : MachineData} {bs : Nat → BitVec 64} (hT : (tp, 24 * N) 
   have ei : bs' i = b := ite_eq_left rfl
   have en : news (8 * n) bs' (i + 1) = (b, 8 * n) :: news (8 * n) bs i := by rw [news, ei, news_congr e0]
   refine row_put H hAr hS hp (F := (b, 8 * n) :: (news (8 * n) bs i ++ R)) hk2 (List.mem_cons_of_mem _ hT') (fun x hx ↦ ?_) hN z5 w680 w96 (by omega) hpc2 ax2 r102 r112 r132 rbp2 rbx2 rdx2 rdi2 hr2
-    fun st3 hk3 hf3 hs3 ht3 hw3 r103 rbp3 hr3 hx3 ↦ ?_
+    fun st3 hk3 hf3 hs3 ht3 hw3 r103 rbp3 r143 hr3 hx3 ↦ ?_
   · rcases List.mem_cons.mp hx with rfl | hx
     · exact ⟨List.mem_cons_self, fun e ↦ hno (e ▸ hT')⟩
     · exact ⟨List.mem_cons_of_mem _ (C.hR x hx), hnT x hx⟩
@@ -123,7 +124,7 @@ theorem row_turn {mS : MachineData} {bs : Nat → BitVec 64} (hT : (tp, 24 * N) 
   have S3 : OwnSame ((ps, proverStateBytes) :: (news (8 * n) bs i ++ R)) st.data.dmem st3.data.dmem := (hs2.sub hsub).trans (hs3.sub hsub')
   have F3 : FrSame m0 recFrame (recFrame + 8 + 8) [(0, 8)] st.data.dmem st3.data.dmem := (hf2.trans hf3).mono (by decide)
   have hmem : ∀ t < i, (bs t, 8 * n) ∈ news (8 * n) bs i := fun t ht ↦ mem_news.mpr ⟨t, ht, rfl⟩
-  refine cont st3 σ2 bs' ⟨?_, ?_, fun t ht ↦ ?_, (h.frame.trans F3).mono (by decide), h.same.trans (S3.sub fun x hx ↦ ?_)⟩ r103 rbp3 hr3 hx3
+  refine cont st3 σ2 bs' ⟨?_, ?_, fun t ht ↦ ?_, (h.frame.trans F3).mono (by decide), h.same.trans (S3.sub fun x hx ↦ ?_), r143.trans (r142.trans h.r14)⟩ r103 rbp3 hr3 hx3
   · rw [en]
     exact hk3
   · rw [en]

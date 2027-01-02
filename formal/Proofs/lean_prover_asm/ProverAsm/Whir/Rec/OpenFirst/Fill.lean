@@ -68,7 +68,7 @@ structure FillCx (ps : BitVec 64) (m0 mA : MachineData) (own R : List (BitVec 64
 /-- **A cut of the loop**: `p` scalars are written, R14 is `r`. -/
 structure FillAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own R : List (BitVec 64 × Nat)) (mA : MachineData) (qp gp vp : BitVec 64) (O : Nat → Nat) (l n w N t p r : Nat) (m : MachineData) : Prop where
-  mid : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m
+  mid : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m
   r12 : reg m .r12 = BitVec.ofNat 64 l
   r15 : reg m .r15 = gp
   rax : reg m .rax = vp
@@ -144,7 +144,7 @@ theorem FillCx.held : ∀ b ∈ (ps, proverStateBytes) :: R, b = (ps, proverStat
 theorem FillCx.few : w * l ≤ 64 * l := Nat.mul_le_mul_right _ C.sizes.2.2.1
 
 /-- The number `i` of a block that the loop reads, as a region. -/
-theorem FillCx.num {b : BitVec 64} {c i j : Nat} {F : Nat → Nat} {m : MachineData} (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) (hb : (b, c) ∈ R ∧ 8 * j ≤ c)
+theorem FillCx.num {b : BitVec 64} {c i j : Nat} {F : Nat → Nat} {m : MachineData} (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) (hb : (b, c) ∈ R ∧ 8 * j ≤ c)
     (hh : Has j F b mA) (hi : i < j) : Extra S m0 m [(b + BitVec.ofNat 64 (8 * i), 8)] ∧ WordAt m.dmem (b + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 0) 8 (F i) ∧ F i < 2 ^ 64 := by
   have hE := extra_of H h.kept (es := [(b + BitVec.ofNat 64 (8 * i), 8)]) (fun r hr ↦ by
     obtain rfl := List.mem_singleton.mp hr
@@ -156,19 +156,19 @@ theorem FillCx.num {b : BitVec 64} {c i j : Nat} {F : Nat → Nat} {m : MachineD
 
 omit hAr hS hp in
 /-- The scalars' buffer is off the stack. -/
-theorem FillCx.off {m : MachineData} (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) {i : Nat} (hi : i < 24 * (64 * N)) :
+theorem FillCx.off {m : MachineData} (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) {i : Nat} (hi : i < 24 * (64 * N)) :
     ¬ scratchRet m0 S (vp + BitVec.ofNat 64 i) ∧ (vp + BitVec.ofNat 64 i).toNat = vp.toNat + i ∧ vp.toNat + 24 * (64 * N) ≤ 2 ^ 64 := by
   have hq := part_ok h.kept C.bV.1 (o := i) (n := 1) (by show i + 1 ≤ 24 * (64 * N); omega) (by decide)
   exact ⟨h.kept.own_stk H C.bV.1 (hq.2.2.2.2 _ (inRange_self (by decide))), hq.2.2.1, hq.2.2.2.1⟩
 
 /-- A region where the scalars from `p` on go. -/
-theorem FillCx.place {m : MachineData} (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) {c : Nat} (hc : p + c ≤ 64 * N) (h0 : 0 < c) :
+theorem FillCx.place {m : MachineData} (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) {c : Nat} (hc : p + c ≤ 64 * N) (h0 : 0 < c) :
     Extra S m0 m [(vp + BitVec.ofNat 64 (24 * p), 24 * c)] := extra_of H h.kept (fun r hr ↦ by
   obtain rfl := List.mem_singleton.mp hr
   exact ⟨by show 0 < 24 * c; omega, _, C.bV.1, 24 * p, rfl, by show 24 * p + 24 * c ≤ 24 * (64 * N); omega⟩) (List.pairwise_singleton _ _)
 
 /-- Numbers of the rows, and a region where scalars go. -/
-theorem FillCx.pair {m : MachineData} (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) {c i c' : Nat} (hc : p + c ≤ 64 * N) (h0 : 0 < c) (hi : i + c' ≤ w * l) (h0' : 0 < c') :
+theorem FillCx.pair {m : MachineData} (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame m) {c i c' : Nat} (hc : p + c ≤ 64 * N) (h0 : 0 < c) (hi : i + c' ≤ w * l) (h0' : 0 < c') :
     Extra S m0 m [(rp + BitVec.ofNat 64 (8 * i), 8 * c'), (vp + BitVec.ofNat 64 (24 * p), 24 * c)] ∧
       ∀ j < c', WordAt m.dmem (rp + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 (8 * j)) 8 (G (i + j)) ∧ G (i + j) < 2 ^ 64 := by
   have hb := C.bG
@@ -216,7 +216,7 @@ theorem FillAt.grow {m m' : MachineData} (h : At' t p r m) {c i : Nat} {es : Lis
 omit H hAr hS hp C in
 /-- A cut of the loop from the registers of a leaf: four of them stay. -/
 theorem at_mk {A : Cut2} {es : List (BitVec 64 × Nat)} {x : BitVec 64} {rest ws : List (BitVec 64)} {lf : Leaf} {st' : MachineState} {t' p' r' : Nat}
-    (hm : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame st'.data)
+    (hm : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA loopL ((ps, proverStateBytes) :: R) recFrame st'.data)
     (hl : lf.Holds (A.envAt k (mg m0 mA es (BitVec.ofNat 64 l :: gp :: x :: vp :: BitVec.ofNat 64 (8 * (w - n)) :: rest) ws) st.data) k st')
     (h4 : lf.S.reg .r12 = some (.var 18) ∧ lf.S.reg .r15 = some (.var 19) ∧ lf.S.reg .rax = some (.var 21) ∧ lf.S.reg .rbp = some (.var 22)) (h13 : reg st'.data .r13 = qp + BitVec.ofNat 64 (8 * t'))
     (h14 : reg st'.data .r14 = BitVec.ofNat 64 r') (ho : Has (3 * p') (fillVal n w G idx) vp st'.data) (hle : p' ≤ 64 * N) : At' t' p' r' st'.data :=

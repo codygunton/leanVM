@@ -169,7 +169,7 @@ theorem rows_listed (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr0
   have mgp : (gp, 8 * gc) ∈ (sp, 8 * qs.length) :: own1 := by simp [hown1, openBs]
   have mrp : (rp, 8 * rc) ∈ (sp, 8 * qs.length) :: own1 := by simp [hown1, openBs]
   refine row_head H hAr hS8 hp halloc hSr0 hk hpc h.rbp hrdi ⟨hN1, by omega⟩ hn64 h.row (fx (by simp [recFixed])) h.rowsPtr (ProverAsm.Bus.X64.wordAt_of_usizeAt gpw) (ProverAsm.Bus.X64.wordAt_of_usizeAt glen) (fx (by simp [recFixed])) hr
-    (fun _ hx ↦ .inr hx) fun st1 σ2 tp hpc1 hk1 hno hf1 hs1 w1 w2 r10 r11 r13 rbp rbx rdi hr1 ↦ ?_
+    (fun _ hx ↦ .inr hx) fun st1 σ2 tp hpc1 hk1 hno hf1 hs1 w1 w2 r10 r11 r13 rbp rbx rdi r14 hr1 ↦ ?_
   have f : ∀ {o v : Nat}, FrWord m0 o v st.data → clear rowL o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st1.data := fun hw hc ho ↦ hf1.frWord hw hc ho
   have f' : ∀ {o v : Nat}, (o, v) ∈ recFixed a → clear rowL o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st1.data := fun hw hc ho ↦ f (fx hw) hc ho
   obtain ⟨L1, L2⟩ := leaf_of (a := a) (qs := qs)
@@ -237,13 +237,13 @@ theorem rows_listed (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr0
       · exact f' (o := 2600) (by simp [recFixed]) (by decide) (by decide)
       · exact neg a.nLanes ▸ f' (o := 2608) (by simp [recFixed]) (by decide) (by decide) }
   refine row_loop H hAr hp halloc hSr0 (fun _ hx ↦ .inr hx) (own := (tp, 24 * N) :: (sp, 8 * qs.length) :: own1) (R := (sp, 8 * qs.length) :: own1) List.mem_cons_self
-    (fun st2 σ3 bs hpc2 h2 r102 rbp2 w72 r82 hr2 ↦ ?_) N 0 (Nat.zero_add N) hN1 σ2 (fun _ ↦ 0) st1 ⟨hk1, C, fun _ hx ↦ absurd hx (Nat.not_lt_zero _), fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩ hpc1 r10 r11 r13 rbp rbx rdi hr1
+    (fun st2 σ3 bs hpc2 h2 r102 rbp2 w72 r82 hr2 ↦ ?_) N 0 (Nat.zero_add N) hN1 σ2 (fun _ ↦ 0) st1 ⟨hk1, C, fun _ hx ↦ absurd hx (Nat.not_lt_zero _), fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, rfl⟩ hpc1 r10 r11 r13 rbp rbx rdi hr1
   have F2 : FrSame m0 recFrame (recFrame + 8 + 8) rowL st.data.dmem st2.data.dmem := (hf1.trans h2.frame).mono (by decide)
   have S2 : OwnSame ((a.ps, proverStateBytes) :: (sp, 8 * qs.length) :: own1) st.data.dmem st2.data.dmem := hs1.trans h2.same
   have kw : ∀ {o v : Nat}, FrWord m0 o v st.data → clear rowL o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st2.data := fun hw hc ho ↦ F2.frWord hw hc ho
   have hmo : ∀ x ∈ (localBs a qs lp ++ openBs qs wp vp rp gp wc rc gc), x ∈ (a.ps, proverStateBytes) :: (sp, 8 * qs.length) :: own1 := fun x hx ↦
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hown1 ▸ List.mem_append_left _ hx))
-  refine .done _ (.inl ⟨hr2, hpc2, σ3, tp, bs, ⟨⟨?_, (h.since.frame.trans F2).mono (by decide), h.since.same.trans (S2.sub fun x hx ↦ ?_)⟩, h.stay.keep F2 (by decide) S2 (hmo _ (by simp [openBs])) (hmo _ (by simp [openBs])) (hmo _ (by simp [openBs])),
+  refine .done _ (.inl ⟨hr2, hpc2, σ3, tp, bs, ⟨⟨?_, (h.since.frame.trans F2).mono (by decide), h.since.same.trans (S2.sub fun x hx ↦ ?_)⟩, h.stay.keep F2 (by decide) S2 (hmo _ (by simp [openBs])) (hmo _ (by simp [openBs])) (hmo _ (by simp [openBs])) (h2.r14.trans r14),
     h.groups.keep F2 (by decide) S2 (hmo _ (by simp [openBs])), kw h.n (by decide) (by decide), kw h.nodesPtr (by decide) (by decide), kw h.nodesLen (by decide) (by decide), ?_, kw h.size (by decide) (by decide),
     usizes_stay h.list S2 (List.mem_cons_of_mem _ List.mem_cons_self) (by omega), hN ▸ h2.frame.frWord w1.2.2.1 (by decide) (by decide), h2.frame.frWord w1.2.2.2 (by decide) (by decide), fun t ht ↦ ?_, rbp2, hN ▸ r102, hN ▸ r82, w72⟩⟩)
   · have := h2.kept

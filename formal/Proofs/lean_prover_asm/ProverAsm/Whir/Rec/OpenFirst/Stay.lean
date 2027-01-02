@@ -46,7 +46,7 @@ def localOf (a : RecArgs) (qs : List Nat) : Builder := openLocal keccakF1600 (cu
 def LocalAt (a : RecArgs) (qs : List Nat) (lp : BitVec 64) (d : DataMem) : Prop :=
   ∀ l < cutOf (dom a), ∀ i < (leaves a qs).length / 2 ^ l, ∃ v, (localOf a qs).nodes l i = some v ∧ BytesAt d (lp + BitVec.ofNat 64 (32 * (flatStart (leaves a qs).length l + i))) (LeanVM.Protocol.KeccakHash.digestBytes v)
 
-/-- **What stays to the end of the opening**: the spans, a word of the out-of-domain value, the number of the tree's nodes and leaves, the positions, the rows, the scalars and the queries' number. -/
+/-- **What stays to the end of the opening**: the spans, a word of the out-of-domain value, the number of the tree's nodes and leaves, the positions, the rows, the scalars and the queries' number. R14 is the number of the scalars. -/
 structure Stay (a : RecArgs) (m0 : MachineData) (qs : List Nat) (v2 : Nat) (gp rp vp : BitVec 64) (gc rc : Nat) (m : MachineData) : Prop where
   span : FrWord m0 400 2 m ∧ FrWord m0 432 0 m
   value2 : FrWord m0 2560 v2 m
@@ -56,6 +56,7 @@ structure Stay (a : RecArgs) (m0 : MachineData) (qs : List Nat) (v2 : Nat) (gp r
   rows : VecKAt m.dmem (fr m0 256) rp (groupWords a qs) ∧ UsizeAt m.dmem (fr m0 256) rc
   scalars : VecEAt m.dmem (fr m0 136) vp (zeroRows a qs) ∧ UsizeAt m.dmem (fr m0 136) (64 * qs.length)
   count : FrWord m0 80 qs.length m
+  r14 : (reg m .r14).toNat = 64 * qs.length
 
 /-- The ranges of the frame that `Stay` names. -/
 def stayR : List (Nat × Nat) := [(400, 8), (432, 8), (2560, 8), (1640, 8), (1656, 8), (336, 24), (256, 24), (136, 24), (80, 8)]
@@ -134,7 +135,7 @@ theorem ks_eqs {p : BitVec 64} {c : Nat} (hs : OwnSame R m.dmem m'.dmem) (hb : (
 
 /-- **`Stay` in a later memory.** -/
 theorem Stay.keep {v2 gc rc : Nat} {gp rp vp : BitVec 64} (h : Stay a m0 qs v2 gp rp vp gc rc m) (hf : FrSame m0 recFrame (recFrame + 8 + 8) L m.dmem m'.dmem) (hL : missAll L stayR = true) (hs : OwnSame R m.dmem m'.dmem)
-    (b1 : (gp, 8 * gc) ∈ R) (b2 : (rp, 8 * rc) ∈ R) (b3 : (vp, 24 * (64 * qs.length)) ∈ R) : Stay a m0 qs v2 gp rp vp gc rc m' := by
+    (b1 : (gp, 8 * gc) ∈ R) (b2 : (rp, 8 * rc) ∈ R) (b3 : (vp, 24 * (64 * qs.length)) ∈ R) (h14 : reg m' .r14 = reg m .r14) : Stay a m0 qs v2 gp rp vp gc rc m' := by
   have w : ∀ {o v : Nat}, (o, 8) ∈ stayR → o + 8 ≤ 7832 → FrWord m0 o v m → FrWord m0 o v m' := fun hm ho hw ↦ hf.frWord hw (miss_clear hL hm) ho
   have e : ∀ {o : Nat}, (o, 24) ∈ stayR → o + 24 ≤ 7832 → Eqs m.dmem m'.dmem (fr m0 o) 24 := fun hm ho ↦ hf.fr (miss_clear hL hm) ho
   have v1 := vec_cap h.positions.1.1 h.positions.2
@@ -148,7 +149,8 @@ theorem Stay.keep {v2 gc rc : Nat} {gp rp vp : BitVec 64} (h : Stay a m0 qs v2 g
     positions := ⟨⟨(e (by decide) (by decide)).vec h.positions.1.1, (ks_eqs hs b1 (by omega)).usizes h.positions.1.2⟩, ((e (by decide) (by decide)).mono (by decide)).usize h.positions.2⟩
     rows := ⟨⟨(e (by decide) (by decide)).vec h.rows.1.1, (ks_eqs hs b2 (by omega)).ks h.rows.1.2⟩, ((e (by decide) (by decide)).mono (by decide)).usize h.rows.2⟩
     scalars := ⟨⟨(e (by decide) (by decide)).vec h.scalars.1.1, (ks_eqs hs b3 (by omega)).es h.scalars.1.2⟩, ((e (by decide) (by decide)).mono (by decide)).usize h.scalars.2⟩
-    count := w (by decide) (by decide) h.count }
+    count := w (by decide) (by decide) h.count
+    r14 := h14 ▸ h.r14 }
 
 theorem GroupVec.keep {wp : BitVec 64} {wc : Nat} (h : GroupVec a m0 qs wp wc m) (hf : FrSame m0 recFrame (recFrame + 8 + 8) L m.dmem m'.dmem) (hL : missAll L groupR = true) (hs : OwnSame R m.dmem m'.dmem)
     (b : (wp, 8 * wc) ∈ R) : GroupVec a m0 qs wp wc m' := by

@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 /-!
 # The openings of level 0: walks inside a loop
 
-A loop of the body keeps most of the frame and the blocks that it reads. `Mid` says so of the state `mA` at the loop's start: the frame is the same outside the ranges `L`, and the blocks `R` are the same. So
+A loop of the body keeps most of the frame and the blocks that it reads. `MidF` says so of the state `mA` at the loop's start: the frame is the same outside the ranges `L`, and the blocks `R` are the same. So
 what the loop reads is said once, of `mA`.
 
 - `mg`: the ghosts of a walk's template: a register from `18` on, a word of a region from `40` on, a region's address from `60` on, and `1000 + o` for the word `o` of the frame at `mA`.
@@ -39,7 +39,7 @@ def mg (m0 mA : MachineData) (es : List (BitVec 64 × Nat)) (rs ws : List (BitVe
   else if 60 ≤ j then (es.map (·.1)).getD (j - 60) 0 else if 40 ≤ j then ws.getD (j - 40) 0 else rs.getD (j - 18) 0
 
 /-- **What a state inside a loop keeps** of the loop's start `mA`. -/
-structure Mid [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
+structure MidF [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (mA : MachineData) (L : List (Nat × Nat)) (R : List (BitVec 64 × Nat)) (f : Nat) (m : MachineData) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own m
   frame : FrSame m0 recFrame (recFrame + 8 + 8) L mA.dmem m.dmem
@@ -57,7 +57,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
   {m0 mA m : MachineData} {lines : Nat → BitVec 64 × Nat} {own R : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {f f' k : Nat} {A : Cut2} {s0 st st' : MachineState}
   {es : List (BitVec 64 × Nat)} {rs ws : List (BitVec 64)}
 
-theorem Mid.start (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own mA) : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f mA :=
+theorem MidF.start (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own mA) : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f mA :=
   ⟨h, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl⟩
 
 /-- A part of a held block. -/
@@ -95,7 +95,7 @@ theorem parts_apart (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ
   exact Fragment.apart_of_disjoint h0 h0' p.2.1 p'.2.1 fun q h1 h2 ↦ hne (live_eq h.la (h.own.live _ hb) (h.own.live _ hb') (p.2.2.2.2 q h1) (p'.2.2.2.2 q h2))
 
 /-- A word of the frame that the loop does not write. -/
-theorem Mid.word (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f m) (hS : recFrame + 8 ≤ S) {o : Nat} (hc : clear L o = true)
+theorem MidF.word (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f m) (hS : recFrame + 8 ≤ S) {o : Nat} (hc : clear L o = true)
     (ho : o + 8 ≤ recFrame) : FrWord m0 o (fv m0 mA o) m := by
   have h1 := H.rsp
   have e := Eqs.ofFrame h.frame hc (by omega)
@@ -111,11 +111,11 @@ theorem Mid.word (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Mid r
 theorem fv_lt (o : Nat) : fv m0 mA o < 2 ^ 64 := ProverX64V3Clmul.Whir.Open.word_lt _ _
 
 /-- The numbers of a block that the loop does not write. -/
-theorem Mid.has (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f m) {p : BitVec 64} {n c : Nat} (hb : (p, c) ∈ R) (hn : 8 * n ≤ c) {F : Nat → Nat} (hh : Has n F p mA) : Has n F p m :=
+theorem MidF.has (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f m) {p : BitVec 64} {n c : Nat} (hb : (p, c) ∈ R) (hn : 8 * n ≤ c) {F : Nat → Nat} (hh : Has n F p mA) : Has n F p m :=
   hh.same fun i hi ↦ Eqs.ofOwn h.same (p := p) (n := 8 * n) (.inr ⟨_, hb, rfl, hn⟩) i hi
 
 /-- **A walk inside a loop.** `us` are the words of the frame that its template takes from `mA`. -/
-theorem mid_walk (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R recFrame st.data) (hS : recFrame + 8 ≤ S) {code : List Directive}
+theorem mid_walk (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R recFrame st.data) (hS : recFrame + 8 ≤ S) {code : List Directive}
     (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hA : WideAt m0 recFrame es A (mg m0 mA es rs ws)) (hE : Extra S m0 st.data es)
     (hpc : st.pc = Host.addrOf (k + A.i)) {rgs : List (Reg64 × NativeRustcX64.Sym)} {us os : List Nat} {wds : List Write} (hrg : A.regs = (.rsp, .ptr 0 (8 : Nat)) :: rgs)
     (hwd : A.words = (us.map fun o ↦ fw o (.var (1000 + o))) ++ wds) (hus : (us.all fun o ↦ clear L o && Nat.ble (o + 8) 7816) = true) (hbd : A.bounds = os.map fun o ↦ alignFactAt 0 (o + 8) 16)
@@ -153,11 +153,11 @@ theorem mid_walk (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Mid r
 
 /-- **What stays at a leaf of such a walk.** A range that it writes is in the frame, in the ranges `L`, or in a part of a held block that is none of `R`. -/
 theorem mid_leaf (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8)
-    (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R recFrame st.data) (hS : recFrame + 8 ≤ S) (hA : WideAt m0 recFrame es A (mg m0 mA es rs ws)) (hE : Extra S m0 st.data es)
+    (h : MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R recFrame st.data) (hS : recFrame + 8 ≤ S) (hA : WideAt m0 recFrame es A (mg m0 mA es rs ws)) (hE : Extra S m0 st.data es)
     (hR : ∀ b ∈ R, b = (ps, proverStateBytes) ∨ b ∈ own) {lf : Leaf} (hl : lf.Holds (A.envAt k (mg m0 mA es rs ws) st.data) k st') {o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int)))
     (ho : o + f' = recFrame + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true) (hL : within (frOf lim) L = true)
     (hlim : AllOf (fun p ↦ (p.1 = 0 ∧ p.2.2 + 40 ≤ recFrame) ∨ ∃ i r, p.1 = i + 1 ∧ es[i]? = some r ∧ p.2.2 ≤ r.2 ∧ ∃ b ∈ own, b ∉ R ∧ ∀ q, InRange r.1 r.2 q → InRange b.1 b.2 q) lim) :
-    Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f' st'.data ∧
+    MidF rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f' st'.data ∧
       ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, ∀ i r, p.1 = i + 1 → es[i]? = some r → ¬ (r.1.toNat + p.2.1 ≤ q.toNat ∧ q.toNat < r.1.toNat + p.2.2)) → st'.data.dmem.get? q = st.data.dmem.get? q := by
   have hfr : recFrame = 7816 := rfl
   obtain ⟨h1, h2, h3⟩ := wide_leaf (f' := f') H hAr h.kept (by omega) hS hA hE hl hsp ho hw fun p hp ↦ (mem_of_allOf hlim hp).imp_right fun ⟨i, r, e1, e2, e3, b, hb, _, hin⟩ ↦

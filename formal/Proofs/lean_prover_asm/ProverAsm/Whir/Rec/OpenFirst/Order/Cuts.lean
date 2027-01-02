@@ -33,7 +33,7 @@ def L : Lay where
     ⟨0, 96, 8, .var 16⟩]
 
 /-- The registers that stay. -/
-def R : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbp, .var 19)]
+def R : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbp, .var 19), (.r14, .var 3)]
 
 def c6963 : Cut2 := L.cut 6963 [] [] [(19, 16)] R [] (aliases := [(.var 19, 2, 0)]) (ret := 7508)
 

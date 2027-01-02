@@ -147,11 +147,11 @@ theorem copy_next {A : Cut2} {x : BitVec 64} {rest : List (BitVec 64)} {lf : Lea
     (hl : lf.Holds (A.envAt k (mg m0 mB (copyEs rp b z j c) (b :: x :: v 0 :: v 1 :: v 2 :: v 3 :: v 4 :: BitVec.ofNat 64 e :: rest) []) st.data) k st') (hsp : lf.S.reg .rsp = some (.ptr 0 (8 : Nat)))
     (hw : writesWithin lf.S [(2, 0, 8 * c)] = true) (hv : ∀ i < c, hasWord A lf.S 2 (8 * i) (.load 1 (8 * i) 8) = true)
     (hg : lf.S.reg .rax = some (.var 18) ∧ lf.S.reg .r10 = some (.var 20) ∧ lf.S.reg .r11 = some (.var 21) ∧ lf.S.reg .r13 = some (.var 22) ∧ lf.S.reg .rbp = some (.var 23) ∧ lf.S.reg .rbx = some (.var 24) ∧
-      lf.S.reg .r12 = some (.var 25)) : At' (j + c) st'.data := by
+      lf.S.reg .r12 = some (.var 25)) (h14 : lf.S.reg .r14 = some (.reg .r14) := by rfl) : At' (j + c) st'.data := by
   obtain ⟨hE, hO⟩ := copy_extra H C h hc h0
   have p2 := part_ok h.mid.kept C.bN.1 (o := 8 * j) (n := 8 * c) (by show _ ≤ 8 * n; omega) (by omega)
   obtain ⟨hm, hsame⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := [(2, 0, 8 * c)]) H hAr h.mid hS hA hE hO C.held hl hsp (by omega) hw rfl
-    ⟨.inr ⟨1, _, rfl, rfl, Nat.le_refl _, _, C.bN.1, C.bN.2, p2.2.2.2.2⟩, trivial⟩
+    ⟨.inr ⟨1, _, rfl, rfl, Nat.le_refl _, _, C.bN.1, C.bN.2, p2.2.2.2.2⟩, trivial⟩ h14
   refine ⟨hm, leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2.1, leaf_reg hl hg.2.2.2.2.1, leaf_reg hl hg.2.2.2.2.2.1, leaf_reg hl hg.2.2.2.2.2.2, has_grow h.out (fun i hi ↦ ?_) fun i hi ↦ ?_, hc⟩
   · have hq := part_ok h.mid.kept C.bN.1 (o := i) (n := 1) (by show _ ≤ 8 * n; omega) (by decide)
     refine hsame _ (h.mid.kept.own_stk H C.bN.1 (hq.2.2.2.2 _ (inRange_self (by decide)))) fun y hy i' r e1 e2 ↦ ?_

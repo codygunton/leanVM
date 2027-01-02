@@ -48,7 +48,7 @@ theorem row_block (halloc : RustAllocSpec rt Sr) (hSr0 : Sr + (recFrame + 16) �
     (cont : ∀ st' σ2 b, st'.pc = Host.addrOf (k + 3807) → CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines ((b, 8 * n) :: own) st'.data → (b, 8 * n) ∉ own →
       FrSame m0 recFrame (recFrame + 8 + 8) [(0, 8)] mA.dmem st'.data.dmem → OwnSame ((ps, proverStateBytes) :: own) mA.dmem st'.data.dmem → Has n (fun t ↦ G (laneStart w n idx i + t)) b st'.data →
       reg st'.data .rax = b → reg st'.data .r10 = BitVec.ofNat 64 N → reg st'.data .r11 = tp → reg st'.data .r13 = BitVec.ofNat 64 i → reg st'.data .rbp = sp → reg st'.data .rbx = BitVec.ofNat 64 l →
-      reg st'.data .rdx = BitVec.ofNat 64 (8 * n) → reg st'.data .rdi = gp → Reaches s0 st' → Go Z st') : Go Z st := by
+      reg st'.data .rdx = BitVec.ofNat 64 (8 * n) → reg st'.data .rdi = gp → reg st'.data .r14 = reg mA .r14 → Reaches s0 st' → Go Z st') : Go Z st := by
   have hfr : recFrame = 7816 := rfl
   have hSr : Sr + (recFrame + 8) ≤ S := by omega
   obtain ⟨z1, z2, z3, z4, z5, z6, z7⟩ := C.sizes
@@ -133,7 +133,7 @@ theorem row_block (halloc : RustAllocSpec rt Sr) (hSr0 : Sr + (recFrame + 16) �
       ⟨List.mem_cons_self, fun hx ↦ (List.mem_cons.mp hx).elim (fun e ↦ hk2.own_ps H List.mem_cons_self (q := (reg st2.data .rax)) (inRange_self (by show 0 < 8 * n; omega)) (by rw [Prod.mk.injEq] at e; rw [e.1]; exact inRange_self (by decide))) hno⟩ (fun _ h ↦ List.mem_cons_of_mem _ h) h0 hpc2 rfl r13 rbp rbx r12 r15 hr2 fun st3 hpc3 h3 hdx hdi hr3 ↦ ?_
     have g128 : BitVec.ofNat 64 (fv m0 st2.data 128) = gp := by
       rw [show fv m0 st2.data 128 = gp.toNat from (F2.frWord (o := 128) (C.words (128, gp.toNat) (List.mem_of_getElem? (i := 4) rfl)) (by decide) (by decide)).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    exact cont st3 σ2 _ hpc3 h3.mid.kept hno ((F2.trans h3.mid.frame).mono (by decide)) (O2.trans h3.mid.same) h3.out h3.rax (h3.r10.trans hv.1) (h3.r11.trans hv.2.1) (h3.r13.trans hv.2.2.1) (h3.rbp.trans hv.2.2.2.1) (h3.rbx.trans hv.2.2.2.2) hdx (hdi.trans g128) hr3
+    exact cont st3 σ2 _ hpc3 h3.mid.kept hno ((F2.trans h3.mid.frame).mono (by decide)) (O2.trans h3.mid.same) h3.out h3.rax (h3.r10.trans hv.1) (h3.r11.trans hv.2.1) (h3.r13.trans hv.2.2.1) (h3.rbp.trans hv.2.2.2.1) (h3.rbx.trans hv.2.2.2.2) hdx (hdi.trans g128) (h3.mid.r14.trans ((hsv2 .r14 rfl).trans hM1.r14)) hr3
 
 omit C in
 /-- **The block goes to the list**, and the loop goes on or ends. `F` are the blocks that stay. -/
@@ -144,7 +144,7 @@ theorem row_put {σ2 : RtState} {own' F : List (BitVec 64 × Nat)} {b : BitVec 6
     (cont : ∀ st', CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines own' st'.data → FrSame m0 recFrame (recFrame + 8 + 8) [] st.data.dmem st'.data.dmem → OwnSame ((ps, proverStateBytes) :: F) st.data.dmem st'.data.dmem →
       (∀ x < 24 * N, x < 24 * i ∨ 24 * i + 24 ≤ x → st'.data.dmem.get? (tp + BitVec.ofNat 64 x) = st.data.dmem.get? (tp + BitVec.ofNat 64 x)) →
       (WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i)) 8 lm ∧ WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i + 8)) 8 b.toNat ∧ WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i + 16)) 8 lm) →
-      reg st'.data .r10 = BitVec.ofNat 64 N → reg st'.data .rbp = sp → Reaches s0 st' →
+      reg st'.data .r10 = BitVec.ofNat 64 N → reg st'.data .rbp = sp → reg st'.data .r14 = reg st.data .r14 → Reaches s0 st' →
       (i + 1 < N ∧ st'.pc = Host.addrOf (k + 3817) ∧ reg st'.data .r11 = tp ∧ reg st'.data .r13 = BitVec.ofNat 64 (i + 1) ∧ reg st'.data .rbx = BitVec.ofNat 64 l ∧ reg st'.data .rdi = gp ∨
         i + 1 = N ∧ st'.pc = Host.addrOf (k + 3977) ∧ FrWord m0 72 (reg st'.data .rbx).toNat st'.data ∧ reg st'.data .r8 = BitVec.ofNat 64 N) → Go Z st') : Go Z st := by
   have hM := Mid.start (L := []) (R := (ps, proverStateBytes) :: F) hk
@@ -167,15 +167,15 @@ theorem row_put {σ2 : RtState} {own' F : List (BitVec 64 × Nat)} {b : BitVec 6
   have i1 := nv_add v22 (b := .lit 1) (y := 1) rfl
   have q := nv_eq i1 (b := .var 20) (y := N) rfl (by omega) (by omega)
   have tl : (BitVec.ofNat 64 lm).toNat = lm := toNat64 hlm
-  have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [(1, 0, 24)] = true →
+  have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [(1, 0, 24)] = true → lf.S.reg .r14 = some (.reg .r14) →
       hasWord u07 lf.S 1 0 (.var (1000 + 680)) = true ∧ hasWord u07 lf.S 1 8 (.var 18) = true ∧ hasWord u07 lf.S 1 16 (.var 28) = true →
       CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines own' st'.data ∧ FrSame m0 recFrame (recFrame + 8 + 8) [] st.data.dmem st'.data.dmem ∧ OwnSame ((ps, proverStateBytes) :: F) st.data.dmem st'.data.dmem ∧
       (∀ x < 24 * N, x < 24 * i ∨ 24 * i + 24 ≤ x → st'.data.dmem.get? (tp + BitVec.ofNat 64 x) = st.data.dmem.get? (tp + BitVec.ofNat 64 x)) ∧
-      (WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i)) 8 lm ∧ WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i + 8)) 8 b.toNat ∧ WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i + 16)) 8 lm) := fun {lf st'} hl hsp hw hg ↦ by
+      (WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i)) 8 lm ∧ WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i + 8)) 8 b.toNat ∧ WordAt st'.data.dmem (tp + BitVec.ofNat 64 (24 * i + 16)) 8 lm) ∧ reg st'.data .r14 = reg st.data .r14 := fun {lf st'} hl hsp hw h14 hg ↦ by
     obtain ⟨hm, hsame⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := [(1, 0, 24)]) H hAr hM hS hA hE hO hR hl hsp (by omega) hw rfl
       ⟨.inr ⟨0, _, rfl, rfl, Nat.le_refl _, _, hT, fun hx ↦ (List.mem_cons.mp hx).elim (fun e ↦ hk.own_ps H hT (q := tp) (inRange_self (by show 0 < 24 * N; omega)) (by rw [Prod.mk.injEq] at e; rw [e.1]; exact inRange_self (by decide)))
-        fun h ↦ (hF _ h).2 rfl, p2.2.2.2.2⟩, trivial⟩
-    refine ⟨hm.kept, hm.frame, hm.same, fun x hx hx' ↦ ?_, ?_, ?_, ?_⟩
+        fun h ↦ (hF _ h).2 rfl, p2.2.2.2.2⟩, trivial⟩ h14
+    refine ⟨hm.kept, hm.frame, hm.same, fun x hx hx' ↦ ?_, ⟨?_, ?_, ?_⟩, hm.r14⟩
     · have hq := part_ok hk hT (o := x) (n := 1) (by show _ ≤ 24 * N; omega) (by decide)
       refine hsame _ (hk.own_stk H hT (hq.2.2.2.2 _ (inRange_self (by decide)))) fun y hy i' r e1 e2 ↦ ?_
       obtain rfl := List.mem_singleton.mp hy
@@ -199,13 +199,13 @@ theorem row_put {σ2 : RtState} {own' F : List (BitVec 64 × Nat)} {b : BitVec 6
   · refine (pv_add (a := .var 21) (E := E) (i := 0) (p0 tp) (nv_mul (nv_add v22 (nv_mul v22 2)) 8) (n := 24 * i) (by omega)).trans ?_
     show _ = E.base 1 + 0#64
     rw [b1, BitVec.add_zero]
-  · obtain ⟨a1, a2, a3, a4, a5⟩ := next hl rfl rfl ⟨rfl, rfl, rfl⟩
-    refine cont st' a1 a2 a3 a4 a5 (leaf_reg hl (v := .var 20) rfl) (leaf_reg hl (v := .var 23) rfl) hr' (.inr ⟨isT q hl.2.1.1, hl.2.2, ?_, (leaf_reg hl (v := .var (1000 + 96)) rfl).trans f96⟩)
+  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := next hl rfl rfl rfl ⟨rfl, rfl, rfl⟩
+    refine cont st' a1 a2 a3 a4 a5 (leaf_reg hl (v := .var 20) rfl) (leaf_reg hl (v := .var 23) rfl) a6 hr' (.inr ⟨isT q hl.2.1.1, hl.2.2, ?_, (leaf_reg hl (v := .var (1000 + 96)) rfl).trans f96⟩)
     rw [leaf_reg hl (v := .var (1000 + 72)) rfl]
     exact fr8 hA hl (o := 72) (v := .var (1000 + 72)) rfl
-  · obtain ⟨a1, a2, a3, a4, a5⟩ := next hl rfl rfl ⟨rfl, rfl, rfl⟩
+  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := next hl rfl rfl rfl ⟨rfl, rfl, rfl⟩
     have hc := isF q hl.2.1.1
-    exact cont st' a1 a2 a3 a4 a5 (leaf_reg hl (v := .var 20) rfl) (leaf_reg hl (v := .var 23) rfl) hr' (.inl ⟨by omega, hl.2.2, leaf_reg hl (v := .var 21) rfl, (leaf_reg hl rfl).trans i1, leaf_reg hl (v := .var 24) rfl, leaf_reg hl (v := .var 25) rfl⟩)
+    exact cont st' a1 a2 a3 a4 a5 (leaf_reg hl (v := .var 20) rfl) (leaf_reg hl (v := .var 23) rfl) a6 hr' (.inl ⟨by omega, hl.2.2, leaf_reg hl (v := .var 21) rfl, (leaf_reg hl rfl).trans i1, leaf_reg hl (v := .var 24) rfl, leaf_reg hl (v := .var 25) rfl⟩)
 
 end
 

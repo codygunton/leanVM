@@ -120,7 +120,7 @@ theorem climb_one (hp : Placed recCode k) (hhm : HashManySpec rt Sk) (hn : hashM
     · exact hM1.kept.own_ps H b1 hx' hq
     · exact hfresh (live_eq hM1.kept.la (hM1.kept.own.live _ b1) (hM1.kept.own.live _ (List.mem_cons_of_mem _ hb)) hx' hq ▸ hb)
   have hM2 : Mid rt S σ T pool wp' tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines ((lp, 32 * (2 * n - 1)) :: own1) st1.data [] ((a.ps, proverStateBytes) :: own1) recFrame st2.data :=
-    ⟨hk2, hf2, fun b hb q hq ↦ hx2 b ((List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) q hq (hlp b hb q hq)⟩
+    ⟨⟨hk2, hf2, fun b hb q hq ↦ hx2 b ((List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) q hq (hlp b hb q hq)⟩, hsv2 .r14 rfl⟩
   have hsub : ∀ b ∈ (a.ps, proverStateBytes) :: own1, b ∈ (a.ps, proverStateBytes) :: (lp, 32 * (2 * n - 1)) :: own1 := fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)
   have hM02 := (h1.next hM1 (by decide) hsub).next hM2 (by decide) fun _ h ↦ h
   have same1 : ∀ i < 32 * (2 * n - 1), st1.data.dmem.get? (lp + BitVec.ofNat 64 i) = st.data.dmem.get? (lp + BitVec.ofNat 64 i) := fun i hi ↦ hM1.same _ (List.mem_cons_of_mem _ List.mem_cons_self) _ (inRange_lt' hi)

@@ -47,10 +47,10 @@ theorem copy_rest {J : Nat} (hJ : J < n) (hJ' : J = 0 ∨ J + n % 4 = n) (cont :
   have q3 : (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.bytes 0 1) .W64 (.var (1000 + 368))) (.lit 3)) (.lit 0)).eval E = decide (n % 4 = 0) := by
     rw [← byte3 n (by omega), ← g1368]
     rfl
-  have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [] = true →
+  have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → writesWithin lf.S [] = true → lf.S.reg .r14 = some (.reg .r14) →
       (lf.S.reg .rax = some (.var 18) ∧ lf.S.reg .r10 = some (.var 20) ∧ lf.S.reg .r11 = some (.var 21) ∧ lf.S.reg .r13 = some (.var 22) ∧ lf.S.reg .rbp = some (.var 23) ∧ lf.S.reg .rbx = some (.var 24) ∧
-        lf.S.reg .r12 = some (.var 25)) → At' J st'.data := fun {lf st'} hl hsp hw hg ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA extra_nil .nil C.held hl hsp (by omega) hw rfl trivial
+        lf.S.reg .r12 = some (.var 25)) → At' J st'.data := fun {lf st'} hl hsp hw h14 hg ↦ by
+    obtain ⟨hm, hsame⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA extra_nil .nil C.held hl hsp (by omega) hw rfl trivial h14
     exact ⟨hm, leaf_reg hl hg.1, leaf_reg hl hg.2.1, leaf_reg hl hg.2.2.1, leaf_reg hl hg.2.2.2.1, leaf_reg hl hg.2.2.2.2.1, leaf_reg hl hg.2.2.2.2.2.1, leaf_reg hl hg.2.2.2.2.2.2, h.out.same fun i hi ↦
       hsame _ (h.mid.kept.own_stk H C.bN.1 (inRange_lt (by show i < 8 * n; omega))) fun _ hx ↦ absurd hx List.not_mem_nil, h.le⟩
   refine mid_walk8 H hAr h.mid hS hp y33 hA extra_nil .nil hpc (us := [368, 672, 2608, 16, 528, 128]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl
@@ -61,10 +61,10 @@ theorem copy_rest {J : Nat} (hJ : J < n) (hJ' : J = 0 ∨ J + n % 4 = n) (cont :
   · have h4 := isF q4 hl.2.1.1
     have h3 := isT q3 hl.2.1.2.1
     obtain rfl : J = 0 := by omega
-    exact copy_tail H hAr hS hp C cont (n / 4) 0 (by omega) (by omega) st' hl.2.2 (next hl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans (C.tail_ptr (x := .var 25) (E := E) rfl gfv gfv))
+    exact copy_tail H hAr hS hp C cont (n / 4) 0 (by omega) (by omega) st' hl.2.2 (next hl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) ((leaf_reg hl rfl).trans (C.tail_ptr (x := .var 25) (E := E) rfl gfv gfv))
       ((leaf_reg hl rfl).trans (C.tail_idx (x := .var 27) (E := E) rfl gfv (Nat.zero_le n))) (leaf_reg hl (v := .var 28) rfl) hr'
   · have h3 := isF q3 hl.2.1.1
-    exact copy_ones H hAr hS hp C hJ hJ' cont (n % 4) J rfl (by omega) st' hl.2.2 (next hl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) (leaf_reg hl (v := .var 19) rfl) (leaf_reg hl (v := .var 27) rfl)
+    exact copy_ones H hAr hS hp C hJ hJ' cont (n % 4) J rfl (by omega) st' hl.2.2 (next hl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) (leaf_reg hl (v := .var 19) rfl) (leaf_reg hl (v := .var 27) rfl)
       (leaf_reg hl (v := .var 28) rfl) (leaf_reg hl (v := .var 27) rfl) ((leaf_reg hl (v := .var (1000 + 672)) rfl).trans (gfv.trans (by rw [C.f672]))) hr'
 
 /-- **Four words a turn**, up to the last multiple of four. -/
