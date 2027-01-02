@@ -49,7 +49,7 @@ null, or a new block of `56` bytes a group, among the run's. -/
 structure P724 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   p : P702 c g d
   ne : nG c ≠ 0
-  res : g 108 = 0 ∨ g 108 ≠ 0 ∧ MidRun c ((g 108, 56 * nG c) :: blk702 c g) d
+  res : (g 108 = 0 ∧ Host.refuses) ∨ g 108 ≠ 0 ∧ MidRun c ((g 108, 56 * nG c) :: blk702 c g) d
 
 /-- **The buffer** (`c731`): `P702`, and the buffer's block (none for no group) among the run's. -/
 structure P731 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where

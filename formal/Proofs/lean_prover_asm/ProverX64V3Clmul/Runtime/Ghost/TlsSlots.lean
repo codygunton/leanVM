@@ -62,8 +62,7 @@ theorem splice_ex (A : BitVec 64 → Prop) (d g : DataMem) : ∃ d' : DataMem, (
 section
 variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {Rc Wc : BitVec 64 → Prop} {m : MachineData} {End : MachineState → Prop} {stop : MachineState → Prop} {Mid : List (BitVec 64 × Nat) → DataMem → Prop}
 
-omit [Host] in
-theorem mine_rd [Kraken.Labels] {q : BitVec 64} (h : Mine S tb Rc Wc m q) : AllocRd S (RdNum True tb Rc) Wc m [] q := by
+theorem mine_rd {q : BitVec 64} (h : Mine S tb Rc Wc m q) : AllocRd S (RdNum True tb Rc) Wc m [] q := by
   rcases h with h | h | h | h
   · exact .inl (.inl h)
   · exact .inr (.inl h)

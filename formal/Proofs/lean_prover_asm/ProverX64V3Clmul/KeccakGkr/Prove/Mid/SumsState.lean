@@ -56,7 +56,7 @@ abbrev nMax : Nat := 192153584101141162
 structure P903 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   p : P883 c g d
   nle : nM c ≤ nMax
-  res : g 82 = 0 ∨ g 82 ≠ 0 ∧ (g 82).toNat % 8 = 0 ∧
+  res : (g 82 = 0 ∧ Host.refuses) ∨ g 82 ≠ 0 ∧ (g 82).toNat % 8 = 0 ∧
     ∃ tns, FoldsT c g tns d ∧ MidRun c (sumsBl c g :: blkF c g tns) d
 
 /-- **The buffer allocated**: `P883`, the buffer a block of the run. -/

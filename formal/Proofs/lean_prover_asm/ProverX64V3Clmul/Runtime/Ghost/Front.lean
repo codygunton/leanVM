@@ -95,7 +95,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
     | malloc hh pc pos back =>
       refine .malloc hh pc pos fun st' bs' h1 h2 ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) ?_) (back st' bs' (h1.front hWR)
         (h2.imp_right fun ⟨a, b, c⟩ ↦ ⟨a.front hWR, b, c⟩))
-      rcases h2 with ⟨-, rfl⟩ | ⟨hn, -, rfl⟩
+      rcases h2 with ⟨-, rfl, -⟩ | ⟨hn, -, rfl⟩
       · exact fun _ h ↦ .inl h
       · exact fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h
@@ -103,7 +103,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
     | calloc hh pc pos back =>
       refine .calloc hh pc pos fun st' bs' ⟨h1, h2⟩ ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) ?_) (back st' bs' ⟨h1.front hWR,
         h2.imp_right fun ⟨a, b, c⟩ ↦ ⟨a.front hWR, b, c⟩⟩)
-      rcases h2 with ⟨-, rfl⟩ | ⟨hn, -, -, rfl⟩
+      rcases h2 with ⟨-, rfl, -⟩ | ⟨hn, -, -, rfl⟩
       · exact fun _ h ↦ .inl h
       · exact fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h
@@ -112,7 +112,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
       refine .memalign hh pc al pos nw (fun q hq ↦ ⟨allocWr_front (out q hq).1, (out q hq).2⟩) fun st' bs' h1 h2 ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1
         (fun q hq h ↦ (out q h).1.elim id fun h ↦ h.elim (hW q hq) (hu1 q hq).2) ?_) (back st' bs' (h1.front hWR)
         (h2.imp_right fun ⟨a, p, b, c, d, e⟩ ↦ ⟨a, p, b, c.front hWR, d, e⟩))
-      rcases h2 with ⟨-, rfl⟩ | ⟨-, p, -, hn, -, rfl⟩
+      rcases h2 with ⟨-, rfl, -⟩ | ⟨-, p, -, hn, -, rfl⟩
       · exact fun _ h ↦ .inl h
       · exact fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h
@@ -121,7 +121,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
       exact .free hh pc mem arg fun st' h1 ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) fun _ h ↦ .inl (List.mem_of_mem_erase h)) (back st' (h1.front hWR))
     | realloc hh pc mem arg pos back =>
       refine .realloc hh pc mem arg pos fun st' bs' h1 ↦ go ?_ (back st' bs' (h1.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b.front hWR, c⟩) fun ⟨a, b, c⟩ ↦ ⟨a.front hWR, b.front hWR, c⟩))
-      rcases h1 with ⟨-, h1, rfl⟩ | ⟨h1, hn, -, -, rfl⟩
+      rcases h1 with ⟨-, h1, rfl, -⟩ | ⟨h1, hn, -, -, rfl⟩
       · exact hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) fun _ h ↦ .inl h
       · exact hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h

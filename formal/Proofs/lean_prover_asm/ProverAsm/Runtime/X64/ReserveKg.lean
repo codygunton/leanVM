@@ -399,7 +399,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor 24 8
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQX 8 rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor 24 8 rt S σ0 h m0 st'.data) ∨
-      (AtHandleError st' ∧ (24 * (g 20).toNat + 8 ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
+      (AtHandleError st' ∧ (24 * (g 20).toNat + 8 ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0 ∧ Host.refuses))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
@@ -578,7 +578,7 @@ theorem reserve_kg_alloc [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ReservePostFor 24 8 rt S σ0 h m0 st.data) ∨ (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! reserveSym⟩ :=
   (reserve_he hp (FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega) σ0 h m0 hpre).mono
-    fun _ hs => hs.imp_right fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
+    fun _ hs => hs.imp_right fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => (hr hB2).1⟩
 
 end
 

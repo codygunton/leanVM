@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.X64.AllocStop
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
@@ -657,7 +658,7 @@ theorem powers_run (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) 
 theorem powers_abort (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
     ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
       (PowersPost rt S σ x) := fun m0 hpre ↦
-  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
+  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right .of_stop
 
 /-- **`field::powers` meets its contract** or stops on an allocation failure, `malloc` meeting
 the runtime's. -/

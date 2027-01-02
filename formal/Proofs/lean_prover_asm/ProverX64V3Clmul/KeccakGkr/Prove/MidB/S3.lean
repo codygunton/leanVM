@@ -47,7 +47,7 @@ structure P1735 (c : Call)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g104 : g 104 = BitVec.ofNat 64 (24 * ptLen c)
   val : Val c g
-  res : (g 71 = 0 ∧ PEnd c pl (fun _ ↦ []) g d) ∨
+  res : (g 71 = 0 ∧ Host.refuses ∧ PEnd c pl (fun _ ↦ []) g d) ∨
     (g 71 ≠ 0 ∧ (g 71).toNat % 8 = 0 ∧ PEnd c pl (ptBl71 c) g d)
 
 /-- **After the point's `memcpy`** (`c1742`): the copy holds the point. -/
@@ -68,7 +68,7 @@ structure P1748 (c : Call)
   val : Val c g
   ne71 : g 71 ≠ 0 ∧ (g 71).toNat % 8 = 0
   ptCopy : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 71).toNat (pointM c)
-  res : (g 73 = 0 ∧ PEnd c pl (ptBl71 c) g d) ∨
+  res : (g 73 = 0 ∧ Host.refuses ∧ PEnd c pl (ptBl71 c) g d) ∨
     (g 73 ≠ 0 ∧ (g 73).toNat % 8 = 0 ∧ PEnd c pl (firstBl c) g d)
 
 /-- **After the weights' `memcpy`** (`c1757`): both copies hold their values. -/
@@ -559,7 +559,7 @@ theorem s1735 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec
   have hb := ptLen_bounds he
   obtain ⟨r0, r1, rdi, rsi, rdx, -⟩ := w1735_ok
   refine At2.walk hp hA w1735 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1735_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1735_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hres.elim (·.2.1) fun h ↦ absurd h0 h.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c1735.envAt k g st.data
   have hne : g 71 ≠ 0 := by
@@ -644,7 +644,7 @@ theorem s1748 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec
   have hb := ptLen_bounds he
   obtain ⟨r0, r1, rdi, rsi, rdx, -⟩ := w1748_ok
   refine At2.walk hp hA w1748 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1748_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1748_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hres.elim (·.2.1) fun h ↦ absurd h0 h.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c1748.envAt k g st.data
   have hne : g 73 ≠ 0 := by

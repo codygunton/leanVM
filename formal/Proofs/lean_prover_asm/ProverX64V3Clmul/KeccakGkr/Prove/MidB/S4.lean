@@ -98,7 +98,7 @@ structure P1817 (c : Call)
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g77 : 0 < (g 77).toNat ∧ (g 77).toNat = tblCap c
-  res : (g 78 = 0 ∧ Core c pl (firstBl c) g d) ∨ ((g 78 ≠ 0 ∧ (g 78).toNat % 8 = 0) ∧ Core c pl (bl1817 c) g d)
+  res : (g 78 = 0 ∧ Host.refuses ∧ Core c pl (firstBl c) g d) ∨ ((g 78 ≠ 0 ∧ (g 78).toNat % 8 = 0) ∧ Core c pl (bl1817 c) g d)
 
 /-- The table allocated. -/
 def PT (c : Call)
@@ -131,7 +131,7 @@ structure P1965 (c : Call)
   g77 : 0 < (g 77).toNat ∧ (g 77).toNat = tblCap c
   ne78 : g 78 ≠ 0 ∧ (g 78).toNat % 8 = 0
   g103 : (g 103).toNat = segN c
-  res : (g 80 = 0 ∧ Core c pl (bl1817 c) g d) ∨ (g 80 ≠ 0 ∧ Core c pl (bl1965 c) g d ∧
+  res : (g 80 = 0 ∧ Host.refuses ∧ Core c pl (bl1817 c) g d) ∨ (g 80 ≠ 0 ∧ Core c pl (bl1965 c) g d ∧
     ∀ i < 38400 * 2 ^ (g 103).toNat, d.dmem.get? (g 80 + BitVec.ofNat 64 i) = some 0)
 
 end
@@ -1035,7 +1035,7 @@ theorem s1817 (hp : Placed WitnessProve.code k) (he : Entry c)
       (.cmp .eq .W64 (.var 30) (.lit 12))).eval env = decide (c.w.shape.depth ≤ 12) :=
     le_cond h30 (by omega) (by decide)
   refine walkReach hp hA w1817 ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ _ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1817_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st1 ⟨hm, hc, hpc⟩ _ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1817_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hres.elim (·.2.1) fun h ↦ absurd h0 h.1),
       fun st1 ⟨hm, hc, hpc⟩ _ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ hrs ↦ ?_, trivial⟩
   · -- the second division, `depth ≤ 12`
     have h12 : c.w.shape.depth ≤ 12 := by
@@ -1132,7 +1132,7 @@ theorem s1965 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitV
   let env := c1965.envAt k g st.data
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   refine At2.walk hp hA w1965 ⟨trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1965_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ null_leaf hp (at2_ofT hA rfl) rfl hm r0 w1965_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hres.elim (·.2.1) fun h ↦ absurd h0 h.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h80 : g 80 ≠ 0 := by
     have h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 80) (.var 80)) (.lit 0)).eval env =

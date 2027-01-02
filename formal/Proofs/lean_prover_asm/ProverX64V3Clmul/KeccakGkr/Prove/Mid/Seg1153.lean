@@ -612,7 +612,7 @@ theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcp
   obtain ⟨wW, wr, wd, ws, wx, wr0⟩ := ww1215
   obtain ⟨-, -, -, -, -, -, -, -, m15, -⟩ := wmuF
   refine At2.walk hp hA w1215 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm wr0 w1215_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm wr0 w1215_rdi (by decide) hpc rfl hc.1 hres.1,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hne : g 88 ≠ 0 := by
     have h0 := hc.1

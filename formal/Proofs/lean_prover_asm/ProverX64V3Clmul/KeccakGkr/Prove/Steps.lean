@@ -183,7 +183,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
         d.dmem.get? (b.1 + BitVec.ofNat 64 i) = st.data.dmem.get? (b.1 + BitVec.ofNat 64 i)) →
       (∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
         d.dmem.get? p = st1.data.dmem.get? p) →
-      ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧
+      ((gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j = 0 ∧ Host.refuses ∧
           PV c bl vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) ∨
         (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j ≠ 0 ∧
           (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d j).toNat % 8 = 0 ∧
@@ -272,8 +272,8 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     show some (g' 17, 2016) = _
     rw [hg 17 (by simp), hA.fixed.base_eq]
   · rw [hgj]
-    rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
-    · exact .inl ⟨h0, hPV hold hP1.pk.disj (fun _ h ↦ h) hP1.pos⟩
+    rcases hres with ⟨h0, -, hrf⟩ | ⟨hne, hh, hal, hl⟩
+    · exact .inl ⟨h0, hrf, hPV hold hP1.pk.disj (fun _ h ↦ h) hP1.pos⟩
     · set n := (reg st1.data .rdi).toNat
       have hnew : ∀ p, InRange (reg st2.data .rax) n p →
           (σc.own p ∨ (st1.data.dmem.get? p).isNone) := fun p hp ↦ by

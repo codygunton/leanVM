@@ -196,7 +196,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hn : nS.eval env = BitVec.ofNat 64 (nM c) := sumsN_eval he hP.p.k.g31
   refine At2.walk hp hA w903 ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
-    exact null_leaf hp hA rfl hm r0 w903_rdi (by decide) hpc rfl hc.1
+    exact null_leaf hp hA rfl hm r0 w903_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hP.res.elim (·.2) fun h ↦ absurd h0 h.1)
   · -- `n < 2`: infeasible
     rintro st' ⟨-, hc, -⟩
     have h2 : (SBool.cmp .ult .W64 nS (.lit 2)).eval env = true := hc.1

@@ -29,9 +29,9 @@ structure AllocRun [Host] (E : RunCfg) (rt : Runtime) (S' : Nat) (m0 : MachineDa
   stk : ∀ q, scratchRet m0 S q → E.Stk q
   inp : ∀ d q, In q → E.Rd d q
   malloc : ∀ σ, SpecR E.tr (Kraken.label! "malloc") (fun m ↦ (RtPre rt S' σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ E.OnStk S' m)
-    (fun m m' ↦ (∃ σ', Allocated rt S' σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S' σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   calloc : ∀ σ, SpecR E.tr (Kraken.label! "calloc") (fun m ↦ (RtPre rt S' σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ E.OnStk S' m)
-    (fun m m' ↦ CallocPost rt S' σ m m' ∧ m'.df = false)
+    (fun m m' ↦ CallocPost rt S' σ m m' Host.refuses ∧ m'.df = false)
   memalign : ∀ σ, SpecR E.tr (Kraken.label! "posix_memalign")
     (fun m ↦ (PosixMemalignPre rt S' σ m ∧ CallRule m) ∧ E.OnStk S' m ∧ ∀ q, InRange (reg m .rdi) 8 q → E.Stk q)
     (fun m m' ↦ PosixMemalignBack rt S' σ m m' ∧ m'.df = false)

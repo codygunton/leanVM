@@ -265,13 +265,17 @@ theorem back_then {l f : Label} (hi : (B.i, l, f) ∈ allocRets) (h : Eventually
 theorem null_leaf (hp : Placed WitnessProve.code k) {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) H A PB g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) (hrdi : S.reg .rdi = some (.lit 8))
     {i j : Nat} (hi : i ∈ failSites) (hpc : st'.pc = Host.addrOf (k + i)) (hax : A.S.reg .rax = some (.var j))
-    (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval (A.envAt k g st.data) = true) :
+    (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval (A.envAt k g st.data) = true)
+    (hcause : g j = 0 → Host.refuses) :
     Eventually (step1 Host.exe) (fun st2 ↦ (reg st.data .rax = 0 ∧ RefusedExit st2) ∨ Q st2) st' := by
   have hz : reg st.data .rax = 0 := by
     rw [show reg st.data .rax = _ from hA.m.regs .rax _ hax]
     simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc
     exact hc
-  exact (fail_leaf hp hA h0 hm hrsp hrdi hi hpc).mono fun _ h ↦ .inl ⟨hz, .inl h⟩
+  have hgj : g j = 0 := by
+    rw [show reg st.data .rax = _ from hA.m.regs .rax _ hax] at hz
+    exact hz
+  exact (fail_leaf hp hA h0 hm hrsp hrdi hi hpc (by decide) (hcause hgj)).mono fun _ h ↦ .inl ⟨hz, .inl h⟩
 
 end
 

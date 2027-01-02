@@ -227,7 +227,7 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, c5, cW⟩ := w199_ok
   refine At2.walk hp hA w199 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w199_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w199_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hP.res.elim (·.2.1) fun h ↦ absurd h0 h.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c199.envAt k g st.data
   have hne : g 47 ≠ 0 := by

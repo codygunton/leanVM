@@ -124,7 +124,7 @@ def cloneBl (c : Call) (g : Nat → BitVec 64) : Region := (g 88, 24 * c.output.
 /-- **After `to_vec`'s `malloc`** (`c1215`): the clone (ghost `88`) null, or `8`-aligned and a new
 block of the run. -/
 def P1215 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  FK c g d ∧ (g 88 ≠ 0 → (g 88).toNat % 8 = 0 ∧ MidRun c (cloneBl c g :: baseBlF c g) d)
+  FK c g d ∧ (g 88 = 0 → Host.refuses) ∧ (g 88 ≠ 0 → (g 88).toNat % 8 = 0 ∧ MidRun c (cloneBl c g :: baseBlF c g) d)
 
 /-- **After `to_vec`'s `memcpy`** (`c1222`): the clone a block of the run holding `block_weights`. -/
 def P1222 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

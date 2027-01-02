@@ -501,7 +501,7 @@ theorem AtCut.edge (hA : AtCut L A V mA) (hm : Match (L.env mA V) S mB)
 end
 
 /-- **The regions of the layout are among the bytes that the run reads, the writable ones among those that it may write.** -/
-@[expose] def RgIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (L : Layout) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
+@[expose] def RgIn [Host] (Rd Wr : BitVec 64 → Prop) (L : Layout) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∀ (r : Nat) (b : BitVec 64) (n : Nat), (L.at m V)[r]? = some (b, n) → ∀ i < n,
     Rd (b + BitVec.ofNat 64 i) ∧ (r ∉ L.ro → Wr (b + BitVec.ofNat 64 i))
 

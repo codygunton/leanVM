@@ -368,11 +368,11 @@ theorem Run.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   let ⟨σc, l', h⟩ := h
   ⟨σc, l', h.write hpre hk hs fun p hp ↦ (hW p hp).imp_right .inr⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of the block that an allocation hands out were the runtime's or unmapped. -/
 theorem new_src [Kraken.Labels] {N : Nat} {σ1 σ2 : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat} {A : BitVec 64 → Prop} (ha : Allocated rt N σ1 σ2 m m' p n A) :
     ∀ b ∈ σ2.live, b ∈ σ1.live ∨ ∀ q, InRange b.1 b.2 q → σ1.own q ∨ (m.dmem.get? q).isNone := fun b hb ↦ by
-  rcases ha.2.1 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
+  rcases ha.2.1 with ⟨-, hl, -⟩ | ⟨-, hh, -, hl⟩
   · exact .inl (hl ▸ hb)
   · rw [hl] at hb
     rcases List.mem_cons.mp hb with rfl | hb
@@ -381,7 +381,7 @@ theorem new_src [Kraken.Labels] {N : Nat} {σ1 σ2 : RtState} {m m' : MachineDat
       exact (hh.2.2 i hi).1.imp_right fun h ↦ h.elim id False.elim
     · exact .inl hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The newly live blocks of a dispatch that hands out one block** come from the memory that the runtime could change. -/
 theorem newLive_of {T n : Nat} {σ1 σ2 : RtState} {l l' : Nat → BitVec 64 × Nat} {e : DataMem} {buf : BitVec 64} (h : NewLiveIn σ1 σ2 T l l' [(buf, n)])
     (hown : ∀ i < n, σ1.own (buf + BitVec.ofNat 64 i) ∨ (e.get? (buf + BitVec.ofNat 64 i)).isNone)

@@ -37,7 +37,7 @@ structure P94 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g40 : g 40 = BitVec.ofNat 64 (ptLen c)
   inst : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At c.Rd) c.m0.dmem
     (g 41).toNat c.output.instance
-  res : (g 38 = 0 ∧ PK c (segBl c g) g d) ∨
+  res : (g 38 = 0 ∧ Host.refuses ∧ PK c (segBl c g) g d) ∨
     (g 38 ≠ 0 ∧ (g 38).toNat % 8 = 0 ∧ PK c ((g 38, 24 * ptLen c) :: segBl c g) g d)
 
 end
@@ -518,7 +518,7 @@ theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
   have hP := hA.p
   refine At2.walk hp hA w94 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm w94_ok w94_rdi (by decide) hpc rfl (by have := hc.1; simpa only [SBool.eval, Bool.not_eq_false'] using this),
+      fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm w94_ok w94_rdi (by decide) hpc rfl (by have := hc.1; simpa only [SBool.eval, Bool.not_eq_false'] using this) (fun h0 ↦ hP.res.elim (·.2.1) fun h ↦ absurd h0 h.1),
       trivial⟩
   let env := c94.envAt k g st.data
   have hne : g 38 ≠ 0 := by

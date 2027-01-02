@@ -191,7 +191,7 @@ theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hb0 := region0 hA (A := c724) rfl
   have hn64 : nG c < 2 ^ 64 := lt_of_le_of_lt hP.p.groupsLen.2 (g 100).isLt
   refine At2.walk hp hA w724 ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w724_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w724_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hP.res.elim (·.2) fun h ↦ absurd h0 h.1),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hne : g 108 ≠ 0 := by
     have h0 := hc.1

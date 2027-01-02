@@ -48,7 +48,7 @@ structure P156 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g44 : g 44 = BitVec.ofNat 64 c.output.weights.length
   g45 : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 45).toNat c.output.weights
   ne : c.output.weights.length ≠ 0
-  res : (g 43 = 0 ∧ PV c (ptBl c g) [((g 38).toNat, pointM c)] g d) ∨
+  res : (g 43 = 0 ∧ Host.refuses ∧ PV c (ptBl c g) [((g 38).toNat, pointM c)] g d) ∨
     (g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0 ∧
       PV c ((g 43, 24 * c.output.weights.length) :: ptBl c g) [((g 38).toNat, pointM c)] g d)
 
@@ -74,7 +74,7 @@ structure P199 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   pg : PG c g
   w1600 : c.output.weights.length = 1600
   al43 : g 43 ≠ 0 ∧ (g 43).toNat % 8 = 0
-  res : (g 47 = 0 ∧ PV c (clBl c g) (vs170 c g) g d) ∨
+  res : (g 47 = 0 ∧ Host.refuses ∧ PV c (clBl c g) (vs170 c g) g d) ∨
     (g 47 ≠ 0 ∧ (g 47).toNat % 8 = 0 ∧ PV c ((g 47, 384) :: clBl c g) (vs170 c g) g d)
 
 end
@@ -264,7 +264,7 @@ theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, cW⟩ := w156_ok
   refine At2.walk hp hA w156 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w156_rdi (by decide) hpc rfl hc.1,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w156_rdi (by decide) hpc rfl hc.1 (fun h0 ↦ hP.res.elim (·.2.1) fun h ↦ absurd h0 h.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c156.envAt k g st.data
   have hne : g 43 ≠ 0 := by
