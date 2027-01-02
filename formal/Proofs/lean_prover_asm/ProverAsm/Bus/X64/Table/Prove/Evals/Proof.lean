@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Table.Prove.Evals.Site
 import ProverAsm.Bus.X64.Table.Prove.Evals.Head
 import ProverAsm.Runtime.X64.Reach
+import ProverAsm.Runtime.X64.NullFrom
 import ProverAsm.Heavy
 
 /-!
@@ -23,11 +24,16 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM
 
 set_option Elab.async false
 
+/-- A refused allocation after a part of the run. -/
+theorem refused_after [Host] {k : Nat} {s0 s1 st : MachineState} (h : TableRefused k s1 st) (hr : Reaches s0 s1) : TableRefused k s0 st := h.up hr (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h)
+
 /-- **Two stretches, one after the other.** -/
-public theorem stretch_trans [Host] {k i j : Nat} {P Q : MachineData → Prop} {R : MachineState → Prop} (h1 : Stretch k i P (At k j Q)) (h2 : Stretch k j Q R) : Stretch k i P R := fun m hm ↦
+theorem stretch_trans [Host] {k i j : Nat} {P Q : MachineData → Prop} {R : MachineState → Prop} (h1 : Stretch k i P (At k j Q)) (h2 : Stretch k j Q R) : Stretch k i P R := fun m hm ↦
   (eventually_reaches (h1 m hm)).bind fun st ⟨hst, hr⟩ ↦ hst.elim (fun ⟨hpc, hq⟩ ↦ by
     have e : (⟨st.data, Host.addrOf (k + j)⟩ : MachineState) = st := by cases st; exact congrArg _ hpc.symm
-    exact (e ▸ h2 st.data hq).mono fun _ h ↦ h.imp_right fun h ↦ (e ▸ h).from hr) fun h ↦ .done _ (.inr h)
+    have h := h2 st.data hq
+    rw [e] at h
+    exact h.mono fun _ h ↦ h.imp_right fun h ↦ refused_after h hr) fun h ↦ .done _ (.inr h)
 
 /-- **The values of a table's columns.** `Sd` bytes of stack for a claim, `Sr` for the C library, `Sm` for `mle_eval`. -/
 public theorem values [Host] {c : TCall} {k i Sr Sm Sd ke km kp kl kf kd : Nat} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {P : Ptrs} {d : Driver} {res : BitVec 64} {cb : List ClaimBufs} {sp : Sponge}
@@ -41,7 +47,6 @@ public theorem values [Host] {c : TCall} {k i Sr Sm Sd ke km kp kl kf kd : Nat} 
   refine stretch_trans (head he hpc hmal hSr) ?_
   rintro m ⟨σ2, evp, h, g, hax⟩
   have hS0 : 3952 ≤ c.S := by omega
-  have toR : ∀ {s0 s1 st : MachineState}, Reaches s0 s1 → TableRefused k s1 st → TableRefused k s0 st := fun hr h ↦ h.from hr
   refine (eventually_reaches (task_set he hpc hS0 m ⟨h, g, hax⟩)).bind fun st ⟨hst, hr⟩ ↦ ?_
   rcases hst with (⟨hpc1, h1⟩ | ⟨hpc1, h1⟩) | hst
   · have e : (⟨st.data, Host.addrOf (k + 5147)⟩ : MachineState) = st := by cases st; exact congrArg _ hpc1.symm
@@ -52,13 +57,13 @@ public theorem values [Host] {c : TCall} {k i Sr Sm Sd ke km kp kl kf kd : Nat} 
     · have e2 : (⟨st2.data, Host.addrOf (k + 5258)⟩ : MachineState) = st2 := by cases st2; exact congrArg _ hpc2.symm
       have hc := task_clear he hpc hS0 st2.data h2
       rw [e2] at hc
-      exact hc.mono fun _ hx ↦ (hx.imp fun ⟨a, b⟩ ↦ .inl ⟨a, σ3, l3, evp, b⟩) fun hx ↦ hx.from (hr.trans hr2)
+      exact hc.mono fun _ hx ↦ (hx.imp fun ⟨a, b⟩ ↦ .inl ⟨a, σ3, l3, evp, b⟩) fun hx ↦ refused_after hx (hr.trans hr2)
     · exact .done _ (.inl (.inr hst2))
-    · exact .done _ (.inr (hst2.from hr))
+    · exact .done _ (.inr (refused_after hst2 hr))
   · have e : (⟨st.data, Host.addrOf (k + 5264)⟩ : MachineState) = st := by cases st; exact congrArg _ hpc1.symm
     have hs := serial he hpc hmle hSm st.data h1
     rw [e] at hs
-    exact hs.mono fun _ hx ↦ (hx.imp fun ⟨a, σ3, b⟩ ↦ .inl ⟨a, σ3, lines, evp, b⟩) fun hx ↦ hx.from hr
+    exact hs.mono fun _ hx ↦ (hx.imp fun ⟨a, σ3, b⟩ ↦ .inl ⟨a, σ3, lines, evp, b⟩) fun hx ↦ refused_after hx hr
   · exact .done _ (.inr hst)
 
 #guard_axioms values
