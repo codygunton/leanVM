@@ -160,7 +160,7 @@ private theorem topologyDf_wide {S : Nat} (h : TopologyInitDfIn (TopologyInitEnd
   (h σ m hm).mono fun _ ↦ Or.imp_right (TopologyInitEnd.imp TopoStop.stop)
 
 /-- **`POOL`'s setup with its named ends and the direction flag clear at the return**, from placed code, the library's contracts and the premise on a new thread's start. -/
-private theorem poolInitDf_of {Sl lib : Nat} (hp : SetupPlaced kl) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc Sl off At Ks Sw lib StartRefused) :
+theorem poolInitDf_of {Sl lib : Nat} (hp : SetupPlaced kl) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc Sl off At Ks Sw lib StartRefused) :
     ProverX64V3Clmul.DispKit.PoolInitEnds rt (initStack Sc) tb off := by
   obtain ⟨_, hp0⟩ := hp.entry
   obtain ⟨_, hp1⟩ := hp.once
