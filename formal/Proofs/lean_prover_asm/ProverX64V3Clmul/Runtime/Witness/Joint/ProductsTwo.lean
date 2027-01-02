@@ -416,6 +416,9 @@ theorem products_call : ProductsCall holeLib S (held σ) 2 pE wE tbP cellW (scW 
   runs t r hr := by
     obtain rfl := List.mem_singleton.1 hr
     exact Nat.le_refl _
+  small := by
+    show 14 ≤ 56
+    decide
   constants := by
     refine ⟨h.scratch fun r hr ↦ .inr (.inr ((List.mem_append.1 hr).elim (fix_tables r) (fix_index oodIndex_mem.2 r))), fun ⟨r, hr, hq⟩ ↦ ?_, fun r hr ↦ (h.reg (.inr (.inr (fix_tables r hr)))).2.2⟩
     have h1 := ProverAsm.Witness.WriterStart.task_at h.hF (q := tbP + addrOf inTaskDtpoffLabel) (by unfold InRange; rw [BitVec.sub_self]; decide)
