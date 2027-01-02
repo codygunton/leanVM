@@ -1610,7 +1610,7 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
       simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_left_of_eq_true _ _ (eq_true he')]
     refine ⟨?_, ?_, fun P ↦ Iff.of_eq (hc P), fun _ ↦ ⟨g, retWith st.data (tb + off) st.data.dmem,
-      fun P hP ↦ errno_ret (cast (hc P) hP)⟩⟩
+      retWith_fs _ _ _, fun P hP ↦ errno_ret (cast (hc P) hP)⟩⟩
     · funext q
       simp only [sRd, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_left_of_eq_true _ _ (eq_true he')]
@@ -1641,15 +1641,18 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
     · have hk : WakeAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
       have hf : WakeAt st ∨ WaitAt st := .inl hk
       exact ⟨hsr hf, hsw hf,
-        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_left hk)), fun _ ↦ ⟨g, _, fun P hP ↦ hret P hf hP⟩⟩
+        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_left hk)), fun _ ↦ ⟨g, _, retWith_fs _ _ _,
+          fun P hP ↦ hret P hf hP⟩⟩
     · have hk : WaitAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
       have hnk : ¬ WakeAt st := fun h' ↦ by have := h'.2.2.2; rw [hw.2.1] at this; cases this
       have hf : WakeAt st ∨ WaitAt st := .inr hk
       exact ⟨hsr hf, hsw hf,
-        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_right hnk)), fun _ ↦ ⟨g, _, fun P hP ↦ hret P hf hP⟩⟩
+        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_right hnk)), fun _ ↦ ⟨g, _, retWith_fs _ _ _,
+          fun P hP ↦ hret P hf hP⟩⟩
   · -- a worker's start
     have hs' : StartPc st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of hS (start_mem hs)⟩
-    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retSt glibcAlloc st, fun P hP ↦ ?_⟩⟩
+    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retSt glibcAlloc st, retWith_fs _ _ _,
+      fun P hP ↦ ?_⟩⟩
     · funext q; simp only [sRd, hs', and_self, not_false_eq_true, ite_true]
     · funext q; simp only [sWr, hs', and_self, not_false_eq_true, ite_true]
     · simp only [sCall, hs', and_self, not_false_eq_true, ite_true] <;> exact Iff.rfl
@@ -1658,7 +1661,8 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
   · -- the allocator
     have hn : ¬ (StartPc st.pc ∧ ¬ MemPc st.pc) := fun h ↦ heap_not_start hS hs h.1
     have hs' : HeapPc glibcAlloc st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of hS (heap_mem hs)⟩
-    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retA glibcAlloc (tb + off) g st, fun P hP ↦ ?_⟩⟩
+    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retA glibcAlloc (tb + off) g st,
+      by unfold retA; split <;> (try split) <;> exact retWith_fs _ _ _, fun P hP ↦ ?_⟩⟩
     · funext q; simp only [sRd, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
     · funext q; simp only [sWr, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
     · simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')] <;>

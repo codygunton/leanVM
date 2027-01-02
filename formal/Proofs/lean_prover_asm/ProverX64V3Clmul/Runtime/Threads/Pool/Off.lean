@@ -445,7 +445,7 @@ theorem futex_moves {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! 
   exact h2 (fun g'' (le : MachineState × List Ent) ↦ g'' = g ∧
       FutRet (Call := Call) rt off tb g (view st d).data le.1 ∧ le.2.foldl Ent.apply d = le.1.data.dmem)
     (.inl ⟨hpc ▸ hsys, (hiff _).2 ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2.1,
-      hw.2.2.2.2.2.2.1, fun g'' st' hr es' hes ↦ by
+      hw.2.2.2.2.2.2.1, fun g'' st' hr _ es' hes ↦ by
         obtain rfl := hr.2.2.2.2.2.2.1
         exact ⟨rfl, hr, hes.1⟩⟩⟩)
 

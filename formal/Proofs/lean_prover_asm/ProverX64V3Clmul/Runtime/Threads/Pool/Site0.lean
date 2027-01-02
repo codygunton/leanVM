@@ -143,7 +143,7 @@ theorem wake_moves {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off
         fun _ _ hr ↦ hr.2.2.2.2.2.2.1⟩
     refine h2 (fun g' x ↦ g' = g₀ ∧ SameOutside d (x.2.foldl Ent.apply d)
       (fun q ↦ Call.wr tb g₀ (view st d) q ∨ Call.own g₀ q ∨ Call.own g' q)) (.inl ⟨hl, ?_⟩)
-    refine Call.mono _ _ _ _ _ (fun g' st' h es hes ↦ ⟨h.1, ?_⟩) (Call.frame _ _ _ _ h0)
+    refine Call.mono _ _ _ _ _ (fun g' st' h _ es hes ↦ ⟨h.1, ?_⟩) (Call.frame _ _ _ _ h0)
     rw [hes.1]
     exact h.2
   · exact absurd hpc (fun h ↦ hnl (h ▸ hsys))

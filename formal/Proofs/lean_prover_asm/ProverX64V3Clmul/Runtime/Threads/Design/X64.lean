@@ -285,13 +285,14 @@ def AllocPc [Host] (A : AllocEntries) (pc : Int64) : Prop :=
 
 open Classical in
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
-caller's thread pointer, on the library's state) and `pthread_create`'s contract `Spawn`. -/
+caller's thread pointer, on the library's state) and `pthread_create`'s contract `Spawn`. A library call, and a spawn
+for its creator, keep the caller's FS base, as `HostLib.fs` says of every answer of the sequential library. -/
 noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) :
     Arch MachineState DataMem Ent G where
   apply := Ent.apply
   pass := Ent.Pass
-  step tb g s P := (lib s.1.pc ∧ Call.call tb g (view s.1 s.2) fun g' st ↦
+  step tb g s P := (lib s.1.pc ∧ Call.call tb g (view s.1 s.2) fun g' st ↦ st.data.fsBase = s.1.data.fsBase →
       ∀ es, LibEntries s.2 st.data.dmem (fun q ↦ Call.wr tb g (view s.1 s.2) q ∨ Call.own g q ∨ Call.own g' q)
         (Call.fenced tb g (view s.1 s.2)) es → P g' (st, es)) ∨
     (¬ lib s.1.pc ∧ stepS Host.exe (view s.1 s.2) fun st _ ws ↦
@@ -306,7 +307,7 @@ noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls
       1 ≤ low32 (reg l.data .rcx)
     then some (reg l.data .rsi) else none
   word m a := wordOf m a 4
-  spawn tb g s g' s' o := Spawn tb g (view s.1 s.2) g' s'.1 o ∧ s'.2 = s'.1.data.dmem
+  spawn tb g s g' s' o := Spawn tb g (view s.1 s.2) g' s'.1 o ∧ s'.2 = s'.1.data.dmem ∧ s'.1.data.fsBase = s.1.data.fsBase
   now l g e := decide (lib l.pc ∧ e.bytes ≠ [] ∧ ∀ x ∈ e.bytes, Call.own g x.1)
   gives g g' e := e.nt = false ∧ ∃ x ∈ e.bytes, Call.own g x.1 ∧ ¬ Call.own g' x.1
 
@@ -393,7 +394,7 @@ def ErrnoCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 6
   ∀ tb g st, st.pc = Kraken.label! "__errno_location" →
     C.rd tb g st = libRd rt (fun _ _ ↦ False) st.data ∧ C.wr tb g st = libWr rt (fun _ _ ↦ False) st.data ∧
       (∀ P, C.call tb g st P ↔ ErrnoCallIn rt C off tb g st P) ∧
-      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')
 
 /-- The caller's bytes that a futex call of `syscall` reads: the seventh argument, the 8 bytes above the return
 address (on the caller's stack), which `syscall` loads whether the call has one or not. The futex word is not among
@@ -459,11 +460,11 @@ def FutexCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 6
     (FutexWakeArgs st.data →
       C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
         (∀ P, C.call tb g st P ↔ FutexWakeIn rt C off tb g st P) ∧
-        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')) ∧
     (FutexWaitPre st.data →
       C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
         (∀ P, C.call tb g st P ↔ FutexWaitIn rt C off tb g st P) ∧
-        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st'))
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st'))
 
 /-- The live blocks `B` and keys `K` of the library's state `g` are those of `g'`, but the keys of `D`. -/
 def LiveKept {G : Type} (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (D : Nat → Prop) (g g' : G) : Prop :=
@@ -572,7 +573,7 @@ def StartCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 �
   ∀ tb g st, StartPc st.pc →
     C.rd tb g st = libRd rt (startR st.pc) st.data ∧ C.wr tb g st = libWr rt (startW (tb + off) st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ StartCallIn rt C lib off tb B K g st P) ∧
-      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')
 
 /-- The address `pc` is an entry of the allocator `A`: an allocation or `free`. -/
 def HeapPc [Host] (A : AllocEntries) (pc : Int64) : Prop := AllocPc A pc ∨ pc = Kraken.label! A.free
@@ -713,7 +714,7 @@ def AllocCalls [Host] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls
     C.rd tb g st = libRd rt (heapR A B g st.pc) st.data ∧
       C.wr tb g st = libWr rt (heapW A B g (tb + off) st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ AllocCallIn rt A C off tb B K g st P) ∧
-      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')
 
 /-- **The library owns no byte of the image** in a state in order (`AllocCalls`' `Img`). -/
 theorem img_not_own [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
@@ -954,7 +955,7 @@ theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
   have hiff := (hC tb g (view s.1 s.2) hpc).2.2
   obtain ⟨-, hc⟩ | ⟨hn, -⟩ := h.1
   · exact h.2 (fun _ s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-      (.inl ⟨hl, (hiff _).2 ⟨hpc, ((hiff _).1 hc).2.1, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
+      (.inl ⟨hl, (hiff _).2 ⟨hpc, ((hiff _).1 hc).2.1, fun _ hr _ _ _ ↦ hr.2.2.1⟩⟩)
   · exact absurd hl hn
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
