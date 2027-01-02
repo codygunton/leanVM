@@ -40,7 +40,7 @@ def SlotDone (x : Ctx) (t r : Nat) (d : DataMem) : Prop :=
       (fcVal x ((r' * x.written + t) * 12800 + k)).toNat
 
 /-- After round `0`'s copy (`c694`) and the first `lanes` (`c696`). -/
-def P694 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P694 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB x g d ∧ RoundSt x g 0 d.dmem ∧ SlotDone x (g 25).toNat 1 d.dmem
 
 /-- The round loop's ghosts at round `r = g 38`: the round's address plus `63` (`40`), `u` minus
@@ -53,7 +53,7 @@ def RoundG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 
 /-- **A round's start** (`c725`), round `r = g 38`: the state and `u` after round `r - 1`, slot
 `t`'s rounds below `r` done. -/
-def P725 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P725 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB x g d ∧ RoundG x g ∧ RoundSt x g ((g 38).toNat - 1) d.dmem ∧
     SlotDone x (g 25).toNat (g 38).toNat d.dmem
 

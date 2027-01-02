@@ -27,7 +27,7 @@ open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 
 /-- **The linked file's read-only objects** are in the memory `m`: their bytes are data memory, and none is the runtime's, on the stack, in the call's regions `rs`, in the transcript at `ps` or its blocks, or one that a dispatch writes. `prove_layer`
 and `open` read constants, jump tables and vtables of the file; `ProveLayerPre` and `OpenKPre` name none of them. -/
-def ImageOff [Kraken.Labels] (σ : RtState) (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (ps : BitVec 64)
+def ImageOff [Host] (σ : RtState) (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (ps : BitVec 64)
     (rs : List (BitVec 64 × Nat)) (h : ProverAsm.Statement.TranscriptTier.PsHeap) (m : MachineData) : Prop :=
   ProverAsm.Contract.Prove.EntryImage.FileAt ProverAsm.Contract.Prove.EntryImage.proveImageAll m.dmem ∧ ∀ q, ProverAsm.Statement.Commit.X64.InRegions ProverAsm.Contract.Prove.EntryImage.proveImageAll.fixed q →
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m N q ∧ ¬ ProverAsm.Statement.Commit.X64.InRegions rs q ∧ ¬ InRange ps ProverAsm.Statement.TranscriptTier.psSize q ∧ ¬ ProverAsm.Statement.Commit.X64.InRegions h.blocks q ∧ ¬ X.W lines m.dmem q
@@ -45,7 +45,7 @@ def keccakNeed (S0 : Nat) : Nat := S0 + 122880
 - `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked;
 - `ground`: no challenge of a grind waits in the sponge. Each caller has it, and each layer asks it;
 - `few`, `proof`: the numbers by which no size overflows. -/
-structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (steps : Nat) (col : Array K) (c : ProverX64V3Clmul.KeccakGkr.Prove.Call) : Prop where
+structure KeccakCall [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (steps : Nat) (col : Array K) (c : ProverX64V3Clmul.KeccakGkr.Prove.Call) : Prop where
   pre : ProverX64V3Clmul.KeccakGkr.Prove.Entry c
   sizes : c.rt = rt ∧ c.S + proveFrame = S
   witness : c.w = stageWitness steps col (fun _ ↦ 0) ∧ c.committed = col
@@ -63,7 +63,7 @@ structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   proof : c.pf.length < 2 ^ 32
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, the result, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
-theorem KeccakCall.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off steps : Nat} {col : Array K} {c : ProverX64V3Clmul.KeccakGkr.Prove.Call} (H : KeccakCall rt S tb cell off steps col c) :
+theorem KeccakCall.sharedApart [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off steps : Nat} {col : Array K} {c : ProverX64V3Clmul.KeccakGkr.Prove.Call} (H : KeccakCall rt S tb cell off steps col c) :
     SharedApart c.σ S c.X.p c.X.wp c.X.T cell ⟨c.X.tbs, off, c.lines⟩ ((reg c.m0 .rdi, 48) :: (reg c.m0 .rdx, ProverAsm.Statement.TranscriptTier.psSize) :: c.h.blocks) c.m0 [] := by
   obtain ⟨-, e1, e2⟩ := H.thread
   rw [← e1, ← e2, ← H.sizes.2]
@@ -77,7 +77,7 @@ theorem KeccakCall.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell
 /-! ## The rows -/
 
 /-- **`Witness::prove` has returned at `st`**, from the call `c`. `KeccakReturn` says what it gives. -/
-def ReductionBack [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (steps : Nat) (col : Array K) (c : ProverX64V3Clmul.KeccakGkr.Prove.Call) (st : MachineState) : Prop :=
+def ReductionBack [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (steps : Nat) (col : Array K) (c : ProverX64V3Clmul.KeccakGkr.Prove.Call) (st : MachineState) : Prop :=
   ∃ σ' own op sp bytes, Back rt S c.σ c.X.T c.X.p c.X.wp tb cell ⟨c.X.tbs, off, c.lines⟩ (c.h.proof.block 1) ((reg c.m0 .rdi, 48) :: (reg c.m0 .rdx, ProverAsm.Statement.TranscriptTier.psSize) :: c.h.proof.block 1) c.m0 σ' own st ∧
     transcriptRun ((stageWitness steps col fun _ ↦ 0).prove stageLayer col c.output) c.sp = some (op, sp, bytes) ∧
     TranscriptNow own σ' st.data.dmem (reg c.m0 .rdx) ⟨c.sp, c.pf, c.os, c.h⟩ sp bytes ∧
@@ -127,7 +127,7 @@ def ToKeccakProve [Host] : Prop :=
 
 /-- **`prove_execution` returned**, entered at `mx`: the registers that it keeps, the runtime, the pool, and what may have changed. No live block of the entry is gone but those that the call takes and the scratches' lines. `own`:
 the result's blocks, which are live. This is `ExecKept` without the frame. -/
-structure ExecBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
+structure ExecBack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
     (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   pc : st.pc = retOf mx
   rsp : rspOf st.data = rspOf mx + 8#64

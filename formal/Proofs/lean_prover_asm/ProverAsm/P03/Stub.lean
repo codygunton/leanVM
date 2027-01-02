@@ -81,7 +81,7 @@ public theorem plt_step [Host] {k : Nat} (h : Placed stubCode k) {m : MachineDat
   show step1Acc _ _ Host.exe ⟨m, Kraken.label! ("__tls_get_addr" ++ "@PLT")⟩ _
   rw [e, ← e1]
   apply ProverAsm.Runtime.step1Acc_of_interp hi1
-  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, AddrExpr.interp, ConstExpr.interp!]
+  simp only [Directive.interp, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!]
   unfold MachineData.load
   have ha := rip_label (Host.addrOf (k + 1 + 1)) (Kraken.label! "__tls_get_addr@GOTPCREL")
   have hl' := loadInt_of_wordAt hw
