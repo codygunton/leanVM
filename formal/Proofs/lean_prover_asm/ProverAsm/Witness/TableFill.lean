@@ -423,9 +423,9 @@ theorem fillTables_built [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witnes
       rcases List.mem_append.mp hr with hr | hr
       · have : ∀ r ∈ fillEnvRegions .set (envF 0), r.1.toNat + r.2 ≤ 0x1000000 := by decide
         exact not_inRange_mid (.inl (this r hr)) hp.1 hp.2 hin
-      · exact not_inRange_mid (.inl (fillRodata_low r hr)) hp.1 hp.2 hin
+      · exact not_inRange_mid (.inl (fillRodata_low r (by rw [hl] at hr; exact hr))) hp.1 hp.2 hin
     · exact h
-    · rw [addr_gpt] at h
+    · rw [hl, addr_gpt] at h
       exact not_inRange_mid (r := ((0x7000 : BitVec 64), 56)) (.inl (by decide)) hp.1 hp.2 h
   · obtain ⟨w, hw', rfl⟩ := mem_fillColRegions hr
     simp only [argsF, List.mem_cons, List.not_mem_nil, or_false] at hw'
