@@ -68,7 +68,7 @@ arguments that hold the steps' lanes only (`LanesHeld`): the lanes in memory (`A
 arguments are determined by the bytes `inputs`. The null address stands for a block that the fragment has freed: no
 `Vec` has it, and capacity `0` would also be that of an empty `Vec`, whose header is still read.
 What a user of such a start loses: after 2022 the lanes cannot be read from memory. -/
-def BuildPreAt [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def BuildPreAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables
@@ -127,7 +127,7 @@ not
 say that the lanes are in memory. After the fragment has freed them, at 2022, no part of the build can read them, and
 a
 start there does not claim them. -/
-def BuildPreHeld [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
+def BuildPreHeld [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches) (loc : BuildLoc) (a : BuildArgs) (m : MachineData) : Prop :=
   BuildPreAt none rt S σ T pool wp cell tb sc loc a m ∧ a.LanesHeld
 
@@ -180,7 +180,7 @@ theorem BuildArgs.AtStart.toAt {a : BuildArgs} {loc : BuildLoc} {m : MachineData
   ⟨h.1, h.2.1, h.2.2.1.2.2.2 hL, h.2.2.2.1 hL, h.2.2.2.2⟩
 
 /-- The regions `vt` and `rc` go from the writable ones to the read-only ones. -/
-theorem regionsRo_back [Host] {σ : RtState} {m : MachineData} {S : Nat} {fr vt ts : List (BitVec 64 × Nat)}
+theorem regionsRo_back [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {fr vt ts : List (BitVec 64 × Nat)}
     {rc gp : BitVec 64 × Nat} (h : RegionsRo σ m S (fr ++ (vt ++ [rc])) (ts ++ [gp])) :
     RegionsRo σ m S fr (vt ++ (ts ++ [rc, gp])) := by
   have pw := List.pairwise_append.mp h.pw
@@ -197,7 +197,7 @@ theorem regionsRo_back [Host] {σ : RtState} {m : MachineData} {S : Nat} {fr vt 
       fun ht ↦ h.2.2 t ht r (List.mem_append_left _ hr)⟩
 
 /-- **`BuildPre` gives the start at 118 for a pool that is ready.** -/
-theorem BuildPre.held [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+theorem BuildPre.held [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
     (h : BuildPre rt S σ T pool wp cell tb sc loc a m) : BuildPreHeld rt S σ T pool wp cell tb sc loc a m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, hA, hdet, h12, h13, h14, h⟩ := h

@@ -111,7 +111,7 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (md := .alloc) (C := []) hr0 hfit (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
       (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hk hks hkw B hge h1 h2 h3 A hst hld hb hv hser
     rw [← hc] at h
-    obtain ⟨n, h⟩ := h.each.met_from hr rfl
+    obtain ⟨n, h⟩ := h.each.met_from hr rfl ((hr.base c).trans hbase)
     have h1 := met_le (P' := HaltChain namedLeg (WayStopOf .alloc Et Ep b tb off) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es) h fun L hL h ↦ by
       rw [List.nil_append, hc] at h
       exact (h.stops fun q hq ↦ .imp_right (setupStop_on_run (let ⟨i, h⟩ := hL q hq; ⟨c + i, h.2⟩))).ends fun _ h ↦ h.le tpr

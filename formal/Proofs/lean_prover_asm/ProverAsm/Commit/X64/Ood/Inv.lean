@@ -65,12 +65,24 @@ theorem outO_not {a : BitVec 64} (h : OutO S σ0 pool wp T sc buf cap0 m0 a) : �
 
 /-! ## The arguments' regions and the frame's slots -/
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- The round constants' region. -/
 abbrev rcR : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
 
 /-- The vtables' regions. -/
 abbrev vtR : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (mleEvalVtables ++ fillEqVtables))
+
+end
+
+section
+variable [Host]
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 /-- `OodPre`'s regions: the arguments (`OodLoc.regions`), the tables, the vtables, the round constants, `IN_TASK`'s
 byte at `it`, the `tls_index` at `tls`. -/
@@ -97,11 +109,23 @@ theorem rcR_mem (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it tls : Bi
 abbrev argW (m0 : MachineData) (buf : BitVec 64) (cap0 n : Nat) (it : BitVec 64) : List (BitVec 64 × Nat) :=
   proveOodLoc.regions m0 buf cap0 n ++ [(it, 1)]
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- `OodPre`'s read-only regions, `RegionsRo`'s second list: the tables, the vtables, the round constants, the
 `tls_index`es. Two of them may share bytes. -/
 abbrev argRo (tls : BitVec 64) : List (BitVec 64 × Nat) :=
   ProverAsm.Statement.tableRegions oodTables ++ vtR ++ [rcR] ++
     ProverAsm.Statement.tlsIndexRegions [tls, addrOf workerIdTlsIndexLabel]
+
+end
+
+section
+variable [Host]
+variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+  {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
 section
 variable {α : Type} {x : α} {A B C D E F : List α}
