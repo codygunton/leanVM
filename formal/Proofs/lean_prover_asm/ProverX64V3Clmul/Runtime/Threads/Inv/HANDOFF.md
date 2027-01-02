@@ -174,7 +174,13 @@ x86 side:
    Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
    run-defined `short` would make it depend on the run).
 4c. **The third class: shared words. SAFETY LANDED (6139131e56, PoolInv10); site 36's example landed (3e009d26c3);
-   LIVENESS not started (limit 650 lines, agreed); the trusted wake-count change it needs LANDED (d4d149b5d9).**
+   LIVENESS LANDED (fb4f0271c2, 37f889d1ae, +783 lines, PoolInv11); the trusted wake-count change it needs LANDED
+   (d4d149b5d9).** Liveness: `Gen/LiveSh.lean` (`live_out`, `sleeper_wakes`, `no_new_sleep`, `word_done`),
+   `RunOk` in `HeldOk`, `Held.pend_step` (THE one lemma) with `wake_all` (the `Once` words, count `i32::MAX`) and
+   `wake_single`/`pend_one` (the pool's parker words: one sleeper, the owner; count `1`, by decide at every wake loop
+   of the pin: `Disp.eoW_count`, `XWake.xwakeW_count`, `SkipSite.skipW_count`). Owed: `WinInst.woke` (a woken thread
+   returns from its wait); the pool instance's `hw` (a parker word leaves `-1` only by the dispatcher's xchg, which
+   then owes the wake) and `hone` (only the owner parks on its word) from the concrete Cls.
    Landed, Gen: `ShW` (word bytes `b`, value `v`, protocol `mv` and its closure `Rl`, `inc`, `done`, guarded static
    bytes `g`, published bytes `pub` read off memory), `Site.ns`/`Site.sh`; `ShOk R C P` (static: `v`/`pub` read their
    own bytes, monotone protocol, words/guarded bytes off Trk/pv/own/ro, apart) as `Claims.sh`; pure sites: `ns := 0`,
@@ -229,6 +235,21 @@ x86 side:
    word not COMPLETE" with `HeldOk.run` and the wake of `inv_cstep` adjusted; `DecC` falls except at a wait, whose
    end is the winner's COMPLETE (FairWorkers). Estimate: safety ~250 lines, liveness ~200-400. First example:
    site 36 with two claims on one `Once`.
+4d. **S2 (landed, ebe594c08d): the idle facts in `WinConcl`.** `Top.IdleAt` (TlsScratch, PoolLive, StartReady,
+   WorkerIdsSet, the started workers' parker words mapped) at each moment before `out` (`WinConcl.idle`) and with
+   `PoolOk` after it (`WinConcl.after`); `SiteIn` hands it on; `SitePrem.idle0` at S0. Owed: `After.IdleInst` (one
+   step, before `out` from `InvW`, after from `AftSt`); the hand-over's link of one site's σ/lines to the next
+   site's is the between-dispatch part's (the seam route's `one_run`): an owed hypothesis of `SiteIn`. The new
+   DrainSpecMachine will take the facts from `WinConcl`; `ClosedPool` is on no pushed branch.
+4e. **ProgF (landed, ebe594c08d).** `ProgS` records that a guarded byte of word `j` in `H` is held only while the
+   claim's state runs `j` (`Ow`); `Claims.wait`/`fin` are proved for every held set. Owed instance facts: `hOwW`,
+   `hOwT`, `hOwSeg`, `hcallH`'s `Ow`.
+4f. **The start slot (ThreadStart41/42, a-startslot 0204104862, to merge).** `Classified.ev`/`own` at `.start` FOUND
+   FALSE for every m (told Main). Agreed: relational `Kp`/`Kl`, prefix-form `StartSlot` joined with the invariant by
+   induction on time; a ghost `sg` with one `St` clause at `.start`; `.start` ghost as a claim is (`InvW` exempts it
+   from `ph`/`wk`/`ms = ls`); x86 C's one field (c1) at the loop's first generation load; the F-union for the start's
+   buffer (own ∪ box24 ∪ tp8). Finding (d2): `x64Own`'s array disjunct covers EVERY worker's record: cut it to the
+   worker's own slot (and keep `p + poolWorkers` out of its statics disjunct if `L.statics` can hold it).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -264,9 +285,14 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | spawns keep `Call.ok` (Pool/Live `ok_run`'s `hsp`) | proved: `Window.spawn_ok` (from `SpawnOk`'s new clause) |
 | `Call.ok` along the run | proved: `Window.ok_along` (from `Call.ok` at S0, via `lgIdle` at `lg0`) |
 | WinConcl.after, the whole of WinConcl | proved: `After.win_after`, `After.window_of` |
+| WinConcl.idle, after's `IdleAt` | proved from `After.IdleInst` (owed, one step) |
+| WinInst.woke | owed by: the futex wait's return (x86) |
+| `claimsB_of`'s `Ow` facts (hOwW, hOwT, hOwSeg, hcallH) | owed by: the concrete Cls of a claim running a word |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 10,484 lines (after the pool's `pend_one`); 10,436 after S2 and ProgF; 10,330 after liveness alone.
 
 `Inv/`: 9,547 lines (after the shared words' safety part and `OnceShared.lean`, ~115).
 
