@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Balance.Trees.Enter
 public import ProverAsm.Bus.X64.Balance.Trees.Pre
 import ProverAsm.Bus.X64.Balance.Runs.Levels
 import ProverAsm.Bus.X64.Balance.Runs.GrpStart
+import ProverAsm.Bus.X64.Sort.IpnRange.Closed
 import ProverAsm.Bus.X64.TableInputs.Powers
 import ProverAsm.Model.End.WitnessFits
 import ProverAsm.Heavy
@@ -169,8 +170,12 @@ theorem atProducts_of (hE : AtEntry c) (hS : 2464 ≤ c.S) (hroots : HonestRoots
     rsi := r2
     rdx := r3 }
 
+/-- **The sort of a side's ranges**, from the placed code. -/
+theorem range_sorts {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) : RangeSorts c.rt (S0 + 15296) := fun _ hx σ ↦
+  (ProverAsm.Bus.X64.Sort.IpnRange.ipnsort_few ⟨placed_at hB (d := 0) (i := 9) rfl rfl, placed_at hB (d := 0) (i := 13) rfl rfl, placed_at hB (d := 0) (i := 11) rfl rfl, placed_at hB (d := 0) (i := 12) rfl rfl, placed_at hB (d := 0) (i := 10) rfl rfl⟩ (by omega) c.rt hx σ).spec
+
 /-- **From the serial pass to the product trees' call** (3089 to 3466): the run comes to `prove_products_with` with the three trees of the specification's leaves, or an allocation was refused. That the state is `AtProducts` needs `LinesOff` there, the one clause of `ProductsPre` that is open. -/
-theorem leaves_products {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed code k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (hsort : RangeSorts c.rt (S0 + 15072)) (hroots : HonestRoots)
+theorem leaves_products {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed code k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (hroots : HonestRoots)
     (hpc : st.pc = Host.addrOf (k + 3089)) (h : AtLeaves c F B V G ts s sp σ' lines st.data) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ BalanceRefused k s0 st' ∨ ∃ O σ'', (LinesOff c lines st'.data → AtProducts k c F (prodArgs c V s sp O) s sp σ'' lines st') ∧ Reaches s0 st') st := by
   have hS1 : S0 + 73728 ≤ c.S := hS
@@ -179,7 +184,7 @@ theorem leaves_products {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell
   obtain ⟨-, -, hcpy, -, -, -, hmal, -, hre, -, hfree, -⟩ := hB.contracts.1
   obtain ⟨_, hpd⟩ : ∃ k', Placed ProverX64V3Clmul.Field.Gf264x3F192Enumerate.code k' := placed_at hB (d := 3) (i := 9) rfl rfl
   refine (trees_start (O := fun _ ↦ (8, 0)) hp hE (by omega) hpc h hr).bind fun st1 ⟨h1, r1⟩ ↦ ?_
-  refine (sides_run hp hE (Sr := S0 + 15072) (by omega) (leafJob_allocs hB.list) hpr hpg (hmal.up (by omega)) (hre.up (by omega)) hsort _ 0 _ st1 (Nat.le_refl _) h1 r1).bind fun st2 h2 ↦ ?_
+  refine (sides_run hp hE (Sr := S0 + 15296) (by omega) (leafJob_allocs hB.list) hpr hpg (hmal.up (by omega)) (hre.up (by omega)) (range_sorts hB) _ 0 _ st1 (Nat.le_refl _) h1 r1).bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨O, h2, r2⟩
   · exact .done _ (.inl h2)
   obtain ⟨⟨σ2, h3⟩, hpc2⟩ := h2
