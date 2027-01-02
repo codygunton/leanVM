@@ -45,6 +45,7 @@ structure RunT (c : Call) (lines : Nat → BitVec 64 × Nat) (bl : List Region) 
     (fun p ↦ oldLine c p ∨ ProofB c p) c.m0 d
   keep : ∀ b ∈ c.σ.live, 0 < b.2 → b ∉ c.h.proof.block 1 →
     (∀ i < c.X.T, b ≠ lineBlock (c.lines i)) → b ∈ σc.live
+  newLive : ∀ b ∈ σc.live, b ∉ c.σ.live → ∀ p, InRange b.1 b.2 p → Prov c p
   blocks : ∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → Prov c p
   blOff : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p ∧
     ¬InRange (reg c.m0 .rdx) psSize p ∧ ¬InRegions (hT c pv).blocks p
@@ -221,7 +222,7 @@ theorem RunT.same (h : RunT c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dm
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun _ q _ ↦ hag q
   refine ⟨(h.frame.trans f2).mono (fun _ h ↦ h.elim id False.elim)
-      (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
+      (fun _ h ↦ h.elim id False.elim), h.keep, h.newLive, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q _ ↦ hag q,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
@@ -241,7 +242,7 @@ theorem RunT.stackWrite (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
     Disp.shared_congr fun hT q hq ↦ hs q fun hw ↦
       h.stackX q (.inl (hW q hw)) (Disp.shared_of_array hT hq)
   refine ⟨(h.frame.trans f2).mono (fun p hp ↦ hp.elim id fun hw ↦ .inl (.inl (hW p hw)))
-      (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
+      (fun _ h ↦ h.elim id False.elim), h.keep, h.newLive, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q hq ↦ hs q fun hw ↦ h.stackX q (.inl (hW q hw)) hq,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
@@ -304,7 +305,8 @@ theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf
       · exact not_isNone_of_isSome (live_mapped hla hql hqin) hp
   refine ⟨Frame.drop_gift ((h.frame.trans hf).mono
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs))) fun _ h ↦ h)
-      (fun p hp ↦ ?_), fun q hq hpos' hpf hnl ↦ ?_, fun q hq ↦ ?_,
+      (fun p hp ↦ ?_), fun q hq hpos' hpf hnl ↦ ?_,
+    fun q hq ↦ h.newLive q (by rw [hl] at hq; exact List.mem_of_mem_erase hq), fun q hq ↦ ?_,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q (.tail _ hq) p hp,
     h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hboff q hq).1) (fun i hi hpos' ↦ ?_)
       fun q hq ↦ .inl (by rw [hl] at hq; exact List.mem_of_mem_erase hq),

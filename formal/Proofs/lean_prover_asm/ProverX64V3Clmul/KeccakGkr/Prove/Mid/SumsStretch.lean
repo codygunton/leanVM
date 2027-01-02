@@ -204,8 +204,8 @@ theorem sums_1018_1153 (hp : Placed WitnessProve.code k) (he : Entry c) (hH : Su
 theorem sums_883_1239 : Sums1239Stmt SumsH := fun hp he hH hA ↦ by
   have hH' := hH
   obtain ⟨-, -, -, -, hmal, hset, hfree, hmc⟩ := hH'
-  refine (to1018 hp he hmal hset hA).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
-  exact (sums_1018_1153 hp he hH h).bind fun _ ⟨_, h⟩ ↦ seg_1153_1239 hp he hfree hmal hmc h
+  refine andThen (to1018 hp he hmal hset hA) fun _ ⟨_, h⟩ ↦ ?_
+  exact thenRun (sums_1018_1153 hp he hH h) fun _ ⟨_, h⟩ ↦ seg_1153_1239 hp he hfree hmal hmc h
 
 end
 

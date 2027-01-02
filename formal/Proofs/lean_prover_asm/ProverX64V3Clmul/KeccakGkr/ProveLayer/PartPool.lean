@@ -80,7 +80,7 @@ theorem LRun.fixed_born (h : LRun c lines bl sp' pf' pv σc d) {x : BitVec 64} (
 /-- The slots across what leaves their bytes alone. -/
 theorem SlotsDone.move (hS : SlotsDone c E M σc lines d1 σ' lines' cs d2) {n : Nat} {J R : BitVec 64 → Prop} {e : DataMem} (ok : (partSlot E M).Ok c.X.T n J R (fun _ _ ↦ False) (fun _ _ ↦ True) e) {d3 : DataMem}
     (h : ∀ w < c.X.T, ∀ x, (partSlot E M).Line w x ∨ (∃ b ∈ (partSlot E M).slots.H w d2, InRange b.1 b.2 x) → d3.get? x = d2.get? x) : SlotsDone c E M σc lines d1 σ' lines' cs d3 := by
-  have hH : ∀ w < c.X.T, (partSlot E M).slots.H w d3 = (partSlot E M).slots.H w d2 := fun w hw ↦ ok.use.blocks w _ _ fun x hx ↦ h w hw x (.inl hx)
+  have hH : ∀ w < c.X.T, (partSlot E M).slots.H w d3 = (partSlot E M).slots.H w d2 := fun w hw ↦ ok.use.blocks w _ _ fun x hx ↦ h w hw x hx
   refine ⟨hS.tiles, fun w hw ↦ ok.use.keep w _ _ _ (hS.after w hw) fun x hx ↦ h w hw x (hx.imp_right fun hx ↦ hx), fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩
   · rw [hH w hw] at hb
     exact hS.live w hw b hb

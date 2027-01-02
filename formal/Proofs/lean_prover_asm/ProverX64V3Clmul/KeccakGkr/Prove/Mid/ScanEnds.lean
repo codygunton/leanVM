@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanKit
 public import ProverX64V3Clmul.KeccakGkr.Prove.SwCall
+public import ProverX64V3Clmul.KeccakGkr.Prove.Ends
 public import ProverX64V3Clmul.Runtime.StopIn
 public import ProverAsm.Runtime.X64.Reach
 public import ProverAsm.Runtime.X64.CommitStage
@@ -53,6 +54,16 @@ structure ScanEnds (k : Nat) (s0 : MachineState) (E Stp : MachineState → Prop)
 
 theorem ScanEnds.any : ScanEnds k s0 AtStop AtStop := ⟨fun _ _ _ h ↦ h.atStop, fun _ _ _ h ↦ h.atStop, fun ⟨_, _, _, _, h⟩ ↦ h⟩
 
+/-- **The scans' failures are refused allocations of the code** (`Refused`). -/
+theorem ScanEnds.refused : ScanEnds k s0 AllocStop (Refused k s0) where
+  malloc h ha hr hs := h.elim
+    (fun h ↦ .inl (.lib (stageOf_lib (scanRets_ok.1 _ (.head _)) rfl) (.inl hs) (h ▸ ha.answered hr)))
+    fun h ↦ .inl (.lib (stageOf_lib (scanRets_ok.1 _ (.tail _ (.head _))) rfl) (.inl hs) (h ▸ ha.answered hr))
+  realloc h ha hr hs := h.elim
+    (fun h ↦ .inl (.lib (stageOf_lib (scanRets_ok.1 _ (.tail _ (.tail _ (.head _)))) rfl) (.inl hs) (h ▸ ha.answered hr)))
+    fun h ↦ .inl (.lib (stageOf_lib (scanRets_ok.1 _ (.tail _ (.tail _ (.tail _ (.head _))))) rfl) (.inl hs) (h ▸ ha.answered hr))
+  grow := fun ⟨_, h1, h2, h3, h4⟩ ↦ .inl (.sub (stageOf_sub scanRets_ok.2.1 scanRets_ok.2.2.1 scanRets_ok.2.2.2) h1 h2 ⟨h3, .of_stop h4⟩)
+
 /-- **The scans' named stops.** -/
 theorem ScanEnds.stage : ScanEnds k s0 AllocStop (StageStop (scanStage k) s0) where
   malloc h ha hr hs := h.elim (fun h ↦ .lib (c := .c "malloc" (Host.addrOf (k + 317)) VecExit) (by simp [scanStage]) hs (h ▸ ha.answered hr))
@@ -67,15 +78,6 @@ theorem growOne_named {kg kf : Nat} (hp : Placed ProverX64V3Clmul.Std.RawVecGrow
     (hS : Sr + 96 ≤ S) : ProverX64V3Clmul.Runtime.GrowOneStopFor AllocStop ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 rt S := fun _ _ _ hm hf ↦
   (ProverAsm.Runtime.X64.GrowOneKg.grow_one_run hp (ProverAsm.Runtime.X64.FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega) hm).mono
     fun _ h ↦ h.imp_right fun h ↦ (h.2 hf).alloc
-
-/-- **`At2.walk` with the run from its start**: each leaf's continuation is given that `st` reaches the leaf's state. -/
-theorem walkReach {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
-    {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel)
-    {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv)
-    {R : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches st st' →
-      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st :=
-  walk_thenReach hp hw hA.wf hret hA.pc hA.m cont
 
 /-- **A call of `l` that returned with RAX `v`**, from the run to its return. -/
 theorem answered_of {l : Label} {s c r : MachineState} {v : BitVec 64} {i : Nat} (h0 : Reaches s c) (hpc : c.pc = Kraken.label! l)

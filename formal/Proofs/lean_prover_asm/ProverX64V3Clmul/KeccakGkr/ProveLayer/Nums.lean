@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt wordAt_of_natAt eAt_of_f192At claimBlocks vecBlock WitnessMAt)
 open ProverAsm.Model.KeccakGkr.Stage (packLog)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Row (LayerArgs LayerEntry)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry)
 
 @[expose] public section
 
@@ -47,7 +47,7 @@ section
 variable [Host] {rt : Runtime} {S off dd : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
 /-- **The entry's numbers.** -/
-theorem Row.LayerEntry.nums (h : LayerEntry rt S tb cell off a dd m0) : Nums (a.call rt S m0) (packLog a.steps) dd := by
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.nums (h : LayerEntry rt S tb cell off a dd m0) : Nums (a.call rt S m0) (packLog a.steps) dd := by
   obtain ⟨h5, hn⟩ := ProverAsm.Model.KeccakGkr.Stage.packLog_spec a.steps
   have hs : a.witness.shape = ⟨packLog a.steps + 4, 12⟩ := ProverAsm.Model.KeccakGkr.Stage.stageWitness_shape a.steps a.col a.fresh
   have hw := h.blocks.1
@@ -168,5 +168,5 @@ end
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer
 
-#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry.nums
+#guard_axioms ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.nums
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.claim_vec

@@ -136,7 +136,7 @@ theorem jtWords_place [Host] (m : MachineData) (V : Nat → BitVec 64) {w : Writ
   · exact ⟨_, rfl, by simp [lay], by show 4 * j + 4 ≤ 16; omega⟩
 
 section
-variable [Host] {V : Nat → BitVec 64} {mA mB : MachineData} {S : SState} {wr : List (Nat × Nat)}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {mA mB : MachineData} {S : SState} {wr : List (Nat × Nat)}
 
 /-- A word that no write covers is the cut's. -/
 theorem kept_byte (hwf : (lay.env mA V).WFRo) (hm : Match (lay.env mA V) S mB) (hleaf : leafOk lay S = true) (hcov : S.mem.all (wCov wr) = true)
@@ -214,13 +214,13 @@ theorem seg_words {s s' : St} {T : CutT} (hA : AtSt s V mA) (hN : AtCut lay T V 
 end
 
 section
-variable [Host] {V : Nat → BitVec 64} {k : Nat}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {k : Nat}
 
 /-- **A segment**: from the state `s` at directive `i` the machine reaches `s'` at directive `j`, the regions where they were and the memory outside them kept. -/
 theorem seg_ok (hp : Placed code k) {s s' : St} {i j : Nat} {need wr : List (Nat × Nat)} {stp : Step} (h : segOk s i need wr s' j stp = true)
     (hfr : ∀ i < 4540, inRs wr i = false → ∀ v, s'.f i = some v → s.f i = some v) (hJ : JumpsOk V [stp]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
-    (hA : AtSt s V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ AtSt s' V st'.data ∧ Keeps lay V st.data st'.data) st := by
+    (hA : AtSt s V st.data) (hC : RgIn C.Rd C.Wr lay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ AtSt s' V st'.data ∧ Keeps lay V st.data st'.data) st := by
   unfold segOk at h
   split at h
   · rename_i lf hrun
@@ -250,7 +250,7 @@ theorem seg_ok (hp : Placed code k) {s s' : St} {i j : Nat} {need wr : List (Nat
           obtain ⟨⟨rfl, rfl⟩, hl⟩ := hstop
           exact ⟨fun _ ↦ trivial, fun env st' hv hok ↦ (Stop.Ok.jmpAt_pc hok (hJ _ List.mem_cons_self env hv)).trans (hp.label hl)⟩
       | _ => intro hstop; cases hstop
-    refine walk_then hp hrun hN.1 ⟨hends.1 _, trivial⟩ hpc hN.2 ⟨fun st' ⟨hm, _, hok⟩ ↦ .done _ ?_, trivial⟩
+    refine walk_thenC hp hrun hN.1 ⟨hends.1 _, trivial⟩ hC hpc hN.2 ⟨fun st' ⟨hm, _, hok⟩ ↦ .done _ ?_, trivial⟩
     exact ⟨hends.2 _ _ rfl hok, seg_words hA hN hm hedge hleaf hcov hval hfr, leaf_keeps hN hm hedge hleaf⟩
   · cases h
 

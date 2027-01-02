@@ -57,7 +57,7 @@ structure TailOut [Host] (c : DispCtx) (X : BitVec 64 → Prop) (G : BitVec 64) 
   zLive : (Z, 1944) ∈ σ'.live
   zOff : ∀ q, InRange Z 1944 q → ¬ X q ∧ ¬ skipK.Stk c q
   live : ∀ x ∈ σ.live, x ∉ Sl → x ≠ (G, 24 * gcap) → x ∈ σ'.live
-  back : ∀ x ∈ σ'.live, x ∈ σ.live ∨ ∀ q, InRange x.1 x.2 q → ¬ X q
+  back : ∀ x ∈ σ'.live, x ∈ σ.live ∨ ∀ q, InRange x.1 x.2 q → ¬ X q ∧ ¬ skipK.Stk c q
   threads : SameThreads σ σ'
 
 end
@@ -70,7 +70,7 @@ variable [Host] {c : DispCtx} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} 
 theorem LSt.self {r : Nat} (h : LSt c r X dr m0 σ m) {X' : BitVec 64 → Prop} (hX : ∀ q, X' q → X q) {Ls : List (BitVec 64 × Nat)}
     (hl : ∀ x ∈ Ls, x ∈ σ.live) (ho : ∀ x ∈ Ls, ∀ q, InRange x.1 x.2 q → ¬ X' q ∧ ¬ skipK.Stk c q) :
     Hp c r X' Ls [(0, 16)] m σ m := by
-  refine ⟨⟨h.fr, ?_, h.rsp, h.df, h.stk, h.rt, ?_, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩, hl, fun x hx q hq ↦ (ho x hx q hq).1⟩
+  refine ⟨⟨h.fr, ?_, h.rsp, h.df, rfl, h.stk, h.rt, ?_, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩, hl, fun x hx q hq ↦ (ho x hx q hq).1⟩
   · rintro q (hq | ⟨x, hx, hq⟩)
     · exact h.off q (hX q hq)
     · exact (ho x hx q hq).2
@@ -113,7 +113,7 @@ theorem LSt.then {dr : List (Nat × Nat)} {m0 m : MachineData} {r r' : Nat} {X' 
     (h3 : ∀ ab ∈ dr, ab ∈ dr'') (h4 : ∀ ab ∈ dr', ab ∈ dr'') : LSt c r' Y dr'' m0 σ' m' :=
   ((h.sub h1).trans (h'.sub h2)).mono_dr fun ab hab ↦ (List.mem_append.mp hab).elim (h3 ab) (h4 ab)
 
-/-- **From the dispatch's end to the end of the skip phase** (`2689` to `2952`), or a stop. -/
+/-- **From the dispatch's end to the end of the skip phase** (`2689` to `2952`), or a refused allocation. -/
 theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Sp : Nat} (hSp : Sp + 6760 ≤ c.S)
     (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp) (hset : MemsetSpec c.rt Sp)
@@ -129,7 +129,7 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (h208 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 208) 8 p.toNat)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 T) (h13 : reg st.data .r13 = p)
     (W : TailWords c X G gcap s bin σ st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ',
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨ (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ',
       TailOut c X G gcap (mBlocks pl 0 T ++ [(p, 128 * T)]) s (mTotal pl tv 0 T fun _ _ ↦ 0#64) bin σ st.data Z σ' st'.data)) st := by
   have hSi : Sp + 8 ≤ c.S := by omega
   have hgc := W.gcap0
@@ -138,7 +138,7 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
   have hGn : (G, 24 * gcap) ∉ mBlocks pl 0 T ++ [(p, 128 * T)] := fun h ↦ H0.offX _ h G (inRange_self hgpos) (W.gX _ (inRange_self hgpos))
   have hGs : ∀ q, InRange G (24 * gcap) q → ¬ skipK.Stk c q := fun q hq ↦ H0.ls.off q (.inl (W.gX q hq))
   -- the merge
-  refine Eventually.bind (pay_run hp hSi hca hfree hT1 hT64 hpc H0 hnd hs h112 h176 h208 h12 h13) fun st1 h1 ↦ ?_
+  refine Eventually.bind (eventually_reaches (pay_run hp hSi hca hfree hT1 hT64 hpc H0 hnd hs h112 h176 h208 h12 h13)) fun st1 ⟨h1, z1⟩ ↦ ?_
   rcases h1 with h1 | ⟨pc1, Q, σ1, L1, ⟨Ql, Qo⟩, qa1, t1, l1, k1, Qn, r1⟩
   · exact .done _ (.inl h1)
   have hG1 : (G, 24 * gcap) ∈ σ1.live := l1 _ W.gLive hGn
@@ -151,12 +151,12 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
       · exact ⟨fun h ↦ h.2 hq, hGs q hq⟩)
   have hk1 : ∀ q, OffG X G (24 * gcap) q → st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ (L1.keep q hq.1).1
   -- the tables
-  refine Eventually.bind (table_run hp hpn hpp hSp hmal hset hmove hfree pc1 Hp1 (W.evalC.keep fun q hq ↦ hk1 q (hq.elim (W.evalC.oneX q) (W.evalC.spillX q)))
+  refine Eventually.bind (eventually_reaches (table_run hp hpn hpp hSp hmal hset hmove hfree pc1 Hp1 (W.evalC.keep fun q hq ↦ hk1 q (hq.elim (W.evalC.oneX q) (W.evalC.spillX q)))
     (L1.f192 (by decide) (fun i hi ab hab ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
-      rcases hab with rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) W.sAt)) fun st2 h2 ↦ ?_
+      rcases hab with rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) W.sAt))) fun st2 ⟨h2, z2⟩ ↦ ?_
   rcases h2 with h2 | ⟨pc2, B, σ2, H2, lv2, Bo, t2, w28, w36, w44, tab2, r2⟩
-  · exact .done _ (.inl h2)
+  · exact .done _ (.inl (layer_up h2 z1))
   have Bl : (B, 344064) ∈ σ2.live := by rw [lv2]; exact List.mem_cons_self
   have ho2 : ∀ x ∈ [(Q, 3640), (G, 24 * gcap), (B, 344064)], ∀ q, InRange x.1 x.2 q →
       ¬ OffG X G (24 * gcap) q ∧ ¬ skipK.Stk c q := by
@@ -170,10 +170,10 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     H2.ls.self (fun q h ↦ .inl h) (by simp [lv2, Ql, hG1]) ho2
   have hk2 : ∀ q, OffG X G (24 * gcap) q → st2.data.dmem.get? q = st1.data.dmem.get? q := fun q hq ↦ (H2.ls.keep q (.inl hq)).1
   -- the buffer and the indices
-  refine Eventually.bind (idx_run hp hSi hca hSi hmc pc2 Hp2 (W.idxC.keep fun q hq ↦ (hk2 q (hq.elim (W.idxC.highX q) (W.idxC.lowX q))).trans
-      (hk1 q (hq.elim (W.idxC.highX q) (W.idxC.lowX q)))) w36 w44 (r2.trans r1)) fun st3 h3 ↦ ?_
+  refine Eventually.bind (eventually_reaches (idx_run hp hSi hca hSi hmc pc2 Hp2 (W.idxC.keep fun q hq ↦ (hk2 q (hq.elim (W.idxC.highX q) (W.idxC.lowX q))).trans
+      (hk1 q (hq.elim (W.idxC.highX q) (W.idxC.lowX q)))) w36 w44 (r2.trans r1))) fun st3 ⟨h3, _⟩ ↦ ?_
   rcases h3 with h3 | ⟨pc3, Z, σ3, H3, lv3, Zo, t3, wi, w48, w80, r9, rdx, rsi, r13, rbx⟩
-  · exact .done _ (.inl h3)
+  · exact .done _ (.inl (layer_up h3 (z1.trans z2)))
   have Zl : (Z, 1944) ∈ σ3.live := by rw [lv3]; exact List.mem_cons_self
   have hZo : ∀ q, InRange Z 1944 q → ¬ XL (OffG X G (24 * gcap)) [(Q, 3640), (G, 24 * gcap), (B, 344064)] q ∧ ¬ skipK.Stk c q :=
     fun q hq ↦ ⟨(Zo q hq).1, (Zo q hq).2.1⟩
@@ -267,14 +267,14 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
         have h := A.back x hx
         rw [lv3, lv2] at h
         rcases List.mem_cons.mp h with rfl | h
-        · exact .inr fun q hq h ↦ (hZo q hq).1 (hXL q h)
+        · exact .inr fun q hq ↦ ⟨fun h ↦ (hZo q hq).1 (hXL q h), (hZo q hq).2⟩
         · rcases List.mem_cons.mp h with rfl | h
-          · exact .inr fun q hq h ↦ (Bo q hq).1 (by
+          · exact .inr fun q hq ↦ ⟨fun h ↦ (Bo q hq).1 (by
               by_cases hg : InRange G (24 * gcap) q
               · exact .inr ⟨(G, 24 * gcap), by simp, hg⟩
-              · exact .inl ⟨h, hg⟩)
+              · exact .inl ⟨h, hg⟩), (Bo q hq).2⟩
           · rcases k1 x h with rfl | h
-            · exact .inr fun q hq h ↦ (Qo q hq).1 h
+            · exact .inr fun q hq ↦ Qo q hq
             · exact .inl h
       threads := ⟨A.th.1.trans (t3.1.trans (t2.1.trans t1.1)), A.th.2.trans (t3.2.trans (t2.2.trans t1.2))⟩ }
 

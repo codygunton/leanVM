@@ -114,33 +114,33 @@ end
 
 public section
 
-sym_walk kgpA := run Row.layerCode jumpTargets [337] 328 gpA
-sym_walk kgpB := run Row.layerCode jumpTargets [] 337 gpB
-sym_walk kgpC := run Row.layerCode jumpTargets [10499] 346 (libS "calloc")
-sym_walk kgpD := run Row.layerCode jumpTargets [365, 9943, 10504] 352 gpD
-sym_walk kgpE := run Row.layerCode jumpTargets [] 365 (libS "malloc")
-sym_walk kgpF := run Row.layerCode jumpTargets [385, 10376] 368 gpF
-sym_walk kgpG := run Row.layerCode jumpTargets [] 465 (libS "free")
-sym_walk kgpH := run Row.layerCode jumpTargets [365, 471] 467 cpT
-sym_walk krf346 := run Row.layerCode jumpTargets [] 346 rf51
-sym_walk krf352 := run Row.layerCode jumpTargets [] 352 rf51
-sym_walk krf368 := run Row.layerCode jumpTargets [] 368 rf51
+sym_walk kgpA := run Rows.layerCode jumpTargets [337] 328 gpA
+sym_walk kgpB := run Rows.layerCode jumpTargets [] 337 gpB
+sym_walk kgpC := run Rows.layerCode jumpTargets [10499] 346 (libS "calloc")
+sym_walk kgpD := run Rows.layerCode jumpTargets [365, 9943, 10504] 352 gpD
+sym_walk kgpE := run Rows.layerCode jumpTargets [] 365 (libS "malloc")
+sym_walk kgpF := run Rows.layerCode jumpTargets [385, 10376] 368 gpF
+sym_walk kgpG := run Rows.layerCode jumpTargets [] 465 (libS "free")
+sym_walk kgpH := run Rows.layerCode jumpTargets [365, 471] 467 cpT
+sym_walk krf346 := run Rows.layerCode jumpTargets [] 346 rf51
+sym_walk krf352 := run Rows.layerCode jumpTargets [] 352 rf51
+sym_walk krf368 := run Rows.layerCode jumpTargets [] 368 rf51
 
-theorem okgpA : ∃ lv, run Row.layerCode jumpTargets [337] 328 gpA = some lv ∧ lv.all (fun lf ↦ deadLf [(.cmp .eq .W64 (.var 0) (.lit 0), true)] lf || [toGpA].any (·.ok lf)) = true := ⟨_, kgpA, by heavy_decide⟩
-theorem okgpB : ∃ lv, run Row.layerCode jumpTargets [] 337 gpB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpB].any (·.ok lf)) = true := ⟨_, kgpB, by heavy_decide⟩
-theorem okgpC : ∃ lv, run Row.layerCode jumpTargets [10499] 346 (libS "calloc") = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpC].any (·.ok lf)) = true := ⟨_, kgpC, by heavy_decide⟩
-theorem okgpD : ∃ lv, run Row.layerCode jumpTargets [365, 9943, 10504] 352 gpD = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpD].any (·.ok lf)) = true := ⟨_, kgpD, by heavy_decide⟩
-theorem okgpE : ∃ lv, run Row.layerCode jumpTargets [] 365 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpE].any (·.ok lf)) = true := ⟨_, kgpE, by heavy_decide⟩
-theorem okgpF : ∃ lv, run Row.layerCode jumpTargets [385, 10376] 368 gpF = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpF].any (·.ok lf)) = true := ⟨_, kgpF, by heavy_decide⟩
-theorem okgpG : ∃ lv, run Row.layerCode jumpTargets [] 465 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpG].any (·.ok lf)) = true := ⟨_, kgpG, by heavy_decide⟩
-theorem okgpH : ∃ lv, run Row.layerCode jumpTargets [365, 471] 467 cpT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpH 365 true, toGpH 471 false].any (·.ok lf)) = true := ⟨_, kgpH, by heavy_decide⟩
-theorem okrf346 : ∃ lv, run Row.layerCode jumpTargets [] 346 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10503 2].any (·.ok lf)) = true := ⟨_, krf346, by heavy_decide⟩
-theorem okrf352 : ∃ lv, run Row.layerCode jumpTargets [] 352 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10508 2].any (·.ok lf)) = true := ⟨_, krf352, by heavy_decide⟩
-theorem okrf368 : ∃ lv, run Row.layerCode jumpTargets [] 368 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10380 8].any (·.ok lf)) = true := ⟨_, krf368, by heavy_decide⟩
+theorem okgpA : ∃ lv, run Rows.layerCode jumpTargets [337] 328 gpA = some lv ∧ lv.all (fun lf ↦ deadLf [(.cmp .eq .W64 (.var 0) (.lit 0), true)] lf || [toGpA].any (·.ok lf)) = true := ⟨_, kgpA, by heavy_decide⟩
+theorem okgpB : ∃ lv, run Rows.layerCode jumpTargets [] 337 gpB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpB].any (·.ok lf)) = true := ⟨_, kgpB, by heavy_decide⟩
+theorem okgpC : ∃ lv, run Rows.layerCode jumpTargets [10499] 346 (libS "calloc") = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpC].any (·.ok lf)) = true := ⟨_, kgpC, by heavy_decide⟩
+theorem okgpD : ∃ lv, run Rows.layerCode jumpTargets [365, 9943, 10504] 352 gpD = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpD].any (·.ok lf)) = true := ⟨_, kgpD, by heavy_decide⟩
+theorem okgpE : ∃ lv, run Rows.layerCode jumpTargets [] 365 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpE].any (·.ok lf)) = true := ⟨_, kgpE, by heavy_decide⟩
+theorem okgpF : ∃ lv, run Rows.layerCode jumpTargets [385, 10376] 368 gpF = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpF].any (·.ok lf)) = true := ⟨_, kgpF, by heavy_decide⟩
+theorem okgpG : ∃ lv, run Rows.layerCode jumpTargets [] 465 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpG].any (·.ok lf)) = true := ⟨_, kgpG, by heavy_decide⟩
+theorem okgpH : ∃ lv, run Rows.layerCode jumpTargets [365, 471] 467 cpT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpH 365 true, toGpH 471 false].any (·.ok lf)) = true := ⟨_, kgpH, by heavy_decide⟩
+theorem okrf346 : ∃ lv, run Rows.layerCode jumpTargets [] 346 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10503 2].any (·.ok lf)) = true := ⟨_, krf346, by heavy_decide⟩
+theorem okrf352 : ∃ lv, run Rows.layerCode jumpTargets [] 352 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10508 2].any (·.ok lf)) = true := ⟨_, krf352, by heavy_decide⟩
+theorem okrf368 : ∃ lv, run Rows.layerCode jumpTargets [] 368 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10380 8].any (·.ok lf)) = true := ⟨_, krf368, by heavy_decide⟩
 
-theorem call345 : (345, some "calloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
-theorem call351 : (351, some "calloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
-theorem call367 : (367, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call345 : (345, some "calloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
+theorem call351 : (351, some "calloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
+theorem call367 : (367, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 /-! ## The numbers of a group -/
 
@@ -211,7 +211,7 @@ variable [Host] {k S : Nat} {c : LCall} {P d₀ : Nat} {lines : Nat → BitVec 6
 abbrev Wg3 (c : LCall) (ob sb : BitVec 64) : List (Nat × BitVec 64) := [(80, ob), (48, sb), (176, c.wb.1 + BitVec.ofNat 64 40)]
 
 /-- **One group**, from `365`, or an allocation was refused. -/
-theorem grp_step (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) (f0 : FWs c s0.data.dmem (Wg3 c ob sb)) {d : Nat} (hd : d < 24) (Q : GrpAt k c lines ob sb bl0 σ0 s0 365 d σ st) :
+theorem grp_step (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) (f0 : FWs c s0.data.dmem (Wg3 c ob sb)) {d : Nat} (hd : d < 24) (Q : GrpAt k c lines ob sb bl0 σ0 s0 365 d σ st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ σ', GrpAt k c lines ob sb bl0 σ0 s0 (if d + 1 = 24 then 471 else 365) (d + 1) σ' st') st := by
   have H := Q.at_
   have f := Q.ke.fw f0
@@ -389,7 +389,7 @@ theorem grp_step (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N 
     exact .done _ (.inl ⟨σ3, fin _ _ _ H11 W11⟩)
 
 /-- **All groups.** -/
-theorem grp_loop (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) (f0 : FWs c s0.data.dmem (Wg3 c ob sb)) : ∀ m d, m + 1 + d = 24 → ∀ σ st, GrpAt k c lines ob sb bl0 σ0 s0 365 d σ st →
+theorem grp_loop (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) (f0 : FWs c s0.data.dmem (Wg3 c ob sb)) : ∀ m d, m + 1 + d = 24 → ∀ σ st, GrpAt k c lines ob sb bl0 σ0 s0 365 d σ st →
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ σ', GrpAt k c lines ob sb bl0 σ0 s0 471 24 σ' st') st
   | 0, d, hd, σ, st, Q => by
     obtain rfl : d = 23 := by omega
@@ -401,7 +401,7 @@ theorem grp_loop (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N 
 variable {σc : RtState} {rounds eqb wt : BitVec 64}
 
 /-- From `328` to `337`: the `eq` table is freed. -/
-theorem grp_free (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {T : Nat} (hP : P ≤ 51) (H : AtL k c lines [(wt, 24 * T), (eqb, 24 * 2 ^ (P - 4)), (rounds, 16)] c.sp c.pf c.h.proof σc 328 st)
+theorem grp_free (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {T : Nat} (hP : P ≤ 51) (H : AtL k c lines [(wt, 24 * T), (eqb, 24 * 2 ^ (P - 4)), (rounds, 16)] c.sp c.pf c.h.proof σc 328 st)
     (fw : FWs c st.data.dmem (Wtw c ++ W132 c P rounds eqb)) (rdi : reg st.data .rdi = BitVec.ofNat 64 T) (r13 : reg st.data .r13 = BitVec.ofNat 64 T) (r14 : reg st.data .r14 = eqb) (r15 : reg st.data .r15 = wt) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', AtL k c lines [(wt, 24 * T), (rounds, 16)] c.sp c.pf c.h.proof σ' 337 st' ∧ FWs c st'.data.dmem ([(2448, BitVec.ofNat 64 T), (2456, wt), (2464, BitVec.ofNat 64 T)] ++ (Wtw c ++ W132 c P rounds eqb)) ∧
       BlSame [(wt, 24 * T), (rounds, 16)] st.data.dmem st'.data.dmem) st := by
@@ -428,7 +428,7 @@ theorem grp_free (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {T 
 abbrev Wgb (c : LCall) (P T : Nat) (rounds wt : BitVec 64) : List (Nat × BitVec 64) := [(2448, BitVec.ofNat 64 T), (2456, wt), (2464, BitVec.ofNat 64 T)] ++ (Wtw c ++ (W132 c P rounds 0).drop 4)
 
 /-- From `337` to `346`: a block of zeros for `order`. -/
-theorem grp_ob (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) {T : Nat} {st2 : MachineState} {σ2 : RtState} (H2 : AtL k c lines [(wt, 24 * T), (rounds, 16)] c.sp c.pf c.h.proof σ2 337 st2)
+theorem grp_ob (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) {T : Nat} {st2 : MachineState} {σ2 : RtState} (H2 : AtL k c lines [(wt, 24 * T), (rounds, 16)] c.sp c.pf c.h.proof σ2 337 st2)
     (fca : FWs c st2.data.dmem [(48, c.ca)]) (f2 : FWs c st2.data.dmem (Wgb c P T rounds wt)) :
     Eventually (step1 Host.exe) (OutL k st2 fun st' ↦ ∃ ob σ', AtL k c lines [(ob, 76800), (wt, 24 * T), (rounds, 16)] c.sp c.pf c.h.proof σ' 346 st' ∧ reg st'.data .rax = ob ∧ ob ≠ 0 ∧ reg st'.data .rbx = 1600#64 ∧
       FWs c st'.data.dmem ((1088, c.wb.1) :: Wgb c P T rounds wt) ∧ BytesAt st'.data.dmem ob (List.replicate 76800 0) ∧ BlSame [(wt, 24 * T), (rounds, 16)] st2.data.dmem st'.data.dmem) st2 := by
@@ -443,7 +443,7 @@ theorem grp_ob (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : 
   refine .done _ (.inl ⟨_, σ4, H4, rfl, hne4, (K4.regs .rbx rfl).trans (W3.reg (v := .lit 1600) (by simp [toGpB]) rfl), K4.fw f3, Z4, (W3.blocks he H2.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl).trans B4⟩)
 
 /-- From `346` to `365`: a block of zeros for `starts`. -/
-theorem grp_sb (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {T : Nat} {st4 : MachineState} {σ4 : RtState} {ob : BitVec 64} (H4 : AtL k c lines [(ob, 76800), (wt, 24 * T), (rounds, 16)] c.sp c.pf c.h.proof σ4 346 st4)
+theorem grp_sb (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {T : Nat} {st4 : MachineState} {σ4 : RtState} {ob : BitVec 64} (H4 : AtL k c lines [(ob, 76800), (wt, 24 * T), (rounds, 16)] c.sp c.pf c.h.proof σ4 346 st4)
     (hob : reg st4.data .rax = ob) (hne4 : ob ≠ 0) (rbx4 : reg st4.data .rbx = 1600#64) (f4 : FWs c st4.data.dmem ((1088, c.wb.1) :: Wgb c P T rounds wt)) (Z4 : BytesAt st4.data.dmem ob (List.replicate 76800 0)) :
     Eventually (step1 Host.exe) (OutL k st4 fun st' ↦ ∃ sb σ', GrpAt k c lines ob sb [(wt, 24 * T), (rounds, 16)] σ' st' 365 0 σ' st' ∧
       FWs c st'.data.dmem ([(176, c.wb.1 + BitVec.ofNat 64 40), (336, 1600#64), (48, sb)] ++ ((80, ob) :: (1088, c.wb.1) :: Wgb c P T rounds wt)) ∧ BlSame [(wt, 24 * T), (rounds, 16)] st4.data.dmem st'.data.dmem) st4 := by
@@ -484,7 +484,7 @@ theorem grp_sb (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {T : 
   exact .done _ (.inl ⟨sb, σ6, G7, f7, B07⟩)
 
 /-- **The positions, grouped by each digit of their weights.** -/
-theorem groups_run (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) (Q : At328 k c P d₀ rounds eqb wt lines σc st) :
+theorem groups_run (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d₀) (Q : At328 k c P d₀ rounds eqb wt lines σc st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ ob sb σ', At471 k c P d₀ rounds wt ob sb lines σ' st') st := by
   obtain ⟨H, fw, rdi, r13, r14, r15, hro, hwt⟩ := Q
   generalize hT : 2 * heldOf c.w.written (2 ^ (P - 5)) = T at *

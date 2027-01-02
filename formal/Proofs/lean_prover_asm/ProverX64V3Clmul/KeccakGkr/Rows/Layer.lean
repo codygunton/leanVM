@@ -1,18 +1,24 @@
-import ProverAsm.Contract.Bus.Rows.Kit
-import ProverAsm.Commit.X64.CallMatrixTarget
-import ProverAsm.Model.KeccakGkr.Stage.LayerAt
-import ProverX64V3Clmul.KeccakGkr.Rows.Stack
-import ProverX64V3Clmul.KeccakGkr.WitLayer.WordsTarget
-import ProverX64V3Clmul.KeccakGkr.Prove.TCallShared
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
+module
+
+public import ProverAsm.Contract.Bus.Rows.Kit
+public import ProverAsm.Commit.X64.CallIndex
+public import ProverAsm.Contract.Prove.HoldCommit
+public import ProverAsm.Model.KeccakGkr.Stage.LayerAt
+public import ProverAsm.Runtime.X64.HoleOff
+public import ProverX64V3Clmul.KeccakGkr.Rows.Stack
+public import ProverX64V3Clmul.KeccakGkr.WitLayer.WordsTarget
+public import ProverX64V3Clmul.KeccakGkr.Prove.TCallShared
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
 import ProverAsm.Heavy
 
 /-!
 # C9.13 and C9.14: `prover::prove_layer`, a layer of the Keccak GKR
+
+What the two rows share, and the text of C9.14 (`LayerTablesAndPass`). The text of C9.13 is beside its proof (`ProveLayer/LayerSkipTarget.lean`).
 
 Both rows start at the ENTRY of `prove_layer` with its landed precondition (`ProveLayerPre`, `LayerImage`) and the facts that the code needs besides (`LayerEntry`). A start inside the function would have
 to name each register and each word of the frame that the code reads later. The full state at a cut is a lemma of the proof side, which the next row's proof uses.
@@ -31,12 +37,14 @@ namespace ProverX64V3Clmul.KeccakGkr.Rows
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap psSize)
-open ProverAsm.Contract.Prove.EntryImage (LinkOk proveImageAll)
+open ProverAsm.Contract.Prove.EntryImage (FixedByte LinkOk proveImageAll)
 open ProverAsm.Contract.Prove.Cut ProverAsm.Model.KeccakGkr.Stage
 open ProverAsm.Contract.Bus.Rows (BusCalls BodyKept rbpSlots)
 open ProverX64V3Clmul.KeccakGkr.Prove (ProveLayerPre ProveLayerPost LayerImage proveLayerSym scratchBlocks claimBlocks drive drive_bind)
 open ProverX64V3Clmul.KeccakGkr
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
+
+@[expose] public section
 
 abbrev layerCode : List Directive := ProverProveLayer.code
 
@@ -90,7 +98,9 @@ abbrev layerFrame : Nat := 74536
 
 Each premise and who gives it:
 
-- `link`: the file's objects are where its link puts them, by which the constants are aligned. The call's `CallImage`;
+- `link`: the file's objects are where its link puts them, by which the constants are aligned and no vtable of a job wraps around. The call's `CallImage`;
+- `index`: the offset word of each `tls_index` is `0`, as the loader wrote it: the jobs read their worker's number through one. `KeccakCall.index`, and no code writes these words (`image`);
+- `threads`: no word of a thread is one that the program only reads, so a job's constants stay. `KeccakCall.threads`;
 - `column`: the column is the one that the witness's build writes for the steps' inputs (`Witness::write_committed`, the KECCAK column of the build). With it the code's layer is the specification's
   (`LayerEntry.model`), and the witness has each block that a job asks for (`LayerEntry.blocks`);
 - `reads`: the witness's bytes are data memory, and the 88 bytes of the witness itself are among them. Prove's frame, which has the result of `from_committed`;
@@ -104,6 +114,8 @@ structure LayerEntry [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off 
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
   link : LinkOk proveImageAll
+  index : ∀ l ∈ proveImageAll.tls, ProverAsm.Runtime.WordAt m.dmem (addrOf l + 8#64) 8 0
+  threads : ∀ i < a.X.T, ∀ q, TlsByte ⟨a.X.tbs, off, a.lines⟩ i q → ¬FixedByte q
   step : reg m .r8 = BitVec.ofNat 64 d ∧ d < keccakDepth
   column : ∃ inputs : Array LeanVM.Semantics.KeccakState, inputs.size = a.steps ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog a.steps) inputs a.col
   point : a.claim.point.length = packLog a.steps + 1
@@ -176,27 +188,11 @@ theorem tableBound_isCall : tableBound = 6709 ∧ 6708 ∈ Deployment.C2.Target.
 
 /-! ## The rows -/
 
-/-- **A row of `prove_layer`**: from its entry, for each call, the run comes to `Cut`, or an allocation was refused. -/
+/-- **A row of `prove_layer`**: from its entry, for each call, the run comes to `Cut`, or an allocation was refused. No state of the library has data in the hole (`HoleOff`), as at the rows of the opening. -/
 def FromLayer [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat)
     (Cut : (k S : Nat) → (a : LayerArgs) → (d : Nat) → (m0 : MachineData) → MachineState → Prop) : Prop :=
-  BusCalls rt S0 Sw tb cell off → ∀ k, Placed layerCode k → ∀ S a d m0, layerStack S0 ≤ S → rt.budget = S0 → LayerEntry rt S tb cell off a d m0 →
+  BusCalls rt S0 Sw tb cell off → HoleOff rt → ∀ k, Placed layerCode k → ∀ S a d m0, layerStack S0 ≤ S → rt.budget = S0 → LayerEntry rt S tb cell off a d m0 →
     Eventually (step1 Host.exe) (fun st ↦ Cut k S a d m0 st ∨ LayerRefused k ⟨m0, Kraken.label! proveLayerSym⟩ st) ⟨m0, Kraken.label! proveLayerSym⟩
-
-/-- **C9.13, the product polynomial and the skip rounds** (`prover.rs`): from the entry of `prove_layer` to two cuts.
-
-*The product is sent* (the return of the 47th `add_scalar`): the transcript has the specification's 47 coefficients for the layer's masks, and no challenge is drawn after them (`layerSent`). So the point `s`,
-which the code draws next, depends on all of them.
-
-*The skip rounds are done* (block 375): `s` is drawn and four rounds over the packs of a group are done, from sums of bit products. There the machine holds the specification's state (`layerAt 4`): the
-transcript with the four messages, the four challenges in the order of the draws, and the claim's value, which is the last message's polynomial at the last challenge (`value_round`).
-
-The sums by which the code makes these messages are on the written blocks and, once, the padding block. Whether the thread itself or the pool's workers add them up is not visible in the state. The one
-other end is a refused allocation. -/
-def JoinedLayerSkip [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  (FromLayer rt S0 Sw tb cell off fun k S a d m0 st ↦ st.pc = Host.addrOf (k + productSent) ∧ ∃ σ' lines own sp pf, LayerKept rt S tb a m0 σ' lines own st.data ∧
-    drive (layerSent a.word (packLog a.steps) d a.claim) a.sponge a.proof = some ((), sp, pf) ∧ LayerTranscript own σ' a m0 sp pf st.data) ∧
-  FromLayer rt S0 Sw tb cell off fun _ S a d m0 st ↦ st.pc = Kraken.label! ".LProverProveLayer_375" ∧ ∃ σ' lines own x sp pf, LayerKept rt S tb a m0 σ' lines own st.data ∧
-    drive (a.at_ d 4) a.sponge a.proof = some (x, sp, pf) ∧ LayerTranscript own σ' a m0 sp pf st.data ∧ RoundHeld own a m0 x st.data
 
 /-- **C9.14, the rounds over the table, and the whole layer**: from the entry of `prove_layer` to three cuts.
 
@@ -249,11 +245,11 @@ theorem LayerEntry.blocks [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} 
   omega
 
 /-- **C9.14 gives `prove_layer`'s contract**, the postcondition that the depth loop takes, and a refused allocation as the one other end. -/
-theorem layerReturn_contract [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {off : Nat} (h : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls rt S0 Sw tb cell off) {k S d : Nat} {m0 : MachineData}
+theorem layerReturn_contract [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {off : Nat} (h : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) {k S d : Nat} {m0 : MachineData}
     (hp : Placed layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (hE : LayerEntry rt S tb cell off a d m0) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ProveLayerPost rt S a.σ a.X a.lines stageLayer a.witness a.claim a.table a.pads a.sponge a.proof a.openings a.heap m0 st.data) ∨ LayerRefused k ⟨m0, Kraken.label! proveLayerSym⟩ st) ⟨m0, Kraken.label! proveLayerSym⟩ := by
-  refine (h.2.2 hB k hp S a d m0 hS hb hE).mono fun st ↦ Or.imp_left fun ⟨h1, h2, cl, sp, pf, σ', pb, wb, h3, h4⟩ ↦ ⟨h1, h2, cl, sp, pf, σ', pb, wb, ?_, h4⟩
+  refine (h.2.2 hB hO k hp S a d m0 hS hb hE).mono fun st ↦ Or.imp_left fun ⟨h1, h2, cl, sp, pf, σ', pb, wb, h3, h4⟩ ↦ ⟨h1, h2, cl, sp, pf, σ', pb, wb, ?_, h4⟩
   have hd : (reg m0 .r8).toNat = d := by
     rw [hE.step.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (lt_trans hE.step.2 (by decide))]
   rw [hd] at h3 ⊢
@@ -305,5 +301,7 @@ end checks
 #guard_axioms skip_four
 #guard_axioms row_unique
 #guard_axioms rounds_range
+
+end
 
 end ProverX64V3Clmul.KeccakGkr.Rows

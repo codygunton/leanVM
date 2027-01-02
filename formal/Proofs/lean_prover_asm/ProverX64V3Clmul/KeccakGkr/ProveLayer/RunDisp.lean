@@ -38,7 +38,7 @@ theorem LRun.started (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hT 
 
 /-- **The run across a dispatch**, whose own code and callees run on the stack bytes `Z`: any but the frame's from `16` on. -/
 theorem LRun.dispatchZ (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {r : Nat} (hr : rspOf d = c.l + BitVec.ofNat 64 r) (hdf : d.df = false) {Z W E : BitVec 64 → Prop} (hZ : ∀ q, Z q → skipK.Stk c.dc q ∧ ∀ j < 74480, 16 ≤ j → q ≠ c.l + BitVec.ofNat 64 j)
-    {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ Z q ∨ W q) (LineB c lines) d d') (hr' : rspOf d' = c.l + 16#64) (hdf' : d'.df = false) (hlow : (0, 16) ∈ dr)
+    {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ Z q ∨ W q) (LineB c lines) d d') (hr' : rspOf d' = c.l + 16#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp) (hlow : (0, 16) ∈ dr)
     (hW : ∀ q, W q → InDr c dr q ∨ c.X.W lines d.dmem q ∨ E q) (hE : ∀ q, E q → Ours c bl q)
     (hkeep : ∀ b ∈ σc.live, 0 < b.2 → (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live) (hdisp : DispAt c.X σ2 lines' d'.dmem)
     (hnew : ∀ q, LineB c lines' q → Born σc d.dmem q ∨ c.X.W lines d.dmem q)
@@ -155,14 +155,14 @@ theorem LRun.dispatchZ (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {r
   · exact ProverX64V3Clmul.Trace.Append.Body.CallSince.trans' (h.since hT) (hsi hT) fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
   · have L := h.lst he hr hdf
     have offS : ∀ q, c.X.Shared lines d.dmem q → ¬skipK.Stk c.dc q := fun q hq hs ↦ h.stackX q (.inl (he.stk_ret hs)) hq
-    refine ((L.more hlow).sub (X' := KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ E q) fun q hq ↦ hq.1).callZ (D := fun q ↦ c.X.W lines d.dmem q ∨ E q) hF hr' hdf' hZ
+    refine ((L.more hlow).sub (X' := KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ E q) fun q hq ↦ hq.1).callZ (D := fun q ↦ c.X.W lines d.dmem q ∨ E q) hF hr' hdf' hbp' hZ
       (fun q hq ↦ hq.imp_right (hW q)) (fun q hq ↦ ⟨fun hX ↦ hX.2.2 hq, hq.elim (fun hq ↦ offS q (hwS q hq)) fun hq hs ↦ ?_⟩) fun q hq ↦ ⟨fun hX ↦ hX.2.1 hq, offS q (hcurS q hq)⟩
     have hs := he.stk_ret hs
     exact (hE q hq).elim (fun hq ↦ (he.rsOff q (out_rs hq)).1 hs) fun ⟨b, hb, hq⟩ ↦ (h.block_off he hb hq).1 hs
 
 /-- **The run across a dispatch.** -/
 theorem LRun.dispatch (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {W E : BitVec 64 → Prop}
-    {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ scratch d Si q ∨ W q) (LineB c lines) d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hlow : (0, 16) ∈ dr)
+    {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ scratch d Si q ∨ W q) (LineB c lines) d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp) (hlow : (0, 16) ∈ dr)
     (hW : ∀ q, W q → InDr c dr q ∨ c.X.W lines d.dmem q ∨ E q) (hE : ∀ q, E q → Ours c bl q)
     (hkeep : ∀ b ∈ σc.live, 0 < b.2 → (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live) (hdisp : DispAt c.X σ2 lines' d'.dmem)
     (hnew : ∀ q, LineB c lines' q → Born σc d.dmem q ∨ c.X.W lines d.dmem q)
@@ -173,7 +173,7 @@ theorem LRun.dispatch (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr
     LRun c lines' (nb ++ bl) sp' pf' pv σ2 d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ E q) dr d σ2 d' := by
   obtain ⟨-, -, hSi'⟩ := h.callPre he hr hdf hSi
   have hfr := he.frameOk.1
-  refine h.dispatchZ he (r := 8) hr hdf (fun q hq ↦ ⟨scratchRet_stk hfr hr hSi' (scratch_ret hq), fun j hj h1 e ↦ ?_⟩) hF (by rw [hr', hr]; exact Prove.add_add_ofNat c.l 8 8) hdf' hlow hW hE hkeep hdisp hnew hsi
+  refine h.dispatchZ he (r := 8) hr hdf (fun q hq ↦ ⟨scratchRet_stk hfr hr hSi' (scratch_ret hq), fun j hj h1 e ↦ ?_⟩) hF (by rw [hr', hr]; exact Prove.add_add_ofNat c.l 8 8) hdf' hbp' hlow hW hE hkeep hdisp hnew hsi
     (fun b hb ↦ (hnl b hb).imp_right fun h' ↦ h'.imp_left fun h' q hq ↦ ((hnb b h').2.2 q hq).1) hnb hap
   exact (h.lst he (r := 8) hr hdf).offScratch hSi' h1 hj (e ▸ scratch_ret hq)
 

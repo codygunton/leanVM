@@ -94,6 +94,11 @@ theorem first_eq (h8 : 8 ≤ s.size) {w : Nat} {d d' : DataMem} (h : ∀ q, s.Li
     rw [show s.at_ w + BitVec.ofNat 64 i - s.at_ w = BitVec.ofNat 64 i by rw [BitVec.add_comm, BitVec.add_sub_cancel], BitVec.toNat_ofNat]
     exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
 
+/-- The slot's line tells its blocks. -/
+theorem Ok.held (h : s.Ok T n J R O Q e) (w : Nat) (d d' : DataMem) (hd : ∀ q, s.Line w q → d'.get? q = d.get? q) : s.slots.H w d' = s.slots.H w d := by
+  show (if _ then _ else _) = if _ then _ else _
+  rw [first_eq h.word hd, h.blocks w d d' hd]
+
 /-- **The claims share nothing but their worker's slot.** -/
 theorem Ok.use (h : s.Ok T n J R O Q e) : SlotUse T n J s.slots (fun _ ↦ R) (s.Wr O) (fun c _ ↦ Q c) e where
   apart c c' hc hc' ha q hW hq := by
@@ -115,9 +120,8 @@ theorem Ok.use (h : s.Ok T n J R O Q e) : SlotUse T n J s.slots (fun _ ↦ R) (s
   sub _ _ _ hq := .inl hq
   slot w q hw hq := (h.line w q hw hq).1
   frame c _ d d' hc hQ hd := h.post c d d' hc hQ fun q hq ↦ hd q (.inl ⟨.inr (.inr hq), (h.out c q hc hq).2 _ hc.2.2⟩)
-  blocks w d d' hd := by
-    show (if _ then _ else _) = if _ then _ else _
-    rw [first_eq h.word hd, h.blocks w d d' hd]
+  blocks w d d' hd := h.held w d d' fun q hq ↦ hd q (.inl hq)
+  stay := Slots.stays h.held
   keep w ks d d' hI hd := by
     have hw := first_eq (w := w) h.word fun q hq ↦ hd q (.inl hq)
     show s.After w ks d'

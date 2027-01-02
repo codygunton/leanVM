@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Sent
 /-!
 # `prove_layer`: from its start to the product polynomial sent (x86-64)
 
-- `part_stop`: a claim of `pack_products_buckets` that stops at a refused `calloc` is an end of `prove_layer` (`LayerRefused`);
+- `part_stop`: a claim of `pack_products_buckets` that stops at a refused `calloc` is an end of `prove_layer` (`Refused`);
 - `layer_product`: from directive `19` to `1239`: the layer's product polynomial is in the frame and in the transcript, or an allocation was refused;
 - `productCut`: that state is `ProductCut`.
 -/
@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.Prove (drive)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
 open ProverX64V3Clmul.Mle.EqTab (frameSize)
 open ProverX64V3Clmul.Mle.FillTab (stackFor)
-open Row (LayerArgs LayerEntry LayerRefused layerJobAllocs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry layerJobAllocs lf)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
 
 set_option Elab.async false
@@ -62,14 +62,14 @@ theorem part_calls : (42, some "calloc@GOTPCREL") ∈ callsIn ProverPartClosure1
     (59, some "calloc@GOTPCREL") ∈ callsIn ProverPartClosure1.code 0 ProverPartClosure1.code.length := by decide +kernel
 
 /-- A call of one of the jobs. -/
-theorem jobs_mem [Host] {ks : List Nat} (h : List.Forall₂ (fun F k ↦ Placed F k) Row.layerJobCodes ks) {x : LibSite} {F : List Directive} {k : Nat} (hp : (F, k) ∈ List.zip Row.layerJobCodes ks) (hx : x ∈ (stageOf F k 0 F.length).libs) :
+theorem jobs_mem [Host] {ks : List Nat} (h : List.Forall₂ (fun F k ↦ Placed F k) Rows.layerJobCodes ks) {x : LibSite} {F : List Directive} {k : Nat} (hp : (F, k) ∈ List.zip Rows.layerJobCodes ks) (hx : x ∈ (stageOf F k 0 F.length).libs) :
     ∃ calls, layerJobAllocs calls ∧ x ∈ calls := ⟨_, ⟨ks, h, rfl⟩, List.mem_flatMap.mpr ⟨_, hp, hx⟩⟩
 
 /-- **A stop of the job is an end of `prove_layer`.** -/
 theorem part_stop [Host] {k kJ k2 k3 k4 : Nat} (h1 : Placed ProverPartClosure1.code kJ) (h2 : Placed SkipClmulSkipBlockClosure1.code k2) (h3 : Placed ProverSumsClosure1.code k3) (h4 : Placed ProverSumsClosure12.code k4) {s0 s : MachineState}
-    (h : ClaimNull (partCalls kJ) s) : LayerRefused k s0 s := by
+    (h : ClaimNull (partCalls kJ) s) : Refused k s0 s := by
   obtain ⟨x, hx, r, r1, r2, r3, r4⟩ := h
-  have key : ∀ i, (i, some "calloc@GOTPCREL") ∈ callsIn ProverPartClosure1.code 0 ProverPartClosure1.code.length → x = .c "calloc" (Host.addrOf (kJ + (i + 1))) VecExit → LayerRefused k s0 s := fun i hi e ↦ by
+  have key : ∀ i, (i, some "calloc@GOTPCREL") ∈ callsIn ProverPartClosure1.code 0 ProverPartClosure1.code.length → x = .c "calloc" (Host.addrOf (kJ + (i + 1))) VecExit → Refused k s0 s := fun i hi e ↦ by
     subst e
     have hm := mem_libs (k := kJ) hi (f := "calloc") (fails := (· = 0)) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem (ks := [kJ, k2, k3, k4]) (.cons h1 (.cons h2 (.cons h3 (.cons h4 .nil)))) (List.mem_cons_self ..) hm
@@ -84,7 +84,7 @@ section
 variable [Host] {k kf kJ kL S Sc Si Sa Sj Sj' : Nat} {c : LCall} {P d : Nat} {V : WitLayer.WitV} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {st : MachineState} {sp2 : Sponge} {pf2 : List UInt8}
 
 /-- **From the start to the product polynomial sent.** -/
-theorem layer_product (hp : Placed Row.layerCode k) (L : ProductLib c P kf kJ kL S Sc Si Sa Sj Sj') (he : LEntry c) (N : Nums c P d) (W : WitM c P V) (hT : 640 * c.X.T < 2 ^ 63) (hg : c.sp.ground = none) (hl : c.pf.length + 1128 < 2 ^ 61)
+theorem layer_product (hp : Placed Rows.layerCode k) (L : ProductLib c P kf kJ kL S Sc Si Sa Sj Sj') (he : LEntry c) (N : Nums c P d) (W : WitM c P V) (hT : 640 * c.X.T < 2 ^ 63) (hg : c.sp.ground = none) (hl : c.pf.length + 1128 < 2 ^ 61)
     (hd : drive (Script.sendList ((List.range 47).map fun j ↦ cfF (packW c) (packG c d) j 32)) c.sp c.pf = some ((), sp2, pf2)) (H : AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 19 st) (ha : ∀ r ∈ argRegs, reg st.data r = reg c.m0 r) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ rounds pp Wp pv' lines' σ', At1239 k c P d rounds pp Wp (packG c d) sp2 pf2 pv' lines' σ' st') st := by
   obtain ⟨k2, k3, k4, p2, p3, p4⟩ := L.jobs
@@ -151,7 +151,7 @@ theorem sent_eq (h : LayerEntry rt S tb cell off a d m0) : (List.range 47).map (
   exact Layer.productCoeffs_eq hP hb a.claim h.point
 
 /-- The witness in memory as the jobs read it. -/
-theorem Row.LayerEntry.witM (h : LayerEntry rt S tb cell off a d m0) : ∃ V, WitM (a.call rt S m0) (packLog a.steps) V := by
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.witM (h : LayerEntry rt S tb cell off a d m0) : ∃ V, WitM (a.call rt S m0) (packLog a.steps) V := by
   obtain ⟨-, V, h1, h2, h3⟩ := h.blocks
   exact ⟨V, h1, h2, fun r hr g hg ↦ h3 r hr g (by
     have := view_nBlocks h.nums
@@ -211,7 +211,7 @@ theorem productCut (h : LayerEntry rt S tb cell off a d m0) (Q : At1239 k (a.cal
 variable {kf kJ kL S0 Sc Si Sa Sj Sj' : Nat}
 
 /-- **From the entry to the product polynomial sent**: `ProductCut` at `1239`, or an allocation was refused. -/
-theorem entry_productCut (hp : Placed Row.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj') (hT : 640 * a.X.T < 2 ^ 63) {s0 : MachineState}
+theorem entry_productCut (hp : Placed Rows.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj') (hT : 640 * a.X.T < 2 ^ 63) {s0 : MachineState}
     (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 1239) ∧ ∃ lines P sp pf pv σ', ProductCut rt S a d m0 lines P sp pf pv σ' st.data) s0 := by
   obtain ⟨V, W⟩ := h.witM

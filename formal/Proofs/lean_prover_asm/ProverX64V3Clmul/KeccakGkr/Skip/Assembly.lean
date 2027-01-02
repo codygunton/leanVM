@@ -58,7 +58,7 @@ on an empty slot its new blocks, the claim's tasks and the return, with `ClaimOu
 theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep Has := by
   unfold Closure1RunStatement Closure1Run ProverAsm.Contract.Commit.Room.SpecVia
   dsimp only
-  intro hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hhas hwfr hstg Ready c hcl σ lines m hP
+  intro hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hhas hwfr _ Ready c hcl σ lines m hP
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hsJ, hcellW, hI, -, hdf⟩, hheap, hrt, -, hoffJ⟩ := hP
   obtain ⟨hstart, hstopT, hwT⟩ := hcl
   rw [show (skipJob E M vt).entry = Host.addrOf (k + b0Offset) from entry_label hp]
@@ -105,6 +105,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
     fun p h ↦ slots_of_slot hNslots hwT h
   have hsl : ∀ p, InRange (slotAddr E c.worker) 32 p → SkipJ E M WitFp Keep p :=
     fun p h ↦ .inr (hslS p h)
+  have hSJ : ∀ p, SlotJ E M WitFp Keep c.worker p → SkipJ E M WitFp Keep p := fun p h ↦ h.elim .inl (hsl p)
   have hret : ∀ i < 8, scratchRet m S (rspOf m + BitVec.ofNat 64 i) ∧
       ¬ scratch m S (rspOf m + BitVec.ofNat 64 i) := fun i hi ↦ by
     have e : (rspOf m + BitVec.ofNat 64 i).toNat = (rspOf m).toNat + i :=
@@ -117,7 +118,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
     (fun i hi ↦ hI.mapped _ (.env (inRange_ofNat hi (by decide)))) hNenv hI.tls.1 hNtls hI.tls.2
     (htlsL.trans rfl) (fun p hp ↦ ⟨fun h ↦ hsJ p hp (.inl (.env h)), fun h ↦ hsJ p hp (.inl (.tls h))⟩)
     hso hrt hdf).bind
-    fun st1 ⟨hpc1, hrsp1, hrbx1, hr151, hr141, hrax1, hrbp1, hr121, hr131, hsv1, hstop1, hdf1, σ1,
+    fun st1 ⟨⟨hpc1, hrsp1, hrbx1, hr151, hr141, hrax1, hrbp1, hr121, hr131, hsv1, hstop1, hdf1⟩, σ1,
       hFe, hlive1⟩ ↦ ?_
   have hk1 : ∀ p, ¬ σ.own p → (m.dmem.get? p).isSome → (st1.data.dmem.get? p).isSome := fun p ho h ↦
     hFe.kept_at h ho id
@@ -177,7 +178,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       apart := fun p h ↦ ⟨fun h' ↦ hsJ p (hfrS p h) (.inl (.view h')),
         fun h' ↦ hsJ p (hfrS p h) (.inl (.env h')), fun h' ↦ hsJ p (hfrS p h) (.inl (.run h')),
         fun h' ↦ hsJ p (hfrS p h) (.inl (.cell h')), fun h' ↦ hsJ p (hfrS p h) (hsl p h')⟩ }
-  refine (slot_run hp hpc1 hin hrsp1 hrbx1 hr151 (by rw [hrax1, hcell]; rfl)).bind
+  refine (slot_run (C := .all) hp hpc1 hin hrsp1 hrbx1 hr151 (by rw [hrax1, hcell]; rfl) (fun _ _ ↦ ⟨trivial, trivial⟩) fun _ _ ↦ trivial).bind
     fun st2 ⟨hd2, hrsp2, _, _, hr142, hrdi2, hr122, hr132, hrcx2, hregs2, hdf2, hbr⟩ ↦ ?_
   have hr14 : (reg st1.data .r14).toNat = c.start := by rw [hr141]; exact hrsi
   have hlt : (reg st1.data .r14).toNat < c.stop := by rw [hr14]; exact hstart
@@ -254,13 +255,13 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       ⟨hnown1 p (hso p hp).1 (hsM p hp), hkS p hp⟩
     have hR : SlotReady σ2 m S E M WitFp Keep c.worker pl st3.data.dmem := by
       refine slotReady_new hN (fun p h ↦ ⟨fun hs ↦ ?_, fun hJ ↦ ?_, gotApart_of_own hFe.2.2.2.2.2.1 h⟩)
-        hJ2 fun i hi ↦ by
+        (fun p h ↦ hJ2 p (hSJ p h)) fun i hi ↦ by
           have h := hJ0 _ (hsl _ (inRange_ofNat hi (by decide)))
           exact hF3.kept_at h.2.1 h.1 id
       · rcases h with h | h
         exacts [(hsO p hs).1 h, not_isNone_of_isSome (hsO p hs).2 h]
       · rcases h with h | h
-        exacts [(hJ0 p hJ).1 h, not_isNone_of_isSome (hJ0 p hJ).2.1 h]
+        exacts [(hJ0 p (hSJ p hJ)).1 h, not_isNone_of_isSome (hJ0 p (hSJ p hJ)).2.1 h]
     -- The pushes and the return address, off the new run's writes.
     have hpush : ∀ p, (rspOf m).toNat - 48 ≤ p.toNat → p.toNat < (rspOf m).toNat + 8 →
         st3.data.dmem.get? p = st1.data.dmem.get? p := fun p h1 h2 ↦ by
@@ -289,7 +290,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         have hNw' := hNw
         unfold NoWrap at hNw'
         exact (hw.of_agree fun i hi ↦ hag1 _ (.inl (.weights (inRange_off (by omega) (by omega))))).2
-    refine (claim_run hp hms hS hlay hhas hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hF3 hpc3
+    refine (claim_run (C := .all) hp (memsetC_seq hms) hS (layerHasW_seq hlay) hhas hwfr (Stage.stageSpecW hp) hst hal ⟨hstart, hstopT, hwT⟩ hI (fun p h h' ↦ hsJ p h (hSJ p h')) h0 hF3 hpc3
       hrsp3 (by rw [hrdi3, hr142, ← hrdi2]; exact hrdi')
       ((hcs3 .r12 (by decide) (by decide) (by decide)).trans hr122)
       ((hcs3 .r13 (by decide) (by decide) (by decide)).trans hr132)
@@ -301,7 +302,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         exact (hN.vec c' hc).words j hj)
       (fun i hi t ht ↦ wordAt_zero fun q hq ↦ by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-        exact hN.bufZero _ (by omega))).mono fun st' h ↦ ?_
+        exact hN.bufZero _ (by omega)) (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ trivial) fun _ _ ↦ trivial).mono fun st' h ↦ ?_
     obtain ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩ := h
     -- What the claim keeps: the bytes off the box's sums and the totals.
     have hkeepB : ∀ b ∈ pl.blocks, ∀ p, InRange b.1 b.2 p → ¬ InRange pl.box 30016 p →
@@ -311,11 +312,11 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         refine hF'.get_eq ho ?_ id hm
         rintro (h | h | h)
         exacts [hs (hsc0S h), h1 h, h2 h]
-    have hkeepJ : ∀ p, SkipJ E M WitFp Keep p → st'.data.dmem.get? p = st3.data.dmem.get? p :=
+    have hkeepJ : ∀ p, SlotJ E M WitFp Keep c.worker p → st'.data.dmem.get? p = st3.data.dmem.get? p :=
       fun p hJ ↦ by
-        refine hF'.get_eq (hJ2 p hJ) ?_ id (hF3.kept_at (hJ0 p hJ).2.1 (hJ0 p hJ).1 id)
+        refine hF'.get_eq (hJ2 p (hSJ p hJ)) ?_ id (hF3.kept_at (hJ0 p (hSJ p hJ)).2.1 (hJ0 p (hSJ p hJ)).1 id)
         rintro (h | h | h)
-        · exact hsJ p (hsc0S h) hJ
+        · exact hsJ p (hsc0S h) (hSJ p hJ)
         · exact (hR.blk _ (mem_blocks_box pl) p (inBox h)).2.2.1 hJ
         · exact (hR.blk _ (mem_blocks_buf pl) p h).2.2.1 hJ
     have hboxN : NoWrap pl.box 30112 := hN.boxN
@@ -345,7 +346,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
           boxAl := hN.boxAl
           ws := hn16
           slotW := fun t ht ↦ (hN.slotW t ht).of_agree fun i hi ↦
-            hkeepJ _ (hsl _ (inRange_off (by omega) (by decide)))
+            hkeepJ _ (.inr (inRange_off (by omega) (by decide)))
           hdr := fun t ht ↦ (hN.box.2 t ht).of_agree fun i hi ↦ ?_
           weights := fun c' hc e he ↦ ?_ }
       · rw [hlive3]
@@ -414,7 +415,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       exact wordAt_of_agree (fun i hi ↦ (hR.blk b hb _ (hin i hi)).2.2.2.2) fun i hi ↦
         hag1' _ (hH b hb _ (hin i hi)).1 (hH b hb _ (hin i hi)).2.2
           (mapped_of_inRange (hbl b hb).2.1 (hin i hi))
-    refine (claim_run hp hms hS hlay hhas hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hf0 hpc2
+    refine (claim_run (C := .all) hp (memsetC_seq hms) hS (layerHasW_seq hlay) hhas hwfr (Stage.stageSpecW hp) hst hal ⟨hstart, hstopT, hwT⟩ hI (fun p h h' ↦ hsJ p h (hSJ p h')) h0 hf0 hpc2
       hrsp2 hrdi' hr122 hr132 hrbp2 (hdf2.trans hdf1) hstop2 (by rw [hd2]; exact hsv1)
       (fun p hp ↦ ⟨hnown1 p (hso p hp).1 (hsM p hp), by rw [hd2]; exact hkS p hp⟩)
       (fun i hi ↦ by rw [hd2]; exact hret1 i hi) (fun p h ↦ by rw [hd2]; exact hag1 p (.inl h)) hR
@@ -427,7 +428,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       (fun i hi t ht ↦ by
         show WordAt _ _ 8 ((slotVal m.dmem E c.worker).tot i t).toNat
         simp only [slotVal, hi, ht, and_self, ↓reduceIte]
-        exact hblkW _ (mem_blocks_buf pl) _ (by omega))).mono fun st' h ↦ ?_
+        exact hblkW _ (mem_blocks_buf pl) _ (by omega)) (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ trivial) fun _ _ ↦ trivial).mono fun st' h ↦ ?_
     obtain ⟨hpc', hrsp', hcs', hdf', hF', htot'⟩ := h
     refine .inl ⟨hpc', hrsp', σ1, pl, hcs', hdf',
       ?_, fun b hb ↦ by rw [hlive1]; exact hb, .inl ⟨hfm, rfl⟩, fun b hb hnb ↦ (hnb (by rw [← hlive1]; exact hb)).elim,

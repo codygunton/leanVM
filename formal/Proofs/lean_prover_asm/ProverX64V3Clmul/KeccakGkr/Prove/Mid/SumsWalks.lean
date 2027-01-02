@@ -69,6 +69,8 @@ theorem e903_cov :
     (c883.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 82)] []) c883 c903) = true := by
   heavy_decide
 
+/-- `w903`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w903_rdi : w903.S0.reg .rdi = some (.lit 8) := by heavy_decide
 /-- `w903`: the null buffer's stop, `n < 2`, to `c910X0`. -/
 theorem w903_ok : w903.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w903.S1 lim0 = true ∧
     writesWithin w903.S1 [(0, 8, 1576)] = true := by

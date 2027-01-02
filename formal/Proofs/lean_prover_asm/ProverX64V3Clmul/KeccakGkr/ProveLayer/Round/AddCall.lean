@@ -124,7 +124,7 @@ theorem LRun.add (hadd : AddSpec c.rt S) (hSi : Fits c (S + addFrame)) (he : LEn
     have hW' : ∀ q, InRange A.sp 576 q ∨ scratch st.data (S + addFrame) q → scratchRet c.m0 c.N q := fun q hq ↦ hW q (hq.imp_right scratch_ret)
     refine Skip.Frame.of_heap_writes h.frame.2.1 h.frame.2.2.1 h.frame.2.2.2.2.2.1 hsv.2 hsame (fun q hq ho ↦ h.fix_off he (.inl (hW' q hq)) (.inl ho)) (fun q hq ↦ h.stackMapped he (hW' q hq))
       fun l hl i hi hq ↦ (h.got_off he hl hi).1 (hW' _ hq)
-  obtain ⟨a1, a2⟩ := h.after (D := fun _ ↦ False) (bl' := bl) (dr := [(0, 16), (os, os + 576)]) he hr hdf hSi hF h2 hdf' (List.mem_cons_self ..) (fun q hq ↦ hq.symm.imp_right fun hq ↦ .inl (by
+  obtain ⟨a1, a2⟩ := h.after (D := fun _ ↦ False) (bl' := bl) (dr := [(0, 16), (os, os + 576)]) he hr hdf hSi hF h2 hdf' (hsv.1 .rbp rfl) (List.mem_cons_self ..) (fun q hq ↦ hq.symm.imp_right fun hq ↦ .inl (by
       obtain ⟨i, hi, rfl⟩ := sIn q hq
       exact ⟨(os, os + 576), by simp, os + i, by omega, by simp, by simp only; omega, rfl⟩)) (fun _ hq ↦ hq.elim) (fun _ hq ↦ hq.elim)
     (fun _ hb ↦ .inl hb) (fun _ hb ↦ .inl hb) (fun b hb ↦ ⟨(h.blocks b hb).1, .inl hb⟩) h.blApart

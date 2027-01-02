@@ -67,7 +67,7 @@ abbrev e8C : SBool := .not (.cmp .eq .W64 (.reg .rsi) (.bin .add .W64 (.lit 8) (
 abbrev e1C : SBool := .not (.cmp .eq .W64 (.reg .rax) (.bin .sub .W64 (.reg .rdx) (.lit 18446744073709551488)))
 
 @[expose] def okA (lf : Leaf) : Bool :=
-  decide (lf.S.mem = []) && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx, .r12] lf.S &&
+  decide (lf.S.mem = []) && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .rbx, .r12] lf.S &&
     decide (lf.S.reg .r13 = some (.load 0 208 8)) &&
     ((decide (lf.stop = .at 2544) && decide ((zC .r12, true) ∈ lf.conds)) ||
       (decide ((zC .r12, false) ∈ lf.conds) && decide (lf.S.reg .rcx = some (.lit 0)) &&
@@ -78,7 +78,7 @@ abbrev e1C : SBool := .not (.cmp .eq .W64 (.reg .rax) (.bin .sub .W64 (.reg .rdx
             decide (lf.S.reg .rsi = some (.bin .and .W64 (.lit 144115188075855864) (.reg .r12)))))))
 
 @[expose] def ok8 (lf : Leaf) : Bool :=
-  keepR [.rbx, .r12, .r13, .rsp, .rsi, .rax] lf.S && writesIn [0] lf.S &&
+  keepR [.rbp, .rbx, .r12, .r13, .rsp, .rsi, .rax] lf.S && writesIn [0] lf.S &&
     (List.range 8).all (fun t ↦ wroteAt 0 (8 + 128 * t) 8 niche lf.S.mem) &&
     decide (lf.S.reg .rcx = some (.bin .add .W64 (.lit 8) (.reg .rcx))) &&
     decide (lf.S.reg .rdx = some (.ptr 0 1928)) &&
@@ -87,20 +87,20 @@ abbrev e1C : SBool := .not (.cmp .eq .W64 (.reg .rax) (.bin .sub .W64 (.reg .rdx
       (decide (lf.stop = .at 2532) && decide ((e8C, false) ∈ lf.conds) && decide ((zC .rax, false) ∈ lf.conds)))
 
 @[expose] def okB (lf : Leaf) : Bool :=
-  decide (lf.S.mem = []) && keepR [.rbx, .r12, .r13, .rsp] lf.S && decide (lf.stop = .at 2539) &&
+  decide (lf.S.mem = []) && keepR [.rbp, .rbx, .r12, .r13, .rsp] lf.S && decide (lf.stop = .at 2539) &&
     decide (lf.S.reg .rdx = some (.lit 0)) &&
     decide (lf.S.reg .rax = some (.bin .shl .W32 (.reg .rax) (.lit 7))) &&
     decide (lf.S.reg .rcx = some (.bin .add .W64 (.lit 8)
       (.bin .add .W64 (.reg .r13) (.bin .shl .W64 (.reg .rcx) (.lit 7)))))
 
 @[expose] def ok1 (lf : Leaf) : Bool :=
-  keepR [.rbx, .r12, .r13, .rsp, .rcx, .rax] lf.S && writesIn [0] lf.S && wroteAt 0 0 8 niche lf.S.mem &&
+  keepR [.rbp, .rbx, .r12, .r13, .rsp, .rcx, .rax] lf.S && writesIn [0] lf.S && wroteAt 0 0 8 niche lf.S.mem &&
     decide (lf.S.reg .rdx = some (.bin .sub .W64 (.reg .rdx) (.lit 18446744073709551488))) &&
     ((decide (lf.stop = .at 2539) && decide ((e1C, true) ∈ lf.conds)) ||
       (decide (lf.stop = .at 2544) && decide ((e1C, false) ∈ lf.conds)))
 
 @[expose] def okE (lf : Leaf) : Bool :=
-  decide (lf.stop = .at 2557) && writesIn [0] lf.S && keepR [.rbx, .r12, .r13] lf.S &&
+  decide (lf.stop = .at 2557) && writesIn [0] lf.S && keepR [.rbp, .rbx, .r12, .r13] lf.S &&
     decide (lf.S.reg .rsp = some (.ptr 0 16)) && decide (lf.S.reg .r14 = some (.load 0 40 8)) &&
     wroteAt 0 1152 8 (.ptr 0 11472) lf.S.mem && wroteAt 0 1160 8 (.ptr 0 3024) lf.S.mem &&
     wroteAt 0 11472 8 (.reg .r13) lf.S.mem && wroteAt 0 11480 8 (.lit 1) lf.S.mem &&
@@ -194,6 +194,7 @@ structure SlotStart (b p : BitVec 64) (T : Nat) (m0 : MachineData) : Prop where
 structure SlotsUpTo (b p : BitVec 64) (T : Nat) (m0 : MachineData) (j : Nat) (m : MachineData) :
     Prop where
   rsp : rspOf m = b + 16#64
+  rbp : reg m .rbp = reg m0 .rbp
   rbx : reg m .rbx = reg m0 .rbx
   r12 : reg m .r12 = BitVec.ofNat 64 T
   r13 : reg m .r13 = p
@@ -207,6 +208,7 @@ the frame but the words of the setup, and memory but the frame and the slots, as
 structure SlotEnd (b p : BitVec 64) (T : Nat) (m0 : MachineData) (m : MachineData) : Prop where
   up : rspOf m = b + 16#64 ∧ reg m .rbx = reg m0 .rbx ∧ reg m .r12 = BitVec.ofNat 64 T ∧ reg m .r13 = p ∧
     m.df = m0.df
+  rbp : reg m .rbp = reg m0 .rbp
   r14 : ∀ v, WordAt m0.dmem (b + BitVec.ofNat 64 40) 8 v → reg m .r14 = BitVec.ofNat 64 v
   empty : ∀ i < T, WordAt m.dmem (p + BitVec.ofNat 64 (128 * i) + 8#64) 8 18446744073709551615
   env : WordsAt m.dmem (b + BitVec.ofNat 64 1152) 2 fun j ↦
@@ -235,7 +237,7 @@ theorem slot_toNat (h : NoWrap p (128 * T)) {j : Nat} (hj : j < T) :
 /-- **`c` more slots emptied**, by writes in their lines. -/
 theorem SlotsUpTo.grow {j c : Nat} {m m' : MachineData} (h : SlotsUpTo b p T m0 j m)
     (hN : NoWrap p (128 * T)) (hc : 0 < c) (hjc : j + c ≤ T)
-    (hr : ∀ r ∈ [Reg64.rbx, .r12, .r13, .rsp], reg m' r = reg m r) (hdf : m'.df = m.df)
+    (hr : ∀ r ∈ [Reg64.rbp, .rbx, .r12, .r13, .rsp], reg m' r = reg m r) (hdf : m'.df = m.df)
     (hk : Kept m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem (InRange (p + BitVec.ofNat 64 (128 * j)) (128 * c)))
     (hw : ∀ t < c, WordAt m'.dmem (p + BitVec.ofNat 64 (128 * (j + t)) + 8#64) 8 18446744073709551615) :
@@ -243,7 +245,7 @@ theorem SlotsUpTo.grow {j c : Nat} {m m' : MachineData} (h : SlotsUpTo b p T m0 
   have hj := slot_toNat hN (j := j) (by omega)
   have hN' := hN
   unfold NoWrap at hN'
-  refine ⟨(hr .rsp (by simp)).trans h.rsp, (hr .rbx (by simp)).trans h.rbx, (hr .r12 (by simp)).trans h.r12,
+  refine ⟨(hr .rsp (by simp)).trans h.rsp, (hr .rbp (by simp)).trans h.rbp, (hr .rbx (by simp)).trans h.rbx, (hr .r12 (by simp)).trans h.r12,
     (hr .r13 (by simp)).trans h.r13, hdf.trans h.df, fun q hq ↦ hk q (h.kept q hq), fun q hq ↦ ?_,
     fun i hi ↦ ?_⟩
   · refine (hs q fun hin ↦ hq ?_).trans (h.same q hq)
@@ -260,6 +262,9 @@ theorem SlotsUpTo.grow {j c : Nat} {m m' : MachineData} (h : SlotsUpTo b p T m0 
       exact hw t (by omega)
 
 /-- A walk's kept registers. -/
+theorem keepR_rbp {rs : List Reg64} {S : SState} (h : keepR (.rbp :: rs) S = true) : S.reg .rbp = some (.reg .rbp) :=
+  of_decide_eq_true (List.all_eq_true.mp h _ List.mem_cons_self)
+
 theorem keepR_get [Host] {rs : List Reg64} {S : SState} (h : keepR rs S = true) {m m' : MachineData} {env : Env}
     (hm : Match env S m') (he : ∀ r, env.regs r = reg m r) : ∀ r ∈ rs, reg m' r = reg m r := fun r hr ↦
   (hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp h r hr))).trans (he r)
@@ -470,7 +475,7 @@ theorem slots_empty (hp : Placed code k) {st : MachineState} (hs : SlotStart b p
     have kr := keepR_get hkr hm' (m := s1.data) fun _ ↦ rfl
     have hd : st'.data.dmem = s1.data.dmem := hm'.dmem_eq_ro hwf hmem
     refine rest_loop hp hs hB (T % 8 - 1) (i := 0) (by omega) hpc'
-      ⟨(kr .rsp (by simp)).trans hu.rsp, (kr .rbx (by simp)).trans hu.rbx, (kr .r12 (by simp)).trans hu.r12,
+      ⟨(kr .rsp (by simp)).trans hu.rsp, (kr .rbp (by simp)).trans hu.rbp, (kr .rbx (by simp)).trans hu.rbx, (kr .r12 (by simp)).trans hu.r12,
         (kr .r13 (by simp)).trans hu.r13, hm'.df.trans hu.df, hd ▸ hu.kept, hd ▸ hu.same, hd ▸ hu.done⟩
       ((hm'.regs .rcx _ hcx').trans ?_) (hm'.regs .rdx _ hdx) ((hm'.regs .rax _ hax').trans ?_)
     · show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (BinOp.apply .add .W64 (reg s1.data .r13)
@@ -501,7 +506,7 @@ theorem slots_empty (hp : Placed code k) {st : MachineState} (hs : SlotStart b p
   have kr := keepR_get hkr hm' (m := st.data) fun _ ↦ rfl
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
   have hu : SlotsUpTo b p T st.data 0 st'.data :=
-    ⟨hm'.regs .rsp _ hsp, kr .rbx (by simp), (kr .r12 (by simp)).trans hs.r12, (hm'.regs .r13 _ h13).trans hld,
+    ⟨hm'.regs .rsp _ hsp, kr .rbp (by simp), kr .rbx (by simp), (kr .r12 (by simp)).trans hs.r12, (hm'.regs .r13 _ h13).trans hld,
       hm'.df, fun q hq ↦ hd ▸ hq, fun q _ ↦ by rw [hd], fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
   have hz : (zC .r12).eval env = decide (T = 0) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .r12) (reg st.data .r12))
@@ -586,7 +591,7 @@ theorem slot_init (hp : Placed code k) {st : MachineState} (hs : SlotStart b p T
   have e1 : (Sym.ptr 0 3024).eval env = b + BitVec.ofNat 64 3024 :=
     congrArg (b + ·) (show BitVec.ofInt 64 3024 = BitVec.ofNat 64 3024 by decide)
   refine .done _ ⟨hpc', ⟨(hm'.regs .rsp _ hsp), (kr .rbx (by simp)).trans hu.rbx,
-    (kr .r12 (by simp)).trans hu.r12, (kr .r13 (by simp)).trans hu.r13, hm'.df.trans hu.df⟩, fun v hv ↦ ?_,
+    (kr .r12 (by simp)).trans hu.r12, (kr .r13 (by simp)).trans hu.r13, hm'.df.trans hu.df⟩, (kr .rbp (by simp)).trans hu.rbp, fun v hv ↦ ?_,
     fun i hi ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, fun q hq ↦ hm'.kept_ro hwf q (hu.kept q hq), fun q hq hq' ↦ ?_⟩
   · refine (hm'.regs .r14 _ h14).trans ?_
     exact ProverX64V3Clmul.Trace.eval_load (hv.of_agree fun i hi ↦ hu.same _ (hap _ (by

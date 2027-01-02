@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Skip.Conf
 public import Elf.X64.Sym
 public import Elf.X64.Sym.Walk
 public import Elf.X64.Sym.Cfg.Cut
@@ -499,6 +500,11 @@ theorem AtCut.edge (hA : AtCut L A V mA) (hm : Match (L.env mA V) S mB)
 
 end
 
+/-- **The regions of the layout are among the bytes that the run reads, the writable ones among those that it may write.** -/
+@[expose] def RgIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (L : Layout) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
+  ∀ (r : Nat) (b : BitVec 64) (n : Nat), (L.at m V)[r]? = some (b, n) → ∀ i < n,
+    Rd (b + BitVec.ofNat 64 i) ∧ (r ∉ L.ro → Wr (b + BitVec.ofNat 64 i))
+
 section
 variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
   {L : Layout} {V : Nat → BitVec 64}
@@ -510,6 +516,11 @@ in the read-only regions, the mapped bytes, the direction flag and RBP. -/
     (∀ r b n, (L.env m V).regions[r]? = some (b, n) → r ∈ L.ro → ∀ i < n,
       m'.dmem.get? (b + BitVec.ofNat 64 i) = m.dmem.get? (b + BitVec.ofNat 64 i)) ∧
     Kept m.dmem m'.dmem ∧ m'.df = m.df ∧ m'.regs.get64 .rbp = m.regs.get64 .rbp
+
+theorem RgIn.keeps {Rd Wr : BitVec 64 → Prop} {m m' : MachineData} (h : RgIn Rd Wr L V m) (hk : Keeps L V m m') : RgIn Rd Wr L V m' := by
+  unfold RgIn
+  rw [hk.1]
+  exact h
 
 theorem Keeps.refl (m : MachineData) : Keeps L V m m :=
   ⟨rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ _ _ ↦ rfl, fun _ h ↦ h, rfl, rfl⟩

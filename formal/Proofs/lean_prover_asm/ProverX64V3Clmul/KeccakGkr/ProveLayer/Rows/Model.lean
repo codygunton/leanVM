@@ -22,7 +22,7 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState layerRest layerAt_spec packRoun
 open ProverX64V3Clmul.KeccakGkr.Prove (drive drive_bind)
 open ProverAsm.Statement.Transcript (observed sampled)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs)
 
 @[expose] public section
 

@@ -1,81 +1,83 @@
-import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldBitFold
-import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldVec
-import Bridge.ProverX64V3Clmul.Code.Field.BitFoldNew
-import Bridge.ProverX64V3Clmul.Code.Field.F64Inv
-import Bridge.ProverX64V3Clmul.Code.Field.FieldPowers
-import Bridge.ProverX64V3Clmul.Code.Field.Gf264Frobenius
-import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192GrowOne
-import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192GrowOne3
-import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Vec2
-import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTable
-import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqDoubling
-import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure0Next
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup16
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup32
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup8
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenOpen
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure12
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsShim
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsShim2
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure03
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsShim
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsShim3
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.PolyEvalNew
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProtocolMuAt
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverBind
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartMap
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartShim
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartVec
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverScratchScratch
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsShim
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsShim2
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec2
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RoundAdd
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockBox
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockMap
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockShim
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockVec
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Shim
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSumcheckClosure0
-import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
-import Bridge.ProverX64V3Clmul.Code.Pool.ParallelDrain
-import Bridge.ProverX64V3Clmul.Code.Pool.ParallelSlotVec2
-import Bridge.ProverX64V3Clmul.Code.Runtime.EnteredSpanDrop
-import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
-import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
-import Bridge.ProverX64V3Clmul.Code.Runtime.SpanDrop
-import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
-import Bridge.ProverX64V3Clmul.Code.Std.ArrayGuard2
-import Bridge.ProverX64V3Clmul.Code.Std.MutexMutexGuard
-import Bridge.ProverX64V3Clmul.Code.Std.PoisonPoisonError
-import Bridge.ProverX64V3Clmul.Code.Std.PoisonPoisonError2
-import Bridge.ProverX64V3Clmul.Code.Std.PoisonPoisonError3
-import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne
-import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
-import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow2
-import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
-import Bridge.ProverX64V3Clmul.Code.Std.ResultResult
-import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
-import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
-import Bridge.ProverX64V3Clmul.Code.Verifier.ESquare
-import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
-import Bridge.ProverX64V3Clmul.Code.Verifier.MulMul
-import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
-import ProverAsm.Runtime.X64.Spawn.ClaimStack
-import ProverX64V3Clmul.Mle.FillTab.Contract
+module
+
+public import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldBitFold
+public import Bridge.ProverX64V3Clmul.Code.Field.BitFoldBitFoldVec
+public import Bridge.ProverX64V3Clmul.Code.Field.BitFoldNew
+public import Bridge.ProverX64V3Clmul.Code.Field.F64Inv
+public import Bridge.ProverX64V3Clmul.Code.Field.FieldPowers
+public import Bridge.ProverX64V3Clmul.Code.Field.Gf264Frobenius
+public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192GrowOne
+public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192GrowOne3
+public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Vec2
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTable
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqDoubling
+public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure0Closure0Next
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup16
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup32
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup8
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenOpen
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure12
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsShim
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsShim2
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure03
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsShim
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsShim3
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.PolyEvalNew
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProtocolMuAt
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverBind
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartMap
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartShim
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartVec
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverScratchScratch
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsShim
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsShim2
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec2
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RoundAdd
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockBox
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockMap
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockShim
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockVec
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Shim
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSumcheckClosure0
+public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
+public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelDrain
+public import Bridge.ProverX64V3Clmul.Code.Pool.ParallelSlotVec2
+public import Bridge.ProverX64V3Clmul.Code.Runtime.EnteredSpanDrop
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.SpanDrop
+public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
+public import Bridge.ProverX64V3Clmul.Code.Std.ArrayGuard2
+public import Bridge.ProverX64V3Clmul.Code.Std.MutexMutexGuard
+public import Bridge.ProverX64V3Clmul.Code.Std.PoisonPoisonError
+public import Bridge.ProverX64V3Clmul.Code.Std.PoisonPoisonError2
+public import Bridge.ProverX64V3Clmul.Code.Std.PoisonPoisonError3
+public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne
+public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
+public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow2
+public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
+public import Bridge.ProverX64V3Clmul.Code.Std.ResultResult
+public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
+public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
+public import Bridge.ProverX64V3Clmul.Code.Verifier.ESquare
+public import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
+public import Bridge.ProverX64V3Clmul.Code.Verifier.MulMul
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearFillEqTable
+public import ProverAsm.Runtime.X64.Spawn.ClaimStack
+public import ProverX64V3Clmul.Mle.FillTab.Contract
 import ProverAsm.Heavy
 
 /-!
@@ -93,6 +95,8 @@ entry by entry against the code (`nodeOk`): the function's frame (`ownFrame`) an
 namespace ProverX64V3Clmul.KeccakGkr.Rows
 
 open NativeRustcX64 Kraken.X64 ProverAsm.Runtime.X64.Spawn
+
+@[expose] public section
 
 /-- A function with its code and its depth; for each of its direct calls in their order, and for each job's shim that it runs (`drain`), the callee's place in the table's names (`namesOf`). -/
 structure Node where
@@ -252,12 +256,12 @@ theorem shims_eq : (layerNodes.filter (·.shims ≠ [])).map (fun n ↦ n.shims.
 
 /-- **The stack that `prove_layer` needs** below its return address, `S0` for the library. -/
 def layerStack (S0 : Nat) : Nat := 108664 + S0
-/-- **The stack that `open` needs** below its return address, `S0` for the library. -/
-def openStack (S0 : Nat) : Nat := 8520 + S0
+/-- **The stack that `open` needs** below its return address, `S0` for the library: the table's `8520` bytes, and `32` more, as `drain`'s contract counts `128` bytes for its frame (`drainFrame`) and the table those that it uses. -/
+def openStack (S0 : Nat) : Nat := 8520 + 32 + S0
 
-/-- The two numbers are the tables', which count the return address too. -/
+/-- The two numbers are the tables', which count the return address too, `open`'s with its `32` bytes more. -/
 theorem stacks_eq (S0 : Nat) : (layerNodes.head?.map fun n ↦ (n.label, n.a + S0)) = some (ProverX64V3Clmul.KeccakGkr.ProverProveLayer.entryLabel, layerStack S0) ∧
-    (openNodes.head?.map fun n ↦ (n.label, n.a + S0)) = some (ProverX64V3Clmul.KeccakGkr.OpenOpen.entryLabel, openStack S0) := ⟨rfl, rfl⟩
+    (openNodes.head?.map fun n ↦ (n.label, n.a + 32 + S0)) = some (ProverX64V3Clmul.KeccakGkr.OpenOpen.entryLabel, openStack S0) := ⟨rfl, rfl⟩
 
 /-- A claim of each of their jobs fits the stack that `BusCalls` asks of a worker. -/
 theorem claims_fit : (layerNodes ++ openNodes).all (fun n ↦ n.shims.all fun h ↦ Nat.ble (max ((depthsOf layerNodes).getD h 0) ((depthsOf openNodes).getD h 0)) 51888) = true := by heavy_decide
@@ -267,5 +271,7 @@ theorem claims_fit : (layerNodes ++ openNodes).all (fun n ↦ n.shims.all fun h 
 #guard_axioms shims_eq
 #guard_axioms stacks_eq
 #guard_axioms claims_fit
+
+end
 
 end ProverX64V3Clmul.KeccakGkr.Rows

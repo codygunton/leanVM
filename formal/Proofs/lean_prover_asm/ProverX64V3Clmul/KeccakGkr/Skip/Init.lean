@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Skip.Alloc
 public import ProverX64V3Clmul.KeccakGkr.Skip.Copy12
 public import ProverX64V3Clmul.KeccakGkr.Skip.Calls
 public import ProverAsm.Runtime.X64.CallRule
@@ -24,9 +25,9 @@ public section
 variable [Host] {k : Nat}
 
 /-- Copy `0` as a `CopyGoal`. -/
-theorem copy0_goal (hp : Placed code k) : CopyGoal 0 (k + b9Offset) (k + b17Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf
-  refine (copy0_run hp hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf).mono fun st' h ↦ ?_
+theorem copy0_goal (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} : CopyGoal Rd Wr 0 (k + b9Offset) (k + b17Offset) := by
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR
+  refine (copy0_run hp hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR).monoR fun st' h ↦ ?_
   refine h.imp id fun ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨h1, h2, h3, h4, h5, fun e he ↦ ?_, h7⟩
   simpa only [Nat.mul_zero, Nat.zero_add] using h6 e he
 
@@ -37,16 +38,17 @@ a new block `buf`, live, its bytes the runtime's or unmapped at the call and no 
 nor on the call's stack, holding word `c` of the `1600` entries; at `kE`, RSP `F`, RAX `buf`, the
 callee-saved registers kept; the run's effect a `Frame` that writes the call's scratch stack and
 the block. -/
-theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE : Nat} (hc : c < 3)
-    (hs : LibSite.c "malloc" (Host.addrOf kT) VecExit ∈ skipCalls k) (hcopy : CopyGoal c kT kE) {σ : RtState} {F W : BitVec 64} {st : MachineState}
+theorem alloc_copy {E : RunCfg} {rt : Runtime} {S S' : Nat} {m0 : MachineData} {In : BitVec 64 → Prop} (hE : AllocRun E rt S' m0 S In) {c kT kE : Nat} (hc : c < 3)
+    (hs : LibSite.c "malloc" (Host.addrOf kT) VecExit ∈ skipCalls k) (hcopy : ∀ Rd Wr, CopyGoal Rd Wr c kT kE) {σ : RtState} {F W : BitVec 64} {st : MachineState}
     (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf kT)
     (hrsp : rspOf st.data = F - 8#64) (hrdi : reg st.data .rdi = 12800#64)
     (hrbx : reg st.data .rbx = W) (hpre : RtPre rt S' σ st.data) (hdf : CallRule st.data)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hfrO : ∀ p, InRange (F - 8#64) 33896 p → ¬ σ.own p) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
-      ¬ σ.own p ∧ (st.data.dmem.get? p).isSome ∧ ¬ scratch st.data S' p) :
-    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ σ' buf, buf ≠ 0 ∧
+      ¬ σ.own p ∧ (st.data.dmem.get? p).isSome ∧ ¬ scratch st.data S' p)
+    (hOn : E.OnStk S' st.data) (hFr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p) (hWI : ∀ p, InRange W 38400 p → In p) :
+    Eventually E.tr (fun st' ↦ SkipFail E k st' ∨ ∃ σ' buf, buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧ rspOf st'.data = F ∧ reg st'.data .rax = buf ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
       Frame rt σ σ' (fun p ↦ scratch st.data S' p ∨ InRange buf 12800 p) (fun _ ↦ False)
@@ -60,7 +62,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
   have hWM : Mapped st.data.dmem W 38400 := fun i hi ↦
     (hW _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)).2.1
   have hF8 : F - 8#64 + 8#64 = F := BitVec.sub_add_cancel _ _
-  refine malloc_call hmal hpc hpre (by rw [hrdi]; decide) hdf
+  refine malloc_callR (hE.malloc σ) hpc hOn hpre (by rw [hrdi]; decide) hdf
     fun st1 σ1 hpc1 hrsp1 hsv1 hdf1 hf1 ha ↦ ?_
   have hpc1' : st1.pc = Host.addrOf kT := hpc1.trans hret
   have hrsp1' : rspOf st1.data = F := by rw [hrsp1, hrsp, hF8]
@@ -71,8 +73,8 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
     hsv1.2 _ (hW _ (inRange_add (by decide) hi)).1 (hWM i hi)
   rcases ha with ⟨h0, -, href⟩ | ⟨hne, hh, hl⟩
   · -- A null block: `handle_error`.
-    exact (skipStop_of hs hpc1' h0 href ((hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ href) (fun h ↦ absurd h0 h)).mono
-      fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2)).mono fun _ h ↦ .inl h
+    exact .done _ (.inl ⟨_, hs, hpc1', h0, (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ href) (fun h ↦ absurd h0 h)
+      (fun p h ↦ hE.stk_in _ p (hFr p h)) (fun p h ↦ hE.inp _ p (hWI p h)) fun h ↦ absurd h0 h).monoR fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2⟩)
   set buf := reg st1.data .rax with hbufDef
   have h12800 : (reg st.data .rdi).toNat = 12800 := by rw [hrdi]; rfl
   rw [h12800] at hh hl
@@ -88,7 +90,8 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
       · exact h1 h
       · exact not_isNone_of_isSome h2 h
       · exact h
-  refine (hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h hne) fun _ ↦ ⟨hbM, hbN, hap⟩).mono
+  refine (hE.acc.run _ _ (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h hne) (fun _ ↦ ⟨hbM, hbN, hap⟩) (fun p h ↦ hE.stk_in _ p (hFr p h))
+    (fun p h ↦ hE.inp _ p (hWI p h)) fun _ ↦ hE.live_in hf1.2.1 hf1.2.2.1 (by rw [hl]; exact List.mem_cons_self))).monoR
     fun st2 h ↦ h.imp (fun h ↦ absurd h.1 hne) fun ⟨_, hpc2, hreg2, hk2, hso2, hw2, hdf2⟩ ↦ ?_
   have hown1 : ∀ p, InRange buf 12800 p → ¬ σ1.own p := fun p hp ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp

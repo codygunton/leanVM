@@ -132,6 +132,12 @@ theorem slay_at_low (hag : ∀ i < 30000, V' i = V i) : slay.at m V' = slay.at m
   | label l => rfl
   | var i => exact congrArg (·, n) (hag i (by simpa using h))
 
+/-- **Other values for the high variables**: the same regions. -/
+theorem RgIn.setV {Rd Wr : BitVec 64 → Prop} (h : RgIn Rd Wr slay V m) (hag : ∀ i < 30000, V' i = V i) : RgIn Rd Wr slay V' m := by
+  unfold RgIn
+  rw [slay_at_low hag]
+  exact h
+
 /-- **Other values for the high variables**, and other vector registers. -/
 theorem AtCut.setV (h : AtCut slay T V m) (hag : ∀ i < 30000, V' i = V i) (hr : ∀ p ∈ T.regs, lowB p.2 = true) (hw : ∀ w ∈ T.words, lowB w.v = true) {vr : List (RegMm × List Sym)}
     (hv : ∀ p ∈ vr, VecOk (slay.env m V') p.2 (m.zmms.get512 p.1)) (hreg : ∀ p ∈ T.regs, m.regs.get64 p.1 = p.2.eval (slay.env m V)) : AtCut slay ⟨T.regs, T.words, vr⟩ V' m := by
@@ -153,7 +159,7 @@ theorem AtCut.setV (h : AtCut slay T V m) (hag : ∀ i < 30000, V' i = V i) (hr 
 end
 
 section
-variable [Host] {V : Nat → BitVec 64} {mA mB : MachineData} {S : SState} {wr : List (Nat × Nat × Nat)}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {mA mB : MachineData} {S : SState} {wr : List (Nat × Nat × Nat)}
 
 /-- **A carried word is kept** by a walk whose writes are in `wr`. -/
 theorem carry_byte (hwf : (slay.env mA V).WFRo) (hm : Match (slay.env mA V) S mB) (hleaf : leafOk slay S = true) (hcov : S.mem.all (inWr wr) = true) {w : Write}
@@ -189,10 +195,10 @@ theorem carry_byte (hwf : (slay.env mA V).WFRo) (hm : Match (slay.env mA V) S mB
 
 /-- **A walk with what it carries.** -/
 theorem carry_ok {k : Nat} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {N N' : CutT} {i j : Nat} {keep : List Reg64} {P : SState → Bool} (h : walkB jt cuts N i N' j wr keep P = true)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut slay N V st.data) {W : List Write} (hW : ∀ w ∈ W, carryB wr w = true ∧ ∀ i < w.n,
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut slay N V st.data) (hC : RgIn C.Rd C.Wr slay V st.data) {W : List Write} (hW : ∀ w ∈ W, carryB wr w = true ∧ ∀ i < w.n,
       st.data.dmem.get? ((slay.env st.data V).base w.r + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (slay.env st.data V)) i))
     {R : List (Reg64 × Sym)} (hR : ∀ p ∈ R, p.1 ∈ keep ∧ closedB p.2 = true ∧ st.data.regs.get64 p.1 = p.2.eval (slay.env st.data V)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ (∃ lf, run code jt cuts i (slay.S N) = some [lf] ∧ P lf.S = true ∧ Match (slay.env st.data V) lf.S st'.data) ∧
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ (∃ lf, run code jt cuts i (slay.S N) = some [lf] ∧ P lf.S = true ∧ Match (slay.env st.data V) lf.S st'.data) ∧
       AtCut slay ⟨N'.regs ++ R, N'.words ++ W, []⟩ V st'.data ∧ Keeps slay V st.data st'.data) st := by
   unfold walkB at h
   split at h
@@ -200,7 +206,7 @@ theorem carry_ok {k : Nat} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts :
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨hstop, hedge, hleaf, hcov, hkeep, hP⟩ := h
     rw [edgeOkK_eq] at hedge
-    refine (walk_leaf hp hrun hstop hpc hA).mono fun st' ⟨hpc', hm⟩ ↦ ?_
+    refine (walk_leaf hp hrun hstop hpc hA hC).monoR fun st' ⟨hpc', hm⟩ ↦ ?_
     have hk := leaf_keeps hA hm hedge hleaf
     have hE := hA.edge hm hedge
     have hat : slay.at st'.data V = slay.at st.data V := hk.1

@@ -65,7 +65,7 @@ abbrev capC (r o : Nat) : SBool := .cmp .eq .W64 (.load r o 8) (.lit 0)
 abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
 
 @[expose] def okMA (lf : Leaf) : Bool :=
-  decide (lf.S.mem = []) && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx, .r12, .r13] lf.S &&
+  decide (lf.S.mem = []) && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .rbx, .r12, .r13] lf.S &&
     decide (lf.S.reg .r14 = some (.ptr 1 0)) &&
     ((decide (lf.stop = .at 2709) && decide ((emC, true) ∈ lf.conds)) ||
       (decide (lf.stop = .at 2717) && decide ((emC, false) ∈ lf.conds) &&
@@ -74,7 +74,7 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
 @[expose] def okMB (lf : Leaf) : Bool :=
   decide ((capC 2 0, true) ∈ lf.conds) && decide (lf.stop = .at 2727) ||
     (decide (lf.stop = .call "free" 2727) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-      keepR [.rbx, .r13, .r15] lf.S && decide (lf.S.reg .r14 = some (.ptr 1 0)) &&
+      keepR [.rbp, .rbx, .r13, .r15] lf.S && decide (lf.S.reg .r14 = some (.ptr 1 0)) &&
       decide (lf.S.reg .rdi = some (.load 2 8 8)) && decide (lf.S.reg .r12 = some (.load 1 0 8)) &&
       wroteAt 0 48 8 (.load 1 16 8) lf.S.mem && wroteAt 0 80 8 (.load 1 24 8) lf.S.mem &&
       keepsBy 0 74480 [(0, 16), (48, 56), (80, 88)] lf.S.mem)
@@ -83,7 +83,7 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
 @[expose] def okHdr (o r : Nat) (rs : List Reg64) (ex : SState → Bool) (lf : Leaf) : Bool :=
   decide ((capC 1 o, true) ∈ lf.conds) && decide (lf.stop = .at r) ||
     (decide (lf.stop = .call "free" r) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-      keepR rs lf.S && decide (lf.S.reg .r12 = some (.ptr 1 (-30016))) &&
+      keepR (.rbp :: rs) lf.S && decide (lf.S.reg .r12 = some (.ptr 1 (-30016))) &&
       decide (lf.S.reg .rdi = some (.load 1 (o + 8) 8)) && keepsBy 0 74480 [(0, 16)] lf.S.mem && ex lf.S)
 
 @[expose] def okMC : Leaf → Bool := okHdr 24 2733 [.rbx, .r13, .r14, .r15] fun _ ↦ true
@@ -91,19 +91,19 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
 
 @[expose] def okME (lf : Leaf) : Bool :=
   decide (lf.stop = .callAt (.reg .rbx) 2744) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.rbx, .r13, .r14, .r15] lf.S && decide (lf.S.reg .rdi = some (.reg .r12)) &&
+    keepR [.rbp, .rbx, .r13, .r14, .r15] lf.S && decide (lf.S.reg .rdi = some (.reg .r12)) &&
     keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 @[expose] def okMF (lf : Leaf) : Bool :=
   decide (lf.stop = .at 2750) && decide (lf.S.mem = []) && decide (lf.S.reg .rsp = some (.ptr 0 16)) &&
-    keepR [.r13, .r14, .r15] lf.S && decide (lf.S.reg .r8 = some (.reg .rbx)) &&
+    keepR [.rbp, .r13, .r14, .r15] lf.S && decide (lf.S.reg .r8 = some (.reg .rbx)) &&
     decide (lf.S.reg .rax = some (.bin .mul .W64 (.load 0 80 8) (.lit 56))) &&
     decide (lf.S.reg .rcx = some (.load 0 48 8)) && decide (lf.S.reg .rdi = some (.load 0 48 8)) &&
     decide (lf.S.reg .rdx = some (.lit 0))
 
 @[expose] def okMG (lf : Leaf) : Bool :=
   decide ((.cmp .eq .W64 (.reg .rax) (.reg .rdx), true) ∈ lf.conds) && decide (lf.stop = .at 2765) ||
-    (writesIn [1] lf.S && keepR [.rax, .r8, .r13, .r14, .r15, .rdi, .rsp] lf.S &&
+    (writesIn [1] lf.S && keepR [.rbp, .rax, .r8, .r13, .r14, .r15, .rdi, .rsp] lf.S &&
       decide (lf.S.reg .rcx = some (.ptr 0 56)) && decide (lf.S.reg .rdx = some nxS) &&
       (List.range 7).all (fun t ↦ wroteAt 1 (8 * t) 8 (.bin .xor .W64 (.load 1 (8 * t) 8) (.load 0 (8 * t) 8)) lf.S.mem) &&
       ((decide (lf.stop = .at 2750) && decide ((.not (.cmp .eq .W64 nxS (.lit 3640)), true) ∈ lf.conds)) ||
@@ -112,14 +112,14 @@ abbrev nxS : Sym := .bin .add .W64 (.lit 56) (.reg .rdx)
 @[expose] def okMH (lf : Leaf) : Bool :=
   decide ((zC .r15, true) ∈ lf.conds) && decide (lf.stop = .at 2709) ||
     (decide (lf.stop = .callAt (.reg .r8) 2771) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-      keepR [.r13, .r14, .rdi] lf.S && decide (lf.S.reg .rbx = some (.load 0 176 8)) &&
+      keepR [.rbp, .r13, .r14, .rdi] lf.S && decide (lf.S.reg .rbx = some (.load 0 176 8)) &&
       keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
 @[expose] def okMI (lf : Leaf) : Bool :=
-  decide (lf.stop = .at 2709) && decide (lf.S.mem = []) && keepR [.rsp, .rbx, .r13, .r14] lf.S
+  decide (lf.stop = .at 2709) && decide (lf.S.mem = []) && keepR [.rbp, .rsp, .rbx, .r13, .r14] lf.S
 
 @[expose] def okMJ (lf : Leaf) : Bool :=
-  decide (lf.S.mem = []) && keepR [.rsp, .rbx, .r13] lf.S &&
+  decide (lf.S.mem = []) && keepR [.rbp, .rsp, .rbx, .r13] lf.S &&
     decide (lf.S.reg .r14 = some (.bin .sub .W64 (.reg .r14) (.lit 18446744073709551488))) &&
     ((decide (lf.stop = .at 2772) &&
         decide ((.cmp .eq .W64 (.bin .sub .W64 (.reg .r14) (.lit 18446744073709551488)) (.reg .rbx), true) ∈ lf.conds)) ||
@@ -227,8 +227,7 @@ theorem xor_loop (hp : Placed code k) {B Q : BitVec 64} {v tv : ℕ → ℕ → 
       ProverX64V3Clmul.Trace.get?_of_unwritten hm1 hwf hwi fun r hr b sz hb' hin ↦ by
         rw [List.mem_singleton] at hr; subst hr; rw [hb1] at hb'; cases hb'; exact hq hin
     have L1 : LSt c 16 X dr m0 σ st1.data :=
-      L.writesD (D := InRange Q 3640) (fun _ h ↦ h) ((kr .rsp (by simp)).trans L.rsp) (hm1.df.trans L.df)
-        (hm1.kept_ro hwf) (fun q hq ↦ hout q fun h ↦ hq (.inr (hQin q h)))
+      L.writesD (D := InRange Q 3640) (fun _ h ↦ h) ((kr .rsp (by simp)).trans L.rsp) (hm1.df.trans L.df) (kr .rbp (by simp)) (hm1.kept_ro hwf) (fun q hq ↦ hout q fun h ↦ hq (.inr (hQin q h)))
         (fun q hq ↦ ⟨(hQo q hq).1, (hQo q hq).2, (L.live_byte hQl hq).2.1, (L.live_byte hQl hq).2.2,
           (L.live_byte hQl hq).1⟩)
         fun i hi _ ↦ hout _ fun h ↦ (hQo _ (hQin _ h)).2 (L.fr.frame_stack hi)
@@ -378,9 +377,9 @@ theorem hdr_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   obtain ⟨-, hsub⟩ := nodup_mid hnd
-  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp)
+  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr))
     hpc1.1 hpc1.2 (b := (pl.wb m, wBytes)) ((hm1.regs .rdi _ hdi).trans (eval_load64 (r := 1) ?_)) (by simp) hsub
-    fun st2 σ2 hpc2 hr2 hA _ ↦ .done _ ⟨hpc2, σ2, hA, fun r hr ↦ (hr2 r (hrs r hr)).trans (kr r hr),
+    fun st2 σ2 hpc2 hr2 hA _ ↦ .done _ ⟨hpc2, σ2, hA, fun r hr ↦ (hr2 r (hrs r hr)).trans (kr r (List.mem_cons_of_mem _ hr)),
       (hr2 .r12 (by decide)).trans ((hm1.regs .r12 _ hr12).trans (box_neg _)),
       lf.S, _, hex, fun r v hc hv ↦ (hr2 r hc).trans (hm1.regs r v hv)⟩
   have := hhdr (3 * m + 1) (by omega)
@@ -446,7 +445,7 @@ theorem slot_first (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
     exact (congrArg (fun x : BitVec 64 ↦ WordAt st1.data.dmem (c.base + BitVec.ofNat 64 80) 8 x.toNat)
       (eval_load64 (r := 1) (hslot 3 (by decide)))).mp this
   obtain ⟨-, hsub⟩ := nodup_mid hnd
-  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := mgDr) (by simp) (fun _ h ↦ h) (r' := 8) hsp)
+  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := mgDr) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr))
     hpc1.1 hpc1.2 (b := (pl.wb 0, wBytes)) ((hm1.regs .rdi _ hdi).trans (eval_load64 (r := 2) (hhdr 1 (by decide))))
     (by simp) hsub fun st2 σ2 hpc2 hr2 hA hfw ↦ .done _ ⟨hpc2, σ2, hA, fun r hr ↦ ?_,
       (hr2 .r12 (by decide)).trans ((hm1.regs .r12 _ hr12).trans hbx0), hfw (by decide) (by decide) hW48,
@@ -494,10 +493,10 @@ theorem box_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   obtain ⟨-, hsub⟩ := nodup_mid hnd
-  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp)
+  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr))
     (hpc1.1.trans (free_pc hbx)) hpc1.2 (b := (pl.box, boxBytes)) ((hm1.regs .rdi _ hdi).trans h12) (by simp) hsub
     fun st2 σ2 hpc2 hr2 hA _ ↦ .done _ ⟨hpc2, σ2, hA, fun r hr ↦
-      (hr2 r ((by decide : ∀ r ∈ [Reg64.rbx, .r13, .r14, .r15], calleeSaved r = true) r hr)).trans (kr r hr)⟩
+      (hr2 r ((by decide : ∀ r ∈ [Reg64.rbx, .r13, .r14, .r15], calleeSaved r = true) r hr)).trans (kr r (List.mem_cons_of_mem _ hr))⟩
 
 /-- **The sums freed** (`2765` to `2709`), through `r8`; `rbx` is the end of the slots again. -/
 theorem buf_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree : FreeSpec c.rt Si)
@@ -527,12 +526,12 @@ theorem buf_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   obtain ⟨-, hsub⟩ := nodup_mid hnd
-  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp)
+  refine H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr))
     (hpc1.1.trans (free_pc h8)) hpc1.2 (b := (pl.buf, totBytes)) ((kr .rdi (by simp)).trans hdi0) (by simp) hsub
     fun st2 σ2 hpc2 hr2 hA _ ↦ ?_
   have kr2 : ∀ r ∈ [Reg64.r13, .r14], reg st2.data r = reg st.data r := fun r hr ↦
     (hr2 r ((by decide : ∀ r ∈ [Reg64.r13, .r14], calleeSaved r = true) r hr)).trans
-      (kr r (List.mem_append_left [Reg64.rdi] hr))
+      (kr r (List.mem_cons_of_mem _ (List.mem_append_left [Reg64.rdi] hr)))
   have hb2 : reg st2.data .rbx = e := (hr2 .rbx (by decide)).trans ((hm1.regs .rbx _ hbx).trans (eval_load64 (r := 0) hend))
   obtain ⟨lv', hw', hall'⟩ := okMI_run
   refine walk_cases hp (env := Env.ofMachine st2.data []) hw' (Env.wf_of (env := Env.ofMachine st2.data []) trivial .nil).toWFRo (fun lf hlf ↦ ?_) hpc2 (match_ofMachine trivial trivial trivial trivial trivial)
@@ -547,9 +546,9 @@ theorem buf_free (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree :
   rw [hs3] at hpc3
   have kr3 := keepR_get hkr3 hm3 (m := st2.data) fun _ ↦ rfl
   have hd : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro (Env.wf_of (env := Env.ofMachine st2.data []) trivial .nil).toWFRo hme
-  exact .done _ ⟨hpc3, σ2, ⟨hA.hp.to (hA.hp.ls.same ((kr3 .rsp (by simp)).trans hA.hp.ls.rsp) (hm3.df.trans hA.hp.ls.df) hd),
+  exact .done _ ⟨hpc3, σ2, ⟨hA.hp.to (hA.hp.ls.same ((kr3 .rsp (by simp)).trans hA.hp.ls.rsp) (hm3.df.trans hA.hp.ls.df) (kr3 .rbp (by simp)) hd),
     hA.sub, hA.th, hA.live, hA.back, fun x hx hn hs q hq ↦ by rw [hd]; exact hA.cont x hx hn hs q hq⟩,
-    (kr3 .rbx (by simp)).trans hb2, fun r hr ↦ (kr3 r (List.mem_append_right [Reg64.rsp, .rbx] hr)).trans (kr2 r hr)⟩
+    (kr3 .rbx (by simp)).trans hb2, fun r hr ↦ (kr3 r (List.mem_cons_of_mem _ (List.mem_append_right [Reg64.rsp, .rbx] hr))).trans (kr2 r hr)⟩
 
 /-- **A slot's memory**: empty, or full with the placement `pl` and the sums `tv`. -/
 @[expose] def MSlot (d : DataMem) (a : BitVec 64) : Option Place → (ℕ → ℕ → BitVec 64) → Prop
@@ -623,7 +622,7 @@ theorem merge_full (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
   rw [hs5] at hpc5
   have kr := keepR_get hkr hm5 (m := st4.data) fun _ ↦ rfl
   have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq_ro hwf hme
-  have L5 := (A.hp.ls.same (r' := 16) (hm5.regs .rsp _ hsp) (hm5.df.trans A.hp.ls.df) hd5).rebase
+  have L5 := (A.hp.ls.same (r' := 16) (hm5.regs .rsp _ hsp) (hm5.df.trans A.hp.ls.df) (kr .rbp (by simp)) hd5).rebase
   have w48 : (Sym.load 0 48 8).eval (LEnv st4.data c [] [] (Host.addrOf (k + 2744)).toBitVec) = pl.buf :=
     eval_load64 (r := 0) (hkw (by decide) (by decide) f48)
   have w80 : (Sym.load 0 80 8).eval (LEnv st4.data c [] [] (Host.addrOf (k + 2744)).toBitVec) = 65#64 :=
@@ -645,7 +644,7 @@ theorem merge_full (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
   · refine ((hm5.regs .rcx _ hcx).trans w48).trans ?_
     simp
   have H5 : Hp c 16 X ([] ++ (pl.buf, totBytes) :: Ls) mgDr st.data σ4 st5.data :=
-    A.hp.to (A.hp.ls.same (r' := 16) (hm5.regs .rsp _ hsp) (hm5.df.trans A.hp.ls.df) hd5)
+    A.hp.to (A.hp.ls.same (r' := 16) (hm5.regs .rsp _ hsp) (hm5.df.trans A.hp.ls.df) (kr .rbp (by simp)) hd5)
   have H6 : Hp c 16 X ([] ++ (pl.buf, totBytes) :: Ls) mgDr st.data σ4 st6.data :=
     H5.trans ⟨L6, H5.live, H5.offX⟩ (fun _ h ↦ h) (fun _ h ↦ h) hmono
   have rr : ∀ r ∈ [Reg64.r13, .r14, .r15], reg st6.data r = reg st.data r := fun r hr ↦ by
@@ -720,7 +719,7 @@ theorem slot_next (hp : Placed code k) {Ls : List (BitVec 64 × Nat)} {p : BitVe
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h2
     unfold NoWrap at hN
     omega
-  refine .done _ ⟨?_, H.to (H.ls.same ((kr .rsp (by simp)).trans H.ls.rsp) (hm1.df.trans H.ls.df) hd), hd, kr .rbx (by simp),
+  refine .done _ ⟨?_, H.to (H.ls.same ((kr .rsp (by simp)).trans H.ls.rsp) (hm1.df.trans H.ls.df) (kr .rbp (by simp)) hd), hd, kr .rbx (by simp),
     kr .r13 (by simp), (hm1.regs .r14 _ hr14).trans hn⟩
   rcases hst with ⟨hs, h⟩ | ⟨hs, h⟩
   · have := hc.symm.trans (mem_of_allOf hcs h)
@@ -762,7 +761,7 @@ theorem slot_head (hp : Placed code k) {Ls : List (BitVec 64 × Nat)} {p : BitVe
   obtain ⟨⟨⟨⟨hme, hsp⟩, hkr⟩, hr14⟩, hst⟩ := hl
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq_ro hwf hme
-  have hH := H.to (H.ls.same (r' := 16) (hm1.regs .rsp _ hsp) (hm1.df.trans H.ls.df) hd)
+  have hH := H.to (H.ls.same (r' := 16) (hm1.regs .rsp _ hsp) (hm1.df.trans H.ls.df) (kr .rbp (by simp)) hd)
   have h14' : reg st1.data .r14 = reg st.data .r14 := ((hm1.regs .r14 _ hr14).trans (BitVec.add_zero _)).trans h14.symm
   have hload : (LEnv st.data c [(p + BitVec.ofNat 64 o, 32)] [1] 0).load 1 8 8 =
       if pl.isSome then 65#64 else 18446744073709551615#64 := by
@@ -823,7 +822,7 @@ theorem merge_turn (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
         show ((pl i).map Place.blocks).getD [] ++ _ = _
         rw [hpl]; rfl
       rw [e] at H H1 ⊢
-      exact .done _ ⟨pc1, σ, ⟨((H.ls.rebase).same H1.ls.rsp H1.ls.df d1).mono_dr (by simp), H.live, H.offX⟩, by rw [d1]; exact hQ,
+      exact .done _ ⟨pc1, σ, ⟨((H.ls.rebase).same H1.ls.rsp H1.ls.df (H1.ls.rbp.trans H.ls.rbp.symm) d1).mono_dr (by simp), H.live, H.offX⟩, by rw [d1]; exact hQ,
         ⟨rfl, rfl⟩, fun _ h _ ↦ h, fun _ h ↦ h, b1.trans hbx, r13.trans h13, r14.trans h14⟩
     | some q =>
       rw [hpl] at pc1 hsi r15
@@ -834,7 +833,7 @@ theorem merge_turn (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
       refine (merge_full hp hSi hfree (v := v) (tv := tv i) (p := p) (sz := 128 * T) (o := 128 * i) pc1 H1 hnd (by simp)
         (by omega) (by rw [d1]; exact hsi) (by rw [d1]; exact hend) hQl hQo (by rw [d1]; exact hQ) (r13.trans h13) (r14.trans h14)
         (r15 rfl)).mono fun st2 ⟨pc2, σ2, H2, h3, h4, h5, hbk, h6, h7, h8⟩ ↦ ⟨pc2, σ2, ?_, h3, h4, h5, hbk, h6, h7, h8⟩
-      exact Hp.trans (dr := [(0, 16)]) ⟨H.ls.rebase.same H1.ls.rsp H1.ls.df d1, H.live, H.offX⟩ H2
+      exact Hp.trans (dr := [(0, 16)]) ⟨H.ls.rebase.same H1.ls.rsp H1.ls.df (H1.ls.rbp.trans H.ls.rbp.symm) d1, H.live, H.offX⟩ H2
         (fun x hx ↦ List.mem_append_right _ hx) (by simp) fun _ h ↦ h
   exact key.bind fun st2 ⟨pc2, σ2, H2, h3, h4, h5, hbk, h6, h7, h8⟩ ↦
     (slot_next hp hN (by omega) pc2 H2 h6 h8).mono fun st3 ⟨pc3, H3, d3, b3, r3, r4⟩ ↦

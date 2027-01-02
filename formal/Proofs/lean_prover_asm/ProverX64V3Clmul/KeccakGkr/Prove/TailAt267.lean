@@ -54,6 +54,20 @@ def cwM (c : Call) : Array LeanVM.Parameters.E :=
 /-- The instance's `eq` table. -/
 def eqM (c : Call) : Array LeanVM.Parameters.E := LeanVM.Prover.eqTable c.output.instance
 
+/-- The model's `AtInstance::new(shape, committed, &first, &output.block_weights)`. -/
+def atM (c : Call) : ProverAsm.Model.KeccakGkr.AtInstance :=
+  ProverAsm.Model.KeccakGkr.AtInstance.new (shM c) c.committed (firstM c) c.output.blockWeights
+
+/-- The committed value, `at_instance.value(&eq)`, which `add_scalar` sends. -/
+def cvM (c : Call) : LeanVM.Parameters.E := (atM c).value (eqM c)
+
+/-- **The first claim valued**: `cv + eq_table(&segment)[segments - 1] · output.value`, the claim
+the layer loop starts from. -/
+def claim0M (c : Call) : LeanVM.Protocol.Verifier.KeccakClaim :=
+  { firstM c with
+    value := cvM c + (LeanVM.Prover.eqTable (segment c)).getD ((shM c).segments - 1) 0 *
+      c.output.value }
+
 /-! ## The state at `267` -/
 
 /-- The run's blocks at `267`: the point's buffer, the weights' clone, `eq`'s and `slot_weights`'

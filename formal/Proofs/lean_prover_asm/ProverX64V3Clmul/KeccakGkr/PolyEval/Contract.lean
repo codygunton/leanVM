@@ -17,7 +17,7 @@ then `byte_sums` inlined), copies it out by `memmove`, writes `(capacity, pointe
 (n_bytes, buf, n_bytes)` at `out`, and frees the powers' buffer by a tail call of `free`. Its
 internal panic, `handle_error` for a size past `isize::MAX` (`n_bytes ≥ 1501199875790166`), is dead
 below `PolyEvalPre`'s `n_bytes < 2^50`. Its other stops, `handle_error` when its `malloc` or
-`powers`' fails, are allocation failures, so the contract is a `Shim.SpecOrAlloc`
+`powers`' fails, are allocation failures, so the contract is a `SpecOrAbort`
 (`polyEval_spec_placed`).
 
 `PolyEvalPre rt S σ s`: the runtime's precondition with `S` bytes of stack for the runtime's

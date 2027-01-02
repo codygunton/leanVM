@@ -22,7 +22,7 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState)
 open ProverAsm.Model.KeccakGkr.Callees
 open ToRound
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 

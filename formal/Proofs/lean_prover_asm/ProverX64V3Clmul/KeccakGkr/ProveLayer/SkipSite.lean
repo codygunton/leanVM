@@ -54,17 +54,17 @@ abbrev skipCuts (l : List Nat) : List Nat := l ++ [2678] ++ (jumpTargets.map Pro
   tramp := ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1.entryLabel
   slots := [(80, 8, .lock), (48, 4, .zero)]
   hslots := []
-  callRegs := [(.r12, .kept .r12)]
-  outRegs := [(.r12, .kept .r12), (.r13, .word 208)]
+  callRegs := [(.r12, .kept .r12), (.rbp, .kept .rbp)]
+  outRegs := [(.r12, .kept .r12), (.rbp, .kept .rbp), (.r13, .word 208)]
   headRegs := [(.r13, .word 208)]
   itO := 40
 
 /-- The head's registers at the inline path and the pool. -/
 @[expose] def skipRs : List (Reg64 × Sym) :=
-  [(.rbx, .reg .rbx), (.r14, .reg .r14), (.r12, .reg .r12), (.r13, .reg .r13)]
+  [(.rbx, .reg .rbx), (.r14, .reg .r14), (.r12, .reg .r12), (.r13, .reg .r13), (.rbp, .reg .rbp)]
 
 /-- The wake loop's registers. -/
-@[expose] def skipR : WakeRegs := ⟨.r15, .rbx, .r14, .rbp, [.r12, .r13]⟩
+@[expose] def skipR : WakeRegs := ⟨.r15, .rbx, .r14, .rbp, [.r12, .rbp, .r13]⟩
 
 /-- The pool's path's cuts. -/
 abbrev poolCuts : List Nat := skipCuts [5092, 2608, 5102, 2614, 2625, 2630, 2689]
@@ -162,29 +162,29 @@ theorem skipH_ok : leafOk skipK skipRs ksHead.S2 = true ∧ leafOk skipK skipRs 
   saved := by decide
 
 omit [Host] in
-theorem skipD_okL : leavesOk (lockGood skipK skipRs .r13 .rbx [.r12] 5092 .rdx false) lockBad
+theorem skipD_okL : leavesOk (lockGood skipK skipRs .r13 .rbx [.r12, .rbp] 5092 .rdx false) lockBad
     (lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))) = true := by
   rw [ksLock]; heavy_decide
 
 omit [Host] in
-theorem skipD_okS : setupOk skipR .r13 .rbx (krW [.r12] .rdx false) (DispWake.got skipW).sysR (DispWake.got skipW).head
+theorem skipD_okS : setupOk skipR .r13 .rbx (krW [.r12, .rbp] .rdx false) (DispWake.got skipW).sysR (DispWake.got skipW).head
     (lvOf (run code jumpTargets poolCuts 5092 (wake0S .r13))) = true := by
   rw [ksSetup]; heavy_decide
 
 omit [Host] in
-theorem skipD_okC : callOk .r13 (krW [.r12] .rdx false) skipK.back (lvOf (run code jumpTargets poolCuts 2608 (callS 74480))) = true := by
+theorem skipD_okC : callOk .r13 (krW [.r12, .rbp] .rdx false) skipK.back (lvOf (run code jumpTargets poolCuts 2608 (callS 74480))) = true := by
   rw [ksCall]; heavy_decide
 
 omit [Host] in
-theorem skipD_okJ : j0Ok .r13 [.r12] 2614 .rdx false (lvOf (run code jumpTargets poolCuts 2611 (joinS .r13))) = true := by
+theorem skipD_okJ : j0Ok .r13 [.r12, .rbp] 2614 .rdx false (lvOf (run code jumpTargets poolCuts 2611 (joinS .r13))) = true := by
   rw [ksJ0]; heavy_decide
 
 omit [Host] in
-theorem skipD_okCl : leavesOk (closeGood .r13 [.r12] 2630 .rdx) (closeBad .rdx) (lvOf (run code jumpTargets poolCuts 2614 (joinS .r13))) = true := by
+theorem skipD_okCl : leavesOk (closeGood .r13 [.r12, .rbp] 2630 .rdx) (closeBad .rdx) (lvOf (run code jumpTargets poolCuts 2614 (joinS .r13))) = true := by
   rw [ksClose]; heavy_decide
 
 omit [Host] in
-theorem skipD_okU : leavesOk (unlockGood skipK [.r12]) unlockBad
+theorem skipD_okU : leavesOk (unlockGood skipK [.r12, .rbp]) unlockBad
     (lvOf (run code jumpTargets poolCuts 2630 (unS 74480 40 80 .r13 [] false))) = true := by
   rw [ksUn]; heavy_decide
 
@@ -196,7 +196,7 @@ theorem skipD_okU : leavesOk (unlockGood skipK [.r12]) unlockBad
   cuts := poolCuts
   pR := .r13
   lim := .rbx
-  kr := [.r12]
+  kr := [.r12, .rbp]
   wake0 := 5092
   lvL := lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))
   wL := ksLock.trans (by rw [ksLock]; rfl)
@@ -233,12 +233,12 @@ theorem skipD_okU : leavesOk (unlockGood skipK [.r12]) unlockBad
   okCs := by decide
 
 omit [Host] in
-theorem skipI_okI : inlOk skipK [(.r14, .it), (.r12, .kept .r12), (.r13, .kept .r13)]
+theorem skipI_okI : inlOk skipK [(.r14, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r13, .kept .r13)]
     (lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2680 (inlS 74480))) = true := by
   rw [ksInl]; heavy_decide
 
 omit [Host] in
-theorem skipI_okT : clrOk skipK [(.r14, .it), (.r12, .kept .r12), (.r13, .kept .r13)]
+theorem skipI_okT : clrOk skipK [(.r14, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r13, .kept .r13)]
     (lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2687 (clrS skipK [.r14]))) = true := by
   rw [ksClr]; heavy_decide
 
@@ -246,7 +246,7 @@ theorem skipI_okT : clrOk skipK [(.r14, .it), (.r12, .kept .r12), (.r13, .kept .
 @[expose] def skipI : InlCode code skipK skipRs where
   jt := jumpTargets
   cuts := skipCuts [2687, 2689]
-  tr := [(.r14, .it), (.r12, .kept .r12), (.r13, .kept .r13)]
+  tr := [(.r14, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r13, .kept .r13)]
   itR := [.r14]
   lvI := lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2680 (inlS 74480))
   wI := ksInl.trans (by rw [ksInl]; rfl)

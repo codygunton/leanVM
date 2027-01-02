@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Skip.Conf
 public import ProverX64V3Clmul.KeccakGkr.Shim
 public import ProverAsm.Model.KeccakGkr.Clmul.LayerLink
 public import ProverAsm.Runtime.Bytes
@@ -83,6 +84,22 @@ def LayerHas [Host] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop)
         (blocks (reg m .rsi).toNat (reg m .rdx).toNat i).toNat) ∧
       NoWrap b (8 * blockWords) ∧ (∀ i < 8 * blockWords, WitFp (b + BitVec.ofNat 64 i)) ∧
       NoEffectPost S m m' ∧ m'.df = false)
+
+/-- **`LayerHas` under the run `C`**, which may write the call's stack and reads the witness's bytes. -/
+def LayerHasW [Host] (C : Conf) (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop)
+    (WitFp : BitVec 64 → Prop) (Has : ℕ → ℕ → Prop) (blocks : ℕ → ℕ → ℕ → BitVec 64) : Prop :=
+  ∀ m, (StackOk m S ∧ reg m .rdi = wit ∧ Has (reg m .rsi).toNat (reg m .rdx).toNat ∧ WitInv m.dmem ∧
+      (∀ p, scratchRet m S p → ¬ WitFp p) ∧ m.df = false) → (∀ p, scratchRet m S p → C.Rd p ∧ C.Wr p) → (∀ p, WitFp p → C.Rd p) →
+    Eventually C.tr (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      let b := reg st.data .rax
+      (∀ i < blockWords, WordAt st.data.dmem (b + BitVec.ofNat 64 (8 * i)) 8
+        (blocks (reg m .rsi).toNat (reg m .rdx).toNat i).toNat) ∧
+      NoWrap b (8 * blockWords) ∧ (∀ i < 8 * blockWords, WitFp (b + BitVec.ofNat 64 i)) ∧
+      NoEffectPost S m st.data ∧ st.data.df = false) ⟨m, Kraken.label! layerLabel⟩
+
+theorem layerHasW_seq [Host] {S : Nat} {wit : BitVec 64} {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {Has : ℕ → ℕ → Prop}
+    {blocks : ℕ → ℕ → ℕ → BitVec 64} (h : LayerHas S wit WitInv WitFp Has blocks) : LayerHasW ProverAsm.Runtime.X64.Conf.all S wit WitInv WitFp Has blocks :=
+  fun m hm _ _ ↦ h m hm
 
 /-- `WitInv` reads only `WitFp`. -/
 def WitFrame (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) : Prop :=

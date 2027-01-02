@@ -51,11 +51,7 @@ structure LoopX (c : Call)
     (rest g ++ (a.taken ++ dropBl g)).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
     ClaimAt (ClaimR (fa c 1048) (lastPb g) (lastWb g)) d.dmem (fa c 1048) (lastPb g) (lastWb g)
       cl ∧
-    MovedAt c a 512 360 d.dmem ∧
-    ∀ (o : ProverAsm.Model.KeccakGkr.Opening) (sp' : Sponge) (pf' : List UInt8),
-      drive (ProverAsm.Model.KeccakGkr.«open» (shM c) c.committed cl a.eq a.ai) sp pf =
-        some (o, sp', pf') →
-      drive (c.w.prove pl c.committed c.output) c.sp c.pf = some (o, sp', pf')
+    MovedAt c a 512 360 d.dmem ∧ Whole c pl a c.w.shape.depth cl sp pf
 
 end
 
@@ -68,7 +64,7 @@ variable [Host] {c : Call}
 /-- **Out of the loop**: the step `depth`, the claim the last; the scratch's two blocks to free. -/
 theorem LoopA.exit {g : Nat → BitVec 64} {d : MachineData} (h : LoopA c pl g d)
     (hd : (g 76).toNat = c.w.shape.depth) : LoopX c pl (fun g ↦ [tbBl g, pdBl g]) g d := by
-  obtain ⟨hdf, h30, h31, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, -, hmv,
+  obtain ⟨hdf, h30, h31, -, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, -, hmv,
     hwh⟩ := h
   have hp : (claimBlocks (lastPb g) (lastWb g) ++ loopRest g a).Perm
       ([tbBl g, pdBl g] ++ (a.taken ++ dropBl g)) := by
@@ -79,9 +75,7 @@ theorem LoopA.exit {g : Nat → BitVec 64} {d : MachineData} (h : LoopA c pl g d
     omega
   refine ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf,
     hrun.sub fun b hb ↦ hp.symm.mem_iff.mp hb, fun b hb ↦ hpos b (hp.symm.mem_iff.mp hb),
-    (hp.pairwise_iff fun h ↦ apart_symm h).mp hdisj, hcl, hmv, fun o sp' pf' ho ↦ ?_⟩
-  rw [hd] at hwh
-  exact Cont.done hwh _ ho
+    (hp.pairwise_iff fun h ↦ apart_symm h).mp hdisj, hcl, hmv, hd ▸ hwh⟩
 
 theorem cond_and0 {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) :
@@ -186,7 +180,7 @@ theorem loop_back (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hpc : st1.pc = Host.addrOf (k + c1992.i)) (hne : g 30 ≠ g 76) :
     At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st1 (rtRel (RelC c)) := by
   have hBc : DropCut c1992 := dropCut_tbase _ _ _ _
-  obtain ⟨hdf, h30, h31, hle, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
+  obtain ⟨hdf, h30, h31, hle, hsz, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
     hwh⟩ := hA.p
   have hag1 : ∀ p, st1.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
     hm.sameOutside_within hA.wf wa1990 p fun ⟨_, hq, _⟩ ↦ absurd hq List.not_mem_nil
@@ -200,7 +194,7 @@ theorem loop_back (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState}
     (fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _))
     (fun q hq ↦ by rw [hBc.aliases] at hq; cases hq) (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) e1992_cov fun a h ↦ h)
-    ⟨⟨hm.df.trans hdf, h30, h31, hle, cl, a, lines, pv, σc, sp, pf, hrun.same hk1 hag1, hpos,
+    ⟨⟨hm.df.trans hdf, h30, h31, hle, hsz, cl, a, lines, pv, σc, sp, pf, hrun.same hk1 hag1, hpos,
       hdisj, claimAt_held (F := fun _ ↦ True) hcl (fun _ _ ↦ trivial) (fun _ h ↦ h)
         (bl := claimBlocks (lastPb g) (lastWb g)) fun p _ ↦ hag1 p,
       scratchAt_held hsc fun p _ ↦ hag1 p,

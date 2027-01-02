@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailReloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailModel
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopCuts
+public import ProverX64V3Clmul.KeccakGkr.Prove.TailWhole
 
 /-!
 # `Witness::prove`'s layer loop: its states (x86-64)
@@ -59,16 +60,6 @@ def MovedAt (c : Call) (a : OpenMoved) (e i : Nat) (d : DataMem) : Prop :=
       a.ai.blockWeights.toList ∧
     WordAt d (fa c (i + 48)) 8 a.bb.2 ∧ WordAt d (fa c (i + 56)) 8 a.bb.1.toNat
 
-/-- **The model's script left to run** from the claim `cl` at step `i`: the layers left, then
-`open`, complete the model's `prove`. -/
-abbrev Whole (c : Call)
-    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
-      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
-    (a : OpenMoved) (i : Nat) (cl : LeanVM.Protocol.Verifier.KeccakClaim) (sp : Sponge)
-    (pf : List UInt8) : Prop :=
-  Cont (pl c.w) (fun cl ↦ ProverAsm.Model.KeccakGkr.«open» (shM c) c.committed cl a.eq a.ai)
-    (c.w.prove pl c.committed c.output) c.sp c.pf c.w.shape.depth i cl sp pf
-
 /-- **The claim at `1032`** (`c1992`, `c1990`), ghosts `g`. -/
 structure LoopA (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
@@ -78,6 +69,7 @@ structure LoopA (c : Call)
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
   le : (g 76).toNat ≤ c.w.shape.depth
+  sized : ScratchSized c (tbOf g) (pdOf g)
   res : ∃ (cl : LeanVM.Protocol.Verifier.KeccakClaim) (a : OpenMoved)
     (lines : Nat → BitVec 64 × Nat) (pv : VecHdr) (σc : RtState) (sp : Sponge) (pf : List UInt8),
     RunT c lines (claimBlocks (lastPb g) (lastWb g) ++ loopRest g a) sp pf pv σc d ∧
@@ -99,6 +91,7 @@ structure LoopB (c : Call)
   g30 : g 30 = BitVec.ofNat 64 c.w.shape.depth
   g31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog
   lt : (g 76).toNat < c.w.shape.depth
+  sized : ScratchSized c (tbOf g) (pdOf g)
   res : ∃ (cl : LeanVM.Protocol.Verifier.KeccakClaim) (pb wb : BitVec 64 × Nat) (a : OpenMoved)
     (lines : Nat → BitVec 64 × Nat) (pv : VecHdr) (σc : RtState) (sp : Sponge) (pf : List UInt8),
     RunT c lines (ob g ++ (claimBlocks pb wb ++ loopRest g a)) sp pf pv σc d ∧

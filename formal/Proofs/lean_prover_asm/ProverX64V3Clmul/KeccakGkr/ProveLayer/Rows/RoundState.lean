@@ -22,7 +22,7 @@ open ProverAsm.Statement.TranscriptTier (InRegions Region VecHdr psSize)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (scratchBlocks inRange_of_lt eq_add_of_inRange)
 open ProverAsm.Contract.Prove.Cut (Saved)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (rbpSlots)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 open ProverAsm.Model.KeccakGkr.Layer (LocalEntry zeroEntry)
 open ProverAsm.Model.KeccakGkr.Callees (toF)
 open ProverX64V3Clmul.KeccakGkr.RowsSums (inG limb)

@@ -159,6 +159,37 @@ theorem slay_at {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {m : MachineD
     Function.comp_def, Base.addr, hrsp, hr15, Vread, wbVar, blkVar]
   rfl
 
+/-- The staging reads and writes its frame and its box, and reads the weights, the block and the constants. -/
+theorem slay_rgIn {Rd Wr : BitVec 64 → Prop} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {m : MachineData} (hrsp : reg m .rsp = G.F) (hr15 : reg m .r15 = G.box)
+    (hC : ∀ p, InRange G.F 6304 p ∨ InRange G.box 30112 p → Rd p ∧ Wr p)
+    (hR : ∀ p, (∃ c < 3, InRange (G.wb c) 12800 p) ∨ InRange G.blk 102400 p ∨ SkipConstFp p → Rd p) : RgIn Rd Wr slay (Vread m.dmem G pk) m := by
+  have add := @ProverX64V3Clmul.Runtime.inRange_add
+  intro r b n hr i hi
+  rw [slay_at hrsp hr15] at hr
+  by_cases h6 : 6 ≤ r
+  · obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le h6
+    rw [slayAt_lcpi] at hr
+    obtain ⟨c, hc, e⟩ := Option.map_eq_some_iff.mp hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+    have ht : t < 15 := (List.getElem?_eq_some_iff.mp hc).1
+    have hcm : c ∈ lcpiNs := List.mem_of_getElem? hc
+    have hs : ∀ c ∈ lcpiNs, lcpiSize c = (lcpiBytes c).length ∧ lcpiSize c < 2 ^ 64 := by decide
+    refine ⟨hR _ (.inr (.inr (.inl ⟨c, hcm, ?_⟩))), fun h ↦ absurd ?_ h⟩
+    · rw [← (hs c hcm).1]
+      exact add (hs c hcm).2 hi
+    · have : ∀ t < 15, 6 + t ∈ slay.ro := by decide
+      exact this t ht
+  · have h6 : r < 6 := by omega
+    interval_cases r <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+    · have := hC _ (.inl (add (by decide) hi))
+      exact ⟨this.1, fun _ ↦ this.2⟩
+    · have := hC _ (.inr (add (by decide) hi))
+      exact ⟨this.1, fun _ ↦ this.2⟩
+    · exact ⟨hR _ (.inl ⟨0, by decide, add (by decide) hi⟩), fun h ↦ absurd (by decide) h⟩
+    · exact ⟨hR _ (.inl ⟨1, by decide, add (by decide) hi⟩), fun h ↦ absurd (by decide) h⟩
+    · exact ⟨hR _ (.inl ⟨2, by decide, add (by decide) hi⟩), fun h ↦ absurd (by decide) h⟩
+    · exact ⟨hR _ (.inr (.inl (add (by decide) hi))), fun h ↦ absurd (by decide) h⟩
+
 /-- **A machine at a standard template**, read off: the regions where `G` says, the registers and
 the frame's literal words hold. -/
 theorem atCut_stdT {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {m : MachineData}

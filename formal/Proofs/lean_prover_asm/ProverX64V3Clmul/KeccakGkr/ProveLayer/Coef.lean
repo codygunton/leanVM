@@ -194,7 +194,7 @@ theorem e3_ok {d : MachineData} {m : MachineData} {rs : List (BitVec 64 × Nat)}
   · rw [h2]; exact a2
 
 /-- **The packs from the second on.** -/
-theorem cf_inner (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 1030 s) (hbW : (W, 768) ∈ bl) (hbp : (pp, 36096) ∈ bl) (M : CfMem c bl W pp w G s.data.dmem) (r14 : reg s.data .r14 = W) {j : Nat} (hj : j < 47) {z : E} :
+theorem cf_inner (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 1030 s) (hbW : (W, 768) ∈ bl) (hbp : (pp, 36096) ∈ bl) (M : CfMem c bl W pp w G s.data.dmem) (r14 : reg s.data .r14 = W) {j : Nat} (hj : j < 47) {z : E} :
     ∀ m i, m + 1 + i = 32 → ∀ st, AtL k c lines bl sp' pf' pv σc 1030 st → Ke c (.rdx :: cfR) [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st → reg st.data .rdi = BitVec.ofNat 64 (24 * i + 16) →
       reg st.data .r8 = pp + BitVec.ofNat 64 (1128 * i + 24 * j + 16) → CfFix st.data z → Lanes (st.data.zmms.get512 .mm3) [lm (cfF w G j i) 0, lm (cfF w G j i) 1] → reg st.data .rsi = lm (cfF w G j i) 2 →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1087 st' ∧ Ke c (.rdx :: cfR) [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st' ∧ CfFix st'.data z ∧
@@ -275,7 +275,7 @@ structure CfAt (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl : Li
   out : EsF st.data.dmem (c.l + BitVec.ofNat 64 11472) j fun j ↦ cfF w G j 32
 
 /-- **One coefficient.** -/
-theorem cf_step (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hbW : (W, 768) ∈ bl) (hbp : (pp, 36096) ∈ bl) (M : CfMem c bl W pp w G s.data.dmem) (r14 : reg s.data .r14 = W)
+theorem cf_step (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hbW : (W, 768) ∈ bl) (hbp : (pp, 36096) ∈ bl) (M : CfMem c bl W pp w G s.data.dmem) (r14 : reg s.data .r14 = W)
     (f : FWs c s.data.dmem [(616, pp)]) {j : Nat} (hj : j < 47) (Q : CfAt k c lines bl sp' pf' pv σc pp w G s 983 j st) :
     Eventually (step1 Host.exe) (CfAt k c lines bl sp' pf' pv σc pp w G s (if j = 46 then 1093 else 983) (j + 1)) st := by
   have hM : ∀ {st : MachineState}, Ke c [.r14, .r15] cfD (fun _ ↦ False) (fun _ ↦ False) σc σc s st → CfMem c bl W pp w G st.data.dmem := fun K ↦
@@ -379,7 +379,7 @@ theorem cf_step (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : LRun c lines
       · rw [show 11472 + 24 * i + 16 = 11488 + 24 * i by omega]; exact w2
 
 /-- **The coefficients of the product polynomial.** -/
-theorem coef_run (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 970 s) (hbW : (W, 768) ∈ bl) (hbp : (pp, 36096) ∈ bl) (M : CfMem c bl W pp w G s.data.dmem) (r14 : reg s.data .r14 = W)
+theorem coef_run (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 970 s) (hbW : (W, 768) ∈ bl) (hbp : (pp, 36096) ∈ bl) (M : CfMem c bl W pp w G s.data.dmem) (r14 : reg s.data .r14 = W)
     (f : FWs c s.data.dmem [(616, pp)]) : Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1093 st' ∧ Ke c [.r14, .r15] cfD (fun _ ↦ False) (fun _ ↦ False) σc σc s st' ∧
       EsF st'.data.dmem (c.l + BitVec.ofNat 64 11472) 47 fun j ↦ cfF w G j 32) s := by
   obtain ⟨t1, t2, t3, t4⟩ := H.run.tab he

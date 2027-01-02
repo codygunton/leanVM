@@ -80,16 +80,16 @@ theorem BlockAt.keep {block : ℕ → BitVec 64} {m m' : MachineData} (h : Block
 end
 
 section
-variable [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
+variable [Host] {C : Conf} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
   {V : Nat → BitVec 64}
 
 /-- **A walk to a cut**, its leaf's state at the machine. -/
 theorem walk_leaf (hp : Placed code k) {T : CutT} {i j : Nat} {lf : Leaf}
     (hrun : run code jt cuts i (slay.S T) = some [lf]) (hstop : lf.stop = .at j)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut slay T V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut slay T V st.data) (hC : RgIn C.Rd C.Wr slay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       Match (slay.env st.data V) lf.S st'.data) st := by
-  refine walk_then hp hrun hA.1 ⟨show Stop.RetOk _ _ lf.stop by rw [hstop]; trivial, trivial⟩ hpc hA.2
+  refine walk_thenC hp hrun hA.1 ⟨show Stop.RetOk _ _ lf.stop by rw [hstop]; trivial, trivial⟩ hC hpc hA.2
     ⟨fun st' ⟨hm, _, hok⟩ ↦ .done _ ⟨?_, hm⟩, trivial⟩
   rw [hstop] at hok
   exact hok

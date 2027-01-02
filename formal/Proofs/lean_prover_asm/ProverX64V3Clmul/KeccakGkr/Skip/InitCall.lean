@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Pool (exec_at_ro load_eq_wordOf pc_cond_false pc_cond_true
 open NativeRustcX64.Sym (findWrite)
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat}
 
 /-- A C function's GOT slot's bytes, from the word `GotSlots` gives. -/
 theorem got_bytes {env : Env} {r : Nat} {f : Label} (hb : env.base r = gotAddr f)
@@ -38,7 +38,12 @@ slot, read-only; the return address `ret`. -/
   { Env.ofMachine m [(F - 8#64, 33896), (gotAddr f, 8)] (fun _ ↦ 0) ret.toBitVec with
     roRegions := [1] }
 
-theorem callEnv_wf {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+theorem callEnv_in {Rd Wr : BitVec 64 → Prop} {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+    (hF : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) (hG : ∀ p, InRange (gotAddr f) 8 p → Rd p) : EnvIn Rd Wr (callEnv m F f ret) :=
+  envIn_regs ⟨⟨wr_all (fun p h ↦ (hF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hF p h).2) (Nat.le_refl _) (by decide))⟩,
+    ⟨wr_all hG (Nat.le_refl _) (by decide), .inl (by simp [callEnv])⟩, trivial⟩
+
+theorem callEnv_wf [Kraken.Labels] {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
     (hfrM : Mapped m.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hgM : Mapped m.dmem (gotAddr f) 8) (hgN : NoWrap (gotAddr f) 8)
     (hap : Apart (F - 8#64) 33896 (gotAddr f) 8) : (callEnv m F f ret).WFRo := by
@@ -98,8 +103,10 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
     (hn : WordAt st.data.dmem (initS + 8#64) 8 n) (hn16 : 1600 ≤ n)
     (hapR : Apart (F - 8#64) 33896 run 24) (hapI : Apart (F - 8#64) 33896 initS 16)
     (hgot : WordAt st.data.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat)
-    (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8) :
-    Eventually (step1 Host.exe) (fun st' ↦ (
+    (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) (hGR : ∀ p, InRange (gotAddr "malloc") 8 p → Rd p)
+    (hrR : ∀ p, InRange run 24 p → Rd p) (hiR : ∀ p, InRange initS 16 p → Rd p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (
       st'.pc = Kraken.label! "malloc" ∧ retOf st'.data = Host.addrOf (k + b9Offset) ∧
       rspOf st'.data = F - 8#64 ∧ reg st'.data .rdi = 12800#64 ∧ reg st'.data .rbx = W ∧
       (∀ r, r ≠ .rax → r ≠ .rbx → r ≠ .rcx → r ≠ .rdx → r ≠ .rdi → r ≠ .rsp →
@@ -145,8 +152,10 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
     · show env7.load 1 0 8 = initS + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero, hl7i]
   obtain ⟨hx7, hmem7, hrax7, hrdx7, hrsp7, hrcx7, hk7⟩ := i7_out
-  refine exec_at_ro (b7_in_code.trans hp.1 (by decide)) i7.run hwf7
-    (fun _ h ↦ by rw [hx7] at h; cases h) hpc hm7 fun st1 hm1 hpc1 ↦ ?_
+  refine exec_atA (b7_in_code.trans hp.1 (by decide)) i7.run hwf7
+    (fun _ h ↦ by rw [hx7] at h; cases h)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hFr p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hFr p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all hrR (Nat.le_refl _) (by decide), .inl (by simp [env7])⟩, ⟨wr_all hiR (Nat.le_refl _) (by decide), .inl (by simp [env7])⟩, trivial⟩) hpc hm7 fun st1 hm1 hpc1 ↦ ?_
   rw [hx7] at hpc1
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq_ro hwf7 hmem7
   have hrsp1 : reg st1.data .rsp = F := by
@@ -220,7 +229,9 @@ theorem weights_call (hp : Placed code k) {F run initS W : BitVec 64} {n : Nat} 
       rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
       exact hrsp1
   obtain ⟨hx8, hmem8, hrbx8, hrdi8, hrsp8, hrax8, hk8⟩ := i8_out
-  refine exec_at_ro (b8_in_code.trans hp.1 (by decide)) i8.run hwf8 (fun _ _ ↦ rfl)
+  refine exec_atA (b8_in_code.trans hp.1 (by decide)) i8.run hwf8 (fun _ _ ↦ rfl)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hFr p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hFr p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all hiR (Nat.le_refl _) (by decide), .inl (by simp [env8])⟩, ⟨wr_all hGR (Nat.le_refl _) (by decide), .inl (by simp [env8])⟩, trivial⟩)
     hpc1 hm8 fun st2 hm2 hpc2 ↦ .done _ ?_
   rw [hx8] at hpc2
   have hk2 : Kept st1.data.dmem st2.data.dmem := hm2.kept_ro hwf8
@@ -282,8 +293,9 @@ theorem hdr_call {blk : List Directive} {kb o : Nat} {S' : SState}
     (hrsp : rspOf st.data = F) (hrax : reg st.data .rax = buf)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hgot : WordAt st.data.dmem (gotAddr "malloc") 8 (Kraken.label! "malloc").toBitVec.toNat)
-    (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! "malloc" ∧
+    (hgotN : NoWrap (gotAddr "malloc") 8) (hapG : Apart (F - 8#64) 33896 (gotAddr "malloc") 8)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) (hGR : ∀ p, InRange (gotAddr "malloc") 8 p → Rd p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Kraken.label! "malloc" ∧
       retOf st'.data = Host.addrOf (kb + blk.length) ∧ rspOf st'.data = F - 8#64 ∧
       reg st'.data .rdi = 12800#64 ∧
       (∀ r, r ≠ .rdi → r ≠ .rsp → reg st'.data r = reg st.data r) ∧
@@ -297,7 +309,9 @@ theorem hdr_call {blk : List Directive} {kb o : Nat} {S' : SState}
   let env := callEnv st.data F "malloc" (Host.addrOf (kb + blk.length))
   have hwf : env.WFRo := callEnv_wf hfrM hfrN hgot.1 hgotN hapG
   have hm : Match env mallocS st.data := callS_match hrsp hgot
-  refine exec_at_ro hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 hm2 hpc2 ↦
+  refine exec_atA hk hx hwf (fun _ _ ↦ rfl)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hFr p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hFr p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all hGR (Nat.le_refl _) (by decide), .inl (by simp [env, callEnv])⟩, trivial⟩) hpc hm fun st2 hm2 hpc2 ↦
     .done _ ⟨hpc2.1, hpc2.2, ?_, ?_, fun r h1 h2 ↦ ?_, fun t ht ↦ ?_, hm2.kept_ro hwf, ?_, hm2.df⟩
   · show reg st2.data .rsp = F - 8#64
     rw [NativeRustcX64.reg, hm2.regs .rsp _ hrsp']

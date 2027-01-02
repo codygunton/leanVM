@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 transcript has drawn the segment's challenge and sent the committed value, and the frame has the words of the loop. Every value is the model's term for that call: the claim is the first claim with its value, and
 `open`'s arguments are the table of `eq` and the sums at the instance.
 
-`loop_rows_two`: on one host this state meets all premises of the row C9.15 (`DeployedLayerLoop`) but one. That one is `ProveLayerSpec`: it is the statement of the row C9.14, which is a proof about code and no
+`loop_rows_two`: on one host this state meets all premises of the row C9.15 (`DeployedLayerLoop`) but one. That one is `LayerAt`, `prove_layer`'s contract at its calls in this run: it is what the row C9.14 gives, which is a proof about code and no
 fact about the state. `layer_entry_two` shows that its precondition is met.
 
 The host is the model host with one library as code; the second thread is in the runtime's state, and the pool is ready. Nothing uses where the library's code is. The state is built: no run is shown to reach it.
@@ -43,23 +43,23 @@ open ProverAsm.Model.KeccakGkr.Stage (stageLayer)
 
 /-- The sizes of the blocks: the claim's point and weights, the scratch's table and padding rows, the table of `eq`, the sums, the committed weights, the block's weights, the first claim's point, the clone of the
 weights, the segment, and the proof. -/
-def sizes : List Nat := [144, 38400, 4096, 4096, 12288, 24576, 98304, 98304, 144, 38400, 96, 64]
+def sizes : List Nat := [144, 38400, 230400, 76800, 12288, 24576, 98304, 98304, 144, 38400, 96, 64]
 
 abbrev a0 : BitVec 64 := 0x10000520
 abbrev a1 : BitVec 64 := 0x100005C0
 abbrev a2 : BitVec 64 := 0x10009BD0
-abbrev a3 : BitVec 64 := 0x1000ABE0
-abbrev a4 : BitVec 64 := 0x1000BBF0
-abbrev a5 : BitVec 64 := 0x1000EC00
-abbrev a6 : BitVec 64 := 0x10014C10
-abbrev a7 : BitVec 64 := 0x1002CC20
-abbrev a8 : BitVec 64 := 0x10044C30
-abbrev a9 : BitVec 64 := 0x10044CD0
-abbrev a10 : BitVec 64 := 0x1004E2E0
-abbrev a11 : BitVec 64 := 0x1004E350
+abbrev a3 : BitVec 64 := 0x10041FE0
+abbrev a4 : BitVec 64 := 0x10054BF0
+abbrev a5 : BitVec 64 := 0x10057C00
+abbrev a6 : BitVec 64 := 0x1005DC10
+abbrev a7 : BitVec 64 := 0x10075C20
+abbrev a8 : BitVec 64 := 0x1008DC30
+abbrev a9 : BitVec 64 := 0x1008DCD0
+abbrev a10 : BitVec 64 := 0x100972E0
+abbrev a11 : BitVec 64 := 0x10097350
 
 /-- The run's blocks. -/
-def runBl : List (BitVec 64 × Nat) := [(a0, 144), (a1, 38400), (a2, 4096), (a3, 4096), (a4, 12288), (a5, 24576), (a6, 98304), (a7, 98304), (a8, 144), (a9, 38400), (a10, 96)]
+def runBl : List (BitVec 64 × Nat) := [(a0, 144), (a1, 38400), (a2, 230400), (a3, 76800), (a4, 12288), (a5, 24576), (a6, 98304), (a7, 98304), (a8, 144), (a9, 38400), (a10, 96)]
 
 theorem blocks_at : blocksAt 0x10000510 sizes = runBl ++ [(a11, 64)] := by decide
 
@@ -69,14 +69,14 @@ abbrev pS : BitVec 64 := 0x20090000
 
 /-- The loop's ghosts. -/
 def gs : List (Nat × BitVec 64) :=
-  [(30, 12), (31, 9), (35, 4), (36, a10), (38, a8), (39, 6), (43, a9), (51, 512), (52, a4), (53, 512), (70, 6), (71, a0), (72, 1600), (73, a1), (76, 0), (77, 512), (78, a2), (79, 512), (80, a3),
+  [(30, 12), (31, 9), (35, 4), (36, a10), (38, a8), (39, 6), (43, a9), (51, 512), (52, a4), (53, 512), (70, 6), (71, a0), (72, 1600), (73, a1), (76, 0), (77, 28800), (78, a2), (79, 9600), (80, a3),
     (81, 512), (82, a5), (83, 512), (84, 4096), (85, a6), (86, 4096), (87, 4096), (88, a7), (89, 4096)]
 
 theorem gs_low : ∀ j < 30, gs.lookup j = none := by decide
 
 /-- The frame's words from its byte 16 to its byte 1096. -/
 def frameL : List Nat :=
-  [a10.toNat, a8.toNat] ++ List.replicate 6 0 ++ [6] ++ List.replicate 7 0 ++ [a2.toNat] ++ List.replicate 2 0 ++ [a9.toNat, 12] ++ List.replicate 6 0 ++ [9, 0, 0x20090000, 512, a2.toNat, 512, 512, a3.toNat, 512] ++
+  [a10.toNat, a8.toNat] ++ List.replicate 6 0 ++ [6] ++ List.replicate 7 0 ++ [a2.toNat] ++ List.replicate 2 0 ++ [a9.toNat, 12] ++ List.replicate 6 0 ++ [9, 0, 0x20090000, 28800, a2.toNat, 28800, 9600, a3.toNat, 9600] ++
     List.replicate 3 0 ++ [0x8000] ++ List.replicate 3 0 ++ [512, a5.toNat, 512, 4096, a6.toNat, 4096, 4096, a7.toNat, 4096, a3.toNat] ++ List.replicate 5 0 ++ [0x20040000, 4] ++ List.replicate 2 0 ++
     [512, a4.toNat, 512] ++ List.replicate 2 0 ++ [0x20001000, 0x20002000] ++ List.replicate 60 0 ++ [6, a0.toNat, 6, 1600, a1.toNat, 1600]
 
@@ -99,7 +99,7 @@ theorem puts_places (cl : KeccakClaim) (q : Array E) (ai : ProverAsm.Model.Kecca
 
 /-- The registers at the loop's head. -/
 def mL [Kraken.Labels] (d : DataMem) : MachineData where
-  regs := { rsp := 0x21FFF840, rbp := 0x21FFFA80, r14 := 0x21FFF930, rbx := 0x21FFFC48, r12 := .ofBitVec (addrOf "free"), r15 := 0, r13 := 512 }
+  regs := { rsp := 0x21FFF840, rbp := 0x21FFFA80, r14 := 0x21FFF930, rbx := 0x21FFFC48, r12 := .ofBitVec (addrOf "free"), r15 := 0, r13 := 28800 }
   dmem := d
   fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
@@ -184,7 +184,7 @@ theorem gL_val (c : Call) {j : Nat} {x : BitVec 64} (h : gs.lookup j = some x) :
 omit [End] in
 theorem run_bl (c : Call) : claimBlocks (lastPb (gL c)) (lastWb (gL c)) ++ loopRest (gL c) (argsL c) = runBl := by
   simp only [lastPb, lastWb, loopRest, tbOf, pdOf, bl2058, bl2063, bl2066, argsL, OpenMoved.taken, gL_val c (j := 70) (x := 6) (by decide), gL_val c (j := 71) (x := a0) (by decide), gL_val c (j := 72) (x := 1600) (by decide),
-    gL_val c (j := 73) (x := a1) (by decide), gL_val c (j := 77) (x := 512) (by decide), gL_val c (j := 78) (x := a2) (by decide), gL_val c (j := 79) (x := 512) (by decide), gL_val c (j := 80) (x := a3) (by decide),
+    gL_val c (j := 73) (x := a1) (by decide), gL_val c (j := 77) (x := 28800) (by decide), gL_val c (j := 78) (x := a2) (by decide), gL_val c (j := 79) (x := 9600) (by decide), gL_val c (j := 80) (x := a3) (by decide),
     gL_val c (j := 39) (x := 6) (by decide), gL_val c (j := 38) (x := a8) (by decide), gL_val c (j := 43) (x := a9) (by decide), gL_val c (j := 35) (x := 4) (by decide), gL_val c (j := 36) (x := a10) (by decide)]
   decide +kernel
 
@@ -203,7 +203,7 @@ theorem loop_words (c : Call) (h1 : reg c.m0 .rdi = 0x20001000) (h2 : reg c.m0 .
     rfl
   simp only [loopWords, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Sym.eval, e1, e2, e3, v2, v8, v 31 9 (by decide), v 30 12 (by decide), v 38 a8 (by decide), v 39 6 (by decide), v 43 a9 (by decide),
     v 35 4 (by decide), v 36 a10 (by decide), v 51 512 (by decide), v 52 a4 (by decide), v 53 512 (by decide), v 81 512 (by decide), v 82 a5 (by decide), v 83 512 (by decide), v 84 4096 (by decide), v 85 a6 (by decide),
-    v 86 4096 (by decide), v 87 4096 (by decide), v 88 a7 (by decide), v 89 4096 (by decide), v 77 512 (by decide), v 78 a2 (by decide), v 79 512 (by decide), v 80 a3 (by decide), v 70 6 (by decide), v 71 a0 (by decide),
+    v 86 4096 (by decide), v 87 4096 (by decide), v 88 a7 (by decide), v 89 4096 (by decide), v 77 28800 (by decide), v 78 a2 (by decide), v 79 9600 (by decide), v 80 a3 (by decide), v 70 6 (by decide), v 71 a0 (by decide),
     v 72 1600 (by decide), v 73 a1 (by decide)]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> refine ⟨trivial, trivial, by decide, by decide, by decide, by decide +kernel⟩
 
@@ -343,7 +343,7 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
       · exact pt .rbx 0x21FFFC48 1048 rfl (by decide)
       · rfl
       · exact (gL_val (callK B S G C) (j := 76) (x := 0) (by decide)).symm
-      · exact (gL_val (callK B S G C) (j := 77) (x := 512) (by decide)).symm
+      · exact (gL_val (callK B S G C) (j := 77) (x := 28800) (by decide)).symm
     · have hw : w ∈ savedWords ++ gotWords0 ++ loopWords := hw
       rcases List.mem_append.mp hw with hw | hw
       · have old : ∀ w ∈ (⟨0, 2008, 8, .var 16⟩ : Write) :: gotWords0, ∀ i < w.n, (∀ q, q = ((c1992.toCut.env (gL (callK B S G C)) (mL d) (Host.addrOf (k + c1992.ret)).toBitVec).base w.r + BitVec.ofNat 64 (w.off + i)) → d.get? q = (dT G C entK).get? q) →
@@ -437,10 +437,10 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
       have p2 := f192_put (xs := [cl.value]) (a := fB + 1096#64) (n := 1) (i := 0) W (by simp [puts]) (cs 48 24 (by decide)) (by decide)
       have p3 := slice_put (a := fB + 1120#64) (n := 16) W (by simp [puts]) (Nat.le_of_eq hmu) (cs 72 384 (by decide)) (by decide) (by decide)
       exact ⟨p0, v0.cap, v0.ptr, p1, v1.cap, v1.ptr, p2, hmu, p3⟩
-    have hsc : ScratchAt d (fa (callK B S G C) 256) (a2, 512) (a3, 512) := by
+    have hsc : ScratchAt d (fa (callK B S G C) 256) (a2, 28800) (a3, 9600) := by
       rw [hfa]
-      have v0 : HdrAt d (fB + BitVec.ofNat 64 256) 512 a2.toNat 512 := hdr 30 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      have v1 : HdrAt d (fB + BitVec.ofNat 64 280) 512 a3.toNat 512 := hdr 33 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+      have v0 : HdrAt d (fB + BitVec.ofNat 64 256) 28800 a2.toNat 28800 := hdr 30 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+      have v1 : HdrAt d (fB + BitVec.ofNat 64 280) 9600 a3.toNat 9600 := hdr 33 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       exact ⟨v0.cap, v0.ptr, v0.len, v1.cap, v1.ptr, v1.len, by decide, by decide⟩
     have hmv : MovedAt (callK B S G C) (argsL (callK B S G C)) 512 360 d := by
       set_option simprocs false in simp only [MovedAt, fa, base_val]
@@ -474,6 +474,7 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
       frame := ⟨fun q _ h ↦ mapd q h, ⟨σ, rfl, ⟨_, g.inv⟩, hU⟩, g.apart.addOwn hU, fun p hp ↦ same p (fun h ↦ hp (.inl (up h))) (fun h ↦ hp (.inr (.inl (.inl (.inl (he.stack_of_frame ?_)))))) fun h ↦ hp (.inr (.inl (.inl (.inr (.inl ?_))))),
         fun p h ↦ .inl (up' h), g.got.addOwn hU, ⟨s.threads.1, s.threads.2⟩⟩
       keep := fun b hb _ _ _ ↦ (s.live b).2 (.inr hb)
+      newLive := fun b hb hn p hp ↦ .inl (up ((bl b (((s.live b).1 hb).resolve_right hn)).2.1 p hp))
       blocks := fun b hb ↦ ⟨(bl b (bl' b hb)).1, fun p hp ↦ .inl (up ((bl b (bl' b hb)).2.1 p hp))⟩
       blOff := fun b hb p hp ↦ by
         have hc := (bl b (bl' b hb)).2.2.2 p hp
@@ -499,7 +500,16 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
         exact h)))
       since := fun h2 ↦ .of_agree (fun q _ h ↦ mapd q h) (fun q h ↦ .inl (.inl (up' h))) (fun w _ q h ↦ absurd h (no_line (i := w))) ⟨s.threads.1, s.threads.2⟩ (ProverX64V3Clmul.Runtime.PoolAt.array (g0.disp.pool h2).pool).2
         (fun q hq ↦ sameX q (ProverX64V3Clmul.Mle.FillTab.Disp.shared_of_workers h2 hq)) fun q hq ↦ sameX q (g0.disp.shared_of_id hq) }
-    · refine ⟨⟨rfl, by rw [sh]; rfl, by rw [sh]; rfl, Nat.zero_le _, cl, argsL (callK B S G C), (scW C).lines, ⟨64, a11⟩, σ.addOwn InHole, ProverAsm.Statement.Transcript.observed (sp1 (callK B S G C)) (cvM (callK B S G C)), pf, ?_, ?_, ?_, hcl, hsc, hmv, ?_⟩, by rw [sh, gL_val _ (j := 76) (x := 0) (by decide)]; decide⟩
+    · have hseg : segN (callK B S G C) = 1 := by unfold segN; rw [sh]; rfl
+      have hpt : ptLen (callK B S G C) = 6 := by unfold ptLen ProverX64V3Clmul.KeccakGkr.Prove.segment; rw [length_sampledN, sh, hseg]; rfl
+      have hsz : ScratchSized (callK B S G C) (tbOf (gL (callK B S G C))) (pdOf (gL (callK B S G C))) := by
+        unfold ScratchSized
+        rw [hpt, hseg]
+        refine ⟨?_, ?_, ?_⟩ <;> simp only [tbOf, pdOf]
+        · rw [gL_val _ (j := 77) (x := 28800) (by decide)]; decide
+        · rw [gL_val _ (j := 79) (x := 9600) (by decide)]; decide
+        · rw [gL_val _ (j := 78) (x := a2) (by decide)]; decide
+      refine ⟨⟨rfl, by rw [sh]; rfl, by rw [sh]; rfl, Nat.zero_le _, hsz, cl, argsL (callK B S G C), (scW C).lines, ⟨64, a11⟩, σ.addOwn InHole, ProverAsm.Statement.Transcript.observed (sp1 (callK B S G C)) (cvM (callK B S G C)), pf, ?_, ?_, ?_, hcl, hsc, hmv, ?_⟩, by rw [sh, gL_val _ (j := 76) (x := 0) (by decide)]; decide⟩
       · rw [run_bl]
         exact hrun
       · rw [run_bl]
@@ -519,7 +529,7 @@ end
 open ProverAsm.Witness.BusCallsTwo
 
 /-- **The premises of C9.15 hold together, with two threads**: on one host the placed code of all the prover's functions, the library's contracts (`BusCalls`), and a call of `Witness::prove` with its entry, its image and a state at the
-head of the loop. `c.rt` is the model library, whose states also own the unmapped hole; the row names its two contracts `FreeSpec` and `MemcpySpec`. Left out is the contract of `prove_layer`, `ProveLayerSpec`, which the row C9.14 is to prove. -/
+head of the loop. `c.rt` is the model library, whose states also own the unmapped hole; the row names its two contracts `FreeSpec` and `MemcpySpec`. Left out is the contract of `prove_layer`, `LayerAt`, which the row C9.14 is to prove. -/
 theorem loop_rows_two : ∃ (_ : Host) (k : Nat) (c : Call) (g : Nat → BitVec 64) (st : MachineState), c.X.T = 2 ∧ Placed ProverX64V3Clmul.KeccakGkr.WitnessProve.code k ∧ Entry c ∧ EntryImage c ∧ FreeSpec c.rt c.S ∧ MemcpySpec c.rt c.S ∧
     At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c stageLayer) g st (rtRel (RelC c)) := by
   obtain ⟨H, hF, hT, hB, hP, hL⟩ := host_two

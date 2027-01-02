@@ -24,14 +24,14 @@ Past `slot_weights` (directive `267`) `prove` calls, besides the runtime and the
 
 and, with no contract in the repository yet, stated here:
 
-- `prover::prove_layer` (`ProveLayerSpec`): the model's layer prover `pl` run on the transcript;
+- `prover::prove_layer` (`ProveLayerPre`, `ProveLayerPost`): the model's layer prover `pl` run on the transcript;
   Its precondition also has the linked file's read-only objects (`LayerImage`), which its code reads, and a valid shape;
-- `open::open` (`OpenKSpec`, with `OpenImage`): the model's `open` run on the transcript, in this lane's terms
+- `open::open` (`OpenKPre`, `OpenKPost`, with `OpenImage`): the model's `open` run on the transcript, in this lane's terms
   (`ProverStateAt`, `DispAt`; lane A's parked `OpenSpec` states it in `Bus.X64`'s);
 - `drop_glue::<EnteredSpan>` of a disabled span (`SpanDropSpec`): nothing.
 
 `prove_layer` and `open` share their effect on the runtime and the transcript (`TCallPost`): as
-`ProvePost`'s, the runtime taking back the proof's old block and the workers' old lines, and
+`prove` itself (`ProveLeft`), the runtime taking back the proof's old block and the workers' old lines, and
 handing out new blocks (`Gv`) apart from the workers' new lines and the transcript.
 -/
 
@@ -148,7 +148,8 @@ def Gv (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (h : PsHeap)
 changed only in `W` (the call's own results), the transcript and its proof's block, the dispatches'
 bytes, the runtime's memory, the stack and where it was unmapped; the runtime owning only what it
 may hand out (`Gv`); the transcript with its proof's new block `pv`, from `Gv`; the live blocks of
-positive size kept but the proof's, the old lines' and `F`'s; the dispatch's shared memory with new
+positive size kept but the proof's, the old lines' and `F`'s; a block that is live now and was not at the call, from `Gv` (the caller keeps its
+stack and the linked file off the live blocks); the dispatch's shared memory with new
 lines from `Gv`, none of the transcript's; with two threads the pool's threads as `CallSince` says (a
 worker may start at any time, so its entry of the workers' array may change), the call giving back
 at most the proof's old block and `F`; the hole left alone (`HoleKept`); the handed-out blocks `nb`
@@ -164,6 +165,7 @@ def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
     (∀ p, σ'.own p → Gv σ X lines h F m p) ∧
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
       b ∉ F → b ∈ σ'.live) ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → Gv σ X lines h F m p) ∧
     HoleKept m m' ∧
     ∃ pv, ProverStateAt σ' m'.dmem ps sp' pf' os { h with proof := pv } ∧
       (∀ p, InRegions (pv.block 1) p → Gv σ X lines h F m p) ∧
@@ -225,14 +227,6 @@ def LayerImage [Host] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Na
     (m : MachineData) : Prop :=
   ImageOff σ X lines N (reg m .rsi) ((reg m .rdi, 456) :: (reg m .rcx, 48) :: (reg m .r9, 456) :: scratchBlocks tb pdb ++ claimBlocks pb wb) h m
 
-/-- **`prove_layer`'s contract**, with `N` bytes of stack, for the model's layer prover `pl`. -/
-def ProveLayerSpec [Host] (rt : Runtime) (N : Nat) (X : Disp)
-    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
-    Prop :=
-  ∀ σ lines Rd w cl pb wb tb pdb sp pf os h, w.shape.Valid → SpecOrStop (Kraken.label! proveLayerSym)
-    (fun m ↦ ProveLayerPre rt N σ X lines Rd w cl pb wb tb pdb sp pf os h m ∧ LayerImage σ X lines N pb wb tb pdb h m)
-    (ProveLayerPost rt N σ X lines pl w cl tb pdb sp pf os h)
-
 section
 variable [Host]
 
@@ -288,7 +282,7 @@ def OpenKPre (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat →
 
 /-- **`open`'s postcondition**: `drive` of the model's `open` returns the opening `o` and the
 transcript `sp'`, `pf'`; the opening at RDI, in its 48 bytes and its two blocks (`ob`, `sb`), which
-`TCallPost` hands out; the result's 48 bytes written, the moved blocks taken. -/
+`TCallPost` hands out, apart; the result's 48 bytes written, the moved blocks taken. -/
 def OpenKPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (sh : ProverAsm.Model.KeccakGkr.Shape) (committed : Array K) (cl : KeccakClaim) (a : OpenMoved)
     (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) :
@@ -300,6 +294,7 @@ def OpenKPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
     WordAt m'.dmem (reg m .rdi) 8 ob.2 ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 ob.1.toNat ∧
     WordAt m'.dmem (at' (reg m .rdi) 24) 8 sb.2 ∧
     WordAt m'.dmem (at' (reg m .rdi) 32) 8 sb.1.toNat ∧
+    (claimBlocks ob sb).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
     TCallPost rt N σ X lines (reg m .rsi) os h (fun p ↦ InRange (reg m .rdi) 48 p) a.taken
       (claimBlocks ob sb) sp' pf' σ' m m'
 
@@ -310,19 +305,13 @@ def OpenImage [Host] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat
     (ca ea ia : BitVec 64) (h : PsHeap) (m : MachineData) : Prop :=
   ImageOff σ X lines N (reg m .rsi) ((reg m .rdi, 48) :: (ca, 456) :: (ea, 24) :: (ia, 72) :: claimBlocks pb wb ++ a.taken) h m
 
-/-- **`open`'s contract**, with `N` bytes of stack. -/
-def OpenKSpec [Host] (rt : Runtime) (N : Nat) (X : Disp) : Prop :=
-  ∀ σ lines Rd sh committed cl pb wb a ca ea ia sp pf os h, SpecOrStop (Kraken.label! openSym)
-    (fun m ↦ OpenKPre rt N σ X lines Rd sh committed cl pb wb a ca ea ia sp pf os h m ∧ OpenImage σ X lines N pb wb a ca ea ia h m)
-    (OpenKPost rt N σ X lines sh committed cl a sp pf os h)
-
 /-! ## A disabled span's drop -/
 
 /-- **`drop_glue::<EnteredSpan>(span)`** (RDI) of a disabled span (its `inner` the `None` tag
 `2`): it returns, writing only its scratch stack (five pushes). -/
 def SpanDropSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! spanDropSym)
-    (fun m ↦ RtPre rt N σ m ∧ m.df = false ∧ WordAt m.dmem (reg m .rdi) 8 2)
+    (fun m ↦ RtPre rt N σ m ∧ m.df = false ∧ WordAt m.dmem (reg m .rdi) 8 2 ∧ NoWrap (reg m .rdi) 8 ∧ Apart (reg m .rdi) 8 (rspOf m - BitVec.ofNat 64 N) (N + 8))
     (fun m m' ↦ RtPost rt N σ σ (fun _ ↦ False) m m' ∧ m'.df = false)
 
 end

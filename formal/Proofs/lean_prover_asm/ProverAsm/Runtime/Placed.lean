@@ -555,12 +555,13 @@ theorem SlotsAt.congr [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim �
     (hl : γ'.rt.live = γ.rt.live) (he : ∀ q, RtMem D.σ D.T D.lines e q → RtMem D.σ D.T D.lines e' q) : SlotsAt D K e' cs gs γ' d := by
   intro w hw
   obtain ⟨h1, h2⟩ := h w hw
-  rw [J.blocks w _ _ (hV w hw), hl]
-  refine ⟨J.keep w _ _ _ h1 fun q hq ↦ hq.elim (hV w hw q) fun ⟨b, hb, hq⟩ ↦ ?_, fun b hb ↦ ?_⟩
-  · obtain ⟨-, b1, b2⟩ := h2 b hb
-    exact hB b b1 q hq (b2 q hq)
-  · obtain ⟨b0, b1, b2⟩ := h2 b hb
-    exact ⟨b0, b1, fun q hq ↦ he q (b2 q hq)⟩
+  have hV' : ∀ q, K.V w q ∨ InWords (K.H w M) q → d.get? q = M.get? q := fun q hq ↦ hq.elim (hV w hw q) fun ⟨b, hb, hq⟩ ↦
+    have ⟨_, b1, b2⟩ := h2 b hb
+    hB b b1 q hq (b2 q hq)
+  rw [J.blocks w _ _ hV', hl]
+  refine ⟨J.keep w _ _ _ h1 hV', fun b hb ↦ ?_⟩
+  obtain ⟨b0, b1, b2⟩ := h2 b hb
+  exact ⟨b0, b1, fun q hq ↦ he q (b2 q hq)⟩
 
 /-- A claim's fact in another memory: `LocalEnd.real`'s and `LocalMid.late`'s premise. -/
 theorem SlotJob.pinned [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim → BitVec 64 → Prop}

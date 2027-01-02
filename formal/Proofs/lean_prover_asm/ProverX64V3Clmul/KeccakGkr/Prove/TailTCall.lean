@@ -104,7 +104,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     {nb : List Region} {sp' : Sponge} {pf' : List UInt8} {σ2 : RtState}
     (hpost : TCallPost c.rt N σc c.X lines (reg c.m0 .rdx) c.os (hT c pv) W F nb sp' pf' σ2 d d') :
     ∃ lines' pv', RunT c lines' (nb ++ bl') sp' pf' pv' σ2 d' := by
-  obtain ⟨hrp, -, hown, hkeep, -, pv', hps, hpvG, lines', hdisp, hsi, hlinesG, hpsX, hnb⟩ := hpost
+  obtain ⟨hrp, -, hown, hkeep, hnl, -, pv', hps, hpvG, lines', hdisp, hsi, hlinesG, hpsX, hnb⟩ := hpost
   have hla := h.frame.2.2.1
   have hGv : ∀ p, Gv σc c.X lines (hT c pv) F d p → Prov c p := fun p hp ↦ h.gv_prov hF hp
   have hProv : ∀ p, Prov c p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨ (oldLine c p ∨ ProofB c p) :=
@@ -173,7 +173,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     rcases Disp.shared_iff.mp hq with hq | ⟨i, hi, hin⟩
     · exact .inl (Disp.shared_iff.mpr (.inl (hfix q hq)))
     · exact .inr (hlinesG i hi q hin)
-  refine ⟨lines', pv', hframe, fun b hb hpos' hpf hnl ↦ ?_, fun b hb ↦ ?_, fun b hb p hp ↦ ?_,
+  refine ⟨lines', pv', hframe, fun b hb hpos' hpf hnl ↦ ?_, fun b hb hnb p hp ↦ ?_, fun b hb ↦ ?_, fun b hb p hp ↦ ?_,
     hdisp, fun i hi p hp ↦ hGv p (hlinesG i hi p hp), fun q hq ↦ ?_, hps,
     fun p hp ↦ hGv p (hpvG p hp), fun hT ↦ since_trans_give (h.since hT) (hsi hT) fun q ⟨b, hb, hin⟩ ↦
       (hGv q ((List.mem_append.mp hb).elim (fun hb ↦ .inr (.inr (.inl ⟨b, hb, hin⟩)))
@@ -184,6 +184,9 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     refine hkeep b (h.keep b hb hpos' hpf hnl) hpos' (fun hm ↦ hnp (h.pvFrom _ ⟨b, hm, h0⟩))
       (fun i hi he' ↦ hnp (h.linesFrom i hi _ (he' ▸ h0))) fun hm ↦
         hnp ((h.blocks b (hF b hm)).2 _ h0)
+  · by_cases hc : b ∈ σc.live
+    · exact h.newLive b hc hnb p hp
+    · exact hGv p (hnl b hb hc p hp)
   · rcases List.mem_append.mp hb with hb | hb
     · obtain ⟨hl, -, hp⟩ := hnb b hb
       exact ⟨hl, fun p hin ↦ hGv p (hp p hin).1⟩

@@ -139,7 +139,7 @@ theorem LRun.eqTable (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (he : L
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     exact hown i hi
   obtain ⟨a1, a2⟩ := h.dispatch he hr hdf hS (W := fun q ↦ InRange (c.l + BitVec.ofNat 64 o) 24 q ∨ c.X.W lines st.data.dmem q) (E := fun _ ↦ False) (dr := [(0, 16), (o, o + 24)]) (nb := [(buf, 24 * 2 ^ xs.length)])
-    ⟨hF.1, hF.2.1, hF.2.2.1, hF.2.2.2.1, hF.2.2.2.2.1, hF.2.2.2.2.2.1, hF.2.2.2.2.2.2, hhk⟩ h2 hdf' (List.mem_cons_self ..)
+    ⟨hF.1, hF.2.1, hF.2.2.1, hF.2.2.2.1, hF.2.2.2.2.1, hF.2.2.2.2.2.1, hF.2.2.2.2.2.2, hhk⟩ h2 hdf' (hsv.1 .rbp rfl) (List.mem_cons_self ..)
     (fun q hq ↦ hq.imp (fun hq ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩) .inl) (fun _ hq ↦ hq.elim) hkeep hdisp

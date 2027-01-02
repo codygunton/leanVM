@@ -365,14 +365,9 @@ theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem to1018 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hset : MemsetSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c))) st :=
-  (c883_step hp he hmal hA).bind fun _ h ↦ by
-    rcases h with h | ⟨_, h⟩
-    · exact .done _ (.inl h)
-    refine (c903_step hp he h).bind fun _ h ↦ ?_
-    rcases h with h | ⟨_, h⟩
-    · exact .done _ (.inl h)
+  andThen (back_then ret903 (c883_step hp he hmal hA) fun _ _ h ↦ c903_step hp he h) fun _ ⟨_, h⟩ ↦ by
     refine ((c910_step hp he hset h).bind fun _ h ↦ c919_step hp he h).bind fun _ ⟨_, h⟩ ↦ ?_
     refine ((c970_step hp he h).bind fun _ h ↦ ?_).mono fun _ h ↦ .inr h
     rcases h with ⟨_, h⟩ | ⟨_, h⟩

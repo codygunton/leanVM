@@ -24,6 +24,15 @@ open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Skip
 open ProverX64V3Clmul.Trace (writesIn eval_load)
 
+@[expose] public section
+
+/-- **`PolyEval::new`'s contract as `prove_layer` takes it**: a return with the hole of the C library's data left alone, or a failed allocation. -/
+def PolyEvalAt [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ s, SpecOrAbort (Kraken.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre rt S σ s)
+    fun m m' ↦ PolyEval.PolyEvalPost rt S σ s m m' ∧ HoleKept m m'
+
+end
+
 public section
 
 section
@@ -31,11 +40,9 @@ variable [Host] {rt : Runtime} {S k kp : Nat}
 
 /-- **`PolyEval::new`'s contract, the hole left alone.** -/
 theorem polyEval_hole (hp : Placed PolyEvalNew.code k) (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp)
-    (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S)
-    (σ : RtState) (s : F192) :
-    Shim.SpecOrAlloc (Kraken.Labels.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre rt S σ s)
-      (fun m m' ↦ PolyEval.PolyEvalPost rt S σ s m m' ∧ HoleKept m m') := by
-  intro m hm
+    (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S) :
+    PolyEvalAt rt S := by
+  intro σ s m hm
   have hn : ∀ q, HoleFree m.dmem q → (m.dmem.get? q).isNone := fun _ h ↦ h.2
   have hA : ∀ {a : BitVec 64} {n T : Nat}, Area T σ m a n → Area T (withHole σ m.dmem) m a n := fun h ↦
     ⟨h.1, h.2.1, h.2.2.1, fun i hi ↦ not_own_withHole hn (h.1 i hi) (h.2.2.2 i hi)⟩
@@ -63,7 +70,7 @@ sym_walk ktbA := run code jumpTargets (tbCuts.erase 2778) 2778 suD
 
 @[expose] def okTA (lf : Leaf) : Bool :=
   decide (lf.stop = .call PolyEvalNew.entryLabel 2784) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 5328)) && decide (lf.S.reg .rsi = some (.ptr 0 2000)) &&
+    keepR [.rbp, .r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 5328)) && decide (lf.S.reg .rsi = some (.ptr 0 2000)) &&
     decide (lf.S.reg .rdx = some (.lit 56)) && keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 theorem okTA_run : ∃ lv, run code jumpTargets (tbCuts.erase 2778) 2778 suD = some lv ∧ lv.all okTA = true :=
@@ -95,14 +102,14 @@ public section
 section
 variable [Host] {k kn kp : Nat} {c : DispCtx} {X : BitVec 64 → Prop} {σ : RtState}
 
-/-- **The evaluation tables built** (`2778` to `2784`): `PolyEval::new(s, 56)` at the frame's `5328`, or a stop. -/
+/-- **The evaluation tables built** (`2778` to `2784`): `PolyEval::new(s, 56)` at the frame's `5328`, or an allocation inside it is refused. -/
 theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Sp : Nat} (hSp : Sp + 6760 ≤ c.S)
     (hmal : MallocSpec c.rt Sp) (hset : MemsetSpec c.rt Sp) (hmove : MemmoveSpec c.rt Sp) (hfree : FreeSpec c.rt Sp)
     {Ls : List (BitVec 64 × Nat)} {dr : List (Nat × Nat)} {m0 : MachineData} {s : F192} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2778)) (H0 : Hp c 16 X Ls dr m0 σ st.data) (hc : EvalConsts X st.data.dmem)
     (hsA : F192At st.data.dmem (c.base + BitVec.ofNat 64 2000) s) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2784) ∧ ∃ B σ',
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨ (st'.pc = Host.addrOf (k + 2784) ∧ ∃ B σ',
       Hp c 16 X Ls [(0, 16), (5328, 5352)] st.data σ' st'.data ∧ σ'.live = (B, 344064) :: σ.live ∧
       (∀ q, InRange B 344064 q → ¬ XL X Ls q ∧ ¬ skipK.Stk c q) ∧ SameThreads σ σ' ∧
       WordAt st'.data.dmem (c.base + BitVec.ofNat 64 5328) 8 56 ∧
@@ -112,7 +119,7 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
   have H := H0.rebase
   obtain ⟨hm, hwf⟩ := suD_match H.ls (Host.addrOf (k + 2784)).toBitVec
   obtain ⟨lv, hw, hall⟩ := okTA_run
-  refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm fun lf hlf st1 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm fun lf hlf st1 h' ↦ .done _ fun q1 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okTA, Bool.and_eq_true, decide_eq_true_eq] at this
     rw [this.1.1.1.1.1.1.1]; rfl
@@ -123,7 +130,7 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   obtain ⟨H1, o1⟩ := H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16), (5328, 5352)]) (by simp)
-    (fun ab hab ↦ by rw [List.mem_singleton.mp hab]; simp) (r' := 8) hsp
+    (fun ab hab ↦ by rw [List.mem_singleton.mp hab]; simp) (r' := 8) hsp (keepR_rbp hkr)
   have L1 := H1.ls
   have hf := L1.fr
   have hfN : c.base.toNat + 74480 ≤ 2 ^ 64 := hf.frame_nw
@@ -220,10 +227,10 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
       outSpill := by rw [hdi1]; exact hof (by decide) (by decide) (by decide) hc.spillNw hc.spillX }
   have hst1 : st1 = ⟨st1.data, Kraken.label! PolyEvalNew.entryLabel⟩ := by rw [← hpc1.1]
   rw [hst1]
-  refine (polyEval_hole hpn hpp hmal hset hmove hfree σ s st1.data hpre).mono fun st2 h2 ↦ ?_
+  refine (eventually_reaches (polyEval_hole hpn hpp hmal hset hmove hfree σ s st1.data hpre)).mono fun st2 ⟨h2, q2⟩ ↦ ?_
   rcases h2 with ⟨hpc2, hrsp2, ⟨hsv, hdf2, σ', cap, B, c1, c2, c3, htab, hF, hlv⟩, hhk⟩ | h2
   swap
-  · exact .inl (Shim.atStop_of_atAllocFailure h2)
+  · exact .inl (layer_eval (hst1 ▸ q1) rfl q2 h2)
   have hn : (reg st1.data .rdx).toNat = 56 := by rw [hdx1]; rfl
   rw [hn] at hlv htab
   obtain ⟨hcap, hlive, hfresh⟩ := (hlv.resolve_left fun h ↦ absurd h.1 (by decide)).2
@@ -231,7 +238,7 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat] at c2
   rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_add_ofNat, hdx1] at c3
   rw [hcap, hdx1] at c1
-  have L2 := L1.call hS (D := fun _ ↦ False) (Skip.Frame.of_base hF hhk) hrsp2 hdf2 (fun q hq ↦ by
+  have L2 := L1.call hS (D := fun _ ↦ False) (Skip.Frame.of_base hF hhk) hrsp2 hdf2 (hsv.1 .rbp rfl) (fun q hq ↦ by
     rcases hq with hq | hq
     · exact .inl hq
     · obtain ⟨i, hi, rfl⟩ := Skip.eq_add_of_inRange hq

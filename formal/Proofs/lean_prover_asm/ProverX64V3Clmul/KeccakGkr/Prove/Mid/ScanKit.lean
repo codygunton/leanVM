@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Prove.Ends
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanCuts
 public import ProverAsm.Runtime.X64.Reach
 public import ProverX64V3Clmul.KeccakGkr.Prove.Steps
@@ -246,13 +247,6 @@ theorem eq_cond {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
     rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
   · rintro rfl
     rfl
-
-/-- The code's `x < y`, unsigned. -/
-theorem ult_cond {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
-    (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    (SBool.cmp .ult .W64 x y).eval env = decide (a < b) := by
-  simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy, BitVec.ult, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
 omit [Host] in
 theorem ofNat_lane_eq_zero (u : UInt64) : BitVec.ofNat 64 u.toNat = 0 ↔ u = 0 := by
@@ -783,16 +777,6 @@ end
 public section
 
 variable [Host] {k : Nat} {c : Call}
-
-/-- RSP `8` into the frame at a call's leaf: `2000` below the entry's. -/
-theorem rsp_call {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c)))
-    (hA0 : A.rs[0]? = some (17, 2016)) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
-    (hrsp : S.reg .rsp = some (.ptr 0 8)) : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
-  rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
-  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
-  rw [Env.base_eq (region0 hA hA0)]
-  exact sub_add_8 _
 
 /-- A result ghost `j ≥ 64` of a call: the others kept. -/
 theorem gC_res {env : Env} {d : MachineData} {j i : Nat} (hi : i ≠ j) :

@@ -147,6 +147,8 @@ theorem ww1197 : writesWithin w1197.S0 lim0 = true ∧ writesWithin w1197.S1 lim
     w1197.S1.reg .rsp = some (.ptr 0 8) ∧ w1197.S1.reg .rdi = some (.var 101) := by heavy_decide
 theorem ww1203 : writesWithin w1203.S1 lim0 = true ∧ w1203.S1.reg .rsp = some (.ptr 0 8) ∧
     w1203.S1.reg .rdi = some (times24 (.var 55)) := by heavy_decide
+/-- `w1215`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w1215_rdi : w1215.S0.reg .rdi = some (.lit 8) := by heavy_decide
 theorem ww1215 : writesWithin w1215.S1 lim0 = true ∧ w1215.S1.reg .rsp = some (.ptr 0 8) ∧
     w1215.S1.reg .rdi = some (.var 88) ∧ w1215.S1.reg .rsi = some (.var 54) ∧
     w1215.S1.reg .rdx = some (times24 (.var 55)) ∧ w1215.S0.reg .rsp = some (.ptr 0 16) := by

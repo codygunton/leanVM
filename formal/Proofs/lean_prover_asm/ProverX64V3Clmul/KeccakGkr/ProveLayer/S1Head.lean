@@ -87,23 +87,23 @@ end
 
 public section
 
-sym_walk khdA := run Row.layerCode jumpTargets [] 19 hdA
-sym_walk khdB := run Row.layerCode jumpTargets [] 31 hdB
-sym_walk krf51 := run Row.layerCode jumpTargets [] 51 rf51
-sym_walk khdC := run Row.layerCode jumpTargets [9936, 9937, 10495, 10496] 51 hdC
+sym_walk khdA := run Rows.layerCode jumpTargets [] 19 hdA
+sym_walk khdB := run Rows.layerCode jumpTargets [] 31 hdB
+sym_walk krf51 := run Rows.layerCode jumpTargets [] 51 rf51
+sym_walk khdC := run Rows.layerCode jumpTargets [9936, 9937, 10495, 10496] 51 hdC
 
-theorem okhdA : ∃ lv, run Row.layerCode jumpTargets [] 19 hdA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHdA].any (·.ok lf)) = true := ⟨_, khdA, by heavy_decide⟩
-theorem okhdB : ∃ lv, run Row.layerCode jumpTargets [] 31 hdB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHdB].any (·.ok lf)) = true := ⟨_, khdB, by heavy_decide⟩
-theorem okrf51 : ∃ lv, run Row.layerCode jumpTargets [] 51 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10499 8].any (·.ok lf)) = true := ⟨_, krf51, by heavy_decide⟩
-theorem okhdC : ∃ lv, run Row.layerCode jumpTargets [9936, 9937, 10495, 10496] 51 hdC = some lv ∧ lv.all (fun lf ↦ deadLf deadC lf || [toHdC].any (·.ok lf)) = true := ⟨_, khdC, by heavy_decide⟩
+theorem okhdA : ∃ lv, run Rows.layerCode jumpTargets [] 19 hdA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHdA].any (·.ok lf)) = true := ⟨_, khdA, by heavy_decide⟩
+theorem okhdB : ∃ lv, run Rows.layerCode jumpTargets [] 31 hdB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHdB].any (·.ok lf)) = true := ⟨_, khdB, by heavy_decide⟩
+theorem okrf51 : ∃ lv, run Rows.layerCode jumpTargets [] 51 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10499 8].any (·.ok lf)) = true := ⟨_, krf51, by heavy_decide⟩
+theorem okhdC : ∃ lv, run Rows.layerCode jumpTargets [9936, 9937, 10495, 10496] 51 hdC = some lv ∧ lv.all (fun lf ↦ deadLf deadC lf || [toHdC].any (·.ok lf)) = true := ⟨_, khdC, by heavy_decide⟩
 
-theorem call50 : (50, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
-theorem call131 : (131, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call50 : (50, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
+theorem call131 : (131, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 variable [Host] {k : Nat} {c : LCall} {P d S Sc : Nat}
 
 /-- From `19` to `31`: the division `24 / 12`. -/
-theorem hd19 (hp : Placed Row.layerCode k) (he : LEntry c) (N : Nums c P d) {st : MachineState} (H : AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 19 st) (ha : ∀ r ∈ argRegs, reg st.data r = reg c.m0 r) :
+theorem hd19 (hp : Placed Rows.layerCode k) (he : LEntry c) (N : Nums c P d) {st : MachineState} (H : AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 19 st) (ha : ∀ r ∈ argRegs, reg st.data r = reg c.m0 r) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 31 st' ∧ FWs c st'.data.dmem [(1408, BitVec.ofNat 64 (P + 4)), (1984, c.out)] ∧ reg st'.data .rax = 2#64 ∧ reg st'.data .r10 = 12#64 ∧
       reg st'.data .rbx = c.wit ∧ reg st'.data .rsi = c.ps ∧ reg st'.data .rcx = c.scr ∧ reg st'.data .r8 = BitVec.ofNat 64 d ∧ reg st'.data .r9 = c.ca) st := by
   have hP' := N.high
@@ -122,7 +122,7 @@ theorem hd19 (hp : Placed Row.layerCode k) (he : LEntry c) (N : Nums c P d) {st 
     (k2 .r8 (by decide) (by decide)).trans (W1.reg (v := .reg .r8) (by simp [toHdA]) ((ha .r8 (by simp)).trans N.step.1)), (k2 .r9 (by decide) (by decide)).trans (W1.reg (v := .reg .r9) (by simp [toHdA]) (ha .r9 (by simp)))⟩
 
 /-- From `31` to `51`: the rounds' block. -/
-theorem hd31 (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {st : MachineState} (H : AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 31 st)
+theorem hd31 (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {st : MachineState} (H : AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 31 st)
     (f : FWs c st.data.dmem [(1408, BitVec.ofNat 64 (P + 4)), (1984, c.out)]) (rax : reg st.data .rax = 2#64) (r10 : reg st.data .r10 = 12#64) (rbx : reg st.data .rbx = c.wit) (rsi : reg st.data .rsi = c.ps)
     (rcx : reg st.data .rcx = c.scr) (r8 : reg st.data .r8 = BitVec.ofNat 64 d) (r9 : reg st.data .r9 = c.ca) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ rounds σ', AtL k c c.lines [(rounds, 16)] c.sp c.pf c.h.proof σ' 51 st' ∧ rounds ≠ 0 ∧ reg st'.data .rax = rounds ∧ reg st'.data .rbx = 12#64 ∧ reg st'.data .r14 = 2#64 ∧
@@ -138,7 +138,7 @@ theorem hd31 (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {st : M
     (K4.regs .r13 rfl).trans (W3.reg (v := .reg .r8) (by simp [toHdB]) r8), (K4.regs .r15 rfl).trans (W3.reg (v := .reg .r9) (by simp [toHdB]) r9), K4.fw f3⟩
 
 /-- From `51` to `132`: the two rounds, `eq_table`. -/
-theorem hd51 (hp : Placed Row.layerCode k) {Sc : Nat} (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hSe : Fits c (frameSize + stackFor (P - 4) Sc)) (he : LEntry c) (N : Nums c P d) {st : MachineState} {rounds : BitVec 64}
+theorem hd51 (hp : Placed Rows.layerCode k) {Sc : Nat} (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hSe : Fits c (frameSize + stackFor (P - 4) Sc)) (he : LEntry c) (N : Nums c P d) {st : MachineState} {rounds : BitVec 64}
     {σc : RtState} (H : AtL k c c.lines [(rounds, 16)] c.sp c.pf c.h.proof σc 51 st) (hne : rounds ≠ 0) (rax : reg st.data .rax = rounds) (rbx : reg st.data .rbx = 12#64) (r14 : reg st.data .r14 = 2#64)
     (r13 : reg st.data .r13 = BitVec.ofNat 64 d) (r15 : reg st.data .r15 = c.ca) (f : FWs c st.data.dmem [(400, c.wit), (608, c.ps), (1840, c.scr), (1408, BitVec.ofNat 64 (P + 4)), (1984, c.out)]) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ rounds eqb lines σ', At132 k c P d rounds eqb lines σ' st') st := by
@@ -225,7 +225,7 @@ theorem hd51 (hp : Placed Row.layerCode k) {Sc : Nat} (heq : EqTableAbort c.rt S
     · exact hb4.word (m := 16) (List.mem_singleton_self _) (o := 8) (n := 8) (by decide) hr1.2
 
 /-- **The layer's rounds, and the `eq` table over the blocks.** -/
-theorem head_run (hp : Placed Row.layerCode k) (L : Lib c S) {Sc : Nat} (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hSe : Fits c (frameSize + stackFor (P - 4) Sc)) (he : LEntry c) (N : Nums c P d) {st : MachineState}
+theorem head_run (hp : Placed Rows.layerCode k) (L : Lib c S) {Sc : Nat} (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hSe : Fits c (frameSize + stackFor (P - 4) Sc)) (he : LEntry c) (N : Nums c P d) {st : MachineState}
     (H : AtL k c c.lines [] c.sp c.pf c.h.proof c.σ 19 st) (ha : ∀ r ∈ argRegs, reg st.data r = reg c.m0 r) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ rounds eqb lines σ', At132 k c P d rounds eqb lines σ' st') st :=
   bindR ((hd19 hp he N H ha).mono fun _ h ↦ .inl h) fun _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ _ ↦ bindR (hd31 (P := P) hp L he h1 h2 h3 h4 h5 h6 h7 h8 h9)

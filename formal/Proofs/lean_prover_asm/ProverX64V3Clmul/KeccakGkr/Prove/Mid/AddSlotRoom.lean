@@ -63,6 +63,27 @@ theorem room_of {env : Env} {cap : BitVec 64} {len : Nat}
   simp only [h64] at h1
   omega
 
+/-- **No room**: the walk's test true is `cap < len + 24`. -/
+theorem full_of {env : Env} {cap : BitVec 64} {len : Nat}
+    (hcap : (Sym.load 3 240 8).eval env = cap)
+    (hlen : (Sym.load 3 256 8).eval env = BitVec.ofNat 64 len) (hle : len ≤ cap.toNat)
+    (hc : roomC.eval env = true) : cap.toNat < len + 24 := by
+  have hlt : len < 2 ^ 64 := Nat.lt_of_le_of_lt hle cap.isLt
+  have hlenN : (BitVec.ofNat 64 len).toNat = len := toNat_ofNat_lt hlt
+  have hsub : (cap - BitVec.ofNat 64 len).toNat = cap.toNat - len := by
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [hlenN]; exact hle), hlenN]
+  simp only [roomC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, Bool.or_eq_true] at hc
+  rw [show (Sym.load 3 240 8).eval env = env.load 3 240 8 from rfl] at hcap
+  rw [show (Sym.load 3 256 8).eval env = env.load 3 256 8 from rfl] at hlen
+  rw [hcap, hlen] at hc
+  have h23 : (BitVec.ofNat 64 23).toNat = 23 := rfl
+  rcases hc with h | h
+  · simp only [BitVec.ult, decide_eq_true_eq, hsub] at h
+    omega
+  · have := congrArg BitVec.toNat (beq_iff_eq.mp h)
+    rw [hsub, h23] at this
+    omega
+
 /-- **Bytes of the proof's old block are apart from every entry region.** -/
 theorem proofB_apart (he : Entry c) {r : Nat} {b2 : BitVec 64} {n2 : Nat}
     (hr : (entryC.regions (gE c))[r]? = some (b2, n2)) {b : BitVec 64} {n : Nat} (hn : 0 < n)

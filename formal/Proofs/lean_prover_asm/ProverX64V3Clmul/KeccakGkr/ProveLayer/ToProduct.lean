@@ -61,7 +61,7 @@ theorem PerPack.same {bl : List Region} {pp : BitVec 64} {G : Nat → Nat → E}
 variable [Host] {k kf S Sa : Nat} {c : LCall} {P d : Nat} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {st : MachineState} {rounds pp : BitVec 64} {G : Nat → Nat → E} {sp2 : Sponge} {pf2 : List UInt8}
 
 /-- **The product polynomial**, from the packs' coefficients. -/
-theorem product_run (hp : Placed Row.layerCode k) (hpf : Placed Field.MultilinearFillEqDoubling.code kf) (L : Lib c S) (hS : Fits c 152) (hadd : AddScalarAt c.rt Sa) (hSi : Fits c (addScalarStack Sa)) (he : LEntry c) (N : Nums c P d)
+theorem product_run (hp : Placed Rows.layerCode k) (hpf : Placed Field.MultilinearFillEqDoubling.code kf) (L : Lib c S) (hS : Fits c 152) (hadd : AddScalarAt c.rt Sa) (hSi : Fits c (addScalarStack Sa)) (he : LEntry c) (N : Nums c P d)
     (hg : c.sp.ground = none) (hl : c.pf.length + 1128 < 2 ^ 61) (hd : drive (Script.sendList ((List.range 47).map fun j ↦ cfF (packW c) G j 32)) c.sp c.pf = some ((), sp2, pf2)) (Q : At959 k c P d rounds pp G lines σc st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ W pv' σ', At1239 k c P d rounds pp W G sp2 pf2 pv' lines σ' st') st := by
   refine bindR (packs_run hp hpf L hS he N Q.at_ (ws := (W1239 c P rounds pp).tail) Q.words (by rfl)) fun st1 ⟨W, σ1, H1, a14, a15, hw, f1, B1⟩ _ ↦ ?_

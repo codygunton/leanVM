@@ -251,16 +251,16 @@ structure AtStart (k : Nat) (c : DispCtx) (X : BitVec 64 → Prop) (M : SkipMode
   ptr : WordAt st.data.dmem (c.base + BitVec.ofNat 64 208) 8 p.toNat
   r12 : reg st.data .r12 = BitVec.ofNat 64 c.X.T
 
-/-- **From the caller's state at `2425` to the dispatch's head**, or a stop. -/
+/-- **From the caller's state at `2425` to the dispatch's head**, or the slots' allocation is refused. -/
 theorem start_run (hp : Placed ProverProveLayer.code k) {Si : Nat} (hSi : Si + 8 ≤ c.S)
     (hpm : PosixMemalignSpec c.rt Si) (hwf : WitFrame WitInv WitFp) {st : MachineState}
     (H : SkipStart c X M WitInv WitFp W R q G lg σ lines st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨
       ∃ p σ', AtStart k c X M WitInv WitFp W R q G σ lines st.data p σ' st') st := by
   have hI := H.head
   have hf := hI.fr
   have L0 : LSt c 16 X [(0, 16)] st.data σ st.data :=
-    ⟨hf, fun p hp ↦ (H.xOff p hp).1, H.rsp, H.df, fun p hp ↦ ⟨hI.stkMapped p hp, hI.stkOwn p hp,
+    ⟨hf, fun p hp ↦ (H.xOff p hp).1, H.rsp, H.df, rfl, fun p hp ↦ ⟨hI.stkMapped p hp, hI.stkOwn p hp,
       fun l hl i hi hin ↦ hI.stkGot l hl i hi (by
         have : gotAddr l + BitVec.ofNat 64 i = p := by unfold InRange at hin; bv_omega
         exact this ▸ hp)⟩, hI.rt, fun p hp ↦ ⟨rfl, (H.xOff p hp).2⟩, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩
@@ -275,7 +275,7 @@ theorem start_run (hp : Placed ProverProveLayer.code k) {Si : Nat} (hSi : Si + 8
     hf.base_add h
   -- the slots' emptying keeps the caller's bytes and the frame off its words
   have L1 : LSt c 16 X [(0, 16), (1152, 1168), (5328, 5352), (11472, 11496)] s1.data σ' s2.data := by
-    refine O.st.rebase.writesD (D := InRange p (128 * c.X.T)) (by simp) E.up.1 (E.up.2.2.2.2.trans O.st.df) E.kept
+    refine O.st.rebase.writesD (D := InRange p (128 * c.X.T)) (by simp) E.up.1 (E.up.2.2.2.2.trans O.st.df) E.rbp E.kept
       (fun x hx ↦ E.same x (fun h ↦ hx (.inr h)) fun ab hab j he hj ↦ hx (.inl ?_)) (fun x hx ↦ ?_)
       fun j hj ho ↦ E.same _ (fun h ↦ (O.off _ h).2.1 (hf.frame_stack hj)) fun ab hab j' he hj' ↦ ?_
     · rw [he]

@@ -22,7 +22,7 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState packLog)
 open ProverAsm.Model.KeccakGkr.Callees (toF WRow zeroRow TailStateW)
 open ProverX64V3Clmul.Field.Powers (F192At)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 @[expose] public section
 

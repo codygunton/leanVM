@@ -126,7 +126,7 @@ theorem stretches_two : ∃ c : Prove.Call, c.X.T = 2 ∧ ProverX64V3Clmul.Mle.F
   refine ⟨cSt, rfl, preSt.disp, preSt.there (Nat.le_refl 2), ⟨⟨kF, kN, hF, hN, holeSt, ⟨40000, hd, n1, n2⟩, _, hlone⟩, malloc_hole hmal, ?_, hplt⟩,
     ⟨placed2 (f := Place.KeccakGkr2.fOpenStepSumsClosure04) (i := 2) rfl (by decide +kernel), hplaced, ⟨40000, hd.claims, n3, n2⟩,
       ⟨64, 40000, memset_hole hset0, n3, show 40000 + 8 ≤ 60000 by decide⟩, malloc_hole hmal, memset_hole hset, free_hole hfree, memcpy_hole hcpy⟩,
-    placed1 (f := Place.KeccakGkr1.fOpenAtInstanceClosure1) (i := 9) rfl (by decide +kernel), workerSt, ⟨40000, hd, n4, n2⟩, posix_memalign_hole hpma⟩
+    placed1 (f := Place.KeccakGkr1.fOpenAtInstanceClosure1) (i := 9) rfl (by decide +kernel), workerSt, ⟨40000, hd, n4, n2⟩, posix_memalign_hole hpma, show (2 : Nat) < 2 ^ 56 by decide⟩
   have h := tls_get_addr_hole (d0 := mSt.dmem) htls
   rw [WarmProve.tb_eq] at h
   exact h

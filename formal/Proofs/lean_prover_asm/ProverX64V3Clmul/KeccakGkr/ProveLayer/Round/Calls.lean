@@ -59,7 +59,7 @@ theorem LRun.inv (hinv : InvTablesSpec invStack) (he : LEntry c) (h : LRun c lin
   have hF : Skip.Frame c.rt σc σc (scratch st.data invStack) (fun _ ↦ False) st.data st'.data := by
     refine Skip.Frame.of_heap_writes h.frame.2.1 h.frame.2.2.1 h.frame.2.2.2.2.2.1 hsv.2 hsame (fun q hq ho ↦ h.fix_off he (.inl (hk q hq)) (.inl ho)) (fun q hq ↦ h.stackMapped he (hk q hq))
       fun l hl i hi hq ↦ (h.got_off he hl hi).1 (hk _ hq)
-  obtain ⟨a1, a2⟩ := h.after (D := fun _ ↦ False) (bl' := bl) he hr hdf hSi hF h2 (hdf'.trans hdf) (List.mem_singleton_self _) (fun q hq ↦ .inl hq) (fun _ hq ↦ hq.elim) (fun _ hq ↦ hq.elim)
+  obtain ⟨a1, a2⟩ := h.after (D := fun _ ↦ False) (bl' := bl) he hr hdf hSi hF h2 (hdf'.trans hdf) (hsv.1 .rbp rfl) (List.mem_singleton_self _) (fun q hq ↦ .inl hq) (fun _ hq ↦ hq.elim) (fun _ hq ↦ hq.elim)
     (fun _ hb ↦ .inl hb) (fun _ hb ↦ .inl hb) (fun b hb ↦ ⟨(h.blocks b hb).1, .inl hb⟩) h.blApart
   exact cont st' h1 (fun r hr ↦ hsv.1 r hr) a1 (a2.sub fun q hq ↦ ⟨hq, id, id⟩) hax
 

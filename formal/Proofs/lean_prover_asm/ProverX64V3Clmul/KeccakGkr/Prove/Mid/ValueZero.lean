@@ -25,6 +25,7 @@ drops or renews: the frame, the run's other blocks and the earlier tags are as t
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
@@ -164,6 +165,12 @@ theorem cnt_ult {env : Env} {T : Nat} (hT1 : 1 ≤ T) (hT : T < 2 ^ 64)
 theorem cond_eax {env : Env}
     (h : (SBool.cmp .eq .W32 (.bin .and .W32 (.var 130) (.var 130)) (.lit 0)).not.eval env = false) :
     (env.vars 130).setWidth 32 = 0 := by
+  simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low, ext, Width.bits] using h
+
+/-- EAX is not `0` where the code's test of `posix_memalign`'s code says so. -/
+theorem cond_eax_ne {env : Env}
+    (h : (SBool.cmp .eq .W32 (.bin .and .W32 (.var 130) (.var 130)) (.lit 0)).not.eval env = true) :
+    (env.vars 130).setWidth 32 ≠ 0 := by
   simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low, ext, Width.bits] using h
 
 /-- **A tag written**: a leaf's write of `0` to the `8` bytes at `o` of region `10`. -/
@@ -360,7 +367,7 @@ theorem bound_frame (he : Entry c) {A B : Cut2} {P : (Nat → BitVec 64) → Mac
 at the turns of four (`c1372`, `j = 0`), else at the turns of one (`c1389`, `i = 0`). -/
 theorem c1309_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ((reg st.data .rax).setWidth 32 ≠ 0 ∧ RefusedExit st') ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r0, r1, mu3, mu4, w3, w4⟩ := w1309_ok
@@ -377,9 +384,17 @@ theorem c1309_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     (hP.buf (cond_eax hc)).keepStack he (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw)
       (fun p hp ↦ lim0_stack he hb0 hp) (mu_walk he hA rfl hm hw') (hm.df.trans hP.k.df)
   refine At2.walk hp hA w1309 ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- a code that is not `0`: a refused allocation
+    have hax : (reg st.data .rax).setWidth 32 ≠ 0 := by
+      rw [show reg st.data .rax = g 130 from hA.m.regs .rax (.var 130) rfl]
+      exact cond_eax_ne hc.1
+    exact (fail_leaf hp hA rfl hm r0 w1309_rdi (by decide) hpc).mono fun _ h ↦ .inl ⟨hax, .inl h⟩
+  · -- a null block: a live block is not at `0`
+    exfalso
+    obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := (hP.buf (cond_eax hc.2.1)).run
+    exact (hr.frame.2.2.1.2.2 _ (hr.blocks _ List.mem_cons_self).1).2.2.1 (cond_and0 hc.1)
   · -- `T = 0`: infeasible
     exfalso
     have h0 : g 127 = 0 := cond_and0 hc.1
@@ -953,7 +968,7 @@ theorem c1389_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **The tags zeroed**: from `posix_memalign`'s return (`c1309`), a stop or `c1394`. -/
 theorem zero_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ ((reg st.data .rax).setWidth 32 ≠ 0 ∧ RefusedExit st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
   -- The turns of one: `512 - RDX` falls by `128` a turn.
   have rest : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Prove.CallAt
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailImage
 
@@ -14,6 +15,7 @@ free (`LoopB`), or the run stops.
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
@@ -40,16 +42,16 @@ theorem perm_swap3 (A B C : List Region) : (A ++ (B ++ C)).Perm (B ++ (A ++ C)) 
 /-- **`prove_layer`'s call**: from the loop's head, its return at `c2002` with the new claim at
 code offset `576`, the old claim's blocks to free, or a stop. -/
 theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) {g : Nat → BitVec 64} {st : MachineState}
+    (hpl : LayerAt c pl) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       At2 k c.m0 2008 (OutT c) NoH c2002
-        (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' (rtRel (RelC c)) ∨ AtStop st') st := by
-  obtain ⟨⟨hdf, h30, h31, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
+        (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' (rtRel (RelC c))) st := by
+  obtain ⟨⟨hdf, h30, h31, -, hsz, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
     hwh⟩, hlt⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hbase : c.base.toNat + 2016 ≤ 2 ^ 64 := by omega
-  refine At2.walk hp hA w1992 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w1992 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ hrs ↦ ?_, trivial⟩
   obtain ⟨rsp1, rdi1, rsi1, rdx1, rcx1, r81, r91⟩ := r1992
   let env := c1992.envAt k g st.data
   have hAc : DropCut c1992 := dropCut_tbase _ _ _ _
@@ -196,15 +198,17 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryI
     · exact .inl hin
     · exact .inr (.inl (he.framePiece_bytes hf hin).1)
     · exact .inr (.inr ((hrun1.blocks r hb).2 p hin))
-  refine (At2.callS (Stp := AtStop) hA hm hpc (hpl σc lines Rd' c.w cl (lastPb g) (lastWb g)
-    (tbOf g) (pdOf g) sp pf c.os (hT c pv) he.shape) (And.intro hPc hIm) rfl
+  have hlay : Layered c pl (reg st1.data .r8).toNat cl sp pf := by rw [hr81]; exact hwh.runs
+  refine sub_back (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))) hrs hpc (At2.callS (Stp := AllocAbort)
+    (Pc := fun m ↦ m = st1.data) (Qc := fun m m' ↦ ProveLayerPost c.rt c.S σc c.X lines pl c.w cl (tbOf g) (pdOf g) sp pf c.os (hT c pv) m m') hA hm hpc
+    (fun m hm' ↦ hm' ▸ hpl lines _ pv σc Rd' cl (lastPb g) (lastWb g) (tbOf g) (pdOf g) sp pf _ hrun1 hr1 hrdx1 (fun _ ↦ .rfl) hlay hsz hPc hIm) rfl rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := climPL) (cp := [])
-    (Rc := RcOfT c env) e2002 fun st2 hq ↦ ?_).mono fun _ h ↦ h
+    (Rc := RcOfT c env) e2002 fun st2 hq ↦ ?_)
   obtain ⟨cl', sp', pf', σ2, pb', wb', hdr, hcl', hpw', htc⟩ := hq
   rw [hr81] at hdr
   rw [hrdi1] at hcl' htc
   rw [hrsi1] at htc
-  obtain ⟨hrp, hdf2, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
+  obtain ⟨hrp, hdf2, _, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
   let bl := claimBlocks (lastPb g) (lastWb g) ++ loopRest g a
   -- The run after the call: the new claim's blocks handed out.
   have hf592 : FramePiece c (fa c 592, 456) := ⟨592, by norm_num, by norm_num, rfl⟩
@@ -295,8 +299,8 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryI
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun x h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e2002_cov (H' := NoH _) (fun a h ↦ h) x
       h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, h30, h31, hlt, cl', pb', wb', a, lines', pv', σ2, sp', pf', ?_, ?_, ?_, hcl', hsc2, hmv2,
-    Cont.step hwh hlt hdr⟩
+    hdf2, h30, h31, hlt, hsz, cl', pb', wb', a, lines', pv', σ2, sp', pf', ?_, ?_, ?_, hcl', hsc2, hmv2,
+    hwh.eq, hwh.ai, .next hwh.runs hlt hdr, Cont.step hwh.cont hlt hdr⟩
   · rcases hq with (hq | ⟨b, hb, hin⟩) | hq | hq | hq | ⟨b, hb, _⟩
     · exact .inl (inLim_of_fa he hb0' (o := 592) (n := 456) (by norm_num) (by simp [climPL]) hq)
     · exact .inr (.inl ⟨b, hL b (List.mem_append_left _ hb), hin⟩)

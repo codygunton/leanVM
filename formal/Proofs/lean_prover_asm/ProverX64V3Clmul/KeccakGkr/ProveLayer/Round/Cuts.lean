@@ -28,7 +28,7 @@ open ProverAsm.Model.KeccakGkr.Layer (TailState)
 open ProverX64V3Clmul.Field.Powers (gSpillLo gSpillHi)
 open ProverX64V3Clmul.KeccakGkr.Prove (drive)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 

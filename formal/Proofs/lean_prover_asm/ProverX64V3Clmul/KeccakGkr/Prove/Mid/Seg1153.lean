@@ -24,6 +24,7 @@ positive sizes.
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
@@ -557,8 +558,7 @@ theorem bufs_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g' st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (Back k c (Out c) st "malloc" c1215 (P1215 c)) st := by
   obtain ⟨hF, hR⟩ := hA.p
   obtain ⟨wW, wr, wd⟩ := ww1203
   obtain ⟨-, -, -, -, -, -, -, m03, -⟩ := wmuF
@@ -568,8 +568,8 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
     have := hF.bw.1
     simp only [Array.length_toList] at *
     omega
-  refine At2.walk hp hA w1203 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w1203 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ _ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ hr ↦ ?_, trivial⟩
   · have h0 := hc.1
     simp only at h0
     rw [zero_cond (env := c1203.envAt k g st.data) (x := .var 55) hF.bwLen.1 (by omega)] at h0
@@ -586,9 +586,9 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
     rw [Env.base_eq hb0]
     exact sub_add_8 _
   have hs1 := hm.sameOutside_within hA.wf m03
-  refine (malloc_step (B := c1215) he hmal hA rfl ⟨rfl, rfl⟩ (hF.k.pv hR) segBl_baseBlF hm hpc
+  refine back_of hr hpc hr1 rfl rfl rfl ((malloc_step (B := c1215) he hmal hA rfl ⟨rfl, rfl⟩ (hF.k.pv hR) segBl_baseBlF hm hpc
     wW wr e1215 e1215_cov rfl (by decide) rfl rfl (by decide) (by rw [hrdi]; omega)
-    fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
+    fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ ⟨_, h⟩)
   rw [hrdi] at hres
   have e : KeepG g (gC [] [(.rax, 88)] [] env d) := fun i _ h' ↦
     gC_keep (fun _ h ↦ by cases h) (fun q hq ↦ by
@@ -606,13 +606,13 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
 theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (reg st.data .rax = 0 ∧ RefusedExit st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hres⟩ := hA.p
   obtain ⟨wW, wr, wd, ws, wx, wr0⟩ := ww1215
   obtain ⟨-, -, -, -, -, -, -, -, m15, -⟩ := wmuF
   refine At2.walk hp hA w1215 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm wr0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm wr0 w1215_rdi (by decide) hpc rfl hc.1,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have hne : g 88 ≠ 0 := by
     have h0 := hc.1
@@ -749,11 +749,11 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem seg_1153_1239 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     (hmal : MallocSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st' (rtRel (RelC c))) st :=
-  (folds_freed hp he hfree hA).bind fun _ ⟨_, h⟩ ↦ (bufs_freed hp he hfree h).bind fun _ h ↦
-    (c1203_step hp he hmal h).bind fun _ ⟨_, h⟩ ↦ (c1215_step hp he hmc h).bind fun _ h ↦
-      h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ (c1222_step hp he h).mono fun _ h ↦ .inr h
+  thenRun (folds_freed hp he hfree hA) fun _ ⟨_, h⟩ ↦ thenRun (bufs_freed hp he hfree h) fun _ h ↦
+    andThen (back_then ret1215 (c1203_step hp he hmal h) fun _ _ h ↦ c1215_step hp he hmc h) fun _ ⟨_, h⟩ ↦
+      (c1222_step hp he h).mono fun _ h ↦ .inr h
 
 end
 

@@ -178,7 +178,7 @@ theorem c267_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 slot), `realloc` (a scan's growth, through its GOT slot) and `RawVec::grow_one` (the groups'). -/
 abbrev ScanH (c : Call) : Prop :=
   MallocSpec c.rt c.S ∧ ReallocSpec c.rt c.S ∧
-    GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S
+    ProverX64V3Clmul.Runtime.GrowOneStopFor ProverAsm.Runtime.AllocStop ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S
 
 /-- **The slot scans and the groups** (`267 → 702`), from a run that began at `s0`: from `slot_weights`' return with `P267`, the groups built with
 `P702`, or one of the stops `Stp` of the scans' calls (`ScanEnds`). -/
@@ -207,8 +207,8 @@ theorem scan_267_702_ends {s0 : MachineState} {E Stp : MachineState → Prop} (F
     · exact G0 F hp he hgo ((r0.trans r1).trans r2) h
     · exact .done _ (.inr ⟨g2, h⟩)
 
-/-- **The slot scans and the groups** (`267 → 702`) with any stop. -/
-theorem scan_267_702 : Scan702Stmt ScanH := fun hp he ⟨hmal, hre, hgo⟩ hA ↦ scan_267_702_ends .any hp he hmal hre hgo.stop (.refl _) hA
+/-- **The slot scans and the groups** (`267 → 702`), or a refused allocation. -/
+theorem scan_267_702 : Scan702Stmt ScanH := fun hp he ⟨hmal, hre, hgo⟩ hA ↦ scan_267_702_ends .refused hp he hmal hre hgo (.refl _) hA
 
 end
 

@@ -121,7 +121,7 @@ theorem part_tramp {m : MachineData} (hT : M.T = c.X.T) (L : JobLib c kJ kL S S'
     have hl : ∀ x, (partSlot E M).Line w x → st.data.dmem.get? x = m.dmem.get? x := fun x hx ↦ by
       have hj := R.job x (.inr (hIm.line_slots (hT ▸ hw) hx))
       exact hsame hj.2.1 hj.2.2.1 (ok.apart w 0 (hT ▸ hw) (hT ▸ hT0) hne x hx) hj.2.2.2.2
-    exact ⟨(ok.use.blocks w _ _ hl).trans (hinit w hw).1, ok.use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
+    exact ⟨(ok.use.blocks w _ _ fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)).trans (hinit w hw).1, ok.use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
   have hb0 : ∀ b ∈ (partSlot E M).slots.H 0 st.data.dmem, b ∈ bs := fun b hb ↦ (D5 b hb).resolve_left fun h ↦ by rw [show cl.worker = 0 from rfl, hH0] at h; exact absurd h List.not_mem_nil
   refine ⟨D1, D2, D3, D4,
     ⟨A.body.at_, htls, fun i hi x hx ↦ .inr (.inr ⟨i, hi, hx⟩), fun b hb _ ↦ hold b hb, fun x hx ↦ hz (A.body.own x hx), hborn, A.body.thr⟩, fun x hx hm ↦ A.body.kept x (fun h ↦ hx (hz h)) hm, fun x hx ↦ A.body.same x fun h ↦ ?_, ⟨⟨rfl, p4, Nat.le_refl _, hT0, Nat.le_refl _⟩, fun w hw ↦ ?_, fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩⟩

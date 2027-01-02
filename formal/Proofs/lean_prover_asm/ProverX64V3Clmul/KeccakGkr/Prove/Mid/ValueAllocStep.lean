@@ -425,7 +425,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
       (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ by
         rw [hl] at hb
         rcases List.mem_cons.mp hb with rfl | hb
-        · exact .inr fun p hp ↦ (hrun1.off_of_born he (hnew p hp)).1
+        · exact .inr fun p hp ↦ ⟨hrun1.born (hnew p hp), (hrun1.off_of_born he (hnew p hp)).1⟩
         · exact .inl hb) (bl' := (q, 128 * c.X.T) :: blk1239 c g) (fun b hb ↦ ?_)
       hps⟩, fun b hb ↦ ?_, List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hdj⟩⟩
     · rcases List.mem_cons.mp hb with rfl | hb
@@ -452,12 +452,11 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
 
 /-- **From `TOPOLOGY`'s read** (`c1272T`): a stop (`handle_error` for `T` above `2^57 - 1`), or
 `posix_memalign`'s return (`c1309`) with `PPm`. -/
-theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c)
+theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c) (hT56 : ProverAsm.Runtime.FewThreads c.X.T)
     (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st' (rtRel (RelC c))) st := by
-  obtain ⟨-, -, -, -, -, -, r16⟩ := w1272_ok
+    Eventually (step1 Host.exe) (Back k c (Out c) st "posix_memalign" c1309 (PPm c)) st := by
+  obtain ⟨r8, -⟩ := w1272_ok
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.p.run
   have hT64 := DispAt.T_lt hr.disp
   have htopo := hr.disp.pub.topo
@@ -501,9 +500,26 @@ theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c)
     simp only [SBool.eval, Sym.eval, hx, hlt, heq, Bool.not_false, Bool.and_self, ↓reduceIte] at h
     revert h
     split <;> decide
-  refine At2.walk hp hA w1272 ⟨trivial, trivial, rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl h,
+  -- The check passes: the threads are few.
+  have hshl : (Sym.bin .shl .W64 topoT (.lit 7)).eval (c1272T.envAt k g st.data) = BitVec.ofNat 64 (128 * c.X.T) := by
+    show BinOp.apply .shl .W64 (topoT.eval (c1272T.envAt k g st.data)) (BitVec.ofNat 64 7) = _
+    unfold ProverAsm.Runtime.FewThreads at hT56
+    rw [hx]
+    apply BitVec.eq_of_toNat_eq
+    rw [shl7_toNat (by omega), toNat_ofNat_lt (by omega)]
+  have hsizeT : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 (.lit 9223372036854775680)
+      (.ite ((SBool.cmp .ult .W64 (.bin .shl .W64 topoT (.lit 7)) (.lit 9223372036854775680)).not.and
+        (SBool.cmp .eq .W64 (.bin .shl .W64 topoT (.lit 7)) (.lit 9223372036854775680)).not)
+        (.lit 1) (.lit 0)))
+      (.bin .merge .W8 (.lit 144115188075855871)
+        (.ite ((SBool.cmp .ult .W64 topoT (.lit 144115188075855871)).not.and
+          (SBool.cmp .eq .W64 topoT (.lit 144115188075855871)).not) (.lit 1) (.lit 0))))
+      (.lit 0)).eval (c1272T.envAt k g st.data) = true := by
+    unfold ProverAsm.Runtime.FewThreads at hT56
+    exact or_flag_clear (gt_false hshl (by omega) (by omega) (by decide)) (gt_false hx (by omega) (by omega) (by decide))
+  refine walkReach hp hA w1272 ⟨trivial, trivial, rfl, trivial, trivial⟩
+    ⟨fun st1 ⟨_, hc, _⟩ _ ↦ ?_, fun st1 ⟨_, hc, _⟩ _ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ hr0 ↦ ?_,
+      fun st1 ⟨_, hc, _⟩ _ ↦ absurd (hsizeT.symm.trans hc.1) (by decide),
       trivial⟩
   · -- `TOPOLOGY` uninitialized
     have h0 := hc.1
@@ -525,7 +541,7 @@ theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c)
     rw [toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide)] at h1
     omega
   · -- `posix_memalign`
-    exact (pm_leaf he hpm hA hm hpc (hsize hc.2.1) hx).mono fun _ h ↦ .inr h
+    exact back_of hr0 hpc (rsp_call hA rfl hm r8) rfl rfl rfl (pm_leaf he hpm hA hm hpc (hsize hc.2.1) hx)
 
 end
 

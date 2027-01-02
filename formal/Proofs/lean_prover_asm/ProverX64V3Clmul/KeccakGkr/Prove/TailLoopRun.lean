@@ -80,13 +80,12 @@ theorem s2002 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 
 /-- **One iteration**: from the loop's head to `c1990`, the step counted, or a stop. -/
 theorem iter_step (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
+    (hpl : LayerAt c pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At1990 c pl k g st' ∨ AtStop st') st :=
-  (layer_step hp he hI hpl hA).bind fun _ h ↦ h.elim
-    (fun h ↦ ((s2002 hp he hfree h).bind fun _ h ↦ s2006 hp he hfree hmc h).mono fun _ h ↦ .inl h)
-    fun h ↦ .done _ (.inr h)
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨ At1990 c pl k g st') st :=
+  andThen (layer_step hp he hI hpl hA) fun _ h ↦
+    ((s2002 hp he hfree h).bind fun _ h ↦ s2006 hp he hfree hmc h).mono fun _ h ↦ .inr h
 
 /-- `c2017` to `c2020`: the scratch's pads. -/
 theorem s2017 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
@@ -99,12 +98,12 @@ theorem s2017 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
       (ob := fun g ↦ [pdBl g]) (obR := fun _ ↦ []) rfl hA hm hpc rfl r2017.1
       (hm.regs .rdi _ r2017.2) ww2017 e2020 e2020_cov, trivial⟩
 
-/-- What the loop reaches: `open`'s call, or a stop. -/
+/-- What the loop reaches: `open`'s call. -/
 abbrev AtOpen (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (k : Nat) (st : MachineState) : Prop :=
-  (∃ g, At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st (rtRel (RelC c))) ∨ AtStop st
+  ∃ g, At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st (rtRel (RelC c))
 
 /-- **The test** at `c1990`: back to the head, the step below `depth`; or out of the loop to
 `open`'s call. -/
@@ -120,11 +119,12 @@ theorem s1990 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
   · -- the table's capacity `0`: none, the scratch's blocks of positive size
     exfalso
     have h0 := cond_and0 hc.1
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsc, -⟩ := hA.p
-    have := hsc.2.2.2.2.2.2.1
-    simp only [tbOf] at this
-    rw [show g 77 = 0 from h0] at this
-    exact absurd this (by decide)
+    have hsc := hA.p.sized.1
+    simp only [tbOf] at hsc
+    rw [show g 77 = 0 from h0] at hsc
+    have := Nat.two_pow_pos (ptLen c - 4)
+    have h00 : (0 : BitVec 64).toNat = 0 := rfl
+    omega
   · have h76 : (g 76).toNat = c.w.shape.depth := by
       have h3076 : g 30 = g 76 := cond_varEq hc.2.1
       rw [← h3076, hA.p.g30, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -132,35 +132,32 @@ theorem s1990 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
     exact ((x_free he hfree (dropCut_tbase ..) (dropCut_tbase ..) (ob := fun g ↦ [tbBl g, pdBl g])
       (obR := fun g ↦ [pdBl g]) rfl hX hm hpc rfl r1990.1 (hm.regs .rdi _ r1990.2) ww1990 e2017b
       e2017b_cov).bind fun _ h ↦ (s2017 hp he hfree h).bind fun _ h ↦
-        move_step hp he h).mono fun _ h ↦ .inr (.inl h)
+        move_step hp he h).mono fun _ h ↦ .inr h
 
 /-- **The layer loop**: from its head to `open`'s call, or a stop. -/
 theorem loop_run (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) :
+    (hpl : LayerAt c pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState), c.w.shape.depth - (g 76).toNat = n →
       At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (AtOpen c pl k) st := by
+      Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨ AtOpen c pl k st') st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro g st hn hA
     have hlt := hA.p.2
-    refine (iter_step hp he hI hpl hfree hmc hA).bind fun _ h ↦ h.elim (fun ⟨g', h76, h⟩ ↦ ?_)
-      fun h ↦ .done _ (.inr h)
-    refine (s1990 hp he hfree h).bind fun st2 h ↦ h.elim (fun h ↦ ?_) fun h ↦ .done _ h
+    refine andThen (iter_step hp he hI hpl hfree hmc hA) fun _ ⟨g', h76, h⟩ ↦ ?_
+    refine thenRun (s1990 hp he hfree h) fun st2 h ↦ h.elim (fun h ↦ ?_) fun h ↦ .done _ (.inr h)
     exact ih _ (by omega) g' st2 rfl h
 
 /-- **From the layer loop's head to the return**: the loop, `open`'s call, the drops and the
 return (`Done`), or a stop. -/
 theorem tail_1992 (hp : Placed WitnessProve.code k) (he : Entry c) (hI : EntryImage c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
-    (hopen : OpenKSpec c.rt (c.S - 32) c.X) (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64}
+    (hpl : LayerAt c pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
+    (hopen : OpenAt c pl) (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done c pl st' ∨ AtStop st') st :=
-  (loop_run hp he hI hpl hfree hmc _ g st rfl hA).bind fun _ h ↦ h.elim
-    (fun ⟨_, h⟩ ↦ (open_step hp he hI hopen h).bind fun _ h ↦ h.elim
-      (fun h ↦ (tail_2046 hp he hfree hspan h).mono fun _ h ↦ .inl h) fun h ↦ .done _ (.inr h))
-    fun h ↦ .done _ (.inr h)
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨ Done c pl st') st :=
+  andThen (loop_run hp he hI hpl hfree hmc _ g st rfl hA) fun _ ⟨_, h⟩ ↦
+    andThen (open_step hp he hI hopen h) fun _ h ↦ (tail_2046 hp he hfree hspan h).mono fun _ h ↦ .inr h
 
 end
 

@@ -100,16 +100,16 @@ end
 
 public section
 
-sym_walk ktsA := run Row.layerCode jumpTargets [184, 261, 320, 8177, 10440, 10441] 227 tsA
-sym_walk ktsV := run Row.layerCode jumpTargets [261, 300] 261 tsV
-sym_walk ktsR := run Row.layerCode jumpTargets [184, 320] 300 tsR
-sym_walk ktsT := run Row.layerCode jumpTargets [184, 320] 320 tsT
+sym_walk ktsA := run Rows.layerCode jumpTargets [184, 261, 320, 8177, 10440, 10441] 227 tsA
+sym_walk ktsV := run Rows.layerCode jumpTargets [261, 300] 261 tsV
+sym_walk ktsR := run Rows.layerCode jumpTargets [184, 320] 300 tsR
+sym_walk ktsT := run Rows.layerCode jumpTargets [184, 320] 320 tsT
 
-theorem oktsA : ∃ lv, run Row.layerCode jumpTargets [184, 261, 320, 8177, 10440, 10441] 227 tsA = some lv ∧ lv.all (fun lf ↦ deadLf tsDead lf || [toE1, toV, toS].any (·.ok lf)) = true := ⟨_, ktsA, by heavy_decide⟩
-theorem oktsV : ∃ lv, run Row.layerCode jumpTargets [261, 300] 261 tsV = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toV1 261 true, toV1 300 false].any (·.ok lf)) = true := ⟨_, ktsV, by heavy_decide⟩
-theorem oktsR : ∃ lv, run Row.layerCode jumpTargets [184, 320] 300 tsR = some lv ∧
+theorem oktsA : ∃ lv, run Rows.layerCode jumpTargets [184, 261, 320, 8177, 10440, 10441] 227 tsA = some lv ∧ lv.all (fun lf ↦ deadLf tsDead lf || [toE1, toV, toS].any (·.ok lf)) = true := ⟨_, ktsA, by heavy_decide⟩
+theorem oktsV : ∃ lv, run Rows.layerCode jumpTargets [261, 300] 261 tsV = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toV1 261 true, toV1 300 false].any (·.ok lf)) = true := ⟨_, ktsV, by heavy_decide⟩
+theorem oktsR : ∃ lv, run Rows.layerCode jumpTargets [184, 320] 300 tsR = some lv ∧
     lv.all (fun lf ↦ deadLf [] lf || [toR 184 true [], toR 320 false [(.rax, .bin .sub .W64 (.reg .rax) (.reg .r8))]].any (·.ok lf)) = true := ⟨_, ktsR, by heavy_decide⟩
-theorem oktsT : ∃ lv, run Row.layerCode jumpTargets [184, 320] 320 tsT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toT 320 true, toT 184 false].any (·.ok lf)) = true := ⟨_, ktsT, by heavy_decide⟩
+theorem oktsT : ∃ lv, run Rows.layerCode jumpTargets [184, 320] 320 tsT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toT 320 true, toT 184 false].any (·.ok lf)) = true := ⟨_, ktsT, by heavy_decide⟩
 
 /-! ## The sums -/
 
@@ -174,7 +174,7 @@ theorem elS_eval {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat
 variable {p : BitVec 64} {sz N q n : Nat} {f : Nat → E}
 
 /-- **The last entries**, one a turn. -/
-theorem sum_tail (hp : Placed Row.layerCode k) (he : LEntry c) {is : Nat} (Hs : AtL k c lines bl sp' pf' pv σc is s) (hb : (p, sz) ∈ bl) (hsz : 24 * N ≤ sz) (hE : EsF s.data.dmem p N f) (hN : N < 2 ^ 59) (hq : q + n ≤ N) :
+theorem sum_tail (hp : Placed Rows.layerCode k) (he : LEntry c) {is : Nat} (Hs : AtL k c lines bl sp' pf' pv σc is s) (hb : (p, sz) ∈ bl) (hsz : 24 * N ≤ sz) (hE : EsF s.data.dmem p N f) (hN : N < 2 ^ 59) (hq : q + n ≤ N) :
     ∀ m i, m + 1 + i = n → ∀ st, AtL k c lines bl sp' pf' pv σc 320 st → Ke c tkR [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st → reg st.data .rdx = p + BitVec.ofNat 64 (24 * q) →
       reg st.data .r8 = BitVec.ofNat 64 i → reg st.data .rax = BitVec.ofNat 64 (m + 1) → Lanes (st.data.zmms.get512 .mm0) [lm (sumF f q i) 0, lm (sumF f q i) 1] → reg st.data .r10 = lm (sumF f q i) 2 →
       Eventually (step1 Host.exe) (At184 k c lines bl sp' pf' pv σc s (sumF f q n)) st := by
@@ -221,7 +221,7 @@ theorem sum_tail (hp : Placed Row.layerCode k) (he : LEntry c) {is : Nat} (Hs : 
       simp at this
 
 /-- **The entries eight a turn**, from the accumulators `a`, to the rest. -/
-theorem sum_vec (hp : Placed Row.layerCode k) (he : LEntry c) {is : Nat} (Hs : AtL k c lines bl sp' pf' pv σc is s) (hb : (p, sz) ∈ bl) (hsz : 24 * N ≤ sz) (hE : EsF s.data.dmem p N f) (hN : N < 2 ^ 59) (hq : q + n ≤ N) :
+theorem sum_vec (hp : Placed Rows.layerCode k) (he : LEntry c) {is : Nat} (Hs : AtL k c lines bl sp' pf' pv σc is s) (hb : (p, sz) ∈ bl) (hsz : 24 * N ≤ sz) (hE : EsF s.data.dmem p N f) (hN : N < 2 ^ 59) (hq : q + n ≤ N) :
     ∀ m i, 8 * (m + 1) + i = n / 8 * 8 → ∀ a st, AtL k c lines bl sp' pf' pv σc 261 st → Ke c tkR [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st → reg st.data .rdx = p + BitVec.ofNat 64 (24 * q) →
       reg st.data .r8 = BitVec.ofNat 64 (n / 8 * 8) → reg st.data .rax = BitVec.ofNat 64 n → reg st.data .r10 = BitVec.ofNat 64 i →
       AllOf (fun e ↦ Lanes (st.data.zmms.get512 e.1) (e.2.map (·.eval (VEnv st.data c.dc [(p + BitVec.ofNat 64 (24 * (q + i)), 192)] [1] a)))) acc → (∀ t < 3, xo a (8 * t) = lm (sumF f q i) t) →
@@ -311,7 +311,7 @@ theorem sum_vec (hp : Placed Row.layerCode k) (he : LEntry c) {is : Nat} (Hs : A
       omega
 
 /-- **The weight of the block `g`**, from the segment's part of the table, which starts at the entry `u`: its entry, or for the padding block the sum of the entries of the blocks from it on. -/
-theorem task_sum (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 227 s) (hb : (p, sz) ∈ bl) (hsz : 24 * N ≤ sz) (hE : EsF s.data.dmem p N f) (hN : N < 2 ^ 59) {u g nb w : Nat} (hg : g < nb)
+theorem task_sum (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 227 s) (hb : (p, sz) ∈ bl) (hsz : 24 * N ≤ sz) (hE : EsF s.data.dmem p N f) (hN : N < 2 ^ 59) {u g nb w : Nat} (hg : g < nb)
     (hu : u + nb ≤ N) (hw : w ≤ nb) (r8 : reg s.data .r8 = p + BitVec.ofNat 64 (24 * u)) (rdx : reg s.data .rdx = BitVec.ofNat 64 g) (r12 : reg s.data .r12 = BitVec.ofNat 64 nb) (r10 : reg s.data .r10 = BitVec.ofNat 64 w) :
     Eventually (step1 Host.exe) (At184 k c lines bl sp' pf' pv σc s (if g < w then f (u + g) else sumF f (u + g) (nb - g))) s := by
   have hR := H.run.block_reg he hb

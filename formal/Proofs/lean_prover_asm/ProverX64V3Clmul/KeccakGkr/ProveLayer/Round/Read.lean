@@ -37,7 +37,7 @@ open ProverAsm.Whir.X64.Ring (sqRow uR spHi spLo sqRow_eval spHi_eval spLo_eval 
 open ProverAsm.Whir.X64.FoldRows (xo)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer (jumpTargets)
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 

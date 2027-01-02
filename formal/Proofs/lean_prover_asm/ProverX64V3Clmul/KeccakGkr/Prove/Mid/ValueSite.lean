@@ -317,7 +317,7 @@ theorem value_pool (hp : Placed WitnessProve.code k) (he : Entry c) (hI : Worker
     unfold scratch at h
     rw [OF.rsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1, hv] at h
     omega
-  · exact Away.opened (K := kitK3) he hh.away hT (valueVt_kit he) hh.rsp kitK3_slots hB.run.2.1 hBf hend.step.2.2.2.1 E
+  · exact Away.opened (K := kitK3) he hh.away hT (valueVt_kit he) hh.rsp kitK3_slots hB.run.2.1 hBf hend.step.2.2.2.1 E (newLive_kept OF.memV.keep.kept hend.step.2.2.2.2.2.1)
   · refine value_acc (m := (valueView k c σc Sd o.data).dmem) he hB hcs (fun q hq ↦ ?_) hA.p.2 fun q hq ↦ ?_
     · exact pub_job hk.inv OF.memV.keep (l := "malloc") (by simp [runtimeSyms]) (.inl (hbyte (.inr hq)))
     · have hb := hbyte (.inr hq)

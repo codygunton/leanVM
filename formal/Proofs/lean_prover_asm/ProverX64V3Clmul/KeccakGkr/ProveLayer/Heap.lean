@@ -40,7 +40,7 @@ variable [Host] {c : DispCtx} {r : Nat} {X X' : BitVec 64 → Prop} {dr : List (
 
 /-- Fewer bytes of the caller's. -/
 theorem LSt.sub (h : LSt c r X dr m0 σ m) (hX : ∀ q, X' q → X q) : LSt c r X' dr m0 σ m :=
-  ⟨h.fr, fun q hq ↦ h.off q (hX q hq), h.rsp, h.df, h.stk, h.rt, fun q hq ↦ h.keep q (hX q hq), h.low, h.frame, h.hole⟩
+  ⟨h.fr, fun q hq ↦ h.off q (hX q hq), h.rsp, h.df, h.rbp, h.stk, h.rt, fun q hq ↦ h.keep q (hX q hq), h.low, h.frame, h.hole⟩
 
 /-- Two different live blocks have no byte in common. -/
 theorem LSt.live_apart (h : LSt c r X dr m0 σ m) {a b : BitVec 64 × Nat} (ha : a ∈ σ.live) (hb : b ∈ σ.live)
@@ -73,8 +73,8 @@ theorem LSt.live_byte (h : LSt c r X dr m0 σ m) {b : BitVec 64 × Nat} (hb : b 
 
 /-- Across a stretch that leaves memory as it was. -/
 theorem LSt.same (h : LSt c r X dr m0 σ m) {r' : Nat} (hr : rspOf m' = c.base + BitVec.ofNat 64 r')
-    (hdf : m'.df = false) (hd : m'.dmem = m.dmem) : LSt c r' X dr m0 σ m' :=
-  h.writes (fun _ h ↦ h) hr hdf (fun _ h ↦ by rw [hd]; exact h) (fun _ _ ↦ by rw [hd]) fun _ _ _ ↦ by rw [hd]
+    (hdf : m'.df = false) (hbp : reg m' .rbp = reg m .rbp) (hd : m'.dmem = m.dmem) : LSt c r' X dr m0 σ m' :=
+  h.writes (fun _ h ↦ h) hr hdf hbp (fun _ h ↦ by rw [hd]; exact h) (fun _ _ ↦ by rw [hd]) fun _ _ _ ↦ by rw [hd]
 
 /-- The same blocks in another order. -/
 theorem Hp.congr {Ls Ls' : List (BitVec 64 × Nat)} (h : Hp c r X Ls dr m0 σ m) (hm : ∀ x, x ∈ Ls' → x ∈ Ls) :
@@ -138,7 +138,7 @@ theorem Hp.free {Ls Ls' : List (BitVec 64 × Nat)} {st : MachineState} (h : Hp c
     · exact h.offX b hb q hin hq
     · exact hap x (h.live x (hsub x hx).1) (hsub x hx).2 q hq hin
   have L := (h.ls.sub (X' := XL X Ls') fun q hq ↦ hq.imp_right fun ⟨x, hx, h⟩ ↦ ⟨x, (hsub x hx).1, h⟩).call
-    hSi (D := fun _ ↦ False) (Skip.Frame.of_base hF hhk) h2 h4 (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim)
+    hSi (D := fun _ ↦ False) (Skip.Frame.of_base hF hhk) h2 h4 (h3 .rbp rfl) (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim)
     fun q hq ↦ ⟨fun h' ↦ hoff' q h' hq, hbS q hq⟩
   have hmem : ∀ x ∈ σ.live, x ≠ b → x ∈ σ'.live := fun x hx hne ↦ by
     rw [hl]; exact (List.mem_erase_of_ne hne).mpr hx
@@ -166,7 +166,7 @@ theorem LSt.calloc {st : MachineState} (h : LSt c 8 X dr m0 σ st.data)
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine calloc_call hca hpc (h.rtPre hSi) (by rw [hdi]; exact hn) (.of (by rw [h.rsp, BitVec.toNat_add]; have := h.fr.al; simp only [BitVec.toNat_ofNat]; omega) h.df) fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
-  have L := h.call hSi (D := fun _ ↦ False) hF h2 h4 (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim) fun _ h ↦ h.elim
+  have L := h.call hSi (D := fun _ ↦ False) hF h2 h4 (h3.1 .rbp rfl) (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim) fun _ h ↦ h.elim
   refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) L hF.2.2.2.2.2.2.1 ?_ fun x hx hxS q hq ↦ ?_
   · rcases hres with ⟨h0, -⟩ | ⟨-, hH, hz, hl⟩
     · exact .inl h0
@@ -207,7 +207,7 @@ theorem Hp.rebase {r : Nat} {Ls : List (BitVec 64 × Nat)} {m : MachineData} (h 
 /-- More ranges. -/
 theorem LSt.mono_dr {r : Nat} {dr' : List (Nat × Nat)} {m : MachineData} (h : LSt c r X dr m0 σ m)
     (hs : ∀ ab ∈ dr, ab ∈ dr') : LSt c r X dr' m0 σ m :=
-  ⟨h.fr, h.off, h.rsp, h.df, h.stk, h.rt, h.keep, hs _ h.low, fun j hj ho ↦ h.frame j hj fun ab hab ↦ ho ab (hs ab hab),
+  ⟨h.fr, h.off, h.rsp, h.df, h.rbp, h.stk, h.rt, h.keep, hs _ h.low, fun j hj ho ↦ h.frame j hj fun ab hab ↦ ho ab (hs ab hab),
     h.hole⟩
 
 /-- Two stretches in turn, the blocks fewer. -/
@@ -229,9 +229,10 @@ theorem Hp.step {Ls : List (BitVec 64 × Nat)} {m m' : MachineData} {env : Env} 
     (hwf : env.WFRo) (h0 : env.mem0 = m.dmem) (hd : env.df = m.df)
     (hb : env.regions[0]? = some (c.base, 74480)) (hwi : ProverX64V3Clmul.Trace.writesIn [0] S = true)
     {ws dr' : List (Nat × Nat)} (hko : keepsBy 0 74480 ws S.mem = true) (hlow : (0, 16) ∈ dr')
-    (hws : ∀ ab ∈ ws, ab ∈ dr') {r' : Nat} (hsp : S.reg .rsp = some (.ptr 0 (r' : Int))) :
+    (hws : ∀ ab ∈ ws, ab ∈ dr') {r' : Nat} (hsp : S.reg .rsp = some (.ptr 0 (r' : Int)))
+    (hrb : S.reg .rbp = some (.reg .rbp)) (hrg : env.regs .rbp = reg m .rbp := by rfl) :
     Hp c r' X Ls dr' m σ m' ∧ ∀ q, ¬ InRange c.base 74480 q → m'.dmem.get? q = m.dmem.get? q :=
-  ⟨⟨H.rebase.ls.walk hm hwf h0 hd hb hwi hko (fun ab hab ↦ List.mem_singleton.mp hab ▸ hlow) hws hsp, H.live, H.offX⟩,
+  ⟨⟨H.rebase.ls.walk hm hwf h0 hd hb hwi hko (fun ab hab ↦ List.mem_singleton.mp hab ▸ hlow) hws hsp hrb hrg, H.live, H.offX⟩,
     fun q hq ↦ by
       rw [ProverX64V3Clmul.Trace.get?_of_unwritten hm hwf hwi fun r hr b sz hb' hin ↦ ?_, h0]
       rw [List.mem_singleton] at hr; subst hr; rw [hb] at hb'; cases hb'; exact hq hin⟩

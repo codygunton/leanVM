@@ -69,7 +69,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 omit [Host] in
 /-- A byte of a range apart from `[c, c + L)` is outside it. -/
@@ -288,8 +288,10 @@ theorem red0_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hr15 : reg st.data .r15 = box) (hrax : reg st.data .rax = BitVec.ofNat 64 n)
     (hstk : WordAt st.data.dmem (reg st.data .rsp + 32#64) 8 gv.toNat)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 i) (hrdx : reg st.data .rdx = buf + BitVec.ofNat 64 (56 * i))
-    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot)
+    (hCt : ∀ p, InRange buf 3640 p → C.Rd p ∧ C.Wr p) (hCs : ∀ p, InRange (reg st.data .rsp) 512 p → C.Rd p ∧ C.Wr p)
+    (hCb : ∀ p, InRange box 16640 p → C.Rd p) (hCv : ∀ p, InRange gv 24 p → C.Rd p) (hCg : ∀ p, InRange (gp + BitVec.ofNat 64 (24 * n)) 24 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦
       st'.pc = (if i + 1 = 65 then Host.addrOf (k + b131Offset) else Host.addrOf (k + b129Offset)) ∧
       st'.data.df = st.data.df ∧
       reg st'.data .rdi = BitVec.ofNat 64 (i + 1) ∧
@@ -316,7 +318,7 @@ theorem red0_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
       rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
       exact load_of_wordAt (env := env1) rfl hstk
   obtain ⟨hx1, hmem1, hregs1⟩ := chk0_out
-  refine exec_at_ro (b129_at hp) chk0.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) hpc hm1
+  refine exec_atC (b129_at hp) chk0.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCs p h).1) (by omega) (by decide), .inl (by simp [env1])⟩, ⟨wr_all hCv (Nat.le_refl _) (by decide), .inl (by simp [env1])⟩, trivial⟩) hpc hm1
     fun st1 hm1' hpc1 ↦ ?_
   -- It falls through: the group's index is below `groups.len()`.
   have hpc1 : st1.pc = Host.addrOf (k + b130Offset) := by
@@ -430,7 +432,8 @@ theorem red0_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
   have hr132 : env2.regs .r13 = buf + BitVec.ofNat 64 (56 * 65) := (hreg1 .r13 (by decide)).trans hr13
   -- The run.
   obtain ⟨hx2, hmem2, hrdi2, hrdx2, -, hkeep2⟩ := red0_out
-  refine exec_at_ro (b130_at hp) red0.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) hpc1 hm2
+  refine exec_atC (b130_at hp) red0.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) (envIn_regs ⟨⟨wr_sub hCb hab (by decide), .inl (by simp [env2])⟩, ⟨wr_all (fun p h ↦ (hCs p h).1) (by omega) (by decide), .inl (by simp [env2])⟩, ⟨wr_all hCv (Nat.le_refl _) (by decide), .inl (by simp [env2])⟩,
+      ⟨wr_all hCg (Nat.le_refl _) (by decide), .inl (by simp [env2])⟩, ⟨wr_sub (fun p h ↦ (hCt p h).1) htb (by decide), .inr (wr_sub (fun p h ↦ (hCt p h).2) htb (by decide))⟩, trivial⟩) hpc1 hm2
     fun st2 hm2' hpc2 ↦ .done _ ⟨?_, hm2'.df.trans hm1'.df, ?_, ?_, fun r hr ↦ ?_, fun t ht ↦ ?_, fun a ha ↦ ?_⟩
   -- Back to `b129`, or on to `b131` after the last total.
   · rw [hx2] at hpc2
@@ -515,8 +518,10 @@ theorem red1_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hrax : reg st.data .rax = gv)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 i)
     (hcur : WordAt st.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * i)).toNat)
-    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65)) (htot : TotAt st.data.dmem buf i tot)
+    (hCt : ∀ p, InRange buf 3640 p → C.Rd p ∧ C.Wr p) (hCs : ∀ p, InRange (reg st.data .rsp) 512 p → C.Rd p ∧ C.Wr p)
+    (hCb : ∀ p, InRange box 16640 p → C.Rd p) (hCv : ∀ p, InRange gv 24 p → C.Rd p) (hCg : ∀ p, InRange (gp + BitVec.ofNat 64 (24 * n)) 24 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦
       st'.pc = (if i + 1 = 65 then Host.addrOf (k + b134Offset) else Host.addrOf (k + b132Offset)) ∧
       st'.data.df = st.data.df ∧
       reg st'.data .rdx = BitVec.ofNat 64 (i + 1) ∧
@@ -543,7 +548,7 @@ theorem red1_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     · show reg m .rax = gv + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero, hrax]
   obtain ⟨hx1, hmem1, hregs1⟩ := chk1_out
-  refine exec_at_ro (b132_at hp) chk1.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) hpc hm1
+  refine exec_atC (b132_at hp) chk1.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCs p h).1) (by omega) (by decide), .inl (by simp [env1])⟩, ⟨wr_all hCv (Nat.le_refl _) (by decide), .inl (by simp [env1])⟩, trivial⟩) hpc hm1
     fun st1 hm1' hpc1 ↦ ?_
   -- It falls through: the group's index is below `groups.len()`.
   have hpc1 : st1.pc = Host.addrOf (k + b133Offset) := by
@@ -674,7 +679,8 @@ theorem red1_iter (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     ac_rfl
   -- The run.
   obtain ⟨hx2, hmem2, hrdx2, -, hkeep2⟩ := red1_out
-  refine exec_at_ro (b133_at hp) red1.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) hpc1 hm2
+  refine exec_atC (b133_at hp) red1.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) (envIn_regs ⟨⟨wr_sub hCb hab (by decide), .inl (by simp [env2])⟩, ⟨wr_all (fun p h ↦ (hCs p h).1) (by omega) (by decide), .inr (wr_all (fun p h ↦ (hCs p h).2) (by omega) (by decide))⟩, ⟨wr_all hCv (Nat.le_refl _) (by decide), .inl (by simp [env2])⟩,
+      ⟨wr_all hCg (Nat.le_refl _) (by decide), .inl (by simp [env2])⟩, ⟨wr_sub (fun p h ↦ (hCt p h).1) htb (by decide), .inr (wr_sub (fun p h ↦ (hCt p h).2) htb (by decide))⟩, trivial⟩) hpc1 hm2
     fun st2 hm2' hpc2 ↦ .done _ ⟨?_, hm2'.df.trans hm1'.df, ?_, ?_, fun r hr ↦ ?_, fun t ht ↦ ?_, fun a ha ha' ↦ ?_⟩
   -- Back to `b132`, or on to `b134` after the last total.
   · rw [hx2] at hpc2
@@ -763,8 +769,10 @@ theorem red0_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hstk : WordAt st.data.dmem (reg st.data .rsp + 32#64) 8 gv.toNat)
     (hrdi : reg st.data .rdi = 0#64) (hrdx : reg st.data .rdx = buf)
     (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65))
-    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b131Offset) ∧ st'.data.df = st.data.df ∧
+    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i))
+    (hCt : ∀ p, InRange buf 3640 p → C.Rd p ∧ C.Wr p) (hCs : ∀ p, InRange (reg st.data .rsp) 512 p → C.Rd p ∧ C.Wr p)
+    (hCb : ∀ p, InRange box 16640 p → C.Rd p) (hCv : ∀ p, InRange gv 24 p → C.Rd p) (hCg : ∀ p, InRange (gp + BitVec.ofNat 64 (24 * n)) 24 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b131Offset) ∧ st'.data.df = st.data.df ∧
       (∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg st'.data r = reg st.data r) ∧
       (∀ i < 65, TotAt st'.data.dmem buf i (addMul 4 3 (tot i) (getW sb (slot 0 i)) gw)) ∧
       ∀ a, ¬ InRange buf 3640 a → st'.data.dmem.get? a = st.data.dmem.get? a) st := by
@@ -797,7 +805,7 @@ theorem red0_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     have := htot i hi
     simpa using this
   refine (red0_iter hp hi s hpc hin' (by rw [hk .r15 (by simp), hr15])
-    (by rw [hk .rax (by simp), hrax]) hstk' hrdi hrdx (by rw [hk .r13 (by simp), hr13]) hti).mono
+    (by rw [hk .rax (by simp), hrax]) hstk' hrdi hrdx (by rw [hk .r13 (by simp), hr13]) hti hCt (by rw [hrsp]; exact hCs) hCb hCv hCg).monoR
     fun s' ⟨hpc', hdf', hrdi', hrdx', hkeep', htot', hout'⟩ ↦ ?_
   have hkeep'' : ∀ r ∈ [Reg64.rax, .rsp, .rbp, .r13, .r15], reg s'.data r = reg m0 r :=
     fun r hr ↦ (hkeep' r hr).trans (hk r hr)
@@ -848,8 +856,10 @@ theorem red1_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     (hrax : reg st.data .rax = gv) (hrdx : reg st.data .rdx = 0#64)
     (hcur : WordAt st.data.dmem (reg st.data .rsp + 16#64) 8 buf.toNat)
     (hr13 : reg st.data .r13 = buf + BitVec.ofNat 64 (56 * 65))
-    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b134Offset) ∧ st'.data.df = st.data.df ∧
+    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i))
+    (hCt : ∀ p, InRange buf 3640 p → C.Rd p ∧ C.Wr p) (hCs : ∀ p, InRange (reg st.data .rsp) 512 p → C.Rd p ∧ C.Wr p)
+    (hCb : ∀ p, InRange box 16640 p → C.Rd p) (hCv : ∀ p, InRange gv 24 p → C.Rd p) (hCg : ∀ p, InRange (gp + BitVec.ofNat 64 (24 * n)) 24 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b134Offset) ∧ st'.data.df = st.data.df ∧
       WordAt st'.data.dmem (reg st.data .rsp + 16#64) 8 (buf + BitVec.ofNat 64 (56 * 65)).toNat ∧
       (∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) ∧
       (∀ i < 65, TotAt st'.data.dmem buf i (addMul 4 3 (tot i) (getW sb (slot 1 i)) gw)) ∧
@@ -903,7 +913,7 @@ theorem red1_loop (hp : Placed code k) {sb : SkipBlock} {box buf gv gp : BitVec 
     simpa using this
   refine (red1_iter hp hi s hpc hin' (by rw [hk .r15 (by simp), hr15])
     (by rw [hk .r12 (by simp), hr12]) (by rw [hk .rax (by simp), hrax]) hrdx (by rw [hrsp]; exact hcur)
-    (by rw [hk .r13 (by simp), hr13]) hti).mono
+    (by rw [hk .r13 (by simp), hr13]) hti hCt (by rw [hrsp]; exact hCs) hCb hCv hCg).monoR
     fun s' ⟨hpc', hdf', hrdx', hcur', hkeep', htot', hout'⟩ ↦ ?_
   rw [hrsp] at hcur' hout'
   have hkeep'' : ∀ r ∈ [Reg64.rax, .rcx, .rsp, .rbp, .r12, .r13, .r14, .r15],
@@ -982,8 +992,11 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     (hgv : WordAt st.data.dmem (fc + 24#64) 8 gv.toNat)
     (hnext : WordAt st.data.dmem (reg st.data .rsp + 480#64) 8 next.toNat)
     (hstop : WordAt st.data.dmem (reg st.data .rsp + 248#64) 8 stop.toNat)
-    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (htot : ∀ i < 65, TotAt st.data.dmem buf i (tot i))
+    (hCt : ∀ p, InRange buf 3640 p → C.Rd p ∧ C.Wr p) (hCs : ∀ p, InRange (reg st.data .rsp) 512 p → C.Rd p ∧ C.Wr p)
+    (hCb : ∀ p, InRange box 16640 p → C.Rd p) (hCv : ∀ p, InRange gv 24 p → C.Rd p) (hCf : ∀ p, InRange fc 32 p → C.Rd p)
+    (hCg : ∀ n ≤ 2 * row + 1, ∀ p, InRange (gp + BitVec.ofNat 64 (24 * n)) 24 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦
       st'.pc = (if next = stop then Host.addrOf (k + b135Offset) else Host.addrOf (k + b44Offset)) ∧ st'.data.df = st.data.df ∧
       reg st'.data .rdi = next ∧ reg st'.data .r13 = fc ∧
       reg st'.data .r12 = BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rsp + 464#64) 8) ∧
@@ -1030,7 +1043,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
   have hl472 : (stkEnv m).load 0 472 8 = BitVec.ofNat 64 row :=
     load_of_wordAt (env := stkEnv m) rfl
       (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hrowlt]; exact hrw)
-  refine exec_at_ro (b127_at hp) rd127.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) hpc
+  refine exec_atC (b127_at hp) rd127.run hwf1 (fun _ h ↦ by rw [hx1] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCs p (h)).1) (Nat.le_refl _) (by decide), .inl (by simp)⟩, trivial⟩) hpc
     (stkEnv_match m) fun st1 hm1 hpc1 ↦ ?_
   have hpc1 : st1.pc = Host.addrOf (k + b128Offset) := by
     rw [hx1] at hpc1
@@ -1075,7 +1088,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     · show env2.load 0 240 8 = fc + BitVec.ofInt 64 0
       rw [hz, BitVec.add_zero, hfc2]
   obtain ⟨hx2, hmem2, hrax2, hrdx2, hrdi2, hr132, hk2⟩ := rd128_out
-  refine exec_at_ro (b128_at hp) rd128.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) hpc1 hm2
+  refine exec_atC (b128_at hp) rd128.run hwf2 (fun _ h ↦ by rw [hx2] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCs p h).1) (by omega) (by decide), .inr (wr_all (fun p h ↦ (hCs p h).2) (Nat.le_refl _) (by decide))⟩, ⟨wr_all hCf (Nat.le_refl _) (by decide), .inl (by simp [env2])⟩, trivial⟩) hpc1 hm2
     fun st2 hm2' hpc2 ↦ ?_
   have hpc2 : st2.pc = Host.addrOf (k + b129Offset) := by
     rw [hx2] at hpc2; exact hpc2.trans (by rw [Nat.add_assoc, b128_next])
@@ -1156,7 +1169,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
       exact inRange_ofNat (by omega) (by norm_num)))
   refine (red0_loop hp st2 hpc2 hin0' (by rw [hreg2 .r15 (by decide) (by decide) (by decide)
     (by decide) (by decide), hr15]) hrax2' (by rw [hrsp2]; exact hgv32) hrdi2' hrdx2' hr132'
-    htot2).bind fun st3 ⟨hpc3, hdf3, hk3, htot3, hout3'⟩ ↦ ?_
+    htot2 hCt (by rw [hrsp2]; exact hCs) hCb hCv (hCg _ (by omega))).bindR fun st3 ⟨hpc3, hdf3, hk3, htot3, hout3'⟩ ↦ ?_
   -- After the first reduction: the stack mapped, `&groups` still at `RSP + 32`.
   have hrsp3 : reg st3.data .rsp = sp := (hk3 .rsp (by simp)).trans hrsp2
   have hF3 : F st3.data.dmem := fun a ha h32 _ ↦ (hout3' a ha).trans (hmem2' a h32)
@@ -1177,7 +1190,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     rw [hrsp3]
     refine wordAt_congr (fun y hy ↦ hout3' _ fun h ↦ hbufout h ?_) hgv32
     exact inRange_ofNat hy (by norm_num)
-  refine exec_at_ro (b131_at hp) rd131.run hwf3 (fun _ h ↦ by rw [hx4] at h; cases h) hpc3
+  refine exec_atC (b131_at hp) rd131.run hwf3 (fun _ h ↦ by rw [hx4] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCs p (hrsp3 ▸ h)).1) (Nat.le_refl _) (by decide), .inl (by simp)⟩, trivial⟩) hpc3
     (stkEnv_match st3.data) fun st4 hm4 hpc4 ↦ ?_
   have hpc4 : st4.pc = Host.addrOf (k + b132Offset) := by
     rw [hx4] at hpc4; exact hpc4.trans (by rw [Nat.add_assoc, b131_next])
@@ -1217,7 +1230,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
       hreg2 .r15 (by decide) (by decide) (by decide) (by decide) (by decide), hr15]
   have hr13' : reg st4.data .r13 = buf + BitVec.ofNat 64 (56 * 65) := by
     rw [hreg4 .r13 (by decide) (by decide) (by decide) (by decide), hk3 .r13 (by simp), hr132']
-  refine (red1_loop hp st4 hpc4 hin1' hr15' hr124' hrax4' hrdx4' hcur4 hr13' htot4).bind
+  refine (red1_loop hp st4 hpc4 hin1' hr15' hr124' hrax4' hrdx4' hcur4 hr13' htot4 hCt (by rw [hrsp4]; exact hCs) hCb hCv (hCg _ (Nat.le_refl _))).bindR
     fun st5 ⟨hpc5, hdf5, hcur5, hk5, htot5, hout5⟩ ↦ ?_
   -- `b134`: the next task against the claim's end.
   have hrsp5 : reg st5.data .rsp = sp := (hk5 .rsp (by simp)).trans hrsp4
@@ -1254,7 +1267,7 @@ theorem reduce_task (hp : Placed code k) {sb : SkipBlock} {box buf gv gp fc next
     obtain ⟨h1, h2, h3⟩ := hout3 (o := 464) (y := y) (by norm_num) (by omega)
     exact hF5 _ h1 h2 h3
   obtain ⟨hx6, hmem6, hrdi6, hr126, hr136, hk6⟩ := rd134_out
-  refine exec_at_ro (b134_at hp) rd134.run hwf5 (fun _ h ↦ by rw [hx6] at h; cases h) hpc5
+  refine exec_atC (b134_at hp) rd134.run hwf5 (fun _ h ↦ by rw [hx6] at h; cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCs p (hrsp5 ▸ h)).1) (Nat.le_refl _) (by decide), .inl (by simp)⟩, trivial⟩) hpc5
     (stkEnv_match st5.data) fun st6 hm6 hpc6 ↦ .done _ ⟨?_,
       hm6.df.trans (hdf5.trans (hm4.df.trans (hdf3.trans (hm2'.df.trans hm1.df)))), ?_, ?_, ?_, fun r hr ↦ ?_, ?_, ?_, ?_, ?_⟩
   all_goals obtain ⟨hmem6', hreg6'⟩ := stk_after hwf5 hm6 hmem6

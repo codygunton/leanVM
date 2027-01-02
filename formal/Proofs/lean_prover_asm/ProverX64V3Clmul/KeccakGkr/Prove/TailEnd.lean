@@ -18,7 +18,7 @@ weights, the first claim's point, the weights' clone and the segment, and return
 - `dropBl`: the blocks at `c2049`; `vecBl`: a `Vec<F192>`'s block, none for capacity `0`;
 - `drop_free`, `drop_skip`: a `free` of the first block, or its skip when its capacity is `0`;
 - `span_step`, `s2049` … `s2066` (`bl2053` … the blocks left), `ret_step`; `tail_2046`: from `c2046` to the return, with
-  `ProvePost`.
+  `ProveLeft`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -26,7 +26,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
-open ProverAsm.Statement (KeccakOpeningAt VecEAt)
+open ProverAsm.Statement (KeccakOpeningAt VecEAt NatAt at' SliceAt F192At)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 @[expose] public section
@@ -49,9 +49,17 @@ def bl2053 (g : Nat → BitVec 64) : List Region := vecBl (g 72) (g 73) ++ bl205
 
 def dropBl (g : Nat → BitVec 64) : List Region := vecBl (g 70) (g 71) ++ bl2053 g
 
+/-- **A `Vec<F192>` of `xs` at `a`**, in bytes `R`, whose buffer and capacity are `b`. -/
+def VecIn (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (b : BitVec 64 × Nat) (xs : List LeanVM.Parameters.E) : Prop :=
+  NatAt R d a 8 b.2 ∧ NatAt R d (at' a 8) 8 b.1.toNat ∧ NatAt R d (at' a 16) 8 xs.length ∧ xs.length ≤ b.2 ∧ b.2 < 2 ^ 63 ∧ SliceAt 24 8 (F192At R) d b.1.toNat xs
+
+/-- **The opening `o` at `a`**, its point's buffer `ob`, its slices' `sb`. -/
+def ResAt (R : BitVec 64 → Prop) (d : DataMem) (a : BitVec 64) (o : ProverAsm.Model.KeccakGkr.Opening) (ob sb : BitVec 64 × Nat) : Prop :=
+  VecIn R d a ob o.point ∧ VecIn R d (at' a 24) sb o.slices
+
 /-- **After `open`, along the drops**, the blocks `bl` still to drop: the model's script, with the
-layer prover `pl`, run to the opening `o` and the transcript `sp'`, `pf'`; the run; the opening at
-RDI in bytes none of the runtime's, of `bl`'s or of the stack's, data memory; `bl`'s blocks of
+layer prover `pl`, run to the opening `o` and the transcript `sp'`, `pf'`; the run, which also holds the result's blocks `rb`; the opening at
+RDI in bytes none of the runtime's, of `bl`'s or of the stack's, data memory; the blocks of
 positive size and apart. -/
 structure PD (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
@@ -60,11 +68,34 @@ structure PD (c : Call)
   df : d.df = false
   res : ∃ (o : ProverAsm.Model.KeccakGkr.Opening) (sp' : Sponge) (pf' : List UInt8),
     drive (c.w.prove pl c.committed c.output) c.sp c.pf = some (o, sp', pf') ∧
-    ∃ lines pv σc, RunT c lines bl sp' pf' pv σc d ∧
-      KeccakOpeningAt (fun p ↦ ¬σc.own p ∧ ¬InRegions bl p ∧ ¬scratchRet c.m0 c.n p ∧
-        (d.dmem.get? p).isSome) d.dmem (reg c.m0 .rdi) o.point o.slices
-  pos : ∀ b ∈ bl, 0 < b.2
-  disj : bl.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
+    ∃ lines pv σc ob sb rb, RunT c lines (bl ++ rb) sp' pf' pv σc d ∧
+      ResAt (fun p ↦ ¬σc.own p ∧ ¬InRegions bl p ∧ ¬scratchRet c.m0 c.n p ∧
+        (d.dmem.get? p).isSome) d.dmem (reg c.m0 .rdi) o ob sb ∧ rb = claimBlocks ob sb ∧
+      (∀ b ∈ bl ++ rb, 0 < b.2) ∧ (bl ++ rb).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
+
+end
+
+public section
+
+theorem vecIn_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {xs : List LeanVM.Parameters.E} (h : VecIn R d a b xs)
+    (hm : ∀ p, R p → R' p ∧ d'.get? p = d.get? p) : VecIn R' d' a b xs := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
+  exact ⟨natAt_move h1 hm, natAt_move h2 hm, natAt_move h3 hm, h4, h5, h6, h7, h8, fun i hi ↦ f192At_move (h9 i hi) hm⟩
+
+theorem resAt_move {R R' : BitVec 64 → Prop} {d d' : DataMem} {a : BitVec 64} {o : ProverAsm.Model.KeccakGkr.Opening} {ob sb : BitVec 64 × Nat} (h : ResAt R d a o ob sb)
+    (hm : ∀ p, R p → R' p ∧ d'.get? p = d.get? p) : ResAt R' d' a o ob sb := ⟨vecIn_move h.1 hm, vecIn_move h.2 hm⟩
+
+/-- Two live blocks that are not the same are apart. -/
+theorem liveApart_ne [Kraken.Labels] {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : Region} (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') : Apart b.1 b.2 b'.1 b'.2 :=
+  @List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ h.2.1 _ hb _ hb' hne
+
+/-- A `Vec` with its capacity's and its buffer's words named. -/
+theorem vecIn_of {R : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {xs : List LeanVM.Parameters.E} (h : VecEAt R d a xs)
+    (hc : WordAt d a 8 b.2) (hp : WordAt d (at' a 8) 8 b.1.toNat) : VecIn R d a b xs := by
+  obtain ⟨cap, ptr, h1, h2, h3, h4, h5, h6⟩ := h
+  obtain rfl : b.2 = cap := hc.2.symm.trans (wordAt_of_natAt h1).2
+  obtain rfl : b.1.toNat = ptr := hp.2.symm.trans (wordAt_of_natAt h2).2
+  exact ⟨h1, h2, h3, h4, h5, h6⟩
 
 end
 
@@ -95,7 +126,7 @@ theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
     Disp.shared_congr fun hT q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)
   refine ⟨(h.frame.trans hf).mono
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs)))
-      (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
+      (fun _ h ↦ h.elim id False.elim), h.keep, h.newLive, h.blocks,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q hq p hp,
     h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun _ h ↦ h.elim)
       (fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos') fun _ hb ↦ .inl hb,
@@ -162,16 +193,16 @@ theorem drop_rsp {A : Cut2} (hAc : DropCut A) {P : (Nat → BitVec 64) → Machi
 /-- **The opening across a call** that changes only the runtime's memory, its stack, the bytes `G`
 and unmapped memory, from the leaf `d1` of a cut at `d`, which agrees with it. -/
 theorem opening_call (he : Entry c) {σc σ2 : RtState} {bl bl' : List Region} {G Gr : BitVec 64 → Prop}
-    {d d1 d2 : MachineData} {o : ProverAsm.Model.KeccakGkr.Opening}
-    (hop : KeccakOpeningAt (fun p ↦ ¬σc.own p ∧ ¬InRegions bl p ∧ ¬scratchRet c.m0 c.n p ∧
-      (d.dmem.get? p).isSome) d.dmem (reg c.m0 .rdi) o.point o.slices)
+    {d d1 d2 : MachineData} {o : ProverAsm.Model.KeccakGkr.Opening} {ob sb : BitVec 64 × Nat}
+    (hop : ResAt (fun p ↦ ¬σc.own p ∧ ¬InRegions bl p ∧ ¬scratchRet c.m0 c.n p ∧
+      (d.dmem.get? p).isSome) d.dmem (reg c.m0 .rdi) o ob sb)
     (hag1 : ∀ p, ¬scratchRet c.m0 c.n p → d1.dmem.get? p = d.dmem.get? p)
     (hr1 : rspOf d1 = rspOf c.m0 - BitVec.ofNat 64 2000)
     (hpost : RtPostRel c.rt c.S σc σ2 G Gr d1 d2) (hG : ∀ p, G p → InRegions bl p)
     (hbl : ∀ p, InRegions bl' p → InRegions bl p) :
-    KeccakOpeningAt (fun p ↦ ¬σ2.own p ∧ ¬InRegions bl' p ∧ ¬scratchRet c.m0 c.n p ∧
-      (d2.dmem.get? p).isSome) d2.dmem (reg c.m0 .rdi) o.point o.slices := by
-  refine openingAt_move hop fun p ⟨hno, hnb, hns, hsm⟩ ↦ ?_
+    ResAt (fun p ↦ ¬σ2.own p ∧ ¬InRegions bl' p ∧ ¬scratchRet c.m0 c.n p ∧
+      (d2.dmem.get? p).isSome) d2.dmem (reg c.m0 .rdi) o ob sb := by
+  refine resAt_move hop fun p ⟨hno, hnb, hns, hsm⟩ ↦ ?_
   have hsm1 : (d1.dmem.get? p).isSome := by rw [hag1 p hns]; exact hsm
   have hag : d2.dmem.get? p = d.dmem.get? p := by
     refine (hpost.2.2.2.1 p fun h ↦ ?_).trans (hag1 p hns)
@@ -199,7 +230,7 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (fun _ d ↦ PD c pl bl d) g st2 (rtRel (RelC c))) st1 := by
-  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, hpos, hdisj⟩ := hA.p
+  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, ob, sb, rb, hrun, hop, hrb, hpos, hdisj⟩⟩ := hA.p
   let env := A.envAt k g st.data
   have hb0' := drop_region0 (k := k) hAc hA.fixed.base_eq st.data
   have hs1 := hm.sameOutside_within hA.wf hww
@@ -235,9 +266,9 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcov (H' := NoH _) (fun a h ↦ h) a
       h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, ⟨o, sp', pf', hdrive, lines, pv, σ2, hrun2, opening_call he hop hag1 hr1 hpost
-      (fun p h ↦ ⟨b, List.mem_cons_self, h⟩) fun p ⟨q, hq, h⟩ ↦ ⟨q, .tail _ hq, h⟩⟩,
-    fun q hq ↦ hpos q (.tail _ hq), (List.pairwise_cons.mp hdisj).2⟩
+    hdf2, ⟨o, sp', pf', hdrive, lines, pv, σ2, ob, sb, rb, hrun2, opening_call he hop hag1 hr1 hpost
+      (fun p h ↦ ⟨b, List.mem_cons_self, h⟩) fun p ⟨q, hq, h⟩ ↦ ⟨q, .tail _ hq, h⟩, hrb,
+    fun q hq ↦ hpos q (.tail _ hq), (List.pairwise_cons.mp hdisj).2⟩⟩
   rw [hBc.bounds, List.mem_singleton] at hq
   subst hq
   exact align0 he (drop_region0 hBc (by rw [hg']; exact hA.fixed.base_eq) st2.data)
@@ -252,7 +283,7 @@ theorem drop_skip {A B : Cut2} (hBc : DropCut B) (he : Entry c) {g : Nat → Bit
     (hok : edgeOkF 18 [] A B 8 S [] = true)
     (hcov : (A.dirty ++ []).all (covered [] [] A B) = true) :
     At2 k c.m0 2008 (OutT c) NoH B (fun _ d ↦ PD c pl bl d) g st1 (rtRel (RelC c)) := by
-  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, hpos, hdisj⟩ := hA.p
+  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, ob, sb, rb, hrun, hop, hrb, hpos, hdisj⟩⟩ := hA.p
   have hv : vecBl cap ptr = [] := by unfold vecBl; simp [h0]
   rw [hv, List.nil_append] at hrun hop hpos hdisj
   have hag1 : ∀ p, st1.data.dmem.get? p = st.data.dmem.get? p := fun p ↦
@@ -263,9 +294,9 @@ theorem drop_skip {A B : Cut2} (hBc : DropCut B) (he : Entry c) {g : Nat → Bit
     (fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _))
     (fun q hq ↦ by rw [hBc.aliases] at hq; cases hq) (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) hcov fun a h ↦ h)
-    ⟨hm.df.trans hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun.same hk1 hag1,
-      openingAt_move hop fun p ⟨h1, h2, h3, h4⟩ ↦
-        ⟨⟨h1, h2, h3, by rw [hag1]; exact h4⟩, hag1 p⟩⟩, hpos, hdisj⟩
+    ⟨hm.df.trans hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, ob, sb, rb, hrun.same hk1 hag1,
+      resAt_move hop fun p ⟨h1, h2, h3, h4⟩ ↦
+        ⟨⟨h1, h2, h3, by rw [hag1]; exact h4⟩, hag1 p⟩, hrb, hpos, hdisj⟩⟩
   · exact this
   · rw [hBc.bounds, List.mem_singleton] at hq
     subst hq
@@ -399,7 +430,7 @@ theorem span_step (hp : Placed WitnessProve.code k) (he : Entry c)
     Eventually (step1 Host.exe)
       (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2049 (fun g d ↦ PD c pl (dropBl g) d) g st' (rtRel (RelC c))) st := by
   refine At2.walk hp hA w2046 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, hpos, hdisj⟩ := hA.p
+  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, ob, sb, rb, hrun, hop, hrb, hpos, hdisj⟩⟩ := hA.p
   let env := c2046.envAt k g st.data
   have hAc := dropCut_2046
   have hb0' := drop_region0 (k := k) hAc hA.fixed.base_eq st.data
@@ -427,8 +458,18 @@ theorem span_step (hp : Placed WitnessProve.code k) (he : Entry c)
     have hk := hA.m.known _ hknown t ht
     rw [Env.base_eq hb0'] at hk
     exact hk
+  -- The span is in the frame, above the callee's stack.
+  have hfar : NoWrap (reg st1.data .rdi) 8 ∧ Apart (reg st1.data .rdi) 8 (rspOf st1.data - BitVec.ofNat 64 c.S) (c.S + 8) := by
+    obtain ⟨h1, h2, hlo, hbase, hn, hS⟩ := he.rsp_toNat
+    have hx := (rspOf c.m0).isLt
+    have e1 : (reg st1.data .rdi).toNat = c.base.toNat + 104 := by
+      rw [show reg st1.data .rdi = _ from hrdi]
+      exact toNat_add_ofNat _ _ (by omega)
+    have e2 : (rspOf st1.data - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - 2000 - c.S := by rw [hr1]; bv_omega
+    unfold NoWrap Apart
+    omega
   refine (At2.call hA hm hpc (hspan σc) ⟨hpre, hdf1, by
-      show WordAt _ (st1.data.regs.get64 .rdi) 8 2; rw [hrdi]; exact hw⟩ rfl
+      show WordAt _ (st1.data.regs.get64 .rdi) 8 2; rw [hrdi]; exact hw, hfar⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOfT c env) e2049 fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨hpost, hdf2⟩ := hq
@@ -439,28 +480,42 @@ theorem span_step (hp : Placed WitnessProve.code k) (he : Entry c)
     fun q hq ↦ (by cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e2049_cov (H' := NoH _) (fun a h ↦ h) a
       h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun2, opening_call he hop hag1 hr1 hpost
-      (fun _ h ↦ h.elim) fun _ h ↦ h⟩, hpos, hdisj⟩
+    hdf2, ⟨o, sp', pf', hdrive, lines, pv, σc, ob, sb, rb, hrun2, opening_call he hop hag1 hr1 hpost
+      (fun _ h ↦ h.elim) fun _ h ↦ h, hrb, hpos, hdisj⟩⟩
   simp only [c2049, tbase, base, List.mem_singleton] at hq
   subst hq
   exact align0 he (drop_region0 (dropCut_tbase ..) hA.fixed.base_eq st2.data)
 
+/-- **What `prove` leaves** for the call `c`, with the layer prover `pl`: the model's script ran to the opening `o` and the transcript `sp'`, `pf'`; the callee-saved registers, the library's state and what the
+call may have changed (`RtPostRel`); the run's facts (`RunT`), by which also each dispatch's shared memory and the lines are known; the opening at RDI, its two blocks `rb`, which are live, apart and from
+what the call may hand out. -/
+def ProveLeft (c : Call)
+    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
+      LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
+    (d : MachineData) : Prop :=
+  d.df = false ∧ ∃ o sp' pf' lines pv σ' ob sb rb, drive (c.w.prove pl c.committed c.output) c.sp c.pf = some (o, sp', pf') ∧
+    RtPostRel c.rt (c.S + proveFrame) c.σ σ' (fun p ↦ InRange (reg c.m0 .rdi) 48 p ∨
+      InRange (reg c.m0 .rdx) psSize p ∨ InRegions (c.h.proof.block 1) p ∨ c.X.W c.lines c.m0.dmem p)
+      (fun p ↦ InRegions (c.h.proof.block 1) p ∨ oldLine c p) c.m0 d ∧
+    RunT c lines rb sp' pf' pv σ' d ∧ ResAt (fun p ↦ ¬σ'.own p) d.dmem (reg c.m0 .rdi) o ob sb ∧
+    rb = claimBlocks ob sb ∧ (∀ b ∈ rb, 0 < b.2) ∧ rb.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
+
 /-- **`prove`'s return**: at the caller's return address, RSP `8` above the entry's, with
-`ProvePost`. -/
+`ProveLeft`. -/
 abbrev Done (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
-    ProvePost c.rt c.S c.σ c.X c.lines pl c.w c.committed c.output c.sp c.pf c.os c.h c.m0 st.data
+    ProveLeft c pl st.data
 
 /-- **The return**, every block dropped (`c2070`): the epilogue writes nothing, so memory is as
-the cut has it, and the run's facts and the exit's give `ProvePost`. -/
+the cut has it, and the run's facts and the exit's give `ProveLeft`. -/
 theorem ret_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2070 (fun _ d ↦ PD c pl [] d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (Done c pl) st := by
-  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, -, -⟩ := hA.p
+  obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, ob, sb, rb, hrun, hop, hrb, hpos, hdisj⟩⟩ := hA.p
   obtain ⟨hn1, hn2, hlo, hbase, hn, hS⟩ := he.rsp_toNat
   refine At2.walk hp hA w2070 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c2070.envAt k g st.data
@@ -530,12 +585,10 @@ theorem ret_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
     · exact .inr (.inl h)
     · exact .inr (.inr (.inr h))
     · exact .inr (.inr (.inl h))
-  refine .done _ ⟨h1, h2, o, sp', pf', hdrive, σc, pv,
+  refine .done _ ⟨h1, h2, hm.df.trans hdf, o, sp', pf', lines, pv, σc, ob, sb, rb, hdrive,
     ⟨saved_rt _ hsv (fun _ h ↦ h.elim .inl fun h ↦ .inr h.symm), hrun'.frame.2.1, hrun'.frame.2.2.1, fun p hp ↦ hso p fun h ↦ hp (hchg p h),
       fun p hp ↦ ?_, hrun'.frame.2.2.2.2.2⟩,
-    hm.df.trans hdf, fun p hp ↦ hprov p (hrun'.born (.inl hp)), hrun'.ps,
-    openingAt_move hop fun p hp ↦ ⟨hp.1, hag p⟩, hrun'.keep, lines, hrun'.disp,
-    fun i hi p hp ↦ hprov p (hrun'.linesFrom i hi p hp)⟩
+    hrun', resAt_move hop fun p hp ↦ ⟨hp.1, hag p⟩, hrb, hpos, hdisj⟩
   rcases hprov p (hrun'.born (.inl hp)) with h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
@@ -543,7 +596,7 @@ theorem ret_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
 
 /-- **From `open`'s return to `prove`'s**: the span's drop, the five `free`s, the return, with
-`ProvePost`. -/
+`ProveLeft`. -/
 theorem tail_2046 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st (rtRel (RelC c))) :

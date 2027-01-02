@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64.RunLayers (At2.learnAll learnOk)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (inRange_of_lt eq_add_of_inRange)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (layerCode addScalarSym)
+open ProverX64V3Clmul.KeccakGkr.Rows (layerCode addScalarSym)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open ProverAsm.Model.KeccakGkr.Layer (LocalEntry zeroEntry localPad localRound)
 open ProverAsm.Model.KeccakGkr.Callees (toF)

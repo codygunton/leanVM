@@ -116,7 +116,7 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st2 (rtRel (RelC c))) st1 := by
-  obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
+  obtain ⟨hdf, h30, h31, hlt, hsz, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   rw [hob, List.cons_append] at hrun hpos hdisj
   let env := A.envAt k g st.data
@@ -168,7 +168,7 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcov (H' := NoH _) (fun a h ↦ h) a
       h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, h30, h31, hlt, cl, pb, wb, a, lines, pv, σ2, sp, pf, hrun2,
+    hdf2, h30, h31, hlt, hsz, cl, pb, wb, a, lines, pv, σ2, sp, pf, hrun2,
     fun q hq ↦ hpos q (.tail _ hq), (List.pairwise_cons.mp hdisj).2, hcl2, hsc2, hmv2, hwh⟩
   rw [hBc.bounds, List.mem_singleton] at hq
   subst hq
@@ -184,7 +184,7 @@ theorem loop_skip {A B : Cut2} (hBc : DropCut B) (he : Entry c) {g : Nat → Bit
     (hok : edgeOkF 18 [] A B 8 S [] = true)
     (hcov : (A.dirty ++ []).all (covered [] [] A B) = true) :
     At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st1 (rtRel (RelC c)) := by
-  obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
+  obtain ⟨hdf, h30, h31, hlt, hsz, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   have hv : vecBl cap ptr = [] := by unfold vecBl; simp [h0]
   rw [hob, hv, List.nil_append] at hrun hpos hdisj
@@ -197,7 +197,7 @@ theorem loop_skip {A B : Cut2} (hBc : DropCut B) (he : Entry c) {g : Nat → Bit
     (fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _))
     (fun q hq ↦ by rw [hBc.aliases] at hq; cases hq) (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) hcov fun a h ↦ h)
-    ⟨hm.df.trans hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun.same hk1 hag1,
+    ⟨hm.df.trans hdf, h30, h31, hlt, hsz, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun.same hk1 hag1,
       hpos, hdisj, hcl2, hsc2, hmv2, hwh⟩
   · exact this
   · rw [hBc.bounds, List.mem_singleton] at hq

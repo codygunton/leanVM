@@ -301,7 +301,7 @@ theorem Ke.trans {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D G' D' : Bit
 theorem Ke.mono {rs rs' : List Reg64} {dr dr' : List (Nat × Nat)} {G D G' D' : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hr : ∀ r ∈ rs', r ∈ rs)
     (hd : ∀ x ∈ dr, x ∈ dr') (hG : ∀ q, G q → G' q) (hD : ∀ q, D q → D' q) : Ke c rs' dr' G' D' σ0 σ1 s0 s1 :=
   ⟨fun r h' ↦ h.regs r (hr r h'), let L := h.lst.sub (X' := KeepBut c σ0 s0.data.dmem G' D') fun q hq ↦ ⟨hq.1, fun h ↦ hq.2.1 (hG q h), fun h ↦ hq.2.2 (hD q h)⟩
-    ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, L.keep, hd _ L.low, fun j hj ho ↦ L.frame j hj fun ab hab ↦ ho ab (hd ab hab), L.hole⟩⟩
+    ⟨L.fr, L.off, L.rsp, L.df, L.rbp, L.stk, L.rt, L.keep, hd _ L.low, fun j hj ho ↦ L.frame j hj fun ab hab ↦ ho ab (hd ab hab), L.hole⟩⟩
 
 theorem Ke.refl (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc i st) (rs : List Reg64) : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st :=
   ⟨fun _ _ ↦ rfl, (H.run.lst he H.rsp H.df).sub fun _ hq ↦ hq.1⟩

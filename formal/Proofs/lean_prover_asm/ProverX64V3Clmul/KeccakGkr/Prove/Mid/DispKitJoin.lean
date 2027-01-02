@@ -41,6 +41,13 @@ open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_born Frame.drop_gift)
 variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp' : Sponge} {σc : RtState} {d d' : MachineData}
 
+omit [Kraken.Labels] in
+/-- What the runtime could change at a later memory, which keeps what was mapped, it could change before. -/
+theorem newLive_kept {T : Nat} {σ1 σ2 : RtState} {e e' : DataMem} (hk : Kept e e')
+    (h : ∀ b ∈ σ2.live, b ∉ σ1.live → ∀ p, InRange b.1 b.2 p → RtMem σ1 T lines e' p) :
+    ∀ b ∈ σ2.live, b ∉ σ1.live → ∀ p, InRange b.1 b.2 p → RtMem σ1 T lines e p := fun b hb hnb p hp ↦
+  (h b hb hnb p hp).imp_right (Or.imp_left (isNone_of_kept hk))
+
 /-- **A dispatch whose call also writes the run's blocks** (a dispatch's output in a buffer of the
 run): `RunAt.dispatch` with `W'` also in the bytes of `bl`. -/
 theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : RtState}
@@ -53,6 +60,7 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p)
     (hpos : ∀ b ∈ bl, 0 < b.2) {nb : List Region}
     (hnb : ∀ b ∈ nb, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (σc.own p ∨ (d.dmem.get? p).isNone ∨
@@ -118,6 +126,13 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
           · exact .inr (.inr (.inl h'))
           · exact .inr (.inr (.inr (.inl h')))) hcur,
     fun b hb hp hnl ↦ hkeep b (h.keep b hb hp hnl) hp fun i hi he' ↦ ?_,
+    fun b hb hnb p hp ↦ by
+      by_cases hc : b ∈ σc.live
+      · exact h.newLive b hc hnb p hp
+      · rcases hnl b hb hc p hp with h' | h' | h'
+        · exact h.born (.inl h')
+        · exact h.born (.inr h')
+        · exact hcur p h',
     fun b hb ↦ ?_, fun b hb p hp ↦ ?_, hdisp, fun i hi p hp ↦ ?_, fun q hq hs ↦ ?_, ?_,
     fun hT ↦ (h.since hT).trans (hsi hT)⟩
   · -- the writes
@@ -229,7 +244,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     RunAt c lines' (nb ++ bl) sp' σ' d' := by
   have hdisp := h.disp
   have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
-  obtain ⟨hrt', htls', hnl, hkeep, hown', -, hthr⟩ := hst
+  obtain ⟨hrt', htls', hnl, hkeep, hown', hnlv, hthr⟩ := hst
   -- A line's byte is shared; the fixed bytes are shared.
   have hlS : ∀ q, (∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →
       c.X.Shared lines d.dmem q := fun q hq ↦ .inl (.inr (.inr hq))
@@ -391,7 +406,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
       (hpool h2).1.2.2.2.2.2.2.2.1.2.trans (hdisp.pool h2).pool.2.2.2.2.2.2.2.1.2.symm, fun i hi hs ↦
         (ProverX64V3Clmul.Mle.FillTab.Disp.Started.of_eq (harr h2) i hi hs).imp_right fun ⟨h0, ht⟩ ↦
           ⟨h0, ht.trans (congrFun hdisp.thr i).symm⟩,
-      fun hw ↦ hw.of_same (fun h2 q hq ↦ harr h2 q hq) hidK⟩) hpos hnb
+      fun hw ↦ hw.of_same (fun h2 q hq ↦ harr h2 q hq) hidK⟩) (newLive_kept hk1 hnlv) hpos hnb
   · rcases hq with hq | (hq | hq | hq) | hq
     · exact hpwW q (hW1 q hq)
     · exact .inl (hS q hq)

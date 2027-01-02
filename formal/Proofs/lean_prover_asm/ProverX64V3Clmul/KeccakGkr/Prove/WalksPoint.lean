@@ -68,6 +68,8 @@ theorem w143_ok : writesWithin w143.S0 lim0 = true := by heavy_decide
 theorem w144_ok : writesWithin w144.S0 lim0 = true ∧ w144.S1.reg .rsp = some (.ptr 0 8) ∧
     w144.S1.reg .rdi = some (times24 (.load 4 40 8)) ∧ writesWithin w144.S1 lim0 = true := by
   heavy_decide
+/-- `w156`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w156_rdi : w156.S0.reg .rdi = some (.lit 8) := by heavy_decide
 /-- `w156`'s leaves: the stop, the clone's `memcpy`. -/
 theorem w156_ok : w156.S0.reg .rsp = some (.ptr 0 16) ∧ w156.S1.reg .rsp = some (.ptr 0 8) ∧
     w156.S1.reg .rdi = some (.var 43) ∧ w156.S1.reg .rsi = some (.var 45) ∧

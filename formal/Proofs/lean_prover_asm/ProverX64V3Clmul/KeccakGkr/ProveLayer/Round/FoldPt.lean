@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open ToRound
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 
@@ -70,7 +70,7 @@ end
 
 public section
 
-theorem fold_eq2_site : (6929, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
+theorem fold_eq2_site : (6929, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
 
 theorem fpRun : ∃ lv, run code jumpTargets [10261] 6888 (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ toFPs.any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 

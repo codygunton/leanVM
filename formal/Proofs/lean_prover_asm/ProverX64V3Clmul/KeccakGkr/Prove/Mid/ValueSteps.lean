@@ -108,14 +108,14 @@ theorem nM_lt32 [Host] (he : Entry c) {env : Env} (h83 : env.vars 83 = BitVec.of
   have : nM c / 2 ^ 32 = 0 := h1
   omega
 
-/-- **From the seam `c1239`**: `n = 0` stops; else at `divq` (`c1250`) or, `n >> 32` being `0`, at
+/-- **From the seam `c1239`**: `n` is not `0`; at `divq` (`c1250`) or, `n >> 32` being `0`, at
 `divl` (`c1254`), the chunk `512` and the task count `n >> 9` set. -/
 theorem c1239_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1250 (PDiv c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1254 (PDivL c) g' st' (rtRel (RelC c))) st := by
-  obtain ⟨r16, cW, cW1576⟩ := w1239_ok
+  obtain ⟨-, cW, cW1576⟩ := w1239_ok
   have hP := hA.p
   have h83 : (c1239.envAt k g st.data).vars 83 = BitVec.ofNat 64 (nM c) := hP.ai.sumsLen.2.1
   obtain ⟨hch, hta⟩ := σDiv_eval he h83
@@ -135,14 +135,16 @@ theorem c1239_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
       ⟨(hP.keep he hk hs (fun p hp ↦ hp) (mu_walk he hA rfl hm cW1576)
         (hdf.trans hP.k.df)).congr hlow, hch, hta, rfl⟩
   refine At2.walk hp hA w1239 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ (cond_absurd hc.1 (zero_cond h83 (by
+        have := he.nLog59; unfold nM; exact (Nat.pow_lt_pow_iff_right (by decide)).mpr (by omega)))
+        (by simp [nM])).elim,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · -- `divl`: `n >> 32` is `0`.
     have h32 := nM_lt32 he h83 hc.1
-    exact .done _ (.inr (.inr ⟨_, edge_step (B := c1254) he hA rfl hm hpc cW e1254 e1254_cov h17
-      rfl (by decide) rfl rfl fun hk hs hdf ↦ ⟨hPD hm hk hs hdf, h32⟩⟩))
-  · exact .done _ (.inr (.inl ⟨_, edge_step (B := c1250) he hA rfl hm hpc cW e1250 e1250_cov h17
-      rfl (by decide) rfl rfl fun hk hs hdf ↦ hPD hm hk hs hdf⟩))
+    exact .done _ (.inr ⟨_, edge_step (B := c1254) he hA rfl hm hpc cW e1254 e1254_cov h17
+      rfl (by decide) rfl rfl fun hk hs hdf ↦ ⟨hPD hm hk hs hdf, h32⟩⟩)
+  · exact .done _ (.inl ⟨_, edge_step (B := c1250) he hA rfl hm hpc cW e1250 e1250_cov h17
+      rfl (by decide) rfl rfl fun hk hs hdf ↦ hPD hm hk hs hdf⟩)
 
 /-- The registers at the division: RAX `n`, RDI the chunk `512`, RDX `0`. -/
 theorem div_regs {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -261,18 +263,17 @@ theorem c1255_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
     (pdiv_edge he hA rfl hm hpc w1255_ok.1 w1255_ok.2 e1272 e1272_cov rfl (by decide) rfl rfl),
     trivial⟩
 
-/-- **From the seam `c1239` to `TOPOLOGY`'s read** (`c1272`), or a stop. -/
+/-- **From the seam `c1239` to `TOPOLOGY`'s read** (`c1272`). -/
 theorem to1272 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g' st' (rtRel (RelC c))) st :=
   (c1239_step hp he hA).bind fun _ h ↦ by
-    rcases h with h | ⟨g', h⟩ | ⟨g', h⟩
-    · exact .done _ (.inl h)
+    rcases h with ⟨g', h⟩ | ⟨g', h⟩
     · exact ((c1250_step hp he h).bind fun _ h1 ↦ (c1251_step hp he h1).bind fun _ h2 ↦
-        c1255_step hp he h2).mono fun _ h3 ↦ .inr ⟨g', h3⟩
+        c1255_step hp he h2).mono fun _ h3 ↦ ⟨g', h3⟩
     · exact ((c1254_step hp he h).bind fun _ h2 ↦ c1255_step hp he h2).mono fun _ h3 ↦
-        .inr ⟨g', h3⟩
+        ⟨g', h3⟩
 
 end
 

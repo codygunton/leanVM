@@ -145,9 +145,8 @@ theorem short_bus {L : Layout} (hB : ∃ hs rs, busBlocks hs rs = (L.push, L.pul
     rw [List.length_replicate] at this
     exact this.bind fun _ _ ↦ short_send _
 
-/-- The trees are not deep. -/
-theorem depth_le {L : Layout} (h : LayoutBounded L) : busDepth L ≤ 37 := by
-  obtain ⟨h1, h2, h3, h4, -⟩ := h
+/-- The trees are not deep, for a memory, a bytecode and push blocks of at most `2 ^ 30` rows, and at most 64 of these blocks. -/
+theorem depth_le_of {L : Layout} (h1 : L.logMemory ≤ 30) (h2 : L.logBytecode ≤ 30) (h3 : ∀ b ∈ L.push, b.logRows ≤ 30) (h4 : L.push.length ≤ 64) : busDepth L ≤ 37 := by
   unfold busDepth
   rw [ProverAsm.Model.OrchA.BusFollows.busLayout_depth]
   refine ProverAsm.Model.Hints.log2Ceil_le ?_
@@ -161,13 +160,18 @@ theorem depth_le {L : Layout} (h : LayoutBounded L) : busDepth L ≤ 37 := by
       have h6 : 2 ^ b.logRows ≤ 2 ^ 30 := Nat.pow_le_pow_right (by decide) (h b List.mem_cons_self)
       rw [List.map_cons, List.sum_cons, List.length_cons]
       omega
-  have h5 := hs L.push fun b hb ↦ h3 b (by simp [hb])
+  have h5 := hs L.push h3
   have h6 : 2 ^ L.logMemory ≤ 2 ^ 30 := Nat.pow_le_pow_right (by decide) h1
   have h7 : 2 ^ L.logBytecode ≤ 2 ^ 30 := Nat.pow_le_pow_right (by decide) h2
   have h8 : L.push.length ≤ 64 := h4
   have h9 : ProverAsm.Model.Bus.Leaves.total [0, L.logMemory, L.logBytecode] = 1 + (2 ^ L.logMemory + (2 ^ L.logBytecode + 0)) := rfl
   rw [h9]
   omega
+
+/-- The trees are not deep. -/
+theorem depth_le {L : Layout} (h : LayoutBounded L) : busDepth L ≤ 37 := by
+  obtain ⟨h1, h2, h3, h4, -⟩ := h
+  exact depth_le_of h1 h2 (fun b hb ↦ h3 b (by simp [hb])) h4
 
 theorem depth_pos (L : Layout) : 0 < busDepth L := by
   by_contra h0

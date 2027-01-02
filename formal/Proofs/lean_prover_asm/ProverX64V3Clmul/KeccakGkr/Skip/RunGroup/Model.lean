@@ -120,20 +120,20 @@ theorem jtOk_of [Host] {V : Nat → BitVec 64} {half : Nat} {m : MachineData} (h
   rfl
 
 section
-variable [Host] {V : Nat → BitVec 64} {half k : Nat}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {half k : Nat}
 
 /-- **`run_group`'s machine run is `SkipBlock.runGroup`**: from `b90` at `T90 half`, the machine
 reaches `b124` at `Tend half`, the regions where they were and the memory outside them kept, and
 each word of the block (at `R15`) `runGroup`'s of the block at `b90` (`blockV V`) with the row's
 weights (`wV V`). The jump tables are read at `b90` (`JtAt`). -/
 theorem runGroup_model (hp : Placed code k) (hh : half < 2) (st : MachineState)
-    (hJ : JtAt st.data.dmem) (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 half) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
+    (hJ : JtAt st.data.dmem) (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 half) V st.data) (hC : RgIn C.Rd C.Wr lay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
       AtCut lay (Tend half) V st'.data ∧ Keeps lay V st.data st'.data ∧
       ∀ i < 3752, WordAt st'.data.dmem (reg st'.data .r15 + BitVec.ofNat 64 (8 * i)) 8
         (((blockV V).runGroup half (wV V)).word (8 * i)).toNat) st := by
-  obtain ⟨T, hb, hT, hr⟩ := runGroup_run hp hh (jtOk_of hA hJ) st hpc hA
-  refine hr.mono fun st' ⟨h1, h2, h3⟩ ↦ ⟨h1, AtCut.of h2.1 (fun _ h ↦ nomatch h) (fun w hw _ hi ↦ h2.word (hT w hw) hi)
+  obtain ⟨T, hb, hT, hr⟩ := runGroup_run hp hh (jtOk_of hA hJ) st hpc hA hC
+  refine hr.monoR fun st' ⟨h1, h2, h3⟩ ↦ ⟨h1, AtCut.of h2.1 (fun _ h ↦ nomatch h) (fun w hw _ hi ↦ h2.word (hT w hw) hi)
     (fun _ h ↦ nomatch h) fun _ hq ↦ h2.align hq, h3, fun i hi ↦ ?_⟩
   obtain ⟨v, hv, hx⟩ := block_word hb hi
   have hw := h2.wordAt hv

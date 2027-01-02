@@ -15,7 +15,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 contract (`PolyEvalPre`, `PolyEvalPost`) or stops on an allocation failure, given the contracts of
 the functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
 **`polyEval_spec_placed`**: the same with `powers` placed in the program, its contract by
-`powers_spec`.
+`powers_abort`.
 
 The run: `prologue` (`b0`, `powers`), `from_b1` (the size check, the allocation), `loop` (the
 chunks), then `epilogue` here: `b19` writes the `Vec` at `out`; for `n_bytes = 0` `b21` returns,
@@ -26,7 +26,6 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
-open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
@@ -37,7 +36,7 @@ failure. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PolyEvalPost rt S σ s m0 st.data) ∨
-    AtAllocFailure st
+    AllocAbort st
 
 end
 
@@ -304,10 +303,10 @@ callees'. -/
 theorem polyEval_spec (hp : Placed code k) (hpow : PowersSpec rt S)
     (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S)
     (σ : RtState) (s : F192) :
-    Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
+    SpecOrAbort (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) := by
   intro m0 P
-  have hstop : ∀ st, AtAllocFailure st → Done rt S σ s m0 st := fun _ h ↦ .inr h
+  have hstop : ∀ st, AllocAbort st → Done rt S σ s m0 st := fun _ h ↦ .inr h
   refine prologue hp hpow P hstop fun st σ1 pbuf hpc I hL hrbx ↦ ?_
   exact from_b1 hp hmal P hpc I hL hrbx hstop
     (fun st σc buf hpc A ↦ loop hp hset hmove P (fun st hpc E ↦ epilogue hp hfree P hpc E)
@@ -319,9 +318,9 @@ placed in the program. -/
 theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmal : MallocSpec rt S)
     (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
-    Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
+    SpecOrAbort (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) :=
-  polyEval_spec hp (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
+  polyEval_spec hp (fun σ x ↦ powers_abort hpp hmal σ x) hmal hset hmove hfree σ s
 
 end
 

@@ -119,6 +119,21 @@ theorem transcript_put {σ : RtState} {d : DataMem} {es : List Put} (hw : Words 
 
 variable [End] {G C : Label → Nat} {S B : Nat}
 
+omit [End] in
+/-- No word of a thread is one that the program only reads. -/
+theorem threads_off (hF : HostFacts G C) (hT : ThreadFacts C) : ∀ i < (XG C).T, ∀ q, TlsByte ⟨(XG C).tbs, C scratchDtpoffLabel, (scW C).lines⟩ i q → ¬ProverAsm.Contract.Prove.EntryImage.FixedByte q := fun i hi q h' ⟨r, hr, hq⟩ ↦ by
+  have h3 := (fixed_off hF hr hq).1
+  have hi : i < 2 := hi
+  have key : ∀ x ∈ warmLocals, InRange (tbE i + addrOf x.1) x.2 q → False := fun x hx h ↦ by
+    have := local_block hT hi hx h
+    omega
+  rcases h' with h | h | ⟨-, x, hx, h⟩
+  · have h : InRange (scratchCell (tbE i) (C scratchDtpoffLabel)) scratchCellBytes q := h
+    rw [cell_eq hT] at h
+    exact key _ scratch_mem h
+  · exact key _ worker_mem h
+  · exact key x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx)) h
+
 /-- **The entry of `prove_layer` with two threads**, for each layer `n` and each claim `cl` of the right lengths; the state is good, and below the heap it is the one that the steps start from. -/
 theorem layer_entry_good (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
     (hcol : ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 inputs col) {n : Nat} (hn : n < keccakDepth) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600) (hmu : cl.mu.length = 16) :
@@ -228,9 +243,17 @@ theorem layer_entry_good (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0
       refine live b ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb ⊢
       tauto
-  refine ⟨a, mA d n, rfl, rfl, rfl, rfl, ⟨pre, Good.imageOff hF g hst hc, (loaded hF).link, ⟨rfl, hn⟩, ⟨inputs, rfl, by show ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog inputs.size) _ _; rw [hpk]; exact hcol⟩, ?_, hw,
+  have hd : ∀ q : BitVec 64, q.toNat < 0x5000000 → d.get? q = (dT G C esM).get? q := fun q hq ↦ s.same' q (fun ho ↦ by have := own_at ho; omega) fun ha ↦ by unfold Area at ha; omega
+  refine ⟨a, mA d n, rfl, rfl, rfl, rfl, ⟨pre, Good.imageOff hF g hst hc, (loaded hF).link, fun l hl ↦ ?_, threads_off hF hT, ⟨rfl, hn⟩, ⟨inputs, rfl, by show ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog inputs.size) _ _; rw [hpk]; exact hcol⟩, ?_, hw,
     ⟨fun p hp ↦ g.some' p (by have := rdn p hp; omega), by show NoWrap xA 88; unfold NoWrap; decide, fun i hi ↦ .inl (ProverAsm.Runtime.inRange_add hi)⟩, by show (List.replicate 24 (0 : UInt8)).length < _; rw [List.length_replicate]; decide, rfl, ?_,
-    g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, (loaded hF).loader.scratch, hF.cxa⟩, ⟨rfl, rfl⟩, ⟨_, g⟩, fun q hq ↦ s.same' q (fun ho ↦ by have := own_at ho; omega) fun ha ↦ by unfold Area at ha; omega⟩
+    g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, (loaded hF).loader.scratch, hF.cxa⟩, ⟨rfl, rfl⟩, ⟨_, g⟩, hd⟩
+  · have hw := (index_at hF data_mle hl).2.2
+    have e := part_at hF (tls_label hl) (o := 8) (n := 8) (by decide)
+    refine hw.of_agree fun i hi ↦ hd _ ?_
+    have h2 : (addrOf l + 8#64).toNat = ProverAsm.Witness.ImageWindows.idxAddr ProverAsm.Witness.ImageWindows.proveLabels l + 8 := e.1
+    have := e.2
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, h2]
+    omega
   · show cl.point.length = packLog inputs.size + 1
     rw [hp, hpk]
   · show 28800 = 7200 * 2 ^ (packLog inputs.size - 3) ∧ 9600 = 9600 ∧ tA.toNat % 8 = 0

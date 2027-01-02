@@ -20,6 +20,7 @@ variables (`muM`) into it.
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
@@ -221,12 +222,12 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (reg st.data .rax = 0 ∧ RefusedExit st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, c5, cW⟩ := w199_ok
   refine At2.walk hp hA w199 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm r0 w199_rdi (by decide) hpc rfl hc.1,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c199.envAt k g st.data
   have hne : g 47 ≠ 0 := by

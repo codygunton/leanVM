@@ -39,15 +39,7 @@ script on a sponge and the proof's bytes, as the code does.
   dispatch's shared memory (`FillTab.DispAt`, parameters `X`) apart from the stack, the objects and
   the read bytes; the constants `fill_eq_doubling`, `slot_weights` and `step_sums` (its permutation
   table and `fold_group`'s masks) read, read bytes; the stack for
-  `eq_table`'s and `slot_weights`' dispatches (`Sc` for the dispatch's callees);
-- `ProvePost`: the opening at RDI and the transcript after `drive` of the model's script, memory
-  changed only in the opening, the transcript and its proof's block, the dispatches' bytes, the
-  runtime's memory, the stack and where it was unmapped; the runtime owning only what it owned, what
-  was unmapped, the proof's old block and the old scratch lines; the live blocks of positive size
-  kept but those; the dispatch's shared memory again, its new lines from what the runtime may own;
-- `ProveSpec`: the contract, proved for every runtime (that the hole is left alone follows: `ProveHoleSpec`,
-  `Prove/HoleProve.lean`), a `SpecOrStop` (the function panics on a bad shape or a failed
-  allocation, which are stop entries).
+  `eq_table`'s and `slot_weights`' dispatches (`Sc` for the dispatch's callees).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -271,49 +263,10 @@ theorem log2Ceil_slots_keccakDepth :
   rw [h6]
   rfl
 
-/-- **`Witness::prove`'s postcondition**: `drive` of the model's script, with the layer prover
-`pl`, returns the opening `o` and the transcript `sp'`, `pf'`; the opening at RDI, the transcript at
-RDX; memory changed only in the opening, the transcript and its proof's block, the bytes the
-dispatches may write (`X.W lines`: the pool's memory, `IN_TASK`, the workers' old scratch lines),
-the runtime's memory, the stack and where it was unmapped (`RtPost`'s `G` names the written
-bytes); the runtime owning only what it owned, what was unmapped, the proof's old block and the old
-lines, so none of the opening, the transcript or the pool's memory; the live blocks of positive
-size kept but the proof's and the old lines; the dispatch's shared memory with new lines `lines'`
-from the runtime's memory, unmapped memory, the old lines and the proof's old block. -/
-def ProvePost (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
-    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim)
-    (w : ProverAsm.Model.KeccakGkr.Witness.WitnessM) (committed : Array K) (output : OutputClaim)
-    (sp : Sponge) (pf : List UInt8) (os : List (List UInt8)) (h : PsHeap) (m m' : MachineData) :
-    Prop :=
-  let oldLine : BitVec 64 → Prop := fun p ↦
-    ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
-  ∃ o sp' pf', drive (w.prove pl committed output) sp pf = some (o, sp', pf') ∧
-    ∃ σ' pv, RtPostRel rt (S + proveFrame) σ σ' (fun p ↦ InRange (reg m .rdi) 48 p ∨
-        InRange (reg m .rdx) psSize p ∨ InRegions (h.proof.block 1) p ∨ X.W lines m.dmem p)
-        (fun p ↦ InRegions (h.proof.block 1) p ∨ oldLine p) m m' ∧
-      m'.df = false ∧
-      (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p ∨
-        oldLine p) ∧
-      ProverStateAt σ' m'.dmem (reg m .rdx) sp' pf' os { h with proof := pv } ∧
-      KeccakOpeningAt (fun p ↦ σ'.own p → False) m'.dmem (reg m .rdi) o.point o.slices ∧
-      (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
-        b ∈ σ'.live) ∧
-      ∃ lines', DispAt X σ' lines' m'.dmem ∧ ∀ i < X.T, ∀ p,
-        InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-          σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p ∨ oldLine p
-
 end
 
 /-- `Witness::prove`'s symbol in the pinned assembly. -/
 def proveSym : Label := "_RNvMs_CsgcXrHLfkoV6_21keccak_gkr_x86v3clmulNtNtB4_7witness7Witness5prove"
-
-/-- **`Witness::prove`'s contract**, for the layer prover `pl` that `prove_layer` realizes. -/
-def ProveSpec [Host] (rt : Runtime) (S : Nat) (X : Disp) (Sc : Nat)
-    (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim) :
-    Prop :=
-  ∀ σ lines Rd w committed output sp pf os h, SpecOrStop (Kraken.label! proveSym)
-    (ProvePre rt S σ X Sc lines Rd w committed output sp pf os h)
-    (ProvePost rt S σ X lines pl w committed output sp pf os h)
 
 end
 

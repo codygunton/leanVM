@@ -95,6 +95,9 @@ theorem e1394c : edgeOkF 18 [] c1389 c1394 10 w1389.S0 lim1389 = true := by deci
 theorem e1394c_cov : (c1309.dirty ++ lim0).all (covered [] [] c1389 c1394) = true := by
   decide +kernel
 
+/-- `w1309`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w1309_rdi : w1309.S0.reg .rdi = some (.lit 128) := by decide +kernel
+
 /-- `w1309`'s leaves: the stops' RSP; no write. -/
 theorem w1309_ok : w1309.S0.reg .rsp = some (.ptr 0 16) ∧ w1309.S1.reg .rsp = some (.ptr 0 16) ∧
     writesWithin w1309.S3 [(0, 8, 1576)] = true ∧ writesWithin w1309.S4 [(0, 8, 1576)] = true ∧

@@ -62,7 +62,7 @@ end Slots
 - `apart`: of two claims on other ranges, what one writes the other touches only if one worker runs both, and in the slot;
 - `mine`: a claim writes no byte of another worker's slot; `slot`: the slots are shared memory that is free for the claims;
 - `frame`, `blocks`, `keep`: `Q c` reads the claim's bytes outside the slot and the blocks that it kept outside it; the slot's blocks are read
-  from its own bytes; `I w` reads the slot and its blocks;
+  from its own bytes and from these blocks; `I w` reads the slot and its blocks;
 - `init`: at the entry the slots hold no block and are as after no claim. -/
 structure SlotShape [Host] (D : Disp) (K : Slots) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat) : Prop where
@@ -79,7 +79,7 @@ structure SlotShape [Host] (D : Disp) (K : Slots) (R W : Claim → BitVec 64 →
   fixed : ∀ c q, ClaimOf D.T D.job.tasks c → W c q → ¬ D.Fixed q
   frame : ∀ c bs d d', ClaimOf D.T D.job.tasks c → Q c bs d →
     (∀ q, (R c q ∨ W c q) ∧ ¬ K.V c.worker q ∨ (∃ b ∈ bs, b ∉ K.H c.worker d ∧ InRange b.1 b.2 q) → d'.get? q = d.get? q) → Q c bs d'
-  blocks : ∀ w d d', (∀ q, K.V w q → d'.get? q = d.get? q) → K.H w d' = K.H w d
+  blocks : ∀ w d d', (∀ q, K.V w q ∨ InWords (K.H w d) q → d'.get? q = d.get? q) → K.H w d' = K.H w d
   keep : ∀ w ks d d', K.I w ks d → (∀ q, K.V w q ∨ InWords (K.H w d) q → d'.get? q = d.get? q) → K.I w ks d'
   init : ∀ w < D.T, K.H w D.mem = [] ∧ K.I w [] D.mem
 
@@ -370,12 +370,12 @@ theorem Rep.view (E : EntryOk D) (J : SlotShape D K R W Q n) (h : Rep D U A K R 
       · exact (J.bytes c q hc hq).1 hl
       · obtain ⟨a1, -, a2⟩ := h2 b (h5 c b hb)
         exact E.loc_src hl (since_src h1 a1 a2 hq)
-    · have hV : ∀ q, K.V w q → M'.get? q = M.get? q := fun q hq ↦ (hv q).1 (J.slot w q hw hq).1
+    · have hV : ∀ q, K.V w q ∨ InWords (K.H w M) q → M'.get? q = M.get? q := fun q hq ↦
+        hq.elim (fun hq ↦ (hv q).1 (J.slot w q hw hq).1) fun ⟨b, hb, hq⟩ ↦ (hv q).1 fun hl ↦ E.loc_src hl ((h.slot hw hb).2.2.2 q hq)
       rw [J.blocks w _ _ hV]
       refine ⟨(h7 w hw).1, fun hi ↦ ⟨((h7 w hw).2 hi).1, ?_⟩⟩
       obtain ⟨-, ks, k1, k2⟩ := (h7 w hw).2 hi
-      refine ⟨ks, k1, J.keep w ks _ _ k2 fun q hq ↦ hq.elim (hV q) fun ⟨b, hb, hq⟩ ↦ (hv q).1 fun hl ↦ ?_⟩
-      exact E.loc_src hl ((h.slot hw hb).2.2.2 q hq)
+      exact ⟨ks, k1, J.keep w ks _ _ k2 hV⟩
   · exact scratchAt_congr h1 (fun q hq ↦ (hv q).1 (E.cell_loc hw hq))
       (mapped_line h2 fun b hb ↦ (hg.1.2.1.2.2 b (hg.2.1 w hw b hb)).1)
 
@@ -640,7 +640,10 @@ theorem Rep.step (E : EntryOk D) (J : SlotShape D K R W Q n) {c : Claim} {m0 : M
               simp [hc]
             · simp [ex]
       · -- Another worker's slot.
-        have hV : ∀ q, K.V w q → d'.get? q = M.get? q := fun q hq ↦ by
+        have hV : ∀ q, K.V w q ∨ InWords (K.H w M) q → d'.get? q = M.get? q := fun q hq ↦ by
+          rcases hq.symm with ⟨b, hb, hq⟩ | hq
+          · obtain ⟨b1, b2, b3, b4⟩ := h.slot hwT hb
+            exact blk b b1 b4 (b2 _ hw (Ne.symm ew)) (b3 _ hw (Ne.symm ew)) q hq
           obtain ⟨a1, a2, a3, -, a4⟩ := J.slot w q hwT hq
           exact same q a1 (fun h7 ↦ a3 (src_iff.1 h7)) a2 (fun h7 ↦ ew (J.mine c w q hc hwT h7 hq).symm) (a4 _ hw)
         rw [J.blocks w _ _ hV]
@@ -654,11 +657,9 @@ theorem Rep.step (E : EntryOk D) (J : SlotShape D K R W Q n) {c : Claim} {m0 : M
             rw [run x hxw] at this
             exact this hxs
           refine ⟨fun b hb ↦ (h6 b hb).imp fun x ⟨h7, h8⟩ ↦ ⟨h7, up x b h8⟩, ks, ⟨k1, fun x ↦ (k2 x).trans ?_⟩,
-            J.keep w ks _ _ k3 fun q hq ↦ hq.elim (hV q) fun ⟨b, hb, hq⟩ ↦ ?_⟩
-          · refine and_congr_right fun _ ↦ and_congr_right fun hx ↦ ?_
-            rw [run x hx]
-          · obtain ⟨b1, b2, b3, b4⟩ := h.slot hwT hb
-            exact blk b b1 b4 (b2 _ hw (Ne.symm ew)) (b3 _ hw (Ne.symm ew)) q hq
+            J.keep w ks _ _ k3 hV⟩
+          refine and_congr_right fun _ ↦ and_congr_right fun hx ↦ ?_
+          rw [run x hx]
 
 /-- **What a claim may touch is its to touch**: mapped, not the runtime's, not freed, off the pool's memory, of the dispatch's own memory only its
 stack and its worker's number; and it may write nothing that the pool's code reads. -/
@@ -929,16 +930,18 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
       · rw [run_tick, ite_eq_right e] at h; exact hap c' h
     · exact scratchAt_congr h1 (fun q hq ↦ hr.cell_same E J.toSlotShape hc hstk hH k9 hwT hne hq) (mapped_line (γ := γ') (by rw [k3.2.1 w hne]; exact h2)
         fun b hb ↦ (k2.1.2.1.2.2 b (k2.2.1 w hwT b hb)).1)
-    · obtain ⟨hne, m0', _, _, st₂, ⟨-, -, -, -, -, -, -, -, hb₂, -⟩, hv, hc', hq⟩ := hq.resolve_right id
+    · obtain ⟨hne, m0', _, _, st₂, ⟨-, -, -, -, -, -, -, -, hb₂, hr₂⟩, hv, hc', hq⟩ := hq.resolve_right id
       refine hr.same_other E J.toSlotShape hc hstk hh hH k9 hc' hne hra (fun b hb' ↦ ?_) hq
       -- The other worker's slot holds the block in this memory too.
       have h6 := (J.hold _ _ _ _ _ hc' hb₂).1 b hb'
-      rwa [J.blocks c'.worker _ _ fun p hp ↦ hv p (J.slot _ p hc'.2.2 hp).1] at h6
+      rwa [← J.blocks c'.worker _ _ fun p hp ↦ (hv p (hp.elim (fun hp ↦ (J.slot _ p hc'.2.2 hp).1) fun ⟨b, hb, hp⟩ hl ↦
+        E.loc_src hl ((hr₂.slot hc'.2.2 hb).2.2.2 p hp))).symm] at h6
   case excl =>
-    rintro c c' m0 m0' i i' γ on on' st st' s q ⟨hne, hra⟩ ⟨-, hc, -, -, hstk, -, hh, -, hb, hr⟩ ⟨-, hc', -, -, hstk', -, hh', -, hb', -⟩ hv hq hl
+    rintro c c' m0 m0' i i' γ on on' st st' s q ⟨hne, hra⟩ ⟨-, hc, -, -, hstk, -, hh, -, hb, hr⟩ ⟨-, hc', -, -, hstk', -, hh', -, hb', hr'⟩ hv hq hl
     have hH' : ∀ b ∈ K.H c'.worker m0'.dmem, b ∈ K.H c'.worker st.data.dmem := fun b h ↦ by
       have h6 := (J.hold _ _ _ _ _ hc' hb').1 b h
-      rwa [J.blocks c'.worker _ _ fun p hp ↦ hv p (J.slot _ p hc'.2.2 hp).1] at h6
+      rwa [← J.blocks c'.worker _ _ fun p hp ↦ (hv p (hp.elim (fun hp ↦ (J.slot _ p hc'.2.2 hp).1) fun ⟨b, hb, hp⟩ hl ↦
+        E.loc_src hl ((hr'.slot hc'.2.2 hb).2.2.2 p hp))).symm] at h6
     have key := hr.apart E J.toSlotShape hne hra hc hc' hstk hstk' hh hh' (J.hold _ _ _ _ _ hc hb).1 hH' hq hl
     exact ⟨key, fun h ↦ key (.inr (.inr h))⟩
   case held => exact fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ ↦ nomatch h.1

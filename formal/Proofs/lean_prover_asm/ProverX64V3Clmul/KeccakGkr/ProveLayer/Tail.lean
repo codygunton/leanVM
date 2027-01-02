@@ -41,7 +41,7 @@ def tlA : SState := initRo [0] [74480, 1944] [fr16, (.rbx, .ptr 1 0)]
 def inBin (i : Nat) : Bool := (List.range 16).any fun q ↦ decide (24 * binP q ≤ i ∧ i < 24 * binP q + 24)
 
 def okTB (lf : Leaf) : Bool :=
-  decide (lf.stop = .at 2941) && writesIn [1] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.r13] lf.S &&
+  decide (lf.stop = .at 2941) && writesIn [1] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .r13] lf.S &&
     decide (lf.S.reg .rbx = some (.ptr 1 0)) &&
     (List.range 16).all (fun q ↦ (List.range 3).all fun t ↦
       wroteAt 1 (24 * binP q + 8 * t) 8 (.load 0 (4944 + 24 * q + 8 * t) 8) lf.S.mem) &&
@@ -50,14 +50,14 @@ def okTB (lf : Leaf) : Bool :=
 /-- A free of the pointer in the frame's word `p`, unless the capacity in the word `o` is zero. -/
 def okFr (o p r : Nat) (rs : List Reg64) (lf : Leaf) : Bool :=
   decide ((capC 0 o, true) ∈ lf.conds) && decide (lf.stop = .at r) && decide (lf.S.mem = []) &&
-      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR rs lf.S ||
+      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR (.rbp :: rs) lf.S ||
     (decide ((capC 0 o, false) ∈ lf.conds) && decide (lf.stop = .call "free" r) && writesIn [0] lf.S &&
-      decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR rs lf.S && decide (lf.S.reg .rdi = some (.load 0 p 8)) &&
+      decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR (.rbp :: rs) lf.S && decide (lf.S.reg .rdi = some (.load 0 p 8)) &&
       keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
 def okTD (lf : Leaf) : Bool :=
   decide (lf.stop = .call "free" 2948) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.rbx] lf.S && decide (lf.S.reg .rdi = some (.reg .r13)) && keepsBy 0 74480 [(0, 16)] lf.S.mem
+    keepR [.rbp, .rbx] lf.S && decide (lf.S.reg .rdi = some (.reg .r13)) && keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 end
 
@@ -196,7 +196,7 @@ theorem bin_run (hp : Placed code k) {Z : BitVec 64} {bin : ℕ → F192} {st : 
     ProverX64V3Clmul.Trace.get?_of_unwritten hm1 hwf hwi fun r hr b sz hb' h ↦ by
       rw [List.mem_singleton] at hr; subst hr
       cases (show some (Z, 1944) = some (b, sz) from hb'); exact hq h
-  refine .done _ ⟨hpc1, L.writesD (D := InRange Z 1944) (fun _ h ↦ h) (hm1.regs .rsp _ hsp) (hm1.df.trans L.df) (hm1.kept_ro hwf)
+  refine .done _ ⟨hpc1, L.writesD (D := InRange Z 1944) (fun _ h ↦ h) (hm1.regs .rsp _ hsp) (hm1.df.trans L.df) (kr .rbp (by simp)) (hm1.kept_ro hwf)
       (fun q hq ↦ hout q fun h ↦ hq (.inr h))
       (fun q hq ↦ ⟨(hZo q hq).1, (hZo q hq).2, (L.live_byte hZl hq).2.1, (L.live_byte hZl hq).2.2, (L.live_byte hZl hq).1⟩)
       fun j hj _ ↦ hout _ fun h ↦ (hZo _ h).2 (hf.frame_stack hj), fun q hq ↦ ?_, fun i hi e he ↦ ?_, kr .r13 (by simp),
@@ -259,9 +259,9 @@ theorem fr_one (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree : F
     omega
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
-  exact H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp)
+  exact H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr))
     hpc1.1 hpc1.2 ((hm1.regs .rdi _ hdi).trans (eval_load64 (r := 0) hptr)) hb hsub
-    fun st2 σ2 hpc2 hr2 hA _ ↦ .done _ ⟨hpc2, σ2, hA, fun r hr ↦ (hr2 r (hrs r hr)).trans (kr r hr)⟩
+    fun st2 σ2 hpc2 hr2 hA _ ↦ .done _ ⟨hpc2, σ2, hA, fun r hr ↦ (hr2 r (hrs r hr)).trans (kr r (List.mem_cons_of_mem _ hr))⟩
 
 /-- **The totals freed** (`2945` to `2948`). -/
 theorem fr_tot (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree : FreeSpec c.rt Si)
@@ -286,7 +286,7 @@ theorem fr_tot (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree : F
   obtain ⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hkr⟩, hdi⟩, hko⟩ := hl
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
-  exact H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp)
+  exact H.walkFree hSi hfree (H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr))
     hpc1.1 hpc1.2 ((hm1.regs .rdi _ hdi).trans h13) hb hsub
     fun st2 σ2 hpc2 hr2 hA _ ↦ .done _ ⟨hpc2, σ2, hA, (hr2 .rbx (by decide)).trans (kr .rbx (by simp))⟩
 

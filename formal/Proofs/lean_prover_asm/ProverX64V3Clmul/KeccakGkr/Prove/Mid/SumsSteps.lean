@@ -19,6 +19,7 @@ public import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
@@ -89,13 +90,27 @@ public section
 
 variable [Host] {k : Nat} {c : Call}
 
-/-- **From the `BitFold`s built** (`c883`): `n` above `isize::MAX / 48` stops; else
-`malloc(48 n)`, at `c903`. -/
+/-- **`48 n` is a size**: the committed block is in memory, `2^5` words or more for each step. -/
+theorem nM_le (he : Entry c) : nM c ≤ nMax := by
+  have h1 : c.committed.size = _ := he.block
+  have h2 := he.committed.2.2.2.1
+  obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
+  have h5 : 5 ≤ LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) := by
+    generalize c.w.shape.depth = d at hd0 hd24 hdvd
+    interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
+  rw [Array.length_toList, h1, Nat.pow_add] at h2
+  have h3 : 2 ^ 5 ≤ 2 ^ LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) := Nat.pow_le_pow_right (by decide) h5
+  have h4 := Nat.mul_le_mul_left (2 ^ c.w.shape.nLog) h3
+  have h8 : 2 ^ c.w.shape.nLog ≤ 2 ^ 56 := by omega
+  rw [nMax_eq]
+  unfold nM
+  omega
+
+/-- **From the `BitFold`s built** (`c883`): `malloc(48 n)`, at `c903`; the size does not overflow (`nM_le`). -/
 theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g' st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (Back k c (Out c) st "malloc" c903 (P903 c)) st := by
   have hP := hA.p
   obtain ⟨r1, rdi1, wl1, wm1⟩ := w883_call
   let env := c883.envAt k g st.data
@@ -108,16 +123,16 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       b = decide (nM c ≤ nMax) := fun h ↦ by
     rw [← h, le_cond hn (by omega) (by norm_num)]
   obtain ⟨tns, hf, hrun⟩ := hP.foldsT
-  refine At2.walk hp hA w883 ⟨trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
+  refine walkReach hp hA w883 ⟨trivial, rfl, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
   · -- `48 n = 0`: infeasible
-    rintro st' ⟨-, hc, -⟩
+    rintro st' ⟨-, hc, -⟩ -
     have hb := hbound hc.2.1
     have hz : (SBool.cmp .eq .W64 (.bin .and .W64 n48S n48S) (.lit 0)).eval env = true := hc.1
     rw [zero_cond h48 (by simp [nMax_eq] at hb; omega)] at hz
     simp only [decide_eq_true_eq] at hz
     exact absurd hz (by have := nM_pos' (c := c); omega)
   · -- `malloc(48 n)`
-    rintro st1 ⟨hm, hc, hpc⟩
+    rintro st1 ⟨hm, hc, hpc⟩ hr
     have hb := hbound hc.2.1
     simp at hb
     have hb' := hb
@@ -133,10 +148,10 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
     have hs1 := hm.sameOutside_within hA.wf wm1
     have hsg : ∀ b ∈ segBl c g, b ∈ blkF c g tns := fun b hb ↦
       List.mem_append_left _ (List.mem_append_left _ (segBl_blk702 b hb))
-    refine (malloc_step (B := c903) he hmal hA rfl ⟨rfl, rfl⟩ (hP.k.pv hrun) hsg hm hpc
+    refine back_of hr hpc hr1 rfl rfl rfl ((malloc_step (B := c903) he hmal hA rfl ⟨rfl, rfl⟩ (hP.k.pv hrun) hsg hm hpc
       wl1 r1 e903 e903_cov rfl (by decide) rfl rfl (by decide)
       (by rw [hrdi]; have := nM_pos' (c := c); omega)
-      fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
+      fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ ⟨_, h⟩)
     rw [hrdi] at hres
     set g' := gC [] [(.rax, 82)] [] env d
     have e : ∀ i < 122, i ≠ 82 → g' i = g i := fun i _ h82 ↦
@@ -155,8 +170,11 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       rw [blkF_congr e]
       exact hpv.midRun
   · -- the overflow: `handle_error`
-    rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA rfl hm w883_stop (by decide) hpc).mono fun _ h ↦ .inl h
+    rintro st' ⟨-, hc, -⟩ -
+    have hb := hbound hc.1
+    have := nM_le he
+    simp at hb
+    omega
 
 omit [Host] in
 theorem c910X0_regions [Host] (g : Nat → BitVec 64) :
@@ -167,7 +185,7 @@ theorem c910X0_regions [Host] (g : Nat → BitVec 64) :
 `memset`'s GOT slot (ghost `127`) a region. -/
 theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (reg st.data .rax = 0 ∧ RefusedExit st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, wl1, wm1⟩ := w903_ok
@@ -177,8 +195,8 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hge := nM_ge he
   have hn : nS.eval env = BitVec.ofNat 64 (nM c) := sumsN_eval he hP.p.k.g31
   refine At2.walk hp hA w903 ⟨trivial, trivial, trivial, trivial⟩ ⟨?_, ?_, ?_, trivial⟩
-  · rintro st' ⟨hm, -, hpc⟩
-    exact (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h
+  · rintro st' ⟨hm, hc, hpc⟩
+    exact null_leaf hp hA rfl hm r0 w903_rdi (by decide) hpc rfl hc.1
   · -- `n < 2`: infeasible
     rintro st' ⟨-, hc, -⟩
     have h2 : (SBool.cmp .ult .W64 nS (.lit 2)).eval env = true := hc.1

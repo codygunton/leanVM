@@ -264,7 +264,7 @@ theorem c489_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       ∃ g', At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w489_ok
   refine At2.walk hp hA w489s ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r0 w489_rdi (.inr rfl) hpc (hA.p.res.resolve_right fun h ↦ h.1 (zero_of hc.1)).2).mono fun _ h ↦ .inl ⟨(zero_of hc.1), h⟩,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r0 w489_rdi (by decide) hpc (hA.p.res.resolve_right fun h ↦ h.1 (zero_of hc.1)).2).mono fun _ h ↦ .inl ⟨(zero_of hc.1), h⟩,
       fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (first_block (B := c491) he (t := 1) (by decide) hA rfl
         rfl rfl rfl rfl rfl rfl rfl hm hpc wm1 e489_491 e489_491_cov hc.1)), trivial⟩
 

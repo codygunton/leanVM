@@ -73,7 +73,7 @@ theorem words_of {d : DataMem} {b : BitVec 64} {n : Nat} {f : Nat → Nat} (h : 
     exact h _ (by omega)
 
 /-- **The sums of a slot are added in**, `24` words a turn. -/
-theorem add_turns (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hbt : (tot, 73728) ∈ bl) (hbs : (sm, 73728) ∈ bl) (hne : ((tot, 73728) : Region) ≠ (sm, 73728))
+theorem add_turns (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hbt : (tot, 73728) ∈ bl) (hbs : (sm, 73728) ∈ bl) (hne : ((tot, 73728) : Region) ≠ (sm, 73728))
     (hV : Arr 8 s.data.dmem sm 9216 (uW v)) (r15 : reg s.data .r15 = tot) (r12 : reg s.data .r12 = sm) (rdi : reg s.data .rdi = 73728#64) :
     ∀ m t, m + 1 + t = 384 → ∀ st, AtL k c lines bl sp' pf' pv σc 823 st → Ke c smR [(0, 16)] (fun _ ↦ False) (InRange tot 73728) σc σc s st → reg st.data .r8 = BitVec.ofNat 64 (192 * t) →
       Arr 8 st.data.dmem tot 9216 (mixW u v (24 * t)) →
@@ -236,7 +236,7 @@ theorem restB_full {w : Nat} (hw : w < c.X.T) (hne : wordOf d0 (slotAddr E w) 8 
   rfl
 
 /-- From `766` to `791`: the payloads and the rows are freed. -/
-theorem slot_frees (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {w : Nat} (hw : w < c.X.T) (hH : SlotHolds E w (V w) d0) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) {p : Place} (hp0 : slotPlace d0 E w = p) {R : List Region}
+theorem slot_frees (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {w : Nat} (hw : w < c.X.T) (hH : SlotHolds E w (V w) d0) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) {p : Place} (hp0 : slotPlace d0 E w = p) {R : List Region}
     (hbl : restB E M c.X.T d0 w ++ ((E.slots, 128 * c.X.T) :: blG c P rounds wt ob sb) = (p.pl, 307200) :: (p.rows, 36864) :: (p.sums, 73728) :: R) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', SlotMid k c P E rounds wt ob sb tot p.sums w R lines 791 σ' st' ∧ reg st'.data .rbx = 1536#64 ∧ BlSame ((tot, 73728) :: (p.sums, 73728) :: R) st.data.dmem st'.data.dmem) st := by
   obtain ⟨H, B, f, r13, r14, r15, A⟩ := id Q
@@ -293,7 +293,7 @@ theorem slot_frees (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {
   all_goals simp only [List.mem_cons, List.cons_append, List.nil_append] at h ⊢; tauto
 
 /-- From `791` to `845`: the sums are added in. -/
-theorem slot_adds (hp : Placed Row.layerCode k) (he : LEntry c) {w : Nat} {R : List Region} (Q : SlotMid k c P E rounds wt ob sb tot sm w R lines 791 σ st) (rbx : reg st.data .rbx = 1536#64) (A : Arr 8 st.data.dmem tot 9216 (uW u))
+theorem slot_adds (hp : Placed Rows.layerCode k) (he : LEntry c) {w : Nat} {R : List Region} (Q : SlotMid k c P E rounds wt ob sb tot sm w R lines 791 σ st) (rbx : reg st.data .rbx = 1536#64) (A : Arr 8 st.data.dmem tot 9216 (uW u))
     (V0 : Arr 8 st.data.dmem sm 9216 (uW v)) :
     Eventually (step1 Host.exe) (fun st' ↦ SlotMid k c P E rounds wt ob sb tot sm w R lines 845 σ st' ∧ reg st'.data .rdx = 1536#64 ∧ reg st'.data .rsi = 1536#64 ∧ Arr 8 st'.data.dmem tot 9216 (uW fun n ↦ (u n).xor (v n)) ∧ BlSame R st.data.dmem st'.data.dmem) st := by
   have H4 := Q.at_
@@ -323,7 +323,7 @@ theorem slot_adds (hp : Placed Row.layerCode k) (he : LEntry c) {w : Nat} {R : L
     (B5.sub fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)).trans B6⟩
 
 /-- From `845` to `876`: the sums are freed. -/
-theorem slot_last (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {w : Nat} {R : List Region} (Q : SlotMid k c P E rounds wt ob sb tot sm w R lines 845 σ st) (rdx : reg st.data .rdx = 1536#64) (rsi : reg st.data .rsi = 1536#64) :
+theorem slot_last (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {w : Nat} {R : List Region} (Q : SlotMid k c P E rounds wt ob sb tot sm w R lines 845 σ st) (rdx : reg st.data .rdx = 1536#64) (rsi : reg st.data .rsi = 1536#64) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', AtL k c lines ((tot, 73728) :: R) c.sp c.pf c.h.proof σ' 876 st' ∧ FWs c st'.data.dmem (Wsm c P rounds wt ob sb E.slots) ∧ reg st'.data .r13 = reg st.data .r13 ∧ reg st'.data .r14 = reg st.data .r14 ∧
       reg st'.data .r15 = reg st.data .r15 ∧ BlSame ((tot, 73728) :: R) st.data.dmem st'.data.dmem) st := by
   have H6 := Q.at_
@@ -337,7 +337,7 @@ theorem slot_last (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {w
   simp only [List.mem_cons] at h ⊢; tauto
 
 /-- **A full slot**: its payloads and rows are freed, its sums added in and freed. -/
-theorem slot_full (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {w : Nat} (hw : w < c.X.T) (hne : wordOf d0 (slotAddr E w) 8 ≠ emptyWord) (hH : SlotHolds E w (V w) d0) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) :
+theorem slot_full (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {w : Nat} (hw : w < c.X.T) (hne : wordOf d0 (slotAddr E w) 8 ≠ emptyWord) (hH : SlotHolds E w (V w) d0) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', SumAt k c P E M rounds wt ob sb tot lines d0 V 876 (w + 1) w σ' st') st := by
   obtain ⟨p, hp0⟩ : ∃ p, slotPlace d0 E w = p := ⟨_, rfl⟩
   obtain ⟨R, hR⟩ : ∃ R, restB E M c.X.T d0 (w + 1) ++ ((E.slots, 128 * c.X.T) :: blG c P rounds wt ob sb) = R := ⟨_, rfl⟩
@@ -362,13 +362,13 @@ theorem SumAt.hop (hT : 128 * c.X.T < 2 ^ 64) {i w : Nat} (hw : w < c.X.T) (he :
   exact ⟨σ, e ▸ Q2⟩
 
 /-- From `876`. -/
-theorem slot_hop (hp : Placed Row.layerCode k) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {w : Nat} (hw : w < c.X.T) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 876 (w + 1) w σ st) :
+theorem slot_hop (hp : Placed Rows.layerCode k) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {w : Nat} (hw : w < c.X.T) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 876 (w + 1) w σ st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', SumAt k c P E M rounds wt ob sb tot lines d0 V (nxI c.X.T w) (w + 1) (w + 1) σ' st') st :=
   Q.at_.goW hp he [] (fun _ ↦ 0) oksmI trivial rfl trivial (fun _ _ _ _ h ↦ by cases h) trivial trivial trivial trivial trivial trivial ⟨ours0 rfl, ours0 rfl, trivial⟩
     ⟨fun _ H' W ↦ .done _ (Q.hop hT hw he (fun _ ↦ rfl) H' W rfl), fun _ H' W ↦ .done _ (Q.hop hT hw he (fun _ ↦ rfl) H' W rfl), trivial⟩
 
 /-- An empty slot is skipped. -/
-theorem slot_empty (hp : Placed Row.layerCode k) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {w : Nat} (hw : w < c.X.T) (hA : wordOf d0 (slotAddr E w) 8 = emptyWord) (hV : V w = zeroSums) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) :
+theorem slot_empty (hp : Placed Rows.layerCode k) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {w : Nat} (hw : w < c.X.T) (hA : wordOf d0 (slotAddr E w) 8 = emptyWord) (hV : V w = zeroSums) (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', SumAt k c P E M rounds wt ob sb tot lines d0 V (nxI c.X.T w) (w + 1) (w + 1) σ' st') st := by
   have hb : restB E M c.X.T d0 w = restB E M c.X.T d0 (w + 1) := by
     rw [restB_step hw, show (partSlot E M).slots.H w d0 = [] from ite_eq_left hA]
@@ -392,7 +392,7 @@ theorem slot_empty (hp : Placed Row.layerCode k) (he : LEntry c) (hT : 128 * c.X
     ⟨fun _ H' W ↦ .done _ (Q1.hop hT hw he (fun _ ↦ rfl) H' W rfl), fun _ H' W ↦ .done _ (Q1.hop hT hw he (fun _ ↦ rfl) H' W rfl), trivial⟩
 
 /-- **One slot**, from `766`. -/
-theorem slot_step (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {ks : Nat → List Claim} {w : Nat} (hw : w < c.X.T) (hA : (partSlot E M).After w (ks w) d0) (hV : V w = (partSlot E M).val (ks w))
+theorem slot_step (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {ks : Nat → List Claim} {w : Nat} (hw : w < c.X.T) (hA : (partSlot E M).After w (ks w) d0) (hV : V w = (partSlot E M).val (ks w))
     (Q : SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st) : Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', SumAt k c P E M rounds wt ob sb tot lines d0 V (nxI c.X.T w) (w + 1) (w + 1) σ' st') st := by
   unfold Layer.WSlot.After at hA
   split at hA
@@ -400,7 +400,7 @@ theorem slot_step (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (h
   · exact (slot_full hp L he hw hA.1 (by rw [hV]; exact hA.2) Q).bind fun _ ⟨_, Q1⟩ ↦ slot_hop hp he hT hw Q1
 
 /-- **All slots.** -/
-theorem slot_loop (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {ks : Nat → List Claim} (hV : ∀ w < c.X.T, V w = (partSlot E M).val (ks w)) (hA : ∀ w < c.X.T, (partSlot E M).After w (ks w) d0) : ∀ m w, m + 1 + w = c.X.T → ∀ σ st,
+theorem slot_loop (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) {ks : Nat → List Claim} (hV : ∀ w < c.X.T, V w = (partSlot E M).val (ks w)) (hA : ∀ w < c.X.T, (partSlot E M).After w (ks w) d0) : ∀ m w, m + 1 + w = c.X.T → ∀ σ st,
     SumAt k c P E M rounds wt ob sb tot lines d0 V 766 w w σ st →
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', SumAt k c P E M rounds wt ob sb tot lines d0 V 877 c.X.T c.X.T σ' st') st
   | 0, w, hw, σ, st, Q => (slot_step hp L he hT (by omega) (hA w (by omega)) (hV w (by omega)) Q).mono fun st' ⟨σ', h⟩ ↦ ⟨σ', by

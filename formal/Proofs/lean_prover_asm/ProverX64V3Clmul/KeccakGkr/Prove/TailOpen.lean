@@ -44,15 +44,25 @@ theorem open_pd (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
       drive (c.w.prove pl c.committed c.output) c.sp c.pf = some (o, sp', pf'))
     (hpost : OpenKPost c.rt N σc c.X lines sh committed cl a sp pf c.os (hT c pv) d d') :
     PD c pl bl' d' := by
-  obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, -, -, -, -, htc⟩ := hpost
-  rw [hrdi] at hop htc
+  obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, w1, w2, w3, w4, hob, htc⟩ := hpost
+  rw [hrdi] at hop htc w1 w2 w3 w4
   rw [hrsi] at htc
-  obtain ⟨_, hdf, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
+  obtain ⟨_, hdf, _, _, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
   obtain ⟨lines', pv', hrun⟩ := h.tcall he hsc (fun p hp ↦ .inr (.inl hp)) hF hpos hbl' htc
   obtain ⟨-, -, hap, -, -⟩ := he.apart3
-  refine ⟨hdf, ⟨o, sp', pf', hdrive o sp' pf' hdr, lines', pv', σ2,
-    hrun.sub fun b hb ↦ List.mem_append_right _ hb,
-    openingAt_move hop fun p hp ↦ ⟨?_, rfl⟩⟩, fun b hb ↦ hpos b (hbl' b hb).1, hdisj⟩
+  -- The result's blocks are live, from what `open` handed out, so none of the run's others.
+  have hlv := hrun.frame.2.2.1
+  have hne : ∀ b ∈ bl', ∀ r ∈ claimBlocks ob sb, b ≠ r := fun b hb r hr e ↦ by
+    have h0 := inRange_first (hnb r hr).2.1
+    exact h.notGv hF (hbl' b hb).1 (hbl' b hb).2 (e ▸ h0) ((hnb r hr).2.2 _ h0).1
+  refine ⟨hdf, ⟨o, sp', pf', hdrive o sp' pf' hdr, lines', pv', σ2, ob, sb, claimBlocks ob sb,
+    hrun.sub fun b hb ↦ (List.mem_append.mp hb).elim (List.mem_append_right _) fun hb ↦ List.mem_append_left _ hb,
+    resAt_move (R := fun p ↦ InRange (reg c.m0 .rdi) 48 p ∨ InRegions (claimBlocks ob sb) p)
+      ⟨vecIn_of hop.1 w1 w2, vecIn_of hop.2 w3 (by rw [show ProverAsm.Statement.at' (ProverAsm.Statement.at' (reg c.m0 .rdi) 24) 8 = ProverAsm.Statement.at' (reg c.m0 .rdi) 32 from add_add_ofNat _ 24 8]; exact w4)⟩ fun p hp ↦ ⟨?_, rfl⟩,
+    rfl,
+    fun b hb ↦ (List.mem_append.mp hb).elim (fun hb ↦ hpos b (hbl' b hb).1) fun hb ↦ (hnb b hb).2.1,
+    List.pairwise_append.mpr ⟨hdisj, hob,
+      fun b hb r hr ↦ liveApart_ne hlv (hrun.blocks b (List.mem_append_right _ hb)).1 (hnb r hr).1 (hne b hb r hr)⟩⟩⟩
   rcases hp with hp | hp
   · -- The opening's 48 bytes.
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp

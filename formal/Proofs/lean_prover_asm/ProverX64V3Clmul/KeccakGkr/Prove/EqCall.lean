@@ -23,6 +23,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (ElemsAt SliceAt F192At)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -216,6 +217,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
     (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
+    (hnl : ∀ b ∈ σ2.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p)
     {nb : Region} (hnb0 : 0 < nb.2) (hnbl : nb ∈ σ2.live)
     (hnbB : ∀ p, InRange nb.1 nb.2 p → σc.own p ∨ (d.dmem.get? p).isNone ∨
       ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p)
@@ -230,7 +232,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     · exact .inl (he.scratch_call hr1 hp)
     · exact .inl (hW p hp)
     · exact .inr hp
-  have hR := hr.dispatch he hf hW' hkeep hdisp hnew hsi h.pos (nb := [nb]) fun b hb ↦ by
+  have hR := hr.dispatch he hf hW' hkeep hdisp hnew hsi hnl h.pos (nb := [nb]) fun b hb ↦ by
     rw [List.mem_singleton] at hb
     subst hb
     exact ⟨hnbl, fun p hp ↦ ⟨hnbB p hp, fun i hi hl ↦ hnbL i hi p hl hp⟩⟩
@@ -278,9 +280,9 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From `c227`**: `eq_table` on the instance, its buffer a new block of the run holding `eqM`,
 at `c244`, or a stop. -/
 theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X) {g : Nat → BitVec 64} {st : MachineState}
+    (heq : Mle.EqTab.EqTableIn AllocAbort c.rt c.Sc c.X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW1576⟩ := w227_ok
@@ -291,7 +293,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have h9 := he.shape.nLog_ge
   have hsg : ∀ b ∈ segBl c g, b ∈ clBl c g := fun b hb ↦
     List.mem_append_right _ (List.mem_cons_of_mem _ hb)
-  refine At2.walk hp hA w227 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine walkReach hp hA w227 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ hr ↦ ?_, trivial⟩
   let env := c227.envAt k g st.data
   have hb0 := region0 hA (A := c227) rfl
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
@@ -356,12 +358,12 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
       refine apart_of_bytes (by decide) (by rw [hil]; omega) fun i hi hin ↦ ?_
       obtain ⟨t, ht1, ht2, he'⟩ := frame_of_inRange hin
       exact (he.rd _ (hirb i hi).1).2.1 (by rw [he']; exact he.frame_stack (by omega))
-  refine (At2.callS (Stp := AtStop) hA hm hpc (heq c.S σc lines D c.output.instance) hpre rfl
+  refine sub_back (.tail _ (.head _)) hr hpc ((At2.callS (Stp := AllocAbort) hA hm hpc (heq c.S σc lines D c.output.instance) hpre rfl
     (σ := []) (res := []) (resM := eqRes) (p := 8) (lim := lim0) (clim := [cstk, (0, 512, 536)])
     (cp := []) (Rc := RcOf c env) e244 fun st2 hq ↦ ?_).mono
-    fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
+    fun _ h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
   obtain ⟨hsv, hdf2, -, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
-    hnew, hnb, harr, -⟩ := hq
+    hnew, hnb, harr, hnl⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   set N := 2 ^ c.output.instance.length with hN
   have hN59 : N < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) (by rw [hil]; exact h59)
@@ -449,7 +451,8 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (fun p hp ↦ by
       obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp
       exact he.frame_stack (by omega))
-    hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) harr (nb := (buf, 24 * N)) (by positivity) hlive
+    hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) harr
+    (ProverX64V3Clmul.KeccakGkr.SlotWeights.newLive_of hnl hown hnew) (nb := (buf, 24 * N)) (by positivity) hlive
     (fun p hp ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
       exact (hown j hj).imp_right .inl)

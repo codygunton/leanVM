@@ -313,7 +313,7 @@ theorem frame_top : fa m0 432 = rspOf m0 := by
 theorem to_end (hp : Placed code k) (hfree : FreeSpec rt S) (P : MuAtPre rt S σ s m0)
     {buf : BitVec 64} {σc : RtState} {st : MachineState} (A : AtTail k rt S σ s m0 buf σc st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      MuAtPost rt S σ s m0 st'.data) ∨ ProverAsm.Statement.AtAllocFailure st') st := by
+      MuAtPost rt S σ s m0 st'.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st') st := by
   have hT := P.T
   have htop := P.top
   have hb := base_toNat P

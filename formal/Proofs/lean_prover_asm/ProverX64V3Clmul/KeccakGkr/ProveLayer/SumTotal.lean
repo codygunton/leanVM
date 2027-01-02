@@ -58,7 +58,7 @@ section
 variable [Host] {k S : Nat} {c : LCall} {P d : Nat} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {st : MachineState} {V : WitLayer.WitV} {rounds wt ob sb q : BitVec 64} {cs : List Claim}
 
 /-- From `741` to the first slot. -/
-theorem sums_start (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) (Q : At741 k c P d V rounds wt ob sb q lines σc cs st) :
+theorem sums_start (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) (Q : At741 k c P d V rounds wt ob sb q lines σc cs st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ tot σ', SumAt k c P (partE c rounds wt ob sb q) (partM c P d V) rounds wt ob sb tot lines st.data.dmem (slotV (partE c rounds wt ob sb q) (partM c P d V) cs) 766 0 0 σ' st') st := by
   have H := Q.at_
   have hT1 : 1 ≤ c.X.T := by obtain ⟨_, _, _, _, _, _, h⟩ := H.run.disp.pub.topo; exact h
@@ -97,7 +97,7 @@ theorem sums_start (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (
   · exact ((arr_zero8 Z2 (n := 9216) (by decide)).same B3 (List.mem_cons_self ..) (by decide)).congr fun i _ ↦ (uW_zero i).symm
 
 /-- **The workers' sums are added up**, `741` to `883`. -/
-theorem sums_total (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) (Q : At741 k c P d V rounds wt ob sb q lines σc cs st) :
+theorem sums_total (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hT : 128 * c.X.T < 2 ^ 64) (Q : At741 k c P d V rounds wt ob sb q lines σc cs st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ tot σ', At883 k c P d rounds wt ob sb q tot (accF (slotV (partE c rounds wt ob sb q) (partM c P d V) cs) c.X.T) lines σ' st') st := by
   have hT1 : 1 ≤ c.X.T := by obtain ⟨_, _, _, _, _, _, h⟩ := Q.at_.run.disp.pub.topo; exact h
   refine bindR (sums_start hp L he hT Q) fun st1 ⟨tot, σ1, Q1⟩ _ ↦ bindR ((slot_loop hp L he hT (ks := fun w ↦ cs.filter (·.worker == w)) (fun _ _ ↦ rfl) Q.slots (c.X.T - 1) 0 (by omega) σ1 st1 Q1).mono fun _ h ↦ .inl h) fun st2 ⟨σ2, Q2⟩ _ ↦ ?_

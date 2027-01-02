@@ -105,6 +105,8 @@ theorem w64_ok :
     w64.S2.reg .rsp = some (.ptr 0 8) ∧ w64.S2.reg .rdi = some (times24 lenS) ∧
     writesWithin w64.S2 lim0 = true := by
   heavy_decide
+/-- `w94`'s leaf at a refused allocation: the alignment in RDI. -/
+theorem w94_rdi : w94.S1.reg .rdi = some (.lit 8) := by heavy_decide
 /-- `w94`'s stop leaf: RSP. -/
 theorem w94_ok : w94.S1.reg .rsp = some (.ptr 0 16) := by heavy_decide
 /-- `w94`'s leaf at `104`: the writes in the frame. -/

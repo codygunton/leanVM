@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Skip.Conf
 public import ProverX64V3Clmul.KeccakGkr.Skip.CofactorExec
 public import ProverX64V3Clmul.Pool.Basic
 
@@ -111,7 +112,7 @@ theorem raxAt_succ (n : Nat) : BitVec.ofNat 64 32 + raxAt n = raxAt (n + 1) := b
   simp only [raxAt, show 32 * (n + 1) = 32 * n + 32 by ring, BitVec.ofNat_add]
   bv_omega
 
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 theorem b91_at (hp : Placed code k) : b91.IsInfixAt Host.prog (k + b91Offset) :=
   b91_in_code.trans hp.1 (by decide)
@@ -159,8 +160,9 @@ theorem CofIn.congr [Kraken.Labels] {m m' : MachineData} {e w : Nat → Nat → 
 /-- **One iteration of the cofactor loop**, at pack `n`. -/
 theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn : n < 16)
     (st : MachineState) (hpc : st.pc = Host.addrOf (k + b91Offset)) (hin : CofIn st.data e w)
-    (hrax : reg st.data .rax = raxAt n) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hrax : reg st.data .rax = raxAt n) (hC : ∀ i < 4096, C.Rd (cBase st.data + BitVec.ofNat 64 i) ∧ C.Wr (cBase st.data + BitVec.ofNat 64 i))
+    (hS : ∀ p, InRange (reg st.data .rsp) 6304 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦
       st'.pc = (if n + 1 = 16 then Host.addrOf (k + b92Offset) else Host.addrOf (k + b91Offset)) ∧
       reg st'.data .rax = raxAt (n + 1) ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
@@ -248,7 +250,18 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
       r14 := hin.z14 }
   -- The run.
   obtain ⟨hx, hrx, hregs, hz12, hz14⟩ := cof_out
-  refine exec_at_ro (b91_at hp) cof.run hwf (fun _ h ↦ by rw [hx] at h; cases h) hpc hm
+  have hW : ProverAsm.Runtime.EnvIn C.Rd C.Wr env := by
+    have sub : ∀ {o l i : Nat}, o + l ≤ 6304 → i < l → C.Rd (reg m .rsp + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun ho hi ↦ by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact hS _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))
+    have c2 : ∀ i < 3616, C.Rd (b2 + BitVec.ofNat 64 i) ∧ C.Wr (b2 + BitVec.ofNat 64 i) := fun i hi ↦ by
+      have := hC (32 * n + i) (by omega)
+      rwa [hb2, BitVec.add_assoc, ← BitVec.ofNat_add]
+    refine envIn_regs ⟨⟨fun i hi ↦ ?_, .inl (by simp [env])⟩, ⟨fun i hi ↦ sub (o := 3360) (l := 320) (by omega) hi, .inl (by simp [env])⟩,
+      ⟨fun i hi ↦ (c2 i hi).1, .inr fun i hi ↦ (c2 i hi).2⟩, trivial⟩
+    have := sub (o := 3744 + 32 * n) (l := 1568) (i := i) (by omega) hi
+    rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+  refine exec_atC (b91_at hp) cof.run hwf (fun _ h ↦ by rw [hx] at h; cases h) hW hpc hm
     fun st' hm' hpc' ↦ .done _ ⟨?_, ?_, fun r hr ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, hm'.df, fun a ↦ ?_⟩
   -- Where it goes: back to `.LBB236_114` unless RAX reaches `0`.
   · rw [hx, Nat.add_assoc, b91_next] at hpc'
@@ -328,8 +341,9 @@ theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn 
 general registers, YMM12 and YMM14 (all eight lanes) kept, the cofactors (`cofByte`) written, every other byte kept. -/
 theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b91Offset)) (hin : CofIn st.data e w)
-    (hrax : reg st.data .rax = raxAt 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
+    (hrax : reg st.data .rax = raxAt 0) (hC : ∀ i < 4096, C.Rd (cBase st.data + BitVec.ofNat 64 i) ∧ C.Wr (cBase st.data + BitVec.ofNat 64 i))
+    (hS : ∀ p, InRange (reg st.data .rsp) 6304 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
       reg st'.data .rax = raxAt 16 ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧
@@ -356,7 +370,8 @@ theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineS
     split
     · rfl
     · exact hin.cMap i hi
-  refine (cof_iter hp hn s hpc hin' hrax).mono fun s' ⟨hpc', hrax', hregs', h12', h14', hdf', hmem'⟩ ↦ ?_
+  refine (cof_iter hp hn s hpc hin' hrax (fun i h ↦ by rw [hcB]; exact hC i h)
+    (by rw [hregs .rsp (by decide)]; exact hS)).monoR fun s' ⟨hpc', hrax', hregs', h12', h14', hdf', hmem'⟩ ↦ ?_
   have hcomb : ∀ a, s'.data.dmem.get? a = if (a - cBase m0).toNat < 4096 ∧
       (a - cBase m0).toNat % 512 / 32 < n + 1
       then some (cofByte e w (a - cBase m0).toNat) else m0.dmem.get? a := by

@@ -67,6 +67,22 @@ theorem ground_none_of_load {env : Env} {r : Nat} {s : Sponge} (h : FsAt env.mem
     rw [NativeRustcProverX64.Transcript.load_word h8] at h0
     exact absurd h0 (by decide)
 
+/-- **A sponge with no grind's challenge waiting** has its tag load as `0`. -/
+theorem load_of_ground_none {env : Env} {r : Nat} {s : Sponge} (h : FsAt env.mem0 (env.base r) s)
+    (hg : s.ground = none) : env.load r 0 8 = 0 := by
+  obtain ⟨B, hB, hat⟩ := h
+  have ht : B.take 8 = wordBytes 0 := by
+    obtain ⟨_, spare, _, rfl⟩ := hB
+    rw [hg, NativeProver.Transcript.groundBytes_none, List.append_assoc, List.append_assoc,
+      List.take_left' (length_wordBytes 0)]
+  have h8 : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 0) (B.take 8) := fun i hi ↦ by
+    rw [List.length_take] at hi
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, List.getElem_take]
+    exact hat i (by omega)
+  rw [ht] at h8
+  rw [NativeRustcProverX64.Transcript.load_word h8]
+  rfl
+
 end
 
 end
@@ -181,7 +197,7 @@ theorem RunAt.state (he : Entry c) (h : RunAt c lines bl sp σc d) (hk : Kept d.
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hs q (hnS q (Disp.shared_of_array hT hq))
   refine ⟨ProverX64V3Clmul.KeccakGkr.SlotWeights.Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
-      fun p hp ↦ ?_, h.keep, h.blocks,
+      fun p hp ↦ ?_, h.keep, h.newLive, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
@@ -229,6 +245,7 @@ theorem PAcc.state (he : Entry c) (h : PAcc c sp g d) (hk : Kept d.dmem d'.dmem)
 theorem RunAt.toRunT (h : RunAt c lines bl sp σc d) : RunT c lines bl sp c.pf c.h.proof σc d where
   frame := h.frame.mono (fun _ hp ↦ .inl hp) fun _ hp ↦ .inl hp
   keep := fun b hb hpos _ hnl ↦ h.keep b hb hpos hnl
+  newLive := fun b hb hnb p hp ↦ (h.newLive b hb hnb p hp).elim .inl fun h' ↦ .inr (h'.elim .inl fun h'' ↦ .inr (.inl h''))
   blocks := fun b hb ↦ ⟨(h.blocks b hb).1, fun p hp ↦ ((h.blocks b hb).2 p hp).elim .inl
     fun h' ↦ .inr (h'.elim .inl fun h'' ↦ .inr (.inl h''))⟩
   blOff := fun b hb p hp ↦ ⟨(h.blOff b hb p hp).1, fun h' ↦ (h.blOff b hb p hp).2 (.inl h'),

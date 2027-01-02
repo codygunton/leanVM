@@ -75,15 +75,15 @@ end
 
 public section
 
-sym_walk kcnA := run Row.layerCode jumpTargets [413, 9364] 406 (cnS 8)
-sym_walk kcnB := run Row.layerCode jumpTargets [406, 421, 9364] 413 (cnS 0)
-sym_walk ksm0 := run Row.layerCode jumpTargets [424] 421 sm0
-sym_walk ksm := run Row.layerCode jumpTargets [424, 436] 424 smS
+sym_walk kcnA := run Rows.layerCode jumpTargets [413, 9364] 406 (cnS 8)
+sym_walk kcnB := run Rows.layerCode jumpTargets [406, 421, 9364] 413 (cnS 0)
+sym_walk ksm0 := run Rows.layerCode jumpTargets [424] 421 sm0
+sym_walk ksm := run Rows.layerCode jumpTargets [424, 436] 424 smS
 
-theorem okcnA : ∃ lv, run Row.layerCode jumpTargets [413, 9364] 406 (cnS 8) = some lv ∧ lv.all (fun lf ↦ deadLf cnDead lf || [toCa].any (·.ok lf)) = true := ⟨_, kcnA, by heavy_decide⟩
-theorem okcnB : ∃ lv, run Row.layerCode jumpTargets [406, 421, 9364] 413 (cnS 0) = some lv ∧ lv.all (fun lf ↦ deadLf cnDead lf || [toCb 406 true, toCb 421 false].any (·.ok lf)) = true := ⟨_, kcnB, by heavy_decide⟩
-theorem oksm0 : ∃ lv, run Row.layerCode jumpTargets [424] 421 sm0 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSm0].any (·.ok lf)) = true := ⟨_, ksm0, by heavy_decide⟩
-theorem oksm : ∃ lv, run Row.layerCode jumpTargets [424, 436] 424 smS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSm 424 true, toSm 436 false].any (·.ok lf)) = true := ⟨_, ksm, by heavy_decide⟩
+theorem okcnA : ∃ lv, run Rows.layerCode jumpTargets [413, 9364] 406 (cnS 8) = some lv ∧ lv.all (fun lf ↦ deadLf cnDead lf || [toCa].any (·.ok lf)) = true := ⟨_, kcnA, by heavy_decide⟩
+theorem okcnB : ∃ lv, run Rows.layerCode jumpTargets [406, 421, 9364] 413 (cnS 0) = some lv ∧ lv.all (fun lf ↦ deadLf cnDead lf || [toCb 406 true, toCb 421 false].any (·.ok lf)) = true := ⟨_, kcnB, by heavy_decide⟩
+theorem oksm0 : ∃ lv, run Rows.layerCode jumpTargets [424] 421 sm0 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSm0].any (·.ok lf)) = true := ⟨_, ksm0, by heavy_decide⟩
+theorem oksm : ∃ lv, run Rows.layerCode jumpTargets [424, 436] 424 smS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSm 424 true, toSm 436 false].any (·.ok lf)) = true := ⟨_, ksm, by heavy_decide⟩
 
 /-! ## Values of sixteen bits -/
 
@@ -144,7 +144,7 @@ theorem count_mem (he : LEntry c) {i : Nat} (H : AtL k c lines bl sp' pf' pv σc
     rw [inc_ap (by omega), n64 (n := 65536) (by omega)]
 
 /-- **The counts of the digits**, two a turn. -/
-theorem counts_run (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 406 s) (hg : (g, 12800) ∈ bl) (hb : B ∈ bl) (hne : B ≠ (g, 12800)) (hr : Sub B r 514) (hds : ∀ p, ds p < 256)
+theorem counts_run (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 406 s) (hg : (g, 12800) ∈ bl) (hb : B ∈ bl) (hne : B ≠ (g, 12800)) (hr : Sub B r 514) (hds : ∀ p, ds p < 256)
     (hD : Arr 8 s.data.dmem g 1600 ds) (r13 : reg s.data .r13 = g) (rsi : reg s.data .rsi = r) :
     ∀ m i, m + 1 + i = 800 → ∀ st, AtL k c lines bl sp' pf' pv σc 406 st → Ke c cnR [(0, 16)] (fun _ ↦ False) (InRange r 514) σc σc s st → reg st.data .rax = BitVec.ofNat 64 (16 * i + 8) → Arr 2 st.data.dmem r 257 (cntF ds (2 * i)) →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 421 st' ∧ Ke c cnR [(0, 16)] (fun _ ↦ False) (InRange r 514) σc σc s st' ∧ Arr 2 st'.data.dmem r 257 (cntF ds keccakBits)) st := by
@@ -232,7 +232,7 @@ theorem smV_low {env : Env} {a : Nat} (ha : a + 4 ≤ 256) (h0 : (env.regs .rax)
     exact mrg_ap (smV_low ha h0 hw j (by omega)) (by omega)
 
 /-- **The starts of the buckets**: the sums of the counts, four a turn. -/
-theorem sums_loop (hp : Placed Row.layerCode k) (he : LEntry c) (hb : B ∈ bl) (hr : Sub B r 514) (r15 : reg s.data .r15 = r + 8#64) :
+theorem sums_loop (hp : Placed Rows.layerCode k) (he : LEntry c) (hb : B ∈ bl) (hr : Sub B r 514) (r15 : reg s.data .r15 = r + 8#64) :
     ∀ m i, m + 1 + i = 64 → ∀ st, AtL k c lines bl sp' pf' pv σc 424 st → Ke c cnR [(0, 16)] (fun _ ↦ False) (InRange r 514) σc σc s st → reg st.data .rcx = BitVec.ofNat 64 (4 * i) → (reg st.data .rax).toNat % 65536 = startsOf ds (4 * i) →
       Arr 2 st.data.dmem r 257 (mixF ds (4 * i)) →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 436 st' ∧ Ke c cnR [(0, 16)] (fun _ ↦ False) (InRange r 514) σc σc s st' ∧ Arr 2 st'.data.dmem r 257 (startsOf ds)) st := by
@@ -304,7 +304,7 @@ theorem sums_loop (hp : Placed Row.layerCode k) (he : LEntry c) (hb : B ∈ bl) 
       omega
 
 /-- From the counts to the starts. -/
-theorem sums_run (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 421 s) (hb : B ∈ bl) (hr : Sub B r 514) (r15 : reg s.data .r15 = r + 8#64) (rsi : reg s.data .rsi = r)
+theorem sums_run (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 421 s) (hb : B ∈ bl) (hr : Sub B r 514) (r15 : reg s.data .r15 = r + 8#64) (rsi : reg s.data .rsi = r)
     (hA : Arr 2 s.data.dmem r 257 (cntF ds keccakBits)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 436 st' ∧ Ke c cnR [(0, 16)] (fun _ ↦ False) (InRange r 514) σc σc s st' ∧ Arr 2 st'.data.dmem r 257 (startsOf ds)) s := by
   refine Hs.goW hp he [(r, 2)] (vals [BitVec.ofNat 64 0]) oksm0 ⟨rfl, trivial⟩ rfl ⟨?_, trivial⟩ (ap_one _ _) trivial ⟨?_, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial ⟨ours0 rfl, trivial⟩ ⟨fun st' H' W ↦ ?_, trivial⟩

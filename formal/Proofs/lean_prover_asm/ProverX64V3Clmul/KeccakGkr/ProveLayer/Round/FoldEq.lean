@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open ToRound
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 
@@ -74,9 +74,9 @@ public section
 
 /-! ## The calls -/
 
-theorem fold_eq_site : (6816, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem fold_malloc_site : (6825, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem fold_malloc_null : ∃ lv, run Row.layerCode jumpTargets [] 6826 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10626 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem fold_eq_site : (6816, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem fold_malloc_site : (6825, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem fold_malloc_null : ∃ lv, run Rows.layerCode jumpTargets [] 6826 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10626 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 /-- The word of a `usize`. -/
 theorem word_usize {d : DataMem} {p : BitVec 64} {v : Nat} (h : ProverAsm.Statement.Commit.UsizeAt d p v) : WordAt d p 8 v := by

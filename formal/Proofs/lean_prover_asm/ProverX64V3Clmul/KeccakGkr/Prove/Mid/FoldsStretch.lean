@@ -55,15 +55,16 @@ theorem folds_746_883 (hp : Placed WitnessProve.code k) (he : Entry c) {kT kn : 
     fun st' h ↦ h.imp_right fun ⟨_, _, _, E⟩ ↦ E.cut he hA hr
 
 /-- **From the groups to the `BitFold`s** (`702 → 883`). -/
-theorem folds_702_883 : Folds883Stmt FoldsNeed := fun hp he hH hA ↦ by
+theorem folds_702_883 : Folds883Stmt FoldsNeed := by
+  intro k c g st hp he hH hA
   obtain ⟨⟨kT, kn, hD⟩, hmal, htls, hplt⟩ := hH
-  have hex : ProverAsm.Runtime.AllocExits (foldCalls kT kn) := foldCalls_exits
-  have h731 : ∀ {g st}, At2 _ _ 2008 (Out _) NoH c731 (P731 _) g st (rtRel (RelC _)) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At2 _ _ 2008 (Out _) NoH c883 (P883 _) g' st' (rtRel (RelC _))) st := fun h ↦
-    (c731_step hp he htls hplt h).bind fun _ ⟨_, h⟩ ↦ (c745_step he hp h).bind fun _ ⟨g', h⟩ ↦
-      (folds_746_883 hp he hD h).mono fun _ h ↦ h.imp (fun h ↦ (claimNull_ok hex).1 _ h) fun h ↦ ⟨g', h⟩
-  refine (c702_step hp he hmal hA).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦ h.elim (fun ⟨_, h⟩ ↦ ?_) fun ⟨_, h⟩ ↦ h731 h
-  exact (c724_step hp he h).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ h731 h
+  have h731 : ∀ {g st}, At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g st (rtRel (RelC c)) →
+      Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g' st' (rtRel (RelC c))) st := fun h ↦
+    thenRun (c731_step hp he htls hplt h) fun _ ⟨_, h⟩ ↦ thenRun (c745_step he hp h) fun _ ⟨g', h⟩ ↦
+      (folds_746_883 hp he hD h).mono fun _ h ↦ h.imp (fun h ↦ .inr ⟨kT, kn, hD.tramp, hD.new, h⟩) fun h ↦ ⟨g', h⟩
+  refine (eventually_reaches (c702_step hp he hmal hA)).bind fun _ ⟨h, hr⟩ ↦ h.elim (fun hb ↦ ?_) fun ⟨_, h⟩ ↦ (h731 h).mono fun _ ↦ Or.imp_left (·.up hr)
+  refine (eventually_reaches (back_go ret724 hb fun _ h ↦ c724_step hp he h)).bind fun _ ⟨h, hr2⟩ ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦
+    (h731 h).mono fun _ ↦ Or.imp_left (·.up (hr.trans hr2))
 
 end
 

@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Prove (scratchBlocks)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Layer.Bind
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs LayerEntry LayerRefused layerCode)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs LayerEntry layerCode)
 
 @[expose] public section
 
@@ -76,7 +76,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.apart_byte (h : LRun c
   apart_not (h.frame.2.2.1.2.2 b (h.blocks b hb).1).2.1 (h.frame.2.2.1.2.2 b' (h.blocks b' hb').1).2.1 hA hq
 
 /-- **The entry's bounds.** -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry.short {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} {a : LayerArgs} {m0 : MachineData} (h : LayerEntry rt S tb cell off a d m0)
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.short {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} {a : LayerArgs} {m0 : MachineData} (h : LayerEntry rt S tb cell off a d m0)
     (he : LEntry (a.call rt S m0)) : ShortIn a := by
   refine ⟨h.ground, h.proof, ?_⟩
   have h1 : a.table.1.toNat + 8 * a.table.2 ≤ 2 ^ 64 := (he.rsOk (a.table.1, 8 * a.table.2) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_self ..)))))).1
@@ -125,7 +125,7 @@ theorem bind_keep (he : LEntry (a.call rt S m0)) {m : MachineData} (R : LRun (a.
 theorem CoefCut.step (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S m0)) (hF : ShortIn a) {st : MachineState}
     (H : CoefCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ st.data) (hpc : st.pc = Host.addrOf (k + 6702)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 6709) ∧ ∃ ch sp' pf' pv' σ', RoundCut rt S a d i m0 lines P h x ch base tw ts padsW pads sp' pf' pv' σ' st'.data) ∨
-      LayerRefused k st st') st := by
+      Refused k st st') st := by
   set c := a.call rt S m0 with hc
   set n := a.claim.point.length with hn
   have hM := H.model

@@ -19,7 +19,7 @@ open ProverAsm.Statement.TranscriptTier (Region VecHdr InRegions psSize)
 open ProverAsm.Contract.Prove.Cut (Saved)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
-open Row (rbpSlots)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
 @[expose] public section
