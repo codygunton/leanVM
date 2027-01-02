@@ -195,7 +195,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
         refine T.live _ hl (fun h ↦ N.hp.offX _ h _ (inRange_self hpos) (S0.shX _ hs)) fun h ↦ ?_
         rw [h] at hs hpos
         exact (H.gOff _ (inRange_self hpos)).1 hs)
-      fun b hb ↦ (T.back b hb).imp_right fun h x hx hx' ↦ h x hx hx'.1
+      fun b hb ↦ (T.back b hb).imp_right fun h x hx hx' ↦ (h x hx).1 hx'.1
   have hkept : KeptOff (fun x ↦ σ.own x ∨ InRange G (24 * gcap) x) st.data.dmem s3.data.dmem := fun x hn hm ↦ by
     by_cases hs : skipK.Stk c x
     · exact (T.ls.stk x hs).1

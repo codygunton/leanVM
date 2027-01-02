@@ -57,7 +57,7 @@ structure TailOut [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (G : Bi
   zLive : (Z, 1944) ∈ σ'.live
   zOff : ∀ q, InRange Z 1944 q → ¬ X q ∧ ¬ skipK.Stk c q
   live : ∀ x ∈ σ.live, x ∉ Sl → x ≠ (G, 24 * gcap) → x ∈ σ'.live
-  back : ∀ x ∈ σ'.live, x ∈ σ.live ∨ ∀ q, InRange x.1 x.2 q → ¬ X q
+  back : ∀ x ∈ σ'.live, x ∈ σ.live ∨ ∀ q, InRange x.1 x.2 q → ¬ X q ∧ ¬ skipK.Stk c q
   threads : SameThreads σ σ'
 
 end
@@ -267,14 +267,14 @@ theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
         have h := A.back x hx
         rw [lv3, lv2] at h
         rcases List.mem_cons.mp h with rfl | h
-        · exact .inr fun q hq h ↦ (hZo q hq).1 (hXL q h)
+        · exact .inr fun q hq ↦ ⟨fun h ↦ (hZo q hq).1 (hXL q h), (hZo q hq).2⟩
         · rcases List.mem_cons.mp h with rfl | h
-          · exact .inr fun q hq h ↦ (Bo q hq).1 (by
+          · exact .inr fun q hq ↦ ⟨fun h ↦ (Bo q hq).1 (by
               by_cases hg : InRange G (24 * gcap) q
               · exact .inr ⟨(G, 24 * gcap), by simp, hg⟩
-              · exact .inl ⟨h, hg⟩)
+              · exact .inl ⟨h, hg⟩), (Bo q hq).2⟩
           · rcases k1 x h with rfl | h
-            · exact .inr fun q hq h ↦ (Qo q hq).1 h
+            · exact .inr fun q hq ↦ Qo q hq
             · exact .inl h
       threads := ⟨A.th.1.trans (t3.1.trans (t2.1.trans t1.1)), A.th.2.trans (t3.2.trans (t2.2.trans t1.2))⟩ }
 
