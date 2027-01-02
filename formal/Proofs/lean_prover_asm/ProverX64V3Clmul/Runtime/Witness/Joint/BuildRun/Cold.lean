@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # A state at directive 118 with no pool and two threads in `TOPOLOGY`
 
-**`cold_build_run`**: `ColdBuildPre` holds at a state, with each of its clauses, for the run of `Args.lean` (a row in each table, a page, the lanes of one `KECCAK`). `TOPOLOGY` counts two threads and no pool is
+**`cold_of_grown`**: `ColdBuildPre` holds at a state, with each of its clauses, for the run of `Args.lean` (a row in each table, a page, the lanes of one `KECCAK`). `TOPOLOGY` counts two threads and no pool is
 set up, so the pool that this run sets up has two. **`cold_stops_premises`**: on the model host `host2`, where the library is code (`LibcWitness`), all premises of `coldPowersStops`
 (C7.08:stopsAfter1856, part 2) hold at one state: the placed code, the library's contracts from the one model library (`BuildCalls`), the stacks, `StopFacts` and `ColdBuildPre`.
 
