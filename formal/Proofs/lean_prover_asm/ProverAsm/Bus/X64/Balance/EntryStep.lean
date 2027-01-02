@@ -68,11 +68,23 @@ theorem c0_regions_g1 {d : MachineData} : (c0.envAt k (g1 m0) d).regions = start
   rw [regions_setG (by decide), regions_setG (by decide)]
   rfl
 
+omit [Host] in
+/-- **RSP at a cut** whose first region is the frame, with RSP 8 into it. -/
+theorem cut_rsp [Host] {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st (rtRel σ0.own))
+    (h0 : c.rs[0]? = some (17, fsz + 72)) (hr : c.S.reg .rsp = some (.ptr 0 8)) :
+    rspOf st.data = rspOf m0 - BitVec.ofNat 64 fsz + 8#64 := by
+  rw [show rspOf st.data = _ from hA.m.regs .rsp _ hr]
+  show (c.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
+  rw [Env.base_eq (region0 hA h0)]
+  rfl
+
 /-- **The start to `c46`**: from `BalanceInputs`, with `malloc`'s contract on `Sr` bytes of stack below the frame,
-the run is at a stop or at `c46`. -/
+the run is at `c46`, the return of that call. The panics before it (1244, 28) are not reached: the bytecode has sixteen
+columns. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
-    (h : BalanceInputs rt S σ0 a m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨
+    (h : BalanceInputs rt S σ0 a m0) (hi : rt.Inv σ0 m0.dmem) :
+    Eventually (step1 Host.exe) (fun st => ∃ c, Reaches ⟨m0, Host.addrOf (k + c0.i)⟩ c ∧ Returned k 45 "malloc" c st ∧
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) ⟨m0, Host.addrOf
           (k + c0.i)⟩ := by
   have hS : fsz ≤ S := by omega
@@ -109,25 +121,26 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       Sy.reg .rsp = some (.ptr 0 0) → (sv σ 35).eval (c0.envAt k (g1 m0) m0) = 0 →
       ((sv σ 36).eval (c0.envAt k (g1 m0) m0)).toNat = 256 →
       Match (c0.envAt k (g1 m0) m0) Sy st1.data →
-      Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46) →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46) → Reaches ⟨m0, Host.addrOf (k + c0.i)⟩ st1 →
+      Eventually (step1 Host.exe) (fun st => ∃ c, Reaches ⟨m0, Host.addrOf (k + c0.i)⟩ c ∧ Returned k 45 "malloc" c st ∧
         ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c46 (P46 rt σ0 m0 a) g st (rtRel σ0.own)) st1 := by
-    intro σ Sy st1 hok hcov hw hσa hrdiS hrspS h35 h36 hm hpc
+    intro σ Sy st1 hok hcov hw hσa hrdiS hrspS h35 h36 hm hpc hreach
     have hk1 : Kept (m0.dmem) st1.data.dmem := hm.kept_ro hA1.wf
     have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := Kept.toRel hk1
     have hrsp := call_rsp hA1 rfl hm hrspS
-    have hrt1 := rtAt_leaf h.toBalanceEntry hS hA1 rfl hm hw (rtAt_entry h.toBalanceEntry)
+    have hrt1 := rtAt_leaf h.toBalanceEntry hS hA1 rfl hm hw (rtAt_entry h.toBalanceEntry hi)
     have hPc := callee_rtPre h.toBalanceEntry hSr hrsp hk0 hrt1
     have hrdi : (reg st1.data .rdi).toNat = 256 := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdiS]
       show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
       rw [e31]
       decide
-    refine Eventually.mono (At2.call (B := c46) (H' := Hp σ0 m0) (P' := P46 rt σ0 m0 a) hA1 hm hpc (hmal σ0)
+    refine Eventually.mono (eventually_reaches (At2.call (B := c46) (H' := Hp σ0 m0) (P' := P46 rt σ0 m0 a) hA1 hm hpc (hmal σ0)
       ⟨hPc, by rw [hrdi]; decide, ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp (by decide) (hm.df.trans hdf)⟩ rfl (σ := σ) (res := [(.rax, 33)]) (resM := []) (p := 7) (lim :=
         limE) (clim := []) (cp := [])
       (Rc := fun q => σ0.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
-      hok ?_) fun st2 h2 => .inr ⟨_, h2⟩
+      hok ?_)) fun st2 ⟨h2, hr2⟩ => ⟨st1, hreach, ⟨hpc.1, hpc.2, hr2, h2.pc.trans hpc.2.symm, by
+        rw [cut_rsp h2 rfl rfl, hrsp]⟩, _, h2⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
     refine ⟨?_, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -179,9 +192,25 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
         · exact .inl h
         · exact hk0.isNoneRt h
         · exact h.elim
+  -- the call is reached
+  suffices hlf : Eventually (step1 Host.exe) (fun st1 => ∃ (σ : List (Nat × Sym)) (Sy : SState),
+      callOk2 σ [(.rax, 33)] [] c0 c46 7 Sy limE [] [] = true ∧
+      (c0.dirty ++ limE).all (covered σ (exOf [(.rax, 33)] []) c0 c46) = true ∧
+      writesWithin Sy limE = true ∧ (∀ j < 8, sv σ (23 + j) = .var (23 + j)) ∧ Sy.reg .rdi =
+          some (.bin .shl .W64 (.var 31) (.lit 4)) ∧
+      Sy.reg .rsp = some (.ptr 0 0) ∧ (sv σ 35).eval (c0.envAt k (g1 m0) m0) = 0 ∧
+      ((sv σ 36).eval (c0.envAt k (g1 m0) m0)).toNat = 256 ∧
+      Match (c0.envAt k (g1 m0) m0) Sy st1.data ∧
+      Stop.Ok (c0.envAt k (g1 m0) m0) k st1 (.call "malloc" 46)) ⟨m0, Host.addrOf (k + c0.i)⟩ from
+    (eventually_reaches hlf).bind fun st1 ⟨⟨_, _, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩, hr⟩ =>
+      hcall h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 hr
   refine At2.walk hp hA1 (cuts := cuts) (jt := jumpTargets) w0 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => (stop_leaf hp hA1 rfl hm w_panic_rsp.1 (by decide) hpc).mono fun _ h => .inl h,
+  refine ⟨fun st' ⟨_, hc, _⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  · have hc := hc.1
+    simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, Sym.eval] at hc
+    rw [e27, hB] at hc
+    exact absurd (by simpa using hc) (ofNat_ne (by omega : 2 ^ a.L.logBytecode < 2 ^ 64) hpos)
   · -- the 32-bit `div`: both operands below `2^32`
     obtain ⟨d, pc⟩ := st'
     change pc = Host.addrOf (k + 33) at hpc
@@ -201,12 +230,15 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       (by rw [hrdx]; rfl) (by rw [hrbx]; exact low32_ne h32.2 hpos)
       (by rw [hrax, hrbx, hq32, hq]; exact e31) (by rw [hrax, hrbx, hr32, hr]; exact e32)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD33 hA1.wf ⟨trivial, rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun st1 ⟨hm1, _, hpc1⟩ => (stop_leaf hp hA1 rfl hm1 w_panic_rsp.2.2 (by decide) hpc1).mono fun _ h => .inl h,
-        fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-    exact hcall e33_ok.1 e33_ok.2.1 e33_ok.2.2 (by decide) wD_malloc_rdi.2.1 wD_malloc_rdi.2.2.2
-      (by show UnOp.apply .trunc .W32 ((c0.envAt k (g1 m0) m0).vars 32) = 0; rw [e32]; rfl)
-      (by show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
-          rw [e31]; decide) hm1 hpc1
+      ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+    · have hc1 := hc1.1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval] at hc1
+      rw [e31] at hc1
+      exact absurd hc1 (by decide)
+    exact .done _ ⟨_, _, e33_ok.1, e33_ok.2.1, e33_ok.2.2, by decide, wD_malloc_rdi.2.1, wD_malloc_rdi.2.2.2,
+      by show UnOp.apply .trunc .W32 ((c0.envAt k (g1 m0) m0).vars 32) = 0; rw [e32]; rfl,
+      by show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
+         rw [e31]; decide, hm1, hpc1⟩
   · -- the 64-bit `div`
     obtain ⟨d, pc⟩ := st'
     change pc = Host.addrOf (k + 23) at hpc
@@ -222,12 +254,14 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fs
       (by rw [hrdx]; rfl) (by rw [hrbx]; exact ofNat_ne (by omega) hpos)
       (by rw [hrax, hrbx, hq64, hq]; exact e31) (by rw [hrax, hrbx, hr64, hr]; exact e32)) fun s' ⟨hps, hms⟩ => ?_
     refine walk_then hp wD23 hA1.wf ⟨rfl, trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_,
-        fun st1 ⟨hm1, _, hpc1⟩ => (stop_leaf hp hA1 rfl hm1 w_panic_rsp.2.1 (by decide) hpc1).mono fun _ h => .inl h,
-        trivial⟩
-    exact hcall e23_ok.1 e23_ok.2.1 e23_ok.2.2 (by decide) wD_malloc_rdi.1 wD_malloc_rdi.2.2.1 e32
-      (by show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
-          rw [e31]; decide) hm1 hpc1
+      ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, trivial⟩
+    · exact .done _ ⟨_, _, e23_ok.1, e23_ok.2.1, e23_ok.2.2, by decide, wD_malloc_rdi.1, wD_malloc_rdi.2.2.1, e32,
+        by show (BinOp.apply .shl .W64 ((c0.envAt k (g1 m0) m0).vars 31) (BitVec.ofNat 64 4)).toNat = 256
+           rw [e31]; decide, hm1, hpc1⟩
+    · have hc1 := hc1.1
+      simp only [SBool.eval, CmpOp.apply, Sym.eval] at hc1
+      rw [e31] at hc1
+      exact absurd hc1 (by decide)
 
 end
 

@@ -112,7 +112,7 @@ theorem c_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
   obtain ⟨hbs', hbg'⟩ := hbs'
   rw [← hsp1] at hbs'
   rw [← hgp1] at hbg'
-  refine .done _ ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', ⟨it1.sp, it1.gp, it1.idx, some (G, rows, z + rows, n)⟩,
+  refine .done _ ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', ⟨it1.sp, it1.gp, it1.idx, some (G, rows, z + rows, n)⟩, ⟨hsp1, hgp1⟩,
     ⟨by simpa only [off, BitVec.add_zero] using keep (w := 0) (by omega) (by omega) (by simpa only [off, BitVec.add_zero] using h0), keep (by omega) (by omega) h16, keep (by omega) (by omega) h32,
       keep (by omega) (by omega) h40', keep (by omega) (by omega) h48, hidx,
       ⟨keep (by omega) (by omega) hG, keep (by omega) (by omega) hrows, ?_, ?_,

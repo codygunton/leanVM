@@ -144,6 +144,9 @@ theorem wwBack : writesWithin wRq.S0 [(6, 0, 24)] = true := by decide +kernel
 theorem regCall : wEntry.S1.reg .rdi = some n24S ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) := by
   decide +kernel
 
+/-- `handle_error`'s alignment where `malloc` failed. -/
+theorem regPm : wPm.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 /-- `lo`'s limbs at the reduction: the pair's first scalar. -/
 theorem loRq : sv (σRq wHd.S0) 50 = .load 5 0 8 ∧ sv (σRq wHd.S0) 51 = .load 5 8 8 ∧
     sv (σRq wHd.S0) 52 = .load 5 16 8 := by

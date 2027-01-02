@@ -219,7 +219,7 @@ def accumulateRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
 /-- `accumulate_form`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `80` more for each level of a `Sum` (`accumulate_form`
 recurses on a `Sum`'s children: five pushes, 32 bytes of locals and the callee's return address a level; its caller bounds the coordinates' height): the
 calling rule; the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `base` in RDX; the form `f` at RCX, its products' buffer
-of `cap` entries at `pp`, a live heap block; the read-only data `accumulateRodata` in place, none of the runtime's. -/
+of `cap` entries at `pp`, a live heap block (with no entry its address is not stated); the read-only data `accumulateRodata` in place, none of the runtime's. -/
 def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
@@ -230,7 +230,7 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
     Balance.BusFormAt m.dmem (reg m .rcx) f ∧ UsizeAt m.dmem (off (reg m .rcx) 32) pp.toNat ∧
     UsizeAt m.dmem (off (reg m .rcx) 24) cap ∧ (cap = 0 ∨ (pp, 40 * cap) ∈ σ.live) ∧
     Statement.TableDataAt m.dmem accumulateTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem accumulateFormJT accumulateFormArms ∧
-    Regions σ m S' ([(reg m .rcx, 72), (reg m .rsi, 24), (pp, 40 * cap)] ++
+    Regions σ m S' ([(reg m .rcx, 72), (reg m .rsi, 24)] ++ [(pp, 40 * cap)].filter (0 < ·.2) ++
       [(BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8), 24 * f.coeffs.size)] ++ accumulateRodata) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 72 p ∧ ¬ InRange pp (40 * cap) p ∧
       ¬ InRange (BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rcx) 8) 8)) (24 * f.coeffs.size) p
@@ -303,7 +303,7 @@ of a `Sum` (`push_terms` recurses on a `Sum`'s children: six pushes, 56 bytes of
 address a level; its caller bounds the coordinates' height): the calling rule; the runtime at `σ`; the
 coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each `Public(s)` of `c` naming a column
 `public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
-terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block; the constant `k` at R8; the read-only
+terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block (with no entry its address is not stated); the constant `k` at R8; the read-only
 data `pushTermsRodata` in place, none of the runtime's. -/
 def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
@@ -315,7 +315,8 @@ def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Pr
     TermsAt m.dmem (reg m .rcx) tp ts ∧ UsizeAt m.dmem (reg m .rcx) cap ∧ (cap = 0 ∨ (tp, 48 * cap) ∈ σ.live) ∧
     BytesAt m.dmem (reg m .r8) k.toBytes ∧
     Statement.TableDataAt m.dmem pushTermsTable ∧ ProverX64V3Clmul.Shim.RelJtAt m.dmem pushTermsJT pushTermsArms ∧
-    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24), (tp, 48 * cap)] ++ pushTermsRodata) ∧
+    Regions σ m S' ([(reg m .rcx, 24), (reg m .rsi, 24), (reg m .r8, 24)] ++ [(tp, 48 * cap)].filter (0 < ·.2) ++
+      pushTermsRodata) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S' p ∧ ¬ InRange (reg m .rcx) 24 p ∧ ¬ InRange (reg m .r8) 24 p ∧
       ¬ InRange tp (48 * cap) p
 
@@ -434,9 +435,10 @@ def messageSmallRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
   Statement.tableRegions messageSmallTables ++ Statement.vtableRegions (Statement.dispatchVtables messageSmallVtables)
 
 /-- `message_small`'s entry state, with `S` bytes of stack: the calling rule; the runtime at `σ`; the result's 48 bytes at RDI;
-the summand `s` at RSI; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
+the summand `s` at RSI, its 96 bytes not wrapping around; its state, one `F192x8` a column of its width, at RDX, RCX, not wrapping around; `eqr` at R8, R9; `half` and
 `at_one` on the stack. The summand, the state, `eqr`, the table and the vtables (`messageSmallRo`) are in the bytes `inputs`, off the stack, apart from
-the result and not the runtime's.
+the result and not the runtime's. Nor are the two words of the arguments on the stack, which the code reads after its allocations, and they are apart
+from the result.
 
 `half ≤ 4` and `half ≤ |eqr|` are the bounds checks of the closures, which read `v[half + i]` of a row's eight scalars and `eqr[i]` for every `i < half`.
 Both callers pass the length of `eqr` as `half`: `1`, `2` or `4`. -/
@@ -447,10 +449,10 @@ def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s :
     (∀ c < s.width, X8At d (off (reg m .rdx) (192 * c)) (state c)) ∧ EsAt d (reg m .r8) eqr
   CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 48 ∧ inp m.dmem ∧
     (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
-    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
+    (reg m .rcx).toNat = s.width ∧ NoWrap (reg m .rdx) (192 * s.width) ∧ NoWrap (reg m .rsi) 96 ∧ (reg m .r9).toNat = eqr.length ∧ stackArg m 1 = half ∧
     half ≤ 4 ∧ half ≤ eqr.length ∧ stackArg m 2 % 256 = (if atOne then 1 else 0) ∧ Mapped m.dmem (off (rspOf m) 8) 16 ∧
     (∀ t ∈ messageSmallTables, Statement.TableDataAt m.dmem t) ∧ VtablesAt m.dmem messageSmallVtables ∧
-    Regions σ m S [(reg m .rdi, 48)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
+    Regions σ m S [(reg m .rdi, 48), (off (rspOf m) 8, 16)] ∧ (∀ p, InRegions messageSmallRo p → inputs p) ∧
     ∀ p, inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdi) 48 p
 
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the
@@ -513,7 +515,7 @@ def leaveGroupsRodata : List (Label × List UInt8) := [(oneLabel, wordsLE [1, 0,
 /-- `leave_groups`' entry state: the runtime at `σ`; the calling rule; the
 state `st` at RDI with the buffers `b`, its 104 bytes data memory, its blocks live; the groups' bytes below `2^63` (the rows' block, which
 `malloc` takes unchecked); its constant in place (`TablesAt`); the constant, the state, the `ones` and the blocks
-apart, off the stack, none of the runtime's; the `ones` sorted, and every group the fold left unwritten covered
+apart, off the stack, none of the runtime's (the address of an empty `ones` is not stated); the `ones` sorted, and every group the fold left unwritten covered
 by them (the Rust reads only written groups, `assume_init`'s obligation): the model's layers have both
 (`Model.Gkr.Vertical.sorted_ones`, `none_covered`). -/
 def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
@@ -522,7 +524,7 @@ def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st :
     Mapped m.dmem (reg m .rdi) 104 ∧
     (∀ x ∈ b.blocks, x ∈ σ.live) ∧ 1536 * st.groups.size < 2 ^ 63 ∧ Statement.TablesAt m S leaveGroupsRodata ∧
     Regions σ m S (Statement.tableRegions leaveGroupsRodata ++
-      (reg m .rdi, 104) :: (b.op, 16 * st.ones.length) :: b.blocks) ∧
+      (reg m .rdi, 104) :: ([(b.op, 16 * st.ones.length)].filter (0 < ·.2) ++ b.blocks)) ∧
     ProverAsm.Model.Gkr.Sorted st.ones ∧ ∀ i (h : i < st.groups.size), st.groups[i] = none →
       ProverAsm.Model.Gkr.Vertical.covered st.ones (16 * i) (16 * i + 16) = true
 

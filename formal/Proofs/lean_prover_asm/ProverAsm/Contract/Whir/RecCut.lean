@@ -12,7 +12,8 @@ own: from one structure to the next.
 | Cut | Directive | State |
 |---|---|---|
 | a later level starts | 2246, `_339` | `AtLevel` |
-| the level's rounds are done, the next commitment starts | 2453, `_343` | `AtCommit` |
+| the rounds of level `0` are done | 2453, `_343` | `AtFirst` |
+| the level's rounds are done, the next commitment starts | 2456, `_370` | `AtCommit` |
 | the call of `grind` | 3209 | `AtGrind` |
 | the return of `powers` | 3244 | `AtQueried` |
 | the level's rows are opened, its algebra starts | 4367, `_712` | `AtOpened` |
@@ -250,8 +251,18 @@ structure AtLevel : Prop where
   reg13 : reg m .r13 = fr m0 3136
   index : FrWord m0 48 i m
 
-/-- **Directive 2453, block `_343`: the rounds of level `i` are done**, in the state `s`; the level began in `before`. RDX is the rows of the stack's codeword and RCX the number of levels without the last:
-the code loads them again only on the other way to directive 2456. -/
+/-- **Directive 2453, block `_343`: the rounds of level `0` are done**, in the state `s`; the level began in `before`. It is `AtCommit` before the two moves that set R12 and R13. -/
+structure AtFirst : Prop where
+  base : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 0 m) 0 s m
+  opened : RecOpened a m0 own 0 level before (2 ^ (s.mu + level.logInvRate)) m
+  size : (reg m .r15).toNat = 2 ^ s.mu
+  reg9 : (reg m .r9).toNat = 0
+  rdx : WordAt m.dmem (fr m0 2056) 8 (reg m .rdx).toNat
+  rcx : WordAt m.dmem (fr m0 2048) 8 (reg m .rcx).toNat
+  index : FrWord m0 48 0 m
+
+/-- **Directive 2456, block `_370`: the rounds of level `i` are done**, in the state `s`; the level began in `before`. Level 0 comes here through block `_343`, each later level through block `_369`, so the cut
+is where the two ways meet. RDX is the rows of the stack's codeword, RCX the number of levels without the last, and R12 the word at 728. -/
 structure AtCommit : Prop where
   base : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 i m) i s m
   opened : RecOpened a m0 own i level before (2 ^ (s.mu + level.logInvRate)) m
@@ -259,6 +270,8 @@ structure AtCommit : Prop where
   reg9 : (reg m .r9).toNat = i
   rdx : WordAt m.dmem (fr m0 2056) 8 (reg m .rdx).toNat
   rcx : WordAt m.dmem (fr m0 2048) 8 (reg m .rcx).toNat
+  r12 : WordAt m.dmem (fr m0 728) 8 (reg m .r12).toNat
+  one : reg m .r13 = 1
   index : FrWord m0 48 i m
 
 /-- **Directive 3209, the call of `grind` in a level that is not the last**: the root of the new commitment and the out-of-domain value at `z` are sent. The value is still in registers and in the frame:

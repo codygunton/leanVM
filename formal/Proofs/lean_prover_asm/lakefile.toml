@@ -75,6 +75,7 @@ defaultTargets = [
   "ProverAsmContractWhir",
   "ProverAsmWhirRingX64",
   "ProverAsmWhirPcsOpenX64",
+  "ProverAsmWhirOpen",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
   "ProverAsmBusBodyKit",
@@ -97,10 +98,12 @@ defaultTargets = [
   "ProverAsmMerkleX64",
   "ProverAsmWhirFoldRows",
   "ProverAsmWhirRecDrain",
+  "ProverAsmWhirRec",
   "ProverAsmContractSort",
   "ProverAsmModelSort",
   "ProverAsmBusSort",
   "ProverAsmBusTableInputs",
+  "ProverAsmVerifierX64",
   "ProverAsmP02Src",
   "ProverAsmP03Src",
 ]
@@ -409,6 +412,12 @@ globs = ["ProverAsm.Whir.X64.FoldRows.+"]
 name = "ProverAsmWhirRecDrain"
 roots = []
 globs = ["ProverAsm.Whir.X64.RecDrain.+"]
+
+# The body of `recursive_prover_with_prepared_basis`, cut to cut (`ProverAsm/Whir/Rec*`): `Kit` has the steps that the stretches share.
+[[lean_lib]]
+name = "ProverAsmWhirRec"
+roots = []
+globs = ["ProverAsm.Whir.Rec.+"]
 
 # `F192`'s product on 64-bit lanes as the clmul kernels compute it, shared by their machine-code proofs
 # (`ProverAsm/Field`).
@@ -875,6 +884,12 @@ name = "ProverAsmWhirPcsOpenX64"
 roots = []
 globs = ["ProverAsm.Whir.X64.PcsOpen.+"]
 
+# `open_batch_mixed_whir_stacked` outside the ring switch: its stretches, cut to cut (`Contract/Whir/OpenCut.lean`).
+[[lean_lib]]
+name = "ProverAsmWhirOpen"
+roots = []
+globs = ["ProverAsm.Whir.Open.+"]
+
 [[lean_lib]]
 name = "ProverAsmContractBus"
 roots = []
@@ -923,6 +938,13 @@ globs = ["ProverAsm.Bus.X64.VFold.+"]
 name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
+
+# The verifier crate's functions that the prover calls after its table sumcheck (`verifier::keccak::weights_of`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmVerifierX64"
+roots = []
+globs = ["ProverAsm.Verifier.X64.+"]
 
 # The callees of `cpu::prove_execution` that form the table sumcheck's inputs against their contracts
 # (`ProverAsm/Contract/Bus/TableInputs`), on one cut kit for functions that allocate their result

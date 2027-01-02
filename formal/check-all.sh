@@ -594,7 +594,7 @@ lean_prover_asm() {
     Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null ||
       fail "lean_prover_asm: a contract expected clean misses a table its closure reads, or a table's bytes or alignment differ from the assembly's (Bridge/rustc_prover/ingest/rodata.sh)"
   fi
-  # `build.sh` above wrote the pinned assembly, which the four scans read.
+  # `build.sh` above wrote the pinned assembly, which the five scans read.
   step "lean_prover_asm: the pin calls abort only from std's abort_internal (abort-scan.sh)"
   Proofs/lean_prover_asm/scripts/abort-scan.sh || fail "lean_prover_asm: the pin references abort elsewhere (abort-scan.sh)"
   step "lean_prover_asm: no instruction of the pin reaches a thread's rseq area (rseq-scan.sh)"
@@ -602,6 +602,9 @@ lean_prover_asm() {
   step "lean_prover_asm: thread 0's calls between a drain and the next opening that between_jobs excludes are the expected list (between-calls-scan.sh)"
   Proofs/lean_prover_asm/scripts/between-calls-scan.sh ||
     fail "lean_prover_asm: the pin adds or removes a call between a drain and an opening; review it against between_jobs' docstring (between-calls-scan.sh)"
+  step "lean_prover_asm: the functions whose claims can register a thread-local's destructor are those of Cut.dtorFns (dtor-scan.sh)"
+  Proofs/lean_prover_asm/scripts/dtor-scan.sh ||
+    fail "lean_prover_asm: a function of the pin reaches __cxa_thread_atexit_impl and is not in Cut.dtorFns, or the reverse: its stage's ends are wrong (dtor-scan.sh)"
   step "lean_prover_asm: the C library's functions the pin calls are the expected list, group A otherRows (lib-calls-scan.sh)"
   Proofs/lean_prover_asm/scripts/lib-calls-scan.sh ||
     fail "lean_prover_asm: the pin calls a C library function, or a syscall number, that the list does not group, or otherRows differs from group A; review it against Design/X64.lean (lib-calls-scan.sh)"

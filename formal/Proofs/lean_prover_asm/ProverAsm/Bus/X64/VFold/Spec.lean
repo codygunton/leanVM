@@ -25,7 +25,7 @@ rank per cut (a search's probe by its range, ghost 41). The fact carried over a 
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -147,6 +147,7 @@ theorem vfoldGroups_nc {inputs : Fin 3 → Vertical.Input} {i : Nat} {j : Fin 3 
 section
 variable [Host] {rt : Runtime} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 theorem ya_keep (hpre : VFoldPre rt S inputs r eq dst i inp m0) (n : Nat) : YKeep S m0 (Ya inputs r dst i n) :=
   fun g g' d d' ⟨hd, hn⟩ h31 hmem =>
@@ -197,13 +198,13 @@ theorem qk_vy {n : Nat} {g : Nat → BitVec 64} {d : MachineData} {n' : Nat}
 
 /-- **The exit**: from `x0`, the contract's return. -/
 theorem exit_run (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {Sf : Nat} (hF : FlushSpec Sf)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {Sf : Nat} (hF : FlushSpecW C Sf)
     (hSf : Sf + 8888 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) x0
       (fun g d => Px0 S inputs dst i m0 g d ∧ VX inputs r eq dst i g d) g st) :
-    Eventually (step1 Host.exe) (VFin S inputs r eq dst i m0) st := by
-  refine Eventually.bind (x0_step hp hpre hS hcpy hSm hA) fun st1 ⟨g1, h1⟩ => ?_
-  refine Eventually.bind (x1_step hp hpre hS hF hSf h1) fun st2 ⟨g2, h2⟩ => ?_
+    Eventually C.tr (VFin S inputs r eq dst i m0) st := by
+  refine Eventually.bindR (x0_step hp hpre hS hcpy hSm hA) fun st1 ⟨g1, h1⟩ => ?_
+  refine Eventually.bindR (x1_step hp hpre hS hF hSf h1) fun st2 ⟨g2, h2⟩ => ?_
   exact x2_step hp hpre hS h2
 
 /-- `Xa` at `x0` gives `VX`. -/
@@ -223,160 +224,167 @@ theorem n_lt {g : Nat → BitVec 64} {d : MachineData} (hP : Ph S inputs dst i m
 
 /-- **Each cut's step**: to the contract's return, or to a cut of smaller measure. -/
 theorem pt_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {Sz : Nat} (hset : MemsetSpec rt Sz)
-    (hSz : Sz + 8888 ≤ S) {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 8888 ≤ S)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {Sz : Nat} (hset : MemsetW C rt Sz)
+    (hSz : Sz + 8888 ≤ S) {Sf : Nat} (hF : FlushSpecW C Sf) (hSf : Sf + 8888 ≤ S)
     (c n : Nat) (g : Nat → BitVec 64) (st : MachineState) (h : Pt k S inputs r eq dst i m0 c n g st) :
-    Eventually (step1 Host.exe) (fun st' => VFin S inputs r eq dst i m0 st' ∨
+    Eventually C.tr (fun st' => VFin S inputs r eq dst i m0 st' ∨
       ∃ c' n' g', Pt k S inputs r eq dst i m0 c' n' g' st' ∧ μ inputs i c' n' g' < μ inputs i c n g) st := by
   have h41 : ∀ g' : Nat → BitVec 64, (g' 41).toNat < 18446744073709551616 := fun g' => (g' 41).isLt
   have ha := xa_keep hpre (r := r) (eq := eq) n
   have hb := xb_keep hpre (r := r) (eq := eq) n
   match c, h with
   | 0, h =>
-    refine Eventually.mono (h_step hp hpre hS ha h) fun st' h' => .inr ?_
+    refine Eventually.monoR (h_step hp hpre hS ha h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨1, n, g', h', by have := h41 g'; simp only [μ, rank]; omega⟩
     · exact ⟨2, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨4, n, g', to_b h', by simp only [μ, rank]; omega⟩
   | 1, h =>
-    refine Eventually.mono (p1_step hp hpre hS ha h) fun st' h' => .inr ?_
+    refine Eventually.monoR (p1_step hp hpre hS ha h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h', hlt⟩ | ⟨g', h'⟩
     · exact ⟨1, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨2, n, g', h', by have := h41 g; simp only [μ, rank]; omega⟩
   | 2, h =>
-    refine Eventually.mono (f1_step hp hpre hS ha h) fun st' h' => .inr ?_
+    refine Eventually.monoR (f1_step hp hpre hS ha h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨4, n, g', to_b h', by simp only [μ, rank]; omega⟩
     · exact ⟨3, n, g', h', by simp only [μ, rank]; omega⟩
   | 3, h =>
     have hn : (task inputs i).2 ≤ n := h.p.2.2.2 ▸ h.p.1.first
     have hE : n < vEnd inputs i := h.p.2.2.2 ▸ n_lt h.p.1.toPh
-    refine Eventually.bind (e1_step hp hpre hS ha h) fun st' h' => ?_
+    refine Eventually.bindR (e1_step hp hpre hS ha h) fun st' h' => ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩
-    · exact Eventually.mono (exit_run hp hpre hS hcpy hSm hF hSf
+    · exact Eventually.monoR (exit_run hp hpre hS hcpy hSm hF hSf
         (x0_vx (n := n + 1) { h' with p := ⟨h'.p.1, xa_next hpre hn h'.p.2⟩ })) fun _ h => .inl h
     · exact .done _ (.inr ⟨0, n + 1, g', { h' with p := ⟨h'.p.1, xa_next hpre hn h'.p.2⟩ },
         by simp only [μ, rank]; omega⟩)
     · exact .done _ (.inr ⟨4, n, g', to_b h', by simp only [μ, rank]; omega⟩)
   | 4, h =>
-    refine Eventually.mono (n9_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (n9_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨8, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨11, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨5, n, g', h', by have := h41 g'; simp only [μ, rank]; omega⟩
     · exact ⟨6, n, g', h', by simp only [μ, rank]; omega⟩
   | 5, h =>
-    refine Eventually.mono (p2_step hp hpre hS hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (p2_step hp hpre hS hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h', hlt⟩ | ⟨g', h'⟩
     · exact ⟨5, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨6, n, g', h', by have := h41 g; simp only [μ, rank]; omega⟩
   | 6, h =>
-    refine Eventually.mono (f2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (f2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨8, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨11, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨7, n, g', h', by simp only [μ, rank]; omega⟩
   | 7, h =>
-    refine Eventually.mono (e2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (e2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨8, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨11, n, g', h', by simp only [μ, rank]; omega⟩
   | 8, h =>
-    refine Eventually.mono (rw2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (rw2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨9, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨10, n, g', h', by simp only [μ, rank]; omega⟩
   | 9, h =>
-    exact Eventually.mono (rf2_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (rf2_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
       .inr ⟨11, n, g', h', by simp only [μ, rank]; omega⟩
   | 10, h =>
-    exact Eventually.mono (pd2_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (pd2_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
       .inr ⟨11, n, g', h', by simp only [μ, rank]; omega⟩
   | 11, h =>
-    refine Eventually.mono (g2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (g2_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨15, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨18, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨13, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨12, n, g', h', by have := h41 g'; simp only [μ, rank]; omega⟩
   | 12, h =>
-    refine Eventually.mono (p3_step hp hpre hS hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (p3_step hp hpre hS hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h', hlt⟩ | ⟨g', h'⟩
     · exact ⟨12, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨13, n, g', h', by have := h41 g; simp only [μ, rank]; omega⟩
   | 13, h =>
-    refine Eventually.mono (f3_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (f3_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨15, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨18, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨14, n, g', h', by simp only [μ, rank]; omega⟩
   | 14, h =>
-    refine Eventually.mono (e3_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (e3_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨15, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨18, n, g', h', by simp only [μ, rank]; omega⟩
   | 15, h =>
-    refine Eventually.mono (rw3_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
+    refine Eventually.monoR (rw3_step hp hpre hS hcpy hSm hb h) fun st' h' => .inr ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
     · exact ⟨16, n, g', h', by simp only [μ, rank]; omega⟩
     · exact ⟨17, n, g', h', by simp only [μ, rank]; omega⟩
   | 16, h =>
-    exact Eventually.mono (rf3_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (rf3_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
       .inr ⟨18, n, g', h', by simp only [μ, rank]; omega⟩
   | 17, h =>
-    exact Eventually.mono (pd3_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (pd3_step hp hpre hS hcpy hSm hb h) fun st' ⟨g', h'⟩ =>
       .inr ⟨18, n, g', h', by simp only [μ, rank]; omega⟩
   | 18, h =>
-    exact Eventually.mono (fo_step hp hpre hS hset hSz hb h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (fo_step hp hpre hS hset hSz hb h) fun st' ⟨g', h'⟩ =>
       .inr ⟨19, n, g', h', by simp only [μ, rank]; omega⟩
   | 19, h =>
-    exact Eventually.mono (fz_step hp hpre hS hb h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (fz_step hp hpre hS hb h) fun st' ⟨g', h'⟩ =>
       .inr ⟨20, n, g', h', by simp only [μ, rank]; omega⟩
   | 20, h =>
-    refine Eventually.mono (fk_step hp hpre hS hF hSf (yb_keep hpre n) h) fun st' h' => ?_
+    refine Eventually.monoR (fk_step hp hpre hS hF hSf (yb_keep hpre n) h) fun st' h' => ?_
     rcases h' with ⟨g', h'⟩ | ⟨g', h'⟩
     · exact .inr ⟨21, n, g', h', by simp only [μ, rank]; omega⟩
     · exact .inr ⟨22, n, g', h', by simp only [μ, rank]; omega⟩
   | 21, h =>
-    exact Eventually.mono (fl_step hp hpre hS (yb_keep hpre n) h) fun st' ⟨g', h'⟩ =>
+    exact Eventually.monoR (fl_step hp hpre hS (yb_keep hpre n) h) fun st' ⟨g', h'⟩ =>
       .inr ⟨22, n, g', h', by simp only [μ, rank]; omega⟩
   | 22, h =>
     have hn : (g 31).toNat = n := h.p.2.2
-    refine Eventually.mono (mq_step hp hpre hS (yb_keep hpre n) h) fun st' ⟨g', h'⟩ => ?_
+    refine Eventually.monoR (mq_step hp hpre hS (yb_keep hpre n) h) fun st' ⟨g', h'⟩ => ?_
     rw [hn] at h'
     exact .inr ⟨23, n, g', { h' with p := ⟨qk_vy h'.p.1, h'.p.2⟩ }, by simp only [μ, rank]; omega⟩
   | 23, h =>
-    exact Eventually.mono (add_step hp hpre hS h) fun st' ⟨g', h', hn⟩ =>
+    exact Eventually.monoR (add_step hp hpre hS h) fun st' ⟨g', h', hn⟩ =>
       .inr ⟨24, n, g', ⟨h', hn⟩, by simp only [μ, rank]; omega⟩
   | 24, ⟨h, hn⟩ =>
     have hE : n < vEnd inputs i := hn ▸ n_lt h.p.1.toPh
-    refine Eventually.bind (ms_step hp hpre hS h) fun st' h' => ?_
+    refine Eventually.bindR (ms_step hp hpre hS h) fun st' h' => ?_
     rcases h' with ⟨g', h', h31⟩ | ⟨g', h'⟩
     · exact .done _ (.inr ⟨0, n + 1, g', { h' with p := ⟨h'.p.1, h'.p.2.1, h'.p.2.2, by rw [h31, hn]⟩ },
         by simp only [μ, rank]; omega⟩)
-    · exact Eventually.mono (exit_run hp hpre hS hcpy hSm hF hSf h') fun _ h => .inl h
+    · exact Eventually.monoR (exit_run hp hpre hS hcpy hSm hF hSf h') fun _ h => .inl h
 
 /-- **`vertical::fold`'s task meets its contract**, with `memcpy`'s contract for `Sm` bytes of
-stack, `memset`'s for `Sz`, `flush`'s for `Sf`, and those plus 8888 bytes for the task. -/
-theorem vfold_spec (hp : Placed code k) {Sm Sz Sf : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S)
-    (hset : MemsetSpec rt Sz) (hSz : Sz + 8888 ≤ S) (hF : FlushSpec Sf) (hSf : Sf + 8888 ≤ S) :
-    VFoldSpec groupEnc rt S := by
-  intro inputs r eq dst i inp m0 hpre
+stack, `memset`'s for `Sz`, `flush`'s for `Sf`, and those plus 8888 bytes for the task, under every run that bounds
+its writes. -/
+theorem vfold_specW {C : WConf} (hp : Placed code k) {Sm Sz Sf : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S)
+    (hset : MemsetW C rt Sz) (hSz : Sz + 8888 ≤ S) (hF : FlushSpecW C Sf) (hSf : Sf + 8888 ≤ S) :
+    VFoldSpecW C groupEnc rt S := by
+  intro inputs r eq dst i inp m0 ⟨hpre, hW⟩
+  have : WIn C (TaskW S (outs inputs dst i m0) m0) := ⟨hW⟩
   have hS : 8888 ≤ S := by omega
   have hl : Kraken.label! vFoldLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (f_step hp hpre hS hA) fun st1 ⟨g1, h1⟩ => ?_
-  refine Eventually.bind (ft_step hp hpre hS h1) fun st2 ⟨g2, h2, h31, hz, hb⟩ => ?_
+  refine Eventually.bindR (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bindR (f_step hp hpre hS hA) fun st1 ⟨g1, h1⟩ => ?_
+  refine Eventually.bindR (ft_step hp hpre hS h1) fun st2 ⟨g2, h2, h31, hz, hb⟩ => ?_
   have hx : Xa inputs r eq dst i (task inputs i).2 g2 st2.data := by
     refine ⟨by rw [h31, vmsgAt_first]; exact msgQ_new hb hz, fun j hj hlt => ?_, h31⟩
     have := vfoldGroups_ge hj
     exact absurd hlt (by omega)
   exact loop (Q := VFin S inputs r eq dst i m0)
     (fun N st => ∃ c n g, N = μ inputs i c n g ∧ Pt k S inputs r eq dst i m0 c n g st)
-    (fun _ st ⟨c, n, g, hN, h⟩ => Eventually.mono (pt_step hp hpre hS hcpy hSm hset hSz hF hSf c n g st h)
+    (fun _ st ⟨c, n, g, hN, h⟩ => Eventually.monoR (pt_step hp hpre hS hcpy hSm hset hSz hF hSf c n g st h)
       fun _ h' => h'.imp id fun ⟨c', n', g', h2, hlt⟩ => ⟨_, by rw [hN]; exact hlt, c', n', g', rfl, h2⟩)
     ⟨0, (task inputs i).2, g2, rfl, { h2 with p := ⟨h2.p, hx⟩ }⟩
+
+/-- The sequential contract. -/
+theorem vfold_spec (hp : Placed code k) {Sm Sz Sf : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S)
+    (hset : MemsetSpec rt Sz) (hSz : Sz + 8888 ≤ S) (hF : FlushSpec Sf) (hSf : Sf + 8888 ≤ S) : VFoldSpec groupEnc rt S :=
+  fun inputs r eq dst i inp => (vfold_specW hp hcpy.toW hSm hset.toW hSz hF.toW hSf inputs r eq dst i inp).spec
 
 end
 

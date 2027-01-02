@@ -360,7 +360,7 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
     obtain ⟨hml, hrl⟩ := run_sizes hv A.made hser (Array.replicate program.decoded.prog.length 0) (Array.replicate (ProverAsm.Model.Segments.toExecution y).mem.len 0)
     have hrho : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
     have G := legSteps_place (Stp := fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st)
-      (B := fun d u ↦ ∃ n, StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ Along r (fun _ ↦ True) u n) hr hkp hke K.layout.code (hrho ▸ hρ) hpass
+      (B := fun d u ↦ ∃ n, (StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ LayoutNamedStop (r u).data (r n)) ∧ Along r (fun _ ↦ True) u n) hr hkp hke K.layout.code (hrho ▸ hρ) hpass
     rcases along_seg (publish_to_entry_back_from (N := N) K B hkp hkx hNp A hst hT (once hser) G.entry G.executor G.afterExec G.afterCopy G.okRun G.copy hlib.1 (by omega) hlog hml (hrl _ rfl)) (Nat.le_refl c) hc with ⟨p, hcp, o23, h⟩ | ⟨u, h1, o, n, h2, h3⟩
     swap
     · have h3 := listed (hs _ (h1.trans h2)) h3

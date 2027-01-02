@@ -43,6 +43,7 @@ theorem addTwo_eq (G : Vertical.Group) (e : Fin 8 → LeanVM.Parameters.E) (acc 
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {G : Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **The block**: from `k0` to the loop's head, the accumulators `acc` become `addTwo`'s. -/
 theorem block_spec (hp : Placed code k) (hQ : QKeep k Q)
@@ -50,10 +51,10 @@ theorem block_spec (hp : Placed code k) (hQ : QKeep k Q)
       SameOutside d.dmem d'.dmem (InLim (k0.envAt k g d) dirtyB) → d'.df = d.df → Q g d → Q' g' d')
     (hload : LoadsOk k Q G e) {acc : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 Out (fun _ _ => False) k0 (PB Q G e F0 (msgN acc)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
+    Eventually C.tr (fun st' => ∃ g', (∀ j < 300, g' j = g j) ∧
       At2 k m0 48 Out (fun _ _ => False) head (PH Q' (msgN (addTwo G e acc))) g' st') st := by
-  refine Eventually.bind (block_run hp hQ hload g st hA) fun _ ⟨g1, hl1, h1⟩ =>
-    Eventually.mono (bs33 hp hQ' hload h1) fun _ ⟨g2, hl2, h2⟩ =>
+  refine Eventually.bindR (block_run hp hQ hload g st hA) fun _ ⟨g1, hl1, h1⟩ =>
+    Eventually.monoR (bs33 hp hQ' hload h1) fun _ ⟨g2, hl2, h2⟩ =>
       ⟨g2, fun j hj => (hl2 j hj).trans (hl1 j (by omega)), { h2 with
         p := ⟨h2.p.1, h2.p.2.1, accInv_congr (fun j hj => by
           simp only [msgN, hj, dite_true]; rw [addTwo_eq]) h2.p.2.2⟩ }⟩

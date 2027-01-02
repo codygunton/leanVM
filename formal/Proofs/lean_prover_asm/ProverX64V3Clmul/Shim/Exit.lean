@@ -37,6 +37,32 @@ theorem Ctx.base_toNat (he : EntryBase c x R) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
+/-- **The entry's objects apart**, the buffer if it has a byte, and none wrapping around. -/
+theorem objs_apart (he : EntryBase c x R) :
+    let st := c.base - BitVec.ofNat 64 c.S
+    let n := c.S + frameSize + 8
+    (Apart st n c.inp 192 ∧ Apart st n c.outp 32 ∧ Apart st n c.jt 20 ∧ (0 < c.cap → Apart st n c.buf c.cap) ∧
+      Apart c.inp 192 c.outp 32 ∧ Apart c.inp 192 c.jt 20 ∧ (0 < c.cap → Apart c.inp 192 c.buf c.cap) ∧
+      Apart c.outp 32 c.jt 20 ∧ (0 < c.cap → Apart c.outp 32 c.buf c.cap) ∧
+      (0 < c.cap → Apart c.jt 20 c.buf c.cap)) ∧
+    (NoWrap st n ∧ NoWrap c.inp 192 ∧ NoWrap c.outp 32 ∧ NoWrap c.jt 20 ∧ NoWrap c.buf c.cap) := by
+  have hp := List.pairwise_filter.mp he.apart
+  have hnw := he.noWrap
+  simp only [Ctx.objs, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hnw
+  unfold Ctx.objs at hp
+  obtain ⟨h1, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h2, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h3, hp⟩ := List.pairwise_cons.mp hp
+  obtain ⟨h4, -⟩ := List.pairwise_cons.mp hp
+  have p0 := decide_eq_true (Nat.succ_pos (c.S + frameSize + 7))
+  exact ⟨⟨h1 (c.inp, 192) (by simp) p0 rfl, h1 (c.outp, 32) (by simp) p0 rfl,
+    h1 (c.jt, 20) (by simp) p0 rfl, fun h ↦ h1 (c.buf, c.cap) (by simp) p0 (decide_eq_true h),
+    h2 (c.outp, 32) (by simp) rfl rfl, h2 (c.jt, 20) (by simp) rfl rfl,
+    fun h ↦ h2 (c.buf, c.cap) (by simp) rfl (decide_eq_true h),
+    h3 (c.jt, 20) (by simp) rfl rfl,
+    fun h ↦ h3 (c.buf, c.cap) (by simp) rfl (decide_eq_true h),
+    fun h ↦ h4 (c.buf, c.cap) (by simp) rfl (decide_eq_true h)⟩, hnw⟩
+
 /-- A byte of the frame is the entry's stack. -/
 theorem frame_stack (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.base frameSize a) :
     c.Stack a := by

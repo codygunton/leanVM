@@ -163,7 +163,7 @@ abbrev regs : List (BitVec 64 × Nat) := [(0x80370, 24), (sa, 104), (ob, 16), (v
 theorem addr_one : (Kraken.label! oneLabel).toBitVec = 0x80370 := by decide
 
 theorem tableRegions_eq : Statement.tableRegions leaveGroupsRodata ++ (reg m0 .rdi, 104) ::
-    (bufs.op, 16 * st.ones.length) :: bufs.blocks = regs := by
+    ([(bufs.op, 16 * st.ones.length)].filter (0 < ·.2) ++ bufs.blocks) = regs := by
   simp only [Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil, addr_one]; rfl
 
 /-- `F192::ONE` at its label. -/

@@ -248,7 +248,7 @@ theorem noCode_ne (j : Nat) : noCode ≠ Host.addrOf j := fun h ↦ by
   exact absurd this (by decide)
 
 /-- A mask of no directive changes nothing. -/
-private theorem mask_none [H : Host] {M : Nat → Prop} [DecidablePred M] (h : ∀ k, ¬ M k) : H.mask M = H := by
+theorem mask_none [H : Host] {M : Nat → Prop} [DecidablePred M] (h : ∀ k, ¬ M k) : H.mask M = H := by
   have lay : ∀ {p q : Program} (_ : p = q) (a : Kraken.Layout p) (b : Kraken.Layout q), a.start = b.start → a.instrSize = b.instrSize → a.alignSize = b.alignSize → HEq a b := fun e a b h1 h2 h3 ↦ by
     subst e
     cases a
@@ -290,7 +290,7 @@ private theorem keeps_off {p : Thread} {B : Nat} (hp : p.rt = wrt B) (hL : Libra
     exact ⟨hL, hR⟩
   exact ⟨bumpW, (key _ exit_same).1, (key _ exit_same).2⟩
 
-private theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 0x1000 := by
+private theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 0x2000 := by
   obtain ⟨e, h1, h2⟩ := hostFacts2.slot l (List.mem_append_right _ hl)
   rw [e]
   bv_omega

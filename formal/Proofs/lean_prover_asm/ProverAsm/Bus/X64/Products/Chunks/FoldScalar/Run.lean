@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Exec
-public import ProverAsm.Bus.X64.Products.Chunks.Facts
+public import ProverAsm.Bus.X64.Products.TrampKit
 public import ProverAsm.Bus.X64.Products.Chunks.Arith
 public import ProverAsm.Model.Gkr.Products.Runs
 public import ProverX64V3Clmul.Calib.Run
@@ -25,7 +25,7 @@ namespace ProverAsm.Bus.X64.Products.FoldScalarTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.GkrQuaternaryLayerStateClosure0
-open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Bus ProverAsm.Model.Gkr
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement.Commit ProverAsm.Statement.Bus ProverAsm.Model.Gkr
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll wordAt_of_bytesAt ofNat_wordOf)
 open ProverX64V3Clmul.Calib (frameEnv frame_rsp frame_noWrap load_ret stackBelow_toNat)
 
@@ -51,7 +51,7 @@ structure Ctx [Kraken.Labels] (S S' : Nat) (y : ChunksView) (inputs : BitVec 64 
   rdx : (reg m .rdx).toNat = cl.stop
   lt : cl.start < cl.stop
   le : cl.stop ≤ y.tasks
-  inv : y.Inv m.dmem
+  inv : y.InvAt cl m.dmem
   J : ∀ p, scratchRet m S p → ¬ JF y inputs p
   df : m.df = false
 
@@ -203,7 +203,7 @@ end
 
 /-! ## The prologue and the epilogue -/
 
-variable [Host] {k : Nat}
+variable [Host] {C : WConf} {k : Nat}
 
 /-- A block of the trampoline placed at `k`. -/
 theorem at_code (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
@@ -215,31 +215,37 @@ below RSP, `stop` in RBX, the environment's word `w0` in R14, at the task loop's
 theorem prologue (hp : Placed code k) {m : MachineData} {data w0 : BitVec 64}
     (hst : StackOk m 24) (hdata : reg m .rdi = data) (he : WordAt m.dmem data 8 w0.toNat)
     (hnw : data.toNat + 8 ≤ 2 ^ 64) (hap : Apart (stackBelow m 24) 32 data 8)
-    (hlt : (reg m .rsi).toNat < (reg m .rdx).toNat) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b6Offset) ∧
+    (hlt : (reg m .rsi).toNat < (reg m .rdx).toNat) (hW : ∀ i < 32, C.Wr (stackBelow m 24 + BitVec.ofNat 64 i)) :
+    Eventually C.tr (fun st ↦ st.pc = Host.addrOf (k + b6Offset) ∧
       reg st.data .rbx = reg m .rdx ∧ reg st.data .r14 = w0 ∧ rspOf st.data = stackBelow m 24 ∧
       (∀ r ∈ [Reg64.rsi, .rbp, .r12, .r13], reg st.data r = reg m r) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m 24) 24) ∧ Kept m.dmem st.data.dmem ∧
       Saves m st.data.dmem ∧ st.data.df = m.df)
       ⟨m, Host.addrOf (k + b0Offset)⟩ := by
-  let env := frameEnv m m 24 [(data, 8)]
-  have hwf : env.WF := Env.wf_of ⟨⟨hst.2.2, frame_noWrap hst⟩, ⟨he.1, hnw⟩, trivial⟩
+  let env : Env := { frameEnv m m 24 [(data, 8)] with roRegions := [1] }
+  have hwf0 : (frameEnv m m 24 [(data, 8)]).WF := Env.wf_of ⟨⟨hst.2.2, frame_noWrap hst⟩, ⟨he.1, hnw⟩, trivial⟩
     (List.pairwise_pair.mpr hap)
+  have hwf : env.WFRo := hwf0.toWFRo.withRo fun _ h ↦ absurd h List.not_mem_nil
+  have hWr : env.WIn C.Wr := fun r b n h hro ↦ by
+    rcases r with _ | _ | r
+    · cases h; exact hW
+    · exact absurd (List.Mem.head _) hro
+    · cases h
   have hm0 : Match env entryS m := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · exact ((frame_rsp (m := m) 24 0).trans (BitVec.add_zero _)).symm
     · show reg m .rdi = data + BitVec.ofInt 64 0
       rw [hdata]
       exact (BitVec.add_zero _).symm
-  refine exec_at (at_code hp b0_in_code (by decide)) e0.run hwf
-    (fun _ h ↦ by rw [e0_out.1] at h; cases h) rfl hm0 fun st1 hm1 hp1 ↦ ?_
+  refine exec_atW (at_code hp b0_in_code (by decide)) e0.run hwf
+    (fun _ h ↦ by rw [e0_out.1] at h; cases h) hWr rfl hm0 fun st1 hm1 hp1 ↦ ?_
   rw [e0_out.1] at hp1
   have hp1' := pc_cond_false hp1 (by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_false']
     exact decide_eq_true hlt)
   rw [Nat.add_assoc, b0_next] at hp1'
-  refine exec_at (at_code hp b1_in_code (by decide)) e1.run hwf
-    (fun _ h ↦ by rw [e1_out.1] at h; cases h) hp1' hm1 fun st2 hm2 hp2 ↦ .done _ ⟨?_, ?_⟩
+  refine exec_atW (at_code hp b1_in_code (by decide)) e1.run hwf
+    (fun _ h ↦ by rw [e1_out.1] at h; cases h) hWr hp1' hm1 fun st2 hm2 hp2 ↦ .done _ ⟨?_, ?_⟩
   · rw [e1_out.1] at hp2
     simp only [PcOk] at hp2
     exact hp2.trans (hp.label label_2_at)
@@ -249,7 +255,7 @@ theorem prologue (hp : Placed code k) {m : MachineData} {data w0 : BitVec 64}
       (∀ i < 8, findWrite 0 (8 * j + i) e1.out.mem = some (.reg r, i)) →
       WordAt st2.data.dmem (stackBelow m 24 + BitVec.ofNat 64 (8 * j)) 8 (reg m r).toNat :=
     fun j r hj hw ↦ wordAt_of_bytesAt (hm2.bytesAt_write hb0 (by omega) hw)
-  refine ⟨hm2.regs .rbx _ hrbx, ?_, ?_, ?_, ?_, hm2.kept hwf, ?_, hm2.df⟩
+  refine ⟨hm2.regs .rbx _ hrbx, ?_, ?_, ?_, ?_, hm2.kept_ro hwf, ?_, hm2.df⟩
   · refine (hm2.regs .r14 _ hr14).trans ?_
     simp only [Sym.eval]
     rw [load_eq_wordOf]
@@ -262,7 +268,7 @@ theorem prologue (hp : Placed code k) {m : MachineData} {data w0 : BitVec 64}
     exact reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hkeep (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto)
   · intro q hq
-    refine hm2.get?_mem0 hwf fun ⟨w, hw, b, sz, hbs, h1, h2⟩ ↦ hq ?_
+    refine hm2.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hbs, h1, h2⟩ ↦ hq ?_
     rw [hmem] at hw
     have hnw0 := frame_noWrap hst
     unfold NoWrap at hnw0
@@ -283,8 +289,8 @@ theorem epilogue (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 24) {
     (hpc : st.pc = Host.addrOf (k + b13Offset)) (hrsp : rspOf st.data = stackBelow m0 24)
     (hsv : Saves m0 st.data.dmem) (hmap : Mapped st.data.dmem (stackBelow m0 24) 32)
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
-      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) (hW : ∀ i < 32, C.Wr (stackBelow m0 24 + BitVec.ofNat 64 i)) :
+    Eventually C.tr (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧
       (∀ r ∈ [Reg64.rbx, .r14, .r15], reg st'.data r = reg m0 r) ∧
       (∀ r ∈ [Reg64.rbp, .r12, .r13], reg st'.data r = reg st.data r) ∧
@@ -296,8 +302,11 @@ theorem epilogue (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 24) {
       show rspOf st.data = stackBelow m0 24 + BitVec.ofInt 64 0
       rw [hrsp]
       exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
-  refine exec_at (at_code hp b13_in_code (by decide)) x13.run hwf
-    (fun _ h ↦ by rw [x13_out.1] at h; cases h) hpc hm fun st' hm' hp' ↦ .done _ ?_
+  refine exec_atW (at_code hp b13_in_code (by decide)) x13.run hwf.toWFRo
+    (fun _ h ↦ by rw [x13_out.1] at h; cases h) (fun r b n h _ ↦ by
+      rcases r with _ | r
+      · cases h; exact hW
+      · cases h) hpc hm fun st' hm' hp' ↦ .done _ ?_
   obtain ⟨hx, hrbx, hr14, hr15, hrsp', hkeep, hmem⟩ := x13_out
   rw [hx] at hp'
   have hload : ∀ (o : Nat) (r : Reg64),

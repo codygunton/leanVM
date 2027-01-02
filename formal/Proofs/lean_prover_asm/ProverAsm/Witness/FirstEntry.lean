@@ -142,7 +142,7 @@ theorem stack_eqF : ProverX64V3Clmul.Shim.frameSize + (bF k B G C).S = stackX :=
 /-- **The caller's part.** The runtime's invariant does not name the budget. -/
 theorem inputF (hF : HostFacts G C) : ProveInput (bF k B G C) wInput argR := by
   have I := inputX hF
-  exact ⟨I.input, I.output, I.align, I.df, I.rt, I.hole, I.areas, I.out, I.buf, I.outWrap, I.empty, I.got, I.live⟩
+  exact ⟨I.input, I.output, I.align, I.df, I.rt, I.hole, I.areas, I.out, I.buf, I.outWrap, I.got, I.live⟩
 
 /-- **What a first call has at its entry**, on each host with these addresses and with Prove's code at `k`. -/
 theorem premisesF (hF : HostFacts G C) (hX : InWindows) (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code k) :

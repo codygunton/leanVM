@@ -86,10 +86,10 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ly : Layer} {b : La
 variable (I : Inp rt S σ0 ly b m0)
 include I
 
-/-- The state and the runs are apart. -/
-theorem Inp.state_ones : Apart (reg m0 .rdi) 104 b.op (16 * ly.ones.length) := by
+/-- The state and the runs are apart, when there is one. -/
+theorem Inp.state_ones (h0 : 0 < ly.ones.length) : Apart (reg m0 .rdi) 104 b.op (16 * ly.ones.length) := by
   have h := I.pairwise
-  simp only [preRegs, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil,
+  simp only [preRegs_ones h0, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil,
     List.cons_append, List.nil_append, List.pairwise_cons] at h
   exact h.2.1 _ List.mem_cons_self
 
@@ -97,7 +97,7 @@ theorem Inp.state_ones : Apart (reg m0 .rdi) 104 b.op (16 * ly.ones.length) := b
 theorem Inp.len16 : 16 * ly.ones.length < 2 ^ 64 := by
   have hnw := I.ones_at.1
   have hsw := (I.region (state_mem m0 ly b)).1.1
-  have hap := I.state_ones
+  have hap := fun h ↦ I.state_ones h
   unfold NoWrap at hnw hsw
   unfold Apart at hap
   simp only at hsw
@@ -144,11 +144,7 @@ theorem Inp.run_fresh (hS : 256 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {d : 
       simp only [baseRs] at hb2
       obtain ⟨rfl, rfl⟩ := hb2
       rw [hb5]
-      have hap : Apart (reg m0 .rdi) 104 b.op (16 * ly.ones.length) := by
-        have h := I.pairwise
-        simp only [preRegs, ProverAsm.Statement.tableRegions, leaveGroupsRodata, List.map_cons, List.map_nil,
-          List.cons_append, List.nil_append, List.pairwise_cons] at h
-        exact h.2.1 _ List.mem_cons_self
+      have hap := I.state_ones (by omega)
       unfold Apart at hap ⊢
       rw [hx]
       omega
@@ -157,7 +153,7 @@ theorem Inp.run_fresh (hS : 256 ≤ S) {B : Cut2} {g' : Nat → BitVec 64} {d : 
     · exact absurd (hro25 4 (by simp)) hro2'
     · exact absurd (hro25 5 (by simp)) hro2'
   · rw [hbyte i hi]
-    exact I.reg_not_out (ones_mem m0 ly b) (by simp only; omega)
+    exact I.reg_not_out (ones_mem m0 b (by omega)) (by simp only; omega)
 
 omit I in
 /-- The group's facts at `h`. -/
