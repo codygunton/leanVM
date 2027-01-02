@@ -89,10 +89,11 @@ def RefusedIn (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64
     Hz m → (IS r i m → Lift.QuietAt r i F m) ∧ ¬ Back k r i m
 
 variable {lib Call Spawn} in
-/-- `RefusedIn` over every moment is `RefusedOff`. -/
+/-- `RefusedIn` over the moments up to `N` is `RefusedOff` up to `N`. -/
 theorem RefusedIn.off {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {F : BitVec 64 → Prop}
-    {Hz : Nat → Prop} (h : RefusedIn lib Call Spawn k r i F Hz) (hz : ∀ m, Hz m) : RefusedOff k r i F :=
-  fun n' t' ht hr m hm ↦ h n' t' ht hr m hm (hz m)
+    {Hz : Nat → Prop} {N : Nat} (h : RefusedIn lib Call Spawn k r i F Hz) (hz : ∀ m, m ≤ N → Hz m) :
+    RefusedOff k r i F N :=
+  fun n' t' ht hr m hm hmN ↦ h n' t' ht hr m hm (hz m hmN)
 
 /-- **A worker's start within the horizon `Hz`** (`StartIn` with its moments limited): its refused start
 `RefusedIn`, and for each moment `m` of the horizon its rely up to `m` gives `StartOffTo` to `m + 1`. -/

@@ -85,8 +85,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (eRo : Ro = fun j m q ↦ (j = 0 ∧ Ro0 m q) ∨ (1 ≤ j ∧ j < L.T ∧ RoW j m q))
     (h0 : BufsOk (r.s 0))
     (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
-    (hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
-    (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
+    (hmapG : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
+    (hmapE : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
     (hmapEm : ∀ m, m ≤ b → Mapped (r.s m).mem (entryAt L.p) 8)
     (hmapXm : ∀ m, m ≤ b → Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
@@ -118,8 +118,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
       ¬ (Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) j ∧ XAtL r L j 0) → ParkStart0 k r L rt j (num j) (sp0 j))
-    (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
-    (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
+    (mapF : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
+    (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)) b)
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
@@ -135,7 +135,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
     (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
       (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
-      fun m ↦ StartRl (K j) (L.record j) (Kb j m))
+      (fun m ↦ StartRl (K j) (L.record j) (Kb j m)) b)
     (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q)
     -- the workers' reads out of `drain`: in a start, at a walked place, on a path not walked, at the exit
     (hRs : ∀ j m, St j → m < b → IS r j m → ∀ t, (r.s m).thr j = some t →
@@ -227,7 +227,7 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
         FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) j n' →
       ∃ u, D u ∧ th u = j ∧ n u = n' ∧ X u = (view t.st ((r.s n').view (arch lib Call Spawn) j)).data)
-    (hmX : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (exitedAt L.p) 8)
+    (hmX : ∀ j m, 1 ≤ j → j < L.T → m ≤ b → Mapped (Vw r j m) (exitedAt L.p) 8)
     (h0o : ∀ m, m < b → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → ¬ Q 0 m →
       FootAt r 0 m (fun q ↦ Wo0 m q ∨
         ∃ u, th u = 0 ∧ KpD D n b u m ∧ WrE r 0 (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u)

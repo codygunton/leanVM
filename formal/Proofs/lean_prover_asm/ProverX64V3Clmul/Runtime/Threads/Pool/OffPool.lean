@@ -327,7 +327,8 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
     (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (nwP : NoWrap p poolBytes)
     (nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64) (apart : Apart (wframe sp) 80 p poolBytes)
     (frame : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
-    (mapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (mapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+    (mapF : ∀ m, m ≤ N → Mapped (Vw r i m) (wframe sp) 80)
+    (mapG : ∀ m, m ≤ N → Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (start : ¬ (Walked0 k r p sp cura q56 i ∧ XAt r i cura cv 0) →
       (∃ sp0 tb wp t x0 num n_s, StartOffTo r (OffFs p sp Bo) p i sp0 tb wp t x0 num n_s Ns ∧ n_s ≤ Ns ∧
         sp0 - 376#64 = sp ∧ cura = Start.blockOf tb (addrOf currentDtpoffLabel) ∧ q56.toNat = 3 * num ∧
@@ -337,7 +338,7 @@ theorem offHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : 
           (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off)) x True 0 0 ∧
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off 0 T N ∧
         (∀ q, ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur wp tb off q → Bo q) ∧ cur + 16#64 = cv))
-    (refused : RefusedOff k r i (OffFs p sp Bo)) (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
+    (refused : RefusedOff k r i (OffFs p sp Bo) Ns) (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
     (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) → XAt r i cura cv n₀ →
       t₀.mode = .run ∧
       ∃ rt cur wp off, ParkPool Call k r i ⟨sp, p, cura, q56, reg t₀.st.data .r13⟩ rt cur wp t₀.tb off n₀ T N ∧
@@ -389,7 +390,8 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
     (stops : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (nwP : NoWrap p poolBytes)
     (nwF : (wframe sp).toNat + 80 ≤ 2 ^ 64) (apart : Apart (wframe sp) 80 p poolBytes)
     (frame : ∀ m, NoStopBefore r T (m + 1) → m < N → ¬ Lift.IS r i m → RW sp (Vw r i m) (Vw r i (m + 1)))
-    (mapF : ∀ m, Mapped (Vw r i m) (wframe sp) 80) (mapG : ∀ m, Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
+    (mapF : ∀ m, m ≤ N → Mapped (Vw r i m) (wframe sp) 80)
+    (mapG : ∀ m, m ≤ N → Mapped (Vw r i m) (p + BitVec.ofNat 64 0) 8)
     (start : ¬ (Walked0 k r p sp cura q56 i ∧ XAt r i cura (cur + 16#64) 0) →
       (∃ sp0 tb wp t x0 num' n_s, StartOffTo r (OffFs p sp
           (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff))
@@ -401,7 +403,7 @@ theorem offHyp_poolBo {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 :
           (OffFp p sp (ParkWr ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff)) x True 0 0 ∧
         ParkPool Call k r i ⟨sp, p, cura, q56, w64⟩ rt cur L.wp (L.tls i).1 L.errnoOff 0 T N))
     (refused : RefusedOff k r i
-      (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)))
+      (OffFs p sp (PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff)) Ns)
     (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨
       PoolBo L i box tp L.wp num ⟨sp, p, cura, q56, 0#64⟩ rt cur (L.tls i).1 L.errnoOff q))
     (park : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ → ParkAt k sp p cura q56 t₀.st (Vw r i n₀) →
@@ -469,7 +471,7 @@ theorem workerHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv
     (mapE : ∀ m, m ≤ N → Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
     (D : DrainHyp k r p sp cura q56 cv T i N) (lw : WordsOff r p i N) :
     WorkerHyp k r p sp cura q56 cv T i N :=
-  ⟨H.nwF, apart, H.frame, fun m _ ↦ H.mapF m, fun m _ ↦ H.mapG m, mapE, D.drain, worker_off H, D.drainW, lw, H.xF,
+  ⟨H.nwF, apart, H.frame, H.mapF, H.mapG, mapE, D.drain, worker_off H, D.drainW, lw, H.xF,
     fun m q _ ↦ H.xown m q, H.kx, D.drainX⟩
 
 /-! ## The footprint on a path not walked -/

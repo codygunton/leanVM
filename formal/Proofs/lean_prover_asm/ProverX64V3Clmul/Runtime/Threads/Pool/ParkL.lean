@@ -477,10 +477,10 @@ paths not walked from the run's start): `OffHyp` at `OffFs` for worker `i` of th
   (`ParkFeet.kx`) and no library state owns them (`ParkFeet.xown`). -/
 theorem offHyp_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num N Ns : Nat} {sp0 : BitVec 64}
     {Bo : BitVec 64 → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} (P : ParkFeet Call k r L rt i num N sp0 Wf)
-    (mapF : ∀ m, Mapped (Vw r i m) (wframe (sp0 - 376#64)) 80)
-    (mapG : ∀ m, Mapped (Vw r i m) (L.p + BitVec.ofNat 64 0) 8)
+    (mapF : ∀ m, m ≤ N → Mapped (Vw r i m) (wframe (sp0 - 376#64)) 80)
+    (mapG : ∀ m, m ≤ N → Mapped (Vw r i m) (L.p + BitVec.ofNat 64 0) 8)
     (start : OffStartL k r L rt i num sp0 Bo Ns)
-    (refused : RefusedOff k r i (OffFs L.p (sp0 - 376#64) Bo))
+    (refused : RefusedOff k r i (OffFs L.p (sp0 - 376#64) Bo) Ns)
     (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe (sp0 - 376#64)) 80 q ∨ Bo q))
     (hpk : ∀ n₀ t₀, (r.s n₀).thr i = some t₀ →
       ParkAt k (sp0 - 376#64) L.p (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) (BitVec.ofNat 64 (3 * num))
