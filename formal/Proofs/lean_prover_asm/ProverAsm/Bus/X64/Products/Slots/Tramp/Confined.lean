@@ -96,7 +96,7 @@ theorem slot_runIn (hp : Placed tc.code k) {i : Fin 6} (hentry : trampoline i = 
     {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop}
     (hcl : ∀ Wr, SlotTaskSpec (.claim rt Wr) (fun _ ↦ False) rt.loose S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
     SlotRunIn rt S cell i y vt tasks P inputs val out outs W := by
-  rintro tbs stop e hgood hgo c hc m ks ⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, -, -, hdf⟩ hgs hnum hJm hme hI _
+  rintro tbs stop e hgood hgo c hc m ks ⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, -, -, hdf⟩ hgs hnum hJm _ hme hI _
   obtain ⟨⟨hws, -, hsnw, hst8, htls, htlsS, hdnw, hvnw⟩, hro, hreads, hR, hWs⟩ := hgood
   have N := hnum trivial
   have hcW : ∀ i, c.start ≤ i → i < c.stop → ∀ p, InRegions (outs i) p → W p := fun i _ h p hp ↦ hok.inW i (lt_of_lt_of_le h hc.2.1) p hp

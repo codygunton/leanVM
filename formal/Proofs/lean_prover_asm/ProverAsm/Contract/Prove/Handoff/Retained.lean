@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.PoolStays
 public import ProverAsm.Contract.Prove.LeftCommit
 public import ProverAsm.Contract.Prove.RetainedOf
 public import ProverAsm.Contract.Prove.WarmDrop
@@ -565,7 +566,7 @@ def RetainedCut [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 
     LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed stop.data ∧
     Regions σb stop.data S ((proveBuildLoc.trace m, 224) :: freed) ∧
     RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data ∧
-    (∀ q, FixedByte q → stop.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data ∧
+    (∀ q, FixedByte q → stop.data.dmem.get? q = m.dmem.get? q) ∧ StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data ∧ PoolFrom σ m.dmem σb T pool wp ∧
     Eventually (step1 Host.exe) (fun ret ↦
       ret.pc = Host.addrOf (k + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
         PacketAt rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w ret.data ∧
@@ -603,7 +604,7 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : B
 /-- The end's cut without the clauses on the memory that is kept. -/
 theorem RetainedCut.endCut {cut : MachineData} {stop : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop) :
     EndCut rt S k tb tlsOff x pi hold a m cut stop := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, -, h6, h7, h8, -, -, -, h9⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, -, h6, h7, h8, -, -, -, -, h9⟩ := h
   exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, h4, h5, h6, h7, h8, h9.mono
     fun _ ⟨p, σd, q1, q2, _, q3, q4, q5, q6, _⟩ ↦ .inr ⟨p, σd, q1, q2, q3, q4, q5, q6⟩⟩
 
@@ -623,7 +624,7 @@ theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Option Nat} 
     (t : TraceEnd S σb T pool wp (tb + addrOf workerIdDtpoffLabel) sc a w.q.toList (traceBlocks stop.data.dmem (frameAt stop.data 536)) m
       stop.data)
     (R : RetainedAt σ M m σb tb tlsOff T pool wp sc stop.data) (Y : StaysAt S σ M tb (buildFreed a m) m σb T pool wp sc stop.data)
-    (htb : sc.tbs 0 = tb) (hoff : sc.off = tlsOff) (hT : T < 2 ^ 64) (hle : 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) :
+    (htb : sc.tbs 0 = tb) (hoff : sc.off = tlsOff) (hT : T < 2 ^ 64) (hle : 8 * frameWord cut 904 ≤ 2 ^ 63 - 8) (hpf : PoolFrom σ m.dmem σb T pool wp) :
     RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
   obtain ⟨_, hdropc⟩ := K.dropTrace
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, hcb, -⟩ := K.build
@@ -642,7 +643,7 @@ theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Option Nat} 
   refine ⟨σb, T, pool, wp, sc, chunk, w, h0, hbuild, ?_⟩
   dsimp only
   rw [e536]
-  refine ⟨t.at_, t.same.symm, P1, E.witness, P2, t.lend, t.regions, R, E.state.image.same, Y, ?_⟩
+  refine ⟨t.at_, t.same.symm, P1, E.witness, P2, t.lend, t.regions, R, E.state.image.same, Y, hpf, ?_⟩
   have hret := E.toReturnReady t W htb R Y hcb.main hdrop (by omega)
   obtain ⟨st, pc⟩ := stop
   obtain rfl : pc = _ := hpc
@@ -703,7 +704,10 @@ private theorem warm_ends (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img 
   refine ⟨fun ⟨σw, hw⟩ ↦ ⟨⟨σw, window_of_state hw W.buildPre htb W.offEq hT F.rows.agrees.blocksSize⟩, hw.stackLe⟩, fun hle hpc hE hQ ↦ ?_⟩
   obtain ⟨σb, lines, hB⟩ := BuildPostRtTabs.toEnd hE.1
   obtain ⟨w, E, t⟩ := WarmStart.endAt W hB hE.2 hQ hseed (F.rate.1 ▸ F.rate.2) hkeep n6
+  have hpl : PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem := W.ready
+  obtain ⟨_, -, -, -, -, -, hD, -⟩ := id hB
   exact retained_of_build K B F hpow W hpc E t (W.retained hR hS hB hE.2) (W.stays hR hS hB) htb W.offEq hT hle
+    ⟨fun _ h ↦ topologyAt_unique hpl.1.1 h, fun _ ↦ ⟨hD.2.2.2.2.2.2.2, .of_ready hpl⟩⟩
 
 /-- The run where a pool is there at 118, or none is needed. -/
 private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)

@@ -55,9 +55,11 @@ structure RLayout where
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
   record : Nat → BitVec 64
-  tb : Nat → BitVec 64
   errnoOff : BitVec 64
   rseqOff : BitVec 64
+
+/-- **The block pointer**: the END of `L.tls i` (`PoolLayout.tb`; `LayoutOf.lean` proves it is that definition's). -/
+def RLayout.tb (L : RLayout) (i : Nat) : BitVec 64 := (L.tls i).1 + BitVec.ofNat 64 (L.tls i).2
 
 /-- `startTlsWords`: the thread-local words a worker's start touches (`LayoutOf.lean`: equal to the statement's). -/
 def startTlsWordsR : List (Label × Nat) :=
@@ -87,7 +89,6 @@ def layoutReal (P : TlsShape) (s : Stop) : RLayout :=
         if i == 0 then (BitVec.ofNat 64 t.stackLo, t.stackHi - t.stackLo)
         else (BitVec.ofNat 64 t.stackLo, (tp i - BitVec.ofNat 64 P.statics).toNat - t.stackLo)
     record := fun i ↦ if up && s.started i then s.threadRec i else 0
-    tb := fun i ↦ match ts[i]? with | some t => (tlsOf P t).1 + BitVec.ofNat 64 P.prog | none => 0
     errnoOff := 0 - BitVec.ofNat 64 P.errnoBelow
     rseqOff := 0 - BitVec.ofNat 64 P.rseqBelow }
 
