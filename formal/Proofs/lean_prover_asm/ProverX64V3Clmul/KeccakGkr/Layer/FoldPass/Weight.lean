@@ -26,9 +26,9 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 
 @[expose] public section
 
-/-- **After the task's quad is added** (978): the sums with it, the task's segment in R12, its number there in RBX. -/
+/-- **After the task's quad is added** (978): the sums `v` with it, the task's segment in R12, its number there in RBX. -/
 structure Added [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
-    QuadSt x P W T a (taskSums x.M v t) t m where
+    QuadSt x P W T a v t m where
   r12 : reg m .r12 = BitVec.ofNat 64 (x.M.seg t)
   rbx : reg m .rbx = BitVec.ofNat 64 (t % x.M.tasks)
 
@@ -150,9 +150,9 @@ end
 variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
 /-- **The task's weight and quad, and the call of `Round::add`.** -/
-theorem weight_go (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hb : Buf x bs a) (hp : Placed code k) (ht : t < x.c.stop) {st : MachineState}
+theorem weight_go (hx : FOk x P W T slots dst) {v' : Fin 8 → ℕ → ℕ} (hv : v' = taskSums x.M v t) (hadd : AddSpecIn x.S') (hb : Buf x bs a) (hp : Placed code k) (ht : t < x.c.stop) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 948)) (h : Quad x P W T a v t st.data) :
-    Eventually (x.tr bs) (fun s ↦ s.pc = Host.addrOf (k + 978) ∧ Added x P W T a v t s.data) st := by
+    Eventually (x.tr bs) (fun s ↦ s.pc = Host.addrOf (k + 978) ∧ Added x P W T a v' t s.data) st := by
   obtain ⟨s1, -, -, n0, ng, n1, n2, -, n3⟩ := hx.toOk.task ht
   obtain ⟨i1, i2, i3, i4⟩ := weight_lt hx.toOk ht
   have tm := Nat.mod_lt t n1
@@ -243,7 +243,7 @@ theorem weight_go (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hb : Buf
     (fun i ↦ ⟨(rows i).1, (rows i).2, quad_row hx hb ht m1.mem hB i⟩) weight m1.slot.holds.2.2.2).monoR fun s' ⟨r, hs⟩ ↦ ⟨r.pc.trans h3.2, ?_⟩
   have cs : ∀ g, calleeSaved g = true → reg s'.data g = reg s.data g := r.regs
   have ev : taskSums x.M v t = RoundAdd.addQuadWords x.M.F x.M.tb x.M.a x.M.c (quadRow x.M t) v (x.M.eqs idx) := by unfold taskSums eqOf; rw [hi]
-  exact ⟨⟨r.rsp, r.df, ⟨r.mem, by rw [ev]; exact slot_sums hx.toOk m1.slot r.rest hs, m1.tab.agree hx.toOk (Nat.le_of_lt ht) (r.other .tab (by decide))⟩,
+  exact ⟨⟨r.rsp, r.df, ⟨r.mem, by rw [hv, ev]; exact slot_sums hx.toOk m1.slot r.rest hs, m1.tab.agree hx.toOk (Nat.le_of_lt ht) (r.other .tab (by decide))⟩,
     hB.agree hx.toOk ng (r.other .buf (by decide)), (cs _ rfl).trans ebp, (cs _ rfl).trans ((keep _ (by simp)).trans h.r13),
     (cs _ rfl).trans ((keep _ (by simp)).trans h.r14), (cs _ rfl).trans ((keep _ (by simp)).trans h.r15)⟩,
     (cs _ rfl).trans ((h1.regs .r12 (.reg .rbx) (by decide +kernel)).trans h.rbx),
