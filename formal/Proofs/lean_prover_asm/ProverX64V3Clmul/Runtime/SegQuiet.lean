@@ -175,7 +175,7 @@ theorem QuietCall.tls {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dme
 
 /-- The same as `RtCallIn`, given the next boundary at each return. -/
 theorem QuietCall.cxa {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
-    (hstop : ∀ st', LibAbort st' → D.stop st')
+    (hstop : ∀ st', LibAbort st' → Host.refuses → D.stop st')
     (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "__cxa_thread_atexit_impl")
     (hdso : reg st1.data .rdx = addrOf dsoHandleWordLabel)
     (hB : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →

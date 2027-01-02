@@ -135,7 +135,7 @@ theorem bd_last (hco : ClaimOf D.T D.job.tasks c) (hb : Bd k ka kf D t c m0 (seg
 
 /-- From the closure's entry to the return of `__tls_get_addr`. -/
 theorem bd_walk_start (hp : NativeRustcX64.Placed code k) (h : Site D t) {i : Nat} (hi : i = 0)
-    (habort : ∀ st, LibAbort st → D.stop st)
+    (habort : ∀ st, LibAbort st → Host.refuses → D.stop st)
     (w : Here D c γ st.data.dmem) (b : Base D t c m0 c.start (γ.tok c.worker) st) (he : AtEntry D m0 st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
   have hn : i + 1 ≠ segs c := by
@@ -149,7 +149,7 @@ theorem bd_walk_start (hp : NativeRustcX64.Placed code k) (h : Site D t) {i : Na
 /-- From the return of `__tls_get_addr` to the first tile's start. -/
 theorem bd_walk_first (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D t) {i : Nat} (hi : i = 1)
-    (habort : ∀ st, LibAbort st → D.stop st)
+    (habort : ∀ st, LibAbort st → Host.refuses → D.stop st)
     (w : Here D c γ st.data.dmem) (b : Base D t c m0 c.start (γ.tok c.worker) st) (h15 : At15 k D t c m0 st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
   have hj := w.claim.1
@@ -170,7 +170,7 @@ theorem bd_walk_first (hp : NativeRustcX64.Placed code k)
 /-- From a tile's head to its start. -/
 theorem bd_walk_next (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D t) {i j : Nat}
-    (habort : ∀ st, LibAbort st → D.stop st)
+    (habort : ∀ st, LibAbort st → Host.refuses → D.stop st)
     (hi : i = 4 * j + 1) (hlt : i < segs c) (w : Here D c γ st.data.dmem)
     (hb : Nx k D t c m0 (c.start + j) (γ.tok c.worker) st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
@@ -245,9 +245,9 @@ theorem bd_walk (hp : NativeRustcX64.Placed code k)
     (hb : Bd k ka kf D t c m0 i (γ.tok c.worker) st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
   cases hb with
-  | start he b h0 => exact bd_walk_start hp h he (fun _ h => hnull _ (.inr h)) w b h0
-  | first he b h15 => exact bd_walk_first hp hkr h he (fun _ h => hnull _ (.inr h)) w b h15
-  | next j he hb => exact bd_walk_next hp hkr h (fun _ h => hnull _ (.inr h)) he hi w hb
+  | start he b h0 => exact bd_walk_start hp h he (fun _ h hr => hnull _ (.inr ⟨h, hr⟩)) w b h0
+  | first he b h15 => exact bd_walk_first hp hkr h he (fun _ h hr => hnull _ (.inr ⟨h, hr⟩)) w b h15
+  | next j he hb => exact bd_walk_next hp hkr h (fun _ h hr => hnull _ (.inr ⟨h, hr⟩)) he hi w hb
   | tile j he b hu hc => exact bd_walk_tile hp hka hkf h he w b hu hc
   | asked j he hb => exact bd_walk_asked hka hkf h (fun _ h => hnull _ (.inl h)) he w hb
   | grown j he hb => exact bd_walk_grown hp hka hkf h hd he w hb

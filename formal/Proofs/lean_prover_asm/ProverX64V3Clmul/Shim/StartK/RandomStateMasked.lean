@@ -75,7 +75,7 @@ theorem startEnds_of_keys_or (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw S
   have e1 : b.S - fsz + fsz = b.S := Nat.sub_add_cancel (by omega)
   -- the constant at `start`'s call, from Prove's image at its entry
   have hm : PathMaskAt m.dmem := pathMask_start himg (pathMaskImage_iff.mpr (pathMask_of_image himg.file)) hat
-  have h := start_callOr_of_contracts (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.contracts hT0 (by omega)
+  have h := start_callOr_of_contracts (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) (.of_contracts B.contracts) hT0 (by omega)
     (hrk.from hm) (by rwa [e1])
   rw [e1] at h
   exact h.mono fun _ h ↦ h.imp_right (Or.imp_right False.elim)

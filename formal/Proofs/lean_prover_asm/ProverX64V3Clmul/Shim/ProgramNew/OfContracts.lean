@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.MemLibc
 public import ProverX64V3Clmul.Shim.ProgramNew.All
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sorts
 public import ProverX64V3Clmul.Shim.ProgramNew.KeccakHash.Spec
@@ -9,12 +10,12 @@ public import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Heavy
 
 /-!
-# `Program::new` from the runtime's contracts
+# `Program::new` from the library's contracts on memory
 
 `program_new_to_of_contracts`: `program_new_to_all` with the C library's functions,
 `__rust_alloc`, `TABLES`' initializer (at `Program::new`'s and at `g_pow`'s calls,
 `gpow_init_to_of_contracts`) and the compiled program's drop glue (`compiledDrop_spec`) from
-`RuntimeContracts rt S0 Sw tb cell off`, `keccak_hash` from its code and `keccak_f`'s (`keccakHash_spec`), and
+`MemLibc rt S0`, `keccak_hash` from its code and `keccak_f`'s (`keccakHash_spec`), and
 lazy `drift::sort` from its code, `quicksort`'s and `median3_rec`'s (`Drift.lazy_spec`). `program_new_spec_of_contracts`: `ProgramNewSpec` from it. With
 `TABLES` not at address `0`, `ProgramNewTo.alloc` leaves only failed allocations as its stops.
 -/
@@ -26,8 +27,8 @@ open ProverAsm.Layout.X64.GPowInit (GPowInitTo)
 
 public section
 
-variable [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : Nat}
-    {tb cell : BitVec 64} {off : Nat} {k kg kc ku kf kd km ks kq ka kI kC kF kr kG kD kh kp : Nat}
+variable [Host] {rt : Runtime} {S0 S Sc Sd Sg : Nat}
+    {k kg kc ku kf kd km ks kq ka kI kC kF kr kG kD kh kp : Nat}
     (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code k)
     (hpg : Placed ProverX64V3Clmul.Isa.ProgramGPow.code kg)
     (hpc : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
@@ -46,13 +47,13 @@ variable [Host] {rt : Runtime} {S0 Sw S Sc Sd Sg : Nat}
     (hpD : Placed ProverX64V3Clmul.Isa.IsaCompiledProgramCompiledProgram.code kD)
     (hph : Placed ProverX64V3Clmul.Isa.HashKeccakHash.code kh)
     (hpp : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kp)
-    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (h : MemLibc rt S0)
     (hS : Sc + fsz ≤ S) (hSd : Sd + fsz ≤ S) (hSg : Sg + GPow.fsz ≤ Sc) (hSi : S0 + 512 ≤ Sg)
     (hSs : S0 + 144 + driftsortBcFrames ≤ Sd) (hSk : 1008 ≤ Sc)
 
 include hp hpg hpc hpu hpf hpd hpm3 hps hpq hpa hpI hpC hpF hpr hpG hpD hph hpp h hS hSd hSg hSi hSs hSk
 
-/-- **`Program::new` meets its contract, its stops named** (`PnStop`), from the runtime's contracts at `S0` and its other
+/-- **`Program::new` meets its contract, its stops named** (`PnStop`), from the library's contracts on memory at `S0` and its other
 callees' code: `g_pow`'s callees' budget `Sg` holds `TABLES`' initializer's 512 bytes above `S0`, the
 callees' `Sc` those and `g_pow`'s frame, and `keccak_hash`'s 1008 with `keccak_f`'s, `driftsort_main`'s `Sd` the sorts' frames
 (`driftsortBcFrames`) above `S0` and `memcpy`'s 144. -/
@@ -67,8 +68,7 @@ theorem program_new_to_of_contracts : ProgramNewTo rt S := by
       have ho : onceFrame = 112 := rfl
       omega
     rwa [he] at hi
-  obtain ⟨hc, -⟩ := h
-  obtain ⟨-, -, hcpy, hmove, -, -, hmal, hcal, hre, hpm, hfree, -⟩ := hc
+  obtain ⟨hcpy, hmove, -, hmal, hcal, hre, hpm, hfree, -⟩ := h
   have hra : RustAllocSpec rt Sc :=
     ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec hpa (hmal.up h0) hpm (by omega)
   have hfs : GPow.fsz = 16 := rfl
