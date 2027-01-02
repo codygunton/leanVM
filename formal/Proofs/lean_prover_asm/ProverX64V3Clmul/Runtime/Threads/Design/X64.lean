@@ -62,7 +62,8 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   library, and `gives` holds it back until no entry of A's is left on the block, plain or streaming, fenced or not.
   On the machine every path by which A's freed chunk reaches another thread passes a LOCKED instruction of A's after
   its stores, and a locked instruction is ordered after every earlier store, streaming ones included (Ex86, Fig. 2,
-  I10; AMD APM vol. 2, 7.1.3). In glibc 2.41, which we read:
+  I10; AMD APM vol. 2, 7.1.3). In glibc 2.41, which we read (a distribution's patches are assumed not to touch these
+  paths):
   (1) a free before the first spawn reaches another thread only through `pthread_create`, whose `lock xadd` on
   `__nptl_nthreads` (`nptl/pthread_create.c:772`) and stack-cache lock come before the `clone` (in the model
   `Step.spawn` asks the creator's buffer empty);
@@ -619,7 +620,7 @@ def heapW [Host] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → 
 /-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
 (`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
 `Old`'s) and not in `g'`, data memory in `m'` that does not wrap, of fewer than `2 ^ 56` bytes (a live heap block
-is smaller than `2 ^ 56` bytes: user decision of 1 January 2027), and not at `0` (a successful answer is
+is smaller than `2 ^ 56` bytes: an assumption), and not at `0` (a successful answer is
 not null, as in the sequential contract, where `0` is the failure). Its alignment is each call's. -/
 def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
     (m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
