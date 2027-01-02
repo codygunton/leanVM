@@ -35,7 +35,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- The ranges of the frame that the loop over the levels and the join write. -/
-def joinL : List (Nat × Nat) := (960, 984) :: (3136, 3208) :: pathL
+def joinL : List (Nat × Nat) := (960, 984) :: (3136, 3232) :: pathL
 
 /-- **The tokens are joined**: the bytes `xs` are in the block `jp` of `jc` bytes, and the list and the tokens are gone. -/
 structure JoinedAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
@@ -154,8 +154,8 @@ theorem path_join (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
     simp only [List.nodup_append, List.nodup_reverse, List.nodup_cons, List.mem_reverse, List.mem_cons] at hnd ⊢
     exact ⟨fun hx ↦ hnd.2.2 _ hx _ (.inl rfl) rfl, hnd.1⟩
   obtain ⟨a1, a2⟩ := slot_lent H hk (by omega) hSr (o := 960) (k := 24) (by decide)
-  obtain ⟨b1, b2⟩ := slot_lent H hk (by omega) hSr (o := 3136) (k := 72) (by decide)
-  have hL : Lent S Sr ps own m0 st1.data ((fr m0 960, 24) :: (fr m0 3136, 72) :: old) := fun r hr ↦ by
+  obtain ⟨b1, b2⟩ := slot_lent H hk (by omega) hSr (o := 3136) (k := 96) (by decide)
+  have hL : Lent S Sr ps own m0 st1.data ((fr m0 960, 24) :: (fr m0 3136, 96) :: old) := fun r hr ↦ by
     rcases List.mem_cons.mp hr with rfl | hr
     · exact a1 _ (List.mem_singleton_self _)
     rcases List.mem_cons.mp hr with rfl | hr
@@ -164,10 +164,10 @@ theorem path_join (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   have far : ∀ {o n : Nat}, 0 < n → (∀ q, InRange (fr m0 o) n q → scratchRet m0 S q) → NoWrap (fr m0 o) n → ∀ r ∈ old, Apart (fr m0 o) n r.1 r.2 := fun h0 hs hw r hr ↦
     Fragment.apart_of_disjoint h0 (own_live hk (osub r hr)).2.2.2.2.1 hw (own_live hk (osub r hr)).2.1 fun q hq hq' ↦ hk.own_stk H (osub r hr) hq' (hs q hq)
   have sl : ∀ {o : Nat}, o < recFrame → (fr m0 o).toNat = (rspOf m0).toNat - recFrame + o := fun ho ↦ H.slot_nat hAr.wrap (by omega) (by omega)
-  have hpw : ((fr m0 960, 24) :: (fr m0 3136, 72) :: old).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
-    refine List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨far (n := 72) (by decide) b2 (b1 _ (List.mem_singleton_self _)).1, ond.imp_of_mem fun hx hy hne ↦ own_apart hk.own (osub _ hx) (osub _ hy) hne⟩⟩
+  have hpw : ((fr m0 960, 24) :: (fr m0 3136, 96) :: old).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
+    refine List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨far (n := 96) (by decide) b2 (b1 _ (List.mem_singleton_self _)).1, ond.imp_of_mem fun hx hy hne ↦ own_apart hk.own (osub _ hx) (osub _ hy) hne⟩⟩
     rcases List.mem_cons.mp hr with rfl | hr
-    · refine Fragment.apart_of_disjoint (Nat.succ_pos 23) (Nat.succ_pos 71) (a1 _ (List.mem_singleton_self _)).1 (b1 _ (List.mem_singleton_self _)).1 fun q hq hq' ↦ ?_
+    · refine Fragment.apart_of_disjoint (Nat.succ_pos 23) (Nat.succ_pos 95) (a1 _ (List.mem_singleton_self _)).1 (b1 _ (List.mem_singleton_self _)).1 fun q hq hq' ↦ ?_
       have e1 := (inRange_iff (a1 _ (List.mem_singleton_self _)).1).mp hq
       have e2 := (inRange_iff (b1 _ (List.mem_singleton_self _)).1).mp hq'
       rw [show (slot m0 recFrame 960).toNat = _ from sl (by omega)] at e1
@@ -204,6 +204,9 @@ theorem path_join (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
       len := by rw [hlen, show (joinArgs tp tc ts).buf.cap.toNat = tc from toNat_of (by omega)]; exact hle
       toks := fun i hi ↦ ?_
       live := fun b hb ↦ hk.own.live _ (osub b (hold ▸ hb))
+      some := ⟨fun e ↦ by have := congrArg List.length e; rw [hlen] at this; simp only [List.length_nil] at this; omega, fun t ht ↦ by
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
+        exact (hb u hu).1⟩
       few := ?_
       apart := by rw [hdi, hsi, ← hold]; exact hreg }
     · have hi' : i < ts.length := hlen ▸ hi
@@ -241,7 +244,7 @@ theorem path_join (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   rw [ite_eq_right (by omega)] at hls hnew
   have hsp' : rspOf st2.data = rspOf m0 - BitVec.ofNat 64 recFrame := rsp_ret hk.rsp hsp2
   -- What the call may write.
-  have hV : ∀ q, (InRange (fr m0 960) 24 q ∨ InRange (fr m0 3136) 72 q ∨ InRegions old q) → ∀ b ∈ (P.sp, P.cS) :: own1, ¬ InRange b.1 b.2 q := fun q hq b hb hqb ↦ by
+  have hV : ∀ q, (InRange (fr m0 960) 24 q ∨ InRange (fr m0 3136) 96 q ∨ InRegions old q) → ∀ b ∈ (P.sp, P.cS) :: own1, ¬ InRange b.1 b.2 q := fun q hq b hb hqb ↦ by
     have hbo : b ∈ own ∧ b ∉ old := by
       rw [hown, List.nil_append] at hnd
       refine ⟨by rw [hown]; simp only [List.nil_append, List.mem_append, List.mem_cons] at hb ⊢; grind, fun ho ↦ ?_⟩
@@ -290,7 +293,7 @@ theorem path_join (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
   have hst : ∀ o < recFrame + 8 + 8, ∀ b ∈ own, ¬ InRange b.1 b.2 (slot m0 recFrame o) := fun o ho b hb hq ↦ by
     have hst := (slot_cases H hAr (F := recFrame) (by omega) ho).1
     exact (hk.own_src hb hq).elim hst.1 fun ⟨r, hr, hin⟩ ↦ hst.2.2 ⟨r, List.mem_cons_of_mem _ hr, hin⟩
-  have hf : FrSame m0 recFrame (recFrame + 8 + 8) [(960, 984), (3136, 3208)] st1.data.dmem st2.data.dmem := frSame_rt H hAr hk hSr hR fun o ho hx ↦ by
+  have hf : FrSame m0 recFrame (recFrame + 8 + 8) [(960, 984), (3136, 3232)] st1.data.dmem st2.data.dmem := frSame_rt H hAr hk hSr hR fun o ho hx ↦ by
     have e1 := H.slot_nat hAr.wrap (F := recFrame) (by omega) ho
     rcases hx with hx | hx | ⟨b, hb, hq⟩
     · have := (inRange_iff (a1 _ (List.mem_singleton_self _)).1).mp hx
