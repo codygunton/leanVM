@@ -85,38 +85,38 @@ variable [Host] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp np 
 block and R15 the handle (`lazy_init` saves neither, and `thread_start` holds them), DF clear. -/
 structure LzFacts (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp np : BitVec 64) (nl num : Nat)
     (u : MachineData) : Prop where
-  common : StartCommon rt sp (L.tls i).1 tp p wp np nl u.dmem
+  common : StartCommon rt sp (L.tb i) tp p wp np nl u.dmem
   boxW : StartBox u.dmem box tp dp p num
-  hooks : HooksTls u.dmem (L.tls i).1
+  hooks : HooksTls u.dmem (L.tb i)
   record : StartRecord u.dmem p wp num
-  r14 : reg u .r14 = (L.tls i).1
+  r14 : reg u .r14 = (L.tb i)
   r15 : reg u .r15 = tp
   df : u.df = false
 
 /-- The box is off `DTORS`' 8 bytes (`StartWordsApart.reads`; `Stage13.dtors_box` the other way). -/
-theorem box_dtors (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) :
+theorem box_dtors (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num) :
     ∀ q, InRange box 24 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q := fun q hq hd ↦
   (hwa.reads [(addrOf dtorsKeyLabel, 8)] (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) _
     List.mem_cons_self q hd).1 hq
 
 /-- **`LzFacts` carried to `u'`**, which keeps the kept bytes off the stack, the `errno` word and `DTORS`, holds the
 stack, the count and `DTORS` mapped, and R14, R15 and DF. -/
-theorem LzFacts.tr (htls : StartTlsIn L i (L.tls i).1)
-    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) {u u' : MachineData}
+theorem LzFacts.tr (htls : StartTlsIn L i (L.tb i))
+    (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num) {u u' : MachineData}
     (h : LzFacts L i rt sp box tp dp p wp np nl num u)
     (hoff : ∀ q, KO L i box tp dp p wp np nl num q →
-      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange (addrOf dtorsKeyLabel) 8 q) →
+      ¬ (InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (addrOf dtorsKeyLabel) 8 q) →
       u'.dmem.get? q = u.dmem.get? q)
     (hmap : Mapped u'.dmem (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)) (hcnt : Mapped u'.dmem tp 8)
     (hD : Mapped u'.dmem (addrOf dtorsKeyLabel) 8) (h14 : reg u' .r14 = reg u .r14) (h15 : reg u' .r15 = reg u .r15)
     (hdf : u'.df = u.df) : LzFacts L i rt sp box tp dp p wp np nl num u' := by
   have hX := factsOff_lz hwa
-  have hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf (L.tls i).1 (addrOf w.1)) w.2 q →
-      ¬ (InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange (addrOf dtorsKeyLabel) 8 q) := fun w hw q hq hx ↦
+  have hXt : ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf (L.tb i) (addrOf w.1)) w.2 q →
+      ¬ (InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (addrOf dtorsKeyLabel) 8 q) := fun w hw q hq hx ↦
     hx.elim ((errno_pairs hwa).1 w hw q hq) (hwa.tls_dtors w hw q hq)
   have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  have htm : ∀ w ∈ startTlsWords, Mapped u'.dmem (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+  have htm : ∀ w ∈ startTlsWords, Mapped u'.dmem (blockOf (L.tb i) (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (h.common.tlsMap w hw).1 (by have := (h.common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   exact ⟨common_trX hX hoff h.common htm hmap hcnt hD,
@@ -129,8 +129,8 @@ theorem LzFacts.tr (htls : StartTlsIn L i (L.tls i).1)
     record_trX hX hoff h.record, h14.trans h.r14, h15.trans h.r15, hdf.trans h.df⟩
 
 /-- **`LzFacts` carried to `u'` of the same memory.** -/
-theorem LzFacts.same (htls : StartTlsIn L i (L.tls i).1)
-    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) {u u' : MachineData}
+theorem LzFacts.same (htls : StartTlsIn L i (L.tb i))
+    (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num) {u u' : MachineData}
     (h : LzFacts L i rt sp box tp dp p wp np nl num u) (hm : ∀ q, u'.dmem.get? q = u.dmem.get? q)
     (h14 : reg u' .r14 = reg u .r14) (h15 : reg u' .r15 = reg u .r15) (hdf : u'.df = u.df) :
     LzFacts L i rt sp box tp dp p wp np nl num u' :=
@@ -140,8 +140,8 @@ theorem LzFacts.same (htls : StartTlsIn L i (L.tls i).1)
 
 /-- **`LzFacts` carried across a frame walk** (`u'` as `u` outside the frame, which is in the start's stack region and
 mapped on `u'`). -/
-theorem LzFacts.frame (htls : StartTlsIn L i (L.tls i).1)
-    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+theorem LzFacts.frame (htls : StartTlsIn L i (L.tb i))
+    (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {b : BitVec 64} {len : Nat}
     (hfr : ∀ q, InRange b len q → StackReg rt sp q) {u u' : MachineData}
     (h : LzFacts L i rt sp box tp dp p wp np nl num u) (hso : SameOutside u.dmem u'.dmem (InRange b len))
@@ -236,8 +236,8 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
   (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
   (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
-  (htls : StartTlsIn L i (L.tls i).1) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-  (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+  (htls : StartTlsIn L i (L.tb i)) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
+  (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
   {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
   (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
   (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
@@ -250,11 +250,11 @@ it was, and each of the thread's steps kept every live key (none is at a place o
 theorem lz_walk {b : BitVec 64} {len : Nat} (hfr : ∀ q, InRange b len q → StackReg rt sp q)
     {Q : MachineState → Prop} {u : MachineState} {m : Nat}
     (h : Eventually (fun s P ↦ Sym.step1Acc (InRange b len) (InRange b len) Host.exe s P ∧ LzPc s.pc) Q u)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m' u', m ≤ m' ∧ m' ≤ M ∧ Q u' ∧ SameOutside u.data.dmem u'.data.dmem (InRange b len) ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
@@ -273,13 +273,13 @@ count carried, `DTORS` still set if it was, every live key kept. -/
 theorem lz_fn (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) {kl j : Nat}
     (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl) (hj : j = 5 ∨ j = 14) {u : MachineState}
     {m : Nat} (hpc : u.pc = Host.addrOf (kl + j)) (hmf : Mapped u.data.dmem (addrOf dtorsKeyLabel + 8#64) 8)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m' u', m ≤ m' ∧ m' ≤ M ∧ u'.pc = Host.addrOf (kl + (j + 1)) ∧
         (∀ g, g ≠ .rsi → reg u'.data g = reg u.data g) ∧ u'.data.df = u.data.df ∧
         (∀ q, u'.data.dmem.get? q = u.data.dmem.get? q) ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
@@ -312,7 +312,7 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
     (hlf : Kraken.label! l ≠ Kraken.label! glibcAlloc.free)
     {s1 : MachineState} {m1 : Nat} (hu : LAt kl (sp - 120#64) j s1)
     (hf : LzFacts L i rt sp box tp dp p wp np nl num s1.data)
-    (hp1 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
+    (hp1 : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
     (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (2 + o m1))
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → InRange (sp - 120#64 + 12#64) 8 q)
     {Qp : MachineData → Prop}
@@ -321,19 +321,19 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
     {Lw : G → Prop}
     (hstep : ∀ s2, CallEnd kl j (sp - 128#64) 56 8 (Kraken.label! l) s1 s2 →
       SiteOk L i rt (sp - 128#64) 56 8 s1 →
-      Lift.StepAt lib Call Spawn (L.tls i).1 (callF F L i rt s1.data Wn) R (fun g ↦ (Lg g ∧ True) ∧ Lw g) s2
+      Lift.StepAt lib Call Spawn (L.tb i) (callF F L i rt s1.data Wn) R (fun g ↦ (Lg g ∧ True) ∧ Lw g) s2
         (LibBack kl j rt.budget s1.data (StkOf L i) Wn Qp) ∧
-      Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) R
+      Lift.AtomAt lib Call (L.tb i) (callW L i box) (StartRd L i box tp dp p wp np nl num) R
         (fun g ↦ Lg g ∧ True) s2)
     (hlw : ∀ m2, m1 ≤ m2 → (∀ v, KeysKept r i K m1 m2 v) → ∀ k', m2 ≤ k' → k' ≤ M →
       (∀ j', m2 ≤ j' → j' < k' → ¬ Lift.IS r i j') → Lw (r.s k').lib)
     {Q : G → G → MachineState → Prop}
     (hQ : ∀ s2, CallEnd kl j (sp - 128#64) 56 8 (Kraken.label! l) s1 s2 → SiteOk L i rt (sp - 128#64) 56 8 s1 →
-      ∀ g d, (Lg g ∧ True) → Lw g → R s2.data.dmem d → Call.call (L.tls i).1 g (view s2 d) (Q g)) :
+      ∀ g d, (Lg g ∧ True) → Lw g → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d) (Q g)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m3 u, m1 ≤ m3 ∧ m3 < M ∧ LAt kl (sp - 120#64) (j + 1) u ∧
         LzFacts L i rt sp box tp dp p wp np nl num u.data ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u (m3 + 1) ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u (m3 + 1) ∧
         u.data.dmem = (r.s (m3 + 1)).view (arch lib Call Spawn) i ∧
         WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
@@ -398,12 +398,12 @@ theorem lz_create {kl j off : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKe
     {s1 : MachineState} {m1 : Nat} (hu : LAt kl (sp - 120#64) j s1)
     (hrdi : reg s1.data .rdi = sp - 120#64 + BitVec.ofNat 64 off)
     (hf : LzFacts L i rt sp box tp dp p wp np nl num s1.data)
-    (hp1 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
+    (hp1 : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
     (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (2 + o m1)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m3 u, m1 ≤ m3 ∧ m3 < M ∧ LAt kl (sp - 120#64) (j + 1) u ∧
         LzFacts L i rt sp box tp dp p wp np nl num u.data ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u (m3 + 1) ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u (m3 + 1) ∧
         u.data.dmem = (r.s (m3 + 1)).view (arch lib Call Spawn) i ∧
         WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
@@ -471,14 +471,14 @@ theorem lz_delete {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLaz
     (hcl : CallLeaf S' 8) (hj : j ∉ [j + 1]) (hkh : KeysHeld r i K n M)
     {s1 : MachineState} {m1 : Nat} (hu : LAt kl (sp - 120#64) j s1)
     (hf : LzFacts L i rt sp box tp dp p wp np nl num s1.data)
-    (hp1 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
+    (hp1 : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
     (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (2 + o m1))
     {c : Nat} (hnc : n ≤ c) (hcm : c < m1) (hISc : Lift.IS r i c) (hnot : ¬ K (r.s c).lib (keyOf s1.data))
     (hmade : K (r.s (c + 1)).lib (keyOf s1.data)) (hKK : KeysKept r i K (c + 1) m1 (keyOf s1.data)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m3 u, m1 ≤ m3 ∧ m3 < M ∧ LAt kl (sp - 120#64) (j + 1) u ∧
         LzFacts L i rt sp box tp dp p wp np nl num u.data ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u (m3 + 1) ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u (m3 + 1) ∧
         u.data.dmem = (r.s (m3 + 1)).view (arch lib Call Spawn) i ∧
         WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m3 + 1)) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
@@ -514,11 +514,11 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : DtorsLive r
     (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl) {s : MachineState} {m : Nat}
     (hu : LAt kl (sp - 120#64) 30 s) (hf : LzFacts L i rt sp box tp dp p wp np nl num s.data)
     (hrax : reg s.data .rax = 0#64) (hrdi : reg s.data .rdi ≠ 0#64)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m' u, m ≤ m' ∧ m' < M ∧ LAt kl (sp - 120#64) 31 u ∧ LzFacts L i rt sp box tp dp p wp np nl num u.data ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u (m' + 1) ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u (m' + 1) ∧
         WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) tp 8 (2 + o (m' + 1)) ∧
         ¬ WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 ∧
         (∀ q, InRange (sp - 120#64 + BitVec.ofNat 64 24) 24 q → u.data.dmem.get? q = s.data.dmem.get? q) ∧
@@ -531,9 +531,9 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : DtorsLive r
   have hlz := stkFrame hf.common.stack (o := 120) (len := 48) (by decide) (by decide)
   have hLz : LzPc s.pc := ⟨kl, 30, hpl, by decide, hu.pc⟩
   have hl : ¬ lib s.pc := not_lib_lz hlib hLz
-  have hA := cas_stepA (Spawn := Spawn) (tb := (L.tls i).1) (F := F) (Wa := fun _ ↦ False) hpl hy
+  have hA := cas_stepA (Spawn := Spawn) (tb := (L.tb i)) (F := F) (Wa := fun _ ↦ False) hpl hy
     (fun q hF hd ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inl hd))))))) hF) hu.pc hl hf.common.dtors hal
-  have hs : StepP lib Call Spawn (L.tls i).1 F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
+  have hs : StepP lib Call Spawn (L.tb i) F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
       (StartPlace lib) Inv s _ :=
     StepP.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
       (fun _ h ↦ h) ⟨hA, .inr (.inl (LzPc.code hLz)), hI.lazy s hLz⟩
@@ -619,13 +619,13 @@ theorem lz_ret {kl k : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyIn
     (hw : Int64.ofBitVec (BitVec.ofNat 64 w) = Host.addrOf (k + 91)) {u0 : MachineData} {s : MachineState}
     {m : Nat} (hu : LRet kl (sp - 120#64) u0 s) (hf : LzFacts L i rt sp box tp dp p wp np nl num s.data)
     (hfr0 : LzFrame (sp - 120#64) box (sp - 8#64) w u0.dmem) (hfr : LzFrame (sp - 120#64) box (sp - 8#64) w s.data.dmem)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m' u, m ≤ m' ∧ m' ≤ M ∧ ThreadStart.TAt k (sp - 80#64) 91 u ∧
         LzFacts L i rt sp box tp dp p wp np nl num u.data ∧ reg u.data .rbx = box ∧
         reg u.data .rax = reg s.data .rax ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u m' ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
@@ -652,10 +652,10 @@ theorem lz_end {x0 : Nat} {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.La
     (hj : j = 47 ∨ j = 55 ∨ j = 60) {u : MachineState} {m : Nat} (hu : LAt kl (sp - 120#64) j u)
     (hf : LzFacts L i rt sp box tp dp p wp np nl num u.data)
     (hrsi : j ≠ 60 → reg u.data .rsi = LazyInit.noKeysMsg ∨ reg u.data .rsi = LazyInit.zeroKeyMsg)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
-      EndBy r i n F sp (L.tls i).1 p wp tp x0 num m M := by
+      EndBy r i n F sp (L.tb i) p wp tp x0 num m M := by
   have hfb := stkFrame hf.common.stack (o := 128) (len := 56) (by decide) (by decide)
   have he : sp - 120#64 - 8#64 = sp - BitVec.ofNat 64 128 := by bv_omega
   have hnw8 : (sp - 120#64 - 8#64).toNat + 56 ≤ 2 ^ 64 := by rw [he]; exact hfb.2.2
@@ -685,13 +685,13 @@ theorem lz_30 {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : D
     (hrdi : reg u.data .rdi ≠ 0#64) {c : Nat} (hnc : n ≤ c) (hcm : c < m) (hISc : Lift.IS r i c)
     (hnot : ¬ K (r.s c).lib (keyOf u.data)) (hmade : K (r.s (c + 1)).lib (keyOf u.data))
     (hKK : KeysKept r i K (c + 1) m (keyOf u.data))
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
-      EndBy r i n F sp (L.tls i).1 p wp tp x0 num m M ∨
+      EndBy r i n F sp (L.tb i) p wp tp x0 num m M ∨
       ∃ m' u', m ≤ m' ∧ m' ≤ M ∧ ThreadStart.TAt k (sp - 80#64) 91 u' ∧
         LzFacts L i rt sp box tp dp p wp np nl num u'.data ∧ reg u'.data .rbx = box ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 ∧
         ∀ k', m' ≤ k' → k' ≤ M → K (r.s k').lib ((reg u'.data .rax).setWidth 32).toNat := by
@@ -762,13 +762,13 @@ theorem lz_run {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : 
     (hu : LEntry kl (sp - 120#64) s) (hf : LzFacts L i rt sp box tp dp p wp np nl num s.data)
     (hrbx : reg s.data .rbx = box) (hrbp : reg s.data .rbp = sp - 8#64)
     (hret : WordAt s.data.dmem (sp - 120#64 + BitVec.ofNat 64 40) 8 w)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (2 + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
-      EndBy r i n F sp (L.tls i).1 p wp tp x0 num m M ∨
+      EndBy r i n F sp (L.tb i) p wp tp x0 num m M ∨
       ∃ m' u', m ≤ m' ∧ m' ≤ M ∧ ThreadStart.TAt k (sp - 80#64) 91 u' ∧
         LzFacts L i rt sp box tp dp p wp np nl num u'.data ∧ reg u'.data .rbx = box ∧
-        SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
+        SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 ∧
         ∀ k', m' ≤ k' → k' ≤ M → K (r.s k').lib ((reg u'.data .rax).setWidth 32).toNat := by

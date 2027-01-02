@@ -522,7 +522,7 @@ section
 variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}
 
 /-- What the jobs read is only read. -/
-theorem read_rec (hF : HostFacts G C) : ∀ r ∈ recRo, ReadOnly r := fun r hr ↦ by
+theorem read_rec (hF : HostFacts G C) : ∀ r ∈ recRo, Read r := fun r hr ↦ by
   unfold recRo at hr
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
@@ -568,7 +568,7 @@ theorem rec_jobs_two (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thre
   have h4 : ∀ j ∈ openJumps, JumpTab d j.1 j.2.length fun i ↦ j.2.getD i "" := fun j hj ↦ H.jump hF (jumps_mem j hj)
   unfold RecJobs
   rw [regions_eq]
-  exact ⟨H.regionsRo hF hr hro hs, H.rodata rfl fun r h ↦ (hro r h).1, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)), scratch_off hT hs, h4,
+  exact ⟨H.regionsRo hF hr hro hs, H.rodata rfl fun r h ↦ (hro r h).2.1, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)), scratch_off hT hs, h4,
     h1, h2, honce, H.errno hF rfl hs, h3, hF.cxa⟩
 
 /-- The argument on the stack is off all that the call writes. -/
@@ -591,6 +591,16 @@ theorem arg_two (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : ThreadFac
     rw [h] at h1
     omega
 
+omit [Kraken.Labels] [End] in
+/-- The plan of the commitment, in the words of `L0RowsBacking`. -/
+theorem backing_two (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) :
+    Deployment.C4.Target.L0RowsBacking (mR d).dmem (ra x).data 2 ((ra x).μ - 6 + (ra x).ρ) (ra x).ρ (rowWordsOf (ra x).nLanes) (ra x).nLanes := by
+  have h : (ra x).nLanes = 1 := by
+    show x.stack.length / 1024 = 1
+    rw [x.stack_len]
+  rw [h]
+  exact backing_at hd
+
 /-- **`RecEntry` holds at this state**, with two threads, for each runtime whose invariant holds there. -/
 theorem rec_entry_at {rt : Runtime} (H : Grown G C σ d blocks) (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) (hF : HostFacts G C) (hT : ThreadFacts C) (hi : rt.Inv σ d) (hS : S ≤ 0xF0000) :
     RecEntry rt S σ 2 pE wE (tbE 0) cellW (scW C) (ra x) x.weight (mR d) where
@@ -604,16 +614,7 @@ theorem rec_entry_at {rt : Runtime} (H : Grown G C σ d blocks) (hd : ∀ e ∈ 
   sub := fun h ↦ absurd ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans (wordW hd (a := aData) (n := 0) (by decide +kernel))) (by decide)
   few := ⟨(by decide : 0 < 2 ^ 50), by show x.proof.length < _; rw [x.proof_len]; decide, by unfold FewThreads; decide⟩
   takenApart := by rw [taken_eq hd]; decide +kernel
-
-omit [Kraken.Labels] [End] in
-/-- The plan of the commitment, in the words of `L0RowsBacking`. -/
-theorem backing_two (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) :
-    Deployment.C4.Target.L0RowsBacking (mR d).dmem (ra x).data 2 ((ra x).μ - 6 + (ra x).ρ) (ra x).ρ (rowWordsOf (ra x).nLanes) (ra x).nLanes := by
-  have h : (ra x).nLanes = 1 := by
-    show x.stack.length / 1024 = 1
-    rw [x.stack_len]
-  rw [h]
-  exact backing_at hd
+  backing := backing_two hd
 
 /-- **The state exists**, for all values of `In`. The library's invariant holds there: `HeapInv` is that of `wrt`. -/
 theorem state_two (x : In) (hF : HostFacts G C) :

@@ -115,6 +115,13 @@ is in `L.tls i`. Discharged at the pool's setup: the loader's block of the new t
 def StartTlsIn [Kraken.Labels] (L : PoolLayout) (i : Nat) (tb : BitVec 64) : Prop :=
   ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → InRange (L.tls i).1 (L.tls i).2 q
 
+/-- **The start's thread-locals lie below the block pointer** (a fact of the program's labels, decidable at a host):
+each word of `startTlsWords` has its label, at an offset `a` from the block pointer, and its width is at most `-a`.
+So it is in the bytes from its place up to the block pointer, which `ThreadsAt`'s `TlsIn` puts in the thread's block
+(`StartTlsIn`, `startTlsIn_of`). -/
+def StartTlsFit [Kraken.Labels] : Prop :=
+  ∀ w ∈ startTlsWords, ∃ a : Int64, Kraken.Labels.label? w.1 = some a ∧ w.2 ≤ (0#64 - a.toBitVec).toNat
+
 /-- **The start's thread-locals are mapped** in `d`: each word of `startTlsWords` at the thread's block `tb`. -/
 def StartTls [Kraken.Labels] (d : DataMem) (tb : BitVec 64) : Prop :=
   ∀ w ∈ startTlsWords, Mapped d (blockOf tb (addrOf w.1)) w.2 ∧ NoWrap (blockOf tb (addrOf w.1)) w.2
@@ -282,7 +289,7 @@ block of thread-local storage, the box (which it frees), the handle's count at `
 def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (num : Nat) (q : BitVec 64) : Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange box 24 q ∨ InRange tp 8 q ∨
     InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
-    InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
+    InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q
 
 /-- **The bytes thread `i`'s start reads**: those the others keep while the box is live (`StartKeptB`, the box being in
 `StartWr` too) and those it writes (`StartWr`: the
@@ -297,7 +304,7 @@ thread-local storage and its `errno` word, the box, the closure's data, the work
 the handle's `ArcInner` and name, the image's words and std's `DTORS` key. -/
 def StartOff [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
-  InRange (L.tls i).1 (L.tls i).2 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange box 24 q ∨
+  InRange (L.tls i).1 (L.tls i).2 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange box 24 q ∨
     InRange dp 56 q ∨ InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
     InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
     InRange tp 40 q ∨ InRange np (nameCopy nl) q ∨ StartImage q ∨ InRange (addrOf dtorsKeyLabel) 8 q
@@ -344,7 +351,7 @@ def startBlocks [Kraken.Labels] (L : PoolLayout) (i : Nat) (tb tp wp : BitVec 64
     List (List (BitVec 64 × Nat)) :=
   [startTlsWords.map (fun w ↦ (blockOf tb (addrOf w.1), w.2)),
     [(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4)],
-    [(addrOf dtorsKeyLabel, 8)], [((L.tls i).1 + L.errnoOff, 4)], [(tp, 40)]]
+    [(addrOf dtorsKeyLabel, 8)], [((L.tb i) + L.errnoOff, 4)], [(tp, 40)]]
 
 /-- **The words a worker's start stores are apart from the other bytes it uses** (an internal premise of `StartSafe`,
 discharged at the pool's setup, row-checked clause by clause as `StartStackApart`):
@@ -832,8 +839,9 @@ tied to the real threads (`ThreadsAt`), the library's calls meeting their contra
 the library's text (`LibModel`), and `pthread_create` changing no byte of the caller's (`SpawnOk`; the use parameters
 `Lg`, `R`, `F`: `DrainEnds`' comment). In every run, a thread `i` that stands at the run's first moment `0` at a place
 of its start (`StartMid`, on its view: its
-entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
-`StartTlsIn`), its bytes off the stack apart from the stack's region (`StartStackApart`), the handle's count apart from
+entry, RSP `sp` and RDI the box `box` there, is one), its stack in `L`'s (`StartStackIn`; its thread-locals are in its
+block by `TlsIn` and the labels' `StartTlsFit`), its bytes off the stack apart from the stack's region
+(`StartStackApart`), the handle's count apart from
 the kept bytes (`StartCountApart`), the box apart from the other objects it keeps (`StartBoxApart`), the words it
 stores apart from the other bytes it uses (`StartWordsApart`),
 std's `DTORS` key 8-aligned
@@ -858,7 +866,7 @@ def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
     (r.s 0).thr i = some t0 → t0.mode = .run →
-    StartStackIn L i rt sp → StartTlsIn L i t0.tb → StartStackApart L i rt sp box tp dp p wp np nl num →
+    StartStackIn L i rt sp → StartTlsFit → StartStackApart L i rt sp box tp dp p wp np nl num →
     StartCountApart L i box tp dp p wp np nl num → StartBoxApart box dp p np nl →
     StartWordsApart L i t0.tb box tp dp p wp np nl num →
     StartMid rt sp t0.tb box tp dp p wp np num nl (o 0) (view t0.st ((r.s 0).view (arch lib Call Spawn) i))

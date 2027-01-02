@@ -66,12 +66,12 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
-    (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
+    (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
     (hlive : DtorsLive r i K n M) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 6 := by
@@ -106,7 +106,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
     hout1 q fun hf ↦ hap q (off_dtors hq) (hfr q hf)
   have hcommon1 := common_tr hoff1 common htls hmap1 hcnt1 hD1
-  have hooks1 : HooksTls s1.data.dmem (L.tls i).1 :=
+  have hooks1 : HooksTls s1.data.dmem (L.tb i) :=
     ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff1 q (ko_tls (htls _ hh0 q (in_wide hq (by decide)))),
       wa_tr hooks.2 (by decide) fun q hq ↦
         hoff1 q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))⟩
@@ -184,16 +184,16 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   have hl : lib (Kraken.label! "pthread_setspecific") := hL.startLib _ ⟨_, hlm, rfl⟩
   have hl2 : lib s2.pc := hce.1 ▸ hl
   let F₂ : BitVec 64 → Prop := fun q ↦
-    F q ∨ (¬ callStk s1.data rt.budget q ∧ ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q)
-  let W : BitVec 64 → Prop := fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
+    F q ∨ (¬ callStk s1.data rt.budget q ∧ ¬ InRange ((L.tb i) + L.errnoOff) 4 q)
+  let W : BitVec 64 → Prop := fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q
   -- at `pthread_setspecific`'s entry, RSP `sp - 80`: a state of the guard
   have hinv2 : Inv s2 := hI.call s2 hl2 (by rw [hce.1]; exact hL.spec_ne_free) (by
     rw [hce.2.2.1, hT29.rsp]; unfold InRange; bv_omega)
-  have hstep : StepP lib Call Spawn (L.tls i).1 F₂ W (StartRd L i box tp dp p wp np nl num) R Lg'
+  have hstep : StepP lib Call Spawn (L.tb i) F₂ W (StartRd L i box tp dp p wp np nl num) R Lg'
       (StartPlace lib) Inv s2 _ :=
-    ⟨⟨lib_at (Lg := Lg') (Rl := fun _ ↦ noBytes) (Wl := fun _ _ ↦ InRange ((L.tls i).1 + L.errnoOff) 4)
+    ⟨⟨lib_at (Lg := Lg') (Rl := fun _ ↦ noBytes) (Wl := fun _ _ ↦ InRange ((L.tb i) + L.errnoOff) 4)
         (Rel := fun _ ↦ noBytes) (Pre := fun g m ↦ K g (keyOf m)) (Post := fun g ↦ startKeep Call B K g)
-        (Wn := InRange ((L.tls i).1 + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
+        (Wn := InRange ((L.tb i) + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
         (start_cut (Lg := Lg') hL.start hlm
           (fun _ _ _ h ↦ h.elim (fun h ↦ absurd h.1 hL.spec_ne.1) (fun h ↦ h.2))
           fun _ _ _ h ↦ startIn_setspecific h)
@@ -223,14 +223,14 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   obtain ⟨⟨⟨-, -, -, -, -, -, -, hR3⟩, -, -⟩, -⟩ := hp3
   have hoffE : ∀ q, KO L i box tp dp p wp np nl num q → ¬ callStk s1.data rt.budget q := fun q hq hc ↦
     hap q hq.2 (callStk_reg common.stack hT29.rsp hc)
-  have hoff3 : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q →
+  have hoff3 : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q →
       ((r.s (m3 + 1)).view (arch lib Call Spawn) i).get? q = s.data.dmem.get? q := fun q hq he ↦ by
     rw [hK3 q hq.1 (.inr ⟨hoffE q hq, he⟩), hy.keep _ _ hR2 q hq.1, hce.2.2.2.2.2.1 q (hoffF q hq)]
     exact hoff1 q hq
   have hX := factsOff_errno hwa
   have hXt := (errno_pairs hwa).1
   have htm : ∀ w ∈ startTlsWords,
-      Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+      Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (blockOf (L.tb i) (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff3 q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   have hmap3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (sp - BitVec.ofNat 64 (startDepth rt))
