@@ -240,7 +240,8 @@ theorem Call.DeepSet.tramp {s : MachineData} (h : c.DeepSet it ls σ s) (hp : Pr
       D.mem.get? q = s.dmem.get? q := fun q f => f.disp E X deepSite_ok hp hs hv rfl En Pl
   have S0 : SinkStart (siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := .of_pre hP
-  refine ⟨_, @ProverX64V3Clmul.Ntt.Deep.ipTrampOk (Host.because short) _ _ _ _ _ _ _ _ _ _ _ (J.because short stop) _ _ _ _ ((Call.ip_at (it := it) hp hP h.lt hw0 hti hN hk hka hkf hkr hL
+  have t := @ProverX64V3Clmul.Ntt.Deep.ipTrampOk (Host.because short)
+  refine ⟨_, t (J.because short stop) ((Call.ip_at (it := it) hp hP h.lt hw0 hti hN hk hka hkf hkr hL
     (En.ok Pl) hB hnl hnull rfl (Nat.le_refl _) rfl rfl rfl rfl rfl e1 e2 e3 e4 e5 e6 e7 e8 h1 h2 h3
     (fun w hw => ⟨(Pl.room w hw).1, (Pl.room w hw).2.1⟩)
     (fun q hq => E.stacks_off hp hS hBad (fun q hq => (hP.1 q hq).1) rfl Pl hq) hb

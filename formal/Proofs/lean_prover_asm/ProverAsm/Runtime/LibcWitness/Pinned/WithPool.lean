@@ -147,9 +147,9 @@ theorem drain_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf 
     L.memalign.withPool, L.malloc.withPool, L.calloc.withPool, L.free.withPool, L.realloc.withPool⟩
   refine (DrainWalk.drain_alone hd ho L' ((lib_pinned (B := B) hp hno hc hs ho).futexWake _)
     (fun σ σ' d h h' ↦ DrainWalk.ownFixed_witness B σ σ' d h.1 h'.1) htn htb hpre hce hrt hoff P hen hex hqo hq
-    hsafe).mono ?_
+    (hsafe Host.refuses)).mono ?_
   rintro st (h | ⟨h1, h2, h3, γ, h4, h5⟩)
-  · exact .inl h
+  · exact .inl ⟨_, id, h⟩
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩
 
 /-- **All of the runtime's contracts beside the pinned code, in a process that has its pool**, from the contract of

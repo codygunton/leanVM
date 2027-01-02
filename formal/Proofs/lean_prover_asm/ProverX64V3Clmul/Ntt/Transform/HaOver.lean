@@ -81,7 +81,8 @@ theorem Call.HandAt.tramp (h : c.HandAt Ss it ls σ s)
     c.TrampAt Stp handSite it k S Ss ls σ s.dmem Bad := by
   refine ⟨_, .none, ?_⟩
   intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0 short stop _
-  exact ⟨_, @ProverX64V3Clmul.Ntt.HandOver.hoTrampOk (Host.because short) _ _ _ _ _ _ _ (J.because short stop) _ _ _ _ ((E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
+  have t := @ProverX64V3Clmul.Ntt.HandOver.hoTrampOk (Host.because short)
+  exact ⟨_, t (J.because short stop) ((E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
     hSs (by rw [e3, e4, e5]; exact hC) hBad (fun q hq => (hP.1 q hq).1)
     (SinkStart.of_pre (by rw [e3, e4, e5]; exact hP)) e1 e2 e3 e4 e5 e6 e7 e8 En hB Pl).because short stop) (r.because short stop) hlen hwords⟩
 

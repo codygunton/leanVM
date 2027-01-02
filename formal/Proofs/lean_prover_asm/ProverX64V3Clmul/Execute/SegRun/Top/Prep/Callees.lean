@@ -61,7 +61,16 @@ theorem job_callees [Host] {Stp : MachineState → Prop} (hP : ∀ st, AllocAbor
 theorem WorkerPlaced.because [Host] (W : WorkerPlaced) (short : Prop) : @WorkerPlaced (Host.because short) := by
   have a : @SegWalk.CalleeCode (Host.because short) := by
     have c := W.callees
+    have f := c.format
+    have k := c.keccak
+    have f' : @ProverAsm.Runtime.X64.Fmt.FmtPlaced (Host.because short) := by because_of f at short
+    have k' : @SegWalk.Keccak.LeafCode (Host.because short) := by because_of k at short
     because_of c at short
+  have d : @ProverX64V3Clmul.Hints.DlogPlaced (Host.because short) := by
+    have d := W.dlog
+    have e := d.toClosurePlaced
+    have e' : @ProverX64V3Clmul.Hints.ClosurePlaced (Host.because short) := by because_of e at short
+    because_of d at short
   because_of W at short
 
 /-- **`claim_callees` for each stop set `Stp`** with the failed allocations, and each cause of a refused request. -/

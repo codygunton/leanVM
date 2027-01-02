@@ -211,9 +211,9 @@ theorem ghostStep_same {w : Nat} {γ : Ghost} {d : DataMem} : GhostStep w γ γ 
     fun _ h => .inl h, rfl, rfl⟩
 
 /-- **The code realizes the steps**: a call has no step of the model and one segment. -/
-theorem ret_steps {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {x vt a : BitVec 64}
+theorem ret_steps_at {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {x vt a : BitVec 64}
     {F Bad Ro : BitVec 64 → Prop} {b : BitVec 64 × Nat} {Pre : DataMem → Prop} (hk : Host.prog[k]? = some retD) :
-    SinkStepsRealizedOnce Bad Ro Host.exe rt S (retSink x vt (Host.addrOf k)) (retJob a F) (retJ a) (retH b) T n first κ
+    SinkStepsRealizedAt AtStop Bad Ro Host.exe rt S (retSink x vt (Host.addrOf k)) (retJob a F) (retJ a) (retH b) T n first κ
       blk (fun _ => []) (fun _ => False) (Loc := Unit) (fun _ => []) (fun _ => ()) Pre (retJob a F).Same := by
   classical
   intro Base H0
@@ -333,6 +333,15 @@ theorem ret_steps {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {
       exact ⟨h.idle, hpc, (congrArg (·.get64 .rsp) hregs).trans (afterRet_rsp m0),
         ⟨fun r hr => (congrArg (·.get64 r) hregs).trans (afterRet_saved m0 r hr), h.kept⟩, h.df, trivial,
         fun x hx => hsingle.mp hx ▸ h.live⟩ }
+
+/-- **The code realizes the steps**: a call has no step of the model and one segment. -/
+theorem ret_steps {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {x vt a : BitVec 64}
+    {F Bad Ro : BitVec 64 → Prop} {b : BitVec 64 × Nat} {Pre : DataMem → Prop} (hk : Host.prog[k]? = some retD) :
+    SinkStepsRealizedOnce Bad Ro Host.exe rt S (retSink x vt (Host.addrOf k)) (retJob a F) (retJ a) (retH b) T n first κ
+      blk (fun _ => []) (fun _ => False) (Loc := Unit) (fun _ => []) (fun _ => ()) Pre (retJob a F).Same :=
+  ⟨_, .plain, fun short => by
+    have h := @ret_steps_at (Host.because short)
+    exact h hk⟩
 
 omit [Host] in
 /-- With no step, the only interleaving is empty. -/
