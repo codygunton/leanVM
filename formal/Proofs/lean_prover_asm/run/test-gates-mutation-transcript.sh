@@ -553,7 +553,7 @@ unproved() { mutant rejected "$1" "$2" "$3" text "$4" "$5"; }
 hypothesis() { mutant "$1" "$2" "$2" "no $3.$4" field "$3" "$4"; }
 expect_mutants() {
   python3 - "$pkg" "$tmp" "${JOBS:-0}" "$lean_path" <<'PY' &
-import concurrent.futures, os, re, signal, subprocess, sys, tempfile, threading, tomllib
+import concurrent.futures, os, re, shutil, signal, subprocess, sys, tempfile, threading, tomllib
 pkg, tmp, jobs, lean_path = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 jobs = jobs or min(8, os.cpu_count() or 1)
 STATEMENT = "Bridge.ProverAsm.Statement.Transcript."
@@ -609,6 +609,16 @@ def chain(arch, changed):
     assert changed in below, f"{changed} is not imported by the {arch} root theorems"
     return [m for m in order if m in below]
 
+def closure(modules):
+    """`modules` and what they import from the two packages, transitively."""
+    seen, todo = set(), list(modules)
+    while todo:
+        module = todo.pop()
+        if module not in seen:
+            seen.add(module)
+            todo += imports(module)
+    return seen
+
 def changed_text(path, kind, a, b):
     text = open(path, encoding="utf-8").read()
     if kind in ("text", "all"):
@@ -648,7 +658,14 @@ def lean(args, env):
         running.discard(child)
     return child.returncode, log
 
-def check(i, arch, file, kind, a, b):
+def check(i, *mutant):
+    """`outcome`, whose directory is removed after it: a built package has more than 100000 files to link."""
+    try:
+        return outcome(i, *mutant)
+    finally:
+        shutil.rmtree(os.path.join(batch, f"mutant{i}"), ignore_errors=True)
+
+def outcome(i, arch, file, kind, a, b):
     """How the proofs of `arch` end on the changed statement, and Lean's output."""
     changed = STATEMENT + file
     work = os.path.join(batch, f"mutant{i}")
@@ -663,12 +680,14 @@ def check(i, arch, file, kind, a, b):
         f.write(text)
     modules = chain(arch, changed)
     again = {os.path.join(*m.split(".")) for m in modules}
+    # Of this package only what the proofs import: no other dependency imports it. `Bridge` whole, as the others import it too.
+    needed = {os.path.join(*m.split(".")) for m in closure(modules)}
     for built in BUILT:
         for directory, _, names in os.walk(built):
             for name in names:
                 rel = os.path.relpath(os.path.join(directory, name), built)
                 part = next((p for p in sorted(PARTS, key=len, reverse=True) if rel.endswith(p)), None)
-                if part is not None and rel[: -len(part)] not in again:
+                if part is not None and rel[: -len(part)] not in again and (built == BUILT[1] or rel[: -len(part)] in needed):
                     os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
                     os.symlink(os.path.join(directory, name), os.path.join(out, rel))
     env = dict(os.environ, LEAN_PATH=":".join([out] + others))
