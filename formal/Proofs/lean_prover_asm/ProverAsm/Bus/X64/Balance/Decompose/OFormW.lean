@@ -35,9 +35,9 @@ theorem FormIn.cst {d d' : DataMem} {L : List (BitVec 64 × Nat)} {p : BitVec 64
     exact h48 i hi
   have hnw' : ∀ x ∈ [(p, 48)], NoWrap x.1 x.2 := fun x hx => by rw [List.mem_singleton] at hx; subst hx; unfold NoWrap; dsimp only; omega
   have hB : InBlks [(p, 48)] p 48 := .inr ⟨_, List.mem_singleton_self _, le_rfl, le_rfl⟩
-  obtain ⟨⟨pc, ⟨hv1, he⟩, hpc⟩, ⟨pp, hvp, ⟨hnp', hps⟩, hpp⟩, -⟩ := h
+  obtain ⟨⟨pc, ⟨hv1, he⟩, hpc⟩, ⟨pp, hvp, ⟨hnp', hps⟩, hpp⟩, -, hz⟩ := h
   refine ⟨⟨pc, ⟨vec_in hnw' hag' hB (o := 0) rfl (by omega) hv1, es_in hnw hag (by simpa using hpc) he⟩, hpc⟩,
-    ⟨pp, vec_in hnw' hag' hB (o := 24) (toNat_off (by omega)) (by omega) hvp, ⟨hnp', fun i hi => ?_⟩, hpp⟩, hv⟩
+    ⟨pp, vec_in hnw' hag' hB (o := 24) (toNat_off (by omega)) (by omega) hvp, ⟨hnp', fun i hi => ?_⟩, hpp⟩, hv, usize_in hnw' hag' hB (o := 0) rfl (by omega) hz⟩
   have hi' : i < f.prods.length := hi
   have hlt := inBlks_lt hnw hpp (by omega)
   obtain ⟨h1, h2, h3⟩ := hps i hi'
@@ -91,7 +91,7 @@ theorem cFo_leaf (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
   have ht : ownT a s b < 6 := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨⟨⟨⟨-, hown, -⟩, -⟩, -⟩, -⟩⟩ := id hPI
     exact own_lt h.bounded hs hown
-  obtain ⟨r, cs, L, c, pr, f, ⟨⟨⟨hq, h102⟩, hhi⟩, h108⟩, hDS, hrt, hB, hXL, hpw, hf, hc, hpr, hform, hgo⟩ := form_open h hs ht hPI hin hag fun _ _ _ hq => hq.1.1.1.1
+  obtain ⟨r, cs, L, c, pr, f, ⟨⟨⟨hq, h102⟩, hhi⟩, h108⟩, hDS, hrt, hB, -, hXL, hpw, hf, hc, hpr, hform, hgo⟩ := form_open h hs ht hPI hin hag fun _ _ _ hq => hq.1.1.1.1
   have hXB : ∀ x ∈ formX (g (78 + s)) c pr, x ∈ oW a s b g ++ claimsW g ++ L := fun x hx => List.mem_append_right _ (hXL x hx)
   have hbw := hB.nw _ (hXB _ List.mem_cons_self)
   unfold NoWrap at hbw
@@ -123,7 +123,7 @@ theorem cFo_leaf (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
     refine bytes_of_lw (by unfold NoWrap; rw [toNat_off (by omega)]; omega) fun l hl t ht => ?_
     have hb9 : ((cFo s).envAt k g st.data).base 9 = off (g (78 + s)) (72 * ownT a s b) := (Env.base_eq h9).trans h108
     have hl9 : (Sym.load 9 (48 + 8 * l) 8).eval ((cFo s).envAt k g st.data) = lw f.constant l := by
-      have hu := lw_of_bytes (by unfold NoWrap; rw [toNat_off (by omega)]; omega) hform.2.2 hl
+      have hu := lw_of_bytes (by unfold NoWrap; rw [toNat_off (by omega)]; omega) hform.2.2.1 hl
       rw [off_off'] at hu
       exact (load8 hb9 hu).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
     have hr := hm.mem 9 _ _ h9 (48 + (8 * l + t)) (by omega)

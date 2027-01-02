@@ -33,7 +33,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceAr
 theorem form_open (h : BalanceInputs rt S σ0 a m0) {s b t : Nat} (hs : s < 3) (ht : t < 6) {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)}
     {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d1 : MachineData} {σ : RtState}
     (hP : PSideGIn rt S σ0 m0 a o s (fun r => sidesRun a r s) claimsW (oW a s b) noObs Q σ g d1) (hin : InputsKept a m0 d1.dmem) (hag : ArgsG g m0) (hQ : ∀ r cs L, Q r cs L g d1 → BlkFacts m0 a s b acc r cs L g d1) :
-    ∃ r cs L c pr f, Q r cs L g d1 ∧ DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d1 ∧ RtAt rt (widen a σ0) m0 σ d1 ∧ Blocks (widen a σ0) m0 σ d1 (oW a s b g ++ claimsW g ++ L) ∧ (∀ x ∈ formX (g (78 + s)) c pr, x ∈ L) ∧
+    ∃ r cs L c pr f, Q r cs L g d1 ∧ DecStatic a (widen a σ0) m0 r.1 r.2.1 r.2.2 σ g d1 ∧ RtAt rt (widen a σ0) m0 σ d1 ∧ Blocks (widen a σ0) m0 σ d1 (oW a s b g ++ claimsW g ++ L) ∧ WFree a r.1 r.2.2 g (oW a s b g ++ claimsW g ++ L) ∧ (∀ x ∈ formX (g (78 + s)) c pr, x ∈ L) ∧
       (formX (g (78 + s)) c pr).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧
       (acc r cs).1[t]? = some f ∧ HdrAt d1.dmem (off (g (78 + s)) (72 * t)) c ∧ HdrAt d1.dmem (off (g (78 + s)) (72 * t + 24)) pr ∧ FormIn d1.dmem (vb 24 c ++ vb 40 pr) (off (g (78 + s)) (72 * t)) f ∧
       ∀ (σ' : RtState) (d2 : MachineData) (pr' : BitVec 64 × Nat) (F : BusForm → BusForm) (g' : Nat → BitVec 64) (acc' : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat))
@@ -57,7 +57,7 @@ theorem form_open (h : BalanceInputs rt S σ0 a m0) {s b t : Nat} (hs : s < 3) (
     rcases List.mem_cons.mp hx with rfl | hx
     · exact List.mem_cons_self
     · rw [← List.append_assoc]; exact List.mem_cons_of_mem _ (List.mem_append_left _ hx))
-  refine ⟨(w, beta, zeta), cs, L, c, pr, (acc (w, beta, zeta) cs).1[t], hq, hS, hrt, hB, hXL, ?_, Array.getElem?_eq_getElem hsz, hc, hpr, (hFm.2.2 t hsz).fix hc (by rw [off_off']; exact hpr), ?_⟩
+  refine ⟨(w, beta, zeta), cs, L, c, pr, (acc (w, beta, zeta) cs).1[t], hq, hS, hrt, hB, hWf, hXL, ?_, Array.getElem?_eq_getElem hsz, hc, hpr, (hFm.2.2 t hsz).fix hc (by rw [off_off']; exact hpr), ?_⟩
   · have hp := (hLp.pairwise_iff fun h => Or.symm h).mp hBL.1
     rw [← List.append_assoc (vb 24 c), ← List.cons_append] at hp
     exact (List.pairwise_append.mp hp).1

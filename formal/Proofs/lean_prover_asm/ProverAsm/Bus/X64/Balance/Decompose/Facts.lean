@@ -63,11 +63,11 @@ theorem ClaimsInP.ghosts {d : DataMem} {Lb Lp : List (BitVec 64 × Nat)} {g g' :
   rw [h34, h35, h36]
   exact h
 
-/-- **The `BusForm` at `a`** is `f`, its coefficients' and its products' buffers within blocks of `L`. -/
+/-- **The `BusForm` at `a`** is `f`, its coefficients' and its products' buffers within blocks of `L`, the coefficients' capacity their number. -/
 def FormIn (d : DataMem) (L : List (BitVec 64 × Nat)) (a : BitVec 64) (f : BusForm) : Prop :=
   (∃ p, VecEAt d a p f.coeffs.toList ∧ InBlks L p (24 * f.coeffs.size)) ∧
     (∃ p, VecAt d (off a 24) p f.prods.length ∧ ProdsAt d p f.prods ∧ InBlks L p (40 * f.prods.length)) ∧
-    BytesAt d (off a 48) f.constant.toBytes
+    BytesAt d (off a 48) f.constant.toBytes ∧ UsizeAt d a f.coeffs.size
 
 /-- **A side's six forms** `fs` in the block `(b, 432)` of `L`, 72 bytes each. -/
 def FormsIn (d : DataMem) (L : List (BitVec 64 × Nat)) (b : BitVec 64) (fs : Array BusForm) : Prop :=
@@ -86,7 +86,7 @@ theorem ClaimsInP.mono {d : DataMem} {Lb Lp Lb' Lp' : List (BitVec 64 × Nat)} {
 
 theorem FormIn.busFormAt {d : DataMem} {L : List (BitVec 64 × Nat)} {a : BitVec 64} {f : BusForm}
     (h : FormIn d L a f) : BusFormAt d a f :=
-  ⟨h.1.elim fun p hp => ⟨p, hp.1⟩, h.2.1.elim fun p hp => ⟨p, hp.1, hp.2.1⟩, h.2.2⟩
+  ⟨h.1.elim fun p hp => ⟨p, hp.1⟩, h.2.1.elim fun p hp => ⟨p, hp.1, hp.2.1⟩, h.2.2.1⟩
 
 /-- **The jobs** `js` in the `Vec` at ghosts 82 (buffer), 83 (length), 84 (capacity): dangling (`8`) at capacity
 `0`, else the block `jobsW`. -/

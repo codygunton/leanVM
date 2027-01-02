@@ -106,7 +106,7 @@ theorem formIn_new (hnw : ∀ x ∈ L, NoWrap x.1 x.2) {b : BitVec 64} {t : Nat}
     omega
   refine ⟨⟨p, ⟨⟨wd t, h0, by rw [e]; exact h8, ?_, ?_, hw, hp0, hp8⟩, ?_⟩, .inr ⟨_, hpL, le_rfl, ?_⟩⟩,
     ⟨BitVec.ofNat 64 8, ⟨0, by rw [e]; exact h24, by rw [e, e]; exact h32, ?_, le_rfl, by decide, by decide,
-      by decide⟩, ⟨by unfold NoWrap; simp [BusForm.new], fun i hi => absurd hi (Nat.not_lt_zero _)⟩, .inl rfl⟩, ?_⟩
+      by decide⟩, ⟨by unfold NoWrap; simp [BusForm.new], fun i hi => absurd hi (Nat.not_lt_zero _)⟩, .inl rfl⟩, ?_, by simpa [BusForm.new] using h0⟩
   · rw [e]
     simpa [BusForm.new] using h16
   · simp [BusForm.new]

@@ -56,7 +56,7 @@ theorem FormIn.stay {d d' : DataMem} {L : List (BitVec 64 × Nat)} (hnw : ∀ x 
   obtain ⟨⟨pc, ⟨hv, he⟩, hpc⟩, ⟨pp, hvp, ⟨hnp, hps⟩, hpp⟩, hc⟩ := h
   refine ⟨⟨pc, ⟨vec_in hnw hag hB (o := 0) rfl (by omega) hv, es_in hnw hag (by simpa using hpc) he⟩, hpc⟩,
     ⟨pp, vec_in hnw hag hB (ha 24 (by decide)) (by omega) hvp, ⟨hnp, fun i hi => ?_⟩, hpp⟩,
-    bytes_in hnw hag hB (ha 48 (by decide)) (by rw [E_toBytes_length]) hc⟩
+    bytes_in hnw hag hB (ha 48 (by decide)) (by rw [E_toBytes_length]) hc.1, usize_in hnw hag hB (o := 0) rfl (by omega) hc.2⟩
   have hlt := inBlks_lt hnw hpp (by omega)
   obtain ⟨h1, h2, h3⟩ := hps i hi
   exact ⟨usize_in hnw hag hpp (o := 40 * i) (toNat_off (by omega)) (by omega) h1,
