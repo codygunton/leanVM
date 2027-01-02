@@ -290,6 +290,30 @@ theorem Stay.after {l : Label} {L : List (Nat × Nat)} {bs : List (BitVec 64 × 
 theorem StayW.after {l : Label} {L : List (Nat × Nat)} {bs : List (BitVec 64 × Nat)} {V : BitVec 64 → Prop} (h : After c.m0 (ownWrites c) s0 st l L bs st' V) : StayW c [] L bs st.data st'.data :=
   ⟨h.regs .rbp rfl, h.frame, h.blocks, fun _ ⟨_, hr, _⟩ ↦ absurd hr List.not_mem_nil⟩
 
+/-- **A walk of the body whose leaves write the frame alone**, for a template with any bounds, from a template whose first registers are RSP and RBP. At each leaf: what the cut keeps, and what stays (`Stay`). -/
+theorem table_walk_of (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own st.data) (hbp : reg st.data .rbp = rspOf c.m0 - 8#64) (hpl : Placed tableCode k) {vs : List (BitVec 64)}
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run tableCode jt cuts A.i A.S = some lv) (hrs : A.regions (gh c vs) = frameReg c.m0 :: rs) (hr : AllOf (Seen c.S c.m0 st.data.dmem) rs)
+    (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (k + A.i)) {rg : List (Reg64 × Sym)} (hA : A.regs = (.rsp, .ptr 0 8) :: (.rbp, .var 18) :: rg)
+    (hregs : AllOf (fun p : Reg64 × Sym ↦ reg st.data p.1 = p.2.eval (A.envAt k (gh c vs) st.data)) rg)
+    (hwords : AllOf (fun w : Write ↦ ByteWord st.data.dmem ((A.envAt k (gh c vs) st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k (gh c vs) st.data))) A.words)
+    (hlab : AllOf (fun p : Label × Nat ↦ (A.envAt k (gh c vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) A.labels)
+    (hal : AllOf (fun p : Sym × Nat × Int ↦ p.1.eval (A.envAt k (gh c vs) st.data) = (A.envAt k (gh c vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) A.aliases)
+    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k (gh c vs) st.data) p.2 (st.data.zmms.get512 p.1)) (hb : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k (gh c vs) st.data)).toNat < p.2)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k (gh c vs) st.data) k) lv) (hs : Reaches s0 st)
+    (cont : AllOf (fun lf ↦ ∃ o lim f', QuietAt lf.S o lim = true ∧ o + f' = depth c.m0 + 8 ∧ ∀ st1, lf.Holds (A.envAt k (gh c vs) st.data) k st1 → Reaches s0 st1 →
+      KeptC c f' σ' lines own st1.data → Stay c lim own st.data st1.data → Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
+  refine quiet_walk_of H h hpl hw hrs (fun r hm ↦ mem_of_allOf hr hm) hp hpc (fun p hm ↦ ?_) (fun w hm ↦ mem_of_allOf hwords hm) (fun p hm ↦ mem_of_allOf hlab hm) (fun p hm ↦ mem_of_allOf hal hm) hv hb hret hs
+    (allOf_imp (fun lf hc ↦ ?_) lv cont)
+  · rw [hA] at hm
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact (h.rsp.trans H.gf0.symm).trans (frame_ptr H hrs 0).symm
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact hbp
+    · exact mem_of_allOf hregs hm
+  · obtain ⟨o, lim, f', hq, ho, hc⟩ := hc
+    simp only [QuietAt, Bool.and_eq_true, decide_eq_true_eq] at hq
+    exact ⟨o, lim, f', hq.1, ho, fun st1 hl hr1 hk hf hs1 ↦ hc st1 hl hr1 hk (Stay.quiet H h ((tmpl_reg hl hq.2).trans hbp.symm) hf hs1)⟩
+
 /-- **A walk of the body whose leaves write the frame alone**, from a template whose first registers are RSP and RBP. At each leaf: what the cut keeps, and what stays (`Stay`). -/
 theorem table_walk (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own st.data) (hbp : reg st.data .rbp = rspOf c.m0 - 8#64) (hpl : Placed tableCode k) {vs : List (BitVec 64)}
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run tableCode jt cuts A.i A.S = some lv) (hrs : A.regions (gh c vs) = frameReg c.m0 :: rs) (hr : AllOf (Seen c.S c.m0 st.data.dmem) rs)
@@ -302,17 +326,7 @@ theorem table_walk (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own st.data
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k (gh c vs) st.data) k) lv) (hs : Reaches s0 st)
     (cont : AllOf (fun lf ↦ ∃ o lim f', QuietAt lf.S o lim = true ∧ o + f' = depth c.m0 + 8 ∧ ∀ st1, lf.Holds (A.envAt k (gh c vs) st.data) k st1 → Reaches s0 st1 →
       KeptC c f' σ' lines own st1.data → Stay c lim own st.data st1.data → Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
-  refine quiet_walk H h hpl hw hrs (fun r hm ↦ mem_of_allOf hr hm) hp hpc (fun p hm ↦ ?_) (fun w hm ↦ mem_of_allOf hwords hm) (fun p hm ↦ mem_of_allOf hlab hm) (fun p hm ↦ mem_of_allOf hal hm) hv hb hbs hret hs
-    (allOf_imp (fun lf hc ↦ ?_) lv cont)
-  · rw [hA] at hm
-    rcases List.mem_cons.mp hm with rfl | hm
-    · exact (h.rsp.trans H.gf0.symm).trans (frame_ptr H hrs 0).symm
-    rcases List.mem_cons.mp hm with rfl | hm
-    · exact hbp
-    · exact mem_of_allOf hregs hm
-  · obtain ⟨o, lim, f', hq, ho, hc⟩ := hc
-    simp only [QuietAt, Bool.and_eq_true, decide_eq_true_eq] at hq
-    exact ⟨o, lim, f', hq.1, ho, fun st1 hl hr1 hk hf hs1 ↦ hc st1 hl hr1 hk (Stay.quiet H h ((tmpl_reg hl hq.2).trans hbp.symm) hf hs1)⟩
+  exact table_walk_of H h hbp hpl hw hrs hr hp hpc hA hregs hwords hlab hal hv (hb ▸ frame_bounds H hrs hbs) hret hs cont
 
 omit [Host] in
 /-- The calls of `malloc` in the head, before the rounds, and in the claims. -/

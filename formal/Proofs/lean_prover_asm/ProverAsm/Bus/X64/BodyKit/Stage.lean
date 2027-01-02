@@ -63,24 +63,27 @@ theorem frOf_map (lim : List (Nat × Nat)) : frOf (lim.map fun r ↦ (0, r.1 + 8
     have h : frOf ((r :: l).map fun r ↦ (0, r.1 + 8, r.2 + 8)) = (r.1 + 8 - 8, r.2 + 8 - 8) :: frOf (l.map fun r ↦ (0, r.1 + 8, r.2 + 8)) := rfl
     rw [h, ih, Nat.add_sub_cancel, Nat.add_sub_cancel]
 
-/-- **A walk whose leaves write the frame alone.** At each leaf: what the cut keeps, the frame but for the leaf's ranges, and all memory off the stack as before. -/
-theorem quiet_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st.data) {code : List Directive} (hpl : Placed code k)
+/-- The bounds of a template that are of the frame. -/
+theorem frame_bounds (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hrs : A.regions g = frameReg m0 :: rs) {bs : List (Nat × Nat)} (hbs : boundsOk bs = true) :
+    ∀ p ∈ frameBounds bs, (p.1.eval (A.envAt k g st.data)).toNat < p.2 := fun p hp' ↦ by
+  obtain ⟨b, hm, rfl⟩ := List.mem_map.mp hp'
+  have := List.all_eq_true.mp hbs b hm
+  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, List.contains_iff_mem] at this
+  exact frame_bound H (n := frameSize) (by show (A.regions g)[0]? = _; rw [hrs]; rfl) this.1 this.2.1 this.2.2
+
+/-- **A walk whose leaves write the frame alone**, for a template with any bounds. At each leaf: what the cut keeps, the frame but for the leaf's ranges, and all memory off the stack as before. -/
+theorem quiet_walk_of (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st.data) {code : List Directive} (hpl : Placed code k)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 :: rs) (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r)
     (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
     (hwords : ∀ w ∈ A.words, ByteWord st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)))
     (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
     (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
-    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) {bs : List (Nat × Nat)} (hb : A.bounds = frameBounds bs) (hbs : boundsOk bs = true)
+    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) (hb : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k g st.data)).toNat < p.2)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st)
     (cont : AllOf (fun lf ↦ ∃ o lim f', QuietLeaf lf.S o lim = true ∧ o + f' = depth m0 + 8 ∧ ∀ st1, lf.Holds (A.envAt k g st.data) k st1 → Reaches s0 st1 →
       KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' own st1.data → FrSame m0 lim st.data.dmem st1.data.dmem → (∀ q, ¬ scratchRet m0 S q → st1.data.dmem.get? q = st.data.dmem.get? q) →
         Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
-  refine tmpl_walk H h hpl hw hrs hr hp hpc hregs hwords hlab hal hv (fun p hp' ↦ ?_) hret hs (allOf_imp (fun lf hc st1 hl hs1 ↦ ?_) lv cont)
-  · rw [hb] at hp'
-    obtain ⟨b, hm, rfl⟩ := List.mem_map.mp hp'
-    have := List.all_eq_true.mp hbs b hm
-    simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, List.contains_iff_mem] at this
-    exact frame_bound H (n := frameSize) (by show (A.regions g)[0]? = _; rw [hrs]; rfl) this.1 this.2.1 this.2.2
+  refine tmpl_walk H h hpl hw hrs hr hp hpc hregs hwords hlab hal hv hb hret hs (allOf_imp (fun lf hc st1 hl hs1 ↦ ?_) lv cont)
   · obtain ⟨o, lim, f', hok, hof, hc⟩ := hc
     simp only [QuietLeaf, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨ok1, ok2, ok3⟩ := hok
@@ -94,6 +97,20 @@ theorem quiet_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : K
     rw [frOf_map] at h2
     replace h2 : FrSame m0 lim st.data.dmem st1.data.dmem := fun i hi hr ↦ h2 i hi fun r hm ↦ (List.mem_cons.mp hm).elim (fun e ↦ e ▸ .inr (Nat.zero_le _)) (hr r)
     exact hc st1 hl hs1 h1 h2 fun q hq ↦ h3 q hq fun p hp' hne ↦ absurd (hlim p hp').1 hne
+
+/-- **A walk whose leaves write the frame alone.** At each leaf: what the cut keeps, the frame but for the leaf's ranges, and all memory off the stack as before. -/
+theorem quiet_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st.data) {code : List Directive} (hpl : Placed code k)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 :: rs) (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r)
+    (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
+    (hwords : ∀ w ∈ A.words, ByteWord st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)))
+    (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) {bs : List (Nat × Nat)} (hb : A.bounds = frameBounds bs) (hbs : boundsOk bs = true)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st)
+    (cont : AllOf (fun lf ↦ ∃ o lim f', QuietLeaf lf.S o lim = true ∧ o + f' = depth m0 + 8 ∧ ∀ st1, lf.Holds (A.envAt k g st.data) k st1 → Reaches s0 st1 →
+      KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' own st1.data → FrSame m0 lim st.data.dmem st1.data.dmem → (∀ q, ¬ scratchRet m0 S q → st1.data.dmem.get? q = st.data.dmem.get? q) →
+        Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
+  exact quiet_walk_of H h hpl hw hrs hr hp hpc hregs hwords hlab hal hv (hb ▸ frame_bounds H hrs hbs) hret hs cont
 
 /-- **The transcript across a step that changes no memory off the stack.** -/
 theorem quiet_transcript (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) {ps : BitVec 64} {t : PsArgs} (hps : PsIn rw ps t) {f : Nat} {m m' : MachineData} {l1 l2 : List (BitVec 64 × Nat)}
