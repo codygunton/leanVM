@@ -226,7 +226,7 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
   refine ⟨⟨k1.1, k1.2.1⟩, k2, next_exit hr.trace h0 hv' run fun z hz hs ↦ hs.imp ostop ?_⟩
   rintro ⟨l1, l2, l3, l4, l5, l6⟩
   rw [mask_inst] at l2
-  have hk := b8.trans l5
+  have hk := b8.trans l5.early
   have fa : ∀ {m m' : MachineData}, rspOf m' = rspOf m → ∀ o, frameAt m' o = frameAt m o := fun h o ↦ by unfold frameAt; rw [h]
   refine {
     pc := l1.trans (adr _)

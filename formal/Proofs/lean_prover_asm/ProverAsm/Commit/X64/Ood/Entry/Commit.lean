@@ -38,18 +38,24 @@ theorem commitSlots_eq (m : MachineData) : proveCommitLoc.results m ++ proveComm
     commitSlots.map fun s => (frameAt m s.1, s.2) := rfl
 
 /-- The eight-byte words of `prove_execution`'s frame that no code from 2656 to 3748 writes and that the code after 3748 reads, by their offset from RSP. -/
-def keptWords : List Nat := [128, 224, 904, 912, 920, 1336, 1696, 1816] ++ (List.range 35).map (1824 + 8 * ·) ++ [2104, 2112, 2120, 2128]
+def keptWords : List Nat := [224, 920, 1696, 1816] ++ (List.range 35).map (1824 + 8 * ·) ++ [2104, 2112, 2120, 2128]
+
+/-- Those that no code from 3267 to 3748 writes: also the four lanes of the public input, which the transcript's start writes. -/
+def lateWords : List Nat := [128, 904, 912, 1336] ++ keptWords
 
 /-- They are in the frame, off the `ProverState`, off `commitSlots` and off what `ood_sample` writes. -/
-theorem keptWords_ok : ∀ o ∈ keptWords, o + 8 ≤ 2888 ∧ (o + 8 ≤ 960 ∨ 1248 ≤ o) ∧ (∀ s ∈ commitSlots, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1) ∧
+theorem lateWords_ok : ∀ o ∈ lateWords, o + 8 ≤ 2888 ∧ (o + 8 ≤ 960 ∨ 1248 ≤ o) ∧ (∀ s ∈ commitSlots, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1) ∧
     ∀ s ∈ [(960, 288), (2360, 56), (320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)], s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1 := by
   decide
 
-/-- **The frame is where it was, and those words are as they were.** -/
-def WordsKept (m m' : MachineData) : Prop :=
-  rspOf m' = rspOf m ∧ ∀ o ∈ keptWords, ∀ i < 8, m'.dmem.get? (frameAt m o + BitVec.ofNat 64 i) = m.dmem.get? (frameAt m o + BitVec.ofNat 64 i)
+/-- **The frame is where it was, and the words `ws` are as they were.** -/
+def WordsKept (m m' : MachineData) (ws : List Nat := keptWords) : Prop :=
+  rspOf m' = rspOf m ∧ ∀ o ∈ ws, ∀ i < 8, m'.dmem.get? (frameAt m o + BitVec.ofNat 64 i) = m.dmem.get? (frameAt m o + BitVec.ofNat 64 i)
 
-theorem WordsKept.trans {m m' m'' : MachineData} (h : WordsKept m m') (h' : WordsKept m' m'') : WordsKept m m'' := by
+theorem WordsKept.early {m m' : MachineData} (h : WordsKept m m' lateWords) : WordsKept m m' :=
+  ⟨h.1, fun o ho => h.2 o (List.mem_append_right _ ho)⟩
+
+theorem WordsKept.trans {m m' m'' : MachineData} {ws : List Nat} (h : WordsKept m m' ws) (h' : WordsKept m' m'' ws) : WordsKept m m'' ws := by
   have e : ∀ o, frameAt m' o = frameAt m o := fun o => by unfold frameAt; rw [h.1]
   refine ⟨h'.1.trans h.1, fun o ho i hi => ?_⟩
   have h2 := h'.2 o ho i hi
