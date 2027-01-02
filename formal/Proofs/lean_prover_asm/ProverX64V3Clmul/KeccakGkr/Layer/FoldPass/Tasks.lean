@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Layer.Pass.End
 public import ProverX64V3Clmul.KeccakGkr.Layer.FoldPass.Copy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
@@ -84,12 +85,6 @@ theorem task_go (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hb : Buf x
   generalize hv : taskSums x.M v t = v'
   refine (weight_go hx hv.symm hadd hb hp ht h2.1 h2.2).bindR fun s3 h3 ↦ ?_
   exact put_go hx hb hp ht0 ht h3.1 h3.2.toQuadSt h3.2.r12 h3.2.rbx
-
-omit [Host] in
-theorem foldl_one {α : Type} (f : α → ℕ → α) (v : α) (t : ℕ) : (List.range' t (0 + 1)).foldl f v = f v t := rfl
-
-omit [Host] in
-theorem foldl_more {α : Type} (f : α → ℕ → α) (v : α) (t n : ℕ) : (List.range' t (n + 1 + 1)).foldl f v = (List.range' (t + 1) (n + 1)).foldl f (f v t) := rfl
 
 /-- **All tasks of the claim.** -/
 theorem tasks_go (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hb : Buf x bs a) (hp : Placed code k) : ∀ (n t : Nat) (v : Fin 8 → ℕ → ℕ), t + (n + 1) = x.c.stop → x.c.start ≤ t →

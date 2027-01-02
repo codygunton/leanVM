@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 - `saRun`, `sbRun`, `scRun`: the allocation (`7004` to `7035`) and its refusal;
 - `sdRun` to `sgRun`: the loops that write `-1`, four slots a turn (`7059`) and then the last ones one by one (`7078`);
-- `shRun`: the slots' `Vec`, the job's view of it, and the test of `IN_TASK` (`7083` to `7096`).
+- `shRun`: the slots' `Vec` and the job's view of it, to the test of `IN_TASK` (`7083` to `7094`).
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer.Round
@@ -71,9 +71,9 @@ def toSF : To := { stop := .at 7078, regs := [(.rax, .bin .add .W64 r7 (.bin .mu
 abbrev e1C : SBool := .not (.cmp .eq .W64 (.reg .rax) (.bin .add .W64 (.lit 640) (.reg .rdx)))
 def toSG (i : Nat) (b : Bool) : To := { stop := .at i, conds := [(e1C, b)], regs := (.rdx, .bin .add .W64 (.lit 640) (.reg .rdx)) :: keepRs ([.rax, .rcx] ++ lpR), words := [(1, 0, emW)], hp := [(1, [(0, 8)])] }
 
-/-- Before the store to `IN_TASK`, and where `IN_TASK` is set. -/
-def toSH : List To := [{ stop := .at 10268, conds := [(.not (.cmp .eq .W8 (.load 1 0 1) (.lit 0)), true)], fr := [(1136, 1152), (11472, 11496), (49872, 49896)] },
-  { stop := .at 7096, regs := (.r15, fL 24) :: keepRs [.rbx, .r8, .r9, .r10, .r12], fr := [(1136, 1152), (11472, 11496), (49872, 49896)]
+/-- Before the test of `IN_TASK`. -/
+def toSH : List To := [
+  { stop := .at 7094, regs := (.r15, fL 24) :: keepRs [.rbx, .r8, .r9, .r10, .r12], fr := [(1136, 1152), (11472, 11496), (49872, 49896)]
     words := [(0, 49872, .reg .r9), (0, 49880, .reg .r8), (0, 49888, .reg .r10), (0, 11472, .reg .r8), (0, 11480, .lit 1), (0, 11488, .reg .r10), (0, 1136, .ptr 0 11472), (0, 1144, .reg .rdi)] }]
 
 end
@@ -90,7 +90,7 @@ theorem seRun : ∃ lv, run code jumpTargets [7059, 7070, 7083] 7059 (sS [] [256
 theorem sfRun : ∃ lv, run code jumpTargets [7078] 7070 (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toSF].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem sgRun : ∃ lv, run code jumpTargets [7078, 7083] 7078 (sS [] [8] [] [] [(.bin .add .W64 (.reg .rcx) (.reg .rdx), 1, 0)] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toSG 7078 true, toSG 7083 false].any (·.ok lf)) = true :=
   ranOk_get (by heavy_decide)
-theorem shRun : ∃ lv, run code jumpTargets [7096, 10268] 7083 (sS [] [] [1] [] [(fL 24, 1, 0)] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ toSH.any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem shRun : ∃ lv, run code jumpTargets [7094] 7083 (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ toSH.any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 end
 

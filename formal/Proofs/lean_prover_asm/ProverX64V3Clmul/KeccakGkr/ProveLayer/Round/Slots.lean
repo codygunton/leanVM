@@ -6,8 +6,8 @@ import ProverAsm.Heavy
 /-!
 # The slots of the fold's dispatch (x86-64)
 
-`FoldD.slots`: from `7004` over the reading of `TOPOLOGY`, the allocation of a slot of 640 bytes for each thread, and the loops that write `-1` in each slot's first word, to `SlotCut` (`7096`), before the store
-to `IN_TASK`; or to a refused allocation.
+`FoldD.slots`: from `7004` over the reading of `TOPOLOGY`, the allocation of a slot of 640 bytes for each thread, and the loops that write `-1` in each slot's first word, to `SlotCut` (`7094`), before the test
+of `IN_TASK`; or to a refused allocation.
 
 With `2 ^ 63` bytes of slots or more the code ends at a capacity overflow, so the number of threads is a premise (`threads_room`).
 -/
@@ -44,7 +44,7 @@ structure SlotI [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : 
   r10 : reg m .r10 = BitVec.ofNat 64 a.X.T
   r12 : reg m .r12 = BitVec.ofNat 64 (640 * a.X.T)
 
-/-- **Before the store to `IN_TASK`** (`7096`): the job's environment, a slot of 640 bytes for each thread, each one empty; the slots' `Vec` at `49856`, the job's view of it at `11456`, the job's two words at `1120`.
+/-- **Before the test of `IN_TASK`** (`7094`): the job's environment, a slot of 640 bytes for each thread, each one empty; the slots' `Vec` at `49856`, the job's view of it at `11456`, the job's two words at `1120`.
 RBX has the number of segments, R15 `IN_TASK`'s address. Conditions not shown together. -/
 structure SlotCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σ : RtState) (pw eb sl : BitVec 64) (m : MachineData) : Prop where
@@ -240,24 +240,15 @@ theorem last (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (
       rw [show 4 * (a.X.T / 4) + (t + 1) = a.X.T by omega] at m1
       exact .done _ ⟨W.stop, m1⟩
 
-/-- **The words of the slots** (`7083` to `7096`): the slots' `Vec`, the job's view, and the test of `IN_TASK`, which is not set. -/
+/-- **The words of the slots** (`7083` to `7094`): the slots' `Vec` and the job's view. -/
 theorem words (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) (hT : 640 * a.X.T < 2 ^ 63) (hg : g = (nextL tw.layout (tw.bound ++ [ch])).segments) (hal : sl.toNat % 128 = 0)
     (H : SlotI rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb sl g a.X.T st.data) (hpc : st.pc = Host.addrOf (k + 7083)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7096) ∧ SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb sl st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7094) ∧ SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb sl st'.data) st := by
   have hit := H.fold.keep.held.words1.inTask
-  refine H.pt.walkS hp he hpc 0 (fx := []) (w := []) (r := [(a.X.it, 1)]) shRun rfl ⟨rfl, rfl⟩ ⟨rfl, trivial⟩ (fun _ h ↦ absurd h List.not_mem_nil) (fun b hb ↦ List.mem_singleton.mp hb ▸ H.pt.run.itReg he H.pt.rsp H.pt.df) .nil
-    (fun _ h ↦ absurd h List.not_mem_nil) trivial ⟨?_, trivial⟩ trivial trivial trivial fun T hTm s1 W p1 L1 ↦ ?_
-  · refine (fl_eval64 (c := a.call rt S m0) hit).trans ?_
-    rw [Env.base_eq (b := a.X.it) (n := 1) rfl]
-    exact (BitVec.add_zero _).symm
-  set env := sE st.data (a.call rt S m0) [] [] [(a.X.it, 1)] (Host.addrOf (k + 0)).toBitVec with hEnv
-  simp only [toSH, List.mem_cons, List.not_mem_nil, or_false] at hTm
-  rcases hTm with rfl | rfl
-  · have h0 : (Sym.load 1 0 1).eval env = BitVec.ofNat 64 0 := ProverX64V3Clmul.Trace.eval_load (r := 1) (off := 0) (by
-      rw [Env.base_eq (b := a.X.it) (n := 1) rfl, show a.X.it + BitVec.ofNat 64 0 = a.X.it from BitVec.add_zero _]; exact H.pt.run.disp.pub.inTask)
-    have hc : (!CmpOp.apply .eq .W8 ((Sym.load 1 0 1).eval env) (BitVec.ofNat 64 0)) = true := W.conds (.not (.cmp .eq .W8 (.load 1 0 1) (.lit 0)), true) (by simp)
-    rw [h0] at hc
-    exact absurd hc (by decide)
+  refine H.pt.walkS hp he hpc 0 (fx := []) (w := []) (r := []) shRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
+    (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hTm s1 W p1 L1 ↦ ?_
+  set env := sE st.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec with hEnv
+  obtain rfl := List.mem_singleton.mp hTm
   have E1 : Eff (a.call rt S m0) (foldK a i P ch tw pw eb) [(0, 16), (1136, 1152), (11472, 11496), (49872, 49896)] st.data.dmem s1.data.dmem :=
     walk_eff he H.pt.run L1 (foldK_kept fun _ h ↦ List.mem_cons_of_mem _ h) fun _ h ↦ absurd h List.not_mem_nil
   have E2 : Eff (a.call rt S m0) [(sl, 640 * a.X.T)] [(0, 16), (1136, 1152), (11472, 11496), (49872, 49896)] st.data.dmem s1.data.dmem :=

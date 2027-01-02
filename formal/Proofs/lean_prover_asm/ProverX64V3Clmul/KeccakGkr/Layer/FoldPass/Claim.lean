@@ -21,91 +21,8 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (add_off)
 
 public section
 
-/-! ## The sums depend only on their words -/
-
-theorem foldl_rel {α β : Type} {R : α → α → Prop} {f g : α → β → α} (h : ∀ a b y, R a b → R (f a y) (g b y)) : ∀ (l : List β) {a b : α}, R a b → R (l.foldl f a) (l.foldl g b)
-  | [], _, _, r => r
-  | y :: l, _, _, r => foldl_rel h l (h _ _ y r)
-
-theorem addMul_congr {a b acc acc' : ℕ → ℕ} {A B : ℕ} (h : ∀ k < 9, acc k = acc' k) :
-    ∀ k < 9, ProverAsm.Model.KeccakGkr.Power.addMul A B a b acc k = ProverAsm.Model.KeccakGkr.Power.addMul A B a b acc' k := by
-  have up : ∀ {f f' : ℕ → ℕ} (i y : ℕ), (∀ k < 9, f k = f' k) → ∀ k < 9, ProverAsm.Model.KeccakGkr.Power.xorAt f i y k = ProverAsm.Model.KeccakGkr.Power.xorAt f' i y k := fun {f f'} i y h k hk ↦ by
-    unfold ProverAsm.Model.KeccakGkr.Power.xorAt
-    by_cases e : k = i
-    · subst e; rw [Function.update_self, Function.update_self, h k hk]
-    · rw [Function.update_of_ne e, Function.update_of_ne e, h k hk]
-  unfold ProverAsm.Model.KeccakGkr.Power.addMul
-  refine foldl_rel (R := fun f f' : ℕ → ℕ ↦ ∀ k < 9, f k = f' k) (fun f f' i hf ↦ ?_) _ h
-  refine foldl_rel (R := fun f f' : ℕ → ℕ ↦ ∀ k < 9, f k = f' k) (fun g g' j hg ↦ ?_) _ hf
-  exact up _ _ (up _ _ hg)
-
-/-- The tasks' sums from two states with the same nine words in each sum. -/
-theorem sums_congr (M : PassModel) (l : List ℕ) {v v' : Fin 8 → ℕ → ℕ} (h : ∀ i, ∀ k < 9, v i k = v' i k) :
-    ∀ i, ∀ k < 9, l.foldl (taskSums M) v i k = l.foldl (taskSums M) v' i k :=
-  foldl_rel (R := fun w w' : Fin 8 → ℕ → ℕ ↦ ∀ i, ∀ k < 9, w i k = w' i k) (fun w w' t hw i ↦ by
-    unfold taskSums RoundAdd.addQuadWords
-    exact addMul_congr (hw i)) l h
-
 section
 variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ}
-
-/-- The worker's slots, as the claims' walk takes them. -/
-@[expose] def Ks (x : Cx) : Slots := (passSlot x.L x.M).slots
-
-/-- What holds at the ends of the segments. -/
-@[expose] def MidC (x : Cx) : List (BitVec 64 × Nat) → DataMem → Prop := SlotMid (Ks x) x.c.worker ((Ks x).H x.c.worker x.m0.dmem)
-
-/-- The claim's end. -/
-@[expose] def EndC (x : Cx) : List (BitVec 64 × Nat) → MachineState → Prop := SlotEnd (Ks x) (fun c _ ↦ rowsQ x.L x.M c) x.c x.m0
-
-omit [Host] in
-theorem held_same [Kraken.Labels] (hx : FOk x P W T slots dst) {d : DataMem} {p : Option (BitVec 64)} (h : ∀ q, x.In p .slot q → d.get? q = x.m0.dmem.get? q) :
-    (Ks x).H x.c.worker d = (Ks x).H x.c.worker x.m0.dmem := (hx.inp.ok hx.rows).use.blocks _ _ _ h
-
-omit [Host] in
-theorem held_full [Kraken.Labels] {d : DataMem} (h : wordOf d x.sl 8 ≠ emptyWord) : (Ks x).H x.c.worker d = [(slotBuf d x.L x.c.worker, bufBytes x.M)] := ite_eq_right h
-
-omit [Host] in
-theorem held_empty [Kraken.Labels] {d : DataMem} (h : wordOf d x.sl 8 = emptyWord) : (Ks x).H x.c.worker d = [] := ite_eq_left h
-
-omit [Host] in
-theorem mid_same [Kraken.Labels] (hx : FOk x P W T slots dst) {d : DataMem} (h : ∀ q, x.In none .slot q → d.get? q = x.m0.dmem.get? q) : MidC x bs d := by
-  unfold MidC SlotMid
-  rw [held_same hx h]
-  exact ⟨fun _ h ↦ h, fun _ h ↦ .inl h⟩
-
-/-- **The claim's return is the walk's end.** `v` are the sums that the slot had at the entry, or the zeros that the claim put in. -/
-theorem end_of (hbs : (a, bufBytes x.M) ∈ (Ks x).H x.c.worker x.m0.dmem ∨ (a, bufBytes x.M) ∈ bs)
-    (hH : ∀ b ∈ (Ks x).H x.c.worker x.m0.dmem, b = (a, bufBytes x.M))
-    (hv : ∀ ks, (Ks x).I x.c.worker ks x.m0.dmem → ∀ i, ∀ k < 9, (passSlot x.L x.M).val ks i k = v i k) {s : MachineState}
-    (h : RetSt x a ((List.range' x.c.start (x.c.stop - x.c.start)).foldl (taskSums x.M) v) s) : EndC x bs s := by
-  have S := h.body.slot
-  have e := held_full S.full
-  rw [S.ptr] at e
-  refine ⟨h.pc, h.rsp, h.regs, h.df, ⟨fun t h1 h2 ↦ h.body.tab t h1 h2, fun b hb ↦ ?_, fun ks hks ↦ ?_⟩, fun b hb ↦ ?_⟩
-  · rw [e, List.mem_singleton] at hb
-    exact hb ▸ hbs
-  · show (passSlot x.L x.M).After x.c.worker (ks ++ [x.c]) s.data.dmem
-    unfold WSlot.After
-    rw [ite_eq_right (by simp), WSlot.val_append]
-    obtain ⟨h1, h2, h3, h4⟩ := S.holds
-    refine ⟨S.full, h1, h2, h3, fun n hn ↦ ?_⟩
-    have := h4 n hn
-    rwa [← sums_congr x.M _ (hv ks hks) _ _ (Nat.mod_lt _ (by decide))] at this
-  · rw [e, hH b hb]
-    exact List.mem_singleton_self _
-
-/-- **The claim's hands on its slot's buffer.** -/
-theorem buf_held (hH : HeldOk x.S (RdNum True x.tb (PassRd x.E x.R x.WRd)) ((passSlot x.L x.M).Wr (RowsOut x.L x.M) x.c) x.m0 ((Ks x).H x.c.worker x.m0.dmem))
-    (hm : (a, bufBytes x.M) ∈ (Ks x).H x.c.worker x.m0.dmem) : Buf x [] a ∧ ∀ q, InRange a (bufBytes x.M) q → x.rd [] q ∧ (x.m0.dmem.get? q).isSome := by
-  obtain ⟨-, -, h1, h2, -, h3⟩ := hH.each _ hm
-  have w : ∀ q, InRange a (bufBytes x.M) q → x.WN q := fun q hq ↦ .inr ⟨_, hm, hq⟩
-  refine ⟨⟨h2, fun q hq ↦ .inl (w q hq), fun q hq ↦ ?_⟩, fun q hq ↦ ⟨.inr (.inl (w q hq)), ?_⟩⟩
-  · have h := h3 q hq
-    exact ⟨fun h' ↦ h (h'.elim .inl fun h ↦ .inr (.inr (.inr (.inl h)))), fun h' ↦ h (.inr (.inr (.inl h'))), fun h' ↦ h (.inr (.inl (.inl h'))), fun h' ↦ h (.inr (.inl (.inr h')))⟩
-  · obtain ⟨g1, g2⟩ := (Sym.inRange_iff h2).1 hq
-    obtain ⟨i, hi, rfl⟩ := addr_of_range g1 g2
-    exact h1 i hi
 
 /-- **A full slot**: the second segment ends at once, and the third runs the tasks. -/
 theorem full_run (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hp : Placed code k) (hfull : wordOf x.m0.dmem x.sl 8 ≠ emptyWord)
@@ -123,7 +40,7 @@ theorem full_run (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hp : Plac
   refine AllocGo.pad (k := 0) 1 st fun d' hd ↦ ?_
   obtain ⟨M1, kin⟩ := h.mem.pause hx.toOk bufNone (fun _ h ↦ absurd h List.not_mem_nil) hd
   have sl : ∀ q, x.In none .slot q → d'.get? q = x.m0.dmem.get? q := fun q hq ↦ (kin .slot q hq).trans (h.slot q hq)
-  refine ⟨mid_same hx sl, ?_⟩
+  refine ⟨mid_same hx.toOk sl, ?_⟩
   have M2 := Mem.withBuf M1 (a := slotBuf x.m0.dmem x.L x.c.worker) fun q hq ↦ by
     obtain ⟨r, m⟩ := hrd q hq
     rw [hd q r]; exact h.kept q r m
@@ -149,7 +66,7 @@ theorem empty_run (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hp : Pla
   have N1 : NewSt x st'.data := ⟨hc.df, M1, sl, (cs _ rfl).trans h1.rbp, (cs _ rfl).trans h1.r12, (cs _ rfl).trans h1.r13, (cs _ rfl).trans h1.r14, (cs _ rfl).trans h1.r15⟩
   have rsp : rspOf st'.data = x.B + 8#64 := by rw [hc.rsp, p3]
   have pc' := hc.pc.trans p2
-  refine ⟨mid_same hx sl, ?_⟩
+  refine ⟨mid_same hx.toOk sl, ?_⟩
   rcases hr with ⟨r0, rfl⟩ | ⟨nb, -, -, rfl⟩
   · exact go_end ((fail_go hx hp hst pc' rsp N1 r0).monoR fun _ h ↦ .inl h)
   rw [p4, p5, Nat.mul_one] at nb ⊢
@@ -187,7 +104,7 @@ theorem claim_run (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hp : Pla
       exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (LibcWitness.inRange_ofNat (by omega) (by decide)))))))))))))))))
     exact (h1.mem.rd hx.toOk hx.inp.tls.2 rd).2
   rw [p4, tl] at hax
-  refine ⟨mid_same hx sl, go_run ((slot_go hx hp (hc.pc.trans p2) (by rw [hc.rsp, p3]) (hax.trans (BitVec.add_zero _)) E1).monoR fun s1 ⟨h2, h3⟩ ↦ .inr ?_)⟩
+  refine ⟨mid_same hx.toOk sl, go_run ((slot_go hx hp (hc.pc.trans p2) (by rw [hc.rsp, p3]) (hax.trans (BitVec.add_zero _)) E1).monoR fun s1 ⟨h2, h3⟩ ↦ .inr ?_)⟩
   rcases h3 with ⟨h3, h4⟩ | ⟨h3, h4⟩
   · exact empty_run hx hadd hp hst h4 h3 h2
   · exact full_run hx hadd hp h4 hH hI h3 h2
