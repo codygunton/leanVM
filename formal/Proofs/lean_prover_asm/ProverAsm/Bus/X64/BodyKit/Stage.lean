@@ -26,9 +26,9 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-/-- **The leaf writes the ranges `lim` of the frame alone**, and has RSP at offset `o` of region `0`. -/
+/-- **The leaf writes the ranges `lim` of the frame and a callee's return address alone**, and has RSP at offset `o` of region `0`. -/
 def QuietLeaf [LocalArea] (S : SState) (o : Nat) (lim : List (Nat × Nat)) : Bool :=
-  decide (S.reg .rsp = some (.ptr 0 (o : Nat))) && (writesWithin S (lim.map fun r ↦ (0, r.1 + 8, r.2 + 8)) && lim.all fun r ↦ Nat.ble (r.2 + 8) frameSize)
+  decide (S.reg .rsp = some (.ptr 0 (o : Nat))) && (writesWithin S ((0, 0, 8) :: lim.map fun r ↦ (0, r.1 + 8, r.2 + 8)) && lim.all fun r ↦ Nat.ble (r.2 + 8) frameSize)
 
 /-- The words at offsets of the frame are aligned for a move of so many bytes. -/
 def boundsOk [LocalArea] (bs : List (Nat × Nat)) : Bool := bs.all fun b ↦ [16, 32, 64].contains b.2 && (Nat.beq (b.1 % b.2) 0 && Nat.blt b.1 LocalArea.bytes)
@@ -84,11 +84,15 @@ theorem quiet_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : K
   · obtain ⟨o, lim, f', hok, hof, hc⟩ := hc
     simp only [QuietLeaf, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨ok1, ok2, ok3⟩ := hok
-    have hlim : ∀ p ∈ lim.map fun r ↦ (0, r.1 + 8, r.2 + 8), p.1 = 0 ∧ p.2.2 ≤ frameSize := fun p hp ↦ by
+    have hlim : ∀ p ∈ (0, 0, 8) :: lim.map fun r ↦ (0, r.1 + 8, r.2 + 8), p.1 = 0 ∧ p.2.2 ≤ frameSize := fun p hp ↦ by
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact ⟨rfl, Nat.le_add_left _ _⟩
       obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hp
       exact ⟨rfl, Nat.le_of_ble_eq_true (List.all_eq_true.mp ok3 r hr)⟩
     obtain ⟨h1, h2, h3⟩ := tmpl_leaf H h hrs hr hp hl ok1 hof ok2 (fun p hp ↦ .inl (hlim p hp))
+    change FrSame m0 ((0, 0) :: frOf (lim.map _)) _ _ at h2
     rw [frOf_map] at h2
+    replace h2 : FrSame m0 lim st.data.dmem st1.data.dmem := fun i hi hr ↦ h2 i hi fun r hm ↦ (List.mem_cons.mp hm).elim (fun e ↦ e ▸ .inr (Nat.zero_le _)) (hr r)
     exact hc st1 hl hs1 h1 h2 fun q hq ↦ h3 q hq fun p hp' hne ↦ absurd (hlim p hp').1 hne
 
 /-- **The transcript across a step that changes no memory off the stack.** -/

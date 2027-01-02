@@ -59,7 +59,7 @@ structure Stay (c : TCall) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)
 /-- The words of the frame at `os` are in no range of `L`. -/
 def clearAll (L : List (Nat × Nat)) (os : List Nat) : Bool := os.all fun o ↦ clear L o && Nat.ble (o + 8) 3840
 
-/-- **The leaf writes the ranges `lim` of the frame alone**, has RSP at offset `o` of region `0`, and RBP as the template has it (ghost 18). -/
+/-- **The leaf writes the ranges `lim` of the frame and a callee's return address alone**, has RSP at offset `o` of region `0`, and RBP as the template has it (ghost 18). -/
 def QuietAt (S : SState) (o : Nat) (lim : List (Nat × Nat)) : Bool := QuietLeaf S o lim && decide (S.reg .rbp = some (.var 18))
 
 /-- The ghosts of a template: the frame, RBP, and `vs` from 19 on. -/
