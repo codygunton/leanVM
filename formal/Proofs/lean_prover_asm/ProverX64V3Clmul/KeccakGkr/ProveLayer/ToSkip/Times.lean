@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.Product
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Step
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Arith
 import ProverAsm.Heavy
 
 /-!
@@ -55,14 +56,19 @@ inductive RoPath [Kraken.Labels] (code : List Directive) (jt : List (Nat × Nat)
   | nil {A e} : RoPath code jt rs A e A e
   | cons {A B C S e e1 e2 gs cuts} : run code jt cuts A.i A.S = some [⟨[], S, .at B.i⟩] → roStage [] gs rs A B S e e1 = true → RoPath code jt rs B e1 C e2 → RoPath code jt rs A e C e2
 
+/-- The limbs of `x` and of `s`. -/
+def atM : List (Sym × List Nat) := (List.range 6).map fun j ↦ (.var (100 + j), [j])
+/-- The word is limb `q` of the product: by the table of the ghosts, or from the limbs themselves. -/
+def limbOk (e : Tab) (q : Nat) (y : Sym) : Bool := isLimb e [0] [1] [] q y || Round.isLimb atM [.m [0] [1]] q y
+
 /-- A leaf: at one of the ends, with the product in its registers. -/
 def PM.leafOk (L : PM) (e : Tab) (lf : Leaf) : Bool :=
   lf.S.mem.isEmpty && L.outs.any (fun o ↦ decide (lf.conds = o.1) && decide (lf.stop = .at o.2)) && keepsR L.xr lf.S && L.fixV.all (fun p ↦ decide (lf.S.vreg p.1 = some p.2)) &&
     L.outR.all (fun p ↦ decide (p.2 < 3) && match lf.S.reg p.1 with
-      | some y => isLimb e [0] [1] [] p.2 y
+      | some y => limbOk e p.2 y
       | none => false) &&
     L.outV.all fun p ↦ decide (p.2.1 < 3) && decide (p.2.2 < 3) && match lf.S.vreg p.1 with
-      | some [y, z] => isLimb e [0] [1] [] p.2.1 y && isLimb e [0] [1] [] p.2.2 z
+      | some [y, z] => limbOk e p.2.1 y && limbOk e p.2.2 z
       | _ => false
 
 /-- **The checks of the walks.** -/
@@ -152,10 +158,19 @@ theorem PM.run (hp : Placed code k) (hok : L.Ok code jt cuts) {x s : F192} {v : 
   obtain ⟨o, hoL, hcd, hst'⟩ := ho lf hlf
   have s0 : sumE (inG g) [0] = x := sumE_one 0
   have s1 : sumE (inG g) [1] = s := sumE_one 1
-  have lim : ∀ {q : Nat} {y : Sym}, q < 3 → isLimb e [0] [1] [] q y = true → y.eval (C.envAt k g1 st1.data) = limb (mul x s) q := fun hq hy ↦ by
-    have := isLimb_sound (env := C.envAt k g1 st1.data) (el := inG g) tab hq hy
-    rw [s0, s1] at this
-    exact this.trans (congrArg (limb · _) (add_zeroE _))
+  have lim : ∀ {q : Nat} {y : Sym}, q < 3 → limbOk e q y = true → y.eval (C.envAt k g1 st1.data) = limb (mul x s) q := fun hq hy ↦ by
+    rcases Bool.or_eq_true_iff.mp hy with hy | hy
+    · have := isLimb_sound (env := C.envAt k g1 st1.data) (el := inG g) tab hq hy
+      rw [s0, s1] at this
+      exact this.trans (congrArg (limb · _) (add_zeroE _))
+    · refine (Round.isLimb_sound (env := C.envAt k g1 st1.data) (el := inG g) (fun p hp ↦ ?_) hq hy).trans ?_
+      · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
+        have hj := List.mem_range.mp hj
+        refine (low (100 + j) (by omega)).trans ?_
+        interval_cases j <;> exact (BitVec.xor_zero).symm
+      · show limb (((mul (sumE (inG g) [0]) (sumE (inG g) [1]))).add _) _ = _
+        rw [s0, s1]
+        exact congrArg (limb · _) (add_zeroE _)
   have fx : ∀ p ∈ L.fixV, VecOk (C.envAt k g1 st1.data) p.2 (st2.data.zmms.get512 p.1) := fun p hp ↦ hm.vregs _ _ (of_decide_eq_true (List.all_eq_true.mp h5 p hp))
   have lo : ∀ j < 200, (Sym.var j).eval (C.envAt k g1 st1.data) = g j := low
   have lx : ∀ {a b : Nat}, a < 200 → b < 200 → (xV a b).eval (C.envAt k g1 st1.data) = g a ^^^ g b := fun {a b} ha hb ↦ by

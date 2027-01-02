@@ -81,10 +81,10 @@ theorem LRun.tablesAt (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr
   exact scratchRet_stk he.frameOk.1 hr (he.fits hSi) hs
 
 /-- A range of the frame is apart from the tables. -/
-theorem LRun.frameTables (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n) (ho : o + n ≤ 74480)
+theorem LRun.frameTables (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c Si) {o n : Nat} (h16 : 16 ≤ o) (h0 : 0 < n) (ho : o + n ≤ 74480)
     {ts : List (Label × List UInt8)} (hts : ts ⊆ proveImageAll.tables) (hpos : ∀ t ∈ ts, 0 < t.2.length) : ApartTables (c.l + BitVec.ofNat 64 o) n ts := fun t ht ↦ by
   have K := h.const he (hts ht)
-  refine apartB (a := (_, n)) (b := (_, _)) (h.frameArg he hr hdf (Nat.zero_le _) h16 h0 ho).2.1 K.noWrap h0 (hpos t ht) fun q hq hk ↦ (K.off q hk).1 (he.stk_ret ?_)
+  refine apartB (a := (_, n)) (b := (_, _)) (h.frameArg he hr hdf hSi h16 h0 ho).2.1 K.noWrap h0 (hpos t ht) fun q hq hk ↦ (K.off q hk).1 (he.stk_ret ?_)
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
   rw [add_add_ofNat]
   exact he.frameOk.1.frame_stack (o := o + i) (show o + i < 74480 by omega)
@@ -159,7 +159,7 @@ theorem LRun.square (hsq : ESquareSpec Si) (hSi : Fits c Si) (he : LEntry c) (h 
     unfold ESquarePre
     rw [hdi, hsi]
     exact ⟨(h.callPre he hr hdf hSi).1.1, h.tablesAt he hr hdf hSi square_image (by decide), ⟨fp.2.1, by rw [List.flatMap_singleton]; exact hx.bytes⟩, fo.1, fo.2, fp.2,
-      h.frameTables he hr hdf ho.1 (by decide) ho.2 square_image (by decide)⟩
+      h.frameTables he hr hdf hSi ho.1 (by decide) ho.2 square_image (by decide)⟩
   refine Eventually.bind ((hsq x).apply hpc hpre) fun st' ⟨h1, h2, hsv, hv, hs, hdf'⟩ ↦ ?_
   rw [hdi] at hv hs
   obtain ⟨a1, a2⟩ := h.wrote he hr hdf hSi ho.2 hsv.2 hs h2 (hdf'.trans hdf)
@@ -202,7 +202,7 @@ theorem LRun.muAt (hmu : MuAtAt c.rt Si) (hSi : Fits c (Si + muFrame + powersFra
   have K2 := h.tableArea he hr hdf (Si := Si + muFrame) hN t2 (by decide : 0 < 16) (by decide)
   have K3 := h.tableArea he hr hdf (Si := Si + muFrame) hN rmfe_image (by decide : 0 < 2112) (by rw [rmfe_emb.2.1]; decide)
   have hap : ∀ {t : Label × List UInt8} (_ : t ∈ proveImageAll.tables) {n : Nat} (_ : 0 < n) (_ : n ≤ t.2.length), Apart (c.l + BitVec.ofNat 64 o) 384 (addrOf t.1) n := fun {t} ht {n} h0 hn ↦ by
-    have := h.frameTables he hr hdf ho.1 (by decide : 0 < 384) ho.2 (ts := [t]) (fun t' ht' ↦ by rw [List.mem_singleton.mp ht']; exact ht) (fun t' ht' ↦ by rw [List.mem_singleton.mp ht']; omega) t
+    have := h.frameTables he hr hdf hSi ho.1 (by decide : 0 < 384) ho.2 (ts := [t]) (fun t' ht' ↦ by rw [List.mem_singleton.mp ht']; exact ht) (fun t' ht' ↦ by rw [List.mem_singleton.mp ht']; omega) t
       (List.mem_singleton_self _)
     exact this.imp_right fun h' ↦ Nat.le_trans (Nat.add_le_add_left hn _) h'
   obtain ⟨hrt, hcr, -⟩ := h.callPre he hr hdf hSi
