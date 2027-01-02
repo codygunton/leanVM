@@ -229,7 +229,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-  (hlib : LibOffProg lib)
+  (hlib : TextOk lib)
   {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
   {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
   {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -260,7 +260,7 @@ theorem lz_walk {b : BitVec 64} {len : Nat} (hfr : ∀ q, InRange b len q → St
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         ∀ v, KeysKept r i K m m' v := by
   rcases fr_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hstk hap hfr (Ok₀ := LzPc) (fun _ h ↦ h.code)
-      (fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩) (eventually_keepOk h) hp hmM hc with
+      (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) (eventually_keepOk h) hp hmM hc with
     hrun | ⟨m', u', hm, hm', ⟨hQ, hso⟩, hp', hc', hd', hst⟩
   · exact .inl hrun
   exact .inr ⟨m', u', hm, hm', hQ, hso, hp', hc', hd', fun _ ↦
@@ -290,7 +290,7 @@ theorem lz_fn (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) {kl j : Nat}
   rcases ro_upto_st hsys hsp hlib hy hG.prog hcnt hown (a := addrOf dtorsKeyLabel + 8#64) (len := 8)
       (fun q hq ↦ (ko_img (L := L) (i := i) (box := box) (tp := tp) (dp := dp) (p := p) (wp := wp) (np := np)
         (nl := nl) (num := num) (.inr (.inr (.inr (.inr (.inr hq)))))).1) (Ok₀ := LzPc) (fun _ h ↦ h.code)
-      (fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩) (LazyInit.fn_run hpl hj hpc hmf hnw) hp hmM hc with
+      (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) (LazyInit.fn_run hpl hj hpc hmf hnw) hp hmM hc with
     hrun | ⟨m', u', hm, hm', ⟨hpc', -, hrg, hdf, hmem⟩, hp', hc', hd', hst⟩
   · exact .inl hrun
   exact .inr ⟨m', u', hm, hm', hpc', hrg, hdf, hmem, hp', hc', hd', fun _ ↦
@@ -349,7 +349,7 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
   have hrsp : rspOf s1.data = sp - 128#64 + BitVec.ofNat 64 8 := by rw [hdeep]; bv_omega
   -- the call instruction, at states off the C library's places
   rcases got_upto_st hsys hsp hlib hy hFW hstk hap hG.prog hcnt hown hpl (LazyInit.lzOk hpl) (fun _ h ↦ h.code)
-      (fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩) hfb.1 hfb.2.2 hw hcl (Nat.le_refl _) (by decide)
+      (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) hfb.1 hfb.2.2 hw hcl (Nat.le_refl _) (by decide)
       hj hls hu.pc hrsp hfb.2.1 hf.common.image hf.common.rtGot hf.common.gotNoWrap hp1 hm1M hc1 with
     hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, hd2, hst2⟩
   · exact .inl hrun
@@ -530,7 +530,7 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : DtorsLive r
   have hnD : (addrOf dtorsKeyLabel).toNat + 8 ≤ 2 ^ 64 := by have := (addrOf dtorsKeyLabel).isLt; omega
   have hlz := stkFrame hf.common.stack (o := 120) (len := 48) (by decide) (by decide)
   have hLz : LzPc s.pc := ⟨kl, 30, hpl, by decide, hu.pc⟩
-  have hl : ¬ lib s.pc := hlib.not_lib (LzPc.code hLz).prog
+  have hl : ¬ lib s.pc := not_lib_lz hlib hLz
   have hA := cas_stepA (Spawn := Spawn) (tb := (L.tls i).1) (F := F) (Wa := fun _ ↦ False) hpl hy
     (fun q hF hd ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inl hd))))))) hF) hu.pc hl hf.common.dtors hal
   have hs : StepP lib Call Spawn (L.tls i).1 F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg

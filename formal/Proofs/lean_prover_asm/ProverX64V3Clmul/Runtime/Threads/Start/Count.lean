@@ -232,11 +232,11 @@ theorem libOffInstr_of [Host] {lib : Int64 → Prop} (hT : TextOk lib) : LibOffI
     exact Host.layout.instrSize_pos _
   exact absurd (hT.off (k + j) (.instr i) hk.cons.1 hz hl) fun h ↦ h
 
-/-- No place of the C library holds an instruction of placed code. -/
-theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : LibOffProg lib)
+/-- No place of the C library holds an instruction of placed code (`libOffInstr_of`). -/
+theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : TextOk lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) {i : Instr} (hj : code[j]? = some (.instr i)) :
     ¬ lib (Host.addrOf (k + j)) :=
-  hlib code k j hp (List.getElem?_eq_some_iff.mp hj).1
+  libOffInstr_of hlib code k j i hp hj
 
 /-- The state after the instruction of `code` at `j` from `S`, as `stepD` gives it (what `oneStep` checks). -/
 def nextOf (code : List Directive) (j : Nat) (S : SState) : SState :=
@@ -317,7 +317,7 @@ thread `i`'s step finds its buffer empty and leaves it so, so its view is memory
 `v`'s value on memory, no other byte of memory changes, the thread's registers stay, its flags are the step's, and
 it stands at the next directive. -/
 theorem rmw_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib) {code : List Directive} {k j : Nat} {rb : Reg64}
+    (hlib : LibOffInstr lib) {code : List Directive} {k j : Nat} {rb : Reg64}
     {po : Int} {v : Sym} (hp : Placed code k) {as ow op e}
     (hc : code[j]? = some (.instr (.regular as ow (.lock op e)))) (hrs : RmwStep code j rb po v)
     {a : BitVec 64} {i : Nat} {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
@@ -330,7 +330,7 @@ theorem rmw_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st'
         l.data.status ∧
       WordAt S'.mem a 8 (v.eval (envF a 8 { t.st.data with dmem := S.mem } 0)).toNat ∧
       SameOutside S.mem S'.mem (InRange a 8) := by
-  have hl : ¬ lib t.st.pc := hpc ▸ not_lib_at hlib hp hc
+  have hl : ¬ lib t.st.pc := hpc ▸ hlib code k j _ hp hc
   obtain ⟨hb0, hb1⟩ := DrainWalk.step_drains hsys hsp h ht hr hl (flush_lock_at hp hc hpc)
   have hv0 : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, Arch.view, hb0]
   have hv1 : S'.view (arch lib Call Spawn) i = S'.mem := by simp [Sys.view, Arch.view, hb1]
@@ -470,7 +470,7 @@ its view memory before and after. On memory it is `cas30`: where `DTORS` held RA
 registers kept, no other byte changed; where not, memory is as it was, RAX the word, ZF clear, the other registers
 kept. The thread stands at 31, the direction flag kept. -/
 theorem cas_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib) {k : Nat} (hp : Placed LazyKeyLazyInit.code k) {i : Nat}
+    (hlib : TextOk lib) {k : Nat} (hp : Placed LazyKeyLazyInit.code k) {i : Nat}
     {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
     (h : Step (arch lib Call Spawn) i S S') (ht : S.thr i = some t) (hr : t.mode = .run)
     (hpc : t.st.pc = Host.addrOf (k + 30)) (hmap : Mapped (S.view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8)

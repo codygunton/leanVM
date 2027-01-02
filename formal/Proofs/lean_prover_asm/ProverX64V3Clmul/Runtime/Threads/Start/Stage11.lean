@@ -34,7 +34,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 start runs at `M`. -/
 theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}

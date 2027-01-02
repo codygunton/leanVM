@@ -44,6 +44,10 @@ theorem progPc_of {code : List Directive} {k j : Nat} (hp : Placed code k) (hj :
     ProgPc (Host.addrOf (k + j)) :=
   ⟨code, k, j, hp, hj, rfl⟩
 
+/-- `LibOffProg` asks more than `LibOffInstr`. -/
+theorem LibOffProg.instr {lib : Int64 → Prop} (h : LibOffProg lib) : LibOffInstr lib :=
+  fun c k j _ hp hj ↦ h c k j hp (List.getElem?_eq_some_iff.mp hj).1
+
 theorem LibOffProg.not_lib {lib : Int64 → Prop} (h : LibOffProg lib) {pc : Int64} (hp : ProgPc pc) : ¬ lib pc := by
   obtain ⟨c, k, j, hc, hj, rfl⟩ := hp
   exact h c k j hc hj

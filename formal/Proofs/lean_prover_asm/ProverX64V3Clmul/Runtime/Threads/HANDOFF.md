@@ -2533,6 +2533,68 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     (EXAMPLES-TWO-THREADS.tsv: a second worker at its start, thread 0 in the site's wait `QuietWait`, `wait_upto'` and
     `waitPos_foot` of `Pool/Site0Run.lean`, witness library `libModel_exists`), then SETUP-OWED.md,
     `once_mem`/`once_buf`, PREMISES-SHOWN's rows.
+- **Worker `ThreadStart31`** (gate list `/tmp/ts31-gate.txt` on Lucy = ts30's plus `Start.TextOff`):
+  - 5dea7cfda1: **`LibOffProg` gone from the start.** `Start/TextOff.lean`: `step_lib_stays` (a step at a place of
+    the library leaves the state as it is: zero-size directives or data there, by `TextOk.off`), `Eventually.offText`
+    (drop those steps: every `hprog : ∀ pc, Ok₀ pc → ProgPc pc` of the kits is gone, and `CodePc.prog`, `HeadPc.prog`,
+    `stub_prog`), `not_lib_code` (`RunCode c`: no data, last an instruction, `decide +kernel`), `not_lib_codePc`
+    (needs `RegTail`: `register` is cut at `.LRegister_2`), `not_lib_lz`, `not_lib_stub`. `start_safe`/`startSafe_of`
+    take `TextOk` from `hC.text`, and one new premise `hkrT` (the image's directive after `register`'s code is an
+    instruction; Main: prove it at the recorded host in `RecFacts`' form, else owed: `drafts/live/SETUP-OWED.md`).
+    `rmw_mem` takes `LibOffInstr` (Pool passes `H.hlib.instr`). Pool/Site/Drain still take `LibOffProg` (the next
+    pool worker switches them: `OffHyp.hlib` to `TextOk`, `ProgPc` uses by `offText`/`not_lib_code`).
+  - Merged fork main 1269e6d6e4 (a-thstart 63b6d453a3 landed there; `fix-place-index` changed nothing).
+  - 618a88cb1a: `libCalls_all_exist`/`libModel_exists` end with `(∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q`
+    (WindowExample2's request: `WLib.empty` is a state in order owning nothing). 6e607e73f5: a-winex's
+    `Threads/DrainEndsEx.lean` (e633e2089e) cherry-picked, its destructuring `⟨C, hLM, -, hOA, -, -⟩` (WindowExample2
+    makes the same edit). fef2ab8d12: `OneHostClash.lib_stays`/`data_stuck` were a copy of `Start.step_lib_stays`:
+    gone, `mallocSpec_empty` uses the start's. Gate list for these: `/tmp/ts31-gate2.txt` (ts31's plus `OneHostClash`,
+    `DrainEndsEx`).
+  - The split's one risk is checked (Main's order): every contract the start's calls use keeps `B` and `K`
+    (`MemCalls`, `TlsCalls`: library state unchanged; `ErrnoCallIn`, `FutexWakeIn`/`FutexWaitIn`: `g' = g`;
+    `StartCallIn`: `LiveKept`, `pthread_key_delete` but `keyOf m`; `AllocCallIn`: every key, every block but the one
+    freed or reallocated). No trusted change.
+  - 9eb67c30cd: `Threads/Examples/StartEx.lean` (gate list `/tmp/ts31-gate3.txt`): `exR`/`exR_hyp` (the rely below,
+    proved a `StartHyp`), `startS`/`start_global_of` (the two-thread state in `exL`, `StartSafe`'s first four
+    premises). Next for (a1): the entry memory `d` with `StartMid` at `StartAt.entry` and the worker's facts
+    (`StartStackIn`, `StartTlsIn`, the apart facts: choose `sp`, `box`, `tp`, `dp`, `np` in `exL`'s free space), closed
+    at the recorded host; then the run premises over thread 0's wait.
+  - (a1) notes: a rely for `StartHyp` at the example: `R d d' :=` kept bytes equal, a nonzero `DTORS` stays nonzero,
+    `DTORS` and the count stay mapped; `wr` holds as the thread's writes `X ⊆ StartWr` agree on `X` and `DtorsWhole X`;
+    `lib` needs `Lg g → ∀ q, StartKept q ∨ DTORS q ∨ count q → ¬ C.own g q`, true of every `g` the example reaches if
+    `Lg g := g = WLib.empty` along a window where thread 0 only waits (futex calls keep `g`). The entry memory at the
+    recorded host: `ProverAsm/P03/Loaded.lean` (`fileLoadedAt`, `fixed_seg`: the loaded file's words from the
+    recording), or `ProverAsm/Contract/Prove/ImageHere.lean`'s `threadImage` from `ImageHere`. `OneHostClash.clash`
+    does not hit (a1): `StartSafe` asks no one-thread contract (`MallocSpec`).
+  - **Order (Main)**: (a1) `StartSafe`'s premises together, T = 2, thread 0 in drain's wait loop, the worker at
+    `thread_start`'s entry; its row `partly` (startSafe_of's `DtorsLive`/`BoxBlock` over the worker's own moves not
+    shown); then the split; then (a2) `startSafe_of`'s premises at the same state (row `yes`).
+  - **(a1) plan.** Pattern: `Threads/DrainEndsEx.lean` + `ProverAsm/P03/DrainEndsEx.lean` (a-winex, b4a2e85c76; not in
+    a-thstart: merging a-winex brings a-threads3's pool work, so wait for it on main or copy `exL`/`exS`/
+    `threadsAt_noSpawn`): a host-free theorem over `RecFacts`-like facts, closed at the recorded host in
+    `ProverAsmP03`. The premises: `ThreadsAt`, `LibModel` (`libModel_exists`), `OwnApart`, `SpawnOk` as DrainEndsEx;
+    the worker's: `StartStackIn`, `StartTlsIn`, the four apart facts, `StartMid` at `StartAt.entry` (memory with
+    `StartCommon`: `ThreadImage` (Bridge `Statement/Runtime/Pool.lean`), the GOT slots of `startRtSyms`, the TLS
+    indexes, the vtables, the stack and TLS mapped, `StartHandle`, the workers' word, `DTORS` mapped; `StartBox`,
+    `FreshTls`, `StartRecord` with `Once` = 3, the count word `1 + c`); a memory for those exists in
+    `ProverAsm/Runtime/LibcWitness/Two.lean` (`m.dmem`: `image2 : ThreadImage`, `once2`, the pool's words, worker 1
+    pending; its host is `LibcWitness.host`, not the recorded one: either close a1 there, if `LibApart`/`TextOk`
+    hold of it, or put the words on `exS`'s memory). The run premises (`KeepOn`, `CountOn`, `BoxOn`, `BoxNotLib`,
+    `Lg`, `NoStop`) over a window where thread 0 waits: `wait_upto'`, `waitPos_foot` (`Pool/Site0Run.lean`); the
+    entry word must still be open, else the wait ends at once (ThreadPool41).
+  - **The split, plan and size.** Today `DtorsLive`/`BoxBlock` are over every move; the setup can only give the
+    others'. Thread a library-state invariant through the run kit (Main's choice; not `Lift.StepAt`, which Pool
+    shares): (1) premises `DtorsOthers`/`BoxOthers` (the others' moves keep "a nonzero `DTORS` word is a live key"
+    and "the box is in `B`"), the base at 0 from `StartMid`'s moment; (2) `SPos` (or the stage's `StartAt`) carries
+    the invariant at `m`, and each kit lemma (`spos_keep`, `step_upto_g`, `runsOk_of`, `frame_keep`, `lcall_upto_k`,
+    `lcall_upto_kf`, `free_upto`, `cas_upto`, `rmw_upto`, `got_upto_st`, `plt_stub`, `fr_upto_st`, `wordO_upto`,
+    `roO_upto_st`, `frO_upto`, `sr_upto`, the head kit) gives it at `m'`: an instruction step keeps the library's
+    state; a library call keeps it by its contract's post (`LiveKept` in `StartCalls`; check that `TlsCalls`,
+    `ErrnoCalls`, `MemCalls`, `AllocCalls` posts keep `B`/`K`: if one does not say, that is a trusted change, ask);
+    `free` (stage 15) drops the box, after which `BoxBlock` is not asked; `pthread_key_delete` (22, 33) drops only
+    `keyOf m`, not `DTORS`' key (`LiveKept … (· = keyOf m)`); (3) `start_safe` derives `DtorsLive`/`BoxBlock` from (1)
+    and (2). Size: the kit and stages 0-17 are ~7300 lines with 87 kit calls; ~15 kit lemmas and ~10 call kinds
+    change: 3-5 worker sessions.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

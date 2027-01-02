@@ -283,7 +283,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 at `M`. -/
 theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M k : Nat}
     (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
@@ -322,7 +322,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
   rcases frame_keep hsys hsp r i n hlib hy hG (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h.code) (fun _ h ↦ .inr (.inl h.code)) hI.code hw hp hmM with
+      (Ok := StartPlace lib) (fun _ h ↦ .inr (.inl h.code)) hI.code hw hp hmM with
     hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
   · exact .inl hrun
   refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_⟩)

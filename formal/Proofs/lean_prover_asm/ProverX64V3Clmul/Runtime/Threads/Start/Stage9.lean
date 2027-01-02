@@ -109,7 +109,7 @@ it stands at `l`'s label (`CallEnd`), the count its `v` references plus the othe
 thread `i` stood at states of `Inv` from `m1` up to `m2`. -/
 theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
@@ -158,8 +158,7 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
   exact frun_upto_st hsys hsp hy hap hfr hG hcnt hown
     (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
         (fun q h ↦ .inl (hKi.sub q (h.elim (hKf q) fun h ↦ hKi.img q (hgI q h)))) (fun _ h ↦ h))
-      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
-        (fun _ h ↦ CodePc.prog (hcode _ h)) hy
+      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib hy
         (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ hKi.img q (hgI q h)) (hKf q))
         (fun q hq ↦ .inl (hstk q (hfr q hq)))
         (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
@@ -171,7 +170,7 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
 states). -/
 theorem got_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -211,7 +210,7 @@ directives before the box's free): at `j`, the call of `l` (one of `threadSyms` 
 `v` references plus the others', `DTORS` still set if it was. -/
 theorem tgot_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -602,7 +601,7 @@ the call's stack and `Wn`, are as at `s1`, the stack, the count and `DTORS` mapp
 still set. -/
 theorem tcall_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))

@@ -136,7 +136,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 `M`. -/
 theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -243,7 +243,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
         (common4.rtGot _ hls) (fun q hq hf ↦ hap q (off_img (hgI q hq)) (hfrT q hf))
         (fun q hq ↦ KeptIn.a.img q (hgI q hq))
         (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfrT q hin))) hF) (· hin))
-        (fun q hq hd ↦ hap q (off_dtors hd) (hfrT q hq)) (codeOk hkh) (fun _ h ↦ CodePc.prog h)
+        (fun q hq hd ↦ hap q (off_dtors hd) (hfrT q hq)) (codeOk hkh)
         (fun _ h ↦ .inr (.inl h)) (fun _ _ ↦ trivial)
         (fun st h ↦ ⟨by rw [h.1]; exact stub_place hstub, trivial⟩) KeptIn.a)
       hp4 hm4M hc4 with
