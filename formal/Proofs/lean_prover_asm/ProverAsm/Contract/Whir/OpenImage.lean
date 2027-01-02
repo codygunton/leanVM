@@ -22,9 +22,6 @@ open ProverAsm.Statement.Keccak (firstNonceTables)
 section
 variable [Kraken.Labels]
 
-/-- The read-only data of the opening and its callees: the tables, what the jobs read (`openRo`), and the vtable of `grind`'s closure. -/
-def openReadOnly : List (BitVec 64 × Nat) := tableRegions (openTables ++ calleeTables) ++ openRo ++ grindVtableRegions
-
 /-- **What the callees ask of the loaded image and the threads, and `OpenPre` does not say**, at the call's entry `m0`. The conditions are not shown together: no state that has them all is given. The fields are those of `RecImage`, with the opening's data and regions.
 
 - `live`: the call's stack is off every live heap block.

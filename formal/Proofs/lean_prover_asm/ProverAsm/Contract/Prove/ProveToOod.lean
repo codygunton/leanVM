@@ -66,11 +66,12 @@ structure BuildRunLink [Kraken.Labels] : Prop where
   build : BuildLink
   path : addrOf hrkPathError ≠ 0
 
-/-- **The linked file's part for the run into the commitment**: `BuildRunLink`, and the vtables of the claims' and of `TABLES`' `Once` do not wrap
-around. -/
+/-- **The linked file's part for the run into the commitment and the opening**: `BuildRunLink`, the vtables of the claims' and of `TABLES`' `Once` do not wrap
+around, and no object that the program only reads is at an address below 8, where an empty `Vec` of words points. -/
 structure ProveLink [Kraken.Labels] : Prop extends BuildRunLink where
   claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)
   gPow : NoWrap (addrOf gPowInitVtableLabel) 40
+  high : ∀ r ∈ proveImageAll.fixed, 8 ≤ r.1.toNat
 
 /-- **What the executor's model gives** for the input `x`: each run of `execute_with` is one of `execute_once`'s
 (`OnceRuns`), and a run that it returns has the rows and the counters of a run of the machine, with fewer than `2^60`
