@@ -1,0 +1,207 @@
+import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Site
+
+/-!
+# The pool's invariant, general: T workers, many claims, a ghost count of joins
+
+The invariant of one site (`Inv`), on the run's own states, with the ghost `jc i`, the joins of worker `i` since
+the publication. Before the publication (`Pre`) thread 0 owns the claims' bytes: its view agrees with `V` on them,
+and the entry word is closed in memory, so no worker joins; the publication is the landing of thread 0's store to
+the entry word, which no older entry passes (`Fenced`, `fenced_pass`). After it (`Pub`):
+
+- **the claims** (`ClaimSt`, the ghost claim map, read off the counter and the phases): claim `c` not yet drawn
+  (memory agrees with `V` on its output, no buffer holds it), held with its ticket, under way (`Prog c` of its
+  claimer's view, no other buffer holds it), or done (`Post c` of some thread's view, no other buffer holds it);
+- **the joins**: the entry word counts them (`ent`), each an exit or a worker now joined (`bal`); thread 0's wait
+  reads `exited` equal to them only when no worker is joined (`wait`, `out`); a worker joins at most `cap` times,
+  as many as the generations it can still see (`cap`, the double join's bound), so the joins are at most `3 T`;
+- **the counter's room**: the tickets past the tasks are the exits, the workers that drew one and thread 0's
+  (`ctr`), so the counter stays below `n + b (3 T + 3)` (`Site.Ok.room`);
+- **the buffers**: no entry on the input or the words; an entry on a claim's output only in its claimer's buffer.
+-/
+
+namespace ProverAsm.Threads.Inv.Gen
+
+open ProverAsm.Threads
+
+/-! ## Counting -/
+
+/-- `f 0 + … + f (k - 1)`. -/
+def sumTo (f : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => sumTo f k + f k
+
+theorem sumTo_congr {f g : Nat → Nat} : ∀ {T : Nat}, (∀ i < T, f i = g i) → sumTo f T = sumTo g T
+  | 0, _ => rfl
+  | T + 1, h => by
+    simp only [sumTo]
+    rw [sumTo_congr (fun i hi ↦ h i (by omega)), h T (by omega)]
+
+theorem sumTo_le {f g : Nat → Nat} : ∀ {T : Nat}, (∀ i < T, f i ≤ g i) → sumTo f T ≤ sumTo g T
+  | 0, _ => Nat.le_refl _
+  | T + 1, h => by
+    simp only [sumTo]
+    exact Nat.add_le_add (sumTo_le (fun i hi ↦ h i (by omega))) (h T (by omega))
+
+theorem sumTo_const {f : Nat → Nat} {k : Nat} : ∀ {T : Nat}, (∀ i < T, f i ≤ k) → sumTo f T ≤ k * T
+  | 0, _ => by simp [sumTo]
+  | T + 1, h => by
+    simp only [sumTo, Nat.mul_succ]
+    exact Nat.add_le_add (sumTo_const (fun i hi ↦ h i (by omega))) (h T (by omega))
+
+theorem sumTo_zero {f : Nat → Nat} {T : Nat} (h : ∀ i < T, f i = 0) : sumTo f T = 0 :=
+  Nat.le_zero.mp (Nat.le_trans (sumTo_const (k := 0) (fun i hi ↦ Nat.le_of_eq (h i hi))) (by simp))
+
+/-- **One term changed.** -/
+theorem sumTo_upd {f g : Nat → Nat} {i : Nat} : ∀ {T : Nat}, i < T → (∀ j < T, j ≠ i → f j = g j) →
+    sumTo f T + g i = sumTo g T + f i
+  | 0, hi, _ => absurd hi (Nat.not_lt_zero _)
+  | T + 1, hi, h => by
+    simp only [sumTo]
+    by_cases hT : i = T
+    · subst hT
+      rw [sumTo_congr (fun j hj ↦ h j (by omega) (by omega))]
+      omega
+    · have := sumTo_upd (f := f) (g := g) (T := T) (by omega) (fun j hj hji ↦ h j (by omega) hji)
+      rw [h T (by omega) (Ne.symm hT)]
+      omega
+
+/-- The value at `i` changed to `v`. -/
+def upd {α : Type} (f : Nat → α) (i : Nat) (v : α) : Nat → α := fun j ↦ if j = i then v else f j
+
+@[simp] theorem upd_same {α : Type} (f : Nat → α) (i : Nat) (v : α) : upd f i v i = v := by simp [upd]
+
+theorem upd_ne {α : Type} (f : Nat → α) {i j : Nat} (v : α) (h : j ≠ i) : upd f i v j = f j := by simp [upd, h]
+
+/-! ## The phases' classes -/
+
+namespace Ph
+
+/-- A worker joined: in `drain` or at its exit. -/
+def jn : Ph → Bool
+  | take | got _ | claim _ | exit => true
+  | _ => false
+
+/-- A worker that drew a ticket past the tasks in its current join. -/
+def xs (n : Nat) : Ph → Bool
+  | got c => decide (n ≤ c)
+  | exit => true
+  | _ => false
+
+/-- Thread 0 drew its ticket past the tasks. -/
+def d0 (n : Nat) : Ph → Bool
+  | got c => decide (n ≤ c)
+  | close | wait _ | out => true
+  | _ => false
+
+/-- Thread 0 closed the entry word. -/
+def cl0 : Ph → Bool
+  | wait _ | out => true
+  | _ => false
+
+/-- Thread 0 after the publication. -/
+def disp : Ph → Bool
+  | bump | wake | take | got _ | claim _ | close | wait _ | out => true
+  | _ => false
+
+/-- A worker after the publication. -/
+def wrk : Ph → Bool
+  | start | idle | gated | take | got _ | claim _ | exit => true
+  | _ => false
+
+/-- A worker not joined. -/
+def free : Ph → Bool
+  | start | idle | gated => true
+  | _ => false
+
+/-- Holding the ticket `c`. -/
+def holds (c : Nat) : Ph → Prop
+  | got c' | claim c' => c' = c
+  | _ => False
+
+end Ph
+
+/-- **The joins a worker can still make**: as many as the generations it can see from the one it remembers, `G0`
+and the bump's `G0 + 1`. -/
+def cap (G0 r : Nat) : Nat := if G0 ≤ r then r + 2 - G0 else 1
+
+section
+variable (P : Site)
+
+/-- The workers joined. -/
+def nJ (ps : Nat → Ph) : Nat := sumTo (fun i ↦ if i = 0 then 0 else (ps i).jn.toNat) P.T
+
+/-- The tickets past the tasks held by the workers' current joins, and thread 0's. -/
+def nX (ps : Nat → Ph) : Nat := sumTo (fun i ↦ if i = 0 then 0 else ((ps i).xs P.n).toNat) P.T + ((ps 0).d0 P.n).toNat
+
+end
+
+variable {L M B G : Type}
+
+section
+variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (V : M) (Prog : Nat → L → M → Prop)
+  (Post : Nat → M → Prop)
+
+/-- The word at `a` in memory. -/
+abbrev W (S : Sys L M B G) (a : BitVec 64) : Nat := wd (R.byte S.mem) a
+
+/-- No entry of thread `j`'s buffer names a byte of claim `c`'s output. -/
+def NoW (S : Sys L M B G) (j c : Nat) : Prop := ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ¬ P.wr c x
+
+/-- **The ghost claim map, for claim `c`**: not drawn; held with its ticket by `i`; under way by `i`; done. -/
+def ClaimSt (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (c : Nat) : Prop :=
+  (W R S P.ctr ≤ c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
+  (∃ i < P.T, ps i = .got c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
+  (∃ i < P.T, ps i = .claim c ∧ Prog c (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c) ∨
+  (c < W R S P.ctr ∧ (∀ i < P.T, ¬ (ps i).holds c) ∧
+    ∃ i < P.T, Post c (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c)
+
+/-- **Before the publication.** -/
+structure Pre (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) : Prop where
+  p0 : (∃ k < 3, ps 0 = .st k) ∨ ps 0 = .bump
+  pw : ∀ i, 1 ≤ i → i < P.T → (ps i).free
+  gen : W R S P.gen = P.G0
+  rem : ∀ i, 1 ≤ i → i < P.T → ps i ≠ .start → C.rem (ls i) ≤ P.G0
+  closed : Closed (W R S P.ent)
+  bw : ∀ i, 1 ≤ i → i < P.T → Off R P.Trk (S.buf i).flatten
+  view : Agree R P.X (S.view A 0) V
+  vctr : ps 0 ≠ .st 0 → wd (R.byte (S.view A 0)) P.ctr = 0
+  vexi : ps 0 = .st 2 ∨ ps 0 = .bump → wd (R.byte (S.view A 0)) P.exi = 0
+  ng : Off R (In8 P.gen) (S.buf 0).flatten
+  b0 : ps 0 ≠ .bump → Fenced R (S.buf 0) ∧ Off R (In8 P.ent) (S.buf 0).flatten
+  b1 : ps 0 = .bump → ∃ bb e, S.buf 0 = bb ++ [[e]] ∧ ZeroSt R P.ent e ∧ Fenced R bb ∧ Off R (In8 P.ent) bb.flatten
+  td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g
+
+/-- **After the publication.** -/
+structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat → Nat) : Prop where
+  p0 : (ps 0).disp
+  pw : ∀ i, 1 ≤ i → i < P.T → (ps i).wrk
+  gen : W R S P.gen = if ps 0 = .bump then P.G0 else P.G0 + 1
+  rem : ∀ i, 1 ≤ i → i < P.T → ps i ≠ .start → C.rem (ls i) ≤ W R S P.gen
+  cap : ∀ i, 1 ≤ i → i < P.T → (ps i = .start → jc i = 0) ∧ jc i ≤ cap P.G0 (C.rem (ls i)) ∧
+    (ps i = .gated → jc i < cap P.G0 (C.rem (ls i)))
+  jc0 : jc 0 = 0
+  ent : W R S P.ent = sumTo jc P.T + if (ps 0).cl0 then closedBit else 0
+  bal : sumTo jc P.T = W R S P.exi + nJ P ps
+  wait : ∀ j, ps 0 = .wait j → j = sumTo jc P.T
+  out : ps 0 = .out → nJ P ps = 0
+  ctr : W R S P.ctr % P.b = 0 ∧ W R S P.ctr + 1 ≤ P.n + P.b * (W R S P.exi + nX P ps + 1)
+  tick : ∀ i c, i < P.T → (ps i).holds c → c % P.b = 0 ∧ c < W R S P.ctr
+  tcl : ∀ i c, i < P.T → ps i = .claim c → c < P.n
+  uniq : ∀ i j c, i < P.T → j < P.T → (ps i).holds c → (ps j).holds c → i = j
+  rd : Agree R P.rd S.mem V
+  bufT : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → P.Trk x →
+    (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps i = .claim c) ∨ ps i = .take)
+  claims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post S ps ls c
+  td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g
+
+/-- **The site's invariant**: the threads `0 .. T-1` and no other, each at a phase, thread 0 the dispatcher, and
+`Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there. -/
+def Inv (S : Sys L M B G) : Prop :=
+  ∃ (ls : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
+    (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
+    (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
+    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc)
+
+end
+
+end ProverAsm.Threads.Inv.Gen

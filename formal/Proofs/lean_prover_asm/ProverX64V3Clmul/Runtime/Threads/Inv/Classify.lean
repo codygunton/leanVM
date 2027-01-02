@@ -3,21 +3,12 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
 import ProverX64V3Clmul.Runtime.Threads.Start.Count
 
 /-!
-# Classified steps: the invariant's hypotheses on any `Arch`, and x86's steps classified
+# x86's steps, the hardest cases of their classification (`Inv/Gen/Site.lean`'s `Classified`)
 
-The plan owner's route (0): no second machine. The invariant is stated on the run's own states (`Sys L M B G` of
-ANY `Arch`), through a classification of its steps:
-
-- `Cls`: how the invariant reads a state: the tracked bytes' values (`byte`), an entry's bytes and flags
-  (`ebytes`, `nt`, `fence`), each thread's pool place (`place`: step number `k` of the dispatcher's or worker's pool
-  code) or claim (`claim`);
-- `Classified`: every move (`Moves`) from a pool place is that place's pool step (`Pool k`: its entries and its
-  effect on the tracked words, as the pin's instruction `k`), from a claim is a claim step (`Claim`: entries within
-  the claim's output, reads within input and output), and any other writes no tracked byte.
-
-`X64.arch` is one instance (proved once, per instruction of the pool's code: the ~25 cases); the toy `Abs.arch` a
-second, showing the hypotheses can be met. Fairness is the run's own, and `Atomic`/`LibOff` are facts of the x86
-steps (the classification's cases carry them).
+The pool's invariant (`Inv/Gen`) is stated on the run's own states of ANY `Arch` read through `Gen.Rd`, whose steps
+are classified (`Gen.Classified`: every move of a thread at a protocol phase is that phase's `Gen.Ev`). `X64.arch`
+is to be proved one instance, per instruction of the pool's code (the ~25 cases); here, the hardest, before the
+invariant was written.
 
 Proved here, the first hard case: **the opening's plain store `movq $0, d(%r)` on `X64.arch`** (`store0_moves`): the
 move's end is the next directive with `0` at the 8 bytes, and its entries are exactly `entriesOf false [span8 a]` of
@@ -28,23 +19,6 @@ entry joins thread 0's buffer.
 namespace ProverAsm.Threads.Inv
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverAsm.Threads.Pool
-
-/-- **How the invariant reads a state of an `Arch`**. -/
-structure Cls (L M B : Type) where
-  byte : M → BitVec 64 → Option UInt8
-  ebytes : B → List (BitVec 64 × Option UInt8)
-  nt : B → Bool
-  fence : B → Bool
-  place : L → Option Nat
-  claim : L → Prop
-
-/-- **The steps of `A` are classified** by `C`, for the tracked bytes `Trk`, the pool's steps `Pool k` (from the
-place `k`: the end, the entries, the memory the step saw) and the claims' steps `Claim`. -/
-def Classified {L M B G : Type} (A : Arch L M B G) (C : Cls L M B) (Trk : BitVec 64 → Prop)
-    (Pool : Nat → L → M → L → List B → Prop) (Claim : L → M → L → List B → Prop) : Prop :=
-  ∀ tb g s m g' l es, Moves A tb g (s, m) g' (l, es) →
-    (∃ k, C.place s = some k ∧ Pool k s m l es) ∨ (C.claim s ∧ Claim s m l es) ∨
-      (C.place s = none ∧ ¬ C.claim s ∧ ∀ e ∈ es, ∀ x ∈ C.ebytes e, ¬ Trk x.1)
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -104,7 +78,7 @@ theorem lib_moves_within {s : MachineState} {dm : DataMem} (hl : lib s.pc) {tb :
 
 /-- **An untracked step on `X64.arch`** (off the library; draining or not, e.g. a `lock` on a byte the invariant
 does not track, or a stack store): if its write spans avoid the tracked bytes `Trk` and its end keeps their values,
-none of its entries (the fence marker, `entriesOf`, the `Changed` ones) names a tracked byte: `Classified`'s third
+none of its entries (the fence marker, `entriesOf`, the `Changed` ones) names a tracked byte: `Gen.Off`, a quiet
 case. -/
 theorem quiet_moves {Trk : BitVec 64 → Prop} {s : MachineState} {dm : DataMem} (hnl : ¬ lib s.pc)
     (hq : stepS Host.exe (view s dm) fun st _ ws ↦ (∀ sp ∈ ws, ∀ a ∈ addrs sp, ¬ Trk a) ∧
