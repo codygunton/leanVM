@@ -302,7 +302,8 @@ theorem job_go (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Args
     (hregs : ∀ p ∈ AX.regs, p = (.rsp, .ptr 0 8) ∨ (p.2 = .ptr 1 0 ∧ p.1 ∈ kr ∧ reg st.data p.1 = itAt tb)) (hwords : ∀ w ∈ AX.words, w = fw 8 (.ptr 1 0)) (w8 : FrWord m0 8 (itAt tb).toNat m1)
     (hclr : clear (Lf ++ C.frW.map fun x ↦ (x.1, x.1 + x.2)) 8 = true) (h2 : ∀ x ∈ own2, x ∈ own) (hoff : ∀ x ∈ own2, ∀ q, InRange x.1 x.2 q → ¬ J.Out q)
     (cont : ∀ st' σ2 l2, Mid rt S σ T pool wp tb cell sc taken a.ps m0 m1.dmem own2 recFrame σ2 l2 own (Lf ++ C.frW.map fun x ↦ (x.1, x.1 + x.2)) st'.data →
-      (∀ j < J.n, ∀ i < J.sz, st'.data.dmem.get? (J.base + BitVec.ofNat 64 (J.sz * j + i)) = some (J.new st.data.dmem j i)) → (∀ r ∈ kr, reg st'.data r = reg st.data r) → st'.pc = Host.addrOf (k + i2) → Reaches s0 st' →
+      (∀ j < J.n, ∀ i < J.sz, st'.data.dmem.get? (J.base + BitVec.ofNat 64 (J.sz * j + i)) = some (J.new st.data.dmem j i)) →
+      (∀ {o v : Nat}, FrWord m0 o v st.data → clear (C.frW.map fun x ↦ (x.1, x.1 + x.2)) o = true → o + 8 ≤ recFrame → FrWord m0 o v st'.data) → (∀ r ∈ kr, reg st'.data r = reg st.data r) → st'.pc = Host.addrOf (k + i2) → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hrf : recFrame = 7816 := rfl
   have hdr : drainFrame = 128 := rfl
@@ -340,7 +341,19 @@ theorem job_go (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Args
     refine tail_step H hAr hS8 hp D.rsp hmp hwX hokX hAX (fun p hp' ↦ (hregs p hp').imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1, (hkre _ h2).trans h3⟩) (fun w hw ↦ ⟨hwords w hw, hfe.frWord w8 hclr (by decide)⟩) D.map (by rw [hXi]; exact hpe) hre
       fun e' r1 r2 r3 r4 r5 r6 hpc2 hr2 ↦ ?_
     obtain ⟨⟨σ2, l2, hM⟩, hn⟩ := chunks_end H hAr hS8 hk hF hLm hfm' D hB.out h2 hoff r1 r2 r3 r4 r5
-    refine cont e' σ2 l2 ⟨⟨hM.kept, ?_, hM.same, hM.sub⟩, hM.state⟩ (fun j hj i hi ↦ (hn j hj i hi).trans (congrArg some (hnew _ _ _ _))) (fun r hr ↦ (r6 r (hkr r hr).1).trans (hkre r hr)) hpc2 hr2
+    have h1 : FrSame m0 recFrame frN Lc st.data.dmem e.data.dmem := by
+      rcases h0 with rfl | rfl
+      · exact more (L' := Lc) (hfm.trans D.frame)
+      · exact hfm.trans D.frame
+    have wd : ∀ {o v : Nat}, FrWord m0 o v st.data → clear Lc o = true → o + 8 ≤ recFrame → FrWord m0 o v e'.data := fun {o v} hw hc ho ↦ by
+      have hfrN : frN = 7832 := rfl
+      refine (h1.frWord hw hc (by omega)).of_agree fun i hi ↦ r4 _ fun hx ↦ ?_
+      have h2 := (slot_cases H hAr (F := recFrame) (by omega) (o := o + i) (by omega)).2.2 (by omega)
+      rw [slot, BitVec.ofNat_add, ← BitVec.add_assoc] at h2
+      have h3 : scratchRet m0 S (fr m0 o + BitVec.ofNat 64 i) := h2
+      rw [hx] at h3
+      exact H.taskOff.1 h3
+    refine cont e' σ2 l2 ⟨⟨hM.kept, ?_, hM.same, hM.sub⟩, hM.state⟩ (fun j hj i hi ↦ (hn j hj i hi).trans (congrArg some (hnew _ _ _ _))) wd (fun r hr ↦ (r6 r (hkr r hr).1).trans (hkre r hr)) hpc2 hr2
     rcases h0 with rfl | rfl
     · have := hM.frame
       rw [List.append_nil] at this

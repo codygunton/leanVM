@@ -95,6 +95,10 @@ theorem entryH_of (h : RingEntry T row r d x) (hb : ∀ b ∈ entryBlocks d x, b
   exact ⟨vecH_of h.lo (fun b hx ↦ hb' b (.inl hx)) fun _ _ h ↦ h, vecH_of h.hi (fun b hx ↦ hb' b (.inr (.inl hx))) fun _ _ h ↦ h, foldH_of h.fold0 fun b hx ↦ hb' b (.inr (.inr (.inl hx))),
     foldH_of h.fold1 fun b hx ↦ hb' b (.inr (.inr (.inr hx))), h.offset, h.len⟩
 
+theorem VecH_mono {α : Type} {s al : Nat} {elem : BitVec 64 → α → Prop} {xs : List α} (h : VecH own d x s al elem xs) (hs : ∀ b ∈ own, b ∈ own') : VecH own' d x s al elem xs := ⟨h.1, h.2.mono fun b hb _ _ ↦ hs b hb⟩
+theorem FoldH.mono (h : FoldH own d x w) (hs : ∀ b ∈ own, b ∈ own') : FoldH own' d x w := ⟨VecH_mono h.tabs hs, h.tabsAt, VecH_mono h.nibs hs, h.nibsAt, h.chunks⟩
+theorem EntryH.mono (h : EntryH own T row r d x) (hs : ∀ b ∈ own, b ∈ own') : EntryH own' T row r d x := ⟨VecH_mono h.lo hs, VecH_mono h.hi hs, h.fold0.mono hs, h.fold1.mono hs, h.offset, h.len⟩
+
 theorem EntryH.entry (h : EntryH own T row r d x) : RingEntry T row r d x := ⟨⟨_, h.lo.1⟩, ⟨_, h.hi.1⟩, h.fold0.at, h.fold1.at, h.offset, h.len⟩
 
 theorem EntryH.keep (h : EntryH own T row r d x) (hs : OwnSame own d d') (he : Eqs d d' x 176) : EntryH own T row r d' x := by

@@ -278,7 +278,7 @@ theorem patterns_job (hp : Placed recCode k) (hpj : Placed ProverX64V3Clmul.Whir
   refine job_go H hAr hp site55_ok rfl Ro ((ro_of hE hI).sub fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact table_ro tab55) hd hbud hS hT0 hmem (fun T cell ↦ gotRun_of (liftPatterns_run kj hpj rt Sd T _ cell _ _ _ _ hSd)) hk hL hf'
     ⟨by decide, by decide, rfl, rfl⟩ (fun {m F'} hF _ hL' hf2 ↦ hbody hF hL' (by have := hf'.trans hf2; exact this)) (by rw [hJw]; exact hsh.pats) (fun _ _ _ _ ↦ rfl) q14 (AL := atB 1523 1531) (AX := atClr 1531) hpc1 hr1 (kr := [.r13, .rbp, .r15]) ?_ wB55 rfl
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (.inr ⟨_, _, _, rfl, fun hc ↦ ?_⟩) (by decide +kernel) wE55 (by decide +kernel) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl ?_ (fun w hw ↦ absurd hw List.not_mem_nil) (h.more (8, _) List.mem_cons_self) (by decide) (own2 := rest) hsub
-    (fun x hx q hq ho ↦ (hne x hx).2 (by rw [ProverAsm.Whir.Open.own_eq hk (hsub x hx) hbm hq ho])) fun s2 σ2 l2 hM hnew hkr hpc2 hr2 ↦ ?_
+    (fun x hx q hq ho ↦ (hne x hx).2 (by rw [ProverAsm.Whir.Open.own_eq hk (hsub x hx) hbm hq ho])) fun s2 σ2 l2 hM hnew _ hkr hpc2 hr2 ↦ ?_
   · intro r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl
