@@ -99,6 +99,8 @@ abbrev cRest : Cut2 := tm 4221 4230 (sides ++ [(.r12, .var 22)]) [fw 104 (.var 1
 abbrev cBuf : Cut2 := tm 4230 4234 (sides ++ [(.r12, .var 22)]) [fw 80 (.var 23), got 1 "free"] [(40, 8)] [1] [(gotLabel "free", 1)]
 abbrev cAll : Cut2 := tm 4234 4271 sides [fw 1264 (.var 18), fw 1272 (.var 19), fw 1712 (.var 20), fw 1720 (.var 21), fw 320 (.var 22), fw 328 (.var 23), fw 336 (L 49), fw 920 (L 9223372036854775800), got 1 "malloc"]
   [(40, 8)] [1] [(gotLabel "malloc", 1)]
+/-- The refused buffer of all sources. -/
+abbrev cErr : Cut2 := tm 4260 4262 [(.rdi, L 8)] []
 /-- The three sources: the capacities at 160, 112 and 192, the buffers at 96, 104 and 120. -/
 abbrev srcW : List Write := [fw 160 (.var 18), fw 96 (.var 19), fw 112 (.var 20), fw 104 (.var 21), fw 192 (.var 22), fw 120 (.var 23), fw 144 (L 59)]
 abbrev cCpy1 : Cut2 := tm 4271 4299 [(.rbp, L 59), (.rbx, L 49), (.r12, L 2672), (.r15, L 167), (.rax, .var 24)] (srcW ++ [got 1 "memcpy"]) [(40, 8)] [1] [(gotLabel "memcpy", 1)]
@@ -142,7 +144,7 @@ abbrev cSlN : Cut2 := tm 4599 7890 [(.rax, .var 18), (.rbx, L 3360), (.r12, .var
 
 /-- **Column `i`**: region 1 is its slice, region 2 its placement, with the tag `p`. R9, R11 are the stack and its length, R12 the KECCAK table's log height, RBX its height, R15 the place of `q_keccak`. -/
 abbrev colR : List (Reg64 × Sym) := [(.r8, L 1), (.r9, .var 20), (.r11, .var 21), (.r12, .var 22), (.rbx, .var 23), (.r15, .var 24)]
-abbrev cCol (i p : Nat) : Cut2 := tm 4625 0 (colR ++ [(.rbp, L i), (.r10, .ptr 1 8), (.r14, .ptr 2 16)]) [⟨2, 0, 1, L p⟩, ⟨2, 8, 8, .var 25⟩, ⟨2, 16, 8, .var 26⟩, fw 144 (L 210)] [(40, 16), (41, 24)] [2]
+abbrev cCol (i p : Nat) : Cut2 := tm 4625 6842 (colR ++ [(.rbp, L i), (.r10, .ptr 1 8), (.r14, .ptr 2 16)]) [⟨2, 0, 1, L p⟩, ⟨2, 8, 8, .var 25⟩, ⟨2, 16, 8, .var 26⟩, fw 144 (L 210)] [(40, 16), (41, 24)] [2]
 
 /-- `n` entries of a `Vec<Vec<F64>>` at region `r`: capacity, pointer, length. -/
 abbrev vecW (r g : Nat) : Nat → List Write
@@ -241,9 +243,10 @@ abbrev eRest : List Exp := [into dropL 4230 [] (sides ++ [(.rsi, zero1), (.rdi, 
 abbrev eBuf : List Exp := [here 4234 [(no (.var 23), true)] sides [] [], into "free" 4234 [(no (.var 23), false)] (sides ++ [(.rdi, .var 22)]) [] []]
 /-- The size is no overflow, as the code tests it. -/
 abbrev fits : SBool := .cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 (.reg .rcx) (L 0)) (L 1152921504606846720)) (L 0)
-abbrev eAll : List Exp := [into "malloc" 4271 [(fits, true)] [(.rbx, L 49), (.rbp, L 59), (.rdi, L 2672), (.r12, L 2672), (.r15, L 167)] srcW [(96, 128), (144, 152), (160, 168), (192, 200)], into handleL 4262 [(fits, false)] [] [] [(96, 120), (160, 168), (192, 200)]]
+abbrev eAll : List Exp := [into "malloc" 4271 [(fits, true)] [(.rbx, L 49), (.rbp, L 59), (.rdi, L 2672), (.r12, L 2672), (.r15, L 167)] srcW [(96, 128), (144, 152), (160, 168), (192, 200)], here 4260 [(fits, false)] [] [] [(96, 120), (160, 168), (192, 200)]]
 abbrev eCpy1 : List Exp := [into "memcpy" 4299 [(nz (.var 24), true)] [(.rdx, L 944), (.rbx, L 49), (.rsi, .var 19), (.rdi, .var 24), (.r12, L 0), (.r13, .var 24), (.r14, L 59), (.r15, L 167)] [fw 480 (L 167), fw 488 (.var 24)] [(480, 504)],
-  into handleL 4262 [(nz (.var 24), false)] [(.rdi, L 8)] [] []]
+  here 4260 [(nz (.var 24), false)] [(.rdi, L 8)] [] []]
+abbrev eErr : List Exp := [into handleL 4262 [] [(.rdi, L 8)] [] []]
 abbrev eCpy2 : List Exp := [into "memcpy" 4317 [] [(.rdx, L 944), (.rbx, L 49), (.rsi, .var 21), (.rdi, ad (.var 24) (L 944)), (.r12, L 59), (.r13, .var 24), (.r14, L 59), (.r15, L 167)] [] [(496, 504)]]
 abbrev eCpy3 : List Exp := [into "memcpy" 4333 [] [(.rdx, L 784), (.rbx, L 49), (.rsi, .var 23), (.rdi, ad (.var 24) (L 1888)), (.r12, L 118), (.r13, .var 24)] [] [(496, 504)]]
 /-- A source's buffer is freed where it has one. -/

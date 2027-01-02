@@ -42,8 +42,9 @@ theorem okFlush : walkOk [] cFlush eFlush jt = true := by decide +kernel
 theorem okNext : ∀ t < 6, walkOk [3801, 4221] (cNext t) (eNext t) jt = true := by decide +kernel
 theorem okRest : walkOk [] cRest eRest jt = true := by decide +kernel
 theorem okBuf : walkOk [4234] cBuf eBuf jt = true := by decide +kernel
-theorem okAll : walkOk [] cAll eAll jt = true := by decide +kernel
-theorem okCpy1 : walkOk [] cCpy1 eCpy1 jt = true := by decide +kernel
+theorem okAll : walkOk [4260] cAll eAll jt = true := by decide +kernel
+theorem okCpy1 : walkOk [4260] cCpy1 eCpy1 jt = true := by decide +kernel
+theorem okErr : walkOk [] cErr eErr jt = true := by decide +kernel
 theorem okCpy2 : walkOk [] cCpy2 eCpy2 jt = true := by decide +kernel
 theorem okCpy3 : walkOk [] cCpy3 eCpy3 jt = true := by decide +kernel
 theorem okFr1 : walkOk [4341] cFr1 eFr1 jt = true := by decide +kernel
