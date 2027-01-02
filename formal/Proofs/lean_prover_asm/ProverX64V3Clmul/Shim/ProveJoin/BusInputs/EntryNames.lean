@@ -1,4 +1,5 @@
 import ProverAsm.Contract.Prove.ProveToOod
+import ProverAsm.Contract.Prove.EntryRest
 import ProverAsm.Heavy
 
 /-!
@@ -39,12 +40,12 @@ theorem poolNames_of {cold cold' : Option Nat} {T' : Nat} (h : PoolAtStart cold 
     match cold, cold', h, h' with
     | none, none, h, h' => exact ⟨(ready_unique h h').1, (ready_unique h h').2.1⟩
     | none, some n, h, h' =>
-      have := (h.1.1).2.2.2.2.2.2
+      obtain ⟨-, -, -, -, -, -, (h1 : 1 ≤ T)⟩ := id h.1.1
       have h2 : ¬ 2 ≤ T := fun h2 ↦ ready_not_uninit h h2 (hu' n rfl)
       have := h'.1
       exact ⟨by omega, fun h ↦ absurd h h2⟩
     | some n, none, h, h' =>
-      have := (h'.1.1).2.2.2.2.2.2
+      obtain ⟨-, -, -, -, -, -, (h1 : 1 ≤ T')⟩ := id h'.1.1
       have h2 : ¬ 2 ≤ T' := fun h2 ↦ ready_not_uninit h' h2 (hu n rfl)
       have := h.1
       exact ⟨by omega, fun h ↦ by omega⟩
@@ -58,17 +59,21 @@ theorem poolNames_of {cold cold' : Option Nat} {T' : Nat} (h : PoolAtStart cold 
   rw [ht i hi, ho]
   exact (h'.tls i hi).1
 
+omit [Kraken.Labels] in
 theorem PoolNames.symm (h : PoolNames T pool wp pool' wp' sc sc') : PoolNames T pool' wp' pool wp sc' sc :=
   ⟨fun h2 ↦ ⟨(h.pool h2).1.symm, (h.pool h2).2.symm⟩, h.off.symm, fun i hi ↦ (h.tbs i hi).symm, fun i hi ↦ (h.lines i hi).symm⟩
 
+omit [Kraken.Labels] in
 theorem PoolNames.mem (h : PoolNames T pool wp pool' wp' sc sc') {q : BitVec 64} (hq : PoolMem pool wp T d q) : PoolMem pool' wp' T d q := by
   obtain ⟨e1, e2⟩ := h.pool hq.1
   rwa [← e1, ← e2]
 
+omit [Kraken.Labels] in
 theorem PoolNames.regions (h : PoolNames T pool wp pool' wp' sc sc') : sc.regions T = sc'.regions T := by
   unfold Scratches.regions
   rw [List.flatMap_def, List.flatMap_def, List.map_congr_left fun i hi ↦ by rw [h.tbs i (List.mem_range.1 hi), h.lines i (List.mem_range.1 hi), h.off]]
 
+omit [Kraken.Labels] in
 theorem PoolNames.blocks (h : PoolNames T pool wp pool' wp' sc sc') : sc.blocks T = sc'.blocks T :=
   List.map_congr_left fun i hi ↦ by rw [h.lines i (List.mem_range.1 hi)]
 
@@ -95,9 +100,10 @@ theorem PoolNames.shared (h : PoolNames T pool wp pool' wp' sc sc') {q : BitVec 
   rcases hq with (hq | hq) | ⟨i, hi, hq⟩ | ⟨h2, hq⟩
   · exact .inl (.inl (h.mem hq))
   · exact .inl (.inr hq)
-  · refine .inr (.inl ⟨i, hi, hq.imp (fun ⟨h2, h0, hw, hq⟩ ↦ ?_) fun hq ↦ ?_⟩)
-    · rw [(h.pool h2).2] at hw hq
-      exact ⟨h2, h0, hw, hq⟩
+  · refine .inr (.inl ⟨i, hi, hq.imp (fun h1 ↦ ?_) fun hq ↦ ?_⟩)
+    · obtain ⟨h2, h0, h3, h4⟩ := h1
+      rw [(h.pool h2).2] at h3 h4
+      exact ⟨h2, h0, h3, h4⟩
     · rwa [← h.tbs i hi]
   · exact .inr (.inr ⟨h2, h.start hq⟩)
 

@@ -41,8 +41,8 @@ def EndKept (rt : Runtime) (S : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb
 /-- **118 to 2656 with a pool that is ready**, each stop named. -/
 theorem warm_named (K : RunCode k) (hka : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hkR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
-    (hs : SeedIn S σ T pool wp tb sc iv pi w m) (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)
-    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56))
+    (hs : SeedIn S σ T pool wp tb sc iv pi w m) (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : ProverAsm.Contract.Prove.EntryImage.Keeps σ T pool wp sc a hold m)
+    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m) 56))
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem) (hS : MemSafe proveImageAll σ M) :
     Eventually (step1 Host.exe) (fun st ↦ StageStop (buildStage (runCalls kR) k ka) ⟨m, Host.addrOf (k + 118)⟩ st ∨
       st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines W Q, EndKept rt S σ M tb off a iv pi w hold m σ' T pool wp { sc with lines := lines } W Q st.data) ⟨m, Host.addrOf (k + 118)⟩ := by
@@ -77,8 +77,8 @@ theorem cold_named {Ep : MachineState → Prop} (hEp : ∀ d, ProverX64V3Clmul.D
     (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 pool wp (coldScratch tb off line) m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m)) (hc : ColdAt proveImage rt σ tb off line m) (h2 : 2 ≤ n) (hn : n < 2 ^ 64)
     (hs : SeedIn S σ 1 pool wp tb (coldScratch tb off line) iv pi w m) (hx : ∀ q, InRegions (seedRegions w m) q → ¬ InRegions (proveImage.writable ++ proveImage.cells tb) q)
-    (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ 1 pool wp (coldScratch tb off line) a hold m)
-    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56))
+    (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : ProverAsm.Contract.Prove.EntryImage.Keeps σ 1 pool wp (coldScratch tb off line) a hold m)
+    (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (ProverAsm.Statement.Commit.off (proveBuildLoc.exec m) 56))
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ (StageStop (buildStage (runCalls kR) k ka) ⟨m, Host.addrOf (k + 118)⟩ st ∨ PoolStopInOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (k + 118)⟩ st) ∨
       st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' pool' wp' sc' W Q, EndKept rt S σ M tb off a iv pi w hold m σ' n pool' wp' sc' W Q st.data) ⟨m, Host.addrOf (k + 118)⟩ := by
@@ -140,7 +140,7 @@ theorem to_built_named [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData} {
     rw [h13, hρ]
     exact ⟨hr1, hr4⟩
   have hseed := h1.seedIn W hM hprog hpi (lateObjs_noWrap hobj)
-  have hkeep : Keeps σ1 T pool wp sc a [] m1 := ⟨nofun, fun _ ⟨_, hb, _⟩ ↦ (nomatch hb),
+  have hkeep : ProverAsm.Contract.Prove.EntryImage.Keeps σ1 T pool wp sc a [] m1 := ⟨nofun, fun _ ⟨_, hb, _⟩ ↦ (nomatch hb),
     fun _ _ ⟨_, hb, _⟩ ↦ (nomatch hb), nofun⟩
   have hnew := h1.layout_new hlay hla hold
   have hspan : a.run.span < 2 ^ 60 := let ⟨_, _, _, _, _, hs⟩ := hs; hs ▸ hspan _ _ _ _ _

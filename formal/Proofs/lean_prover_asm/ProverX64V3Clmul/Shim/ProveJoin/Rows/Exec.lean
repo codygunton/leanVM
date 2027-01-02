@@ -68,10 +68,14 @@ theorem runJob_allocs : regCalls ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.
 /-- `prove_execution` calls each allocation by its name. -/
 theorem exec_namesAllocs : NamesAllocs execCode := by decide +kernel
 
-/-- **The ends of a run of `prove_execution` from `s0` before directive `hi`**, `jobs` the lists of its claims' allocations: a refused allocation of the function, of a function that it calls, or of a claim;
+/-- **A refused allocation in a table's `padding` function**, which a run from `s0` entered: the build calls it through the table's vtable (directive 2075), so `stageOf` does not name it. -/
+def PaddingRefused [Host] (s0 st : MachineState) : Prop :=
+  ∃ v ∈ ProverAsm.Statement.Build.X64.tableVtables, ∃ c, Reaches s0 c ∧ c.pc = Kraken.label! v.padding ∧ Reaches c st ∧ ProverX64V3Clmul.Runtime.AllocAbort st
+
+/-- **The ends of a run of `prove_execution` from `s0` before directive `hi`**, `jobs` the lists of its claims' allocations: a refused allocation of the function, of a function that it calls by its name or through a table's vtable (`PaddingRefused`), or of a claim;
 or, where the process has no pool yet, an end of a setup of the pool that the execution `r` itself calls (`TopoOwn`, `PoolOwn`). -/
 def ExecRefused [Host] (jobs : List LibSite → Prop) (cd hi : Nat) (cold : Option Nat) (r : Nat → MachineState) (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  (∃ calls, jobs calls ∧ StageStop { stageOf execCode cd 0 hi with disps := [⟨Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel, calls⟩] } s0 st) ∨ (cold.isSome ∧ (ProverX64V3Clmul.DispKit.TopoOwn r rt tb st ∨ ProverX64V3Clmul.DispKit.PoolOwn r rt tb off st))
+  (∃ calls, jobs calls ∧ (StageStop { stageOf execCode cd 0 hi with disps := [⟨Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel, calls⟩] } s0 st ∨ PaddingRefused s0 st)) ∨ (cold.isSome ∧ (ProverX64V3Clmul.DispKit.TopoOwn r rt tb st ∨ ProverX64V3Clmul.DispKit.PoolOwn r rt tb off st))
 
 /-! ## The state at a cut -/
 

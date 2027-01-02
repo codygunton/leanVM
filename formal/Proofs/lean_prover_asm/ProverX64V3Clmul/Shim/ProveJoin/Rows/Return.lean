@@ -121,7 +121,7 @@ theorem execution_return [Host] (h1 : BusCallInputs) (h2 : ∀ rt S0 Sw tb cell 
   obtain ⟨j0, l0, a0 | a0 | (⟨_, hc, a0⟩ | a0) | a0⟩ := h1 C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hm L E B hw M σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hi
   rotate_left
   · exact ⟨j0, l0, .inr (.inl a0)⟩
-  · exact ⟨j0, l0, .inr (.inr (.inl (stageStop_abort (fun s hs ↦ execJobs0_abort hc s hs _) a0)))⟩
+  · exact ⟨j0, l0, .inr (.inr (.inl (a0.elim (stageStop_abort fun s hs ↦ execJobs0_abort hc s hs _) fun ⟨_, _, _, _, _, _, h⟩ ↦ .inl h)))⟩
   · exact ⟨j0, l0, .inr (.inr (.inr (.inl a0)))⟩
   · exact ⟨j0, l0, .inr (.inr (.inr (.inr a0)))⟩
   obtain ⟨j1, l1, a1 | a1⟩ := bus_returns h2 H l0 a0
