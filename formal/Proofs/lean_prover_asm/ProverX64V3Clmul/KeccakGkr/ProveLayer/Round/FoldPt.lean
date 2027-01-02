@@ -52,7 +52,7 @@ def toFPs : List To := [toFP true, toFP false, { stop := .at 10261, conds := [(.
 /-- The point of the tasks' weights. -/
 def taskPt (a : LayerArgs) (i : Nat) (tw : TailStateW) (ch : E) : List E := if min (nextL tw.layout (tw.bound ++ [ch])).m 4 = 4 then (a.claim.point.drop (i + 2)).drop 1 else a.claim.point.drop (i + 2)
 
-/-- **The weights of the tasks are made** (`6930`): the block `eb`, its `Vec` at `1008`; the write's environment from `1248`; the layout of the new table from `1712`. RBX has its rows in a segment. Conditions not shown together. -/
+/-- **The weights of the tasks are made** (`6930`): the block `eb`, its `Vec` at `1008`; the write's environment from `1248`; the layout of the new table from `1712`. Conditions not shown together. -/
 structure FoldC [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σ : RtState) (pw eb : BitVec 64) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines ((eb, 24 * 2 ^ (taskPt a i tw ch).length) :: (pw, 24 * 2 ^ (tw.bound.length + 1)) :: P.blocks a.claim.point.length) sp pf pv σ 16 m
@@ -65,7 +65,6 @@ structure FoldC [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : 
     FW m0 m 1304 (lf m0 1552).toNat
   eq : FW m0 m 1008 (2 ^ (taskPt a i tw ch).length) ∧ FW m0 m 1016 eb.toNat ∧ FW m0 m 1024 (2 ^ (taskPt a i tw ch).length)
   eqs : ∀ b < 2 ^ (taskPt a i tw ch).length, ElemAt m.dmem (eb + BitVec.ofNat 64 (24 * b)) ((passEq (nextL tw.layout (tw.bound ++ [ch])) (a.claim.point.drop (i + 2))).getD b 0)
-  regs : reg m .rbx = BitVec.ofNat 64 (nextL tw.layout (tw.bound ++ [ch])).m ∧ reg m .r12 = 9600#64 ∧ reg m .r15 = (half a (!h)).1
 
 end
 
@@ -91,7 +90,8 @@ variable [Host] {k S Sl Sc : Nat} {rt : Runtime} {a : LayerArgs} {d i : Nat} {m0
 /-- **The weights of the tasks.** -/
 theorem FoldB.point (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : ∀ j < 59, Fits (a.call rt S m0) (frameSize + stackFor j Sc)) (hp : NativeRustcX64.Placed ProverProveLayer.code k)
     (he : LEntry (a.call rt S m0)) (hi : i < a.claim.point.length) (hs : ShortIn a) (hc : RdCore a i x base tw ts padsW pads) (hr : 4 ≤ i) (H : FoldB rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw st.data) (hpc : st.pc = Host.addrOf (k + 6888)) :
-    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 6930) ∧ ∃ lines' σ' eb, FoldC rt S a i m0 lines' P h x ch tw padsW sp pf pv σ' pw eb st'.data) st := by
+    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 6930) ∧ (∃ lines' σ' eb, FoldC rt S a i m0 lines' P h x ch tw padsW sp pf pv σ' pw eb st'.data) ∧
+      reg st'.data .rbx = BitVec.ofNat 64 (nextL tw.layout (tw.bound ++ [ch])).m ∧ reg st'.data .r12 = 9600#64 ∧ reg st'.data .r15 = (half a (!h)).1) st := by
   obtain ⟨pt, K0, ⟨v1, v2, v3⟩, hW, r13⟩ := H
   set D := nextL tw.layout (tw.bound ++ [ch]) with hD
   set N := 2 ^ (tw.bound.length + 1) with hN
@@ -115,12 +115,14 @@ theorem FoldB.point (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤
   have T0 := K0.held.table
   have lt : ∀ {o v : Nat}, FW m0 st.data o v → v < 2 ^ 64 := fun h ↦ ProverX64V3Clmul.Pool.FillEq.WordAt.lt64 h
   have fl : ∀ {o v : Nat}, FW m0 st.data o v → (fL o).eval env = BitVec.ofNat 64 v := fun h ↦ fl_eval (c := a.call rt S m0) h
+  have n1 : FW m0 st.data 1504 D.m := K0.next.1
   have hcond : ltC.eval env = decide (D.m < 4) := by
     show decide ((fL 1504).eval env < BitVec.ofNat 64 4) = _
-    rw [fl K0.next.1]
+    rw [fl n1]
     refine decide_eq_decide.mpr ?_
     rw [BitVec.lt_def, nat64 (by omega), nat64 (by omega)]
-  have main : ∀ b : Bool, T = toFP b → Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 6930) ∧ ∃ lines' σ' eb, FoldC rt S a i m0 lines' P h x ch tw padsW sp pf pv σ' pw eb st'.data) s1 := by
+  have main : ∀ b : Bool, T = toFP b → Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 6930) ∧ (∃ lines' σ' eb, FoldC rt S a i m0 lines' P h x ch tw padsW sp pf pv σ' pw eb st'.data) ∧
+      reg st'.data .rbx = BitVec.ofNat 64 (nextL tw.layout (tw.bound ++ [ch])).m ∧ reg st'.data .r12 = 9600#64 ∧ reg st'.data .r15 = (half a (!h)).1) s1 := by
     rintro b rfl
     have hb : b = decide (D.m < 4) := (W.conds (ltC, b) (by simp [toFP])).symm.trans hcond
     have hkb : ∀ q ∈ (pw, 24 * N) :: allK a P, KeptB (a.call rt S m0) ((pw, 24 * N) :: P.blocks a.claim.point.length) q := zK_kept
@@ -147,7 +149,7 @@ theorem FoldB.point (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤
     have hdrop : ∀ j (hj : j < (taskPt a i tw ch).length), ∃ (hj' : (if b = true then i + 2 else i + 3) + j < a.claim.point.length), (taskPt a i tw ch)[j] = a.claim.point[(if b = true then i + 2 else i + 3) + j] := fun j hj ↦ by
       have hj0 := hj
       rw [hx] at hj0
-      have h1 : (if b = true then i + 2 else i + 3) + j < a.claim.point.length := by cases b <;> simp only [Bool.false_eq_true, if_true, if_false] at hj0 ⊢ <;> omega
+      have h1 : (if b = true then i + 2 else i + 3) + j < a.claim.point.length := by cases b <;> simp only [Bool.false_eq_true, ite_true, ite_false] at hj0 ⊢ <;> omega
       refine ⟨h1, ?_⟩
       have e : taskPt a i tw ch = a.claim.point.drop (if b = true then i + 2 else i + 3) := by
         unfold taskPt
@@ -159,7 +161,7 @@ theorem FoldB.point (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤
     have hsi : 0 < (taskPt a i tw ch).length → reg s1.data .rsi = a.pb.1 + BitVec.ofNat 64 (24 * (if b = true then i + 2 else i + 3)) := fun hpos ↦ by
       obtain ⟨h1, -⟩ := hdrop 0 hpos
       refine (W.regs (.rsi, if b then fL 256 else .bin .add .W64 (fL 256) (.lit 24)) (by simp [toFP])).trans ?_
-      have h2 : (fL 256).eval env = a.pb.1 + BitVec.ofNat 64 (24 * (i + 2)) := fl_eval64 (c := a.call rt S m0) (K0.point.2 (by cases b <;> simp only [Bool.false_eq_true, if_true, if_false] at h1 <;> omega))
+      have h2 : (fL 256).eval env = a.pb.1 + BitVec.ofNat 64 (24 * (i + 2)) := fl_eval64 (c := a.call rt S m0) (K0.point.2 (by cases b <;> simp only [Bool.false_eq_true, ite_true, ite_false] at h1 <;> omega))
       cases b
       · show (fL 256).eval env + BitVec.ofNat 64 24 = a.pb.1 + BitVec.ofNat 64 (24 * (i + 3))
         rw [h2, Prove.add_add_ofNat]; exact congrArg (fun z ↦ a.pb.1 + BitVec.ofNat 64 z) (by omega)
@@ -207,19 +209,20 @@ theorem FoldB.point (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤
       fwSame S3 ho (fw_of (c := a.call rt S m0) (W.wordS (r := 0) hv rfl he))
     have pz : ∀ o, (Sym.ptr 0 (.ofNat (o + 16))).eval env = lf m0 o := fun o ↦ (ev_ptr0 (c := a.call rt S m0) (o + 16)).trans (lf_eq (a.call rt S m0) o).symm
     have rk : ∀ r, calleeSaved r = true → reg s2.data r = reg s1.data r := K2.regs
-    refine .done _ (.inl ⟨A2.pc, l', σ2, eb, A2.toBase, K0.eff (rt := rt) (S := S) (fun q hq ↦ E2 q (hq.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_cons_of_mem _ hb, h⟩)) (by decide),
+    refine .done _ (.inl ⟨A2.pc, ⟨l', σ2, eb, A2.toBase, K0.eff (rt := rt) (S := S) (fun q hq ↦ E2 q (hq.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_cons_of_mem _ hb, h⟩)) (by decide),
       ⟨fwSame S2 (by decide) v1, fwSame S2 (by decide) v2, fwSame S2 (by decide) v3⟩, fun q hq t ht ↦ wordSame (E2.blk (b := (pw, 24 * N)) (List.mem_cons_self ..)) (hW q hq t ht) fun j hj ↦ by
         rw [Prove.add_add_ofNat]; exact inRange_of_lt _ (show _ < 24 * N by omega), ?_,
       ⟨w (by simp [toFP]) (by decide) (fl K0.next.1) (lt K0.next.1), w (by simp [toFP]) (by decide) (fl K0.next.2.1) (lt K0.next.2.1), w (by simp [toFP]) (by decide) (fl K0.next.2.2) (lt K0.next.2.2)⟩,
       ⟨wp (by simp [toFP]) (by decide) (pz 1504), wp (by simp [toFP]) (by decide) (pz 1528), wp (by simp [toFP]) (by decide) (pz 1736), wp (v := fL 848) (by simp [toFP]) (by decide) (fl_eval64 (c := a.call rt S m0) T0.src.1),
         w (by simp [toFP]) (by decide) (fl T0.src.2) (lt T0.src.2), wp (v := fL 64) (by simp [toFP]) (by decide) (fl_eval64 (c := a.call rt S m0) T0.padWords.1), w (by simp [toFP]) (by decide) (fl T0.padWords.2.1) (by decide),
         wp (v := .reg .r13) (by simp [toFP]) (by decide) r13⟩,
-      ⟨fw_of (c := a.call rt S m0) w0, fw_of (c := a.call rt S m0) w8, fw_of (c := a.call rt S m0) w16⟩, fun q hq ↦ ?_,
-      ⟨(rk .rbx rfl).trans ((W.regs (.rbx, fL 1504) (by simp [toFP])).trans (fl K0.next.1)), (rk .r12 rfl).trans ((W.regs (.r12, fL 160) (by simp [toFP])).trans (fl T0.padWords.2.1)),
-        (rk .r15 rfl).trans ((W.regs (.r15, fL 584) (by simp [toFP])).trans (fl_eval64 (c := a.call rt S m0) T0.dst.1))⟩⟩)
+      ⟨fw_of (c := a.call rt S m0) w0, fw_of (c := a.call rt S m0) w8, fw_of (c := a.call rt S m0) w16⟩, fun q hq ↦ ?_⟩,
+      (rk .rbx rfl).trans ((W.regs (.rbx, fL 1504) (by simp [toFP])).trans (fl K0.next.1)), (rk .r12 rfl).trans ((W.regs (.r12, fL 160) (by simp [toFP])).trans (fl T0.padWords.2.1)),
+        (rk .r15 rfl).trans ((W.regs (.r15, fL 584) (by simp [toFP])).trans (fl_eval64 (c := a.call rt S m0) T0.dst.1))⟩)
     · refine w (v := .ite ltC (fL 1504) (.lit 4)) (by simp [toFP]) (by decide) ?_ (by omega)
       show (if ltC.eval env = true then (fL 1504).eval env else BitVec.ofNat 64 4) = _
-      rw [hcond, fl K0.next.1]
+      rw [hcond, fl n1]
+      show _ = BitVec.ofNat 64 (min D.m 4)
       by_cases h : D.m < 4
       · rw [ite_eq_left (decide_eq_true h), Nat.min_eq_left (by omega)]
       · rw [ite_eq_right (by simpa using h), Nat.min_eq_right (by omega)]
