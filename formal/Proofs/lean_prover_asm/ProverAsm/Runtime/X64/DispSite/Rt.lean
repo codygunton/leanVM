@@ -19,25 +19,34 @@ variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {Sd : Nat} {σ σ1 : RtStat
   {l1 : Nat → BitVec 64 × Nat} {s : MachineData} {st : MachineState} {job : Job} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
   {Wr : BitVec 64 → Prop}
 
-/-- **The step of the runtime and the pool**: the pool was ready before the site, and no worker's line has a byte that the pool or a worker uses. -/
-theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines σ job J eff Wr s σ1 l1 st) (hT : 2 ≤ T)
+/-- **The step of the runtime and the pool**, from what a site's end says of them: the pool was ready before the site, and no worker's line has a byte that the pool or a worker uses. -/
+theorem rt_of (step : RtStep rt T sc.tbs sc.off σ sc.lines σ1 l1 s st.data) (idle : PoolIdle pool wp T st.data.dmem)
+    (statics : ∀ q, DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q → st.data.dmem.get? q = s.dmem.get? q) (woken : Woken T wp σ.thr s.dmem st.data.dmem)
+    (ids : WorkerIdsSet T wp sc.tbs s.dmem → WorkerIdsSet T wp sc.tbs st.data.dmem) (arr0 : ∀ q, InRange wp workerBytes q → st.data.dmem.get? q = s.dmem.get? q) (hT : 2 ≤ T)
     (hP : PoolReady σ T pool wp cell sc s.dmem)
     (hline : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → ¬ PoolMem pool wp T s.dmem q)
     (hthr : ∀ i, 0 < i → i < T → ∀ j < T, (σ.thr i, threadBytes) ≠ lineBlock (sc.lines j)) :
     DispatchRt rt σ σ1 pool wp cell T sc [] l1 s st.data := by
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := E.step
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := step
   have hready : PoolReady σ1 T pool wp cell { sc with lines := l1 } st.data.dmem :=
     PoolReady.carry (sc := sc) (lines' := l1) hP g7 g1.2.1 g1.2.2 g2
       (fun b hb ⟨q, hq, hm⟩ ↦ g4 b hb fun i hi e ↦ hline i hi q (e ▸ hq) hm)
       (fun i h0 hi ↦ g4 _ ((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).1 (hthr i h0 hi))
-      (fun _ ↦ ⟨E.idle.lock, E.idle.panicLock, E.idle.payload, E.idle.workers, E.idle.len, E.idle.closed⟩)
-      (fun q hq ↦ hq.elim (fun hq ↦ E.statics q (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ E.statics q (.inr hq)) fun hq ↦ E.arr0 q hq.2)
-      (fun _ ↦ E.woken) E.ids
+      (fun _ ↦ ⟨idle.lock, idle.panicLock, idle.payload, idle.workers, idle.len, idle.closed⟩)
+      (fun q hq ↦ hq.elim (fun hq ↦ statics q (.inl hq)) fun hq ↦ hq.elim (fun hq ↦ statics q (.inr hq)) fun hq ↦ arr0 q hq.2)
+      (fun _ ↦ woken) ids
   refine ⟨g1, fun b hb hn _ ↦ g4 b hb fun i hi e ↦ hn (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩), hready,
-    fun q hq ↦ PoolMem.back (fun _ ↦ E.woken) (fun _ ↦ E.arr0) hq,
+    fun q hq ↦ PoolMem.back (fun _ ↦ woken) (fun _ ↦ arr0) hq,
     fun i hi q hq ↦ .inl (g3 i hi q hq), fun b hb hn q hq ↦ .inl (g6 b hb hn q hq), fun q hq ↦ ?_, g7⟩
   refine (g5 q hq).imp_right fun hx ↦ hx.imp_right fun ⟨i, hi, hx⟩ ↦ ⟨_, ?_, hx⟩
   exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+
+/-- `rt_of` at the end of a job of effects. -/
+theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines σ job J eff Wr s σ1 l1 st) (hT : 2 ≤ T)
+    (hP : PoolReady σ T pool wp cell sc s.dmem)
+    (hline : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → ¬ PoolMem pool wp T s.dmem q)
+    (hthr : ∀ i, 0 < i → i < T → ∀ j < T, (σ.thr i, threadBytes) ≠ lineBlock (sc.lines j)) :
+    DispatchRt rt σ σ1 pool wp cell T sc [] l1 s st.data := rt_of E.step E.idle E.statics E.woken E.ids E.arr0 hT hP hline hthr
 
 end
 
