@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.EqTab (frameSize)
 open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open Layer.MuAt (muFrame)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs LayerEntry lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry lf)
 
 set_option Elab.async false
 
@@ -59,7 +59,7 @@ public section
 variable [Host] {rt : Runtime} {S off d k kf kJ kL ku kn kp S0 Sc Si Sa Sj Sj' Sq Sm : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
 /-- **From the entry to the groups' weights**: `GroupsCut` at `2425`, or an allocation was refused. -/
-theorem entry_groups (hp : Placed Row.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj')
+theorem entry_groups (hp : Placed Rows.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj')
     (L' : SkipLib (a.call rt S m0) (packLog a.steps) ku kn kp S0 Sc Sq Sm) (hT : 640 * a.X.T < 2 ^ 63) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 2425) ∧ ∃ lines P Q e p g x sp pf pv σ', GroupsCut rt S a d m0 lines P Q e p g x sp pf pv σ' st.data) s0 := by
   refine bindR (entry_productCut hp h he L hT h0 hpc) fun s1 ⟨p1, lines, P, sp, pf, pv, σ1, C⟩ _ ↦ ?_
@@ -69,7 +69,7 @@ theorem entry_groups (hp : Placed Row.layerCode k) (h : LayerEntry rt S tb cell 
 
 /-- **From the groups' weights to the head of the dispatch of `skip_sums`**, `2557`: the workers' slots are made and empty, and the job's invariant holds; or the slots' allocation was refused. -/
 theorem groups_head {P : Nat} {lines : Nat → BitVec 64 × Nat} {Q : Ptrs1} {t e p g : BitVec 64} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {V : WitLayer.WitV} {st : MachineState}
-    (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) S0) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (hvt : NoWrap (addrOf skipK.vt) (vtableCall + 8))
+    (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) S0) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (hvt : NoWrap (addrOf skipK.vt) (vtableCall + 8))
     (W : WitM (a.call rt S m0) P V) (hT : a.X.T < 2 ^ 56) (hpc : st.pc = Host.addrOf (k + 2425)) (H : GroupsCut rt S a d m0 lines Q t e p g x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ q σ', AtStart k (a.call rt S m0).dc (Plain (a.call rt S m0).dc σc st.data) (skipM a d V x.s) (WitLayer.WitAt (a.call rt S m0).wit V) (WitLayer.WitFp (a.call rt S m0).wit V) p Q.rounds
       (a.call rt S m0).wit g σc lines st.data q σ' st') st :=

@@ -22,8 +22,8 @@ open ProverAsm.Contract.Prove.Cut (allocOf)
 open ToRound
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs LayerRefused)
-open Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
 
 set_option Elab.async false
 

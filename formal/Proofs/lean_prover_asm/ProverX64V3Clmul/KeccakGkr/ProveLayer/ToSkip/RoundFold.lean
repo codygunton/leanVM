@@ -31,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
 open Layer.Bind (bindStack)
 open Round (ShortIn)
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -111,7 +111,7 @@ theorem RoundEnd.skipCut (H : RoundEnd rt S a d 3 m0 lines P sums x sp pf pv σc
   · exact H.polys j hj
 
 /-- **The fold of a round**, or a refused allocation. -/
-theorem round_folded (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hsz : sums.size = 3 ^ (4 - i)) (hpc : st.pc = Host.addrOf (k + 3195))
+theorem round_folded (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hsz : sums.size = 3 ^ (4 - i)) (hpc : st.pc = Host.addrOf (k + 3195))
     (V : BoundCut rt S a d i m0 lines P u sums ch x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3405) ∧ ∃ y σ', FoldedCut rt S a d i m0 lines P u y (skipFold sums ch) x sp pf pv σ' st'.data) st := by
   have hi := V.range
@@ -189,7 +189,7 @@ theorem round_folded (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl)
       sumsAt := P4.out }
 
 /-- **The old sums and the table of `eq` go back.** -/
-theorem folded_end (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hpc : st.pc = Host.addrOf (k + 3405)) (V : FoldedCut rt S a d i m0 lines P u y sums x sp pf pv σc st.data) :
+theorem folded_end (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hpc : st.pc = Host.addrOf (k + 3405)) (V : FoldedCut rt S a d i m0 lines P u y sums x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + if i = 3 then 3418 else 2975) ∧ ∃ σ', RoundEnd rt S a d i m0 lines { P with sums := y } sums x sp pf pv σ' st'.data) st := by
   have hi := V.range
   have hT := N.low
@@ -268,14 +268,14 @@ theorem folded_end (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (
       sumsAt := els_keep B (R := (y, 24 * 3 ^ (3 - i))) (by simp) (fun t ht ↦ inRange_of_lt _ ht) V.sumsAt }⟩
 
 /-- **One skip round**, from its head to the next one's place, or a refused allocation. -/
-theorem skip_round (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
+theorem skip_round (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
     (hSe : ∀ j ≤ 3, Fits (a.call rt S m0) (frameSize + stackFor j Sc)) (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hF : ShortIn a) (hpc : st.pc = Host.addrOf (k + 2975)) (V : RoundHead rt S a d i m0 lines P sums x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + if i = 3 then 3418 else 2975) ∧ ∃ lines' P' sums' x' sp' pf' pv' σ', RoundEnd rt S a d i m0 lines' P' sums' x' sp' pf' pv' σ' st'.data ∧ P'.point = P.point) st :=
   bindR (round_eq hp he N heq hSc hSe hpc V) fun _ ⟨p1, _, _, _, V1⟩ _ ↦ bindR (round_bind hbind hSb hp he N hF p1 V1) fun _ ⟨p2, _, _, _, _, _, V2⟩ _ ↦
     bindR (round_folded hp L he N V.sumsOf.size p2 V2) fun _ ⟨p3, _, _, V3⟩ _ ↦ (folded_end hp L he N p3 V3).mono fun _ ⟨p4, _, V4⟩ ↦ .inl ⟨p4, _, _, _, _, _, _, _, _, V4, rfl⟩
 
 /-- **The skip rounds**, from the first one's head to `SkipCut`, or a refused allocation. -/
-theorem skip_rounds (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
+theorem skip_rounds (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
     (hSe : ∀ j ≤ 3, Fits (a.call rt S m0) (frameSize + stackFor j Sc)) (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hF : ShortIn a) (hpc : st.pc = Host.addrOf (k + 2975)) (V : RoundHead rt S a d 0 m0 lines P sums x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3418) ∧ ∃ lines' P' x' sp' pf' pv' σ', SkipCut rt S a d m0 lines' P' x' sp' pf' pv' σ' st'.data ∧ P'.point = P.point) st := by
   have hT := N.low

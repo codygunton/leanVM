@@ -18,7 +18,7 @@ open ProverAsm.Model.KeccakGkr.Stage (packLog)
 open ProverX64V3Clmul.Mle.EqTab (frameSize)
 open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open Layer.Bind (bindStack)
-open Row (LayerArgs LayerEntry)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry)
 
 public section
 
@@ -34,7 +34,7 @@ theorem eq_fits {c : LCall} {n Sc : Nat} (h : Fits c (frameSize + stackFor n Sc)
 variable [Host] {rt : Runtime} {S off d k kf kJ kL ku kn kp kJ' kL' S0 Sc Si Sa Sj Sj' Sq Sm St St' Sb : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
 /-- **From the entry to the end of the skip rounds**: `SkipCut` at `3418`, or an allocation was refused. -/
-theorem entry_skipCut (hp : Placed Row.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj')
+theorem entry_skipCut (hp : Placed Rows.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj')
     (L' : SkipLib (a.call rt S m0) (packLog a.steps) ku kn kp S0 Sc Sq Sm) (M : PhaseLib (a.call rt S m0) kJ' kL' St St') (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hT : 640 * a.X.T < 2 ^ 63) {s0 : MachineState}
     (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data ∧ P.point.toNat % 8 = 0) s0 := by

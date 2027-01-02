@@ -45,16 +45,16 @@ def toRe (i : Nat) : To where
 end
 
 public section
-sym_walk kha := run Row.layerCode jumpTargets [] 2952 (libS "malloc")
-sym_walk khr := run Row.layerCode jumpTargets [] 2958 rf51
-sym_walk khb := run Row.layerCode jumpTargets [2975, 10562] 2958 peS
+sym_walk kha := run Rows.layerCode jumpTargets [] 2952 (libS "malloc")
+sym_walk khr := run Rows.layerCode jumpTargets [] 2958 rf51
+sym_walk khb := run Rows.layerCode jumpTargets [2975, 10562] 2958 peS
 
-theorem okha : ∃ lv, run Row.layerCode jumpTargets [] 2952 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHa].any (·.ok lf)) = true := ⟨_, kha, by heavy_decide⟩
-theorem okhr : ∃ lv, run Row.layerCode jumpTargets [] 2958 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10567 8].any (·.ok lf)) = true := ⟨_, khr, by heavy_decide⟩
-theorem okhb : ∃ lv, run Row.layerCode jumpTargets [2975, 10562] 2958 peS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toHb].any (·.ok lf)) = true := ⟨_, khb, by heavy_decide⟩
+theorem okha : ∃ lv, run Rows.layerCode jumpTargets [] 2952 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHa].any (·.ok lf)) = true := ⟨_, kha, by heavy_decide⟩
+theorem okhr : ∃ lv, run Rows.layerCode jumpTargets [] 2958 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10567 8].any (·.ok lf)) = true := ⟨_, khr, by heavy_decide⟩
+theorem okhb : ∃ lv, run Rows.layerCode jumpTargets [2975, 10562] 2958 peS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toHb].any (·.ok lf)) = true := ⟨_, khb, by heavy_decide⟩
 theorem okre : ((List.range 4).all fun i ↦ walkOk [] 2975 (reS i) [] [toRe i]) = true := by heavy_decide
-theorem call2982 : (2982, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
-theorem call2957 : (2957, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call2982 : (2982, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
+theorem call2957 : (2957, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

@@ -69,6 +69,11 @@ structure Went [Host] (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (
   reach : Reaches st st'
   rbp : reg st'.data .rbp = env.regs .rbp
 
+/-- **A refused allocation on a run from `s`**: one of the code, of a function that it calls, or of a job's claim. It composes along the run, as `s` may be any state. At a run from the entry it is the row's end
+(`Refused.row`). -/
+def Refused [Host] (k : Nat) (s st : MachineState) : Prop :=
+  StageStop (ProverAsm.Contract.Prove.Cut.stageOf Rows.layerCode k 0 Rows.layerCode.length) s st ∨ ∃ calls, Rows.layerJobAllocs calls ∧ ClaimNull calls st
+
 end
 
 public section
@@ -181,7 +186,7 @@ theorem LRun.go {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
 
 /-! ## The refused allocations -/
 
-theorem reach_refused {s0 s st' : MachineState} (h : Reaches s0 s) (h' : Row.LayerRefused k s st') : Row.LayerRefused k s0 st' := by
+theorem reach_refused {s0 s st' : MachineState} (h : Reaches s0 s) (h' : Refused k s st') : Refused k s0 st' := by
   refine h'.imp_left fun h' ↦ ?_
   cases h' with
   | lib m a b =>
@@ -191,9 +196,24 @@ theorem reach_refused {s0 s st' : MachineState} (h : Reaches s0 s) (h' : Row.Lay
   | claim m a b r n => exact .claim m (h.trans a) b r n
   | record m a b r n => exact .record m (h.trans a) b r n
 
+/-- A stop of a stage without dispatches is one of the stage with any. -/
+theorem _root_.ProverAsm.Runtime.StageStop.withDisps {G : Stage} {s0 st : MachineState} (h : StageStop G s0 st) (hG : G.disps = []) (D : List ClaimSite) : StageStop { G with disps := D } s0 st := by
+  cases h with
+  | lib m a b => exact .lib m a b
+  | sub m a b e => exact .sub m a b e
+  | claim m => exact absurd (hG ▸ m) List.not_mem_nil
+  | record m a b r n => exact .record m a b r n
+
+/-- **On a run from the entry it is the end of the rows**, with the jobs' code at its places. -/
+theorem Refused.row {s0 st : MachineState} {ks : List Nat} (hj : List.Forall₂ (fun F k ↦ Placed F k) Rows.layerJobCodes ks) (h0 : s0.pc = Kraken.label! ProverX64V3Clmul.KeccakGkr.Prove.proveLayerSym) (hr : Reaches s0 st)
+    (h : Refused k s0 st) : Rows.LayerRefused k s0 st := by
+  rcases h with h | ⟨calls, hc, h⟩
+  · exact ⟨_, ⟨ks, hj, rfl⟩, h.withDisps rfl _⟩
+  · exact ⟨calls, hc, .claim (List.mem_singleton_self _) (.refl _) h0 hr h⟩
+
 /-- **One piece after the other**, each with the refused allocations as its other end. -/
-theorem bindR {A B : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) (fun st ↦ A st ∨ Row.LayerRefused k s st) s)
-    (h' : ∀ st, A st → Reaches s st → Eventually (step1 Host.exe) (fun st' ↦ B st' ∨ Row.LayerRefused k st st') st) : Eventually (step1 Host.exe) (fun st ↦ B st ∨ Row.LayerRefused k s st) s :=
+theorem bindR {A B : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) (fun st ↦ A st ∨ Refused k s st) s)
+    (h' : ∀ st, A st → Reaches s st → Eventually (step1 Host.exe) (fun st' ↦ B st' ∨ Refused k st st') st) : Eventually (step1 Host.exe) (fun st ↦ B st ∨ Refused k s st) s :=
   (eventually_reaches h).bind fun st ⟨h1, h2⟩ ↦ h1.elim (fun h1 ↦ (h' st h1 h2).mono fun _ h ↦ h.imp_right (reach_refused h2)) fun h ↦ .done _ (.inr h)
 
 section

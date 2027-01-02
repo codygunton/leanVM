@@ -28,7 +28,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.Bind
 open ProverX64V3Clmul.Mle.EqTab (frameSize)
 open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 

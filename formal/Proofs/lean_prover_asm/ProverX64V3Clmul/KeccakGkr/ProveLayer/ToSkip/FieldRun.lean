@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open ProverX64V3Clmul.Field.Powers (powersFrame)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -44,7 +44,7 @@ theorem toF_pow (s : E) (n : Nat) : toF (s ^ n) = pw (toF s) n := by
   rw [← h n]
   rfl
 
-theorem call2020 : (2020, some PolyEvalNew.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call2020 : (2020, some PolyEvalNew.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 section
 variable [Host] {k S Si : Nat} {rt : Runtime} {a : LayerArgs} {d : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs1} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {Q : BitVec 64}
@@ -72,7 +72,7 @@ structure DivDone (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl :
   quo : Arr 8 st.data.dmem (c.l + BitVec.ofNat 64 5328) 3 fun n ↦ (fieldOf (basisAt z) z).barrett n
 
 /-- The modulus and Barrett's constant. -/
-theorem nums_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hpc : st.pc = Host.addrOf (k + 1661)) (B : BasisCut rt S a d m0 lines P Q x sp pf pv σc st.data) :
+theorem nums_run (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (hpc : st.pc = Host.addrOf (k + 1661)) (B : BasisCut rt S a d m0 lines P Q x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (DivDone k (a.call rt S m0) lines ((Q, 147456) :: P.blocks) sp pf pv σc a.pb.1 1600#64 x.s st) st := by
   have H0 : AtL k (a.call rt S m0) lines ((Q, 147456) :: P.blocks) sp pf pv σc 1661 st := ⟨⟨B.rsp.trans (lf_eq (a.call rt S m0) 0), B.rbp, B.df, B.saved, B.run⟩, hpc⟩
   have hmQ : (Q, 147456) ∈ (Q, 147456) :: P.blocks := List.mem_cons_self ..
@@ -103,7 +103,7 @@ theorem nums_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (h
     rw [fieldOf, barrett_wOf]; exact this
 
 /-- **The field is made.** -/
-theorem field_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hev : PolyEvalAt rt Si) (hSi : Fits (a.call rt S m0) (Si + PolyEval.frameBytes + powersFrame)) (hpc : st.pc = Host.addrOf (k + 1661))
+theorem field_run (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (hev : PolyEvalAt rt Si) (hSi : Fits (a.call rt S m0) (Si + PolyEval.frameBytes + powersFrame)) (hpc : st.pc = Host.addrOf (k + 1661))
     (B : BasisCut rt S a d m0 lines P Q x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2036) ∧ ∃ e σ', FieldCut rt S a d m0 lines P Q e x sp pf pv σ' st'.data) st := by
   refine (eventually_reaches (nums_run hp he hpc B)).bind fun st1 ⟨D, R1⟩ ↦ ?_

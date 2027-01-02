@@ -116,21 +116,21 @@ end
 
 public section
 
-sym_walk ksq := run Row.layerCode jumpTargets [1671] 1661 sqS
-sym_walk kM3 := run Row.layerCode jumpTargets [1714] M3.head.i M3.head.S
-sym_walk ktp := run Row.layerCode jumpTargets [1993] 1716 tpS
-sym_walk kpe := run Row.layerCode jumpTargets [] 2016 peS
-sym_walk kfld := run Row.layerCode jumpTargets [2036] 2021 fldS
+sym_walk ksq := run Rows.layerCode jumpTargets [1671] 1661 sqS
+sym_walk kM3 := run Rows.layerCode jumpTargets [1714] M3.head.i M3.head.S
+sym_walk ktp := run Rows.layerCode jumpTargets [1993] 1716 tpS
+sym_walk kpe := run Rows.layerCode jumpTargets [] 2016 peS
+sym_walk kfld := run Rows.layerCode jumpTargets [2036] 2021 fldS
 
-theorem oksq : ∃ lv, run Row.layerCode jumpTargets [1671] 1661 sqS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSq].any (·.ok lf)) = true := ⟨_, ksq, by heavy_decide⟩
+theorem oksq : ∃ lv, run Rows.layerCode jumpTargets [1671] 1661 sqS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSq].any (·.ok lf)) = true := ⟨_, ksq, by heavy_decide⟩
 theorem oksqD : ((List.range 192).all fun n ↦ walkOk [1671, 1716] 1714 (sqD n) [] [toSqD n]) = true := by heavy_decide
-theorem oktp : ∃ lv, run Row.layerCode jumpTargets [1993] 1716 tpS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTp].any (·.ok lf)) = true := ⟨_, ktp, by heavy_decide⟩
+theorem oktp : ∃ lv, run Rows.layerCode jumpTargets [1993] 1716 tpS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTp].any (·.ok lf)) = true := ⟨_, ktp, by heavy_decide⟩
 theorem okdv : ((List.range 193).all fun n ↦ walkOk [1993, 2016] 1993 (dvS (192 + n)) [] (dvTs (192 + n))) = true := by heavy_decide
-theorem okpe : ∃ lv, run Row.layerCode jumpTargets [] 2016 peS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPe].any (·.ok lf)) = true := ⟨_, kpe, by heavy_decide⟩
-theorem okfld : ∃ lv, run Row.layerCode jumpTargets [2036] 2021 fldS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toField].any (·.ok lf)) = true := ⟨_, kfld, by heavy_decide⟩
+theorem okpe : ∃ lv, run Rows.layerCode jumpTargets [] 2016 peS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPe].any (·.ok lf)) = true := ⟨_, kpe, by heavy_decide⟩
+theorem okfld : ∃ lv, run Rows.layerCode jumpTargets [2036] 2021 fldS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toField].any (·.ok lf)) = true := ⟨_, kfld, by heavy_decide⟩
 
 /-- The checks of the product. -/
-theorem M3_ok [Kraken.Labels] : M3.Ok Row.layerCode jumpTargets [1714] :=
+theorem M3_ok [Kraken.Labels] : M3.Ok Rows.layerCode jumpTargets [1714] :=
   ⟨rfl, rfl, by decide, M3.head, _, [], .nil, kM3, by heavy_decide⟩
 
 end

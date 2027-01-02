@@ -32,7 +32,7 @@ open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -96,25 +96,25 @@ end
 
 public section
 
-sym_walk kkp := run Row.layerCode jumpTargets [1475, 10533] 1417 kpS
-sym_walk kpw0 := run Row.layerCode jumpTargets [1488] 1475 (pwS 0)
-sym_walk kpw1 := run Row.layerCode jumpTargets [1488] 1475 (pwS 1)
-sym_walk kpw2 := run Row.layerCode jumpTargets [1488] 1475 (pwS 2)
-sym_walk krf1417 := run Row.layerCode jumpTargets [] 1417 rf51
-sym_walk kM1 := run Row.layerCode jumpTargets [1475, 1508, 1530] M1.head.i M1.head.S
-sym_walk kM1c := run Row.layerCode jumpTargets [1475, 1508, 1530] M1c.i M1c.S
+sym_walk kkp := run Rows.layerCode jumpTargets [1475, 10533] 1417 kpS
+sym_walk kpw0 := run Rows.layerCode jumpTargets [1488] 1475 (pwS 0)
+sym_walk kpw1 := run Rows.layerCode jumpTargets [1488] 1475 (pwS 1)
+sym_walk kpw2 := run Rows.layerCode jumpTargets [1488] 1475 (pwS 2)
+sym_walk krf1417 := run Rows.layerCode jumpTargets [] 1417 rf51
+sym_walk kM1 := run Rows.layerCode jumpTargets [1475, 1508, 1530] M1.head.i M1.head.S
+sym_walk kM1c := run Rows.layerCode jumpTargets [1475, 1508, 1530] M1c.i M1c.S
 
-theorem okkp : ∃ lv, run Row.layerCode jumpTargets [1475, 10533] 1417 kpS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toKp].any (·.ok lf)) = true := ⟨_, kkp, by heavy_decide⟩
-theorem okrf1417 : ∃ lv, run Row.layerCode jumpTargets [] 1417 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10536 8].any (·.ok lf)) = true := ⟨_, krf1417, by heavy_decide⟩
-theorem okpw {t : Nat} (ht : t < 3) : ∃ lv, run Row.layerCode jumpTargets [1488] 1475 (pwS t) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPwA t].any (·.ok lf)) = true := by
+theorem okkp : ∃ lv, run Rows.layerCode jumpTargets [1475, 10533] 1417 kpS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toKp].any (·.ok lf)) = true := ⟨_, kkp, by heavy_decide⟩
+theorem okrf1417 : ∃ lv, run Rows.layerCode jumpTargets [] 1417 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10536 8].any (·.ok lf)) = true := ⟨_, krf1417, by heavy_decide⟩
+theorem okpw {t : Nat} (ht : t < 3) : ∃ lv, run Rows.layerCode jumpTargets [1488] 1475 (pwS t) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPwA t].any (·.ok lf)) = true := by
   match t, ht with
   | 0, _ => exact ⟨_, kpw0, by heavy_decide⟩
   | 1, _ => exact ⟨_, kpw1, by heavy_decide⟩
   | 2, _ => exact ⟨_, kpw2, by heavy_decide⟩
-theorem call1416 : (1416, some "calloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call1416 : (1416, some "calloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 /-- The checks of the product. -/
-theorem M1_ok [Kraken.Labels] : M1.Ok Row.layerCode jumpTargets [1475, 1508, 1530] := by
+theorem M1_ok [Kraken.Labels] : M1.Ok Rows.layerCode jumpTargets [1475, 1508, 1530] := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ M1c kM1.S0) HL.gs []).any fun e ↦ roStage [] HL.gs M1.xr M1.head M1c kM1.S0 [] e && (M1.lvs kM1c.S0).all (M1.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with
@@ -162,7 +162,7 @@ theorem nn_rax [Kraken.Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)} 
   exact h (by simpa [CmpOp.apply, low] using h')
 
 /-- **The instance weights' sum**, and the registers before the loop over the powers. -/
-theorem kappa_run (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1417 st) (hne : reg st.data .rax ≠ 0) (r15 : reg st.data .r15 = 1#64)
+theorem kappa_run (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1417 st) (hne : reg st.data .rax ≠ 0) (r15 : reg st.data .r15 = 1#64)
     (mu : ∀ i < 12, SplitAt st.data.dmem (lf c.m0 (muSlots.getD i (0, 0)).1) (lf c.m0 (muSlots.getD i (0, 0)).2) (muOf s i)) (muL : ∀ i < 4, LowAt st.data.dmem (lf c.m0 (muLast.getD i 0)) (muOf s (12 + i)))
     (r13 : reg st.data .r13 = lm (muOf s 12) 2) (r12 : reg st.data .r12 = lm (muOf s 13) 2) (h14 : WordAt st.data.dmem (lf c.m0 464) 8 (lm (muOf s 14) 2).toNat) (h15 : WordAt st.data.dmem (lf c.m0 1000) 8 (lm (muOf s 15) 2).toNat)
     (hk : KarAt st.data.dmem (lf c.m0 32) (lf c.m0 64) (lf c.m0 160) s) {R : MachineState → Prop}
@@ -334,7 +334,7 @@ theorem pw_words (hi : i < 192) (W : Went k c lines bl sp' pf' pv σc (pwE c st.
       rfl
 
 /-- **Column `i` is written.** -/
-theorem pw_write (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) (hi : i < 192) (P : PwAt k c lines bl sp' pf' pv σc q z s 1475 i i st) :
+theorem pw_write (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) (hi : i < 192) (P : PwAt k c lines bl sp' pf' pv σc q z s 1475 i i st) :
     Eventually (step1 Host.exe) (PwAt k c lines bl sp' pf' pv σc q z s 1488 i (i + 1)) st := by
   have hS : Sub (q, 9216) q 9216 := Sub.refl _
   have a1 : cAd.eval (pwE c st.data q (pw z i) z i) = q + BitVec.ofNat 64 (48 * i) := by
@@ -362,7 +362,7 @@ theorem pw_write (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) �
   · exact .inl ⟨by omega, rfl, fun j hj ↦ W1.off he P.at_.run hq hS rfl (o := 48 * i) (m := 48) rfl (by omega) (by omega) (by omega)⟩
 
 /-- **The next power.** -/
-theorem pw_mul (hp : Placed Row.layerCode k) (he : LEntry c) (hi : i < 192) (P : PwAt k c lines bl sp' pf' pv σc q z s 1488 i (i + 1) st) :
+theorem pw_mul (hp : Placed Rows.layerCode k) (he : LEntry c) (hi : i < 192) (P : PwAt k c lines bl sp' pf' pv σc q z s 1488 i (i + 1) st) :
     Eventually (step1 Host.exe) (fun st' ↦ PwAt k c lines bl sp' pf' pv σc q z s (if i + 1 = 192 then 1530 else 1475) (i + 1) (i + 1) st') st := by
   refine PM.run hp M1_ok (v := fun _ ↦ 0) P.at_.pc (x := pw z i) ⟨?_, ?_⟩ P.fx ?_ fun st2 o env ho her hco hpc ⟨hx1, hx2⟩ hf hkv hm hdf hr ↦ ?_
   · intro p hp
@@ -388,7 +388,7 @@ theorem pw_mul (hp : Placed Row.layerCode k) (he : LEntry c) (hi : i < 192) (P :
     (hr .r15 (by simp [M1])).trans P.r15, hkv (.mm0, 0) (by simp [M1]), hx2 (.mm1, 0, 1) (by simp [M1]), hf, by rw [hm]; exact P.arr⟩
 
 /-- **The columns before the elimination.** -/
-theorem powers_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) : ∀ m i, m + 1 + i = 192 → ∀ st, PwAt k c lines bl sp' pf' pv σc q z s 1475 i i st →
+theorem powers_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) : ∀ m i, m + 1 + i = 192 → ∀ st, PwAt k c lines bl sp' pf' pv σc q z s 1475 i i st →
     Eventually (step1 Host.exe) (PwAt k c lines bl sp' pf' pv σc q z s 1530 192 192) st := by
   intro m
   induction m with

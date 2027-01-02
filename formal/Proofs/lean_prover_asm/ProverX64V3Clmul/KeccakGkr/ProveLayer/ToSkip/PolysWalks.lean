@@ -89,28 +89,28 @@ def toGf : To where
 end
 
 public section
-sym_walk kpa := run Row.layerCode jumpTargets [2274, 10543] 2253 paS
-sym_walk kpb := run Row.layerCode jumpTargets [2274, 2309] 2274 pbS
-sym_walk kprf := run Row.layerCode jumpTargets [] 2253 rf51
-sym_walk keq := run Row.layerCode jumpTargets [] 2309 peS
-sym_walk kga := run Row.layerCode jumpTargets [2379] 2321 (libS "malloc")
-sym_walk kgrf := run Row.layerCode jumpTargets [] 2329 rf51
-sym_walk kgi := run Row.layerCode jumpTargets [2341, 10548] 2329 paS
-sym_walk kgb := run Row.layerCode jumpTargets [2341, 2376] 2341 gbS
-sym_walk kgf := run Row.layerCode jumpTargets [2425] 2376 (libS "free")
+sym_walk kpa := run Rows.layerCode jumpTargets [2274, 10543] 2253 paS
+sym_walk kpb := run Rows.layerCode jumpTargets [2274, 2309] 2274 pbS
+sym_walk kprf := run Rows.layerCode jumpTargets [] 2253 rf51
+sym_walk keq := run Rows.layerCode jumpTargets [] 2309 peS
+sym_walk kga := run Rows.layerCode jumpTargets [2379] 2321 (libS "malloc")
+sym_walk kgrf := run Rows.layerCode jumpTargets [] 2329 rf51
+sym_walk kgi := run Rows.layerCode jumpTargets [2341, 10548] 2329 paS
+sym_walk kgb := run Rows.layerCode jumpTargets [2341, 2376] 2341 gbS
+sym_walk kgf := run Rows.layerCode jumpTargets [2425] 2376 (libS "free")
 
-theorem okpa : ∃ lv, run Row.layerCode jumpTargets [2274, 10543] 2253 paS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPa].any (·.ok lf)) = true := ⟨_, kpa, by heavy_decide⟩
-theorem okpb : ∃ lv, run Row.layerCode jumpTargets [2274, 2309] 2274 pbS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPb true, toPb false].any (·.ok lf)) = true := ⟨_, kpb, by heavy_decide⟩
-theorem okprf : ∃ lv, run Row.layerCode jumpTargets [] 2253 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10546 8].any (·.ok lf)) = true := ⟨_, kprf, by heavy_decide⟩
-theorem okeq : ∃ lv, run Row.layerCode jumpTargets [] 2309 peS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toEq].any (·.ok lf)) = true := ⟨_, keq, by heavy_decide⟩
-theorem okga : ∃ lv, run Row.layerCode jumpTargets [2379] 2321 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf gaD lf || [toGa].any (·.ok lf)) = true := ⟨_, kga, by heavy_decide⟩
-theorem okgrf : ∃ lv, run Row.layerCode jumpTargets [] 2329 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10551 8].any (·.ok lf)) = true := ⟨_, kgrf, by heavy_decide⟩
-theorem okgi : ∃ lv, run Row.layerCode jumpTargets [2341, 10548] 2329 paS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGi].any (·.ok lf)) = true := ⟨_, kgi, by heavy_decide⟩
-theorem okgb : ∃ lv, run Row.layerCode jumpTargets [2341, 2376] 2341 gbS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGb true, toGb false].any (·.ok lf)) = true := ⟨_, kgb, by heavy_decide⟩
-theorem okgf : ∃ lv, run Row.layerCode jumpTargets [2425] 2376 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf gfD lf || [toGf].any (·.ok lf)) = true := ⟨_, kgf, by heavy_decide⟩
-theorem call2252 : (2252, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
-theorem call2320 : (2320, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
-theorem call2328 : (2328, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem okpa : ∃ lv, run Rows.layerCode jumpTargets [2274, 10543] 2253 paS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPa].any (·.ok lf)) = true := ⟨_, kpa, by heavy_decide⟩
+theorem okpb : ∃ lv, run Rows.layerCode jumpTargets [2274, 2309] 2274 pbS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPb true, toPb false].any (·.ok lf)) = true := ⟨_, kpb, by heavy_decide⟩
+theorem okprf : ∃ lv, run Rows.layerCode jumpTargets [] 2253 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10546 8].any (·.ok lf)) = true := ⟨_, kprf, by heavy_decide⟩
+theorem okeq : ∃ lv, run Rows.layerCode jumpTargets [] 2309 peS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toEq].any (·.ok lf)) = true := ⟨_, keq, by heavy_decide⟩
+theorem okga : ∃ lv, run Rows.layerCode jumpTargets [2379] 2321 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf gaD lf || [toGa].any (·.ok lf)) = true := ⟨_, kga, by heavy_decide⟩
+theorem okgrf : ∃ lv, run Rows.layerCode jumpTargets [] 2329 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10551 8].any (·.ok lf)) = true := ⟨_, kgrf, by heavy_decide⟩
+theorem okgi : ∃ lv, run Rows.layerCode jumpTargets [2341, 10548] 2329 paS = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGi].any (·.ok lf)) = true := ⟨_, kgi, by heavy_decide⟩
+theorem okgb : ∃ lv, run Rows.layerCode jumpTargets [2341, 2376] 2341 gbS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGb true, toGb false].any (·.ok lf)) = true := ⟨_, kgb, by heavy_decide⟩
+theorem okgf : ∃ lv, run Rows.layerCode jumpTargets [2425] 2376 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf gfD lf || [toGf].any (·.ok lf)) = true := ⟨_, kgf, by heavy_decide⟩
+theorem call2252 : (2252, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
+theorem call2320 : (2320, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
+theorem call2328 : (2328, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

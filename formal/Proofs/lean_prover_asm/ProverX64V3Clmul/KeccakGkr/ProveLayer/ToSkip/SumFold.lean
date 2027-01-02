@@ -140,7 +140,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Went.xors {env : Env} {T : 
   · cases h
 
 /-- **A turn of the fold.** -/
-theorem fu_step (hp : Placed Row.layerCode k) (he : LEntry c) {M b n : Nat} (hM : M ≤ 27) (hb : b < M) (hn : M - b = n + 1) {y z : BitVec 64} (hz : (z, 72 * M) ∈ bl) {ch : E} {f g : Nat → E}
+theorem fu_step (hp : Placed Rows.layerCode k) (he : LEntry c) {M b n : Nat} (hM : M ≤ 27) (hb : b < M) (hn : M - b = n + 1) {y z : BitVec 64} (hz : (z, 72 * M) ∈ bl) {ch : E} {f g : Nat → E}
     (R : LRun c lines ((y, 24 * M) :: bl) sp' pf' pv σc s0.data) (E1 : ElemsAt s0.data.dmem z (3 * M) f) (hg : g b = f (3 * b) + ch * (f (3 * b) + f (3 * b + 1)) + (ch * ch + ch) * f (3 * b + 2))
     (P : FuAt k c lines bl sp' pf' pv σc y z M ch g s0 3307 b st) : Eventually (step1 Host.exe) (FuAt k c lines bl sp' pf' pv σc y z M ch g s0 (if n = 0 then 3405 else 3307) (b + 1)) st := by
   have hm : (z, 72 * M) ∈ (y, 24 * M) :: bl := List.mem_cons_of_mem _ hz
@@ -198,7 +198,7 @@ theorem fu_step (hp : Placed Row.layerCode k) (he : LEntry c) {M b n : Nat} (hM 
       exact W5.off he P.at_.run hy Sy rfl (o := 24 * b) (m := 24) rfl (by omega) (by omega) (by omega)
 
 /-- **The fold.** -/
-theorem fu_loop (hp : Placed Row.layerCode k) (he : LEntry c) {M : Nat} (hM : M ≤ 27) {y z : BitVec 64} (hz : (z, 72 * M) ∈ bl) {ch : E} {f g : Nat → E} (R : LRun c lines ((y, 24 * M) :: bl) sp' pf' pv σc s0.data)
+theorem fu_loop (hp : Placed Rows.layerCode k) (he : LEntry c) {M : Nat} (hM : M ≤ 27) {y z : BitVec 64} (hz : (z, 72 * M) ∈ bl) {ch : E} {f g : Nat → E} (R : LRun c lines ((y, 24 * M) :: bl) sp' pf' pv σc s0.data)
     (E1 : ElemsAt s0.data.dmem z (3 * M) f) (hg : ∀ b < M, g b = f (3 * b) + ch * (f (3 * b) + f (3 * b + 1)) + (ch * ch + ch) * f (3 * b + 2)) :
     ∀ n b, M - b = n + 1 → ∀ st, FuAt k c lines bl sp' pf' pv σc y z M ch g s0 3307 b st → Eventually (step1 Host.exe) (FuAt k c lines bl sp' pf' pv σc y z M ch g s0 3405 M) st := by
   intro n

@@ -25,13 +25,13 @@ open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt not_unm_o
 open ProverX64V3Clmul.Field.Powers (gSpillLo gSpillHi)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer (jumpTargets)
 open Round
-open Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
 open ProverX64V3Clmul.KeccakGkr.RowsSums (limbN)
 open ProverX64V3Clmul.Trace (eval_load wordAt_of_bytesAt)
 open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 open ProverAsm.Contract.Prove.Cut (Saved)
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 
@@ -527,7 +527,7 @@ variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : L
 /-- **From a cold block to the stop**: the function's own refused allocation. -/
 theorem refuse (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) {st r : MachineState} {i ic j : Nat} {fr : List (Nat × Nat)} {cuts : List Nat} (h : AtL k c lines bl sp pf pv σ i st) {f l : Label}
     (hw : ∃ lv, run ProverProveLayer.code jumpTargets cuts i (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toRef j fr].any (·.ok lf)) = true)
-    (hi : (ic, some l) ∈ callsIn Row.layerCode 0 Row.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hn : NullFrom s0 f r) (hpc : r.pc = Host.addrOf (k + (ic + 1)))
+    (hi : (ic, some l) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hn : NullFrom s0 f r) (hpc : r.pc = Host.addrOf (k + (ic + 1)))
     (hr : Reaches r st) : Goes k s0 M st := fun h0 ↦ by
   refine h.walkS hp he h.pc j (fx := []) (w := []) (r := []) hw (by simp [toOk, toRef, okStop, Round.retOk]) ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
     (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT st' W _ _ ↦ ?_

@@ -8,8 +8,7 @@ import ProverAsm.Heavy
 /-!
 # The row C9.13 from the cuts of the proof (x86-64)
 
-`layer_skip_row`: both parts of the row, *the product is sent* and *the skip rounds are done*, in the words of its text (`Row.JoinedLayerSkip`). Besides the premises of the text it has the two that its entry lacks: no state of the library
-has data in the hole (`HoleOff`), and what the linked file has at the call (`LinkedAt`).
+`layer_skip_row`: both parts of the row, *the product is sent* and *the skip rounds are done*, in the words of its text (`JoinedLayerSkip`, `LayerSkipTarget.lean`) and with its premises.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip
@@ -18,7 +17,8 @@ open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Model.KeccakGkr.Stage
 open ProverX64V3Clmul.KeccakGkr.Prove (drive proveLayerSym)
-open Row
+open ProverX64V3Clmul.KeccakGkr.Rows
+open ProverAsm.Contract.Bus.Rows (BusCalls)
 
 public section
 
@@ -52,8 +52,8 @@ theorem skip_held [Kraken.Labels] (he : LEntry (a.call rt S m0)) (hlen : 4 ≤ a
   · rw [List.flatMap_singleton]
     exact elemAt_bytes.mp H.value
 
-/-- **C9.13 with the two premises that its entry lacks**: the two cuts of `Row.JoinedLayerSkip`, each from the entry of `prove_layer`, or an allocation was refused. -/
-theorem layer_skip_row [Host] (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0) :
+/-- **The two cuts of C9.13**, each from the entry of `prove_layer`, or an allocation was refused. -/
+theorem layer_skip_row [Host] (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + productSent) ∧ ∃ σ' lines own sp pf, LayerKept rt S tb a m0 σ' lines own st.data ∧
       drive (layerSent a.word (packLog a.steps) d a.claim) a.sponge a.proof = some ((), sp, pf) ∧ LayerTranscript own σ' a m0 sp pf st.data) ∨ LayerRefused k ⟨m0, Kraken.label! proveLayerSym⟩ st) ⟨m0, Kraken.label! proveLayerSym⟩ ∧
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! ".LProverProveLayer_375" ∧ ∃ σ' lines own x sp pf, LayerKept rt S tb a m0 σ' lines own st.data ∧
@@ -64,8 +64,10 @@ theorem layer_skip_row [Host] (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff
     have := h.nums.low
     omega
   have h375 : Kraken.label! ".LProverProveLayer_375" = Host.addrOf (k + 3418) := hp.label (j := 3418) (by decide +kernel)
-  obtain ⟨h1, h2⟩ := layer_cuts hB hO hp hS hb h hI (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl (hp.label (j := 0) rfl)
-  refine ⟨h1.mono fun st hst ↦ hst.imp_left fun ⟨p1, lines, P, sp, pf, pv, σ', H⟩ ↦ ⟨by rw [p1, productSent_isCall.1], ?_⟩, h2.mono fun st hst ↦ hst.imp_left fun ⟨p1, lines, P, x, sp, pf, pv, σ', H, hal⟩ ↦ ⟨p1.trans h375.symm, ?_⟩⟩
+  obtain ⟨h1, h2⟩ := layer_cuts hB hO hp hS hb h (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl (hp.label (j := 0) rfl)
+  obtain ⟨_, hj⟩ := jobs_placed hB.list
+  refine ⟨(eventually_reaches h1).mono fun st ⟨hst, hr⟩ ↦ hst.imp (fun ⟨p1, lines, P, sp, pf, pv, σ', H⟩ ↦ ⟨by rw [p1, productSent_isCall.1], ?_⟩) (·.row hj rfl hr),
+    (eventually_reaches h2).mono fun st ⟨hst, hr⟩ ↦ hst.imp (fun ⟨p1, lines, P, x, sp, pf, pv, σ', H, hal⟩ ↦ ⟨p1.trans h375.symm, ?_⟩) (·.row hj rfl hr)⟩
   · exact ⟨σ', lines, _, sp, pf, H.body.kept h hS, H.drive, H.body.transcript⟩
   · exact ⟨σ', lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, skip_held he hlen H hal⟩
 

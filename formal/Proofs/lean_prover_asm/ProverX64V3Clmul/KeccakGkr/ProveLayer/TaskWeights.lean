@@ -113,26 +113,26 @@ end
 
 public section
 
-sym_walk ktwA := run Row.layerCode jumpTargets [143] 132 twA
-sym_walk ktwB := run Row.layerCode jumpTargets [151, 191, 328] 143 twB
-sym_walk ktwB' := run Row.layerCode jumpTargets [] 163 rf51
-sym_walk ktwC := run Row.layerCode jumpTargets [191, 328, 10513, 10514] 163 twC
-sym_walk ktwD := run Row.layerCode jumpTargets [10419, 10420] 191 twD
-sym_walk ktwE := run Row.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 208 twC
-sym_walk ktwE' := run Row.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 218 twC
-sym_walk ktwF := run Row.layerCode jumpTargets [191, 328] 184 twF
+sym_walk ktwA := run Rows.layerCode jumpTargets [143] 132 twA
+sym_walk ktwB := run Rows.layerCode jumpTargets [151, 191, 328] 143 twB
+sym_walk ktwB' := run Rows.layerCode jumpTargets [] 163 rf51
+sym_walk ktwC := run Rows.layerCode jumpTargets [191, 328, 10513, 10514] 163 twC
+sym_walk ktwD := run Rows.layerCode jumpTargets [10419, 10420] 191 twD
+sym_walk ktwE := run Rows.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 208 twC
+sym_walk ktwE' := run Rows.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 218 twC
+sym_walk ktwF := run Rows.layerCode jumpTargets [191, 328] 184 twF
 
-theorem oktwA : ∃ lv, run Row.layerCode jumpTargets [143] 132 twA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTwA].any (·.ok lf)) = true := ⟨_, ktwA, by heavy_decide⟩
-theorem oktwB : ∃ lv, run Row.layerCode jumpTargets [151, 191, 328] 143 twB = some lv ∧ lv.all (fun lf ↦ deadLf twBdead lf || [toTwB].any (·.ok lf)) = true := ⟨_, ktwB, by heavy_decide⟩
-theorem oktwB' : ∃ lv, run Row.layerCode jumpTargets [] 163 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 152 8].any (·.ok lf)) = true := ⟨_, ktwB', by heavy_decide⟩
-theorem oktwC : ∃ lv, run Row.layerCode jumpTargets [191, 328, 10513, 10514] 163 twC = some lv ∧ lv.all (fun lf ↦ deadLf twCdead lf || [toTwC].any (·.ok lf)) = true := ⟨_, ktwC, by heavy_decide⟩
-theorem oktwD : ∃ lv, run Row.layerCode jumpTargets [10419, 10420] 191 twD = some lv ∧
+theorem oktwA : ∃ lv, run Rows.layerCode jumpTargets [143] 132 twA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTwA].any (·.ok lf)) = true := ⟨_, ktwA, by heavy_decide⟩
+theorem oktwB : ∃ lv, run Rows.layerCode jumpTargets [151, 191, 328] 143 twB = some lv ∧ lv.all (fun lf ↦ deadLf twBdead lf || [toTwB].any (·.ok lf)) = true := ⟨_, ktwB, by heavy_decide⟩
+theorem oktwB' : ∃ lv, run Rows.layerCode jumpTargets [] 163 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 152 8].any (·.ok lf)) = true := ⟨_, ktwB', by heavy_decide⟩
+theorem oktwC : ∃ lv, run Rows.layerCode jumpTargets [191, 328, 10513, 10514] 163 twC = some lv ∧ lv.all (fun lf ↦ deadLf twCdead lf || [toTwC].any (·.ok lf)) = true := ⟨_, ktwC, by heavy_decide⟩
+theorem oktwD : ∃ lv, run Rows.layerCode jumpTargets [10419, 10420] 191 twD = some lv ∧
     lv.all (fun lf ↦ deadLf twDdead lf || [toTwD 207 false (.reg .rsi), toTwD 217 true (.un .trunc .W32 (.reg .rsi))].any (·.ok lf)) = true := ⟨_, ktwD, by heavy_decide⟩
-theorem oktwE : ∃ lv, run Row.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 208 twC = some lv ∧ lv.all (fun lf ↦ deadLf twEdead lf || [toTwE].any (·.ok lf)) = true := ⟨_, ktwE, by heavy_decide⟩
-theorem oktwE' : ∃ lv, run Row.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 218 twC = some lv ∧ lv.all (fun lf ↦ deadLf twEdead lf || [toTwE].any (·.ok lf)) = true := ⟨_, ktwE', by heavy_decide⟩
-theorem oktwF : ∃ lv, run Row.layerCode jumpTargets [191, 328] 184 twF = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTwF 191 false, toTwF 328 true].any (·.ok lf)) = true := ⟨_, ktwF, by heavy_decide⟩
+theorem oktwE : ∃ lv, run Rows.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 208 twC = some lv ∧ lv.all (fun lf ↦ deadLf twEdead lf || [toTwE].any (·.ok lf)) = true := ⟨_, ktwE, by heavy_decide⟩
+theorem oktwE' : ∃ lv, run Rows.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] 218 twC = some lv ∧ lv.all (fun lf ↦ deadLf twEdead lf || [toTwE].any (·.ok lf)) = true := ⟨_, ktwE', by heavy_decide⟩
+theorem oktwF : ∃ lv, run Rows.layerCode jumpTargets [191, 328] 184 twF = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTwF 191 false, toTwF 328 true].any (·.ok lf)) = true := ⟨_, ktwF, by heavy_decide⟩
 
-theorem call162 : (162, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call162 : (162, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 /-! ## The numbers -/
 
@@ -193,9 +193,9 @@ theorem ptrW {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) : WordAt
 def twR : List Reg64 := [.r15, .r13, .r11, .r12, .r14, .rbx, .rdi]
 
 /-- **The division of a task's number** by the number of blocks, at either width, to the segment's part of the table. -/
-theorem tw_div (hp : Placed Row.layerCode k) (he : LEntry c) {w : Width} (hw : w = .W32 ∨ w = .W64) {i t held nb : Nat} {code : Row.layerCode[i]? = some (divDir w .r8)} (hh : 0 < held) (hhn : held ≤ nb) (hn : nb ≤ 2 ^ 46) (ht : t < 2 * held)
+theorem tw_div (hp : Placed Rows.layerCode k) (he : LEntry c) {w : Width} (hw : w = .W32 ∨ w = .W64) {i t held nb : Nat} {code : Rows.layerCode[i]? = some (divDir w .r8)} (hh : 0 < held) (hhn : held ≤ nb) (hn : nb ≤ 2 ^ 46) (ht : t < 2 * held)
     (hlt : (t < 2 ^ 32 ∧ held < 2 ^ 32) ∨ w = .W64) (H : AtL k c lines bl c.sp c.pf c.h.proof σc i st)
-    (hwk : ∃ lv, run Row.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] (i + 1) twC = some lv ∧ lv.all (fun lf ↦ deadLf twEdead lf || [toTwE].any (·.ok lf)) = true)
+    (hwk : ∃ lv, run Rows.layerCode jumpTargets [227, 8146, 8147, 8149, 8150] (i + 1) twC = some lv ∧ lv.all (fun lf ↦ deadLf twEdead lf || [toTwE].any (·.ok lf)) = true)
     (rax : reg st.data .rax = BitVec.ofNat 64 t) (rdx : reg st.data .rdx = 0) (r8 : reg st.data .r8 = BitVec.ofNat 64 held) (r12 : reg st.data .r12 = BitVec.ofNat 64 nb) (rbx : reg st.data .rbx = BitVec.ofNat 64 (2 * nb))
     (r14 : reg st.data .r14 = eqb) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl c.sp c.pf c.h.proof σc 227 st' ∧ Ke c tkR [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st' ∧ reg st'.data .r10 = reg st.data .r10 ∧
@@ -239,7 +239,7 @@ theorem tw_div (hp : Placed Row.layerCode k) (he : LEntry c) {w : Width} (hw : w
     omega
 
 /-- **The tasks' loop**, one weight a turn. -/
-theorem tw_loop (hp : Placed Row.layerCode k) (he : LEntry c) (N : Nums c P d) {nb held : Nat} (hnb : nb = 2 ^ (P - 5)) (hh : held = heldOf c.w.written nb) {bl0 : List Region} (Hs : AtL k c lines ((wt, 24 * (2 * held)) :: bl0) c.sp c.pf c.h.proof σc 191 s)
+theorem tw_loop (hp : Placed Rows.layerCode k) (he : LEntry c) (N : Nums c P d) {nb held : Nat} (hnb : nb = 2 ^ (P - 5)) (hh : held = heldOf c.w.written nb) {bl0 : List Region} (Hs : AtL k c lines ((wt, 24 * (2 * held)) :: bl0) c.sp c.pf c.h.proof σc 191 s)
     (hb : (eqb, 24 * (2 * nb)) ∈ bl0) (hE : EsF s.data.dmem eqb (2 * nb) (eqF c)) (f0 : FWs c s.data.dmem [(112, c.wit)]) (r11 : reg s.data .r11 = BitVec.ofNat 64 1) (r12 : reg s.data .r12 = BitVec.ofNat 64 nb)
     (r13 : reg s.data .r13 = BitVec.ofNat 64 (2 * held)) (r14 : reg s.data .r14 = eqb) (r15 : reg s.data .r15 = wt) (rbx : reg s.data .rbx = BitVec.ofNat 64 (2 * nb)) :
     ∀ m i, m + 1 + i = 2 * held → ∀ st, AtL k c lines ((wt, 24 * (2 * held)) :: bl0) c.sp c.pf c.h.proof σc 191 st → Ke c twR [(0, 16)] (fun _ ↦ False) (InRange wt (24 * (2 * held))) σc σc s st → reg st.data .rsi = BitVec.ofNat 64 i →
@@ -353,7 +353,7 @@ theorem RoundsAt.same {bl : List Region} {dm dm' : DataMem} (h : RoundsAt d dm r
   rwa [show rounds + BitVec.ofNat 64 0 = rounds from BitVec.add_zero _] at this
 
 /-- **The weights of the tasks**, in a block of their own. -/
-theorem weights_run (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d) (Q : At132 k c P d rounds eqb lines σc st) :
+theorem weights_run (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d) (Q : At132 k c P d rounds eqb lines σc st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ wt σ', At328 k c P d rounds eqb wt lines σ' st') st := by
   have hP := N.low
   have hN := N.high

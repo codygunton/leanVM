@@ -189,9 +189,9 @@ theorem Pl.sub (h : Pl k c lines bl sp' pf' pv σc i R L ms st) {R' : List (Nat 
   ⟨h.toAtL, h.fr.mono fun _ hq ↦ hq.sub hR, h.hp.mono fun _ ⟨b, hb, hq⟩ ↦ ⟨b, hL hb, hq⟩⟩
 
 /-- **A walk from a place that writes only the frame**, all of whose leaves are at `T`. -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.AtL.walk (hp : Placed Row.layerCode k) (he : LEntry c) (h : AtL k c lines bl sp' pf' pv σc i st) {rs : List (BitVec 64 × Nat)} (hrs : ∀ e ∈ rs, Reg1 c.dc st.data e) {ret : BitVec 64}
+theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.AtL.walk (hp : Placed Rows.layerCode k) (he : LEntry c) (h : AtL k c lines bl sp' pf' pv σc i st) {rs : List (BitVec 64 × Nat)} (hrs : ∀ e ∈ rs, Reg1 c.dc st.data e) {ret : BitVec 64}
     {jt : List (Nat × Nat)} {cuts : List Nat} {S0 : SState} (hm : Match (LEnv st.data c.dc rs ((List.range rs.length).map (· + 1)) ret) S0 st.data) {T : To} (hT : T.hp = [])
-    (hw : ∃ lv, run Row.layerCode jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ [T].any (·.ok lf)) = true) (hret : T.stop.RetOk (LEnv st.data c.dc rs ((List.range rs.length).map (· + 1)) ret) k)
+    (hw : ∃ lv, run Rows.layerCode jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ [T].any (·.ok lf)) = true) (hret : T.stop.RetOk (LEnv st.data c.dc rs ((List.range rs.length).map (· + 1)) ret) k)
     {Q : MachineState → Prop} (cont : ∀ st', Went k c lines bl sp' pf' pv σc (LEnv st.data c.dc rs ((List.range rs.length).map (· + 1)) ret) T st st' → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have L0 := h.run.lst he h.rsp h.df

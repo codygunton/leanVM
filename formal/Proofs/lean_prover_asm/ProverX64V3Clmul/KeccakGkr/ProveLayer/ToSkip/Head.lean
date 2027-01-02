@@ -23,7 +23,7 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (drive drive_bind eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -45,7 +45,7 @@ variable [Host] {rt : Runtime} {S Sl k d T : Nat} {a : LayerArgs} {m0 : MachineD
   {st : MachineState}
 
 /-- **From the ternary points' sums to the first skip round**, or a refused allocation. -/
-theorem sums_to_head (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d)
+theorem sums_to_head (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d)
     (hb : 5 ≤ packLog a.steps ∧ ProverAsm.Model.KeccakGkr.Layer.BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)))
     (hlen : a.claim.point.length = packLog a.steps + 1) (hpc : st.pc = Host.addrOf (k + 2952)) (V : SumsCut rt S a d m0 lines P Q e p Z x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2975) ∧ ∃ q σ', RoundHead rt S a d 0 m0 lines ⟨P, Q, e, p, Z, q⟩

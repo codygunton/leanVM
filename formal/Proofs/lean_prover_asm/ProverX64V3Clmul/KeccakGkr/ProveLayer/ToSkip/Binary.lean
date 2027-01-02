@@ -27,7 +27,7 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -96,7 +96,7 @@ structure BiIn (c : LCall) (bl : List Region) (h x : E) (l : Nat → List E) (PP
   els : ∀ q < 32, ElemsAt s.data.dmem (PP + BitVec.ofNat 64 (1128 * q)) 47 fun i ↦ (l q).getD i 0
   w : ∀ p ∈ [(112, (toF h).c0), (120, (toF h).c1), (48, (toF x).c0), (56, (toF x).c1), (80, (toF x).c2), (88, (toF x).c0 ^^^ (toF x).c1), (176, (toF x).c0 ^^^ (toF x).c2), (184, (toF x).c1 ^^^ (toF x).c2)], WordAt s.data.dmem (c.l + BitVec.ofNat 64 p.1) 8 p.2.toNat
 
-theorem bi_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : BiIn c bl h x l PP s) (R : LRun c lines bl sp' pf' pv σc s.data) (hq : q < 16) (P : BiAt k c lines bl sp' pf' pv σc g h x l PP s 2055 q st) :
+theorem bi_step (hp : Placed Rows.layerCode k) (he : LEntry c) (I : BiIn c bl h x l PP s) (R : LRun c lines bl sp' pf' pv σc s.data) (hq : q < 16) (P : BiAt k c lines bl sp' pf' pv σc g h x l PP s 2055 q st) :
     Eventually (step1 Host.exe) (BiAt k c lines bl sp' pf' pv σc g h x l PP s (if q = 15 then 2245 else 2055) (q + 1)) st := by
   have Bl := P.ke.blk he R (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩
   have hin : ∀ i < 19176, InRange PP 36096 (PP + BitVec.ofNat 64 (1128 * q) + BitVec.ofNat 64 i) := fun i hi ↦ by rw [Prove.add_add_ofNat]; exact inRange_of_lt _ (by omega)
@@ -129,7 +129,7 @@ theorem bi_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : BiIn c bl h x
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
         rcases hab with rfl | rfl <;> dsimp only at hin <;> omega
 
-theorem bi_loop (hp : Placed Row.layerCode k) (he : LEntry c) (I : BiIn c bl h x l PP s) (R : LRun c lines bl sp' pf' pv σc s.data) : ∀ m q, m + 1 + q = 16 → ∀ st, BiAt k c lines bl sp' pf' pv σc g h x l PP s 2055 q st →
+theorem bi_loop (hp : Placed Rows.layerCode k) (he : LEntry c) (I : BiIn c bl h x l PP s) (R : LRun c lines bl sp' pf' pv σc s.data) : ∀ m q, m + 1 + q = 16 → ∀ st, BiAt k c lines bl sp' pf' pv σc g h x l PP s 2055 q st →
     Eventually (step1 Host.exe) (BiAt k c lines bl sp' pf' pv σc g h x l PP s 2245 16) st := by
   intro m
   induction m with
@@ -161,7 +161,7 @@ section
 variable [Host] {k S Sl : Nat} {rt : Runtime} {a : LayerArgs} {d : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs1} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {Q e : BitVec 64}
 
 /-- **The start of the loop over the packs.** -/
-theorem bi_head (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hlen : 4 < a.claim.point.length) (H : AtL k (a.call rt S m0) lines (fieldBlocks P Q e) sp pf pv σc 2036 st) (F : FieldCut rt S a d m0 lines P Q e x sp pf pv σc st.data) :
+theorem bi_head (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (hlen : 4 < a.claim.point.length) (H : AtL k (a.call rt S m0) lines (fieldBlocks P Q e) sp pf pv σc 2036 st) (F : FieldCut rt S a d m0 lines P Q e x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ Ke (a.call rt S m0) [.r13] [(0, 16), (112, 128)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st' ∧ reg st'.data .r15 = a.pb.1 + 96#64 ∧
       BiIn (a.call rt S m0) (fieldBlocks P Q e) (a.claim.point.getD 4 0) x.s (fun q ↦ ((perPackOf a d).getD q #[]).toList) P.perPack st' ∧
       BiAt k (a.call rt S m0) lines (fieldBlocks P Q e) sp pf pv σc (1 + a.claim.point.getD 4 0) (a.claim.point.getD 4 0) x.s (fun q ↦ ((perPackOf a d).getD q #[]).toList) P.perPack st' 2055 0 st') st := by
@@ -234,7 +234,7 @@ theorem bi_head (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hl
   · rw [BitVec.xor_comm (toF h).c0, BitVec.xor_comm (toF h).c1]; exact a5
 
 /-- **The binary points' sums.** -/
-theorem binary_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (hlen : 4 < a.claim.point.length) (hpc : st.pc = Host.addrOf (k + 2036)) (F : FieldCut rt S a d m0 lines P Q e x sp pf pv σc st.data) :
+theorem binary_run (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (hlen : 4 < a.claim.point.length) (hpc : st.pc = Host.addrOf (k + 2036)) (F : FieldCut rt S a d m0 lines P Q e x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! "malloc" ∧ retOf st'.data = Host.addrOf (k + 2253) ∧ BinaryCut rt S a d m0 lines P Q e x sp pf pv σc st'.data) st := by
   have H0 : AtL k (a.call rt S m0) lines (fieldBlocks P Q e) sp pf pv σc 2036 st := ⟨⟨F.rsp.trans (lf_eq (a.call rt S m0) 0), F.rbp, F.df, F.saved, F.run⟩, hpc⟩
   refine (bi_head hp he hlen H0 F).bind fun st1 ⟨K1, r15, I, P1⟩ ↦ ?_

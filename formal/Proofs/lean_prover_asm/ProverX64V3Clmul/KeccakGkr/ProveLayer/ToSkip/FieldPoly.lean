@@ -146,7 +146,7 @@ section
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {f : F192} {tb : Nat → Nat → Limbs} {Q : BitVec 64}
 
 /-- **The element's polynomial**, and the long division's start. -/
-theorem poly_run (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1716 st) (hQ : (Q, 147456) ∈ bl) (rbx : reg st.data .rbx = f.c0) (rcx : reg st.data .rcx = f.c1) (rax : reg st.data .rax = f.c2)
+theorem poly_run (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1716 st) (hQ : (Q, 147456) ∈ bl) (rbx : reg st.data .rbx = f.c0) (rcx : reg st.data .rcx = f.c1) (rax : reg st.data .rax = f.c2)
     (hw : WordAt st.data.dmem (c.l + BitVec.ofNat 64 112) 8 Q.toNat) (ht : Layer.RoundAdd.WordsAt st.data.dmem Q (3 * 256 * 24) fun n ↦ (tb (n / 768) (n % 768 / 3) (n % 3)).toNat) {x15 x13 : BitVec 64}
     (w15 : WordAt st.data.dmem (c.l + BitVec.ofNat 64 576) 8 x15.toNat) (w13 : WordAt st.data.dmem (c.l + BitVec.ofNat 64 336) 8 x13.toNat) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1993 st' ∧ Ke c [] [(0, 16), (5328, 5352), (11472, 11528)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st' ∧ reg st'.data .r15 = x15 ∧ reg st'.data .r13 = x13 ∧

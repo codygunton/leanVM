@@ -101,22 +101,22 @@ def toBn : To where
 end
 
 public section
-sym_walk kbh := run Row.layerCode jumpTargets [2055] 2036 bhS
-sym_walk kb1 := run Row.layerCode jumpTargets [2062] 2055 b1S
-sym_walk kb2 := run Row.layerCode jumpTargets [2110] 2107 b2S
-sym_walk kb3 := run Row.layerCode jumpTargets [2055, 2245] 2156 (b3S 0)
-sym_walk kbm := run Row.layerCode jumpTargets [] 2245 (libS "memcpy")
-sym_walk kbn := run Row.layerCode jumpTargets [] 2249 (libS "malloc")
-sym_walk kL2 := run Row.layerCode jumpTargets [2083] L2.head.i L2.head.S
-sym_walk kL2c := run Row.layerCode jumpTargets [2062, 2107] L2.midC.i L2.midC.S
-sym_walk kL3 := run Row.layerCode jumpTargets [2131] L3.head.i L3.head.S
-sym_walk kL3c := run Row.layerCode jumpTargets [2110, 2156] L3.midC.i L3.midC.S
+sym_walk kbh := run Rows.layerCode jumpTargets [2055] 2036 bhS
+sym_walk kb1 := run Rows.layerCode jumpTargets [2062] 2055 b1S
+sym_walk kb2 := run Rows.layerCode jumpTargets [2110] 2107 b2S
+sym_walk kb3 := run Rows.layerCode jumpTargets [2055, 2245] 2156 (b3S 0)
+sym_walk kbm := run Rows.layerCode jumpTargets [] 2245 (libS "memcpy")
+sym_walk kbn := run Rows.layerCode jumpTargets [] 2249 (libS "malloc")
+sym_walk kL2 := run Rows.layerCode jumpTargets [2083] L2.head.i L2.head.S
+sym_walk kL2c := run Rows.layerCode jumpTargets [2062, 2107] L2.midC.i L2.midC.S
+sym_walk kL3 := run Rows.layerCode jumpTargets [2131] L3.head.i L3.head.S
+sym_walk kL3c := run Rows.layerCode jumpTargets [2110, 2156] L3.midC.i L3.midC.S
 
-theorem okbh : ∃ lv, run Row.layerCode jumpTargets [2055] 2036 bhS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toBh].any (·.ok lf)) = true := ⟨_, kbh, by heavy_decide⟩
-theorem okb1 : ∃ lv, run Row.layerCode jumpTargets [2062] 2055 b1S = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toB1].any (·.ok lf)) = true := ⟨_, kb1, by heavy_decide⟩
-theorem okb2 : ∃ lv, run Row.layerCode jumpTargets [2110] 2107 b2S = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toB2].any (·.ok lf)) = true := ⟨_, kb2, by heavy_decide⟩
-theorem okbm : ∃ lv, run Row.layerCode jumpTargets [] 2245 (libS "memcpy") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toBm].any (·.ok lf)) = true := ⟨_, kbm, by heavy_decide⟩
-theorem okbn : ∃ lv, run Row.layerCode jumpTargets [] 2249 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toBn].any (·.ok lf)) = true := ⟨_, kbn, by heavy_decide⟩
+theorem okbh : ∃ lv, run Rows.layerCode jumpTargets [2055] 2036 bhS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toBh].any (·.ok lf)) = true := ⟨_, kbh, by heavy_decide⟩
+theorem okb1 : ∃ lv, run Rows.layerCode jumpTargets [2062] 2055 b1S = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toB1].any (·.ok lf)) = true := ⟨_, kb1, by heavy_decide⟩
+theorem okb2 : ∃ lv, run Rows.layerCode jumpTargets [2110] 2107 b2S = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toB2].any (·.ok lf)) = true := ⟨_, kb2, by heavy_decide⟩
+theorem okbm : ∃ lv, run Rows.layerCode jumpTargets [] 2245 (libS "memcpy") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toBm].any (·.ok lf)) = true := ⟨_, kbm, by heavy_decide⟩
+theorem okbn : ∃ lv, run Rows.layerCode jumpTargets [] 2249 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toBn].any (·.ok lf)) = true := ⟨_, kbn, by heavy_decide⟩
 
 /-- Word `t` of a pack's sum, as the code makes it. -/
 @[expose] def b3W (t : Nat) : Sym := ((kb3.S0.mem.find? fun w ↦ w.off = 11472 + 8 * t).map (·.v)).getD (.lit 0)
@@ -131,7 +131,7 @@ theorem b3W_ok : ((List.range 3).all fun t ↦ Round.isLimb atB [.m [0] [1], .m 
 theorem okb3 : ((List.range 16).all fun q ↦ walkOk [2055, 2245] 2156 (b3S q) [] [toB3 q]) = true := by heavy_decide
 
 /-- The checks of the loop at `2062`. -/
-theorem L2_ok [Kraken.Labels] : L2.Ok Row.layerCode jumpTargets := by
+theorem L2_ok [Kraken.Labels] : L2.Ok Rows.layerCode jumpTargets := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ L2.midC kL2.S0) HL.gs []).any fun e ↦ roStage [] HL.gs L2.xr L2.head L2.midC kL2.S0 [] e && (L2.two kL2c.S0).all (L2.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with
@@ -139,7 +139,7 @@ theorem L2_ok [Kraken.Labels] : L2.Ok Row.layerCode jumpTargets := by
   | some e => exact ⟨_, L2.two kL2c.S0, e, kL2, (Bool.and_eq_true_iff.mp h).1, kL2c, (Bool.and_eq_true_iff.mp h).2⟩
 
 /-- The checks of the loop at `2110`. -/
-theorem L3_ok [Kraken.Labels] : L3.Ok Row.layerCode jumpTargets := by
+theorem L3_ok [Kraken.Labels] : L3.Ok Rows.layerCode jumpTargets := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ L3.midC kL3.S0) HL.gs []).any fun e ↦ roStage [] HL.gs L3.xr L3.head L3.midC kL3.S0 [] e && (L3.two kL3c.S0).all (L3.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with

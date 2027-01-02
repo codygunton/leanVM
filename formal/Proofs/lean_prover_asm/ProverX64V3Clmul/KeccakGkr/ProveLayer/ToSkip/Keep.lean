@@ -19,7 +19,7 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState)
 open ProverAsm.Model.KeccakGkr.Callees (toF)
 open ProverX64V3Clmul.KeccakGkr.Prove (add_add_ofNat drive)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 @[expose] public section
 
@@ -81,7 +81,7 @@ theorem Words2.congr {P : Ptrs1} {dd : Nat} (h : Words2 a dd m0 P m) (hd : Same 
 /-- **The common part in the next state.** -/
 theorem Common.next [Kraken.Labels] {rt : Runtime} {S d1 r r' : Nat} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs1} {bl bl' : List Region} {x x' : LayerState} {sp sp' : Sponge} {pf pf' : List UInt8} {pv pv' : VecHdr}
     {σc σ' : RtState} (h : Common rt S a d1 r m0 lines P bl x sp pf pv σc m) (hr : LRun (a.call rt S m0) lines' bl' sp' pf' pv' σ' m') (hb : reg m' .rbp = rspOf m0 - 8#64) (hdf : m'.df = false)
-    (hs : ProverAsm.Contract.Prove.Cut.Saved (Row.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 commonR) m.dmem m'.dmem) (hp : Same (BlB P.blocks) m.dmem m'.dmem) (hg : sp'.ground = none)
+    (hs : ProverAsm.Contract.Prove.Cut.Saved (ProverAsm.Contract.Bus.Rows.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 commonR) m.dmem m'.dmem) (hp : Same (BlB P.blocks) m.dmem m'.dmem) (hg : sp'.ground = none)
     (hv : Prove.drive (a.at_ d1 r') a.sponge a.proof = some (x', sp', pf')) : Common rt S a d1 r' m0 lines' P bl' x' sp' pf' pv' σ' m' :=
   ⟨hr, hb, hdf, hs, h.words0.congr (hd.mono fun _ h ↦ h.sub (by decide)), h.words1.congr (hd.mono fun _ h ↦ h.sub (by decide)),
     Words2.congr h.words2 (hd.mono fun _ h ↦ h.sub (by decide)) hp, hg, hv⟩

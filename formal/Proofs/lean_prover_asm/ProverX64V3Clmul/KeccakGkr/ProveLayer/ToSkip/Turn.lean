@@ -120,7 +120,7 @@ omit [Host] in
 theorem ternary_room : ∀ i < 4, ∀ b < 2 ^ (3 - i), 3 * ternary b + 3 ≤ 3 ^ (4 - i) := by decide +kernel
 
 /-- **A turn.** -/
-theorem tu_step (hp : Placed Row.layerCode k) (he : LEntry c) {i b : Nat} (hi : i < 4) (hb : b < 2 ^ (3 - i)) {u z : BitVec 64} (hu : (u, 24 * 2 ^ (3 - i)) ∈ bl) (hz : (z, 24 * 3 ^ (4 - i)) ∈ bl) {T : Nat → Nat → E} {e f : Nat → E}
+theorem tu_step (hp : Placed Rows.layerCode k) (he : LEntry c) {i b : Nat} (hi : i < 4) (hb : b < 2 ^ (3 - i)) {u z : BitVec 64} (hu : (u, 24 * 2 ^ (3 - i)) ∈ bl) (hz : (z, 24 * 3 ^ (4 - i)) ∈ bl) {T : Nat → Nat → E} {e f : Nat → E}
     (R : LRun c lines bl sp' pf' pv σc s0.data) (E0 : ElemsAt s0.data.dmem u (2 ^ (3 - i)) e) (E1 : ElemsAt s0.data.dmem z (3 ^ (4 - i)) f) (w : WordAt s0.data.dmem (c.l + BitVec.ofNat 64 328) 8 (3 ^ (4 - i)))
     (hT : ∀ t < 3, T t (b + 1) = e b * f (3 * ternary b + t) + T t b) (P : TuAt k c lines bl sp' pf' pv σc u z (2 ^ (3 - i)) T s0 2997 b st) :
     Eventually (step1 Host.exe) (TuAt k c lines bl sp' pf' pv σc u z (2 ^ (3 - i)) T s0 (if b + 1 = 2 ^ (3 - i) then 3163 else 2997) (b + 1)) st := by
@@ -189,7 +189,7 @@ theorem tu_step (hp : Placed Row.layerCode k) (he : LEntry c) {i b : Nat} (hi : 
     W5.reg (v := .ptr 1 (24 * (b + 1))) (by simp [toTt]) (ev_ptrR rfl (24 * (b + 1))), W5.reg (v := .ptr 1 (24 * 2 ^ (3 - i))) (by simp [toTt]) (ev_ptrR rfl (24 * 2 ^ (3 - i))), W5.reg (v := .lit (b + 1)) (by simp [toTt]) rfl, ra, v1, v2, v3, v0⟩
 
 /-- **The three sums of round `i`.** -/
-theorem sums_run (hp : Placed Row.layerCode k) (he : LEntry c) {i : Nat} (hi : i < 4) {u z : BitVec 64} (hu : (u, 24 * 2 ^ (3 - i)) ∈ bl) (hz : (z, 24 * 3 ^ (4 - i)) ∈ bl) {T : Nat → Nat → E} {e f : Nat → E}
+theorem sums_run (hp : Placed Rows.layerCode k) (he : LEntry c) {i : Nat} (hi : i < 4) {u z : BitVec 64} (hu : (u, 24 * 2 ^ (3 - i)) ∈ bl) (hz : (z, 24 * 3 ^ (4 - i)) ∈ bl) {T : Nat → Nat → E} {e f : Nat → E}
     (H : AtL k c lines bl sp' pf' pv σc 2983 s0) (rbx : reg s0.data .rbx = z) (E0 : ElemsAt s0.data.dmem u (2 ^ (3 - i)) e) (E1 : ElemsAt s0.data.dmem z (3 ^ (4 - i)) f) (w : WordAt s0.data.dmem (c.l + BitVec.ofNat 64 328) 8 (3 ^ (4 - i)))
     (w1 : WordAt s0.data.dmem (c.l + BitVec.ofNat 64 5336) 8 u.toNat) (w2 : WordAt s0.data.dmem (c.l + BitVec.ofNat 64 5344) 8 (2 ^ (3 - i))) (hT0 : ∀ t < 3, T t 0 = 0) (hT : ∀ b < 2 ^ (3 - i), ∀ t < 3, T t (b + 1) = e b * f (3 * ternary b + t) + T t b) :
     Eventually (step1 Host.exe) (TuAt k c lines bl sp' pf' pv σc u z (2 ^ (3 - i)) T s0 3163 (2 ^ (3 - i))) s0 := by

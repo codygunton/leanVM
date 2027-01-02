@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RunStep
-public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RowText
+public import ProverX64V3Clmul.KeccakGkr.Rows.Layer
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Heap
 
 /-!
@@ -22,7 +22,7 @@ open ProverAsm.Statement.TranscriptTier (PsHeap psSize InRegions Region ProverSt
 open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
 open LeanVM.Parameters LeanVM.Protocol.Compile
-open Row (lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf)
 
 @[expose] public section
 

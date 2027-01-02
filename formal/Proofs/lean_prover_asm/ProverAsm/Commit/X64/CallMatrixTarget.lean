@@ -11,6 +11,7 @@ import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 import Bridge.ProverX64V3Clmul.Code.Whir.LigeroWitnessOpen
 import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedBasis
 import Bridge.ProverX64V3Clmul.Code.Witness.Closure0Closure2
+import ProverAsm.Commit.X64.CallIndex
 import ProverAsm.Commit.X64.Complete.Spec
 import ProverAsm.Commit.X64.LeafHash.Placed
 import ProverAsm.Commit.X64.Merkle.Spec
@@ -36,19 +37,6 @@ namespace Deployment.C2.Target
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Keccak
 open ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul
-
-/-- The directives of the direct calls of `callee` in `code`, in order: the call `callq callee`. Repeated call sites are told apart by their ordinal
-in the *placed function*. -/
-def directCalls (code : List Directive) (callee : Label) : List Nat :=
-  code.zipIdx.filterMap fun
-    | (.instr (.regular _ _ (.call (.rel (.sub (.label name) .after_current_instruction)))), i) =>
-        if name = callee then some i else none
-    | _ => none
-
-/-- **The directive of the `n`-th direct call of `callee`** in `code`: computed from the pinned code, never written by hand. It is `code.length`, a
-directive that does not exist, if there is no such call (`isCallTo` is then false). A text that names a call site of a function takes this number. -/
-def callIndex (code : List Directive) (callee : Label) (n : Nat := 0) : Nat :=
-  ((directCalls code callee)[n]?).getD code.length
 
 /-- `d` is the direct call of `l`. -/
 private def directCall (d : Directive) (l : Kraken.Label) : Bool :=

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.KeccakGkr.Skip (SkipModel SkipConstsAt SkipConstFp lcpi lc
 open ProverX64V3Clmul.Field.Powers (oneLabel spillLabel spillBytes F192At)
 open ProverAsm.FieldE (F192)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 

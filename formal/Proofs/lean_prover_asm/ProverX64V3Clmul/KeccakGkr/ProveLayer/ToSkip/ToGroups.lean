@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
 open Layer.MuAt (muAtLabel muFrame)
 open ProverX64V3Clmul.Field.Powers (powersFrame)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 open ProverX64V3Clmul.Mle.EqTab (frameSize)
 open ProverX64V3Clmul.Mle.FillTab (stackFor)
 open ProverAsm.Model.KeccakGkr.Stage (layerView packLog)
@@ -44,7 +44,7 @@ public section
 variable [Host] {k S Sl Sc Si T : Nat} {rt : Runtime} {a : LayerArgs} {d : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs1} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState}
 
 /-- **From the claim's value to the skip phase.** -/
-theorem to_groups (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hev : PolyEvalAt rt Si) (hSi : Fits (a.call rt S m0) (Si + PolyEval.frameBytes + powersFrame))
+theorem to_groups (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hev : PolyEvalAt rt Si) (hSi : Fits (a.call rt S m0) (Si + PolyEval.frameBytes + powersFrame))
     (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : Fits (a.call rt S m0) (frameSize + stackFor (T - 3) Sc)) (hpc : st.pc = Kraken.label! "calloc") (hret : retOf st.data = Host.addrOf (k + 1417))
     (V : ValueCut rt S a d m0 lines P x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2425) ∧ ∃ Q e p g lines' σ', GroupsCut rt S a d m0 lines' P Q e p g x sp pf pv σ' st'.data) st := by
@@ -56,7 +56,7 @@ theorem to_groups (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (h
   exact (groups_run hp L he N heq hSc hSe p4 C4).mono fun _ h ↦ h.imp_left fun ⟨h1, g, l', σ5, h2⟩ ↦ ⟨h1, Q, e, p, g, l', σ5, h2⟩
 
 /-- **From the product polynomial in the transcript (`1239`) to the skip phase (`2425`).** Conditions not shown together: no example state yet. -/
-theorem product_to_groups {Sq Sm Sw : Nat} (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Fits (a.call rt S m0) Sq) (hmul : EMulSpec Sm)
+theorem product_to_groups {Sq Sm Sw : Nat} (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Fits (a.call rt S m0) Sq) (hmul : EMulSpec Sm)
     (hSm : Fits (a.call rt S m0) Sm) (hmu : MuAtAt rt Sw) (hSw : Fits (a.call rt S m0) (Sw + muFrame + powersFrame)) (hg0 : a.sponge.ground = none) (hlen : a.claim.point.length = packLog a.steps + 1)
     (hb : 5 ≤ packLog a.steps ∧ ProverAsm.Model.KeccakGkr.Layer.BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)))
     (hev : PolyEvalAt rt Si) (hSi : Fits (a.call rt S m0) (Si + PolyEval.frameBytes + powersFrame)) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : Fits (a.call rt S m0) (frameSize + stackFor (T - 3) Sc))

@@ -21,7 +21,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Statement.TranscriptTier (InRegions Region VecHdr psSize)
 open ProverAsm.Contract.Prove.Cut (Saved)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (rbpSlots)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (scratchBlocks inRange_of_lt eq_add_of_inRange)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer (code jumpTargets)
@@ -166,7 +166,7 @@ theorem stepTest {Q' : (Nat → BitVec 64) → Prop} {σ : List (Nat × Sym)} {l
     (hp : Placed code k) (he : LEntry c) (hA : Pl k c A x fr F Q g st)
     (hw : run code jumpTargets cts A.i A.S = some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var r) (.var r)) (.lit 0), true)], Sn, .call rawVecHandleErrorLabel A.ret⟩,
       ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var r) (.var r)) (.lit 0), false)], S1, .at B.i⟩])
-    (hi : (i, some l) ∈ callsIn Row.layerCode 0 Row.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hAi : A.i = i + 1)
+    (hi : (i, some l) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hAi : A.i = i + 1)
     (hrdi : Sn.reg .rdi = some (.lit 8)) (hl : offLim lim fr = true) (hok : edgeT σ A B B.rs.length S1 lim [] [] = true)
     (hans : (g r = 0 ∧ NullFrom s0 f st) ∨ g r ≠ 0) (hQ : g r ≠ 0 → Q' (gOf σ (A.envAt k g st.data))) :
     Goes k s0 (fun st' ↦ Pl k c B x fr F Q' (gOf σ (A.envAt k g st.data)) st') st := fun hr0 ↦ by

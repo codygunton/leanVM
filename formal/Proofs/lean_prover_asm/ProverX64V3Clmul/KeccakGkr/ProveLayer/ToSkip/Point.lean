@@ -40,7 +40,7 @@ open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten)
 open Layer.MuAt (muAtLabel muFrame)
 open ProverX64V3Clmul.Field.Powers (powersFrame)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -240,7 +240,7 @@ structure AtMu [Host] (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (
   low : LowAt st.data.dmem (lf c.m0 32) s
 
 /-- **From the draw to `mu_at`** (1239 to its call before 1282). -/
-theorem point_arg (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Fits (a.call rt S m0) Sq) (hmul : EMulSpec Sm) (hSm : Fits (a.call rt S m0) Sm)
+theorem point_arg (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Fits (a.call rt S m0) Sq) (hmul : EMulSpec Sm) (hSm : Fits (a.call rt S m0) Sm)
     (hgr : sp.ground = none) (hpc : st.pc = Host.addrOf (k + 1239)) (H : ProductCut rt S a d m0 lines P sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (AtMu k (a.call rt S m0) lines P (sampled sp).2 pf pv σc (keccakLayerPoint (sampled sp).1) st.data.dmem) st := by
   have hlf : ∀ o, lf m0 o = (a.call rt S m0).l + BitVec.ofNat 64 (o + 16) := lf_eq (a.call rt S m0)
@@ -331,9 +331,9 @@ theorem point_arg (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (
         exact ⟨by rw [lf_eq c]; exact v0, by rw [show lf c.m0 32 + 8#64 = lf c.m0 40 from lf_add c.m0 32 8, lf_eq c]; exact v1⟩ }
 
 /-- **The point** (1239 to 1282), or a refused allocation of `mu_at`. Conditions not shown together: no example state yet. -/
-theorem point_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Fits (a.call rt S m0) Sq) (hmul : EMulSpec Sm) (hSm : Fits (a.call rt S m0) Sm) (hmu : MuAtAt rt Sw)
+theorem point_run (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (hdup : DuplexSpec) (hsq : ESquareSpec Sq) (hSq : Fits (a.call rt S m0) Sq) (hmul : EMulSpec Sm) (hSm : Fits (a.call rt S m0) Sm) (hmu : MuAtAt rt Sw)
     (hSw : Fits (a.call rt S m0) (Sw + muFrame + powersFrame)) (hg0 : a.sponge.ground = none) (hpc : st.pc = Host.addrOf (k + 1239)) (H : ProductCut rt S a d m0 lines P sp pf pv σc st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 1282) ∧ ∃ x sp' σ', PointCut rt S a d m0 lines P x sp' pf pv σ' st'.data) ∨ Row.LayerRefused k st st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 1282) ∧ ∃ x sp' σ', PointCut rt S a d m0 lines P x sp' pf pv σ' st'.data) ∨ Refused k st st') st := by
   have hgr := sendList_ground _ H.drive hg0
   refine (eventually_reaches (point_arg hp he hdup hsq hSq hmul hSm hgr hpc H)).bind fun s1 ⟨C, hre⟩ ↦ ?_
   have hdr := drive_point H.drive

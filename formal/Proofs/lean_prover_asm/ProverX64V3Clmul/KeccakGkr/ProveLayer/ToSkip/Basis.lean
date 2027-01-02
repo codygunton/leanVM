@@ -26,7 +26,7 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (drive drive_bind eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -46,8 +46,8 @@ end
 
 public section
 
-sym_walk kml := run Row.layerCode jumpTargets [] 1598 (libS "malloc")
-theorem okml : ∃ lv, run Row.layerCode jumpTargets [] 1598 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toMl].any (·.ok lf)) = true := ⟨_, kml, by heavy_decide⟩
+sym_walk kml := run Rows.layerCode jumpTargets [] 1598 (libS "malloc")
+theorem okml : ∃ lv, run Rows.layerCode jumpTargets [] 1598 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toMl].any (·.ok lf)) = true := ⟨_, kml, by heavy_decide⟩
 
 /-- **The elimination finds every pivot**: the point of a layer's state is a layer point. -/
 theorem point_basis {a : LayerArgs} {d r : Nat} {sp : Sponge} {pf : List UInt8} {x : LayerState} (h : drive (a.at_ d r) a.sponge a.proof = some (x, sp, pf)) : (PowerBasis.new (toF x.s)).isSome := by
@@ -87,7 +87,7 @@ structure ColsDone [Host] (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Na
   bls : BlSame bl s.data.dmem st.data.dmem
 
 /-- The instance weights' sum and the elimination. -/
-theorem cols_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (hpc : st.pc = Kraken.label! "calloc") (hret : retOf st.data = Host.addrOf (k + 1417)) (V : ValueCut rt S a d m0 lines P x sp pf pv σc st.data)
+theorem cols_run (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (hpc : st.pc = Kraken.label! "calloc") (hret : retOf st.data = Host.addrOf (k + 1417)) (V : ValueCut rt S a d m0 lines P x sp pf pv σc st.data)
     {cs : Nat → Nat → Column} (cs0 : cs 0 = initColumns (toF x.s)) (cstep : ∀ r < 192, ∃ p, pivot (cs r) r = some p ∧ cs (r + 1) = eliminate (swapCols (cs r) r p) r) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ q σ', ColsDone k (a.call rt S m0) lines P.blocks sp pf pv σ' P.packW q (cs 192) x.s st st') st := by
   have hrsp : rspOf st.data = (a.call rt S m0).l + BitVec.ofNat 64 8 := by
@@ -120,7 +120,7 @@ theorem cols_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he
     (B1.trans B2).trans (K4.blk he H2.run hPb fun b hb t ht ↦ ⟨id, H2.run.head_off he hb ht⟩)⟩
 
 /-- **The power basis.** -/
-theorem basis_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (hpc : st.pc = Kraken.label! "calloc") (hret : retOf st.data = Host.addrOf (k + 1417)) (V : ValueCut rt S a d m0 lines P x sp pf pv σc st.data) :
+theorem basis_run (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (hpc : st.pc = Kraken.label! "calloc") (hret : retOf st.data = Host.addrOf (k + 1417)) (V : ValueCut rt S a d m0 lines P x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 1661) ∧ ∃ Q σ', BasisCut rt S a d m0 lines P Q x sp pf pv σ' st'.data) st := by
   have hs := point_basis V.drive
   obtain ⟨cs, cs0, cstep, cend⟩ := steps_of_some hs

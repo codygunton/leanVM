@@ -99,33 +99,33 @@ end
 
 public section
 
-sym_walk kpcA := run Row.layerCode jumpTargets [] 883 (libS "malloc")
-sym_walk kpcB := run Row.layerCode jumpTargets [893, 10522] 887 pcB
-sym_walk kpcC := run Row.layerCode jumpTargets [897] 893 pcC
-sym_walk kpcD := run Row.layerCode jumpTargets [922] 897 pcD
-sym_walk kpcF := run Row.layerCode jumpTargets [] 927 (libS "memcpy")
-sym_walk kpcG := run Row.layerCode jumpTargets [] 933 pcG
-sym_walk kpcH := run Row.layerCode jumpTargets [893, 942] 938 pcB
-sym_walk kpcI := run Row.layerCode jumpTargets [] 942 (libS "free")
-sym_walk kpcJ := run Row.layerCode jumpTargets [948] 944 (pcI 5328 5336)
-sym_walk kpcK := run Row.layerCode jumpTargets [954] 948 (pcI 5352 5360)
-sym_walk kpcL := run Row.layerCode jumpTargets [959] 954 (pcI 2448 2456)
-sym_walk krf887 := run Row.layerCode jumpTargets [] 887 rf51
+sym_walk kpcA := run Rows.layerCode jumpTargets [] 883 (libS "malloc")
+sym_walk kpcB := run Rows.layerCode jumpTargets [893, 10522] 887 pcB
+sym_walk kpcC := run Rows.layerCode jumpTargets [897] 893 pcC
+sym_walk kpcD := run Rows.layerCode jumpTargets [922] 897 pcD
+sym_walk kpcF := run Rows.layerCode jumpTargets [] 927 (libS "memcpy")
+sym_walk kpcG := run Rows.layerCode jumpTargets [] 933 pcG
+sym_walk kpcH := run Rows.layerCode jumpTargets [893, 942] 938 pcB
+sym_walk kpcI := run Rows.layerCode jumpTargets [] 942 (libS "free")
+sym_walk kpcJ := run Rows.layerCode jumpTargets [948] 944 (pcI 5328 5336)
+sym_walk kpcK := run Rows.layerCode jumpTargets [954] 948 (pcI 5352 5360)
+sym_walk kpcL := run Rows.layerCode jumpTargets [959] 954 (pcI 2448 2456)
+sym_walk krf887 := run Rows.layerCode jumpTargets [] 887 rf51
 
-theorem okpcA : ∃ lv, run Row.layerCode jumpTargets [] 883 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcA].any (·.ok lf)) = true := ⟨_, kpcA, by heavy_decide⟩
-theorem okpcB : ∃ lv, run Row.layerCode jumpTargets [893, 10522] 887 pcB = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPcB].any (·.ok lf)) = true := ⟨_, kpcB, by heavy_decide⟩
-theorem okpcC : ∃ lv, run Row.layerCode jumpTargets [897] 893 pcC = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcC].any (·.ok lf)) = true := ⟨_, kpcC, by heavy_decide⟩
-theorem okpcD : ∃ lv, run Row.layerCode jumpTargets [922] 897 pcD = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcD].any (·.ok lf)) = true := ⟨_, kpcD, by heavy_decide⟩
+theorem okpcA : ∃ lv, run Rows.layerCode jumpTargets [] 883 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcA].any (·.ok lf)) = true := ⟨_, kpcA, by heavy_decide⟩
+theorem okpcB : ∃ lv, run Rows.layerCode jumpTargets [893, 10522] 887 pcB = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPcB].any (·.ok lf)) = true := ⟨_, kpcB, by heavy_decide⟩
+theorem okpcC : ∃ lv, run Rows.layerCode jumpTargets [897] 893 pcC = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcC].any (·.ok lf)) = true := ⟨_, kpcC, by heavy_decide⟩
+theorem okpcD : ∃ lv, run Rows.layerCode jumpTargets [922] 897 pcD = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcD].any (·.ok lf)) = true := ⟨_, kpcD, by heavy_decide⟩
 theorem okpcE : (List.range 47).all (fun j ↦ walkOk [897, 927] 922 (pcE j) [] [toPcE j]) = true := by decide +kernel
-theorem okpcF : ∃ lv, run Row.layerCode jumpTargets [] 927 (libS "memcpy") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcF].any (·.ok lf)) = true := ⟨_, kpcF, by heavy_decide⟩
-theorem okpcG : ∃ lv, run Row.layerCode jumpTargets [] 933 pcG = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcG].any (·.ok lf)) = true := ⟨_, kpcG, by heavy_decide⟩
-theorem okpcH : ∃ lv, run Row.layerCode jumpTargets [893, 942] 938 pcB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcH 893 true, toPcH 942 false].any (·.ok lf)) = true := ⟨_, kpcH, by heavy_decide⟩
-theorem okpcI : ∃ lv, run Row.layerCode jumpTargets [] 942 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcI].any (·.ok lf)) = true := ⟨_, kpcI, by heavy_decide⟩
-theorem okpcJ : ∃ lv, run Row.layerCode jumpTargets [948] 944 (pcI 5328 5336) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ 948 (same [.r15])].any (·.ok lf)) = true := ⟨_, kpcJ, by heavy_decide⟩
-theorem okpcK : ∃ lv, run Row.layerCode jumpTargets [954] 948 (pcI 5352 5360) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ 954 [(.r15, .var 2)]].any (·.ok lf)) = true := ⟨_, kpcK, by heavy_decide⟩
-theorem okpcL : ∃ lv, run Row.layerCode jumpTargets [959] 954 (pcI 2448 2456) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ 959 (same [.r15])].any (·.ok lf)) = true := ⟨_, kpcL, by heavy_decide⟩
-theorem okrf887 : ∃ lv, run Row.layerCode jumpTargets [] 887 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10526 8].any (·.ok lf)) = true := ⟨_, krf887, by heavy_decide⟩
-theorem call886 : (886, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem okpcF : ∃ lv, run Rows.layerCode jumpTargets [] 927 (libS "memcpy") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcF].any (·.ok lf)) = true := ⟨_, kpcF, by heavy_decide⟩
+theorem okpcG : ∃ lv, run Rows.layerCode jumpTargets [] 933 pcG = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcG].any (·.ok lf)) = true := ⟨_, kpcG, by heavy_decide⟩
+theorem okpcH : ∃ lv, run Rows.layerCode jumpTargets [893, 942] 938 pcB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcH 893 true, toPcH 942 false].any (·.ok lf)) = true := ⟨_, kpcH, by heavy_decide⟩
+theorem okpcI : ∃ lv, run Rows.layerCode jumpTargets [] 942 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPcI].any (·.ok lf)) = true := ⟨_, kpcI, by heavy_decide⟩
+theorem okpcJ : ∃ lv, run Rows.layerCode jumpTargets [948] 944 (pcI 5328 5336) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ 948 (same [.r15])].any (·.ok lf)) = true := ⟨_, kpcJ, by heavy_decide⟩
+theorem okpcK : ∃ lv, run Rows.layerCode jumpTargets [954] 948 (pcI 5352 5360) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ 954 [(.r15, .var 2)]].any (·.ok lf)) = true := ⟨_, kpcK, by heavy_decide⟩
+theorem okpcL : ∃ lv, run Rows.layerCode jumpTargets [959] 954 (pcI 2448 2456) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ 959 (same [.r15])].any (·.ok lf)) = true := ⟨_, kpcL, by heavy_decide⟩
+theorem okrf887 : ∃ lv, run Rows.layerCode jumpTargets [] 887 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10526 8].any (·.ok lf)) = true := ⟨_, krf887, by heavy_decide⟩
+theorem call886 : (886, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

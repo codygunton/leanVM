@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 `value_run`: from the return of `mu_at` (`PointCut`, 1282) to the call of `calloc` before 1417 (`ValueCut`). The instance weights go to their slots, the claim's value is the product polynomial at `s` (the loop at
 1358, `HL.loop`), and the operands of a product by `s` go to the frame.
 
-- `Row.LayerEntry.masks`: the witness that the row names holds the specification's masks;
+- `Rows.LayerEntry.masks`: the witness that the row names holds the specification's masks;
 - `value_point`: the product polynomial at `s` is the value of the specification's state.
 -/
 
@@ -34,7 +34,7 @@ open ProverAsm.Model.KeccakGkr.Callees (toF)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open ProverX64V3Clmul.KeccakGkr.Prove (drive drive_bind add_add_ofNat)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -113,7 +113,7 @@ theorem L1_ok [Kraken.Labels] : L1.Ok code jumpTargets := by
 /-! ## The value at the point -/
 
 /-- **The witness that the row names holds the specification's masks.** -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry.masks [Kraken.Labels] {rt : Runtime} {S off d : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData} (h : Row.LayerEntry rt S tb cell off a d m0) :
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.masks [Kraken.Labels] {rt : Runtime} {S off d : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData} (h : Rows.LayerEntry rt S tb cell off a d m0) :
     5 ≤ packLog a.steps ∧ ProverAsm.Model.KeccakGkr.Layer.BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)) := by
   obtain ⟨inputs, hsize, hw⟩ := h.column
   obtain ⟨hP, hn⟩ := packLog_spec a.steps
@@ -186,7 +186,7 @@ variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {d : Nat} {m0 : Machine
 abbrev keptV : List (Nat × Nat) := (640, 648) :: (32, 48) :: (3800, 4928) :: commonR
 
 /-- **The value at the point** (1282 to the call of `calloc` before 1417). Conditions not shown together: no example state yet. -/
-theorem value_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hlen : a.claim.point.length = packLog a.steps + 1)
+theorem value_run (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (hlen : a.claim.point.length = packLog a.steps + 1)
     (hb : 5 ≤ packLog a.steps ∧ ProverAsm.Model.KeccakGkr.Layer.BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)))
     (hpc : st.pc = Host.addrOf (k + 1282)) (H : PointCut rt S a d m0 lines P x sp pf pv σc st.data) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Kraken.label! "calloc" → retOf st'.data = Host.addrOf (k + 1417) → ValueCut rt S a d m0 lines P x sp pf pv σc st'.data → Eventually (step1 Host.exe) Q st') :

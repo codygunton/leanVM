@@ -26,7 +26,7 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -79,7 +79,7 @@ theorem RoundHead.toRun (H : RoundHead rt S a d i m0 lines P sums x sp pf pv σc
 
 /-- **The next place of a round**: a step keeps the ranges `roundR` and the blocks of the round's head. -/
 theorem RoundRun.next (H : RoundRun rt S a d i m0 lines P top sums x sp pf pv σc m) (hlen : i ≤ a.claim.point.length) (hr : LRun (a.call rt S m0) lines' (top' ++ roundBlocks a P i) sp pf pv σ' m') (hb : reg m' .rbp = rspOf m0 - 8#64)
-    (hdf : m'.df = false) (hs : ProverAsm.Contract.Prove.Cut.Saved (Row.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 roundR) m.dmem m'.dmem) (hp : Same (BlB (roundBlocks a P i)) m.dmem m'.dmem) :
+    (hdf : m'.df = false) (hs : ProverAsm.Contract.Prove.Cut.Saved (ProverAsm.Contract.Bus.Rows.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 roundR) m.dmem m'.dmem) (hp : Same (BlB (roundBlocks a P i)) m.dmem m'.dmem) :
     RoundRun rt S a d i m0 lines' P top' sums x sp pf pv σ' m' := by
   have Xs : ∀ {R : List (Nat × Nat)}, subR R roundR = true → Same (FrB m0 R) m.dmem m'.dmem := fun h ↦ hd.mono fun _ hq ↦ hq.sub h
   have Bq : Same (BlB (polyBlocks P.toPtrs1 P.basis P.toField P.polys)) m.dmem m'.dmem := hp.mono fun q ⟨b, hb, hq⟩ ↦ ⟨b, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb), hq⟩
@@ -104,7 +104,7 @@ variable [Host] {rt : Runtime} {S Sc k d i T : Nat} {a : LayerArgs} {m0 : Machin
   {st : MachineState}
 
 /-- **From a round's head to its table of `eq`**, or a refused allocation. -/
-theorem round_eq (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : ∀ j ≤ 3, Fits (a.call rt S m0) (frameSize + stackFor j Sc))
+theorem round_eq (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : ∀ j ≤ 3, Fits (a.call rt S m0) (frameSize + stackFor j Sc))
     (hpc : st.pc = Host.addrOf (k + 2975)) (V : RoundHead rt S a d i m0 lines P sums x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2983) ∧ ∃ u lines' σ', EqCut rt S a d i m0 lines' P u sums x sp pf pv σ' st'.data) st := by
   have hl : a.claim.point.length = T + 1 := N.point

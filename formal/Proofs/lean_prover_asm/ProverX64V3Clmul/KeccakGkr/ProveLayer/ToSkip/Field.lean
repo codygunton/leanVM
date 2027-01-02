@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
-open Row (lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf)
 
 set_option Elab.async false
 
@@ -47,7 +47,7 @@ structure SqAt (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl : Li
   v0 : XmmAt st.data .mm0 (pw z e).c0 (pw z e).c1
   fx : M3.Fixed st.data z
 
-theorem sq_step (hp : Placed Row.layerCode k) (he : LEntry c) (hn : n < 192) (P : SqAt k c lines bl sp' pf' pv σc z s 1671 i (n + 1) st) :
+theorem sq_step (hp : Placed Rows.layerCode k) (he : LEntry c) (hn : n < 192) (P : SqAt k c lines bl sp' pf' pv σc z s 1671 i (n + 1) st) :
     Eventually (step1 Host.exe) (SqAt k c lines bl sp' pf' pv σc z s (if n = 0 then 1716 else 1671) (i + 1) n) st := by
   refine PM.run hp M3_ok (v := fun _ ↦ 0) P.at_.pc (x := pw z i) ⟨?_, ?_⟩ P.fx (fun p hp ↦ by simp [M3] at hp) fun st1 o env ho her hco hpc ⟨hx1, hx2⟩ hf _ hm hdf hr ↦ ?_
   · intro p hp
@@ -77,7 +77,7 @@ theorem sq_step (hp : Placed Row.layerCode k) (he : LEntry c) (hn : n < 192) (P 
   exact .done _ ⟨H2, (P.ke.tt (K1.mono (fun _ h ↦ h) (by simp) (fun _ h ↦ h) fun _ h ↦ h)).tt (W2.kf (rs := []) (by simp)), W2.sam (hx1 (.rbx, 0) (by simp [M3])) (by simp [toSqD, same]), W2.sam (hx1 (.rcx, 1) (by simp [M3])) (by simp [toSqD, same]),
     W2.sam (hx1 (.rax, 2) (by simp [M3])) (by simp [toSqD, same]), W2.reg (v := .lit n) (by simp [toSqD]) rfl, l .mm0 [.var 0, .var 1] (by simp [sqV]), ⟨l .mm7 [.var 3, .var 4] (by simp [sqV]), l8, l9, l .mm6 tabS (by simp [sqV])⟩⟩
 
-theorem sq_loop (hp : Placed Row.layerCode k) (he : LEntry c) : ∀ n < 192, ∀ i st, SqAt k c lines bl sp' pf' pv σc z s 1671 i (n + 1) st → Eventually (step1 Host.exe) (SqAt k c lines bl sp' pf' pv σc z s 1716 (i + (n + 1)) 0) st := by
+theorem sq_loop (hp : Placed Rows.layerCode k) (he : LEntry c) : ∀ n < 192, ∀ i st, SqAt k c lines bl sp' pf' pv σc z s 1671 i (n + 1) st → Eventually (step1 Host.exe) (SqAt k c lines bl sp' pf' pv σc z s 1716 (i + (n + 1)) 0) st := by
   intro n
   induction n with
   | zero => exact fun h i st P ↦ sq_step hp he h P
@@ -89,7 +89,7 @@ theorem sq_loop (hp : Placed Row.layerCode k) (he : LEntry c) : ∀ n < 192, ∀
     rwa [show i + 1 + (n + 1) = i + (n + 1 + 1) by omega] at this
 
 /-- **The power `s^192`.** -/
-theorem sq_run (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1661 st) {x : E} (hk : KarAt st.data.dmem (lf c.m0 32) (lf c.m0 64) (lf c.m0 160) x) :
+theorem sq_run (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1661 st) {x : E} (hk : KarAt st.data.dmem (lf c.m0 32) (lf c.m0 64) (lf c.m0 160) x) :
     Eventually (step1 Host.exe) (SqAt k c lines bl sp' pf' pv σc (toF x) st 1716 192 0) st := by
   obtain ⟨t1, t2, t3, t4⟩ := H.run.tab he
   obtain ⟨o1, o2⟩ := one_reg he H.run

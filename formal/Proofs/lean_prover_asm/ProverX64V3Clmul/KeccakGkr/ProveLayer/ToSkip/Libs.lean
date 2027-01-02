@@ -17,7 +17,7 @@ import ProverAsm.Heavy
 # What `prove_layer` needs of its callees, from the program and the C library (x86-64)
 
 `ProductLib`, `SkipLib` and `PhaseLib` hold at each call that meets the row's entry, with the row's premises: the placed code, the contracts of the C library (`BusCalls`), the stack `layerStack`, and a library whose states have no
-data in the hole (`HoleOff`). Besides, `LinkedAt`: what the linked file has at the call.
+data in the hole (`HoleOff`).
 
 `layer_to_skip`: with these premises alone, the run from the entry to the end of the skip rounds.
 -/
@@ -41,23 +41,14 @@ open Layer.MuAt (muFrame)
 open Layer.Bind (bindStack f192Bytes)
 open Layer.Buckets (partFrame)
 open Skip (closure1Frame)
-open Row (LayerArgs LayerEntry BusCalls layerStack)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry layerStack)
+open ProverAsm.Contract.Bus.Rows (BusCalls)
 
 @[expose] public section
 
 /-- The vtables of the jobs that `prove_layer` publishes: a part of the product polynomial, the skip sums, the first table, a fold of the table. -/
 def layerVts : List Label :=
   [".Lanon.1c3fde9392cb6b7d548c96c127253740.7", ".Lanon.1c3fde9392cb6b7d548c96c127253740.2", ".Lanon.1c3fde9392cb6b7d548c96c127253740.8", ".Lanon.1c3fde9392cb6b7d548c96c127253740.9"]
-
-/-- **The linked file at the call**, besides what `LayerEntry` has of it:
-
-- `index`: the offset word of each `tls_index` is `0`;
-- `threads`: no word of a thread is one that the program only reads;
-- `vts`: the vtables of the jobs do not wrap around. -/
-structure LinkedAt [Kraken.Labels] (off : Nat) (a : LayerArgs) (m : MachineData) : Prop where
-  index : ∀ l ∈ proveImageAll.tls, WordAt m.dmem (addrOf l + 8#64) 8 0
-  threads : ∀ i < a.X.T, ∀ q, TlsByte ⟨a.X.tbs, off, a.lines⟩ i q → ¬FixedByte q
-  vts : ∀ l ∈ layerVts, NoWrap (addrOf l) 48
 
 end
 
@@ -66,6 +57,14 @@ public section
 /-- A function of the prover, by its place in the lists. -/
 theorem placed_in [Host] (h : ListPlaced) (a b : Nat) {dir : List (String × List Directive)} {l : String} {F : List Directive} (ha : proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, Placed F k :=
   h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+
+/-- The code of the jobs that `prove_layer` publishes is placed. -/
+theorem jobs_placed [Host] (h : ListPlaced) : ∃ ks, List.Forall₂ (fun F k ↦ Placed F k) Rows.layerJobCodes ks := by
+  obtain ⟨k1, q1⟩ := placed_in h 6 30 rfl rfl
+  obtain ⟨k2, q2⟩ := placed_in h 6 46 rfl rfl
+  obtain ⟨k3, q3⟩ := placed_in h 6 36 rfl rfl
+  obtain ⟨k4, q4⟩ := placed_in h 6 37 rfl rfl
+  exact ⟨[k1, k2, k3, k4], .cons q1 (.cons q2 (.cons q3 (.cons q4 .nil)))⟩
 
 variable [Host] {rt : Runtime} {S S0 Sw off d k : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
@@ -122,16 +121,23 @@ theorem entry_threads [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) :
   Round.threads_room h.ready.1.2.2.2.2.2.2.1 fun b hb ↦ (h.pre.1.1.2.2.1.2.2 b hb).2.2.2.1
 
 omit [Host] in
+/-- **The vtables of the jobs do not wrap around**: the linked image has each whole. -/
+theorem entry_vts [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : ∀ l ∈ layerVts, NoWrap (addrOf l) 48 := fun l hl ↦ by
+  have hr : (l, 48) ∈ proveImageAll.reads := (by decide +kernel : ∀ l ∈ layerVts, (l, 48) ∈ proveImageAll.reads) l hl
+  exact h.link.noWrap (addrOf l, 48) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, hr, rfl⟩))))))
+
+omit [Host] in
 /-- **No byte that the program only reads is one that the pool or its threads use.** -/
-theorem entry_free [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0) {q : BitVec 64} (hq : ProverAsm.Statement.TranscriptTier.InRegions proveImageAll.fixed q) : ¬Used a.X a.lines m0.dmem q := fun hu ↦ by
+theorem entry_free [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) {q : BitVec 64} (hq : ProverAsm.Statement.TranscriptTier.InRegions proveImageAll.fixed q) : ¬Used a.X a.lines m0.dmem q := fun hu ↦ by
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hX, -, hth⟩, -⟩ := h.pre
   obtain ⟨t1, t2, t3⟩ := h.thread
+  have hth' := h.threads
   have hW : ¬a.X.W a.lines m0.dmem q := (h.image.2 q hq).2.2.2.2.2.2
   obtain ⟨r, hr, hin⟩ := hq
   have hpos : 0 < a.X.T := by
     obtain ⟨_, _, -, -, -, -, h1⟩ := h.ready.1.1
     exact h1
-  have hc : ¬InRange a.X.cell 8 q := fun hx ↦ hI.threads 0 hpos q (.inr (.inl (hX.cellE ▸ hx))) ⟨r, hr, hin⟩
+  have hc : ¬InRange a.X.cell 8 q := fun hx ↦ h.threads 0 hpos q (.inr (.inl (hX.cellE ▸ hx))) ⟨r, hr, hin⟩
   have hst : ∀ (l : Label) (n m : Nat), (l, m) ∈ proveImageAll.statics → n ≤ m → ¬InRange (addrOf l) n q :=
     fun l n m hm hn hx ↦ h.link.off r hr (addrOf l, m) (List.mem_map.mpr ⟨(l, m), hm, rfl⟩) q hin (Nat.lt_of_lt_of_le hx hn)
   rcases hu with h | ((h | h | h) | h | h) | ⟨i, hi, h⟩ | ⟨i, hi, ⟨hT, h1, h2, h3⟩ | h⟩ | ⟨hT, h⟩
@@ -141,7 +147,7 @@ theorem entry_free [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) (hI 
   · exact hst globalPanicCountLabel _ 8 (by decide +kernel) (by decide) h
   · exact hW (.inr (.inl h))
   · exact hc h
-  · exact hI.threads i hi q (.inl (by rw [← t3]; exact h)) ⟨r, hr, hin⟩
+  · exact hth' i hi q (.inl (by rw [← t3]; exact h)) ⟨r, hr, hin⟩
   · have hr := ((hth hT).ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h1 hi
     rw [hr.2.2.1 h2] at h3
     exact hW (.inl ⟨hT, .inr (.inl (.inl ⟨i, h1, hi, .inl (by rw [← hX.thr]; exact h3)⟩))⟩)
@@ -152,25 +158,24 @@ theorem entry_free [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) (hI 
 
 omit [Host] in
 /-- **What the jobs read of the linked file.** -/
-theorem entry_jobFile [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0) : JobFile (a.call rt S m0) where
-  free := fun _ hq ↦ entry_free h hI hq
-  idx := hI.index _ (by decide +kernel)
-  vtN := hI.vts _ (by decide)
+theorem entry_jobFile [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : JobFile (a.call rt S m0) where
+  free := fun _ hq ↦ entry_free h hq
+  idx := h.index _ (by decide +kernel)
+  vtN := entry_vts h _ (by decide)
   cellNw := h.ready.1.2.2.2.2.2.1
 
 omit [Host] in
 /-- **`__tls_get_addr` uses the thread's block**: the offset of `IN_TASK`'s index is `0`. -/
-theorem entry_block [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0) : a.X.tb = tb := by
+theorem entry_block [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : a.X.tb = tb := by
   have h1 := h.pre.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1.tlsIdx.1
-  have h2 := hI.index inTaskTlsIndexLabel (by decide +kernel)
+  have h2 := h.index inTaskTlsIndexLabel (by decide +kernel)
   have h0 : a.X.dtp = 0 := h1.2.symm.trans h2.2
   have h3 : a.X.tb + BitVec.ofNat 64 a.X.dtp + addrOf inTaskDtpoffLabel = tb + addrOf inTaskDtpoffLabel := h.inTask
   rw [h0, show BitVec.ofNat 64 0 = (0#64) from rfl, BitVec.add_zero] at h3
   rw [← BitVec.add_sub_cancel a.X.tb (addrOf inTaskDtpoffLabel), h3, BitVec.add_sub_cancel]
 
-/-- **From the entry to both cuts, with the row's premises**: `ProductCut` at `1239` and `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole, what the linked file has at the call
-(`LinkedAt`). -/
-theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0)
+/-- **From the entry to both cuts, with the row's premises**: `ProductCut` at `1239` and `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole. -/
+theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Rows.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0)
     {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 1239) ∧ ∃ lines P sp pf pv σ', ProductCut rt S a d m0 lines P sp pf pv σ' st.data) s0 ∧
       Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data ∧ P.point.toNat % 8 = 0) s0 := by
@@ -224,7 +229,7 @@ theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : 
     subst hb
     exact ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hC.1 hB.df.bcmp
   have hole : ∀ σ m, RtAt rt σ m → HoleUnmapped m := fun σ m hm ↦ hO σ m hm.1
-  have heq := eqTable_at (X := a.X) hL hC (by omega) (entry_block h hI) t2 t3 hT'
+  have heq := eqTable_at (X := a.X) hL hC (by omega) (entry_block h) t2 t3 hT'
   have L : ProductLib (a.call rt S m0) (packLog a.steps) _ _ _ S0 (calleeStack S0) S0 (S0 + 80) (partFrame + max S0 16) (max S0 16) := {
     fill := q6
     lib := ⟨fits (by omega), h5, h6, h8, h9, h3, h1⟩
@@ -233,7 +238,7 @@ theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : 
     eqFits := fits (heqS _ (by omega))
     tls := by
       show TlsGetAddrSpec rt S0 a.X.tb
-      rw [entry_block h hI]
+      rw [entry_block h]
       exact h11
     tlsFits := fits (by omega)
     plt := h12
@@ -253,7 +258,7 @@ theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : 
         show LoneLib rt (a.X.tbs 0)
         rw [t1]
         exact hlone }
-    file := entry_jobFile h hI
+    file := entry_jobFile h
     fillFits := fits (by omega)
     add := addScalar_at hL hC hO
     addFits := fits (by omega)
@@ -271,7 +276,7 @@ theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : 
     muFits := fits (by omega)
     evalFits := fits (by omega)
     eqFits := fits (heqS _ (by omega))
-    vt := hI.vts _ (by decide) }
+    vt := entry_vts h _ (by decide) }
   have M : PhaseLib (a.call rt S m0) _ _ (closure1Frame + max S0 16) (max S0 16) := {
     job := {
       code := q2
@@ -292,12 +297,11 @@ theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : 
     jobs := ⟨_, _, _, q1, q3, q4⟩ }
   exact ⟨entry_productCut hp h he L hT h0 hpc, entry_skipCut hp h he L L' M (bind_at hL hC hO) (fits (by show 48 + addScalarStack (S0 + 80) ≤ _; omega)) hT h0 hpc⟩
 
-/-- **From the entry to the end of the skip rounds, with the row's premises**: `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole, what the linked file has at the call
-(`LinkedAt`). -/
-theorem layer_to_skip (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0)
+/-- **From the entry to the end of the skip rounds, with the row's premises**: `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole. -/
+theorem layer_to_skip (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Rows.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0)
     {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data ∧ P.point.toNat % 8 = 0) s0 :=
-  (layer_cuts hB hO hp hS hb h hI h0 hpc).2
+  (layer_cuts hB hO hp hS hb h h0 hpc).2
 
 end
 
