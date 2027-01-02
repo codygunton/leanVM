@@ -581,6 +581,22 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `claimsB_of`'s `Ow` facts (hOwW, hOwT, hOwSeg, hcallH) | owed by: the concrete Cls of a claim running a word |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
+## S3's seam bridge (`Inv/SeamBridge.lean`): the stops' ledger
+
+- **LateStartFails stays** (the plan owner's ruling (b2)). `NoLateFail` says what `TCB-runtime.md`:101 says today:
+  the key calls' errors (`KeyRefused`) and the worker's own words (`Words`, named by the caller). `RealSeamB2` asks it.
+- **`StartRequestsAnswered`, an OPEN named premise** beside it in `RealSeamB2`. Every stop up to the answer is a claim's
+  stop (`d.stop`) or a key refusal. It rules out the start's refused requests: `DtorNoMemory`'s `calloc` (glibc's
+  `abort`, `FatalStop`, `LibAbort`), std's allocations in the start, and a worker's `PanicStop`/`AbortStop` outside the
+  claims. LateStartFails is not widened. Its intended end is a CAUSED arm in the answer: "a request for memory of a
+  worker's start got none, and the process ended". The thread model's own state carries the call and its null answer:
+  `StartRefusedBy` (`Runtime/RefusalCause.lean`:46), plus a `DtorNoMemory`-style refused request in `FatalEnd`, which
+  today allows the end at every call (`Design/X64.lean`:543-551). It falls under the end theorems' existing
+  `Host.refuses` end (`Host.because short` already serves the other threads' requests), so no end theorem's text
+  changes. Carrying the failing call in `StartRefused`/`FatalEnd` is also the later improvement that removes
+  LateStartFails itself.
+- The free arm (b1: the end gains `Spawn.StartRefused`, with no cause) is dropped.
+
 ## U5 and N4 (review; open, PoolInv18's scoping)
 
 - **U5 (approved: `Claims.frame` and `claimsB_of`'s `hrel` get read-only agreement).** Plan: a premise
@@ -602,7 +618,7 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
     `WinLib`, `SiteClaims`, `tailMem`, `TailTo`, `AtomicAt`, `LibOffAt`, `atomic_of`, `libOff_of`, `NotOut` and
     `ClaimsPost`, on `SiteStmt` and `BetweenRun`.
   - Inv's other direct imports of `Pool.*` (`Loads`, `Store`, `Live`, `Mapped`) need a check after the cut.
-  - `Pool.StartAt` and `Pool.Phase0` are imported by nothing (the review): delete them when Main says so.
+  - `Pool.StartAt` and `Pool.Phase0` are imported by nothing (the review): delete them (Main approved).
 
 ## Measured
 

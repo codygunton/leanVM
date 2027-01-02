@@ -235,18 +235,42 @@ structure Owed (CA : CtxT) (DS : (Prop → MachineState → Prop) → MachineSta
     ∀ i t, (r.s n).thr i = some t → EndStop lib t.st ∨ PanicStop lib t.st →
       DS stop ⟨{ t.st.data with dmem := (r.s n).view (arch lib Call Spawn) i, fsBase := o.data.fsBase }, t.st.pc⟩
 
-/-! ### The two forms for the stops (G3), for Cody's package -/
+/-! ### The stops (G3): LateStartFails stays (the plan owner's ruling (b2)) -/
 
-/-- **(b2): LateStartFails stays an assumption.** No thread stands, up to `n`, where a worker's start was refused or
-the C library ended the process. -/
-def NoLateFail (r : Run (arch lib Call Spawn)) (n : Nat) : Prop :=
-  ∀ j ≤ n, ∀ i t, (r.s j).thr i = some t → ¬ ProverAsm.Runtime.Spawn.StartRefused t.st ∧ ¬ FatalStop lib t.st
+/-- **A key call of a thread's start returned an error**: the thread stands where std reports a failed
+`pthread_setspecific` or `pthread_key_delete`, or prints one of its two messages on keys after `pthread_key_create`
+(`Spawn.StartRefused`'s first two arms; its third, `LibAbort`, is a refused request, `StartRequestsAnswered`). -/
+def KeyRefused (st : MachineState) : Prop :=
+  st.pc = Kraken.label! ProverAsm.Runtime.Spawn.keyFailLabel ∨
+    st.pc = Kraken.label! ProverAsm.Runtime.Spawn.stderrFmtLabel ∧
+      (reg st.data .rsi = addrOf ProverAsm.Runtime.Spawn.noKeysMessageLabel ∨
+        reg st.data .rsi = addrOf ProverAsm.Runtime.Spawn.zeroKeyMessageLabel)
 
-/-- **(b2): `RealSeam` under LateStartFails**: each answer is one of the window's, from a run in which no worker's
-start was refused and the C library did not end the process. `Owed.stop` is then asked only at the other stops. -/
-def RealSeamB2 (Real : SeamSite (G := G) → Prop) (Ans : MachineState → MachineState → Prop) : Prop :=
+/-- **LateStartFails, in `TCB-runtime.md`'s words**, up to the moment `n` of the run `r`: no key call of a worker's
+start returns an error (`KeyRefused`), and each worker's own words hold what the setup or the worker wrote (`Words i`:
+`ID`, the record's counts and name, `SPAWN_HOOKS` with no hook, the entry's `Once` word; `CURRENT` is not among
+them). An assumption, as today; `Words` is its list, named by the caller. -/
+def NoLateFail (Words : Nat → Sys MachineState DataMem Ent G → Prop) (r : Run (arch lib Call Spawn)) (n : Nat) :
+    Prop :=
+  ∀ j ≤ n, (∀ i t, (r.s j).thr i = some t → ¬ KeyRefused t.st) ∧ ∀ i, 0 < i → Words i (r.s j)
+
+/-- **The start's requests are answered** (an OPEN named premise, not in LateStartFails), up to `n`: every thread
+that stands at a stop (`EndStop`, `PanicStop`) stands at a stop of the site's claims (`d.stop`) or at a key
+refusal. It rules out what a refused request of a worker's start leads to: glibc's `abort` when `calloc` gives no
+destructor record (`DtorNoMemory`, `FatalStop`, `LibAbort`), std's abort on an allocation of the start, and a
+worker's `PanicStop`/`AbortStop` outside the claims. Intended end (HANDOFF): a caused arm, the call and its null
+answer carried by the thread model's state, under the end theorems' `Host.refuses` end. -/
+def StartRequestsAnswered (w : SeamSite (G := G)) (r : Run (arch lib Call Spawn)) (n : Nat) : Prop :=
+  ∀ j ≤ n, ∀ i t, (r.s j).thr i = some t → EndStop lib t.st ∨ PanicStop lib t.st → w.d.stop t.st ∨ KeyRefused t.st
+
+/-- **`RealSeam` under LateStartFails and the start's answered requests**: each answer is one of the window's,
+from a run meeting `NoLateFail` and `StartRequestsAnswered` up to the answer's moment. `Owed.stop` is then asked
+only at the claims' stops. -/
+def RealSeamB2 (Words : Nat → Sys MachineState DataMem Ent G → Prop) (Real : SeamSite (G := G) → Prop)
+    (Ans : MachineState → MachineState → Prop) : Prop :=
   ∀ o t, Ans o t → WinAns lib Call Spawn Real o t ∧
-    ∀ w r k n, PassesAt lib Call Spawn Real w r o k n → NoLateFail lib Call Spawn r n
+    ∀ w r k n, PassesAt lib Call Spawn Real w r o k n →
+      NoLateFail lib Call Spawn Words r n ∧ StartRequestsAnswered lib Call Spawn w r n
 
 variable {lib Call Spawn}
 
@@ -264,18 +288,6 @@ theorem winAns_end {rt : Runtime} {Real : SeamSite (G := G) → Prop} {CA : CtxT
   · exact .inl (hO.stop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hp i t' ht' hs)
 
 end
-
-/-- **(b1): the answer's end gains the process's end by a refused start or the C library**: `Spawn.StartRefused`
-(a worker's thread-local key refused, or the process at `abort`, `LibAbort`). -/
-def DrainStopB1 [Host] (stop : Prop → MachineState → Prop) (t : MachineState) : Prop :=
-  DrainStop stop t ∨ ProverAsm.Runtime.Spawn.StartRefused t
-
-/-- **(b1): the primed contract with that end.** -/
-def DrainSpecMachineB1 [Host] (Ans : MachineState → MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64)
-    (off : Nat) : Prop :=
-  ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ,
-    ContractAt rt S cell off T job c σ tbs lines Post slot out priv I stop wp o m J μ →
-    ∀ t, Ans o t → DrainStopB1 stop t ∨ t.pc = out ∧ I t ∧ ∃ γ, Post γ t.data.dmem
 
 /-! ## The bridge -/
 
