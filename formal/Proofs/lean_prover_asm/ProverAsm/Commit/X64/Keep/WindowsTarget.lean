@@ -30,7 +30,7 @@ def WindowVisits [Host] (Call : Nat → MachineState → Prop) (Stp End : Machin
   for each way to finish (the whole codeword kept, the part before its deep layers kept, nothing kept).
 
 Or the run is at a stop of the commitment (`commitStage`): a refused allocation with its cause. Inside a call of `transform` it is one of the two allocations
-of its claims (`transformCalls`), at `kg` a claim's scratch and at `kc` a level's counters in the sink. No panic is an end. Of an allocation in a claim the
+of its claims (`transformCalls`), at `kg` a claim's scratch and at `kc` a level's counters in the sink. Or the C library ended the process (`ClaimStop`). No panic is an end. Of an allocation in a claim the
 text names the call and its return, not that this dispatch's run made it (`ClaimNull`).
 
 **Release.** The run calls `free` only within its contract (a live block, off the stack), and each block of the result is live at 3673 and apart from the others.

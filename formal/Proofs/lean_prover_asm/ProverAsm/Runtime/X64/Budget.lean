@@ -48,8 +48,8 @@ theorem RunStepIn.lower (hb : rt.budget ≤ b) (h : RunStepIn exe (rt.withBudget
     RunStepIn exe rt Rd Wr st P :=
   h.imp_right (MemCallIn.lower hb)
 
-theorem RtCallIn.lower {tb : BitVec 64} (hb : rt.budget ≤ b)
-    (h : RtCallIn ((rt.withBudget b).at σ₀) tb Rd Wr st P) : RtCallIn (rt.at σ₀) tb Rd Wr st P := by
+theorem RtCallIn.lower {stop : MachineState → Prop} {tb : BitVec 64} (hb : rt.budget ≤ b)
+    (h : RtCallIn ((rt.withBudget b).at σ₀) tb Rd Wr stop st P) : RtCallIn (rt.at σ₀) tb Rd Wr stop st P := by
   rcases h with ⟨S, σ, ⟨h, hp⟩, r⟩ | ⟨S, σ, ⟨h, hp⟩, r⟩ | ⟨S, σ, ⟨h, hp⟩, r⟩ | ⟨S, σ, ⟨h, hp⟩, r⟩ | ⟨S, σ, ⟨h, hp⟩, r⟩
   · exact .inl ⟨S, σ, ⟨Nat.le_trans hb h, hp⟩, r⟩
   · exact .inr (.inl ⟨S, σ, ⟨Nat.le_trans hb h, hp⟩, r⟩)
@@ -68,10 +68,10 @@ theorem ReallocIn.lower {G : (BitVec 64 → Prop) → MachineState → Prop} (hb
   exact ⟨S, σ, n, ⟨Nat.le_trans hb h, hp⟩, r⟩
 
 /-- A segment's end for the larger budget is one for `rt`. -/
-theorem SegEnd.lower {tb : BitVec 64} {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop}
+theorem SegEnd.lower {stop : MachineState → Prop} {tb : BitVec 64} {on : Option OnceRun} {oR oW held Sh : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (hb : rt.budget ≤ b)
-    (h : SegEnd exe ((rt.withBudget b).at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    SegEnd exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G := by
+    (h : SegEnd exe ((rt.withBudget b).at σ₀) tb on Rd Wr oR oW held Sh stop st G) :
+    SegEnd exe (rt.at σ₀) tb on Rd Wr oR oW held Sh stop st G := by
   rcases h with h | h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)

@@ -41,7 +41,7 @@ structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : OnceRun → Prop) :
   calloc : ∀ S, CallocSpec rt S
   tls : ∀ S, TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"
-  cxa : ∀ S, CxaThreadAtexitSpec rt S
+  cxa : ∀ S, CxaReturnsSpec rt S
   memalign : ∀ S, PosixMemalignSpec rt S
   malloc : ∀ S, MallocSpec rt S
   free : ∀ S, FreeSpec rt S
@@ -174,8 +174,8 @@ theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (h
   · exact L.mem hW hWr h t
 
 /-- A call of the runtime taken as one step is the library's run. -/
-theorem LibOk.rtStep (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) (hWr : ∀ q, Wr q → W q)
-    (h : RtCallIn rt tb Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
+theorem LibOk.rtStep {stop : MachineState → Prop} (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) (hWr : ∀ q, Wr q → W q)
+    (h : RtCallIn rt tb Rd Wr stop st post) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with ⟨S, σ, -, hpc, hpre, hmap, hnw, hdf, -, hw, hpost⟩ | ⟨S, σ, -, hpc, hpre, hdf, hdso, hrw, hpost⟩ |
     ⟨S, σ, -, hpc, hpre, hdf, hrw, hout, hpost⟩ | ⟨S, σ, -, hpc, hpre, hpos, hdf, hrw, hpost⟩ |
@@ -189,8 +189,8 @@ theorem LibOk.rtStep (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (
     obtain ⟨-, -, ⟨σ', hp, -⟩, -⟩ := h
     exact L.call hW hK t hpre.2.1 hp (fun q hq => hWr q (hw q (scratch_scratchRet hq))) (fun _ h => h.elim)
       (noGift_of_post hp)
-  · refine (Spec.apply (L.cxa S σ) hpc ⟨hpre, hdf, hdso⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
-    obtain ⟨-, -, ⟨σ', hp, -⟩, -⟩ := h
+  · refine (Spec.apply (L.cxa S σ) hpc ⟨hpre, hdf, hdso⟩).mono fun st' h => ⟨hpost.1 st' ⟨h.1, h.2.1, h.2.2.1.1, h.2.2.1.2, h.2.2.2⟩, ?_⟩
+    obtain ⟨-, -, ⟨⟨σ', hp, -⟩, -⟩, -⟩ := h
     exact L.call hW hK t hpre.2.1 hp (fun q hq => hWr q (hrw q (scratch_scratchRet hq)).2) (fun _ h => h.elim)
       (noGift_of_post hp)
   · refine (Spec.apply (L.memalign S σ) hpc ⟨hpre, hdf⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
@@ -218,12 +218,12 @@ theorem LibOk.run (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q)
 
 /-- **The end of a segment is a run of the host** that changes no byte of `K`, for a claim that has no other one to wait
 for (`hno`). -/
-theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) {oR oW held Sh : BitVec 64 → Prop}
+theorem LibOk.segEnd {stop : MachineState → Prop} (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) {oR oW held Sh : BitVec 64 → Prop}
     (hSh : ∀ q, Sh q → Q q ∧ ¬ K q) (hno : ∀ a, ¬ held a) {on : Option OnceRun} (hop : ∀ o, on = some o → Op o)
     (hRd : ∀ q, Rd q → (st.data.dmem.get? q).isSome)
     (hsys : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat)
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
-    (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh st G) (t : Tr rt Q K d0 st.data.dmem) :
+    (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh stop st G) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧ (∀ o, on' = some o → Op o) ∧
       ∀ q, K q → st'.data.dmem.get? q = d0.get? q) st := by
   rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, hal, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩

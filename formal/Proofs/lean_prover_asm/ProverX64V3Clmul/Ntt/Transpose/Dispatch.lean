@@ -71,7 +71,7 @@ theorem tlm_dispatch (hd : DrainSpecMachine rt S cell off)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hn : job.tasks = t.tiles)
     (hg : t.Geometry) (hnw : NoWrap t.out (8 * t.outLen))
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       Site (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) t ∧ t.SameMsg d0 mem) :
     Eventually (step1 Host.exe) (fun st => stop st ∨ st.pc = out ∧ I st ∧

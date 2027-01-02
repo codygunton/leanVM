@@ -279,7 +279,7 @@ theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_run hr B) hrep
 
-/-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
+/-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, an end of a new thread's start in `W`, or no memory for a destructor's record. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
 theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.

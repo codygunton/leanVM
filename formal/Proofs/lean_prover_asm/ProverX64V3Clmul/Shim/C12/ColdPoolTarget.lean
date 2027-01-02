@@ -15,7 +15,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.
 open ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.DispKit
 
 /-- **C12.08: `POOL`'s setup, called while `POOL` is not initialized, returns with the pool ready for the first dispatch, or it is at a named end.** On its return each worker `i` has its thread record in the runtime's memory (`ThreadRec`). The ends are a failed
-allocation, a refused thread, and an end of a new thread's start in `W` (`PoolSetupEnd`).
+allocation, a refused thread, an end of a new thread's start in `W`, and no memory for a destructor's record (`PoolSetupEnd`).
 
 **Premises.** The placed code; the contracts of the C library, a new thread's start among them (`SpawnExternal`); and three conditions on the runs of this call: few processors (`ProcessorsFew`), thread ids left (`IdsLeft`), and the thread attributes taken (`AttrsTaken`).
 

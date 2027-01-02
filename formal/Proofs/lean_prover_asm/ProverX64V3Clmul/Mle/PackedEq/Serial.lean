@@ -34,7 +34,7 @@ The run (`SerialRun.Run`) is `packed_eq_specIn`'s, on the same walks, cut at its
 - `ser_exit`: from the loop's end at 80, the `Vec`'s stores and the tail call of `free`.
 
 `packed_serial_fn` joins them in any run `ρ` whose bytes `PackIn` names: it returns, or is back from one of the two allocations that failed
-(`packedCalls`, `FailAt`). `packed_serial_spec` is the program's own run, whose stops are then the two `handle_error`s (`SpecOrAlloc`).
+(`packedSites`, `FailAt`). `packed_serial_spec` is the program's own run, whose stops are then the two `handle_error`s (`SpecOrAlloc`).
 -/
 
 namespace ProverX64V3Clmul.Mle.PackedEq
@@ -111,14 +111,14 @@ structure PackIn [Kraken.Labels] (ρ : RunCfg) (S n : Nat) (m : MachineData) : P
   s16 : ∀ d, ∀ i < 16, ρ.Rd d (addrOf spill16 + BitVec.ofNat 64 i)
 
 /-- **`packed_eq`'s allocations that may fail**: `malloc` back at directive 14, `posix_memalign` at 34. -/
-def packedCalls [Host] (k : Nat) : List LibSite :=
+def packedSites [Host] (k : Nat) : List LibSite :=
   [.c "malloc" (Host.addrOf (k + 14)) VecExit,
     ⟨"posix_memalign", Host.addrOf (k + 34), fun a ↦ a.setWidth 32 ≠ 0, VecExit, fun _ _ ↦ True⟩]
 
 /-- **`packed_eq`'s contract on any thread in the run `ρ`**: it returns, or it is back from one of its allocations that failed. -/
 def PackSerFn [Host] (ρ : RunCfg) (k : Nat) (rt : Runtime) (Sc : Nat) : Prop :=
   ∀ S σ r m, PackSerPre rt S Sc σ r m ∧ PackIn ρ S r.length m → Eventually ρ.tr (fun st ↦
-    (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PackSerPost rt S σ r m st.data) ∨ ∃ s ∈ packedCalls k, FailAt ρ s st)
+    (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PackSerPost rt S σ r m st.data) ∨ ∃ s ∈ packedSites k, FailAt ρ s st)
     ⟨m, Kraken.label! Field.MultilinearPackedEq.entryLabel⟩
 
 /-- The frame's base: `64` below the entry's RSP. -/
@@ -416,7 +416,7 @@ theorem ser_fill (hp : Placed code k) (G : ρ.Heap rt Sc) (hg : PackIn ρ S r.le
     (hr12 : reg st.data .r12 = BitVec.ofNat 64 r.length) (hr13 : reg st.data .r13 = reg m0 .rsi)
     (hblk : reg st.data .rax = 0 ∨ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
       ∀ i < 24 * 2 ^ r.length, Born σ m0 (reg st.data .rax + BitVec.ofNat 64 i))
-    {R : MachineState → Prop} (hR : ∀ s ∈ packedCalls k, ∀ st, FailAt ρ s st → Eventually ρ.tr R st)
+    {R : MachineState → Prop} (hR : ∀ s ∈ packedSites k, ∀ st, FailAt ρ s st → Eventually ρ.tr R st)
     (cont : ∀ buf st', SerAt k 24 rt S σ m0 σ1 st' → reg st'.data .rbx = buf →
       reg st'.data .r15 = BitVec.ofNat 64 (2 ^ r.length) → σ1.live = (buf, 24 * 2 ^ r.length) :: σ.live →
       (∀ i < 24 * 2 ^ r.length, Born σ m0 (buf + BitVec.ofNat 64 i)) →
@@ -595,7 +595,7 @@ theorem ser_memalign (hp : Placed code k) (G : ρ.Heap rt Sc) (hg : PackIn ρ S 
     (hlive : σ1.live = (buf, 24 * 2 ^ r.length) :: σ.live)
     (hborn : ∀ i < 24 * 2 ^ r.length, Born σ m0 (buf + BitVec.ofNat 64 i))
     (hvals : ∀ i < 2 ^ r.length, EAt st.data.dmem (buf + BitVec.ofNat 64 (24 * i)) (ProverAsm.Mle.eqWeight r i))
-    {R : MachineState → Prop} (hR : ∀ s ∈ packedCalls k, ∀ st, FailAt ρ s st → Eventually ρ.tr R st)
+    {R : MachineState → Prop} (hR : ∀ s ∈ packedSites k, ∀ st, FailAt ρ s st → Eventually ρ.tr R st)
     (cont : ∀ σ3 p st', SerAt k 48 rt S σ m0 σ3 st' → LoopOk buf p (2 ^ r.length / 8) r st'.data →
       LoopAt buf p (reg m0 .rdi) (pb m0) (reg m0 .rbp) (2 ^ r.length / 8) r st'.data 0 st'.data → p ≠ 0 →
       σ3.live = (p, 192 * (2 ^ r.length / 8)) :: (buf, 24 * 2 ^ r.length) :: σ.live →
@@ -1102,8 +1102,8 @@ theorem packed_serial_fn (G : ρ.Heap rt Sc) (hp : Placed code k) {kt kf : Nat} 
     ok L4 hp0 hl3 hb hpb) fun _ h ↦ .inl h
 
 /-- Each of `packed_eq`'s allocations that fails ends at `handle_error` with a layout. -/
-theorem packedCalls_exit {s : LibSite} (hs : s ∈ packedCalls k) {st : MachineState} (he : s.exit st) : VecExit st := by
-  simp only [packedCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
+theorem packedSites_exit {s : LibSite} (hs : s ∈ packedSites k) {st : MachineState} (he : s.exit st) : VecExit st := by
+  simp only [packedSites, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> exact he
 
 /-- **`packed_eq` meets its contract on any thread**, or stops at an allocation failure. -/
@@ -1113,7 +1113,7 @@ theorem packed_serial_spec (hp : Placed code k) {kt kf : Nat}
     (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) : PackSerSpec rt Sc := fun S σ r m0 hpre ↦
   (packed_serial_fn (heap_seq hmal hpm hfree) hp hpT hpF S σ r m0 ⟨hpre, ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ ↦ trivial,
     fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ trivial⟩⟩).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, hs, h⟩ ↦
-      h.seq.mono fun _ he ↦ .inr (packedCalls_exit hs he).failure.1
+      h.seq.mono fun _ he ↦ .inr (packedSites_exit hs he).failure.1
 
 end
 

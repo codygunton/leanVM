@@ -23,7 +23,7 @@ open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.MleEval (ksAt_word)
-open ProverX64V3Clmul.Mle.MleEval.Task (TaskIn TRet mleCalls task_fn taskStack)
+open ProverX64V3Clmul.Mle.MleEval.Task (TaskIn TRet mleSites task_fn taskStack)
 open ProverX64V3Clmul.Mle.FillDbl (addr_ofNat_add wordAt_of_find)
 open ProverX64V3Clmul.Mle.EqEval (EAt load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.EqTabSer (apart_of_out eq_add_of_inRange)
@@ -368,7 +368,7 @@ theorem turn (G : ρ.Heap rt S') (hp : NativeRustcX64.Placed code k) {km kp kl k
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
     (h : ClaimIn ρ rt y S S' σ c m0) {st : MachineState} (A : At19 k rt y S σ c m0 t σc st) {R : MachineState → Prop}
     (next : ∀ σ' st', At19 k rt y S σ c m0 (t + 1) σ' st' → Eventually ρ.tr R st') (last : ∀ st', EvRet rt y S σ c m0 st' → Eventually ρ.tr R st')
-    (fail : ∀ s ∈ mleCalls km kp, ∀ st', FailAt ρ s st' → R st') : Eventually ρ.tr R st := by
+    (fail : ∀ s ∈ mleSites km kp, ∀ st', FailAt ρ s st' → R st') : Eventually ρ.tr R st := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := h.geo
   have hge := A.ge
   have hlt := A.lt
@@ -654,9 +654,9 @@ theorem claim_run (G : ρ.Heap rt S') (hp : NativeRustcX64.Placed code k) {km kp
     (hpp : NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp) (hpl : NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
     (h : ClaimIn ρ rt y S S' σ c m0) :
-    Eventually ρ.tr (fun st ↦ EvRet rt y S σ c m0 st ∨ ∃ s ∈ mleCalls km kp, FailAt ρ s st) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually ρ.tr (fun st ↦ EvRet rt y S σ c m0 st ∨ ∃ s ∈ mleSites km kp, FailAt ρ s st) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have loop : ∀ (n t : Nat) (σc : RtState) (st : MachineState), c.stop - t = n → At19 k rt y S σ c m0 t σc st →
-      Eventually ρ.tr (fun st ↦ EvRet rt y S σ c m0 st ∨ ∃ s ∈ mleCalls km kp, FailAt ρ s st) st := by
+      Eventually ρ.tr (fun st ↦ EvRet rt y S σ c m0 st ∨ ∃ s ∈ mleSites km kp, FailAt ρ s st) st := by
     intro n
     induction n with
     | zero => intro t σc st hn A; have := A.lt; omega

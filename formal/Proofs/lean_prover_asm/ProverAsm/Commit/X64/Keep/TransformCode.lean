@@ -64,7 +64,7 @@ theorem transform_parts (hC : CommitCode)
     tls := htls
     tlm := ⟨hmc.up h1, hms.up h1, htls.up h1, hplt, fun σ m hm =>
       ProverX64V3Clmul.Runtime.Register.register_specR hkr (C := ProverAsm.Runtime.X64.Conf.all)
-        (hcxa.up h1).toR σ m ⟨hm, .all⟩,
+        (hcxa.up h1).toR .atStop σ m ⟨hm, .all⟩,
       ProverX64V3Clmul.Ntt.Transpose.ReserveCall.reserve_lines hka hkf hpma hmc hfree (Nat.le_refl _)⟩
     lib := ⟨⟨hmc, hmv, hms, hbc⟩, hplt, htls, hcxa, hpma, hmal, hcal, hfree, hrea⟩
     drain := hdr _ hj.runtime hj.workers
@@ -94,7 +94,7 @@ theorem transform_code (hC : CommitCode) (hR : RuntimeContracts rt S0 Sw tb cell
 theorem transform_named {kg : Nat} (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
     {calls : List LibSite} (hc : AllocExits calls) (hC : CommitCode) (hR : RuntimeContracts rt S0 Sw tb cell off)
     (hb : rt.budget = S0) (hbc : BcmpSpecDf S0) (hSw : jobStack S0 ≤ Sw) :
-    TransformSpecOnceTo (ClaimNull (growCalls kg ++ calls)) (ClaimNull calls) InHole rt (transformStack S0) (sinkStack S0) cell tb off :=
+    TransformSpecOnceTo (ClaimStop (growCalls kg ++ calls)) (ClaimNull calls) InHole rt (transformStack S0) (sinkStack S0) cell tb off :=
   let ⟨_, hk⟩ := hC.transform
   transform_onceTo (.named hkg hc) (fun _ h => h) (transform_parts hC hk hR hb hbc hSw)
 

@@ -14,9 +14,9 @@ directive:
 - the closure's data, read only (the first 32 bytes of the worker closure's data `dp`): its hooks' word at 24 into
   R15 (9, through RDI), the vector's capacity (32, into R12), buffer (33, into R15) and length (34, into RAX), through
   RBX; the capacity and the length are `0` (`StartBox.cap`, `StartBox.len`);
-- `SPAWN_HOOKS`' 16 bytes in the thread's block (`a`, RAX plus its `@DTPOFF` at 15, R14 after): the state byte at
-  `a + 8` into EAX (15), the hooks' word at `a` into RAX (19), R15 stored there (21), the byte `0` stored at `a + 8`
-  on the registration (92).
+- `SPAWN_HOOKS`' 9 bytes (its word and state byte) in the thread's block (`a`, RAX plus its `@DTPOFF` at 15, R14
+  after): the state byte at `a + 8` into EAX (15), the hooks' word at `a` into RAX (19), R15 stored there (21), the
+  byte `0` stored at `a + 8` on the registration (92).
 
 The closure's data is kept by the rely and read only (`ro_stepAt`); `SPAWN_HOOKS` is a thread-local, kept and the
 thread's to write (`word_stepAt`). The shim's one access, the copy of the closure's 56 bytes, is in its head's walk
@@ -96,9 +96,9 @@ theorem data33_run {u : MachineState} {dp : BitVec 64} (hpc : u.pc = Host.addrOf
       hs.df, fun q ↦ hso q id⟩
 
 omit hp in
-/-- The state at `SPAWN_HOOKS`' state byte: its 16 bytes at `a`, RAX plus its `@DTPOFF`. -/
+/-- The state at `SPAWN_HOOKS`' state byte: its 9 bytes at `a`, RAX plus its `@DTPOFF`. -/
 theorem match_state {u : MachineData} {a : BitVec 64} (ha : reg u .rax + addrOf hooksDtpoffLabel = a) :
-    Match (envF a 16 u 0) hkState u :=
+    Match (envF a 9 u 0) hkState u :=
   match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
     show reg u .rax + (addrOf hooksDtpoffLabel + BitVec.ofNat 64 8) = a + BitVec.ofInt 64 8
     rw [← ha, BitVec.add_assoc]
@@ -107,8 +107,8 @@ theorem match_state {u : MachineData} {a : BitVec 64} (ha : reg u .rax + addrOf 
 /-- **`SPAWN_HOOKS`' state byte** (15, the byte at `a + 8` zero-extended into EAX, `a` RAX plus its `@DTPOFF`): RAX
 the byte, every other register kept, no byte changed. -/
 theorem state15_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 15))
-    (ha : reg u.data .rax + addrOf hooksDtpoffLabel = a) (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 16) ∧
+    (ha : reg u.data .rax + addrOf hooksDtpoffLabel = a) (hf : Mapped u.data.dmem a 9) (hnw : NoWrap a 9) :
+    Eventually (AccPc (InRange a 9) (InRange a 9)) (fun st ↦ st.pc = Host.addrOf (k + 16) ∧
       reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem (a + 8#64) 1) ∧
       (∀ r, r ≠ .rax → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
       ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
@@ -126,14 +126,14 @@ theorem state15_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf
     same_of_nowr rfl hs hso⟩
 
 omit hp in
-/-- The state at an access of `SPAWN_HOOKS` through R14: its 16 bytes at `a`. -/
-theorem match_r14 {u : MachineData} {a : BitVec 64} (h : reg u .r14 = a) : Match (envF a 16 u 0) hkTls u :=
+/-- The state at an access of `SPAWN_HOOKS` through R14: its 9 bytes at `a`. -/
+theorem match_r14 {u : MachineData} {a : BitVec 64} (h : reg u .r14 = a) : Match (envF a 9 u 0) hkTls u :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨base0 h, trivial⟩ trivial trivial trivial
 
 /-- **`SPAWN_HOOKS`' word** (19, the word at R14 into RAX): every other register kept, no byte changed. -/
 theorem tls19_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 19)) (h14 : reg u.data .r14 = a)
-    (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
+    (hf : Mapped u.data.dmem a 9) (hnw : NoWrap a 9) :
+    Eventually (AccPc (InRange a 9) (InRange a 9)) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
       reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem a 8) ∧ (∀ r, r ≠ .rax → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
   (w_oneOk hp tls19 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
@@ -150,10 +150,10 @@ theorem tls19_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
 /-- **`SPAWN_HOOKS`' word set** (21, R15 into the word at R14): the word is R15, every register kept, no other byte
 changed. -/
 theorem tls21_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 21)) (h14 : reg u.data .r14 = a)
-    (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 22) ∧
+    (hf : Mapped u.data.dmem a 9) (hnw : NoWrap a 9) :
+    Eventually (AccPc (InRange a 9) (InRange a 9)) (fun st ↦ st.pc = Host.addrOf (k + 22) ∧
       WordAt st.data.dmem a 8 (reg u.data .r15).toNat ∧ (∀ r, reg st.data r = reg u.data r) ∧
-      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 16)) u :=
+      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 9) ∧ Mapped st.data.dmem a 9) u :=
   (w_oneOk hp tls21 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
     fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
       have h := word_sym_at hs (r := 0) (o := 0) (v := .reg .r15) rfl (by omega) (by decide)
@@ -162,15 +162,16 @@ theorem tls21_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
       by_cases h' : r = .r14
       · subst h'; exact (hs.regs .r14 _ rfl).trans (base0 h14).symm
       · exact hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl h'),
-    hs.df, hso⟩
+    hs.df, hso, leaf_mapped (by unfold NoWrap at hnw; omega) hf hs⟩
 
 /-- **`SPAWN_HOOKS`' registration** (92, the byte `0` at R14 plus 8): the state byte is `0`, every register kept, no
-other byte changed. -/
+other byte changed, the word's 8 bytes among them. -/
 theorem tls92_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 92)) (h14 : reg u.data .r14 = a)
-    (hf : Mapped u.data.dmem a 16) (hnw : NoWrap a 16) :
-    Eventually (AccPc (InRange a 16) (InRange a 16)) (fun st ↦ st.pc = Host.addrOf (k + 93) ∧
+    (hf : Mapped u.data.dmem a 9) (hnw : NoWrap a 9) :
+    Eventually (AccPc (InRange a 9) (InRange a 9)) (fun st ↦ st.pc = Host.addrOf (k + 93) ∧
       WordAt st.data.dmem (a + 8#64) 1 0 ∧ (∀ r, reg st.data r = reg u.data r) ∧
-      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 16)) u :=
+      st.data.df = u.data.df ∧ SameOutside u.data.dmem st.data.dmem (InRange a 9) ∧ Mapped st.data.dmem a 9 ∧
+      ∀ q, InRange a 8 q → st.data.dmem.get? q = u.data.dmem.get? q) u :=
   (w_oneOk hp tls92 hpc hf hnw (match_r14 h14) (codeOk hp) (by decide)).monoR
     fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc',
       word_val_at hs (r := 0) (o := 8) (m := 1) (v := .lit 0) rfl (by omega) (by decide) (by decide) rfl
@@ -179,7 +180,9 @@ theorem tls92_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
       by_cases h' : r = .r14
       · subst h'; exact (hs.regs .r14 _ rfl).trans (base0 h14).symm
       · exact hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl h'),
-    hs.df, hso⟩
+    hs.df, hso, leaf_mapped (by unfold NoWrap at hnw; omega) hf hs, fun q hq ↦
+      leaf_bytes_kept hs (o := 0) (m := 8) (by omega) (by decide) q
+        (by rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero])⟩
 
 end
 

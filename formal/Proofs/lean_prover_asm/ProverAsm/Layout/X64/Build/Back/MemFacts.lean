@@ -112,7 +112,7 @@ theorem C4.stack (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b
   have hf := C.bufs.fresh _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ hm))))
     (by have := h4 0 (by decide); have := C.pos; show 0 < 8 * _; omega)
-  exact ⟨hm, hf.2.2.2.1, (C.past.rt.1.2.1.2.2 _ hf.1).2.2.2.1, h4⟩
+  exact ⟨hm, hf.2.2.2.1, Nat.lt_trans (C.past.rt.1.2.1.2.2 _ hf.1).2.2.2.1 (by decide), h4⟩
 
 /-- A slot's place in the stack. -/
 theorem C4.slot (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {c i : Nat} (hc : c < 4)
