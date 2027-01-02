@@ -200,12 +200,12 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 omit [Host] in
 /-- The return gives the contract's result. -/
-theorem Ret.out [Kraken.Labels] {st : MachineState} (h : Ret c st) (hr : c.real) :
+theorem Ret.out [Kraken.Labels] {st : MachineState} (h : Ret c st) (hr : c.real) (ha : ∀ σ bl, c.tie σ bl → ∀ b ∈ bl, b.1.toNat % 8 = 0) :
     st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ NewOut c.rt c.S c.σ c.ws c.m0 st.data := by
   obtain ⟨h1, h2, hrows, hdf, σ', T, N, h3, h4, hrt, w0, w8, w16, w24, w32, w40, w48, ht, hn⟩ := h
   have hat := hrt.at' hr
   exact ⟨h1, h2, hrows.1, hrows.2, hdf, σ', T, N,
-    ⟨h3, hat.1, hat.2.1, h4, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h), hat.2.2, hrt.threads⟩, hrt.own,
+    ⟨h3, hat.1, hat.2.1, h4, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h), hat.2.2, hrt.threads⟩, hrt.own, ha _ _ hrt.tie (T, tabsLen c) (List.mem_cons_of_mem _ List.mem_cons_self),
     hrt.handed (T, tabsLen c) (by simp), hrt.handed (N, nibsLen c) (by simp), hrt.live, ⟨w0, w8, w16, w24, w32, w40, w48⟩, ht, hn⟩
 
 /-- **A pass of the nibble loop.** -/

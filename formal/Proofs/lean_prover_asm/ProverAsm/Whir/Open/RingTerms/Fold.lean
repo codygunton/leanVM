@@ -48,7 +48,7 @@ theorem go_fold {o : Nat} {b : BitVec 64 × Nat} {ws : List E} (E : OpenEnv rt S
     (hc : CallKept rt S σ T pool wp tb cell sc (openFrame + 8) (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines own c.data ∧ Same m0 a.ps L own m.dmem c.data.dmem) (hL : keepsAll (L ++ [(o, o + 56)]) = true) (hk : keepsWords (L ++ [(o, o + 56)]) more' = true)
     (hs : ∀ w ∈ more', w ∈ more) (hb : b ∈ own) (hw : 24 * ws.length ≤ b.2) (hws : EsAt c.data.dmem b.1 ws) (hrow : ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)
     (hpc : c.pc = Kraken.label! newLabel) (hdi : reg c.data .rdi = ofr m0 o) (hsi : reg c.data .rsi = b.1) (hdx : (reg c.data .rdx).toNat = ws.length) (hr : Reaches s0 c)
-    (cont : ∀ r σ2 t N, r.pc = retOf c.data → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → Reaches s0 r → Same m0 a.ps (L ++ [(o, o + 56)]) own m.dmem r.data.dmem →
+    (cont : ∀ r σ2 t N, r.pc = retOf c.data → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → Reaches s0 r → Same m0 a.ps (L ++ [(o, o + 56)]) own m.dmem r.data.dmem → Same m0 a.ps [(o, o + 56)] own c.data.dmem r.data.dmem → t.toNat % 8 = 0 →
       (UsizeAt r.data.dmem (ofr m0 o) (ws.length / 8) ∧ UsizeAt r.data.dmem (off (ofr m0 o) 8) t.toNat ∧ UsizeAt r.data.dmem (off (ofr m0 o) 16) (ws.length / 8) ∧ UsizeAt r.data.dmem (off (ofr m0 o) 24) (24 * (ws.length / 8)) ∧
         UsizeAt r.data.dmem (off (ofr m0 o) 32) N.toNat ∧ UsizeAt r.data.dmem (off (ofr m0 o) 40) (24 * (ws.length / 8)) ∧ UsizeAt r.data.dmem (off (ofr m0 o) 48) (ws.length / 8)) →
       (∀ j < ws.length / 8, ∀ v < 259, BytesAt r.data.dmem (off t (ProverX64V3Clmul.BitFold.tableBytes * j + 24 * v)) (((ProverAsm.Mle.bitFoldNew ws.toArray).tables j v).toBytes)) →
@@ -86,7 +86,7 @@ theorem go_fold {o : Nat} {b : BitVec 64 × Nat} {ws : List E} (E : OpenEnv rt S
       exact Fragment.apart_of_disjoint (by decide) (by omega) (sl _ hms).1 (bl _ (List.mem_singleton_self _)).1 fun q hq hq' ↦ hk1.own_stk H hb (Nat.lt_of_lt_of_le hq' hw) (sl2 q hq)
   refine (eventually_reaches (show Eventually (step1 Host.exe) _ c from hpc ▸ new_ends_out hp hmal hset hcpy hP)).bind fun r ⟨hx, hr'⟩ ↦ ?_
   rcases hx with ⟨hpc2, hsp, hQ⟩ | ⟨-, hx⟩ | hx
-  · obtain ⟨-, -, hdf, σ2, t, N, hR, hno, hT, hN, hlv, hws2, ht, hn⟩ := hQ
+  · obtain ⟨-, -, hdf, σ2, t, N, hR, hno, hta, hT, hN, hlv, hws2, ht, hn⟩ := hQ
     rw [hdi] at hR hws2
     generalize hnc : ws.length / 8 = nc at hT hN hlv hws2 ht hn cont
     have hnc0 : 0 < nc := by omega
@@ -133,7 +133,7 @@ theorem go_fold {o : Nat} {b : BitVec 64 × Nat} {ws : List E} (E : OpenEnv rt S
         ps_rt_same H hk1 hSr hR fun q hq hg ↦ H.stk_blocks (sl2 q hg) ⟨_, List.mem_cons_self, hq⟩⟩
     have hS := hs1.trans hS2 fun _ h ↦ h
     have hxo : ∀ b ∈ x, b ∈ own := fun b hb ↦ B.mid.held b (List.mem_append_left _ hb)
-    refine cont r σ2 t N hpc2 hR.1.1 (hr.trans hr') hS hws2 ht hn (B.quiet hk2 ⟨hS.frame, hS.held.sub fun b hb ↦ (List.mem_filter.mp hb).1, hS.state⟩ hL (fun b hb _ ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) (fun b hb ↦ ?_) ?_ (fun b hb ↦ ?_)
+    refine cont r σ2 t N hpc2 hR.1.1 (hr.trans hr') hS hS2 hta hws2 ht hn (B.quiet hk2 ⟨hS.frame, hS.held.sub fun b hb ↦ (List.mem_filter.mp hb).1, hS.state⟩ hL (fun b hb _ ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) (fun b hb ↦ ?_) ?_ (fun b hb ↦ ?_)
       (hS.words hk fun w hw ↦ B.mid.more w (hs w hw)))
     · simp only [List.mem_cons] at hb ⊢
       exact hb.imp_right (·.imp_right (hxo b))
