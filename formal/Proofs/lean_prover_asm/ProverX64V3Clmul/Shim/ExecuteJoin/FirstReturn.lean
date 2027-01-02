@@ -25,7 +25,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverX64V3Clmul.Runti
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open ProverAsm.Runtime.Hrk (HrkCallsOn HrkCallsWith Seen LeafSite CallAt EntropyAt)
 open ProverAsm.Runtime.Spawn (Attrs PthreadKeys)
-open ProverAsm.Statement.Closed (GotNone End NoMemory AsksMemory AtHandler NotLeft Inside Stays Silent AskedAgain RandomRequest CountEnd anyAnswer)
+open ProverAsm.Statement.Closed (GotNone End NoMemory AsksMemory AtHandler NotLeft Inside Stays Silent AskedAgain RandomRequest CountEnd anyAnswer NoRecord)
 open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Execute.ExecOnce
 
@@ -297,6 +297,10 @@ theorem end_back {R : Int64} (hc : OffCode R) (hr : retOf (r 0).data = R) (hi : 
   | taskMemory inside at_ =>
     rw [h.at_] at at_
     exact .taskMemory (inside_back h inside) at_
+  | record at_ call =>
+    rw [h.at_] at at_
+    refine .record at_ (call.imp (fun ⟨i, hi, e⟩ ↦ ⟨φ i, h.mono hi, ?_⟩) fun ⟨i, hi⟩ ↦ ⟨φ i, inside_back h hi⟩)
+    rw [← h.at_, e]
   | processors first inside never at_ =>
     rw [zero_at h] at first
     exact .processors first (inside_back h inside) (stays_back h never) (count_back h at_)
@@ -369,6 +373,19 @@ private theorem count_unmask (h : @CountEnd (H.mask N) e u i j) : CountEnd e u i
     rw [mask_inst] at at_
     exact .mount at_ noName
 
+private theorem noRecord_unmask {c : MachineData} {st : MachineState} (h : @NoRecord (H.mask N) c st) : NoRecord c st := by
+  obtain ⟨⟨h1, k, d, h2, h3, h4⟩, h5⟩ := h
+  rw [mask_inst] at h1
+  rw [mask_addrOf] at h4
+  refine ⟨⟨h1, k, d, ?_, h3, h4⟩, dtorNoMemory_unmask h5⟩
+  rw [show (H.mask N).prog[k]? = _ from maskProg_getElem? k] at h2
+  obtain ⟨d', hd, e⟩ := Option.map_eq_some_iff.1 h2
+  unfold maskAt at e
+  split at e
+  · subst e
+    cases h3
+  · rw [hd, e]
+
 /-- **An end at the masked host is an end at the first one.** -/
 theorem end_unmask (h : @End (H.mask N) e u j) : End e u j := by
   cases h with
@@ -376,6 +393,9 @@ theorem end_unmask (h : @End (H.mask N) e u j) : End e u j := by
     rw [noMemory_mask] at none
     exact .memory none (handler_unmask at_)
   | taskMemory inside at_ => exact .taskMemory (inside_unmask inside) (handler_unmask at_)
+  | record at_ call =>
+    rw [mask_inst] at call
+    exact .record (noRecord_unmask at_) (call.imp_right fun ⟨i, hi⟩ ↦ ⟨i, inside_unmask hi⟩)
   | processors first inside never at_ =>
     rw [mask_inst] at first
     exact .processors first (inside_unmask inside) never (count_unmask at_)

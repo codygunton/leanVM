@@ -5,6 +5,7 @@ import ProverAsm.Model.Segments.EventsFit
 import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
 import ProverX64V3Clmul.Runtime.DispKit.LibDf
 import ProverAsm.Runtime.X64.EnvLookup.Env
+import ProverAsm.Runtime.X64.CommitStage
 import ProverAsm.Runtime.X64.Hrk.EntropyAt
 import ProverX64V3Clmul.Runtime.TraceOff
 import ProverX64V3Clmul.Shim.P08.ExitHost
@@ -25,6 +26,7 @@ has it returns as it should, or comes to an end with a name, and a return has it
 
 - `memory`: a wrong size. If the prover asks for far too much and the C library rightly gives nothing, this is an end. The text has no bound on the sizes;
 - `taskMemory`: the same, and more: inside a dispatch a jump to the handler with no request at all is an end, as the request of another thread is not shown;
+- `record`: a needless thread-local with a destructor, as its record asks for memory. The call that got none can be another thread's, and then it stands on a possible run of that thread and not on `r`. To be at `abort` is not enough: the C library's `calloc` refused the record, and the run from there came to this state (`DtorNoMemory`). So where the C library gives each record its memory, an execution that aborts has no end;
 - `processors`: a wrong size, or a wrongly formed request of the counting code to the system that gets no answer. A wait for another thread is no end: a `syscall` counts only with the numbers of `getrandom` and `statx`, so not a futex wait;
 - `threads`: a wrong number of threads. If the prover asks for more threads than it should and the system refuses one, this is an end. What becomes of the threads made before is not said. The failed call stands on a possible run from the setup's entry to this very state, which need not be `r` (`Answered`); for a new thread that can not set its thread-local key (`start`) no cause is shown at all. That a thread is never joined is no fault here: the pool's threads live as long as the process;
 - `refused`, `silent`: a needless request. The request is std's own, in `hashmap_random_keys`, and the failure is the one of that request;
@@ -183,6 +185,19 @@ def RandomRequest (r : Nat → MachineState) (i j : Nat) (l : Label) : Prop :=
   ∃ kh ko, Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh ∧ Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko ∧ i ≤ j ∧ (r i).pc = Kraken.label! hashmapRandomKeysLabel ∧
     (r j).pc = Kraken.label! l ∧ LeafSite kh ko l (retOf (r j).data) ∧ OwnRsp (r i).data (rspOf (r j).data)
 
+/-- std's `register`: it records the destructor of a thread-local at the thread's first use of it, and goes on to the C library's `__cxa_thread_atexit_impl` by a tail call. -/
+def registerLabel : Label := "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local11destructors10linux_like8register"
+
+/-- **With the data `c` a thread of the prover is at the entry of `__cxa_thread_atexit_impl`, from std's `register`**: the handle in RDX is the program's, and the return address is that of a call of `register` in the program.
+In the pinned code such a call is in the jobs of the additive NTT, for their scratch lines, and in the code that makes the pool. -/
+def Registers (c : MachineData) : Prop :=
+  reg c .rdx = addrOf dsoHandleWordLabel ∧ ∃ k d, Host.prog[k]? = some d ∧ callee? d = some (some registerLabel) ∧ retOf c = Host.addrOf (k + 1)
+
+/-- **The C library ended the process at `st`, as it had no memory for the record of a destructor** that the call with the data `c` was to make: `DtorNoMemory` has the request for the record, which got the null pointer, and the
+run from there to `abort`. -/
+def NoRecord (c : MachineData) (st : MachineState) : Prop :=
+  Registers c ∧ DtorNoMemory c st
+
 /-- The text says nothing of the system's answers beyond the contracts. -/
 def anyAnswer : Seen := ⟨fun _ _ ↦ True, fun _ _ ↦ True, fun _ _ ↦ True, fun _ _ ↦ True⟩
 
@@ -204,6 +219,7 @@ inductive CountEnd (e : BitVec 64) (r : Nat → MachineState) (i j : Nat) : Prop
 
 - `memory`: the execution asked for memory, got none, and is at a handler for it;
 - `taskMemory`: inside a dispatch to the thread pool (`drain`), the execution is at such a handler. **The request can be another thread's, and `r` is the states of one thread, so the text does not show it**;
+- `record`: the C library had no memory to record the destructor of a thread-local, and ended the process (`NoRecord`): at a call of this execution, or inside a dispatch to the thread pool, where the call can be another thread's;
 - `processors`: on the first use of the thread pool, in the code that counts the processors, which never returns (`CountEnd`);
 - `threads`: on the first use of the thread pool, in the code that makes the threads, which never returns: a request for memory of this execution got none, the C library had no memory to record a destructor and ended the process, or the system refused a thread, its attributes or its thread-local key, or has too many processors or thread ids (`PoolInitEnd`);
 - `refused`: std panicked in `hashmap_random_keys`, as a request for random bytes of this execution failed: `getrandom` with an error for which std has no other way, or there is no `getrandom` and `/dev/urandom` failed (`EntropyAt`);
@@ -212,6 +228,7 @@ inductive CountEnd (e : BitVec 64) (r : Nat → MachineState) (i j : Nat) : Prop
 inductive End (e : BitVec 64) (r : Nat → MachineState) (j : Nat) : Prop
   | memory (none : NoMemory r 0 j) (at_ : AtHandler (r j))
   | taskMemory {i : Nat} (inside : Inside r drainLabel i j) (at_ : AtHandler (r j))
+  | record {c : MachineData} (at_ : NoRecord c (r j)) (call : (∃ i ≤ j, r i = ⟨c, Kraken.label! "__cxa_thread_atexit_impl"⟩) ∨ ∃ i, Inside r drainLabel i j)
   | processors {i : Nat} (first : PoolUninit (r 0).data.dmem) (inside : Inside r topologyInitLabel i j) (never : Stays r i) (at_ : CountEnd e r i j)
   | threads {i : Nat} (first : PoolUninit (r 0).data.dmem) (inside : Inside r poolInitLabel i j) (never : Stays r i) (at_ : PoolInitEnd (r i) (r j)) (asked : AtAllocFailure (r j) → AtHandler (r j) ∧ NoMemory r i j)
   | refused {i : Nat} (order : i ≤ j) (at_ : EntropyAt r i anyAnswer e (r i).data j)

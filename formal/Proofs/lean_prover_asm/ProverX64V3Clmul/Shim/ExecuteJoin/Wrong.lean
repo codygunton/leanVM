@@ -11,8 +11,11 @@ Four wrong entries, each at an instruction of the pinned code, and a proper firs
 - **`wrong_wait_refused`**: the end of a function that takes RSP from RBP. The execution enters the C library's `syscall` and never comes back from it, nor to the return address of Execute. So it waits for ever at a request to the system that is not one for random bytes.
 - **`wrong_rsp_refused`**: a `pop` and the `ret` after it. The call comes back to its return address with status 3 and the right output, but with RSP 8 too high.
 
-**`waits_refused`** is the general text behind the third, on each host: an entry for which one proper call never comes to its return address is refused, if the execution enters none of the four functions inside which an end can stand (`drain`, the two setups of the pool, `hashmap_random_keys`) and gets no null
+**`waits_refused`** is the general text behind the third, on each host: an entry for which one proper call never comes to its return address is refused, if the execution enters none of the five functions inside which an end can stand (`__cxa_thread_atexit_impl`, `drain`, the two setups of the pool, `hashmap_random_keys`) and gets no null
 pointer for a request for memory. It does not matter what the execution waits for: a futex wait of our own pool is such a case.
+
+**`aborts_refused`**, on each host: an execution that aborts, also inside a dispatch (`drain`), is refused where the C library has the memory for each record of a destructor (`RecordsFit`), if it is at no handler for a failed allocation and in no
+setup of the pool. So the end `record` asks for more than to be at `abort`.
 
 In the first two and the fourth the execution stands at the return address after one to three steps, and no end of `End` is at that place or before it. An end after it does not help.
 
@@ -32,7 +35,7 @@ open ProverX64V3Clmul.DispKit (BackFrom Trace exists_trace)
 /-! ## No end, on each host -/
 
 /-- **The functions inside which an end can stand**, but for one at a refused request for memory. -/
-def endCalls : List Label := [drainLabel, topologyInitLabel, poolInitLabel, hashmapRandomKeysLabel]
+def endCalls : List Label := ["__cxa_thread_atexit_impl", drainLabel, topologyInitLabel, poolInitLabel, hashmapRandomKeysLabel]
 
 /-- These, and the one function that can refuse memory without a null pointer. -/
 private def offCalls : List Label := "posix_memalign" :: endCalls
@@ -48,6 +51,10 @@ theorem no_end (off : ∀ i ≤ j, ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label
   cases h with
   | memory none _ => exact mem none
   | taskMemory h _ => exact off _ h.1 _ (by simp [endCalls]) h.2.1
+  | record _ h =>
+    rcases h with ⟨i, hi, e⟩ | ⟨i, h⟩
+    · exact off i hi "__cxa_thread_atexit_impl" (by simp [endCalls]) (by rw [e])
+    · exact off _ h.1 _ (by simp [endCalls]) h.2.1
   | processors _ h _ _ => exact off _ h.1 _ (by simp [endCalls]) h.2.1
   | threads _ h _ _ _ => exact off _ h.1 _ (by simp [endCalls]) h.2.1
   | refused h at_ => exact D _ h (by cases at_ with | fatal _ _ e | device _ _ e => rw [e])
@@ -66,6 +73,29 @@ theorem waits_refused (hS : Started p σ m0) (hB : Between p p.file σ m0 σ m) 
     (never : ∀ b, (r b).pc ≠ retOf m) (off : ∀ i, ∀ f ∈ endCalls, (r i).pc ≠ Kraken.label! f) (mem : ∀ j, ¬ NoMemory r 0 j) : ¬ CallsCorrect p entry := fun h ↦ by
   obtain ⟨j, -, hE | ⟨_, _, hR⟩⟩ := must_come h hS hB hP hr h0 hH
   · exact no_end (fun i _ ↦ off i) (mem j) hE
+  · exact never j hR.back.1
+
+/-- **The C library has the memory for each record of a destructor**: a call of `calloc` for one record of 32 bytes never answers the null pointer. -/
+def RecordsFit : Prop := ∀ c r : MachineState, c.pc = Kraken.label! "calloc" → reg c.data .rdi = 1 → reg c.data .rsi = 32 → Reaches c r → r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 → reg r.data .rax ≠ 0
+
+/-- **An execution that aborts is refused where the C library refused no record**, on each host, inside a dispatch too, and whoever called `abort`. It is never at a handler for a failed allocation, and it enters no setup of the pool and
+not `hashmap_random_keys`. -/
+theorem aborts_refused (hS : Started p σ m0) (hB : Between p p.file σ m0 σ m) (hP : Proper p p.file σ a m) (hr : Trace r) (h0 : r 0 = ⟨m, entry⟩) (hH : KeepsOff p (retOf m) r e) (never : ∀ b, (r b).pc ≠ retOf m)
+    (off : ∀ i, ∀ f ∈ [topologyInitLabel, poolInitLabel, hashmapRandomKeysLabel], (r i).pc ≠ Kraken.label! f) (handler : ∀ j, ¬ AtHandler (r j))
+    (fit : RecordsFit) : ¬ CallsCorrect p entry := fun h ↦ by
+  obtain ⟨j, -, hE | ⟨_, _, hR⟩⟩ := must_come h hS hB hP hr h0 hH
+  · have D : ∀ i, (r i).pc ≠ Kraken.label! hashmapRandomKeysLabel := fun i ↦ off i _ (by simp)
+    cases hE with
+    | memory _ h => exact handler j h
+    | taskMemory _ h => exact handler j h
+    | record h _ =>
+      obtain ⟨-, -, c, r, -, h1, h2, h3, h4, h5, h6, h7, -⟩ := h.2
+      exact fit c r h1 h2 h3 h4 h5 h6 h7
+    | processors _ h _ _ => exact off _ _ (by simp) h.2.1
+    | threads _ h _ _ _ => exact off _ _ (by simp) h.2.1
+    | refused _ at_ => exact D _ (by cases at_ with | fatal _ _ e | device _ _ e => rw [e])
+    | silent h _ => obtain ⟨_, _, -, -, -, h2, -⟩ := h; exact D _ h2
+    | again h _ _ => obtain ⟨_, _, -, -, -, h2, -⟩ := h; exact D _ h2
   · exact never j hR.back.1
 
 /-- **If the execution comes to the return address at `J`, first there, it has to return properly there.** -/
@@ -170,9 +200,11 @@ private theorem calls_in : ∀ f ∈ offCalls, ∃ k i, Host.prog[k]? = some (.l
   have key : ∀ {F : List Directive} {i : Instr}, F[0]? = some (.label f) → F[1]? = some (.instr i) → (∃ k, Placed F k) → ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k :=
     fun h0 h1 ⟨k, hk⟩ ↦ ⟨k, _, placed_get hk h0, placed_get hk h1, hk.label h0⟩
   simp only [offCalls, endCalls, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨_, hc⟩ := libc_in
     exact key rfl rfl ⟨_, ProverX64V3Clmul.Trace.Append.Placed.infix hc (in_libc (i := 41) (b := pm0) rfl) (by simp [pm0])⟩
+  · obtain ⟨_, hc⟩ := libc_in
+    exact key rfl rfl ⟨_, ProverX64V3Clmul.Trace.Append.Placed.infix hc (in_libc (i := 56) (b := cxa) rfl) (by simp [cxa])⟩
   · exact key rfl rfl drain_in
   · exact key rfl rfl topoEntry_in
   · exact key rfl rfl poolEntry_in
@@ -530,6 +562,7 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
 end ProverX64V3Clmul.Shim.ExecuteJoin
 
 #guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.waits_refused
+#guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.aborts_refused
 #guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.wrong_status_refused
 #guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.wrong_write_refused
 #guard_axioms ProverX64V3Clmul.Shim.ExecuteJoin.wrong_wait_refused
