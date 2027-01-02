@@ -24,7 +24,9 @@ private theorem open_jumps : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps ∧ 
 
 private theorem open_tls : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by heavy_decide
 
-private theorem open_once : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots ∧ "__errno_location" ∈ proveImageAll.got := by heavy_decide
+private theorem open_once : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots := by heavy_decide
+
+private theorem open_errno : "__errno_location" ∈ proveImageAll.got := by heavy_decide
 
 private theorem open_vtables : ∀ v ∈ (openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables) ++ TranscriptTier.grindVtables, (v.1, vtableCall + 8) ∈ proveImageAll.reads := by heavy_decide
 
@@ -65,9 +67,10 @@ theorem open_fixed [Host] : ∀ r ∈ openReadOnly, r ∈ proveImageAll.fixed �
       obtain ⟨l, hl, rfl⟩ := List.mem_map.mp (show t ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel].map addrOf from ht)
       exact ⟨tls_fixed (open_tls l hl), show 0 < 16 by decide⟩
   · rcases List.mem_cons.mp hr with rfl | hr
-    · exact ⟨slot_fixed open_once.1, show 0 < 8 by decide⟩
+    · exact ⟨slot_fixed open_once, show 0 < 8 by decide⟩
     · obtain rfl := List.mem_singleton.mp hr
-      exact ⟨got_fixed open_once.2, show 0 < 8 by decide⟩
+      have h := got_fixed (I := proveImageAll) (l := "__errno_location") open_errno
+      exact ⟨h, Nat.succ_pos 7⟩
 
 end ProverAsm.Contract.Whir
 
