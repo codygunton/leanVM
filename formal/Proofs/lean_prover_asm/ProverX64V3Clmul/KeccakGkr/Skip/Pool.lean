@@ -284,6 +284,26 @@ section
 variable [Host] {k kL S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {vt cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+/-- The job does not name the cause of a refused request. -/
+theorem SkipIn.because {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem} (h : SkipIn rt S S' E M V e) (short : Prop) : @SkipIn (Host.because short) rt S S' E M V e := by
+  because_of h at short
+
+/-- A call whose exit is a failed `Box` allocation. -/
+theorem boxTo (short : Prop) (hs : short → Host.refuses) (r : Int64) (fails : BitVec 64 → Prop) :
+    LibSite.To ⟨"posix_memalign", r, fails, @BoxExit (Host.because short), fun _ _ ↦ True⟩ ⟨"posix_memalign", r, fails, BoxExit, fun _ _ ↦ True⟩ :=
+  ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, hs h.2⟩⟩
+
+/-- The claims' walk for each cause of a refused request. -/
+theorem skip_each (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, SkipStop k s → stop s)
+    {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} (h : SkipIn rt S S' E M V m.dmem) :
+    EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S M.T tbs True (skipJob E M vt) cell (SkipB E M V) (skipSlots E M) (SkipRs E M V)
+      (fun c ↦ InRange (slotAddr E c.worker) 32) (fun _ _ _ ↦ True) N s m.dmem) stop :=
+  ⟨_, (CauseStops.null (calls := fun h ↦ @skipCalls h k) (fun h ↦ @skip_allocExits h k) fun short hs ↦
+    .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs)
+      (.cons (boxTo short hs _ _) (.cons (LibSite.vecTo short hs) .nil))))).mono hst, fun short ↦ by
+    have t := @hruns (Host.because short)
+    exact t hp hpL (fun _ h ↦ h) (h.because short)⟩
+
 /-- **The skip phase's dispatch**, from its claims' walk: a claim stops, or the site is at `out` in a state of `I`, the wait over, and the workers' totals are done
 (`SkipLeft`). -/
 theorem skip_dispatch (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, SkipStop k s → stop s)
@@ -293,8 +313,7 @@ theorem skip_dispatch (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       SkipLeft E M (dispOf rt S M.T tbs off (skipJob E M vt) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  obtain ⟨N, hN⟩ := hruns (tbs := tbs) (cell := cell) (vt := vt) hp hpL hst h
-  refine (ClaimRunSlots.dispatch hd hA hN h.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
+  refine (ClaimRunSlots.dispatch_some hd hA (skip_each (tbs := tbs) (cell := cell) (vt := vt) hruns hp hpL hst h) h.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
   · obtain ⟨P1, P2⟩ := hJ stk mem
     refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun c q hc hq ↦ .inl (hq.imp_right (h.line_slots hc.2.2)), fun c q hc hq ↦ ?_⟩
     have := h.line_slots hc.2.2 hq

@@ -127,8 +127,8 @@ theorem edgeF (hpre : FoldPre rt S σ T cp tab c m0) (hp : Placed KeccakGkr.Slot
   show (g' 19 = 0 ∧ _) ∨ (g' 19 ≠ 0 ∧ _)
   rw [g19]
   have hhole := hal.2.2
-  rcases hal.2.1 with ⟨h0, hl⟩ | ⟨hne, hh, hal', hl⟩
-  · exact .inl ⟨h0, Run.ofRt hpre hSr hf1 hrsp1 hpost (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h)
+  rcases hal.2.1 with ⟨h0, hl, href⟩ | ⟨hne, hh, hal', hl⟩
+  · exact .inl ⟨h0, href, Run.ofRt hpre hSr hf1 hrsp1 hpost (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h)
       (fun b _ _ hb ↦ by rw [hl]; exact hb) hhole (fun b hb ↦ hnew b (by rwa [hl] at hb)) fun _ h ↦ by cases h⟩
   · have hal8 : (reg st2.data .rax).toNat % 8 = 0 := hal' 3 (by decide) (by decide)
     refine .inr ⟨hne, Run.ofRt hpre hSr hf1 hrsp1 hpost (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun b hb ↦ ?_)
@@ -184,8 +184,13 @@ theorem edgeM (hpre : FoldPre rt S σ T cp tab c m0) (hp : Placed KeccakGkr.Slot
       · exact .inr h
     · rw [hg]
       exact ⟨h1, hm.df.trans hdf, h20, hne, hrun1⟩
-  · rintro st1 ⟨hm, -, hpc⟩
-    refine .done _ (.inr (AllocAbort.of_raw hpc.1 ?_))
+  · rintro st1 ⟨hm, ⟨hc, -⟩, hpc⟩
+    have h0 : g 19 = 0 := by
+      by_contra hne
+      have hc' : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 19) (.var 19)) (.lit 0)).not.eval (mC.envAt k g st.data) = false := hc
+      simp only [SBool.eval, Sym.eval, hv, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, Bool.not_eq_false', beq_iff_eq] at hc'
+      exact hne hc'
+    refine .done _ (.inr (AllocAbort.of_raw hpc.1 ?_ (hrun.resolve_right fun h ↦ h.1 h0).2.1))
     rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) ok_m_rdi]
     decide
 

@@ -171,7 +171,7 @@ theorem ofE_add (a b : E) :
   rw [ProverAsm.Mle.F192.toE_ofE, ProverAsm.Mle.F192.toE_ofE] at h
   exact h.symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bv_of_toNat {x : BitVec 64} {k : K} (h : x.toNat = k.lane.toNat) : x = k.lane.toBitVec :=
   BitVec.eq_of_toNat_eq h
 

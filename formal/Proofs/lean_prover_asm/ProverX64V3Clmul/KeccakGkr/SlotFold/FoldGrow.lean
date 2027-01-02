@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverX64V3Clmul.KeccakGkr.SlotFold.FoldLoop
 public meta import ProverX64V3Clmul.KeccakGkr.SlotFold.FoldExec
 
@@ -44,7 +45,7 @@ theorem reserveKg_of [Host] {k kf : Nat} (hp : Placed ProverX64V3Clmul.Std.Alloc
     (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat} (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hS : Sr + 96 ≤ S) : ReserveKgAbort rt S := fun σ h m ⟨hpre, h1, h2⟩ ↦
   (ProverAsm.Runtime.X64.ReserveKg.reserve_kg_alloc hp hpf hmal hre hS σ h m hpre h1 h2).mono fun _ h ↦
-    h.imp_right fun h ↦ .of_raw h.1 h.2
+    h.imp_right .of_stop
 
 /-- **The loop's `additional`**, for a range from `s`. -/
 theorem hint_val [Kraken.Labels] {env : Env} {s : Nat} (h1 : 1 ≤ s) (h2 : s ≤ 64) (h : env.vars 26 = BitVec.ofNat 64 s) :

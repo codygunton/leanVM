@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.ReductionBytes
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.ReductionValues
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.DispatchFacts
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.LayerTwo
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.KeccakTwo.Call
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Stages
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.ColumnWritten
@@ -395,6 +396,9 @@ theorem Now.call : KeccakCall ProverAsm.Witness.States.holeLib (sC - 2944) tbP c
         exact off (a := fA 2640) (n := 48) (by omega) (by omega) hq
       · obtain rfl := List.mem_singleton.1 (show b ∈ [(aPf, 0x100000)] from hb)
         exact off (a := aPf) (n := 0x100000) (by omega) (by omega) hq
+    link := (loaded hF).link
+    index := fun l hl' ↦ (hl.of_same (m' := mK) (fun r hr q hq ↦ by skip)).tls l hl'
+    threads := ProverAsm.Witness.LayerTwo.threads_off hF P.proc.hT
     ready := P.proc.now.ready
     inTask := by
       rw [WarmProve.tb_eq]

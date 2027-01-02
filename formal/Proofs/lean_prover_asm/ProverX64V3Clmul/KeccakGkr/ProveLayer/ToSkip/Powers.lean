@@ -114,7 +114,7 @@ theorem okpw {t : Nat} (ht : t < 3) : ∃ lv, run Rows.layerCode jumpTargets [14
 theorem call1416 : (1416, some "calloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 /-- The checks of the product. -/
-theorem M1_ok [Kraken.Labels] : M1.Ok Rows.layerCode jumpTargets [1475, 1508, 1530] := by
+theorem M1_ok [Host] : M1.Ok Rows.layerCode jumpTargets [1475, 1508, 1530] := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ M1c kM1.S0) HL.gs []).any fun e ↦ roStage [] HL.gs M1.xr M1.head M1c kM1.S0 [] e && (M1.lvs kM1c.S0).all (M1.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with
@@ -144,7 +144,7 @@ variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : L
 
 omit [Host] in
 /-- The word `1` of four bytes in the linked file. -/
-theorem one_reg [Kraken.Labels] (he : LEntry c) {d : MachineData} (h : LRun c lines bl sp' pf' pv σc d) : Reg1 c.dc d (addrOf ".LCPI228_33", 4) ∧ WordAt d.dmem (addrOf ".LCPI228_33" + BitVec.ofNat 64 0) 4 1 := by
+theorem one_reg [Host] (he : LEntry c) {d : MachineData} (h : LRun c lines bl sp' pf' pv σc d) : Reg1 c.dc d (addrOf ".LCPI228_33", 4) ∧ WordAt d.dmem (addrOf ".LCPI228_33" + BitVec.ofNat 64 0) 4 1 := by
   have K := h.const he one_mem
   refine ⟨K.reg he (by decide), wordAt_of_digits (by decide) fun i hi ↦ ?_⟩
   rw [Prove.add_add_ofNat, Nat.zero_add]
@@ -154,7 +154,7 @@ theorem one_reg [Kraken.Labels] (he : LEntry c) {d : MachineData} (h : LRun c li
 
 omit [Host] in
 /-- The pointer that an allocation gave is not null. -/
-theorem nn_rax [Kraken.Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (h : reg d .rax ≠ 0) :
+theorem nn_rax [Host] {d : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (h : reg d .rax ≠ 0) :
     AllOf (fun p : SBool × Bool ↦ p.1.eval (VEnv d c.dc rs ro vs ret) ≠ p.2) nullD := by
   refine ⟨?_, trivial⟩
   simp only [ev_cmp, ev_bin, ev_reg, env_reg, ev_lit, and_self_ap]
@@ -311,7 +311,7 @@ omit [Host] in
 theorem unit_bit : ∀ i < 192, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (UnOp.apply .trunc .W32 (BitVec.ofNat 64 i)) = 1#64 <<< (i % 64) := by decide +kernel
 
 /-- The regions and the variables of a column. -/
-abbrev pwE [Kraken.Labels] (c : LCall) (d : MachineData) (q : BitVec 64) (x z : F192) (i : Nat) : Env := VEnv d c.dc [(q + BitVec.ofNat 64 (48 * i), 48)] [] (vals [x.c0, x.c1, 0, z.c0, z.c1, z.c2])
+abbrev pwE [Host] (c : LCall) (d : MachineData) (q : BitVec 64) (x z : F192) (i : Nat) : Env := VEnv d c.dc [(q + BitVec.ofNat 64 (48 * i), 48)] [] (vals [x.c0, x.c1, 0, z.c0, z.c1, z.c2])
 
 /-- The words of a new column. -/
 theorem pw_words (hi : i < 192) (W : Went k c lines bl sp' pf' pv σc (pwE c st.data q (pw z i) z i) (toPwA (i / 64)) st st') (rax : reg st.data .rax = BitVec.ofNat 64 i) (rdx : reg st.data .rdx = (pw z i).c2) :

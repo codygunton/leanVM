@@ -104,7 +104,7 @@ theorem ClaimRunSlots.lone [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitV
     have hl : ∀ x, K.V w x → st.data.dmem.get? x = m.dmem.get? x := fun x hx ↦ by
       have hj := hJ.job x (hU.slot w x hw hx)
       exact A.body.same _ fun hx' ↦ hx'.elim (hnz hj.1 hj.2.1) fun hx' ↦ hx'.elim (fun hx' ↦ hne (hU.mine cl w x hcl hw (hWs hx') hx).symm) hj.2.2.2
-    exact ⟨(hU.blocks w _ _ hl).trans (hU.init w hw).1, hU.keep w [] _ _ (hU.init w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hU.init w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
+    exact ⟨(hU.blocks w _ _ fun q hq ↦ hq.elim (hl q) fun ⟨b, hb, _⟩ ↦ absurd hb (by rw [(hU.init w hw).1]; exact List.not_mem_nil)).trans (hU.init w hw).1, hU.keep w [] _ _ (hU.init w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hU.init w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
   refine
     { pc := D1
       rsp := D2

@@ -78,7 +78,7 @@ def PF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData
 def PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P1 T cp tab c g ∧ d.df = false ∧ g 20 = 64#64 ∧
-    ((g 19 = 0 ∧ Run rt S σ m0 [] d) ∨ (g 19 ≠ 0 ∧ Run rt S σ m0 [(g 19, 1536)] d))
+    ((g 19 = 0 ∧ Host.refuses ∧ Run rt S σ m0 [] d) ∨ (g 19 ≠ 0 ∧ Run rt S σ m0 [(g 19, 1536)] d))
 
 /-- At `bC`: the block. -/
 def PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)

@@ -34,7 +34,7 @@ public section
 variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the run may hand out was the runtime's, unmapped, an old line's or the proof's old
 block's at the entry. -/
 theorem prov_cases {p : BitVec 64} (hp : Prov c p) :

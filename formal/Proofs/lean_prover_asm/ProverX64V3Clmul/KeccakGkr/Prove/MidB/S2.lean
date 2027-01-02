@@ -68,7 +68,7 @@ variable [Host] {c : Call}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
     LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The drops' blocks read only the ghosts below `90`. -/
 theorem bl2058_congr {g g' : Nat → BitVec 64} (hg : ∀ j < 90, g' j = g j) :
     bl2058 g' = bl2058 g := by

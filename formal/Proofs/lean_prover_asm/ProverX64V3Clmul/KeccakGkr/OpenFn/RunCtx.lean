@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 def OCall.l (c : OCall) : BitVec 64 := c.of 0 - 16#64
 
 /-- **The dispatch kit's context** of the call: the runtime, the dispatch's parameters, the frame, the callees' stack below it. -/
-def OCall.dc [Kraken.Labels] (c : OCall) : DispCtx :=
+def OCall.dc [Host] (c : OCall) : DispCtx :=
   ⟨c.rt, ⟨c.X.T, c.X.p, c.X.wp, c.X.it, c.X.cell, c.X.w0, c.X.tbs, c.X.off⟩, c.l, c.lo, c.l.toNat - c.lo.toNat + 8⟩
 
 /-- **The call's stack has `n` bytes for a callee**, below the frame and the pushed registers. -/
