@@ -1,6 +1,8 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToRound.Kit
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToRound.ObjWalk
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToRound.ToPoly
+public import ProverX64V3Clmul.KeccakGkr.Layer.FoldPass.KernelLane
 import ProverAsm.Heavy
 
 /-!
@@ -21,6 +23,7 @@ open ProverX64V3Clmul.Field.Powers (gSpillLo gSpillHi)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open ProverAsm.Whir.X64.FoldRows (xo)
+open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass (splitS)
 open Round
 
 set_option Elab.async false
@@ -83,31 +86,20 @@ def toNC : To where
 
 /-! ## A position -/
 
-/-- Byte `j` of the element at `11456`. -/
-def tpZ (j : Nat) : Sym := .un (.zext .W8) .W32 (.bin .shr .W64 (fL (11456 + 8 * (j / 8))) (.lit (8 * (j % 8))))
-
-/-- Three times it, the entry's index in words. -/
-def tpI (j : Nat) : Sym := s3 (tpZ j)
-
-/-- Word `t` of the entry of byte `j`, the tables in region `r`. -/
-def tpL (r t j : Nat) : Sym := .loadx r (6144 * j + 8 * t) (s8 (tpI j)) 8
-
-/-- The sum of the first `n` entries. -/
-def tpS (r t : Nat) : Nat → Sym
-  | 0 => .lit 0
-  | n + 1 => xo (tpS r t n) (tpL r t n)
+/-- The element at `11456`. -/
+abbrev e0 (t : Nat) : Sym := fL (11456 + 8 * t)
 
 /-- The bounds of the indices. -/
-def tpB : List (Sym × Nat) := (List.range 24).map fun j ↦ (tpI j, 766)
-
-/-- The written words of a row with `n` columns, at position `j` the region's start. -/
-abbrev colR (n : Nat) : List (Nat × Nat) := (List.range n).map fun t ↦ (12800 * t, 12800 * t + 8)
+def tpB : List (Sym × Nat) := (List.range 24).map fun j ↦ (tpI e0 j, 766)
 
 /-- An element in region `r`, number `x` of the walk. -/
 abbrev regL (x r : Nat) : List (Sym × List Nat) := [(.load r 0 8, [3 * x]), (.load r 8 8, [3 * x + 1]), (.load r 16 8, [3 * x + 2])]
 
+/-- A vector register whose first lanes are `l`. -/
+def lnR (r : RegMm) (l : List Sym) : RegMm × List Sym := (r, l ++ (List.range (8 - l.length)).map fun j ↦ .vreg r (j + l.length))
+
 /-- The reduction's table in XMM6, `κ`'s sums in XMM7. -/
-abbrev cnV : List (RegMm × List Sym) := [litR .mm6, (.mm7, [fL 1664, fL 1672])]
+abbrev cnV : List (RegMm × List Sym) := [litR .mm6, lnR .mm7 [fL 1664, fL 1672]]
 
 def cnM (S : SState) : Bool := laneIs S .mm6 0 (· = .lit gSpillLo) && laneIs S .mm6 1 (· = .lit gSpillHi) && laneIs S .mm7 0 (· = fL 1664) && laneIs S .mm7 1 (· = fL 1672)
 
@@ -136,7 +128,7 @@ def sNE : SState := sS [.red] [25608] [147456] [(.r9, .lit 24), (.r10, .lit 1474
 def toNE (b : Bool) : To where
   stop := .at (if b then 3583 else 3470)
   regs := same [.rbx, .r15] ++ [(.rcx, sA (.reg .rcx) (.lit 1)), (.r13, fL 320), (.r8, .ptr 3 16), (.r9, .lit 24), (.r10, .lit 147456)]
-  words := [(2, 0, tpS 3 0 24), (2, 12800, tpS 3 1 24), (2, 25600, tpS 3 2 24)]
+  words := [(2, 0, tpS e0 3 0 24), (2, 12800, tpS e0 3 1 24), (2, 25600, tpS e0 3 2 24)]
   hp := [(2, colR 3)]
   conds := [(.cmp .eq .W64 (sA (.reg .rcx) (.lit 1)) (.lit 1600), b)]
   more S := b || cnM S
@@ -156,10 +148,9 @@ def toNG : To where
   regs := [(.rdi, .lit 115200), (.rsi, .lit 1)] ++ same [.rbx, .r15]
 
 /-- The modulus' words and Barrett's constant in XMM0 to XMM3. -/
-abbrev spV : List (RegMm × List Sym) := [(.mm0, [fL 1600, fL 1608]), (.mm1, [fL 1608, fL 1616]), (.mm2, [fL 1616, fL 1624]), (.mm3, [fL 1640])]
+abbrev spV : List (RegMm × List Sym) := [lnR .mm0 [fL 1600], lnR .mm1 [fL 1608], lnR .mm2 [fL 1616], lnR .mm3 [fL 1640]]
 
-def spM (S : SState) : Bool := laneIs S .mm0 0 (· = fL 1600) && laneIs S .mm0 1 (· = fL 1608) && laneIs S .mm1 0 (· = fL 1608) && laneIs S .mm1 1 (· = fL 1616) && laneIs S .mm2 0 (· = fL 1616) &&
-  laneIs S .mm2 1 (· = fL 1624) && decide (S.vreg .mm3 = some [fL 1640])
+def spM (S : SState) : Bool := laneIs S .mm0 0 (· = fL 1600) && laneIs S .mm1 0 (· = fL 1608) && laneIs S .mm2 0 (· = fL 1616) && laneIs S .mm3 0 (· = fL 1640)
 
 /-- At the second loop, or at `.L976`. -/
 def toNH : To where
@@ -168,17 +159,8 @@ def toNH : To where
   conds := [(raxZ, false)]
   more := spM
 
-/-- Word `k` of `reduce4` of the words `0`, `p 0`, `p 1`, `p 2`, as the code has it. -/
-def rdQ (p : Nat → Sym) : Sym := xo (p 2) (.bin .clmulhi .W64 (p 2) (fL 1640))
-def rdS (p : Nat → Sym) : Nat → Sym
-  | 0 => .bin .clmul .W64 (rdQ p) (fL 1600)
-  | 1 => xo (xo (.bin .clmul .W64 (rdQ p) (fL 1608)) (.bin .clmulhi .W64 (rdQ p) (fL 1600))) (p 0)
-  | _ => xo (xo (.bin .clmul .W64 (rdQ p) (fL 1616)) (.bin .clmulhi .W64 (rdQ p) (fL 1608))) (p 1)
-
-/-- The nine columns: the weight and its two multiples. -/
-def spS (n : Nat) : Sym :=
-  let c (t : Nat) : Sym := .load 2 (12800 * t) 8
-  if n < 3 then c n else if n < 6 then rdS c (n - 3) else rdS (rdS c) (n - 6)
+/-- Word `n % 3` of the split constant `n / 3`: the weight and its two multiples. -/
+def spS (n : Nat) : Sym := splitS (fL 1640) (fun t ↦ fL (1600 + 8 * t)) (fun t ↦ .load 2 (12800 * t) 8) (n / 3) (n % 3)
 
 /-- **The second loop's head.** Regions: `1` the split constants' rows from position `j`, `2` the weights' row from it. -/
 def sNI : SState := sS [] [102408] [25608] [] [(sA (.reg .r12) (s8 (.reg .rax)), 1, 0), (sA (.reg .rbx) (s8 (.reg .rax)), 2, 0)] [] spV [] []

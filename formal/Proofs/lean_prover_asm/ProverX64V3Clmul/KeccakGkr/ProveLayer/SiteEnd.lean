@@ -201,12 +201,12 @@ theorem LRun.siteO (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c
 
 /-- **The run across a dispatch of the site**, whose job writes the run's blocks. -/
 theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 16#64) (hdf : d.df = false)
-    (E : SiteEnd K c σc lines Bf d σ' lines' d') (hBf : ∀ q, Bf q → InRegions bl q) (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
+    (hbp : reg d' .rbp = reg d .rbp) (E : SiteEnd K c σc lines Bf d σ' lines' d') (hBf : ∀ q, Bf q → InRegions bl q) (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
     (hnl : ∀ b ∈ σ'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → Born σc d.dmem q ∨ LineB c lines q)
     (hnb : ∀ b ∈ nb, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc d.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q)
     (hap : nb.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
     LRun c lines' (nb ++ bl) sp' pf' pv σ' d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ Bf q) (siteDr K) d σ' d' :=
-  h.siteO hK he hf hr hdf E (fun q hq ↦ .inr (hBf q hq)) hlv hnl hnb hap
+  h.siteO hK he hf hr hdf hbp E (fun q hq ↦ .inr (hBf q hq)) hlv hnl hnb hap
 
 end
 

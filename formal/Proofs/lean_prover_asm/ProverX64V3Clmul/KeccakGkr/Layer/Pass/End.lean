@@ -111,7 +111,7 @@ theorem tn_shl7 {E : Env} {y : Sym} : ((Sym.bin .shl .W64 y (.lit 7)).eval E).to
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
 
 theorem held_same (hx : x.Ok WInv) {d : DataMem} {p : Option (BitVec 64)} (h : ∀ q, x.In p .slot q → d.get? q = x.m0.dmem.get? q) :
-    (Ks x).H x.c.worker d = (Ks x).H x.c.worker x.m0.dmem := (hx.inp.ok hx.rows).use.blocks _ _ _ h
+    (Ks x).H x.c.worker d = (Ks x).H x.c.worker x.m0.dmem := (hx.inp.ok hx.rows).held _ _ _ h
 
 theorem held_full {d : DataMem} (h : wordOf d x.sl 8 ≠ emptyWord) : (Ks x).H x.c.worker d = [(slotBuf d x.L x.c.worker, bufBytes x.M)] := ite_eq_right h
 
