@@ -42,9 +42,9 @@ variable [Host] {rt : Runtime} {S Sr Sf : Nat} {σ σ' : RtState} {T : Nat} {poo
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {k : Nat} {s0 st : MachineState} {R : MachineState → Prop} {t0 buf vals pp To Ti : BitVec 64} {point xs ys : List E}
 
 /-- **The output claim.** -/
-theorem out_all {zb : Nat} (H : Home rt S σ T pool wp tb cell sc blocks [] W m0) (hpl : Placed peCode k) (U : OutUse rt S Sr Sf σ T pool wp tb cell sc blocks m0 To Ti)
+theorem out_all {zb zt : Nat} (hzt : 288 ≤ zt) (H : Home rt S σ T pool wp tb cell sc blocks [] W m0) (hpl : Placed peCode k) (U : OutUse rt S Sr Sf σ T pool wp tb cell sc blocks m0 To Ti)
     (V : WinUse S Sf σ T pool wp tb cell sc blocks m0 Ti inWinL LeanVM.Protocol.Verifier.inputWordWindows 27 4096) (N : NibUse S σ T pool wp tb cell sc blocks m0)
-    (hpc : st.pc = Host.addrOf (k + 5585)) (K : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' ((buf, 3072) :: own) st.data) (hre : Reaches s0 st) (hr : reg st.data .rbx = t0) (ht : (t0, 288) ∈ own)
+    (hpc : st.pc = Host.addrOf (k + 5585)) (K : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' ((buf, 3072) :: own) st.data) (hre : Reaches s0 st) (hr : reg st.data .rbx = t0) (ht : (t0, zt) ∈ own)
     (w1 : WordAt st.data.dmem (fr m0 1352) 8 buf.toNat) (w2 : WordAt st.data.dmem (fr m0 1360) 8 128) (w3 : WordAt st.data.dmem (fr m0 1344) 8 128)
     (p1 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 248) 8 pp.toNat) (p2 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 256) 8 point.length) (p3 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 272) 8 vals.toNat) (p4 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 280) 8 137)
     (hp : EsAt st.data.dmem pp point) (hh : Held own pp (24 * point.length)) (hx : EsAt st.data.dmem buf xs) (hxl : xs.length = 128) (hv : (vals, zb) ∈ own) (hzb : 3288 ≤ zb) (hy : EsAt st.data.dmem vals ys) (hyl : ys.length = 137)
@@ -54,7 +54,7 @@ theorem out_all {zb : Nat} (H : Home rt S σ T pool wp tb cell sc blocks [] W m0
       EsAt st'.data.dmem v (weightsOf LeanVM.Protocol.Verifier.inputWordWindows ((xs.drop 48).take 27) 4096).toList → (q ≠ 0 ∧ q.toNat % 8 = 0) ∧ (w ≠ 0 ∧ w.toNat % 8 = 0) ∧ (v ≠ 0 ∧ v.toNat % 8 = 0) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have up : ∀ {c : BitVec 64 × Nat}, c ∈ own → c ∈ (buf, 3072) :: own := fun h ↦ List.mem_cons_of_mem _ h
-  refine out_point H hpl U (d0 := st.data.dmem) ⟨hpc, K, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, hre⟩ hr (up ht) w1 w2 p1 p2 p3 p4 hp (hh.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, up hb, h⟩) stop fun s1 σ1 q h1 a1 a2 a3 a4 a5 a6 ↦ ?_
+  refine out_point H hpl U hzt (d0 := st.data.dmem) ⟨hpc, K, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, hre⟩ hr (up ht) w1 w2 p1 p2 p3 p4 hp (hh.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, up hb, h⟩) stop fun s1 σ1 q h1 a1 a2 a3 a4 a5 a6 ↦ ?_
   let Q := bufBlock q (24 * point.length)
   have b1 : (buf, 3072) ∈ Q ++ (buf, 3072) :: own := List.mem_append_right _ List.mem_cons_self
   have up1 : ∀ c ∈ (buf, 3072) :: own, c ∈ Q ++ (buf, 3072) :: own := fun _ h ↦ List.mem_append_right _ h

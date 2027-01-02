@@ -24,7 +24,7 @@ open ProverAsm.Statement.Bus (EsAt VecEAt tableClaim TableInputData)
 open ProverAsm.Contract.Bus.TableInputs (bufBlock)
 open ProverAsm.Bus.X64.BodyKit (KeptAt Home OwnSame own_nodup own_live inRange_lt' clear)
 open ProverAsm.Bus.X64.ProductsInto (limbW)
-open ProverAsm.Model.Bus.Stages (busInputs)
+open ProverAsm.Bus.X64.Stages (busInputs)
 open ProverAsm.Statement.Whir (DataBufs)
 open ProverAsm.Model.End (HeapBlock)
 open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover LeanVM.Protocol.Verifier
@@ -59,16 +59,16 @@ theorem keccak_width {x : ProverAsm.Statement.Input} {v : LateVals} {sp : Sponge
 
 /-- The output claim's words are an `OutputClaim` of the specification. -/
 theorem output_held [Kraken.Labels] {own : List (BitVec 64 × Nat)} {d : DataMem} {m0 : MachineData} {q w v : BitVec 64} {zs : List E} {evals : List (List E × List E)} {c : List E × List E} (hc : evals.getD opKeccak default = c)
-    (hw : NoWrap (fr m0 1712) 96) (F : FrWords m0 d 1712 (claimWords c.1.length q w v (outSum (eqTable zs).toList c.2 36))) (h1 : EsAt d q c.1)
+    (F : FrWords m0 d 1712 (claimWords c.1.length q w v (outSum (eqTable zs).toList c.2 36))) (h1 : EsAt d q c.1)
     (h2 : EsAt d w (ProverAsm.Model.KeccakGkr.Stage.weightsOf outputWordWindows ((eqTable zs).toList.take 36) 1600).toList)
     (h3 : EsAt d v (ProverAsm.Model.KeccakGkr.Stage.weightsOf inputWordWindows (((eqTable zs).toList.drop 48).take 27) 4096).toList) (hg : (q ≠ 0 ∧ q.toNat % 8 = 0) ∧ (w ≠ 0 ∧ w.toNat % 8 = 0) ∧ (v ≠ 0 ∧ v.toNat % 8 = 0))
     (b1 : ∀ b ∈ bufBlock q (24 * c.1.length), b ∈ own) (b2 : (w, 38400) ∈ own) (b3 : (v, 98304) ∈ own) (hn : c.1.length < 2 ^ 63) : OutputHeld own d (fr m0 1712) (outputAt zs evals) := by
   have us : ∀ {o n : Nat}, n < 2 ^ 64 → ProverAsm.Runtime.WordAt d (fr m0 (1712 + o)) 8 (BitVec.ofNat 64 n).toNat → UsizeAt d (off (fr m0 1712) o) n := fun {o n} hn h ↦ by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn, fr_add] at h
-    exact ProverAsm.Bus.X64.usizeAt_of_wordAt h
+    exact ProverAsm.Bus.X64.usizeAt_of_wordAt h hn
   have up : ∀ {o : Nat} {p : BitVec 64}, ProverAsm.Runtime.WordAt d (fr m0 (1712 + o)) 8 p.toNat → UsizeAt d (off (fr m0 1712) o) p.toNat := fun {o p} h ↦ by
     rw [fr_add] at h
-    exact ProverAsm.Bus.X64.usizeAt_of_wordAt h
+    exact ProverAsm.Bus.X64.usizeAt_of_wordAt h p.isLt
   have f : ∀ i < 12, ProverAsm.Runtime.WordAt d (fr m0 (1712 + 8 * i)) 8 ((claimWords c.1.length q w v (outSum (eqTable zs).toList c.2 36)).getD i 0).toNat := F
   have e0 : ∀ a : BitVec 64, off a 0 = a := fun a ↦ BitVec.add_zero a
   have oo : ∀ i j, off (off (fr m0 1712) i) j = off (fr m0 1712) (i + j) := fun i j ↦ by unfold off; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -89,7 +89,7 @@ theorem output_held [Kraken.Labels] {own : List (BitVec 64 × Nat)} {d : DataMem
     rfl
   unfold outputAt OutputHeld
   simp only [hc]
-  refine ⟨⟨q, ⟨⟨c.1.length, e0 _ ▸ us (by omega) (f 0 (by decide)), up (f 1 (by decide)), us (by omega) (f 2 (by decide)), le_rfl, hn, hg.1⟩, h1⟩, hb1⟩,
+  refine ⟨⟨q, ⟨⟨c.1.length, (by have := us (o := 0) (by omega) (f 0 (by decide)); rwa [e0] at this), up (f 1 (by decide)), us (by omega) (f 2 (by decide)), le_rfl, hn, hg.1⟩, h1⟩, hb1⟩,
     ⟨w, ⟨⟨1600, us (by decide) (f 3 (by decide)), ?_, ?_, ?_, by decide, hg.2.1⟩, w1 ▸ h2⟩, ?_⟩, ⟨v, ⟨⟨4096, us (by decide) (f 6 (by decide)), ?_, ?_, ?_, by decide, hg.2.2⟩, w2 ▸ h3⟩, ?_⟩, ?_⟩
   · rw [oo]; exact up (f 4 (by decide))
   · rw [oo, ← w1, l2]; exact us (by decide) (f 5 (by decide))
@@ -99,8 +99,8 @@ theorem output_held [Kraken.Labels] {own : List (BitVec 64 × Nat)} {d : DataMem
   · rw [oo, ← w2, l3]; exact us (by decide) (f 8 (by decide))
   · rw [← w2, l3]
   · rw [← w2, l3]; exact .inr ⟨_, b3, rfl, le_rfl⟩
-  · show BytesAt d (off (fr m0 1712) 72) (List.foldl _ _ _).toBytes
-    rw [show List.foldl (· + ·) 0 (List.zipWith (· * ·) ((eqTable zs).toList.take keccakOutputWords) ((c.2.drop keccakOut).take keccakOutputWords)) = outSum (eqTable zs).toList c.2 36 from outSum_all.symm]
+  · have e9 : List.foldl (· + ·) 0 (List.zipWith (· * ·) ((eqTable zs).toList.take keccakOutputWords) ((c.2.drop keccakOut).take keccakOutputWords)) = outSum (eqTable zs).toList c.2 36 := outSum_all.symm
+    rw [e9]
     intro i hi
     have h24 : i < 24 := by rwa [NativeProver.Transcript.length_toBytes] at hi
     have hj : i / 8 < 3 := by omega
@@ -112,10 +112,11 @@ theorem output_held [Kraken.Labels] {own : List (BitVec 64 × Nat)} {d : DataMem
         exact this
     have g2 := g.byte (i := i % 8) (by omega)
     have g3 := ProverAsm.Bus.X64.ProductsInto.E.toBytes_getElem? (outSum (eqTable zs).toList c.2 36) hj (Nat.mod_lt i (by decide))
+    rw [Nat.div_add_mod] at g3
     obtain ⟨hl, g4⟩ := List.getElem?_eq_some_iff.mp g3
     rw [← fr_add, show 1712 + 8 * (9 + i / 8) + i % 8 = 1712 + 72 + i by omega, fr_add, fr_add] at g2
     refine g2.trans ?_
-    rw [← show (outSum (eqTable zs).toList c.2 36).toBytes[8 * (i / 8) + i % 8] = _ from g4, Sym.byteOf, Nat.pow_mul] <;> first | rfl | (congr 1; omega)
+    rw [g4, Sym.byteOf, Nat.pow_mul]
 
 #guard_axioms keccak_width
 #guard_axioms output_held
@@ -144,13 +145,12 @@ theorem to_output (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'
     (cont : ∀ st' σ'' ob, AtOutput rt S σ' T' pool' wp' tb cell sc' own1 o1 (atEntry mx st.data) lines cd st st.data.dmem sp v.evals cb cap t0 ob σ'' st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st1 := by
   obtain ⟨U, V, N⟩ := out_use C B hS
   have H := C.home
-  set m0 := atEntry mx st.data with hm0
   let own := (cb, 56 * cap) :: o1
   obtain ⟨t, hv, hb, hi⟩ := H1.tables
   obtain rfl : t = t0 := by
     obtain ⟨_, -, h, -⟩ := hv
     have h := (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2
-    rw [show off (xf mx 1712) 8 = fr m0 1720 from (xf_add mx 1712 8).symm, A.array.2] at h
+    rw [show off (xf mx 1712) 8 = fr (atEntry mx st.data) 1720 from (xf_add mx 1712 8).symm, A.array.2] at h
     exact (BitVec.eq_of_toNat_eq h).symm
   have c6 : ProverAsm.Statement.Bus.claimsBytes * 6 = 288 := rfl
   obtain ⟨⟨t', zt⟩, hzm, ht', hzt⟩ := hb.resolve_left (by rw [c6]; decide)
@@ -190,10 +190,10 @@ theorem to_output (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'
     (wd (o := 280) (ofo _ _) (by decide) (hw137 ▸ u6)) (es e1 hh1) (hh1.imp_right fun ⟨c, hc, h⟩ ↦ ⟨c, up hc, h⟩) A.table hx7 (up hvm) (by omega) (es e2 hh2) hw137 stop fun st' σ2 qq w vv h2 F g1 g2 g3 g4 ↦ ?_
   let ob := (vv, 98304) :: (w, 38400) :: bufBlock qq (24 * cl.1.length)
   have hob : (vv, 98304) :: (w, 38400) :: (bufBlock qq (24 * cl.1.length) ++ own) = ob ++ own := rfl
-  have fr2 : ∀ {o v : Nat}, clear claimL o 8 = true → o + 8 ≤ 2888 → ProverAsm.Runtime.WordAt st1.data.dmem (fr m0 o) 8 v → ProverAsm.Runtime.WordAt st'.data.dmem (fr m0 o) 8 v := fun hc ho hw ↦ h2.frame.word hc ho hw
-  have by2 : ∀ {o n i : Nat}, clear claimL o n = true → o + n ≤ 2888 → i < n → st'.data.dmem.get? (fr m0 o + BitVec.ofNat 64 i) = st1.data.dmem.get? (fr m0 o + BitVec.ofNat 64 i) := fun hc ho hi ↦ h2.frame.byte hc ho hi
+  have fr2 : ∀ {o v : Nat}, clear claimL o 8 = true → o + 8 ≤ 2888 → ProverAsm.Runtime.WordAt st1.data.dmem (fr (atEntry mx st.data) o) 8 v → ProverAsm.Runtime.WordAt st'.data.dmem (fr (atEntry mx st.data) o) 8 v := fun hc ho hw ↦ h2.frame.word hc ho hw
+  have by2 : ∀ {o n i : Nat}, clear claimL o n = true → o + n ≤ 2888 → i < n → st'.data.dmem.get? (fr (atEntry mx st.data) o + BitVec.ofNat 64 i) = st1.data.dmem.get? (fr (atEntry mx st.data) o + BitVec.ofNat 64 i) := fun hc ho hi ↦ h2.frame.byte hc ho hi
   refine cont st' σ2 ob ⟨⟨h2.pc, h2.kept, frSame_add (A.here.frame.mono rfl) h2.frame rfl, A.here.same.trans h2.same, h2.reach⟩, ?_, A.array, scalar_keep A.first h2.frame rfl (by omega), fs_same A.sponge h2.frame rfl, fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, ?_⟩
-  · refine output_held hev (ProverX64V3Clmul.Shim.ProveJoin.LateClaims.fr_wrap H (by decide)) F g1 g2 g3 g4 (fun c hc ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc))) (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self ?_
+  · refine output_held hev F g1 g2 g3 g4 (fun c hc ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc))) (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self ?_
     have := e1.1
     unfold NoWrap at this
     omega

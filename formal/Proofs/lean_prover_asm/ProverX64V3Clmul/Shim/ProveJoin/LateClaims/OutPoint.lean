@@ -139,7 +139,7 @@ variable (H : Home rt S σ T pool wp tb cell sc blocks [] W m0) (hpl : Placed pe
 include H hpl U
 
 /-- **The point's copy.** -/
-theorem out_point (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5585 ws ws σ' st) (hr : reg st.data .rbx = t0) (ht : (t0, 288) ∈ ws) (w1 : WordAt st.data.dmem (fr m0 1352) 8 buf.toNat) (w2 : WordAt st.data.dmem (fr m0 1360) 8 128)
+theorem out_point {zt : Nat} (hzt : 288 ≤ zt) (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5585 ws ws σ' st) (hr : reg st.data .rbx = t0) (ht : (t0, zt) ∈ ws) (w1 : WordAt st.data.dmem (fr m0 1352) 8 buf.toNat) (w2 : WordAt st.data.dmem (fr m0 1360) 8 128)
     (p1 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 248) 8 pp.toNat) (p2 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 256) 8 point.length) (p3 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 272) 8 vals.toNat) (p4 : WordAt st.data.dmem (t0 + BitVec.ofNat 64 280) 8 137)
     (hp : EsAt st.data.dmem pp point) (hh : Held ws pp (24 * point.length)) (stop : ∀ st', Refused k s0 st' → R st')
     (cont : ∀ st' σ'' q, Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5622 (bufBlock q (24 * point.length) ++ ws) ws σ'' st' → reg st'.data .r15 = buf → reg st'.data .r12 = vals → reg st'.data .rbp = BitVec.ofNat 64 point.length →
@@ -149,7 +149,7 @@ theorem out_point (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0
   have hlt : n < 2 ^ 64 := by omega
   have en : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
   rw [hn] at cont hh p2
-  refine go H hpl h.kept okPt [t0, 0, buf, pp, BitVec.ofNat 64 n, vals] 0 rfl rfl h.pc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact own_seen H h.kept ht) (List.pairwise_singleton _ _) (.inl rfl) h.reach ⟨reg_base hr rfl, trivial⟩
+  refine go H hpl h.kept okPt [t0, 0, buf, pp, BitVec.ofNat 64 n, vals] 0 rfl rfl h.pc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; have e := (own_seen H h.kept ht).part (o := 0) (k := 288) (show 0 + 288 ≤ zt by omega) (by decide); rw [BitVec.add_zero] at e; exact e) (List.pairwise_singleton _ _) (.inl rfl) h.reach ⟨reg_base hr rfl, trivial⟩
     ⟨w1, w2, p1, ?_, p3, p4, trivial⟩ rfl trivial trivial trivial ⟨trivial, rfl, trivial⟩ rfl ⟨fun s1 G1 K1 ↦ ?_, fun s1 G1 K1 ↦ ?_, trivial⟩
   · show WordAt _ _ 8 (BitVec.ofNat 64 n).toNat
     rw [en]
