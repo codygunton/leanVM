@@ -28,7 +28,15 @@ fn save(name: &str, f: &Flat, rate: usize) {
     std::fs::write(format!("{}/{name}.flat", std::env::var("OUT").unwrap()), bytes).unwrap();
 }
 
+/// `ONLY=a,b` writes these inputs alone.
+fn wanted(name: &str) -> bool {
+    std::env::var("ONLY").map_or(true, |o| o.split(',').any(|x| x == name))
+}
+
 fn small(name: &str, witness: Witness, rate: usize) {
+    if !wanted(name) {
+        return;
+    }
     let src = std::fs::read_to_string(format!("{}/{name}.py", std::env::var("GUESTS").unwrap())).unwrap();
     let elt = |v: u64| F192 { c0: v, c1: 0, c2: 0 };
     let compiled = compile(&parse(&src).unwrap());
@@ -42,6 +50,11 @@ fn guests() {
     small("plain", vec![("w".into(), (0..40u64).map(|i| vec![elt(1 << (i * 5 % 4)), elt(3 * i + 1)]).collect())], 1);
     small("plain160", vec![("w".into(), (0..160u64).map(|i| vec![elt(1 << (i * 5 % 4)), elt(3 * i + 1)]).collect())], 1);
     small("keccak", vec![("w".into(), (0..64u64).map(|i| (0..4).map(|j| elt(100 * i + j)).collect()).collect())], 2);
+    let tables = |i: u64| vec![elt(1 << (i * 5 % 4)), elt(3 * i + 1), elt(100 * i + 2), elt(100 * i + 3)];
+    small("tables", vec![("w".into(), (0..64u64).map(tables).collect())], 4);
+    if !wanted("recursion") {
+        return;
+    }
 
     // the aggregation guest: a leaf with signatures of both kinds, and a node over it with three more
     dispatch::TieredProver::init();
