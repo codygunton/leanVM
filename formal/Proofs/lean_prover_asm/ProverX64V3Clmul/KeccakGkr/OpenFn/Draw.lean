@@ -44,9 +44,9 @@ def tagOf (s : Sponge) : Nat := if s.ground.isSome then 1 else 0
 /-- The registers but RSP and RAX. -/
 def noRax : List Reg64 := [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15]
 
-/-- The leaf of the tag's two instructions, at `j`. -/
-def okTag (j : Nat) (lf : Leaf) : Bool :=
-  decide (lf.stop = .at j) && writesIn [1] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR (noRax.filter (· ≠ .rbx)) lf.S && decide (lf.S.reg .rbx = some (.ptr 1 0)) &&
+/-- The leaf of the tag's two instructions, at `j`. `R0` has the transcript's address. -/
+def okTag (R0 : Reg64) (j : Nat) (lf : Leaf) : Bool :=
+  decide (lf.stop = .at j) && writesIn [1] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR (noRax.filter (· ≠ R0)) lf.S && decide (lf.S.reg R0 = some (.ptr 1 0)) &&
     decide (lf.S.reg .rax = some (.var 0)) && wroteAt 1 0 8 (.lit 0) lf.S.mem && keepsBy 1 288 [(0, 8)] lf.S.mem
 
 end
@@ -156,9 +156,9 @@ end
 section
 variable [Host] {k : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {i j : Nat} {st : MachineState}
 
-/-- **The code takes the tag**: RAX has it, and it is `0` in memory. RBX has the transcript's address. -/
-theorem AtL.tag {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : OEntry c) (H : AtL k c lines bl sp' pf' pv σc i st) (hb : reg st.data .rbx = c.ps)
-    (hw : ∃ lv, run code jt cuts i (vS [288] [] [(.rsp, .ptr 0 16), (.rbx, .ptr 1 0)] [⟨1, 0, 8, .var 0⟩]) = some lv ∧ lv.all (okTag j) = true)
+/-- **The code takes the tag**: RAX has it, and it is `0` in memory. `R0` has the transcript's address. -/
+theorem AtL.tag {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : OEntry c) (H : AtL k c lines bl sp' pf' pv σc i st) {R0 : Reg64} (hR0 : R0 ∈ noRax) (hb : reg st.data R0 = c.ps)
+    (hw : ∃ lv, run code jt cuts i (vS [288] [] [(.rsp, .ptr 0 16), (R0, .ptr 1 0)] [⟨1, 0, 8, .var 0⟩]) = some lv ∧ lv.all (okTag R0 j) = true)
     {R : MachineState → Prop} (cont : ∀ st', AtL k c lines bl (takenSp sp') pf' pv σc j st' → reg st'.data .rax = BitVec.ofNat 64 (tagOf sp') → (∀ r ∈ noRax, reg st'.data r = reg st.data r) →
       LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) (InRange c.ps 8)) [(0, 16)] st.data σc st'.data → Reaches st st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have L := H.run.lst he H.rsp H.df
@@ -170,7 +170,7 @@ theorem AtL.tag {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     have hj' := (List.getElem?_eq_some_iff.mp hj).1
     simp only [List.length_singleton] at hi' hj'
     omega
-  have hm : Match env (vS [288] [] [(.rsp, .ptr 0 16), (.rbx, .ptr 1 0)] [⟨1, 0, 8, .var 0⟩]) st.data := by
+  have hm : Match env (vS [288] [] [(.rsp, .ptr 0 16), (R0, .ptr 1 0)] [⟨1, 0, 8, .var 0⟩]) st.data := by
     refine vS_match ⟨rfl, trivial⟩ (fun p hp ↦ ?_) (fun w hw ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ absurd h List.not_mem_nil
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl
@@ -221,9 +221,9 @@ theorem AtL.tag {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     · refine Classical.byContradiction fun hn ↦ (hps q hq).1 (.inr ?_)
       cases hq' : st.data.dmem.get? q <;> simp_all
   refine cont st' ⟨⟨L1.rsp, L1.df, saved_keep he H.run H.saved L1 fun q hq ↦ (hps q (hq.resolve_left id)).2, hrun⟩, hpc1⟩ (hm1.regs .rax _ h6) (fun r hr ↦ ?_) L1 hre
-  by_cases hrb : r = .rbx
+  by_cases hrb : r = R0
   · subst hrb
-    exact (hm1.regs .rbx _ h5).trans ((BitVec.add_zero _).trans hb.symm)
+    exact (hm1.regs r _ h5).trans ((BitVec.add_zero _).trans hb.symm)
   · exact keepR_get h4 hm1 (m := st.data) (fun _ ↦ rfl) r (List.mem_filter.mpr ⟨hr, by simpa using hrb⟩)
 
 end
