@@ -48,6 +48,9 @@ abbrev withLines (sc : Scratches) (lines : Nat → BitVec 64 × Nat) : Scratches
 def HeldMine [Host] (σ : RtState) (old freed : List (BitVec 64 × Nat)) (mx : MachineData) (σe : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (m' : MachineData) (b : BitVec 64 × Nat) : Prop :=
   b ∈ σe.live ∧ ∀ q, InRange b.1 b.2 q → ¬ ((PoolMem pool' wp' T' m'.dmem q ∨ 2 ≤ T' ∧ LateMem σe T' sc'.tbs q) ∨ InRegions (sc'.regions T') q) ∧ Loose σ old freed mx.dmem q
 
+/-- A byte of `TOPOLOGY`, of `POOL`, of the count of panics, or of the thread's number of a worker. -/
+def UsedStat [Host] (tb q : BitVec 64) : Prop := InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨ InRange (tb + addrOf workerIdDtpoffLabel) 8 q
+
 namespace AtPacket
 variable [CallShape] [Host] {Block : Type} {cold : Option Nat} {rt : Runtime} {S : Nat} {σ σ1 σ' σe : RtState} {T T' : Nat} {pool wp pool' wp' cell tb q : BitVec 64} {off : Nat} {sc sc' : Scratches} {x : ProverAsm.Statement.Input}
   {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {mx d m1 m2 m' : MachineData} {a : BuildArgs}
@@ -132,20 +135,26 @@ theorem stack (hq : scratchRet mx (S + hF.P + 8) q) : (m'.dmem.get? q).isSome �
   let ⟨h1, h2, h3, _⟩ := Z.entry.stack hq
   Z.stays_off h1 h2 h3
 
-/-- **What a dispatch, the threads and the scratches use** is the pool's, a static or a thread-local of the image, or in `gpow`'s tables. -/
-theorem user (h : Shared σe T' pool' wp' cell scE m'.dmem q ∨ ∃ i < T', TlsByte scE i q) :
-    ((PoolMem pool' wp' T' m'.dmem q ∨ 2 ≤ T' ∧ LateMem σe T' sc'.tbs q) ∨ InRegions ((scE).regions T') q) ∨ ∃ r ∈ imageList tb, InRange r.1 r.2 q := by
+omit [CallShape] Z in
+/-- What the pool's calls read of the linked file: the statics `TOPOLOGY`, `POOL` and the count of panics, and the thread-local worker's number. -/
+theorem used_image (h : UsedStat tb q) : ∃ r ∈ imageList tb, InRange r.1 r.2 q := by
+  obtain ⟨s1, s2, s3⟩ : (topologyLabel, 24) ∈ proveImageAll.statics ∧ (poolLabel, 16) ∈ proveImageAll.statics ∧ (globalPanicCountLabel, 8) ∈ proveImageAll.statics := by decide +kernel
+  rcases h with h | h | h | h
+  · exact ⟨_, static_image s1, h⟩
+  · exact ⟨_, static_image s2, h⟩
+  · exact ⟨_, static_image s3, h⟩
+  · exact ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨(workerIdDtpoffLabel, 8), by decide +kernel, rfl⟩), h⟩
+
+/-- **What a dispatch, the threads and the scratches use** is the pool's, or one of four objects of the linked file. -/
+theorem user_stat (h : Shared σe T' pool' wp' cell scE m'.dmem q ∨ ∃ i < T', TlsByte scE i q) :
+    ((PoolMem pool' wp' T' m'.dmem q ∨ 2 ≤ T' ∧ LateMem σe T' sc'.tbs q) ∨ InRegions ((scE).regions T') q) ∨ UsedStat tb q := by
   have hP := Z.carried.ready
   have h0 := Z.pos
-  have st : ∀ {l n}, l ∈ proveImageAll.statics → n ≤ l.2 → InRange (addrOf l.1) n q → ∃ r ∈ imageList tb, InRange r.1 r.2 q := fun hl hn hq ↦ ⟨_, static_image hl, inRange_le hq hn⟩
-  obtain ⟨s1, s2, s3⟩ : (topologyLabel, 24) ∈ proveImageAll.statics ∧ (poolLabel, 16) ∈ proveImageAll.statics ∧ (globalPanicCountLabel, 8) ∈ proveImageAll.statics := by decide +kernel
-  have wk : InRange (tb + addrOf workerIdDtpoffLabel) 8 q → ∃ r ∈ imageList tb, InRange r.1 r.2 q := fun hq ↦
-    ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨(workerIdDtpoffLabel, 8), by decide +kernel, rfl⟩), hq⟩
-  have tw : ∀ i < T', ThreadWord sc'.tbs i q → ((PoolMem pool' wp' T' m'.dmem q ∨ 2 ≤ T' ∧ LateMem σe T' sc'.tbs q) ∨ InRegions ((scE).regions T') q) ∨ ∃ r ∈ imageList tb, InRange r.1 r.2 q := fun i hi hq ↦ by
+  have tw : ∀ i < T', ThreadWord sc'.tbs i q → ((PoolMem pool' wp' T' m'.dmem q ∨ 2 ≤ T' ∧ LateMem σe T' sc'.tbs q) ∨ InRegions ((scE).regions T') q) ∨ UsedStat tb q := fun i hi hq ↦ by
     rcases Nat.eq_zero_or_pos i with rfl | hi0
     · rcases hq with hq | hq
       · rw [Z.tbs] at hq
-        exact .inr (wk hq)
+        exact .inr (.inr (.inr (.inr hq)))
       · exact absurd hq.1 (Nat.lt_irrefl 0)
     · refine .inl (.inl (.inr ⟨by omega, ?_⟩))
       rcases hq with hq | ⟨-, l, hl, hq⟩
@@ -153,17 +162,21 @@ theorem user (h : Shared σe T' pool' wp' cell scE m'.dmem q ∨ ∃ i < T', Tls
       · exact .inl (.inl ⟨i, hi0, hi, .inr ⟨l, hl, hq⟩⟩)
   rcases h with (((hq | hq | hq | hq | hq) | ⟨i, hi, ⟨h2, i0, hw, hq⟩ | hq⟩ | ⟨h2, hq⟩)) | ⟨i, hi, hq | hq⟩
   · exact .inl (.inl (.inl hq))
-  · exact .inr (st s1 (by decide) hq)
-  · exact .inr (st s2 (by decide) hq)
+  · exact .inr (.inl (inRange_le hq (by decide)))
+  · exact .inr (.inr (.inl (inRange_le hq (by decide))))
   · rw [Z.cellEq] at hq
-    exact .inr (wk hq)
-  · exact .inr (st s3 (by decide) hq)
+    exact .inr (.inr (.inr (.inr hq)))
+  · exact .inr (.inr (.inr (.inl hq)))
   · rw [((hP.1.2.2.2.2.2.2.1 h2).2.2.2 i i0 hi).2.2.1 hw] at hq
     exact .inl (.inl (.inr ⟨h2, .inl (.inl ⟨i, i0, hi, .inl hq⟩)⟩))
   · exact tw i hi (.inl hq)
   · exact .inl (.inl (.inr ⟨h2, .inl hq⟩))
   · exact .inl (.inr (cell_regions hi hq))
   · exact tw i hi hq
+
+theorem user (h : Shared σe T' pool' wp' cell scE m'.dmem q ∨ ∃ i < T', TlsByte scE i q) :
+    ((PoolMem pool' wp' T' m'.dmem q ∨ 2 ≤ T' ∧ LateMem σe T' sc'.tbs q) ∨ InRegions ((scE).regions T') q) ∨ ∃ r ∈ imageList tb, InRange r.1 r.2 q :=
+  (Z.user_stat h).imp_right used_image
 
 /-! ## The image and `gpow`'s tables -/
 
