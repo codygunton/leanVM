@@ -127,7 +127,7 @@ public theorem GroupsAt.stay (h : GroupsAt X gv rv gs m) (s : Stay X.c L bs m m'
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem this]
       exact List.getElem_mem this, hx⟩))) le_rfl⟩
 
-theorem clear_sub {os os' : List Nat} (h : clearAll L os = true) (hs : (os'.all fun o ↦ os.contains o) = true) : clearAll L os' = true :=
+public theorem clear_sub {os os' : List Nat} (h : clearAll L os = true) (hs : (os'.all fun o ↦ os.contains o) = true) : clearAll L os' = true :=
   List.all_eq_true.mpr fun o ho ↦ List.all_eq_true.mp h o (List.contains_iff_mem.mp (List.all_eq_true.mp hs o ho))
 
 /-- **What a turn keeps, across a step** that leaves all blocks but those of the turn and the edges. -/
