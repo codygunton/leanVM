@@ -3,6 +3,9 @@ module
 public import ProverAsm.Bus.X64.Table.Jobs.ExpKit
 public import ProverAsm.Bus.X64.Table.Jobs.EntStep
 import ProverAsm.Heavy
+meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure6Closure0Closure1
+meta import ProverAsm.Bus.X64.Table.Jobs.ExpKit
+meta import ProverAsm.Bus.X64.Table.Jobs.EntStep
 
 /-!
 # The job of `table_sumcheck::expand`: the block's message, as tables
@@ -134,9 +137,9 @@ end
 
 public section
 
-theorem zeroX_ok : (zeroX 414 false && zeroX 641 true) = true := by decide +kernel
-theorem grpX_ok : (grpX 414 false && grpX 641 true) = true := by decide +kernel
-theorem tailX_ok : tailX.any (sameT · tailX1) = true := by decide +kernel
+theorem zeroX_ok : (zeroX 414 false && zeroX 641 true) = true := by heavy_decide
+theorem grpX_ok : (grpX 414 false && grpX 641 true) = true := by heavy_decide
+theorem tailX_ok : tailX.any (sameT · tailX1) = true := by heavy_decide
 
 end
 

@@ -85,7 +85,8 @@ theorem sE_ok : QsL.ShapeOk sE where
       BitVec.add_comm (BitVec.ofNat 64 (32 * k))]
   hfeN env := by
     show env.vars 21 - (env.vars 30 + 1#64) = ~~~(env.vars 30) + env.vars 21
-    bv_decide
+    rw [BitVec.sub_eq_add_neg, BitVec.neg_add, BitVec.neg_eq_not_add (env.vars 30)]
+    bv_omega
   sz8 := by decide
   sz_w := by decide
   ko_w := by decide

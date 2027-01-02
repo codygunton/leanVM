@@ -58,7 +58,23 @@ structure ToPacketCalls (F : List Directive) : Prop where
   transform : ProverAsm.Statement.Commit.X64.transformLabel ∈ dtorsOf F 0 F.length
 
 omit [Host] in
-theorem exec_calls : ToPacketCalls execCode := ⟨by heavy_decide, by heavy_decide, by heavy_decide, by heavy_decide⟩
+set_option maxHeartbeats 2000000 in
+theorem exec_named : ∀ l ∈ toPacketCallees, l ∈ (((callsIn execCode 0 execCode.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
+
+omit [Host] in
+set_option maxHeartbeats 2000000 in
+theorem exec_mallocs : ∀ d ∈ 3496 :: buildMallocs, (d, "malloc@GOTPCREL") ∈ (callsIn execCode 0 execCode.length).map fun c ↦ (c.1, c.2.getD "") := by heavy_decide
+
+omit [Host] in
+set_option maxHeartbeats 2000000 in
+theorem exec_rustAlloc : (915, rustAllocLabel) ∈ (callsIn execCode 0 execCode.length).map fun c ↦ (c.1, c.2.getD "") := by heavy_decide
+
+omit [Host] in
+set_option maxHeartbeats 2000000 in
+theorem exec_transform : ProverAsm.Statement.Commit.X64.transformLabel ∈ dtorsOf execCode 0 execCode.length := by heavy_decide
+
+omit [Host] in
+theorem exec_calls : ToPacketCalls execCode := ⟨exec_named, exec_mallocs, exec_rustAlloc, exec_transform⟩
 
 variable {F : List Directive} (N : ToPacketCalls F)
 include N
