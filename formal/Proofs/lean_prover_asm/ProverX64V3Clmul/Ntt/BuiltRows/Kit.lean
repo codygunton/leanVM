@@ -375,9 +375,9 @@ theorem rd_lift (h : Rd0 D x c m0 γ q) : jRd D True (fun _ => x.R) x.W c m0 γ 
 
 omit [Host] in
 /-- The calls that end a segment, within more bytes. -/
-theorem rtCall_mono [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr Rd' Wr' : BitVec 64 → Prop}
+theorem rtCall_mono [Kraken.Labels] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {Rd Wr Rd' Wr' : BitVec 64 → Prop}
     {st : MachineState} {G G' : MachineState → Prop} (h1 : ∀ q, Rd q → Rd' q) (h2 : ∀ q, Wr q → Wr' q)
-    (hG : ∀ s, G s → G' s) (h : RtCallIn rt tb Rd Wr st G) : RtCallIn rt tb Rd' Wr' st G' := by
+    (hG : ∀ s, G s → G' s) (h : RtCallIn rt tb Rd Wr stop st G) : RtCallIn rt tb Rd' Wr' stop st G' := by
   refine RtCallIn.mono hG ?_
   rcases h with ⟨S, σ, a1, a2, a3, a4, a5, a6, a7, a8, h⟩ | ⟨S, σ, a1, a2, a3, a4, ad, a5, h⟩ |
     ⟨S, σ, a1, a2, a3, a4, a5, a6, h⟩ | ⟨S, σ, a1, a2, a3, a4, a5, a6, h⟩ | ⟨S, σ, a1, a2, a3, a4, a5, a6, h⟩

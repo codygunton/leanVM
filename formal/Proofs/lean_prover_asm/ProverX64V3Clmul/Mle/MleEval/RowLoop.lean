@@ -371,6 +371,16 @@ theorem rows_run (hp : Placed code k) (hpre : RowPre X m1) (e h : Nat) (st : Mac
   (rows_in (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpre
     ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩ e h st he A).step1
 
+/-- **`dot_step`, on the machine.** -/
+theorem dot_step_run (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : MachineState} (D : DotAt k X m1 h c st) :
+    Eventually (step1 Host.exe) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st :=
+  (dot_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpre ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩ D).step1
+
+/-- **`row_end`, on the machine.** -/
+theorem row_end_run (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : MachineState} (F : AtFold k X m1 h st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st :=
+  (row_end (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpre ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩ F).step1
+
 end
 
 end ProverX64V3Clmul.Mle.MleEval

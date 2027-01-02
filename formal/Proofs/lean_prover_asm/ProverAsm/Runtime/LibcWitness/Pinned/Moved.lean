@@ -190,9 +190,9 @@ theorem TlsGetAddrSpec.moved (h : TlsGetAddrSpec rt S tb) (cur : BitVec 64) : Tl
   (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
 
 theorem CxaThreadAtexitSpec.moved (h : CxaThreadAtexitSpec rt S) (cur : BitVec 64) : CxaThreadAtexitSpec (currentAt rt cur) S :=
-  fun _ m ⟨hp, h1⟩ ↦
+  fun _ m hp h1 h2 ↦
   have ⟨hp, g⟩ := hp.of_moved
-  (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
+  (h _ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
 
 /-- `TOPOLOGY`'s setup reads the dispatcher's block only, which does not move. -/
 theorem TopologyInitSpec.moved (h : TopologyInitSpec rt S tb) (cur : BitVec 64) : TopologyInitSpec (currentAt rt cur) S tb :=

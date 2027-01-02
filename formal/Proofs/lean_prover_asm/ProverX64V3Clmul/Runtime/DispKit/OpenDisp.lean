@@ -15,7 +15,7 @@ pool's contract (`DispatchAt`) starts there, and not at `drain`'s call. For a si
 - `openFacts`: from the opening's memory (`PubMemO`, `open_step`) and the sequential view `m` of `drain`'s call, what the contract asks of the
   pool, the runtime and the stack (`OpenFacts`);
 - `WaitMem`: what the claims and the pool did up to there, from `DrainEnd` or, for claims that keep blocks, from `LocalReal`;
-- `wait_keeps`, `after_waitMem`, `after_wait`: from the end of the site's wait (`DrainEnd`, `Waited`, `Woken`) through the locks' release to the dispatch's end
+- `wait_keeps`, `after_wait_of`, `after_waitMem`, `after_wait`: from the end of the site's wait (`DrainEnd`, `Waited`, `Woken`) through the locks' release to the dispatch's end
   (`OpenEnd`). Workers may have started during the dispatch, so the workers' array is not as at the head: `CallSince` and `PoolIdle` say what it is.
 -/
 
@@ -401,17 +401,22 @@ theorem _root_.ProverAsm.Runtime.LocalReal.waitMem {W : Claim → BitVec 64 → 
     rw [hwE] at h5
     exact h5 h2
 
-/-- **From the end of the wait to the dispatch's end**: the pool closed with the workers gone (`Waited`), the memory as `DrainEnd` and `Woken` say;
-the locks' release clears `IN_TASK` and frees the locks (`OpenEnd`). -/
-theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
+/-- **From the end of the wait to the dispatch's end**: the pool closed with the workers gone (`Waited`), the memory from the
+view `m` of the call changed in the callees' stack, the pool's counts, what a late worker writes, the runtime's memory and `Bf` (`keep`), and the runtime
+one step on (`hstep`); the locks' release clears `IN_TASK` and frees the locks (`OpenEnd`). -/
+theorem after_wait_of {code : List Directive} {k : Nat} (hp : Placed code k) {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
     (H : OpenPre K c σc lines sh.data) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true) {kr : List Reg64} (hit : itOk K kr = true)
-    (hR : K.itRegs = []) (hLR : K.lockRegs = []) {jt : List (Nat × Nat)} {cuts : List Nat} {pR : Reg64} {un lockO : Nat} {lk : Bool}
+    (hLR : K.lockRegs = []) {jt : List (Nat × Nat)} {cuts : List Nat} {pR : Reg64} {un lockO : Nat} {lk : Bool}
     (hlo : lk = true → (lockO, 8, DVal.lock) ∈ K.slots) {lvU : List Leaf}
     (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
     (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) (hSd : Sd + drainFrame + 8 ≤ c.S)
-    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
+    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Fixed sh.data.dmem q)
     (hF : OpenFacts K c σc lines n Sd sh.data o m) {st : MachineState}
-    (hend : WaitMem c σc lines Bf Sd m st.data.dmem σ' lines')
+    (hstep : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines' m { m with dmem := st.data.dmem })
+    (hk2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem st.data.dmem)
+    (keep : ∀ {q}, ¬ scratch m (Sd + drainFrame) q → (∀ {o}, o + 8 ≤ poolBytes → o + 8 ≤ 392 → ¬ InRange (c.X.p + BitVec.ofNat 64 o) 8 q) →
+      ¬ RtMem σc c.X.T lines m.dmem q → ¬ LateFree σc c.X.wp c.X.T c.X.tbs q → ¬ Bf q → st.data.dmem.get? q = m.dmem.get? q)
+    (hids : WorkerIdsSet c.X.T c.X.wp c.X.tbs m.dmem → WorkerIdsSet c.X.T c.X.wp c.X.tbs st.data.dmem)
     (hwait : ∃ j, Waited c.X.p j st.data.dmem) (hwoken : Woken c.X.T c.X.wp σc.thr m.dmem st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + un)) (hrsp : reg st.data .rsp = c.base + 16#64) (hpR : reg st.data pR = c.X.p) (hdf : st.data.df = false)
     (hkn : ∀ x v, knDrain K kr x v = true → reg st.data x = v.eval c sh.data) :
@@ -424,7 +429,6 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
   have hanw := (ProverX64V3Clmul.Runtime.PoolAt.array PP.pool).2
   have hM := hF.memV
   have hkm : Kept sh.data.dmem m.dmem := hM.keep.kept
-  have hk2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem st.data.dmem := hend.kept
   -- The fixed bytes and the stack are none of the runtime's memory and of the output.
   have hnRt : ∀ q, (K.Stk c q ∨ c.X.Fixed sh.data.dmem q) → ¬ RtMem σc c.X.T lines m.dmem q := by
     rintro q (hq | hq) (h | h | ⟨i, hi, h⟩)
@@ -435,7 +439,7 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
     · exact not_isNone_of_isSome (hkm q (hI.mapped q (DispPool.shared_of_fixed hq))) h
     · exact hI.linesApart i hi q h hq
   have hnBf : ∀ q, (K.Stk c q ∨ c.X.Fixed sh.data.dmem q) → ¬ Bf q := fun q hq hb ↦
-    hq.elim (hBf q hb).1 fun h ↦ (hBf q hb).2 (DispPool.shared_of_fixed h)
+    hq.elim (hBf q hb).1 (hBf q hb).2
   have hmap2 : ∀ q, (K.Stk c q ∨ c.X.Fixed sh.data.dmem q) → (st.data.dmem.get? q).isSome := fun q hq ↦
     hk2 q (hnRt q hq) (hkm q (hq.elim (hI.stkMapped q) fun h ↦ hI.mapped q (DispPool.shared_of_fixed h)))
   have hPm : ∀ i < poolBytes, InRange c.X.p poolBytes (c.X.p + BitVec.ofNat 64 i) := fun i hi ↦
@@ -462,7 +466,6 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
     · exact (H.late q hq).1 hs
     · exact hI.stackX q hs (.inl (.inl ⟨hT, hT, .inr (.inl (harrW hi hq))⟩))
   have hscS : ∀ {q}, scratch m (Sd + drainFrame) q → K.Stk c q := fun {q} hq ↦ hF.scr q (by unfold scratch at hq; unfold scratchRet; unfold InRange at hq ⊢; omega)
-  have keep := fun {q} ↦ hend.keep q
   -- The statics and the dispatcher's `WORKER_ID`.
   have hstat2 : ∀ {q : BitVec 64}, ProverX64V3Clmul.Runtime.Statics q ∨ InRange c.X.cell 8 q → st.data.dmem.get? q = sh.data.dmem.get? q := fun {q} hq ↦ by
     have hfx : c.X.Fixed sh.data.dmem q := hq.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inr (.inr (.inr h)))
@@ -514,7 +517,7 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
     simp only [frameFree, Bool.and_eq_true, decide_eq_true_eq] at hf'
     rw [hfr (by omega) (by omega)]
     exact frame_same hI hM.keep (by omega) (by omega) (offSlots_of_free hI.fr hsl hfree hi)
-  have hitW : WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat := by
+  have hitW (hR : K.itRegs = []) : WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat := by
     simp only [itOk, hR, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hit
     rcases hit with hs | ⟨hfree, hnh⟩
     · have h' := hslot _ hs rfl
@@ -523,6 +526,15 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
     · refine (((hh.itW.resolve_left hnh).resolve_left (not_mem_slots_of_free hfree)).resolve_right (· hR)).of_agree fun i hi ↦ ?_
       rw [add_add_ofNat]
       exact hfrF _ hfree i hi
+  have hitR : ∀ r ∈ K.itRegs, knDrain K kr r .it = true := fun r hr ↦ by
+    unfold itOk at hit
+    split at hit
+    · rename_i e
+      rw [e] at hr
+      exact absurd hr List.not_mem_nil
+    · rename_i e
+      rw [e] at hr
+      exact List.all_eq_true.mp hit r hr
   have hGS : ∀ i < 8, ProverX64V3Clmul.Runtime.Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))
   have hnp : NoPanic st.data.dmem := PP.pool.2.2.2.2.2.2.2.2.2.2.2.2.of_agree fun i hi ↦ hstat2 (.inl (hGS i hi))
@@ -572,12 +584,12 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
         · exact h13
       · intro e he'; simp only [List.mem_cons, List.not_mem_nil, or_false] at he'
         subst he'; exact h23)).toWFRo
-  refine (unlock_step hp hU okU hwf hpc hrsp hpR (fun _ ↦ hitW) (fun r hr ↦ absurd hr (by rw [hR]; exact List.not_mem_nil)) (fun hl ↦ by
+  refine (unlock_step hp hU okU hwf hpc hrsp hpR hitW (fun r hr ↦ hkn r .it (hitR r hr)) (fun hl ↦ by
       have h' := hslot _ (hlo hl) rfl
       simp only [DVal.eval] at h'
       exact h') (fun r hr ↦ absurd hr (by rw [hLR]; exact List.not_mem_nil)) hl2 hpl hpp hpay hnp hkn hslot hfrF).mono
     fun st' ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ ↦ ?_
-  obtain ⟨hrt2, htls2, hnl2, -, hown2, -, hthr2⟩ := id hend.step
+  obtain ⟨hrt2, htls2, hnl2, -, hown2, -, hthr2⟩ := id hstep
   have hL := hF.sinceV
   -- The workers' array and numbers.
   have hitA : ∀ {q}, PoolMem c.X.p c.X.wp c.X.T sh.data.dmem q → q ≠ c.X.it := fun hq e ↦ PP.itApart (e ▸ hq)
@@ -609,13 +621,7 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
   have ids : WorkerIdsSet c.X.T c.X.wp σc.tls sh.data.dmem → WorkerIdsSet c.X.T c.X.wp σc.tls st'.data.dmem := fun hw ↦ by
     have e : ∀ i < c.X.T, σc.tls i = c.X.tbs i := fun i hi ↦ (hI.tls i hi).2.2.2.2.1
     have hw1 := (hL.ids hw).congr_tbs e
-    have hw2 := hend.ids c.X.wp (by
-      rw [hF.rdi]
-      refine hwp.1.of_agree fun i hi ↦ ?_
-      have hw : poolWorkers = 576 := rfl
-      have hpb : poolBytes = 640 := rfl
-      rw [add_add_ofNat]
-      exact hM.pool _ (by omega) (by unfold PubOff; omega)) hw1
+    have hw2 := hids hw1
     refine (hw2.of_same (fun _ q hq ↦ harr' q hq) fun q hq ↦ ?_).congr_tbs fun i hi ↦ (e i hi).symm
     obtain ⟨i, h0, hi, hx⟩ := hq
     have ho := H.ids q ⟨i, h0, hi, by rw [e i hi]; exact hx⟩
@@ -664,6 +670,31 @@ theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh
     refine ProverX64V3Clmul.Runtime.RtAt.of_same hrt2 e5 hjs (fun q hq ho ↦ hnRt q (.inr (hjoinF hq)) (hown2 q ho)) fun l hl i hi hq ↦ ?_
     exact hI.got (hq.imp_right fun h ↦ ⟨hT, hT, .inl h⟩) l hl i hi (inRange_self _)
 
+/-- **From the end of the wait to the dispatch's end**: the pool closed with the workers gone (`Waited`), the memory as `DrainEnd` and `Woken` say;
+the locks' release clears `IN_TASK` and frees the locks (`OpenEnd`). -/
+theorem after_waitMem {code : List Directive} {k : Nat} (hp : Placed code k) {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
+    (H : OpenPre K c σc lines sh.data) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true) {kr : List Reg64} (hit : itOk K kr = true)
+    (_hR : K.itRegs = []) (hLR : K.lockRegs = []) {jt : List (Nat × Nat)} {cuts : List Nat} {pR : Reg64} {un lockO : Nat} {lk : Bool}
+    (hlo : lk = true → (lockO, 8, DVal.lock) ∈ K.slots) {lvU : List Leaf}
+    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
+    (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) (hSd : Sd + drainFrame + 8 ≤ c.S)
+    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q)
+    (hF : OpenFacts K c σc lines n Sd sh.data o m) {st : MachineState}
+    (hend : WaitMem c σc lines Bf Sd m st.data.dmem σ' lines')
+    (hwait : ∃ j, Waited c.X.p j st.data.dmem) (hwoken : Woken c.X.T c.X.wp σc.thr m.dmem st.data.dmem)
+    (hpc : st.pc = Host.addrOf (k + un)) (hrsp : reg st.data .rsp = c.base + 16#64) (hpR : reg st.data pR = c.X.p) (hdf : st.data.df = false)
+    (hkn : ∀ x v, knDrain K kr x v = true → reg st.data x = v.eval c sh.data) :
+    Eventually (step1 Host.exe) (OpenEnd K k c σc lines Bf sh.data st.data.dmem σ' lines') st :=
+  after_wait_of hp hh H hT hsl hit hLR hlo hU okU hSd (fun q hq ↦ ⟨(hBf q hq).1, fun h ↦ (hBf q hq).2 (DispPool.shared_of_fixed h)⟩) hF hend.step hend.kept (fun {q} ↦ hend.keep q)
+    (hend.ids c.X.wp (by
+      have PP := hh.inv.pool hT
+      rw [hF.rdi]
+      refine (ProverX64V3Clmul.Runtime.PoolAt.workers PP.pool).1.of_agree fun i hi ↦ ?_
+      have hw : poolWorkers = 576 := rfl
+      have hpb : poolBytes = 640 := rfl
+      rw [add_add_ofNat]
+      exact hF.memV.pool _ (by omega) (by unfold PubOff; omega))) hwait hwoken hpc hrsp hpR hdf hkn
+
 /-- **`after_waitMem` for claims that keep no block**: the pool closed with the workers gone (`Waited`), the memory as `DrainEnd` and `Woken` say;
 the locks' release clears `IN_TASK` and frees the locks (`OpenEnd`). -/
 theorem after_wait {code : List Directive} {k : Nat} (hp : Placed code k) {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
@@ -685,6 +716,7 @@ theorem after_wait {code : List Directive} {k : Nat} (hp : Placed code k) {sh : 
 end
 
 #guard_axioms openFacts
+#guard_axioms after_wait_of
 #guard_axioms after_waitMem
 #guard_axioms after_wait
 #guard_axioms ProverAsm.Runtime.LocalReal.waitMem

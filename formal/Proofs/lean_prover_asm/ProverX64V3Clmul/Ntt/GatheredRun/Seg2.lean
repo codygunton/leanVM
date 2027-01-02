@@ -124,7 +124,7 @@ theorem asked_call (h : Site D y) (hG : GrowOk D y) {A : Prop} (hA : ¬ A)
       ReservePcsSeg.W8 s.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2)))
     (hS : Still D y c m0 s.data.dmem) (hF : ScratchF s.data.dmem (cellOf D c) line (2 ^ 64 - 1) len)
     (hc : SegCall D True y.W c m0 γ st.data.dmem D.rt.budget s.data) :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
+    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) D.stop s
       (SegPost D True A y.W Q n B c m0 2 γ st fun _ => False) := by
   have hroom := hG.room
   have h0 : StackOk m0 D.S := hS.pre.2.2.2.1
@@ -214,7 +214,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 2 γ st (fun _ => False) s ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) D.stop s
           (SegPost D True A y.W Q n B c m0 2 γ st fun _ => False)) st := by
   have hO := h.ok
   have hroom := hG.room
@@ -265,7 +265,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
         ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf i nc v s.data.dmem s1 →
         ((line.2 = 0 ∧ i = 98 ∧ v = reg s.data .r12) ∨ (line.2 ≠ 0 ∧ i = 66 ∧ v = 64#64 ∧
           ReservePcsSeg.W8 s1.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))) →
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s1
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) D.stop s1
           (SegPost D True A y.W Q n B c m0 2 γ st fun _ => False) := by
       intro i v hM hv
       -- the growth wrote its own frames only

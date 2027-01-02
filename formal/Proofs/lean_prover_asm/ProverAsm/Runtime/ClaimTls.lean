@@ -273,7 +273,7 @@ theorem ClaimRunTls.walkB (E : EntryAt D) (hB : BarFix D) (hPl : Placed D.S D.T 
           (SegPost D False False (K.Wr (ownW V P) m0) (K.Done Q m0) (fun c ↦ N c + 1) (TlsB D Inv R V P J eff N) c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D False R (K.Wr (ownW V P) m0) c m0 γ) (jWr D False (K.Wr (ownW V P) m0) c m0 γ) st₁
           (SegPost D False False (K.Wr (ownW V P) m0) (K.Done Q m0) (fun c ↦ N c + 1) (TlsB D Inv R V P J eff N) c m0 i γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D False R (K.Wr (ownW V P) m0) c m0 γ) (jWr D False (K.Wr (ownW V P) m0) c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D False R (K.Wr (ownW V P) m0) c m0 γ) (jWr D False (K.Wr (ownW V P) m0) c m0 γ) D.stop st₁
           (SegPost D False False (K.Wr (ownW V P) m0) (K.Done Q m0) (fun c ↦ N c + 1) (TlsB D Inv R V P J eff N) c m0 i γ st
             fun _ ↦ False)) st := by
   intro K Q

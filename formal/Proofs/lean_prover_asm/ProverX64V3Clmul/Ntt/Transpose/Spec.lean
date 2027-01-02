@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {x : Ctx}
 `x.t + 1`. -/
 theorem tile_step {Stp : MachineState → Prop} {most : Nat} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec x.rt x.S) (hset : MemsetSpec x.rt x.S)
     (hres : ReserveLinesTo Stp x.rt x.S most) (hmost : needOf x ≤ most)
-    (hreg : Runtime.Register.RegisterSpec x.rt x.S)
+    (hreg : Runtime.Register.RegisterTo Stp x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
@@ -55,15 +55,15 @@ theorem tile_step {Stp : MachineState → Prop} {most : Nat} (hp : Placed code k
           (c30_step (C := X64.Conf.all) hp hx .all h).mono fun _ h ↦ h.imp .inl id)
       fun h ↦ .done _ (.inl (.inr h))
   exact head_step (C := X64.Conf.all) hp hx .all hA
-    (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx h16 hreg hcxa hA hok hrsp hm hpc) fun _ ⟨_, h⟩ ↦
-      Eventually.bind (c365_c98 (C := X64.Conf.all) hp hx .all h) fun _ ⟨_, h⟩ ↦ from98 h)
+    (fun hok hrsp hm hpc ↦ Eventually.bind (head_c365 hx h16 hreg hcxa hA hok hrsp hm hpc) fun _ h ↦ h.elim
+      (fun ⟨_, h⟩ ↦ Eventually.bind (c365_c98 (C := X64.Conf.all) hp hx .all h) fun _ ⟨_, h⟩ ↦ from98 h) fun h ↦ .done _ (.inl (.inr h)))
     (fun hok hm hpc ↦ from98 (head_c98 hx hA hok hm hpc).choose_spec)
 
 /-- **The tile loop**, by the tiles left: from the head at tile `t` to the closure's return or a
 stop. -/
 theorem tile_loop {Stp : MachineState → Prop} {most : Nat} (hp : Placed code k) (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hcpy : MemcpySpec x.rt x.S) (hset : MemsetSpec x.rt x.S)
     (hres : ReserveLinesTo Stp x.rt x.S most) (hmost : needOf x ≤ most)
-    (hreg : Runtime.Register.RegisterSpec x.rt x.S)
+    (hreg : Runtime.Register.RegisterTo Stp x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
     ∀ n t {g : Nat → BitVec 64} {st : MachineState}, (reg x.m0 .rdx).toNat - t < n →
       At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st (rtRel x.Rel) →

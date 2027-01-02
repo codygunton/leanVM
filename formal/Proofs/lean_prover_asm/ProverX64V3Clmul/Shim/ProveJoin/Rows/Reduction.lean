@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Shim.ProveJoin.Rows.ToOpening
 import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
 import ProverAsm.Contract.Prove.ImageListsAll
 import ProverX64V3Clmul.KeccakGkr.Prove.Facts
+import ProverX64V3Clmul.KeccakGkr.Prove.TCallShared
 import ProverAsm.Heavy
 
 /-!
@@ -60,6 +61,18 @@ structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   ground : c.sp.ground = none
   few : FewThreads c.X.T
   proof : c.pf.length < 2 ^ 32
+
+/-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, the result, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
+theorem KeccakCall.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off steps : Nat} {col : Array K} {c : ProverX64V3Clmul.KeccakGkr.Prove.Call} (H : KeccakCall rt S tb cell off steps col c) :
+    SharedApart c.σ S c.X.p c.X.wp c.X.T cell ⟨c.X.tbs, off, c.lines⟩ ((reg c.m0 .rdi, 48) :: (reg c.m0 .rdx, ProverAsm.Statement.TranscriptTier.psSize) :: c.h.blocks) c.m0 [] := by
+  obtain ⟨-, e1, e2⟩ := H.thread
+  rw [← e1, ← e2, ← H.sizes.2]
+  refine ProverX64V3Clmul.KeccakGkr.Prove.sharedApart_of H.pre.disp H.pre.stackX (fun r hr q hin ↦ H.pre.objX q ?_) H.pre.there
+  rcases List.mem_cons.1 hr with rfl | hr
+  · exact .inl hin
+  rcases List.mem_cons.1 hr with rfl | hr
+  · exact .inr (.inr (.inl hin))
+  · exact .inr (.inr (.inr ⟨r, hr, hin⟩))
 
 /-! ## The rows -/
 

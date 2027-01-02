@@ -121,7 +121,7 @@ theorem cDst_eq {y : LeavesJob} {t ci j l : Nat} :
     cDst y t ci j l = y.bases l (blkOf y t j).side + BitVec.ofNat 64 (24 * (posB y t ci j / 4 ^ l)) := rfl
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- The block's position is below `2 ^ 60`: its leaves fit in a buffer of the output. -/
 theorem Ok.pos_lt (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j)
@@ -144,10 +144,10 @@ theorem x1_bounds {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j)
 
 /-- **The leaves' tail**: `memcpy` of it, then `m2` with the leaves written (`Pmc 1`), or a stop
 entry. -/
-theorem x1_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
+theorem x1_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hms : MemcpyFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st := by
   obtain ⟨ci, j, h0, ⟨g53, g56, g54, g57, g55⟩, g58⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, ⟨f40, -, -, -⟩, hs⟩ := id h0
   have hregs := copy1_regs
@@ -155,12 +155,12 @@ theorem x1_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hrsp, hrdi, hrsi, hrdx⟩ := hregs
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 0) (by decide)
   obtain ⟨tor, tdx⟩ := tail_regs h8 g56 g54 g58
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX1 ⟨rfl, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wX1 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h0' := hx.pcbLow hA rfl hm low_wX1_S0 (by decide) h0 cHB_le
   have hin1 := (hx.leaf hA (.inl rfl) rfl hm (writes_call e_x1_m2)).2.2.1
-  refine (hx.copyTail (B := m2) hms hA rfl rfl rfl rfl (by decide) h0' hin1 hm hpc rfl hrsp e_x1_m2 rfl rfl rfl
-      (x1_bounds hC hs) ?_ ?_ ?_ fun d2 hfull _ ↦ ?_).mono fun st2 h ↦ h.imp_left fun h ↦ ⟨g, h, fun _ _ ↦ rfl⟩
+  refine (hx.copyTail (B := m2) hρ hms hA rfl rfl rfl rfl (by decide) h0' hin1 hm hpc rfl hrsp e_x1_m2 rfl rfl rfl
+      (x1_bounds hC hs) ?_ ?_ ?_ fun d2 hfull _ ↦ ?_).monoR fun st2 h ↦ h.imp_left fun h ↦ ⟨g, h, fun _ _ ↦ rfl⟩
   · show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
     show BinOp.apply .add .W64 (BinOp.apply .or .W64 (g 58) (g 56)) (g 53) = _
@@ -203,16 +203,14 @@ theorem c2_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Machi
   refine ⟨hb, hd, hn, head_eval hn (al2_eval hd h8) (by rw [cN_eq]; omega)
     (by have := toAlign_lt (cDst x.y (tk g) ci j 1).toNat; omega)⟩
 
-/-- **The fours' head**: `memcpy` of it into the side's fours, then `m3`, or a panic. -/
-theorem m2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
+/-- **The fours' head**: `memcpy` of it into the side's fours, then `m3`, or a refused allocation. -/
+theorem m2_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hms : MemcpyFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st')
         st := by
   obtain ⟨ci, j, h0, g55⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
-  have hsr := stops_rsp
-  simp only [Bool.and_eq_true, beq_iff_eq] at hsr
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
   have hregs := copy2_regs
@@ -220,8 +218,12 @@ theorem m2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨hrsp, hrdi, hrsi, hrdx, hrbx, hr12, hr13, hr15, -⟩ := hregs
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 1) (by decide)
   have hpl := hx.pos_lt hC hs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM2 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (hx.stopLeaf hp hA rfl hm hsr.1.2 (by decide) hpc).mono fun _ h ↦ .inr h,
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wM2 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 (sideS.eval (m2.envAt k g st.data)) (BitVec.ofNat 64 2) &&
+        !CmpOp.apply .eq .W64 (sideS.eval (m2.envAt k g st.data)) (BitVec.ofNat 64 2)) = true := hc.1
+      rw [side_eval rfl hC hr, gt_false (Nat.le_of_lt_succ hs) (by decide)] at h1
+      exact absurd h1 Bool.false_ne_true,
      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := m2.envAt k g st.data
   obtain ⟨hb, hd, hn, hh⟩ := c2_eval (c := m2) (k := k) (d := st.data) rfl hC hr hs g55 hpl h8
@@ -236,7 +238,7 @@ theorem m2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
       rw [σOf_fst]
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl <;> decide))
-  refine hx.copyHead (B := m3) hms hA rfl rfl rfl rfl (l := 1) (by decide) h0' hin1 hm hpc rfl hrsp e_m2_m3 rfl rfl rfl
+  refine hx.copyHead (B := m3) hρ hms hA rfl rfl rfl rfl (l := 1) (by decide) h0' hin1 hm hpc rfl hrsp e_m2_m3 rfl rfl rfl
     rfl ((hm.regs .rdi _ hrdi).trans hd) ?_
     (by show (st1.data.regs.get64 .rdx).toNat = _; rw [hm.regs .rdx _ hrdx, hh, toNat_ofNat_lt (by rw [cN_eq] at hcH; omega)])
     ⟨?_, ?_, ?_, ?_, ?_⟩ hkeep hpg
@@ -263,9 +265,9 @@ omit [Host] in
 theorem x2_words : ∀ w ∈ x2.words, w.off + w.n ≤ sizeAt nt2.toCut w.r := by decide
 
 /-- **After the fours' head**: their loop when the rest holds a 64-byte block, then `x2`. -/
-theorem m3_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem m3_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually ρ.tr (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, h0, hG⟩ := hA.p
   obtain ⟨g62, g63, g64, g65, g55⟩ := id hG
@@ -278,7 +280,7 @@ theorem m3_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
   have hlen := lenOf_le x.y (tk g)
   have hcN' := cN_eq (y := x.y) (t := tk g) (l := 1)
   have hrl : cN x.y (tk g) 1 - cH x.y (tk g) ci j 1 < 2 ^ 64 := by rw [hcN'] at hcHN ⊢; omega
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM3 ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wM3 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exact .done _ ⟨_, hx.midSkip (X := x2) (by decide) hA rfl rfl rfl rfl rfl rfl h0 hG hm low_wM3_S0 hrax0
       e_m3_x2 (by decide) (by decide) hc.1 hpc, keep_gOf (by simp [σOf_fst])⟩
@@ -329,9 +331,9 @@ theorem m3_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
     rfl
   have hne : ∀ q ∈ [62, 63, 64, 65, 55, 40, 41, 44, 46], gOf σ env q = g q := fun q hq ↦
     hov q (by simp at hq; omega) (by simp at hq; omega) (by simp at hq; omega) (by simp at hq; omega)
-  refine (hx.midLoop (N := nt2) (X := x2) hp ntB2_ok ntB2_walk (by decide) hA rfl rfl rfl rfl rfl rfl rfl rfl
+  refine (hx.midLoop (N := nt2) (X := x2) hρ hp ntB2_ok ntB2_walk (by decide) hA rfl rfl rfl rfl rfl rfl rfl rfl
     rfl rfl rfl rfl rfl x2_labels rfl x2_pure x2_regs x2_words rfl rfl h0 hG hm low_wM3_S1 e_m3_nt2
-    (by rw [σOf_fst]; decide) hne e66 hpos hpc ?_).mono fun st2 h ↦ ⟨_, h, keep_gOf (by simp [σOf_fst])⟩
+    (by rw [σOf_fst]; decide) hne e66 hpos hpc ?_).monoR fun st2 h ↦ ⟨_, h, keep_gOf (by simp [σOf_fst])⟩
   intro p hp' jj hj
   simp only [ntB2, ntBT, List.mem_cons, List.not_mem_nil, or_false] at hp'
   rcases hp' with rfl | rfl | rfl | rfl | rfl <;> simp only [Sym.var.injEq] at hj <;> subst hj
@@ -346,10 +348,10 @@ theorem m3_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
 
 /-- **The fours' tail**: `memcpy` of it, then `m4` with the fours written (`Pmc 2`), or a stop
 entry. -/
-theorem x2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
+theorem x2_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hms : MemcpyFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st := by
   obtain ⟨ci, j, h0, ⟨g62, g63, g64, g65, g55⟩, g66⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have h17 := g17_of hA
@@ -358,12 +360,12 @@ theorem x2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hrsp, hrdi, hrsi, hrdx⟩ := hregs
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 1) (by decide)
   obtain ⟨tor, tdx⟩ := tail_regs h8 g63 g64 g66
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX2 ⟨rfl, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wX2 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h0' := hx.pcbLow hA rfl hm low_wX2_S0 (by decide) h0 cHB_le
   have hin1 := (hx.leaf hA (.inl rfl) rfl hm (writes_call e_x2_m4)).2.2.1
-  refine (hx.copyTail (B := m4) hms hA rfl rfl rfl rfl (by decide) h0' hin1 hm hpc rfl hrsp e_x2_m4 rfl rfl rfl
-      (fun d hr ↦ ccut_bounds rfl rfl hC hr hs) ?_ ?_ ?_ fun d2 hfull _ ↦ ?_).mono
+  refine (hx.copyTail (B := m4) hρ hms hA rfl rfl rfl rfl (by decide) h0' hin1 hm hpc rfl hrsp e_x2_m4 rfl rfl rfl
+      (fun d hr ↦ ccut_bounds rfl rfl hC hr hs) ?_ ?_ ?_ fun d2 hfull _ ↦ ?_).monoR
     fun st2 h ↦ h.imp_left fun h ↦ ⟨g, h, fun _ _ ↦ rfl⟩
   · show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]
@@ -409,16 +411,14 @@ theorem c3_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Machi
   refine ⟨hb, hd, hn, head_eval hn (al2_eval hd h8) (by rw [cN_eq]; omega)
     (by have := toAlign_lt (cDst x.y (tk g) ci j 2).toNat; omega)⟩
 
-/-- **The sixteens' head**: `memcpy` of it into the side's sixteens, then `m5`, or a panic. -/
-theorem m4_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
+/-- **The sixteens' head**: `memcpy` of it into the side's sixteens, then `m5`, or a refused allocation. -/
+theorem m4_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hms : MemcpyFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st')
         st := by
   obtain ⟨ci, j, h0, g55⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
-  have hsr := stops_rsp
-  simp only [Bool.and_eq_true, beq_iff_eq] at hsr
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
   have hregs := copy3_regs
@@ -426,8 +426,12 @@ theorem m4_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨hrsp, hrdi, hrsi, hrdx, hrbx, hrbp, hr13, hr15, -⟩ := hregs
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 2) (by decide)
   have hpl := hx.pos_lt hC hs
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM4 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (hx.stopLeaf hp hA rfl hm hsr.2 (by decide) hpc).mono fun _ h ↦ .inr h,
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wM4 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 (sideS.eval (m4.envAt k g st.data)) (BitVec.ofNat 64 2) &&
+        !CmpOp.apply .eq .W64 (sideS.eval (m4.envAt k g st.data)) (BitVec.ofNat 64 2)) = true := hc.1
+      rw [side_eval rfl hC hr, gt_false (Nat.le_of_lt_succ hs) (by decide)] at h1
+      exact absurd h1 Bool.false_ne_true,
      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := m4.envAt k g st.data
   obtain ⟨hb, hd, hn, hh⟩ := c3_eval (c := m4) (k := k) (d := st.data) rfl hC hr hs g55 hpl h8
@@ -442,7 +446,7 @@ theorem m4_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
       rw [σOf_fst]
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl <;> decide))
-  refine hx.copyHead (B := m5) hms hA rfl rfl rfl rfl (l := 2) (by decide) h0' hin1 hm hpc rfl hrsp e_m4_m5 rfl rfl rfl
+  refine hx.copyHead (B := m5) hρ hms hA rfl rfl rfl rfl (l := 2) (by decide) h0' hin1 hm hpc rfl hrsp e_m4_m5 rfl rfl rfl
     rfl ((hm.regs .rdi _ hrdi).trans hd) ?_
     (by show (st1.data.regs.get64 .rdx).toNat = _; rw [hm.regs .rdx _ hrdx, hh, toNat_ofNat_lt (by rw [cN_eq] at hcH; omega)])
     ⟨?_, ?_, ?_, ?_, ?_⟩ hkeep hpg
@@ -468,9 +472,9 @@ omit [Host] in
 theorem x3_words : ∀ w ∈ x3.words, w.off + w.n ≤ sizeAt nt3.toCut w.r := by decide
 
 /-- **After the sixteens' head**: their loop when the rest holds a 64-byte block, then `x3`. -/
-theorem m5_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem m5_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually ρ.tr (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, h0, hG⟩ := hA.p
   obtain ⟨g71, g72, g73, g74, g55⟩ := id hG
@@ -484,7 +488,7 @@ theorem m5_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
   have hcN' := cN_eq (y := x.y) (t := tk g) (l := 2)
   have hdl : lenOf x.y (tk g) / 4 ^ 2 ≤ lenOf x.y (tk g) := Nat.div_le_self _ _
   have hrl : cN x.y (tk g) 2 - cH x.y (tk g) ci j 2 < 2 ^ 64 := by omega
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM5 ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wM5 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exact .done _ ⟨_, hx.midSkip (X := x3) (by decide) hA rfl rfl rfl rfl rfl rfl h0 hG hm low_wM5_S0 hrax0
       e_m5_x3 (by decide) (by decide) hc.1 hpc, keep_gOf (by simp [σOf_fst])⟩
@@ -535,9 +539,9 @@ theorem m5_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
     rfl
   have hne : ∀ q ∈ [71, 72, 73, 74, 55, 40, 41, 44, 46], gOf σ env q = g q := fun q hq ↦
     hov q (by simp at hq; omega) (by simp at hq; omega) (by simp at hq; omega) (by simp at hq; omega)
-  refine (hx.midLoop (N := nt3) (X := x3) hp ntB3_ok ntB3_walk (by decide) hA rfl rfl rfl rfl rfl rfl rfl rfl
+  refine (hx.midLoop (N := nt3) (X := x3) hρ hp ntB3_ok ntB3_walk (by decide) hA rfl rfl rfl rfl rfl rfl rfl rfl
     rfl rfl rfl rfl rfl x3_labels rfl x3_pure x3_regs x3_words rfl rfl h0 hG hm low_wM5_S1 e_m5_nt3
-    (by rw [σOf_fst]; decide) hne e75 hpos hpc ?_).mono fun st2 h ↦ ⟨_, h, keep_gOf (by simp [σOf_fst])⟩
+    (by rw [σOf_fst]; decide) hne e75 hpos hpc ?_).monoR fun st2 h ↦ ⟨_, h, keep_gOf (by simp [σOf_fst])⟩
   intro p hp' jj hj
   simp only [ntB3, ntBT, List.mem_cons, List.not_mem_nil, or_false] at hp'
   rcases hp' with rfl | rfl | rfl | rfl | rfl <;> simp only [Sym.var.injEq] at hj <;> subst hj
@@ -551,10 +555,10 @@ theorem m5_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
 
 /-- **The sixteens' tail**: `memcpy` of it, then `m6` with the block's chunk state (`Pdone`), or a
 stop entry. -/
-theorem x3_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g : Nat → BitVec 64}
+theorem x3_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hms : MemcpyFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st := by
   obtain ⟨ci, j, h0, ⟨g71, g72, g73, g74, g55⟩, g75⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hj : j < (grpOf x.y (tk g)).length := hC.2.2.2.2.2.1
@@ -564,12 +568,12 @@ theorem x3_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.rt x.S') {g
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hrsp, hrdi, hrsi, hrdx⟩ := hregs
   obtain ⟨h8, -, -⟩ := hx.dstOut hC hs (l := 2) (by decide)
   obtain ⟨tor, tdx⟩ := tail_regs h8 g72 g73 g75
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX3 ⟨rfl, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wX3 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h0' := hx.pcbLow hA rfl hm low_wX3_S0 (by decide) h0 cHB_le
   have hin1 := (hx.leaf hA (.inl rfl) rfl hm (writes_call e_x3_m6)).2.2.1
-  refine (hx.copyTail (B := m6) hms hA rfl rfl rfl rfl (by decide) h0' hin1 hm hpc rfl hrsp e_x3_m6 rfl rfl rfl
-      (fun _ _ q hq ↦ absurd hq List.not_mem_nil) ?_ ?_ ?_ fun d2 hfull _ ↦ ?_).mono
+  refine (hx.copyTail (B := m6) hρ hms hA rfl rfl rfl rfl (by decide) h0' hin1 hm hpc rfl hrsp e_x3_m6 rfl rfl rfl
+      (fun _ _ q hq ↦ absurd hq List.not_mem_nil) ?_ ?_ ?_ fun d2 hfull _ ↦ ?_).monoR
     fun st2 h ↦ h.imp_left fun h ↦ ⟨g, h, fun _ _ ↦ rfl⟩
   · show st1.data.regs.get64 .rdi = _
     rw [hm.regs .rdi _ hrdi]

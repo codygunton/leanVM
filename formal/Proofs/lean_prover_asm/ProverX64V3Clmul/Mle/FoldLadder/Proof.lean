@@ -128,7 +128,7 @@ theorem fold_ladder_in {ρ : RunCfg} (hρ : ρ.Acc) (hp : Placed code k) {Sc : N
   -- The buffer's block.
   have hbm : Mapped m0.dmem buf (24 * cap) := (hlive.2.2 _ hpre.live).1
   have hbnw : NoWrap buf (24 * cap) := (hlive.2.2 _ hpre.live).2.1
-  have hb63 : 24 * cap < 2 ^ 63 := (hlive.2.2 _ hpre.live).2.2.2.1
+  have hb63 : 24 * cap < 2 ^ 63 := Nat.lt_trans (hlive.2.2 _ hpre.live).2.2.2.1 (by decide)
   have hbnw' := hbnw
   unfold NoWrap at hbnw'
   have hlc := hpre.lenCap

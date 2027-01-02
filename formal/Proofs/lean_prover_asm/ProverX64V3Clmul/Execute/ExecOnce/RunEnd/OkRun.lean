@@ -104,7 +104,7 @@ theorem ok_run {Block : Type} (hp : Placed code k) (he : Entry c) (hl : EoLabs c
   have hu := used_le h1 hF hpg
   have hC := ctH_of (bl := endBlk hm y hs g0 n1 n2 n3 rh hc keep) hR hW fun b hb ↦ by
     have : b ∈ endBlk hm y hs g0 n1 n2 n3 rh hc keep := mk b (List.mem_append_right _ (List.mem_append_right _ hb))
-    exact ⟨this, (h1.blk this).2.2.1⟩
+    exact ⟨this, Nat.lt_trans (h1.blk this).2.2.1 (by decide)⟩
   have h185 : g0 185 = BitVec.ofNat 64 18446744073709551615 := (endRunW hW (o := 240) (j := 185) (by decide)).eq hO.prof
   have hmlt : hm.t.mask < 2 ^ 64 := by
     have := hF.mem.links.hdr.mask

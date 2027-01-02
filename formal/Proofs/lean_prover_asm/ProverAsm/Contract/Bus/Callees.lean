@@ -7,6 +7,7 @@ public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverAsm.Contract.Bus.JumpTable
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
+public import ProverAsm.Runtime.X64.AllocStop
 public import ProverX64V3Clmul.Shim.Spec
 
 /-!
@@ -358,20 +359,39 @@ def SlotsAt (d : DataMem) (a : BitVec 64) (xs : Array (Option E)) : Prop :=
 def leafFillRodata : List (Label × List UInt8) :=
   [(".LCPI382_0", reduceNibbles64), (".LCPI382_1", reduceNibbles ++ reduceNibbles), (".LCPI382_2", reduceNibbles), (oneLabel, wordsLE [1, 0, 0])]
 
+/-- The columns that a source reads. -/
+def srcCols : ProverAsm.Model.Bus.Leaves.Source → List Nat
+  | .col i => [i]
+  | .prod i j => [i, j]
+  | .index => []
+
+/-- Where `fill`'s inputs are, and how large: the block's 88 bytes, its terms, the columns' slice and words are among `inputs`, the block and
+the terms not wrapping around; every row that a term reads is in its columns (else a bounds check of the Rust fails); few enough terms for
+the coefficients' buffer (`capacity_overflow`); the output below 4096 slots, as the code takes the lanes' rows by the mask `4092`; `z0 + 3`
+a `usize`. -/
+def FillRoom (lb : ProverAsm.Model.Bus.Leaves.LeafBlock) (tp : BitVec 64) (z0 n : Nat) (cols : List (List K)) (cs : List (BitVec 64))
+    (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  NoWrap (reg m .rdi) 88 ∧ (∀ i < 88, inputs (off (reg m .rdi) i)) ∧
+    NoWrap tp (48 * lb.terms.size) ∧ (∀ i < 48 * lb.terms.size, inputs (off tp i)) ∧
+    (∀ i < 16 * cols.length, inputs (off (reg m .r8) i)) ∧
+    (∀ i (h : i < cols.length), ∀ t < 8 * cols[i].length, inputs (off (cs.getD i 0) t)) ∧
+    lb.terms.size < 96076792050570582 ∧ z0 + 3 < 2 ^ 64 ∧ n < 4096 ∧
+    ∀ t ∈ lb.terms, ∀ i ∈ srcCols t.1, ∀ z < min (lb.rows - z0) n, z0 + z < (cols.getD i []).length
+
 /-- `fill`'s entry state: the runtime at `σ`; the block `lb` at RDI, its terms at `tp`; `z0` in RSI; the output's
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
-bytes `inputs`, apart from the output. The constants `leafFillRodata` are in memory, aligned, and among `inputs` too, so off the stack, the output and the runtime. The caller follows the calling convention (`CallRule`). -/
+bytes `inputs` (`FillRoom`), which are data memory, none of the runtime's, off the stack and apart from the output. The constants
+`leafFillRodata` are in memory, aligned, and among `inputs` too. The caller follows the calling convention (`CallRule`). -/
 def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (tp : BitVec 64)
     (z0 : Nat) (out : Array (Option E)) (cols : List (List K)) (cs : List (BitVec 64))
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
-  let inp := fun d ↦ LeafBlockAt d (reg m .rdi) tp lb ∧ ColsAt d (reg m .r8) cs cols
-  RtPre rt S σ m ∧ inp m.dmem ∧ (∀ d, (∀ p, inputs p → d.get? p = m.dmem.get? p) → inp d) ∧
+  RtPre rt S σ m ∧ (LeafBlockAt m.dmem (reg m .rdi) tp lb ∧ ColsAt m.dmem (reg m .r8) cs cols) ∧
     (reg m .rsi).toNat = z0 ∧ (reg m .rcx).toNat = out.size ∧ SlotsAt m.dmem (reg m .rdx) out ∧
     (reg m .r9).toNat = cols.length ∧ Regions σ m S [(reg m .rdx, 24 * out.size)] ∧
-    (∀ p, inputs p → ¬ σ.own p ∧ ¬ scratch m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p) ∧ CallRule m ∧
-    ∀ t ∈ leafFillRodata, BytesAt m.dmem (addrOf t.1) t.2 ∧ NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
-      ∀ i < t.2.length, inputs (addrOf t.1 + BitVec.ofNat 64 i)
+    (∀ p, inputs p → (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdx) (24 * out.size) p) ∧ CallRule m ∧
+    (∀ t ∈ leafFillRodata, BytesAt m.dmem (addrOf t.1) t.2 ∧ NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+      ∀ i < t.2.length, inputs (addrOf t.1 + BitVec.ofNat 64 i)) ∧ FillRoom lb tp z0 out.size cols cs inputs m
 
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
@@ -384,9 +404,9 @@ def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prove
     SlotsAt m'.dmem (reg m .rdx)
       (ProverAsm.Model.Bus.Leaves.LeafBlock.fill lb z0 out (cols.map List.toArray).toArray) ∧ HoleKept m m' ∧ m'.df = false
 
-/-- **`fill`'s contract.** -/
+/-- **`fill`'s contract**: it returns as `FillPost`, or stops at a refused allocation of the coefficients' buffer. -/
 def FillSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ lb tp z0 out cols cs inputs, SpecOrStop (Kraken.label! fillLabel)
+  ∀ σ lb tp z0 out cols cs inputs, SpecOrStopIn AllocStop (Kraken.label! fillLabel)
     (FillPre rt S σ lb tp z0 out cols cs inputs) (FillPost rt S σ lb z0 out cols)
 
 /-! ## `table_sumcheck::message_small` -/
@@ -465,30 +485,67 @@ def LayerAt (d : DataMem) (a vp : BitVec 64) (vcap : Nat) (st : Layer) : Prop :=
       ∀ i (h : i < st.groups.size), GroupAt d (off p (1536 * i)) st.groups[i]) ∧
     (∃ p, VecAt d (off a 72) p st.ones.length ∧ RangesAt d p st.ones) ∧ UsizeAt d (off a 96) st.logicalRows
 
-/-- `leave_groups`' entry state: the runtime at `σ`; the state `st` at RDI, its rows'
-buffer a live heap block (or none); the state apart, off the stack, none of the runtime's. -/
-def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
-    (vcap : Nat) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ LayerAt m.dmem (reg m .rdi) vp vcap st ∧ (vcap = 0 ∨ (vp, 24 * vcap) ∈ σ.live) ∧
-    Regions σ m S [(reg m .rdi, 104)]
+/-- A `QuaternaryLayerState`'s buffers: `values`' (scalars, 24 bytes), `groups`' and `spare`'s (groups, 1536
+bytes) capacities and pointers, and `ones`' pointer. -/
+structure LayerBufs where
+  vp : BitVec 64
+  vcap : Nat
+  gp : BitVec 64
+  gcap : Nat
+  sp : BitVec 64
+  scap : Nat
+  op : BitVec 64
 
-/-- `leave_groups`' return: the state is the model's `leaveGroups`, its rows in a buffer of the old one or a fresh
-one; every live block but the old rows' kept; memory changed only in the state, its buffers, the runtime's memory
-and the stack. The runtime does not own the state's 104 bytes: only its old buffers may be freed. -/
-def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer) (vp : BitVec 64)
-    (vcap : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' vp' vcap', RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 104 p ∨ InRange vp (24 * vcap) p ∨
-      ∃ g, BitVec.ofNat 64 (wordOf m.dmem (off (reg m .rdi) 32) 8) = g ∧ InRange g (1536 * st.groups.size) p)
-      m m' ∧
-    (∀ b ∈ σ.live, b ≠ (vp, 24 * vcap) → b ∈ σ'.live) ∧
+/-- The heap blocks the state owns: `values`', `groups`' and `spare`'s, each unless its capacity is `0`. -/
+def LayerBufs.blocks (b : LayerBufs) : List (BitVec 64 × Nat) :=
+  [(b.vp, 24 * b.vcap), (b.gp, 1536 * b.gcap), (b.sp, 1536 * b.scap)].filter (0 < ·.2)
+
+/-- The state at `a` holds the buffers `b`: the words `0`, `8` (`values`), `24`, `32` (`groups`), `48`, `56`
+(`spare`) and `80` (`ones`' pointer). -/
+def LayerBufs.At (d : DataMem) (a : BitVec 64) (b : LayerBufs) : Prop :=
+  UsizeAt d a b.vcap ∧ UsizeAt d (off a 8) b.vp.toNat ∧ UsizeAt d (off a 24) b.gcap ∧
+    UsizeAt d (off a 32) b.gp.toNat ∧ UsizeAt d (off a 48) b.scap ∧ UsizeAt d (off a 56) b.sp.toNat ∧
+    UsizeAt d (off a 80) b.op.toNat
+
+/-- The constant `leave_groups` reads: `F192::ONE` (its first 16 bytes, the identity's rows). -/
+def leaveGroupsRodata : List (Label × List UInt8) := [(oneLabel, wordsLE [1, 0, 0])]
+
+/-- `leave_groups`' entry state: the runtime at `σ`; the calling rule; the
+state `st` at RDI with the buffers `b`, its 104 bytes data memory, its blocks live; the groups' bytes below `2^63` (the rows' block, which
+`malloc` takes unchecked); its constant in place (`TablesAt`); the constant, the state, the `ones` and the blocks
+apart, off the stack, none of the runtime's; the `ones` sorted, and every group the fold left unwritten covered
+by them (the Rust reads only written groups, `assume_init`'s obligation): the model's layers have both
+(`Model.Gkr.Vertical.sorted_ones`, `none_covered`). -/
+def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
+    (b : LayerBufs) (m : MachineData) : Prop :=
+  RtPre rt S σ m ∧ CallRule m ∧ LayerAt m.dmem (reg m .rdi) b.vp b.vcap st ∧ b.At m.dmem (reg m .rdi) ∧
+    Mapped m.dmem (reg m .rdi) 104 ∧
+    (∀ x ∈ b.blocks, x ∈ σ.live) ∧ 1536 * st.groups.size < 2 ^ 63 ∧ Statement.TablesAt m S leaveGroupsRodata ∧
+    Regions σ m S (Statement.tableRegions leaveGroupsRodata ++
+      (reg m .rdi, 104) :: (b.op, 16 * st.ones.length) :: b.blocks) ∧
+    ProverAsm.Model.Gkr.Sorted st.ones ∧ ∀ i (h : i < st.groups.size), st.groups[i] = none →
+      ProverAsm.Model.Gkr.Vertical.covered st.ones (16 * i) (16 * i + 16) = true
+
+/-- `leave_groups`' return: the state is the model's `leaveGroups`, with the buffers `b'`, its blocks live. With no
+groups the code returns at once and `b' = b`; otherwise it writes the rows in a
+fresh block from `malloc`, frees `b`'s blocks and leaves no `groups` or
+`spare` and the same `ones`. Every live block but `b`'s kept; memory changed only in the state, `b`'s blocks, the
+runtime's memory and the stack; the hole left alone (`HoleKept`); the direction flag clear. The runtime does not own the state's 104 bytes: only its
+old blocks may be freed, and `free` may unmap them. -/
+def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
+    (b : LayerBufs) (m m' : MachineData) : Prop :=
+  ∃ σ' b', RtPostRel rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) (InRegions b.blocks) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
+    (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
     Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, 104)] ∧
-    LayerAt m'.dmem (reg m .rdi) vp' vcap' (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
-    ((vp', vcap') = (vp, vcap) ∨ Owned S σ σ' (InRange vp (24 * vcap)) m m' vp' (24 * vcap'))
+    LayerAt m'.dmem (reg m .rdi) b'.vp b'.vcap (ProverAsm.Model.Gkr.LayerState.leaveGroups st) ∧
+    b'.At m'.dmem (reg m .rdi) ∧ b'.op = b.op ∧
+    (b' = b ∨ b'.gcap = 0 ∧ b'.scap = 0 ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
 
-/-- **`leave_groups`' contract**. -/
+/-- **`leave_groups`' contract**. It returns, or stops at a refused
+allocation of the rows (`AllocStop`); no check of the Rust fails. -/
 def LeaveGroupsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ st vp vcap, SpecOrStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre rt S σ st vp vcap)
-    (LeaveGroupsPost rt S σ st vp vcap)
+  ∀ σ st b, SpecOrStopIn AllocStop (Kraken.label! leaveGroupsLabel) (LeaveGroupsPre rt S σ st b)
+    (LeaveGroupsPost rt S σ st b)
 
 /-! ## `vertical::Message::flush` -/
 

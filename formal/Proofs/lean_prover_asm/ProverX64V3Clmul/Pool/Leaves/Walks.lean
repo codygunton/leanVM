@@ -141,14 +141,6 @@ theorem low_wX3_S0 : writesWithin wX3.S0 limW = true := by decide +kernel
 theorem low_wM6_S0 : writesWithin wM6.S0 limW = true := by decide +kernel
 theorem low_wM6_S1 : writesWithin wM6.S1 limW = true := by decide +kernel
 
-/-- **The leaves at a panic's block**: RSP the frame's word `8`. -/
-theorem stops_rsp :
-    (wHead.S0.reg .rsp == some (.ptr 0 8) && wChunk.S0.reg .rsp == some (.ptr 0 8) &&
-      wFilled.S0.reg .rsp == some (.ptr 0 8) && wFilled.S1.reg .rsp == some (.ptr 0 8) &&
-      wProd1.S0.reg .rsp == some (.ptr 0 8) && wOnes16.S0.reg .rsp == some (.ptr 0 8) &&
-      wSide.S0.reg .rsp == some (.ptr 0 8) && wM2.S0.reg .rsp == some (.ptr 0 8) &&
-      wM4.S0.reg .rsp == some (.ptr 0 8)) = true := by decide +kernel
-
 /-- **`fill`'s arguments**: the block, `z0`, the stage, `len`, the columns. -/
 theorem fill_args :
     (wBlock.S0.reg .rsp == some (.ptr 0 0) && wBlock.S0.reg .rdi == some (.var 31) &&

@@ -20,7 +20,7 @@ open NativeRustcX64
 
 @[expose] public section
 
-/-- **A call of `__tls_get_addr` or of `__cxa_thread_atexit_impl`** that ends a segment: `RtCallIn` for these two. -/
+/-- **A call of `__tls_get_addr` or of `__cxa_thread_atexit_impl`** that ends a segment: `RtCallIn` for these two, the return alone. -/
 def QuietIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
@@ -54,9 +54,10 @@ section
 variable [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
   {P P' : MachineState → Prop} {k n : Nat}
 
-theorem QuietIn.call (h : QuietIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr st P := h.imp_right .inl
+theorem QuietIn.call {stop : MachineState → Prop} (hs : ∀ st', LibAbort st' → stop st') (h : QuietIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P :=
+  h.imp_right fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ .inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' ⟨a, b, c, _, d⟩ ↦ h st' ⟨a, b, c, d⟩, hs⟩
 
-theorem AlignedIn.call (h : AlignedIn rt k n Rd Wr st P) : RtCallIn rt tb Rd Wr st P := .inr (.inr (.inl h.2.2))
+theorem AlignedIn.call {stop : MachineState → Prop} (h : AlignedIn rt k n Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P := .inr (.inr (.inl h.2.2))
 
 theorem QuietIn.mono (hP : ∀ st', P st' → P' st') (h : QuietIn rt tb Rd Wr st P) : QuietIn rt tb Rd Wr st P' := by
   rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩

@@ -166,20 +166,24 @@ theorem QuietCall.tls {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dme
       σ'.live = γ.rt.live → st'.pc = retOf st1.data → rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
       reg st'.data .rax = D.tbs c.worker + BitVec.ofNat 64 (wordOf st1.data.dmem (reg st1.data .rdi + 8#64) 8) →
       B c m0 (i + 1) (γ.tok c.worker) st') :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
+    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) D.stop st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  (h.tlsIn hU hA hi hS hcr hpc hm hnw hR hB).call
+  .inl ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, hm, hnw, hcr,
+    fun q hq => hq.elim (fun hq => .inr (.inr (.inr (.inl (h.sub q hq))))) fun hq => .inl (hR q hq),
+    fun q hq => .inr (.inl (h.sub q hq)),
+    fun st' ⟨h1, h2, ⟨σ', hp, hl, hx, hh⟩, hdf⟩ => h.segPost hU hA hi hp hl hh (hB σ' st' hp hl h1 h2 hdf hx)⟩
 
 /-- The same as `RtCallIn`, given the next boundary at each return. -/
 theorem QuietCall.cxa {st st1 : MachineState} (h : QuietCall D m0 γ st.data.dmem S st1.data) (hU : U) (hA : ¬ A)
+    (hstop : ∀ st', LibAbort st' → D.stop st')
     (hi : i + 1 ≠ n c) (hS : D.rt.budget ≤ S) (hcr : CallRule st1.data) (hpc : st1.pc = Kraken.label! "__cxa_thread_atexit_impl")
     (hdso : reg st1.data .rdx = addrOf dsoHandleWordLabel)
     (hB : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
       σ'.live = γ.rt.live → st'.pc = retOf st1.data → rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
       B c m0 (i + 1) (γ.tok c.worker) st') :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
+    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) D.stop st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  (h.cxaIn hU hA hi hS hcr hpc hdso hB).call
+  (h.cxaIn hU hA hi hS hcr hpc hdso hB).call hstop
 
 /-! ## What a return leaves -/
 

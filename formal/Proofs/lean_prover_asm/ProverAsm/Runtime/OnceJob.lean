@@ -414,7 +414,7 @@ structure OnceJob [Host] (D : Disp) (U A : Prop) (O : OnceCell) (R W : Claim →
         SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) D.stop st₁
           (SegPost D U A W' Q n (fun c m0 i tk ↦ B c m0 i tk md) c m0 i γ st fun _ ↦ False)) st
   done : ∀ c m0 tk md st, ClaimOf D.T D.job.tasks c → B c m0 (n c) tk md st →
     md.open? = none ∧ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -800,7 +800,7 @@ theorem OAt.once_end (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h
     (ho : OnceAt D O U c m0 ((g.trim c γ).tok c.worker) (OnceSeen D O R W c ((g.trim c γ).tok c.worker) st.data.dmem) (oRd D U O R W c m0 γ g) (oWr D U O W c m0 γ g) (B c m0 (i + 1)) st₁ md)
     {oR oW held Sh : BitVec 64 → Prop} (hoR : (∀ o hs, g ≠ .built o hs) → ∀ q, InRange O.a 4 q → ¬ oR q) (hoW : ∀ q, InRange O.a 4 q → Sh q ∧ ¬ oW q)
     (hheld : ∀ c', g = .run c' → c' ≠ c → held O.a) :
-    SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (oRd D U O R W c m0 γ g) (oWr D U O W c m0 γ g) oR oW held Sh st₁
+    SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (oRd D U O R W c m0 γ g) (oWr D U O W c m0 γ g) oR oW held Sh D.stop st₁
       (Reach D U A O R W Q n B c m0 i γ g st.data.dmem s) := by
   have hc := h.of
   have hr := h.rep.rep
