@@ -42,6 +42,7 @@ structure PartEnd [Host] (k : Nat) (c : LCall) (E : PartEnv) (M : PartModel) (σ
   pc : st.pc = Host.addrOf (k + 741)
   r12 : reg st.data .r12 = BitVec.ofNat 64 (wordOf d0.dmem (c.l + BitVec.ofNat 64 272) 8)
   rbp : reg st.data .rbp = reg d0 .rbp
+  r14 : reg st.data .r14 = reg d0 .r14
   site : SiteEnd partK c σc lines (InRange E.slots (128 * M.T)) d0 σ' lines' st.data
   keep : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live
   born : ∀ b ∈ σ'.live, b ∉ σc.live → ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0.dmem q
@@ -170,16 +171,17 @@ theorem part_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (N : Num
   have hBf : ∀ x, InRange q (128 * c.X.T) x → InRegions ((q, 128 * c.X.T) :: blG c P rounds wt ob sb) x := fun x hx ↦ ⟨_, hqb, hx⟩
   have hBk : ∀ x, InRange q (128 * c.X.T) x → ¬partK.Stk c.dc x ∧ ¬c.dc.X.Shared lines st.data.dmem x := fun x hx ↦
     ⟨fun h ↦ (hr.block_off he hqb hx).1 (he.stk_ret ((hK.stk_iff he).mp h)), fun h ↦ (hr.blOff _ hqb x hx).1 (used_shared (shared_used h))⟩
-  have hbp' : reg st2.data .rbp = reg st.data .rbp := by
-    refine (r2 .rbp (by simp [partC])).trans ((hVR.2.2.2 .rbp (by simp [partC])).trans ((hbp .rbp List.mem_cons_self).trans ?_))
-    exact h.regs (.rbp, .reg .rbp) (by simp [partRs])
-  refine (after_waitMem hp hk HP hT partD.okSl (kr := [.rbp]) (lockO := 80) partD.okIt rfl rfl (fun _ ↦ by decide) partD.wU partD.okU L.stack hBk OF hWM p3 hwk p1
+  have hbp' : ∀ r ∈ [Reg64.rbp, .r14], reg st2.data r = reg st.data r := fun r hr' ↦ by
+    refine (r2 r (List.mem_cons_of_mem _ hr')).trans ((hVR.2.2.2 r hr').trans ((hbp r hr').trans ?_))
+    exact h.regs (r, .reg r) (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'; rcases hr' with rfl | rfl <;> simp [partRs])
+  refine (after_waitMem hp hk HP hT partD.okSl (kr := [.rbp, .r14]) (lockO := 80) partD.okIt rfl rfl (fun _ ↦ by decide) partD.wU partD.okU L.stack hBk OF hWM p3 hwk p1
     (by rw [show reg st2.data .rsp = _ from r1, hVR.2.1, BitVec.sub_add_cancel]) ((r2 .r12 (by simp [partC])).trans hVR.2.2.1) r3 (fun x v hx ↦ ?_)).mono fun st' E ↦ .inr ?_
   · simp only [knDrain, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hx
     obtain ⟨⟨r, hr', rfl, rfl⟩, -⟩ := hx
-    have e : r = (.rbp, .kept .rbp) := by simpa [partK] using hr'
-    subst e
-    exact hbp'
+    have e : r = (.rbp, .kept .rbp) ∨ r = (.r14, .kept .r14) := by simpa [partK] using hr'
+    rcases e with rfl | rfl
+    · exact hbp' .rbp (by simp)
+    · exact hbp' .r14 (by simp)
   have hrt2 : ∀ {x}, RtMem σc c.X.T lines m.dmem x → RtMem σc c.X.T lines st.data.dmem x := fun {x} hx ↦ hx.imp_right fun hx ↦ hx.imp_left fun hx ↦ by
     cases hy : st.data.dmem.get? x with
     | none => rfl
@@ -190,7 +192,7 @@ theorem part_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (N : Num
   have S2 : SlotsDone c (partE c rounds wt ob sb q) (partM c P pd V) σc lines st.data.dmem γ.rt lines' cs st2.data.dmem :=
     ⟨p4, fun w hw ↦ (p5 w hw).1, fun w hw b hb ↦ ⟨((p5 w hw).2 b hb).1, fun x hx ↦ hrt2 (((p5 w hw).2 b hb).2.1 x hx)⟩,
       fun w hw b hb ↦ ⟨((p5 w hw).2 b hb).2.2.1, fun w' hw' ↦ by rw [hll w' hw']; exact ((p5 w hw).2 b hb).2.2.2 w' hw'⟩⟩
-  refine ⟨γ.rt, lines', cs, E.pc, E.regs (.r12, .word 272) (by simp [partK]), E.regs (.rbp, .kept .rbp) (by simp [partK]), .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx),
+  refine ⟨γ.rt, lines', cs, E.pc, E.regs (.r12, .word 272) (by simp [partK]), E.regs (.rbp, .kept .rbp) (by simp [partK]), E.regs (.r14, .kept .r14) (by simp [partK]), .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx),
     S2.move hI.ok fun w hw x hx ↦ hjoin fun hf ↦ ?_⟩
   rcases hx with hx | ⟨b, hb, hx⟩
   · exact (hr.blOff _ hqb x (hI.line_slots hw hx)).1 (Disp.shared_iff.mpr (.inl hf))

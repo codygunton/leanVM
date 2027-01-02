@@ -35,6 +35,7 @@ structure At741 [Host] (k : Nat) (c : LCall) (P d : Nat) (V : WitLayer.WitV) (ro
   tiles : Tiles c.X.T 0 (c.tk P) cs
   slots : ∀ w < c.X.T, (partSlot (partE c rounds wt ob sb q) (partM c P d V)).After w (cs.filter (·.worker == w)) st.data.dmem
   r12 : reg st.data .r12 = q
+  r14 : reg st.data .r14 = BitVec.ofNat 64 c.X.T
 
 end
 
@@ -102,7 +103,7 @@ theorem PartEnd.cut (he : LEntry c) (N : Nums c P pd) (J : JobFile c) (H : At603
   have hq272 : BitVec.ofNat 64 (wordOf st.data.dmem (c.l + BitVec.ofNat 64 272) 8) = q := by
     rw [(H.words (272, q) (by simp [Wsl])).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hLS : ∀ x, LineB c lines x → c.X.Shared lines st.data.dmem x := fun x hx ↦ Disp.shared_iff.mpr (.inr hx)
-  refine ⟨⟨⟨E.site.rsp, E.rbp.trans H.at_.rbp, E.site.df, saved_keep' he hr H.at_.saved K fun x hx ↦ .inl fun hs ↦ ?_, R⟩, E.pc⟩, FWs.keep (ws := Wsl c c.X.T q ++ (Wjob c c.X.T ob sb ++ (W471 c P rounds wt ob).drop 1)) (fun p hp ↦ H.words p ?_) K (offW_of (by rfl)), H.data.same fun b hb x hx ↦ (K.keep x ?_).1, ?_, hS.after, E.r12.trans hq272⟩
+  refine ⟨⟨⟨E.site.rsp, E.rbp.trans H.at_.rbp, E.site.df, saved_keep' he hr H.at_.saved K fun x hx ↦ .inl fun hs ↦ ?_, R⟩, E.pc⟩, FWs.keep (ws := Wsl c c.X.T q ++ (Wjob c c.X.T ob sb ++ (W471 c P rounds wt ob).drop 1)) (fun p hp ↦ H.words p ?_) K (offW_of (by rfl)), H.data.same fun b hb x hx ↦ (K.keep x ?_).1, ?_, hS.after, E.r12.trans hq272, E.r14.trans H.r14⟩
   · rcases hx with hx | hx | hx
     · exact hr.stackX x (.inl hs) (hLS x hx)
     · exact hr.stackX x (.inl hs) (.inl hx)

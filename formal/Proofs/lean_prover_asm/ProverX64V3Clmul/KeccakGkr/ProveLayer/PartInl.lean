@@ -275,7 +275,7 @@ theorem part_inl (hp : Placed ProverProveLayer.code k) (he : LEntry c) (N : Nums
     fun l hl i hi hq ↦ hdisp.pub.itGot l hl i hi (by rw [show gotAddr l + BitVec.ofNat 64 i = c.X.it from hq]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)
   have hit : ∀ {x}, ¬c.X.Fixed st.data.dmem x → s3.data.dmem.get? x = s2.data.dmem.get? x := fun hF ↦ e6 _ fun h ↦ hF ((show _ = c.X.it from h) ▸ hitF)
   have hS2 := R.slots
-  refine ⟨e1, e4 (.r12, .word 272) (by simp [partK]), e4 (.rbp, .kept .rbp) (by simp [partK]), ⟨e2, e3.trans R.df, fun x hx hm ↦ e5 x (hrt2 hm hx), fun x hx ↦ ?_, e7, fun x hx ↦ hm0 (t5 x hx), fun i hi x hx ↦ hm0 (t3 i hi x hx), t7,
+  refine ⟨e1, e4 (.r12, .word 272) (by simp [partK]), e4 (.rbp, .kept .rbp) (by simp [partK]), e4 (.r14, .kept .r14) (by simp [partK]), ⟨e2, e3.trans R.df, fun x hx hm ↦ e5 x (hrt2 hm hx), fun x hx ↦ ?_, e7, fun x hx ↦ hm0 (t5 x hx), fun i hi x hx ↦ hm0 (t3 i hi x hx), t7,
       ProverX64V3Clmul.DispKit.tls_of_same t2 e5 e6 fun i hi x hq hx ↦ ?_, hrt, fun x hx _ ↦ L.hole _ _ hrt x hx, fun h ↦ absurd h hT⟩, t4, fun b hb hn x hx ↦ hm0 (t6 b hb hn x hx), ?_⟩
   · refine (e6 x fun h ↦ hx (.inl (.inl h))).trans ((R.same x fun h ↦ hx ?_).trans ?_)
     · rcases h with h | h | h
