@@ -329,7 +329,7 @@ def stopEntries : List Label := [
     "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
 
 /-- The stop entries that end the process at once (std's allocation failure does: `std::alloc::rust_oom` aborts). Std's `abort_internal` has the program's only call of the C library's `abort`, so a run of the
-program that aborts is at `abort_internal` first. An end that contains `LibAbort` does not exclude that std aborted first; `DtorNoMemory` does, by its cause. -/
+program that aborts is at `abort_internal` first. An end that contains `LibAbort` does not exclude that std aborted first; `DtorNoMemory` does, as its `abort` is the library's answer to the call. -/
 def abortEntries : List Label := [
     "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
     "_RNvCs5fGHjzWXRav_7___rustc26___rust_alloc_error_handler", "_RNvNtCs8ZKwes1zzDd_3std5alloc8rust_oom", "_RNvNtCs8ZKwes1zzDd_3std7process5abort",

@@ -46,7 +46,7 @@ def Spawn.zeroKeyMessageLabel : Label := ".Lanon.d74135bdccc798679365a46b1d65ca2
 
 /-- **A new thread could not make or set its thread-local key**: its start is at the function that reports a failed `pthread_setspecific` or `pthread_key_delete`, or at the
 one that prints a message, called with one of the two messages on keys (its address in RSI). So the same function with another message is not meant.
-**Or the C library had no memory to record a destructor of the thread** and ended the process (`LibAbort`). That memory was refused is not
+**Or the process is at `abort`** (`LibAbort`): the library answers so in a call that records a destructor of the thread (glibc does so when it gets no memory for the record). Neither the call nor a refused request is
 part of this end: it says only that the process is at `abort`, and does not exclude that std aborted first. -/
 def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! keyFailLabel âˆ¨
@@ -78,7 +78,7 @@ def Answered [Host] (s0 : MachineState) (l : Label) (e : Int64) (C : BitVec 32 â
 - `thread`: no thread was made: `pthread_create` returned an error, or `pthread_attr_setstacksize` did so again for the rounded stack size;
 - `attr`: std's assertion on `pthread_attr_init`, on `pthread_attr_setstacksize` (an error other than `EINVAL`, 22) or on `pthread_attr_destroy` failed;
 - `ids`: std has no thread id left: its counter is `2 ^ 64 - 1`;
-- `start`: a new thread could not make or set its thread-local key, or the C library had no memory to record a destructor of that thread;
+- `start`: a new thread could not make or set its thread-local key, or the process is at `abort` (glibc ends it there when it gets no memory to record a destructor of that thread);
 - `dtor`: at a call of `__cxa_thread_atexit_impl` on the run, for a destructor of the calling thread, the library answered with `abort` in this call (glibc does so when it gets no memory for the record);
 - `capacity`: `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 

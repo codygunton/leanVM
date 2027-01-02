@@ -136,7 +136,7 @@ def DtorNoMemory [Host] (m : MachineData) (st : MachineState) : Prop :=
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
-stack, or the process ends at this call for want of memory (`DtorNoMemory`). RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
+stack, or the library answers with `abort` in this call (`DtorNoMemory`). RDX is an address in the program's image, as at the only call (`dsoHandleWordLabel`): with `0` there glibc can
 follow a null pointer. The record is the runtime's (`σ'.own`), never a block handed to the program, so the live
 blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX is `0`.
 

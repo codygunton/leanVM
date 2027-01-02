@@ -483,7 +483,7 @@ def EndMem (S T : Nat) (stk : Nat → BitVec 64) (m : MachineData) (j : Nat) (me
   (∀ q, win q → (d.get? q).isSome = (m.dmem.get? q).isSome) ∧ Waited (reg m .rdi) j d ∧
     ∀ q, ¬ win q → ¬ Counts (reg m .rdi) q → d.get? q = mem.get? q
 
-/-- A stop from which no thread comes back: it ends the process. `abort` is one: the C library ends there if it has no memory for a destructor's record (`LibAbort`). `raw_vec::handle_error` aborts on an allocation failure, and
+/-- A stop from which no thread comes back: it ends the process. `abort` is one (`LibAbort`): the C library can answer with it in a call that records a destructor (glibc does so when it gets no memory for the record). `raw_vec::handle_error` aborts on an allocation failure, and
 panics on a capacity overflow (RDI `0`). -/
 def AbortStop [Kraken.Labels] (st : MachineState) : Prop :=
   (∃ l ∈ abortEntries, st.pc = Kraken.label! l) ∨
