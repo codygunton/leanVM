@@ -425,36 +425,22 @@ structure Ran [Kraken.Labels] (s : ScalarsSite) (rt : Runtime) (S : Nat) (σ0 : 
   kept : PsKept S ps σ0 h.proof m0 σ pv d
   held : Held s R ps m0 d
 
-/-- **One call of `add_scalar`.** -/
-theorem add_one (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScalarStack Sa + 8 ≤ S)
-    (hpk : s.psSlot + 8 ≤ s.frame) (h0 : SiteAt s.site rt S σ0 sponge0 proof0 openings h ps m0) {pv : VecHdr}
-    (hr : Ran s rt S σ0 openings h ps m0 R sponge proof σ pv m) {i o j : Nat} {x : E}
-    (hc : addCheck code s R i o j R' = true) (ho : o + 24 ≤ s.frame)
-    (hx : BytesAt m0.dmem (frameAt m0 o) x.toBytes) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + j) ∧
-      ∃ σ' pv', Ran s rt S σ0 openings h ps m0 R' (observed sponge x) (proof ++ x.toBytes) σ' pv' st.data) ∨ AtStop st)
-      ⟨m, Host.addrOf (k + i)⟩ := by
-  have h1 := hr.site
-  have hrcO := hr.rcOwn
-  have hfr0 := frame_kept h0 hr.kept
-  have hfe : ∀ o, frameAt m o = frameAt m0 o := fun o => by unfold frameAt; rw [hr.held.rsp]
-  have hx : BytesAt m.dmem (frameAt m o) x.toBytes := fun a ha => by
-    have ha' : a < 24 := by rwa [NativeProver.Transcript.length_toBytes] at ha
-    have hF : s.site.frame = s.frame := rfl
-    have hN := h0.slotN (o := o + a) (by omega)
-    rw [hfe, (hfr0 _ ?_).1]
-    · exact hx a ha
-    · rw [Init.frame_add, inRange_iff h0.nums.2.1, hN]
-      omega
+/-- **The run comes to a call of `add_scalar`** with its precondition, in a state at which the entry facts hold; only the return slot is written. -/
+theorem add_call (hp : Placed code k) (hSa : addScalarStack Sa + 8 ≤ S) {m0 : MachineData} {R : List (Reg64 × Val)} {h : PsHeap} (h1 : SiteAt s.site rt S σ sponge proof openings h ps m)
+    (hrcO : NotOwned σ [(Statement.TranscriptTier.rcAddr, rcSize)]) (hh : Held s R ps m0 m) {i o j : Nat} {x : E} (hc : addCheck code s R i o j R' = true) (ho : o + 24 ≤ s.frame)
+    (hx : BytesAt m.dmem (frameAt m o) x.toBytes) :
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! addScalarSym ∧ retOf st1.data = Host.addrOf (k + j) ∧ AddScalarPre rt Sa σ sponge proof openings h x st1.data ∧ reg st1.data .rdi = ps ∧
+      rspOf st1.data = Fragment.fragBase m ∧ st1.data.df = m.df ∧ Kept m.dmem st1.data.dmem ∧ SameOutside m.dmem st1.data.dmem (InRange (Fragment.fragBase m) 8) ∧
+      ∀ q ∈ R', calleeSaved q.1 = true ∧ reg st1.data q.1 = q.2.at m0 ps) ⟨m, Host.addrOf (k + i)⟩ := by
   obtain ⟨cs, Sy, hw, l2, l3, l4, l1, l5⟩ := addCheck_run hc
   obtain ⟨hSN, n2, n3⟩ := h1.nums
   have hF : s.site.frame = s.frame := rfl
   obtain ⟨⟨a1, a2, a4, a5⟩, ⟨b1, b3, b4⟩, d1, d2⟩ := h1.geo
-  have hrcB : ∀ b ∈ ({ h with proof := pv } : PsHeap).blocks, Apart Statement.TranscriptTier.rcAddr rcSize b.1
+  have hrcB : ∀ b ∈ h.blocks, Apart Statement.TranscriptTier.rcAddr rcSize b.1
       b.2 := fun b hb => (List.pairwise_cons.mp (List.pairwise_cons.mp h1.apart.2).2).1 b (List.mem_cons_of_mem _ hb)
   have hpsd := h1.psAt.2.2.2.2.2.2
   obtain ⟨g, hge⟩ : ∃ g, g = ghostsA m0 ps := ⟨_, rfl⟩
-  obtain ⟨hwf, hmatch, hr0, -, hb0, hv, hsym⟩ := cA_facts h1 (by omega) hr.held k i j hge
+  obtain ⟨hwf, hmatch, hr0, -, hb0, hv, hsym⟩ := cA_facts h1 (by omega) hh k i j hge
   refine walk_then hp hw hwf ⟨rfl, trivial⟩ (st := ⟨m, Host.addrOf (k + i)⟩) rfl hmatch
     ⟨fun st1 ⟨hm, _, hpc1⟩ => ?_, trivial⟩
   have hs1 : SameOutside m.dmem st1.data.dmem (InRange (Fragment.fragBase m) 8) :=
@@ -486,7 +472,7 @@ theorem add_one (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScalar
     unfold Apart at h ⊢; omega
   have hdisj : Statement.TranscriptTier.Disjoint ((rspOf m - BitVec.ofNat 64 S, S) ::
       [(Statement.TranscriptTier.rcAddr, rcSize), (frameAt m o, scalarSize)] ++
-        (ps, psSize) :: ({ h with proof := pv } : PsHeap).blocks) := by
+        (ps, psSize) :: h.blocks) := by
     simp only [Statement.TranscriptTier.Disjoint, List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons,
       forall_eq_or_imp]
     exact ⟨⟨hW, a2, hXnw, a4, a5⟩, ⟨(hSF (r := (_, _)) b1).1, hSX, (hSF (r := (_, _)) b3).1, fun b hb => (hSF
@@ -511,9 +497,35 @@ theorem add_one (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScalar
   have hx1 : BytesAt st1.data.dmem (frameAt m o) x.toBytes := BytesAt.keep hx hs1 fun i hi =>
     hslot (r := (frameAt m o, 24)) hXnw hSX _
       (inRange_add _ (show i < 24 by rwa [NativeProver.Transcript.length_toBytes] at hi))
-  refine call_leafS hpc1 (hA σ sponge proof openings { h with proof := pv } x)
-    ⟨by rw [hrdi, hrsi]; exact hcall, hrc1, h1.ground,
-    by rw [hrsi]; exact hx1⟩ (fun st2 hpc2 hsp2 hq => .done _ (.inl ⟨hpc2, ?_⟩)) fun st2 hs => .done _ (.inr hs)
+  exact .done _ ⟨hpc1.1, hpc1.2, ⟨by rw [hrdi, hrsi]; exact hcall, hrc1, h1.ground, by rw [hrsi]; exact hx1⟩, hrdi, hrsp, hm.df, hk1, hs1, fun q hq => ⟨(l5 q hq).1, (hm.regs _ _ (l5 q hq).2).trans (hsym q.2)⟩⟩
+
+/-- **One call of `add_scalar`.** -/
+theorem add_one (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScalarStack Sa + 8 ≤ S)
+    (hpk : s.psSlot + 8 ≤ s.frame) (h0 : SiteAt s.site rt S σ0 sponge0 proof0 openings h ps m0) {pv : VecHdr}
+    (hr : Ran s rt S σ0 openings h ps m0 R sponge proof σ pv m) {i o j : Nat} {x : E}
+    (hc : addCheck code s R i o j R' = true) (ho : o + 24 ≤ s.frame)
+    (hx : BytesAt m0.dmem (frameAt m0 o) x.toBytes) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + j) ∧
+      ∃ σ' pv', Ran s rt S σ0 openings h ps m0 R' (observed sponge x) (proof ++ x.toBytes) σ' pv' st.data) ∨ AtStop st)
+      ⟨m, Host.addrOf (k + i)⟩ := by
+  have h1 := hr.site
+  have hrcO := hr.rcOwn
+  have hfr0 := frame_kept h0 hr.kept
+  have hfe : ∀ o, frameAt m o = frameAt m0 o := fun o => by unfold frameAt; rw [hr.held.rsp]
+  have hx : BytesAt m.dmem (frameAt m o) x.toBytes := fun a ha => by
+    have ha' : a < 24 := by rwa [NativeProver.Transcript.length_toBytes] at ha
+    have hF : s.site.frame = s.frame := rfl
+    have hN := h0.slotN (o := o + a) (by omega)
+    rw [hfe, (hfr0 _ ?_).1]
+    · exact hx a ha
+    · rw [Init.frame_add, inRange_iff h0.nums.2.1, hN]
+      omega
+  obtain ⟨hSN, n2, n3⟩ := h1.nums
+  refine (add_call hp hSa h1 hrcO hr.held hc ho hx).bind fun st1 ⟨hpc1, hret1, hpre1, hrdi, hrsp, _, hk1, hs1, hreg1⟩ => ?_
+  have hrun := hA σ sponge proof openings { h with proof := pv } x st1.data hpre1
+  have hst1 : st1 = ⟨st1.data, Kraken.label! addScalarSym⟩ := by rw [← hpc1]
+  rw [← hst1] at hrun
+  refine hrun.mono fun st2 h2 => h2.elim (fun ⟨hpc2, hsp2, hq⟩ => .inl ⟨hpc2.trans hret1, ?_⟩) .inr
   unfold AddScalarPost at hq
   rw [hrdi] at hq
   obtain ⟨σ', pv', ht, hps, hno, hdf, hregs⟩ := trStep_of_grown hSN hSa hrsp hk1 hs1 hq
@@ -534,8 +546,8 @@ theorem add_one (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScalar
     fun q ⟨r, hr, hq⟩ => ?_, hkt, hr20, fun q hq => ?_, fun o ho => ⟨(hr.held.slots o ho).1, fun a ha => ?_⟩⟩
   · obtain rfl := List.mem_singleton.mp hr
     exact (hrc2.1 q hq).2
-  · obtain ⟨hcs, hq2⟩ := l5 q hq
-    exact ((hregs q.1 hcs).trans (hm.regs _ _ hq2)).trans (hsym q.2)
+  · obtain ⟨hcs, hq2⟩ := hreg1 q hq
+    exact (hregs q.1 hcs).trans hq2
   · have hF0 : s.site.frame = s.frame := rfl
     have hle := (hr.held.slots o ho).1
     have hN := h0.slotN (o := o + a) (by omega)

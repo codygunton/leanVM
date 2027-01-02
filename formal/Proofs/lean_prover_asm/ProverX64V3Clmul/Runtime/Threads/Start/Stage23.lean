@@ -284,7 +284,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
   rcases rmw_upto hsys hsp r i n hlib hy hG hkl code27 incStep27.1 hsp27 hat2.pc hb27 hnw8
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inr (LibcWitness.inRange_ofNat hj (by decide))) (hf2 j hj)) hp2 hm2M
       Lift.noReadOn_none hcnt hown hc2 (fun q hq hd ↦ (dtors_apart hwa).2.2 _ hd (in_wide hq (by decide))) with
-    hrun | ⟨m3', s3, hm3, hm3M, ⟨⟨hpc3, hregs3, hdf3, hmap3⟩, hkept3⟩, hp3, hoeq, d, hxd, hw3, hfl3, -, -, hd3⟩
+    hrun | ⟨m3', s3, hm3, hm3M, ⟨⟨hpc3, hregs3, hdf3, hmap3⟩, hkept3⟩, hp3, hoeq, d, hxd, hw3, hfl3, -, -, hd3, -⟩
   · exact .inl hrun
   have hole : o m3' ≤ x0 := by
     have hnm : n ≤ m := hp.1.1.1

@@ -73,17 +73,20 @@ theorem TablesOk.keep {b : BitVec 64} {t : Nat} (ht : t ≤ 6) (hb : (b, 432) �
 
 /-- **The finished sides**, in a memory that agrees on the blocks, with ghosts that agree on their blocks. -/
 theorem SidesOk.keep {g g' : Nat → BitVec 64} {s : Nat} (h : SidesOk d L g s)
-    (hg : ∀ s' < s, g' (78 + s') = g (78 + s')) : SidesOk d' L g' s := fun s' hs => by
+    (hg : ∀ s' < s, g' (78 + s') = g (78 + s')) : SidesOk d' L g' s := by
+  obtain ⟨p, hp, h⟩ := h
+  refine ⟨p, by rw [sidesL_congr hg fun _ _ => rfl]; exact hp, fun s' hs => ?_⟩
   rw [hg s' hs]
   obtain ⟨hb, hal, ht⟩ := h s' hs
-  exact ⟨hb, hal, ht.keep hnw hag le_rfl hb⟩
+  exact ⟨hb, hal, fun t' h' => ⟨(ht t' h').1.keep hnw hag, (ht t' h').2.keep hnw hag h' hb⟩⟩
 
 /-- **The current side's finished tables**, in a memory that agrees on the blocks, with ghosts that agree on their
 coefficients' blocks. -/
 theorem CurOk.keep {g g' : Nat → BitVec 64} {t : Nat} (h : CurOk d L g t)
-    (hg : ∀ t' < t, g' (210 + t') = g (210 + t')) : CurOk d' L g' t := fun t' ht => by
-  rw [hg t' ht]
-  exact (h t' ht).keep hnw hag
+    (hg : ∀ t' < t, g' (210 + t') = g (210 + t')) : CurOk d' L g' t :=
+  ⟨by rw [coefL_congr (p' := fun t' => g' (210 + t')) hg]; exact h.1, fun t' ht => by
+    rw [hg t' ht]
+    exact (h.2 t' ht).keep hnw hag⟩
 
 end
 

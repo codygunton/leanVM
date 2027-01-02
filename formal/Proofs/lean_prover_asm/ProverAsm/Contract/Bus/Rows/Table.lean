@@ -28,7 +28,8 @@ abbrev tableCode : List Directive := ProverX64V3Clmul.Bus.TableSumcheckProve.cod
 /-! ## The entry of `table_sumcheck::prove` -/
 
 /-- **The entry of `table_sumcheck::prove`**: its precondition, and the numbers by which no size of an allocation overflows, which would be an end without a refused allocation: a short proof; few products in
-each table (`prods`), as its form grows by one term for each; and few words in each table (`size`): `TablePre` allows a height of 60, for which the weights of the first round have more than `isize::MAX` bytes. -/
+each table (`prods`), as its form grows by one term for each; and few words in each table (`size`): `TablePre` allows a height of 60, for which the weights of the first round have more than `isize::MAX` bytes.
+`hole`: no byte of the hole is data memory. The claims that evaluate the columns allocate, and a claim's run asks this of the memory. -/
 structure TableCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : TableArgs) (m : MachineData) : Prop where
   pre : TablePre rt S σ T pool wp cell sc a m
   tbs : sc.tbs 0 = tb
@@ -36,6 +37,7 @@ structure TableCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T :
   proof : a.ps.proof.length < 2 ^ 32
   prods : ∀ t ∈ a.ts, t.prods.length < 2 ^ 32
   size : ∀ t ∈ a.ts, t.cols.length * 2 ^ t.tau < 2 ^ 56
+  hole : HoleUnmapped m.dmem
 
 /-- **The allocations of the jobs of `table_sumcheck::prove`**: `expand`'s claims, and those of the final values with `mle_eval`, `packed_eq` and `fill_eq_table`, which they call. The other jobs allocate nothing. -/
 def tableJobAllocs [Host] (calls : List LibSite) : Prop := ∃ kx km kp ke, Placed ProverX64V3Clmul.Bus.Closure6Closure0Closure1.code kx ∧ Placed ProverX64V3Clmul.Field.MultilinearMleEval.code km ∧
@@ -112,6 +114,9 @@ end
 /-! ## The checks -/
 
 public section
+
+/-- **`table_sumcheck::prove` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem table_dtors : dtorsOf tableCode 0 tableCode.length = [] := by decide +kernel
 
 /-- The point at both ends: no challenge, all zero; all challenges, the specification's point. -/
 example (n : Nat) : chiOf n [] = List.replicate n 0 := by simp [chiOf]

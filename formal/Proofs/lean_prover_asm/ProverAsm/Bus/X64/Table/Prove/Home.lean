@@ -83,8 +83,9 @@ theorem input_mapped {b : TableInputBufs} {t : TableInputData} (h : TableInputAt
   refine ⟨mapped_add (mapped_add (mapped_add (mapped_add (mapped_add (vec_mapped h1) (vec_mapped h3)) (bytes_mapped (n := 24) h5 (E_len _).symm)) (usize_mapped h6)) (usize_mapped h7)) (usize_mapped h9), fun r hr ↦ ?_⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact es_mapped h2
-  rcases List.mem_cons.mp hr with rfl | hr
-  · refine rows_mapped _ fun i hi ↦ ?_
+  rcases List.mem_append.mp hr with hr | hr
+  · obtain rfl := List.mem_singleton.mp (List.mem_filter.mp hr).1
+    refine rows_mapped _ fun i hi ↦ ?_
     obtain ⟨a1, a2, a3⟩ := h4.2 i hi
     refine mapped_add (mapped_add (usize_mapped a1) (n := 8) (k := 8) ?_) (bytes_mapped (n := 24) (bs := t.prods[i].2.2.toBytes) ?_ (E_len _).symm)
     · rw [off_off]; exact usize_mapped a2
@@ -156,8 +157,8 @@ theorem Entry.off_pool {q : BitVec 64} (hq : InRegions (rwAll c ++ consts) q) : 
   · exact .inr ⟨hT, hx⟩
   · exact .inl ⟨i, hi, .inr hx⟩
 
-theorem Entry.scr_stack : ∀ q, InRegions (c.sc.regions c.T) q → ¬ scratchRet c.m0 c.S q := fun _ ⟨r, hr, hq⟩ ↦
-  Fragment.not_scratchRet_of_offStack h.pre.2.2.1.1 (h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r hr) hq
+theorem Entry.scr_stack : ∀ q, InRegions (c.sc.regions c.T) q → ¬ scratchRet c.m0 c.S q :=
+  h.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **The entry as the body's steps take it.** -/
 theorem Entry.home (hS : 3952 ≤ c.S) : Home c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) (c.a.written c.m0) c.m0 := by

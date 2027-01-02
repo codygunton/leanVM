@@ -15,7 +15,7 @@ added to the totals (`Ftot`): the next run (`r103`), or, at the window's end, th
 namespace ProverAsm.Bus.X64.Rms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.Coarsen (ult64)
@@ -88,6 +88,7 @@ end
 public section
 variable [Host] {k S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- Where a block's end goes: the next block, past the block's start; the next run, past it; the
 final store. -/
@@ -101,7 +102,7 @@ final store. -/
 theorem c875_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c875 (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc875) g st) :
-    Eventually (step1 Host.exe) (BNext (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
+    Eventually C.tr (BNext (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
   obtain ⟨hC, hW, h33, -, -, hF⟩ := id hA.p.2
   have hB := hC.lb
   have hAd : ∀ q ∈ c875.dirty, q = (0, 0, 728) := fun q hq => by simpa [c875, mkL, dirtyB] using hq
@@ -110,7 +111,7 @@ theorem c875_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq value
   rw [← he] at hmsg
   have hnx := hW.nxt
   have hpe := hC.pe
-  refine At2.walk hp hA (cuts := [k142.i, r103.i, f923.i]) (jt := jt) we3 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hS hA) (cuts := [k142.i, r103.i, f923.i]) (jt := jt) we3 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the block ended before the run's end: the next block
     have c := hc.1

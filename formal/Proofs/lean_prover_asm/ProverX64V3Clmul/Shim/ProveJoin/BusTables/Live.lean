@@ -69,6 +69,7 @@ theorem liveWords_keep (h : LiveWords own others x W a mx b m) (hf : ∀ r ∈ l
   refine
     { spans := ⟨word (96, 8) (by simp [liveFrame]) 96 le_rfl le_rfl h.spans.1, fun i hi ↦ ?_⟩
       slices := ⟨word (120, 8) (by simp [liveFrame]) 120 le_rfl le_rfl h.slices.1, word (144, 8) (by simp [liveFrame]) 144 le_rfl le_rfl h.slices.2.1, h.slices.2.2.1, h.slices.2.2.2.1, fun i hi ↦ ?_⟩
+      aligned := h.aligned
       owners := h.owners.trans (congrArg List.flatten (List.map_congr_left fun s hs ↦ (own3 s (List.mem_range.mp hs)).symm))
       columns := ⟨by rw [v1, w1]; exact c1, v3 c2, w3 c3, by rw [v2, w2]; exact c4⟩
       virtual := h.virtual

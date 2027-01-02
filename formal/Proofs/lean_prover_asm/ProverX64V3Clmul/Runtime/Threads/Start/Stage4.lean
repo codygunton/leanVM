@@ -66,22 +66,25 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
 
-/-- **Stage `4` advances**: the id's store (85), to `DTORS`' load (86, stage `5`), or the start runs at `M`. -/
+/-- **Stage `4` advances**: the id's store (85), to `DTORS`' load (86, stage `5`), or the start runs at `M`; its steps,
+off the library's places, keep `StageLib`. -/
 theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
+    {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
-      M 4 := by
-  intro s m hmM hp hs
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hIB : ∀ s, Inv s → BoxLive sp s)
+    (hdo : DtorsOthers r i F K n M) (hbo : BoxOthers r i F sp box B n M) :
+    AdvanceL r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      K B M 4 := by
+  intro s m hmM hp hs hL0
   cases hs with
   | @at85 _ _ k hpl common pc rsp rbp rbx r14 r15 rax df boxW tls record count =>
   have hi0 : (startIdDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_of_mem _ List.mem_cons_self
@@ -90,12 +93,13 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
   have hb85 := ThreadStart.id85_run hpl pc (by rw [rax]; exact (common.tlsMap _ hi0).1)
     (by rw [rax]; exact (common.tlsMap _ hi0).2)
   rw [rax] at hb85
-  rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca (fun q h ↦ (ko_tls (htls _ hi0 q h)).1)
-      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code) hI.code hb85 hp hmM
-      count with
-    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1, -⟩
+  rcases word_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hca (fun q h ↦ (ko_tls (htls _ hi0 q h)).1)
+      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code)
+      (fun s h ↦ ⟨hI.code s h, h.not_lib hlib⟩) hb85 hp hmM count with
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1, -, hst1, hd1⟩
   · exact .inl hrun
-  refine .inr (.inr ⟨5, s1, m1, by decide, hm1, hm1M, hp1, ?_⟩)
+  refine .inr (.inr ⟨5, s1, m1, by decide, hm1, hm1M, hp1, ?_,
+    StageLib.pure hsys hsp hIB hdo hbo (by decide) hp.1.1.1 hm1 hm1M hp1.1.1.2.1 hst1 hd1 hL0⟩)
   have hX := factsOff_tls hwa hi0
   have hoff : ∀ q, KO L i box tp dp p wp np nl num q →
       ¬ InRange (blockOf tb (addrOf startIdDtpoffLabel)) 8 q → s1.data.dmem.get? q = s.data.dmem.get? q :=

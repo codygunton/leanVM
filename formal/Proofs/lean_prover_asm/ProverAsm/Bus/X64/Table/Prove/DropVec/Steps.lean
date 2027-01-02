@@ -236,7 +236,7 @@ theorem area_now (B : Tail dF rt S σ (allB Pt) m0 mp d st) {b : Blk} (hall : d 
   exact Q.V.area_blk (B.kept Q.P) hm (notin_of_pfx ⟨[], by rw [List.append_nil]; exact hall⟩ Q.V.nodup hb) (within_add (Q.V.blk hm).2.2 ho h0) h0
 
 /-- The blocks are small. -/
-theorem small {b : Blk} (hb : b ∈ allB Pt) : b.2 < 2 ^ 61 := (Q.V.pre.2.2.1.2.2 b (Q.V.live b hb)).2.2.2.1
+theorem small {b : Blk} (hb : b ∈ allB Pt) : b.2 < 2 ^ 61 := Nat.lt_trans (Q.V.pre.2.2.1.2.2 b (Q.V.live b hb)).2.2.2.1 (by decide)
 
 omit Q in
 theorem rec_le (hi : i < 6) : tableBytes * i + tableBytes ≤ 6 * tableBytes := by

@@ -31,11 +31,17 @@ sym_walk wPush := run code (jumpTable code) cuts push.i push.S
 
 @[expose] public section
 
-/-- `grind` returned from the entry as `GrindSpec` says, or stopped. -/
+/-- **The proof's block is no scratch's line**, for the `ProverState` at `ps`, in `d`: the block that its `Vec`'s header names, and the lines that the cells of the `T` workers name. `GrindPost` has both
+blocks live and not that they differ. -/
+def ProofOffLines (T : Nat) (sc : ProverAsm.Statement.Commit.X64.Scratches) (ps : BitVec 64) (d : DataMem) : Prop :=
+  ∀ v : VecHdr, WordAt d (ps + BitVec.ofNat 64 proofOff) 8 v.cap.toNat → WordAt d (ps + BitVec.ofNat 64 proofOff + 8#64) 8 v.ptr.toNat →
+    ∀ i < T, ∀ l, ScratchAt d (scratchCell (sc.tbs i) sc.off) l → lineBlock l ∉ v.block 1
+
+/-- `grind` returned from the entry as `GrindSpec` says, and the proof's block is no scratch's line. -/
 def Ret [Kraken.Labels] (c : Call) (st : MachineState) : Prop :=
   st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
     GrindPost c.rt c.S c.tb c.cell c.σ c.T c.p c.wp c.sc c.sponge c.proof c.openings c.h c.m0
-      st.data
+      st.data ∧ ProofOffLines c.T c.sc c.ps st.data.dmem
 
 /-- `grind` returned as `GrindSpec` says, or the run is at `W` (the stops, a parameter). -/
 def DoneW [Kraken.Labels] (W : MachineState → Prop) (c : Call) (st : MachineState) : Prop :=
@@ -43,6 +49,20 @@ def DoneW [Kraken.Labels] (W : MachineState → Prop) (c : Call) (st : MachineSt
 
 /-- `grind` returned as `GrindSpec` says, or stopped. -/
 def Done [Kraken.Labels] (c : Call) (st : MachineState) : Prop := DoneW AtStop c st
+
+theorem proofOffLines_of {T n : Nat} {sc : ProverAsm.Statement.Commit.X64.Scratches} {ps : BitVec 64} {d : DataMem} {pv : VecHdr} {lines' : Nat → BitVec 64 × Nat}
+    (hv : VecHdrAt d (ps + BitVec.ofNat 64 proofOff) pv n) (hs : ∀ i < T, ScratchAt d (scratchCell (sc.tbs i) sc.off) (lines' i))
+    (h : ∀ b ∈ pv.block 1, ∀ i < T, ∀ q, InRange b.1 b.2 q → ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q) :
+    ProofOffLines T sc ps d := fun v h1 h2 i hi l hl hm => by
+  have inj : ∀ {a : BitVec 64} {x y : Nat}, WordAt d a 8 x → WordAt d a 8 y → x = y := fun h h' => h.2.symm.trans h'.2
+  have hv' : v = pv := by
+    obtain ⟨cap, ptr⟩ := v
+    obtain ⟨cap', ptr'⟩ := pv
+    exact congrArg₂ VecHdr.mk (BitVec.eq_of_toNat_eq (inj h1 hv.1)) (BitVec.eq_of_toNat_eq (inj h2 hv.2.1))
+  have hl' : l = lines' i := Prod.ext (BitVec.eq_of_toNat_eq (inj hl.2.2.1 (hs i hi).2.2.1)) (inj hl.2.1 (hs i hi).2.1)
+  subst hv' hl'
+  have hpos : 0 < (lineBlock (lines' i)).2 := VecHdr.pos_of_mem hm (by decide)
+  exact h _ hm i hi _ (inRange_add _ (j := 0) hpos) (inRange_add _ (j := 0) hpos)
 
 /-- `MovedD` reads the later memory only for the new block's mapping. -/
 theorem MovedD.kept {S : Nat} {σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat}
@@ -468,9 +488,10 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   have hal : (reg st'.data .rax).setWidth 8 = 0 := by
     rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 0) (by decide +kernel)]
     rfl
-  exact ⟨hpc', hrsp, σ', pv, lines', hrt', hsaved, hso, fun b hb => (hblk b hb).1, MovedD.kept mid.moved hk, hit',
+  exact ⟨hpc', hrsp, ⟨σ', pv, lines', hrt', hsaved, hso, fun b hb => (hblk b hb).1, MovedD.kept mid.moved hk, hit',
     hm.df.trans mid.df, mid.psNO, hpoolNO, hdisj, .inr ⟨LeanVM.Prover.nonceOf x.toNat, mid.found, hal,
-      hfs, hvec', hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, mid.disj⟩⟩
+      hfs, hvec', hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, mid.disj⟩⟩,
+    proofOffLines_of hvec'.1 (fun i hi => (hrt'.2.2.1.1.2.2.2.1 i hi).1) mid.blkLines⟩
 
 /-- **No nonce found**: after the last window with no hit (`join_spec`'s return leaf), `IN_TASK`
 cleared, AL `1`, the return, the state, the proof and the openings as at the entry: `GrindPost`'s
@@ -619,7 +640,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
       exact hps _ (by unfold openingsOff psSize; omega)
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
       exact hob b hb i hi
-  exact ⟨hpc', hrsp, σ', c.h.proof, lines', hrtO, hsaved, hso, fun b hb => hlive b hb, .inl rfl,
+  exact ⟨hpc', hrsp, ⟨σ', c.h.proof, lines', hrtO, hsaved, hso, fun b hb => hlive b hb, .inl rfl,
     hit', hm.df.trans hdf, fun q ⟨r, hr, hin⟩ => by
       rw [List.mem_singleton] at hr
       subst hr
@@ -627,7 +648,8 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
       exact (ps_rt he hj hrt').1,
     hpoolNO, stk_disj he, .inl ⟨hnone, hal, rfl,
       List.map_congr_left fun i hi => by rw [hps i (List.mem_range.mp hi)],
-      hfs, hvec, hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, he.ps.2.2.2.2.2.2⟩⟩
+      hfs, hvec, hopen.1, hopen.2.1, he.ps.2.2.2.2.1, hopen.2.2, he.ps.2.2.2.2.2.2⟩⟩,
+    proofOffLines_of hvec.1 (fun i hi => (hrt'.2.2.1.1.2.2.2.1 i hi).1) (old_off_lines he hrt')⟩
 
 end
 

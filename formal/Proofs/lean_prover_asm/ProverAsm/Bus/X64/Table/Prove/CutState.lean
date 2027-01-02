@@ -74,7 +74,7 @@ structure TCall where
   m0 : MachineData
 
 /-- **The entry**: the precondition of the contract, with `tb` the thread's block; fewer than `2 ^ 56` threads, a short proof, few products in each table and few words, so that no size of an allocation
-overflows, which would be an end without a refused allocation. These are the clauses of the row's `TableCall`. -/
+overflows, which would be an end without a refused allocation; no data in the hole, as a claim that allocates asks. These are the clauses of the row's `TableCall`. -/
 structure Entry [Kraken.Labels] (c : TCall) : Prop where
   pre : TablePre c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.m0
   tbs : c.sc.tbs 0 = c.tb
@@ -82,6 +82,7 @@ structure Entry [Kraken.Labels] (c : TCall) : Prop where
   proof : c.a.ps.proof.length < 2 ^ 32
   prods : ∀ t ∈ c.a.ts, t.prods.length < 2 ^ 32
   size : ∀ t ∈ c.a.ts, t.cols.length * 2 ^ t.tau < 2 ^ 56
+  hole : HoleUnmapped c.m0.dmem
 
 /-! ## Values in memory -/
 

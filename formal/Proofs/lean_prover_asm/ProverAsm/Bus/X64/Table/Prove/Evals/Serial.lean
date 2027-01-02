@@ -95,8 +95,10 @@ public theorem col_at (he : Entry c) (hi : i < 6) (ht : j < ncols c i) :
     rw [inp, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega)]
     exact List.mem_iff_getElem.mpr ⟨i, by rw [List.length_zip]; omega, List.getElem_zip⟩
   rw [e] at b2 b3
-  refine ⟨a1, b1, b2, b3, e ▸ (Entry.inp_sizes he hi).2.2.2 _ (List.getElem_mem ht), List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, hm, .tail _ (.tail _ (.head _))⟩),
-    List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, hm, .tail _ (.tail _ (.tail _ (List.mem_map.mpr ⟨(colP c i j, colOf c i j), ?_, rfl⟩)))⟩)⟩
+  have hl : (colOf c i j).length = 2 ^ (inp c i).tau := e ▸ (Entry.inp_sizes he hi).2.2.2 _ (List.getElem_mem ht)
+  have hr : ∀ r : BitVec 64 × Nat, (r = (sliceOf c i, 16 * ncols c i) ∨ r ∈ ((c.a.bufs.getD i default).cols.zip (inp c i).cols).map fun x ↦ (x.1, 8 * x.2.length)) → r ∈ inputs c := fun r hr ↦
+    List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, hm, .tail _ (List.mem_append_right _ (List.mem_cons.mpr hr))⟩)
+  refine ⟨a1, b1, b2, b3, hl, hr _ (.inl rfl), hr _ (.inr (List.mem_map.mpr ⟨(colP c i j, colOf c i j), ?_, rfl⟩))⟩
   refine List.mem_iff_getElem.mpr ⟨j, by rw [List.length_zip]; exact Nat.lt_min.mpr ⟨a2 ▸ ht, ht⟩, ?_⟩
   rw [List.getElem_zip]
   exact Prod.ext (List.getElem_eq_getD _) e

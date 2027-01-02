@@ -439,7 +439,6 @@ theorem inputX (hF : HostFacts G C) : ProveInput (bX G C) wInput argR := by
       omega
     buf := fun _ hp ↦ absurd hp fun h ↦ no_buf (unit := 1) h
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun p hp l hl i hi hx ↦ by
       have hp : 0x28000000 ≤ p.toNat := by
         rcases hp with hp | hp | hp

@@ -21,13 +21,12 @@ open ProverX64V3Clmul.Calib (stackBelow_toNat)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {y : ChunksView} {a b p c e : BitVec 64}
   {R fullRows : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E}
   {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The window's rows: `4 n` scalars, task `t`'s chunk. -/
-theorem chunk_snd (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
+theorem chunk_snd (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
     (t : Nat) : (y.chunk t).2 = 4 * min R (fullRows - t * R) := by
   simp only [ChunksView.chunk, hx.hw, hx.hl]
   have : 4 * R * t = 4 * (t * R) := by rw [Nat.mul_comm t R, Nat.mul_assoc]
@@ -48,14 +47,15 @@ theorem callee_stack (hx : Ctx S S' y inputs cl m) {m4 : MachineData}
   bv_omega
 
 /-- **The window's precondition** at task `t`'s call. -/
-theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
-    {t : Nat} (htk : t < y.tasks) {m4 : MachineData} (hrsp : rspOf m4 = stackBelow m 32)
+theorem call_pre (hx : Hyp rt S S' y a b p c e R fullRows identity values r inputs cl m)
+    {t : Nat} (ht : cl.start ≤ t ∧ t < cl.stop) {m4 : MachineData} (hrsp : rspOf m4 = stackBelow m 32)
     (hdf : m4.df = false)
     (hD4 : y.Done (vals values r identity R fullRows) m.dmem cl (scratch m S) t m4.dmem)
     (hrdi : reg m4 .rdi = e) (hrsi : reg m4 .rsi = BitVec.ofNat 64 (t * R))
     (hrdx : reg m4 .rdx = off y.dst (24 * (y.chunk t).1))
     (hrcx : reg m4 .rcx = BitVec.ofNat 64 (min (y.len - y.width * t) y.width)) :
     FoldWindowPre rt S' identity values r (t * R) (min R (fullRows - t * R)) inputs m4 := by
+  have htk : t < y.tasks := Nat.lt_of_lt_of_le ht.2 hx.le
   have hF := hx.valsFit
   have hinv := hx.inv
   have hnwD : y.dst.toNat + 24 * y.len < 2 ^ 64 := hinv.2.2.1
@@ -113,28 +113,17 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
     refine ⟨hchNW, apart_of_bytes hchNW hstk4 (by omega) (by omega) fun i hi h ↦ ?_⟩
     have hq := hchJ _ (ProverX64V3Clmul.Runtime.inRange_add (by omega) hi)
     exact hJoff _ (.inl (.inl hq)) h
-  -- The runtime at the call.
-  have hoff := hx.offrt
-  have hso4 : SameOutside m.dmem m4.dmem (fun q ↦ scratch m S q ∨ y.Dst q) := fun q hq ↦
-    hsame q (fun h ↦ hq (.inl h)) (fun h ↦ hq (.inr h))
-  have hWoff : ∀ q, scratch m S q ∨ y.Dst q → OffRt σ T tbs dtp lines q := fun q hq ↦
-    hq.elim (fun h ↦ hoff q (.inr (by rw [scratchRet_iff hx.st]; rw [scratch_iff hx.st] at h; omega)))
-      (fun h ↦ hoff q (.inl (.inl (.inl h))))
   have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
-  have hrtpre : RtPre rt S' σ m4 :=
-    ⟨hst4, rt.inv_frame σ _ _ hx.rtat.1 fun q ho ↦ hso4 q fun h ↦ (hWoff q h).1 ho,
-      ProverX64V3Clmul.Runtime.LiveApart.of_kept hx.rtat.2.1 hk4,
-      fun q hq ho ↦ (hoff q (.inr (hscr4 q hq))).1 ho,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hx.rtat.2.2 hso4
-        fun l hl i hi h ↦ (hWoff _ h).2.1 l hl i hi (hin1 _),
-      fun l hl i hi h ↦ (hoff _ (.inr (hscr4 _ h))).2.1 l hl i hi (hin1 _)⟩
-  have hgot := (RtPre.gotAt hrtpre (syms := ["memcpy", "memset"]) (by decide)
-    (areas := [(ch, 24 * (4 * n))]) (by
-      intro x hx'
-      simp only [List.mem_singleton] at hx'
+  have hgotOff : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ (scratchRet m S (gotAddr l + BitVec.ofNat 64 i) ∨ y.Dst (gotAddr l + BitVec.ofNat 64 i)) :=
+    fun l hl i hi h ↦ hx.gotOff _ h l hl i hi (hin1 _)
+  have hgot : GotAt m4 S' [(ch, 24 * (4 * n))] ["memcpy", "memset"] := by
+    refine gotAt_of_words hst4.1 hst4.2.1 (fun l hl ↦ ⟨(hx.got l hl).1.of_agree fun i hi ↦ ?_, (hx.got l hl).2⟩) hx.gotSep
+      (fun q hq ↦ hx.gotOff q (.inl (hscr4 q hq))) fun x hx' ↦ ?_
+    · have hno := hgotOff l ((show ["memcpy", "memset"].Sublist runtimeSyms by decide).subset hl) i hi
+      exact hsame _ (fun h ↦ hno (.inl (by rw [scratchRet_iff hx.st]; rw [scratch_iff hx.st] at h; omega))) fun h ↦ hno (.inr h)
+    · rw [List.mem_singleton] at hx'
       subst hx'
-      refine ⟨hchNW, by omega, fun l hl i hi h ↦ ?_⟩
-      exact (hoff _ (.inl (.inl (.inl (hchJ _ h))))).2.1 l hl i hi (hin1 _))).1
+      exact ⟨hchNW, by omega, fun l hl i hi h ↦ hgotOff l hl i hi (.inr (hchJ _ h))⟩
   -- The constants.
   have hro : ∀ t ∈ productsRodata, 0 < t.2.length := by decide
   have hTables : TablesAt m4 S' productsRodata := by
@@ -157,9 +146,7 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
   rw [hrdx]
   refine ⟨⟨hdf, hst4, ?_, ⟨hTables, hRA⟩, hgot, ?_, ?_, List.pairwise_singleton _ _, ?_⟩, ?_, ?_, ?_,
     hx.vsz, hx.sorted, ?_,
-    .of_inv (.of (by rw [hrsp, h32]; have := hx.al; omega) hdf) hrtpre.2.1 fun q hq ho ↦ hq.elim
-      (fun h ↦ hrtpre.2.2.2.1 q h ho)
-      fun h ↦ (hoff q (.inl (.inl (.inl (hchJ q h))))).1 ho⟩
+    .of_data (.of (by rw [hrsp, h32]; have := hx.al; omega) hdf) fun p b hf ↦ ?_⟩
   · rw [hrsp, h32]
     have := hx.al
     omega
@@ -170,9 +157,7 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
     simp only [List.mem_singleton] at hx'
     subst hx'
     refine ⟨fun i hi ↦ hk4 _ ?_, hchOff⟩
-    have hq := hchJ _ (ProverX64V3Clmul.Runtime.inRange_add (by omega) hi)
-    have hm := hinv.2.1 ((ch + BitVec.ofNat 64 i) - y.dst).toNat hq
-    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hm
+    exact hinv.2.1 _ ⟨t, ht.1, ht.2, (ChunksView.inRange_chunk_iff hnwD).mp (by rw [hc2]; exact ProverX64V3Clmul.Runtime.inRange_add (by omega) hi)⟩
   · intro q hq
     refine ⟨hJoff q (.inr (.inr hq)), fun ⟨x, hx', hqx⟩ ↦ ?_⟩
     simp only [List.mem_singleton] at hx'
@@ -188,6 +173,9 @@ theorem call_pre (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows ide
   · rw [hchN]
     have := hx.dst8
     omega
+  · obtain ⟨h1, h2⟩ := hx.data p b hf
+    refine ⟨(hsame p (fun h ↦ h2 (.inl (by rw [scratchRet_iff hx.st]; rw [scratch_iff hx.st] at h; omega))) fun h ↦ h2 (.inr h)).trans h1,
+      fun h ↦ h2 (h.imp (hscr4 p) (hchJ p))⟩
 
 end
 

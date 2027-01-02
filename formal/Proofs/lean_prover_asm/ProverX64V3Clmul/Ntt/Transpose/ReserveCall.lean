@@ -662,7 +662,7 @@ theorem reserve_linesTo {Stp : MachineState → Prop} {k kf most : Nat} (hk : Na
     · have := (I.2.1.2.2.1.2.2 _ (I.2.2.2.2.1 (h.ptr, 64 * h.cap.toNat)
         (by rw [show h.block lineBytes = _ from block_pos (c := h.cap) (q := h.ptr) hc]
             exact List.mem_singleton_self _)).1).2.2.2.1
-      have : 64 * h.cap.toNat < 2 ^ 61 := this
+      have : 64 * h.cap.toNat < 2 ^ 56 := this
       omega
     · omega
   obtain ⟨hrcx, hr8⟩ := I.2.2.2.2.2.1 rfl

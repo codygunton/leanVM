@@ -16,7 +16,7 @@ the group, the search of `Search` over the input's runs at `32 g`: the probe `p2
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -52,6 +52,7 @@ structure Pf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- The task's tree's input's runs: at the entry, sorted, fitting. -/
 theorem tOnes_facts (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S) :
@@ -156,10 +157,10 @@ left, to the last probe. -/
 theorem p2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
     {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) p2 (fun g d => Pp2 S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCXlt k S inputs dst i m0 X p2 Pp2 (g 41).toNat st ∨
+    Eventually C.tr (fun st => AtCXlt k S inputs dst i m0 X p2 Pp2 (g 41).toNat st ∨
       AtCX k S inputs dst i m0 X f2 Pf2 st) st := by
   obtain ⟨hagain, hlast⟩ := p2_search hpre hS (at2_fst hA)
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wP2 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (p2_again hpre hS hX hA hm hpc (hagain hc.1))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (p2_last hpre hS hX hA hm hpc (hlast hc.1))), trivial⟩
 

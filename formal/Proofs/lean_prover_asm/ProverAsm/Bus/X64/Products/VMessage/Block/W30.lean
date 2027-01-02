@@ -30,10 +30,11 @@ theorem keep30 : accKeep (σAt w30.S0 c30 1024) F29 F30 = true := by decide +ker
 variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **Walk 30**, a step of the block keeping the accumulators. -/
 theorem bs30 (hp : Placed code k) (hQ : QKeep k Q) (hload : LoadsOk k Q G e) :
-    BStep k m0 Out Q G e c29 c30 F29 F30 S S :=
+    BStep C k m0 Out Q G e c29 c30 F29 F30 S S :=
   bstepK (A := c29) (B := c30) hp rfl rfl rfl rfl rfl rfl hQ hload (by decide) w30 rfl edge30 facts30
     keep30
 

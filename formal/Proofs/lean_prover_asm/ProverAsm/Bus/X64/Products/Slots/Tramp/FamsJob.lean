@@ -17,8 +17,7 @@ meets `FamsJobSpec` (`slot_jobSpec`), the task placed (`fams_spec`).
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Gkr LeanVM.Parameters
-open ProverAsm.Contract.Commit.Room (SpecVia)
+open ProverAsm.Runtime.X64 ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Model.Gkr LeanVM.Parameters
 
 public section
 
@@ -92,20 +91,20 @@ theorem fams_outsOk {y : SlotView} (hk : y.k = 4) {r : E} {eq : SplitEq} {values
 variable [Host]
 
 /-- **The task's contract on the job's tasks.** -/
-theorem fams_taskSpec {rt : Runtime} {S' : Nat} (h : FamsSpec rt S') {y : SlotView} (hk : y.k = 4) {pairs rows : Nat}
+theorem fams_taskSpec {C : WConf} {rt : Runtime} {S' : Nat} (h : FamsSpecW C rt S') {y : SlotView} (hk : y.k = 4) {pairs rows : Nat}
     {identity : List (Nat × Nat)} {values : Array E} {r : E} {identityPairs : List (Nat × Nat)}
     {eq : SplitEq} {dst : BitVec 64} {inputs : BitVec 64 → Prop} (hsz : 24 * values.size < 2 ^ 63)
     (hsort : Sorted identity) (hsortP : Sorted identityPairs) (hdst : dst.toNat % 8 = 0)
     (hlo : eq.loBits < 64) (hp : pairs = (rows + 1) / 2) (hr : rows = (values.size / 4 + 1) / 2)
     (hcov : EqCovers eq pairs) {Stp : MachineState → Prop} :
     let task := LayerState.foldAndMessageTask r eq values rows pairs identity identityPairs
-    SlotTaskSpec Stp rt S' famsLabel y ((pairs + 15) / 16)
+    SlotTaskSpec C Stp rt S' famsLabel y ((pairs + 15) / 16)
       (fun d ↦ FamsEnvAt inputs d y.env pairs rows identity values r identityPairs eq dst) inputs
       (fun i ↦ List.ofFn (task i).2) (fun i ↦ [famsOut dst r eq values rows pairs identity identityPairs i])
       (fun i d ↦ EsAt d (off dst (3072 * i)) (task i).1.toList) := by
   intro task i hi
-  refine SpecVia.of_spec (h pairs rows identity values r identityPairs eq dst i inputs)
-    (fun m ⟨hpre, hrsi, hrdx, hdr⟩ ↦ ?_) fun m m' _ hq ↦ ?_
+  refine SpecViaW.of_spec (h pairs rows identity values r identityPairs eq dst i inputs)
+    (fun m ⟨hpre, hrsi, hrdx, hdr⟩ ↦ ?_) (fun m m' _ hq ↦ ?_) fun m _ q hq ↦ by rw [hk]; exact hq
   · rw [hk] at hpre hdr
     unfold FamsPre
     rw [hrsi]
@@ -122,7 +121,7 @@ theorem fams_jobSpec {k kf Sm : Nat} (hp : Placed FamsCode.famsCode.code k) {rt 
     (hcell : tb + addrOf dtpoff = cell) (hcellNW : cell.toNat + 8 ≤ 2 ^ 64) (hS : S' + fr 3 ≤ S)
     (hpf : Placed ProverX64V3Clmul.Bus.FoldAndMessageScalarClosure0.code kf) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 3840 ≤ S') : FamsJobSpec rt S dtp cell := by
-  have hf : FamsSpec rt S' := Fams.fams_spec hpf hcpy hSm
+  have hf : FamsSpecW .seq rt S' := Fams.fams_specW hpf hcpy.toW hSm
   intro y vt pairs rows identity values r identityPairs eq dst inputs hst hk hsort hsortP hdst hlo hpr hr
     hsz hnw hcov
   have hcl := fams_taskSpec (Stp := fun _ ↦ False) (inputs := inputs) (r := r) hf hk hsz hsort hsortP hdst hlo hpr hr hcov

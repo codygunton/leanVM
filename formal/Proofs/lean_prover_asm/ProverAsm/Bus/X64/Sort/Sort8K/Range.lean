@@ -16,7 +16,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure10Closure2Closure03
 
 As the ingested code `ProverX64V3Clmul.Bus.Closure10Closure2Closure03.code`: 16-byte elements compared by their start
 (`RangeCuts`). Its walks, the writes they find (`wrB1`, ...), what its edges compute (`M`, by `RangeSem`), and its
-contract (`sort8_spec`).
+contract (`sort8_nostop`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.Sort8K.Range
@@ -133,13 +133,13 @@ def M : Sem W where
   copyM23 := step_of wrM2
   last := lastM
 
-/-- **`sort8_stable<Range<usize>>` meets its contract**, with `40` bytes of stack: sorted by `start`. -/
-theorem sort8_spec [Host] {rt : Runtime} {S k : Nat} (hp : Placed code k) (hS : 40 ≤ S) :
-    Sort8Spec sort8RangeLabel rt S PairAt 16 fun x y => x.1 ≤ y.1 :=
-  Sort8K.sort8_spec M hp (hp.label (j := 0) rfl) hS
+/-- **`sort8_stable<Range<usize>>` meets its contract without a stop**, with `40` bytes of stack: sorted by `start`. -/
+theorem sort8_nostop [Host] {rt : Runtime} {S k : Nat} (hp : Placed code k) (hS : 40 ≤ S) :
+    Sort8S NoStop sort8RangeLabel rt S PairAt 16 fun x y => x.1 ≤ y.1 :=
+  Sort8K.sort8_nostop M hp (hp.label (j := 0) rfl) hS
 
 end
 
-#guard_axioms sort8_spec
+#guard_axioms sort8_nostop
 
 end ProverAsm.Bus.X64.Sort.Sort8K.Range

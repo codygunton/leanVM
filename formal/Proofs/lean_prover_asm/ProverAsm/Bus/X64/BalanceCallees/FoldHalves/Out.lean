@@ -173,7 +173,7 @@ theorem rq_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
     rw [h22, h5] at u16
     rw [h5] at u8
     have hnb2 := hnb.kept hk
-    refine .done _ (.inl (.inl ⟨e1, e2, σ, g 25, hpost,
+    refine .done _ (.inl (.inl ⟨e1, e2, σ, g 25, hpost, hrt.2.2,
       ⟨⟨nOf v, u0, u8, by rw [outOf_length']; exact u16, by rw [outOf_length'], by omega, h0, h8⟩, hes⟩, u0,
       .inr ⟨by omega, ⟨⟨hnb2.1, hnb2.2.1, fun j hj => ⟨(hnb2.2.2 j hj).1.elim .inl fun h => .inr (.inl h),
         (hnb2.2.2 j hj).2, fun hs => ?_⟩⟩, hmem, fun hm0 => ?_⟩, hlive⟩, e3⟩))

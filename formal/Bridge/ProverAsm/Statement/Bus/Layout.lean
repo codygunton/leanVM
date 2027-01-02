@@ -128,10 +128,11 @@ structure TableInputBufs where
   cols : List (BitVec 64)
   deriving Inhabited
 
-/-- The memory a `TableInput` holding `t` in the buffers `b` reads: its buffers, its slice, its columns. -/
+/-- The memory a `TableInput` holding `t` in the buffers `b` reads: its buffers, its slice, its columns. A table with no
+product has an empty buffer, whose address is not stated. -/
 def TableInputBufs.regions (b : TableInputBufs) (t : TableInputData) : List (BitVec 64 × Nat) :=
-  (b.coeffs, 24 * t.coeffs.length) :: (b.prods, 40 * t.prods.length) :: (b.slice, 16 * t.cols.length) ::
-    (b.cols.zip t.cols).map fun c ↦ (c.1, 8 * c.2.length)
+  (b.coeffs, 24 * t.coeffs.length) :: ([(b.prods, 40 * t.prods.length)].filter (0 < ·.2) ++
+    (b.slice, 16 * t.cols.length) :: (b.cols.zip t.cols).map fun c ↦ (c.1, 8 * c.2.length))
 
 /-- Bytes of a `TableInput`. -/
 abbrev tableInputBytes : Nat := 96
