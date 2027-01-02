@@ -50,7 +50,7 @@ theorem usizeE_spec (hp : SortPlaced) (hS : 13952 ≤ S) (rt : Runtime) : Sorts.
 /-- **`ipnsort<(usize, F192)>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hS : 13952 ≤ S) (rt : Runtime) :
     SortHoleSpec ipnsortUsizeELabel rt S UsizeEAt 32 21 (List.Pairwise fun x y ↦ x.1 ≤ y.1) :=
-  sort_hole usizeEAt_mapped (ipnsort_closed hp hS) rt
+  sort_hole usizeEAt_mapped rt fun _ _ ↦ ipnsort_closed hp hS _
 
 end
 

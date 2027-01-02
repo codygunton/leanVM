@@ -17,6 +17,8 @@ import ProverAsm.Bus.X64.Table.Jobs.FoldClaims
 namespace ProverAsm.Bus.X64.Table
 
 open NativeRustcX64 ProverAsm.Runtime
+open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
+open ProverAsm.Contract.Bus.Callees ProverAsm.Model.Table
 
 public section
 
@@ -29,6 +31,16 @@ theorem Entered.because {rt : Runtime} {k : Nat} {job : Job} {data : BitVec 64} 
 theorem Places.because {T n : Nat} {J : BitVec 64 → Prop} {objs : List (BitVec 64 × Nat)} {V : Nat → BitVec 64 → Prop} {P : Claim → BitVec 64 → Prop} (h : Places T n J objs V P) (short : Prop) :
     @Places (Host.because short) T n J objs V P := by
   because_of h at short
+
+/-- The exit of `expand`'s call is the allocator's failure. -/
+theorem expandCalls_exits {k : Nat} : AllocExits (expandCalls k) := fun s hs _ he ↦ by
+  rw [List.mem_singleton.mp hs] at he
+  exact fun _ ↦ FailStop.alloc he
+
+/-- So are those of the calls of `mle_eval` and `packed_eq`. -/
+theorem evalsCalls_exits {km kp : Nat} : AllocExits (evalsCalls km kp) := fun s hs _ he ↦ by
+  simp only [evalsCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl | rfl <;> exact fun _ ↦ FailStop.alloc he
 
 /-- **`FoldClaims` for each cause**: the claims have no stop. -/
 theorem fold_each {k : Nat} (hp : Placed ProverX64V3Clmul.Bus.FoldAndMessageClosure0Closure1.code k) {y : FoldJob} {rt : Runtime} {S S' : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell : BitVec 64}
@@ -43,8 +55,7 @@ theorem expand_each {k ke : Nat} (hp : Placed ProverX64V3Clmul.Bus.Closure6Closu
     {tbs : Nat → BitVec 64} {job : Job} {cell : BitVec 64} {J : BitVec 64 → Prop} {e : DataMem} (h40 : 40 ≤ S') (hE : Entered rt k job y.data (taskCount y.blocks taskBlocks) expandFrame S S') (hi : y.In e)
     (hpl : Places y.T job.tasks J y.objs y.slotV y.own) :
     EachCause (fun h s ↦ @ClaimRunSlots h rt S y.T tbs True job cell J y.K (fun _ ↦ InRegions y.objs) y.W y.Q (fun _ ↦ 2) s e) (ClaimNull (expandCalls k)) :=
-  ⟨_, .null (calls := fun h ↦ @expandCalls h k) (fun _ s hs _ he ↦ by rw [List.mem_singleton.mp hs] at he; exact .inr he)
-      fun _ hs ↦ .cons ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, h.2.1, hs h.2.2⟩⟩ .nil, fun short ↦ by
+  ⟨_, .null (calls := fun h ↦ @expandCalls h k) (fun h ↦ @expandCalls_exits h k) fun _ hs ↦ .cons ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, h.2.1, hs h.2.2⟩⟩ .nil, fun short ↦ by
     have t := @expand_claims (Host.because short) k ke
     exact t hp hpe y rt S S' tbs job cell J e _ h40 (fun _ h ↦ h) (hE.because short) hi (hpl.because short)⟩
 
@@ -54,9 +65,7 @@ theorem evals_each {k km kp kl kf kd : Nat} (hp : Placed ProverX64V3Clmul.Bus.Cl
     (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd) {y : EvalsJob} {rt : Runtime} {S S' T : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell : BitVec 64} {J : BitVec 64 → Prop} {e : DataMem}
     (hE : Entered rt k job y.data y.cols.length (evalsFrame + mleFrame) S S') (hi : y.In e) (hP : Places T job.tasks J y.objs (fun _ _ ↦ False) y.own) (hg : GotClear J) :
     EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S T tbs False job cell J Slots.none (fun _ ↦ InRegions y.objs) y.own y.Q N s e) (ClaimNull (evalsCalls km kp)) :=
-  ⟨_, .null (calls := fun h ↦ @evalsCalls h km kp) (fun _ s hs _ he ↦ by
-        simp only [evalsCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-        rcases hs with rfl | rfl | rfl | rfl <;> exact .inr he)
+  ⟨_, .null (calls := fun h ↦ @evalsCalls h km kp) (fun h ↦ @evalsCalls_exits h km kp)
       fun short hs ↦ .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, h.2.1, hs h.2.2⟩⟩ .nil))), fun short ↦ by
     have t := @evals_claims (Host.because short) k km kp kl kf kd
     exact t hp hpe hpp hpl hpf hpd y rt S S' T tbs job cell J e _ (fun _ h ↦ h) (hE.because short) hi (hP.because short) hg⟩

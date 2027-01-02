@@ -358,7 +358,7 @@ theorem ent_run {ke : Nat} (he : Entry c) (H : HomeC c) (hpe : Placed ProverX64V
     obtain ⟨-, e2, -⟩ := tab_facts he h0.words.lt.le h0.run hi
     rw [valW, ProverAsm.FieldE.kOf_lane, e2, colOf]
     simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?]
-  refine entries_run (x := x) (y := y) (fun s P h ↦ LibcWitness.allIn_all (step1Acc_iff.mp h)) hpe hgood rfl M rfl rfl hdi hsi hdx hcx h8 hwl fun st a1 a2 a3 a4 a5 a6 a7 ↦ .done _ ⟨a1, a2, ⟨a3, a5⟩, fun a ha ↦ a6 a fun hx ↦ ha hx.symm, a4, fun j hj ↦ ?_⟩
+  refine Eventually.of_lift (fun _ _ h ↦ h) (entries_run (tr := fun s Q ↦ Eventually (step1 Host.exe) Q s) (x := x) (y := y) (fun _ _ h ↦ .one (Kraken.Effects.AllAcc.all h)) hpe hgood rfl M rfl rfl hdi hsi hdx hcx h8 hwl fun st a1 a2 a3 a4 a5 a6 a7 ↦ .done _ ⟨a1, a2, ⟨a3, a5⟩, fun a ha ↦ a6 a fun hx ↦ ha hx.symm, a4, fun j hj ↦ ?_⟩)
   refine x8At_iff.2 ⟨_, a7 j hj, fun l hl ↦ ?_⟩
   rw [entF_value hC hj hl, eg]
   exact congrFun (congrFun (congrArg (entries (tab d i).form) ek) j) l

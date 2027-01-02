@@ -368,11 +368,8 @@ public theorem evals_site {ke km kp kl kf kd : Nat} (he : Entry c) (hpc : Placed
   have V := Entry.siteHome he (v := (tableCollectVtableLabel, _)) (.tail _ (.tail _ (.head _)))
   have hk := h.mid.keptC H
   have hevo : (evp, 24 * ncols c i) ∈ P.blocks c.a.n ++ evalBlocks res cb (evp, ncols c i) ++ pv.block 1 := List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _)))
-  have hexits : AllocExits (evalsCalls km kp) := fun s hs st he ↦ by
-    simp only [evalsCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl <;> exact .inr he
   have hb : c.rt.budget ≤ Sd + drainFrame := by unfold evalsStack at hSd; omega
-  refine (site_to evalsSite_ok hpc (evals_pt he H h hT hS') (s := ⟨m, _⟩) rfl (hk.rsp.trans H.gf0.symm) hk.df hb (claimNull_ok hexits) (evals_to he H h hp hpe hpp hpl hpf hpd hd hSd hgp hhu hT hS')).mono fun st hst ↦ .inl (hst.symm.imp_left ?_)
+  refine (site_to evalsSite_ok hpc (evals_pt he H h hT hS') (s := ⟨m, _⟩) rfl (hk.rsp.trans H.gf0.symm) hk.df hb (claimNull_ok evalsCalls_exits) (evals_to he H h hp hpe hpp hpl hpf hpd hd hSd hgp hhu hT hS')).mono fun st hst ↦ .inl (hst.symm.imp_left ?_)
   rintro ⟨σ1, l1, E⟩
   obtain ⟨k1, i1, s1⟩ := disp_stay (bs := P.blocks c.a.n ++ claimBlocks res cb ++ pv.block 1) H hk h.some V evalsSite_ok hT hS' rfl (.head _) E (fun q hq ↦ ⟨_, hevo, hq⟩) fun b hb ↦
     let ⟨h1, h2⟩ := keep_blocks (own_nodup hk) rfl hb

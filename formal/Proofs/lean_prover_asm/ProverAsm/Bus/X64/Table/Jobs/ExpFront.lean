@@ -417,15 +417,15 @@ theorem eax_eval {env : Env} : eaxB.eval env = !decide ((env.regs .rax).setWidth
     simpa using h'
 
 /-- **The allocation failed.** -/
-theorem fail_step (hpl : Placed Closure6Closure0Closure1.code k) (A : AtX x k 1281 st) (h0 : (reg st.data .rax).setWidth 32 ≠ 0) : Eventually (step1Acc x.Rd x.Wr Host.exe) (ClaimNull (Table.expandCalls k)) st := by
+theorem fail_step (hpl : Placed Closure6Closure0Closure1.code k) (A : AtX x k 1281 st) (h0 : (reg st.data .rax).setWidth 32 ≠ 0) (hR : Host.refuses) : Eventually (step1Acc x.Rd x.Wr Host.exe) (ClaimNull (Table.expandCalls k)) st := by
   have hr : Rgs x xr (fr x []) := A.rgs (by decide) (fun r a n h ↦ by cases h) fun r h ↦ by cases h
   have s0 := A.start (p := xr) hr ⟨rfl, trivial⟩ rfl rfl rfl (by
     simp only [xr, cx, List.mem_singleton, forall_eq]
     exact A.rsp.trans (rsp_x x)) (fun _ hm ↦ by cases hm)
   have ok := frontX_ok
   simp only [Bool.and_eq_true] at ok
-  refine ClaimNull.of_run (s := ⟨"posix_memalign", Host.addrOf (k + 1281), fun a ↦ a.setWidth 32 ≠ 0, VecExit, fun _ _ ↦ True⟩) (by simp [Table.expandCalls]) A.pc h0
-    (PSt.toC (L := [(24, 32)]) (W := fun _ ↦ False) (fun _ _ h ↦ h) hpl hr A.good s0 ok.1.1.1.1.1.1.2 ?_ (by simp [xr]) (by simp [xr]) fun s1 D1 _ r1 _ ↦ .done _ ⟨D1.pc, ?_⟩)
+  refine ClaimNull.of_run (s := ⟨"posix_memalign", Host.addrOf (k + 1281), fun a ↦ a.setWidth 32 ≠ 0, VecExit, fun _ _ ↦ True⟩) (by simp [Table.expandCalls]) A.pc h0 hR
+    (PSt.toC (L := [(24, 32)]) (W := fun _ ↦ False) (fun _ _ h ↦ h) hpl hr A.good s0 ok.1.1.1.1.1.1.2 ?_ (by simp [xr]) (by simp [xr]) fun s1 D1 _ r1 _ ↦ .done _ ⟨D1.pc, ?_, hR⟩)
   · intro q hq
     simp only [List.mem_singleton] at hq
     subst hq

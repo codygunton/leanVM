@@ -134,7 +134,8 @@ theorem fold_to {ke : Nat} (hp : Placed ProverX64V3Clmul.Bus.FoldAndMessageClosu
   · have hin' : (jobF c r i X v q P d rk).In m.dmem := Bind.FoldJob.In.agree hin hpl.noWrap fun x hx ↦ (hm x hx).trans (clr_off (fold_task he H h hx)).symm
     have hE : ProverAsm.Bus.X64.Table.Entered c.rt ke ⟨gf c.m0 688, addrOf foldSite.vt, tasksN c r, Host.addrOf (ke + 0)⟩ (jobF c r i X v q P d rk).data (taskCount (jobF c r i X v q P d rk).blocks foldBlocks) foldFrame Sd c.rt.budget :=
       ⟨rfl, rfl, rfl, by show tasksN c r < 2 ^ 64; omega, hSd, Nat.le_refl _⟩
-    refine (ClaimRunSlots.dispatch_each hd hA (fold_each hp hE hin' hpl) (fold_use _ _ _ hin' hpl) hJ (fun x hx ↦ ?hole) fun _ ↦ num_wraps H h).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+    let y := jobF c r i X v q P d rk
+    refine (ClaimRunSlots.dispatch_each (ids := True) (K := y.K) (R := fun _ ↦ InRegions y.objs) (W := y.W) (Q := y.Q) (N := fun _ ↦ 1) hd hA (fold_each hp hE hin' hpl) (fold_use _ _ _ hin' hpl) hJ (fun x hx ↦ ?hole) fun _ ↦ num_wraps H h).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case hole =>
       rw [← Option.not_isSome, hmap x, ← clr_some h.some, Option.not_isSome]
       exact hk.hole x hx (hhu x hx)

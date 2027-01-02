@@ -35,7 +35,7 @@ def EE : QsL.Elem TE sE.sz sE.ko where
 abbrev Le (x y : TE) : Prop := x.1 ≤ y.1
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_shl5 {a : Sym} {y : Nat} (ha : a.eval E = BitVec.ofNat 64 y) :
     (Sym.bin .shl .W64 a (.lit 5)).eval E = BitVec.ofNat 64 (32 * y) := by

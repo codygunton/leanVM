@@ -21,16 +21,16 @@ public section
 
 section
 open ProverAsm.FieldE ProverAsm.Statement.Commit
-variable [Kraken.Labels] {A : Cut2} {d : MachineData} {g : Nat → BitVec 64} {ret : BitVec 64} {el : Nat → F192}
+variable [Host] {A : Cut2} {d : MachineData} {g : Nat → BitVec 64} {ret : BitVec 64} {el : Nat → F192}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem den_one (b : Nat → BitVec 64) (i : Nat) : den b (nms [i]) = b i := by
   show den b [(0, .v i)] = _
   rw [den_cons]
   show (b i <<< 0) ^^^ 0#64 = b i
   simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem den_two (b : Nat → BitVec 64) (i j : Nat) : den b (nms [i, j]) = b i ^^^ b j := by
   show den b [(0, .v i), (0, .v j)] = _
   rw [den_cons, den_cons]
@@ -51,7 +51,7 @@ theorem vecE_ok (hwf : (A.env g d ret).WFRo) {r : Nat} {a : BitVec 64} (hb : (A.
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact h l hl q hq t ht
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem den_fold (x y z : Nat) (q : Nat) (hq : q < 3) : den (limbN el) (addT (nms [3 * x + q]) (redT [x, y] [z] q)) = limb ((el x).add (mul ((el x).add (el y)) (el z))) q := by
   have z0 : ∀ a : F192, a.add ⟨0, 0, 0⟩ = a := fun a ↦ by simp [F192.add]
   rw [den_addT, den_one, den_redT _ _ hq, limb_add]
@@ -59,7 +59,7 @@ theorem den_fold (x y z : Nat) (q : Nat) (hq : q < 3) : den (limbN el) (addT (nm
   unfold limbN
   rw [show (3 * x + q) / 3 = x by omega, show (3 * x + q) % 3 = q by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem x8_congr {a : BitVec 64} {v v' : Nat → LeanVM.Parameters.E} (h : ProverAsm.Contract.Bus.Callees.X8At d.dmem a v) (e : ∀ l < 8, v l = v' l) : ProverAsm.Contract.Bus.Callees.X8At d.dmem a v' := by
   obtain ⟨f, h1, h2⟩ := x8At_iff.mp h
   exact x8At_iff.mpr ⟨f, h1, fun l hl ↦ (h2 l hl).trans (e l hl)⟩

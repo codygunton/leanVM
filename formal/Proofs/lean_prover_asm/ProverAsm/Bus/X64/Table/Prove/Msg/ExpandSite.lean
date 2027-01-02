@@ -228,7 +228,8 @@ theorem expand_to {ke kn : Nat} (hp : Placed ProverX64V3Clmul.Bus.Closure6Closur
         exact e ▸ hn
       · exact (H.start hT).2.1.2 w h0 hw
     have hU := expand_use (jobX c r i g q rs v s P d) _ _ hin' hpl'
-    refine (ClaimRunSlots.dispatch_each hd hA (expand_each hp hpn (Nat.le_max_left _ _) hE hin' hpl') hU hJ (fun q hq ↦ ?hole) fun _ ↦ hid).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+    let y := jobX c r i g q rs v s P d
+    refine (ClaimRunSlots.dispatch_each (ids := True) (K := y.K) (R := fun _ ↦ InRegions y.objs) (W := y.W) (Q := y.Q) (N := fun _ ↦ 2) hd hA (expand_each hp hpn (Nat.le_max_left _ _) hE hin' hpl') hU hJ (fun q hq ↦ ?hole) fun _ ↦ hid).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case hole =>
       rw [← Option.not_isSome, hmap q, ← clr_some h.some, Option.not_isSome]
       exact hk.hole q hq (hhu q hq)
@@ -261,13 +262,9 @@ public theorem expand_site {ke kn : Nat} (he : Entry c) (hpc : Placed tableCode 
   have V := Entry.siteHome he (v := (expandVtableLabel, _)) (.head _)
   have hk := h.keptC H
   obtain ⟨b1, b2, b3, b4⟩ := made_blocks H h
-  have hexits : AllocExits (expandCalls ke) := fun s hs st he ↦ by
-    simp only [expandCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-    subst hs
-    exact .inr he
   have hJo : ∀ x, Made (jobX c r i g q rs v s P d) x → x ≠ itOf c := fun x hx ↦ (j_byte he H h hS' (.inr hx)).2.2
   have hin := in_at he H h.slots h.env hem
-  refine (site_to expandSite_ok hpc (expand_pt H h he hT hS') (s := ⟨m, _⟩) rfl (hk.rsp.trans H.gf0.symm) hk.df (by omega) (claimNull_ok hexits) (expand_to he H h hp hpn hem hd hSd hb hhu hT hS')).mono fun st hst ↦ .inl (hst.symm.imp_left ?_)
+  refine (site_to expandSite_ok hpc (expand_pt H h he hT hS') (s := ⟨m, _⟩) rfl (hk.rsp.trans H.gf0.symm) hk.df (by omega) (claimNull_ok expandCalls_exits) (expand_to he H h hp hpn hem hd hSd hb hhu hT hS')).mono fun st hst ↦ .inl (hst.symm.imp_left ?_)
   rintro ⟨σ1, l1, E⟩
   have hW : ∀ x, Made (jobX c r i g q rs v s P d) x → InRegions (ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv) x := fun x hx ↦ let ⟨b, hb, hin, _⟩ := made_reg H h hx; ⟨b, hb, hin⟩
   obtain ⟨k1, i1, s1⟩ := disp_stay (bs := ownE c i g q rs [] P d pv) H hk h.some V expandSite_ok hT hS' rfl (.head _) E hW fun b hb ↦

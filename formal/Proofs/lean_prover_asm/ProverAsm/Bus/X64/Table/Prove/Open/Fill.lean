@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Contract.Bus.Rows.Table
 import ProverAsm.Bus.X64.Table.Prove.Open.Walks
 import all ProverAsm.Bus.X64.Table.Prove.Open.Walks
 import ProverAsm.Heavy

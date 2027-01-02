@@ -26,7 +26,7 @@ set_option Elab.async false
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A front's step: `32` when `c`, from its bit's byte. -/
 theorem ev_sel32 (x : Sym) (c : SBool) :
@@ -155,9 +155,8 @@ theorem leaf_two (hpre : Pre rt S σ xs m0) (hSt : 1664 ≤ S) {A : Cut2} {P : (
       exact (off_frame hpre.1 (show 48 ≤ S by omega) hoff (i := 32 * i + t)
         (by rcases hi with rfl | rfl <;> omega)).2 hout
 
-omit [Host] in
 /-- A comparison of two scratch elements' keys. -/
-theorem c_sc [Kraken.Labels] {E : Env} {W : List TE} (hW : ElemsAt UsizeEAt 32 E.mem0 (sp m0) W) {r1 r2 i j : Nat}
+theorem c_sc {E : Env} {W : List TE} (hW : ElemsAt UsizeEAt 32 E.mem0 (sp m0) W) {r1 r2 i j : Nat}
     (h1 : E.regions[r1]? = some (el (sp m0) i, 32)) (h2 : E.regions[r2]? = some (el (sp m0) j, 32))
     (hi : i < W.length) (hj : j < W.length) :
     (SBool.cmp .ult .W64 (.load r1 0 8) (.load r2 0 8)).eval E = !tle ueKey.key W j i := by
