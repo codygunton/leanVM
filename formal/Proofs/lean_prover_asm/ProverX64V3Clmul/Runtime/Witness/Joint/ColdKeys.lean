@@ -39,11 +39,11 @@ theorem randomPlaced2 : RandomPlaced where
   error := placed2 (f := Place.Isa1.fErrorError)
     (in_Isa1 (List.mem_of_getElem? (show Place.Isa1.fns[3]? = some Place.Isa1.fErrorError from rfl)))
   device := placed2 (f := Place.Runtime1.fDeviceInit)
-    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[9]? = some Place.Runtime1.fDeviceInit from rfl)))
+    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[10]? = some Place.Runtime1.fDeviceInit from rfl)))
   openC := placed2 (f := Place.Runtime1.fFileOpenC)
-    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[13]? = some Place.Runtime1.fFileOpenC from rfl)))
+    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[14]? = some Place.Runtime1.fFileOpenC from rfl)))
   interrupted := placed2 (f := Place.Runtime1.fIsInterrupted)
-    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[37]? = some Place.Runtime1.fIsInterrupted from rfl)))
+    (in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[38]? = some Place.Runtime1.fIsInterrupted from rfl)))
   once := onceCall_in
 
 /-- The model library's `syscall` is placed on `host2`. -/

@@ -207,7 +207,7 @@ theorem zero_slot (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) 
       exact (hR _ (by have := H.oG.2.2 (0 + i) (by omega); exact this)).trans (H.g0 i hi)
   let env : Env := { zp.env bs st.data with ret := (Host.addrOf (k + 35)).toBitVec }
   have hwf' : env.WFRo := ⟨hwf.noWrap, hwf.mapped, hwf.disjointOf⟩
-  refine walk_thenR (env := env) hlift hpl w30 hwf' ⟨rfl, trivial⟩ (fun r a n hb i hi ↦ ((hr.inB hg) r a n hb i hi).1) (fun r a n hb hro i hi ↦ ((hr.inB hg) r a n hb i hi).2 hro) A.pc
+  refine walk_thenR (env := env) (fun s P h ↦ .single (hlift s P h)) hpl w30 hwf' ⟨rfl, trivial⟩ (fun r a n hb i hi ↦ ((hr.inB hg) r a n hb i hi).1) (fun r a n hb hro i hi ↦ ((hr.inB hg) r a n hb i hi).2 hro) A.pc
     (Match.ret s0.m (by decide)) ⟨fun s1 ⟨hm, _, hp1, hp2⟩ ↦ ?_, trivial⟩
   have sp : rspOf s1.data = rspOf x.m0 - 2080#64 := (hm.regs .rsp _ rfl).trans (BitVec.add_zero _)
   have esp : (rspOf s1.data).toNat = (rspOf x.m0).toNat - 2080 := by rw [sp]; exact ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by omega)

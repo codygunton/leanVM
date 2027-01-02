@@ -78,11 +78,11 @@ theorem randomPlacedS : RandomPlaced where
   error := placedS (f := Place.Isa1.fErrorError)
     (ColdLib.in_Isa1 (List.mem_of_getElem? (show Place.Isa1.fns[3]? = some Place.Isa1.fErrorError from rfl))) (by decide +kernel)
   device := placedS (f := Place.Runtime1.fDeviceInit)
-    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[9]? = some Place.Runtime1.fDeviceInit from rfl))) (by decide +kernel)
+    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[10]? = some Place.Runtime1.fDeviceInit from rfl))) (by decide +kernel)
   openC := placedS (f := Place.Runtime1.fFileOpenC)
-    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[13]? = some Place.Runtime1.fFileOpenC from rfl))) (by decide +kernel)
+    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[14]? = some Place.Runtime1.fFileOpenC from rfl))) (by decide +kernel)
   interrupted := placedS (f := Place.Runtime1.fIsInterrupted)
-    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[37]? = some Place.Runtime1.fIsInterrupted from rfl))) (by decide +kernel)
+    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[38]? = some Place.Runtime1.fIsInterrupted from rfl))) (by decide +kernel)
   once := placedS_Isa_OnceCall
 
 /-- The model library's `syscall` (block `16`, `syscallCode`) is placed on the host. -/

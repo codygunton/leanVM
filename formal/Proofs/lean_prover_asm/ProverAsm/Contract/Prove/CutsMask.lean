@@ -145,7 +145,7 @@ private theorem tlsByte_mask : @TlsByte (H.mask N) = @TlsByte H := by
   unfold TlsByte
   rw [mask_inst]
 
-private theorem poolPlaced_mask : @PoolPlaced (H.mask N) = @PoolPlaced H := by
+theorem poolPlaced_mask : @PoolPlaced (H.mask N) = @PoolPlaced H := by
   funext x0 x1 x2 x3 x4 x5 x6
   refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · obtain ⟨h0, h1, h2, h3⟩ := h
@@ -155,7 +155,7 @@ private theorem poolPlaced_mask : @PoolPlaced (H.mask N) = @PoolPlaced H := by
     exact @PoolPlaced.mk (H.mask N) _ _ _ _ _ _ _
       (by field_mask h0 [tlsByte_mask]) (by field_mask h1 [tlsByte_mask]) (by field_mask h2 [tlsByte_mask]) (by field_mask h3 [tlsByte_mask])
 
-private theorem imageList_mask : @imageList (H.mask N) = @imageList H := by
+theorem imageList_mask : @imageList (H.mask N) = @imageList H := by
   funext x0
   unfold imageList
   rw [mask_inst]

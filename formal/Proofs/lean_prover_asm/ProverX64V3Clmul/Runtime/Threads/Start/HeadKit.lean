@@ -36,12 +36,12 @@ theorem inTask_mem : (inTaskDtpoffLabel, 1) ∈ startTlsWords :=
 theorem current_mem : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
 
 section
-variable [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
+variable [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
 
 /-- A thread-local word of the start as a region of its block (`startBlocks`' first). -/
 theorem tls_block {l : Label} {n : Nat} (hw : (l, n) ∈ startTlsWords) :
     (blockOf tb (addrOf l), n) ∈ startTlsWords.map (fun w ↦ (blockOf tb (addrOf w.1), w.2)) :=
-  List.mem_map_of_mem (f := fun w ↦ (blockOf tb (addrOf w.1), w.2)) hw
+  List.mem_map.2 ⟨(l, n), hw, rfl⟩
 
 /-- **The record's words are apart from the thread-local words** (`StartWordsApart.blocks`, the first two blocks). -/
 theorem rec_tls (hwa : StartWordsApart L i tb box tp dp p wp np nl num) {l : Label} {n : Nat}
