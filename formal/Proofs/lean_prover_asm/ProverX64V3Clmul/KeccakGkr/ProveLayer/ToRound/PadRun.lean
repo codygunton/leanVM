@@ -35,7 +35,7 @@ variable (J : BlkJob)
 def pregs [Kraken.Labels] : List (BitVec 64 × Nat) := [(J.B, 12496), (J.src, 102400), (J.tb, 24576), (J.D, 38400), (addrOf padMask, 1)]
 
 /-- The frame's bytes that the code uses. -/
-def PTmp (q : BitVec 64) : Prop := ∃ i, (48 ≤ i ∧ i < 432 ∨ 11472 ≤ i ∧ i < 12496) ∧ q = J.B + BitVec.ofNat 64 i
+def PTmp (q : BitVec 64) : Prop := ∃ i, (48 ≤ i ∧ i < 144 ∨ 176 ≤ i ∧ i < 208 ∨ 368 ≤ i ∧ i < 432 ∨ 11472 ≤ i ∧ i < 12496) ∧ q = J.B + BitVec.ofNat 64 i
 
 def PWrote (q : BitVec 64) : Prop := PTmp J q ∨ ∃ i < 38400, q = J.D + BitVec.ofNat 64 i
 
@@ -229,7 +229,7 @@ theorem p_split (hpl : Placed code k) (hl : Lift tr Rd Wr) (W : Win Rd Wr s0.dme
   have by_ : SameOutside st.data.dmem s.data.dmem (PTmp J) := fun q hq ↦
     Win.byte W1.wf h1 pa_writes fun z hz b n hg i h1 h2 e ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl | rfl <;> cases hg <;> dsimp only at h1 h2 <;> exact hq ⟨i, by omega, e.trans ((add_off _ _ _).trans (by rw [Nat.zero_add]; rfl))⟩
+      rcases hz with rfl | rfl | rfl | rfl <;> cases hg <;> dsimp only at h1 h2 <;> exact hq ⟨i, by omega, e.trans ((add_off _ _ _).trans (by rw [Nat.zero_add]; rfl))⟩
   refine ⟨⟨H.at_.step W (fun r hr ↦ rg r ?_) h1.df (h1.kept_ro W1.wf) by_, (rg _ (by decide)).trans H.rax, (rg _ (by decide)).trans H.r13, ?_, ?_, h1.regs .rsi _ pa_regs.2.2, fun t ht n hn ↦ ?_, ?_⟩, h3⟩
   · revert hr; cases r <;> decide
   · refine (h1.regs .rcx _ pa_regs.1).trans ?_

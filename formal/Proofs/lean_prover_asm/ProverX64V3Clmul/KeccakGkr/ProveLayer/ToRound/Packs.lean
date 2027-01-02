@@ -125,7 +125,7 @@ theorem SizesAt.packs (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
     rw [ProverAsm.Mle.eqTable_getD _ (by rw [h4]; exact hj)]
     exact ⟨Round.word_kw b0, Round.word_kw b1, Round.word_kw b2⟩
   rintro s2 ⟨σ2, l', u, A2, sv2, E2, w0, w8, w16, hE⟩
-  have H2 : MHeld a d m0 P B V C x s2.data := (⟨H.sk, H.new, H.sizes⟩ : MHeld a d m0 P B V C x st.data).eff E2 (by decide) fun _ h ↦ h
+  have H2 : MHeld a d m0 P B V C x s2.data := (⟨H.sk, H.new, H.sizes, H.scratch⟩ : MHeld a d m0 P B V C x st.data).eff E2 (by decide) fun _ h ↦ h
   refine walkO hp he A2 3721 (fx := [.got "malloc"]) [] [] (nw := 0) oaRun (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial
     ⟨fbytes (c := a.call rt S m0) (o := 49872) (v := 16) w16, trivial⟩ trivial fun T hT' s3 W3 b3 E3 ↦ ?_
   obtain rfl := List.mem_singleton.mp hT'

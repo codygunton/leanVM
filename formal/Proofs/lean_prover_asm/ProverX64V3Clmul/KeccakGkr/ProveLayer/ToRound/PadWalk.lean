@@ -69,7 +69,7 @@ theorem pa_run : run code jumpTargets [4830] 4682 paS = some [⟨[], paE, .at 48
 /-- **The transpose**: byte `n` of place `t` is byte `t` of entry `n`. -/
 theorem pa_sym : ((List.range 128).all fun q ↦ bitsAt paE 0 (11472 + 8 * q) fun b ↦ (.load 1 (64 * (8 * (q % 4) + b / 8) + q / 4 / 8 * 8) 8, 8 * (q / 4 % 8) + b % 8)) = true := by heavy_decide
 
-theorem pa_writes : writesWithin paE [(0, 48, 432), (0, 11472, 12496)] = true := by heavy_decide
+theorem pa_writes : writesWithin paE [(0, 48, 144), (0, 176, 208), (0, 368, 432), (0, 11472, 12496)] = true := by heavy_decide
 
 theorem pa_regs : paE.reg .rcx = some (ad (.reg .rbx) (.bin .shl .W64 (.reg .rax) (.lit 8))) ∧ paE.reg .rdx = some (.reg .r12) ∧ paE.reg .rsi = some (.lit 0) := by heavy_decide
 

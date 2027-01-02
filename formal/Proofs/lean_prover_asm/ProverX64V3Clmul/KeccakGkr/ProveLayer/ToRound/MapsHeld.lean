@@ -39,9 +39,10 @@ structure MHeld [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P 
   sk : SkHeld a d m0 P x m
   new : NewHeld a m0 (p3 P B V C) x.s m
   sizes : SizeHeld a m0 m
+  scratch : FW m0 m 1824 (reg m0 .rcx).toNat
 
 /-- The frame's ranges of `MHeld`. -/
-abbrev mhR : List (Nat × Nat) := skR ++ newR ++ sizeR
+abbrev mhR : List (Nat × Nat) := skR ++ newR ++ sizeR ++ [(1824, 1832)]
 
 end
 
@@ -57,10 +58,10 @@ theorem MHeld.eff {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × N
   have hd := E.fr hW
   have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ mhR) → Same (FrB m0 R) m.dmem m'.dmem := fun hR q hq ↦ hd q (hq.mem hR)
   have s := H.sizes
-  exact ⟨H.sk.to (sf fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (E.bls fun _ h ↦ hK _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)))),
-    H.new.to (sf fun _ h ↦ List.mem_append_left _ (List.mem_append_right _ h)) (E.bls fun _ h ↦ hK _ (by simp only [roundBl, mBl, List.mem_cons, List.not_mem_nil, or_false] at h ⊢; tauto)),
+  exact ⟨H.sk.to (sf fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))) (E.bls fun _ h ↦ hK _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)))),
+    H.new.to (sf fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))) (E.bls fun _ h ↦ hK _ (by simp only [roundBl, mBl, List.mem_cons, List.not_mem_nil, or_false] at h ⊢; tauto)),
     ⟨fwSame hd (by decide) s.written, ⟨fwSame hd (by decide) s.table.1, fwSame hd (by decide) s.table.2⟩, fwSame hd (by decide) s.rest, fwSame hd (by decide) s.seg, fwSame hd (by decide) s.nLog,
-      fwSame hd (by decide) s.pads.1, fwSame hd (by decide) s.pads.2⟩⟩
+      fwSame hd (by decide) s.pads.1, fwSame hd (by decide) s.pads.2⟩, fwSame hd (by decide) H.scratch⟩
 
 /-- Words of a block that a stretch keeps. -/
 theorem Eff.word {c : LCall} {K : List Region} {W : List (Nat × Nat)} {d1 d2 : DataMem} (E : Eff c K W d1 d2) {b : Region} (hb : b ∈ K) {o n v : Nat} (ho : o + n ≤ b.2) (h : WordAt d1 (b.1 + BitVec.ofNat 64 o) n v) :

@@ -91,7 +91,7 @@ theorem padRowG (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntr
     (hrd : ∀ q, c.Rd q → (c.m0.dmem.get? q).isSome) {z : Nat} (hz : z < 2) (hD : D = c.pdb.1 + BitVec.ofNat 64 (38400 * z)) (hpd : 76800 ≤ 8 * c.pdb.2) {blk : ℕ → ℕ} {ms : ℕ → ℕ → ℕ}
     (hsrc : ∀ w < 12800, WordAt st.data.dmem (src + BitVec.ofNat 64 (8 * w)) 8 (blk w)) (htab : ∀ t < 32, ∀ o < 24, ∀ i < 32, WordAt st.data.dmem (c.l + BitVec.ofNat 64 49872 + BitVec.ofNat 64 (768 * t + 32 * o + i)) 1 (nibbleTable (ms t o) i))
     (rbx : reg st.data .rbx = D) (r12 : reg st.data .r12 = c.l + BitVec.ofNat 64 49872 + 240#64) (rax : reg st.data .rax = 0) (r13 : reg st.data .r13 = src + 1984#64)
-    (cont : ∀ st', AtL k c lines bl sp pf pv σ 4948 st' → (∀ r, padClob.contains r = false → reg st'.data r = reg st.data r) → (∀ K, (∀ b ∈ K, KeptB c bl b ∧ ∀ q, InRange b.1 b.2 q → ¬InRange D 38400 q) → Eff c K [(0, 16), (48, 432), (11472, 12496)] st.data.dmem st'.data.dmem) →
+    (cont : ∀ st', AtL k c lines bl sp pf pv σ 4948 st' → (∀ r, padClob.contains r = false → reg st'.data r = reg st.data r) → (∀ K, (∀ b ∈ K, ∀ q, InRange b.1 b.2 q → Keep c σ st.data.dmem q ∧ ¬InRange D 38400 q) → Eff c K [(0, 16), (48, 144), (176, 208), (368, 432), (11472, 12496)] st.data.dmem st'.data.dmem) →
       (∀ w < 4800, WordAt st'.data.dmem (D + BitVec.ofNat 64 (8 * w)) 8 (mapRowM ms blk 0 w)) → Goes k s0 M st') : Goes k s0 M st := by
   obtain ⟨-, l2, l3, l4⟩ := he.l_ok
   have hl := (rspOf c.m0).isLt
@@ -170,10 +170,10 @@ theorem padRowG (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntr
   have hrs : rspOf s.data = c.l + BitVec.ofNat 64 16 := (P.regs .rsp (by decide)).trans A.rsp
   have hbp : reg s.data .rbp = reg st.data .rbp := P.regs .rbp (by decide)
   have hdf : s.data.df = false := P.df.trans A.df
-  have tmp : ∀ q, PTmp J q → ∃ i < 74480, (48 ≤ i ∧ i < 432 ∨ 11472 ≤ i ∧ i < 12496) ∧ q = c.l + BitVec.ofNat 64 i := fun q ⟨i, hi, e⟩ ↦ ⟨i, by omega, hi, e⟩
+  have tmp : ∀ q, PTmp J q → ∃ i < 74480, (48 ≤ i ∧ i < 144 ∨ 176 ≤ i ∧ i < 208 ∨ 368 ≤ i ∧ i < 432 ∨ 11472 ≤ i ∧ i < 12496) ∧ q = c.l + BitVec.ofNat 64 i := fun q ⟨i, hi, e⟩ ↦ ⟨i, by omega, hi, e⟩
   have R' : LRun c lines bl sp pf pv σ s.data := A.run.write he P.kept P.same fun q hq ↦ hq.elim (fun h ↦ by obtain ⟨i, hi, -, rfl⟩ := tmp q h; exact .inl (he.stk_scratch (he.frameOk.1.frame_stack hi)))
     fun ⟨i, hi, e⟩ ↦ .inr (.inl (hDo q (e ▸ inRange_of_lt _ hi)))
-  have L' : LSt c.dc 16 (KeepBut c σ st.data.dmem (fun _ ↦ False) (InRange D 38400)) [(0, 16), (48, 432), (11472, 12496)] st.data σ s.data := by
+  have L' : LSt c.dc 16 (KeepBut c σ st.data.dmem (fun _ ↦ False) (InRange D 38400)) [(0, 16), (48, 144), (176, 208), (368, 432), (11472, 12496)] st.data σ s.data := by
     refine ((A.run.lst he A.rsp A.df).sub (X' := KeepBut c σ st.data.dmem (fun _ ↦ False) (InRange D 38400)) fun q hq ↦ hq.1).writesD (D := InRange D 38400) (by decide) hrs hdf hbp P.kept (fun q hq ↦ P.same q fun h ↦ hq (h.imp (fun h ↦ ?_) fun ⟨i, hi, e⟩ ↦ e ▸ inRange_of_lt _ hi))
       (fun q hq ↦ ⟨fun h ↦ h.2.2 hq, (hDk q hq).2.2, (hDk q hq).2.1, (he.rsOff q (out_rs (hDo q hq))).2.2.2.2.2, (hDk q hq).1⟩) fun i hi ho ↦ P.same _ fun h ↦ h.elim (fun h ↦ ?_) fun ⟨i', hi', e⟩ ↦ (hDk _ (inRange_of_lt _ hi')).2.2 (e ▸ he.frameOk.1.frame_stack hi)
     · obtain ⟨i, hi, -, rfl⟩ := tmp q h
@@ -181,10 +181,12 @@ theorem padRowG (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntr
     · obtain ⟨i', hi', h', e⟩ := tmp _ h
       have e := congrArg BitVec.toNat e
       rw [show c.dc.base = c.l from rfl, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega), NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)] at e
-      rcases h' with h' | h'
-      · exact ho (48, 432) (by simp) (by simp only; omega)
+      rcases h' with h' | h' | h' | h'
+      · exact ho (48, 144) (by simp) (by simp only; omega)
+      · exact ho (176, 208) (by simp) (by simp only; omega)
+      · exact ho (368, 432) (by simp) (by simp only; omega)
       · exact ho (11472, 12496) (by simp) (by simp only; omega)
-  refine cont s ⟨⟨hrs, hbp.trans A.rbp, hdf, saved_keep he A.run A.saved L' fun q hq ↦ ours_stk he A.run (.inl (hDo q (hq.resolve_left id))), R'⟩, hpc⟩ P.regs (fun K hK ↦ L'.eff fun b hb q hq ↦ ⟨(hK b hb).1.keep he A.run hq, id, (hK b hb).2 q hq⟩) fun w hw ↦ P.word hw
+  refine cont s ⟨⟨hrs, hbp.trans A.rbp, hdf, saved_keep he A.run A.saved L' fun q hq ↦ ours_stk he A.run (.inl (hDo q (hq.resolve_left id))), R'⟩, hpc⟩ P.regs (fun K hK ↦ L'.eff fun b hb q hq ↦ ⟨(hK b hb q hq).1, id, (hK b hb q hq).2⟩) fun w hw ↦ P.word hw
 
 end
 
