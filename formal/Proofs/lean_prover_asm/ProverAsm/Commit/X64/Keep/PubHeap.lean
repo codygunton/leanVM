@@ -27,8 +27,8 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 @[expose] public section
 
 /-- **The sink's heap**: the flags' block once allocated, and the builder's blocks. -/
-abbrev readHeap (lanes : Nat) (m0 : MachineData) (pin : JPins) : DataMem → List (BitVec 64 × Nat) :=
-  fun d ↦ merkleHeap (frameAt m0 1344) d ++ (pinRegions lanes m0 pin).tail
+abbrev Place.readHeap (P : Place) : DataMem → List (BitVec 64 × Nat) :=
+  fun d ↦ merkleHeap P.hdr d ++ P.regions.tail
 
 /-! ## Constant blocks of the job's bytes in a heap -/
 
@@ -99,48 +99,47 @@ theorem sinkCallPre_sub [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j : SinkJ
 end
 
 /-- The flags' block is one of `readHeap`'s. -/
-theorem readHeap_sub {lanes : Nat} {m0 : MachineData} {pin : JPins} :
-    ∀ d, ∀ b ∈ merkleHeap (frameAt m0 1344) d, b ∈ readHeap lanes m0 pin d :=
+theorem readHeap_sub {P : Place} :
+    ∀ d, ∀ b ∈ merkleHeap P.hdr d, b ∈ P.readHeap d :=
   fun _ _ hb ↦ List.mem_append_left _ hb
 
 /-- **`SinkSees` with `readHeap` says that the builder's blocks are live** in the runtime state of the segment. -/
-theorem live_of_sees [Host] {lanes : Nat} {m0 : MachineData} {pin : JPins} {rt : Runtime} {S : Nat}
+theorem live_of_sees [Host] {P : Place} {rt : Runtime} {S : Nat}
     {j : SinkJob} {J : BitVec 64 → Prop} {xs : List K} {σ₀ : RtState} {m : MachineData} {d : DataMem}
-    (hs : SinkSees rt S j J (readHeap lanes m0 pin) xs σ₀ m d) :
-    ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live :=
+    (hs : SinkSees rt S j J P.readHeap xs σ₀ m d) :
+    ∀ r ∈ P.regions.tail, r ∈ σ₀.live :=
   fun r hr ↦ hs.2.1 r (List.mem_append_right _ hr)
 
 /-! ## The job with the read bytes -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- The bytes of the builder's blocks are the job's. -/
-theorem readJ_region : ∀ r ∈ (pinRegions lanes m0 pin).tail, ∀ q, InRange r.1 r.2 q → readJ m0 lanes pin q :=
+theorem readJ_region : ∀ r ∈ P.regions.tail, ∀ q, InRange r.1 r.2 q → P.readJ q :=
   fun _ hr _ hq ↦ readJ_of_keepJ (keepJ_region (List.mem_of_mem_tail hr) hq)
 
 /-- **The job's bytes and heap are the same bytes for the two heaps.** -/
 theorem jobByte_readHeap :
-    JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) =
-      JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) :=
+    JobByte P.readJ P.readHeap =
+      JobByte P.readJ (merkleHeap P.hdr) :=
   jobByte_append readJ_region
 
 /-- **`readHeap` reads only the job's bytes and its own blocks.** -/
-theorem readHeap_reads : HeapReads (readJ m0 lanes pin) (readHeap lanes m0 pin) := fun d d' hd ↦ by
-  have h0 : HeapReads (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) := merkleHeap_reads fun _ h ↦ Or.inr h
-  have e : merkleHeap (frameAt m0 1344) d = merkleHeap (frameAt m0 1344) d' := h0 d d' fun q hq ↦ hd q
+theorem readHeap_reads : HeapReads P.readJ P.readHeap := fun d d' hd ↦ by
+  have h0 : HeapReads P.readJ (merkleHeap P.hdr) := merkleHeap_reads fun _ h ↦ Or.inr h
+  have e : merkleHeap P.hdr d = merkleHeap P.hdr d' := h0 d d' fun q hq ↦ hd q
     (hq.imp_right fun ⟨b, hb, hin⟩ ↦ ⟨b, List.mem_append_left _ hb, hin⟩)
-  exact congrArg (fun l ↦ l ++ (pinRegions lanes m0 pin).tail) e
+  exact congrArg (fun l ↦ l ++ P.regions.tail) e
 
 /-- **`readJobP` composes with `readHeap`.** -/
-theorem readHeap_composes (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) :
-    (readJobP cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) := by
-  have hC : (readJobP cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) :=
-    merkleP_composes (layout_of_pin h hS hps)
-      (fun q hq => ((inv_of_pin h hS hps).1 q (.inr (.inr (.inr (.inl hq))))).2.1) hfa _ _
+theorem readHeap_composes (h : P.Ok)
+    {a : BitVec 64}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) :
+    (P.readJobP cx a).Composes P.readJ P.readHeap := by
+  have hC : (P.readJobP cx a).Composes P.readJ (merkleHeap P.hdr) :=
+    merkleP_composes h.layout
+      h.free hfa _ _
   exact composes_append hC
 
 end

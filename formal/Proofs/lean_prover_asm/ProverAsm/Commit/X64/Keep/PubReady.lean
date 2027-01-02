@@ -2,10 +2,9 @@ module
 
 public import ProverAsm.Commit.X64.Keep.ReadStart
 public import ProverAsm.Commit.X64.Keep.HoleOff
-public import ProverAsm.Commit.X64.Keep.PubHeap
-public import ProverAsm.Commit.X64.Keep.PubSegs
+public import ProverAsm.Commit.X64.Keep.PlaceJob
+public import ProverAsm.Commit.X64.Keep.PoolOff
 public import ProverAsm.Commit.X64.Keep.SameRep
-public import ProverAsm.Contract.Commit.MerklePublishAdmissible
 import ProverAsm.Heavy
 
 /-!
@@ -15,12 +14,9 @@ import ProverAsm.Heavy
 own (`pSteps`). Its bytes are `readJ` and its heap is `readHeap`. This module gives what `commit_keeping`'s windows
 need of it.
 
-- `pubRealized`: the trusted steps of the published job on a window at the stack `2 ^ 64`. No call starts there, so they
-  are facts of the model, and need nothing of the sink's code.
 - `pubReady`: the sink's clauses at `transform`'s call for each window (`SinkReadyAt`). The clauses that do not speak of
   the read-only memory are those of `keepJob` (`sinkReady`). That theorem takes the realized steps of `keepJob`, and
   `keepRealized` has them at the stack `2 ^ 64`, where they are facts of the model.
-- `pubJob_steps`: `SinkJob.Steps`, if the job's invariant holds of some memory.
 
 That the sink's code realizes the claims' steps at its real stack is in `Keep/RunWin.lean`.
 
@@ -40,45 +36,7 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64}
 
-/-! ## The window -/
-
-/-- The window `w`'s rows: its number of rows, its first row, and its number of blocks. -/
-theorem win_rows (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg) (w : Nat) :
-    (keepArgs m0 msg pin.b w pin.buf).firstRow = 2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1) * 2 ^ cx.sh.b ∧
-      (keepArgs m0 msg pin.b w pin.buf).windowRows / 2 ^ cx.sh.b = 2 ^ (cx.sh.h - cx.sh.b - pin.b) := by
-  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
-  have hwr : (keepArgs m0 msg pin.b w pin.buf).windowRows = 2 ^ (cx.sh.h - cx.sh.b - pin.b) * 2 ^ cx.sh.b := by
-    show 2 ^ (codeLogOf m0 - pin.b) = _
-    rw [← hcx.hh, ← Nat.pow_add]; congr 1; omega
-  refine ⟨?_, by rw [hwr, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]⟩
-  show (keepArgs m0 msg pin.b w pin.buf).windowRows * (w - 1) = _
-  rw [hwr, Nat.mul_right_comm]
-
-/-- The block size that `transform` chooses is the Merkle context's. -/
-theorem win_blockLog (hcx : KeepCtx cx T lanes m0 msg) (w : Nat) :
-    (keepArgs m0 msg pin.b w pin.buf).blockLog T = cx.sh.b := hcx.hb.symm
-
 /-! ## The job's own facts -/
-
-/-- **`SinkJob.Steps` for the published job**, if its invariant holds of some memory: the invariant puts the read-only
-bytes off the words that the claims write. -/
-theorem pubJob_steps (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (hInv : ∃ d, (readJobP cx σ0 T sc lanes m0 msg pin a).Inv d) :
-    (readJobP cx σ0 T sc lanes m0 msg pin a).Steps := by
-  obtain ⟨d, hInv⟩ := hInv
-  have hrw := (log_rw_pos h).2
-  refine merkleJobP_steps (layout_of_pin h hS hps)
-    (fun q hq ↦ ((inv_of_pin h hS hps).1 q (.inr (.inr (.inr (.inl hq))))).2.1) hfa (by rw [hcx.hh])
-    (fun q hF hr ↦ merkleRead_not_hdrW hInv hr (.inr hF)) (fun f ↦ ?_) ?_
-  · rw [hcx.hb]
-    show 8 * ((List.range (2 ^ keepLog T m0 * rwOf m0)).map _).length = 2 ^ keepLog T m0 * (8 * rwOf m0)
-    rw [List.length_map, List.length_range, Nat.mul_left_comm]
-  · show 0 < 8 * rwOf m0
-    omega
 
 /-- **`WinRealized` of `keepJob` at the stack `2 ^ 64`**: no call starts, so its fields are the model's: the
 representation `sameRep` and the cut of the claims' steps into blocks and segments. -/
@@ -88,7 +46,7 @@ theorem keepRealized (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     WinRealized rt (2 ^ 64) T sc m0 msg cx pin (keepJob cx σ0 T sc lanes m0 msg pin a) (keepJ m0 lanes pin)
       (merkleHeap (frameAt m0 1344)) (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
       (keepArena σ0 T sc lanes m0 pin) a w := by
-  obtain ⟨hfirst, hwt⟩ := win_rows h hps hcx w
+  obtain ⟨hfirst, hwt⟩ := win_rows (keepPlace_ok (msg := msg) h hS hps) (hcx.place h) w
   refine ⟨fun _ ↦ [], [], fun _ _ hx ↦ absurd hx List.not_mem_nil, fun _ hx ↦ absurd hx List.not_mem_nil, ?_⟩
   exact ⟨mBsteps (MerkleInst.cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
       (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) fun _ ↦ a)
@@ -118,32 +76,6 @@ theorem keepRealized (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
       stable := fun _ _ _ _ _ _ _ _ _ h ↦ False.elim h
       done := fun _ _ _ _ _ _ h ↦ False.elim h }⟩
 
-/-- **The published job's trusted steps on the window `w` at the stack `2 ^ 64`**: the representation `readPRep`, and
-the cut of the steps `pSteps` into blocks and segments. -/
-theorem pubRealized (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) (a : BitVec 64) (w : Nat) :
-    SinkStepsRealized Host.exe rt (2 ^ 64) (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
-      (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
-      (fun _ ↦ []) []
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1))) MerkleInst.l0
-      (readPReady cx σ0 T sc lanes m0 msg pin a w)
-      (MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)) :=
-  sinkStepsRealized_model
-    (bsteps := pBsteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a)
-      (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)))
-    (Rep := readPRep cx σ0 T sc lanes m0 pin w) (Bl := mBl (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)))
-    (segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a)
-      (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)))
-    (readPRep_init h hS hps hcx a w)
-    (fun M M' s hM hs ↦ readPRep_reads w M M' s hM (by rw [← jobByte_readHeap]; exact hs))
-    (fun M s hM ↦ by rw [jobByte_readHeap]; exact readPRep_final w M s hM)
-    (pSplit _ _ _ _ _ _ _ _ _) (mBl0 _) (pFlat _ _ _ _ _ _ _ _ _)
-
 /-! ## The clauses at `transform`'s call -/
 
 /-- **A read-only byte at `transform`'s call** in the state `d`: not on the callee's stack, off the runtime, and not in
@@ -168,6 +100,27 @@ theorem read_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   rw [inRange_iff (by rw [hsub]; omega), hsub]
   omega
 
+/-- **The clauses without the read-only memory** (`sinkReady`), for `keepJob`. -/
+theorem keepReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S) {σp : RtState}
+    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) :
+    SinkReady rt Sr (2 ^ 64) σ0 T pool wp cell sc m0 msg (keepJob cx σ0 T sc lanes m0 msg pin a)
+      (keepJ m0 lanes pin) (merkleHeap (frameAt m0 1344))
+      (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) := by
+  have hS : 8 ≤ S := by omega
+  have hL := layout_of_pin h hS hps
+  have hh : codeLogOf m0 = cx.sh.h := hcx.hh.symm
+  have hN : 2 ^ codeLogOf m0 = 2 ^ cx.sh.h := by rw [hh]
+  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
+  have hk : ∀ b w buf, (keepArgs m0 msg b w buf).blockLog T = cx.sh.b := fun _ _ _ ↦ hcx.hb.symm
+  have hups := ups_of_pin hps
+  exact
+    sinkReady h hSr hL hfa (fun _ hq ↦ hq.1) (fun _ hq ↦ hq) (fun _ ha hq ↦ window_not_keepArena hq ha)
+      ⟨rfl, rfl⟩ rfl hh hN (hcx.hh ▸ (log_rw_pos h).1) (log_rw_pos h).2 hk hbb (b_of_pin h hps).1 hups.1 hups.2
+      (fun f ↦ by rw [hcx.hb]; rfl) fun w _ _ ↦ keepRealized h hS hps hcx a w
+
+-- Lean otherwise decides `builder0`'s cut, often.
+seal builder0 in
 /-- **`J` and the read-only memory at `transform`'s call give the published job's clauses** (`SinkReadyAt`), for each
 window, with `2 ^ 64` bytes of stack for the sink (`pubRealized`). -/
 theorem pubReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -180,24 +133,16 @@ theorem pubReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hS : 8 ≤ S := by omega
   have hL := layout_of_pin h hS hps
   have hI0 := inv_of_pin h hS hps
-  have hh : codeLogOf m0 = cx.sh.h := hcx.hh.symm
-  have hN : 2 ^ codeLogOf m0 = 2 ^ cx.sh.h := by rw [hh]
-  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
   have hk : ∀ b w buf, (keepArgs m0 msg b w buf).blockLog T = cx.sh.b := fun _ _ _ ↦ hcx.hb.symm
   have hups := ups_of_pin hps
   -- the clauses without the read-only memory
-  have hK : SinkReady rt Sr (2 ^ 64) σ0 T pool wp cell sc m0 msg (keepJob cx σ0 T sc lanes m0 msg pin a)
-      (keepJ m0 lanes pin) (merkleHeap (frameAt m0 1344))
-      (JInst σ0 T sc lanes m0 (keepModel cx σ0 T sc lanes m0 msg pin) pin) :=
-    sinkReady h hSr hL hfa (fun _ hq ↦ hq.1) (fun _ hq ↦ hq) (fun _ ha hq ↦ window_not_keepArena hq ha)
-      ⟨rfl, rfl⟩ rfl hh hN (hcx.hh ▸ (log_rw_pos h).1) (log_rw_pos h).2 hk hbb (b_of_pin h hps).1 hups.1 hups.2
-      (fun f ↦ by rw [hcx.hb]; rfl) fun w _ _ ↦ keepRealized h hS hps hcx a w
+  have hK := keepReady h hSr hps hcx hfa
   intro b w buf ev tb σ lines d hb1 hw0 hwb hrsp hrt hfb hlb hft hJ hrf
   obtain ⟨rfl, rfl⟩ := keep_pins (log_rw_pos h).1 (log_rw_pos h).2 (b_of_pin h hps).1 hb1 hJ
   obtain ⟨hC, sAw⟩ := hK pin.b w pin.buf ev tb σ lines d hb1 hw0 hwb hrsp hrt hfb hlb hft hJ
-  obtain ⟨hfirst, hwt⟩ := win_rows h hps hcx w
   simp only [SinkClauses, hk pin.b w pin.buf] at hC ⊢
   obtain ⟨⟨hInv0, hdone, hpre⟩, sStack, sWin, sFits, sShared, -, -, sHP, sWH, sFr⟩ := hC
+  rw [keepPlace_keepJob] at hpre
   obtain ⟨hos, hnwo, ⟨hla, hk0, hown, hlines⟩, st, fp, done, -, -, hO, ⟨x, hRep, hI, rfl, rfl, -, -, -⟩, -⟩ := hJ
   have hft1 : ∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → FreshK σ0 σ m0 r d := fun r hr hn ↦ (hft r hr hn).1
   -- a block of the builder's regions
@@ -247,7 +192,7 @@ theorem pubReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine ⟨⟨⟨readInv_frag h hS hR hps hrf.1 hrf.2 hInv0, hdone, fun i hi ↦ merklePreP_iff.mpr (.inl (hpre i hi))⟩,
     fun q hs hj ↦ (readJ_cases hj).elim (sStack q hs) fun hr ↦ (hRb q hr).1 hs,
     fun i hi hj ↦ (readJ_cases hj).elim (sWin i hi) fun hr ↦ (hRb _ hr).2.2 (ProverAsm.Runtime.inRange_add hi), sFits,
-    fun q hq hj ↦ (readJ_cases hj).elim (sShared q hq) fun hr ↦ read_dispatch h hR hX hrt hr hq, ?_, readHeap_reads,
+    fun q hq hj ↦ (readJ_cases hj).elim (sShared q hq) fun hr ↦ read_dispatch h hR hX hrt hr hq, ?_, readHeap_reads (P := keepPlace σ0 T sc lanes m0 msg pin),
     ⟨fun b' hb' ↦ ⟨(hH b' hb').1, fun q hq ↦ ((hH b' hb').2 q hq).2.1⟩,
       fun b' hb' q hq ↦ ((hH b' hb').2 q hq).1⟩, fun i hi b' hb' hin ↦ ?_, sFr⟩, sAw⟩
   · -- the calls are admissible
@@ -261,26 +206,10 @@ theorem pubReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       exact ⟨fun ⟨o, ho, e⟩ ↦ frame_not_reads h (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide)
         (by rw [e]; exact ProverAsm.Runtime.inRange_add ho)) hc, fun hb ↦ (hJb _ (merkleJ_builder hb)).2.2.2 hc,
         fun ha ↦ rtMem_not_reads h ha.1 hc⟩
-    have hadm := merkleP_sinkAdmissible (units := pin.up) (lh := (builder0 lanes m0).leaves) (tabs := readTabs m0)
-      (blk := keepBlk T m0 msg)
-      (blkR := blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b
-        (keepArgs m0 msg pin.b w pin.buf).lane)
-      σ T { sc with lines := lines } cell (keepArgs m0 msg pin.b w pin.buf) cx.sh.b
-      (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin)
-      ((keepArgs m0 msg pin.b w pin.buf).regions (frameAt m0 480) (frameAt m0 1712) ev tb ++
-        ProverAsm.Statement.tableRegions transformTables ++ { sc with lines := lines }.regions T) hL
-      (fun q hq ↦ (hI0.1 q (.inr (.inr (.inr (.inl hq))))).2.1)
-      (fun q ha hf ↦ by obtain ⟨j, hj, hc⟩ := hf; exact cell_not_rtMem h hj hc ha.1) hfa hN rfl hfirst hwt
-      (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _)
-      (fun q hq ↦ by
-        have hj : keepJ m0 lanes pin q := hq.elim Or.inr merkleJ_builder
-        exact ⟨readJ_of_keepJ hj, by rw [callRegions_eq]; exact (hJb q hj).2.2.1⟩)
-      (fun q hq ↦ (readJ_cases hq).elim (fun hj ↦ (hJb q hj).2.1) fun hr ↦ (hRb q hr).2.1)
-      (fun e q hB _ ↦ ⟨_, readHeap_sub _ _ (mem_merkleHeap hB.1), hB.2⟩) hcell Host.exe rt (2 ^ 64)
-    rw [hwt]
-    exact hadm (fun _ ↦ []) [] (fun _ _ hx ↦ absurd hx List.not_mem_nil) (fun _ hx ↦ absurd hx List.not_mem_nil)
-      (pubRealized h hS hps hcx a w)
+    exact pubAdmissible (keepPlace_ok (msg := msg) h hS hps) (hcx.place h) hfa (keepPlace_args w) σ { sc with lines := lines } cell _
+      (fun q ha hf ↦ by obtain ⟨j, hj, hc⟩ := hf; exact cell_not_rtMem h hj hc ha.1)
+      (fun q hj ↦ by rw [callRegions_eq]; exact (hJb q hj).2.2.1)
+      (fun q hq ↦ (readJ_cases hq).elim (fun hj ↦ (hJb q hj).2.1) fun hr ↦ (hRb q hr).2.1) hcell
   · -- the window's words are off the heap
     exact ((hH b' hb').2 _ hin).2.2 ⟨(pin.buf, 8 * winWords m0 pin.b),
       List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
@@ -290,9 +219,7 @@ end
 
 end
 
-#guard_axioms pubJob_steps
 #guard_axioms keepRealized
-#guard_axioms pubRealized
 #guard_axioms read_call
 #guard_axioms pubReady
 

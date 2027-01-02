@@ -305,65 +305,58 @@ end
 /-! ## A call of the sink -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins}
+variable [Host] {rt : Runtime} {S : Nat} {P : Place} {lanes : Nat}
 
 /-- **The Merkle sink's job at the pins with the read bytes and the flags' publication apart**: `readJob` with the
 precondition `MerklePreP`, which also admits memory with the flags allocated and no block begun. -/
-noncomputable abbrev readJobP (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (msg : List K) (pin : JPins) (a : BitVec 64) : SinkJob :=
-  merkleJob (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
-    (merkleEff cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (keepArena σ0 T sc lanes m0 pin) a)
-    (MerklePreP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (keepBlk T m0 msg))
+noncomputable abbrev Place.readJobP (P : Place) (cx : Ctx) (a : BitVec 64) : SinkJob :=
+  merkleJob P.hdr P.np P.up P.uptr (2 ^ P.N) P.cut P.lh P.readTabs P.Arena P.Free (merkleEff cx P.hdr P.np P.uptr (2 ^ P.N) P.cut P.Arena a)
+    (MerklePreP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut P.Arena P.Free (2 ^ (cx.sh.h - cx.sh.b - P.b)) P.blk)
 
 /-- **`absorb`'s precondition at a call of the sink, the flags' publication apart**: `apreW_of_sinkCall` for a call of
 `readJobP`. Memory at the entry represents a configuration, or the flags are allocated and no block is begun. The
 configuration's builder and the flags in memory meet `AbsorbPreW`, and the call's block has not begun. -/
-theorem apreW_of_sinkCallP (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {d : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp d)
-    {cx : Ctx} (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64} {Ss : Nat} {σ : RtState} {k first : Nat}
+theorem apreW_of_sinkCallP (h : P.Ok)
+    {cx : Ctx} (hcx : P.CtxOk cx lanes) {a : BitVec 64} {Ss : Nat} {σ : RtState} {k first : Nat}
     {xs : List K} {sb : List UInt8} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ k first xs m)
-    (hI : ClaimImage σ0 T sc lanes m0 pin Ss σ xs sb m) :
-    ∃ d0 x, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x ∧
+    (hpre : Sink.SinkCallPre rt Ss P.sink (P.readJobP cx a) P.readJ
+      (merkleHeap P.hdr) σ k first xs m)
+    (hI : ClaimImage P Ss σ xs sb m) :
+    ∃ d0 x, RepP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+        P.Arena P.Free 0 (m.dmem, canonLs x.2) x ∧
       AtStart (x.2 (first / 2 ^ cx.sh.b)) ∧
-      ∀ m1, Sink.Tail m m1 → AbsorbPreW rt Ss lanes σ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem)
-        (flagsDone (frameAt m0 1344) m.dmem) first xs m1 := by
+      ∀ m1, Sink.Tail m m1 → AbsorbPreW rt Ss lanes σ x.1 P.np P.up P.ups (flagsOf P.hdr m.dmem)
+        (flagsDone P.hdr m.dmem) first xs m1 := by
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hInv, ⟨hxs, d0, x, hRP, hst, hout⟩, hD, hfit, hdf, hal, hsJ, hJo, hHl, hoff,
     hrown, hrgot, hrJ, hrH, hfr, hHS⟩ := hpre
   rcases hRP with hR | hP
   · -- memory represents the configuration: the call is one of `readJob`
-    have hpre' : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-        (merkleHeap (frameAt m0 1344)) σ k first xs m :=
+    have hpre' : Sink.SinkCallPre rt Ss P.sink (P.readJob cx a) P.readJ
+        (merkleHeap P.hdr) σ k first xs m :=
       ⟨hrt, hrdi, hrsi, hrcx, hks, hInv, ⟨hxs, d0, x, hR, hst, hout⟩, hD, hfit, hdf, hal, hsJ, hJo, hHl, hoff, hrown,
         hrgot, hrJ, hrH, hfr, hHS⟩
-    obtain ⟨d1, y, hRy, hy, hA⟩ := apreW_of_sinkCall h hS hps hcx (sinkCallPre_keep hpre') hI
+    obtain ⟨d1, y, hRy, hy, hA⟩ := apreW_of_sinkCall h hcx (sinkCallPre_keep hpre') hI
     exact ⟨d1, y, .inl hRy, hy, hA⟩
   refine ⟨d0, x, .inr hP, hst, fun m1 ht => ?_⟩
-  have hL := layout_of_pin h hS hps
-  have ho : OnceDone (frameAt m0 1344) m.dmem := (pub_facts hL hP).1
+  have hL := h.layout
+  have ho : OnceDone P.hdr m.dmem := (pub_facts hL hP).1
   have hInv0 := inv_nil hInv
-  have hups := ups_of_pin hps
-  obtain ⟨-, -, -, h8, -, -, -⟩ := plan_vals h
-  have hlen : xs.length = 2 ^ keepLog T m0 * rwOf m0 := by rw [hxs]; simp [keepBlk, blockRows]
-  have hfirst : first ≤ 2 ^ codeLogOf m0 := by
+  have hups := h.ups
+  have h8 := h.rw8
+  have hlen : xs.length = 2 ^ P.k * P.rw := by rw [hxs]; simp [Place.blk, blockRows]
+  have hfirst : first ≤ 2 ^ P.N := by
     have h1 := hfit.2.2.1
     rw [inv_leaves hInv0] at h1
     exact Nat.le_trans (Nat.le_add_right _ _) h1
   have hInvA := merkleInv_tabs hInv0 (fun t h => ⟨(hI.tab t h).1, (hI.tab t h).2.1, fun q hq =>
     ⟨((hI.tab t h).2.2 q hq).1, ((hI.tab t h).2.2 q hq).2.1⟩⟩) hI.tabs hI.tabB
   -- a byte of the builder's blocks is the job's
-  have hB : ∀ r ∈ (pinRegions lanes m0 pin).tail, ∀ q, InRange r.1 r.2 q → keepJ m0 lanes pin q :=
+  have hB : ∀ r ∈ P.regions.tail, ∀ q, InRange r.1 r.2 q → P.keepJ q :=
     fun r hr q hq => keepJ_region (List.mem_of_mem_tail hr) hq
   -- the call with the tables among the job's bytes and the builder's blocks in its heap
-  have hc : SinkCallAt rt Ss (keepSink m0)
-      (fun q => keepJ m0 lanes pin q ∨ ∃ t ∈ absorbTabs sb, InRange t.1 t.2.length q)
-      (fun d => merkleHeap (frameAt m0 1344) d ++ (pinRegions lanes m0 pin).tail) σ first xs m := by
+  have hc : SinkCallAt rt Ss P.sink
+      (fun q => P.keepJ q ∨ ∃ t ∈ absorbTabs sb, InRange t.1 t.2.length q)
+      (fun d => merkleHeap P.hdr d ++ P.regions.tail) σ first xs m := by
     refine ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, fun p hp hj => ?_, fun p hj => ?_, fun b hb => ?_, hoff, hrown, hrgot,
       fun i hi hj => ?_, fun i hi b hb hq => ?_, fun b hb p hp hs => ?_⟩
     · rcases hj with hj | ⟨t, h, hq⟩
@@ -384,12 +377,12 @@ theorem apreW_of_sinkCallP (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
     · rcases List.mem_append.mp hb with hb | hb
       · exact hHS b hb p hp hs
       · exact hsJ p hs (readJ_of_keepJ (hB b hb p hp))
-  have hp1 : reg m1 .rdi = frameAt m0 1344 := by
-    rw [ht.2.2.1, show reg m .rdi = frameAt m0 296 from hrdi]
+  have hp1 : reg m1 .rdi = P.hdr := by
+    rw [ht.2.2.1, show reg m .rdi = P.env from hrdi]
     exact hI.env
   obtain ⟨-, -, B0, C, B, φ, hrun⟩ := pub_run hP
   rw [← hcx.hl]
-  refine apreW_of_pubCall hc ht hp1 hL hInvA hP hcx.hlh (leafOk_builder0 h) hI.sbl (fun _ => hI.vt)
+  refine apreW_of_pubCall hc ht hp1 hL hInvA hP hcx.hlh h.leaf hI.sbl (fun _ => hI.vt)
     hI.align hups.1 hups.2 (fun j u _ => units_lt_of_run hrun j u) (fun q hq => ?_)
     (fun r hr => List.mem_append_right _ hr) (List.mem_append_left _ (mem_merkleHeap ho))
     (fun i hi hs => hHS _ (mem_merkleHeap ho) _ (Runtime.inRange_add hi) hs) hfirst ?_ ?_ hI.errno
@@ -401,7 +394,7 @@ theorem apreW_of_sinkCallP (h : CommitPre rt S σ0 T pool wp cell sc proveCommit
     · exact .inl (.inl (.inr (.inr (.inr (.inl hq)))))
     · exact .inr hq
   · rw [hlen]; exact Nat.mul_pos (Nat.two_pow_pos _) (by omega)
-  · rw [hlen]; exact blockWords_lt h
+  · rw [hlen]; exact h.words
 
 end
 

@@ -28,16 +28,15 @@ open ProverAsm.Commit.X64.Finish (AtF)
 @[expose] public section
 
 section
-variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {γ : Ghost} {s : DataMem × (Claim → RLoc)}
 
 /-- **`absorb` past the initializer**, with RSP and the frame of the load's cut, at the claim or at `initialize`'s
 return. -/
-structure InAbsorb (rt : Runtime) (Ss : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (ka first : Nat)
+structure InAbsorb (rt : Runtime) (Ss : Nat) (P : Place) (cx : Ctx) (ka first : Nat)
     (xs : List K) (m : MachineData) (st : MachineState) : Prop where
   df : st.data.df = false
-  frame : ClaimFrame rt Ss m0 pin cx ka first xs m st.data.regs.get64 st.data.dmem
+  frame : ClaimFrame rt Ss P cx ka first xs m st.data.regs.get64 st.data.dmem
   pc : st.pc = Host.addrOf (ka + 83) ∨ st.pc = Host.addrOf (ka + 295)
   rsp : rspOf st.data = frameBase m + 8#64
 
@@ -45,10 +44,10 @@ structure InAbsorb (rt : Runtime) (Ss : Nat) (m0 : MachineData) (pin : JPins) (c
 address, and writes nothing. -/
 theorem PastCall.back {ka ki first : Nat} {xs : List K} {st : MachineState}
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (h : PastCall rt Ss m0 pin cx ka ki first xs m st) (hF : Absorb.fsz + 8 ≤ (rspOf m).toNat)
+    (h : PastCall rt Ss P cx ka ki first xs m st) (hF : Absorb.fsz + 8 ≤ (rspOf m).toNat)
     (hT : (rspOf m).toNat + 8 ≤ 2 ^ 64) (hm : Mapped st.data.dmem (frameBase m) 8) :
     Eventually (step1Acc (InRange (frameBase m) 8) (fun _ ↦ False) Host.exe)
-      (fun s' ↦ s'.data.dmem = st.data.dmem ∧ InAbsorb rt Ss m0 pin cx ka first xs m s') st := by
+      (fun s' ↦ s'.data.dmem = st.data.dmem ∧ InAbsorb rt Ss P cx ka first xs m s') st := by
   rcases h.place with ⟨hpc, hrsp⟩ | ⟨hpc, hrsp, hslot⟩
   · exact .done _ ⟨rfl, h.df, h.frame, hpc, hrsp⟩
   let mi : MachineData := { m with regs := m.regs.set64 .rsp (frameBase m), dmem := st.data.dmem }
@@ -74,41 +73,40 @@ instruction. It reads within `callRd` and writes only the call's stack. At the `
 entry taken in the memory now, and for the builder of the configuration `x` that this memory represents. Memory still
 represents the model's state (`ClaimRep`), and the block's flag is clear. The call's return address is the entry's. -/
 theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
-    (hP : RunPast rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
+    (hP : RunPast rt Ss P cx a ka ki w c i m γ on st s)
+    (hs : RunSite Ss P lanes cx a)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hSs : Absorb.fsz + 8 ≤ Ss) :
-    ∃ d0 x, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x ∧
-      AtStart (x.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) ∧
+    ∃ d0 x, RepP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+        P.Arena P.Free 0 (st.data.dmem, canonLs x.2) x ∧
+      AtStart (x.2 (callRow cx P w i / 2 ^ cx.sh.b)) ∧
       retOf { m with dmem := st.data.dmem } = retOf m ∧
-      (∀ m1, Sink.Tail { m with dmem := st.data.dmem } m1 → AbsorbPreW rt Ss lanes γ.rt x.1 pin.np pin.up pin.ups
-        (flagsOf (frameAt m0 1344) st.data.dmem) (flagsDone (frameAt m0 1344) st.data.dmem)
-        (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1) ∧
+      (∀ m1, Sink.Tail { m with dmem := st.data.dmem } m1 → AbsorbPreW rt Ss lanes γ.rt x.1 P.np P.up P.ups
+        (flagsOf P.hdr st.data.dmem) (flagsDone P.hdr st.data.dmem)
+        (callRow cx P w i) (callRows cx P w i) m1) ∧
       Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
         (fun s' ↦ Stp s' ∨
-          (ClaimAt rt Ss γ.rt x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
-              (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
+          (ClaimAt rt Ss γ.rt x.1 P.np P.up P.ups (flagsOf P.hdr st.data.dmem)
+              (flagsDone P.hdr st.data.dmem) (callRow cx P w i) (callRows cx P w i) ka
               { m with dmem := st.data.dmem } s' ∧
-            ClaimRep cx σ0 T sc lanes m0 pin w (dropRun s) (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s' ∧
-            s'.data.dmem.get? (flagsPtr (frameAt m0 1344) s'.data.dmem +
-              BitVec.ofNat 64 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) = some 0)) st := by
+            ClaimRep cx P w (dropRun s) (callRow cx P w i / 2 ^ cx.sh.b) s' ∧
+            s'.data.dmem.get? (flagsPtr P.hdr s'.data.dmem +
+              BitVec.ofNat 64 (callRow cx P w i / 2 ^ cx.sh.b)) = some 0)) st := by
   have hJ := hP.job
-  have hC : RunClosed cx σ0 T sc lanes m0 pin a w st.data.dmem γ s := by
+  have hC : RunClosed cx P a w st.data.dmem γ s := by
     rcases hJ.rep.2 with h | ⟨_, _, h⟩
     · exact h
     · exact absurd hP.once h.not_done
-  have honce : OnceDone (frameAt m0 1344) st.data.dmem :=
-    (samePRep_once (J := readJ m0 lanes pin) readJ_header hC.rep.1).mpr hP.once
-  obtain ⟨σp, dp, hps⟩ := hs.pins
+  have honce : OnceDone P.hdr st.data.dmem :=
+    (samePRep_once (J := P.readJ) readJ_header hC.rep.1).mpr hP.once
   have hSs' : Absorb.fsz ≤ Ss := Nat.le_of_add_right_le hSs
   obtain ⟨n1, n2, hmq⟩ := hJ.nums
   -- the call's precondition in the memory now
   obtain ⟨hpre, hI⟩ := hJ.callPre hC hs
-  obtain ⟨d0, x, hR, hst, hA⟩ := apreW_of_sinkCallP hs.pre hs.stack hps hs.ctx hpre hI
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
-  have hword : word st.data.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hrdi]; exact hI.env
+  obtain ⟨d0, x, hR, hst, hA⟩ := apreW_of_sinkCallP hs.pre hs.ctx hpre hI
+  have hrdi : reg m .rdi = P.env := hpre.2.1
+  have hword : word st.data.dmem (reg m .rdi) = P.hdr := by rw [hrdi]; exact hI.env
   obtain ⟨hrt, -, -, -, -, -, -, hsJ, -⟩ := id hJ.call
   have hgs := hrt.2.2.2.2.1
   -- `absorb`'s state at its load of the word
@@ -116,15 +114,15 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     fun j hj ↦ scratchRet_frame hSs' hj
   have hback := hP.past.back hpi (by omega) n2 fun j hj ↦ hmq _ (hfrm j (by omega))
   obtain ⟨xl, xc, xn⟩ := repP_shape hR
-  have hf : flagsOf (frameAt m0 1344) st.data.dmem =
-      some (flagsPtr (frameAt m0 1344) st.data.dmem, flagsLen (frameAt m0 1344) st.data.dmem) := flagsOf_done honce
+  have hf : flagsOf P.hdr st.data.dmem =
+      some (flagsPtr P.hdr st.data.dmem, flagsLen P.hdr st.data.dmem) := flagsOf_done honce
   -- the block passes `absorb`'s checks, so there is no panic
-  have hwh := whole_of_fits hs.pre hs.stack hps hs.ctx hC.rep.1 hJ.fits hR
+  have hwh := whole_of_fits hs.pre hs.ctx hC.rep.1 hJ.fits hR
   rw [hf] at hwh
   -- to the `xchgb`, writing only the stack
   have hrun : Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
-      (fun s' ↦ Stp s' ∨ ClaimAt rt Ss γ.rt x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
-        (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
+      (fun s' ↦ Stp s' ∨ ClaimAt rt Ss γ.rt x.1 P.np P.up P.ups (flagsOf P.hdr st.data.dmem)
+        (flagsDone P.hdr st.data.dmem) (callRow cx P w i) (callRows cx P w i) ka
         { m with dmem := st.data.dmem } s') st := by
     refine hback.thenR (fun _ _ h' ↦ .single (Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h'))
       fun s' ⟨hd, hB⟩ ↦ ?_
@@ -153,7 +151,7 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
       have h1 := (hL.m.regs .rsp (.ptr 0 8) (by decide +kernel)).trans (eval_ptr hb0 8)
       rw [eB] at h1
       exact h1
-    have hO : AtO ka b (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1
+    have hO : AtO ka b (callRow cx P w i) (callRows cx P w i) m1
         ⟨d, Host.addrOf (ka + Absorb.cO.i)⟩ := by
       refine atO_of_load hL hL.p.2.2.1 hL.p.2.2.2.1 hreg (hrsp.trans hrs0.symm) hdf (fun j h8 hj ↦ ?_) (fun j hj ↦ ?_)
         hgot ?_
@@ -187,9 +185,9 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
   -- memory represents the model's state, in which the block is at its first step
   obtain ⟨⟨-, d1, y, hRy, -⟩, -⟩ := id hC.rep.1
   obtain ⟨hxs, d2, z, hRz, hz, -⟩ := id hJ.pre
-  have hy := (atStart_detP (d := s.1) (ls' := (dropRun s).2) (layout_of_pin hs.pre hs.stack hps) hRz hRy
+  have hy := (atStart_detP (d := s.1) (ls' := (dropRun s).2) hs.pre.layout hRz hRy
     (lt_of_atStartP hRz hz)).mp hz
-  have hr := claimAt_repP (m := { m with dmem := st.data.dmem }) hs.pre hs.stack hps hs.ctx hpa hword hxs hsJ hR
+  have hr := claimAt_repP (m := { m with dmem := st.data.dmem }) hs.pre hs.ctx hpa hword hxs hsJ hR
     hC.rep.1 hk hs'
   exact ⟨hs', hr, hr.2.2.2.2 d1 _ y hRy hy⟩
 

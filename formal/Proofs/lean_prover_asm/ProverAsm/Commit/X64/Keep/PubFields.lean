@@ -66,52 +66,47 @@ end
 /-! ## The job with the read bytes -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- **The published model's `Pre` at the window `w`**: the window is ready for `readJobP`. The sink's invariant holds,
 no row of the window is done, and each block has its `MerklePreP`: memory represents a configuration, or the flags are
 allocated and no block is begun. It is the `Pre` that `WinRealized` gives to `SinkStepsRealized`, at the job
 `readJobP`. It is also the `Pre` of `pubReadySteps` and `pubLinearizable`, so `SinkAdmissible` can use one `Pre` for the
 three. -/
-abbrev readPReady (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (msg : List K) (pin : JPins) (a : BitVec 64) (w : Nat) : DataMem → Prop :=
-  (readJobP cx σ0 T sc lanes m0 msg pin a).Ready (keepArgs m0 msg pin.b w pin.buf).firstRow
-    (keepArgs m0 msg pin.b w pin.buf).windowRows cx.sh.b
-    (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
+abbrev Place.readPReady (P : Place) (cx : Ctx) (a : BitVec 64) (w : Nat) : DataMem → Prop :=
+  (P.readJobP cx a).Ready (P.firstRow w) P.winRows cx.sh.b (blockRows P.N P.rate P.rw cx.sh.b P.lane)
 
 /-- **`init`**: memory with the window ready represents the model's first state. -/
-theorem readPRep_init (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) (a : BitVec 64) (w : Nat) (d : DataMem)
-    (hd : readPReady cx σ0 T sc lanes m0 msg pin a w d) :
-    readPRep cx σ0 T sc lanes m0 pin w d (d, MerkleInst.l0) := by
-  have hh : codeLogOf m0 = cx.sh.h := hcx.hh.symm
-  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
-  have hwr : (keepArgs m0 msg pin.b w pin.buf).windowRows =
-      2 ^ (cx.sh.h - cx.sh.b - pin.b) * 2 ^ cx.sh.b := by
-    show 2 ^ (codeLogOf m0 - pin.b) = _
+theorem readPRep_init (h : P.Ok)
+    (hcx : P.CtxOk cx lanes) (a : BitVec 64) (w : Nat) (d : DataMem)
+    (hd : P.readPReady cx a w d) :
+    P.readPRep cx w d (d, MerkleInst.l0) := by
+  have hh : P.N = cx.sh.h := hcx.hh.symm
+  have hbb : cx.sh.b + P.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact h.kb
+  have hwr : P.winRows =
+      2 ^ (cx.sh.h - cx.sh.b - P.b) * 2 ^ cx.sh.b := by
+    show 2 ^ (P.N - P.b) = _
     rw [hh, ← Nat.pow_add]; congr 1; omega
   refine samePRep_init (s := (d, MerkleInst.l0)) (fun _ hq ↦ .inl hq)
-    (mqP_of_window (layout_of_pin h hS hps) ?_ ?_ (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hd)
-  · show (keepArgs m0 msg pin.b w pin.buf).windowRows * (w - 1) = _
+    (mqP_of_window (aT := ⟨0, 0, 0, 0, P.firstRow w, P.winRows, 0, 0, 0, [], 0, P.sink⟩) h.layout ?_ ?_ (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hd)
+  · show P.winRows * (w - 1) = _
     rw [hwr, Nat.mul_right_comm]
   · rw [hwr, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
 
 /-- **`reads`**: memory with the same bytes of the job represents the same state. The other bytes can change, or be
 unmapped. -/
 theorem readPRep_reads (w : Nat) (M M' : DataMem) (s : DataMem × (Claim → MLoc))
-    (h : readPRep cx σ0 T sc lanes m0 pin w M s)
-    (hs : ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) :
-    readPRep cx σ0 T sc lanes m0 pin w M' s :=
+    (h : P.readPRep cx w M s)
+    (hs : ∀ q, JobByte P.readJ (merkleHeap P.hdr) M q → M'.get? q = M.get? q) :
+    P.readPRep cx w M' s :=
   samePRep_reads (fun _ hq ↦ readJ_hdr hq) merkleHeap_hdr h hs
 
 /-- **`final`**: on the job's bytes the machine's memory is the model's up to `MerkleSame`. This is the `Same` of
 `readJobP`, of `pubLinearizable` and of `WinRealized`. -/
 theorem readPRep_final (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc))
-    (h : readPRep cx σ0 T sc lanes m0 pin w M s) :
-    ∃ d, MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d s.1 ∧
-      ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
+    (h : P.readPRep cx w M s) :
+    ∃ d, MerkleSame P.hdr P.Arena P.Free d s.1 ∧
+      ∀ q, JobByte P.readJ (merkleHeap P.hdr) M q → M.get? q = d.get? q :=
   samePRep_final h
 
 end

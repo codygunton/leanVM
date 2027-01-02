@@ -48,7 +48,7 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {n
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {Rd Wr : BitVec 64 → Prop} {m : MachineData}
 
-variable {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins}
+variable  {P : Place}
 
 omit [Host] in
 /-- The rows' bytes are data memory. -/
@@ -69,44 +69,44 @@ theorem rows_mapped {d : DataMem} {a : BitVec 64} (h : KsAt d a xs) {q : BitVec 
 started at `σ₀`: `SinkSees` holds of a state `σ'` that the call returned, in the memory there; the job's heap is one
 block, the flags, clear, live in `σ'` and new; the blocks and threads of `σ₀` stay. -/
 theorem claimCut_sees {cx : Ctx} {a : BitVec 64} {Ss Sc ka ki : Nat} {σ₀ : RtState} {k first : Nat} {xs : List K}
-    (hR : reg m .rdi = frameAt m0 296 ∧ word m.dmem (frameAt m0 296) = frameAt m0 1344)
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ₀ k first xs m) {s : MachineState}
+    (hR : reg m .rdi = P.env ∧ word m.dmem P.env = P.hdr)
+    (hpre : Sink.SinkCallPre rt Ss P.sink (P.readJob cx a) P.readJ
+      (merkleHeap P.hdr) σ₀ k first xs m) {s : MachineState}
     (hs : ClaimCut rt Ss Sc σ₀ st np up ups fp done first xs ka ki m s) :
-    ∃ σ' f n, SinkSees rt Ss (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-        (merkleHeap (frameAt m0 1344)) xs σ' m s.data.dmem ∧ KeepsLive σ₀ σ' ∧ SameThreads σ₀ σ' ∧
-      merkleHeap (frameAt m0 1344) s.data.dmem = [(f, n)] ∧ (f, n) ∈ σ'.live ∧ (f, n) ∉ σ₀.live ∧
+    ∃ σ' f n, SinkSees rt Ss (P.readJob cx a) P.readJ
+        (merkleHeap P.hdr) xs σ' m s.data.dmem ∧ KeepsLive σ₀ σ' ∧ SameThreads σ₀ σ' ∧
+      merkleHeap P.hdr s.data.dmem = [(f, n)] ∧ (f, n) ∈ σ'.live ∧ (f, n) ∉ σ₀.live ∧
       ∀ i < n, s.data.dmem.get? (f + BitVec.ofNat 64 i) = some 0 := by
   obtain ⟨m1, ht, hs⟩ := hs
   obtain ⟨σ', f, n, hrt', hkl, hth, hown, hunm, hol, hl, hnl, hflags⟩ := hs.runtime
   obtain ⟨hrt, -, -, -, hks, hInv, -, -, -, -, -, -, hJo, -, -, hrown, -, -, -, hfr, -⟩ := hpre
-  have hp : reg m1 .rdi = frameAt m0 1344 := by rw [ht.2.2.1, hR.1]; exact hR.2
+  have hp : reg m1 .rdi = P.hdr := by rw [ht.2.2.1, hR.1]; exact hR.2
   have hum : ∀ q, Unm m1 q → (m.dmem.get? q).isNone := fun q hq ↦ by unfold Unm at hq; rwa [ht.1] at hq
   -- a byte that was data memory and not the runtime's is not the runtime's now
   have hno : ∀ q, ¬ σ₀.own q → (m.dmem.get? q).isSome → ¬ σ'.own q := fun q h1 h2 h3 ↦ by
     rcases hown q h3 with h | h
     · exact h1 h
     · rw [Option.isNone_iff_eq_none.mp (hum q h)] at h2; cases h2
-  have hheap : merkleHeap (frameAt m0 1344) s.data.dmem = [(f, n)] := by
+  have hheap : merkleHeap P.hdr s.data.dmem = [(f, n)] := by
     obtain ⟨hw, hu, hu8, -⟩ := hol
     rw [hp] at hw hu hu8
-    have h304 : wordOf s.data.dmem (frameAt m0 1344 + BitVec.ofNat 64 mbOnce) 4 = 0 := by
+    have h304 : wordOf s.data.dmem (P.hdr + BitVec.ofNat 64 mbOnce) 4 = 0 := by
       have := hw.2
       unfold off at this
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
-    have hf : flagsPtr (frameAt m0 1344) s.data.dmem = f := by
-      show BitVec.ofNat 64 (wordOf s.data.dmem (off (frameAt m0 1344) 288) 8) = _
+    have hf : flagsPtr P.hdr s.data.dmem = f := by
+      show BitVec.ofNat 64 (wordOf s.data.dmem (off P.hdr 288) 8) = _
       rw [wordOf_of_usizeAt hu, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have hn : flagsLen (frameAt m0 1344) s.data.dmem = n := by
+    have hn : flagsLen P.hdr s.data.dmem = n := by
       unfold off at hu8
       rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hu8
       exact wordOf_of_usizeAt hu8
     unfold merkleHeap
     rw [ite_eq_left h304, hf, hn]
-  have hJm : ∀ q, readJ m0 lanes pin q → (m.dmem.get? q).isSome := fun q hq ↦ by
+  have hJm : ∀ q, P.readJ q → (m.dmem.get? q).isSome := fun q hq ↦ by
     rcases hq with hq | hq
     · exact (hInv.1 q hq).2.2.2
-    · by_cases hw : PtrWord (frameAt m0 1344) q
+    · by_cases hw : PtrWord P.hdr q
       swap
       · exact (hInv.1 q (.inl ⟨hdrW_slot hq, hw⟩)).2.2.2
       have := hInv.2.2.1 _ hw

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Finish
+public import ProverAsm.Commit.X64.Keep.Place
 public import ProverAsm.Commit.X64.Keep.Builder
 public import ProverAsm.Commit.X64.Absorb.A8
 public import ProverAsm.Contract.Commit.MerkleSinkSim
@@ -53,26 +54,6 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 section
 variable {d d' : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes : Nat} {st : Builder}
   {fp : Option (BitVec 64 × Nat)}
-
-/-- The nodes `st` holds, from the cut up, are in a memory that agrees on the nodes' buffer. -/
-theorem nodes_agree (hB : BuilderAt d p lanes st np up ups fp)
-    (ha : ∀ a, InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) a → d'.get? a = d.get? a) :
-    ∀ j i v, st.cut ≤ j → j ≤ Nat.log2 st.numLeaves → i < st.width j → st.nodes j i = some v →
-      BytesAt d' (off np (32 * (flatStart st.numLeaves j - flatStart st.numLeaves st.cut + i)))
-        (LeanVM.Protocol.KeccakHash.digestBytes v) := by
-  obtain ⟨-, ⟨K, hK, -⟩, -, -, -, -, -, -, -, -, hnw, -, hnodes, -⟩ := hB
-  intro j i v hcj hjl hiw hv t ht
-  rw [ProverAsm.Commit.X64.Finish.length_digestBytes] at ht
-  have hjK : j ≤ K := by rw [hK, Nat.log2_two_pow] at hjl; exact hjl
-  have hsl := ProverAsm.Commit.X64.Absorb.slot_lt (k := K) (c := st.cut) hcj hjK
-    (by simp only [Builder.width, hK] at hiw; exact hiw)
-  rw [← hK] at hsl
-  unfold NoWrap at hnw
-  rw [← hnodes j i v hcj hjl hiw hv t (by rw [ProverAsm.Commit.X64.Finish.length_digestBytes]; exact ht)]
-  refine ha _ ?_
-  simp only [off]
-  rw [addr_add]
-  exact ProverAsm.Runtime.inRange_add (by omega)
 
 /-- **The builder in a memory that agrees on its regions.** -/
 theorem builderAt_congr (hB : BuilderAt d p lanes st np up ups fp)

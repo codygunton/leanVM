@@ -15,7 +15,6 @@ holds the block's task `claimed` in the model's state `s2`. The claim's next thr
 nodes at the cut), `cstep_node` (the climb) and `cstep_arrive` (the unit's counter). They give `s3`. This file proves
 that the machine's memory after the `lock xadd` represents `s3` (`readPRep`).
 
-- `keepRows_eq`: the rows' bytes that the sink's call has are the rows of the model's task.
 - `samePRep_held`: a step of a task the claim holds keeps `samePRep`, if the machine's memory takes the same step
   (`memStep`). `samePRep_heldRun`: so do `n` steps (`heldRun`).
 - `rep_heldRun`: `n` steps of `memStep` represent the builder after `n` of the claim's steps (`runAbsorb`).
@@ -93,43 +92,6 @@ theorem encodeBuf_codeword {κ R : Nat} (hN : κ + R ≤ 63) (msg : List K) (nL 
     simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   rw [ProverAsm.Contract.Commit.Equiv.codewordAt_eq (κ + R) R (by omega) hN _ q l hq, Nat.add_sub_cancel]
   simp only [encodeBuf, ProverAsm.Model.Ntt.transformFrom, hl, Nat.add_sub_cancel]
-
-/-- **The rows of block `t` of the codeword that the sink's call has are those of the model's task `t`.** -/
-theorem keepRows_eq [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-    {sc : Scratches} {msg : List K} {m0 : MachineData}
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {t : Nat}
-    (ht : t < 2 ^ (codeLogOf m0 - keepLog T m0)) :
-    ProverAsm.Contract.Commit.Merkle.rowsOf (8 * rwOf m0) (keepBlk T m0 msg (t * 2 ^ keepLog T m0)) =
-      keepRows msg m0 (keepLog T m0) t := by
-  obtain ⟨-, h57, -, h8, -⟩ := plan_vals h
-  have hk : keepLog T m0 ≤ codeLogOf m0 := keepLog_le
-  have hlen : proveCommitLoc.msgLen m0 = msg.length := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlen, -⟩ := h
-    exact hlen
-  have hnl : msg.toArray.size >>> (proveCommitLoc.logN m0 - 6) = nLanesOf m0 := by
-    rw [nLanesOf, hlen, List.size_toArray, Nat.shiftRight_eq_div_pow]
-  have hrw : ProverAsm.Model.Merkle.rowWordsOf (nLanesOf m0) = rwOf m0 := rfl
-  have hκ : codeLogOf m0 - proveCommitLoc.rate m0 = proveCommitLoc.logN m0 - 6 := by
-    unfold codeLogOf; omega
-  unfold keepBlk blockRows
-  rw [rowsOf_range (r := rwOf m0) (by omega)]
-  unfold keepRows commitRows
-  rw [hnl, hrw]
-  refine List.map_congr_left fun i hi ↦ ?_
-  rw [List.mem_range] at hi
-  refine congrArg (fun l : List K ↦ l.flatMap K.toBytes) (List.map_congr_left fun l hl ↦ ?_)
-  rw [List.mem_range] at hl
-  have e1 : (i * rwOf m0 + l) / rwOf m0 = i := by
-    rw [Nat.mul_comm, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hl, Nat.add_zero]
-  have e2 : (i * rwOf m0 + l) % rwOf m0 = l := by
-    rw [Nat.mul_comm, Nat.mul_add_mod, Nat.mod_eq_of_lt hl]
-  have hq : t * 2 ^ keepLog T m0 + i < 2 ^ codeLogOf m0 := by
-    have := Nat.mul_le_mul_right (2 ^ keepLog T m0) (show t + 1 ≤ _ from ht)
-    rw [← Nat.pow_add, Nat.sub_add_cancel hk, Nat.succ_mul] at this
-    omega
-  simp only [e1, e2, hκ]
-  exact (encodeBuf_codeword (κ := proveCommitLoc.logN m0 - 6) (R := proveCommitLoc.rate m0)
-    (Nat.le_trans h57 (by decide)) msg (nLanesOf m0) (rwOf m0) _ l hq).symm
 
 /-! ## The model's steps of a task the claim holds -/
 
@@ -430,18 +392,16 @@ theorem pSegs_two_run (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64)
 /-! ## A block at its first step -/
 
 section
-variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {cx : Ctx}
+variable [Host] {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- **A block at its first step, for `absorb` and in the model.** Memory represents the configuration `x`, in which the
 block of the rows `xs` from row `first` is at its first step. Then the block's hashed builder is in order
 (`Absorb.HashedOk`). The model's three steps after the claim are the hashed builder, the climb and the arrival, as
 `XaddCall.arrive` has them. -/
-theorem block_facts {lanes : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hcx : KeepCtx cx T lanes m0 msg) {pin : JPins} {first : Nat} {xs : List K} {d d0 : DataMem} {x : MerkleConf}
-    (hRep : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (d, canonLs x.2) x)
-    (hst : AtStart (x.2 (first / 2 ^ cx.sh.b))) (hxs : xs = keepBlk T m0 msg first) (hdvd : 2 ^ cx.sh.b ∣ first) :
+theorem block_facts (h : P.Ok) (hcx : P.CtxOk cx lanes) {first : Nat} {xs : List K} {d d0 : DataMem} {x : MerkleConf}
+    (hRep : RepP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+      P.Arena P.Free 0 (d, canonLs x.2) x)
+    (hst : AtStart (x.2 (first / 2 ^ cx.sh.b))) (hxs : xs = P.blk first) (hdvd : 2 ^ cx.sh.b ∣ first) :
     Absorb.HashedOk x.1 first xs ∧
       runAbsorb cx.π 3 (.claimed (first / 2 ^ cx.sh.b * 2 ^ cx.sh.b) (cx.rows (first / 2 ^ cx.sh.b))) x.1 =
         runAbsorb keccakF1600 2 (.node 64 x.1.cut (first >>> x.1.cut)
@@ -449,13 +409,13 @@ theorem block_facts {lanes : Nat} (h : CommitPre rt S σ0 T pool wp cell sc prov
           (Absorb.hashedSt x.1 first xs) := by
   obtain ⟨-, B0, C0, B, φ, hrun⟩ := repP_run hRep
   have hlt := lt_of_atStartP hRep hst
-  have hrb : x.1.leaves.rowBytes = 8 * rwOf m0 := by rw [hrun.inv.leaves.trans hcx.hlh]; rfl
+  have hrb : x.1.leaves.rowBytes = 8 * P.rw := (congrArg LeafHasher.rowBytes (hrun.inv.leaves.trans hcx.hlh)).trans h.rowBytes
   have hfst : first / 2 ^ cx.sh.b * 2 ^ cx.sh.b = first := Nat.div_mul_cancel hdvd
   -- the call's rows are the task's
   have hrows : ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs = cx.rows (first / 2 ^ cx.sh.b) := by
-    have e := keepRows_eq (T := T) h (t := first / 2 ^ cx.sh.b) (by rw [← hcx.hh, ← hcx.hb]; exact hlt)
+    have e := hcx.hrows (first / 2 ^ cx.sh.b) (by rw [← hcx.hh, ← hcx.hb]; exact hlt)
     rw [← hcx.hb, hfst] at e
-    rw [hcx.hrows, ← hcx.hb, ← e, hrb, hxs]
+    rw [← e, hrb, hxs]
   have hstx : x.2 (first / 2 ^ cx.sh.b) =
       .start first (ProverAsm.Contract.Commit.Merkle.rowsOf x.1.leaves.rowBytes xs) := by
     rw [hrows]
@@ -473,7 +433,6 @@ end
 
 end
 
-#guard_axioms keepRows_eq
 #guard_axioms samePRep_held
 #guard_axioms samePRep_heldRun
 #guard_axioms rep_heldRun

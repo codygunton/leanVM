@@ -49,12 +49,11 @@ theorem cXs_regions [Host] {ka : Nat} {m1 : MachineData} {s : MachineState} {Out
   rw [h17, h18, show (5 : Nat) = Reg64.rdi.idx from rfl, hA.fixed.regs .rdi]
 
 /-- The flags that the builder holds in the memory `d`, once allocated: their pointer and their count. -/
-abbrev flagsHeld (m0 : MachineData) (d : DataMem) : Option (BitVec 64 × Nat) :=
-  some (flagsPtr (frameAt m0 1344) d, flagsLen (frameAt m0 1344) d)
+abbrev flagsHeld (P : Place) (d : DataMem) : Option (BitVec 64 × Nat) :=
+  some (flagsPtr P.hdr d, flagsLen P.hdr d)
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **`absorb`'s facts at `cXs` from boundary `2`.** The call is at `SinkAt2` in the state `st`, and `σ₀` is a runtime
 state that the pool's machine can be in (`SinkSees`). `D₁` is the memory of `st` with the flag of the block, task `t`,
@@ -63,98 +62,97 @@ cleared. Then
 builder of `x` and the flags in `D₁`. From an entry in `D₁` the machine is at `cXs` in `st` with `absorb`'s facts there
 (`PXs`), and the old flag was clear. These are the premises of `Absorb.cXs_clear`. The entry `m1` has the memory `D₁`,
 the call's stack and rows, and the builder's address. -/
-theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hRI : ReadImage m0) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
+theorem sinkAt2_absorbT {ka : Nat} (h : P.Ok)
+    (hRI : P.Image) (hcx : P.CtxOk cx lanes)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m st s) {σ₀ : RtState}
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {t : Nat} {D₁ : DataMem}
-    (htk : t = callRow cx m0 msg pin w i / 2 ^ cx.sh.b) (hD1 : D₁ = clearFlag (frameAt m0 1344) st.data.dmem t) :
-    ∃ d0 x m1 g, RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        d0 (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (D₁, canonLs x.2) x ∧ AtStart (x.2 t) ∧
-      AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)
-        (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1 ∧
-      AtF ka m1 Absorb.fsz σ₀ Ss (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) Absorb.cXs
-        (Absorb.PXs rt Ss σ₀ m1 (Xa m1 x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)) (Xn m1 x.1 pin.np pin.up pin.ups)
-          x.1 (flagsHeld m0 D₁) (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i)
-          (callRows cx m0 msg pin w i)) g st (rtRel σ₀.own) ∧
-      flagsDone (frameAt m0 1344) D₁ (g 27).toNat = false ∧
-      Sink.Tail { m with dmem := D₁ } m1 ∧ reg m1 .rdi = frameAt m0 1344 := by
-  have hL := layout_of_pin h hS hps
+    {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss P cx a ka w c i m st s) {σ₀ : RtState}
+    (hsees : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ₀ m st.data.dmem) {t : Nat} {D₁ : DataMem}
+    (htk : t = callRow cx P w i / 2 ^ cx.sh.b) (hD1 : D₁ = clearFlag P.hdr st.data.dmem t) :
+    ∃ d0 x m1 g, RepP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        d0 P.Arena P.Free 0 (D₁, canonLs x.2) x ∧ AtStart (x.2 t) ∧
+      AbsorbPreW rt Ss lanes σ₀ x.1 P.np P.up P.ups (flagsHeld P D₁)
+        (flagsDone P.hdr D₁) (callRow cx P w i) (callRows cx P w i) m1 ∧
+      AtF ka m1 Absorb.fsz σ₀ Ss (Xa m1 x.1 P.np P.up P.ups (flagsHeld P D₁)) Absorb.cXs
+        (Absorb.PXs rt Ss σ₀ m1 (Xa m1 x.1 P.np P.up P.ups (flagsHeld P D₁)) (Xn m1 x.1 P.np P.up P.ups)
+          x.1 (flagsHeld P D₁) (flagsDone P.hdr D₁) (callRow cx P w i)
+          (callRows cx P w i)) g st (rtRel σ₀.own) ∧
+      flagsDone P.hdr D₁ (g 27).toNat = false ∧
+      Sink.Tail { m with dmem := D₁ } m1 ∧ reg m1 .rdi = P.hdr := by
+  have hL := h.layout
   obtain ⟨s₁, h0, rfl⟩ := h2.claimed
   have hrep := h2.rep
   rw [← htk] at hrep
   rw [← htk, ← hD1] at h0
-  obtain ⟨d1, y, hRy, hy⟩ := h0.start h hS hps
+  obtain ⟨d1, y, hRy, hy⟩ := h0.start h
   rw [← htk] at hy
   have ht : t < cx.G0 := lt_of_atStartP hRy hy
   -- the memory now and the one with the flag cleared
   have hgD := samePRep_flags hL hrep h2.once
-  have hlt : t < flagsLen (frameAt m0 1344) st.data.dmem := by rw [hgD.2]; exact ht
-  have hAD : keepArena σ0 T sc lanes m0 pin (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) :=
+  have hlt : t < flagsLen P.hdr st.data.dmem := by rw [hgD.2]; exact ht
+  have hAD : P.Arena (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) :=
     hgD.1.2 t hlt
-  have hsD : SameOutside st.data.dmem D₁ (InRange (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) 1) := by
+  have hsD : SameOutside st.data.dmem D₁ (InRange (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) 1) := by
     rw [hD1]; exact clearFlag_out st.data.dmem t
-  have hmc : (D₁.get? (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t)).isSome := by
+  have hmc : (D₁.get? (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t)).isSome := by
     rw [hD1, clearFlag_get]; simp
   have hmD := samePRep_mapped hL hrep h2.once ht
   have hkp : Kept D₁ st.data.dmem := fun q hq ↦ by
-    by_cases h1 : InRange (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) 1 q
+    by_cases h1 : InRange (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) 1 q
     · rw [eq_of_sub_lt_one h1]; exact hmD
     · rwa [hsD q h1] at hq
   obtain ⟨hod, hpc, hlc⟩ := flag_words hL hAD hsD
-  have hoc : OnceDone (frameAt m0 1344) D₁ := hod.mpr h2.once
+  have hoc : OnceDone P.hdr D₁ := hod.mpr h2.once
   have hh := flag_hdr hL hAD hsD
-  have hHD : readHeap lanes m0 pin D₁ = readHeap lanes m0 pin st.data.dmem := readHeap_flag hL hAD hsD
-  have hbD : (flagsPtr (frameAt m0 1344) st.data.dmem, flagsLen (frameAt m0 1344) st.data.dmem) ∈
-      readHeap lanes m0 pin st.data.dmem := readHeap_sub (lanes := lanes) (pin := pin) _ _ (mem_merkleHeap h2.once)
-  have hiD : InRange (flagsPtr (frameAt m0 1344) st.data.dmem) (flagsLen (frameAt m0 1344) st.data.dmem)
-      (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) := ProverAsm.Runtime.inRange_add hlt
-  have hoffD : ¬ scratchRet m Ss (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) := fun hq ↦ by
+  have hHD : P.readHeap D₁ = P.readHeap st.data.dmem := readHeap_flag hL hAD hsD
+  have hbD : (flagsPtr P.hdr st.data.dmem, flagsLen P.hdr st.data.dmem) ∈
+      P.readHeap st.data.dmem := readHeap_sub _ _ (mem_merkleHeap h2.once)
+  have hiD : InRange (flagsPtr P.hdr st.data.dmem) (flagsLen P.hdr st.data.dmem)
+      (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) := ProverAsm.Runtime.inRange_add hlt
+  have hoffD : ¬ scratchRet m Ss (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) := fun hq ↦ by
     obtain ⟨σ₂, hc, -⟩ := id h0.call
     rw [← hHD] at hbD
     exact sinkCallAt_off hc hbD hiD (Or.inl hq)
   -- the block's flag is set: the claim holds the task
-  have hone : st.data.dmem.get? (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) = some 1 := by
-    have ho1 : OnceDone (frameAt m0 1344) s₁.1 := (samePRep_once (J := readJ m0 lanes pin) readJ_header h0.rep).mp hoc
-    have hloc : (claimStep cx σ0 T sc lanes m0 pin a c t s₁).2 c t =
+  have hone : st.data.dmem.get? (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) = some 1 := by
+    have ho1 : OnceDone P.hdr s₁.1 := (samePRep_once (J := P.readJ) readJ_header h0.rep).mp hoc
+    have hloc : (claimStep cx P a c t s₁).2 c t =
         some (.claimed (t * 2 ^ cx.sh.b) (cx.rows t)) :=
       (congrFun (congrFun (congrArg Prod.snd (claim_eq hL hRy ho1 hy c fun _ ↦ a)) c) t).trans (by simp)
     obtain ⟨⟨-, d3, z, hRz, -⟩, -⟩ := id hrep
     obtain ⟨-, hzt, hn⟩ := (repP_run hRz).1.1 c t _ hloc
     have hns : ¬ AtStart (z.2 t) := fun h' ↦ hn (hzt ▸ h')
-    refine (samePRep_flag (J := readJ m0 lanes pin) hL readJ_header hrep h2.once hlt hRz).trans ?_
+    refine (samePRep_flag (J := P.readJ) hL readJ_header hrep h2.once hlt hRz).trans ?_
     simp [OutFlags, hns]
   -- the call's precondition in `D₁`, from the runtime state `σ₀`
-  have hsees1 : SinkSees rt Ss (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin) (readHeap lanes m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m D₁ := by
+  have hsees1 : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ₀ m D₁ := by
     obtain ⟨hR0, hl0, hf0, hn0⟩ := hsees
     refine ⟨rtAt_flag hR0 (hl0 _ hbD) hiD hsD hmc, by rw [hHD]; exact hl0, rtFresh_flag hf0 hsD hmc,
       fun q hq ↦ hn0 q (hq.imp_right fun hq ↦ hq.imp_right fun hq ↦ ?_)⟩
     unfold JobByte at hq ⊢
     rwa [hHD] at hq
-  obtain ⟨σ, hpre0⟩ := h0.callPre h hS hps hfa
+  obtain ⟨σ, hpre0⟩ := h0.callPre h hfa
   have hpre1 := sinkCallPre_sees hpre0 (sinkSees_data (m' := { m with dmem := D₁ }) rfl hsees1)
-  have hpre := sinkCallPre_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hpre1
-  have hI := claimImage_of_readP h hRI hpre (live_of_sees hsees1)
-  obtain ⟨d0, x, hR, hst, hA⟩ := apreW_of_sinkCallP h hS hps hcx hpre hI
+  have hpre := sinkCallPre_sub (readHeap_sub) hpre1
+  have hI := claimImage_of_readP hRI hpre (live_of_sees hsees1)
+  obtain ⟨d0, x, hR, hst, hA⟩ := apreW_of_sinkCallP h hcx hpre hI
   rw [← htk] at hst
-  have hword : word D₁ (reg m .rdi) = frameAt m0 1344 := by
-    rw [show reg m .rdi = frameAt m0 296 from hpre.2.1]; exact hI.env
+  have hword : word D₁ (reg m .rdi) = P.hdr := by
+    rw [show reg m .rdi = P.env from hpre.2.1]; exact hI.env
   obtain ⟨-, -, -, -, -, hInv, -⟩ := id hpre
   -- the call's registers and stack, in the memory `dc`
   obtain ⟨d, dc, σ₁, b, fp, done, ⟨hbl, hbc, hbn⟩, hw, ⟨m1, ht1, g, hX⟩, hrcx, hag⟩ := h2.back
   have hrsp : rspOf m1 = rspOf m := (Sink.rspOf_tail ht1).trans rfl
-  have hp1 : reg m1 .rdi = frameAt m0 1344 := ht1.2.2.1.trans hw
+  have hp1 : reg m1 .rdi = P.hdr := ht1.2.2.1.trans hw
   have hT : Sink.Tail { m with dmem := D₁ } { m1 with dmem := D₁ } :=
     ⟨rfl, ht1.2.1, hp1.trans hword.symm, ht1.2.2.2⟩
-  have hA1 : AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)
-      (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+  have hA1 : AbsorbPreW rt Ss lanes σ₀ x.1 P.np P.up P.ups (flagsHeld P D₁)
+      (flagsDone P.hdr D₁) (callRow cx P w i) (callRows cx P w i)
       { m1 with dmem := D₁ } := by
-    have h1 : AbsorbPreW rt Ss lanes σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) D₁)
-        (flagsDone (frameAt m0 1344) D₁) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+    have h1 : AbsorbPreW rt Ss lanes σ₀ x.1 P.np P.up P.ups (flagsOf P.hdr D₁)
+        (flagsDone P.hdr D₁) (callRow cx P w i) (callRows cx P w i)
         { m1 with dmem := D₁ } := hA _ hT
     rwa [flagsOf_done hoc] at h1
   -- CL is clear, so the old flag was
@@ -169,20 +167,20 @@ theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc pro
       exact absurd hlow (by decide)
   obtain ⟨-, -, hdf, hsh, hbk, ⟨σ₂, _, hσ, -⟩, -⟩ := hPS (by rw [← h27]; exact hdn)
   obtain ⟨hxl, hxc, hxn⟩ := repP_shape hR
-  have hsh' : Absorb.Shape x.1 (callRows cx m0 msg pin w i) g := by
+  have hsh' : Absorb.Shape x.1 (callRows cx P w i) g := by
     unfold Absorb.Shape at hsh ⊢; rwa [hxl, hxc, ← hbl, ← hbc]
-  have hbk' : Absorb.Block x.1 (callRow cx m0 msg pin w i) g := by
+  have hbk' : Absorb.Block x.1 (callRow cx P w i) g := by
     unfold Absorb.Block at hbk ⊢; rwa [hxn, ← hbn]
   -- the ghosts' block is the call's
   obtain ⟨hxs, -⟩ := id h0.pre
   obtain ⟨hr0, hlen⟩ := rowBlock_readP h hcx hR hxs
   have h25 : (g 25).toNat = cx.sh.b := blockLog_of hsh' hbk' hr0 hlen
-  have hsr : callRow cx m0 msg pin w i >>> (g 25).toNat = t := by
+  have hsr : callRow cx P w i >>> (g 25).toNat = t := by
     rw [h25, Nat.shiftRight_eq_div_pow, htk]
   have h24 : (g 24).toNat = cx.G0 := by
     rw [hbk'.2.2.2.2, h25, hxn, Nat.shiftRight_eq_div_pow, ← G0_mul cx, Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
-  have hdt : flagsDone (frameAt m0 1344) D₁ t = false := done_of_startP h hS hps hR hst
-  have hd27 : flagsDone (frameAt m0 1344) D₁ (g 27).toNat = false := by rw [h27, hsr]; exact hdt
+  have hdt : flagsDone P.hdr D₁ t = false := done_of_startP h hR hst
+  have hd27 : flagsDone P.hdr D₁ (g 27).toNat = false := by rw [h27, hsr]; exact hdt
   -- the regions and words of `cXs` in the memory now
   have hreg := cXs_regions hX
   have hfrm : ∀ j < Absorb.fsz + 8, st.data.dmem.get? (rspOf m1 - BitVec.ofNat 64 Absorb.fsz + BitVec.ofNat 64 j) =
@@ -195,7 +193,7 @@ theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc pro
     exact fun j hj ↦ (ProverAsm.Runtime.WordAt.byte h1 hj).trans (ProverAsm.Runtime.WordAt.byte h3 hj).symm
   have hhdr : ∀ j < 328, (st.data.dmem.get? (reg m1 .rdi + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
     rw [hp1, ← hh j hj]
-    exact (readHeap_composes (msg := msg) h hS hps hfa).mapped _ _ hInv (readJ_header j hj)
+    exact (readHeap_composes h hfa).mapped _ _ hInv (readJ_header j hj)
   have hret : word st.data.dmem (rspOf m1) = g 16 := by
     have e1 := (cXs_ret hX).1
     rw [hrsp] at e1 ⊢
@@ -204,18 +202,18 @@ theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc pro
     refine (word_same fun j hj ↦ hsD _ fun h' ↦ hoffD ?_).trans hret
     rw [← eq_of_sub_lt_one h', hrsp]
     exact scratchRet_ret (ProverAsm.Runtime.inRange_add hj)
-  have hXf : ∀ j < flagsLen (frameAt m0 1344) D₁, Xa { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)
-      (off (flagsPtr (frameAt m0 1344) D₁) j) :=
-    fun j hj ↦ ⟨(flagsPtr (frameAt m0 1344) D₁, flagsLen (frameAt m0 1344) D₁),
+  have hXf : ∀ j < flagsLen P.hdr D₁, Xa { m1 with dmem := D₁ } x.1 P.np P.up P.ups (flagsHeld P D₁)
+      (off (flagsPtr P.hdr D₁) j) :=
+    fun j hj ↦ ⟨(flagsPtr P.hdr D₁, flagsLen P.hdr D₁),
       by simp [flagsHeld, builderRegions], ProverAsm.Runtime.inRange_add hj⟩
-  have hoA : off (flagsPtr (frameAt m0 1344) D₁) t = flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t := by
+  have hoA : off (flagsPtr P.hdr D₁) t = flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t := by
     unfold off; rw [hpc]
-  have hlt1 : t < flagsLen (frameAt m0 1344) D₁ := by rw [hlc]; exact hlt
+  have hlt1 : t < flagsLen P.hdr D₁ := by rw [hlc]; exact hlt
   -- `absorb`'s facts, with the entry's memory `D₁`
   have hP : Absorb.PXs rt Ss σ₀ { m1 with dmem := D₁ }
-      (Xa { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁))
-      (Xn { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups) x.1 (flagsHeld m0 D₁) (flagsDone (frameAt m0 1344) D₁)
-      (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) g st.data := by
+      (Xa { m1 with dmem := D₁ } x.1 P.np P.up P.ups (flagsHeld P D₁))
+      (Xn { m1 with dmem := D₁ } x.1 P.np P.up P.ups) x.1 (flagsHeld P D₁) (flagsDone P.hdr D₁)
+      (callRow cx P w i) (callRows cx P w i) g st.data := by
     refine ⟨hlow0.trans (Absorb.low_flag hd27).symm, h27, fun _ ↦ ⟨by rw [hsr]; exact hdt, fun f hf ↦ ?_, hdf, hsh',
       hbk', ?_, fun q hq _ ↦ ?_⟩⟩
     · rw [← Option.some.inj hf, h24]
@@ -223,55 +221,55 @@ theorem sinkAt2_absorbT {ka : Nat} (h : CommitPre rt S σ0 T pool wp cell sc pro
     · -- the flags in the memory now: those of `D₁` with the block's set
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlast⟩ := Absorb.apre_b hA1
       obtain ⟨w0, u288, u296, hmapf⟩ := hlast
-      obtain ⟨hoff, hown⟩ := Absorb.aRs_off hA1 (r := (flagsPtr (frameAt m0 1344) D₁, flagsLen (frameAt m0 1344) D₁))
+      obtain ⟨hoff, hown⟩ := Absorb.aRs_off hA1 (r := (flagsPtr P.hdr D₁, flagsLen P.hdr D₁))
         (by simp [flagsHeld, Absorb.aRs, builderRegions])
-      have hol1 : OnceLockAt D₁ (off (reg m1 .rdi) 288) (flagsHeld m0 D₁) := by
+      have hol1 : OnceLockAt D₁ (off (reg m1 .rdi) 288) (flagsHeld P D₁) := by
         refine ⟨?_, u288, ?_, hmapf⟩
         · show WordAt _ (reg m1 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 16) 4 0
           rw [BitVec.add_assoc]; exact w0
-        · show UsizeAt _ (reg m1 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 8) (flagsLen (frameAt m0 1344) D₁)
+        · show UsizeAt _ (reg m1 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 8) (flagsLen P.hdr D₁)
           rw [BitVec.add_assoc]; exact u296
-      have hol : OnceLockAt st.data.dmem (off (reg m1 .rdi) 288) (flagsHeld m0 D₁) := by
+      have hol : OnceLockAt st.data.dmem (off (reg m1 .rdi) 288) (flagsHeld P D₁) := by
         refine Absorb.onceLockAt_of_agree hol1 (fun j hj ↦ ?_) hkp
-        have e : off (reg m1 .rdi) 288 + BitVec.ofNat 64 j = frameAt m0 1344 + BitVec.ofNat 64 (288 + j) := by
+        have e : off (reg m1 .rdi) 288 + BitVec.ofNat 64 j = P.hdr + BitVec.ofNat 64 (288 + j) := by
           unfold off; rw [hp1, BitVec.add_assoc, ← BitVec.ofNat_add]
         rw [e]
         exact (hh (288 + j) (by unfold mbBytes; omega)).symm
-      refine ⟨σ₀, (flagsPtr (frameAt m0 1344) D₁, flagsLen (frameAt m0 1344) D₁),
+      refine ⟨σ₀, (flagsPtr P.hdr D₁, flagsLen P.hdr D₁),
         ⟨hsees.1.1, hsees.1.2.1, hsees.1.2.2, fun _ ho ↦ Or.inl ho⟩, ⟨fun _ hb ↦ hb, rfl, rfl⟩, hol, hoff.1,
         fun j hj ↦ ⟨Or.inr (Or.inr (hXf j hj)), hown j hj, Absorb.xa_off hA1 (hXf j hj), ?_⟩,
         (fun hf ↦ absurd hf (Option.some_ne_none _)), fun f hf ↦ Option.some.inj hf⟩
-      show st.data.dmem.get? (off (flagsPtr (frameAt m0 1344) D₁) j) =
-        some (if (flagsDone (frameAt m0 1344) D₁ j || j == callRow cx m0 msg pin w i >>> (g 25).toNat) then 1 else 0)
+      show st.data.dmem.get? (off (flagsPtr P.hdr D₁) j) =
+        some (if (flagsDone P.hdr D₁ j || j == callRow cx P w i >>> (g 25).toNat) then 1 else 0)
       rw [hsr]
       by_cases e : j = t
       · rw [e, hoA, hone]; simp
       · obtain ⟨-, _, -, -, hv, -⟩ := Absorb.apre_flags hA1
-        have hv1 : D₁.get? (off (flagsPtr (frameAt m0 1344) D₁) j) =
-            some (if flagsDone (frameAt m0 1344) D₁ j then 1 else 0) := hv j hj
+        have hv1 : D₁.get? (off (flagsPtr P.hdr D₁) j) =
+            some (if flagsDone P.hdr D₁ j then 1 else 0) := hv j hj
         have h62 := G0_le cx
         have hj' : j < cx.G0 := Nat.lt_of_lt_of_eq hj (hlc.trans hgD.2)
-        have hne : ¬ InRange (flagsPtr (frameAt m0 1344) st.data.dmem + BitVec.ofNat 64 t) 1
-            (off (flagsPtr (frameAt m0 1344) D₁) j) := fun h' ↦ by
+        have hne : ¬ InRange (flagsPtr P.hdr st.data.dmem + BitVec.ofNat 64 t) 1
+            (off (flagsPtr P.hdr D₁) j) := fun h' ↦ by
           unfold off at h'
           rw [hpc] at h'
-          exact e ((off_off_sub (flagsPtr (frameAt m0 1344) st.data.dmem) (g := j) (t := t) (by omega)
+          exact e ((off_off_sub (flagsPtr P.hdr st.data.dmem) (g := j) (t := t) (by omega)
             (by omega)).mp h')
         rw [← hsD _ hne, hv1]
         simp [e]
     · -- the flag's byte is no node and no counter
       refine (hsD q fun h' ↦ ?_).symm
-      have hq' : Xn { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups (off (flagsPtr (frameAt m0 1344) D₁) t) := by
+      have hq' : Xn { m1 with dmem := D₁ } x.1 P.np P.up P.ups (off (flagsPtr P.hdr D₁) t) := by
         rw [hoA, ← eq_of_sub_lt_one h']; exact hq
       exact Absorb.xn_not_fp hA1 rfl hlt1 hq'
   -- the cut in the memory now, its entry in that memory
   have hB := At2.reanchor hX cXs_memFree (d' := st.data.dmem) (H' := fun _ _ ↦ False)
     (Out' := OutF σ₀ Ss Absorb.fsz { m1 with dmem := D₁ }
-      (Xa { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁)))
+      (Xa { m1 with dmem := D₁ } x.1 P.np P.up P.ups (flagsHeld P D₁)))
     (P' := Absorb.PXs rt Ss σ₀ { m1 with dmem := D₁ }
-      (Xa { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups (flagsHeld m0 D₁))
-      (Xn { m1 with dmem := D₁ } x.1 pin.np pin.up pin.ups) x.1 (flagsHeld m0 D₁) (flagsDone (frameAt m0 1344) D₁)
-      (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i))
+      (Xa { m1 with dmem := D₁ } x.1 P.np P.up P.ups (flagsHeld P D₁))
+      (Xn { m1 with dmem := D₁ } x.1 P.np P.up P.ups) x.1 (flagsHeld P D₁) (flagsDone P.hdr D₁)
+      (callRow cx P w i) (callRows cx P w i))
     (fun r b n hb j hj ↦ by
       have hmap := hX.wf.mapped r b n hb j hj
       rw [hreg] at hb

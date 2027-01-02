@@ -118,37 +118,35 @@ end
 /-! ## The representation with the place -/
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {ka ki w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {ka ki w : Nat}
   {later : Claim → Nat → RtState → MachineData → Nat → MachineState → DataMem × (Claim → MLoc) → Prop}
 
 /-- **`readPRep` with the place of the model's flags** (`FlagsPlace`), `a` the model's address. -/
-def readPRepAt (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
+def readPRepAt (cx : Ctx) (P : Place)
     (a : BitVec 64) (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc)) : Prop :=
-  readPRep cx σ0 T sc lanes m0 pin w M s ∧ FlagsPlace (frameAt m0 1344) a M s
+  P.readPRep cx w M s ∧ FlagsPlace P.hdr a M s
 
 /-- **`init`**: at the window's start the model's memory is the machine's. -/
-theorem readPRepAt_init (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) (a : BitVec 64) (w : Nat) (d : DataMem)
-    (hd : readPReady cx σ0 T sc lanes m0 msg pin a w d) :
-    readPRepAt cx σ0 T sc lanes m0 pin a w d (d, MerkleInst.l0) :=
-  ⟨readPRep_init h hS hps hcx a w d hd, fun _ hb ↦ Or.inr hb⟩
+theorem readPRepAt_init (h : P.Ok)
+    (hcx : P.CtxOk cx lanes) (a : BitVec 64) (w : Nat) (d : DataMem)
+    (hd : P.readPReady cx a w d) :
+    readPRepAt cx P a w d (d, MerkleInst.l0) :=
+  ⟨readPRep_init h hcx a w d hd, fun _ hb ↦ Or.inr hb⟩
 
 /-- **`reads`**: a change outside the job's bytes keeps the header, so it keeps the machine's block. -/
 theorem readPRepAt_reads (w : Nat) (M M' : DataMem) (s : DataMem × (Claim → MLoc))
-    (h : readPRepAt cx σ0 T sc lanes m0 pin a w M s)
-    (hs : ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) :
-    readPRepAt cx σ0 T sc lanes m0 pin a w M' s := by
+    (h : readPRepAt cx P a w M s)
+    (hs : ∀ q, JobByte P.readJ (merkleHeap P.hdr) M q → M'.get? q = M.get? q) :
+    readPRepAt cx P a w M' s := by
   refine ⟨readPRep_reads w M M' s h.1 hs, fun b hb ↦ (h.2 b hb).imp_right fun hM ↦ ?_⟩
   rw [merkleHeap_hdr M M' fun q hq ↦ hs q (Or.inl (readJ_hdr hq))]
   exact hM
 
 /-- **`final`**: `readPRep_final`. -/
 theorem readPRepAt_final (w : Nat) (M : DataMem) (s : DataMem × (Claim → MLoc))
-    (h : readPRepAt cx σ0 T sc lanes m0 pin a w M s) :
-    ∃ d, MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d s.1 ∧
-      ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M.get? q = d.get? q :=
+    (h : readPRepAt cx P a w M s) :
+    ∃ d, MerkleSame P.hdr P.Arena P.Free d s.1 ∧
+      ∀ q, JobByte P.readJ (merkleHeap P.hdr) M q → M.get? q = d.get? q :=
   readPRep_final w M s h.1
 
 end

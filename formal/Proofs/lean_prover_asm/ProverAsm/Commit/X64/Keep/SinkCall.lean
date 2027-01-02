@@ -263,24 +263,22 @@ end
 /-! ## The call -/
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **`LoneInv` after a write of the call's stack and the job's bytes** that leaves the builder's header, to a memory
 that represents a state of the model. -/
-theorem lone_write (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+theorem lone_write (h : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     {rt' : Runtime} {σ σ' : RtState}
     {m : MachineData} {d d' : DataMem} {s : DataMem × (Claim → MLoc)}
-    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m d)
-    (hs : ∀ q, ¬ scratchRet m Ss q → ¬ JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) d q → d'.get? q = d.get? q)
-    (hhd : ∀ q, Hdr (frameAt m0 1344) q → d'.get? q = d.get? q)
-    (hstk : ∀ q, scratchRet m Ss q → (d'.get? q).isSome) (hr : readPRep cx σ0 T sc 4 m0 pin w d' s) :
-    LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m d' := by
-  have hh : readHeap 4 m0 pin d' = readHeap 4 m0 pin d :=
-    congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ (pinRegions 4 m0 pin).tail) (merkleHeap_hdr _ _ hhd)
-  refine hI.next hs hh fun q hq ↦ hq.elim (hstk q) fun hq ↦ job_mapped (msg := msg) h hS hps hfa hr ?_
+    (hI : LoneInv rt' Ss P.readJ P.readHeap σ σ' m d)
+    (hs : ∀ q, ¬ scratchRet m Ss q → ¬ JobByte P.readJ P.readHeap d q → d'.get? q = d.get? q)
+    (hhd : ∀ q, Hdr P.hdr q → d'.get? q = d.get? q)
+    (hstk : ∀ q, scratchRet m Ss q → (d'.get? q).isSome) (hr : P.readPRep cx w d' s) :
+    LoneInv rt' Ss P.readJ P.readHeap σ σ' m d' := by
+  have hh : P.readHeap d' = P.readHeap d :=
+    congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ P.regions.tail) (merkleHeap_hdr _ _ hhd)
+  refine hI.next hs hh fun q hq ↦ hq.elim (hstk q) fun hq ↦ job_mapped h hfa hr ?_
   unfold JobByte at hq ⊢
   rwa [hh]
 
@@ -290,40 +288,39 @@ theorem sinkAt1_call {kc ka ki : Nat}
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Whir.Closure0Closure0.code kc)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hF : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {rt' : Runtime} {σ σ' : RtState} {m : MachineData} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (ht : callRow cx m0 msg pin w i / 2 ^ cx.sh.b < cx.G0)
-    (h1 : SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st s)
-    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ' m st.data.dmem) (hsJ : ∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q) :
+    {s : DataMem × (Claim → MLoc)} (ht : callRow cx P w i / 2 ^ cx.sh.b < cx.G0)
+    (h1 : SinkAt1 rt Ss Sc P cx a ka ki w c i m st s)
+    (hI : LoneInv rt' Ss P.readJ P.readHeap σ σ' m st.data.dmem)
+    (hsees : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ' m st.data.dmem) (hsJ : ∀ q, scratchRet m Ss q → ¬ P.readJ q) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st' (segTo cx σ0 T sc 4 m0 pin a w c i 1 s) ∧
-        LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
-  obtain ⟨h0, ho, hkept, hret, d0, x, hR, hst, hA, hrun⟩ := sinkAt1_run hpc hpa hpi h hS hRI hps hcx hfa hF h1 hsees
-  have hs' : segTo cx σ0 T sc 4 m0 pin a w c i 1 s =
-      claimStep cx σ0 T sc 4 m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s :=
-    (pSegs_one_run cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i s).trans
-        (congrArg (fun t ↦ claimStep cx σ0 T sc 4 m0 pin a c t s) (callRow_task h hps hcx w i)).symm
+      (SinkAt2 rt Ss P cx a ka w c i m st' (segTo cx P a w c i 1 s) ∧
+        LoneInv rt' Ss P.readJ P.readHeap σ σ' m st'.data.dmem)) st := by
+  obtain ⟨h0, ho, hkept, hret, d0, x, hR, hst, hA, hrun⟩ := sinkAt1_run hpc hpa hpi h hRI hcx hfa hF h1 hsees
+  have hs' : segTo cx P a w c i 1 s =
+      claimStep cx P a c (callRow cx P w i / 2 ^ cx.sh.b) s :=
+    (pSegs_one_run cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+      P.Arena (fun _ ↦ a) (winTask cx P w) c i s).trans
+        (congrArg (fun t ↦ claimStep cx P a c t s) (callRow_task h hcx w i)).symm
   rw [hs']
   refine (eventually_accFrame hrun).step1.bindR fun sx ⟨hs, hk⟩ ↦ ?_
   obtain ⟨hx, hrep⟩ := hs
-  have h3 := claim_sinkAt2 hpa h hS hRI hps hcx hfa hF h0 hkept hret hsees hR hst hA hx hrep hk
-  have hat : AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) sx.data.dmem) sx := by
+  have h3 := claim_sinkAt2 hpa h hRI hcx hfa hF h0 hkept hret hsees hR hst hA hx hrep hk
+  have hat : AtomicAt Host.exe (sinkL P (ctrWords P) sx.data.dmem) sx := by
     obtain ⟨k, op, sz, h2, h3, h4, b, hb, h5⟩ := hrep.2.2.2.1
     rw [List.mem_singleton] at hb
     subst hb
     exact ⟨k, op, sz, h2, h3, h4, _, sinkL_flag _ hrep.2.1 _ hrep.2.2.1, h5⟩
-  have hh1 : ∀ q, Hdr (frameAt m0 1344) q → sx.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
+  have hh1 : ∀ q, Hdr P.hdr q → sx.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
     hk q (hdr_not_stack hsJ hq)
   have hrs := sinkAt1_rep c i m st s h1
   obtain ⟨y, hy, h4⟩ := atomicAt_word hat h3
-  have hxh : ∀ q, InRange y.1 y.2 q → ¬ Hdr (frameAt m0 1344) q := fun q hq ↦
-    sinkL_not_hdr h hS hps (fun _ hq ↦ ctrWords_in hq) hrs hh1 hy hq
-  have hxj : ∀ q, InRange y.1 y.2 q → JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) st.data.dmem q := fun q hq ↦ by
+  have hxh : ∀ q, InRange y.1 y.2 q → ¬ Hdr P.hdr q := fun q hq ↦
+    sinkL_not_hdr h (fun _ hq ↦ ctrWords_in hq) hrs hh1 hy hq
+  have hxj : ∀ q, InRange y.1 y.2 q → JobByte P.readJ P.readHeap st.data.dmem q := fun q hq ↦ by
     rcases List.mem_append.mp hy with hy | hy
     · obtain ⟨b, hb, hy⟩ := List.mem_flatMap.mp hy
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hy
@@ -333,8 +330,8 @@ theorem sinkAt1_call {kc ka ki : Nat}
       rw [e]
       exact ProverAsm.Runtime.inRange_add (List.mem_range.mp ht)
     · exact .inl (merkleJ_builder (ctrWords_in ⟨y, hy, hq⟩))
-  refine NativeRustcX64.Eventually.bind (.one (h4)) fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_)
-    (fun q hq ↦ ?_) (fun q hq ↦ h5.mapped h hS hps ht hq) h5.rep⟩)
+  refine NativeRustcX64.Eventually.bind (.one (h4)) fun s2 ⟨h5, h6⟩ ↦ .done _ (⟨h5, lone_write h hfa hI (fun q a1 a2 ↦ ?_)
+    (fun q hq ↦ ?_) (fun q hq ↦ h5.mapped h ht hq) h5.rep⟩)
   · exact (h6 q fun hq ↦ a2 (hxj q hq)).trans (hk q a1)
   · exact (h6 q fun hy' ↦ hxh q hy' hq).trans (hh1 q hq)
 
@@ -345,67 +342,66 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hcomp : Complete.CompleteRuns rt Sy 4)
     (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hF : Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss)
     (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {σ σ' : RtState}
     {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ' m st.data.dmem) :
+    (h2 : SinkAt2 rt Ss P cx a ka w c i m st s)
+    (hI : LoneInv rt' Ss P.readJ P.readHeap σ σ' m st.data.dmem)
+    (hsees : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ' m st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦
       (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) ∧ st'.data.df = false ∧
         word st'.data.dmem (rspOf m) = word m.dmem (rspOf m) ∧
-        readPRep cx σ0 T sc 4 m0 pin w st'.data.dmem
-          (runSteps (List.replicate 130 (claimStep cx σ0 T sc 4 m0 pin a c (winTask cx pin w + i))) s) ∧
-        LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
-  have hL := layout_of_pin h hS hps
-  have hups := ups_of_pin hps
-  obtain ⟨d0, x, m1, g, hR, hst, hA, hX, hclr, hT, hp1⟩ := sinkAt2_absorbT h hS hRI hps hcx hfa hF h2 hsees
-    (t := callRow cx m0 msg pin w i / 2 ^ cx.sh.b)
-    (D₁ := clearFlag (frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) rfl rfl
+        P.readPRep cx w st'.data.dmem
+          (runSteps (List.replicate 130 (claimStep cx P a c (winTask cx P w + i))) s) ∧
+        LoneInv rt' Ss P.readJ P.readHeap σ σ' m st'.data.dmem)) st := by
+  have hL := h.layout
+  have hups := h.ups
+  obtain ⟨d0, x, m1, g, hR, hst, hA, hX, hclr, hT, hp1⟩ := sinkAt2_absorbT h hRI hcx hfa hF h2 hsees
+    (t := callRow cx P w i / 2 ^ cx.sh.b)
+    (D₁ := clearFlag P.hdr st.data.dmem (callRow cx P w i / 2 ^ cx.sh.b)) rfl rfl
   obtain ⟨s₁, h0, hs⟩ := h2.claimed
   -- the call's facts in the memory with the flag cleared
-  obtain ⟨σ₁, hpre⟩ := h0.callPre h hS hps hfa
+  obtain ⟨σ₁, hpre⟩ := h0.callPre h hfa
   obtain ⟨-, -, -, -, -, hInv, -, -, -, -, -, hsJ, -⟩ := hpre
-  have hInv : MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 4 m0).cut (builder0 4 m0).leaves (readTabs m0) (keepArena σ0 T sc 4 m0 pin)
-      (keepFree T sc) (clearFlag (frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) := hInv
-  have hfit : MerkleFits (frameAt m0 1344) cx.sh.b (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i).length
+  have hInv : MerkleInv P.hdr P.np P.up P.uptr (2 ^ P.N)
+      P.cut P.lh P.readTabs P.Arena
+      P.Free (clearFlag P.hdr st.data.dmem (callRow cx P w i / 2 ^ cx.sh.b)) := hInv
+  have hfit : MerkleFits P.hdr cx.sh.b (callRow cx P w i) (callRows cx P w i).length
       s₁.1 := h0.fits
   obtain ⟨hxs, -⟩ := id h0.pre
   obtain ⟨hC, e3⟩ := block_facts h hcx hR hst hxs hfit.2.1
   have hrx := repMem_of_repP hL hInv hR
-  have hrx1 : RepMem pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut d0 m1.dmem x.1 := by
+  have hrx1 : RepMem P.np P.uptr (2 ^ P.N) P.cut d0 m1.dmem x.1 := by
     rw [hT.1]; exact hrx
   -- the claim holds the block's task in the model
-  obtain ⟨d1, y, hRy, hy⟩ := h0.start h hS hps
-  have hc : callRow cx m0 msg pin w i / 2 ^ cx.sh.b ∈ Ctx.claimBlocks (winTask cx pin w) c := by
-    rw [callRow_task h hps hcx w i]
+  obtain ⟨d1, y, hRy, hy⟩ := h0.start h
+  have hc : callRow cx P w i / 2 ^ cx.sh.b ∈ Ctx.claimBlocks (winTask cx P w) c := by
+    rw [callRow_task h hcx w i]
     have h1 := h0.lo
     have h3 := h0.hi
     exact List.mem_map.mpr ⟨i, List.mem_range'_1.mpr ⟨h1, by omega⟩, rfl⟩
-  have hcw : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) := h0.claim.2.1
+  have hcw : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - P.b) := h0.claim.2.1
   have hrep2 := h2.rep
   rw [hs] at hrep2
   -- the flag's byte
-  have htG : callRow cx m0 msg pin w i / 2 ^ cx.sh.b < cx.G0 := lt_of_atStartP hR hst
+  have htG : callRow cx P w i / 2 ^ cx.sh.b < cx.G0 := lt_of_atStartP hR hst
   have hgD := samePRep_flags hL h2.rep h2.once
-  have hAD := hgD.1.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) (by rw [hgD.2]; exact htG)
-  have hsD := clearFlag_out (p := frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)
-  have hMe : ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut q →
+  have hAD := hgD.1.2 (callRow cx P w i / 2 ^ cx.sh.b) (by rw [hgD.2]; exact htG)
+  have hsD := clearFlag_out (p := P.hdr) st.data.dmem (callRow cx P w i / 2 ^ cx.sh.b)
+  have hMe : ∀ q, InBuilder P.np P.uptr (2 ^ P.N) P.cut q →
       st.data.dmem.get? q =
-        (clearFlag (frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)).get? q := fun q hq ↦
+        (clearFlag P.hdr st.data.dmem (callRow cx P w i / 2 ^ cx.sh.b)).get? q := fun q hq ↦
     (hsD q fun h' ↦ hL.arena _ hAD (by rw [← eq_of_sub_lt_one h']; exact hq)).symm
-  have hHD : readHeap 4 m0 pin (clearFlag (frameAt m0 1344) st.data.dmem
-      (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) = readHeap 4 m0 pin st.data.dmem := readHeap_flag hL hAD hsD
+  have hHD : P.readHeap (clearFlag P.hdr st.data.dmem
+      (callRow cx P w i / 2 ^ cx.sh.b)) = P.readHeap st.data.dmem := readHeap_flag hL hAD hsD
   obtain ⟨σ₂, hcall, -⟩ := id h0.call
-  have hheap : ∀ q, HeapAt (merkleHeap (frameAt m0 1344)) st.data.dmem q → ¬ scratchRet m Ss q :=
+  have hheap : ∀ q, HeapAt (merkleHeap P.hdr) st.data.dmem q → ¬ scratchRet m Ss q :=
     fun q ⟨b, hb, hin⟩ hsq ↦ by
-      have hb' := readHeap_sub (lanes := 4) (pin := pin) _ _ hb
+      have hb' := readHeap_sub _ _ hb
       rw [← hHD] at hb'
       exact sinkCallAt_off hcall hb' hin (Or.inl hsq)
   -- the entry `m1` of `absorb`
@@ -424,11 +420,11 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
   obtain ⟨-, -, -, -, -, ⟨σ₃, fl, hσ, -, hol, -⟩, -, hB⟩ := hr.p
   -- a byte off the stack, the nodes and the counters is as at the claim
   have hf : ∀ q, ¬ scratchRet m Ss q →
-      ¬ InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut q →
+      ¬ InBuilder P.np P.uptr (2 ^ P.N) P.cut q →
       s2.data.dmem.get? q = st.data.dmem.get? q := fun q hq hnb ↦ by
-    by_cases hXn : Xn m1 x.1 pin.np pin.up pin.ups q
-    · have hdq : MerkleOwn (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-          (builder0 4 m0).cut (readTabs m0) q → m1.dmem.get? q = st.data.dmem.get? q := fun hown ↦ by
+    by_cases hXn : Xn m1 x.1 P.np P.up P.ups q
+    · have hdq : MerkleOwn P.hdr P.np P.up P.uptr (2 ^ P.N)
+          P.cut P.readTabs q → m1.dmem.get? q = st.data.dmem.get? q := fun hown ↦ by
         rw [hT.1]
         exact hsD q fun h' ↦ (hInv.1 q hown).1 (by rw [eq_of_sub_lt_one h']; exact hAD)
       obtain ⟨r, hrm, hin⟩ := hXn
@@ -448,22 +444,22 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
         have hu' : u < (x.1.numLeaves >>> j + unitNodes - 1) / unitNodes := hu
         rwa [hrx.numLeaves_eq] at hu'
     · exact hfr q fun h' ↦ h'.elim (fun h' ↦ hq (hsr q h')) hXn
-  have hrep3 : readPRep cx σ0 T sc 4 m0 pin w s2.data.dmem
-      (runSteps (List.replicate 130 (claimStep cx σ0 T sc 4 m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)))
+  have hrep3 : P.readPRep cx w s2.data.dmem
+      (runSteps (List.replicate 130 (claimStep cx P a c (callRow cx P w i / 2 ^ cx.sh.b)))
         s) := by
     rw [hs]
     refine samePRep_rest hL hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hc hcw 130 hRy hy hrep2 hR hst hrx hMe ?_
       fun q hj hnb ↦ hf q (fun hq ↦ Or.elim hj (hsJ q hq) fun hh ↦ hheap q hh hq) hnb
-    have e : runAbsorb cx.π 130 (.claimed (callRow cx m0 msg pin w i / 2 ^ cx.sh.b * 2 ^ cx.sh.b)
-        (cx.rows (callRow cx m0 msg pin w i / 2 ^ cx.sh.b))) x.1 =
-          (Absorb.absorbSt x.1 (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i), .done) :=
+    have e : runAbsorb cx.π 130 (.claimed (callRow cx P w i / 2 ^ cx.sh.b * 2 ^ cx.sh.b)
+        (cx.rows (callRow cx P w i / 2 ^ cx.sh.b))) x.1 =
+          (Absorb.absorbSt x.1 (callRow cx P w i) (callRows cx P w i), .done) :=
       absorb_claimed_rest hcx.hπ e3 (n := 127) (Nat.le_refl _)
     rw [e]
     exact hM
   -- what was data memory still is
   have hm1 : ∀ q, (st.data.dmem.get? q).isSome → (m1.dmem.get? q).isSome := fun q hm ↦ by
     rw [hT.1]
-    show ((clearFlag (frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)).get? q).isSome
+    show ((clearFlag P.hdr st.data.dmem (callRow cx P w i / 2 ^ cx.sh.b)).get? q).isSome
     rw [clearFlag_get]
     split
     · rfl
@@ -491,7 +487,7 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
     rw [← hrsp]
     exact below_apart (by show 16528 + j < 2 ^ 64; omega)
   have hrep4 := readPRep_reads w _ s3.data.dmem _ hrep3 fun q hq ↦ e7 q fun hl ↦ by
-    have hH2 : merkleHeap (frameAt m0 1344) s2.data.dmem = merkleHeap (frameAt m0 1344) st.data.dmem :=
+    have hH2 : merkleHeap P.hdr s2.data.dmem = merkleHeap P.hdr st.data.dmem :=
       merkleHeap_hdr _ _ fun q hq ↦ hf q (hdr_not_stack hsJ hq) (by
         obtain ⟨j, hj, e⟩ := hq
         rw [e]; exact (hL.hdr j hj).1)
@@ -502,9 +498,9 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
       exact hheap q ⟨b, hb, hin⟩ (hlow q hl)
   refine ⟨e1.trans (retOf_same (m := m) (m' := { m1 with dmem := s2.data.dmem }) hrsp wret),
     e2.trans (congrArg (· + 8#64) hrsp), fun r hr' ↦ (e4 r hr').trans (hT.2.2.2 r fun e ↦ ?_), e5,
-    hword3.trans wret, by rw [← callRow_task h hps hcx w i]; exact hrep4, ?_⟩
+    hword3.trans wret, by rw [← callRow_task h hcx w i]; exact hrep4, ?_⟩
   · subst e; exact absurd hr' (by decide)
-  · refine lone_write h hS hps hfa hI (fun q a1 a2 ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ e6 q (hstk2 q hq)) hrep4
+  · refine lone_write h hfa hI (fun q a1 a2 ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ e6 q (hstk2 q hq)) hrep4
     · exact (e7 q fun hl ↦ a1 (hlow q hl)).trans (hf q a1 fun hb ↦ a2 (.inl (merkleJ_builder hb)))
     · refine (e7 q fun hl ↦ hdr_not_stack hsJ hq (hlow q hl)).trans (hf q (hdr_not_stack hsJ hq) ?_)
       obtain ⟨j, hj, e⟩ := hq
@@ -520,65 +516,60 @@ theorem sink_call {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.Wea
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns rt Sy 4)
     (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss)
     (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss) (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss)
-    {σ : RtState} (hcl : ∀ n ≤ 2 ^ codeLogOf m0, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ n Full)
+    {σ : RtState} (hcl : ∀ n ≤ 2 ^ P.N, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ n Full)
     {k first : Nat} {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
-      (readHeap 4 m0 pin) σ k first xs m) (hinv : rt'.Inv σ m.dmem) :
+    (hpre : Sink.SinkCallPre rt Ss P.sink (P.readJobP cx a) P.readJ
+      P.readHeap σ k first xs m) (hinv : rt'.Inv σ m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-        Sink.SinkCallPost rt' Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-          ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m st.data) ∨ (AtStop st ∧ Full st))
-      ⟨m, (keepSink m0).entry⟩ := by
+        Sink.SinkCallPost rt' Ss σ (P.readJobP cx a) P.readJ P.readHeap
+          ((P.readJobP cx a).eff first xs m.dmem) m st.data) ∨ (AtStop st ∧ Full st))
+      ⟨m, P.sink.entry⟩ := by
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hInv, hP, hD, hF, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hfr,
     hHS⟩ := hpre
   have hFs : Absorb.fsz ≤ Ss := by omega
-  have hL := layout_of_pin h hS hps
-  have hC := readHeap_composes (msg := msg) h hS hps hfa
+  have hL := h.layout
+  have hC := readHeap_composes h hfa
   obtain ⟨hxs, d0, x, hR, hxst, hout⟩ := id hP
   -- the size of the call's block is the plan's
-  have hlen : xs.length = 2 ^ cx.sh.b * rwOf m0 := by rw [hxs, hcx.hb]; simp [keepBlk, blockRows]
-  have hrw := (log_rw_pos h).2
+  have hlen : xs.length = 2 ^ cx.sh.b * P.rw := by rw [hxs, hcx.hb]; simp [Place.blk, blockRows]
+  have hrw := h.rw0
   obtain rfl : k = cx.sh.b := by
-    have h1 : 8 * xs.length = 2 ^ k * mbRows (frameAt m0 1344) m.dmem := hF.1
-    rw [inv_rows hInv, show (builder0 4 m0).leaves.rowBytes = 8 * rwOf m0 from rfl, hlen] at h1
-    have h2 : 2 ^ k * (8 * rwOf m0) = 2 ^ cx.sh.b * (8 * rwOf m0) := by
+    have h1 : 8 * xs.length = 2 ^ k * mbRows P.hdr m.dmem := hF.1
+    rw [inv_rows hInv, h.rowBytes, hlen] at h1
+    have h2 : 2 ^ k * (8 * P.rw) = 2 ^ cx.sh.b * (8 * P.rw) := by
       rw [← h1, Nat.mul_left_comm]
     exact Nat.pow_right_injective (Nat.le_refl 2) (Nat.eq_of_mul_eq_mul_right (by omega) h2)
   have ht : first / 2 ^ cx.sh.b < cx.G0 := lt_of_atStartP hR hxst
   -- the call is that of block `i` of the window `w`
-  obtain ⟨w, i, hi, hfirst, hwin⟩ := callRow_exists h hps hcx (first := first) hF.2.1
-  have hT : 1 ≤ T := by
-    obtain ⟨-, -, -, -, hpool, -⟩ := h
-    obtain ⟨_, _, -, -, -, -, hT⟩ := hpool.1.1
-    exact hT
-  have hxs' : xs = callRows cx m0 msg pin w i := by
+  obtain ⟨w, i, hi, hfirst, hwin⟩ := callRow_exists h hcx (first := first) hF.2.1
+  have hT := h.T1
+  have hxs' : xs = callRows cx P w i := by
     rw [hxs, hfirst]
-    exact congrArg (fun k ↦ blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) k
-      (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (codeLogOf m0 - proveCommitLoc.rate m0)))
-      (callRow cx m0 msg pin w i)) hcx.hb.symm
-  have htask : first / 2 ^ cx.sh.b = winTask cx pin w + i := by rw [hfirst]; exact callRow_task h hps hcx w i
-  have hstart : AtStart (x.2 (winTask cx pin w + i)) := by rw [← htask]; exact hxst
+    exact congrArg (fun k ↦ blockRows P.N P.rate P.rw k P.lane
+      (callRow cx P w i)) hcx.hb.symm
+  have htask : first / 2 ^ cx.sh.b = winTask cx P w + i := by rw [hfirst]; exact callRow_task h hcx w i
+  have hstart : AtStart (x.2 (winTask cx P w + i)) := by rw [← htask]; exact hxst
   -- the model's state that the call's memory represents
-  have hrep : readPRep cx σ0 T sc 4 m0 pin w m.dmem (m.dmem, windowLs (winTask cx pin w) x.2) := by
-    have hr := samePRep_window (Nat.two_pow_pos (cx.sh.h - cx.sh.b - pin.b)) (t := first / 2 ^ cx.sh.b) hInv hR hout
+  have hrep : P.readPRep cx w m.dmem (m.dmem, windowLs (winTask cx P w) x.2) := by
+    have hr := samePRep_window (Nat.two_pow_pos (cx.sh.h - cx.sh.b - P.b)) (t := first / 2 ^ cx.sh.b) hInv hR hout
     rw [← hwin] at hr
     exact hr
-  have hl0 : windowLs (winTask cx pin w) x.2 (blockClaim i) = l0 (blockClaim i) := windowLs_start hstart
-  have hcall : SinkCallAt rt Ss (keepSink m0) (readJ m0 4 pin) (readHeap 4 m0 pin) σ first xs m :=
+  have hl0 : windowLs (winTask cx P w) x.2 (blockClaim i) = l0 (blockClaim i) := windowLs_start hstart
+  have hcall : SinkCallAt rt Ss P.sink P.readJ P.readHeap σ first xs m :=
     ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩
   -- the job's effect is the model's
-  have hj : (readJobP cx σ0 T sc 4 m0 msg pin a).eff = merkleEff cx (frameAt m0 1344) pin.np
-      (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) a := merkleJob_eff
-  have heff : (runSteps ((pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) (blockClaim i) i).flatten.map
-        (liftStep (blockClaim i))) (m.dmem, windowLs (winTask cx pin w) x.2)).1 =
-      (readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem := by
+  have hj : (P.readJobP cx a).eff = merkleEff cx P.hdr P.np
+      P.uptr (2 ^ P.N) P.cut P.Arena a := merkleJob_eff
+  have heff : (runSteps ((pSegs cx P.hdr P.np P.uptr (2 ^ P.N)
+      P.cut P.Arena (fun _ ↦ a) (winTask cx P w) (blockClaim i) i).flatten.map
+        (liftStep (blockClaim i))) (m.dmem, windowLs (winTask cx P w) x.2)).1 =
+      (P.readJobP cx a).eff first xs m.dmem := by
     rw [hj]
-    exact lone_eff hL hfa xs (s := (m.dmem, windowLs (winTask cx pin w) x.2)) hl0 htask
+    exact lone_eff hL hfa xs (s := (m.dmem, windowLs (winTask cx P w) x.2)) hl0 htask
   rw [pSegs_all_run] at heff
   have hrows : ∀ q, InRange (reg m .rdx) (8 * xs.length) q → ¬ σ.own q ∧ (m.dmem.get? q).isSome := fun q hq ↦ by
     rw [eq_add_of_inRange hq]
@@ -586,10 +577,10 @@ theorem sink_call {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.Wea
     refine mapped_of_bytes hks.2 _ ?_
     rw [ProverAsm.Contract.Commit.length_flatMap_toBytes]
     exact hq
-  have hI0 : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem :=
+  have hI0 : LoneInv rt' Ss P.readJ P.readHeap σ σ m m.dmem :=
     .start ⟨hrt.1, hinv, hrt.2.2⟩ hJo (fun q hq ↦ hC.mapped _ q hInv hq) hHl
-  have h0 : SinkAt0 rt Ss σ0 T sc 4 m0 msg pin cx a w (blockClaim i) i m ⟨m, (keepSink m0).entry⟩
-      (m.dmem, windowLs (winTask cx pin w) x.2) := by
+  have h0 : SinkAt0 rt Ss P cx a w (blockClaim i) i m ⟨m, P.sink.entry⟩
+      (m.dmem, windowLs (winTask cx P w) x.2) := by
     rw [hfirst, hxs'] at hcall hP hF
     rw [hfirst] at hD
     refine sinkAt0_start (blockClaim i) i σ m _ ⟨Nat.lt_succ_self i, hi, hT⟩ (Nat.le_refl i) (Nat.lt_succ_self i) hcall
@@ -598,16 +589,16 @@ theorem sink_call {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.Wea
   rw [hfirst] at ht
   rw [hxs'] at hrows
   -- the run
-  refine (sinkAt0_lone hwk hpc hpa hpi honce h hS hRI hps hcx hfa hSs hcl h0 hI0 ((hI0.weak hwk).sees hfr hrows)).bindR
+  refine (sinkAt0_lone hwk hpc hpa hpi honce h hRI hcx hfa hSs hcl h0 hI0 ((hI0.weak hwk).sees hfr hrows)).bindR
     fun s1 hs ↦ ?_
   rcases hs with ⟨h1, σ', hI1⟩ | hs
   swap
   · exact .done _ (.inr hs)
-  refine (sinkAt1_call hpc hpa hpi h hS hRI hps hcx hfa hFs ht h1 hI1 ((hI1.weak hwk).sees hfr hrows) hsJ).bindR
+  refine (sinkAt1_call hpc hpa hpi h hRI hcx hfa hFs ht h1 hI1 ((hI1.weak hwk).sees hfr hrows) hsJ).bindR
     fun s2 ⟨h2, hI2⟩ ↦ ?_
-  refine (sinkAt2_call hpa hcomp hleaf hhm hmc h hS hRI hps hcx hfa hFs hSl hSh hSm hSy h2 hI2
+  refine (sinkAt2_call hpa hcomp hleaf hhm hmc h hRI hcx hfa hFs hSl hSh hSm hSy h2 hI2
     ((hI2.weak hwk).sees hfr hrows)).monoR fun s3 ⟨e1, e2, e3, e4, e5, hrep3, hI3⟩ ↦ ?_
-  exact .inl ⟨e1, e2, lonePost h hS hps hfa hI3 hrt.1 hrt.2.2.2.1 hsJ hHS hfr hrep3 heff e3 e4 e5⟩
+  exact .inl ⟨e1, e2, lonePost h hfa hI3 hrt.1 hrt.2.2.2.1 hsJ hHS hfr hrep3 heff e3 e4 e5⟩
 
 /-- **The sink's contract from the contracts of its callees** (`sink_call`), with `calloc`'s contract, which does not
 say when it fails: the stop names the call. -/
@@ -618,15 +609,14 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
     (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns rt Sy 4)
     (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss)
     (hSh : hashManyStack Sh + Absorb.fsz ≤ Ss) (hSm : Sm + Absorb.fsz ≤ Ss) (hSy : Sy + Absorb.fsz ≤ Ss) :
-    Sink.SinkSpecTo (ClaimNull (Once.boxCalls kf)) rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
-      (readHeap 4 m0 pin) :=
+    Sink.SinkSpecTo (ClaimNull (Once.boxCalls kf)) rt Ss P.sink (P.readJobP cx a) P.readJ
+      P.readHeap :=
   fun _ _ _ _ _ hpre ↦
-    (sink_call Room.Weaker.rfl hpc hpa hpi honce hcomp hleaf hhm hmc h hS hRI hps hcx hfa hSs hSl hSh hSm hSy
+    (sink_call Room.Weaker.rfl hpc hpa hpi honce hcomp hleaf hhm hmc h hRI hcx hfa hSs hSl hSh hSm hSy
       (fun _ _ hn h0 ↦ Once.closure_at_spec hpf hcal hn h0) hpre hpre.1.2.1).mono fun _ h ↦ h.imp_right And.right
 
 end

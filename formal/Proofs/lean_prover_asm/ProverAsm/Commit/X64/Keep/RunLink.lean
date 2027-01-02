@@ -23,35 +23,35 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.M
 @[expose] public section
 
 /-- **Claim `c`'s open call `on` on the machine is its flag in the model**, and the call is on the builder's word. -/
-structure OnLink (m0 : MachineData) (s : DataMem × (Claim → RLoc)) (c : Claim) (on : Option OnceRun) : Prop where
+structure OnLink (P : Place) (s : DataMem × (Claim → RLoc)) (c : Claim) (on : Option OnceRun) : Prop where
   flag : Opens s c ↔ on ≠ none
-  word : ∀ o, on = some o → reg o.m .rdi = lockWord m0
+  word : ∀ o, on = some o → reg o.m .rdi = lockWord P
 
 section
-variable {m0 : MachineData} {s : DataMem × (Claim → RLoc)} {c c' : Claim} {on on' : Option OnceRun} {o : OnceRun}
+variable {P : Place} {s : DataMem × (Claim → RLoc)} {c c' : Claim} {on on' : Option OnceRun} {o : OnceRun}
 
-theorem OnLink.idle (h : ¬Opens s c) : OnLink m0 s c none :=
+theorem OnLink.idle (h : ¬Opens s c) : OnLink P s c none :=
   ⟨⟨fun h' ↦ absurd h' h, fun h' ↦ absurd rfl h'⟩, fun _ h ↦ by cases h⟩
 
-theorem OnLink.opener (h : Opens s c) (hw : reg o.m .rdi = lockWord m0) : OnLink m0 s c (some o) :=
+theorem OnLink.opener (h : Opens s c) (hw : reg o.m .rdi = lockWord P) : OnLink P s c (some o) :=
   ⟨⟨fun _ h ↦ (by cases h), fun _ ↦ h⟩, fun _ h ↦ by cases h; exact hw⟩
 
-theorem OnLink.opens (h : OnLink m0 s c (some o)) : Opens s c :=
+theorem OnLink.opens (h : OnLink P s c (some o)) : Opens s c :=
   h.flag.mpr fun h ↦ by cases h
 
 end
 
 section
-variable [Host] {rt : Runtime} {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {lanes : Nat} {pin : JPins}
+variable [Host] {rt : Runtime} {P : Place} {lanes : Nat}
   {cx : Ctx} {a : BitVec 64} {w : Nat} {M M' : DataMem} {γ γ' : Ghost} {s : DataMem × (Claim → RLoc)} {c c' : Claim}
 
 /-- **A RUNNING word that is not the claim's own is held by another claim**. The premise `hh` is what `CodeSteps.seg`
 says of each other claim that has taken a step: it has returned, and its call is not open, or it is at a boundary, and
 the word of its open call is held. -/
-theorem RunRep.held_of_running (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s)
-    (hr : OnceRunning M (lockWord m0)) (hc : ¬Opens s c) {held : BitVec 64 → Prop}
+theorem RunRep.held_of_running (h : RunRep rt cx P a w M γ s)
+    (hr : OnceRunning M (lockWord P)) (hc : ¬Opens s c) {held : BitVec 64 → Prop}
     (hh : ∀ c', s.2 c' ≠ runL0 c' → c' = c ∨ ¬Opens s c' ∨
-      ∃ on', OnLink m0 s c' on' ∧ ∀ o, on' = some o → held (reg o.m .rdi)) : held (lockWord m0) := by
+      ∃ on', OnLink P s c' on' ∧ ∀ o, on' = some o → held (reg o.m .rdi)) : held (lockWord P) := by
   obtain ⟨c', hc'⟩ := h.opener hr
   have hs : s.2 c' ≠ runL0 c' := fun e ↦ by
     unfold Opens at hc'

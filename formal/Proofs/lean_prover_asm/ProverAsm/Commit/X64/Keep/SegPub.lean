@@ -245,16 +245,14 @@ end
 /-! ## The cut -/
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- **The representation for the job with the read bytes, the publication apart**, at the window `w`. -/
-def readPRep (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
-    (w : Nat) : DataMem → DataMem × (Claim → MLoc) → Prop :=
-  samePRep cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
-    (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (readJ m0 lanes pin)
-    (merkleHeap (frameAt m0 1344))
+def Place.readPRep (P : Place) (cx : Ctx) (w : Nat) : DataMem → DataMem × (Claim → MLoc) → Prop :=
+  samePRep cx P.hdr P.np P.up P.uptr (2 ^ P.N) P.cut
+    P.lh P.readTabs P.Arena P.Free
+    (2 ^ (cx.sh.h - cx.sh.b - P.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - P.b)) P.readJ
+    (merkleHeap P.hdr)
 
 /-- **The return of `Once::call` on no flags is the model's allocation.** A call of the sink with the read bytes in its
 job, entered at `m` from the runtime's state `σ₀`, its memory representing the model's state `s0`. At the cut after
@@ -263,34 +261,33 @@ the call's block, by any claim `c`: the flags allocated at the model's address `
 machine's block is at some `f`. Its `G0` bytes are clear and in `keepArena`: each was the runtime's or not data memory
 at the call's entry, and the job's `Fresh` holds those (`RtFresh`). `σ'` is the runtime's state there
 (`claimCut_sees`). -/
-theorem claimCut_pstep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) {w : Nat}
+theorem claimCut_pstep (h : P.Ok)
+    (hcx : P.CtxOk cx lanes) {a : BitVec 64}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) {w : Nat}
     {σ₀ : RtState} {k first : Nat} {xs : List K} {m : MachineData}
-    (hR : reg m .rdi = frameAt m0 296 ∧ word m.dmem (frameAt m0 296) = frameAt m0 1344)
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ₀ k first xs m)
+    (hR : reg m .rdi = P.env ∧ word m.dmem P.env = P.hdr)
+    (hpre : Sink.SinkCallPre rt Ss P.sink (P.readJob cx a) P.readJ
+      (merkleHeap P.hdr) σ₀ k first xs m)
     {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
-    (hfp : fp = flagsOf (frameAt m0 1344) m.dmem)
+    (hfp : fp = flagsOf P.hdr m.dmem)
     (hA : ∀ m1, Sink.Tail m m1 → AbsorbPreW rt Ss lanes σ₀ st np up ups fp done first xs m1)
-    {s0 : DataMem × (Claim → MLoc)} (hM : readPRep cx σ0 T sc lanes m0 pin w m.dmem s0) {Sc ka ki : Nat}
+    {s0 : DataMem × (Claim → MLoc)} (hM : P.readPRep cx w m.dmem s0) {Sc ka ki : Nat}
     {s : MachineState} (hs : ClaimCut rt Ss Sc σ₀ st np up ups fp done first xs ka ki m s)
-    (hks : KeptCut (frameAt m0 1344) Ss σ₀ m s.data.dmem) (c : Claim) :
-    let s1 := liftStep c (pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a)
+    (hks : KeptCut P.hdr Ss σ₀ m s.data.dmem) (c : Claim) :
+    let s1 := liftStep c (pstep cx P.hdr P.Arena (fun _ ↦ a)
       (first / 2 ^ cx.sh.b)) s0
-    s1 = (initFlags cx (frameAt m0 1344) (fun _ ↦ a) s0.1, s0.2) ∧
-      readPRep cx σ0 T sc lanes m0 pin w s.data.dmem s1 ∧
-      ∃ σ' f, SinkSees rt Ss (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-          (merkleHeap (frameAt m0 1344)) xs σ' m s.data.dmem ∧ KeepsLive σ₀ σ' ∧ SameThreads σ₀ σ' ∧
-        merkleHeap (frameAt m0 1344) s.data.dmem = [(f, cx.G0)] ∧ (f, cx.G0) ∈ σ'.live ∧ (f, cx.G0) ∉ σ₀.live ∧
-        NoWrap f cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (f + BitVec.ofNat 64 i) ∧
+    s1 = (initFlags cx P.hdr (fun _ ↦ a) s0.1, s0.2) ∧
+      P.readPRep cx w s.data.dmem s1 ∧
+      ∃ σ' f, SinkSees rt Ss (P.readJob cx a) P.readJ
+          (merkleHeap P.hdr) xs σ' m s.data.dmem ∧ KeepsLive σ₀ σ' ∧ SameThreads σ₀ σ' ∧
+        merkleHeap P.hdr s.data.dmem = [(f, cx.G0)] ∧ (f, cx.G0) ∈ σ'.live ∧ (f, cx.G0) ∉ σ₀.live ∧
+        NoWrap f cx.G0 ∧ ∀ i < cx.G0, P.Arena (f + BitVec.ofNat 64 i) ∧
           s.data.dmem.get? (f + BitVec.ofNat 64 i) = some 0 := by
   obtain ⟨σ', f', n', hsees, hkl, hth, hheap, hl, hnl, hz⟩ := claimCut_sees hR hpre hs
   obtain ⟨-, -, -, -, -, hInv, ⟨hxs, d0, x, hRep, hst, -⟩, -, hfit, -, -, hsJ, hJo, -, -, -, -, -, -, hfr, -⟩ := hpre
   obtain ⟨hcold, hkept⟩ := hks
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hR.1]; exact hR.2
-  have hL := layout_of_pin h hS hps
+  have hword : word m.dmem (reg m .rdi) = P.hdr := by rw [hR.1]; exact hR.2
+  have hL := h.layout
   -- the block that the lock holds
   obtain ⟨f, b, n, hol, hnw, hb, hn, hbytes⟩ := cut_flags (by
     rw [hfp]; unfold flagsOf; exact ite_eq_right hcold) hs
@@ -302,20 +299,19 @@ theorem claimCut_pstep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       show (m.regs.set64 .rdi (word m.dmem (reg m .rdi))).get64 .rdi = _
       rw [get64_set64_self], fun r hr ↦ get64_set64_ne _ _ (Ne.symm hr)⟩
     have hA1 := hA m1 ht
-    have hrd : reg m1 .rdi = frameAt m0 1344 := ht.2.2.1.trans hword
+    have hrd : reg m1 .rdi = P.hdr := ht.2.2.1.trans hword
     obtain ⟨-, -, -, hlf, -, -, -, -, hNU, -⟩ := Absorb.apre_b hA1
     rw [hrd] at hlf hNU
     have hN : st.numLeaves = 2 ^ cx.sh.h := by
       rw [hcx.hh, ← inv_leaves hInv]
       exact (wordOf_of_usizeAt hNU).symm
-    have hrb : st.leaves.rowBytes = 8 * rwOf m0 := by
-      show _ = (builder0 lanes m0).leaves.rowBytes
-      rw [← inv_rows hInv]
+    have hrb : st.leaves.rowBytes = 8 * P.rw := by
+      rw [← h.rowBytes, ← inv_rows hInv]
       exact (wordOf_of_usizeAt hlf.1).symm
-    have hrw := (log_rw_pos h).2
-    have hlen : 8 * xs.length = 2 ^ cx.sh.b * (8 * rwOf m0) := by
+    have hrw := h.rw0
+    have hlen : 8 * xs.length = 2 ^ cx.sh.b * (8 * P.rw) := by
       rw [hxs, hcx.hb]
-      show 8 * ((List.range (2 ^ keepLog T m0 * rwOf m0)).map _).length = 2 ^ keepLog T m0 * (8 * rwOf m0)
+      show 8 * ((List.range (2 ^ P.k * P.rw)).map _).length = 2 ^ P.k * (8 * P.rw)
       rw [List.length_map, List.length_range, Nat.mul_left_comm]
     rw [hrb, hlen, Nat.mul_div_cancel _ (by omega)] at hb
     have hbb : b = cx.sh.b := Nat.pow_right_injective (le_refl 2) hb
@@ -323,32 +319,32 @@ theorem claimCut_pstep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     rfl
   subst hG
   obtain ⟨hw0, hu, hu8, -⟩ := hol
-  have hw : WordAt s.data.dmem (frameAt m0 1344 + BitVec.ofNat 64 mbOnce) 4 0 := by
+  have hw : WordAt s.data.dmem (P.hdr + BitVec.ofNat 64 mbOnce) 4 0 := by
     have := hw0
     unfold off at this
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
-  have hp : WordAt s.data.dmem (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr) 8 f.toNat :=
+  have hp : WordAt s.data.dmem (P.hdr + BitVec.ofNat 64 mbFlagsPtr) 8 f.toNat :=
     ProverAsm.Bus.X64.wordAt_of_usizeAt hu
-  have hnw8 : WordAt s.data.dmem (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsLen) 8 cx.G0 := by
+  have hnw8 : WordAt s.data.dmem (P.hdr + BitVec.ofNat 64 mbFlagsLen) 8 cx.G0 := by
     have := ProverAsm.Bus.X64.wordAt_of_usizeAt hu8
     unfold off at this
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
   -- it is the job's heap
   have hff : (f', n') = (f, cx.G0) := by
-    have e : flagsPtr (frameAt m0 1344) s.data.dmem = f := by
+    have e : flagsPtr P.hdr s.data.dmem = f := by
       unfold flagsPtr; rw [hp.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have e' : flagsLen (frameAt m0 1344) s.data.dmem = cx.G0 := hnw8.2
+    have e' : flagsLen P.hdr s.data.dmem = cx.G0 := hnw8.2
     unfold merkleHeap at hheap
     rw [ite_eq_left hw.2, e, e'] at hheap
     exact (List.cons.inj hheap).1.symm
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hff
   -- in the job's `Fresh`
-  have har : ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (f' + BitVec.ofNat 64 i) := fun i hi ↦
+  have har : ∀ i < cx.G0, P.Arena (f' + BitVec.ofNat 64 i) := fun i hi ↦
     hfr _ ((hbytes i hi).imp_right .inl)
-  have hJm : ∀ q, readJ m0 lanes pin q → (m.dmem.get? q).isSome := fun q hq ↦ by
+  have hJm : ∀ q, P.readJ q → (m.dmem.get? q).isSome := fun q hq ↦ by
     rcases hq with hq | hq
     · exact (hInv.1 q hq).2.2.2
-    · by_cases hw : PtrWord (frameAt m0 1344) q
+    · by_cases hw : PtrWord P.hdr q
       swap
       · exact (hInv.1 q (.inl ⟨hdrW_slot hq, hw⟩)).2.2.2
       have := hInv.2.2.1 _ hw

@@ -145,8 +145,7 @@ theorem claimCut_ret {ka ki Sc : Nat} {s : MachineState}
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- **A sink call's precondition in the memory at the return of its `Once::call`**, entered at `m` from the runtime
 state `σ₀`:
@@ -156,42 +155,41 @@ state `σ₀`:
 - the machine's part of the precondition holds of the memory, for the state that `Once::call` returned. The call's rows
   are the same (`KeptCut`). The new block's bytes were the runtime's or not data memory (`cut_flags`), so the block is
   off the call's stack and its rows. -/
-theorem claimCut_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hRI : ReadImage m0) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {a : BitVec 64} {σ₀ : RtState} {k first : Nat}
+theorem claimCut_call (h : P.Ok)
+    (hRI : P.Image) {a : BitVec 64} {σ₀ : RtState} {k first : Nat}
     {xs : List K} {m : MachineData}
-    (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (readHeap lanes m0 pin) σ₀ k first xs m)
-    (hlive : ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live) {b : Builder} {done : Nat → Bool} {Sc ka ki : Nat}
+    (hpre : Sink.SinkCallPre rt Ss P.sink (P.readJobP cx a) P.readJ
+      P.readHeap σ₀ k first xs m)
+    (hlive : ∀ r ∈ P.regions.tail, r ∈ σ₀.live) {b : Builder} {done : Nat → Bool} {Sc ka ki : Nat}
     {s : MachineState}
-    (hcut : ClaimCut rt Ss Sc σ₀ b pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem) done first xs ka ki m s)
-    (hk : KeptCut (frameAt m0 1344) Ss σ₀ m s.data.dmem) :
-    word m.dmem (reg m .rdi) = frameAt m0 1344 ∧ OnceDone (frameAt m0 1344) s.data.dmem ∧
-      KeptOff (readJobP cx σ0 T sc lanes m0 msg pin a).Fresh m.dmem s.data.dmem ∧
-      ∃ σ', SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ' first xs
+    (hcut : ClaimCut rt Ss Sc σ₀ b P.np P.up P.ups (flagsOf P.hdr m.dmem) done first xs ka ki m s)
+    (hk : KeptCut P.hdr Ss σ₀ m s.data.dmem) :
+    word m.dmem (reg m .rdi) = P.hdr ∧ OnceDone P.hdr s.data.dmem ∧
+      KeptOff (P.readJobP cx a).Fresh m.dmem s.data.dmem ∧
+      ∃ σ', SinkCallAt rt Ss P.sink P.readJ P.readHeap σ' first xs
           { m with dmem := s.data.dmem } ∧
-        RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ' s.data.dmem := by
-  have hpM := sinkCallPre_sub (readHeap_sub (lanes := lanes) (m0 := m0) (pin := pin)) hpre
-  have hI := claimImage_of_readP h hRI hpM hlive
+        RtFresh (P.readJobP cx a) σ' s.data.dmem := by
+  have hpM := sinkCallPre_sub (readHeap_sub) hpre
+  have hI := claimImage_of_readP hRI hpM hlive
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, -, -, -, -, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hfr, hHS⟩ :=
     id hpre
-  have hrdi' : reg m .rdi = frameAt m0 296 := hrdi
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hrdi']; exact hI.env
+  have hrdi' : reg m .rdi = P.env := hrdi
+  have hword : word m.dmem (reg m .rdi) = P.hdr := by rw [hrdi']; exact hI.env
   -- no flags at the entry, so the call is one of `readJob`
-  have hpre1 : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc lanes m0 msg pin a) (readJ m0 lanes pin)
-      (merkleHeap (frameAt m0 1344)) σ₀ k first xs m := by
+  have hpre1 : Sink.SinkCallPre rt Ss P.sink (P.readJob cx a) P.readJ
+      (merkleHeap P.hdr) σ₀ k first xs m := by
     obtain ⟨g1, g2, g3, g4, g5, g6, ⟨hxs, d1, x1, hR1, hst1, hout⟩, g8⟩ := id hpM
     rcases hR1 with hR1 | hP1
     · exact ⟨g1, g2, g3, g4, g5, g6, ⟨hxs, d1, x1, hR1, hst1, hout⟩, g8⟩
-    · exact absurd (pub_facts (layout_of_pin h hS hps) hP1).1 hk.1
+    · exact absurd (pub_facts h.layout hP1).1 hk.1
   obtain ⟨σ', _, _, ⟨hrt', hl', hfr', hown'⟩, hkl, -⟩ := claimCut_sees ⟨hrdi', hI.env⟩ hpre1 hcut
   -- the flags' block, its bytes the runtime's or not data memory at the entry
-  have hnone : flagsOf (frameAt m0 1344) m.dmem = none := by unfold flagsOf; exact ite_eq_right hk.1
+  have hnone : flagsOf P.hdr m.dmem = none := by unfold flagsOf; exact ite_eq_right hk.1
   obtain ⟨f, _, n, hol, -, -, -, hnew⟩ := cut_flags hnone hcut
   rw [hword] at hol
   have hheap := heap_of_onceLock hol
-  have ho : OnceDone (frameAt m0 1344) s.data.dmem := by
-    have hmem : (f, n) ∈ merkleHeap (frameAt m0 1344) s.data.dmem := by
+  have ho : OnceDone P.hdr s.data.dmem := by
+    have hmem : (f, n) ∈ merkleHeap P.hdr s.data.dmem := by
       rw [hheap]; exact List.mem_singleton_self _
     exact (mem_merkleHeap_iff.mp hmem).1
   -- a byte of data memory that is not the runtime's stays data memory
@@ -224,7 +222,7 @@ theorem claimCut_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [← eq_add_of_inRange hq] at this
     exact this (readJ_hdr (hdr_of_sub (o := mbFlagsPtr) (n := 20) (by decide) hl))
   refine ⟨hword, ho, fun q hq hm ↦ hmap q (fun hw ↦ hq (hfr q (.inl hw))) hm, σ', ?_, hfr'⟩
-  have hc : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ₀ first xs m :=
+  have hc : SinkCallAt rt Ss P.sink P.readJ P.readHeap σ₀ first xs m :=
     ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩
   refine sinkCallAt_change hc (fun q hq ↦ hmap q (hstk q hq).1 (hstk q hq).2) hsame hrt' (fun r hr ↦ ?_)
     (fun q hq ↦ hown' q (hq.imp_right fun hq ↦ hq.imp_right fun hq ↦ Or.inl hq)) fun r hr ↦ ?_

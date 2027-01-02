@@ -26,17 +26,17 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Model.M
 @[expose] public section
 
 /-- The link of a claim reads only its own local state. -/
-theorem OnLink.of_loc {m0 : MachineData} {s s' : DataMem × (Claim → RLoc)} {c : Claim} {on : Option OnceRun}
-    (h : OnLink m0 s c on) (he : s'.2 c = s.2 c) : OnLink m0 s' c on :=
+theorem OnLink.of_loc {P : Place} {s s' : DataMem × (Claim → RLoc)} {c : Claim} {on : Option OnceRun}
+    (h : OnLink P s c on) (he : s'.2 c = s.2 c) : OnLink P s' c on :=
   ⟨⟨fun ho ↦ h.flag.mp (by unfold Opens at ho ⊢; rwa [he] at ho),
     fun ho ↦ by have h' := h.flag.mpr ho; unfold Opens at h' ⊢; rwa [he]⟩, h.word⟩
 
 section
-variable {D : Disp} {m0 : MachineData} {C C' : Conf} {s s' : DataMem × (Claim → RLoc)} {w n k : Nat} {d : DataMem}
+variable {D : Disp} {P : Place} {C C' : Conf} {s s' : DataMem × (Claim → RLoc)} {w n k : Nat} {d : DataMem}
   {γ : Ghost}
 
 /-- **At the start** no claim runs and no call is open. -/
-theorem Linked.init (ht : ∀ v, C.thr v = none) (hs : s.2 = runL0) : Linked m0 C s where
+theorem Linked.init (ht : ∀ v, C.thr v = none) (hs : s.2 = runL0) : Linked P C s where
   run := fun v r hr ↦ by rw [ht v] at hr; cases hr
   open_ := fun c hc ↦ by
     unfold Opens at hc
@@ -66,9 +66,9 @@ theorem moved_runs {x : Option Running} (hm : C.Moved D w x d γ n C') {v : Nat}
 
 /-- **A claim ends a segment**: worker `w` ran the claim `r.c`, the model changed that claim's local state alone, and
 the claim has its link after the move. -/
-theorem Linked.move (h : Linked m0 C s) {r : Running} (hr : C.thr w = some r) {st : MachineState}
+theorem Linked.move (h : Linked P C s) {r : Running} (hr : C.thr w = some r) {st : MachineState}
     {on : Option OnceRun} (hm : C.Moved D w (some { r with left := k, st := st, once := on }) d γ n C')
-    (hloc : ∀ c, c ≠ r.c → s'.2 c = s.2 c) (hl : OnLink m0 s' r.c on) : Linked m0 C' s' := by
+    (hloc : ∀ c, c ≠ r.c → s'.2 c = s.2 c) (hl : OnLink P s' r.c on) : Linked P C' s' := by
   have hw : C'.thr w = some { r with left := k, st := st, once := on } := hm.2.2.2.1
   have hwk := (h.run w r hr).1
   refine ⟨fun v r' hr' ↦ ?_, fun c hc ↦ ?_⟩
@@ -96,8 +96,8 @@ theorem Linked.move (h : Linked m0 C s) {r : Running} (hr : C.thr w = some r) {s
       exact ⟨v, r', h1, e1⟩
 
 /-- **A worker takes a claim**, which has no call open and has taken no step. -/
-theorem Linked.start (h : Linked m0 C s) (hr : C.thr w = none) {r : Running} (hwk : r.c.worker = w)
-    (hon : r.once = none) (hs : s.2 r.c = runL0 r.c) (hm : C.Moved D w (some r) d γ n C') : Linked m0 C' s := by
+theorem Linked.start (h : Linked P C s) (hr : C.thr w = none) {r : Running} (hwk : r.c.worker = w)
+    (hon : r.once = none) (hs : s.2 r.c = runL0 r.c) (hm : C.Moved D w (some r) d γ n C') : Linked P C' s := by
   have hw : C'.thr w = some r := hm.2.2.2.1
   have hidle : ¬Opens s r.c := fun ho ↦ by
     unfold Opens at ho
@@ -121,8 +121,8 @@ theorem Linked.start (h : Linked m0 C s) (hr : C.thr w = none) {r : Running} (hw
     exact ⟨v, r', h1, e1⟩
 
 /-- **A claim returns**, with no call open. -/
-theorem Linked.stop (h : Linked m0 C s) {r : Running} (hr : C.thr w = some r) (hon : r.once = none)
-    (hm : C.Moved D w none d γ n C') : Linked m0 C' s := by
+theorem Linked.stop (h : Linked P C s) {r : Running} (hr : C.thr w = some r) (hon : r.once = none)
+    (hm : C.Moved D w none d γ n C') : Linked P C' s := by
   have hw : C'.thr w = none := hm.2.2.2.1
   refine ⟨fun v r' hr' ↦ ?_, fun c hc ↦ ?_⟩
   · have hv : v ≠ w := fun hv ↦ by
@@ -142,8 +142,8 @@ theorem Linked.stop (h : Linked m0 C s) {r : Running} (hr : C.thr w = some r) (h
     exact ⟨v, r', h1, e1⟩
 
 /-- **A held word is the builder's**, and the claim that holds it is the model's opener. -/
-theorem Linked.held (h : Linked m0 C s) {b : BitVec 64} (hb : C.held w b) :
-    b = lockWord m0 ∧ ∃ c o, c.worker ≠ w ∧ OnLink m0 s c (some o) ∧ reg o.m .rdi = b := by
+theorem Linked.held (h : Linked P C s) {b : BitVec 64} (hb : C.held w b) :
+    b = lockWord P ∧ ∃ c o, c.worker ≠ w ∧ OnLink P s c (some o) ∧ reg o.m .rdi = b := by
   obtain ⟨v, r, o, hv, hr, ho, rfl⟩ := hb
   obtain ⟨hwk, hl⟩ := h.run v r hr
   rw [ho] at hl
@@ -151,8 +151,8 @@ theorem Linked.held (h : Linked m0 C s) {b : BitVec 64} (hb : C.held w b) :
 
 /-- **Each other claim that has a call open holds its word**: what a waiting claim of worker `w` needs of the
 machine. -/
-theorem Linked.opener_held (h : Linked m0 C s) {r : Running} (hr : C.thr w = some r) (c' : Claim) :
-    c' = r.c ∨ ¬Opens s c' ∨ ∃ on', OnLink m0 s c' on' ∧ ∀ o, on' = some o → C.held w (reg o.m .rdi) := by
+theorem Linked.opener_held (h : Linked P C s) {r : Running} (hr : C.thr w = some r) (c' : Claim) :
+    c' = r.c ∨ ¬Opens s c' ∨ ∃ on', OnLink P s c' on' ∧ ∀ o, on' = some o → C.held w (reg o.m .rdi) := by
   by_cases hc : Opens s c'
   · obtain ⟨v, r', hr', rfl⟩ := h.open_ c' hc
     by_cases hv : v = w

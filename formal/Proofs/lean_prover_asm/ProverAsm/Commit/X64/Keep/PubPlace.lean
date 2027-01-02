@@ -27,29 +27,29 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 /-- **The boundary `B` of the call entered at `m`, with the call's stack off the hole and the model's flags at `a` or in
 the machine's block.** -/
-structure HoleAt (m0 : MachineData) (a : BitVec 64) (Ss : Nat) (m : MachineData)
+structure HoleAt (P : Place) (a : BitVec 64) (Ss : Nat) (m : MachineData)
     (B : MachineState → DataMem × (Claim → MLoc) → Prop) (st : MachineState) (s : DataMem × (Claim → MLoc)) :
     Prop where
   base : B st s
   off : ∀ q, scratchRet m Ss q → ¬ InHole q
-  place : FlagsPlace (frameAt m0 1344) a st.data.dmem s
+  place : FlagsPlace P.hdr a st.data.dmem s
 
 section
 variable [Host]
 
 /-- The model's state after segment `b` of block `i`'s call. -/
-noncomputable abbrev segTo (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (pin : JPins) (a : BitVec 64) (w : Nat) (c : Claim) (i b : Nat) (s : DataMem × (Claim → MLoc)) :
+noncomputable abbrev segTo (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w : Nat) (c : Claim) (i b : Nat) (s : DataMem × (Claim → MLoc)) :
     DataMem × (Claim → MLoc) :=
-  runSteps (((pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-    (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b []).map
+  runSteps (((pSegs cx P.hdr P.np P.uptr (2 ^ P.N)
+    P.cut P.Arena (fun _ ↦ a) (winTask cx P w) c i).getD b []).map
       (liftStep c)) s
 
 /-- The number of segments of block `i`'s call. -/
-noncomputable abbrev segCount (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (pin : JPins) (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat) : Nat :=
-  (pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).length
+noncomputable abbrev segCount (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat) : Nat :=
+  (pSegs cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+    P.Arena (fun _ ↦ a) (winTask cx P w) c i).length
 
 end
 
@@ -72,18 +72,17 @@ theorem pSegs_sub {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N 
   exact mem_flatten_getD hf
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-! ## The header -/
 
 /-- The nodes' buffer has no byte of the header. -/
-theorem nodes_not_hdr (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {q : BitVec 64}
-    (hq : InRange pin.np (32 * ((2 * 2 ^ codeLogOf m0) >>> (builder0 lanes m0).cut - 1)) q) :
-    ¬ Hdr (frameAt m0 1344) q := by
+theorem nodes_not_hdr (h : P.Ok)
+    {q : BitVec 64}
+    (hq : InRange P.np (32 * ((2 * 2 ^ P.N) >>> P.cut - 1)) q) :
+    ¬ Hdr P.hdr q := by
   rintro ⟨j, hj, rfl⟩
-  obtain ⟨-, -, -, -, hnw, hap⟩ := inv_of_pin h hS hps
+  obtain ⟨_, -, -, -, -, hnw, hap⟩ := h.inv
   unfold merkleRegions at hnw hap
   have hw0 := hnw _ List.mem_cons_self
   have hw1 := hnw _ (List.mem_cons_of_mem _ List.mem_cons_self)
@@ -91,23 +90,22 @@ theorem nodes_not_hdr (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   exact not_inRange_both (h0r _ List.mem_cons_self) hw0 hw1 (ProverAsm.Runtime.inRange_add hj) hq
 
 /-- The words `sinkL` of a memory with the header of `D` have no byte of the header, once `D` has the flags. -/
-theorem sinkL_not_hdr (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
+theorem sinkL_not_hdr (h : P.Ok)
     {C : List (BitVec 64 × Nat)}
     (hC : ∀ q, InWords C q →
-      InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut q) {D d : DataMem}
-    {s : DataMem × (Claim → MLoc)} (hrep : readPRep cx σ0 T sc lanes m0 pin w D s)
-    (hd : ∀ q, Hdr (frameAt m0 1344) q → d.get? q = D.get? q) {x : BitVec 64 × Nat} (hx : x ∈ sinkL m0 C d)
-    {q : BitVec 64} (hq : InRange x.1 x.2 q) : ¬ Hdr (frameAt m0 1344) q := by
+      InBuilder P.np P.uptr (2 ^ P.N) P.cut q) {D d : DataMem}
+    {s : DataMem × (Claim → MLoc)} (hrep : P.readPRep cx w D s)
+    (hd : ∀ q, Hdr P.hdr q → d.get? q = D.get? q) {x : BitVec 64 × Nat} (hx : x ∈ sinkL P C d)
+    {q : BitVec 64} (hq : InRange x.1 x.2 q) : ¬ Hdr P.hdr q := by
   rintro ⟨j, hj, e⟩
-  have hL := layout_of_pin h hS hps
+  have hL := h.layout
   rcases List.mem_append.mp hx with hx | hx
   · obtain ⟨b, hb, hx⟩ := List.mem_flatMap.mp hx
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
     rw [merkleHeap_hdr D d hd] at hb
     obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hb
     have hf := (samePRep_flags hL hrep ho).1.2 t (List.mem_range.mp ht)
-    have e1 : q = flagsPtr (frameAt m0 1344) D + BitVec.ofNat 64 t := eq_of_sub_lt_one hq
+    have e1 : q = flagsPtr P.hdr D + BitVec.ofNat 64 t := eq_of_sub_lt_one hq
     rw [← e1, e] at hf
     exact (hL.hdr j hj).2.1 hf
   · have hb := hC q ⟨x, hx, hq⟩
@@ -120,30 +118,29 @@ variable {m : MachineData} {B B' : MachineState → DataMem × (Claim → MLoc) 
   {s : DataMem × (Claim → MLoc)}
 
 /-- **The field `stable`** with the place, from the boundary's: the new memory's representation has the place. -/
-theorem HoleAt.stable (hH : HoleAt m0 a Ss m B st s) {M' : DataMem} {s' : DataMem × (Claim → MLoc)}
-    (hM : readPRepAt cx σ0 T sc lanes m0 pin a w M' s')
-    (hB : readPRep cx σ0 T sc lanes m0 pin w M' s' → B ⟨{ st.data with dmem := M' }, st.pc⟩ s') :
-    HoleAt m0 a Ss m B ⟨{ st.data with dmem := M' }, st.pc⟩ s' :=
+theorem HoleAt.stable (hH : HoleAt P a Ss m B st s) {M' : DataMem} {s' : DataMem × (Claim → MLoc)}
+    (hM : readPRepAt cx P a w M' s')
+    (hB : P.readPRep cx w M' s' → B ⟨{ st.data with dmem := M' }, st.pc⟩ s') :
+    HoleAt P a Ss m B ⟨{ st.data with dmem := M' }, st.pc⟩ s' :=
   ⟨hB hM.1, hH.off, hM.2⟩
 
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-! ## The later boundaries -/
 
 /-- A call's stack off the job's bytes has no byte of the header. -/
-theorem hdr_not_stack {m : MachineData} (hsJ : ∀ q, scratchRet m Ss q → ¬ readJ m0 lanes pin q) {q : BitVec 64}
-    (hq : Hdr (frameAt m0 1344) q) : ¬ scratchRet m Ss q := fun hs ↦ by
+theorem hdr_not_stack {m : MachineData} (hsJ : ∀ q, scratchRet m Ss q → ¬ P.readJ q) {q : BitVec 64}
+    (hq : Hdr P.hdr q) : ¬ scratchRet m Ss q := fun hs ↦ by
   obtain ⟨j, hj, rfl⟩ := hq
   exact hsJ _ hs (readJ_header j hj)
 
 /-- Boundary `2` has them too. -/
 theorem SinkAt2.stack {ka : Nat} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m st s) :
-    (∀ q, scratchRet m Ss q → ¬ readJ m0 lanes pin q) ∧ c.start ≤ i ∧ i < c.stop := by
+    {s : DataMem × (Claim → MLoc)} (h2 : SinkAt2 rt Ss P cx a ka w c i m st s) :
+    (∀ q, scratchRet m Ss q → ¬ P.readJ q) ∧ c.start ≤ i ∧ i < c.stop := by
   obtain ⟨s₁, h0, -⟩ := h2.claimed
   obtain ⟨σ, ⟨-, -, -, -, -, -, -, hsJ, -⟩, -⟩ := h0.call
   exact ⟨hsJ, h0.lo, h0.hi⟩

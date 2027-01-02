@@ -134,8 +134,7 @@ theorem claim_cold_lone {Full : MachineState → Prop} {rt' : Runtime} (hwk : Ro
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **From boundary `0` to boundary `1` of a call alone**. A warm call makes no step, and a cold one stops only in
 `Full`. The invariant is that of a runtime `rt'` with a stronger invariant than the start's. -/
@@ -144,58 +143,57 @@ theorem sinkAt0_lone {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (honce : OnceCallSpec rt' (Sc + Once.closureFrame))
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hSs : OnceInit.initStack Sc + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData}
     {s : DataMem × (Claim → MLoc)} {σ : RtState}
-    (hcl : ∀ n ≤ 2 ^ codeLogOf m0, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ n Full)
-    (h0 : SinkAt0 rt Ss σ0 T sc 4 m0 msg pin cx a w c i m ⟨m, (keepSink m0).entry⟩ s)
-    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ m m.dmem)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ m m.dmem) :
-    Eventually (step1 Host.exe) (fun st₁ ↦ (SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m st₁
-        (segTo cx σ0 T sc 4 m0 pin a w c i 0 s) ∧
-      ∃ σ', LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st₁.data.dmem) ∨ (AtStop st₁ ∧ Full st₁))
-      ⟨m, (keepSink m0).entry⟩ := by
-  by_cases ho : OnceDone (frameAt m0 1344) m.dmem
-  · have e : segTo cx σ0 T sc 4 m0 pin a w c i 0 s = s :=
-      samePRep_seg0 (J := readJ m0 4 pin) readJ_header h0.rep ho (fun _ ↦ a) (winTask cx pin w) c i
+    (hcl : ∀ n ≤ 2 ^ P.N, n < 2 ^ 63 → 0 < n → Once.ClosureAt rt' Sc σ n Full)
+    (h0 : SinkAt0 rt Ss P cx a w c i m ⟨m, P.sink.entry⟩ s)
+    (hI : LoneInv rt' Ss P.readJ P.readHeap σ σ m m.dmem)
+    (hsees : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ m m.dmem) :
+    Eventually (step1 Host.exe) (fun st₁ ↦ (SinkAt1 rt Ss Sc P cx a ka ki w c i m st₁
+        (segTo cx P a w c i 0 s) ∧
+      ∃ σ', LoneInv rt' Ss P.readJ P.readHeap σ σ' m st₁.data.dmem) ∨ (AtStop st₁ ∧ Full st₁))
+      ⟨m, P.sink.entry⟩ := by
+  by_cases ho : OnceDone P.hdr m.dmem
+  · have e : segTo cx P a w c i 0 s = s :=
+      samePRep_seg0 (J := P.readJ) readJ_header h0.rep ho (fun _ ↦ a) (winTask cx P w) c i
     exact .done _ (.inl ⟨by rw [e]; exact Or.inl ⟨h0, ho⟩, σ, hI⟩)
-  obtain ⟨σ1, hp1⟩ := h0.callPre h hS hps hfa
-  have hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
-      (readHeap 4 m0 pin) σ cx.sh.b (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m :=
+  obtain ⟨σ1, hp1⟩ := h0.callPre h hfa
+  have hpre : Sink.SinkCallPre rt Ss P.sink (P.readJobP cx a) P.readJ
+      P.readHeap σ cx.sh.b (callRow cx P w i) (callRows cx P w i) m :=
     sinkCallPre_sees hp1 hsees
   have hpre' := sinkCallPre_sub readHeap_sub hpre
-  have hIm := claimImage_of_readP h hRI hpre' (live_of_sees hsees)
-  obtain ⟨d0, x, hRep, -, hA⟩ := apreW_of_sinkCallP h hS hps hcx hpre' hIm
-  have hrdi : reg m .rdi = frameAt m0 296 := hpre.2.1
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by rw [hrdi]; exact hIm.env
+  have hIm := claimImage_of_readP hRI hpre' (live_of_sees hsees)
+  obtain ⟨d0, x, hRep, -, hA⟩ := apreW_of_sinkCallP h hcx hpre' hIm
+  have hrdi : reg m .rdi = P.env := hpre.2.1
+  have hword : word m.dmem (reg m .rdi) = P.hdr := by rw [hrdi]; exact hIm.env
   -- no flags at the entry, so the configuration is one with no flags
-  have hpreK : Sink.SinkCallPre rt Ss (keepSink m0) (readJob cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
-      (merkleHeap (frameAt m0 1344)) σ cx.sh.b (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m := by
+  have hpreK : Sink.SinkCallPre rt Ss P.sink (P.readJob cx a) P.readJ
+      (merkleHeap P.hdr) σ cx.sh.b (callRow cx P w i) (callRows cx P w i) m := by
     obtain ⟨g1, g2, g3, g4, g5, g6, ⟨hxs, d1, y, hR, hy, hout⟩, g7⟩ := hpre'
     rcases hR with hR | hR
     · exact ⟨g1, g2, g3, g4, g5, g6, ⟨hxs, d1, y, hR, hy, hout⟩, g7⟩
-    · exact absurd (pub_facts (layout_of_pin h hS hps) hR).1 ho
-  have hnum : x.1.numLeaves = 2 ^ codeLogOf m0 := (repP_shape hRep).2.2.trans (by rw [hcx.hh])
+    · exact absurd (pub_facts h.layout hR).1 ho
+  have hnum : x.1.numLeaves = 2 ^ P.N := (repP_shape hRep).2.2.trans (by rw [hcx.hh])
   refine (claim_cold_lone hwk hpc (hpc.label (j := 0) rfl) hpa hpi honce (fun n hn ↦ hcl n (hnum ▸ hn))
-    hI.runtime.1 (whole_of_sinkAt0 h hS hps hcx h0 hRep) hpre.1.1
-    (by rw [hrdi]; exact hIm.envm) (by rw [hrdi]; exact noWrap_slot h (by decide) (by decide)) hA hSs
+    hI.runtime.1 (whole_of_sinkAt0 h hcx h0 hRep) hpre.1.1
+    (by rw [hrdi]; exact hIm.envm) (by rw [hrdi]; exact h.envWrap) hA hSs
     (by rw [hword]; exact ho)).monoR fun s1 hs1 ↦ ?_
   rcases hs1 with hs1 | ⟨hc, hk, σ', b, hg, hb⟩
   · exact .inr hs1
   rw [hword] at hk hb
-  obtain ⟨-, hM, -⟩ := claimCut_pstep h hS hps hcx hfa ⟨hrdi, hIm.env⟩ hpreK rfl hA h0.rep hc hk c
-  refine .inl ⟨sinkAt1_of_cut h hS hRI hps hcx hfa h0 hsees hRep ⟨hc, hk, hM⟩, σ', hI.cold hg ?_ ?_⟩
-  · have hn : merkleHeap (frameAt m0 1344) m.dmem = [] :=
+  obtain ⟨-, hM, -⟩ := claimCut_pstep h hcx hfa ⟨hrdi, hIm.env⟩ hpreK rfl hA h0.rep hc hk c
+  refine .inl ⟨sinkAt1_of_cut h hRI hcx hfa h0 hsees hRep ⟨hc, hk, hM⟩, σ', hI.cold hg ?_ ?_⟩
+  · have hn : merkleHeap P.hdr m.dmem = [] :=
       List.eq_nil_iff_forall_not_mem.mpr fun b' hb' ↦ ho (mem_merkleHeap_iff.mp hb').1
-    show merkleHeap (frameAt m0 1344) s1.data.dmem ++ (pinRegions 4 m0 pin).tail =
-      b :: (merkleHeap (frameAt m0 1344) m.dmem ++ (pinRegions 4 m0 pin).tail)
+    show merkleHeap P.hdr s1.data.dmem ++ P.regions.tail =
+      b :: (merkleHeap P.hdr m.dmem ++ P.regions.tail)
     simp only [hb, hn, List.singleton_append, List.nil_append]
   · intro q h1 h2 h3 h4
     refine hk.2 q h3 h2 h1 fun hq ↦ h4 ?_
-    have hlt : (q - (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr)).toNat < 20 := hq
+    have hlt : (q - (P.hdr + BitVec.ofNat 64 mbFlagsPtr)).toNat < 20 := hq
     rw [eq_add_of_inRange hq, add_ofNat_add]
     exact readJ_header _ (by
       have e1 : mbFlagsPtr = 288 := rfl
@@ -205,22 +203,21 @@ theorem sinkAt0_lone {Full : MachineState → Prop} {rt' : Runtime} (hwk : Room.
 /-! ## A later segment -/
 
 /-- **The job's bytes are data memory** in a memory that represents a state of the model. -/
-theorem job_mapped (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i)) {M : DataMem}
-    {s : DataMem × (Claim → MLoc)} (hrep : readPRep cx σ0 T sc 4 m0 pin w M s) {q : BitVec 64}
-    (hq : JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) M q) : (M.get? q).isSome := by
-  have hL := layout_of_pin h hS hps
+theorem job_mapped (h : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) {M : DataMem}
+    {s : DataMem × (Claim → MLoc)} (hrep : P.readPRep cx w M s) {q : BitVec 64}
+    (hq : JobByte P.readJ P.readHeap M q) : (M.get? q).isSome := by
+  have hL := h.layout
   rw [jobByte_readHeap] at hq
   rcases hq with hq | ⟨b, hb, hin⟩
   · obtain ⟨⟨hi, -⟩, d, hd, -, ha⟩ := hrep
-    have hC := readHeap_composes (msg := msg) h hS hps hfa
-    have hs : (readJobP cx σ0 T sc 4 m0 msg pin a).Same s.1 d := hC.symm d s.1 hd
+    have hC := readHeap_composes h hfa
+    have hs : (P.readJobP cx a).Same s.1 d := hC.symm d s.1 hd
     rw [ha _ (Or.inl hq)]
     exact hC.mapped _ _ (hC.invSame _ _ hs hi) hq
   · obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hb
-    have hin : InRange (flagsPtr (frameAt m0 1344) M) (flagsLen (frameAt m0 1344) M) q := hin
-    have hlt : (q - flagsPtr (frameAt m0 1344) M).toNat < cx.G0 := by
+    have hin : InRange (flagsPtr P.hdr M) (flagsLen P.hdr M) q := hin
+    have hlt : (q - flagsPtr P.hdr M).toNat < cx.G0 := by
       rw [← (samePRep_flags hL hrep ho).2]; exact hin
     rw [eq_add_of_inRange hin]
     exact samePRep_mapped hL hrep ho hlt
@@ -228,11 +225,11 @@ theorem job_mapped (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
 /-! ## The stack at the boundaries -/
 
 /-- The call's stack is data memory at boundary `2`: at the cleared memory it is, and the flag's byte is data memory. -/
-theorem SinkAt2.mapped (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) {ka : Nat} {c : Claim}
+theorem SinkAt2.mapped (h : P.Ok)
+    {ka : Nat} {c : Claim}
     {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (ht : callRow cx m0 msg pin w i / 2 ^ cx.sh.b < cx.G0) {q : BitVec 64} (hq : scratchRet m Ss q) :
+    (h2 : SinkAt2 rt Ss P cx a ka w c i m st s)
+    (ht : callRow cx P w i / 2 ^ cx.sh.b < cx.G0) {q : BitVec 64} (hq : scratchRet m Ss q) :
     (st.data.dmem.get? q).isSome := by
   obtain ⟨s₁, h0, -⟩ := h2.claimed
   obtain ⟨σ, hc, -⟩ := h0.call
@@ -241,40 +238,39 @@ theorem SinkAt2.mapped (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     ProverAsm.Runtime.mapped_of_scratchRet (m := { m with dmem := D }) hst hq
   have hm := hmap _ hc.1.1
   rw [clearFlag_get] at hm
-  by_cases hf : (q - (flagsPtr (frameAt m0 1344) st.data.dmem +
-      BitVec.ofNat 64 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b))).toNat < 1
+  by_cases hf : (q - (flagsPtr P.hdr st.data.dmem +
+      BitVec.ofNat 64 (callRow cx P w i / 2 ^ cx.sh.b))).toNat < 1
   · rw [eq_of_sub_lt_one hf]
-    exact samePRep_mapped (layout_of_pin h hS hps) h2.rep h2.once ht
+    exact samePRep_mapped h.layout h2.rep h2.once ht
   · rwa [ite_eq_right hf] at hm
 
 /-! ## The call's block -/
 
 /-- **The call's row is the first row of a block of a window**: the window `w` and the block `i` of the row `first`. -/
-theorem callRow_exists (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
+theorem callRow_exists (h : P.Ok) (hcx : P.CtxOk cx 4)
     {first : Nat} (hd : 2 ^ cx.sh.b ∣ first) :
-    ∃ w i, i < 2 ^ (cx.sh.h - cx.sh.b - pin.b) ∧ first = callRow cx m0 msg pin w i ∧
-      winTask cx pin w = 2 ^ (cx.sh.h - cx.sh.b - pin.b) *
-        (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b)) := by
-  have hw0 : 0 < 2 ^ (cx.sh.h - cx.sh.b - pin.b) := Nat.two_pow_pos _
-  have hwt : winTask cx pin (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b) + 1) =
-      2 ^ (cx.sh.h - cx.sh.b - pin.b) * (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b)) :=
-    congrArg (2 ^ (cx.sh.h - cx.sh.b - pin.b) * ·)
-      (Nat.add_sub_cancel (n := first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b)) (m := 1))
-  refine ⟨first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b) + 1,
-    first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - pin.b), Nat.mod_lt _ hw0, ?_, hwt⟩
-  have e := callRow_task h hps hcx (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b) + 1)
-    (first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - pin.b))
-  have hbb : cx.sh.b + pin.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact (b_of_pin h hps).2
-  have hwr : 2 ^ (codeLogOf m0 - pin.b) = 2 ^ cx.sh.b * 2 ^ (cx.sh.h - cx.sh.b - pin.b) := by
+    ∃ w i, i < 2 ^ (cx.sh.h - cx.sh.b - P.b) ∧ first = callRow cx P w i ∧
+      winTask cx P w = 2 ^ (cx.sh.h - cx.sh.b - P.b) *
+        (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b)) := by
+  have hw0 : 0 < 2 ^ (cx.sh.h - cx.sh.b - P.b) := Nat.two_pow_pos _
+  have hwt : winTask cx P (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b) + 1) =
+      2 ^ (cx.sh.h - cx.sh.b - P.b) * (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b)) :=
+    congrArg (2 ^ (cx.sh.h - cx.sh.b - P.b) * ·)
+      (Nat.add_sub_cancel (n := first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b)) (m := 1))
+  refine ⟨first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b) + 1,
+    first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - P.b), Nat.mod_lt _ hw0, ?_, hwt⟩
+  have e := callRow_task h hcx (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b) + 1)
+    (first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - P.b))
+  have hbb : cx.sh.b + P.b ≤ cx.sh.h := by rw [hcx.hb, hcx.hh]; exact h.kb
+  have hwr : 2 ^ (P.N - P.b) = 2 ^ cx.sh.b * 2 ^ (cx.sh.h - cx.sh.b - P.b) := by
     rw [← hcx.hh, ← Nat.pow_add]; congr 1; omega
-  have hd2 : 2 ^ cx.sh.b ∣ callRow cx m0 msg pin (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b) + 1)
-      (first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - pin.b)) := by
-    show 2 ^ cx.sh.b ∣ 2 ^ (codeLogOf m0 - pin.b) * _ + _ * 2 ^ cx.sh.b
+  have hd2 : 2 ^ cx.sh.b ∣ callRow cx P (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b) + 1)
+      (first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - P.b)) := by
+    show 2 ^ cx.sh.b ∣ 2 ^ (P.N - P.b) * _ + _ * 2 ^ cx.sh.b
     rw [hwr, Nat.mul_assoc]
     exact Nat.dvd_add (Nat.dvd_mul_right _ _) (Nat.dvd_mul_left _ _)
-  have e2 : winTask cx pin (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - pin.b) + 1) +
-      first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - pin.b) = first / 2 ^ cx.sh.b := by
+  have e2 : winTask cx P (first / 2 ^ cx.sh.b / 2 ^ (cx.sh.h - cx.sh.b - P.b) + 1) +
+      first / 2 ^ cx.sh.b % 2 ^ (cx.sh.h - cx.sh.b - P.b) = first / 2 ^ cx.sh.b := by
     rw [hwt]; exact Nat.div_add_mod _ _
   exact (Nat.div_mul_cancel hd).symm.trans
     ((congrArg (· * 2 ^ cx.sh.b) (e.trans e2).symm).trans (Nat.div_mul_cancel hd2))

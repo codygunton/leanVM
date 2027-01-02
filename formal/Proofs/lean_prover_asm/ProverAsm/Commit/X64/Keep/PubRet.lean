@@ -171,8 +171,7 @@ end
 /-! ## Both returns, from the snapshot -/
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **`absorb`'s epilogue in the memory now.** `absorb` is at its epilogue in the memory `dF`, a memory of the model's
 alone (`RetIn`) or one of the past. The memory now has the same frame, its GOT slot is `memcpy`'s, and the builder's
@@ -181,7 +180,7 @@ theorem absorbEnd_exitR {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → Eventually tr Q s) {ka : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {σ₀ : RtState} {m1 : MachineData}
     {b : Builder} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K} {s : MachineState}
-    {dF : DataMem} (hE : AbsorbEnd rt Ss ka σ₀ m1 b pin fp done first xs ⟨{ s.data with dmem := dF }, s.pc⟩)
+    {dF : DataMem} (hE : AbsorbEnd rt Ss ka σ₀ m1 b P fp done first xs ⟨{ s.data with dmem := dF }, s.pc⟩)
     (hsame : ∀ i < Absorb.fsz + 8, s.data.dmem.get? (rspOf m1 - BitVec.ofNat 64 Absorb.fsz + BitVec.ofNat 64 i) =
       dF.get? (rspOf m1 - BitVec.ofNat 64 Absorb.fsz + BitVec.ofNat 64 i))
     (hgw : WordAt s.data.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat)
@@ -202,8 +201,8 @@ theorem absorbEnd_exitR {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **What the two returns read**: the call's stack, the builder's header without its `OnceLock` and
 `memcpy`'s GOT slot. They write the call's stack alone. -/
-def backRd (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
-  scratchRet m Ss q ∨ Absorb.headO (frameAt m0 1344) q ∨ InRange (gotAddr "memcpy") 8 q
+def backRd (Ss : Nat) (P : Place) (m : MachineData) (q : BitVec 64) : Prop :=
+  scratchRet m Ss q ∨ Absorb.headO P.hdr q ∨ InRange (gotAddr "memcpy") 8 q
 
 /-- **The call returns**, from a snapshot (`ClimbBack`) with the task done, in the memory of `st`. That memory is as in
 the snapshot on the call's stack alone. The premises on it are the stack's place, the GOT slot and the mapped
@@ -212,12 +211,12 @@ theorem climbBack_exitR {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → Eventually tr Q s) {ka kq i : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {m : MachineData}
-    {st : MachineState} (hb : ClimbBack rt Ss Sc S0 m0 msg pin cx ka kq w i m .done st)
+    {st : MachineState} (hb : ClimbBack rt Ss Sc S0 P cx ka kq w i m .done st)
     (hF : Absorb.fsz + Complete.fsz ≤ Ss) (hst : Ss ≤ (rspOf m).toNat)
     (hgw : WordAt st.data.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat)
     (hgo : ∀ j < 8, ¬ scratchRet m Ss (gotAddr "memcpy" + BitVec.ofNat 64 j))
-    (hhdr : ∀ j < 328, (st.data.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 j)).isSome)
-    (hRd : ∀ q, backRd Ss m0 m q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
+    (hhdr : ∀ j < 328, (st.data.dmem.get? (P.hdr + BitVec.ofNat 64 j)).isSome)
+    (hRd : ∀ q, backRd Ss P m q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
     Eventually tr (RetOver (scratch m Ss) { m with dmem := st.data.dmem }) st := by
   obtain ⟨d, dc, σ₀, b, fp, done, m1, -, hT, h5, -, hcase⟩ := hb
   have hA0 : Absorb.fsz = 16528 := rfl
@@ -235,7 +234,7 @@ theorem climbBack_exitR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [h5]; exact hRd _ (Or.inr (Or.inl (Absorb.headO_add hj ho)))
   -- from `absorb`'s epilogue, in a memory that is as in `st` but for the call's stack below `absorb`'s frame
   have hend : ∀ (s : MachineState) (dF : DataMem),
-      AbsorbEnd rt Ss ka σ₀ m1 b pin fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+      AbsorbEnd rt Ss ka σ₀ m1 b P fp done (callRow cx P w i) (callRows cx P w i)
         ⟨{ s.data with dmem := dF }, s.pc⟩ →
       (∀ j < Absorb.fsz + 8, s.data.dmem.get? (rspOf m1 - BitVec.ofNat 64 Absorb.fsz + BitVec.ofNat 64 j) =
         st.data.dmem.get? (rspOf m1 - BitVec.ofNat 64 Absorb.fsz + BitVec.ofNat 64 j)) →
@@ -273,7 +272,7 @@ theorem climbBack_exitR {tr : MachineState → (MachineState → Prop) → Prop}
     have hsc : ∀ j < Complete.fsz + 8,
         scratchRet m Ss (rspOf C.m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 j) := fun j hj ↦ by
       rw [hrC, sub_two]; exact scratchRet_frame hF (by omega)
-    have hdi : reg C.m0 .rdi = frameAt m0 1344 := hxC.p_eq
+    have hdi : reg C.m0 .rdi = P.hdr := hxC.p_eq
     have hS2 : Complete.fsz ≤ (rspOf C.m0).toNat := by rw [hrC, toNat_sub_ofNat (by omega)]; omega
     have hrc : ∀ j < 288, Rd (reg C.m0 .rdi + BitVec.ofNat 64 j) := fun j hj ↦ by
       rw [hdi]; exact hRd _ (Or.inr (Or.inl (Absorb.headO_add (Nat.lt_trans hj (by decide)) (Or.inl hj))))
@@ -307,56 +306,56 @@ in the state `s`, with the block's task done.
 - `pc`, `rsp`, `saved`, `df`, `next`, `live`: the facts of the field `done` of `SinkCodeSteps`.
 - `place`: the task is done, so each later step of the model for this block changes nothing.
 - `rep`, `once`: the memory now represents `s`, and the flags are allocated. -/
-structure SinkRet [Host] (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (msg : List K)
-    (pin : JPins) (cx : Ctx) (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat) (m : MachineData) (st : MachineState)
+structure SinkRet [Host] (rt : Runtime) (P : Place)
+    (cx : Ctx) (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat) (m : MachineData) (st : MachineState)
     (s : DataMem × (Claim → MLoc)) : Prop where
-  claim : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c
+  claim : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c
   lo : c.start ≤ i
   hi : i < c.stop
   pc : st.pc = retOf m
   rsp : rspOf st.data = rspOf m + 8#64
-  saved : SavedOff (fun q ↦ (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh q ∧
-    ¬ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q) m st.data
+  saved : SavedOff (fun q ↦ (P.readJobP cx a).Fresh q ∧
+    ¬ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q) m st.data
   df : st.data.df = false
-  next : mBl (winTask cx pin w) c (i + 1) (s.2 c)
-  live : ∃ σ, RtAt rt σ st.data.dmem ∧ ∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ.live
-  place : s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done
-  once : OnceDone (frameAt m0 1344) st.data.dmem
-  rep : readPRep cx σ0 T sc 4 m0 pin w st.data.dmem s
+  next : mBl (winTask cx P w) c (i + 1) (s.2 c)
+  live : ∃ σ, RtAt rt σ st.data.dmem ∧ ∀ b ∈ P.readHeap st.data.dmem, b ∈ σ.live
+  place : s.2 c (callRow cx P w i / 2 ^ cx.sh.b) = some .done
+  once : OnceDone P.hdr st.data.dmem
+  rep : P.readPRep cx w st.data.dmem s
 
 /-- **The field `done` of `SinkCodeSteps`**, from the state after the return. -/
 theorem sinkRet_done {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h4 : SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s) :
+    (h4 : SinkRet rt P cx a w c i m st s) :
     st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      SavedOff (fun q ↦ (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh q ∧
-        ¬ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q) m st.data ∧
-      st.data.df = false ∧ mBl (winTask cx pin w) c (i + 1) (s.2 c) ∧
-      ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ'.live :=
+      SavedOff (fun q ↦ (P.readJobP cx a).Fresh q ∧
+        ¬ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q) m st.data ∧
+      st.data.df = false ∧ mBl (winTask cx P w) c (i + 1) (s.2 c) ∧
+      ∃ σ', RtAt rt σ' st.data.dmem ∧ ∀ b ∈ P.readHeap st.data.dmem, b ∈ σ'.live :=
   ⟨h4.pc, h4.rsp, h4.saved, h4.df, h4.next, h4.live⟩
 
 /-- **The field `stable` of `SinkCodeSteps`** after the return. Another claim makes steps of the model. The registers
 are the same, and no fact here is on a node, a counter or a flag of the machine but `rep` and `once`. -/
-theorem sinkRet_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (c : Claim) (i : Nat)
+theorem sinkRet_stable (h : P.Ok)
+    (c : Claim) (i : Nat)
     (_ : RtState) (m : MachineData) (st : MachineState) (s s' : DataMem × (Claim → MLoc)) (M' : DataMem)
-    (h4 : SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s)
-    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
-    (hM : readPRep cx σ0 T sc 4 m0 pin w M' s')
-    (hkept : KeptOff (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh st.data.dmem M')
-    (hk : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
+    (h4 : SinkRet rt P cx a w c i m st s)
+    (hstep : OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b))
+      (pSteps cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) (winTask cx P w)) c s s')
+    (hM : P.readPRep cx w M' s')
+    (hkept : KeptOff (P.readJobP cx a).Fresh st.data.dmem M')
+    (hk : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q →
       M'.get? q = st.data.dmem.get? q)
-    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap 4 m0 pin M', b ∈ σ₁.live) ∧
+    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ P.readHeap st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ P.readHeap M', b ∈ σ₁.live) ∧
         (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
-          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-          JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) st.data.dmem q)) ∧
-        RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ₁ M' ∧
-        ∀ b ∈ readHeap 4 m0 pin M', b ∈ readHeap 4 m0 pin st.data.dmem ∨
+          InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨
+          JobByte P.readJ P.readHeap st.data.dmem q)) ∧
+        RtFresh (P.readJobP cx a) σ₁ M' ∧
+        ∀ b ∈ P.readHeap M', b ∈ P.readHeap st.data.dmem ∨
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
-    SinkRet rt σ0 T sc m0 msg pin cx a w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+            InRange (reg m .rdx) (8 * (callRows cx P w i).length) q)) :
+    SinkRet rt P cx a w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
   obtain ⟨σ, hσ, hl⟩ := h4.live
   obtain ⟨σ₁, h1, h2, -⟩ := hrt σ hσ hl
@@ -368,7 +367,7 @@ theorem sinkRet_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       rsp := h4.rsp
       saved := ⟨h4.saved.1, fun q hq hm ↦ by
         have h3 := h4.saved.2 q hq hm
-        by_cases hr : InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q
+        by_cases hr : InRange (reg m .rdx) (8 * (callRows cx P w i).length) q
         · show (M'.get? q).isSome
           rw [hk q (Or.inr hr)]; exact h3
         · exact hkept q (fun hf ↦ hq ⟨hf, hr⟩) h3⟩
@@ -376,7 +375,7 @@ theorem sinkRet_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       next := by rw [hloc]; exact h4.next
       live := ⟨σ₁, h1, h2⟩
       place := by rw [hloc]; exact h4.place
-      once := sinkOnce_stable h hS hps h4.rep h4.once hstep hM
+      once := sinkOnce_stable h h4.rep h4.once hstep hM
       rep := hM }
 
 /-- **From a boundary `SinkClimb` with the task done, the call returns** (`SinkRet`), the model in the state there. The
@@ -385,26 +384,25 @@ itself does: it writes only below the return address, and each byte that was dat
 theorem sinkClimb_exitR {ka kq : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hF : Absorb.fsz + Complete.fsz ≤ Ss) {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat}
     {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h3 : SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s)
-    (hdone : s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done)
-    (hRd : ∀ q, backRd Ss m0 m q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
+    (h3 : SinkClimb rt Ss Sc S0 P cx a ka kq w c i m st s)
+    (hdone : s.2 c (callRow cx P w i / 2 ^ cx.sh.b) = some .done)
+    (hRd : ∀ q, backRd Ss P m q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st' ↦ SinkRet rt σ0 T sc m0 msg pin cx a w c i m st' s ∧
+      (fun st' ↦ SinkRet rt P cx a w c i m st' s ∧
         RetOver (scratch m Ss) { m with dmem := st.data.dmem } st') st := by
   obtain ⟨σ, hc, -⟩ := id h3.call
   obtain ⟨⟨hst, hinv, hla, hso, hgs, hgo⟩, -, -, -, hks, -, -, hsJ, -, hlv, -⟩ := id hc
   obtain ⟨pc, hpc, hb⟩ := h3.loc
   obtain rfl : pc = .done := Option.some.inj (hpc.symm.trans hdone)
   -- the builder's header is mapped now
-  have hhdr : ∀ j < 328, (st.data.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 j)).isSome := by
+  have hhdr : ∀ j < 328, (st.data.dmem.get? (P.hdr + BitVec.ofNat 64 j)).isSome := by
     obtain ⟨⟨hi, -⟩, d, hd, -, ha⟩ := id h3.rep
-    have hC := readHeap_composes (msg := msg) h hS hps hfa
-    have hs : (readJobP cx σ0 T sc 4 m0 msg pin a).Same s.1 d := hC.symm d s.1 hd
+    have hC := readHeap_composes h hfa
+    have hs : (P.readJobP cx a).Same s.1 d := hC.symm d s.1 hd
     intro j hj
     rw [ha _ (Or.inl (readJ_header j hj))]
     exact hC.mapped _ _ (hC.invSame _ _ hs hi) (readJ_header j hj)
@@ -415,11 +413,11 @@ theorem sinkClimb_exitR {ka kq : Nat}
   obtain ⟨e1, e2, e3, e4, e5, e7⟩ := hr
   have e6 : ∀ q, ¬ scratchRet m Ss q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
     e7 q fun h' ↦ hq (Absorb.scratchRet_of_scratch h')
-  have hdr : ∀ k < mbBytes, st'.data.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 k) =
-      st.data.dmem.get? (frameAt m0 1344 + BitVec.ofNat 64 k) := fun k hk ↦
+  have hdr : ∀ k < mbBytes, st'.data.dmem.get? (P.hdr + BitVec.ofNat 64 k) =
+      st.data.dmem.get? (P.hdr + BitVec.ofNat 64 k) := fun k hk ↦
     e6 _ fun hq ↦ hsJ _ hq (readJ_header k hk)
-  have hH : readHeap 4 m0 pin st'.data.dmem = readHeap 4 m0 pin st.data.dmem :=
-    congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ (pinRegions 4 m0 pin).tail)
+  have hH : P.readHeap st'.data.dmem = P.readHeap st.data.dmem :=
+    congrArg (fun l : List (BitVec 64 × Nat) ↦ l ++ P.regions.tail)
       (merkleHeap_hdr st.data.dmem st'.data.dmem fun q ⟨k, hk, e⟩ ↦ by rw [e]; exact hdr k hk)
   exact
     { claim := h3.claim
@@ -429,7 +427,7 @@ theorem sinkClimb_exitR {ka kq : Nat}
       rsp := e2
       saved := ⟨e3, fun q hq hm ↦ e5 q (by
         show (st.data.dmem.get? q).isSome
-        by_cases hr : InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q
+        by_cases hr : InRange (reg m .rdx) (8 * (callRows cx P w i).length) q
         · exact rows_mapped hks hr
         · exact h3.kept q (fun hf ↦ hq ⟨hf, hr⟩) hm)⟩
       df := e4
@@ -439,28 +437,27 @@ theorem sinkClimb_exitR {ka kq : Nat}
         ProverAsm.Runtime.LibcWitness.GotSlots.frame hgs fun l hl j hj ↦ e6 _ (hgo l hl j hj)⟩,
         fun b hb' ↦ hlv b (by rwa [hH] at hb')⟩
       place := hdone
-      once := (hdr_words (cx := cx) (p := frameAt m0 1344) (Arena := keepArena σ0 T sc 4 m0 pin) hdr).1.mpr h3.once
+      once := (hdr_words (cx := cx) (p := P.hdr) (Arena := P.Arena) hdr).1.mpr h3.once
       rep := readPRep_reads w _ _ s h3.rep fun q hq ↦ e6 q fun hs ↦ by
         rcases hq with hq | ⟨b, hb', hin⟩
         · exact hsJ q hs hq
-        · exact sinkCallAt_off (m := { m with dmem := st.data.dmem }) (H := readHeap 4 m0 pin) hc
-            (readHeap_sub (lanes := 4) (pin := pin) _ _ hb') hin (Or.inl hs) }
+        · exact sinkCallAt_off (m := { m with dmem := st.data.dmem }) (H := P.readHeap) hc
+            (readHeap_sub _ _ hb') hin (Or.inl hs) }
 
 /-- `sinkClimb_exitR` without the run's own frame. -/
 theorem sinkClimb_exit {ka kq : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState} {dp : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hF : Absorb.fsz + Complete.fsz ≤ Ss) {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat}
     {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h3 : SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s)
-    (hdone : s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done)
-    (hRd : ∀ q, backRd Ss m0 m q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
+    (h3 : SinkClimb rt Ss Sc S0 P cx a ka kq w c i m st s)
+    (hdone : s.2 c (callRow cx P w i / 2 ^ cx.sh.b) = some .done)
+    (hRd : ∀ q, backRd Ss P m q → Rd q) (hWr : ∀ q, scratchRet m Ss q → Wr q) :
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (SinkRet rt σ0 T sc m0 msg pin cx a w c i m · s) st :=
-  (sinkClimb_exitR hpa hpq h hS hps hfa hF h3 hdone hRd hWr).monoR fun _ hr ↦ hr.1
+      (SinkRet rt P cx a w c i m · s) st :=
+  (sinkClimb_exitR hpa hpq h hfa hF h3 hdone hRd hWr).monoR fun _ hr ↦ hr.1
 
 end
 
@@ -499,22 +496,20 @@ theorem pSegs_held {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N
   exact liftStep_self (cstep_done (s := (s.1, s.2 c)) h)
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **A segment after the return**: no machine step, and `SinkRet` in the model's state after it. The last boundary is
 reached so. -/
-theorem sinkRet_seg {b : Nat} (hb : 1 ≤ b) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hcx : KeepCtx cx T 4 m0 msg) {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat}
+theorem sinkRet_seg {b : Nat} (hb : 1 ≤ b) (h : P.Ok)
+    (hcx : P.CtxOk cx 4) {pr : RtState → Prop} {Rd Wr : BitVec 64 → Prop} {c : Claim} {i : Nat}
     {m : MachineData}
-    {st : MachineState} {s : DataMem × (Claim → MLoc)} (h4 : SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s) :
+    {st : MachineState} {s : DataMem × (Claim → MLoc)} (h4 : SinkRet rt P cx a w c i m st s) :
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (SinkRet rt σ0 T sc m0 msg pin cx a w c i m ·
-        (runSteps (((pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-          (builder0 4 m0).cut (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b []).map
+      (SinkRet rt P cx a w c i m ·
+        (runSteps (((pSegs cx P.hdr P.np P.uptr (2 ^ P.N)
+          P.cut P.Arena (fun _ ↦ a) (winTask cx P w) c i).getD b []).map
             (liftStep c)) s)) st := by
-  rw [pSegs_held hb (by rw [← callRow_task h hps hcx w i]; exact h4.place)]
+  rw [pSegs_held hb (by rw [← callRow_task h hcx w i]; exact h4.place)]
   exact .done _ h4
 
 end

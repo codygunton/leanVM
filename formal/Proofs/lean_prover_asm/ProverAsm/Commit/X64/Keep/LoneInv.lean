@@ -319,28 +319,26 @@ theorem scratchRet_cases {m : MachineData} {S : Nat} (hS : S < 2 ^ 64) {q : BitV
     omega
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The sink's postcondition at the return of a call alone**: the invariant, and a state `s` of the model with the
 job's effect that the memory represents (`hrep`). The memory `D` that is the effect up to `Same` is the machine's, with
 the bytes of the call's stack from the entry `m`. -/
-theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+theorem lonePost (h : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     {rt' : Runtime} {σ σ' : RtState}
     {first : Nat} {xs : List K} {m m' : MachineData}
-    (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m m'.dmem) (hst : StackOk m Ss)
-    (hso : ∀ q, scratchRet m Ss q → ¬ σ.own q) (hsJ : ∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q)
-    (hHS : HeapOffStack Ss (readHeap 4 m0 pin) m) (hfr : RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ m.dmem)
-    {s : DataMem × (Claim → MLoc)} (hrep : readPRep cx σ0 T sc 4 m0 pin w m'.dmem s)
-    (he : s.1 = (readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem)
+    (hI : LoneInv rt' Ss P.readJ P.readHeap σ σ' m m'.dmem) (hst : StackOk m Ss)
+    (hso : ∀ q, scratchRet m Ss q → ¬ σ.own q) (hsJ : ∀ q, scratchRet m Ss q → ¬ P.readJ q)
+    (hHS : HeapOffStack Ss P.readHeap m) (hfr : RtFresh (P.readJobP cx a) σ m.dmem)
+    {s : DataMem × (Claim → MLoc)} (hrep : P.readPRep cx w m'.dmem s)
+    (he : s.1 = (P.readJobP cx a).eff first xs m.dmem)
     (hreg : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) (hdf : m'.df = false)
     (hret : word m'.dmem (rspOf m) = word m.dmem (rspOf m)) :
-    Sink.SinkCallPost rt' Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m m' := by
-  have hC := readHeap_composes (msg := msg) h hS hps hfa
-  have hJH : JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) = JobByte (readJ m0 4 pin) (merkleHeap (frameAt m0 1344)) :=
+    Sink.SinkCallPost rt' Ss σ (P.readJobP cx a) P.readJ P.readHeap
+      ((P.readJobP cx a).eff first xs m.dmem) m m' := by
+  have hC := readHeap_composes h hfa
+  have hJH : JobByte P.readJ P.readHeap = JobByte P.readJ (merkleHeap P.hdr) :=
     jobByte_readHeap
   obtain ⟨dd, hdd, ha⟩ := readPRep_final w m'.dmem s hrep
   rw [he] at hdd
@@ -353,12 +351,12 @@ theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     cases e : m.dmem.get? q with
     | none => exact (hq (.inr (.inl (by rw [e]; rfl)))).elim
     | some v => rfl
-  have hmono : ∀ b ∈ readHeap 4 m0 pin m.dmem, b ∈ readHeap 4 m0 pin m'.dmem := fun b hb ↦ by
+  have hmono : ∀ b ∈ P.readHeap m.dmem, b ∈ P.readHeap m'.dmem := fun b hb ↦ by
     rcases hI.live with ⟨e, -⟩ | ⟨b0, e, -⟩ <;> rw [e]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   -- the job's bytes at the return are off the call's stack
-  have hjs : ∀ q, JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) m'.dmem q → ¬ scratchRet m Ss q := fun q hq hs ↦ by
+  have hjs : ∀ q, JobByte P.readJ P.readHeap m'.dmem q → ¬ scratchRet m Ss q := fun q hq hs ↦ by
     rcases hq with hq | ⟨b, hb, hin⟩
     · exact hsJ q hs hq
     · rcases hI.live with ⟨e, -⟩ | ⟨b0, e, -, -, hn⟩ <;> rw [e] at hb
@@ -375,7 +373,7 @@ theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [eq_add_of_inRange hq, get?_of_word h1 hlt, get?_of_word h2 hlt, hret]
   -- off the stack's scratch bytes, the runtime's memory and the job's bytes, memory is as at the entry
   have hsame : ∀ q, ¬ RtMem σ 0 noLines m.dmem q → ¬ scratch m Ss q →
-      ¬ JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) m'.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q h1 h2 h3 ↦ by
+      ¬ JobByte P.readJ P.readHeap m'.dmem q → m'.dmem.get? q = m.dmem.get? q := fun q h1 h2 h3 ↦ by
     by_cases hr : InRange (rspOf m) 8 q
     · exact hretb q hr
     · exact hI.same q (hnf q h1).1 (hnf q h1).2 (fun hs ↦ (scratchRet_cases hSs hs).elim h2 hr) h3
@@ -396,20 +394,20 @@ theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · rw [get?_writeBytes _ _ _ _ Ss (Nat.le_of_lt hSs)]
       exact ite_eq_right (show ¬ (q - (rspOf m - BitVec.ofNat 64 Ss)).toNat < Ss from hq)
   obtain ⟨D, hD1, hD2⟩ := hD
-  have hbyte : ∀ q, JobByte (readJ m0 4 pin) (merkleHeap (frameAt m0 1344)) m'.dmem q → D.get? q = dd.get? q :=
+  have hbyte : ∀ q, JobByte P.readJ (merkleHeap P.hdr) m'.dmem q → D.get? q = dd.get? q :=
     fun q hq ↦ (hD2 q fun hs ↦ hjs q (by rw [hJH]; exact hq) (ret_of_scratch hs)).trans (ha q hq)
-  have hDdd : MerkleSame (frameAt m0 1344) (keepArena σ0 T sc 4 m0 pin) (keepFree T sc) D dd := by
-    obtain ⟨o1, p1, l1, f1, -⟩ := hdr_words (cx := cx) (p := frameAt m0 1344) (Arena := keepArena σ0 T sc 4 m0 pin)
+  have hDdd : MerkleSame P.hdr P.Arena P.Free D dd := by
+    obtain ⟨o1, p1, l1, f1, -⟩ := hdr_words (cx := cx) (p := P.hdr) (Arena := P.Arena)
       (d := dd) (d' := D) fun i hi ↦ hbyte _ (.inl (readJ_header i hi))
-    obtain ⟨o2, p2, l2, -, -⟩ := hdr_words (cx := cx) (p := frameAt m0 1344) (Arena := keepArena σ0 T sc 4 m0 pin)
+    obtain ⟨o2, p2, l2, -, -⟩ := hdr_words (cx := cx) (p := P.hdr) (Arena := P.Arena)
       (d := dd) (d' := m'.dmem) fun i hi ↦ ha _ (.inl (readJ_header i hi))
     refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi _ ↦ hbyte _ (.inl (readJ_header i hi)), fun i hi ↦ ?_, fun ho i hi ↦ ?_,
       fun _ ↦ f1⟩
-    · by_cases hj : JobByte (readJ m0 4 pin) (merkleHeap (frameAt m0 1344)) m'.dmem q
+    · by_cases hj : JobByte P.readJ (merkleHeap P.hdr) m'.dmem q
       · exact hbyte q hj
-      have hj' : ¬ JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) m'.dmem q := by rw [hJH]; exact hj
+      have hj' : ¬ JobByte P.readJ P.readHeap m'.dmem q := by rw [hJH]; exact hj
       have hrm : ¬ RtMem σ 0 noLines m.dmem q := fun hr ↦ h1 (hfr q hr)
-      have e2 : ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem).get? q = m.dmem.get? q :=
+      have e2 : ((P.readJobP cx a).eff first xs m.dmem).get? q = m.dmem.get? q :=
         hC.writes first xs m.dmem q fun hw ↦ hw.elim (fun hq ↦ hj (.inl hq)) fun hw ↦
           (hC.heap first xs m.dmem q hw).elim (fun ⟨b, hb, hin⟩ ↦ hj' (.inr ⟨b, hmono b hb, hin⟩)) fun hq ↦ h1 hq
       refine Eq.trans ?_ ((hdd.outside q h1 h2 h3).trans e2).symm
@@ -422,11 +420,11 @@ theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         omega)))]
     · rw [p1]
       refine hbyte _ (.inr ⟨_, mem_merkleHeap (o2.mpr (o1.mp ho)), ?_⟩)
-      show InRange (flagsPtr (frameAt m0 1344) m'.dmem) (flagsLen (frameAt m0 1344) m'.dmem) _
+      show InRange (flagsPtr P.hdr m'.dmem) (flagsLen P.hdr m'.dmem) _
       rw [← p2]
       exact ProverAsm.Runtime.inRange_add (by rw [l2, ← l1]; exact hi)
   -- each new live block is in the heap
-  have hnew : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ readHeap 4 m0 pin m'.dmem := fun b hb hn ↦ by
+  have hnew : ∀ b ∈ σ'.live, b ∉ σ.live → b ∈ P.readHeap m'.dmem := fun b hb hn ↦ by
     rcases hI.live with ⟨-, e⟩ | ⟨b0, e, -, e', -⟩
     · rw [e] at hb; exact absurd hb hn
     · rw [e'] at hb
@@ -450,7 +448,7 @@ theorem lonePost (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · rcases List.mem_cons.mp hb with rfl | hb
       · exact .inr (.inl hn)
       · exact .inl hb
-  · have hj : ¬ JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) m'.dmem q := fun hj ↦
+  · have hj : ¬ JobByte P.readJ P.readHeap m'.dmem q := fun hj ↦
       hj.elim (fun hj ↦ hq (.inl hj)) fun hj ↦ hq (.inr (.inr (.inl hj)))
     refine hsame q (fun hr ↦ hq (.inr (.inr (.inr (.inr ⟨hr, ?_⟩))))) (fun hs ↦ hq (.inr (.inr (.inr (.inl hs))))) hj
     rintro ⟨b, hb, hn, -, hin⟩

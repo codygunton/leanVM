@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Commit.X64.Keep.Place
 public import ProverAsm.Commit.X64.Keep.Window
 public import ProverAsm.Commit.X64.Absorb.ASink
 public import ProverAsm.Commit.X64.Keep.Sink
@@ -274,16 +275,6 @@ omit [Host] in
 theorem Prot.mapped {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {d : DataMem} {p : BitVec 64}
     (h : Prot σ0 T sc m0 p) (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d) : (d.get? p).isSome :=
   hk p h.not_rtMem h.2.1
-
-omit [Host] in
-theorem apart_symm {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) : Apart b k a n := by
-  unfold Apart at *
-  omega
-
-omit [Host] in
-/-- Bytes from a byte list are data memory. -/
-theorem mapped_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
-    Mapped d a bs.length := fun i hi => by rw [h i hi]; rfl
 
 omit [Host] in
 /-- Words in memory that agrees on their bytes. -/

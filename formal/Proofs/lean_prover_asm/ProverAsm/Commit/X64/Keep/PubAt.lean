@@ -33,13 +33,13 @@ variable [Host]
 
 /-- **The boundary `b` of block `i`'s call** entered with the data `m`. `Sc` is the stack of `Once::call`'s closure,
 `Sx` that of `complete`, `S0` that of the hash of many nodes. -/
-def callAt (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) (c : Claim) (i : Nat)
+def callAt (rt : Runtime) (Ss Sc Sx S0 : Nat) (P : Place)
+    (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) (c : Claim) (i : Nat)
     (m : MachineData) : Nat → MachineState → DataMem × (Claim → MLoc) → Prop
-  | 0 => SinkAt0 rt Ss σ0 T sc 4 m0 msg pin cx a w c i m
-  | 1 => SinkAt1 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w c i m
-  | 2 => SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m
-  | b + 3 => SinkAtX rt Ss Sx S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 3)
+  | 0 => SinkAt0 rt Ss P cx a w c i m
+  | 1 => SinkAt1 rt Ss Sc P cx a ka ki w c i m
+  | 2 => SinkAt2 rt Ss P cx a ka w c i m
+  | b + 3 => SinkAtX rt Ss Sx S0 P cx a ka kq w c i m (b + 3)
 
 /-- **The call's stack and rows are off the job**, for the call entered with the data `m` on `len` words, in the memory
 `d`.
@@ -47,60 +47,60 @@ def callAt (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Sc
 - `job`, `rows`: they hold no byte of `readJ`.
 - `heap`: they are off the blocks of the job's heap in `d`.
 - `got`, `heapGot`, `jobGot`: the stack, these blocks and the job's bytes are off the runtime's GOT slots. -/
-structure CallOff (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
+structure CallOff (Ss : Nat) (P : Place) (len : Nat) (m : MachineData)
     (d : DataMem) : Prop where
-  job : ∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q
-  rows : ∀ q, InRange (reg m .rdx) (8 * len) q → ¬ readJ m0 4 pin q
-  heap : ∀ b ∈ readHeap 4 m0 pin d, ∀ q, InRange b.1 b.2 q →
+  job : ∀ q, scratchRet m Ss q → ¬ P.readJ q
+  rows : ∀ q, InRange (reg m .rdx) (8 * len) q → ¬ P.readJ q
+  heap : ∀ b ∈ P.readHeap d, ∀ q, InRange b.1 b.2 q →
     ¬ (scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * len) q)
   got : ∀ q, scratchRet m Ss q → ∀ l ∈ runtimeSyms, ∀ j < 8, q ≠ gotAddr l + BitVec.ofNat 64 j
-  heapGot : ∀ b ∈ readHeap 4 m0 pin d, GotApart b.1 b.2
-  jobGot : ∀ q, readJ m0 4 pin q → GotApart q 1
+  heapGot : ∀ b ∈ P.readHeap d, GotApart b.1 b.2
+  jobGot : ∀ q, P.readJ q → GotApart q 1
 
 /-- **`At` of `SinkCodeStepsOnce InHole`**: `callAt` and `CallOff`, with the call's stack off the hole and the model's
 flags at `a` or in the machine's block. -/
-abbrev pubCall (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) (c : Claim)
+abbrev pubCall (rt : Runtime) (Ss Sc Sx S0 : Nat) (P : Place)
+    (cx : Ctx) (a : BitVec 64) (ka ki kq w : Nat) (c : Claim)
     (i : Nat) (_ : RtState) (m : MachineData) (b : Nat) (st : MachineState) (s : DataMem × (Claim → MLoc)) : Prop :=
-  HoleAt m0 a Ss m (fun st s ↦ callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s ∧
-    CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m st.data.dmem) st s
+  HoleAt P a Ss m (fun st s ↦ callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b st s ∧
+    CallOff Ss P (callRows cx P w i).length m st.data.dmem) st s
 
 end
 
 /-! ## `CallOff` -/
 
 section
-variable [Host] {rt : Runtime} {Ss : Nat} {m0 m : MachineData} {pin : JPins} {d d' : DataMem}
+variable [Host] {rt : Runtime} {Ss : Nat} {P : Place} {m : MachineData} {d d' : DataMem}
 
 /-- A call's facts in the memory `d` (`SinkCallAt`) give it. -/
 theorem CallOff.of_call {sink : Sink} {σ : RtState} {first : Nat} {xs : List K}
-    (hc : SinkCallAt rt Ss sink (readJ m0 4 pin) (readHeap 4 m0 pin) σ first xs { m with dmem := d }) :
-    CallOff Ss m0 pin xs.length m d := by
+    (hc : SinkCallAt rt Ss sink P.readJ P.readHeap σ first xs { m with dmem := d }) :
+    CallOff Ss P xs.length m d := by
   obtain ⟨⟨-, -, -, -, hgs, hgo⟩, -, -, -, -, -, -, hsJ, hJo, hlv, -, -, -, hrJ, -⟩ := id hc
   exact
     { job := fun q hq ↦ hsJ q hq
       rows := fun q hq ↦ by
-        have h1 : ¬ readJ m0 4 pin (off (reg m .rdx) (q - reg m .rdx).toNat) := hrJ _ hq
+        have h1 : ¬ P.readJ (off (reg m .rdx) (q - reg m .rdx).toNat) := hrJ _ hq
         unfold off at h1
         rwa [← ProverAsm.Runtime.eq_add_of_inRange hq] at h1
-      heap := fun b hb q hin ↦ sinkCallAt_off (m := { m with dmem := d }) (H := readHeap 4 m0 pin) hc hb hin
+      heap := fun b hb q hin ↦ sinkCallAt_off (m := { m with dmem := d }) (H := P.readHeap) hc hb hin
       got := fun q hq l hl j hj e ↦ hgo l hl j hj (by rw [← e]; exact hq)
       heapGot := fun b hb ↦ hgs.2.1 b (hlv b hb)
       jobGot := fun q hq ↦ (hJo q hq).2 }
 
 /-- It depends on the memory by the job's heap alone. -/
-theorem CallOff.congr {len : Nat} (h : CallOff Ss m0 pin len m d)
-    (e : readHeap 4 m0 pin d' = readHeap 4 m0 pin d) : CallOff Ss m0 pin len m d' :=
+theorem CallOff.congr {len : Nat} (h : CallOff Ss P len m d)
+    (e : P.readHeap d' = P.readHeap d) : CallOff Ss P len m d' :=
   { h with
     heap := by rw [e]; exact h.heap
     heapGot := by rw [e]; exact h.heapGot }
 
 /-- **Another claim's step keeps it** (the field `stable`): each block that the heap gained is off the stack and the
 rows, and is live. -/
-theorem CallOff.stable {len : Nat} (h : CallOff Ss m0 pin len m d)
-    (hgain : ∀ b ∈ readHeap 4 m0 pin d', b ∈ readHeap 4 m0 pin d ∨ ∀ q, InRange b.1 b.2 q →
+theorem CallOff.stable {len : Nat} (h : CallOff Ss P len m d)
+    (hgain : ∀ b ∈ P.readHeap d', b ∈ P.readHeap d ∨ ∀ q, InRange b.1 b.2 q →
       ¬ (scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * len) q))
-    (hlive : ∃ σ, RtAt rt σ d' ∧ ∀ b ∈ readHeap 4 m0 pin d', b ∈ σ.live) : CallOff Ss m0 pin len m d' := by
+    (hlive : ∃ σ, RtAt rt σ d' ∧ ∀ b ∈ P.readHeap d', b ∈ σ.live) : CallOff Ss P len m d' := by
   obtain ⟨σ, ⟨-, -, hgs⟩, hl⟩ := hlive
   exact
     { h with
@@ -110,23 +110,22 @@ theorem CallOff.stable {len : Nat} (h : CallOff Ss m0 pin len m d)
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {ka ki kq w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {ka ki kq w : Nat}
 
 /-- **The place of the stack and the rows at boundary `2`.** -/
-theorem SinkAt2.callOff (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) {c : Claim} {i : Nat}
+theorem SinkAt2.callOff (h : P.Ok)
+    {c : Claim} {i : Nat}
     {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s) :
-    CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m st.data.dmem := by
-  have hL := layout_of_pin h hS hps
+    (h2 : SinkAt2 rt Ss P cx a ka w c i m st s) :
+    CallOff Ss P (callRows cx P w i).length m st.data.dmem := by
+  have hL := h.layout
   obtain ⟨s₁, h0, -⟩ := h2.claimed
-  obtain ⟨d1, y, hRy, hy⟩ := h0.start h hS hps
+  obtain ⟨d1, y, hRy, hy⟩ := h0.start h
   have hgD := samePRep_flags hL h2.rep h2.once
-  have hAD := hgD.1.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) (by rw [hgD.2]; exact lt_of_atStartP hRy hy)
-  have hsD := clearFlag_out (p := frameAt m0 1344) st.data.dmem (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)
+  have hAD := hgD.1.2 (callRow cx P w i / 2 ^ cx.sh.b) (by rw [hgD.2]; exact lt_of_atStartP hRy hy)
+  have hsD := clearFlag_out (p := P.hdr) st.data.dmem (callRow cx P w i / 2 ^ cx.sh.b)
   obtain ⟨σ₁, hc, -⟩ := h0.call
-  exact (CallOff.of_call (m := m) hc).congr (readHeap_flag (lanes := 4) (pin := pin) hL hAD hsD).symm
+  exact (CallOff.of_call (m := m) hc).congr (readHeap_flag hL hAD hsD).symm
 
 /-! ## `callAt` -/
 
@@ -136,21 +135,21 @@ theorem two_or_three {b : Nat} (hb : 2 ≤ b) : b = 2 ∨ ∃ k, b = k + 3 :=
 
 /-- At the boundaries `0` and `1` this is `segAt`. -/
 theorem callAt_seg {c : Claim} {i : Nat} (σ : RtState) {m : MachineData} {b : Nat} (hb : b < 2) {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (hA : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s) :
-    segAt rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki w (fun _ _ _ _ _ _ _ ↦ False) c i σ m b st s := by
+    {s : DataMem × (Claim → MLoc)} (hA : callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b st s) :
+    segAt rt Ss Sc P cx a ka ki w (fun _ _ _ _ _ _ _ ↦ False) c i σ m b st s := by
   match b, hb, hA with
   | 0, _, hA => exact hA
   | 1, _, hA => exact hA
 
 /-- From boundary `2` on the call's stack is off the job's bytes and the block is in the claim, or the call returned. -/
 theorem callAt_later {c : Claim} {i : Nat} {m : MachineData} {b : Nat} (hb : 2 ≤ b) {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (hA : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s) :
-    ((∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q) ∧ c.start ≤ i ∧ i < c.stop) ∨
-      SinkRet rt σ0 T sc m0 msg pin cx a w c i m st s := by
+    {s : DataMem × (Claim → MLoc)} (hA : callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b st s) :
+    ((∀ q, scratchRet m Ss q → ¬ P.readJ q) ∧ c.start ≤ i ∧ i < c.stop) ∨
+      SinkRet rt P cx a w c i m st s := by
   rcases two_or_three hb with rfl | ⟨k, rfl⟩
-  · have h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s := hA
+  · have h2 : SinkAt2 rt Ss P cx a ka w c i m st s := hA
     exact Or.inl h2.stack
-  · have hX : SinkAtX rt Ss Sx S0 σ0 T sc m0 msg pin cx a ka kq w c i m (k + 3) st s := hA
+  · have hX : SinkAtX rt Ss Sx S0 P cx a ka kq w c i m (k + 3) st s := hA
     rcases hX with ⟨-, h3, -⟩ | h4
     · obtain ⟨σ, ⟨-, -, -, -, -, -, -, hsJ, -⟩, -⟩ := h3.call
       exact Or.inl ⟨hsJ, h3.lo, h3.hi⟩
@@ -158,48 +157,48 @@ theorem callAt_later {c : Claim} {i : Nat} {m : MachineData} {b : Nat} (hb : 2 �
 
 /-- **The field `rep`** for `callAt`. -/
 theorem callAt_rep {c : Claim} {i : Nat} {m : MachineData} {b : Nat} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (hA : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s) :
-    readPRep cx σ0 T sc 4 m0 pin w st.data.dmem s := by
+    {s : DataMem × (Claim → MLoc)} (hA : callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b st s) :
+    P.readPRep cx w st.data.dmem s := by
   match b, hA with
   | 0, hA => exact sinkAt0_rep c i m st s hA
   | 1, hA => exact sinkAt1_rep c i m st s hA
   | 2, hA => exact sinkAt2_rep c i m st s hA
   | b + 3, hA =>
-    have hX : SinkAtX rt Ss Sx S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 3) st s := hA
+    have hX : SinkAtX rt Ss Sx S0 P cx a ka kq w c i m (b + 3) st s := hA
     exact sinkAtX_rep hX
 
 /-- **The boundaries `0` to `2` give `CallOff`.** -/
-theorem callAt_callOff (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) {c : Claim} {i : Nat}
+theorem callAt_callOff (h : P.Ok)
+    {c : Claim} {i : Nat}
     {m : MachineData} {b : Nat} (hb : b ≤ 2) {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (hA : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s) :
-    CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m st.data.dmem := by
+    (hA : callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b st s) :
+    CallOff Ss P (callRows cx P w i).length m st.data.dmem := by
   rcases Nat.lt_or_eq_of_le hb with hb | rfl
-  · obtain ⟨σ₁, hc, -⟩ := (segAt_entry hb (callAt_seg σ0 hb hA)).call
+  · obtain ⟨σ₁, hc, -⟩ := (segAt_entry hb (callAt_seg anyRt hb hA)).call
     exact CallOff.of_call (m := m) hc
-  · have h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s := hA
-    exact h2.callOff h hS hps
+  · have h2 : SinkAt2 rt Ss P cx a ka w c i m st s := hA
+    exact h2.callOff h
 
 /-- **`CallOff` across another claim's step** (the field `stable`), from the boundary in the old memory and in the new
 one, and what the field says of the runtime's state. -/
-theorem callAt_offStable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) {c : Claim} {i : Nat}
+theorem callAt_offStable (h : P.Ok)
+    {c : Claim} {i : Nat}
     {m : MachineData} {b : Nat} {st : MachineState} {s s' : DataMem × (Claim → MLoc)} {M' : DataMem}
-    (hA : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s)
-    (ho : CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m st.data.dmem)
-    (hA' : callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b ⟨{ st.data with dmem := M' }, st.pc⟩ s')
-    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap 4 m0 pin M', b ∈ σ₁.live) ∧
-        ∀ b ∈ readHeap 4 m0 pin M', b ∈ readHeap 4 m0 pin st.data.dmem ∨
+    (hA : callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b st s)
+    (ho : CallOff Ss P (callRows cx P w i).length m st.data.dmem)
+    (hA' : callAt rt Ss Sc Sx S0 P cx a ka ki kq w c i m b ⟨{ st.data with dmem := M' }, st.pc⟩ s')
+    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ P.readHeap st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ P.readHeap M', b ∈ σ₁.live) ∧
+        ∀ b ∈ P.readHeap M', b ∈ P.readHeap st.data.dmem ∨
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
-    CallOff Ss m0 pin (callRows cx m0 msg pin w i).length m M' := by
+            InRange (reg m .rdx) (8 * (callRows cx P w i).length) q)) :
+    CallOff Ss P (callRows cx P w i).length m M' := by
   by_cases hb : b ≤ 2
-  · exact callAt_callOff h hS hps hb hA'
+  · exact callAt_callOff h hb hA'
   obtain ⟨k, rfl⟩ : ∃ k, b = k + 3 := ⟨b - 3, by omega⟩
-  have hX : SinkAtX rt Ss Sx S0 σ0 T sc m0 msg pin cx a ka kq w c i m (k + 3) st s := hA
+  have hX : SinkAtX rt Ss Sx S0 P cx a ka kq w c i m (k + 3) st s := hA
   -- a state of the runtime with the heap live, in the old memory
-  have hl : ∃ σ, RtAt rt σ st.data.dmem ∧ ∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ.live := by
+  have hl : ∃ σ, RtAt rt σ st.data.dmem ∧ ∀ b ∈ P.readHeap st.data.dmem, b ∈ σ.live := by
     rcases hX with ⟨-, h3, -⟩ | h4
     · obtain ⟨σ₁, hc, -⟩ := h3.call
       obtain ⟨⟨-, hinv, hla, -, hgs, -⟩, -, -, -, -, -, -, -, -, hlv, -⟩ := id hc

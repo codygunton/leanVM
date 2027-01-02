@@ -219,22 +219,21 @@ end
 /-- **At the claim's `xchgb` for block `t`, memory represents the model's state `s1`**, the publication apart: the
 flags are allocated, `t` is below their count, the machine is at an atomic access to flag `t`, and that flag is clear if
 a configuration that `s1` represents has task `t` at its first step. -/
-def ClaimRep [Host] (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
+def ClaimRep [Host] (cx : Ctx) (P : Place)
     (w : Nat) (s1 : DataMem × (Claim → MLoc)) (t : Nat) (s : MachineState) : Prop :=
-  readPRep cx σ0 T sc lanes m0 pin w s.data.dmem s1 ∧ OnceDone (frameAt m0 1344) s.data.dmem ∧
-    t < flagsLen (frameAt m0 1344) s.data.dmem ∧
-    AtomicAt Host.exe [(flagsPtr (frameAt m0 1344) s.data.dmem + BitVec.ofNat 64 t, 1)] s ∧
+  P.readPRep cx w s.data.dmem s1 ∧ OnceDone P.hdr s.data.dmem ∧
+    t < flagsLen P.hdr s.data.dmem ∧
+    AtomicAt Host.exe [(flagsPtr P.hdr s.data.dmem + BitVec.ofNat 64 t, 1)] s ∧
     ∀ (d0 : DataMem) (f0 : Nat) (x : MerkleConf),
-      RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-        (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) f0 s1 x → AtStart (x.2 t) →
-      s.data.dmem.get? (flagsPtr (frameAt m0 1344) s.data.dmem + BitVec.ofNat 64 t) = some 0
+      RepP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+        P.Arena P.Free f0 s1 x → AtStart (x.2 t) →
+      s.data.dmem.get? (flagsPtr P.hdr s.data.dmem + BitVec.ofNat 64 t) = some 0
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- The builder's header is among the job's bytes. -/
-theorem readJ_header : ∀ i < mbBytes, readJ m0 lanes pin (frameAt m0 1344 + BitVec.ofNat 64 i) :=
+theorem readJ_header : ∀ i < mbBytes, P.readJ (P.hdr + BitVec.ofNat 64 i) :=
   fun i hi ↦ readJ_of_keepJ (merkleJ_hdr ⟨i, hi, rfl⟩)
 
 end

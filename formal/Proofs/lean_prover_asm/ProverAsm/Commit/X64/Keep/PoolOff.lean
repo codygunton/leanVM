@@ -211,7 +211,7 @@ theorem same_agree {d d' : DataMem}
     (hs : MerkleSame (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) d d')
     (hj : ¬ readJ m0 lanes pin q) (hf : ¬ keepArena σ0 T sc lanes m0 pin q)
     (hc : ¬ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : d.get? q = d'.get? q :=
-  hs.outside q hf hc fun hp ↦ hj (readJ_hdr (hdr_of_ptrWord hp))
+  hs.outside q hf hc fun hp ↦ hj (readJ_hdr (P := keepPlace σ0 T sc lanes m0 [] pin) (hdr_of_ptrWord hp))
 
 /-! ## At `transform`'s call -/
 
@@ -385,6 +385,43 @@ theorem arena_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   ⟨fun hc ↦ rtMem_not_reads h hq.1 (used_start hrt (.inl hc)), src_ro h (.inr hq.1), fun ⟨hT, hl⟩ ↦
     src_late h (.inr hq.1) ⟨hT, hl.imp_left (startMem_start hrt.2.2.2.2.2.2.2)⟩⟩
 
+/-! ## The place of the sink -/
+
+/-- The environment is below the header, and the header is aligned. -/
+theorem keepPlace_addr (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    Apart (frameAt m0 296) 8 (frameAt m0 1344) 328 ∧ (frameAt m0 1344).toNat % 8 = 0 := by
+  have hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := h.2.2.1.2.1
+  have h16 : (rspOf m0).toNat % 16 = 0 := h.2.1
+  have e1 : (frameAt m0 296).toNat = (rspOf m0).toNat + 296 := toNat_add_ofNat _ _ (by omega)
+  have e2 : (frameAt m0 1344).toNat = (rspOf m0).toNat + 1344 := toNat_add_ofNat _ _ (by omega)
+  refine ⟨?_, by omega⟩
+  show _ ∨ _
+  omega
+
+/-- There is a worker. -/
+theorem pos_threads (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) : 1 ≤ T := by
+  obtain ⟨-, -, -, -, hpool, -⟩ := h
+  obtain ⟨_, _, -, -, -, -, hT⟩ := hpool.1.1
+  exact hT
+
+/-- The builder's bytes and the flags' are off the read-only bytes of a dispatch. -/
+theorem keepPlace_ro (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState} {dp : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) (hq : keepJ m0 lanes pin q ∨ keepArena σ0 T sc lanes m0 pin q) : ¬ dispatchRo T q :=
+  src_ro h (hq.elim (keepJ_src h hS hps) fun ha ↦ .inr ha.1)
+
+omit [Host] in
+/-- A row has `rwOf` words. -/
+theorem builder0_rowBytes : (builder0 lanes m0).leaves.rowBytes = 8 * rwOf m0 := rfl
+
+-- Lean otherwise decides `builder0`'s cut, often.
+seal builder0 in
+/-- **What the sink's proofs use of the place**, at the pins' entry. -/
+theorem keepPlace_ok (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState} {dp : MachineData}
+    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) : (keepPlace σ0 T sc lanes m0 msg pin).Ok :=
+  .of_all (b_of_pin h hps).2 (blockWords_lt h) fun _ hkb hw ↦ .mk (layout_of_pin h hS hps) ⟨_, inv_of_pin h hS hps⟩ (ups_of_pin hps).1 hps.2.2.1.2.2.2 (pos_threads h) hkb hw
+    (plan_vals h).2.2.2.1 (plan_vals h).2.1 (leafOk_builder0 (lanes := lanes) h) builder0_rowBytes (noWrap_slot h (by decide) (by decide)) (keepPlace_addr h).1 (keepPlace_addr h).2
+    fun _ ↦ keepPlace_ro h hS hps
+
 end
 
 end
@@ -406,5 +443,7 @@ end
 #guard_axioms job_late
 #guard_axioms heap_off
 #guard_axioms arena_off
+
+#guard_axioms keepPlace_ok
 
 end ProverAsm.Commit.X64.Keep

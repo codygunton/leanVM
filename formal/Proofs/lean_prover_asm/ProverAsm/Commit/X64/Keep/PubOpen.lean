@@ -19,17 +19,17 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 @[expose] public section
 
 section
-variable [Host] {Ss : Nat} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {w : Nat}
+variable [Host] {Ss : Nat} {P : Place} {cx : Ctx} {w : Nat}
 
 /-- **The writes from boundary `2` on are of the call's stack and the nodes' buffer.** -/
 theorem laterWr_sub (c : Claim) (i : Nat) (σ : RtState) (m : MachineData) (b : Nat) (s : DataMem × (Claim → MLoc))
-    (q : BitVec 64) (hb : 2 ≤ b) (hq : laterWr Ss m0 msg pin cx w c i σ m b s q) : arriveWr Ss m0 pin m q := by
+    (q : BitVec 64) (hb : 2 ≤ b) (hq : laterWr Ss P cx w c i σ m b s q) : arriveWr Ss P m q := by
   rcases two_or_three hb with rfl | ⟨k, rfl⟩
-  · have hq : arriveWrN Ss m (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
+  · have hq : arriveWrN Ss m (blockClimb cx P (callRow cx P w i)) q := hq
     rcases hq with hq | hn
     · exact Or.inl hq
     · exact Or.inr (climbSet_buf rfl hn)
-  · have hq : placeWr Ss m0 pin m (s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
+  · have hq : placeWr Ss P m (s.2 c (callRow cx P w i / 2 ^ cx.sh.b)) q := hq
     rcases hq with hq | ⟨_, _, _, _, _, hn⟩
     · exact Or.inl hq
     · exact Or.inr (climbSet_buf rfl hn)

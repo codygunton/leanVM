@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.SinkCallees
+public import ProverAsm.Commit.X64.Keep.KeepSink
 public import ProverAsm.Commit.X64.Keep.PubStart
 public import ProverAsm.Commit.X64.Keep.ImagePlaced
 import ProverAsm.Heavy

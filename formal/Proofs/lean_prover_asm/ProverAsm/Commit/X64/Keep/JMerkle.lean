@@ -31,22 +31,6 @@ section
 variable [Host]
 
 omit [Host] in
-/-- The `n` bytes at `a + o` are among the `m` bytes at `a` when `o + n ≤ m`. -/
-theorem inRange_of_add {a q : BitVec 64} {o n m : Nat} (h : InRange (a + BitVec.ofNat 64 o) n q) (hm : o + n ≤ m)
-    (hm64 : m < 2 ^ 64) : InRange a m q := by
-  simp only [InRange] at h ⊢
-  have := a.isLt; have := q.isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h ⊢
-  omega
-
-omit [Host] in
-/-- The header words a claim writes are bytes of the builder's slot. -/
-theorem hdrW_slot {p q : BitVec 64} (h : MerkleInst.HdrW p q) : InRange p 328 q := by
-  rcases h with h | h
-  · exact inRange_of_add (o := mbFlagsPtr) h (by decide) (by decide)
-  · exact inRange_of_add (o := mbFlagsLen) h (by decide) (by decide)
-
-omit [Host] in
 /-- **The flags' block of memory holding the builder** is its flags' region: none before the `Once` is
 complete. -/
 theorem flagsBlk_region {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes : Nat}

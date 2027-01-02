@@ -88,14 +88,13 @@ end
 /-! ## The job with the read bytes -/
 
 section
-variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S Sr : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- The builder's header is of the job's bytes. -/
-theorem readJ_hdr {q : BitVec 64} (h : Hdr (frameAt m0 1344) q) : readJ m0 lanes pin q := by
+theorem readJ_hdr {q : BitVec 64} (h : Hdr P.hdr q) : P.readJ q := by
   obtain ⟨i, hi, rfl⟩ := h
-  have hin : InRange (frameAt m0 1344) mbBytes (frameAt m0 1344 + BitVec.ofNat 64 i) := Runtime.inRange_add hi
-  by_cases hp : PtrWord (frameAt m0 1344) (frameAt m0 1344 + BitVec.ofNat 64 i)
+  have hin : InRange P.hdr mbBytes (P.hdr + BitVec.ofNat 64 i) := Runtime.inRange_add hi
+  by_cases hp : PtrWord P.hdr (P.hdr + BitVec.ofNat 64 i)
   · exact .inr (.inl hp)
   · exact .inl (.inl ⟨hin, hp⟩)
 

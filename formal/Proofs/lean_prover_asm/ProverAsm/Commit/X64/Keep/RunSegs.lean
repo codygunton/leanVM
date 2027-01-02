@@ -131,19 +131,19 @@ theorem runRun_drop (l : List (DataMem × MLoc → DataMem × MLoc)) : ∀ s : D
 end
 
 /-- **Another claim's steps, the flags dropped**, are steps of the published model. -/
-theorem otherStep_drop [Host] {cx : Ctx} {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
-    {pin : JPins} {a : BitVec 64} {w n : Nat} {c : Claim} {s s' : DataMem × (Claim → RLoc)}
-    (h : OtherSteps T n (runLab cx σ0 T sc lanes m0 pin a w) c s s') :
-    OtherSteps T n (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c (dropRun s)
+theorem otherStep_drop [Host] {cx : Ctx} {P : Place}
+    {a : BitVec 64} {w n : Nat} {c : Claim} {s s' : DataMem × (Claim → RLoc)}
+    (h : OtherSteps P.T n (runLab cx P a w) c s s') :
+    OtherSteps P.T n (pSteps cx P.hdr P.np P.uptr (2 ^ P.N)
+      P.cut P.Arena (fun _ ↦ a) (winTask cx P w)) c (dropRun s)
       (dropRun s') := by
   rcases h with rfl | ⟨c', l, h1, h2, hl, rfl⟩
   · exact .inl rfl
   have key : ∀ (l : List (DataMem × RLoc → DataMem × RLoc)) (s : DataMem × (Claim → RLoc)),
-      (∀ g ∈ l, g ∈ runLab cx σ0 T sc lanes m0 pin a w c') →
+      (∀ g ∈ l, g ∈ runLab cx P a w c') →
         ∃ l' : List (DataMem × MLoc → DataMem × MLoc),
-        (∀ f ∈ l', f ∈ pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-          (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c') ∧
+        (∀ f ∈ l', f ∈ pSteps cx P.hdr P.np P.uptr (2 ^ P.N)
+          P.cut P.Arena (fun _ ↦ a) (winTask cx P w) c') ∧
           dropRun (runSteps (l.map (liftStep c')) s) = runSteps (l'.map (liftStep c')) (dropRun s) := by
     intro l
     induction l with

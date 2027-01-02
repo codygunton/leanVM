@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Commit.X64.Keep.ClaimRead
+public import ProverAsm.Commit.X64.Keep.KeepPlace
 import ProverAsm.Heavy
 
 /-!
@@ -79,7 +79,7 @@ omit [Kraken.Labels] in
 theorem readByte_start {m0 : MachineData} {q : BitVec 64} (hn : ¬ InRange (frameAt m0 296) 8 q)
     (hm : (m0.dmem.get? q).isSome) : m0.dmem.get? q = some (readByte m0 q) := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hm
-  rw [readByte, ite_eq_right (show ¬ (q - frameAt m0 296).toNat < 8 from hn), hv]
+  rw [readByte, readByteAt, ite_eq_right (show ¬ (q - frameAt m0 296).toNat < 8 from hn), hv]
   rfl
 
 end
@@ -156,7 +156,7 @@ theorem read_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       refine ⟨prot_frame h hS (hF.inFrag_slot (o := 296) (n := 8) (by decide) hin),
         (slot_off h (o := 1344) (n := 328) (o' := 296) (n' := 8) (by decide) (by decide) (by decide) hin).2, ?_⟩
       have hi8 : i < 8 := hi
-      rw [henv i hi8, readByte, add_sub_toNat _ (by omega), ite_eq_left hi8]
+      rw [henv i hi8, readByte, readByteAt, add_sub_toNat _ (by omega), ite_eq_left hi8]
     · by_cases hT : 2 ≤ T
       · obtain ⟨hm, -, ho, -, hsc, hfr, -⟩ := errno_start h hT hin
         have hro : ThreadRo (gotAddr "__errno_location" + BitVec.ofNat 64 i) :=
@@ -182,7 +182,7 @@ theorem readInv_frag (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     simp only [merkleRegions, builderBlocks, builderRegions, List.map_nil, List.append_nil, Option.toList,
       List.tail_cons, hups]
     rfl
-  refine readInv_of hI fun q hq => ?_
+  refine readInv_of (P := keepPlace σ0 T sc lanes m0 msg pin) hI fun q hq => ?_
   obtain ⟨hP, hn, hv⟩ := read_byte h hS hR hf henv hq
   refine ⟨hv, fun ha => hP.not_rtMem ha.1, not_free_of_prot hP, fun r hr hin => ?_⟩
   rw [hreg] at hr

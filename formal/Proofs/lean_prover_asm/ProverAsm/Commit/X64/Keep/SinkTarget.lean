@@ -1,4 +1,4 @@
-import ProverAsm.Commit.X64.Keep.SinkCallees
+import ProverAsm.Commit.X64.Keep.KeepSink
 import ProverAsm.Heavy
 
 /-!

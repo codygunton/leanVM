@@ -101,9 +101,6 @@ theorem getElem?_flatMap_const {α β : Type} {f : α → List β} {c : Nat} (hf
       show c * (j + 1) + t - c = c * j + t by rw [Nat.mul_succ]; omega]
     exact getElem?_flatMap_const hf xs j t (by simp only [List.length_cons] at hj; omega) ht
 
-theorem length_toBytes (x : K) : x.toBytes.length = 8 := by
-  simpa using ProverAsm.Contract.Commit.length_flatMap_toBytes [x]
-
 /-- **Words in memory one by one** are their list: `R` rows of `c` words, word `r · c + l` the value `f r l`. -/
 theorem ksAt_ofFn {d : DataMem} {a : BitVec 64} {R c : Nat} {f : Nat → Nat → K} (hnw : NoWrap a (8 * (R * c)))
     (h : ∀ r < R, ∀ l < c, BytesAt d (off a (8 * (r * c + l))) (f r l).toBytes) :

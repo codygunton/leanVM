@@ -243,62 +243,61 @@ section
 variable [Host]
 
 /-- The builder's `Once` word. -/
-abbrev lockWord (m0 : MachineData) : BitVec 64 := frameAt m0 1344 + BitVec.ofNat 64 mbOnce
+abbrev lockWord (P : Place) : BitVec 64 := P.hdr + BitVec.ofNat 64 mbOnce
 
 /-- **Closed**: no claim has the call open; the word is INCOMPLETE or COMPLETE; memory represents the model's state, and
 its flags' block, if there is one, is held. -/
-structure RunClosed (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (pin : JPins) (a : BitVec 64) (w : Nat) (M : DataMem) (γ : Ghost) (s : DataMem × (Claim → RLoc)) : Prop where
+structure RunClosed (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w : Nat) (M : DataMem) (γ : Ghost) (s : DataMem × (Claim → RLoc)) : Prop where
   idle : ∀ c, ¬Opens s c
-  word : WordAt M (lockWord m0) 4 3 ∨ WordAt M (lockWord m0) 4 0
-  rep : readPRepAt cx σ0 T sc lanes m0 pin a w M (dropRun s)
-  held : ∀ b ∈ merkleHeap (frameAt m0 1344) M, FlagsHeld T γ b
+  word : WordAt M (lockWord P) 4 3 ∨ WordAt M (lockWord P) 4 0
+  rep : readPRepAt cx P a w M (dropRun s)
+  held : ∀ b ∈ merkleHeap P.hdr M, FlagsHeld P.T γ b
 
 /-- **Open**: claim `c`, and no other, has the call open; the word is RUNNING. The job's other bytes are those of a
 memory `M0` with the word INCOMPLETE that represents the model's state. -/
-structure RunOpen (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (pin : JPins) (a : BitVec 64) (w : Nat) (M : DataMem) (s : DataMem × (Claim → RLoc)) (c : Claim) (M0 : DataMem) :
+structure RunOpen (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w : Nat) (M : DataMem) (s : DataMem × (Claim → RLoc)) (c : Claim) (M0 : DataMem) :
     Prop where
   one : ∀ c', Opens s c' ↔ c' = c
-  run : OnceRunning M (lockWord m0)
-  cold : WordAt M0 (lockWord m0) 4 3
-  rep : readPRepAt cx σ0 T sc lanes m0 pin a w M0 (dropRun s)
-  same : ∀ q, readJ m0 lanes pin q → ¬InRange (lockWord m0) 4 q → M.get? q = M0.get? q
+  run : OnceRunning M (lockWord P)
+  cold : WordAt M0 (lockWord P) 4 3
+  rep : readPRepAt cx P a w M0 (dropRun s)
+  same : ∀ q, P.readJ q → ¬InRange (lockWord P) 4 q → M.get? q = M0.get? q
 
 /-- **Memory `M` and the ghost state `γ` represent the state `s`** of the model with the opener. -/
-def RunRep (rt : Runtime) (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (pin : JPins) (a : BitVec 64) (w : Nat) (M : DataMem) (γ : Ghost) (s : DataMem × (Claim → RLoc)) : Prop :=
-  GhostOk rt T γ M ∧ (RunClosed cx σ0 T sc lanes m0 pin a w M γ s ∨
-    ∃ c M0, RunOpen cx σ0 T sc lanes m0 pin a w M s c M0)
+def RunRep (rt : Runtime) (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w : Nat) (M : DataMem) (γ : Ghost) (s : DataMem × (Claim → RLoc)) : Prop :=
+  GhostOk rt P.T γ M ∧ (RunClosed cx P a w M γ s ∨
+    ∃ c M0, RunOpen cx P a w M s c M0)
 
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
-  {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {M M' : DataMem} {γ γ' : Ghost}
+variable {rt : Runtime} {S : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat} {M M' : DataMem} {γ γ' : Ghost}
   {s : DataMem × (Claim → RLoc)} {c : Claim}
 
 /-! ### What it says -/
 
 /-- An open representation has the model's flags not allocated. -/
-theorem RunOpen.not_done {M0 : DataMem} (h : RunOpen cx σ0 T sc lanes m0 pin a w M s c M0) :
-    ¬OnceDone (frameAt m0 1344) s.1 := fun ho ↦ by
-  have h0 : OnceDone (frameAt m0 1344) M0 := (samePRep_once (J := readJ m0 lanes pin) readJ_header h.rep.1).mpr ho
+theorem RunOpen.not_done {M0 : DataMem} (h : RunOpen cx P a w M s c M0) :
+    ¬OnceDone P.hdr s.1 := fun ho ↦ by
+  have h0 : OnceDone P.hdr M0 := (samePRep_once (J := P.readJ) readJ_header h.rep.1).mpr ho
   exact absurd (h.cold.2.symm.trans h0) (by decide)
 
 /-- **At most one claim has the call open.** -/
-theorem RunRep.one (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) {c' : Claim} (hc : Opens s c) (hc' : Opens s c') :
+theorem RunRep.one (h : RunRep rt cx P a w M γ s) {c' : Claim} (hc : Opens s c) (hc' : Opens s c') :
     c = c' := by
   rcases h.2 with h | ⟨c₀, M0, h⟩
   · exact absurd hc (h.idle c)
   · exact ((h.one c).mp hc).trans ((h.one c').mp hc').symm
 
 /-- While a claim has the call open, the word is RUNNING and the model's flags are not allocated. -/
-theorem RunRep.cold (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hc : Opens s c) :
-    OnceRunning M (lockWord m0) ∧ ¬OnceDone (frameAt m0 1344) s.1 := by
+theorem RunRep.cold (h : RunRep rt cx P a w M γ s) (hc : Opens s c) :
+    OnceRunning M (lockWord P) ∧ ¬OnceDone P.hdr s.1 := by
   rcases h.2 with h | ⟨c₀, M0, h⟩
   · exact absurd hc (h.idle c)
   · exact ⟨h.run, h.not_done⟩
 
 /-- **A RUNNING word has its opener.** -/
-theorem RunRep.opener (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hr : OnceRunning M (lockWord m0)) :
+theorem RunRep.opener (h : RunRep rt cx P a w M γ s) (hr : OnceRunning M (lockWord P)) :
     ∃ c, Opens s c := by
   rcases h.2 with h | ⟨c₀, M0, h⟩
   · rcases h.word with hw | hw
@@ -307,9 +306,9 @@ theorem RunRep.opener (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hr : 
   · exact ⟨c₀, (h.one c₀).mpr rfl⟩
 
 /-- With the word INCOMPLETE or COMPLETE no call is open. -/
-theorem RunRep.closed (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s)
-    (hw : WordAt M (lockWord m0) 4 3 ∨ WordAt M (lockWord m0) 4 0) :
-    RunClosed cx σ0 T sc lanes m0 pin a w M γ s := by
+theorem RunRep.closed (h : RunRep rt cx P a w M γ s)
+    (hw : WordAt M (lockWord P) 4 3 ∨ WordAt M (lockWord P) 4 0) :
+    RunClosed cx P a w M γ s := by
   rcases h.2 with h | ⟨c₀, M0, h⟩
   · exact h
   · rcases hw with hw | hw
@@ -320,21 +319,21 @@ theorem RunRep.closed (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s)
 
 /-- **It holds at the start of a window**, no call open: memory represents the model's first state (`readPRepAt_init`),
 the word is INCOMPLETE or COMPLETE, and the flags of an earlier window are held. -/
-theorem RunRep.init (hG : GhostOk rt T γ M) (hw : WordAt M (lockWord m0) 4 3 ∨ WordAt M (lockWord m0) 4 0)
-    (hR : readPRepAt cx σ0 T sc lanes m0 pin a w M (M, MerkleInst.l0))
-    (hF : ∀ b ∈ merkleHeap (frameAt m0 1344) M, FlagsHeld T γ b) :
-    RunRep rt cx σ0 T sc lanes m0 pin a w M γ (M, runL0) :=
+theorem RunRep.init (hG : GhostOk rt P.T γ M) (hw : WordAt M (lockWord P) 4 3 ∨ WordAt M (lockWord P) 4 0)
+    (hR : readPRepAt cx P a w M (M, MerkleInst.l0))
+    (hF : ∀ b ∈ merkleHeap P.hdr M, FlagsHeld P.T γ b) :
+    RunRep rt cx P a w M γ (M, runL0) :=
   ⟨hG, .inl ⟨fun _ h ↦ (by cases h), hw, hR, hF⟩⟩
 
 /-- **The begin**: claim `c` finds the word INCOMPLETE, and the move sets it RUNNING and changes no other byte of the
 job. The model's step is `opens`. -/
-theorem RunRep.begin (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hw : WordAt M (lockWord m0) 4 3)
-    (hG : GhostOk rt T γ' M') (hr : OnceRunning M' (lockWord m0))
-    (hk : ∀ q, readJ m0 lanes pin q → ¬InRange (lockWord m0) 4 q → M'.get? q = M.get? q) (c : Claim) :
-    RunRep rt cx σ0 T sc lanes m0 pin a w M' γ' (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s) := by
+theorem RunRep.begin (h : RunRep rt cx P a w M γ s) (hw : WordAt M (lockWord P) 4 3)
+    (hG : GhostOk rt P.T γ' M') (hr : OnceRunning M' (lockWord P))
+    (hk : ∀ q, P.readJ q → ¬InRange (lockWord P) 4 q → M'.get? q = M.get? q) (c : Claim) :
+    RunRep rt cx P a w M' γ' (liftStep c (RunStep.fn P.hdr .opens) s) := by
   have hc := h.closed (.inl hw)
-  have ho : ¬OnceDone (frameAt m0 1344) s.1 := fun ho ↦ by
-    have h0 : OnceDone (frameAt m0 1344) M := (samePRep_once (J := readJ m0 lanes pin) readJ_header hc.rep.1).mpr ho
+  have ho : ¬OnceDone P.hdr s.1 := fun ho ↦ by
+    have h0 : OnceDone P.hdr M := (samePRep_once (J := P.readJ) readJ_header hc.rep.1).mpr ho
     exact absurd (hw.2.symm.trans h0) (by decide)
   refine ⟨hG, .inr ⟨c, M, fun c' ↦ ?_, hr, hw, by rw [dropRun_opens]; exact hc.rep, hk⟩⟩
   rw [opens_cold ho]
@@ -346,12 +345,12 @@ theorem RunRep.begin (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hw : W
 
 /-- **A move that changes no byte of the job**, the flags' block included: a claim's load of the word, its call that
 returns at once, the opener's `calloc`, or its own stack. `hF` comes from the ghost state's step. -/
-theorem RunRep.silent (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hG : GhostOk rt T γ' M')
-    (hF : ∀ b, FlagsHeld T γ b → FlagsHeld T γ' b)
-    (hk : ∀ q, JobByte (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) M q → M'.get? q = M.get? q) :
-    RunRep rt cx σ0 T sc lanes m0 pin a w M' γ' s := by
-  have hhdr : ∀ q, Hdr (frameAt m0 1344) q → M'.get? q = M.get? q := fun q hq ↦ hk q (.inl (readJ_hdr hq))
-  have hword : WordKept (lockWord m0) M M' := fun q hq ↦ hhdr q (hdr_of_sub (o := mbOnce) (n := 4) (by decide) hq)
+theorem RunRep.silent (h : RunRep rt cx P a w M γ s) (hG : GhostOk rt P.T γ' M')
+    (hF : ∀ b, FlagsHeld P.T γ b → FlagsHeld P.T γ' b)
+    (hk : ∀ q, JobByte P.readJ (merkleHeap P.hdr) M q → M'.get? q = M.get? q) :
+    RunRep rt cx P a w M' γ' s := by
+  have hhdr : ∀ q, Hdr P.hdr q → M'.get? q = M.get? q := fun q hq ↦ hk q (.inl (readJ_hdr hq))
+  have hword : WordKept (lockWord P) M M' := fun q hq ↦ hhdr q (hdr_of_sub (o := mbOnce) (n := 4) (by decide) hq)
   refine ⟨hG, h.2.imp (fun h ↦ ⟨h.idle, h.word.imp (·.kept hword) (·.kept hword),
     readPRepAt_reads w M M' (dropRun s) h.rep hk, fun b hb ↦ hF b (h.held b ?_)⟩) fun ⟨c, M0, h⟩ ↦
       ⟨c, M0, h.one, h.run.kept hword, h.cold, h.rep, fun q hq hn ↦ (hk q (.inl hq)).trans (h.same q hq hn)⟩⟩
@@ -360,22 +359,21 @@ theorem RunRep.silent (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hG : 
 /-- **The publication**: the opener has written the box, `G0` clear bytes at `f` in the job's arena, a held block, and
 the move sets the word COMPLETE. No other byte of the job changed. The model's step is its allocation, for any task `t`
 of the tree. After it memory represents the model's state with the flags allocated. -/
-theorem RunRep.publish (hC : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
-    (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hc : Opens s c) (hG : GhostOk rt T γ' M') {f : BitVec 64}
-    (hf : NoWrap f cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (f + BitVec.ofNat 64 i))
-    (hw : WordAt M' (lockWord m0) 4 0) (hp : WordAt M' (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr) 8 f.toNat)
-    (hn : WordAt M' (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsLen) 8 cx.G0)
-    (hz : ∀ i < cx.G0, M'.get? (f + BitVec.ofNat 64 i) = some 0) (hF : FlagsHeld T γ' (f, cx.G0))
-    (hk : ∀ q, readJ m0 lanes pin q → ¬InRange (frameAt m0 1344 + BitVec.ofNat 64 mbFlagsPtr) 20 q →
+theorem RunRep.publish (hC : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
+    (h : RunRep rt cx P a w M γ s) (hc : Opens s c) (hG : GhostOk rt P.T γ' M') {f : BitVec 64}
+    (hf : NoWrap f cx.G0 ∧ ∀ i < cx.G0, P.Arena (f + BitVec.ofNat 64 i))
+    (hw : WordAt M' (lockWord P) 4 0) (hp : WordAt M' (P.hdr + BitVec.ofNat 64 mbFlagsPtr) 8 f.toNat)
+    (hn : WordAt M' (P.hdr + BitVec.ofNat 64 mbFlagsLen) 8 cx.G0)
+    (hz : ∀ i < cx.G0, M'.get? (f + BitVec.ofNat 64 i) = some 0) (hF : FlagsHeld P.T γ' (f, cx.G0))
+    (hk : ∀ q, P.readJ q → ¬InRange (P.hdr + BitVec.ofNat 64 mbFlagsPtr) 20 q →
       M'.get? q = M.get? q) {t : Nat} (ht : t < cx.G0) :
-    RunRep rt cx σ0 T sc lanes m0 pin a w M' γ' (liftStep c (RunStep.fn (frameAt m0 1344)
-      (.publishes (pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) t))) s) := by
+    RunRep rt cx P a w M' γ' (liftStep c (RunStep.fn P.hdr
+      (.publishes (pstep cx P.hdr P.Arena (fun _ ↦ a) t))) s) := by
   rcases h.2 with h | ⟨c₀, M0, h⟩
   · exact absurd hc (h.idle c)
-  have hcold : ¬OnceDone (frameAt m0 1344) M0 := fun ho ↦ absurd (h.cold.2.symm.trans ho) (by decide)
-  obtain ⟨-, hrep⟩ := samePRep_publish (layout_of_pin hC hS hps) hfa h.rep.1 hcold hf hw hp hn hz
+  have hcold : ¬OnceDone P.hdr M0 := fun ho ↦ absurd (h.cold.2.symm.trans ho) (by decide)
+  obtain ⟨-, hrep⟩ := samePRep_publish hC.layout hfa h.rep.1 hcold hf hw hp hn hz
     (fun q hq hn' ↦ (hk q hq hn').trans (h.same q hq fun hq' ↦ hn' (word_in_lock hq'))) c ht
   refine ⟨hG, .inl ⟨fun c' ho ↦ ?_, .inr hw, ?_, fun b hb ↦ ?_⟩⟩
   · unfold Opens liftStep at ho
@@ -388,29 +386,29 @@ theorem RunRep.publish (hC : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc
     refine .inl ((pstep_heap t ((dropRun s).1, (dropRun s).2 c) b hb).resolve_right fun hb' ↦ ?_)
     exact h.not_done (mem_merkleHeap_iff.mp hb').1
   · obtain ⟨-, rfl⟩ := mem_merkleHeap_iff.mp hb
-    have e : flagsPtr (frameAt m0 1344) M' = f := by
+    have e : flagsPtr P.hdr M' = f := by
       unfold flagsPtr; rw [hp.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    have e' : flagsLen (frameAt m0 1344) M' = cx.G0 := hn.2
+    have e' : flagsLen P.hdr M' = cx.G0 := hn.2
     rw [e, e']
     exact hF
 
 /-- **The begin and the allocation of a claim that comes late do nothing**: with the flags allocated, both steps leave
 the state. -/
-theorem RunRep.late (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hw : WordAt M (lockWord m0) 4 0) (c : Claim)
-    (t : Nat) : liftStep c (RunStep.fn (frameAt m0 1344) .opens) s = s ∧
-      liftStep c (RunStep.fn (frameAt m0 1344)
-        (.publishes (pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) t))) s = s := by
+theorem RunRep.late (h : RunRep rt cx P a w M γ s) (hw : WordAt M (lockWord P) 4 0) (c : Claim)
+    (t : Nat) : liftStep c (RunStep.fn P.hdr .opens) s = s ∧
+      liftStep c (RunStep.fn P.hdr
+        (.publishes (pstep cx P.hdr P.Arena (fun _ ↦ a) t))) s = s := by
   have hc := h.closed (.inr hw)
-  have ho : OnceDone (frameAt m0 1344) s.1 := (samePRep_once (J := readJ m0 lanes pin) readJ_header hc.rep.1).mp hw.2
+  have ho : OnceDone P.hdr s.1 := (samePRep_once (J := P.readJ) readJ_header hc.rep.1).mp hw.2
   refine ⟨opens_done ho, ?_⟩
-  have e : pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) t (s.1, (s.2 c).1) =
+  have e : pstep cx P.hdr P.Arena (fun _ ↦ a) t (s.1, (s.2 c).1) =
       (s.1, (s.2 c).1) := by
     unfold pstep preClaim
     dsimp only
     rw [ite_eq_left ho, ite_self]
   have hfl : (s.2 c).2 = false := Bool.eq_false_iff.mpr (hc.idle c)
-  have e2 : RunStep.fn (frameAt m0 1344)
-      (.publishes (pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) t)) (s.1, s.2 c) =
+  have e2 : RunStep.fn P.hdr
+      (.publishes (pstep cx P.hdr P.Arena (fun _ ↦ a) t)) (s.1, s.2 c) =
         (s.1, s.2 c) :=
     Prod.ext (congrArg Prod.fst e :) (Prod.ext (congrArg Prod.snd e :) hfl.symm)
   simp only [liftStep, e2]

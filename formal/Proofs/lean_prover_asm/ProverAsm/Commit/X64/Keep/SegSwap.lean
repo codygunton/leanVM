@@ -414,28 +414,26 @@ end
 /-! ## The call with the read bytes in its job -/
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx}
 
 /-- **The memory after the claim's `xchgb` represents the model's state after the claim step.** At `s` memory
 represents `s1` (`ClaimRep`), in which the task `t` is at its first step; memory `M'` has the block's flag set and
 every other byte of `s`. `hc` and `hcw` say that the claim `c` of the window `w` has the block: the model lets a claim
 hold only its own blocks. -/
-theorem claim_swap_rep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) {w t : Nat}
-    {s1 : DataMem × (Claim → MLoc)} {s : MachineState} (hs : ClaimRep cx σ0 T sc lanes m0 pin w s1 t s)
+theorem claim_swap_rep (h : P.Ok) {a : BitVec 64}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) {w t : Nat}
+    {s1 : DataMem × (Claim → MLoc)} {s : MachineState} (hs : ClaimRep cx P w s1 t s)
     {d0 : DataMem} {f0 : Nat} {x : MerkleConf}
-    (hR : RepP cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) f0 s1 x) (hst : AtStart (x.2 t)) {c : Claim}
-    (hc : t ∈ Ctx.claimBlocks (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) c)
-    (hcw : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b)) {M' : DataMem}
-    (hone : M'.get? (flagsPtr (frameAt m0 1344) s.data.dmem + BitVec.ofNat 64 t) = some 1)
-    (hk : SameOutside s.data.dmem M' (InRange (flagsPtr (frameAt m0 1344) s.data.dmem + BitVec.ofNat 64 t) 1)) :
-    readPRep cx σ0 T sc lanes m0 pin w M' (liftStep c (cstep cx (frameAt m0 1344) pin.np
-      (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin)
+    (hR : RepP cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+      P.Arena P.Free f0 s1 x) (hst : AtStart (x.2 t)) {c : Claim}
+    (hc : t ∈ Ctx.claimBlocks (2 ^ (cx.sh.h - cx.sh.b - P.b) * (w - 1)) c)
+    (hcw : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - P.b)) {M' : DataMem}
+    (hone : M'.get? (flagsPtr P.hdr s.data.dmem + BitVec.ofNat 64 t) = some 1)
+    (hk : SameOutside s.data.dmem M' (InRange (flagsPtr P.hdr s.data.dmem + BitVec.ofNat 64 t) 1)) :
+    P.readPRep cx w M' (liftStep c (cstep cx P.hdr P.np
+      P.uptr (2 ^ P.N) P.cut P.Arena
       (fun _ ↦ a) c t) s1) :=
-  samePRep_claim (layout_of_pin h hS hps) hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hs.1 hs.2.1 hc hcw hR hst
+  samePRep_claim h.layout hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hs.1 hs.2.1 hc hcw hR hst
     hone hk
 
 end

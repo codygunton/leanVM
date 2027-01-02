@@ -28,54 +28,51 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 @[expose] public section
 
 /-- **The words of the counters**: eight bytes for each unit of each level. -/
-def ctrWords (m0 : MachineData) (pin : JPins) : List (BitVec 64 × Nat) :=
-  (List.range (Nat.log2 (2 ^ codeLogOf m0) + 1)).flatMap fun j ↦
-    (List.range ((2 ^ codeLogOf m0 >>> j + unitSize - 1) / unitSize)).map fun u ↦
-      (unitAddr (fun j => pin.ups.getD j 0) j u, 8)
+def ctrWords (P : Place) : List (BitVec 64 × Nat) :=
+  (List.range (Nat.log2 (2 ^ P.N) + 1)).flatMap fun j ↦
+    (List.range ((2 ^ P.N >>> j + unitSize - 1) / unitSize)).map fun u ↦
+      (unitAddr P.uptr j u, 8)
 
 /-- Each counter of the builder is one of the words. -/
-theorem ctrWords_mem {m0 : MachineData} {pin : JPins} {j u : Nat} (h : InUnits (2 ^ codeLogOf m0) j u) :
-    (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ ctrWords m0 pin :=
+theorem ctrWords_mem {P : Place} {j u : Nat} (h : InUnits (2 ^ P.N) j u) :
+    (unitAddr P.uptr j u, 8) ∈ ctrWords P :=
   List.mem_flatMap.mpr ⟨j, List.mem_range.mpr (Nat.lt_succ_of_le h.1),
     List.mem_map.mpr ⟨u, List.mem_range.mpr h.2, rfl⟩⟩
 
 /-- Each of the words is a counter of the builder. -/
-theorem ctrWords_unit {m0 : MachineData} {pin : JPins} {x : BitVec 64 × Nat} (h : x ∈ ctrWords m0 pin) :
-    ∃ j u, InUnits (2 ^ codeLogOf m0) j u ∧ x = (unitAddr (fun j => pin.ups.getD j 0) j u, 8) := by
+theorem ctrWords_unit {P : Place} {x : BitVec 64 × Nat} (h : x ∈ ctrWords P) :
+    ∃ j u, InUnits (2 ^ P.N) j u ∧ x = (unitAddr P.uptr j u, 8) := by
   obtain ⟨j, hj, hx⟩ := List.mem_flatMap.mp h
   obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hx
   exact ⟨j, u, ⟨Nat.le_of_lt_succ (List.mem_range.mp hj), List.mem_range.mp hu⟩, rfl⟩
 
 /-- `sinkL` with these words holds each counter, in each memory. -/
-theorem sinkL_ctr {m0 : MachineData} {pin : JPins} (d : DataMem) (j u : Nat) (h : InUnits (2 ^ codeLogOf m0) j u) :
-    (unitAddr (fun j => pin.ups.getD j 0) j u, 8) ∈ sinkL m0 (ctrWords m0 pin) d :=
+theorem sinkL_ctr {P : Place} (d : DataMem) (j u : Nat) (h : InUnits (2 ^ P.N) j u) :
+    (unitAddr P.uptr j u, 8) ∈ sinkL P (ctrWords P) d :=
   List.mem_append_right _ (ctrWords_mem h)
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The words of the counters are aligned.** -/
-theorem ctrWords_aligned {σ : RtState} {d : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) : AlignedWords (ctrWords m0 pin) := by
+theorem ctrWords_aligned (h : P.Ok) : AlignedWords (ctrWords P) := by
   intro x hx
   obtain ⟨j, u, hju, rfl⟩ := ctrWords_unit hx
   refine ⟨.inr (.inr (.inr rfl)), ?_⟩
-  obtain ⟨hlen, hget⟩ := ups_of_pin hps
-  have hj : j < pin.ups.length := by rw [hlen]; exact Nat.lt_succ_of_le hju.1
-  have h1 : (pin.ups.getD j 0).toNat % 8 = 0 := by
-    have e : pin.ups.getD j 0 = pin.ups[j] := hget j hj
+  obtain ⟨hlen, hget⟩ := h.ups
+  have hj : j < P.ups.length := by rw [hlen]; exact Nat.lt_succ_of_le hju.1
+  have h1 : (P.ups.getD j 0).toNat % 8 = 0 := by
+    have e : P.ups.getD j 0 = P.ups[j] := hget j hj
     rw [e]
-    exact hps.2.2.1.2.2.2 _ (List.getElem_mem hj)
-  show (pin.ups.getD j 0 + BitVec.ofNat 64 (8 * u)).toNat % 8 = 0
+    exact h.upsAligned _ (List.getElem_mem hj)
+  show (P.ups.getD j 0 + BitVec.ofNat 64 (8 * u)).toNat % 8 = 0
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
 /-- **The words of the sink are aligned in each memory.** -/
-theorem sinkL_ctr_aligned {σ : RtState} {d' : MachineData}
-    (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d') (d : DataMem) :
-    AlignedWords (sinkL m0 (ctrWords m0 pin) d) :=
-  sinkL_aligned (ctrWords_aligned hps) d
+theorem sinkL_ctr_aligned (h : P.Ok) (d : DataMem) :
+    AlignedWords (sinkL P (ctrWords P) d) :=
+  sinkL_aligned (ctrWords_aligned h) d
 
 end
 

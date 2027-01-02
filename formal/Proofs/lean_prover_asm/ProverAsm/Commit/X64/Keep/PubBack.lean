@@ -43,14 +43,14 @@ theorem absorbFrame_stack {m : MachineData} {Ss : Nat} (hS : Absorb.fsz ≤ Ss) 
 
 /-- **The call `C` of `complete` is one of the sink call entered with `m`**: its stack is below `absorb`'s frame, and
 its builder is at the job's addresses, with the context's leaves and cut. -/
-structure CallIn [Host] (Sc S0 : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (m : MachineData)
+structure CallIn [Host] (Sc S0 : Nat) (P : Place) (cx : Ctx) (m : MachineData)
     (C : Complete.Call) : Prop where
   stack_eq : C.S = Sc
   hashStack_eq : C.S0 = S0
-  p_eq : reg C.m0 .rdi = frameAt m0 1344
-  np_eq : C.np = pin.np
-  up_eq : C.up = pin.up
-  ups_eq : C.ups = pin.ups
+  p_eq : reg C.m0 .rdi = P.hdr
+  np_eq : C.np = P.np
+  up_eq : C.up = P.up
+  ups_eq : C.ups = P.ups
   rsp_eq : rspOf C.m0 = rspOf m - BitVec.ofNat 64 Absorb.fsz
   leaves_eq : C.st.numLeaves = 2 ^ cx.sh.h
   cut_eq : C.st.cut = cx.sh.c
@@ -65,52 +65,51 @@ the claim's task at the place `pc`. `absorb` was entered at `m1` on a builder `b
 - At `absorb`'s epilogue, the task is done. The memory now is as `dc` on `absorb`'s frame.
 
 Nothing is said of the other bytes of the memory now. -/
-def ClimbBack [Host] (rt : Runtime) (Ss Sc S0 : Nat) (m0 : MachineData) (msg : List K) (pin : JPins) (cx : Ctx)
+def ClimbBack [Host] (rt : Runtime) (Ss Sc S0 : Nat) (P : Place) (cx : Ctx)
     (ka kq w i : Nat) (m : MachineData) (pc : AbsorbPc) (st : MachineState) : Prop :=
   ∃ (d dc : DataMem) (σ₀ : RtState) (b : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool)
     (m1 : MachineData),
     (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧ Sink.Tail { m with dmem := d } m1 ∧
-    reg m1 .rdi = frameAt m0 1344 ∧
-    AbsorbPreW rt Ss 4 σ₀ b pin.np pin.up pin.ups fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m1 ∧
-    ((∃ (C : Complete.Call) (B : Builder), CallIn Sc S0 m0 pin cx m C ∧
+    reg m1 .rdi = P.hdr ∧
+    AbsorbPreW rt Ss 4 σ₀ b P.np P.up P.ups fp done (callRow cx P w i) (callRows cx P w i) m1 ∧
+    ((∃ (C : Complete.Call) (B : Builder), CallIn Sc S0 P cx m C ∧
         XAt kq C B pc ⟨{ st.data with dmem := dc }, st.pc⟩ ∧
-        RetIn (AbsorbEnd rt Ss ka σ₀ m1 b pin fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)) C
+        RetIn (AbsorbEnd rt Ss ka σ₀ m1 b P fp done (callRow cx P w i) (callRows cx P w i)) C
           (fun q ↦ ¬ absorbFrame m q) dc ∧
         ∀ q, scratchRet m Ss q → st.data.dmem.get? q = dc.get? q) ∨
-      (pc = .done ∧ AbsorbEnd rt Ss ka σ₀ m1 b pin fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+      (pc = .done ∧ AbsorbEnd rt Ss ka σ₀ m1 b P fp done (callRow cx P w i) (callRows cx P w i)
         ⟨{ st.data with dmem := dc }, st.pc⟩ ∧
         ∀ q, absorbFrame m q → st.data.dmem.get? q = dc.get? q))
 
 /-- **A boundary of the call for block `i` of claim `c` from boundary `3` on**, entered with the data `m`, before the
 call's return: right after a `lock xadd`, or at `absorb`'s epilogue. The model is in the state `s`. The fields are those
 of `SinkAt3`, with the snapshot `ClimbBack`. -/
-structure SinkClimb [Host] (rt : Runtime) (Ss Sc S0 : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
-    (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka kq w : Nat) (c : Claim) (i : Nat) (m : MachineData)
+structure SinkClimb [Host] (rt : Runtime) (Ss Sc S0 : Nat) (P : Place)
+    (cx : Ctx) (a : BitVec 64) (ka kq w : Nat) (c : Claim) (i : Nat) (m : MachineData)
     (st : MachineState) (s : DataMem × (Claim → MLoc)) : Prop where
-  claim : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c
+  claim : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c
   lo : c.start ≤ i
   hi : i < c.stop
-  call : ∃ σ, SinkCallAt rt Ss (keepSink m0) (readJ m0 4 pin) (readHeap 4 m0 pin) σ
-      (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) { m with dmem := st.data.dmem } ∧
-    RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ st.data.dmem
-  once : OnceDone (frameAt m0 1344) st.data.dmem
-  rep : readPRep cx σ0 T sc 4 m0 pin w st.data.dmem s
-  kept : KeptOff (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh m.dmem st.data.dmem
+  call : ∃ σ, SinkCallAt rt Ss P.sink P.readJ P.readHeap σ
+      (callRow cx P w i) (callRows cx P w i) { m with dmem := st.data.dmem } ∧
+    RtFresh (P.readJobP cx a) σ st.data.dmem
+  once : OnceDone P.hdr st.data.dmem
+  rep : P.readPRep cx w st.data.dmem s
+  kept : KeptOff (P.readJobP cx a).Fresh m.dmem st.data.dmem
   ret : word st.data.dmem (rspOf m) = word m.dmem (rspOf m)
-  next : mBl (winTask cx pin w) c (i + 1) (s.2 c)
-  loc : ∃ pc, s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some pc ∧
-    ClimbBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc st
+  next : mBl (winTask cx P w) c (i + 1) (s.2 c)
+  loc : ∃ pc, s.2 c (callRow cx P w i / 2 ^ cx.sh.b) = some pc ∧
+    ClimbBack rt Ss Sc S0 P cx ka kq w i m pc st
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The snapshot of boundary `3` is one of these**, the call's stack off the nodes and the counters. -/
 theorem XaddBack.climb {ka kq i : Nat} {m : MachineData} {pc : AbsorbPc} {st : MachineState}
-    (h : XaddBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc st) (hSs : Absorb.fsz ≤ Ss)
+    (h : XaddBack rt Ss Sc S0 P cx ka kq w i m pc st) (hSs : Absorb.fsz ≤ Ss)
     (hoff : ∀ q, scratchRet m Ss q →
-      ¬ InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut q) :
-    ClimbBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc st := by
+      ¬ InBuilder P.np P.uptr (2 ^ P.N) P.cut q) :
+    ClimbBack rt Ss Sc S0 P cx ka kq w i m pc st := by
   obtain ⟨d, dc, σ₀, b, fp, done, m1, hb, hT, h5, hA, hcase, hag⟩ := h
   have hrsp : rspOf m1 = rspOf m := (Sink.rspOf_tail hT).trans rfl
   refine ⟨d, dc, σ₀, b, fp, done, m1, hb, hT, h5, hA, ?_⟩
@@ -132,9 +131,9 @@ theorem XaddBack.climb {ka kq i : Nat} {m : MachineData} {pc : AbsorbPc} {st : M
 
 /-- The snapshot of the machine holds in each memory with the same call's stack. -/
 theorem ClimbBack.memory {ka kq i : Nat} {m : MachineData} {pc : AbsorbPc} {st : MachineState} {M' : DataMem}
-    (h : ClimbBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc st) (hSs : Absorb.fsz ≤ Ss)
+    (h : ClimbBack rt Ss Sc S0 P cx ka kq w i m pc st) (hSs : Absorb.fsz ≤ Ss)
     (hk : ∀ q, scratchRet m Ss q → M'.get? q = st.data.dmem.get? q) :
-    ClimbBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc ⟨{ st.data with dmem := M' }, st.pc⟩ := by
+    ClimbBack rt Ss Sc S0 P cx ka kq w i m pc ⟨{ st.data with dmem := M' }, st.pc⟩ := by
   obtain ⟨d, dc, σ₀, b, fp, done, m1, h1, h2, h3, h4, hcase⟩ := h
   refine ⟨d, dc, σ₀, b, fp, done, m1, h1, h2, h3, h4, ?_⟩
   rcases hcase with ⟨C, B, q1, q2, q3, q4⟩ | ⟨q1, q2, q3⟩
@@ -144,8 +143,8 @@ theorem ClimbBack.memory {ka kq i : Nat} {m : MachineData} {pc : AbsorbPc} {st :
 /-- **Boundary `3` is one of these boundaries.** -/
 theorem sinkAt3_toClimb {ka kq : Nat} (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData}
     {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h3 : SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s) :
-    SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s := by
+    (h3 : SinkAt3 rt Ss Sc S0 P cx a ka kq w c i m st s) :
+    SinkClimb rt Ss Sc S0 P cx a ka kq w c i m st s := by
   obtain ⟨σ, hc, -⟩ := id h3.call
   obtain ⟨-, -, -, -, -, -, -, hsJ, -⟩ := id hc
   obtain ⟨pc, hpc, hb⟩ := h3.loc
@@ -164,27 +163,27 @@ theorem sinkAt3_toClimb {ka kq : Nat} (hSs : Absorb.fsz ≤ Ss) {c : Claim} {i :
 /-- **The field `stable` of `SinkCodeSteps`** at each of these boundaries. Another claim makes
 steps of the model. The registers and the call's stack are the same, and the snapshot reads no other byte of the memory
 now. -/
-theorem sinkClimb_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hSs : Absorb.fsz ≤ Ss)
+theorem sinkClimb_stable (h : P.Ok)
+    (hSs : Absorb.fsz ≤ Ss)
     {ka kq : Nat} (c : Claim) (i : Nat) (m : MachineData) (st : MachineState) (s s' : DataMem × (Claim → MLoc))
-    (M' : DataMem) (h3 : SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s)
-    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-        (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
-    (hM : readPRep cx σ0 T sc 4 m0 pin w M' s')
-    (hkept : KeptOff (readJobP cx σ0 T sc 4 m0 msg pin a).Fresh st.data.dmem M')
-    (hk : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
+    (M' : DataMem) (h3 : SinkClimb rt Ss Sc S0 P cx a ka kq w c i m st s)
+    (hstep : OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b))
+      (pSteps cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) (winTask cx P w)) c s s')
+    (hM : P.readPRep cx w M' s')
+    (hkept : KeptOff (P.readJobP cx a).Fresh st.data.dmem M')
+    (hk : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q →
       M'.get? q = st.data.dmem.get? q)
-    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap 4 m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap 4 m0 pin M', b ∈ σ₁.live) ∧
+    (hrt : ∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ P.readHeap st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ P.readHeap M', b ∈ σ₁.live) ∧
         (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
-          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-          JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) st.data.dmem q)) ∧
-        RtFresh (readJobP cx σ0 T sc 4 m0 msg pin a) σ₁ M' ∧
-        ∀ b ∈ readHeap 4 m0 pin M', b ∈ readHeap 4 m0 pin st.data.dmem ∨
+          InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨
+          JobByte P.readJ P.readHeap st.data.dmem q)) ∧
+        RtFresh (P.readJobP cx a) σ₁ M' ∧
+        ∀ b ∈ P.readHeap M', b ∈ P.readHeap st.data.dmem ∨
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) :
-    SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+            InRange (reg m .rdx) (8 * (callRows cx P w i).length) q)) :
+    SinkClimb rt Ss Sc S0 P cx a ka kq w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   have hloc : s'.2 c = s.2 c := otherSteps_loc hstep
   obtain ⟨σ, hc, -⟩ := h3.call
   obtain ⟨pc, hpc, hb⟩ := h3.loc
@@ -193,7 +192,7 @@ theorem sinkClimb_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
       lo := h3.lo
       hi := h3.hi
       call := sinkCall_stable hc hk hrt
-      once := sinkOnce_stable h hS hps h3.rep h3.once hstep hM
+      once := sinkOnce_stable h h3.rep h3.once hstep hM
       rep := hM
       kept := fun q hq hm ↦ hkept q hq (h3.kept q hq hm)
       ret := (word_same fun _ hi ↦

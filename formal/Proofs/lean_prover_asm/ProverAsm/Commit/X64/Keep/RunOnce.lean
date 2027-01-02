@@ -30,26 +30,25 @@ open ProverX64V3Clmul.Commit.MerkleProgressClosure0 (b3Offset)
 @[expose] public section
 
 section
-variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ γ' : Ghost} {s s' : DataMem × (Claim → RLoc)}
 
 /-- The `Once` word's bytes are the job's. -/
-theorem lockWord_job {q : BitVec 64} (hq : InRange (lockWord m0) 4 q) : readJ m0 lanes pin q :=
+theorem lockWord_job {q : BitVec 64} (hq : InRange (lockWord P) 4 q) : P.readJ q :=
   readJ_hdr (hdr_of_sub (o := mbOnce) (n := 4) (by decide) hq)
 
 omit [Host] in
 /-- While the word is RUNNING the header names no flags. -/
-theorem heap_running (hr : OnceRunning M (lockWord m0)) : merkleHeap (frameAt m0 1344) M = [] := by
+theorem heap_running (hr : OnceRunning M (lockWord P)) : merkleHeap P.hdr M = [] := by
   refine List.eq_nil_iff_forall_not_mem.mpr fun b hb ↦ ?_
-  have h0 : OnceDone (frameAt m0 1344) M := (mem_merkleHeap_iff.mp hb).1
+  have h0 : OnceDone P.hdr M := (mem_merkleHeap_iff.mp hb).1
   obtain ⟨u, hu0, -, hwu⟩ := hr.word
   exact absurd (hwu.2.symm.trans h0) (Nat.ne_of_gt hu0)
 
 /-- No byte of the call's rows is on its stack, the job's or the runtime's. -/
-theorem RunJob.rows_off (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s) {q : BitVec 64}
-    (hq : InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q) :
-    ¬scratchRet m Ss q ∧ ¬readJ m0 lanes pin q ∧ ¬γ.rt.own q := by
+theorem RunJob.rows_off (hJ : RunJob rt Ss P cx a w c i m M γ s) {q : BitVec 64}
+    (hq : InRange (reg m .rdx) (8 * (callRows cx P w i).length) q) :
+    ¬scratchRet m Ss q ∧ ¬P.readJ q ∧ ¬γ.rt.own q := by
   obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hoff, hrown, -, hrJ, -⟩ := id hJ.call
   have h1 := hrown _ hq
   have h2 := hrJ _ hq
@@ -58,30 +57,30 @@ theorem RunJob.rows_off (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i 
   exact ⟨ProverAsm.Runtime.Fragment.not_scratchRet_of_offStack (m := { m with dmem := M }) hrt.1 hoff hq, h2, h1⟩
 
 /-- No byte of the call's stack is the job's or the runtime's. -/
-theorem RunJob.stack_off (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s) {q : BitVec 64}
-    (hq : scratchRet m Ss q) : ¬readJ m0 lanes pin q ∧ ¬γ.rt.own q := by
+theorem RunJob.stack_off (hJ : RunJob rt Ss P cx a w c i m M γ s) {q : BitVec 64}
+    (hq : scratchRet m Ss q) : ¬P.readJ q ∧ ¬γ.rt.own q := by
   obtain ⟨hrt, -, -, -, -, -, -, hsJ, -⟩ := id hJ.call
   exact ⟨hsJ q hq, hrt.2.2.2.1 q hq⟩
 
 /-- **The job's part of a boundary after the begin**: the word was INCOMPLETE and is RUNNING, and memory changed only
 there and on the call's stack. Claim `c` is then the model's opener. -/
-theorem RunJob.begin (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s)
-    (hw : WordAt M (lockWord m0) 4 3)
-    (hs : SameOutside M M' fun q ↦ scratchRet m Ss q ∨ InRange (lockWord m0) 4 q) (hk : Kept M M')
-    (hrt' : ProverAsm.Runtime.RtAt rt γ.rt M') (hr : OnceRunning M' (lockWord m0)) :
-    RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M' γ
-        (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s) ∧
-      Opens (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s) c := by
+theorem RunJob.begin (hJ : RunJob rt Ss P cx a w c i m M γ s)
+    (hw : WordAt M (lockWord P) 4 3)
+    (hs : SameOutside M M' fun q ↦ scratchRet m Ss q ∨ InRange (lockWord P) 4 q) (hk : Kept M M')
+    (hrt' : ProverAsm.Runtime.RtAt rt γ.rt M') (hr : OnceRunning M' (lockWord P)) :
+    RunJob rt Ss P cx a w c i m M' γ
+        (liftStep c (RunStep.fn P.hdr .opens) s) ∧
+      Opens (liftStep c (RunStep.fn P.hdr .opens) s) c := by
   have hC := hJ.rep.closed (.inl hw)
-  have ho : ¬OnceDone (frameAt m0 1344) s.1 := fun ho ↦ by
-    have h0 : OnceDone (frameAt m0 1344) M := (samePRep_once (J := readJ m0 lanes pin) readJ_header hC.rep.1).mpr ho
+  have ho : ¬OnceDone P.hdr s.1 := fun ho ↦ by
+    have h0 : OnceDone P.hdr M := (samePRep_once (J := P.readJ) readJ_header hC.rep.1).mpr ho
     exact absurd (hw.2.symm.trans h0) (by decide)
   have hrep := hJ.rep.begin hw ⟨hrt', hJ.rep.1.2⟩ hr
     (fun q hq hn ↦ hs q fun h ↦ h.elim (fun h ↦ (hJ.stack_off h).1 hq) hn) c
   rw [opens_cold ho] at hrep ⊢
   obtain ⟨hrt, -, -, -, -, -, -, -, hJo, hHl, -⟩ := id hJ.call
   have hnone := heap_running hr
-  have htail : ∀ b ∈ readHeap lanes m0 pin M', b ∈ readHeap lanes m0 pin M := fun b hb ↦ by
+  have htail : ∀ b ∈ P.readHeap M', b ∈ P.readHeap M := fun b hb ↦ by
     rcases List.mem_append.mp hb with hb | hb
     · rw [hnone] at hb
       cases hb
@@ -114,24 +113,24 @@ theorem RunJob.begin (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M
 /-- **The call `o` of `Once::call` that this claim opened**, in the memories when it began: `initialize`'s state `mi`
 with its precondition, the state `o.m` at `Once::call`, and the closure's entry `o.m1`, where the closure's precondition
 held, `absorb`'s frame was as at its load of the word, and `initialize`'s return address was in place. -/
-structure OpenCall (rt : Runtime) (Ss Sc : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (ka ki first : Nat)
+structure OpenCall (rt : Runtime) (Ss Sc : Nat) (P : Place) (cx : Ctx) (ka ki first : Nat)
     (xs : List K) (m : MachineData) (o : OnceRun) : Prop where
   size : o.S = Sc + Once.closureFrame
-  word : reg o.m .rdi = lockWord m0
+  word : reg o.m .rdi = lockWord P
   began : ∃ (mi : MachineData) (σ₂ : RtState), OnceInitPre rt (OnceInit.initStack Sc) σ₂ cx.G0 none mi ∧
-    InitAt m0 m ka mi ∧ OnceInit.AtCall mi o.m ∧ retOf o.m = Host.addrOf (ki + b3Offset) ∧
+    InitAt P m ka mi ∧ OnceInit.AtCall mi o.m ∧ retOf o.m = Host.addrOf (ki + b3Offset) ∧
     OnceCallback rt (Sc + Once.closureFrame) σ₂ o.m o.m1 ∧
     Once.ClosurePre rt Sc σ₂ (off (stackBelow mi 48) 24) (reg mi .rsi) (reg mi .rdi) cx.G0 o.m1 ∧
-    ClaimFrame rt Ss m0 pin cx ka first xs m mi.regs.get64 o.m1.dmem ∧
+    ClaimFrame rt Ss P cx ka first xs m mi.regs.get64 o.m1.dmem ∧
     RetSlot m o.m1.dmem (Host.addrOf (ka + 295))
 
 /-- **Boundary `3`**: the call is past the initializer, or it is the opener, at the closure's entry. -/
-def RunAt3 (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki w : Nat) (c : Claim) (i : Nat) (m : MachineData)
+def RunAt3 (rt : Runtime) (Ss Sc : Nat) (P : Place)
+    (cx : Ctx) (a : BitVec 64) (ka ki w : Nat) (c : Claim) (i : Nat) (m : MachineData)
     (γ : Ghost) (on : Option OnceRun) (st : MachineState) (s : DataMem × (Claim → RLoc)) : Prop :=
-  RunPast rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s ∨
-    ∃ o, on = some o ∧ RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st.data.dmem γ s ∧ Opens s c ∧
-      OpenCall rt Ss Sc m0 pin cx ka ki (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m o ∧
+  RunPast rt Ss P cx a ka ki w c i m γ on st s ∨
+    ∃ o, on = some o ∧ RunJob rt Ss P cx a w c i m st.data.dmem γ s ∧ Opens s c ∧
+      OpenCall rt Ss Sc P cx ka ki (callRow cx P w i) (callRows cx P w i) m o ∧
       st = ⟨{ o.m1 with dmem := st.data.dmem }, Kraken.label! claimOnceClosureLabel⟩ ∧
       ∀ q, scratchRet m Ss q → st.data.dmem.get? q = o.m1.dmem.get? q
 
@@ -143,20 +142,20 @@ allocated it does nothing.
   claim reads it.
 - `hh`: what `CodeSteps.seg` says of each other claim that has taken a step (`RunRep.held_of_running`). -/
 theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
-    (h2 : RunAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
+    (h2 : RunAt2 rt Ss P cx a ka ki w c i m γ on st s)
+    (hs : RunSite Ss P lanes cx a)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hSc : OnceInit.initStack Sc + Absorb.fsz ≤ Ss)
     {rt' : Runtime} {tb : BitVec 64} {Rd oR oW held Sh : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hRd : ∀ q, InRange claimOnceSlot.1 8 q ∨ scratchRet m Ss q → Rd q)
-    (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q)
-    (hquiet : WordAt st.data.dmem (lockWord m0) 4 3 → ∀ q, InRange (lockWord m0) 4 q → ¬oR q)
+    (hsh : ∀ q, InRange (lockWord P) 4 q → Sh q ∧ ¬oW q)
+    (hquiet : WordAt st.data.dmem (lockWord P) 4 3 → ∀ q, InRange (lockWord P) 4 q → ¬oR q)
     (hh : ∀ c', s.2 c' ≠ runL0 c' → c' = c ∨ ¬Opens s c' ∨
-      ∃ on', OnLink m0 s c' on' ∧ ∀ o, on' = some o → held (reg o.m .rdi))
-    (hG : ∀ on' s', RunAt3 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on' s'
-        (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s) →
-      ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (fun q ↦ scratchRet m Ss q ∨ InRange (lockWord m0) 4 q) →
+      ∃ on', OnLink P s c' on' ∧ ∀ o, on' = some o → held (reg o.m .rdi))
+    (hG : ∀ on' s', RunAt3 rt Ss Sc P cx a ka ki w c i m γ on' s'
+        (liftStep c (RunStep.fn P.hdr .opens) s) →
+      ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (fun q ↦ scratchRet m Ss q ∨ InRange (lockWord P) 4 q) →
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
       (fun st₁ ↦ Stp st₁ ∨
@@ -170,9 +169,9 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
   obtain ⟨d, pc⟩ := st
   have hpc0 : pc = Host.addrOf (ki + 2) := hA.pc
   subst hpc0
-  have hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m d.dmem γ s := hJ
-  have hI : InitAt m0 m ka d := hA.init
-  have hF : ClaimFrame rt Ss m0 pin cx ka (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) m
+  have hJ : RunJob rt Ss P cx a w c i m d.dmem γ s := hJ
+  have hI : InitAt P m ka d := hA.init
+  have hF : ClaimFrame rt Ss P cx ka (callRow cx P w i) (callRows cx P w i) m
       d.regs.get64 d.dmem := hA.frame
   obtain ⟨n1, n2, hmq⟩ := hJ.nums
   have hf : Absorb.fsz = 16528 := rfl
@@ -204,8 +203,8 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
   -- at `Once::call`
   obtain ⟨hr0, hlen⟩ := hJ.rows hs
   have hcnt := (hF.facts hr0 hlen).2
-  have hW : off (reg d .rdi) 16 = lockWord m0 := by rw [hI.rdi]; exact lockAt_word m0
-  have hW1 : reg st₁.data .rdi = lockWord m0 := ha.rdi.trans hW
+  have hW : off (reg d .rdi) 16 = lockWord P := by rw [hI.rdi]; exact lockAt_word P
+  have hW1 : reg st₁.data .rdi = lockWord P := ha.rdi.trans hW
   have hwr : ∀ q, InRange (reg st₁.data .rdi) 4 q → Sh q ∧ ¬oW q := fun q hq ↦ hsh q (by rwa [hW1] at hq)
   have hRd' : ∀ q, InRange claimOnceSlot.1 8 q ∨ scratchRet d (OnceInit.initStack Sc) q → Rd q :=
     fun q hq ↦ hRd q (hq.imp_right (hinS q))
@@ -239,7 +238,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     have hbelow : ∀ q, onceFrameAt st₁.data q → q.toNat < (rspOf d).toNat ∧ scratchRet m Ss q := fun q hq ↦ by
       have h := OnceInit.once_frame hpre ha hq
       exact ⟨by omega, hinS q ((OnceInit.sr_iff hpre q).2 (by omega))⟩
-    have hsM : SameOutside d.dmem m1.dmem fun q ↦ scratchRet m Ss q ∨ InRange (lockWord m0) 4 q := fun q hq ↦
+    have hsM : SameOutside d.dmem m1.dmem fun q ↦ scratchRet m Ss q ∨ InRange (lockWord P) 4 q := fun q hq ↦
       (hs2 q fun h ↦ h.elim (fun h ↦ hq (.inl (hbelow q h).2)) fun h ↦ hq (.inr (by rwa [hW1] at h))).trans
         (hso q fun h ↦ hq (.inl h))
     have hkM : Kept d.dmem m1.dmem := fun q h ↦ hk2 q (ha.kept q h)
@@ -265,15 +264,15 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
         exact hup _ (Nat.lt_of_lt_of_le hq (by decide))⟩
   · -- COMPLETE: the call returns
     have hpre := initPre_now hJ hC hs hSc hI hcnt (lock_some hJ hC hs hw)
-    have ho : OnceDone (frameAt m0 1344) s.1 :=
-      (samePRep_once (J := readJ m0 lanes pin) readJ_header hC.rep.1).mp hw.2
+    have ho : OnceDone P.hdr s.1 :=
+      (samePRep_once (J := P.readJ) readJ_header hC.rep.1).mp hw.2
     obtain ⟨S', σ', f, h1, h2, h3, h4, h5, h6⟩ :=
       OnceInit.once_done (rt := rt.at γ.rt) hpre ha hpc hret rfl hRd' hWr'
     refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨hwr, S', σ', f, h1, h2, h3, h4, h5, fun s2 h7 ↦ ?_⟩)))))))
     have hP := h6 s2 h7
-    have hw2 : WordAt s2.data.dmem (lockWord m0) 4 0 := by rw [← hW]; exact hP.word
+    have hw2 : WordAt s2.data.dmem (lockWord P) 4 0 := by rw [← hW]; exact hP.word
     have hsM : SameOutside d.dmem s2.data.dmem (scratchRet m Ss) := fun q hq ↦ by
-      by_cases hin : InRange (lockWord m0) 4 q
+      by_cases hin : InRange (lockWord P) 4 q
       · rw [hw2.byte4 (by decide) hin, hw.byte4 (by decide) hin]
       · exact (hP.same q fun h ↦ h.elim (fun h ↦ hin (by rwa [hW] at h)) fun h ↦ hq (hWr' q h)).trans (hso q hq)
     have hkM : Kept d.dmem s2.data.dmem := fun q h ↦ hP.kept q (ha.kept q h)
@@ -308,10 +307,10 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
 /-- **The field `stable` at boundary `3`.** While this claim is the opener, the other claim's step can be any that
 leaves the model's flag of this claim. -/
 theorem RunAt3.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
-    (h3 : RunAt3 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (h : OtherMove rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st.data.dmem γ s M' γ' s') :
-    RunAt3 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+    (h3 : RunAt3 rt Ss Sc P cx a ka ki w c i m γ on st s)
+    (hs : RunSite Ss P lanes cx a)
+    (h : OtherMove rt Ss P cx a w c i m st.data.dmem γ s M' γ' s') :
+    RunAt3 rt Ss Sc P cx a ka ki w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   rcases h3 with h3 | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
   · exact .inl (h3.stable hs h)
   have hloc := otherSteps_loc h.step
@@ -327,17 +326,17 @@ theorem RunAt3.stable {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
 
 /-- At the boundaries `0` to `2` the call has no `Once::call` open, in the machine and in the model. -/
 theorem RunAt0.link {on : Option OnceRun} {st : MachineState}
-    (h : RunAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m γ on st s) : OnLink m0 s c on := by
+    (h : RunAt0 rt Ss P cx a w c i m γ on st s) : OnLink P s c on := by
   rw [h.shut]
   exact .idle h.idle
 
 theorem RunAt1.link {ka : Nat} {on : Option OnceRun} {st : MachineState}
-    (h : RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on st s) : OnLink m0 s c on := by
+    (h : RunAt1 rt Ss P cx a ka w c i m γ on st s) : OnLink P s c on := by
   rw [h.shut]
   exact .idle h.idle
 
 theorem RunAt2.link {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
-    (h : RunAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s) : OnLink m0 s c on := by
+    (h : RunAt2 rt Ss P cx a ka ki w c i m γ on st s) : OnLink P s c on := by
   rcases h with h | ⟨-, hidle, hon, -⟩
   · rw [h.shut]
     exact .idle h.idle
@@ -346,7 +345,7 @@ theorem RunAt2.link {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
 
 /-- **The machine's record of the open call is the model's** at boundary `3`. -/
 theorem RunAt3.link {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
-    (h3 : RunAt3 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m γ on st s) : OnLink m0 s c on := by
+    (h3 : RunAt3 rt Ss Sc P cx a ka ki w c i m γ on st s) : OnLink P s c on := by
   rcases h3 with h3 | ⟨o, hon, -, hop, hoc, -⟩
   · rw [h3.shut]
     exact .idle h3.idle

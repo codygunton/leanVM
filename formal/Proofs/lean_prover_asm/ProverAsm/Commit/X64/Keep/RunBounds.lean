@@ -31,48 +31,46 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim} {i : Nat}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim} {i : Nat}
   {m m' : MachineData} {b : Nat} {M M0 : DataMem} {γ : Ghost} {s : DataMem × (Claim → RLoc)} {q : BitVec 64}
 
 /-! ## The job's bytes -/
 
-theorem hdr_job (hq : InRange (frameAt m0 1344) 328 q) : readJ m0 4 pin q :=
+theorem hdr_job (hq : InRange P.hdr 328 q) : P.readJ q :=
   readJ_hdr ⟨_, hq, ProverAsm.Runtime.eq_add_of_inRange hq⟩
 
-theorem slot_job (hq : InRange claimOnceSlot.1 8 q) : readJ m0 4 pin q :=
+theorem slot_job (hq : InRange claimOnceSlot.1 8 q) : P.readJ q :=
   readJ_of_read (mem_readAddrs (r := claimOnceSlot) (List.mem_append_right _ List.mem_cons_self) hq)
 
-theorem env_job (hq : InRange (frameAt m0 296) 8 q) : readJ m0 4 pin q :=
-  readJ_of_read (mem_readAddrs (r := (frameAt m0 296, 8))
+theorem env_job (hq : InRange P.env 8 q) : P.readJ q :=
+  readJ_of_read (mem_readAddrs (r := (P.env, 8))
     (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)) hq)
 
 theorem table_job (hq : ∃ t ∈ ProverAsm.Statement.tableRegions absorbTables, InRange t.1 t.2 q) :
-    readJ m0 4 pin q := by
+    P.readJ q := by
   obtain ⟨t, ht, hq⟩ := hq
   exact readJ_of_read (mem_readAddrs (List.mem_append_left _ ht) hq)
 
 /-- The counters' outer box is the builder's. -/
-theorem up_job (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (hq : InRange pin.up (16 * pin.ups.length) q) : readJ m0 4 pin q := by
-  obtain ⟨σp, dp, hps⟩ := hs.pins
-  rw [(ups_of_pin hps).1] at hq
-  exact readJ_of_keepJ (keepJ_region (r := (pin.up, 16 * (Nat.log2 (2 ^ codeLogOf m0) + 1)))
+theorem up_job (hs : RunSite Ss P 4 cx a)
+    (hq : InRange P.up (16 * P.ups.length) q) : P.readJ q := by
+  rw [hs.pre.ups.1] at hq
+  exact readJ_of_keepJ (keepJ_region (r := (P.up, 16 * (Nat.log2 (2 ^ P.N) + 1)))
     (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hq)
 
-theorem climb_job {L F n : Nat} (hq : climbNd m0 pin L F n q) : readJ m0 4 pin q :=
+theorem climb_job {L F n : Nat} (hq : climbNd P L F n q) : P.readJ q :=
   merkleJ_builder (climbSet_builder hq)
 
-theorem place_job {pc : Option AbsorbPc} (hq : placeNd m0 pin pc q) : readJ m0 4 pin q := by
+theorem place_job {pc : Option AbsorbPc} (hq : placeNd P pc q) : P.readJ q := by
   obtain ⟨_, _, _, _, -, hq⟩ := hq
   exact climb_job hq
 
 /-! ## The sets -/
 
 /-- **The field `rdIn`.** -/
-theorem runRd_in (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (hq : runRd Ss σ0 m0 msg pin cx w c i m b s q) :
-    readJ m0 4 pin q ∨ scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
+theorem runRd_in (hs : RunSite Ss P 4 cx a)
+    (hq : runRd Ss P cx w c i m b s q) :
+    P.readJ q ∨ scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨
       SinkGot q := by
   have cpy : InRange (gotAddr "memcpy") 8 q → SinkGot q := fun h ↦ ⟨_, by simp, h⟩
   have zero : InRange (gotAddr "memset") 8 q → SinkGot q := fun h ↦ ⟨_, by simp, h⟩
@@ -109,8 +107,8 @@ theorem runRd_in (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     · exact .inl (slot_job h)
     · exact .inr (.inr (.inr (alc h)))
   | 6, hq =>
-    have hq : arriveRdN Ss m0 pin (callRows cx m0 msg pin w i).length m
-      (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
+    have hq : arriveRdN Ss P (callRows cx P w i).length m
+      (blockClimb cx P (callRow cx P w i)) q := hq
     rcases hq with (h | h) | h | h | h | h | h | h
     · exact .inr (.inl h)
     · exact .inl (climb_job h)
@@ -121,7 +119,7 @@ theorem runRd_in (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     · exact .inr (.inr (.inr (zero h)))
     · exact .inr (.inr (.inr (cpy h)))
   | k + 7, hq =>
-    have hq : placeRd Ss m0 pin m ((dropRun s).2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
+    have hq : placeRd Ss P m ((dropRun s).2 c (callRow cx P w i / 2 ^ cx.sh.b)) q := hq
     rcases hq with (h | h) | h | h | h | h
     · exact .inr (.inl h)
     · exact .inl (place_job h)
@@ -139,7 +137,7 @@ theorem stack_regs {m m' : MachineData} (h : rspOf m = rspOf m') {q : BitVec 64}
 
 /-- **The field `sets`**, for what is read. -/
 theorem runRd_regs (h1 : rspOf m = rspOf m') (h2 : reg m .rdx = reg m' .rdx)
-    (hq : runRd Ss σ0 m0 msg pin cx w c i m b s q) : runRd Ss σ0 m0 msg pin cx w c i m' b s q := by
+    (hq : runRd Ss P cx w c i m b s q) : runRd Ss P cx w c i m' b s q := by
   have t : scratchRet m Ss q → scratchRet m' Ss q := stack_regs h1
   match b, hq with
   | 0, hq => exact Or.imp_left t hq
@@ -149,20 +147,20 @@ theorem runRd_regs (h1 : rspOf m = rspOf m') (h2 : reg m .rdx = reg m' .rdx)
   | 4, hq => exact Or.imp_left t hq
   | 5, hq => exact Or.imp (Or.imp_left t) (Or.imp_left (Or.imp_left t)) hq
   | 6, hq =>
-    have hq : arriveRdN Ss m0 pin (callRows cx m0 msg pin w i).length m
-      (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
-    show arriveRdN Ss m0 pin (callRows cx m0 msg pin w i).length m'
-      (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q
+    have hq : arriveRdN Ss P (callRows cx P w i).length m
+      (blockClimb cx P (callRow cx P w i)) q := hq
+    show arriveRdN Ss P (callRows cx P w i).length m'
+      (blockClimb cx P (callRow cx P w i)) q
     unfold arriveRdN at hq ⊢
     rw [← h2]
     exact Or.imp_left (Or.imp_left t) hq
   | k + 7, hq =>
-    have hq : placeRd Ss m0 pin m ((dropRun s).2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
+    have hq : placeRd Ss P m ((dropRun s).2 c (callRow cx P w i / 2 ^ cx.sh.b)) q := hq
     exact Or.imp_left (Or.imp_left t) hq
 
 /-- **The field `sets`**, for what is written. -/
-theorem runWr_regs (h1 : rspOf m = rspOf m') (hq : runWr Ss σ0 m0 msg pin cx w c i m b s q) :
-    runWr Ss σ0 m0 msg pin cx w c i m' b s q := by
+theorem runWr_regs (h1 : rspOf m = rspOf m') (hq : runWr Ss P cx w c i m b s q) :
+    runWr Ss P cx w c i m' b s q := by
   have t : scratchRet m Ss q → scratchRet m' Ss q := stack_regs h1
   match b, hq with
   | 0, hq => exact t hq
@@ -172,43 +170,42 @@ theorem runWr_regs (h1 : rspOf m = rspOf m') (hq : runWr Ss σ0 m0 msg pin cx w 
   | 4, hq => exact Or.imp_left t hq
   | 5, hq => exact t hq
   | 6, hq =>
-    have hq : arriveWrN Ss m (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
+    have hq : arriveWrN Ss m (blockClimb cx P (callRow cx P w i)) q := hq
     exact Or.imp_left t hq
   | k + 7, hq =>
-    have hq : placeWr Ss m0 pin m ((dropRun s).2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
+    have hq : placeWr Ss P m ((dropRun s).2 c (callRow cx P w i / 2 ^ cx.sh.b)) q := hq
     exact Or.imp_left t hq
 
 /-! ## The heap and the atomic words -/
 
 /-- **The flags' block** is held, and it lies in the arena. -/
-theorem runRep_flags (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (h : RunRep rt cx σ0 T sc 4 m0 pin a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ merkleHeap (frameAt m0 1344) M) :
-    HeldBlock T γ x ∧ ∀ q, InRange x.1 x.2 q → keepArena σ0 T sc 4 m0 pin q := by
+theorem runRep_flags (hs : RunSite Ss P 4 cx a)
+    (h : RunRep rt cx P a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ merkleHeap P.hdr M) :
+    HeldBlock P.T γ x ∧ ∀ q, InRange x.1 x.2 q → P.Arena q := by
   rcases h.2 with hC | ⟨_, _, hO⟩
   swap
   · rw [heap_running hO.run] at hx
     cases hx
-  obtain ⟨σp, dp, hps⟩ := hs.pins
   refine ⟨hC.held x hx, fun q hq ↦ ?_⟩
   obtain ⟨ho, rfl⟩ := mem_merkleHeap_iff.mp hx
   obtain ⟨⟨⟨-, d0, y, hR, -⟩, d, hd, -, ha⟩, -⟩ := hC.rep
-  obtain ⟨e1, -, -, e4, -⟩ := hdr_words (cx := cx) (p := frameAt m0 1344) (Arena := keepArena σ0 T sc 4 m0 pin)
+  obtain ⟨e1, -, -, e4, -⟩ := hdr_words (cx := cx) (p := P.hdr) (Arena := P.Arena)
     (d := d) (d' := M) fun i hi ↦ ha _ (.inl (readJ_header i hi))
   have h1 := e1.mp ho
-  have h2 := (len_of_onceP (layout_of_pin hs.pre hs.stack hps) hR (hd.once_iff.mp h1)).1
+  have h2 := (len_of_onceP hs.pre.layout hR (hd.once_iff.mp h1)).1
   exact arena_of_flagsIn (e4.mpr ((hd.flagsIn h1).mpr h2)) hq
 
 /-- **The field `heap`**: a block of the heap is one of the builder's own blocks, which each memory has in the heap, or
 the flags' block. That block is held, and it lies in the arena. -/
-theorem runRep_heap (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (h : RunRep rt cx σ0 T sc 4 m0 pin a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ readHeap 4 m0 pin M) :
-    x ∈ readHeap 4 m0 pin M0 ∨ (HeldBlock T γ x ∧ ∀ q, InRange x.1 x.2 q → keepArena σ0 T sc 4 m0 pin q) :=
+theorem runRep_heap (hs : RunSite Ss P 4 cx a)
+    (h : RunRep rt cx P a w M γ s) {x : BitVec 64 × Nat} (hx : x ∈ P.readHeap M) :
+    x ∈ P.readHeap M0 ∨ (HeldBlock P.T γ x ∧ ∀ q, InRange x.1 x.2 q → P.Arena q) :=
   (List.mem_append.mp hx).symm.imp (List.mem_append_right _) (runRep_flags hs h)
 
 omit [Host] in
 /-- A word of an atomic instruction is a flag or a counter of the builder. -/
-theorem sinkL_cases (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
-    (∃ y ∈ merkleHeap (frameAt m0 1344) M, InRange y.1 y.2 q) ∨ keepJ m0 4 pin q := by
+theorem sinkL_cases (hq : InWords (sinkL P (ctrWords P) M) q) :
+    (∃ y ∈ merkleHeap P.hdr M, InRange y.1 y.2 q) ∨ P.keepJ q := by
   obtain ⟨x, hx, hin⟩ := hq
   rcases List.mem_append.mp hx with hx | hx
   · obtain ⟨y, hy, hx⟩ := List.mem_flatMap.mp hx
@@ -223,46 +220,44 @@ theorem sinkL_cases (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
   · exact .inr (merkleJ_builder (ctrWords_in ⟨x, hx, hin⟩))
 
 /-- **The field `words`**: a word of an atomic instruction is the job's. -/
-theorem sinkL_job (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
-    JobByte (readJ m0 4 pin) (readHeap 4 m0 pin) M q :=
+theorem sinkL_job (hq : InWords (sinkL P (ctrWords P) M) q) :
+    JobByte P.readJ P.readHeap M q :=
   (sinkL_cases hq).symm.imp readJ_of_keepJ fun ⟨y, hy, hin⟩ ↦ ⟨y, readHeap_sub _ _ hy, hin⟩
 
 /-- **The field `wordsOff`**: no word of an atomic instruction has a byte of the `Once` word. -/
-theorem sinkL_word (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
-    (h : RunRep rt cx σ0 T sc 4 m0 pin a w M γ s) (hq : InWords (sinkL m0 (ctrWords m0 pin) M) q) :
-    ¬InRange (lockWord m0) 4 q := fun hw ↦ by
-  obtain ⟨σp, dp, hps⟩ := hs.pins
+theorem sinkL_word (hs : RunSite Ss P 4 cx a)
+    (h : RunRep rt cx P a w M γ s) (hq : InWords (sinkL P (ctrWords P) M) q) :
+    ¬InRange (lockWord P) 4 q := fun hw ↦ by
   obtain ⟨x, hx, hin⟩ := hq
-  have hH : Hdr (frameAt m0 1344) q := once_hdr (word_once hw)
+  have hH : Hdr P.hdr q := once_hdr (word_once hw)
   rcases h.2 with hC | ⟨_, M1, hO⟩
-  · exact sinkL_not_hdr hs.pre hs.stack hps (fun _ ↦ ctrWords_in) hC.rep.1 (fun _ _ ↦ rfl) hx hin hH
-  · have hx : x ∈ sinkL m0 (ctrWords m0 pin) M1 := by
+  · exact sinkL_not_hdr hs.pre (fun _ ↦ ctrWords_in) hC.rep.1 (fun _ _ ↦ rfl) hx hin hH
+  · have hx : x ∈ sinkL P (ctrWords P) M1 := by
       rcases List.mem_append.mp hx with hx | hx
       · rw [heap_running hO.run] at hx
         cases hx
       · exact List.mem_append_right _ hx
-    exact sinkL_not_hdr hs.pre hs.stack hps (fun _ ↦ ctrWords_in) hO.rep.1 (fun _ _ ↦ rfl) hx hin hH
+    exact sinkL_not_hdr hs.pre (fun _ ↦ ctrWords_in) hO.rep.1 (fun _ _ ↦ rfl) hx hin hH
 
 /-- **From boundary `5` on a segment writes no byte of the builder's header.** -/
-theorem runWr_hdr (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a) (hb : 5 ≤ b)
-    (hstk : ∀ q, scratchRet m Ss q → ¬readJ m0 4 pin q) (hH : Hdr (frameAt m0 1344) q) :
-    ¬runWr Ss σ0 m0 msg pin cx w c i m b s q := fun hq ↦ by
-  obtain ⟨σp, dp, hps⟩ := hs.pins
+theorem runWr_hdr (hs : RunSite Ss P 4 cx a) (hb : 5 ≤ b)
+    (hstk : ∀ q, scratchRet m Ss q → ¬P.readJ q) (hH : Hdr P.hdr q) :
+    ¬runWr Ss P cx w c i m b s q := fun hq ↦ by
   have hst : ¬scratchRet m Ss q := fun h ↦ hstk q h (readJ_hdr hH)
   obtain ⟨k, rfl⟩ : ∃ k, b = k + 5 := ⟨b - 5, by omega⟩
   match k, hq with
   | 0, hq => exact hst hq
   | 1, hq =>
-    have hq : arriveWrN Ss m (blockClimb cx m0 pin (callRow cx m0 msg pin w i)) q := hq
-    exact hq.elim hst fun h ↦ climbNd_not_hdr hs.pre hs.stack hps h hH
+    have hq : arriveWrN Ss m (blockClimb cx P (callRow cx P w i)) q := hq
+    exact hq.elim hst fun h ↦ climbNd_not_hdr hs.pre h hH
   | k + 2, hq =>
-    have hq : placeWr Ss m0 pin m ((dropRun s).2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q := hq
-    exact hq.elim hst fun ⟨_, _, _, _, _, h⟩ ↦ climbNd_not_hdr hs.pre hs.stack hps h hH
+    have hq : placeWr Ss P m ((dropRun s).2 c (callRow cx P w i / 2 ^ cx.sh.b)) q := hq
+    exact hq.elim hst fun ⟨_, _, _, _, _, h⟩ ↦ climbNd_not_hdr hs.pre h hH
 
 omit [Host] in
 /-- Memories that agree on the header have the same atomic words. -/
-theorem sinkL_run {C : List (BitVec 64 × Nat)} (h : ∀ q, Hdr (frameAt m0 1344) q → M.get? q = M0.get? q) :
-    sinkL m0 C M = sinkL m0 C M0 := by
+theorem sinkL_run {C : List (BitVec 64 × Nat)} (h : ∀ q, Hdr P.hdr q → M.get? q = M0.get? q) :
+    sinkL P C M = sinkL P C M0 := by
   unfold sinkL
   rw [merkleHeap_hdr M0 M h]
 

@@ -724,15 +724,12 @@ def kernel_modules(pkg: Path, which: str) -> list[str]:
 
 def dev_config(pkg: Path) -> Path:
     """`DIR/.lake/lakefile.dev.toml`: `DIR/lakefile.toml` with its own build directory and the kernel skipped on the
-    libraries other than the test driver."""
+    libraries other than the test driver and those that set options of their own, which keep the kernel."""
     text = (pkg / "lakefile.toml").read_text(encoding="utf-8")
     config = tomllib.loads(text)
     if "buildDir" in config:
         sys.exit("lake-build: --dev: lakefile.toml already sets buildDir")
-    skip = [lib["name"] for lib in config.get("lean_lib", []) if lib["name"] != config.get("testDriver")]
-    for lib in config.get("lean_lib", []):
-        if lib["name"] in skip and "leanOptions" in lib:
-            sys.exit(f"lake-build: --dev: library {lib['name']} already sets leanOptions")
+    skip = [lib["name"] for lib in config.get("lean_lib", []) if lib["name"] != config.get("testDriver") and "leanOptions" not in lib]
     lines, out, lib = text.splitlines(), [], None
     for i, line in enumerate(lines):
         if i == next(j for j, l in enumerate(lines) if l.startswith("[")):

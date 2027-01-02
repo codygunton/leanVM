@@ -96,26 +96,24 @@ theorem runSegs_task {g : DataMem × RLoc → DataMem × RLoc}
 end
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i i' b : Nat}
 
 /-- One step for the task of block `i` keeps the run invariant, and the block `i'` ready. -/
-theorem runReady_own (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (hcl : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop)
+theorem runReady_own (hs : RunSite Ss P lanes cx a)
+    (hcl : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop)
     {s : DataMem × (Claim → MLoc)} {f : DataMem × MLoc → DataMem × MLoc}
-    (hf : f = pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w + i) ∨
-      f = cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) c (winTask cx pin w + i))
-    (hQ : RunInv cx σ0 T sc lanes m0 pin w s) (hP : RunReady cx σ0 T sc lanes m0 msg pin a w i' s.1) :
-    RunInv cx σ0 T sc lanes m0 pin w (liftStep c f s) ∧
-      RunReady cx σ0 T sc lanes m0 msg pin a w i' (liftStep c f s).1 := by
-  obtain ⟨σp, dp, hps⟩ := hs.pins
-  have hL := layout_of_pin hs.pre hs.stack hps
+    (hf : f = pstep cx P.hdr P.Arena (fun _ ↦ a) (winTask cx P w + i) ∨
+      f = cstep cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) c (winTask cx P w + i))
+    (hQ : RunInv cx P w s) (hP : RunReady cx P a w i' s.1) :
+    RunInv cx P w (liftStep c f s) ∧
+      RunReady cx P a w i' (liftStep c f s).1 := by
+  have hL := hs.pre.layout
   have hi : i ∈ claimTasks c := List.mem_range'_1.mpr ⟨hlo, by omega⟩
-  have ht : winTask cx pin w + i ∈ Ctx.claimBlocks (winTask cx pin w) c := List.mem_map.mpr ⟨i, hi, rfl⟩
-  have hmem : f ∈ pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c := by
+  have ht : winTask cx P w + i ∈ Ctx.claimBlocks (winTask cx P w) c := List.mem_map.mpr ⟨i, hi, rfl⟩
+  have hmem : f ∈ pSteps cx P.hdr P.np P.uptr (2 ^ P.N)
+      P.cut P.Arena (fun _ ↦ a) (winTask cx P w) c := by
     refine List.mem_flatMap.mpr ⟨i, hi, ?_⟩
     rcases hf with rfl | rfl
     · exact List.mem_cons_self
@@ -123,32 +121,32 @@ theorem runReady_own (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pi
   have hQ' := mqP_step hL (free_of_inv hQ.1) hs.place (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hmem hcl.2.1 hQ
   obtain ⟨h1, h2, h3⟩ := mqP_off hL (free_of_inv hQ.1) hs.place (by rw [hs.ctx.hh]) (Nat.two_pow_pos _)
     (Nat.dvd_mul_right _ _) ht hf hQ hQ' (i' := i') (Nat.lt_of_lt_of_le hhi hcl.2.1) (Nat.ne_of_gt hii)
-    (callRow_task hs.pre hps hs.ctx w i') hP.1
+    (callRow_task hs.pre hs.ctx w i') hP.1
   exact ⟨hQ', h1, h2, h3 _ hP.2.2⟩
 
 /-- A step of a segment of block `i`, as `runSegs_task` gives it. -/
-abbrev OwnStep (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
+abbrev OwnStep (cx : Ctx) (P : Place)
     (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat) (g : DataMem × RLoc → DataMem × RLoc) : Prop :=
-  g = RunStep.fn (frameAt m0 1344) .opens ∨
-    ∃ f, (g = RunStep.fn (frameAt m0 1344) (.publishes f) ∨ g = RunStep.fn (frameAt m0 1344) (.run f)) ∧
-      (f = pstep cx (frameAt m0 1344) (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w + i) ∨
-        f = cstep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-          (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) c (winTask cx pin w + i))
+  g = RunStep.fn P.hdr .opens ∨
+    ∃ f, (g = RunStep.fn P.hdr (.publishes f) ∨ g = RunStep.fn P.hdr (.run f)) ∧
+      (f = pstep cx P.hdr P.Arena (fun _ ↦ a) (winTask cx P w + i) ∨
+        f = cstep cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+          P.Arena (fun _ ↦ a) c (winTask cx P w + i))
 
 omit [Host] in
 theorem dropRun_fst (s : DataMem × (Claim → RLoc)) : (dropRun s).1 = s.1 := rfl
 
 /-- The same for one step of the model with the opener. -/
-theorem runReady_one (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (hcl : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop)
+theorem runReady_one (hs : RunSite Ss P lanes cx a)
+    (hcl : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop)
     {s : DataMem × (Claim → RLoc)} {g : DataMem × RLoc → DataMem × RLoc}
-    (hg : OwnStep cx σ0 T sc lanes m0 pin a w c i g) (hQ : RunInv cx σ0 T sc lanes m0 pin w (dropRun s))
-    (hP : RunReady cx σ0 T sc lanes m0 msg pin a w i' s.1) :
-    RunInv cx σ0 T sc lanes m0 pin w (dropRun (liftStep c g s)) ∧
-      RunReady cx σ0 T sc lanes m0 msg pin a w i' (liftStep c g s).1 := by
+    (hg : OwnStep cx P a w c i g) (hQ : RunInv cx P w (dropRun s))
+    (hP : RunReady cx P a w i' s.1) :
+    RunInv cx P w (dropRun (liftStep c g s)) ∧
+      RunReady cx P a w i' (liftStep c g s).1 := by
   rcases hg with rfl | ⟨f, hg, hf⟩
-  · have e := dropRun_opens (p := frameAt m0 1344) (c := c) (s := s)
-    have e1 : (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s).1 = s.1 :=
+  · have e := dropRun_opens (p := P.hdr) (c := c) (s := s)
+    have e1 : (liftStep c (RunStep.fn P.hdr .opens) s).1 = s.1 :=
       (dropRun_fst _).symm.trans ((congrArg Prod.fst e).trans (dropRun_fst _))
     rw [e, e1]
     exact ⟨hQ, hP⟩
@@ -161,12 +159,12 @@ theorem runReady_one (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pi
     exact runReady_own hs hcl hlo hii hhi hf hQ hP
 
 /-- The same for a list of such steps. -/
-theorem runReady_list (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (hcl : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop) :
+theorem runReady_list (hs : RunSite Ss P lanes cx a)
+    (hcl : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop) :
     ∀ (l : List (DataMem × RLoc → DataMem × RLoc)) (s : DataMem × (Claim → RLoc)),
-      (∀ g ∈ l, OwnStep cx σ0 T sc lanes m0 pin a w c i g) → RunInv cx σ0 T sc lanes m0 pin w (dropRun s) →
-        RunReady cx σ0 T sc lanes m0 msg pin a w i' s.1 →
-          RunReady cx σ0 T sc lanes m0 msg pin a w i' (runSteps (l.map (liftStep c)) s).1 := by
+      (∀ g ∈ l, OwnStep cx P a w c i g) → RunInv cx P w (dropRun s) →
+        RunReady cx P a w i' s.1 →
+          RunReady cx P a w i' (runSteps (l.map (liftStep c)) s).1 := by
   intro l
   induction l with
   | nil => exact fun _ _ _ h ↦ h
@@ -177,19 +175,19 @@ theorem runReady_list (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes p
     exact ih _ (fun g' hg' ↦ hl g' (List.mem_cons_of_mem _ hg')) h1 h2
 
 /-- **The field `later`**: a segment of block `i` keeps each later block `i'` of the claim ready. -/
-theorem runSegs_ready (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (hcl : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop)
+theorem runSegs_ready (hs : RunSite Ss P lanes cx a)
+    (hcl : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c) (hlo : c.start ≤ i) (hii : i < i') (hhi : i' < c.stop)
     {M : DataMem} {γ : Ghost} {s : DataMem × (Claim → RLoc)}
-    (hrep : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) (hP : RunReady cx σ0 T sc lanes m0 msg pin a w i' s.1) :
-    RunReady cx σ0 T sc lanes m0 msg pin a w i' (runSteps (((runSegs cx (frameAt m0 1344) pin.np
-      (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin)
-      (fun _ ↦ a) (winTask cx pin w) c i).getD b []).map (liftStep c)) s).1 := by
-  have hl : ∀ g ∈ (runSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b [],
-      OwnStep cx σ0 T sc lanes m0 pin a w c i g := fun _ hg ↦ runSegs_task hg
+    (hrep : RunRep rt cx P a w M γ s) (hP : RunReady cx P a w i' s.1) :
+    RunReady cx P a w i' (runSteps (((runSegs cx P.hdr P.np
+      P.uptr (2 ^ P.N) P.cut P.Arena
+      (fun _ ↦ a) (winTask cx P w) c i).getD b []).map (liftStep c)) s).1 := by
+  have hl : ∀ g ∈ (runSegs cx P.hdr P.np P.uptr (2 ^ P.N)
+      P.cut P.Arena (fun _ ↦ a) (winTask cx P w) c i).getD b [],
+      OwnStep cx P a w c i g := fun _ hg ↦ runSegs_task hg
   obtain ⟨M1, ⟨hQ, -⟩, -⟩ := hrep.model
-  generalize (runSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-    (builder0 lanes m0).cut (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).getD b [] = l at hl ⊢
+  generalize (runSegs cx P.hdr P.np P.uptr (2 ^ P.N)
+    P.cut P.Arena (fun _ ↦ a) (winTask cx P w) c i).getD b [] = l at hl ⊢
   exact runReady_list hs hcl hlo hii hhi l s hl hQ hP
 
 end

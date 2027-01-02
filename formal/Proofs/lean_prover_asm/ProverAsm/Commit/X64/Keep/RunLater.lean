@@ -35,66 +35,63 @@ public section
 /-! ## The segments -/
 
 section
-variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The segment at boundary `2`** (`sinkAt2_segSets`), for each step relation `tr` that has the machine's steps. -/
 theorem sinkAt2_segR {ka kq : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hSs : Absorb.fsz ≤ Ss) {σ σ₀ : RtState} {c : Claim} {i : Nat} {m : MachineData}
     {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h2 : SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
+    (h2 : SinkAt2 rt Ss P cx a ka w c i m st s)
+    (hsees : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ₀ m st.data.dmem) {Sl : Nat} (hbl : rt.budget ≤ Sl)
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
     (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hl : ∀ s₁ P, RunStepIn Host.exe rt.loose (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m 2 s)
-      (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m 2 s) s₁ P → tr s₁ P) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
+    (hl : ∀ s₁ Q, RunStepIn Host.exe rt.loose (sinkRd Ss P (laterRd Ss P cx w) c i σ m 2 s)
+      (sinkWr Ss P (laterWr Ss P cx w) c i σ m 2 s) s₁ Q → tr s₁ Q) :
+    let segs := pSegs cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+      P.Arena (fun _ ↦ a) (winTask cx P w) c i
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
     Eventually tr
       (fun st₁ ↦ Stp st₁ ∨
-        (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
-        SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st := by
+        (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL P (ctrWords P) st₁.data.dmem) st₁ ∧
+          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 P cx a ka kq w c i m (2 + 1) · s')) ∨
+        SinkAtX rt Ss Sc S0 P cx a ka kq w c i m (2 + 1) st₁ s') st := by
   intro segs s'
   exact Eventually.of_imp (fun _ _ h ↦ hl _ _ h) (run_loose (Eventually.of_imp (fun _ _ h ↦ segStepIn_run h)
-    (sinkAt2_segSets (pr := fun _ ↦ False) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl hleaf hSl hSc hb hHM hS0)) (Nat.le_refl _))
+    (sinkAt2_segSets (pr := fun _ ↦ False) hpa hpq h hRI hcx hfa hSs h2 hsees hbl hleaf hSl hSc hb hHM hS0)) (Nat.le_refl _))
 
 /-- **The segment at each boundary from `3` on** (`sinkAtX_segSets`), for each step relation `tr` that has the machine's
 steps. -/
 theorem sinkAtX_segR {ka kq b : Nat} (hb3 : 3 ≤ b)
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+    (h : P.Ok) (hRI : P.Image) (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     {σ σ₀ : RtState} {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
     {s : DataMem × (Claim → MLoc)}
-    (hx : SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m b st s)
-    (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
-      (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) (hSc : Sc + Absorb.fsz ≤ Ss)
+    (hx : SinkAtX rt Ss Sc S0 P cx a ka kq w c i m b st s)
+    (hsees : SinkSees rt Ss (P.readJobP cx a) P.readJ P.readHeap
+      (callRows cx P w i) σ₀ m st.data.dmem) (hSc : Sc + Absorb.fsz ≤ Ss)
     (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hl : ∀ s₁ P, RunStepIn Host.exe rt.loose (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s)
-      (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s) s₁ P → tr s₁ P) :
-    let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
-      (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
+    (hl : ∀ s₁ Q, RunStepIn Host.exe rt.loose (sinkRd Ss P (laterRd Ss P cx w) c i σ m b s)
+      (sinkWr Ss P (laterWr Ss P cx w) c i σ m b s) s₁ Q → tr s₁ Q) :
+    let segs := pSegs cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+      P.Arena (fun _ ↦ a) (winTask cx P w) c i
     let s' := runSteps ((segs.getD b []).map (liftStep c)) s
     Eventually tr
       (fun st₁ ↦ Stp st₁ ∨
-        (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
-        SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by
+        (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL P (ctrWords P) st₁.data.dmem) st₁ ∧
+          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 P cx a ka kq w c i m (b + 1) · s')) ∨
+        SinkAtX rt Ss Sc S0 P cx a ka kq w c i m (b + 1) st₁ s') st := by
   intro segs s'
   exact Eventually.of_imp (fun _ _ h ↦ hl _ _ h) (run_loose (Eventually.of_imp (fun _ _ h ↦ segStepIn_run h)
-    (sinkAtX_segSets (pr := fun _ ↦ False) hb3 hpa hpq h hS hRI hps hcx hfa hx hsees hSc hb hHM hS0)) (Nat.le_refl _))
+    (sinkAtX_segSets (pr := fun _ ↦ False) hb3 hpa hpq h hRI hcx hfa hx hsees hSc hb hHM hS0)) (Nat.le_refl _))
 
 end
 

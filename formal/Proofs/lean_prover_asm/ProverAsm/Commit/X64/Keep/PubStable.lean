@@ -131,35 +131,33 @@ end
 /-! ## The fields -/
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The model's part of boundary `0` after another claim's steps**: the claim is still at the start of block `i`, and
 the job's clauses for the block hold at the model's new memory. The other claim has another worker, so the steps do not
 change this claim's state. Its range is apart, so each step is of another block (`mqP_other`). -/
-theorem sinkAt0_model (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i))
+theorem sinkAt0_model (h : P.Ok)
+    (hcx : P.CtxOk cx lanes)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s s' : DataMem × (Claim → MLoc)}
-    (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s)
-    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s') :
-    mBl (winTask cx pin w) c i (s'.2 c) ∧
-      (readJobP cx σ0 T sc lanes m0 msg pin a).Pre (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) s'.1 ∧
-      ¬ (readJobP cx σ0 T sc lanes m0 msg pin a).Done s'.1 (callRow cx m0 msg pin w i) ∧
-      (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b (callRow cx m0 msg pin w i)
-        (callRows cx m0 msg pin w i).length s'.1 := by
+    (h0 : SinkAt0 rt Ss P cx a w c i m st s)
+    (hstep : OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b))
+      (pSteps cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) (winTask cx P w)) c s s') :
+    mBl (winTask cx P w) c i (s'.2 c) ∧
+      (P.readJobP cx a).Pre (callRow cx P w i) (callRows cx P w i) s'.1 ∧
+      ¬ (P.readJobP cx a).Done s'.1 (callRow cx P w i) ∧
+      (P.readJobP cx a).Fits cx.sh.b (callRow cx P w i)
+        (callRows cx P w i).length s'.1 := by
   refine ⟨by rw [otherSteps_loc hstep]; exact h0.bl, ?_⟩
   rcases hstep with rfl | ⟨c', l, hc', hcc, hl, rfl⟩
   · exact ⟨h0.pre, h0.notDone, h0.fits⟩
   have hlo := h0.lo
   have hhi := h0.hi
-  have hstop : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) := h0.claim.2.1
+  have hstop : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - P.b) := h0.claim.2.1
   have hap := hcc.2
   obtain ⟨hQ, -⟩ := id h0.rep
-  have hL := layout_of_pin h hS hps
+  have hL := h.layout
   have hP := h0.pre
   have hD := h0.notDone
   have hF := h0.fits
@@ -170,7 +168,7 @@ theorem sinkAt0_model (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     have hf := hl f List.mem_cons_self
     have hQ' := mqP_step hL (free_of_inv hQ.1) hfa (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hf hc'.2.1 hQ
     obtain ⟨h1, h2, h3⟩ := mqP_other hL (free_of_inv hQ.1) hfa (by rw [hcx.hh]) (Nat.two_pow_pos _)
-      (Nat.dvd_mul_right _ _) hf hQ hQ' (i := i) (by omega) (by omega) (callRow_task h hps hcx w i) hP
+      (Nat.dvd_mul_right _ _) hf hQ hQ' (i := i) (by omega) (by omega) (callRow_task h hcx w i) hP
     exact ih (s := liftStep c' f s) (fun g hg ↦ hl g (List.mem_cons_of_mem _ hg)) hQ' h1 h2 (h3 _ hF)
 
 /-- **The field `stable` of `SinkCodeSteps`** at boundary `0`, for the heap `readHeap`, the steps `pSteps` and the
@@ -181,39 +179,38 @@ representation `readPRep`. Each clause of `SinkAt0` in the memory `M'` comes fro
 - `call`: the runtime clause, at the runtime state of the boundary before (`sinkCallAt_change`).
 - `rep`: `M'` represents `s'`.
 - `bl`, `pre`, `notDone`, `fits`: the other claim's steps (`sinkAt0_model`). -/
-theorem sinkAt0_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) :
+theorem sinkAt0_stable (h : P.Ok)
+    (hcx : P.CtxOk cx lanes)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) :
     ∀ (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState) (s s' : DataMem × (Claim → MLoc))
-      (M' : DataMem), SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s →
-    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
-    readPRep cx σ0 T sc lanes m0 pin w M' s' →
-    KeptOff (readJobP cx σ0 T sc lanes m0 msg pin a).Fresh st.data.dmem M' →
-    (∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
+      (M' : DataMem), SinkAt0 rt Ss P cx a w c i m st s →
+    OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b))
+      (pSteps cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) (winTask cx P w)) c s s' →
+    P.readPRep cx w M' s' →
+    KeptOff (P.readJobP cx a).Fresh st.data.dmem M' →
+    (∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q →
       M'.get? q = st.data.dmem.get? q) →
-    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap lanes m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap lanes m0 pin M', b ∈ σ₁.live) ∧
+    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ P.readHeap st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ P.readHeap M', b ∈ σ₁.live) ∧
         (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
-          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-          JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) st.data.dmem q)) ∧
-        RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ₁ M' ∧
-        ∀ b ∈ readHeap lanes m0 pin M', b ∈ readHeap lanes m0 pin st.data.dmem ∨
+          InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨
+          JobByte P.readJ P.readHeap st.data.dmem q)) ∧
+        RtFresh (P.readJobP cx a) σ₁ M' ∧
+        ∀ b ∈ P.readHeap M', b ∈ P.readHeap st.data.dmem ∨
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) →
-    SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+            InRange (reg m .rdx) (8 * (callRows cx P w i).length) q)) →
+    SinkAt0 rt Ss P cx a w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   intro c i _ m st s s' M' h0 hstep hM hkept hk hrt
-  obtain ⟨hbl, hpre, hnd, hfit⟩ := sinkAt0_model h hS hps hcx hfa h0 hstep
+  obtain ⟨hbl, hpre, hnd, hfit⟩ := sinkAt0_model h hcx hfa h0 hstep
   -- the call's registers are the entry's
   have hsr : ∀ q, scratchRet st.data Ss q = scratchRet m Ss q :=
     fun q ↦ (congrArg (fun x ↦ scratchRet x Ss q) h0.data).trans rfl
   have hrd : reg st.data .rdx = reg m .rdx := (congrArg (fun x ↦ reg x .rdx) h0.data).trans rfl
   obtain ⟨σ, hc, -⟩ := h0.call
   obtain ⟨⟨hst, hinv, hla, hso, hgs, -⟩, -, -, -, -, -, -, -, hJo, hHl, -, hrown, -⟩ := id hc
-  have hown : ∀ q, scratchRet st.data Ss q ∨ InRange (reg st.data .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-      readJ m0 lanes pin q → ¬ σ.own q := fun q hq ↦ by
+  have hown : ∀ q, scratchRet st.data Ss q ∨ InRange (reg st.data .rdx) (8 * (callRows cx P w i).length) q ∨
+      P.readJ q → ¬ σ.own q := fun q hq ↦ by
     rcases hq with hq | hq | hq
     · exact hso q hq
     · have := hrown _ hq
@@ -222,7 +219,7 @@ theorem sinkAt0_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     · exact (hJo q hq).1
   obtain ⟨σ₁, hrt1, hl1, ho1, hf1, hb1⟩ := hrt σ ⟨hinv, hla, hgs⟩ hHl
   have hk' : ∀ q, scratchRet st.data Ss q ∨
-      InRange (reg st.data .rdx) (8 * (callRows cx m0 msg pin w i).length) q → M'.get? q = st.data.dmem.get? q :=
+      InRange (reg st.data .rdx) (8 * (callRows cx P w i).length) q → M'.get? q = st.data.dmem.get? q :=
     fun q hq ↦ hk q (by rwa [hsr, hrd] at hq)
   have hc1 := sinkCallAt_change hc
     (fun q hq ↦ by rw [hk' q (Or.inl hq)]; exact mapped_of_scratchRet hst hq) (fun q hq ↦ hk' q (Or.inr hq)) hrt1 hl1
@@ -248,9 +245,9 @@ theorem sinkAt0_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
 /-- **The facts of boundary `0`, with the call's entry taken in the memory now**: `stack` and `kept` then compare that
 memory with itself. -/
 theorem SinkAt0.here {c : Claim} {i : Nat} {m : MachineData} {st : MachineState} {s : DataMem × (Claim → MLoc)}
-    (h0 : SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st s) :
-    SinkAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i { m with dmem := st.data.dmem }
-      ⟨{ m with dmem := st.data.dmem }, (keepSink m0).entry⟩ s := by
+    (h0 : SinkAt0 rt Ss P cx a w c i m st s) :
+    SinkAt0 rt Ss P cx a w c i { m with dmem := st.data.dmem }
+      ⟨{ m with dmem := st.data.dmem }, P.sink.entry⟩ s := by
   have hc := h0.call
   rw [h0.data] at hc
   exact
@@ -270,56 +267,55 @@ theorem SinkAt0.here {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
 
 /-- **Another claim's steps keep the flags allocated in the machine's memory.** The model has them allocated
 (`samePRep_once`), the steps keep them (`pSteps_onces`), and `M'` represents the model's state after them. -/
-theorem sinkOnce_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp) {c : Claim}
-    {n : Nat} {s s' : DataMem × (Claim → MLoc)} {M M' : DataMem} (hM : readPRep cx σ0 T sc lanes m0 pin w M s)
-    (ho : OnceDone (frameAt m0 1344) M)
-    (hstep : OtherSteps T n
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s')
-    (hM' : readPRep cx σ0 T sc lanes m0 pin w M' s') : OnceDone (frameAt m0 1344) M' := by
-  have hos := (samePRep_once (J := readJ m0 lanes pin) readJ_header hM).mp ho
-  refine (samePRep_once (J := readJ m0 lanes pin) readJ_header hM').mpr ?_
+theorem sinkOnce_stable (h : P.Ok)
+    {c : Claim}
+    {n : Nat} {s s' : DataMem × (Claim → MLoc)} {M M' : DataMem} (hM : P.readPRep cx w M s)
+    (ho : OnceDone P.hdr M)
+    (hstep : OtherSteps P.T n
+      (pSteps cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) (winTask cx P w)) c s s')
+    (hM' : P.readPRep cx w M' s') : OnceDone P.hdr M' := by
+  have hos := (samePRep_once (J := P.readJ) readJ_header hM).mp ho
+  refine (samePRep_once (J := P.readJ) readJ_header hM').mpr ?_
   rcases hstep with rfl | ⟨c', l, -, -, hl, rfl⟩
   · exact hos
-  · exact pSteps_onces (layout_of_pin h hS hps) l _ hl hos
+  · exact pSteps_onces h.layout l _ hl hos
 
 /-- **The field `stable` of `SinkCodeSteps`** at boundary `1`. For a warm call it is `sinkAt0_stable`, and the flags
 stay allocated (`sinkOnce_stable`). A call at `SinkCut` is the same, for its entry taken in the memory now. Its stack
 and its return address are as before, so what `Once::call` left there stays (`back`). -/
-theorem sinkAt1_stable (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) :
+theorem sinkAt1_stable (h : P.Ok)
+    (hcx : P.CtxOk cx lanes)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) :
     ∀ {Sc ka ki : Nat} (c : Claim) (i : Nat) (_ : RtState) (m : MachineData) (st : MachineState)
       (s s' : DataMem × (Claim → MLoc)) (M' : DataMem),
-    SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m st s →
-    OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
-      (pSteps cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-        (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w)) c s s' →
-    readPRep cx σ0 T sc lanes m0 pin w M' s' →
-    KeptOff (readJobP cx σ0 T sc lanes m0 msg pin a).Fresh st.data.dmem M' →
-    (∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
+    SinkAt1 rt Ss Sc P cx a ka ki w c i m st s →
+    OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b))
+      (pSteps cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+        P.Arena (fun _ ↦ a) (winTask cx P w)) c s s' →
+    P.readPRep cx w M' s' →
+    KeptOff (P.readJobP cx a).Fresh st.data.dmem M' →
+    (∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q →
       M'.get? q = st.data.dmem.get? q) →
-    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ readHeap lanes m0 pin st.data.dmem, b ∈ σ₀.live) →
-      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ readHeap lanes m0 pin M', b ∈ σ₁.live) ∧
+    (∀ σ₀, RtAt rt σ₀ st.data.dmem → (∀ b ∈ P.readHeap st.data.dmem, b ∈ σ₀.live) →
+      ∃ σ₁, RtAt rt σ₁ M' ∧ (∀ b ∈ P.readHeap M', b ∈ σ₁.live) ∧
         (∀ q, σ₁.own q → σ₀.own q ∨ ¬ (scratchRet m Ss q ∨
-          InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-          JobByte (readJ m0 lanes pin) (readHeap lanes m0 pin) st.data.dmem q)) ∧
-        RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) σ₁ M' ∧
-        ∀ b ∈ readHeap lanes m0 pin M', b ∈ readHeap lanes m0 pin st.data.dmem ∨
+          InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨
+          JobByte P.readJ P.readHeap st.data.dmem q)) ∧
+        RtFresh (P.readJobP cx a) σ₁ M' ∧
+        ∀ b ∈ P.readHeap M', b ∈ P.readHeap st.data.dmem ∨
           ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m Ss q ∨
-            InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)) →
-    SinkAt1 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+            InRange (reg m .rdx) (8 * (callRows cx P w i).length) q)) →
+    SinkAt1 rt Ss Sc P cx a ka ki w c i m ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   intro Sc ka ki c i σ m st s s' M' h1 hstep hM hkept hk hrt
   rcases h1 with ⟨h0, ho⟩ | hs
-  · exact Or.inl ⟨sinkAt0_stable h hS hps hcx hfa c i σ m st s s' M' h0 hstep hM hkept hk hrt,
-      sinkOnce_stable h hS hps h0.rep ho hstep hM⟩
-  have h0 := sinkAt0_stable h hS hps hcx hfa c i σ _ _ s s' M' hs.entry hstep hM hkept hk hrt
+  · exact Or.inl ⟨sinkAt0_stable h hcx hfa c i σ m st s s' M' h0 hstep hM hkept hk hrt,
+      sinkOnce_stable h h0.rep ho hstep hM⟩
+  have h0 := sinkAt0_stable h hcx hfa c i σ _ _ s s' M' hs.entry hstep hM hkept hk hrt
   obtain ⟨d, dc, σ₀, b, fp, done, hb, hw, hc, ha⟩ := hs.back
   exact Or.inr
     { entry := h0.here
-      once := sinkOnce_stable h hS hps hs.entry.rep hs.once hstep hM
+      once := sinkOnce_stable h hs.entry.rep hs.once hstep hM
       kept := fun q hq hm ↦ hkept q hq (hs.kept q hq hm)
       ret := (word_same fun _ hi ↦
         hk _ (Or.inl (scratchRet_ret (ProverAsm.Runtime.inRange_add hi)))).trans hs.ret

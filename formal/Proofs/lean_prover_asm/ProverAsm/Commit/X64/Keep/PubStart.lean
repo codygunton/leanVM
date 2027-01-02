@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.CallMem
 public import ProverAsm.Commit.X64.Keep.ImagePlaced
 public import ProverAsm.Commit.X64.Keep.JobInputs
+public import ProverAsm.Commit.X64.Keep.KeepGoal
 public import ProverAsm.Commit.X64.Keep.PubReady
 public import ProverAsm.Commit.X64.Keep.ReadPlace
 public import ProverAsm.Commit.X64.Keep.SinkEntry
@@ -81,6 +82,8 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 
+-- Lean otherwise decides `builder0`'s cut, often.
+seal builder0 in
 /-- **The Merkle sink's job at the pins `pin`**, the published one (`readJobP`), with its bytes `readJ` and its heap
 `readHeap`, at some address `a` of the model's flags: all that `commit_keeping` uses of it.
 
@@ -125,6 +128,8 @@ theorem keep_job {StpS : MachineState → Prop} {rt0 : Runtime} (hw : Weaker rt0
       gap_in_hole (MerkleInst.G0_le cx)⟩
   obtain ⟨hsink, hSR⟩ := hopen pin σ d hps cx hcx a hg hah
   have hL := layout_of_pin h hS hps
+  have hPl := keepPlace_ok (msg := msg) h hS hps
+  have hCx := hcx.place (pin := pin) h
   have hI := inv_of_pin h hS hps
   have hfa := flags_of_pin hps hg
   have hN : 2 ^ codeLogOf m0 = 2 ^ cx.sh.h := by rw [hcx.hh]
@@ -133,7 +138,7 @@ theorem keep_job {StpS : MachineState → Prop} {rt0 : Runtime} (hw : Weaker rt0
   have hF : ∀ q, InBuilder pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut q →
       ¬ keepFree T sc q := fun q hq => (hI.1 q (.inr (.inr (.inr (.inl hq))))).2.1
   have hh1 : 1 ≤ codeLogOf m0 := (log_rw_pos h).1
-  exact ⟨a, hsink, pubJob_steps h hS hps hcx hfa, readHeap_composes h hS hps hfa, fun _ _ _ _ _ _ _ _ hc => hc.preOnce
+  exact ⟨a, hsink, pubJob_steps hPl hCx hfa, readHeap_composes hPl hfa, fun _ _ _ _ _ _ _ _ hc => hc.preOnce
       (fun d hd q hq => ⟨transform_stack_off h hSr d hd q hq, fun hf =>
         transform_stack_rt h hSr d hd q hq (show keepArena σ0 T sc lanes m0 pin q from hf).1⟩)
       (fun _ _ _ _ _ hrt hJ => ⟨fun _ hq => job_late h hS hP.start hps hrt hJ hq, fun _ hq =>
@@ -150,12 +155,12 @@ theorem keep_job {StpS : MachineState → Prop} {rt0 : Runtime} (hw : Weaker rt0
         call_mem h ho hI0 hSr hd hdi hsi h8 hrt hf hJ.2.2.1.2.1 hN hbuf)
       fun _ w _ _ _ _ _ _ hb1 hw0 hwb hJ => by
         obtain ⟨rfl, rfl⟩ := keep_pins hh1 hrw (b_of_pin h hps).1 hb1 hJ
-        exact runWinAdmissible h hS hps hcx hfa (hSR w hw0 hwb),
+        exact runWinAdmissible hPl hCx hfa (keepPlace_args w) (hSR w hw0 hwb),
     pubReady h hSr hP.start hP.got hP.statics hps hcx hfa,
     sinkFoot hL (fun _ hq => hq) hfa.2 keepArena_rt (keepModel_regions hps),
     fun r hr => sinkStep_congr (readJobP_eff cx σ0 T sc lanes m0 msg pin a)
       (readJobP_same cx σ0 T sc lanes m0 msg pin a) <|
-      sinkStep (hs r hr) hSr hL hF hfa keepArena_rt (read_off_F hI) (fun _ ho => readHeap_sub _ _ (mem_merkleHeap ho))
+      sinkStep (hs r hr) hSr hL hF hfa keepArena_rt (read_off_F hI) (fun _ ho => List.mem_append_left _ (mem_merkleHeap ho))
       hcx.hl hcx.hlh hcx.hh.symm hN
       (hcx.hh ▸ (log_rw_pos h).1) hrw (fun _ _ _ => hcx.hb.symm) (by rw [hcx.hb, hcx.hh]; exact hbb)
       (b_of_pin h hps).1 (ups_of_pin hps).1 (ups_of_pin hps).2 (keepX_step hcx hbb)⟩

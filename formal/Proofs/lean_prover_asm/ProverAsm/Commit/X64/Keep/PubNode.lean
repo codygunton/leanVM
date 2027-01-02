@@ -124,61 +124,58 @@ end
 /-! ## `absorb`'s precondition in the memory now -/
 
 section
-variable [Host] {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **The sink's invariant holds of each memory that represents a state of the model.** -/
-theorem inv_now (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σp : RtState}
-    {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)) {M : DataMem}
-    {s : DataMem × (Claim → MLoc)} (hrep : readPRep cx σ0 T sc lanes m0 pin w M s) :
-    MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-      (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) M := by
-  have hC : (readJobP cx σ0 T sc lanes m0 msg pin a).Composes (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) :=
-    merkleP_composes (layout_of_pin h hS hps)
-      (fun q hq => ((inv_of_pin h hS hps).1 q (.inr (.inr (.inr (.inl hq))))).2.1) hfa _ _
+theorem inv_now (h : P.Ok)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)) {M : DataMem}
+    {s : DataMem × (Claim → MLoc)} (hrep : P.readPRep cx w M s) :
+    MerkleInv P.hdr P.np P.up P.uptr (2 ^ P.N) P.cut
+      P.lh P.readTabs P.Arena P.Free M := by
+  have hC : (P.readJobP cx a).Composes P.readJ (merkleHeap P.hdr) :=
+    merkleP_composes h.layout
+      h.free hfa _ _
   obtain ⟨⟨hi, -⟩, d, hd, -, ha⟩ := hrep
-  have hH : merkleHeap (frameAt m0 1344) d = merkleHeap (frameAt m0 1344) M :=
+  have hH : merkleHeap P.hdr d = merkleHeap P.hdr M :=
     merkleHeap_hdr _ _ fun q hq ↦ (ha q (.inl (readJ_hdr hq))).symm
-  have hA : AgreeJH (readJ m0 lanes pin) (merkleHeap (frameAt m0 1344)) d M := fun q hq ↦ by
+  have hA : AgreeJH P.readJ (merkleHeap P.hdr) d M := fun q hq ↦ by
     refine (ha q ?_).symm
     rcases hq with hq | ⟨b, hb, hin⟩
     · exact .inl hq
     · exact .inr ⟨b, by rw [← hH]; exact hb, hin⟩
-  have hs : (readJobP cx σ0 T sc lanes m0 msg pin a).Same s.1 d := hC.symm d s.1 hd
+  have hs : (P.readJobP cx a).Same s.1 d := hC.symm d s.1 hd
   exact hC.inv _ _ hA (hC.invSame _ _ hs hi)
 
 /-- **`absorb`'s precondition at any time of the call.** The machine's part of the sink's precondition holds of `m`,
 whose memory meets the sink's invariant and represents `x`. Then the environment's word is the builder's address, and
 `AbsorbPreW` holds for the builder of `x` and the flags in memory. Nothing is asked of the call's block: it can be at
 any step. -/
-theorem apreW_now (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0)
-    {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp)
-    (hcx : KeepCtx cx T lanes m0 msg) {σ : RtState} {first : Nat} {xs : List K} {m : MachineData}
-    (hc : SinkCallAt rt Ss (keepSink m0) (readJ m0 lanes pin) (readHeap lanes m0 pin) σ first xs m)
-    (hInv : MerkleInv (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0)
-      (builder0 lanes m0).cut (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
+theorem apreW_now (h : P.Ok) (hRI : P.Image)
+    (hcx : P.CtxOk cx lanes) {σ : RtState} {first : Nat} {xs : List K} {m : MachineData}
+    (hc : SinkCallAt rt Ss P.sink P.readJ P.readHeap σ first xs m)
+    (hInv : MerkleInv P.hdr P.np P.up P.uptr (2 ^ P.N)
+      P.cut P.lh P.readTabs P.Arena P.Free
       m.dmem) {d0 : DataMem} {x : MerkleConf}
-    (hR : Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut d0
-      (keepArena σ0 T sc lanes m0 pin) (keepFree T sc) 0 (m.dmem, canonLs x.2) x)
-    (hfirst : first ≤ 2 ^ codeLogOf m0) (hlen : xs.length = 2 ^ keepLog T m0 * rwOf m0) :
-    word m.dmem (reg m .rdi) = frameAt m0 1344 ∧ ∀ m1, Sink.Tail m m1 →
-      AbsorbPreW rt Ss lanes σ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) m.dmem)
-        (flagsDone (frameAt m0 1344) m.dmem) first xs m1 := by
+    (hR : Rep cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+      P.Arena P.Free 0 (m.dmem, canonLs x.2) x)
+    (hfirst : first ≤ 2 ^ P.N) (hlen : xs.length = 2 ^ P.k * P.rw) :
+    word m.dmem (reg m .rdi) = P.hdr ∧ ∀ m1, Sink.Tail m m1 →
+      AbsorbPreW rt Ss lanes σ x.1 P.np P.up P.ups (flagsOf P.hdr m.dmem)
+        (flagsDone P.hdr m.dmem) first xs m1 := by
   obtain ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH, hHS⟩ := id hc
-  have hI := claimImage_of_inv h hRI hInv hsJ hJo hrJ fun r hr ↦ hHl r (List.mem_append_right _ hr)
-  have hword : word m.dmem (reg m .rdi) = frameAt m0 1344 := by
-    rw [show reg m .rdi = frameAt m0 296 from hrdi]; exact hI.env
+  have hI := claimImage_of_inv hRI hInv hsJ hJo hrJ fun r hr ↦ hHl r (List.mem_append_right _ hr)
+  have hword : word m.dmem (reg m .rdi) = P.hdr := by
+    rw [show reg m .rdi = P.env from hrdi]; exact hI.env
   refine ⟨hword, fun m1 ht ↦ ?_⟩
   have hInv0 := inv_nil hInv
-  have hups := ups_of_pin hps
-  obtain ⟨-, -, -, h8, -, -, -⟩ := plan_vals h
+  have hups := h.ups
+  have h8 := h.rw8
   have hInvA := merkleInv_tabs hInv0 (fun t ht ↦ ⟨(hI.tab t ht).1, (hI.tab t ht).2.1, fun q hq ↦
     ⟨((hI.tab t ht).2.2 q hq).1, ((hI.tab t ht).2.2 q hq).2.1⟩⟩) hI.tabs hI.tabB
   -- the call with the tables among the job's bytes
-  have hc' : SinkCallAt rt Ss (keepSink m0)
-      (fun q ↦ keepJ m0 lanes pin q ∨ ∃ t ∈ absorbTabs (startSlot m0), InRange t.1 t.2.length q)
-      (readHeap lanes m0 pin) σ first xs m := by
+  have hc' : SinkCallAt rt Ss P.sink
+      (fun q ↦ P.keepJ q ∨ ∃ t ∈ absorbTabs P.startSlot, InRange t.1 t.2.length q)
+      P.readHeap σ first xs m := by
     refine ⟨hrt, hrdi, hrsi, hrcx, hks, hdf, hal, fun p hp hj ↦ ?_, fun p hj ↦ ?_, hHl, hoff, hrown, hrgot,
       fun i hi hj ↦ ?_, hrH, hHS⟩
     · rcases hj with hj | ⟨t, ht, hq⟩
@@ -190,10 +187,10 @@ theorem apreW_now (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     · rcases hj with hj | ⟨t, ht, hq⟩
       · exact hrJ i hi (readJ_of_keepJ hj)
       · exact ((hI.tab t ht).2.2 _ hq).2.2.2 (ProverAsm.Runtime.inRange_add hi)
-  have hp1 : reg m1 .rdi = frameAt m0 1344 := ht.2.2.1.trans hword
+  have hp1 : reg m1 .rdi = P.hdr := ht.2.2.1.trans hword
   obtain ⟨B0, C, B, φ, hrun⟩ := hR.2.2.2.2.2
   rw [← hcx.hl]
-  refine apreW_of_call hc' ht hp1 (layout_of_pin h hS hps) hInvA hR hcx.hlh (leafOk_builder0 h) hI.sbl
+  refine apreW_of_call hc' ht hp1 h.layout hInvA hR hcx.hlh h.leaf hI.sbl
     (fun _ ↦ hI.vt) hI.align hups.1 hups.2 (fun j u _ ↦ units_lt_of_run hrun j u) (fun q hq ↦ ?_)
     (fun r hr ↦ List.mem_append_right _ hr) (fun ho ↦ List.mem_append_left _ (mem_merkleHeap ho))
     (fun ho i hi hs ↦ hHS _ (List.mem_append_left _ (mem_merkleHeap ho)) _ (ProverAsm.Runtime.inRange_add hi) hs) hfirst
@@ -206,7 +203,7 @@ theorem apreW_now (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     · exact .inl (.inl (.inr (.inr (.inr (.inl hq)))))
     · exact .inr hq
   · rw [hlen]; exact Nat.mul_pos (Nat.two_pow_pos _) (by omega)
-  · rw [hlen]; exact blockWords_lt h
+  · rw [hlen]; exact h.words
 
 end
 
@@ -307,15 +304,15 @@ theorem RetIn.move {Ret : MachineState → Prop} {C C' : Complete.Call} {X X' : 
 /-- **The call entered again, from the snapshot after the `lock xadd`.** The call `C` is one of the sink call entered
 with `m` (`CallIn`). The cut held in a memory `dc` with the same frame (`hag`), the claim's place the node. The memory
 now has `absorb`'s precondition for the builder `B` and the flags `fl` (`h1`), and the group is `GroupOk` there. -/
-theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m0 m m1 : MachineData} {pin : JPins} {cx : Ctx}
+theorem callIn_node {rt : Runtime} {Ss kq Sc S0 : Nat} {σ : RtState} {m m1 : MachineData} {P : Place} {cx : Ctx}
     {B B0 : Builder} {fl : BitVec 64 × Nat} {dn : Nat → Bool} {first : Nat} {xs : List K} {C : Complete.Call}
-    {st : MachineState} {dc : DataMem} {fuel L F n : Nat} (hxC : CallIn Sc S0 m0 pin cx m C)
-    (hrsp : rspOf m1 = rspOf m) (h5 : reg m1 .rdi = frameAt m0 1344)
+    {st : MachineState} {dc : DataMem} {fuel L F n : Nat} (hxC : CallIn Sc S0 P cx m C)
+    (hrsp : rspOf m1 = rspOf m) (h5 : reg m1 .rdi = P.hdr)
     (hX : XAt kq C B0 (.node fuel L F n) ⟨{ st.data with dmem := dc }, st.pc⟩)
     (hag : ∀ j < Complete.fsz + 8,
       st.data.dmem.get? (rspOf C.m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 j) =
         dc.get? (rspOf C.m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 j))
-    (h1 : AbsorbPreW rt Ss 4 σ B pin.np pin.up pin.ups (some fl) dn first xs { m1 with dmem := st.data.dmem })
+    (h1 : AbsorbPreW rt Ss 4 σ B P.np P.up P.ups (some fl) dn first xs { m1 with dmem := st.data.dmem })
     (hpos : 0 < fl.2) (hSc : Sc + Absorb.fsz ≤ Ss) (hBN : B.numLeaves = 2 ^ cx.sh.h) (hBc : B.cut = cx.sh.c)
     (hG : GroupOk keccakF1600 B.numLeaves B.cut fuel B L F n) (hfl : fuel ≤ 64) :
     AtNode kq (nowCall rt C st.data.dmem B fl L F n) st := by
@@ -475,35 +472,34 @@ end
 /-! ## From a boundary -/
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
+variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {P : Place} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-- **From a boundary `SinkClimb` with the task at a node, `complete` is entered again in the memory now.** The memory
 represents the configuration `x`, in which the task is at the node. The call `C` is one of the sink call, for the
 memory now, the builder of `x` and the node's group (`AtNode`). Its return is at `absorb`'s epilogue in some memory that
 is as the memory now on `absorb`'s frame (`RetIn`). No machine step is made. -/
-theorem sinkClimb_node {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hRI : ReadImage m0) {σp : RtState} {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp)
-    (hcx : KeepCtx cx T 4 m0 msg)
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
+theorem sinkClimb_node {ka kq : Nat} (h : P.Ok)
+    (hRI : P.Image)
+    (hcx : P.CtxOk cx 4)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i))
     (hSc : Sc + Absorb.fsz ≤ Ss) {c : Claim} {i : Nat} {m : MachineData} {st : MachineState}
-    {s : DataMem × (Claim → MLoc)} (h3 : SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st s)
-    {fuel L F n : Nat} (hx : s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some (.node fuel L F n)) :
+    {s : DataMem × (Claim → MLoc)} (h3 : SinkClimb rt Ss Sc S0 P cx a ka kq w c i m st s)
+    {fuel L F n : Nat} (hx : s.2 c (callRow cx P w i / 2 ^ cx.sh.b) = some (.node fuel L F n)) :
     ∃ (d0 : DataMem) (x : MerkleConf) (C : Complete.Call),
-      Rep cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut d0
-        (keepArena σ0 T sc 4 m0 pin) (keepFree T sc) 0 (st.data.dmem, canonLs x.2) x ∧
-      x.2 (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = .node fuel L F n ∧
+      Rep cx P.hdr P.np P.uptr (2 ^ P.N) P.cut d0
+        P.Arena P.Free 0 (st.data.dmem, canonLs x.2) x ∧
+      x.2 (callRow cx P w i / 2 ^ cx.sh.b) = .node fuel L F n ∧
       GroupOk keccakF1600 x.1.numLeaves x.1.cut fuel x.1 L F n ∧ fuel ≤ 64 ∧
       (C.st = x.1 ∧ C.pin = (· = x.1) ∧ C.level = L ∧ C.first = F ∧ C.n = n ∧ C.rt = rt) ∧
-      CallIn Sc S0 m0 pin cx m C ∧ AtNode kq C st ∧
+      CallIn Sc S0 P cx m C ∧ AtNode kq C st ∧
       ∃ (d : DataMem) (σ₀ : RtState) (b : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool)
         (m1 : MachineData), (b.leaves = cx.lh ∧ b.cut = cx.sh.c ∧ b.numLeaves = 2 ^ cx.sh.h) ∧
-        Sink.Tail { m with dmem := d } m1 ∧ reg m1 .rdi = frameAt m0 1344 ∧
-        AbsorbPreW rt Ss 4 σ₀ b pin.np pin.up pin.ups fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)
+        Sink.Tail { m with dmem := d } m1 ∧ reg m1 .rdi = P.hdr ∧
+        AbsorbPreW rt Ss 4 σ₀ b P.np P.up P.ups fp done (callRow cx P w i) (callRows cx P w i)
           m1 ∧
-        RetIn (AbsorbEnd rt Ss ka σ₀ m1 b pin fp done (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i)) C
+        RetIn (AbsorbEnd rt Ss ka σ₀ m1 b P fp done (callRow cx P w i) (callRows cx P w i)) C
           (fun q ↦ ¬ absorbFrame m q) st.data.dmem := by
-  have hL := layout_of_pin h hS hps
+  have hL := h.layout
   obtain ⟨σ, hc, -⟩ := id h3.call
   obtain ⟨pc, hpc, d, dc, σ₀, b, fp, done, m1, hsh, hT, h5, hA1, hcase⟩ := h3.loc
   obtain rfl : pc = .node fuel L F n := Option.some.inj (hpc.symm.trans hx)
@@ -519,34 +515,34 @@ theorem sinkClimb_node {ka kq : Nat} (h : CommitPre rt S σ0 T pool wp cell sc p
   have hsc : ∀ j < Complete.fsz + 8,
       scratchRet m Ss (rspOf C.m0 - BitVec.ofNat 64 Complete.fsz + BitVec.ofNat 64 j) := fun j hj ↦ by
     rw [hxC.rsp_eq, sub_two]; exact scratchRet_frame (by omega) (by omega)
-  have hInv := inv_now h hS hps hfa h3.rep
+  have hInv := inv_now h hfa h3.rep
   obtain ⟨d0, x, hR, hxn⟩ := samePRep_node hL h3.rep hx
   -- `absorb`'s precondition in the memory now
-  have hfirst : callRow cx m0 msg pin w i ≤ 2 ^ codeLogOf m0 := by
+  have hfirst : callRow cx P w i ≤ 2 ^ P.N := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hf, -⟩ := id hA1
     rw [hsh.2.2, hcx.hh] at hf
     exact hf
-  have hlen : (callRows cx m0 msg pin w i).length = 2 ^ keepLog T m0 * rwOf m0 := by
+  have hlen : (callRows cx P w i).length = 2 ^ P.k * P.rw := by
     rw [← hcx.hb]
-    show (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b _ _).length = _
+    show (blockRows P.N P.rate P.rw cx.sh.b _ _).length = _
     simp [blockRows]
-  obtain ⟨hword, hap⟩ := apreW_now (m := { m with dmem := st.data.dmem }) h hS hRI hps hcx hc hInv hR hfirst hlen
+  obtain ⟨hword, hap⟩ := apreW_now (m := { m with dmem := st.data.dmem }) h hRI hcx hc hInv hR hfirst hlen
   have h1 := hap { m1 with dmem := st.data.dmem } ⟨rfl, hT.2.1, h5.trans hword.symm, hT.2.2.2⟩
   dsimp only at h1
   rw [flagsOf_done h3.once] at h1
-  have hpos : 0 < flagsLen (frameAt m0 1344) st.data.dmem := by
+  have hpos : 0 < flagsLen P.hdr st.data.dmem := by
     rw [(samePRep_flags hL h3.rep h3.once).2]
     exact Nat.two_pow_pos _
   -- the node's group
   have hG := groupOk_of_rep hR hxn
-  have hN : x.1.numLeaves = 2 ^ codeLogOf m0 := hR.1.numLeaves_eq
-  have hcut : x.1.cut = (builder0 4 m0).cut := hR.1.cut_eq
+  have hN : x.1.numLeaves = 2 ^ P.N := hR.1.numLeaves_eq
+  have hcut : x.1.cut = P.cut := hR.1.cut_eq
   have hN' : x.1.numLeaves = 2 ^ cx.sh.h := hN.trans (by rw [hcx.hh])
   have hcut' : x.1.cut = cx.sh.c := hcut.trans hcx.hc.symm
   rw [← hN, ← hcut, hcx.hπ] at hG
   have hfl := fuel_le_of_rep hR (.inl hxn)
-  have hnode := callIn_node (fl := (flagsPtr (frameAt m0 1344) st.data.dmem,
-      flagsLen (frameAt m0 1344) st.data.dmem)) hxC hrsp h5 hX (fun j hj ↦ hag _ (hsc j hj)) h1 hpos hSc hN' hcut' hG
+  have hnode := callIn_node (fl := (flagsPtr P.hdr st.data.dmem,
+      flagsLen P.hdr st.data.dmem)) hxC hrsp h5 hX (fun j hj ↦ hag _ (hsc j hj)) h1 hpos hSc hN' hcut' hG
     hfl
   -- the return address
   have hret : word st.data.dmem (rspOf C.m0) = word C.m0.dmem (rspOf C.m0) := by

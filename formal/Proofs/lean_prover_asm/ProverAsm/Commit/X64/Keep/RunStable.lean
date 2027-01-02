@@ -55,22 +55,18 @@ section
 variable [Host]
 
 /-- **The steps of the sink's claims in the window `w`**, the model with the opener. -/
-noncomputable abbrev runLab (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
-    (pin : JPins) (a : BitVec 64) (w : Nat) (c : Claim) : List (DataMem × RLoc → DataMem × RLoc) :=
-  (runLabels cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (keepArena σ0 T sc lanes m0 pin) (fun _ ↦ a) (winTask cx pin w) c).map (RunStep.fn (frameAt m0 1344))
+noncomputable abbrev runLab (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w : Nat) (c : Claim) : List (DataMem × RLoc → DataMem × RLoc) :=
+  (runLabels cx P.hdr P.np P.uptr (2 ^ P.N) P.cut
+    P.Arena (fun _ ↦ a) (winTask cx P w) c).map (RunStep.fn P.hdr)
 
-/-- **The site's facts**: `commit_keeping`'s precondition, the loaded image, the places of the job's blocks, the
-context, and the place `a` of the model's flags. -/
-structure RunSite (rt : Runtime) (S Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
-    (msg : List K) (m0 : MachineData) (lanes : Nat) (pin : JPins) (cx : Ctx) (a : BitVec 64) : Prop where
-  pre : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
-  stack : 8 ≤ S
+/-- **The site's facts**: the place's, the sink's read-only data, the context, and the place `a` of the model's flags. -/
+structure RunSite (Ss : Nat) (P : Place) (lanes : Nat) (cx : Ctx) (a : BitVec 64) : Prop where
+  pre : P.Ok
   frame : Absorb.fsz ≤ Ss
-  image : ReadImage m0
-  pins : ∃ σp dp, PinStart rt σ0 T pool wp cell lanes sc m0 pin σp dp
-  ctx : KeepCtx cx T lanes m0 msg
-  place : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i)
+  image : P.Image
+  ctx : P.CtxOk cx lanes
+  place : NoWrap a cx.G0 ∧ ∀ i < cx.G0, P.Arena (a + BitVec.ofNat 64 i)
 
 /-- **Another claim has moved** while claim `c` is in the call for block `i`, entered with `m`: memory went from `M` to
 `M'`, the ghost state from `γ` to `γ'`, the model from `s` to `s'`.
@@ -80,112 +76,107 @@ structure RunSite (rt : Runtime) (S Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp
 - `live`, `own`, `fresh`: the runtime there. The job's blocks are live, the runtime took no byte of this call or of the
   job, and what it can hand out is in the job's `Fresh`.
 - `block`: a new block of the job is off this call's stack and rows. -/
-structure OtherMove (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat)
-    (m0 : MachineData) (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat)
+structure OtherMove (rt : Runtime) (Ss : Nat)
+    (P : Place) (cx : Ctx) (a : BitVec 64) (w : Nat) (c : Claim) (i : Nat)
     (m : MachineData) (M : DataMem) (γ : Ghost) (s : DataMem × (Claim → RLoc)) (M' : DataMem) (γ' : Ghost)
     (s' : DataMem × (Claim → RLoc)) : Prop where
-  step : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (runLab cx σ0 T sc lanes m0 pin a w) c s s'
-  rep : RunRep rt cx σ0 T sc lanes m0 pin a w M' γ' s'
-  same : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q →
+  step : OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) (runLab cx P a w) c s s'
+  rep : RunRep rt cx P a w M' γ' s'
+  same : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q →
     M'.get? q = M.get? q
-  live : ∀ b ∈ readHeap lanes m0 pin M', b ∈ γ'.rt.live
+  live : ∀ b ∈ P.readHeap M', b ∈ γ'.rt.live
   own : ∀ q, γ'.rt.own q → γ.rt.own q ∨ ¬ (scratchRet m Ss q ∨
-    InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨ readJ m0 lanes pin q)
-  fresh : RtFresh (readJobP cx σ0 T sc lanes m0 msg pin a) γ'.rt M'
-  block : ∀ b ∈ readHeap lanes m0 pin M', b ∈ readHeap lanes m0 pin M ∨ ∀ q, InRange b.1 b.2 q →
-    ¬ (scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q)
+    InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨ P.readJ q)
+  fresh : RtFresh (P.readJobP cx a) γ'.rt M'
+  block : ∀ b ∈ P.readHeap M', b ∈ P.readHeap M ∨ ∀ q, InRange b.1 b.2 q →
+    ¬ (scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q)
 
-variable {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
-  {msg : List K} {m0 : MachineData} {lanes : Nat} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
+variable {rt : Runtime} {S Ss : Nat} {P : Place} {lanes : Nat} {cx : Ctx} {a : BitVec 64} {w : Nat} {c : Claim}
   {i : Nat} {m : MachineData} {M M' : DataMem} {γ γ' : Ghost} {s s' : DataMem × (Claim → RLoc)}
 
 /-- Some memory represents the model's state without the flags. -/
-theorem RunRep.model (h : RunRep rt cx σ0 T sc lanes m0 pin a w M γ s) :
-    ∃ M1, readPRepAt cx σ0 T sc lanes m0 pin a w M1 (dropRun s) := by
+theorem RunRep.model (h : RunRep rt cx P a w M γ s) :
+    ∃ M1, readPRepAt cx P a w M1 (dropRun s) := by
   rcases h.2 with h | ⟨c, M0, h⟩
   · exact ⟨M, h.rep⟩
   · exact ⟨M0, h.rep⟩
 
 /-- **The sink's claims keep the flags allocated in the model.** -/
-theorem otherStep_once (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a) {n : Nat}
-    (h : OtherSteps T n (runLab cx σ0 T sc lanes m0 pin a w) c s s') (ho : OnceDone (frameAt m0 1344) s.1) :
-    OnceDone (frameAt m0 1344) s'.1 := by
-  obtain ⟨σp, dp, hps⟩ := hs.pins
+theorem otherStep_once (hs : RunSite Ss P lanes cx a) {n : Nat}
+    (h : OtherSteps P.T n (runLab cx P a w) c s s') (ho : OnceDone P.hdr s.1) :
+    OnceDone P.hdr s'.1 := by
   rcases h with rfl | ⟨c', l, -, -, hl, rfl⟩
   · exact ho
-  clear hps
   induction l generalizing s with
   | nil => exact ho
   | cons g l ih =>
     refine ih ?_ fun g' hg' ↦ hl g' (List.mem_cons_of_mem _ hg')
-    obtain ⟨σp, dp, hps⟩ := hs.pins
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp (hl g List.mem_cons_self)
     rcases runLabel_drop (s := s) hx with e | ⟨f, hf, e⟩
     · have e1 := congrArg Prod.fst e
-      exact Eq.mpr (congrArg (OnceDone (frameAt m0 1344)) e1) ho
+      exact Eq.mpr (congrArg (OnceDone P.hdr) e1) ho
     · have e1 := congrArg Prod.fst e
-      exact Eq.mpr (congrArg (OnceDone (frameAt m0 1344)) e1)
-        (pSteps_once (layout_of_pin hs.pre hs.stack hps) hf (s := dropRun s) ho)
+      exact Eq.mpr (congrArg (OnceDone P.hdr) e1)
+        (pSteps_once hs.pre.layout hf (s := dropRun s) ho)
 
 /-- **The run invariant of the published model** on the window `w`. -/
-abbrev RunInv (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (pin : JPins)
+abbrev RunInv (cx : Ctx) (P : Place)
     (w : Nat) (x : DataMem × (Claim → MLoc)) : Prop :=
-  MQP cx (frameAt m0 1344) pin.np pin.up (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 lanes m0).cut
-    (builder0 lanes m0).leaves (readTabs m0) (keepArena σ0 T sc lanes m0 pin) (keepFree T sc)
-    (2 ^ (cx.sh.h - cx.sh.b - pin.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - pin.b)) x
+  MQP cx P.hdr P.np P.up P.uptr (2 ^ P.N) P.cut
+    P.lh P.readTabs P.Arena P.Free
+    (2 ^ (cx.sh.h - cx.sh.b - P.b) * (w - 1)) (2 ^ (cx.sh.h - cx.sh.b - P.b)) x
 
 /-- What the model says of the call's block: it is ready, not done, and fits. -/
-abbrev RunReady (cx : Ctx) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData) (msg : List K)
-    (pin : JPins) (a : BitVec 64) (w i : Nat) (d : DataMem) : Prop :=
-  (readJobP cx σ0 T sc lanes m0 msg pin a).Pre (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) d ∧
-    ¬ (readJobP cx σ0 T sc lanes m0 msg pin a).Done d (callRow cx m0 msg pin w i) ∧
-    (readJobP cx σ0 T sc lanes m0 msg pin a).Fits cx.sh.b (callRow cx m0 msg pin w i)
-      (callRows cx m0 msg pin w i).length d
+abbrev RunReady (cx : Ctx) (P : Place)
+    (a : BitVec 64) (w i : Nat) (d : DataMem) : Prop :=
+  (P.readJobP cx a).Pre (callRow cx P w i) (callRows cx P w i) d ∧
+    ¬ (P.readJobP cx a).Done d (callRow cx P w i) ∧
+    (P.readJobP cx a).Fits cx.sh.b (callRow cx P w i)
+      (callRows cx P w i).length d
 
 /-- **One step of a concurrent claim keeps the block ready** (`mqP_other`), and the run invariant. -/
-theorem runReady_step (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a) {c' : Claim}
-    (hcl : ClaimOf T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) c') (hcc : Concurrent c c') (hlo : c.start ≤ i)
-    (hhi : i < c.stop) (hi : i < 2 ^ (cx.sh.h - cx.sh.b - pin.b)) {g : DataMem × RLoc → DataMem × RLoc}
-    (hg : g ∈ runLab cx σ0 T sc lanes m0 pin a w c') (hQ : RunInv cx σ0 T sc lanes m0 pin w (dropRun s))
-    (hP : RunReady cx σ0 T sc lanes m0 msg pin a w i s.1) :
-    RunInv cx σ0 T sc lanes m0 pin w (dropRun (liftStep c' g s)) ∧
-      RunReady cx σ0 T sc lanes m0 msg pin a w i (liftStep c' g s).1 := by
-  obtain ⟨σp, dp, hps⟩ := hs.pins
-  have hL := layout_of_pin hs.pre hs.stack hps
+theorem runReady_step (hs : RunSite Ss P lanes cx a) {c' : Claim}
+    (hcl : ClaimOf P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) c') (hcc : Concurrent c c') (hlo : c.start ≤ i)
+    (hhi : i < c.stop) (hi : i < 2 ^ (cx.sh.h - cx.sh.b - P.b)) {g : DataMem × RLoc → DataMem × RLoc}
+    (hg : g ∈ runLab cx P a w c') (hQ : RunInv cx P w (dropRun s))
+    (hP : RunReady cx P a w i s.1) :
+    RunInv cx P w (dropRun (liftStep c' g s)) ∧
+      RunReady cx P a w i (liftStep c' g s).1 := by
+  have hL := hs.pre.layout
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hg
   rcases runLabel_drop (s := s) hx with e | ⟨f, hf, e⟩
-  · have e1 : (liftStep c' (RunStep.fn (frameAt m0 1344) x) s).1 = s.1 := (congrArg Prod.fst e :)
+  · have e1 : (liftStep c' (RunStep.fn P.hdr x) s).1 = s.1 := (congrArg Prod.fst e :)
     rw [e, e1]
     exact ⟨hQ, hP⟩
-  · have e1 : (liftStep c' (RunStep.fn (frameAt m0 1344) x) s).1 = (liftStep c' f (dropRun s)).1 :=
+  · have e1 : (liftStep c' (RunStep.fn P.hdr x) s).1 = (liftStep c' f (dropRun s)).1 :=
       (congrArg Prod.fst e :)
     have hQ' := mqP_step hL (free_of_inv hQ.1) hs.place (Nat.two_pow_pos _) (Nat.dvd_mul_right _ _) hf hcl.2.1 hQ
     have hap := hcc.2
     obtain ⟨h1, h2, h3⟩ := mqP_other hL (free_of_inv hQ.1) hs.place (by rw [hs.ctx.hh]) (Nat.two_pow_pos _)
-      (Nat.dvd_mul_right _ _) hf hQ hQ' (i := i) hi (by omega) (callRow_task hs.pre hps hs.ctx w i) hP.1
+      (Nat.dvd_mul_right _ _) hf hQ hQ' (i := i) hi (by omega) (callRow_task hs.pre hs.ctx w i) hP.1
     rw [e, e1]
     exact ⟨hQ', h1, h2, h3 _ hP.2.2⟩
 
 /-- **The model's part of a boundary after another claim's steps.** -/
-theorem RunJob.model_other (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (hstep : OtherSteps T (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (runLab cx σ0 T sc lanes m0 pin a w) c s s') :
-    mBl (winTask cx pin w) c i (s'.2 c).1 ∧ RunReady cx σ0 T sc lanes m0 msg pin a w i s'.1 := by
+theorem RunJob.model_other (hJ : RunJob rt Ss P cx a w c i m M γ s)
+    (hs : RunSite Ss P lanes cx a)
+    (hstep : OtherSteps P.T (2 ^ (cx.sh.h - cx.sh.b - P.b)) (runLab cx P a w) c s s') :
+    mBl (winTask cx P w) c i (s'.2 c).1 ∧ RunReady cx P a w i s'.1 := by
   have hloc := otherSteps_loc hstep
   rw [hloc]
   refine ⟨hJ.bl, ?_⟩
-  have hP : RunReady cx σ0 T sc lanes m0 msg pin a w i s.1 := ⟨hJ.pre, hJ.notDone, hJ.fits⟩
+  have hP : RunReady cx P a w i s.1 := ⟨hJ.pre, hJ.notDone, hJ.fits⟩
   obtain ⟨M1, ⟨hQ, -⟩, -⟩ := hJ.rep.model
-  have hQ : RunInv cx σ0 T sc lanes m0 pin w (dropRun s) := hQ
+  have hQ : RunInv cx P w (dropRun s) := hQ
   have hlo := hJ.lo
   have hhi := hJ.hi
-  have hstop : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - pin.b) := hJ.claim.2.1
+  have hstop : c.stop ≤ 2 ^ (cx.sh.h - cx.sh.b - P.b) := hJ.claim.2.1
   rcases hstep with rfl | ⟨c', l, hcl, hcc, hl, rfl⟩
   · exact hP
   have key : ∀ (l : List (DataMem × RLoc → DataMem × RLoc)) (s₁ : DataMem × (Claim → RLoc)),
-      (∀ g ∈ l, g ∈ runLab cx σ0 T sc lanes m0 pin a w c') → RunInv cx σ0 T sc lanes m0 pin w (dropRun s₁) →
-        RunReady cx σ0 T sc lanes m0 msg pin a w i s₁.1 →
-          RunReady cx σ0 T sc lanes m0 msg pin a w i (runSteps (l.map (liftStep c')) s₁).1 := by
+      (∀ g ∈ l, g ∈ runLab cx P a w c') → RunInv cx P w (dropRun s₁) →
+        RunReady cx P a w i s₁.1 →
+          RunReady cx P a w i (runSteps (l.map (liftStep c')) s₁).1 := by
     intro l
     induction l with
     | nil => exact fun _ _ _ h ↦ h
@@ -196,14 +187,14 @@ theorem RunJob.model_other (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c
   exact key l s hl hQ hP
 
 /-- **The job's part of a boundary holds after another claim's move.** -/
-theorem RunJob.other (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (h : OtherMove rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s M' γ' s') :
-    RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M' γ' s' := by
+theorem RunJob.other (hJ : RunJob rt Ss P cx a w c i m M γ s)
+    (hs : RunSite Ss P lanes cx a)
+    (h : OtherMove rt Ss P cx a w c i m M γ s M' γ' s') :
+    RunJob rt Ss P cx a w c i m M' γ' s' := by
   obtain ⟨hbl, hpre, hnd, hfit⟩ := hJ.model_other hs h.step
   obtain ⟨hrt, -, -, -, -, -, -, -, hJo, -, -, hrown, -⟩ := id hJ.call
-  have hown : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx m0 msg pin w i).length) q ∨
-      readJ m0 lanes pin q → ¬ γ.rt.own q := fun q hq ↦ by
+  have hown : ∀ q, scratchRet m Ss q ∨ InRange (reg m .rdx) (8 * (callRows cx P w i).length) q ∨
+      P.readJ q → ¬ γ.rt.own q := fun q hq ↦ by
     rcases hq with hq | hq | hq
     · exact hrt.2.2.2.1 q hq
     · have hn := hrown _ hq
@@ -231,8 +222,8 @@ theorem RunJob.other (hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M
 
 /-- **`absorb`'s frame is as before in memory with the call's stack as before.** -/
 theorem ClaimFrame.of_mem {ka first : Nat} {xs : List K} {rg : Reg64 → BitVec 64} {d d' : DataMem}
-    (h : ClaimFrame rt Ss m0 pin cx ka first xs m rg d) (hS : Absorb.fsz ≤ Ss)
-    (hs : ∀ q, scratchRet m Ss q → d'.get? q = d.get? q) : ClaimFrame rt Ss m0 pin cx ka first xs m rg d' := by
+    (h : ClaimFrame rt Ss P cx ka first xs m rg d) (hS : Absorb.fsz ≤ Ss)
+    (hs : ∀ q, scratchRet m Ss q → d'.get? q = d.get? q) : ClaimFrame rt Ss P cx ka first xs m rg d' := by
   obtain ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5, h6⟩ := h
   exact ⟨σ₁, e, m1, s0, b, fp, g, h1, h2, hr, h3, h4, h5,
     fun j hj hj' ↦ (hs _ (scratchRet_frame hS hj')).trans (h6 j hj hj')⟩
@@ -240,17 +231,17 @@ theorem ClaimFrame.of_mem {ka first : Nat} {xs : List K} {rg : Reg64 → BitVec 
 variable {on : Option OnceRun} {st : MachineState}
 
 /-- **The field `stable` at boundary `0`.** -/
-theorem RunAt0.stable (h0 : RunAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m γ on st s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (h : OtherMove rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st.data.dmem γ s M' γ' s') :
-    RunAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+theorem RunAt0.stable (h0 : RunAt0 rt Ss P cx a w c i m γ on st s)
+    (hs : RunSite Ss P lanes cx a)
+    (h : OtherMove rt Ss P cx a w c i m st.data.dmem γ s M' γ' s') :
+    RunAt0 rt Ss P cx a w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   have hloc := otherSteps_loc h.step
   have hat : (⟨{ st.data with dmem := M' }, st.pc⟩ : MachineState) =
-      ⟨{ m with dmem := M' }, (keepSink m0).entry⟩ := by
+      ⟨{ m with dmem := M' }, P.sink.entry⟩ := by
     have h1 : st.data = { m with dmem := st.data.dmem } := congrArg Kraken.MachineState.data h0.at_
     have h2 := congrArg Kraken.MachineState.pc h0.at_
     rw [h2]
-    exact (congrArg (fun x : MachineData ↦ (⟨{ x with dmem := M' }, (keepSink m0).entry⟩ : MachineState)) h1 :)
+    exact (congrArg (fun x : MachineData ↦ (⟨{ x with dmem := M' }, P.sink.entry⟩ : MachineState)) h1 :)
   refine ⟨hat, h0.job.other hs h, ?_, h0.shut, (word_same fun _ hj ↦
     h.same _ (.inl (scratchRet_ret (ProverAsm.Runtime.inRange_add hj)))).trans h0.ret⟩
   unfold Opens
@@ -258,10 +249,10 @@ theorem RunAt0.stable (h0 : RunAt0 rt Ss σ0 T sc lanes m0 msg pin cx a w c i m 
   exact h0.idle
 
 /-- **The field `stable` at boundary `1`.** -/
-theorem RunAt1.stable {ka : Nat} (h1 : RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on st s)
-    (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 lanes pin cx a)
-    (h : OtherMove rt Ss σ0 T sc lanes m0 msg pin cx a w c i m st.data.dmem γ s M' γ' s') :
-    RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
+theorem RunAt1.stable {ka : Nat} (h1 : RunAt1 rt Ss P cx a ka w c i m γ on st s)
+    (hs : RunSite Ss P lanes cx a)
+    (h : OtherMove rt Ss P cx a w c i m st.data.dmem γ s M' γ' s') :
+    RunAt1 rt Ss P cx a ka w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
   have hloc := otherSteps_loc h.step
   obtain ⟨v, hv, hv0, hL⟩ := h1.load
   refine ⟨h1.job.other hs h, ?_, h1.shut, v, hv, fun e ↦ otherStep_once hs h.step (hv0 e), hL.pc, hL.rax, hL.rsp, hL.df,
