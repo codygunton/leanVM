@@ -127,6 +127,33 @@ theorem steps_of_some {z : F192} (h : (PowerBasis.new z).isSome) : ∃ cs : Nat 
   rw [h1, hp]
   rfl
 
+/-- **A table of `to_poly`**, entry by entry as the code makes it. -/
+theorem table_rec (cols : Nat → Column) (k : Nat) : table cols k 0 = (fun _ ↦ 0#64) ∧ ∀ b < 256, 0 < b → table cols k b = xorL (table cols k (b &&& (b - 1))) (cols (8 * k + ctz b)).2 := by
+  let T : Nat → Nat → Limbs := fun n ↦ (List.range n).foldl (fun t m ↦ Function.update t (m + 1) (xorL (t ((m + 1) &&& (m + 1 - 1))) (cols (8 * k + ctz (m + 1))).2)) fun _ ↦ fun _ ↦ 0#64
+  have hs : ∀ n, T (n + 1) = Function.update (T n) (n + 1) (xorL (T n ((n + 1) &&& (n + 1 - 1))) (cols (8 * k + ctz (n + 1))).2) := fun n ↦ by
+    show (List.range (n + 1)).foldl _ _ = _
+    rw [List.range_succ, List.foldl_append]
+    rfl
+  have h : ∀ n, T n 0 = (fun _ ↦ 0#64) ∧ ∀ b, 0 < b → b ≤ n → T n b = xorL (T n (b &&& (b - 1))) (cols (8 * k + ctz b)).2 := by
+    intro n
+    induction n with
+    | zero => exact ⟨rfl, fun b h1 h2 ↦ by omega⟩
+    | succ n ih =>
+      have hlt : ∀ b, 0 < b → b &&& (b - 1) < b := fun b hb ↦ Nat.lt_of_le_of_lt Nat.and_le_right (by omega)
+      rw [hs]
+      refine ⟨(Function.update_of_ne (by omega) _ _).trans ih.1, fun b h1 h2 ↦ ?_⟩
+      have h3 := hlt b h1
+      rw [Function.update_of_ne (show b &&& (b - 1) ≠ n + 1 by omega)]
+      by_cases e : b = n + 1
+      · subst e
+        rw [Function.update_self]
+      · rw [Function.update_of_ne e]
+        exact ih.2 b h1 (by omega)
+  exact ⟨(h 255).1, fun b h1 h2 ↦ (h 255).2 b h2 (by omega)⟩
+
+/-- The words of a table. -/
+@[expose] def tbF (cols : Nat → Column) (k n : Nat) : Nat := (table cols k (n / 3) (n % 3)).toNat
+
 theorem mixE_zero (cols : Nat → Column) (r : Nat) : mixE cols r 0 = cols := funext fun _ ↦ ite_eq_right (Nat.not_lt_zero _)
 
 theorem mixE_all (cols : Nat → Column) (r : Nat) {b n : Nat} (h : b < n) : mixE cols r n b = eliminate cols r b := ite_eq_left h
@@ -145,3 +172,4 @@ end ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.init_col
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.pivot_spec
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.steps_of_some
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.table_rec
