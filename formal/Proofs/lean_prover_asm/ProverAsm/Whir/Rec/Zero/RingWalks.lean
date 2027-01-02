@@ -107,6 +107,13 @@ def atR9 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r13, .var 20), (.rbx, .var 21), (.rbp, .var 22), (.r12, .var 23), (.r14, .ptr 1 0)]
   words := [fw 48 (.ptr 2 112), ⟨2, 104, 8, .var 24⟩, fw 184 (.var 25), fw 464 (.var 26), fw 96 (.var 27), fw 16 (.var 28), fw 224 (.var 29), fw 8 (.var 44)] ++ (List.range 14).map fun j ↦ fw (960 + 8 * j) (.var (30 + j))
 
+/-- The return of the refused allocation (directive 1182). -/
+def atRE0 : Cut2 where
+  i := 1182
+  rs := [(17, 7832)]
+  regs := [(.rsp, .ptr 0 8), (.rax, .lit 0)]
+  words := [fw 224 (.lit 1)]
+
 /-- The entries' buffer was refused: R15 is the alignment. -/
 def atRE1 : Cut2 where
   i := 1166
@@ -133,6 +140,7 @@ sym_walk wR6 := run code jtZ cutsR atR6.i atR6.S
 sym_walk wR7 := run code jtZ cutsR atR7.i atR7.S
 sym_walk wR8 := run code jtZ (1203 :: cutsR) atR8.i atR8.S
 sym_walk wR9 := run code jtZ (1236 :: cutsR) atR9.i atR9.S
+sym_walk wRE0 := run code jtZ (1191 :: cutsR) atRE0.i atRE0.S
 sym_walk wRE1 := run code jtZ cutsR atRE1.i atRE1.S
 sym_walk wRE2 := run code jtZ cutsR atRE2.i atRE2.S
 
