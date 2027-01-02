@@ -37,6 +37,14 @@ set_option Elab.async false
 
 public section
 
+/-! ## Numbers -/
+
+theorem shl3 (n : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * n) := by
+  simp only [BinOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, Width.bits, BitVec.setWidth_eq, show NativeRustcX64.Sym.shiftCount .W64 (BitVec.ofNat 64 3) = 3 from rfl]
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+  omega
+
 /-! ## The lookups -/
 
 theorem toF_add (x y : E) : toF (x + y) = (toF x).add (toF y) := by
@@ -80,6 +88,7 @@ theorem zS_val (hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = v t) (ht : EvalAt
     have hidx : ((Sym.bin .mul .W64 (zI n) (.lit 8)).eval env).toNat = 24 * b := by
       rw [← hz]; exact (ProveLayer.tri_toNat (by rw [hz]; exact hb256)).2
     obtain ⟨x0, x1, x2⟩ := ht (256 * n + b) (by omega)
+    dsimp only at x0 x1 x2
     rw [show (256 * n + b) / 256 = n by omega, show (256 * n + b) % 256 = b by omega, show 24 * (256 * n + b) = 6144 * n + 24 * b by omega] at x0 x1 x2
     have hl : ∀ {t : Nat} {w : BitVec 64}, KeccakF.WordAt env.mem0 (env.base 1 + BitVec.ofNat 64 (6144 * n + 24 * b + 8 * t)) w → (zL t n).eval env = w := fun {t w} h ↦ by
       show env.load 1 (6144 * n + 8 * t + ((Sym.bin .mul .W64 (zI n) (.lit 8)).eval env).toNat) 8 = w
@@ -112,6 +121,7 @@ theorem ZKeep.coef (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LE
   have hb1 : env.base 1 = P.eval := Env.base_eq (n := 442368) rfl
   have hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = BitVec.ofNat 64 (w 0 t) := fun t ht ↦ by
     have := hs.2 t (by omega)
+    dsimp only at this
     rw [lf_add, show (⟨t / 9 % 8, Nat.mod_lt _ (by decide)⟩ : Fin 8) = 0 from Fin.ext (by show t / 9 % 8 = 0; omega), Nat.mod_eq_of_lt ht] at this
     rw [show 11472 + 8 * t = (11456 + 8 * t) + 16 by omega]
     exact fl_eval (c := a.call rt S m0) this
@@ -163,11 +173,183 @@ theorem ZKeep.coef (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LE
     · rw [← he']; exact elem_of_split c1
     · exact elem_of_split K1.c2
 
+/-- **The loop's end**: the weights' block is freed, and the coefficient is written. -/
+theorem ZLoop.done (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) (hr : 4 ≤ i ∧ i < a.claim.point.length) (h0 : a.claim.point.getD i 0 = 0) (hM : RdModel a d i x base tw ts padsW pads sp pf)
+    (hn : n = 2 ^ (a.claim.point.length - (i + 1))) (Z : ZLoop rt S a i m0 lines P h x tw padsW sp pf pv σ buf H n n st.data) (hpc : st.pc = Host.addrOf (k + 6643)) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 6702) ∧ ∃ σ', CoefCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ' st'.data) st := by
+  obtain ⟨hnl, -⟩ := Z.lt he
+  have hpos : 0 < n := by rw [hn]; exact Nat.two_pow_pos _
+  refine Z.pt.walkS hp he hpc 6649 (fx := [.got "free"]) (w := []) (r := []) zhRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
+    (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT s1 W p1 L1 ↦ ?_
+  simp only [toZH, List.mem_cons, List.not_mem_nil, or_false] at hT
+  rcases hT with rfl | rfl
+  · have hc : decide ((fL 3008).eval (sE st.data (a.call rt S m0) [.got "free"] [] [] (Host.addrOf (k + 6649)).toBitVec) = 0#64) = true := W.conds (.cmp .eq .W64 (fL 3008) (.lit 0), true) (by simp)
+    rw [show (fL 3008).eval (sE st.data (a.call rt S m0) [.got "free"] [] [] (Host.addrOf (k + 6649)).toBitVec) = BitVec.ofNat 64 n from fl_eval (c := a.call rt S m0) Z.vec, decide_eq_true_eq] at hc
+    have := congrArg BitVec.toNat hc
+    rw [nat64 (by omega)] at this
+    exact absurd this (Nat.pos_iff_ne_zero.mp hpos)
+  have E1 : Eff (a.call rt S m0) ((buf, 24 * n) :: allK a P) [(0, 16)] st.data.dmem s1.data.dmem := walk_eff he Z.pt.run L1 zK_kept fun _ h ↦ absurd h List.not_mem_nil
+  have A1 : AtCall k (a.call rt S m0) lines _ sp pf pv σ "free" 6649 s1 := ⟨p1, W.stop.1, W.stop.2⟩
+  have hnot : (buf, 24 * n) ∉ P.blocks a.claim.point.length := (List.nodup_cons.mp (run_nodup Z.pt.run)).1
+  refine A1.free L he (.refl _) (b := (buf, 24 * n)) ((W.regs (.rdi, .reg .r15) (List.mem_singleton_self _)).trans Z.r15) (List.mem_cons_self ..) (List.sublist_cons_self ..) hnot fun s2 σ2 A2 K2 _ _ ↦ ?_
+  have E2 : Eff (a.call rt S m0) (allK a P) [(0, 16)] st.data.dmem s2.data.dmem := by
+    refine Eff.trans (fun q hq ↦ E1 q (hq.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_cons_of_mem _ hb, h⟩)) (K2.lst.eff fun b hb q hq ↦ ?_)
+    have hk : KeptB (a.call rt S m0) ((buf, 24 * n) :: P.blocks a.claim.point.length) b := zK_kept b (List.mem_cons_of_mem _ hb)
+    refine ⟨hk.keep he p1.run hq, hk.apart he p1.run (.inl (List.mem_cons_self ..)) (fun e ↦ ?_) hq, id⟩
+    subst e
+    exact ((allK_kept (bl := P.blocks a.claim.point.length) (fun _ h ↦ h) _ hb).elim hnot fun hrs ↦ (Z.pt.run.block_off he (List.mem_cons_self ..) hq).2.2 ⟨_, hrs, hq⟩)
+  have S2 := (E2.fr (c := a.call rt S m0) (R := [(11456, 12032)]) (by decide) : Same (FrB m0 [(11456, 12032)]) _ _)
+  refine ((Z.keep.eff E2 (by decide)).coef hp he hr h0 hM A2.toBase (w := zSum a i x.s tw padsW H n) (by rw [hn]; exact (valueAtOneW_eq x.s Z.lay.m).symm)
+    (wordsSame S2 Z.sums fun j hj ↦ by rw [lf_add]; exact ⟨(11456, 12032), by simp, 11456 + j, by omega, by simp only; omega, rfl⟩) A2.pc).mono fun _ ⟨h1, h2⟩ ↦ ⟨h1, _, h2⟩
+
+omit [Host] in
+theorem eq_site : (6558, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
+
+/-- **The sums' buffer is clear.** -/
+theorem MidCut.clear (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) (M : MidCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ st.data)
+    (hpc : st.pc = Host.addrOf (k + 6546)) :
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 6555) ∧ Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 st'.data ∧ ZKeep a i m0 P h x tw padsW st'.data ∧
+      WordsAt st'.data.dmem (lf m0 11456) 72 (fun _ ↦ 0) ∧ reg st'.data .rbx = BitVec.ofNat 64 (a.claim.point.length - (i + 1)) ∧ reg st'.data .r15 = a.pb.1 + BitVec.ofNat 64 (24 * (i + 1))) st := by
+  have K0 : ZKeep a i m0 P h x tw padsW st.data := ⟨M.keep.held, M.keep.quad, M.keep.v0, M.keep.v1, M.round, M.c0, M.c2⟩
+  have hN := he.point_lt
+  have hN : 24 * a.claim.point.length ≤ 2 ^ 64 := hN
+  have hi := M.range.2
+  refine M.pt.walkS hp he hpc 6555 (fx := [.got "memset"]) (w := []) (r := []) zaRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
+    (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT s1 W p1 L1 ↦ ?_
+  obtain rfl := List.mem_singleton.mp hT
+  have E1 : Eff (a.call rt S m0) (allK a P) [(0, 16)] st.data.dmem s1.data.dmem := walk_eff he M.pt.run L1 (allK_kept fun _ h ↦ h) fun _ h ↦ absurd h List.not_mem_nil
+  have hfr := he.frameOk.1
+  have hb : ((a.call rt S m0).l + BitVec.ofNat 64 11472).toNat = (a.call rt S m0).l.toNat + 11472 := hfr.base_add (o := 11472) (by show 11472 < 74480; decide)
+  have hcl : (a.call rt S m0).l.toNat + 74480 ≤ 2 ^ 64 := hfr.frame_nw
+  have rbx : reg s1.data .rbx = BitVec.ofNat 64 (a.claim.point.length - (i + 1)) := by
+    refine (W.regs (.rbx, .bin .sub .W64 (fL 152) (.reg .r14)) (by simp [toZA])).trans ?_
+    show (fL 152).eval _ - reg st.data .r14 = _
+    rw [show (fL 152).eval (sE st.data (a.call rt S m0) [.got "memset"] [] [] (Host.addrOf (k + 6555)).toBitVec) = _ from fl_eval (c := a.call rt S m0) M.keep.held.words1.nPoint, M.r14]
+    apply BitVec.eq_of_toNat_eq
+    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [nat64 (by omega), nat64 (by omega)]; omega), nat64 (by omega), nat64 (by omega), nat64 (by omega)]
+  have r15 : reg s1.data .r15 = a.pb.1 + BitVec.ofNat 64 (24 * (i + 1)) := by
+    refine (W.regs (.r15, .bin .add .W64 (fL 560) (.bin .mul .W64 (fL 96) (.lit 8))) (by simp [toZA])).trans ?_
+    show (fL 560).eval _ + (fL 96).eval _ * BitVec.ofNat 64 8 = _
+    rw [show (fL 560).eval (sE st.data (a.call rt S m0) [.got "memset"] [] [] (Host.addrOf (k + 6555)).toBitVec) = _ from fl_eval64 (c := a.call rt S m0) M.keep.held.words1.point,
+      show (fL 96).eval (sE st.data (a.call rt S m0) [.got "memset"] [] [] (Host.addrOf (k + 6555)).toBitVec) = _ from fl_eval (c := a.call rt S m0) M.round.2, ← BitVec.ofNat_mul, show 3 * (i + 1) * 8 = 24 * (i + 1) by omega]
+  refine p1.run.memset L.memset L.fits he p1.rsp p1.df W.stop.1 (p := (a.call rt S m0).l + BitVec.ofNat 64 11472) (n := 576) ((W.regs (.rdi, .ptr 0 11472) (by simp [toZA])).trans (ev_ptr0 11472))
+    (by rw [W.regs (.rdx, .lit 576) (by simp [toZA])]; rfl) (by decide) (by unfold NoWrap; omega) (dr := [(0, 16), (11472, 12048)]) (fun q hq ↦ ?_) (List.mem_cons_self ..) fun s2 h1 h2 h3 L2 h5 ↦ ?_
+  · obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    exact .inl ⟨(11472, 12048), by simp, 11472 + j, by omega, by omega, by simp, by simp only; omega, Prove.add_add_ofNat ..⟩
+  have A1 : AtCall k (a.call rt S m0) lines _ sp pf pv σ "memset" 6555 s1 := ⟨p1, W.stop.1, W.stop.2⟩
+  have stk : ∀ q, InRange ((a.call rt S m0).l + BitVec.ofNat 64 11472) 576 q → skipK.Stk (a.call rt S m0).dc q := fun q hq ↦ by
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
+    rw [Prove.add_add_ofNat]
+    exact hfr.frame_stack (o := 11472 + j) (show _ < 74480 by omega)
+  have E2 : Eff (a.call rt S m0) (allK a P) [(0, 16), (11472, 12048)] st.data.dmem s2.data.dmem :=
+    (E1.mono (fun _ h ↦ h) (by decide)).trans (L2.eff fun b hb q hq ↦ by
+      have hk := (allK_kept (m0 := m0) (rt := rt) (S := S) (fun _ h ↦ h) b hb).keep he p1.run hq
+      exact ⟨hk, id, fun h ↦ hk.2.2 (stk q h)⟩)
+  have A2 : AtL k (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 6555 s2 := ⟨⟨L2.rsp, (h2 .rbp rfl).trans p1.rbp, L2.df, saved_keep' he p1.run p1.saved L2 fun q hq ↦ hq.elim False.elim fun hq ↦ .inr ?_, h3⟩, h1.trans A1.ret⟩
+  · refine .done _ ⟨A2.pc, A2.toBase, K0.eff E2 (by decide), ⟨?_, fun j hj ↦ ?_⟩, (h2 .rbx rfl).trans rbx, (h2 .r15 rfl).trans r15⟩
+    · rw [show lf m0 11456 = (a.call rt S m0).l + BitVec.ofNat 64 11472 from lf_eq (a.call rt S m0) 11456]; unfold NoWrap; omega
+    · rw [show lf m0 11456 = (a.call rt S m0).l + BitVec.ofNat 64 11472 from lf_eq (a.call rt S m0) 11456]
+      rw [show reg s1.data .rsi = 0#64 from W.regs (.rsi, .lit 0) (by simp [toZA])] at h5
+      exact wordAt_zero h5 (by omega)
+  · exact sub_in (b := ((a.call rt S m0).l, 74480)) (o := 11472) (n := 576) (by show 11472 + 576 ≤ 74480; decide) hq
+
+/-- **Where the coordinate is zero**: the coefficient between the two from the value at `1`, to `.L596` (`6702`), or a refused allocation of `eq_table`. -/
+theorem MidCut.zero (L : Lib (a.call rt S m0) Sl) (hadd : AddSpec rt Si) (hSi : Fits (a.call rt S m0) (Si + addFrame)) {Sc : Nat} (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
+    (hSe : ∀ j < 59, Fits (a.call rt S m0) (frameSize + stackFor j Sc)) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0))
+    (M : MidCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ st.data) (h0 : a.claim.point.getD i 0 = 0) (hpc : st.pc = Host.addrOf (k + 6546)) :
+    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 6702) ∧ ∃ lines' σ', CoefCut rt S a d i m0 lines' P h x base tw ts padsW pads sp pf pv σ' st'.data) st := by
+  have hM := M.model
+  have hi := M.range.2
+  obtain ⟨H, l1, l2, l3, l4⟩ := hM.zeroLay hi h0
+  refine bindR ((M.clear L hp he hpc).mono fun _ h ↦ .inl h) fun s1 ⟨g1, B1, K1, z1, rbx, r15⟩ _ ↦ ?_
+  have hroom := (K1.held.room_lt he).1
+  set e := a.claim.point.length - (i + 1) with hedef
+  have he48 : e < 59 := by
+    by_contra hc
+    have h1 : 2 ^ 59 ≤ 2 ^ e := Nat.pow_le_pow_right (by decide) (by omega)
+    have h2 : tw.layout.m * tw.layout.segments = 2 * (H * tw.layout.segments) := by rw [l1, Nat.mul_assoc]
+    rw [h2, l3] at hroom
+    omega
+  refine B1.walkS hp he g1 6559 (w := []) (r := []) zbRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
+    (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT s2 W p2 L2 ↦ ?_
+  obtain rfl := List.mem_singleton.mp hT
+  have E2 : Eff (a.call rt S m0) (allK a P) [(0, 16)] s1.data.dmem s2.data.dmem := walk_eff he B1.run L2 (allK_kept fun _ h ↦ h) fun _ h ↦ absurd h List.not_mem_nil
+  have A2 : AtCall k (a.call rt S m0) lines _ sp pf pv σ Field.MultilinearEqTable.entryLabel 6559 s2 := ⟨p2, W.stop.1, W.stop.2⟩
+  obtain ⟨-, c2, c3, c4⟩ := p2.run.claim_vec he (b := a.pb) (xs := a.claim.point) (.inl ⟨rfl, rfl⟩)
+  have c2' : a.pb.1.toNat + 24 * a.claim.point.length ≤ 2 ^ 64 := c2
+  have hx : (a.claim.point.drop (i + 1)).length = e := List.length_drop ..
+  have hsub : ∀ q, InRange (a.pb.1 + BitVec.ofNat 64 (24 * (i + 1))) (24 * (a.claim.point.drop (i + 1)).length) q → ClB (a.call rt S m0) q := fun q hq ↦
+    c4 q (sub_in (b := (a.pb.1, 24 * a.claim.point.length)) (show _ ≤ 24 * a.claim.point.length by rw [hx]; omega) hq)
+  have hw : NoWrap (a.pb.1 + BitVec.ofNat 64 (24 * (i + 1))) (24 * (a.claim.point.drop (i + 1)).length) := by
+    have h1 := (BitVec.toNat_add a.pb.1 (BitVec.ofNat 64 (24 * (i + 1)))).le.trans (Nat.mod_le _ _)
+    have h2 : (BitVec.ofNat 64 (24 * (i + 1))).toNat ≤ 24 * (i + 1) := by rw [BitVec.toNat_ofNat]; exact Nat.mod_le _ _
+    unfold NoWrap; rw [hx]; omega
+  refine A2.eqTable heq hSc he W.reach (i := 6558) eq_site (xs := a.claim.point.drop (i + 1)) (by rw [hx]; exact he48) (by rw [hx]; exact hSe e he48) (o := 3024)
+    ((W.regs (.rdi, .ptr 0 3024) (by simp [toZB])).trans (ev_ptr0 3024)) (by decide) (by decide) (a := a.pb.1 + BitVec.ofNat 64 (24 * (i + 1))) ((W.regs (.rsi, .reg .r15) (by simp [toZB])).trans r15)
+    (by rw [hx]; exact (W.regs (.rdx, .reg .rbx) (by simp [toZB])).trans rbx) (p2.run.rs_area he p2.rsp p2.df (by rw [hx]; exact hSe e he48) hw fun q hq ↦ clb_rs (hsub q hq)) ((he.clb_frame (o := 3024) (m := 24) (by decide) (by decide) hsub).imp_right fun h ↦ by omega)
+    (fun j hj ↦ ?_) fun s3 σ3 l' buf A3 K3 w0 w8 w16 hE _ hb3 re3 ↦ ?_
+  · have hj' : i + 1 + j < a.claim.point.length := by rw [hx] at hj; omega
+    have := c3 (i + 1 + j) hj'
+    rw [List.getElem_drop, Prove.add_add_ofNat, show 24 * (i + 1) + 24 * j = 24 * (i + 1 + j) by omega]
+    exact this
+  rw [hx] at A3 w0 w16 hE
+  have E3 : Eff (a.call rt S m0) (allK a P) [(0, 16), (3024, 3048)] s1.data.dmem s3.data.dmem := (E2.mono (fun _ h ↦ h) (by decide)).trans (K3.lst.eff fun b hb q hq ↦ by
+    have hk := allK_kept (m0 := m0) (rt := rt) (S := S) (fun _ h ↦ h) b hb
+    have hsh : ¬(a.call rt S m0).X.Shared lines s2.data.dmem q := hk.elim (fun h ↦ (p2.run.blOff b h q hq).1) fun h ↦ p2.run.stackX q (.inr (.inr (.inr ⟨b, h, hq⟩)))
+    exact ⟨hk.keep he p2.run hq, fun h ↦ hsh (.inl (.inr (.inr h))), fun h ↦ hsh (.inl (h.resolve_right id))⟩)
+  have K3' := K1.eff E3 (by decide)
+  have S3 := (E3.fr (c := a.call rt S m0) (R := [(11456, 12032)]) (by decide) : Same (FrB m0 [(11456, 12032)]) _ _)
+  have z3 := wordsSame S3 z1 fun j hj ↦ by rw [lf_add]; exact ⟨(11456, 12032), by simp, 11456 + j, by omega, by simp only; omega, rfl⟩
+  have w0' : FW m0 s3.data 3008 (2 ^ e) := fw_of (c := a.call rt S m0) w0
+  have w8' : FW m0 s3.data 3016 buf.toNat := fw_of (c := a.call rt S m0) w8
+  have hpos := Nat.two_pow_pos e
+  have hlt : 24 * 2 ^ e < 2 ^ 64 := by
+    have : 2 ^ e ≤ 2 ^ 58 := Nat.pow_le_pow_right (by decide) (by omega)
+    omega
+  have hH : H ≤ 2 ^ e := by rw [← l3]; exact Nat.le_mul_of_pos_right _ (Nat.pos_of_ne_zero fun h ↦ by rw [h] at l3; omega)
+  have w16' : FW m0 s3.data 3024 (2 ^ e) := fw_of (c := a.call rt S m0) w16
+  have v1 : (fL 3024).eval (sE s3.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec) = BitVec.ofNat 64 (2 ^ e) := fl_eval (c := a.call rt S m0) w16'
+  have v2 : (fL 32).eval (sE s3.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec) = BitVec.ofNat 64 H := by
+    have := K3'.held.table.layout.2.2.2
+    rw [l1, Nat.mul_div_cancel_left _ (by decide)] at this
+    exact fl_eval (c := a.call rt S m0) this
+  have nz : ∀ {o v : Nat}, (fL o).eval (sE s3.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec) = BitVec.ofNat 64 v → 0 < v → v < 2 ^ 64 → (tzC o).eval (sE s3.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec) ≠ true := fun {o v} h h1 h2 hc ↦ by
+    have hc : decide ((fL o).eval (sE s3.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec) &&& (fL o).eval (sE s3.data (a.call rt S m0) [] [] [] (Host.addrOf (k + 0)).toBitVec) = 0#64) = true := hc
+    rw [h, BitVec.and_self, decide_eq_true_eq] at hc
+    have := congrArg BitVec.toNat hc
+    rw [nat64 h2] at this
+    exact absurd this (Nat.pos_iff_ne_zero.mp h1)
+  refine A3.toBase.walkS hp he A3.pc 0 (w := []) (r := []) zcRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
+    (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT s4 W4 p4 L4 ↦ ?_
+  simp only [toZC, List.mem_cons, List.not_mem_nil, or_false] at hT
+  rcases hT with rfl | rfl | rfl
+  · exact absurd (W4.conds (tzC 3024, true) (by simp)) (nz v1 hpos (by omega))
+  · exact absurd (W4.conds (tzC 32, true) (by simp)) (nz v2 l2 (by omega))
+  have hkb : ∀ b ∈ (buf, 24 * 2 ^ e) :: allK a P, KeptB (a.call rt S m0) ((buf, 24 * 2 ^ e) :: P.blocks a.claim.point.length) b := zK_kept
+  have E4 : Eff (a.call rt S m0) ((buf, 24 * 2 ^ e) :: allK a P) [(0, 16)] s3.data.dmem s4.data.dmem := walk_eff he A3.run L4 hkb fun _ h ↦ absurd h List.not_mem_nil
+  have E4' : Eff (a.call rt S m0) (allK a P) [(0, 16)] s3.data.dmem s4.data.dmem := fun q hq ↦ E4 q (hq.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_cons_of_mem _ hb, h⟩)
+  have S4 := (E4.fr (c := a.call rt S m0) (R := [(11456, 12032), (3008, 3016)]) (by decide) : Same (FrB m0 [(11456, 12032), (3008, 3016)]) _ _)
+  have Z4 : ZLoop rt S a i m0 l' P h x tw padsW sp pf pv σ3 buf H (2 ^ e) 0 s4.data := ⟨p4, K3'.eff E4' (by decide), ⟨l1, l2, l3, l4⟩, fwSame S4 (by decide) w0', fun j hj ↦ ?_,
+    wordsSame S4 z3 fun j hj ↦ by rw [lf_add]; exact ⟨(11456, 12032), by simp, 11456 + j, by omega, by simp only; omega, rfl⟩, (W4.regs (.r15, fL 3016) (by simp)).trans (fl_eval64 (c := a.call rt S m0) w8')⟩
+  · have R4 : ZRegs H (2 ^ e) 0 s4.data := ⟨W4.regs (.rbx, .lit 0) (by simp), W4.regs (.r12, .lit 0) (by simp), ?_, (W4.regs (.r14, .lit 0) (by simp)).trans (by rw [Nat.zero_mod]; rfl)⟩
+    · refine ((Z4.run hadd hSi hp he (2 ^ e - 0) 0 s4 rfl hpos R4 ((W4.regs (.rcx, fL 32) (by simp)).trans v2) W4.stop).bind fun s5 ⟨Z5, h5⟩ ↦ Z5.done L hp he M.range h0 hM rfl h5).mono fun s6 ⟨h6, σ6, h7⟩ ↦ .inl ⟨h6, l', σ6, h7⟩
+    · refine (W4.regs (.r13, .bin .add .W64 (.bin .shl .W64 (fL 3024) (.lit 3)) (.bin .mul .W64 (.bin .shl .W64 (fL 3024) (.lit 3)) (.lit 2))) (by simp)).trans ?_
+      show BinOp.apply .shl .W64 ((fL 3024).eval _) (BitVec.ofNat 64 3) + BinOp.apply .shl .W64 ((fL 3024).eval _) (BitVec.ofNat 64 3) * BitVec.ofNat 64 2 = _
+      rw [v1, shl3, ← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+      congr 1; omega
+  · refine elemSame (E4.blk (b := (buf, 24 * 2 ^ e)) (List.mem_cons_self ..)) ?_ fun t ht ↦ ?_
+    · obtain ⟨b0, b1, b2⟩ := hE j hj
+      rw [ProverAsm.Mle.eqTable_getD _ (by rw [hx]; exact hj)]
+      exact ⟨word_kw b0, word_kw b1, word_kw b2⟩
+    · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact inRange_of_lt _ (show _ < 24 * 2 ^ e by omega)
+
 end
 
 end
 
 #guard_axioms zS_val
 #guard_axioms ZKeep.coef
+#guard_axioms MidCut.zero
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Round
