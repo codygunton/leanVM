@@ -7,6 +7,7 @@ import ProverAsm.Model.KeccakGkr.Stage.Follows
 import ProverAsm.Model.Orch.Prefix
 import ProverAsm.Model.Transcript.Prover
 import ProverAsm.Model.Whir.Induce.LanesEquiv
+import ProverAsm.Model.Witness.Columns.Witness
 import ProverAsm.Heavy
 
 /-!
@@ -198,6 +199,21 @@ theorem ood_length (π : KeccakState → KeccakState) (stack : Array K) : ∀ (n
     refine (ood_length π stack n _ (fun z ↦ k (_ :: z)) r h).trans ?_
     rw [ProverAsm.Model.Transcript.sample_proof]
 
+theorem ood_point (π : KeccakState → KeccakState) (stack : Array K) (j : Nat) : ∀ (n : Nat) (ps : ProverAsm.Model.Transcript.ProverState) (k : List E → List E) (r : (List E × E) × ProverAsm.Model.Transcript.ProverState), (∀ l, (k l).length = l.length + j) →
+    ProverAsm.Model.Whir.Recursive.play π ((Script.sampleN n).bind fun z ↦ (Script.sendE (mleK stack (k z))).bind fun _ ↦ .ret (k z, mleK stack (k z))) ps = some r → r.1.1.length = n + j
+  | 0, ps, k, r, hk, h => by
+    obtain rfl := Option.some.inj h
+    exact hk []
+  | n + 1, ps, k, r, hk, h => by
+    rw [Script.sampleN_succ_bind] at h
+    have := ood_point π stack (j + 1) n _ (fun z ↦ k (_ :: z)) r (fun l ↦ by rw [hk, List.length_cons]; omega) h
+    omega
+
+/-- The out-of-domain point has a coordinate for each variable of the stack. -/
+theorem opened_point {π : KeccakState → KeccakState} {W : Witness} {ρ ht : Nat} {ps ps' : ProverAsm.Model.Transcript.ProverState} {z : List E × E} (h : opened π W ρ ht ps = some (z, ps')) : z.1.length = W.layout.stackLog := by
+  unfold opened oodFast at h
+  exact ood_point π _ 0 _ _ id _ (fun _ ↦ rfl) h
+
 theorem opened_length {π : KeccakState → KeccakState} {W : Witness} {ρ ht : Nat} {ps ps' : ProverAsm.Model.Transcript.ProverState} {z : List E × E} (h : opened π W ρ ht ps = some (z, ps')) : ps'.proof.length = ps.proof.length + 24 * (W.announce ρ).length + 32 + 24 := by
   unfold opened oodFast at h
   refine (ood_length π _ _ _ id _ h).trans ?_
@@ -350,7 +366,7 @@ theorem blocks_apart {ks : List Nat} {c c' : Nat} (hc : c ∈ blockColsOf ks) (h
     exact .inr h1
 
 /-- Where a table's committed column is: in a block of its own, or in a slot of `q_keccak`. -/
-theorem placed_home {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).1) {c : Nat} (h6 : 6 ≤ c) {p : Placement} (h : L.placements.getD c none = some p) :
+theorem placed_home {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).1) {c : Nat} {p : Placement} (h : L.placements.getD c none = some p) :
     (c ∈ blockColsOf (kappasOf L) ∧ p.index = offOf (kappasOf L) c ∧ p.variableCount = (kappasOf L).getD c 0) ∨
       ∃ s < 64, keccakSlot c = some s ∧ p.index = offOf (kappasOf L) qkeccak + s * 2 ^ p.variableCount ∧ 2 ^ (kappasOf L).getD qkeccak 0 = 64 * 2 ^ p.variableCount := by
   rw [hL, placementsOf_getD] at h
@@ -390,7 +406,7 @@ theorem placed_apart {L : Layout} (hL : L.placements = (placementsOf (kappasOf L
     have := Nat.mul_le_mul_right (2 ^ v) (show s + 1 ≤ 64 by omega)
     rw [Nat.succ_mul] at this
     omega
-  rcases placed_home hL h6 h with ⟨m1, e1, e2⟩ | ⟨s, hs, ks, e1, e2⟩ <;> rcases placed_home hL h6' h' with ⟨m1', e1', e2'⟩ | ⟨s', hs', ks', e1', e2'⟩
+  rcases placed_home hL h with ⟨m1, e1, e2⟩ | ⟨s, hs, ks, e1, e2⟩ <;> rcases placed_home hL h' with ⟨m1', e1', e2'⟩ | ⟨s', hs', ks', e1', e2'⟩
   · rw [e1, e1', e2, e2']
     exact blocks_apart m1 m1' hne
   · have h1 := blocks_apart m1 hq (by omega)
@@ -416,7 +432,7 @@ theorem placed_apart {L : Layout} (hL : L.placements = (placementsOf (kappasOf L
       omega
 
 /-- **A committed column of the tables** lies in the layout's whole lanes. -/
-theorem placed_in {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).1) (hlog : L.stackLog = (placementsOf (kappasOf L)).2.1) (hl : L.stackLanes = (placementsOf (kappasOf L)).2.2) {c : Nat} (h6 : 6 ≤ c) {p : Placement}
+theorem placed_in {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).1) (hlog : L.stackLog = (placementsOf (kappasOf L)).2.1) (hl : L.stackLanes = (placementsOf (kappasOf L)).2.2) {c : Nat} {p : Placement}
     (h : L.placements.getD c none = some p) : p.index + 2 ^ p.variableCount ≤ L.stackLanes * 2 ^ (L.stackLog - 6) := by
   have h6' : 6 ≤ L.stackLog := by rw [hlog, placementsOf_eq]; exact (Nat.le_max_left _ _).trans' (by decide)
   have ht := (committed_bounds _ _ h6' (placedTotal_le _ L hlog)).1
@@ -424,7 +440,7 @@ theorem placed_in {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).
   rw [← hl', Nat.shiftLeft_eq] at ht
   refine Nat.le_trans ?_ ht
   have tile := (blocks_tile (ks := kappasOf L)).1
-  rcases placed_home hL h6 h with ⟨m1, e1, e2⟩ | ⟨s, hs, -, e1, e2⟩
+  rcases placed_home hL h with ⟨m1, e1, e2⟩ | ⟨s, hs, -, e1, e2⟩
   · rw [e1, e2]
     exact tile c m1
   · have h1 := tile qkeccak (qkeccak_mem_blockColsOf _ _ _)
@@ -434,11 +450,56 @@ theorem placed_in {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).
     rw [e1]
     omega
 
+theorem placed_kappa {L : Layout} (hL : L.placements = (placementsOf (kappasOf L)).1) {c : Nat} {p : Placement} (h : L.placements.getD c none = some p) : c < 210 ∧ p.variableCount = (kappasOf L).getD c 0 := by
+  rw [hL, placementsOf_getD] at h
+  split at h
+  swap
+  · cases h
+  rename_i hc
+  refine ⟨by rwa [columnKappas_length] at hc, ?_⟩
+  unfold placementOf at h
+  split at h
+  · obtain rfl := Option.some.inj h
+    rfl
+  · split at h
+    · cases h
+    · obtain rfl := Option.some.inj h
+      rfl
+
+/-- **A placed column of a witness** has the size of its placement, and lies in the layout's whole lanes. -/
+theorem honest_placed {prog : LeanIsaProgram} {input : PublicInput} {e : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input e = some W) {c : Nat} {p : Placement} (h : W.layout.placements.getD c none = some p) :
+    (W.cols.getD c #[]).size = 2 ^ p.variableCount ∧ p.index + 2 ^ p.variableCount ≤ W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6) := by
+  unfold witness? at hW
+  split_ifs at hW
+  rcases hrs : runSteps (Extraction.powIndex e.logMemorySize) (Extraction.powIndex prog.logSize) prog e with _ | steps
+  · simp [hrs] at hW
+  simp only [hrs] at hW
+  split_ifs at hW
+  obtain ⟨L, hL, rfl⟩ := Option.map_eq_some_iff.mp hW
+  obtain ⟨h1, -, -, -, h5, h6, h7⟩ := buildLayout_some hL
+  obtain ⟨hmem, hbc⟩ := rowsOf_sizes (Extraction.powIndex e.logMemorySize) e.memory prog.logSize steps
+  obtain ⟨hc, hv⟩ := placed_kappa h5 h
+  refine ⟨?_, placed_in h5 h6 h7 h⟩
+  have := size_colsOf e.memory (rowsOf (Extraction.powIndex e.logMemorySize) e.memory prog.logSize steps) L.tableLogHeights hmem hbc hc
+  rw [ProverAsm.Model.OrchA.buildWitness_cols, hv, kappasOf_getD L hc, h1, logBytecode_eq hL]
+  exact this
+
+/-- The stack is not empty. -/
+theorem stack_pos {prog : LeanIsaProgram} {input : PublicInput} {e : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input e = some W) : 6 ≤ W.layout.stackLog ∧ 0 < W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6) := by
+  obtain ⟨-, -, -, -, -, hlog, hl⟩ := buildLayout_some (ProverAsm.Model.Orch.witness_buildLayout hW)
+  have h6' : 6 ≤ W.layout.stackLog := by rw [hlog, placementsOf_eq]; exact (Nat.le_max_left _ _).trans' (by decide)
+  have ht := (committed_bounds _ _ h6' (placedTotal_le _ W.layout hlog)).1
+  have hl' : W.layout.stackLanes = committedLanes (placedTotal (kappasOf W.layout)) W.layout.stackLog := by rw [hl, placementsOf_eq, hlog, placementsOf_eq]
+  rw [← hl', Nat.shiftLeft_eq] at ht
+  have h1 := (blocks_tile (ks := kappasOf W.layout)).1 qkeccak (qkeccak_mem_blockColsOf _ _ _)
+  have h2 := Nat.two_pow_pos ((kappasOf W.layout).getD qkeccak 0)
+  exact ⟨h6', by omega⟩
+
 end
 
 #guard_axioms proof_short
 #guard_axioms input_prods_pos
 #guard_axioms placed_apart
-#guard_axioms placed_in
+#guard_axioms honest_placed
 
 end ProverX64V3Clmul.Shim.ProveJoin.BusTables
