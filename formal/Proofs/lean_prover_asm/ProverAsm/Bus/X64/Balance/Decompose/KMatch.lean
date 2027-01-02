@@ -168,7 +168,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceA
 
 omit [Host] in
 /-- Claim `q`'s column and point's length, region 8 at its address. -/
-theorem claim_loads [Kraken.Labels] {env : Env} {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+theorem claim_loads [Host] {env : Env} {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {cs : List ColumnClaim} {q : Nat} (hC : ClaimsIn d L g cs) (hq : q < cs.length)
     (hb : env.base 8 = off (g 35) (56 * q)) (hd : env.mem0 = d) :
     (env.load 8 24 8).toNat = cs[q].column ∧ (env.load 8 16 8).toNat = cs[q].point.length := by
@@ -178,7 +178,7 @@ theorem claim_loads [Kraken.Labels] {env : Env} {d : DataMem} {L : List (BitVec 
 
 omit [Host] in
 /-- Job `j`'s column and `κ`, region `r` at its address. -/
-theorem job_loads [Kraken.Labels] {env : Env} {d : DataMem} {g : Nat → BitVec 64}
+theorem job_loads [Host] {env : Env} {d : DataMem} {g : Nat → BitVec 64}
     {js : List (Nat × Nat)} {j r : Nat} (hJ : JobsAt d g js) (hj : j < js.length)
     (hb : env.base r = off (g 82) (16 * j)) (hd : env.mem0 = d) :
     (env.load r 0 8).toNat = js[j].1 ∧ (env.load r 8 8).toNat = js[j].2 := by

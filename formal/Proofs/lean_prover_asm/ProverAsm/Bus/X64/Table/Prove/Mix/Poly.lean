@@ -581,7 +581,7 @@ structure Quot (c : TCall) (h : Nat) (k a p s z t : E) (x : Nat → BitVec 64) (
 
 omit [Host] in
 /-- The parts of a product in the registers of a leaf. -/
-theorem part_of [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (h : partOk S = true) : ∃ x : Nat → BitVec 64, V2 m .mm2 (x 0) (x 1) ∧ V2 m .mm3 (x 2) (x 3) ∧ V2 m .mm4 (x 4) (x 5) ∧ V2 m .mm5 (x 6) (x 7) ∧
+theorem part_of [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (h : partOk S = true) : ∃ x : Nat → BitVec 64, V2 m .mm2 (x 0) (x 1) ∧ V2 m .mm3 (x 2) (x 3) ∧ V2 m .mm4 (x 4) (x 5) ∧ V2 m .mm5 (x 6) (x 7) ∧
     (reg m .r11 = x 8 ∧ reg m .rax = x 9 ∧ reg m .rcx = x 10 ∧ reg m .rdx = x 11) ∧ x 0 ^^^ x 2 ^^^ (x 4 ^^^ x 6) = (pr0 e1 pV).eval env ∧ x 1 ^^^ x 3 ^^^ (x 5 ^^^ x 7) = (pr1 e1 pV).eval env ∧
       x 8 ^^^ x 9 ^^^ (x 10 ^^^ x 11) = (pr2 e1 pV).eval env := by
   unfold partOk at h

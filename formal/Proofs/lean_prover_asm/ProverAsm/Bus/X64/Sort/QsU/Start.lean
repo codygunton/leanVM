@@ -302,7 +302,7 @@ theorem pz_step (hp : Placed code k) (hpre : Pre rt S L σ xs m0) (hS : F ≤ S)
 /-! ## The partition's start -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 omit [Host] in
 theorem ev_end {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) :

@@ -27,7 +27,7 @@ theorem reserve_core_fits [Host] {k kf : Nat} (hp : NativeRustcX64.Placed Reserv
         unfold newCap
         split <;> omega
       have h2 := Nat.mul_le_mul_left size h1
-      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2
+      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2.1 h.2.2
 
 #guard_axioms reserve_core_fits
 

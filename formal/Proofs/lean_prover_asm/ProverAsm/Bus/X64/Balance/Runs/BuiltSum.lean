@@ -166,7 +166,7 @@ theorem lit_eval {n : Nat} : (Sym.lit n).eval env = BitVec.ofNat 64 n := by simp
 end
 
 /-- A vector of two zero lanes or of one. -/
-theorem zero_lanes [Kraken.Labels] {env : Env} {x : BitVec 512} {n : Nat} (h : VecOk env ((List.replicate n 0).map Sym.lit) x) : Lan4 x ∧ lsum x = 0 := by
+theorem zero_lanes [Host] {env : Env} {x : BitVec 512} {n : Nat} (h : VecOk env ((List.replicate n 0).map Sym.lit) x) : Lan4 x ∧ lsum x = 0 := by
   have h := lits_ok.mpr h
   have z : ∀ j, 64 * j < 512 → lane64 x j = 0 := fun j hj ↦ by
     rw [h j hj, List.getD_eq_getElem?_getD, List.getElem?_replicate]

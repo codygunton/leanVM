@@ -311,9 +311,8 @@ theorem headWs_rest : ∀ w ∈ headWs 0, (∀ j, w.v ≠ .var j) → w = slotW 
 section
 variable [Host] {k : Nat} {c : Call} {F : Fix} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {st : MachineState}
 
-omit [Host] in
 /-- **The loop's head is its origin.** -/
-theorem AtSide.loopFrom [Kraken.Labels] {d : MachineData} (hE : AtEntry c) (h : AtSide c 0 F z Fs Cs pv s [] [] sp bytes σ' lines d) : LoopFrom c ⟨c.a.ps.sponge, c.a.ps.proof, headG c d⟩ := by
+theorem AtSide.loopFrom {d : MachineData} (hE : AtEntry c) (h : AtSide c 0 F z Fs Cs pv s [] [] sp bytes σ' lines d) : LoopFrom c ⟨c.a.ps.sponge, c.a.ps.proof, headG c d⟩ := by
   obtain ⟨n0, -, -, n9, -⟩ := h.named
   have hb := h.blocks hE
   have hk := hb.call

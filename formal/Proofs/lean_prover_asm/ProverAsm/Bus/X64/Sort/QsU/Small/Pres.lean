@@ -56,7 +56,7 @@ theorem netOk_gv [Host] {σ' : List (Nat × Sym)} {atoms : List Sym} {st : List 
   have hm : (st[i]'(by simpa [gv] using h1), i) ∈ st.zipIdx := List.mem_zipIdx_iff_getElem?.mpr (by simp)
   exact isMM_eval atoms _ _ (List.all_eq_true.mp h _ hm)
 
-theorem vals_map [Kraken.Labels] (E : Env) (n : Nat) :
+theorem vals_map [Host] (E : Env) (n : Nat) :
     (vals n).map (fun a => (a.eval E).toNat) = gv E.vars n := by
   simp [vals, gv]
 

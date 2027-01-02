@@ -136,7 +136,7 @@ set_option maxHeartbeats 1000000 in
 /-- **C8.01, the second part**: from 3748 to the call of `prove_balance`. -/
 theorem commitToBus [Host] : CommitToBus := by
   intro cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx r i H j hj ⟨W, z, ps, σ', T', pool', wp', sc', own, t, q, stack, bufs, zb, columns, layout, L, program, bytes, R⟩
-  obtain ⟨_, _, _, ctx, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, K, hl, -, -, ⟨szs, secs, sp, sq, sv, hE⟩, Blib, -, hHole, -, AP, hr, -⟩ := H
+  obtain ⟨_, _, _, ctx, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, K, hl, -, -, ⟨szs, secs, sp, sq, sv, hE⟩, Blib, -, hHole, -, AP, hr, hbase, -⟩ := H
   have hb := Blib.layout
   rw [← e1] at hb Blib
   have hI : ∃ unit R buf cap, CallImage proveImageAll σ tb offS S unit R buf cap mx := ⟨_, _, _, _, e2 ▸ AP.pool.image⟩
@@ -165,7 +165,7 @@ theorem commitToBus [Host] : CommitToBus := by
     obtain rfl := List.mem_singleton.mp hr
     exact (g7 p (.inl hp)).1
   refine (Eventually.along_trace (P := fun st ↦ (∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb st) ∨
-    StageStop (stageOf execCode cd 3748 4853) (r j) st) ?_ hr rfl)
+    StageStop (stageOf execCode cd 3748 4853) (r j) st) ?_ hr hbase rfl)
   refine commit_run C.home hpl F (bus_ends fun st h ↦ .inr h) (consts_at C) start hpc rfl (fun p hp ↦ G.sides p hp) R.bound (fun σ'' own'' Xs st N hdi hrt hcr ↦ ?_) D g1 DO DI (fun j hj ↦ small (G.outAt j hj).2.2.1) (fun j hj ↦ small (G.inAt j hj).2.2.1) Ro g2 g3
     fun st' σ'' own'' sl sp q0 q1 q2 a0 a1 a2 a3 A ↦ .done _ (.inl ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, Joined.bus_call ⟨R, C, G, A, a0, a1, a2, a3⟩ hHole⟩)
   -- the call of `tables`
