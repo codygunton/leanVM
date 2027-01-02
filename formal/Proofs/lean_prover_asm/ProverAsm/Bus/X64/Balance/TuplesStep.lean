@@ -429,7 +429,7 @@ theorem step46 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
   have g46 : ∀ j ∈ [26, 27, 33], gOf σ46 (c46.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; rcases hj with rfl | rfl | rfl <;> rfl)
   refine At2.walk hp hA (cuts := cutsA) (jt := jumpTargets) w46 ⟨trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w46_rsp (.inl rfl) hpc).mono fun _ h =>
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w46_rsp (.inl rfl) hpc (ProverAsm.Runtime.cause_of_null halt (zero_cond' hc.1))).mono fun _ h =>
       .inl ⟨(hA.m.regs .rax _ rfl).trans (zero_cond' hc.1), h⟩,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => absurd (hcond hc.1) Bool.false_ne_true, trivial⟩
   have h33 : g 33 ≠ 0 := nz_cond hc.2.1

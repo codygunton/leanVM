@@ -39,7 +39,7 @@ theorem run_snoc {d : DataMem} {a : BitVec 64} {M : List T} {x : T} (hv : ElemsA
     simpa [off] using hx⟩
 
 /-- The scratch's word `j`, at RSP plus a literal. -/
-theorem ev_spW [Kraken.Labels] {m0 : MachineData} {E : Env} {j : Nat} (hj : j < 8)
+theorem ev_spW [Host] {m0 : MachineData} {E : Env} {j : Nat} (hj : j < 8)
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56)) :
     (Sym.ptr 0 (-776 + 8 * (j : Int))).eval E = sp m0 + BitVec.ofInt 64 (8 * (j : Int)) := by
   rw [ev_ptr h0, ← sp_eq, BitVec.add_assoc]

@@ -102,10 +102,12 @@ def rsO : List (BitVec 64 × Nat) := [(aPs, 288), (aStackVec, 24), (aData, 168),
 def mP (d : DataMem) : MachineData where
   regs := { rsp := 0x21100008, rdi := 0x20060000, rsi := 0x20080000, rdx := 0x20070000, rcx := 0x200A4000, r8 := 145, r9 := 0x200A0000 }
   dmem := d
+  fsBase := 0
 
 def mO (d : DataMem) : MachineData where
   regs := { rsp := 0x21300008, rdi := 0x20060000, rsi := 16, rdx := 0x20070000, rcx := 0x20080000, r8 := 0x20090000, r9 := 0x200A4000 }
   dmem := d
+  fsBase := 0
 
 end
 

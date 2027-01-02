@@ -34,7 +34,7 @@ variable [Host] {p : Ph} {bs : List (BitVec 64 × Nat)} {k i r : Nat} {m0 : Mach
 theorem wfR {d : MachineData} (h : (p.env bs d).WFRo) : (p.envR bs d k r).WFRo := ⟨h.noWrap, h.mapped, h.disjointOf⟩
 
 /-- **A run from a cut whose calls return to `r`.** -/
-theorem _root_.ProverX64V3Clmul.Whir.Slots.PSt.walkR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hin : p.In Rd Wr bs) (h : PSt p bs k i m0 vl b tab st)
+theorem _root_.ProverX64V3Clmul.Whir.Slots.PSt.walkR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hin : p.In Rd Wr bs) (h : PSt p bs k i m0 vl b tab st)
     (r : Nat) (hS : stFree none (p.S vl) = true) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts i (p.S vl) = some lv)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (p.envR bs st.data k r) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (p.envR bs st.data k r) k st' → Eventually tr R st') lv) : Eventually tr R st :=

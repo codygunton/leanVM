@@ -126,8 +126,8 @@ theorem room (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt Sr) 
     exact h1 (by rw [zs, h]; rfl)
   have hst := G1.stop _ rfl
   refine Path.malloc H (psIn g m0) hmal hSr hop P1 hst.1 (n := 24 * r) (by rw [r1.1, zs, ofNat_word (by omega)]) (by omega) hs1 fun st2 σ2 l2' hc P2 ha ↦ ?_
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
-  · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ room_ok.2.2 room_stay.2.2.1 rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx ha.answered (by decide) hst.2 room_called rfl stop
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
+  · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ room_ok.2.2 room_stay.2.2.1 rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx why ha.answered (by decide) hst.2 room_called rfl stop
   let V : Buf := ⟨reg st2.data .rax, r⟩
   have vb : V.block 24 = [(V.ptr, 24 * r)] := by rw [Buf.block, ite_eq_right (show r ≠ 0 by omega)]
   let vs2 : List (BitVec 64) := [0, 0, BitVec.ofNat 64 n, BitVec.ofNat 64 r, BitVec.ofNat 64 g.D, V.ptr]

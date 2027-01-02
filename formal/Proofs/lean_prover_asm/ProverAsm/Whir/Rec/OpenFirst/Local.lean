@@ -132,7 +132,7 @@ theorem local_end (hp : Placed recCode k) (hre : RustReallocSpec rt Sr) (hSr0 : 
       exact this) (by decide) (by decide)
     have y80 : FrWord m0 80 qs.length st2.data := f hG.stay.count (by decide) (by decide)
     have hN := hC.few
-    rcases hcase with ⟨hq0, hk2⟩ | ⟨hq0, hb2, hk2⟩
+    rcases hcase with ⟨hq0, why, hk2⟩ | ⟨hq0, hb2, hk2⟩
     · have hM2 := Mid.start (L := [(168, 176)]) (R := (a.ps, proverStateBytes) :: (lp, 32 * (2 * n - 1)) :: own1) hk2
       refine mid_walk8 H hAr hM2 hS8 hp x12 hA2 extra_nil .nil hpc2 (us := [7824, 80, 72]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨hax2, trivial⟩ trivial trivial trivial ⟨trivial, trivial, trivial⟩
         (.refl st2) ⟨fun st3 hl3 _ ↦ absurd hq0 ((qz hl3.2.1.1).mp rfl), fun st3 hl3 hr3 ↦ ?_, trivial⟩
@@ -140,7 +140,7 @@ theorem local_end (hp : Placed recCode k) (hre : RustReallocSpec rt Sr) (hSr0 : 
       have hM30 := Mid.start (L := []) (R := (a.ps, proverStateBytes) :: (lp, 32 * (2 * n - 1)) :: own1) hM3.kept
       have hA3 : Mid8At m0 [] t57r (mg m0 st3.data [] [] []) := rfl
       refine mid_walk8 H hAr hM30 hS8 hp x57r hA3 extra_nil .nil hl3.2.2 (us := []) (os := []) rfl rfl rfl rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl trivial trivial trivial trivial ⟨rfl, trivial⟩ hr3 ⟨fun st4 hl4 hr4 ↦ ?_, trivial⟩
-      refine .done _ (.inr (rec_lib (fails := (· = 0)) site_cut rfl hr1 hl1.2.2.1 hret1 hr12 hpc2' hsp2 (hax2.trans hq0) hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
+      refine .done _ (.inr (rec_lib (fails := (· = 0)) site_cut rfl hr1 hl1.2.2.1 hret1 hr12 hpc2' hsp2 (hax2.trans hq0) hr4 (.inl ⟨hl4.2.2.1, ?_, why⟩)))
       rw [leaf_reg hl4 (v := .lit 1) rfl]
       exact (show BitVec.ofNat 64 1 ≠ 0 by decide)
     · have hR2 : ∀ b ∈ (a.ps, proverStateBytes) :: (q, 32 * flatStart n 4) :: own1, b = (a.ps, proverStateBytes) ∨ b ∈ (q, 32 * flatStart n 4) :: own1 := fun b hb ↦ List.mem_cons.mp hb
@@ -188,12 +188,12 @@ theorem local_end (hp : Placed recCode k) (hre : RustReallocSpec rt Sr) (hSr0 : 
 
 /-- **The exit of a refused allocation** at directive 7783, with the alignment in R12. -/
 theorem refused_exit (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home rt S σ T pool wp' tb cell sc blocks ps m0) (hAr : Args σ T pool wp' tb cell sc blocks ps m0 8)
-    (hk : CallKept rt S σ T pool wp' tb cell sc recFrame blocks ps m0 σ2 lines own st.data) (hpc : st.pc = Host.addrOf (k + 7783)) (h12 : reg st.data .r12 = BitVec.ofNat 64 1) (hr : Reaches s0 st)
+    (hk : CallKept rt S σ T pool wp' tb cell sc recFrame blocks ps m0 σ2 lines own st.data) (hpc : st.pc = Host.addrOf (k + 7783)) (h12 : reg st.data .r12 = BitVec.ofNat 64 1) (href : Host.refuses) (hr : Reaches s0 st)
     {Q : MachineState → Prop} (cont : ∀ st', RefusedExit st' → Reaches s0 st' → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hM := Mid.start (L := []) (R := []) hk
   have hA : Mid8At m0 [] t83 (mg m0 st.data [] [BitVec.ofNat 64 1] []) := rfl
   refine mid_walk8 H hAr hM hS8 hp x83 hA extra_nil .nil hpc (us := []) (os := []) rfl rfl rfl rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨h12, trivial⟩ trivial trivial trivial ⟨rfl, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, trivial⟩
-  refine cont st' (.inl ⟨hl.2.2.1, ?_⟩) hr'
+  refine cont st' (.inl ⟨hl.2.2.1, ?_, href⟩) hr'
   rw [leaf_reg hl (v := .var 18) rfl]
   exact (show BitVec.ofNat 64 1 ≠ 0 by decide)
 
@@ -295,7 +295,7 @@ theorem local_tree (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hre :
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 lp lp) 0 = true ↔ _
     rw [and_same]
     simp [CmpOp.apply, low, Width.bits]
-  rcases hcase with ⟨h0, hk2⟩ | ⟨h0, -, hno, hk2⟩
+  rcases hcase with ⟨h0, why, hk2⟩ | ⟨h0, -, hno, hk2⟩
   · -- The allocation was refused.
     have hM20 := Mid.start (L := localL) (R := (a.ps, proverStateBytes) :: own1) hk2
     refine mid_walk8 H hAr hM20 hS8 hp x72 hA2 extra_nil .nil hpc2 (us := [16, 2016]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨hlp.symm, rbp2, r152, r132, r122, trivial⟩ trivial trivial trivial
@@ -303,7 +303,7 @@ theorem local_tree (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hre :
         fun st3 hl3 _ ↦ absurd ((qz hl3.2.1.2.2.1).mpr h0) (by decide), trivial⟩
     obtain ⟨hM3, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr hM20 hS8 hA2 extra_nil .nil hR1 hl3 rfl (by omega) rfl rfl trivial
     have r123 : reg st3.data .r12 = BitVec.ofNat 64 1 := leaf_reg hl3 (v := .var 22) rfl
-    refine refused_exit hp hS8 H hAr hM3.kept hl3.2.2 r123 hr3 fun st4 hx hr4 ↦ ?_
+    refine refused_exit hp hS8 H hAr hM3.kept hl3.2.2 r123 why hr3 fun st4 hx hr4 ↦ ?_
     exact .done _ (.inr (rec_lib (fails := (· = 0)) site_nodes rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 (hlp ▸ h0) hr4 hx))
   have hM2 := hM12 hk2
   have hno1 : (lp, 32 * (2 * n - 1)) ∉ own1 := hno

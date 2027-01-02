@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 
 
 /-- What an allocation of `n` bytes gives: a refusal, whose exit is a named stop, or a new held block. -/
 @[expose] def GotBlock (k : Nat) (c : Call) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (n : Nat) (s0 : MachineState) (σ'' : RtState) (st2 : MachineState) : Prop :=
-  (reg st2.data .rax = 0 ∧ ∀ st', Reaches st2 st' → RefusedExit st' → BalanceRefused k s0 st') ∨
+  (reg st2.data .rax = 0 ∧ ∀ st', Reaches st2 st' → ProverAsm.Whir.Rec.Kit.RefusedAt st' → BalanceRefused k s0 st') ∨
     (reg st2.data .rax ≠ 0 ∧ (reg st2.data .rax).toNat % 8 = 0 ∧ Body c σ'' lines ((reg st2.data .rax, n) :: own) 0 st2.data)
 
 omit [Host] in
@@ -52,8 +52,8 @@ theorem Body.malloc (hj : ∃ calls, leafJobAllocs calls) (hmal : MallocSpec c.r
   have hh := holeKept_trans hb.hole hA2.2.2
   rw [hdi] at hA2
   obtain ⟨q1, q2, q3, q4⟩ := alloc_back hE.home hE.args hb.call (by decide) hS hA2 hdf (rsp_back p2 hb.call.rsp)
-  refine cont σ'' st2 (p1.trans hret) (q4.imp (fun q ↦ ⟨q.2, hh⟩) fun q ↦ q.1) ⟨q1, q2⟩ q3 p5 (q4.imp (fun ⟨r1, r2⟩ ↦ ⟨r1, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, r2 3 (by decide) (by omega), r4, hh⟩)
-  exact refused_lib hj hi rfl hs hpc hret p4 p1 p2 r1 r3 r4
+  refine cont σ'' st2 (p1.trans hret) (q4.imp (fun q ↦ ⟨q.2.2, hh⟩) fun q ↦ q.1) ⟨q1, q2⟩ q3 p5 (q4.imp (fun ⟨r1, why, r2⟩ ↦ ⟨r1, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, r2 3 (by decide) (by omega), r4, hh⟩)
+  exact refused_lib hj hi rfl hs hpc hret p4 p1 p2 r1 r3 (r4.exit why)
 
 /-- **A call of `__rust_alloc`** at the alignment 8, the directive `i`. -/
 theorem Body.rustAlloc (hj : ∃ calls, leafJobAllocs calls) (hal : RustAllocSpec c.rt Sr) (hE : AtEntry c) (hb : Body c σ' lines own 8 st.data) (hS : Sr + 2464 ≤ c.S) (hpc : st.pc = Kraken.label! rustAllocLabel)
@@ -65,8 +65,8 @@ theorem Body.rustAlloc (hj : ∃ calls, leafJobAllocs calls) (hal : RustAllocSpe
   have hh := holeKept_trans hb.hole hA2.2.2
   rw [hdi] at hA2
   obtain ⟨q1, q2, q3, q4⟩ := alloc_back hE.home hE.args hb.call (by decide) hS hA2 hdf (rsp_back p2 hb.call.rsp)
-  refine cont σ'' st2 (p1.trans hret) (q4.imp (fun q ↦ ⟨q.2, hh⟩) fun q ↦ q.1) ⟨q1, q2⟩ q3 p5 (q4.imp (fun ⟨r1, r2⟩ ↦ ⟨r1, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, ?_, r4, hh⟩)
-  · exact refused_lib hj hi rfl hs hpc hret p4 p1 p2 r1 r3 r4
+  refine cont σ'' st2 (p1.trans hret) (q4.imp (fun q ↦ ⟨q.2.2, hh⟩) fun q ↦ q.1) ⟨q1, q2⟩ q3 p5 (q4.imp (fun ⟨r1, why, r2⟩ ↦ ⟨r1, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, ?_, r4, hh⟩)
+  · exact refused_lib hj hi rfl hs hpc hret p4 p1 p2 r1 r3 (r4.exit why)
   · rw [hsi] at r2
     exact r2
 

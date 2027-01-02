@@ -130,7 +130,7 @@ theorem Nw.malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (N : N
     (cont : ∀ st' σ'' own'', reg st'.data .rax ≠ 0 → MallocAligned n (reg st'.data .rax) → Now 2936 ((reg st'.data .rax, n) :: Xs) σ'' own'' st' → After m0 rw s0 st "malloc" [] own st' →
       OwnSame (Xs ++ own0) st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine malloc_step H hmal hSr N.kept hpc hdi h0 N.reach fun st' σ'' own' hc hk A ↦ ?_
-  rcases hc with ⟨hz, rfl⟩ | ⟨hz, hal, rfl⟩
+  rcases hc with ⟨hz, rfl, -⟩ | ⟨hz, hal, rfl⟩
   · exact null st' hz A σ'' hk
   · have hn := List.nodup_cons.mp (own_nodup hk)
     exact cont st' σ'' _ hz hal (N.after A hk (List.nodup_cons.mpr ⟨fun h ↦ hn.1 (N.mem _ h), N.nd⟩) (fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun h ↦ List.mem_cons_of_mem _ (N.mem b h))

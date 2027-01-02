@@ -251,7 +251,7 @@ theorem Grown.jump (hF : HostFacts G C) {j : Label × List Label} (hj : j ∈ pr
 
 theorem Grown.index (hF : HostFacts G C) {l : Label} (hl : l ∈ proveImageAll.tls) : TlsIndexAt d (addrOf l) := by
   obtain ⟨h1, h2, -⟩ := index_at hF empty_data hl
-  refine ⟨fun i hi ↦ H.some _ ?_, h2, (H.loader (m := { regs := {}, dmem := d }) hF rfl).tls l hl⟩
+  refine ⟨fun i hi ↦ H.some _ ?_, h2, (H.loader (m := { regs := {}, dmem := d, fsBase := 0 }) hF rfl).tls l hl⟩
   have := win_low hF (win_of0 hF (tls_label hl) (n := 16) (by decide) (ProverAsm.Runtime.inRange_add hi))
   omega
 

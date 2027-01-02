@@ -82,8 +82,8 @@ theorem s56 (hp : Placed code k) (hv : Ok' x v r) {S0 : Nat} (hlib : MallocSpec 
   · exact absurd (q2.symm.trans hl.2.1.1) (by decide)
 
 /-- `realloc`'s answer. -/
-@[expose] def Realloced [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
-  (∃ σ', ((reg m' .rax = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+@[expose] def Realloced [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
+  (∃ σ', ((reg m' .rax = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
     (reg m' .rax ≠ 0 ∧ RtPostRel rt S σ σ' (InRange (reg m .rdi) n0) (InRange (reg m .rdi) n0) m m' ∧ Handed S σ σ' (InRange (reg m .rdi) n0) m m' (reg m' .rax) (reg m .rsi).toNat ∧
       MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧ BytesAt m'.dmem (reg m' .rax) (NativeRustcX64.bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat)) ∧
       σ'.live = (reg m' .rax, (reg m .rsi).toNat) :: σ.live.erase (reg m .rdi, n0))) ∧ HoleKept m m') ∧ m'.df = false
@@ -142,9 +142,9 @@ theorem s25 (hp : Placed code k) (hv : Ok' x v r) {S0 : Nat} (hre : ReallocSpec 
     · obtain ⟨⟨σ', ha, -⟩, hdf'⟩ := hq
       rw [hrdi, hrsi] at ha
       have key : ∃ new', Eff x [] new' st1.data d2 (InRange v.p v.n0) ∧ Ans x v new' (reg d2 .rax) d2 := by
-        rcases ha with ⟨e0, hpost, hl0⟩ | ⟨e0, hpost, hh2, hal, hby, hl0⟩
+        rcases ha with ⟨e0, hpost, hl0, why⟩ | ⟨e0, hpost, hh2, hal, hby, hl0⟩
         · have hE := Eff.inplace hx hr hS' hh hdf hpost hl0 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hdf'
-          refine ⟨v.old, hE.less (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ h.elim, .inl ⟨e0, rfl, fun z ⟨c, hc, hz⟩ ↦ ?_⟩⟩
+          refine ⟨v.old, hE.less (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ h.elim, .inl ⟨e0, why, rfl, fun z ⟨c, hc, hz⟩ ↦ ?_⟩⟩
           exact (hE.same z (.inr (.inr (.inr ⟨c, hc, hz⟩))) id).trans (hst z ⟨c, hc, hz⟩)
         · have hsw : Swapped x.rt S0 σr (fun _ ↦ False) v.old (reg d2 .rax, v.n) st1.data d2 := by
             refine .of (by rw [eold, eold']; exact hpost) hh.rtAt.2.1 (fun c hc ↦ hh.mem_live hc) (.inr ⟨_, hold⟩) (by rw [hold]; exact hl0) (.inr fun b hb ↦ ?_) (fun _ h ↦ h.elim) hdf'

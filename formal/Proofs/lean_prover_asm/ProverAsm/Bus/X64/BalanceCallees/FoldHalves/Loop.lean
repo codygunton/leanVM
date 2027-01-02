@@ -43,10 +43,10 @@ theorem pm_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
   obtain ⟨h17, h5, -, -, h19⟩ := base0 hA hstd
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (.inr ⟨hpc.1, by
+  · exact .done _ (.inl (.inr ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) regPm]
       show (8#64) ≠ 0
-      decide⟩)))
+      decide⟩, cause_of_null hcase (h25 hc.1)⟩))
   · have hc1 := hc.1
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 25) (g 25)) (BitVec.ofNat 64 0) = false at hc1
     rw [and64, ProverAsm.Bus.X64.LayoutTables.eq64] at hc1

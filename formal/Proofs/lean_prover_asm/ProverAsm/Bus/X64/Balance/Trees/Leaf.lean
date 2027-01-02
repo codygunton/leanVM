@@ -70,7 +70,7 @@ theorem Body.got {δ : Nat} {m : MachineData} (b : Body c σ' lines own δ m) {l
 theorem Body.malloc {Sr n i : Nat} {s0 : MachineState} {R : MachineState → Prop} (hj : ∃ calls, leafJobAllocs calls) (hmal : MallocSpec c.rt Sr) (hE : AtEntry c) (hSr : Sr + 2464 ≤ c.S) (b : Body c σ' lines own 8 st.data)
     (hpc : st.pc = Kraken.label! "malloc") (hdi : (reg st.data .rdi).toNat = n) (h0 : 0 < n) (hret : retOf st.data = Host.addrOf (k + (i + 1))) (hi : (i, some "malloc@GOTPCREL") ∈ callsIn balanceCode 0 balanceCode.length) (hr : Reaches s0 st)
     (cont : ∀ σ'' st2, st2.pc = Host.addrOf (k + (i + 1)) → (∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) → Stay c [] ((balancePs c.m0, 288) :: own) st.data st2.data → Reaches s0 st2 →
-      ((reg st2.data .rax = 0 ∧ Body c σ'' lines own 0 st2.data ∧ ∀ st', Reaches st2 st' → RefusedExit st' → BalanceRefused k s0 st') ∨
+      ((reg st2.data .rax = 0 ∧ Body c σ'' lines own 0 st2.data ∧ ∀ st', Reaches st2 st' → ProverAsm.Whir.Rec.Kit.RefusedAt st' → BalanceRefused k s0 st') ∨
         (reg st2.data .rax ≠ 0 ∧ MallocAligned n (reg st2.data .rax) ∧ (reg st2.data .rax, n) ∉ own ∧ Body c σ'' lines ((reg st2.data .rax, n) :: own) 0 st2.data)) → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
   refine lib_step (hmal σ') hpc ⟨b.call.rtPre hE.home (by decide) hSr, by rw [hdi]; exact h0, b.call.rule hE.home (by decide) (by omega)⟩ hr fun st2 p1 p2 p3 p4 p5 ↦ ?_
@@ -83,7 +83,7 @@ theorem Body.malloc {Sr n i : Nat} {s0 : MachineState} {R : MachineState → Pro
   have hh := holeKept_trans b.hole hA2.2.2
   rw [hdi] at hA2
   obtain ⟨q1, q2, q3, q4⟩ := alloc_back hE.home hE.args b.call (by decide) hSr hA2 hdf hsp
-  exact cont σ'' st2 (p1.trans hret) q3 ⟨q1, q2⟩ p5 (q4.imp (fun ⟨r1, r2⟩ ↦ ⟨r1, ⟨r2, hh⟩, fun st' r3 r4 ↦ ProverAsm.Bus.X64.Balance.CutState.refused_lib hj hi rfl hr hpc hret p4 p1 p2 r1 r3 r4⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, r2, r3, r4, hh⟩)
+  exact cont σ'' st2 (p1.trans hret) q3 ⟨q1, q2⟩ p5 (q4.imp (fun ⟨r1, why, r2⟩ ↦ ⟨r1, ⟨r2, hh⟩, fun st' r3 r4 ↦ ProverAsm.Bus.X64.Balance.CutState.refused_lib hj hi rfl hr hpc hret p4 p1 p2 r1 r3 (r4.exit why)⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, r2, r3, r4, hh⟩)
 
 end
 

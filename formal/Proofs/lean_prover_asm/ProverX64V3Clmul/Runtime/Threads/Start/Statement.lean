@@ -313,7 +313,7 @@ def StartOff [Host] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (
 `startDepth rt` bytes below `sp` and the return address (the box, the records and the handle are on the heap, in
 `.bss` or the image, the block of thread-local storage the loader's; the stack is `pthread`'s mapping), so the
 start's frames write none of them. Discharged at the pool's setup. -/
-def StartStackApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp np : BitVec 64)
+def StartStackApart [Host] (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp np : BitVec 64)
     (nl num : Nat) : Prop :=
   ∀ q, StartOff L i box tp dp p wp np nl num q →
     ¬ InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q

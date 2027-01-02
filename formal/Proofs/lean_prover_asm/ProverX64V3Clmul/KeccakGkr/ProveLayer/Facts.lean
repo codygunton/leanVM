@@ -85,7 +85,7 @@ structure LEntry [Host] (c : LCall) : Prop where
 
 /-- **The outer memory**: the runtime's, the `N - 48` bytes of stack below the frame's region, the
 bytes the dispatches may write. -/
-def Out [Kraken.Labels] (c : LCall) (a : BitVec 64) : Prop :=
+def Out [Host] (c : LCall) (a : BitVec 64) : Prop :=
   c.σ.own a ∨ InRange c.lo (c.N - 48) a ∨ c.X.W c.lines c.m0.dmem a
 
 end

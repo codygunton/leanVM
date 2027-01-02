@@ -155,7 +155,7 @@ theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     · have := hk0.getRt hnq hmq
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
-  · rcases hal with ⟨-, he⟩ | ⟨-, hH, he⟩ <;> rw [he] at hb
+  · rcases hal with ⟨-, he, -⟩ | ⟨-, hH, he⟩ <;> rw [he] at hb
     · exact hfh.2 b hb hb0 x hx
     · rcases List.mem_cons.mp hb with rfl | hb
       · have hr := (inRange_iff hH.2.1).mp hx

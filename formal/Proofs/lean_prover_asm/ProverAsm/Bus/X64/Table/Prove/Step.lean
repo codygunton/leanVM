@@ -338,7 +338,7 @@ theorem refused_malloc {i : Nat} (hi : i ∈ [33, 1211, 5077, 5399]) (hx : Refus
   refused_of (malloc_sites i hi) rfl hx ha
 
 /-- The machine is at `handle_error` with a layout. -/
-theorem refused_raw (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (h0 : reg st.data .rdi ≠ 0) : RefusedExit st := .inl ⟨hpc, h0⟩
+theorem refused_raw (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (h0 : reg st.data .rdi ≠ 0) (hr : Host.refuses) : RefusedExit st := .inl ⟨hpc, h0, hr⟩
 
 end
 

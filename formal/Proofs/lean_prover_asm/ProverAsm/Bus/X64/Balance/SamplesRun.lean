@@ -47,9 +47,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **After `malloc`** (437): `w`'s block null, or the samples' facts before any draw. -/
-def P437 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+def P437 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
     (Q : (Nat → BitVec 64) → Prop) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 79 = 0 ∨ PSm rt σ0 m0 a Q n 0 g d
+  (g 79 = 0 ∧ Host.refuses) ∨ PSm rt σ0 m0 a Q n 0 g d
 
 /-- **The first sample** (437 to 459): `w`'s block null is the exit of the refused allocation, else the first call of
 `duplex`, `w`'s region born. -/
@@ -61,13 +61,13 @@ theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ
     Eventually (step1 Host.exe) (fun st' => (NativeRustcX64.reg st.data .rax = 0 ∧ VecExit st') ∨ ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS 1) (PSm rt σ0 m0 a Q n 1) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) w437 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w437_rsp (.inr rfl) hpc).mono fun _ h =>
+    ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w437_rsp (.inr rfl) hpc (hA.p.resolve_right fun h ↦ h.ne (zero_cond' hc.1)).2).mono fun _ h =>
         .inl ⟨(hA.m.regs .rax _ rfl).trans (zero_cond' hc.1), h⟩,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have h79 : g 79 ≠ 0 := nz_cond hc.1
   exact (sample_call hD h hS hDS hQ (o := 280) (.inl rfl) (A := c437) (B := cS 1) (rest := []) (List.append_nil
       rsS).symm
-    (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl rfl hA (hA.p.resolve_left h79) (by decide) hm hpc e437.1 e437.2.1 e437.2.2.1
+    (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl rfl hA (hA.p.resolve_left fun h ↦ h79 h.1) (by decide) hm hpc e437.1 e437.2.1 e437.2.2.1
     e437.2.2.2).mono fun _ h => .inr h
 
 /-- **Sample `kk`'s step** (`1 ≤ kk ≤ 16`): from `cS kk`, the walk to the next call of `duplex`, then `B`. -/

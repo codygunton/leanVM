@@ -41,7 +41,7 @@ theorem go_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : Mall
     (hs : ∀ w ∈ more', w ∈ more) (hpc : c.pc = Kraken.label! "malloc") {i N : Nat} (hret : retOf c.data = Host.addrOf (k + (i + 1))) (hi : LibSite.c "malloc" (Host.addrOf (k + (i + 1))) RefusedExit ∈ (openStage k calls).libs)
     (hdi : (reg c.data .rdi).toNat = N) (h0 : 0 < N) (hr : Reaches s0 c)
     (cont : ∀ r σ'', r.pc = Host.addrOf (k + (i + 1)) → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → Same m0 a.ps L own m.dmem r.data.dmem → Same m0 a.ps [] own c.data.dmem r.data.dmem → Reaches s0 r →
-      (reg r.data .rax = 0 ∧ (∀ z, Reaches r z → RefusedExit z → StageStop (openStage k calls) s0 z) ∧ Built' σ'' own x Te F more' r.data) ∨
+      (reg r.data .rax = 0 ∧ (∀ z, Reaches r z → RefusedAt z → StageStop (openStage k calls) s0 z) ∧ Built' σ'' own x Te F more' r.data) ∨
         (reg r.data .rax ≠ 0 ∧ MallocAligned N (reg r.data .rax) ∧ (reg r.data .rax, N) ∉ own ∧ Built' σ'' ((reg r.data .rax, N) :: own) ((reg r.data .rax, N) :: x) Te F more' r.data) → Eventually (step1 Host.exe) R r) :
     Eventually (step1 Host.exe) R c := by
   obtain ⟨hk1, hs1⟩ := hc
@@ -51,7 +51,7 @@ theorem go_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : Mall
   have hw : ∀ w ∈ more', OfrWord m0 w.1 w.2 r.data := h3.words hk fun w hw ↦ B.mid.more w (hs w hw)
   have h4 : Same m0 a.ps L (own.filter (· ∉ x)) m.dmem r.data.dmem := ⟨h3.frame, h3.held.sub fun b hb ↦ (List.mem_filter.mp hb).1, h3.state⟩
   have hnx := (List.nodup_append.mp B.busy_nodup).1
-  refine cont r σ2 (hpc2.trans hret) hst.1 h3 h2 hr2 (hx.imp (fun ⟨h0, hk2⟩ ↦ ⟨h0, fun z hz hf ↦ .lib hi hf ⟨c, r, ⟨hr, hpc, hret⟩, her, hpc2.trans hret, hsp2, h0, trivial, hz⟩, ?_⟩) fun ⟨h0, hal, hnew, hk2⟩ ↦ ⟨h0, hal, hnew, ?_⟩)
+  refine cont r σ2 (hpc2.trans hret) hst.1 h3 h2 hr2 (hx.imp (fun ⟨h0, why, hk2⟩ ↦ ⟨h0, fun z hz hf ↦ .lib hi (hf.exit why) ⟨c, r, ⟨hr, hpc, hret⟩, her, hpc2.trans hret, hsp2, h0, trivial, hz⟩, ?_⟩) fun ⟨h0, hal, hnew, hk2⟩ ↦ ⟨h0, hal, hnew, ?_⟩)
   · exact B.quiet hk2 h4 hL (fun _ hb _ ↦ hb) (fun b hb ↦ B.mid.held b (List.mem_append_left _ hb)) hnx (fun _ hb ↦ .inl hb) hw
   · refine B.quiet hk2 h4 hL (fun _ hb _ ↦ List.mem_cons_of_mem _ hb) (fun b hb ↦ ?_) (List.nodup_cons.mpr ⟨fun hx ↦ hnew (B.mid.held _ (List.mem_append_left _ hx)), hnx⟩) (fun b hb ↦ ?_) hw
     · exact (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (B.mid.held b (List.mem_append_left _ hb))

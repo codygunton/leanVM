@@ -55,7 +55,7 @@ theorem step_cS (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz �
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cS (PS rt σ0 m0 a X) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 0)
-      (PM rt S σ0 m0 a X 0) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st := by
+      (PM rt S σ0 m0 a X 0) g st2 (rtRel σ0.own) ∧ Given "malloc" st st2 (reg st2.data .rax)) st := by
   obtain ⟨hdf, hin, h29, σ, hrt, hX, hfh⟩ := hA.p
   have hs : StateOk rt S σ0 m0 a X σ [] g st.data := ⟨hrt, hA.kept, Snap.init hX, Blocks.nil, hin, hfh⟩
   have hreg : RegOk σ0 S m0 cS entryRs g [] :=

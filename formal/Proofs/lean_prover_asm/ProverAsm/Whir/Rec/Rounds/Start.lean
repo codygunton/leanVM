@@ -243,7 +243,7 @@ theorem rounds_start (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
     · exact hf12.word (o := 512) (by decide) (by decide) c16
     · exact hT2.wp
   obtain ⟨okA0, okA1, okA⟩ := wA_ok
-  rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
+  rcases hcase with ⟨h0, why, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
   · -- The allocation was refused.
     refine frame_walk (s0 := st2) H hAr hk2 hS8 hp wA oneA hg2 hpc2 (hreg2 hk2.rsp) hwd2 ⟨trivial, rfl, trivial⟩ (.refl _) ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 _ ↦ absurd ((and_same _).trans h0) (cond_ne hl3.2.1.1), trivial⟩
     have ok := List.all_eq_true.mp okA0 _ (List.mem_singleton_self _)
@@ -256,7 +256,7 @@ theorem rounds_start (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
       · refine hk3.rsp.trans ((ptr_slot oneR hgR 0).trans ?_).symm
         simp [slot]
       · exact leaf_reg hl3 (rgv ok.2)
-    · refine .done _ (.inr (rec_lib (fails := (· = 0)) site_alloc rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
+    · refine .done _ (.inr (rec_lib (fails := (· = 0)) site_alloc rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_, why⟩)))
       rw [leaf_reg hl4 (rgv wR_ok)]
       exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
   · -- The buffer of the challenges.

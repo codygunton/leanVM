@@ -43,7 +43,7 @@ def BufAt [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ
 def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (bs : List Block)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = 8 * bs.length ∧ 0 < bs.length ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
-    ((g 21 = 0 ∧ σ.live = σ0.live) ∨ (g 21 ≠ 0 ∧ BufAt rt σ0 m0 bs.length σ g d))
+    ((g 21 = 0 ∧ σ.live = σ0.live ∧ Host.refuses) ∨ (g 21 ≠ 0 ∧ BufAt rt σ0 m0 bs.length σ g d))
 
 /-- A copy loop's state: the buffer, `j` kappas copied (RSI, RCX or RAX, ghost 24), the blocks it reads (region 4,
 ghost 22) from `o` bytes into block `j`. The words it stores (region 5) are at the buffer's `8 j` and RDX or RCX

@@ -82,15 +82,15 @@ section
 variable [Host] {P : MachineState → Prop} {s : MachineState}
 
 /-- An instruction maps no byte. -/
-theorem step1_none (h : step1 Host.exe s P) : step1 Host.exe s fun s' ↦ ∀ q, s.data.dmem.get? q = none → s'.data.dmem.get? q = none :=
+theorem step1_none (h : _root_.step1 Host.exe s P) : _root_.step1 Host.exe s fun s' ↦ ∀ q, s.data.dmem.get? q = none → s'.data.dmem.get? q = none :=
   step1_frame_dmem (m := s.data) (pc := s.pc) (d₂ := s.data.dmem) (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl _)) h fun _ _ _ hf _ q hq ↦ (hf.out q hq).trans hq
 
-/-- **A run maps no byte.** -/
-theorem eventually_none (h : Eventually (step1 Host.exe) P s) : Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ ∀ q, s.data.dmem.get? q = none → s'.data.dmem.get? q = none) s := by
+/-- **A run maps no byte**, on a host with no library beside the program: a library's answer may map bytes. -/
+theorem eventually_none (hL : ∀ a, ¬ Host.library.entry a) (h : Eventually (step1 Host.exe) P s) : Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ ∀ q, s.data.dmem.get? q = none → s'.data.dmem.get? q = none) s := by
   induction h with
   | done s h => exact .done _ ⟨h, fun _ h ↦ h⟩
   | step s mid h _ ih =>
-    exact .step _ _ (step1_and h (step1_none h)) fun s1 ⟨hm, hk⟩ ↦ (ih s1 hm).mono fun s2 ⟨hp, hk'⟩ ↦ ⟨hp, fun q hq ↦ hk' q (hk q hq)⟩
+    exact .step _ _ (fun hb ↦ have h1 := ((h hb).resolve_left fun h ↦ hL _ h.1).2; .inr ⟨hL _, step1_and h1 (step1_none h1)⟩) fun s1 ⟨hm, hk⟩ ↦ (ih s1 hm).mono fun s2 ⟨hp, hk'⟩ ↦ ⟨hp, fun q hq ↦ hk' q (hk q hq)⟩
 
 /-- The same of a contract. -/
 theorem spec_none {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : Spec e P Q) {m : MachineData} (hm : P m) (hU : NoneOf U m.dmem) :

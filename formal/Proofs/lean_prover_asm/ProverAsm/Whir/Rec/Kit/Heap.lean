@@ -33,6 +33,14 @@ theorem lib_step {l : Label} {P : MachineData → Prop} {Q : MachineData → Mac
   rw [← hpc] at h
   exact (eventually_reaches h).bind fun st' ⟨h, hr'⟩ ↦ cont st' h.1 h.2.1 h.2.2 hr' (hr.trans hr')
 
+/-- **The exits of a refused allocation by their place alone**: `RefusedExit` without its cause. -/
+@[expose] def RefusedAt (st : MachineState) : Prop :=
+  (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0) ∨ st.pc = Kraken.label! ProverAsm.Runtime.handleAllocErrorLabel
+
+omit [Host] in
+theorem RefusedAt.exit [Host] {st : MachineState} (h : RefusedAt st) (why : Host.refuses) : RefusedExit st :=
+  h.imp (fun h ↦ ⟨h.1, h.2, why⟩) fun h ↦ ⟨h, why⟩
+
 /-- The call at directive `i` of an allocation is one of the stage's library calls. -/
 theorem stageOf_lib {F : List Directive} {lo hi i : Nat} {l f : Label} {fails : BitVec 64 → Prop} (hi' : (i, some l) ∈ callsIn F lo hi) (hl : allocOf.lookup l = some (f, fails)) :
     (⟨f, Host.addrOf (k + (i + 1)), fails, RefusedExit, fun _ _ ↦ True⟩ : LibSite) ∈ (stageOf F k lo hi).libs := by
@@ -70,14 +78,14 @@ theorem ownSame_cons {b : BitVec 64 × Nat} {d d' : DataMem} (h : OwnSame [b] d 
   (List.mem_cons.mp hx).elim (fun e ↦ e ▸ h b (List.mem_singleton_self _)) (h' x)
 
 /-- **The cut after an allocation**: refused and the held blocks as they were, or a new one held. -/
-theorem alloc_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) {al : BitVec 64 → Prop} (h : Allocated rt Sr σ' σ'' m m' p n al) (hdf : m'.df = false) (hrsp : rspOf m' = rspOf m0 - BitVec.ofNat 64 f') :
+theorem alloc_back (hS : 48 ≤ F) (hn : Sr + (F + 8) ≤ S) {al : BitVec 64 → Prop} {why : Prop} (h : Allocated rt Sr σ' σ'' m m' p n al why) (hdf : m'.df = false) (hrsp : rspOf m' = rspOf m0 - BitVec.ofNat 64 f') :
     FrSame m0 F (F + 8 + N) [] m.dmem m'.dmem ∧ OwnSame ((ps, proverStateBytes) :: own) m.dmem m'.dmem ∧ (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧
-      ((p = 0 ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own m') ∨
+      ((p = 0 ∧ why ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines own m') ∨
         (p ≠ 0 ∧ al p ∧ (p, n) ∉ own ∧ CallKept rt S σ T pool wp tb cell sc f' blocks ps m0 σ'' lines ((p, n) :: own) m')) := by
   obtain ⟨hR, hx, -⟩ := h
   have hlk := hk.la
   refine ⟨frSame_rt H hA hk hn hR fun _ _ hw ↦ hw.elim,
-    ownSame_cons (ps_same_rt H hk hS hn hR fun _ _ hw ↦ hw) (ownSame_rt H hk (by omega) hn hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw), hR.1.1, hx.imp (fun ⟨h0, hl⟩ ↦ ⟨h0, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_⟩
+    ownSame_cons (ps_same_rt H hk hS hn hR fun _ _ hw ↦ hw) (ownSame_rt H hk (by omega) hn hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw), hR.1.1, hx.imp (fun ⟨h0, hl, w⟩ ↦ ⟨h0, w, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_⟩
   · exact hk.rtCall (old := []) (new := []) H (by omega) hn hR hrsp hdf (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup hk.own hlk)
   · have hsrc : ∀ q, InRange p n q → σ'.own q ∨ (m.dmem.get? q).isNone := fun q hq ↦ by

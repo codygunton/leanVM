@@ -111,7 +111,7 @@ def Known (p : Ph) (bs : List (BitVec 64 × Nat)) (ks : List (RegMm × List Sym)
 
 /-- **One segment with known vector registers.** -/
 theorem seg_known {Rd Wr : BitVec 64 → Prop} {p : Ph} {bs : List (BitVec 64 × Nat)} {i j : Nat} {m0 : MachineData} {vl vl' : List RegMm} {b : Nat → BitVec 64} {tab tab' : Tab}
-    {ks ks' : List (RegMm × List Sym)} {cand : List Loc} (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hin : p.In Rd Wr bs)
+    {ks ks' : List (RegMm × List Sym)} {cand : List Loc} (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hin : p.In Rd Wr bs)
     (h : PSt p bs k i m0 vl b tab st) (hk : Known p bs ks st.data) (hlit : ks'.all (fun q ↦ q.2.all closedV) = true)
     (hc : segK p i j vl vl' ks ks' cand tab = some tab') {R : MachineState → Prop}
     (cont : ∀ st', PSt p bs k j m0 vl' b tab' st' → Known p bs ks' st'.data → Eventually tr R st') : Eventually tr R st := by

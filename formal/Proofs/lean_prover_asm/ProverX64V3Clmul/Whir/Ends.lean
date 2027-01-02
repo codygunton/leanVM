@@ -58,7 +58,7 @@ theorem allocEnds_ok (F : List Directive) (k : Nat) (ls : List Label) : AllocSta
   libs s hs st h := by
     obtain ⟨⟨i, l⟩, -, hl⟩ := List.mem_filterMap.mp hs
     obtain ⟨⟨f, r⟩, -, rfl⟩ := Option.map_eq_some_iff.mp hl
-    exact (show RefusedExit st from h).elim (fun h ↦ .of_raw h.1 h.2) .of_alloc
+    exact (show RefusedExit st from h).elim (fun h ↦ .of_raw h.1 h.2.1 h.2.2) .of_alloc
   subs d hd c st h := by
     obtain ⟨l, -, rfl⟩ := List.mem_map.mp hd
     exact h.2
@@ -69,7 +69,7 @@ theorem allocEnds_ok (F : List Directive) (k : Nat) (ls : List Label) : AllocSta
 theorem allocStage_ok (k : Nat) (calls : List (Label × Nat)) (ls : List Label) : AllocStage { allocStage k calls with subs := ls.map growSub } where
   libs s hs st h := by
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp hs
-    exact .of_raw h.1 h.2
+    exact .of_raw h.1 h.2.1 h.2.2
   subs d hd c st h := by
     obtain ⟨l, -, rfl⟩ := List.mem_map.mp hd
     exact h.2

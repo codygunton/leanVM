@@ -274,7 +274,6 @@ theorem slotsOk_rt [Host]
 
 end
 
-omit [Host] in
 /-- The register `r`'s variable at the opening. -/
 theorem regVar_eval [Kraken.Labels] {thr : Nat → BitVec 64} {d : MachineData} (r : Reg64) : (Sym.var (SiteC.regVar r)).eval ((openCtx C pool wp F T Sd thr d).E 0 1#64) = reg d r := by
   cases r <;> rfl

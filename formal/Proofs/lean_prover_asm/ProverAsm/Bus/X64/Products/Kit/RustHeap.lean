@@ -24,17 +24,17 @@ include H
 /-- **`__rust_alloc(n, 8)`**: a refusal, or a block more. -/
 theorem rust_alloc_step (hmal : RustAllocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! rustAllocLabel)
     (hdi : (reg st.data .rdi).toNat = n) (hsi : (reg st.data .rsi).toNat = 8) (h0 : 0 < n) (hr : Reaches s0 st)
-    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ own' = (reg st'.data .rax, n) :: own) →
+    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ own' = (reg st'.data .rax, n) :: own) →
       KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own' st'.data → After m0 rw s0 st rustAllocLabel [] own st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine rt_step H (hmal σ') hSr h hpc (fun h1 h2 ↦ ⟨h1, by omega, ⟨3, hsi⟩, h2⟩) hr fun m' ⟨⟨σ'', hp, hc, hh⟩, hdf⟩ ↦ ?_
   rw [hdi, hsi] at hc
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
-  rcases hc with ⟨hx, hlv⟩ | ⟨hx, hha, hal, hlv⟩
+  rcases hc with ⟨hx, hlv, why⟩ | ⟨hx, hha, hal, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e
-    exact cont st' σ'' own (.inl ⟨hx, rfl⟩) hk (hf ▸ ha)
+    exact cont st' σ'' own (.inl ⟨hx, rfl, why⟩) hk (hf ▸ ha)
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [(reg m' .rax, n)], (reg m' .rax, n) :: own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp [or_comm], fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim,
       fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun b hb q hq ↦ ?_, fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hb ↦ .inl ⟨hb, List.not_mem_nil⟩,
       cons_nodup hp.2.2.1 hlv (fun c hc ↦ h.own.live c hc) (own_nodup h), fun st' e hk ha ↦ ?_⟩
@@ -48,7 +48,7 @@ theorem rust_alloc_step (hmal : RustAllocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h 
 /-- **`__rust_realloc(b, 8, n)`** of the held block `b`: a refusal, or a block of `n` bytes in its place that has its first bytes. -/
 theorem rust_realloc_step (hre : RustReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own st.data) {b : BitVec 64 × Nat} (hb : b ∈ own)
     (hpc : st.pc = Kraken.label! rustReallocLabel) (hdi : reg st.data .rdi = b.1) (hsi : (reg st.data .rsi).toNat = b.2) (hdx : (reg st.data .rdx).toNat = 8) (hcx : (reg st.data .rcx).toNat = n) (h0 : 0 < n) (hr : Reaches s0 st)
-    (null : ∀ st' σ'', reg st'.data .rax = 0 → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st rustReallocLabel [] own st' → Eventually (step1 Host.exe) R st')
+    (null : ∀ st' σ'', reg st'.data .rax = 0 → Host.refuses → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own st'.data → After m0 rw s0 st rustReallocLabel [] own st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'', reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % 8 = 0 → BytesAt st'.data.dmem (reg st'.data .rax) (bytesOf st.data.dmem b.1 (min b.2 n)) →
       KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' ((reg st'.data .rax, n) :: own.filter (· ∉ [b])) st'.data → After m0 rw s0 st rustReallocLabel [] (own.filter (· ∉ [b])) st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -62,11 +62,11 @@ theorem rust_realloc_step (hre : RustReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) 
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
   refine rt_step H (hre σ') hSr h hpc (fun h1 h2 ↦ ⟨h1, by rw [hdi, hsi]; exact hl, by rw [hdi, hsi]; exact hm, by rw [hdi, hsi]; exact hw, by rw [hdi, hsi]; exact hoff, by omega, ⟨3, hdx⟩, h2⟩) hr fun m' ⟨⟨σ'', hc, hh⟩, hdf⟩ ↦ ?_
   rw [hdi, hsi, hdx, hcx] at hc
-  rcases hc with ⟨hx, hp, hlv⟩ | ⟨hx, hp, hha, hal, hby, hlv⟩
+  rcases hc with ⟨hx, hp, hlv, why⟩ | ⟨hx, hp, hha, hal, hby, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e
-    exact null st' σ'' hx hk (hf ▸ ha)
+    exact null st' σ'' hx why hk (hf ▸ ha)
   · have he : ∀ c, c ∈ σ'.live.erase b ↔ c ∈ σ'.live ∧ c ≠ b := fun c ↦ ProverAsm.Transcript.X64Tier.mem_erase_iff_of_apart h.la.2.1 hpos
     refine ⟨σ'', _, _, [b], [(reg m' .rax, n)], (reg m' .rax, n) :: own.filter (· ∉ [b]), [], hp, hh, hdf, fun c ↦ ?_, fun b' hb' ↦ List.mem_singleton.mp hb' ▸ hb, fun q hq ↦ .inl (inb q hq),
       fun q hq _ ↦ inb q hq, inb, fun c hc q hq ↦ ?_, fun c hc ↦ (List.mem_cons.mp hc).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hc ↦ .inl (by simpa using hc),

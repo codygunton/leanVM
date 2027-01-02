@@ -59,7 +59,7 @@ def NewB (x : Fx) (v : Cx) (q : BitVec 64) (d : MachineData) : Prop := ∀ i < v
 
 /-- The allocator's answer. -/
 def Ans (x : Fx) (v : Cx) (new : List (BitVec 64 × Nat)) (q : BitVec 64) (d : MachineData) : Prop :=
-  (q = 0 ∧ new = v.old ∧ OldB x v d) ∨ (q ≠ 0 ∧ MallocAligned v.n q ∧ new = [(q, v.n)] ∧ NewB x v q d)
+  (q = 0 ∧ Host.refuses ∧ new = v.old ∧ OldB x v d) ∨ (q ≠ 0 ∧ MallocAligned v.n q ∧ new = [(q, v.n)] ∧ NewB x v q d)
 
 structure F79 (x : Fx) (v : Cx) (r : BitVec 64) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base v r g where
   ans : Ans x v new (g 21) d

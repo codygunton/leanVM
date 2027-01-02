@@ -246,8 +246,8 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
       rw [Cut.regions_get, show c437.rs = rsS from rfl, rsS_eq]; rfl) |>.trans ?_) h.align (by omega)
     rw [e' 17 (by decide)]
     exact base17 hA
-  rcases hal.2.1 with ⟨h0', -⟩ | ⟨h0', hH, -, hl⟩
-  · exact .inl (e79.trans h0')
+  rcases hal.2.1 with ⟨h0', -, hr⟩ | ⟨h0', hH, -, hl⟩
+  · exact .inl ⟨e79.trans h0', hr⟩
   have hnbw : NewBlk σ0 m0 σ1 st2.data (g' 79) 384 := by
     rw [e79]
     refine ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩

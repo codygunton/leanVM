@@ -261,9 +261,9 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
       ⟨rfl, trivial⟩ r5 ⟨⟨0, [], depth c.m0 + 8, by decide +kernel, by omega, fun st6 hl6 r6 _ _ ↦ .done _ (.inr ?_)⟩, trivial⟩
     have hx : RefusedExit st6 := refused_raw hl6.2.2.1 (by
       rw [show reg st6.data .rdi = BitVec.ofNat 64 8 from tmpl_reg hl6 (show wNull.S0.reg .rdi = some (.lit 8) by decide +kernel)]
-      decide)
+      decide) ((hown.resolve_right fun h ↦ h.1 hax).2.2)
     exact refused_malloc (i := 1211) (by decide) hx (hl3.2.2.2 ▸ a4.answered (· = 0) hax st6 r6)
-  obtain ⟨hax, rfl⟩ | ⟨-, -, rfl⟩ := hown
+  obtain ⟨hax, rfl, -⟩ | ⟨-, -, rfl⟩ := hown
   · have h := hl5.2.1.1
     change CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st4.data .rax) (reg st4.data .rax)) (BitVec.ofNat 64 0) = false at h
     rw [zero64] at h

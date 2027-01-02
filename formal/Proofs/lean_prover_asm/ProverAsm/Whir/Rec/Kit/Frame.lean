@@ -44,11 +44,11 @@ def OwnSame (own : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop := ∀ b ∈
 def frOf (lim : List (Nat × Nat × Nat)) : List (Nat × Nat) := (lim.filter (·.1 == 0)).map fun p ↦ (p.2.1 - 8, p.2.2 - 8)
 
 /-- A byte that no callee of the call writes, if it is not on the callee's stack: none that the runtime could change at the entry, none of the pool's, none of the caller's blocks. -/
-def Still [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (q : BitVec 64) : Prop :=
+def Still [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (q : BitVec 64) : Prop :=
   ¬ RtMem σ T sc.lines m0.dmem q ∧ ¬ PoolByte σ T pool wp cell sc m0 q ∧ ¬ InRegions ((ps, proverStateBytes) :: blocks) q
 
 /-- **The `A` bytes of arguments on the stack**, above the return address: data memory off all that the call writes. -/
-structure Args [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (A : Nat) : Prop where
+structure Args [Host] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (A : Nat) : Prop where
   wrap : (rspOf m0).toNat + 8 + A ≤ 2 ^ 64
   map : Mapped m0.dmem (off (rspOf m0) 8) A
   still : ∀ i < A, Still σ T pool wp cell sc blocks ps m0 (off (off (rspOf m0) 8) i)
@@ -118,7 +118,7 @@ theorem walk_from (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat
 end
 
 section
-variable [Kraken.Labels] {A : Cut2} {g : Nat → BitVec 64} {d d1 : MachineData} {ret : BitVec 64} {S : SState}
+variable [Host] {A : Cut2} {g : Nat → BitVec 64} {d d1 : MachineData} {ret : BitVec 64} {S : SState}
 
 /-- **Regions that are mapped, do not wrap and are pairwise apart** make a template's environment well formed. -/
 theorem wf_of (h1 : ∀ r ∈ A.regions g, Mapped d.dmem r.1 r.2 ∧ NoWrap r.1 r.2) (h2 : (A.regions g).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) : (A.env g d ret).WFRo where
@@ -164,7 +164,7 @@ end
 /-! ## What stays from a cut to a leaf -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f f' F A : Nat} {q : BitVec 64} {G Gr W : BitVec 64 → Prop} {L : List (Nat × Nat)}
 
 local notation "Kept'" => CallKept rt S σ T pool wp tb cell sc

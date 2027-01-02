@@ -363,6 +363,7 @@ theorem Ctx.slot_apart (hx : Ctx n S S' y cell tasks P inputs W O c m) {a : BitV
   apart_of_not_inRange hx.slot_lt (by omega) hk fun i hi hin ↦ h i hi (hx.slotB_slots (by
     unfold SlotView.SlotB; rw [hx.slotB_len]; exact hin))
 
+omit [Host] in
 /-- **What a block of the trampoline writes**: its frame and the worker's slot. -/
 theorem Ctx.env_wIn [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat} {P : DataMem → Prop} {inputs W O : BitVec 64 → Prop}
     {c : Claim} {m : MachineData} {C : WConf} [h : FrW C S y c m] (hx : Ctx n S S' y cell tasks P inputs W O c m) {env : Env}

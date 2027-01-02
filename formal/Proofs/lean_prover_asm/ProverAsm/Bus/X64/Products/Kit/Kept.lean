@@ -30,7 +30,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **`BodyKept` with RSP `f` below the entry's**, the six registers pushed below the return address. -/
-abbrev KeptAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (f : Nat) (blocks W : List (BitVec 64 × Nat)) (m0 : MachineData)
+abbrev KeptAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (f : Nat) (blocks W : List (BitVec 64 × Nat)) (m0 : MachineData)
     (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   BodyKept rt S σ T pool wp tb cell sc blocks W (rspOf m0 - BitVec.ofNat 64 f) (rbpSlots m0) m0 σ' lines own m
 

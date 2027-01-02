@@ -110,7 +110,7 @@ local macro "wr_d" : tactic => `(tactic| (
   intro a s p ha
   simp only [Directive.interp, Instr.interp, WrOk.exec, AvxOperation.interp, Operation.interp, Operand.interp, RegOrMem.interp, AvxRegOrMem.interp,
     MachineData.setAvx, MachineData.set, MachineData.setAvxReg, AvxShiftCount.interp, AddrExpr.interp,
-    ConstExpr.interp!, BitVec.toAddressSize, BitVec.signed, addr_disp', zeroExtend_64_self, take_64_self, Width.bits, BitVec.setWidth_eq, WrOk.fin, AtMsg]
+    ConstExpr.interp!, MachineData.linear, MachineData.linearAt, BitVec.toAddressSize, BitVec.signed, addr_disp', zeroExtend_64_self, take_64_self, Width.bits, BitVec.setWidth_eq, WrOk.fin, AtMsg]
   first
     | with_reducible exact ha
     | (refine WrOk.loadAvx fun v ↦ ?_; exact ha)
