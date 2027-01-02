@@ -79,7 +79,7 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A : Cut2} (hAc : D
     Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧
         At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2 (rtRel (RelC c))) st1 := by
-  obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
+  obtain ⟨hdf, h30, h31, hlt, hsz, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   rw [hob, List.nil_append] at hrun hpos hdisj
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -227,7 +227,7 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A : Cut2} (hAc : D
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok (σstep S) [] resMC env st2.data) hcov (H' := NoH _)
       (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
-    hdf2, h30, h31, by rw [h76n]; omega, cl, a, lines, pv, σc, sp, pf, ?_, ?_, ?_, ?_, hsc2, hmv2,
+    hdf2, h30, h31, by rw [h76n]; omega, hsz, cl, a, lines, pv, σc, sp, pf, ?_, ?_, ?_, ?_, hsc2, hmv2,
     by rw [h76n]; exact hwh⟩
   · rw [hBc.bounds, List.mem_singleton] at hq
     subst hq

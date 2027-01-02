@@ -69,6 +69,23 @@ theorem quotS_eval [Kraken.Labels] {env : Env} {x : Sym} {d : Nat}
   interval_cases d <;> first | (exfalso; revert hd; decide) |
     simp [quotS, Sym.eval, SBool.eval, CmpOp.apply, hx]
 
+/-- The code's `x < y`, unsigned. -/
+theorem ult_cond [Kraken.Labels] {env : Env} {x y : Sym} {a b : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
+    (hy : y.eval env = BitVec.ofNat 64 b) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
+    (SBool.cmp .ult .W64 x y).eval env = decide (a < b) := by
+  simp only [SBool.eval, CmpOp.apply, low_W64, hx, hy, BitVec.ult, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+/-- A path condition that two evaluations give different values: the path is not taken. -/
+theorem cond_absurd [Kraken.Labels] {env : Env} {b : SBool} {v w : Bool} (h : b.eval env = v)
+    (h' : b.eval env = w) (hne : v ≠ w) : False :=
+  hne (h.symm.trans h')
+
+/-- The code's `x ≠ y` of two terms with one value: false. -/
+theorem ne_cond_self [Kraken.Labels] {env : Env} {x y : Sym} (h : x.eval env = y.eval env) :
+    (SBool.not (.cmp .eq .W64 x y)).eval env = false := by
+  simp [SBool.eval, CmpOp.apply, h]
+
 /-- The code's `x ≤ n` (`jbe`: below or equal). -/
 theorem le_cond [Kraken.Labels] {env : Env} {x : Sym} {d n : Nat}
     (hx : x.eval env = BitVec.ofNat 64 d) (hd : d < 2 ^ 64) (hn : n < 2 ^ 64) :
@@ -100,6 +117,22 @@ theorem low8_merge (x y : BitVec 64) :
   simp only [hi, ite_true, BitVec.getLsbD_setWidth, decide_true, Bool.true_and] at h
   simp only [show i < 64 by omega, decide_true, Bool.true_and]
   exact h
+
+/-- The code's overflow test (`or` of two flags) passes where both flags are clear. -/
+theorem or_flag_clear [Kraken.Labels] {env : Env} {u v : Sym} {c1 c2 : SBool} (h1 : c1.eval env = false) (h2 : c2.eval env = false) :
+    (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 u (.ite c1 (.lit 1) (.lit 0)))
+      (.bin .merge .W8 v (.ite c2 (.lit 1) (.lit 0)))) (.lit 0)).eval env = true := by
+  have hm : ∀ x y : BitVec 64, low .W8 (x.replaceLow (low .W8 y)) = low .W8 y := low8_merge
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, h1, h2, Bool.false_eq_true, ite_false, hm]
+  decide
+
+/-- The code's `n < x` (`seta`), for `x ≤ n`: false. -/
+theorem gt_false [Kraken.Labels] {env : Env} {x : Sym} {d n : Nat} (hx : x.eval env = BitVec.ofNat 64 d) (h : d ≤ n) (hd : d < 2 ^ 64) (hn : n < 2 ^ 64) :
+    (SBool.and (.not (.cmp .ult .W64 x (.lit n))) (.not (.cmp .eq .W64 x (.lit n)))).eval env = false := by
+  have h1 := le_cond hx hd hn
+  simp only [SBool.eval, h, decide_true] at h1 ⊢
+  rw [← Bool.not_or, h1]
+  rfl
 
 theorem isZ24_eval [Kraken.Labels] {env : Env} {s : Sym} (h : isZ24 s = true) :
     s.eval env = 24#64 := by
@@ -246,14 +279,14 @@ theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
 theorem fail_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
-    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) (hrdi : S.reg .rdi = some (.lit 8))
-    {i : Nat} (hi : i = 646 ∨ i = 2580) (hpc : st'.pc = Host.addrOf (k + i)) :
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) {a : Nat} (hrdi : S.reg .rdi = some (.lit a))
+    {i : Nat} (hi : i ∈ failSites) (hpc : st'.pc = Host.addrOf (k + i)) (ha : BitVec.ofNat 64 a ≠ 0 := by decide) :
     Eventually (step1 Host.exe) FailStop st' := by
   obtain ⟨d, pc⟩ := st'
   simp only at hpc
   subst hpc
   obtain ⟨h1, h2⟩ := leaf_below hA h0 hm hrsp
-  exact fail_at hp hi h1 h2 (by rw [show reg d .rdi = _ from hm.regs .rdi _ hrdi]; show (8 : BitVec 64) ≠ 0; decide)
+  exact fail_at hp hi h1 h2 (by rw [show reg d .rdi = _ from hm.regs .rdi _ hrdi]; exact ha)
 
 /-- The frame's region is `16`-aligned. -/
 theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016)) :
@@ -367,7 +400,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) :
 
 /-- **A division `24 / depth`** at a cut `A` (directive `A.i`, `divb r`, `r` holding `depth`), RAX
 `24`, to the cut `B` whose RAX is the quotient's ghost `j`. -/
-theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {j : Nat} {r : Reg64}
+theorem div_step {O : BitVec 64 → Prop} {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {j : Nat} {r : Reg64}
     (hp : Placed code k) (he : Entry c) (hcode : WitnessProve.code[A.i]? = some (divbDir r))
     (hBi : B.i = A.i + 1)
     (hB0 : B.rs[0]? = some (17, 2016)) (hlen : B.rs.length ≤ 8)
@@ -375,12 +408,12 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
     (hr14 : A.S.reg r = some (.var 30))
     (hok : edgeOkF 18 [] A B 8 (afterDivb A.S j) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c)))
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 O NoH A PA g st (rtRel (RelC c)))
     (h30 : g 30 = BitVec.ofNat 64 c.w.shape.depth)
     (hj : g j = BitVec.ofNat 64 (24 / c.w.shape.depth))
     (hrax : st.data.regs.get64 .rax = 24#64)
     (hP : ∀ d, d.dmem = st.data.dmem → d.df = st.data.df → PB g d) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B PB g st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 O NoH B PB g st' (rtRel (RelC c))) st := by
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hm := hA.m
   have hpc := hA.pc

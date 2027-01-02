@@ -42,7 +42,7 @@ theorem whole_1658 (c : Call)
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     {a : OpenMoved} (heq : a.eq = eqM c) (hai : a.ai = atM c) :
     Whole c pl a 0 (claim0M c) (observed (sp1 c) (cvM c)) (c.pf ++ (cvM c).toBytes) := by
-  refine Cont.intro fun r h ↦ ?_
+  refine ⟨heq, hai, .first, Cont.intro fun r h ↦ ?_⟩
   unfold ProverAsm.Model.KeccakGkr.Witness.WitnessM.prove
   rw [drive_bind, ProverAsm.Model.KeccakGkr.Ps.sampleVec, drive_sampleN, Option.bind_some,
     drive_bind, ProverAsm.Model.KeccakGkr.Ps.addScalar, drive_sendE, Option.bind_some,

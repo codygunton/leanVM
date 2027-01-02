@@ -55,7 +55,7 @@ theorem c398_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
         (by decide) (by decide) (by decide) (by decide)
         (fun _ _ ↦ ⟨rfl, fun j hj ↦ absurd hj (by omega)⟩) rfl rfl rfl rfl rfl hm hpc wm0
         e398_414 e398_414_cov (zero69 (not_eval_true hc.1)))),
-      fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r1 w398_rdi (.inl rfl) hpc).mono fun _ h ↦ .inl ⟨(zero_of (not_eval_false hc.1)), h⟩,
+      fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r1 w398_rdi (by decide) hpc).mono fun _ h ↦ .inl ⟨(zero_of (not_eval_false hc.1)), h⟩,
       trivial⟩
 
 /-- **Table `0` without its last slot weighted, into table `1`'s first slot** (`c361` to `c457`). -/

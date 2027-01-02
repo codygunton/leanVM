@@ -28,7 +28,7 @@ pool's `drain`, with room for the claim's call of `__tls_get_addr`; `posix_memal
 def ValueH [Host] (c : Call) : Prop :=
   (∃ kT, Placed OpenAtInstanceClosure1.code kT) ∧ WorkerIdx c ∧
     (∃ Sd, DrainSpecMachine c.rt Sd c.X.cell c.X.off ∧ c.rt.budget + 80 ≤ Sd ∧ Sd + drainFrame + 8 ≤ c.S) ∧
-    PosixMemalignSpec c.rt c.S
+    PosixMemalignSpec c.rt c.S ∧ ProverAsm.Runtime.FewThreads c.X.T
 
 end
 
@@ -49,9 +49,8 @@ theorem value_1406_1529 (hp : Placed WitnessProve.code k) (he : Entry c) (hH : V
 
 /-- **From the `AtInstance` stored to the value** (`1239 → 1590`). -/
 theorem value_1239_1590 : Value1590Stmt ValueH := fun hp he hH hA ↦ by
-  refine (to1272 hp he hA).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
-  refine (c1272T_walk hp he hH.2.2.2 (c1272T_step he h)).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
-  refine (zero_steps hp he h).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
+  refine thenRun (to1272 hp he hA) fun _ ⟨_, h⟩ ↦ ?_
+  refine andThen (back_fails posix_call rfl rfl (c1272T_walk hp he hH.2.2.2.2 hH.2.2.2.1 (c1272T_step he h)) fun _ _ h ↦ zero_steps hp he h) fun _ ⟨_, h⟩ ↦ ?_
   exact (c1394_step hp he h).bind fun _ h ↦ (value_1406_1529 hp he hH h).bind fun _ h ↦ (xor_steps hp he h).mono fun _ h ↦ .inr h
 
 end

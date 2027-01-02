@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Runtime.X64.ReserveFs
 import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
@@ -28,6 +29,7 @@ open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement.Transcript (observed)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverAsm.Statement.RawVec (ReservePreFor ReservePostFor)
 
 /-! ## Facts -/
@@ -153,13 +155,14 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **Without room**: the leaf of `.LBB220_291` at the count `n` that calls
 `do_reserve_and_handle(&proof, len, 24)`; the call stops, or returns to `c2431` with `P2431`. -/
-theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n < 4)
+theorem grow_leaf (he : Entry c) (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop True c.rt c.S) {n : Nat} (hn4 : n < 4)
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n)
     (hm : Match ((c1610k n).envAt k g st.data) (w1610S n 0) st1.data)
+    (hroom : roomC.eval ((c1610k n).envAt k g st.data) = true) (hpf : c.pf.length < 2 ^ 31) (hrs : Reaches st st1)
     (hpc : Stop.Ok ((c1610k n).envAt k g st.data) k st1 (.call reserveSym c2431.i)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ AtStop st2 ∨
+    Eventually (step1 Host.exe) (fun st2 ↦ Refused k st st2 ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hfw, h432, h440, hrbx, hW⟩ := w1610_store n hn4 0 (by decide)
   obtain ⟨r8, rdi8, rdx8, rsi8, -, -⟩ := w1610_ok n hn4
@@ -196,7 +199,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     rw [Env.base_eq h3]
     rfl
   obtain ⟨⟨lines0, σ0, hr0⟩, -, -⟩ := hP.pa.run
-  obtain ⟨-, -, hlen⟩ := proofVec_loads h3 hr0.ps
+  obtain ⟨hcap, -, hlen⟩ := proofVec_loads h3 hr0.ps
   have hle0 : c.pf.length ≤ c.h.proof.cap.toNat := hr0.ps.2.1.1.2.2.2
   have hlt : c.pf.length < 2 ^ 64 := Nat.lt_of_le_of_lt hle0 c.h.proof.cap.isLt
   have hrsi : (reg st1.data .rsi).toNat = c.pf.length := by
@@ -244,11 +247,15 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     · rw [List.mem_singleton] at hx
       subst hx
       exact he.ps_not_prov (hrdiIn p hin) (prov_of_born (hr.born (.inl ho)))
+  have hfew : c.h.proof.cap.toNat < (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat ∧ (reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat < 2 ^ 62 := by
+    rw [hrsi, hrdx]
+    exact ⟨full_of hcap hlen hle0 hroom, by omega⟩
   have hcv := cvM_eq (env := env) hP.pa.acc hP.pa.ai.sumsLen.1
-  refine (At2.callS (Stp := AtStop) (B := c2431) (P' := P2431 c) (H' := NoH) hA hm hpc
-    (hR σc c.h.proof) hpre rfl (σ := σCv (w1610S n 0)) (res := []) (resM := []) (p := 8)
+  refine sub_back (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))) hrs hpc ((At2.callS (Stp := AllocAbort)
+    (Pc := fun m ↦ ReservePreFor 1 1 false c.rt c.S σc c.h.proof m ∧ c.h.proof.cap.toNat < (reg m .rsi).toNat + (reg m .rdx).toNat ∧ (reg m .rsi).toNat + (reg m .rdx).toNat < 2 ^ 62) (B := c2431) (P' := P2431 c) (H' := NoH) hA hm hpc
+    (fun m' hm' ↦ (hR σc c.h.proof m' hm'.1 fun _ ↦ hm'.2).mono fun _ h ↦ h.imp_right fun h ↦ .of_stop (h.2 trivial)) ⟨hpre, hfew⟩ rfl (σ := σCv (w1610S n 0)) (res := []) (resM := []) (p := 8)
     (lim := limA) (clim := reserveLim) (cp := []) (Rc := RcOfT c env) (e2431 n hn4)
-    fun st2 hpost ↦ ?_).mono fun st2 h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
+    fun st2 hpost ↦ ?_).mono fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩)
   have hgC : gC (σCv (w1610S n 0)) [] [] env st2.data = g' := funext fun _ ↦ rfl
   obtain ⟨σ2, pv2, hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hpost
   have hf := Frame.of_postRel hrp fun _ h ↦ .inr h
@@ -453,42 +460,43 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **`.LBB220_291` at the count `n`**: the slot's store, then the leaf with room (`room_leaf`) or
 `do_reserve_and_handle` (`grow_leaf`, `c2431_step`), to `c1651`, or a stop. -/
-theorem slot_k (hp : Placed WitnessProve.code k) (he : Entry c) (hR : ReserveSpec c.rt c.S)
+theorem slot_k (hp : Placed WitnessProve.code k) (he : Entry c) (hR : ProverAsm.Runtime.X64.ReserveFs.ReserveStop True c.rt c.S) (hpf : c.pf.length < 2 ^ 31)
     {n : Nat} (hn4 : n < 4) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
       ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st := by
   have L0 : ∀ st1, Match ((c1610k n).envAt k g st.data) (w1610S n 0) st1.data →
+      roomC.eval ((c1610k n).envAt k g st.data) = true → Reaches st st1 →
       Stop.Ok ((c1610k n).envAt k g st.data) k st1 (.call reserveSym c2431.i) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-        ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hpc ↦
-    (grow_leaf he hR hn4 hA hn hm hpc).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h))
+      Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
+        ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hroom hrs hpc ↦
+    (grow_leaf he hR hn4 hA hn hm hroom hpf hrs hpc).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h))
       fun ⟨_, h⟩ ↦ (c2431_step hp he h).mono fun _ h ↦ .inr h
   have L1 : ∀ st1, Match ((c1610k n).envAt k g st.data) (w1610S n 1) st1.data →
       roomC.eval ((c1610k n).envAt k g st.data) = false →
       st1.pc = Host.addrOf (k + c1651.i) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ Refused k st st' ∨
         ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hc hpc ↦
     .done _ (.inr ⟨_, room_leaf he hn4 hA hn hm hc hpc⟩)
   interval_cases n
-  · exact At2.walk hp hA w1610a ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ L0 st1 hm hpc,
-      fun st1 ⟨hm, hc, hpc⟩ ↦ L1 st1 hm hc.1 hpc, trivial⟩
-  · exact At2.walk hp hA w1610b ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ L0 st1 hm hpc,
-      fun st1 ⟨hm, hc, hpc⟩ ↦ L1 st1 hm hc.1 hpc, trivial⟩
-  · exact At2.walk hp hA w1610c ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ L0 st1 hm hpc,
-      fun st1 ⟨hm, hc, hpc⟩ ↦ L1 st1 hm hc.1 hpc, trivial⟩
-  · exact At2.walk hp hA w1610d ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ L0 st1 hm hpc,
-      fun st1 ⟨hm, hc, hpc⟩ ↦ L1 st1 hm hc.1 hpc, trivial⟩
+  · exact walkReach hp hA w1610a ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ hrs ↦ L0 st1 hm hc.1 hrs hpc,
+      fun st1 ⟨hm, hc, hpc⟩ _ ↦ L1 st1 hm hc.1 hpc, trivial⟩
+  · exact walkReach hp hA w1610b ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ hrs ↦ L0 st1 hm hc.1 hrs hpc,
+      fun st1 ⟨hm, hc, hpc⟩ _ ↦ L1 st1 hm hc.1 hpc, trivial⟩
+  · exact walkReach hp hA w1610c ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ hrs ↦ L0 st1 hm hc.1 hrs hpc,
+      fun st1 ⟨hm, hc, hpc⟩ _ ↦ L1 st1 hm hc.1 hpc, trivial⟩
+  · exact walkReach hp hA w1610d ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ hrs ↦ L0 st1 hm hc.1 hrs hpc,
+      fun st1 ⟨hm, hc, hpc⟩ _ ↦ L1 st1 hm hc.1 hpc, trivial⟩
 
 /-- **The scalar reduced into the sponge's slot; `do_reserve_and_handle` without room**
 (`1610 → 1651`), from `do_reserve_and_handle`'s contract. -/
-theorem add_slot {H : Call → Prop} (hH : ∀ c, H c → ReserveSpec c.rt c.S) : AddSlotStmt H := by
+theorem add_slot {H : Call → Prop} (hH : ∀ c, H c → ProverAsm.Runtime.X64.ReserveFs.ReserveStop True c.rt c.S ∧ c.pf.length < 2 ^ 31) : AddSlotStmt H := by
   intro k c g st hp he hHc hA
   have hP := hA.p
   have h124 : g 124 = BitVec.ofNat 64 (preAbs (sp1 c)).pending.length :=
     BitVec.eq_of_toNat_eq (by rw [hP.count, toNat_ofNat_lt (by have := hP.lt; omega)])
-  exact slot_k hp he (hH _ hHc) hP.lt (c1610_toK he hA hP.tab h124) rfl
+  exact slot_k hp he (hH _ hHc).1 (hH _ hHc).2 hP.lt (c1610_toK he hA hP.tab h124) rfl
 
 end
 

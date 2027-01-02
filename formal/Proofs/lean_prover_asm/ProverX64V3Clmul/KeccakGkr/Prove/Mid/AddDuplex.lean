@@ -200,12 +200,12 @@ theorem c1608_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **`.LBB220_288`** (`c1598`): a grind's challenge waiting panics; four scalars waiting,
 `duplex` (`c1608`, then `c1610`); else `c1610`. -/
-theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : DuplexSpec)
+theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hg0 : c.sp.ground = none) (hD : DuplexSpec)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st' (rtRel (RelC c))) st := by
-  obtain ⟨r16, cWm1, cWm2⟩ := w1598_mu
+  obtain ⟨-, cWm1, cWm2⟩ := w1598_mu
   obtain ⟨r8, rdi8, rsi8, cW1, cW2⟩ := w1598_ok
   have hP := hA.p
   let env := c1598.envAt k g st.data
@@ -216,7 +216,8 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
   have hcount : env.load 3 232 8 = BitVec.ofNat 64 (sp1 c).pending.length := load_count hfs
   have hle4 := fsAt_count_le hfs
   refine At2.walk hp hA w1598 ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r16 (by decide) hpc).mono fun _ h ↦ .inl h,
+    ⟨fun _ ⟨_, hc, _⟩ ↦ absurd (load_of_ground_none hfs (sp1_ground hg0))
+        (ne_of_cmpNot (x := .load 3 0 8) hc.1),
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- fewer than four scalars waiting
     have h4 := ne_of_cmpNot hc.1
@@ -225,7 +226,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
     have hn4 : (sp1 c).pending.length ≠ 4 := fun he4 ↦ h4 (by
       show env.load 3 232 8 = _; rw [hcount, he4])
     have hpre : preAbs (sp1 c) = sp1 c := by simp only [preAbs, hn4, ↓reduceIte]
-    refine .done _ (.inr ⟨_, edge_stepTab (B := c1610) (PB := P1610 c) he hA rfl tabRs_pre rfl hm
+    refine .done _ (⟨_, edge_stepTab (B := c1610) (PB := P1610 c) he hA rfl tabRs_pre rfl hm
       hpc cW1 e1610a e1610a_cov (by decide) rfl rfl rfl rfl rfl ((gOf_keep (by decide)).trans hP.tab)
       fun hk hs hdf ↦ ?_⟩)
     refine ⟨?_, ?_, by rw [hpre]; omega, hgr, (gOf_keep (by decide)).trans hP.tab⟩
@@ -344,7 +345,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
     have hk01' := hk01
     refine (At2.call hA hm hpc (hD (sp1 c)) hpre rfl (σ := []) (res := []) (resM := [])
       (p := 9) (lim := lim0) (clim := duplexLim) (cp := []) (Rc := RcOf c env) e1608
-      fun st2 hq ↦ ?_).bind fun _ h ↦ (c1608_step hp he h).mono fun _ h ↦ .inr h
+      fun st2 hq ↦ ?_).bind fun _ h ↦ c1608_step hp he h
     obtain ⟨-, hfs2, hsame, hsv, hdf2⟩ := hq
     rw [hrsi] at hfs2
     have hgg : gC [] [] [] env st2.data = g := rfl
@@ -424,9 +425,9 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
       exact ⟨hpa1.state he hsv.2 hsame hW hfs2 hmu hdf2, h4', hgr, hP.tab⟩
 
 /-- **`1590 → 1610`**: the accumulators freed, `duplex` if four scalars wait. -/
-theorem add_free {H : Call → Prop} (hH : ∀ c, H c → FreeSpec c.rt c.S ∧ DuplexSpec) :
+theorem add_free {H : Call → Prop} (hH : ∀ c, H c → FreeSpec c.rt c.S ∧ DuplexSpec ∧ c.sp.ground = none) :
     AddFreeStmt H := fun hp he hHc hA ↦
-  (c1590_step hp he (hH _ hHc).1 hA).bind fun _ ⟨_, h⟩ ↦ c1598_step hp he (hH _ hHc).2 h
+  thenRun (c1590_step hp he (hH _ hHc).1 hA) fun _ ⟨_, h⟩ ↦ (c1598_step hp he (hH _ hHc).2.2 (hH _ hHc).2.1 h).mono fun _ ↦ .inr
 
 end
 

@@ -19,6 +19,7 @@ From `sample_vec`'s return (`c64`) to the point's buffer (`c104`): the point's l
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
+open ProverAsm.Contract.Prove.Cut (RefusedExit)
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
@@ -327,8 +328,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g' st' (rtRel (RelC c))) st := by
+    Eventually (step1 Host.exe) (Back k c (Out c) st "malloc" c94 (P94 c)) st := by
   have hP := hA.p
   obtain ⟨r0, r3, c1, c2, cW⟩ := w64_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -337,11 +337,14 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
   let env := c64.envAt k g st.data
   have hlen : lenS.eval env = BitVec.ofNat 64 (ptLen c) := lenS_eval hP.len hP.g31 (by omega)
   have h24 : (times24 lenS).eval env = BitVec.ofNat 64 (24 * ptLen c) := times24_eval hlen
-  refine At2.walk hp hA w64 ⟨trivial, trivial, rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
+  refine walkReach hp hA w64 ⟨trivial, trivial, rfl, trivial, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ _ ↦ ?_,
+      fun st' ⟨_, hc, _⟩ _ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ hr ↦ ?_, fun st' ⟨_, hc, _⟩ _ ↦ ?_,
       trivial⟩
+  · -- fewer than `4` variables: impossible.
+    have h := (ult_cond (env := c64.envAt k g st.data) (x := .var 31) (y := .lit 4) (b := 4) hP.g31 rfl (by have := he.nLog59; omega) (by decide)).symm.trans hc.1
+    simp only [decide_eq_true_eq] at h
+    omega
   · -- `24 L = 0`: impossible.
     have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (times24 lenS) (times24 lenS)) (.lit 0)).eval
         env = true := hc.1
@@ -350,6 +353,11 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
       beq_iff_eq] at hz
     have := congrArg BitVec.toNat hz
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+    omega
+  rotate_left
+  · -- a length whose `24` bytes each overflow: impossible.
+    have h := (le_cond hlen (by omega) (by decide)).symm.trans hc.1
+    simp only [decide_eq_false_iff_not] at h
     omega
   · -- the point's `malloc`.
     have hb0 := region0 hA (A := c64) rfl
@@ -367,7 +375,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
         (hm.df.trans rfl)
     obtain ⟨lines1, σc, hrun1⟩ := hP1.run
     have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
-    refine (At2.call hA hm hpc (hmal σc) ⟨hpre, by
+    refine back_of hr hpc hr1 rfl rfl rfl ((At2.call hA hm hpc (hmal σc) ⟨hpre, by
       have hb := ptLen_bounds he
       show (st1.data.regs.get64 .rdi).toNat > 0
       rw [hdi]
@@ -375,7 +383,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega, (by call_rule hP1.df)⟩ rfl (σ := σ94) (res := [(.rax, 38)])
       (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) e94
-      fun st2 hq ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
+      fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩)
     obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
     set g' := gC σ94 [(.rax, 38)] [] env st2.data with hgdef
     have hg : ∀ j, j ≠ 38 → j ≠ 40 → j ≠ 41 → g' j = g j := by
@@ -504,12 +512,12 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From `c94`**: the buffer is null, a stop; else the point's buffer (`c104`). -/
 theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (reg st.data .rax = 0 ∧ RefusedExit st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   refine At2.walk hp hA w94 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm w94_ok (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, hc, hpc⟩ ↦ null_leaf hp hA rfl hm w94_ok w94_rdi (by decide) hpc rfl (by have := hc.1; simpa only [SBool.eval, Bool.not_eq_false'] using this),
       trivial⟩
   let env := c94.envAt k g st.data
   have hne : g 38 ≠ 0 := by
