@@ -28,7 +28,7 @@ open ProverAsm.Statement (ElemsAt F192At)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes of the values `vs`: `24` per element from each one's address. -/
 def ValByte (vs : List (Nat × List LeanVM.Parameters.E)) (p : BitVec 64) : Prop :=
@@ -215,7 +215,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
   have hgj : gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data j = reg st2.data .rax := by
     simp [gC]
   have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hold : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
@@ -459,7 +459,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
   have hgj : gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data j = reg st2.data .rax := by
     simp [gC]
   have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hold : ∀ b ∈ bl, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →

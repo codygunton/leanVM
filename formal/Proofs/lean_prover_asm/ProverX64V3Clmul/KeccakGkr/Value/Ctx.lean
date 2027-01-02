@@ -108,7 +108,7 @@ structure Cx.Ok [Host] (x : Cx) : Prop where
   num : NumSeen x.S (VJ x.E x.M) x.tb x.c.worker x.m0
 
 /-- A region that the claim only reads, data memory at the entry. -/
-def Rg [Kraken.Labels] (x : Cx) (r : BitVec 64 × Nat) : Prop :=
+def Rg [Host] (x : Cx) (r : BitVec 64 × Nat) : Prop :=
   0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ i < r.2, x.Fix (r.1 + BitVec.ofNat 64 i) ∧ (x.m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome
 
 /-- **The memory that the body keeps**: the claim's stack and accumulator are data memory, the bytes that the claim only reads and the return address

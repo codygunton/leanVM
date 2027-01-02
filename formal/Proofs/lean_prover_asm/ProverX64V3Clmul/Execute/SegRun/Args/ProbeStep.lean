@@ -266,9 +266,8 @@ theorem loaded_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat
     omega
 
 section
-variable [Kraken.Labels] {E : Env} {R : Nat}
+variable {E : Env} {R : Nat}
 
-omit [Host] in
 /-- The mask with its lowest bit cleared (`blsr`'s idiom), and its test. -/
 theorem eval_nextHit (h : E.vars 51 = BitVec.ofNat 64 R) (h1 : 1 ≤ R) (hR : R < 2 ^ 16) :
     nextHitT.eval E = BitVec.ofNat 64 (R &&& (R - 1)) ∧
@@ -277,7 +276,7 @@ theorem eval_nextHit (h : E.vars 51 = BitVec.ofNat 64 R) (h1 : 1 ≤ R) (hR : R 
   let E' : Env := { E with regs := fun _ => E.vars 51 }
   ⟨eval_clrLowOf (env := E') (b := .rax) h h1 hR, eval_zBOf (env := E') (b := .rax) h h1 hR⟩
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 theorem and_pred_lt (h : 1 ≤ R) : R &&& (R - 1) < R := Nat.lt_of_le_of_lt Nat.and_le_right (by omega)
 
 end

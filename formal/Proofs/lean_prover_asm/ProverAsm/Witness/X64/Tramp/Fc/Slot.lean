@@ -34,7 +34,7 @@ def InpOk (x : Ctx) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   decodeInputs (g 32) 512 d = inputsOf x (g 25).toNat
 
 /-- At the gather's end (`c120`): the gather's start's facts, the inputs gathered. -/
-def P120 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P120 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P52 x g d ∧ InpOk x g d.dmem
 
 /-- Two words whose bytes agree are equal. -/

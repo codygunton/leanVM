@@ -57,14 +57,15 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
     (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659) (fun _ ↦ mal (g 127) (8 * wdT j) ++ hdB hT q cT p c bl)
       (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' (70 + j)).toNat = 0 ∧
-        (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g st) :
+        (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (RdE rows lb lm P hT q cT p c j pv) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [710]) (jt := J) (shape2 (uG j hj)) ⟨rfl, trivial, trivial⟩ ⟨fun st1 hh ↦ ?_,
     fun st1 hh ↦ ?_, trivial⟩
   · obtain ⟨hm, hpc⟩ := holds_get hh
     exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inr ⟨rfl,
-      regs_get (yF j hj).2 (q := (.rdi, .lit 8)) (by simp)⟩))))
+      regs_get (yF j hj).2 (q := (.rdi, .lit 8)) (by simp)⟩)
+      ((hA.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.2.1 ((null_test (.var 127) hh.2.1.1).mpr rfl)))))
   have hne : g 127 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 127) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   rw [mal_ne hne] at hA
@@ -93,7 +94,7 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
   refine ⟨h4.move hP (Nat.le_of_lt hj) (gOf_kg (by decide)) (fun i hi ↦ gOf_other (keepF i (List.mem_append_left _ hi)))
     fun _ _ ↦ rfl, ghostsF h123, gOf_other (keepF 127 (by decide)), fun i hi ↦ ?_⟩
   rw [h0]
-  refine ProverAsm.Bus.X64.UsizeAt.of_eq (h3 hne i hi) fun x hx ↦ hd0 _ (inRegions_append.mpr (.inl
+  refine ProverAsm.Bus.X64.UsizeAt.of_eq (h3.2 hne i hi) fun x hx ↦ hd0 _ (inRegions_append.mpr (.inl
     (inRegions_one.mpr ?_)))
   show InRange (g 127) (8 * wdT j) (off (off (g 127) (8 * i)) x)
   rw [ProverAsm.Bus.X64.LayoutOf.Body.off_off]
@@ -102,7 +103,7 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
 /-- **After `malloc`**: the table closed, the new block open. -/
 theorem step636 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636) (fun _ ↦ mal (g 127) (8 * wdT j) ++ hdB hT q cT p c bl)
-      (OpT rows lb lm P hT q cT p c j bl) g st) :
+      (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses)) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e638 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧
         g 123 = off q (104 * j) ∧ g 127 = pv) g' st1) ∨ Stp st1) st := by
@@ -110,7 +111,8 @@ theorem step636 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j 
     fun st1 hh ↦ ?_, trivial⟩
   · obtain ⟨hm, hpc⟩ := holds_get hh
     exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inr ⟨rfl,
-      regs_get (yF j hj).1 (q := (.rdi, .lit 8)) (by simp)⟩))))
+      regs_get (yF j hj).1 (q := (.rdi, .lit 8)) (by simp)⟩)
+      ((hA.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2 ((null_test (.var 127) hh.2.1.1).mpr rfl)))))
   have hne : g 127 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 127) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   rw [mal_ne hne] at hA
@@ -123,7 +125,7 @@ theorem step636 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j 
   · obtain rfl := List.mem_singleton.mp hr
     obtain ⟨-, hw, -⟩ := H.apart.2.2 _ (H.block (b := (g 127, 8 * wdT j)) (by simp))
     exact ⟨by show 0 < 8 * wdT j; omega, hw, fun a ha ↦ ⟨_, by simp, ha⟩⟩
-  have h1 := H.box _ fun _ _ _ ↦ rfl
+  have h1 := (H.box _ fun _ _ _ ↦ rfl).1
   have hd0 : Agr (hdB hT q cT p c bl) st1.data.dmem d := fun a ha ↦
     hd a (inRegions_append.mpr (.inr ha)) fun h ↦ H.off_other (l := [(g 127, 8 * wdT j)]) (r := hdB hT q cT p c bl)
       .rfl h ha

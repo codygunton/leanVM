@@ -136,8 +136,8 @@ theorem open_words {A : Cut2} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy
 /-- **`calloc`** of one times `n` bytes. -/
 theorem callocTo (h : CallocSpec rt S) {n : Nat} (hn : 8 ≤ n) :
     CTo Stp rt S "calloc" (fun _ ↦ []) (fun _ ↦ []) [] (fun _ m ↦ (reg m .rdi).toNat = n ∧ (reg m .rsi).toNat = 1)
-      fun _ came m' ↦ came = mal (reg m' .rax) n ∧ (reg m' .rax ≠ 0 → Al8 (reg m' .rax) ∧
-        BytesAt m'.dmem (reg m' .rax) (List.replicate n 0)) := by
+      fun _ came m' ↦ came = mal (reg m' .rax) n ∧ ((reg m' .rax = 0 → Host.refuses) ∧ (reg m' .rax ≠ 0 → Al8 (reg m' .rax) ∧
+        BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) := by
   intro σ m ⟨hc, h1, h2⟩
   have hnn : (reg m .rdi).toNat * (reg m .rsi).toNat = n := by rw [h1, h2, Nat.mul_one]
   refine (h σ m ⟨hc.pre, by rw [hnn]; omega, .of hc.al hc.df⟩).mono fun st ⟨e1, e2, ⟨σ2, ⟨hpost, hres, hhole⟩, hz⟩, hdf⟩ ↦
@@ -156,8 +156,8 @@ theorem callocTo (h : CallocSpec rt S) {n : Nat} (hn : 8 ≤ n) :
       obtain rfl := List.mem_singleton.mp hb
       obtain ⟨i, hi, rfl⟩ := range_offset ha
       exact (hh.2.2 i hi).1.imp_right fun h ↦ h.resolve_right id
-  · intro h0
-    rw [hnn] at hres hz
+  · rw [hnn] at hres hz
+    refine ⟨fun h0 ↦ ProverAsm.Runtime.cause_of_null hres h0, fun h0 ↦ ?_⟩
     rcases hres with ⟨h0', -⟩ | ⟨-, -, hal, -⟩
     · exact absurd h0' h0
     · exact ⟨hal 3 (by decide) (by omega), (hz h0).2⟩
@@ -257,7 +257,7 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
       (OpT rows lb lm P hT q cT p c j bl) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
         (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧
-          (g' (70 + j)).toNat = 0 ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
+          (g' (70 + j)).toNat = 0 ∧ (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
       Stp st1) st := by
   obtain ⟨-, hw0, -, hw1⟩ := ln_succ j hj
   obtain ⟨x0, x1⟩ := yE j hj
@@ -269,7 +269,7 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
   have hb8 : blks (nbT []) (b622 j 653 659) g = [(g 123, 104)] := rfl
   refine (AtO.callH (Stp := Stp) (B := e636 j 659) (P' := fun came g' d ↦ came = mal (g' 127) (8 * wdT j) ∧
     OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' (70 + j)).toNat = 0 ∧
-      (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) e.ok hA hm hpc
+      (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) e.ok hA hm hpc
     (callocTo hcal (n := 8 * wdT j) (by omega)) k1 k2 e.hS (gv := []) .rfl (fun a h ↦ ?_)
     (fun _ _ _ _ hb ↦ nomatch hb) .nil (fun a ha ↦ (inRegions_nil ha).elim) (fun a ⟨_, h, _⟩ ↦ nomatch h)
     (fun _ _ _ ↦ ⟨?_, ?_⟩) fun σ came d2 H h1 hs hno d' hd' ↦ ?_).mono fun st2 h ↦ h.imp_left fun ⟨came, g', hB⟩ ↦ ?_
@@ -287,12 +287,12 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
     have hO : OpT rows lb lm P hT q cT p c j bl g d' := H.box d' fun a ha hn ↦
       (hd' a (inRegions_append.mpr (.inr ha)) hn).trans (hs a ha)
     refine ⟨by rw [e127]; exact h1, hO.ghosts hP (Nat.le_of_lt hj) (hkg d2) fun i hi ↦ gC_other (keep127 i hi), ?_,
-      ?_⟩
+      by rw [e127]; exact h2.1, ?_⟩
     · rw [hkg d2 (70 + j) (by omega) (by omega), h0]
       rfl
     · rw [e127]
       intro hne i hi
-      obtain ⟨-, hz⟩ := h2 hne
+      obtain ⟨-, hz⟩ := h2.2 hne
       have hc : ∀ x < 8 * wdT j, d'.get? (off (reg d2 .rax) x) = some 0 := fun x hx ↦ by
         have hin : InRegions came (off (reg d2 .rax) x) := by
           rw [h1, mal_ne hne]
@@ -315,16 +315,18 @@ theorem step631 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (b622 j 631 636) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636)
-      (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (OpT rows lb lm P hT q cT p c j bl) g' st1) st := by
+      (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl)
+      (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses)) g' st1) st := by
   obtain ⟨-, hw0, -, hw1⟩ := ln_succ j hj
   obtain ⟨x0, x1⟩ := yE j hj
   refine At2.walk e.hp hA (cuts := []) (jt := J) (shape1 (uE1 j hj)) ⟨rfl, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
   obtain ⟨hm, hpc⟩ := holds_get hh
   obtain ⟨k1, k2⟩ := bAnd (vE1 j hj)
   refine (AtO.alloc (B := e636 j 636) (j := 127) (sz := 8 * wdT j) (bl' := fun g' ↦ mal (g' 127) (8 * wdT j) ++
-    hdB hT q cT p c bl) (P' := OpT rows lb lm P hT q cT p c j bl) e.ok hA hm hpc hmal e.hS k1 k2 ?_ (by omega)
-    (fun d2 ↦ rfl) fun d2 d _ hq ↦ hq.ghosts hP (Nat.le_of_lt hj) (fun i _ hi ↦ gC_low (by decide) hi)
-      fun i hi ↦ gC_other (keep127 i hi)).mono fun st2 ⟨g', hB⟩ ↦ ⟨g', hB.cst⟩
+    hdB hT q cT p c bl) (P' := fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses))
+    e.ok hA hm hpc hmal e.hS k1 k2 ?_ (by omega)
+    (fun d2 ↦ rfl) fun d2 d ha hq ↦ ⟨hq.ghosts hP (Nat.le_of_lt hj) (fun i _ hi ↦ gC_low (by decide) hi)
+      (fun i hi ↦ gC_other (keep127 i hi)), ha.1⟩).mono fun st2 ⟨g', hB⟩ ↦ ⟨g', hB.cst⟩
   rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (regs_get x1 (q := (.rdi, .lit (8 * wdT j))) (by simp))]
   exact ofNat_toNat' (by omega)
 
@@ -335,9 +337,9 @@ theorem step622 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hc
       (OpT rows lb lm P hT q cT p c j bl) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
         (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧
-          (g' (70 + j)).toNat = 0 ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
+          (g' (70 + j)).toNat = 0 ∧ (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
       (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636) (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl)
-        (OpT rows lb lm P hT q cT p c j bl) g' st1) ∨ Stp st1) st := by
+        (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses)) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [631, 653]) (jt := J) (shape2 (uE j hj)) ⟨trivial, trivial, trivial⟩
       ⟨fun st1 hh ↦ ?_,
     fun st1 hh ↦ ?_, trivial⟩
