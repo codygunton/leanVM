@@ -33,7 +33,7 @@ open ProverAsm.Witness.Commit (Ent w LayOk usizeAt_of noWrap_of)
 open ProverAsm.Witness.LaterCall (σL)
 open ProverAsm.Witness.Grown hiding At
 open ProverAsm.Witness.WarmProve (ThreadFacts scW cellW)
-open ProverX64V3Clmul.Shim.ProveJoin.Rows
+open ProverX64V3Clmul.Shim.ProveJoin.Rows ProverX64V3Clmul.Shim.ProveJoin.Examples
 open ProverAsm.Witness.StepState
 open ProverX64V3Clmul.Runtime.Witness.Joint (blocksAt nexts)
 open ProverX64V3Clmul.Shim.ProveJoin.BusTables hiding fw
@@ -73,12 +73,23 @@ def regsR : List (BitVec 64 × Nat) := (fA 1712, 24) :: (aR, 288) :: (List.range
 
 end
 
-theorem regsR_ok : LayOk regsR ∧ (∀ r ∈ regsR, r = (fA 1712, 24) ∨ r ∈ newR) ∧ ∀ r ∈ regsN, Apart r.1 r.2 (fA 1712) 24 := by decide +kernel
+theorem regsR_ok : LayOk regsR ∧ (∀ r ∈ regsR, r = (fA 1712, 24) ∨ r ∈ newR) ∧ LayOk ((fA 1712, 24) :: regsN) := by decide +kernel
 
 section
 variable {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {q : List K} {a : BalanceArgs} {s : BusState} {xi : E} {chi : List E} {sp sp2 : Sponge} {pf : List UInt8} {ret : Nat} {own : List (BitVec 64 × Nat)}
 
 theorem places_res : (resE a s xi chi).map (fun e ↦ (e.1, e.2.1)) = regsR := rfl
+
+/-- Two headers in each of six elements. -/
+theorem hdrs_len (p p' : Nat → BitVec 64) (n n' : Nat → Nat) : (chunks 6 fun t ↦ hdr 170 (p t) (n t) ++ hdr 170 (p' t) (n' t)).length = 288 :=
+  chunks_len (s := 48) 6 fun _ _ ↦ (List.length_append).trans (congrArg₂ (· + ·) (length_hdr _ _ _) (length_hdr _ _ _))
+
+theorem hdrs_at {d : DataMem} {b : BitVec 64} {p p' : Nat → BitVec 64} {n n' : Nat → Nat} (h : HoldsAt d b (chunks 6 fun t ↦ hdr 170 (p t) (n t) ++ hdr 170 (p' t) (n' t))) {t : Nat} (ht : t < 6) :
+    HoldsAt d (off b (48 * t)) (hdr 170 (p t) (n t)) ∧ HoldsAt d (off (off b (48 * t)) 24) (hdr 170 (p' t) (n' t)) := by
+  have g := chunks_at (s := 48) 6 (fun _ _ ↦ (List.length_append).trans (congrArg₂ (· + ·) (length_hdr _ _ _) (length_hdr _ _ _))) h t ht
+  obtain ⟨g1, g2⟩ := holdsAt_append g
+  rw [length_hdr] at g2
+  exact ⟨g1, g2⟩
 
 /-- The claims' lengths: a point of at most 9 coordinates, and a value for each column. -/
 theorem claim_len (h : Honest W) (hc : a.colsA = W.cols) (hx : chi.length = 9) {t : Nat} (ht : t < 6) : (claimT a s xi chi t).1.length ≤ 9 ∧ (claimT a s xi chi t).2.length ≤ 140 := by
@@ -92,7 +103,7 @@ theorem res_len (h : Honest W) (hc : a.colsA = W.cols) (hx : chi.length = 9) : �
   rcases List.mem_cons.1 he with rfl | he
   · exact length_hdr _ _ _
   rcases List.mem_cons.1 he with rfl | he
-  · exact chunks_len (s := 48) 6 fun _ _ ↦ by rw [List.length_append, length_hdr, length_hdr]
+  · exact hdrs_len (fun t ↦ rP (2 * t)) (fun t ↦ rP (2 * t + 1)) (fun t ↦ (claimT a s xi chi t).1.length) fun t ↦ (claimT a s xi chi t).2.length
   obtain ⟨t, ht, he⟩ := List.mem_flatMap.1 he
   obtain ⟨h1, h2⟩ := claim_len (s := s) (xi := xi) h hc hx (List.mem_range.1 ht)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at he
@@ -108,15 +119,16 @@ theorem partsR (V : Vals W z ps sp q) (hL : a.L = W.layout) (hc : a.colsA = W.co
   refine (regsR_ok.2.1 _ h).imp (fun h ↦ ?_) id
   obtain ⟨h1, h2⟩ := Prod.mk.inj h
   rw [h1, h2]
+  have off1 : ∀ r ∈ regsN, Apart r.1 r.2 (fA 1712) 24 := fun r hr ↦ Or.symm ((List.pairwise_cons.1 regsR_ok.2.2.2).1 r hr)
   refine ⟨by decide, fun e' he' ↦ ?_⟩
   have h' : (e'.1, e'.2.1) ∈ regsFix ++ (ownC ++ (regsLive ++ (regsCall ++ (regsBus ++ regsIn)))) := by
     rw [← places_rest (W := W) (z := z) (ps := ps) (q := q) (a := a) (s := s) (xi := xi) (ret := ret) (sp1 := sp2) (pf := pf)]
     exact List.mem_map_of_mem (f := fun e : Ent ↦ (e.1, e.2.1)) he'
   rcases List.mem_append.1 h' with h' | h'
-  · exact .inr (regsR_ok.2.2 _ (List.mem_append_right _ (List.mem_append_left _ h')))
+  · exact .inr (off1 _ (List.mem_append_right _ (List.mem_append_left _ h')))
   rcases List.mem_append.1 h' with h' | h'
   · exact .inl ((ownT_iff _).2 (.inl (List.mem_append_left _ h')))
-  · exact .inr (regsR_ok.2.2 _ (List.mem_append_right _ (List.mem_append_right _ h')))
+  · exact .inr (off1 _ (List.mem_append_right _ (List.mem_append_right _ h')))
 
 /-! ## What the bytes say -/
 
@@ -126,6 +138,7 @@ include H
 
 theorem res_vec : VecAt d (fA 1712) aR 6 ∧ UsizeAt d (fA 1712) 6 := vecAt_of (H _ List.mem_cons_self) ⟨by decide, by decide, by decide, by decide⟩
 
+omit H in
 /-- A `Vec` of scalars in a new block. -/
 theorem vecR_in {p : BitVec 64} {i : Nat} {xs : List E} (hi : i < 12) (h1 : HoldsAt d p (hdr 170 (rP i) xs.length)) (h2 : HoldsAt d (rP i) (pad 0x1000 (es xs))) (hl : xs.length ≤ 170) (ho : ∀ b ∈ newR, b ∈ own) :
     VecEAt d p (rP i) xs ∧ ProverAsm.Contract.Prove.Cut.Held own (rP i) (24 * xs.length) ∧ UsizeAt d p 170 := by
@@ -137,18 +150,17 @@ theorem res_claim (h : Honest W) (hc : a.colsA = W.cols) (hx : chi.length = 9) (
     (VecEAt d (off aR (48 * t)) (rP (2 * t)) (claimT a s xi chi t).1 ∧ ProverAsm.Contract.Prove.Cut.Held own (rP (2 * t)) (24 * (claimT a s xi chi t).1.length) ∧ UsizeAt d (off aR (48 * t)) 170) ∧
       VecEAt d (off (off aR (48 * t)) 24) (rP (2 * t + 1)) (claimT a s xi chi t).2 ∧ ProverAsm.Contract.Prove.Cut.Held own (rP (2 * t + 1)) (24 * (claimT a s xi chi t).2.length) ∧ UsizeAt d (off (off aR (48 * t)) 24) 170 := by
   obtain ⟨h1, h2⟩ := claim_len (s := s) (xi := xi) h hc hx ht
-  have g := chunks_at (s := 48) 6 (fun _ _ ↦ by rw [List.length_append, length_hdr, length_hdr]) (H _ (List.mem_cons_of_mem _ List.mem_cons_self)) t ht
-  obtain ⟨g1, g2⟩ := holdsAt_append g
-  rw [length_hdr] at g2
+  obtain ⟨g1, g2⟩ := hdrs_at (p := fun t ↦ rP (2 * t)) (p' := fun t ↦ rP (2 * t + 1)) (n := fun t ↦ (claimT a s xi chi t).1.length) (n' := fun t ↦ (claimT a s xi chi t).2.length) (H _ (List.mem_cons_of_mem _ List.mem_cons_self)) ht
   have blk : ∀ {e : Ent}, e ∈ [(rP (2 * t), 0x1000, pad 0x1000 (es (claimT a s xi chi t).1)), (rP (2 * t + 1), 0x1000, pad 0x1000 (es (claimT a s xi chi t).2))] → HoldsAt d e.1 e.2.2 := fun he ↦
     H _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨t, List.mem_range.2 ht, he⟩)))
-  exact ⟨vecR_in H (by omega) g1 (blk List.mem_cons_self) (by omega) ho, vecR_in H (by omega) g2 (blk (List.mem_cons_of_mem _ List.mem_cons_self)) (by omega) ho⟩
+  exact ⟨vecR_in (by omega) g1 (blk List.mem_cons_self) (by omega) ho, vecR_in (by omega) g2 (blk (List.mem_cons_of_mem _ List.mem_cons_self)) (by omega) ho⟩
 
 /-- **The six claims.** -/
 theorem res_held (h : Honest W) (hc : a.colsA = W.cols) (hx : chi.length = 9) (ho : ∀ b ∈ newR, b ∈ own) : TableClaimsHeld own d (fA 1712) chi (tablesOf a s xi) := by
   refine ⟨aR, (res_vec H).1, .inr ⟨_, ho _ List.mem_cons_self, rfl, by decide⟩, fun t ht ↦ ?_⟩
   rw [show (tablesOf a s xi).getD t default = tabP a s xi t from getD_range _ ht]
   obtain ⟨⟨k1, k2, -⟩, k3, k4, -⟩ := res_claim H h hc hx ho ht
+  rw [show off (off aR (48 * t)) 24 = off aR (claimsBytes * t + 24) by unfold off; rw [BitVec.add_assoc, ← BitVec.ofNat_add]] at k3
   exact ⟨⟨_, k1, k2⟩, _, k3, k4⟩
 
 theorem res_free [Kraken.Labels] (h : Honest W) (hc : a.colsA = W.cols) (hx : chi.length = 9) : claimsFree d (fA 1712) = ((List.range 6).flatMap fun t ↦ [rP (2 * t), rP (2 * t + 1)]) ++ [aR] := by
@@ -175,7 +187,7 @@ end
 
 theorem named_ok : ((aPf, 0x100000) :: ((List.range 6).flatMap fun t ↦ [(rP (2 * t), 0x1000), (rP (2 * t + 1), 0x1000)]) ++ [(aR, 288)]).Nodup ∧
     (∀ b ∈ (aPf, 0x100000) :: ((List.range 6).flatMap fun t ↦ [(rP (2 * t), 0x1000), (rP (2 * t + 1), 0x1000)]) ++ [(aR, 288)], b ∈ (aPf, 0x100000) :: newR) ∧
-    ((aPf, 0x100000) :: newR).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ ∀ b ∈ (aPf, 0x100000) :: newR, 0x400000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x40000000 ∧ 0 < b.2 := by decide +kernel
+    LayOk ((aPf, 0x100000) :: newR) ∧ ∀ b ∈ (aPf, 0x100000) :: newR, 0x400000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x40000000 ∧ 0 < b.2 := by decide +kernel
 
 /-- The columns, as the slices have them. -/
 theorem colsR_at {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K} (V : Vals W z ps sp q) (H : InMem d W z ps q) (K' : InLive d W) : ColsAt d aSlices (bufsP W) (colsP W) :=
@@ -203,6 +215,7 @@ structure Later (G C : Label → Nat) (σ σ2 : RtState) (d d2 : DataMem) (W : W
   more : More σ σ2 d d2 sizesT sizesR
   proc : Proc G C σ2 d2 W (sizesT ++ sizesR) (ownT ++ newR) (restR W z ps sp q s xi sp2 (ps.proof ++ bytes ++ b2) ret chi)
 
+omit [Host] [End] in
 theorem proof_le2 (V : TVals W z ps sp q s xi sp1 bytes) (h : b2.length = tabN) : (ps.proof ++ bytes ++ b2).length ≤ 0x100000 := by
   rw [List.length_append, List.length_append, V.base.proof, V.len, h]
   decide +kernel
@@ -237,7 +250,7 @@ theorem Later.psPre : PsPre (held σ2) (fA 960) (psT sp2 (ps.proof ++ bytes ++ b
 local notation "m1" => mB regsT (dmT d W z ps sp q s xi sp1 bytes ret)
 local notation "tA" => argsT W ps sp s xi sp1 bytes (dmT d W z ps sp q s xi sp1 bytes ret)
 
-omit [End] L in
+omit [Host] [End] L in
 /-- What the call writes of the lists: the transcript, the result. -/
 theorem written_in {sp' : Sponge} {pf : List UInt8} {e : Ent} (he : e ∈ callE ret sp' pf) : e = (0x3FE488#64, 8, w ret) ∨ ∀ p, InRange e.1 e.2.1 p → InRegions [(fA 1712, 24), (fA 960, 288), (aPf, 0x100000)] p := by
   have h : e = (0x3FE488#64, 8, w ret) ∨ (e.1, e.2.1) ∈ [(aPf, 0x100000), (fA 960, 240), (fA 1200, 8), (fA 1208, 8), (fA 1216, 8)] := (List.mem_cons.1 he).imp_right fun h ↦
@@ -249,6 +262,7 @@ theorem written_in {sp' : Sponge} {pf : List UInt8} {e : Ent} (he : e ∈ callE 
     rw [h1, h2] at hp
     exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hp⟩
   · have hN : (fA 960).toNat = 0x3FE850 := by decide
+    dsimp only at h
     have := (NativeRustcX64.Sym.inRange_iff (by omega)).1 hp
     exact ⟨(fA 960, 288), List.mem_cons_of_mem _ List.mem_cons_self, (NativeRustcX64.Sym.inRange_iff (by rw [hN]; decide)).2 (by dsimp only at *; omega)⟩
 
@@ -270,7 +284,7 @@ theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ)
     · exact .inl (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ he)))
   have hM := L.more.from'
   rw [nextT, newR_eq.1] at hM
-  refine step_back L.call.proc L.proc L.more (fun e he ↦ (common he).imp (List.mem_append_left _) fun h p hp ↦ .inl (h p hp)) (fun e he ↦ ?_) (by decide) (fun r hr ↦ ?_) (fun b hb ↦ ?_) (fun b hb h1 ↦ ?_) named_ok.2.2.1 fun b hb ↦ ?_
+  refine step_back L.call.proc L.proc L.more (fun e he ↦ (common he).imp (List.mem_append_left _) fun h p hp ↦ .inl (h p hp)) (fun e he ↦ ?_) (by decide) (fun r hr ↦ ?_) (fun b hb ↦ ?_) (fun b hb h1 ↦ ?_) named_ok.2.2.1.2 fun b hb ↦ ?_
   · rcases List.mem_append.1 he with he | he
     · exact (common he).imp_right fun h p hp ↦ .inl (h p hp)
     · refine .inr fun p hp ↦ ?_
@@ -296,25 +310,50 @@ theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ)
     have := (NativeRustcX64.Sym.inRange_iff (by omega)).1 hp
     omega
 
+omit [Host] [End] L in
+/-- A table of the call is the run's. -/
+theorem call_tab (a : BalanceArgs) (t : Nat) : callTable a s xi t = tabP a s xi t := by
+  unfold callTable tabP BalanceArgs.colsA
+  rw [List.map_take, List.map_drop, List.map_map, show (Array.toList ∘ List.toArray : List K → List K) = id from rfl, List.map_id]
+
+omit [Host] [End] L in
+/-- The call's tables are the run's. -/
+theorem args_ts {dx : DataMem} : (argsT W ps sp s xi sp1 bytes dx).ts = tablesOf (argsE W ps sp) s xi ∧ (argsT W ps sp s xi sp1 bytes dx).zeta = s.point ∧ (argsT W ps sp s xi sp1 bytes dx).ps = psT sp1 (ps.proof ++ bytes) := ⟨List.map_congr_left fun t _ ↦ call_tab _ t, rfl, rfl⟩
+
+/-- The transcript at the return. -/
+theorem Later.now : TranscriptNow ((aPf, 0x100000) :: newR) (held σ2) dN (fA 960) (psT sp1 (ps.proof ++ bytes)) sp2 b2 := by
+  refine ⟨L.good.1, ⟨0x100000#64, aPf⟩, L.psPre.1, fun b hb ↦ ?_⟩
+  obtain rfl := List.mem_singleton.1 (show b ∈ [(aPf, 0x100000)] from hb)
+  exact List.mem_cons_self
+
+/-- The inputs are as they were. -/
+theorem Later.inputs {dx : DataMem} : ∀ t < 6, TableInputAt dN (off aIn (tableInputBytes * t)) ((argsT W ps sp s xi sp1 bytes dx).bufs.getD t default) ((argsT W ps sp s xi sp1 bytes dx).ts.getD t default) := by
+  intro t ht
+  have V := L.call.vals.base
+  rw [show (argsT W ps sp s xi sp1 bytes dx).bufs.getD t default = callBufs (argsE W ps sp) (liveE dx) gP t from getD_range _ ht, show (argsT W ps sp s xi sp1 bytes dx).ts.getD t default = callTable (argsE W ps sp) s xi t from getD_range _ ht]
+  refine input_at L.call.values xi ht (inputs_in V.honest rfl L.call.vals.point L.inInputs (b := liveE dx) rfl) ?_ (by show aSlices.toNat % 8 = 0; decide) (by show aSlices ≠ 0; decide) ?_ (by decide)
+  · exact colsR_at V L.inMem L.inLive
+  · show aSlices.toNat + 16 * (colsP W).length < 2 ^ 64
+    rw [(colsP_ok V.honest).1]
+    decide
+
+/-- What the caller frees is named once. -/
+theorem Later.named : Named ((aPf, 0x100000) :: newR) (proofFree dN (fA 960) ++ claimsFree dN (fA 1712)) := by
+  rw [proof_free (fun _ h ↦ L.inCall h), res_free L.inRes L.call.vals.base.honest (colsA_E W ps sp) L.point]
+  exact ⟨_, rfl, named_ok.1, named_ok.2.1⟩
+
 /-- **All clauses of `TableBack` hold.** -/
 theorem Later.tableBack : TableBack ProverAsm.Witness.States.holeLib (sC - 2944) (held σ) 2 pE wE tbP cellW (scW C) (argsT W ps sp s xi sp1 bytes (dmT d W z ps sp q s xi sp1 bytes ret)) m1 ⟨mB regsB dN, retOf m1⟩ := by
-  have V := L.call.vals.base
-  have hc := colsA_E W ps sp
+  obtain ⟨e1, e2, e3⟩ := args_ts (W := W) (ps := ps) (sp := sp) (s := s) (xi := xi) (sp1 := sp1) (bytes := bytes) (dx := dmT d W z ps sp q s xi sp1 bytes ret)
   have hR : ∀ b ∈ newR, b ∈ (aPf, 0x100000) :: newR := fun _ h ↦ List.mem_cons_of_mem _ h
-  have hn := (colsP_ok V.honest).1
-  refine ⟨held σ2, (aPf, 0x100000) :: newR, chi, sp2, b2, L.back, L.run, ⟨L.good.1, ⟨0x100000#64, aPf⟩, L.psPre.1, fun b hb ↦ ?_⟩, res_held L.inRes V.honest hc L.point hR, fun t ht ↦ ?_, ?_⟩
-  · obtain rfl := List.mem_singleton.1 (show b ∈ [(aPf, 0x100000)] from hb)
-    exact List.mem_cons_self
-  · rw [show (argsT W ps sp s xi sp1 bytes (dmT d W z ps sp q s xi sp1 bytes ret)).bufs.getD t default = callBufs (argsE W ps sp) (liveE (dmT d W z ps sp q s xi sp1 bytes ret)) gP t from getD_range _ ht,
-      show (argsT W ps sp s xi sp1 bytes (dmT d W z ps sp q s xi sp1 bytes ret)).ts.getD t default = callTable (argsE W ps sp) s xi t from getD_range _ ht]
-    refine input_at L.call.values xi ht (inputs_in V.honest rfl L.call.vals.point L.inInputs (b := liveE (dmT d W z ps sp q s xi sp1 bytes ret)) rfl) ?_ (by show aSlices.toNat % 8 = 0; decide) (by show aSlices ≠ 0; decide) ?_ (by decide)
-    · exact colsR_at V L.inMem L.inLive
-    · show aSlices.toNat + 16 * (colsP W).length < 2 ^ 64
-      rw [hn]
-      decide
-  · show Named ((aPf, 0x100000) :: newR) (proofFree dN (fA 960) ++ claimsFree dN (fA 1712))
-    rw [proof_free (fun _ h ↦ L.inCall h), res_free L.inRes V.honest hc L.point]
-    exact ⟨_, rfl, named_ok.1, named_ok.2.1⟩
+  have h1 := L.back
+  have h2 := L.inputs (dx := dmT d W z ps sp q s xi sp1 bytes ret)
+  unfold TableBack
+  generalize argsT W ps sp s xi sp1 bytes (dmT d W z ps sp q s xi sp1 bytes ret) = A at *
+  rw [e1, e2, e3]
+  rw [e1] at h2
+  rw [e3] at h1
+  exact ⟨held σ2, (aPf, 0x100000) :: newR, chi, sp2, b2, h1, L.run, L.now, res_held L.inRes L.call.vals.base.honest (colsA_E W ps sp) L.point hR, h2, L.named⟩
 
 end
 
