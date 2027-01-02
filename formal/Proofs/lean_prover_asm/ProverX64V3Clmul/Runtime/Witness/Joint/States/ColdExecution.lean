@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.Execution
 import ProverAsm.Witness.ColdCaller
 import ProverAsm.Contract.Prove.PublishCaller
+import ProverAsm.Witness.ColdHost
 import ProverAsm.Heavy
 
 /-!
@@ -380,8 +381,8 @@ theorem given_cold (hP : Shaped L ws bl) (hF : HostFacts G C) : PoolGiven (wrt B
     ⟨h1, fun q hq ↦ ⟨(h2 q hq).1, (h2 q hq).2.1⟩⟩
   have hin : ∀ r ∈ imageRegions proveImage tbP, r ∈ imageList tbP := fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) fun h ↦ List.mem_append_right _ (prove_sub_all.cells tbP h)
   have hR := rtY (B := B) H hF
-  refine ⟨by decide, scratchEmpty, rfl, (coldC (B := B) hF).later (I.imageLink (path_ne hF)).prove ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.1⟩ E.threads.1 E.hole (E.pool hF rfl I).poolReady.tls (fun q ⟨r, hr, hq⟩ ↦ ?_) (fun q ⟨r, hr, hq⟩ _ _ ↦ ?_),
-    (entryY (Block := Unit) H hP hF).coldCaller (image_K hF) (fun q hz ⟨r, hr, hq⟩ ↦ hz.elim (fixed_offK hF hr hq).1 (fixed_offK hF hr hq).2) fun r hr q hq ↦ ((hlive r hr).2 q hq).2⟩
+  refine ⟨by decide, scratchEmpty, rfl, (coldC (B := B) hF).later (I.imageLink (ProverAsm.Witness.EntryProve.path_ne hF)).prove ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.1⟩ E.threads.1 E.hole (E.pool hF rfl I).poolReady.tls (fun q ⟨r, hr, hq⟩ ↦ ?_) (fun q ⟨r, hr, hq⟩ _ _ ↦ ?_),
+    (entryY (Block := Unit) (B := B) H hP hF).coldCaller (image_K hF) (fun q hz ⟨r, hr, hq⟩ ↦ hz.elim (fixed_offK (ws := ws) hF hr hq).1 (fixed_offK (ws := ws) hF hr hq).2) fun r hr q hq ↦ ((hlive r hr).2 q hq).2⟩
   · exact ⟨BarFix.mapped (hlive r (hin r hr)).1 hq, (hlive r (hin r hr)).2 q hq⟩
   · have := imageC hF ⟨r, hin r hr, hq⟩
     exact E.same q (free_ownC (by omega)) (by unfold Args; omega)
@@ -475,7 +476,7 @@ theorem entry_at_cold (Block : Type) {σ : RtState} {d : DataMem} (H : OneCold s
     library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68736)⟩
     worker := Nat.le_refl _
     hole := holeOff_lib
-    model := model0 hC ho
+    model := input0 hC ho
     entry := A.addOwn (hole A.prove.shared.hole) (hole A.pool.hole)
     trace := ht
     start := h0
