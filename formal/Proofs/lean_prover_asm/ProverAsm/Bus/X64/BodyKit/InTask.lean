@@ -11,7 +11,7 @@ A dispatch sets the thread's byte `IN_TASK` and clears it at its end. `BodyKept`
 
 - `BodyKept.set`, `BodyKept.unset`: into such a stretch and out of it.
 - `task_walk`: a walk there, whose leaves write the frame and `IN_TASK` alone.
-- `task_call`: a call there that writes a part of the frame and keeps the live blocks.
+- `task_call`: a call there that writes a part of the frame and keeps the live blocks. `task_call_new`: one that writes held blocks and keeps new ones.
 -/
 
 namespace ProverAsm.Bus.X64.BodyKit
@@ -272,10 +272,83 @@ theorem task_call (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : Ke
       exact H.stk_blocks (hst i hi) (inl_reg hq)
     · exact (h.back (.inr (.inl hx))).elim (H.rw_rt hq).2 (H.rw_blocks hq)
 
+/-- **A call while `IN_TASK` is set that writes held blocks and keeps new ones**: it writes `G` in the blocks `own` and its return address, and the runtime hands out `new`. The body holds `own'` then. The blocks `bs` are not written. -/
+theorem task_call_new (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own (clr it st.data)) (hi : (st.data.dmem.get? it).isSome)
+    (hg : GotApart it 1) (hSr : Sr + LocalArea.bytes + 112 ≤ S) {σ'' : RtState} {m' : MachineData} {G : BitVec 64 → Prop} {new own' bs : List (BitVec 64 × Nat)}
+    (hp : RtPost rt Sr σ' σ'' G st.data m') (hgift : NoGift σ' σ'' st.data) (hlive : ∀ b, b ∈ σ''.live ↔ b ∈ σ'.live ∨ b ∈ new) (hdf : m'.df = false) (hh : HoleKept st.data m') (hsp : rspOf m' = rspOf st.data + 8#64)
+    (hW : ∀ q, G q → InRegions own q ∨ InRange (rspOf st.data) 8 q) (hnew : ∀ b ∈ new, ∀ q, InRange b.1 b.2 q → σ'.own q ∨ (st.data.dmem.get? q).isNone) (how : ∀ b ∈ own', b ∈ own ∨ b ∈ new) (hn : own'.Nodup)
+    (hbs : ∀ b ∈ bs, b ∈ own ∧ ∀ q, InRange b.1 b.2 q → ¬ G q) :
+    KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines' own' (clr it m') ∧ (m'.dmem.get? it).isSome ∧ (∀ r, calleeSaved r = true → reg m' r = reg st.data r) ∧
+      FrSame m0 [] (clr it st.data).dmem (clr it m').dmem ∧ OwnSame bs (clr it st.data).dmem (clr it m').dmem ∧
+      ∀ q, InRegions rw q → (clr it m').dmem.get? q = (clr it st.data).dmem.get? q := by
+  have h1 := H.rsp
+  have h2 := H.room
+  have h3 := H.depth
+  have hrt := h.task_rt H
+  have ho' : ¬ σ'.own it := fun hx ↦ hrt (.inl hx)
+  have ho2 : ¬ σ''.own it := fun hx ↦ (hgift _ hx).elim ho' (not_none_of_some hi)
+  obtain ⟨⟨p1, p2⟩, p3, p4, p5, p6, p7, p8⟩ := hp
+  have hi' : (m'.dmem.get? it).isSome := p2 _ (fun hx ↦ hx.elim ho' id) hi
+  have got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ gotAddr l + BitVec.ofNat 64 i = it := fun l hl i hi e ↦ hg l hl i hi (by rw [e]; exact inRange_self Nat.one_pos)
+  have back : SameOutside m'.dmem (clr it m').dmem (· = it) := fun q hq ↦ clr_off hq
+  obtain ⟨q3, q4, q7⟩ := ProverX64V3Clmul.Runtime.RtAt.of_same ⟨p3, p4, p7⟩ (fun q hq ↦ by rwa [clr_some hi']) back (fun q hq ↦ hq ▸ ho2) got
+  have isn : ∀ q, ((clr it st.data).dmem.get? q).isNone = (st.data.dmem.get? q).isNone := fun q ↦ by
+    have := clr_some (q := q) hi
+    rw [← Option.not_isSome, this, Option.not_isSome]
+  have isn' : ∀ q, ((clr it m').dmem.get? q).isNone = (m'.dmem.get? q).isNone := fun q ↦ by
+    have := clr_some (q := q) hi'
+    rw [← Option.not_isSome, this, Option.not_isSome]
+  have hG : RtPostRel rt Sr σ' σ'' G (fun _ ↦ False) (clr it st.data) (clr it m') := by
+    refine ⟨⟨p1, fun q hq hm ↦ ?_⟩, q3, q4, fun q hq ↦ ?_, fun q hq ↦ ?_, q7, p8⟩
+    · rw [clr_some hi] at hm
+      rw [clr_some hi']
+      exact p2 q hq hm
+    · by_cases e : q = it
+      · rw [e, clr_self, clr_self]
+      · rw [clr_off e, clr_off e]
+        refine p5 q fun hx ↦ hq ?_
+        exact hx.imp_right (.imp_right (.imp_right fun hx ↦ by rwa [isn]))
+    · rw [isn]
+      exact p6 q hq
+  have hsp' : rspOf (clr it m') = rspOf m0 - BitVec.ofNat 64 (depth m0) := by
+    show rspOf m' = _
+    have : rspOf st.data = _ := h.rsp
+    rw [hsp, this, BitVec.ofNat_add, ← BitVec.sub_sub]
+    exact BitVec.sub_add_cancel _ _
+  have ret : ∀ q, InRange (rspOf st.data) 8 q → (rspOf m0).toNat - depth m0 - 8 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - depth m0 := fun q hq ↦ by
+    have e : (rspOf st.data).toNat = (rspOf m0).toNat - (depth m0 + 8) := (congrArg BitVec.toNat h.rsp).trans (H.sub (by omega))
+    rw [inRange_iff (by omega), e] at hq
+    omega
+  have rstk : ∀ q, InRange (rspOf st.data) 8 q → scratchRet m0 S q := fun q hq ↦ H.stkR.mpr (by have := ret q hq; omega)
+  refine ⟨h.rtCall H (by omega) (by omega) hG hsp' hdf (fun q hq hn ↦ ?_) (old := []) (new := new) (own' := own') (fun b ↦ by rw [hlive]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun q hq ↦ (hW q hq).elim (fun hq ↦ .inr (.inr hq)) fun hq ↦ .inl ⟨H.stk.mpr (by have := ret q hq; omega), fun hx ↦ by have := (H.pushes (by omega)).mp hx; have := ret q hq; omega⟩)
+    (fun q hq hx ↦ ?_) (fun _ hx ↦ hx.elim) (fun b hb ↦ .inr fun q hq ↦ ?_) (fun b hb ↦ (how b hb).imp_left fun hb ↦ ⟨hb, List.not_mem_nil⟩) hn, hi', p1,
+    frSame_rt H h hSr hG fun i hi hq ↦ ?_, ownSame_rt H h (by omega) (by omega) hG (fun b hb ↦ (hbs b hb).1) fun b hb q hq hx ↦ (hbs b hb).2 q hq hx, fun q hq ↦ hG.2.2.2.1 q fun hx ↦ ?_⟩
+  · rw [isn] at hn
+    rw [isn']
+    exact hh q hq hn
+  · refine absurd ((hgift _ hx).imp_right fun hx ↦ .inl ?_) ((hW q hq).elim (fun ⟨b, hb, hin⟩ ↦ h.own_rt hb hin) fun hq ↦ h.stk_rt H (rstk q hq))
+    rwa [isn]
+  · rw [isn]
+    exact (hnew b hb q hq).imp_right .inl
+  · rcases hW _ hq with ⟨b, hb, hin⟩ | hq
+    · exact absurd (H.slot_stk (by omega)) (h.own_stk H hb hin)
+    · have := ret _ hq
+      have h4 := H.gf_nat (o := i) (by omega)
+      omega
+  · rcases hx with hx | hx | hx | hx
+    · exact (h.back (.inl hx)).elim (H.rw_rt hq).2 (H.rw_blocks hq)
+    · have h4 := (h.callee_stk H (by omega)).mp hx
+      exact H.stk_blocks (H.stkR.mpr (by omega)) (inl_reg hq)
+    · rcases hW q hx with ⟨b, hb, hin⟩ | hx
+      · exact h.own_rw H hb hin hq
+      · exact H.stk_blocks (rstk q hx) (inl_reg hq)
+    · exact (h.back (.inr (.inl hx))).elim (H.rw_rt hq).2 (H.rw_blocks hq)
+
 end
 
 #guard_axioms task_walk
 #guard_axioms task_call
+#guard_axioms task_call_new
 
 end
 
