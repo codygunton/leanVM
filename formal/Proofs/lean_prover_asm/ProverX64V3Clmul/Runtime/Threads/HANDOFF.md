@@ -2883,6 +2883,25 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     written by a definition, `babyTable`'s sizes by `GPow.dense_spec` + `Index.WF.len_le` + `Tight`) was stopped.
   - P03/HostImage (step 3 of the ThreadStart38 list): not started; waits for RebuildGen's word that P03Rec/Library is
     green on rebuild2-gen.
+- **Worker `ThreadStart41`**:
+  - a-thstart d6062fde61 `Start/OnceWoken.lean`: `woken_win` (worker `i`'s part of `Woken` on memory in its start's
+    window, from `OnceWin` with `num = i`), `RecAgree`/`WokenAt` and transfers, `view_get_of_bufIn`, and
+    `hwk_of_starts` (the STOPPED window route's `site0_rely` hwk; it needs thread 0's buffer off every record and, per
+    move and worker, `RecKept` or `StartCovers`: not built, the pool goes by the invariant route).
+  - `once_body`/`hd_init` stay: `once_phased`/`init_phased` need `hrs`, `hb0` and the `Once` word `3` at `n`, which
+    `start_safe` (from any `StartMid`) does not have.
+  - The invariant route's start slot (plan owner's ruling: the start in PREFIX form, by joint induction on time;
+    agreed with `PoolInv11`): prover-fv/worker/a/a-startslot f6944d89e9 `Inv/ClassifyStart.lean` on a-poolinv
+    3dbe7897cd: `Start.start_move` (start_safe up to `k + 1`, the others' keeps before `k` only), `Inv.bufIn_own_step`,
+    `Inv.start_entries`, `Inv.start_next`. PoolInv11 merges it and wires `StartSlot` (`Kp` relational with the birth
+    `n`, `Kl` the library's facts up to `k + 1`, `step` giving the new state `l`, `Ev .start`'s middle conjunct
+    `Off ∨ Agree`). Open: `born` (Rn's empty buffer by `Start.buf_new`, here in OnceMem, not on a-poolinv's base),
+    `Kp`/`Kl` from the invariant's clauses, C's premises (`hph`, `hend`, `wk` kept) in the x86 `Cls`, and the example
+    (two workers starting at once).
+  - P03/HostImage: prover-fv/worker/a/hostimg-rec e8aa25323b on rebuild2-gen f8276fef56 (green normally; the never-built
+    draft's counts were wrong: 3665 pieces / 1320896 bytes; `bind_now` now the certificate's parse fact), plus the
+    trusted wording (Design/X64 HostImage docstring, TCB ELF-BIND-NOW row; Main's go). rebuild2-n's next owner merges
+    rebuild2-gen then hostimg-rec and builds `ProverAsmP03` by name.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
