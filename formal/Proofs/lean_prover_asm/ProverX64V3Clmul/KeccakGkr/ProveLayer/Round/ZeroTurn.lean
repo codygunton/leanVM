@@ -303,8 +303,8 @@ theorem ZDiv.add (hadd : AddSpec rt Si) (hSi : Fits (a.call rt S m0) (Si + addFr
       · exact ⟨w1 49888 (by simp [toZE]), w2 49896 (by simp [toZE])⟩
       · exact ⟨w1 49904 (by simp [toZE]), w2 49912 (by simp [toZE])⟩
     have A1 : AtCall k (a.call rt S m0) lines _ sp pf pv σ roundAddLabel 6633 s1 := ⟨p1, W.stop.1, W.stop.2⟩
-    have hD := K1.addData he p1.run rw1 ws hel1 sums1 (rg (o := 1136) (by simp [toZE])) (rg (o := 11456) (by simp [toZE])) (rg (o := 49856) (by simp [toZE])) (rg (o := 5312) (by simp [toZE]))
-    refine p1.run.add hadd hSi he p1.rsp p1.df A1.pc hD (os := 11472) (lf_eq (a.call rt S m0) 11456) (by decide) (zAddReads he p1.run (fun b hb ↦ List.mem_cons_of_mem _ hb) rw1 rwin) fun s2 h1 h2 h3 L2 h5 ↦ ?_
+    have hD := K1.held.addData he p1.run rw1 ws hel1 sums1 (rg (o := 1136) (by simp [toZE])) (rg (o := 11456) (by simp [toZE])) (rg (o := 49856) (by simp [toZE])) (rg (o := 5312) (by simp [toZE]))
+    refine p1.run.add hadd hSi he p1.rsp p1.df A1.pc hD (os := 11472) (lf_eq (a.call rt S m0) 11456) (by decide) (zAddReads he p1.run (fun b hb ↦ List.mem_cons_of_mem _ hb) rw1 (by decide) rwin) fun s2 h1 h2 h3 L2 h5 ↦ ?_
     have L2' : LSt (a.call rt S m0).dc 16 (KeepBut (a.call rt S m0) σ s1.data.dmem (fun _ ↦ False) fun _ ↦ False) _ s1.data σ s2.data := L2.sub fun q hq ↦ hq.1
     have A2 := A1.back he h1 h2 L2' (fun _ hq ↦ hq.elim False.elim False.elim) h3
     have E2 : Eff (a.call rt S m0) ((buf, 24 * n) :: allK a P) [(0, 16), (49872, 49936), (11472, 12048)] st.data.dmem s2.data.dmem :=

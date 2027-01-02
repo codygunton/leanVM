@@ -97,25 +97,25 @@ def toZG (b : Bool) : To where
 /-- At the call of `free`, or past it where nothing was allocated. -/
 def toZH : List To := [{ stop := .at 6649, conds := [(.cmp .eq .W64 (fL 3008) (.lit 0), true)] }, { stop := .call "free" 6649, rsp := 8, regs := [(.rdi, .reg .r15)] }]
 
-/-- Byte `j` of the sum's words, as the code reads it; three times it, the index in the table. -/
-def zZ (j : Nat) : Sym := .un (.zext .W8) .W32 (.bin .shr .W64 (.load 0 (11472 + 8 * (j / 8)) 8) (.lit (256 * (j / 32) + 8 * (j % 8))))
-def zI (j : Nat) : Sym := .bin .add .W64 (zZ j) (.bin .mul .W64 (zZ j) (.lit 2))
+/-- Byte `j` of the sum's words at `o`, as the code reads it; three times it, the index in the table. -/
+def zZ (o j : Nat) : Sym := .un (.zext .W8) .W32 (.bin .shr .W64 (.load 0 (o + 8 * (j / 8)) 8) (.lit (256 * (j / 32) + 8 * (j % 8))))
+def zI (o j : Nat) : Sym := .bin .add .W64 (zZ o j) (.bin .mul .W64 (zZ o j) (.lit 2))
 /-- Limb `t` of table `j`'s entry, and the sum of the first `n`. -/
-def zL (t j : Nat) : Sym := .loadx 1 (6144 * j + 8 * t) (.bin .mul .W64 (zI j) (.lit 8)) 8
-def zS (t : Nat) : Nat → Sym
+def zL (o t j : Nat) : Sym := .loadx 1 (6144 * j + 8 * t) (.bin .mul .W64 (zI o j) (.lit 8)) 8
+def zS (o t : Nat) : Nat → Sym
   | 0 => .lit 0
-  | j + 1 => .bin .xor .W64 (zS t j) (zL t j)
+  | j + 1 => .bin .xor .W64 (zS o t j) (zL o t j)
 
 /-- At `6702`, with the coefficient at `1336`. -/
 def toZI : To where
   stop := .at 6702
   regs := [(.r12, .ptr 0 1696), (.r13, fL 416), (.r14, .bin .add .W64 (fL 384) (.lit 1)), (.r15, fL 560)]
-  words := [(0, 1352, .bin .xor .W64 (.bin .xor .W64 (fL 192) (zS 0 72)) (fL 256)), (0, 1360, .bin .xor .W64 (.bin .xor .W64 (fL 200) (zS 1 72)) (fL 264)),
-    (0, 1368, .bin .xor .W64 (.bin .xor .W64 (fL 512) (zS 2 72)) (fL 352))]
+  words := [(0, 1352, .bin .xor .W64 (.bin .xor .W64 (fL 192) (zS 11472 0 72)) (fL 256)), (0, 1360, .bin .xor .W64 (.bin .xor .W64 (fL 200) (zS 11472 1 72)) (fL 264)),
+    (0, 1368, .bin .xor .W64 (.bin .xor .W64 (fL 512) (zS 11472 2 72)) (fL 352))]
   fr := [(1352, 1376)]
 
 /-- The start of that walk. -/
-def ziS : SState := sS [] [] [442368] [] [] [] [] [⟨0, 1168, 8, .lit 72⟩, ⟨0, 1160, 8, .ptr 1 0⟩] ((List.range 72).map fun j ↦ (zI j, 766))
+def ziS : SState := sS [] [] [442368] [] [] [] [] [⟨0, 1168, 8, .lit 72⟩, ⟨0, 1160, 8, .ptr 1 0⟩] ((List.range 72).map fun j ↦ (zI 11472 j, 766))
 
 end
 

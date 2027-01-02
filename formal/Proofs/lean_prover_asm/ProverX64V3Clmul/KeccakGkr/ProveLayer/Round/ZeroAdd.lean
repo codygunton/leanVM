@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # The call of `Round::add` with one row four times (x86-64)
 
-`zArgs`: the arguments where the coordinate is zero; `srcs_ok`: the callee's constants are in the file; `ZKeep.addData`, `zAddReads`: what `LRun.add` asks.
+`zArgs`: the arguments; `srcs_ok`: the callee's constants are in the file; `RdHeld.addData`, `zAddReads`: what `LRun.add` asks.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer.Round
@@ -31,9 +31,9 @@ open Row (lf LayerArgs)
 
 @[expose] public section
 
-/-- The arguments, the row at `p`. -/
-def zArgs (m0 : MachineData) (P : Ptrs3) (p : BitVec 64) : Args :=
-  ⟨lf m0 1136, P.split, P.consts, lf m0 1552, P.basis, lf m0 11456, lf m0 49856, fun _ ↦ p, lf m0 5312⟩
+/-- The arguments, the row at `p`: the sums are at `u` of the frame, the slices at `r`, the weight at `e`. -/
+def zArgs (m0 : MachineData) (P : Ptrs3) (u r e : Nat) (p : BitVec 64) : Args :=
+  ⟨lf m0 1136, P.split, P.consts, lf m0 1552, P.basis, lf m0 u, lf m0 r, fun _ ↦ p, lf m0 e⟩
 
 /-- Constant `i` is in the file's table `t`, with its alignment. -/
 def srcChk (i : Nat) (t : Label × List UInt8) : Bool := decide (t.1 = srcLabels.getD i "") && decide (t.2.length = 32) && decide ((t.1, 32) ∈ proveImageAll.aligns) &&
@@ -56,11 +56,11 @@ theorem usize_word {d : DataMem} {p : BitVec 64} {v : Nat} (h : WordAt d p 8 v) 
   exact (hb i (by simpa using hi)).trans (by simp)
 
 section
-variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {u : Nat}
 
 /-- **The callee's constants.** -/
 theorem srcs_ok (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {i : Nat} (hi : i < 12) :
-    ((addrOf (srcLabels.getD i "")).toNat % 32 = 0 ∧ WordsAt m.dmem (addrOf (srcLabels.getD i "")) 4 fun w ↦ (srcWords.getD i []).getD w 0) ∧ ReadR c σ m.dmem 11472 (addrOf (srcLabels.getD i ""), 32) := by
+    ((addrOf (srcLabels.getD i "")).toNat % 32 = 0 ∧ WordsAt m.dmem (addrOf (srcLabels.getD i "")) 4 fun w ↦ (srcWords.getD i []).getD w 0) ∧ ReadR c σ m.dmem (u + 16) (addrOf (srcLabels.getD i ""), 32) := by
   obtain ⟨t, ht, h⟩ := List.any_eq_true.mp (List.all_eq_true.mp srcChk_ok i (List.mem_range.mpr hi))
   simp only [srcChk, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
@@ -83,7 +83,7 @@ theorem srcs_ok (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {i : Nat} (h
   simp
 
 /-- A part of the frame off the sums, as the callee reads it. -/
-theorem readFr (he : LEntry c) {o n : Nat} (hn : 0 < n) (ho : o + 16 + n ≤ 11472 ∨ 12048 ≤ o + 16) (h2 : o + 16 + n ≤ 74480) : ReadR c σ m.dmem 11472 (lf c.m0 o, n) := by
+theorem readFr (he : LEntry c) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ u ∨ u + 576 ≤ o) (h2 : o + 16 + n ≤ 74480) : ReadR c σ m.dmem (u + 16) (lf c.m0 o, n) := by
   have hfr := he.frameOk.1
   have hb : (c.l + BitVec.ofNat 64 (o + 16)).toNat = c.l.toNat + (o + 16) := hfr.base_add (o := o + 16) (show o + 16 < 74480 by omega)
   have hcl : c.l.toNat + 74480 ≤ 2 ^ 64 := hfr.frame_nw
@@ -94,65 +94,65 @@ theorem readFr (he : LEntry c) {o n : Nat} (hn : 0 < n) (ho : o + 16 + n ≤ 114
     exact ⟨o + 16 + j, by omega, by omega, by omega, by show lf c.m0 o + _ = _; rw [lf_eq, Prove.add_add_ofNat]⟩
 
 /-- A part of an object, as the callee reads it. -/
-theorem readB (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {b : Region} (hb : KeptB c bl b) {p : BitVec 64} {n : Nat} (hn : 0 < n) (hN : NoWrap p n) (hin : ∀ q, InRange p n q → InRange b.1 b.2 q) : ReadR c σ m.dmem 11472 (p, n) :=
+theorem readB (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {b : Region} (hb : KeptB c bl b) {p : BitVec 64} {n : Nat} (hn : 0 < n) (hN : NoWrap p n) (hin : ∀ q, InRange p n q → InRange b.1 b.2 q) : ReadR c σ m.dmem (u + 16) (p, n) :=
   ⟨hn, hN, fun q hq ↦ .inl (hb.keep he R (hin q hq))⟩
 
 end
 
-variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {i : Nat} {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {P : Ptrs3} {h : Bool} {x : LayerState} {tw : TailStateW} {padsW : Array WRow}
+variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {i : Nat} {u e r : Nat} {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {P : Ptrs3} {h : Bool} {x : LayerState} {bd : List E} {tw : TailStateW} {padsW : Array WRow}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {p : BitVec 64} {row : WRow} {w : E} {s : SumsW}
 
 /-- **What the callee reads.** -/
-theorem ZKeep.addData (he : LEntry (a.call rt S m0)) (R : LRun (a.call rt S m0) lines bl sp pf pv σ m) (H : ZKeep a i m0 P h x tw padsW m) (hr : WordsAt m.dmem p 4800 row)
-    (hrs : ∀ k < 4, WordAt m.dmem (lf m0 (49856 + 16 * k)) 8 p.toNat ∧ WordAt m.dmem (lf m0 (49856 + 16 * k + 8)) 8 4800) (hw : ElemAt m.dmem (lf m0 5312) w)
-    (hs : WordsAt m.dmem (lf m0 11456) 72 fun n ↦ s ⟨n / 9 % 8, Nat.mod_lt _ (by decide)⟩ (n % 9)) (r1 : reg m .rdi = lf m0 1136) (r2 : reg m .rsi = lf m0 11456) (r3 : reg m .rdx = lf m0 49856) (r4 : reg m .rcx = lf m0 5312) :
-    AddData (zArgs m0 P p) (fieldOf (basisAt x.s) x.s) (basisAt x.s) ((fieldOf (basisAt x.s) x.s).splitRow (rowWords (basisAt x.s) fun j ↦ (roundData a x.s).weights.getD j 0) keccakBits)
+theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.RdHeld.addData (he : LEntry (a.call rt S m0)) (R : LRun (a.call rt S m0) lines bl sp pf pv σ m) (H : RdHeld a m0 P h x bd tw padsW m) (hr : WordsAt m.dmem p 4800 row)
+    (hrs : ∀ k < 4, WordAt m.dmem (lf m0 (r + 16 * k)) 8 p.toNat ∧ WordAt m.dmem (lf m0 (r + 16 * k + 8)) 8 4800) (hw : ElemAt m.dmem (lf m0 e) w)
+    (hs : WordsAt m.dmem (lf m0 u) 72 fun n ↦ s ⟨n / 9 % 8, Nat.mod_lt _ (by decide)⟩ (n % 9)) (r1 : reg m .rdi = lf m0 1136) (r2 : reg m .rsi = lf m0 u) (r3 : reg m .rdx = lf m0 r) (r4 : reg m .rcx = lf m0 e) :
+    AddData (zArgs m0 P u r e p) (fieldOf (basisAt x.s) x.s) (basisAt x.s) ((fieldOf (basisAt x.s) x.s).splitRow (rowWords (basisAt x.s) fun j ↦ (roundData a x.s).weights.getD j 0) keccakBits)
       (rowWords (basisAt x.s) (roundData a x.s).constant) (fun _ ↦ row) s (toF w) m where
   regs := ⟨r1, r2, r3, r4⟩
   round := by
-    have W := H.held.words4
-    have Ro := H.held.roundOk
+    have W := H.words4
+    have Ro := H.roundOk
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · exact (lf_add m0 1136 32).symm ▸ usize_word W.split.2
     · exact (lf_add m0 1136 40).symm ▸ usize_word Ro.lens.2.1
     · exact (lf_add m0 1136 56).symm ▸ usize_word W.consts.2
     · exact (lf_add m0 1136 64).symm ▸ usize_word Ro.lens.2.2
     · exact (lf_add m0 1136 72).symm ▸ usize_word Ro.field
-  tabs := ⟨H.held.roundOk.split, H.held.roundOk.consts, H.held.field.field⟩
+  tabs := ⟨H.roundOk.split, H.roundOk.consts, H.field.field⟩
   rows k := by
     obtain ⟨h1, h2⟩ := hrs k.1 k.2
-    exact ⟨(lf_add m0 49856 (16 * k.1)).symm ▸ usize_word h1, (lf_add m0 49856 (16 * k.1 + 8)).symm ▸ usize_word h2, hr⟩
+    exact ⟨(lf_add m0 r (16 * k.1)).symm ▸ usize_word h1, (lf_add m0 r (16 * k.1 + 8)).symm ▸ usize_word h2, hr⟩
   eq := hw
-  srcs _ hi := (srcs_ok he R hi).1
+  srcs _ hi := (srcs_ok (u := u) he R hi).1
   sums := hs
 
 /-- **Each region that it reads** is in the frame off the sums, or the run keeps it. -/
 theorem zAddReads (he : LEntry (a.call rt S m0)) (R : LRun (a.call rt S m0) lines bl sp pf pv σ m) (hbl : ∀ b ∈ P.blocks a.claim.point.length, b ∈ bl) (hr : WordsAt m.dmem p 4800 row)
-    (hp : ∃ b ∈ [(a.table.1, 8 * a.table.2), (a.pads.1, 8 * a.pads.2)], ∀ q, InRange p 38400 q → InRange b.1 b.2 q) : ∀ r ∈ (zArgs m0 P p).reads, ReadR (a.call rt S m0) σ m.dmem 11472 r := by
-  have blk : ∀ {q : BitVec 64} {n : Nat}, (q, n) ∈ P.blocks a.claim.point.length → 0 < n → ReadR (a.call rt S m0) σ m.dmem 11472 (q, n) := fun hq hn ↦
+    (hu : 1216 ≤ u ∧ u + 576 ≤ r ∧ r + 64 ≤ 74000 ∧ (e + 24 ≤ u ∨ u + 576 ≤ e) ∧ e ≤ 74000 ∧ (u + 576 ≤ 1552 ∨ 1648 ≤ u)) (hp : ∃ b ∈ [(a.table.1, 8 * a.table.2), (a.pads.1, 8 * a.pads.2)], ∀ q, InRange p 38400 q → InRange b.1 b.2 q) : ∀ b ∈ (zArgs m0 P u r e p).reads, ReadR (a.call rt S m0) σ m.dmem (u + 16) b := by
+  have blk : ∀ {q : BitVec 64} {n : Nat}, (q, n) ∈ P.blocks a.claim.point.length → 0 < n → ReadR (a.call rt S m0) σ m.dmem (u + 16) (q, n) := fun hq hn ↦
     readB he R (b := (_, _)) (.inl (hbl _ hq)) hn (KeptB.ok he R (.inl (hbl _ hq))) fun _ h ↦ h
-  have rowR : ReadR (a.call rt S m0) σ m.dmem 11472 (p, 8 * 3 * Layer.RoundAdd.width) := by
+  have rowR : ReadR (a.call rt S m0) σ m.dmem (u + 16) (p, 8 * 3 * Layer.RoundAdd.width) := by
     obtain ⟨b, hb, hin⟩ := hp
     exact readB he R (.inr (scratch_rs hb)) (by decide) hr.1 hin
-  intro r hr'
+  intro b hr'
   simp only [Args.reads, zArgs, List.mem_append, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at hr'
   rcases hr' with ⟨j, hj, rfl⟩ | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact (srcs_ok he R hj).2
-  · exact readFr (c := a.call rt S m0) he (by decide) (by decide) (by decide)
+  · exact readFr (c := a.call rt S m0) he (by decide) (by omega) (by omega)
   · exact blk (by simp [Ptrs3.blocks, Layer.RoundAdd.width, keccakBits]) (by decide)
   · exact blk (by simp [Ptrs3.blocks, Layer.RoundAdd.width, keccakBits]) (by decide)
-  · exact readFr (c := a.call rt S m0) he (by decide) (by decide) (by decide)
+  · exact readFr (c := a.call rt S m0) he (by decide) (by omega) (by omega)
   · exact blk (by simp [Ptrs3.blocks, Ptrs2.blocks]) (by decide)
-  · exact readFr (c := a.call rt S m0) he (by decide) (by decide) (by decide)
+  · exact readFr (c := a.call rt S m0) he (by decide) (by omega) (by omega)
   · exact rowR
   · exact rowR
   · exact rowR
   · exact rowR
-  · exact readFr (c := a.call rt S m0) he (by decide) (by decide) (by decide)
+  · exact readFr (c := a.call rt S m0) he (by decide) (by omega) (by omega)
 
 end
 
-#guard_axioms ZKeep.addData
+#guard_axioms RdHeld.addData
 #guard_axioms zAddReads
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Round

@@ -393,7 +393,7 @@ theorem SlotCut.foldIn (he : LEntry (a.call rt S m0)) (F : PassFile (a.call rt S
       refine ⟨usize_word (fw' (by decide) hR.words4.split.2), usize_word (fw' (by decide) hR.roundOk.lens.2.1), usize_word (fw' (by decide) hR.words4.consts.2), usize_word (fw' (by decide) hR.roundOk.lens.2.2),
         usize_word (fw' (by decide) hR.roundOk.field), wordsSame (bP (b := (P.split, 115200)) (by simp)) hR.roundOk.split fun u hu ↦ inRange_of_lt _ hu, wordsSame (bP (b := (P.consts, 38400)) (by simp)) hR.roundOk.consts fun u hu ↦ inRange_of_lt _ hu,
         by exact hF, fun u hu ↦ ?_⟩
-      obtain ⟨⟨s1, s2⟩, -⟩ := srcs_ok he H.pt.run hu
+      obtain ⟨⟨s1, s2⟩, -⟩ := srcs_ok (u := 11456) he H.pt.run hu
       exact ⟨s1, wordsSame (X := InRange (addrOf (srcLabels.getD u "")) 32) (fun q hq ↦ hg _ (.inr (.inr (src_rob he F.free hu hq)))) s2 fun w hw ↦ inRange_of_lt _ hw⟩
     write := by
       obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7⟩ := H.fold.env
@@ -443,7 +443,7 @@ theorem SlotCut.foldIn (he : LEntry (a.call rt S m0)) (F : PassFile (a.call rt S
       nb (eb, 24 * 2 ^ (taskPt a i tw ch).length) (List.mem_cons_of_mem _ (List.mem_cons_self ..)), fun r hr ↦ by
         rcases List.mem_append.mp hr with hr | hr
         · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-          exact (srcs_ok he H.pt.run (List.mem_range.mp hj)).1.2.1
+          exact (srcs_ok (u := 11456) he H.pt.run (List.mem_range.mp hj)).1.2.1
         · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
           rcases hr with rfl | rfl | rfl | rfl | rfl
           · exact nf (o := 1136) (n := 80) (by decide) (by decide)
