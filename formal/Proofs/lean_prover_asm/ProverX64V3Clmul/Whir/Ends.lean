@@ -65,6 +65,17 @@ theorem allocEnds_ok (F : List Directive) (k : Nat) (ls : List Label) : AllocSta
   disps := rfl
   dtors := rfl
 
+/-- A stage of calls of the C library, each before a `raw_vec::handle_error`, and of growing callees. -/
+theorem allocStage_ok (k : Nat) (calls : List (Label × Nat)) (ls : List Label) : AllocStage { allocStage k calls with subs := ls.map growSub } where
+  libs s hs st h := by
+    obtain ⟨c, -, rfl⟩ := List.mem_map.mp hs
+    exact .of_raw h.1 h.2
+  subs d hd c st h := by
+    obtain ⟨l, -, rfl⟩ := List.mem_map.mp hd
+    exact h.2
+  disps := rfl
+  dtors := rfl
+
 /-- **A `malloc` of the code is a call of its stage.** -/
 theorem malloc_mem {F : List Directive} {k i : Nat} {ls : List Label} (h : (i, some "malloc@GOTPCREL") ∈ callsIn F 0 F.length) :
     LibSite.c "malloc" (Host.addrOf (k + (i + 1))) RefusedExit ∈ (allocEnds F k ls).libs :=
