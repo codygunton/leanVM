@@ -1,12 +1,15 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Round.Leave
+public import ProverAsm.Bus.X64.Products.Kit.Entry
+public import ProverAsm.Bus.X64.Products.Kit.Transcript
+import all ProverAsm.Bus.X64.Products.Roots.Proof
+import all ProverAsm.Bus.X64.Products.Round.Leave
 import ProverAsm.Bus.X64.Products.Round.LastFold
 import ProverAsm.Bus.X64.Products.Round.LastWalks
 import ProverAsm.Bus.X64.Products.Round.LastLeave
 import ProverAsm.Bus.X64.Products.Round.LastTree
 import ProverAsm.Bus.X64.Products.Round.Step
-import ProverAsm.Bus.X64.Products.Roots.Proof
 import ProverAsm.Bus.X64.Products.Kit.Kept
 import ProverAsm.Bus.X64.Products.Kit.Stage
 import ProverAsm.Bus.X64.Products.Kit.PathRo
@@ -26,6 +29,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Callees ProverAsm.Statement.Transcript ProverAsm.Bus.X64.Products.RowText ProverAsm.Bus.X64.Products.Kit ProverAsm.Bus.X64.Products.Frame
 open ProverAsm.Bus.X64.Products.Roots (treesOf)
 open ProverAsm.Bus.X64.Products.Round.Last
+open ProverAsm.Bus.X64.ProductsInto.Kernel (lwk)
+open ProverAsm.Model.Bus.Stages (leftAt)
 open ProverAsm.Model.Gkr (tbl tbl_gkrFold rows_of_groups)
 open ProverX64V3Clmul.Bus.GkrProveProductsWith (jumpTargets)
 open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
@@ -84,12 +89,12 @@ public theorem last (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.writte
   have hrs : (atIn u).regions (ghosts m0 vs) = frameReg m0 :: [] := rfl
   refine P0.walk H (st := ⟨m, Host.addrOf (k + 5485)⟩) (psIn g m0) hp (in_ok u hu) (bs := [(2256, 16), (1216, 16)]) ⟨rfl, rfl, rfl, rfl, by decide⟩ hrs (fun _ h ↦ by cases h) .nil rfl ⟨h.rbx, trivial⟩ (fs := [(2256, .var 20), (2264, .var 21), (2272, .var 22)]) (ms := [])
     ⟨es_frame h0.challenge (e := 0) (m := 0) Nat.one_pos (by decide), es_frame h0.challenge (e := 0) (m := 1) Nat.one_pos (by decide), es_frame h0.challenge (e := 0) (m := 2) Nat.one_pos (by decide), trivial⟩ trivial trivial trivial (c := (0, 0)) (.inl rfl)
-    (fun w hw p hp' ↦ by rw [List.mem_singleton.mp hw] at hp'; cases hp') .start ⟨fun st1 G1 hs1 hlv ↦ ?_, trivial⟩
+    (fun w hw p hp' ↦ by rw [List.mem_singleton.mp hw] at hp'; cases hp') (.refl _) ⟨fun st1 G1 hs1 hlv ↦ ?_, trivial⟩
   obtain ⟨P1, -⟩ := hlv rfl
   obtain ⟨-, f1, -, r1, x1, -⟩ := G1.live rfl
   have h1 := h0.move ((kept_body H).mpr P1.kept) P1.rbp P1.frame (by decide +kernel) (P1.own.sub fun b hb ↦ (List.mem_append.mp hb).elim (List.mem_append_left _) fun hb ↦ List.mem_append_right _ (List.mem_append_left _ hb)) P1.tr
   have hc1 : EsAt st1.data.dmem (gf m0 1216) [c] := by
-    refine esAt_of_words (by decide) fun e he i hi ↦ ?_
+    refine esAt_of_words (gf_wrap H (show 1216 + 24 ≤ 3072 by decide)) fun e he i hi ↦ ?_
     obtain rfl : e = 0 := by simpa using he
     rw [← gf_add]
     interval_cases i
@@ -99,7 +104,7 @@ public theorem last (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.writte
   have b1 : reg st1.data .rdi = gf m0 (tr u) := r1.1.trans (frame_ptr H hrs _)
   refine leave_tree H hr hl hp hspec hSr Rc hTl hG (o := 1808 + 104 * u) (t := t) rfl h1 hw1 ⟨l1, l2, l3, l4, l5⟩ (kr := [.rbx, .r14]) (fun p hp' ↦ ?_) (fun p hp' ↦ ?_) (G1.stop _ rfl) hs1 fun st2 σ2 L2 ls2 p2 h2 r2 k2 g2 e2 f2 _ s2 ↦ ?_
   · rw [List.mem_singleton.mp hp']
-    exact b1.trans (frame_ptr (A := (Leave.cut 5493 5495 [] [(.rdi, at0 (1808 + 104 * u))]).toCut) H (rs := []) rfl _).symm
+    exact b1.trans (frame_ptr (A := Leave.cut 5493 5495 [] [(.rdi, at0 (1808 + 104 * u))]) H (rs := []) rfl _).symm
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl
     exacts [⟨rfl, l6⟩, ⟨rfl, l7⟩]
