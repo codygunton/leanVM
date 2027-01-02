@@ -325,8 +325,8 @@ omit [Host] in
 theorem handed_tr {g g' : WLib Th} {Old F : BitVec 64 → Prop} {a0 : DataMem} {m' : MachineData} {p : BitVec 64}
     {n : Nat} (hOld : ∀ q, Old q → F q) (h : Handed C0 WLib.B Old g g' m' p n) :
     Handed C0 WLib.B Old g g' { m' with dmem := mergeIf a0 m'.dmem (mergeL F g g' m'.dmem) } p n := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  refine ⟨h1, h2, h3, fun i hi ↦ ?_, h5, h6⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  refine ⟨h1, h2, h3, fun i hi ↦ ?_, h5, h6, h7⟩
   show ((mergeIf a0 m'.dmem (mergeL F g g' m'.dmem)).get? (p + BitVec.ofNat 64 i)).isSome
   rw [mergeIf_in ((h3 i hi).1.elim (fun h ↦ .inr (.inr ⟨h, h4 i hi⟩)) fun h ↦ .inl (hOld _ h))]
   exact h4 i hi
@@ -904,7 +904,7 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
       refine libCallAt_retW h ⟨hkp, fun _ ↦ ?_⟩
       rw [retWith_rax]
       exact ⟨⟨.inr ⟨hok, rfl, rfl⟩, fun n' h ↦ (hnl n' h).elim,
-        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw, hsz⟩, mallocAt_aligned _⟩
+        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw, hsz, by decide⟩, mallocAt_aligned _⟩
     · have hr : retA A (tb + off) g st = retWith st.data 0#64 (setErrno (tb + off) st.data.dmem) := by
         simp only [retA, hpc, hok, ite_true, ite_false]
       rw [hr]
