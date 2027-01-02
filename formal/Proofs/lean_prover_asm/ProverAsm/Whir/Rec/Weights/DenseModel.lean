@@ -72,7 +72,8 @@ theorem low_word {mu : Nat} {qs : List Nat} (hmu : mu < 64) (hq : 0 < qs.length)
   have hp : 0 < padOf qs.length := by unfold padOf; omega
   have hd : x / padOf qs.length < 2 ^ (mu / 2) := Nat.div_lt_of_lt_mul hx
   have := h _ hd _ (Nat.mod_lt x hp)
-  rw [show x / padOf qs.length * ((qs.length + 7) / 8 * 8) + x % padOf qs.length = x from Nat.div_add_mod' x _] at this
+  rw [show x / padOf qs.length * ((qs.length + 7) / 8 * 8) + x % ((qs.length + 7) / 8 * 8) = x from Nat.div_add_mod' x _] at this
+  replace this : (lowA mu qs).getD x 0 = if x % padOf qs.length < qs.length then novelK (mu / 2) (x / padOf qs.length) (qs.getD (x % padOf qs.length) 0) else 0 := this
   refine Eq.trans ?_ (congrArg kn this.symm)
   unfold lowF
   by_cases h1 : x % padOf qs.length < qs.length
