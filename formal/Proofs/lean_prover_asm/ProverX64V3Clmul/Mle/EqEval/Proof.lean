@@ -41,13 +41,14 @@ structure LoopAt (r x : List E) (m0 m : MachineData) (i : Nat) : Prop where
   rdx : reg m .rdx = BitVec.ofNat 64 (24 * i)
   lt : i < min r.length x.length
   dmem : m.dmem = m0.dmem
+  df : m.df = m0.df
   xmm0 : m.zmms.get (AvxReg.xmm .mm0) = ProverAsm.FieldE.gSpill
   acc : ∃ a : F192, m.zmms.get (AvxReg.xmm .mm1) = pair a.c0 a.c1 ∧ reg m .r8 = a.c2 ∧
     a.toE = ProverAsm.Mle.eqEvalM (r.take i) (x.take i)
 
 /-- Back at the caller with the contract's postcondition. -/
 def Final (r x : List E) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ EqEvalPost r x m0 st.data
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ EqEvalPost r x m0 st.data ∧ st.data.df = m0.df
 
 /-- The exit's environment: region 0 the return address, region 1 the result. -/
 abbrev exitEnv (m0 d : MachineData) : Env := frameEnv m0 d 0 [(reg m0 .rdi, 24)]
@@ -187,7 +188,7 @@ postcondition, for the value `toE ⟨v0, v1, v2⟩`. -/
 theorem final_of_ret {r x : List E} {m0 d : MachineData} (hst : StackOk m0 0)
     (happ : Apart (rspOf m0) 8 (reg m0 .rdi) 24) (hout : Mapped m0.dmem (reg m0 .rdi) 24)
     (hnw : NoWrap (reg m0 .rdi) 24) (hrdi : reg d .rdi = reg m0 .rdi)
-    (hsaved : ∀ q ∈ savedRegs, reg d q = reg m0 q) (hd : d.dmem = m0.dmem)
+    (hsaved : ∀ q ∈ savedRegs, reg d q = reg m0 q) (hd : d.dmem = m0.dmem) (hdf : d.df = m0.df)
     {S : SState} {v0 v1 v2 : Sym} {st' : MachineState} (hm : Match (exitEnv m0 d) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.load 0 0 8).eval (exitEnv m0 d)))
     (hmem : S.mem = resultWrites v0 v1 v2) (hsp : S.reg .rsp = some (.ptr 0 8))
@@ -197,7 +198,7 @@ theorem final_of_ret {r x : List E} {m0 d : MachineData} (hst : StackOk m0 0)
     Final r x m0 st' := by
   have hwf := exit_wf hst happ hout hnw hd
   have hm0 : (exitEnv m0 d).mem0 = m0.dmem := hd
-  refine ⟨?_, ?_, ⟨?_, ?_, ?_⟩⟩
+  refine ⟨?_, ?_, ⟨?_, ?_, ?_⟩, hm.df.trans hdf⟩
   · rw [hpc]
     exact load_ret hst fun j _ ↦ by rw [hd]
   · refine (hm.regs .rsp _ hsp).trans ?_
@@ -293,6 +294,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
   have hk1 : ∀ q ∈ loadKept, reg st1.data q = reg st.data q :=
     fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm1'.regs r v h) hkeep1 hq
   have hd1 : st1.data.dmem = st.data.dmem := hm1'.dmem_eq_ro hwf1 hmem1
+  have hdf1 : st1.data.df = m0.df := hm1'.df.trans hL.df
   have hzl : ∀ j < 2, lane64 (st1.data.zmms.get512 .mm0) j = lane64 (st.data.zmms.get512 .mm0) j ∧
       lane64 (st1.data.zmms.get512 .mm1) j = lane64 (st.data.zmms.get512 .mm1) j := by
     intro j hj
@@ -324,7 +326,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
     rw [h9', h10', h11']
     exact toE_factor _ _
   obtain ⟨d1, pc1⟩ := st1
-  simp only at hpc1 hk1 hd1 hz0 hz1 hbe h9' h10' h11'
+  simp only at hpc1 hk1 hd1 hdf1 hz0 hz1 hbe h9' h10' h11'
   subst hpc1
   have hk20 : mulProg.IsInfixAt Host.prog (k + 20) := mulProg_eq ▸ hp.1.slice' 20 49 (by rw [code_len]; decide)
   refine eventually_trans _ _ _ _ (eventually_of_directives hk20
@@ -347,6 +349,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
     exact hregs q h1 h2 h3 h4
   have hz2 : d2.zmms.get512 .mm0 = d1.zmms.get512 .mm0 := by rw [← hd2]; exact hz .mm0 nofun nofun nofun nofun nofun nofun nofun nofun nofun
   have hdm2 : d2.dmem = m0.dmem := by rw [← hd2]; exact hd1.trans hL.dmem
+  have hdf2 : d2.df = m0.df := by rw [← hd2]; exact hdf1
   have hval2 : F192.toE ⟨lane64 (d2.zmms.get512 .mm1) 0, lane64 (d2.zmms.get512 .mm1) 1, reg d2 .r8⟩ =
       ProverAsm.Mle.eqEvalM (r.take (i + 1)) (x.take (i + 1)) := by
     rw [eqEvalM_take_succ r x hir hix, ← hae, ← hbe, ← hval, ← hd2]
@@ -383,7 +386,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
         rfl
       · rw [get_xmm, get_xmm, hm'.vregs .mm1 _ hv1' 0 (by decide), hm'.vregs .mm1 _ hv1' 1 (by decide)]
         rfl
-    refine .done _ (.inl ⟨hpc', ⟨fun q hq ↦ ?_, ?_, ?_, by omega, ?_, ?_, ?_⟩⟩)
+    refine .done _ (.inl ⟨hpc', ⟨fun q hq ↦ ?_, ?_, ?_, by omega, ?_, hm'.df.trans hdf2, ?_, ?_⟩⟩)
     · simp only [loopKept, savedRegs, List.mem_append, List.mem_cons, List.not_mem_nil,
         or_false] at hq
       rcases hq with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl | rfl)
@@ -417,7 +420,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
       rw [hrax2, hrdx2, step_beq hn24 hi] at hc
       simpa using hc
     refine .done _ (.inr (final_of_ret hst happ.symm hout hnw (hk2 .rdi (by simp [loopKept]))
-      (fun q hq ↦ hk2 q (by simp only [loopKept, List.mem_append]; exact .inl hq)) hdm2 hm' hpc'
+      (fun q hq ↦ hk2 q (by simp only [loopKept, List.mem_append]; exact .inl hq)) hdm2 hdf2 hm' hpc'
       hmem' hsp hkeep ?_))
     rw [← eqEvalM_take_min, ← hc', ← hval2]
     rfl
@@ -438,9 +441,9 @@ theorem loop (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
 
 /-! ## The function -/
 
-/-- **`eq_eval` meets its contract.** -/
-theorem eq_eval_spec (hp : Placed code k) (r x : List E) :
-    Spec (Kraken.label! entryLabel) (EqEvalPre r x) (EqEvalPost r x) := by
+/-- **`eq_eval` meets its contract and keeps the direction flag.** -/
+theorem eq_eval_df (hp : Placed code k) (r x : List E) :
+    Spec (Kraken.label! entryLabel) (EqEvalPre r x) (fun m m' ↦ EqEvalPost r x m m' ∧ m'.df = m.df) := by
   intro m hpre
   obtain ⟨-, hrdx, hrnw, -, hr8, hxnw, hone, honeN, hspill, hspillA, hspillN, hout, hnw, hst, happ⟩ :=
     id hpre
@@ -487,7 +490,7 @@ theorem eq_eval_spec (hp : Placed code k) (r x : List E) :
     obtain ⟨hm', -, hpc'⟩ := h
     obtain ⟨hmem', hsp', hkeep'⟩ := emptyRet
     refine .done _ (final_of_ret hst happ.symm hout hnw (hkk .rdi (by simp))
-      (fun q hq ↦ hkk q (List.mem_append_left _ hq)) hd1 hm' hpc' hmem' hsp' hkeep' ?_)
+      (fun q hq ↦ hkk q (List.mem_append_left _ hq)) hd1 hm1.df hm' hpc' hmem' hsp' hkeep' ?_)
     rw [← eqEvalM_take_min, hn, eqEvalM_zero]
     show F192.toE ⟨lane64 (st1.data.zmms.get512 .mm1) 0, lane64 (st1.data.zmms.get512 .mm1) 1,
       BitVec.ofNat 64 0⟩ = 1
@@ -515,12 +518,17 @@ theorem eq_eval_spec (hp : Placed code k) (r x : List E) :
     refine loop hp hpre _ 0 st1 rfl hpc1
       ⟨fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep hq,
         (hm1.regs _ _ hrax).trans (raxS_eval env hr24 hx24 hr8 hrdx), (hm1.regs _ _ hrdx1).trans rfl,
-        hn, hm1.dmem_eq_ro hwf hmem, ?_, ⟨⟨1#64, 0#64, 0#64⟩, ?_, (hm1.regs _ _ hr81).trans rfl,
+        hn, hm1.dmem_eq_ro hwf hmem, hm1.df, ?_, ⟨⟨1#64, 0#64, 0#64⟩, ?_, (hm1.regs _ _ hr81).trans rfl,
         toE_one.trans (eqEvalM_zero r x).symm⟩⟩
     · rw [get_xmm, hm1.vregs .mm0 _ hv0 0 (by decide), hm1.vregs .mm0 _ hv0 1 (by decide)]
       show pair (env.load 1 0 8) (env.load 1 8 8) = _
       rw [hlo, hhi, pair_spillWord]
     · rw [get_xmm, hl0, hl1]
+
+/-- **`eq_eval` meets its contract.** -/
+theorem eq_eval_spec (hp : Placed code k) (r x : List E) :
+    Spec (Kraken.label! entryLabel) (EqEvalPre r x) (EqEvalPost r x) := fun m hm ↦
+  (eq_eval_df hp r x m hm).mono fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 end
 
