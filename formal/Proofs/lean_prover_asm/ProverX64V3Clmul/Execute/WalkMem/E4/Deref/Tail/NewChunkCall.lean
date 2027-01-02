@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Execute.WalkMem.RowsFit
 public import ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Tail.NewChunk
 public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.ChunkCall
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.NewChunk
 public import ProverAsm.Runtime.X64.GrowOneCopies
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
@@ -71,8 +72,9 @@ theorem FrameKept.slotWord {D : PushCode} (hj : D.j < 6) (hnw : NoWrap (c.R - 8#
   wordAt_keep hw fun p hp ↦ hf p (slot_above hnw hle hn hp) (slot_not_tab D hj hnw hle hn hout hp)
 
 section
-variable [Host] {env : Env}
+variable [Kraken.Labels] {env : Env}
 
+omit [Host] in
 /-- **`malloc`'s null test**: RAX `0`. -/
 theorem null_eval' (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env =
     false) : env.regs .rax ≠ 0 := by
@@ -80,6 +82,7 @@ theorem null_eval' (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .r
     beq_eq_false_iff_ne] at h
   exact h
 
+omit [Host] in
 /-- **The chunks' `Vec`'s test** (`roomC t`): its length `l` against its capacity `cp`, both
 words. -/
 theorem full_eval' {t l cp : Nat} (hl : env.load 0 (t + 16 + 8) 8 = BitVec.ofNat 64 l)
@@ -275,14 +278,15 @@ theorem newChunkG {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : RowWalksAt D) 
     fun hd p hp _ ↦ by
     rw [hd]; exact hfrA p hp
   refine walk_then hpl w5314 hwf2 ⟨trivial, trivial, rfl, trivial⟩ hpc2 hm2
-    ⟨fun sN ⟨hmN, _, hpcN⟩ ↦ ?_, fun sB ⟨hmB, hcB, hpcB⟩ ↦ ?_, fun sA ⟨hmA, hcA, hpcA⟩ ↦ ?_,
+    ⟨fun sN ⟨hmN, hcN, hpcN⟩ ↦ ?_, fun sB ⟨hmB, hcB, hpcB⟩ ↦ ?_, fun sA ⟨hmA, hcA, hpcA⟩ ↦ ?_,
       trivial⟩
   · -- Null: `handle_error`, a stop.
     obtain ⟨hwfN, hmN'⟩ := mk sN.data (Host.addrOf (k + 8309)).toBitVec
       (hmN.dmem_eq_ro hwf2 hmem0) (rsp_R hmN hrsp0)
     refine walk_then hpl Set.wNull hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
     obtain ⟨_, hv, hne⟩ := Set.null_rdi
-    exact .done _ (.inr (.of_raw hpc.1 fun h0 ↦ hne ((hm'.regs .rdi _ hv).symm.trans h0)))
+    exact .done _ (.inr (.of_raw hpc.1 (fun h0 ↦ hne ((hm'.regs .rdi _ hv).symm.trans h0))
+      (ProverAsm.Runtime.cause_of_null hal.2.1 (E3.Set.null_eval_true hcN.1))))
   · -- The chunks' `Vec` has room: the header.
     have hrax : reg st2.data .rax ≠ 0 := null_eval' hcB.2.1
     have hne : len ≠ T.outer.cap.toNat := by

@@ -246,16 +246,23 @@ theorem alloc_run (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S) 
   · have h := hokL4 lf hlf
     simp only [malOk, Bool.or_eq_true, Bool.and_eq_true, isStop, decide_eq_true_eq] at h
     rcases h with h1 | h1
-    · rw [h1.1]; rfl
+    · rw [h1.1.1]; rfl
     · rw [h1.1.1.1.1.1.1.1.1.1.1.1.1]; trivial
   have h5 := hokL4 lf hlf
   simp only [malOk, Bool.or_eq_true, Bool.and_eq_true, isStop, decide_eq_true_eq,
     beq_iff_eq] at h5
-  rcases h5 with ⟨hs5, hal5⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs5, hnull⟩, hww5⟩, w432⟩, w456⟩, w752⟩, hrsp5⟩, hrax5⟩,
+  rcases h5 with ⟨⟨hs5, hal5⟩, hnc⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs5, hnull⟩, hww5⟩, w432⟩, w456⟩, w752⟩, hrsp5⟩, hrax5⟩,
     hrcx5⟩, hr85⟩, hrbx5⟩, hr135⟩, hrbp5⟩
   · -- Null: `handle_error`, a stop.
     rw [hs5] at hpc5
-    exact hstop st5 (.inl (alignLit_abort hm5 hpc5.1 hal5))
+    simp only [condIs, hasC, Bool.or_eq_true, decide_eq_true_eq] at hnc
+    have hr0 : reg st4.data .rax = 0 := by
+      rcases hnc with hc | hc
+      · exact rax_eq_of_null (E2.cond_of hcs5 hc)
+      · have := E2.cond_of hcs5 hc
+        simp only [SBool.eval] at this
+        exact rax_eq_of_null (by simpa using this)
+    exact hstop st5 (.inl (alignLit_abort hm5 hpc5.1 hal5 (ProverAsm.Runtime.cause_of_null hal.2.1 hr0)))
   rw [hs5] at hpc5
   have hraxne : reg st4.data .rax ≠ 0 := by
     simp only [condIs, hasC, Bool.or_eq_true, decide_eq_true_eq] at hnull

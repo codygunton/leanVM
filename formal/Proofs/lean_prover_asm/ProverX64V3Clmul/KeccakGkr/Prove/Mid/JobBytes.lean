@@ -26,7 +26,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 /-- **What the pool, its threads and the runtime's scratches use**, in memory `d` with the lines `lines`: the dispatch's shared bytes (`Disp.Shared`) but the
 constants, which no code writes. A job may read those: the linker can make one `tls_index` for the whole module, which the threads' code reads too. -/
-def Used [Kraken.Labels] (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+def Used [Host] (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   X.W lines d q ∨ ProverX64V3Clmul.Runtime.PubBytes X.it X.cell q ∨ (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨ X.Work d q
 
 /-- **A byte of the job at the head**, in memory `d` with the lines `lines`, the runtime `σc`: none that the pool or its threads use (`Used`), none of the
@@ -48,7 +48,6 @@ public section
 
 variable [Host] {K : DispSite} {c : Call} {bl : List Region} {d : MachineData} {lines : Nat → BitVec 64 × Nat} {σc : RtState}
 
-omit [Host] in
 /-- A used byte is shared. -/
 theorem used_shared [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (h : Used X l d q) : X.Shared l d q :=
   h.imp_right fun h ↦ h.imp_right fun h ↦ .inr (h.imp_right fun h ↦ .inr (.inr (.inl h)))
@@ -162,7 +161,6 @@ theorem pub_job (hI : ProverX64V3Clmul.DispKit.HeadInv K.kit c σc lines d) {sl 
 section
 variable {n Sd : Nat} {o m : MachineData}
 
-omit [Host] in
 /-- The pool's bytes are used bytes. -/
 theorem used_poolBytes [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (hthr : σ.thr = X.thr)
     (hq : PoolBytes σ X.T X.p X.wp X.cell X.tbs d q) : Used X l d q := by

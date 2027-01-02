@@ -46,7 +46,7 @@ structure It1 [Host] (c : Ctx) (s y t : WalkState GPow) (mk : Nat) (e : BitVec 6
   pos : 0 < t.2.1.streams.size
 
 /-- The steps at iteration 1: the two walks' emits after `es'`. -/
-def it1Es [Kraken.Labels] (c : Ctx) (s y : WalkState GPow) (mk : Nat)
+def it1Es [Host] (c : Ctx) (s y : WalkState GPow) (mk : Nat)
     (es' : List ProverAsm.Model.Trace.Emit) : List ProverAsm.Model.Trace.Emit :=
   es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1 ++
     walkEmits c.plan c.prog (.at y.2.1.pc mk 1) y.2.2 y.1 y.2.1

@@ -60,7 +60,7 @@ def TurnP [Host] (X : Px a2Fx) (hm : MemHdrs) (x : Mem GPow) (t n : Nat) (g : Na
 
 /-- **After `calloc`** (1907): RAX null, or the next page. -/
 def CallocP [Host] (X : Px a2Fx) (hm : MemHdrs) (x : Mem GPow) (t n : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
-  RsvG X (x.pages + n) t g ∧ m.df = false ∧ (g 311 = 0 ∨ HoleKept (X.c.virt X.d0) m ∧
+  RsvG X (x.pages + n) t g ∧ m.df = false ∧ (g 311 = 0 ∧ Host.refuses ∨ g 311 ≠ 0 ∧ HoleKept (X.c.virt X.d0) m ∧
     ∃ σ hv ps, ps.length = n ∧ RsvC X hm x n σ hv (ps ++ [g 311]) m)
 
 /-- **At the push** (1896, and `grow_one`'s return 1914): the table with room for the page. -/
@@ -204,13 +204,13 @@ theorem pl_step (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 hm.p
     gSame_gC (E := (pl.withRet 1907).envAt X.c.k g st.data) hgs rfl (by decide) (fun _ ↦ rfl) m2
   refine ⟨σ', _, _, hrt, fun _ h ↦ False.elim h, fun _ h ↦ False.elim h, hgs'.base hX, ⟨hgs', h280, h309, h310⟩, hdf2, ?_⟩
   by_cases hp0 : reg m2 .rax = 0
-  · exact .inl hp0
+  · exact .inl ⟨hp0, ProverAsm.Runtime.cause_of_null hc hp0⟩
   · rcases hc with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
     · exact absurd h0' hp0
     · rw [hsz] at hH hl
       have hz' := (hz hp0).2
       rw [hsz] at hz'
-      exact .inr ⟨hh1.trans hk, σ', hv, ps, hn, C1.calloc h hrb hrt hH hl hz'⟩
+      exact .inr ⟨hp0, hh1.trans hk, σ', hv, ps, hn, C1.calloc h hrb hrt hH hl hz'⟩
 
 /-! ## The slot -/
 
@@ -316,10 +316,10 @@ theorem rc_step (hR : RsvAt X hm x) (hX : X.Ok) (hfit : x.pages + n < 2 ^ 50) (h
   · exact At2.walkRet hX.placed hA hfree wRc 4995
       ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun hc ↦ absurd (hc.2.1.symm.trans ((hz _ g).trans (decide_eq_true h0))) (by
           decide), trivial⟩
-      ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (hstop _ (.of_alloc hpc.1)),
+      ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (hstop _ (.of_alloc hpc.1 (hc.resolve_right fun h1 ↦ h1.1 h0).2)),
         fun st' ⟨_, hc, _⟩ ↦ absurd (hc.2.1.symm.trans ((hz _ g).trans (decide_eq_true h0))) (by decide),
         fun st' ⟨_, hc, _⟩ ↦ absurd (hc.2.1.symm.trans ((hz _ g).trans (decide_eq_true h0))) (by decide), trivial⟩
-  obtain ⟨hh, σ, hv, ps, hn, C⟩ := hc.resolve_left h0
+  obtain ⟨-, hh, σ, hv, ps, hn, C⟩ := hc.resolve_left fun h1 ↦ h0 h1.1
   have hA' := At2.withRet hA hfree 1914
   -- the slot's address
   obtain ⟨y, hyd⟩ : ∃ y, y = hv.ptr + BitVec.ofNat 64 (8 * (x.pages + n)) := ⟨_, rfl⟩

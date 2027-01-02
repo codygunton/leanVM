@@ -136,7 +136,7 @@ end
 
 /-- **A loop leaf's window writes**: the frame's, or bytes of a window (regions from 16), each
 satisfying `R`. -/
-theorem lim_win [Host] [Host] {A : Cut2} (hdir : A.dirty = lim0) {k : Nat}
+theorem lim_win {A : Cut2} (hdir : A.dirty = lim0) {k : Nat}
     {g : Nat → BitVec 64} {d : MachineData} {R : BitVec 64 → Prop}
     (hR : ∀ r, 16 ≤ r → ∀ b n, (A.regions g)[r]? = some (b, n) → ∀ i < n, R (b + BitVec.ofNat 64 i))
     {a : BitVec 64} (h : InLim (A.envAt k g d) (limOf A) a) : InLim (A.envAt k g d) lim0 a ∨ R a := by

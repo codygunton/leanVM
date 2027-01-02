@@ -288,9 +288,10 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
     hS3.eq (hC.sofar.live_safe (hC.sofar.live_of_lv (h1.own_mem hr)) hq)
   have h2r : (px (fun j ↦ decide (j < 45)) c (itOf c) g2 p.tb p.bl ([] ++ ownR p.N g1 p.fb) σ st1.data.dmem).At (dm.withRet 5020) _ _ g2 st3 :=
     At2.withRet h2'.re hSm 5020
-  refine At2.walkRet G.placed h2' hSm wSm 5020 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦ .done _ (kF _ (.of_raw hpc4.1 (by
+  refine At2.walkRet G.placed h2' hSm wSm 5020 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩ ⟨fun st4 ⟨hm4, hc4, hpc4⟩ ↦ .done _ (kF _ (.of_raw hpc4.1 (by
     rw [show reg st4.data .rdi = _ from hm4.regs .rdi _ hrd8]
-    exact (by decide : BitVec.ofNat 64 8 ≠ 0#64)))), fun st4 ⟨hm4, hc4, hpc4⟩ ↦ ?_, trivial⟩
+    exact (by decide : BitVec.ofNat 64 8 ≠ 0#64))
+    (hgot.elim (·.2.2) fun h ↦ absurd ((nz64 (E := (dm.withRet 5020).envAt c.k g2 st3.data) (x := .var 135) hc4.1).2 rfl) h.1))), fun st4 ⟨hm4, hc4, hpc4⟩ ↦ ?_, trivial⟩
   have hne : g2 135 ≠ 0#64 := fun h0 ↦ absurd ((nz64 (E := (dm.withRet 5020).envAt c.k g2 st3.data) (x := .var 135) hc4.1).1 h0) nofun
   obtain rfl : nb = [(g2 135, 32)] := hgot.elim (fun h ↦ absurd h.1 hne) (·.2)
   have hX2 := PCore.ok (fx := fun j ↦ decide (j < 45)) hC G (h2'.p.1.base hX0) fun j hj ↦ decide_eq_true hj

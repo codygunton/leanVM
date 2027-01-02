@@ -46,7 +46,7 @@ theorem processAt_any {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {k siz
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m := by
   let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro L
-  have hadr := layoutAddr_host hX
+  have hadr := layoutAddr_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
   obtain ⟨hp, h⟩ := Bool.and_eq_true_iff.mp h
   split at h
   · next f hf =>

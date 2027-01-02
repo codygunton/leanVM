@@ -92,7 +92,7 @@ structure F1G (t : WalkState GPow) (L j : Nat) (g : Nat → BitVec 64) : Prop wh
   stop : g 189 = BitVec.ofNat 64 (t.2.1.fp + L)
 
 /-- **At 360**, `frame1` not empty: its flag is `0`, its length `L`. -/
-def F1Z [Kraken.Labels] (c : Ctx) (t : WalkState GPow) (N L : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
+def F1Z [Host] (c : Ctx) (t : WalkState GPow) (N L : Nat) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   ((g 101).toNat % 256 = 0 ∧ g 102 = BitVec.ofNat 64 L) ∧ F1D c t N L g d
 
 end

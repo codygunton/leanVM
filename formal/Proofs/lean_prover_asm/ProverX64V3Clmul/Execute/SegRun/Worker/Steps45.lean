@@ -142,6 +142,7 @@ theorem slotAddr_eval {env : Env} {cc : Nat} (hg : Ghosts c env.vars cc) :
 
 variable [Host] {k : Nat}
 
+omit [Host] in
 /-- **The aliases of a cut with the slot at region 16** (`slot`, `outW`): the later cuts', and
 `slotAddr` the slot's base. -/
 theorem slot_aliases {B : Cut2} (hrs : B.rs.take 16 = segRs) (h16 : B.rs[16]? = some (166, 584))
@@ -160,7 +161,6 @@ theorem slot_aliases {B : Cut2} (hrs : B.rs.take 16 = segRs) (h16 : B.rs[16]? = 
     rw [slotAddr_eval (env := B.envAt k g d) hg, hb, h166, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero]
 
-omit [Host] in
 /-- **The slot's region is fresh** at an edge into a cut with the slot at region 16. -/
 theorem slot_fresh (he : c.Entry) {B : Cut2} (hrs : B.rs.take 16 = segRs)
     (h16 : B.rs[16]? = some (166, 584)) (hlen : B.rs.length = 17) (hborn : B.born = [])

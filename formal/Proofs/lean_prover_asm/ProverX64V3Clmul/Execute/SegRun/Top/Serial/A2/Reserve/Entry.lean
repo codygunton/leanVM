@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Execute.Grow (Carry GrowPre growFrame saved)
 @[expose] public section
 
 /-- The frame's word at `o`. -/
-def frW [Kraken.Labels] (c : Ctx) (d : DataMem) (o : Nat) : BitVec 64 :=
+def frW [Host] (c : Ctx) (d : DataMem) (o : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf d (c.R + BitVec.ofNat 64 o) 8)
 
 /-- **The virtual entry of `Mem::reserve`'s loop**, `u` the `Mem`'s `used`. -/

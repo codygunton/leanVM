@@ -170,7 +170,7 @@ theorem quiet_ret [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Machine
   exact hst.2.2 i (by omega)
 
 /-- **What an allocator's call gives**: null, no block and the refusal, or the block of `n` bytes at the result. -/
-@[expose] def Got [Host] (q : BitVec 64) (n : Nat) (nb : List Region) : Prop :=
+@[expose] def Got (q : BitVec 64) (n : Nat) (nb : List Region) : Prop :=
   (q = 0#64 ∧ nb = [] ∧ Host.refuses) ∨ (q ≠ 0#64 ∧ nb = [(q, n)])
 
 /-- **An allocator's call**: RAX, the ghost `j`, is null or a new block of `n` bytes, with the facts `Z`. -/

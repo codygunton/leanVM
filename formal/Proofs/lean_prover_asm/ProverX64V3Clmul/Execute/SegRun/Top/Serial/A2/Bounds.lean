@@ -236,10 +236,10 @@ theorem ba_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (B : BdN X 
   obtain ⟨-, -, -, hg⟩ := hA.p
   have hz : ∀ r, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 280) (.var 280)) (.lit 0)).eval
       ((ba.withRet r).envAt X.c.k g st.data) = decide (g 280 = 0) := fun r ↦ cT_eval _ (.var 280)
-  rcases hg with ⟨h0, -⟩ | ⟨h0, rfl⟩
+  rcases hg with ⟨h0, -, hw⟩ | ⟨h0, rfl⟩
   · exact At2.walkRet hX.placed hA free_Ba wBa 4923 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (hR _ (.of_raw hpc.1 (by
-          rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ba_rdi]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)))),
+          rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ba_rdi]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)) hw)),
         fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans ((hz 4923).trans (decide_eq_true h0))) (by decide), trivial⟩
   · have hz0 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 280) (.var 280)) (.lit 0)).eval (ba.envAt X.c.k g st.data) =
       false :=

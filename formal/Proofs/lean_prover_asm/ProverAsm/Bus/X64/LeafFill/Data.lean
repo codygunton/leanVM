@@ -93,7 +93,7 @@ theorem lm_of_bytes {d : DataMem} {a : BitVec 64} {v : E} (hnw : NoWrap a 24) (h
   exact BitVec.eq_of_toNat_eq (by simp)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A load** of a word that memory holds. -/
 theorem load_bytes {r o : Nat} {b x : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))

@@ -336,8 +336,9 @@ theorem mallocS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   set E := mallocS.envAt k g st.data with hE
   have h0 := region0 (B := mallocS) rfl hA
   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wMallocS ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := mallocS) rfl hA hm rM ok_abort.2.2.1 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+    ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact (stop_leaf he hρ hp (B := mallocS) rfl hA hm rM ok_abort.2.2.1 (by decide) hpc
+      ((hblk.resolve_right fun h ↦ h.1 (nz_null (E := E) (x := .var 121) (v := g 121) rfl hc0.1)).2.2)).monoR fun _ h ↦ .inl (.inr h)
   have hm : Match E wMallocS.S1 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + copyS.i) := hpc
   have h121 : g 121 ≠ 0 := by
@@ -346,7 +347,7 @@ theorem mallocS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
       BitVec.and_self, beq_eq_false_iff_ne] at h1
     exact h1
   have hxb : xb = [(g 121, 40 * c.ns)] := by
-    rcases hblk with ⟨h, -⟩ | ⟨-, h⟩
+    rcases hblk with ⟨h, -, -⟩ | ⟨-, h⟩
     · exact absurd h h121
     · exact h
   subst hxb

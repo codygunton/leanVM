@@ -49,18 +49,18 @@ def OvB [Host] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → Machi
     (g 93).toNat = stride % 2 ^ 64 ∧ H2W (g 94) k
 
 /-- At `cOvProbe0`: the position (ghost `92`) not yet masked. -/
-def Ov0Q [Kraken.Labels] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
+def Ov0Q [Host] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
     := fun g m ↦
   x.OvB k F n pos stride g m ∧ (g 92).toNat &&& x.OT.mask = pos
 
 /-- At `cOvProbe`: the group's window (ghost `46`). -/
-def OvQ [Kraken.Labels] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
+def OvQ [Host] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
     := fun g m ↦
   x.OvB k F n pos stride g m ∧ g 92 = BitVec.ofNat 64 pos ∧ g 46 = x.oc + BitVec.ofNat 64 pos
 
 /-- At `cOvCand`: the matches `R` (ghost `99`), the lowest's bucket, the group (ghosts `106`,
 `107`). -/
-def OvCQ [Kraken.Labels] (x : HX) (k F n pos stride R j0 : Nat) : (Nat → BitVec 64) → MachineData →
+def OvCQ [Host] (x : HX) (k F n pos stride R j0 : Nat) : (Nat → BitVec 64) → MachineData →
     Prop :=
   fun g m ↦ x.OvB k F n pos stride g m ∧ g 92 = BitVec.ofNat 64 pos ∧ Cd x.OT k pos R j0 ∧
     g 99 = BitVec.ofNat 64 R ∧ Ln2 x.OT pos (g 106) (g 107) ∧
@@ -69,22 +69,22 @@ def OvCQ [Kraken.Labels] (x : HX) (k F n pos stride R j0 : Nat) : (Nat → BitVe
 
 /-- The arguments' probe's facts: the overlay's cell (ghosts `100` to `104`), the stride (`97`), the
 key's `h2` (`105`). -/
-def ArB [Kraken.Labels] (x : HX) (k F n pos stride : Nat) (g : Nat → BitVec 64) : Prop :=
+def ArB [Host] (x : HX) (k F n pos stride : Nat) (g : Nat → BitVec 64) : Prop :=
   x.In k g ∧ x.T.mask ≠ 0 ∧ CellVals (x.ov k) (g 100) (g 101) (g 102) (g 103) (g 104) ∧
     Pr x.T k F n pos stride ∧ (g 97).toNat = stride % 2 ^ 64 ∧ H2W (g 105) k
 
 /-- At `cArgProbe0`: the position (ghost `96`) not yet masked. -/
-def Ar0Q [Kraken.Labels] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
+def Ar0Q [Host] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
     := fun g _ ↦
   x.ArB k F n pos stride g ∧ (g 96).toNat &&& x.T.mask = pos
 
 /-- At `cArgProbe`: the group's window (ghost `46`). -/
-def ArQ [Kraken.Labels] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
+def ArQ [Host] (x : HX) (k F n pos stride : Nat) : (Nat → BitVec 64) → MachineData → Prop
     := fun g _ ↦
   x.ArB k F n pos stride g ∧ g 96 = BitVec.ofNat 64 pos ∧ g 46 = x.ac + BitVec.ofNat 64 pos
 
 /-- At `cArgCand`: the matches `R` (ghost `99`), the lowest's bucket (ghost `98`), the group. -/
-def ArCQ [Kraken.Labels] (x : HX) (k F n pos stride R j0 : Nat) : (Nat → BitVec 64) → MachineData →
+def ArCQ [Host] (x : HX) (k F n pos stride R j0 : Nat) : (Nat → BitVec 64) → MachineData →
     Prop :=
   fun g _ ↦ x.ArB k F n pos stride g ∧ g 96 = BitVec.ofNat 64 pos ∧ Cd x.T k pos R j0 ∧
     g 99 = BitVec.ofNat 64 R ∧ Ln2 x.T pos (g 106) (g 107) ∧
@@ -92,7 +92,7 @@ def ArCQ [Kraken.Labels] (x : HX) (k F n pos stride R j0 : Nat) : (Nat → BitVe
     g 98 = -(BitVec.ofNat 64 (idxN x.T pos R) * 5#64)
 
 /-- At `cCmpCells`: both cells. -/
-def CmpQ [Kraken.Labels] (x : HX) (k : Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g _ ↦
+def CmpQ [Host] (x : HX) (k : Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g _ ↦
   x.In k g ∧ CellVals (x.ov k) (g 100) (g 101) (g 102) (g 103) (g 104) ∧
     CellVals (x.ar k) (g 110) (g 111) (g 112) (g 113) (g 114)
 

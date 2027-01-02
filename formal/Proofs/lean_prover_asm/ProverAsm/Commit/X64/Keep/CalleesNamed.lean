@@ -37,7 +37,7 @@ theorem allocStage_alloc {calls : List (Label × Nat)} {s0 st : MachineState} (h
   cases h with
   | lib mem at_ _ =>
     obtain ⟨_, _, rfl⟩ := List.mem_map.1 mem
-    exact .inr at_
+    exact FailStop.alloc at_
   | sub mem => cases mem
   | claim mem => cases mem
 
@@ -48,11 +48,12 @@ theorem new_named (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code k) 
     (hm : NewPre rt S σ nl rw dw lw m) : Eventually (step1 Host.exe) (fun s ↦
       (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ NewPostAligned rt S σ lanes nl rw dw lw m s.data) ∨
         StageStop (newStage k) ⟨m, Kraken.label! newLabel⟩ s) ⟨m, Kraken.label! newLabel⟩ :=
-  (eventually_reaches (Merkle.new_specVia hp hent hS (roomsVia_from ⟨m, Kraken.label! newLabel⟩ hmal hcal) hkf 0 σ rw dw lw m hm)).mono
+  (eventually_reaches (Merkle.new_specVia hp hent hS (roomsVia_from ⟨m, Kraken.label! newLabel⟩ hmal hcal).cause (fun _ _ h ↦ h.2) hkf 0 σ rw dw lw m hm)).mono
     fun s ⟨h, hr⟩ ↦ h.imp_right fun h ↦ by
       rcases h with h | ⟨j, hj, r, hpc, hN, hrs, hf⟩ | h
       · exact absurd ha h.2
       · simp only [Merkle.nullCuts, List.mem_cons, List.not_mem_nil, or_false] at hj
+        replace hN := hN.1
         rcases hj with rfl | rfl | rfl | rfl
         · exact allocStage_stop (l := "malloc") (d := 39) (by decide) hpc hN hrs hf
         · exact allocStage_stop (l := "malloc") (d := 127) (by decide) hpc hN hrs hf

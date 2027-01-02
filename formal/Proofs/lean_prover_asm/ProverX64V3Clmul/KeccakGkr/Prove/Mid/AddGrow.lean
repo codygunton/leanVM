@@ -130,7 +130,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `do_reserve_and_handle`** (`c2431`): the scalar observed, the proof (`c.pf`) in a block
 `pv` with room for its `24` bytes. -/

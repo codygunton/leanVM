@@ -89,7 +89,7 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (InTab win_stack win_toNat win_noWrap)
 @[expose] public section
 /-- The next pass's words. -/
-def Words [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop :=
+def Words [Host] (c : Ctx) (p : BitVec 64) : Prop :=
   ∃ w ∈ tailWords, InRange (c.R + BitVec.ofNat 64 w.1) w.2 p
 /-- The writes of the merged end: the next pass's words too. -/
 def X4 [Host] (c : Ctx) (p : BitVec 64) : Prop := X2 c p ∨ Words c p

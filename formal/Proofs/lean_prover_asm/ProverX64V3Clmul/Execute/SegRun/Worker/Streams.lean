@@ -99,7 +99,7 @@ end
 public section
 variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- `retain` keeps the buckets. -/
 theorem retain_mask (t : RawTable Nat Cell) (q : Nat → Cell → Bool) :
     (t.retain q).mask = t.mask := by
