@@ -65,6 +65,7 @@ theorem test12 {r : Nat} (hr : r < 257) : cop .eq .W8 (bop .and .W8 (BitVec.ofNa
   have h : ∀ r < 257, cop .eq .W8 (bop .and .W8 (BitVec.ofNat 64 r) 12#64) 0#64 = decide (r % 16 < 4) := by decide +kernel
   exact h r hr
 
+theorem shl3 (x : BitVec 64) : bop .shl .W64 x 3#64 = x * 8#64 := shl_mul x (j := 3) (by decide)
 theorem sub_64 (x : BitVec 64) : x + BitVec.ofNat 64 18446744073709551552 = x - BitVec.ofNat 64 64 := by rw [BitVec.sub_eq_add_neg]; rfl
 theorem sub_96 (x : BitVec 64) : x + BitVec.ofNat 64 18446744073709551520 = x - BitVec.ofNat 64 96 := by rw [BitVec.sub_eq_add_neg]; rfl
 
