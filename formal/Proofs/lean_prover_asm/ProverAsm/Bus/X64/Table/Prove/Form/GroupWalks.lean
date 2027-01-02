@@ -168,10 +168,25 @@ def termT : Cut2 where
 /-- **The edges are split.** Ghosts: 20 and 21 the right factor's buffer and capacity, 22 the number of groups, 23 that of the columns, 24 that of the edges kept, 25 the capacity of the groups' `Vec`. -/
 def splitEndT : Cut2 where
   i := 621
-  ret := 359
   rs := [(17, 3848)]
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r15, .var 24)]
   words := [fw 712 (.var 20), fw 704 (.var 21), fw 1168 (.var 22), fw 352 (.var 23), fw 1152 (.var 25)]
+
+/-- **Is there a place for the group?** Ghosts: 20 the right factor's capacity, 21 the number of groups, 22 the capacity of their `Vec`, 23 the number of edges kept, 24 that of the columns. -/
+def room0T : Cut2 where
+  i := 617
+  ret := 359
+  rs := [(17, 3848)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r14, .var 20), (.r12, .var 21), (.r15, .var 23), (.rbx, .var 24)]
+  words := [fw 1152 (.var 22)]
+
+/-- **The same, after the loop.** Ghosts: 20 the right factor's capacity, 21 the number of groups, 22 the capacity of their `Vec`, 23 the number of edges kept, 24 that of the columns. -/
+def roomT : Cut2 where
+  i := 627
+  ret := 359
+  rs := [(17, 3848)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r14, .var 20), (.r12, .var 21), (.r15, .var 23), (.rbx, .var 24)]
+  words := [fw 1152 (.var 22)]
 
 /-- **The group is pushed.** Region 1 is its place, region 2 the GOT slot of `free`. Ghosts: 21 the groups' buffer, 22 the number of groups, 23 and 24 the right factor's capacity and buffer, 25 its length, 26 the left factor, 27 the counts, 28 the number of edges kept, 29 that of the columns. -/
 def pushT : Cut2 where
@@ -202,11 +217,13 @@ sym_walk wEight := run code jumpTargets [441, 496, 505] eightT.i eightT.S
 sym_walk wBest := run code jumpTargets [496, 505] bestT.i bestT.S
 sym_walk wSplit0 := run code jumpTargets [514] split0T.i split0T.S
 sym_walk wHit := run code jumpTargets [514, 527] hitT.i hitT.S
-sym_walk wTerm0 := run code jumpTargets [577, 359] term0T.i term0T.S
+sym_walk wTerm0 := run code jumpTargets [577, 617] term0T.i term0T.S
 sym_walk wSplit := run code jumpTargets [560, 577, 621] splitT.i splitT.S
 sym_walk wTermGrown := run code jumpTargets [560] termGrownT.i termGrownT.S
 sym_walk wTerm := run code jumpTargets [577, 621] termT.i termT.S
-sym_walk wSplitEnd := run code jumpTargets [359] splitEndT.i splitEndT.S
+sym_walk wSplitEnd := run code jumpTargets [627] splitEndT.i splitEndT.S
+sym_walk wRoom0 := run code jumpTargets [359] room0T.i room0T.S
+sym_walk wRoom := run code jumpTargets [359] roomT.i roomT.S
 sym_walk wPush1 := run code jumpTargets [] pushT.i pushT.S
 sym_walk wGrpEnd := run code jumpTargets [282, 378, 635] grpEndT.i grpEndT.S
 
