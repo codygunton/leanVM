@@ -1558,8 +1558,8 @@ image `Img`) and `OtherCallIn` at the rows of group A, no call at `pthread_creat
 contract's premises hold returning (but group A's, which need not), leaves no streaming store unfenced
 (`OthersFenced`), unmaps no byte it does not own after a call (`MapsKept`) and owns none of `Th` (`OwnApart`). It is
 for any host and any places `lib`: it does not ask that the host places the stub `__tls_get_addr@PLT`
-(`P03.stubCode`) nor that `lib` is off the program (`LibOffProg`), so it says nothing of the stub; the start takes the
-stub's placement and `LibOffProg lib` as its own premises. -/
+(`P03.stubCode`), so it says nothing of the stub; the start takes the stub's placement as its own premise, and the
+library's text (`TextOk`) keeps `lib` off it (`not_lib_stub`). -/
 theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart) (rt : Runtime)
     (lib : Int64 → Prop) (off : BitVec 64) (Th Img : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt.loose C ∧ TlsCalls rt C off ∧ ErrnoCalls rt C off ∧

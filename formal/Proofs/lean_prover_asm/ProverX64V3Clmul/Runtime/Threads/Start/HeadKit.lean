@@ -234,7 +234,7 @@ and write `Wr`, both kept (`Kp`), `Wr` the thread's (`StartWr`) and off `DTORS` 
 `Ok₀` of the program that is a place of the start. The start runs at `M`, or reached the walk's end at a fresh moment
 `m'`, the count on the view its `v` plus the others', and `DTORS` still set on the view if it was. -/
 theorem mix_upto (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout}
     {tb box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
@@ -243,7 +243,7 @@ theorem mix_upto (hsys : lib (Kraken.label! "syscall"))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) {Rd Wr : BitVec 64 → Prop}
     (hK : ∀ q, Rd q ∨ Wr q → Kp q) (hW : ∀ q, Wr q → StartWr L i box tp wp num q)
     (hD : ∀ q, Wr q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) (hT : ∀ q, Wr q → ¬ InRange tp 8 q)
-    {Ok₀ : Int64 → Prop} (hprog : ∀ pc, Ok₀ pc → ProgPc pc) (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc)
+    {Ok₀ : Int64 → Prop} (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat}
     (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ Ok₀ s.pc) Q s)
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
@@ -258,7 +258,7 @@ theorem mix_upto (hsys : lib (Kraken.label! "syscall"))
       hy.keep (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
           (fun q h ↦ .inl (hKi.sub q (hK q (.inl h)))) (fun _ h ↦ h))
-        (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib hprog hy hK hW
+        (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib hy hK hW
           (DtorsWhole.apart hD) (fun q _ ↦ Site.mem_allAddrs q)
           (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (hW q hin) hF) (· hin)) hpl (fun _ _ ↦ trivial) h))
       hp hmM Lift.noReadOn_none with

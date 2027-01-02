@@ -19,11 +19,6 @@ namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
-/-- A place of the loop head is a place of the program. -/
-theorem HeadPc.prog [Host] {pc : Int64} (h : HeadPc pc) : ProgPc pc :=
-  let ⟨k, j, hp, hj, he⟩ := h
-  ⟨_, k, j, hp, by rw [loop_len]; rcases hj with h | h <;> omega, he⟩
-
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
@@ -33,7 +28,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 are places of the start): the start runs at `M`, or reached the walk's end at a fresh moment `m'`, the count on the
 view its `v` plus the others', and `DTORS` still set on the view if it was. -/
 theorem frO_upto (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
@@ -41,8 +36,8 @@ theorem frO_upto (hsys : lib (Kraken.label! "syscall"))
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {b : BitVec 64} {len : Nat}
-    (hfr : ∀ q, InRange b len q → StackReg rt sp q) {Ok₀ : Int64 → Prop} (hprog : ∀ pc, Ok₀ pc → ProgPc pc)
-    (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc) {Q : MachineState → Prop} {s : MachineState} {m : Nat}
+    (hfr : ∀ q, InRange b len q → StackReg rt sp q) {Ok₀ : Int64 → Prop} (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc)
+    {Q : MachineState → Prop} {s : MachineState} {m : Nat}
     (h : Eventually (fun s P ↦ Sym.step1Acc (InRange b len) (InRange b len) Host.exe s P ∧ Ok₀ s.pc) Q s)
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m))
@@ -54,7 +49,7 @@ theorem frO_upto (hsys : lib (Kraken.label! "syscall"))
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
   rcases frame_keep (hKi := hKi) hsys hsp r i n hlib hy hG (b := b) (len := len) (fun q hq ↦ hstk q (hfr q hq))
       (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF) (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) hprog hpl (fun _ _ ↦ trivial) h hp hmM with
+      (Ok := StartPlace lib) hpl (fun _ _ ↦ trivial) h hp hmM with
     hrun | ⟨m', s', hm, hm', hQ, hp', hq', -, hst⟩
   · exact .inl hrun
   have hcd := carry_upto hy hG hcnt hown
@@ -66,7 +61,7 @@ theorem frO_upto (hsys : lib (Kraken.label! "syscall"))
 call of `__tls_get_addr` (11, stage `22`), or the start runs at `M`. -/
 theorem adv_atSh24 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -107,7 +102,7 @@ theorem adv_atSh24 (hsys : lib (Kraken.label! "syscall"))
   obtain ⟨common2, record2, current2⟩ := factsD_frame htls hwa hap hfr0 hso2 hmf2 common1 record1 current1
   -- 0 → 11: the loop head's prologue
   have hfl := stkFrame common2.stack (o := 376) (len := 128) (by decide) (by decide)
-  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc) (fun _ h ↦ h.prog)
+  rcases frO_upto hsys hsp hlib hy hG hcnt hown hFW hstk hap hfl.1 (Ok₀ := HeadPc)
       (fun _ ⟨k, j, hp, hj, he⟩ ↦ place_head hp hj he)
       (eventually_keepOk (sHead_run hkl hfl.2.2 (hpc2.trans (hkl.label (j := 0) rfl))
         (by rw [hrsp2, hat1.rsp]; bv_omega) hfl.2.1)) hp2 hm2M hc2 (hKi := KeptIn.a) with

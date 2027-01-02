@@ -69,7 +69,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **Stage `4` advances**: the id's store (85), to `DTORS`' load (86, stage `5`), or the start runs at `M`. -/
 theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))

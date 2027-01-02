@@ -105,7 +105,7 @@ theorem StartLibs.free_alloc {rt : Runtime} {off : BitVec 64} {B : G → BitVec 
 or the start runs at `M`. Its rely switches there: stage `15`'s is `boxRel box R`, stage `16`'s `R`. -/
 theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib) (hR : RegTail)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -221,7 +221,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         rw [(hA.2.2 _ g (view s d) (.inr pc)).2.1] at hq
         exact (hwrB g hg (view s d).data rdi q hq).elim (fun h ↦ .inl (hstk q (hreg q (scratch_ret h))))
           fun h ↦ .inr (.inl h))
-  have hlive : BoxLive sp s := .inr (.inr (.inr ⟨.inl fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrlive⟩))
+  have hlive : BoxLive sp s := .inr (.inr (.inr ⟨.inl fun hc ↦ not_lib_codePc hlib hR hc hl, hrlive⟩))
   rcases free_upto hsys hsp r i n hyB.trans hk hg hbo hblk (fun g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg)
       (F₂ := fun q ↦ F q ∨ (¬ scratchRet s.data rt.budget q ∧ ¬ InRange box 24 q))
       (K := StartKept L i box tp dp p wp np nl num) (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq)

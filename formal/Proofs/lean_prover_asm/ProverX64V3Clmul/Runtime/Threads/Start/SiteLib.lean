@@ -355,7 +355,7 @@ the walk `hw` of the call instruction at directive `j` (frame `n` bytes at `b`, 
 holding the function's address and kept (`StartImage`). -/
 theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop} {S' : SState}
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt cuts j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
     (hi : j ∉ cuts)

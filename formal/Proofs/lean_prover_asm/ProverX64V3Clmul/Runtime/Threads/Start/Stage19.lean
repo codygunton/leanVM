@@ -30,7 +30,7 @@ start runs at `M`. Beyond the stages after the box's free: `register` placed at 
 (`CxaThreadAtexitLinked`). -/
 theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -83,7 +83,7 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
       (Rd := fun q ↦ InRange (sp - 424#64) 64 q ∨ InRange (gotAddr "__cxa_thread_atexit_impl") 8 q)
       (Wr := InRange (sp - 424#64) 64)
       (fun q h ↦ h.elim (fun h ↦ .inl (hfrG q h)) fun h ↦ .inr (.inr (hgI q h)))
-      (fun q h ↦ .inl (hfrG q h)) (Ok₀ := CodePc) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h))
+      (fun q h ↦ .inl (hfrG q h)) (Ok₀ := CodePc) (fun _ h ↦ .inr (.inl h))
       (rg_run hkr hln (hpc1.trans (hkr.label (j := 0) rfl)) (by rw [hrsp1']; bv_omega) (common1.rtGot _ hls)
         (common1.gotNoWrap _ (List.mem_append_right _ hls))
         (stkFrame common1.stack (o := 424) (len := 64) (by decide) (by decide)).2.1 hnwG
