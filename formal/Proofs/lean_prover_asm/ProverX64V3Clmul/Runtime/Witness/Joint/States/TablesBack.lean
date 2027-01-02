@@ -295,7 +295,7 @@ theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ)
         exact .inl ⟨_, List.mem_cons_self, hp⟩
       · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
         exact .inr (hM _ h i hi)
-  · cases r <;> first | rfl | exact absurd hr (by decide)
+  · cases r <;> first | exact absurd hr (by decide) | exact Eq.trans (b := 0#64) rfl rfl | exact Eq.trans (b := aIn) rfl rfl
   · rcases List.mem_cons.1 hb with rfl | hb
     · exact List.mem_append_left _ ((ownT_iff _).2 (.inr (by decide +kernel)))
     · exact List.mem_append_right _ hb
