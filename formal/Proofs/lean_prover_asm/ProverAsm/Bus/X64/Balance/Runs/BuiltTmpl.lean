@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Balance.Runs.HeapCalls
+public import ProverAsm.Bus.X64.Balance.Runs.FilTmpl
 public import Bridge.ProverAsm.Statement.Bus.Layout
 import ProverAsm.Heavy
 
@@ -92,27 +92,21 @@ def bdCuts : List Nat := [779, 781, 855, 871, 873, 880, 888, 915, 955, 1026, 105
 
 /-! ## The checks of the leaves -/
 
-/-- The leaf stops at `i` in the body; it wrote only `lim`, and the registers `ks` are as at the start. -/
-def atStill (i : Nat) (lim : List (Nat × Nat × Nat)) (ks : List Reg64) (lf : Leaf) : Bool := lf.stop == .at i && still lim ks lf
 
-/-- The leaf has the word `v` at `o` in the frame. -/
-def frIs (A : Cut2) (o : Nat) (v : Sym) (lf : Leaf) : Bool := hasWord A lf.S 0 (o + 8) v
 
-def eqC (a b : Sym) : SBool := .cmp .eq .W64 a b
-def ltC (a b : Sym) : SBool := .cmp .ult .W64 a b
 /-- `a` is above `b`. -/
 def gtC (a b : Sym) : SBool := .and (.not (ltC a b)) (.not (eqC a b))
 def plus (a b : Sym) : Sym := .bin .add .W64 a b
 
 def bdALf (lf : Leaf) : Bool := calls "malloc" 779 [(0, 0, 8)] [.r12, .r13, .r14, .r15, .rbp] lf && regIs lf .rdi (.lit 384)
 
-/-- The array of the sides as the leaf has it, from `o`: the words of `bdC`. -/
-def sidesAre (o : Nat) (lf : Leaf) : Bool :=
-  ([.var 23, .var 24, frP 1296, .var 20, .lit 16, .var 25, .var 26, .var 27, .var 21, .var 22, frP 1328, .var 20, .lit 16, .var 25, .var 26, .var 27, .var 28, .var 29, frP 1360, .ptr 1 0, .lit 16, .lit 0, .lit 0, .lit 0] : List Sym).zipIdx.all
-    fun p ↦ frIs bdC (o + 8 * p.2) p.1 lf
+/-- The words of the array of the sides: those of `bdC`. -/
+def sideSyms : List Sym := [.var 23, .var 24, frP 1296, .var 20, .lit 16, .var 25, .var 26, .var 27, .var 21, .var 22, frP 1328, .var 20, .lit 16, .var 25, .var 26, .var 27, .var 28, .var 29, frP 1360, .ptr 1 0, .lit 16, .lit 0, .lit 0, .lit 0]
+/-- The leaf has them from `o`. -/
+def sidesAre (o : Nat) (lf : Leaf) : Bool := (List.range 24).all fun j ↦ frIs bdC (o + 8 * j) (sideSyms.getD j (.lit 0)) lf
 def bdCLim : List (Nat × Nat × Nat) := [(0, 1392, 1400), (0, 1688, 1880), (0, 1896, 2088), (1, 0, 384)]
 def bdCLf (lf : Leaf) : Bool :=
-  atStill 855 bdCLim [.r13] lf && regIs lf .r12 (.var 20) && regIs lf .r15 (.var 21) && regIs lf .rbp (.var 22) && regIs lf .rbx (.ptr 1 0) && regIs lf .rcx (.var 30) && sidesAre 1680 lf && sidesAre 1888 lf &&
+  atStill 855 bdCLim [.r13] lf && regIs lf .r12 (.var 20) && regIs lf .r15 (.var 21) && regIs lf .rbp (.var 22) && regIs lf .rbx (.ptr 1 0) && regIs lf .rcx (.var 30) && sidesAre 1680 lf && sidesAre 1888 lf && frIs bdC 1384 (.reg .r14) lf &&
     hasWord bdC lf.S 1 0 (.lit 1) && (List.range 47).all fun j ↦ hasWord bdC lf.S 1 (8 + 8 * j) (.lit 0)
 
 def sum16 : Sym := plus (.var 19) (.lit 16)
@@ -202,8 +196,6 @@ def bkALf (l : Nat) (lf : Leaf) : Bool :=
   (atStill 1084 bkALim [.r11, .r12] lf && regIs lf .rsi (.var 22) && regIs lf .r15 (.var 27) && regIs lf .rbx (.ptr 1 0) && regIs lf .rbp (.var 20) && frIs (bkA l) 96 (.lit l) lf && frIs (bkA l) 160 capR lf && frIs (bkA l) 2080 (.var 24) lf &&
     frIs (bkA l) 2088 (.var 25) lf && frIs (bkA l) 2096 (.var 26) lf)
 def bkBLim : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 40, 48), (0, 56, 64), (0, 152, 160), (0, 200, 208), (0, 1400, 1424)]
-/-- `48 v`, as the code computes it. -/
-def x48 (v : Sym) : Sym := plus (.bin .shl .W64 v (.lit 4)) (.bin .mul .W64 (.bin .shl .W64 v (.lit 4)) (.lit 2))
 def bkBLf (l : Nat) (lf : Leaf) : Bool :=
   has (ltC (.var 22) (.var 21)).not true lf ||
   (atStill 1138 bkBLim [.r12] lf && tested (.var 19) false lf && regIs lf .rax (frP (1296 + 32 * l)) && regIs lf .rbp (.var 22) && frIs (bkB l) 32 (.var 20) lf && frIs (bkB l) 144 (.lit (64 * l)) lf && frIs (bkB l) 1392 (.lit 0) lf &&

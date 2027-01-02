@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Runs.BuiltRo
+public import ProverAsm.Bus.X64.Balance.Runs.GrpCalls
 public import ProverAsm.Bus.X64.LeafFns.Contract
 public import ProverAsm.Bus.X64.Balance.Build.CoordL
 import ProverAsm.Bus.X64.Balance.Kept
@@ -40,7 +41,7 @@ theorem Body.memcpyTo {o : Nat} {x y : BitVec 64 × Nat} (hcpy : MemcpySpec c.rt
   have H := hE.home
   have hk := hb.call
   have hP : PartOf own (off x.1 o, n) := ⟨h0, x, hx, o, rfl, hn⟩
-  have f1 := hb.seen_part (n := Sr) hE hS hP
+  have f1 := hb.seen_part (n := Sr) hE hS hx h0 hn
   rw [show y = (y.1, n) from Prod.ext rfl hn'] at f2 hd
   have a1 := hk.rtPre H (by decide) hS
   have a0 := hk.rtPre H (Sr := 0) (by decide) (by omega)
@@ -61,7 +62,7 @@ theorem Body.memcpyTo {o : Nat} {x y : BitVec 64 × Nat} (hcpy : MemcpySpec c.rt
     · exact f1.off.1
     · exact f2.off.1
     · exact f1.apart f2 fun q hq hq' ↦ hd q hq' hq
-    · have f0 := hb.seen_part (n := 0) hE (by omega) hP
+    · have f0 := hb.seen_part (n := 0) hE (by omega) hx h0 hn
       have := f0.off.2
       rw [Nat.zero_add, show rspOf st.data - BitVec.ofNat 64 0 = rspOf st.data from BitVec.sub_zero _] at this
       exact this

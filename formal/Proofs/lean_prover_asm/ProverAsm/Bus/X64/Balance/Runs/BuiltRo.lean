@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Balance.Runs.GrpCalls
+public import ProverAsm.Bus.X64.Balance.Runs.GrpSort
 public import ProverAsm.Bus.X64.Balance.Runs.Keep
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Runtime.Fragment
@@ -99,19 +99,17 @@ theorem Body.roSeen (hE : AtEntry c) (hb : Body c σ' lines own δ m) (hS : 2456
   obtain rfl := List.mem_singleton.mp he
   exact ⟨hl.2.1, fun q hq ↦ ⟨.inr (.inr ⟨b', hb', hq⟩), fun hs ↦ hk.own_stk H hb' hq (stk_ret H (hk.callee_ret H (by omega) (by omega) hs))⟩⟩
 
+/-- Its first bytes. -/
+theorem RoSeen.head (h : RoSeen c σ' own m r) {n : Nat} (h0 : 0 < n) (hn : n ≤ r.2) : RoSeen c σ' own m (r.1, n) := by
+  have hs : ∀ q, InRange r.1 n q → InRange r.1 r.2 q := fun q hq ↦ Nat.lt_of_lt_of_le hq hn
+  have hp := h.seen.part (o := 0) (k := n) (by omega) h0
+  rw [show off r.1 0 = r.1 from BitVec.add_zero _] at hp
+  exact ⟨hp, fun q hq ↦ h.same q (hs q hq), fun q hq ↦ h.rt q (hs q hq), fun q hq ↦ h.held q (hs q hq), fun l hl i hi hq ↦ h.got l hl i hi (hs _ hq)⟩
+
 /-- A region that the call only reads is apart from a part of a held block. -/
 theorem RoSeen.apart (h : RoSeen c σ' own m r) (hw : ∀ b ∈ own, NoWrap b.1 b.2) {r' : BitVec 64 × Nat} (hp : PartOf own r') : Apart r.1 r.2 r'.1 r'.2 := by
   obtain ⟨b, hb, hw', -, -, hs⟩ := hp.sub hw
   exact Fragment.apart_of_disjoint h.seen.pos hp.1 h.seen.noWrap hw' fun q hq hq' ↦ h.held q hq ⟨b, hb, hs q hq'⟩
-
-/-- A part of a held block, for a callee. -/
-theorem Body.seen_part (hE : AtEntry c) (hb : Body c σ' lines own 8 m) {n : Nat} (hn : n + 2464 ≤ c.S) (hp : PartOf own r) : Fit σ' m n r := by
-  have H := hE.home
-  obtain ⟨b, hm, hw, -, -, hsub⟩ := hp.sub fun b hb' ↦ (own_live hb.call hb').2.1
-  have hl := own_live hb.call hm
-  refine ⟨hp.1, ⟨hw, Fragment.apart_of_disjoint hp.1 (by omega) hw (hb.stack_wrap hE hn) fun q hq hx ↦ ?_⟩, fun q hq ho ↦ hb.call.own_rt hm (hsub q hq) (.inl ho), fun l hl i hi hx ↦ ?_, fun i hi ↦ mapped_in hl.1 (hsub _ (inRange_lt' hi))⟩
-  · exact hb.call.own_stk H hm (hsub q hq) (stk_ret H (hb.call.callee_ret H (by omega) (by omega) hx))
-  · exact (got_at hb.call).2.1 b (hb.call.own.live b hm) l hl i hi (hsub _ hx)
 
 /-- A region that the call only reads, for a callee. -/
 theorem RoSeen.fit (h : RoSeen c σ' own m r) (hE : AtEntry c) (hb : Body c σ' lines own 8 m) {n : Nat} (hn : n + 2464 ≤ c.S) : Fit σ' m n r := by
