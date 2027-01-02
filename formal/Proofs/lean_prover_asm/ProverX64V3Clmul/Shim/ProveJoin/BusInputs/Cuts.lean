@@ -296,9 +296,9 @@ def eCol (i p : Nat) : List Exp := match slotOf i with
       fail [(leB plen (.bin .sub .W64 (.var 21) (.var 26)), false), (.cmp .ult .W64 (.var 21) (.var 26), false)]]
 
 abbrev vecR (o n : Nat) (rcx : Nat) : List (Reg64 × Sym) := [(.rax, .ptr 2 0), (.rcx, L rcx), (.rbx, L 2305843009213693951), (.r10, L (210 - o)), (.r12, .ptr 1 0), (.r14, .var 18), (.r15, fp 1264), (.r8, L (2305843009213693951 + n))]
-abbrev eOutA : List Exp := [here 4678 [] (vecR 116 36 108 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693987) (.bin .merge .W8 (.reg .r11) (L 61)))]) [] []]
+abbrev eOutA : List Exp := [here 4678 [] (vecR 116 36 108 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693987) (.bin .merge .W8 (.reg .r11) (L 61))), (.r11, .bin .merge .W8 (.reg .r11) (L 61))]) [] []]
 abbrev eOutB : List Exp := [here 4685 [] (vecR 116 36 108 ++ [(.rdx, .bin .bzhi .W64 (L 2305843009213693987) (.reg .r11)), (.r9, L 35), (.rdi, .ptr 1 1856), (.rsi, .ptr 2 0)]) [] []]
-abbrev eInA : List Exp := [here 4761 [] (vecR 152 27 81 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693978) (.bin .merge .W8 (.reg .r11) (L 61)))]) [] []]
+abbrev eInA : List Exp := [here 4761 [] (vecR 152 27 81 ++ [(.rdx, L 0), (.r9, .bin .bzhi .W64 (L 2305843009213693978) (.bin .merge .W8 (.reg .r11) (L 61))), (.r11, .bin .merge .W8 (.reg .r11) (L 61))]) [] []]
 abbrev eInB : List Exp := [here 4768 [] (vecR 152 27 81 ++ [(.rdx, .bin .bzhi .W64 (L 2305843009213693978) (.reg .r11)), (.r9, L 26), (.rdi, .ptr 1 2432), (.rsi, .ptr 2 0)]) [] []]
 /-- A word that went through two vector lanes. -/
 abbrev dw (v : Sym) : Sym := .bin .or .W64 (.un .trunc .W32 v) (.bin .shl .W64 (.bin .shr .W64 v (L 32)) (L 32))
