@@ -21,6 +21,8 @@ With them, **`ProveReturnsClassified`** (C11.06) and **`ProveAbiFrame`** (C11.07
 
 **Each premise speaks of a place of an execution that started at Prove's entry**, and not of any state with the facts that are listed. So a fact that is missing in the list makes a premise harder to prove, but not false.
 
+**The C library's own abort** (`LibAbort`): a claim of a job registers a destructor, and the library ends the process where it has no memory for the record.
+
 **Many threads** (`ManyThreads`): no contract bounds the count of threads. With `2 ^ 56` or more the code can stop at an overflow of a capacity, which is none of the ends of `StopAt`, so this is an end beside them.
 -/
 
@@ -57,12 +59,12 @@ def CoreBack [Host] (b : Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Pr
 /-- **Premise 1, proved by `build_to_ood`: from the build's start to the end of `ood_sample`**, or to an end with a name. -/
 def BuildToOod [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
-    ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j ∨ ManyThreads r j)
+    ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j ∨ LibAbort (r j) ∨ ManyThreads r j)
 
 /-- **Premise 2, open: from the end of `ood_sample` to the return of `cpu::prove`**, or to an end with a name. -/
 def OodToReturn [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z j, OodPlace r b x R M t tb off kp ke i c σ program bl m z j →
-    ∃ f, j ≤ f ∧ (CoreBack b tb off M t x σ program m (r f) ∨ StopAt r b tb off V eno f ∨ ManyThreads r f)
+    ∃ f, j ≤ f ∧ (CoreBack b tb off M t x σ program m (r f) ∨ StopAt r b tb off V eno f ∨ LibAbort (r f) ∨ ManyThreads r f)
 
 /-- **Why Prove returned at the place `n`, after a run whose stack fits.** -/
 inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : Nat) : Prop
@@ -77,11 +79,11 @@ inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : N
 /-- C11.06, Prove · **Each execution of a legal call comes to a return with its cause, or to an end with a name.** No way has the status 1 or 2. -/
 def ProveReturnsClassified [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno →
-    ∃ n, (BackFrom b.m0 (r n) ∧ (ErrorWay r b tb x n ∨ LateWay r b x n)) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n
+    ∃ n, (BackFrom b.m0 (r n) ∧ (ErrorWay r b tb x n ∨ LateWay r b x n)) ∨ StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n
 
 /-- C11.07, Prove · **Each execution of a legal call comes to a return that keeps the caller's state, or to an end with a name.** -/
 def ProveAbiFrame [Host] : Prop :=
-  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∃ n, ProveReturned b tb off M t (r n) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n
+  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∃ n, ProveReturned b tb off M t (r n) ∨ StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n
 
 end
 
@@ -139,7 +141,7 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
 
 /-- **Both halves at one place, from the two premises.** -/
 theorem prove_returns (h1 : BuildToOod) (h2 : OodToReturn) (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) :
-    ∃ n, ((ErrorWay r b tb x n ∨ LateWay r b x n) ∧ ProveReturned b tb off M t (r n)) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n := by
+    ∃ n, ((ErrorWay r b tb x n ∨ LateWay r b x n) ∧ ProveReturned b tb off M t (r n)) ∨ StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n := by
   rcases prove_errors P with ⟨n, h | h | ⟨i, c, σ, program, bl, m, B⟩⟩
   · exact ⟨n, .inl ⟨.inl h.1, h.2⟩⟩
   · exact ⟨n, .inr (.inl h)⟩

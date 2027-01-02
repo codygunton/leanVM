@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 **`build_to_ood`** proves the premise `BuildToOod` of `Returns.lean`: an execution of a legal call of Prove that is at the build's start (118 of `prove_execution`) comes to the end of `ood_sample` (3748), or to an end with a name (`StopAt`). Its parts are
 
 - `BuildPlace.to_buildEnd`: from 118 to the end of the build (2656), where the witness of the specification exists, as the layout was admitted (`witness_of_entry`);
-- `AtBuildEnd.run`: from 2656 through the commitment and `ood_sample`, whose stops are all failed allocations (`commitStages_alloc`).
+- `AtBuildEnd.run`: from 2656 through the commitment and `ood_sample`, whose stops are for want of memory (`commitStage_memory`, `oodStage_alloc`), or for `2 ^ 56` threads or more.
 
 **`proveReturnsClassified_of_tail`**, **`proveAbiFrame_of_tail`**: so the two end texts of `Returns.lean` have one open premise, `OodToReturn`.
 
@@ -34,21 +34,15 @@ open ProverAsm.Commit.X64.Keep ProverAsm.Commit.X64.Ood
 open ProverX64V3Clmul.DispKit (PoolOwn SetupStopOf TopoOwn OrOff PoolInitIn Runs setupStops_ends)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Runtime (AllocAbort)
-open Deployment.C5.Target (commitStages AtBuildEnd CommitPlaces RetainedCut.atBuildEnd mleSub)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
+open ProverAsm.Contract.Commit.MleEvalPar
+open ProverX64V3Clmul.Mle.EvalPar (evalParCalls)
+open Deployment.C5.Target (AtBuildEnd AtBuildEnd.run CommitPlaces EvalPlaces RetainedCut.atBuildEnd)
 
 section
 variable [Host]
 
-/-! ## The stops of the commitment are failed allocations -/
-
-theorem allocStage_alloc {k : Nat} {calls : List (Label × Nat)} {s0 st : MachineState} (h : StageStop (allocStage k calls) s0 st) : AllocStop st := by
-  cases h with
-  | lib mem at_ _ =>
-    obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
-    exact FailStop.alloc at_
-  | sub mem => exact absurd mem List.not_mem_nil
-  | claim mem => exact absurd mem List.not_mem_nil
+/-! ## The stops of the commitment are for want of memory -/
 
 private theorem transcriptStage_alloc {kh : Nat} {s0 st : MachineState} (h : StageStop (transcriptStage kh) s0 st) : AllocStop st := by
   cases h with
@@ -57,35 +51,42 @@ private theorem transcriptStage_alloc {kh : Nat} {s0 st : MachineState} (h : Sta
     obtain rfl := List.mem_singleton.1 mem
     exact allocStage_alloc ends
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
-/-- **Each named stop from 2656 to 3748 is at a failed allocation.** -/
-theorem commitStages_alloc {k kn ks kf kg kc kv kh : Nat} {s0 st : MachineState} : ∀ G ∈ commitStages k kn ks kf kg kc kv kh, StageStop G s0 st → AllocStop st := fun G hG h ↦ by
-  simp only [commitStages, List.mem_cons, List.not_mem_nil, or_false] at hG
-  rcases hG with rfl | rfl | rfl
-  · exact transcriptStage_alloc h
-  · cases h with
-    | lib mem at_ _ =>
-      obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
-      exact FailStop.alloc at_
-    | sub mem _ _ ends =>
-      simp only [commitStage, commitWith, List.mem_cons, List.not_mem_nil, or_false] at mem
-      rcases mem with rfl | rfl | rfl | rfl | rfl
-      · exact ends.elim
-      · exact allocStage_alloc ends
-      · exact allocStage_alloc ends
-      · exact ends.2.alloc transformCalls_exits
-      · exact allocStage_alloc ends
-    | claim mem => exact absurd mem List.not_mem_nil
-  · cases h with
-    | lib mem => exact absurd mem List.not_mem_nil
-    | sub mem _ _ ends =>
-      simp only [oodCallStage, List.mem_cons, List.not_mem_nil, or_false] at mem
-      rcases mem with rfl | rfl | rfl | rfl
-      · exact transcriptStage_alloc ends
-      · exact allocStage_alloc ends
-      · exact ends.2
-      · exact allocStage_alloc ends
-    | claim mem => exact absurd mem List.not_mem_nil
+private theorem commitStage_memory {cd kn ks kf kg kc : Nat} {s0 st : MachineState} (h : StageStop (commitStage (transformCalls kg kc) cd kn ks kf) s0 st) : MemoryAbort st := by
+  cases h with
+  | lib mem at_ _ =>
+    obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
+    exact .inl (.of_stop (FailStop.alloc at_))
+  | sub mem _ _ ends =>
+    simp only [commitStage, commitWith, List.mem_cons, List.not_mem_nil, or_false] at mem
+    rcases mem with rfl | rfl | rfl | rfl | rfl
+    · exact ends.elim
+    · exact .inl (.of_stop (allocStage_alloc ends))
+    · exact .inl (.of_stop (allocStage_alloc ends))
+    · exact ends.2.imp_left fun h ↦ .of_stop (h.alloc transformCalls_exits)
+    · exact .inl (.of_stop (allocStage_alloc ends))
+  | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
+
+private theorem oodStage_alloc {kh kv km ke kp kf : Nat} {s0 st : MachineState} (h : StageStop (oodCallStage kh kv (SubSite.stage mleEvalParLabel (failStage (evalParCalls km ke kp kf)))) s0 st) : AllocStop st := by
+  cases h with
+  | lib mem => exact absurd mem List.not_mem_nil
+  | sub mem _ _ ends =>
+    simp only [oodCallStage, List.mem_cons, List.not_mem_nil, or_false] at mem
+    rcases mem with rfl | rfl | rfl | rfl
+    · exact transcriptStage_alloc ends
+    · exact allocStage_alloc ends
+    · cases ends with
+      | lib mem at_ _ =>
+        obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
+        exact FailStop.alloc at_
+      | sub mem => exact absurd mem List.not_mem_nil
+      | claim mem => exact absurd mem List.not_mem_nil
+      | record mem => exact absurd mem List.not_mem_nil
+    · exact allocStage_alloc ends
+  | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
 /-! ## The build -/
 
@@ -142,10 +143,10 @@ theorem BuildPlace.to_buildEnd (claim : NoWrap (addrOf claimOnceVtableLabel) (vt
 
 /-- **From the build's start to the end of `ood_sample`** on each execution of a legal call, or to an end with a name. -/
 theorem build_to_ood (claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) : BuildToOod := by
-  intro r b x R M t tb off Sw S Sc kp ke V eno P hfew i c σ program bl m z B
+  intro r b x R M t tb off Sw S Sc kp ke V eno P i c σ program bl m z B
   obtain ⟨j, hj, ⟨W, σ', T, pool, wp, sc, msg, p, len, w, E⟩ | h⟩ := B.to_buildEnd claim P
   swap
-  · exact ⟨j, hj, .inr h⟩
+  · exact ⟨j, hj, .inr (.inl h)⟩
   have C := CommitCode.of_placed (runCode P.listed P.more P.execution).commit
   obtain ⟨kn, hn⟩ := C.builderNew
   obtain ⟨ks, hs⟩ := C.standard
@@ -155,33 +156,39 @@ theorem build_to_ood (claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMu
   obtain ⟨kv, hv⟩ := C.sampleVec
   obtain ⟨kh, hh⟩ := C.finishGrowBytes
   have rho : x.rho ≤ 4 := B.taken.2
-  have run := E.run (N := AllocStop) (s0 := r j) (fun G hG st h ↦ commitStages_alloc G hG h) P.listed P.more P.execution ⟨hn, hs, hf, hg, hc, hv, hh⟩ P.library rfl rho (hfew j T E.ready.1.1) (.refl _)
+  obtain ⟨km, hm⟩ := C.evalPar
+  obtain ⟨kl, he⟩ := C.eval
+  obtain ⟨kp, hp⟩ := C.packedEq
+  obtain ⟨kq, hq⟩ := C.fillEqTable
+  have run := E.run P.listed P.more P.execution ⟨hn, hs, hf, hg, hc, hv, hh⟩ ⟨hm, he, hp, hq⟩ P.library rfl rho
   -- the cuts, in their order
-  have mem : ∀ {n}, AllocStop (r n) → StopAt r b tb off V eno n := fun h ↦ .memory (.of_stop h)
-  obtain ⟨q, a1, h | ⟨pc, σq, pv, -, -, -, -, -, -, h⟩⟩ := run.along_trace P.trace rfl
-  · exact ⟨q, hj.trans a1, .inr (mem h)⟩
+  have mem : ∀ {n}, MemoryAbort (r n) → StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n := fun h ↦ h.elim (fun h ↦ .inl (.memory h)) fun h ↦ .inr (.inl h)
+  have late : ∀ {q n}, j ≤ n → StopIf (oodCallStage kh kv (SubSite.stage mleEvalParLabel (failStage (evalParCalls km kl kp kq)))) (FewThreads T) (r q) (r n) → StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n := fun {q n} hn h ↦
+    h.elim (fun h ↦ mem (.inl (.of_stop (oodStage_alloc h)))) fun h ↦ .inr (.inr ⟨h.2, j, hn, T, E.ready.1.1, h.1⟩)
+  obtain ⟨q, a1, h | ⟨pc, σq, pv, -, -, -, -, -, -, -, -, h⟩⟩ := run.along_trace P.trace rfl
+  · exact ⟨q, hj.trans a1, .inr (mem (.inl (.of_stop (transcriptStage_alloc h))))⟩
   have hq := hj.trans a1
   obtain ⟨n1, b1, h | ⟨-, -, _, _, -, -, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n1, hq.trans b1, .inr (mem h)⟩
+  · exact ⟨n1, hq.trans b1, .inr (mem (commitStage_memory h))⟩
   obtain ⟨n2, b2, h | ⟨-, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n2, hq.trans (b1.trans b2), .inr (mem h)⟩
+  · exact ⟨n2, hq.trans (b1.trans b2), .inr (mem (commitStage_memory h))⟩
   obtain ⟨n3, b3, h | ⟨-, -, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n3, hq.trans (b1.trans (b2.trans b3)), .inr (mem h)⟩
+  · exact ⟨n3, hq.trans (b1.trans (b2.trans b3)), .inr (mem (commitStage_memory h))⟩
   have c3 := b1.trans (b2.trans b3)
   obtain ⟨n4, b4, h | ⟨-, -, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n4, hq.trans (c3.trans b4), .inr (mem h)⟩
+  · exact ⟨n4, hq.trans (c3.trans b4), .inr (late (a1.trans (c3.trans b4)) h)⟩
   obtain ⟨n5, b5, h | ⟨-, -, -, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n5, hq.trans (c3.trans (b4.trans b5)), .inr (mem h)⟩
+  · exact ⟨n5, hq.trans (c3.trans (b4.trans b5)), .inr (late (a1.trans (c3.trans (b4.trans b5))) h)⟩
   have c5 := c3.trans (b4.trans b5)
   obtain ⟨n6, b6, h | ⟨-, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n6, hq.trans (c5.trans b6), .inr (mem h)⟩
+  · exact ⟨n6, hq.trans (c5.trans b6), .inr (late (a1.trans (c5.trans b6)) h)⟩
   obtain ⟨n7, b7, h | ⟨-, -, -, -, _, _, _, -, -, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n7, hq.trans (c5.trans (b6.trans b7)), .inr (mem h)⟩
+  · exact ⟨n7, hq.trans (c5.trans (b6.trans b7)), .inr (late (a1.trans (c5.trans (b6.trans b7))) h)⟩
   have c7 := c5.trans (b6.trans b7)
   obtain ⟨n8, b8, h | ⟨-, h⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n8, hq.trans (c7.trans b8), .inr (mem h)⟩
+  · exact ⟨n8, hq.trans (c7.trans b8), .inr (late (a1.trans (c7.trans b8)) h)⟩
   obtain ⟨n9, b9, h | ⟨pc', stop, -, -⟩⟩ := h.along_trace P.trace rfl
-  · exact ⟨n9, hq.trans (c7.trans (b8.trans b9)), .inr (mem h)⟩
+  · exact ⟨n9, hq.trans (c7.trans (b8.trans b9)), .inr (late (a1.trans (c7.trans (b8.trans b9))) h)⟩
   have c9 := c7.trans (b8.trans b9)
   exact ⟨n9, hq.trans c9, .inl ⟨B, hq.trans c9, pc', q, _, _, _, _, _, _, _, _, _, hq, c9, pc, stop⟩⟩
 
