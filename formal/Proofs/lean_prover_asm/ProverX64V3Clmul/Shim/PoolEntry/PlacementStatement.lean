@@ -22,7 +22,7 @@ open ProverAsm.Contract.Prove.EntryImage
 
 /-- The facts on a pool's addresses that `PoolReady` does not state: no scratch, and not `TABLES`, is where a dispatch
 reads or the threads work, and `TABLES`' buffers are in neither. -/
-structure PoolPlacement [Host] (σ : RtState) (T : Nat) (p wp cell : BitVec 64)
+structure PoolPlacement [Kraken.Labels] (σ : RtState) (T : Nat) (p wp cell : BitVec 64)
     (sc : Scratches) (d : DataMem) : Prop where
   scratch : ∀ q, DispatchReads p wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q →
     ¬ InRegions (sc.regions T) q
