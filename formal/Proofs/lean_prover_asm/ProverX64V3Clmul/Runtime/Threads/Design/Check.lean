@@ -54,7 +54,7 @@ abbrev E := Mem → Mem
 
 /-- The toy machine of the program `prog`, with futex waits at `wait` and wakes at `wake`; every step drains. -/
 def toy (prog : Loc × Mem → Option (Loc × Mem)) (wait : Loc → Option (BitVec 64 × Nat))
-    (wake : Loc → Option (BitVec 64)) : Arch Loc Mem E Unit where
+    (wake : Loc → Option (BitVec 64 × Nat)) : Arch Loc Mem E Unit where
   apply m e := e m
   pass _ _ := False
   step _ _ s P := ∃ s', prog s = some s' ∧ P () (s'.1, [fun _ ↦ s'.2])
@@ -67,7 +67,8 @@ def toy (prog : Loc × Mem → Option (Loc × Mem)) (wait : Loc → Option (BitV
   now _ _ _ := false
   gives _ _ _ := False
 
-variable {p : Loc × Mem → Option (Loc × Mem)} {w : Loc → Option (BitVec 64 × Nat)} {k : Loc → Option (BitVec 64)}
+variable {p : Loc × Mem → Option (Loc × Mem)} {w : Loc → Option (BitVec 64 × Nat)}
+  {k : Loc → Option (BitVec 64 × Nat)}
 
 theorem moves_of {tb : BitVec 64} {s : Loc × Mem} {l : Loc} {m : Mem} (h : p s = some (l, m)) :
     Moves (toy p w k) tb () s () (l, [fun _ ↦ m]) :=
@@ -225,9 +226,9 @@ def wrongWait : Loc → Option (BitVec 64 × Nat)
   | (11, _) => some (pk, 0)
   | _ => none
 
-/-- The futex wake, in both pools. -/
-def wakeAt2 : Loc → Option (BitVec 64)
-  | (2, _) => some pk
+/-- The futex wake, in both pools: of one sleeper. -/
+def wakeAt2 : Loc → Option (BitVec 64 × Nat)
+  | (2, _) => some (pk, 1)
   | _ => none
 
 theorem not_enabled {S : Sys Loc Mem E Unit} {i : Nat} {t : Thr Loc} (ht : S.thr i = some t) (hr : t.mode = .run)
@@ -290,7 +291,7 @@ def InvW (S : Sys Loc Mem E Unit) : Prop :=
 theorem rightWait_eq {l : Loc} {q : BitVec 64 × Nat} (h : rightWait l = some q) : l.1 = 12 ∧ q = (pk, 0) := by
   unfold rightWait at h; split at h <;> simp_all
 
-theorem wakeAt2_eq {l : Loc} {a : BitVec 64} (h : wakeAt2 l = some a) : l.1 = 2 ∧ a = pk := by
+theorem wakeAt2_eq {l : Loc} {a : BitVec 64} {n : Nat} (h : wakeAt2 l = some (a, n)) : l.1 = 2 ∧ a = pk ∧ n = 1 := by
   unfold wakeAt2 at h; split at h <;> simp_all
 
 theorem invW_step {S S' : Sys Loc Mem E Unit} {i : Nat} (h : InvW S) (hs : Step (toy rightProg rightWait wakeAt2) i S S') :
@@ -380,9 +381,9 @@ theorem invW_step {S S' : Sys Loc Mem E Unit} {i : Nat} (h : InvW S) (hs : Step 
       have : d ≠ 4 := by intro hd4; simp [hd4, hv] at hq
       have : d ≠ 3 := fun hd3 ↦ h3 hd3 rfl
       exact ⟨hd, hx1, hx2, hg, hf, hq, fun _ ↦ rfl, fun a ha ↦ (by cases ha; exact ⟨rfl, by omega⟩), h3⟩
-  | @wake t a g l es m W R instW instR ht hr _ hk hm hv hW hR hne =>
+  | @wake t a n g l es m W R instW instR ht hr _ hk hm hv hW hR hne =>
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · obtain ⟨hd2, rfl⟩ := wakeAt2_eq hk
+    · obtain ⟨hd2, rfl, rfl⟩ := wakeAt2_eq hk
       simp only at hd2
       subst hd2
       have hm := moves_toy hm hv
@@ -390,7 +391,7 @@ theorem invW_step {S S' : Sys Loc Mem E Unit} {i : Nat} (h : InvW S) (hs : Step 
       obtain ⟨rfl, rfl⟩ := hm
       have hW1 : (∃ a, md = .asleep a) → ¬ R 1 → W 1 := by
         rintro ⟨a, ha⟩ hR1
-        obtain ⟨j, hj⟩ := hne ⟨1, ⟨_, h1, by rw [ha, (has a ha).1]⟩, hR1⟩
+        obtain ⟨j, hj⟩ := wake_one hne ⟨1, ⟨_, h1, by rw [ha, (has a ha).1]⟩, hR1⟩
         rcases j with _ | _ | j
         · obtain ⟨t, htj, htm⟩ := hW 0 hj
           rw [h0] at htj; cases htj; cases htm
@@ -489,7 +490,7 @@ def joined : Sys Loc Mem E Unit :=
     fun _ ↦ [], ()⟩
 
 /-- The run from the start to `atWake`, for a program `p` that agrees with the pool's at the places it takes. -/
-theorem reach_atWake {p : Loc × Mem → Option (Loc × Mem)} {k : Loc → Option (BitVec 64)}
+theorem reach_atWake {p : Loc × Mem → Option (Loc × Mem)} {k : Loc → Option (BitVec 64 × Nat)}
     (h10 : ∀ m, p ((10, 0), m) = some ((11, 0), upd m flag 1))
     (h11 : p ((11, 0), upd (fun _ ↦ 0) flag 1) = some ((12, 0), upd (fun _ ↦ 0) flag 1))
     (h0 : ∀ m, p ((0, 0), m) = some ((1, 0), upd m gen 1))
@@ -510,9 +511,9 @@ theorem atWake_reach : Reach (toy rightProg rightWait wakeAt2) (start (0, 0) (10
 /-- **The wake that finds the worker off the queue**, a step: nobody is woken (`W` empty), the worker is in `R`. -/
 theorem wake_off : Step (toy rightProg rightWait wakeAt2) 0 atWake afterWake := by
   have h := Step.wake (A := toy rightProg rightWait wakeAt2) (i := 0) (S := atWake) (t := ⟨(2, 0), 0, .run⟩)
-    (a := pk) (g := ()) (l := (4, 0)) (es := [fun _ ↦ upd atWake.mem pk 1]) (m := upd atWake.mem pk 1)
+    (a := pk) (n := 1) (g := ()) (l := (4, 0)) (es := [fun _ ↦ upd atWake.mem pk 1]) (m := upd atWake.mem pk 1)
     (fun _ ↦ False) (· = 1) rfl rfl rfl rfl (moves_of rfl) rfl (fun _ h ↦ h.elim)
-    (fun j hj ↦ by subst hj; exact ⟨⟨_, rfl, rfl⟩, id⟩) (fun ⟨j, ⟨t, ht, hm⟩, hR⟩ ↦ by
+    (fun j hj ↦ by subst hj; exact ⟨⟨_, rfl, rfl⟩, id⟩) (.inl fun j ⟨t, ht, hm⟩ hR ↦ by
       rcases j with _ | _ | j
       · have e : some (⟨(2, 0), 0, .run⟩ : Thr Loc) = some t := ht
         cases e; cases hm
@@ -611,12 +612,14 @@ theorem others_keep_awake {S S' : Sys L M B G} {i j : Nat} {t : Thr L} (hs : Ste
     simp [hij, hi, ht]
   | _ => simp [Sys.set, hij, ht]
 
-/-- **A wake of the word of the only sleeper on it wakes it or finds it off the queue**: after the step it is not
-asleep, its state otherwise kept. -/
-theorem wake_only {S S' : Sys L M B G} {i j : Nat} {t tj : Thr L} {a : BitVec 64} (hs : Step A i S S')
-    (ht : S.thr i = some t) (hr : t.mode = .run) (hwk : A.wake t.st = some a) (hwt : A.wait t.st = none)
+/-- **A wake of a sleeper's word wakes it or finds it off the queue**, when it is the only sleeper on the word or
+the wake's count exceeds every sleeper's number (a wake of all, `i32::MAX`): after the step it is not asleep, its
+state otherwise kept. -/
+theorem wake_only {S S' : Sys L M B G} {i j : Nat} {t tj : Thr L} {a : BitVec 64} {n : Nat} (hs : Step A i S S')
+    (ht : S.thr i = some t) (hr : t.mode = .run) (hwk : A.wake t.st = some (a, n)) (hwt : A.wait t.st = none)
     (hsp : ∀ tb g s g' s' o, A.spawn tb g s g' s' o → A.wake s.1 = none)
-    (hj : S.thr j = some tj) (hja : tj.mode = .asleep a) (hone : ∀ j', S.Asleep a j' → j' = j) :
+    (hj : S.thr j = some tj) (hja : tj.mode = .asleep a)
+    (hall : (∀ j', S.Asleep a j' → j' = j) ∨ ∀ j', S.Asleep a j' → j' < n) :
     ∃ md, (∀ a', md ≠ .asleep a') ∧ S'.thr j = some { tj with mode := md } := by
   have hij : j ≠ i := by
     intro e; subst e; rw [hj] at ht; cases ht; rw [hja] at hr; cases hr
@@ -637,9 +640,14 @@ theorem wake_only {S S' : Sys L M B G} {i j : Nat} {t tj : Thr L} {a : BitVec 64
     · exact ⟨.woken, ⟨fun _ h ↦ Mode.noConfusion h, by simp [hij, hw, hj]⟩⟩
     · by_cases hrr : R j
       · exact ⟨.run, ⟨fun _ h ↦ Mode.noConfusion h, by simp [hij, hw, hrr, hj]⟩⟩
-      · obtain ⟨j', hj'⟩ := hne ⟨j, ⟨tj, hj, hja⟩, hrr⟩
-        obtain rfl := hone j' (hW j' hj')
-        exact absurd hj' hw
+      · exfalso
+        rcases hne with h | ⟨ws, hnd, hpos, hn, hws⟩
+        · exact hw (h j ⟨tj, hj, hja⟩ hrr)
+        · rcases hall with hone | hlt
+          · obtain ⟨j', hj'⟩ : ∃ j', j' ∈ ws := ⟨_, List.head_mem (List.ne_nil_of_length_pos hpos)⟩
+            obtain rfl := hone j' (hW j' (hws j' hj'))
+            exact hw (hws _ hj')
+          · exact hw (hws j (mem_of_nodup_lt hnd (fun x hx ↦ hlt x (hW x (hws x hx))) hn (hlt j ⟨tj, hj, hja⟩)))
 
 /-- **A thread that is not asleep, at a futex wait on a word that no longer holds its value, leaves the wait** by
 its own step: it is not asleep after it. -/
@@ -668,16 +676,18 @@ theorem own_leaves {S S' : Sys L M B G} {j : Nat} {t : Thr L} {a : BitVec 64} {v
 end Generic
 
 /-- **No waiter is lost when the word changed before the wake**, on any machine: in a fair run, let thread `i`
-take a futex wake of the word at `a` at the moment `k`, while thread `j` is the only sleeper on it, having compared
-it with `v`. If from `k` on the word does not hold `v`, and `j` can step whenever it is not asleep, then `j` steps
-again at some later moment, not asleep before the step nor after it: it has left its wait. A `pthread_create` is no
-wake (`hsp`). -/
+take a futex wake of count `n` of the word at `a` at the moment `k`, while thread `j` sleeps on it, having compared
+it with `v`, the only sleeper on it or the count above every sleeper's number (a wake of all: `i32::MAX`). If from
+`k` on the word does not hold `v`, and `j` can step whenever it is not asleep, then `j` steps again at some later
+moment, not asleep before the step nor after it: it has left its wait. A `pthread_create` is no wake (`hsp`). With
+the count `1` and two sleepers the second may sleep for ever (`wake_one_strands`). -/
 theorem wake_not_lost {L M B G : Type} {A : Arch L M B G} (r : Run A) (hf : r.Fair) {i j k : Nat}
-    {a : BitVec 64} {v : Nat} {t tj : Thr L} (hs : Step A i (r.s k) (r.s (k + 1)))
-    (ht : (r.s k).thr i = some t) (hr : t.mode = .run) (hwk : A.wake t.st = some a) (hwt : A.wait t.st = none)
-    (hsp : ∀ tb g s g' s' o, A.spawn tb g s g' s' o → A.wake s.1 = none)
+    {a : BitVec 64} {n v : Nat} {t tj : Thr L} (hs : Step A i (r.s k) (r.s (k + 1)))
+    (ht : (r.s k).thr i = some t) (hr : t.mode = .run) (hwk : A.wake t.st = some (a, n))
+    (hwt : A.wait t.st = none) (hsp : ∀ tb g s g' s' o, A.spawn tb g s g' s' o → A.wake s.1 = none)
     (hj : (r.s k).thr j = some tj) (hja : tj.mode = .asleep a) (hjv : A.wait tj.st = some (a, v))
-    (hone : ∀ j', (r.s k).Asleep a j' → j' = j) (hword : ∀ k', k ≤ k' → A.word (r.s k').mem a ≠ v)
+    (hall : (∀ j', (r.s k).Asleep a j' → j' = j) ∨ ∀ j', (r.s k).Asleep a j' → j' < n)
+    (hword : ∀ k', k ≤ k' → A.word (r.s k').mem a ≠ v)
     (hen : ∀ k', k < k' → ∀ t', (r.s k').thr j = some t' → (∀ a', t'.mode ≠ .asleep a') → Enabled A j (r.s k')) :
     ∃ k', k < k' ∧ r.who k' = j ∧ Step A j (r.s k') (r.s (k' + 1)) ∧ (∀ a', ¬ (r.s k').Asleep a' j) ∧
       ∀ a', ¬ (r.s (k' + 1)).Asleep a' j := by
@@ -687,7 +697,7 @@ theorem wake_not_lost {L M B G : Type} {A : Arch L M B G} (r : Run A) (hf : r.Fa
       ∃ md, (∀ a', md ≠ .asleep a') ∧ (r.s (k + 1 + d)).thr j = some { tj with mode := md } := by
     intro d
     induction d with
-    | zero => intro _; exact wake_only hs ht hr hwk hwt hsp hj hja hone
+    | zero => intro _; exact wake_only hs ht hr hwk hwt hsp hj hja hall
     | succ d ih =>
       intro hno
       obtain ⟨md, hmd, hjn⟩ := ih fun n' h1 h2 ↦ hno n' h1 (by omega)
@@ -780,6 +790,84 @@ theorem forgot_sleeps : ∃ r : Run (toy forgotProg rightWait (fun _ ↦ none)),
   · rcases n with _ | n
     · omega
     · exact ⟨by simp [forgotS, forgotEnd, Sys.set, upd], _, rfl, rfl⟩
+
+/-- Two sleepers and a wake of one: the waker at `2` sets the word and wakes one (count `1`), then is done (`4`);
+a waiter at its wait `12` returns to `13`, done. -/
+def strandProg : Loc × Mem → Option (Loc × Mem)
+  | ((2, r), m) => some ((4, r), upd m pk 1)
+  | ((12, r), m) => some ((13, r), m)
+  | _ => none
+
+/-- Threads `1` and `2` asleep on the word at `0`, thread `0` at its wake. -/
+def strand0 : Sys Loc Mem E Unit :=
+  ⟨fun _ ↦ 0, fun j ↦ if j = 0 then some ⟨(2, 0), 0, .run⟩ else if j = 1 then some ⟨(12, 0), 1, .asleep pk⟩
+    else if j = 2 then some ⟨(12, 0), 2, .asleep pk⟩ else none, fun _ ↦ [], ()⟩
+
+/-- The wake has woken thread `1` only; the word is set. -/
+def strand1 : Sys Loc Mem E Unit :=
+  ⟨upd (fun _ ↦ 0) pk 1, fun j ↦ if j = 0 then some ⟨(4, 0), 0, .run⟩ else if j = 1 then some ⟨(12, 0), 1, .woken⟩
+    else if j = 2 then some ⟨(12, 0), 2, .asleep pk⟩ else none, fun _ ↦ [], ()⟩
+
+/-- Thread `1` has returned; thread `2` still sleeps. -/
+def strand2 : Sys Loc Mem E Unit :=
+  ⟨upd (fun _ ↦ 0) pk 1, fun j ↦ if j = 0 then some ⟨(4, 0), 0, .run⟩ else if j = 1 then some ⟨(13, 0), 1, .run⟩
+    else if j = 2 then some ⟨(12, 0), 2, .asleep pk⟩ else none, fun _ ↦ [], ()⟩
+
+/-- The run of `wake_one_strands`. -/
+def strandS : Nat → Sys Loc Mem E Unit
+  | 0 => strand0
+  | 1 => strand1
+  | _ => strand2
+
+/-- **A wake of one leaves the second sleeper asleep for ever** (the count form's failure with count `1`, and the
+model's before it, which woke at least one): a fair run in which two threads sleep on the word, the waker sets it
+and wakes one, and from then on the word is `1` and thread `2` sleeps. A wake of all (`i32::MAX`) reaches both
+(`wake_not_lost`). -/
+theorem wake_one_strands : ∃ r : Run (toy strandProg rightWait wakeAt2), r.Fair ∧ r.s 0 = strand0 ∧
+    ∀ n, 1 ≤ n → (r.s n).mem pk = 1 ∧ (r.s n).Asleep pk 2 := by
+  have h01 : Step (toy strandProg rightWait wakeAt2) 0 strand0 strand1 := by
+    have h := Step.wake (A := toy strandProg rightWait wakeAt2) (i := 0) (S := strand0) (t := ⟨(2, 0), 0, .run⟩)
+      (a := pk) (n := 1) (g := ()) (l := (4, 0)) (es := [fun _ ↦ upd strand0.mem pk 1]) (m := upd strand0.mem pk 1)
+      (· = 1) (fun _ ↦ False) rfl rfl rfl rfl (moves_of rfl) rfl
+      (fun j hj ↦ by subst hj; exact ⟨_, rfl, rfl⟩) (fun _ h ↦ h.elim)
+      (.inr ⟨[1], by simp, by simp, by simp, fun j hj ↦ List.mem_singleton.mp hj⟩)
+    refine (congrArg (Step (toy strandProg rightWait wakeAt2) 0 strand0) ?_).mp h
+    unfold strand1
+    congr 1
+    all_goals first | rfl | (funext j; rcases j with _ | _ | _ | j <;> simp [strand0])
+  have h12 : Step (toy strandProg rightWait wakeAt2) 1 strand1 strand2 := by
+    have h := Step.resume (A := toy strandProg rightWait wakeAt2) (i := 1) (S := strand1)
+      (t := ⟨(12, 0), 1, .woken⟩) (g := ()) (l := (13, 0)) (es := [fun _ ↦ strand1.mem]) (m := strand1.mem)
+      rfl rfl rfl (moves_of rfl) rfl
+    refine (congrArg (Step (toy strandProg rightWait wakeAt2) 1 strand1) ?_).mp h
+    unfold strand2
+    simp only [Sys.set]
+    congr 1
+    all_goals first | rfl | (funext j; rcases j with _ | _ | _ | j <;> simp [strand1])
+  have hstuck : ∀ i, ¬ Enabled (toy strandProg rightWait wakeAt2) i strand2 := by
+    intro i
+    rcases i with _ | _ | _ | i
+    · exact not_enabled rfl rfl rfl rfl rfl
+    · exact not_enabled rfl rfl rfl rfl rfl
+    · rintro ⟨t, ht, ha, -⟩
+      have e : some (⟨(12, 0), 2, .asleep pk⟩ : Thr Loc) = some t := ht
+      cases e
+      exact ha pk rfl
+    · rintro ⟨t, ht, -⟩; simp [strand2] at ht
+  have hb : ∀ j, strand2.buf j = [] := fun _ ↦ rfl
+  refine ⟨⟨strandS, fun n ↦ if n = 0 then 0 else 1, fun n ↦ ?_⟩,
+    ⟨fun i n ↦ ⟨n + 2, by omega, .inr (hstuck i)⟩, fun i n h ↦ ?_⟩, rfl, fun n hn ↦ ?_⟩
+  · rcases n with _ | _ | n
+    · exact .inl h01
+    · exact .inl h12
+    · exact .inr (.inr ⟨hstuck, hb, rfl⟩)
+  · exfalso
+    rcases n with _ | _ | n
+    all_goals exact h rfl
+  · rcases n with _ | _ | n
+    · omega
+    · exact ⟨by simp [strandS, strand1, upd], _, rfl, rfl⟩
+    · exact ⟨by simp [strandS, strand2, upd], _, rfl, rfl⟩
 
 /-! ## 4: a worker joins one dispatch twice -/
 

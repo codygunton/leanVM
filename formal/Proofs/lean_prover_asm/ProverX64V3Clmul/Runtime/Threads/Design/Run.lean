@@ -23,9 +23,11 @@ everything is proved over it, and nothing rests on a reduction to sequential con
 - The futex is the only blocking call (`Arch.wait`, `Arch.wake`), taken on an empty buffer. A wait compares and
   sleeps in one step. A sleeper can be off the futex's queue for a moment (Linux, `kernel/futex/waitwake.c`,
   `__futex_wait`: after a wake-up that was not a wake it leaves the queue, reads the word again, and sleeps again or
-  returns). A wake does not have to reach a sleeper that is off the queue. If one sleeper is on the queue, the wake
-  reaches at least one sleeper. A sleeper that the wake finds off the queue runs again at its wait, which reads the
-  word again. A sleeper may wake at any time. `pthread_create` adds a thread (`Arch.spawn`), on an empty buffer, its
+  returns). A wake does not have to reach a sleeper that is off the queue. A wake of count `n` (`FUTEX_WAKE`'s
+  `val`) reaches every sleeper on the queue, or at least `n` of them, and at least one if one is on the queue (Linux,
+  `futex_wake`: it wakes the queued waiters until `++ret >= nr_wake`, so `min(n, queued)` for `n ≥ 1`). A sleeper
+  that the wake finds off the queue runs again at its wait, which reads the word again. A sleeper may wake at any
+  time. `pthread_create` adds a thread (`Arch.spawn`), on an empty buffer, its
   own buffer empty.
 - A run (`Run`) is infinite; when no thread can move and every buffer is empty it stands still, so a deadlock is a
   run too. `Run.Fair` is the model's two named assumptions: weak fairness of the threads' steps (the scheduler), and
@@ -66,7 +68,8 @@ structure Sys (L M B G : Type) where
 - `ready l b`: the thread at `l` may step with the buffer `b`; `direct l`: its step drains the buffer (it is taken
   only on an empty one) and writes memory at once;
 - `wait l = some (a, v)`: the thread is at a futex wait on the 32-bit word at `a`, while it holds `v`;
-- `wake l = some a`: the thread is at a futex wake of at least one sleeper on the word at `a`;
+- `wake l = some (a, n)`: the thread is at a futex wake of `n` sleepers on the word at `a` (`1 ≤ n`; a wake of all of
+  them is a large `n`: `i32::MAX`);
 - `word m a`: the 32-bit word at `a`;
 - `spawn tb s s' o`: a call of `pthread_create` returns at `s'`, having made the thread `o` (`none`: it failed);
 - `now l g e`: the entry `e` of a step at `l` lands in memory in the step, never through the buffer, the library's
@@ -80,7 +83,7 @@ structure Arch (L M B G : Type) where
   ready : L → List (List B) → Prop
   direct : L → Prop
   wait : L → Option (BitVec 64 × Nat)
-  wake : L → Option (BitVec 64)
+  wake : L → Option (BitVec 64 × Nat)
   word : M → BitVec 64 → Nat
   spawn : BitVec 64 → G → L × M → G → L × M → Option (Thr L) → Prop
   now : L → G → B → Bool
@@ -122,10 +125,11 @@ def Sys.Asleep (S : Sys L M B G) (a : BitVec 64) (j : Nat) : Prop :=
 - `execD`: a running thread at a draining step, its buffer empty, steps on memory and writes it at once; at a futex
   wait whose word does not hold the value it returns at once;
 - `sleep`: at a futex wait whose word holds the value, the thread sleeps: the comparison and the sleep are one step;
-- `wake`: at a futex wake the thread steps. It wakes the threads `W`, which sleep on the word. The sleepers `R`, not
-  in `W`, are those it finds off the queue: each runs again at its wait, whose next step reads the word again
-  (`sleep` if it still holds the value, `execD`'s return if not). If a sleeper on the word is not in `R`, `W` holds
-  at least one thread. So a wake can reach nobody, when it finds every sleeper off the queue;
+- `wake`: at a futex wake of count `n` the thread steps. It wakes the threads `W`, which sleep on the word. The
+  sleepers `R`, not in `W`, are those it finds off the queue: each runs again at its wait, whose next step reads the
+  word again (`sleep` if it still holds the value, `execD`'s return if not). `W` holds every sleeper on the word not
+  in `R`, or at least `n` distinct threads, and at least one; if no sleeper is outside `R`, `W` may be empty. So a
+  wake can reach nobody, when it finds every sleeper off the queue;
 - `spurious`: a sleeper wakes, for no reason; `resume`: a woken thread returns from its wait;
 - `spawn`: `pthread_create` makes the thread `o` with the free number `j`, its buffer empty. -/
 inductive Step (A : Arch L M B G) (i : Nat) : Sys L M B G → Sys L M B G → Prop
@@ -140,10 +144,11 @@ inductive Step (A : Arch L M B G) (i : Nat) : Sys L M B G → Sys L M B G → Pr
       Step A i S (S.set i { t with st := l } m [] g)
   | sleep {S t a v} : S.thr i = some t → t.mode = .run → S.buf i = [] → A.wait t.st = some (a, v) →
       A.word S.mem a = v → Step A i S (S.set i { t with mode := .asleep a } S.mem [] S.lib)
-  | wake {S t a g l es m} (W R : Nat → Prop) [DecidablePred W] [DecidablePred R] : S.thr i = some t →
+  | wake {S t a n g l es m} (W R : Nat → Prop) [DecidablePred W] [DecidablePred R] : S.thr i = some t →
       t.mode = .run → S.buf i = [] →
-      A.wake t.st = some a → Moves A t.tb S.lib (t.st, S.mem) g (l, es) → A.view S.mem es = m →
-      (∀ j, W j → S.Asleep a j) → (∀ j, R j → S.Asleep a j ∧ ¬ W j) → ((∃ j, S.Asleep a j ∧ ¬ R j) → ∃ j, W j) →
+      A.wake t.st = some (a, n) → Moves A t.tb S.lib (t.st, S.mem) g (l, es) → A.view S.mem es = m →
+      (∀ j, W j → S.Asleep a j) → (∀ j, R j → S.Asleep a j ∧ ¬ W j) →
+      ((∀ j, S.Asleep a j → ¬ R j → W j) ∨ ∃ ws : List Nat, ws.Nodup ∧ 0 < ws.length ∧ n ≤ ws.length ∧ ∀ j ∈ ws, W j) →
       Step A i S ⟨m, fun j ↦ if j = i then some { t with st := l } else
         if W j then (S.thr j).map ({ · with mode := .woken }) else
         if R j then (S.thr j).map ({ · with mode := .run }) else S.thr j, S.buf, g⟩
@@ -156,6 +161,22 @@ inductive Step (A : Arch L M B G) (i : Nat) : Sys L M B G → Sys L M B G → Pr
       A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o →
       Step A i S ⟨m, fun k ↦ if k = i then some { t with st := l } else if k = j then o else S.thr k,
         fun k ↦ if k = j then [] else S.buf k, g⟩
+
+/-- **A wake reaches a thread when a sleeper is outside `R`** (`Step.wake`'s count form, the count at least one). -/
+theorem wake_one {S : Sys L M B G} {a : BitVec 64} {n : Nat} {W R : Nat → Prop}
+    (h : (∀ j, S.Asleep a j → ¬ R j → W j) ∨ ∃ ws : List Nat, ws.Nodup ∧ 0 < ws.length ∧ n ≤ ws.length ∧ ∀ j ∈ ws, W j) :
+    (∃ j, S.Asleep a j ∧ ¬ R j) → ∃ j, W j := fun ⟨j, hj, hr⟩ ↦
+  h.elim (fun h ↦ ⟨j, h j hj hr⟩) fun ⟨_, _, hpos, _, hws⟩ ↦
+    ⟨_, hws _ (List.head_mem (List.ne_nil_of_length_pos hpos))⟩
+
+/-- At least `n` distinct numbers, all below `n`, are all of them. -/
+theorem mem_of_nodup_lt {ws : List Nat} {n j : Nat} (hnd : ws.Nodup) (hlt : ∀ x ∈ ws, x < n)
+    (hlen : n ≤ ws.length) (hj : j < n) : j ∈ ws := Classical.byContradiction fun hj' ↦ by
+  have hs : ws ⊆ (List.range n).erase j := fun x hx ↦
+    (List.mem_erase_of_ne (fun h ↦ by subst h; exact hj' hx)).mpr (List.mem_range.mpr (hlt x hx))
+  have := hnd.length_le_of_subset hs
+  rw [List.length_erase_of_mem (List.mem_range.mpr hj), List.length_range] at this
+  omega
 
 /-- **Thread `i`'s oldest entry reaches memory** (an empty oldest group goes). -/
 def Sys.pop (A : Arch L M B G) (S : Sys L M B G) (i : Nat) : Sys L M B G :=

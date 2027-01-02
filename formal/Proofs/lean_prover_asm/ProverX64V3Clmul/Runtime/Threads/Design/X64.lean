@@ -96,7 +96,14 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   allocator that the program is linked with, trusted, hands a chunk to another thread only after a locked instruction
   of the freeing thread, which orders its streaming stores too (above).
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
-  no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
+  no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of RCX's low 32 bits, a signed `int` (`syscall`'s
+  fourth argument, the kernel's `val`): a count from `1` to `2^31 - 1` wakes that many sleepers (`i32::MAX`: all of
+  them); RCX `0` is no wake in the model (the kernel would wake one): the step then falls outside the futex calls, in
+  the other library calls' class, unconstrained; the pin never wakes with `0`. A negative count wakes one (the
+  kernel's `futex_wake` stops once `++ret >= nr_wake`). The wait's shape does not ask the `137` wait's bitset to be
+  nonzero (the kernel returns `-EINVAL` for `0`): until that is in the shape or shown of the pin's bitset store
+  (`FutexWaitPre`'s all-ones seventh argument) in the site facts, no proof may rest on "a `137` wait sleeps until
+  woken". Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
 
 What the model takes as ONE step but the machine does in pieces is left to a proof obligation (`Atomic`): a read of
@@ -321,7 +328,7 @@ noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls
     then some (reg l.data .rsi, low32 (reg l.data .rcx)) else none
   wake l := if l.pc = Kraken.label! "syscall" ∧ reg l.data .rdi = 202#64 ∧ reg l.data .rdx = 129#64 ∧
       1 ≤ low32 (reg l.data .rcx)
-    then some (reg l.data .rsi) else none
+    then some (reg l.data .rsi, if low32 (reg l.data .rcx) < 2 ^ 31 then low32 (reg l.data .rcx) else 1) else none
   word m a := wordOf m a 4
   spawn tb g s g' s' o := Spawn tb g (view s.1 s.2) g' s'.1 o ∧ s'.2 = s'.1.data.dmem
   now l g e := decide (lib l.pc ∧ e.bytes ≠ [] ∧ ∀ x ∈ e.bytes, Call.own g x.1)

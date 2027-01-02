@@ -159,7 +159,8 @@ def Instr.isHalt : Instr → Bool
   | _ => false
 
 /-- **The machine**: our `Arch`; the locked instructions and the futex calls drain; `fwait a k` is a wait on the byte
-at `a` holding Rk, `fwake a` a wake of the sleepers on it. -/
+at `a` holding Rk, `fwake a` a wake of the sleepers on it, of count `1` (conservative: the pool's dispatch wake's real
+count is the one to use if this is to mirror it). -/
 def arch : Arch TL Mem Ent Unit where
   apply := Ent.apply
   pass := Ent.Pass
@@ -172,7 +173,7 @@ def arch : Arch TL Mem Ent Unit where
     | .fwait a k => some (a, (l.r k).toNat)
     | _ => none
   wake l := match prog S l.w l.pc with
-    | .fwake a => some a
+    | .fwake a => some (a, 1)
     | _ => none
   word m a := (get m a).toNat
   spawn _ _ _ _ _ _ := False

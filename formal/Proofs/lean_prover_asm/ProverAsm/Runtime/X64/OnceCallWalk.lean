@@ -183,6 +183,10 @@ theorem wake_regs : wakeW.S0.reg .rsp = some (.ptr 0 0) ∧ wakeW.S0.reg .rdi = 
     (wakeW.S0.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 8)) || (w.r == 1 && decide (w.off + w.n ≤ 4))) =
       true := by decide +kernel
 
+/-- **The wake's count is `i32::MAX`** (RCX, `syscall`'s fourth argument, `FUTEX_WAKE`'s `val`): a wake of every
+waiter. -/
+theorem wake_count : wakeW.S0.reg .rcx = some (.lit 2147483647) := by decide +kernel
+
 /-- The registers at the return after the wake are the entry's, and the code after the wake writes nothing. -/
 theorem tail_regs : tailW.S0.reg .rsp = some (.ptr 0 120) ∧ tailW.S0.reg .rbx = some (.var 0) ∧
     tailW.S0.reg .r12 = some (.var 1) ∧ tailW.S0.reg .r13 = some (.var 2) ∧ tailW.S0.reg .r14 = some (.var 3) ∧
