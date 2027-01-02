@@ -30,7 +30,7 @@ def cL (l : Nat) : Cut2 where
   rs := rsF
   regs := [(.rsp, .ptr 0 8), (.rbx, .var 3), (.r12, .var 4), (.r13, .var 40), (.r15, .var 2), (.rbp, .var 8)]
   words := baseW ++ entryW ++ [blkW] ++ laysW l
-  dirty := dirtyF
+  dirty := dirtyE
   labels := labsF
   ro := roF
   ret := 80 + 4 * l

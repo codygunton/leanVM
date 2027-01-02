@@ -41,6 +41,15 @@ theorem rt_of (step : RtStep rt T sc.tbs sc.off σ sc.lines σ1 l1 s st.data) (i
   refine (g5 q hq).imp_right fun hx ↦ hx.imp_right fun ⟨i, hi, hx⟩ ↦ ⟨_, ?_, hx⟩
   exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
 
+/-- **The step of the runtime and the pool**, for any job: the pool was ready before the site, and no worker's line has a byte that the pool or a worker uses. -/
+theorem SiteTo.dispatchRt {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    (E : SiteTo C k rt T pool wp cell sc F Sd sc.lines σ J End Wr s σ1 l1 st) (_ : 2 ≤ T)
+    (hP : PoolReady σ T pool wp cell sc s.dmem)
+    (hline : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → ¬ PoolMem pool wp T s.dmem q)
+    (hthr : ∀ i, 0 < i → i < T → ∀ j < T, (σ.thr i, threadBytes) ≠ lineBlock (sc.lines j)) :
+    DispatchRt rt σ σ1 pool wp cell T sc [] l1 s st.data :=
+  rt_of E.step (fun _ ↦ E.idle) E.statics (fun _ ↦ E.woken) E.ids (fun _ ↦ E.arr0) hP hline hthr
+
 /-- `rt_of` at the end of a job of effects. -/
 theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines σ job J eff Wr s σ1 l1 st) (_ : 2 ≤ T)
     (hP : PoolReady σ T pool wp cell sc s.dmem)
@@ -51,6 +60,8 @@ theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines �
 
 end
 
+#guard_axioms ProverAsm.Runtime.X64.DispSite.rt_of
+#guard_axioms ProverAsm.Runtime.X64.DispSite.SiteTo.dispatchRt
 #guard_axioms ProverAsm.Runtime.X64.DispSite.SiteEnd.dispatchRt
 
 end ProverAsm.Runtime.X64.DispSite

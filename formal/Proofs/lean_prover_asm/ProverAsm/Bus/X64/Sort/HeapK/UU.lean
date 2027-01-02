@@ -168,13 +168,13 @@ def C : Code shape PairAt LexLe where
   wSf2 := ⟨_, wSf2, okG0⟩
   wC7 := ⟨_, _, _, _, _, wC7, okC0, okC1, okC2, okC3, okC4, swC2, swC3, swC4⟩
 
-/-- **`heapsort<(usize, usize)>` meets its contract** from one element on, with 56 bytes of stack. -/
-theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 56 ≤ S) :
-    UnstableSpec heapsortUULabel rt S PairAt 16 1 n1 LexLe :=
-  HeapK.heapsort_spec C hp (hp.label (j := 0) rfl) hS pairAt_local pairAt_mapped pairAt_moves lexLe_total lexLe_trans
+/-- **`heapsort<(usize, usize)>` meets its contract without a stop** from one element on, with 56 bytes of stack. -/
+theorem heapsort_nostop [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 56 ≤ S) :
+    UnstableS NoStop heapsortUULabel rt S PairAt 16 1 n1 LexLe :=
+  HeapK.heapsort_nostop C hp (hp.label (j := 0) rfl) hS pairAt_local pairAt_mapped pairAt_moves lexLe_total lexLe_trans
 
 end
 
-#guard_axioms heapsort_spec
+#guard_axioms heapsort_nostop
 
 end ProverAsm.Bus.X64.Sort.HeapK.UU

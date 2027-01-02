@@ -174,7 +174,7 @@ theorem CommittedWriterReturn_holds [Host] : CommittedWriterReturn := by
       have he := vt_entry h (v := (runVtableLabel, runTrampoline)) (by decide)
       refine ⟨fun h0 ↦ ?_, O.pub.data, O.pub.vtable, by
         have ht := O.pub.tasks
-        rw [show (site3At 1892).tkVal s1 = reg s1 .rbx from rfl, hbx] at ht
+        rw [show (site3At 1892).tkVal s1 (rspOf m0) = reg s1 .rbx from rfl, hbx] at ht
         exact ht, ⟨he.1.of_agree fun i hi ↦ ?_, he.2⟩⟩
       · have := congrArg BitVec.toNat (show rspOf m0 + 928#64 = 0#64 from h0)
         rw [BitVec.toNat_add] at this

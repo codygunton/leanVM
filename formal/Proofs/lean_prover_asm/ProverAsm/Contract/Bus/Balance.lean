@@ -202,7 +202,9 @@ What its dispatches and callees need besides, as `OodPre` states it (`prove_prod
 written regions (`rw`: the stack arguments, the result, the `ProverState`'s regions, `IN_TASK`'s byte) are apart, off
 the stack, none of the runtime's; what no code writes (`ro`: the `tls_index`es, the constants, the round constants, the
 jump tables) is off the stack, none of the runtime's or the pool's, and apart from `rw`, but may share bytes
-(`RegionsRo`, `RodataSafe`). The workers' scratches are apart from both and off the stack. The pool's memory and the
+(`RegionsRo`, `RodataSafe`). The workers' scratches are apart from both and no byte of them is on the
+stack or the return address (by byte: a line of capacity `0` holds none, and its pointer is not stated).
+The pool's memory and the
 statics a dispatch reads are safe from the call's writes (`SharedApart`): without it `TOPOLOGY` or `POOL` could lie in
 the call's own frame (2408 bytes, directive 7), which the call overwrites before directives 2463 and 2473 read them. -/
 def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -227,7 +229,7 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
     RegionsRo σ m S rw ro ∧ ProverAsm.Statement.RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc (rw ++ ro) ∧
-    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧ SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧

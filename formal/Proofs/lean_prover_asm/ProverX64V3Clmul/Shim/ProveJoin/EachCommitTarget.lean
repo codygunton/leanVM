@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Shim.ProveJoin.EachTarget
 import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
 import ProverAsm.Runtime.X64.Reach
+import ProverAsm.Contract.Prove.KeptCommit
 import ProverAsm.Heavy
 
 /-!
@@ -8,7 +9,7 @@ import ProverAsm.Heavy
 
 **`buildEnd_to_packet`**: an execution of a legal call that is at the end of the build (2656) inside the call goes through all cuts to the packet at 3748, or is at the named end of the part that it is in (`FromBuild`). It is the second half of `PacketReturn`; the first half, from the entry to 2656, has no proof here.
 
-Two of its premises are not of `PacketReturn`. `BufferAt3748`: the caller's buffer at 3748 is as at the entry. It needs facts of the run before 2656, so it belongs to the first half. `BackingAt3748`: the `ProverData` at 3748 has the plan of the commitment.
+Two of its premises are not of `PacketReturn`. `BufferKept`: at the end of the build the caller's buffer is as at the entry, and nothing that the code writes from there on has a byte of it. It needs facts of the run before 2656, so it belongs to the first half. `BackingAt3748`: the `ProverData` at 3748 has the plan of the commitment.
 `transform` gives the plan (`ExactPlanAt`), but the commitment's end (`CommitEnd`) does not carry it yet.
 
 The run is taken at the host with data at the return address of the call (`AtBuildEnd.run` there), so that it stays inside the call. What it says comes back to the first host: the facts at a cut speak of labels and of memory only, and a named stop is one of a possible run (`stageStop_unmask`).
@@ -166,16 +167,18 @@ theorem next_exit {b : ProverX64V3Clmul.Shim.Ctx} {P : MachineState → Prop} {E
   obtain ⟨j, h1, h2, h3⟩ := h'
   exact ⟨j, h1, h2, hC j h2 (h3.resolve_left id)⟩
 
-/-- **The caller's buffer at 3748 is as at the entry.** -/
-def BufferAt3748 (c : PacketCall) (r : Nat → MachineState) : Prop := ∀ j, NotLeft r j → (r j).pc = Host.addrOf (c.cd + 3748) → ∀ q, InRange c.b.buf c.b.cap q → (r j).data.dmem.get? q = c.b.m0.dmem.get? q
+/-- **The caller's buffer at the end of the build**, in the state `built`, with the names of the pool there: each of its bytes is as at the entry of Prove, and no stage from here on writes it. -/
+def BufferKept (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (built : MachineData) : Prop :=
+  ∀ q, InRange c.b.buf c.b.cap q → built.dmem.get? q = c.b.m0.dmem.get? q ∧
+    Untouched (execStack c.b + 8) σ T pool wp sc (ProverAsm.Contract.Layout.traceBlocks built.dmem (frameAt built 536)) built q
 
 /-- **The `ProverData` at 3748 has the plan of its commitment**, for `T` threads and the message `msg`. Open. -/
 def BackingAt3748 (c : PacketCall) (r : Nat → MachineState) (T : Nat) (msg : List K) : Prop := ∀ j, NotLeft r j → (r j).pc = Host.addrOf (c.cd + 3748) →
   Deployment.C4.Target.DataBacking (r j).data.dmem (frameAt (r j).data 2192) T c.W.layout.stackLog c.x.rho msg
 
 /-- **C5.08, from the end of the build to the packet**, on each execution of a legal call. -/
-theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) (hbuf : BufferAt3748 c r) {b : Nat} (hb : NotLeft r b) {σ : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {p w : BitVec 64} {len : Nat}
-    (h : AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)) (hback : BackingAt3748 c r T msg) : FromBuild c (failStage (evalParCalls km ke kp kf)) r True b T pool wp sc msg := by
+theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {b : Nat} (hb : NotLeft r b) {σ : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {p w : BitVec 64} {len : Nat}
+    (h : AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)) (hbuf : BufferKept c σ T pool wp sc (r b).data) (hback : BackingAt3748 c r T msg) : FromBuild c (failStage (evalParCalls km ke kp kf)) r True b T pool wp sc msg := by
   obtain ⟨a1, a2, a3, a4, a5⟩ := code_exit L hr hq
   have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
   have hlib := hr.library
@@ -187,7 +190,7 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
   have lab : ∀ l : Label, @Kraken.label! (@instLabelsOfHost (exitOf c.b)) l = Kraken.label! l := fun l ↦ by rw [mask_inst]
   have adr : ∀ n, @Host.addrOf (exitOf c.b) n = Host.addrOf n := fun n ↦ mask_addrOf n
   refine next_exit hr.trace h0 hb run fun m hm hs ↦ hs.imp (fun h ↦ ⟨trivial, transcriptStop_unmask h⟩) ?_
-  rintro ⟨b1, σ', pv, b2, b3, b4, b5, b6, b7, b8, run⟩
+  rintro ⟨b1, σ', pv, b2, b3, b4, b5, b6, b7, b8, b9, run⟩
   rw [mask_inst] at b5 b6 b7
   refine ⟨b1.trans (adr _), σ', pv, b2, b3.trans h.logN, b4.trans h.rate, b5, b6, b7, ?_⟩
   have cstop : ∀ {j}, @StageStop (exitOf c.b) (@commitStage (exitOf c.b) (@transformCalls (exitOf c.b) c.kg c.kc) c.cd c.kn c.ks c.kf) (r m) (r j) → True ∧ StageStop (commitStage (transformCalls c.kg c.kc) c.cd c.kn c.ks c.kf) (r m) (r j) := fun h ↦ ⟨trivial, commitStop_unmask h⟩
@@ -234,7 +237,7 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
     rsp := hk.1
     rbp := ?_
     kept := fun o ho i hi ↦ by rw [fa hk.1]; exact hk.2 o ho i hi
-    buffer := hbuf z hz (l1.trans (adr _))
+    buffer := fun q hq ↦ (untouched_commit (hbuf q hq).2 b9.1 b9.2 b8.1 h.ready h.start.start.frame h.start.lend b7 l2).trans (hbuf q hq).1
     backing := by rw [b3.trans h.logN, b4.trans h.rate]; exact hback z hz (l1.trans (adr _)) }
   have hw : WordAt (r m).data.dmem (frameAt (r m).data 1696) 8 (frameWord (r m).data 1696) := ⟨b7.frame.2.2.1.shift (o := 1696) (n' := 8) (by decide), rfl⟩
   rw [l6, fa l5.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show frameWord (r m).data 1696 < 2 ^ 64 from Nat.lt_of_lt_of_le (ProverAsm.Layout.X64.Build.wordOf_lt _ _ 8) (by decide))]

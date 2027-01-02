@@ -9,10 +9,11 @@ the pieces over any host; the plan is in `Threads/HANDOFF.md` ("Worker ThreadSta
 
 - `exR`, `exR_hyp`: a rely that `StartHyp` asks (`R`): the kept bytes as they were, a nonzero `DTORS` still nonzero,
   `DTORS` and the handle's count still mapped. It is one for any library states `Lg` that own none of those bytes.
-- `startS`, `start_global_of`: the state, thread 0 running at `pc0` (drain's wait loop, in the example), the worker
-  `w` (at `thread_start`'s entry, in the example) on memory `d`, the library's state `WLib.empty`, in `DrainEndsEx`'s
-  layout `exL`; `StartSafe`'s first four premises (`DrainEnds`' four: `ThreadsAt`, `LibModel`, `OwnApart`,
-  `SpawnOk`) hold there with the witness library, in order at every state and owning `WLib.O`.
+- `startS`, `start_global_of`: the state, thread 0 `z` (in a site's wait, in the example), the worker
+  `w` (at `thread_start`'s entry, in the example) on memory `d`, any library state `g`, in `DrainEndsEx`'s layout
+  `exL`; `StartSafe`'s first four premises (`DrainEnds`' four: `ThreadsAt`, `LibModel` as `LibContracts` at `WLib.B`
+  and `WLib.K`, `OwnApart`, `SpawnOk`) hold there with the witness library, in order at every state and owning
+  `WLib.O`.
 -/
 
 namespace ProverAsm.Threads.Examples
@@ -71,33 +72,37 @@ end
 /-- The bytes no library state owns in the example: the threads' own and the image's. -/
 abbrev ThS [Host] (q : BitVec 64) : Prop := ThreadsOwn exL q ∨ HostImage q
 
-/-- **The example's state**: thread 0 running at `pc0` (`exL`'s stack and block), the worker `w`, the memory `d`,
-every buffer empty, the library's state `g`. -/
-def startS {G : Type} (pc0 : Int64) (w : Thr MachineState) (d : DataMem) (g : G) : Sys MachineState DataMem Ent G :=
-  ⟨d, fun i ↦ if i = 0 then some (exThr 0 pc0 .run) else if i = 1 then some w else none, fun _ ↦ [], g⟩
+/-- **The example's state**: thread 0 `z`, the worker `w`, the memory `d`, every buffer empty, the library's state
+`g`. -/
+def startS {G : Type} (z w : Thr MachineState) (d : DataMem) (g : G) : Sys MachineState DataMem Ent G :=
+  ⟨d, fun i ↦ if i = 0 then some z else if i = 1 then some w else none, fun _ ↦ [], g⟩
 
-/-- **`StartSafe`'s first four premises at `startS`** (`DrainEnds`' four), with the witness library of
-`Start.libModel_exists`, in order at every state and owning `WLib.O` (so nothing at `WLib.empty`), and a
-`pthread_create` that never answers (`noSpawn`), for a worker `w` of `exL`'s second block whose RSP and return address
-are in `exL`'s second stack, on any host whose library entries are apart and whose text is `lib`. -/
+/-- **`StartSafe`'s first four premises at `startS`** (`DrainEnds`' four, `LibModel` as `LibContracts` at the
+witness's `WLib.B` and `WLib.K`), with the witness library of `Start.libContracts_exists`, in order at every state and
+owning `WLib.O`, at any library state `g`, and a `pthread_create` that never answers (`noSpawn`), for a thread 0 `z`
+of `exL`'s first block and a worker `w` of its second, each with its RSP and return address in its stack of `exL`, on
+any host whose library entries are apart and whose text is `lib`. -/
 theorem start_global_of [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart)
-    (lib : Int64 → Prop) (hT : TextOk lib) (hD : DtpoffIn 160) (rt : Runtime) (pc0 : Int64) (w : Thr MachineState)
+    (lib : Int64 → Prop) (hT : TextOk lib) (hD : DtpoffIn 160) (rt : Runtime) (z w : Thr MachineState)
+    (hz : z.tb = exL.tb 0)
+    (hzst : InRange (exL.stack 0).1 (exL.stack 0).2 (rspOf z.st.data) ∧
+      InRange (exL.stack 0).1 (exL.stack 0).2 (rspOf z.st.data + 7#64))
     (hw : w.tb = (exL.tb 1))
     (hwst : InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data) ∧
-      InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data + 7#64)) (d : DataMem) :
+      InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data + 7#64)) (d : DataMem) (g : Start.WLib ThS) :
     ∃ C : LibCalls (Start.WLib ThS),
-      ThreadsAt lib C noSpawn exL (startS pc0 w d (WLib.empty ThS)) ∧ LibModel rt C lib exL.errnoOff ∧
+      ThreadsAt lib C noSpawn exL (startS z w d g) ∧ LibContracts rt C lib exL.errnoOff WLib.B WLib.K ∧
       OwnApart C (ThreadsOwn exL) ∧ SpawnOk C noSpawn rt exL ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
-  obtain ⟨C, hLM, -, hOA, hok, hown⟩ := Start.libModel_exists hA hS hO rt lib hT exL.errnoOff (ThreadsOwn exL)
-  have hth : ThreadsOf exL (startS pc0 w d (WLib.empty ThS)) := fun i t h ↦ by
+  obtain ⟨C, hLM, -, hOA, hok, hown⟩ := Start.libContracts_exists hA hS hO rt lib hT exL.errnoOff (ThreadsOwn exL)
+  have hth : ThreadsOf exL (startS z w d g) := fun i t h ↦ by
     rcases i with _ | _ | i <;> simp [startS] at h <;> subst h
-    · exact ⟨by decide, rfl⟩
+    · exact ⟨by decide, hz⟩
     · exact ⟨by decide, hw⟩
-  have hst : ∀ i t, (startS pc0 w d (WLib.empty ThS)).thr i = some t →
+  have hst : ∀ i t, (startS z w d g).thr i = some t →
       InRange (exL.stack i).1 (exL.stack i).2 (rspOf t.st.data) ∧
         InRange (exL.stack i).1 (exL.stack i).2 (rspOf t.st.data + 7#64) := fun i t h ↦ by
     rcases i with _ | _ | i <;> simp [startS] at h <;> subst h
-    · simp only [exThr, rspOf, NativeRustcX64.Sym.get64_set64_self, InRange, exL]; decide
+    · exact hzst
     · exact hwst
   exact ⟨C, threadsAt_noSpawn hth hst exL_apart (exL_tlsIn hD), hLM, hOA, noSpawn_ok rt, hok, hown⟩
 

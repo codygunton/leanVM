@@ -33,7 +33,7 @@ structure SlotsBody [Host] (C : SiteC) (rt : Runtime) (T : Nat) (tbs : Nat → B
     (K : Slots) (R W : Claim → BitVec 64 → Prop) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (N : Claim → Nat) (Wr : BitVec 64 → Prop) (s : MachineData) : Prop where
   data : job.data = rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
-  tasks : job.tasks = (C.tkVal s).toNat
+  tasks : job.tasks = (C.tkVal s (rspOf m0 - BitVec.ofNat 64 F)).toNat
   small : job.tasks < 2 ^ 62
   bytes : ∀ q, J q → (FrLow m0 F q ∧ ¬ FrW C (rspOf m0 - BitVec.ofNat 64 F) q) ∨ InRegions own q ∨ InRegions ts q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q

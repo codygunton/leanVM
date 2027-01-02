@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Whir.FnDisp.Alone
 public import ProverX64V3Clmul.Whir.FoldLsb.Run
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 
 /-!
 # `fold_lsb`: its tasks (x86-64)

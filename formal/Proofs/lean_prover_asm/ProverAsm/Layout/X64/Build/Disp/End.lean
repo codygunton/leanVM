@@ -41,7 +41,7 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
     (s : MachineData) : Prop where
   data : job.data = rspOf m0 + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
-  tasks : job.tasks = (C.tkVal s).toNat
+  tasks : job.tasks = (reg s C.tk).toNat
   small : job.tasks < 2 ^ 62
   byte : ∀ q, J q → JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ FrW C (rspOf m0) q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q
@@ -274,7 +274,7 @@ theorem vt_entry (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
         h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ hv
 
 /-- **The build's job is one of the generic site's.** -/
-theorem job_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem job_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSd : Sd + drainFrame + 8 ≤
     S) (hT : 2 ≤ T)
     {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables)
@@ -290,7 +290,7 @@ theorem job_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuild
   entry := by
     rw [hent, entryM_dmem m0]
     exact vt_entry (v := (C.vt, tr)) h hv
-  tasks := hJ.tasks
+  tasks := hJ.tasks.trans (by unfold ProverAsm.Runtime.X64.DispSite.SiteC.tkVal; rw [hC.tkN, hC.tkO])
   small := hJ.small
   byte := fun q hq ↦ by
     obtain ⟨hb, hf⟩ := hJ.byte q hq
@@ -394,7 +394,7 @@ theorem site_visitsOf (hC : SiteB C) {f : List Directive} (hp : Placed f k) (hf 
     omega)
   have hscr : ∀ {q}, scratchRet (entryM m0) (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat +
       2888 := entry_scratch h
-  refine (ProverAsm.Runtime.X64.DispSite.site_visits_on hf hp Q hpc hrsp hdf hbud hst (job_of h hS8 hSd hT hv
+  refine (ProverAsm.Runtime.X64.DispSite.site_visits_on hf hp Q hpc hrsp hdf hbud hst (job_of hC h hS8 hSd hT hv
       P hent hJ)).mono fun o ⟨O, ho⟩ ↦ ⟨O, ho.mono fun w hw ↦ hw.imp_right fun ⟨hw, hs⟩ ↦ ⟨hw, hs.mono fun st ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩⟩⟩
   have past := past_of hC h hS8 hSd hT hv P hJ.wr E
   obtain ⟨-, s2, -, s4, -⟩ := E.step

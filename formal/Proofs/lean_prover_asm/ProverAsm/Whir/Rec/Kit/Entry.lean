@@ -70,7 +70,7 @@ theorem home_of (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIma
       rw [List.append_assoc] at hl
       exact (List.pairwise_append.mp hl).2.2 _ ps_region b hb
     scr := fun q hq ⟨r, hr, hin⟩ ↦ hscr q hq ⟨r, List.mem_append_left _ (hbl r hr), hin⟩
-    scrStack := fun q ⟨r, hr, hin⟩ ↦ Fragment.not_scratchRet_of_offStack hrt.1 (hE.jobs.2.2.2.1 r hr) hin
+    scrStack := hE.jobs.2.2.2.1
     shared := fun q hq ↦ ⟨(hshared q hq).1, (hshared q hq).2.1, hcr q (hshared q hq).2.2.2⟩
     got := fun q hq ↦ (hshared q hq).2.2.1
     wraps := ⟨hw1, hw2⟩

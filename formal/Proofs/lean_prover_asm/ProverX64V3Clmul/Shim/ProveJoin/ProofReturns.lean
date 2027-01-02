@@ -125,7 +125,7 @@ theorem write_prove_result [Host] : WriteProveResult := by
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
-  obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := K
+  obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩ := K
   refine (return_from_ret_kept (Q := fun _ ↦ True) I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) ProverAsm.Model.End.Repr.shimRepr hkd hkh hf (by omega)) hlib'.1
     Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 (fun h ↦ ⟨h, trivial⟩) ⟨f1, f2, hf⟩).mono ?_

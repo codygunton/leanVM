@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.KeccakGkr.RowsSums.Eval
 public import ProverX64V3Clmul.Whir.Slots.Vals
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 
 /-!
 # `fold_lsb`: from its entry to its tasks (x86-64)

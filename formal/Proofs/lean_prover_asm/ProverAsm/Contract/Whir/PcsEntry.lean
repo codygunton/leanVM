@@ -19,14 +19,14 @@ namespace ProverAsm.Contract.Whir
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64
 
 /-- **The entry of `pcs::open`**: its precondition, and what the opening's jobs read and no code writes, as `OpenPre` asks it of `pcs::open` (`openRo`). The query counts' array is a region of the opening's
-arguments, so it is apart from that data (`counts`). `backing`: the commitment has the plan that it was made with, which the recursive prover rebuilds rows from. -/
+arguments, so it is apart from that data (`counts`). `safe` keeps the scratches off the stack by byte: a line of capacity `0` holds none, and its pointer is not stated. `backing`: the commitment has the plan that it was made with, which the recursive prover rebuilds rows from. -/
 structure PcsEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m : MachineData) : Prop where
   pre : PcsOpenPre rt S σ T pool wp tb cell sc a m
   ro : RegionsRo σ m S (a.regions ++ a.owned ++ [a.oodBlock m.dmem] ++ a.psBufs.blocks) openRo
   counts : ∀ r ∈ openRo, Apart r.1 r.2 a.queryArray.1 a.queryArray.2
   consts : TablesAt m S openJobTables ∧ ∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i ""
   tls : TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
-  safe : RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ ∀ r ∈ sc.regions T, OffStack m S r.1 r.2
+  safe : RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p
   once : ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m
   links : ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
   backing : Deployment.C4.Target.DataBacking m.dmem a.committed T a.μ a.ρ a.stack

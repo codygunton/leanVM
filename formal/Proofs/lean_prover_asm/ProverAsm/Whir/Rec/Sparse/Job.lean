@@ -43,7 +43,7 @@ theorem conds_all {env : Env} {lf : Leaf} {st' : MachineState} (h : lf.Holds env
 
 /-- **A job of the arm.** `body`: the job is one of the body's in each state that the code reaches from the cut with writes to its stack and `IN_TASK` only. -/
 theorem arm_job (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0) (hAr : Args σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 8) (hp : Placed recCode k) (hcode : C.code = recCode) (K : JobCode C i lone ret done t0 job.tasks l)
-    (hC : C.Ok) (hkn : C.kn = []) (htk : ∀ m, reg m .r14 = BitVec.ofNat 64 t0 → C.tkVal m = BitVec.ofNat 64 job.tasks) (hN : C.N + 8 ≤ recFrame) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ recFrame) (hfw8 : clear (C.frW.map fun x ↦ (x.1, x.1 + x.2)) 8 = true) (henv : C.env = 3136) (hent : job.entry = Kraken.label! l)
+    (hC : C.Ok) (hkn : C.kn = []) (htk : ∀ m, reg m .r14 = BitVec.ofNat 64 t0 → C.tkVal m (rspOf m0 - BitVec.ofNat 64 recFrame) = BitVec.ofNat 64 job.tasks) (hN : C.N + 8 ≤ recFrame) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ recFrame) (hfw8 : clear (C.frW.map fun x ↦ (x.1, x.1 + x.2)) 8 = true) (henv : C.env = 3136) (hent : job.entry = Kraken.label! l)
     (Ro : SiteRo S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 C.vt job.entry) (hro : RoAt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 ts)
     (hS : Sd + 768 + recFrame ≤ S) (hT0 : 0 < T) (hT : T < 2 ^ 62) (hbud : rt.budget ≤ Sd + drainFrame) (hd : DrainSpecMachine rt Sd cell sc.off) (hlib : LoneLib rt (sc.tbs 0)) (hhole : HoleOff rt) (hst : StopsOk stop)
     (hk : CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own st.data)

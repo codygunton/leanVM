@@ -40,6 +40,8 @@ structure ReadyCtx [Host] (cell : BitVec 64) (off : Nat) (σs : RtState) (ms : M
   cellT : ∀ q, InRange cell 8 q → ¬ InRange (addrOf gPowTablesLabel) 56 q
   /-- `TABLES` is the entry's. -/
   tabs : ∀ q, TablesMem e.m0.dmem q → TablesMem c.m0.dmem q ∧ c.m0.dmem.get? q = e.m0.dmem.get? q
+  /-- The count of the threads and the pool, once set at the entry, are those of this call. -/
+  words : ∀ T, TopologyAt T e.m0.dmem → T = c.threads ∧ ∀ p wp, 2 ≤ T → PoolWords p wp e.m0.dmem → PoolWords p wp c.m0.dmem
   mode : ((∀ q, Still (c.σ0.tls 0) c.m0.dmem q → ¬ c.E.writes c.m0 q) ∧ (∀ q, InRange cell 8 q → ¬ Still (c.σ0.tls 0) c.m0.dmem q) ∧
       (2 ≤ c.threads → c.σ0.tls 1 ≠ 0) ∧ WordsOff c.threads c.σ0.tls off) ∨
     PoolCold c.σ0 (c.σ0.tls 0) cell off M c.m0.dmem ∧ 2 ≤ c.threads
@@ -173,8 +175,20 @@ theorem ret {w : DataMem} (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApar
   have ht := (so.table _ hpre.table.1).1
   have h0 : c.σ0.tls 0 = e.σ0.tls 0 := K.from.threads.1
   have ha : ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).Sh.At σ st.data.dmem (vocabMem (c.σ0.tls 0) (fun q ↦ M q ∨ N q) t) := by
-    refine ⟨h0 ▸ vocab_iff.2 ⟨_, _, hv, fun _ ↦ Iff.rfl⟩, fun hb ↦ ?_⟩
-    obtain ⟨k1, k2⟩ := hk hb
+    have hat : (readyVocab (e.σ0.tls 0) cell off σs ms).Sh.At σ st.data.dmem (vocabMem (c.σ0.tls 0) (fun q ↦ M q ∨ N q) t) := h0 ▸ vocab_iff.2 ⟨_, _, hv, fun _ ↦ Iff.rfl⟩
+    refine ⟨hat, fun hb ↦ ?_, .of_state hat (hk.2.words.trans fun T hT ↦ ?_)⟩
+    swap
+    · obtain ⟨rfl, hw⟩ := K.words T hT
+      rcases A.pool hr with ⟨P, l, hP, -, hh⟩ | ⟨I, off', line, C, -⟩
+      · exact ⟨hP.ready.1.1, fun p wp h2 hp ↦ by
+          have hn : PoolWords P.p P.wp c.m0.dmem := (hh.named h2).resolve_right fun hx ↦ by
+            rcases K.mode with h | h
+            · exact h.1 _ (.inr (.inl ⟨(poolLabel, 16), by decide +kernel, inRange_self (by decide)⟩)) hx
+            · exact absurd h.1.once (hw p wp h2 hp).not_uninit
+          obtain ⟨e1, e2⟩ := (hw p wp h2 hp).unique hn
+          exact e1 ▸ e2 ▸ .of_ready hP.ready h2⟩
+      · exact ⟨C.topo, fun p wp h2 hp ↦ absurd C.cold.once (K.up so (hw p wp h2 hp).not_uninit)⟩
+    obtain ⟨k1, k2⟩ := hk.1 hb
     have e1 : gPowBlocks e.m0.dmem = gPowBlocks w := gPowBlocks_same fun i hi ↦ (k1 _ (.inl (inRange_add hi))).2
     have all : ∀ q, TablesMem w q → (M q ∨ StatByte (c.σ0.tls 0) q) ∧ st.data.dmem.get? q = w.get? q := fun q hq ↦ by
       obtain ⟨j1, j2⟩ := K.tabs q (hq.imp_right (e1 ▸ ·))
@@ -235,7 +249,8 @@ theorem setup (K : ReadyCtx cell off σs ms e c H M) (hla : LiveApart e.σ0 e.m0
   have stillM : ∀ {q}, Still (c.σ0.tls 0) d1 q → M q ∨ StatByte (c.σ0.tls 0) q := fun hs ↦
     R.still_mem ((R.still_eq so).1 (by unfold Still at hs ⊢; rwa [hgp1] at hs))
   have hm : (coldCtx c P σ1 (coldLines line) lv t d1).σ0.tls 0 = c.σ0.tls 0 := S.main
-  refine ⟨S.from K.from hla hbl hc.once, ⟨?_, fun q hq hw ↦ ?_, fun q hq ↦ ?_, fun q hq hw ↦ ?_⟩, fun q hq ↦ ?_, K.fit, K.cellT, fun q hq ↦ ?_, .inl ⟨fun q hs hw ↦ ?_, fun q hq hs ↦ ?_, fun hT ↦ ?_, fun i h0 hi q hq hs ↦ ?_⟩⟩
+  refine ⟨S.from K.from hla hbl hc.once, ⟨?_, fun q hq hw ↦ ?_, fun q hq ↦ ?_, fun q hq hw ↦ ?_⟩, fun q hq ↦ ?_, K.fit, K.cellT, fun q hq ↦ ?_,
+    fun T hT ↦ ⟨(K.words T hT).1, fun p wp h2 hp ↦ absurd hc.once ((K.words T hT).2 p wp h2 hp).not_uninit⟩, .inl ⟨fun q hs hw ↦ ?_, fun q hq hs ↦ ?_, fun hT ↦ ?_, fun i h0 hi q hq hs ↦ ?_⟩⟩
   · rw [hm]; exact B1
   · rw [hm] at hq
     have lo : M q ∨ StatByte (c.σ0.tls 0) q → False := fun hq ↦ by

@@ -259,7 +259,7 @@ theorem vec_area {m : MachineData} (h : Sofar c σ lv tb m.dmem) (hrsp : rspOf m
     omega64
   · rw [own_stack]
     exact fun hs ↦ (Merge.live_off h hx (hin i hi)).2 (calleeRet_stack hrsp hs)
-  · have hlt' : 8 * hv.cap.toNat < 2 ^ 61 := hlt
+  · have hlt' : 8 * hv.cap.toNat < 2 ^ 56 := hlt
     omega
 
 /-! ## `Prediction::own`'s precondition -/

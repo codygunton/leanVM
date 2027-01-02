@@ -88,10 +88,10 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop} {rt : Runtime}
   {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-  {L : PoolLayout} {i : Nat} {sp box tp dp p wp np : BitVec 64} {nl num : Nat} {Kx : G → Prop}
+  {L : PoolLayout} {i : Nat} {tb sp box tp dp p wp np : BitVec 64} {nl num : Nat} {Kx : G → Prop}
   (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
   (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-  (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
+  (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q)
   (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
   {k j : Nat} {b : BitVec 64} {nF oF : Nat} {s1 s2 : MachineState}
 
@@ -162,7 +162,8 @@ theorem create_step (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_creat
 
 include hL hy hstko in
 /-- **`pthread_key_create`'s guarantee on the run's library states** (`libCall_at`, `lcall_upto_w`'s `Q`): every
-live key kept, and on success the out word (RDI at the site) holds a key live after the call and not before. -/
+live block and key kept (`LiveKept`), and on success the out word (RDI at the site) holds a key live after the call
+and not before. -/
 theorem create_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_create") s1 s2)
     (hsite : SiteOk L i rt b nF oF s1)
     (hstk : ∀ q, InRange (reg s1.data .rdi) 4 q → StkOf L i q)
@@ -170,7 +171,7 @@ theorem create_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_creat
     (hgot : GotApart (reg s1.data .rdi) 4)
     (hncs : ∀ q, InRange (reg s1.data .rdi) 4 q → ¬ callStk s1.data rt.budget q) :
     ∀ g d, (Lg g ∧ Kx g) → True → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d) fun g' st' ↦
-      (∀ v, K g v → K g' v) ∧ ((reg st'.data .rax).setWidth 32 = 0 →
+      LiveKept B K (fun _ ↦ False) g g' ∧ ((reg st'.data .rax).setWidth 32 = 0 →
         ∃ n, WordAt st'.data.dmem (reg s1.data .rdi) 4 n ∧ K g' n ∧ ¬ K g n) := by
   have hlm : "pthread_key_create" ∈ startLabels := by simp [startLabels]
   have hne := hL.create_ne
@@ -193,7 +194,7 @@ theorem create_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_creat
       show (d.get? _).isSome
       rw [hy.keep _ _ hd _ (.inl (hstk _ hq))]
       exact hmap x hx) KeptIn.b g d hg hd
-  refine Call.mono _ _ _ _ _ (fun g' st' hp ↦ ⟨fun v hv ↦ hp.1.1.2 v hv id, fun h0 ↦ ?_⟩) h
+  refine Call.mono _ _ _ _ _ (fun g' st' hp ↦ ⟨hp.1.1, fun h0 ↦ ?_⟩) h
   rw [← hrdi d]
   exact hp.2 h0
 
@@ -240,11 +241,11 @@ theorem delete_step (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_delet
 
 include hL hy hstko in
 /-- **`pthread_key_delete`'s guarantee on the run's library states** (`libCall_at`, `lcall_upto_w`'s `Q`): every
-live key but the deleted one (EDI at the site) kept. -/
+live block and every live key but the deleted one (EDI at the site) kept (`LiveKept`). -/
 theorem delete_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_delete") s1 s2)
     (hsite : SiteOk L i rt b nF oF s1) :
     ∀ g d, (Lg g ∧ Kx g) → K g (keyOf s1.data) → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d)
-      fun g' _ ↦ ∀ v, K g v → v ≠ keyOf s1.data → K g' v := by
+      fun g' _ ↦ LiveKept B K (· = keyOf s1.data) g g' := by
   have hlm : "pthread_key_delete" ∈ startLabels := by simp [startLabels]
   have hne := hL.delete_ne
   intro g d hg hk hd
@@ -257,10 +258,10 @@ theorem delete_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_delet
     (fun g hg ↦ hL.ok g hg.1.1) hstko hsite hce (fun _ _ _ _ _ hq ↦ hq.elim False.elim False.elim)
     (fun g d hg _ ↦ by show K g (keyOf (view s2 d).data); rw [callEnd_key hce d]; exact hg.2) KeptIn.b g d
     ⟨hg, hk⟩ hd
-  refine Call.mono _ _ _ _ _ (fun g' _ hp v hv hne' ↦ hp.1.2 v hv ?_) h
-  show ¬ v = keyOf (view s2 d).data
-  rw [callEnd_key hce d]
-  exact hne'
+  refine Call.mono _ _ _ _ _ (fun g' _ hp ↦ ?_) h
+  have hk := hp.1
+  rw [callEnd_key hce d] at hk
+  exact hk
 
 end
 

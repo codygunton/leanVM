@@ -63,9 +63,9 @@ local notation "New'" => AtNew rt S σ T pool wp tb cell sc a m0 lines e pt pw c
 /-- **The new pattern** from the fifteen words of its place. -/
 theorem slot_pattern {d : DataMem} {s : BitVec 64} (b1 : 16 ≤ a.μ) (u : AllOf (fun w : Nat × Nat ↦ UsizeAt d (off s w.1) w.2)
       [(0, 10), (8, fb.toNat), (16, 10), (24, 1), (32, cb.toNat), (40, 1), (48, 128), (56, p2.toNat), (64, 128), (72, 128), (80, p1.toNat), (88, 128), (96, 0), (104, 1), (112, 0)])
-    (hP : Parts a i fb p1 p2 d) (hcl : UsizeAt d cb i) (hca : cb.toNat % 8 = 0) {d0 : DataMem} (hlf : Mapped d0 fb 320 ∧ NoWrap fb 320 ∧ fb ≠ 0 ∧ 320 < 2 ^ 63 ∧ 0 < 320 ∧ fb.toNat + 320 < 2 ^ 64)
-    (hlc : Mapped d0 cb 8 ∧ NoWrap cb 8 ∧ cb ≠ 0 ∧ 8 < 2 ^ 63 ∧ 0 < 8 ∧ cb.toNat + 8 < 2 ^ 64) (hl1 : Mapped d0 p1 24576 ∧ NoWrap p1 24576 ∧ p1 ≠ 0 ∧ 24576 < 2 ^ 63 ∧ 0 < 24576 ∧ p1.toNat + 24576 < 2 ^ 64)
-    (hl2 : Mapped d0 p2 24576 ∧ NoWrap p2 24576 ∧ p2 ≠ 0 ∧ 24576 < 2 ^ 63 ∧ 0 < 24576 ∧ p2.toNat + 24576 < 2 ^ 64) :
+    (hP : Parts a i fb p1 p2 d) (hcl : UsizeAt d cb i) (hca : cb.toNat % 8 = 0) {d0 : DataMem} (hlf : Mapped d0 fb 320 ∧ NoWrap fb 320 ∧ fb ≠ 0 ∧ 320 < 2 ^ 61 ∧ 0 < 320 ∧ fb.toNat + 320 < 2 ^ 64)
+    (hlc : Mapped d0 cb 8 ∧ NoWrap cb 8 ∧ cb ≠ 0 ∧ 8 < 2 ^ 61 ∧ 0 < 8 ∧ cb.toNat + 8 < 2 ^ 64) (hl1 : Mapped d0 p1 24576 ∧ NoWrap p1 24576 ∧ p1 ≠ 0 ∧ 24576 < 2 ^ 61 ∧ 0 < 24576 ∧ p1.toNat + 24576 < 2 ^ 64)
+    (hl2 : Mapped d0 p2 24576 ∧ NoWrap p2 24576 ∧ p2 ≠ 0 ∧ 24576 < 2 ^ 61 ∧ 0 < 24576 ∧ p2.toNat + 24576 < 2 ^ 64) :
     PatternAt d s (newPattern a i) ∧ patternBlocks d s = [(fb, 320), (cb, 8), (p2, 24576), (p1, 24576)] := by
   have hsz := low_size (i := i) b1
   have hten := lowF_length (i := i) b1

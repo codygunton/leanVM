@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Keccak.X64.HashMany.TlOut
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 
 /-!
 # `fold_lsb` meets its contract (x86-64)
