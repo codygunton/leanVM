@@ -248,7 +248,7 @@ theorem dispatch_warm_two : ∃ (_ : Host) (rt : Runtime) (tb cell : BitVec 64) 
 /-- **All premises of the clauses with no pool hold at one state**: two threads in `TOPOLOGY`, no pool, and a launch of two segments. -/
 theorem dispatch_cold_two : ∃ (_ : Host) (rt : Runtime) (S : Nat) (tb : BitVec 64) (off Sd : Nat) (c : SegRun.Top.Ctx) (I : Image) (σ : RtState) (line : BitVec 64 × Nat) (lv : List Region) (tbl : Option GPowHdr)
     (J Rd Wr : SegRun.Top.Ctx → DataMem → BitVec 64 → Prop) (W : SegRun.Top.Ctx → DataMem → Claim → BitVec 64 → Prop)
-    (E : SegRun.Top.Ctx → PoolPlace → RtState → DataMem → MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (st : MachineState), c.threads = 2 ∧ PoolUninit st.data.dmem ∧
+    (E : SegRun.Top.Ctx → PoolPlace → RtState → DataMem → MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (st : MachineState), c.threads = 2 ∧ PoolUninit st.data.dmem ∧ σ.live ≠ [] ∧
       ColdMet rt S tb off Sd 2 c I σ line lv tbl J Rd Wr W E st := by
   obtain ⟨_, c, tls, off, Sw, I, line, kl, R, h1, S0, cw, low, parts, K⟩ := cold_real
   obtain ⟨σ0, xb, d0, E, S1, n1⟩ := entry_of R (cold_carried R.layout) S0
@@ -265,10 +265,11 @@ theorem dispatch_cold_two : ∃ (_ : Host) (rt : Runtime) (S : Nat) (tb : BitVec
   obtain ⟨⟨⟨hbud, -⟩, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hpool, -, -⟩, hdr, -⟩ := R.runtime
   obtain ⟨r1, r2, r3⟩ := hroom
   obtain ⟨f1, f2⟩ := frameFit_of R E
+  have hlive : (pl, 2128) ∈ σ.live := H.so.swap.keeps _ (E.ok.live (E.blocks _ (List.mem_cons_self ..))) fun h ↦ (E.ok.objsIn _ h).2 (List.mem_singleton_self _)
   have b := L.launch.base
   have J := @cold_job _ _ _ _ (loopJob (c.rt.budget + 6128 + SegRun.workerFrame - SegRun.workerFrame) pg r) _ _ _ _ I tls off _ line hcl L hcnt C held hW hR.1 hR.2 (by show _ = _ - SegRun.workerFrame + SegRun.workerFrame; omega) (hdr _ (by omega) r2)
   rw [show (loopJob (c.rt.budget + 6128 + SegRun.workerFrame - SegRun.workerFrame) pg r).n = 22 from rfl, hT] at J
-  exact ⟨_, c.rt, c.rt.budget, tls, off, _, call2 c σ0 d0, I, σ, line, _, _, _, _, _, _, _, machine (call2 c σ0 d0) 2006 d, R.threads, S.site.cold.once, {
+  exact ⟨_, c.rt, c.rt.budget, tls, off, _, call2 c σ0 d0, I, σ, line, _, _, _, _, _, _, _, machine (call2 c σ0 d0) 2006 d, R.threads, S.site.cold.once, List.ne_nil_of_mem hlive, {
     bodies := fun b hb ↦ code_at_prover R.list b (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hb))))
     rt_eq := rfl
     code := (E.lib R).2.placed
