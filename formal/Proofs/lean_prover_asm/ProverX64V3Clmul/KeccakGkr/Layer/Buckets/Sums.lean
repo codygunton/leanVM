@@ -113,7 +113,7 @@ theorem bit_of_srcR [Kraken.Labels] {env : Env} {S : SState} {r o c r' o' c' : N
     · cases h
   · cases h
 
-theorem rowOk_get {bs : List Nat} {z : Nat} : ∀ {n c : Nat} {B : Bits}, rowOk bs z n c B = true → ∀ i < n, srcT (B.at i) = some (0, 1280 + 8 * (permW bs z (c + i)).1, (permW bs z (c + i)).2)
+theorem rowOk_get {bs : List Nat} {z : Nat} : ∀ {n c : Nat} {B : ProverAsm.Witness.X64.Bits}, rowOk bs z n c B = true → ∀ i < n, srcT (B.at i) = some (0, 1280 + 8 * (permW bs z (c + i)).1, (permW bs z (c + i)).2)
   | 0, _, _, _, i, hi => absurd hi (Nat.not_lt_zero i)
   | _ + 1, _, [], h, _, _ => nomatch h
   | n + 1, c, b :: B, h, i, hi => by
