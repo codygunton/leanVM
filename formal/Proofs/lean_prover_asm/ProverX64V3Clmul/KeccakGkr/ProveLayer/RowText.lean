@@ -54,7 +54,7 @@ structure BusCalls [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (of
 
 /-- **What a cut inside a function keeps of the call entered at `m0`**, at a state `m` with the runtime at `σ'`, the scratches' `lines` and the heap blocks `own`. `freed`: the blocks that the call may take;
 `W`: what it may write besides what code that dispatches may write; `sp`: RSP there; `slots`: where the frame has the registers to restore. -/
-structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
+structure BodyKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
     (slots : List (Reg64 × BitVec 64)) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rsp : rspOf m = sp
   df : m.df = false
@@ -160,7 +160,7 @@ Each premise and who gives it:
 - `ground`: no challenge of a grind waits, as the layer sends first. Each stage before it ends so, and a layer does;
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry;
 - `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry. -/
-structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
+structure LayerEntry [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
   link : LinkOk proveImageAll
@@ -200,7 +200,7 @@ def lf (m0 : MachineData) (o : Nat) : BitVec 64 := ((rspOf m0 - 48#64) &&& BitVe
 
 /-- **What a cut in `prove_layer` keeps of the call `a` entered at `m0`** (`BodyKept`). The claim, the witness and the constants are in no written range, so they are as at the entry. The call may take the proof's old
 block. -/
-abbrev LayerKept [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (a : LayerArgs) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+abbrev LayerKept [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (a : LayerArgs) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   BodyKept rt S a.σ a.X.T a.X.p a.X.wp tb a.X.cell a.sc (a.heap.proof.block 1) (a.writes m0) (lf m0 0) (rbpSlots m0) m0 σ' lines own m
 
 /-- **The transcript at a cut**: the sponge `sp` and the proof's bytes `pf` in the caller's `ProverState`, the openings as they were, the proof's block held. -/
@@ -280,7 +280,7 @@ section checks
 variable {m0 m : MachineData} {own own' : List (BitVec 64 × Nat)} {a : LayerArgs}
 
 /-- **The code's model runs the specification's layer** at an entry, so the third part of C9.14 is the landed postcondition for the deployed layer (`stageLayer`). -/
-theorem LayerEntry.model [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
+theorem LayerEntry.model [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
     stageLayer a.witness d a.claim = layerProve a.word (packLog a.steps) d a.claim :=
   have ⟨_, hs, hw⟩ := h.column
   stageLayer_spec a.fresh hs hw h.step.2 h.point
@@ -299,7 +299,7 @@ theorem layerReturn_contract [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitV
 
 /-- **The witness's blocks at an entry**: the steps fit the shape, so the written blocks are among the shape's; and the witness in memory has each block of a round up to 24, written or the padding block, with the
 model's words. So no bounds check of `Witness::layer` fails in a job. -/
-theorem LayerEntry.blocks [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
+theorem LayerEntry.blocks [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
     a.witness.written ≤ a.witness.shape.nBlocks ∧ ∃ V, WitLayer.WitAt (reg m .rdx) V m.dmem ∧ (∀ p, WitLayer.WitFp (reg m .rdx) V p → a.Rd p) ∧
       ∀ r ≤ 24, ∀ g < a.witness.shape.nBlocks, WitLayer.HasBlock V r g ∧ ∀ i, WitLayer.blocksOf V r g i = (a.witness.layer r g i).toBitVec := by
   obtain ⟨hP, hn⟩ := packLog_spec a.steps

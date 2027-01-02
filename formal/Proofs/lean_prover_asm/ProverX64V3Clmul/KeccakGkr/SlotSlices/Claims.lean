@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlicesClosure0Closure1
 public section
 
 /-- The environment in another memory that agrees on what a claim reads. -/
-theorem TaskEnv.Ok.agree [Kraken.Labels] {v : TaskEnv} {E : BitVec 64} {R R' : BitVec 64 → Prop} {d d' : DataMem} (h : v.Ok E R d) (hR : ∀ q, R q → R' q)
+theorem TaskEnv.Ok.agree [Host] {v : TaskEnv} {E : BitVec 64} {R R' : BitVec 64 → Prop} {d d' : DataMem} (h : v.Ok E R d) (hR : ∀ q, R q → R' q)
     (hd : ∀ q, R q → d'.get? q = d.get? q) : v.Ok E R' d' where
   words p hp := by
     refine ⟨(h.words p hp).1.of_agree fun i hi ↦ ?_, (h.words p hp).2⟩

@@ -45,7 +45,7 @@ structure OnceRet [Host] (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (ke
 
 /-- **What the run left beside the function's blocks**, for the entry `m` with the runtime at `σ` and the shared memory `H`: the runtime that owns the shared
 memory `Sh`; each live block of the entry but the `Vec`'s buffer; no block of other bytes than the function could get. -/
-structure RestOk [Kraken.Labels] (rt : Runtime) (Sh : Shared) (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (Lr : Others) : Prop where
+structure RestOk [Host] (rt : Runtime) (Sh : Shared) (σ : RtState) (H : BitVec 64 → Prop) (m : MachineData) (Lr : Others) : Prop where
   rt : Lr.rt = sharedRt rt Sh (fun _ ↦ False) fun _ ↦ True
   keeps : ∀ b ∈ (view σ H fun _ ↦ False).live, b ∉ onceBuf m → b ∈ Lr.bl
   live : ∀ b ∈ Lr.bl, b ∈ (view σ H fun _ ↦ False).live ∨

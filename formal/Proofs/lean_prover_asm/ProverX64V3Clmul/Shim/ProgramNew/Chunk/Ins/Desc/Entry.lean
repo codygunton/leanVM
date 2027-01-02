@@ -263,7 +263,7 @@ theorem insWritesS_spec {len : Sym} {i : Nat} {S : SState} (h : insWritesS len i
     fun t ht => (h t ht).2.2.2.1,
     fun t ht => (h t (by omega)).2.2.2.2.resolve_left (by omega)⟩
 
-theorem byte_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem byte_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (ho : o < n) {t : Nat} (hw : findWrite r o S.mem = some (v, t)) :
     m.dmem.get? (b + BitVec.ofNat 64 o) = some (byteOf (v.eval env) t) := by
@@ -272,7 +272,7 @@ theorem byte_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
   rw [hw]
 
 /-- The new length's two bytes. -/
-theorem wordAt_len [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_len [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[11]? = some (b, 368)) {len : Sym}
     (hw : ∀ t < 2, findWrite 11 (362 + t) S.mem = some (len, t)) {v : Nat} (hv : v < 2 ^ 16)
     (hlen : len.eval env = BitVec.ofNat 64 v) : WordAt m.dmem (off b 362) 2 v := by

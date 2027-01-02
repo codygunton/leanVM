@@ -101,7 +101,7 @@ def foldBls (y : Layout) : List Region := (y.gs.zip y.tns).flatMap fun x ↦ fol
 
 end Layout
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The job: the environment `e`, the vtable, `⌈n / w⌉` tasks, the trampoline. -/
 def job (y : Layout) : Job := ⟨y.e, addrOf y.vt, y.tasks, Kraken.label! y.tramp⟩

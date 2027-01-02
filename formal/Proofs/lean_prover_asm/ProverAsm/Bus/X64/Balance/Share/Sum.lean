@@ -35,7 +35,7 @@ set_option Elab.async false
 def shareTerm (c : Call) (s : BusState) (i : Nat) : E := s.w.toArray.getD i 0 * (theSlots c s).getD i 0
 
 /-- **The sum so far is `x`**: its first two words at the frame's `208`, the third in RBX. -/
-structure AtValue [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (sb wb : BitVec 64) (x : E) (m : MachineData) : Prop where
+structure AtValue [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (sb wb : BitVec 64) (x : E) (m : MachineData) : Prop where
   sum : AtSum c F z Fs Cs pv s sp bytes σ' lines sb wb m
   rbx : reg m .rbx = lwk 2 x
   w0 : FW c m 208 (lwk 0 x).toNat
@@ -50,7 +50,7 @@ def memSym (S : SState) (o : Nat) : Sym := match S.mem.find? fun w ↦ w.r == 0 
 def wordOk (S : SState) (o lv i : Nat) : Bool := hasWord Share.atT S 0 o (memSym S o) && foldOk (memSym S o) lv i (gv 30) (gv 36)
 
 /-- The ghosts of term `j` of the sum over the tables `ws` and `ss`. -/
-def termG [Kraken.Labels] (ws ss : Array E) (sb wb : BitVec 64) (j : Nat) (x : E) : List (BitVec 64) :=
+def termG [Host] (ws ss : Array E) (sb wb : BitVec 64) (j : Nat) (x : E) : List (BitVec 64) :=
   [nibAddr, wb + BitVec.ofNat 64 (24 * j), sb + BitVec.ofNat 64 (24 * j), wb, sb, 0, BitVec.ofNat 64 (16 + 24 * j), 0, lwk 0 x, lwk 1 x, lwk 2 x, 0,
     lwk 0 (ws.getD j 0), lwk 1 (ws.getD j 0), lwk 2 (ws.getD j 0), 0, 0, 0, lwk 0 (ss.getD j 0), lwk 1 (ss.getD j 0), lwk 2 (ss.getD j 0)]
 
@@ -92,7 +92,7 @@ theorem rbx_eval {ws ss : Array E} {st' : MachineState} {lf : Leaf} {x : E} (hl 
     reg st'.data .rbx = lwk 2 (x + ws.getD j 0 * ss.getD j 0) := limbOk_eval hl (a := x) h (by decide) termG_limbs.1 termG_limbs.2 rfl
 
 /-- The three regions of a term beside the frame: the nibble table, the weight, the slot. -/
-@[expose] def termR [Kraken.Labels] (sb wb : BitVec 64) (j : Nat) : List (BitVec 64 × Nat) := [(nibAddr, 16), (wb + BitVec.ofNat 64 (24 * j), 24), (sb + BitVec.ofNat 64 (24 * j), 24)]
+@[expose] def termR (sb wb : BitVec 64) (j : Nat) : List (BitVec 64 × Nat) := [(nibAddr, 16), (wb + BitVec.ofNat 64 (24 * j), 24), (sb + BitVec.ofNat 64 (24 * j), 24)]
 
 theorem AtSum.regions (hE : AtEntry c) (h : AtSum c F z Fs Cs pv s sp bytes σ' lines sb wb st.data) (hj : j < 16) : AllOf (Seen c.S c.m0 64 st.data.dmem) (termR sb wb j) ∧ (termR sb wb j).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
   have hb := h.pre.ctx.body

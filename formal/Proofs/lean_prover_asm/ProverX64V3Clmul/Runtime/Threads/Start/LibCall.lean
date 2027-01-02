@@ -31,13 +31,13 @@ def LibPre [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (R W : Mac
     (∀ q, scratchRet m rt.budget q ∨ R m q ∨ W m q → ¬ C.own g q) ∧ Pre m
 
 /-- **A return of `LibCallAt`** from `m`, the library's state `g` to `g'`: its frame and `Post`. -/
-def LibRet [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (W Rel : MachineData → BitVec 64 → Prop)
+def LibRet [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (W Rel : MachineData → BitVec 64 → Prop)
     (Post : G → MachineData → MachineData → Prop) (g g' : G) (m : MachineData) (st' : MachineState) : Prop :=
   RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦ libWr rt W m q ∨ C.own g q ∨ C.own g' q) ∧
     SavedOff (fun q ↦ C.own g' q ∨ Rel m q) m m' ∧ HoleKept m m' ∧ m'.df = false ∧ Post g' m m') m st'
 
 section
-variable [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
+variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
   {Rl Wl Rel : MachineData → BitVec 64 → Prop} {Pre : MachineData → Prop} {Post : G → MachineData → MachineData → Prop}
 
 /-- `StartCallIn`'s post of the calls that keep: every live block and key, and every byte the library owns. -/
@@ -119,7 +119,8 @@ theorem stepAt_lib {rt : Runtime} {Rl Wl Rel : G → MachineData → BitVec 64 �
     (hcall : ∀ g d, Lg g → R s.data.dmem d → (∀ q, Call.wr tb g (view s d) q → Wr q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g (view s d) Q →
         Call.call tb g (view s d) Q) ∧
-      (Call.call tb g (view s d) (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g (view s d) Q → Q g' st'))
+      (Call.call tb g (view s d) (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = (view s d).data.fsBase ∧
+        ∀ Q, Call.call tb g (view s d) Q → Q g' st'))
     (hpre : ∀ g d, Lg g → R s.data.dmem d → LibPre rt Call (Rl g) (Wl g) (Pre g) g (view s d).data)
     (hWr : ∀ g d, Lg g → R s.data.dmem d → ∀ q, libWr rt (Wl g) (view s d).data q → Wr q)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
@@ -140,9 +141,9 @@ theorem stepAt_lib {rt : Runtime} {Rl Wl Rel : G → MachineData → BitVec 64 �
   refine ⟨fun g' st' o ↦ hsp g d g' st' o hg hd, fun q hq hFq ↦ hF q hFq (hwv q hq),
     fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo, fun Q hQ ↦ hlc Q ?_⟩
   · -- a return, which keeps the library's bytes
-    obtain ⟨g', st', h⟩ := hret (hlc _ fun _ _ _ ↦ trivial)
+    obtain ⟨g', st', hfs, h⟩ := hret (hlc _ fun _ _ _ ↦ trivial)
     have hr := h _ (hlc (fun g' st' ↦ LibRet rt Call (Wl g) (Rel g) (Post g) g g' (view s d).data st') fun _ _ h ↦ h)
-    exact ⟨g', st', hown g d g' _ hg hd hr.2.2.2.2.2.2, h⟩
+    exact ⟨g', st', hfs, hown g d g' _ hg hd hr.2.2.2.2.2.2, h⟩
   · intro g' st' hr
     have hso := hr.2.2.1
     refine hQ g' st' (fun q _ hq ↦ hown g d g' _ hg hd hr.2.2.2.2.2.2 q hq)
@@ -192,7 +193,8 @@ theorem stepAt_libF {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G
     (hcall : ∀ g d, Lg g → R s.data.dmem d → (∀ q, Call.wr tb g (view s d) q → Wr q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g (view s d) Q ∧
           FatalEnd rt Call lib B K (Wl g) g (view s d) Q → Call.call tb g (view s d) Q) ∧
-      (Call.call tb g (view s d) (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g (view s d) Q → Q g' st'))
+      (Call.call tb g (view s d) (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = (view s d).data.fsBase ∧
+        ∀ Q, Call.call tb g (view s d) Q → Q g' st'))
     (hpre : ∀ g d, Lg g → R s.data.dmem d → LibPre rt Call (Rl g) (Wl g) (Pre g) g (view s d).data)
     (hWr : ∀ g d, Lg g → R s.data.dmem d → ∀ q, libWr rt (Wl g) (view s d).data q → Wr q)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
@@ -227,8 +229,8 @@ theorem stepAt_libF {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G
     fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo,
     fun Q hQ ↦ hlc Q (fun g' st' hr ↦ ?_) fun g' st' ho _ hfs hsr hso _ _ ↦ ?_⟩
   · -- an end that keeps the library's bytes: a return by `hown`, a fatal end by `FatalEnd`'s fence
-    obtain ⟨g', st', h⟩ := hret (hlc _ (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ _ _ _ ↦ trivial)
-    exact ⟨g', st', h _ (hlc (fun g' _ ↦ ∀ q, Call.own g q → Call.own g' q)
+    obtain ⟨g', st', hfs, h⟩ := hret (hlc _ (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ _ _ _ ↦ trivial)
+    exact ⟨g', st', hfs, h _ (hlc (fun g' _ ↦ ∀ q, Call.own g q → Call.own g' q)
       (fun g' _ hr ↦ hown g d g' _ hg hd hr.2.2.2.2.2.2) fun _ _ ho _ _ _ _ _ _ ↦ ho), h⟩
   · exact hQ g' st' (fun q _ hq ↦ hown g d g' _ hg hd hr.2.2.2.2.2.2 q hq)
       ⟨st'.data, hP g d g' st' hg hd hr, hrefl _, rfl⟩ (hkeep g' st' hr.2.2.1)
@@ -295,6 +297,9 @@ theorem stepAt_free {rt : Runtime} {A : AllocEntries} {off : BitVec 64} {B : G �
 /-- `Site.retWith` with the direction flag clear: a return of `TlsCall`. -/
 def retWithF (m : MachineData) (rax : BitVec 64) : MachineState := Site.retWith { m with df := false } rax m.dmem
 
+omit [Host] in
+theorem retWithF_fs (m : MachineData) (rax : BitVec 64) : (retWithF m rax).data.fsBase = m.fsBase := rfl
+
 /-- **A call of `__tls_get_addr`** by `TlsCalls`, the library's state unchanged: entered as `TlsPre` asks (`hpre`),
 it writes its stack and the thread's `errno` word alone, returns RAX the thread's block plus the `tls_index`'s offset
 (`retWithF` is a return), and each return meets `P`. -/
@@ -319,7 +324,7 @@ theorem stepAt_tls {rt : Runtime} {off : BitVec 64} {Wr : BitVec 64 → Prop} {w
     exact hW0 q hq
   refine ⟨fun g' st' o ↦ hsp g d g' st' o hg hd, fun q hq hFq ↦ hF q hFq (hwv q hq),
     fun q hq ↦ hM g hg q (hwv q hq), ⟨g, retWithF (view s d).data
-      (tb + BitVec.ofNat 64 (wordOf d (reg s.data .rdi + 8#64) 8)), fun _ h ↦ h, fun Q hQ ↦
+      (tb + BitVec.ofNat 64 (wordOf d (reg s.data .rdi + 8#64) 8)), retWithF_fs _ _, fun _ h ↦ h, fun Q hQ ↦
         ((hiff Q).1 hQ).2.2 _ ⟨rfl, Site.retWith_rsp _ _ _, Site.retWith_rax _ _ _, fun _ _ ↦ rfl,
           ⟨(Site.retWith_saved _ _ (dm := d) fun _ h ↦ h).1, fun _ _ h ↦ h⟩, fun _ _ h ↦ h, rfl⟩⟩,
     ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo, fun Q hQ ↦ (hiff Q).2 ⟨hpc, hpre g d hg hd, fun st' hr ↦ ?_⟩⟩

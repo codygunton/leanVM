@@ -26,7 +26,7 @@ open ProverAsm.Statement.Transcript (observed)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The proof's `Vec`** as the walks load it from the transcript (region `3`). -/
 theorem proofVec_loads {env : Env} {a : BitVec 64} (h3 : env.regions[3]? = some (a, 288))

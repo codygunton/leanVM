@@ -158,8 +158,9 @@ theorem gotAddr_add {l : Label} (h : l ∈ runtimeSyms) (i : Nat) :
 theorem got_pairwise : runtimeSyms.Pairwise (fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8) :=
   gotPairwise_of (base := 0) fun l hl ↦ by
     have := (got_labels l hl).2
-    rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    omega
+    have h1 := congrArg BitVec.toNat (gotAddr_eq hl)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
+    exact h1.trans (Nat.zero_add _).symm
 
 /-- The GOT's 13 words, each `0x3000`. -/
 def gotV : Nat := (List.range 13).foldl (fun a j ↦ a + 0x3000 * 256 ^ (8 * j)) 0
@@ -180,7 +181,7 @@ theorem gotSlots_of {σ : RtState} {d : DataMem}
     · rw [gotAddr_add hl i, h _ (by omega), show (8 * runtimeSyms.idxOf l + i) % 8 = i by omega]
       rfl
     · unfold NoWrap
-      rw [gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      rw [show gotAddr l = _ from gotAddr_eq hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       omega
     · rw [gotAddr_add hl i]
       exact hown _ (by omega)
@@ -223,6 +224,7 @@ def mem : DataMem :=
 
 /-- RDI and RSI point to the two buffers, RDX is `4`. -/
 def m0 : MachineData where
+  fsBase := 0
   regs := { rsp := 0x1100, rdi := 0x1000, rsi := 0x1008, rdx := 4 }
   dmem := mem
 
@@ -312,6 +314,7 @@ def poolMem : DataMem :=
     (0x1108#64 - 152#64) 0 160
 
 def m1 : MachineData where
+  fsBase := 0
   regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem
 
@@ -471,6 +474,7 @@ word) `3`, the image's value: not initialized. The word is `TOPOLOGY`'s efficien
 def poolMem2 : DataMem := store (store poolMem 0x3008#64 3 8) 0x3000#64 0 8
 
 def m2 : MachineData where
+  fsBase := 0
   regs := { rsp := 0x1108, rdi := 0x4000 }
   dmem := poolMem2
 

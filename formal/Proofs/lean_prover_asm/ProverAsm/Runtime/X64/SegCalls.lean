@@ -21,7 +21,7 @@ open NativeRustcX64
 @[expose] public section
 
 /-- **A call of `__tls_get_addr` or of `__cxa_thread_atexit_impl`** that ends a segment: `RtCallIn` for these two, the return alone. -/
-def QuietIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
+def QuietIn [Host] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
@@ -38,24 +38,24 @@ def QuietIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 �
       HoleKept m m') ∧ m'.df = false) m st' → post st')
 
 /-- **A call of `posix_memalign`** that ends a segment, for `n` bytes at the alignment `2 ^ k`. -/
-def AlignedIn [Kraken.Labels] (rt : Runtime) (k n : Nat) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
+def AlignedIn [Host] (rt : Runtime) (k n : Nat) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   (reg m .rsi).toNat = 2 ^ k ∧ (reg m .rdx).toNat = n ∧
     ∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ CallRule m ∧
       (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
-      ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false) m st' → post st'
+      ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' Host.refuses ∧ m'.df = false) m st' → post st'
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+variable [Host] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
   {P P' : MachineState → Prop} {k n : Nat}
 
 theorem QuietIn.call {stop : MachineState → Prop} (hs : ∀ st', LibAbort st' → stop st') (h : QuietIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P :=
-  h.imp_right fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ .inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' ⟨a, b, c, _, d⟩ ↦ h st' ⟨a, b, c, d⟩, hs⟩
+  h.imp_right fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ .inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' ⟨a, b, c, _, d⟩ ↦ h st' ⟨a, b, c, d⟩, fun st' h _ ↦ hs st' h⟩
 
 theorem AlignedIn.call {stop : MachineState → Prop} (h : AlignedIn rt k n Rd Wr st P) : RtCallIn rt tb Rd Wr stop st P := .inr (.inr (.inl h.2.2))
 

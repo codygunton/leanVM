@@ -35,7 +35,7 @@ public section
 /-! ## The read-only data -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte the segment's calls read only** lies in the walk's read-only data (`walkConsts`). -/
 theorem roByte_walkConsts {p : BitVec 64} (hp : SegWalk.RoByte p) :
@@ -69,7 +69,7 @@ end
 /-! ## The entry's facts, by kind -/
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)
@@ -127,22 +127,22 @@ theorem Opened.run_apart {r : Region}
   · exact LoopEntry.apart_comm (List.rel_of_pairwise_cons hB.2.of_cons List.mem_cons_self)
   · exact LoopEntry.apart_comm (hABC _ (List.mem_append_right _ hrun) r hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the walk writes includes the run. -/
 theorem run_walkW {q : BitVec 64} (hq : InRange (reg m .rcx) runBytes q) :
     WalkW m bl x.2.2.1 pg n q :=
   .inl ⟨(reg m .rcx, runBytes), by simp, hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An object's byte is what the walk writes. -/
 theorem objByte_walkW {q : BitVec 64} (hq : objByte m bl q) : WalkW m bl x.2.2.1 pg n q := .inl hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A page's byte is what the walk reads besides. -/
 theorem pageByte_walkT {q : BitVec 64} (hq : pageByte pg pgt n q) :
     WalkT m bl x.2.2.1 pg pgt n q := .inr hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Off the entry's stack and what the walk writes**: off what the prologue writes. -/
 theorem eoff_of {q : BitVec 64} (hs : ¬ scratchRet m S q) (hw : ¬ WalkW m bl x.2.2.1 pg n q) :
     EOff m S q :=
@@ -209,7 +209,7 @@ end
 /-! ## `Held` at the head -/
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)

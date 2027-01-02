@@ -214,9 +214,8 @@ theorem inW_bytes {d : MachineData} (hout : FW c d 1288 (reg c.m0 .rdi).toNat) (
     generalize BitVec.ofNat 64 (1296 + 32 * l) = y
     bv_omega
 
-omit [Host] in
 /-- The facts of the start of the forms' part, at a state `d` with the data memory of the entry `m1`. -/
-theorem start_ps [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {a : BalanceArgs} {m1 d : MachineData} (hd : d.dmem = m1.dmem) (hdf : d.df = false) (hB : BalanceInputs rt S σ a m1) (hi : rt.Inv σ m1.dmem) :
+theorem start_ps {rt : Runtime} {S : Nat} {σ : RtState} {a : BalanceArgs} {m1 d : MachineData} (hd : d.dmem = m1.dmem) (hdf : d.df = false) (hB : BalanceInputs rt S σ a m1) (hi : rt.Inv σ m1.dmem) :
     Forms.PS rt σ m1 a (since (cutG inW m1) σ d.dmem) (cutG inW m1) d := by
   have h0 := rtAt_entry hB.toBalanceEntry hi
   have hrt : ProverAsm.Bus.X64.RtAt rt σ m1 σ d := ⟨hd ▸ h0.1, hd ▸ h0.2.1, h0.2.2⟩

@@ -193,8 +193,8 @@ theorem resumes_two : ∃ (k : Nat) (f : Int64) (σ : RtState) (e : BitVec 64) (
   have ha : (reg (mRun 0) .rdi).toNat % 4 = 0 := by show (0x20002000#64 : BitVec 64).toNat % 4 = 0; decide
   -- The second thread comes to its wait `s = t j`.
   have hw := Deployment.C12.Target.onceWaiterWaits_holds (wrt 64) 64 k sT 0 (mRun 0) hk he (run_slot 0) ha (.inl (run_word 0))
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨mRun 0, Kraken.label! onceCallLabel⟩
-  obtain ⟨j, -, hs⟩ := hw.along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨mRun 0, Kraken.label! onceCallLabel⟩
+  obtain ⟨j, -, hs⟩ := hw.along_trace ht (by rw [h0]; rfl) h0
   have hsp : rspOf (mRun 0) = 0x20100008#64 := rfl
   -- The wait returns at `u`, the word COMPLETE.
   let u := wakeRet (t j)

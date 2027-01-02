@@ -48,7 +48,7 @@ def x64TlsLdOperand? : ConstExpr → Option Label
 
 /-- `leaq S@TLSLD(%rip), %rdi`. -/
 def x64IsTlsLdLea : Instr → Bool
-  | .regular _ .W64 (.lea (.low .rdi _) { base := some .rip, idx := none, disp }) => (x64TlsLdOperand? disp).isSome
+  | .regular _ .W64 (.lea (.low .rdi _) { base := some .rip, idx := none, disp, seg := none }) => (x64TlsLdOperand? disp).isSome
   | _ => false
 
 /-- `callq __tls_get_addr@PLT`. -/

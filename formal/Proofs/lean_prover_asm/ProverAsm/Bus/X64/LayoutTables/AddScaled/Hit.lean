@@ -45,7 +45,7 @@ theorem edges_shape {d : DataMem} {h : Nat} {par : Option (BitVec 64 × Nat)} {a
   · exact .inr (hn.2.2.2.2.2 hp).1
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {f g : FormRs}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {f g : FormRs}
   {tf tg : Option Node}
 
 /-- **The key found**: in a world with no spare block, the search at `nd` finding the entry's key at

@@ -129,9 +129,9 @@ theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (
   obtain ⟨own', d', a1, a2, a3, a4, a5, -⟩ := heap_full_out hi h1 hh
   exact ⟨own', d', a1, a2, a3, a4, a5⟩
 
-variable [Kraken.Labels] {I : Image} {B S off : Nat} {σ : RtState} {tb : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
+variable [Host] {I : Image} {B S off : Nat} {σ : RtState} {tb : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
 
 /-- **A process that has made no setup is still one when its heap is full.** -/

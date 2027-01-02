@@ -48,7 +48,7 @@ structure LinkPlan (sa ga pgt : BitVec 64) (n : Nat) (pg : Nat → BitVec 64) (h
   cachePw : (cacheR h).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
 
 /-- **What a run on the links' blocks keeps.** -/
-structure LinkKeep [Kraken.Labels] (sa ga pgt : BitVec 64) (n : Nat) (pg : Nat → BitVec 64)
+structure LinkKeep [Host] (sa ga pgt : BitVec 64) (n : Nat) (pg : Nat → BitVec 64)
     (h : SegHdrs) (gh : GPowHdr) (g : GPow) (tb : Option GPowHdr) (d d' : DataMem) : Prop where
   self : ∀ p, InRange sa segBytes p → ¬ InRange (sa + 152#64) 32 p → d'.get? p = d.get? p
   blk : ∀ b ∈ linksBefore h ++ cacheR h, ∀ p, InRange b.1 b.2 p → d'.get? p = d.get? p
@@ -61,7 +61,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {d d' : DataMem}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {d d' : DataMem}
   {sa F : BitVec 64} {h : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64}
   {n T : Nat} {gh : GPowHdr} {tb : Option GPowHdr} {m m' : MachineData} {B : List Region}
 
@@ -212,7 +212,7 @@ theorem LinkPlan.disj (A : LinkPlan sa ga pgt n pg h gh s.mem.g B)
 variable {L : Lay} {g g' : LinkG} {mp mp' : UInt32 → Option (List Nat)} {lvh lvh' : Nat → VecHdr}
   {ctrl' : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the run writes: the callees' stack and the links' header. -/
 theorem lctx_wr (hF : rspOf m = F + 64#64) (ho : L.o = 152) {p : BitVec 64}
     (hp : (⟨rt, S, F, sa, L⟩ : LCtx).Wr p) :

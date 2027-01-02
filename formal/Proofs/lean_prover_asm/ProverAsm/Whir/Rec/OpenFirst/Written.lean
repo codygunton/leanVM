@@ -37,7 +37,7 @@ open ProverX64V3Clmul.KeccakGkr.RowsSums
 
 set_option linter.unusedSectionVars false
 
-theorem site_scalars : (3305, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by decide +kernel
+theorem site_scalars : (3305, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by heavy_decide
 
 /-- The ranges of the frame that the code before the loop writes, and the one after it. -/
 def startL : List (Nat × Nat) := [(48, 56), (80, 88), (96, 104), (136, 160), (224, 232), (560, 568), (2552, 2560)]
@@ -173,7 +173,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
   let rs2 : List (BitVec 64) := [vp, BitVec.ofNat 64 (N * 64), BitVec.ofNat 64 N, BitVec.ofNat 64 l, gp]
   have hA2 : WideAt m0 recFrame [] t06 (mg m0 st2.data [] rs2 []) := rfl
   let E2 := t06.envAt k (mg m0 st2.data [] rs2 []) st2.data
-  rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
+  rcases hcase with ⟨h0, why, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
   · -- The allocation was refused.
     have hM2 := Mid.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hk2
     have no : ∀ {c : Bool}, SBool.eval E2 (.cmp .eq .W64 (.bin .and .W64 (.var 18) (.var 18)) (.lit 0)) = c → c = true := fun hc ↦ by
@@ -189,7 +189,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
     have hA3 : WideAt m0 recFrame [] t16 (mg m0 st3.data [] [] []) := rfl
     refine mid_walk H hM3' hS8 hp w16 hA3 (noE _) hl3.2.2 (us := []) (os := []) rfl rfl rfl rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨(leaf_reg hl3 (v := .reg .r14) rfl).trans r142, trivial⟩ trivial trivial trivial
       ⟨rfl, trivial⟩ hr3 ⟨fun st4 hl4 hr4 ↦ ?_, trivial⟩
-    refine .done _ (.inr (rec_lib (fails := (· = 0)) site_scalars rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 (hvp ▸ h0) hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
+    refine .done _ (.inr (rec_lib (fails := (· = 0)) site_scalars rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 (hvp ▸ h0) hr4 (.inl ⟨hl4.2.2.1, ?_, why⟩)))
     rw [leaf_reg hl4 (v := .lit 8) rfl]
     exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
   -- The buffer of the scalars.

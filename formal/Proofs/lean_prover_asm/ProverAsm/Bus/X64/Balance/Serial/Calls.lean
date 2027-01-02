@@ -73,9 +73,8 @@ theorem part_got (b : Body c σ' lines own 8 st.data) {l : Label} (hl : l ∈ ru
 omit [Host] in
 theorem intoRodata_sub : ∀ t ∈ productsIntoRodata, t ∈ balanceRodata := by decide +kernel
 
-omit [Host] in
 /-- The constants at the entry. -/
-theorem tables_entry [Kraken.Labels] (h : AtEntry c) : TablesAt c.m0 c.S balanceRodata := by
+theorem tables_entry (h : AtEntry c) : TablesAt c.m0 c.S balanceRodata := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hr, -⟩ := h.call.pre
   exact hr.1
 

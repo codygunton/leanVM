@@ -102,7 +102,7 @@ theorem ProverStateAt.keep {σ σ' : RtState} {d d' : DataMem} {R : BitVec 64 �
 /-- **What the part before gives at the sides loop's head**: when its facts `X` give `DecNeed`, `DecNeed` holds now,
 the `ProverState` and its blocks apart from the blocks `L` allocated since the snapshot too.
 `hstk`: the stack below the pushes was data memory at the entry and not the runtime's (`RtPre`). -/
-theorem decNeed_of_snap [Kraken.Labels] {a : BalanceArgs} {σ0 σ : RtState} {m0 d : MachineData} {S : Nat}
+theorem decNeed_of_snap [Host] {a : BalanceArgs} {σ0 σ : RtState} {m0 d : MachineData} {S : Nat}
     {X : XFacts} {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)}
     (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
     (hstk : ∀ p, Below S m0 p → ¬σ0.own p ∧ ¬Unm m0 p) (h : Snap X S m0 σ g d.dmem L) :

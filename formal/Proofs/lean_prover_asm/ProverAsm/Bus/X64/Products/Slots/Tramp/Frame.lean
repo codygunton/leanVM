@@ -32,7 +32,7 @@ open ProverAsm.Runtime.X64 ProverAsm.Statement.Commit ProverAsm.Statement.Commit
 abbrev fb (n : Nat) (m : MachineData) : BitVec 64 := stackBelow m (fr n)
 
 /-- The job's bytes that worker `w` reads or writes: its slot, the words, the `tls_index`, `cell`, the constants, the inputs, the outputs `W`. -/
-abbrev JS [Kraken.Labels] (y : SlotView) (w : Nat) (cell : BitVec 64) (inputs W : BitVec 64 → Prop)
+abbrev JS [Host] (y : SlotView) (w : Nat) (cell : BitVec 64) (inputs W : BitVec 64 → Prop)
     (p : BitVec 64) : Prop :=
   (y.SlotB w p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange (addrOf tlsIndex) 16 p ∨ InRange cell 8 p) ∨ RodataBytes p ∨ inputs p ∨ W p
 
@@ -46,7 +46,7 @@ def InvAt [Kraken.Labels] (y : SlotView) (w : Nat) (d : DataMem) : Prop :=
 
 /-- What the trampoline's proof uses of a claim's precondition, `n` `ymm`s, the closure's stack
 `S'`. -/
-structure Ctx [Kraken.Labels] (n S S' : Nat) (y : SlotView) (cell : BitVec 64) (tasks : Nat)
+structure Ctx [Host] (n S S' : Nat) (y : SlotView) (cell : BitVec 64) (tasks : Nat)
     (P : DataMem → Prop) (inputs W : BitVec 64 → Prop) (O : BitVec 64 → Prop) (c : Claim) (m : MachineData) :
     Prop where
   hS : S' + fr n ≤ S
@@ -148,7 +148,7 @@ theorem ofNat_wordOf {d : DataMem} {a x : BitVec 64} {n : Nat} (h : WordAt d a n
     BitVec.ofNat 64 (wordOf d a n) = x := by
   rw [h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem reg_of_keepsAll [Host] {env : Env} {S : SState} {m : MachineData}
     {rs : List Reg64} (hregs : ∀ r v, S.reg r = some v → reg m r = v.eval env)
     (h : keepsAll S rs = true) {r : Reg64} (hr : r ∈ rs) : reg m r = env.regs r := by
   have := List.all_eq_true.mp h r hr
@@ -196,7 +196,7 @@ theorem stack_shift {a : BitVec 64} {S F S' j : Nat} (h : F + S' ≤ S) (hS : S 
   bv_omega
 
 section
-variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
+variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
   {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 theorem Ctx.fr_le (hx : Ctx n S S' y cell tasks P inputs W O c m) : fr n ≤ S := by
@@ -219,7 +219,7 @@ theorem Ctx.fb_add_toNat (hx : Ctx n S S' y cell tasks P inputs W O c m) {o : Na
   have := hx.fr_le
   rw [Sym.toNat_add_ofNat _ _ (by rw [hx.fb_toNat]; omega), hx.fb_toNat]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `scratchRet` as an interval of addresses. -/
 theorem scratchRet_iff {m : MachineData} {S : Nat} (hs : StackOk m S) {p : BitVec 64} :
     scratchRet m S p ↔ (rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 8 := by
@@ -230,7 +230,7 @@ theorem scratchRet_iff {m : MachineData} {S : Nat} (hs : StackOk m S) {p : BitVe
     BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `scratch` as an interval of addresses. -/
 theorem scratch_iff {m : MachineData} {S : Nat} (hs : StackOk m S) {p : BitVec 64} :
     scratch m S p ↔ (rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat := by
@@ -363,6 +363,7 @@ theorem Ctx.slot_apart (hx : Ctx n S S' y cell tasks P inputs W O c m) {a : BitV
   apart_of_not_inRange hx.slot_lt (by omega) hk fun i hi hin ↦ h i hi (hx.slotB_slots (by
     unfold SlotView.SlotB; rw [hx.slotB_len]; exact hin))
 
+omit [Host] in
 /-- **What a block of the trampoline writes**: its frame and the worker's slot. -/
 theorem Ctx.env_wIn [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat} {P : DataMem → Prop} {inputs W O : BitVec 64 → Prop}
     {c : Claim} {m : MachineData} {C : WConf} [h : FrW C S y c m] (hx : Ctx n S S' y cell tasks P inputs W O c m) {env : Env}

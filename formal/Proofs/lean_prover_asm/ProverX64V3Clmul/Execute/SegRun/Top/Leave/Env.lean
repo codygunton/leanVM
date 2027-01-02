@@ -89,10 +89,10 @@ def tS : SState :=
   initRo [1, 2] [2456, 8, 8, 104] [(.rsp, .ptr 0 8)] [(gotLabel "free", 1), (gotLabel "memcpy", 2)]
     [] [(.load 0 328 8, 3, 0)]
 /-- The environment's regions. -/
-def tRegions [Kraken.Labels] (c : Ctx) : List Region :=
+def tRegions [Host] (c : Ctx) : List Region :=
   [(c.R - 8#64, 2456), (gotAddr "free", 8), (gotAddr "memcpy", 8), (c.res, 104)]
 /-- **The walks' environment** at the machine `m`, their calls returning to `ret`. -/
-def tEnv [Kraken.Labels] (c : Ctx) (m : MachineData) (ret : BitVec 64) : Env :=
+def tEnv [Host] (c : Ctx) (m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m (tRegions c) (ret := ret) with roRegions := [1, 2] }
 end
 public section

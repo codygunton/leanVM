@@ -123,7 +123,7 @@ theorem to_lb (hX : X.Ok) (L : LinkL X ctrl T) (hS : Since X.c X.tb (X.bl ++ X.o
 
 omit [Host] in
 /-- The scan's ghosts at its start. -/
-theorem ow_ghosts [Kraken.Labels] {E : Env} (hs : T.Shape) (hc : E.vars 314 = ctrl)
+theorem ow_ghosts [Host] {E : Env} (hs : T.Shape) (hc : E.vars 314 = ctrl)
     (h321 : E.vars 321 = BitVec.ofNat 64 T.fullList.length) (hgrp : CtrlAt E 13 T (16 * 0)) :
     LSc T (OwnC p n) ctrl (gOf σOw0 E) 0 0 0 0 := by
   have e2 : gOf σOw0 E 295 = (Worker.notGrpS 13).eval E := rfl

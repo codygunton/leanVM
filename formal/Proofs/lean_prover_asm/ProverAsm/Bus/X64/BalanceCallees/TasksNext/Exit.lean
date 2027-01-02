@@ -22,7 +22,7 @@ open ProverAsm.Bus.X64.LayoutTables (usize_leaf wrote_spec exitOk_within)
 
 /-- **At `C`**: DF clear, the runtime as at the entry, the iterator at RSI `it1` with a front iterator of `k + 1`
 steps left, which has the tasks `it` has; the ghosts `40` and `41` its `rows - 1` and `k + 1`. -/
-def PC [Kraken.Labels] (rt : Runtime) (σ : RtState) (shapes : List (Nat × Nat))
+def PC [Host] (rt : Runtime) (σ : RtState) (shapes : List (Nat × Nat))
     (groups : List (List LeafBlock)) (it : TasksIt) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   d.df = false ∧ RtAt rt σ m0 [] σ d ∧ ∃ (it1 : TasksIt) (G rows z k : Nat), it1.front = some (G, rows, z, k + 1) ∧
@@ -30,7 +30,7 @@ def PC [Kraken.Labels] (rt : Runtime) (σ : RtState) (shapes : List (Nat × Nat)
     g 40 = BitVec.ofNat 64 (rows - 1) ∧ g 41 = BitVec.ofNat 64 (k + 1)
 
 /-- `next`'s return. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
+def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
     (groups : List (List LeafBlock)) (it : TasksIt) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TasksNextPost rt S σ shapes groups it m0 st.data
 

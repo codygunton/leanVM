@@ -17,7 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.Hrk
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym}
+variable [Host] {env : Env} {a b : Sym}
 
 theorem eq64 : (SBool.cmp .eq .W64 a b).eval env = decide (a.eval env = b.eval env) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]

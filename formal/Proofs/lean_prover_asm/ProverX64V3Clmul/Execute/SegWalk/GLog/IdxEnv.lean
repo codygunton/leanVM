@@ -27,7 +27,7 @@ open ProverAsm.Model.Hints (Index)
 
 public section
 
-variable [Kraken.Labels] {z : HCtx} {m : MachineData}
+variable [Host] {z : HCtx} {m : MachineData}
 
 /-- **The words the walks know**, from a handler's precondition: the segment and the cache's
 address among its locals, the `GPow`'s in the segment. -/
@@ -35,7 +35,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.HCore.gWords (H : HCore z) :
     GWords z z.m0.dmem :=
   ⟨H.locals.seg, H.locals.cache, H.on.held.full.g⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of the index at `24` of the `GPow`, by its offset from the `GPow`. -/
 theorem ga_idx (a : BitVec 64) (k : Nat) :
     a + BitVec.ofNat 64 indexOff + BitVec.ofNat 64 k = a + BitVec.ofNat 64 (24 + k) := by
@@ -101,7 +101,7 @@ theorem hblock_fixed (H : HFrame z) {b : Region} (hb : b ∈ z.h.blocks) :
     ∀ r ∈ gRegs z, Apart b.1 b.2 r.1 r.2 :=
   tail_fixed H (by simp [hb])
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A sub-region** of a region `b` of memory apart from the fixed regions, `n` bytes at `o`: a
 walk's own region, apart from the fixed ones. -/
 theorem sub_ok (hd : m.dmem = z.m0.dmem) {b : Region} (hm : Mapped z.m0.dmem b.1 b.2)

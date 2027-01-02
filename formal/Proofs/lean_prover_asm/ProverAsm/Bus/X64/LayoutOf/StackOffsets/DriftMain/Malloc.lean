@@ -187,10 +187,10 @@ theorem pm_step (hst : ∀ st, AllocStop st → Stp st)
         Stp st') st := by
   obtain ⟨hdf, h20, h512, h21, hv, σ, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (hst _ (.inr ⟨hpc.1, by
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (hst _ ⟨.inr ⟨hpc.1, by
     rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
     show BitVec.ofNat 64 8 ≠ 0
-    decide⟩))),
+    decide⟩, hcase.elim (·.2.2) fun h => absurd (by have := hc.1; simpa [SBool.eval, Sym.eval, eq64, and64] using this : g 23 = 0) h.1⟩)),
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hc1 : (BinOp.apply .and .W64 (g 23) (g 23) == 0#64) = false := by
     have := hc.1; simpa [SBool.eval, Sym.eval, eq64] using this

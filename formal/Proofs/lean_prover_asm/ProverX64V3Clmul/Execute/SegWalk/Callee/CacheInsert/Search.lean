@@ -103,7 +103,7 @@ theorem pos_le (c : Cx V) (n : Nat) : c.pos n ≤ c.t.mask := c.t.probeAt_le _ _
 theorem Tab.pos_lt (T : Tab E c d) (n : Nat) : c.pos n < 2 ^ 64 := Nat.lt_of_le_of_lt (pos_le c n) T.maskLt
 
 section
-variable [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {ks : List Reg64}
+variable [Host] {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {ks : List Reg64}
   {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {S : SState}
 
 /-- **A leaf without writes keeps the search's registers.** -/

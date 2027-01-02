@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 def Regs6 (m m' : MachineData) : Prop := ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r
 
 /-- **A stretch of the code** from `m` in the runtime's state `σ` to `m'` in `σ'`, its writes in `W`. -/
-structure Run [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (W : BitVec 64 → Prop) (m m' : MachineData) :
+structure Run [Host] (rt : Runtime) (σ σ' : RtState) (W : BitVec 64 → Prop) (m m' : MachineData) :
     Prop where
   keptOff : KeptOff σ.own m.dmem m'.dmem
   inv : rt.Inv σ' m'.dmem
@@ -44,7 +44,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ σ' σ1 σ2 : RtState} {W W' G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' σ1 σ2 : RtState} {W W' G : BitVec 64 → Prop}
   {m m' m0 m1 m2 : MachineData} {S : Nat}
 
 theorem Run.rtAt (h : Run rt σ σ' W m m') : RtAt rt σ' m'.dmem := ⟨h.inv, h.live, h.got⟩

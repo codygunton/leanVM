@@ -65,7 +65,7 @@ abbrev lo (c : Call T) : Nat := (reg c.m0 .rsi).toNat
 abbrev hi (c : Call T) : Nat := (reg c.m0 .rdx).toNat
 
 /-- The regions the worker reads outside its frame. -/
-abbrev reads [Kraken.Labels] (c : Call T) : List Region :=
+abbrev reads [Host] (c : Call T) : List Region :=
   workerReads c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.n
 
 /-- The bytes the worker writes outside its frame (`WorkerW`): the slots and the segments' own
@@ -79,13 +79,13 @@ def Cells (c : Call T) (q : BitVec 64) : Prop :=
 
 /-- **`TABLE`'s memory at the entry**: `TableMem` of its state then, `TABLE`'s bytes and the blocks
 of the table built in it. The walks may write it. -/
-def TabW [Kraken.Labels] (c : Call T) (q : BitVec 64) : Prop :=
+def TabW [Host] (c : Call T) (q : BitVec 64) : Prop :=
   ∃ tb, Hints.DlogTableAt c.σ c.m0.dmem tb ∧ Hints.TableMem tb q
 
 /-- **The worker's outer memory**: the frame's (the runtime's, the callees' stack), the segments'
 own cells, which `walk::<Segment>` writes and the `retain` loops write through a born window, and
 `TABLE`'s memory at the entry, which the walks may write. -/
-def Out [Kraken.Labels] (c : Call T) (q : BitVec 64) : Prop := c.fr.Out q ∨ c.Cells q ∨ c.TabW q
+def Out [Host] (c : Call T) (q : BitVec 64) : Prop := c.fr.Out q ∨ c.Cells q ∨ c.TabW q
 
 /-- **What a cut's memory may differ in** beyond its dirty ranges: what the runtime may hand out,
 the page pointers' `Vec` and the slots. -/
@@ -93,7 +93,7 @@ def H (c : Call T) (_ : Nat → BitVec 64) (q : BitVec 64) : Prop :=
   c.fr.Heapish q ∨ InRange c.E.pv 24 q ∨ Slots c.E.base c.lo c.hi q
 
 /-- **The entry's facts**: `WorkerPre`. -/
-abbrev Entry [Kraken.Labels] (c : Call T) : Prop :=
+abbrev Entry [Host] (c : Call T) : Prop :=
   WorkerPre c.K c.rt c.S c.σ c.plan c.s c.p c.bs c.E c.hc c.hd c.ha c.hp c.hs c.hcv c.es c.pcs
     c.pg c.n c.m0
 
@@ -127,7 +127,7 @@ theorem cell_inPage {pg : Nat → BitVec 64} {n k : Nat} (hk : k < pageCells * n
 
 namespace Call.Entry
 
-variable {T : Type} [Kraken.Labels] {c : Call T} (he : c.Entry)
+variable {T : Type} [Host] {c : Call T} (he : c.Entry)
 include he
 
 theorem ok : c.fr.Ok := he.rt
@@ -246,7 +246,7 @@ theorem base_al : c.fr.base.toNat % 16 = 8 := by
 end Call.Entry
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 theorem Call.env_mem : (c.E.env, 8) ∈ c.reads := by simp [Call.reads, workerReads]
 theorem Call.mc_mem : (c.E.mc, 16) ∈ c.reads := by simp [Call.reads, workerReads]

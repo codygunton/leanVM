@@ -63,7 +63,7 @@ theorem group_level {F n kk t w : Nat} (hk : n = 2 ^ kk) (haln : F % n = 0) (hin
   · exact Nat.pow_dvd_pow 2 ht.le
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The first slot of level `j`**, as the walks compute it: `np + 32 ((2N >> cut) - (2N >> j))`. -/
 theorem base_eval {env : Env} {h : Nat} (hN : c.N = 2 ^ h) (hh : h ≤ 62) (hnb : 32 * c.len < 2 ^ 63)

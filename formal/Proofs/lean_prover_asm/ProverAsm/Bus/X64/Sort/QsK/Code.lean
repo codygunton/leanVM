@@ -377,7 +377,7 @@ structure Code (s : Shape) where
   le_total : ∀ a b, Le a b ∨ Le b a
   /-- The ancestor test's condition: the pivot (region 1) at most the ancestor pivot (region 2). -/
   anC : SBool
-  hanC : ∀ [Kraken.Labels] (E : Env), anC.eval E = true ↔
+  hanC : ∀ [Host] (E : Env), anC.eval E = true ↔
     Le ((E.load 1 0 8).toNat, (E.load 1 8 8).toNat) ((E.load 2 0 8).toNat, (E.load 2 8 8).toNat)
   /-- The entry: from `33` elements to the loop's head, else to the small sort. -/
   wE : ∃ S0 S1, run code jt (cuts s) (entry s).i (entry s).S =
@@ -398,7 +398,7 @@ structure Code (s : Shape) where
   cntOk : Bool → Sym → Sym → Sym → Sym → Bool
   /-- The order reads the pivot's second word. -/
   pw2 : Bool
-  hcnt : ∀ [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat), cntOk eq k x0 x1 k' = true →
+  hcnt : ∀ [Host] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat), cntOk eq k x0 x1 k' = true →
     PivW pw2 E.vars p → x0.eval E = BitVec.ofNat 64 x.1 → x1.eval E = BitVec.ofNat 64 x.2 → x.1 < 2 ^ 64 →
     x.2 < 2 ^ 64 → p.1 < 2 ^ 64 → p.2 < 2 ^ 64 → (k'.eval E = k.eval E + 1 ∧ (if eq then Le x p else ¬Le p x)) ∨
       (k'.eval E = k.eval E ∧ ¬(if eq then Le x p else ¬Le p x))

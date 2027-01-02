@@ -104,7 +104,7 @@ theorem topo_map [Kraken.Labels] {T : Nat} {d : DataMem} (h : TopologyAt T d) : 
     rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, e, show 16 + (i - 16) = i by omega] at this
 
 /-- `TOPOLOGY` outlasts writes elsewhere. -/
-theorem topo_same [Kraken.Labels] {T : Nat} {d d' : DataMem} {W : BitVec 64 → Prop} (h : TopologyAt T d) (hs : SameOutside d d' W)
+theorem topo_same [Host] {T : Nat} {d d' : DataMem} {W : BitVec 64 → Prop} (h : TopologyAt T d) (hs : SameOutside d d' W)
     (hw : ∀ q, InRange (addrOf topologyLabel) 20 q → ¬ W q) : TopologyAt T d' := by
   have key : ∀ {o i : Nat}, o + i < 20 → d'.get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
       d.get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun {o i} hoi => hs _ (hw _ (by

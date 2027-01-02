@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Bus.TableSumcheckMessageSmall (code)
 @[expose] public section
 
 /-- **The return**, with the message. -/
-structure Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (Q : BitVec 64) (y : Dt) (σ : RtState) (st : MachineState) : Prop where
+structure Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (Q : BitVec 64) (y : Dt) (σ : RtState) (st : MachineState) : Prop where
   run : Run rt S σ0 m0 Q σ [] st.data
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64

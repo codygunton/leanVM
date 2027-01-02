@@ -379,9 +379,9 @@ theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : 
     match lv, h1 with
     | [lf], _ =>
       obtain ⟨l, hle, d', hs⟩ := hl lf (List.mem_singleton_self _)
-      exact ((stop_callAcc hp hw (d' := d') (fun lf' hlf' ↦ by
+      exact (stop_callAcc hp hw (d' := d') (fun lf' hlf' ↦ by
         rw [List.mem_singleton] at hlf'; subst hlf'; exact ⟨l, hle, hs⟩) hpc h8 hmap (fun i hi ↦ (A.stk _ (hsc i hi)).1)
-        fun i hi ↦ (A.stk _ (hsc i hi)).2).of_imp A.lift).monoR fun _ h ↦ .inr ⟨h, hno⟩
+        fun i hi ↦ (A.stk _ (hsc i hi)).2).thenR A.lift fun _ h ↦ .done _ (.inr ⟨h, hno⟩)
   rcases hd with rfl | rfl | rfl | rfl
   · exact hcall (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], _, rfl⟩)

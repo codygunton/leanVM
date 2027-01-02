@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Window `c` of the windows at `wa` the empty slice** `(8, 0)`. -/
 def WinE (d : DataMem) (wa : BitVec 64) (c : Nat) : Prop :=

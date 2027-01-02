@@ -29,7 +29,7 @@ theorem add_neg_ofNat (c v : Nat) (hc : c ≤ v) (hv : v < 2 ^ 64) :
   omega
 
 /-- RBX less four, as `cA` computes it. -/
-theorem aSub_eval [Kraken.Labels] {E : Env} {v : Nat} (hv : 4 ≤ v) (hv32 : v ≤ 32)
+theorem aSub_eval [Host] {E : Env} {v : Nat} (hv : 4 ≤ v) (hv32 : v ≤ 32)
     (h : E.vars 101 = BitVec.ofNat 64 v) :
     (Sym.bin .add .W64 (.lit 18446744073709551612) (.var 101)).eval E = BitVec.ofNat 64 (v - 4) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, h]
@@ -37,7 +37,7 @@ theorem aSub_eval [Kraken.Labels] {E : Env} {v : Nat} (hv : 4 ≤ v) (hv32 : v �
   exact add_neg_ofNat 4 v hv (by omega)
 
 /-- **`cA`'s test**: another group, RBX less four not zero. -/
-theorem aCond_eval [Kraken.Labels] {E : Env} {v : Nat} (hv : 4 ≤ v) (hv32 : v ≤ 32)
+theorem aCond_eval [Host] {E : Env} {v : Nat} (hv : 4 ≤ v) (hv32 : v ≤ 32)
     (h : E.vars 101 = BitVec.ofNat 64 v) : aCond.eval E = !decide (v = 4) := by
   simp only [aCond, SBool.eval]
   rw [aSub_eval hv hv32 h]

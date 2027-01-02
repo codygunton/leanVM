@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- State `j` of group `G` before its last permutation: the tail's padded block XORed into the state
 after the whole blocks. -/
@@ -56,13 +56,13 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env} {L : Nat} {m0 : MachineData}
+variable [Host] {E : Env} {L : Nat} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xor_shuffle (t f p e : UInt64) : t ^^^ (f ^^^ p ^^^ e) = e ^^^ (t ^^^ f ^^^ p) := by
   rw [← UInt64.xor_assoc, ← UInt64.xor_assoc, UInt64.xor_comm _ e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Lane `i` of `padSt`**: the tail's words through the partial word's lane `w`, the padding lane
 in lane `w`, the end bit in lane 16. -/
 theorem padSt_get {G j : Nat} (hlen : (inputJ m0 G j).length = lenN m0) {i : Nat} (hi : i < 25) :
@@ -112,7 +112,7 @@ theorem padS_eval (h3 : (E.vars 3).toNat = L) (h4 : 4 * L < 2 ^ 64) :
   match q, hq with
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem endBit_toBitVec : endBit.toBitVec = BitVec.ofNat 64 9223372036854775808 := by decide
 
 /-- **The walk's lanes at the loop are `padSt`'s**, word `w` the partial word's. -/

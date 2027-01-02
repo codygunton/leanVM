@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 @[expose] public section
 
 /-- **`TABLE` as the program's own run sees it**: not built, the word `3`; or built, and then by this run. -/
-def seqView [Kraken.Labels] : TableView where
+def seqView [Host] : TableView where
   unseen d := Mapped d (addrOf tableLabel) tableBytes ∧ WordAt d (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 3
   seen _ _ := True
   new h := h.blocks babyTable
@@ -34,7 +34,7 @@ end
 public section
 
 /-- `DlogTableAt` gives `TabAt`. -/
-theorem _root_.ProverX64V3Clmul.Hints.TabAt.of_seq [Kraken.Labels] {σ : RtState} {d : DataMem} {tb : Option GPowHdr} (h : DlogTableAt σ d tb)
+theorem _root_.ProverX64V3Clmul.Hints.TabAt.of_seq [Host] {σ : RtState} {d : DataMem} {tb : Option GPowHdr} (h : DlogTableAt σ d tb)
     (hla : LiveApart σ d) : TabAt seqView σ d tb := by
   obtain ⟨hm, hnw, ho, hg, hw⟩ := h
   refine ⟨⟨hnw, ho, hg⟩, ?_⟩
@@ -45,7 +45,7 @@ theorem _root_.ProverX64V3Clmul.Hints.TabAt.of_seq [Kraken.Labels] {σ : RtState
     exact ⟨trivial, hm, hw, hgp, hgi, fun b hb ↦ ⟨(hbl b hb).2.1, (hbl b hb).2.2, hla.1 b (hbl b hb).1⟩, hdj, hco⟩
 
 /-- `TabAt` gives `DlogTableAt`, the blocks live. -/
-theorem _root_.ProverX64V3Clmul.Hints.TabAt.to_seq [Kraken.Labels] {V : TableView} {σ : RtState} {d : DataMem} {h : GPowHdr} (H : TabAt V σ d (some h))
+theorem _root_.ProverX64V3Clmul.Hints.TabAt.to_seq [Host] {V : TableView} {σ : RtState} {d : DataMem} {h : GPowHdr} (H : TabAt V σ d (some h))
     (hl : ∀ b ∈ h.blocks babyTable, b ∈ σ.live) : DlogTableAt σ d (some h) := by
   obtain ⟨⟨hnw, ho, hg⟩, H⟩ := H
   exact ⟨H.map, hnw, ho, hg, H.word, H.gp, H.giant, fun b hb ↦ ⟨hl b hb, (H.blk b hb).1, (H.blk b hb).2.1⟩, H.disj, H.coff⟩

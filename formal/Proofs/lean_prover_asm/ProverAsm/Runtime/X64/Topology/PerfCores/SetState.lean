@@ -30,7 +30,7 @@ def strB (t : SetTab) (l : List Nat) : List Blk := l.flatMap fun i ↦ bufBlk (t
 abbrev setAddr (m0 : MachineData) : BitVec 64 := HashSet.fr fsz m0 + BitVec.ofNat 64 328
 
 /-- **A state that holds a set**, the blocks `Lx` besides, and the words `ex`. -/
-def SetHeld [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+def SetHeld [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (Lx : List Blk) (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop :=
   ∃ σ ctrl t, Cr rt S σ0 tb R m0 8 σ (strB t t.fullList ++ (setBlk ctrl t ++ Lx)) ex m ∧
     SetIn m.dmem (setAddr m0) ctrl t ∧ SetOk t

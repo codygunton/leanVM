@@ -237,7 +237,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σs σ : RtState} {T : Nat} 
 
 omit [Host] in
 /-- **A read-only region or a static keeps its bytes along the fragment.** -/
-theorem Along.lab [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n) :
+theorem Along.lab [Host] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n) :
     ∀ i < n, d.dmem.get? (b + BitVec.ofNat 64 i) = m0.dmem.get? (b + BitVec.ofNat 64 i) := fun i hi => by
   obtain ⟨-, hm, hap, ho⟩ := h
   have hin : InRegions [(b, n)] (b + BitVec.ofNat 64 i) := ⟨_, List.mem_cons_self, inR b hi⟩
@@ -246,7 +246,7 @@ theorem Along.lab [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 σ
 
 omit [Host] in
 /-- A word of the start in such a region. -/
-theorem Along.word [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n)
+theorem Along.word [Host] {it : BitVec 64} (hr : Along rt S σs it m0 σ d) {b : BitVec 64} {n : Nat} (h : LabOk σs S it m0 b n)
     {o w v : Nat} (hw : WordAt m0.dmem (b + BitVec.ofNat 64 o) w v) (ho : o + w ≤ n) {x : BitVec 64} (hx : x.toNat = v) {i : Nat} (hi : i < w) :
     d.dmem.get? (b + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf x i) := by
   rw [hr.lab h _ (by omega), ← add_ofNat_add]

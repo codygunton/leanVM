@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 /-! ## Blocks -/
 
 /-- **`SBase` with the blocks in another order.** -/
-theorem SBase.perm [Kraken.Labels] {c : SC} {todo todo' : List HeapBlock} {d : MachineData}
+theorem SBase.perm [Host] {c : SC} {todo todo' : List HeapBlock} {d : MachineData}
     (hp : todo.Perm todo') (h : SBase c todo d) : SBase c todo' d := by
   obtain ⟨hdf, ⟨σ, hn, ht, hlf⟩, hr, hk, hag⟩ := h
   exact ⟨hdf, ⟨σ, hn, ⟨hp.nodup_iff.mp ht.1, fun b hb ↦ ht.2 b (hp.mem_iff.mpr hb)⟩, hlf⟩, hr, hk,
@@ -166,7 +166,7 @@ theorem dh_pushed (h : SHyp c)
       FCore c (lo g) s.data names prog m lists arms'
         (listBlocks s.data.dmem (g 74).toNat (g 75).toNat acc.length ++
           ProverAsm.Model.End.rhintBlocks s.data.dmem (c.base + BitVec.ofNat 64 24)) := by
-    rcases hres with ⟨-, -, h1, -⟩ | hr
+    rcases hres with ⟨-, -, -, h1, -⟩ | hr
     · exact absurd h1 h78
     · exact hr
   have hrs : dh.rs.take 6 = baseRs := rfl

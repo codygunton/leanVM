@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {K c : Sym} {x : UInt32}
+variable [Host] {env : Env} {K c : Sym} {x : UInt32}
 
 theorem kY_eval : kY.eval env = foldC := rfl
 

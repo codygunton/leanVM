@@ -33,28 +33,28 @@ open ProverAsm.Model.Hints (GPow)
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The segment's blocks before the overlay's. -/
 def overBefore (h : SegHdrs) : List Region :=
   h.x.events.block 32 ++ h.x.fixups.block 12 ++ h.x.pending.block 8 ++ seedBlock h.x
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The overlay's block (none for the empty table). -/
 abbrev overBlock (h : SegHdrs) : List Region := HashTable.block 48 h.x.overCtrl h.x.over.mask
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The segment's blocks after the overlay's. -/
 def overAfter (h : SegHdrs) : List Region :=
   HashTable.block 32 h.x.linkCtrl h.x.links.mask ++ HashTable.block 16 h.cx.ctrl h.cx.t.mask ++ h.lv
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blocks_over (h : SegHdrs) : h.blocks = overBefore h ++ overBlock h ++ overAfter h := by
   simp [SegHdrs.blocks, overBefore, overAfter, List.append_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An allocated table's block, of buckets a multiple of 16 bytes. -/
 theorem block_of_dvd {size : Nat} {ctrl : BitVec 64} {mask : Nat} (h16 : size % 16 = 0)
     (hm : mask ≠ 0) : HashTable.block size ctrl mask =
@@ -163,7 +163,7 @@ theorem SegFullAt.agree (H : SegHeld σ d sa h s pg pgt ga n gh tb)
 
 /-! ## Pages and cells -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The pages' regions are among the machine's. -/
 theorem pageRegs_sublist (t : GPow) :
     List.Sublist (pageRegs pg n) (segRegions sa ga pgt n pg h gh t) := by
@@ -171,7 +171,7 @@ theorem pageRegs_sublist (t : GPow) :
   exact (((((List.Sublist.refl _).cons _).cons _).cons _).trans
     (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem page_mem {i : Nat} (hi : i < n) (t : GPow) :
     (pg i, cellBytes * pageCells) ∈ segRegions sa ga pgt n pg h gh t :=
   (pageRegs_sublist t).subset (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)

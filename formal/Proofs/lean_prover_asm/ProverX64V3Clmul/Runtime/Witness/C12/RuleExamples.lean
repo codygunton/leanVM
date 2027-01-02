@@ -42,6 +42,7 @@ theorem fgPreQ_example : FgPreQ 8 (wrt 64) 144 8 ColdFill.σC mG :=
 def mCopy : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20002000, rsi := 0x20003000, rdx := 64 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atCopy : AtP mCopy := ⟨rfl, rfl⟩
 

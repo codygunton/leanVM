@@ -60,7 +60,7 @@ theorem blocks_fit {k L : Nat} {pg : Nat → BitVec 64} (hw : ∀ i < k, NoWrap 
   simpa using this
 
 section
-variable [Kraken.Labels] {c : Call} {X : BitVec 64 → Prop} {Lr : Others} {bl bl' : List Region} {σ : RtState} {d : MachineData}
+variable [Host] {c : Call} {X : BitVec 64 → Prop} {Lr : Others} {bl bl' : List Region} {σ : RtState} {d : MachineData}
 
 /-- The order of the function's blocks is free. -/
 theorem RtX.perm (h : RtX c X Lr σ bl d) (hp : bl.Perm bl') : RtX c X Lr σ bl' d where

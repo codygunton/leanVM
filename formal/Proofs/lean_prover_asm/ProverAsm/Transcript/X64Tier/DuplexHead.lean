@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
+import ProverAsm.Heavy
 
 /-!
 # `duplex`'s prologue and first rounds, through the symbolic executor
@@ -92,10 +93,10 @@ public theorem runH : ∀ k < 12, run code (jumpTable code) cuts 78 (head k).S =
   | 11, _ => exact wH11
 
 /-- The prologue's leaf is the loop's head before the first round. -/
-public theorem chkE : EntryChk σE outE := by decide +kernel
+public theorem chkE : EntryChk σE outE := by heavy_decide
 
 /-- Each first round's leaf is the second round's start a round further. -/
 public theorem chkH : ∀ k < 12, EdgeChk (σH k) (head k) (mid k) (outH k) (8 * (2 * k)) := by
-  decide +kernel
+  heavy_decide
 
 end ProverAsm.Transcript.X64Tier.Duplex

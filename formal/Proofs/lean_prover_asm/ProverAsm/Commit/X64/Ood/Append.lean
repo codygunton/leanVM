@@ -29,7 +29,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
   {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
@@ -67,7 +67,7 @@ end
     UsizeAt m'.dmem (loc.claim m) zcap ∧ Fresh S σ σ' m m' zp (24 * zcap) ∧
     UsizeAt m'.dmem (off (loc.claim m) 24) 0 ∧ BytesAt m'.dmem (off (loc.claim m) 32) value.toBytes
 
-theorem oodPost_iff [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+theorem oodPost_iff [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {loc : OodLoc} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat}
     {stack : List K} {m m' : MachineData} : OodPost rt S σ T pool wp cell sc loc sponge proof buf cap0 stack m m' ↔
       ∃ σ', OodPostAt rt S σ σ' T pool wp cell sc loc sponge proof buf cap0 stack m m' := .rfl
@@ -117,7 +117,7 @@ structure OodMore (σ' : RtState) (sponge : Sponge) (proof : List UInt8) (stack 
   ∃ σ', OodPostAt rt S σ σ' T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m m' ∧
     OodMore σ' sponge proof stack m m' ∧ OodBlocks rt σ σ' T pool wp cell sc buf cap0 m m'
 
-theorem OodEnd.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+theorem OodEnd.post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
     {m m' : MachineData} (h : OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack m m') :
     OodPost rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m m' :=

@@ -31,10 +31,10 @@ set_option Elab.async false
 abbrev vins {w : AvxWidth} (op : AvxOperation w) : Directive := .instr (.avx .W64 w op)
 
 /-- `off(%rdi)`. -/
-abbrev at_ (off : Int64) : AddrExpr := ⟨some (.reg .rdi), none, .int64 off⟩
+abbrev at_ (off : Int64) : AddrExpr := ⟨some (.reg .rdi), none, .int64 off, none⟩
 
 /-- `off(%rsp)`. -/
-abbrev stk (off : Int64) : AddrExpr := ⟨some (.reg .rsp), none, .int64 off⟩
+abbrev stk (off : Int64) : AddrExpr := ⟨some (.reg .rsp), none, .int64 off, none⟩
 
 /-- `%ymmN`. -/
 abbrev Y (r : RegMm) : AvxRegOrMem .W256 := .avx (.ymm r)

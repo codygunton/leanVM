@@ -57,7 +57,7 @@ variable [Host] {k : Nat}
 /-- **A call of a stop entry**: at one of `stopSites`, with the 8 bytes below RSP data memory that
 does not wrap around, the machine is at a failed allocation's stop. -/
 public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
-    (hr : m.regs.get64 .rdi ≠ 0)
+    (hr : m.regs.get64 .rdi ≠ 0) (href : Host.refuses)
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
     Eventually (step1 Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
   obtain ⟨S', j, hl, hw⟩ := stop_walk i hi
@@ -77,7 +77,7 @@ public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m 
     show rspOf m = rspOf m - 8#64 + BitVec.ofInt 64 8
     exact (BitVec.sub_add_cancel _ _).symm
   refine walk_then hp hw hwf ⟨rfl, trivial⟩ rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
-  refine .done _ ⟨hl'.2.2.1, ?_⟩
+  refine .done _ ⟨hl'.2.2.1, ?_, href⟩
   rw [show NativeRustcX64.reg st.data .rdi = _ from hl'.1.regs .rdi _ hl]
   exact hr
 

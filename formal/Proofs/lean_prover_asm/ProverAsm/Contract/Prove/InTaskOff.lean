@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 public section
 
-variable [Kraken.Labels] {I : Image} {tb : BitVec 64}
+variable [Host] {I : Image} {tb : BitVec 64}
 
 /-- `IN_TASK` of the thread at `tb` is in nothing that the program only reads, and in no static. -/
 private theorem inTask_off (h : ImageLink I tb) (hS : HasStatics I) {r : BitVec 64 × Nat} (hr : r ∈ I.fixed ++ I.writable) :

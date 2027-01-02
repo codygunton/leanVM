@@ -80,7 +80,7 @@ def fgBad : List (SBool × Bool) :=
     (.not (.cmp .eq .W32 (.bin .and .W32 (.load 1 16 4) (.load 1 16 4)) (.lit 0)), true)]
 
 /-- The walk's memory after the call, `tb` the thread's block, `it` `IN_TASK`'s byte. -/
-def fgEnv [Kraken.Labels] (B it tb : BitVec 64) (d : MachineData) : Env :=
+def fgEnv [Host] (B it tb : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 616), (addrOf topologyLabel, 20), (it, 1)] (fun _ => tb) with roRegions := [1] }
 
 /-- At most one task of `br1`. -/

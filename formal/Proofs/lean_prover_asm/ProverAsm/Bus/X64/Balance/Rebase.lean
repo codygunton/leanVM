@@ -24,7 +24,7 @@ open ProverAsm.Whir.Rec.Kit
 @[expose] public section
 
 /-- **A byte that only the caller and the body use**: data memory, none of the runtime's, the pool's, its threads', the `ProverState`'s or the taken blocks', off the stack, `IN_TASK` and the GOT slots. -/
-structure Idle [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (q : BitVec 64) : Prop where
+structure Idle [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (q : BitVec 64) : Prop where
   map : (m0.dmem.get? q).isSome
   still : Still σ T pool wp cell sc blocks ps m0 q
   stack : ¬ scratchRet m0 S q
@@ -36,10 +36,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {d : DataMem} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f f' n : Nat} {q : BitVec 64} {W V : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isNone_back (hk : Kept m0.dmem d) (h : (d.get? q).isNone) : (m0.dmem.get? q).isNone := by
   cases hx : m0.dmem.get? q with
   | none => rfl

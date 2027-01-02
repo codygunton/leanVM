@@ -91,7 +91,7 @@ theorem m16_add (x : BitVec 64) : x + BitVec.ofNat 64 m16 + BitVec.ofNat 64 16 =
   rw [BitVec.add_assoc, show BitVec.ofNat 64 m16 + BitVec.ofNat 64 16 = 0#64 by decide, BitVec.add_zero]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_ptr {b : BitVec 64} {n : Nat} (h0 : E.regions[0]? = some (b, n)) (o : Int) :
     (Sym.ptr 0 o).eval E = b + BitVec.ofInt 64 o := by
@@ -294,9 +294,9 @@ end
 /-! ## Elements -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A pair through a region at byte `o`: its words. -/
 theorem pair_load {E : Env} {r o : Nat} {b : BitVec 64} {n : Nat} (hb : E.regions[r]? = some (b, n)) {x : T}
     (h : PairAt E.mem0 (b + BitVec.ofNat 64 o) x) :
@@ -305,7 +305,7 @@ theorem pair_load {E : Env} {r o : Nat} {b : BitVec 64} {n : Nat} (hb : E.region
   have := h.2
   rwa [off, addr_add] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A pair's words are words. -/
 theorem pair_lt {d : DataMem} {a : BitVec 64} {x : T} (h : PairAt d a x) : x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64 :=
   ⟨h.1.1, h.2.1⟩

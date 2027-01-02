@@ -370,7 +370,7 @@ theorem LaneG.src_true {g : Nat → BitVec 64} {i c : Nat} (hL : LaneG a g true 
 
 omit [Host] in
 /-- Row `b`'s chunk at lane `c`. -/
-theorem a8_eval [Kraken.Labels] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
+theorem a8_eval [Host] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
     (h58 : E.vars 58 = BitVec.ofNat 64 c) : (a8 b).eval E = x + BitVec.ofNat 64 (8 * c) := by
   show BinOp.apply .add .W64 (E.vars b) (BinOp.apply .mul .W64 (E.vars 58) (BitVec.ofNat 64 8)) = _
   rw [add64, mul64, hb, h58, ← BitVec.ofNat_mul, Nat.mul_comm]
@@ -378,7 +378,7 @@ theorem a8_eval [Kraken.Labels] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.va
 omit [Host] in
 /-- **A word of the block's rows' chunks at lane `c`** (regions `13` to `16`), not yet done: the
 input's, without a source. -/
-theorem ld_blk [Kraken.Labels] {E : Env} {d0 : DataMem} {i c : Nat}
+theorem ld_blk [Host] {E : Env} {d0 : DataMem} {i c : Nat}
     (hreg : ∀ s < 4, E.regions[13 + s]? = some (a.shape.row s i + BitVec.ofNat 64 (8 * c), 64))
     (hrows : a.shape.Rows d0 E.mem0 i c) (hi : i < a.q) (hc : c + 8 ≤ a.n) (hs : a.src = none)
     {s h t : Nat} (hs4 : s < 4) (hh : h < 2) (ht : t < 4) :

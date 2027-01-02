@@ -55,7 +55,7 @@ def PRv (m0 : MachineData) (xs : List Ent) (eager : Bool) (g : Nat → BitVec 64
 /-! ## The arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem cmpEq {a b : Sym} {x y : Nat} (ha : (a.eval E).toNat = x) (hb : (b.eval E).toNat = y) :
     (SBool.cmp .eq .W64 a b).eval E = decide (x = y) := by

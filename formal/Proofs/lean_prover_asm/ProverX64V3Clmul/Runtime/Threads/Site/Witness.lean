@@ -169,7 +169,7 @@ theorem stack_tr {m : MachineData} {S : Nat} {d : DataMem} (hst : StackOk m S)
   ⟨hst.1, hst.2.1, mapped_tr hst.2.2 fun _ hi ↦ hag _ (stack_in hst hi)⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A call from a memory that agrees on its footprint**: every return is one from the old memory, with the same
 registers and place, that agrees with it on the footprint. -/
@@ -304,23 +304,23 @@ theorem mergeIf_out {a b : DataMem} {F : BitVec 64 → Prop} {q : BitVec 64} (h 
 open Classical in
 /-- The library's calls, its bytes `own`, always in order, a thread's `errno` word `off` from its block:
 `MemCallIn` at the memory functions, `TlsCall` elsewhere. -/
-noncomputable def wCall [Kraken.Labels] (rt : Runtime) (off : BitVec 64) (own : BitVec 64 → Prop) (tb : BitVec 64)
+noncomputable def wCall [Host] (rt : Runtime) (off : BitVec 64) (own : BitVec 64 → Prop) (tb : BitVec 64)
     (st : MachineState) (P : MachineState → Prop) : Prop :=
   if MemPc st.pc then MemCallIn rt.loose (memRd rt.loose st) (memWr rt.loose st) st P else TlsCall rt True own off tb st P
 
 open Classical in
 /-- Their reads: `memRd`, or `__tls_get_addr`'s (`libRd`, the `tls_index` named). -/
-noncomputable def wRd [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
+noncomputable def wRd [Host] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
   if MemPc st.pc then memRd rt.loose st q else libRd rt (fun m ↦ InRange (reg m .rdi) 16) st.data q
 
 open Classical in
 /-- Their writes: `memWr`, or `__tls_get_addr`'s (`libWr` with the thread's `errno` word). -/
-noncomputable def wWr [Kraken.Labels] (rt : Runtime) (off tb : BitVec 64) (st : MachineState) (q : BitVec 64) :
+noncomputable def wWr [Host] (rt : Runtime) (off tb : BitVec 64) (st : MachineState) (q : BitVec 64) :
     Prop :=
   if MemPc st.pc then memWr rt.loose st q else libWr rt (fun _ ↦ InRange (tb + off) 4) st.data q
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem w_frame (rt : Runtime) (off : BitVec 64) (own : BitVec 64 → Prop) (tb : BitVec 64) (st : MachineState)
     (P : MachineState → Prop) (h : wCall rt off own tb st P) :
@@ -332,7 +332,7 @@ theorem w_frame (rt : Runtime) (off : BitVec 64) (own : BitVec 64 → Prop) (tb 
   · simp only [wCall, wWr, hm, ite_false] at h ⊢
     exact ⟨h.1, h.2.1, fun st' hr ↦ ⟨h.2.2 st' hr, fun q hq ↦ hr.2.2.2.1 q hq⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The return address's bytes are of the call's stack, at any budget. -/
 theorem slot_any {m : MachineData} {S j : Nat} (hj : j < 8) : scratchRet m S (rspOf m + BitVec.ofNat 64 j) := by
   unfold scratchRet InRange

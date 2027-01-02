@@ -26,7 +26,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : NC}
+variable [Host] {c : NC}
 
 /-- A read-only base region has no byte of the frame or of the objects. -/
 theorem ro_byte (he : c.Entry) {j : Nat} {b : BitVec 64} {n : Nat} (hb : (baseList c)[j]? = some (b, n)) (hj : j ∈ baseRo) {i : Nat}
@@ -125,10 +125,10 @@ theorem pool_bytes (he : c.Entry) : ∀ i < 16, c.m0.dmem.get? (poolAddr + BitVe
       (List.replicate 8 (0 : UInt8) ++ List.replicate 8 0xff)[i] = if i < 8 then 0 else 0xff := by decide
   exact h i hi _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byteOf_zero (i : Nat) : Sym.byteOf (BitVec.ofNat 64 0) i = 0 := by simp [Sym.byteOf]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byteOf_ones : ∀ i < 8, Sym.byteOf (BitVec.ofNat 64 18446744073709551615) i = 0xff := by decide
 
 end

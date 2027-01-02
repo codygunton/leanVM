@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The networks reduce to the product.** -/
 theorem nets_red {S : SState} {a b c : RegMm} {r o : Nat} {x w : E} (h : nets S a b c (ld r o) = true)
@@ -119,7 +119,7 @@ theorem hiC_eval {l h sh : Sym} (hsh : sh.eval env = spill (h.eval env >>> 60)) 
   rw [BitVec.xor_comm x (x + x)]
   ac_rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem storedW_get {S : SState} {r : Nat} : ∀ {ws : List Sym} {o : Nat}, storedW S r o ws = true →
     ∀ {j : Nat} {w : Sym},
     ws[j]? = some w → wordIn S r (o + 8 * j) = some w
@@ -176,7 +176,7 @@ theorem nz_test (x : Sym) {b : Bool}
   rw [← LayoutTables.zero_test x (b := !b) (by rw [← h]; simp [SBool.eval])]
   cases b <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_eq_zero {n : Nat} (h : n < 2 ^ 64) : BitVec.ofNat 64 n = 0 ↔ n = 0 := by
   refine ⟨fun h' ↦ ?_, fun h' ↦ by rw [h']; rfl⟩
   have := congrArg BitVec.toNat h'

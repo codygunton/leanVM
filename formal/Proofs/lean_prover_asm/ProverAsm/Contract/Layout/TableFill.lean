@@ -48,7 +48,7 @@ structure Call where
 
 namespace Call
 
-variable [Kraken.Labels] (c : Call)
+variable [Host] (c : Call)
 
 /-- The context (RSI). -/
 abbrev ctx : BitVec 64 := reg c.m0 .rsi
@@ -83,7 +83,7 @@ structure Usable (q : BitVec 64) : Prop where
 end Call
 
 /-- **`Table::fill`'s precondition.** -/
-structure Entry [Kraken.Labels] (c : Call) : Prop where
+structure Entry [Host] (c : Call) : Prop where
   -- the machine, the runtime and the pool
   df : c.m0.df = false
   align : (rspOf c.m0).toNat % 16 = 8
@@ -132,7 +132,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
 
 /-- **`DispatchPostAt` with a pool that is ready or not set up**: its clauses, with `PoolAtStart cold` for `PoolReady`.
 For `none` it is `DispatchPostAt` (`dispatchPost_iff`). -/
-def DispatchPostC [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec
+def DispatchPostC [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp cell : BitVec
     64) (T : Nat)
     (sc : Scratches) (W : BitVec 64 → Prop) (d : DataMem) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) :
     Prop :=
@@ -151,7 +151,7 @@ def DispatchPostC [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (
 where code that dispatches may write, in the windows and in `filled`; the hole still unmapped; `IN_TASK` clear; `filled` the column count; each window
 of the height holding its column of the model's `TableKind.fill`; `TABLES` built, with the entry's buffers; what a
 caller that dispatches again needs of the pool since the call (`CallSince`). -/
-def FillPost [Kraken.Labels] (c : Call) (m' : MachineData) : Prop :=
+def FillPost [Host] (c : Call) (m' : MachineData) : Prop :=
   ∃ σ' lines', DispatchPostC c.cold c.rt c.S c.σ σ' c.pool c.wp c.cell c.T c.sc (fun p ↦ InRegions c.a.regions p ∨
       InRange (off c.ctx 96) 8 p)
       c.m0.dmem lines' c.m0 m' ∧
@@ -218,14 +218,14 @@ theorem pos_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) : 0 < n :
   Nat.lt_of_le_of_lt (Nat.zero_le _) h
 
 /-- **For a pool that is ready it is `DispatchPostAt`.** -/
-theorem dispatchPost_iff [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat}
+theorem dispatchPost_iff [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat}
     {sc : Scratches}
     {W : BitVec 64 → Prop} {d : DataMem} {lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} :
     DispatchPostAt rt S σ σ' pool wp cell T sc W d lines' m m' ↔ DispatchPostC none rt S σ σ' pool wp cell T sc W d
         lines' m m' := Iff.rfl
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem none_of_usable {q : BitVec 64} (hq : c.Usable q) (h : (c.m0.dmem.get? q).isNone) : False := by
   have hm := hq.mapped

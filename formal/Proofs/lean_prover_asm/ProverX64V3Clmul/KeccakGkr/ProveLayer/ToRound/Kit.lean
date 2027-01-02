@@ -49,7 +49,7 @@ def size : Fx → Nat
   | red => 16
   | tbl _ n => n
 
-def reg [Kraken.Labels] : Fx → Region
+def reg [Host] : Fx → Region
   | got f => (gotAddr f, 8)
   | red => (addrOf redLbl, 16)
   | tbl l n => (addrOf l, n)
@@ -94,18 +94,18 @@ def sS (fx : List Fx) (w r : List Nat) (kn : List (Reg64 × Sym)) (al : List (Sy
     (fxL Fx.ws 1 fx ++ wds) (vr.map own ++ vs)
 
 /-- Its environment. -/
-def sE [Kraken.Labels] (m : MachineData) (c : LCall) (fx : List Fx) (w r : List Region) (ret : BitVec 64) : Env :=
+def sE [Host] (m : MachineData) (c : LCall) (fx : List Fx) (w r : List Region) (ret : BitVec 64) : Env :=
   LEnv m c.dc (fx.map Fx.reg ++ (w ++ r)) (roL fx.length w.length r.length) ret
 
 /-- The place is one of the function's own, its written regions are the `w` after the first `f`, and a call returns to `j`. -/
 def toOk (f w j : Nat) (T : To) : Bool := T.hp.all (fun x ↦ decide (f < x.1) && decide (x.1 ≤ f + w)) && okStop T.stop && retOk j T.stop
 
 /-- **The frame's bytes off `W` and the blocks' of `K` are the same.** -/
-def Eff [Kraken.Labels] (c : LCall) (K : List Region) (W : List (Nat × Nat)) (d d' : DataMem) : Prop :=
+def Eff [Host] (c : LCall) (K : List Region) (W : List (Nat × Nat)) (d d' : DataMem) : Prop :=
   Same (fun q ↦ (∃ j < 74480, OffR W j ∧ q = c.l + BitVec.ofNat 64 j) ∨ BlB K q) d d'
 
 /-- The bytes of `b` are among those that a stretch of the run keeps. -/
-def KeptB [Kraken.Labels] (c : LCall) (bl : List Region) (b : Region) : Prop := b ∈ bl ∨ b ∈ c.rs
+def KeptB [Host] (c : LCall) (bl : List Region) (b : Region) : Prop := b ∈ bl ∨ b ∈ c.rs
 
 /-- The ranges `W` are in the ranges `W'`, and the callees' return slot is. -/
 def subW (W W' : List (Nat × Nat)) : Bool := W.all fun ab ↦ W'.any fun cd ↦ decide (cd.1 ≤ ab.1) && decide (ab.2 ≤ cd.2)
@@ -124,7 +124,7 @@ theorem allOf_fxL {α : Type} {P : α → Prop} {g : Nat → Fx → List α} : �
   | [], _, _ => trivial
   | x :: xs, r, h => allOf_append (h 0 x rfl) (allOf_fxL fun i y hy ↦ by rw [show r + 1 + i = r + (i + 1) by omega]; exact h (i + 1) y hy)
 
-theorem regionsOk_fx [Kraken.Labels] : ∀ {fx : List Fx} {ss : List Nat} {es : List Region}, RegionsOk ss es → RegionsOk (fx.map Fx.size ++ ss) (fx.map Fx.reg ++ es)
+theorem regionsOk_fx [Host] : ∀ {fx : List Fx} {ss : List Nat} {es : List Region}, RegionsOk ss es → RegionsOk (fx.map Fx.size ++ ss) (fx.map Fx.reg ++ es)
   | [], _, _, h => h
   | .got _ :: _, _, _, h => ⟨rfl, regionsOk_fx h⟩
   | .red :: _, _, _, h => ⟨rfl, regionsOk_fx h⟩
@@ -133,7 +133,7 @@ theorem regionsOk_fx [Kraken.Labels] : ∀ {fx : List Fx} {ss : List Nat} {es : 
 /-! ## The regions of the file and the loader -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {r : Nat}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {r : Nat}
 
 /-- A constant of the file is off the objects and the blocks that the run writes. -/
 theorem table_ours (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {l : Label} {bs : List UInt8} (hl : (l, bs) ∈ proveImageAll.tables) {q : BitVec 64} (hq : InRange (addrOf l) bs.length q) : ¬Ours c bl q := by
@@ -179,7 +179,7 @@ end
 /-! ## The environment -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {fx : List Fx} {w r : List Region}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {fx : List Fx} {w r : List Region}
   {ret : BitVec 64}
 
 theorem sE_fx {i : Nat} {x : Fx} (h : fx[i]? = some x) : (sE m c fx w r ret).regions[1 + i]? = some x.reg := by
@@ -334,11 +334,11 @@ end
 /-! ## What stays -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl K K' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ σ' : RtState} {m m' : MachineData} {d d1 d2 : DataMem} {W W' : List (Nat × Nat)}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl K K' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ σ' : RtState} {m m' : MachineData} {d d1 d2 : DataMem} {W W' : List (Nat × Nat)}
 
 theorem Eff.refl : Eff c K W d d := fun _ _ ↦ rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem subW_off (h : subW W W' = true) {j : Nat} (hj : OffR W' j) : OffR W j := fun ab hab hin ↦ by
   obtain ⟨cd, hcd, h⟩ := List.any_eq_true.mp (List.all_eq_true.mp h ab hab)
   rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at h
@@ -472,30 +472,31 @@ structure NullB (k : Nat) (s0 : MachineState) (c : LCall) (lines : Nat → BitVe
   rax : reg st'.data .rax = 0
   at_ : ∃ σ', AtL k c lines bl sp pf pv σ' i st'
   null : NullFrom s0 f st'
+  why : Host.refuses
 
 theorem callocG (hca : CallocSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "calloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n)
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "calloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data) ∨
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data ∧ Host.refuses) ∨
         (Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0))))
     (fun R cont ↦ h.run.calloc hca hSi he h.rsp h.df h.pc hn hpos fun st' σ' a1 a2 a3 a4 ↦ cont st' ⟨σ', a1, a2, a3, a4⟩) ?_
   rintro st' ⟨σ', h1, h2, L, h4⟩ hre hr0
   have L' := L.sub (X' := KeepBut c σ st.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, R⟩ | ⟨⟨h4, R, -⟩, hz⟩
-  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩⟩
+  rcases h4 with ⟨h4, R, why⟩ | ⟨⟨h4, R, -⟩, hz⟩
+  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩, why⟩
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩ hz
 
 theorem mallocG (hmal : MallocSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "malloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "malloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data) ∨ Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data ∧ Host.refuses) ∨ Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data))
     (fun R cont ↦ h.run.malloc hmal hSi he h.rsp h.df h.pc hn hpos fun st' σ' a1 a2 a3 a4 ↦ cont st' ⟨σ', a1, a2, a3, a4⟩) ?_
   rintro st' ⟨σ', h1, h2, L, h4⟩ hre hr0
   have L' := L.sub (X' := KeepBut c σ st.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, R⟩ | ⟨h4, R, -⟩
-  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩⟩
+  rcases h4 with ⟨h4, R, why⟩ | ⟨h4, R, -⟩
+  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩, why⟩
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩
 
 /-- **A call of `free`.** -/
@@ -528,11 +529,11 @@ variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : L
 theorem refuse (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) {st r : MachineState} {i ic j : Nat} {fr : List (Nat × Nat)} {cuts : List Nat} (h : AtL k c lines bl sp pf pv σ i st) {f l : Label}
     (hw : ∃ lv, run ProverProveLayer.code jumpTargets cuts i (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toRef j fr].any (·.ok lf)) = true)
     (hi : (ic, some l) ∈ callsIn Row.layerCode 0 Row.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hn : NullFrom s0 f r) (hpc : r.pc = Host.addrOf (k + (ic + 1)))
-    (hr : Reaches r st) : Goes k s0 M st := fun h0 ↦ by
+    (hr : Reaches r st) (why : Host.refuses) : Goes k s0 M st := fun h0 ↦ by
   refine h.walkS hp he h.pc j (fx := []) (w := []) (r := []) hw (by simp [toOk, toRef, okStop, Round.retOk]) ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
     (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT st' W _ _ ↦ ?_
   obtain rfl := List.mem_singleton.mp hT
-  refine .done _ ⟨h0.trans W.reach, .inr (Rows.refused_lib hi hf hn hpc (hr.trans W.reach) (.inl ⟨W.stop.1, ?_⟩))⟩
+  refine .done _ ⟨h0.trans W.reach, .inr (Rows.refused_lib hi hf hn hpc (hr.trans W.reach) (.inl ⟨W.stop.1, ?_, why⟩))⟩
   rw [W.regs (.rdi, .lit 8) (List.mem_singleton_self _)]
   exact (by decide : BitVec.ofNat 64 8 ≠ 0)
 
@@ -541,9 +542,9 @@ end
 /-! ## Words -/
 
 section
-variable [Kraken.Labels] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState}
+variable [Host] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lw_of {o n v : Nat} (h : WordAt m.dmem (lf c.m0 o) n v) : WordAt m.dmem (c.l + BitVec.ofNat 64 (o + 16)) n v := by rw [← lf_eq]; exact h
 
 /-- A word of the frame before the walk. -/

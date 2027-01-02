@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool.Fixups
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- Byte `q < 16` of a group: region `r`'s byte `q` in the environment's memory. -/
 theorem byteV_grp {r q : Nat} (hq : q < 16) :

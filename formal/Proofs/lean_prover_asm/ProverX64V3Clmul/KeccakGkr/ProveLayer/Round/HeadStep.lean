@@ -38,7 +38,7 @@ open Row (lf LayerArgs)
 abbrev valR : List (Nat × Nat) := [(192, 208), (256, 272), (352, 360), (512, 520)]
 
 /-- **What the steps from `HeadCut` to the coefficients keep.** -/
-structure HeadKeep [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (tw : TailStateW) (padsW : Array WRow) (m : MachineData) : Prop where
+structure HeadKeep [Host] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (tw : TailStateW) (padsW : Array WRow) (m : MachineData) : Prop where
   held : RdHeld a m0 P h x tw.bound tw padsW m
   quad : QuadOk m0 tw.quad m
   v0 : SplitAt m.dmem (lf m0 192) (lf m0 512) tw.values.1
@@ -48,7 +48,7 @@ structure HeadKeep [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3
   r15 : reg m .r15 = a.pb.1
 
 /-- **The coefficients by the coordinate's inverse** (`6702`, or `6546` where the coordinate is zero). Conditions not shown together. -/
-structure MidCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
+structure MidCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
   range : 4 ≤ i ∧ i < a.claim.point.length
@@ -359,7 +359,9 @@ theorem crC_eval {env : Env} {f : F192} (h0 : (Sym.load 2 0 8).eval env = f.c0) 
   simp only [Bool.not_eq_true', decide_eq_false_iff_not, ne_eq, F192.mk.injEq, not_iff_not]
   constructor
   · intro h
-    refine ⟨?_, ?_, ?_⟩ <;> bv_decide
+    obtain ⟨h, hz⟩ := BitVec.or_eq_zero_iff.mp h
+    obtain ⟨hy, hx⟩ := BitVec.or_eq_zero_iff.mp h
+    exact ⟨hx, hy, hz⟩
   · rintro ⟨rfl, rfl, rfl⟩
     rfl
 
@@ -421,9 +423,8 @@ theorem HeadCut.step (hinv : InvTablesSpec invStack) (hp : NativeRustcX64.Placed
   (H.stepA hp he hpc).bind fun _ ⟨h1, p1, K1, A⟩ ↦ (A.stepB hinv hp he p1 K1 h1).bind fun _ ⟨h2, p2, K2, B⟩ ↦ (B.stepC hp he p2 K2 h2).bind fun _ ⟨h3, p3, K3, C⟩ ↦
     C.stepD hp he p3 K3 H.range H.model h3
 
-omit [Host] in
 /-- **Where the coordinate is not zero** the coefficients are the code's model's. -/
-theorem MidCut.coef [Kraken.Labels] (H : MidCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ m) (h0 : a.claim.point.getD i 0 ≠ 0) :
+theorem MidCut.coef (H : MidCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ m) (h0 : a.claim.point.getD i 0 ≠ 0) :
     CoefCut rt S a d i m0 lines P h x base tw ts padsW pads sp pf pv σ m := by
   refine ⟨H.pt, H.range, H.keep.held, H.keep.quad, ⟨H.keep.r12, H.keep.r13, H.r14, H.keep.r15⟩, H.round, fun j hj ↦ ?_, H.model⟩
   unfold coefsW

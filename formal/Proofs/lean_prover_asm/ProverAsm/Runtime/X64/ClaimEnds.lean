@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- **Each exit of `calls` is the stop of a failed allocation.** -/
-def AllocExits [Kraken.Labels] (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → AllocStop st
+def AllocExits [Host] (calls : List LibSite) : Prop := ∀ s ∈ calls, ∀ st, s.exit st → Host.refuses → AllocStop st
 
 end
 
@@ -32,16 +32,16 @@ public section
 /-! ## The stops end the process -/
 
 /-- A failed allocation ends the process. -/
-theorem AllocStop.abortStop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AbortStop st := by
-  rcases h with h | h
+theorem AllocStop.abortStop [Host] {st : MachineState} (h : AllocStop st) : AbortStop st := by
+  rcases h.1 with h | h
   · exact .inl ⟨_, by simp [handleAllocErrorLabel, abortEntries], h⟩
   · exact .inr h
 
 variable [Host] {calls calls' : List LibSite} {st : MachineState}
 
 theorem ClaimNull.alloc (hc : AllocExits calls) (h : ClaimNull calls st) : AllocStop st :=
-  let ⟨s, hs, _, _, _, _, he⟩ := h
-  hc s hs st he
+  let ⟨s, hs, _, _, _, _, he, hr⟩ := h
+  hc s hs st he hr
 
 theorem ClaimNull.mono (hc : ∀ s ∈ calls, s ∈ calls') (h : ClaimNull calls st) : ClaimNull calls' st :=
   let ⟨s, hs, h⟩ := h
@@ -71,8 +71,12 @@ theorem eventually_reachesAcc {Rd Wr : BitVec 64 → Prop} {Q : MachineState →
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
-    exact .step _ (fun st ↦ mid st ∧ ∀ Q : MachineState → Prop, step1 Host.exe s Q → Q st) (allAcc_meet hs fun _ h1 h2 ↦ ⟨h1, h2⟩) fun st h ↦
-      (ih st h.1).monoR fun _ h' ↦ ⟨h'.1, .step ⟨_, Kraken.Effects.AllAcc.all hs⟩ h.2 h'.2⟩
+    by_cases hl : Host.library.entry s.pc
+    · -- The machine's own step stands still there.
+      exact ih s (step1_lib hl (Kraken.Effects.AllAcc.all hs))
+    exact .step _ (fun st ↦ mid st ∧ ∀ Q : MachineState → Prop, _root_.step1 Host.exe s Q → Q st) (allAcc_meet hs fun _ h1 h2 ↦ ⟨h1, h2⟩) fun st h ↦
+      (ih st h.1).monoR fun _ h' ↦ ⟨h'.1, .step ⟨_, .inr ⟨hl, Kraken.Effects.AllAcc.all hs⟩⟩
+        (fun Q hQ ↦ h.2 Q (hQ.resolve_left fun hx ↦ hl hx.1).2) h'.2⟩
 
 /-- The stops of claims that may register a destructor are stop entries. -/
 theorem ClaimStop.atStop (hc : AllocExits calls) (h : ClaimStop calls st) : AtStop st := h.elim (fun h ↦ (h.alloc hc).atStop) fun h ↦ ⟨"abort", List.mem_cons_self, h⟩
@@ -82,9 +86,9 @@ theorem claimStop_ok (hc : AllocExits calls) : StopsOk (ClaimStop calls) :=
   ⟨fun _ h ↦ h.atStop hc, .inl fun _ h ↦ h.elim (fun h ↦ (h.alloc hc).abortStop) fun h ↦ .inl ⟨_, by simp [abortEntries], h⟩⟩
 
 /-- **The stop after the failed call `s`**, from a run of the code alone that starts at the call's return. -/
-theorem ClaimNull.of_run {Rd Wr : BitVec 64 → Prop} {s : LibSite} (hs : s ∈ calls) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax))
+theorem ClaimNull.of_run {Rd Wr : BitVec 64 → Prop} {s : LibSite} (hs : s ∈ calls) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax)) (hR : Host.refuses)
     (h : Eventually (step1Acc Rd Wr Host.exe) s.exit st) : Eventually (step1Acc Rd Wr Host.exe) (ClaimNull calls) st :=
-  (eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ ⟨s, hs, st, hpc, h0, hr, h⟩
+  (eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ ⟨s, hs, st, hpc, h0, hr, h, hR⟩
 
 end
 

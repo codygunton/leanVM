@@ -61,7 +61,7 @@ structure SegI (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Na
   g37 : g 37 + 16#64 = g 30 + g 35
 
 /-- **At the weights' head** (`iC`). -/
-def PI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -70,7 +70,7 @@ def PI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
 
 /-- **Past the bound checks** (`cC`): `j` below the weights' length, the entry below the
 output's. -/
-def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PC [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -105,7 +105,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d d' : MachineData}
 
@@ -219,11 +219,11 @@ theorem born_apart {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2) (
   · exact not_isNone_of_isSome hs h
   · exact hno (.inr (.inr h))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Apart.symm' {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
   unfold Apart at h ⊢; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Sub-ranges of apart ranges that do not wrap are apart. -/
 theorem Apart.sub {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
     (hb : NoWrap b m) {o1 n1 o2 m2 : Nat} (h1 : o1 + n1 ≤ n) (h2 : o2 + m2 ≤ m) (hn1 : 0 < n1)
@@ -317,7 +317,7 @@ theorem PC.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       e 22 (by decide), e 35 (by decide), e 36 (by decide), e 37 (by decide)] <;>
     assumption
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The output entry's address (ghost `37`). -/
 theorem SegI.g37_eq {g : Nat → BitVec 64} (hI : SegI sh c wp first count g) :
     g 37 = g 25 + BitVec.ofNat 64 (24 * (1600 * (first + segOf g) + jOf g)) := by
@@ -344,14 +344,14 @@ theorem entry_of_writes {env : Env} {Sx : SState} {m : MachineData} (hm : Match 
     dsimp only
     rw [hx _ (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The product of two elements' limbs is their product's. -/
 theorem mul_ofE (a b : E) :
     mul (ProverAsm.Mle.F192.ofE a) (ProverAsm.Mle.F192.ofE b) = ProverAsm.Mle.F192.ofE (a * b) := by
   rw [← ProverX64V3Clmul.Mle.EqEval.ofE_toE (mul _ _), ProverAsm.FieldE.toE_mul,
     ProverAsm.Mle.F192.toE_ofE, ProverAsm.Mle.F192.toE_ofE]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The model's entry the product goes to**: `eq[s] · weights[j]`. -/
 theorem swAt_store {g : Nat → BitVec 64} (hI : SegI sh c wp first count g) :
     swAt sh c first (segOf g) (jOf g + 1) (1600 * (first + segOf g) + jOf g) =
@@ -366,7 +366,7 @@ theorem swAt_store {g : Nat → BitVec 64} (hI : SegI sh c wp first count g) :
     show (1600 * (first + segOf g) + jOf g) % 1600 = jOf g by omega,
     ProverAsm.Mle.eqTable_getD _ hn]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The writes of a walk from a cut over the base regions within `lim0`: the frame. -/
 theorem lim0_fr {A : Cut2} {l : List (Nat × Nat)} (hrs : A.rs = baseRs ++ l) {g : Nat → BitVec 64}
     (hfix : Fixed m0 frameBytes g) (hT : frameBytes ≤ (rspOf m0).toNat) {dd : MachineData}

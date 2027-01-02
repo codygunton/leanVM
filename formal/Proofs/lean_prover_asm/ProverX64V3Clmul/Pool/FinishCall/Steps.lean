@@ -297,6 +297,11 @@ theorem hs_wf (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState} {hh : 
     exact ProverX64V3Clmul.Trace.apart_of_not_inRange (show 0 < 24 by decide) (show 0 < 8 by decide)
       fun i hi hin ↦ h.svGot "memcpy" memcpy_sym i hi hin
 
+end
+
+section
+variable [Host] {rt : Runtime} {C : SCtx}
+
 theorem hs_match (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState} {hh : VecHdr}
     {m : MachineData} (hs : SMem rt C len B σ hh m.dmem) (hrsp : reg m .rsp = C.R) (ret : BitVec 64) :
     Match (hsEnv C m ret) tailHS m := by

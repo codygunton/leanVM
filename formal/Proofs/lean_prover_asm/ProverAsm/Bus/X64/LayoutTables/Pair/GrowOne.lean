@@ -60,7 +60,8 @@ theorem forms_to [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {k kf : N
   · refine .done _ (.inr ?_)
     rcases hfit with hw | hfit
     · exact hw _ (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)
-    · exact TakesAlloc.of_alloc _ (.inr ⟨hpc.1, ProverX64V3Clmul.Runtime.post_rdi hA hm hc.1 hfit⟩)
+    · have h := ProverX64V3Clmul.Runtime.post_rdi hA hm hc.1 hfit
+      exact TakesAlloc.of_alloc _ ⟨.inr ⟨hpc.1, h.1⟩, h.2⟩
   · exact .done _ (.inl (post_ret hpre (by omega) (by decide) (by decide) hA h'))
 
 /-- **`RawVec<Vec<Form>>::grow_one` of the verifier meets its contract.** Open: the placement of its code and of the

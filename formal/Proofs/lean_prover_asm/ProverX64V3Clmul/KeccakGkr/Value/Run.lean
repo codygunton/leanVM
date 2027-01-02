@@ -66,7 +66,7 @@ public section
 /-! ## The regions of the pointer chain -/
 
 section
-variable [Kraken.Labels] {x : Cx} (hx : x.Ok)
+variable [Host] {x : Cx} (hx : x.Ok)
 include hx
 
 theorem Cx.Ok.envR : Rg x (x.E.env, 16) := rg (by decide) hx.inv.noWrap.1 (map_words hx.inv.env) fun _ h ↦ .inl h
@@ -97,7 +97,7 @@ theorem qOf_ofQ {q : Nat → BitVec 64} {j : Nat} (hj : j < 6) : qOf (ofQ q) j =
   interval_cases j <;> simp only [qOf, ofQ, List.getD_cons_zero, List.getD_cons_succ, lane_pair_zero, lane_pair_one]
 
 /-- A full accumulator holds the value from which the claim starts. -/
-theorem slot_full [Kraken.Labels] {x : Cx} (hx : x.Ok) (hf : x.Full) : SlotIs x x.m0.dmem x.a0 := by
+theorem slot_full [Host] {x : Cx} (hx : x.Ok) (hf : x.Full) : SlotIs x x.m0.dmem x.a0 := by
   have hm : ∀ o, o + 8 ≤ 56 → Mapped x.m0.dmem (x.sl + BitVec.ofNat 64 o) 8 := fun o ho i hi ↦ by
     rw [add_off]; exact hx.sl_map (inRange_ofNat (by omega) (by decide))
   refine ⟨⟨hm 0 (by decide), ?_⟩, fun j hj ↦ ⟨hm _ (by omega), ?_⟩⟩
@@ -105,7 +105,7 @@ theorem slot_full [Kraken.Labels] {x : Cx} (hx : x.Ok) (hf : x.Full) : SlotIs x 
   · rw [Cx.a0, ite_eq_left hf, qOf_ofQ hj, slotQ, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt_pow _ _ 8)]
 
 /-- **The accumulator's bytes at the claim's end** are the claim's effect. -/
-theorem slot_eff {x : Cx} [Kraken.Labels] (hx : x.Ok) {d : DataMem} (h : SlotIs x d (x.accT x.c.stop)) {q : BitVec 64} (hq : vW x.E x.M x.c q) :
+theorem slot_eff {x : Cx} [Host] (hx : x.Ok) {d : DataMem} (h : SlotIs x d (x.accT x.c.stop)) {q : BitVec 64} (hq : vW x.E x.M x.c q) :
     d.get? q = (vEffJ x.E x.M x.c x.m0.dmem).get? q := by
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange (show InRange x.sl 56 q from hq.2)
   have e : vEffJ x.E x.M x.c x.m0.dmem = slotWrite x.m0.dmem x.sl x.tag (x.accT x.c.stop) := by
@@ -418,7 +418,7 @@ theorem value_run (hp : Placed code k) {rt : Runtime} {S : Nat} (hS : rt.budget 
 
 omit [Host] in
 /-- **The claims fold into the accumulators**: these are apart from each other and from what the claims read. -/
-theorem value_folds [Kraken.Labels] {E : VEnv} {M : VModel} {d0 : DataMem} (hI : VInv 0 E M d0) {cell : BitVec 64}
+theorem value_folds [Host] {E : VEnv} {M : VModel} {d0 : DataMem} (hI : VInv 0 E M d0) {cell : BitVec 64}
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) : Folds M.T M.tasks cell (VInv 0 E M) (VJ E M) (vEffJ E M)
       (fun w p ↦ w < M.T ∧ SlotByte (slotA E.slots w) p) (vR E M) := by
   have hnw : NoWrap E.slots (128 * M.T) := hI.noWrap.2.2.2.2.2.2.2.2.2.2

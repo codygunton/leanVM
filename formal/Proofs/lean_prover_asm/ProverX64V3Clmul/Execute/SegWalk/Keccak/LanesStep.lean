@@ -26,7 +26,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 /-- **The region `b` off the segment's machine** `s` (tables `h`, `TABLE` `tb`) at `d`: not
 wrapping, not empty; each byte data memory, none of the runtime's, none of `W`; apart from the
 machine's regions and `TABLE`'s. -/
-structure OffSeg [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) (h : SegHdrs)
+structure OffSeg [Host] (σ : RtState) (d : DataMem) (sa : BitVec 64) (h : SegHdrs)
     (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (gh : GPowHdr)
     (tb : Option GPowHdr) (W : BitVec 64 → Prop) (b : Region) : Prop where
   nw : NoWrap b.1 b.2
@@ -39,7 +39,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
   {b : Region}

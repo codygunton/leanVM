@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte of a piece of the frame's region, `16` bytes or more above its base. -/
 def FrameP (c : Call) (p : BitVec 64) : Prop :=
@@ -114,10 +114,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frameP_of {o n : Nat} (ho : 16 ≤ o) (hon : o + n ≤ 2008) {p : BitVec 64}
     (hp : InRange (fa c o) n p) : FrameP c p := ⟨o, n, ho, hon, hp⟩
 
@@ -162,7 +162,7 @@ theorem RunT.callKeep {d1 : MachineData} (h : RunT c lines bl sp pf pv σc d1)
     · exact not_isNone_of_isSome (live_mapped hla hbl.1 hin) hx
 
 omit he in
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A claim held** in a piece of the frame and blocks of the run, their bytes kept. -/
 theorem claimAt_held {F : BitVec 64 → Prop} {o : Nat} {pb wb : BitVec 64 × Nat}
     {cl : LeanVM.Protocol.Verifier.KeccakClaim} {d d' : DataMem}
@@ -178,7 +178,7 @@ theorem claimAt_held {F : BitVec 64 → Prop} {o : Nat} {pb wb : BitVec 64 × Na
     hk _ (.inl (inRange_of_lt _ (by omega)))
 
 omit he in
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The scratch held in the frame (`fa c 256`), its bytes kept. -/
 theorem scratchAt_held {tb pb : BitVec 64 × Nat} {d d' : DataMem}
     (h : ScratchAt d (fa c 256) tb pb)
@@ -195,7 +195,7 @@ theorem scratchAt_held {tb pb : BitVec 64 × Nat} {d d' : DataMem}
   simpa using hw 0 (by norm_num) i hi
 
 omit he in
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `open`'s moved arguments held in the frame (`eq` at `e`, the `AtInstance` at `i`) and the
 run's blocks, their bytes kept. -/
 theorem movedAt_held {F : BitVec 64 → Prop} {a : OpenMoved} {e i : Nat} {d d' : DataMem}

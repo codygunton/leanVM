@@ -1019,7 +1019,7 @@ theorem e1065_1094 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
     (by rw [hB, show (c1094 s).rs = rsF ++ [(1412, 40)] from rfl, rsF_eq]; rfl) rfl
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
     (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; omega, h2⟩) (n := 48 * n) (by omega) (al := MallocAligned
       (48 * n))
     (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩

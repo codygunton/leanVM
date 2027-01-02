@@ -31,7 +31,7 @@ set_option Elab.async false
 
 /-- **The workers' slots after the claims `cs`** in the memory `d`, for the runtime `σ'` and the scratch lines `lines'` there: worker `w`'s slot is empty or holds the sums of its claims' tasks; its blocks
 are live, come from what the runtime could hand out at the head's `d0`, and are neither another slot's nor a scratch line. -/
-structure SlotsDone [Kraken.Labels] (c : LCall) (E : PartEnv) (M : PartModel) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (d : DataMem) : Prop where
+structure SlotsDone [Host] (c : LCall) (E : PartEnv) (M : PartModel) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (d : DataMem) : Prop where
   tiles : Tiles c.X.T 0 M.tasks cs
   after : ∀ w < c.X.T, (partSlot E M).After w (cs.filter (·.worker == w)) d
   live : ∀ w < c.X.T, ∀ b ∈ (partSlot E M).slots.H w d, b ∈ σ'.live ∧ ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0 q
@@ -136,7 +136,7 @@ theorem part_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (N : Num
   have hex : AllocExits (partCalls kJ) := by
     intro s hs s' h
     simp only [partCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl <;> exact .inr h
+    rcases hs with rfl | rfl | rfl <;> exact fun why ↦ ⟨.inr ⟨h.1, h.2.1⟩, why⟩
   have DA := SiteCert.dispatchAt (claimNull_ok hex) hk.inv hT partC_ok hp L.stack hbud hcore hshut hroom hdisp.w0E hdisp.cellE hdisp.cellsGot OF
   have hVR := SiteCert.view_regs (k := k) (c := c.dc) (Sd := S) (o := o) partC_ok σc.thr
   generalize partC.view ProverProveLayer.code k c.dc S σc.thr o.data = m at OF DA hVR

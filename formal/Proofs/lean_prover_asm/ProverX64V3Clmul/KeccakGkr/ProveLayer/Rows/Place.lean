@@ -44,7 +44,7 @@ def offLim (lim : List (Nat × Nat × Nat)) (fr : List (Nat × Nat)) : Bool :=
   lim.all (fun q ↦ decide (q.1 = 0) && decide (q.2.2 ≤ 74480)) && offFr (lim.map fun q ↦ (q.2.1, q.2.2)) fr
 
 /-- **What the run has at a place.** -/
-structure St [Kraken.Labels] (c : LCall) (x : Rx) (fr : List (Nat × Nat)) (F : DataMem → Prop) (d : MachineData) : Prop where
+structure St [Host] (c : LCall) (x : Rx) (fr : List (Nat × Nat)) (F : DataMem → Prop) (d : MachineData) : Prop where
   run : x.Run c d
   df : d.df = false
   saved : Saved (rbpSlots c.m0) c.m0 d.dmem
@@ -168,7 +168,7 @@ theorem stepTest {Q' : (Nat → BitVec 64) → Prop} {σ : List (Nat × Sym)} {l
       ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var r) (.var r)) (.lit 0), false)], S1, .at B.i⟩])
     (hi : (i, some l) ∈ callsIn Row.layerCode 0 Row.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hAi : A.i = i + 1)
     (hrdi : Sn.reg .rdi = some (.lit 8)) (hl : offLim lim fr = true) (hok : edgeT σ A B B.rs.length S1 lim [] [] = true)
-    (hans : (g r = 0 ∧ NullFrom s0 f st) ∨ g r ≠ 0) (hQ : g r ≠ 0 → Q' (gOf σ (A.envAt k g st.data))) :
+    (hans : (g r = 0 ∧ NullFrom s0 f st ∧ Host.refuses) ∨ g r ≠ 0) (hQ : g r ≠ 0 → Q' (gOf σ (A.envAt k g st.data))) :
     Goes k s0 (fun st' ↦ Pl k c B x fr F Q' (gOf σ (A.envAt k g st.data)) st') st := fun hr0 ↦ by
   have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.var r) (.var r)) (.lit 0)).eval (A.envAt k g st.data) = decide (g r = 0) := by
     rw [ProverAsm.Bus.X64.Sort.ev_eq]
@@ -176,16 +176,15 @@ theorem stepTest {Q' : (Nat → BitVec 64) → Prop} {σ : List (Nat × Sym)} {l
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
     rfl
   refine ProverAsm.Runtime.At2.walkReach hp hA hw ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcs, hpc⟩ hre ↦ ?_, fun st1 ⟨hm, hcs, hpc⟩ hre ↦ ?_, trivial⟩
-  · obtain ⟨-, hn⟩ := hans.resolve_right fun h ↦ h (of_decide_eq_true (hc.symm.trans hcs.1))
-    refine .done _ ⟨hr0.trans hre, .inr (refused_lib hi hf hn (by rw [hA.pc, hAi]) hre (.inl ⟨hpc.1, ?_⟩))⟩
+  · obtain ⟨-, hn, why⟩ := hans.resolve_right fun h ↦ h (of_decide_eq_true (hc.symm.trans hcs.1))
+    refine .done _ ⟨hr0.trans hre, .inr (refused_lib hi hf hn (by rw [hA.pc, hAi]) hre (.inl ⟨hpc.1, ?_, why⟩))⟩
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     exact (by decide : (8#64 : BitVec 64) ≠ 0)
   · exact .done _ ⟨hr0.trans hre, .inl (hA.next he hm hpc hl hok (hQ (of_decide_eq_false (hc.symm.trans hcs.1))))⟩
 
 /-! ## The GOT slot -/
 
-omit [Host] in
-theorem gotL_ok [Kraken.Labels] : ∀ f ∈ libs, f ∈ runtimeSyms ∧ gotAddr f = (Kraken.Labels.label! (gotL f)).toBitVec := by
+theorem gotL_ok : ∀ f ∈ libs, f ∈ runtimeSyms ∧ gotAddr f = (Kraken.Labels.label! (gotL f)).toBitVec := by
   intro f hf
   simp only [libs, List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, rfl⟩
@@ -287,12 +286,12 @@ theorem stepMalloc {S n r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Na
     (hok : libOk "malloc" A B S1 lim [(0, 16)] [(.rax, r)] fr = true) (hw : run code jumpTargets cts (gotW "malloc" A).i (gotW "malloc" A).S = some [⟨[], S1, .call "malloc" B.i⟩]) (hrt : A.ret = B.i)
     (hdi : S1.reg .rdi = some (.lit n)) (hn : 0 < n ∧ n < 2 ^ 64) (hQ : ∀ g', (∀ j, j ≠ 19 → j ≠ r → g' j = g j) → Q g') :
     Goes k s0 (fun st2 ↦ ∃ x' g2, Pl k c B x' fr F Q g2 st2 ∧ (x'.sp = x.sp ∧ x'.pf = x.pf ∧ x'.lines = x.lines) ∧ (∀ j, j ≠ 19 → j ≠ r → g2 j = g j) ∧
-      ((g2 r = 0 ∧ NullFrom s0 "malloc" st2 ∧ x'.bl = x.bl) ∨ (g2 r ≠ 0 ∧ x'.bl = (g2 r, n) :: x.bl))) st := by
+      ((g2 r = 0 ∧ (NullFrom s0 "malloc" st2 ∧ Host.refuses) ∧ x'.bl = x.bl) ∨ (g2 r ≠ 0 ∧ x'.bl = (g2 r, n) :: x.bl))) st := by
   refine (Pl.enter hp he hA hok hw hrt).bind fun st1 ⟨g1, hA1, h19, hl, hm, hpc, hret, hS, hrsp⟩ ↦ ?_
   unfold libOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   refine Goes.cpsR (P := fun st2 ↦ ∃ σ2, st2.pc = retOf st1.data ∧ (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) ∧ LSt c.dc 16 (Keep c x.σ st1.data.dmem) [(0, 16)] st1.data σ2 st2.data ∧
-      ((reg st2.data .rax = 0 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data) ∨ Got c x.lines x.bl x.sp x.pf x.pv x.σ st1.data.dmem (reg st2.data .rax) n σ2 st2.data))
+      ((reg st2.data .rax = 0 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data ∧ Host.refuses) ∨ Got c x.lines x.bl x.sp x.pf x.pv x.σ st1.data.dmem (reg st2.data .rax) n σ2 st2.data))
     (fun R cont ↦ hS.run.malloc hmal hSi he hrsp hS.df hpc (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hdi]; exact (BitVec.toNat_ofNat ..).trans (Nat.mod_eq_of_lt hn.2)) hn.1
       fun st2 σ2 a1 a2 a3 a4 ↦ cont st2 ⟨σ2, a1, a2, a3, a4⟩) ?_
   rintro st2 ⟨σ2, hpc2, hsv, hL, hans⟩ hre hr0
@@ -305,8 +304,8 @@ theorem stepMalloc {S n r : Nat} {lim : List (Nat × Nat × Nat)} {cts : List Na
   have fin : ∀ x' : Rx, x'.Run c st2.data → (∀ b ∈ x.bl, b ∈ x'.bl) → Pl k c B x' fr F Q (gC [] [(.rax, r)] [] ((gotW "malloc" A).envAt k g1 st.data) st2.data) st2 := fun x' hR' hb ↦
     TAt.backG hok.2 he hA1 h19 hm hS.run hS.df hrsp hL' (fun _ h ↦ (h.elim id id).elim) hsv (hpc2.trans hret) hok.1.1.1.2
       ⟨hS.after he hR' hL' (fun b hb' ↦ ⟨hb', hb b hb', fun _ _ ↦ ⟨id, id⟩⟩) hS.dep (fun _ h ↦ (h.elim id id).elim) hok.1.1.2, hQ _ hgl⟩
-  rcases hans with ⟨h0, hR'⟩ | ⟨h0, hR', -⟩
-  · exact .done ⟨{ x with σ := σ2 }, _, fin _ hR' fun _ h ↦ h, ⟨rfl, rfl, rfl⟩, hgl, .inl ⟨hgr.trans h0, ⟨st1, ⟨hr0, hpc, hpc2.symm⟩, hre, by rw [hL.rsp, hrsp, BitVec.add_assoc]; rfl, h0⟩, rfl⟩⟩
+  rcases hans with ⟨h0, hR', why⟩ | ⟨h0, hR', -⟩
+  · exact .done ⟨{ x with σ := σ2 }, _, fin _ hR' fun _ h ↦ h, ⟨rfl, rfl, rfl⟩, hgl, .inl ⟨hgr.trans h0, ⟨⟨st1, ⟨hr0, hpc, hpc2.symm⟩, hre, by rw [hL.rsp, hrsp, BitVec.add_assoc]; rfl, h0⟩, why⟩, rfl⟩⟩
   · exact .done ⟨{ x with σ := σ2, bl := (reg st2.data .rax, n) :: x.bl }, _, fin _ hR' fun _ h ↦ List.mem_cons_of_mem _ h, ⟨rfl, rfl, rfl⟩, hgl, .inr ⟨by rw [hgr]; exact h0, by rw [hgr]⟩⟩
 
 /-- **A call of `calloc`** for `n` zero bytes, the answer in the ghost `r`. -/
@@ -314,12 +313,12 @@ theorem stepCalloc {S n n1 n2 r : Nat} {lim : List (Nat × Nat × Nat)} {cts : L
     (hok : libOk "calloc" A B S1 lim [(0, 16)] [(.rax, r)] fr = true) (hw : run code jumpTargets cts (gotW "calloc" A).i (gotW "calloc" A).S = some [⟨[], S1, .call "calloc" B.i⟩]) (hrt : A.ret = B.i)
     (hdi : S1.reg .rdi = some (.lit n1) ∧ S1.reg .rsi = some (.lit n2)) (hn : 0 < n ∧ n1 < 2 ^ 64 ∧ n2 < 2 ^ 64 ∧ n1 * n2 = n) (hQ : ∀ g', (∀ j, j ≠ 19 → j ≠ r → g' j = g j) → Q g') :
     Goes k s0 (fun st2 ↦ ∃ x' g2, Pl k c B x' fr F Q g2 st2 ∧ (x'.sp = x.sp ∧ x'.pf = x.pf ∧ x'.lines = x.lines) ∧ (∀ j, j ≠ 19 → j ≠ r → g2 j = g j) ∧
-      ((g2 r = 0 ∧ NullFrom s0 "calloc" st2 ∧ x'.bl = x.bl) ∨ (g2 r ≠ 0 ∧ x'.bl = (g2 r, n) :: x.bl ∧ BytesAt st2.data.dmem (g2 r) (List.replicate n 0)))) st := by
+      ((g2 r = 0 ∧ (NullFrom s0 "calloc" st2 ∧ Host.refuses) ∧ x'.bl = x.bl) ∨ (g2 r ≠ 0 ∧ x'.bl = (g2 r, n) :: x.bl ∧ BytesAt st2.data.dmem (g2 r) (List.replicate n 0)))) st := by
   refine (Pl.enter hp he hA hok hw hrt).bind fun st1 ⟨g1, hA1, h19, hl, hm, hpc, hret, hS, hrsp⟩ ↦ ?_
   unfold libOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   refine Goes.cpsR (P := fun st2 ↦ ∃ σ2, st2.pc = retOf st1.data ∧ (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) ∧ LSt c.dc 16 (Keep c x.σ st1.data.dmem) [(0, 16)] st1.data σ2 st2.data ∧
-      ((reg st2.data .rax = 0 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data) ∨
+      ((reg st2.data .rax = 0 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data ∧ Host.refuses) ∨
         (Got c x.lines x.bl x.sp x.pf x.pv x.σ st1.data.dmem (reg st2.data .rax) n σ2 st2.data ∧ BytesAt st2.data.dmem (reg st2.data .rax) (List.replicate n 0))))
     (fun R cont ↦ hS.run.calloc hca hSi he hrsp hS.df hpc (by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hdi.1, show reg st1.data .rsi = _ from hm.regs .rsi _ hdi.2]
@@ -336,8 +335,8 @@ theorem stepCalloc {S n n1 n2 r : Nat} {lim : List (Nat × Nat × Nat)} {cts : L
   have fin : ∀ x' : Rx, x'.Run c st2.data → (∀ b ∈ x.bl, b ∈ x'.bl) → Pl k c B x' fr F Q (gC [] [(.rax, r)] [] ((gotW "calloc" A).envAt k g1 st.data) st2.data) st2 := fun x' hR' hb ↦
     TAt.backG hok.2 he hA1 h19 hm hS.run hS.df hrsp hL' (fun _ h ↦ (h.elim id id).elim) hsv (hpc2.trans hret) hok.1.1.1.2
       ⟨hS.after he hR' hL' (fun b hb' ↦ ⟨hb', hb b hb', fun _ _ ↦ ⟨id, id⟩⟩) hS.dep (fun _ h ↦ (h.elim id id).elim) hok.1.1.2, hQ _ hgl⟩
-  rcases hans with ⟨h0, hR'⟩ | ⟨⟨h0, hR', -⟩, hz⟩
-  · exact .done ⟨{ x with σ := σ2 }, _, fin _ hR' fun _ h ↦ h, ⟨rfl, rfl, rfl⟩, hgl, .inl ⟨hgr.trans h0, ⟨st1, ⟨hr0, hpc, hpc2.symm⟩, hre, by rw [hL.rsp, hrsp, BitVec.add_assoc]; rfl, h0⟩, rfl⟩⟩
+  rcases hans with ⟨h0, hR', why⟩ | ⟨⟨h0, hR', -⟩, hz⟩
+  · exact .done ⟨{ x with σ := σ2 }, _, fin _ hR' fun _ h ↦ h, ⟨rfl, rfl, rfl⟩, hgl, .inl ⟨hgr.trans h0, ⟨⟨st1, ⟨hr0, hpc, hpc2.symm⟩, hre, by rw [hL.rsp, hrsp, BitVec.add_assoc]; rfl, h0⟩, why⟩, rfl⟩⟩
   · exact .done ⟨{ x with σ := σ2, bl := (reg st2.data .rax, n) :: x.bl }, _, fin _ hR' fun _ h ↦ List.mem_cons_of_mem _ h, ⟨rfl, rfl, rfl⟩, hgl, .inr ⟨by rw [hgr]; exact h0, by rw [hgr], by rw [hgr]; exact hz⟩⟩
 
 /-- **A call of `free`** on the block `b` of the run; `bl'` are the blocks that stay, and `F` does not depend on `b`. -/

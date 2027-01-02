@@ -120,7 +120,8 @@ structure Room (c : Call) : Prop where
 - What the process has: `run` to `pool`. An earlier call leaves these (`Kept`).
 - What the host and the linked file give: `contracts` to `fits`.
 
-`profile`: `DBG_PROF` is not set, an approved limit of the statement. `fits`: no instruction's hints look at more than `2 ^ 30 - 8` cells; `ValidInput` does not give it. `outside`: the return address is not in the prover's own code. -/
+`profile`: `DBG_PROF` is not set, an approved limit of the statement. `fits`: no instruction's hints look at more than `2 ^ 30 - 8` cells; `ValidInput` does not give it. `outside`: the return address is not in the prover's own code.
+`thread`: the call is made by the host's thread: the thread pointer is `Host.tp`. `back`: the return address is no entry of the C library. -/
 structure Legal [Host] (c : Call) : Prop where
   valid : ValidInput c.x
   input : InputAt c.R c.m.dmem (reg c.m .rdi) c.x
@@ -152,6 +153,8 @@ structure Legal [Host] (c : Call) : Prop where
   mask : PathMaskAt c.m.dmem
   fits : eventsFit c.x.adv = true
   outside : ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf c.m ≠ Host.addrOf (k + i)
+  thread : c.m.fsBase = Host.tp
+  back : ¬ Host.library.entry (retOf c.m)
 
 end Call
 
@@ -349,7 +352,7 @@ def AllPlaced : Prop := ListPlaced ∧ MorePlaced
 def EntryToStart : Prop := ∀ (c : Call) (k : Nat), AllPlaced → Placed Prove.LeanvmProverExecute.code k → c.Legal → Eventually (step1 Host.exe) (AtStart c k) c.start
 
 /-- **`start` at that call**, in the execution `r` from the place `i`: it returns with its postcondition, and with a status in its slot only if a request for memory was refused inside the call; or a request for memory was refused and the code is at a handler for that, or the random bytes do not come. -/
-def StartEndsFrom : Prop := ∀ (c : Call) (k : Nat), AllPlaced → c.Legal → ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r c.rt c.rt.budget e V →
+def StartEndsFrom : Prop := ∀ (c : Call) (k : Nat), AllPlaced → c.Legal → ∀ (r : Nat → MachineState) (V : Seen) (e : BitVec 64), Trace r → (r 0).data.fsBase = Host.tp → HrkCallsOn r c.rt c.rt.budget e V →
   ∀ i, AtStart c k (r i) → ∃ j, i ≤ j ∧ ((BackFrom (r i).data (r j) ∧ StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x (r i).data (r j).data ∧
     (fieldOf (r j).data.dmem (reg (r i).data .rdi) 0 = 2 ^ 64 - 1 → NoMemory r i j)) ∨ (AllocAbort (r j) ∧ NoMemory r i j) ∨ RandomBytesEnd r V e i j)
 

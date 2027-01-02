@@ -46,7 +46,7 @@ namespace Ready
 
 /-- **The runtime and the pool at a later point `d`**, with the runtime at `σ` and the workers' lines `l`, from the
 start `m0`. -/
-structure PastL [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+structure PastL [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs)
     (it : BitVec 64) (m0 : MachineData) (l : Nat → BitVec 64 × Nat) (fr : List (BitVec 64 × Nat)) (Ex : BitVec 64 →
     Prop) (σ : RtState)

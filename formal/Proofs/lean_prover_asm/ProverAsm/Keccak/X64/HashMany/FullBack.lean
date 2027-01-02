@@ -43,7 +43,7 @@ def keptWord (w : Write) : Bool :=
     (w.r != 9 || Full.fullLim.all fun q => w.off + w.n ≤ q.2.1 || q.2.2 ≤ w.off)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After the 4-way Keccak-f**: block `b` of group `G` absorbed, each state's lanes at
 `Full.inLoc`. -/
@@ -75,7 +75,7 @@ theorem full_labels : fullC.labels.all (fun p => fullC.labels.lookup p.1 == some
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_pure {E1 E2 : Env} (hv : E1.vars = E2.vars) (hr : E1.regions = E2.regions) :
     ∀ {s : Sym}, pureS s = true → s.eval E1 = s.eval E2
@@ -105,7 +105,7 @@ theorem load_known {E : Env} {S : SState} {d : MachineData} (hm : Match E S d) {
 theorem eval_vreg_renEnv (E : Env) (π ro : List Nat) (r : RegMm) (j : Nat) :
     (Sym.vreg r j).eval (renEnv E π ro) = lane64 (E.zmms r) j := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem load_renEnv {E : Env} {π ro : List Nat} {i j : Nat} (h : π[i]? = some j) (o n : Nat) :
     (renEnv E π ro).load i o n = E.load j o n := by
   unfold Env.load
@@ -137,17 +137,17 @@ theorem inSym_envOf {E : Env} {d : MachineData} {ro : List Nat} (j : Nat) (L : L
       base_renEnv E πF ro (show πF[0]? = some 9 from rfl)]
     rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem laneAt_lt {s : KeccakState} {i : Nat} (hi : i < 25) : laneAt s i = s[i].toBitVec := by
   simp [laneAt, hi]
 
 end
 
 /-- The four states' lanes of `FullP`, lane `i` of state `j`. -/
-def preV [Kraken.Labels] (m0 : MachineData) (G b : Nat) : Vector (Vector UInt64 4) 25 :=
+def preV [Host] (m0 : MachineData) (G b : Nat) : Vector (Vector UInt64 4) 25 :=
   Vector.ofFn fun i => Vector.ofFn fun j => (preState m0 G b j)[i]
 
-theorem proj_preV [Kraken.Labels] (m0 : MachineData) (G b : Nat) (j : Fin 4) :
+theorem proj_preV [Host] (m0 : MachineData) (G b : Nat) (j : Fin 4) :
     proj j (preV m0 G b) = preState m0 G b j :=
   Vector.ext fun i hi => by simp [proj, preV]
 

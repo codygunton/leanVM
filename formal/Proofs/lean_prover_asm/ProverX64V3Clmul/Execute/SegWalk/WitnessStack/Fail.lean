@@ -36,7 +36,7 @@ open FrameAddress (Out NoH frameBytes frame_sub frame_byte RcIns rc_frame scratc
 /-- **After the pop, failing**: the pop's ghosts, the direction flag, the run within `MAX_CELLS`;
 the model's pop failing with `f`; the machine stepped from the entry to `s0` handing out the blocks
 `ef`, the fault in the result at `ro(%rsp)` (`FaultAt`, `ef` its message's). -/
-def PFail [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (b len ro : Nat)
+def PFail [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (b len ro : Nat)
     (s0 : SegMem GPow) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhP c r sp b len g ∧ d.df = false ∧ b + len ≤ maxCells ∧
     ∃ f, popStream r.streams c.sid len = .error f ∧ ∃ σ1 h1 tb1 ef,
@@ -386,7 +386,7 @@ theorem wordOf_add4 (d : DataMem) (a : BitVec 64) (n n' : Nat) :
 
 omit [Host] in
 /-- **A result's tag test**: not `-1` (an `Err`), the tag's `u32` `t` the low half of ghost `j`. -/
-theorem tagT_eval [Kraken.Labels] {env : Env} {j t : Nat} (h : (env.vars j).toNat % 2 ^ 32 = t) :
+theorem tagT_eval [Host] {env : Env} {j t : Nat} (h : (env.vars j).toNat % 2 ^ 32 = t) :
     (SBool.not (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var j))
       (.lit 18446744073709551615))).eval env = !decide (t = 2 ^ 32 - 1) := by
   have ht : t < 2 ^ 32 := h ▸ Nat.mod_lt _ (by decide)

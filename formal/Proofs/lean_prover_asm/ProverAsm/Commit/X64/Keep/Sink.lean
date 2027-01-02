@@ -55,7 +55,7 @@ its environment's word mapped and not wrapping, the machine reaches `absorb`'s e
 under any step relation that takes every step reading only `Rd`, which holds the return address and the environment's
 word (the walk writes nothing). -/
 theorem closure_tailR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {k : Nat} (hp : Placed code k)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {k : Nat} (hp : Placed code k)
     (hk : Kraken.Labels.label! closureLabel = Host.addrOf k)
     {m : MachineData} (hrm : Mapped m.dmem (rspOf m) 8) (hrnw : NoWrap (rspOf m) 8)
     (hdm : Mapped m.dmem (reg m .rdi) 8) (hdnw : NoWrap (reg m .rdi) 8)

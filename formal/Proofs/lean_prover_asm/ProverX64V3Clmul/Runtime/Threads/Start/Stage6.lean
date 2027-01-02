@@ -208,7 +208,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
       (∀ q, Call.wr (L.tb i) g s' q → libWr rt (fun _ ↦ InRange ((L.tb i) + L.errnoOff) 4) s'.data q) ∧
       (∀ Q, LibCallAt rt Call "pthread_setspecific" noBytes (fun _ ↦ InRange ((L.tb i) + L.errnoOff) 4) noBytes
         (fun m ↦ K g (keyOf m)) (startKeep Call B K g) g s' Q → Call.call (L.tb i) g s' Q) ∧
-      (Call.call (L.tb i) g s' (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call (L.tb i) g s' Q → Q g' st') :=
+      (Call.call (L.tb i) g s' (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s'.data.fsBase ∧ ∀ Q, Call.call (L.tb i) g s' Q → Q g' st') :=
     start_cut (Lg := Lg') hL.start hlm
       (fun _ _ _ h ↦ h.elim (fun h ↦ absurd h.1 hL.spec_ne.1) (fun h ↦ h.2))
       fun _ _ _ h ↦ startIn_setspecific h

@@ -52,7 +52,7 @@ theorem and_not1 (x : BitVec 64) :
       simp [h1, Nat.add_comm]
 
 /-- A GOT slot is apart from `n > 0` bytes that hold none of its bytes. -/
-theorem apart_got [Kraken.Labels] {a : BitVec 64} {n : Nat} {l : Label} (hl : l ∈ runtimeSyms)
+theorem apart_got [Host] {a : BitVec 64} {n : Nat} {l : Label} (hl : l ∈ runtimeSyms)
     (hn : 0 < n) (hnw : NoWrap a n) (hg : GotApart a n) :
     Apart a n (gotAddr l) 8 :=
   apart_of_ne hn (by omega) hnw fun i hi j hj he ↦ hg l hl j hj (by rw [← he]; exact inRange_add hnw hi)

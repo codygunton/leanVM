@@ -66,7 +66,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 cases do not say `¬ lib st.pc`: at a place of the C library a state of the
 opening's `J` is at `drain`'s call or at the futex wake, not at a step of the library's own code. With `QuietOpen` it
 is `quiet` with `¬ lib st.pc`. -/
-def SeqOffLib.Open [Kraken.Labels] (lib : Int64 → Prop) (rt : Runtime) (S : Nat) (m : MachineData)
+def SeqOffLib.Open (lib : Int64 → Prop) (rt : Runtime) (S : Nat) (m : MachineData)
     (J : MachineState → Prop) (μ : MachineState → Nat) : Prop :=
   ∀ st, J st → lib st.pc →
     (st.pc = Kraken.label! drainLabel ∧ rspOf st.data = rspOf m ∧ reg st.data .rdi = reg m .rdi) ∨
@@ -75,12 +75,12 @@ def SeqOffLib.Open [Kraken.Labels] (lib : Int64 → Prop) (rt : Runtime) (S : Na
       ∀ st', RetOf (fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) st.data st' → J st' ∧ μ st' < μ st
 
 /-- The bytes that no other thread writes while thread 0 opens a dispatch (`QuietOpen.others`). -/
-def OpenKeep [Kraken.Labels] (S : Nat) (slot priv : BitVec 64 → Prop) (mc : MachineData) (q : BitVec 64) : Prop :=
+def OpenKeep (S : Nat) (slot priv : BitVec 64 → Prop) (mc : MachineData) (q : BitVec 64) : Prop :=
   slot q ∨ priv q ∨ scratchRet mc (S + drainFrame) q ∨ InRange (reg mc .rdi) 8 q ∨
     InRange (reg mc .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1
 
 /-- **Thread 0's rely at the move `m` while it opens a dispatch**: what the others do to its view is `OthersOpen`. -/
-def ORely [Kraken.Labels] (r : Run (arch lib Call Spawn)) (S T : Nat) (wp : BitVec 64) (σ : RtState)
+def ORely (r : Run (arch lib Call Spawn)) (S T : Nat) (wp : BitVec 64) (σ : RtState)
     (slot priv : BitVec 64 → Prop) (mc : MachineData) (m : Nat) : Prop :=
   OthersOpen T (reg mc .rdi) wp σ.thr (rspOf mc) (OpenKeep S slot priv mc)
     ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)
@@ -121,7 +121,7 @@ theorem wake_succ {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off)
           Call.own S.lib q ∨ Call.own g' q) ∧ SavedOff (fun q ↦ Call.own S.lib q ∨ Call.own g' q ∨ False) m m' ∧
           m'.df = false) (view t.st S.mem).data x.1)
         (.inl ⟨hl, (hiff _).2 ⟨hW.1, hW.2.1, hW.2.2.1, hW.2.2.2.1, hW.2.2.2.2.1, hW.2.2.2.2.2.1,
-          hW.2.2.2.2.2.2.1, fun g' st' hr es hes ↦
+          hW.2.2.2.2.2.2.1, fun g' st' hr _ es hes ↦
             ⟨hes, hr.1, hr.2.1, hr.2.2.1, ⟨hr.2.2.2.1.1, fun q hq ↦ hr.2.2.2.1.2 q fun h ↦ hq (.inr h)⟩,
               hr.2.2.2.2.2.1⟩⟩⟩)
     · exact absurd (hpc ▸ hsys) hnl

@@ -189,7 +189,7 @@ theorem iter (hp : KOn ρ k c la) (Cl : SegKeccakCallees ρ c.rt c.S) {mo : Vect
 
 omit [Host] in
 /-- **A shift left by a literal** of a small `n`, as `n · 2^s`. -/
-theorem shl_ofNat [Kraken.Labels] {env : Env} {i n s : Nat} (h : env.vars i = BitVec.ofNat 64 n)
+theorem shl_ofNat [Host] {env : Env} {i n s : Nat} (h : env.vars i = BitVec.ofNat 64 n)
     (hs : shiftCount .W64 (BitVec.ofNat 64 s) = s) :
     (Sym.bin .shl .W64 (.var i) (.lit s)).eval env = BitVec.ofNat 64 (n * 2 ^ s) := by
   show BinOp.apply .shl .W64 (env.vars i) (BitVec.ofNat 64 s) = _

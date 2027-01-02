@@ -46,7 +46,7 @@ theorem clmulRodata_sub : ∀ t ∈ ProverAsm.Statement.Bus.clmulRodata,
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ ht)))))
 
 section
-variable [Kraken.Labels] {kind : ProverAsm.Model.Witness.Tables.TableKind} {y : FillEnv}
+variable [Host] {kind : ProverAsm.Model.Witness.Tables.TableKind} {y : FillEnv}
 
 /-- A byte of `clmul`'s tables is one of the fills' read-only data. -/
 theorem clmul_rodata {p : BitVec 64} (h : InRegions

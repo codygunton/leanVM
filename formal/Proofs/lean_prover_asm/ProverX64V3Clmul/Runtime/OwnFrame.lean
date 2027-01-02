@@ -45,7 +45,7 @@ def CallKeeps (F : BitVec 64 → Prop) (σ σ' : RtState) (m m' : MachineData) :
 def StoreOff (Ro : BitVec 64 → Prop) (σ : RtState) (m m' : MachineData) : Prop := ∀ p, σ.own p ∨ Ro p → m'.dmem.get? p = m.dmem.get? p
 
 /-- **What a callee returns with**: the caller's bytes `F` and the read-only bytes `Ro` as `CallKeeps`, the runtime's state in the new memory, and the bytes of `Ro` with their values. -/
-def CallOk [Kraken.Labels] (rt : Runtime) (F Ro : BitVec 64 → Prop) (σ σ' : RtState) (m m' : MachineData) : Prop :=
+def CallOk [Host] (rt : Runtime) (F Ro : BitVec 64 → Prop) (σ σ' : RtState) (m m' : MachineData) : Prop :=
   CallKeeps (fun p ↦ F p ∨ Ro p) σ σ' m m' ∧ RtAt rt σ' m'.dmem ∧ ∀ p, Ro p → m'.dmem.get? p = m.dmem.get? p
 
 /-- Each instruction at a directive of `B` is a call, or it does not write RSP or the direction flag and is no return. -/
@@ -72,9 +72,9 @@ theorem FlatOn.or {code : List Directive} {B B' : Nat → Prop} (h : FlatOn code
   fun j ins hb hj ↦ hb.elim (h j ins · hj) (h' j ins · hj)
 
 section contracts
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {F : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {F : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A callee that does not call the runtime. -/
 theorem CallKeeps.of_saved (h : Saved m m') (hdf : m.df = false → m'.df = false) : CallKeeps F σ σ m m' :=
   ⟨hdf, fun p _ h1 h2 ↦ ⟨h.2 p h1, h2⟩⟩
@@ -142,7 +142,9 @@ private theorem step_keeps (hp : Placed code k) (ht : Trace t) {j : Nat} {ins : 
     Sp (rspOf (t n).data) (t n).data.df (t (n + 1)).data ∧ Kept (t n).data.dmem (t (n + 1)).data.dmem := by
   rw [hc, Bool.or_false] at hf
   rcases ht n with ⟨⟨Q, hs⟩, hto⟩ | ⟨-, e⟩
-  · exact ⟨(hto _ (step1_flat (prog_get hp hj) hf hpc hs)).2, hto _ (step1_mapped hs)⟩
+  · have hl : ¬ Host.library.entry (t n).pc := hpc ▸ instr_off (prog_get hp hj)
+    have h1 := (hs.resolve_left fun h ↦ hl h.1).2
+    exact ⟨(hto _ (.inr ⟨hl, step1_flat (prog_get hp hj) hf hpc h1⟩)).2, hto _ (.inr ⟨hl, step1_mapped h1⟩)⟩
   · rw [e]
     exact ⟨⟨rfl, rfl⟩, fun _ h ↦ h⟩
 
@@ -152,8 +154,10 @@ private theorem call_keeps (hp : Placed code k) (ht : Trace t) {j : Nat} {ins : 
     (Sp (rspOf (t n).data - 8#64) (t n).data.df (t (n + 1)).data ∧ Kept (t n).data.dmem (t (n + 1)).data.dmem ∧
       SameOutside (t n).data.dmem (t (n + 1)).data.dmem (InRange (rspOf (t n).data - 8#64) 8)) ∨ ∀ r, n ≤ r → t r = t n := by
   rcases ht n with ⟨⟨Q, hs⟩, hto⟩ | ⟨hn, e⟩
-  · have h := hto _ (step1_call (prog_get hp hj) hc hpc hs)
-    exact .inl ⟨h.2.1, hto _ (step1_mapped hs), h.2.2⟩
+  · have hl : ¬ Host.library.entry (t n).pc := hpc ▸ instr_off (prog_get hp hj)
+    have h1 := (hs.resolve_left fun h ↦ hl h.1).2
+    have h := hto _ (.inr ⟨hl, step1_call (prog_get hp hj) hc hpc h1⟩)
+    exact .inl ⟨h.2.1, hto _ (.inr ⟨hl, step1_mapped h1⟩), h.2.2⟩
   · refine .inr fun r hr ↦ ?_
     induction r, hr using Nat.le_induction with
     | base => rfl
@@ -186,7 +190,7 @@ theorem OwnRun.frame (hp : Placed code k) (ht : Trace t) (hB : FlatOn code B) (h
 
 omit [Host] in
 /-- The runtime's state survives a change of memory that keeps the mapped bytes, its own bytes, and its GOT slots. -/
-theorem _root_.ProverAsm.Runtime.RtAt.of_keep [Kraken.Labels] {rt : Runtime} {d d' : DataMem} (h : RtAt rt σ d) (hk : Kept d d') (ho : ∀ p, σ.own p → d'.get? p = d.get? p)
+theorem _root_.ProverAsm.Runtime.RtAt.of_keep [Host] {rt : Runtime} {d d' : DataMem} (h : RtAt rt σ d) (hk : Kept d d') (ho : ∀ p, σ.own p → d'.get? p = d.get? p)
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ d' :=
   ⟨rt.inv_frame σ d d' h.1 ho, ⟨h.2.1.1, h.2.1.2.1, fun b hb ↦ ⟨fun i hi ↦ hk _ ((h.2.1.2.2 b hb).1 i hi), (h.2.1.2.2 b hb).2⟩⟩,
     fun l hl ↦ ⟨(h.2.2.1 l hl).1.of_agree (hg l hl), (h.2.2.1 l hl).2⟩, h.2.2.2⟩

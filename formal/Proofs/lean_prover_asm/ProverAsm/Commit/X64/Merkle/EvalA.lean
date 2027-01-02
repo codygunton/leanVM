@@ -56,13 +56,13 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_shl3 (a : Sym) : (shl3S a).eval env = a.eval env <<< 3 := by
   simp only [shl3S, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_shl3 {x : BitVec 64} (h : 8 * x.toNat < 2 ^ 64) : (x <<< 3).toNat = 8 * x.toNat := by
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
   omega

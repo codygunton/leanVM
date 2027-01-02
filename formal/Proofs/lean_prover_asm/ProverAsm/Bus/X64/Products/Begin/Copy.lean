@@ -182,7 +182,7 @@ theorem allOf_imp {α : Type} {P Q : α → Prop} (h : ∀ a, P a → Q a) : ∀
 @[expose] public section
 
 section mid
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
   (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat))
 
 /-- **`t` runs of `N` are copied** from `src` into the new block at `buf`, since the state `d0`: the frame is the same but for the new block's address, and so are the other held blocks and the regions that
@@ -741,7 +741,7 @@ theorem copied (K : CloneWalks c) (H : Home rt S σ T pool wp tb cell sc blocks 
     cases c.lenR12 <;> exact ⟨rfl, rfl⟩
   refine malloc_step H hmal hSr h hpc (n := 16 * N) (by rw [hdi, BitVec.toNat_ofNat]; omega) (by omega) hr fun st1 σ'' own' hc hk ha ↦ ?_
   have h14' := (ha.regs .r14 rfl).trans h14
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
   · have hrs : c.back.regions (gh m0 c st1.data 0 [src.1]) = frameReg m0 :: [] := rfl
     refine tmpl_walk H hk hp K.back hrs (fun _ hr ↦ by cases hr) .nil (ha.pc.trans hret) (fun p hp' ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
       (fun _ h ↦ by cases h) ⟨rfl, trivial, trivial⟩ (Reaches.refl _) ⟨fun st2 hl hr2 ↦ .done _ (stop _ ?_), fun st2 hl _ ↦ ?_, trivial⟩
@@ -759,7 +759,7 @@ theorem copied (K : CloneWalks c) (H : Home rt S σ T pool wp tb cell sc blocks 
         · exact hx
         · exact h14'
     · obtain ⟨i, hi, e⟩ := hi
-      refine refused (clone_sites i hi) rfl (.inl ⟨hl.2.2.1, ?_⟩) ?_
+      refine refused (clone_sites i hi) rfl (.inl ⟨hl.2.2.1, ?_, why⟩) ?_
       · rw [tmpl_reg hl (has_reg K.bNr.1 (p := (.rdi, .lit 8)) (.tail _ (.head _)))]
         exact (by decide : BitVec.ofNat 64 8 ≠ 0)
       · rw [← e, ← hret]

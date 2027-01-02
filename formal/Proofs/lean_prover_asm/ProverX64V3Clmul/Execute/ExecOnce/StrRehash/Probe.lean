@@ -29,7 +29,7 @@ open ProverX64V3Clmul.DropGlue.Seg (blsr_lo)
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {b G i s : Nat}
 
 /-- **A group of the new table**, in a walk's region 1. -/

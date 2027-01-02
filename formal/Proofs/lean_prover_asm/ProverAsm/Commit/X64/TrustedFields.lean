@@ -135,7 +135,7 @@ theorem layersMore_of [Kraken.Labels] {S : Nat} {a : RunLayersArgs} {m : Machine
 
 omit [Host] in
 /-- The rows that a call must leave right are rows of the sub-block. -/
-theorem rowsOut_lt [Kraken.Labels] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m : MachineData}
+theorem rowsOut_lt [Host] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m : MachineData}
     (h : RunLayersLivePre S D ev tb a m) {r : Nat} (hr : r ∈ a.rowsOut) : r < 2 ^ (a.N - a.outer) := by
   have hl := h.live
   unfold RunLayersArgs.rowsOut at hr

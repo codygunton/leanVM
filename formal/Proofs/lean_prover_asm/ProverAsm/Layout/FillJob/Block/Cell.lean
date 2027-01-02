@@ -59,7 +59,7 @@ theorem cellOff_eval (c : Nat) :
   omega
 
 /-- A `test`-and-`cmove` of a word with itself: the word is `0`. -/
-theorem andSelf_eq0 [Kraken.Labels] (env : Env) (e : Sym) :
+theorem andSelf_eq0 [Host] (env : Env) (e : Sym) :
     (SBool.cmp .eq .W64 (.bin .and .W64 e e) (.lit 0)).eval env = decide (e.eval env = 0) := by
   simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low, ext]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
@@ -67,7 +67,7 @@ theorem andSelf_eq0 [Kraken.Labels] (env : Env) (e : Sym) :
 /-! ## The cell -/
 
 section
-variable [Kraken.Labels] (sh : Shape) (B : Blk)
+variable [Host] (sh : Shape) (B : Blk)
 
 /-- **Cell `c`'s word at `a`** at the start: its 24 bytes, not wrapping, read (the memory's or the read-only
 data's). -/
@@ -95,7 +95,7 @@ theorem limb_bytes {d : DataMem} {a : BitVec 64} {x : E} (h : BytesAt d a x.toBy
   | 0 | 1 | 2 => rfl
 
 section
-variable [Kraken.Labels] {sh : Shape} {B : Blk}
+variable [Host] {sh : Shape} {B : Blk}
 
 /-- **A cell of a page**: in the page, at `32 (c mod 2^16)`. -/
 theorem cellIn_page {ma : BitVec 64}
@@ -170,7 +170,7 @@ theorem pageLt_eval {p n : Nat} (hp : p < 2 ^ 64) (hn : n < 2 ^ 64) :
 
 /-- **A cell's page below the pages' count**, as the walks test it (`cmpq`, `jae`), from `fp`, the offset and the
 count. -/
-theorem pageCond_eval [Kraken.Labels] {env : Env} {a b c : Sym} {x y n : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
+theorem pageCond_eval [Host] {env : Env} {a b c : Sym} {x y n : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
     (hb : b.eval env = BitVec.ofNat 64 y) (hc : c.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.bin .add .W64 a b)) (.lit 16)) c)).eval env =
       !decide (ProverAsm.Model.Witness.Tables.addU32 x y / 2 ^ 16 < n) := by
@@ -194,7 +194,7 @@ theorem pageOr_ge {B : Blk} {p : Nat} (h : ¬ p < B.a.mem.pages.size) : pageOr B
 
 /-- **A cell's address in its page**, as the walks compute it (`testq`, `cmove` of `Cell::UNWRITTEN`), from the
 page's address. -/
-theorem cellAddr_eval [Kraken.Labels] (env : Env) {pg : Sym} {c : Nat}
+theorem cellAddr_eval [Host] (env : Env) {pg : Sym} {c : Nat}
     (ix : Sym) (hix : ix.eval env = BitVec.ofNat 64 c) :
     (Sym.ite (.cmp .eq .W64 (.bin .and .W64 pg pg) (.lit 0)) (.label unwrittenCellLabel)
       (.bin .add .W64 pg (.bin .shl .W32 (.un (.zext .W16) .W32 ix) (.lit 5)))).eval env =
@@ -210,7 +210,7 @@ theorem cellAddr_eval [Kraken.Labels] (env : Env) {pg : Sym} {c : Nat}
     rw [hix, cellOff_eval, add64]
 
 /-- **The cell at its page's address or `Cell::UNWRITTEN`**, from the page's address or `0` (`pageOr`). -/
-theorem cellIn_pageOr [Kraken.Labels] {sh : Shape} {B : Blk} (hpre : B.Pre sh) {ma : BitVec 64}
+theorem cellIn_pageOr [Host] {sh : Shape} {B : Blk} (hpre : B.Pre sh) {ma : BitVec 64}
     (hcells : CellsAt (restrictTo B.m0.dmem B.a.reads) ma B.a.mem B.a.pages B.a.pagesBuf) (c : Nat) :
     CellIn sh B c (if pageOr B (c / 2 ^ 16) = 0 then addrOf unwrittenCellLabel
       else pageOr B (c / 2 ^ 16) + BitVec.ofNat 64 (32 * (c % 2 ^ 16))) := by

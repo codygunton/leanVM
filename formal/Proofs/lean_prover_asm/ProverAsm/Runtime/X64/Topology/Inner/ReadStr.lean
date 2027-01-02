@@ -47,7 +47,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb e : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb e : BitVec 64} {R L : List Blk}
   {m0 m : MachineData} {ex : List (Nat × BitVec 64)} {ws : List (Nat × Nat × BitVec 64)}
 
 /-- **The first read's size is not zero.** -/

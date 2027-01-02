@@ -210,10 +210,10 @@ theorem msg_run {rt : Runtime} {tbs : Nat → BitVec 64} {job : Job} {cell : Bit
     ClaimRunSlots rt S E.T tbs True job cell B (E.K F G) (fun _ ↦ (E.tasksOf F G).R) (E.tasksOf F G).W (E.tasksOf F G).Q (fun _ ↦ 1) Stp e := by
   have hok : (E.tasksOf F G).Ok E.T job.tasks B e := hn ▸ ok hi hpl
   have hl : ∀ (c : Claim) (m m' : MachineData), rspOf m' = rspOf m → Lift (RunStepIn Host.exe rt.loose (Rd (E.tasksOf F G) S (tbs c.worker) c m) (Wr (E.tasksOf F G) S c m))
-      (cl E F G S (tbs c.worker) c m').Rd (cl E F G S (tbs c.worker) c m').Wr := fun c m m' hr s P hs ↦ .inl (step1Acc_iff.mp (hs.mono
+      (cl E F G S (tbs c.worker) c m').Rd (cl E F G S (tbs c.worker) c m').Wr := fun c m m' hr s P hs ↦ .single (.inl (step1Acc_iff.mp (hs.mono
     (fun q hq ↦ by have := (ofClaim_rd q).1 hq; unfold Rd scratchRet at *; rw [hr] at this; exact this) fun q hq ↦ by
       have hq : Wr (E.tasksOf F G) S c m' q := hq
-      unfold Wr scratchRet at *; rw [hr] at hq; exact hq))
+      unfold Wr scratchRet at *; rw [hr] at hq; exact hq)))
   refine SlotTasks.run_of_turns hok (f := 400) (by decide) hS (fun _ m st ↦ AtC k E m st) (fun c m h ↦ ?_) fun c m d st1 st h hat hC h' hb ↦ ?_
   · rw [hd, hn] at h
     rw [hen]

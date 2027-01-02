@@ -249,7 +249,7 @@ theorem stateBytes_nonceBound {bytes : List UInt8} {sponge : Sponge}
 /-! ## Addresses -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem geo_of {m0 : MachineData} (hpre : AbsorbNoncePre m0) : Geo m0 := by
   obtain ⟨⟨hs, hs8, -⟩, ⟨-, hnw, hrs⟩, -, -, hf, hfs, hfr⟩ := hpre

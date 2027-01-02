@@ -80,12 +80,12 @@ theorem wScatter_S1 : wScatter.S1.reg .rax = some (.bin .add .W64 (.lit 4096) (.
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment without regions. -/
 @[expose] def noneEnv (m : MachineData) : Env := noneT.env m [] fun _ ↦ 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem noneT_wf (m : MachineData) : (noneEnv m).WFRo :=
   Tpl.wf_of (t := noneT) (fun _ h ↦ by cases h) (fun r _ _ _ _ _ _ _ hb ↦ by simp at hb)
 
@@ -149,7 +149,7 @@ public theorem word_spec {Rd Wr : BitVec 64 → Prop} {k : Nat} (hp : Placed run
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The prefix's environment: the frame. -/
 @[expose] public def preEnv (m : MachineData) : Env := frameT.env m [(rspOf m, frameBytes)] fun _ ↦ 0
@@ -177,7 +177,7 @@ public structure ScatterPre (m : MachineData) : Prop where
   laneNoWrap : NoWrap (reg m .rdx - 192#64) 4040
   apart : Apart (reg m .rdx - 192#64) 4040 (rspOf m) frameBytes
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem pre_wf {m : MachineData} (h : FrameOk' m) : (preEnv m).WFRo :=
   Tpl.wf_of (t := frameT) (fun e he ↦ by
       simp only [List.mem_singleton] at he; subst he; exact ⟨h.frame, h.noWrap⟩)
@@ -204,7 +204,7 @@ public theorem pre_match {m : MachineData} (h : FrameOk' m) : Match (preEnv m) f
       Option.map_some, Option.getD_some]
     rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem scatter_wf {m : MachineData} (h : ScatterPre m) : (sEnv m).WFRo :=
   Tpl.wf_of (t := scatterT) (fun e he ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at he
@@ -237,21 +237,21 @@ public theorem scatter_match (m : MachineData) : Match (sEnv m) scatterT.S m := 
   · rfl
   · rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem sEnv_vars (m : MachineData) : (sEnv m).vars = sVars m := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem sEnv_base0 (m : MachineData) : (sEnv m).base 0 = rspOf m := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem sEnv_regions1 (m : MachineData) :
     (sEnv m).regions[1]? = some (reg m .rdx - 192#64, 4040) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem preEnv_regions0 (m : MachineData) :
     (preEnv m).regions[0]? = some (rspOf m, frameBytes) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem sEnv_regions0 (m : MachineData) :
     (sEnv m).regions[0]? = some (rspOf m, frameBytes) := rfl
 

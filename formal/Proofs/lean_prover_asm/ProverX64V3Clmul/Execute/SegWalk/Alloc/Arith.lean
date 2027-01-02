@@ -127,7 +127,7 @@ theorem noteS_cov (s : SegMem GPow) (nf nf' : Nat) :
 
 /-! ## The code's values -/
 
-variable [Kraken.Labels] {env : Env} {nf size ns u : Nat}
+variable [Host] {env : Env} {nf size ns u : Nat}
 
 theorem nfS_eval (h37 : env.vars 37 = BitVec.ofNat 64 nf) (hnf : nf < 2 ^ 32) :
     nfS.eval env = BitVec.ofNat 64 nf := by
@@ -167,7 +167,7 @@ theorem nfLtS_eval (h37 : env.vars 37 = BitVec.ofNat 64 nf)
   show CmpOp.apply .ult .W32 (nfS.eval env) (nf'S.eval env) = _
   rw [nfS_eval h37 hnf, nf'S_eval64 h37 h36 hnf, Arith.Put.ult32 hnf hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x >> 6` of a number, at width `w`, the number below `2^w.bits`. -/
 theorem shr6 {w : Width} {x : Nat} (hx : x < 2 ^ w.bits) (hw : w.bits ≤ 64) :
     BinOp.apply .shr w (BitVec.ofNat 64 x) (BitVec.ofNat 64 6) = BitVec.ofNat 64 (x / 64) := by

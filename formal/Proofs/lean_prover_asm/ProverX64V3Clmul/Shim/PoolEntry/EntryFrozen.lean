@@ -28,7 +28,7 @@ open ProverAsm.Contract.Prove.EntryImage
 @[expose] public section
 
 /-- **`SetUp` with `PoolPlacesFrozen`.** -/
-structure SetUpFrozen [Kraken.Labels] (I : Image) (rt : Runtime) (S : Nat) (σ σ' : RtState) (tb : BitVec 64) (off : Nat)
+structure SetUpFrozen [Host] (I : Image) (rt : Runtime) (S : Nat) (σ σ' : RtState) (tb : BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (T : Nat) (p wp : BitVec 64) (m m' : MachineData) : Prop where
   ready : PoolReady σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
   places : PoolPlacesFrozen σ' T p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σ' off line) m'.dmem
@@ -48,7 +48,7 @@ structure SetUpFrozen [Kraken.Labels] (I : Image) (rt : Runtime) (S : Nat) (σ �
   kept : SetupKept S σ σ' tb (.static (poolLabel, 16) :: spawnObjs) m m'
 
 /-- **`LeftReady` with `ReadyStateFrozen`.** -/
-structure LeftReadyFrozen [Kraken.Labels] (I : Image) (rt : Runtime) (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop)
+structure LeftReadyFrozen [Host] (I : Image) (rt : Runtime) (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop)
     (mr : MachineData) : Prop where
   run : RtAt rt σ mr.dmem
   ready : ReadyStateFrozen σ tb cell off M mr.dmem
@@ -60,7 +60,7 @@ structure LeftReadyFrozen [Kraken.Labels] (I : Image) (rt : Runtime) (σ : RtSta
   hole : HoleUnmapped mr.dmem
 
 /-- **`BuildDispatchAt` with `PoolPlacesFrozen`.** -/
-def BuildDispatchAtFrozen [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildDispatchAtFrozen [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (off : Nat) (hold rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let cell := tb + addrOf workerIdDtpoffLabel
   let low := rspOf m - BitVec.ofNat 64 S
@@ -123,7 +123,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {S off T : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat} {M : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {I : Image} {rt : Runtime} {S off T : Nat} {σ σ' : RtState} {tb cell p wp : BitVec 64} {line : BitVec 64 × Nat} {M : BitVec 64 → Prop} {m m' : MachineData}
 
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.SetUp.frozen (h : SetUp I rt S σ σ' tb off line T p wp m m') : SetUpFrozen I rt S σ σ' tb off line T p wp m m' :=
   ⟨h.ready, (poolPlaces_iff.mp h.places).1, h.src, h.main, h.run, h.file, h.loader, h.image, h.hole, h.std, h.random, h.saved, h.kept⟩

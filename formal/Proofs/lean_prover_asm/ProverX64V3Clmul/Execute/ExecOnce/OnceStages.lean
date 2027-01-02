@@ -102,7 +102,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock}
     {σ0 : RtState} {m0 m : MachineData} (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m)
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) : OnceStages Et Ep b tb off S k ks ke Hm x program σ0 m0 m r n := by
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hn : r n = ⟨m, Kraken.label! executeOnceLabel⟩) : OnceStages Et Ep b tb off S k ks ke Hm x program σ0 m0 m r n := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨-, -, -, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced hl hm
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -128,7 +128,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
       hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
       ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre A.own
     rw [← hk] at seed
-    obtain ⟨j, hj, h | ⟨T, r1, t1, h, g1, g2, pb, bl', g3, g4, g5, g6, g7⟩⟩ := seed.along_trace hr hn
+    obtain ⟨j, hj, h | ⟨T, r1, t1, h, g1, g2, pb, bl', g3, g4, g5, g6, g7⟩⟩ := seed.along_trace hr hbase hn
     · exact ⟨j, hj, .inl (stop_on (h.resolve_right fun hn ↦ hn (runs j)))⟩
     · exact ⟨j, hj, .inr ⟨P, hP, T, r1, t1, h, g1, g2, pb, bl', g3, g4, g5, g6, g7.1⟩⟩
   refine ⟨seed, ?_, ?_, ?_⟩
@@ -148,7 +148,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
       intro q hq
       simp only [runRoData, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl <;> exact A.loaded.align (by decide +kernel)
-    obtain ⟨j', hj', hpc', hret, σ, hw⟩ := (SegRun.Top.Serial.segRun_walk hks pools B.contracts.1 (by omega) (by omega) (hw (fun _ ↦ False) fun _ h ↦ h.elim) hsh hpw).along_trace hr (i := j) (by rw [← hpc])
+    obtain ⟨j', hj', hpc', hret, σ, hw⟩ := (SegRun.Top.Serial.segRun_walk hks pools B.contracts.1 (by omega) (by omega) (hw (fun _ ↦ False) fun _ h ↦ h.elim) hsh hpw).along_trace hr hbase (i := j) (by rw [← hpc])
     have hc := serial_walk (W (by omega)) hser (.refl _) .first hw
     rw [← hpc'] at hc
     refine ⟨j', by omega, .inr ⟨hpc'.trans le, hret, _, σ, bl', t', ?_, hc⟩⟩
@@ -159,12 +159,12 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
       hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
       ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
     rw [← hk] at seed
-    obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn
+    obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hbase hn
     · exact ⟨j, hj, .inl (stop_on (h.resolve_right fun hn ↦ hn (runs j)))⟩
     obtain ⟨c, hc, hcj, hcold, hcut⟩ := call_cuts_tight (rt := b.rt) (Sl := b.rt.budget)
       (Stop := fun st ↦ (JoinStop st ∨ SetupStopOf Et' Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hks c2 c3 A.loaded A.made hv hser
       B.contracts B.df h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h) hGw (hn ▸ hr.runs hj) h
-    obtain ⟨j', hj', h | h | ⟨s, t1, yp, p, len, hb, h, -⟩⟩ := hcut.along_trace hr rfl
+    obtain ⟨j', hj', h | h | ⟨s, t1, yp, p, len, hb, h, -⟩⟩ := hcut.along_trace hr hbase rfl
     · exact ⟨j', by omega, .inr ⟨c, hc, .inl h⟩⟩
     · exact ⟨j', by omega, .inl (.inl h)⟩
     replace hc : RunCallTight b.rt tb off S ks x program m c := hc
@@ -191,7 +191,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
       hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
       ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
     rw [← hk] at seed
-    obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn
+    obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hbase hn
     · exact ⟨j, hj, .inl (stop_on (h.resolve_right fun hn ↦ hn (runs j)))⟩
     obtain ⟨c, hc, hcj, hcold, hpool⟩ := call_tight (rt := b.rt) (Sl := b.rt.budget) hks c2 c3 A.loaded B.contracts B.df h1 h2 h3 hGw (hn ▸ hr.runs hj) h
     replace hc : RunCallTight b.rt tb off S ks x program m c := hc
@@ -203,7 +203,7 @@ theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit
     rw [← C.plan, ← C.seed] at hfit
     rw [← C.tls] at L1
     obtain ⟨j', hj', h | ⟨c', a1, a2, h⟩⟩ := segRun_each (U := PoolUninit b.m0.dmem) (Stop := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st)
-      (Setup := fun st ↦ PoolStopOf Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hr hcj c2.merge (by rw [C.rt]; exact .of_contracts B.contracts) hfit (hK ▸ ⟨tightKit_bare R', hnl⟩) L1 F C.pre
+      (Setup := fun st ↦ PoolStopOf Ep' b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hr hbase hcj c2.merge (by rw [C.rt]; exact .of_contracts B.contracts) hfit (hK ▸ ⟨tightKit_bare R', hnl⟩) L1 F C.pre
       (by rw [C.rt, C.tls]; exact B.contracts.1) (by rw [C.stack]; omega) hpool (C.seed ▸ loopBy_seed) (C.seed ▸ ShortBy.start hv A.made) (fun hw ↦ cold (hcold hw)) (fun _ h ↦ .inl (.inl h))
       (fun hu ↦ by rw [C.rt, C.tls]; exact (setupStops_ends (hN hu) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨hu, h⟩).poolEnds)
       (fun hu Si hS h ↦ by

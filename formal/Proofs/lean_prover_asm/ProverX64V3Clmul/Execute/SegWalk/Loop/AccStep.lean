@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame isNone_of_kept not_isNone_of_isSome apart
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {m m' : MachineData}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {m m' : MachineData}
 
 /-- **A frame's writes moved to its gifts.** -/
 theorem frame_mono' {W G W' G' : BitVec 64 → Prop} (h : Frame rt σ σ' W G m m')
@@ -56,7 +56,7 @@ theorem frame_absorb {W G G' : BitVec 64 → Prop}
 
 variable {c : Ctx} {a : Start} {s s' : LS} {eb : List Region}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of the walk's stack off the callees'** (and their return slot) is the frame's. -/
 theorem scratch_split (hrsp : rspOf m = c.R) (hs : StackOk c.m0 c.S) (hS : walkFrame + 8 ≤ c.S)
     {p : BitVec 64} (hp : scratchRet c.m0 c.S p) (hn : ¬ scratchRet m (c.hS + 8) p) :
@@ -90,7 +90,7 @@ theorem scratch_split (hrsp : rspOf m = c.R) (hs : StackOk c.m0 c.S) (hS : walkF
   clear h1 h3 h4 hRe hrsp hw
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The loop's regions: the frame first. -/
 theorem regions_cons (s : LS) : s.regions c = frameReg c.R ::
     (([(c.res, walkResBytes), (c.ra, runBytes), (c.la, 24)] ++
@@ -127,7 +127,7 @@ theorem Acc.byte {m : MachineData} (h : Acc c a s eb m) {b : Region} (hb : b ∈
   · have := (ho _ hp).1
     rwa [base_off] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The segment's own cells depend only on its own ranges. -/
 theorem ownCells_congr {g g' : ProverAsm.Model.Segments.Segment} (h : g.own = g'.own)
     {pg : Nat → BitVec 64} {n : Nat} {p : BitVec 64} (hp : OwnCells g pg n p) : OwnCells g' pg n p := by

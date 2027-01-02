@@ -87,7 +87,7 @@ theorem busLoop_nums (hW : witness? prog input e = some W) (hL : a.L = W.layout)
 end
 
 section
-variable [Kraken.Labels] {own bus : List (BitVec 64 × Nat)} {heap : TranscriptTier.PsHeap} {b : LiveBlocks} {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} {z : List E × E} {mx m : MachineData} {a : BalanceArgs} {s : BusState}
+variable [Host] {own bus : List (BitVec 64 × Nat)} {heap : TranscriptTier.PsHeap} {b : LiveBlocks} {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} {z : List E × E} {mx m : MachineData} {a : BalanceArgs} {s : BusState}
   {q : BitVec 64} {stack : List K} {bufs : DataBufs} {zb : BitVec 64}
 
 /-- **The frame and the blocks have what the stretch reads.** -/

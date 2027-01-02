@@ -62,7 +62,7 @@ structure AtR [Host] (k j : Nat) (R : BitVec 64) (st : MachineState) : Prop wher
   df : st.data.df = false
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment at a test, the return address `ret`. -/
 abbrev freeEnv (R : BitVec 64) (m : MachineData) (ret : BitVec 64) : Env :=
@@ -107,7 +107,7 @@ theorem freeAt_frame {S : Nat} {R q : BitVec 64} (hlo : S + 8 ≤ R.toNat) (hhi 
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {R : BitVec 64} {σ : RtState} {d : DataMem}
+variable [Host] {rt : Runtime} {S : Nat} {R : BitVec 64} {σ : RtState} {d : DataMem}
 
 /-- The header that `RsRt` asks for, in the frame. -/
 theorem FreeAt.rhyp (h : FreeAt rt S R σ d) : RHyp S R (fun _ ↦ False) (R + 1000#64) := by
@@ -200,7 +200,7 @@ variable {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ σE : RtState} {l1 l2 l : Nat
   if F.L = 0 then [] else [(b, 8 * F.L), (pp, 24 * F.L)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `run`'s frame after the append takes a `free`. -/
 theorem LeftOff.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.LeftOff rt l2 m2 σ' pp m D W σ l d) :

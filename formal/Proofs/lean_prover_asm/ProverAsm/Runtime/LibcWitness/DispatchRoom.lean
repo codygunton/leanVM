@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Runtime (RunsLiveJob)
 /-- **The entry `m0` of the one claim** of the dispatch whose sequential view of `drain`'s call is `m`: the claim of all
 tasks on worker `0`, on the stack below `drain`'s frame. Memory is `m`'s off `drain`'s stack and off what a worker's
 start writes, and the runtime is at the same `σ`. -/
-structure AloneAt [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64)
+structure AloneAt [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64)
     (σ : RtState) (m m0 : MachineData) : Prop where
   pre : ClaimPre S job cell (fun _ ↦ True) (fun _ ↦ False) (fun _ _ ↦ True) ⟨0, job.tasks, 0⟩ m0
   rsp : rspOf m0 = rspOf m - 16#64
@@ -153,7 +153,7 @@ theorem dispatch_called (hp : NativeRustcX64.Placed (libcOf { topology := lt, on
     hk _ (.inr (.inr (inRange_ofNat hi (by decide))))
   have hI := hq.enter _ st hJ0 rfl hr0 hdi0 (h1.trans hretx) (by rw [h2, hr0]) h4 h5 (fun q h => hk q (.inl h))
     (fun q h => by rw [hk q (.inr h)]; exact hcm q h) ⟨0, by unfold entryClosed; decide, he0⟩
-  exact (site_run hq hI he0 hx0).mono fun st' ⟨g1, g2, g3, g4⟩ =>
+  exact (Eventually.beside (site_run hq hI he0 hx0)).mono fun st' ⟨g1, g2, g3, g4⟩ =>
     .inr ⟨g1, g2, g3, _, h3, fun q h => hk q (.inr h), g4⟩
 
 /-- `dispatch_called`, from the site's opening to the end of its wait. -/

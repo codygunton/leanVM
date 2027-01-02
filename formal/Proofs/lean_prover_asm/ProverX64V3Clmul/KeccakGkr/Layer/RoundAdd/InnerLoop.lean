@@ -180,7 +180,7 @@ theorem wordAt_keepF {d d' : DataMem} {fb : BitVec 64} {o v : ℕ} (hf : NoWrap 
 
 /-! ## The environment -/
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem innerEnv_load0 {d : MachineData} {rb : ℕ → BitVec 64} {o v : ℕ}
     (h : WordAt d.dmem (reg d .rsp + BitVec.ofNat 64 o) 8 v) :
@@ -197,14 +197,14 @@ theorem slotV_eq {d : MachineData} {rb : ℕ → BitVec 64} {o : ℕ}
     (innerEnv d rb).load 0 o 8 = slotV d o :=
   innerEnv_load0 ⟨hm, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_toNat64 (v : BitVec 64) : BitVec.ofNat 64 v.toNat = v := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 variable {A : Args} {F : PowerField} {a c : ℕ → ℕ} {t : Fin 4 → ℕ → ℕ} {fb : BitVec 64}
   {idx j : ℕ} {acc : ℕ → ℕ → Ymm} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem InnerInv.slotMap (I : InnerInv A F a c t fb idx j acc d) {o : ℕ} (ho : o + 8 ≤ frameLocals) :
     Mapped d.dmem (reg d .rsp + BitVec.ofNat 64 o) 8 := by
   rw [I.rsp]
@@ -212,7 +212,7 @@ theorem InnerInv.slotMap (I : InnerInv A F a c t fb idx j acc d) {o : ℕ} (ho :
   rw [addr_add]
   exact I.fMap _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Each row region is a part of its array. -/
 theorem inner_regs_of (I : InnerInv A F a c t fb idx j acc d) (hj : j < 16) :
     ∀ i < 12, ∃ (b : BitVec 64) (n s : ℕ) (f : ℕ → ℕ), WordsAt d.dmem b n f ∧

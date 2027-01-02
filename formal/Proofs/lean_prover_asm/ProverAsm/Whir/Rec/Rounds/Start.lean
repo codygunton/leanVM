@@ -30,18 +30,18 @@ theorem oneR : OneRegion atR recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h
 theorem oneM : OneRegion atM recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
 
 theorem callee_round : "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir13round_msg_lsb" ∈ recCallees := callee_of_site 2278 (by decide +kernel) (by decide +kernel)
-theorem site_alloc : (2260, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by decide +kernel
+theorem site_alloc : (2260, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by heavy_decide
 
 theorem and_same (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by simp [BinOp.apply, ext_W64, low_W64]
 
 /-- A word of memory is some 64-bit value. -/
-theorem word_bv [Kraken.Labels] {d : DataMem} {x : BitVec 64} {v : Nat} (h : WordAt d x 8 v) : ∃ w : BitVec 64, w.toNat = v := by
+theorem word_bv [Host] {d : DataMem} {x : BitVec 64} {v : Nat} (h : WordAt d x 8 v) : ∃ w : BitVec 64, w.toNat = v := by
   have := ProverAsm.Commit.X64.LeafHash.wordOf_lt d x (n := 8) (by decide)
   rw [h.2] at this
   exact ⟨BitVec.ofNat 64 v, toNat64 this⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {i : Nat} {before : LevelState} {level : Whir.Level}
 
 /-- **The number of folds of level `i`** in the configuration's buffer, off the stack. -/
@@ -243,7 +243,7 @@ theorem rounds_start (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
     · exact hf12.word (o := 512) (by decide) (by decide) c16
     · exact hT2.wp
   obtain ⟨okA0, okA1, okA⟩ := wA_ok
-  rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
+  rcases hcase with ⟨h0, why, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
   · -- The allocation was refused.
     refine frame_walk (s0 := st2) H hAr hk2 hS8 hp wA oneA hg2 hpc2 (hreg2 hk2.rsp) hwd2 ⟨trivial, rfl, trivial⟩ (.refl _) ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 _ ↦ absurd ((and_same _).trans h0) (cond_ne hl3.2.1.1), trivial⟩
     have ok := List.all_eq_true.mp okA0 _ (List.mem_singleton_self _)
@@ -256,7 +256,7 @@ theorem rounds_start (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
       · refine hk3.rsp.trans ((ptr_slot oneR hgR 0).trans ?_).symm
         simp [slot]
       · exact leaf_reg hl3 (rgv ok.2)
-    · refine .done _ (.inr (rec_lib (fails := (· = 0)) site_alloc rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
+    · refine .done _ (.inr (rec_lib (fails := (· = 0)) site_alloc rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_, why⟩)))
       rw [leaf_reg hl4 (rgv wR_ok)]
       exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
   · -- The buffer of the challenges.

@@ -118,7 +118,7 @@ end
 /-! ## Frames -/
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The runtime after `free`** of the second of the function's two blocks. -/
 theorem RtNow.free2 {σ' σ'' : RtState} {q1 q : BitVec 64 × Nat} {d1 d2 : MachineData} {S : Nat}

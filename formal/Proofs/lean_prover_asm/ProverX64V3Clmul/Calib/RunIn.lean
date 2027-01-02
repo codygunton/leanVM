@@ -23,7 +23,7 @@ variable [Host] {env : Env} {tr : MachineState → (MachineState → Prop) → P
 /-- **A path of blocks** run where its tests hold (`path_then`), under a step relation: from `S` at its first
 block, the machine reaches
 `S'` where the path goes after its last one. -/
-theorem path_thenR (ht : ∀ s P, step1Env env Host.exe s P → tr s P) (hwf : env.WFRo)
+theorem path_thenR (ht : ∀ s P, step1Env env Host.exe s P → Eventually tr P s) (hwf : env.WFRo)
     {R : MachineState → Prop} :
     ∀ (ps : List (List Directive × Option Label)) (ks : List Nat) {kf : Nat} {S S' : SState}
       {cs : List (SBool × Bool)} {st : MachineState},
@@ -44,7 +44,7 @@ theorem path_thenR (ht : ∀ s P, step1Env env Host.exe s P → tr s P) (hwf : e
         obtain ⟨m, pc⟩ := st
         simp only at hpc
         subst hpc
-        refine eventually_trans _ _ _ _ (Eventually.of_imp ht (exec_soundE hb he hwf
+        refine eventually_trans _ _ _ _ (Eventually.of_lift ht (exec_soundE hb he hwf
           (fun l hx ↦ by subst hx; cases o <;> simp [stepOk] at ho) hm)) fun st1 h1 ↦
             path_thenR ht hwf ps ks hl hr (fun p hp ↦ hc p (List.mem_append_right _ hp)) h1.1 ?_ cont
         have hp1 := h1.2
@@ -89,7 +89,7 @@ theorem path_thenR (ht : ∀ s P, step1Env env Host.exe s P → tr s P) (hwf : e
 
 /-- **A path run as one block** (`part_then`), under a step relation: from its first block at `k + j`, where
 its tests `L` hold, the machine reaches where the path goes after its last block, at `k + kf`. -/
-theorem part_thenR (ht : ∀ s P, step1Env env Host.exe s P → tr s P) {code : List Directive} {k : Nat}
+theorem part_thenR (ht : ∀ s P, step1Env env Host.exe s P → Eventually tr P s) {code : List Directive} {k : Nat}
     (hp : NativeRustcX64.Placed code k) (hwf : env.WFRo)
     {ps : List (List Directive × Option Label)} {S S' : SState} {x : Exit} {L : List (SBool × Bool)}
     {j kf : Nat} (hrun : pathPart ps S = some (S', x)) (hx : x = .cond (condsB L) "") (hL : ∀ q ∈ L, q.1.eval env = q.2)

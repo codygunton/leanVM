@@ -28,7 +28,7 @@ set_option Elab.async false
 sym_walk wE := run code jt cuts entry.i entry.S
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 440 labs
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 440 labs
 
 section
 variable [Host] {k S n : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base : Nat}

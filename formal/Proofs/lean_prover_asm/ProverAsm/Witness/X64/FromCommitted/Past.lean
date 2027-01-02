@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Runtime (isNone_of_keptOff)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A program point against the entry.** -/
 structure Past (c : Fn) (σ1 : RtState) (l : Nat → BitVec 64 × Nat) (s : MachineData) (X : BitVec 64 → Prop) : Prop where
@@ -38,7 +38,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn} {σ1 σ2 : RtState} {l l2 : Nat → BitVec 64 × Nat} {s e : MachineData} {X Y : BitVec 64 → Prop}
+variable [Host] {c : Fn} {σ1 σ2 : RtState} {l l2 : Nat → BitVec 64 × Nat} {s e : MachineData} {X Y : BitVec 64 → Prop}
   {freed : List (BitVec 64 × Nat)}
 
 theorem QuietStep.refl {rt : Runtime} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {σ : RtState} {d : DataMem} (h : RtAt rt σ d) :
@@ -74,7 +74,7 @@ theorem Past.new (P : Past c σ1 l s X) {b : BitVec 64 × Nat} (hb : b ∈ σ1.l
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hn
     exact .inr (.inr ⟨i, List.mem_range.mp hi, h⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lineBlock_scratch {x : BitVec 64} {ln : BitVec 64 × Nat} {q : BitVec 64} (h : InRange (lineBlock ln).1 (lineBlock ln).2 q) :
     InScratch x ln q := .inr h
 

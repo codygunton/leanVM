@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A picked value** is the base of region 1, 2 or 3. -/
-theorem pick_eval [Kraken.Labels] (E : Env) : ∀ x : Sym, pick x = true →
+theorem pick_eval [Host] (E : Env) : ∀ x : Sym, pick x = true →
     x.eval E = E.base 1 ∨ x.eval E = E.base 2 ∨ x.eval E = E.base 3
   | .ptr r o, h => by
     simp only [pick, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, beq_iff_eq] at h
@@ -45,7 +45,7 @@ theorem pick_eval [Kraken.Labels] (E : Env) : ∀ x : Sym, pick x = true →
   | .bin .., h | .un .., h | .tern .., h => by simp [pick] at h
 
 /-- Where a run of `median3_rec` ends: its return with `Median3Post`, or `Stp`. -/
-def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sz len : Nat)
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sz len : Nat)
     (v : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Median3Post rt S σ sz len v m0 st.data) ∨ Stp st
 

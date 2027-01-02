@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Table.Jobs.Ctl
+import ProverAsm.Heavy
 
 /-!
 # The job of `table_sumcheck::fold_and_message`: the head of a task
@@ -160,14 +161,14 @@ def finOk (e : Nat) : Bool :=
 
 end
 
-public theorem cks_ok : (ck0.ok && ck1.ok && ck2.ok && ck3.ok) = true := by decide +kernel
+public theorem cks_ok : (ck0.ok && ck1.ok && ck2.ok && ck3.ok) = true := by heavy_decide
 public theorem first_ok : goes mp [102, 1360] 95 102 [.rax, .rsi, .rdi, .r10, .rcx] [(.rsi, .load 1 8 8), (.r10, .load 1 0 8), (.rdi, .load 2 8 8), (.rcx, .load 2 16 8)] []
-    [(zeroB (.load 2 8 8), true)] = true := by decide +kernel
+    [(zeroB (.load 2 8 8), true)] = true := by heavy_decide
 public theorem mid_ok : (goes cp [270] 269 270 [.rcx] [(.rcx, .reg .rax)] [] [] && goes cp [285] 284 285 [.rcx] [(.rcx, .un .trunc .W32 (.reg .rax))] [] [] &&
     goes cp [296] 278 296 [.rcx] [(.rcx, .ite (.cmp .ult .W64 (.reg .rax) (.reg .rcx)) (.reg .rax) (.reg .rcx))] [] [] &&
     goes cp [296] 293 296 [.rcx] [(.rcx, .ite (.cmp .ult .W64 (.reg .rax) (.reg .rcx)) (.reg .rax) (.reg .rcx))] [] [] &&
-    goes cp [304] 303 304 [.rdi] [(.rdi, .reg .rax)] [] [] && goes cp [319] 318 319 [.rdi] [(.rdi, .un .trunc .W32 (.reg .rax))] [] []) = true := by decide +kernel
-public theorem fin_ok : (finOk 312 && finOk 327) = true := by decide +kernel
+    goes cp [304] 303 304 [.rdi] [(.rdi, .reg .rax)] [] [] && goes cp [319] 318 319 [.rdi] [(.rdi, .un .trunc .W32 (.reg .rax))] [] []) = true := by heavy_decide
+public theorem fin_ok : (finOk 312 && finOk 327) = true := by heavy_decide
 
 
 public section
@@ -221,8 +222,8 @@ theorem ev_ceil {q r : Nat} (hq : env.regs .rax = BitVec.ofNat 64 q) (hr : env.r
   have e5 : (Sym.ite (.cmp .ult .W64 (.reg .rdx) (.lit 1)) (.lit 1) (.lit 0)).eval env = BitVec.ofNat 64 (if r = 0 then 1 else 0) := by
     rw [ev_ite, e3]
     by_cases h : r = 0
-    · simp [h]
-    · simp [h, show ¬ r < 1 by omega]
+    · simp [h]; rfl
+    · simp [h, show ¬ r < 1 by omega]; rfl
   rw [ceilS, ev_sub e4 e5 (by split <;> omega)]
   congr 1
   split <;> omega

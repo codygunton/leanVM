@@ -72,7 +72,7 @@ def askS : Sym := .ite (.cmp .eq .W64 (.bin .and .W64 restS restS) (.lit 0)) hin
     (.bin .add .W64 (.lit 9216) (.bin .sub .W64 (.reg .rcx) restS)) (.lit 8192))
 
 /-- **A state of the loop**: the `Vec` is `len1` of `cap1` bytes at `p1`; it had `len` at the entry. -/
-structure Hd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
+structure Hd [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
     (R : List Blk) (m0 : MachineData) (d : Nat) (σ : RtState) (p1 : BitVec 64) (cap1 len1 : Nat) (m : MachineData) :
     Prop where
   st : ∃ M, M ≠ 0#64 ∧ St rt S σ0 (bufBlk p cap) v R m0 144 pu d σ (bufBlk p1 cap1) (exH fd M) m
@@ -89,7 +89,7 @@ def Lc (cap1 len1 : Nat) (m : MachineData) : Prop := (reg m .rbx).toNat = len1 �
 def Ini (cap1 : Nat) (m : MachineData) : Prop := (reg m .r12).toNat ≤ cap1
 
 /-- **A state around a read** of R13 bytes to the end of the `Vec`'s, for which there is room. -/
-structure Rd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
+structure Rd [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
     (R : List Blk) (m0 : MachineData) (l0 M X : BitVec 64) (d : Nat) (σ : RtState) (p1 : BitVec 64) (cap1 len1 : Nat)
     (m : MachineData) : Prop where
   st : St rt S σ0 (bufBlk p cap) v R m0 144 pu d σ (bufBlk p1 cap1) ((88, M) :: exR fd l0 v X) m

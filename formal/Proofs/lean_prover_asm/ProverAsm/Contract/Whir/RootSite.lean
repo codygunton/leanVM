@@ -19,7 +19,7 @@ open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The state before the call** (2825): the frame, the stack, the runtime and the `ProverState` (`SiteAt`); the root's
 32 bytes at `3136(%rsp)`, whose address is in R15; the round constants none of the runtime's. -/

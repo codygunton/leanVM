@@ -23,7 +23,7 @@ def rowsVal (E : RsEnv) (row : ℕ → Row) (p : BitVec 64) : UInt8 :=
   rowByte (row ((p - E.rowsP).toNat / 96)) ((p - E.rowsP).toNat % 96)
 
 /-- **The static part of the invariant**: no range wraps around; the rows and the slots are apart from what the closure reads and from each other. -/
-structure RsGeo [Kraken.Labels] (E : RsEnv) (src : RowSrc) (lc : Label) (T n : Nat) : Prop where
+structure RsGeo [Host] (E : RsEnv) (src : RowSrc) (lc : Label) (T n : Nat) : Prop where
   rowsN : 96 * n < 2 ^ 64
   slotsN : NoWrap E.slots (128 * T)
   rowsApart : ∀ p, RowsB E n p → ¬ RsRd E src lc p ∧ ¬ SlotsB E T p
@@ -181,7 +181,7 @@ end
 /-! ## The job -/
 
 section
-variable [Kraken.Labels] {E : RsEnv} {src : RowSrc} {lc : Label} {T n : Nat}
+variable [Host] {E : RsEnv} {src : RowSrc} {lc : Label} {T n : Nat}
 
 theorem RsInv.geo {d : DataMem} (h : RsInv E src lc T n d) (hn : 0 < E.rowsP.toNat) : RsGeo E src lc T n where
   rowsN := by have := h.noWrap.2.2.2.2.2.2.2.2.1; unfold NoWrap at this; omega
@@ -189,14 +189,14 @@ theorem RsInv.geo {d : DataMem} (h : RsInv E src lc T n d) (hn : 0 < E.rowsP.toN
   rowsApart := h.rowsApart
   slotsApart := h.slotsApart
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordsAt_congr {d d' : DataMem} {a : BitVec 64} {m : Nat} {f : ℕ → BitVec 64} (h : ∀ q, InRange a (8 * m) q → d'.get? q = d.get? q)
     (hm : 8 * m ≤ 2 ^ 64) (hw : WordsAt d a m f) : WordsAt d' a m f := fun j hj ↦
   (hw j hj).of_agree fun i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h _ (inRange_ofNat (by omega) hm)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordAt_congrR {d d' : DataMem} {a : BitVec 64} {m v : Nat} (h : ∀ q, InRange a m q → d'.get? q = d.get? q)
     (hm : m ≤ 2 ^ 64) (hw : WordAt d a m v) : WordAt d' a m v := hw.of_agree fun _ hi ↦ h _ (inRange_ofNat hi hm)
 
@@ -244,7 +244,7 @@ theorem RsInv.mapped {d : DataMem} (h : RsInv E src lc T n d) (hs : src.Local) {
   · exact at' h.rowsMapped hq
   · exact at' h.slotsMapped hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotV_slots {w : Nat} {q : BitVec 64} (h : slotV E T w q) : SlotsB E T q := by
   obtain ⟨hw, h⟩ := h
   unfold slotAddr InRange at h
@@ -252,7 +252,7 @@ theorem slotV_slots {w : Nat} {q : BitVec 64} (h : slotV E T w q) : SlotsB E T q
   have hw2 : 128 * w + 128 ≤ 128 * T := by omega
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotV_inj {w w' : Nat} {q : BitVec 64} (hN : NoWrap E.slots (128 * T)) (h : slotV E T w q) (h' : slotV E T w' q) : w = w' := by
   obtain ⟨hw, h⟩ := h
   obtain ⟨hw', h'⟩ := h'
@@ -262,7 +262,7 @@ theorem slotV_inj {w w' : Nat} {q : BitVec 64} (hN : NoWrap E.slots (128 * T)) (
   have hw3 : 128 * w' + 128 ≤ 128 * T := by omega
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rsEff_kept (row : ℕ → Row) (c : Claim) (d : DataMem) : Kept d (rsEff E T row n c d) := by
   unfold rsEff
   dsimp only

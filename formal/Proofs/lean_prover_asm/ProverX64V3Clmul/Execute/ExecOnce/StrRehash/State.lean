@@ -37,7 +37,7 @@ abbrev oldBlk (ctrl : BitVec 64) (t : Tab) : List (BitVec 64 × Nat) := HashTabl
 
 /-- **The entry**, for all that the proof takes from it: `RehashPre` without the constants, which only the dead rehash in place reads, and
 without the stack's alignment. -/
-structure Ent [Kraken.Labels] (S : Nat) (N : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
+structure Ent [Host] (S : Nat) (N : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
     (R W : BitVec 64 → Prop) (m : MachineData) : Prop where
   stack : StackOk m S
   df : CallRule m
@@ -55,13 +55,13 @@ structure Ent [Kraken.Labels] (S : Nat) (N : BitVec 64 → Prop) (ctrl : BitVec 
   names : ∀ q, N q → R q
 
 /-- **A state of the body**: `ex` are the frame's spilled words. -/
-structure Base [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData)
+structure Base [Host] (S : Nat) (R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData)
     (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   frm : Frm S 128 8 ex pu m0 m
   same : ∀ q, AllocRd S R W m0 (oldBlk ctrl t) q → ¬ scratchRet m0 S q → m.dmem.get? q = m0.dmem.get? q
 
 /-- **The new block** of `b` buckets at `nb`: room for one more entry than the old table holds. -/
-structure New [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
+structure New [Host] (S : Nat) (R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
     (b : Nat) : Prop where
   pow : Pow b
   le : b ≤ 2 ^ 40
@@ -72,7 +72,7 @@ structure New [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (ctrl : BitVe
   off : ∀ q, InRange nb (25 * b + 16) q → ¬ AllocRd S R W m0 (oldBlk ctrl t) q
 
 /-- **A state with the new table** `u`. -/
-structure Mid [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
+structure Mid [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
     (b : Nat) (ex : List (Nat × BitVec 64)) (u : Tab) (m : MachineData) : Prop where
   base : Base S R W ctrl t m0 ex m
   mapped : Mapped m.dmem nb (25 * b + 16)
@@ -92,7 +92,7 @@ structure Fix (ctrl nb : BitVec 64) (b G : Nat) (m : MachineData) : Prop where
   r11 : reg m .r11 = ctrl + BitVec.ofNat 64 (16 * G)
 
 /-- **The loop's state** in the old table's group `G`: the full buckets from `n` on are left. -/
-structure Lp [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
+structure Lp [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
     (m0 : MachineData) (nb : BitVec 64) (b G n : Nat) (u : Tab) (mu : String → Option Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (exD t m0 b) u m
   fill : Fill t mp b u mu (next t n)
@@ -103,7 +103,7 @@ structure Lp [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitV
   r15 : reg m .r15 = BitVec.ofNat 64 t.mask
 
 /-- **The state while bucket `i` is moved.** -/
-structure Cur [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
+structure Cur [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
     (m0 : MachineData) (nb : BitVec 64) (b G i : Nat) (u : Tab) (mu : String → Option Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (exD t m0 b) u m
   fill : Fill t mp b u mu (i :: next t (i + 1))
@@ -119,7 +119,7 @@ structure Cur [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : Bit
 
 /-- **The state with the slot** `s` of the new table, before the writes: RCX is the control byte, RDX the bucket whose group's bytes the
 mirror is among, and the old bucket is no longer in the group's mask. -/
-structure Got [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
+structure Got [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
     (m0 : MachineData) (nb : BitVec 64) (b G i s : Nat) (u : Tab) (mu : String → Option Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (exD t m0 b) u m
   fill : Fill t mp b u mu (i :: next t (i + 1))
@@ -137,7 +137,7 @@ structure Got [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : Bit
   rdx : reg m .rdx = BitVec.ofNat 64 (RawTable.mirrorPos (b - 1) s - 16)
 
 /-- **The state at the end**: the new table holds the map. -/
-structure Done [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
+structure Done [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (mp : String → Option Nat)
     (m0 : MachineData) (nb : BitVec 64) (b : Nat) (u : Tab) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (exD t m0 b) u m
   rep : u.Rep strFoldHash mp
@@ -150,7 +150,7 @@ structure Done [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : Bi
   r15 : reg m .r15 = BitVec.ofNat 64 t.mask
 
 /-- What the function's walk ends with. -/
-abbrev End [Kraken.Labels] (N : BitVec 64 → Prop) (mp : String → Option Nat) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
+abbrev End [Host] (N : BitVec 64 → Prop) (mp : String → Option Nat) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧ RehashPost N mp m0 cs' st.data ∧ RetSame m0 st.data
@@ -168,7 +168,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {ex ex' : List (Nat × BitVec 64)} {b G n i : Nat} {q : BitVec 64}
 
 /-- `RehashPre` gives such an entry. -/
@@ -284,7 +284,7 @@ theorem Fill.fin (h : Fill t mp b u mu []) (hm : Mid S N R W ctrl t m0 nb b (exD
 
 /-! ## Ranges of a walk -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of a block, as a range of a walk. -/
 theorem rng_part {A : BitVec 64 → Prop} {a : BitVec 64} {n o k : Nat} (hm : Mapped m.dmem a n) (hw : NoWrap a n)
     (hA : ∀ q, InRange a n q → A q) (hs : ∀ i < n, ¬ scratchRet m0 S (a + BitVec.ofNat 64 i)) (hk : 0 < k) (ho : o + k ≤ n) :

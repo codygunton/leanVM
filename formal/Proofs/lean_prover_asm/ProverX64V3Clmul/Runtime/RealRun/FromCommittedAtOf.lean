@@ -28,7 +28,7 @@ public section
 theorem fcCol_size (s : Stop) : (fcCol s).size = (s.reg .r9).toNat := by simp [fcCol, ksOf]
 
 /-- **`fcParts` gives `FromCommittedPre`**, for a runtime whose invariant holds. -/
-theorem fromCommittedPre_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : (fcParts R s S).all (·.2 ()) = true) (hinv : rt.Inv (s.σP R) s.data.dmem) :
+theorem fromCommittedPre_of [Host] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : (fcParts R s S).all (·.2 ()) = true) (hinv : rt.Inv (s.σP R) s.data.dmem) :
     FromCommittedPre rt S (s.σP R) s.threadCount s.pool s.workers s.workerIdCell s.scratches ⟨(s.reg .rsi).toNat, (s.reg .rdx).toNat⟩ (s.reg .rcx).toNat (fcCol s) s.data := by
   simp only [fcParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨a1, a2, a3, a4, ⟨⟨a5, a6⟩, a7⟩, ⟨-, a8⟩, a9, ⟨-, b1⟩, b2, b3, b4, b5, b6, b7, b8, b9, c1, c2, c3, c4, c5, ⟨hf, c6⟩, c7, ⟨-, c8⟩⟩ := h

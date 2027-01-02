@@ -23,7 +23,7 @@ open ProverAsm.Model.Hints (babyTable)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {m m' : MachineData}
+variable [Host] {c : SCtx} {s : St} {m m' : MachineData}
 
 /-- **A range of the frame below the pushes** is the call's stack. -/
 theorem SCtx.Pre.frame_scratch (hP : c.Pre) {o n : Nat} (hon : o + n ≤ 352) {q : BitVec 64}
@@ -37,7 +37,7 @@ theorem SCtx.Pre.frame_scratch (hP : c.Pre) {o n : Nat} (hon : o + n ≤ 352) {q
   rw [scratch_iff hT]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block handed out of the runtime's, unmapped memory or `ob`** is apart from a range of
 mapped bytes, none the runtime's, none of `ob`. -/
 theorem moved_apart {S : Nat} {σ σ' : RtState} {ob : List Region} {b : Region}

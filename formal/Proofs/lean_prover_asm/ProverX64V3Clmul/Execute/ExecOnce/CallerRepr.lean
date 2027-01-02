@@ -48,7 +48,7 @@ theorem owned_shrink [CallShape] {d : DataMem} {p : BitVec 64} {ws : List (Strin
   exact e ▸ List.mem_flatMap.mpr ⟨i, List.mem_range'_1.mpr ⟨Nat.zero_le _, by omega⟩, hb⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+variable [Host] {rt : Runtime} {S ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
 /-- **One representation for the whole call of `cpu::prove` at `m0`**, with a list `L` of blocks that the caller owns; `L` is empty if the caller is not known to own the elements' blocks. -/
 theorem caller_repr [CallShape] (hp : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0) (hi : InputsOff callRepr H0 (fun _ ↦ False) S σ0 program bl m0) :

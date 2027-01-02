@@ -8,6 +8,7 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
 public meta import ProverX64V3Clmul.Execute.WalkMem.HintEntry
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `WitnessHeap` handler (x86-64): the walks
@@ -140,7 +141,7 @@ theorem hEnt_leaf : hEnt.S0.reg .rsp = some (.ptr 0 0) ∧ hEnt.S0.reg .rdi = so
     hEnt.S0.reg .rbx = some (.reg .rbx) ∧ hEnt.S0.reg .rbp = some (.ptr 2 0) ∧
     hEnt.S0.reg .r14 = some (.ptr 5 0) ∧
     writesWithin hEnt.S0 [(0, 0, 8)] = true ∧ frameFree true [5] [(0, 0, 8)] = true ∧
-    hEnt.S1.mem = [] ∧ hEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    hEnt.S1.mem = [] ∧ hEnt.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- **`hErr`'s leaf**: `ExecError::new` with `OutOfMemory`, the program from slot `72`. -/
 theorem hErr_leaf : hErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
@@ -148,19 +149,19 @@ theorem hErr_leaf : hErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6
     hErr.S0.reg .rsi = some (.load 0 80 8) ∧ hErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin hErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk hErr.S0 = true := by decide +kernel
+    dxOk hErr.S0 = true := by heavy_decide
 
 /-- **`hErrRet`'s error leaf** (7658). -/
 theorem hErrRet_leaf : copiesAt hErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin hErrRet.S0 [(1, 0, 104)] = true ∧ hErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`h652`'s leaves**: nothing written; at `671` and `661` R15 `k + lo`, RBX, RBP, R14 kept. -/
 theorem h652_leaf : h652.S0.mem = [] ∧ h652.S0.reg .rsp = some (.ptr 0 8) ∧
     h652.S1.mem = [] ∧ h652.S1.reg .rsp = some (.ptr 0 8) ∧
     h652.S1.reg .r15 = some (.bin .add .W64 (.load 0 2572 4) (.load 5 8 4)) ∧
     h652.S1.reg .rbx = some (.reg .rbx) ∧ h652.S1.reg .rbp = some (.ptr 2 0) ∧
-    h652.S1.reg .r14 = some (.ptr 5 0) := by decide +kernel
+    h652.S1.reg .r14 = some (.ptr 5 0) := by heavy_decide
 
 /-- **`hErr2`'s leaf**: `ExecError::new` with `OutOfMemory`, the program from slot `40`. -/
 theorem hErr2_leaf : hErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6⟩] ∧
@@ -168,19 +169,19 @@ theorem hErr2_leaf : hErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit
     hErr2.S0.reg .rsi = some (.load 0 48 8) ∧ hErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin hErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk hErr2.S0 = true := by decide +kernel
+    dxOk hErr2.S0 = true := by heavy_decide
 
 /-- **`hErr2Ret`'s error leaf** (7658). -/
 theorem hErr2Ret_leaf : copiesAt hErr2Ret.S0.mem 1 0 104 152 = true ∧
     writesWithin hErr2Ret.S0 [(1, 0, 104)] = true ∧ hErr2Ret.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`hFault`'s leaf**: `ExecError::new` into slot `144` on the fault at slot `2560`, the program
 from slot `40`; only the return address written. -/
 theorem hFault_leaf : hFault.S0.reg .rdi = some (.ptr 0 152) ∧
     hFault.S0.reg .rcx = some (.ptr 0 2568) ∧ hFault.S0.reg .rsi = some (.load 0 48 8) ∧
     hFault.S0.reg .rsp = some (.ptr 0 0) ∧ writesWithin hFault.S0 [(0, 0, 8)] = true ∧
-    frameFree true [] [(0, 0, 8)] = true ∧ dxOk hFault.S0 = true := by decide +kernel
+    frameFree true [] [(0, 0, 8)] = true ∧ dxOk hFault.S0 = true := by heavy_decide
 
 /-- **`hFaultRet`'s leaf**: the error exit, the error copied from slot `144`. -/
 theorem hFaultRet_leaf : ∃ lv, run ExecuteMem.code jt [7658] 7188 sNone = some lv ∧

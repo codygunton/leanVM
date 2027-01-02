@@ -32,7 +32,7 @@ theorem sp_add_toNat (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {j : Nat} (hj
 
 /-- **A scratch byte a leaf keeps**: outside its range `[lo, hi)` of region `r` (the scratch's element `t` on), and
 not the frame's. -/
-theorem sp_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r t n lo hi : Nat}
+theorem sp_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {r t n lo hi : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[r]? = some (el (sp m0) t, n))
     (hhi : 24 * t + hi ≤ 1152) {j : Nat} (hj : j < 1152) (hout : j < 24 * t + lo ∨ 24 * t + hi ≤ j) :
     ¬InLim E (frD ++ [(r, lo, hi)]) (sp m0 + BitVec.ofNat 64 j) := by
@@ -54,7 +54,7 @@ theorem sp_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E
     omega
 
 /-- **Scratch elements a leaf keeps.** -/
-theorem sp_eat_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r t n lo hi : Nat}
+theorem sp_eat_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {r t n lo hi : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[r]? = some (el (sp m0) t, n))
     (hhi : 24 * t + hi ≤ 1152) {d d' : DataMem} (hso : SameOutside d d' (InLim E (frD ++ [(r, lo, hi)])))
     {o : Nat} {M : List T} (hM : 24 * (o + M.length) ≤ 1152)
@@ -66,7 +66,7 @@ theorem sp_eat_keep (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels
 
 /-- **A scratch element a leaf appends**: slot `M.length`, the leaf's range `[24, 48)` of region `r` at the scratch's
 element `o + M.length - 1`. -/
-theorem sp_eat_snoc (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r n : Nat}
+theorem sp_eat_snoc (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {r n : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) {o : Nat} {M : List T} (hM1 : 1 ≤ M.length)
     (hr : E.regions[r]? = some (el (sp m0) (o + M.length - 1), n)) (hM : 24 * (o + M.length) + 24 ≤ 1152)
     {d d' : DataMem} (hso : SameOutside d d' (InLim E (frD ++ [(r, 24, 48)])))

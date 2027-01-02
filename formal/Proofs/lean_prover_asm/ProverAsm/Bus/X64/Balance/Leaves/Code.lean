@@ -104,27 +104,27 @@ sym_walk wClr := run code jtD [2588] atEnd.i atEnd.S
 
 /-! ## What the walks leave -/
 
-public theorem wTls_ok : writesWithin wTls.S0 [(0, 0, 8)] = true ∧ wTls.S0.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ wTls.S0.reg .rdi = some (.label inTaskTlsIndexLabel) ∧ wTls.S0.reg .r12 = some (.reg .r12) := by decide +kernel
+public theorem wTls_ok : writesWithin wTls.S0 [(0, 0, 8)] = true ∧ wTls.S0.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ wTls.S0.reg .rdi = some (.label inTaskTlsIndexLabel) ∧ wTls.S0.reg .r12 = some (.reg .r12) := by heavy_decide
 
 /-- The start of a path: `IN_TASK` is written, its address in R14. -/
 @[expose] public def startOk (S : SState) : Bool := writesWithin S [(1, 0, 1)] && S.reg .rsp == some (.ptr 0 8) && S.reg .r12 == some (.var 21) && S.reg .r14 == some (.bin .add .W64 (.var 20) (.label inTaskDtpoffLabel))
 
-public theorem wHead_ok : startOk wHead.S2 = true ∧ startOk wHead.S3 = true := by decide +kernel
+public theorem wHead_ok : startOk wHead.S2 = true ∧ startOk wHead.S3 = true := by heavy_decide
 
 public theorem wInl_ok : (writesWithin wInl.S0 [] = true ∧ wInl.S0.reg .rsp = some (.ptr 0 8) ∧ wInl.S0.reg .r14 = some (.reg .r14)) ∧
     writesWithin wInl.S1 [(0, 0, 8)] = true ∧ wInl.S1.reg .rsp = some (.ptr 0 0) ∧ wInl.S1.reg .rdi = some (.ptr 0 2088) ∧ wInl.S1.reg .rsi = some (.lit 0) ∧ wInl.S1.reg .rdx = some (.var 20) ∧
-      wInl.S1.reg .r14 = some (.reg .r14) := by decide +kernel
+      wInl.S1.reg .r14 = some (.reg .r14) := by heavy_decide
 
-public theorem wClr_ok : writesWithin wClr.S0 [(1, 0, 1)] = true ∧ wClr.S0.reg .rsp = some (.ptr 0 8) ∧ findWrite 1 0 wClr.S0.mem = some (.lit 0, 0) := by decide +kernel
+public theorem wClr_ok : writesWithin wClr.S0 [(1, 0, 1)] = true ∧ wClr.S0.reg .rsp = some (.ptr 0 8) ∧ findWrite 1 0 wClr.S0.mem = some (.lit 0, 0) := by heavy_decide
 
-theorem c_pub : site.pubOk = true := by decide +kernel
-theorem c_opn : Open.check site.cert site.fins site.code site.hd 60 site.openI (Open.openSt site.pR [] site.cert) = true := by decide +kernel
-theorem c_fixed : site.fins.fixed site.cert = true := by decide +kernel
-theorem c_fin : site.finOk = true := by decide +kernel
-theorem c_chk : Quiet.check site.pR site.slots site.wcode site.out (Quiet.start site.kn) = true := by decide +kernel
-theorem c_wait : site.waitOk = true := by decide +kernel
-theorem c_last : Quiet.isInstr site.wcode[site.out - 1]? = true := by decide +kernel
-theorem c_rel : site.relOk = true := by decide +kernel
+theorem c_pub : site.pubOk = true := by heavy_decide
+theorem c_opn : Open.check site.cert site.fins site.code site.hd 60 site.openI (Open.openSt site.pR [] site.cert) = true := by heavy_decide
+theorem c_fixed : site.fins.fixed site.cert = true := by heavy_decide
+theorem c_fin : site.finOk = true := by heavy_decide
+theorem c_chk : Quiet.check site.pR site.slots site.wcode site.out (Quiet.start site.kn) = true := by heavy_decide
+theorem c_wait : site.waitOk = true := by heavy_decide
+theorem c_last : Quiet.isInstr site.wcode[site.out - 1]? = true := by heavy_decide
+theorem c_rel : site.relOk = true := by heavy_decide
 
 /-- **The checks on the pool's path.** -/
 public theorem site_ok : site.Ok :=

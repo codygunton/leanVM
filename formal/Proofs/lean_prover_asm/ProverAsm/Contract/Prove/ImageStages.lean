@@ -91,7 +91,7 @@ theorem RunSeg.of_clauses {K : BitVec 64 → Prop} (hown : ∀ q, σ'.own q → 
 end
 
 section
-variable [Kraken.Labels] {Z : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+variable [Host] {Z : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
 
 /-- **A call into the runtime** that gets the bytes `G` and may release `Rel`. -/
 theorem RunSeg.of_post {G Rel : BitVec 64 → Prop} (h : RtPostRel rt S σ σ' G Rel m m')
@@ -105,7 +105,7 @@ theorem RunSeg.of_post {G Rel : BitVec 64 → Prop} (h : RtPostRel rt S σ σ' G
   · exact (hG q hq).heap
   · exact .inr (.inl hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_of_foldl_erase {α : Type} [BEq α] {a : α} : ∀ (bs l : List α), a ∈ bs.foldl List.erase l → a ∈ l
   | [], _, h => h
   | b :: bs, l, h => List.mem_of_mem_erase (mem_of_foldl_erase bs (l.erase b) h)
@@ -121,7 +121,7 @@ theorem dropTrace_seg (hpre : DropTracePre rt S σ m) (h : DropTracePostHole rt 
     .inr (.inr ⟨b, (hbs b hb).1, hin⟩)
   exact ⟨σ', .of_post hrt hS hB hB (fun b hb => .inl (mem_of_foldl_erase _ _ (hlive ▸ hb))) hh, hdf, hrt⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A state at a cut of a function's proof** (`At2`), the runtime from `σ` at the entry to `σ'`: from the cut's frame.
 The cut's facts have `hown` (`CpuProve.RtAt`). They do not have `hl` and `hh`. -/
 theorem RunSeg.of_at2 [Host] {k fsz : Nat} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -252,7 +252,7 @@ end
 
 /-- The dispatcher's `IN_TASK` is as it was after `drop_glue::<Trace>`, if its byte is none of the runtime's, on no
 stack of the call and in no block of the trace. -/
-theorem inTask_drop [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+theorem inTask_drop [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
     {G Rel : BitVec 64 → Prop} {it : BitVec 64} (h : RtPostRel rt S σ σ' G Rel m m') (ht : WordAt m.dmem it 1 0)
     (hoff : ¬ σ.own it ∧ ¬ scratch m S it ∧ ¬ G it) : WordAt m'.dmem it 1 0 :=
   ht.of_sameOutside h.2.2.2.1 fun i hi hmap => by

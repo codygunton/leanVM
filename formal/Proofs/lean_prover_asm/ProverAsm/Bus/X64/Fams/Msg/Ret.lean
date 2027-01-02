@@ -87,7 +87,7 @@ theorem hdB_al {o : BitVec 64 × Nat} (h : hdB o + 64 ≤ o.2) : (o.1.toNat + hd
 
 /-- The rows' count, as the code computes it, when the length check passed: the rows' end from the
 task's first row, at most 32 rows. -/
-theorem nrows_ok [Kraken.Labels] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
+theorem nrows_ok [Host] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
     (ha : a < 2 ^ 61) (hi : 32 * i < 2 ^ 61)
     (hc : (BinOp.apply .mul .W64 (nRows.eval env) (BitVec.ofNat 64 4)).toNat < 129) :
     32 * i ≤ a ∧ a - 32 * i ≤ 32 ∧ (nRows.eval env).toNat = a - 32 * i := by
@@ -101,7 +101,7 @@ theorem nrows_ok [Kraken.Labels] {env : Env} {a i : Nat} (h33 : (env.vars 33).to
   refine ⟨?_, ?_, ?_⟩ <;> omega
 
 /-- The published rows' length check holds. -/
-theorem nrows_lt [Kraken.Labels] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
+theorem nrows_lt [Host] {env : Env} {a i : Nat} (h33 : (env.vars 33).toNat = a) (h3 : (env.vars 3).toNat = i)
     (hi : 32 * i < 2 ^ 61) (h1 : 32 * i ≤ a) (h2 : a ≤ 32 * i + 32) :
     (BinOp.apply .mul .W64 (nRows.eval env) (BitVec.ofNat 64 4)).toNat < 129 := by
   have e5 : (BinOp.apply .shl .W64 (env.vars 3) 5#64).toNat = 32 * i := by
@@ -222,7 +222,7 @@ theorem f1243_kinds' (hpre : FamsPre rt S pairs rows identity values r identityP
 
 omit [Host] in
 /-- The values the final store's leaf computes: the rows' address, their bytes, the head. -/
-theorem fvals [Kraken.Labels] {env : Env} {a : Nat} (h3 : (env.vars 3).toNat = index)
+theorem fvals [Host] {env : Env} {a : Nat} (h3 : (env.vars 3).toNat = index)
     (hld : env.load 17 0 8 = dst) (hn32 : a - 32 * index ≤ 32)
     (hn' : (nRows.eval env).toNat = a - 32 * index)
     (hL : Fo.2 = 96 * (a - 32 * index)) (hnw : Fo.1.toNat + Fo.2 ≤ 2 ^ 64) (hal : dst.toNat % 8 = 0) :

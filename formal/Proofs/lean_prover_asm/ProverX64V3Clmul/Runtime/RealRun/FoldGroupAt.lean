@@ -52,7 +52,7 @@ def nibblesB (s : Stop) (N : Nat) (nib : BitVec 64) (ws : Array E) : Bool :=
   fits s.dataRegions && allBelow (fun e ↦ allBelow (fun h ↦ allBelow (fun i ↦ byteAt s.dataRegions (nib + BitVec.ofNat 64 (64 * e + 32 * h + i)).toNat == some (m.nibbles e h i)) 32) 2) (24 * N)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def foldData (s : Stop) (N : Nat) : List (BitVec 64 × Nat) :=
   [(s.reg .rdi + 32#64, 24), (foldNib s, 64 * (24 * N)), (s.reg .rsi, 8 * (s.reg .rdx).toNat), (addrOf (maskLabel N), 1), (gotAddr "memset", 8)]

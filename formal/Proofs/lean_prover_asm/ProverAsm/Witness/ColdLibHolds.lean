@@ -45,7 +45,7 @@ theorem cold_holds {Sl lib : Nat} (hl : Sl + lib + 53664 ≤ 2097152) (off : Nat
     @ProverX64V3Clmul.DispKit.PoolInitIn host2 (@PoolEnd host2 k (@StartRefused (@instLabelsOfHost host2))) (wrt B) (wrt B).budget
       (BitVec.ofNat 64 tlsBase) off := by
   obtain ⟨k, hp⟩ := cold_placed
-  obtain ⟨Sc, B, Sw, h0, h1, h2, h4, h5⟩ := @cold_contracts host2 k hp current2 topology_wrap2 pool_ne2 Sl lib hl off
+  obtain ⟨Sc, B, Sw, h0, h1, h2, h4, h5⟩ := @cold_contracts host2 k hp current2 topology_wrap2 pool_ne2 Sl lib hl off trivial
   exact ⟨k, Sc, B, Sw, hp, h0, h1, h2, h4, h5⟩
 
 end

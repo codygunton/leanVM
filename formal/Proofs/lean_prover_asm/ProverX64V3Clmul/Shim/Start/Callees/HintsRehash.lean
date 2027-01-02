@@ -8,6 +8,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.Start.Callees.HintsRehash.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.IsaRHintClosure0
 import Elf.X64.Sym.Cfg.RtPost
+import Elf.X64.Sym.ReplaceLow
 
 /-!
 # `reserve_rehash` (the hint map's copy) meets `StartK.HintsRehashSpec`
@@ -59,7 +60,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {m0 : Mach
 rehash needs `add = 0`. -/
 theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k) :
     Eventually (step1 Host.exe) (fun st ↦
-      (∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st (rtRel σ0.own)) ∨
+      (∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Povf rt σ0 m0) g st (rtRel σ0.own)) ∨
       ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) h hS
   have he : (entry.envAt k (g0 m0) m0).regions = rsAll m0 := entry_regions m0
@@ -70,13 +71,14 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
     rw [xS_eval _ (by rw [hx4]; exact hadd), hx4]
   have to_ov : ∀ {S' : SState} {st' : MachineState}, Match (entry.envAt k (g0 m0) m0) S' st'.data →
       st'.pc = Host.addrOf (k + ov.i) → edgeOk2 [] entry ov 4 S' [(0, 0, 112)] = true →
+      2 ^ 32 ≤ (reg m0 .rsi).toNat →
       writesWithin S' [(0, 0, 112)] = true →
-      ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st' (rtRel σ0.own) := fun hm hpc hok hwl ↦
+      ∃ g, At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Povf rt σ0 m0) g st' (rtRel σ0.own) := fun hm hpc hok h32 hwl ↦
     ⟨_, hA.next hm hpc (σ := []) (p := 4) (lim := [(0, 0, 112)]) hok (fresh2_none (by decide))
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq)
       (fun a ha ↦ .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 112)]) (fun _ _ ↦ rfl)
         (by decide +kernel) (ha.elim id False.elim)))
-      (pov_walk h hS he (by decide) hP0 (hm.df.trans hA.p) (hm.sameOutside_within hA.wf hwl))⟩
+      ⟨pov_walk h hS he (by decide) hP0 (hm.df.trans hA.p) (hm.sameOutside_within hA.wf hwl), h32⟩⟩
   have to_b10 : ∀ {S' : SState} {st' : MachineState} {X : Sym},
       Match (entry.envAt k (g0 m0) m0) S' st'.data → st'.pc = Host.addrOf (k + b10.i) →
       edgeOk2 [(20, X)] entry b10 4 S' [(0, 0, 112)] = true →
@@ -91,10 +93,31 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
       ⟨pov_walk h hS he (by decide) hP0 (hm.df.trans hA.p) (hm.sameOutside_within hA.wf hwl), hb⟩⟩
   refine At2.walk hp hA (cuts := [42, 79, 91]) (jt := jumpTable code) wEntry
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (to_ov hm hpc (by decide +kernel) (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (to_ov hm hpc (by decide +kernel) (by
+        have h := hc.1
+        simp [SBool.eval, Sym.eval, CmpOp.apply] at h
+        exact absurd rfl h) (by decide +kernel))),
       fun st' ⟨_, hc, _⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (to_ov hm hpc (by decide +kernel) (by decide +kernel))),
-      fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (to_ov hm hpc (by decide +kernel) (by decide +kernel))),
+      fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (to_ov hm hpc (by decide +kernel) (by
+        have hc61 : ((SBool.cmp .ult .W64 xS (.lit 2305843009213693951)).not.and (SBool.cmp .eq .W64 xS (.lit 2305843009213693951)).not).eval
+            (entry.envAt k (g0 m0) m0) = true := hc.1
+        have h := gt_true (by decide) hc61
+        rw [hxS] at h
+        omega) (by decide +kernel))),
+      fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (to_ov hm hpc (by decide +kernel) (by
+        have hc59 : ((SBool.cmp .ult .W64 (rS xS) (.lit 576460752303423486)).not.and (SBool.cmp .eq .W64 (rS xS) (.lit 576460752303423486)).not).eval
+            (entry.envAt k (g0 m0) m0) = true := hc.1
+        have hc61 : ((SBool.cmp .ult .W64 xS (.lit 2305843009213693951)).not.and (SBool.cmp .eq .W64 xS (.lit 2305843009213693951)).not).eval
+            (entry.envAt k (g0 m0) m0) = false := hc.2.1
+        have hc15 : (SBool.cmp .ult .W64 xS (.lit 15)).not.eval (entry.envAt k (g0 m0) m0) = true := hc.2.2.1
+        have h59 := gt_true (by decide) hc59
+        have h61 := gt_false (by decide) hc61
+        have h15 := nult_true (by decide) hc15
+        rw [rS_eval, hxS] at h59
+        rw [hxS] at h61 h15
+        obtain ⟨L, e, -, -, h16⟩ := rB_core h15 h61
+        rw [e] at h59
+        omega) (by decide +kernel))),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the in-place rehash: `add = 0`
     exfalso
@@ -135,7 +158,7 @@ theorem entry_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp 
 /-- **The capacity overflow**: `Err(CapacityOverflow)`, RAX `0`; `panic_fmt` needs R8 `≠ 0`. -/
 theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Povf rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done H rt S σ0 k0 k1 ctrl t mp m0) st := by
   have he : (ov.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   have hg8 : g 8 = 0#64 := (hA.fixed.regs .r8).trans h.2.2.2.2.2.2.2.2.2.2.2.2.2
@@ -149,30 +172,69 @@ theorem ov_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
     rw [show (ov.envAt k g st.data).vars 8 = 0#64 from hg8]
     decide
   · have hrt0 : RtAt rt σ0 m0 [] σ0 st.data :=
-      ⟨hA.p.2.1, h.2.1.2.2.1.kept_rt hA.kept, .refl hA.p.2.2.1,
+      ⟨hA.p.1.2.1, h.2.1.2.2.1.kept_rt hA.kept, .refl hA.p.1.2.2.1,
         fun a ha ↦ .inl ha⟩
     obtain ⟨h1, h2, hdf', -, hpost, hsoE, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
       (by decide +kernel) (by decide) (G := fun _ ↦ False)
-      (fun a ha ↦ scr_of h hS he (by decide) ha) hA.p.1 hrt0
-    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ0, hpost, fun a ha ↦ .inl ha, rfl⟩,
-      holeKept_frame hA.p.2.2.2 hsoE fun _ he' ↦ .inl he'.1⟩
+      (fun a ha ↦ scr_of h hS he (by decide) ha) hA.p.1.1 hrt0
+    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ0, hpost, fun a ha ↦ .inl ha, rfl, fun hlt ↦ absurd hA.p.2 (by omega)⟩,
+      holeKept_frame hA.p.1.2.2.2 hsoE fun _ he' ↦ .inl he'.1⟩
     rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 0) rfl]
     simp only [Sym.eval]
     decide
+
+omit [Host] in
+/-- The low byte of a value with the byte `0` merged in. -/
+theorem merge0 (x : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x (BitVec.ofNat 64 0)) = 0#8 :=
+  setWidth_replaceLow x 0#8
+
+/-- **The block's size does not overflow** for at most `2 ^ 36` buckets. -/
+theorem nb_small {env : Env} (hb : (env.vars 20).toNat ≤ 2 ^ 36)
+    (hc : (SBool.cmp .eq .W8 (.bin .or .W8
+      (.bin .merge .W8 (.lit 9223372036854775792) (.ite ((SBool.cmp .ult .W64 nb (.lit 9223372036854775792)).not.and
+        (SBool.cmp .eq .W64 nb (.lit 9223372036854775792)).not) (.lit 1) (.lit 0)))
+      (.bin .merge .W8 (.reg .rax) (.ite (SBool.cmp .addC .W64 (.bin .shl .W64 (.var 20) (.lit 5))
+        (.bin .add .W64 (.var 20) (.lit 16))) (.lit 1) (.lit 0)))) (.lit 0)).eval env = false) : False := by
+  have hN : (nb.eval env).toNat = nbN (env.vars 20) := nb_b (b := env.vars 20) (by omega)
+  have h1 : ((SBool.cmp .ult .W64 nb (.lit 9223372036854775792)).not.and
+      (SBool.cmp .eq .W64 nb (.lit 9223372036854775792)).not).eval env = false := by
+    simp only [SBool.eval, Sym.eval, ult_toNat, eq_toNat, BitVec.toNat_ofNat]
+    rw [hN]
+    unfold nbN
+    rw [decide_eq_true (by omega)]
+    rfl
+  have h2 : (SBool.cmp .addC .W64 (.bin .shl .W64 (.var 20) (.lit 5))
+      (.bin .add .W64 (.var 20) (.lit 16))).eval env = false := by
+    have e1 := shl5_b (b := env.vars 20) (by omega)
+    have e2 := add16_b (b := env.vars 20) (by omega)
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, bne_eq_false_iff_eq]
+    unfold BitVec.unsigned
+    rw [BitVec.toNat_add, e1, e2, Nat.mod_eq_of_lt (show 32 * (env.vars 20).toNat + ((env.vars 20).toNat + 16) < 2 ^ 64 by omega)]
+    norm_cast
+  have h3 : ∀ {x y : BitVec 64}, low .W8 x = 0#8 → low .W8 y = 0#8 →
+      CmpOp.apply .eq .W8 (BinOp.apply .or .W8 x y) (BitVec.ofNat 64 0) = true := fun hx hy ↦ by
+    simp only [CmpOp.apply, BinOp.apply, hx, hy]
+    decide
+  have key : ∀ p q : Bool, p = false → q = false → ∀ x y : BitVec 64, CmpOp.apply .eq .W8 (BinOp.apply .or .W8
+      (BinOp.apply .merge .W8 x (if p = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))
+      (BinOp.apply .merge .W8 y (if q = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0))) (BitVec.ofNat 64 0) = true := by
+    rintro _ _ rfl rfl x y
+    exact h3 (merge0 x) (merge0 y)
+  exact Bool.false_ne_true (hc.symm.trans (key _ _ h1 h2 _ _))
 
 /-- **The buckets**: a size overflow goes to `ov`; else `malloc` of `33 · buckets + 16` bytes. -/
 theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (hp : Placed code k)
     (hmal : MallocSpec rt Sc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH b10 (Pb rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Pov rt σ0 m0) g' st' (rtRel σ0.own)) ∨
+      (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ov (Povf rt σ0 m0) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH pm (Ppm rt σ0 S m0) g' st' (rtRel σ0.own)) st := by
   have hS' : 112 ≤ S := by omega
   have hF := pre_fpre h
   have he : (b10.envAt k g st.data).regions = rsAll m0 := mid_regions hA
   obtain ⟨hpov, hbok⟩ := hA.p
   refine At2.walk hp hA (cuts := [91]) (jt := jumpTable code) wB ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `malloc`
     have hb0 : (b10.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 112, 120) := by
       rw [he]; rfl
@@ -227,9 +289,11 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
             (G := fun _ ↦ False) (G' := fun _ ↦ False) (fun _ hx ↦ hx) (fun _ hx ↦ hx.elim) hk1 hH,
             hal', hl⟩
   · -- the size overflows
-    exact .done _ (.inl ⟨_, next_mid (A := b10) (B := ov) (P' := Pov rt σ0 m0) hA hm hpc (σ := [])
+    exact .done _ (.inl ⟨_, next_mid (A := b10) (B := ov) (P' := Povf rt σ0 m0) hA hm hpc (σ := [])
       (by decide +kernel) (by decide +kernel) (by decide) rfl rfl (by decide +kernel) fun hso _ hdf' ↦
-        pov_walk h hS' he (by decide) hpov (hdf'.trans hpov.1) hso⟩)
+        ⟨pov_walk h hS' he (by decide) hpov (hdf'.trans hpov.1) hso, by
+          by_contra hlt
+          exact nb_small (env := b10.envAt k g st.data) (by have := hbok.2.2.2; show (g 20).toNat ≤ 2 ^ 36; omega) hc.1⟩⟩)
 
 /-- **After `malloc`**: its failure goes to `ae`; else `memset(ctrl, 0xFF, buckets + 16)`. -/
 theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (hp : Placed code k)
@@ -247,7 +311,7 @@ theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (h
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `malloc` failed
     have h0 : g 21 = 0 := of_decide_eq_true (cZero_spec (x := .var 21) hc.1).symm
-    have hlv : σ1.live = σ0.live := by
+    have hlv : σ1.live = σ0.live ∧ Host.refuses := by
       rcases hcase with ⟨-, hl⟩ | ⟨h21, -⟩
       · exact hl
       · exact absurd h0 h21
@@ -400,7 +464,7 @@ theorem ae_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
   · obtain ⟨h1, h2, hdf', hrt', hpost, hsoE, -⟩ := exit_gen h hS hA he hm hpc (lim := [])
       (by decide +kernel) (by decide) (G := fun _ ↦ False)
       (fun a ha ↦ scr_of h hS he (by decide) ha) hdf hrt
-    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ1, hpost, fun a ha ↦ ?_, hlv⟩,
+    refine .done _ ⟨h1, h2, .inr ⟨?_, hdf', σ1, hpost, fun a ha ↦ ?_, hlv.1, fun _ ↦ hlv.2⟩,
       holeKept_frame hhole hsoE fun _ he' ↦ .inl he'.1⟩
     · rw [show reg st'.data .rax = _ from hm.regs .rax (.lit 16) rfl]
       simp only [Sym.eval]
@@ -428,7 +492,7 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
   have hat := h.2.2.1
   have hdisj := h.2.2.2.2.2.2.1
   obtain ⟨hdf, hhole, hbok, h21, σ1, hrt, hH, hal, hlv, hby, hg22⟩ := hA.p
-  obtain ⟨⟨e, he20, he2⟩, h58, hadd⟩ := hbok
+  obtain ⟨⟨e, he20, he2⟩, h58, hadd, h16⟩ := hbok
   have hnw : (g 21).toNat + nbN (g 20) ≤ 2 ^ 64 := hH.2.1
   obtain ⟨hct, hcp⟩ := ctrl_eq h58 hnw
   have hadr : ∀ j, ctrlOf g + BitVec.ofNat 64 j = g 21 + BitVec.ofNat 64 (32 * (g 20).toNat + j) := by
@@ -447,7 +511,7 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
   have hw8 := wordAt_leaf hm (r := 1) (off := 8)
     (v := .bin .add .W64 (.var 20) (.lit 18446744073709551615)) hb1 (by decide) (by decide +kernel)
   have hw16 := wordAt_leaf hm (r := 1) (off := 16) (v := .var 22) hb1 (by decide) (by decide +kernel)
-  have hcap := capB_eq (add := (reg m0 .rsi).toNat) ⟨⟨e, he20, he2⟩, h58, hadd⟩
+  have hcap := capB_eq (add := (reg m0 .rsi).toNat) ⟨⟨e, he20, he2⟩, h58, hadd, h16⟩
   rw [BitVec.add_zero] at hw0
   rw [show (Sym.eval (pz.envAt k g st.data) (.bin .add .W64 (.var 20) (.lit 18446744073709551615))).toNat =
     (g 20).toNat - 1 from hcap.2] at hw8

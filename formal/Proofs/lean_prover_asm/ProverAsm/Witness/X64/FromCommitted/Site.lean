@@ -21,7 +21,7 @@ open ProverAsm.Witness.X64.Lanes (tableAddr TablesIn InTables)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's environment**: the closure's words in the frame, the slots' `Vec`. -/
 def Fn.env (c : Fn) (ext sv : BitVec 64) : FcEnv where
@@ -46,7 +46,7 @@ public section
 theorem rdTables_sub : ∀ t ∈ fcRdTables, (t.1, t.2.1) ∈ fromCommittedTables ∧
     (t.2.2 = 1 ∨ t.2.2 = tableAlign t.1 ∨ (t.1, t.2.2) ∈ fcAligns) := by decide +kernel
 
-variable [Kraken.Labels] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} {d : DataMem} {q : BitVec 64}
+variable [Host] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} {d : DataMem} {q : BitVec 64}
 
 /-- **A byte in the memory that the runtime could have at the entry** is nothing that the pool's threads use. -/
 theorem Fn.Pre.rt_pool (hc : c.Pre) (h : RtMem c.σ c.T c.sc.lines c.m.dmem q) :
@@ -110,9 +110,9 @@ theorem AtTasks.block (h : AtTasks c σ1 ext sv s) (hc : c.Pre) {b : BitVec 64 �
       have hl1 := (hc.poolReady.1.2.2.2.1 i hi).2.1 hj'
       exact live_not_both hla hm (k2 hj') (fun e ↦ h.fresh hb (e ▸ hl1)) hq hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Fn.ext_mem (hw : 0 < c.w) : (ext, 2560000 * c.w) ∈ c.blocks ext sv := by simp [Fn.blocks, hw]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Fn.sv_mem (hw : 0 < c.w) : (sv, 16 * c.w) ∈ c.blocks ext sv := by simp [Fn.blocks, hw]
 
 /-- The frame's place. -/

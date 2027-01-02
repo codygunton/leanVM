@@ -40,7 +40,7 @@ abbrev exR (P C N M A X : BitVec 64) : List (Nat × BitVec 64) := (448, X) :: ex
 def Ini (C : BitVec 64) (m : MachineData) : Prop := (reg m .rcx).toNat ≤ C.toNat
 
 /-- **The head of a round.** -/
-structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
+structure Lp [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
     (σ : RtState) (P C N M : BitVec 64) (m : MachineData) : Prop where
   st : St rt S 560 σ0 [] R (hd m0) m0 d σ (bufBlk P C.toNat) (exL P C N M) [] m
   le : N.toNat ≤ C.toNat
@@ -50,7 +50,7 @@ structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List 
   r14 : reg m .r14 = N
 
 /-- **While the code bounds the size** of the next read: R13 is at most the free bytes. -/
-structure Rq [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
+structure Rq [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
     (σ : RtState) (P C N M : BitVec 64) (m : MachineData) : Prop where
   st : St rt S 560 σ0 [] R (hd m0) m0 d σ (bufBlk P C.toNat) (exQ P C N M (reg m0 .rdi)) [] m
   hM : M ≠ 0#64
@@ -61,7 +61,7 @@ structure Rq [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List 
   ini : Ini C m
 
 /-- **Before a read** of R13 bytes to the free ones. -/
-structure Rd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
+structure Rd [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (d : Nat)
     (σ : RtState) (P C N M X : BitVec 64) (m : MachineData) : Prop where
   st : St rt S 560 σ0 [] R (hd m0) m0 d σ (bufBlk P C.toNat) (exR P C N M (reg m0 .rdi) X) [] m
   hM : M ≠ 0#64
@@ -129,7 +129,7 @@ theorem Lp.lt (h : Lp rt S σ0 R m0 d σ P C N M m) : N.toNat ≤ C.toNat ∧ C.
 
 omit [Host] in
 /-- Twice a size whose highest bit is clear. -/
-theorem twice [Kraken.Labels] {env : Env} {a : Sym} (h : a.eval env ≠ 0#64)
+theorem twice [Host] {env : Env} {a : Sym} (h : a.eval env ≠ 0#64)
     (hc : (SBool.not (.msb .W64 (.bin .and .W64 a a))).eval env = true) :
     (Sym.bin .add .W64 a a).eval env ≠ 0#64 := by
   have h1 := HashSet.not_true hc

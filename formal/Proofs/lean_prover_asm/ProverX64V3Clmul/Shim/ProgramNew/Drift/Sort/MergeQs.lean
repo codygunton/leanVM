@@ -42,7 +42,7 @@ theorem le1_eq {x : BitVec 64} {b : Bool} (h : (CmpOp.apply .ult .W64 x (BitVec.
   exact decide_eq_decide.mpr (by omega)
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The right run's start: the entry past the left run's. -/
 theorem rightS_eval {v : BitVec 64} {w x : Nat} (h55 : E.vars 55 = v + BitVec.ofNat 64 (32 * w))

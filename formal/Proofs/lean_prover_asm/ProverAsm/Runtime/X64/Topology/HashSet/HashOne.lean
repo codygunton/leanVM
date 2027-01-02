@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Std.StringString2 (code jumpTargets)
 @[expose] public section
 
 /-- **The entry**: the contract's precondition. -/
-structure Ent [Kraken.Labels] (S : Nat) (m0 : MachineData) : Prop where
+structure Ent [Host] (S : Nat) (m0 : MachineData) : Prop where
   stack : StackOk m0 S
   df : m0.df = false
   msg : ReadOk S m0 (reg m0 .rdx) (reg m0 .rcx).toNat

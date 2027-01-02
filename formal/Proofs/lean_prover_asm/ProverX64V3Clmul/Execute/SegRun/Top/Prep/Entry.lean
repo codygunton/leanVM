@@ -40,7 +40,7 @@ local macro "omega64" : tactic => `(tactic| (generalize (2 : Nat) ^ 64 = N at *;
 /-- **Part (b)'s own ghosts** at memory `d`, with `segs` and the bounds' pointer `bp`: `memcpy`'s
 GOT slot (45), `segs` (46), `bp` (47), `segs + 1` (48), `&bounds[segs]` (49), the `Mem`'s pages'
 count and pointer (55, 56). -/
-def prepOwn [Kraken.Labels] (c : Ctx) (d : DataMem) (segs : Nat) (bp : BitVec 64) (k : Nat) :
+def prepOwn [Host] (c : Ctx) (d : DataMem) (segs : Nat) (bp : BitVec 64) (k : Nat) :
     BitVec 64 :=
   if k = 45 then gotAddr "memcpy" else if k = 46 then BitVec.ofNat 64 segs
   else if k = 47 then bp else if k = 48 then BitVec.ofNat 64 (segs + 1)

@@ -117,7 +117,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
       Mid c r nb σ' g st1.data →
       RtPost c.rt (c.S + WalkMem.walkFrame) σ' σ2 (fun _ ↦ False) st1.data st2.data →
       Mid c r (nb2 ++ nb) σ2 (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data) st2.data →
-      (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x = 0 ∧ nb2 = []) ∨
+      (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x = 0 ∧ nb2 = [] ∧ Host.refuses) ∨
         (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x ≠ 0 ∧
           nb2 = [(gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x, n)]) →
       P' (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data) st2.data) :
@@ -167,9 +167,9 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
     fun nb2 h1 h2 h3 ↦ hM1.call henv1 hrsp1 hpost (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ _ h ↦ h) hgift hhole h1 h2 h3 hdf2 hg'
   refine ⟨σ2, hpost, ?_⟩
-  rcases hcase with ⟨hz, hlv⟩ | ⟨hnz, hH, -, hlv⟩
+  rcases hcase with ⟨hz, hlv, hr⟩ | ⟨hnz, hH, -, hlv⟩
   · refine hP' st2 σ2 [] hl1 hrsp1 hM1 hpost (key [] (fun b hb ↦ by cases hb)
-      (fun y ↦ by rw [hlv]; simp) ⟨fun b hb ↦ (by cases hb), List.Pairwise.nil⟩) (.inl ⟨?_, rfl⟩)
+      (fun y ↦ by rw [hlv]; simp) ⟨fun b hb ↦ (by cases hb), List.Pairwise.nil⟩) (.inl ⟨?_, rfl, hr⟩)
     rw [e]
     exact hz
   · refine hP' st2 σ2 [(st2.data.regs.get64 .rax, n)] hl1 hrsp1 hM1 hpost

@@ -28,7 +28,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' F : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
+variable [Host] {rt : Runtime} {S S' F : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
   {take R L : List Blk} {gs : List (BitVec 64)} {m0 m m1 m2 : MachineData} {ex : List (Nat × BitVec 64)}
   {ws : List (Nat × Nat × BitVec 64)} {G : BitVec 64 → Prop}
 

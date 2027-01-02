@@ -38,7 +38,7 @@ theorem unpackLanes_eq (high : Bool) (n : Width) (a b : List Sym) :
     unpackLanes high n 4 a b = some ((unpackLanes high n 4 a b).getD []) := by
   cases n <;> rfl
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem vecOk_unpk {high : Bool} {n : Width} {la lb : List Sym} {a b : BitVec 256}
     (ha : VecOk env la a) (hb : VecOk env lb b) (h : n.toLaneWidth.bits ≤ 256) :
@@ -53,7 +53,7 @@ theorem vecOk_trSym {A : Nat → BitVec 256} (hA : ∀ i < 8, VecOk env (atomsL 
     (vecOk_unpk (vecOk_unpk (hA 4 (by decide)) (hA 5 (by decide)) (by decide))
       (vecOk_unpk (hA 6 (by decide)) (hA 7 (by decide)) (by decide)) (by decide)) (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem beq_one_toNat {n : Nat} (h : n < 2) : (n == 1).toNat = n := by
   rcases (show n = 0 ∨ n = 1 by omega) with rfl | rfl <;> rfl
 
@@ -133,7 +133,7 @@ theorem trOk_spec {blk : List Directive} {h wordsOff : Nat} {limbR halfR nibR : 
 theorem byteOf_eq_lane (x : BitVec 64) (t : Nat) : Sym.byteOf x t = UInt8.ofBitVec (x.lane 8 t) := by
   rw [lane8_byteOf]
 
-theorem eq_zero_of_vecOk_zeroL [Kraken.Labels] {env : Env} {y : BitVec 512}
+theorem eq_zero_of_vecOk_zeroL [Host] {env : Env} {y : BitVec 512}
     (h : VecOk env zeroL y) : y = 0#512 := by
   refine ProverAsm.Lanes.eq_of_lane_eq 64 8 fun j hj ↦ ?_
   have : vlaneAt zeroL j = .lit 0 := by

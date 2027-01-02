@@ -26,13 +26,13 @@ open ProverAsm.Statement.Commit.X64 (PoolReady)
 @[expose] public section
 
 /-- **What the pool needs to stay as it is**: the image's words, `WORKER_ID`, the pool's bytes, the scratches' cells. -/
-def Needed [Kraken.Labels] (F : SiteG) (q : BitVec 64) : Prop :=
+def Needed [Host] (F : SiteG) (q : BitVec 64) : Prop :=
   ImageWord F q ∨ InRange F.cell 8 q ∨ 2 ≤ F.T ∧ PoolBytes F.σ F.T F.p F.wp F.cell F.tbs F.d q ∨
     ∃ i < F.T, InRange (scratchCell (F.tbs i) F.off) scratchCellBytes q
 
 /-- **A step between two dispatches**, memory `d` to `d'`, the runtime from `σ` to `σ'`: it gives back at most the blocks `rs` of the call; it writes the
 runtime's memory, unmapped bytes, the call's stack, objects and blocks, and `TABLE`; a new block was free. -/
-structure SiteStep [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv rs : List Region) (d : DataMem) (σ' : RtState) (d' : DataMem) :
+structure SiteStep [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv rs : List Region) (d : DataMem) (σ' : RtState) (d' : DataMem) :
     Prop where
   sub : ∀ b ∈ rs, b ∈ lv
   kept : KeptOff (fun q ↦ σ.own q ∨ InRegions rs q) d d'
@@ -404,7 +404,7 @@ theorem AtSite.call {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so 
 /-- **`AtSite` after an allocation** (`Sofar.alloc`'s hypotheses): a block handed out joins the call's. -/
 theorem AtSite.alloc {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so : Sofar c σ lv tb m.dmem) (hO : ∀ r ∈ objRegions c, NoWrap r.1 r.2)
     {S' : Nat} (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) {q : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (ha : Allocated c.rt S' σ σ' m m' q n al) (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) :
+    (ha : Allocated c.rt S' σ σ' m m' q n al Host.refuses) (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l m.dmem).it.toNat) :
     (q = 0 → Sofar c σ' lv tb m'.dmem → AtSite c P σ' l tb lv m'.dmem) ∧
       (q ≠ 0 → Sofar c σ' ((q, n) :: lv) tb m'.dmem → AtSite c P σ' l tb ((q, n) :: lv) m'.dmem) := by
   obtain ⟨hpost, hcase, -⟩ := ha
@@ -413,7 +413,7 @@ theorem AtSite.alloc {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so
   refine ⟨fun h0 so' ↦ ?_, fun h0 so' ↦ ?_⟩
   · have hl := (hcase.resolve_right fun h1 ↦ h1.1 h0).2
     exact h.call so (nb := []) so' hO hsc (fun _ hg ↦ False.elim hg) hpost hgift (fun b hb ↦ absurd hb List.not_mem_nil)
-      (fun x ↦ by rw [hl]; simp) hw
+      (fun x ↦ by rw [hl.1]; simp) hw
   · obtain ⟨-, hH, -, hl⟩ := hcase.resolve_left fun h1 ↦ h0 h1.1
     exact h.call so (nb := [(q, n)]) so' hO hsc (fun _ hg ↦ False.elim hg) hpost hgift
       (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH) (fun x ↦ by rw [hl]; simp) hw

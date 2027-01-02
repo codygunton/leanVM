@@ -80,8 +80,8 @@ def BuildEach [Host] : Prop :=
     (_I : LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts, with the facts on its replay.
     (_hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (_hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
-    -- `r` is one execution from the entry, which goes on as long as the machine can step.
-    {r : Nat → MachineState} (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    -- `r` is one execution from the entry, which goes on as long as the machine can step. `_hbase`: it is the host's thread.
+    {r : Nat → MachineState} (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds. `_hmask`: 16 bytes of a constant are as in the file.
     {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
     BuildOrStartEnd md C₀ b tb off cd M t x Rp V e r

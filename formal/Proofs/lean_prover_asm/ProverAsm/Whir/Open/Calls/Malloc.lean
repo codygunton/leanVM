@@ -24,7 +24,7 @@ set_option linter.unusedSectionVars false
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {F n : Nat} {G Gr : BitVec 64 → Prop}
 
 /-- **The `ProverState` across a call into the runtime** that was not given it. -/
@@ -54,7 +54,7 @@ theorem malloc_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : 
     (h16 : (F + 8) % 16 = 0) (h : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! "malloc") (hdi : (reg st.data .rdi).toNat = N) (h0 : 0 < N)
     (hr : Reaches s0 st)
     (cont : ∀ st' σ'', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Stay ps m0 F n [] own st.data st'.data → Reaches st st' → Reaches s0 st' →
-      (reg st'.data .rax = 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
+      (reg st'.data .rax = 0 ∧ Host.refuses ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
         (reg st'.data .rax ≠ 0 ∧ MallocAligned N (reg st'.data .rax) ∧ (reg st'.data .rax, N) ∉ own ∧
           CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' ((reg st'.data .rax, N) :: own) st'.data) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
@@ -70,7 +70,7 @@ theorem malloc_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : 
   rw [hpe] at hx
   refine cont st' σ'' hpc' hsp ⟨hR.1.1, frSame_rt H hAr h hSr hR fun _ _ hw ↦ hw.elim, ownSame_rt H h (by omega) hSr hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw, ps_rt_same H h hSr hR fun _ _ hw ↦ hw⟩ hr' (hr.trans hr') ?_
   rw [hpe]
-  refine hx.imp (fun ⟨h0, hl⟩ ↦ ⟨h0, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_
+  refine hx.imp (fun ⟨h0, hl, why⟩ ↦ ⟨h0, why, ?_⟩) fun ⟨h0, hh, ha, hl⟩ ↦ ?_
   · exact h.rtCall (old := []) (new := []) H (by omega) hSr hR hsp' hdf (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup h)
   · have hsrc : ∀ q, InRange p N q → σ'.own q ∨ (st.data.dmem.get? q).isNone := fun q hq ↦ by

@@ -172,7 +172,7 @@ theorem ofNat_low32 (x : UInt32) : (BitVec.ofNat 64 x.toNat).toNat % 2 ^ 32 = x.
   rw [BitVec.toNat_ofNat]; omega
 
 section
-variable [Kraken.Labels] {env : Env} {x : UInt32}
+variable [Host] {env : Env} {x : UInt32}
 
 /-- A register's low 32 bits. -/
 theorem eval_t32 {r : Reg64} (h : (env.regs r).toNat % 2 ^ 32 = x.toNat) :
@@ -251,7 +251,7 @@ theorem cntOver_pending (s : SegMem GPow) (c : Nat) :
   unfold cntOver SegMem.setSlot
   split <;> exact hA
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 

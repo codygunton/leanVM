@@ -535,7 +535,7 @@ def CallW (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
 omit [Host] in
 /-- **The runtime's precondition at a call** (RSP 8 below `m0`'s), after a run from `m0`, with `S`
 of `m0`'s `T` bytes of stack, the gifts off `m0`'s stack. -/
-theorem rtPre_call [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
+theorem rtPre_call [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop}
     {m0 m : MachineData} {T S : Nat} (h : RtPre rt T σ m0) (hf : KeccakGkr.Frame rt σ σ' W G m0 m)
     (hr : rspOf m = rspOf m0 - 8#64) (hS : S + 8 ≤ T) (hG : ∀ p, G p → ¬ scratchRet m0 T p) :
     RtPre rt S σ' m := by
@@ -561,9 +561,8 @@ theorem rtPre_call [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitV
   · exact not_isNone_of_isSome (hmap0 p hp0) h
   · exact hG p h hp0
 
-omit [Host] in
 /-- Two runs in turn, with the same writes and gifts. -/
-theorem frame_cat [Kraken.Labels] {rt : Runtime} {σ σ1 σ2 : RtState} {W G : BitVec 64 → Prop}
+theorem frame_cat {rt : Runtime} {σ σ1 σ2 : RtState} {W G : BitVec 64 → Prop}
     {m m1 m2 : MachineData} (h1 : KeccakGkr.Frame rt σ σ1 W G m m1)
     (h2 : KeccakGkr.Frame rt σ1 σ2 W G m1 m2) : KeccakGkr.Frame rt σ σ2 W G m m2 :=
   (h1.trans h2).mono (fun _ hp ↦ hp.elim id id) (fun _ hp ↦ hp.elim id id)
@@ -649,7 +648,7 @@ kept, the frame above `R` as at the call, the block mapped, not wrapping, apart 
 regions and from the callees' stack. -/
 theorem On.malloc_ret {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : SpillLeaf c s m m1)
     (hce : CallEntry c m1) {σ1 : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al) (hrax : reg m2 .rax ≠ 0)
+    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al Host.refuses) (hrax : reg m2 .rax ≠ 0)
     (hn : 0 < n) :
     KeptOff s.σ.own m.dmem m2.dmem ∧
       (∀ p, InRange c.R walkFrame p → m2.dmem.get? p = m1.dmem.get? p) ∧
@@ -686,7 +685,7 @@ theorem On.malloc_ret {L : Nat} {m m1 m2 : MachineData} (h : On c s L m) (hsl : 
 `RawVecInner` the grown one `o'`, of capacity `max (2 cap) 4`, its block mapped and not wrapping. -/
 theorem On.grow_ret {L : Nat} {m m1 m2 m3 m5 : MachineData} (h : On c s L m)
     (hsl1 : SpillLeaf c s m m1) {σ1 : RtState} {n : Nat} {al : BitVec 64 → Prop}
-    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al) (hrax : reg m2 .rax ≠ 0)
+    (hal : Allocated c.rt c.S s.σ σ1 m1 m2 (reg m2 .rax) n al Host.refuses) (hrax : reg m2 .rax ≠ 0)
     (hn : 0 < n) (hsl3 : SpillLeaf c s m2 m3)
     (hce3 : CallEntry c m3) {j : Nat} (hrdi3 : reg m3 .rdi = tableAddr c j)
     (hpost : GrowOnePostFor 24 8 c.rt c.S σ1 (tableHdr s.rh j).outer m3 m5) :

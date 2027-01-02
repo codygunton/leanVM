@@ -27,7 +27,7 @@ set_option Elab.async false
 
 /-- At `c52`, the gather's start: the head's facts, the slots' array (ghost `30`), the inputs'
 block, allocated, the task's slot (ghost `39`). -/
-def P52 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P52 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ g 30 = x.arr ∧
     g 32 ≠ 0 ∧ Mapped d.dmem (g 32) 102400 ∧ NoWrap (g 32) 102400 ∧
     x.Held [(g 32, 102400)] ∧ g 39 = x.arr + BitVec.ofNat 64 (16 * (g 25).toNat)
@@ -129,7 +129,7 @@ theorem Ok.belowIn8 (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr) (bs : 
 
 omit [Host] in
 /-- A test of an allocation's result: the ghost `j` is `0`. -/
-theorem eq_of_test [Kraken.Labels] {env : Env} {j : Nat}
+theorem eq_of_test [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) : env.vars j = 0 := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.and_self] at h
   exact eq_of_beq h
@@ -138,7 +138,7 @@ theorem eq_of_test [Kraken.Labels] {env : Env} {j : Nat}
 theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [49, 141, 147]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ Q st' ∨ reg st.data .rax = 0 ∧ FailStop st') st) :
     Eventually (x.tr bs) (fun st' ↦ Q st' ∨ ClaimNull (fcCalls k) st') st :=
-  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf⟩)
+  toRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ h.imp_right fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf, hf.2.2⟩)
 
 /-- **To the gather**: from `c49`, a failed allocation is the claim's stop, else the walk
 reaches `c52`. -/
@@ -153,7 +153,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
   have hws := hx.wordsAt hA rfl rfl f20 fun a h ↦ hx.exts_in h
   have hk0 := hA.kept.off
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code) w49
     ⟨trivial, trivial, trivial⟩ ?_)
   let env := c49.envAt k g st.data
   have frm : ∀ i < 1416, (st.data.dmem.get? (x.fr - 8#64 + BitVec.ofNat 64 i)).isSome := fun i hi ↦
@@ -171,7 +171,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     simp only at hpc hrsp hdi
     subst hpc
     have hnw := hx.frameNoWrap
-    refine (stop_at hp (by decide : 949 ∈ stopSites) (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)).monoR fun _ h ↦ .inr ⟨h0, h⟩
+    refine (stop_at (halloc.resolve_right fun h ↦ h.1 (eq_of_test hc.1)).2 hp (by decide : 949 ∈ stopSites) (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)).monoR fun _ h ↦ .inr ⟨h0, h⟩
     · rw [hrsp]
       exact fun i hi ↦ hm.kept_ro hA.wf _ (frm i (by omega))
     · rw [hrsp]
@@ -203,7 +203,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       intro h0
       rw [show env.vars 32 = g 32 from rfl, h0] at h
       exact absurd h (by decide)
-    obtain ⟨hne, hmap, hnw, -, hrt, hbs⟩ := halloc.resolve_left h32
+    obtain ⟨hne, hmap, hnw, -, hrt, hbs⟩ := halloc.resolve_left fun h ↦ h32 h.1
     have eg : ∀ i ∈ [20, 21, 22, 23, 24, 25, 26, 28, 29, 32, 17, 5, 18, 19], (gOf σ52 env) i = g i := by
       intro i hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hi

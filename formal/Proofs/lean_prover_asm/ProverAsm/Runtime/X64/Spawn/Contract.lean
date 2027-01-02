@@ -39,7 +39,7 @@ def OffBlks (bs : List Blk) (a : BitVec 64) (n : Nat) : Prop := ∀ i < n, ¬ In
 
 /-- **The GOT slot of `l`**, a function that is not one of `runtimeSyms`: it holds the function's address, is the
 caller's memory, and is apart from what the call writes (`ws`). -/
-def SlotOk [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) (l : Label) (ws : List Blk) : Prop :=
+def SlotOk [Host] (σ : RtState) (S : Nat) (m : MachineData) (l : Label) (ws : List Blk) : Prop :=
   WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ CallerBytes σ S m (gotAddr l) 8 ∧
     ∀ w ∈ ws, Apart w.1 w.2 (gotAddr l) 8
 
@@ -50,11 +50,11 @@ def hooksDropLabel : Label :=
   "_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
 
 /-- What `HooksDropSpec` asks of the entry. -/
-abbrev HooksDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+abbrev HooksDropPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 8 ∧ WordAt m.dmem (reg m .rdi) 8 0
 
 /-- What `HooksDropSpec` says of the return. -/
-abbrev HooksDropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+abbrev HooksDropPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   Eff rt S σ σ (InRange (reg m .rdi) 8) [] [] m m' ∧ WordAt m'.dmem (reg m .rdi) 8 0
 
 /-- **`SpawnHooks::drop(h)`** (RDI) of a list with no hook: no effect. -/
@@ -79,7 +79,7 @@ def RegisterDtorSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def getenv0Label : Label := "_RNCNvNtNtNtCs8ZKwes1zzDd_3std3sys3env4unix6getenv0B9_"
 
 /-- `ENV_LOCK`'s address. -/
-def envLock [Kraken.Labels] : BitVec 64 := addrOf envLockLabel
+def envLock [Host] : BitVec 64 := addrOf envLockLabel
 
 /-- **`getenv`'s closure `(out, key)`** (RDI, RSI) at a variable that is not set, whose name and a zero byte are `ks`, with
 `ENV_LOCK` free: the word at `out` is the tag "no value", `2 ^ 64 - 1`, and the lock is free again. It takes no block and does
@@ -124,7 +124,7 @@ def GrowBytesSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ CallOk rt S σ (bufBlk (reg m .rdx) (reg m .rsi).toNat) m ∧ OutOk σ S m (reg m .rdi) 24 ∧
       OffBlks (bufBlk (reg m .rdx) (reg m .rsi).toNat) (reg m .rdi) 24 ∧
       (reg m .rsi).toNat ≤ (reg m .rcx).toNat ∧ 0 < (reg m .rcx).toNat ∧ (reg m .rcx).toNat < 2 ^ 63)
-    (fun m m' ↦ (WordAt m'.dmem (reg m .rdi) 8 1 ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 1 ∧
+    (fun m m' ↦ (WordAt m'.dmem (reg m .rdi) 8 1 ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 1 ∧ Host.refuses ∧
         ∃ σ', Eff rt S σ σ' (InRange (reg m .rdi) 24) (bufBlk (reg m .rdx) (reg m .rsi).toNat)
           (bufBlk (reg m .rdx) (reg m .rsi).toNat) m m') ∨
       (WordAt m'.dmem (reg m .rdi) 8 0 ∧ ∃ σ' q, WordAt m'.dmem (reg m .rdi + 8#64) 8 q.toNat ∧
@@ -142,10 +142,10 @@ def GrowBytesSpec [Host] (rt : Runtime) (S : Nat) : Prop := GrowBytesSpecR (step
 def threadNewLabel : Label := "_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new"
 
 /-- The constant `Thread::new` loads with `vmovdqa`. -/
-def tnConst [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LCPI1071_0").toBitVec
+def tnConst [Host] : BitVec 64 := (Kraken.label! ".LCPI1071_0").toBitVec
 
 /-- What `ThreadNewSpec` asks of the entry. The name has no zero byte, or the function would panic. -/
-abbrev ThreadNewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
+abbrev ThreadNewPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
     (m : MachineData) : Prop :=
   CallOk rt S σ [(p, cap)] m ∧ CallerBytes σ S m (reg m .rsi) 24 ∧ OffBlks [(p, cap)] (reg m .rsi) 24 ∧
     VecAt m.dmem (reg m .rsi) p cap n ∧ Mapped m.dmem tnConst 16 ∧ NoWrap tnConst 16 ∧ tnConst.toNat % 16 = 0 ∧
@@ -158,7 +158,7 @@ abbrev ThreadNewRes (n : Nat) (q : BitVec 64) (m' : MachineData) : Prop :=
     WordAt m'.dmem (reg m' .rax + 40#64) 4 0
 
 /-- What `ThreadNewSpec` says of the return. -/
-abbrev ThreadNewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
+abbrev ThreadNewPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (cap n : Nat)
     (m m' : MachineData) : Prop :=
   ∃ σ' q, Eff rt S σ σ' NoG [(p, cap)] [(reg m' .rax, 48), (q, n + 1)] m m' ∧ ThreadNewRes n q m'
 

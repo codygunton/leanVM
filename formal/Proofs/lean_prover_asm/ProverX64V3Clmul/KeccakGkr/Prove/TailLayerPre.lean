@@ -59,7 +59,7 @@ theorem claimBlocks_vecBl (g : Nat → BitVec 64) :
     fun x ↦ ⟨fun h ↦ BitVec.eq_of_toNat_eq h, fun h ↦ by rw [h]; rfl⟩
   simp only [claimBlocks, lastPb, lastWb, vecBl, vecBlock, e0]
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- A byte the run may hand out is outer memory, or was not data memory at the entry. -/
 theorem prov_outT {p : BitVec 64} (hp : Prov c p) : OutT c p ∨ Unm c.m0 p := by

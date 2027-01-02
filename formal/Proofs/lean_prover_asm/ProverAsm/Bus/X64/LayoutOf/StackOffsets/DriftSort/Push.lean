@@ -43,7 +43,7 @@ def PX (m0 : MachineData) (sizes xs : List Nat) (_ : Nat → BitVec 64) (d : Mac
 /-! ## The stack -/
 
 /-- **The stack after the push**: the run (25) and its depth (49) at the stack's length (26). -/
-theorem stackAt_push [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem stackAt_push [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 824)) (hw : PushW Sy = true) {rs ds : List Nat}
     (h : StackAt env.mem0 b rs ds) (hn : (env.vars 26).toNat = rs.length) (h66 : rs.length < 66) :
     StackAt m.dmem b (rs ++ [(env.vars 25).toNat]) (ds ++ [(env.vars 49).toNat]) := by
@@ -188,7 +188,7 @@ theorem lim_lit : ∀ b < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32
   decide +kernel
 
 /-- **A `quicksort`'s limit** is at most `126`. -/
-theorem limS_le [Kraken.Labels] (j : Nat) (E : Env) : ((limS j).eval E).toNat % 2 ^ 32 ≤ 126 := by
+theorem limS_le [Host] (j : Nat) (E : Env) : ((limS j).eval E).toNat % 2 ^ 32 ≤ 126 := by
   have hor : (BinOp.apply .or .W64 (E.vars j) (BitVec.ofNat 64 1)).toNat ≠ 0 := by
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_or, BitVec.toNat_ofNat]
     have : 1 ≤ (E.vars j).toNat ||| 1 := Nat.right_le_or

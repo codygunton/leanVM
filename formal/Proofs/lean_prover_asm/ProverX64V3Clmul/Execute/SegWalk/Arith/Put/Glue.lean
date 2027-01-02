@@ -25,7 +25,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' s'' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m1 m2 : MachineData}
 

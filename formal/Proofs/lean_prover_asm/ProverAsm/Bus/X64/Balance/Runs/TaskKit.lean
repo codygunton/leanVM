@@ -117,7 +117,7 @@ end
 /-! ## Words of the frame -/
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- The frame is data memory. -/
 theorem Body.fmap {δ : Nat} (hE : AtEntry c) (hb : Body c σ' lines own δ m) (hS : 2464 ≤ c.S) : Mapped m.dmem (ProverAsm.Whir.Open.frameReg c.m0 2456 64).1 (ProverAsm.Whir.Open.frameReg c.m0 2456 64).2 :=

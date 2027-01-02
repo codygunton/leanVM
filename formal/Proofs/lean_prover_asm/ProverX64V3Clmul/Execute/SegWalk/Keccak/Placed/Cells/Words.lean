@@ -25,7 +25,7 @@ public section
 
 /-- **A word of a leaf's state at a call** (`wordOk [] []` against the cut it leaves): its bytes in
 memory at the call. -/
-theorem pw_bytes [Kraken.Labels] {A : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+theorem pw_bytes [Host] {A : Cut2} {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} {S : SState} {d1 : MachineData} (hm : Match (A.env g d ret) S d1)
     {w : Write} (h : wordOk [] [] A.toCut A.toCut S w = true) :
     ∀ i < w.n, d1.dmem.get? ((A.env g d ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
@@ -110,7 +110,7 @@ theorem placed_byte (h : KeccakAt c mo tail b8 cap out x flags) {cc : Fin 8}
 
 /-! ## The walks' values -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The test of bit `0` of the flags' word's low byte** (`testb $1, 1080(%rsp)`). -/
 theorem bit0_evalK {w : Nat} (hw : w < 2 ^ 64) (h : env.vars 42 = BitVec.ofNat 64 w) :

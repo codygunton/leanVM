@@ -25,7 +25,7 @@ def _root_.ProverAsm.Runtime.HoldSet.add (H : HoldSet) (E : BitVec 64 → Prop) 
 
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels] {H : HoldSet} {E : BitVec 64 → Prop} {S : Nat} {σ σ' : RtState} {m : MachineData}
+variable [Host] {H : HoldSet} {E : BitVec 64 → Prop} {S : Nat} {σ σ' : RtState} {m : MachineData}
   {d : DataMem}
 
 /-- **More bytes are held from here on**: data memory, none of the runtime's, in no live heap block, off the call's
@@ -56,7 +56,7 @@ theorem _root_.ProverAsm.Runtime.HeldAt.add (h : HeldAt H S σ m) (hn : ∀ q, E
   stack q hq := hq.elim (h.stack q) (hs q)
   got l hl i hi hq := hq.elim (h.got l hl i hi) (hg l hl i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The first set is still held** where the larger one is. -/
 theorem _root_.ProverAsm.Runtime.Held.drop {d1 : DataMem} (h : ProverAsm.Runtime.Held (H.add E d) σ' d1)
     (h0 : ProverAsm.Runtime.Held H σ d) :

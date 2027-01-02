@@ -52,7 +52,7 @@ theorem mul_ofNat (a b : Nat) :
     BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_mul]
 
-variable [Kraken.Labels] {c : Capture} {t : Nat} {env : Env}
+variable [Host] {c : Capture} {t : Nat} {env : Env}
 
 /-- **The copy's destination** is task `t`'s. -/
 theorem eval_dstOf {D L : Sym} (hD : D.eval env = c.dst) (hL : L.eval env = BitVec.ofNat 64 c.msgLen)
@@ -81,7 +81,7 @@ theorem eval_cntOf {L : Sym} (hL : L.eval env = BitVec.ofNat 64 c.msgLen)
     (h0 : env.vars 0 = BitVec.ofNat 64 (t / c.replicas)) (htask : t < c.chunks * c.replicas)
     (hR : 0 < c.replicas) (hLlt : c.msgLen < 2 ^ 64) :
     (cntOf L).eval env = BitVec.ofNat 64 (8 * c.len t) := by
-  have hs : c.start t < c.msgLen := Run.start_lt (R := ⟨0, c, {}⟩) htask hR
+  have hs : c.start t < c.msgLen := Run.start_lt (R := ⟨0, c, {fsBase := 0}⟩) htask hR
   have hst : t / c.replicas * 2 ^ 14 = c.start t := by
     unfold Capture.start
     simp only [chunk]
@@ -102,7 +102,7 @@ theorem eval_cntOf {L : Sym} (hL : L.eval env = BitVec.ofNat 64 c.msgLen)
       rw [Nat.min_eq_right (by simp only [chunk]; omega)]
     · simp only [hc, decide_false, Bool.not_false, ↓reduceIte]
       rw [Nat.min_eq_left (by simp only [chunk]; omega)]
-  have hl : c.len t ≤ 16384 := Run.len_le (R := ⟨0, c, {}⟩) t
+  have hl : c.len t ≤ 16384 := Run.len_le (R := ⟨0, c, {fsBase := 0}⟩) t
   simp only [cntOf, Sym.eval]
   rw [hlen]
   apply BitVec.eq_of_toNat_eq

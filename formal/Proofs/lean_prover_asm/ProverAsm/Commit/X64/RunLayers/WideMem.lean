@@ -61,7 +61,7 @@ def offSlots (os : List Nat) (w : Nat) : Bool :=
 /-- The environments of the walks: the frame, the bytes above it, and `memcpy`'s GOT slot. -/
 def envW (m0 d : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine d [(fw m0 0, 224), (fw m0 224, 56)] (ret := ret) with roRegions := [1] }
-def envG [Kraken.Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
+def envG [Host] (m0 d : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine d [(fw m0 0, 224), (fw m0 224, 56), (gotAddr "memcpy", 8)] (ret := ret) with roRegions := [1, 2] }
 
 /-- **What is fixed in a call**: the stack's size, the table's dimension and buffers, the arguments, the entry, and the
@@ -297,7 +297,7 @@ theorem cell_add (W : Cells m0 ws d) (n : Nat) {o j : Nat} {v : BitVec 64} (hi :
   exact cell_at W n hi
 
 /-- Words, from the values that a leaf wrote. -/
-theorem cells_of [Kraken.Labels] {env : Env} {vs : List (Nat × Sym)}
+theorem cells_of [Host] {env : Env} {vs : List (Nat × Sym)}
     (h : List.Forall₂ (fun v w => v.1 = w.1 ∧ v.2.eval env = w.2) vs ws) :
     (∀ v ∈ vs, WordAt d (fw m0 v.1) 8 (v.2.eval env).toNat) → Cells m0 ws d := by
   induction h with
@@ -314,7 +314,7 @@ end
 /-! ## A leaf of a walk -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m m0 : MachineData} {vs : List (Nat × Sym)}
+variable [Host] {env : Env} {S : SState} {m m0 : MachineData} {vs : List (Nat × Sym)}
 
 /-- **What a leaf changes**: its slots, and the return address of a call. -/
 theorem leaf_same (hwf : env.WFRo) (hb0 : env.regions[0]? = some (fw m0 0, 224)) (hm : Match env S m)
@@ -362,7 +362,7 @@ theorem leaf_sp (hb0 : env.base 0 = fw m0 0) (hm : Match env S m) {o : Nat}
 end
 
 /-- A word of a region, as a walk loads it. -/
-theorem load_at [Kraken.Labels] {env : Env} {r o : Nat} {v : BitVec 64} {x : BitVec 64} (hb : env.base r = x)
+theorem load_at [Host] {env : Env} {r o : Nat} {v : BitVec 64} {x : BitVec 64} (hb : env.base r = x)
     (h : WordAt env.mem0 (x + BitVec.ofNat 64 o) 8 v.toNat) : env.load r o 8 = v := by
   have e : env.load r o 8 = BitVec.ofNat 64 v.toNat := ProverX64V3Clmul.Trace.eval_load (by rw [hb]; exact h)
   rw [e]

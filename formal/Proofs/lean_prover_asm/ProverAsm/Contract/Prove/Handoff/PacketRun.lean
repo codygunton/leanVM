@@ -224,11 +224,11 @@ private theorem run_warm [Host] {Ep : MachineState → Prop} {rt : Runtime} {S S
     hcb.counters hcb.memory K.fills B.pad B.malloc B.calloc B.realloc B.aligned B.free B.memset B.tls B.plt B.drain B.budget
     B.claim B.copyM B.linear (htb.symm ▸ B.lone) B.memcpy B.memcpyM B.mem B.fillB B.fillS B.fillD B.fillL).mono fun cut hx ↦ ?_
   rcases hx with hx | ⟨hpc, ⟨σw, hw⟩, hx⟩
-  · exact .inl (.inl hx.failure)
+  · exact .inl (.inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
   refine .inr ⟨hpc, σw, window_of_state hw W.buildPre htb hoff hT F.rows.agrees.blocksSize, hx.mono fun joined hx ↦ ?_⟩
-  refine hx.imp (fun hx ↦ .inl hx.failure) fun ⟨hpc, hks, hx⟩ ↦ ⟨hpc, hks, hx.bind fun mid hx ↦ ?_⟩
+  refine hx.imp (fun hx ↦ .inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩) fun ⟨hpc, hks, hx⟩ ↦ ⟨hpc, hks, hx.bind fun mid hx ↦ ?_⟩
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inl (.inl hx.failure))
+  · exact .done _ (.inl (.inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩))
   refine hx.mono fun stop ⟨hpc, hE, hQ⟩ ↦ .inr ⟨hpc, ?_⟩
   obtain ⟨σb, lines, w, E, t⟩ := W.endAt_of_post hE hQ hseed (F.rate.1 ▸ F.rate.2) hkeep n6
   exact end_of_build K B F hpow W hpc E t htb hoff hT hw.stackLe
@@ -283,7 +283,7 @@ private theorem run_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : R
   -- a stop of the run is one of the build's
   have hstop : ∀ {e}, ColdEndStopOf Ep (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
       BuildStopOf Ep rt k tb tlsOff m e := fun he ↦
-    he.imp (·.failure) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
+    he.imp (fun hx ↦ ⟨hx.failure.1, hx.2.2, hx.failure.2⟩) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
   -- the parts of the entry that the end needs, with the hole owned
   have hsub : ∀ {rs : List (BitVec 64 × Nat)},
       (∀ r ∈ rs, r ∈ hold ++ [(proveBuildLoc.program m + 184#64, 32), (pi, 48)]) →

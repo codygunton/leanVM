@@ -26,7 +26,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- The ghosts after the change: the labels' addresses at their places. -/
-def rebG [Kraken.Labels] (z : Pm) (cs : List (Label × Nat)) (g : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
+def rebG [Host] (z : Pm) (cs : List (Label × Nat)) (g : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
   if 18 ≤ j ∧ j < 18 + nlT cs then startG z gsT cs j else g j
 
 end

@@ -25,7 +25,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 public section
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off T : Nat} {M : BitVec 64 → Prop} {sc : Scratches} {m m0 : MachineData} {d0 : DataMem}
+variable [Host] {σ σ' : RtState} {tb cell pool wp : BitVec 64} {off T : Nat} {M : BitVec 64 → Prop} {sc : Scratches} {m m0 : MachineData} {d0 : DataMem}
 
 /-- **The ready state with a runtime that owns the hole is the ready state with the runtime.** -/
 theorem ReadyAt.unhole (h : ReadyAt (withHole σ d0) tb cell off M m) : ReadyAt σ tb cell off M m := by
@@ -52,7 +52,7 @@ theorem ReadyAt.unhole (h : ReadyAt (withHole σ d0) tb cell off M m) : ReadyAt 
     live := ⟨fun b hb i hi ↦ not_own_of_withHole (h.live.1 b hb i hi), h.live.2⟩
     hole := h.hole }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte that the runtime with the hole or the heap can give** is one of the runtime's: the hole's bytes that it owns are unmapped. -/
 theorem srcByte_unhole {q : BitVec 64} (h : SrcByte (withHole σ m.dmem) m q) : SrcByte σ m q := by
   rcases h with (h | h) | h

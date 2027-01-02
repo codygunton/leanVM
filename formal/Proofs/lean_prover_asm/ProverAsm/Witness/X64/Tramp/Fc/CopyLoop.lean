@@ -71,7 +71,7 @@ theorem wRL_within : writesWithin wRL.S0 [(0, 0, 64)] = true := by decide +kerne
 theorem rLT_some : ∀ r ∈ allRegs, (rLT.S.reg r).isSome = true := by decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's regions at offset `c`: the destination's and the source's 64 bytes. -/
 @[expose] public def rlRegions (A Sv : BitVec 64) (c : Nat) : List (BitVec 64 × Nat) :=
@@ -108,9 +108,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rl_wf {m : MachineData} {A Sv : BitVec 64} {B c : Nat} (h : RLoopOk m A Sv B c) :
     (rlEnv m A Sv B c).WFRo := by
   refine Tpl.wf_of (fun e he ↦ ?_) (fun r r' b b' n n' hro hne hb hb' ↦ ?_)
@@ -205,18 +205,18 @@ theorem rl_regs {m d : MachineData} {A Sv : BitVec 64} {B c : Nat} (h : RLoopOk 
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (rLT_some r (mem_allRegs r))
   exact (rl_match h).reg_eq hm hv (hr.trans hv)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_shift (x : BitVec 64) (c : Nat) :
     x + BitVec.ofNat 64 (c + 64) = x + BitVec.ofNat 64 c + 64#64 := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_shift {x : BitVec 64} {c : Nat} (h : (x + BitVec.ofNat 64 c).toNat + 64 < 2 ^ 64) :
     (x + BitVec.ofNat 64 (c + 64)).toNat = (x + BitVec.ofNat 64 c).toNat + 64 := by
   rw [add_shift, BitVec.toNat_add_of_lt (by rw [show (64#64).toNat = 64 from rfl]; omega)]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addr_more (x : BitVec 64) (c i : Nat) :
     x + BitVec.ofNat 64 (c + 64) + BitVec.ofNat 64 i = x + BitVec.ofNat 64 c + BitVec.ofNat 64 (64 + i) := by
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, Nat.add_assoc]

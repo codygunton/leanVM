@@ -67,7 +67,7 @@ theorem rowAddr_app {hc : VecHdr} {cp : Nat → BitVec 64} {E i : Nat} (tb : Tbl
   rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {G : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {G : CallG} {m : MachineData}
 
 /-- **The call's values of a table are its `Rows`'** in the `RowSet`. -/
 theorem sfGeo (h : AppendCallPre rt S Sw Sd G m) (tb : Tbl) {hr : RowsHdr} {n : Nat}

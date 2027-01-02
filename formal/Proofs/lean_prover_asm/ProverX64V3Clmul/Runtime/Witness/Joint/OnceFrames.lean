@@ -112,14 +112,15 @@ open ProverAsm.Model.End.Repr (CallShape callRepr) in
 /-- **From the call of `cpu::prove` to that of `execute_once`**, for a runtime `rt` and a stack of `So` bytes at the second call. -/
 theorem once_reached [CallShape] {kp kw S So Th off : Nat} {rt : Runtime} {tb : BitVec 64} {σs σ : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List ProverAsm.Model.End.HeapBlock} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw) (hst : PublishStart rt tb off S x program bl x.rho σ H m0)
-    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S σ program bl m0) (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec rt (S - 1024)) (hSo : So + 1696 ≤ S) (hT : TopologyAt Th m0.dmem) :
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H S σ program bl m0) (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec rt (S - 1024)) (hSo : So + 1696 ≤ S) (hT : TopologyAt Th m0.dmem)
+    (hnl : ∀ a, ¬ Host.library.entry a) (hbase : m0.fsBase = Host.tp) :
     ∃ (t : Nat → MachineState) (j : Nat), ProverX64V3Clmul.DispKit.Trace t ∧ t 0 = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ (t j).pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S m0 q ∨ HeldMem σ H q) σ m0 callRepr rt So σ H x program bl true (t j).data ∧
       (∀ p, σ.own p → (t j).data.dmem.get? p = m0.dmem.get? p) ∧ (rspOf (t j).data).toNat = (rspOf m0).toNat - 1696 ∧ TopologyAt Th (t j).data.dmem ∧
       ∀ {a : BitVec 64}, ¬ scratchRet m0 S a → ¬ InRange (reg m0 .rdi) 296 a → (∀ l ∈ runtimeSyms, ¬ InRange (gotAddr l) 8 a) → (t j).data.dmem.get? a = m0.dmem.get? a := by
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨m0, Kraken.label! cpuProveLabel⟩
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (hnl _)) ⟨m0, Kraken.label! cpuProveLabel⟩
   obtain ⟨j, -, w, g1, g2, g3, -⟩ := (publish_through_second (Sc := S - 1024) (So := So) (Block := Unit) (N := fun _ _ ↦ True) (e := ProverAsm.Witness.ExecutionEntry.run0 Unit) (ks := ProverAsm.Witness.ExecutionEntry.lanes0) hp hw hst hsh hb hmc
-    (by omega) (by omega)).along_trace ht h0
+    (by omega) (by omega)).along_trace ht (by rw [h0]; exact hbase) h0
   obtain ⟨p1, -, -, -, -, -, -, -, -, -, p2, -⟩ := hst.pre
   have hr : S ≤ (rspOf m0).toNat := p1.1.1
   have hr' : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := p1.1.2.1

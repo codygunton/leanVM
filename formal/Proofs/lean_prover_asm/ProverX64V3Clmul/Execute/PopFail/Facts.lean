@@ -47,14 +47,14 @@ abbrev fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64
 
 /-- **Before a call of `format_inner`**: the direction flag, the runtime and the hole as at the entry; the name's
 bytes (ghosts 23 and 24), read only, not wrapping, few if the run needs it. -/
-def NameP [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+def NameP [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 NoX σ0 d.dmem ∧ HoleKept m0 d ∧ NoWrap (g 23) (g 24).toNat ∧
     (∀ j < (g 24).toNat, RoByte E σ0 S m0 (g 23 + BitVec.ofNat 64 j)) ∧ (AnyStop E ∨ (g 24).toNat < 2 ^ 59)
 
 /-- **After it**: the message, a `String` at frame offset `o`, its block `eb` handed out and live, the runtime at
 some `σ1` with the entry's threads. -/
-def StrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (o : Nat)
+def StrP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (o : Nat)
     (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ ∃ σ1 eb cap ptr, RtIn rt σ0 m0 NoX σ1 d.dmem ∧
     WordAt d.dmem (fr m0 o) 8 cap ∧ WordAt d.dmem (fr m0 (o + 8)) 8 ptr ∧ cap < 2 ^ 63 ∧
@@ -62,7 +62,7 @@ def StrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineD
     HandedAll S σ0 σ1 m0 d eb ∧ SameThreads σ0 σ1
 
 /-- The entry's facts, apart from the entry at the cursor. -/
-structure Entry [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Entry [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   rtE : rt = E.rt
   rt : RtPre rt S σ0 m0
   df : m0.df = false
@@ -81,7 +81,7 @@ structure Entry [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ0 : RtS
   stkE : ∀ q, E.Stk q → ∀ d, E.Rd d q
 
 /-- `format_inner`'s precondition at a call, and the run may read what it reads. -/
-def FmtAt [Kraken.Labels] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece) (xs : List FmtArg) (ts : List (List UInt8))
+def FmtAt [Host] (E : RunCfg) (rt : Runtime) (S : Nat) (σ : RtState) (ps : List FmtPiece) (xs : List FmtArg) (ts : List (List UInt8))
     (m : MachineData) : Prop :=
   FormatInnerPre rt S σ ps xs ts m ∧ ∀ r ∈ fmtRegs ps xs m, ∀ q, InRange r.1 r.2 q → RdLive E σ q
 
@@ -160,7 +160,7 @@ theorem ro_not_out {E : RunCfg} {σ0 : RtState} (hs : StackOk m0 S) (hF : fsz �
 end
 
 section
-variable [Kraken.Labels] {E : RunCfg} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {E : RunCfg} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A byte of the frame is not left to the callees. -/
 theorem fr_not_out (hrt : RtPre rt S σ0 m0) (hF : fsz ≤ S) {o : Nat} (ho : o < 312) : ¬OutP σ0 S m0 (fr m0 o) := by
@@ -208,7 +208,7 @@ end
 /-! ## Copies -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte a leaf copied from region 0.** -/
 theorem copy_byte {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) (hwf : env.WFRo) {r j src : Nat}
@@ -247,7 +247,7 @@ theorem copy_word {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy
   intro i hi
   rw [e i (List.mem_range.mp hi)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copied16_spec {ws : List Write} {r j src : Nat} (h : copied16 ws r j src = true) {i : Nat} (hi : i < 16) :
     copied ws r (j + i) (src + i) = true := List.all_eq_true.mp h i (List.mem_range.mpr hi)
 

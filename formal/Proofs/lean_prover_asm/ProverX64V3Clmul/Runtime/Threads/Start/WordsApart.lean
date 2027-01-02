@@ -28,7 +28,7 @@ theorem startTlsCells_sub : ∀ c ∈ startTlsCells, c ∈ setupImage.locals := 
 
 /-- **`StartWordsApart.cells` from `ImageLink.cellsApart`**: the image's cells apart at one block `tb0` are apart at
 every block `tb`, for the cells of `startTlsCells` that the image lists. -/
-theorem cells_of_imageLink [Kraken.Labels] {I : Image} {tb0 : BitVec 64} (h : ImageLink I tb0)
+theorem cells_of_imageLink [Host] {I : Image} {tb0 : BitVec 64} (h : ImageLink I tb0)
     (hsub : ∀ c ∈ startTlsCells, c ∈ I.locals) (tb : BitVec 64) :
     ∀ a ∈ startTlsCells, ∀ b ∈ startTlsCells, a ≠ b →
       ∀ q, InRange (blockOf tb (addrOf a.1)) a.2 q → ¬ InRange (blockOf tb (addrOf b.1)) b.2 q := by
@@ -41,7 +41,7 @@ theorem cells_of_imageLink [Kraken.Labels] {I : Image} {tb0 : BitVec 64} (h : Im
 
 /-- **`StartWordsApart.cells` at the pool's setup**: from the setup's `ImageLink` of an image that lists what the
 setups read (`setupImage.Sub I`). -/
-theorem cells_of_setup [Kraken.Labels] {I : Image} {tb0 : BitVec 64} (hI : setupImage.Sub I) (h : ImageLink I tb0)
+theorem cells_of_setup [Host] {I : Image} {tb0 : BitVec 64} (hI : setupImage.Sub I) (h : ImageLink I tb0)
     (tb : BitVec 64) :
     ∀ a ∈ startTlsCells, ∀ b ∈ startTlsCells, a ≠ b →
       ∀ q, InRange (blockOf tb (addrOf a.1)) a.2 q → ¬ InRange (blockOf tb (addrOf b.1)) b.2 q :=

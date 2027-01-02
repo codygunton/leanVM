@@ -64,12 +64,12 @@ theorem ta_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : Conds
   rw [h5, h4, h3] at h'
   exact hQ x hx (allOf_all (fun p hp => by simp [hp]) h')
 
-theorem c1_eval [Kraken.Labels] (env : Env) :
+theorem c1_eval [Host] (env : Env) :
     (SBool.not (.cmp .ult .W64 (.var 5) (.var 4))).eval env = !decide ((env.vars 5).toNat < (env.vars 4).toNat) := by
   show (!(CmpOp.apply .ult .W64 (env.vars 5) (env.vars 4))) = _
   simp [CmpOp.apply, low, BitVec.ult]
 
-theorem c2_eval [Kraken.Labels] (env : Env) (h : (env.vars 5).toNat % 8 = 0) :
+theorem c2_eval [Host] (env : Env) (h : (env.vars 5).toNat % 8 = 0) :
     (SBool.not (.cmp .eq .W8 (.bin .and .W8 (.var 5) (.lit 7)) (.lit 0))).eval env = false := by
   show (!(CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars 5) (BitVec.ofNat 64 7)) (BitVec.ofNat 64 0))) = _
   simp only [CmpOp.apply, BinOp.apply, Bool.not_eq_false', beq_iff_eq]
@@ -79,7 +79,7 @@ theorem c2_eval [Kraken.Labels] (env : Env) (h : (env.vars 5).toNat % 8 = 0) :
     Nat.and_two_pow_sub_one_eq_mod _ 3
   omega
 
-theorem c3_eval [Kraken.Labels] (env : Env) (h4 : env.vars 4 = env.vars 5 + BitVec.ofNat 64 8)
+theorem c3_eval [Host] (env : Env) (h4 : env.vars 4 = env.vars 5 + BitVec.ofNat 64 8)
     (h3 : env.vars 3 = 0) :
     (SBool.not (.cmp .eq .W64 (.bin .or .W64 (.bin .xor .W64 (.bin .add .W64 (.var 5) (.lit 8)) (.var 4))
       (.var 3)) (.lit 0))).eval env = false := by

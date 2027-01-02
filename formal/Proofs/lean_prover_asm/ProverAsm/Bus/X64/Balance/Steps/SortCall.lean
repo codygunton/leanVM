@@ -26,7 +26,7 @@ open ProverAsm.Model.Sort (LexLe)
 @[expose] public section
 
 /-- **A block the function allocated ends strictly below `2 ^ 64`**, being live (`LiveMapped`). -/
-theorem block_end [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {σ : RtState}
+theorem block_end [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {σ : RtState}
     {L : List (BitVec 64 × Nat)} {d : MachineData} (hs : StateB rt σ0 m0 a σ L d) {x : BitVec 64 × Nat}
     (hx : x ∈ L) : x.1.toNat + x.2 < 2 ^ 64 :=
   (hs.1.2.1.1.2.2 x (hs.2.2.1.2 x hx).2.2).2.2.2.2.2

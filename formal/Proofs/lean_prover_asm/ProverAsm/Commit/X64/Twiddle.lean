@@ -84,7 +84,7 @@ theorem UsizeAt.load {env : Env} {r off n : Nat}
 /-! ## Symbolic values -/
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem hiSym_toNat : (hiSym.eval env).toNat = (env.regs .rdx).toNat / 256 % 256 := by
   simp [hiSym, Sym.eval, UnOp.apply, toNat_ext, toNat_low, Sym.bytesOf, Width.bits]
@@ -114,7 +114,7 @@ theorem rowOff_toNat {x : BitVec 64} (hx : x.toNat < 64) :
 
 /-! ## The contract below `2^24` -/
 
-theorem saved_ro [Kraken.Labels] {env : Env} {S₀ S : SState} {m₀ m : MachineData}
+theorem saved_ro [Host] {env : Env} {S₀ S : SState} {m₀ m : MachineData}
     (hm₀ : Match env S₀ m₀) (hm : Match env S m) (hwf : env.WFRo) (hd : m₀.dmem = env.mem0)
     (h : keeps S₀ S = true) : Saved m₀ m := by
   simp only [keeps, List.all_eq_true] at h

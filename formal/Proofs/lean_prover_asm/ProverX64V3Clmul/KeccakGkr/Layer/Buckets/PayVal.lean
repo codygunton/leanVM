@@ -48,7 +48,7 @@ theorem dwOf_embW (w : ℕ → BitVec 64) (q : ℕ) : dwOf q (embW w (q / 2)) = 
     · simp [h32]
     · simp [h32, show ¬ 32 + i < 64 by omega]
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem loadA_ok {r : Nat} {w : ℕ → BitVec 64} (hw : ∀ i < 8, (Sym.load r (8 * i) 8).eval env = w i) {h : Nat} (hh : h < 2) :
     VecOk env (loadA r h) (load4 w (4 * h)) := by
@@ -141,7 +141,7 @@ theorem isPack_eval {p : Nat → Sym} {i : Nat} {s : Sym} (h : isPack p i s = tr
     rw [h1, h2, ho, hl _ _ hn.2, XorForm.eval_eq_of_check env h3, XorForm.eval_eq_of_check env h4, BitVec.ushiftRight_zero]
   · cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A word of a payload.** -/
 theorem part_word {p : Nat → BitVec 64} {i : Nat} :
     BitVec.ofNat 64 (partPack (fun q ↦ (p q).toNat) i) = p (packOf i).1.1 >>> (packOf i).1.2 ||| p (packOf i).2.1 <<< (packOf i).2.2 := by

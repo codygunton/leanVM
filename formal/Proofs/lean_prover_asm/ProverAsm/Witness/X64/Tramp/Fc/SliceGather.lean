@@ -36,7 +36,7 @@ open ProverAsm.Witness.X64.Lanes (Tpl)
 def SFrameW (f p : BitVec 64) : Prop := FrameRange f 96 160 p ∨ FrameRange f 192 1376 p
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The rows' address at a machine state: `RDX + 12800·R8`. -/
 def sRowsOf (m : MachineData) : BitVec 64 := reg m .rdx + reg m .r8 * 12800#64
@@ -76,7 +76,7 @@ theorem srcIs_get {S : SState} {base lo : Nat} {f : Nat → Nat → Nat × Nat}
 
 /-- **A stage's bits** by its sources `f`: bit `c` of word `z` from `base` at the leaf is bit
 `(f z c).2` of word `(f z c).1` from `lo` at the start. -/
-theorem stage_bits_of [Kraken.Labels] {T : Setting} {m d : MachineData} {S : SState}
+theorem stage_bits_of [Host] {T : Setting} {m d : MachineData} {S : SState}
     {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)} (h : StageOk T m regs vregs)
     (hf : FormsOk regs vregs = true) (hm : Match (T.env m) S d) {base lo : Nat}
     {f : Nat → Nat → Nat × Nat} (hs : ∀ i < 8, SrcIs S base lo f (chunk8 i) = true)
@@ -96,7 +96,7 @@ theorem chainF_eq {z c : Nat} (hz : z < 64) (hc : c < 64) :
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
   exact ⟨this.1.1, this.1.2, this.2⟩
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem sgEnv_rows (m : MachineData) :
     (sgEnv m).regions[sRowsRegion]? = some (sRowsOf m, sRowsSize) :=

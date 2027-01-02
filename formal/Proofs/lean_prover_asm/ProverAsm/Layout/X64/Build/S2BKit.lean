@@ -14,7 +14,7 @@ target does not inherit: their bytes are outer memory or were not data memory at
 need not cover them (`covL`).
 
 - `leafOkB_cases`: a leaf of `walkOkB` is a stop, an edge to its target or a call of the edge's label;
-- `edgeB`, `allocB`, `freeB`: the kit's forms (`S2Kit`, `S2Call`) at these cuts;
+- `edgeB`, `allocBR`, `freeB`: the kit's forms (`S2Kit`, `S2Call`) at these cuts;
 - `wordsIn_bytes`: a leaf's words in a region, the memory's bytes after the walk.
 -/
 
@@ -265,7 +265,7 @@ theorem allocBR (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
     (hO : OutOk S σs m0 Out) {l : Label}
     {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop} {E : MachineData → MachineData → Prop}
     (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => ((∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
-      (reg m .rdi).toNat (al m)) ∧ m'.df = false) ∧ E m m')) {B : Cut2}
+      (reg m .rdi).toNat (al m) Host.refuses) ∧ m'.df = false) ∧ E m m')) {B : Cut2}
     (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAl : A.labels = labs1)
     (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hin : dirtyIn A = true) (hBr : B.rs = rsB ys)
     (hBb : B.bounds = boundsD ++ []) (hBa : B.aliases = aliasD ++ ax)
@@ -291,8 +291,8 @@ theorem allocBR (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
         σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) →
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
-      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
-          n) ∉ σ.live)) →
+      ((reg st2.data .rax = 0 ∧ Host.refuses) ∨
+        (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
@@ -302,45 +302,6 @@ theorem allocBR (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuild
     (fun σ hP hx => extraB h hS8 hAr hP.rt.1.2.1 (hb σ hx).1 (hxo σ hP hx)) hm hpc hrsp hpre hrdi hn hal8 hp hok
     (fun d2 q hq => covL_spec hA hin (gC_gok _ _ _ _ d2) (fun t ht => by rwa [List.append_nil] at ht) hcov
         (by rwa [List.append_nil])) hX
-
-/-- **An allocator's call from a cut of the placements**: `allocP`. -/
-theorem allocB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hO : OutOk S σs m0 Out) {l : Label}
-    {Pre : RtState → MachineData → Prop} {al : MachineData → BitVec 64 → Prop}
-    (hspec : ∀ σ, Spec (Kraken.label! l) (Pre σ) (fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax)
-      (reg m .rdi).toNat (al m)) ∧ m'.df = false)) {B : Cut2}
-    (hAr : A.rs = rsB xs) (hAd : A.dirty = dirtyS2 true true ++ dx) (hAl : A.labels = labs1)
-    (hAa : A.aliases.lookup inTaskS = some (4, 0)) (hin : dirtyIn A = true) (hBr : B.rs = rsB ys)
-    (hBb : B.bounds = boundsD ++ []) (hBa : B.aliases = aliasD ++ ax)
-    (hBi : B.i = A.ret) {res : Nat} (hres : 93 ≤ res) {lf : Leaf} {σl : List (Nat × Sym)}
-    (hσ : ∀ q ∈ σl, 93 ≤ q.1)
-    (hax : ∀ (d2 : MachineData), ∀ q ∈ ax, q.1.eval (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2) =
-      (B.envAt k (gC σl [(.rax, res)] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2)
-    (hA : AtO Out cold rt S σs T pool wp cell sc a k tb m0 A X g st)
-    (hb : ∀ σ, X g σ st.data → BlksB σs m0 (A.envAt k g st.data) dx g σ st.data)
-    (hxo : ∀ σ, PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data → X g σ st.data →
-    ExtraOffB S m0 (A.envAt k g st.data) σ)
-    (hm : Match (A.envAt k g st.data) lf.S st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
-    (hpre : ∀ σ, RtPre rt Sr σ st1.data → CallRule st1.data → Pre σ st1.data)
-    {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) (hal8 : ∀ p, al st1.data p → Al8 (p, n))
-    {p : Nat} (hp : B.rs.length ≤ p)
-    (hok : callOk2 σl [(.rax, res)] [] A B p lf.S (limS2 A) [] [] = true)
-    (hcov : (covL A p (A.dirty ++ [])).all (covered σl (exOf [(.rax, res)] []) A B) = true)
-    (hX : ∀ σ σ' (st2 : MachineState), X g σ st.data → (g 26 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) st.data) →
-      PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data → KeepsB σs m0 σ σ' st.data
-          st2.data →
-      LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      SameOutside st.data.dmem st2.data.dmem (fun q => InLim (A.envAt k g st.data) (limS2 A) q ∨
-        σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) →
-      LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
-      (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
-          n) ∉ σ.live)) →
-      X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 :=
-  allocBR (E := fun _ _ => True) h hSr hO (fun σ m hm => (hspec σ m hm).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, h3, trivial⟩)
-    hAr hAd hAl hAa hin hBr hBb hBa hBi hres hσ hax hA hb hxo hm hpc hrsp hpre hrdi hn hal8 hp hok hcov
-    fun σ σ' st2 _ => hX σ σ' st2
 
 /-- **`free` of a block `y` from a cut of the placements**: `freeP`. -/
 theorem freeB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
@@ -389,7 +350,7 @@ end
 
 /-! ## A leaf's words -/
 
-theorem wordsIn_bytes [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem wordsIn_bytes [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r off : Nat} {v : Sym} (h : wordsIn S r off v = true) {b : BitVec 64} {n : Nat}
     (hr : env.regions[r]? = some (b, n)) (hn : off + 8 ≤ n) :
     ∀ i < 8, d.dmem.get? (b + BitVec.ofNat 64 (off + i)) = some (Sym.byteOf (v.eval env) i) := by

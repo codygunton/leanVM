@@ -75,7 +75,7 @@ def CopyG (s : Shape) (E : Elem α s.sz s.ko) (g : Nat → BitVec 64) (x : α) :
 /-- **A turn's state**: the partition `Part` of `ys` so far `M`, `Cyc` with the gap `gi` and the count `k`; the gap's
 address, the count, the pivot's key, the copy; before the last turn the next element, the end and the counters; at
 the last the copy's address and its counter. -/
-structure TurnSt [Kraken.Labels] (s : Shape) (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState)
+structure TurnSt [Host] (s : Shape) (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState)
     (xs : List α) (m0 : MachineData) (eq last : Bool) (g : Nat → BitVec 64) (d : MachineData) (σc : RtState)
     (pre : List α) (p : α) (ys M : List α) (gi k : Nat) : Prop where
   part : Part E.At s.sz E.Le rt S L σ xs m0 eq g d σc pre p ys M
@@ -91,7 +91,7 @@ structure TurnSt [Kraken.Labels] (s : Shape) (E : Elem α s.sz s.ko) (rt : Runti
   fin : last = true → gi + 1 = ys.length ∧ g 37 = g 17 + BitVec.ofNat 64 8 ∧ g 39 = BitVec.ofNat 64 s.sz
 
 /-- At a turn's cut: the count at the gap when `same`, else its element at ghost 36. -/
-def PT [Kraken.Labels] (s : Shape) (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List α)
+def PT [Host] (s : Shape) (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List α)
     (m0 : MachineData) (eq last same : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σc pre p ys M gi k, TurnSt s E rt S L σ xs m0 eq last g d σc pre p ys M gi k ∧ (same = true ↔ k = gi) ∧
     (same = false → g 36 = g 20 + BitVec.ofNat 64 (s.sz * (k + 1)))

@@ -42,7 +42,7 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
 theorem eval_t32 {env : Env} {t : Nat} (h : env.vars 25 = BitVec.ofNat 64 t) (ht : 32 * t < 2 ^ 64) :
     t32.eval env = BitVec.ofNat 64 (32 * t) := by

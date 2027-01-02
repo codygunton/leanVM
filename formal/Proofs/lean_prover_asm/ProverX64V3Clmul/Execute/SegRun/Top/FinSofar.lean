@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt TableStep tableNew)
 
 /-- **The call and what a dispatch writes** at memory `d`: the call may write it (`EnvW`), the environment does not read it, and it is
 no byte of `TABLE` and no read-only byte. Producer: `FinInput.of_site`. -/
-def EnvOk [Kraken.Labels] (c : Ctx) (W : BitVec 64 → Prop) (tb : Option GPowHdr) (d : DataMem) : Prop :=
+def EnvOk [Host] (c : Ctx) (W : BitVec 64 → Prop) (tb : Option GPowHdr) (d : DataMem) : Prop :=
   ∀ q, W q → EnvW c q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt d) q ∧ ¬ RoByte c q
 
 end

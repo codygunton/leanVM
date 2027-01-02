@@ -21,7 +21,7 @@ open ProverAsm.Contract.Bus.Balance ProverAsm.Bus.X64
 @[expose] public section
 
 /-- **What `Quiet` holds is outer memory of the code that dispatches**, on any pool. -/
-theorem quiet_out [Kraken.Labels] {σ0 : RtState} {S T : Nat} {pool wp : BitVec 64} {sc : Scratches} {a : BalanceArgs}
+theorem quiet_out [Host] {σ0 : RtState} {S T : Nat} {pool wp : BitVec 64} {sc : Scratches} {a : BalanceArgs}
     {m0 : MachineData} {p : BitVec 64} (h : Quiet σ0 S a m0 p) : Out σ0 S pool wp T sc a m0 p := by
   rcases h with h | h | ⟨h | h, hn⟩
   · exact .inl h

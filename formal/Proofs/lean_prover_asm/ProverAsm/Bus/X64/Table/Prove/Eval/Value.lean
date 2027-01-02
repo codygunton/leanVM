@@ -104,7 +104,7 @@ def rT (j : Nat) : Sym := xr (xr (xr (.var (31 + j)) (sp j)) (.bin .shl .W64 (zS
 def rA : Sym := xr (xr (.var 39) (zS (.var 36))) (xr (xr (.var 35) (tq 0)) (.bin .mul .W64 (zS (.var 36)) (.lit 8)))
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The two factors of a product. -/
 abbrev fA : F192 := ⟨env.vars 25, env.vars 26, env.vars 27⟩

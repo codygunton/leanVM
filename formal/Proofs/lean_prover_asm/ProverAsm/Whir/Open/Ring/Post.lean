@@ -25,7 +25,7 @@ set_option Elab.async false
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData} {q : BitVec 64}
 
 /-- The blocks that the call takes. -/
 local notation "taken" => a.owned ++ a.psBufs.blocks
@@ -42,7 +42,7 @@ variable (H : Home rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.p
   (h : AtRing rt S σ T pool wp tb cell sc a m0 σ (a.owned ++ a.psBufs.blocks) m)
 include H hS hSr h
 
-omit [Kraken.Labels] H hS hSr h in
+omit [Host] H hS hSr h in
 theorem wrote_ok : ∀ r ∈ wrote, 8 ≤ r.1 ∧ r.1 + (r.2 - r.1) ≤ 18008 := by decide
 
 theorem wrote_mine (hq : Wrote a m0 q) : Mine S a.ps taken m0 q := by
@@ -193,7 +193,7 @@ theorem ring_transcript (hp : RtPostRel rt Sr σ σ' (Wrote a m0) (fun _ ↦ Fal
   have hx := h11 i hi hi'
   exact (hv.sub (by show 24 * i + 24 ≤ 24 * a.openings.length; have : i < a.openings.length := hi; omega)).vecBytes (Eqs.ofOwn hos (held (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.getElem_mem hi'))) hx.2.2.2.1)) hx
 
-omit [Kraken.Labels] H hAr hS hSr h in
+omit [Host] H hAr hS hSr h in
 theorem mem_batch {sb pt b : BitVec 64 × Nat} {ct : Nat} (hb : b ∈ a.owned) : b ∈ batchOwn a sb pt ct :=
   List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hb))
 

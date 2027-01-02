@@ -112,10 +112,10 @@ theorem not_scratch_frame (hS : StackOk m S) {o i n : Nat} (ho : 8 ≤ o) (hn : 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {m m1 : MachineData} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {m m1 : MachineData} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No live block changes. -/
 theorem CallIn.liveApart (c : CallIn m m1) (h : LiveApart σ m.dmem) : LiveApart σ m1.dmem :=
   ⟨h.1, h.2.1, fun b hb => ⟨fun i hi => c.kept _ ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩

@@ -166,7 +166,7 @@ theorem allOf_mem {α : Type} {P : α → Prop} : ∀ {l : List α} {a : α}, Al
   | _ :: _, _, h, .head _ => h.1
   | _ :: _, _, h, .tail _ hm => allOf_mem h.2 hm
 
-theorem condOk_eval [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (hc : CondsOk env cs) {b : SBool} {v : Bool}
+theorem condOk_eval [Host] {env : Env} {cs : List (SBool × Bool)} (hc : CondsOk env cs) {b : SBool} {v : Bool}
     (h : WinSite.condOk cs b v = true) : b.eval env = v := by
   simp only [WinSite.condOk, Bool.or_eq_true, List.contains_iff_mem] at h
   rcases h with h | h

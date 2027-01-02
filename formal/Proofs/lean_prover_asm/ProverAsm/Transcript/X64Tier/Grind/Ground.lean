@@ -51,7 +51,7 @@ open NativeRustcProverX64.Transcript.Observe
 
 /-- **The state after the ground's store**: the walk wrote `groundW` over the state at region 1;
 its ground is the challenge `y` at region 0's offset 40. -/
-theorem fsAt_ground [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem fsAt_ground [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz)) (hsz : 240 ≤ sz) {s : Sponge}
     (hfs : FsAt env.mem0 b s) (hfw : ∀ j < 240, findWrite 1 j S.mem = groundW j) {y : E}
     (hy : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 40) y.toBytes) :
@@ -121,7 +121,7 @@ blocks they may hand back (`DispatchRt`); the state `sF`; the proof's `Vec` at `
 proof with 24 bytes free, its block live, the old one or one handed out (`MovedD`), apart from the
 stack, the state and the openings' blocks; the state none of the runtime's; the openings' header as at the entry; the proof's block none of
 the bytes `PoolReady` reads and not `IN_TASK`, and in no scratch's line. -/
-structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecHdr)
+structure Mid [Host] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecHdr)
     (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   df : d.df = false
   it : WordAt d.dmem c.it 1 0
@@ -143,7 +143,7 @@ structure Mid [Kraken.Labels] (c : Call) (x : UInt64) (σ' : RtState) (pv : VecH
 
 /-- At `push`: `Mid`, RSI the proof's length (ghost 40), region 2 the 24 bytes after the proof's
 (ghost 41), the nonce (ghost 38). -/
-def Pp [Kraken.Labels] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pp [Host] (c : Call) (x : UInt64) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ' pv lines', Mid c x σ' pv lines' d ∧ g 41 = pv.ptr + BitVec.ofNat 64 c.proof.length) ∧
     g 40 = BitVec.ofNat 64 c.proof.length ∧ g 38 = x.toBitVec
 
@@ -160,7 +160,7 @@ abbrev limR : List (Nat × Nat × Nat) := [(0, 0, 8), (1, 0, 32)]
 abbrev climR : List (Nat × Nat × Nat) := [(1, 240, 256)]
 
 /-- **The proof's `Vec` header** as the walks load it from the state (region 1). -/
-theorem hdr_loads [Kraken.Labels] {c : Call} {σ : RtState} {hv : VecHdr} {E : Env}
+theorem hdr_loads [Host] {c : Call} {σ : RtState} {hv : VecHdr} {E : Env}
     (h : BytesVecAt σ E.mem0 (c.ps + BitVec.ofNat 64 proofOff) hv c.proof) (hb : E.base 1 = c.ps) :
     E.load 1 240 8 = hv.cap ∧ E.load 1 248 8 = hv.ptr ∧
       E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
@@ -178,7 +178,7 @@ theorem hdr_loads [Kraken.Labels] {c : Call} {σ : RtState} {hv : VecHdr} {E : E
   · rw [load_of_wordAt h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The proof's old block is no scratch line. -/

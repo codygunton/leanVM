@@ -51,14 +51,14 @@ def setOverS (s : SegMem GPow) (ov : Nat → Option OverV) (ks : List Nat) (ab :
 
 /-- **The other bytes of the machine `over` reads or keeps**: its regions but the segment and the
 overlay's block, `TABLE` and its blocks, the empty tables' static groups, `over`'s constants. -/
-def XB [Kraken.Labels] (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64)
+def XB [Host] (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64)
     (n : Nat) (gh : GPowHdr) (tb : Option GPowHdr) (p : BitVec 64) : Prop :=
   InRegions (((ga, gpowBytes) :: (pgt, 8 * n) :: pageRegs pg n ++ overBefore h) ++
       (overAfter h ++ gh.blocks s.mem.g)) p ∨ TableMem tb p ∨ (∃ c ∈ emptyCtrls h, InRange c 16 p) ∨
     InRange (addrOf SegWalk.overPoolLabel) 16 p ∨ InRange (addrOf SegWalk.unwrittenLabel) 32 p
 
 /-- **The run's fixed part**, entered at `m`: the frame 176 bytes below the entry's RSP. -/
-def ctx [Kraken.Labels] (E : RunCfg) (S : Nat) (sa : BitVec 64) (h : SegHdrs) (s : SegMem GPow)
+def ctx [Host] (E : RunCfg) (S : Nat) (sa : BitVec 64) (h : SegHdrs) (s : SegMem GPow)
     (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (gh : GPowHdr) (tb : Option GPowHdr)
     (m : MachineData) : OCtx :=
   ⟨E, S, rspOf m - BitVec.ofNat 64 176, sa, XB h s pg pgt ga n gh tb⟩

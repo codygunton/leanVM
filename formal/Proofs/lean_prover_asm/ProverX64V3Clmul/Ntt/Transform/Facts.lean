@@ -52,7 +52,7 @@ structure Call where
 
 namespace Call
 
-variable [Kraken.Labels] (c : Call)
+variable [Host] (c : Call)
 
 /-- The cuts' regions: the frame and the stack argument above it, the window's header, the table's
 header, the source, the result, `TOPOLOGY`'s 20 bytes. -/
@@ -67,14 +67,14 @@ end Call
 
 /-- **What the walk from the entry takes**: the precondition, the frame's bytes of stack, and the stack argument's word
 apart from the source and from the result. -/
-structure Pre [Kraken.Labels] (c : Call) : Prop where
+structure Pre [Host] (c : Call) : Prop where
   pre : TransformPre c.exe c.rt c.S c.Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0
   stack : fsz ≤ c.S
   argSrc : Apart (off (rspOf c.m0) 8) 8 (reg c.m0 .r8) 32
   argRes : Apart (off (rspOf c.m0) 8) 8 (reg c.m0 .rdi) 48
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 fsz labs0
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 fsz labs0
 
 section
 variable [Host] {k : Nat}
@@ -102,7 +102,7 @@ theorem entry_regions {m0 d : MachineData} :
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The precondition's regions -/
 

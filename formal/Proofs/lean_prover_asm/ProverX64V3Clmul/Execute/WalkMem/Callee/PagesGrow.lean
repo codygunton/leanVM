@@ -158,7 +158,7 @@ theorem growPages {d d' : DataMem} {ma : BitVec 64} {pt h' : VecHdr} {pg : Nat �
 /-! ## The call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
   {tb : Option GPowHdr} {m : MachineData}
 
 /-- **`Mem::grow`'s precondition from a call on the `Mem`** at RDI, RSI a cell. -/

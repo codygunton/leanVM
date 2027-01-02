@@ -244,7 +244,7 @@ theorem e2128_2087 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 
 omit [Host] in
 /-- `ofNat n - 1`. -/
-theorem sub1_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n) (hn : 1 ≤ n) :
+theorem sub1_eval [Host] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n) (hn : 1 ≤ n) :
     (Sym.bin .sub .W64 x (.lit 1)).eval env = BitVec.ofNat 64 (n - 1) := by
   show BinOp.apply .sub .W64 (x.eval env) (BitVec.ofNat 64 1) = _
   rw [sub_eq, hx, sub1 hn]

@@ -37,7 +37,7 @@ def Kept.Le (F F' : Kept) : Prop := ∀ c r, F c r → F' c r
 def Kept.add (F : Kept) (c r : MachineData) : Kept := fun c' r' ↦ F c' r' ∨ c' = c ∧ r' = r
 
 /-- The entry of `write` for the descriptor 2 and a buffer of the caller's that is not empty. -/
-def WriteEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def WriteEntry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   CallPre rt S σ m ∧ reg m .rdi = 2#64 ∧ 0 < (reg m .rdx).toNat ∧ CallerBytes σ S m (reg m .rsi) (reg m .rdx).toNat
 
 /-- **What the code takes of the C library**, with `S` bytes of stack for each call and `errno` at `e`. -/
@@ -70,7 +70,7 @@ def Through [Host] (E : Nat → Kept → MachineState → Prop) (l : Label) (P :
     Eventually (step1 Host.exe) (E n F) ⟨m, Kraken.label! l⟩
 
 /-- **The writer for `stderr` at `a`**, but its error and the borrow flag. -/
-structure WriterBase [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (m : MachineData) : Prop where
+structure WriterBase [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (m : MachineData) : Prop where
   call : CallPre rt S σ m
   lock : ∃ x : BitVec 64, WordAt m.dmem a 8 x.toNat ∧ WordAt m.dmem x 8 (addrOf stderrLabel).toNat ∧ (NoWrap a 8 ∧ NoWrap x 8) ∧
     ∀ i < 8, Unwritten σ S (writerRegions a) m (a + BitVec.ofNat 64 i) ∧ Unwritten σ S (writerRegions a) m (x + BitVec.ofNat 64 i)
@@ -78,7 +78,7 @@ structure WriterBase [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a 
   words : ∀ w ∈ writerWords, WordAt m.dmem w.1 8 w.2.toNat ∧ ∀ i < 8, Unwritten σ S (writerRegions a) m (w.1 + BitVec.ofNat 64 i)
 
 /-- **The writer for `stderr` at `a`**, as the functions that format find it: without an error, `stderr` not borrowed. -/
-structure WriterAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (m : MachineData) : Prop extends
+structure WriterAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (m : MachineData) : Prop extends
     WriterBase rt S σ a m where
   error : WordAt m.dmem (a + 8#64) 8 0
   borrow : WordAt m.dmem (addrOf stderrLabel + 16#64) 8 0
@@ -92,7 +92,7 @@ def WriterPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e a : Bi
 
 /-- **The image's words and constants on the host**: a word that the writer reads does not wrap around, and std's constant for a call that
 writes nothing is an address that is a multiple of `4` and not `0`. -/
-structure WriterImage [Kraken.Labels] : Prop where
+structure WriterImage [Host] : Prop where
   words : ∀ w ∈ writerWords, NoWrap w.1 8
   zero : (addrOf writeZeroLabel).toNat % 4 = 0 ∧ addrOf writeZeroLabel ≠ 0#64
 
@@ -114,7 +114,7 @@ theorem FailedWrite.mono {e : BitVec 64} {F F' : Kept} (h : F.Le F') : FailedWri
   fun ⟨c, r, h1, h2⟩ ↦ ⟨c, r, h c r h1, h2⟩
 
 /-- **`core::fmt::write`'s entry has the writer.** -/
-theorem WritePre.writer [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {M : Message} {m : MachineData} (h : WritePre rt S σ M m) :
+theorem WritePre.writer [Host] {rt : Runtime} {S : Nat} {σ : RtState} {M : Message} {m : MachineData} (h : WritePre rt S σ M m) :
     WriterAt rt S σ (reg m .rdi) m :=
   ⟨⟨h.call, h.lock, h.regions, h.msg.words⟩, h.error, h.borrow⟩
 

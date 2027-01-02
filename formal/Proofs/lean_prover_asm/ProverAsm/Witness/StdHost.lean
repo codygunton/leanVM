@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.LibcWitness.SetupRun
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 import Elf.X64.Sym.Cfg.Step1
 import ProverAsm.Heavy
+import all ProverAsm.Contract.Runtime.PoolSetup
 import all ProverAsm.Runtime.LibcWitness.Host
 import all Bridge.Elf.X64.BinaryBridge
 import all Elf.X64.Frame
@@ -32,16 +33,16 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.DispKit
 
 /-! ## A host with more code -/
 
-/-- **`h'` is `h` with more code after it**, without labels and at addresses where `h` has no directive. -/
+/-- **`h'` is `h` with more code after it**, without labels and at addresses where `h` has no directive. Neither has a library beside its program, and they agree on the thread's base and on what a refusal proves. -/
 def Extends (h h' : Host) : Prop :=
-  ∃ B, (@Host.exe h').withAddresses = (@Host.exe h).withAddresses ++ B ∧
+  ((∀ a, ¬ h.library.entry a) ∧ (∀ a, ¬ h'.library.entry a) ∧ h'.tp = h.tp ∧ h'.refuses = h.refuses) ∧ ∃ B, (@Host.exe h').withAddresses = (@Host.exe h).withAddresses ++ B ∧
     (∀ b ∈ B, ∀ l : Label, b.directive.isLabel l = false) ∧ ∀ a ∈ (@Host.exe h).withAddresses, ∀ b ∈ B, b.addr ≠ a.addr
 
 section
 variable {h h' : Host}
 
 theorem Extends.labels (e : Extends h h') : @instLabelsOfHost h' = @instLabelsOfHost h := by
-  obtain ⟨B, hB, hl, -⟩ := e
+  obtain ⟨-, B, hB, hl, -⟩ := e
   simp only [instLabelsOfHost, Kraken.Executable.labels]
   congr 1
   funext l
@@ -80,7 +81,7 @@ private theorem dropWhile_app {pc : Int64} {B : List (Kraken.Addressable Directi
 theorem Extends.directives (e : Extends h h') (pc : Int64) :
     (@Host.exe h').directivesAtAddress pc = (@Host.exe h).directivesAtAddress pc ∨
       (@Host.exe h).directivesAtAddress pc = [] := by
-  obtain ⟨B, hB, -, hne⟩ := e
+  obtain ⟨-, B, hB, -, hne⟩ := e
   simp only [Kraken.Executable.directivesAtAddress, hB]
   by_cases hp : ∀ b ∈ B, b.addr ≠ pc
   · exact .inl (congrArg _ (dropWhile_app hp _))
@@ -92,33 +93,38 @@ theorem Extends.directives (e : Extends h h') (pc : Int64) :
 
 /-- **A run of `h` is a run of `h'`.** Where `h` has no directive its step stays, so the run needs no step there. -/
 theorem Extends.lift (e : Extends h h') {Q : MachineState → Prop} {s : MachineState}
-    (hr : Eventually (step1 (@Host.exe h)) Q s) : Eventually (step1 (@Host.exe h')) Q s := by
+    (hr : Eventually (@NativeRustcX64.step1 h (@Host.exe h)) Q s) : Eventually (@NativeRustcX64.step1 h' (@Host.exe h')) Q s := by
   have hL := e.labels
   simp only [instLabelsOfHost] at hL
+  obtain ⟨⟨hl, hl', htp, -⟩, -⟩ := id e
   induction hr with
   | done s hq => exact .done _ hq
   | step s mid hs _ ih =>
-    unfold step1 Executable.step at hs
+    by_cases hb : s.data.fsBase = h'.tp
+    swap
+    · exact .step _ mid (fun h ↦ absurd h hb) ih
+    have hs := ((hs (hb.trans htp)).resolve_left fun h ↦ hl _ h.1).2
+    unfold _root_.step1 Executable.step at hs
     dsimp only at hs
     rcases e.directives s.pc with hd | hd
-    · refine .step _ mid ?_ ih
-      unfold step1 Executable.step
+    · refine .step _ mid (fun _ ↦ .inr ⟨hl' _, ?_⟩) ih
+      unfold _root_.step1 Executable.step
       dsimp only
       rw [hL, hd]
       exact hs
     · rw [hd] at hs
       exact ih s hs
 
-/-- **The premise on the library's calls passes to a host with more code**, where the setup of `TOPOLOGY` returns, and that of `POOL` ends only at the function for a failed allocation. -/
+/-- **The premise on the library's calls passes to a host with more code**, where the setup of `TOPOLOGY` returns, and that of `POOL` ends only at the function for a failed allocation, which the host refused. -/
 theorem Extends.libDf (e : Extends h h') {rt : Runtime} {S off : Nat} {tb : BitVec 64} (b : @BcmpSpecDf h S)
     (t : @Topo.TopologyInitDfIn h (fun _ ↦ False) rt S tb)
-    (p : @PoolInitIn h (fun st ↦ st.pc = @Kraken.label! (@instLabelsOfHost h) handleAllocErrorLabel) rt S tb off) : @LibDf h' rt S tb off := by
+    (p : @PoolInitIn h (fun st ↦ st.pc = @Kraken.label! (@instLabelsOfHost h) handleAllocErrorLabel ∧ h.refuses) rt S tb off) : @LibDf h' rt S tb off := by
   unfold BcmpSpecDf at b
   unfold Topo.TopologyInitDfIn ProverAsm.Runtime.SpecOr at t
-  unfold PoolInitIn at p
+  unfold PoolInitIn ProverAsm.Runtime.PoolInitPre ProverAsm.Runtime.PoolInitPost ProverAsm.Runtime.PoolWrites at p
   rw [← e.labels] at b t p
   exact @LibDf.mk h' _ _ _ _ (fun m hm ↦ e.lift (b m hm)) (fun σ m hm ↦ (e.lift (t σ m hm)).mono fun _ hx ↦ hx.imp_right False.elim)
-    fun σ T m hm ↦ (e.lift (p σ T m hm)).mono fun _ hx ↦ hx.imp_right fun ha ↦ @PoolInitEnd.alloc h' _ _ (.inl ha)
+    fun σ T m hm ↦ (e.lift (p σ T m hm)).mono fun _ hx ↦ hx.imp_right fun ha ↦ @PoolInitEnd.alloc h' _ _ ⟨.inl ha.1, e.1.2.2.2.mpr ha.2⟩
 
 end
 
@@ -150,7 +156,12 @@ def bytesWith (h : Host) (p : Program) : Nat :=
 /-- **`h`'s program, then `q`**, at `h`'s sizes. -/
 @[instance_reducible] def thenHost (h : Host) (q : Program) (hb : bytesWith h (h.prog ++ q) < 2 ^ 64) : Host where
   prog := h.prog ++ q
+  tp := h.tp
   layout := stripLayout h (h.prog ++ q)
+  library := .none _ _
+  refuses := h.refuses
+  secs := []
+  secs_law := by simp
   addr_determines_offset _ _ e := offset_of_addr hb e
 
 section
@@ -184,8 +195,8 @@ private theorem then_addr {i : Nat} (hi : i ≤ h.prog.length) :
   simp only [Kraken.Executable.addrOf, then_before hi]
   rfl
 
-/-- **It is `h` with more code**, where `q` has no label and `h`'s last directive has bytes. -/
-theorem extends_then (hq : ∀ d ∈ q, ∀ l : Label, d.isLabel l = false)
+/-- **It is `h` with more code**, where `h` has no library, `q` has no label and `h`'s last directive has bytes. -/
+theorem extends_then (hlib : ∀ a, ¬ h.library.entry a) (hq : ∀ d ∈ q, ∀ l : Label, d.isLabel l = false)
     (hl : (@Host.exe h).sizeBefore (h.prog.length - 1) < (@Host.exe h).sizeBefore h.prog.length) : Extends h (thenHost h q hb) := by
   have hn : (@Host.exe h).program.length = h.prog.length := by
     show ((h.layout.apply h.prog).program).length = _
@@ -210,7 +221,7 @@ theorem extends_then (hq : ∀ d ∈ q, ∀ l : Label, d.isLabel l = false)
     obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp h2
     rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left] at hd
     exact List.mem_of_getElem? hd
-  refine ⟨(@Host.exe (thenHost h q hb)).withAddresses.drop h.prog.length, ?_, fun b hb' l ↦ ?_, fun a ha b hb' he ↦ ?_⟩
+  refine ⟨⟨hlib, fun _ h ↦ h, rfl, rfl⟩, (@Host.exe (thenHost h q hb)).withAddresses.drop h.prog.length, ?_, fun b hb' l ↦ ?_, fun a ha b hb' he ↦ ?_⟩
   · rw [← hA, List.take_append_drop]
   · obtain ⟨-, -, -, hd⟩ := hget b hb'
     exact hq _ hd l
@@ -234,14 +245,14 @@ end
 /-- A function that sets the direction flag and clears it before it returns. -/
 def stdFn : Program := [.instr (.regular .W64 .W64 .std), .instr (.regular .W64 .W64 .cld), .instr retI]
 
-theorem stdFn_bytes : bytesWith host (host.prog ++ stdFn) < 2 ^ 64 := by decide +kernel
+theorem stdFn_bytes : bytesWith host (host.prog ++ stdFn) < 2 ^ 64 := by heavy_decide
 
 /-- **The host with `std`**: the witness host's program, then `stdFn`. -/
 @[instance_reducible] def stdHost : Host := thenHost host stdFn stdFn_bytes
 
 /-- **It is the witness host with more code.** -/
 theorem stdHost_extends : Extends host stdHost := by
-  refine extends_then (fun d hd l ↦ ?_) (by decide +kernel)
+  refine extends_then host_noLib (fun d hd l ↦ ?_) (by decide +kernel)
   simp only [stdFn, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl | rfl <;> rfl
 
@@ -250,7 +261,7 @@ attribute [local instance] host in
 theorem stdHost_libDf {B S : Nat} {tb : BitVec 64} : @LibDf stdHost (wrt B) S tb 0 := by
   obtain ⟨_, hp⟩ := host_libc
   exact stdHost_extends.libDf (.of_kept host_dfKept (bcmp_spec hp)) (.of_in host_dfKept (topologyInit_returns hp)) fun σ T m hm ↦
-    (Eventually.dfKept host_dfKept (poolInit_alloc hp σ T m hm)).mono fun _ h ↦ h.1.imp_left fun h1 ↦ ⟨h1.1, h1.2.1, h1.2.2, h.2.trans hm.df⟩
+    (Eventually.dfKept host_dfKept (poolInit_alloc hp σ T m hm)).mono fun _ h ↦ h.1.imp (fun h1 ↦ ⟨h1.1, h1.2.1, h1.2.2, h.2.trans hm.df⟩) fun h1 ↦ ⟨h1, host_refuses⟩
 
 /-! ## `DfKept` fails -/
 
@@ -272,17 +283,19 @@ theorem step_std [Host] {k : Nat} {p : Program}
   unfold Directive.interp Instr.interp
   exact ⟨_, rfl⟩
 
-/-- **A host that has one `std` does not meet `DfKept`.** -/
-theorem not_dfKept_of_std [Host] {k : Nat} {p : Program}
+/-- **A host that has one `std`, and no library, does not meet `DfKept`.** -/
+theorem not_dfKept_of_std [Host] {k : Nat} {p : Program} (hl : ∀ a, ¬ Host.library.entry a)
     (hp : (.instr (.regular .W64 .W64 .std) :: p : List Directive).IsInfixAt Host.prog k) : ¬ DfKept := fun hd ↦ by
-  obtain ⟨r, h⟩ := step_std hp { SetupRun.mS with df := false }
-  have h2 := hd ⟨{ SetupRun.mS with df := false }, Host.addrOf k⟩ (fun _ ↦ True) (by unfold step1; rw [h]; trivial)
-  unfold step1 at h2
+  obtain ⟨r, h⟩ := step_std hp { SetupRun.mS with df := false, fsBase := Host.tp }
+  have h2 := hd ⟨{ SetupRun.mS with df := false, fsBase := Host.tp }, Host.addrOf k⟩ (fun _ ↦ True)
+    (fun _ ↦ .inr ⟨hl _, by unfold _root_.step1; rw [h]; trivial⟩) rfl
+  have h2 := (h2.resolve_left fun h ↦ hl _ h.1).2
+  unfold _root_.step1 at h2
   rw [h] at h2
   exact Bool.noConfusion (show true = false from h2.2)
 
 theorem stdHost_not_dfKept : ¬ @DfKept stdHost := by
-  refine @not_dfKept_of_std stdHost host.prog.length stdFn.tail ⟨[], ?_⟩
+  refine @not_dfKept_of_std stdHost host.prog.length stdFn.tail (fun _ h ↦ h) ⟨[], ?_⟩
   rw [List.append_nil]
   exact (List.drop_left (l₁ := host.prog) (l₂ := stdFn)).symm
 

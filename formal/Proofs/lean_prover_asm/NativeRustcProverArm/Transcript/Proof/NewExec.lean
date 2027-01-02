@@ -57,6 +57,8 @@ def slots : List (Nat × XReg) := [(328, .X19), (320, .X28), (312, .X30), (304, 
 end
 
 set_option Elab.async false
+-- The kernel decides these walks in the normal build too: the transcript's theorems have Lean's three axioms in each build.
+set_option proverAsm.kernelChecks true
 
 sym_block run_b0a := exec b0a entryS
 

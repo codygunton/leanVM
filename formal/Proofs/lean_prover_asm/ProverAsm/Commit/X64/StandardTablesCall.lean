@@ -24,7 +24,7 @@ open ProverAsm.Commit.X64
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
   {B P T : BitVec 64}
 
 /-- **The run at a call** after a block that writes the frame's first 448 bytes only. -/
@@ -171,7 +171,7 @@ theorem TRow.memset_post (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc 
     hbyte _ (by simp; omega)]
   simp [byteOf]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Row `i`'s window of the tables' block. -/
 theorem tab_window {i : Nat} (hi : i < dim) : 6144 * i + 6144 ≤ 6144 * dim := by
   have : i + 1 ≤ dim := hi

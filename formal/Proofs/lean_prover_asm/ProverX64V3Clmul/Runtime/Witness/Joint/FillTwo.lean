@@ -38,7 +38,7 @@ open ProverAsm.Witness.LaterCall (σL dL bufs own_sub)
 @[expose] public section
 
 section
-variable [Kraken.Labels] [End] (G C : Label → Nat)
+variable [Host] [End] (G C : Label → Nat)
 
 /-- The bytes that are as at the later call: the heap and the statics. -/
 def Later (p : BitVec 64) : Prop := (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000) ∨ ∃ s ∈ proveImageAll.statics, InRange (addrOf s.1) s.2 p

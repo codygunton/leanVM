@@ -19,7 +19,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Runtime.HashTable.RawTable ProverAsm.
 public section
 
 /-- **`cmpb $-1, x`**. -/
-theorem ff_eval [Kraken.Labels] {env : Env} {x : Sym} :
+theorem ff_eval [Host] {env : Env} {x : Sym} :
     (SBool.cmp .eq .W8 x (.lit 18446744073709551615)).eval env = decide ((x.eval env).toNat % 2 ^ 8 = 255) := by
   show (low .W8 (x.eval env) == low .W8 (BitVec.ofNat 64 18446744073709551615)) = _
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_eq]

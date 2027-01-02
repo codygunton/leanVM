@@ -159,7 +159,7 @@ theorem ofNat_inj {u v : Nat} (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) (h : BitVec.of
   rwa [toNat_ofNat_lt hu, toNat_ofNat_lt hv] at this
 
 /-- **A pair of the buffer read** through region `r` at pair `m`: pair `m + t` at offset `16 t`. -/
-theorem pair_load [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {B : List (Nat × Nat)} {m t o o8 : Nat}
+theorem pair_load [Host] {env : Env} {r : Nat} {b : BitVec 64} {B : List (Nat × Nat)} {m t o o8 : Nat}
     (hp : PairsAt env.mem0 b B) (hb : env.base r = off b (16 * m)) (hm : m + t < B.length) (ho : o = 16 * t)
     (ho8 : o8 = 16 * t + 8) :
     env.load r o 8 = BitVec.ofNat 64 (B.getD (m + t) (0, 0)).1 ∧
@@ -183,7 +183,7 @@ theorem PairsAt.lt {d : DataMem} {b : BitVec 64} {B : List (Nat × Nat)} (h : Pa
   ⟨(h.2 j hj).1.1, (h.2 j hj).2.1⟩
 
 /-- `gOf` of a stated `σ`. -/
-theorem gOf_sv [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem gOf_sv [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (env : Env) (j : Nat) : gOf (sigmaOf A B Sy) env j = (sv σl j).eval env := by
   rw [hσ]
   rfl
@@ -419,7 +419,7 @@ theorem xor_eq (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
   simp [BinOp.apply, low, ext]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `vpxor; vptest` of two words: equal. -/
 theorem c_xz (x y : Sym) :

@@ -32,7 +32,7 @@ def FG (m0 : MachineData) (n i f : Nat) (g : Nat → BitVec 64) : Prop := LG m0 
 def KG (m0 : MachineData) (n i f : Nat) (g : Nat → BitVec 64) : Prop :=
   LG m0 n i g ∧ (g 55).toNat = min f (reg m0 .r8).toNat ∧ (g 56).toNat = max f (reg m0 .r8).toNat
 
-theorem minS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem minS_toNat [Host] (env : Env) (x y : Sym) :
     ((minS x y).eval env).toNat = min (x.eval env).toNat (y.eval env).toNat := by
   show (if (CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) = true then x.eval env else y.eval env).toNat = _
   generalize x.eval env = a
@@ -40,7 +40,7 @@ theorem minS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
   rw [Limb.ult_apply]
   by_cases h1 : a.toNat < b.toNat <;> simp [h1] <;> omega
 
-theorem maxS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem maxS_toNat [Host] (env : Env) (x y : Sym) :
     ((maxS x y).eval env).toNat = max (x.eval env).toNat (y.eval env).toNat := by
   show (if (!(CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) && !(CmpOp.apply .eq .W64 (x.eval env) (y.eval env)))
     = true then x.eval env else y.eval env).toNat = _
@@ -120,7 +120,7 @@ theorem p2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (FG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [(g 52, 16)] g d ∧
         Occ 912 m0 24 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 52, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -164,7 +164,7 @@ theorem p3_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (KG m0 fl.length i f) (rF hzI (fsP m0 fl i f)) [(g 52, 16), (g 53, 544)] g d ∧
         Occ 912 m0 24 d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wP3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 53, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0

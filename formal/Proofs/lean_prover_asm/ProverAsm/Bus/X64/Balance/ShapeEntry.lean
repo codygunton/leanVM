@@ -27,7 +27,7 @@ set_option Elab.async false
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The layouts' shapes from the tests that pass at 84 to 88. -/
 theorem shapeQ_of (h1 : (SBool.not (.cmp .eq .W64 (.var 45) (.var 49))).eval env = false)
@@ -142,7 +142,7 @@ theorem rN4_add {k : Nat} (hk : 4 < k) : rN 4 k + 4 ≤ k ∧ (k - rN 4 k) % 4 =
 
 omit [Host] in
 /-- The loops' start kept across an edge. -/
-theorem start_kept [Kraken.Labels] {l s : Nat} {env : Env} {σ : List (Nat × Sym)} (hst : Start m0 l s env.vars)
+theorem start_kept [Host] {l s : Nat} {env : Env} {σ : List (Nat × Sym)} (hst : Start m0 l s env.vars)
     (hk : l = 1 → sv σ 139 = .var 139) : Start m0 l s (gOf σ env) := by
   rcases hst with ⟨h0, h1⟩ | ⟨h1, h139⟩
   · exact .inl ⟨h0, h1⟩
@@ -161,7 +161,7 @@ theorem edgeSh_sv {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat
 
 omit [Host] in
 /-- `oS l` past the loops' start: block `s`'s count. -/
-theorem st0_eval [Kraken.Labels] {env : Env} {l s : Nat} (hst : Start m0 l s env.vars)
+theorem st0_eval [Host] {env : Env} {l s : Nat} (hst : Start m0 l s env.vars)
     (h4 : env.vars 4 = sideP m0 0) :
     BitVec.ofNat 64 (oS l) + (stS l).eval env = sideP m0 l + BitVec.ofNat 64 (40 * s + 16) := by
   have := st_eval hst h4 0

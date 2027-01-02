@@ -24,12 +24,12 @@ open ProverX64V3Clmul.KeccakGkr (scratchRet_iff not_isNone_of_isSome)
 @[expose] public section
 
 /-- A region that neither the closure's run nor `__eprint` writes. -/
-def EntryRead [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (r : BitVec 64 × Nat) : Prop :=
+def EntryRead [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (r : BitVec 64 × Nat) : Prop :=
   ReadOnly Sc σ c P tb m r ∧ ∀ q, InRange r.1 r.2 q → ¬ InRegions (eprintStatics tb) q
 
 /-- **What the closure's entry has for a message on `stderr`**: `stderr` free and kept by the run; the statics that `__eprint` writes, off the
 stack and none of the runtime's; the image's words and the message's constants. -/
-structure StderrEntry [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : Prop where
+structure StderrEntry [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : Prop where
   free : StderrFree m.dmem
   kept : ReadOnly Sc σ c P tb m (addrOf stderrLabel, 24) ∧ ∀ q, InRange (addrOf stderrLabel) 24 q → ¬ InRange (addrOf hrkOsFunctions) 8 q
   statics : ∀ r ∈ eprintStatics tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ¬ scratchRet m (Sc + 736) q
@@ -43,7 +43,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc S : Nat} {σ σ1 : RtState} {c P tb : BitVec 64} {T : Nat} {m d : MachineData} {W : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {Sc S : Nat} {σ σ1 : RtState} {c P tb : BitVec 64} {T : Nat} {m d : MachineData} {W : BitVec 64 → Prop}
   {cst : List (BitVec 64 × List UInt8)}
 
 /-- **The state after a refused thread**, from the run up to it. -/

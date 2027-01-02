@@ -75,7 +75,7 @@ theorem psAt_blocks {σ : RtState} {d : DataMem} {ps : BitVec 64} {sp : LeanVM.P
     exact (hsl i (by omega) hi).2.1 b hb
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
 /-- The `ProverState` at the entry. -/

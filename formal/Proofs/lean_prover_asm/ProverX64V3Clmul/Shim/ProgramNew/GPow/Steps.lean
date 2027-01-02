@@ -36,7 +36,7 @@ set_option Elab.async false
 /-! ## Words -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The tables' words** at an environment whose region `1` is `TABLES`, built: table `k`'s
 buffer (the load of `TABLES + 24 k + 8`), its length `2^16`, its words. -/
@@ -67,20 +67,20 @@ theorem loadx_eval {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.reg
   rw [hm, Nat.zero_add]
   exact load_usize hb h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of 64 bits from its value. -/
 theorem bv_of_toNat {x : BitVec 64} {v : Nat} (h : x.toNat = v) (hv : v < 2 ^ 64) :
     x = BitVec.ofNat 64 v :=
   BitVec.eq_of_toNat_eq (by rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv])
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt64_of_lt32 {v : Nat} (h : v < 2 ^ 32) : v < 2 ^ 64 := Nat.lt_of_lt_of_le h (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `g^j`'s word, as `gPowWord` reads it. -/
 theorem gW_toNat (j : Nat) : (gW j).toNat = ProverAsm.Model.Shim.gPowWord j := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The product of the tables' words** is `g^e`'s: the high table's word is `g^(2^16 (e >> 16))`,
 the low table's `g^(e & 0xffff)`, their product `g^e`. -/
 theorem gW_mul (e : Nat) :

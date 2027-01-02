@@ -49,7 +49,7 @@ structure Tb (ctrl : BitVec 64) (t : SetTab) (L : List Blk) : Prop where
 
 /-- **A state of the loop** at the group `G`: the strings of the buckets `l` are left, `cn` in the counter RBP, and the
 blocks `Lx` besides. -/
-structure Fl [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Fl [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (ctrl : BitVec 64) (t : SetTab) (Lx : List Blk) (ex : List (Nat × BitVec 64)) (σ : RtState) (G : Nat) (l : List Nat)
     (cn : Nat) (m : MachineData) : Prop where
   cr : Cr rt S σ0 tb R m0 8 σ (strB t l ++ Lx) ex m
@@ -97,7 +97,7 @@ theorem back_group (x : BitVec 64) (G : Nat) : BitVec.ofNat 64 18446744073709551
   omega
 
 /-- `r15 - 24 s`, as the code computes it. -/
-theorem slot_sym [Kraken.Labels] {env : Env} (s : Sym) :
+theorem slot_sym [Host] {env : Env} (s : Sym) :
     (Sym.bin .add .W64 (.reg .r15) (.bin .mul .W64 (.bin .add .W64 (.un .neg .W64 s)
       (.bin .mul .W64 (.un .neg .W64 s) (.lit 2))) (.lit 8))).eval env =
       env.regs .r15 - BitVec.ofNat 64 (24 * (s.eval env).toNat) := by
@@ -161,13 +161,13 @@ theorem tab_start {ctrl : BitVec 64} {M q : Nat} (hq : M + 1 = 4 * q) (hM : 25 *
   omega
 
 section
-variable [Kraken.Labels] {env : Env} {M q : Nat}
+variable [Host] {env : Env} {M q : Nat}
 
 theorem tabS_eval (hb : env.regs .rbx = BitVec.ofNat 64 M) : tabS.eval env =
     (BitVec.ofNat 64 M * 8#64 + BitVec.ofNat 64 M * 8#64 * 2#64) &&& BitVec.ofNat 64 18446744073709551600 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A size of `N - 49` is too large for a block. -/
 theorem size_arith {N : Nat} (hq : M + 1 = 4 * q) (hM : 25 * (M + 1) + 16 < N)
     (h : (96 * q - 32 + M) % N = N - 49) : False := by
@@ -196,7 +196,7 @@ theorem start_eval {a : Sym} (hb : env.regs .rbx = BitVec.ofNat 64 M) (hq : M + 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb ctrl : BitVec 64} {t : SetTab} {R Lx : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb ctrl : BitVec 64} {t : SetTab} {R Lx : List Blk}
   {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {G cn : Nat} {l : List Nat}
 
 /-- What a stretch that only reads keeps of the loop's state. -/

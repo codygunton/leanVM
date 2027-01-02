@@ -24,7 +24,7 @@ public section
 
 section
 open ProverX64V3Clmul.Pool.Fixups
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- Byte `q < 16` of the group at `o` of region `r`. -/
 theorem byteV_at {r o q : Nat} (hq : q < 16) :
@@ -126,7 +126,7 @@ variable {C : Copy} {c : Ctx C}
 theorem grps_le (c : Ctx C) : 16 * grps c ≤ c.t.mask + 16 := by unfold grps; omega
 
 /-- **The bytes after `memmove`** are the prepared table's. -/
-theorem prepared [Kraken.Labels] (he : Entry c) {x : Nat} (hx : x < c.t.mask + 17) :
+theorem prepared [Host] (he : Entry c) {x : Nat} (hx : x < c.t.mask + 17) :
     c.t.prepare.ctrl x = if c.t.mask + 1 < 16 then (if x < 16 then prep (c.t.ctrl x) else prep (c.t.ctrl (x - 16)))
       else (if x < c.t.mask + 1 then prep (c.t.ctrl x) else prep (c.t.ctrl (x - (c.t.mask + 1)))) := by
   have hf : ∀ j, (if c.t.Full j then ctrlDeleted else ctrlEmpty) = prep (c.t.ctrl j) := fun j => rfl

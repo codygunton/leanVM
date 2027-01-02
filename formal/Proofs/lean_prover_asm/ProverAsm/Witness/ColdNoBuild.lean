@@ -7,7 +7,7 @@ import all ProverX64V3Clmul.Execute.ExecOnce.FaultNoBuild
 import ProverAsm.Runtime.LibcWitness.Pinned.Getenv
 import ProverAsm.Runtime.LibcWitness.Pinned.OpenStops
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverAsm.Heavy
 
 /-!
@@ -31,7 +31,7 @@ open ProverAsm.Runtime.Hrk (HrkCalls)
 open ProverAsm.Runtime.X64.PoolInit (LoopPlaced SetupPlaced budgets_fit)
 open ProverAsm.Runtime.Spawn (SpawnPlaced)
 open ProverAsm.Witness.EntryProve ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.FaultInput
-open ProverX64V3Clmul.DispKit (exists_trace)
+open ProverX64V3Clmul.DispKit (trace_exists)
 open ProverX64V3Clmul.Execute.ExecOnce
 
 public section
@@ -95,7 +95,7 @@ theorem library_no_build (hb : BuildPlaced ke k1 k2 k3 k4 k5) {Sl : Nat} (hs : S
   obtain ⟨_, hq⟩ := closed_placed hb
   have e := closed_inst (H := host2) (fs := buildFns ke k1 k2 k3 k4 k5)
   have r1 := (cold_contracts_at hp current2 topology_wrap2 pool_ne2 h1 h2 h3 h5 h6 h7 off).2.1
-  have r2 := (@cold_contracts_at (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hq (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) _ _ _ _ _ h1 h2 h3 h5 h6 h7 off).2.1
+  have r2 := (@cold_contracts_at (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hq (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) _ _ _ _ _ h1 h2 h3 h5 h6 h7 off trivial).2.1
   obtain ⟨_, hg⟩ := lib_shut hb getenv_in (by decide +kernel)
   rw [congrFun (congrArg (@addrOf) e) workerIdDtpoffLabel] at r2
   exact ⟨B, Sw, h6, h5, r1, ⟨r2, @getenv_anyHost (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hg _ _⟩,
@@ -120,8 +120,8 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesFault (B := B) hostFacts2 hX hk
   obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
-  have hr := randomNoBuild_of_calls hT (hrkCalls_shut hb B B)
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨(bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
+  have hr := randomNoBuild_of_calls hb hT (by rw [hT0]; rfl) (hrkCalls_shut hb B B)
   exact ⟨bFault k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, k1, k2, k3, k4, k5, {
     fits := by decide +kernel
     list := list2
@@ -146,6 +146,7 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
     valid := valid_fault
     rate := rate_fault
     trace := hT
+    base := by rw [hT0]; rfl
     entry := hT0
     random := hr.on
     mask := pathMask_of_legal hI
@@ -154,8 +155,8 @@ theorem cold_no_build {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k k
 /-- They are the premises of `fail_no_build`. -/
 example {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb eno : BitVec 64} {off Sw S Sc ke kp k ks kw k1 k2 k3 k4 k5 pc : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {T : Nat → MachineState} {V : Hrk.Seen}
     {f : LeanVM.Prover.Exec.Fault} (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) (hx : x.execution = .error (pc, f)) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (lib : LibraryNoBuildDf ke k1 k2 k3 k4 k5 b.rt Sw tb off)
-    (hL : RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt eno V) :=
-  fail_no_build h.list h.more h.prove hb h.link h.exec h.objects h.library lib h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid h.rate hx h.trace h.entry hL h.mask h.tables
+    (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (hL : RandomNoBuild ke k1 k2 k3 k4 k5 T b.rt eno V) :=
+  fail_no_build h.list h.more h.prove hb h.link h.exec h.objects h.library lib hlv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid h.rate hx h.trace h.base h.entry hL h.mask h.tables
 
 end
 

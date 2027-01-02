@@ -35,7 +35,7 @@ def framed (W : List Write) : Bool := W.all fun w ↦ w.r == 0 && w.n == 8 && de
   | _ => true
 
 /-- **The ghosts at a cut with the words `W`**: those of an entry at `m1`, and for each ghost of `W` its word in the memory. -/
-def cutG [Kraken.Labels] (W : List Write) (m1 : MachineData) (j : Nat) : BitVec 64 :=
+def cutG [Host] (W : List Write) (m1 : MachineData) (j : Nat) : BitVec 64 :=
   match ghostAt W j with
   | some o => word m1.dmem (rspOf m1 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o)
   | none => startG m1 j
@@ -55,7 +55,7 @@ end
 
 public section
 
-theorem cutG_low [Kraken.Labels] {W : List Write} (h : framed W = true) {m1 : MachineData} {j : Nat} (hj : j < 31) : cutG W m1 j = startG m1 j := by
+theorem cutG_low [Host] {W : List Write} (h : framed W = true) {m1 : MachineData} {j : Nat} (hj : j < 31) : cutG W m1 j = startG m1 j := by
   have : ghostAt W j = none := by
     unfold ghostAt
     rw [Option.map_eq_none_iff, List.find?_eq_none]
@@ -67,15 +67,15 @@ theorem cutG_low [Kraken.Labels] {W : List Write} (h : framed W = true) {m1 : Ma
   unfold cutG
   rw [this]
 
-theorem cutG_base [Kraken.Labels] {W : List Write} (h : framed W = true) {m1 : MachineData} : cutG W m1 17 = rspOf m1 - BitVec.ofNat 64 fsz :=
+theorem cutG_base [Host] {W : List Write} (h : framed W = true) {m1 : MachineData} : cutG W m1 17 = rspOf m1 - BitVec.ofNat 64 fsz :=
   (cutG_low h (by decide)).trans (startG_low (by decide))
 
-theorem cutG_result [Kraken.Labels] {W : List Write} (h : framed W = true) {m1 : MachineData} : cutG W m1 5 = reg m1 .rdi := (cutG_low h (by decide)).trans ((startG_low (by decide)).trans (fixedG_reg m1 fsz .rdi))
+theorem cutG_result [Host] {W : List Write} (h : framed W = true) {m1 : MachineData} : cutG W m1 5 = reg m1 .rdi := (cutG_low h (by decide)).trans ((startG_low (by decide)).trans (fixedG_reg m1 fsz .rdi))
 
-theorem cutG_args [Kraken.Labels] {W : List Write} (h : framed W = true) {m1 : MachineData} : ArgsG (cutG W m1) m1 := fun _ hk ↦ cutG_low h (by omega)
+theorem cutG_args [Host] {W : List Write} (h : framed W = true) {m1 : MachineData} : ArgsG (cutG W m1) m1 := fun _ hk ↦ cutG_low h (by omega)
 
 section
-variable [Kraken.Labels] {c : Call} {σ' σ'' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m m' : MachineData} {q : BitVec 64}
+variable [Host] {c : Call} {σ' σ'' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m m' : MachineData} {q : BitVec 64}
 
 /-- **A byte that the body may write and the stretch does not** is the same: what changed since the cut was the runtime's, was not in use, or is in `W`. -/
 theorem Body.same (hE : AtEntry c) (h : Body c σ' lines own 0 m) (hS : 48 ≤ c.S) {W : BitVec 64 → Prop} (hc : ∀ q, m'.dmem.get? q ≠ m.dmem.get? q → σ'.own q ∨ m.dmem.get? q = none ∨ W q)
@@ -85,7 +85,7 @@ theorem Body.same (hE : AtEntry c) (h : Body c σ' lines own 0 m) (hS : 48 ≤ c
   · exact not_none_of_some (h.mine_map hE hq) (Option.isNone_iff_eq_none.mpr h1)
   · exact hW h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte below the pushed registers is on the stack. -/
 theorem below_stk (hq : Below c.S c.m0 q) : scratchRet c.m0 c.S q := Nat.lt_of_lt_of_le hq (by omega)
 

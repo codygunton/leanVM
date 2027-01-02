@@ -109,7 +109,7 @@ theorem leaf_same {m st st' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : 
 
 omit [Host] in
 /-- A leaf with XMM2's atoms keeps the group. -/
-theorem GroupIn2.keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
+theorem GroupIn2.keep [Host] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
     {t : RawTable Over} {pos : Nat} (h : GroupIn2 t pos st) (hm : Match (fenv m st rs ro) S st')
     (hv : S.vreg .mm2 = some x2L) : GroupIn2 t pos st' := fun q hq ↦ by
   rw [vbyte, leaf_vreg hm hv _ (by omega)]

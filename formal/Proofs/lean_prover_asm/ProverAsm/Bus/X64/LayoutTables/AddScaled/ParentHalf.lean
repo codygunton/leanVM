@@ -230,7 +230,7 @@ def HalfAt (d : DataMem) (H : Node) (j : Nat) (par : Option (BitVec 64 × Nat)) 
 abbrev HFacts := Node → Nat → (Nat → BitVec 64) → Prop
 
 section
-variable [Kraken.Labels] (m0 : MachineData) (S : Nat)
+variable [Host] (m0 : MachineData) (S : Nat)
 
 /-- **The half taking the key** (`ui0` to `ui4`): the other part in memory; the half below its parent and `r` with
 none at `d2`, since then memory changed only on the stack and in the half's 640 bytes; its slots (`HalfAt`); the

@@ -29,7 +29,7 @@ open Row (LayerArgs LayerEntry LayerKept LayerTranscript lf rbpSlots layerStack)
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
 
 /-- A shared byte that the dispatches do not write keeps its value along the run. -/
 theorem LRun.shared_get (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {q : BitVec 64} (hs : c.X.Shared c.lines c.m0.dmem q) (hW : ¬c.X.W c.lines c.m0.dmem q) :

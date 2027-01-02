@@ -49,7 +49,7 @@ fits. The last one holds for any bounds `rd` and `wr` on the addresses that the 
 def DivSoundAt [_root_.Host] (pc next : Int64) (d : Directive) (S : SState) (env : Env)
     (m : MachineData) : Prop :=
   (∀ r : Reg64, d = divbDir r → Divisor8 m r ≠ 0 → Dividend8 m / Divisor8 m r < 256 →
-    Eventually (step1 _root_.Host.exe) (fun st => st.pc = next ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = next ∧
       Match env ((S.setReg .rax none).setFlags unknownFlags) st.data ∧
       (st.data.regs.get64 .rax).setWidth 8 = BitVec.ofNat 8 (Dividend8 m / Divisor8 m r) ∧
       ((st.data.regs.get64 .rax) >>> 8).setWidth 8 = BitVec.ofNat 8 (Dividend8 m % Divisor8 m r) ∧
@@ -58,14 +58,14 @@ def DivSoundAt [_root_.Host] (pc next : Int64) (d : Directive) (S : SState) (env
     Dividend16 m / Divisor16 m r < 2 ^ 16 →
     env.vars i = (m.regs.get64 .rax).replaceLow (BitVec.ofNat 16 (Dividend16 m / Divisor16 m r)) →
     env.vars j = (m.regs.get64 .rdx).replaceLow (BitVec.ofNat 16 (Dividend16 m % Divisor16 m r)) →
-    Eventually (step1 _root_.Host.exe)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = next ∧ Match env (afterDiv i j S) st.data) ⟨m, pc⟩) ∧
   (∀ (w : Width) (o : RegOrMem w) (v : NativeRustcX64.Sym) (i j : Nat), (w = .W32 ∨ w = .W64) →
     d = .instr (.regular .W64 w (.div o)) →
     S.readRM o = some v → low w (m.regs.get64 .rdx) = 0 → low w (v.eval env) ≠ 0 →
     env.vars i = udivW w (m.regs.get64 .rax) (v.eval env) →
     env.vars j = umodW w (m.regs.get64 .rax) (v.eval env) →
-    Eventually (step1 _root_.Host.exe)
+    Eventually (step1 Host.exe)
       (fun st => st.pc = next ∧ Match env (afterDiv i j S) st.data) ⟨m, pc⟩) ∧
   (∀ (w : Width) (r : Reg64) (i j : Nat), (w = .W32 ∨ w = .W64) →
     d = divDir w r → low w (m.regs.get64 .rdx) = 0 → low w (m.regs.get64 r) ≠ 0 →

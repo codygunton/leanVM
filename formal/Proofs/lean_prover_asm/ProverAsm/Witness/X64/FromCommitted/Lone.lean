@@ -24,7 +24,7 @@ open ProverAsm.Witness.X64.Tramp.Fc (FcEnv)
 def Fn.all (c : Fn) : Claim := ⟨0, c.w, 0⟩
 
 /-- **At the trampoline's entry**, called from directive `330`: `s` the state before, `S1` the stack of the claims. -/
-structure Entered [Kraken.Labels] (c : Fn) (ext sv : BitVec 64) (s e : MachineData) : Prop where
+structure Entered [Host] (c : Fn) (ext sv : BitVec 64) (s e : MachineData) : Prop where
   rsp : rspOf e = c.fr
   rdi : reg e .rdi = (c.env ext sv).data
   rsi : reg e .rsi = 0
@@ -38,7 +38,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s e : MachineData} {q : BitVec 64} {S1 : Nat}
+variable [Host] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s e : MachineData} {q : BitVec 64} {S1 : Nat}
 
 /-- The bytes of the trampoline's stack, on the function's. -/
 theorem Fn.Pre.lone_stk (hc : c.Pre) (hS : S1 + 984 ≤ c.S) (hsp : rspOf e = c.fr) (hq : LoneStk S1 e q) :

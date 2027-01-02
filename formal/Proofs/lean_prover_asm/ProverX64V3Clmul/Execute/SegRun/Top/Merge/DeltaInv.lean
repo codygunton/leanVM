@@ -213,9 +213,9 @@ theorem off48_apply (x : BitVec 64) :
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The bucket from the mask** (ghost `84` as the code computes it), its window 48 bytes below
 `ovBucket`. -/
 theorem DBkt.mk' (S : DScan T m held ctrl g G j0 v) (hnz : (g 81).toNat % 2 ^ 16 ≠ 0)

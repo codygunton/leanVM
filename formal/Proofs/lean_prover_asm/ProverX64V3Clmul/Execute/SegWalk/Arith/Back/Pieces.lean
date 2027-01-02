@@ -51,7 +51,7 @@ open ProverAsm.Model.Hints (GPow)
 /-- **`back`'s state for `MUL`** at the machine `s`: `Mid`; the cells `aa` (`32(%rsp)`, R12D),
 `ab` (`24(%rsp)`, EBP), below `MAX_CELLS`; `nbump` zero and the counts `3` below `2^32` (which no
 observe changes, `observe_keeps`, `observe_fit`). -/
-structure MulMid [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (m : MachineData) :
+structure MulMid [Host] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c false ac s m where
   aaW : WordAt m.dmem (c.R + 32#64) 8 aa
   abW : WordAt m.dmem (c.R + 24#64) 8 ab
@@ -63,7 +63,7 @@ structure MulMid [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) 
   fit : CountsFit 3 s
 
 /-- **At `written(a)`'s entries** (6275, 6287): `MulMid`, R10 the segment. -/
-structure ObsAPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow)
+structure ObsAPre [Host] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends MulMid c aa ab ac s m where
   r10 : reg m .r10 = c.sa
 
@@ -78,7 +78,7 @@ def hasB (s : SegMem GPow) (aa ab : Nat) : Bool := ((s.observe aa).2.observe ab)
 
 /-- **At `get(k)`'s entry** (7713, `ha ≠ hb`): `MulMid`, R10 the segment, `a`'s state code in DL
 and at `64(%rsp)` (`2` iff `a` is written). -/
-structure KPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (ha : Bool)
+structure KPre [Host] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (ha : Bool)
     (m : MachineData) : Prop extends MulMid c aa ab ac s m where
   r10 : reg m .r10 = c.sa
   code : ∃ b : Nat, WordAt m.dmem (c.R + 64#64) 1 b ∧ (reg m .rdx).toNat % 256 = b ∧
@@ -92,7 +92,7 @@ def cellT (ha : Bool) (aa ab : Nat) : Nat := if ha then ab else aa
 
 /-- **At the quotient's entry** (8641): `MulMid`; `k`'s word `vk` in R13, `144(%rsp)`, R14; `c`'s
 word `vc` at `160(%rsp)`, `168(%rsp)`, `472(%rsp)`; `a`'s state code at `64(%rsp)`. -/
-structure InvPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (ha : Bool)
+structure InvPre [Host] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (ha : Bool)
     (vk vc : E) (m : MachineData) : Prop extends MulMid c aa ab ac s m where
   k0 : reg m .r13 = vk.c0.lane.toBitVec
   k1 : WordAt m.dmem (c.R + 144#64) 8 vk.c1.lane.toNat
@@ -103,7 +103,7 @@ structure InvPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) 
 
 /-- **At `put`'s entry in `back`** (8805): `MulMid`; the quotient `v` at `64(%rsp)` and
 `192(%rsp)` (lanes 0, 1) and in R14 (lane 2); RBX the cell `t` (zero-extended by `cmovel`). -/
-structure BPutPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (t : Nat) (v : E)
+structure BPutPre [Host] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow) (t : Nat) (v : E)
     (m : MachineData) : Prop extends MulMid c aa ab ac s m where
   v64 : WordAt m.dmem (c.R + 64#64) 8 v.c0.lane.toNat ∧ WordAt m.dmem (c.R + 72#64) 8 v.c1.lane.toNat
   v192 : WordAt m.dmem (c.R + 192#64) 8 v.c0.lane.toNat ∧
@@ -113,7 +113,7 @@ structure BPutPre [Kraken.Labels] (c : OpCtx) (aa ab ac : Nat) (s : SegMem GPow)
   tLt : t < maxCells
 
 /-- **At the zero's error path** (10497): `Mid` at the machine after `get(k)`. -/
-structure ZeroPre [Kraken.Labels] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (m : MachineData) :
+structure ZeroPre [Host] (c : OpCtx) (ac : Nat) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c false ac s m
 
 /-! ## The pieces' contracts -/

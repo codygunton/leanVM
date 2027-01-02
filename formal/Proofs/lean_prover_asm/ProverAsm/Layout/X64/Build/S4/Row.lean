@@ -47,7 +47,7 @@ abbrev CountS (m0 : MachineData) (t : Nat) : (Nat → BitVec 64 × Nat) → BufA
 /-- **Table `t`'s column count and padding row**: ghost 222 the count, 223 to 225 the row's `Vec`, its buffer a block
 of
 S4's own. -/
-structure RowS [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat)
+structure RowS [Host] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat)
     (fr : List (BitVec 64 × Nat))
     (l : Nat → BitVec 64 × Nat) (ba : BufAddrs) (bP : Bufs) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where

@@ -50,7 +50,7 @@ def frameRs (fsz : Nat) (objs : List (Reg64 × Nat)) (m0 : MachineData) : List (
 /-- The function's precondition, the runtime at `σ` with `S` bytes of stack: the calling rule, the
 runtime's precondition; the objects data memory, not wrapping, apart from the stack and from each
 other, none of the runtime's memory nor of its GOT slots. -/
-def FPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List (Reg64 × Nat))
+def FPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List (Reg64 × Nat))
     (m : MachineData) : Prop :=
   CallRule m ∧ RtPre rt S σ m ∧
     (∀ o ∈ objAddrs objs m, Mapped m.dmem o.1 o.2 ∧ NoWrap o.1 o.2 ∧
@@ -509,7 +509,7 @@ end
 /-! ## Words and ranges -/
 
 /-- An 8-byte load of the environment is the word there. -/
-theorem load8 [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load8 [Host] (env : Env) (r off : Nat) :
     env.load r off 8 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast,
     ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes]
@@ -518,7 +518,7 @@ theorem load8 [Kraken.Labels] (env : Env) (r off : Nat) :
   rw [addr_add]
 
 /-- A word a leaf wrote, as `WordAt`. -/
-theorem wordAt_leaf [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData}
+theorem wordAt_leaf [Host] {env : Env} {S' : SState} {m : MachineData}
     (hm : Match env S' m) {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym}
     (hb : env.regions[r]? = some (b, n)) (hoff : off + 8 ≤ n)
     (hw : ∀ t < 8, findWrite r (off + t) S'.mem = some (v, t)) :
@@ -556,7 +556,7 @@ theorem apart_of_disj {x y : BitVec 64} {n n' : Nat} (hy : NoWrap y n')
 
 /-- **A walk's leaf leaves the hole as it was**: it changes only its regions, which are data
 memory where it starts (`Match.outside`, `Env.WFRo.mapped`). -/
-theorem hole_match [Kraken.Labels] {m0 d d' : MachineData} {env : Env} {S' : SState} (hh : HoleKept m0 d)
+theorem hole_match [Host] {m0 d d' : MachineData} {env : Env} {S' : SState} (hh : HoleKept m0 d)
     (hwf : env.WFRo) (h0 : env.mem0 = d.dmem) (hm : Match env S' d') : HoleKept m0 d' := by
   intro p hp hn
   have hnd := hh p hp hn

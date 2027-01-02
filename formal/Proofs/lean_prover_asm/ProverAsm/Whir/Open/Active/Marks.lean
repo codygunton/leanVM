@@ -39,7 +39,7 @@ def patWords (a : OpenArgs) (pw : BitVec 64 × Nat) (gp pp : BitVec 64) : List (
   (24, blocks a) :: (32, gp.toNat) :: (56, (off pp (120 * patCount a)).toNat) :: (5256, gp.toNat) :: (5304, pp.toNat) :: (64, openLane a - 10) :: (varWords a ++ (midWords a pw).drop 2)
 
 /-- **Directive 3110**: patterns `j` on have no active blocks yet. -/
-structure AtPat [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtPat [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (x : List (BitVec 64 × Nat)) (j : Nat) (gp pp : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own x (patTerms a j) (openClaims a).2.1.toList (patWords a pw gp pp) m
   size : (openClaims a).1.size = a.rest.length * blocks a
@@ -50,7 +50,7 @@ structure AtPat [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
   r15 : reg m .r15 = a.stackVec
 
 /-- **Pattern `j`'s blocks are being marked** in the new block `q`: the first `h` are. -/
-structure AtMark [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtMark [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (j : Nat) (gp pp q : BitVec 64) (h : Nat) (m : MachineData) : Prop where
   pat : AtPat rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(q, blocks a)] j gp pp m
   marks : ∀ i < h, BoolAt m.dmem (off q i) (anyOn a (claimsOf a j) i)

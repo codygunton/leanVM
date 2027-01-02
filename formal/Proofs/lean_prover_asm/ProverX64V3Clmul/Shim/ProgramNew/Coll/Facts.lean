@@ -46,7 +46,7 @@ def ElemsAt (d : DataMem) (buf : Nat) (es : List (Nat × Nat × Nat × Nat)) : P
 /-! ## The phases -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The blocks' loop at block `cj`**, the function holding `extra` besides: `BlkG`; ghost `67`
 the words left after the block, `72` its end's address. -/

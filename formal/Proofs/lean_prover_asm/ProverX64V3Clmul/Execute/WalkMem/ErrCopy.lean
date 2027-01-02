@@ -292,7 +292,7 @@ theorem copyByteOk_spec {x : Option (Sym × Nat)} {o i : Nat} (h : copyByteOk x 
 
 /-- **The copied bytes**: a leaf that `copiesAt` region `r` from `d` holds there region `0`'s
 bytes from `o` as they were (mapped). -/
-theorem Match.copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+theorem Match.copy_bytes [Host] {env : Env} {S : SState} {m' : MachineData}
     (hm : Match env S m') {r d n o : Nat} (hok : copiesAt S.mem r d n o = true) {b : BitVec 64}
     {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : d + n ≤ sz)
     (hmap : ∀ i < n, (env.mem0.get? (env.base 0 + BitVec.ofNat 64 (o + i))).isSome) :
@@ -311,7 +311,7 @@ theorem Match.copy_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineD
 
 /-- **A register's bytes written**: a leaf whose newest writes to region `r`'s bytes `d + i` are
 register `x`'s byte `i` holds them. -/
-theorem Match.reg_bytes [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+theorem Match.reg_bytes [Host] {env : Env} {S : SState} {m' : MachineData}
     (hm : Match env S m') {r d n : Nat} {x : Reg64} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hn : d + n ≤ sz)
     (hw : ∀ i < n, findWrite r (d + i) S.mem = some (.reg x, i)) :

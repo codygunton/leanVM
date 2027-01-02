@@ -77,7 +77,7 @@ abbrev lo (c : LCall) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 c.N
 end LCall
 
 /-- **The entry's facts**: the precondition, the linked file, and the stack for the frame and the callees. -/
-structure LEntry [Kraken.Labels] (c : LCall) : Prop where
+structure LEntry [Host] (c : LCall) : Prop where
   pre : ProveLayerPre c.rt c.N c.σ c.X c.lines c.Rd c.w c.cl c.pb c.wb c.tb c.pdb c.sp c.pf c.os c.h c.m0
   image : LayerImage c.σ c.X c.lines c.N c.pb c.wb c.tb c.pdb c.h c.m0
   link : LinkOk proveImageAll
@@ -85,7 +85,7 @@ structure LEntry [Kraken.Labels] (c : LCall) : Prop where
 
 /-- **The outer memory**: the runtime's, the `N - 48` bytes of stack below the frame's region, the
 bytes the dispatches may write. -/
-def Out [Kraken.Labels] (c : LCall) (a : BitVec 64) : Prop :=
+def Out [Host] (c : LCall) (a : BitVec 64) : Prop :=
   c.σ.own a ∨ InRange c.lo (c.N - 48) a ∨ c.X.W c.lines c.m0.dmem a
 
 end
@@ -94,7 +94,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall}
+variable [Host] {c : LCall}
 
 namespace LEntry
 

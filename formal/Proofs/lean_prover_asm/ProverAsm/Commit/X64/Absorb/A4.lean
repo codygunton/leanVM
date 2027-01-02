@@ -28,14 +28,14 @@ set_option Elab.async false
 
 /-- At `c8`: and the chunk `min(n, 256)` (ghost 23), the rows whole, and for a cut tree a block of at least
 `2^cut` leaves, of whole chunks. -/
-def P8 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+def P8 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P4 rt σ0 m0 X st xs g d ∧ (g 23).toNat = min (g 20).toNat 256 ∧
     (g 20).toNat * st.leaves.rowBytes = 8 * xs.length ∧
     (st.cut ≠ 0 → 0 < (g 20).toNat >>> st.cut ∧ (g 20).toNat % (g 23).toNat = 0)
 
 /-- `P4` does not read a ghost above `22`. -/
-theorem P4_setG [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop} {st : Builder}
+theorem P4_setG [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop} {st : Builder}
     {xs : List K} {g : Nat → BitVec 64} {d : MachineData} {j : Nat} {x : BitVec 64} (hj : 22 < j)
     (h : P4 rt σ0 m0 X st xs g d) : P4 rt σ0 m0 X st xs (setG g j x) d := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h

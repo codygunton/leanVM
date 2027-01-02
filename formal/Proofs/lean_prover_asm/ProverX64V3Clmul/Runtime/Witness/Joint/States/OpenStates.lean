@@ -102,10 +102,12 @@ def rsO : List (BitVec 64 × Nat) := [(aPs, 288), (aStackVec, 24), (aData, 168),
 def mP (d : DataMem) : MachineData where
   regs := { rsp := 0x21100008, rdi := 0x20060000, rsi := 0x20080000, rdx := 0x20070000, rcx := 0x200A4000, r8 := 145, r9 := 0x200A0000 }
   dmem := d
+  fsBase := 0
 
 def mO (d : DataMem) : MachineData where
   regs := { rsp := 0x21300008, rdi := 0x20060000, rsi := 16, rdx := 0x20070000, rcx := 0x20080000, r8 := 0x20090000, r9 := 0x200A4000 }
   dmem := d
+  fsBase := 0
 
 end
 
@@ -128,7 +130,7 @@ theorem all_regions : (List.zip allPtrs allW).map (fun pc ↦ (pc.1, 24 * (point
   rfl
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {rt : Runtime} {σ : RtState} {d : DataMem} {rs : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] [End] {G C : Label → Nat} {rt : Runtime} {σ : RtState} {d : DataMem} {rs : List (BitVec 64 × Nat)} {m : MachineData}
   {S lo R : Nat}
 
 theorem ood_block (hM : Mem G C rt σ d) : pa.oodBlock d = (aZ, 384) := by
@@ -146,7 +148,7 @@ theorem regions_pcs (hM : Mem G C rt σ d) : pa.regions ++ pa.owned ++ [pa.oodBl
   rw [h1, ood_block hM]
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem regions_open : oa.regions ++ oa.owned ++ oa.psBufs.blocks = rsO := by
   have h1 : oa.regions = [(aPs, 288), (aStackVec, 24), (aData, 168), (aConfig, 64), (aClaims, 8176), (aRing, 32), (aRingClaim, 48), (aPoint, 240), (aSlices, 1536)] ++
       [(aRates, 24), (aFolds, 24), (aQueries, 24)] ++ (ptsR ++ [(aZc, 384)]) := by
@@ -195,52 +197,52 @@ theorem args_pcs (hF : HostFacts G C) (hM : Mem G C rt σ d) : HeapRegs σ rsP 0
 theorem args_open (hF : HostFacts G C) (hM : Mem G C rt σ d) : HeapRegs σ rsO 0x21210008 0x21300008 :=
   args_of hF hM (by decide) (by decide +kernel) (by unfold Apart; decide +kernel)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem stack_pcs (hS : S ≤ 0xF0000) : StackAt (mP d) S 0x21010008 0x21100008 := ⟨rfl, by omega, by decide, by decide⟩
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem stack_open (hS : S ≤ 0xF0000) : StackAt (mO d) S 0x21210008 0x21300008 := ⟨rfl, by omega, by decide, by decide⟩
 
 /-! ## The image -/
 
-omit [Kraken.Labels] [End] in
-theorem openTables_mem : ∀ t ∈ openTables ++ calleeTables, t ∈ proveImageAll.tables := by decide +kernel
-omit [Kraken.Labels] [End] in
-theorem pcsTables_mem : ∀ t ∈ pcsOpenTables, t ∈ proveImageAll.tables := by decide +kernel
-omit [Kraken.Labels] [End] in
-theorem jobTables_mem : ∀ t ∈ openJobTables, t ∈ proveImageAll.tables := by decide +kernel
-omit [Kraken.Labels] [End] in
-theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by decide +kernel
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
+theorem openTables_mem : ∀ t ∈ openTables ++ calleeTables, t ∈ proveImageAll.tables := by heavy_decide
+omit [Host] [End] in
+theorem pcsTables_mem : ∀ t ∈ pcsOpenTables, t ∈ proveImageAll.tables := by heavy_decide
+omit [Host] [End] in
+theorem jobTables_mem : ∀ t ∈ openJobTables, t ∈ proveImageAll.tables := by heavy_decide
+omit [Host] [End] in
+theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by heavy_decide
+omit [Host] [End] in
 theorem callee_slots : ∀ v ∈ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables,
-    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
-omit [Kraken.Labels] [End] in
-theorem open_slots : ∀ v ∈ openVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
-omit [Kraken.Labels] [End] in
+    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
+omit [Host] [End] in
+theorem open_slots : ∀ v ∈ openVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
+omit [Host] [End] in
 theorem grind_slot : ∀ v ∈ [(Statement.TranscriptTier.grindVtableLabel, Statement.TranscriptTier.grindClaimSym)],
-    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
-omit [Kraken.Labels] [End] in
-theorem once_slot : ∀ v ∈ [(claimOnceVtableLabel, claimOnceClosureLabel)], (v.1, vtableCallMut, v.2) ∈ proveImageAll.slots := by decide +kernel
-omit [Kraken.Labels] [End] in
-theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by decide +kernel
+    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
+omit [Host] [End] in
+theorem once_slot : ∀ v ∈ [(claimOnceVtableLabel, claimOnceClosureLabel)], (v.1, vtableCallMut, v.2) ∈ proveImageAll.slots := by heavy_decide
+omit [Host] [End] in
+theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by heavy_decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- `WHIR_QUERIES`' entries: each an address and a length. -/
 theorem queries_mem : ∀ k ∈ List.range queriesSlots.length, (queriesTableLabel, 16 * k, (querySlot k).1) ∈ proveImageAll.slots ∧
-    (queriesTableLabel, 16 * k + 8, w (querySlot k).2.length) ∈ proveImageAll.parts ∧ (querySlot k).2.length < 2 ^ 64 := by decide +kernel
+    (queriesTableLabel, 16 * k + 8, w (querySlot k).2.length) ∈ proveImageAll.parts ∧ (querySlot k).2.length < 2 ^ 64 := by heavy_decide
 
 /-- The label of the array of the query counts at `(16, 1)`, and that it is no label of the other data. -/
 abbrev arrayL : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.152"
 
-omit [Kraken.Labels] [End] in
-theorem array_mem : (arrayL, ProverAsm.Statement.Bus.wordsLE [223, 56, 30]) ∈ pcsOpenTables := by decide +kernel
+omit [Host] [End] in
+theorem array_mem : (arrayL, ProverAsm.Statement.Bus.wordsLE [223, 56, 30]) ∈ pcsOpenTables := by heavy_decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem array_other : (∀ t ∈ openTables ++ calleeTables ++ openJobTables, t.1 ≠ arrayL) ∧ (∀ j ∈ openJumps, j.1 ≠ arrayL) ∧
     (∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ≠ arrayL) ∧ claimOnceVtableLabel ≠ arrayL ∧
     (∀ v ∈ openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, v.1 ≠ arrayL) ∧ Statement.TranscriptTier.grindVtableLabel ≠ arrayL ∧
-    arrayL ∉ roLabels ∧ ∀ s ∈ busyStatics, s.1 ≠ arrayL := by decide +kernel
+    arrayL ∉ roLabels ∧ ∀ s ∈ busyStatics, s.1 ≠ arrayL := by heavy_decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem array_label : arrayL ∈ proveLabels := table_label (pcsTables_mem _ array_mem)
 
 omit [End] in
@@ -438,8 +440,8 @@ theorem owned_live (hM : Mem G C rt σ d) : ∀ b ∈ ownedW, b ∈ σ.live := f
 theorem proof_live (hM : Mem G C rt σ d) : ∀ b ∈ (⟨(aProof, 32), (8, 0), []⟩ : PsBufs).blocks, b ∈ σ.live := fun b hb ↦
   live_block hM ((by decide +kernel : ∀ b ∈ (⟨(aProof, 32), (8, 0), []⟩ : PsBufs).blocks, b ∈ blocksW) b hb)
 
-omit [Kraken.Labels] [End] in
-theorem placement_vars : (layoutW.placement Verifier.qkeccak).variableCount = 10 := by decide +kernel
+omit [Host] [End] in
+theorem placement_vars : (layoutW.placement Verifier.qkeccak).variableCount = 10 := by heavy_decide
 
 /-! ## `pcs::open` -/
 
@@ -459,7 +461,7 @@ theorem array_pre (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt σ 
   · have hm := openTables_mem t ht
     exact (apart_array hF (table_label hm) (n1 t (List.mem_append_left _ ht)) (prove_fits.tables t hm)).symm
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem queries_label : queriesTableLabel ∈ proveLabels := slot_label (queries_mem 0 (List.mem_range.mpr (by decide))).1
 
 /-- **`PcsOpenPre` holds at `mP`**, with two threads and `S` bytes of stack. -/

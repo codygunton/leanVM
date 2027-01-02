@@ -34,9 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
-  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {rs ro bs : List (BitVec 64 × Nat)}
-  {slots : List (Nat × Nat)} {pv : VecHdr} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
+variable [Kraken.Labels]
 
 /-- What the code from 2656 to 3267 reads off its frame, besides the round constants: the layout's placements, the
 constants of `committed_size`, the IV in the program, the public input at `w`. -/
@@ -55,7 +53,14 @@ structure LateIn (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat)) (iv pi 
   apart : ∀ r ∈ [(ivAddr m, digestSize), (w, 48)], Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 2888)
   off : ∀ q, InRegions (lateReads p len w m) q → ¬ σ.own q ∧ ¬ InRegions bs q ∧ ¬ scratchRet m S q
 
-omit [Kraken.Labels] in
+end
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {rs ro bs : List (BitVec 64 × Nat)}
+  {slots : List (Nat × Nat)} {pv : VecHdr} {iv pi : Digest256} {p w : BitVec 64} {len : Nat}
+
+omit [Host] in
 theorem piBytes_len (pi : Digest256) : (piBytes pi).length = 48 := by
   simp [piBytes, piWords, wordBytes]
 
@@ -154,7 +159,7 @@ end
 /-! ## The bytes that no piece writes -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ' : RtState} {m m1 m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ1 σ' : RtState} {m m1 m' : MachineData}
   {bs : List (BitVec 64 × Nat)} {slots : List (Nat × Nat)} {pv : VecHdr}
 
 /-- **A byte that a piece from `m` leaves alone**: data memory that is none of the runtime's, in no block of `bs`, not
@@ -214,7 +219,7 @@ theorem Quiet.still (a : Quiet rt S σ slots pv m σ' m') (hs : ∀ s ∈ slots,
   keep b hb _ := a.live b hb
   hole := a.hole
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A piece from the state in which the runtime already has the blocks `bs`. -/
 theorem Still.lent (h : Still S (lend σ bs) m [] σ' m') : Still S σ m bs σ' m' := by
   have hq : ∀ q, Quieted S σ m bs q → Quieted S (lend σ bs) m [] q := fun q h =>
@@ -231,7 +236,7 @@ theorem Still.lent (h : Still S (lend σ bs) m [] σ' m') : Still S σ m bs σ' 
     fun q hx => hl q (h.gone q hx), h.same.mono fun q => Or.imp_left (hl q),
     fun b hb hn => h.keep b (mem_lend.mpr ⟨hb, hn⟩) List.not_mem_nil, h.hole⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Still.trans (h1 : Still S σ m bs σ1 m1) (hr : rspOf m1 = rspOf m) (h2 : Still S σ1 m1 [] σ' m') :
     Still S σ m bs σ' m' := by
   have hq : ∀ q, Quieted S σ m bs q → Quieted S σ1 m1 [] q := fun q h => by

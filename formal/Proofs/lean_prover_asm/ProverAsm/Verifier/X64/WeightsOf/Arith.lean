@@ -180,7 +180,7 @@ theorem revHi_lane (x : BitVec AvxWidth.W128.bits) {j : Nat} (hj : j < 2) :
   exact h1
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The executor's swapped bytes.** -/
 theorem eval_swapL (a b : Sym) : (vlaneAt (swapL a b) 0).eval env = bsw (a.eval env) ∧ (vlaneAt (swapL a b) 1).eval env = bsw (b.eval env) := by
@@ -239,7 +239,7 @@ theorem eval_revN {a b : Sym} {u v : BitVec 64} (ha : a.eval env = bsw u) (hb : 
 
 /-! ## Words for `Lin.check` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem posOf_spec {j : Nat} : ∀ {l : List Nat} {k : Nat}, posOf j l = some k → k < l.length ∧ l.getD k 0 = j
   | [], _, h => by simp [posOf] at h
   | x :: l, k, h => by

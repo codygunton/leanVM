@@ -48,13 +48,13 @@ variable [Host] {k kn : Nat} {x : Ctx 1} {bs0 : List (BitVec 64 × Nat)} {t : Na
   {End : List (BitVec 64 × Nat) → MachineState → Prop} {n : Nat}
 
 /-- **`malloc` failed**: the claim's stop, which names the call. -/
-theorem null_go (hx : x.Ok) (hp : Placed code k) {bs : List (BitVec 64 × Nat)} {st : MachineState} (h : AtVec x k t 0 st) : Eventually (x.w.tr bs) (ClaimNull (foldCalls k kn)) st := by
+theorem null_go (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {bs : List (BitVec 64 × Nat)} {st : MachineState} (h : AtVec x k t 0 st) : Eventually (x.w.tr bs) (ClaimNull (foldCalls k kn)) st := by
   have W := winsFr (bs := bs) hx h.mem
   have ea : (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 233)).toBitVec).regs .rax = 0#64 := h.rax
-  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 51)) VecExit) (by simp [foldCalls]) h.pc h.rax
-    (W.walkR (fun _ _ h ↦ h) hp w51 (ret := (Host.addrOf (k + 233)).toBitVec) h.pc (frMatch h.rsp) ⟨rfl, trivial, trivial⟩
+  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 51)) VecExit) (by simp [foldCalls]) h.pc h.rax href
+    (W.walkR (fun _ _ h ↦ .single h) hp w51 (ret := (Host.addrOf (k + 233)).toBitVec) h.pc (frMatch h.rsp) ⟨rfl, trivial, trivial⟩
       ⟨fun s ⟨h1, _, h3⟩ ↦ ?_, fun s ⟨_, c1, _⟩ ↦ ?_, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
-  · refine .done _ ⟨h3.1, ?_⟩
+  · refine .done _ ⟨h3.1, ?_, href⟩
     rw [show reg s.data .rdi = _ from h1.regs .rdi (.lit 8) (by decide +kernel)]
     exact (by decide : 8#64 ≠ 0#64)
   · exfalso
@@ -170,7 +170,7 @@ theorem first_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {d0 :
 /-- **From the head to the vector's `malloc`**: one segment end. -/
 theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : MachineState} (h : AtHead x k t st)
     (next : ∀ V bs s, AtVec x k t V s → (V = 0 ∨ bs = (V, 24 * (64 * 2 ^ 0)) :: bs0 ∧ Vk x bs0 st.data.dmem t V (64 * 2 ^ 0) 0 s.data.dmem) →
-      (V = 0 → bs = bs0) → x.Go End n bs s) : x.Go End (n + 1) bs0 st := by
+      (V = 0 → bs = bs0 ∧ Host.refuses) → x.Go End n bs s) : x.Go End (n + 1) bs0 st := by
   obtain ⟨n1, n2, n3, n4, n5⟩ := hx.lay.ent t ht
   have hm1 := (hx.lay.ne ht).1
   obtain ⟨s1, s2⟩ := hx.lay.slots t ht
@@ -281,8 +281,8 @@ theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : 
     rbx := (hc.regs .rbx rfl).trans hbx, r14 := (hc.regs .r14 rfl).trans h14, rbp := (hc.regs .rbp rfl).trans hbp, r15 := (hc.regs .r15 rfl).trans h15,
     r12 := (hc.regs .r12 rfl).trans h12 }
   rw [hsz] at hr
-  rcases hr with ⟨h0, rfl⟩ | ⟨hB, -, rfl⟩
-  · exact next _ _ st' A (.inl h0) fun _ ↦ rfl
+  rcases hr with ⟨h0, rfl, hr⟩ | ⟨hB, -, rfl⟩
+  · exact next _ _ st' A (.inl h0) fun _ ↦ ⟨rfl, hr⟩
   · refine next _ _ st' A (.inr ⟨rfl, hB.noWrap, fun u hu ↦ hB.off _ (inRange_of_lt _ hu), hB.mapped, fun u hu ↦ absurd hu (by omega), fun q hq hn _ ↦ ?_⟩) fun h0 ↦ absurd h0 hB.ne
     exact (hc.mem q hq (low q hn) id).trans (hoff q hn)
 
@@ -296,8 +296,8 @@ theorem task_go (hx : x.Ok) (hp : Placed code k) (hpn : Placed Field.BitFoldNew.
   refine head_go hx hp ht' h fun V bs s hA hV hbs ↦ ?_
   by_cases h0 : V = 0
   · subst h0
-    obtain rfl := hbs rfl
-    refine go_run ((null_go hx hp hA).monoR fun s h ↦ .inl (hst s h))
+    obtain ⟨rfl, hr⟩ := hbs rfl
+    refine go_run ((null_go hr hx hp hA).monoR fun s h ↦ .inl (hst s h))
   · obtain ⟨rfl, hv⟩ := hV.resolve_left h0
     refine go_run ((first_go hx hp ht' hA h0 hv).monoR fun s1 h1 ↦ .inr ?_)
     exact push_go hx hp hst ht' (fun V' j s2 h2 ↦ full_go hx hp hpn hst hs ht hd0 hold h2 next) _ 1 V 0 s1 (Nat.le_refl _) h1

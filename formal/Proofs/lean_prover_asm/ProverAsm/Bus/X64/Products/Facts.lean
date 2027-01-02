@@ -49,7 +49,7 @@ def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : ProductsArgs) (x : Bit
 /-- The frame's heap part: what `ProductsPost` lets the body change besides the stack, the frame's
 writes `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the
 arguments' regions. -/
-def Hp [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
+def Hp [Host] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
     (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ p => DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.regions m0) p
 
@@ -857,7 +857,7 @@ def OnesG (a : ProductsArgs) (g : Nat → BitVec 64) : Prop :=
 
 /-- **`f`'s fact**: `Base`, the runtime as at the entry, the `Leaves`' ghosts (`OnesG`), the `Leaves`
 as at the entry. -/
-structure PF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs)
+structure PF [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : ProductsArgs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   base : Base m0 g d
   rt : RtAt rt σ0 m0 σ0 d

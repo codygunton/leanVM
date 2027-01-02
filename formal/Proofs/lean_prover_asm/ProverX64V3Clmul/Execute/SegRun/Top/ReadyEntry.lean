@@ -25,10 +25,10 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 @[expose] public section
 
 /-- What the dispatches of a call with a pool write. -/
-abbrev WarmW [Kraken.Labels] (e : Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) : BitVec 64 → Prop := SiteW (site e P e.σ0 l e.m0.dmem)
+abbrev WarmW [Host] (e : Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) : BitVec 64 → Prop := SiteW (site e P e.σ0 l e.m0.dmem)
 
 /-- What the dispatches of a call with no pool write. -/
-abbrev ColdW [Kraken.Labels] (e : Ctx) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
+abbrev ColdW [Host] (e : Ctx) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
   SetupW (e.σ0.tls 0) e.threads q ∨ PoolTakes (e.σ0.tls 0) line q
 
 end

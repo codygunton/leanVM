@@ -42,9 +42,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes are a word, little-endian. -/
 theorem word_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) : WordAt d a bs.length (bytesVal bs) := by
   refine ⟨fun i hi ↦ by rw [h i hi]; rfl, ?_⟩

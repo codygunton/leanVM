@@ -184,7 +184,7 @@ theorem kept_words {C : Co} {n : Nat} {e : BitVec 64} {m : MachineData} (W : Wd 
 /-- **A refused allocation** of four runs or more. -/
 theorem refused (H : Home') (hp : Placed productsCode k) {A : Cut2} (hA : A.regs = [(.rsp, .ptr 0 8), (.rax, .lit 0)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = []) {ws : List Want}
     (hw : walkOk productsCode jumpTargets runCuts A ws = true) (hst : stays [(0, 3072)] ws = true) (hrs : A.regions (ghosts m0 []) = frameReg m0 :: []) {w : Want} (e : ws = [w]) {ret : Nat} (hws : w.stop = some (.call errL ret)) (hwd : w.dead = false) (hwr : w.wrR = [])
-    (hrg : (Reg64.rdi, Sym.lit 8) ∈ w.regs) (P : Path' L hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Host.addrOf (k + A.i)) (hx : reg st.data .rax = 0) {f : Label} {c : MachineState} (hc : ∀ C : BitVec 64 → Prop, C (reg st.data .rax) → ∀ st'', Reaches st st'' → AnsweredVia s0 f (retOf c.data) C (fun _ _ ↦ True) st'')
+    (hrg : (Reg64.rdi, Sym.lit 8) ∈ w.regs) (P : Path' L hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Host.addrOf (k + A.i)) (hx : reg st.data .rax = 0) (href : Host.refuses) {f : Label} {c : MachineState} (hc : ∀ C : BitVec 64 → Prop, C (reg st.data .rax) → ∀ st'', Reaches st st'' → AnsweredVia s0 f (retOf c.data) C (fun _ _ ↦ True) st'')
     {r : Nat} (hr : 0 < r) (hret : retOf c.data = Host.addrOf (k + r)) {nm : Label} (hcl : (calls.any fun c ↦ c == (r - 1, some nm)) = true) (hlk : allocOf.lookup nm = some (f, (· = 0))) (stop : ∀ st', ProductsRefused k s0 st' → R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨a1, a2, a3, a4, a5, a6⟩ := hA
   subst e
@@ -198,7 +198,7 @@ theorem refused (H : Home') (hp : Placed productsCode k) {A : Cut2} (hA : A.regs
   · have h1 := (G.stop _ hws).1
     obtain ⟨-, -, -, r1, -⟩ := G.live hwd
     have h2 := mem_of_allOf r1 hrg
-    refine lib_stop (i := r - 1) hcl hlk ?_ (.inl ⟨h1, by rw [h2]; show BitVec.ofNat 64 8 ≠ 0; decide⟩)
+    refine lib_stop (i := r - 1) hcl hlk ?_ (.inl ⟨h1, by rw [h2]; show BitVec.ofNat 64 8 ≠ 0; decide, href⟩)
     rw [Nat.sub_add_cancel hr, ← hret]
     exact hc _ hx _ hs1
 
@@ -369,14 +369,14 @@ theorem second (H : Home') (hp : Placed productsCode k) (hre : ReallocSpec rt Sr
           have hret := ((run_calls t ht).2)
           have hlk : allocOf.lookup (growSym t) = some ((co t).sym, (· = 0)) := by interval_cases t <;> rfl
           have hold2 : ∀ b ∈ hold, b ∈ l1 ++ l2 := fun b hb ↦ (List.mem_append.mp (P.sub b hb)).elim (List.mem_append_left _) fun h ↦ (List.mem_append.mp h).elim (fun h ↦ absurd (List.mem_singleton.mp (vb hV ▸ h) ▸ hb) hn) (List.mem_append_right _)
-          refine Path.regrow H (psIn g m0) hre hre' hSr hop (c := (V.ptr, 16 * V.cap)) hn (by rw [vb hV] at P2; exact P2) (n := 16 * nc) hst.1 r2.1 ?_ (by omega) hs2 (fun st3 σ3 hx P3 ha ↦ ?_) fun st3 σ3 hx hal hby P3 ha ↦ ?_
+          refine Path.regrow H (psIn g m0) hre hre' hSr hop (c := (V.ptr, 16 * V.cap)) hn (by rw [vb hV] at P2; exact P2) (n := 16 * nc) hst.1 r2.1 ?_ (by omega) hs2 (fun st3 σ3 hx why P3 ha ↦ ?_) fun st3 σ3 hx hal hby P3 ha ↦ ?_
           · by_cases h0 : t = 0
             · subst h0
               exact .inl ⟨rfl, (congrArg BitVec.toNat (mem_of_allOf r2 (a := (.rsi, .bin .shl .W64 capS (.lit 4))) (List.mem_append_right _ (List.mem_singleton_self _)))).trans e16⟩
             · have m3 : ∀ x ∈ [(Reg64.rsi, Sym.bin .shl .W64 (.var 28) (.lit 4)), (.rdx, .lit 8), (.rcx, .bin .shl .W64 capS (.lit 4))], reg st2.data x.1 = x.2.eval ((atFull (co t)).envAt k (ghosts m0 vs2) st1.data) := fun x hx ↦
                 mem_of_allOf r2 (List.mem_append_right _ (by interval_cases t; exact absurd rfl h0; exact hx; exact hx))
               refine .inr ⟨by interval_cases t; exact absurd rfl h0; rfl; rfl, (congrArg BitVec.toNat (m3 _ (.head _))).trans (c16.trans (by rw [hfull])), (congrArg BitVec.toNat (m3 _ (.tail _ (.head _)))).trans rfl, (congrArg BitVec.toNat (m3 _ (.tail _ (.tail _ (.head _))))).trans e16⟩
-          · exact refused (c := st2) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (grew_ok t ht).2 sStuck rfl rfl rfl rfl rfl (.head _) P3 (ha.pc.trans hst.2) hx ha.answered c4 hst.2 hret hlk stop
+          · exact refused (c := st2) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (grew_ok t ht).2 sStuck rfl rfl rfl rfl rfl (.head _) P3 (ha.pc.trans hst.2) hx why ha.answered c4 hst.2 hret hlk stop
           · -- the new `Vec`
             let V' : Buf := ⟨reg st3.data .rax, nc⟩
             have hV' : 0 < V'.cap := by show 0 < nc; omega
@@ -559,8 +559,8 @@ theorem first (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt Sr)
       have W1 := W.keep f1 rfl rfl rfl c1
       have hst := G1.stop _ rfl
       refine Path.malloc H (psIn g m0) hmal hSr hop P1 hst.1 (n := 64) (by rw [r1.1]; rfl) (by decide) hs1 fun st2 σ2 l2' hc P2 ha ↦ ?_
-      rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
-      · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (first_ok t ht).2 sNull rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx ha.answered c3 hst.2 (run_calls t ht).1 rfl stop
+      rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
+      · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (first_ok t ht).2 sNull rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx why ha.answered c3 hst.2 (run_calls t ht).1 rfl stop
       · let V : Buf := ⟨reg st2.data .rax, 4⟩
         have vb : V.block 16 = [(V.ptr, 64)] := rfl
         have vm : (V.ptr, 64) ∈ l1 ++ pv.block 1 ++ (V.block 16 ++ l2) := List.mem_append_right _ (.head _)

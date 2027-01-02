@@ -27,9 +27,8 @@ public section
 section
 variable [Host] {x : Fx} {v : Cx} {k : Nat} {w : Vc} {g : Nat → BitVec 64} {st : MachineState}
 
-omit [Host] in
 /-- The end of leaf `i`'s group. -/
-theorem end_lt [Kraken.Labels] (hv : Ok' x v) {i : Nat} (h : i < v.N) : (v.G (i / 2 ^ v.c) + 1) * 2 ^ v.c < 2 ^ 64 := hv.end_ _ (div_lt h)
+theorem end_lt (hv : Ok' x v) {i : Nat} (h : i < v.N) : (v.G (i / 2 ^ v.c) + 1) * 2 ^ v.c < 2 ^ 64 := hv.end_ _ (div_lt h)
 
 omit [Host] in
 theorem mul_split (a K : Nat) : (a + 1) * K = a * K + K := by rw [Nat.add_mul, Nat.one_mul]

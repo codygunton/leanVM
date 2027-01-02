@@ -20,7 +20,7 @@ open LeanVM.Parameters
 public section
 
 /-- **A byte of a stored lane**: the low byte of `nibByte`. -/
-theorem lane_byte [Kraken.Labels] {env : Env} (t0 : Nat) {q i : Nat} (hi : i < 8) :
+theorem lane_byte [Host] {env : Env} (t0 : Nat) {q i : Nat} (hi : i < 8) :
     Sym.byteOf ((laneSym t0 q).eval env) i = UInt8.ofBitVec (lo ((nibByte t0 (8 * q + i)).eval env)) := by
   have hf : ∀ j, (lo ((nibByte t0 j).eval env)).toNat < 256 := fun j => (lo _).isLt
   unfold laneSym
@@ -32,7 +32,7 @@ theorem nibbles_eq (c : Call) (e h i : Nat) :
     c.bf.nibbles e h i = nibbleEntry (wj c (e / 24)) (e % 24) h i := rfl
 
 /-- **A pass of the nibble loop** at entry `e`, its place in the block region 6. -/
-theorem nibs_step [Kraken.Labels] {c : Call} {env : Env} {S : SState} {d : MachineData}
+theorem nibs_step [Host] {c : Call} {env : Env} {S : SState} {d : MachineData}
     (hm : Match env S d) (hwf : env.WFRo) {N : BitVec 64} {e : Nat} (hel : e < 24 * c.nc)
     (hNnw : N.toNat + nibsLen c ≤ 2 ^ 64)
     (h6 : env.regions[6]? = some (N + BitVec.ofNat 64 (64 * e), 64))

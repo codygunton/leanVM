@@ -68,7 +68,7 @@ abbrev bound : Nat := (reg c.m0 .rdx).toNat
 
 end Call
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry's facts**: `LogMissSpec`'s precondition at `S + extendFrame`, and `48 ≤ S`. -/
 structure Ctx (c : Call) : Prop where
@@ -188,14 +188,14 @@ theorem TableStep.trans {tb0 tb tb' : Option GPowHdr} (h1 : TableStep tb0 tb) (h
   rw [h2 (by rw [this]; exact h), this]
 
 /-- `TABLE`'s memory grows along the steps. -/
-theorem TableMem.mono [Kraken.Labels] {tb tb' : Option GPowHdr} (h : TableStep tb tb') {p : BitVec 64}
+theorem TableMem.mono [Host] {tb tb' : Option GPowHdr} (h : TableStep tb tb') {p : BitVec 64}
     (hp : TableMem tb p) : TableMem tb' p := by
   rcases hp with hp | ⟨g, rfl, hp⟩
   · exact .inl hp
   · exact .inr ⟨g, h rfl, hp⟩
 
 /-- A byte of a block the table gained is the table's. -/
-theorem tableMem_of_new [Kraken.Labels] {tb0 tb : Option GPowHdr} {b : Region} (hb : b ∈ tableNew tb0 tb)
+theorem tableMem_of_new [Host] {tb0 tb : Option GPowHdr} {b : Region} (hb : b ∈ tableNew tb0 tb)
     {q : BitVec 64} (hq : InRange b.1 b.2 q) : TableMem tb q := by
   cases tb0 with
   | some => exact absurd hb (by simp [tableNew])
@@ -207,7 +207,7 @@ theorem tableMem_of_new [Kraken.Labels] {tb0 tb : Option GPowHdr} {b : Region} (
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by
   cases tb <;> rfl
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A `Frame` whose gifts are the runtime's, unmapped, or `G'`. -/
 theorem Frame.weakenG {rt : Runtime} {σ σ' : RtState} {W G G' : BitVec 64 → Prop}
@@ -235,7 +235,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr}
+variable [Host] {c : Call} {σ : RtState} {h : GPowHdr} {t : GPow} {tb : Option GPowHdr}
   {d : MachineData}
 
 /-- The entry's stack, as numbers. -/

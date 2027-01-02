@@ -33,10 +33,10 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- **No byte that the linked file fixes is one that the pool or its threads use.** -/
-def ImgFree [Kraken.Labels] (c : LCall) : Prop := ∀ q, InRegions proveImageAll.fixed q → ¬Used c.X c.lines c.m0.dmem q
+def ImgFree [Host] (c : LCall) : Prop := ∀ q, InRegions proveImageAll.fixed q → ¬Used c.X c.lines c.m0.dmem q
 
 /-- **A byte that the call only reads**, and that no thread uses. -/
-structure RoB [Kraken.Labels] (c : LCall) (q : BitVec 64) : Prop where
+structure RoB [Host] (c : LCall) (q : BitVec 64) : Prop where
   map : (c.m0.dmem.get? q).isSome
   stk : ¬scratchRet c.m0 c.N q
   wr : ¬Wr c q
@@ -45,7 +45,7 @@ structure RoB [Kraken.Labels] (c : LCall) (q : BitVec 64) : Prop where
   got : GotApart q 1
 
 /-- **The site's numbers fit the function**: its frame, its slots in it, and its vtable in the file. -/
-structure SiteFit [Kraken.Labels] (K : DispSite) : Prop where
+structure SiteFit [Host] (K : DispSite) : Prop where
   fsz : K.fsz = 74480
   slots : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 74480
   vt : (K.vt, vtableCall, K.tramp) ∈ proveImageAll.slots
@@ -66,11 +66,10 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64} {K : DispSite}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64} {K : DispSite}
 
-omit [Kraken.Labels] in
 /-- A byte of the image's fixed part is none of its statics. -/
-theorem img_notStatics [Kraken.Labels] (hl : ProverAsm.Contract.Prove.EntryImage.LinkOk proveImageAll) (hq : InRegions proveImageAll.fixed q) : ¬ProverX64V3Clmul.Runtime.Statics q := fun hs ↦ by
+theorem img_notStatics (hl : ProverAsm.Contract.Prove.EntryImage.LinkOk proveImageAll) (hq : InRegions proveImageAll.fixed q) : ¬ProverX64V3Clmul.Runtime.Statics q := fun hs ↦ by
   obtain ⟨r, hr, hin⟩ := hq
   have hstat : ∀ l ∈ proveImageAll.statics, ¬InRange (addrOf l.1) l.2 q := fun l h hx ↦ hl.off _ hr (addrOf l.1, l.2) (List.mem_map.mpr ⟨l, h, rfl⟩) q hin hx
   have hready : ∀ l ∈ ProverAsm.Contract.Prove.EntryImage.readyStatics, ¬InRange (addrOf l.1) l.2 q := fun l h ↦ hstat l (ProverAsm.Contract.Prove.EntryImage.proveImageAll_statics.statics l h)
@@ -117,9 +116,9 @@ theorem LRun.ro_get (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hq :
 
 /-! ## The head -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The kit's shared bytes are used bytes. -/
-theorem shared_used {c : LCall} {lines : Nat → BitVec 64 × Nat} {d : DataMem} [Kraken.Labels] (h : c.dc.X.Shared lines d q) : Used c.X lines d q := by
+theorem shared_used {c : LCall} {lines : Nat → BitVec 64 × Nat} {d : DataMem} [Host] (h : c.dc.X.Shared lines d q) : Used c.X lines d q := by
   rcases h with (h | h | h) | h
   · exact .inl (.inl ⟨h.1, .inl h.2⟩)
   · exact .inl (.inr (.inl h))

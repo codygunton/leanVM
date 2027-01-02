@@ -313,7 +313,7 @@ def layoutBlocksOf (s : Stop) (a : BitVec 64) (L : LayoutRs) : List (BitVec 64 �
   blocksVecOf s a L.push ++ blocksVecOf s (off a 24) L.pull ++ blocksVecOf s (off a 48) L.count ++ ownedOf s (off a 72) 24
 
 /-- `gPowBlocks`. -/
-def gPowBlocksOf [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def gPowBlocksOf [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   let a := addrOf gPowTablesLabel
   if wordVal s (a + 48#64) 4 = 0 then (List.range 2).map fun k ↦ (vecPtr s (off a (24 * k)), 8 * usizeOf s (off a (24 * k))) else []
 

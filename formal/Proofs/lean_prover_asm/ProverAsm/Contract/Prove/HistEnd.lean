@@ -18,17 +18,17 @@ open ProverX64V3Clmul.Shim
 public section
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {σ0 σ' : RtState} {H0 W : BitVec 64 → Prop} {m0 m d : MachineData}
+variable [Host] {V : ExecVocab} {σ0 σ' : RtState} {H0 W : BitVec 64 → Prop} {m0 m d : MachineData}
   {F0 : HeapBlock → Prop} {rt : Runtime} {S : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The held memory of the held memory is the held memory. -/
 theorem heldMem_held {σ : RtState} {H : BitVec 64 → Prop} {d : DataMem} (hla : LiveApart σ d) {b : HeapBlock} (hb : b ∈ σ.live) :
     Meets (HeldMem σ H) b ↔ Meets H b := by
   refine ⟨fun ⟨q, hq, hin⟩ ↦ hq.elim (fun hq ↦ ⟨q, hq, hin⟩) fun ⟨b', hb', hm, hin'⟩ ↦ liveApart_eq hla hb hb' hin hin' ▸ hm,
     fun ⟨q, hq, hin⟩ ↦ ⟨q, .inl hq, hin⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem heldMem_idem {σ : RtState} {H : BitVec 64 → Prop} {d : DataMem} (hla : LiveApart σ d) (p : BitVec 64) :
     HeldMem σ (HeldMem σ H) p ↔ HeldMem σ H p :=
   ⟨fun h ↦ h.elim id fun ⟨b, hb, hm, hin⟩ ↦ .inr ⟨b, hb, (heldMem_held hla hb).mp hm, hin⟩, .inl⟩

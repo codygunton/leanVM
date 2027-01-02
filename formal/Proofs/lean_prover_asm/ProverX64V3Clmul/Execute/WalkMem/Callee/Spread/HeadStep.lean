@@ -33,7 +33,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_test (r : Reg64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg r) (.reg r)) (.lit 0)).eval env =

@@ -136,7 +136,7 @@ theorem callee_rtPre (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 �
 
 omit [Host] in
 /-- The `Vec`'s invariant for no capacity, at the dangling pointer `8`. -/
-theorem vInv_nil [Kraken.Labels] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) :
+theorem vInv_nil [Host] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) :
     VInv rt σ0 m0 rows w r 0 (BitVec.ofNat 64 8) 0 d :=
   ⟨σ0, hrt, fun _ h => h, by decide, by decide, le_refl _,
     ⟨by unfold NoWrap; simp, fun i hi => by simp at hi⟩, fun h => absurd h (by decide)⟩
@@ -231,7 +231,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
         · exact h.elim
       · rw [e25]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
-        · exact .inl ⟨h0, hl⟩
+        · exact .inl ⟨h0, hl.1⟩
         · rw [hrdi] at hl hH hal16
           refine .inr ⟨h0, hl, ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩,
             hal16 4 (by decide) (by omega)⟩

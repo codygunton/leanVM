@@ -99,7 +99,7 @@ structure AtDone [Host] (k : Nat) (D : Disp) (y : GJob) (c : Claim) (m0 : Machin
 
 /-- **At the return of claim `c`**, whose tasks ran from the memory `d` with the lines `line`: the ABI's registers, the
 scratch at rest with the same block, memory changed in the claim's footprint only, and the claim's rows. -/
-structure TaskEnd [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (γ : Ghost)
+structure TaskEnd [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData) (γ : Ghost)
     (line : BitVec 64 × Nat) (d : DataMem) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
@@ -135,7 +135,7 @@ theorem GJob.group_bounds {y : GJob} (hg : y.gp.g ≤ 18) : y.group % 64 = 0 ∧
   split <;> omega
 
 /-- **The pass's words that the closure reads on the way to its loop.** -/
-theorem GJob.Inv.head [Kraken.Labels] {y : GJob} {d : DataMem} (h : y.Inv d) :
+theorem GJob.Inv.head [Host] {y : GJob} {d : DataMem} (h : y.Inv d) :
     WordAt d (y.pass + BitVec.ofNat 64 160) 8 y.group ∧ WordAt d (y.pass + BitVec.ofNat 64 96) 8 y.gp.numNtts ∧
       WordAt d (y.pass + BitVec.ofNat 64 32) 8 y.msgPtr.toNat ∧
       d.get? (y.pass + BitVec.ofNat 64 192) = some (if y.stream then 1 else 0) := by
@@ -168,14 +168,14 @@ theorem trunc32_mod {x : BitVec 64} (hx : x.toNat % 64 = 0) : (UnOp.apply .trunc
   omega
 
 /-- **The alignment word is 0** for a length and an address that are multiples of 64. -/
-theorem alignS_eval [Kraken.Labels] {env : Env} {len addr : Sym} (hl : (len.eval env).toNat % 64 = 0)
+theorem alignS_eval [Host] {env : Env} {len addr : Sym} (hl : (len.eval env).toNat % 64 = 0)
     (ha : (addr.eval env).toNat % 64 = 0) : (alignS len addr).eval env = 0#64 := by
   show BinOp.apply .or .W64 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (len.eval env)) (BitVec.ofNat 64 7))
     (BinOp.apply .and .W32 (addr.eval env) (BitVec.ofNat 64 56)) = _
   rw [and_low_zero (by decide) (trunc32_mod hl), and_low_zero (by decide) ha]
   decide
 
-theorem shr3_eval [Kraken.Labels] {env : Env} {v : Sym} {n : Nat} (hv : v.eval env = BitVec.ofNat 64 n)
+theorem shr3_eval [Host] {env : Env} {v : Sym} {n : Nat} (hv : v.eval env = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) : (Sym.bin .shr .W64 v (.lit 3)).eval env = BitVec.ofNat 64 (n / 8) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hv]
   rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 by decide]
@@ -185,7 +185,7 @@ theorem shr3_eval [Kraken.Labels] {env : Env} {v : Sym} {n : Nat} (hv : v.eval e
   exact (Nat.mod_eq_of_lt (by omega)).symm
 
 /-- A word that a leaf wrote. -/
-theorem wrote_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat}
+theorem wrote_word [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat}
     {b v : BitVec 64} (hb : env.regions[r]? = some (b, n)) {o : Nat} (ho : o + 8 ≤ n) {e : Sym}
     (hw : ProverX64V3Clmul.Runtime.wroteAt r o 8 e S.mem = true) (he : e.eval env = v) :
     WordAt m.dmem (b + BitVec.ofNat 64 o) 8 v.toNat := by

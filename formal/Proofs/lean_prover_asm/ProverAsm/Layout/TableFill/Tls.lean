@@ -44,7 +44,7 @@ structure HeadShape (O : Offs) (A : Cut2) : Prop where
 /-- **After `__tls_get_addr`'s return** (`Sr` bytes of stack for it): memory at the call `MemAt`, the runtime's
 return from there, the live blocks the entry's, the direction flag clear, the hole still unmapped, ghost `res` the
 thread's block. -/
-def AfterTls [Kraken.Labels] (c : Call) (Sr res : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def AfterTls [Host] (c : Call) (Sr res : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ d1 σ', MemAt c d1 ∧ RtPost c.rt Sr c.σ σ' (fun _ => False) d1 d ∧ σ'.live = c.σ.live ∧ d.df = false ∧
     HoleKept d1 d ∧ g res = c.tb
 

@@ -46,9 +46,9 @@ def OodG [Kraken.Labels] (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVe
   g 47 = BitVec.ofNat 64 (wordOf m0.dmem (off a.committed proverDataBytes) 8) ∧ g 48 = a.zBuf ∧ g 49 = BitVec.ofNat 64 a.z.length ∧ g 50 = 0
 
 /-- The facts at 169: `malloc`'s answer for the block of all claims. -/
-def Q169 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q169 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c, Ladr a g c ∧ OodG a m0 g ∧ g 46 = BitVec.ofNat 64 (a.rest.length + 1) ∧
-    (g 45 = 0 ∧ HeapAt rt S σ0 m0 [] (ladBlocks g c) (ladText a g) d ∨
+    (g 45 = 0 ∧ HeapAt rt S σ0 m0 [] (ladBlocks g c) (ladText a g) d ∧ Host.refuses ∨
       g 45 ≠ 0 ∧ (g 45).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 45, 56 * (a.rest.length + 1)) :: ladBlocks g c) (ladText a g) d)
 
 section

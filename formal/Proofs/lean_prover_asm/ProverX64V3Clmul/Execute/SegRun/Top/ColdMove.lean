@@ -21,11 +21,11 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 @[expose] public section
 
 /-- A byte of the image or of the dispatcher's line. -/
-def ColdByte [Kraken.Labels] (I : Image) (tb : BitVec 64) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
+def ColdByte [Host] (I : Image) (tb : BitVec 64) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
   ProverAsm.Statement.Commit.X64.InRegions (imageRegions I tb) q ∨ InRange (lineBlock line).1 (lineBlock line).2 q
 
 /-- **The call writes none of the image and of the dispatcher's line**: they are in none of its objects, its blocks and `TABLE`'s bytes. -/
-def ColdOff [Kraken.Labels] (I : Image) (c : Ctx) (tb : BitVec 64) (line : BitVec 64 × Nat) (tbl : Option GPowHdr) (lv : List Region) : Prop :=
+def ColdOff [Host] (I : Image) (c : Ctx) (tb : BitVec 64) (line : BitVec 64 × Nat) (tbl : Option GPowHdr) (lv : List Region) : Prop :=
   ∀ q, ColdByte I tb line q → ¬ InRegions (objRegions c ++ lv) q ∧ ¬ TableMem tbl q
 
 end

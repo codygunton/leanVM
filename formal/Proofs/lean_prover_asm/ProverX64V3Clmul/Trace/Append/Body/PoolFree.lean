@@ -28,7 +28,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The dispatch lock free**, at `d` for the pool `C.p`: its futex word (`p + 536`, 4 bytes) `0` and its poison byte
 (`p + 540`) `0`. -/
@@ -70,34 +70,34 @@ end
 public section
 
 section
-variable [Kraken.Labels] {C : CallG} {d d' : DataMem}
+variable [Host] {C : CallG} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The lock's five bytes are the pool's memory. -/
 theorem lockByte_pool {T : Nat} {wp : BitVec 64} {q : BitVec 64} (hT : 2 ≤ T)
     (hq : InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 5 q) : PoolMem C.p wp T d q :=
   ⟨hT, .inl (BarFix.sub hq (show poolDispatchLock + 5 ≤ ProverAsm.Runtime.poolBytes by decide) (by decide))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The futex word's and the poison byte's bytes are the lock's five. -/
 theorem lockByte_word {i : Nat} (hi : i < 4) :
     InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 5 (C.p + BitVec.ofNat 64 poolDispatchLock + BitVec.ofNat 64 i) :=
   inRange_ofLt (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lockByte_poison {i : Nat} (hi : i < 1) :
     InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 5 (C.p + BitVec.ofNat 64 540 + BitVec.ofNat 64 i) := by
   obtain rfl : i = 0 := by omega
   unfold InRange poolDispatchLock
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The lock stays free** where memory agrees on its five bytes. -/
 theorem LockFree.of_agree (x : LockFree C d)
     (h : ∀ q, InRange (C.p + BitVec.ofNat 64 poolDispatchLock) 5 q → d'.get? q = d.get? q) : LockFree C d' :=
   ⟨x.word.of_agree fun _ hi ↦ h _ (lockByte_word hi), x.poison.of_agree fun _ hi ↦ h _ (lockByte_poison hi)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The lock free from its five bytes `0`** (`PoolAt`'s word). -/
 theorem LockFree.of_five (h : WordAt d (C.p + BitVec.ofNat 64 poolDispatchLock) 5 0) : LockFree C d := by
   refine ⟨?_, ?_⟩
@@ -106,14 +106,14 @@ theorem LockFree.of_five (h : WordAt d (C.p + BitVec.ofNat 64 poolDispatchLock) 
   · have := WordAt.zero_sub h (o := 4) (m := 1) (by decide)
     rwa [add_ofNat_add_ofNat] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`Pool::entry` stays closed** where memory agrees on its word. -/
 theorem EntryClosed.of_agree (x : EntryClosed C d)
     (h : ∀ q, InRange (C.p + BitVec.ofNat 64 poolEntry) 8 q → d'.get? q = d.get? q) : EntryClosed C d' :=
   let ⟨v, hv, hw⟩ := x
   ⟨v, hv, hw.of_agree fun _ hi ↦ h _ (inRange_ofLt hi)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The result mutex stays free** where memory agrees on its 16 bytes from `p + 544`. -/
 theorem ResultFree.of_agree (x : ResultFree C d)
     (h : ∀ q, InRange (C.p + BitVec.ofNat 64 544) 16 q → d'.get? q = d.get? q) : ResultFree C d' :=
@@ -121,7 +121,7 @@ theorem ResultFree.of_agree (x : ResultFree C d)
     unfold InRange
     bv_omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`Pool::entry` closed from `Waited`**: `CLOSED + j`. -/
 theorem EntryClosed.of_waited {j : Nat} (h : Waited C.p j d) : EntryClosed C d :=
   ⟨_, Nat.le_add_right _ _, h.1⟩

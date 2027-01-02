@@ -34,12 +34,12 @@ def eoCtx (rt : Runtime) (c : Call) (X : DispPool) : DispCtx :=
   ⟨rt, X, c.fr.base - 8#64, c.fr.base - BitVec.ofNat 64 c.S, c.S⟩
 
 /-- **`IN_TASK`'s address** is the thread's block `tb` of its module plus `IN_TASK@DTPOFF`. -/
-def TlsIt [Kraken.Labels] (X : DispPool) (tb : BitVec 64) : Prop :=
+def TlsIt [Host] (X : DispPool) (tb : BitVec 64) : Prop :=
   X.it = tb + addrOf inTaskDtpoffLabel
 
 /-- **The job's vtable at the entry**: its `call` slot holds `Plan::new`'s closure, the slot's
 bytes a read-only area of the entry. -/
-def EoVt [Kraken.Labels] (c : Call) : Prop :=
+def EoVt [Host] (c : Call) : Prop :=
   VtableSlotAt c.m0.dmem (addrOf eoK.vt) vtableCall (Kraken.label! eoK.tramp) ∧
     c.fr.Area (addrOf eoK.vt + BitVec.ofNat 64 vtableCall) 8
 

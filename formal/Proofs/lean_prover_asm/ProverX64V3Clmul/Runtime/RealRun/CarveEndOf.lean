@@ -29,7 +29,7 @@ open LeanVM.Protocol.Verifier (opKeccak)
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s0 s : Stop}
+variable [Host] {R : Rec} {s0 s : Stop}
 
 /-- A byte of a region that was the runtime's or no data memory, off the live blocks and the threads' variables. -/
 theorem freshByte_of {b : BitVec 64 × Nat} {q : BitVec 64} (hf : fits s0.dataRegions = true) (h1 : runtimeOrFreshB R s0 b = true)
@@ -40,7 +40,7 @@ theorem freshByte_of {b : BitVec 64 × Nat} {q : BitVec 64} (hf : fits s0.dataRe
     exact .inl ⟨⟨runtime_of hf h1 hq hm, h.1⟩, h.2⟩
   · exact .inr (by rw [← Option.not_isSome, Bool.not_eq_true']; exact Bool.eq_false_iff.mpr hm)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blockApart_of {x y : BitVec 64 × Nat} (h : regionsApartB [x] [y] = true) : BlockApart x y := fun q h1 h2 ↦
   regionsApart_of h q ⟨_, List.mem_singleton_self _, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
 
@@ -57,7 +57,7 @@ theorem newBlocks_of {gb : BitVec 64 × Nat} {bs : List (BitVec 64 × Nat)} (h :
   refine ⟨⟨⟨h1, fun hn ↦ ?_, mappedAt_of h3, noWrap_of h4, fun i hi ↦ freshByte_of hf h5 h6 (inRange_off hi)⟩, h0⟩, blockApart_of h7, fun h9 ↦ h8.resolve_left (by omega)⟩
   exact Bool.false_ne_true (h2.symm.trans (List.contains_iff_mem.mpr hn))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem winsAt_of {wa q : BitVec 64} {wins : Array Win} (h : winsAtB s wa q wins = true) : WinsAt s.data.dmem wa (baQ q) wins := by
   simp only [winsAtB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
   refine ⟨h.1, fun c hc ↦ ?_⟩

@@ -43,7 +43,7 @@ def pm (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (gv r0 : List B
 def RO (z : Pm) (a : BitVec 64) : Prop := (z.m0.dmem.get? a).isSome ∧ ¬ z.Src a ∧ ¬ z.Wr a ∧ ¬ scratchRet z.m0 z.S a
 
 /-- **What the precondition says of memory.** -/
-structure Fx [Kraken.Labels] (z : Pm) (inputs : BitVec 64 → Prop) : Prop where
+structure Fx [Host] (z : Pm) (inputs : BitVec 64 → Prop) : Prop where
   ok : z.Ok
   w : ∀ a, InRange (reg z.m0 .rsi) 24 a → RO z a
   c : ∀ a, inputs a → (z.m0.dmem.get? a).isSome → RO z a

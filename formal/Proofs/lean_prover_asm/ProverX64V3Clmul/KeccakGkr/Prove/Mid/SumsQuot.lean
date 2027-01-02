@@ -52,7 +52,7 @@ theorem tasks_val (x : BitVec 64) :
   rw [BitVec.sub_sub, show BitVec.ofNat 64 18446744073709551615 + BitVec.ofNat 64 1 = 0#64 from by
     decide, BitVec.sub_zero]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `n >> 32 = 0`: `n < 2^32`. -/
 theorem lt32_of_shr {env : Env} {x : Sym} {a : Nat} (hx : x.eval env = BitVec.ofNat 64 a)
@@ -80,7 +80,7 @@ theorem tasksOf_eval {env : Env} {q : Sym} (h124 : env.vars 124 = 0#64) :
     rw [h124]; decide]
   exact tasks_val _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte in the `48` bytes from region `8`'s base, `InLim`'s form. -/
 theorem inRange_of_inLim8 {env : Env} {b : BitVec 64} {p : BitVec 64}
     (hb : env.regions[8]? = some (b, 48)) (hnw : b.toNat + 48 ≤ 2 ^ 64)

@@ -329,7 +329,7 @@ theorem ke2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
 /-- `HMal`'s facts `P`, whichever its result. -/
 theorem hmal_p {Q : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitVec 64 × Nat)} {j n : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (h : HMal rt σ0 m0 544 Q r pad j n g d) : Q g := by
-  rcases h with ⟨-, hH⟩ | ⟨-, hH⟩ <;> exact hH.2.1
+  rcases h with ⟨-, hH, -⟩ | ⟨-, hH⟩ <;> exact hH.2.1
 
 /-- **`a = b`, from `kP` to the return**: the constant when `a` is unset (`hF0`), else `col(a, 0)` (`hF1`, `a`'s value
 ghost 25 at any ghosts of `P`). -/

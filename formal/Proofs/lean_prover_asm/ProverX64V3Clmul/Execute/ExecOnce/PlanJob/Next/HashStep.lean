@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute.ExecutePlanNext (code)
 public section
 
 section
-variable [Kraken.Labels] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {E : Env}
+variable [Host] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {E : Env}
 
 /-- A byte of the name. -/
 theorem name_byte (he : c.Entry) {m : MachineData} {s : String} (h : HName c cur g m s) {o : Nat} (ho : o < s.toUTF8.toList.length) :
@@ -46,7 +46,7 @@ theorem odd_eval {n : Nat} (h : E.vars 32 = BitVec.ofNat 64 n) :
   rw [Nat.mod_eq_of_lt (show n % 2 < 2 ^ 8 by omega)]
   exact Iff.rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem less_two {n : Nat} : BitVec.ofNat 64 18446744073709551614 + BitVec.ofNat 64 (n + 2) = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
@@ -68,7 +68,7 @@ theorem bcast_eval {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hn :
   simp only [Width.bits]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_mask_eq {X : BitVec 64} {m : Nat} (hm : m < 2 ^ 64) : X &&& BitVec.ofNat 64 m = BitVec.ofNat 64 (X.toNat &&& m) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hm,
@@ -120,14 +120,14 @@ theorem HName.leaf {s : String} (h : HName c cur g st.data s) (hA : c.x.At k cur
     hn.keep (hg _ (by decide)) (hg _ (by decide))⟩
 
 omit [Host] in
-theorem HName.size [Kraken.Labels] {m : MachineData} {s : String} (h : HName c cur g m s) :
+theorem HName.size [Host] {m : MachineData} {s : String} (h : HName c cur g m s) :
     s.utf8ByteSize < 2 ^ 64 ∧ g 32 = BitVec.ofNat 64 s.utf8ByteSize ∧ ReadsIn c.N (g 31) s.utf8ByteSize ∧ NoWrap (g 31) s.utf8ByteSize := by
   obtain ⟨-, i, j, x, -, hn⟩ := h
   exact ⟨hn.lt, hn.g32, hn.inR, hn.noWrap⟩
 
 omit [Host] in
 /-- Bytes of the name, as a window. -/
-theorem name_win [Kraken.Labels] (he : c.Entry) {m : MachineData} {s : String} (h : HName c cur g m s) {o n : Nat}
+theorem name_win [Host] (he : c.Entry) {m : MachineData} {s : String} (h : HName c cur g m s) {o n : Nat}
     (ho : o + n ≤ s.utf8ByteSize) (hn : 0 < n) {B : Cut2} {r : Nat} (hro : r ∈ B.ro) (hbo : r ∉ B.born) :
     c.x.Win cur B r (g 31 + BitVec.ofNat 64 o) n ∧ Mapped m.dmem (g 31 + BitVec.ofNat 64 o) n ∧ NoWrap (g 31 + BitVec.ofNat 64 o) n := by
   obtain ⟨hlt, -, hr, hw⟩ := h.size

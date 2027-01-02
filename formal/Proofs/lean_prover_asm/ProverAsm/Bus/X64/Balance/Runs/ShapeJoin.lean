@@ -33,7 +33,7 @@ variable [Host] {k Sr : Nat} {c : Call} {bs : List LeafBlock} {buf ts : BitVec 6
   {R : MachineState → Prop}
 
 /-- **The first `e + 1` pairs are pairwise different** (1719); the pairs `e` and `e + 1` are compared next. -/
-structure Uniq [Kraken.Labels] (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (ys : List (Nat × Nat)) (ts : BitVec 64 × Nat) (e : Nat) (m : MachineData) : Prop where
+structure Uniq [Host] (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (ys : List (Nat × Nat)) (ts : BitVec 64 × Nat) (e : Nat) (m : MachineData) : Prop where
   buf : ShBuf c own0 lines d0 ys ts m
   range : e + 2 ≤ ys.length ∧ ys.length ≤ 201
   same : dedupAdj (ys.take (e + 1)) = ys.take (e + 1)

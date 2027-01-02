@@ -233,7 +233,7 @@ theorem vecFree_one {d : DataMem} {x : BitVec 64} (h : fieldOf d x 0 ≠ 0) : ve
   simp [vecFree, h]
 
 /-- Element `j`'s address from the index and the buffer. -/
-theorem wAddr_eval [Kraken.Labels] {env : Env} {p : BitVec 64} {j : Nat} (h0 : env.load 0 8 8 = p)
+theorem wAddr_eval [Host] {env : Env} {p : BitVec 64} {j : Nat} (h0 : env.load 0 8 8 = p)
     (h13 : env.regs .r13 = BitVec.ofNat 64 j) : wAddr.eval env = p + BitVec.ofNat 64 (48 * j) := by
   show BinOp.apply .add .W64 (env.load 0 8 8) (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (env.regs .r13)
     (BinOp.apply .mul .W64 (env.regs .r13) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4)) = _
@@ -369,21 +369,18 @@ end
 /-! ## The start states' matches -/
 
 section
-variable [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 pF.P) (ret : BitVec 64)
+variable {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 pF.P) (ret : BitVec 64)
 include hr
 
-omit [Host] in
 theorem m_w {e : BitVec 64} (he : wAddr.eval (E m0 m [(e, 48)] ret) = e) : Match (E m0 m [(e, 48)] ret) wS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial
     ⟨he.trans (BitVec.add_zero _).symm, trivial⟩
 
-omit [Host] in
 theorem m_x {e : BitVec 64} (h14 : m.regs.get64 .r14 = e)
     (hbp : m.regs.get64 .rbp = (Kraken.label! "free").toBitVec) : Match (E m0 m [(e, 48)] ret) xS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, h14.trans (BitVec.add_zero _).symm, hbp, trivial⟩
     trivial trivial trivial
 
-omit [Host] in
 theorem m_t (h16 : LW m0 m.dmem 16 a.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :

@@ -31,7 +31,7 @@ theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr 
     (h16 : (F + 8) % 16 = 0) (h : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! "posix_memalign") (ho : o + 8 + 48 ≤ F)
     (hdi : reg st.data .rdi = slot m0 F o) (hsi : reg st.data .rsi = BitVec.ofNat 64 64) (hdx : (reg st.data .rdx).toNat = N) (h0 : 0 < N) (hr : Reaches s0 st)
     (cont : ∀ st' σ'', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Stay ps m0 F n [(o, o + 8)] own st.data st'.data → Reaches st st' → Reaches s0 st' →
-      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
+      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ Host.refuses ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
         ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % 64 = 0 ∧ (q, N) ∉ own ∧
           CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' ((q, N) :: own) st'.data) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
@@ -56,7 +56,7 @@ theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr 
   have hsp' : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 F := by
     rw [hsp, h.rsp, BitVec.ofNat_add, ← BitVec.sub_sub]
     exact BitVec.sub_add_cancel _ _
-  rcases hx with ⟨hax, q, hR, hng, hw, hh, hal, hl⟩ | ⟨hax, hR, hl⟩
+  rcases hx with ⟨hax, q, hR, hng, hw, hh, hal, hl⟩ | ⟨hax, hR, hl, why⟩
   · refine cont st' σ'' hpc' hsp ⟨hR.1.1, frSame_rt H hAr h hSr hR V.fr, ownSame_rt H h (by omega) hSr hR (fun _ h ↦ h) fun b hb p hp hx ↦ ?_, ps_rt_same H h hSr hR V.ps⟩ hr' (hr.trans hr')
       (.inr ⟨hax, q, hw, hal, ?_⟩)
     · exact h.own_stk H hb hp ((slot_lent H h hF hSr ho).2 p hx)
@@ -75,7 +75,7 @@ theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr 
     · exact absurd hx (hnow p hp).1
     · exact absurd hx (not_none_of_some (mapped_in hm hp))
   · refine cont st' σ'' hpc' hsp ⟨hR.1.1, (frSame_rt (L := []) H hAr h hSr hR fun _ _ hw ↦ hw.elim).mono rfl, ownSame_rt H h (by omega) hSr hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw, ps_rt_same H h hSr hR fun _ _ hw ↦ hw⟩ hr'
-      (hr.trans hr') (.inl ⟨hax, ?_⟩)
+      (hr.trans hr') (.inl ⟨hax, why, ?_⟩)
     exact h.rtCall (old := []) (new := []) H (by omega) hSr hR hsp' hdf (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup h)
 

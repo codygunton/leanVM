@@ -29,7 +29,7 @@ theorem code_605 : ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code[605]? =
     some (divDir .W32 .rbx) := by decide +kernel
 
 /-- A condition `a == b` on 64 bits. -/
-theorem cond_eq [Kraken.Labels] {env : Env} {a b : Sym} {c : Bool}
+theorem cond_eq [Host] {env : Env} {a b : Sym} {c : Bool}
     (h : (SBool.cmp .eq .W64 a b).eval env = c) : a.eval env = b.eval env ↔ c = true := by
   simp only [SBool.eval, CmpOp.apply, low_W64] at h
   subst h
@@ -68,7 +68,7 @@ theorem seg_start {d r : Nat} (hd : 0 < d) (hr : 1 ≤ r) (hm : r % d = 0) :
     Nat.mul_add_div hd, Nat.div_eq_of_lt (a := d - 1) (by omega), Nat.add_zero]
 
 /-- Past the test for round `24`. -/
-theorem lt24 [Kraken.Labels] {env : Env} (hr : rnd env.vars ≤ 24)
+theorem lt24 [Host] {env : Env} (hr : rnd env.vars ≤ 24)
     (h : (SBool.cmp .eq .W64 (.var 39) (.lit 24)).eval env = false) : rnd env.vars < 24 := by
   refine Nat.lt_of_le_of_ne hr fun e ↦ ?_
   have := (cond_eq h).mp (BitVec.eq_of_toNat_eq e)

@@ -34,7 +34,7 @@ abbrev tOnes (inputs : Fin 3 → Vertical.Input) (i : Nat) : List (Nat × Nat) :
 
 /-- At the first input group's probe `p2`: `Ph`, `2 g` (ghost 47), the search for `32 g` in the
 input's runs, their count (ghost 46). -/
-structure Pp2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pp2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       Probe (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where
@@ -42,7 +42,7 @@ structure Pp2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst
   rc : g 46 = BitVec.ofNat 64 (tOnes inputs i).length
 
 /-- At the first input group's last probe `f2`. -/
-structure Pf2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pf2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       Last (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where

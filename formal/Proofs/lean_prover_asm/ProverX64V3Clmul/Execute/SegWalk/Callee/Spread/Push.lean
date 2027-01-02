@@ -35,7 +35,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 section
-variable [Kraken.Labels] {c : SCtx} {x : St} {th mh : VecHdr} {todo ps : List Nat} {i p : Nat}
+variable [Host] {c : SCtx} {x : St} {th mh : VecHdr} {todo ps : List Nat} {i p : Nat}
   {m m' : MachineData}
 
 /-- The stack's header, 16 bytes of the frame. -/

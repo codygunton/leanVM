@@ -219,7 +219,7 @@ private theorem row_ok [Host] {row : CallRow} (h : ((row.caller.zipIdx.filter fu
 
 private theorem rows_ok : ∀ row ∈ callRows, (((row.caller.zipIdx.filter fun p => directCall p.1 row.label)[row.occurrence]?).isSome &&
     decide (row.callee[0]? = some (.label row.label))) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem C208PlacedMatrix_holds [Host] : C208PlacedMatrix := fun row hr ↦ by
   have h := rows_ok row hr
@@ -269,7 +269,7 @@ theorem C208ConstructorFrame_holds [Host] : C208ConstructorFrame := by
 
 private theorem call_indices : callIndex Commit.LeafHasherHash.code hashManySym 0 + 1 = 44 ∧
     callIndex Commit.LeafHasherHash.code hashManySym 1 + 1 = ProverAsm.Commit.X64.LeafHash.cutH.i := by
-  decide +kernel
+  heavy_decide
 
 open ProverAsm.Commit.X64.LeafHash in
 theorem C208LeafHasherFrames_holds [Host] : C208LeafHasherFrames := by

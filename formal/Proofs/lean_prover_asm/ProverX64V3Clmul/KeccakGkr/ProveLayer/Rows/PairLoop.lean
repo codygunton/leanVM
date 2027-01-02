@@ -33,7 +33,7 @@ def acc (κ : E) (t : Array LocalEntry) (p j : Nat) : E := (sumCoeffs 4 p fun q 
 def kept (j : Nat) : Prop := (j < 100 ∨ 124 ≤ j ∧ j < 127) ∧ j ≠ 18 ∧ j ≠ 55 ∧ j ≠ 70
 
 /-- **At the loop's head or its end after `p` pairs** of the tables `t` at the ghost `54`; the loop started with the memory `d0` and the ghosts `g0`. -/
-structure HP [Kraken.Labels] (c : LCall) (x : Rx) (κ : E) (t : Array LocalEntry) (d0 : DataMem) (g0 : Nat → BitVec 64) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure HP [Host] (c : LCall) (x : Rx) (κ : E) (t : Array LocalEntry) (d0 : DataMem) (g0 : Nat → BitVec 64) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   run : x.Run c d
   df : d.df = false
   low : ∀ j, kept j → g j = g0 j
@@ -42,7 +42,7 @@ structure HP [Kraken.Labels] (c : LCall) (x : Rx) (κ : E) (t : Array LocalEntry
   ch : SameOutside d0 d.dmem (InRange c.l 74480)
 
 /-- **What the loop needs**: the tables are in a block of the run, an even number of entries. -/
-structure HypP [Kraken.Labels] (c : LCall) (x : Rx) (κ : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) : Prop where
+structure HypP [Host] (c : LCall) (x : Rx) (κ : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) : Prop where
   size : t.size = 2 * half
   small : 192 * half < 2 ^ 63
   blk : ∃ b ∈ x.bl, b.1 = g0 54 ∧ 192 * half ≤ b.2

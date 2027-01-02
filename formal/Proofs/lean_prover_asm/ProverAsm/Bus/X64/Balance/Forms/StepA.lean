@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance
 @[expose] public section
 
 /-- A ghost a call's results and `σ` do not set keeps its value. -/
-theorem gC_keep [Kraken.Labels] {σ : List (Nat × Sym)} {j r : Nat} (hj : r ≠ j) (hσ : ∀ q ∈ σ, q.1 ≠ j)
+theorem gC_keep [Host] {σ : List (Nat × Sym)} {j r : Nat} (hj : r ≠ j) (hσ : ∀ q ∈ σ, q.1 ≠ j)
     (env : Env) (d : MachineData) : gC σ [(.rax, r)] [] env d j = env.vars j := by
   have hnone : [((Reg64.rax : Reg64), r)].find? (fun q => q.2 == j) = none := by
     simp only [List.find?, beq_false_of_ne hj]
@@ -152,7 +152,7 @@ theorem alloc_cA (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
       CurOk d' Lt (gC σv [(.rax, 200)] [] (A.envAt k g st.data) d2) t) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA s t)
       (PA rt S σ0 m0 a X s t) (gC σv [(.rax, 200)] [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∧
-        CallAnswered rustAllocLabel st1 st2 (reg st2.data .rax)) st1 := by
+        Given rustAllocLabel st1 st2 (reg st2.data .rax)) st1 := by
   subst hl
   obtain ⟨hw0, hwt⟩ := wd_pos ht
   have h7 : (cA s t).rs[7]? = some (29, 96) := rsBlk_7 s
@@ -197,7 +197,7 @@ theorem alloc_cB (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
     (hi : (cA s 0).i = i)
     (hok : callChk [] [(.rax, 200)] (cB s) (cA s 0) 9 Sy limB [(.rdi, .lit (24 * wd 0)), (.rsi, .lit 8)] = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA s 0)
-      (PA rt S σ0 m0 a X s 0) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st1 st2 (reg st2.data .rax)) st1 := by
+      (PA rt S σ0 m0 a X s 0) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st1 st2 (reg st2.data .rax)) st1 := by
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hLc, hb16⟩ := hA.p
   subst hLc
   have h29 : g 29 = spansAt m0 := args_ofNat h hargs (k := 6) (by decide)
@@ -221,7 +221,7 @@ theorem alloc_cZ (hral : RustAllocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : Balanc
       [(.rdi, .lit (24 * wd (t + 1))), (.rsi, .lit 8)] = true)
     (hz : zeroOrKeep Sy 9 (24 * wd t) (24 * wd t - 24) = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA s (t + 1))
-      (PA rt S σ0 m0 a X s (t + 1)) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st1 st2 (reg st2.data .rax)) st1 := by
+      (PA rt S σ0 m0 a X s (t + 1)) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st1 st2 (reg st2.data .rax)) st1 := by
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hb16, Lt, hLc, hcur, hal8, hnz, hby⟩ := hA.p
   subst hLc
   have h29 : g 29 = spansAt m0 := args_ofNat h hargs (k := 6) (by decide)
@@ -270,7 +270,7 @@ theorem step_cB0 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + f
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 0)
-      (PA rt S σ0 m0 a X 0 0) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 0 0) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wB0 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cB hral hSr h (by decide) hA hm hpc rfl rfl wB0_ok).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
 
@@ -278,7 +278,7 @@ theorem step_cZ00 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 0) (PZ rt S σ0 m0 a X 0 0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 1)
-      (PA rt S σ0 m0 a X 0 1) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 0 1) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ00 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 0) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ00_ok
       wZ00_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -287,7 +287,7 @@ theorem step_cZ01 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 1) (PZ rt S σ0 m0 a X 0 1) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 2)
-      (PA rt S σ0 m0 a X 0 2) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 0 2) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ01 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 1) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ01_ok
       wZ01_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -296,7 +296,7 @@ theorem step_cZ02 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 2) (PZ rt S σ0 m0 a X 0 2) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 3)
-      (PA rt S σ0 m0 a X 0 3) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 0 3) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ02 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 2) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ02_ok
       wZ02_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -305,7 +305,7 @@ theorem step_cZ03 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 3) (PZ rt S σ0 m0 a X 0 3) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 4)
-      (PA rt S σ0 m0 a X 0 4) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 0 4) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ03 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 3) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ03_ok
       wZ03_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -314,7 +314,7 @@ theorem step_cZ04 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 4) (PZ rt S σ0 m0 a X 0 4) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 0 5)
-      (PA rt S σ0 m0 a X 0 5) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 0 5) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ04 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 4) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ04_ok
       wZ04_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -324,7 +324,7 @@ theorem step_cB1 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + f
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 0)
-      (PA rt S σ0 m0 a X 1 0) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 1 0) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wB1 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cB hral hSr h (by decide) hA hm hpc rfl rfl wB1_ok).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
 
@@ -332,7 +332,7 @@ theorem step_cZ10 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 0) (PZ rt S σ0 m0 a X 1 0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 1)
-      (PA rt S σ0 m0 a X 1 1) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 1 1) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ10 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 0) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ10_ok
       wZ10_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -341,7 +341,7 @@ theorem step_cZ11 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 1) (PZ rt S σ0 m0 a X 1 1) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 2)
-      (PA rt S σ0 m0 a X 1 2) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 1 2) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ11 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 1) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ11_ok
       wZ11_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -350,7 +350,7 @@ theorem step_cZ12 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 2) (PZ rt S σ0 m0 a X 1 2) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 3)
-      (PA rt S σ0 m0 a X 1 3) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 1 3) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ12 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 2) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ12_ok
       wZ12_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -359,7 +359,7 @@ theorem step_cZ13 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 3) (PZ rt S σ0 m0 a X 1 3) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 4)
-      (PA rt S σ0 m0 a X 1 4) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 1 4) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ13 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 3) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ13_ok
       wZ13_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -368,7 +368,7 @@ theorem step_cZ14 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 4) (PZ rt S σ0 m0 a X 1 4) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 1 5)
-      (PA rt S σ0 m0 a X 1 5) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 1 5) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ14 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 4) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ14_ok
       wZ14_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -378,7 +378,7 @@ theorem step_cB2 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + f
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 0)
-      (PA rt S σ0 m0 a X 2 0) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 2 0) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wB2 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cB hral hSr h (by decide) hA hm hpc rfl rfl wB2_ok).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
 
@@ -386,7 +386,7 @@ theorem step_cZ20 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 2 0) (PZ rt S σ0 m0 a X 2 0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 1)
-      (PA rt S σ0 m0 a X 2 1) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 2 1) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ20 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 0) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ20_ok
       wZ20_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -395,7 +395,7 @@ theorem step_cZ21 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 2 1) (PZ rt S σ0 m0 a X 2 1) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 2)
-      (PA rt S σ0 m0 a X 2 2) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 2 2) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ21 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 1) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ21_ok
       wZ21_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -404,7 +404,7 @@ theorem step_cZ22 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 2 2) (PZ rt S σ0 m0 a X 2 2) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 3)
-      (PA rt S σ0 m0 a X 2 3) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 2 3) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ22 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 2) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ22_ok
       wZ22_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -413,7 +413,7 @@ theorem step_cZ23 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 2 3) (PZ rt S σ0 m0 a X 2 3) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 4)
-      (PA rt S σ0 m0 a X 2 4) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 2 4) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ23 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 3) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ23_ok
       wZ23_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -422,7 +422,7 @@ theorem step_cZ24 (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hSr : Sr + 
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 2 4) (PZ rt S σ0 m0 a X 2 4) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cA 2 5)
-      (PA rt S σ0 m0 a X 2 5) g st2 (rtRel σ0.own) ∧ CallAnswered rustAllocLabel st st2 (reg st2.data .rax)) st :=
+      (PA rt S σ0 m0 a X 2 5) g st2 (rtRel σ0.own) ∧ Given rustAllocLabel st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ24 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (alloc_cZ (t := 4) hral hSr h (by decide) (by decide) hA hm hpc rfl rfl wZ24_ok
       wZ24_z).mono fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩

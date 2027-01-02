@@ -20,7 +20,7 @@ public section
 theorem pathMask_table : (".LCPI1124_0", pathMask) ∈ proveImageAll.tables := by decide +kernel
 
 /-- **The image in memory has the constant's bytes.** -/
-theorem pathMask_of_image [Kraken.Labels] {d : DataMem} (h : FileAt proveImageAll d) : PathMaskAt d := (h.table _ pathMask_table).1
+theorem pathMask_of_image [Host] {d : DataMem} (h : FileAt proveImageAll d) : PathMaskAt d := (h.table _ pathMask_table).1
 
 end
 

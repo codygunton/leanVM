@@ -41,12 +41,12 @@ theorem not_own_of_withHole (h : ¬ (withHole σ d0).own p) : ¬ σ.own p := fun
 theorem newFromRt_hole (h : NewFromRt σ0 σ1 m) : NewFromRt (withHole σ0 d0) (withHole σ1 d0) m :=
   fun b hb hn q hq ↦ (h b hb hn q hq).imp_left .inl
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Allocated` with the hole owned. -/
-theorem allocated_hole {al : BitVec 64 → Prop} (h : Allocated rt S σ0 σ1 m m' p n al)
+theorem allocated_hole {al : BitVec 64 → Prop} (h : Allocated rt S σ0 σ1 m m' p n al Host.refuses)
     (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) :
-    Allocated (holeRt rt d0) S (withHole σ0 d0) (withHole σ1 d0) m m' p n al := by
+    Allocated (holeRt rt d0) S (withHole σ0 d0) (withHole σ1 d0) m m' p n al Host.refuses := by
   obtain ⟨hrt, hres, hk⟩ := h
   refine ⟨rtPost_hole hrt hn hk, ?_, hk⟩
   rcases hres with h | ⟨h0, hh, ha, hl⟩
@@ -116,9 +116,9 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {d0 : DataMem} {S : Nat} {m m1 m2 m' : MachineData}
+variable [Host] {rt : Runtime} {σ : RtState} {d0 : DataMem} {S : Nat} {m m1 m2 m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Once::call`'s frame is data memory. -/
 theorem onceFrame_mapped {q : BitVec 64} (hs : StackOk m (S + onceFrame)) (hq : onceFrameAt m q) :
     (m.dmem.get? q).isSome := by
@@ -145,14 +145,14 @@ theorem onceCallback_hole (hs : StackOk m (S + onceFrame)) (hw : Mapped m.dmem (
   exact ⟨⟨h1, h2, h3, h4, h5, h6, a, ⟨σ, rfl, b, hn1⟩, hlg.1,
     fun q hq ↦ not_own_withHole hn1 (mapped_of_scratchRet a hq) (e q hq), hlg.2, g⟩, hn1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The closure's return at `rt`, from the one with the hole owned: a byte of the hole is not data memory at the
 closure's entry. -/
 theorem onceReturn_unhole (hn1 : ∀ q, HoleFree d0 q → (m1.dmem.get? q).isNone)
     (h : OnceReturn (withHole σ d0) m m1 m2) : OnceReturn σ m m1 m2 :=
   ⟨⟨h.1.1, fun q hq hm ↦ h.1.2 q (not_own_withHole hn1 hm hq) hm⟩, h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The closure's return with the hole owned. -/
 theorem onceReturn_hole (h : OnceReturn σ m m1 m2) : OnceReturn (withHole σ d0) m m1 m2 :=
   ⟨⟨h.1.1, fun q hq ↦ h.1.2 q (not_own_of_withHole hq)⟩, h.2⟩
@@ -185,7 +185,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ0 σ1 : RtState} {d d0 : DataMem} {S T off : Nat} {tbs : Nat → BitVec 64}
+variable [Host] {rt : Runtime} {σ σ0 σ1 : RtState} {d d0 : DataMem} {S T off : Nat} {tbs : Nat → BitVec 64}
   {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
 
 /-- The runtime's state in memory with the hole owned. -/
@@ -215,7 +215,7 @@ theorem tlsScratch_unhole (h : TlsScratch (withHole σ d0) T tbs off lines d) :
   exact ⟨h1, h2, h3, fun q hq ↦ ⟨not_own_of_withHole (h4 q hq).1, (h4 q hq).2⟩, h5,
     fun q hq ↦ ⟨(h6 q hq).1, not_own_of_withHole (h6 q hq).2.1, (h6 q hq).2.2⟩, h7⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The memory the runtime may change is the same with the hole owned: a byte of the hole is unmapped. -/
 theorem rtMem_hole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) {q : BitVec 64} :
     RtMem (withHole σ d0) T lines d q ↔ RtMem σ T lines d q :=
@@ -246,7 +246,7 @@ theorem jobHeap_hole {H : DataMem → List (BitVec 64 × Nat)} (hr : RtAt rt σ 
     JobHeap (withHole σ d0) T tbs off lines H d := fun b hb ↦
   ⟨(h b hb).1, fun q hq ↦ offRt_hole hn (mapped_byte (hr.2.1.2.2 b (h b hb).1).1 hq) ((h b hb).2 q hq)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A claim's post with the hole owned.** -/
 theorem claimPost_hole {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {c : Claim}
     (h : ClaimPost S eff Same σ0 σ1 T lines lines' c m m') :

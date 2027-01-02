@@ -30,7 +30,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 
 /-- **What the commitment and `ood_sample` need of the state `m`**, for the message `msg` and the start `m0` of the build: the message, the pool, the scratches, the stack, the frame
 and the image (`state`), what the transcript's start needs (`start`), and the image as the callees read it (`image`). -/
-structure LateFacts [Kraken.Labels] (rt : Runtime) (S : Nat) (m0 : MachineData) (σ : RtState) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+structure LateFacts [Host] (rt : Runtime) (S : Nat) (m0 : MachineData) (σ : RtState) (tb : BitVec 64) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (msg : List LeanVM.Parameters.K) (m : MachineData) : Prop where
   state : LateState rt (imageM m0) S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc msg msg.length m
   start : OodStart S σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc msg m

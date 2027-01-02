@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.HashMany.RemTail
 public meta import ProverAsm.Keccak.X64.HashMany.RemTail
+import ProverAsm.Heavy
 
 /-!
 # The remainder's input: its last permutation and its digest
@@ -57,7 +58,7 @@ def lastSt (m0 : MachineData) (i : Nat) : LeanVM.Semantics.KeccakState :=
   xorRate (remSt m0 i (lenN m0 / 136)) (finalBlock (tailB m0 i) padFirst)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Before the call**: the lanes `lastSt`. -/
 def FPP (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -88,37 +89,37 @@ sym_walk wDO := run code (jumpTable code) [1922] dC.i dC.S
 set_option maxHeartbeats 0 in
 sym_walk wOI := run code (jumpTable code) [1928] oC.i oC.S
 
-theorem pf_ok : edgeOk2 σpf pC fP 11 wPF.S0 pwLim = true := by decide +kernel
+theorem pf_ok : edgeOk2 σpf pC fP 11 wPF.S0 pwLim = true := by heavy_decide
 
 theorem fd_ok : callOk2 [] [] resL fP dC 11 wFD.S0 [(10, 0, 8)] [(9, 1472, 1672)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem fd_regs : wFD.S0.reg .rdi = some (.ptr 9 1472) ∧ wFD.S0.reg .rsp = some (.ptr 9 (-8)) := by
-  decide +kernel
+  heavy_decide
 
-theorem do_ok : edgeOk2 σdo dC oC 11 wDO.S0 pwLim = true := by decide +kernel
+theorem do_ok : edgeOk2 σdo dC oC 11 wDO.S0 pwLim = true := by heavy_decide
 
-theorem oi_ok : edgeOk2 σoi oC iC 10 wOI.S1 [(11, 0, 32)] = true := by decide +kernel
+theorem oi_ok : edgeOk2 σoi oC iC 10 wOI.S1 [(11, 0, 32)] = true := by heavy_decide
 
-theorem oi_exit_ok : exitOk 48 oC.toCut wOI.S0 (.var 16) [(11, 0, 32)] = true := by decide +kernel
+theorem oi_exit_ok : exitOk 48 oC.toCut wOI.S0 (.var 16) [(11, 0, 32)] = true := by heavy_decide
 
 theorem oi_writes : writesWithin wOI.S0 [(11, 0, 32)] = true ∧ writesWithin wOI.S1 [(11, 0, 32)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem oi_find : ∀ j < 4, ∀ t < 8, findWrite 11 (8 * j + t) wOI.S0.mem = some (.var (100 + j), t) ∧
-    findWrite 11 (8 * j + t) wOI.S1.mem = some (.var (100 + j), t) := by decide +kernel
+    findWrite 11 (8 * j + t) wOI.S1.mem = some (.var (100 + j), t) := by heavy_decide
 
-theorem sv_pf_ne : ∀ j < 125, (j < 100 ∨ 117 ≤ j) → sv σpf j = .var j := by decide +kernel
+theorem sv_pf_ne : ∀ j < 125, (j < 100 ∨ 117 ≤ j) → sv σpf j = .var j := by heavy_decide
 
 theorem sv_pf_lane : ∀ q < 17,
-    sv σpf (100 + q) = .bin .xor .W64 (.var (100 + q)) (.load 9 (1280 + 8 * q) 8) := by decide +kernel
+    sv σpf (100 + q) = .bin .xor .W64 (.var (100 + q)) (.load 9 (1280 + 8 * q) 8) := by heavy_decide
 
-theorem sv_do_ne : ∀ j < 125, j ≠ 74 → sv σdo j = .var j := by decide +kernel
+theorem sv_do_ne : ∀ j < 125, j ≠ 74 → sv σdo j = .var j := by heavy_decide
 
-theorem sv_oi_ne : ∀ j < 125, j ≠ 70 → j ≠ 71 → sv σoi j = .var j := by decide +kernel
+theorem sv_oi_ne : ∀ j < 125, j ≠ 70 → j ≠ 71 → sv σoi j = .var j := by heavy_decide
 
 theorem sv_oi : sv σoi 70 = .bin .add .W64 (.var 70) (.lit 1) ∧
-    sv σoi 71 = .bin .add .W64 (.var 71) (.var 3) := by decide +kernel
+    sv σoi 71 = .bin .add .W64 (.var 71) (.var 3) := by heavy_decide
 
 /-! ## The model -/
 

@@ -290,7 +290,7 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
     -- The library and the stacks.
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
-    (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hT : tp = true → ∃ T, TopologyAt T m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hT : tp = true → ∃ T, TopologyAt T m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
       ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ((publishVocab tb off σ m m.dmem).topoIf tp) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
@@ -336,7 +336,7 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
     | fault order fails run allowed exact_ ret _ => exact .fault order fails run allowed exact_ ret (nextF fails allowed exact_ ret)
   have none : ∀ {k}, (∀ j, c ≤ j → j < k → ¬ ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp j) → ¬ ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp k → NoneYet (ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp) k := fun h1 h2 j hj h ↦
     (Nat.lt_or_eq_of_le hj).elim (fun hlt ↦ h1 j h.le hlt h) fun e ↦ h2 (e ▸ h)
-  have hpass : Passed r c (fun _ ↦ True) (step1 Host.exe) := fun i _ P h ↦ ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
+  have hpass : Passed r c (fun _ ↦ True) (step1 Host.exe) := fun i _ P h ↦ have h := h ((hr.base i).trans hbase); ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
   -- a run that halts
   have halt {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es)
       (hrd : (y.1.unwrittenReads ≠ #[] ∧ x.ReadsUnwritten ∧ ∃ pc ft, x.execution = .error (pc, ft)) ∨ (y.1.unwrittenReads = #[] ∧ ∃ ex, x.execution = .ok ex)) :
@@ -377,7 +377,7 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
     rcases along_seg h hcp rfl with ⟨q, hpq, oq, mx, σ1, H1, hq, ha, he, hat, E0, hkb, hafter⟩ | ⟨_, -, -, h⟩
     swap
     · exact h.elim
-    rcases end_from_entry (hNp hNP) hl hm hke hkp L E B hv hρ hr A htab hser hq h23.nodup ha he hat E0 hkb hafter hrd hrep with ⟨k, h⟩ | ⟨d, z, σL, HL, h69, hdz, h⟩
+    rcases end_from_entry (hNp hNP) hl hm hke hkp L E B hv hρ hr hbase A htab hser hq h23.nodup ha he hat E0 hkb hafter hrd hrep with ⟨k, h⟩ | ⟨d, z, σL, HL, h69, hdz, h⟩
     · exact reached (h.reached A23 hpq oq.1) (way (h.goesTo69 hpq oq.1))
     · have A69 := h69.run hpq oq.1
       exact ends (hcp.trans (hpq.trans (h69.order.trans hdz))) (.inr (.inl (layoutStop_abort h))) (way fun _ ↦ ⟨d, σL, HL, A69⟩) (.layoutStop A23 A69 hdz h)
@@ -395,7 +395,7 @@ theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp
       cases hF
       exact ⟨⟨0, .outOfMemory⟩, .inr ⟨hlarge, rfl⟩, ⟨by decide, by decide, .inl ⟨0, .outOfMemory, hx, rfl, rfl⟩⟩, fun _ ↦ ⟨rfl, rfl⟩⟩
     · exact ⟨e, .inl ⟨m1, h⟩, hal, hex⟩
-  obtain ⟨n, hcn, h⟩ := (publish_fault hkp hkx A hst (onceF hrun) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).along_trace hr hc
+  obtain ⟨n, hcn, h⟩ := (publish_fault hkp hkx A hst (onceF hrun) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).along_trace hr hbase hc
   obtain ⟨k, h1, -, h3, h4⟩ := first_place (A := ResultAt r Block N kp ke b tb off (Hm m.dmem) x σ program bl m c tp) (B := fun k ↦ ListedStop Ef Ep b tb off (r k)) hcn (h.imp (fun h ↦ .fault hcn hx hrun hal hex h trivial) (listed (hs _ hcn)))
   have hcl : CleanTo r Ef Ep b tb off c k := fun j hj hlt ↦ (h4 j hj hlt).2
   rcases h3 with h3 | ⟨h3, h5⟩
@@ -422,7 +422,7 @@ theorem call_ends_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp : �
     -- The library and the stacks.
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
-    (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hT : tp = true → ∃ T, TopologyAt T m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hT : tp = true → ∃ T, TopologyAt T m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
       ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ((publishVocab tb off σ m m.dmem).topoIf tp) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
@@ -441,7 +441,7 @@ theorem call_ends_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp : �
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallEnds r Block N Et Ep Ef (LayoutStop r b.rt (execStack b) ke) kp ke b tb off (Hm m.dmem) X Y x σ program bl m c tp :=
-  (call_endsTo69_from hNp hl hm hke hkp L E B hv hρ hr hs A hap htab hT hc once onceF next17 next18 nextF hrep start).ends
+  (call_endsTo69_from hNp hl hm hke hkp L E B hv hρ hr hbase hs A hap htab hT hc once onceF next17 next18 nextF hrep start).ends
 
 /-- **What one given execution comes to from a call of `cpu::prove`**, for a valid input and a rate of 1 to 4. -/
 theorem call_ends [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
@@ -450,7 +450,7 @@ theorem call_ends [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execution
     -- The library and the stacks.
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
-    (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
       ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
@@ -469,7 +469,7 @@ theorem call_ends [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execution
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallEnds r Block N Et Ep Ef (LayoutStop r b.rt (execStack b) ke) kp ke b tb off (Hm m.dmem) X Y x σ program bl m c :=
-  call_ends_from (tp := false) hNp hl hm hke hkp L E B hv hρ hr hs A hap htab nofun hc once onceF next17 next18 nextF hrep start
+  call_ends_from (tp := false) hNp hl hm hke hkp L E B hv hρ hr hbase hs A hap htab nofun hc once onceF next17 next18 nextF hrep start
 
 /-- **What one given execution comes to from a call of `cpu::prove`**, for a valid input and a rate of 1 to 4. -/
 theorem call_endsTo69 [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
@@ -478,7 +478,7 @@ theorem call_endsTo69 [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execu
     -- The library and the stacks.
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
-    (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
       ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
@@ -497,7 +497,7 @@ theorem call_endsTo69 [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execu
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallEndsTo69 r Block N Et Ep Ef (LayoutStop r b.rt (execStack b) ke) kp ke b tb off (Hm m.dmem) X Y x σ program bl m c :=
-  call_endsTo69_from (tp := false) hNp hl hm hke hkp L E B hv hρ hr hs A hap htab nofun hc once onceF next17 next18 nextF hrep start
+  call_endsTo69_from (tp := false) hNp hl hm hke hkp L E B hv hρ hr hbase hs A hap htab nofun hc once onceF next17 next18 nextF hrep start
 
 /-- **For an input on which the statement's executor halts, the ends give `CallPublication`**: the published run with no listed stop before it, or the first listed stop. `hpow`: the tables of `g`'s powers at the call. -/
 theorem CallEnds.publication [ProverAsm.Model.End.Repr.CallShape] {ex : LeanVM.Semantics.Execution x.prog} {tp : Bool} (h : CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) (hpow : ProgramPowersAt σ m.dmem) (hx : x.execution = .ok ex) :

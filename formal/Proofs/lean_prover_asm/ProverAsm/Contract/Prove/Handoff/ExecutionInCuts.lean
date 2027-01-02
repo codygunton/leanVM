@@ -226,7 +226,7 @@ private theorem inCuts_two_made_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 S
   -- a stop of the run is one of the build's
   have hstop : ∀ {e}, ColdEndStopOf Ep (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
       BuildStopOf Ep rt k tb tlsOff m e := fun he ↦
-    he.imp (·.failure) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
+    he.imp (fun hx ↦ ⟨hx.failure.1, hx.2.2, hx.failure.2⟩) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
   -- the parts of the entry that the end needs, with the hole owned
   have hsub : ∀ {rs : List (BitVec 64 × Nat)},
       (∀ r ∈ rs, r ∈ hold ++ [(proveBuildLoc.program m + 184#64, 32), (pi, 48)]) →
@@ -339,7 +339,7 @@ private theorem inPool_warm_in {μ : ChainKind} {Ep : MachineState → Prop} (K 
   refine (W.chain_in (b := b0) (C := C0) (K := fun w e L C ↦ KeptOn rt S k σ M tb tlsOff x pi hold a m w e L C ∧ ProgressCut rt k σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m e)
     (fun _ _ _ {_ _} hd h ↦ ⟨h.1.anti hd, h.2⟩) F.args.lanesHeld F.spanBound B hcb hka K.fills hcs
     fun cut C stop ⟨σw, hw⟩ hpc hE hQ ↦ ?_).mono fun _ _ h ↦ .inl ⟨T, pool, wp, sc, htb, W.offEq, ⟨W.buildPre, F.args.lanesHeld⟩,
-      ⟨W.placed.scratch, W.placed.starts, W.placed.tables, W.placed.buffers⟩, h.map (fun _ h ↦ .inl h.failure)
+      ⟨W.placed.scratch, W.placed.starts, W.placed.tables, W.placed.buffers⟩, h.map (fun _ hx ↦ .inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
       (fun _ ⟨σw, hw⟩ ↦ ⟨σw, window_of_state hw W.buildPre htb W.offEq hT F.rows.agrees.blocksSize⟩) (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ h ↦ h⟩
   obtain ⟨σb, lines, hB⟩ := BuildPostRtTabs.toEnd hE.1
   obtain ⟨w, E, t⟩ := WarmStart.endAt W hB hE.2 hQ hseed (F.rate.1 ▸ F.rate.2) hkeep n6

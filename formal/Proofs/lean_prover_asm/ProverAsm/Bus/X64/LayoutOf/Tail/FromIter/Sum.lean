@@ -6,6 +6,9 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Kit
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Store
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Rules
 
 /-!
 # A form becomes a coordinate
@@ -60,17 +63,17 @@ sym_walk w313 := run code (jumpTable code) cuts (pk c313 (.var 39) 0 32).i (pk c
 sym_walk w313n := run code (jumpTable code) cuts c313.i c313.S
 
 theorem k502 : (pkCk 272 c502 (.var 39) 0 32 && rdOk 272 c502 c508 (.var 39) 0 32 σ508 w502.S0) = true := by
-  decide +kernel
+  heavy_decide
 theorem k508 : (callOk2 [] [] [] c508 c511 c511.rs.length w508.S0 [(0, 0, 272)] [] [] &&
     callCk 272 4 [1] c508 c511 [] [] [] w508.S0 [(0, 0, 272)] [] && rsOk 272 4 c508 &&
-    wsV.all (wordOk [] [] c508.toCut c508.toCut w508.S0)) = true := by decide +kernel
-theorem g508 : w508.S0.reg .rdi = some (.ptr 0 (24 : Nat)) := by decide +kernel
-theorem k511 : toOk 272 4 [1] c511 c117 [] w511.S0 = true := by decide +kernel
+    wsV.all (wordOk [] [] c508.toCut c508.toCut w508.S0)) = true := by heavy_decide
+theorem g508 : w508.S0.reg .rdi = some (.ptr 0 (24 : Nat)) := by heavy_decide
+theorem k511 : toOk 272 4 [1] c511 c117 [] w511.S0 = true := by heavy_decide
 theorem k311 : (callOk2 [] [(.rax, 39)] [] c311 c313 c313.rs.length w311.S0 [(0, 0, 272)] [] [] &&
-    callCk 272 4 [1] c311 c313 [] [(.rax, 39)] [] w311.S0 [(0, 0, 272)] []) = true := by decide +kernel
-theorem g311 : w311.S0.reg .rdi = some (.lit 128) := by decide +kernel
-theorem k313 : (pkCk 272 c313 (.var 39) 0 32 && stCk c313 c349 (.var 39) σ313 w313.S1) = true := by decide +kernel
-theorem g313 : w313n.S0.reg .rdi = some (.lit 8) := by decide +kernel
+    callCk 272 4 [1] c311 c313 [] [(.rax, 39)] [] w311.S0 [(0, 0, 272)] []) = true := by heavy_decide
+theorem g311 : w311.S0.reg .rdi = some (.lit 128) := by heavy_decide
+theorem k313 : (pkCk 272 c313 (.var 39) 0 32 && stCk c313 c349 (.var 39) σ313 w313.S1) = true := by heavy_decide
+theorem g313 : w313n.S0.reg .rdi = some (.lit 8) := by heavy_decide
 
 end
 
@@ -245,7 +248,7 @@ theorem s311 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z.rt Sr
   have ck := k311
   rw [Bool.and_eq_true] at ck
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtF z k c313 (fun g ↦ mal (g 39) 128 ++ rest) (fun g d ↦ (((R g ∧
-    Rm D T rem g) ∧ Cw t g) ∧ (g 39 ≠ 0 → Al8 (g 39))) ∧ Qr d) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
+    Rm D T rem g) ∧ Cw t g) ∧ ((g 39 = 0 → Host.refuses) ∧ (g 39 ≠ 0 → Al8 (g 39)))) ∧ Qr d) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
   · refine At2.walk r.hp hA (cuts := cuts) (jt := jumpTable code) w311 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦
       AtO.alloc (sz := 128) r.hz hA hm hpc hmal (by rw [r.hF]; omega) (r.hF.symm ▸ ck.1)
         (r.hF.symm ▸ ck.2) ?_ (by decide)
@@ -265,12 +268,12 @@ theorem s311 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z.rt Sr
   clear hA ck
   by_cases h0 : g1 39 = 0
   · refine At2.walk r.hp hB (cuts := cuts) (jt := jumpTable code) w313n ⟨rfl, trivial, trivial⟩
-      ⟨fun st2 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g313⟩))), fun st2 ⟨_, hcd, _⟩ ↦ ?_,
+      ⟨fun st2 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g313⟩) ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).1.2.1 h0))), fun st2 ⟨_, hcd, _⟩ ↦ ?_,
         trivial⟩
     exact Bool.noConfusion ((null_test (.var 39) hcd.1).mp h0)
   obtain ⟨q, hq⟩ : ∃ q, g1 39 = q := ⟨_, rfl⟩
   have hB : AtF z k c313 (fun _ ↦ (q, 32 * 4) :: rest) (fun g d ↦ ((((R g ∧ Rm D T rem g) ∧ Cw t g) ∧
-      (g 39 ≠ 0 → Al8 (g 39))) ∧ g 39 = q) ∧ Bq q [] Qr d) g1 st1 := by
+      ((g 39 = 0 → Host.refuses) ∧ (g 39 ≠ 0 → Al8 (g 39)))) ∧ g 39 = q) ∧ Bq q [] Qr d) g1 st1 := by
     refine ⟨hB.pc, hB.fixed, hB.wf, hB.m, hB.kept, hB.frame, hB.outer, hB.born, hB.p.1, hB.p.2.imp fun _ H ↦ ?_⟩
     have H : HeldO z (mal (g1 39) 128 ++ rest) _ _ _ _ := H
     rw [hq, mal_ne (hq ▸ h0)] at H
@@ -281,7 +284,7 @@ theorem s311 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z.rt Sr
   have ck := k313
   rw [Bool.and_eq_true] at ck
   obtain ⟨⟨⟨⟨⟨hRg, h40, hc⟩, hw⟩, hal⟩, h39⟩, hQ⟩ := AtO.fact hB
-  have hal : Al8 q := hq ▸ hal h0
+  have hal : Al8 q := hq ▸ hal.2 h0
   obtain ⟨-, ρ, H⟩ := hB.p
   obtain ⟨-, hlt, he, hin, -⟩ := place_apart (cap := 4) (i := 0) (s := 32) H (by decide) (by decide)
   obtain ⟨g2, hB', h60, hne⟩ := pk_open (x := .var 39) (o := 0) (n := 32) r.hz hB (r.hF.symm ▸ ck.1)

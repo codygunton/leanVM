@@ -27,10 +27,10 @@ open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 @[expose] public section
 
 /-- `IN_TASK`'s address on the calling thread. -/
-def itOf [Kraken.Labels] (c : Ctx) : BitVec 64 := c.σ0.tls 0 + addrOf inTaskDtpoffLabel
+def itOf [Host] (c : Ctx) : BitVec 64 := c.σ0.tls 0 + addrOf inTaskDtpoffLabel
 
 /-- **The call may write what the dispatch that sets the pool up writes.** The same at each point of the call. -/
-def ColdWrites [Kraken.Labels] (c : Ctx) (off : Nat) (line : BitVec 64 × Nat) : Prop :=
+def ColdWrites [Host] (c : Ctx) (off : Nat) (line : BitVec 64 × Nat) : Prop :=
   ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q
 
 /-- **The pool's state at a cut**, for the call's blocks `lv`, `TABLE` at `tb`, memory `d`, the runtime at `σ`. Only a dispatch and the call's end use the pool
@@ -146,7 +146,7 @@ theorem PoolAt.call {m m' : MachineData} {nb : List Region} (h : PoolAt c σ tb 
 /-- **An allocation** (`Sofar.alloc`'s hypotheses): a block handed out joins the call's. -/
 theorem PoolAt.alloc {m m' : MachineData} (h : PoolAt c σ tb lv m.dmem) (hL : Layout c) (so : Sofar c σ lv tb m.dmem) {S' : Nat}
     (hsc : ∀ p, scratch m S' p → scratch c.m0 (c.S + segRunFrame) p) {q : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (ha : Allocated c.rt S' σ σ' m m' q n al)
+    (ha : Allocated c.rt S' σ σ' m m' q n al Host.refuses)
     (hw : WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat) :
     (q = 0 → Sofar c σ' lv tb m'.dmem → PoolAt c σ' tb lv m'.dmem) ∧
       (q ≠ 0 → Sofar c σ' ((q, n) :: lv) tb m'.dmem → PoolAt c σ' tb ((q, n) :: lv) m'.dmem) := by
@@ -156,7 +156,7 @@ theorem PoolAt.alloc {m m' : MachineData} (h : PoolAt c σ tb lv m.dmem) (hL : L
   refine ⟨fun h0 so' ↦ ?_, fun h0 so' ↦ ?_⟩
   · have hl := (hcase.resolve_right fun h1 ↦ h1.1 h0).2
     exact h.call hL so (nb := []) so' hsc (fun _ hg ↦ False.elim hg) (fun _ hg ↦ False.elim hg) hpost hgift (fun b hb ↦ absurd hb List.not_mem_nil)
-      (fun x ↦ by rw [hl]; simp) hw
+      (fun x ↦ by rw [hl.1]; simp) hw
   · obtain ⟨-, hH, -, hl⟩ := hcase.resolve_left fun h1 ↦ h0 h1.1
     exact h.call hL so (nb := [(q, n)]) so' hsc (fun _ hg ↦ False.elim hg) (fun _ hg ↦ False.elim hg) hpost hgift
       (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH) (fun x ↦ by rw [hl]; simp) hw

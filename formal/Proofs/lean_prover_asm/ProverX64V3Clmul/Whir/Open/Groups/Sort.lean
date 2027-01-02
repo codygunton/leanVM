@@ -29,8 +29,7 @@ variable [Host] {x : Fx} {v : Cx} {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) 
 /-- The state at cut `c` with the block. -/
 abbrev AtC (x : Fx) (k : Nat) (v : Cx) (c : Cut2) (F : (Nat → BitVec 64) → MachineData → Prop) (st : MachineState) : Prop := ∃ g, HAt x k c v.new F g st
 
-omit [Host] in
-theorem p_lt [Kraken.Labels] {d : MachineData} (hp : Hp x v.new d) {i : Nat} (hi : i ≤ v.n) : v.p.toNat + 8 * i < 2 ^ 64 := by
+theorem p_lt {d : MachineData} (hp : Hp x v.new d) {i : Nat} (hi : i ≤ v.n) : v.p.toNat + 8 * i < 2 ^ 64 := by
   have := (hp.size (c := (v.p, 8 * v.n)) (List.mem_singleton_self _)).2.2.2
   simp only at this; omega
 

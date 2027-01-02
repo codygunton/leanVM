@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.StepSums.Walks2
 public meta import ProverX64V3Clmul.KeccakGkr.StepSums.Code
 public meta import ProverX64V3Clmul.KeccakGkr.StepSums.Walks2
 import all ProverX64V3Clmul.KeccakGkr.StepSums.Walks2
+import ProverAsm.Heavy
 
 /-!
 # `step_sums::<2>`'s sums trampoline: its walks as `TrampCode`
@@ -118,7 +119,7 @@ def tramp : TrampCode L2 code where
   q153 := by decide +kernel
   q164 := by decide +kernel
   xor0 := by decide +kernel
-  xor1 := by decide +kernel
+  xor1 := by heavy_decide
 
 end
 

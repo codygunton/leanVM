@@ -51,7 +51,7 @@ def tasksHdr (s t : Stop) : VecHdr := ⟨BitVec.ofNat 64 (wordVal t (slotA s 56)
 def rowsE (s : Stop) (tb : Tbl) : Nat := st0 s tb + rowsAll s tb
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The fixed bytes but the `RowSet` words. -/
 def constR (s : Stop) : List Blk := Tbl.all.map vtSlot ++ staticsR ++ [(s.workerIdCell, 8), tlsR]
@@ -237,7 +237,7 @@ end
 /-! ## The premises -/
 
 /-- A premise by its parts, on the entry and later stops of its call: each with the other threads' stacks as the runtime's. Where only the kernel's writes or the idle pool's make it false, the answer says so (`offIdle`). -/
-def partsP (ids : List String) (key : String) (f : ∀ [Kraken.Labels], Rec → List Stop → Parts) (ghosts : String := "") : Premise :=
+def partsP (ids : List String) (key : String) (f : ∀ [Host], Rec → List Stop → Parts) (ghosts : String := "") : Premise :=
   { name := key, stops := ids, proved := false, check := fun c ↦
       c.onHost fun h ↦ offIdle (fun late ↦
       let rec go : List String → List Stop → Verdict × String

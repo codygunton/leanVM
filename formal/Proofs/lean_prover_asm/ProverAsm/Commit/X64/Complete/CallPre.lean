@@ -25,7 +25,7 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Co
 @[expose] public section
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace PreC
 

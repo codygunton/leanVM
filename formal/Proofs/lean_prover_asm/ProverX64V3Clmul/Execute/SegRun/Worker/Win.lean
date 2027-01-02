@@ -64,19 +64,19 @@ theorem head0_pos {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
     exact hall p hp
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 theorem Call.hc_mem : (c.hc.ptr, 8 * c.p.at2.cursors.length) ∈ c.reads := by
   simp [Call.reads, workerReads]
 theorem Call.hd_mem : (c.hd.ptr, 8 * c.p.dcur.length) ∈ c.reads := by
   simp [Call.reads, workerReads]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk_le_curs (c : Call T) : c.blk ≤ 8 * c.p.at2.cursors.length := by
   simp only [Call.blk, Call.nn]; have := Nat.min_le_left c.p.at2.cursors.length c.p.dcur.length
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk_le_dcur (c : Call T) : c.blk ≤ 8 * c.p.dcur.length := by
   simp only [Call.blk, Call.nn]; have := Nat.min_le_right c.p.at2.cursors.length c.p.dcur.length
   omega
@@ -117,7 +117,7 @@ end
 /-! ## Freshness and the regions' cleanliness -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- The facts of a loop cut's windows: the block's window bytes heapish, in the block. -/
 structure WinOk (c : Call T) (g : Nat → BitVec 64) (w sz : Nat) (blk : BitVec 64) (o : Nat) :
@@ -231,7 +231,7 @@ theorem regs_win (he : c.Entry) {B : Cut2} {w sz : Nat}
     (hrs : B.rs = entryRs ++ envRs ++ winRs w sz) {g : Nat → BitVec 64} (hb : BaseG c g)
     {cc : Nat} (hg : Ghosts c g cc) (hcc : cc < c.hi) {blk : BitVec 64} {o : Nat}
     (hw : WinOk c g w sz blk o) {xb : List Region} (hq : (blk, c.blk) ∈ xb) {k : Nat}
-    {d : MachineData} [Host] :
+    {d : MachineData} :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) →
       c.fr.Clean b n ∨ ∃ q ∈ xb, ∀ i < n, InRange q.1 q.2 (b + BitVec.ofNat 64 i) := by
   intro r b n hbn
@@ -244,7 +244,7 @@ theorem regs_win (he : c.Entry) {B : Cut2} {w sz : Nat}
       rw [addr_add]; exact inRange_of_lt _ (by have := hw.le; omega)⟩
   · exact .inl (win_clean he hrs hb hg hcc hw hbn hr17).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte a loop leaf writes: the frame's, or the block window's at `i`. -/
 theorem inLim_win {env : Env} {sz : Nat} {a : BitVec 64}
     (h : InLim env [(0, 0, frameSize), (17, 0, sz)] a) :

@@ -156,7 +156,7 @@ theorem bl_loop (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb)
   .bin .add .W64 (.lit 5) (if w then .un .trunc .W32 (.var 285) else .var 285)
 
 omit [Host] in
-theorem lastS_eval [Kraken.Labels] {E : Env} {w : Bool} (h : E.vars 285 = BitVec.ofNat 64 (n - 6)) (h6 : 6 ≤ n)
+theorem lastS_eval [Host] {E : Env} {w : Bool} (h : E.vars 285 = BitVec.ofNat 64 (n - 6)) (h6 : 6 ≤ n)
     (h32 : n < 2 ^ 32) : (lastS w).eval E = BitVec.ofNat 64 (n - 1) := by
   have e : BinOp.apply .add .W64 (BitVec.ofNat 64 5) (BitVec.ofNat 64 (n - 6)) = BitVec.ofNat 64 (n - 1) := by
     rw [ProverX64V3Clmul.Trace.add_apply, ← BitVec.ofNat_add, show 5 + (n - 6) = n - 1 by omega]

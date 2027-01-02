@@ -58,18 +58,16 @@ variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv}
 /-- The claim's end. -/
 @[expose] def EndC (x : Cx) : List (BitVec 64 × Nat) → MachineState → Prop := SlotEnd (Ks x) (fun c _ ↦ rowsQ x.L x.M c) x.c x.m0
 
-omit [Host] in
-theorem held_same [Kraken.Labels] (hx : FOk x P W T slots dst) {d : DataMem} {p : Option (BitVec 64)} (h : ∀ q, x.In p .slot q → d.get? q = x.m0.dmem.get? q) :
+theorem held_same (hx : FOk x P W T slots dst) {d : DataMem} {p : Option (BitVec 64)} (h : ∀ q, x.In p .slot q → d.get? q = x.m0.dmem.get? q) :
     (Ks x).H x.c.worker d = (Ks x).H x.c.worker x.m0.dmem := (hx.inp.ok hx.rows).use.blocks _ _ _ h
 
 omit [Host] in
-theorem held_full [Kraken.Labels] {d : DataMem} (h : wordOf d x.sl 8 ≠ emptyWord) : (Ks x).H x.c.worker d = [(slotBuf d x.L x.c.worker, bufBytes x.M)] := ite_eq_right h
+theorem held_full {d : DataMem} (h : wordOf d x.sl 8 ≠ emptyWord) : (Ks x).H x.c.worker d = [(slotBuf d x.L x.c.worker, bufBytes x.M)] := ite_eq_right h
 
 omit [Host] in
-theorem held_empty [Kraken.Labels] {d : DataMem} (h : wordOf d x.sl 8 = emptyWord) : (Ks x).H x.c.worker d = [] := ite_eq_left h
+theorem held_empty {d : DataMem} (h : wordOf d x.sl 8 = emptyWord) : (Ks x).H x.c.worker d = [] := ite_eq_left h
 
-omit [Host] in
-theorem mid_same [Kraken.Labels] (hx : FOk x P W T slots dst) {d : DataMem} (h : ∀ q, x.In none .slot q → d.get? q = x.m0.dmem.get? q) : MidC x bs d := by
+theorem mid_same (hx : FOk x P W T slots dst) {d : DataMem} (h : ∀ q, x.In none .slot q → d.get? q = x.m0.dmem.get? q) : MidC x bs d := by
   unfold MidC SlotMid
   rw [held_same hx h]
   exact ⟨fun _ h ↦ h, fun _ h ↦ .inl h⟩
@@ -150,8 +148,8 @@ theorem empty_run (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hp : Pla
   have rsp : rspOf st'.data = x.B + 8#64 := by rw [hc.rsp, p3]
   have pc' := hc.pc.trans p2
   refine ⟨mid_same hx sl, ?_⟩
-  rcases hr with ⟨r0, rfl⟩ | ⟨nb, -, -, rfl⟩
-  · exact go_end ((fail_go hx hp hst pc' rsp N1 r0).monoR fun _ h ↦ .inl h)
+  rcases hr with ⟨r0, rfl, why⟩ | ⟨nb, -, -, rfl⟩
+  · exact go_end ((fail_go hx hp hst pc' rsp N1 r0 why).monoR fun _ h ↦ .inl h)
   rw [p4, p5, Nat.mul_one] at nb ⊢
   have hb : Buf x [(reg st'.data .rax, bufBytes x.M)] (reg st'.data .rax) := by
     refine ⟨nb.noWrap, fun q hq ↦ .inr (.inr ⟨_, List.mem_singleton_self _, hq⟩), fun q hq ↦ ?_⟩

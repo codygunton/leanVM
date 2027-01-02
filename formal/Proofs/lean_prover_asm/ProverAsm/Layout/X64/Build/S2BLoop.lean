@@ -86,7 +86,7 @@ theorem WinsAt.keep {d d' : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : Ar
   exact ⟨kp _ (by omega) (hw c hc).1, fun hn => kp _ (by omega) ((hw c hc).2 hn)⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At a pair's window** (`cW`), pair `t`: the column's window (ghost 184), its length (181), `q`'s rest past it
 (180). -/
@@ -113,7 +113,7 @@ structure Two919 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ 
   pairVec : ∀ q, InRange (g 166) (24 * (g 167).toNat) q → ¬ InRange (g 98) 864 q ∧ ¬ InRange (g 99) 648 q
   pairWin : ∀ q, InRange (g 166) (24 * (g 167).toNat) q → ¬ InRange (g 173) 3360 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem X919.two (hx : X919 σs m0 a g σ d) : Two919 σs m0 g σ d := by
   obtain ⟨-, hbl, -⟩ := hx
   have hap := List.pairwise_append.mp hbl.2

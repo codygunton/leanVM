@@ -74,13 +74,13 @@ theorem idx_table : ∀ v < 256, v ≠ 0 →
       trailingZeros v < 8 ∧ v ^^^ 2 ^ trailingZeros v < v := by
   heavy_decide
 
-theorem eval_tzIdx [Kraken.Labels] (env : Env) : tzIdx.eval env = tzVal (env.vars 40) := rfl
+theorem eval_tzIdx [Host] (env : Env) : tzIdx.eval env = tzVal (env.vars 40) := rfl
 
-theorem eval_lowIdx [Kraken.Labels] (env : Env) : lowIdx.eval env = lowVal (env.vars 40) := rfl
+theorem eval_lowIdx [Host] (env : Env) : lowIdx.eval env = lowVal (env.vars 40) := rfl
 
-theorem eval_tz3 [Kraken.Labels] (env : Env) : (x3 tzSym).eval env = tz3Val (env.vars 40) := rfl
+theorem eval_tz3 [Host] (env : Env) : (x3 tzSym).eval env = tz3Val (env.vars 40) := rfl
 
-theorem eval_low3 [Kraken.Labels] (env : Env) : (x3 lowSym).eval env = low3Val (env.vars 40) := rfl
+theorem eval_low3 [Host] (env : Env) : (x3 lowSym).eval env = low3Val (env.vars 40) := rfl
 
 /-- A word's bytes are its `byteOf`s. -/
 theorem wordBytes_eq (w : UInt64) :
@@ -119,7 +119,7 @@ theorem eWord_zero (q : Nat) : eWord 0 q = 0 := by
   | _ + 2 => rfl
 
 /-- **A load of a value's bytes is the value.** -/
-theorem load_of_bytes [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
+theorem load_of_bytes [Host] {env : Env} {r o : Nat} {x : BitVec 64}
     (h : ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i)) = some (Sym.byteOf x i)) :
     env.load r o 8 = x := by
   unfold Env.load
@@ -165,7 +165,7 @@ theorem flatMap_toBytes_get : ∀ (l : List E) {m s : Nat}, m < l.length → s <
       simp
 
 /-- Word `q` of `E` word `k` from its bytes. -/
-theorem load_of_toBytes [Kraken.Labels] {env : Env} {r o : Nat} {x : E} {q : Nat} (hq : q < 3)
+theorem load_of_toBytes [Host] {env : Env} {r o : Nat} {x : E} {q : Nat} (hq : q < 3)
     (h : ∀ i < 24, env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i)) = (E.toBytes x)[i]?) :
     env.load r (o + 8 * q) 8 = eWord x q := by
   refine load_of_bytes fun i hi => ?_
@@ -174,7 +174,7 @@ theorem load_of_toBytes [Kraken.Labels] {env : Env} {r o : Nat} {x : E} {q : Nat
     show (8 * q + i) / 8 = q by omega, show (8 * q + i) % 8 = i by omega]
 
 /-- **The chunk's weights in region 5**: word `q` of weight `t` of chunk `j`. -/
-theorem weights_load [Kraken.Labels] {c : Call} {env : Env} {j : Nat} (hj : j < c.nc) (hrows : Rows c)
+theorem weights_load [Host] {c : Call} {env : Env} {j : Nat} (hj : j < c.nc) (hrows : Rows c)
     (hwb : BytesAt c.m0.dmem c.w (c.ws.flatMap E.toBytes))
     (hb5 : env.base 5 = c.w + BitVec.ofNat 64 (192 * j))
     (hmem : ∀ i < 24 * c.len, env.mem0.get? (c.w + BitVec.ofNat 64 i) =
@@ -196,7 +196,7 @@ theorem weights_load [Kraken.Labels] {c : Call} {env : Env} {j : Nat} (hj : j < 
 
 /-- **A step of the subset-sum loop on the stack table**: a leaf whose writes are `slotSym` on the
 first 256 entries and nothing on the last three takes the table from `v` to `v + 1`. -/
-theorem stab_step [Kraken.Labels] {c : Call} {env : Env} {S : SState} {d : MachineData}
+theorem stab_step [Host] {c : Call} {env : Env} {S : SState} {d : MachineData}
     (hm : Match env S d) (h0 : env.regions[0]? = some (c.base, 6568)) {j v : Nat}
     (h40 : env.vars 40 = BitVec.ofNat 64 v) (hv0 : v ≠ 0) (hv : v < 256)
     (hslot : ∀ k < 256, ∀ q < 3, ∀ i < 8,

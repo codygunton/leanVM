@@ -10,6 +10,7 @@ public meta import ProverAsm.Witness.X64.Transpose.Stage
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Keccak.WitnessXor
 public meta import Bridge.ProverAsm.Statement.Keccak.Contracts
+import ProverAsm.Heavy
 
 /-!
 # The walks of `positions::linear` on `[u64; 8]`
@@ -271,22 +272,22 @@ sym_walk wX := run code (jumpTable code) [] 212 xT.S
 
 /-! ## The literal iterations, by the kernel -/
 
-theorem z1_ok : ∀ n < zIters, zOk 14 42 0 z1Last n = true := by decide +kernel
+theorem z1_ok : ∀ n < zIters, zOk 14 42 0 z1Last n = true := by heavy_decide
 
-theorem z2_ok : ∀ n < zIters, zOk 65 89 20480 (dRegs 0 0) n = true := by decide +kernel
+theorem z2_ok : ∀ n < zIters, zOk 65 89 20480 (dRegs 0 0) n = true := by heavy_decide
 
-theorem d0_ok : ∀ z < 64, dOk z = true := by decide +kernel
+theorem d0_ok : ∀ z < 64, dOk z = true := by heavy_decide
 
-theorem d1_ok : ∀ z < 64, dOk (64 + z) = true := by decide +kernel
+theorem d1_ok : ∀ z < 64, dOk (64 + z) = true := by heavy_decide
 
-theorem d2_ok : ∀ z < 64, dOk (128 + z) = true := by decide +kernel
+theorem d2_ok : ∀ z < 64, dOk (128 + z) = true := by heavy_decide
 
-theorem d3_ok : ∀ z < 64, dOk (192 + z) = true := by decide +kernel
+theorem d3_ok : ∀ z < 64, dOk (192 + z) = true := by heavy_decide
 
-theorem d4_ok : ∀ z < 64, dOk (256 + z) = true := by decide +kernel
+theorem d4_ok : ∀ z < 64, dOk (256 + z) = true := by heavy_decide
 
 /-- **Each lane's head.** -/
-theorem fh_ok : ∀ L < 25, fhOk L = true := by decide +kernel
+theorem fh_ok : ∀ L < 25, fhOk L = true := by heavy_decide
 
 /-! ## The symbolic walks' leaves, by the kernel -/
 
@@ -296,11 +297,11 @@ theorem wE_facts : wE.S0.reg .rax = some (.lit 448) ∧ wE.S0.reg .rsp = some (.
     (∀ i < 8, findWrite 0 (40960 + i) wE.S0.mem = some (.reg .rbx, i)) ∧
     (∀ i < 8, findWrite 0 (40968 + i) wE.S0.mem = some (.reg .r14, i)) ∧
     (∀ i < 8, findWrite 0 (40976 + i) wE.S0.mem = some (.reg .r15, i)) := by
-  decide +kernel
+  heavy_decide
 
 theorem wC_words : ∀ S ∈ [wC.S0, wC.S1, wC.S2],
     WordsOk S 1 cSym = true ∧ Keeps S (.rsp :: .rdi :: keepRegs) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC_regs : wC.S0.reg .rax = some (.var 30) ∧ wC.S0.reg .rcx = some (.var 31) ∧
     wC.S0.reg .rdx = some (.var 32) ∧ wC.S0.reg .r8 = some (.bin .add .W64 (.lit 64) (.var 33)) ∧
@@ -308,11 +309,11 @@ theorem wC_regs : wC.S0.reg .rax = some (.var 30) ∧ wC.S0.reg .rcx = some (.va
     wC.S1.reg .rcx = some (.bin .add .W64 (.lit 4096) (.var 31)) ∧
     wC.S1.reg .rdx = some (.bin .add .W64 (.var 32) (.lit 1)) ∧ wC.S1.reg .r8 = some (.lit 0) ∧
     wC.S2.reg .rax = some (.lit 448) ∧ wC.S2.vreg .mm0 = some zeroLanes := by
-  decide +kernel
+  heavy_decide
 
 theorem wF_words : ∀ S ∈ [wF.S1, wF.S2],
     WordsOk S 2 fSym = true ∧ Keeps S [.rsp, .rbp, .r12, .r13, .r8, .r9, .r10] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wF_regs : wF.S1.reg .rbx = some (.bin .add .W64 (.var 40) (.lit 1)) ∧
     wF.S1.reg .r14 = some (.var 41) ∧ wF.S1.reg .rsi = some (.var 42) ∧
@@ -321,36 +322,36 @@ theorem wF_regs : wF.S1.reg .rbx = some (.bin .add .W64 (.var 40) (.lit 1)) ∧
     wF.S1.reg .rcx = some (.var 47) ∧
     wF.S2.reg .rsi = some (.var 42) ∧ wF.S2.reg .rdi = some (.bin .add .W64 (.lit 4096) (.var 43)) ∧
     wF.S2.reg .rcx = some (.bin .add .W64 (.lit 4096) (.var 47)) ∧ wF.S2.reg .rdx = some (.var 46) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The tables and the stores' offsets, by the kernel -/
 
-theorem rhoBytes_length : ProverAsm.Statement.Keccak.rhoBytes.length = 100 := by decide +kernel
+theorem rhoBytes_length : ProverAsm.Statement.Keccak.rhoBytes.length = 100 := by heavy_decide
 
-theorem piBytes_length : ProverAsm.Statement.Keccak.piBytes.length = 200 := by decide +kernel
+theorem piBytes_length : ProverAsm.Statement.Keccak.piBytes.length = 200 := by heavy_decide
 
 /-- `RHO`'s bytes: `keccakRho`, 4 bytes each. -/
 theorem rho_bytes : ∀ j < 25, ∀ i < 4, ProverAsm.Statement.Keccak.rhoBytes[4 * j + i]? =
     some (byteOf (BitVec.ofNat 64 (keccakRho.getD j 0)) i) := by
-  decide +kernel
+  heavy_decide
 
 /-- `PI`'s bytes: `keccakPi`, 8 bytes each. -/
 theorem pi_bytes : ∀ j < 25, ∀ i < 8, ProverAsm.Statement.Keccak.piBytes[8 * j + i]? =
     some (byteOf (BitVec.ofNat 64 (keccakPi j)) i) := by
-  decide +kernel
+  heavy_decide
 
 /-- `out`'s position offset: `64 (64 p + b % 64)` for RBX `b < 128` and R14 `64 p`, `p < 25`. -/
 theorem dstF_eq : ∀ b < 128, ∀ p < 25,
     dstF (BitVec.ofNat 64 b) (BitVec.ofNat 64 (64 * p)) = BitVec.ofNat 64 (64 * (64 * p + b % 64)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The bounds check never fails: `64 p ≤ 1599` for `p < 25`. -/
-theorem bound_ok : ∀ p < 25, boundF (BitVec.ofNat 64 (64 * p)) = false := by decide +kernel
+theorem bound_ok : ∀ p < 25, boundF (BitVec.ofNat 64 (64 * p)) = false := by heavy_decide
 
 theorem wX_facts : wX.S0.reg .rbx = some (.load 0 40960 8) ∧ wX.S0.reg .r14 = some (.load 0 40968 8) ∧
     wX.S0.reg .r15 = some (.load 0 40976 8) ∧ wX.S0.reg .rsp = some (.ptr 0 40992) ∧
     Keeps wX.S0 [.rbp, .r12, .r13] = true ∧ wX.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 end
 

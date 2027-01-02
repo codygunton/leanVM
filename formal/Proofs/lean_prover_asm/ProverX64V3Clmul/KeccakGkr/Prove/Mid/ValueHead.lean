@@ -53,7 +53,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's addresses** in `prove`'s frame and blocks. -/
 def valE (c : Call) (g : Nat → BitVec 64) : VEnv where

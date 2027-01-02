@@ -60,7 +60,7 @@ theorem eval_entry [Host] {c : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : Mach
   rw [hl, he, m24_eval]; rfl
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.rt0 (hx : Ok x) : Rt x x.m0 :=
   ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun _ h ↦ .inl h, fun _ hb ↦ (by cases hb), fun _ _ hu ↦ hu, rfl, rfl⟩

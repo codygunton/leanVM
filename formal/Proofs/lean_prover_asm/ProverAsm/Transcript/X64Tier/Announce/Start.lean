@@ -28,9 +28,9 @@ open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {iv pi : Digest256} {m m1 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {iv pi : Digest256} {m m1 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What `ProverState::new` writes: a byte of the stack or of a frame's slot. -/
 theorem init_write (hnw : NoWrap (rspOf m) 2888) {p : BitVec 64}
     (hp : scratch m S p ∨ InRegions (initFrame m) p) :

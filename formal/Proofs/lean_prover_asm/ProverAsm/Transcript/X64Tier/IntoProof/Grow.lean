@@ -100,7 +100,7 @@ theorem byteOf_bytes (x : BitVec 64) : byteOf (UnOp.apply (.bytes 0 1) .W64 x) 0
   omega
 
 /-- A one-byte load's byte `0`. -/
-theorem byteOf_load1 [Kraken.Labels] {env : Env} {r : Nat} {b : UInt8}
+theorem byteOf_load1 [Host] {env : Env} {r : Nat} {b : UInt8}
     (h : env.mem0.get? (env.base r) = some b) : byteOf (env.load r 0 1) 0 = b := by
   rw [byteOf_load (by omega) (by omega)]
   simpa using congrArg (·.getD 0) h
@@ -116,7 +116,7 @@ theorem r6_rdx : w6.S1.reg .rdx =
     some (.ite (.cmp .eq .W64 rdx6 (.lit 0)) (.lit 18446744073709551615) rdx6) := by decide +kernel
 
 /-- `x`, or `-1` where `x` is `0`: at least `1`. -/
-theorem one_le_ite [Kraken.Labels] (env : Env) (e : Sym) :
+theorem one_le_ite [Host] (env : Env) (e : Sym) :
     1 ≤ ((Sym.ite (.cmp .eq .W64 e (.lit 0)) (.lit 18446744073709551615) e).eval env).toNat := by
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64]
   split
@@ -128,7 +128,7 @@ theorem one_le_ite [Kraken.Labels] (env : Env) (e : Sym) :
     · exact h1
 
 /-- `x`, or `-1` where `x` is `0`: it is `x` if that is not `0`. -/
-theorem ite_of_ne [Kraken.Labels] (env : Env) (e : Sym) (h : e.eval env ≠ 0) :
+theorem ite_of_ne [Host] (env : Env) (e : Sym) (h : e.eval env ≠ 0) :
     (Sym.ite (.cmp .eq .W64 e (.lit 0)) (.lit 18446744073709551615) e).eval env = e.eval env := by
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64]
   split
@@ -166,7 +166,7 @@ theorem ofNat_toNat_of_le {n : Nat} {x : BitVec 64} (h : n ≤ x.toNat) :
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt h x.isLt)
 
 /-- A byte of a one-range limit, as `toNat`. -/
-theorem inLim_one [Kraken.Labels] {E : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat}
+theorem inLim_one [Host] {E : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat}
     (hb : E.regions[r]? = some (b, sz)) {p : BitVec 64} (h : InLim E [(r, lo, hi)] p) :
     b.toNat + lo ≤ p.toNat ∧ p.toNat < b.toNat + hi := by
   obtain ⟨q, hq, b', sz', hb', h1, h2⟩ := h
@@ -192,7 +192,7 @@ theorem take_succ_getD {l : List UInt8} {j : Nat} (hj : j < l.length) :
   rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {freed : List Region}
+variable [Host] {rt : Runtime} {σ0 : RtState} {h : PsHeap} {m0 : MachineData} {freed : List Region}
   {d : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState} {hp : VecHdr}
 
 /-- **The proof's header, loaded**: at an environment whose region 1 is `ps` and whose memory

@@ -63,7 +63,7 @@ theorem toNat_add_of {a : BitVec 64} {k : Nat} (h : a.toNat + k < 2 ^ 64) :
 /-- The copy's run: `start + len ≤ msg_len` for a task of `replicate`. -/
 theorem start_add_len_le {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.replicas) :
     c.start t + c.len t ≤ c.msgLen := by
-  have : c.start t < c.msgLen := Replicate.Run.start_lt (R := ⟨0, c, {}⟩) ht hR
+  have : c.start t < c.msgLen := Replicate.Run.start_lt (R := ⟨0, c, {fsBase := 0}⟩) ht hR
   unfold Capture.len
   omega
 
@@ -72,7 +72,7 @@ theorem start_add_len_le {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.
 
 theorem off_add_len_le {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.replicas) :
     copyOff c t + c.len t ≤ c.replicas * c.msgLen :=
-  Replicate.Run.off_add_len_le_win (R := ⟨0, c, {}⟩) ht hR
+  Replicate.Run.off_add_len_le_win (R := ⟨0, c, {fsBase := 0}⟩) ht hR
 
 /-- **Task `t`'s region**, numerically: not skipped, the bytes `8 off` to `8 (off + len)` of the window. -/
 theorem taskReg_iff {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.replicas)
@@ -80,7 +80,7 @@ theorem taskReg_iff {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.repli
     taskReg c t p ↔ ¬ c.Skip t ∧ c.dst.toNat + 8 * copyOff c t ≤ p.toNat ∧
       p.toNat < c.dst.toNat + 8 * (copyOff c t + c.len t) := by
   have h1 := off_add_len_le ht hR
-  have h2 : c.start t < c.msgLen := Replicate.Run.start_lt (R := ⟨0, c, {}⟩) ht hR
+  have h2 : c.start t < c.msgLen := Replicate.Run.start_lt (R := ⟨0, c, {fsBase := 0}⟩) ht hR
   have hl : 0 < c.len t := by unfold Capture.len chunk; omega
   have hwb : c.winBytes = 8 * (c.replicas * c.msgLen) := rfl
   have e : c.copyDst t = c.dst + BitVec.ofNat 64 (8 * copyOff c t) := rfl
@@ -111,7 +111,7 @@ theorem taskSz_le (c : Capture) (t : Nat) : taskSz c t ≤ 2 ^ 64 := by
   by_cases hs : c.inPlace = true ∧ t % c.replicas = 0
   · rw [ite_eq_left hs]; omega
   · rw [ite_eq_right hs]
-    have : c.len t ≤ chunk := Replicate.Run.len_le (R := ⟨0, c, {}⟩) t
+    have : c.len t ≤ chunk := Replicate.Run.len_le (R := ⟨0, c, {fsBase := 0}⟩) t
     unfold chunk at this; omega
 
 /-- **Replicate's tasks are tasks on disjoint regions**, none holding a byte of the word at `cell`. -/
@@ -123,7 +123,7 @@ theorem taskRegions {c : Capture} (B : Nat → UInt8) (hR : 0 < c.replicas)
     (fun t ht i hi hp ↦ hcell i hi (taskReg_win ht hR hw hp))
   · exact taskSz_le c t
   · have ha : copyOff c t + c.len t ≤ copyOff c t' ∨ copyOff c t' + c.len t' ≤ copyOff c t :=
-      Replicate.Run.off_apart (R := ⟨0, c, {}⟩) ht ht' hR hne
+      Replicate.Run.off_apart (R := ⟨0, c, {fsBase := 0}⟩) ht ht' hR hne
     have e1 := (taskReg_iff ht hR hw p).mp hp
     have e2 := (taskReg_iff ht' hR hw p).mp hp'
     omega
@@ -297,7 +297,7 @@ theorem tasksRun_window {c : Capture} {d : DataMem} {numNtts firstRow held msgRo
           rw [taskReg_iff ht' (by omega) hw, toNat_add_of hbnw] at hr
           obtain ⟨hs', h1, h2⟩ := hr
           have hsl : c.start t' < c.msgLen :=
-              Replicate.Run.start_lt (R := ⟨0, c, {}⟩) ht' (show 0 < c.replicas by omega)
+              Replicate.Run.start_lt (R := ⟨0, c, {fsBase := 0}⟩) ht' (show 0 < c.replicas by omega)
           have hle : c.len t' ≤ c.msgLen - c.start t' := Nat.min_le_right _ _
           apply hs'
           refine ⟨hip, ?_⟩

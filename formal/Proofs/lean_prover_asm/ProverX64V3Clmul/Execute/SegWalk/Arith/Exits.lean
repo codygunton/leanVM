@@ -97,7 +97,7 @@ theorem res_addr (c : Ctx) (j : Nat) :
   rw [show 200 + j = (192 + j) + 8 by omega, c.slot_eq, Ctx.slot, BitVec.add_assoc,
     ← BitVec.ofNat_add]
 
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData} {S : SState}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData} {S : SState}
 
 /-- **The frame's bytes copied** from region `0`'s `200 + o` to the result's `o`: those of the
 error at `192(%rsp)`. -/

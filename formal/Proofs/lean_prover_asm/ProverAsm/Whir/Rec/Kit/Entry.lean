@@ -21,20 +21,20 @@ open LeanVM.Parameters
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 : MachineData} {q : BitVec 64}
 
 /-- The blocks that the call takes. -/
 local notation "taken" => a.owned ++ a.psBufs.blocks
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_append {l l' : List (BitVec 64 × Nat)} : InRegions (l ++ l') q ↔ InRegions l q ∨ InRegions l' q :=
   ⟨fun ⟨r, hr, h⟩ ↦ (List.mem_append.mp hr).imp (fun hr ↦ ⟨r, hr, h⟩) fun hr ↦ ⟨r, hr, h⟩,
     fun h ↦ h.elim (fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_left _ hr, h⟩) fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_right _ hr, h⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ps_region : (a.ps, 288) ∈ a.regions := by simp [RecArgs.regions]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState` and the taken blocks are among the call's regions. -/
 theorem region_of {r : BitVec 64 × Nat} (h : r ∈ (a.ps, 288) :: taken) : r ∈ a.regions ++ a.owned ++ a.psBufs.blocks := by
   rw [List.append_assoc]
@@ -122,7 +122,7 @@ theorem ro_of (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage
   have h := hI.ro.1 r hr
   refine ⟨h.own q hq, fun hx ↦ (inRegions_append.mp hx).elim (h.scratch q hq) fun ⟨b, hb, hq'⟩ ↦ hoff r hr b hb q hq hq', h.shared q hq, fun e ↦ hI.ro.2 r hr (e ▸ hq)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `first_nonce`'s tables are among the callees'. -/
 theorem firstNonce_sub {t : Label × List UInt8} (ht : t ∈ Keccak.firstNonceTables) : t ∈ recTables ++ calleeTables :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ ht))

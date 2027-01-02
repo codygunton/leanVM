@@ -65,6 +65,7 @@ def σW : RtState := ⟨fun _ ↦ False, blW, fun _ ↦ 0, fun _ ↦ 0, fun _ �
 
 /-- RSP `0x40000008`, the value at RDI. -/
 def mW : MachineData where
+  fsBase := 0
   regs := { rsp := 0x40000008, rdi := 0x50000000 }
   dmem := dW
 

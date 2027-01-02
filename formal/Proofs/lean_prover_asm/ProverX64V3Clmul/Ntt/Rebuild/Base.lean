@@ -128,7 +128,7 @@ theorem Frame.cons {w : Nat × BitVec 64} (h : Frame ws m0 d) (hw : WordAt d (fr
     · exact h.words v hv, h.ret⟩
 
 /-- A word of the frame, as a walk loads it. -/
-theorem Frame.load [Kraken.Labels] {env : Env} (h : Frame ws m0 env.mem0) (hb : env.base 0 = fr m0 0) {o : Nat}
+theorem Frame.load [Host] {env : Env} (h : Frame ws m0 env.mem0) (hb : env.base 0 = fr m0 0) {o : Nat}
     {v : BitVec 64} (hw : (o, v) ∈ ws) : env.load 0 o 8 = v := by
   have e : env.load 0 o 8 = BitVec.ofNat 64 v.toNat := ProverX64V3Clmul.Trace.eval_load (by
     have e := h.words _ hw
@@ -185,7 +185,7 @@ theorem low_in (h0 : StackOk m0 N) (hN : 368 ≤ N) {q : BitVec 64} (hq : InRang
   exact low_stk h0 hN hq
 
 /-- A word of the frame, as a walk at `run_layers`' call loads it. -/
-theorem Frame.loadLow [Kraken.Labels] {env : Env} {ws : List (Nat × BitVec 64)} (h : Frame ws m0 env.mem0)
+theorem Frame.loadLow [Host] {env : Env} {ws : List (Nat × BitVec 64)} (h : Frame ws m0 env.mem0)
     (hb : env.base 0 = lowB m0) {o : Nat} {v : BitVec 64} (hw : (o, v) ∈ ws) : env.load 0 (48 + o) 8 = v := by
   have e : WordAt env.mem0 (fr m0 o) 8 v.toNat := h.words (o, v) hw
   have ea : env.base 0 + BitVec.ofNat 64 (48 + o) = fr m0 o :=

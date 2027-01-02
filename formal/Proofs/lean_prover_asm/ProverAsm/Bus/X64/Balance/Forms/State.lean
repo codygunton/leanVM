@@ -21,7 +21,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {X : XFacts}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {X : XFacts}
     {σ : RtState} {L : List (BitVec 64 × Nat)}
   {g : Nat → BitVec 64}
 
@@ -46,7 +46,7 @@ theorem input_byte (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.inp
   exact ⟨hmp, hno, hsc⟩
 
 /-- **The state's facts across a leaf** that writes `LimOk` ranges; the blocks' bytes outside them kept. -/
-theorem StateOk.leaf [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
+theorem StateOk.leaf {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {E : List Nat}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel σ0.own))
     (hreg : RegOk σ0 S m0 A E g L) (hs : StateOk rt S σ0 m0 a X σ L g st.data)
@@ -72,7 +72,7 @@ out the block of `n` bytes at `p` or fails (`p = 0`); the old blocks' bytes kept
 theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d1 d2 : MachineData}
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) (hs : StateOk rt S σ0 m0 a X σ L g d1) {σ1 : RtState}
     (hpost : RtPost rt Sr σ σ1 (fun _ ↦ False) d1 d2) (hhole : HoleKept d1 d2) {p : BitVec 64} {n : Nat} (hn : 0 < n)
-    (hal : (p = 0 ∧ σ1.live = σ.live) ∨
+    (hal : (p = 0 ∧ σ1.live = σ.live ∧ Host.refuses) ∨
       (p ≠ 0 ∧ Handed Sr σ σ1 (fun _ ↦ False) d1 d2 p n ∧ σ1.live = (p, n) :: σ.live))
     {g' : Nat → BitVec 64} (hg : ∀ j, XGhost j → g' j = g j) :
     StateOk rt S σ0 m0 a X σ1 (got p n ++ L) g' d2 ∧ ∀ q, InBlk L q → d2.dmem.get? q = d1.dmem.get? q := by
@@ -80,7 +80,7 @@ theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   have hkl : KeepsLive σ σ1 := fun b hb => by
-    rcases hal with ⟨-, he⟩ | ⟨-, -, he⟩ <;> rw [he]
+    rcases hal with ⟨-, he, -⟩ | ⟨-, -, he⟩ <;> rw [he]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hown1 : ∀ q, σ1.own q → σ.own q ∨ d1.dmem.get? q = none := fun q hq => by
@@ -155,7 +155,7 @@ theorem StateOk.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {
     · have := hk0.getRt hnq hmq
       rw [Option.isNone_iff_eq_none.mp hc] at this
       cases this
-  · rcases hal with ⟨-, he⟩ | ⟨-, hH, he⟩ <;> rw [he] at hb
+  · rcases hal with ⟨-, he, -⟩ | ⟨-, hH, he⟩ <;> rw [he] at hb
     · exact hfh.2 b hb hb0 x hx
     · rcases List.mem_cons.mp hb with rfl | hb
       · have hr := (inRange_iff hH.2.1).mp hx

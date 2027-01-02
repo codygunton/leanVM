@@ -30,7 +30,7 @@ open ProverAsm.Bus.X64.BalanceCallees.TasksNext (Gives Bad)
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} {n : Nat}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} {n : Nat}
 
 /-- What a callee with `n` bytes of stack asks of a region. -/
 structure Fit (σ' : RtState) (m : MachineData) (n : Nat) (r : BitVec 64 × Nat) : Prop where
@@ -196,7 +196,7 @@ theorem Body.reserve {k k' kf Sr size n o : Nat} {h : VecHdr} {R' : List (BitVec
     rw [hsi] at q5 q8
     rw [hdx] at q5
     exact cont σ'' h' st2 p1 q1 q2 q3 q4 q5.1 q6 q7 q8 (hs.trans hs2)
-  · exact .done _ (hR st2 (refused_sub hj reserve_callee hs hpc hs2 (.of_raw p1 p2)))
+  · exact .done _ (hR st2 (refused_sub hj reserve_callee hs hpc hs2 (.of_raw p1 p2.1 p2.2)))
 
 end
 

@@ -163,7 +163,7 @@ theorem post_of_k {σ : RtState} {mm : Mem GPow} {h : GPowHdr} {tb : Option GPow
 omit [Host] in
 /-- **The precondition from the walk's representation**: the `Mem` as `SegRun.MemAt` keeps it (the
 walk's `Held.mem.mem`), `Cell::UNWRITTEN` as `KeccakConsts` (`Held.wconsts`). -/
-theorem HeapFullPre.of_mem [Kraken.Labels] {σ : RtState} {pt : VecHdr} {pg : Nat → BitVec 64}
+theorem HeapFullPre.of_mem [Host] {σ : RtState} {pt : VecHdr} {pg : Nat → BitVec 64}
     {ctrl : BitVec 64} {lt : ProverAsm.Model.Segments.RawTable (List Nat)} {mm : Mem GPow}
     {h : GPowHdr} {tb : Option GPowHdr} {m : MachineData} (Hc : HeapCore rt S σ h mm.g tb m)
     (hm : SegRun.MemAt m.dmem (reg m .rsi) pt pg ctrl lt mm) (hk : WalkMem.KeccakConsts m.dmem)

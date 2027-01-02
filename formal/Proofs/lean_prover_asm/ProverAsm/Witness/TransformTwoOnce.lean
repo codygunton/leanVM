@@ -53,7 +53,7 @@ public section
 theorem inTask_index : inTaskTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {e : Int64} {S : Nat}
+variable [Host] [End] {G C : Label → Nat} {e : Int64} {S : Nat}
 
 /-! ## Bytes that the call does not write -/
 
@@ -113,7 +113,7 @@ theorem it_caller (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
 
 /-! ## The clauses -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The bytes of the sink's `call` slot. -/
 theorem slot_at {q : BitVec 64} (h : InRange ((aT e).sink.vtable + BitVec.ofNat 64 vtableCall) 8 q) :
     0x20006028 ≤ q.toNat ∧ q.toNat < 0x20006030 := rgN (A := 0x20006028) (n := 8) h (by decide)

@@ -37,7 +37,7 @@ def leaves (leaf : Nat → Sym) (b : Nat) (h : Bool) : List (Sym × Bool) :=
 theorem half_zero (h : Bool) : half 0#64 h = 0#32 := by
   cases h <;> rfl
 
-theorem xorH_leaves [Kraken.Labels] (env : Env) (leaf : Nat → Sym) (b : Nat) (h : Bool) :
+theorem xorH_leaves [Host] (env : Env) (leaf : Nat → Sym) (b : Nat) (h : Bool) :
     xorH env (leaves leaf b h) = half (bsum (fun i ↦ (leaf i).eval env) b) h := by
   unfold leaves bsum
   generalize List.range 8 = l

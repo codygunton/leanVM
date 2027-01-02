@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps7
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopKit
 public import ProverAsm.Runtime.X64.CallRule
@@ -48,25 +49,26 @@ structure PartG (g1 : Nat → BitVec 64) (h : PartHdr) (part : List (String × N
   iLen : g 89 = BitVec.ofNat 64 part.2.1.length
 
 /-- **At the loop's head** (492): the part's slot at `a` (ghost 55). -/
-structure PHead [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PHead [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (a : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop extends PAft c g0 bl M g d where
   part : g 55 = a
 
 /-- **At 861**: a part without names. -/
-structure PIds0 [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PIds0 [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (h : PartHdr) (part : List (String × Nat) × List Nat × Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   hdr : PartG g1 h part g
   none : part.1.length = 0
 
 /-- **After `malloc(4 n)`** (514): its result (ghost 72), a new block unless null. -/
-structure PIdRet [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PIdRet [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (h : PartHdr) (part : List (String × Nat) × List Nat × Bool) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   df : d.df = false
   ghosts : ∀ j < 53, g j = g0 j
   hdr : PartG g1 h part g
   some : part.1.length ≠ 0
+  null : g 72 = 0 → Host.refuses
   rt : g 72 ≠ 0 → ∃ σ', c.fr.RtNow σ' ((g 72, 4 * part.1.length) :: bl) d
   new : g 72 ≠ 0 → (g 72, 4 * part.1.length) ∉ bl
   mem : M d.dmem
@@ -83,7 +85,7 @@ theorem σPart_off {j : Nat} (h : j < 72) (h' : j ≠ 67) : σPart.lookup j = no
     omega
 
 section
-variable [Kraken.Labels] {E : Env} {d : DataMem} {a : BitVec 64}
+variable [Host] {E : Env} {d : DataMem} {a : BitVec 64}
 
 /-- A word of the window at region 12, loaded. -/
 theorem load12 (hb : E.base 12 = a) (hd : E.mem0 = d) {o n v : Nat} (hw : WordAt d (a + BitVec.ofNat 64 o) n v) :
@@ -247,6 +249,7 @@ theorem lp79_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Ma
               iPtr := l32
               iLen := l40 }
           some := h0
+          null := fun h ↦ ProverAsm.Runtime.cause_of_null hcase h
           rt := fun hne ↦ ?_
           new := fun hne hmem ↦ ?_
           mem := hM _ _ (fun _ hh ↦ held_call he hrt1 hrsp1 hkm hpost hh) hmem1 }

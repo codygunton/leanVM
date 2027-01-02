@@ -58,7 +58,7 @@ theorem shr_lit72 (x : BitVec 64) {j : Nat} (hj : j < 72) : BinOp.apply .shr .W6
   rfl
 
 section
-variable [Kraken.Labels] {env : Env} {v : ℕ → BitVec 64} {s : E}
+variable [Host] {env : Env} {v : ℕ → BitVec 64} {s : E}
 
 /-- The byte `j` of the words `v`. -/
 theorem zZ_val (hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = v t) {j : Nat} (hj : j < 72) : ((zZ j).eval env).toNat = (v (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff := by

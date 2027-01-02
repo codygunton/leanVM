@@ -140,7 +140,7 @@ private def offExec (G : List Directive) : Bool := match G with
   | .label l :: _ => l != ProverX64V3Clmul.Prove.CpuProveExecution.entryLabel
   | _ => false
 
-private theorem off_fills : fillBodies.all offExec = true := by decide +kernel
+private theorem off_fills : fillBodies.all offExec = true := by heavy_decide
 
 public section
 

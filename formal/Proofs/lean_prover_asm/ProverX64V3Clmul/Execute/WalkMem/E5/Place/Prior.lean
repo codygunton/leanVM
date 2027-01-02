@@ -66,7 +66,7 @@ theorem zeroWord_reads {s : LS} {i : Nat} (hi : i < 24) :
 
 omit [Host] in
 /-- A condition `condIs` took holds. -/
-theorem condIs_eval [Kraken.Labels] {env : Env} {lf : Leaf} (hcs : CondsOk env lf.conds)
+theorem condIs_eval [Host] {env : Env} {lf : Leaf} (hcs : CondsOk env lf.conds)
     {cnd : SBool} {b : Bool} (h : condIs lf cnd b = true) : cnd.eval env = b := by
   simp only [condIs, hasC, Bool.or_eq_true, decide_eq_true_eq] at h
   rcases h with h | h

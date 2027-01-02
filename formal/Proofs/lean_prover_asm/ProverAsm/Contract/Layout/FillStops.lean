@@ -52,7 +52,7 @@ theorem OpsFit.stop [Kraken.Labels] {tr : Trace} {prog : Array Op} (h : OpsFit t
 
 /-- **Stops that a dispatch may have**: a fill's run ends at stops `Stp'` that a dispatch's claims may reach
 (`StopsOk`), each of them in `Stp`: none, or every stop entry. -/
-theorem FillStop.dispatch [Kraken.Labels] {tr : Trace} {prog : Array Op} {Stp : MachineState → Prop}
+theorem FillStop.dispatch [Host] {tr : Trace} {prog : Array Op} {Stp : MachineState → Prop}
     (h : FillStop tr prog Stp) : ∃ Stp', StopsOk Stp' ∧ FillStop tr prog Stp' ∧ ∀ st, Stp' st → Stp st :=
   h.ok.elim (fun h => ⟨fun _ => False, ⟨fun _ h => h.elim, .inl fun _ h => h.elim⟩, h.stop _, fun _ h => h.elim⟩)
     fun h => ⟨AtStop, ⟨fun _ h => h, .inr fun _ h => ⟨resumeUnwindLabel, by simp [resumeUnwindLabel, stopEntries], h⟩⟩,

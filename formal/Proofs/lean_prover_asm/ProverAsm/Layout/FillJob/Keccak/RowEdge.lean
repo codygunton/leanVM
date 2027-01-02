@@ -105,7 +105,7 @@ theorem cstTab_mem {r : Nat} (h7 : 7 ≤ r) (h21 : r < 21) : cstTab r ∈ tableF
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
       exact List.getElem_mem hi
 
-theorem cstTab_base [Kraken.Labels] (y : FillEnv) (m0 : MachineData) :
+theorem cstTab_base [Host] (y : FillEnv) (m0 : MachineData) :
     ∀ r, 7 ≤ r → r < 21 → baseG r ∈ keepG ∧ startG y m0 (baseG r) = addrOf (cstTab r).1
   | 7, _, _ | 8, _, _ | 9, _, _ | 10, _, _ | 11, _, _ | 12, _, _ | 13, _, _ | 14, _, _ | 15, _, _ | 16, _, _
   | 17, _, _ | 18, _, _ | 19, _, _ | 20, _, _ => ⟨by decide, rfl⟩

@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 
 /-- **A table the run allocated**: `2^rr.length` entries of 24 bytes at `a`, live in `σc`, made of
 bytes `Born` at `m0`, off the scratches' lines `linesc`, holding `eq(rr, ·)` in `d`. -/
-structure Table [Kraken.Labels] (σ : RtState) (m0 : MachineData) (X : Disp) (σc : RtState)
+structure Table [Host] (σ : RtState) (m0 : MachineData) (X : Disp) (σc : RtState)
     (linesc : Nat → BitVec 64 × Nat) (d : DataMem) (a : BitVec 64) (rr : List E) : Prop where
   live : (a, 24 * 2 ^ rr.length) ∈ σc.live
   born : ∀ i < 24 * 2 ^ rr.length, Born σ m0 (a + BitVec.ofNat 64 i)
@@ -128,7 +128,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
 
@@ -254,14 +254,14 @@ theorem Mid.areaRo_inner (h : Mid rt S σ X lines r m0 σc lines m)
     obtain ⟨h1, h2, h3⟩ := AreaRo.off ha (i := o + i) (by omega)
     exact ⟨h.not_ownW h1 h2 h3, h.not_W h1 h2 h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Apart, smaller.** -/
 theorem Apart.shrink {a b : BitVec 64} {n m n' m' : Nat} (h : Apart a n b m) (ha : n' ≤ n)
     (hb : m' ≤ m) : Apart a n' b m' := by
   unfold Apart at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `malloc`'s size `24 · 2^n`, for `n ≤ 49`, is positive. -/
 theorem size_pos {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 (24 * 2 ^ n)) (hn : n ≤ 49) :
     0 < x.toNat := by
@@ -304,10 +304,10 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
     hQ _ (hNam.stop (e := Host.addrOf (k + 36)) (by simp [fillCalls]) (hpc1.trans h.ret) h.ret (hG h0) hr hs)
   have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ1.live := fun i hi hpos ↦ by
     have := (hpre.disp.tls i hi).2.1 hpos
-    rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
+    rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
   have hmid1 : Mid rt S σ X lines r m0 σ1 lines st1.data :=
     hmid0.call hpre h.rsp hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb _ _ ↦ by
-      rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll (allocated_fresh hal)
+      rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]) hll (allocated_fresh hal)
   have hrsp1' : rspOf st1.data = fb m0 + 8#64 := by rw [hrsp1, h.rsp]
   have hsv1 := hal.1.1
   -- The walk to `fill_eq_doubling`.
@@ -327,7 +327,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
       EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid1.fb_mapped hpre i hi)) le_rfl (by omega)
         (by rw [hfb]; omega)
     rw [← hr] at hmap
-    exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) hpc hmap
+    exact alloc_of_walk hp wStop445 rfl 8 (.inl stopRdi.1) (by decide) (cause_of_null hal.2.1 (null_of_cond hc0.1)) hpc hmap
       (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨null_of_cond hc0.1, h⟩
   · -- `low` handed out: `fill_eq_doubling(r, 10, low, 1024)`.
     obtain ⟨hm, hc, hpc, hret2⟩ := h2
@@ -565,11 +565,11 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} (hm
       hQ _ (hNam.stop (e := Host.addrOf (k + 62)) (by simp [fillCalls]) (hpc5.trans hret4) hret4 (hG h0) hr hs)
     have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ2.live := fun i hi hpos ↦ by
       have := (hmid4.disp.tls i hi).2.1 hpos
-      rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
+      rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]
     have hmid5 : Mid rt S σ X lines r m0 σ2 lines st5.data :=
       hmid4.call hpre hrsp4' hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ by
         have := hmid4.live b hb hpos hne
-        rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll (allocated_fresh hal)
+        rcases hal.2 with ⟨-, he, -⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [this]) hll (allocated_fresh hal)
     have hrsp5' : rspOf st5.data = fb m0 + 8#64 := by rw [hrsp5, hrsp4']
     have hsv5 := hal.1.1
     -- The frame's words above the return slot, kept by `malloc`.
@@ -590,7 +590,7 @@ theorem high_spec (hp : Placed code k) {G : Label → MachineState → Prop} (hm
         EqTabSer.Mapped.sub (fun i hi ↦ hk56 _ (hmid5.fb_mapped hpre i hi)) le_rfl (by omega)
           (by rw [hfb]; omega)
       rw [← hr] at hmap
-      exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) hpc6 hmap
+      exact alloc_of_walk hp wStop449 rfl 8 (.inl stopRdi.2) (by decide) (cause_of_null hal.2.1 (null_of_cond hc0.1)) hpc6 hmap
         (by rw [hr]; unfold NoWrap; rw [hfb]; omega) fun st h ↦ .inr ⟨null_of_cond hc0.1, h⟩
     · -- `high` handed out: the recursive `fill_eq_table(r + 240, n - 10, high, 2^(n - 10))`.
       obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6

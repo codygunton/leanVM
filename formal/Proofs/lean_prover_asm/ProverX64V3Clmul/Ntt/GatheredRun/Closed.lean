@@ -41,6 +41,10 @@ structure NumPlaced [Host] (kf kl k0 k1 k2 kt : Nat) : Prop where
 section
 variable [Host] {kf kl k0 k1 k2 kt : Nat}
 
+/-- The same code, with another cause of a refused request. -/
+theorem NumPlaced.because (P : NumPlaced kf kl k0 k1 k2 kt) (short : Prop) : @NumPlaced (Host.because short) kf kl k0 k1 k2 kt := by
+  because_of P at short
+
 /-- **`run_layers` within the caller's bytes**, for a table of its own dimension. -/
 theorem NumPlaced.wide (P : NumPlaced kf kl k0 k1 k2 kt) {N0 : Nat} (hN : 1824 ≤ N0) : RunLayersWide N0 :=
   ProverAsm.Commit.X64.RunLayers.Wide.run_layers_wide (NL := 1600) P.layers (oct_in P.oct P.twiddle (Nat.le_refl _))
@@ -77,7 +81,7 @@ theorem dispatch_lanes_placed (P : NumPlaced kf kl k0 k1 k2 kt) {y : GJob} (hd :
       (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
-  dispatch_tasks hd hA hk hkr hka hkf (P.loopCalls hk (Nat.le_refl _)) hL htk hgp hg (by omega) hroom hn hm hstop hS
+  dispatch_tasks hd hA hk hkr hka hkf (fun short => @NumPlaced.loopCalls (Host.because short) _ _ _ _ _ _ (P.because short) _ _ hk (Nat.le_refl _)) hL htk hgp hg (by omega) hroom hn hm hstop hS
 
 /-- **A dispatch of the job of a pass on the window**, from the placed code. -/
 theorem dispatch_win_placed (P : NumPlaced kf kl k0 k1 k2 kt) {κ : SrcKind} [κ.Win] {y : GJob κ}

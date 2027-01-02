@@ -30,7 +30,7 @@ set_option Elab.async false
 def LowStack (S F : Nat) (m : MachineData) (q : BitVec 64) : Prop := InRange (rspOf m - BitVec.ofNat 64 S) (S - F) q
 
 /-- **The regions `rs` are the function's own**: mapped, off the stack below the frame, apart from each other; it may write those not in `ro`. -/
-structure OwnRs [Kraken.Labels] (S F : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat) :
+structure OwnRs [Host] (S F : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat) :
     Prop where
   noWrap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), rs[r]? = some (b, n) → NoWrap b n
   own : ∀ (r : Nat) (b : BitVec 64) (n : Nat), rs[r]? = some (b, n) → ∀ i < n, AllocRd S R W m [] (b + BitVec.ofNat 64 i) ∧
@@ -128,7 +128,7 @@ end
 /-! ## The regions -/
 
 section
-variable [Kraken.Labels] {S F : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+variable [Host] {S F : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
   {r n i : Nat} {b q : BitVec 64}
 
 /-- A byte of the claim's own is still data memory at a cut. -/
@@ -248,7 +248,7 @@ end
 theorem BlocksMapped.kept {d d' : DataMem} {cs : List (BitVec 64 × Nat)} (h : BlocksMapped d cs) (hk : Kept d d') : BlocksMapped d' cs :=
   fun b hb ↦ ⟨(h b hb).1, (h b hb).2.1, fun i hi ↦ hk _ ((h b hb).2.2.1 i hi), (h b hb).2.2.2⟩
 
-theorem NewBlock.blocks [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {d : DataMem}
+theorem NewBlock.blocks [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {d : DataMem}
     {p : BitVec 64} {n : Nat} (h : NewBlock S R W m bs d p n) : BlocksMapped d [(p, n)] := fun b hb ↦ by
   obtain rfl := List.mem_singleton.mp hb
   exact ⟨h.ne, h.pos, h.mapped, h.noWrap, h.top⟩

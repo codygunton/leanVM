@@ -63,7 +63,7 @@ def swapOk (sz m : Nat) (ws : List Write) : Bool :=
 def swapLim (sz m : Nat) : List (Nat × Nat × Nat) := [(1, 0, sz * m), (2, 0, sz * m)]
 
 section
-variable [Kraken.Labels] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz m : Nat}
+variable [Host] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz m : Nat}
 
 /-- **A swap leaf**: from `revK xs k` to `revK xs (k + m)`, the writes inside the slice. -/
 theorem swap_leaf (h8 : sz % 8 = 0) (hmv : Moves At sz) {E : Env} {Sy : SState} {d' : DataMem}

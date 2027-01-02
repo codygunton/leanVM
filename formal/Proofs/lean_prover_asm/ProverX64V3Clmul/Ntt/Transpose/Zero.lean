@@ -28,16 +28,16 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At `.L…_16`** (`c117`): the growth's facts at ghost `73`, and ghost `69` the same. -/
-def P117 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P117 [Host] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PG x 73 l g d ∧ g 69 = g 73
 
 /-- **After `memset`** (`c132`): the growth's facts at ghost `73`, ghost `72` the buffer. -/
-def P132 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P132 [Host] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PG x 73 l g d ∧ l.1 = g 72
 
 /-- **At the last new line** (`c138`): the tile's facts, the scratch borrowed at lines `l` enough for
 the tile, the line `need - 1` (ghost `46`) at ghost `45`. -/
-def P138 [Kraken.Labels] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P138 [Host] (x : Ctx) (l : BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   TS x g d ∧ ∃ len, RtIn x d l len (2 ^ 64 - 1) ∧ needOf x ≤ l.2 ∧ len * 8 < x.c.chunk ∧
     g 46 = BitVec.ofNat 64 (needOf x - 1) ∧ g 45 = l.1 + BitVec.ofNat 64 (64 * (needOf x - 1))
 
@@ -62,7 +62,7 @@ theorem ScratchF.setLen {d d' : DataMem} {c : BitVec 64} {l : BitVec 64 × Nat} 
     fun i hi ↦ hk _ (hmap i hi), fun i hi ↦ hk _ (hcm i hi), hcnw⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `v << 6`, `v` a line's index. -/
 theorem shl6_eval {env : Env} {v : Sym} {i : Nat} (hv : v.eval env = BitVec.ofNat 64 i) :
@@ -82,7 +82,7 @@ theorem shl3_eval {env : Env} {v : Sym} {i : Nat} (hv : v.eval env = BitVec.ofNa
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mod_mul_mod,
     Nat.mul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A 32-aligned address's low five bits. -/
 theorem and31 {a : BitVec 64} (h : a.toNat % 32 = 0) : (a &&& BitVec.ofNat 64 31).toNat = 0 := by
   rw [BitVec.toNat_and, show (BitVec.ofNat 64 31).toNat = 2 ^ 5 - 1 from rfl,
@@ -97,7 +97,7 @@ theorem gt_false {env : Env} {a b : Sym}
     beq_eq_false_iff_ne, BitVec.ult, decide_eq_false_iff_not] at h
   exact h.2 (BitVec.eq_of_toNat_eq (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `~a + b`, `a < b`: `b - a - 1`. -/
 theorem not_add_ofNat {a b : Nat} (hab : a < b) (hb : b < 2 ^ 64) :
     ~~~(BitVec.ofNat 64 a) + BitVec.ofNat 64 b = BitVec.ofNat 64 (b - a - 1) := by
@@ -107,7 +107,7 @@ theorem not_add_ofNat {a b : Nat} (hab : a < b) (hb : b < 2 ^ 64) :
     Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb, Nat.mod_eq_of_lt (show b - a - 1 < 2 ^ 64 by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `-64 + (a + (b + 64))` is `a + b`. -/
 theorem m64_add (a b : BitVec 64) :
     BitVec.ofNat 64 18446744073709551552 + (a + (b + BitVec.ofNat 64 64)) = a + b := by
@@ -115,7 +115,7 @@ theorem m64_add (a b : BitVec 64) :
     show BitVec.ofNat 64 18446744073709551552 + BitVec.ofNat 64 64 = 0#64 from rfl, BitVec.zero_add,
     BitVec.add_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An 8-byte write's bytes are its value's word. -/
 theorem wordAt_of_write {d : DataMem} {a w : BitVec 64}
     (h : BytesAt d a ((List.range 8).map (Sym.byteOf w))) : WordAt d a 8 w.toNat := by

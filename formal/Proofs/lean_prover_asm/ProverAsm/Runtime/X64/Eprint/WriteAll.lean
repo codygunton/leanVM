@@ -57,7 +57,7 @@ public section
 @[expose] def wsR [Kraken.Labels] : List (BitVec 64 × Nat) := [(addrOf hrkOsFunctions, 8)]
 
 /-- The regions that they read. -/
-@[expose] def rsR [Kraken.Labels] : List (BitVec 64 × Nat) := [(gotAddr "write", 8), (gotAddr "__errno_location", 8), (addrOf hrkOsTable + 16#64, 8)]
+@[expose] def rsR [Host] : List (BitVec 64 × Nat) := [(gotAddr "write", 8), (gotAddr "__errno_location", 8), (addrOf hrkOsTable + 16#64, 8)]
 
 variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {a e : BitVec 64} {m0 : MachineData} {k ki : Nat}
 
@@ -84,11 +84,11 @@ private theorem body_regs {σ : RtState} {m : MachineData} (h : Lp rt S σ0 a m0
     AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (envS 64 m0 wsR rs m vs ret)) body := ⟨h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2, trivial⟩
 
 omit [Host] in
-private theorem gw [Kraken.Labels] : (gotAddr "write", addrOf "write") ∈ writerWords := by simp [writerWords]
+private theorem gw [Host] : (gotAddr "write", addrOf "write") ∈ writerWords := by simp [writerWords]
 omit [Host] in
-private theorem ge [Kraken.Labels] : (gotAddr "__errno_location", addrOf "__errno_location") ∈ writerWords := by simp [writerWords]
+private theorem ge [Host] : (gotAddr "__errno_location", addrOf "__errno_location") ∈ writerWords := by simp [writerWords]
 omit [Host] in
-private theorem gt [Kraken.Labels] : (addrOf hrkOsTable + 16#64, addrOf hrkIsInterrupted) ∈ writerWords := by simp [writerWords]
+private theorem gt [Host] : (addrOf hrkOsTable + 16#64, addrOf hrkIsInterrupted) ∈ writerWords := by simp [writerWords]
 
 section
 variable (H : WriterBase rt S σ0 a m0) (hz : WriterImage) (hS : 64 ≤ S)

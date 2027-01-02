@@ -103,7 +103,7 @@ end
 /-- **The job's bytes at the call of `drain`, for a chunked fill**: `J` (the columns and what the claims read) mapped,
 off `drain`'s stack, the workers' numbers, the pool's bytes and the runtime's state; the columns off what the pool's
 code reads. -/
-theorem words_jobOk [Kraken.Labels] {D : Disp} {J R : BitVec 64 → Prop} (hm : ∀ q, J q → (D.m.dmem.get? q).isSome)
+theorem words_jobOk [Host] {D : Disp} {J R : BitVec 64 → Prop} (hm : ∀ q, J q → (D.m.dmem.get? q).isSome)
     (ho : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q)
     (hf : ∀ q, InColumns cols n q → ¬ D.Fixed q) (hcJ : ∀ q, InColumns cols n q → J q) (hR : ∀ q, R q → J q ∨ CallGot q)
     :
@@ -149,7 +149,7 @@ theorem words_dispatch [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitV
 /-- **The bytes that a dispatch leaves unstated**: `drain`'s stack, the pool's counts, `Free` and the runtime's
 memory.
 -/
-def WordsHole [Kraken.Labels] (S T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
+def WordsHole [Host] (S T : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
     (m : MachineData)
     (q : BitVec 64) : Prop :=
   scratch m (S + drainFrame) q ∨ (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨
@@ -166,7 +166,7 @@ structure WordsEnd (cols : List (BitVec 64)) (w n N : Nat) (val : Nat → Nat �
   same : ∀ p, ¬ Hole p → ¬ InColumns cols (min (N * w) n) p → d'.get? p = d.get? p
 
 /-- **Memory after the dispatch**, from what `words_dispatch` leaves. -/
-theorem words_end [Kraken.Labels] {rt : Runtime} {S T off : Nat} {job : Job} {Free : BitVec 64 → Prop} {σ σ' : RtState}
+theorem words_end [Host] {rt : Runtime} {S T off : Nat} {job : Job} {Free : BitVec 64 → Prop} {σ σ' : RtState}
     {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hnw : ∀ c ∈ cols, NoWrap c (8 * n))
     (hap : (cols.map fun c ↦ (c, 8 * n)).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2))

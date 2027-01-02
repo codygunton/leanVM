@@ -139,6 +139,7 @@ def Thread.status (t : Thread) : StatusFlags :=
 
 /-- The thread's state over the data memory `rs`. -/
 noncomputable def Thread.data (t : Thread) (rs : List Region) : MachineData where
+  fsBase := 0
   regs := t.regs
   zmms := t.zmms
   status := t.status
@@ -235,7 +236,7 @@ def Rec.extra (R : Rec) : List (FlatSec Instr ConstExpr) :=
 /-- **The host of the record**: the pinned functions, the tables, the GOT and the further sections, when the layout
 passes `structuralOkExt`. -/
 def Rec.host (R : Rec) : Option Host :=
-  if h : R.layout.structuralOkExt R.spec R.extra = true then some (mkX64HostExt R.spec R.layout R.extra h)
+  if h : R.layout.structuralOkExt R.spec R.extra = true then some (mkX64HostExt R.spec R.layout R.extra h (.none _ _) True 0)
   else none
 
 end

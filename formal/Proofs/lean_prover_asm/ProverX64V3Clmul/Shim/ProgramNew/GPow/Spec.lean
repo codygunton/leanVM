@@ -33,7 +33,7 @@ set_option Elab.async false
 /-! ## The conditions -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A dead panic**: a bounds check of a length `2^16` failing on an index below `2^16`. -/
 theorem jbe_refute {o : Nat} {x : Sym} {v : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 (2 ^ 16))

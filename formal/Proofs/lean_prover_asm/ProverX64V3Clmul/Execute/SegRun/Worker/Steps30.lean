@@ -35,7 +35,7 @@ variable {T : Type}
 /-! ## The segment after the walk -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T} (he : c.Entry) {cc : Nat}
   (hlo : c.lo ≤ cc) (hhi : cc < c.hi)
 include he hlo hhi
 
@@ -57,7 +57,7 @@ theorem Mid.tableMem' {σ' : RtState} {bl0 : Nat → List Region} {xb : List Reg
       cases e
       exact (hmid.tableMem htb (.inr ⟨g, rfl, b, hb, hin⟩)).elim .inl fun h ↦ .inr (.inl h)
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] he hlo hhi in
+omit [GPowTable T] [SharedGPowTable T] [Host] he hlo hhi in
 /-- A byte data memory at the entry and not the runtime's is not what it may hand out. -/
 theorem not_heapish_of {q : BitVec 64} (hm : (c.m0.dmem.get? q).isSome) (ho : ¬c.σ.own q) :
     ¬c.fr.Heapish q := fun h ↦ h.elim ho fun h ↦ by
@@ -504,7 +504,7 @@ theorem gW_low [Kraken.Labels] (E : Env) (d : MachineData) {j : Nat} (hj : j < 1
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The call's ghosts `150` to `162`: the result's words. -/
-theorem gW_res [Kraken.Labels] (E : Env) (d : MachineData) {i : Nat} (hi : i < 13) :
+theorem gW_res [Host] (E : Env) (d : MachineData) {i : Nat} (hi : i < 13) :
     gC [] [] walkRes E d (150 + i) = word d.dmem (E.base 0 + BitVec.ofNat 64 (784 + 8 * i)) := by
   have key : ∀ i < 13, walkRes.find? (fun q ↦ q.2.2 == 150 + i) = some (0, 784 + 8 * i, 150 + i) := by
     decide

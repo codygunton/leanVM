@@ -28,7 +28,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ghosts at the start `m`: the fixed ones, the label regions' bases, the live-in frame words. -/
 def startG (m : MachineData) (j : Nat) : BitVec 64 :=

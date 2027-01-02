@@ -42,7 +42,7 @@ abbrev os : List Nat := [56]
 
 /-- **At the slot's cell** (`cellO` or `cell`): `PutKit.PCb` over the entry's machine; at `cellO`
 (the first own range's path) the cell own. -/
-def PC [Kraken.Labels] (X : PCtx) (C : Cut2) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+def PC [Host] (X : PCtx) (C : Cut2) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PCb X fr X.d.s g m ∧ (C.i = 7855 → X.d.s.own X.t = true)
 
 end

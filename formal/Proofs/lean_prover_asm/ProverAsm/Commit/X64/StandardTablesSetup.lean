@@ -49,7 +49,7 @@ theorem bz61 (x y : BitVec 64) (hx : x.toNat < 2 ^ 61) :
 theorem c0_pos {L : Nat} (h : 1 ≤ L) : 1 ≤ c0 L := by unfold c0; omega
 
 section
-variable [Kraken.Labels] {env : Env} {L : Nat} {R : BitVec 64}
+variable [Host] {env : Env} {L : Nat} {R : BitVec 64}
 
 /-- `bzS`: part 0's entries less one. -/
 theorem e60_bz (h1 : 1 ≤ L) (h24 : env.load 0 24 8 = BitVec.ofNat 64 (c0 L)) :

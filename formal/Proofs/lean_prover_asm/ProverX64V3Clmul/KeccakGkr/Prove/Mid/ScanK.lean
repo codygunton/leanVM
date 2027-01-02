@@ -40,10 +40,10 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW grpSize splitGroups)
 /-! ## Tables and blocks -/
 
 /-- Table `k`'s weights. -/
-abbrev wM [Kraken.Labels] (c : Call) (k : Nat) : Array LeanVM.Parameters.E := (wtsM c).getD k #[]
+abbrev wM [Host] (c : Call) (k : Nat) : Array LeanVM.Parameters.E := (wtsM c).getD k #[]
 
 /-- Table `k`'s slots: `64` weights each. -/
-abbrev nSlots [Kraken.Labels] (c : Call) (k : Nat) : Nat := (wM c k).size / 64
+abbrev nSlots [Host] (c : Call) (k : Nat) : Nat := (wM c k).size / 64
 
 /-- Table `k`'s weights' buffer: `committed_weights`' (`61`) or `block_weights`' (`54`). -/
 def wBuf (g : Nat → BitVec 64) (k : Nat) : BitVec 64 := if k = 0 then g 61 else g 54
@@ -64,11 +64,11 @@ def preBl (g : Nat → BitVec 64) (k : Nat) : List Region := if k = 0 then [] el
 def grpBl (g : Nat → BitVec 64) : List Region := capBl (g 101) (g 100) 24
 
 /-- The scans' blocks: the kept ones, `committed_weights`', then `ex`. -/
-def scanBl [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (ex : List Region) : List Region :=
+def scanBl [Host] (c : Call) (g : Nat → BitVec 64) (ex : List Region) : List Region :=
   keptBl c g ++ (g 61, 24 * (g 60).toNat) :: ex
 
 /-- **The facts every scan's cut keeps**, the scans' blocks `ex`. -/
-structure ScanK [Kraken.Labels] (c : Call) (ex : List Region) (g : Nat → BitVec 64)
+structure ScanK [Host] (c : Call) (ex : List Region) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
   k : MidK c g d
   run : MidRun c (scanBl c g ex) d
@@ -82,21 +82,21 @@ structure ScanK [Kraken.Labels] (c : Call) (ex : List Region) (g : Nat → BitVe
 
 /-- **Table `k` scanned**: its `Vec` (`slotsBuf`, `slotsCap`) holds its weighted slots, their count
 `slotsCnt`. -/
-structure TblDone [Kraken.Labels] (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+structure TblDone [Host] (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   slots : UsizesAt d.dmem (slotsBuf g k) (slotsM c k)
   le : (slotsM c k).length ≤ (slotsCap g k).toNat
   cnt : slotsCnt g k = BitVec.ofNat 64 (slotsM c k).length
 
 /-- The tables before table `k`, scanned. -/
-def Prior [Kraken.Labels] (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Prior [Host] (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∀ j < k, TblDone c j g d
 
 /-- Table `k`'s groups of the slots `l`. -/
 def grps (k : Nat) (l : List Nat) : List (Nat × List Nat) := (splitGroups l.length l).map (k, ·)
 
 /-- Table `k`'s groups. -/
-def tblGroups [Kraken.Labels] (c : Call) (k : Nat) : List (Nat × List Nat) := grps k (slotsM c k)
+def tblGroups [Host] (c : Call) (k : Nat) : List (Nat × List Nat) := grps k (slotsM c k)
 
 end
 
@@ -104,7 +104,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem wM_zero : wM c 0 = cwM c := rfl
 
@@ -118,11 +118,11 @@ theorem groupsM_eq : groupsM c = tblGroups c 0 ++ tblGroups c 1 := by
     show List.range 2 = [0, 1] from rfl]
   simp [tblGroups, grps, slotsM]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grps_nil (k : Nat) : grps k [] = [] := by
   simp [grps, ProverAsm.Model.KeccakGkr.splitGroups_nil]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A group off the slots left** `l.drop j`: its first `grpSize` of them. -/
 theorem grps_drop {k : Nat} {l : List Nat} {j : Nat} (hj : j < l.length) :
     grps k (l.drop j) = (k, (l.drop j).take (grpSize (l.length - j))) ::
@@ -138,14 +138,14 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem capBl_of_ne {p cap : BitVec 64} {size : Nat} (h : cap ≠ 0) :
     capBl p cap size = [(p, size * cap.toNat)] := by
   rw [capBl, ite_eq_right_of_eq_false _ _ (eq_false h)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem capBl_zero {p : BitVec 64} {size : Nat} : capBl p 0 size = [] := by
   simp [capBl]
 
@@ -170,7 +170,7 @@ theorem scanBl_sublist {ex ex' : List Region} (h : ex'.Sublist ex) :
     (scanBl c g ex').Sublist (scanBl c g ex) :=
   List.Sublist.append_left (h.cons_cons _) _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `MidK` reads only ghosts below `64`. -/
 theorem MidK.congr64 (h : MidK c g d) (e : ∀ i < 64, g' i = g i) : MidK c g' d := by
   have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
@@ -182,7 +182,7 @@ theorem MidK.congr64 (h : MidK c g d) (e : ∀ i < 64, g' i = g i) : MidK c g' d
     by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keptBl_congr64 (e : ∀ i < 64, g' i = g i) : keptBl c g' = keptBl c g := by
   simp only [keptBl, segBl, e 35 (by decide), e 36 (by decide), e 38 (by decide),
     e 43 (by decide), e 51 (by decide), e 52 (by decide)]
@@ -197,7 +197,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
   {ex ex' : List Region}
 
 /-- `ScanK` reads only ghosts below `64`. -/
@@ -301,7 +301,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {k : Nat}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData} {k : Nat}
 
 /-- `TblDone` across a change of memory that keeps the table's block. -/
 theorem TblDone.keep (h : TblDone c k g d) (hag : AgreeBl (tblBl g k) d.dmem d'.dmem) :
@@ -319,7 +319,7 @@ theorem TblDone.congr (h : TblDone c k g d) (e : ∀ i ∈ [67, 70, 103, 104, 10
     simp only [slotsCnt, e 67 (by simp), e 70 (by simp)]
   exact ⟨hb ▸ h.slots, hc ▸ h.le, hn ▸ h.cnt⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tblBl_congr (e : ∀ i ∈ [67, 70, 103, 104, 105, 106], g' i = g i) (k : Nat) :
     tblBl g' k = tblBl g k := by
   simp only [tblBl, slotsBuf, slotsCap, e 103 (by simp), e 104 (by simp), e 105 (by simp),

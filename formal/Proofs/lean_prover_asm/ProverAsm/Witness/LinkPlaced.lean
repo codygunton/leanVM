@@ -3,6 +3,8 @@ module
 public import ProverAsm.Witness.EntryProve
 public import ProverAsm.Contract.Prove.BuildStart
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.BuildStart
+public meta import ProverAsm.Witness.ImageProveFits
 
 /-!
 # The linked file's premises on a host
@@ -25,20 +27,20 @@ def buildObjs : List (Label × Nat) := buildVtables ++ [(Keccak.rcLabel, Transcr
 /-- The build's tables and `g_powers`' constant, by label. -/
 def buildTabs : List (Label × Nat) := buildTs.map (fun t ↦ (t.1, t.2.length)) ++ [(gPowersConst, 16)]
 
-theorem buildObjs_in : ∀ l ∈ buildObjs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
+theorem buildObjs_in : ∀ l ∈ buildObjs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by heavy_decide
 
-theorem buildTabs_in : ∀ l ∈ buildTabs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
+theorem buildTabs_in : ∀ l ∈ buildTabs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by heavy_decide
 
 theorem starts_in : ∀ l ∈ [((startVtableLabel, 32) : Label × Nat), (handleVtableLabel, 40)],
-    l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
+    l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by heavy_decide
 
 theorem starts_off : ∀ t ∈ buildVtables ++ [(Keccak.rcLabel, TranscriptTier.rcSize)] ++ buildTabs,
-    ∀ l ∈ [((startVtableLabel, 32) : Label × Nat), (handleVtableLabel, 40)], t.1 ≠ l.1 := by decide +kernel
+    ∀ l ∈ [((startVtableLabel, 32) : Label × Nat), (handleVtableLabel, 40)], t.1 ≠ l.1 := by heavy_decide
 
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- Two labels' objects are apart. -/
 theorem objs_apart (hF : HostFacts G C) {a b : Label × Nat} (ha : a.1 ∈ proveLabels ∧ a.2 ≤ 0x4000)

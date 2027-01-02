@@ -45,7 +45,7 @@ def climHB : List (Nat × Nat × Nat) := [(0, 200, 272), (1, 0, 272)]
 `s''`, the tag `u32::MAX` and the base `b` (the word at `192(%rsp)`, ghost `27`, and the one at
 `196`, ghost `47`); on a fault some machine with `s'`'s rows and own
 ranges, the tag `NotInK` (`2`) or `NotAGPower` (`3`). -/
-def PHB [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (cell : Nat)
+def PHB [Host] (X : PCtx) (fr : List (Nat × Nat)) (s' : SegMem GPow) (cell : Nat)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   match heapBaseS (M := SegMem GPow) cell s' with
   | .ok (b, s'') => PF X fr s'' (fun _ ↦ True) g m ∧ (g 27).toNat % 2 ^ 32 = 2 ^ 32 - 1 ∧

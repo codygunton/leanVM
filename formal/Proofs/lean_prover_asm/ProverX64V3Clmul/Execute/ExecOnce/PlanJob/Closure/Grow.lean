@@ -83,12 +83,12 @@ theorem go_grow (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) {
     fun hb hf hbg hP ↦ ih _ _ st2 (hA.call (cur := cur) (CC.ok he) hm rfl ok_grow (hb.pc.trans hpc.2) hsp hb.rsp hb.regs hf (fun _ h ↦ h.elim) rfl hC.bg.base rfl
       (show ∀ r < 6, r ∈ grown.ro ↔ r ∈ baseRo by decide) hbg.base (fun q hq ↦ by cases hq)
       (fun q hq ↦ align_ok he (base_at (B := grown) (more := []) rfl hbg k _ (r := 0) (by decide) rfl) q hq) hP)
-  rcases hres with ⟨h0, hb, rfl⟩ | ⟨hb, hnew, -, hby, rfl⟩
+  rcases hres with ⟨h0, hb, rfl, hcs⟩ | ⟨hb, hnew, -, hby, rfl⟩
   · -- it failed
     obtain ⟨hf', hC2, -, -⟩ := heap_back (cs := []) (cs' := []) (own' := h.blocks ++ idsBlk (g 43) (g 44).toNat) he hA hk1 hsp hC1 (.refl _) hb
       (fun q ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil hC1.perm (fun q hq ↦ (InWords.right hq).perm hC1.perm.symm)
       (g' := gC σRealloc [(.rax, 47)] [] (grow.envAt k g st.data) st2.data) fun j hj ↦ g1 j (.inl (by omega))
-    exact hat (cs' := []) hb hf' hC2.bg ⟨hC2.bg, .inl (g2.trans h0)⟩
+    exact hat (cs' := []) hb hf' hC2.bg ⟨hC2.bg, fun _ ↦ hcs, .inl (g2.trans h0)⟩
   · -- the new block
     rw [hsi] at hnew hby ⊢
     have hpe : cur.Perm ([(g 43, 4 * (g 44).toNat)] ++ cur.erase (g 43, 4 * (g 44).toNat)) := List.perm_cons_erase hmem
@@ -105,7 +105,7 @@ theorem go_grow (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) {
       ((List.Perm.append_left _ hpr).trans (by rw [← List.append_assoc]; exact List.perm_append_comm.append_right _))
       (fun q hq ↦ (InWords.right hq).perm hpr.symm)
       (g' := gC σRealloc [(.rax, 47)] [] (grow.envAt k g st.data) st2.data) fun j hj ↦ g1 j (.inl (by omega))
-    refine hat (cs' := [(reg st2.data .rax, 4 * (g 54).toNat)]) hb hf' hC2.bg ⟨hC2.bg, .inr ⟨hs, h, names, pr, p, ids, by rw [g2, g3]; exact hC2,
+    refine hat (cs' := [(reg st2.data .rax, 4 * (g 54).toNat)]) hb hf' hC2.bg ⟨hC2.bg, fun h0 ↦ absurd (g2.symm.trans h0) hnew.ne, .inr ⟨hs, h, names, pr, p, ids, by rw [g2, g3]; exact hC2,
       (g1 _ (.inl (by decide))).trans h29, hN1.back he hC1 hC2 (by omega) h1 fun q hq ↦ h2 q ((InWords.left hq).perm hpr.symm), hrl, ?_,
       (g1 _ (.inr rfl)).trans h45, by rw [g3]; omega, ?_⟩⟩
     · rw [g2, g3]
@@ -126,15 +126,15 @@ theorem go_grow (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) {
 theorem go_grown (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, Runtime.AllocAbort st → stop st) {r n : Nat}
     (hA : c.x.At k cur grown (P_grown c t r cur) g st) (ih : ∀ g' st2, c.x.At k cur store (P_store c t r cur) g' st2 → GO rt tb stop c n cur st2) :
     GO rt tb stop c n cur st := by
-  obtain ⟨hbg, hP⟩ := hA.at2.p
+  obtain ⟨hbg, hcz, hP⟩ := hA.at2.p
   have hz : ((SBool.cmp .eq .W64 (.bin .and .W64 (.var 47) (.var 47)) (.lit 0)).not).eval (grown.envAt k g st.data) = decide (g 47 ≠ 0#64) := by
     rw [eval_not, eval_isZero, decide_not]
     rfl
   refine .runs (hA.walk hp wGrown ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (ih (gOf σGrown (grown.envAt k g st.data)) st' ?_)),
-    fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hstp _ (.of_raw hpc.1 (by
+    fun st' ⟨hm, hc2, hpc⟩ ↦ .done _ (.inl (hstp _ (.of_raw hpc.1 (by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 4) (by decide +kernel)]
-      exact (by decide : (4#64 : BitVec 64) ≠ 0))))), trivial⟩)
-  obtain ⟨hs, h, names, pr, p, ids, hC, h29, hN, hrl, hI, h45, hlt, v, v1, v2⟩ := hP.resolve_left (of_decide_eq_true (hz.symm.trans hc.1))
+      exact (by decide : (4#64 : BitVec 64) ≠ 0)) (hcz (Decidable.of_not_not (of_decide_eq_false (hz.symm.trans hc2.1))))))), trivial⟩)
+  obtain ⟨hs, h, names, pr, p, ids, hC, h29, hN, hrl, hI, h45, hlt, v, v1, v2⟩ := hP.resolve_left (fun h0 ↦ (of_decide_eq_true (hz.symm.trans hc.1)) h0)
   have hw := edgeOk2_within ok_grown
   have hg : ∀ j < 43, gOf σGrown (grown.envAt k g st.data) j = g j := fun j hj ↦ gOf_lt (m := 43) (by decide) hj _
   have hsm : ∀ q, ¬ InRange c.base (frameSize + 8) q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦

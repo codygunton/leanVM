@@ -37,7 +37,7 @@ theorem keySort_W1 (sizes : List Nat) {xs : List Nat} {o : Nat} (h : o < xs.leng
 /-! ## The conditions on the halves -/
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 theorem cond_half (h : E.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) {p : Nat} (hp : p < 2 ^ 64) :
     (SBool.cmp .ult .W64 (.lit p) half).eval E = decide (p < n / 2) := by

@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_postRel Frame.get_eq not_isNone_
 
 /-- **`OS_FUNCTIONS` at the closure's entry `m`**: data memory, none of the runtime's, off the closure's stack, off the runtime's GOT slots and
 off the slot of `pthread_attr_destroy`. -/
-structure OsReady [Kraken.Labels] (Sc : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure OsReady [Host] (Sc : Nat) (σ : RtState) (m : MachineData) : Prop where
   map : Mapped m.dmem (addrOf hrkOsFunctions) 8
   nw : NoWrap (addrOf hrkOsFunctions) 8
   got : GotApart (addrOf hrkOsFunctions) 8
@@ -31,11 +31,11 @@ structure OsReady [Kraken.Labels] (Sc : Nat) (σ : RtState) (m : MachineData) : 
   slot : ∀ q, InRange (gotAddr "pthread_attr_destroy") 8 q → ¬ InRange (addrOf hrkOsFunctions) 8 q
 
 /-- What the run may write until the abort: what the loop may write, and `OS_FUNCTIONS`. -/
-def VR [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
+def VR [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
   VT Sc σ c P tb m q ∨ InRange (addrOf hrkOsFunctions) 8 q
 
 /-- **Between two calls after a refusal** that holds the blocks `Bs`, the other live blocks `R`. -/
-structure Refused [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (σ1 : RtState)
+structure Refused [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (σ1 : RtState)
     (Bs R : List Topo.Blk) (d : MachineData) : Prop where
   df : d.df = false
   fr : Fr rt σ σ1 (VR Sc σ c P tb m) m d
@@ -55,7 +55,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d d' : MachineData} {Bs R Us take give B : List Topo.Blk} {G W : BitVec 64 → Prop}
   {env : Env} {Rs : List (BitVec 64 × Nat)} {Sy : SState}
 
@@ -63,7 +63,7 @@ variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P t
 theorem OsReady.mine (he : OsReady Sc σ m) {q : BitVec 64} (hq : InRange (addrOf hrkOsFunctions) 8 q) :
     (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (Sc + 736) q := ⟨mapped_inRange he.map hq, he.off q hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fb736 {q : BitVec 64} (hq : InRange (fb m) 736 q) : InRange (fb m) 744 q := Nat.lt_trans hq (by decide)
 
 /-- A byte the run got is neither on the stack nor in `OS_FUNCTIONS`. -/

@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {r : Nat} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {r : Nat} {m : MachineData}
 
 /-- An environment whose regions past the frame are off it and apart from one another, whichever of them are written, is well formed. -/
 theorem LSt.wfP {dc : DispCtx} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m1 : MachineData} (h : LSt dc r X dr m1 σ m) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64}

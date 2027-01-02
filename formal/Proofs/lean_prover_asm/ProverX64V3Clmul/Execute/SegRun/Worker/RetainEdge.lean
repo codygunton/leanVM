@@ -65,7 +65,7 @@ theorem inner_grp (a x : Nat) : a + 6 * 2 ^ 68 + (2 ^ 64 - x) < a + 7 * 2 ^ 68 :
   omega
 
 /-- **`σ` keeps the ghosts of `l`** none of which `ch` changes. -/
-theorem gOf_ids [Kraken.Labels] {σ ch : List (Nat × Sym)} {E : Env} (h : SigIs σ ch = true) {l : List Nat}
+theorem gOf_ids [Host] {σ ch : List (Nat × Sym)} {E : Env} (h : SigIs σ ch = true) {l : List Nat}
     (hl : l.all (fun j ↦ (ch.lookup j).isNone) = true) : ∀ j ∈ l, gOf σ E j = E.vars j :=
   fun j hj ↦ gOf_id h (Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hl j hj))
 
@@ -87,7 +87,7 @@ theorem grpIdx_sub0 : ∀ j ∈ rtIdx0, j ∈ grpIdx := by decide
 theorem grpIdx_keep : ∀ j ∈ keepIdx, j ∈ grpIdx := by decide
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **A loop's facts under new ghosts**: the iterator's given (`Iter` at `v'`, the same table). -/
 theorem Rt.ghosts {g g' : Nat → BitVec 64} {cc : Nat} {cb sb : List Region}

@@ -38,13 +38,13 @@ abbrev startG [Kraken.Labels] (z : Pm) (syms : List Label) (cs : List (Label × 
   entryG z.m0 z.F (gotLabs syms ++ cs)
 
 /-- **What the entry asks of a constant**: data memory that nobody writes. -/
-def CstOk [Kraken.Labels] (z : Pm) (objs : List (Reg64 × Nat)) (cs : List (Label × Nat)) : Prop :=
+def CstOk [Host] (z : Pm) (objs : List (Reg64 × Nat)) (cs : List (Label × Nat)) : Prop :=
   ∀ q ∈ cs, 0 < q.2 ∧ NoWrap (addrOf q.1) q.2 ∧ ∀ a, InRange (addrOf q.1) q.2 a → (z.m0.dmem.get? a).isSome ∧
     ¬ z.Src a ∧ ¬ scratchRet z.m0 z.S a ∧ ¬ InRegions (objAt z.m0 objs) a
 
 /-- **What the entry asks of its objects**: data memory that the runtime does not hand out, off the stack and off the
 GOT slots, each apart from the others; those of `wr` are among the ranges that the function writes. -/
-structure ObjOk [Kraken.Labels] (z : Pm) (objs : List (Reg64 × Nat)) (wr : List Nat) : Prop where
+structure ObjOk [Host] (z : Pm) (objs : List (Reg64 × Nat)) (wr : List Nat) : Prop where
   each : ∀ b ∈ objAt z.m0 objs, 0 < b.2 ∧ NoWrap b.1 b.2 ∧ ∀ a, InRange b.1 b.2 a → (z.m0.dmem.get? a).isSome ∧
     ¬ z.Src a ∧ ¬ scratchRet z.m0 z.S a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ a
   apart : (objAt z.m0 objs).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2

@@ -63,7 +63,7 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {lv ds : List Region} {tb : Option 
   {d d' : DataMem} {X : BitVec 64 → Prop} {p : BitVec 64}
 omit [Host] in
 /-- `StatOff` where memory agrees on the bytes it speaks of. -/
-theorem StatOff.keep [Kraken.Labels] {c : Ctx} (h : StatOff c tb d)
+theorem StatOff.keep [Host] {c : Ctx} (h : StatOff c tb d)
     (h1 : ∀ q, InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q → d'.get? q = d.get? q)
     (h2 : ∀ q, c.E.reads (c.virt d) q → d'.get? q = d.get? q) : StatOff c tb d' where
   image := fun q hq ↦ ⟨(h.image q hq).1, (h1 q hq).trans (h.image q hq).2⟩

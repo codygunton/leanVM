@@ -71,7 +71,7 @@ def emptyItW : List Write :=
     ⟨0, 1496, 1, .lit 2⟩, ⟨0, 1544, 1, .lit 2⟩]
 
 section
-variable [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} {b : BitVec 64} {N : Nat}
+variable [Host] {env : Env} {Sy : SState} {d : MachineData} {b : BitVec 64} {N : Nat}
 
 /-- A `usize` of region `r` the leaf's newest write gives. -/
 theorem usize_w (hm : Match env Sy d) {r : Nat} (hb : env.regions[r]? = some (b, N)) {o : Nat} (ho : o + 8 ≤ N)

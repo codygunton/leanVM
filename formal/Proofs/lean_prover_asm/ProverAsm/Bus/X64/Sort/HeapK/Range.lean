@@ -106,7 +106,7 @@ theorem swC3 : swapOk shape.sz wC7.S3 = true := by decide +kernel
 theorem swC4 : swapOk shape.sz wC7.S4 = true := by decide +kernel
 
 /-- Element `x`'s address, `v + (x << 4)`. -/
-theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
+theorem helem [Host] (E : Env) (x : Sym) :
     (shape.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (shape.sz * (x.eval E).toNat) := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .shl .W64 (x.eval E) (BitVec.ofNat 64 4)) = _
   rw [Coarsen.add64, Coarsen.shl4]
@@ -117,11 +117,11 @@ theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
   omega
 
 /-- An element's key, as a load of its word at `0`. -/
-theorem key [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat × Nat}
+theorem key [Host] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat × Nat}
     (hb : E.regions[r]? = some (b, n)) (h : PairAt E.mem0 b x) : E.load r 0 8 = BitVec.ofNat 64 x.1 :=
   Coarsen.load_usize hb (by rw [BitVec.add_zero]; exact h.1)
 
-theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hlt [Host] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : PairAt E.mem0 b1 x)
     (hy : PairAt E.mem0 b2 y) : ltC.eval E = decide (¬LeR y x) := by
   show CmpOp.apply .ult .W64 (E.load 1 0 8) (E.load 2 0 8) = _
@@ -129,7 +129,7 @@ theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1
     Nat.mod_eq_of_lt hx.1.1, Nat.mod_eq_of_lt hy.1.1]
   exact decide_eq_decide.2 Nat.not_le.symm
 
-theorem hpick [Kraken.Labels] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hpick [Host] (E : Env) (x y : Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : PairAt E.mem0 b1 x)
     (hy : PairAt E.mem0 b2 y) :
     pickS.eval E = E.vars 23 + BitVec.ofNat 64 (if LeR y x then 0 else 1) := by

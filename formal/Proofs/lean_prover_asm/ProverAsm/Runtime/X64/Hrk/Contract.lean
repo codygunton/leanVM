@@ -65,7 +65,7 @@ def ErrnoOwned (σ : RtState) (d : DataMem) (e : BitVec 64) : Prop :=
 /-- **The return of a system call's wrapper** with the write set `G` (its buffer): the runtime's state kept
 (`RtPost`), nothing given to it (`NoGift`), its live blocks unchanged, the hole left alone, the direction flag
 clear; a result that std answers by the same call again (`again`) uses one up (`Retries`). -/
-def IoPost [Kraken.Labels] {rt : Runtime} (R : Retries rt) (S : Nat) (σ : RtState) (G : BitVec 64 → Prop)
+def IoPost [Host] {rt : Runtime} (R : Retries rt) (S : Nat) (σ : RtState) (G : BitVec 64 → Prop)
     (again : MachineData → Prop) (m m' : MachineData) : Prop :=
   (∃ σ', RtPost rt S σ σ' G m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m m' ∧
     (again m' → ∀ n, R.Left σ m.dmem n → ∃ n' < n, R.Left σ' m'.dmem n')) ∧ m'.df = false

@@ -98,7 +98,7 @@ theorem CallAt.agree (hc : CallAt m0 m S0 S Fr) (hst : StackOk m0 S0) {q : BitVe
   hc.same q fun hf ↦ h (hc.frame hst hf)
 
 /-- **The runtime's precondition at the call.** -/
-theorem CallAt.rtPre [Kraken.Labels] {rt : Runtime} {σ : RtState} (hc : CallAt m0 m S0 S Fr)
+theorem CallAt.rtPre [Host] {rt : Runtime} {σ : RtState} (hc : CallAt m0 m S0 S Fr)
     (hrt : RtPre rt S0 σ m0) : RtPre rt S σ m := by
   obtain ⟨hst, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have h1 := hst.1
@@ -116,7 +116,7 @@ theorem CallAt.rtPre [Kraken.Labels] {rt : Runtime} {σ : RtState} (hc : CallAt 
     GotSlots.of_sameOutside hgot hc.same fun l hl i hi hf ↦ hgoff l hl i hi (hc.frame hst hf),
     fun l hl i hi hs ↦ hgoff l hl i hi (hc.inStack hst hs)⟩
 
-variable [Kraken.Labels] {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat}
 
 /-- The dispatch's shared bytes at the call are the caller's, when they are off its stack. -/
 theorem CallAt.shared_iff (hc : CallAt m0 m S0 S Fr) (hst : StackOk m0 S0)
@@ -258,7 +258,7 @@ theorem pre_of_call {rt : Runtime} {Sc : Nat} {r : List E} {o : Nat} (hc : CallA
 
 /-! ## `fill_eq_doubling`'s constants from the caller's tables -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ne_of_apart {x y : BitVec 64 × Nat} (h : Apart x.1 x.2 y.1 y.2) (hx : 0 < x.2) : x ≠ y := by
   rintro rfl
   unfold Apart at h
@@ -277,7 +277,7 @@ theorem spill16Mem : (addrOf spill16, 16) ∈ tableRegions oodTables :=
   List.mem_map.mpr ⟨(".LCPI758_1", reduceShuffleBytes), by simp [oodTables], by
     simp [spill16, addrOf, reduceShuffleBytes]⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem one_bytes : ∀ i (h : i < 16),
     (LeanVM.Protocol.KeccakHash.wordBytes 1 ++ List.replicate 16 0)[i]'(by
       simp [LeanVM.Protocol.KeccakHash.wordBytes]; omega) = UInt8.ofNat (1 / 256 ^ i) := by

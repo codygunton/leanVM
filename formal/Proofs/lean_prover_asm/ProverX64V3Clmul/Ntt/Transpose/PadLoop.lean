@@ -23,7 +23,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **A row's word written**: the rows of the lane up to it and the lanes before it. -/
 theorem row_write {env : Env} {lim : List (Nat × Nat × Nat)} {d d' : DataMem}

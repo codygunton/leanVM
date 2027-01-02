@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState}
   {m0 : MachineData}
 
 /-- **The result's 16 bytes** are none of the runtime's, data memory, outside the frame, and hold no GOT slot's
@@ -46,7 +46,7 @@ theorem result_off (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) {p : BitVe
   exact ⟨hno i hi, hresm i hi, fun hf => hap _ ⟨_, List.mem_cons_self, hp⟩ ⟨_, List.mem_singleton_self _, hf⟩,
     fun l hl j hj he => hgot l hl j hj (he ▸ hp)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `Layout`'s 208 bytes are frame bytes: in `[RSP, RSP + 2888)` and in the clobbered slot `200(%rsp)`. -/
 theorem layout_in_frame {m0 : MachineData} (hnw : (rspOf m0).toNat + 2888 ≤ 2 ^ 64) {p : BitVec 64}
     (hp : InRange (proveLayoutOfLoc.layout m0) 208 p) :

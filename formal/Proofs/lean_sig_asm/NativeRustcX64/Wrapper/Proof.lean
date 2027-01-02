@@ -186,8 +186,8 @@ private theorem WrapperReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {by
       { initState with dmem := restrictMemory d areas } :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-/-- Lift `verify_confined` to any superset memory `m1.dmem` via `Eventually.frame_restrict`. -/
-private theorem verify_confined_framed [Host]
+/-- Lift `verify_confined`, on the program alone (`Host.alone`), to any superset memory `m1.dmem` via `Eventually.frame_restrict`. -/
+private theorem verify_confined_framed [h : Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (hMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -216,8 +216,8 @@ private theorem verify_confined_framed [Host]
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
       ⟨m1, Kraken.Labels.label! NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
-  have ⟨_, hev⟩ := verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-    pkBytes msgBytes sigBytes m1 retAddr1 hStackOk hRetAddr hRoundConsts
+  have ⟨_, hev⟩ := @verify_confined h.alone _ hVerify.alone _ hMemcpy.alone _ hMemset.alone _ hKeccakF.alone _ hUpdate.alone _ hFinalize.alone
+    _ hHash.alone _ hWots.alone _ hTree.alone pkBytes msgBytes sigBytes m1 retAddr1 hStackOk hRetAddr hRoundConsts
     hPkBuf hMsgBuf hSigBuf hGotSlots
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hregs, _⟩, _, _⟩

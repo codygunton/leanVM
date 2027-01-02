@@ -56,15 +56,15 @@ end
 /-! ## The conditions -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cmp64_lt {u v : Nat} (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 u) (BitVec.ofNat 64 v) = decide (u < v) := by
   simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.ult, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt hu, Nat.mod_eq_of_lt hv]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cmp64_eq {u v : Nat} (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) :
     CmpOp.apply .eq .W64 (BitVec.ofNat 64 u) (BitVec.ofNat 64 v) = decide (u = v) := by
   simp only [CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]

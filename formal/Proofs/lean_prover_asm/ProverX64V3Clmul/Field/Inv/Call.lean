@@ -158,7 +158,7 @@ theorem frob_kept (hpre : InvPre m0) {A : Cut2} (hrs : A.rs = invRs)
 omit [Host] in
 /-- A ghost below 20 after a call whose results are from 20 on. -/
 theorem gC_low {σ : List (Nat × Sym)} (hσ : σ.all (fun q ↦ decide (20 ≤ q.1)) = true) {r : Nat}
-    (hr : 20 ≤ r) {j : Nat} (hj : j < 20) [Kraken.Labels] {c : Cut} {g : Nat → BitVec 64}
+    (hr : 20 ≤ r) {j : Nat} (hj : j < 20) [Host] {c : Cut} {g : Nat → BitVec 64}
     {d d2 : MachineData} {ret : BitVec 64} :
     gC σ [(.rax, r)] [] (c.env g d ret) d2 j = g j := by
   have hne : (r == j) = false := beq_false_of_ne (by omega)
@@ -276,7 +276,7 @@ theorem cut_in (hpre : InvPre m0) (hin : InvIn Rd Wr m0) {A : Cut2} (hrs : A.rs 
 
 /-- **A call of `frobenius` on table `j`**: from a walk's call leaf, the callee's contract reaches
 `B`, RAX's ghost `r` the callee's result, given the facts of `B` from that result's. -/
-theorem call_next (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+theorem call_next (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s)
     (hin : InvIn Rd Wr m0) (hpre : InvPre m0) {kf : Nat} (hpF : Placed Gf264Frobenius.code kf)
     {A B : Cut2} {la lb : List (Nat × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState}
     {S : SState} {σ : List (Nat × Sym)} {j i r e : Nat} (hj : j < 3)

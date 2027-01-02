@@ -351,7 +351,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {pp pg x : Bi
   {h : GPowHdr} {t : GPow} {tb : Option GPowHdr} {m0 : MachineData}
 
 omit [Host] in
-theorem pEnv_regs [Kraken.Labels] {dm : MachineData} {a : BitVec 64} {len : Nat} (r : Reg64) :
+theorem pEnv_regs [Host] {dm : MachineData} {a : BitVec 64} {len : Nat} (r : Reg64) :
     (pEnv m0 dm a len).regs r = reg dm r := rfl
 
 omit [Host] in
@@ -380,7 +380,7 @@ theorem k_zero_iff (a : LeanVM.Parameters.K) :
 
 omit [Host] in
 /-- `setb` of `v < 2 ^ 28`, compared with `1`. -/
-theorem setb_eval [Kraken.Labels] {env : Env} {a : Sym} {v : Nat} (hv : a.eval env = BitVec.ofNat 64 v)
+theorem setb_eval [Host] {env : Env} {a : Sym} {v : Nat} (hv : a.eval env = BitVec.ofNat 64 v)
     (hv32 : v < 2 ^ 32) :
     (SBool.cmp .eq .W32 (.bin .merge .W8 (.lit 0) (.ite (.cmp .ult .W32 a (.lit 268435456)) (.lit 1)
       (.lit 0))) (.lit 1)).eval env = decide (v < 2 ^ 28) := by
@@ -393,7 +393,7 @@ theorem setb_eval [Kraken.Labels] {env : Env} {a : Sym} {v : Nat} (hv : a.eval e
   by_cases hlt : v < 2 ^ 28 <;> simp only [hlt, decide_true, decide_false, ↓reduceIte] <;> decide
 
 omit [Host] in
-theorem setbN_eval [Kraken.Labels] {env : Env} {a : Sym} {v : Nat}
+theorem setbN_eval [Host] {env : Env} {a : Sym} {v : Nat}
     (hv : a.eval env = BitVec.ofNat 64 v) (hv32 : v < 2 ^ 32) :
     (SBool.cmp .eq .W32 (.bin .merge .W8 (.lit 0) (.ite (.cmp .ult .W32 a (.lit 268435456)) (.lit 1)
       (.lit 0))) (.lit 1)).not.eval env = !decide (v < 2 ^ 28) := by

@@ -23,16 +23,16 @@ open ProverAsm.Model.Segments
 @[expose] public section
 
 /-- **The pass from `s` has no dispatch.** -/
-def NoReady [Kraken.Labels] (c : Ctx) (s : WalkState GPow) : Prop :=
+def NoReady [Host] (c : Ctx) (s : WalkState GPow) : Prop :=
   ∀ (y : WalkState GPow) (p : Prediction Arg) (n : Nat) (v : WalkState GPow), Walk (execInterp c.plan) .first s (.ok (true, y)) →
     ¬ prep (execDriver (T := GPow) c.plan) c.threads y (.ready p n v)
 
 /-- **The pass from `s` does not go on**: its first walk does not stop, or the pass ends the run. -/
-def LastPass [Kraken.Labels] (c : Ctx) (s : WalkState GPow) : Prop :=
+def LastPass [Host] (c : Ctx) (s : WalkState GPow) : Prop :=
   ∀ y w, Walk (execInterp c.plan) .first s (.ok (true, y)) → ¬ body (execDriver c.plan) (segMachine c.plan) c.threads y (.cont w)
 
 /-- **The pass from `s` ends the run before a dispatch.** -/
-structure PassEnds [Kraken.Labels] (c : Ctx) (s : WalkState GPow) : Prop where
+structure PassEnds [Host] (c : Ctx) (s : WalkState GPow) : Prop where
   ready : NoReady c s
   last : LastPass c s
 
@@ -49,7 +49,7 @@ theorem walkThen_ready {S E A : Type} {I : Interp S E} {stop : Stop} {s v : S} {
   | .ok (false, t), _, hr => cases hr
   | .ok (true, t), hw, hr => exact ⟨t, hw, hr⟩
 
-variable [Kraken.Labels] {c : Ctx} {s y t v : WalkState GPow} {mk n : Nat} {p : Prediction Arg}
+variable [Host] {c : Ctx} {s y t v : WalkState GPow} {mk n : Nat} {p : Prediction Arg}
 
 /-- **The walks of a pass with a dispatch**, from the marked state `y`: to iteration 1, the frame grown by at most `low` cells, and to
 iteration 2. -/

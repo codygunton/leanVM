@@ -34,7 +34,7 @@ theorem tabOff_eval : ∀ i < 64, BinOp.apply .shl .W64 (BinOp.apply .add .W64 (
     BitVec.ofNat 64 (6144 * i) := by decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
   {B P T : BitVec 64}
 
 /-- **`TabSt` across a block that writes frame words below the buffer**, none of the dimension's; the memory the

@@ -87,7 +87,7 @@ def entryC48 : Copy where
   SE1 := wE48.S1
   SS := wS48.S0
 
-theorem off40_eval [Kraken.Labels] (env : Env) (x : Sym) :
+theorem off40_eval [Host] (env : Env) (x : Sym) :
     (off40 x).eval env = x.eval env * BitVec.ofNat 64 40 := by
   simp only [off40, Sym.eval, BinOp.apply, low_W64, ext_W64]
   generalize x.eval env = y
@@ -96,7 +96,7 @@ theorem off40_eval [Kraken.Labels] (env : Env) (x : Sym) :
       rw [show BitVec.ofNat 64 5 = 1 + BitVec.ofNat 64 4 from rfl, BitVec.mul_add, show (1 : BitVec 64) = 1#64 from rfl, BitVec.mul_one],
     BitVec.mul_assoc]
 
-theorem off24_eval [Kraken.Labels] (env : Env) (x : Sym) :
+theorem off24_eval [Host] (env : Env) (x : Sym) :
     (off24 x).eval env = x.eval env * BitVec.ofNat 64 24 := by
   simp only [off24, Sym.eval, BinOp.apply, low_W64, ext_W64]
   generalize x.eval env = y
@@ -105,7 +105,7 @@ theorem off24_eval [Kraken.Labels] (env : Env) (x : Sym) :
       rw [show BitVec.ofNat 64 3 = 1 + BitVec.ofNat 64 2 from rfl, BitVec.mul_add, show (1 : BitVec 64) = 1#64 from rfl, BitVec.mul_one],
     BitVec.mul_assoc]
 
-theorem off48_eval [Kraken.Labels] (env : Env) (x : Sym) :
+theorem off48_eval [Host] (env : Env) (x : Sym) :
     (off48 x).eval env = x.eval env * BitVec.ofNat 64 48 := by
   simp only [off48, Sym.eval, BinOp.apply, low_W64, ext_W64]
   generalize x.eval env = y

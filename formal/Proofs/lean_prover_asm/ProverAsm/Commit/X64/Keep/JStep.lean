@@ -269,7 +269,7 @@ theorem window_tasks {h cb pb w : Nat} {bs : List Nat} (hbb : cb + pb ≤ h)
   rw [e1, Nat.mul_right_comm, ← Nat.add_mul, Nat.mul_div_cancel _ hp]
 
 /-- **The flags' block is smaller than the window's buffer**: `G0` bytes, fewer than `8 · winWords`. -/
-theorem G0_lt_win {cx : Ctx} [Kraken.Labels] {m0 : MachineData} {b : Nat} (hb : b ≤ 1) (h1 : 1 ≤ cx.sh.h)
+theorem G0_lt_win {cx : Ctx} [Host] {m0 : MachineData} {b : Nat} (hb : b ≤ 1) (h1 : 1 ≤ cx.sh.h)
     (hh : codeLogOf m0 = cx.sh.h) (hrw : 0 < rwOf m0) : cx.G0 < 8 * winWords m0 b := by
   unfold winWords
   rw [hh]
@@ -284,7 +284,7 @@ theorem G0_lt_win {cx : Ctx} [Kraken.Labels] {m0 : MachineData} {b : Nat} (hb : 
   omega
 
 /-- The window's words fix the by-halves flag. -/
-theorem winWords_inj [Kraken.Labels] {m0 : MachineData} {b b' : Nat} (hb : b ≤ 1) (hb' : b' ≤ 1)
+theorem winWords_inj [Host] {m0 : MachineData} {b b' : Nat} (hb : b ≤ 1) (hb' : b' ≤ 1)
     (h1 : 1 ≤ codeLogOf m0) (hrw : 0 < rwOf m0) (h : winWords m0 b = winWords m0 b') : b = b' := by
   unfold winWords at h
   have := Nat.pow_right_injective (le_refl 2) (Nat.eq_of_mul_eq_mul_right hrw h)
@@ -308,7 +308,7 @@ theorem apart_of_live {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {r r' 
   pairwise_of_mem (fun _ _ h ↦ by unfold Apart at h ⊢; omega) hla.2.1 hr hr' hne
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **A worker's scratch cell is none of what the runtime could change at the start**: not the runtime's,
@@ -355,7 +355,7 @@ theorem heap_not_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
   · exact live_not_own hla hr hq ho
   · exact hmapped hu
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime could change at `σ`, along the fragment, is what it could change at the start. -/
 theorem rtMem_back {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (hk0 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d)

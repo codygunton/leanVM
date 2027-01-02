@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 /-- **A bucket whose cell's count is to be put**: its cell in `RBX`, its delta in `R13`, its count at the frame's word
 `88`; the memory `m` covers the cell (`m0` before). -/
-structure CountPut [Kraken.Labels] (c : Ctx) (x : CountCtx) (G j0 v y : Nat) (m0 m : Mem GPow) (md : MachineData) :
+structure CountPut [Host] (c : Ctx) (x : CountCtx) (G j0 v y : Nat) (m0 m : Mem GPow) (md : MachineData) :
     Prop where
   bkt : CountBkt x md G j0 v y
   mem : m = m0.ensure (x.T.key y)
@@ -43,7 +43,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **`cmp x, y`; `je`** at 32 bits. -/
 theorem cond_eq32 {a b : Sym} {u v : Nat} {bb : Bool} (ha : a.eval E = BitVec.ofNat 64 u)

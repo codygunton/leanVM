@@ -112,7 +112,7 @@ theorem opt_free (hp : NativeRustcX64.Placed peCode k) {i m c : Nat} {l : Label}
   obtain ⟨hbm, hbn, hb0, hb63, _, _⟩ := hrt2.2.2.1.2.2 _ hbl
   simp only at hbm hbn hb0 hb63
   -- the call
-  refine .step _ _ (got_edge (l := "free") hp (by decide) (by decide +kernel) hc hrt2 hpc2) fun c' e => ?_
+  refine Eventually.bind (.one (got_edge (l := "free") hp (by decide) (by decide +kernel) hc hrt2 hpc2)) fun c' e => ?_
   have ed : reg c'.data .rdi = b := (e.args .rdi (by simp)).trans hdi2
   have hpre : FreePre rt S σ N c'.data := by
     refine ⟨e.rtPre hrt2, .inr ?_⟩

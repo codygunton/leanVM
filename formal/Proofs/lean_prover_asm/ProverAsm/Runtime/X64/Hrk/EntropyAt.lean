@@ -124,8 +124,8 @@ omit [Host] in
 theorem one_sat {C : Label → MachineData → MachineData → Prop} {l : Label} {c r : MachineData} (h : C l c r) : Seen.Le (V.one l c r) (V.sat C) := by
   constructor <;> rintro _ _ ⟨h1, rfl, rfl, rfl⟩ <;> exact ⟨h1, h⟩
 
-theorem laterF_of_eventually (ht : Trace t) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) (h : Eventually (step1 Host.exe) (LaterF V t p A X G B F) s) : LaterF V t p A X G B F s := fun i hp hi hb hF ↦ by
-  obtain ⟨j, h1, h2⟩ := h.along_trace ht hi
+theorem laterF_of_eventually (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) (h : Eventually (step1 Host.exe) (LaterF V t p A X G B F) s) : LaterF V t p A X G B F s := fun i hp hi hb hF ↦ by
+  obtain ⟨j, h1, h2⟩ := h.along_trace ht hbase hi
   obtain ⟨k, h3, h4⟩ := h2 j (Nat.le_trans hp h1) rfl (hB i j h1 hb) (hF.trans (sat_mono fun _ _ _ ⟨hx, ha, a, b, h1', h2', h3', h4'⟩ ↦ ⟨hx, ha, a, b, h1', h2', by omega, h4'⟩))
   exact ⟨k, Nat.le_trans h1 h3, h4⟩
 
@@ -134,7 +134,7 @@ theorem EndlessFrom.endless {K : Label → MachineData → Prop} (h : EndlessFro
   let ⟨kh, ko, a, b, c, h⟩ := h; ⟨kh, ko, a, b, c, fun N ↦ (h N).imp fun _ ⟨h1, h2, l, c, r, j, _, h⟩ ↦ ⟨h1, h2, l, c, r, j, h⟩⟩
 
 /-- **The ends for one given execution.** `B n i`: from the place `i` on, `n` bounds the results that ask again. `C n j`: the same at such a result, before it is counted. `com`: a call comes to a return as its contract says, or `G` has its place. -/
-theorem keeps_at (ht : Trace t) {Cm : CallRel} {U : AskRel} {I : RtState → DataMem → Nat → Prop} {K : Label → MachineData → Prop} {Z : BitVec 64 → Prop} (hZ : ∀ s, Z s → s + 8#64 ≠ X) {B C : Nat → Nat → Prop}
+theorem keeps_at (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {Cm : CallRel} {U : AskRel} {I : RtState → DataMem → Nat → Prop} {K : Label → MachineData → Prop} {Z : BitVec 64 → Prop} (hZ : ∀ s, Z s → s + 8#64 ≠ X) {B C : Nat → Nat → Prop}
     (com : ∀ {st P l} i, p ≤ i → t i = st → st.pc = Kraken.label! l → A l (retOf st.data) → Z (rspOf st.data) → (l = "syscall" → reg st.data .rdi = 318#64) → Cm st P → K l st.data ∧ ((∃ j, i ≤ j ∧ P (t j)) ∨ G i))
     (hB : ∀ n i j, i ≤ j → B n i → B n j) (hC : ∀ n i j, i ≤ j → C n i → C n j)
     (drop : ∀ n i, C n i → B n i) (ask : ∀ n i j, p ≤ i → i < j → B n i → AsksIn K t A Z e i → C n j) (start : ∀ {σ d}, rt.Inv σ d → ∀ n, ∃ n', I σ d n' ∧ ∀ i, B n i → B n' i)
@@ -144,7 +144,7 @@ theorem keeps_at (ht : Trace t) {Cm : CallRel} {U : AskRel} {I : RtState → Dat
   up hl _ h i hp hi hb hF := h i hp hi hb (hl.trans hF)
   start hi n := (start hi n).imp fun _ h ↦ ⟨h.1, fun _ _ h' i hp hi hb hF ↦ h' i hp hi (h.2 i hb) hF⟩
   frame := frame
-  down hu hi h := .done _ fun i hp hs hc hF ↦ let ⟨n', h1, h2, h3⟩ := down i hu hi hc; laterF_of_eventually ht (hB n') (h n' h1 h2) i hp hs h3 hF
+  down hu hi h := .done _ fun i hp hs hc hF ↦ let ⟨n', h1, h2, h3⟩ := down i hu hi hc; laterF_of_eventually ht hbase (hB n') (h n' h1 h2) i hp hs h3 hF
   call {n l F st P} hl hA hx hn h hc := by
     refine .done _ fun i hp hi hb hF ↦ ?_
     obtain ⟨hK, hc'⟩ := com i hp hi hl hA hx hn h
@@ -163,13 +163,13 @@ theorem keeps_at (ht : Trace t) {Cm : CallRel} {U : AskRel} {I : RtState → Dat
     obtain ⟨k, h4, h5⟩ : ∃ k, j ≤ k ∧ G k := by
       by_cases ha : Asks e l (t j).data
       · have hj := ask n i j hp (by omega) hb ⟨l, _, _, j, hK, by omega, hA, hx, hi.trans hs, hr, h2, ha⟩
-        exact laterF_of_eventually ht (hC n) (hc _ (fun _ _ h i hp hi hb hF ↦ h i hp hi (drop n i hb) hF) fun _ _ _ h ↦ h) j (Nat.le_trans hp hij) rfl hj hF'
-      · exact laterF_of_eventually ht (hB n) (hc _ (fun _ _ h ↦ h) fun h ↦ absurd h ha) j (Nat.le_trans hp hij) rfl (hB n i j hij hb) hF'
+        exact laterF_of_eventually ht hbase (hC n) (hc _ (fun _ _ h i hp hi hb hF ↦ h i hp hi (drop n i hb) hF) fun _ _ _ h ↦ h) j (Nat.le_trans hp hij) rfl hj hF'
+      · exact laterF_of_eventually ht hbase (hB n) (hc _ (fun _ _ h ↦ h) fun h ↦ absurd h ha) j (Nat.le_trans hp hij) rfl (hB n i j hij hb) hF'
     exact ⟨k, Nat.le_trans hij h4, h5⟩
 
 /-- **With contracts by which each call returns, no request is without a return.** -/
-theorem BlockedAt.not_of_comes (ht : Trace t) {Z : BitVec 64 → Prop} {i : Nat} (h : ∀ (l : Label) (c : MachineData), A l (retOf c) → Z (rspOf c) → t i = ⟨c, Kraken.label! l⟩ → Eventually (step1 Host.exe) (BackFrom c) ⟨c, Kraken.label! l⟩) : ¬ BlockedAt t A Z i := fun ⟨l, c, h1, h2, h3, h4⟩ ↦ by
-  obtain ⟨j, h5, h6⟩ := (h l c h1 h2 h3).along_trace ht h3
+theorem BlockedAt.not_of_comes (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {Z : BitVec 64 → Prop} {i : Nat} (h : ∀ (l : Label) (c : MachineData), A l (retOf c) → Z (rspOf c) → t i = ⟨c, Kraken.label! l⟩ → Eventually (step1 Host.exe) (BackFrom c) ⟨c, Kraken.label! l⟩) : ¬ BlockedAt t A Z i := fun ⟨l, c, h1, h2, h3, h4⟩ ↦ by
+  obtain ⟨j, h5, h6⟩ := (h l c h1 h2 h3).along_trace ht hbase h3
   refine h4 j (Nat.lt_of_le_of_ne h5 fun h ↦ ?_) h6
   have h7 := h6.2
   rw [← h, h3] at h7
@@ -208,14 +208,14 @@ private theorem leaf_later {Cm : CallRel} {U : AskRel} {I : RtState → DataMem 
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkCallsWith rt Cm U S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m)
+    (hL : HrkCallsWith rt Cm U S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → (PathMaskAt m.dmem → EntropyAt t i V e m k) → AtEntropyFailure (t k) → G k) {i : Nat} (hi : p ≤ i) (hs : t i = ⟨m, Kraken.label! hashmapRandomKeysLabel⟩) {B C : Nat → Nat → Prop} {q : Nat} (hq : B q i)
     (hK : ∀ G' : Nat → Prop, (∀ k, i ≤ k → G k → G' k) → Keeps rt Cm U I V (LeafSite k ko) e (OwnRsp m) (fun n ↦ LaterF V t i (LeafSite k ko) (stopRsp m) G' (B n)) (fun n ↦ LaterF V t i (LeafSite k ko) (stopRsp m) G' (C n)))
     (hB : ∀ i j, i ≤ j → B q i → B q j) : ∃ k, i ≤ k ∧ G k := by
   have hX : Main.Ends Cm U I V (LeafSite k ko) e rt S σ m k (fun n ↦ LaterF V t i (LeafSite k ko) (stopRsp m) (fun k ↦ i ≤ k ∧ G k) (B n)) (fun n ↦ LaterF V t i (LeafSite k ko) (stopRsp m) (fun k ↦ i ≤ k ∧ G k) (C n)) := { hK _ (fun _ h1 h2 ↦ ⟨h1, h2⟩) with
     ret := fun h1 h2 h3 ↦ .done _ fun j hj hs _ _ ↦ by
-      obtain ⟨k, h4, h5⟩ := later_of_eventually ht (K _ h1 h2 h3) j (Nat.le_trans hi hj) hs
+      obtain ⟨k, h4, h5⟩ := later_of_eventually ht hbase (K _ h1 h2 h3) j (Nat.le_trans hi hj) hs
       exact ⟨k, h4, Nat.le_trans hj h4, h5⟩
     stop := fun {n F st} h hx ↦ .done _ fun j hj hst _ hF ↦ by
       subst hst
@@ -226,7 +226,7 @@ private theorem leaf_later {Cm : CallRel} {U : AskRel} {I : RtState → DataMem 
           exact absurd (by rw [← hx, h5]) hx', h4, h5⟩)
       exact ⟨j, Nat.le_refl _, hj, hG i j hi hj (fun hpm ↦ h.elim (fun h ↦ .fatal hp hpo hs h.1 h.2.1 (h.2.2.mono hc)) fun h ↦ .device hp hpo hs h.1 h.2.1 ((h.2.2 hpm).mono hc))
         ⟨k, hp, h.imp (fun h ↦ ⟨h.1, h.2.1⟩) fun h ↦ ⟨h.1, h.2.1⟩⟩⟩ }
-  obtain ⟨k, h1, -, h2⟩ := laterF_of_eventually ht hB (Main.main_ok (st := ⟨m, _⟩) (F := .none) hS hp hpn hpd hpo hpi leafSites hL (OnceWalk.onceCallCont_spec hpc) (hp.label (j := 0) rfl)
+  obtain ⟨k, h1, -, h2⟩ := laterF_of_eventually ht hbase hB (Main.main_ok (st := ⟨m, _⟩) (F := .none) hS hp hpn hpd hpo hpi leafSites hL (OnceWalk.onceCallCont_spec hpc) (hp.label (j := 0) rfl)
     ⟨Base.of_pre hm, hm.2.2.1.1⟩ hX) i (Nat.le_refl _) hs hq none_le
   exact ⟨k, h1, h2⟩
 
@@ -236,7 +236,7 @@ private theorem leaf_ends {Cm : CallRel} {Kq : Label → MachineData → Prop} (
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkCallsWith rt Cm (fun _ _ _ _ ↦ True) S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m)
+    (hL : HrkCallsWith rt Cm (fun _ _ _ _ ↦ True) S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → (PathMaskAt m.dmem → EntropyAt t i V e m k) → AtEntropyFailure (t k) → G k)
     (hE : ∀ i, p ≤ i → EndlessFrom Kq t i e m → G i)
@@ -247,8 +247,8 @@ private theorem leaf_ends {Cm : CallRel} {Kq : Label → MachineData → Prop} (
   · exact ⟨i, Nat.le_refl _, hE i hi he⟩
   -- `N`: from there on no result asks again.
   obtain ⟨N, hN⟩ : ∃ N, ∀ j, N ≤ j → i ≤ j → ¬ AsksIn Kq t (LeafSite k ko) (OwnRsp m) e j := Classical.byContradiction fun h ↦ he ⟨k, ko, hp, hpo, hs, fun N ↦ Classical.byContradiction fun h' ↦ h ⟨N, fun j h1 h2 h3 ↦ h' ⟨j, h1, h2, h3⟩⟩⟩
-  exact leaf_later (I := fun _ _ _ ↦ True) hS hp hpn hpd hpo hpi hpc hL ht hm K hG hi hs (B := fun n i ↦ N ≤ i + n) (C := fun n i ↦ n ≠ 0 ∧ N ≤ i + (n - 1)) (q := N) (Nat.le_add_left _ _)
-    (fun _ hG' ↦ keeps_at ht (fun _ ↦ Main.own_ne) (fun j hj h1 h2 h3 h4 h5 h ↦ (com j hi hs hj h1 h2 h3 h4 h5 h).imp_right (.imp_right (hG' j hj))) (fun _ _ _ _ _ ↦ by omega) (fun _ _ _ _ _ ↦ by omega) (fun _ _ _ ↦ by omega) (fun _ i _ h1 _ _ h3 ↦ by have := Nat.lt_of_not_ge fun h ↦ hN i h h1 h3; omega) (fun _ n ↦ ⟨n, trivial, fun _ h ↦ h⟩) (fun _ _ ↦ trivial)
+  exact leaf_later (I := fun _ _ _ ↦ True) hS hp hpn hpd hpo hpi hpc hL ht hbase hm K hG hi hs (B := fun n i ↦ N ≤ i + n) (C := fun n i ↦ n ≠ 0 ∧ N ≤ i + (n - 1)) (q := N) (Nat.le_add_left _ _)
+    (fun _ hG' ↦ keeps_at ht hbase (fun _ ↦ Main.own_ne) (fun j hj h1 h2 h3 h4 h5 h ↦ (com j hi hs hj h1 h2 h3 h4 h5 h).imp_right (.imp_right (hG' j hj))) (fun _ _ _ _ _ ↦ by omega) (fun _ _ _ _ _ ↦ by omega) (fun _ _ _ ↦ by omega) (fun _ i _ h1 _ _ h3 ↦ by have := Nat.lt_of_not_ge fun h ↦ hN i h h1 h3; omega) (fun _ n ↦ ⟨n, trivial, fun _ h ↦ h⟩) (fun _ _ ↦ trivial)
       fun {_ _ _ _ n} _ _ _ h ↦ ⟨n - 1, by omega, trivial, h.2⟩) fun _ _ _ _ ↦ by omega
 
 /-- **The leaf in one given execution, with no word on how often a library may ask again**: from its entry `t` comes to a place with `G`, where `G` has the places of a refusal and an entry after which the requests are asked again for ever. -/
@@ -257,11 +257,11 @@ theorem hashmap_random_keys_ends (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkCalls rt S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
+    (hL : HrkCalls rt S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k)
     (hE : ∀ i, p ≤ i → EntropyEndless t i e m → G i) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
-  leaf_ends hS hp hpn hpd hpo hpi hpc hL ht hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) (Kq := fun _ _ ↦ True) (fun i hi h ↦ hE i hi h.endless) fun _ _ _ _ h _ _ _ _ hc ↦ ⟨trivial, .inl (hc.along_trace ht h)⟩
+  leaf_ends hS hp hpn hpd hpo hpi hpc hL ht hbase hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) (Kq := fun _ _ ↦ True) (fun i hi h ↦ hE i hi h.endless) fun _ _ _ _ h _ _ _ _ hc ↦ ⟨trivial, .inl (hc.along_trace ht hbase h)⟩
 
 /-- **The leaf in one given execution, where a request may also have no return** (`HrkCallsOn`): `G` then has the place of such a request too (`EntropyBlocked`). -/
 theorem hashmap_random_keys_on (hS : 832 + S0 ≤ S)
@@ -269,12 +269,12 @@ theorem hashmap_random_keys_on (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkCallsOn t rt S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
+    (hL : HrkCallsOn t rt S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k)
     (hE : ∀ i, p ≤ i → EntropyEndless t i e m → G i)
     (hB : ∀ i k, p ≤ i → EntropyBlocked t i m k → G k) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
-  leaf_ends hS hp hpn hpd hpo hpi hpc hL ht hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) (Kq := fun _ _ ↦ True) (fun i hi h ↦ hE i hi h.endless) fun {i st _ l} j hi hs hj h1 h2 h3 h4 _ hc ↦ .intro trivial <| (hc j h1).imp (fun ⟨j', h5, h6⟩ ↦ ⟨j', Nat.le_of_lt h5, h6⟩) fun h ↦
+  leaf_ends hS hp hpn hpd hpo hpi hpc hL ht hbase hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) (Kq := fun _ _ ↦ True) (fun i hi h ↦ hE i hi h.endless) fun {i st _ l} j hi hs hj h1 h2 h3 h4 _ hc ↦ .intro trivial <| (hc j h1).imp (fun ⟨j', h5, h6⟩ ↦ ⟨j', Nat.le_of_lt h5, h6⟩) fun h ↦
     hB i j hi ⟨k, ko, hp, hpo, hs, hj, l, st.data, h3, h4, by rw [h1, ← h2], h⟩
 
 /-- **`hashmap_random_keys_on` without the image's constant** (`PathMaskAt`): `G` has the place of each of the two stops, with no cause. Of each request without an answer, or asked again for ever, `LeafCall` is given. -/
@@ -283,13 +283,13 @@ theorem hashmap_random_keys_sites (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkCallsOn t rt S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m)
+    (hL : HrkCallsOn t rt S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ k, AtEntropyFailure (t k) → G k) (hE : ∀ i, p ≤ i → EndlessFrom (LeafCall rt S0) t i e m → G i) (hB : ∀ i k, p ≤ i → BlockedFrom (LeafCall rt S0) t i m k → G k) :
     Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   have hL' : HrkCallsWith rt (fun st P ↦ (∃ σ, CallPre rt S0 σ st.data) ∧ CallThen t st P) (fun _ _ _ _ ↦ True) S0 e V :=
     ⟨hL.errno, fun σ m hm ↦ ⟨⟨σ, hm.2.1⟩, hL.getrandom σ m hm⟩, fun σ m hm ↦ ⟨⟨σ, hm.1⟩, hL.syscall σ m hm⟩, fun σ m hm ↦ ⟨⟨σ, hm.1⟩, hL.read σ m hm⟩, fun σ m hm ↦ ⟨⟨σ, hm.1⟩, hL.open64 σ m hm⟩⟩
-  leaf_ends hS hp hpn hpd hpo hpi hpc hL' ht hm K (fun _ k _ _ _ ↦ hG k) hE fun {i st _ l} j hi hs hj h1 h2 h3 h4 h7 hc ↦ .intro ⟨hc.1, h7⟩ <| (hc.2 j h1).imp (fun ⟨j', h5, h6⟩ ↦ ⟨j', Nat.le_of_lt h5, h6⟩) fun h ↦
+  leaf_ends hS hp hpn hpd hpo hpi hpc hL' ht hbase hm K (fun _ k _ _ _ ↦ hG k) hE fun {i st _ l} j hi hs hj h1 h2 h3 h4 h7 hc ↦ .intro ⟨hc.1, h7⟩ <| (hc.2 j h1).imp (fun ⟨j', h5, h6⟩ ↦ ⟨j', Nat.le_of_lt h5, h6⟩) fun h ↦
     hB i j hi ⟨k, ko, hp, hpo, hs, hj, l, st.data, ⟨hc.1, h7⟩, h3, h4, by rw [h1, ← h2], h⟩
 
 /-- **The same where the library's state bounds the results that ask again** (`Retries`): then the requests are not asked again for ever. -/
@@ -298,11 +298,11 @@ theorem hashmap_random_keys_later (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkLibc R S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
+    (hL : HrkLibc R S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := fun _ hi hs ↦
-  leaf_later (I := R.Left) hS hp hpn hpd hpo hpi hpc hL.lowers ht hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) hi hs (B := fun _ _ ↦ True) (C := fun _ _ ↦ True) (q := 0) trivial
-    (fun _ _ ↦ keeps_at ht (fun _ ↦ Main.own_ne) (K := fun _ _ ↦ True) (fun _ _ h _ _ _ _ hc ↦ ⟨trivial, .inl (hc.along_trace ht h)⟩) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ ↦ trivial) (fun _ _ _ _ _ _ _ ↦ trivial) (fun h _ ↦ (R.total _ _ h).imp fun _ h ↦ ⟨h, fun _ _ ↦ trivial⟩) (fun h h' ↦ R.frame _ _ _ _ h h')
+  leaf_later (I := R.Left) hS hp hpn hpd hpo hpi hpc hL.lowers ht hbase hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) hi hs (B := fun _ _ ↦ True) (C := fun _ _ ↦ True) (q := 0) trivial
+    (fun _ _ ↦ keeps_at ht hbase (fun _ ↦ Main.own_ne) (K := fun _ _ ↦ True) (fun _ _ h _ _ _ _ hc ↦ ⟨trivial, .inl (hc.along_trace ht hbase h)⟩) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ ↦ trivial) (fun _ _ _ _ _ _ _ ↦ trivial) (fun h _ ↦ (R.total _ _ h).imp fun _ h ↦ ⟨h, fun _ _ ↦ trivial⟩) (fun h h' ↦ R.frame _ _ _ _ h h')
       fun _ hu h _ ↦ let ⟨n', h1, h2⟩ := hu _ h; ⟨n', h1, h2, trivial⟩) fun _ _ _ _ ↦ trivial
 
 /-- **Three `EINTR` and then success, or any finite number**: an execution with no such request after some place is not in `EntropyEndless`. -/

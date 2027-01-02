@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- A block's environment: region 0 the drop's frame, then `rest`. -/
-abbrev ME [Kraken.Labels] (m0 m : MachineData) (rest : List Blk) (ret : BitVec 64 := 0) : Env :=
+abbrev ME [Host] (m0 m : MachineData) (rest : List Blk) (ret : BitVec 64 := 0) : Env :=
   Env.ofMachine m (frm mF m0 :: rest) (fun _ ↦ 0) ret
 
 /-- **A call of the drop**, after its prologue (at `mp`): `Run`'s precondition, the prologue, every
@@ -64,7 +64,7 @@ theorem pageRegs_prefix (pg : Nat → BitVec 64) {i j : Nat} (h : i ≤ j) :
     · rw [pageRegs_succ]; exact (ih (by omega)).trans (List.prefix_append _ _)
     · exact List.prefix_refl _
 
-theorem eval_ptr8 [Kraken.Labels] (m0 m : MachineData) (rest : List Blk) (ret : BitVec 64) :
+theorem eval_ptr8 (m0 m : MachineData) (rest : List Blk) (ret : BitVec 64) :
     (Sym.ptr 0 8).eval (ME m0 m rest ret) = rspOf m0 - BitVec.ofNat 64 mF.P :=
   Shim.Drop.frm8
 

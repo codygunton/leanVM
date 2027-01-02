@@ -196,7 +196,7 @@ theorem xSpillM_scratchRet {F : BitVec 64} {m : MachineData} {q : BitVec 64} :
   rw [get64_set64_self, show F + 48#64 - BitVec.ofNat 64 16 = F + BitVec.ofNat 64 32 by bv_omega]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the inline loop takes**, memory `m0`'s: the job's layout `L` and its invariant (`AppendInv`, its environment at
 `F + 96`), the tasks' ranges consecutive, the frame data memory, not wrapping around, 16-aligned, its spill bytes (`F + 32` to
@@ -219,7 +219,7 @@ structure XRegs (L : AppendLayout) (F : BitVec 64) (t : Nat) (m : MachineData) :
   rdi : reg m .rdi = BitVec.ofNat 64 t
   r15 : reg m .r15 = BitVec.ofNat 64 L.n
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The spill slot holds none of the job's bytes. -/
 theorem XCtx.hJ {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} (h : XCtx L F m0) :
     ∀ p, scratchRet (xSpillM F m0) 16 p → ¬ L.J .drow p := fun p hp ↦
@@ -253,7 +253,7 @@ def XNext (k : Nat) (L : AppendLayout) (F : BitVec 64) (m0 : MachineData) (t : N
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The tasks done**, at the label `l`: RSP the frame, the direction flag clear, memory `m0`'s kept, with all the tasks' rows
 written outside the spill slot. -/

@@ -34,12 +34,12 @@ abbrev objs : List (Reg64 × Nat) := [(.rdi, 40), (.r8, 16)]
 abbrev labAddr [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 
 /-- The read-only regions: the record, the jump tables, the pool, `free`'s GOT slot. -/
-def ros [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def ros [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m0 .rsi, 88), (labAddr ".LJTI18_0", 64), (labAddr ".LJTI18_1", 64),
     (labAddr ".LCPI18_0", 16), (gotAddr "free", 8)]
 
 /-- The regions of `decode_hint`'s cuts. -/
-def regs8 [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def regs8 [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   frameRs frameSize objs m0 ++ ros m0
 
 /-- `decode_hint`'s outer memory. -/
@@ -48,7 +48,7 @@ abbrev OutD (σ0 : RtState) (S : Nat) (m0 : MachineData) : BitVec 64 → Prop :=
 
 /-- **The runtime at `σ1` and the hole as at the entry**: `RtAt`, and no byte of the hole that was
 not data memory at the entry is now (`HoleKept`). -/
-abbrev RtH [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
+abbrev RtH [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
   Callees.RtAt rt σ0 m0 [] σ1 d ∧ HoleKept m0 d
 

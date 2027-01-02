@@ -64,7 +64,7 @@ theorem readOnlyBuf_confine {m : MachineData} {stackSize : Nat} {addr : BitVec 6
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
 /-- A writable buffer of `m` is one of `confine m regions` when it is one of `regions`. -/
-theorem writableBuf_confine [Kraken.Labels] {m : MachineData} {stackSize : Nat} {addr : BitVec 64}
+theorem writableBuf_confine [Host] {m : MachineData} {stackSize : Nat} {addr : BitVec 64}
     {n : Nat} {regions : List (BitVec 64 × Nat)}
     (h : WritableBuf m stackSize addr n) (ha : (addr, n) ∈ regions) :
     WritableBuf (confine m regions) stackSize addr n :=
@@ -79,7 +79,7 @@ theorem stateAt_confine {m : MachineData} {addr : BitVec 64} {sponge : Sponge}
   exact ⟨bytes, hb, hat.restrict (NativeProver.Transcript.length_stateBytes hb ▸ ha)⟩
 
 /-- The GOT slots of `m` are those of `confine m regions` when each is one of `regions`. -/
-theorem gotAt_confine [Kraken.Labels] {m : MachineData} {stackSize : Nat}
+theorem gotAt_confine [Host] {m : MachineData} {stackSize : Nat}
     {areas regions : List (BitVec 64 × Nat)} {symbols : List Label}
     (h : GotAt m stackSize areas symbols)
     (hs : ∀ l ∈ symbols, (gotAddr l, gotSlotSize) ∈ regions) :
@@ -91,7 +91,7 @@ theorem gotAt_confine [Kraken.Labels] {m : MachineData} {stackSize : Nat}
 /-- The stack, the return address and the round constants of a call from `m` are those of the call
 from `confine m regions` when the stack with its return address and the round constants are two
 of `regions`. -/
-theorem callHyps_confine [Kraken.Labels] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
+theorem callHyps_confine [Host] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
     {regions : List (BitVec 64 × Nat)} (h : CallHyps m retAddr stackSize)
     (hStack : (stackBottom m stackSize, stackSize + retAddrSize) ∈ regions)
     (hRc : (roundConstsAddr, roundConstsSize) ∈ regions) :
@@ -192,12 +192,12 @@ private theorem frame_memKept {d d₁' d₂ : DataMem} {regions : List (BitVec 6
       rfl
 
 /-- **The frame of a confined run**: a run from `confine m regions` to `Returns` gives the run from
-`m` to `Returns`, when a larger memory keeps `Q`. -/
-theorem returns_of_frame [Host] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
+`m` to `Returns`, when a larger memory keeps `Q`. The confined run is the program's own (`Host.alone`): what a library beside it answers may depend on the memory outside. -/
+theorem returns_of_frame [h : Host] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
     {written : BitVec 64 → Prop} {Q : MachineData → Prop} {regions : List (BitVec 64 × Nat)}
     {entry : Int64}
     (hQ : ∀ (m' : MachineData) (d : DataMem), MemSub d m'.dmem → Q { m' with dmem := d } → Q m')
-    (hev : Eventually (step1 Host.exe)
+    (hev : Eventually (@step1 h.alone (@Host.exe h.alone))
       (fun fin ↦ Returns (confine m regions) retAddr stackSize written Q fin.pc fin.data)
       ⟨confine m regions, entry⟩) :
     Eventually (step1 Host.exe)

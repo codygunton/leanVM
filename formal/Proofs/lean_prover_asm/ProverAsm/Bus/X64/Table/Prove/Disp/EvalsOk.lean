@@ -14,15 +14,15 @@ namespace ProverAsm.Bus.X64.Table.Prove.Disp
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Runtime.X64.DispSite
 
-theorem evalsSite_pub : evalsSite.pubOk = true := by decide +kernel
+theorem evalsSite_pub : evalsSite.pubOk = true := by heavy_decide
 theorem evalsSite_opn : Open.check evalsSite.cert evalsSite.fins evalsSite.code evalsSite.hd 60 evalsSite.openI (Open.openSt evalsSite.pO evalsSite.pslot.toList evalsSite.cert) = true := by
-  decide +kernel
-theorem evalsSite_fixed : evalsSite.fins.fixed evalsSite.cert = true := by decide +kernel
-theorem evalsSite_fin : evalsSite.finOk = true := by decide +kernel
-theorem evalsSite_chk : Quiet.check evalsSite.pR evalsSite.slots evalsSite.wcode evalsSite.out (Quiet.start evalsSite.known) = true := by decide +kernel
-theorem evalsSite_wait : evalsSite.waitOk = true := by decide +kernel
-theorem evalsSite_last : Quiet.isInstr evalsSite.wcode[evalsSite.out - 1]? = true := by decide +kernel
-theorem evalsSite_rel : evalsSite.relOk = true := by decide +kernel
+  heavy_decide
+theorem evalsSite_fixed : evalsSite.fins.fixed evalsSite.cert = true := by heavy_decide
+theorem evalsSite_fin : evalsSite.finOk = true := by heavy_decide
+theorem evalsSite_chk : Quiet.check evalsSite.pR evalsSite.slots evalsSite.wcode evalsSite.out (Quiet.start evalsSite.known) = true := by heavy_decide
+theorem evalsSite_wait : evalsSite.waitOk = true := by heavy_decide
+theorem evalsSite_last : Quiet.isInstr evalsSite.wcode[evalsSite.out - 1]? = true := by heavy_decide
+theorem evalsSite_rel : evalsSite.relOk = true := by heavy_decide
 
 /-- **The checks.** -/
 public theorem evalsSite_ok : evalsSite.Ok :=

@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Trace (eval_load add_ofNat_apply shl_apply eq_apply
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes the pool's path writes before the claims: the frame's low words (the return slot,
 the lock's flag and addresses) and the pool's own bytes. -/
@@ -77,7 +77,7 @@ end
 /-! ## A walk's bytes -/
 
 /-- A byte of a walk's region that no write covers is as before. -/
-public theorem region_byte [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+public theorem region_byte [Host] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {i : Nat} (hi : i < sz)
     (hn : findWrite r i S'.mem = none) : d'.dmem.get? (b + BitVec.ofNat 64 i) = env.mem0.get? (b + BitVec.ofNat 64 i) := by
   have := hm.mem r b sz hb i hi

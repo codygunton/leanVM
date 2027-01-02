@@ -44,7 +44,7 @@ sym_walk yS := run code jt [3374] rS.i rS.S
 sym_walk yT := run code jt cuts rT.i rT.S
 
 /-- **Directives 3374, 3381**: the ring is in the terms; `x` are the body's other blocks and `F` the lanes' factors. -/
-structure AtRinged [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtRinged [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b : BitVec 64) (x : List (BitVec 64 × Nat)) (ws : List (Nat × Nat)) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own (x ++ [(b, 32 * a.μ)]) (ringedTerms a) (openClaims a).2.1.toList (ws ++ restWords a e b) m
   facs : ∀ l (h : l < (ringFacs a).length), FactorAt m.dmem (off b (32 * l)) (ringFacs a)[l]

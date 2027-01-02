@@ -56,7 +56,7 @@ structure SG [Host] (cold : Option Nat) (Q : BitVec 64 × BitVec 64) (rt : Runti
 
 /-- A block of S4's own, none of the witness's: live, no worker's line, of bytes that the runtime could give by then
 (`fr` given back). It can be a block of the start only if that was a worker's line or is in `fr`. -/
-structure OwnB [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
+structure OwnB [Host] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData)
     (fr : List (BitVec 64 × Nat)) (l : Nat → BitVec 64 × Nat) (ba : BufAddrs) (bP : Bufs) (σ : RtState)
     (g : Nat → BitVec 64) (y : BitVec 64 × Nat) : Prop where
   live : y ∈ σ.live

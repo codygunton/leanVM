@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.Ring.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.StackOpenOpenBatchMixedWhirStacked
+import ProverAsm.Heavy
 
 namespace ProverAsm.Whir.X64.Ring
 
@@ -118,7 +119,7 @@ theorem wE_ok : edgeOk2 [] cE (dC 0) 6 wE.S0 [(4, 0, 8)] = true ∧
       (covered [(40, .var 30), (41, .var 31), (42, .var 32)] [] cE (dC 1)) = true ∧
     writesWithin wE.S1 [(4, 0, 8), (0, 648, 672), (0, 5256, 5280)] = true ∧ chOk wE.S1 5256 30 = true ∧
     tagOk wE.S0 = true ∧ tagOk wE.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The writes from the last sample's return to the challenges' copy: the return slot, challenge 15's slot. -/
 def limA : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 5616, 5640)]
@@ -130,7 +131,7 @@ theorem wR15_ok : callOk2 [] [] [] (rC 15) cA 6 wR15.S0 limA [(0, 9896, 10280)] 
     writesWithin wR15.S0 limA = true ∧ wR15.S0.reg .rsp = some (.ptr 0 0) ∧
     wR15.S0.reg .rdi = some (.ptr 0 9896) ∧ wR15.S0.reg .rsi = some (.ptr 0 5256) ∧
     wR15.S0.reg .rdx = some (.lit 384) ∧ chOk wR15.S0 5616 85 = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

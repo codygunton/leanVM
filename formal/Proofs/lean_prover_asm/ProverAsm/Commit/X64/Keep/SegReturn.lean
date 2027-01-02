@@ -236,7 +236,7 @@ section
 open ProverAsm.Commit.X64.Complete
 
 /-- A counter's byte is a byte of the builder's. -/
-theorem ctr_inBuilder [Kraken.Labels] {c : Call} (hp : PreC c) {uptr : Nat → BitVec 64}
+theorem ctr_inBuilder [Host] {c : Call} (hp : PreC c) {uptr : Nat → BitVec 64}
     (hups : ∀ j < c.ups.length, c.ups.getD j 0 = uptr j) {a : BitVec 64} (h : c.Ctr a) :
     InBuilder c.np uptr c.N c.cut a := by
   obtain ⟨j, hj, hr⟩ := h

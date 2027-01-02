@@ -30,7 +30,7 @@ def nT : Sym := .ite (.cmp .ult .W64 (.load 3 0 8) (.bin .sub .W64 (.load 2 0 8)
 def endT : Sym := .bin .mul .W64 (.bin .shr .W64 (.bin .mulhi .W64 (.lit 7870610804782742023) (.bin .mul .W64 nT (.lit 4800))) (.lit 11)) (.lit 38400)
 
 /-- **Where the quad's rows are picked** (838): the task `t`'s rows in the buffer. -/
-structure QuadSt [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where
+structure QuadSt [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   body : Body x a (lTask x W T a t) v t m.dmem
@@ -49,8 +49,7 @@ public section
 
 variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
-omit [Host] in
-theorem end_val [Kraken.Labels] {E : Env} {n : Nat} (h : (nT.eval E).toNat = n) (h0 : 0 < n) (h4 : n ≤ 4) : endT.eval E = BitVec.ofNat 64 (38400 * n) := by
+theorem end_val {E : Env} {n : Nat} (h : (nT.eval E).toNat = n) (h0 : 0 < n) (h4 : n ≤ 4) : endT.eval E = BitVec.ofNat 64 (38400 * n) := by
   have e : nT.eval E = BitVec.ofNat 64 n := BitVec.eq_of_toNat_eq (by rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
   show BinOp.apply .mul .W64 (BinOp.apply .shr .W64 (BinOp.apply .mulhi .W64 (BitVec.ofNat 64 7870610804782742023) (BinOp.apply .mul .W64 (nT.eval E) (BitVec.ofNat 64 4800)))
     (BitVec.ofNat 64 11)) (BitVec.ofNat 64 38400) = _

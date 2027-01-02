@@ -58,7 +58,7 @@ theorem scalar_ground (ps : ProverState) (x : E) : (ps.addScalar keccakF1600 x).
   · simp only [ProverAsm.Model.Transcript.FsState.duplex]
   · rfl
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f' F : Nat} {sp sp' : Sponge} {proof proof' : List UInt8} {openings : List (List UInt8)} {pb : PsBufs}
 
 /-- **The cut after a call that adds to the proof.** -/

@@ -151,7 +151,7 @@ theorem afterDuplex_spec (hp : Placed code k) {c : Call} {W : MachineState → P
 
 omit [Host] in
 /-- The scalar's limbs, loaded from its bytes (region 2). -/
-theorem limbs_of [Kraken.Labels] {env : Env} {x : E} (hx : BytesAt env.mem0 (env.base 2) x.toBytes)
+theorem limbs_of [Host] {env : Env} {x : E} (hx : BytesAt env.mem0 (env.base 2) x.toBytes)
     {g' : Nat → BitVec 64} (h19 : g' 19 = env.load 2 0 8) (h20 : g' 20 = env.load 2 8 8)
     (h21 : g' 21 = env.load 2 16 8) : Limbs x g' := by
   have hxl : x.toBytes.length = 24 := length_toBytes x

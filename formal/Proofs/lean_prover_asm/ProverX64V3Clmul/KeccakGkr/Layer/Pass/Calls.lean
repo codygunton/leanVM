@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd (addFrame FieldAt srcLabels srcWo
 @[expose] public section
 
 /-- **After a call from the frame's base** at `st` that wrote only bytes `D` of the kind `κ` besides its stack. -/
-structure Returned [Kraken.Labels] (x : Cx) (p : Option (BitVec 64)) (l : List (Nat × BitVec 64)) (κ : Kd) (D : BitVec 64 → Prop) (st s : MachineState) : Prop where
+structure Returned [Host] (x : Cx) (p : Option (BitVec 64)) (l : List (Nat × BitVec 64)) (κ : Kd) (D : BitVec 64 → Prop) (st s : MachineState) : Prop where
   pc : s.pc = retOf st.data
   rsp : rspOf s.data = x.B + 8#64
   regs : ∀ r, calleeSaved r = true → reg s.data r = reg st.data r
@@ -46,7 +46,7 @@ public section
 section
 variable [Host] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {p : Option (BitVec 64)} {l : List (Nat × BitVec 64)}
 
-theorem Cx.Ok.lift (_hx : x.Ok WInv) : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → x.tr bs s P := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+theorem Cx.Ok.lift (_hx : x.Ok WInv) : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → Eventually (x.tr bs) P s := fun _ P h ↦ .step _ P (.inl (step1Acc_iff.mp h)) fun _ h ↦ .done _ h
 
 /-! ## `memset` and `memcpy` -/
 
@@ -132,9 +132,8 @@ theorem memcpy_go (hx : x.Ok WInv) (hb : BufO x bs p) {st : MachineState} (hpc :
 
 /-! ## `Round::add` -/
 
-omit [Host] in
 /-- A GOT slot as the functions' contracts read it. -/
-theorem got_bytes [Kraken.Labels] {d : DataMem} {g : Label} (h : WordAt d (gotAddr g) 8 (Kraken.label! g).toBitVec.toNat) :
+theorem got_bytes {d : DataMem} {g : Label} (h : WordAt d (gotAddr g) 8 (Kraken.label! g).toBitVec.toNat) :
     BytesAt d (gotAddr g) (Int.toBytes 8 (Kraken.Labels.label! g).toBitVec.toInt) := fun i hi ↦ by
   simp only [Int.toBytes_length] at hi
   have hv := Sym.toBytes_setWidth (Kraken.Labels.label! g).toBitVec 8 i hi
@@ -142,9 +141,8 @@ theorem got_bytes [Kraken.Labels] {d : DataMem} {g : Label} (h : WordAt d (gotAd
   rw [List.getElem?_eq_getElem (by simpa only [Int.toBytes_length] using hi), Option.some.injEq] at hv
   rw [h.get? hi, hv, Sym.byteOf, Nat.pow_mul]
 
-omit [Host] in
 /-- **The `Round` in memory that agrees on its bytes.** -/
-theorem RoundAt.agree [Kraken.Labels] {d d' : DataMem} {R : RoundPtrs} {M : PassModel} (h : RoundAt d R M) (hd : ∀ r ∈ R.reads, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) =
+theorem RoundAt.agree {d d' : DataMem} {R : RoundPtrs} {M : PassModel} (h : RoundAt d R M) (hd : ∀ r ∈ R.reads, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) =
     d.get? (r.1 + BitVec.ofNat 64 i)) : RoundAt d' R M := by
   have mem : ∀ r ∈ [(R.rd, 80), (R.wp, 8 * 9 * RoundAdd.width), (R.cp, 8 * 3 * RoundAdd.width), (R.fp, 96), (R.tbp, 8 * 3 * 256 * 24)], r ∈ R.reads := fun r hr ↦
     List.mem_append_right _ hr

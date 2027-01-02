@@ -101,9 +101,9 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 /-! ## The entry's regions -/
 
 /-- The entry's ghosts. -/
-abbrev gE (c : Ctx) [Kraken.Labels] : Nat → BitVec 64 := entryG c.m0 frameSize labs
+abbrev gE (c : Ctx) : Nat → BitVec 64 := entryG c.m0 frameSize labs
 
-theorem entry_regions [Kraken.Labels] :
+theorem entry_regions :
     entry.regions (gE c) = [(c.base, frameSize + 8), (c.inp, 192), (c.outp, 32),
       (gotAddr "free", 8), (gotAddr "memcpy", 8), (c.jt, 20)] := rfl
 

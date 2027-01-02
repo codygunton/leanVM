@@ -22,7 +22,7 @@ namespace Run
 
 /-- **After the tasks**, at the epilogue: RSP the frame's offset 8, the pushed registers in the
 frame, memory as after `[lo, hi)`, the direction flag clear. -/
-structure Fin [Kraken.Labels] (R : Run) (d : MachineData) : Prop where
+structure Fin [Host] (R : Run) (d : MachineData) : Prop where
   rsp : reg d .rsp = R.F + 8#64
   pushed : ∀ q ∈ pushedSlots, KeccakF.WordAt d.dmem (R.F + BitVec.ofNat 64 q.1) (reg R.m0 q.2)
   mem : R.MemInv R.hi d.dmem
@@ -35,7 +35,7 @@ variable {R : Run}
 public section
 
 /-- **A skipped task** writes nothing. -/
-theorem memInv_skip [Kraken.Labels] {t : Nat} {d : DataMem} (hmem : R.MemInv t d) (hs : R.c.Skip t) :
+theorem memInv_skip [Host] {t : Nat} {d : DataMem} (hmem : R.MemInv t d) (hs : R.c.Skip t) :
     R.MemInv (t + 1) d := by
   refine ⟨fun t' h1 h2 hns ↦ ?_, fun a ha ↦ hmem.same a fun hin ↦ ha ?_, hmem.kept⟩
   · rcases Nat.lt_succ_iff_lt_or_eq.mp h2 with h2 | rfl

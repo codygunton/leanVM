@@ -117,10 +117,10 @@ theorem startPost_owned {x : Input} {outp res : BitVec 64} {σ1 σ' : RtState} {
 /-! ## `cpu::prove`'s call and `execute_once`'s -/
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {Z H O : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {rt : Runtime} {S ρ : Nat} {x : Input}
+variable [Host] {V : ExecVocab} {Z H O : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {rt : Runtime} {S ρ : Nat} {x : Input}
   {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inputsOff_owned [CallShape] (h : InputsOff (owned L) H O S σ program bl m) : InputsOff callRepr H O S σ program bl m := by
   obtain ⟨h1, wb, hw, h2⟩ := h
   exact ⟨h1, wb, fun d' hd ↦ (slice_owned (hw d' hd)).1, h2⟩
@@ -148,7 +148,7 @@ end
 end
 
 /-- **The names `V`, with the shared memory that they hold fixed** at `H0`. -/
-@[expose] public def _root_.ProverAsm.Contract.Prove.EntryImage.ExecVocab.pin [Kraken.Labels] (V : ExecVocab) (H0 : BitVec 64 → Prop) : ExecVocab where
+@[expose] public def _root_.ProverAsm.Contract.Prove.EntryImage.ExecVocab.pin [Host] (V : ExecVocab) (H0 : BitVec 64 → Prop) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ H = H0
       off := fun h ↦ V.Sh.off h.1

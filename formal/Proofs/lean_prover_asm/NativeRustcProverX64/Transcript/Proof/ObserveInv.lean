@@ -248,7 +248,7 @@ theorem stack_frm {m0 : MachineData} (g : Geo m0) {i : Nat} (hi : i < 56) :
   exact BitVec.eq_of_toNat_eq (e1.trans e2.symm)
 
 /-- The frame's mapped bytes: the stack's at the entry. -/
-theorem frm_mapped {m0 : MachineData} [Kraken.Labels] (hpre : ObservePre m0) :
+theorem frm_mapped {m0 : MachineData} [Host] (hpre : ObservePre m0) :
     Mapped m0.dmem (frm m0) 56 := fun i hi => by
   have := hpre.1.2.2 (288 + i) (by show 288 + i < 336 + 8; omega)
   rwa [stack_frm (geo_of hpre) hi] at this
@@ -335,7 +335,7 @@ theorem getD_wordBytes (w : UInt64) {t : Nat} (ht : t < 8) :
   simp [List.getD_eq_getElem?_getD, ht]
 
 /-- The byte the writes give, over the environment's. -/
-theorem getD_memByte [Kraken.Labels] {env : Env} (ws : List Write) (r : Nat) (b : BitVec 64) (j : Nat) :
+theorem getD_memByte [Host] {env : Env} (ws : List Write) (r : Nat) (b : BitVec 64) (j : Nat) :
     (memByte env ws r b j).getD 0 =
       ((findWrite r j ws).map fun vt => byteOf (vt.1.eval env) vt.2).getD
         ((env.mem0.get? (b + BitVec.ofNat 64 j)).getD 0) := by
@@ -369,7 +369,7 @@ theorem byteOf_scalar [Host] {k : Nat} {m0 : MachineData} {o t : Nat} (ht : t < 
 /-- **The state's bytes after the scalar is stored**: where the newest writes over `P` are the
 count `w`, the limbs at `X` and the tag at lanes `4 i` (`stored`), the 240 bytes are `P` with the
 scalar and its tag written at byte `32 + 32 i`, and the count. -/
-theorem stored_bytes [Kraken.Labels] {env : Env} {d : DataMem} {a : BitVec 64} {P X : List UInt8}
+theorem stored_bytes [Host] {env : Env} {d : DataMem} {a : BitVec 64} {P X : List UInt8}
     {i : Nat} {count x0 x1 x2 : Sym} {w : UInt64} (hP : P.length = 240) (hX : X.length = 24)
     (hi : i < 4)
     (hmem : ∀ j < 240, (d.get? (a + BitVec.ofNat 64 j)).getD 0 =

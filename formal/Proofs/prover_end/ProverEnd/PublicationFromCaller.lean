@@ -68,7 +68,7 @@ theorem publication_own_program_on (shape : CallShape) {Et Ep : MachineState →
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- Only where the pool is not set up at the call: the ends of the two setups that are allowed, or a state that is at no place of `r`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- The statement's executor halts.
@@ -76,7 +76,7 @@ theorem publication_own_program_on (shape : CallShape) {Et Ep : MachineState →
     @CallPublication shape _ r Block PagesOf Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 := by
   let := shape
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
-  exact publication_own_program hfit hl hm hke hkp L E B hge h1 h2 h3 hv hρ I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hr h0 hN hex
+  exact publication_own_program hfit hl hm hke hkp L E B hge h1 h2 h3 hv hρ I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hr hbase h0 hN hex
 
 /-- **The same with the pool set up at the call**: no end inside a setup is allowed.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -96,11 +96,11 @@ theorem publication_own_program_warm_on (shape : CallShape)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @CallPublication shape _ r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 :=
-  publication_own_program_on shape hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex
+  publication_own_program_on shape hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr hbase h0 (fun hu ↦ absurd hu hpool) hex
 
 /-- **The published run in one given execution of a Rust caller's call, for a program with function ranges and source lines.** A stop inside a setup is in a call of it that `r` makes.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -118,12 +118,12 @@ theorem publication_own_caller
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @CallPublication callerShape _ r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 := by
   obtain ⟨_, B, -⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
-  exact publication_own_program_on callerShape hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B) hex
+  exact publication_own_program_on callerShape hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr hbase h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr hbase B) hex
 
 /-- **The same with the pool set up at the call**: the published run, or a failed allocation.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -143,11 +143,11 @@ theorem publication_own_caller_warm
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @CallPublication callerShape _ r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 :=
-  publication_own_program_warm_on callerShape hpool hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr h0 hex
+  publication_own_program_warm_on callerShape hpool hfit hl hm hkp hke L E hRC hdk hge hT hSw hrule I hP hsp hv hρ hr hbase h0 hex
 
 end
 

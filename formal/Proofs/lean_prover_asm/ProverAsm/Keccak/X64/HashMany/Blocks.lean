@@ -4,6 +4,7 @@ public import ProverAsm.Keccak.X64.HashMany.Head
 public meta import ProverAsm.Keccak.X64.HashMany.Head
 public import ProverAsm.Keccak.X64.HashMany.Bridge
 public import Elf.X64.Sym.Cfg.EdgeFast
+import ProverAsm.Heavy
 
 /-!
 # The whole blocks of a group of `hash_many_from_state_uninit`
@@ -127,27 +128,27 @@ sym_walk wGroup := run code (jumpTable code) [232, 378] groupC.i groupC.S
 theorem group_block_ok : edgeOk2 σgb groupC blockC 10 wGroup.S2 [(9, 0, 3136)] = true :=
   edgeOk2_of_edgeOkF (k0 := 50) (by decide +kernel)
 
-theorem group_block_writes : writesWithin wGroup.S2 [(9, 0, 3136)] = true := by decide +kernel
+theorem group_block_writes : writesWithin wGroup.S2 [(9, 0, 3136)] = true := by heavy_decide
 
 public theorem group_tail_ok : edgeOk2 σgt groupC tailC 10 wGroup.S3 [(9, 0, 3136)] = true :=
   edgeOk2_of_edgeOkF (k0 := 200) (by decide +kernel)
 
-public theorem group_tail_writes : writesWithin wGroup.S3 [(9, 0, 3136)] = true := by decide +kernel
+public theorem group_tail_writes : writesWithin wGroup.S3 [(9, 0, 3136)] = true := by heavy_decide
 
-theorem sv_gb_low : ∀ j < 50, sv σgb j = .var j := by decide +kernel
+theorem sv_gb_low : ∀ j < 50, sv σgb j = .var j := by heavy_decide
 
-theorem sv_gb_state : ∀ i < 25, sv σgb (100 + i) = .var (100 + i) := by decide +kernel
+theorem sv_gb_state : ∀ i < 25, sv σgb (100 + i) = .var (100 + i) := by heavy_decide
 
-theorem sv_gb_lane : ∀ q < 100, sv σgb (200 + q) = .var (100 + q / 4) := by decide +kernel
+theorem sv_gb_lane : ∀ q < 100, sv σgb (200 + q) = .var (100 + q / 4) := by heavy_decide
 
 /-! ## The facts of the loop -/
 
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem groupsOut_length (m0 : MachineData) (G : Nat) : (groupsOut m0 G).length = 128 * G := by
   simp [groupsOut, ProverAsm.Model.Keccak.Sponge.hashGroup, ProverAsm.Model.Keccak.Sponge.digests,
     LeanVM.Protocol.KeccakHash.wordBytes]
@@ -205,7 +206,7 @@ theorem bytes_kept {d d' : DataMem} {R : BitVec 64 → Prop} (h : SameOutside d 
   fun i hi => (h _ (hR i hi)).trans (hb i hi)
 
 section
-variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
+variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- The aligned frame is apart from `out`. -/
 theorem frame_not_out {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {E : Env}

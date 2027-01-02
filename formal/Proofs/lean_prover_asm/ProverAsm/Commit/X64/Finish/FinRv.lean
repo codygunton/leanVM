@@ -77,11 +77,11 @@ theorem frv_step {Full : Prop} (hp : Placed code k) (h : FinishPre rt S lanes σ
       have hc1 := hc.1
       simp only [SBool.eval, Sym.eval, and64, eq64, Bool.not_eq_eq_eq_not, Bool.not_false, beq_iff_eq] at hc1
       exact hc1
-    have hF : Full := hcase.elim (fun h => h.2.1) fun h => absurd h23 h.1
+    obtain ⟨-, hF, -, href⟩ := hcase.resolve_right fun h => h.1 h23
     have hrdi : reg s'.data .rdi ≠ 0 := by
       rw [show reg s'.data .rdi = _ from hm.regs .rdi _ rfl]
       simp [Sym.eval]
-    exact .done _ (.inr ⟨⟨_, by simp [stopEntries], hpc.1⟩, .inl ⟨hF, hpc.1, hrdi⟩⟩)
+    exact .done _ (.inr ⟨⟨_, by simp [stopEntries], hpc.1⟩, .inl ⟨hF, hpc.1, hrdi, href⟩⟩)
   have hc1 := hc.1
   simp only [SBool.eval, Sym.eval, and64, eq64, Bool.not_eq_true', beq_eq_false_iff_ne] at hc1
   have h23 : g 23 ≠ 0 := hc1

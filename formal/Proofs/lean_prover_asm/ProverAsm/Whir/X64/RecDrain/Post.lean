@@ -49,7 +49,7 @@ theorem wordOf_lt (d : DataMem) (a : BitVec 64) : wordOf d a 8 < 2 ^ 64 :=
     (fun j => UInt8.toNat_lt _) 8) (by decide)
 
 /-- **The slot's value at the entry**, from its words. -/
-theorem cur_old [Kraken.Labels] {d : DataMem} {a : BitVec 64} {g : Nat → BitVec 64}
+theorem cur_old [Host] {d : DataMem} {a : BitVec 64} {g : Nat → BitVec 64}
     (h35 : g 35 = BitVec.ofNat 64 (wordOf d a 8))
     (h36 : g 36 = BitVec.ofNat 64 (wordOf d (a + 8#64) 8))
     (h37 : g 37 = BitVec.ofNat 64 (wordOf d (a + 16#64) 8))
@@ -80,7 +80,7 @@ theorem neg11 (x : BitVec 64) : UnOp.apply .neg .W64 (BinOp.apply .shl .W64 x (B
   simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-theorem m49_eval [Kraken.Labels] {env : Env} {x : Sym} :
+theorem m49_eval [Host] {env : Env} {x : Sym} :
     (m49 x).eval env = BitVec.ofNat 64 (49152 * (x.eval env).toNat) := by
   simp only [m49, Sym.eval, add64, mul64, shl64 _ (show 14 < 64 by decide)]
   apply BitVec.eq_of_toNat_eq

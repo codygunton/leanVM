@@ -99,7 +99,7 @@ end
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- **The low-bit test** of an exponent `e` (ghost 32). -/
 theorem eval_bitC {e : Nat} (he : env.vars 32 = BitVec.ofNat 64 e) :

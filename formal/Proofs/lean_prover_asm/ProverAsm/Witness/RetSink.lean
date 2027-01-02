@@ -118,7 +118,7 @@ theorem claimEff_same {be : Nat → DataMem → DataMem} (hb : ∀ i d, be i d =
   | cons i l ih => rw [List.foldl_cons, hb, ih]
 
 /-- **The sink's calls are admissible**: they write nothing, so no two of them race. -/
-theorem ret_admissible [Kraken.Labels] {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
+theorem ret_admissible [Host] {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob}
     {first k : Nat} {blk : Nat → List K} {σ : RtState} {T : Nat} {sc : Scratches} {cell : BitVec 64}
     {be : Nat → DataMem → DataMem} {Pre : DataMem → Prop} {Ready : Claim → DataMem → Prop} {Free : BitVec 64 → Prop}
     {rs : List (BitVec 64 × Nat)} {n : Nat} (hb : ∀ i d, be i d = d) (hF : ∀ q, retJ a q → ¬ F q)
@@ -180,7 +180,7 @@ theorem ret_spec {rt : Runtime} {S : Nat} {x vt a : BitVec 64} {F : BitVec 64 �
     have := hs.2.2 (S + i) (by omega)
     rwa [show rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S + i) = rspOf m + BitVec.ofNat 64 i by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]] at this
-  refine .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (retq_step (Rd := fun _ => True) (Wr := fun _ => False)
+  refine NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (retq_step (Rd := fun _ => True) (Wr := fun _ => False)
     (post := fun st => st = ⟨afterRet m, retOf m⟩) hk hslot hs.2.1 (fun _ _ => trivial) rfl))) fun st h =>
       .done _ (.inl ?_)
   subst h
@@ -211,9 +211,9 @@ theorem ghostStep_same {w : Nat} {γ : Ghost} {d : DataMem} : GhostStep w γ γ 
     fun _ h => .inl h, rfl, rfl⟩
 
 /-- **The code realizes the steps**: a call has no step of the model and one segment. -/
-theorem ret_steps {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {x vt a : BitVec 64}
+theorem ret_steps_at {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {x vt a : BitVec 64}
     {F Bad Ro : BitVec 64 → Prop} {b : BitVec 64 × Nat} {Pre : DataMem → Prop} (hk : Host.prog[k]? = some retD) :
-    SinkStepsRealizedOnce Bad Ro Host.exe rt S (retSink x vt (Host.addrOf k)) (retJob a F) (retJ a) (retH b) T n first κ
+    SinkStepsRealizedAt AtStop Bad Ro Host.exe rt S (retSink x vt (Host.addrOf k)) (retJob a F) (retJ a) (retH b) T n first κ
       blk (fun _ => []) (fun _ => False) (Loc := Unit) (fun _ => []) (fun _ => ()) Pre (retJob a F).Same := by
   classical
   intro Base H0
@@ -333,6 +333,15 @@ theorem ret_steps {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {
       exact ⟨h.idle, hpc, (congrArg (·.get64 .rsp) hregs).trans (afterRet_rsp m0),
         ⟨fun r hr => (congrArg (·.get64 r) hregs).trans (afterRet_saved m0 r hr), h.kept⟩, h.df, trivial,
         fun x hx => hsingle.mp hx ▸ h.live⟩ }
+
+/-- **The code realizes the steps**: a call has no step of the model and one segment. -/
+theorem ret_steps {rt : Runtime} {S T n first κ : Nat} {blk : Nat → List K} {x vt a : BitVec 64}
+    {F Bad Ro : BitVec 64 → Prop} {b : BitVec 64 × Nat} {Pre : DataMem → Prop} (hk : Host.prog[k]? = some retD) :
+    SinkStepsRealizedOnce Bad Ro Host.exe rt S (retSink x vt (Host.addrOf k)) (retJob a F) (retJ a) (retH b) T n first κ
+      blk (fun _ => []) (fun _ => False) (Loc := Unit) (fun _ => []) (fun _ => ()) Pre (retJob a F).Same :=
+  ⟨_, .plain, fun short => by
+    have h := @ret_steps_at (Host.because short)
+    exact h hk⟩
 
 omit [Host] in
 /-- With no step, the only interleaving is empty. -/

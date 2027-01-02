@@ -36,7 +36,7 @@ public section
 theorem slots_len (c : Call) (s : BusState) : (theSlots c s).toList.length = 16 := by simp [theSlots, bytecodeSlotsA, busBits]
 
 section
-variable [Kraken.Labels] {c : Call} {s : BusState} {j : Nat}
+variable [Host] {c : Call} {s : BusState} {j : Nat}
 
 /-- The bytecode's first three columns are zero. -/
 theorem bytecode_zero (hE : AtEntry c) : ∀ i < 3 * 2 ^ c.a.L.logBytecode, c.a.L.bytecode.getD i 0 = 0 := hE.call.pre.2.2.2.2.2.2.2.2.2.1
@@ -50,7 +50,7 @@ theorem slot_zero (hE : AtEntry c) (hj : j < 3) : (theSlots c s).toList[j]'(by r
   obtain rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 := by omega
   all_goals simp [theBlock, Model.Bus.Balance.bytecodeBlock, Model.Bus.Balance.Block.full]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Coordinate `j` of the bytecode's block is its column `j`. -/
 theorem coord_col (h3 : 3 ≤ j) (hj : j < 16) : ∃ h : j < (theBlock c).coords.length, (theBlock c).coords[j] = .publicCol j := by
   have hl : (theBlock c).coords.length = 16 := by simp [theBlock, Model.Bus.Balance.bytecodeBlock, Model.Bus.Balance.Block.full, busBits]
@@ -83,18 +83,18 @@ theorem pub_entry (hE : AtEntry c) {F : Fix} {m : MachineData} (h : Words0 c F m
   rw [e2] at h2
   exact ⟨h1, h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem entry_word {d : DataMem} {a : BitVec 64} {o v : Nat} (h : WordAt d (off a (o + 8)) 8 v) : WordAt d (off a o + BitVec.ofNat 64 8) 8 v := by
   rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The entry's address, as the code makes it. -/
 theorem entry_alias (a : BitVec 64) (hj : j < 16) : BinOp.apply .add .W64 a (BinOp.apply .shl .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 4)) = off a (16 * j) + BitVec.ofInt 64 0 := by
   have e : BinOp.apply .shl .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * j) := by
     interval_cases j <;> decide
   rw [add64, e, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, off]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Three zero words are the zero scalar. -/
 theorem zero_bytes {d : DataMem} {a : BitVec 64} (hnw : NoWrap a 24) (h : ∀ m < 3, WordAt d (a + BitVec.ofNat 64 (8 * m)) 8 0) : BytesAt d a (E.toBytes 0) := bytesOfWords hnw fun m hm ↦ by
   have e : (lwk m (0 : E)).toNat = 0 := by
@@ -103,7 +103,7 @@ theorem zero_bytes {d : DataMem} {a : BitVec 64} (hnw : NoWrap a 24) (h : ∀ m 
   rw [e]
   exact h m hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Words of a scalar in the frame. -/
 theorem words_of_bytes {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24) (h : BytesAt d a x.toBytes) {m : Nat} (hm : m < 3) : WordAt d (a + BitVec.ofNat 64 (8 * m)) 8 (lwk m x).toNat := by
   have h1 : EsAt d a (#[x] : Array E).toList := ⟨hnw, by rw [ProverAsm.Bus.X64.LayoutTables.flatMap_one]; exact h⟩
@@ -386,7 +386,7 @@ theorem last_alloc (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
   simp only [rdi, rsi] at hrun
   rw [show (⟨st.data, Kraken.label! rustAllocLabel⟩ : MachineState) = st by rw [← hpc]] at hrun
   refine (eventually_reaches (h.pre.alloc (Sr := S0 + 16) (L := frOf [(0, 0, 8), (1, 0, 24)]) (Y := []) (k := k) (i := 5482) (fun b hb ↦ by cases hb) (by omega) hE g1 g2 (by simpa only [List.append_nil] using g3) (by decide) (by decide) hret hrun)).bind fun st2 ⟨⟨hpc2, hsp2, s1, s2, reg2, σ2, hc2⟩, hr2⟩ ↦ ?_
-  rcases hc2 with ⟨h0, hb2⟩ | ⟨h0, -, hb2⟩
+  rcases hc2 with ⟨h0, why, hb2⟩ | ⟨h0, -, hb2⟩
   swap
   · exact .done _ (.inl ⟨hpc2, σ2, lines, reg st2.data .rax, hb2, rfl, h0, s1.fw h.buf (by decide) (by omega), (Eqs.ofOwn s2.own (.inr ⟨_, List.mem_singleton_self _, rfl, by rw [slots_len]⟩)).es g4⟩)
   have msym : "memcpy" ∈ runtimeSyms := by decide +kernel
@@ -397,7 +397,7 @@ theorem last_alloc (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
     ⟨trivial, rfl, trivial⟩ ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 hr3 ↦ ?_, trivial⟩
   · obtain ⟨q1, -⟩ := hb2.walk (wb := []) (bs := []) (lim := []) hE hS2 hrs hg (List.pairwise_singleton _ _) hl3 (by decide +kernel) (by decide +kernel) (fun p hp ↦ by cases hp) (fun b hb ↦ by cases hb) (fun b hb ↦ by cases hb) (by decide)
     refine (eventually_reaches (null_exit hE hS2 hp q1 (.inr hl3.2.2))).mono fun st4 ⟨h4, hr4⟩ ↦ .inr ?_
-    exact null_stop hB rust_site rfl hr hpc hret hr2 hpc2 hsp2 h0 (hr3.trans hr4) h4
+    exact null_stop hB rust_site rfl hr hpc hret hr2 hpc2 hsp2 h0 (hr3.trans hr4) (h4.exit why)
   · have := hl3.2.1.1
     simp only [SBool.eval, Sym.eval] at this
     rw [and_self64] at this

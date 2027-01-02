@@ -31,7 +31,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {D : Disp} {J Wr : BitVec 64 → Prop}
+variable [Host] {D : Disp} {J Wr : BitVec 64 → Prop}
 
 theorem JobPlace.ok (h : JobPlace D J Wr) {R W : Claim → BitVec 64 → Prop} (hR : ∀ c q, R c q → J q ∨ CallGot q)
     (hW : ∀ c q, ClaimOf D.T D.job.tasks c → W c q → Wr q) : JobOk D J R W :=

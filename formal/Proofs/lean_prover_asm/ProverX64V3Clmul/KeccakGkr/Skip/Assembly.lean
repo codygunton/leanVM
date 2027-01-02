@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 public section
 
 /-- A byte the runtime owns, or unmapped, is no byte of its GOT slots. -/
-theorem gotApart_of_own [Kraken.Labels] {σ : RtState} {d : DataMem} (hg : GotSlots σ d)
+theorem gotApart_of_own [Host] {σ : RtState} {d : DataMem} (hg : GotSlots σ d)
     {p : BitVec 64} (h : σ.own p ∨ (d.get? p).isNone) : GotApart p 1 := fun l hl i hi hin ↦ by
   have e := eq_of_inRange_one hin
   rw [← e] at h

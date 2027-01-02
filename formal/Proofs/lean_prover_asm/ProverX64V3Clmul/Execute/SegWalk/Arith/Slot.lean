@@ -30,16 +30,16 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {d : DataMem} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {d : DataMem} {sa : BitVec 64}
   {h : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData} {c : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `slot` of an own cell: the cell in memory's pages, the machine kept. -/
 theorem slot_own_eq (hc : s.own c = true) : s.slot c = (s.mem.cells c, s) := by
   simp [SegMem.slot, hc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `slot` of any other cell: `over`. -/
 theorem slot_over_eq (hc : s.own c = false) : s.slot c = s.over c := by
   simp [SegMem.slot, hc]

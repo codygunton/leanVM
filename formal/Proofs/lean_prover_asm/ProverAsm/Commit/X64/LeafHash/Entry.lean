@@ -21,7 +21,7 @@ public section
 /-! ## The stack -/
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- The stack's numbers: the entry RSP, the stack below it, the frame's base. -/
 theorem Pre.rsp (hp : Pre c) :

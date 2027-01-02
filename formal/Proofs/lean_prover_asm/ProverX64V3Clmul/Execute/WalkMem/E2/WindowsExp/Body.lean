@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.WindowArith (window_eq_part mul32_eval)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `width = 0`. -/
 theorem widthZC_eval {w : Nat} (h : env.load 5 16 4 = BitVec.ofNat 64 w) (hw : w < 2 ^ 32) :

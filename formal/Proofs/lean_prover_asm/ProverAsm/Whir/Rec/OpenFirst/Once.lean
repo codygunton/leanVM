@@ -35,7 +35,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **Directive 3754, block `_582`: the opened leaves are sorted**, in the buffer `sp`. RDI is their number, RBP the buffer, RBX the codeword's tag, which the frame has at 72. -/
-structure OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp' tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 mQ : MachineData) (own : List (BitVec 64 × Nat))
+structure OnceAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp' tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 mQ : MachineData) (own : List (BitVec 64 × Nat))
     (qs : List Nat) (v2 : Nat) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (gp rp vp wp lp sp : BitVec 64) (gc rc wc : Nat) (m : MachineData) : Prop where
   since : Since rt S σ T pool wp' tb cell sc a m0 mQ own ((sp, 8 * qs.length) :: (localBs a qs lp ++ openBs qs wp vp rp gp wc rc gc)) recFrame σ' lines m
   stay : Stay a m0 qs v2 gp rp vp gc rc m
@@ -70,12 +70,12 @@ theorem popcnt_pow : ∀ d < 64, UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ d
 
 /-- The refused block of 9379. -/
 theorem refused_copy (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home rt S σ T pool wp' tb cell sc blocks ps m0) (hAr : Args σ T pool wp' tb cell sc blocks ps m0 8)
-    (hk : CallKept rt S σ T pool wp' tb cell sc recFrame blocks ps m0 σ1 lines own st.data) (hpc : st.pc = Host.addrOf (k + 9379)) (hr : Reaches s0 st)
+    (hk : CallKept rt S σ T pool wp' tb cell sc recFrame blocks ps m0 σ1 lines own st.data) (hpc : st.pc = Host.addrOf (k + 9379)) (href : Host.refuses) (hr : Reaches s0 st)
     {Q : MachineState → Prop} (cont : ∀ st', RefusedExit st' → Reaches s0 st' → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hM := Mid.start (L := []) (R := []) hk
   have hA : Mid8At m0 [] t79 (mg m0 st.data [] [] []) := rfl
   refine mid_walk8 H hAr hM hS8 hp x79 hA extra_nil .nil hpc (us := []) (os := []) rfl rfl rfl rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl trivial trivial trivial trivial ⟨rfl, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, trivial⟩
-  refine cont st' (.inl ⟨hl.2.2.1, ?_⟩) hr'
+  refine cont st' (.inl ⟨hl.2.2.1, ?_, href⟩) hr'
   rw [leaf_reg hl (v := .lit 8) rfl]
   exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
 
@@ -251,10 +251,10 @@ theorem once_sorted (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr0
     show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((NativeRustcX64.Sym.var 19).eval (t37.envAt k g st2.data)) ((NativeRustcX64.Sym.var 19).eval (t37.envAt k g st2.data))) 0 = true ↔ _
     rw [v19, and_same]
     simp [CmpOp.apply, low, Width.bits]
-  rcases hcase with ⟨h0, hk2⟩ | ⟨h0, -, hno, hk2⟩
+  rcases hcase with ⟨h0, why, hk2⟩ | ⟨h0, -, hno, hk2⟩
   · refine walk37 hk2 (.refl st2) ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 _ ↦ absurd ((qz hl3.2.1.1).mpr h0) (by decide), trivial⟩
     obtain ⟨hk3, -, -⟩ := wide_leaf (f' := recFrame) (o := 8) (lim := []) H hAr hk2 (by omega) hS8 hA2 (got_region H hk2 (l := "memcpy") (by decide)).1 hl3 rfl (by omega) rfl fun _ h ↦ absurd h List.not_mem_nil
-    exact refused_copy hp hS8 H hAr hk3 hl3.2.2 hr3 fun st4 hx hr4 ↦ .done _ (.inr (rec_lib (fails := (· = 0)) site_copy rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 (hsp ▸ h0) hr4 hx))
+    exact refused_copy hp hS8 H hAr hk3 hl3.2.2 why hr3 fun st4 hx hr4 ↦ .done _ (.inr (rec_lib (fails := (· = 0)) site_copy rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 (hsp ▸ h0) hr4 hx))
   refine walk37 hk2 hr2 ⟨fun st3 hl3 _ ↦ absurd ((qz hl3.2.1.1).mp rfl) h0, fun st3 hl3 hr3 ↦ ?_, trivial⟩
   obtain ⟨hk3, hf3, hx3⟩ := wide_leaf (f' := recFrame + 8) (o := 0) (lim := [(0, 0, 8)]) H hAr hk2 (by omega) hS8 hA2 (got_region H hk2 (l := "memcpy") (by decide)).1 hl3 rfl (by omega) rfl fun p hp' ↦ by
     obtain rfl := List.mem_singleton.mp hp'

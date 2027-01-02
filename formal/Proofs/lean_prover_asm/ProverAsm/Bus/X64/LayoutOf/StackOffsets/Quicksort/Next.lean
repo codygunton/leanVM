@@ -37,7 +37,7 @@ export ScratchSort (BornApart RegsOk.bornVS ww_of_edgeOkF)
 
 /-- A cut's facts: the direction flag clear, the runtime's invariant, the regions, the cut's own
 facts `Q`. -/
-abbrev Pq [Kraken.Labels] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
+abbrev Pq [Host] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ScratchSort.Pq 128 rt σ S m0 B Q g d
 

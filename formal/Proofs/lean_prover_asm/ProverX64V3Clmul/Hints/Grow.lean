@@ -86,12 +86,12 @@ sym_walk wPostM := run code (jumpTable code) [] postM.i postM.S
 public section
 
 /-- Two flags that are set pass the test. -/
-theorem cNotBoth_spec [Kraken.Labels] {env : Env} {x y : Sym} {p q : SBool}
+theorem cNotBoth_spec [Host] {env : Env} {x y : Sym} {p q : SBool}
     (hp : p.eval env = true) (hq : q.eval env = true) : (cNotBoth x y p q).eval env = false := by
   simp [cNotBoth, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Width.bits,
     setWidth_replaceLow, hp, hq]
 
-theorem cLt17_spec [Kraken.Labels] {env : Env} (h : (env.vars 8).toNat < 17) :
+theorem cLt17_spec [Host] {env : Env} (h : (env.vars 8).toNat < 17) :
     cLt17.eval env = true := by
   simp only [cLt17, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
   exact decide_eq_true h
@@ -203,7 +203,7 @@ open ProverAsm.Runtime.X64 in
 `handle_error`, which `Stp` holds. -/
 theorem grow_one_run (hC : C.OkW) {k kf : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264F64GrowOne.code k)
     (hpf : NativeRustcX64.Placed code kf) {Stp : MachineState → Prop}
-    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0 → Stp st)
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → reg st.data .rdi ≠ 0 ∧ Host.refuses → Stp st)
     {S Sr : Nat} (hSb : C.rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn C Stp S := fun σ0 h m0 ⟨⟨hpre, hcap⟩, hown⟩ hstk ↦
   ProverX64V3Clmul.Runtime.GrowRun.grow_one_run hC.toOk hp rfl (GrowOneCopies.f64WE.trans (rfl : _ = some [GrowOne.callLeaf pcsFgSym 8 (some 8) 16]))
     (GrowOneCopies.f64WP.trans rfl) (fun σ m hm ↦ fg_run hC hpf hSb (Nat.le_refl _) σ m ⟨hm.1, hm.2.mine⟩) (by omega) (by decide) (by decide)
@@ -214,7 +214,7 @@ theorem grow_one_run (hC : C.OkW) {k kf : Nat} (hp : NativeRustcX64.Placed Prove
 theorem grow_one_spec {rt : Runtime} (hC : (seqCfg rt).OkW) {k kf : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Field.Gf264F64GrowOne.code k) (hpf : NativeRustcX64.Placed code kf) {S Sr : Nat}
     (hSb : rt.budget ≤ Sr) (hS : Sr + 128 ≤ S) : GrowIn (seqCfg rt) ProverX64V3Clmul.Runtime.AllocAbort S :=
-  grow_one_run hC hp hpf (fun _ ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_raw) hSb hS
+  grow_one_run hC hp hpf (fun _ h hr ↦ ProverX64V3Clmul.Runtime.AllocAbort.of_raw h hr.1 hr.2) hSb hS
 
 end
 

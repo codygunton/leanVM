@@ -60,7 +60,7 @@ structure CopyWin {T : Type} (c : Call T) (g : Nat → BitVec 64) : Prop where
   k : g 146 = g 41 + BitVec.ofNat 64 (8 * (g 131).toNat)
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- **The windows' ghosts an edge gives** (`cpWin i`), the stream `i`'s. -/
 theorem copyW_of {E : Env} {i : Sym} {g' : Nat → BitVec 64}
@@ -83,13 +83,13 @@ theorem copyW_of {E : Env} {i : Sym} {g' : Nat → BitVec 64}
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [mul_lit]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyS_get16 (g : Nat → BitVec 64) : (copyS.regions g)[16]? = some (g 144, 40) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyS_get17 (g : Nat → BitVec 64) : (copyS.regions g)[17]? = some (g 145, 40) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyS_get18 (g : Nat → BitVec 64) : (copyS.regions g)[18]? = some (g 146, 8) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyS_take16 : copyS.rs.take 16 = segRs := rfl
 
 /-- **`copyS`'s aliases hold** at ghosts `g` with `CopyWin`. -/
@@ -193,15 +193,15 @@ theorem Copied.keep {T : Type} {c : Call T} {d d' : DataMem} {b : BitVec 64} {cc
 /-! ## The windows are fresh -/
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 theorem Call.hs_mem : (c.hs.ptr, 40 * c.s.2.1.streams.size) ∈ c.reads := by
   simp [Call.reads, workerReads]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ns_le_size (c : Call T) : c.ns ≤ c.s.2.1.streams.size := Nat.min_le_left _ _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ns_le_nn (c : Call T) : c.ns ≤ c.nn := Nat.min_le_right _ _
 
 /-- **A later cut's first sixteen regions are clean**, of positive size, none of their bytes outer
@@ -336,8 +336,9 @@ theorem mallocS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   set E := mallocS.envAt k g st.data with hE
   have h0 := region0 (B := mallocS) rfl hA
   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wMallocS ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := mallocS) rfl hA hm rM ok_abort.2.2.1 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+    ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact (stop_leaf he hρ hp (B := mallocS) rfl hA hm rM ok_abort.2.2.1 (by decide) hpc
+      ((hblk.resolve_right fun h ↦ h.1 (nz_null (E := E) (x := .var 121) (v := g 121) rfl hc0.1)).2.2)).monoR fun _ h ↦ .inl (.inr h)
   have hm : Match E wMallocS.S1 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + copyS.i) := hpc
   have h121 : g 121 ≠ 0 := by
@@ -346,7 +347,7 @@ theorem mallocS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
       BitVec.and_self, beq_eq_false_iff_ne] at h1
     exact h1
   have hxb : xb = [(g 121, 40 * c.ns)] := by
-    rcases hblk with ⟨h, -⟩ | ⟨-, h⟩
+    rcases hblk with ⟨h, -, -⟩ | ⟨-, h⟩
     · exact absurd h h121
     · exact h
   subst hxb

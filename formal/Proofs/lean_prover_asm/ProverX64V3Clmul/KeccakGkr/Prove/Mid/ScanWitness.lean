@@ -284,7 +284,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`P702`'s and `GrpDone`'s layouts are satisfiable** for every call whose weight tables have
 fewer than `2^64` weights and at most `2^40` weighted slots: with the slots' buffers at `scSb`, a

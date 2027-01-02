@@ -76,7 +76,7 @@ theorem apart_bytes {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWr
   omega
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- **A cell does not wrap**: its page does not. -/
 theorem cell_noWrap (he : c.Entry) {k : Nat} (hk : k < pageCells * c.n) :
@@ -136,7 +136,7 @@ end
 
 /-- **A loop leaf's window writes**: the frame's, or bytes of a window (regions from 16), each
 satisfying `R`. -/
-theorem lim_win [Kraken.Labels] [Host] {A : Cut2} (hdir : A.dirty = lim0) {k : Nat}
+theorem lim_win [Host] {A : Cut2} (hdir : A.dirty = lim0) {k : Nat}
     {g : Nat → BitVec 64} {d : MachineData} {R : BitVec 64 → Prop}
     (hR : ∀ r, 16 ≤ r → ∀ b n, (A.regions g)[r]? = some (b, n) → ∀ i < n, R (b + BitVec.ofNat 64 i))
     {a : BitVec 64} (h : InLim (A.envAt k g d) (limOf A) a) : InLim (A.envAt k g d) lim0 a ∨ R a := by
@@ -158,7 +158,7 @@ theorem lim_win [Kraken.Labels] [Host] {A : Cut2} (hdir : A.dirty = lim0) {k : N
     exact hR t h16 _ _ (by rw [Cut.regions_get, hrs]; rfl) j hj
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **`Mid` after writing own cell `k`** (and the frame): the own cells `F` with `x` at `k`. -/
 theorem Mid.copy (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
@@ -341,7 +341,7 @@ end
 /-! ## `erase` -/
 
 section
-variable [Kraken.Labels] {E : Env} {t : RawTable Nat Cell} {i : Nat}
+variable [Host] {E : Env} {t : RawTable Nat Cell} {i : Nat}
 
 /-- **`erase`'s values** from its two group windows (the group before bucket `i` at region 16,
 the group at it at region 17): the byte (ghost 92's low byte) and `growth_left` (93), `g71` the

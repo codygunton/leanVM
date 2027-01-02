@@ -146,9 +146,9 @@ end
 
 section
 
-variable [Kraken.Labels] {E : Env} {x y : Sym} {a b : Nat}
+variable [Host] {E : Env} {x y : Sym} {a b : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low32_of (a : Nat) : low .W32 (BitVec.ofNat 64 a) = BitVec.ofNat 32 a := by
   apply BitVec.eq_of_toNat_eq
   simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]

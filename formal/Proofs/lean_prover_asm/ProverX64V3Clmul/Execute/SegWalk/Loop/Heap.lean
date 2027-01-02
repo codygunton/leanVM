@@ -77,7 +77,7 @@ def EmptyStatic [Kraken.Labels] (h : SegHdrs) : Prop :=
 /-- **The laws of the objects' heap**: `Heap` is its parts (`HeapParts`), with the run and the
 segment in memory (`RunAt`, `SegAt`), owning `heapBlocks`, the empty tables static
 (`EmptyStatic`). -/
-structure HeapLaws [Kraken.Labels] (K : WalkKit GPow) (LK : LoopKit) : Prop where
+structure HeapLaws [Host] (K : WalkKit GPow) (LK : LoopKit) : Prop where
   heap_open : ∀ d ra sa la (r : Run) (g : Segment) ks bl, K.Heap d ra sa la r g ks bl →
     ∃ hs es hc pcs x h rs lb, RunAt d ra hs es hc pcs r ∧ SegAt d sa x g ∧
       HeapParts LK d ra sa la g ks x h rs lb ∧ bl = heapBlocks hs hc h rs lb

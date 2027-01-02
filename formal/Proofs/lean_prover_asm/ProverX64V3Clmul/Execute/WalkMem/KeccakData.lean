@@ -177,7 +177,7 @@ private theorem keccakRo_cases [Kraken.Labels] {P : BitVec 64 → Prop}
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
 /-- **The handler's read-only objects are mapped** where `KeccakConsts` holds. -/
-theorem keccakRo_mapped [Kraken.Labels] {d : DataMem} (h : KeccakConsts d) :
+theorem keccakRo_mapped [Host] {d : DataMem} (h : KeccakConsts d) :
     ∀ o ∈ keccakRoLabels, ∀ i < o.2, (d.get? (addrOf o.1 + BitVec.ofNat 64 i)).isSome := by
   obtain ⟨hcp, hrc, hz, hpv⟩ := h
   refine keccakRo_cases (P := fun p ↦ (d.get? p).isSome)
@@ -189,7 +189,7 @@ theorem keccakRo_mapped [Kraken.Labels] {d : DataMem} (h : KeccakConsts d) :
   rfl
 
 /-- **`KeccakConsts` survives a change of memory** that keeps the handler's read-only objects. -/
-theorem keccakConsts_of_agree [Kraken.Labels] {d d' : DataMem} (h : KeccakConsts d)
+theorem keccakConsts_of_agree [Host] {d d' : DataMem} (h : KeccakConsts d)
     (hag : ∀ o ∈ keccakRoLabels, ∀ i < o.2,
       d'.get? (addrOf o.1 + BitVec.ofNat 64 i) = d.get? (addrOf o.1 + BitVec.ofNat 64 i)) :
     KeccakConsts d' := by

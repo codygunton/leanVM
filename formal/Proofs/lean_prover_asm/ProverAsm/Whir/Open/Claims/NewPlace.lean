@@ -64,7 +64,7 @@ theorem elemBlocks_moved {d d' : DataMem} {v p p' : BitVec 64} {ps ps' : List Pa
     (hm : ∀ l < n, Moves d d' (off p (120 * l)) (off p' (120 * l)) 120) : elemBlocks d' v n = elemBlocks d v n := List.flatMap_congr fun l hl ↦ by
   rw [h.base l rfl, h'.base l rfl, patternBlocks_same (hm l (List.mem_range.mp hl))]
 
-theorem ring_label : ProverX64V3Clmul.Whir.BasisRingGrowOne.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+theorem ring_label : ProverX64V3Clmul.Whir.BasisRingGrowOne.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
 
 /-- The blocks of the patterns are their buffer's and their elements'. -/
 theorem patternsBlocks_eq (d : DataMem) (v : BitVec 64) (n : Nat) : patternsBlocks d v n = vecBlock d v 120 ++ elemBlocks d v n := rfl

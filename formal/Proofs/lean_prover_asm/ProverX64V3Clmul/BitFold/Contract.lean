@@ -76,7 +76,7 @@ byte; memory as `RtPost` allows with the result given; two blocks `malloc` hande
 `T`, the `nc` byte tables, and `N`, the `24 nc` nibble entries; the result's words; table `j`'s
 entry `v` at `T + 6216 j + 24 v` and byte `i` of nibble table `h` of entry `e` at `N + 64 e + 32 h + i`,
 as `bitFoldNew` has them. -/
-def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E) (m m' : MachineData) :
+def NewPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E) (m m' : MachineData) :
     Prop :=
   let n := newStack S; let out := reg m .rdi; let nc := ws.length / 8; let bf := bitFoldNew ws.toArray
   ws.length = 8 * nc ∧ nc ∈ chunkCounts ∧
@@ -110,7 +110,7 @@ def NewOut [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E)
       ∀ e < 24 * nc, ∀ h < 2, ∀ i < 32,
         m'.dmem.get? (off N (entryBytes * e + 32 * h + i)) = some (bf.nibbles e h i)
 
-theorem NewOut.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ws : List E} {m m' : MachineData} (h : NewOut rt S σ ws m m') : NewPost rt S σ ws m m' :=
+theorem NewOut.post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ws : List E} {m m' : MachineData} (h : NewOut rt S σ ws m m') : NewPost rt S σ ws m m' :=
   let ⟨h1, h2, _, σ', T, N, h3, _, _, h4, h5, h6, ⟨w0, w1, w2, w3, w4, w5, w6⟩, h7, h8⟩ := h
   ⟨h1, h2, σ', T, N, h3, h4, h5, h6, w0, w1, w2, w3, w4, w5, w6, h7, h8⟩
 

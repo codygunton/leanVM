@@ -105,7 +105,7 @@ end
 /-! ## The instance -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime's part of `J`**: the live blocks apart from the runtime's memory and each other and mapped,
 memory mapped since the start, the runtime owning and the scratches' lines holding only what the runtime could
@@ -126,7 +126,7 @@ def BlocksOk (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (os :
       (∀ a, InRange r.1 r.2 a → RtMem σ0 T sc.lines m0.dmem a) ∧ OffLines T lines r ∧
       ∀ o ∈ os, 0 < o.2 → Apart r.1 r.2 o.1 o.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of a byte or more apart from each block of `os` is none of them. -/
 theorem not_mem_of_apart {r : BitVec 64 × Nat} {os : List (BitVec 64 × Nat)} (h0 : 0 < r.2)
     (h : ∀ o ∈ os, 0 < o.2 → Apart r.1 r.2 o.1 o.2) : r ∉ os := fun hr => by
@@ -155,7 +155,7 @@ def JInst (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : Machine
       BlocksOk σ0 T sc m0 os σ lines (builderRegions (frameAt m0 1344) pin.np pin.up pin.ups fp st).tail ∧
       Model i st fp done d.dmem
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime could change at the start is no protected byte. -/
 theorem rtMem_not_prot {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BitVec 64}
     (h : RtMem σ0 T sc.lines m0.dmem a) : ¬ Prot σ0 T sc m0 a := fun ⟨h1, h2, h3⟩ => by
@@ -164,7 +164,7 @@ theorem rtMem_not_prot {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineD
   · unfold Unm at h; rw [Option.isNone_iff_eq_none] at h; rw [h] at h2; exact absurd h2 (by decide)
   · exact h3 h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The builder's regions are its slot and the tail. -/
 theorem inRegions_builder {p np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)}
     {st : Builder} {a : BitVec 64} (h : InRegions (builderRegions p np up ups fp st) a) :
@@ -176,7 +176,7 @@ theorem inRegions_builder {p np up : BitVec 64} {ups : List (BitVec 64)} {fp : O
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region holds a byte only if the region has one. -/
 theorem pos_of_inRange {b : BitVec 64} {n : Nat} {a : BitVec 64} (h : InRange b n a) : 0 < n :=
   Nat.lt_of_le_of_lt (Nat.zero_le _) h
@@ -184,7 +184,7 @@ theorem pos_of_inRange {b : BitVec 64} {n : Nat} {a : BitVec 64} (h : InRange b 
 variable {σ0 : RtState} {T : Nat} {sc : Scratches} {lanes : Nat} {m0 : MachineData}
   {Model : JModel} {pin : JPins}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The builder's part of `J` in a memory that agrees on its slot and regions**, its flags' block not wrapping
 around. -/
 theorem builder_congr {i : Nat} {d d' : DataMem} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
@@ -196,7 +196,7 @@ theorem builder_congr {i : Nat} {d d' : DataMem} {st : Builder} {np up : BitVec 
   ⟨builderAt_congr hB ha, flagsAt_congr hF (fun f hf a hin => ha a ⟨f, by subst hf; simp [builderRegions], hin⟩) hnw,
     hM _ _ _ _ _ _ hMd ha⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The flags' block, a builder's block (`BlocksOk`), does not wrap around. -/
 theorem flags_noWrap {os : List (BitVec 64 × Nat)} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     {d : DataMem} {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {st : Builder}
@@ -208,13 +208,13 @@ theorem flags_noWrap {os : List (BitVec 64 × Nat)} {σ : RtState} {lines : Nat 
   · exact (hla.2.2 f (hO.2 f (by simp [builderRegions]) h0).1).2.1
   · unfold NoWrap; have := f.1.isLt; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks apart from the runtime's memory and each other and mapped, in a memory that keeps the
 mapped memory. -/
 theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk : Kept d d') : LiveApart σ d' :=
   ⟨h.1, h.2.1, fun b hb => ⟨fun i hi => hk _ ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`J` reads no protected byte but the builder's slot** (`JFrame`). -/
 theorem jFrame (hM : ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups Model) :
     JFrame σ0 T sc m0 (JInst σ0 T sc lanes m0 Model pin) := by
@@ -227,7 +227,7 @@ theorem jFrame (hM : ModelFrame (frameAt m0 1344) pin.np pin.up pin.ups Model) :
   obtain ⟨hB', hF', hM'⟩ := builder_congr hM hB hF hMd (flags_noWrap hla hO) ha
   exact ⟨hos, hnwo, ⟨LiveApart.kept hla hk, hk0.trans_kept hk, hown, hlines⟩, st, fp, done, hB', hF', hO, hM'⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No byte is in two live blocks. -/
 theorem live_apart_byte {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {b c : BitVec 64 × Nat}
     (hb : b ∈ σ.live) (hc : c ∈ σ.live) (hne : b ≠ c) {a : BitVec 64} (h1 : InRange b.1 b.2 a)
@@ -280,7 +280,7 @@ theorem jFree {rt : Runtime} {Sr : Nat} (hM : ModelFrame (frameAt m0 1344) pin.n
   · obtain ⟨hrl, h1, h2, h3, h4⟩ := hO.2 r hr h0
     exact ⟨hkeep r hrl fun e => not_mem_of_apart h0 h4 (e ▸ hbb), h1, h2, h3, h4⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the start lines' blocks (`Scratches.blocks`) is one of a start line's. -/
 theorem line_of_blocks {sc : Scratches} {T : Nat} {a : BitVec 64} (h : InRegions ([] ++ sc.blocks T) a) :
     ∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 a := by
@@ -309,7 +309,7 @@ theorem jStart {rt : Runtime} {pool wp cell : BitVec 64}
     exact ⟨hf.1, .inl hf.2.1, fun a ha => (hf.byte ha).elim .inl fun h => .inr (.inl h), hoff r hr h0,
       hos r hr h0⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`J` after all `2^b` windows gives the builder `finish` takes** (`JFinish`), the model's part after them,
 `pin`'s window of `2^b` windows' words, giving a tree `finish` returns with the committed word's nodes, and every flag
 set (`hfin`). -/

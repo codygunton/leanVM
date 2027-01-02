@@ -232,14 +232,22 @@ theorem callerMem_merkle (hvt : VtablesAt dm transformVtables) :
 
 /-- **The Merkle sink's job meets `transform`'s preconditions off the hole**, in a program `exe` whose sink code
 realizes the claims' steps for the calls whose stacks are off the hole (`hsink`). -/
-theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
+theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
     (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
     (hmodel : SinkStepsRealized exe rt (2 ^ 64) aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
       (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
       (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM))
     (hsink : SinkAdmissibleOnce InHole (dispatchRo 1) exe rt Ss 1 aTr jM JM HM) :
     TransformPreOnce InHole exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
-  have hpre := transform_pre_merkle exe (2 ^ 64) L O hLa hOa hmodel
+  have hpre0 := transform_pre_merkle hl exe (2 ^ 64) L O hLa hOa hmodel
+  have hpre := hpre0
+  unfold TransformPre at hpre
+  have hpool : ∀ q, @DispatchReads (@instLabelsOfHost H) 0x4000 0x5000 1 0x6000 sTr.dmem q → (sTr.dmem.get? q).isSome := fun q hq ↦ PoolReady.reads_mapped hpre.2.2.2.1 (.inl hq)
+  rw [hl] at hpre hpool
+  have hsink' := hsink
+  unfold SinkAdmissibleOnce dispatchRo at hsink'
+  unfold TransformPreOnce TransformPreOnceTo dispatchRo
+  rw [hl] at hsink' ⊢
   have hs : StackOk sTr 0 := hpre.2.2.1.1
   have hvt : VtablesAt dm transformVtables := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hvt, -⟩ := id hpre
@@ -262,11 +270,11 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
   refine ⟨fun q hq ↦ ⟨sTr_off_hole q hq, fun hf ↦ ?_⟩, fun _ _ h ↦ absurd h.1 (by decide),
     fun q hq ↦ absurd hq (no_heap q),
-    fun q ha ↦ ⟨fun hc ↦ arena_none ha (PoolReady.reads_mapped hpre.2.2.2.1 (.inl hc)), ?_,
+    fun q ha ↦ ⟨fun hc ↦ arena_none ha (hpool q hc), ?_,
       fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨fun q hq hs ↦ ?_, fun h ↦ absurd h (by decide)⟩,
     ⟨fun i hi q hq hf ↦ arena_none hf (mapped_free ⟨i, hi, hq⟩), fun q hq ↦ ?_, fun q hq ↦ ?_, fun v hv q hq hx ↦ ?_,
       fun q hq ↦ ?_, fun q hq ↦ ?_, fun ev tb hN q hq ↦ ?_, fun l hl q hq hf ↦ ?_⟩,
-    ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink,
+    ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre0⟩, hsink',
     callerMem_merkle hvt⟩
   · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
     rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm
@@ -279,19 +287,21 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
       ⟨_, List.mem_cons_self, hs⟩
   · -- the `call` slot of the sink's vtable
     have hS : InRegions [vtR] q := inRegions_head hq
-    refine ⟨fun hx ↦ ?_, id, fun l hl i hi hx ↦ ?_, fun hx ↦ ?_, fun hx ↦ ?_, no_heap q,
+    refine ⟨fun hx ↦ ?_, id, fun l hl' i hi hx ↦ ?_, fun hx ↦ ?_, fun hx ↦ ?_, no_heap q,
       fun hf ↦ arena_none hf (vt_mapped hq)⟩
     · exact apart (regionsApart_of [vtR] [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel)) hS
         (inRegions_head hx)
     · obtain ⟨h1, h2⟩ := (inRange_iff (show vtR.1.toNat + vtR.2 ≤ 2 ^ 64 by decide +kernel)).mp hq
       have hg : (gotAddr l).toNat + 8 ≤ 104 :=
-        (show ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 104 by decide +kernel) l hl
+        (show ∀ l ∈ runtimeSyms, (gotAddr l).toNat + 8 ≤ 104 by decide +kernel) l hl'
+      rw [hl] at hx
       have hv : 104 ≤ vtR.1.toNat := by decide +kernel
       have e : (gotAddr l + BitVec.ofNat 64 i).toNat = (gotAddr l).toNat + i := toNat_add_ofNat (by omega)
       rw [← ProverAsm.Runtime.BarFix.one hx, e] at h1
       omega
     · exact apart (regionsApart_of [vtR] (scr.regions 1) (by decide +kernel)) hS hx
-    · refine apart (regionsApart_of [vtR] useLay (by decide +kernel)) hS ?_
+    · rw [hl] at hx
+      refine apart (regionsApart_of [vtR] useLay (by decide +kernel)) hS ?_
       rcases hx with (⟨h, -⟩ | hx | hx | hx | hx) | ⟨i, hi, ⟨h, -⟩ | hx⟩ | ⟨h, -⟩
       · exact absurd h (by decide)
       · exact ⟨_, List.mem_cons_self, hx⟩
@@ -307,17 +317,19 @@ theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → 
         (inRegions_head hx),
       fun hx ↦ apart (regionsApart_of [vtR] [(0x32000, 32)] (by decide +kernel)) (inRegions_head hq)
         (inRegions_head hx)⟩
-  · exact apart (regionsApart_of (transformVtables.map fun v ↦ (addrOf v.1 + BitVec.ofNat 64 vtableCall, 8))
+  · exact apart (regionsApart_of (transformVtables.map fun v ↦ (@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8))
       [(0x31000, 16)] (by decide +kernel))
-      ⟨(addrOf v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map_of_mem hv, hq⟩
+      ⟨(@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map.2 ⟨v, hv, rfl⟩, by rw [hl] at hq; exact hq⟩
       (inRegions_head (show InRange 0x31000 16 q from hx))
   · have hq : InRange 0x36000 48 q := hq
     exact off_job (r := (0x36000, 48)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hres hq) hq
   · have hq : InRange 0x32000 32 q := hq
     exact off_job (r := (0x32000, 32)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hsrc hq) hq
   · obtain ⟨rfl, rfl⟩ := ntt_buffers hN
+    rw [hl] at hq
     exact inputs_off htab hq
-  · exact arena_none hf (mapped_inRange (hpre.2.2.1.2.2.2.2.1.1 l hl).1.1 hq)
+  · rw [‹@instLabelsOfHost H = labels›] at hq
+    exact arena_none hf (mapped_inRange (hpre.2.2.1.2.2.2.2.1.1 l hl).1.1 hq)
   · exact apart (regionsApart_of ownLay [vtR] (by decide +kernel)) (jM_in hx) (inRegions_head hq)
   · exact apart (regionsApart_of [vtR] [itR] (by decide +kernel)) (inRegions_head hq) (inRegions_head (by
       rw [e]

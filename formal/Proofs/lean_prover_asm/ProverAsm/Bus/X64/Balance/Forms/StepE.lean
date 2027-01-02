@@ -176,7 +176,7 @@ theorem malloc_cM (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) (h : BalanceI
     (hz : zeroOrKeep Sy 9 (24 * wd 5) (24 * wd 5 - 24) = true)
     (hf : wordsChk Sy true (blockW 5) = true ∧ wordsChk Sy false (formW 5 (.ptr 9 0)) = true) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM (s + 1))
-      (PM rt S σ0 m0 a X (s + 1)) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st1 st2 (reg st2.data .rax)) st1 := by
+      (PM rt S σ0 m0 a X (s + 1)) g st2 (rtRel σ0.own) ∧ Given "malloc" st1 st2 (reg st2.data .rax)) st1 := by
   subst hl
   have hS : fsz ≤ S := by omega
   obtain ⟨hdf, hargs, σ, Lc, Lo, hs, hside, hb16, Lt, hLc, hcur, hal8, hnz, hby⟩ := hA.p
@@ -265,7 +265,7 @@ theorem step_cZ05 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 0 5) (PZ rt S σ0 m0 a X 0 5) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 1)
-      (PM rt S σ0 m0 a X 1) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st :=
+      (PM rt S σ0 m0 a X 1) g st2 (rtRel σ0.own) ∧ Given "malloc" st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ05 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (malloc_cM (s := 0) hmal hSr h (by decide) hA hm hpc rfl rfl wZ05_ok wZ05_z wZ05_f).mono
       fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩
@@ -275,7 +275,7 @@ theorem step_cZ15 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz
     (h : BalanceInputs rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cZ 1 5) (PZ rt S σ0 m0 a X 1 5) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 2)
-      (PM rt S σ0 m0 a X 2) g st2 (rtRel σ0.own) ∧ CallAnswered "malloc" st st2 (reg st2.data .rax)) st :=
+      (PM rt S σ0 m0 a X 2) g st2 (rtRel σ0.own) ∧ Given "malloc" st st2 (reg st2.data .rax)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wZ15 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ r => (malloc_cM (s := 1) hmal hSr h (by decide) hA hm hpc rfl rfl wZ15_ok wZ15_z wZ15_f).mono
       fun _ ⟨g, h, ha⟩ => ⟨g, h, ha.pre r⟩, trivial⟩

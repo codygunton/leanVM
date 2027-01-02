@@ -36,7 +36,7 @@ variable [Host] {ρ : RunCfg} {c : OpCtx}
 
 omit [Host] in
 /-- **A frame word `fwFree` misses** is none of `fw`'s bytes. -/
-theorem not_fw [Kraken.Labels] (H : OpPre c) {o n : Nat} (hon : o + n ≤ 2800) (hn : 0 < n)
+theorem not_fw [Host] (H : OpPre c) {o n : Nat} (hon : o + n ≤ 2800) (hn : 0 < n)
     (hf : fwFree o n = true) {p : BitVec 64} (hp : InRange (c.R + BitVec.ofNat 64 o) n p) :
     ¬ fw c p := by
   have hp' := (inRange_R H hon hn).1 hp

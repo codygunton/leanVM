@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.SiteJob
 public import ProverAsm.Runtime.ClaimAlloc
+public import ProverAsm.Runtime.X64.DrainCause
 import ProverAsm.Runtime.Order
 import ProverAsm.Runtime.EndState
 import ProverAsm.Heavy
@@ -14,7 +15,7 @@ From the site before the publication (`Pt`, its entry the same memory), the open
 - `view_same`: the publication and the window leave the pool's threads, the array and the statics as they were;
 - `end_keep`, `end_fixed`, `end_woken`, `end_ids`, `end_live`, `end_thr`, `end_off`, `end_map`: what a job's end (`JobEnd`) leaves of the frame, the pool,
   the statics, the runtime's blocks;
-- `plan_safe`: **the claims are safe on the machine** for each legal place of their stacks, with a set of stops, and each real end is a `JobEnd`.
+- `plan_safe`: **the claims are safe on the machine** for each cause of a refused request and each legal place of their stacks, and each real end is a `JobEnd`.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.PlanJob
@@ -172,9 +173,8 @@ theorem end_ids (P : Pt site rt S σ T pool wp cell sc mE F Sd l σ s) (O : Prov
   h (h0.of_same (fun _ _ hq ↦ view_same P O A (arr_ids P (.inl hq)).1 (arr_ids P (.inl hq)).2)
     fun _ hq ↦ view_same P O A (arr_ids P (.inr hq)).1 (arr_ids P (.inr hq)).2)
 
-omit [Host] in
 /-- **Off the runtime at the job's end**: a byte that was mapped and off the runtime. -/
-theorem end_off [Kraken.Labels] {Wr : BitVec 64 → Prop} (E : JobEnd rt T wp sc Sd l σ Wr End m d σ1 l1) (h1 : (m.dmem.get? q).isSome)
+theorem end_off {Wr : BitVec 64 → Prop} (E : JobEnd rt T wp sc Sd l σ Wr End m d σ1 l1) (h1 : (m.dmem.get? q).isSome)
     (h2 : OffRt σ T sc.tbs sc.off l q) : OffRt σ1 T sc.tbs sc.off l1 q := by
   have hn := not_rtMem h1 h2
   obtain ⟨-, -, e3, -, e5, -, -⟩ := E.step
@@ -207,35 +207,40 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat} {pool w
   {l : Nat → BitVec 64 × Nat} {s m : MachineData} {o : MachineState} {e : PlanEnv} {ls : List (List RHint × Nat)} {hp : Nat → BitVec 64}
   {stop J₀ I : MachineState → Prop} {slot priv : BitVec 64 → Prop} {out : Int64}
 
-/-- **`Plan::new`'s claims are safe on the machine**, for each legal place of their stacks, with the stops `stop`: at each real end the job's end
-(`JobEnd`, every task's part in its slot), the workers that started, and their numbers. -/
-theorem plan_safe (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s) (hcl : ∀ w < T, ClosFn rt Sd (sc.tbs w) stop)
+/-- **`Plan::new`'s claims are safe on the machine**, for each cause `short` of a refused request and each legal place of their stacks, with the stops `stop`: at each
+real end the job's end (`JobEnd`, every task's part in its slot), the workers that started, and their numbers. -/
+theorem plan_safe (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s) (hcl : ∀ w, ClosFns rt Sd (sc.tbs w) stop)
     (DA : DispatchAt rt Sd T sc.tbs sc.off (planJob e) cell σ l wp o m slot priv out J₀ I stop)
     (hm : ∀ q, planJ s.dmem e ls hp q → m.dmem.get? q = s.dmem.get? q) (hmap : ∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome)
     (hJ : ∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv stop stk mem) (planJ s.dmem e ls hp) (fun _ ↦ JobRd s.dmem e ls hp)
-      fun c ↦ e.Slots c.start c.stop) (stk : Nat → BitVec 64) (mem : DataMem) (P : ProverAsm.Runtime.Placed Sd T stk σ m mem) :
+      fun c ↦ e.Slots c.start c.stop) (short : Prop) (stk : Nat → BitVec 64) (mem : DataMem) (P : ProverAsm.Runtime.Placed Sd T stk σ m mem) :
     ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
-      Safe (dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv stop stk mem) (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem Sd T stk m j M d →
+      @Safe (Host.because short) (dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv (orCause allocN stop short) stk mem) (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem Sd T stk m j M d →
         ∀ σ' d', Late rt T wp sc.tbs γ.rt d σ' d' → (∃ l', JobEnd rt T wp sc Sd l σ (e.Slots 0 e.tasks) (fun _ d σ' l' ↦ PlanEnd s.dmem e ls hp T σ l d σ' l') m d' σ' l') ∧
-          Woken T wp σ.thr m.dmem d' ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs d')) Inv fp := by
+          Woken T wp σ.thr m.dmem d' ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs d')) X Inv fp := by
   have hwp := there_wp DA.there
   subst hwp
   have hW : ∀ c q, ClaimOf T e.tasks c → e.Slots c.start c.stop q → e.Slots 0 e.tasks q := fun c q hc ↦ slots_sub h.mem.slotsNW (Nat.le_of_lt hc.1) hc.2.1
   have hhu : HoleUnmapped m.dmem := fun q hq ↦ by
     rw [← Option.not_isSome, hmap q, Option.not_isSome]
     exact h.hole q hq
-  have E := DA.entry stk mem
-  have hrun0 := plan_claims (T := T) (tbs := sc.tbs) (job := planJob e) (cell := cell) (J := planJ s.dmem e ls hp) h.mem hcl rfl rfl rfl fun _ h ↦ h
-  have hrun : ClaimRunSlots rt Sd T sc.tbs False (planJob e) cell (planJ s.dmem e ls hp) .none (fun _ ↦ JobRd s.dmem e ls hp) (fun c ↦ e.Slots c.start c.stop)
-      (PartsOf s.dmem e ls hp) _ stop m.dmem := fun c hc m' ks h1 h2 h3 h4 hh h5 ↦
-    hrun0 c hc m' ks h1 h2 h3 h4 hh fun q hq ↦ (h5 q hq).trans (hm q (hq.1.imp_right (hW c q hc)))
-  obtain ⟨X, Inv, fp, hs⟩ := SlotJob.dispatch E P (ClaimRunSlots.slotJob (U := False)
-    (D := dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv stop stk mem) (E.ok P) ((hJ stk mem).bytes E (DA.pool stk mem) P) hrun
-    (plan_use h.mem rfl _) (E.hole P hhu) fun hid ↦ False.elim hid)
-  refine ⟨X, Inv, fp, hs.post_mono fun γ M h1 j hj d hd σ' d' hl ↦ ?_⟩
+  have hA := DA.restop (orCause_ok allocN_ok DA.stops short)
+  have hrun0 := @plan_claims (Host.because short)
+  have hrun : @ClaimRunSlots (Host.because short) rt Sd T sc.tbs False (planJob e) cell (planJ s.dmem e ls hp) .none (fun _ ↦ JobRd s.dmem e ls hp) (fun c ↦ e.Slots c.start c.stop)
+      (PartsOf s.dmem e ls hp) _ (orCause allocN stop short) m.dmem := fun c hc m' ks h1 h2 h3 h4 hh h5 ↦
+    hrun0 (T := T) (tbs := sc.tbs) (job := planJob e) (cell := cell) (J := planJ s.dmem e ls hp) (h.mem.because short) (fun w _ ↦ (hcl w).2 short) rfl rfl rfl (fun _ h ↦ h) c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
+      (h5 q hq).trans (hm q (hq.1.imp_right (hW c q hc)))
+  have E := hA.entry stk mem
+  have hB := hA.pool stk mem
+  have hK : SlotUse T (planJob e).tasks (planJ s.dmem e ls hp) .none (fun _ ↦ JobRd s.dmem e ls hp) (fun c ↦ e.Slots c.start c.stop) (PartsOf s.dmem e ls hp) m.dmem := plan_use h.mem rfl _
+  have hJ' := (hJ stk mem).restop (orCause allocN stop short)
+  obtain ⟨X, Inv, fp, hs⟩ := ClaimRunSlots.safe (H := Host.because short)
+    (D := dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv (orCause allocN stop short) stk mem)
+    hrun E hB P hK hJ' hhu fun hx ↦ False.elim hx
+  refine ⟨X, Inv, fp, @Safe.post_mono (Host.because short) _ _ _ _ _ _ hs fun γ M h1 j hj d hd σ' d' hl ↦ ?_⟩
   obtain ⟨cs, gs, h1, h2, h3⟩ := h1 j hj d hd σ' d' hl
   have hr : SlotReal (dispOf rt Sd T sc.tbs sc.off (planJob e) cell σ l 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False .none (fun c ↦ e.Slots c.start c.stop)
-      (PartsOf s.dmem e ls hp) { γ with rt := σ' } d' := ⟨cs, gs, h1, fun w hw ↦ ⟨(h2 w hw).1.1, (h2 w hw).2⟩, h3⟩
+      (PartsOf s.dmem e ls hp) { γ with rt := σ' } d' := ⟨cs, gs, h1, fun w hw ↦ ⟨(h2 w hw).1, (h2 w hw).2⟩, h3⟩
   obtain ⟨-, -, -, -, -, hr⟩ := hr.out
   exact plan_end h.mem rfl hr
 

@@ -515,7 +515,7 @@ theorem leaf_hash_run {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : R
 /-- The contracts of `memset` and `memcpy` make `step1` a relation the run goes under up to its calls of `hash_many_from_state_uninit`. -/
 theorem RunLib.ofLib {rt : Runtime} (hMS : MemsetSpec rt c.S) (hMC : MemcpySpec rt c.S) (hd : DataRule rt c.Wr c.m0) :
     RunLib rt c (step1 Host.exe) :=
-  ⟨fun _ _ h => Kraken.Effects.AllAcc.all h,
+  ⟨fun _ _ h => Kraken.Effects.AllAcc.step1 h,
     fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩, hd⟩
 
 /-- The callees' contracts make `step1` a relation the run goes under. -/
@@ -528,7 +528,7 @@ theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) (hd : DataRul
 relation the run goes under, `memset` and `memcpy` one step each. -/
 theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) (hb : rt.budget ≤ c.S)
     (hd : DataRule rt c.Wr c.m0) : Run rt c (step0In Host.exe rt c.Rd c.Wr) :=
-  ⟨⟨fun _ _ h => .inl (step1Acc_iff.mp h), ProverAsm.Keccak.X64.memcpy_specR hb,
+  ⟨⟨fun _ _ h => .single (.inl (step1Acc_iff.mp h)), ProverAsm.Keccak.X64.memcpy_specR hb,
     ProverAsm.Keccak.X64.memset_specR hb, hd⟩, hHM.specR hb⟩
 
 end

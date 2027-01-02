@@ -38,7 +38,7 @@ set_option Elab.async false
 /-! ## The state at the call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The facts at the transpose's call**: those at `c196r`, and the closure's values. -/
 structure Call.P290 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where

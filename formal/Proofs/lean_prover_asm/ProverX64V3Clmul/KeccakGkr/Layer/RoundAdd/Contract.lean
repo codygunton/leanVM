@@ -118,7 +118,7 @@ GOT slot of `memset`, the direction flag clear, RSP 8 modulo 16; the arguments i
 their words;
 the sources' constants; the sums' 576 bytes and the regions read data memory, off the stack, the sums
 apart from each region read. -/
-def AddPre [Kraken.Labels] (S : Nat) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ)
+def AddPre [Host] (S : Nat) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ)
     (t : Fin 4 → ℕ → ℕ) (sums : Fin 8 → ℕ → ℕ) (eq : F192) (m : MachineData) : Prop :=
   StackOk m (S + addFrame) ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     GotAt m (S + addFrame) [] ["memset"] ∧

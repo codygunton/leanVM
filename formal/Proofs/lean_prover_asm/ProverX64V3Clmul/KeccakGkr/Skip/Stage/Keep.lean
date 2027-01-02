@@ -78,9 +78,9 @@ theorem Apart.symm' {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart 
   unfold Apart at h ⊢; omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's base, `8` above the frame's bytes. -/
 theorem frame_base {F : BitVec 64} (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0) :
     (F - 8#64).toNat = F.toNat - 8 ∧ 8 ≤ F.toNat := by
@@ -91,7 +91,7 @@ theorem frame_base {F : BitVec 64} (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (h
     simp at hN
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's region of the staging, at `F` (`6304` bytes), inside the frame's bytes. -/
 theorem frame_in {F : BitVec 64} (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0)
     {i : Nat} (hi : i < 33888) : F + BitVec.ofNat 64 i = (F - 8#64) + BitVec.ofNat 64 (8 + i) := by
@@ -101,11 +101,11 @@ theorem frame_in {F : BitVec 64} (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal
   omega
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem InRange.mono {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hn : n ≤ n') : InRange a n' p := by
   unfold InRange at *; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the staging's frame region is one of the frame's bytes. -/
 theorem inRange_frame {F p : BitVec 64} (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0)
     (h : InRange F 6304 p) : InRange (F - 8#64) 33896 p := by

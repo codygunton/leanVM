@@ -22,7 +22,7 @@ open ProverX64V3Clmul.KeccakGkr.RowsSums hiding Cx
 @[expose] public section
 
 /-- **What the code is given**: the queries' copy is a block of its own, and it has one or more numbers. -/
-structure Here [Kraken.Labels] (x : Fx) (v : Cx) : Prop where
+structure Here [Host] (x : Fx) (v : Cx) : Prop where
   ok : Ok x
   F : x.F = 96
   n0 : 0 < v.n

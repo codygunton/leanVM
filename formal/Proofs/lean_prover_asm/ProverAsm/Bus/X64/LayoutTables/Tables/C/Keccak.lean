@@ -29,7 +29,7 @@ set_option Elab.async false
 /-- **C's facts after `keccak_f`**: B's records with the padding's block being filled, its first `lenB - 1` elements
 zero; the columns' capacity, pointer and length and the `Flushes` copied to KECCAK's `Table` at the frame's 1832
 (`ColsMoved`); the lanes (ghosts 101 to 125) those of the permuted zero state. -/
-def KFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+def KFacts [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   GFacts rt σ0 m0 0 rBEnd [(g 48, 24 * lenC)] g d ∧ BytesAt d.dmem (g 48) (List.replicate (24 * lenC - 24) 0) ∧
     rBEnd.ColsMoved d.dmem d.dmem (fr0 m0) 1832 ∧ Same d.dmem d.dmem (off (fr0 m0) 88) (off (fr0 m0) 1880) 48 ∧

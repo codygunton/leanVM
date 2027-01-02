@@ -69,7 +69,7 @@ theorem LeafTo.stepsIn {Rd Wr : BitVec 64 → Prop} (h : LeafTo k A g st.data R)
     (hsub : ∀ r ∈ A.ro, r ∈ ro) (hin : Cut.In Rd Wr { A.toCut with ro := ro } g) :
     Eventually (step1Acc Rd Wr Host.exe) R st := by
   obtain ⟨lv, hw, hret, hR⟩ := h
-  exact At2.walkRo (fun _ _ h ↦ h) hp hA hsub hin (hro.trans hw) hret
+  exact At2.walkRo (fun _ _ h ↦ .single h) hp hA hsub hin (hro.trans hw) hret
     (allOf_of_forall fun lf hlf st' hl ↦ .done _ (mem_of_allOf hR hlf st' hl))
 
 end

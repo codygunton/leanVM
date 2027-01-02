@@ -64,7 +64,7 @@ def blksOf (bs : List LeafBlock) (js : List Nat) : List LeafBlock := js.map (bs.
 def blkPtr (buf : BitVec 64 × Nat) (js : List Nat) (i : Nat) : BitVec 64 := off buf.1 (88 * js.getD i 0)
 
 /-- **The sorted pointers `js`** in the buffer `ps` (its capacity at `96`, its address at `160`), and beside them the blocks `X`. -/
-structure Held [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps : BitVec 64 × Nat) (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+structure Held [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps : BitVec 64 × Nat) (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   body : ∃ σ'', Body c σ'' lines (X ++ (vb 8 ps ++ own1)) 0 m
   stay : Stay c gcL ((balancePs c.m0, 288) :: own1) d1 m
   len : 0 < js.length ∧ js.length ≤ ps.2
@@ -75,14 +75,14 @@ structure Held [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64
   ptr : FW c m 160 ps.1.toNat
 
 /-- **`filled` has the blocks `fs`**: its `Vec` at `2080`, its buffer `fb`, the terms' buffers `ft`. Beside them the blocks `X`. -/
-structure Fil [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (fs : List LeafBlock)
+structure Fil [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (fs : List LeafBlock)
     (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   held : Held c bs buf own1 lines d1 js ps (X ++ lbBlocks fb ft fs.length) m
   at_ : LeafBlocksAt m.dmem (bf c.m0 2080) fb ft fs
   pos : 0 < fs.length
 
 /-- **The window `j`** is next (directive 1991): `filled` has the model's first `j + 1` blocks. -/
-structure Win [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (X : List (BitVec 64 × Nat))
+structure Win [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (X : List (BitVec 64 × Nat))
     (m : MachineData) : Prop where
   fil : Fil c bs buf own1 lines d1 js ps fb ft ((filledOf (blksOf bs js)).take (j + 1)) X m
   range : j + 1 < js.length

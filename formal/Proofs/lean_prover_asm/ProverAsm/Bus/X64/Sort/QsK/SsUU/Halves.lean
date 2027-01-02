@@ -88,7 +88,7 @@ theorem node5 : node 5 = shrinkC tRp dF F' := by unfold node rp top; rfl
 
 omit [Host] in
 /-- `n - h`, as the code computes it. -/
-theorem ev_nh [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+theorem ev_nh [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (Sym.bin .sub .W64 (.var 21) hS).eval E = BitVec.ofNat 64 (n - n / 2) := by
   rw [SmallP.ev_sub, ev_var, h21, ev_hS h21 hn, sub_eq_iff_eq_add, ← BitVec.ofNat_add, Nat.sub_add_cancel (by omega)]
 

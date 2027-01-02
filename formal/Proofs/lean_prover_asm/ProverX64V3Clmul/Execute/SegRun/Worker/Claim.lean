@@ -97,19 +97,19 @@ abbrev Wr (j : SegJob T) (lo hi : Nat) : BitVec 64 → Prop := WorkerW j.s j.p j
 abbrev W (j : SegJob T) (c : Claim) : BitVec 64 → Prop := j.Wr c.start c.stop
 
 /-- **What the job's claims read**, but for the claim's own cells. -/
-def Rd [Kraken.Labels] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop :=
+def Rd [Host] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop :=
   WorkerR j.K j.s j.p j.bs j.E j.hc j.hd j.ha j.hp j.hs 0 j.segs j.pg j.n q ∨
     InRegions (walkConsts ++ HashTable.poolRegions SegWalk.segConsts ++ segJtRegions) q ∨ InRange j.E.ga gpowBytes q ∨ InRegions (j.F e) q ∨
       InRange (j.E.pl + 72#64) 8 q ∨ (∃ prog, WordAt e (j.E.pl + 72#64) 8 prog ∧ sitesFoot e (BitVec.ofNat 64 prog) q) ∨ j.X q
 
 /-- What the claims read, but for the blocks that they share. -/
-def Rd0 [Kraken.Labels] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop := j.Rd e q ∧ ¬ InRegions (j.F e) q
+def Rd0 [Host] (j : SegJob T) (e : DataMem) (q : BitVec 64) : Prop := j.Rd e q ∧ ¬ InRegions (j.F e) q
 
 /-- The pages' bytes. -/
 def Pages (j : SegJob T) (q : BitVec 64) : Prop := ∃ i < j.n, InRange (j.pg i) (cellBytes * pageCells) q
 
 /-- **A worker's call for segments `lo` to `hi` at `m`**, the runtime `rt` at `σ`: the machine's facts there. `e` is memory at the job's dispatch. -/
-structure ClaimAt [Kraken.Labels] (j : SegJob T) (e : DataMem) (rt : Runtime) (lo hi : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure ClaimAt [Host] (j : SegJob T) (e : DataMem) (rt : Runtime) (lo hi : Nat) (σ : RtState) (m : MachineData) : Prop where
   rt : RtPre rt j.Sd σ m
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -125,7 +125,7 @@ structure ClaimAt [Kraken.Labels] (j : SegJob T) (e : DataMem) (rt : Runtime) (l
     ∀ q, TableMem tb q → ¬ scratchRet m j.Sd q ∧ ¬ (j.Rd e q ∨ j.Wr lo hi q ∨ j.Pages q)
 
 /-- **The segments' job at its dispatch**, memory `e`: the machine's facts that its launch proves. `J` is the job's bytes. -/
-structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) (J : BitVec 64 → Prop) : Prop where
+structure Ok [Host] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) (J : BitVec 64 → Prop) : Prop where
   /-- The worker's precondition at a call in any state of any runtime. -/
   pre : ∀ rt σ m lo hi, lo < hi → hi ≤ j.segs → j.ClaimAt e rt lo hi σ m → (j.call rt σ m).Entry
   room : ∀ c < j.segs, CountsRoom ((segMachine j.plan).init j.s j.p j.bs c)
@@ -155,7 +155,7 @@ structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e
 
 /-- **What a claim needs to stop only at a failed allocation**, at the job's dispatch memory `e`: the names that the program's sites and the streams give to the error texts are
 short, and each segment's walk has room for its lists (`walkRoom_init`). -/
-structure Narrow [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) : Prop where
+structure Narrow [Host] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e : DataMem) : Prop where
   /-- The names in the program's sites. -/
   short : ∀ prog, WordAt e (j.E.pl + 72#64) 8 prog → SegWalk.NoLong (sitesFoot e (BitVec.ofNat 64 prog))
   /-- The streams' names. -/
@@ -174,7 +174,7 @@ end
 public section
 
 /-- A constant of the callees is one of the walk's. -/
-theorem const_walk [Kraken.Labels] {q : BitVec 64} (h : ConstByte q) : InRegions walkConsts q := by
+theorem const_walk [Host] {q : BitVec 64} (h : ConstByte q) : InRegions walkConsts q := by
   rcases h with ⟨l, hl, hin⟩ | hin | hin
   · refine ⟨(addrOf l, 16), ?_, hin⟩
     unfold walkConsts
@@ -536,7 +536,7 @@ theorem seg_claims_abort (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget �
     ∃ N : Claim → Nat, ∀ e', (∀ q, j.Rd e q ∨ j.Wr 0 j.segs q → e'.get? q = e.get? q) →
       ClaimRunOnce (tableCellZ j.Pages) rt j.Sd T' tbs False job cell J (fun _ ↦ j.Rd e) j.W j.Ran N stop e' :=
   seg_claims_at hp hj hS (fun _ h ↦ h) (.inr hN) (fun _ _ hpc hr ⟨⟨l, hl, e⟩, h⟩ ↦
-    hst _ ⟨⟨l, hl, hpc.trans e⟩, h.of_eq hpc (congrArg (·.get64 .rdi) hr)⟩) hcal hdata htasks hentry
+    hst _ ⟨⟨l, hl, hpc.trans e⟩, h.1.of_eq hpc (congrArg (·.get64 .rdi) hr), h.2⟩) hcal hdata htasks hentry
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A byte that a claim writes, one of its segments writes. -/

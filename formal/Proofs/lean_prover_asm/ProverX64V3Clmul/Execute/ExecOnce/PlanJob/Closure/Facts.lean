@@ -30,7 +30,7 @@ def hdr (c : CC) : NumHdr := ⟨c.base + BitVec.ofNat 64 168, c.base + BitVec.of
 def idsBlk (ptr : BitVec 64) (cap : Nat) : List Region := [(ptr, 4 * cap)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **In task `t`**, with the task's blocks `own`. -/
 structure Cm (c : CC) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) (t : Nat) (hs : Nat → PartHdr) (own : List Region) :
@@ -76,9 +76,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {cur : List Region} {g g' : Nat → BitVec 64} {d d' : DataMem} {t : Nat} {hs : Nat → PartHdr} {own : List Region}
+variable [Host] {c : CC} {cur : List Region} {g g' : Nat → BitVec 64} {d d' : DataMem} {t : Nat} {hs : Nat → PartHdr} {own : List Region}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The numbering's state** in a memory that agrees on what it reads. -/
 theorem numAt_agree {N : BitVec 64 → Prop} {a : NumHdr} {h : NumHeap} {names : List (String × Nat)} {pr : Bool} (hn : NumAt N d a h names pr)
     (hnw : ∀ b ∈ h.blocks, NoWrap b.1 b.2) (h1 : ∀ q, InRange a.map 32 q ∨ InRange a.names 24 q ∨ InRange a.pr 1 q → d'.get? q = d.get? q)
@@ -100,7 +100,7 @@ theorem numAt_agree {N : BitVec 64 → Prop} {a : NumHdr} {h : NumHeap} {names :
     rw [BitVec.ofNat_add, ← BitVec.add_assoc]
     exact hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A part stays** while its slot, its blocks and its names' bytes do. -/
 theorem PartIn.agree {N : BitVec 64 → Prop} {a : BitVec 64} {h : PartHdr} {part : List (String × Nat) × List Nat × Bool}
     (hp : PartIn N d a h part) (hnw : ∀ b ∈ h.blocks, NoWrap b.1 b.2) (h1 : ∀ q, InRange a 56 q → d'.get? q = d.get? q)
@@ -136,7 +136,7 @@ theorem PartIn.agree {N : BitVec 64 → Prop} {a : BitVec 64} {h : PartHdr} {par
   · rw [BitVec.ofNat_add, ← BitVec.add_assoc]
     exact hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The numbers stored stay** while their block does. -/
 theorem IdsAt.agree {ptr : BitVec 64} {cap : Nat} {ids : List Nat} (h : IdsAt d ptr cap ids) (hnw : NoWrap ptr (4 * cap))
     (hd : ∀ q, InRange ptr (4 * cap) q → d'.get? q = d.get? q) : IdsAt d' ptr cap ids :=
@@ -215,7 +215,7 @@ section
 variable {c : CC} {t : Nat} {p : IterPos} {names : List (String × Nat)} {ids : List Nat} {pr : Bool}
 
 /-- **The bounds of the task's numbering.** -/
-theorem Prog.inv [Kraken.Labels] (h : Prog c t p names ids pr) (he : c.Entry) : ids.length + (p.rem c.ls).length < 2 ^ 32 ∧
+theorem Prog.inv [Host] (h : Prog c t p names ids pr) (he : c.Entry) : ids.length + (p.rem c.ls).length < 2 ^ 32 ∧
     NumInv (names, ids, pr) ids.length := by
   obtain ⟨dn, h1, h2⟩ := h
   have hi := numberTask_inv dn
@@ -226,7 +226,7 @@ theorem Prog.inv [Kraken.Labels] (h : Prog c t p names ids pr) (he : c.Entry) : 
   rw [← h1, List.length_append] at h3
   exact ⟨by omega, by rw [hl]; exact hi⟩
 
-theorem Prog.val [Kraken.Labels] (h : Prog c t p names ids pr) (he : c.Entry) : ∀ v ∈ ids, v < 2 ^ 32 := fun v hv ↦ by
+theorem Prog.val [Host] (h : Prog c t p names ids pr) (he : c.Entry) : ∀ v ∈ ids, v < 2 ^ 32 := fun v hv ↦ by
   obtain ⟨h1, h2⟩ := h.inv he
   have := h2.names
   rcases h2.vals v hv with h | h

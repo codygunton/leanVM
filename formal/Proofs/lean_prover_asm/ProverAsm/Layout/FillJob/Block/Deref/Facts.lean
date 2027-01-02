@@ -74,7 +74,7 @@ theorem opOf_eq {B : Blk} {j o1 o2 o3 : Nat} {md : LeanVM.Semantics.DerefMode} (
   rw [hg, h]
 
 section
-variable [Kraken.Labels] (B : Blk)
+variable [Host] (B : Blk)
 
 /-- **The row** at `a`, row `j` of the block: its 24 bytes are bytes the claims read, not wrapping. -/
 def RowAt (j : Nat) (a : BitVec 64) (d : MachineData) : Prop :=
@@ -97,7 +97,7 @@ end
 def tfKeep : List Nat := [23, 38, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 70, 73, 74, 75, 90, 91]
 
 /-- **`DEREF`'s sites.** -/
-def sites [Kraken.Labels] : Sites where
+def sites [Host] : Sites where
   TF := TF
   x := xOf
   last := 9

@@ -96,7 +96,7 @@ end
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A control byte's sign. -/
 theorem full_eval {x : UInt8} (h : E.load 7 0 1 = BitVec.ofNat 64 x.toNat) : fullS.eval E = decide (x.toNat < 0x80) ∧

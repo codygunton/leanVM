@@ -85,7 +85,7 @@ theorem reserveAbort_of [Host] {k kf : Nat} (hp : NativeRustcX64.Placed ProverX6
     (hre : ReallocSpec rt Sr) (hS : Sr + 128 ≤ S) : ReserveAbort rt S := fun σ h m hpre h1 h2 ↦
   (ProverAsm.Runtime.X64.Reserve.reserve_alloc_relabel id (by rwa [map_relabel_id])
     (ProverAsm.Runtime.X64.FinishGrow.fgSpecQ_of_fgSpec (ProverAsm.Runtime.X64.FinishGrow.fg_spec hpf hmal hre (S := Sr + 80) (Nat.le_refl _))
-      (Nat.dvd_refl 8)) rfl (by omega) (by decide) (by decide) σ h m hpre h1 h2).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2
+      (Nat.dvd_refl 8)) rfl (by omega) (by decide) (by decide) σ h m hpre h1 h2).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2.1 h.2.2
 
 theorem res_leaf' : (wSc.S1.reg .rsp = some (.ptr 0 0) ∧ wSc.S1.reg .rdi = some (.ptr 0 1032) ∧ wSc.S1.reg .rsi = some (.var 137) ∧
       wSc.S1.reg .rdx = some (.lit 1) ∧ wSc.S1.reg .rcx = some (.lit 8) ∧ wSc.S1.reg .r8 = some (.lit 8)) ∧

@@ -29,7 +29,7 @@ open FrameAddress (Out NoH frameBytes spillLabel known_of_wordAt toNat_ofNat_of_
 /-- **The entry's ghosts**: the fixed ones of `c.m0` with `fsz = 8`; the segment, the hint, the
 g-power table, the lookup; `fp`, the program, the pc, the hint's `cell` and `ptr`, the strides'
 count and pointer, the page table's pointer and length. -/
-def gE [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (j : Nat) : BitVec 64 :=
+def gE [Host] (c : HCtx) (ptr cell : Nat) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG c.m0 8 j
   else if j = 20 then c.sa else if j = 21 then c.q else if j = 22 then c.ga
   else if j = 23 then addrOf spillLabel else if j = 30 then BitVec.ofNat 64 c.fp
@@ -42,7 +42,7 @@ def gE [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (j : Nat) : BitVec 64 :=
   else if j = 46 then BitVec.ofNat 64 c.n else 0
 
 /-- **The ghosts every cut keeps.** -/
-structure Gh [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) : Prop where
   base : g 17 = c.R - 8#64
   sa : g 20 = c.sa
   q : g 21 = c.q
@@ -259,7 +259,7 @@ theorem entry_match (H : HandlerPre c) (hh : HintAt c.m0.dmem c.q ptr cell)
     omega
 
 /-- The facts at the entry: the ghosts, the entry's memory, the direction flag. -/
-@[expose] def P0 [Kraken.Labels] (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+@[expose] def P0 (c : HCtx) (ptr cell : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   Gh c ptr cell g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false
 

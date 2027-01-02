@@ -210,11 +210,12 @@ The statement is a layout instance of those theorems. Its proof uses only the st
 acceptance (`verifyX64Elf_layout`): the `Host` holds the proved programs at the addresses of
 `lay`, whatever `elfBytes` holds. That the bytes of `elfBytes` decode to these programs at these
 addresses, and the `.rodata`, GOT and segment checks, are executable checks of
-`verifyX64ElfBytes` that no theorem uses. -/
+`verifyX64ElfBytes` that no theorem uses. The theorem is for each FS base `tp` of the thread
+that runs the code, which the file does not say. -/
 def LinkedElfVerifyConfined (mode : WrapperMode) : Prop :=
   ∀ (elfBytes : ByteArray) (lay : X64ElfLayout)
-    (hok : verifyX64Elf (sphincsX64ElfSpecFor mode) elfBytes lay = .ok ()),
-    letI : Host := mkX64Host (sphincsX64ElfSpecFor mode) lay (verifyX64Elf_structuralOk hok)
+    (hok : verifyX64Elf (sphincsX64ElfSpecFor mode) elfBytes lay = .ok ()) (tp : UInt64),
+    letI : Host := mkX64Host (sphincsX64ElfSpecFor mode) lay (verifyX64Elf_structuralOk hok) tp
     (roundConstsAddr = (Int64.ofNat (lay.rodataAddrs.getD 0 0)).toBitVec) ∧
     VerifyConfinedOn ∧ WrapperTheoremsOn mode
 

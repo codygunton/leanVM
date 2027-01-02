@@ -39,7 +39,7 @@ theorem seg_base {B : Cut2} (hrs : B.rs.take 16 = segRs) (g : Nat → BitVec 64)
     (h : (head0.regions g)[r]? = some (b, n)) : (B.envAt k g d).base r = b :=
   Env.base_eq (show (B.regions g)[r]? = _ by rw [seg_regions (segRs_take15 hrs) g hr]; exact h)
 
-variable [Kraken.Labels] {c : Call T}
+variable {c : Call T}
 
 /-- **A later cut's regions are clean**: the head's and the page pointers' `Vec`. -/
 theorem seg_clean16R (he : c.Entry) {B : Cut2} (hrs : B.rs = segRs) {g : Nat → BitVec 64}
@@ -68,7 +68,7 @@ end
 /-! ## What the leaves read -/
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The run's streams' and counts' `Vec`s' words**, read through regions 13 and 14. -/
 theorem run_loads (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
@@ -103,7 +103,7 @@ theorem ns_eval {E : Env} (h39 : E.vars 39 = BitVec.ofNat 64 c.nn)
   · simp only [hlt, decide_false, Bool.false_eq_true, ite_false, Call.ns,
       Nat.min_eq_left (Nat.le_of_not_lt hlt)]
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 theorem eq32 (x y : BitVec 64) :
     CmpOp.apply .eq .W32 x y = decide (x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32) := by
   simp only [CmpOp.apply, low, Width.bits]
@@ -418,8 +418,8 @@ theorem postOwn_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
       rw [v 130 (by decide)]
       exact (run_loads he hmid hhi rfl h13 h14).2.1
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-    · exact ⟨cc, cb, sb, t0, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive hal.2.2)
-        hmid1.xbFoot hmid1.xbDisj, hO, h130, Nat.pos_of_ne_zero hns0, .inl ⟨h0', rfl⟩⟩
+    · exact ⟨cc, cb, sb, t0, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive.1 hal.2.2)
+        hmid1.xbFoot hmid1.xbDisj, hO, h130, Nat.pos_of_ne_zero hns0, .inl ⟨h0', rfl, hlive.2⟩⟩
     · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept.toRel hal.1 hH hlive hal.2.2
       refine ⟨cc, cb, sb, t0, [(g2 121, 40 * c.ns)], hrt _ hrt2 ?_ ?_, hO, h130,
         Nat.pos_of_ne_zero hns0, .inr ⟨h0', rfl⟩⟩

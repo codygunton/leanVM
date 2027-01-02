@@ -82,7 +82,7 @@ theorem and_neg16 (x : BitVec 64) :
   omega
 
 /-- The control bytes' offset less `48`: `40 (m + 1) - 48` for a table of `m + 1` buckets. -/
-theorem eval_mapOff [Kraken.Labels] {E : Env} {m e : Nat} (h : E.vars 68 = BitVec.ofNat 64 m)
+theorem eval_mapOff [Host] {E : Env} {m e : Nat} (h : E.vars 68 = BitVec.ofNat 64 m)
     (he : m + 1 = 2 ^ e) (h3 : 3 ≤ m) (hm : 40 * (m + 1) + m + 1 + 16 < 2 ^ 64) :
     (mapOffS.eval E).toNat = 40 * (m + 1) - 48 := by
   have hx : (Sym.bin .add .W64 (.bin .mul .W64 (.var 68) (.lit 8))

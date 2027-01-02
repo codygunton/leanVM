@@ -24,7 +24,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat unm_of_kept)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
 
 /-- **The state's facts across a call that takes back the newest blocks** `blk` of the blocks, entered at the
 frame's base with `Sr` bytes of stack: the call's gift on the entry's stack or in `blk`, the runtime owning none of

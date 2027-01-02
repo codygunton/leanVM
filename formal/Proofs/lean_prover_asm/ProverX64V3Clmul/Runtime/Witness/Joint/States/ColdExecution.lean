@@ -42,15 +42,16 @@ local notation "exP" => (0x3FFFFC60 : Nat)
 local notation "laP" => (0x3FFFFD88 : Nat)
 
 /-- **The state at the call of `cpu::prove`.** -/
-noncomputable def mK [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) : MachineData where
+noncomputable def mK [Host] (ws : List Nat) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000500, rsi := 0x28000400, rdx := 8, rcx := 0, r8 := 0x28000640, r9 := 1 }
   dmem := dK ws 0x101008C0 G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The entry of Prove that the records name, with the library's budget `B`. -/
-noncomputable def bK [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) (B : Nat) : ProverX64V3Clmul.Shim.Ctx := ⟨0, mK ws G C, wrt B, stackX, σK, 0, 0⟩
+noncomputable def bK [Host] (ws : List Nat) (G C : Label → Nat) (B : Nat) : ProverX64V3Clmul.Shim.Ctx := ⟨0, mK ws G C, wrt B, stackX, σK, 0, 0⟩
 
 /-- **The runtime's state after one more block.** -/
-abbrev OneCold [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) (σ : RtState) (d : DataMem) : Prop := Granted σK σ (dK ws 0x101008C0 G C) d (nexts 0x101008C0 [4]) (blocksAt 0x101008C0 [4])
+abbrev OneCold [Host] (ws : List Nat) (G C : Label → Nat) (σ : RtState) (d : DataMem) : Prop := Granted σK σ (dK ws 0x101008C0 G C) d (nexts 0x101008C0 [4]) (blocksAt 0x101008C0 [4])
 
 attribute [local instance high] instLabelsOfHost
 
@@ -446,7 +447,7 @@ theorem entry_at_cold (Block : Type) {σ : RtState} {d : DataMem} (H : OneCold s
   obtain ⟨C₀, hC, ho⟩ := callees_one (Block := Block) (run0 Block) lanes0
   have A := entry_cold (B := libBudget) H hC CallerCall.shaped_shim hostFacts2
   have hole : ∀ {d : DataMem}, HoleUnmapped d → NoneOf InHole d := fun h q hq ↦ Option.isNone_iff_eq_none.mp (h q hq)
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨mX d, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨mX d, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
   have L := library_hole offH
   exact ⟨C₀, _, cd, t, {
     code := runCode P.list P.more P.execution
@@ -460,6 +461,7 @@ theorem entry_at_cold (Block : Type) {σ : RtState} {d : DataMem} (H : OneCold s
     model := model0 hC ho
     entry := A.addOwn (hole A.prove.shared.hole) (hole A.pool.hole)
     trace := ht
+    base := by rw [h0]; rfl
     start := h0
     valid := CallInput.valid_input
     rate := CallInput.rate_ok }⟩

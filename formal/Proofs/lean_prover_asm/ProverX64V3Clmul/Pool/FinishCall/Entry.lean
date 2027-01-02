@@ -106,7 +106,7 @@ theorem countOff_le {t i : Nat} (h : FieldOk t i) : countOff t i + 4 ≤ rowSize
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {rs : BitVec 64}
+variable [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {rs : BitVec 64}
 
 /-! ## Where the passes write -/
 

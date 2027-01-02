@@ -37,7 +37,7 @@ abbrev sw (ctrl : BitVec 64) (t : SetTab) : List (Nat × BitVec 64) :=
 abbrev offs (os : List Nat) : List Nat := os ++ [328, 336, 344, 352] ++ pu.map (·.2) ++ [fsz]
 
 /-- **A state that holds the set.** -/
-structure Hs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Hs [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (d : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab) (Lx : List Blk) (ex : List (Nat × BitVec 64))
     (m : MachineData) : Prop where
   cr : Cr rt S σ0 tb R m0 d σ (strB t t.fullList ++ (setBlk ctrl t ++ Lx)) (ex ++ sw ctrl t) m
@@ -69,7 +69,7 @@ theorem keptOk_os {ex : List (Nat × BitVec 64)} {os : List Nat} {ctrl : BitVec 
   exact h
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {tb ctrl : BitVec 64} {t : SetTab}
   {R L Lx Lx' : List Blk} {m0 m : MachineData} {ex ex' : List (Nat × BitVec 64)} {d : Nat}
 
 /-! ## The state -/
@@ -96,7 +96,7 @@ theorem Hs.small (h : Hs rt S σ0 tb R m0 d σ ctrl t Lx ex m) :
   · have h3 := h.lt h0
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One of the blocks besides the set's. -/
 theorem mem_besides {b : Blk} (hb : b ∈ Lx) : b ∈ strB t t.fullList ++ (setBlk ctrl t ++ Lx) :=
   List.mem_append_right _ (List.mem_append_right _ hb)
@@ -305,7 +305,7 @@ end
 /-! ## A call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb ctrl : BitVec 64} {t : SetTab}
   {R Lx Lx' tk gv : List Blk} {m0 m1 m2 : MachineData} {ex ex' : List (Nat × BitVec 64)} {G : BitVec 64 → Prop}
 
 

@@ -30,7 +30,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The entry cut's regions. -/
 theorem entry_regions (c : Call) :
@@ -38,7 +38,7 @@ theorem entry_regions (c : Call) :
       (reg c.m0 .rdx, 288), (reg c.m0 .r9, 96), (gotAddr "malloc", 8), (gotAddr "memcpy", 8),
       (gotAddr "free", 8)] := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gotS_sub {l : Label} (hl : l ∈ gotS) : l ∈ runtimeSyms := by
   simp only [gotS, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl <;> simp [runtimeSyms]

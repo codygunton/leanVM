@@ -34,7 +34,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 @[expose] public section
 
 /-- **What the call's entry gives**: `n` bytes of stack, the old table's `ctrl0` and `mask0`. -/
-structure Amb [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (ctrl0 : BitVec 64) (mask0 : Nat)
+structure Amb [Host] (rt : Runtime) (n : Nat) (σ0 : RtState) (ctrl0 : BitVec 64) (mask0 : Nat)
     (m0 : MachineData) : Prop where
   rt0 : RtPre rt n σ0 m0
   hdr : Mapped m0.dmem (reg m0 .rdi) 32
@@ -44,7 +44,7 @@ structure Amb [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (ctrl0 : 
   disj : Disjoint ((reg m0 .rdi, 32) :: stackRegion m0 n :: regions 16 ctrl0 mask0)
 
 /-- **The runtime and the table's block at `m`.** -/
-structure Mid [Kraken.Labels] (rt : Runtime) (n : Nat) (σ0 : RtState) (ctrl0 : BitVec 64) (mask0 : Nat)
+structure Mid [Host] (rt : Runtime) (n : Nat) (σ0 : RtState) (ctrl0 : BitVec 64) (mask0 : Nat)
     (m0 : MachineData) (σ : RtState) (ctrl : BitVec 64) (mask : Nat) (m : MachineData) : Prop where
   inv : rt.Inv σ m.dmem
   la : LiveApart σ m.dmem
@@ -86,7 +86,7 @@ theorem block_regions {c : BitVec 64} {mask : Nat} {r : Region} (h : r ∈ block
     rw [ite_eq_right h0]
     exact h
 
-theorem regions_ne [Kraken.Labels] {c : BitVec 64} {mask : Nat} (h : mask ≠ 0) : regions 16 c mask = [blkOf 16 c mask] := by
+theorem regions_ne [Host] {c : BitVec 64} {mask : Nat} (h : mask ≠ 0) : regions 16 c mask = [blkOf 16 c mask] := by
   unfold regions
   rw [ite_eq_right h, block_ne (by decide) h]
 

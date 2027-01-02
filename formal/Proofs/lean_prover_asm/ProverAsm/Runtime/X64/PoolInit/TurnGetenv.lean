@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Pool.ParallelPoolClosure02
 @[expose] public section
 
 /-- **A GOT slot that the run only reads**, holding its function: a fact of the loaded image. -/
-def SlotRead [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (l : Label) : Prop :=
+def SlotRead [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (l : Label) : Prop :=
   ReadOnly Sc σ c P tb m (gotAddr l, 8) ∧ WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat
 
 end
@@ -44,7 +44,7 @@ theorem call_or_stop {E : MachineState → Prop} {entry : Int64} {P : MachineDat
 
 omit [Host] in
 /-- A slot apart from the frame's `n` bytes at `o` and from `ENV_LOCK`, as `getenv`'s closure asks. -/
-theorem slot_ok [Kraken.Labels] {d : MachineData} {l : Label} {o n : Nat} (h : ClosurePre rt Sc σ c P T m)
+theorem slot_ok [Host] {d : MachineData} {l : Label} {o n : Nat} (h : ClosurePre rt Sc σ c P T m)
     (hs : SpawnReady Sc σ c P tb m) (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) (hr : rspOf d = fb m)
     (hl : SlotRead Sc σ c P tb m l) (h0 : 0 < n) (hn : o + n ≤ 744) :
     SlotOk σ1 Sc d l [(fb m + BitVec.ofNat 64 o, n), (envLock, 12)] := by

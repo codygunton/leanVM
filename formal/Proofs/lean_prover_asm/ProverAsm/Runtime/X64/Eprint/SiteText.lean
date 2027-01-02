@@ -22,13 +22,13 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt)
 @[expose] public section
 
 /-- **A text's bytes** at `q`, `len` of them, for a message whose `n` words are at `a` from RSP. -/
-structure TextBuf [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (a n : Nat) (q len : BitVec 64) : Prop where
+structure TextBuf [Host] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (a n : Nat) (q len : BitVec 64) : Prop where
   mapped : Mapped m.dmem q len.toNat
   room : NoWrap q len.toNat
   read : ∀ x, InRange q len.toNat x → FrameRead σ S L tb m a n x
 
 /-- **A text as an argument**: the value at `p` holds the text's address `q` at `o` and its length `len` at `o + 8`. -/
-structure TextObj [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (a n o : Nat) (p q len : BitVec 64) : Prop where
+structure TextObj [Host] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (a n o : Nat) (p q len : BitVec 64) : Prop where
   addr : WordAt m.dmem (p + BitVec.ofNat 64 o) 8 q.toNat
   size : WordAt m.dmem (p + BitVec.ofNat 64 (o + 8)) 8 len.toNat
   mapped : Mapped m.dmem p (o + 16)
@@ -36,7 +36,7 @@ structure TextObj [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m
   value : ∀ x, InRange p (o + 16) x → FrameRead σ S L tb m a n x
   buf : TextBuf σ S L tb m a n q len
 
-variable [Kraken.Labels] {rt : Runtime} {S L a n o off : Nat} {σ : RtState} {tb p q len : BitVec 64} {m : MachineData} {f : Label}
+variable [Host] {rt : Runtime} {S L a n o off : Nat} {σ : RtState} {tb p q len : BitVec 64} {m : MachineData} {f : Label}
 
 theorem TextObj.is (h : TextObj σ S L tb m a n o p q len) : (textArg f o p q len).Is m.dmem :=
   ⟨⟨h.mapped, h.room, h.addr, h.size⟩, h.buf.mapped, h.buf.room⟩

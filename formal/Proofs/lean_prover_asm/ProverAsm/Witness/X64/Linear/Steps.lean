@@ -29,7 +29,7 @@ open LeanVM.Parameters (keccakRho keccakPi)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- YMM0 zero. -/
 def Zero0 (d : MachineData) : Prop := ∀ j, 64 * j < 512 → lane64 (d.zmms.get512 .mm0) j = 0
@@ -91,21 +91,21 @@ public section
 
 /-! ## Facts -/
 
-theorem zero0_vecOk [Kraken.Labels] {d : MachineData} (h : Zero0 d) (env : Env) :
+theorem zero0_vecOk [Host] {d : MachineData} (h : Zero0 d) (env : Env) :
     VecOk env zeroLanes (d.zmms.get512 .mm0) := fun j hj ↦ by
   rw [h j hj]
   rcases j with _ | _ | j <;> rfl
 
-theorem zero0_of [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem zero0_of [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     (h : S.vreg .mm0 = some zeroLanes) : Zero0 d := fun j hj ↦ by
   rw [hm.vregs .mm0 _ h j hj]
   rcases j with _ | _ | j <;> rfl
 
-theorem reg_of [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem reg_of [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r : Reg64} {v : Sym} (h : S.reg r = some v) : reg d r = v.eval env := hm.regs r v h
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- `a`'s words at the entry. -/
 theorem awords_m0 (hpre : Pre m0) : AWords m0.dmem (reg m0 .rdi) (bOf m0) := fun k hk ↦ by
@@ -141,7 +141,7 @@ end
 /-! ## The entry -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The entry's environment: region 0 the frame, the pushes and the return address. -/
 def eEnv (m0 : MachineData) : Env := eT.env m0 [(frameOf m0, stackSize)] fun _ ↦ 0
@@ -211,7 +211,7 @@ def isLP : Sym → Bool
   | .ptr r _ => r == 0
   | _ => false
 
-theorem isLP_eval [Kraken.Labels] {s : Sym} (h : isLP s = true) (t t' : Tpl) (d d' : MachineData)
+theorem isLP_eval [Host] {s : Sym} (h : isLP s = true) (t t' : Tpl) (d d' : MachineData)
     (F : BitVec 64) : s.eval (fEnv t d F) = s.eval (fEnv t' d' F) := by
   cases s with
   | lit n => rfl
@@ -227,7 +227,7 @@ theorem dRegs_isLP (X z : Nat) : ∀ p ∈ dRegs X z, isLP p.2 = true := by
   all_goals simp [isLP]
 
 /-- `dRegs`' values do not depend on the state, only on the frame. -/
-theorem dRegs_eval [Kraken.Labels] {X z : Nat} {p : Reg64 × Sym} (hp : p ∈ dRegs X z) {t t' : Tpl}
+theorem dRegs_eval [Host] {X z : Nat} {p : Reg64 × Sym} (hp : p ∈ dRegs X z) {t t' : Tpl}
     {d d' : MachineData} {F : BitVec 64} : p.2.eval (fEnv t d F) = p.2.eval (fEnv t' d' F) :=
   isLP_eval (dRegs_isLP X z p hp) t t' d d' F
 

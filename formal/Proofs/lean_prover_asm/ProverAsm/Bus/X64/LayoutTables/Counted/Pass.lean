@@ -34,7 +34,7 @@ def slices (pre suf : List FormRs) (fc : FormRs) : List (List FormRs) := [pre, [
 def done (pre suf : List FormRs) (fc : FormRs) (j : Nat) : List FormRs := ((slices pre suf fc).take j).flatten
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Before a pass**, the forms `fs` in the result: the direction flag clear, the counter's tree as at the entry,
 the ghosts `fx` at their values, the runtime at some `σ`, the `Vec` at the frame's offset 16 (`Built`), with

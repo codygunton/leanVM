@@ -23,28 +23,28 @@ open ProverX64V3Clmul.Field.Powers (lo64 hi64 lo64_xor hi64_xor eval_cl_lo eval_
 @[expose] public section
 
 /-- `r`'s limbs and their sums in XMM1, XMM4, XMM2 and XMM0, as `q1` leaves them. -/
-def RIn [Kraken.Labels] (env : Env) (r : F192) : Prop :=
+def RIn [Host] (env : Env) (r : F192) : Prop :=
   (vr .mm1 0).eval env = r.c0 ∧ (vr .mm1 1).eval env = r.c1 ∧
     (vr .mm4 0).eval env = r.c2 ^^^ r.c0 ∧ (vr .mm4 1).eval env = r.c2 ^^^ r.c1 ∧
     (vr .mm2 0).eval env = r.c2 ∧ (vr .mm0 1).eval env = r.c1 ^^^ r.c0
 
 /-- The accumulator `a` in XMM5 (limbs 0, 1) and RDX (limb 2). -/
-def AccIn [Kraken.Labels] (env : Env) (a : F192) : Prop :=
+def AccIn [Host] (env : Env) (a : F192) : Prop :=
   (vr .mm5 0).eval env = a.c0 ∧ (vr .mm5 1).eval env = a.c1 ∧ (Sym.reg .rdx).eval env = a.c2
 
 /-- The unreduced coefficient `d` in vector register `v`'s two lanes. -/
-def DIn [Kraken.Labels] (env : Env) (v : RegMm) (d : BitVec 128) : Prop :=
+def DIn [Host] (env : Env) (v : RegMm) (d : BitVec 128) : Prop :=
   (vr v 0).eval env = lo64 d ∧ (vr v 1).eval env = hi64 d
 
 /-- The coefficient `c`'s limbs at offset `o` of region 1. -/
-def CIn [Kraken.Labels] (env : Env) (o : Nat) (c : F192) : Prop :=
+def CIn [Host] (env : Env) (o : Nat) (c : F192) : Prop :=
   (cL o).eval env = c.c0 ∧ (cL (o + 8)).eval env = c.c1 ∧ (cL (o + 16)).eval env = c.c2
 
 end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## The products -/
 
@@ -153,12 +153,12 @@ theorem red2_eval (lo hi c : Sym) :
 
 /-! ## A step -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Field.reduce` on a coefficient's words. -/
 theorem reduce_words (d : BitVec 128) :
     ProverAsm.Field.reduceHalves (lo64 d) (hi64 d) = ProverAsm.Field.reduce d := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **One step**, `a * r + c`, limb by limb: the reductions of `mulUnreduced a r` plus `c`. -/
 theorem step_limbs (a r c : F192) :
     (F192.add (mul a r) c) = ⟨ProverAsm.Field.reduce (mulUnreduced a r).d0 ^^^ c.c0,

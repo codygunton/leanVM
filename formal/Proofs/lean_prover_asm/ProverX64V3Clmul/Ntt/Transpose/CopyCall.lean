@@ -37,7 +37,7 @@ def Copied (x : Ctx) (t o : Nat) (d : DataMem) : Prop :=
 
 /-- **At the copy out**: the lane loop's facts at its end, and tile `t`'s bytes `[0, o)` in the
 output. -/
-def PC [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) (o : Nat) : Prop :=
+def PC [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) (o : Nat) : Prop :=
   TS x g d ∧ ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
     Filled x (g 54) (g 30).toNat x.c.rowWords d.dmem ∧ Copied x (g 30).toNat o d.dmem
 
@@ -46,7 +46,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- Tile `t`'s byte `j` in the output: its address, the tile within the output. -/
 theorem tile_toNat (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ t) (ht : t < (reg x.m0 .rdx).toNat)
@@ -82,7 +82,7 @@ theorem Filled.byte {b : BitVec 64} {t : Nat} {d : DataMem} (h : Filled x b t x.
   rw [ProverAsm.Runtime.add_ofNat_add, Nat.div_add_mod] at hb
   rw [hb, tileByte, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem, Option.getD_some]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The whole tile copied: its words in the output. -/
 theorem Copied.words {t : Nat} {d : DataMem} (h : Copied x t (8 * x.c.chunk) d) :
     ∀ i < x.c.chunk, BytesAt d (x.c.outAddr t i) (x.c.tileBytes x.m0.dmem t i) := fun i hi j hj ↦ by

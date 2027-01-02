@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 @[expose] public section
 
 /-- **The run `E` holds the loop's bytes** at the loop's state `s` in `m` (see the module's docstring). -/
-structure LoopIn [Kraken.Labels] (E : RunCfg) (c : Ctx) (s : LS) (m : MachineData) : Prop where
+structure LoopIn [Host] (E : RunCfg) (c : Ctx) (s : LS) (m : MachineData) : Prop where
   hin : HBytes E (c.hctx s 0 0 m)
   /-- The walk's stack, its frame in it. -/
   stk : ∀ q, scratchRet c.m0 c.S q → E.Stk q
@@ -46,25 +46,25 @@ public section
 variable {E : RunCfg} {c : Ctx} {s : LS} {m : MachineData}
 
 /-- **What a hint handler takes of the run** (`HIn`), the hint at `q` of stream `sid`; `hroom`: the segment's lists have room. -/
-theorem LoopIn.hctx [Kraken.Labels] (h : LoopIn E c s m) {n r : Nat} (hroom : Room E s.mem (n + 1) (r + 1)) (q : BitVec 64) (sid : Nat) :
+theorem LoopIn.hctx [Host] (h : LoopIn E c s m) {n r : Nat} (hroom : Room E s.mem (n + 1) (r + 1)) (q : BitVec 64) (sid : Nat) :
     HIn E (c.hctx s q sid m) := { h.hin with room := hroom.mono (Nat.le_add_left 1 n) (Nat.le_add_left 1 r) }
 
 /-- **What an op handler takes of the run**, the op at `q`, its count `cnt`. -/
-theorem LoopIn.octx [Kraken.Labels] (h : LoopIn E c s m) {n r : Nat} (hroom : Room E s.mem (n + 1) (r + 1)) (q : BitVec 64) (cnt : Nat) :
+theorem LoopIn.octx [Host] (h : LoopIn E c s m) {n r : Nat} (hroom : Room E s.mem (n + 1) (r + 1)) (q : BitVec 64) (cnt : Nat) :
     HIn E (c.octx s q cnt m).toHCtx := { h.hin with room := hroom.mono (Nat.le_add_left 1 n) (Nat.le_add_left 1 r) }
 
 /-- **The hint's or the op's own bytes** are the run's to read, where they are among the shared reads. -/
-theorem LoopIn.at [Kraken.Labels] (h : LoopIn E c s m) {q : BitVec 64} {n : Nat} (hq : ∀ j < n, c.K.reads (q + BitVec.ofNat 64 j)) : Reads E (InRange q n) := fun d p hp ↦ by
+theorem LoopIn.at [Host] (h : LoopIn E c s m) {q : BitVec 64} {n : Nat} (hq : ∀ j < n, c.K.reads (q + BitVec.ofNat 64 j)) : Reads E (InRange q n) := fun d p hp ↦ by
   have e : p = q + BitVec.ofNat 64 (p - q).toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   rw [e]
   exact h.reads d _ (hq _ hp)
 
 /-- `KECCAK`'s tables are among the constants. -/
-theorem LoopIn.kconsts [Kraken.Labels] (h : LoopIn E c s m) : Reads E (InRegions keccakRoRegions) := fun d q ⟨r, hr, hq⟩ ↦
+theorem LoopIn.kconsts [Host] (h : LoopIn E c s m) : Reads E (InRegions keccakRoRegions) := fun d q ⟨r, hr, hq⟩ ↦
   h.consts d q ⟨r, by simp [walkConsts, hr], hq⟩
 
 /-- **No byte of the loop's own blocks is frozen**: they are apart from the g-power table's blocks and from `TABLE`'s; the memory `d2` has `TABLE`'s bytes as `d1`, which holds the table. -/
-theorem On.not_frozen [Kraken.Labels] {m' : MachineData} {s' : LS} (hon : On c s' m') (hfz : FrozenIsTable E (InRegions (c.gh.blocks s'.mem.mem.g)))
+theorem On.not_frozen [Host] {m' : MachineData} {s' : LS} (hon : On c s' m') (hfz : FrozenIsTable E (InRegions (c.gh.blocks s'.mem.mem.g)))
     {σ1 : RtState} {d1 d2 : DataMem} (hT1 : DlogTableAt σ1 d1 s'.tb) (hag : ∀ q, TableMem s'.tb q → d2.get? q = d1.get? q)
     {b : Region} (hb : b ∈ c.fixedRegs ++ s'.blocks) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ E.Frozen d2 q := fun hf ↦ by
   have hD := hon.held.disj
@@ -93,7 +93,7 @@ theorem On.not_frozen [Kraken.Labels] {m' : MachineData} {s' : LS} (hon : On c s
     exact not_inRange_of_apart' (hD.1 b hmem) (hD.1 y hyR) hap hq hin
 
 /-- `On.not_frozen` in the loop's own memory. -/
-theorem LoopIn.not_frozen [Kraken.Labels] (h : LoopIn E c s m) {m' : MachineData} {s' : LS} (hon : On c s' m') (hg : s'.mem.mem.g = s.mem.mem.g)
+theorem LoopIn.not_frozen [Host] (h : LoopIn E c s m) {m' : MachineData} {s' : LS} (hon : On c s' m') (hg : s'.mem.mem.g = s.mem.mem.g)
     {b : Region} (hb : b ∈ c.fixedRegs ++ s'.blocks) {q : BitVec 64} (hq : InRange b.1 b.2 q) : ¬ E.Frozen m'.dmem q :=
   hon.not_frozen (hg ▸ h.hin.frozen) hon.on.held.table (fun _ _ ↦ rfl) hb hq
 

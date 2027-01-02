@@ -68,7 +68,7 @@ def rsp : BitVec 64 := x.fr O + 8#64
 /-- The claim's stack's lowest byte. -/
 def lo : BitVec 64 := x.rsp0 - BitVec.ofNat 64 x.S
 
-variable [Kraken.Labels] in
+variable [Host] in
 /-- The job's bytes. -/
 abbrev J : BitVec 64 → Prop := FillBytes x.kind x.y x.a x.tb
 
@@ -82,7 +82,7 @@ def Out (p : BitVec 64) : Prop := InRange x.lo (x.fr O - x.lo).toNat p ∨ InReg
 def Wr (p : BitVec 64) : Prop := fillW x.kind x.a x.cl p ∨ scratchRet x.m0 x.S p
 
 /-- What the claim may read: what the fill's claims read, its rows and its stack. -/
-def Rd [Kraken.Labels] (p : BitVec 64) : Prop :=
+def Rd [Host] (p : BitVec 64) : Prop :=
   FillRd x.kind x.y x.a x.tb p ∨ fillW x.kind x.a x.cl p ∨ scratchRet x.m0 x.S p
 
 /-- **A step of the claim.** -/
@@ -97,7 +97,7 @@ def Done (t col n : Nat) (i o : Nat) : Prop :=
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives.** -/
 structure Ok (O : Offs) (x : Ctx) : Prop where
@@ -226,7 +226,7 @@ end
 
 /-- **An instruction that accesses only what a step of the claim may is a step of the claim.** -/
 theorem Ctx.lift [Host] (x : Ctx) (s : MachineState) (P : MachineState → Prop)
-    (h : step1Acc x.Rd x.Wr Host.exe s P) : x.tr s P := .inl (step1Acc_iff.mp h)
+    (h : step1Acc x.Rd x.Wr Host.exe s P) : Eventually x.tr P s := .single (.inl (step1Acc_iff.mp h))
 
 end
 

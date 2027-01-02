@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.SegWalk (WordE)
 public section
 
 section
-variable [Kraken.Labels] {E0 : Env}
+variable [Host] {E0 : Env}
 
 /-- **A lane's test.** -/
 theorem cond_lane {a k : Sym} {x y : UInt64} {b : Bool} (ha : a.eval E0 = BitVec.ofNat 64 x.toNat)

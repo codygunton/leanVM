@@ -24,7 +24,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 @[expose] public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {d d0 : DataMem} {S T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {d d0 : DataMem} {S T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {m m' : MachineData} {rs ro freed : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat}
 
 /-- **The pool ready, with the hole owned.** -/
@@ -91,7 +91,7 @@ theorem fragmentFrame_hole {size : Nat} (h : FragmentFrame σ pool wp cell T sc 
     have := (rspOf m).isLt
     bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Read-only data, with the hole owned.** -/
 theorem rodataSafe_hole (h : RodataSafe σ pool wp T d rs) (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) :
     RodataSafe (withHole σ d0) pool wp T d rs := fun r hr ↦
@@ -132,7 +132,7 @@ theorem dispatchMem_unhole (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone
   · exact h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl (hn q h)))
   · exact .inr (.inr (.inl h))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out, without the hole. -/
 theorem handed_unhole (hn : ∀ q, HoleFree d0 q → (m.dmem.get? q).isNone) {G : BitVec 64 → Prop} {p : BitVec 64} {n :
     Nat}

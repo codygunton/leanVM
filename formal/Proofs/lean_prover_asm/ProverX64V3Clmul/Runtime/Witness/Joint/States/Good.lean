@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Mle.FillTab (DispAt mleDisp vtSlot vtLabel)
 open ProverX64V3Clmul.Runtime.Witness.Joint (Granted granted blocksAt nexts Put putAll putAll_kept putAll_out putAll_in le_nexts)
 
 /-- The dispatch of the pool of two threads. -/
-abbrev XG (C : Label → Nat) [Kraken.Labels] : ProverX64V3Clmul.Mle.FillTab.Disp := mleDisp 2 pE wE cellW (scW C) sT.thr
+abbrev XG (C : Label → Nat) [Host] : ProverX64V3Clmul.Mle.FillTab.Disp := mleDisp 2 pE wE cellW (scW C) sT.thr
 
 /-- Labels of the image, besides the statics, of bytes that a dispatch or a worker's start reads. -/
 def sharedLabels : List Label := [inTaskTlsIndexLabel, vtLabel, fillConst] ++ roLabels
@@ -42,7 +42,7 @@ def Where [Kraken.Labels] (q : BitVec 64) : Prop := Busy q ∨ q = itT ∨ q.toN
 theorem shared_in : inTaskTlsIndexLabel ∈ proveLabels ∧ vtLabel ∈ proveLabels ∧ fillConst ∈ proveLabels := by decide +kernel
 
 /-- **A good state.** -/
-structure Good [Kraken.Labels] (C : Label → Nat) (σ : RtState) (d : DataMem) (h : Nat) : Prop where
+structure Good [Host] (C : Label → Nat) (σ : RtState) (d : DataMem) (h : Nat) : Prop where
   inv : HeapInv σ d h
   apart : LiveApart σ d
   got : GotSlots σ d
@@ -56,7 +56,7 @@ structure Good [Kraken.Labels] (C : Label → Nat) (σ : RtState) (d : DataMem) 
   writes : ∀ q, (XG C).W (scW C).lines d q → ∀ r ∈ proveImageAll.fixed, ¬ InRange r.1 r.2 q
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {h : Nat} {q : BitVec 64}
+variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {h : Nat} {q : BitVec 64}
 
 theorem where_area (hF : HostFacts G C) (hT : ThreadFacts C) (hq : Where q) : ¬ Area q := by
   rcases hq with hq | rfl | hq | ⟨l, -, hq⟩
@@ -144,7 +144,7 @@ def Room (bl : List (BitVec 64 × Nat)) (r : BitVec 64 × Nat) : Prop :=
 def Calm' (C : Label → Nat) (σ : RtState) (d : DataMem) (r : BitVec 64 × Nat) : Prop :=
   r.1.toNat + r.2 ≤ 0x28000000 ∧ ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ¬ (XG C).Shared (scW C).lines d q ∧ 0x10000000 ≤ q.toNat ∧ q.toNat < 0x28000000
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem in_nat {r : BitVec 64 × Nat} (h : InRange r.1 r.2 q) (hr : r.1.toNat + r.2 ≤ 0x28000000) : r.1.toNat ≤ q.toNat ∧ q.toNat < r.1.toNat + r.2 :=
   (NativeRustcX64.Sym.inRange_iff (by omega)).mp h
 
@@ -336,11 +336,11 @@ theorem put_word {d : DataMem} {es : List Put} (hw : ∀ e ∈ es, ∀ i < e.2.1
 /-! ## The calls that dispatch and run the transcript -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {h B N R : Nat} {q : BitVec 64} {m : MachineData}
+variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {h B N R : Nat} {q : BitVec 64} {m : MachineData}
 open ProverX64V3Clmul.KeccakGkr.Prove (TCallPre ImageOff)
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap psSize InRegions RcAt rcSize)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rc_quiet : (∀ s ∈ busyStatics, s.1 ≠ ProverAsm.Statement.Keccak.rcLabel) ∧ ProverAsm.Statement.Keccak.rcLabel ∉ sharedLabels := by decide +kernel
 
 theorem Good.rt (g : Good C σ d h) : RtAt (wrt B) σ d := ⟨⟨h, g.inv⟩, g.apart, g.got⟩
@@ -351,7 +351,7 @@ structure StackIn (m : MachineData) (N R : Nat) : Prop where
   low : 0x20000000 + N ≤ R
   top : R + 8 ≤ 0x28000000
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem StackIn.at (s : StackIn m N R) (hq : scratchRet m N q) : R - N ≤ q.toNat ∧ q.toNat < R + 8 := by
   have h1 := s.low
   have h2 := s.top
@@ -375,7 +375,7 @@ theorem Good.rtPre (hF : HostFacts G C) (g : Good C σ m.dmem h) (s : StackIn m 
     rw [e, nat_add (by omega)] at this
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_not {a b : BitVec 64 × Nat} (h : Apart a.1 a.2 b.1 b.2) (ha : a.1.toNat + a.2 ≤ 0x28000000) (hb : b.1.toNat + b.2 ≤ 0x28000000) (h1 : InRange a.1 a.2 q) : ¬ InRange b.1 b.2 q := fun h2 ↦ by
   have h1 := in_nat h1 ha
   have h2 := in_nat h2 hb

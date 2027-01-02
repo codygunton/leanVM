@@ -45,8 +45,8 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
-  {p : BitVec 64} {al : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
+  {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop}
 
 theorem RtPre.withPool (h : RtPre rt S σ m) (ht : σ.tls 1 ≠ 0) : RtPre (pooled rt) S σ m := ⟨h.1, ⟨h.2.1, ht⟩, h.2.2⟩
 
@@ -61,8 +61,8 @@ theorem RtPostRel.withPool (h : RtPostRel rt S σ σ' G Rel m m') (ht : σ.tls 1
 theorem RtPost.withPool (h : RtPost rt S σ σ' G m m') (ht : σ.tls 1 ≠ 0) : RtPost (pooled rt) S σ σ' G m m' :=
   RtPostRel.withPool h ht
 
-theorem Allocated.withPool (h : Allocated rt S σ σ' m m' p n al) (ht : σ.tls 1 ≠ 0) :
-    Allocated (pooled rt) S σ σ' m m' p n al := ⟨h.1.withPool ht, h.2⟩
+theorem Allocated.withPool (h : Allocated rt S σ σ' m m' p n al why) (ht : σ.tls 1 ≠ 0) :
+    Allocated (pooled rt) S σ σ' m m' p n al why := ⟨h.1.withPool ht, h.2⟩
 
 end
 
@@ -103,6 +103,10 @@ theorem CxaThreadAtexitSpec.withPool (h : CxaThreadAtexitSpec rt S) : CxaThreadA
   have ⟨hp, ht⟩ := hp.of_withPool
   (h σ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
 
+theorem CxaReturnsSpec.withPool (h : CxaReturnsSpec rt S) : CxaReturnsSpec (pooled rt) S := fun σ m ⟨hp, h1⟩ ↦
+  have ⟨hp, ht⟩ := hp.of_withPool
+  (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨⟨σ', ha, hk⟩, hx⟩, e3⟩ ↦ ⟨e1, e2, ⟨⟨σ', ha.withPool ht, hk⟩, hx⟩, e3⟩
+
 theorem TopologyInitSpec.withPool (h : TopologyInitSpec rt S tb) : TopologyInitSpec (pooled rt) S tb :=
   fun σ m ⟨hp, h1⟩ ↦
   have ⟨hp, ht⟩ := hp.of_withPool
@@ -124,13 +128,13 @@ theorem CContracts.withPool {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : CCont
     CContracts (pooled rt) S tb :=
   ⟨h.memcpy.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memmove.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memset.of_inv fun σ d hi ↦ ⟨σ, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.bcmp, h.malloc.withPool, h.calloc.withPool, h.realloc.withPool, h.memalign.withPool,
     h.free.withPool, h.futexWake, h.tls.withPool, h.plt, h.log10.of_inv fun σ _ hi ↦ ⟨σ, hi.1, fun _ hq ↦ hq⟩,
-    h.cxa.withPool⟩
+    h.cxa.withPool, h.cxaReturns.withPool⟩
 
 /-- **The pinned `drain`**, for the runtime of a process that has its pool, on a host of one thread. -/
 theorem drain_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
-    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd)
+    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (hR : Host.refuses := by trivial)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} :
     DrainSpec (pooled (wrt B)) S (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
   intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hpre hce hrt _ _ hoff P _ hen hex hqo hq _ hsafe
@@ -143,9 +147,9 @@ theorem drain_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf 
     L.memalign.withPool, L.malloc.withPool, L.calloc.withPool, L.free.withPool, L.realloc.withPool⟩
   refine (DrainWalk.drain_alone hd ho L' ((lib_pinned (B := B) hp hno hc hs ho).futexWake _)
     (fun σ σ' d h h' ↦ DrainWalk.ownFixed_witness B σ σ' d h.1 h'.1) htn htb hpre hce hrt hoff P hen hex hqo hq
-    hsafe).mono ?_
+    (hsafe Host.refuses)).mono ?_
   rintro st (h | ⟨h1, h2, h3, γ, h4, h5⟩)
-  · exact .inl h
+  · exact .inl ⟨_, id, h⟩
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩
 
 /-- **All of the runtime's contracts beside the pinned code, in a process that has its pool**, from the contract of
@@ -154,7 +158,7 @@ only: `drain` is run by one thread. -/
 theorem runtime_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
-    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd)
+    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (hR : Host.refuses := by trivial)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} (hf : RuntimeFits (wrt B) S)
     (hT : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase)) (Sw : Nat) :
     RuntimeContracts (pooled (wrt B)) S Sw (BitVec.ofNat 64 tlsBase)
@@ -162,8 +166,8 @@ theorem runtime_withPool (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcO
   have C := (cContracts (B := B) (S := S) hp hno hc hs).withPool
   ⟨⟨⟨hf.1, hf.2.1, hf.2.2⟩, rfl, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free,
     C.futexWake, C.tls, C.plt, C.log10, C.cxa, hT.withPool, poolInit_withPool _ _ _ _,
-    drain_withPool hp hno hc hs ho hd htn, OnceWalk.onceCall_spec ho⟩,
-    fun _ _ _ ↦ drain_withPool hp hno hc hs ho hd htn, fun _ ↦ OnceWalk.onceCall_spec ho⟩
+    drain_withPool hp hno hc hs ho hd hR htn, OnceWalk.onceCall_spec ho⟩,
+    fun _ _ _ ↦ drain_withPool hp hno hc hs ho hd hR htn, fun _ ↦ OnceWalk.onceCall_spec ho⟩
 
 end LibcWitness
 

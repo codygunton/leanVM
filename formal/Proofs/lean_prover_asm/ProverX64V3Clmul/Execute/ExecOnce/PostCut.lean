@@ -36,7 +36,7 @@ def insertPoolBytes : List UInt8 := List.replicate 8 0 ++ List.replicate 8 0xff
 
 /-- **The two label regions at the entry**: areas, apart from the result and the `Vec`; the empty `RawTable`; the
 constant `(0, -1)`, 16-aligned. -/
-structure EoLabRo [Kraken.Labels] (c : Call) : Prop extends EoLabs c where
+structure EoLabRo [Host] (c : Call) : Prop extends EoLabs c where
   res : ∀ r ∈ labRs, Apart c.res 296 r.1 r.2
   vec : ∀ r ∈ labRs, Apart c.vec 24 r.1 r.2
   tmpl : WordAt c.m0.dmem (addrOf anon15) 8 (addrOf anon14).toNat ∧ ∀ i < 3, WordAt c.m0.dmem (addrOf anon15 + BitVec.ofNat 64 (8 * (i + 1))) 8 0
@@ -62,7 +62,7 @@ theorem tlsWords_cases : ∀ w ∈ tlsWords, w ∈ gotWs ∨ (w.r = 0 ∧ 48 ≤
   decide +kernel
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem postG_of (g : Nat → BitVec 64) {j : Nat} (h1 : j ≠ 52) (h2 : j ≠ 156) : postG g j = g j := by
   unfold postG
@@ -84,7 +84,7 @@ theorem postG_ok (g : Nat → BitVec 64) (E : Env) (hE : E.vars = g) (j : Nat) :
   rw [postG_of g h1 h2, sv, hl, ← hE]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The byte `i` of a word. -/
 theorem byte_of_word {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) {i : Nat} (hi : i < 8) :
     d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf v i) := by

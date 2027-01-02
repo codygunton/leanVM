@@ -79,12 +79,12 @@ theorem Rd.at {d : DataMem} {a p : BitVec 64} {n o k : Nat} (h : Rd d a n) (hp :
   exact h.sub hk ho
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem roE_regs {m : MachineData} {rg : List (BitVec 64 × Nat)} (r : Reg64) : (roE m rg).regs r = reg m r := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem roE_wf {m : MachineData} {rg : List (BitVec 64 × Nat)} (h : AllOf (fun r ↦ Rd m.dmem r.1 r.2) rg) :
     (roE m rg).WFRo where
   noWrap _ _ _ hb := (mem_of_allOf h (List.mem_of_getElem? hb)).2
@@ -95,7 +95,7 @@ theorem roE_wf {m : MachineData} {rg : List (BitVec 64 × Nat)} (h : AllOf (fun 
     rw [List.mem_range]
     exact (List.getElem?_eq_some_iff.mp hb).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlookup_vs {vs : List RegMm} {r : RegMm} {ls : List Sym}
     (h : vlookup r (vs.map fun r ↦ (r, mkLanes 8 (Sym.vreg r))) = some ls) : ls = mkLanes 8 (Sym.vreg r) := by
   induction vs with
@@ -214,7 +214,7 @@ theorem alias0 {x y : BitVec 64} (h : x = y) : x = y + BitVec.ofInt 64 0 := by
   rw [h, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
 
 /-- **A byte a walk found**: the byte at the start of region `r`. -/
-theorem byte_found [Kraken.Labels] {env : Env} {r c : Nat}
+theorem byte_found [Host] {env : Env} {r c : Nat}
     (hm : (env.mem0.get? (env.base r + BitVec.ofNat 64 0)).isSome)
     (h : (SBool.not (.cmp .eq .W8 (.load r 0 1) (.lit c))).eval env = false) :
     env.mem0.get? (env.base r + BitVec.ofNat 64 0) = some (UInt8.ofNat c) := by

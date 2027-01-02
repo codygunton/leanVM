@@ -68,7 +68,7 @@ structure LaneInv (m0 : MachineData) (l : Nat) (m : MachineData) : Prop extends 
   done : Done m0 (8 * l) m
 
 /-- **The loops' start**, `SlicePre` by its parts. -/
-structure Pre [Kraken.Labels] (m0 : MachineData) : Prop where
+structure Pre [Host] (m0 : MachineData) : Prop where
   align : (rspOf m0).toNat % 32 = 0
   frame : Mapped m0.dmem (rspOf m0) frameBytes
   frameNoWrap : NoWrap (rspOf m0) frameBytes
@@ -136,13 +136,13 @@ end
 
 public section
 
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 theorem pre_of (h : SlicePre m0) : Pre m0 :=
   let ⟨⟨a, b, c⟩, d, e, f, g, i, j, k, l, n, o⟩ := h
   ⟨a, b, c, d, e, f, g, i, j, k, l, n, o⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Base` carried along a step that keeps RSP, RBX, RBP, R13 and the direction flag and writes
 only where the loops write. -/
 theorem Base.step {m d : MachineData} (h : Base m0 m) (hrsp : rspOf d = rspOf m)
@@ -153,7 +153,7 @@ theorem Base.step {m d : MachineData} (h : Base m0 m) (hrsp : rspOf d = rspOf m)
   ⟨hrsp.trans h.rsp, hrbx.trans h.rbx, hrbp.trans h.rbp, hr13.trans h.r13, hdf.trans h.df,
     h.mem.trans hk, (h.same.trans hs).mono fun p hp ↦ hp.elim id (hR p)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frameRange_written {lo hi : Nat} (hlo : 160 ≤ lo) (hhi : hi ≤ frameBytes) {p : BitVec 64}
     (hp : FrameRange (rspOf m0) lo hi p) : Written m0 p := by
   simp only [FrameRange] at hp

@@ -234,7 +234,7 @@ theorem GrpR.keep {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d'
     (e 32 (by simp)).trans h32, (e 33 (by simp)).trans h33⟩
 
 /-- An edge's ghosts that `σl` leaves as they were. -/
-theorem grp_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem grp_keep [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (h : grpG.all (fun j => sv σl j == .var j) = true) (env : Env) :
     ∀ j ∈ grpG, gOf (sigmaOf A B Sy) env j = env.vars j := fun j hj => by
   rw [gOf_sv hσ, beq_iff_eq.mp (List.all_eq_true.mp h j hj)]
@@ -360,7 +360,7 @@ theorem e1835_1836 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
   refine (alloc_stepB h hSr hA hrsA rfl hok hl hstop rfl rfl hrs hpos hborn hbd
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
     (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; decide, h2⟩) (n := 32) (by decide)
     (al := MallocAligned 32) (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
   intro st2 σ σ1 L hs1 hreg hq hs2 hkeep _

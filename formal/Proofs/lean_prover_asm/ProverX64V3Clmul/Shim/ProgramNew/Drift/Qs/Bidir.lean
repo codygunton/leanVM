@@ -66,7 +66,7 @@ def PBi (m0 : MachineData) (xs A cur B : List Ent) (l r : List Nat) (i : Nat) (g
       g 66 = BitVec.ofNat 64 (cur.length / 2 - i)
 
 /-- **The facts at `bk`**, the front's entry written; its registers follow by the comparison's bits. -/
-def PBk [Kraken.Labels] (m0 : MachineData) (xs A cur B : List Ent) (l r : List Nat) (i : Nat) (g : Nat → BitVec 64)
+def PBk [Host] (m0 : MachineData) (xs A cur B : List Ent) (l r : List Nat) (i : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Mst m0 xs A cur B l r d.dmem ∧ i < cur.length / 2 ∧ Put m0 A cur l r (i + 1) (cur.length - i) d.dmem ∧
     g 21 = BitVec.ofNat 64 cur.length ∧
@@ -89,7 +89,7 @@ def PBo (m0 : MachineData) (xs A cur B : List Ent) (l r : List Nat) (g : Nat →
 
 /-- **The facts at `bp`**, an odd length: the middle entry, position `t` of the scratch; past it the fronts meet the
 backs. -/
-def PBp [Kraken.Labels] (m0 : MachineData) (xs A cur B : List Ent) (l r : List Nat) (g : Nat → BitVec 64)
+def PBp [Host] (m0 : MachineData) (xs A cur B : List Ent) (l r : List Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Mst m0 xs A cur B l r d.dmem ∧ Put m0 A cur l r (cur.length / 2) (cur.length / 2 + 1) d.dmem ∧
     (∃ t < cur.length, g 71 = reg m0 .rdx + BitVec.ofNat 64 (32 * t)) ∧

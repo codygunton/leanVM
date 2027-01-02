@@ -30,7 +30,7 @@ def foldsNb (c : Call) (tn : Nat → BitVec 64 × BitVec 64) : List Region :=
 
 /-- **What the dispatch's claims leave** in memory `d`, from the head's `d0` (runtime `σc`, lines `lines`) to the runtime `σ'` with the lines `lines'`:
 each group's `BitFold` in the output, its blocks new blocks of the run, none empty, pairwise apart. -/
-structure FoldsNew [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (σ' : RtState)
+structure FoldsNew [Host] (c : Call) (g : Nat → BitVec 64) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (tn : Nat → BitVec 64 × BitVec 64) (d : DataMem) : Prop where
   fold : ∀ t < nG c, FoldAt d (g 108 + BitVec.ofNat 64 (56 * t)) (rowM c ((groupsM c).getD t (0, []))) (tn t).1 (tn t).2
   new : NewBlocks c σc lines d0 σ' lines' (foldsNb c tn)
@@ -51,7 +51,7 @@ theorem foldsNb_zip {c : Call} {tn : Nat → BitVec 64 × BitVec 64} :
   rw [e, List.flatMap_map]
   rfl
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {sps : List (BitVec 64)} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
+variable [Host] {c : Call} {g : Nat → BitVec 64} {sps : List (BitVec 64)} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
 
 /-- **The groups' `BitFold`s from the claims' ends**: each claim of a tiling kept its blocks, live in `σ'`, in no worker's line, new or an old line's;
 no block is two claims'. -/

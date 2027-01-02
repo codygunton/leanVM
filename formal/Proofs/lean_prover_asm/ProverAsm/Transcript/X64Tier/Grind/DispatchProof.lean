@@ -32,7 +32,7 @@ open ProverAsm.Transcript.X64Tier.Grind.DispCall (toNat_addN toNat_subN inRange_
 @[expose] public section
 
 /-- The site at the opening `o`, for the check of the window (`DispatchOpen.lean`): the frame at `F`, no slot of its own. -/
-def openCtx [Kraken.Labels] (S : Nat) (F p wp : BitVec 64) (T : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
+def openCtx [Host] (S : Nat) (F p wp : BitVec 64) (T : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := p
   wp := wp
   F := F

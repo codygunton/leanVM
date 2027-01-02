@@ -164,13 +164,13 @@ def Needed (c c' : Claim) (γ : Ghost) (M : DataMem) (s : DataMem × (Claim → 
     c.worker ≠ c'.worker ∧ ClaimOf D.T D.job.tasks c' ∧ X.PrE c' γ q
 
 /-- Data memory that all claims may share: none of the runtime's, freed, the pool's or a worker's own bytes. -/
-def Plain [Kraken.Labels] (M : DataMem) (γ : Ghost) (q : BitVec 64) : Prop :=
+def Plain [Host] (M : DataMem) (γ : Ghost) (q : BitVec 64) : Prop :=
   (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧ ∀ w < D.T, ¬ InWords (γ.tok w) q
 
 /-- **What an own segment leads to**, from the state `st`: a step of the worker, which hands out no block but to the
 worker, and changes memory only in the segment's write set, in the runtime's or unmapped memory, and in the worker's own
 blocks; and the next position. -/
-def OwnNext [Kraken.Labels] (Bad : BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (i e : Nat) (γ : Ghost)
+def OwnNext [Host] (Bad : BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (i e : Nat) (γ : Ghost)
     (st : MachineState) (s : DataMem × (Claim → Loc)) (fr : BitVec 64 → Prop) (on : Option OnceRun)
     (st' : MachineState) : Prop :=
   on = none ∧ ∃ γ', GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧

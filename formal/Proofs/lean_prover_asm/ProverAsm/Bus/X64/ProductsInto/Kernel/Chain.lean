@@ -37,7 +37,7 @@ public section
 theorem dirty_ok : ∀ c ∈ [entry, q1, p1, q2, p2, q3], ∀ q ∈ c.dirty, q = (0, 0, 392) := by decide
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_lookup {σ : List (Nat × Sym)} {env : Env} {j : Nat} {T : Sym} (h : σ.lookup j = some T) :
     gOf σ env j = T.eval env := by

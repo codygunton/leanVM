@@ -66,7 +66,7 @@ abbrev StrE : Type := String × BitVec 64 × Nat
 
 /-- **What holds whatever the memory**: as many pops as streams, room for them, buffers below `2 ^ 63` bytes, and the
 map from a name to its stream. -/
-structure StrOk [Kraken.Labels] (c : Call) (h : StrHdr) (ss : List StrE) (ps : List Nat)
+structure StrOk [Host] (c : Call) (h : StrHdr) (ss : List StrE) (ps : List Nat)
     (tm : String → Option Nat) : Prop where
   len : ps.length = ss.length
   sLe : ss.length ≤ h.s.cap.toNat
@@ -109,7 +109,7 @@ def StrM (c : Call) (M0 : DataMem → Prop) (h : StrHdr) (ss : List StrE) (ps : 
   M0 d ∧ StrAt c d h ss ps
 
 /-- **The streams' state** beside the blocks `bl0` and the fact `M0`: the blocks are distinct. -/
-structure StrA [Kraken.Labels] (c : Call) (bl0 : List Region) (M0 : DataMem → Prop) (h : StrHdr) (ss : List StrE)
+structure StrA [Host] (c : Call) (bl0 : List Region) (M0 : DataMem → Prop) (h : StrHdr) (ss : List StrE)
     (ps : List Nat) (tm : String → Option Nat) : Prop where
   ok : StrOk c h ss ps tm
   nd : (h.blocks ++ bl0).Nodup
@@ -259,7 +259,7 @@ theorem tab_held {ctrl : BitVec 64} {t : HashTable.RawTable String Nat} {kq : Na
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The buffers' facts read only the function's blocks and areas of the entry.** -/
 theorem strAt_held (hO : StrOk c h ss ps tm) : HeldM c (h.blocks ++ bl0) fun d ↦ StrAt c d h ss ps :=

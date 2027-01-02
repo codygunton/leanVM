@@ -75,7 +75,7 @@ def u32GrowOneLabel : Label :=
 `Mem` in memory (`MemHeld`); the module's constants, `TABLE`'s closure and its vtable (as the
 g-power table's callees ask them), the vtable's word off `TABLE`'s memory; the stack apart from the `Mem`'s regions and its links' empty
 group. -/
-structure MemCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
+structure MemCallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : m.df = false
@@ -107,7 +107,7 @@ in `W` and in `TABLE`'s memory, and stays mapped but the runtime's own and the `
 owns only what it owned, what was unmapped and the `Mem`'s old blocks; the `Mem`'s blocks swapped
 for `hm'`'s, `TABLE`'s if built and the new blocks `eb` (an error's), each new one handed out, none of
 `TABLE`'s new ones an error's; the direction flag clear; and the call's own result `ret hm' m'`. -/
-def MemCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
+def MemCallPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (x' : Mem GPow) (W : BitVec 64 → Prop)
     (eb : List Region) (ret : MemHdrs → MachineData → Prop) (m m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
@@ -152,7 +152,7 @@ the word `v`; the strings `ExecError::new` reads (`ErrConstsAt`); the program's 
 (`ProgSitesAt`), whose reads `R`, which take in the strings, are mapped, none of the
 runtime's, apart from the `Mem`'s regions, the result and the stack, and off `TABLE`'s memory
 (`Mem::spread` calls `Mem::conflict` after `Mem::grow`, which may write it). -/
-def ErrArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
+def ErrArgs [Host] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) (v : E) (m : MachineData) : Prop :=
   OutOk σ m S (reg m .rdi) errBytes ∧ OutOk σ m S (reg m .rcx) 24 ∧
     (∀ r ∈ memRegions ma hm x, Apart (reg m .rdi) errBytes r.1 r.2 ∧ Apart (reg m .rcx) 24 r.1 r.2) ∧
@@ -204,7 +204,7 @@ def MemConflictSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- **`Mem::link`'s constant pools** (`memLinkPools`), for a call with `S` bytes of stack on the
 regions `rs`: their bytes, 16-aligned, read-only data off the stack and off `TABLE`'s memory
 (`Mem::grow` may write it), none the runtime's, apart from `rs`. -/
-def LinkPoolsOk [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List Region)
+def LinkPoolsOk [Host] (σ : RtState) (m : MachineData) (S : Nat) (rs : List Region)
     (tb : Option GPowHdr) : Prop :=
   ProverAsm.Runtime.HashTable.PoolsAt m.dmem memLinkPools ∧
     OffTable tb (ProverAsm.Runtime.HashTable.poolRegions memLinkPools) ∧

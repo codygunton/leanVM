@@ -380,9 +380,9 @@ theorem RowsIn.of_rowsAt {size : Nat} {rowAt : DataMem → BitVec 64 → γ → 
 
 namespace Body
 
-variable [Kraken.Labels] {C : CallG} {m : MachineData} {tb : Tbl} {hc : VecHdr} {cp : Nat → BitVec 64} {d M : DataMem}
+variable [Host] {C : CallG} {m : MachineData} {tb : Tbl} {hc : VecHdr} {cp : Nat → BitVec 64} {d M : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A row does not wrap around where its chunk does not. -/
 theorem row_noWrap {i : Nat} (hw : NoWrap (cp (i / 16384)) tb.cb) : NoWrap (rowAddr tb.kind cp i) tb.kind.size := by
   have ecb : tb.cb = tb.kind.size * 16384 := Nat.mul_comm _ _

@@ -168,7 +168,7 @@ theorem cofVal_eq (e : Nat → Ymm) (w : Nat → Nat → Ymm) (c : Nat) :
 
 set_option linter.unusedSimpArgs false in
 /-- **A stored lane is the model's**: lane `j` of word `n` of cofactor `c`. -/
-theorem cofLane_eval [Kraken.Labels] {env : Env} {e : Nat → Ymm} {w : Nat → Nat → Ymm} (ha : CofAtoms env e w)
+theorem cofLane_eval [Host] {env : Env} {e : Nat → Ymm} {w : Nat → Nat → Ymm} (ha : CofAtoms env e w)
     {c n : Nat} (hc : c < 2) (hn : n < 4) (j : Fin 4) :
     (cofLane c n j).eval env = cofVal e w c n j := by
   have he : ∀ x < 4, x ≠ 2 → (eS x j).eval env = e x j := fun x hx h2 ↦ ha.ld x hx h2 j

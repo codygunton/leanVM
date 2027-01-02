@@ -28,13 +28,13 @@ def σH : List (Nat × Sym) :=
     (23, .bin .add .W64 (.var 23) (.lit 1))]
 
 /-- `testq` with `js`: the branch is taken when the word's top bit is set. -/
-theorem msb_test [Kraken.Labels] {env : Env} {x : Sym} {L : Nat} (hx : x.eval env = BitVec.ofNat 64 L)
+theorem msb_test [Host] {env : Env} {x : Sym} {L : Nat} (hx : x.eval env = BitVec.ofNat 64 L)
     (hL : L < 2 ^ 64) : (SBool.msb .W64 (.bin .and .W64 x x)).eval env = decide (2 ^ 63 ≤ L) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.and_self,
     BitVec.msb_eq_decide, hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL]
 
 /-- `cmpq %r14, 8(%rsp)` after `incq %r14`: the names' count is the index plus one. -/
-theorem last_test [Kraken.Labels] {env : Env} {a b : BitVec 64} {n i : Nat} (ha : a.toNat = n) (hb : b.toNat = i)
+theorem last_test [Host] {env : Env} {a b : BitVec 64} {n i : Nat} (ha : a.toNat = n) (hb : b.toNat = i)
     (hi : i + 1 < 2 ^ 64) (h3 : env.vars 3 = a) (h23 : env.vars 23 = b) :
     (SBool.not (.cmp .eq .W64 (.var 3) (.bin .add .W64 (.var 23) (.lit 1)))).eval env = !decide (n = i + 1) := by
   show (!(CmpOp.apply .eq .W64 (env.vars 3) (BinOp.apply .add .W64 (env.vars 23) (BitVec.ofNat 64 1)))) = _

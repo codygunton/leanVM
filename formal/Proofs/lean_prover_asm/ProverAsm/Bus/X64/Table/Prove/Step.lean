@@ -43,11 +43,11 @@ def Stretch [Host] (k i : Nat) (P : MachineData → Prop) (Q : MachineState → 
   ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ TableRefused k ⟨m, Host.addrOf (k + i)⟩ st) ⟨m, Host.addrOf (k + i)⟩
 
 /-- **What a cut keeps of the call `c`**, RSP `f` below the entry's, with the blocks `own`. -/
-abbrev KeptC [Kraken.Labels] (c : TCall) (f : Nat) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+abbrev KeptC [Host] (c : TCall) (f : Nat) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   KeptAt c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc f c.a.ps.proofBlock (c.a.written c.m0) c.m0 σ' lines own m
 
 /-- The entry, for the steps of the kit. -/
-abbrev HomeC [Kraken.Labels] (c : TCall) : Prop := Home c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) (c.a.written c.m0) c.m0
+abbrev HomeC [Host] (c : TCall) : Prop := Home c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) (c.a.written c.m0) c.m0
 
 /-- **What a step leaves as it was**, from `m` to `m'`: RBP, the frame but for the ranges `L`, the blocks `bs`, and the regions `W`. -/
 structure StayW (c : TCall) (W : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
@@ -338,7 +338,7 @@ theorem refused_malloc {i : Nat} (hi : i ∈ [33, 1211, 5077, 5399]) (hx : Refus
   refused_of (malloc_sites i hi) rfl hx ha
 
 /-- The machine is at `handle_error` with a layout. -/
-theorem refused_raw (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (h0 : reg st.data .rdi ≠ 0) : RefusedExit st := .inl ⟨hpc, h0⟩
+theorem refused_raw (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (h0 : reg st.data .rdi ≠ 0) (hr : Host.refuses) : RefusedExit st := .inl ⟨hpc, h0, hr⟩
 
 end
 

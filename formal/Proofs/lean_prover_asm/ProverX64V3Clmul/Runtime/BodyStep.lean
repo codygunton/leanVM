@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.At2Reach
 public import ProverAsm.Runtime.X64.MaskedCall
 public import ProverAsm.Runtime.X64.Leg
 public import ProverX64V3Clmul.Runtime.Way
+public import ProverAsm.Runtime.X64.HostStep
 import ProverAsm.Heavy
 
 /-!
@@ -26,10 +27,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **The state `s'` is at the return address of the state `s`, with RSP 8 above**: `s` is at a callee's entry, and `s'` after its return. -/
-def Back [Kraken.Labels] (s s' : MachineState) : Prop := s'.pc = retOf s.data ∧ rspOf s'.data = rspOf s.data + 8#64
+def Back [Host] (s s' : MachineState) : Prop := s'.pc = retOf s.data ∧ rspOf s'.data = rspOf s.data + 8#64
 
 /-- **From the place `i` to the place `n` of the execution `t`, outside the calls of `e` with return address `a` each state is at an address of `On`.** -/
-inductive Own [Kraken.Labels] (t : Nat → MachineState) (On : Int64 → Prop) (e a : Int64) : Nat → Nat → Prop
+inductive Own [Host] (t : Nat → MachineState) (On : Int64 → Prop) (e a : Int64) : Nat → Nat → Prop
   | refl (n : Nat) : Own t On e a n n
   /-- One machine step from an address of `On`. -/
   | step {i n : Nat} : On (t i).pc → Own t On e a (i + 1) n → Own t On e a i n
@@ -63,7 +64,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {t : Nat → MachineState} {On : Int64 → Prop} {e a : Int64} {i j n m : Nat}
+variable [Host] {t : Nat → MachineState} {On : Int64 → Prop} {e a : Int64} {i j n m : Nat}
 
 theorem Own.le (h : Own t On e a i n) : i ≤ n := by
   induction h with
@@ -97,7 +98,7 @@ variable [Host]
 
 omit [Host] in
 /-- A return is another state than its call. -/
-theorem Back.ne [Kraken.Labels] {s s' : MachineState} (h : Back s s') : s' ≠ s := fun e ↦ by
+theorem Back.ne [Host] {s s' : MachineState} (h : Back s s') : s' ≠ s := fun e ↦ by
   have h2 := h.2
   rw [e] at h2
   bv_omega
@@ -132,11 +133,25 @@ theorem _root_.NativeRustcX64.Placed.take [Host] {F : List Directive} {k : Nat} 
 section
 variable [H : Host] {On : Int64 → Prop} {env : Env} {code : List Directive} {k n i : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {S : SState} {lv lv' : List Leaf}
 
-/-- A run at the host with all code but the first `n` directives at `k` masked is a run of steps from these directives. -/
-theorem unmask_body {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (OffBody k n)))) P s) : Eventually (stepOn (InBody k n)) P s := by
-  refine (eventually_unmask h).of_imp fun s P ⟨hx, hs⟩ ↦ ⟨?_, hs⟩
-  refine Classical.byContradiction fun hn ↦ hx fun a _ ha hz ⟨j, hj, e⟩ ↦ hn ⟨j, hj, e ▸ hz, ?_⟩
-  rw [← ha, e]
+/-- The program of a host with no library, in the thread whose FS base is `t`: a run of it from a state with that base has no guard to meet. -/
+@[expose, instance_reducible] def _root_.Host.bodyAt (H : Host) (t : UInt64) : Host := { H.alone with tp := t }
+
+/-- A run of the machine alone, from a state with base `t`, stays at it. -/
+private theorem keeps_base {I P : MachineState → Prop} {t : UInt64} {s : MachineState} (hb : s.data.fsBase = t) (h : Eventually (fun s Q ↦ s.data.fsBase = t → I s ∧ _root_.step1 Host.exe s Q) P s) :
+    Eventually (fun s Q ↦ I s ∧ _root_.step1 Host.exe s Q) P s := by
+  induction h with
+  | done s h => exact .done s h
+  | step s mid hs _ ih => exact .step s _ ⟨(hs hb).1, step1_fsBase (hs hb).2⟩ fun t' ht ↦ ih t' ht.1 (ht.2.trans hb)
+
+/-- **A run at the masked host with no library is a run of steps from the first `n` directives**, in the host with its library. The masked host has the base of the run's first state, and no entry of the library: a body's
+run does not call it. An entry of the library has no code, so its step in the host is left out (`eventually_beside`). -/
+theorem unmask_body {P : MachineState → Prop} {s : MachineState} (h : Eventually (@NativeRustcX64.step1 ((H.bodyAt s.data.fsBase).mask (OffBody k n)) (@Host.exe ((H.bodyAt s.data.fsBase).mask (OffBody k n)))) P s) : Eventually (stepOn (InBody k n)) P s := by
+  have h1 := eventually_unmask (H := H.bodyAt s.data.fsBase) (M := OffBody k n) h
+  refine NativeRustcX64.eventually_beside (keeps_base (t := s.data.fsBase) (I := fun s ↦ InBody k n s.pc) rfl (h1.of_imp fun s' P' h' hb ↦ ?_))
+  rcases h' hb with ⟨h2, -⟩ | ⟨-, hx, hst⟩
+  · exact False.elim h2
+  · refine ⟨Classical.byContradiction fun hn ↦ hx fun j _ ha hz ⟨i, hi, e⟩ ↦ hn ⟨i, hi, e ▸ hz, ?_⟩, hst⟩
+    exact ha.symm.trans (congrArg Host.addrOf e)
 
 /-- **A leaf says the same at a masked host.** -/
 theorem holds_mask {M : Nat → Prop} [DecidablePred M] {lf : Leaf} {st : MachineState} : @Leaf.Holds (H.mask M) env k lf st ↔ lf.Holds env k st := by
@@ -158,9 +173,13 @@ theorem run_body (hp : Placed code k) (hw : run (code.take n) jt cuts i S = some
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) : Eventually (stepOn (InBody k n)) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st := by
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := hpc
-  have hp' : @Placed (H.mask (OffBody k n)) (code.take n) k := (hp.take n).mask fun j hj _ h ↦ h ⟨j, by rw [List.length_take] at hj; omega, rfl⟩
-  have h := @run_reaches (H.mask (OffBody k n)) env (code.take n) k jt cuts hp' i S lv' _ hw hwf (fun lf hlf ↦ ?_) d (by rw [mask_inst]; exact hm)
-  · rw [mask_addrOf] at h
+  have hp1 : @Placed (H.bodyAt d.fsBase) code k := hp
+  have hp' : @Placed ((H.bodyAt d.fsBase).mask (OffBody k n)) (code.take n) k := Placed.mask (H := H.bodyAt d.fsBase) (@Placed.take (H.bodyAt d.fsBase) _ _ hp1 n) fun j hj _ h ↦ h ⟨j, by rw [List.length_take] at hj; omega, rfl⟩
+  have h := @run_reaches ((H.bodyAt d.fsBase).mask (OffBody k n)) env (code.take n) k jt cuts hp' i S lv' _ hw hwf (fun lf hlf ↦ ?_) d (by
+    have hm2 : @Match (@instLabelsOfHost (H.bodyAt d.fsBase)) env S d := hm
+    rw [← mask_inst (H := H.bodyAt d.fsBase) (M := OffBody k n)] at hm2
+    exact hm2)
+  · rw [mask_addrOf (H := H.bodyAt d.fsBase) (M := OffBody k n)] at h
     refine Eventually.monoR (unmask_body h) fun st' ⟨lf, hlf, hh⟩ ↦ ⟨lf.back code, hb ▸ List.mem_map_of_mem hlf, ?_⟩
     replace hh := holds_mask.1 hh
     unfold Leaf.back
@@ -178,8 +197,16 @@ theorem run_body (hp : Placed code k) (hw : run (code.take n) jt cuts i S = some
   · have h1 := hret (lf.back code) (hb ▸ List.mem_map_of_mem hlf)
     unfold Leaf.back at h1
     cases hs : lf.stop with
-    | call l j => rw [hs] at h1; simpa only [Stop.RetOk, hs, mask_addrOf] using h1
-    | callAt l j => rw [hs] at h1; simpa only [Stop.RetOk, hs, mask_addrOf] using h1
+    | call l j =>
+      rw [hs] at h1
+      simp only [Stop.RetOk, hs] at h1 ⊢
+      rw [mask_addrOf (H := H.bodyAt d.fsBase) (M := OffBody k n)]
+      exact h1
+    | callAt l j =>
+      rw [hs] at h1
+      simp only [Stop.RetOk, hs] at h1 ⊢
+      rw [mask_addrOf (H := H.bodyAt d.fsBase) (M := OffBody k n)]
+      exact h1
     | _ => trivial
 
 /-- **The walks of a placed function that stay in its first `n` directives**, by machine steps from these alone (`On` has their addresses). `hC`: the environment excludes the conditions `out`, on which the walk leaves them. -/

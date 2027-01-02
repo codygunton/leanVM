@@ -76,9 +76,8 @@ theorem digit_lm (x : E) {d : Nat} (hd : d < 24) : digitOf x d = ((lm x (d / 8))
 section
 variable [Host] {k : Nat} {c : LCall} {P d₀ : Nat} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st s : MachineState} {g : BitVec 64}
 
-omit [Host] in
 /-- The claim's weights in memory. -/
-theorem LRun.claim_w [Kraken.Labels] (he : LEntry c) (N : Nums c P d₀) {m : MachineData} (h : LRun c lines bl sp' pf' pv σc m) : NoWrap c.wb.1 (24 * 1600) ∧ EsF m.dmem c.wb.1 1600 (wF c) ∧ ∀ q, InRange c.wb.1 (24 * 1600) q → ClB c q := by
+theorem LRun.claim_w (he : LEntry c) (N : Nums c P d₀) {m : MachineData} (h : LRun c lines bl sp' pf' pv σc m) : NoWrap c.wb.1 (24 * 1600) ∧ EsF m.dmem c.wb.1 1600 (wF c) ∧ ∀ q, InRange c.wb.1 (24 * 1600) q → ClB c q := by
   obtain ⟨-, h1, h2, h3⟩ := h.claim_vec he (b := c.wb) (xs := c.cl.weights) (.inr ⟨rfl, rfl⟩)
   rw [N.weights] at h1 h3
   refine ⟨h1, fun i hi ↦ ?_, h3⟩

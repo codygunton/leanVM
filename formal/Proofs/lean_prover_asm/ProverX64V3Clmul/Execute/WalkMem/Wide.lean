@@ -88,7 +88,7 @@ public section
 variable {F G N : Prop}
 
 /-- **A stop that allows a capacity overflow where `G` holds**, in a run where `F` holds. -/
-theorem _root_.ProverX64V3Clmul.Runtime.FailStop.with [Kraken.Labels] {st : MachineState} (h : FailStop G st) (hF : F) : FailStop (F ∧ G) st := h.imp fun hG ↦ ⟨hF, hG⟩
+theorem _root_.ProverX64V3Clmul.Runtime.FailStop.with [Host] {st : MachineState} (h : FailStop G st) (hF : F) : FailStop (F ∧ G) st := h.imp fun hG ↦ ⟨hF, hG⟩
 
 section
 variable [Host] {entry : Int64} {P F G : MachineData → Prop} {Q : MachineData → MachineData → Prop}

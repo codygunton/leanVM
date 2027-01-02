@@ -26,7 +26,7 @@ public section
 /-! ## The flag word -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A byte, loaded. -/
 theorem load_byte {r o : Nat} {b : UInt8} (h : env.mem0.get? (env.base r + BitVec.ofNat 64 o) = some b) :
@@ -47,7 +47,7 @@ def flagV (b1 b2 b3 b4 b5 : Bool) (p : Option (Fin 8)) : K :=
   K.ofBits (b1.toNat + 2 * b2.toNat + 4 * b3.toNat + 8 * b4.toNat + 16 * b5.toNat +
     (p.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem flagN_all : ∀ b1 b2 b3 b4 b5 : Bool,
     flagW b2 b3 b4 b5 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (boolByte b1).toNat)) =
       kWord (flagV b1 b2 b3 b4 b5 none) := by decide +kernel
@@ -73,7 +73,7 @@ def placeW (c : Fin 8) : BitVec 64 :=
   BinOp.apply .shr .W32 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (UInt8.ofNat (2 * c.val)).toNat))
     (BitVec.ofNat 64 1)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem flagS_all : ∀ (b1 b2 b3 b4 b5 : Bool) (c : Fin 8),
     flagW b2 b3 b4 b5 (BinOp.apply .or .W64 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 (boolByte b1).toNat))
       (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .merge .W8 (placeW c)
@@ -101,7 +101,7 @@ theorem toNat_ofNat32 {n : Nat} (h : n < 2 ^ 32) : (BitVec.ofNat 64 n).toNat = n
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- **A row past its bound checks whose instruction is a `KECCAK`** has the facts of the cuts past the head. -/
-theorem rowIn_of [Kraken.Labels] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData} (h : RowO J j g m)
+theorem rowIn_of [Host] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData} (h : RowO J j g m)
     (hop : OpAt J.m0.dmem (g 27) (J.a.prog.getD (J.kr j).pc default))
     (hrd : ∀ i < 48, RdB J (g 27 + BitVec.ofNat 64 i)) {mm : Fin 4 → Nat} {tail b8 cap out : Nat} {x : Fin 2 → Nat}
     {f : KeccakFlags} (hk : J.a.prog.getD (J.kr j).pc default = .keccak mm tail b8 cap out x f) : RowIn J j g m := by

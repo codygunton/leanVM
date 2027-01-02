@@ -37,11 +37,11 @@ end
 public section
 
 /-- **The constant in memory**, from the check and the loader's rule. -/
-theorem pathMask_of_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray} (hX : lay.structuralOkExt spec X = true)
+theorem pathMask_of_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray} (hX : lay.structuralOkExt spec X = true) {Lb Rf tp}
     (h : pathMaskFileOk spec lay X bs = true) {d : DataMem} (hL : BytesLoaded bs d) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     PathMaskAt d := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   unfold pathMaskFileOk at h
   split at h
   · next f hf => exact pathMask_of_check (hL f hf) (layoutAddr_host hX) h

@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `IN_TASK` byte `it` is none that a dispatch reads**, **no worker's `SCRATCH` cell is on the call's stack**
 or its return address, and `it` is no worker's `WORKER_ID` (`IdMem`). -/
@@ -43,7 +43,7 @@ def Call.OffShared (c : Call) (it : BitVec 64) : Prop :=
 /-- A slot of the frame, `o` bytes above its base. -/
 def Call.fr (c : Call) (o : Nat) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Call.fr_off (c : Call) (a b : Nat) : off (c.fr a) b = c.fr (a + b) := by
   unfold Call.fr
   show rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 a + BitVec.ofNat 64 b = _

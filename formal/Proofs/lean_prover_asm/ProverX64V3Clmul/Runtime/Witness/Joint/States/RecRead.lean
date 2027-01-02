@@ -83,6 +83,7 @@ def layS : List (BitVec 64 × Nat) := wsS.map (fun p ↦ (p.1, 8)) ++ [(hRows, 1
 def mS (d : DataMem) : MachineData where
   regs := { rsp := 0x212FE180, rbp := 3, r14 := 8, r15 := 0x10199ef0, r12 := 2 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -187,7 +188,7 @@ theorem esS_len : ∀ e ∈ esS x, e.2.2.length = e.2.1 := fun e he ↦ by
 /-! ## The state -/
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}
+variable [Host] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}
 
 /-- **The state after the three allocations.** -/
 theorem state_read (hF : HostFacts G C) (H : Grown G C σ d blocks) (hi : HeapInv σ d (nexts bump0 sizes)) :

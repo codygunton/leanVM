@@ -103,7 +103,7 @@ structure AtWait (k : Nat) (m : MachineData) (s : MachineState) : Prop where
 
 omit [Host] in
 /-- The word `5` in memory that a walk wrote so. -/
-theorem word_five [Kraken.Labels] {ret : BitVec 64} {S₁ : SState} {t : MachineData}
+theorem word_five [Host] {ret : BitVec 64} {S₁ : SState} {t : MachineData}
     (hm : Match (envE m f.toBitVec ret) S₁ t) (h : ∀ i < 4, findWrite 1 (0 + i) S₁.mem = some (.lit 5, i)) :
     WordAt t.dmem (reg m .rdi) 4 5 := by
   refine wordAt_of_digits (by decide) fun i hi ↦ ?_
@@ -116,7 +116,7 @@ theorem word_five [Kraken.Labels] {ret : BitVec 64} {S₁ : SState} {t : Machine
 
 omit [Host] in
 /-- The word in memory that a walk did not write there. -/
-theorem word_left [Kraken.Labels] {ret : BitVec 64} {S₁ : SState} {t : MachineData} {w : Nat}
+theorem word_left [Host] {ret : BitVec 64} {S₁ : SState} {t : MachineData} {w : Nat}
     (hm : Match (envE m f.toBitVec ret) S₁ t) (h : ∀ i < 4, findWrite 1 (0 + i) S₁.mem = none)
     (hw : WordAt m.dmem (reg m .rdi) 4 w) : WordAt t.dmem (reg m .rdi) 4 w := by
   refine hw.of_agree fun i hi ↦ ?_

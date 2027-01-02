@@ -49,7 +49,7 @@ theorem post_rdi {F : BitVec 64 → Prop} {rel : Option (BitVec 64 → Prop)} {g
     (hA : At2 k m0 48 F NoH (post n) (PostG rt σ0 S size h m0) g st rel)
     (hm : Match ((post n).envAt k g st.data) ((postLeaves n)[0]'(by simp [postLeaves])).S st'.data)
     (hc : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval ((post n).envAt k g st.data) = true) (hfit : GrowFits size h) :
-    reg st'.data .rdi ≠ 0 := by
+    reg st'.data .rdi ≠ 0 ∧ Host.refuses := by
   obtain ⟨-, hn, htag⟩ := hA.p
   rw [show reg st'.data .rdi = g 22 from hm.regs .rdi _ rfl]
   rcases htag with ⟨-, he⟩ | ⟨h0, -⟩
@@ -69,7 +69,7 @@ theorem post_abort (hp : NativeRustcX64.Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨ AllocAbort st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' h' ↦ ?_, trivial⟩
-  · exact .done _ (.inr (.of_raw hpc.1 (post_rdi hA hm hc.1 hfit)))
+  · exact .done _ (.inr (.of_raw hpc.1 (post_rdi hA hm hc.1 hfit).1 (post_rdi hA hm hc.1 hfit).2))
   · exact .done _ (.inl (post_ret hpre hS48 hsz hdvd hA h'))
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneAbortFor`**, given the contract of the

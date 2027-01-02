@@ -60,7 +60,7 @@ def arriveWrN (Ss : Nat) (m : MachineData) (Nd : BitVec 64 → Prop) (q : BitVec
   scratchRet m Ss q ∨ Nd q
 
 /-- **What the segment reads**, `Nd` the set of the nodes' bytes. -/
-def arriveRdN [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
+def arriveRdN [Host] (Ss : Nat) (m0 : MachineData) (pin : JPins) (len : Nat) (m : MachineData)
     (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   arriveWrN Ss m Nd q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     InRange (reg m .rdx) (8 * len) q ∨ (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨
@@ -124,7 +124,7 @@ theorem sinkAt2_runN {Nd : BitVec 64 → Prop} {ka kq : Nat}
             ∃ C : Complete.Call, XaddCall kq Sc S0 m1 x.1 pin.np pin.up pin.ups first xs Ret C st₁ ∧
               AtomicAt Host.exe [(unitAddr uptr L
                 ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)), 8)] st₁ ∧
-              step1 Host.exe st₁ fun st₂ ↦ XAt kq C r.1 r.2 st₂ ∧
+              _root_.step1 Host.exe st₁ fun st₂ ↦ XAt kq C r.1 r.2 st₂ ∧
                 RepMem pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut d0 st₂.data.dmem r.1 ∧
                 ∀ q, ¬ scratchRet m Ss q → ¬ InBuilder pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut q →
                   st₂.data.dmem.get? q = st.data.dmem.get? q))) st := by
@@ -250,7 +250,7 @@ theorem sinkAt2_arriveN {Nd : BitVec 64 → Prop} {ka kq : Nat}
         (∃ C : Complete.Call, XaddCall kq Sc S0 m1 x.1 pin.np pin.up pin.ups first xs Ret C st₁ ∧
           AtomicAt Host.exe
             [(unitAddr uptr L ((F >>> Builder.climbHeight 4 n) / min unitNodes ((2 ^ codeLogOf m0) >>> L)), 8)] st₁ ∧
-          step1 Host.exe st₁ fun st₂ ↦ XAt kq C r.1 r.2 st₂ ∧ readPRep cx σ0 T sc 4 m0 pin w st₂.data.dmem s' ∧
+          _root_.step1 Host.exe st₁ fun st₂ ↦ XAt kq C r.1 r.2 st₂ ∧ readPRep cx σ0 T sc 4 m0 pin w st₂.data.dmem s' ∧
             Frame st₂.data.dmem ∧ KeptOff σ₀.own st.data.dmem st₂.data.dmem ∧
             RetIn Ret C (InBuilder pin.np uptr (2 ^ codeLogOf m0) (builder0 4 m0).cut) st₂.data.dmem) ∨
         (Ret st₁ ∧ r.2 = .done ∧ readPRep cx σ0 T sc 4 m0 pin w st₁.data.dmem s' ∧ Frame st₁.data.dmem ∧

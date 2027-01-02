@@ -29,7 +29,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {S T off : Nat} {p wp cell tb : BitVec 64} {sc : Scratches} {d
+variable [Host] {rt : Runtime} {σ σ' : RtState} {S T off : Nat} {p wp cell tb : BitVec 64} {sc : Scratches} {d
     : DataMem}
   {q : BitVec 64} {line : BitVec 64 × Nat} {m m' : MachineData}
 
@@ -153,10 +153,10 @@ theorem SetUp.placed (su : SetUp proveImage rt S σ σ' tb off line T p wp m m')
       · exact st l (List.mem_append_right _ hl') hx
   · exact su.still_off h hl hI hs hg hline (.inr (.inl hr)) (.inl hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem writes_sub : Obj.static (poolLabel, 16) :: spawnObjs ⊆ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem writes_tables : ∀ x ∈ Obj.static (poolLabel, 16) :: spawnObjs, Obj.static (gPowTablesLabel,
     56) ≠ x := by
   decide +kernel

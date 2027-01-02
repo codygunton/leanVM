@@ -181,14 +181,14 @@ theorem values (hD : DuplexSpec) (hDS : duplexStack + 3184 ≤ S) (Rc : RoAt S �
   refine malloc_step H hmal hSr P2.kept hl.2.2.1 (n := 24) (by rw [tmpl_reg hl (show wFold.S0.reg .rdi = some (.lit 24) by decide +kernel)]; rfl) (by decide) hs2 fun st3 σ3 own' hc hk ha ↦ ?_
   have hpc3 := ha.pc.trans hl.2.2.2
   have hrs2 : atGot.regions (ghosts m0 [0, reg st3.data .rax]) = frameReg m0 :: [] := rfl
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
   · refine tmpl_walk H hk hp wGot hrs2 (fun _ hr ↦ by cases hr) .nil hpc3 (fun p hp' ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
       (fun _ h ↦ by cases h) ⟨rfl, trivial, trivial⟩ (Reaches.refl _) ⟨fun st4 hl3 hr3 ↦ .done _ (stop _ ?_), fun st4 hl3 _ ↦ ?_, trivial⟩
     · simp only [atGot, List.mem_cons, List.not_mem_nil, or_false] at hp'
       rcases hp' with rfl | rfl
       · exact (hk.rsp.trans H.gf0.symm).trans (frame_ptr H hrs2 0).symm
       · rfl
-    · refine lib_stop (i := 1978) (l := "malloc@GOTPCREL") (by decide +kernel) rfl ?_ (.inr hl3.2.2.1)
+    · refine lib_stop (i := 1978) (l := "malloc@GOTPCREL") (by decide +kernel) rfl ?_ (.inr ⟨hl3.2.2.1, why⟩)
       rw [← hl.2.2.2]
       exact ha.answered _ hx _ hr3
     · have := eq64 (show CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st3.data .rax) (reg st3.data .rax)) (BitVec.ofNat 64 0) = false from hl3.2.1.1)

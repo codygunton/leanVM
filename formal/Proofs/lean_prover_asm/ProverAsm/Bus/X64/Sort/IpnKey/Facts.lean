@@ -56,21 +56,21 @@ structure ScanElem (α : Type) (sz : Nat) where
   σ1 : List (Nat × Sym)
   G : (Nat → BitVec 64) → List α → Nat → Prop
   GF : (Nat → BitVec 64) → List α → Prop
-  c0_ok : ∀ [Kraken.Labels] (E : Env) (xs : List α), 2 ≤ xs.length → E.regions[1]? = some (E.vars 5, 2 * sz) →
+  c0_ok : ∀ [Host] (E : Env) (xs : List α), 2 ≤ xs.length → E.regions[1]? = some (E.vars 5, 2 * sz) →
     ElemsAt At sz E.mem0 (E.vars 5) xs →
     (c0C.eval E = true ↔ Le (xs.getD 0 dflt) (xs.getD 1 dflt)) ∧ G (gOf σ0 E) xs 2 ∧ gOf σ0 E 17 = E.vars 17 ∧
       gOf σ0 E 20 = BitVec.ofNat 64 2 ∧ gOf σ0 E 22 = E.vars 5 + BitVec.ofNat 64 (2 * sz + ko)
-  scan_ok : ∀ [Kraken.Labels] (E : Env) (xs : List α) (v : BitVec 64) (i : Nat), 2 ≤ i → i < xs.length →
+  scan_ok : ∀ [Host] (E : Env) (xs : List α) (v : BitVec 64) (i : Nat), 2 ≤ i → i < xs.length →
     G E.vars xs i → E.vars 22 = v + BitVec.ofNat 64 (sz * i + ko) → E.regions[1]? = some (E.vars 22, H.rsz) →
     ElemsAt At sz E.mem0 v xs →
     (∀ down, (brk down).eval E = true ↔ (Le (xs.getD (i - 1) dflt) (xs.getD i dflt) ↔ down = true)) ∧
       G (gOf σ1 E) xs (i + 1)
-  σ1_eq : ∀ [Kraken.Labels] (E : Env), gOf σ1 E 17 = E.vars 17 ∧ gOf σ1 E 20 = E.vars 20 + BitVec.ofNat 64 1 ∧
+  σ1_eq : ∀ [Host] (E : Env), gOf σ1 E 17 = E.vars 17 ∧ gOf σ1 E 20 = E.vars 20 + BitVec.ofNat 64 1 ∧
     gOf σ1 E 22 = E.base 1 + BitVec.ofInt 64 sz
-  al_ok : ∀ [Kraken.Labels] (E : Env) (xs : List α) (i : Nat), G E.vars xs i →
+  al_ok : ∀ [Host] (E : Env) (xs : List α) (i : Nat), G E.vars xs i →
     E.regions[1]? = some (E.vars 22, H.rsz) → ∀ q ∈ H.al, q.1.eval E = E.base q.2.1 + BitVec.ofInt 64 q.2.2
   fin_G : ∀ g xs i, G g xs i → GF g xs
-  fin_ok : ∀ [Kraken.Labels] (E : Env) (xs : List α) (v : BitVec 64), 2 ≤ xs.length → GF E.vars xs →
+  fin_ok : ∀ [Host] (E : Env) (xs : List α) (v : BitVec 64), 2 ≤ xs.length → GF E.vars xs →
     ElemsAt At sz E.mem0 v xs → (finC.eval E = true ↔ Le (xs.getD 0 dflt) (xs.getD 1 dflt))
 
 variable {α : Type} {sz : Nat}
@@ -161,7 +161,7 @@ theorem elems_mapped {C : ScanElem α sz} {d : DataMem} {v : BitVec 64} {xs : Li
 
 
 /-- The frame's dirty bytes, from a cut to the next, the frame's base kept. -/
-theorem frame_cov [Kraken.Labels] {F : Nat} {E E' : Env} {b : BitVec 64} {a : BitVec 64}
+theorem frame_cov [Host] {F : Nat} {E E' : Env} {b : BitVec 64} {a : BitVec 64}
     (h0 : E.regions[0]? = some (b, F + 8)) (h0' : E'.regions[0]? = some (b, F + 8))
     (h : InLim E [(0, 0, F)] a) : InLim E' [(0, 0, F)] a := by
   obtain ⟨q, hq, b1, n1, hb1, h1, h2⟩ := h
@@ -185,7 +185,7 @@ theorem lim_le_few [Kraken.Labels] {n : Nat} (hn : n ≤ 201) (E : Env) (h : E.v
   exact lim_few n (by omega)
 
 /-- The quicksort's limit is at most `127`. -/
-theorem lim_le [Kraken.Labels] (E : Env) : (limS.eval E).toNat % 2 ^ 32 ≤ 127 := by
+theorem lim_le [Host] (E : Env) : (limS.eval E).toNat % 2 ^ 32 ≤ 127 := by
   have key : ∀ c : BitVec 64, c.toNat < 64 →
       (BinOp.apply .xor .W32 (BinOp.apply .add .W32 c c) (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 127 := fun c hc => by
     have := lim_small c.toNat hc

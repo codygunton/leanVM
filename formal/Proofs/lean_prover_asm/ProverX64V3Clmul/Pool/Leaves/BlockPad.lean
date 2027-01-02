@@ -53,7 +53,7 @@ theorem m3_eval (a : Nat) :
   rw [mul_ofNat, add_ofNat]; congr 1; omega
 
 /-- **`24 · (len / 4)`**, the fours' end: `m24 len4S`. -/
-theorem m24len4_eval [Kraken.Labels] {env : Env} {L : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L) (hL : L ≤ 2048) :
+theorem m24len4_eval [Host] {env : Env} {L : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L) (hL : L ≤ 2048) :
     (m24 len4S).eval env = BitVec.ofNat 64 (24 * (L / 4)) := by
   show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (env.vars 33))
     (BitVec.ofNat 64 2)) (BitVec.ofNat 64 8)) (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (BinOp.apply .shr .W32
@@ -62,7 +62,7 @@ theorem m24len4_eval [Kraken.Labels] {env : Env} {L : Nat} (h33 : env.vars 33 = 
   congr 1; omega
 
 /-- **`24 · (len / 16)`**, the sixteens' end: `m24w len16S`. -/
-theorem m24wlen16_eval [Kraken.Labels] {env : Env} {L : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
+theorem m24wlen16_eval [Host] {env : Env} {L : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
     (hL : L ≤ 2048) : (m24w len16S).eval env = BitVec.ofNat 64 (24 * (L / 16)) := by
   show BinOp.apply .add .W64 (UnOp.apply .trunc .W32 (BinOp.apply .mul .W64 (BinOp.apply .shr .W32
     (UnOp.apply .trunc .W32 (env.vars 33)) (BitVec.ofNat 64 4)) (BitVec.ofNat 64 8)))
@@ -73,7 +73,7 @@ theorem m24wlen16_eval [Kraken.Labels] {env : Env} {L : Nat} (h33 : env.vars 33 
   congr 1; omega
 
 /-- `len / 4 = live / 4` as the code tests it. -/
-theorem eq4_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
+theorem eq4_eval [Host] {env : Env} {L V : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
     (h44 : env.vars 44 = BitVec.ofNat 64 V) (hL : L ≤ 2048) (hV : V ≤ L) :
     (SBool.cmp .eq .W64 (.bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 2)) (.bin .shr .W64 (.var 44) (.lit 2))).eval env =
       decide (L / 4 = V / 4) := by
@@ -83,7 +83,7 @@ theorem eq4_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = Bi
     eq_ofNat' (by omega) (by omega)]
 
 /-- `len / 16 = live / 16` as the code tests it. -/
-theorem eq16_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
+theorem eq16_eval [Host] {env : Env} {L V : Nat} (h33 : env.vars 33 = BitVec.ofNat 64 L)
     (h44 : env.vars 44 = BitVec.ofNat 64 V) (hL : L ≤ 2048) (hV : V ≤ L) :
     (SBool.cmp .eq .W64 (.bin .shr .W32 (.un .trunc .W32 (.var 33)) (.lit 4)) (.bin .shr .W64 (.var 44) (.lit 4))).eval env =
       decide (L / 16 = V / 16) := by
@@ -93,7 +93,7 @@ theorem eq16_eval [Kraken.Labels] {env : Env} {L V : Nat} (h33 : env.vars 33 = B
     eq_ofNat' (by omega) (by omega)]
 
 /-- **`live` as the paddings recompute it.** -/
-theorem live2_eval [Kraken.Labels] {env : Env} {rows z R : Nat} (h46 : env.vars 46 = BitVec.ofNat 64 rows)
+theorem live2_eval [Host] {env : Env} {rows z R : Nat} (h46 : env.vars 46 = BitVec.ofNat 64 rows)
     (h29 : env.vars 29 = BitVec.ofNat 64 z) (h34 : env.vars 34 = BitVec.ofNat 64 R) (hr : rows + 15 < 2 ^ 64)
     (hz : z < 2 ^ 64) (hR : R < 2 ^ 64) :
     live2S.eval env = BitVec.ofNat 64 (min (ProverAsm.Model.Bus.Leaves.roundUp16 (rows - z)) (min 2048 R)) := by
@@ -130,7 +130,7 @@ theorem live2_eval [Kraken.Labels] {env : Env} {rows z R : Nat} (h46 : env.vars 
   · simp only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; congr 1; omega
   · simp only [h, decide_false, Bool.not_false, ↓reduceIte]; congr 1; omega
 
-theorem pad4S_eval [Kraken.Labels] {env : Env} {V : Nat} (h : live2S.eval env = BitVec.ofNat 64 V) (hV : V ≤ 2048) :
+theorem pad4S_eval [Host] {env : Env} {V : Nat} (h : live2S.eval env = BitVec.ofNat 64 V) (hV : V ≤ 2048) :
     pad4S.eval env = BitVec.ofNat 64 (24 * (V / 4)) := by
   show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (BinOp.apply .shr .W32 (live2S.eval env) (BitVec.ofNat 64 2))
     (BitVec.ofNat 64 3)) (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (BinOp.apply .shr .W32 (live2S.eval env)
@@ -138,7 +138,7 @@ theorem pad4S_eval [Kraken.Labels] {env : Env} {V : Nat} (h : live2S.eval env = 
   rw [h, shr32_ofNat (by omega) (by decide), shl_ofNat (by omega) (by decide), m3_eval]
   congr 1; omega
 
-theorem pad16S_eval [Kraken.Labels] {env : Env} {V : Nat} (h : live2S.eval env = BitVec.ofNat 64 V) (hV : V ≤ 2048) :
+theorem pad16S_eval [Host] {env : Env} {V : Nat} (h : live2S.eval env = BitVec.ofNat 64 V) (hV : V ≤ 2048) :
     pad16S.eval env = BitVec.ofNat 64 (24 * (V / 16)) := by
   show BinOp.apply .add .W64 (BinOp.apply .and .W32 (BinOp.apply .shr .W32 (live2S.eval env) (BitVec.ofNat 64 1))
     (BitVec.ofNat 64 18446744073709551608)) (BinOp.apply .mul .W64 (BinOp.apply .and .W32 (BinOp.apply .shr .W32

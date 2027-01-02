@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The blocks `own` are held**, and they and the frame are as in `m1`. -/
-def Left [Kraken.Labels] (c : Call) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m1 m : MachineData) : Prop := (∃ σ', Body c σ' lines own 0 m) ∧ Stay c [] (psRegion c :: own) m1 m
+def Left [Host] (c : Call) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m1 m : MachineData) : Prop := (∃ σ', Body c σ' lines own 0 m) ∧ Stay c [] (psRegion c :: own) m1 m
 
 /-- A template with the GOT slot of `free` behind the regions `ns`, which the walk reads only. -/
 def frT (i : Nat) (ns : List Nat) (regs : List (Reg64 × Sym)) (words : List Write) (ret : Nat) (al : List (Sym × Nat × Int)) : Cut2 :=
@@ -75,7 +75,7 @@ def termsFrom (terms : Nat → BitVec 64 × Nat) (j n : Nat) : List (BitVec 64 �
 def TermsIn (d : DataMem) (b : BitVec 64 × Nat) (terms : Nat → BitVec 64 × Nat) (n : Nat) : Prop := 88 * n ≤ b.2 ∧ ∀ j < n, UsizeAt d (off b.1 (88 * j)) (terms j).2 ∧ UsizeAt d (off b.1 (88 * j + 8)) (terms j).1.toNat
 
 /-- The address of `free`. -/
-def freeA [Kraken.Labels] : BitVec 64 := (Kraken.label! "free").toBitVec
+def freeA [Host] : BitVec 64 := (Kraken.label! "free").toBitVec
 
 /-- **The loop's head** before block `j`. -/
 structure AtTerm [Host] (L : TL) (k : Nat) (c : Call) (lines : Nat → BitVec 64 × Nat) (b : BitVec 64 × Nat) (terms : Nat → BitVec 64 × Nat) (n : Nat) (R : List (BitVec 64 × Nat)) (m1 : MachineData) (kv : Reg64 → BitVec 64) (j : Nat) (st : MachineState) : Prop where

@@ -106,7 +106,7 @@ end
 /-! ## Addresses -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.lo_toNat (hx : Ok x) : x.lo.toNat = x.rsp0.toNat - x.S := by
   have := hx.stack
@@ -151,7 +151,7 @@ memory at the entry, in no GOT slot. -/
 def Clean (x : Ctx) (p : BitVec 64) : Prop :=
   ¬ x.own p ∧ (x.m0.dmem.get? p).isSome ∧ GotApart p 1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_unm {m : MachineData} {p : BitVec 64} (h : (m.dmem.get? p).isSome) : ¬ Unm m p := fun hu ↦ by
   unfold Unm at hu
   rw [Option.isNone_iff_eq_none.mp hu] at h; cases h
@@ -199,7 +199,7 @@ theorem Ok.frameByte (hx : Ok x) {i : Nat} (hi : i < 232) :
   rw [BitVec.toNat_sub, e]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The outer stack lies in the function's stack. -/
 theorem outLow {p : BitVec 64} (h : InRange x.lo (x.S - 224) p) :
     scratch x.m0 x.S p ∧ scratchRet x.m0 x.S p := by

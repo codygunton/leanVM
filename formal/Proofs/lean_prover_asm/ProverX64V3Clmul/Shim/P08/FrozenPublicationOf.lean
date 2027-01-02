@@ -98,7 +98,7 @@ def Clean [Host] (c : Call) : MachineState → (MachineState → Prop) → Prop 
 /-! ## What the text does not say of the call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The result's 296 bytes and the program's 216 are apart.** -/
 def ResultApart (c : Call) : Prop := ∀ q, InRange (reg c.m .rsi) 216 q → ¬ InRange (reg c.m .rdi) 296 q
@@ -126,7 +126,7 @@ def ExecutorObjects (c : Call) : Prop :=
     ∀ o ∈ [((reg c.m .rdi, 296) : HeapBlock), (reg c.m .rsi, 216), (reg c.m .r8, 48)], ∀ q, InRange o.1 o.2 q → ¬ InRegions execRest.readOnly q
 
 /-- **No own instruction of `cpu::prove` before 67 or of `prove_execution` before 112 is at the return address of the call.** The text has the return address among its exits. -/
-def ReturnOutside [Host] (c : Call) : Prop := RetOutside c.kp c.ke (retOf c.m)
+def ReturnOutside (c : Call) : Prop := RetOutside c.kp c.ke (retOf c.m)
 
 end
 
@@ -139,7 +139,7 @@ def SetupRoom (c : Call) : Prop := c.Si + 15624 ≤ c.S
 def DrainStacks [Host] (c : Call) : Prop := ∀ S', c.lib ≤ S' → S' ≤ c.lib + 8224 → DrainSpecMachine c.rt S' (c.tb + addrOf workerIdDtpoffLabel) c.tlsOff
 
 /-- **The runtime has the program's cell of the current thread, and no condition on its state.** -/
-def RuntimeOk [Kraken.Labels] (c : Call) : Prop := c.rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, c.rt.pre σ
+def RuntimeOk [Host] (c : Call) : Prop := c.rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, c.rt.pre σ
 
 /-! ## The run -/
 

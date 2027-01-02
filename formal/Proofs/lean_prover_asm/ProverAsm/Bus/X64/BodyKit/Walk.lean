@@ -98,14 +98,14 @@ theorem ByteWord.ofNat {d : DataMem} {a : BitVec 64} {x : Nat} (h : WordAt d a 8
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le h2 (by decide))]
 
 section
-variable [LocalArea] [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [LocalArea] [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64} {r : BitVec 64 × Nat} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Seen.keep (h : Seen S m0 d r) (hd : ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) : Seen S m0 d' r :=
   ⟨h.pos, h.noWrap, fun i hi ↦ by rw [hd _ (inRange_lt' hi)]; exact h.map i hi, h.stack⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of such a region. -/
 theorem Seen.part (h : Seen S m0 d r) {o k : Nat} (ho : o + k ≤ r.2) (hk : 0 < k) : Seen S m0 d (r.1 + BitVec.ofNat 64 o, k) := by
   have hw := h.noWrap

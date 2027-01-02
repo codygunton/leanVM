@@ -31,7 +31,7 @@ set_option Elab.async false
 def fr (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 512 + BitVec.ofNat 64 o
 
 /-- **What the job `y` needs of its dispatch `D`.** -/
-structure Site [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
+structure Site [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop where
   ok : LocalJob.EntryOk D
   entry : D.job.entry = Kraken.label! ProverX64V3Clmul.Ntt.RunClosure0.entryLabel
   data : D.job.data = y.env
@@ -65,7 +65,7 @@ structure Body (D : Disp) {κ : SrcKind} (y : GJob κ) (m0 d : MachineData) : Pr
   ret : ∀ j < 8, d.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)
 
 /-- **What holds at each of the first boundaries** of claim `c`, entered at `m0`. -/
-structure Rests [Kraken.Labels] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
+structure Rests [Host] (D : Disp) {κ : SrcKind} (y : GJob κ) (c : Claim) (m0 : MachineData)
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   line : ∃ line, ScratchAt st.data.dmem (scratchCell (D.tbs c.worker) D.off) line ∧ tk = lineTok line
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
@@ -187,7 +187,7 @@ theorem Body.move {d d' : MachineData} (h : Body D y m0 d) (h15 : reg d' .r15 = 
 end
 
 section
-variable [Kraken.Labels] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
+variable [Host] {D : Disp} {κ : SrcKind} {y : GJob κ} {c : Claim} {m0 : MachineData}
 
 /-- A claim's bytes are bytes of the site. -/
 theorem Site.use (h : Site D y) {q : BitVec 64} (hq : y.R q ∨ y.W c q) : ¬ D.Local q ∧ (D.mem.get? q).isSome ∧

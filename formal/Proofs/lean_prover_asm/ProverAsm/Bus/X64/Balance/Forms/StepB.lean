@@ -27,12 +27,13 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 open ProverAsm.Model.Bus.Balance (tableSpans)
 open ProverX64V3Clmul.Bus.LeafProveBalance
 open ProverAsm.Contract.Prove.Cut (RefusedExit)
+open ProverAsm.Whir.Rec.Kit (RefusedAt)
 open ProverAsm.Commit.X64.Absorb (and_self_apply eq_apply)
 
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **The spans in a memory that keeps the inputs**: `BalancePre`'s pairs. -/
 theorem spans_pairs (h : BalanceInputs rt S σ0 a m0) {d : DataMem} (hk : InputsKept a m0 d) :
@@ -213,7 +214,7 @@ theorem null_cB0 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat →
 theorem step_cM0 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 0) (PM rt S σ0 m0 a X 0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
+    Eventually (step1 Host.exe) (fun st2 => (RefusedAt st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st2 (rtRel σ0.own)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM0 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wM0_ok.1) (by decide) hpc
@@ -264,7 +265,7 @@ theorem nz_test {env : Env}
 theorem step_cM1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 1) (PM rt S σ0 m0 a X 1) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
+    Eventually (step1 Host.exe) (fun st2 => (RefusedAt st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st2 (rtRel σ0.own)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM1 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wM1_ok.1) (by decide) hpc
@@ -276,7 +277,7 @@ theorem step_cM1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
 theorem step_cM2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cM 2) (PM rt S σ0 m0 a X 2) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
+    Eventually (step1 Host.exe) (fun st2 => (RefusedAt st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st2 (rtRel σ0.own)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM2 ⟨trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wM2_ok.1) (by decide) hpc

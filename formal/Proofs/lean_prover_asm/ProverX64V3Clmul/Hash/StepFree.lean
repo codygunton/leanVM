@@ -21,7 +21,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Runtime.HashTable.RawTable ProverAsm.
 public section
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C} {d d' : MachineData}
+variable [Host] {C : Copy} {c : Ctx C} {d d' : MachineData}
 
 /-- **A header and its table in memory that is the same there.** -/
 theorem rawTab_same (ok : C.Ok) {ctrl : BitVec 64} {t : Tab C} (h : RawTableAt C.esz C.enc d.dmem c.hdr ctrl t)

@@ -214,7 +214,7 @@ theorem Ok.limIn (hx : Ok x) (hrs : c.rs.take 9 = rs9) (h20 : g 20 = x.fr - 8#64
   exact hx.frameIn (b := g 20) h20 hhi h1 h2
 
 /-- **A walk's leaf after a failed allocation**, RSP the frame: the machine reaches `FailStop`. -/
-theorem stopLeaf (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code k) (hx : Ok x)
+theorem stopLeaf (href : Host.refuses) (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code k) (hx : Ok x)
     (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.Oth)) (hrs : c.rs.take 9 = rs9) (h20 : g 20 = x.fr - 8#64)
     {S : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) S st1.data)
     (hr : S.reg .rsp = some (.ptr 4 8)) (hd : S.reg .rdi = some (.lit 8)) {i : Nat} (hi : i ∈ stopSites)
@@ -232,7 +232,7 @@ theorem stopLeaf (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.
   simp only at hpc hrsp hk hdi
   subst hpc
   have hnw := hx.frameNoWrap
-  refine stop_at hp hi (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)
+  refine stop_at href hp hi (m := d1) (by rw [hdi]; decide) ?_ ?_ (hx.belowIn8 hrsp bs)
   · rw [hrsp]
     exact fun j hj ↦ hk _ (hx.stackAt hA (hx.frameByte (i := j) (by omega)).2.1)
   · rw [hrsp]

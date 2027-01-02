@@ -213,7 +213,7 @@ def SlotsB (E : RsEnv) (T : Nat) (p : BitVec 64) : Prop := InRange E.slots (128 
 closure's inputs (`src.Inv`), the constant (16-aligned) and `WORKER_ID`'s `tls_index` (offset `0`);
 the rows and the slots are data memory that does not wrap around, apart from each other and from
 every byte the closure reads; the chain's words do not wrap around. -/
-structure RsInv [Kraken.Labels] (E : RsEnv) (src : RowSrc) (lc : Label) (T n : Nat) (d : DataMem) :
+structure RsInv [Host] (E : RsEnv) (src : RowSrc) (lc : Label) (T n : Nat) (d : DataMem) :
     Prop where
   env : WordsAt d E.env 2 (fun j ↦ [E.view, E.run].getD j 0)
   view : WordsAt d E.view 3 (fun j ↦ [E.slots, 1#64, BitVec.ofNat 64 T].getD j 0)

@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes that may differ from `transform`'s entry** after the transpose: the code's own, the window, the call's
 stack, what may be released, the workers' scratches, and with two threads or more the pool's and its threads'. -/
@@ -156,7 +156,7 @@ theorem Pre.reads_some (hp : Pre c) {q : BitVec 64} (hq : DispatchReads c.pool c
 
 omit [Host] in
 /-- A dispatch reads the bytes that a ready pool fixes. -/
-theorem fixed_reads [Kraken.Labels] {q : BitVec 64} (hq : PoolFixed c.T c.wp c.cell q) :
+theorem fixed_reads [Host] {q : BitVec 64} (hq : PoolFixed c.T c.wp c.cell q) :
     DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := by
   rcases hq with (hq | hq | hq) | hq | ⟨hT, hq⟩
   · exact .inr (.inl hq)

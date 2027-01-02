@@ -43,7 +43,7 @@ open scoped Classical
 @[expose] public section
 
 /-- The bytes the trampoline reads but its buffer and its stack: the environment's words and the constant. -/
-def GPowersR [Kraken.Labels] (data e v : BitVec 64) (p : BitVec 64) : Prop :=
+def GPowersR [Host] (data e v : BitVec 64) (p : BitVec 64) : Prop :=
   (∃ a ∈ gPowersWords data e v, InRange a 8 p) ∨ InRange (addrOf gPowersConst) 16 p
 
 /-- The task loop's head at task `t` of a claim from `start`, in a run from `m` with `e` the
@@ -122,7 +122,7 @@ theorem apart_frame {m : MachineData} {S : Nat} (hst : StackOk m S) (h40 : 40 �
   split <;> omega
 
 /-- A word of the environment. -/
-theorem word_in [Kraken.Labels] {data e v : BitVec 64} {P : BitVec 64 → Prop} (hR : ∀ q, GPowersR data e v q → P q)
+theorem word_in [Host] {data e v : BitVec 64} {P : BitVec 64 → Prop} (hR : ∀ q, GPowersR data e v q → P q)
     {a : BitVec 64} (ha : a ∈ gPowersWords data e v) : ∀ i < 8, P (a + BitVec.ofNat 64 i) :=
   fun _ hi ↦ hR _ (.inl ⟨a, ha, ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩)
 

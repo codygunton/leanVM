@@ -34,19 +34,19 @@ open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64}
+variable [Host] {c : Call} {g : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_eq0 (v : BitVec 64) : v.toNat = 0 ↔ v = 0 :=
   ⟨fun h ↦ BitVec.eq_of_toNat_eq (by rw [h]; rfl), fun h ↦ by rw [h]; rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_ne0 {n : Nat} (h : n < 2 ^ 64) (hn : 0 < n) : BitVec.ofNat 64 n ≠ 0 := fun h0 ↦ by
   have := congrArg BitVec.toNat h0
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h] at this
   exact absurd this (by simp; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec`'s block, its capacity not `0`. -/
 theorem capBl_ne {b cap : BitVec 64} {size : Nat} (h : cap ≠ 0) :
     capBl b cap size = [(b, size * cap.toNat)] := by
@@ -69,17 +69,17 @@ theorem eqvA_cond {env : Env} {x : Sym} {v : BitVec 64} (hx : x.eval env = v) :
     decide_eq_decide]
   exact toNat_eq0 v
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem base_sub1178 : ∀ b ∈ baseBlF c g, b ∈ bl1178 c g := fun _ hb ↦
   List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_append_right _ hb)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem segBl_baseBlF : ∀ b ∈ segBl c g, b ∈ baseBlF c g := fun _ hb ↦
   List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
     (List.mem_cons_of_mem _ hb)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The folds' buffer, a block of `56` bytes a group. -/
 theorem capBl_buf {tns : List (BitVec 64 × BitVec 64)} {d : MachineData} (hF : FoldsH c g tns d)
     (hn : 0 < (groupsM c).length) :
@@ -88,16 +88,16 @@ theorem capBl_buf {tns : List (BitVec 64 × BitVec 64)} {d : MachineData} (hF : 
   have hne : g 107 ≠ 0 := by rw [hF.g107]; exact ofNat_ne0 hlt hn
   rw [capBl_ne hne, hF.g107, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem buf_mem1153 {n : Nat} (hbuf : capBl (g 108) (g 107) 56 = [(g 108, 56 * n)]) :
     (g 108, 56 * n) ∈ bl1178 c g :=
   List.mem_append_left _ (by rw [hbuf]; exact List.mem_singleton_self _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem capBuf_sub : ∀ b ∈ capBl (g 108) (g 107) 56, b ∈ bl1178 c g := fun _ hb ↦
   List.mem_append_left _ hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fold `j`'s bytes in the folds' buffer. -/
 theorem fold_inBuf {j t : Nat} (hj : j < (groupsM c).length) (ht : t < 56)
     (h124 : g 124 = g 108 + BitVec.ofNat 64 (56 * j)) :
@@ -105,7 +105,7 @@ theorem fold_inBuf {j t : Nat} (hj : j < (groupsM c).length) (ht : t < 56)
   rw [h124, add_add_ofNat]
   exact inRange_of_lt _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The folds' blocks from `j` on: fold `j`'s two, then the rest. -/
 theorem foldsFrom_succ {tns : List (BitVec 64 × BitVec 64)} (hl : tns.length = (groupsM c).length)
     {j : Nat} (hj : j < (groupsM c).length) :
@@ -116,7 +116,7 @@ theorem foldsFrom_succ {tns : List (BitVec 64 × BitVec 64)} (hl : tns.length = 
   rw [List.drop_eq_getElem_cons hz]
   simp [foldBl, ncM, List.getD_eq_getElem?_getD, hj, hl ▸ hj]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No fold from `j` on, past the last. -/
 theorem foldsFrom_nil {tns : List (BitVec 64 × BitVec 64)} (hl : tns.length = (groupsM c).length)
     {j : Nat} (hj : (groupsM c).length ≤ j) : foldsFrom c tns j = [] := by

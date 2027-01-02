@@ -29,9 +29,9 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {A : Cut2} {n : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf} {t : Tgt}
+variable [Host] {A : Cut2} {n : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf} {t : Tgt}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A leaf that branches to `t`'s cut. -/
 theorem leaf_at (ht0 : tgtF t.e.B.i = some t) (hs0 : lf.stop = .at t.e.B.i) (hlf : LeafIs A lim false tgtF lf) :
     edgeT A lim t lf.S = true := by
@@ -42,7 +42,7 @@ theorem leaf_at (ht0 : tgtF t.e.B.i = some t) (hs0 : lf.stop = .at t.e.B.i) (hlf
     exact hok
   · rcases h with h | h <;> (rw [hs0] at h; cases h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A leaf that calls `free` and returns to `t`'s cut. -/
 theorem leaf_free (ht0 : tgtF t.e.B.i = some t) {x : Sym} (hf : isFree t.e.B.i x lf = true) (hlf : LeafIs A lim false
     tgtF lf) :
@@ -63,7 +63,7 @@ theorem leaf_free (ht0 : tgtF t.e.B.i = some t) {x : Sym} (hf : isFree t.e.B.i x
     obtain rfl := Option.some.inj ht
     exact hok
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `oldTo` at a `free`. -/
 theorem old_free (ho : oldTo n A tgtF lf = true) (ht0 : tgtF t.e.B.i = some t)
     (hs : lf.stop = .call "free" t.e.B.i ∨ lf.stop = .callAt (.label "free") t.e.B.i) :
@@ -94,7 +94,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr : Nat} {
 
 omit [Host] in
 /-- A ghost of a target, its own where the edge does not name it. -/
-theorem gOf_getD [Kraken.Labels] {σ : List (Nat × Sym)} {E : Env} {j : Nat} {x : Sym} (h : (σ.lookup j).getD (.var j) =
+theorem gOf_getD [Host] {σ : List (Nat × Sym)} {E : Env} {j : Nat} {x : Sym} (h : (σ.lookup j).getD (.var j) =
     x) : gOf σ E j = x.eval E :=
     by
   cases hc : σ.lookup j with

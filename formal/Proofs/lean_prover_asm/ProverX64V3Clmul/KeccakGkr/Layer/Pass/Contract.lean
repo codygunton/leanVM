@@ -235,7 +235,7 @@ def PassJ [Kraken.Labels] (E : PassEnv) (L : PassLay) (M : PassModel) (R : Round
 /-- **The job's memory at the dispatch's start**, with the write's own `WInv` (its environment and data, which read only `WRd`): memory holds the pointer chain and the model's
 inputs, the `Round` (`RoundAt`); the numbers fit (`group` from `1` to `4`, `tasks` the rows' groups, the table's and the `eq` index's sizes below `2 ^ 64`); the slots are empty;
 their lines and the table are apart from each other and from the bytes the job reads. -/
-structure PassIn [Kraken.Labels] (E : PassEnv) (L : PassLay) (M : PassModel) (R : RoundPtrs)
+structure PassIn [Host] (E : PassEnv) (L : PassLay) (M : PassModel) (R : RoundPtrs)
     (WInv : DataMem → Prop) (WRd : BitVec 64 → Prop) (d : DataMem) : Prop where
   env : WordAt d E.env 8 E.view.toNat ∧ WordAt d (E.env + 8#64) 8 E.run.toNat
   view : WordAt d E.view 8 L.slots.toNat ∧ WordAt d (E.view + 8#64) 8 1 ∧

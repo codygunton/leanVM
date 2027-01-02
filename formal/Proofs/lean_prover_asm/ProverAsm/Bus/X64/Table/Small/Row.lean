@@ -38,7 +38,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 : MachineData} {Q : BitVec 64} {bs : List (BitVec 64 × Nat)} {d : MachineData} {sp : Nat} {ws : List (Nat × BitVec 64)}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 : MachineData} {Q : BitVec 64} {bs : List (BitVec 64 × Nat)} {d : MachineData} {sp : Nat} {ws : List (Nat × BitVec 64)}
 
 /-- What the function only reads is as at the entry. -/
 theorem Run.stat (h : Run rt S σ0 m0 Q σ bs d) {a : BitVec 64} {n : Nat} (o : SObj S σ0 m0 Q a n) {i : Nat} (hi : i < n) :
@@ -55,7 +55,7 @@ theorem Entry.callee (E : Entry rt S σ0 m0 Q) (hsp : rspOf d = fB m0 + BitVec.o
   rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by omega) (by omega), e]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem base_eq (hsp : rspOf d = fB m0 + BitVec.ofNat 64 0) : rspOf d = rspOf m0 - BitVec.ofNat 64 1440 := hsp.trans (BitVec.add_zero _)
 
 /-- A word of the frame, byte by byte. -/

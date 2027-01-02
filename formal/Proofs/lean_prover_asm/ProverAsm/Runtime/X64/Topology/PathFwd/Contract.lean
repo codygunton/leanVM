@@ -29,7 +29,7 @@ open ProverAsm.Runtime.Topo.PathBack (PathOrd CompsAt Off MemEff bts)
 def stripPrefixLabel : Label := "_RNvMs16_NtCs8ZKwes1zzDd_3std4pathNtB6_4Path13__strip_prefix"
 
 /-- The entry of a function of two paths, `RSI` bytes at RDI and `RCX` bytes at RDX. -/
-def TwoPaths [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def TwoPaths [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   CallOk rt S σ [] m ∧ CallerBytes σ S m (reg m .rdi) (reg m .rsi).toNat ∧
     CallerBytes σ S m (reg m .rdx) (reg m .rcx).toNat
 
@@ -109,7 +109,7 @@ structure ItemAt (S : Nat) (m : MachineData) (a : BitVec 64) (t : Nat) (q : BitV
   name : t = 9 → Off S m q l
 
 /-- **The entry of `eq(a, b)`** (RDI, RSI), with the GOT slot of `bcmp`. -/
-structure EqPre [Kraken.Labels] (S t t' : Nat) (q q' : BitVec 64) (l l' : Nat) (m : MachineData) : Prop where
+structure EqPre [Host] (S t t' : Nat) (q q' : BitVec 64) (l l' : Nat) (m : MachineData) : Prop where
   stk : StackOk m S
   df : CallRule m
   a : ItemAt S m (reg m .rdi) t q l

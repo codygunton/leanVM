@@ -34,7 +34,7 @@ structure Slt [Host] (S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs
   al : p1.toNat % 16 = 0
 
 /-- **What the claim reads of the job** in memory `d`, `e` the job's memory at the dispatch's start. -/
-structure Jin [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : PartEnv) (M : PartModel) (R : BitVec 64 → Prop) (e d : DataMem) : Prop where
+structure Jin [Host] (rt : Runtime) (S S' : Nat) (E : PartEnv) (M : PartModel) (R : BitVec 64 → Prop) (e d : DataMem) : Prop where
   inp : PartIn rt S S' E M e
   sub : ∀ q, PartRd E M q → R q
   eq : ∀ q, PartRd E M q → d.get? q = e.get? q
@@ -91,14 +91,12 @@ theorem Cl.rgS (c : Cl rt S S' R W m0) (s : Slt S R W m0 bs sl p1 p2 p3 d) : Rg 
     have hi' : InRange sl 72 (sl + BitVec.ofNat 64 i) := inRange_ofNat hi (by decide)
     exact ⟨(s.rd _ hi').1, c.nloc s (s.rd _ hi').2 fun b hb h ↦ ((s.blk b hb).2.2 _ h).2.2.2.2 hi', s.map i hi⟩⟩
 
-omit [Host] in
 /-- **A number of the job's**, as memory `d` holds it. -/
-theorem Jin.num [Kraken.Labels] (j : Jin rt S S' E M R e d) {x : BitVec 64} {n v : Nat} (hw : WordAt e x n v) (hr : ∀ i < n, PartRd E M (x + BitVec.ofNat 64 i)) : wordOf d x n = v :=
+theorem Jin.num (j : Jin rt S S' E M R e d) {x : BitVec 64} {n v : Nat} (hw : WordAt e x n v) (hr : ∀ i < n, PartRd E M (x + BitVec.ofNat 64 i)) : wordOf d x n = v :=
   (wordOf_congr fun i hi ↦ j.eq _ (hr i hi)).trans hw.2
 
-omit [Host] in
 /-- **A word of the job's.** -/
-theorem Jin.word [Kraken.Labels] (j : Jin rt S S' E M R e d) {x y : BitVec 64} {n o v : Nat} (ho : x = y + BitVec.ofNat 64 o) (hon : o + 8 ≤ n) (hn : n ≤ 2 ^ 64) (hr : ∀ q, InRange y n q → PartRd E M q)
+theorem Jin.word (j : Jin rt S S' E M R e d) {x y : BitVec 64} {n o v : Nat} (ho : x = y + BitVec.ofNat 64 o) (hon : o + 8 ≤ n) (hn : n ≤ 2 ^ 64) (hr : ∀ q, InRange y n q → PartRd E M q)
     (hw : WordAt e x 8 v) : wordAt d x = BitVec.ofNat 64 v := by
   unfold wordAt
   rw [j.num hw fun i hi ↦ ?_]

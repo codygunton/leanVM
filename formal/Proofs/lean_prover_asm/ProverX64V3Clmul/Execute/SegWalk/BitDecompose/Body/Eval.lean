@@ -38,7 +38,7 @@ theorem shiftCount_W64 (j : Nat) : shiftCount .W64 (BitVec.ofNat 64 j) = j % 64 
   simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The bit's lane** `j >> 6` (`movl %r13d, %edi; shrl $6, %edi`). -/
 theorem laneIdx_eval {j : Nat} (h : env.vars 50 = BitVec.ofNat 64 j) (hj : j < 2 ^ 32) :

@@ -64,7 +64,7 @@ end
 public section
 
 /-- The mount point of cgroup v2 has a byte other than `/` and `.`. -/
-theorem Ent.cstOrd [Kraken.Labels] {rt : Runtime} {S d : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+theorem Ent.cstOrd [Host] {rt : Runtime} {S d : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
     {m0 m : MachineData} {ex : List (Nat × BitVec 64)} (he : Ent rt S σ0 tb m0) (hC : Cr rt S σ0 tb R m0 d σ L ex m) :
     PathOrd m.dmem (Kraken.label! cgroupDir).toBitVec 14 := by
   have h2 : bt m.dmem ((Kraken.label! cgroupDir).toBitVec + BitVec.ofNat 64 1) = 115 := by

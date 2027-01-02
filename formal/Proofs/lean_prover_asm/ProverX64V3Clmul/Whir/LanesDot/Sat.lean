@@ -32,7 +32,7 @@ theorem own_ok : (([fnD] : List Fn).flatMap (·.own)).Nodup := by decide +kernel
 @[instance_reducible] def host : Host := placeHost [fnD] [] bytes_ok (Nat.zero_le _)
 
 /-- A machine at `dot`'s entry. -/
-def mach : MachineData := { regs := { rsp := 0x2010398, rdi := 0x2000800, rsi := 0x2000500, rdx := 2, rcx := 0x2000600, r8 := 2 }, dmem := mem }
+def mach : MachineData := { regs := { rsp := 0x2010398, rdi := 0x2000800, rsi := 0x2000500, rdx := 2, rcx := 0x2000600, r8 := 2 }, dmem := mem, fsBase := 0 }
 
 def args : DotAt := ⟨0x2000500, 0x2000600, 2, 0x2000800⟩
 

@@ -114,7 +114,7 @@ def LoopAt [Host] (p : Nat) (env₀ : Env) (d₀ : DataMem) (A : Vector (Vector 
     st.data.df = env₀.df ∧ ∀ r ∈ L.keepRegs, st.data.regs.get64 r = env₀.regs r
 
 /-- The second round's value: the 4-way model's round of the first round's lanes, from their parities. -/
-abbrev roundBV [Kraken.Labels] (env : Env) (rc : UInt64) :
+abbrev roundBV [Host] (env : Env) (rc : UInt64) :
     Vector (Vector UInt64 4) 25 × Vector (Vector UInt64 4) 5 :=
   round avx2Ops 5 (lanesV env L.outLoc) (lanesV env L.outLoc) (parities avx2Ops (lanesV env L.outLoc)) rc
 
@@ -124,7 +124,7 @@ end
 
 namespace Loop24
 
-theorem rel_parB [Kraken.Labels] {L : Loop24} (env : Env) (j : Fin 4) : ∀ x (hx : x < 5),
+theorem rel_parB [Host] {L : Loop24} (env : Env) (j : Fin 4) : ∀ x (hx : x < 5),
     Rel env (parities (nfOps .zero) (lanesN L.outLoc j))[x] (proj j (parities avx2Ops (lanesV env L.outLoc)))[x] := by
   intro x hx
   rw [parities_proj]
@@ -178,7 +178,7 @@ public theorem specB [Host] {p : Nat} (hp : Placed L.code p) {k : Nat} (hk : k <
 
 /-- **Each output lane of the first round is the 4-way model's round** of the input lanes and parities, with the
 round constant at offset `16 * k`. -/
-public theorem lanesA [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 12) {rc : UInt64}
+public theorem lanesA [Host] (env : Env) {k : Nat} (hk : k < 12) {rc : UInt64}
     (hrc : env.load 1 (16 * k) 8 = rc.toBitVec) (j : Fin 4) (i : Nat) (hi : i < 25) :
     (outSym (L.outA k) j L.outLoc[i]).eval env =
       ((round avx2Ops 5 (lanesV env L.inLoc) (lanesV env L.inLoc) (parV env L.parReg) rc).1[i][j]).toBitVec :=
@@ -186,14 +186,14 @@ public theorem lanesA [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 12) {rc : 
     (NF.eq_of_beq (h.nfA k hk j j.isLt i hi))
 
 /-- **Each output lane of the second round is the 4-way model's round** of the first round's lanes. -/
-public theorem lanesB [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 12) {rc : UInt64}
+public theorem lanesB [Host] (env : Env) {k : Nat} (hk : k < 12) {rc : UInt64}
     (hrc : env.load 1 (16 * k + 8) 8 = rc.toBitVec) (j : Fin 4) (i : Nat) (hi : i < 25) :
     (outSym (L.outB k) j L.inLoc[i]).eval env = ((L.roundBV env rc).1[i][j]).toBitVec :=
   lanes_of_nf env hrc j (c := fun j => parities (nfOps .zero) (lanesN L.outLoc j)) (rel_parB env j) hi
     (NF.eq_of_beq ((h.nfB k hk j j.isLt).1 i hi))
 
 /-- **Each parity register holds the parities of the second round's output.** -/
-public theorem parsB [Kraken.Labels] (env : Env) {k : Nat} (hk : k < 12) {rc : UInt64}
+public theorem parsB [Host] (env : Env) {k : Nat} (hk : k < 12) {rc : UInt64}
     (hrc : env.load 1 (16 * k + 8) 8 = rc.toBitVec) (j : Fin 4) (x : Nat) (hx : x < 5) :
     (vlaneAt (((L.outB k).vreg L.parReg[x]).getD []) j).eval env =
       ((parities avx2Ops (L.roundBV env rc).1)[x][j]).toBitVec := by

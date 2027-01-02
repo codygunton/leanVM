@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Pool.Fixups (byteV movmsk_cmpeq_getLsbD find?_range_of_fir
 @[expose] public section
 
 /-- **The 16 bytes at region `r` are the control bytes `ctrl` from `p`.** -/
-def CtrlIn [Kraken.Labels] (env : Env) (r : Nat) (ctrl : Nat → UInt8) (p : Nat) : Prop :=
+def CtrlIn [Host] (env : Env) (r : Nat) (ctrl : Nat → UInt8) (p : Nat) : Prop :=
   ∀ j < 16, env.mem0.get? (env.base r + BitVec.ofNat 64 j) = some (ctrl (p + j))
 
 end
@@ -145,7 +145,7 @@ theorem merge8_byte (a : BitVec 64) {c : Nat} (hc : c < 256) :
 /-! ## The `EMPTY` masks -/
 
 section
-variable [Kraken.Labels] {env : Env} {K V : Type}
+variable [Host] {env : Env} {K V : Type}
 
 /-- **An `EMPTY` mask, bit by bit**: bit `q` is set exactly when `q < 16` and byte `q` at region
 `r` is `EMPTY`. -/

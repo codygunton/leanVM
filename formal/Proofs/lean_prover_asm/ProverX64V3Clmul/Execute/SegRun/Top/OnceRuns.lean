@@ -32,7 +32,7 @@ def OnceFam [Host] (cell : BitVec 64) (off Sd Sc : Nat) (σs : RtState) (ms : Ma
   (∃ M, ReadyCtx cell off σs ms e c H M) ∧ CallLib c (e.σ0.tls 0) cell off Sd ∧ LaunchLib c off Sc
 
 /-- **The stops of `segments::run`**: those of its claims, `J`, may be a dispatch's, take the failed allocations and are the caller's. -/
-structure ClaimStops [Kraken.Labels] (J Stp : MachineState → Prop) : Prop where
+structure ClaimStops [Host] (J Stp : MachineState → Prop) : Prop where
   ok : StopsOk J
   alloc : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → J st
   sub : ∀ st, J st → Stp st

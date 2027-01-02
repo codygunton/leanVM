@@ -45,7 +45,7 @@ def placeWr (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (pc : 
 
 /-- **What a segment from boundary `3` on reads**, with the claim's task at the place `pc`: what it writes, the
 counters' outer box, the builder's header without its `OnceLock`, the tables, and the GOT slot of `memcpy`. -/
-def placeRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (pc : Option AbsorbPc)
+def placeRd [Host] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (pc : Option AbsorbPc)
     (q : BitVec 64) : Prop :=
   placeWr Ss m0 pin m pc q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
@@ -105,7 +105,7 @@ theorem sinkAt2_segSets {ka kq : Nat}
         (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m 2 s))
       (fun st₁ ↦ Stp st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
+          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st :=
   sinkAt2_segXN (pr := pr) (L := sinkL m0 (ctrWords m0 pin))
     (Nd := blockClimb cx m0 pin (callRow cx m0 msg pin w i)) hpa hpq h hS hRI hps hcx hfa hSs sinkL_ctr h2 hsees
@@ -132,7 +132,7 @@ theorem sinkAtX_segSets {ka kq b : Nat} (hb3 : 3 ≤ b)
         (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s))
       (fun st₁ ↦ Stp st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
+          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by
   obtain ⟨k, rfl⟩ : ∃ k, b = k + 3 := ⟨b - 3, by omega⟩
   have hR : ∀ q, placeRd Ss m0 pin m (s.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b)) q →

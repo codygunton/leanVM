@@ -129,7 +129,7 @@ theorem CtrlAt.byte {d : DataMem} {b : BitVec 64} {f : Nat → UInt8} {n : Nat} 
   rw [h j hj]; rfl
 
 /-- **A group's mask over control bytes** `f` at `b`, the group at `p`. -/
-theorem msk_ctrl [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {f : Nat → UInt8} {n p : Nat}
+theorem msk_ctrl [Host] {env : Env} {r : Nat} {b : BitVec 64} {f : Nat → UInt8} {n p : Nat}
     (hb : env.base r = b + BitVec.ofNat 64 p) (h : CtrlAt env.mem0 b f n) (hp : p + 16 ≤ n)
     (q : Nat) : ((msk r).eval env).toNat.testBit q =
       (decide (q < 16) && decide (0x80 ≤ (f (p + q)).toNat)) := by
@@ -183,7 +183,7 @@ theorem cur_gap (t : Tab C) (mask : Nat) {p b : Nat} (h : ∀ q < b, ¬ t.Full (
   unfold cur; rw [done_gap' t h]
 
 /-- **`test r32, r32` of a group's mask**: zero exactly when the mask is. -/
-theorem eval_test32 [Kraken.Labels] {env : Env} (r : Nat) :
+theorem eval_test32 [Host] {env : Env} (r : Nat) :
     (SBool.cmp .eq .W32 (.bin .and .W32 (msk r) (msk r)) (.lit 0)).eval env =
       decide (((msk r).eval env).toNat = 0) := by
   have hM := msk_lt (env := env) r
@@ -225,7 +225,7 @@ theorem wordOf_u32 {d : DataMem} {b : BitVec 64} {k : UInt32} {rest : List UInt8
     simp [u32Bytes]).2
 
 /-- **`Fold`'s hash of the key at region `r`.** -/
-theorem eval_hash [Kraken.Labels] {env : Env} {r x : Nat} (hk : env.load r 0 4 = BitVec.ofNat 64 x)
+theorem eval_hash [Host] {env : Env} {r x : Nat} (hk : env.load r 0 4 = BitVec.ofNat 64 x)
     (hx : x < 2 ^ 32) :
     (Sym.bin .xor .W64 (.bin .mulhi .W64 foldK (.load r 0 4)) (.bin .mul .W64 foldK (.load r 0 4))).eval env =
       BitVec.ofNat 64 (ProverAsm.Model.Segments.foldHash x) := by
@@ -250,7 +250,7 @@ theorem eval_hash [Kraken.Labels] {env : Env} {r x : Nat} (hk : env.load r 0 4 =
     Nat.xor_comm]
 
 /-- **An entry's `u32` key, at region 5: its `Fold` hash.** -/
-theorem hash4_eval [Kraken.Labels] {env : Env} {u : UInt32} {rest : List UInt8}
+theorem hash4_eval [Host] {env : Env} {u : UInt32} {rest : List UInt8}
     (h : BytesAt env.mem0 (env.base 5) (u32Bytes u ++ rest)) :
     (hash4.eval env).toNat = ProverAsm.Model.Segments.foldHash u.toNat := by
   rw [show hash4.eval env = _ from eval_hash (x := u.toNat) ?_ u.toNat_lt, toNat_lt64 (foldHash_lt _)]

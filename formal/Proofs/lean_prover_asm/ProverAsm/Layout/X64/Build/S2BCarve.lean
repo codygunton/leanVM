@@ -74,7 +74,7 @@ theorem pow2_eval {v : Nat} (hv : v < 64) :
     show 1 % 2 ^ Width.W64.bits = 1 from rfl, Nat.one_mul]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The placement loop's head goes on to `cW`**: at pair `(i, p)`, `carve` succeeding from the count placed (ghost
 178) with `q`'s rest (ghost 180) `qLen - placed`, the column `i` below `210` and `variables` below `64`, none of the

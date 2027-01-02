@@ -49,7 +49,7 @@ open ProverAsm.Model.Trace (rowCounts readCountsN countsOf)
 /-! ## The values the reads' walks compute -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The top limb's test**: RDI the limb `x`, `topC` is `x ≠ 0`. -/
 theorem topC_eval {x : K} (h : env.regs .rdi = BitVec.ofNat 64 x.lane.toNat) :

@@ -57,7 +57,7 @@ theorem Filled.pushK {d : DataMem} {b : BitVec 64} {j K : Nat} (h : Filled d b j
     rwa [addr_add, show 8 * j + 8 * (i - j) = 8 * i by omega, show j + (i - j) = i by omega] at this
 
 /-- **The four words the four-lane loop stores**: word `t` the element `j + t`. -/
-theorem words4 [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem words4 [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} (hb : env.regions[10]? = some (b, 32))
     (hw : ∀ t < 4, ∀ u < 8, findWrite 10 (8 * t + u) Sy.mem = some (.var (41 + t), u)) {j : Nat}
     (hl : ∀ l < 4, (env.vars (41 + l)).toNat = j + l) :

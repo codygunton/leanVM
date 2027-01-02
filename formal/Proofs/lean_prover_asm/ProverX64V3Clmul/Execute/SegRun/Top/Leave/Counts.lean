@@ -623,7 +623,7 @@ theorem CntInv.merged (hsz : plan.prog.size ≤ 2 ^ 32)
       omega
 
 /-- **A pass's merged dispatch keeps the counts' facts**: `DispatchCounts`, the program's pcs `u32`. -/
-theorem dispatchCounts [Kraken.Labels] {c : Ctx} (hsz : c.plan.prog.size ≤ 2 ^ 32) :
+theorem dispatchCounts [Host] {c : Ctx} (hsz : c.plan.prog.size ≤ 2 ^ 32) :
     DispatchCounts c := by
   intro s t v p n yp w s' gs rows es hP hy hgo hr hd hrows
   obtain ⟨⟨⟨hvl, hc30, hbc⟩, hvc⟩, ⟨hcnt, hbcE⟩, -, -, -⟩ := hgo

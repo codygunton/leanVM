@@ -25,7 +25,7 @@ set_option Elab.async false
 public section
 
 /-- Two words equal, as numbers. -/
-theorem eval_eqS [Kraken.Labels] (E : Env) (a b : Sym) :
+theorem eval_eqS [Host] (E : Env) (a b : Sym) :
     (SBool.cmp .eq .W64 a b).eval E = decide ((a.eval E).toNat = (b.eval E).toNat) := by
   show (low .W64 (a.eval E) == low .W64 (b.eval E)) = _
   rw [low_W64, low_W64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]

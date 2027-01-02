@@ -6,6 +6,7 @@ public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.AddScaled.InsCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FormAddScaled
+import ProverAsm.Heavy
 
 /-!
 # `Form::add_scaled`: the key going up written into the parent with room
@@ -29,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `uf4`: the key going up written, the edges from `i + 1` on an edge on. -/
@@ -79,7 +80,7 @@ theorem egap_move {d d' : DataMem} {a : BitVec 64} {es : List Node} {s : Nat} (h
 theorem edges_len : ∀ i < 12, ∀ L < 12, i ≤ L →
     BinOp.apply .shl .W64 (BinOp.apply .sub .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 i)) (BitVec.ofNat 64 3) =
       BitVec.ofNat 64 (8 * (L - i)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The key going up's slot, written: the frame word and the slot's header and value. -/
 abbrev limK : List (Nat × Nat × Nat) :=
@@ -152,7 +153,7 @@ theorem al_uf5 {k : Nat} {gB : Nat → BitVec 64} {D : MachineData}
 
 omit [Host] in
 /-- `σUf5`'s ghosts: the new edge's slot and the length word, from the parent (100) and the index (110). -/
-theorem σUf5_eval [Kraken.Labels] {env : Env} :
+theorem σUf5_eval [Host] {env : Env} :
     (sv σUf5 117).eval env = off (env.vars 100) (552 + 8 * (env.vars 110).toNat) ∧
       (sv σUf5 118).eval env = off (env.vars 100) 538 := by
   refine ⟨?_, rfl⟩
@@ -219,7 +220,7 @@ theorem uf4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {hl : Nat} {ctx : Path} {l r : Node} {kup : KV} {ws : List (BitVec 64 × Nat)}
   {g' : Nat → BitVec 64} {d : MachineData}
 

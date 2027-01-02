@@ -42,12 +42,12 @@ address. -/
 abbrev FrameCut (c : Cut2) : Prop := Kit.FrameCut F c
 
 /-- A cut's facts. -/
-abbrev Pq [Kraken.Labels] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
+abbrev Pq [Host] (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Kit.Pq F rt σ S m0 B Q g d
 
 /-- **`drift::sort`'s precondition as a sort with a scratch**, reading nothing else. -/
-theorem pre_base [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : List Ent}
+theorem pre_base [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : List Ent}
     {m0 : MachineData} (hpre : DriftPre rt S σ eager xs m0) : Base rt S σ xs [] m0 := by
   obtain ⟨hrt, hdf, hv, hn, -, -, hms, -, -, -, hreg, hend⟩ := hpre
   exact ⟨hrt, hv, hn, hms, fun x hx => absurd hx List.not_mem_nil, hreg, hdf, hend⟩
@@ -90,7 +90,7 @@ theorem stackAt_of_eq {d d' : DataMem} {b : BitVec 64} {rs ds : List Nat} (h : S
     exact (h.2 i hi).2 t (by simpa using ht)
 
 /-- **The stack after a leaf** that writes none of its bytes (`StackKept`). -/
-theorem stackAt_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem stackAt_leaf [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 792)) (hs : StackKept Sy = true) {rs ds : List Nat}
     (h : StackAt env.mem0 b rs ds) (hd : DepthsOk ds) : StackAt m.dmem b rs ds :=
   stackAt_of_eq h (by rw [← h.1]; exact hd.length_le) fun o h1 h2 => by

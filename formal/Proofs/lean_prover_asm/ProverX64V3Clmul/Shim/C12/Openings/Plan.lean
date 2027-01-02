@@ -107,7 +107,7 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
     (R : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T)
     (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N hp) (hG : EoGot c nc hs hp) (hro : EoPlanRo c)
     (hvt : EoVt c) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) {stop : MachineState → Prop} (hst : StopsOk stop)
-    (hd : DrainSpecMachine rt Sd cell off) (hcl : ∀ tb', ClosFn rt Sd tb' stop) (A : AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s)
+    (hd : DrainSpecMachine rt Sd cell off) (hcl : ∀ tb', ClosFns rt Sd tb' stop) (A : AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s)
     {i : Nat} (hi : i < (eoPlan c g hs.length).tasks) :
     Eventually (step1 Host.exe) (fun o ↦ ProverAsm.Runtime.X64.DispSite.AtOpen site k rt r1 T p wp cell sc (entAt c s.data.dmem) [] (siteF c) sc.lines r1 s.data o ∧
       ProverAsm.Threads.Pool.SiteAtOpen site.row k rt Sd T cell p (siteF c) (planJob (eoPlan c g hs.length)) (fun d ↦ ∀ q, planJ s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) hp q → d.get? q = s.data.dmem.get? q) o
@@ -123,7 +123,7 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
   have hd' : DrainSpecMachine rt Sd cell sc.off := by rw [A.names.2.1]; exact hd
   have hit := it_off R1 A
   have hits : ¬ OnStk c (tb + addrOf inTaskDtpoffLabel) := it_offstk R1
-  have JT := L.jobTo hd' (stop := stop) fun _ _ ↦ hcl _
+  have JT := L.jobTo hd' (stop := stop) fun _ ↦ hcl _
   have hW : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ scratchRet (entAt c s.data.dmem) (c.S + frameSize) q ∧
       ¬ PoolBytes r1 T p wp cell sc.tbs s.data.dmem q := fun q hq ↦ ⟨(L.wr q hq).2.1, (L.wr q hq).1.pool⟩
   have hstat : ¬ DispatchStatics cell (tb + addrOf inTaskDtpoffLabel) := by
@@ -152,7 +152,7 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
   have DA := AC.dispatchAt site_ok hp' P O hbud hst
   obtain ⟨μ, hopen⟩ := DA.opened
   obtain ⟨hpR, -, -, -⟩ := AC.keeps site_ok
-  have hsafe := plan_safe L (fun _ _ ↦ hcl _) DA AC.jview AC.map fun stk mem ↦
+  have hsafe := plan_safe L (fun _ ↦ hcl _) DA AC.jview AC.map fun stk mem ↦
     ⟨fun q hq ↦ by rw [AC.jview q hq]; exact (JT.byte q hq).mapped, AC.bytes (fun q _ hx ↦ noPriv hx) stop stk mem, JT.reads, fun c' q hc hq ↦
       ⟨(JT.writes c' q hc hq).1, AC.free (fun q hq ↦ (AC.own q (.inl hq)).1) stop stk mem q (JT.writes c' q hc hq).1 (JT.writes c' q hc hq).2⟩⟩
   have hsaved : ∀ st, openStates site k p wp (siteF c) T Sd r1.thr o.data st → st.pc = Kraken.label! drainLabel →
@@ -293,12 +293,12 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
   have e2 : eoK.back = 300 := rfl
   have hall := List.all_eq_true.mp Window.wait_regs
   have hrel := Deployment.C12.Target.joinedDispatchRelease_holds eoD k (eoPlan c g hs.length).tasks Sd (planCtx rt c T p wp cell sc) r1 sc.lines s.data.dmem m o [] []
-    (PrivW site (siteF c)) (openStates site k p wp (siteF c) T Sd r1.thr o.data) μ stop ((eoPlan c g hs.length).slot i + 40#64)
+    (PrivW site (siteF c)) (openStates site k p wp (siteF c) T Sd r1.thr o.data) μ (orCause allocN stop) ((eoPlan c g hs.length).slot i + 40#64)
     (partBytes (numberTask (taskHints (eoLists nc hs) i)))
-  refine hrel (by rw [← A.names.1] at hstat; exact hstat) hp' (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) hn2 hSd hfr rfl hd' hready (by rw [hjob]; exact AC.pre) AC.rdim AC.cellEq AC.rtAt AC.tls AC.loc
+  refine Eventually.mono (hrel (by rw [← A.names.1] at hstat; exact hstat) hp' (Nat.le_of_ble_eq_true rfl) (Nat.le_of_ble_eq_true rfl) hn2 hSd hfr rfl hd' hready (by rw [hjob]; exact AC.pre) AC.rdim AC.cellEq AC.rtAt AC.tls AC.loc
     (by rw [hjob]; exact AC.there) (by rw [hjob]; exact AC.room) hjoin hwf hit1 ?itW ?lkW
     (fun q hq ↦ ⟨by show q ≠ sc.tbs 0 + addrOf inTaskDtpoffLabel; rw [A.names.1]; exact slotIt q (outS q hq), fun hx ↦ (hW q (outS q hq)).2 (P.pool_in hx)⟩) hopen ?ok AC.ret hsaved ?kn ?chk
-    ?le ?last ?regs hst fun stk mem hP ↦ ?safe
+    ?le ?last ?regs (orCause_ok allocN_ok hst) fun short stk mem hP ↦ ?safe) fun u h ↦ h.imp_left fun h ↦ h.stop allocN_here ((hcl 0#64).1 u)
   case kn => exact fun r v (h : List.lookup r ([] : List (Reg64 × Nat)) = some v) ↦ absurd (h.symm.trans List.lookup_nil) nofun
   case chk =>
     rw [e1, e2]
@@ -330,9 +330,9 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
     show rspOf m + 8#64 = c.fr.base - 8#64 + 16#64
     rw [AC.rspm, BitVec.sub_add_cancel, kit_rsp]
   case safe =>
-    obtain ⟨X, Inv, fp, h⟩ := hsafe stk mem hP
+    obtain ⟨X, Inv, fp, h⟩ := hsafe short stk mem hP
     rw [hjob]
-    refine ⟨DA.slots stk mem, X, Inv, fp, h.post_mono fun γ M1 h1 j hj d hd σ' d' hl ↦ ?_⟩
+    refine ⟨DA.slots stk mem, X, Inv, fp, @Safe.post_mono (Host.because short) _ _ _ _ _ _ h fun γ M1 h1 j hj d hd σ' d' hl ↦ ?_⟩
     obtain ⟨⟨l', J⟩, hw, hid⟩ := h1 j hj d hd σ' d' hl
     have stp := J.step
     have hlf : ∀ q, LateFree σ' wp T sc.tbs q → LateFree r1 wp T sc.tbs q := fun q h ↦ h.imp_left (lateMem_same stp.2.2.2.2.2.2)

@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **From the prologue's end, on a range that is not empty**: the first batch, from the range's start
 (`frame_step_cases`, `FirstNonce/Prologue.lean`). -/
 theorem frame_step_batch {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) (hlt : startOf m0 < stopOf m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 Out0 H0 frameC (FrameF m0) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (batch (posOf m0)) (fact m0 0) g' st') st :=
@@ -37,7 +37,7 @@ theorem frame_step_batch {tr : MachineState → (MachineState → Prop) → Prop
 
 /-- **From the cut of round `j` of a batch to that of round `j + 1`**, for `j < 23`. -/
 theorem round_next {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack) {j : Nat} (hj : j < 23) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 Out0 H0 (node (posOf m0) j) (fact m0 j) g st) :
     Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (node (posOf m0) (j + 1)) (fact m0 (j + 1)) g' st') st := by
@@ -62,7 +62,7 @@ theorem round_next {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- From the cut of round `j` of a batch to the rounds' end, `post`, with `fact m0 23`. -/
 theorem rounds_to_post {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hst : StackOk m0 firstNonceStack) :
     ∀ (n j : Nat), j + n = 23 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 24 Out0 H0 (node (posOf m0) j) (fact m0 j) g st →
@@ -76,7 +76,7 @@ theorem rounds_to_post {tr : MachineState → (MachineState → Prop) → Prop}
 /-- **From `first_nonce`'s entry to the rounds' end**: with `FirstNoncePre` and a range that is not empty, the machine
 reaches `post`, after the 23 rounds of the first batch, with `fact m0 23`. -/
 theorem post_of_entry {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) (hlt : startOf m0 < stopOf m0) :
     Eventually tr (fun st => ∃ g, At2 k m0 24 Out0 H0 post (fact m0 23) g st) ⟨m0, Host.addrOf k⟩ :=
   (entry_step hlift hp hpre).bindR fun _ ⟨_, hA⟩ => (frame_step_batch hlift hp hpre hlt hA).bindR fun _ ⟨_, hB⟩ =>

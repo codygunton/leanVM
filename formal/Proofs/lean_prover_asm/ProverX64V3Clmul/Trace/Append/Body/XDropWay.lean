@@ -26,7 +26,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 public section
 
 section
-variable [Kraken.Labels] {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
+variable [Host] {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
   {l l1 l2 : Nat → BitVec 64 × Nat} {d d1 d2 : DataMem}
 
 /-- **`CallSince.trans` for a second step on more regions `rs'`**, each loose at the first's start. -/
@@ -51,7 +51,7 @@ theorem CallSince.trans' (h : CallSince T pool wp rs σ l d σ1 l1 d1) (h' : Cal
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {T S off : Nat} {tbs : Nat → BitVec 64} {σ σ2 : RtState}
+variable [Host] {rt : Runtime} {T S off : Nat} {tbs : Nat → BitVec 64} {σ σ2 : RtState}
   {l : Nat → BitVec 64 × Nat} {d d2 : DataMem} {F : BitVec 64}
 
 /-- **The workers' scratches survive a call that gives back live blocks** that are none of their lines, their cells off the call's
@@ -102,7 +102,7 @@ theorem tls_frees {bl : List (BitVec 64 × Nat)} (t : TlsScratch σ T tbs off l 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **`PoolWayNew` survives a free, for any lines `l`** (`XFree` of a block `b` live at `σ`, its bytes `Loose` at the entry, none of
 the blocks live at the entry that `PoolWayNew` keeps live (`PoolWayNew.live`: none of the entry's lines or regions), and no line of

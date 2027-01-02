@@ -50,7 +50,7 @@ theorem inLim_split (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
     {L : List (BitVec 64 × Nat)}
 
 /-- **The state's facts across a call** entered at the frame's base with `Sr` bytes of stack, whose gift lies on the

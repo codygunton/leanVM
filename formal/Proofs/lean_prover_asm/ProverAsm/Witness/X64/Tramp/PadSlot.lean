@@ -82,7 +82,7 @@ end
 end PadCtx
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the precondition says of a padding task's values.** -/
 public structure PadOk (x : PadCtx) : Prop where
@@ -141,7 +141,7 @@ end
 /-! ## Words and loads -/
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A load of a word that `WordAt` gives. -/
 theorem load_of_wordAt {env : Env} {r o : Nat} {v : BitVec 64}
@@ -230,7 +230,7 @@ theorem or_add {B h : Nat} (hB : B % 64 = 0) (hBl : B < 2 ^ 64) (hh : h < 64) :
 /-! ## A slot's numbers -/
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- The numbers of slot `s`: where its block and its padding lanes are, the three parts of the
 copy. -/
@@ -281,11 +281,11 @@ end
 @[expose] public def vf (l : List (Nat × BitVec 64)) (j : Nat) : BitVec 64 := (l.lookup j).getD 0
 
 /-- The regions of the walks that call `memcpy`: the frame from the return slot, the GOT slot. -/
-@[expose] public def rGot [Kraken.Labels] (x : PadCtx) : List (BitVec 64 × Nat) :=
+@[expose] public def rGot [Host] (x : PadCtx) : List (BitVec 64 × Nat) :=
   [(x.F, 1320), (gotAddr "memcpy", 8)]
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 theorem F_toNat (hx : PadOk x) : x.F.toNat = x.f.toNat - 8 := by
   have := hx.fS
@@ -364,13 +364,13 @@ end
 /-! ## Places -/
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- The address `a` is in the stack's range: `memcpy`'s scratch, the return slot and the frame. -/
 @[expose] public def InStk (x : PadCtx) (a : BitVec 64) : Prop :=
   x.f.toNat - (x.S + 8) ≤ a.toNat ∧ a.toNat < x.f.toNat + 1312
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_inRange {X a : BitVec 64} {n : Nat} (hX : X.toNat + n ≤ 2 ^ 64)
     (h : a.toNat < X.toNat ∨ X.toNat + n ≤ a.toNat) : ¬ InRange X n a := by
   rw [inRange_iff hX]; omega
@@ -395,7 +395,7 @@ theorem frame_inStk (hx : PadOk x) {o : Nat} (ho : o < 1320) : InStk x (x.F + Bi
   have := frame_toNat hx ho; have := F_toNat hx; have := hx.fS
   unfold InStk; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A frame word survives a change of memory that misses its bytes. -/
 theorem wordAt_keep {d d' : DataMem} {W : BitVec 64 → Prop} {o v : Nat}
     (h : WordAt d (x.F + BitVec.ofNat 64 o) 8 v) (hs : SameOutside d d' W)
@@ -409,7 +409,7 @@ end
 /-- **What a padding task's slot loop accesses**: the frame and the stack below it, and block `t` of each slot of the
 column; it only
 reads the padding lanes and `memcpy`'s GOT slot. -/
-public structure SlotsIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (x : PadCtx) : Prop where
+public structure SlotsIn [Host] (Rd Wr : BitVec 64 → Prop) (x : PadCtx) : Prop where
   stk : ∀ q, InRange (x.f - BitVec.ofNat 64 (x.S + 8)) (x.S + 8 + 1312) q → Rd q ∧ Wr q
   block : ∀ s < x.slots, ∀ q, InRange (x.D s) 4096 q → Rd q ∧ Wr q
   pad : ∀ q, InRange x.pad (8 * x.padLen) q → Rd q
@@ -418,7 +418,7 @@ public structure SlotsIn [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (x : PadCt
 namespace SlotsIn
 
 public section
-variable [Kraken.Labels] {x : PadCtx} {Rd Wr : BitVec 64 → Prop} (hin : SlotsIn Rd Wr x)
+variable [Host] {x : PadCtx} {Rd Wr : BitVec 64 → Prop} (hin : SlotsIn Rd Wr x)
 include hin
 
 theorem frame (hx : PadOk x) : ∀ i < 1320, Rd (x.F + BitVec.ofNat 64 i) ∧ Wr (x.F + BitVec.ofNat 64 i) := fun i hi ↦ by
@@ -455,7 +455,7 @@ end SlotsIn
 /-! ## The checks: slot `s` within the padding -/
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- The head's ghosts. -/
 @[expose] public def hVars (x : PadCtx) (s : Nat) : Nat → BitVec 64 :=
@@ -466,7 +466,7 @@ theorem base0 {d : MachineData} {t : Tpl} {vars : Nat → BitVec 64} {ret : BitV
   simp only [Tpl.env, Env.base, Env.ofMachine, rGot, List.getElem?_cons_zero, Option.map_some,
     Option.getD_some]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem0_env {d : MachineData} {t : Tpl} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} : (t.env d regions vars ret).mem0 = d.dmem := rfl
 
@@ -479,7 +479,7 @@ theorem head_load {s : Nat} {d : MachineData} (h : SlotHead x s d) {t : Tpl} {va
 theorem rsp_eval {d : MachineData} {t : Tpl} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (Sym.ptr 0 8).eval (t.env d (rGot x) vars ret) = x.F + 8#64 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem F_add_8 : x.F + 8#64 = x.f := by
   unfold PadCtx.F; rw [BitVec.sub_add_cancel]
 
@@ -514,7 +514,7 @@ theorem shl9 (s : Nat) : BitVec.ofNat 64 s <<< 9 = BitVec.ofNat 64 (512 * s) := 
 
 omit [Host] in
 /-- A slot is below the bounds that the checks compare it with. -/
-theorem slot_ne [Kraken.Labels] (hx : PadOk x) {s v : Nat} (hs : s < x.slots) (hv : v = x.padLen / 512 ∨
+theorem slot_ne [Host] (hx : PadOk x) {s v : Nat} (hs : s < x.slots) (hv : v = x.padLen / 512 ∨
     v = x.padLen / 512 + 1)
     (h : (BitVec.ofNat 64 s == BitVec.ofNat 64 v) = true) : False := by
   have h1 := congrArg BitVec.toNat (beq_iff_eq.1 h)
@@ -578,7 +578,7 @@ end
 /-! ## The copy's first part: `memcpy` to the boundary and the loop -/
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- The ghosts at directive `792`. -/
 @[expose] public def h2Vars (x : PadCtx) (s : Nat) : Nat → BitVec 64 :=
@@ -632,13 +632,13 @@ theorem rsp_evalF {d : MachineData} {t : Tpl} {vars : Nat → BitVec 64} {ret : 
     (42, BitVec.ofNat 64 (x.h s)), (43, 4096#64 - BitVec.ofNat 64 (x.h s)),
     (61, BitVec.ofNat 64 (x.B s))]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rF_base {d : MachineData} {t : Tpl} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (t.env d (rF x) vars ret).base 0 = x.F := by
   simp only [Tpl.env, Env.base, Env.ofMachine, rF, List.getElem?_cons_zero, Option.map_some,
     Option.getD_some]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk's writes in the frame region, by offsets. -/
 theorem within_frame {env : Env} (hr : env.regions[0]? = some (x.F, 1320)) {lim : List (Nat × Nat × Nat)}
     (hl : ∀ q ∈ lim, q.1 = 0) {a : BitVec 64}
@@ -666,11 +666,11 @@ theorem frame_off (hx : PadOk x) {X : BitVec 64} {len : Nat} (h1 : x.col.toNat �
     rw [inRange_iff (by omega), hFS, hfo] at h
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem heads_off : ∀ w ∈ x.heads, 24 ≤ w.1 ∧ w.1 + 8 ≤ 96 := by
   simp [PadCtx.heads]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_eq : x.F - BitVec.ofNat 64 x.S = x.f - BitVec.ofNat 64 (x.S + 8) := by
   unfold PadCtx.F
   rw [BitVec.ofNat_add]
@@ -693,7 +693,7 @@ theorem slot_noWrap (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
   have : x.pad.toNat ≤ (x.P s).toNat := by omega
   unfold Apart at *; unfold NoWrap; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slot_inCol {s : Nat} (N : SlotNums x s) :
     (x.D s).toNat + (x.h s + x.B s) ≤ x.col.toNat + 8 * (x.slots * x.n) := by
   have := N.dB; have := N.hB; omega
@@ -773,7 +773,7 @@ end
 /-! ## The copy's tail and the next slot -/
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- The tail's bytes. -/
 @[expose] public def PadCtx.tl (x : PadCtx) (s : Nat) : Nat := (4096 - x.h s) % 64
@@ -788,10 +788,10 @@ variable [Kraken.Labels] {x : PadCtx}
   InRange (x.D s + BitVec.ofNat 64 (x.h s + x.B s)) (x.tl s) p ∨
     x.F.toNat - x.S ≤ p.toNat ∧ p.toNat < x.F.toNat + 8
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tl_add {s : Nat} (N : SlotNums x s) : x.h s + x.B s + x.tl s = 4096 := N.hB
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tl_lt (s : Nat) : x.tl s < 64 := Nat.mod_lt _ (by decide)
 
 /-- Slot `s`'s block and padding lanes miss `Fr`. -/
@@ -855,7 +855,7 @@ theorem heads_miss2 (hx : PadOk x) {s : Nat} (N : SlotNums x s) {w : Nat × BitV
   · exact notCol hx N.dC N.dB (frame_inStk hx hl) h
   · unfold PadCtx.Fr at h; have := hx.fS; have := F_toNat hx; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_le {a p : BitVec 64} {n n' : Nat} (h : InRange a n p) (hn : n ≤ n') : InRange a n' p := by
   unfold InRange at *; omega
 
@@ -903,7 +903,7 @@ theorem slot_noWrap4096 (hx : PadOk x) {s : Nat} (N : SlotNums x s) :
   have := hx.padN; have := hx.colN
   unfold Apart at *; unfold NoWrap; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Slot `s`'s padding lanes from offset `o` are mapped. -/
 theorem P_mapped {s : Nat} (N : SlotNums x s) {dd : DataMem} (h : Mapped dd x.pad (8 * x.padLen))
     {o n' : Nat} (hle : o + n' ≤ 4096) : Mapped dd (x.P s + BitVec.ofNat 64 o) n' := by
@@ -912,7 +912,7 @@ theorem P_mapped {s : Nat} (N : SlotNums x s) {dd : DataMem} (h : Mapped dd x.pa
   rw [add_ofNat_add]
   exact h.shift (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `s + 1` as the code compares it with the slot count. -/
 theorem succ_beq {s n : Nat} (hs : s < n) (hn : n < 2 ^ 64) :
     (BitVec.ofNat 64 s + 1#64 == BitVec.ofNat 64 n) = decide (s + 1 = n) := by
@@ -936,7 +936,7 @@ theorem stack_F (hx : PadOk x) {m : MachineData} (hr : rspOf m = x.F)
   · rw [hr, scratch_eq]
     exact fun i hi ↦ hstk i (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next slot's places. -/
 theorem D_succ (s : Nat) : x.D (s + 1) = x.D s + BitVec.ofNat 64 (8 * x.n) := by
   unfold PadCtx.D
@@ -944,7 +944,7 @@ theorem D_succ (s : Nat) : x.D (s + 1) = x.D s + BitVec.ofNat 64 (8 * x.n) := by
   congr 2
   ring
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem P_succ (s : Nat) : x.P (s + 1) = x.P s + 4096#64 := by
   unfold PadCtx.P
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

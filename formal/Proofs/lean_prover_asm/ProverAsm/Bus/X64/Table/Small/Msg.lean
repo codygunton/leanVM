@@ -41,10 +41,10 @@ public section
 
 theorem ok2 {m0 : MachineData} {y : Dt} {L : List (Nat × Nat)} (h : offsOk L os2 = true) : offsOk L ((ws2 m0 y).map (·.1)) = true := h
 
-theorem lift_all [Host] {Rd Wr : BitVec 64 → Prop} : ∀ s P, step1Acc Rd Wr Host.exe s P → step1 Host.exe s P := fun _ _ h ↦ LibcWitness.allIn_all (step1Acc_iff.mp h)
+theorem lift_all [Host] {Rd Wr : BitVec 64 → Prop} : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually (step1 Host.exe) P s := fun _ _ h ↦ .one (Kraken.Effects.AllAcc.all h)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `at_one`'s byte, tested. -/
 theorem ev_one {r o : Nat} {b : BitVec 64} {one : Bool} (hb : env.base r = b) (h : env.mem0.get? (b + BitVec.ofNat 64 o) = some (if one then 1 else 0)) :
@@ -317,7 +317,7 @@ theorem st_sums (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (h : MgSt rt S σ0 m0
   have ap : Apart q2 (192 * y.w) q3 (192 * y.w) := ProverAsm.Commit.X64.Apart.symm (P.run.apart (b' := (q2, 192 * y.w)) rfl (by simp))
   have G : GrpSt (cx S σ0 m0 Q (bs3 y q1 q2 q3) s1.data.dmem) k y.w y.m 0 y.one q2 q3 (loF y) (hiF y) s1 :=
     ⟨z.at', z.r14, di, si, dx, z.rcx, z.r13, z.rbp, z.hv, sA, sB, z.lo, z.hi⟩
-  refine grp_loop lift_all X.hp hw oL oH ap (by have := z.a2; omega) (by have := z.a3; omega) (y.m - 1) 0 s1 (by omega) G fun s2 D hv2 sA2 sB2 ↦ ?_
+  refine Eventually.of_lift (fun _ _ h ↦ h) <| grp_loop (tr := fun s Q ↦ Eventually (step1 Host.exe) Q s) lift_all X.hp hw oL oH ap (by have := z.a2; omega) (by have := z.a3; omega) (y.m - 1) 0 s1 (by omega) G fun s2 D hv2 sA2 sB2 ↦ .step _ _ ?_ fun _ h ↦ .done _ h
   have bb : ∀ a, InRegions (bs3 y q1 q2 q3) a → s2.data.dmem.get? a = s1.data.dmem.get? a := fun a ha ↦ blk_did E P.run D (by decide) ha id
   refine cont _ s2 (P.run.good E) rfl ?_ (fun a ha ↦ D.read (P.run.good E) (show ∀ q ∈ grpL, q.2 ≤ 1448 by decide) (fun _ h ↦ h.elim) ha) (run0 P.run) sA2 sB2
   exact { P := P.did E D (by decide) (fun _ h ↦ h.elim) ((D.regs .rsp (by simp [grpCh])).trans P.rsp) (ok2 (by decide)) (fun _ h ↦ h), a2 := z.a2, a3 := z.a3

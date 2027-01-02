@@ -56,7 +56,7 @@ def Buf (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     WordsAt d.dmem (g 31).toNat (List.replicate (r.prog.length <<< busBits) 0)
 
 /-- **Back from `calloc`**: a null block, or the stacked buffer. -/
-def P2 (g : Nat → BitVec 64) (d : MachineData) : Prop := NG r g ∧ (g 31 = 0 ∨ Buf rt r g d)
+def P2 (g : Nat → BitVec 64) (d : MachineData) : Prop := NG r g ∧ (g 31 = 0 ∧ Host.refuses ∨ Buf rt r g d)
 
 /-- **At the first instruction**: the stacked buffer; `prog`'s buffer (35), the capacity `16 n`
 (36); the instruction's tag. -/
@@ -73,7 +73,7 @@ end
 theorem lit (k : Nat) : BitVec.ofNat 64 k = ((k : ℕ) : BitVec 64) := rfl
 
 /-- **The multiples of `n` at the first arm** (`encMult`): `.LBB188_7`'s `lea`s, ring identities. -/
-theorem arm_mult [Kraken.Labels] {E : Env} {N : Nat} (hN : N < 2 ^ 56)
+theorem arm_mult [Host] {E : Env} {N : Nat} (hN : N < 2 ^ 56)
     (h30 : E.vars 30 = BitVec.ofNat 64 N) (h40 : E.vars 40 = BitVec.ofNat 64 (16 * N))
     (h55 : E.vars 55 = BitVec.ofNat 64 (128 * N)) :
     ∀ i (h : i < encMult.length), i ≠ 8 →
@@ -341,9 +341,10 @@ theorem from_ent2 (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st 
   have hN := pre_len hpre
   obtain ⟨⟨hn0, h30, h40, h55⟩, hcase⟩ := hA.p
   refine At2.walk hr.1 hA wEnt2 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨_, hc, _⟩ => ?_, trivial⟩
   · -- a null block: `handle_error`
-    exact (ent_fail hr.1 hA (Iv.region0 (by decide)) (by decide) hm rspN (lit_ne hm rdiN (by decide)) hpc).mono
+    have hz : g 31 = 0 := by have := hc.1; simpa [SBool.eval, Sym.eval, eq64, and64] using this
+    exact (ent_fail hr.1 hA (Iv.region0 (by decide)) (by decide) hm rspN (lit_ne hm rdiN (by decide)) hpc (hcase.elim (·.2) fun h => absurd hz h.1)).mono
       fun _ h => .inl (.of_fail h)
   · -- the block: to `ent3`
     have h31 : g 31 ≠ 0 := fun h => by
@@ -351,7 +352,7 @@ theorem from_ent2 (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st 
         false := hc.2.1
       rw [and64, eq64, h] at h2
       exact absurd h2 (by decide)
-    have hB := hcase.resolve_left h31
+    have hB := hcase.resolve_left fun h => h31 h.1
     have hk0 : KeptRel (rtRel r.σ0.own) r.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have h23 : g 23 = addrOf gPowTablesLabel :=
       base_ghost hA (r := 8) (j := 23) (n := 56) (l := gPowTablesLabel) rfl (by decide)
@@ -512,8 +513,8 @@ theorem entry_step (hcal : CallocSpec rt Sc) (hS : Sc + fsz ≤ S) : EntryStep r
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 31)] []) (gC_gok _ _ _ _ _)
         covCal h)) (fun h => .inr (.inl h)), hNG, ?_⟩
-    rcases hal.2.1 with ⟨h0, -⟩ | ⟨h0, hH, halign, hl⟩
-    · exact .inl h0
+    rcases hal.2.1 with ⟨h0, -, hrf⟩ | ⟨h0, hH, halign, hl⟩
+    · exact .inl ⟨h0, hrf⟩
     · rw [hsz] at hH hl halign
       obtain ⟨-, hbytes⟩ := hz h0
       rw [hsz] at hbytes

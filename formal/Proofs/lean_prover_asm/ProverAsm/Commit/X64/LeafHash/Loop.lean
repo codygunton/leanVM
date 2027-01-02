@@ -171,7 +171,7 @@ theorem src_eval (r : BitVec 64) {rb kept t pt s : Nat} (h : kept ≤ rb) :
   rw [mul_ofNat, mul_ofNat, mul_ofNat, sub_ofNat h, addr_add, addr_add, ← Nat.add_assoc, src_off]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A `min` the code computes, `cmp; cmov`. -/
 theorem ite_min_eval {env : Env} {A B : Sym} {a b : Nat} (hA : A.eval env = BitVec.ofNat 64 a)
@@ -183,7 +183,7 @@ theorem ite_min_eval {env : Env} {A B : Sym} {a b : Nat} (hA : A.eval env = BitV
   · simp [h, Nat.min_eq_left (Nat.le_of_lt h)]
   · simp [h, Nat.min_eq_right (by omega : b ≤ a)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem trunc32_ofNat {v : Nat} (h : v < 2 ^ 32) :
     UnOp.apply .trunc .W32 (BitVec.ofNat 64 v) = BitVec.ofNat 64 v := by
   apply BitVec.eq_of_toNat_eq
@@ -284,7 +284,7 @@ theorem envAt_vars {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} :
     (A.envAt k g d).vars = g := rfl
 
 omit [Host] in
-theorem gOf_keep [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
+theorem gOf_keep [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) :
     gOf σ env j = env.vars j :=
   gOf_not (lookup_none h)
 

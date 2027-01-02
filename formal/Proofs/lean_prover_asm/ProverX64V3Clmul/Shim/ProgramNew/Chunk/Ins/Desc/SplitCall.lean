@@ -101,7 +101,7 @@ theorem inRange_sub {b a : BitVec 64} {o N : Nat} (hlt : b.toNat + 368 < 2 ^ 64)
   exact ⟨o + t, by omega, by omega, Repr.addr_add _ _ _⟩
 
 /-- A byte of a node's block `[lo, hi)` is in the range. -/
-theorem inLim_node [Kraken.Labels] {env : Env} {rr lo hi : Nat} {b a : BitVec 64}
+theorem inLim_node [Host] {env : Env} {rr lo hi : Nat} {b a : BitVec 64}
     (hb : env.regions[rr]? = some (b, 368)) (hlt : b.toNat + 368 < 2 ^ 64)
     (h : InLim env [(rr, lo, hi)] a) (hhi : hi ≤ 368) :
     ∃ t, lo ≤ t ∧ t < hi ∧ a = b + BitVec.ofNat 64 t := by

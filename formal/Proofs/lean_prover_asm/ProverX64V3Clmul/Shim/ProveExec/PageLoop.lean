@@ -123,7 +123,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
   have hrt1 : RtPre rt (S + 8) σ s1.data := RtPre.of_same (W := fun _ => False) hrt hr1 (by rw [hd1]; exact fun _ h => h)
     (fun q _ => by rw [hd1]) (fun _ h => h.elim) fun _ _ _ _ h => h
   -- its release
-  refine .step _ _ (page_free (S := S) (n := N) hp hpc1 hrt1 (hdf1.trans hdf) (by rw [hr1]; exact h16) (h121.trans h12) (by rw [hdi]; exact hpl) (by rw [hdi, hd1]; exact hpm)
+  refine NativeRustcX64.Eventually.bind (.one <| page_free (S := S) (n := N) hp hpc1 hrt1 (hdf1.trans hdf) (by rw [hr1]; exact h16) (h121.trans h12) (by rw [hdi]; exact hpl) (by rw [hdi, hd1]; exact hpm)
     (by rw [hdi]; exact hpn) (by rw [hdi]; exact fun q hq hx => hps q hq (stk1.1 hx)) hspec) fun c ⟨e, ed, _, h⟩ => ?_
   refine Eventually.bind h fun s2 ⟨hpc2, hr2, hdf2, σ1, hpost, _⟩ => ?_
   have edi : reg c.data .rdi = p := ed.trans hdi

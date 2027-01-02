@@ -61,7 +61,7 @@ abbrev initStack (Sc : Nat) : Nat := Sc + closureFrame + onceFrame + 48
 /-- **The state at `Once::call`'s entry** `m`, from `initialize`'s entry `m0`, `B` the frame's base 48 below
 the entry's RSP: RSP at `B`, RDI the `Once` word, RSI the closure's data at `B + 16`, which points to `c` at
 `B + 24`, holding the capture and the `OnceLock`; RDX the vtable; memory changed only in the frame. -/
-structure AtCall [Kraken.Labels] (m0 m : MachineData) : Prop where
+structure AtCall [Host] (m0 m : MachineData) : Prop where
   rsp : rspOf m = (stackBelow m0 48)
   rdi : reg m .rdi = (off (reg m0 .rdi) 16)
   rsi : reg m .rsi = off (stackBelow m0 48) 16
@@ -86,12 +86,12 @@ def onceInitWr (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **What `initialize` reads**: what it writes, the flags' count at RSI, the vtable's `call_mut` word that
 `Once::call` reads and `calloc`'s GOT slot. -/
-def onceInitRd [Kraken.Labels] (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
+def onceInitRd [Host] (Sc : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
   onceInitWr Sc m0 q ∨ InRange (reg m0 .rsi) 8 q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
 
 /-- **`Once::call`'s return** from its entry `m`, as `OnceCallSpec` states it (`OncePost`), `S` the closure's
 stack `Sc + closureFrame`, the closure's run as `ClosurePost` says, for `initialize` entered at `m0`. -/
-def CallRet [Kraken.Labels] (rt : Runtime) (Sc n : Nat) (σ : RtState) (m0 m m' : MachineData) : Prop :=
+def CallRet [Host] (rt : Runtime) (Sc n : Nat) (σ : RtState) (m0 m m' : MachineData) : Prop :=
   SavedOff σ.own m m' ∧ m'.df = false ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt (Sc + closureFrame) σ m m1 ∧
       OnceReturn σ m m1 m2 ∧ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2 ∧
@@ -142,7 +142,7 @@ end
 
 public section
 
-theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat}
+theorem wordNe_eval [Host] {env : Env} {v : Nat}
     (h : WordAt env.mem0 (env.base 1 + BitVec.ofNat 64 16) 4 v) (hv : v = 0 ∨ v = 3) :
     wordNe.eval env = decide (v ≠ 0) := by
   simp only [wordNe, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, load_of_wordAt h]
@@ -176,7 +176,7 @@ theorem initStack_eq (Sc : Nat) : (initStack Sc) = Sc + 192 := rfl
 
 section Nums
 
-variable [Kraken.Labels] {rt : Runtime} {Sc n : Nat} {σ : RtState} {fp : Option (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {Sc n : Nat} {σ : RtState} {fp : Option (BitVec 64 × Nat)}
   {m0 : MachineData}
 
 /-- The entry's stack, and the `OnceLock` at RDI, the capture at RSI and the vtable's slot: off the stack and
@@ -253,7 +253,7 @@ end Nums
 
 section Call
 
-variable [Kraken.Labels] {rt : Runtime} {Sc n : Nat} {σ : RtState} {fp : Option (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {Sc n : Nat} {σ : RtState} {fp : Option (BitVec 64 × Nat)}
   {m0 m : MachineData}
 
 /-- `Once::call`'s frame, RSP `B`: on the entry's stack, below the locals. -/
@@ -786,7 +786,7 @@ theorem OnceBack.ret_of {st3 st4 : MachineState} (b : OnceBack k rt Sc n σ m0 s
 
 /-- **From right after `Once::call`'s return**: `b3` releases the locals and returns. -/
 theorem once_back_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → Eventually tr P s)
     (h : OnceInitPre rt (initStack Sc) σ n none m0) {st3 : MachineState} (b : OnceBack k rt Sc n σ m0 st3) :
     Eventually tr (RetOf (OnceInitPost rt (initStack Sc) σ n none) m0) st3 := by
   refine (back_ret hp (StackOk.mono h.1.1 (Nat.zero_le _)) b.1 b.2.1 (b.ret_byte h)).thenR (fun s P hs ↦ hlift s P
@@ -801,7 +801,7 @@ theorem once_back_step (hp : Placed code k) {tr : MachineState → (MachineState
 /-- **From `Once::call`'s entry** with the word `3`: `Once::call`'s run to its return (`hcall`, as its
 contract states it), then `once_back_step`. -/
 theorem call_step (hp : Placed code k) {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → Eventually tr P s)
     (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState} (a : AtCall m0 st2.data)
     (hret : retOf st2.data = Host.addrOf (k + b3Offset))
     (hcall : Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ Stp st) st2) :
@@ -871,7 +871,7 @@ they are not. -/
 theorem once_init_to (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option (BitVec 64 × Nat)}
     {m0 : MachineData} (h : OnceInitPre rt (initStack Sc) σ n fp m0)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P) :
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → Eventually tr P s) :
     Eventually tr (fun st ↦ (fp ≠ none ∧ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m0 st) ∨
       (fp = none ∧ AtCall m0 st.data ∧ st.pc = Kraken.label! onceCallLabel ∧
         retOf st.data = Host.addrOf (k + b3Offset))) ⟨m0, Kraken.label! onceInitLabel⟩ := by
@@ -953,7 +953,7 @@ theorem once_init_to (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option 
 theorem once_init_run (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option (BitVec 64 × Nat)}
     {m0 : MachineData} (h : OnceInitPre rt (initStack Sc) σ n fp m0)
     {tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop}
-    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (onceInitRd Sc m0) (onceInitWr Sc m0) Host.exe s P → Eventually tr P s)
     (hcall : fp = none → ∀ st2 : MachineState, AtCall m0 st2.data → st2.pc = Kraken.label! onceCallLabel →
       Eventually tr (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ Stp st) st2) :
     Eventually tr (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m0 st ∨ Stp st)
@@ -969,7 +969,7 @@ theorem once_init_spec (hp : Placed code k) (honce : OnceCallSpec rt (Sc + closu
     (hcl : ClosureSpec rt Sc) : OnceInitSpec rt (Sc + closureFrame + onceFrame + 48) := by
   intro σ n fp m0 h
   change OnceInitPre rt (initStack Sc) σ n fp m0 at h
-  refine once_init_run hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) fun hfp st2 a hpc ↦ ?_
+  refine once_init_run hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) fun hfp st2 a hpc ↦ ?_
   subst hfp
   refine eventually_at hpc ((honce AtStop σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data
@@ -1010,7 +1010,7 @@ theorem once_call_in (hcl : Once.ClosureSpecIn rt Sc) {σ : RtState} {n : Nat} {
 contract: `Once::call` one step (`once_call_in`) within `initialize`'s accesses, the closure's within them. -/
 theorem once_init_specIn (hp : Placed code k) (hcl : Once.ClosureSpecIn rt Sc) : OnceInitSpecIn rt Sc := by
   intro σ n fp m0 hσ h
-  refine once_init_run hp h (fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp h))) fun hfp st2 a hpc ↦ ?_
+  refine once_init_run hp h (fun _ _ h ↦ .single (.inl (.inl (step1Acc_iff.mp h)))) fun hfp st2 a hpc ↦ ?_
   subst hfp
   exact .step _ _ (.inr (once_call_in hcl hσ h a hpc)) fun _ h ↦ .done _ h
 

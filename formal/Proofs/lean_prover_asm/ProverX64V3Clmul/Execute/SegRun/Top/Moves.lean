@@ -21,14 +21,14 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem tableNew DlogTableAt)
 @[expose] public section
 
 /-- **What the call writes**, beside the runtime's memory and unmapped bytes: its stack, its objects and their blocks, what a dispatch may write, `TABLE`. -/
-def MoveW [Kraken.Labels] (c : Ctx) (q : BitVec 64) : Prop :=
+def MoveW [Host] (c : Ctx) (q : BitVec 64) : Prop :=
   scratch c.m0 (c.S + segRunFrame) q ∨ WalkMem.WalkW c.m0 c.bl0 q ∨ c.E.writes c.m0 q ∨ TableMem c.tb0 q
 
 end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb : Option GPowHdr} {d d' : DataMem} {W : BitVec 64 → Prop} {q : BitVec 64}
+variable [Host] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb : Option GPowHdr} {d d' : DataMem} {W : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- `TABLE`'s memory now was `TABLE`'s at the start, or free then. -/
 theorem Sofar.tableMem (so : Sofar c σ lv tb d) (hT : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hq : TableMem tb q) :

@@ -60,7 +60,7 @@ theorem add_ofNat_add (b : BitVec 64) (x y : Nat) :
 /-! ## Off the frame -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {d d' : DataMem}
+variable [Host] {c : Ctx} {s : LS} {d d' : DataMem}
 
 /-- The loop's regions after the frame. -/
 def Ctx.restRegs (c : Ctx) (s : LS) : List Region :=
@@ -76,11 +76,11 @@ theorem Held.off_frame (H : Held c s d) {r : Region} (hr : r ∈ c.restRegs s) {
   exact not_inRange_of_apart' (hnw _ List.mem_cons_self) (hnw _ (List.mem_cons_of_mem _ hr))
     (List.rel_of_pairwise_cons hpw hr) hf hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.mem_restRegs_blocks {r : Region} (hr : r ∈ s.blocks) : r ∈ c.restRegs s :=
   List.mem_append_right _ hr
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.mem_restRegs_seg {r : Region}
     (hr : r ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) : r ∈ c.restRegs s :=
   List.mem_append_left _ (List.mem_append_right _ hr)
@@ -164,7 +164,7 @@ theorem segJtAt_agree (h : SegJtAt d)
   rw [← add_ofNat_add]
   exact hag _ hr _ (inRange_off0 (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The taken streams and counts stay** where memory agrees on their blocks and the shared
 reads. -/
 theorem TakenAt.agree (h : TakenAt c s d)
@@ -179,35 +179,35 @@ theorem TakenAt.agree (h : TakenAt c s d)
     fun i hi ↦ (hnm i hi).agree fun p hp ↦
       hag p (.inl (LoopEnv.VecHdr.inBlock_of (by omega) hp))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem LS.hs_blocks {r : Region} (hr : r ∈ s.hs.block 40) : r ∈ s.blocks := by
   simp only [LS.blocks, List.mem_append]; exact .inl (.inl (.inl hr))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem LS.hc_blocks {r : Region} (hr : r ∈ s.hc.block 4) : r ∈ s.blocks := by
   simp only [LS.blocks, List.mem_append]; exact .inl (.inl (.inr hr))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem LS.rows_blocks {r : Region} (hr : r ∈ rowBlocks s.rs) : r ∈ s.blocks := by
   simp only [LS.blocks, List.mem_append]; exact .inl (.inr hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem LS.lb_blocks {r : Region} (hr : r ∈ s.lb) : r ∈ s.blocks := by
   simp only [LS.blocks, List.mem_append]; exact .inr hr
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotWords_offs : ∀ w ∈ slotWords c s, (w.1, w.2.1) ∈ slotOffs := by
   intro w hw
   simp only [slotWords, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot past another. -/
 theorem Ctx.slot_shift (c : Ctx) (o k : Nat) : c.slot (o + k) = c.slot o + BitVec.ofNat 64 k := by
   unfold Ctx.slot; rw [BitVec.ofNat_add, BitVec.add_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The fixed locals stay** where memory agrees on their bytes. -/
 theorem Slots.agree {s' : LS} (h : Slots c s d) (hw : slotWords c s' = slotWords c s)
     (hhs : s'.hs = s.hs) (hag : ∀ p, slotBytes c p → d'.get? p = d.get? p) : Slots c s' d' := by
@@ -231,7 +231,7 @@ theorem Slots.agree {s' : LS} (h : Slots c s d) (hw : slotWords c s' = slotWords
     exact LoopEnv.wordAt_of_agree0 h4 (le_refl _) fun p hp ↦
       hag p (.inr (.inr (.inr (.inr (.inr (.inl hp))))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A hint list stays** where memory agrees on its 28 bytes, its hints' 40 and its stream
 indices' 4. -/
 theorem ListAt.agree {HintAt : DataMem → BitVec 64 → ProverAsm.Model.Execute.RHint → Prop}
@@ -265,28 +265,28 @@ abbrev PlanReads (c : Ctx) : Prop :=
 abbrev ListsAt (c : Ctx) (d : DataMem) : Prop :=
   ∀ pc < c.plan.prog.size, ∀ l, c.plan.lists pc = some l → ListPtrs c d pc (c.lp pc).1 (c.lp pc).2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The plan's bytes the loop reads agree**, where memory agrees on the shared reads. -/
 theorem planRange_agree (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p)
     {q : Region} (hq : PlanRange c q) {j : Nat} (hj : j < q.2) :
     d'.get? (q.1 + BitVec.ofNat 64 j) = d.get? (q.1 + BitVec.ofNat 64 j) :=
   hag _ ((hR q hq).2 j hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word in a range of the plan's. -/
 theorem planWord (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p)
     {q : Region} (hq : PlanRange c q) {o n v : Nat} (hw : WordAt d (q.1 + BitVec.ofNat 64 o) n v)
     (hon : o + n ≤ q.2) : WordAt d' (q.1 + BitVec.ofNat 64 o) n v :=
   hw.of_agree fun i hi ↦ by rw [← add_ofNat_add]; exact planRange_agree hR hag hq (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word at the start of a range of the plan's. -/
 theorem planWord0 (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p)
     {q : Region} (hq : PlanRange c q) {n v : Nat} (hw : WordAt d q.1 n v) (hn : n ≤ q.2) :
     WordAt d' q.1 n v :=
   hw.of_agree fun i hi ↦ planRange_agree hR hag hq (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A pc's hint list's pointers**, by the plan's `at` and the list's header: the hints at
 `lp.1`, the stream indices at `lp.2`, the list `ListAt` there. -/
 theorem listAt_of (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL : ListsAt c d)
@@ -307,7 +307,7 @@ theorem listAt_of (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL : L
   have e2 : c.ph.lfirst (c.ph.atv pc - 1) = first := wordAt_unique hLA.firstW hfirst
   exact ⟨hj0, hjn, e1, by rw [e2]; exact hsp, hLA⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The plan stays** where memory agrees on the shared reads, the plan's ranges among them. -/
 theorem planAt_agree (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL : ListsAt c d)
     (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p) :
@@ -351,7 +351,7 @@ theorem planAt_agree (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL 
       fun j hj ↦ by rw [planRange_agree hR hag hq hj]; exact hm j hj,
       c.LK.opAt_frame _ _ _ _ ho fun j hj ↦ planRange_agree hR hag hq hj⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The lists' pointers stay** where memory agrees on the shared reads. -/
 theorem listsAt_agree (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL : ListsAt c d)
     (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p) : ListsAt c d' := by
@@ -365,7 +365,7 @@ theorem listsAt_agree (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph c.plan) (hL
     (le_refl _), hj0, planWord0 hR hag hlr hhp (by simp),
     planWord hR hag hlr (o := 16) hfirst (by simp), hsp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **What the hints point to stays** where memory agrees on the shared reads, the hints' 40 bytes
 among them. -/
 theorem refsOk_agree (hR : PlanReads c) (hag : ∀ p, c.K.reads p → d'.get? p = d.get? p)
@@ -547,7 +547,7 @@ end
 /-! ## The machine -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData}
 
 /-- **`On` where memory agrees** off the frame and on what `Held` reads there and the fixed
 locals, the step count `n` in its slot, RSP, the direction flag and R15 as they were. -/
@@ -574,7 +574,7 @@ theorem On.agree' (h : On c s m) (hrsp : rspOf m' = c.R) (hdf : m'.df = false)
   h.agree hrsp hdf hr15 hk hag (fun p hp ↦ hfr p (hp.elim .inl (.inr ∘ .inl)))
     (n := s.r.steps) (h.held.steps.of_agree fun _ hi ↦ hfr _ (.inr (.inr (inRange_off0 hi))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The names' words stay where memory agrees on the streams' block. -/
 theorem SameNames.of_block {hs : VecHdr} {d d' : DataMem} (h : ∀ p, InRegions (hs.block 40) p → d'.get? p = d.get? p) : SameNames hs d d' :=
   fun _ hi _ hj ↦ h _ (LoopEnv.VecHdr.inBlock (size := 40) hi (by omega))

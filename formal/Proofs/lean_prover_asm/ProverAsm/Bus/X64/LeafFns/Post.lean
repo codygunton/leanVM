@@ -19,7 +19,7 @@ open ProverAsm.Bus.X64.LayoutOf.Body (Blk Eff)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ2 : RtState} {W W' : BitVec 64 → Prop} {gone came : List Blk} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ2 : RtState} {W W' : BitVec 64 → Prop} {gone came : List Blk} {m m' : MachineData}
 
 theorem Eff.relPost (E : Eff rt S σ σ2 W gone came m m') (hW : ∀ p, W p ∨ InRegions gone p → W' p) : RtPostRel rt S σ σ2 W' (InRegions gone) m m' := by
   obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := E.frame
@@ -31,7 +31,7 @@ theorem Eff.relPost (E : Eff rt S σ σ2 W gone came m m') (hW : ∀ p, W p ∨ 
   · exact .inr (.inr (.inl (hW p (.inr h))))
   · exact .inr (.inr (.inr h))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem perm_erase : ∀ {gone live rest : List Blk}, live.Perm (gone ++ rest) → rest.Perm (gone.foldl List.erase live)
   | [], _, _, h => h.symm
   | b :: gone, live, rest, h => by

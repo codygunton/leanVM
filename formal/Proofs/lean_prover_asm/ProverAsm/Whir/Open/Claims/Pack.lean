@@ -29,7 +29,7 @@ attribute [local irreducible] claimsAfter openClaims openPowers equalBlocks
 
 /-- **The first `n` groups of a packed form are written**: from the table `t` of 1024 entries in the block `(tp, 24 cap)` to the block of 24576 bytes at `pp`, in the order `src`. The loop's offset starts at `o`. The
 memory was `m1` at its start. -/
-structure AtPack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtPack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own x : List (BitVec 64 × Nat)) (Te : Model.Whir.StackOpen.Terms) (F : List E) (more : List (Nat × Nat)) (t : Array E) (tp pp b : BitVec 64) (cap : Nat)
     (src : Nat → Nat) (o : Nat) (m1 : MachineData) (n : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own x Te F more m

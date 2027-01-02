@@ -48,7 +48,7 @@ theorem n3_8 (P : BitVec 64) (x : Nat) :
   ring
 
 /-- **The last chunk's header** (`lastHdrOf`) for `x + 1` chunks. -/
-theorem lastHdr_eval [Kraken.Labels] {E : Env} {Pv nv : Sym} {P : BitVec 64} {x : Nat}
+theorem lastHdr_eval [Host] {E : Env} {Pv nv : Sym} {P : BitVec 64} {x : Nat}
     (hP : Pv.eval E = P) (hn : nv.eval E = BitVec.ofNat 64 (x + 1)) (hx : x + 1 < 2 ^ 64) :
     (lastHdrOf Pv nv).eval E = P + BitVec.ofNat 64 (24 * x) := by
   have hne : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (nv.eval E) (nv.eval E))

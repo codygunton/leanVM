@@ -50,7 +50,7 @@ namespace RC
 abbrev ctx (r : RC) : HCtx := pctx r.c r.σ r.h r.s r.tb r.m
 
 /-- What the piece's callees write outside its cuts' regions, or what was not data memory. -/
-def OutU [Kraken.Labels] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
+def OutU [Host] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   FrameAddress.Out r.ctx p ∨ Unm r.m p
 
 /-- **The piece's own writes**: the callees' stack, frame bytes off the rows' area. -/
@@ -59,7 +59,7 @@ def W (r : RC) (p : BitVec 64) : Prop :=
     (InRange (frameReg r.c.R).1 (frameReg r.c.R).2 p ∧ ¬ rowsArea r.c.R p)
 
 /-- **The piece's precondition**: `ReadsPre` at `m`, `Mid`'s witnesses `σ`, `h`, `tb`. -/
-structure Pre [Kraken.Labels] (r : RC) : Prop where
+structure Pre [Host] (r : RC) : Prop where
   pre : ReadsPre r.c r.isXor r.aa r.ab r.ac r.s r.m
   step : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
     r.c.tb r.c.W r.σ r.h r.s r.tb r.c.m0 r.m
@@ -71,7 +71,7 @@ structure Pre [Kraken.Labels] (r : RC) : Prop where
 
 /-- **The machine at `d` on its segment as `sc`**: a step from the piece's entry, the own ranges
 kept, its tables `X`. -/
-def Seg [Kraken.Labels] (r : RC) (sc : SegMem GPow) (X : SegHdrs → Prop) (d : MachineData) : Prop :=
+def Seg [Host] (r : RC) (sc : SegMem GPow) (X : SegHdrs → Prop) (d : MachineData) : Prop :=
   sc.seg.own = r.s.seg.own ∧ ∃ σc hc tbc, SegStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg
     r.c.pgt r.c.ga r.c.n r.c.gh r.tb r.W σc hc sc tbc r.m d ∧ X hc
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Fails
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.NewChunk
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.NextCall
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.CellWalks
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Out.Start
@@ -86,7 +87,7 @@ theorem KeepsP.q {c : Ctx} {m m' : MachineData} (h : KeepsP c m m') : KeepsQ c m
   fun w hw ↦ h w (List.mem_append_left _ hw)
 
 /-- A placed byte's cells: `(pb + 35) >> 4` in 32 bits. -/
-theorem nP_eval [Kraken.Labels] {env : Env} {pb : Nat}
+theorem nP_eval [Host] {env : Env} {pb : Nat}
     (h : env.load 0 1304 8 = BitVec.ofNat 64 pb) (hpb : pb < 256) :
     nP.eval env = BitVec.ofNat 64 ((pb + 35) / 16) := by
   apply BitVec.eq_of_toNat_eq
@@ -101,14 +102,21 @@ theorem nP_eval [Kraken.Labels] {env : Env} {pb : Nat}
   omega
 
 /-- `malloc`'s null test not taken: RAX not `0`. -/
-theorem rax_ne_of_null [Kraken.Labels] {env : Env}
+theorem rax_ne_of_null [Host] {env : Env}
     (h : E4.Deref.Tail.nullC.eval env = false) : env.regs .rax ≠ 0 := by
   simp only [E4.Deref.Tail.nullC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64,
     BitVec.and_self, beq_eq_false_iff_ne] at h
   exact h
 
+/-- `malloc`'s null test taken: RAX `0`. -/
+theorem rax_eq_of_null [Host] {env : Env}
+    (h : E4.Deref.Tail.nullC.eval env = true) : env.regs .rax = 0 := by
+  simp only [E4.Deref.Tail.nullC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64,
+    BitVec.and_self, beq_iff_eq] at h
+  exact h
+
 /-- `next`'s result's test, `EAX` against `1`. -/
-theorem noneC_eval [Kraken.Labels] {env : Env} {x : Nat}
+theorem noneC_eval [Host] {env : Env} {x : Nat}
     (h : ((env.regs .rax).setWidth 32).toNat = x) : noneC.eval env = !decide (x = 1) := by
   show (!CmpOp.apply .eq .W32 (env.regs .rax) (BitVec.ofNat 64 1)) = _
   congr 1
@@ -858,7 +866,7 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
     (fun _ h ↦ absurd h List.not_mem_nil)
   obtain ⟨S0, S1, hwalk4, hq0, hr0, hq1, hr1, hrax1, hrbp1⟩ := c1_ok
   refine walk_then hpl hwalk4 hwf4 ⟨trivial, trivial, trivial⟩ hpc4 hm4
-    ⟨fun stN ⟨hmN, _, hpcN⟩ ↦ ?_, fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, trivial⟩
+    ⟨fun stN ⟨hmN, hcN, hpcN⟩ ↦ ?_, fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, trivial⟩
   · -- Null: `handle_error`, a stop.
     obtain ⟨-, -, -, honN⟩ := hon4.leaf_quiet hwf4 hmN hq0 hr0
     obtain ⟨i, SN, hwN, haN⟩ := cN_ok
@@ -870,7 +878,8 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
         (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
         (fun _ h ↦ absurd h List.not_mem_nil)
     refine walk_then hpl hwN hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
-    exact hstop st' (.inl (alignLit_abort hm' hpc'.1 haN))
+    exact hstop st' (.inl (alignLit_abort hm' hpc'.1 haN
+      (ProverAsm.Runtime.cause_of_null hal.2.1 (E3.Set.null_eval_true hcN.1))))
   obtain ⟨hd5, hr5, hdf5, hon5⟩ := hon4.leaf_quiet hwf4 hm5 hq1 hr1
   have hraxne : reg st4.data .rax ≠ 0 :=
     rax_ne_of_null ((E2.cond_of hc5 (List.mem_singleton_self _)))

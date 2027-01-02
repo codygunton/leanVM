@@ -23,7 +23,7 @@ open ProverAsm.Model.Segments (Prediction Arg segmentCount bound reach Reserved 
 public section
 
 /-- **At every bound the dispatched prediction's first frame and heap lie below `2 ^ 28`.** -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Pass.start_lt [Kraken.Labels] {c : Ctx}
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Pass.start_lt [Host] {c : Ctx}
     {s t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (hp : Pass c s t p n v) :
     ∀ b ∈ Pass.bs n c.threads,
       (p.start b).fp + p.stride < 2 ^ 28 ∧ (p.start b).nextFree < 2 ^ 28 := by
@@ -47,7 +47,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Pass.start_lt [Kraken.Labels]
   omega
 
 /-- **The dispatched prediction's arguments and starts fit `u32`**. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Pass.fit [Kraken.Labels] {c : Ctx}
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Pass.fit [Host] {c : Ctx}
     {s t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (hp : Pass c s t p n v) :
     ArgsFit p (Pass.bs n c.threads) ∧ StartsFit p (Pass.bs n c.threads) := by
   have key := hp.start_lt

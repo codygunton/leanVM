@@ -29,20 +29,20 @@ set_option Elab.async false
 
 /-- The first child's clone `c` of the source's first child `e0`, at ghost 25 with its height (26)
 and count (27), the height minus one (28); the spare blocks `xs g`. -/
-def PC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def PC [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (xs : (Nat → BitVec 64) → List (BitVec 64 × Nat)) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ 0 < h ∧ (g 28).toNat = h - 1 ∧ (g 26).toNat = h - 1 ∧ ∃ e0 σ c,
     (edgesOf n)[0]? = some e0 ∧ (g 27).toNat = count e0 ∧ c.entries = e0.entries ∧ g 25 = c.addr ∧
     Built rt σ0 m0 σ d (h - 1) c (xs g)
 
 /-- After `malloc(640)`: RAX (29) null, or the node's new block. -/
-def Pim [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
+def Pim [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => (g 29 = 0 ∧ PC rt σ0 m0 h n (fun _ => []) g d) ∨
+  fun g d => (g 29 = 0 ∧ PC rt σ0 m0 h n (fun _ => []) g d ∧ Host.refuses) ∨
     (g 29 ≠ 0 ∧ PC rt σ0 m0 h n (fun g => [(g 29, 640)]) g d)
 
 /-- At `ib`: the node's block. -/
-def Pib [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
+def Pib [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => g 29 ≠ 0 ∧ PC rt σ0 m0 h n (fun g => [(g 29, 640)]) g d
 
@@ -277,8 +277,8 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
   have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hAl.2.2 hrt1
   rw [hrdi] at hAl
-  rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
-  · refine .inl ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
+  rcases hAl.2 with ⟨h0, hl, hr⟩ | ⟨h0, hH, -, hl⟩
+  · refine .inl ⟨by rw [g29]; exact h0, ⟨hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩, hr⟩
     have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
@@ -299,7 +299,7 @@ theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 29, hc, hA.p)))
   · have h0 : g 29 ≠ 0 := fun h => by
       have := (zero_test (.var 29) hc.1).mpr h
       cases this

@@ -69,7 +69,7 @@ structure EprintOuter (k kf ks ka ki : Nat) : Prop where
   writer : WriterCode kf ks ka ki
   tls : TlsGetAddrSpec (wrt 64) 288 tbP
   plt : PltJmp "__tls_get_addr"
-  write : ∀ r, Trace r → WriteCalls (wrt 64) (CallThen r) (fun _ _ _ _ ↦ True) 64 bumpW
+  write : ∀ r, Trace r → (r 0).data.fsBase = Host.tp → WriteCalls (wrt 64) (CallThen r) (fun _ _ _ _ ↦ True) 64 bumpW
   shape : Shape 0#64 [.lit [104, 105]] []
   args : ∀ r, ∀ x ∈ ([] : List Arg), ArgOk (wrt 64) (CallThen r) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) 176 bumpW x
 
@@ -87,7 +87,7 @@ theorem diagnosticReturnFrame_outer : ∃ k kf ks ka ki, EprintOuter k kf ks ka 
   have C := cContracts (B := 64) (S := 288) l1 Place.All.lib_flags l2 l3
   have W := writeCalls_of dfKeptS hw (StopRun.setupLibcS 64 64).hrk.errno
   exact ⟨k, kf, ks, ka, ki, h, ⟨writerImageS, h1, h2, h3, h4⟩, C.tls, C.plt,
-    fun r ht ↦ ⟨W.errno, fun σ m hm ↦ ((W.write σ m hm).mono fun _ ⟨a, b, c, d⟩ ↦ ⟨a, b, c.mono fun _ _ _ _ _ ↦ trivial, d⟩).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩⟩,
+    fun r ht hb ↦ ⟨W.errno, fun σ m hm ↦ ((W.write σ m hm).mono fun _ ⟨a, b, c, d⟩ ↦ ⟨a, b, c.mono fun _ _ _ _ _ ↦ trivial, d⟩).callThen ht hb fun _ h ↦ ⟨h.1, h.2.1⟩⟩,
     ⟨by decide, by decide, by decide⟩, nofun⟩
 
 /-- **C12.18: the premises of `ioStopSource` on the host and the library hold together**, those of both calls. -/
@@ -95,7 +95,7 @@ theorem ioStopSource_outer : (∃ k kf ks ka ki, EprintOuter k kf ks ka ki) ∧ 
     Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k ∧ Placed ProverX64V3Clmul.Isa.ErrorError.code kn ∧
     Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd ∧ Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko ∧
     Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki ∧ Placed ProverX64V3Clmul.Isa.OnceCall.code kc ∧
-    ∀ r, Trace r → HrkCallsOn r (wrt 64) 64 bumpW V := by
+    ∀ r, Trace r → (r 0).data.fsBase = Host.tp → HrkCallsOn r (wrt 64) 64 bumpW V := by
   obtain ⟨V, hV⟩ := (StopRun.setupLibcS 64 64).keys
   obtain ⟨k, h1⟩ := setupCodeS.keys
   obtain ⟨kn, h2⟩ := setupCodeS.error

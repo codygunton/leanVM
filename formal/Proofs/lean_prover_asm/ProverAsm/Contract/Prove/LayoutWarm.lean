@@ -19,7 +19,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Bus.Callees
 open ProverAsm.Statement.Commit.X64 (Scratches)
 
 public section
-variable [Kraken.Labels] {I J : Image}
+variable [Host] {I J : Image}
 
 /-- Fewer objects, for the clauses that hold at every call. -/
 theorem LinkOk.of_sub (h : LinkOk J) (hs : I.Sub J) : LinkOk I where

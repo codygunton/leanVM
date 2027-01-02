@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.BitDecompose (slot_add')
 @[expose] public section
 
 /-- **A call's result tag** at slot `oo`: `u32::MAX` (`Ok`) or not. -/
-theorem tagC_eval [Kraken.Labels] {env : Env} {oo t : Nat}
+theorem tagC_eval [Host] {env : Env} {oo t : Nat}
     (h : env.load 0 (oo + 8) 4 = BitVec.ofNat 64 t) (ht : t < 2 ^ 32) :
     (popErrC oo).eval env = !decide (t = 2 ^ 32 - 1) := by
   show (!CmpOp.apply .eq .W32 (env.load 0 (oo + 8) 4) (BitVec.ofNat 64 18446744073709551615)) = _

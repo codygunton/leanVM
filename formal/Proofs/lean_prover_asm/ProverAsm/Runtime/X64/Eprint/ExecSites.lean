@@ -49,7 +49,7 @@ def stringArg (p q n : BitVec 64) : Arg := textArg stringFmtLabel 8 p q n
 
 /-- **A `&String` as an argument** of a message whose `n` words are at `a` from RSP: the cell at `p` holds the address `r` of a `String`, which holds the text's
 address `q` and its length `len`; every byte is of `FrameRead`. -/
-structure RefObj [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (a n : Nat) (p r q len : BitVec 64) : Prop where
+structure RefObj [Host] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : MachineData) (a n : Nat) (p r q len : BitVec 64) : Prop where
   cell : WordAt m.dmem p 8 r.toNat
   cellMapped : Mapped m.dmem p 8
   cellRoom : NoWrap p 8
@@ -62,7 +62,7 @@ structure RefObj [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m 
   buf : TextBuf σ S L tb m a n q len
 
 section
-variable [Kraken.Labels] {σ : RtState} {S L a n : Nat} {tb p r q len : BitVec 64} {m : MachineData}
+variable [Host] {σ : RtState} {S L a n : Nat} {tb p r q len : BitVec 64} {m : MachineData}
 
 theorem RefObj.is (h : RefObj σ S L tb m a n p r q len) : (refStringArg p r q len).Is m.dmem :=
   ⟨⟨h.cellMapped, h.cellRoom, h.cell⟩, ⟨h.mapped, h.room, h.addr, h.size⟩, h.buf.mapped, h.buf.room⟩

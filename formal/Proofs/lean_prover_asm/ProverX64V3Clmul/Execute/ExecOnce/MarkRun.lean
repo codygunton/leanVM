@@ -74,7 +74,7 @@ def MarkedM (M0 : DataMem → Prop) (q : MarkP) (lq : Nat → BitVec 64) (l : Na
   M0 d ∧ ListsAt d q.lp q.L lq q.ln q.fs ∧ MarksAt q l d
 
 /-- What stays past the drops: the ids beside the rest `G`, the streams. -/
-def KeptM [Kraken.Labels] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (hsv : List Nat)
+def KeptM [Host] (c : Call) (x : PCx) (H : StrHdr) (ss : List StrE) (hsv : List Nat)
     (G : DataMem → Prop) (d : DataMem) : Prop :=
   MIds (fun d ↦ SrcAt c d ∧ G d) x.hp hsv d ∧ StrsAt c d H.s.ptr ss
 
@@ -108,7 +108,7 @@ theorem word_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v
   exact wordOf_lt_pow _ _ 8
 
 /-- **A held byte is off a block of the function's** that the held blocks do not have. -/
-theorem held_off_fresh [Kraken.Labels] {c : Call} {bl B : List Region} {σ' : RtState} {d : MachineData}
+theorem held_off_fresh [Host] {c : Call} {bl B : List Region} {σ' : RtState} {d : MachineData}
     (hrt : c.fr.RtNow σ' bl d) {X : Region} (hX : X ∈ bl) (hB : ∀ Y ∈ B, Y ∈ bl ∧ X ≠ Y) {a : BitVec 64}
     (ha : Held c B a) : ¬ InRange X.1 X.2 a := fun hin ↦ by
   obtain ⟨i, hi, rfl⟩ := SegRun.inRange_addr hin
@@ -124,7 +124,7 @@ theorem held_off_fresh [Kraken.Labels] {c : Call} {bl B : List Region} {σ' : Rt
       exact absurd h1 (by decide)
 
 /-- `stream_of`'s mask is a word. -/
-theorem mask_lt [Kraken.Labels] {c : Call} {H : StrHdr} {bl0 : List Region} {σ' : RtState} {d : MachineData}
+theorem mask_lt [Host] {c : Call} {H : StrHdr} {bl0 : List Region} {σ' : RtState} {d : MachineData}
     (hrt : c.fr.RtNow σ' (H.blocks ++ bl0) d) : H.t.mask < 2 ^ 64 := by
   by_cases hm0 : H.t.mask = 0
   · omega
@@ -182,7 +182,7 @@ theorem lists_held (hb : 0 < q.L → (q.lp, 32 * q.L) ∈ bl) :
 end
 
 section
-variable [Kraken.Labels] {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps hsv : List Nat}
+variable [Host] {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps hsv : List Nat}
   {tm : String → Option Nat} {lp : BitVec 64} {L : Nat} {lq : Nat → BitVec 64} {ln fs : Nat → Nat} {E' : List Region}
   {G : DataMem → Prop} {d : MachineData} {σ' : RtState}
 

@@ -73,7 +73,7 @@ public section
 
 variable {y : LeavesJob}
 
-theorem levelsFit_of [Kraken.Labels] {d : DataMem} (h : LeavesInv y d) : LevelsFit y :=
+theorem levelsFit_of [Host] {d : DataMem} (h : LeavesInv y d) : LevelsFit y :=
   fun l hl s hs ↦ (h.2.2.2.2.2.2.2.2.2 l hl s hs).2.1
 
 theorem LevelsFit.size (h : LevelsFit y) (t : Nat) : ∀ l < 3, ∀ s < 3, 24 * ((taskLv y t).get l s).size ≤ 2 ^ 64 :=
@@ -195,7 +195,7 @@ theorem leaves_raceFree (hf : LevelsFit y) (ha : LeavesTasksApart y)
 
 /-- **The invariant reads no byte a claim writes**: a claim writes only the output, apart from the
 inputs. -/
-theorem leaves_invFrame [Kraken.Labels] : InvFrame (LeavesInv y) (leavesW y) := by
+theorem leaves_invFrame [Host] : InvFrame (LeavesInv y) (leavesW y) := by
   intro d d' h hk hs
   obtain ⟨hr, hcl, hins, hout, r5⟩ := h
   have hag : ∀ p, y.inputs p → d'.get? p = d.get? p := fun p hp ↦

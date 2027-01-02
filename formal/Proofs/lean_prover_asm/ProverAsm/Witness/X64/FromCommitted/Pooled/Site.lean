@@ -28,7 +28,7 @@ open ProverAsm.Witness.X64.Tramp.Fc (FcEnv)
 def Ext (c : Fn) (ext q : BitVec 64) : Prop := InRange ext (2560000 * c.w) q
 
 /-- The job. -/
-def job [Kraken.Labels] (c : Fn) (ext sv : BitVec 64) : Job :=
+def job [Host] (c : Fn) (ext sv : BitVec 64) : Job :=
   forEachJob fromCommittedTrampoline (c.env ext sv).data (addrOf fromCommittedVtableLabel) c.w
 
 end
@@ -36,13 +36,13 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} {q : BitVec 64} {Sd : Nat}
+variable [Host] {c : Fn} {σ1 : RtState} {ext sv : BitVec 64} {s : MachineData} {q : BitVec 64} {Sd : Nat}
 
 /-- The vtable's region is one of the precondition's. -/
 theorem vt_mem : (addrOf fromCommittedVtableLabel, vtableCall + 8) ∈ c.rs := by
   simp [Fn.rs, vtableRegions, dispatchVtables, fromCommittedVtables]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vt_in {vt : BitVec 64} (h : InRange (vt + BitVec.ofNat 64 vtableCall) 8 q) : InRange vt (vtableCall + 8) q :=
   BarFix.sub h (Nat.le_refl _) (by decide)
 
@@ -265,9 +265,12 @@ theorem jobAt {Stp : MachineState → Prop} (h : AtTasks c σ1 ext sv s) (hc : c
     · exact hc.rt_pool hr (static_byte (.inr hy))
   · have hinv := invm hm
     have hB := blocks_ok h hc h224 hw he hinv
-    refine (hcl (c.env ext sv) c.T c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell he fun p hp ↦ (jb hp).2.2.1.2.1).dispatch
-      hd hA (blocks_confined hB) (fun cl cl' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
-      (fun cl d _ hag hmj ↦ FcEnv.inv_of_agree hinv (fun q hq ↦ hag q (.inl hq)) hmj) (fun q hq ↦ ?_) (fun h ↦ h.elim)
+    obtain ⟨-, own, hC, hcl⟩ := hcl
+    refine (ClaimRunAlloc.dispatch (ids := False) hd hA (hC.ok hA.stops) (fun short ↦ by
+      have h' := hcl short (c.env ext sv) c.T c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell (he.because short) fun p hp ↦ (jb hp).2.2.1.2.1
+      unfold FcEnv.Claims at h'
+      exact ClaimRunAlloc.mono_stop (H := Host.because short) (fun _ ↦ .inl) h') (blocks_confined hB) (fun cl cl' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
+      (fun cl d _ hag hmj ↦ FcEnv.inv_of_agree hinv (fun q hq ↦ hag q (.inl hq)) hmj) (fun q hq ↦ ?_) (fun h ↦ h.elim)).mono fun _ h ↦ h.imp_left hC.drain
     · simp only [List.mem_range'_1] at hg hg'
       exact hB.disjoint g g' q (by rcases ha with h | h <;> omega) hq hq'
     · have := h.holeUnmapped hc q hq

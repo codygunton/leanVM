@@ -76,8 +76,8 @@ theorem serial_keccak_met : ∃ (_ : Host) (rt : Runtime) (S k : Nat) (m0 : Mach
   obtain ⟨σ, xb, d0, E, -, -⟩ := entry_of R (warm_carried R.layout) S0
   obtain ⟨d, A, hw⟩ := again_k R E
   obtain ⟨k, hk⟩ := R.walkLib.code.walk
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨walkMachine (again c (EnvW c) theKit kpl kPlan kProg (St 0) [] σ objB d) d, Host.addrOf k⟩
-  obtain ⟨j, -, hpc, x, s, L, a1, a2, a3, -, a5⟩ := (serial_keccak hk (serial_pre R A hw)).along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (R.noLib _)) ⟨walkMachine (again c (EnvW c) theKit kpl kPlan kProg (St 0) [] σ objB d) d, Host.addrOf k⟩
+  obtain ⟨j, -, hpc, x, s, L, a1, a2, a3, -, a5⟩ := (serial_keccak hk (serial_pre R A hw)).along_trace ht (by rw [h0]; exact R.base) h0
   exact ⟨_, c.rt, c.S, k, _, t, j, x, s, L, R.walkLib, hk, ht, h0, hpc, a1, a2, a3, rfl, a5⟩
 
 #guard_axioms serial_keccak_met

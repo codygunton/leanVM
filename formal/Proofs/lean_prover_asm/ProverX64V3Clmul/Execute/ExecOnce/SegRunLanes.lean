@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.WalkMem (MemWalkKit WalkW fixedKit rowsHeld LanesO
 @[expose] public section
 
 /-- **`SegRunPostShared`, after an error with the steps' `Vec` whole.** -/
-def SegRunPostLanes [Kraken.Labels] (K : MemWalkKit) (V : ExecVocab) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat)
+def SegRunPostLanes [Host] (K : MemWalkKit) (V : ExecVocab) (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (plan : Plan) (prog : LeanIsaProgram) (threads : Nat)
     (x : WalkState GPow) (es : List Emit) (bl : List Region) (m m' : MachineData) : Prop :=
   SegRunPostShared K V rt S σ H plan prog threads x es bl m m' ∧ LanesOnErr m'.dmem (reg m .rdi) (reg m .r8)
 

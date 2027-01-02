@@ -170,11 +170,11 @@ theorem cut_le_block {st : Builder} {xs : List K} {first : Nat} {g : Nat → Bit
     exact Nat.lt_irrefl _ hpos
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region of the builder without flags is one of the entry's. -/
 theorem mem_aRs_none {r : BitVec 64 × Nat} (hr : r ∈ builderRegions (reg m0 .rdi) np up ups none st) :
     r ∈ aRs m0 st np up ups fp xs := by
@@ -231,7 +231,7 @@ theorem xn_pos (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) 
     rw [show unitNodes = 1024 from rfl]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The flags are apart from a range** of data memory none of the runtime's, of a byte at least: the
 entry's flags by the entry state, fresh ones because each was the runtime's or not data memory. -/
 theorem flags_apart {σ : RtState} {d : MachineData} {fl : BitVec 64 × Nat}
@@ -280,7 +280,7 @@ theorem builderWrites_xn (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fir
   · rw [builderRegions_congr _ _ _ _ _ hN hc] at hr
     exact ⟨r, List.mem_of_mem_tail hr, hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The bytes a model may write grow with its nodes**, for a model with the same leaves' count and cut. -/
 theorem builderWrites_mono {p : BitVec 64} {s s' : Builder} (hg : Builder.Grows s s')
     (hN : s'.numLeaves = s.numLeaves) (hc : s'.cut = s.cut) {a : BitVec 64}
@@ -308,7 +308,7 @@ theorem builderAt_of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fi
   rw [hs _ (xa_off h (xn_xa (slot_xn h hN hc hcj hjl hiw (by rwa [length_digestBytes] at ht))))]
   exact hnodes j i v hcj hjl hiw hv t ht
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The flags an initialized `OnceLock` holds are its. -/
 theorem onceLockAt_some_unique {d : DataMem} {q : BitVec 64} {f f' : BitVec 64 × Nat}
     (h : OnceLockAt d q (some f)) (h' : OnceLockAt d q (some f')) : f = f' := by
@@ -318,12 +318,12 @@ theorem onceLockAt_some_unique {d : DataMem} {q : BitVec 64} {f f' : BitVec 64 �
   obtain ⟨-, a2, b2, -⟩ := h'
   rw [BitVec.eq_of_toNat_eq (usizeAt_unique a1 a2), usizeAt_unique b1 b2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The entry's flags are one of its regions. -/
 theorem mem_aRs_flags {f : BitVec 64 × Nat} (hf : fp = some f) : f ∈ aRs m0 st np up ups fp xs := by
   subst hf; simp [aRs, builderRegions]
 
-omit [Kraken.Labels] in
+omit [Host] in
 set_option maxRecDepth 20000 in
 /-- The tables `absorb` reads are a byte at least each. -/
 theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide

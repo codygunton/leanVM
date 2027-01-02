@@ -100,7 +100,7 @@ theorem WrdR.keep {L : Lay} {rb wv stp fo : BitVec 64} {task : Nat} {m m' : Mach
     (e _ (by simp)).trans h.r15⟩
 
 /-- **A bit with a source** has its value. -/
-theorem bit_of_srcR [Kraken.Labels] {env : Env} {S : SState} {r o c r' o' c' : Nat} (hc : c < 64) (h : srcR S r o c = some (r', o', c')) :
+theorem bit_of_srcR [Host] {env : Env} {S : SState} {r o c r' o' c' : Nat} (hc : c < 64) (h : srcR S r o c = some (r', o', c')) :
     ((loadSym S.mem r o 8).eval env).getLsbD c = ((Sym.load r' o' 8).eval env).getLsbD c' := by
   unfold srcR srcT at h
   split at h

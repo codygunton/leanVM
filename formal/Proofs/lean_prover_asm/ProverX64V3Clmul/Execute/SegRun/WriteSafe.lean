@@ -113,7 +113,7 @@ theorem bytes_of_wordAt {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNa
   rw [UInt8.toNat_ofNat', Nat.pow_mul, ← hd]
 
 /-- A byte of a live block is safe. -/
-theorem safe_live [Kraken.Labels] {rt : Runtime} {σ' : RtState} {d : DataMem} (hat : RtAt rt σ' d)
+theorem safe_live [Host] {rt : Runtime} {σ' : RtState} {d : DataMem} (hat : RtAt rt σ' d)
     {b : BitVec 64 × Nat} (hb : b ∈ σ'.live) {i : Nat} (hi : i < b.2) :
     ByteSafe σ' (b.1 + BitVec.ofNat 64 i) := by
   refine ⟨hat.2.1.1 b hb i hi, fun ⟨l, hl, j, hj, he⟩ => ?_⟩

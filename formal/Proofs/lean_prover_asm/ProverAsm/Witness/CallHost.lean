@@ -30,7 +30,7 @@ public section
 /-! ## The addresses -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The address of a label as a number: a multiple of 16, not `0`. -/
 theorem at_window (hW : CallWindows) {l : Label} (hl : l ∈ callLabels) :

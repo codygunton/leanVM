@@ -35,11 +35,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove ProverAsm.Model.E
 def GotByte [Kraken.Labels] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 q
 
 /-- **The bytes that a run from `m0` must keep** (`RunSeg.same`), without the GOT slots. -/
-def SegKeep [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (q : BitVec 64) : Prop :=
+def SegKeep [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (q : BitVec 64) : Prop :=
   (m0.dmem.get? q).isSome ∧ ¬ HeapByte Z σ0 m0 q ∧ ¬ GotByte q
 
 /-- **What the run from `m0` holds**: `SegKeep`'s bytes and the hole, no block hidden, the threads of `m0`. -/
-def segSet [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : HoldSet where
+def segSet [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : HoldSet where
   F q := SegKeep Z σ0 m0 q ∨ InHole q
   L := []
   d₀ := m0.dmem
@@ -51,19 +51,19 @@ def LiveSrc (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
   ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → SrcByte σ0 m0 q
 
 /-- **The runtime `rt` whose invariant also says what a run from `m0` holds**, and where its live blocks come from. -/
-def segRt [Kraken.Labels] (rt : Runtime) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Runtime :=
+def segRt [Host] (rt : Runtime) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Runtime :=
   (rt.hold (segSet Z σ0 m0)).watch (LiveSrc σ0 m0)
 
 /-- The state `σ` at the runtime `segRt rt Z σ0 m0`. -/
-def segSt [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (σ : RtState) : RtState :=
+def segSt [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (σ : RtState) : RtState :=
   σ.hold (segSet Z σ0 m0)
 
 /-- The state `σ` at `m` holds it, at a call with `S` bytes of stack. -/
-abbrev SegHeld [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat) (σ : RtState)
+abbrev SegHeld [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat) (σ : RtState)
     (m : MachineData) : Prop := HeldAt (segSet Z σ0 m0) S σ m
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Z W : BitVec 64 → Prop} {σ0 σ σ' : RtState} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {Z W : BitVec 64 → Prop} {σ0 σ σ' : RtState} {m0 m m' : MachineData}
   {S : Nat} {G Rel : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)} {bl : List HeapBlock}
 
 /-- **A call at a watched runtime** is one at the runtime itself, in a state that meets `X`. -/
@@ -98,7 +98,7 @@ theorem gotByte_same {d d' : DataMem} (h : GotSlots σ d) (h' : GotSlots σ' d')
   obtain ⟨i, hi, rfl⟩ := range_offset hin
   exact ((h'.1 l hl).1.byte hi).trans ((h.1 l hl).1.byte hi).symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_none_of_some {d : DataMem} {q : BitVec 64} (h : (d.get? q).isSome) : ¬ (d.get? q).isNone := fun hn ↦ by
   rw [Option.isNone_iff_eq_none.mp hn] at h
   cases h
@@ -135,7 +135,7 @@ theorem runSeg_of_held (hu : HoleUnmapped m0.dmem) (hg0 : GotSlots σ0 m0.dmem) 
   same q hq := ((byte_cases Z σ0 m0 q).resolve_left hq).elim (gotByte_same hg0 hg) fun h ↦ hH.same q (.inl h)
   hole _ hh _ := hH.isNone (.inr hh) hh
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A call whose run has `RunSeg` gives the two clauses.** -/
 theorem RunSeg.clauses (h : RunSeg Z σ m σ' m') : NewLiveFrom σ m σ' ∧ HoleKept m m' :=
   ⟨fun b hb ↦ .inr (h.live b hb), h.hole⟩

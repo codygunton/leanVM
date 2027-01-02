@@ -22,7 +22,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {r : Nat} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {r : Nat} {m : MachineData}
 
 /-- **The claim's blocks keep their bytes** along the run, and a stretch keeps them. -/
 theorem LRun.claim_same (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {q : BitVec 64} (hq : InRegions (claimBlocks c.pb c.wb) q) : m.dmem.get? q = c.m0.dmem.get? q ∧ Keep c σ m.dmem q := by
@@ -61,7 +61,7 @@ theorem LRun.claim_same (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {q :
   have hf := h.fix_off he (.inr (.inr hrs))
   exact ⟨e, by rw [e]; exact hm, fun hown ↦ hf (.inl hown), fun hs ↦ o1 (he.stk_ret hs)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word given by its bytes. -/
 theorem word_of_leBytes {d : DataMem} {p : BitVec 64} {v : BitVec 64} (h : BytesAt d p (ProverAsm.Statement.leBytes 8 v.toNat)) : KeccakF.WordAt d p v := fun i hi ↦ by
   have hi : i < 8 := by simpa using hi

@@ -100,7 +100,7 @@ theorem word_eq {x y : E} (h0 : x.c0.lane.toNat = y.c0.lane.toNat)
     (LeanVM.Parameters.K.lane_injective (UInt64.toNat_inj.mp h2))
 
 /-- **A load of a word the cut's memory holds.** -/
-theorem load_word [Kraken.Labels] {E : Env} {r o n w : Nat} {b : BitVec 64} (hb : E.base r = b)
+theorem load_word [Host] {E : Env} {r o n w : Nat} {b : BitVec 64} (hb : E.base r = b)
     (h : WordAt E.mem0 (b + BitVec.ofNat 64 o) n w) :
     (Sym.load r o n).eval E = BitVec.ofNat 64 w := by
   show E.load r o n = _
@@ -116,7 +116,7 @@ theorem cellAt_written {d d' : DataMem} {a : BitVec 64} {y : Cell} {v : E} (hy :
   ⟨h0, h1, h2, wAgree hy.count hc, hs⟩
 
 /-- The old state's test (`cmpb $1, %r13b`): linked. -/
-theorem linked_eval [Kraken.Labels] {E : Env} {cs : CellState} (h : E.vars 48 = BitVec.ofNat 64 (stateCode cs)) :
+theorem linked_eval [Host] {E : Env} {cs : CellState} (h : E.vars 48 = BitVec.ofNat 64 (stateCode cs)) :
     (SBool.cmp .eq .W8 (.var 48) (.lit 1)).eval E = decide (cs = .linked) := by
   show CmpOp.apply .eq .W8 (E.vars 48) (BitVec.ofNat 64 1) = _
   rw [h]

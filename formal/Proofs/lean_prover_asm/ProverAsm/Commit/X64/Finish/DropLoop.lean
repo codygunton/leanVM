@@ -35,14 +35,14 @@ sym_walk wdC := run code (jumpTable code) dCuts dC.i dC.S
 
 /-- At `dH`: `j` levels done, the entry of level `j` at ghost 19, the entries left at 21, the
 outer box at 20. -/
-def PdH [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (up : BitVec 64) (ups : List (BitVec 64))
+def PdH [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (up : BitVec 64) (ups : List (BitVec 64))
     (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 20 = up ∧ ∃ j < ups.length, g 19 = up + BitVec.ofNat 64 (16 * j) ∧
     (g 21).toNat = ups.length - j ∧
     ∃ σ, RtIn rt σ0 m0 (Xd ups cnt fp n) σ d ∧ LiveIn σ0 σ (freedL ups cnt fp n j)
 
 /-- At `dC`: as `dH`, level `j`'s counters freed. -/
-def PdC [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (up : BitVec 64) (ups : List (BitVec 64))
+def PdC [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (up : BitVec 64) (ups : List (BitVec 64))
     (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ g 20 = up ∧ ∃ j < ups.length, g 19 = up + BitVec.ofNat 64 (16 * j) ∧
     (g 21).toNat = ups.length - j ∧

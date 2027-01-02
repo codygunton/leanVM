@@ -63,7 +63,7 @@ theorem bit_halves {nv j : Nat} (hj : j < 128) :
     rw [Nat.div_div_eq_div_mul, ← pow_add, show 64 + j % 64 = j by omega]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `testb $64, %r14b`: bit `6` of `j < 128` (R14). -/
 theorem bit6_eval {j : Nat} (h : env.regs .r14 = BitVec.ofNat 64 j) (hj : j < 128) :
@@ -83,7 +83,7 @@ theorem bit6_eval {j : Nat} (h : env.regs .r14 = BitVec.ofNat 64 j) (hj : j < 12
     show low .W8 (BitVec.ofNat 64 0) = 0#8 from rfl]
   exact key ⟨j, hj⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `shrx` by `j` (R14), then the low bit. -/
 theorem shrBit_eval {j x : Nat} (h : env.regs .r14 = BitVec.ofNat 64 j) (hx : x < 2 ^ 64) :
     BinOp.apply .and .W32 (BinOp.apply .shr .W64 (BitVec.ofNat 64 x) (env.regs .r14))

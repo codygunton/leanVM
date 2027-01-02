@@ -33,10 +33,10 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
-theorem topo_statics [Kraken.Labels] {i : Nat} (hi : i < ProverAsm.Runtime.topoBytes) :
+omit [Host] in
+theorem topo_statics [Host] {i : Nat} (hi : i < ProverAsm.Runtime.topoBytes) :
     ProverX64V3Clmul.Runtime.Statics (addrOf topologyLabel + BitVec.ofNat 64 i) :=
   .inl (inRange_of_lt _ hi)
 

@@ -82,7 +82,7 @@ theorem word_same {d d' : DataMem} {q : BitVec 64}
 call's stack stays data memory (`hs`), and its rows are the same (`hr`). `σ₁` has the heap's blocks live (`hl`) and owns
 no byte of the stack, the rows or the job (`hown`). A block that the heap gained is off the stack and the rows
 (`hb`). -/
-theorem sinkCallAt_change [Kraken.Labels] {rt : Runtime} {S : Nat} {sink : Sink} {J : BitVec 64 → Prop}
+theorem sinkCallAt_change [Host] {rt : Runtime} {S : Nat} {sink : Sink} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {σ σ₁ : RtState} {first : Nat} {xs : List K} {m : MachineData}
     {M' : DataMem} (hc : SinkCallAt rt S sink J H σ first xs m)
     (hs : ∀ q, scratchRet m S q → (M'.get? q).isSome)

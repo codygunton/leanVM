@@ -59,6 +59,7 @@ theorem region_table {m : MachineData} {S lo R A n : Nat} (hs : StackAt m S lo R
 def mNewT : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 16, rdx := 8, rcx := 8, r8 := 64 }
   dmem := dLv
+  fsBase := 0
 
 theorem stack_new : StackAt mNewT 0x1000 0x200FF008 0x20100008 where
   rsp := rfl
@@ -80,6 +81,7 @@ theorem newT_pre : ProverAsm.Contract.Commit.Merkle.NewPre (wrt 64) 0x1000 sT 16
 def mLeafT : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0x20020000, rdx := 16, rcx := 0x20002000, r8 := 2 }
   dmem := dLv
+  fsBase := 0
 
 theorem stack_leaf : StackAt mLeafT (Keccak.leafHashStack 64) 0x200F0008 0x20100008 where
   rsp := rfl

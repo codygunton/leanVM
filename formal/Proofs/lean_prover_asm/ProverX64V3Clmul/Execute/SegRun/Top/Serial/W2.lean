@@ -52,7 +52,7 @@ end
 public section
 
 /-- The test of a count that is not `0`. -/
-theorem nz_eval [Kraken.Labels] {E : Env} {j : Nat}
+theorem nz_eval [Host] {E : Env} {j : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0))).eval E = false) :
     E.vars j = 0#64 := by
   simpa only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, BitVec.and_self,

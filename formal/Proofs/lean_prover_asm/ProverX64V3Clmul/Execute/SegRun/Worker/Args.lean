@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Execute.SegRun
 
 public section
 
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 omit [GPowTable T] [SharedGPowTable T] in
 theorem Call.ha_mem : (c.ha.ptr, 48 * c.p.args.length) ∈ c.reads := by

@@ -161,10 +161,10 @@ theorem Ok.mallocEff (hy : Ok y) (hA : At2 k y.x.m0 224 y.x.Out (Hx y) A P g st 
     ∃ σ, RtPre y.x.rt y.x.S' σ st1.data ∧ (∀ {b : BitVec 64 × Nat}, b ∈ bs → ∀ p, InRange b.1 b.2 p →
         ¬ Rc y.x σ (fun _ ↦ False) st1.data p) ∧
       ∀ st2 : MachineState, (∃ σ', Allocated y.x.rt y.x.S' σ σ' st1.data st2.data (reg st2.data .rax)
-          (reg st1.data .rdi).toNat (MallocAligned (reg st1.data .rdi).toNat)) →
+          (reg st1.data .rdi).toNat (MallocAligned (reg st1.data .rdi).toNat) Host.refuses) →
         (∀ {B : Cut2} {g' : Nat → BitVec 64} {p : Nat}, CallEff (A.envAt k g st.data) y.x.Out y.x.m0 B g' p []
           (Rc y.x σ (fun _ ↦ False) st1.data) st1.data st2.data (rtRel y.x.own)) ∧
-        ((reg st2.data .rax = 0 ∧ RtNow y.x bs st2.data.dmem) ∨
+        ((reg st2.data .rax = 0 ∧ RtNow y.x bs st2.data.dmem ∧ Host.refuses) ∨
           (reg st2.data .rax ≠ 0 ∧ MallocAligned (reg st1.data .rdi).toNat (reg st2.data .rax) ∧
             RtNow y.x ((reg st2.data .rax, (reg st1.data .rdi).toNat) :: bs) st2.data.dmem)) := by
   have hx := hy.x

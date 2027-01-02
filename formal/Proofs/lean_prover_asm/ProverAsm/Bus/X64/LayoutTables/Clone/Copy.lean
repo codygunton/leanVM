@@ -35,7 +35,7 @@ def edgesOf : Node → List Node
 
 /-- **The copy so far**: the runtime at `σ`; the tree `t`, a root at height `h`, in memory; the
 call's new live blocks (newest first) the tree's and the spare blocks `xs`. -/
-def Built [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+def Built [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (d : MachineData) (h : Nat) (t : Node) (xs : List (BitVec 64 × Nat)) : Prop :=
   RtOk rt σ0 m0 σ d ∧ NodeAt d.dmem h none t ∧ ∃ bs, bs.Perm (xs ++ t.blocks) ∧
     σ.live.Perm (bs ++ σ0.live) ∧ ∀ b ∈ bs, NewBlk σ0 m0 σ d b.1 b.2
@@ -47,7 +47,7 @@ def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : Rt
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ClonePost rt S σ0 h n m0 st.data) ∨ Stp st
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData} {h : Nat} {t : Node}
+variable [Host] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData} {h : Nat} {t : Node}
   {xs : List (BitVec 64 × Nat)}
 
 /-- **A byte of the copy's blocks or the spare ones** was the runtime's or not data memory at the

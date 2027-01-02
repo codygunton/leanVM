@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 /-- **A state of `E` at the place `n`, inside the call of `e` that `r` makes at `u`**: the call has not returned up to `n`. -/
-def StopInCall [Kraken.Labels] {γ : Type _} (r : Nat → MachineState) (E : MachineState → Prop) (e : Int64) (P : γ → MachineData → Prop) (Q : γ → MachineData → MachineData → Prop) (u n : Nat) : Prop :=
+def StopInCall [Host] {γ : Type _} (r : Nat → MachineState) (E : MachineState → Prop) (e : Int64) (P : γ → MachineData → Prop) (Q : γ → MachineData → MachineData → Prop) (u n : Nat) : Prop :=
   u ≤ n ∧ E (r n) ∧ ∃ g, Entered r e P u g ∧ ∀ j, u ≤ j → j ≤ n → ¬ Returned (Q g) (r u).data (r j)
 
 /-- **No place up to `n` is in `A`.** -/
@@ -66,7 +66,7 @@ theorem StopInCall.endsIn {s0 : MachineState} (h : StopInCall r E e P Q u n) (ht
 
 omit [Host] in
 /-- **The first end of a call of `r`**: its return, or a stop inside it. Before it there is no return and no state of `E`. -/
-theorem first_end [Kraken.Labels] {g : γ} (hu : Entered r e P u g) (hx : ∃ j, u ≤ j ∧ (Returned (Q g) (r u).data (r j) ∨ E (r j))) :
+theorem first_end [Host] {g : γ} (hu : Entered r e P u g) (hx : ∃ j, u ≤ j ∧ (Returned (Q g) (r u).data (r j) ∨ E (r j))) :
     ∃ j, u ≤ j ∧ (Returned (Q g) (r u).data (r j) ∨ StopInCall r E e P Q u j) ∧ ∀ i, u ≤ i → i < j → ¬ Returned (Q g) (r u).data (r i) ∧ ¬ E (r i) := by
   classical
   obtain ⟨h1, h2⟩ := Nat.find_spec hx

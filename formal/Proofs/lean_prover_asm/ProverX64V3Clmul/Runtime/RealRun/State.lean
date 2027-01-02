@@ -138,7 +138,7 @@ theorem offStack_of {s : Stop} {S : Nat} {rs : List (BitVec 64 × Nat)} (h : off
     ∀ p, InRegions rs p → ¬ scratchRet s.data S p := fun p hp hs ↦
   regionsApart_of h p hp ⟨_, List.mem_singleton_self _, by rwa [scratchRet, Stop.rsp_data] at hs⟩
 
-theorem offCallGot_of [Kraken.Labels] {rs : List (BitVec 64 × Nat)} (h : offCallGotB rs = true) :
+theorem offCallGot_of [Host] {rs : List (BitVec 64 × Nat)} (h : offCallGotB rs = true) :
     ∀ p, InRegions rs p → ¬ CallGot p := by
   rintro p hp ⟨l, hl, hin⟩
   exact regionsApart_of h p hp ⟨(gotAddr l, 8), List.mem_map.mpr ⟨l, hl, rfl⟩, hin⟩
@@ -160,7 +160,7 @@ theorem inRange_of_eq_add {g q : BitVec 64} {i : Nat} (hi : i < 8) (h : InRange 
   unfold InRange at *
   bv_omega
 
-theorem staticsGot_of [Kraken.Labels] (h : staticsGotB = true) : StaticsGot := by
+theorem staticsGot_of [Host] (h : staticsGotB = true) : StaticsGot := by
   intro q hq l hl i hi hin
   refine regionsApart_of h q ?_ ⟨(gotAddr l, 8), List.mem_map.mpr ⟨l, hl, rfl⟩, inRange_of_eq_add hi hin⟩
   rcases hq with (hq | hq | hq) | ⟨l', hl', hq⟩

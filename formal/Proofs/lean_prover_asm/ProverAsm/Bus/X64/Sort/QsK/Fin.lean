@@ -174,7 +174,7 @@ end
 /-! ## The equal partition's end -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The right part's start, `v + 16 (k + 1)`. -/
 theorem ev_vR {kk : Nat} (e30 : E.vars 30 = BitVec.ofNat 64 kk) (hk : 16 * (kk + 1) < 2 ^ 64) :
@@ -347,7 +347,7 @@ end
 /-! ## The recursive call -/
 
 section
-variable [Kraken.Labels] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+variable [Host] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
   (m0 : MachineData)
 
 /-- **After the call on the left part**: the slice `pre ++ cur`, `pre` done and ending with the pivot (ghost 41),
@@ -361,7 +361,7 @@ def PRq (n0 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_cntA {kk : Nat} (e30 : E.vars 30 = BitVec.ofNat 64 kk) (hk : 16 * kk < 2 ^ 64) :
     cntA.eval E = E.vars 20 + BitVec.ofNat 64 (16 * kk) := by
@@ -639,7 +639,7 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
 end
 
 
-theorem ev_ge33 [Kraken.Labels] {E : Env} {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+theorem ev_ge33 [Host] {E : Env} {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (ge33 x).eval E = decide (33 ≤ n) := by
   show (!(lt33 x).eval E) = _
   rw [ev_lt33 hx hn]

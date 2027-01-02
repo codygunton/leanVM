@@ -116,10 +116,10 @@ theorem pm_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → St
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hst _ (.inr ⟨hpc.1, by
+  · exact .done _ (.inl (.inr (hst _ ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
       show BitVec.ofNat 64 8 ≠ 0
-      decide⟩))))
+      decide⟩, (hcase.elim (·.2.2) fun h => absurd (by simpa [SBool.eval, Sym.eval, eq64, and64] using hc.1 : g 26 = 0) h.1)⟩)))
   · have hcA := hc.1; have hcz := hc.2.2.1
     have h16 : ¬ sizes.length < 16 := by simpa [SBool.eval, Sym.eval, ult64, h3] using hcA
     have hz : g 26 ≠ 0#64 := by

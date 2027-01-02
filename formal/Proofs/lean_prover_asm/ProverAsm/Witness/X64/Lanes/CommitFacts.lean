@@ -77,7 +77,7 @@ theorem or_eq_add {B h : Nat} (hB : B % 64 = 0) (hh : h < 64) : B ||| h = B + h 
   exact this
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_shl12 (x : Sym) : (Sym.bin .shl .W64 x (.lit 12)).eval env = x.eval env <<< 12 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]; rfl

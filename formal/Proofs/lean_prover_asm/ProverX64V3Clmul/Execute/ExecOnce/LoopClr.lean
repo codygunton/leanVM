@@ -63,7 +63,7 @@ theorem and_pred_testBit {m b : Nat} (hb : m.testBit b = true) (hlow : ∀ j < b
     rw [he, Bool.and_self, decide_eq_true (show i ≠ b by omega), Bool.and_true]
 
 section
-variable [Kraken.Labels] {E : Env} {m : Nat}
+variable [Host] {E : Env} {m : Nat}
 
 theorem clrS_eval (h : E.vars 125 = BitVec.ofNat 64 m) (h0 : m ≠ 0) (hm : m < 2 ^ 16) :
     clrS.eval E = BitVec.ofNat 64 (m &&& (m - 1)) := by

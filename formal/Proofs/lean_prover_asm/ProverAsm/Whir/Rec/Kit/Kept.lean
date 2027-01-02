@@ -67,30 +67,30 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 : MachineData}
   {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem line_region {i : Nat} (hi : i < T) (h : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) : InRegions (sc.regions T) q :=
   ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cell_region {i : Nat} (hi : i < T) (h : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : InRegions (sc.regions T) q :=
   ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapped_in {d : DataMem} {a : BitVec 64} {n : Nat} (hm : Mapped d a n) (h : InRange a n q) : (d.get? q).isSome := by
   have := hm _ h
   rwa [eq_add_off] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a live block is data memory and not the runtime's. -/
 theorem live_byte {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hq : InRange b.1 b.2 q) : (d.get? q).isSome ∧ ¬ σ.own q := by
   refine ⟨mapped_in (h.2.2 b hb).1 hq, ?_⟩
   have := h.1 b hb _ hq
   rwa [eq_add_off] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two live blocks with a common byte are one. -/
 theorem live_eq {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : BitVec 64 × Nat} (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hq : InRange b.1 b.2 q) (hq' : InRange b'.1 b'.2 q) : b = b' :=
   Classical.byContradiction fun hne ↦ live_not_both h hb hb' hne hq hq'
@@ -201,7 +201,7 @@ end
 /-! ## What a cut has of the bytes -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines' lines'' : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {f f' : Nat} {q : BitVec 64}
 
 local notation "Kept'" => CallKept rt S σ T pool wp tb cell sc
@@ -323,7 +323,7 @@ theorem _root_.ProverAsm.Contract.Whir.CallKept.rule (H : Home rt S σ T pool wp
   rw [h.rsp, H.sub hS]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word that keeps its bytes. -/
 theorem word_keep {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hs : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : WordAt d' a n v := h.of_agree hs
 

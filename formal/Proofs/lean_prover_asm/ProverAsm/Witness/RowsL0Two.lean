@@ -89,7 +89,7 @@ def rsL : List (BitVec 64 × Nat) := [(off rL 256, 24), (pkL, 72), (msgL, 524288
 def liveL : List (BitVec 64 × Nat) := [(msgL, 524288), (nodesL, 524256), (evL, 1224), (tbL, 104448), (grpL, 128)]
 
 /-- The runtime's state: `sT` with the call's blocks live. -/
-def sL [Kraken.Labels] [End] : RtState := { sT with live := liveL ++ sT.live }
+def sL [Host] [End] : RtState := { sT with live := liveL ++ sT.live }
 
 /-- **The model library's runtime**, its invariant without the live blocks. -/
 def rtL : Runtime where
@@ -108,12 +108,13 @@ def rtL : Runtime where
     exact ⟨rfl, rfl⟩
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- The state at the group's return. -/
 def mL (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000 }
   dmem := dT G C esL
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -202,7 +203,7 @@ theorem run_quiet : (∀ p ∈ tabParts runLayersTables, Quiet p.1 ∧ p.2.1 + p
     exact tables_quiet.2.sublist ((List.sublist_append_left _ _).map _)
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {S : Nat}
+variable [Host] [End] {G C : Label → Nat} {S : Nat}
 
 theorem uL (i : Nat) (h : i < wsL.length) : UsizeAt (dT G C esL) (wsL[i]'h).1 (wsL[i]'h).2 :=
   usizeAt_of (dT_holds data_l0 ((wsL[i]'h).1, 8, w (wsL[i]'h).2)
@@ -226,9 +227,9 @@ theorem regs_l0 (hF : HostFacts G C) :
   .append hF (area_regs (by decide +kernel) (by unfold Apart; decide +kernel)) (by decide +kernel)
     (parts_regs hF (fun p hp => (run_quiet.1 p hp).1) (fun p hp => (run_quiet.1 p hp).2) run_quiet.2 (by decide)) run_quiet.1
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- A thread's own bytes. -/
-theorem tls_at [Kraken.Labels] (hT : ThreadFacts C) {i : Nat} (hi : i < 2) {q : BitVec 64} (h : TlsByte (scW C) i q) :
+theorem tls_at [Host] (hT : ThreadFacts C) {i : Nat} (hi : i < 2) {q : BitVec 64} (h : TlsByte (scW C) i q) :
     (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) ∨ (0x10000390 ≤ q.toNat ∧ q.toNat < 0x10000428) := by
   rcases h with h | h
   · have h : InRange (scratchCell (tbE i) (C scratchDtpoffLabel)) scratchCellBytes q := h

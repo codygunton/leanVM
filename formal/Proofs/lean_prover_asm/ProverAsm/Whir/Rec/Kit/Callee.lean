@@ -38,14 +38,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64} {ts rs : List (BitVec 64 × Nat)}
 
 local notation "Kept'" => CallKept rt S σ T pool wp tb cell sc
 local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks ps m0
 local notation "Ro'" => RoAt S σ T pool wp tb cell sc blocks ps m0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_lt' {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]

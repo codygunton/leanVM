@@ -109,7 +109,7 @@ structure AtSource [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineDa
   mem : ∀ q, s.data.dmem.get? q = st.data.dmem.get? q
 
 /-- **The regions that a task's head reads**: they do not wrap, and are off the claim's stack. -/
-structure WinReads [Kraken.Labels] {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (N : Nat) (d : DataMem)
+structure WinReads [Host] {κ : SrcKind} (y : GJob κ) (m0 : MachineData) (N : Nat) (d : DataMem)
     (Rd : BitVec 64 → Prop) : Prop where
   pass : Mapped d y.pass 193 ∧ NoWrap y.pass 193
   recd : Mapped d y.win 40 ∧ NoWrap y.win 40
@@ -119,7 +119,7 @@ structure WinReads [Kraken.Labels] {κ : SrcKind} (y : GJob κ) (m0 : MachineDat
     ¬ scratchRet m0 N q ∧ Rd q
 
 /-- The environment of a task's head. -/
-def envTW [Kraken.Labels] {κ : SrcKind} (y : GJob κ) (m0 d : MachineData) : Env :=
+def envTW [Host] {κ : SrcKind} (y : GJob κ) (m0 d : MachineData) : Env :=
   { Env.ofMachine d [(fr m0 0, 520), (y.pass, 193), (y.win, 40), (y.basep, 8), (addrOf srcTable, 16)] with
     roRegions := [1, 2, 3, 4] }
 
@@ -157,7 +157,7 @@ theorem GJob.parts_mod (h : y.gp.numNtts % 8 = 0) : y.stageLen % 8 = 0 ∧ y.scr
   | replicas => exact ⟨rfl, e⟩
 
 /-- **The pass's words that the closure reads on the way to its loop over tasks.** -/
-theorem GJob.Inv.whead [Kraken.Labels] {d : DataMem} (h : y.Inv d) (hκ : κ ≠ .lanes) :
+theorem GJob.Inv.whead [Host] {d : DataMem} (h : y.Inv d) (hκ : κ ≠ .lanes) :
     WordAt d (y.pass + BitVec.ofNat 64 160) 8 y.stageLen ∧ WordAt d (y.pass + BitVec.ofNat 64 32) 8 0 ∧
       d.get? (y.pass + BitVec.ofNat 64 192) = some (if y.stream then 1 else 0) := by
   obtain ⟨⟨-, -, -, -, -, hw, hs, -⟩, -⟩ := h
@@ -173,7 +173,7 @@ theorem GJob.Inv.whead [Kraken.Labels] {d : DataMem} (h : y.Inv d) (hκ : κ ≠
 
 /-- **The words that a task's head reads**: the first block and a block's rows in the pass, the window's row width and
 its first row in the window's record. -/
-theorem GJob.Inv.wtask [Kraken.Labels] {d : DataMem} (h : y.Inv d) :
+theorem GJob.Inv.wtask [Host] {d : DataMem} (h : y.Inv d) :
     WordAt d (y.pass + BitVec.ofNat 64 104) 8 y.gp.firstBlock ∧ WordAt d (y.pass + BitVec.ofNat 64 128) 8 y.gp.B ∧
       WordAt d (y.pass + BitVec.ofNat 64 0) 8 y.src.tag ∧ WordAt d (y.win + BitVec.ofNat 64 16) 8 y.gp.numNtts ∧
       WordAt d (y.win + BitVec.ofNat 64 24) 8 y.gp.firstRow := by
@@ -185,7 +185,7 @@ theorem GJob.Inv.wtask [Kraken.Labels] {d : DataMem} (h : y.Inv d) :
     ProverAsm.Bus.X64.wordAt_of_usizeAt w4⟩
 
 /-- **The alignment word is 0** for a length that is a multiple of 8 and an address that is one of 64. -/
-theorem alignS_eight [Kraken.Labels] {env : Env} {len addr : Sym} (hl : (len.eval env).toNat % 8 = 0)
+theorem alignS_eight [Host] {env : Env} {len addr : Sym} (hl : (len.eval env).toNat % 8 = 0)
     (ha : (addr.eval env).toNat % 64 = 0) : (alignS len addr).eval env = 0#64 := by
   show BinOp.apply .or .W64 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (len.eval env)) (BitVec.ofNat 64 7))
     (BinOp.apply .and .W32 (addr.eval env) (BitVec.ofNat 64 56)) = _

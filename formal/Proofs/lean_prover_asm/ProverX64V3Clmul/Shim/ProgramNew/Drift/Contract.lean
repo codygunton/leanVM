@@ -51,7 +51,7 @@ def med3Label : Label :=
 /-! ## The slice and the scratch -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What a sort of the slice at RDI (`n` entries) with the scratch at RDX (`k` entries, RCX) writes. -/
 def SlScr (m : MachineData) (n : Nat) (p : BitVec 64) : Prop :=
@@ -89,7 +89,7 @@ def DriftSpec [Host] (rt : Runtime) (S : Nat) (eager : Bool) : Prop :=
 /-! ## `quicksort` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `quicksort(v, len, scratch, k, limit, ancestor)`'s entry: `xs` at RDI, `len ≤ 2^14` (RSI), the
 scratch at RDX of `k ≥ len` entries (RCX) data memory, the limit (`R8D`) at most `L`; the ancestor

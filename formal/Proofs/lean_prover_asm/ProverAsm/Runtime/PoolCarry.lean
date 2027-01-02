@@ -17,14 +17,14 @@ open NativeRustcX64 LocalJob ProverAsm.Statement.Commit.X64
 
 @[expose] public section
 
-variable [Kraken.Labels] {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {σ σ' : RtState} {d d' : DataMem}
+variable [Host] {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {σ σ' : RtState} {d d' : DataMem}
 
 /-- **The bytes that a pool ready for a dispatch fixes**, whatever its workers do meanwhile, but the `Pool`'s own: the
 statics that a dispatch reads, the panic counter, and with two threads the dispatcher's entry of the workers' array. -/
 def PoolFixed (T : Nat) (wp cell q : BitVec 64) : Prop :=
   DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨ 2 ≤ T ∧ InRange wp workerBytes q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The `Pool`'s words between two dispatches**: its locks free, no panic held, its workers' array, no gate open. -/
 def PoolWords (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
   WordAt d (p + BitVec.ofNat 64 poolDispatchLock) 5 0 ∧ WordAt d (p + BitVec.ofNat 64 poolPanicLock) 5 0 ∧
@@ -32,7 +32,7 @@ def PoolWords (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
     WordAt d (p + BitVec.ofNat 64 poolWorkersLen) 8 T ∧
     ∃ v, entryClosed ≤ v ∧ WordAt d (p + BitVec.ofNat 64 poolEntry) 8 v
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The words of a `Pool` that is kept. -/
 theorem PoolWords.keep (h : PoolWords p wp T d) (ha : ∀ q, InRange p poolBytes q → d'.get? q = d.get? q) :
     PoolWords p wp T d' := by
@@ -48,7 +48,7 @@ theorem PoolPre.words {it : BitVec 64} (h : PoolPre p wp T it cell σ d) : PoolW
   ⟨h.pool.2.2.2.2.1, h.pool.2.2.2.2.2.1, h.pool.2.2.2.2.2.2.1, h.pool.2.2.2.2.2.2.2.1, h.pool.2.2.2.2.2.2.2.2.1,
     h.closed⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An entry of the array lies in it. -/
 theorem entry_inRange {i o j : Nat} (hi : i < T) (hj : o + j < workerBytes) :
     InRange wp (workerBytes * T) (wp + BitVec.ofNat 64 (workerBytes * i + o) + BitVec.ofNat 64 j) := by
@@ -59,7 +59,7 @@ theorem entry_inRange {i o j : Nat} (hi : i < T) (hj : o + j < workerBytes) :
     BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An array that is kept. -/
 theorem Woken.of_kept {thr : Nat → BitVec 64}
     (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) : Woken T wp thr d d' := fun i _ hi ↦ by
@@ -70,7 +70,7 @@ theorem Woken.of_kept {thr : Nat → BitVec 64}
     exact congrArg _ (wordOf_congr fun k hk ↦ h _ (entry_inRange (o := 0) hi (by unfold workerBytes; omega)))
   exact ⟨fun ho ↦ ⟨wordAt_congr ho eo, eh⟩, fun hn ho ↦ absurd (wordAt_congr ho fun k hk ↦ (eo k hk).symm) hn⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two changes of the array, one after the other. -/
 theorem Woken.trans {thr : Nat → BitVec 64} {d1 : DataMem} (h : Woken T wp thr d d1) (h' : Woken T wp thr d1 d') :
     Woken T wp thr d d' := fun i h0 hi ↦ by
@@ -81,7 +81,7 @@ theorem Woken.trans {thr : Nat → BitVec 64} {d1 : DataMem} (h : Woken T wp thr
   · exact (b1 hm).2.trans (a2 hw hm)
   · exact b2 hm hw'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A worker started now had started before**, with the same handle, or it has its record as handle; the dispatcher's
 entry is as before. -/
 theorem Woken.started {thr : Nat → BitVec 64} (h : Woken T wp thr d d')
@@ -104,7 +104,7 @@ theorem Woken.started {thr : Nat → BitVec 64} (h : Woken T wp thr d d')
     · exact .inl ⟨hd, ((h i hp hi).1 hd).2⟩
     · exact .inr ⟨hp, (h i hp hi).2 hd hw⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The pool's memory grows by records only**: a byte of it now is one of it before, or of the record of a worker
 other than the dispatcher. -/
 theorem PoolMem.back {thr : Nat → BitVec 64} (h : 2 ≤ T → Woken T wp thr d d')

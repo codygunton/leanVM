@@ -51,7 +51,7 @@ structure RebT (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep m
 /-- After the `malloc` of the rows built. -/
 def AtNM (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep maxG nl n : Nat) (ps : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 54 = 0 ∨ ∃ L cap cs, RebT rt σ0 m0 N start deep maxG nl n ps L cap cs g d
+  (g 54 = 0 → Host.refuses) ∧ (g 54 = 0 ∨ ∃ L cap cs, RebT rt σ0 m0 N start deep maxG nl n ps L cap cs g d)
 
 /-- **Before the dispatch.** -/
 def AtNT (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep maxG nl n : Nat) (ps : List Nat)
@@ -65,7 +65,7 @@ end
 public section
 
 /-- `size_fits'` where the code's byte tests are in registers that hold anything above. -/
-theorem size_fits'' [Kraken.Labels] {env : Env} {a y : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_fits'' [Host] {env : Env} {a y : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63)
     (h : (SBool.cmp .eq .W8 (.bin .or .W8
       (.bin .merge .W8 y (.ite (.and
@@ -175,6 +175,7 @@ theorem nE_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
         (61, .bin .shl .W64 (.lit 1) (.var 57))]) (j := 54) (lim := [(0, 0, 608)])
       (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl
       (by decide +kernel) fun d2 g' hg' hdf2 hs hres => ?_
+    refine ⟨fun h0 => ProverAsm.Runtime.cause_of_null hres h0, ?_⟩
     rcases hres with ⟨h0, -⟩ | ⟨h0, hb⟩
     · exact .inl h0
     have hk : ∀ j ∈ keepI, g' j = g j := fun j hj => by
@@ -218,14 +219,14 @@ theorem nM_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Rebuilt rt S σ0 N s
       (AtNT rt σ0 m0 N start deep maxG nl n ps) g st' (rtRel σ0.own)) st := by
   have hc : Std1 nM = true := by decide +kernel
   refine At2.walk hp hA (cuts := [583]) (jt := jtR) wNM ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, ht, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st1 ⟨hm, ht, hpc⟩ => ?_, fun st1 ⟨hm, hc0, hpc⟩ => ?_, trivial⟩
   · have h0 : g 54 ≠ 0 := fun h => by
       have h1 := ht.1
       change (!_) = true at h1
       rw [Bool.not_eq_true'] at h1
       have := (zero_test (env := nM.envAt k g st.data) (.var 54) h1).mpr h
       cases this
-    obtain ⟨L, cap, cs, hT⟩ := hA.p.resolve_left h0
+    obtain ⟨L, cap, cs, hT⟩ := hA.p.2.resolve_left h0
     have hok : edgeOk2 [] nM nT 7 wNM.S0 [(0, 0, 608)] = true := by decide +kernel
     obtain ⟨h1, hs⟩ := hT.toRebC.leaf hW hS hA hc (by decide) hm (edgeOk2_within hok)
       (g' := gOf [] (nM.envAt k g st.data)) fun j hj => ghostsKept_gOf (by decide +kernel) hj
@@ -242,7 +243,7 @@ theorem nM_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Rebuilt rt S σ0 N s
     omega
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (hA.p.1 ((zero_test (.var 54) ((Bool.not_eq_false' _).mp hc0.1)).mp rfl))))
 
 /-- **From the last record to the dispatch.** -/
 theorem buf_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)

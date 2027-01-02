@@ -29,7 +29,7 @@ sym_walk wBack := run ProverX64V3Clmul.Execute.ExecuteExecute.code ProverX64V3Cl
 sym_walk wEnd := run ProverX64V3Clmul.Execute.ExecuteExecute.code ProverX64V3Clmul.Execute.ExecuteExecute.jumpTargets [] 12 endS
 
 /-- **What is left after a code freed the blocks `bs`**, from the memory `d` with the runtime at `σ` to `d'` at `σ'`. It wrote the stack `Stk` too. -/
-structure Freed [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (bs : List HeapBlock) (σ σ' : RtState) (d d' : DataMem) : Prop where
+structure Freed [Host] (rt : Runtime) (Stk : BitVec 64 → Prop) (bs : List HeapBlock) (σ σ' : RtState) (d d' : DataMem) : Prop where
   inv : rt.Inv σ' d'
   apart : LiveApart σ' d'
   got : GotSlots σ' d'
@@ -41,11 +41,11 @@ structure Freed [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (bs : 
   kept : ∀ q, (d.get? q).isSome → (d'.get? q).isSome ∨ σ.own q ∨ ∃ b ∈ bs, InRange b.1 b.2 q
   hole : ∀ q, InHole q → (d.get? q).isNone → (d'.get? q).isNone
 
-theorem Freed.refl [Kraken.Labels] {rt : Runtime} {Stk : BitVec 64 → Prop} {σ : RtState} {d : DataMem} (h1 : rt.Inv σ d) (h2 : LiveApart σ d) (h3 : GotSlots σ d) : Freed rt Stk [] σ σ d d :=
+theorem Freed.refl [Host] {rt : Runtime} {Stk : BitVec 64 → Prop} {σ : RtState} {d : DataMem} (h1 : rt.Inv σ d) (h2 : LiveApart σ d) (h3 : GotSlots σ d) : Freed rt Stk [] σ σ d d :=
   ⟨h1, h2, h3, ⟨rfl, rfl⟩, fun _ h ↦ h, fun _ h ↦ .inl h, fun _ h ↦ .inl h, fun _ _ ↦ rfl, fun _ h ↦ .inl h, fun _ _ h ↦ h⟩
 
 /-- **A code wrote the stack first**: `d` to `d1`. -/
-theorem Freed.after [Kraken.Labels] {rt : Runtime} {Stk Stk1 : BitVec 64 → Prop} {bs : List HeapBlock} {σ σ' : RtState} {d d1 d2 : DataMem} (h : Freed rt Stk1 bs σ σ' d1 d2) (hk : NativeRustcX64.Kept d d1) (hs : SameOutside d d1 Stk)
+theorem Freed.after [Host] {rt : Runtime} {Stk Stk1 : BitVec 64 → Prop} {bs : List HeapBlock} {σ σ' : RtState} {d d1 d2 : DataMem} (h : Freed rt Stk1 bs σ σ' d1 d2) (hk : NativeRustcX64.Kept d d1) (hs : SameOutside d d1 Stk)
     (hsub : ∀ q, Stk1 q → Stk q) (hm : ∀ q, Stk q → (d.get? q).isSome) : Freed rt Stk bs σ σ' d d2 := by
   have back : ∀ q, (d1.get? q).isNone → (d.get? q).isNone := fun q hq ↦ Option.isNone_iff_eq_none.2 (Option.not_isSome_iff_eq_none.1 fun hx ↦ ProverAsm.Runtime.not_none_of_some (hk q hx) hq)
   refine ⟨h.inv, h.apart, h.got, h.threads, h.live, h.keeps, fun q hq ↦ (h.own q hq).imp_right (Or.imp_left (back q)), fun q hq ↦ ?_, fun q hq ↦ h.kept q (hk q hq), fun q hq hx ↦ h.hole q hq ?_⟩

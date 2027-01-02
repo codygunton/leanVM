@@ -21,36 +21,36 @@ open ProverAsm.Model.Segments
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {X : PredX} {a1 a2 : Start} {o : Nat}
+variable [Host] {c : Ctx} {X : PredX} {a1 a2 : Start} {o : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem predTo_succ : predTo X a1 a2 (o + 1) = (predTo X a1 a2 o).bind fun args ↦
     (predictOffset X.u.1 a1 a2 X.f1 o).map fun a ↦ args ++ a.toList := by
   unfold predTo
   rw [List.range_succ, List.foldl_append]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An offset that refuses. -/
 theorem predTo_stop (h : predictOffset X.u.1 a1 a2 X.f1 o = none) : predTo X a1 a2 (o + 1) = none := by
   rw [predTo_succ, h]
   cases predTo X a1 a2 o <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An offset passed over. -/
 theorem predTo_skip {a : List Arg} (h : predTo X a1 a2 o = some a)
     (h' : predictOffset X.u.1 a1 a2 X.f1 o = some none) : predTo X a1 a2 (o + 1) = some a := by
   rw [predTo_succ, h, h']
   simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An offset that gives an argument. -/
 theorem predTo_push {a : List Arg} {x : Arg} (h : predTo X a1 a2 o = some a)
     (h' : predictOffset X.u.1 a1 a2 X.f1 o = some (some x)) : predTo X a1 a2 (o + 1) = some (a ++ [x]) := by
   rw [predTo_succ, h, h']
   simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A refusal stays. -/
 theorem predTo_none (h : predTo X a1 a2 o = none) {k : Nat} (hk : o ≤ k) : predTo X a1 a2 k = none := by
   induction k, hk using Nat.le_induction with
@@ -60,7 +60,7 @@ theorem predTo_none (h : predTo X a1 a2 o = none) {k : Nat} (hk : o ≤ k) : pre
 /-! ## One offset -/
 
 section
-omit [Kraken.Labels]
+omit [Host]
 variable {m : ProverAsm.Model.Execute.Mem GPow} {f1 : List Cell} {k1 k2 : Cell}
 
 /-- The offset holds an argument of the loop. -/

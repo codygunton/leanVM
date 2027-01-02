@@ -24,14 +24,14 @@ namespace Wr
 @[expose] public section
 
 /-- The function's state between its walks. -/
-structure St [Kraken.Labels] (B : Nat) (sv : List (Nat × BitVec 64)) (rt : Runtime) (S : Nat) (σ0 : RtState) (a : BitVec 64) (m0 : MachineData)
+structure St [Host] (B : Nat) (sv : List (Nat × BitVec 64)) (rt : Runtime) (S : Nat) (σ0 : RtState) (a : BitVec 64) (m0 : MachineData)
     (σ : RtState) (m : MachineData) : Prop where
   run : Run rt σ0 σ (WrF S a m0) m0 m
   df : m.df = false
   saved : Saved B m0 sv m
 
 /-- A walk's environment. -/
-def envS [Kraken.Labels] (B : Nat) (m0 : MachineData) (ws rs : List (BitVec 64 × Nat)) (m : MachineData) (vs : Nat → BitVec 64) (ret : BitVec 64) :
+def envS [Host] (B : Nat) (m0 : MachineData) (ws rs : List (BitVec 64 × Nat)) (m : MachineData) (vs : Nat → BitVec 64) (ret : BitVec 64) :
     Env :=
   { Env.ofMachine m (((base B m0, B + 8) :: ws) ++ rs) vs ret with roRegions := List.range' (ws.length + 1) rs.length }
 
@@ -60,7 +60,7 @@ namespace WriterBase
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sf B : Nat} {fl : List (Nat × Nat)} {σ0 σ σ' : RtState} {a : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S Sf B : Nat} {fl : List (Nat × Nat)} {σ0 σ σ' : RtState} {a : BitVec 64} {m0 m m1 : MachineData}
   {ws rs : List (BitVec 64 × Nat)} {wl : List Nat} {sv sv' : List (Nat × BitVec 64)}
 
 section
@@ -229,11 +229,11 @@ theorem Wr.KeepW.refl [Kraken.Labels] {a : BitVec 64} {d : DataMem} : KeepW a d 
 theorem Wr.KeepW.trans [Kraken.Labels] {a : BitVec 64} {d d1 d2 : DataMem} (h1 : KeepW a d d1) (h2 : KeepW a d1 d2) : KeepW a d d2 :=
   ⟨fun v h ↦ h2.1 v (h1.1 v h), fun v h ↦ h2.2 v (h1.2 v h)⟩
 
-theorem shl32 [Kraken.Labels] {env : Env} {a : Sym} : (Sym.bin .shl .W64 a (.lit 32)).eval env = a.eval env <<< 32 := by
+theorem shl32 [Host] {env : Env} {a : Sym} : (Sym.bin .shl .W64 a (.lit 32)).eval env = a.eval env <<< 32 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 32) = 32 by decide]
 
-theorem shr32 [Kraken.Labels] {env : Env} {a : Sym} : (Sym.bin .shr .W64 a (.lit 32)).eval env = a.eval env >>> 32 := by
+theorem shr32 [Host] {env : Env} {a : Sym} : (Sym.bin .shr .W64 a (.lit 32)).eval env = a.eval env >>> 32 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 32) = 32 by decide]
   rfl
@@ -244,7 +244,7 @@ theorem Wr.above {lo o : Nat} (h : lo ≤ o) : ∀ r ∈ [(0, lo)], o + 8 ≤ r.
   exact h)
 
 /-- A word on the frame, loaded. -/
-theorem Wr.St.load [Kraken.Labels] {B S : Nat} {sv : List (Nat × BitVec 64)} {rt : Runtime} {σ0 σ : RtState} {a ret : BitVec 64}
+theorem Wr.St.load [Host] {B S : Nat} {sv : List (Nat × BitVec 64)} {rt : Runtime} {σ0 σ : RtState} {a ret : BitVec 64}
     {m0 m : MachineData} {ws rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} (h : St B sv rt S σ0 a m0 σ m) {q : Nat × BitVec 64}
     (hq : q ∈ sv) : (Sym.load 0 q.1 8).eval (envS B m0 ws rs m vs ret) = q.2 :=
   load_reg (a := base B m0 + BitVec.ofNat 64 q.1) rfl (h.saved q hq)

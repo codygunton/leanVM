@@ -26,19 +26,19 @@ open ProverX64V3Clmul.Shim (RtNow TodoOk Rt Ctx inRange_exists inRange_of live_a
 /-! ## Words and conditions -/
 
 /-- A test of a ghost against `0`. -/
-theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
+theorem eval_eq0 [Host] (env : Env) (j : Nat) :
     (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = (env.vars j == 0#64) := by
   show (low .W64 (env.vars j) == low .W64 (BitVec.ofNat 64 0)) = _
   simp [low]
 
 /-- A ghost a leaf's condition finds `0`. -/
-theorem ghost_eq0 [Kraken.Labels] {env : Env} {j : Nat}
+theorem ghost_eq0 [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = true) : env.vars j = 0#64 := by
   rw [eval_eq0] at h
   simpa using h
 
 /-- A ghost a leaf's condition finds not `0`. -/
-theorem ghost_ne0 [Kraken.Labels] {env : Env} {j : Nat}
+theorem ghost_ne0 [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = false) : env.vars j ≠ 0#64 := by
   rw [eval_eq0] at h
   simpa using h
@@ -228,9 +228,8 @@ theorem static_facts (h : SHyp c) {r : BitVec 64 × Nat} (hr : r ∈ staticRegio
   obtain ⟨hnw, hgot, hx⟩ := hreg r (List.mem_append_left _ hr)
   exact ⟨hnw, hgot, fun i hi ↦ ⟨(hx i hi).1, (hown r (List.mem_append_left _ hr)).2 i hi⟩⟩
 
-omit [Host] in
 /-- `HintsJtAt` in memory that agrees with it on the table's bytes. -/
-theorem hintsJtAt_congr' [Kraken.Labels] {d d' : DataMem} (h : HintsJtAt d)
+theorem hintsJtAt_congr' {d d' : DataMem} (h : HintsJtAt d)
     (hag : ∀ i < 64, d'.get? ((Kraken.label! hintsJtLabel).toBitVec + BitVec.ofNat 64 i) =
       d.get? ((Kraken.label! hintsJtLabel).toBitVec + BitVec.ofNat 64 i)) : HintsJtAt d' := by
   obtain ⟨hm, hnw, hj⟩ := h
@@ -241,10 +240,10 @@ theorem hintsJtAt_congr' [Kraken.Labels] {d d' : DataMem} (h : HintsJtAt d)
   rw [ProverAsm.Model.End.Repr.addr_add, hag _ (by omega), ← ProverAsm.Model.End.Repr.addr_add]
   exact hb i (by simpa using hi)
 
-theorem hintsJt_ro [Kraken.Labels] : ((Kraken.label! hintsJtLabel).toBitVec, 64) ∈ startRo := by
+theorem hintsJt_ro : ((Kraken.label! hintsJtLabel).toBitVec, 64) ∈ startRo := by
   simp [startRo]
 
-theorem hintsJt_mem [Kraken.Labels] :
+theorem hintsJt_mem :
     ((Kraken.label! hintsJtLabel).toBitVec, 64) ∈ staticRegions := by
   simp [staticRegions, startRo]
 

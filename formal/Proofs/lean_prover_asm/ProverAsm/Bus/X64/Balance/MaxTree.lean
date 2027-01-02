@@ -67,13 +67,13 @@ def maxLeaves (bl : Bool) : Nat → Sym → List Sym
     | _ => [s]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem top_add_top (x : BitVec 64) : x + BitVec.ofNat 64 (2 ^ 63) + BitVec.ofNat 64 (2 ^ 63) = x := by
   rw [BitVec.add_assoc, show BitVec.ofNat 64 (2 ^ 63) + BitVec.ofNat 64 (2 ^ 63) = 0#64 by decide, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A blend picks the larger. -/
 theorem blend_max (x y : BitVec 64) :
     x.toNat ≤ (if (if x.ult y = true then BitVec.ofNat 64 (2 ^ 64 - 1) else 0#64).ult (BitVec.ofNat 64 (2 ^ 63)) = true
@@ -88,7 +88,7 @@ theorem blend_max (x y : BitVec 64) :
     rw [ite_eq_right hxy, ite_eq_left (by decide)]
     exact ⟨Nat.le_refl _, by omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `cmova` picks the larger. -/
 theorem cmova_max (x y : BitVec 64) :
     x.toNat ≤ (if (!x.ult y && !x == y) = true then x else y).toNat ∧

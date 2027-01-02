@@ -218,7 +218,7 @@ theorem μ_zx {j : Nat} (hj : j < 8) :
 end
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fs : List FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fs : List FormRs)
   (ns : List (Option Node))
 
 /-- The cuts' facts. -/
@@ -240,7 +240,7 @@ def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   else fun _ _ => False
 
 /-- **A cut of the table**, by its node and facts. -/
-theorem at_node [Host] {k : Nat} {S : Nat} {j : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem at_node {k : Nat} {S : Nat} {j : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hn : node j = c) (hf : fact rt σ0 m0 fs ns j = P)
     (h : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) :
     At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g st (dRel σ0 ns) := by

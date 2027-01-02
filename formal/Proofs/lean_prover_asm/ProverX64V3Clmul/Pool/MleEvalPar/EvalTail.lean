@@ -80,7 +80,7 @@ theorem lane_fold (x : BitVec 256) {a : Nat} (ha : a < 2) :
   simp only [BitVec.lane, BitVec.extractLsb'_xor]
 
 /-- An XMM register whose two lanes the executor knows. -/
-theorem get_xmm_of_vreg [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} {X : RegMm}
+theorem get_xmm_of_vreg [Host] {env : Env} {S : SState} {d : MachineData} {X : RegMm}
     {s0 s1 : Sym} (hm : Match env S d) (hv : S.vreg X = some [s0, s1]) :
     d.zmms.get (AvxReg.xmm X) = pair (s0.eval env) (s1.eval env) := by
   rw [get_xmm, hm.vregs X _ hv 0 (by decide), hm.vregs X _ hv 1 (by decide)]
@@ -144,13 +144,13 @@ theorem uOf_d2 (y : MleLayout) (d : DataMem) (i : Nat) {a : Nat} (ha : a < 2) :
       lane64 (accN (wsOf y d) (ksOf y d i) y.W8 2) (2 + a) := lane_fold _ ha
 
 /-- A pair of xored lanes of the sums. -/
-theorem xl_eval [Kraken.Labels] {env : Env} {X : RegMm} {x : BitVec 256}
+theorem xl_eval [Host] {env : Env} {X : RegMm} {x : BitVec 256}
     (hx : ∀ j < 4, lane64 (env.zmms X) j = lane64 x j) {a b : Nat} (ha : a < 4) (hb : b < 4) :
     (xl X a b).eval env = lane64 x a ^^^ lane64 x b := by
   simp only [xl, xr, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rw [hx a ha, hx b hb]
 
-theorem shr60_eval [Kraken.Labels] {env : Env} (s : Sym) :
+theorem shr60_eval [Host] {env : Env} (s : Sym) :
     (Sym.bin .shr .W64 s (.lit 60)).eval env = s.eval env >>> 60 := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   rfl
@@ -326,7 +326,7 @@ theorem symByteOf_eq (x : BitVec 64) (t : Nat) : Sym.byteOf x t = ProverAsm.Runt
 
 omit [Host] in
 /-- The result's three stores, byte by byte. -/
-theorem memByte_store [Kraken.Labels] (env : Env) (b : BitVec 64) {j t : Nat} (hj : j < 3)
+theorem memByte_store [Host] (env : Env) (b : BitVec 64) {j t : Nat} (hj : j < 3)
     (ht : t < 8) :
     memByte env d9c.out.mem 1 b (8 * j + t) = some (Sym.byteOf ((if j = 0 then Sym.vreg .mm2 0
       else if j = 1 then Sym.vreg .mm2 1 else Sym.reg .rsi).eval env) t) := by

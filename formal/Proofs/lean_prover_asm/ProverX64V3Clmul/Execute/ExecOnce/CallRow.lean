@@ -80,7 +80,7 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
-    (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
     (_hrule : CallRule m)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hst : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem)
@@ -101,7 +101,7 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M :=
     fun h1 h2 h3 h4 hb ↦ start hb h1 h2 h3 h4
   rcases hx : x.execution with e | ex
-  · exact .other ⟨e, hx⟩ (CallPath.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (call_path (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hfit (fun hu ↦ hN (A.uninit hu)) (fun hu ↦ hN (A.uninit hu)) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start0))
+  · exact .other ⟨e, hx⟩ (CallPath.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (call_path (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hfit (fun hu ↦ hN (A.uninit hu)) (fun hu ↦ hN (A.uninit hu)) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hbase hc hs A hst hld hb next17 next18 nextF hrep start0))
   obtain ⟨m1, y, es, hser, hread⟩ := serialRun_of_execute hv A.made hx
   obtain ⟨Rp, hparts⟩ := hrep ex hx
   -- the executor's states, with the pool at 23
@@ -111,7 +111,7 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (md := .alloc) (C := []) hr0 hfit (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
       (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hk hks hkw B hge h1 h2 h3 A hst hld hb hv hser
     rw [← hc] at h
-    obtain ⟨n, h⟩ := h.each.met_from hr rfl
+    obtain ⟨n, h⟩ := h.each.met_from hr rfl ((hr.base c).trans hbase)
     have h1 := met_le (P' := HaltChain namedLeg (WayStopOf .alloc Et Ep b tb off) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es) h fun L hL h ↦ by
       rw [List.nil_append, hc] at h
       exact (h.stops fun q hq ↦ .imp_right (setupStop_on_run (let ⟨i, h⟩ := hL q hq; ⟨c + i, h.2⟩))).ends fun _ h ↦ h.le tpr
@@ -124,8 +124,8 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
       ⟨D, q, a1, fun L' g ↦ ⟨a3, a4 L' g⟩⟩
     obtain ⟨hpool, P, ebl, kbl, σO, HO, hP, h23, hgo⟩ := h.2.choose_spec.2.1
     exact .published hx hser (met_le h fun _ _ h ↦ h.2) (fun i hi ↦ clean i (hi.trans hn)) hP ⟨σO, HO, h23⟩
-      (After23.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (after_23 (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hP.1 hl hm hke hkp L E B hv hρ hr A hb hser ⟨σO, HO, h23⟩ (hgo.mono fun _ ⟨a1, a2, _⟩ ↦ ⟨a1, a2⟩) (fun h ↦ (hcell h).imp fun _ h ↦ ⟨(Nat.add_le_add_left hn c).trans h.1, h.2⟩) (.inr ⟨hread, ex, hx⟩) hrep (next17 hser) (next18 hser) start0))
-      hpool (pool_after_23 (Block := Block) hl hm hke L E B hv hx Rp hparts A hser hP.1 (hgo.mono fun _ ⟨⟨a1, σ1, H1, a2, a3, a4, _⟩, a5, a6⟩ ↦ ⟨⟨a1, σ1, H1, _, _, ebl, kbl, rfl, a2, a3, a4⟩, a5, a6⟩) hr hN)
+      (After23.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (after_23 (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hP.1 hl hm hke hkp L E B hv hρ hr hbase A hb hser ⟨σO, HO, h23⟩ (hgo.mono fun _ ⟨a1, a2, _⟩ ↦ ⟨a1, a2⟩) (fun h ↦ (hcell h).imp fun _ h ↦ ⟨(Nat.add_le_add_left hn c).trans h.1, h.2⟩) (.inr ⟨hread, ex, hx⟩) hrep (next17 hser) (next18 hser) start0))
+      hpool (pool_after_23 (Block := Block) hl hm hke L E B hv hx Rp hparts A hser hP.1 (hgo.mono fun _ ⟨⟨a1, σ1, H1, a2, a3, a4, _⟩, a5, a6⟩ ↦ ⟨⟨a1, σ1, H1, _, _, ebl, kbl, rfl, a2, a3, a4⟩, a5, a6⟩) hr hbase hN)
   cases runs true with
   | whole chain clean => exact whole true chain clean nofun
   | stopped late =>

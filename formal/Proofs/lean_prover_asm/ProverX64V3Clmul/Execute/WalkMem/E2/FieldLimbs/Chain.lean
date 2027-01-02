@@ -57,7 +57,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.E2.PutSt.rebase {hl : Bool} {s0 
 
 omit [Host] in
 /-- Region `2`'s pointer is the `Mem`'s. -/
-theorem ptr2_eval [Kraken.Labels] {m' : MachineData} {ex : List Region} {ro : List Nat}
+theorem ptr2_eval [Host] {m' : MachineData} {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} : (Sym.ptr 2 0).eval (c.env m' ex ro ret) = c.ma := by
   have hb2 : (c.env m' ex ro ret).regions[2]? = some (c.ma, memBytes) := rfl
   exact (eval_ptr hb2 0).trans (BitVec.add_zero _)
@@ -86,13 +86,13 @@ theorem start_word {env : Env} {S : SState} {m' : MachineData} (hm : Match env S
 
 omit [Host] in
 /-- A limb's word's lane `1` is `0`. -/
-theorem lit0_c1 [Kraken.Labels] {env : Env} (s : LS) (value j : Nat) :
+theorem lit0_c1 [Host] {env : Env} (s : LS) (value j : Nat) :
     (Sym.lit 0).eval env = BitVec.ofNat 64 (fl s value j).c1.lane.toNat := by
   rw [show (fl s value j).c1.lane.toNat = 0 from rfl]; rfl
 
 omit [Host] in
 /-- A limb's word's lane `2` is `0`. -/
-theorem lit0_c2 [Kraken.Labels] {env : Env} (s : LS) (value j : Nat) :
+theorem lit0_c2 [Host] {env : Env} (s : LS) (value j : Nat) :
     (Sym.lit 0).eval env = BitVec.ofNat 64 (fl s value j).c2.lane.toNat := by
   rw [show (fl s value j).c2.lane.toNat = 0 from rfl]; rfl
 

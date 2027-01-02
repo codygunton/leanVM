@@ -328,7 +328,7 @@ theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok 
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
   refine hc.posixIn trivial hA0 hn (Nat.le_refl _)
     (.of_sub a.still.pre.2.2.2.2.1 hr (by decide) hM.mid.df) hM.pc (by decide) ?_ hrdx (by omega) ?_ (fun q hq => ?_)
-    (fun q hq => ?_) (fun σ' q s' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' s' hp _ hax hpc hsp hdf => ?_
+    (fun q hq => ?_) (fun σ' q s' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' s' hp hlr hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
   · rw [hdi]
@@ -349,7 +349,7 @@ theorem asked_call (h : Site D t) (w : Here D c γ st.data.dmem) (htok : γ.tok 
     rw [htok, hrdx]
     exact hB _ _ (.inr ⟨a1, line, len, sv, nc, a2, a3, .inr ⟨q, rfl, hax, hw8, hal⟩⟩)
   · obtain ⟨a1, a2, a3⟩ := asked σ' _ s' hp (fun _ h' => h'.elim) hpc hsp hdf
-    exact hB _ _ (.inr ⟨a1, line, len, sv, nc, a2, a3, .inl ⟨htok, hax⟩⟩)
+    exact hB _ _ (.inr ⟨a1, line, len, sv, nc, a2, a3, .inl ⟨htok, hax, hlr.2⟩⟩)
 
 /-- **The segment from a tile's start**: to the tile's end, to `posix_memalign` for at most `2 * need + 4` lines, or to
 `handle_error` if the tile needs `2 ^ 55` lines or more. The next boundary is `B` after the tile's end, `B'` after the

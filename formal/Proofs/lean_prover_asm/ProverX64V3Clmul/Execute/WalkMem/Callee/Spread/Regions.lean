@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Execute.SegWalk (base_off handed_byte inRange_of_lt errByt
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- A byte of the frame is one of the call's stack. -/
 theorem SCtx.Pre.frame_in (hP : c.Pre) {q : BitVec 64} (hq : InRange c.F frameBytes q) :

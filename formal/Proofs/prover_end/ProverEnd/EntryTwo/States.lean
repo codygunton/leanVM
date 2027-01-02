@@ -55,13 +55,13 @@ theorem library : Library thr := by
   obtain ⟨k, hp⟩ := cold_placed
   obtain ⟨Sc, B, Sw, h1, h2, h3, -, h5, h6, hstk⟩ := ProverAsm.Runtime.X64.PoolInit.budgets_fit (Sl := 400) (lib := 0) (by decide)
   subst h6
-  obtain ⟨-, hR, -⟩ := Threads.cold_contracts_unmapped NoByte hp current2 topology_wrap2 pool_ne2 h1 h2 h3 h5 rfl hstk (C2 scratchDtpoffLabel)
+  obtain ⟨-, hR, -⟩ := Threads.cold_contracts_unmapped (fun _ h ↦ False.elim h) (by show True; trivial) NoByte hp current2 topology_wrap2 pool_ne2 h1 h2 h3 h5 rfl hstk (C2 scratchDtpoffLabel)
   obtain ⟨_, hon⟩ := hp.setup.once
   obtain ⟨_, hdr⟩ := hp.drain
   obtain ⟨N, _, hlib, hno⟩ := hp.libc
   obtain ⟨_, hmc⟩ := hp.memcpy
   obtain ⟨_, hms⟩ := hp.memset
-  have hR' : RuntimeContracts rtN (400 + 1312) 0x20000 tbP (tbP + addrOf workerIdDtpoffLabel) (C2 scratchDtpoffLabel) := ⟨hR.1, fun _ _ _ ↦ drain_unmapped hlib hno hmc hms hon hdr topology_wrap2, hR.2.2⟩
+  have hR' : RuntimeContracts rtN (400 + 1312) 0x20000 tbP (tbP + addrOf workerIdDtpoffLabel) (C2 scratchDtpoffLabel) := ⟨hR.1, fun _ _ _ ↦ drain_unmapped (fun _ h ↦ False.elim h) (by show True; trivial) hlib hno hmc hms hon hdr topology_wrap2, hR.2.2⟩
   exact ⟨hR', .of_contracts dfKept2 hR', getenv2 _ _⟩
 
 /-- **No process maps those bytes**, in each state of the model. -/

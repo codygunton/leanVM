@@ -60,7 +60,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The result's bytes are idle**, and off the stack arguments. -/
 theorem AtEntry.result (h : AtEntry c) {q : BitVec 64} (hq : InRange (reg c.m0 .rdi) 120 q) :

@@ -49,7 +49,7 @@ theorem msg_word {i : Nat} {d : DataMem} (hmem : R.MemInv i d) {w : Nat}
   unfold Apart at hFs hFm hms
   exact notIn_of h (by omega) (by simp only [fillStack] at *; omega)
 
-variable [Kraken.Labels] {i : Nat} (hi : i < R.rows) {d d' : MachineData} {S : SState}
+variable [Host] {i : Nat} (hi : i < R.rows) {d d' : MachineData} {S : SState}
 include hi
 
 omit h hi in
@@ -61,7 +61,7 @@ theorem same_row (hm : Match (R.env i d) S d') (hwf : (R.env i d).WF) (hw : writ
   simp only [writesIn, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw
   exact hw w hw'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An address outside row `i`, by its bytes. -/
 theorem notIn_row {a : BitVec 64}
     (ha : a.toNat < R.s.toNat + 512 * i ∨ R.s.toNat + 512 * i + 512 ≤ a.toNat) :
@@ -71,7 +71,7 @@ theorem notIn_row {a : BitVec 64}
   rw [inRange_iff (by omega), this.1]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A frame word is kept** by a run of row `i`. -/
 theorem frame_kept (hsame : SameOutside d.dmem d'.dmem (InRange (R.rowAddr i) 512)) {o : Nat}
     (ho : o + 8 ≤ fillStack + 8) {v : BitVec 64} (hv : KeccakF.WordAt d.dmem (R.F + BitVec.ofNat 64 o) v) :

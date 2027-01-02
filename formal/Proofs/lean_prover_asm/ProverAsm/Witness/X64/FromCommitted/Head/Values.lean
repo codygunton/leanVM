@@ -15,7 +15,7 @@ open ProverAsm.Witness.X64.FromCommitted.Tail (ult_eval eq_eval)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## Arithmetic of symbols -/
 
@@ -30,7 +30,7 @@ theorem mul_eval {a b : Sym} : (Sym.bin .mul .W64 a b).eval env = a.eval env * b
 
 theorem lit_eval (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shl_apply (x : BitVec 64) {n : Nat} (hn : n < 64) :
     BinOp.apply .shl .W64 x (BitVec.ofNat 64 n) = BitVec.ofNat 64 (x.toNat * 2 ^ n) := by
   have h : shiftCount .W64 (BitVec.ofNat 64 n) = n := by
@@ -39,7 +39,7 @@ theorem shl_apply (x : BitVec 64) {n : Nat} (hn : n < 64) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shr_apply (x : BitVec 64) {n : Nat} (hn : n < 64) :
     BinOp.apply .shr .W64 x (BitVec.ofNat 64 n) = BitVec.ofNat 64 (x.toNat / 2 ^ n) := by
   have h : shiftCount .W64 (BitVec.ofNat 64 n) = n := by
@@ -72,7 +72,7 @@ theorem test_eval {a : Sym} :
     BitVec.and_self]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zero32 {r : Nat} (h : r < 2 ^ 32) : ((BitVec.ofNat 64 r).setWidth 32 == (0 : BitVec 32)) = decide (r = 0) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
     show ((0 : BitVec 32)).toNat = 0 from rfl]
@@ -161,7 +161,7 @@ theorem less_eval {w : Nat} (h : env.vars 37 + env.vars 38 = BitVec.ofNat 64 w) 
 /-- The vector loop's slots. -/
 def vecN (w : Nat) : Nat := w - (if w % 16 = 0 then 16 else w % 16)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vecN_ok {w : Nat} (h : 16 < w) : vecN w % 16 = 0 ∧ 16 ≤ vecN w ∧ vecN w < w := by
   unfold vecN; split <;> omega
 
@@ -224,12 +224,12 @@ theorem and_eval {a : Sym} {m : Nat} (hm : m < 64) :
   rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.sub_le _ _) hp),
     Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hr hp)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `v` shifted left, as a product. -/
 theorem ofNat_shift (v : BitVec 64) (n : Nat) : BitVec.ofNat 64 (v.toNat * n) = v * BitVec.ofNat 64 n := by
   rw [BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A product by the halves of `x`, for any constants. -/
 theorem halves (x e c p q lo hi : BitVec 64) (hq : hi * q = p) (hx : lo + p = x) :
     lo * c + e + hi * c * q = e + x * c := by

@@ -29,7 +29,7 @@ def mulR (r : Nat) (a b : Sym) : Sym :=
 end
 
 public section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- **The product's value** is `mul64`, region `r` holding the lookup's two words. -/
 theorem eval_mulR {r : Nat} (h0 : (Sym.load r 0 8).eval env = BitVec.ofNat 64 lutLo)

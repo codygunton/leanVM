@@ -34,7 +34,7 @@ theorem al_cC3 : cC3.S.aliases.lookup (.var 200) = some (11, 0) := by decide
 /-! ## The walks' indices -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_trunc32 {ix : Sym} {n : Nat} (hx : ix.eval env = BitVec.ofNat 64 n) :
     (Sym.un .trunc .W32 ix).eval env = BitVec.ofNat 64 (n % 2 ^ 32) := by

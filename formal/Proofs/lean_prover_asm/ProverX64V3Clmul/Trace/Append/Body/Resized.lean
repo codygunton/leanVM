@@ -49,7 +49,7 @@ def rszCtx (C : CallG) (m : MachineData) (σ0 : RtState) (d0 : DataMem) : RCtx w
   hc0 := C.hc0 .xor
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What is left of the entry `m` once table `tb`'s resize may have given back its old chunks' buffer**, the runtime at `σ`,
 memory `d`: a byte is as at the entry unless it was the runtime's, unmapped, on the call's stack, in the table's header, in the
@@ -112,7 +112,7 @@ theorem chunksOf_mono {E E' : Nat} (h : E ≤ E') : chunksOf E ≤ chunksOf E' :
 /-! ## The resize's start -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The resize's hypotheses at the tasks' end.** -/
 theorem rsz_start (h : AppendCallPre rt S Sw Sd C m) {dS dT : DataMem} {σT : RtState} {hv : VecHdr}

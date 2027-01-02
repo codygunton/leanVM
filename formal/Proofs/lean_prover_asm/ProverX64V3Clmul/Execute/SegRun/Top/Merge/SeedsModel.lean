@@ -44,7 +44,7 @@ public section
 
 /-- **The merge of output `j` passed its seeds' check**: with the segments run (`gs`, the shared
 state `s'`) and the first `j` merged into `w`, every seed of segment `j` is memory's cell. -/
-@[expose] def SeedsOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat)
+@[expose] def SeedsOk [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat)
     (yp : WalkState GPow) : Prop :=
   ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
@@ -56,7 +56,7 @@ state `s'`) and the first `j` merged into `w`, every seed of segment `j` is memo
 
 /-- **A segment's seeds' keys are distinct**: its walk keeps its seeds, iteration `bs[j]`'s predicted
 arguments below `LOW`, at distinct offsets (`ArgsFit`) of one frame. -/
-theorem seeds_nodup [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {bs : List Nat} {j : Nat}
+theorem seeds_nodup [Host] {c : Ctx} {p : Prediction Arg} {bs : List Nat} {j : Nat}
     {yp s' : WalkState GPow} {gs : List SegOut} {g : SegOut} (hp : (p.args.map (·.1)).Nodup)
     (hrs : RunSegs (segMachine c.plan) p bs 0 yp (some (s', gs))) (hg : gs[j]? = some g) :
     (g.2.1.seeds.map Prod.fst).Nodup := by
@@ -128,7 +128,7 @@ end
 
 section
 
-variable [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp s' w : WalkState GPow}
+variable [Host] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp s' w : WalkState GPow}
   {gs : List SegOut} {g : SegOut} {t : RawTable Cell}
 
 /-- **`SeedsOk` from one merge** (`RunSegs.det`, as `headOk_of`). -/

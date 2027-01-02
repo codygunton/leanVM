@@ -76,7 +76,7 @@ structure Room (s : SegMem GPow) : Prop where
   fit : CountsFit 1 s
   nbump : s.seg.nbump + 13 < 2 ^ 8
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At 7823** (`.LBB520_1308`), the machine at `s`: the cells, all below `MAX_CELLS`, in their
 block; the prior words' block; RBP `n`; the output's lanes at `848`, `2 cc` at `1320`, the row's words so far `w`. -/
@@ -115,7 +115,6 @@ def AtPut (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     WordAt m.dmem (c.R + 160#64) 8 hv.ptr.toNat ∧ reg m .rbx = c.sa ∧ RowP c m.dmem v
 
 section
-variable [Host]
 
 /-- **The prior words** (7823 to 7929, K9): `observe` of each cell, its two low limbs in the
 prior words' block, then `place_value`. -/

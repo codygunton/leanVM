@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The no-split sentinel is dead**: a capacity below `2^63` is not `usize::MAX`. -/
-theorem c97_dead [Kraken.Labels] (env : Env) (h : (env.vars 97).toNat < 2 ^ 63) :
+theorem c97_dead [Host] (env : Env) (h : (env.vars 97).toNat < 2 ^ 63) :
     c97.eval env ≠ true := by
   intro he
   have he' : env.vars 97 = BitVec.ofNat 64 18446744073709551615 := by
@@ -38,7 +38,7 @@ theorem c97_dead [Kraken.Labels] (env : Env) (h : (env.vars 97).toNat < 2 ^ 63) 
   exact absurd h (by decide)
 
 /-- The parent test: the split node's `parent` word is `0`. -/
-theorem cpar_eval [Kraken.Labels] (env : Env) :
+theorem cpar_eval [Host] (env : Env) :
     cpar.eval env = (env.load 11 0 8 == BitVec.ofNat 64 0) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 11 0 8) (env.load 11 0 8))
     (BitVec.ofNat 64 0) = _
@@ -62,7 +62,7 @@ theorem insUpd_same (hl : LinksD ns root H D) (hX : X ∈ ns) {y : FNode} (hy : 
 
 end
 
-theorem gOf_add1 [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
+theorem gOf_add1 [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : σ.lookup j = some (.bin .add .W64 (.var j) (.lit 1))) : gOf σ env j = env.vars j + 1#64 := by
   rw [Coll.gOf_some h]
   show BinOp.apply .add .W64 (env.vars j) (BitVec.ofNat 64 1) = _

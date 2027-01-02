@@ -16,7 +16,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Whir.Chunks
 @[expose] public section
 
 /-- The job's ghosts, as text. -/
-def chunkText [Kraken.Labels] (J : ChunkJob) (s : Stop) : String :=
+def chunkText [Host] (J : ChunkJob) (s : Stop) : String :=
   let c := claimOf s
   s!"T = {s.threadCount}, claim {c.start}..{c.stop} of worker {c.worker}; n {J.n}, w {J.w}, base {J.base.toNat}, rsp {(s.reg .rsp).toNat}"
 

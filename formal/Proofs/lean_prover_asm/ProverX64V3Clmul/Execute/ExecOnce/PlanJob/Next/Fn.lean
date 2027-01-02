@@ -34,7 +34,7 @@ theorem node_ge (j : Nat) : node (j + 24) = node 24 := by
   unfold node
   split <;> first | (exfalso; omega) | rfl
 
-theorem fact_ge (c : NC) (cur : List Region) (j : Nat) [Kraken.Labels] : fact c cur (j + 24) = fact c cur 24 := by
+theorem fact_ge (c : NC) (cur : List Region) (j : Nat) [Host] : fact c cur (j + 24) = fact c cur 24 := by
   unfold fact
   split <;> first | (exfalso; omega) | rfl
 

@@ -27,7 +27,7 @@ def PB [Kraken.Labels] (rt : Runtime) (σ : RtState) (xs : List Nat) (g : Nat �
   d.df = false ∧ rt.Inv σ d.dmem ∧
     ∀ i < 4, g (24 + i) = g 3 + BitVec.ofNat 64 (xs.getD i 0) * BitVec.ofNat 64 8
 
-theorem eval_sizeOf [Kraken.Labels] (env : Env) (x : Sym) :
+theorem eval_sizeOf [Host] (env : Env) (x : Sym) :
     (sizeOf x).eval env = env.vars 3 + x.eval env * BitVec.ofNat 64 8 := by
   simp [sizeOf, Sym.eval, BinOp.apply, low, ext]
 

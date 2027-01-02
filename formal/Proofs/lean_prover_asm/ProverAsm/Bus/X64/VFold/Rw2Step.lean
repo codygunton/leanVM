@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Rw2
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the rows' path
@@ -45,7 +46,7 @@ theorem padW_get {Sy : SState} (h : padW Sy = true) {q t : Nat} (hq : q < 192) (
   have := List.all_eq_true.mp (List.all_eq_true.mp h q (List.mem_range.mpr hq)) t (List.mem_range.mpr ht)
   exact beq_iff_eq.mp this
 
-theorem rw2_pad_ok : padW wRw2.S2 = true := by decide +kernel
+theorem rw2_pad_ok : padW wRw2.S2 = true := by heavy_decide
 
 theorem rw2_rf_ok : edgeOk2 σRf rw2 rf2 15 wRw2.S0 dirtyB = true ∧
     (rw2.dirty ++ dirtyB).all (covered σRf [] rw2 rf2) = true :=
@@ -172,7 +173,7 @@ def rsiS (m : Sym) : Sym := .bin .add .W64 (.var 48) (.bin .mul .W64 (.bin .add 
 theorem rw2_regs : wRw2.S2.reg .rdi = some (.ptr 8 4096) ∧ wRw2.S2.reg .rsp = some (.ptr 8 (-8)) ∧
     wRw2.S2.reg .rdx = some (rdxS (minS (.bin .shl .W64 (.var 31) (.lit 7)))) ∧
     wRw2.S2.reg .rsi = some (rsiS (minS (.bin .shl .W64 (.var 31) (.lit 7)))) := by
-  decide +kernel
+  heavy_decide
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}

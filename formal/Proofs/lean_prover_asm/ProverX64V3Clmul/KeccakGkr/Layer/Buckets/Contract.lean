@@ -254,7 +254,7 @@ abbrev partFrame : Nat := 48 + 24 + 4064 + 4096 + 2592 + 8
 /-- **The job at the dispatch's start**, with `S` bytes of stack for a claim and `S'` for what it calls: memory holds the pointer chain and the model's inputs, the witness,
 the groups' `24` digits, the constants; the numbers fit; the slots are empty, and their lines are apart from the bytes that the job reads. `starts`, `order`, `weights` and
 the blocks are as the code's checks ask, so no panic is reached. -/
-structure PartIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : PartEnv) (M : PartModel) (d : DataMem) : Prop where
+structure PartIn [Host] (rt : Runtime) (S S' : Nat) (E : PartEnv) (M : PartModel) (d : DataMem) : Prop where
   room : partFrame + S' ≤ S
   budget : rt.budget ≤ S'
   call : 16 ≤ S'
@@ -319,7 +319,7 @@ def PartPlace [Kraken.Labels] (E : PartEnv) (M : PartModel) (D : Disp) : Prop :=
 /-- **What the job leaves** in the memory `d` when the site's wait is over, for the dispatch `D`: there are claims `cs` that tile the tasks, so that worker `w`'s slot is
 empty if it ran none of them, and else holds the sums of the tasks of its own, in their order. The full slots' blocks are live blocks in memory that the runtime could hand
 out at the dispatch's start; no two slots share one, and none is a worker's scratch line. -/
-def PartLeft [Kraken.Labels] (E : PartEnv) (M : PartModel) (D : Disp) (d : DataMem) : Prop :=
+def PartLeft [Host] (E : PartEnv) (M : PartModel) (D : Disp) (d : DataMem) : Prop :=
   ∃ cs γ, Tiles D.T 0 M.tasks cs ∧
     (∀ w < D.T, (partSlot E M).After w (cs.filter (·.worker == w)) d ∧ ∀ b ∈ (partSlot E M).slots.H w d, b ∈ γ.rt.live ∧
       (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧ (∀ w' < D.T, w' ≠ w → b ∉ (partSlot E M).slots.H w' d) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧
@@ -330,7 +330,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {E : PartEnv} {M : PartModel} {d : DataMem}
+variable [Host] {rt : Runtime} {S S' : Nat} {E : PartEnv} {M : PartModel} {d : DataMem}
 
 theorem PartIn.slotsNw (h : PartIn rt S S' E M d) : E.slots.toNat + 128 * M.T ≤ 2 ^ 64 := h.noWrap.2.2.2.2.2.2.2.2.2.2.2.2.1
 
@@ -348,7 +348,7 @@ theorem PartIn.line_slots (h : PartIn rt S S' E M d) {w : Nat} (hw : w < M.T) {q
   refine (Sym.inRange_iff h.slotsNw).2 ?_
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a slot is in its line. -/
 theorem line_at {i o : Nat} (ho : o < 128) : (partSlot E M).Line i (slotAddr E i + BitVec.ofNat 64 o) := by
   show InRange (slotAddr E i) 128 _
@@ -356,7 +356,7 @@ theorem line_at {i o : Nat} (ho : o < 128) : (partSlot E M).Line i (slotAddr E i
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) ho
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotPlace_eq {i : Nat} {d d' : DataMem} (h : ∀ q, (partSlot E M).Line i q → d'.get? q = d.get? q) : slotPlace d' E i = slotPlace d E i := by
   have w : ∀ o : Nat, o + 8 ≤ 128 → wordAt d' (slotAddr E i + BitVec.ofNat 64 o) = wordAt d (slotAddr E i + BitVec.ofNat 64 o) := fun o ho ↦ by
     unfold wordAt
@@ -397,6 +397,24 @@ section
 variable [Host] {k kL S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {vt cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+/-- The job does not name the cause of a refused request. -/
+theorem PartIn.because {E : PartEnv} {M : PartModel} {e : DataMem} (h : PartIn rt S S' E M e) (short : Prop) : @PartIn (Host.because short) rt S S' E M e := by
+  because_of h at short
+
+theorem partCalls_exits : AllocExits (partCalls k) := fun s hs st h _ ↦ by
+  simp only [partCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl <;> exact FailStop.alloc h
+
+/-- The claims' walk for each cause of a refused request. -/
+theorem part_each (hruns : PartRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, ClaimNull (partCalls k) s → stop s)
+    {E : PartEnv} {M : PartModel} {e : DataMem} (h : PartIn rt S S' E M e) :
+    EachCause (fun h s ↦ @ClaimRunSlots h rt S M.T tbs True (partJob E M vt (Host.addrOf (k + 0))) cell (PartJ E M) (partSlot E M).slots (fun _ ↦ PartRd E M)
+      ((partSlot E M).Wr fun _ _ ↦ False) (fun _ _ _ ↦ True) (fun _ ↦ 4) s e) stop :=
+  ⟨_, (CauseStops.null (calls := fun h ↦ @partCalls h k) (fun h ↦ @partCalls_exits h k) fun short hs ↦
+    .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) .nil))).mono hst, fun short ↦ by
+    have t := @hruns (Host.because short)
+    exact t hp hpL (fun _ h ↦ h) (h.because short)⟩
+
 /-- **`pack_products_buckets`' dispatch**, from its claims' walk: a claim stops, or the site is at `out` in a state of `I`, the wait over, and the sums are done (`PartLeft`). -/
 theorem part_dispatch (hruns : PartRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, ClaimNull (partCalls k) s → stop s)
     {E : PartEnv} {M : PartModel} (h : PartIn rt S S' E M m.dmem) (hd : DrainSpecMachine rt S cell off)
@@ -405,7 +423,7 @@ theorem part_dispatch (hruns : PartRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       PartLeft E M (dispOf rt S M.T tbs off (partJob E M vt (Host.addrOf (k + 0))) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  refine (ClaimRunSlots.dispatch hd hA (hruns hp hpL hst h) h.ok.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦
+  refine (ClaimRunSlots.dispatch_each hd hA (part_each hruns hp hpL hst h) h.ok.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦
     ⟨h1, h2, h3, h4.outS.imp fun _ h ↦ ⟨γ, h⟩⟩
   obtain ⟨P1, P2⟩ := hJ stk mem
   refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun _ q _ hq ↦ .inl (.inl hq), fun c q hc hq ↦ ?_⟩

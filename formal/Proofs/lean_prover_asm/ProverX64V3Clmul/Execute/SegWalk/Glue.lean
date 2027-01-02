@@ -44,11 +44,11 @@ theorem src_of_none {own G : BitVec 64 → Prop} {d d' : DataMem} (hk : KeptOff 
   by_contra hn
   exact ProverX64V3Clmul.KeccakGkr.not_isNone_of_isSome (hk p (fun h ↦ h.elim h1 h2) (Option.ne_none_iff_isSome.1 fun h0 ↦ hn (by rw [h0]; rfl))) h
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {W W' : BitVec 64 → Prop} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tableNew_self (tb : Option GPowHdr) : tableNew tb tb = [] := by cases tb <;> rfl
 
 /-- **The machine's regions are data memory.** -/
@@ -210,7 +210,7 @@ theorem const_not_frame {d0 : DataMem} {R : BitVec 64} {m : MachineData} {T : Na
   · exact ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' hnwF hc.2.1.2.1.2.1
       hF.errno.symm hq hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A callee's window inside the handler's**: the `S` bytes below `R - 8` and the return slot are
 in the `S + 8` bytes below `R` and the 8 above. -/
 theorem apart_window {a r : BitVec 64} {k S : Nat}

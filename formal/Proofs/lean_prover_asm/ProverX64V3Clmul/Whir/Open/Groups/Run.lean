@@ -29,11 +29,11 @@ set_option Elab.async false
 def groupsStage [Host] (k : Nat) : Stage := allocStage k [("malloc", 16)]
 
 /-- After `malloc`: the block, or none. -/
-structure F17 [Kraken.Labels] (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop where
+structure F17 [Host] (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) : Prop where
   base : Base { v with p := g 19 } g
   g4 : g 4 = BitVec.ofNat 64 v.c
   g20 : g 20 = BitVec.ofNat 64 (8 * v.n)
-  got : (g 19 = 0 ∧ new = []) ∨ (g 19 ≠ 0 ∧ (g 19).toNat % 8 = 0 ∧ new = [(g 19, 8 * v.n)])
+  got : (g 19 = 0 ∧ new = [] ∧ Host.refuses) ∨ (g 19 ≠ 0 ∧ (g 19).toNat % 8 = 0 ∧ new = [(g 19, 8 * v.n)])
 
 end
 

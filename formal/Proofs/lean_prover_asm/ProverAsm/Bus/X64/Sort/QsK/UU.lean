@@ -106,7 +106,7 @@ def anC : SBool :=
   .cmp .eq .W8 (.bin .and .W8 (InsUU.lessF (.load 2 0 8) (.load 2 8 8) (.load 1 0 8) (.load 1 8 8))
     (InsUU.lessF (.load 2 0 8) (.load 2 8 8) (.load 1 0 8) (.load 1 8 8))) (.lit 0)
 
-theorem hanC [Kraken.Labels] (E : Env) : anC.eval E = true ↔
+theorem hanC [Host] (E : Env) : anC.eval E = true ↔
     LexLe ((E.load 1 0 8).toNat, (E.load 1 8 8).toNat) ((E.load 2 0 8).toNat, (E.load 2 8 8).toNat) := by
   have h := InsUU.lessF_eval (env := E) (a0 := .load 2 0 8) (a1 := .load 2 8 8) (b0 := .load 1 0 8)
     (b1 := .load 1 8 8) (x := ((E.load 2 0 8).toNat, (E.load 2 8 8).toNat))
@@ -128,7 +128,7 @@ def cntOk (eq : Bool) (k x0 x1 k' : Sym) : Bool :=
   k' == .bin .add .W64 k (.un (.zext .W8) .W32
     (if eq then geF x0 x1 (.var 33) (.var 34) else InsUU.lessF x0 x1 (.var 33) (.var 34)))
 
-theorem geF_eval [Kraken.Labels] {env : Env} {a0 a1 b0 b1 : Sym} {x y : Nat × Nat} (hx : x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64)
+theorem geF_eval [Host] {env : Env} {a0 a1 b0 b1 : Sym} {x y : Nat × Nat} (hx : x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64)
     (hy : y.1 < 2 ^ 64 ∧ y.2 < 2 ^ 64) (ha0 : a0.eval env = BitVec.ofNat 64 x.1)
     (ha1 : a1.eval env = BitVec.ofNat 64 x.2) (hb0 : b0.eval env = BitVec.ofNat 64 y.1)
     (hb1 : b1.eval env = BitVec.ofNat 64 y.2) :
@@ -147,7 +147,7 @@ theorem geF_eval [Kraken.Labels] {env : Env} {a0 a1 b0 b1 : Sym} {x y : Nat × N
   · rw [ite_eq_right (show ¬LexLe x y by unfold LexLe; omega)]
     simp [show y.1 ≠ x.1 by omega, h]
 
-theorem hcnt [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat) (h : cntOk eq k x0 x1 k' = true)
+theorem hcnt [Host] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat) (h : cntOk eq k x0 x1 k' = true)
     (hp : PivW true E.vars p) (h0 : x0.eval E = BitVec.ofNat 64 x.1) (h1 : x1.eval E = BitVec.ofNat 64 x.2)
     (hx0 : x.1 < 2 ^ 64) (hx1 : x.2 < 2 ^ 64) (hp0 : p.1 < 2 ^ 64) (hp1 : p.2 < 2 ^ 64) :
     (k'.eval E = k.eval E + 1 ∧ (if eq then LexLe x p else ¬LexLe p x)) ∨

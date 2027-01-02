@@ -38,7 +38,7 @@ def lines0 (x : Ctx) (l : BitVec 64 × Nat) : Nat → BitVec 64 × Nat := Functi
 
 /-- The facts of `RtNow` that do not read memory: `TlsScratch`'s but `ScratchAt`, `RtStep`'s from its
 third, the runtime's memory outer or unmapped at the entry, no new live block but worker `0`'s lines. -/
-def RtFacts [Kraken.Labels] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Prop :=
+def RtFacts [Host] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Prop :=
   (∀ i < x.T, (0 < (lines0 x l i).2 → lineBlock (lines0 x l i) ∈ σ.live) ∧
     (∀ j < x.T, i ≠ j → ∀ p, InScratch (scratchCell (x.tbs i) x.off) (lines0 x l i) p →
       ¬ InScratch (scratchCell (x.tbs j) x.off) (lines0 x l j) p) ∧
@@ -54,7 +54,7 @@ def RtFacts [Kraken.Labels] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Pr
 
 /-- What `RtNow` says beside `ScratchAt` and `RtFacts`: `TlsScratch`'s clauses on each thread's block and words, the
 threads those of the entry (`RtStep`), the hole left alone. -/
-def Threads [Kraken.Labels] (x : Ctx) (d : DataMem) (σ : RtState) : Prop :=
+def Threads [Host] (x : Ctx) (d : DataMem) (σ : RtState) : Prop :=
   (∀ i < x.T, σ.tls i = x.tbs i ∧
     (∀ p, ThreadWord x.tbs i p → (d.get? p).isSome ∧ ¬ σ.own p ∧
       ∀ j < x.T, ¬ InRange (scratchCell (x.tbs j) x.off) scratchCellBytes p) ∧
@@ -64,7 +64,7 @@ def Threads [Kraken.Labels] (x : Ctx) (d : DataMem) (σ : RtState) : Prop :=
 
 /-- **The runtime while a tile borrows the scratch**: as `RtNow`, worker `0`'s scratch at lines `l`,
 length `len` and flag `f`. -/
-def RtIn [Kraken.Labels] (x : Ctx) (d : MachineData) (l : BitVec 64 × Nat) (len f : Nat) : Prop :=
+def RtIn [Host] (x : Ctx) (d : MachineData) (l : BitVec 64 × Nat) (len f : Nat) : Prop :=
   ∃ σ, RtAt x.rt σ d.dmem ∧ ScratchF d.dmem x.cell l f len ∧
     ((∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ Threads x d.dmem σ) ∧
     RtFacts x σ l
@@ -102,12 +102,12 @@ theorem ScratchF.of_sameOutside {d d' : DataMem} {R : BitVec 64 → Prop} {cell 
 theorem inScratch_cell {c : BitVec 64} {l : BitVec 64 × Nat} {i : Nat} (hi : i < scratchCellBytes) :
     InScratch c l (c + BitVec.ofNat 64 i) := .inl (inRange_self hi)
 
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lines0_zero {l : BitVec 64 × Nat} : lines0 x l 0 = l := Function.update_self ..
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lines0_ne {l : BitVec 64 × Nat} {i : Nat} (h : i ≠ 0) : lines0 x l i = x.lines i :=
   Function.update_of_ne h ..
 

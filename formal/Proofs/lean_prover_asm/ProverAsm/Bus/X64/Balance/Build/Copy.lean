@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance (code)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
     {L : List (BitVec 64 × Nat)}
 
 /-- **The state's facts across `memcpy`** into a range within the blocks, entered at the frame's base with `Sr`

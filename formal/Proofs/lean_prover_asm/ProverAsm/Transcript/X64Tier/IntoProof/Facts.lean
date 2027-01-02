@@ -51,7 +51,7 @@ def pushed (O : List (List UInt8)) (c : Nat) : List UInt8 := (O.drop c).reverse.
 def freedTo (h : PsHeap) (i : Nat) : List Region := (h.slots.take i).flatMap (·.block 1)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8)
   (O : List (List UInt8)) (h : PsHeap) (m0 : MachineData)
 
 /-- The proof's `Vec` holds the proof and `bytes`. -/

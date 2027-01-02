@@ -36,7 +36,7 @@ theorem lo64_xor (p q : BitVec 128) : lo64 (p ^^^ q) = lo64 p ^^^ lo64 q := BitV
 theorem hi64_xor (p q : BitVec 128) : hi64 (p ^^^ q) = hi64 p ^^^ hi64 q := by
   simp only [hi64, BitVec.ushiftRight_xor_distrib, BitVec.setWidth_xor]
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem eval_cl_lo (a b : Sym) :
     (cl .clmul a b).eval env = lo64 (BitVec.clmul (a.eval env) (b.eval env)) := by
@@ -52,7 +52,7 @@ theorem eval_xr (a b : Sym) : (xr a b).eval env = a.eval env ^^^ b.eval env := b
 /-- The F192 of three ghosts. -/
 @[expose] def f192Of (g : Nat → BitVec 64) (a b c : Nat) : F192 := ⟨g a, g b, g c⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem f192Of_eq (g : Nat → BitVec 64) (a b c : Nat) : f192Of g a b c = ⟨g a, g b, g c⟩ := rfl
 
 /-- The accumulator and `x` of an environment. -/
@@ -85,19 +85,19 @@ theorem eval_d2T_hi : (d2T .clmulhi).eval env = hi64 (mulUnreduced (pOf env) (xO
 
 /-! ## The reduction -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Shifts compose. -/
 theorem ushiftRight_ushiftRight (x : BitVec 64) (a b : ℕ) : x >>> a >>> b = x >>> (a + b) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_shr60_lt (h : BitVec 64) : (h >>> 60).toNat < 16 := by
   have := h.isLt
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The code's reduction of one qword pair is `gf2_64::reduce`'s. -/
 theorem reduce_asm (l h : BitVec 64) :
     l ^^^ gSpillOf (h >>> 60) ^^^ (h + h ^^^ h) <<< 3 ^^^ (h + h ^^^ h) =
@@ -110,7 +110,7 @@ theorem reduce_asm (l h : BitVec 64) :
     BitVec.shiftLeft_xor_distrib, ← BitVec.shiftLeft_add]
   ac_rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mul8_eq (x : BitVec 64) : x * 8#64 = x <<< 3 := by
   rw [BitVec.shiftLeft_eq_mul_twoPow]
   rfl
@@ -122,9 +122,9 @@ theorem vecOk_table : VecOk env tableLanes (n := 128) gSpill := by
   | 1, _ => rfl
   | j + 2, hj => omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lane64_pair_zero (a b : BitVec 64) : lane64 (pair a b) 0 = a := lane_pair_zero a b
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lane64_pair_one (a b : BitVec 64) : lane64 (pair a b) 1 = b := lane_pair_one a b
 
 theorem eval_shr60 (i : Nat) :

@@ -81,7 +81,7 @@ theorem ofNat_lane (a : K) : BitVec.ofNat 64 a.lane.toNat = a.lane.toBitVec := b
   exact Nat.mod_eq_of_lt a.lane.toBitVec.isLt
 
 /-- **A frame word a cut states**: `n` bytes at `o(%rsp)`, region 0 from `R - 8`, of value `v`. -/
-theorem frame_word [Kraken.Labels] {env : Env} {d : DataMem} {ws : List Write}
+theorem frame_word [Host] {env : Env} {d : DataMem} {ws : List Write}
     (hk : ∀ w ∈ ws, ∀ i < w.n,
       d.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval env) i))
     {R : BitVec 64} (h0 : env.base 0 = R - 8#64) {o n : Nat} {s : Sym}
@@ -426,7 +426,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The span as the code forms it** (`Field.Inv.mulT`) is `K`'s product. -/
 theorem span_eval {x y : K} (h65 : env.vars 65 = x.lane.toBitVec)

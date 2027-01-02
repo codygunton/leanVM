@@ -48,7 +48,7 @@ structure FreePre [Host] (rt : Runtime) (S : Nat) (σv σ : RtState) (m : Machin
   nodup : bl.Nodup
 
 /-- What stays true: the flag, the ghosts `g1` below 62 but the record's, and the runtime, with its live blocks `l`. -/
-structure FreeG [Kraken.Labels] (rt : Runtime) (σv : RtState) (m : MachineData) (g1 : Nat → BitVec 64)
+structure FreeG [Host] (rt : Runtime) (σv : RtState) (m : MachineData) (g1 : Nat → BitVec 64)
     (l : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   same : ∀ j < 62, j ≠ 33 → g j = g1 j

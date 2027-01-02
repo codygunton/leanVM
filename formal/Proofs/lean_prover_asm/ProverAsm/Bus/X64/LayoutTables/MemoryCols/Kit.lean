@@ -58,7 +58,7 @@ theorem with_alias {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 /-- The ghosts' facts at a `malloc`'s return. -/
 theorem hmal_ghosts {P : (Nat → BitVec 64) → Prop} {r : GRecs} {pad : List (BitVec 64 × Nat)} {j n : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (h : HMal rt σ0 m0 224 P r pad j n g d) : P g := by
-  rcases h with ⟨-, h⟩ | ⟨-, h⟩ <;> exact h.2.1
+  rcases h with ⟨-, h, -⟩ | ⟨-, h⟩ <;> exact h.2.1
 
 /-- **The null test of a `malloc`**, from `A` to `B`: a null block stops at `handle_alloc_error`; a block is `B`'s last
 region. -/
@@ -77,7 +77,7 @@ theorem blk_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL 
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 B
       (fun g d => Held rt σ0 m0 224 P r (padF g ++ [(g j, sz)]) g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (TakesAlloc.of_alloc _ (.inl hpc.1))),
+    ⟨fun st' ⟨_, hc, hpc⟩ => .done _ (.inl (TakesAlloc.of_alloc _ ⟨.inl hpc.1, (hA.p.resolve_right fun h => h.1 ((zero_test (.var j) hc.1).mp rfl)).2.2⟩)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g j ≠ 0 := fun h0 => by
     have := (zero_test (.var j) hc.1).mpr h0
@@ -218,7 +218,7 @@ theorem node_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL
 
 omit [Host] in
 /-- `XN` across a change of memory that keeps the blocks and the records' bytes on the frame. -/
-theorem XN.move [Kraken.Labels] {r : GRecs} {s : GShape} {l b : BitVec 64} {c : Nat} {d d' : MachineData}
+theorem XN.move [Host] {r : GRecs} {s : GShape} {l b : BitVec 64} {c : Nat} {d d' : MachineData}
     (hX : XN m0 r s l b c d) (hag : Agree d.dmem d'.dmem ([(l, 544), (b, 8)] ++ s.blocks r))
     (hr : ∀ q ∈ r.recs, Same d.dmem d'.dmem (off (frB 224 m0) q.1) (off (frB 224 m0) q.1) q.2) :
     XN m0 r s l b c d' :=

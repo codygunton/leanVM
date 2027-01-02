@@ -27,7 +27,7 @@ set_option Elab.async false
 
 /-- **At the tables' loads** (`cL`): `PA`; the regions past the frame apart from it; the tables at their labels,
 aligned; the frame past the weights at `9856(%rsp)`. -/
-def PL [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
+def PL [Host] (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
     (sHat point : List E) (sponge : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PA rt σ0 sc m0 sHat point sponge g d ∧ FrameApart m0 g ∧
     g 110 = (Kraken.Labels.label! tabA).toBitVec ∧ g 111 = (Kraken.Labels.label! tabB).toBitVec ∧

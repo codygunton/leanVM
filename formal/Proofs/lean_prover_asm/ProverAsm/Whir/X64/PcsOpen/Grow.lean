@@ -39,7 +39,7 @@ def foundAll (r : Nat) (vs : List Sym) (Sy : SState) : Bool :=
 def Us (d : DataMem) (b : BitVec 64) (ws : List Nat) : Prop :=
   ∀ i (h : i < ws.length), UsizeAt d (off b (8 * i)) ws[i]
 
-theorem found_usize [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+theorem found_usize [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o : Nat} {v : Sym} (ho : o + 8 ≤ n)
     (hf : found r o v Sy = true) : UsizeAt d.dmem (b + BitVec.ofNat 64 o) (v.eval env).toNat :=
   usizeAt_of_bytes fun t ht => by
@@ -47,7 +47,7 @@ theorem found_usize [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} 
     unfold memByte
     rw [beq_iff_eq.mp (List.all_eq_true.mp hf t (List.mem_range.mpr ht))]
 
-theorem us_at [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat} {b : BitVec
+theorem us_at [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat} {b : BitVec
     64}
     {n : Nat} (hb : env.regions[r]? = some (b, n)) {vs : List Sym} (hn : 8 * vs.length ≤ n)
     (hf : foundAll r vs Sy = true) {ws : List Nat} (hv : vs.map (·.eval env) = ws.map (BitVec.ofNat 64))
@@ -103,7 +103,7 @@ def litV (j n : Nat) : Sym → Sym
   | .var i => if i = j then .lit n else .var i
   | v => v
 
-theorem litV_eval [Kraken.Labels] {env : Env} {j n : Nat} (h : env.vars j = BitVec.ofNat 64 n) (v : Sym) :
+theorem litV_eval [Host] {env : Env} {j n : Nat} (h : env.vars j = BitVec.ofNat 64 n) (v : Sym) :
     (litV j n v).eval env = v.eval env := by
   cases v with
   | var i =>
@@ -152,7 +152,7 @@ theorem reword (hA : AtC a m0 k A P g st) {j n : Nat} (hj : g j = BitVec.ofNat 6
 
 omit [Host] in
 /-- The same blocks in another order. -/
-theorem HeapAt.swap [Kraken.Labels] {x y : BitVec 64 × Nat} {d : MachineData} (h : HeapAt rt S σ0 m0 old [x, y] txt d) :
+theorem HeapAt.swap [Host] {x y : BitVec 64 × Nat} {d : MachineData} (h : HeapAt rt S σ0 m0 old [x, y] txt d) :
     HeapAt rt S σ0 m0 old [y, x] txt d := by
   obtain ⟨⟨σ, h⟩, hdf, hpw⟩ := h
   have hp : ∀ z, z ∈ [y, x] ↔ z ∈ [x, y] := fun z => by

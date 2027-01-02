@@ -60,7 +60,7 @@ theorem roAt_list (h : ∀ r ∈ ts, RoAt S σ T pool wp tb cell sc blocks ps m0
 end
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
 
 set_option quotPrecheck false in
 /-- `RoAt` for this call. -/

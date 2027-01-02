@@ -29,7 +29,7 @@ public section
 /-! ## The writes of the walks before the inner loop -/
 
 section
-variable [Kraken.Labels] {N : Nat} {m0 : MachineData} {g : Nat → BitVec 64}
+variable [Host] {N : Nat} {m0 : MachineData} {g : Nat → BitVec 64}
 
 /-- A byte that a walk before the inner loop writes. -/
 theorem lim_base (hl : QNums N m0 g) (hdi : g Reg64.rdi.idx = reg m0 .rdi) (hsi : g Reg64.rsi.idx = reg m0 .rsi)
@@ -283,7 +283,7 @@ theorem take_apply {n c p : BitVec 64} (hc : c.toNat ≤ n.toNat) :
 
 omit [Host] in
 /-- The alias of the inner head: the block's next word is region 4. -/
-theorem alias_inner [Kraken.Labels] {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
+theorem alias_inner [Host] {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
     (h30 : g 30 = g 21 + BitVec.ofNat 64 (8 * (g 28).toNat)) :
     ∀ q ∈ hI.aliases, q.1.eval (hI.env g d ret) = (hI.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have hb : (hI.env g d ret).base 4 = g 30 := by simp [Env.base, regions_loop (c := hI.toCut) rfl]
@@ -299,7 +299,7 @@ theorem alias_inner [Kraken.Labels] {g : Nat → BitVec 64} {d : MachineData} {r
 
 omit [Host] in
 /-- The bound of the inner head: the position's first limb is one of the challenge's. -/
-theorem bounds_inner [Kraken.Labels] {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} {t : Nat} (ht : t < 192)
+theorem bounds_inner [Host] {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} {t : Nat} (ht : t < 192)
     (h32 : g 32 = BitVec.ofNat 64 t) : ∀ q ∈ hI.bounds, (q.1.eval (hI.env g d ret)).toNat < q.2 := by
   intro q hq
   rw [show hI.bounds = [(.bin .shr .W64 (.var 32) (.lit 6), 3)] from rfl, List.mem_singleton] at hq

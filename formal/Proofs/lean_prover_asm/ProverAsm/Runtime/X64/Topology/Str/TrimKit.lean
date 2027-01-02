@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {j : Nat} {b : UInt8}
+variable [Host] {env : Env} {j : Nat} {b : UInt8}
 
 theorem hi_val (h : env.load 2 j 1 = BitVec.ofNat 64 b.toNat) : (cHi j).eval env = decide (128 ≤ b.toNat) := by
   have t : ∀ n < 256, (low .W8 (BinOp.apply .and .W8 (UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n))
@@ -114,7 +114,7 @@ theorem first_val (h : env.load 2 j 1 = BitVec.ofNat 64 b.toNat) :
 end
 
 /-- The ASCII tests of the character in `r`. -/
-theorem nine_val [Kraken.Labels] {env : Env} {r : Reg64} {b : UInt8} (h : env.regs r = BitVec.ofNat 64 b.toNat) :
+theorem nine_val [Host] {env : Env} {r : Reg64} {b : UInt8} (h : env.regs r = BitVec.ofNat 64 b.toNat) :
     (cNine r).eval env = decide (9 ≤ b.toNat ∧ b.toNat ≤ 13) := by
   have t : ∀ n < 256, CmpOp.apply .ult .W32 (UnOp.apply .trunc .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 n)
       (BitVec.ofNat 64 18446744073709551607))) (BitVec.ofNat 64 5) = decide (9 ≤ n ∧ n ≤ 13) := by decide +kernel
@@ -124,7 +124,7 @@ theorem nine_val [Kraken.Labels] {env : Env} {r : Reg64} {b : UInt8} (h : env.re
   exact t _ b.toNat_lt
 
 @[inherit_doc nine_val]
-theorem space_val [Kraken.Labels] {env : Env} {r : Reg64} {b : UInt8} (h : env.regs r = BitVec.ofNat 64 b.toNat) :
+theorem space_val [Host] {env : Env} {r : Reg64} {b : UInt8} (h : env.regs r = BitVec.ofNat 64 b.toNat) :
     (cSpace r).eval env = decide (b.toNat = 32) := by
   have t : ∀ n < 256, CmpOp.apply .eq .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 32) = decide (n = 32) := by
     decide +kernel
@@ -133,7 +133,7 @@ theorem space_val [Kraken.Labels] {env : Env} {r : Reg64} {b : UInt8} (h : env.r
   exact t _ b.toNat_lt
 
 @[inherit_doc nine_val]
-theorem low_val [Kraken.Labels] {env : Env} {r : Reg64} {b : UInt8} (h : env.regs r = BitVec.ofNat 64 b.toNat) :
+theorem low_val [Host] {env : Env} {r : Reg64} {b : UInt8} (h : env.regs r = BitVec.ofNat 64 b.toNat) :
     (cLow r).eval env = decide (b.toNat < 133) := by
   have t : ∀ n < 256, CmpOp.apply .ult .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 133) = decide (n < 133) := by
     decide +kernel
@@ -142,7 +142,7 @@ theorem low_val [Kraken.Labels] {env : Env} {r : Reg64} {b : UInt8} (h : env.reg
   exact t _ b.toNat_lt
 
 /-- **What a leaf drops is not ink.** -/
-theorem white_ink [Kraken.Labels] {env : Env} {r : Reg64} {c : Char}
+theorem white_ink [Host] {env : Env} {r : Reg64} {c : Char}
     (h : ∀ b, String.utf8EncodeChar c = [b] → env.regs r = BitVec.ofNat 64 b.toNat) {cs : List (SBool × Bool)}
     (hc : CondsOk env cs) (hw : white r cs = true) : ¬ InkC c := fun ⟨b, hb, h1, h2, h3⟩ ↦ by
   have hv := h b hb
@@ -153,7 +153,7 @@ theorem white_ink [Kraken.Labels] {env : Env} {r : Reg64} {c : Char}
   · exact of_decide_eq_false ((low_val hv).symm.trans (cond_of hc hw)) (by omega)
 
 /-- The five from the tab on, as the last loop tests them before `166`. -/
-theorem nine_byte [Kraken.Labels] {env : Env} {b : UInt8} (h : env.load 2 0 1 = BitVec.ofNat 64 b.toNat)
+theorem nine_byte [Host] {env : Env} {b : UInt8} (h : env.load 2 0 1 = BitVec.ofNat 64 b.toNat)
     (hb : b.toNat < 128) : (sb 0).eval env = BitVec.ofNat 64 b.toNat ∧
       (SBool.cmp .ult .W32 (.un .trunc .W32 (.bin .add .W64 (sb 0) (.lit 18446744073709551607))) (.lit 5)).eval env =
         decide (9 ≤ b.toNat ∧ b.toNat ≤ 13) := by
@@ -169,7 +169,7 @@ theorem nine_byte [Kraken.Labels] {env : Env} {b : UInt8} (h : env.load 2 0 1 = 
   rw [e1, e2, h]
   exact t _ hb
 
-theorem zext_byte [Kraken.Labels] {env : Env} {b : UInt8} (h : env.load 2 0 1 = BitVec.ofNat 64 b.toNat) :
+theorem zext_byte [Host] {env : Env} {b : UInt8} (h : env.load 2 0 1 = BitVec.ofNat 64 b.toNat) :
     (zb 0).eval env = BitVec.ofNat 64 b.toNat := by
   have t : ∀ n < 256, UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 n) = BitVec.ofNat 64 n := by decide +kernel
   have e : (zb 0).eval env = UnOp.apply (.zext .W8) .W32 (env.load 2 0 1) := rfl

@@ -73,7 +73,7 @@ theorem part_stop [Host] {k kJ k2 k3 k4 : Nat} (h1 : Placed ProverPartClosure1.c
     subst e
     have hm := mem_libs (k := kJ) hi (f := "calloc") (fails := (· = 0)) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem (ks := [kJ, k2, k3, k4]) (.cons h1 (.cons h2 (.cons h3 (.cons h4 .nil)))) (List.mem_cons_self ..) hm
-    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inl r4⟩
+    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inl r4.1, r4.2⟩⟩
   simp only [partCalls, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with e | e | e
   · exact key 42 part_calls.1 e
@@ -132,7 +132,7 @@ theorem coeffs_eq {c : LCall} {d : Nat} (h5 : 5 ≤ c.cl.point.length) : (List.r
   exact Finset.mem_range.mp hq
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S off d : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S off d : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
 /-- The code's coefficients are those that the specification sends. -/
 theorem sent_eq (h : LayerEntry rt S tb cell off a d m0) : (List.range 47).map (fun j ↦ cfF (packW (a.call rt S m0)) (packG (a.call rt S m0) d) j 32) = gCoeffs (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)) a.claim.point a.claim.weights := by

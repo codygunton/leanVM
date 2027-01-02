@@ -41,12 +41,12 @@ private theorem hrk_setup : hrkObjs ⊆ setupObjs := by decide +kernel
 
 private theorem mask_in : (".LCPI1124_0", 16) ∈ setupImage.reads := by decide +kernel
 
-private theorem statics_sub [Kraken.Labels] : ∀ r ∈ ProverX64V3Clmul.Shim.staticRegions, r ∈ StartK.staticRegions := by
+private theorem statics_sub [Host] : ∀ r ∈ ProverX64V3Clmul.Shim.staticRegions, r ∈ StartK.staticRegions := by
   intro r hr
   simp only [ProverX64V3Clmul.Shim.staticRegions, ProverX64V3Clmul.Shim.startRo, StartK.staticRegions, StartK.startRo, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
   tauto
 
-private theorem startRo_sub [Kraken.Labels] : ∀ r ∈ ProverX64V3Clmul.Shim.startRo, r ∈ StartK.startRo := fun r hr ↦ by
+private theorem startRo_sub [Host] : ∀ r ∈ ProverX64V3Clmul.Shim.startRo, r ∈ StartK.startRo := fun r hr ↦ by
   simp only [ProverX64V3Clmul.Shim.startRo, StartK.startRo, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
   tauto
 

@@ -68,7 +68,7 @@ end
 public section
 
 /-- **A handler's entry has what `ExecError::new` reads.** -/
-theorem HCore.errReads [Kraken.Labels] {z : HCtx} (H : HCore z) : ErrReads z := fun _ hr hd ↦
+theorem HCore.errReads [Host] {z : HCtx} (H : HCore z) : ErrReads z := fun _ hr hd ↦
   ⟨H.sitesAt_off _ hd, H.sitesOff hr hd, H.errConstsAt hr hd⟩
 
 /-- A byte of `CW z [(o, n)]` is the range's. -/

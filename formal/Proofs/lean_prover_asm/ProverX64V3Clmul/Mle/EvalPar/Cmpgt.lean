@@ -36,7 +36,7 @@ def cmpgtAt (code : List Directive) (i : Nat) (S : SState) : Option SState :=
 end
 
 public section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
     (hF : cmpgt0F (vlanes w) la lb = some r) (ha : VecOk env la a) (hb : VecOk env lb b)

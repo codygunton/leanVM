@@ -85,7 +85,7 @@ structure TrampCode (L : Lay) (code : List Directive) where
   /-- The conditions of the test of a group's table; the first ones have no table below `K`. -/
   cnBad : List (SBool × Bool)
   cnGood : List (SBool × Bool)
-  bad : ∀ [Kraken.Labels] (env : Env), ((Sym.load 11 0 8).eval env).toNat < L.K → ¬ CondsOk env cnBad
+  bad : ∀ [Host] (env : Env), ((Sym.load 11 0 8).eval env).toNat < L.K → ¬ CondsOk env cnBad
   /-- The walks. -/
   wE : run code jt (cuts L) (entry L).i (entry L).S = some [⟨[(.not (.cmp .ult .W64 (.var 4) (.var 3)), true)], E0, .at L.iE⟩,
     ⟨[(.not (.cmp .ult .W64 (.var 4) (.var 3)), false)], E1, .at 21⟩]

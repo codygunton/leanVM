@@ -32,7 +32,7 @@ def fB (m0 : MachineData) : BitVec 64 := rspOf m0 - 1440#64
 def fw (m0 d : MachineData) (o : Nat) : BitVec 64 := word d.dmem (fB m0 + BitVec.ofNat 64 o)
 
 /-- **The function's state**: RSP `sp` bytes above the base, and the frame's words `ws`. -/
-structure Pt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (Q : BitVec 64) (σ : RtState) (bs : List (BitVec 64 × Nat)) (sp : Nat) (ws : List (Nat × BitVec 64))
+structure Pt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (Q : BitVec 64) (σ : RtState) (bs : List (BitVec 64 × Nat)) (sp : Nat) (ws : List (Nat × BitVec 64))
     (d : MachineData) : Prop where
   run : Run rt S σ0 m0 Q σ bs d
   rsp : rspOf d = fB m0 + BitVec.ofNat 64 sp
@@ -83,7 +83,7 @@ theorem _root_.ProverX64V3Clmul.Whir.Slots.PSt.toS (hp : Placed code k) (hr : Rg
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {m0 : MachineData} {Q : BitVec 64} {bs bs' : List (BitVec 64 × Nat)} {d : MachineData} {sp sp' : Nat}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ σ' : RtState} {m0 : MachineData} {Q : BitVec 64} {bs bs' : List (BitVec 64 × Nat)} {d : MachineData} {sp sp' : Nat}
   {ws ws' : List (Nat × BitVec 64)} {st st' : MachineState}
 
 theorem Entry.fbN (E : Entry rt S σ0 m0 Q) : (fB m0).toNat = (rspOf m0).toNat - 1440 ∧ 1440 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 := by
@@ -116,7 +116,7 @@ theorem fw_did (E : Entry rt S σ0 m0 Q) (h : Run rt S σ0 m0 Q σ bs st.data) {
     have := hL l hl
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem offsOk_at {L : List (Nat × Nat)} (h : offsOk L (ws.map (·.1)) = true) {q : Nat × BitVec 64} (hq : q ∈ ws) : q.1 + 8 ≤ 1448 ∧ ∀ l ∈ L, q.1 + 8 ≤ l.1 ∨ l.2 ≤ q.1 := by
   have := List.all_eq_true.1 h _ (List.mem_map_of_mem hq)
   simpa [List.all_eq_true] using this
@@ -183,7 +183,7 @@ theorem blk_call (E : Entry rt S σ0 m0 Q) (hS : Sr + 1440 ≤ S) (P : Pt rt S �
   have := E.rspB; have := E.fbN
   exact (ProverX64V3Clmul.KeccakGkr.scratchRet_iff E.rspB.1 E.rspB.2).2 (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **What the code only reads**: bytes of the entry off the stack and the result. -/
 theorem obj_old {a : BitVec 64} {n : Nat} {dm : DataMem} (hn : NoWrap a n) (h0 : 0 < n) (h : ∀ i < n, Old σ0 m0 (a + BitVec.ofNat 64 i) ∧ ¬ scratchRet m0 S (a + BitVec.ofNat 64 i) ∧
     ¬ InRange Q 48 (a + BitVec.ofNat 64 i)) : Obj (cx S σ0 m0 Q bs dm) a n := ⟨hn, h0, h⟩

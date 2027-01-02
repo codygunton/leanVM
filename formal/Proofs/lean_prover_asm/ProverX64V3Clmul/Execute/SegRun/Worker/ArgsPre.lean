@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegRun.Args (ArgsPreG ArgsArea argsFrame argBytes 
 
 public section
 
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-! ## The seeds' table's slot -/
 
@@ -75,7 +75,7 @@ end
 
 /-! ## The precondition -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem argsConsts_len : ∀ q ∈ argsConsts, q.2.length = 16 := by
   simp [argsConsts]
 

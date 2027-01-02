@@ -94,7 +94,7 @@ theorem gC_nil [Kraken.Labels] (σ : List (Nat × Sym)) (E : Env) (d2 : MachineD
 
 omit [Host] in
 /-- The ranges of a list are among those of two lists. -/
-theorem inLim_split [Kraken.Labels] {E : Env} {L fr l : List (Nat × Nat × Nat)}
+theorem inLim_split [Host] {E : Env} {L fr l : List (Nat × Nat × Nat)}
     (h : L.all (fun q => fr.contains q || l.contains q) = true) {x : BitVec 64} (hx : InLim E L x) :
     InLim E fr x ∨ InLim E l x := by
   obtain ⟨q, hq, rest⟩ := hx
@@ -104,7 +104,7 @@ theorem inLim_split [Kraken.Labels] {E : Env} {L fr l : List (Nat × Nat × Nat)
 
 omit [Host] in
 /-- The writes of a leaf in regions `13` and `14`, chunks of the block, are in the block. -/
-theorem inBlk2 [Kraken.Labels] {E : Env} {b13 b14 : BitVec 64} {n13 n14 W : Nat}
+theorem inBlk2 [Host] {E : Env} {b13 b14 : BitVec 64} {n13 n14 W : Nat}
     (h13 : E.regions[13]? = some (b13, n13)) (h14 : E.regions[14]? = some (b14, n14))
     (h1 : a.blk.toNat ≤ b13.toNat) (h2 : b13.toNat + W ≤ a.blk.toNat + 8 * a.be)
     (h3 : a.blk.toNat ≤ b14.toNat) (h4 : b14.toNat + W ≤ a.blk.toNat + 8 * a.be)

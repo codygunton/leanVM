@@ -96,7 +96,7 @@ public section
 /-! ## The run -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {r : Nat}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {r : Nat}
 
 /-- **The run holds fewer blocks too.** -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.sub (h : LRun c lines bl sp pf pv σ m) (hs : bl'.Sublist bl) : LRun c lines bl' sp pf pv σ m :=

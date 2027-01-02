@@ -32,7 +32,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The facts at `dC j`**: `PC`; the sponge after `j` draws, nothing grounding; the challenges drawn; the round
 constants. -/
@@ -54,7 +54,7 @@ def PR (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat 
     (sponge : Sponge) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PD rt σ0 sc m0 sHat point sponge (j + 1) g d ∧ g (90 + j) = 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Scalars' bytes**, scalar `j` at `a + 24 j`, are their concatenation at `a`. -/
 theorem bytesAt_scalars {d : DataMem} :
     ∀ (L : List E) (a : BitVec 64), (∀ j (hj : j < L.length), BytesAt d (a + BitVec.ofNat 64 (24 * j)) L[j].toBytes) →
@@ -71,14 +71,14 @@ theorem bytesAt_scalars {d : DataMem} :
       simp only [Statement.Transcript.scalarSize]; omega]
     exact h (j + 1) (by simp; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The challenges drawn before draw `n` are kept by it. -/
 theorem getD_sampledN_succ (sp : Sponge) {n i : Nat} (hi : i < n) :
     (sampledN sp (n + 1)).1.getD i 0 = (sampledN sp n).1.getD i 0 := by
   rw [sampledN_succ, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
     List.getElem?_append_left (by rw [length_sampledN]; exact hi)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The last challenge of `n + 1` draws. -/
 theorem getD_sampledN_last (sp : Sponge) (n : Nat) :
     (sampledN sp (n + 1)).1.getD n 0 = (Statement.Transcript.sampled (sampledN sp n).2).1 := by

@@ -74,7 +74,7 @@ end
 
 public section
 
-theorem rsp_ptr8 [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem rsp_ptr8 [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (h : S.reg .rsp = some (.ptr 0 8)) : rspOf m = env.base 0 + 8#64 := by
   have := hm.regs .rsp _ h
   simp only [Sym.eval] at this
@@ -93,7 +93,7 @@ theorem stop_at [Host] {tr : MachineState → (MachineState → Prop) → Prop} 
     (by rw [e]; unfold NoWrap at hBN ⊢; omega) (by rw [e]; exact fun i hi ↦ hfi i (by omega))
 
 /-- **The mask**: four lanes of the byte `15` at the label make `maskYmm`. -/
-theorem mask_eq [Kraken.Labels] {env : Env} {z : BitVec 512} (h : VecOk env maskLanes z)
+theorem mask_eq [Host] {env : Env} {z : BitVec 512} (h : VecOk env maskLanes z)
     (h15 : (env.mem0.get? (env.base 1 + BitVec.ofNat 64 0)) = some 15) :
     z.setWidth 256 = maskYmm := by
   have hb : low .W8 (env.load 1 0 1) = 15#8 := by

@@ -103,7 +103,7 @@ end
 - `src`, `wsUse`: that each byte read or written is `Usable` (mapped, none of the pool's: `PoolNet`, `OffRt`, off the stack), and that `IN_TASK` is among the written
   bytes. `TableFillPre` has the byte-wise facts (`reads`' clause, `RodataSafe`, `SharedApart`) but not for the windows, nor for `IN_TASK`;
 - `wsNw`, `wsPw`: the same for `c.ws`, which has `IN_TASK`'s byte as a third region (`TableFillPre`'s `ws` has two). -/
-structure FillGap [Kraken.Labels] (c : Call) : Prop where
+structure FillGap [Host] (c : Call) : Prop where
   scr : ∀ q, InRegions (c.sc.regions c.T) q → ¬ scratchRet c.m0 c.S q
   tlsNw : NoWrap (addrOf inTaskTlsIndexLabel) 16
   rowsLe : fillRows c.kind c.a.trace ≤ c.a.height
@@ -121,12 +121,12 @@ structure FillGap [Kraken.Labels] (c : Call) : Prop where
   wsPw : (c.ws.filter (0 < ·.2)).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
 /-- **`Entry` gives the gap**: the gap is no more than `Entry` says. -/
-theorem Entry.gap [Kraken.Labels] {c : Call} (he : Entry c) : FillGap c :=
+theorem Entry.gap [Host] {c : Call} (he : Entry c) : FillGap c :=
   ⟨he.scr, he.tlsNw, he.rowsLe, he.keccakIn, he.ctxNw, he.wslNw, he.selfReads, he.rodNw, he.built, he.gbRod, he.src, he.wsUse,
     he.wsNw, he.wsPw⟩
 
 /-- **`Entry` from `TableFillPre` and the gap**, in a process with a pool (`cold = none`). -/
-theorem entry_of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+theorem entry_of_pre [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {kind : TableKind} {a : FillArgs} {m : MachineData}
     (hpre : TableFillPre rt S σ T pool wp cell tb sc kind a m)
     (hg : FillGap ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m, none⟩) :

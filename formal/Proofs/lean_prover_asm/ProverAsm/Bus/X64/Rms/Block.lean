@@ -258,7 +258,7 @@ theorem next_toNat {x : BitVec 64} {p n : Nat} (hx : x.toNat = p) (hp : p < 2 ^ 
   rw [shl_toNat hn (by rw [ha, Nat.succ_mul]; omega), ha]
 
 /-- The next block's start, as the code computes it. -/
-theorem nextS_toNat [Kraken.Labels] {env : Env} {p n : Nat} (h60 : (env.vars 60).toNat = p) (hp : p < 2 ^ 56)
+theorem nextS_toNat [Host] {env : Env} {p n : Nat} (h60 : (env.vars 60).toNat = p) (hp : p < 2 ^ 56)
     (h41 : env.vars 41 = BitVec.ofNat 64 n) (hn : n < 64) :
     (nextS.eval env).toNat = (p / 2 ^ n + 1) * 2 ^ n := by
   show (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (env.vars 60) (env.vars 41))
@@ -286,7 +286,7 @@ theorem lo_addr {lo m x : BitVec 64} {p n : Nat}
   rw [add64, mul24, hidx]
 
 /-- The pair's low factor's address, as the code computes it. -/
-theorem loAt_val [Kraken.Labels] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
+theorem loAt_val [Host] {env : Env} {lo : BitVec 64} {p n : Nat} (h46 : env.vars 46 = lo)
     (h47 : env.vars 47 = BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (env.vars 41))
     (h41 : env.vars 41 = BitVec.ofNat 64 n) (hn : n < 64) (h60 : (env.vars 60).toNat = p) :
     loAt.eval env = lo + BitVec.ofNat 64 (24 * (p % 2 ^ n)) := by

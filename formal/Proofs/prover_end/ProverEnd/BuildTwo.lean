@@ -41,7 +41,7 @@ private theorem build_of {Block : Type} (C₀ : Callees (EntryTypes RunTrace Blo
   obtain ⟨_, _, _, _, _, L⟩ := E.secs
   have hr : CallRule b.m0 := ⟨E.legal.hyp.align, E.legal.hyp.df⟩
   exact ⟨ex, hex, E.fits, hr, replayParts_of_execute hex _, Deployment.P09.Target.p09_holds (C₀ := C₀) (md := .alloc) E.fits E.list E.more E.prove E.execution E.once E.segments E.walk E.link L E.exec E.objects E.tables E.library E.getenv
-    E.claimStack E.workerStack E.callerStack hr E.legal E.kept E.valid E.rate hex (replayFactsOf hex) (replayParts_of_execute hex _) E.trace E.entry E.random E.mask⟩
+    E.claimStack E.workerStack E.callerStack hr E.legal E.kept E.valid E.rate hex (replayFactsOf hex) (replayParts_of_execute hex _) E.trace E.base E.entry E.random E.mask⟩
 
 /-- **P.09 and P.10 at a call with a ready pool of two threads.** -/
 theorem build_premises_warm {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ b R M Sw S Sc ke kp k ks kw T, EntryPremises b wInput R M tbP offT Sw S Sc ke kp k ks kw none T bumpW seenE ∧

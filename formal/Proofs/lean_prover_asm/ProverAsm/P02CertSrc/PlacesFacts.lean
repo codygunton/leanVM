@@ -34,7 +34,7 @@ theorem toNat_i64 {a : Nat} (h : a < 2 ^ 64) : (Int64.ofNat a).toBitVec.toNat = 
 theorem tableAlignOld_eq : tableAlignOld = OldElf.tableAlign := rfl
 
 /-- **`h_places`**, for any host that labels the layout's addresses `Int64.ofNat a`. -/
-theorem linkedPlaces_of_nat [Kraken.Labels] {A : Label → Option Nat}
+theorem linkedPlaces_of_nat [Host] {A : Label → Option Nat}
     (hlab : ∀ l a, A l = some a → Kraken.label! l = Int64.ofNat a) (hA : ∀ l a, A l = some a → a < 2 ^ 64)
     (h : PlacesNat A (pinnedRelro ++ pinnedTargets) pinnedData) : Frozen.LinkedPlaces where
   near t ht l hl := by
@@ -71,10 +71,10 @@ theorem linkedPlaces_of_nat [Kraken.Labels] {A : Label → Option Nat}
 variable {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs : List (FlatSec Instr ConstExpr)} {k top : Nat}
 
 /-- **`h_places` in main's host.** -/
-theorem places_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
-    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+theorem places_of_facts (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     Frozen.LinkedPlaces := by
-  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+  let host : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
   exact linkedPlaces_of_nat (fun l a h ↦ Kraken.Labels.label!_of_label? (label_of_layout hX l a h)) (fun _ _ h ↦ (layoutAddr_at h).2) F.placesOld
 
 end

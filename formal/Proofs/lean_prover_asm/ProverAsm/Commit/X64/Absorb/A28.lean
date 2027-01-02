@@ -29,7 +29,7 @@ set_option Elab.async false
 
 /-- At `c28`: `cS`'s facts, a cut tree, the cut (ghost 32) and its low six bits (30), the chunk's bytes (31),
 the remainder of the rows' bytes by them (41). -/
-def P28 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def P28 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=

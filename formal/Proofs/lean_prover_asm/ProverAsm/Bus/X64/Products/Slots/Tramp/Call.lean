@@ -55,7 +55,7 @@ theorem eT_kept (h : OutLocal out outW) (i : Nat) : Kept dT (eT out c dT i) := l
 end
 
 /-- `GotAt` at a callee's call, its stack inside the caller's, the slots' bytes the same. -/
-theorem gotAt_of [Kraken.Labels] {m st : MachineData} {S S' : Nat} {areas : List (BitVec 64 × Nat)}
+theorem gotAt_of [Host] {m st : MachineData} {S S' : Nat} {areas : List (BitVec 64 × Nat)}
     {syms : List Label} (h : GotAt m S areas syms)
     (hb : ∀ l ∈ syms, ∀ i < 8, st.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       m.dmem.get? (gotAddr l + BitVec.ofNat 64 i))
@@ -71,7 +71,7 @@ theorem gotAt_of [Kraken.Labels] {m st : MachineData} {S S' : Nat} {areas : List
     omega
 
 section
-variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
+variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
   {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- The closure's GOT slots at the claim's start, off its stack and off `areas`. -/

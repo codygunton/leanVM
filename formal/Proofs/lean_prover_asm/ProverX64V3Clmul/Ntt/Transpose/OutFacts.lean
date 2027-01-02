@@ -58,9 +58,9 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.reOut {rel : Option (BitVec 64 → Pro
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem out_mem' : (x.c.out, 8 * x.c.outLen) ∈ bodyRegions x.c x.a := by simp [bodyRegions]
 
 /-- A byte of the output: off the call's stack, the runtime's memory at the entry, the GOT slots and

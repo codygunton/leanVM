@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegRun (OwnPre OwnPost OwnSpec OwnArea ownFrame ow
 @[expose] public section
 
 /-- **The constant `LOW` at the entry** (`SegRunPre.segRo`). -/
-structure LowOk [Kraken.Labels] (c : Ctx) : Prop where
+structure LowOk [Host] (c : Ctx) : Prop where
   bytes : BytesAt c.m0.dmem (addrOf ownLowLabel) [0, 0, 1, 0]
   noWrap : NoWrap (addrOf ownLowLabel) 4
 

@@ -20,7 +20,7 @@ open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Open
 
 public section
 
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {R : List (BitVec 64 × Nat)} {m m' : MachineData} {h : VecHdr} {P : Nat → Prop} {size align keep Sr o : Nat}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {R : List (BitVec 64 × Nat)} {m m' : MachineData} {h : VecHdr} {P : Nat → Prop} {size align keep Sr o : Nat}
 
 theorem Body.grown (hE : AtEntry c) (hb : Body c σ' lines (h.block size ++ R) 8 m) (hS : Sr + 2464 ≤ c.S) (ho : o + 16 ≤ 2408) (hdi : reg m .rdi = bf c.m0 o) (hp : GrownPost size align c.rt Sr σ' h P keep m m')
     (hsp : rspOf m' = rspOf m + 8#64) :

@@ -150,11 +150,11 @@ theorem pm_step (hp : Placed code k) (hW1 : ArmPre rt S σ0 N n ps xs w m0) (hN 
       ∀ j < z, σ0.own (b + BitVec.ofNat 64 j) ∨ Unm m0 (b + BitVec.ofNat 64 j) :=
     fun r hr b z hb => (no8 rfl (by omega) hb).elim
   refine At2.walk hp hA (cuts := cutsP) (jt := jtP) wPm ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_,
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_,
     fun st1 ⟨hm, ht, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (ProverAsm.Runtime.cause_of_null hcase ((zero_test (.var 24) hc.1).mp rfl))))
   · have h16 : (!(SBool.cmp .ult .W64 (.var 21) (.lit 16)).eval (pm.envAt k g st.data)) = true := ht.1
     rw [ult_ev (n := 16) e21 rfl (by omega) (by decide), Bool.not_eq_true', decide_eq_false_iff_not] at h16
     have hok : edgeOk2 [(27, .bin .shl .W64 (.lit 18446744073709551615) (.var 26)), (28, .lit 0),

@@ -79,7 +79,7 @@ theorem leaf2 (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args �
 end
 
 /-- **The names of the buffers after a call that hands out one block.** -/
-theorem names_add [Kraken.Labels] {S : Nat} {m0 : MachineData} {σ'' : RtState} {d : DataMem} {own B : List (BitVec 64 × Nat)} {ptr : BitVec 64} {n : Nat} {A X Y : List (BitVec 64)}
+theorem names_add [Host] {S : Nat} {m0 : MachineData} {σ'' : RtState} {d : DataMem} {own B : List (BitVec 64 × Nat)} {ptr : BitVec 64} {n : Nat} {A X Y : List (BitVec 64)}
     (hnd : (A ++ (X ++ Y) ++ B.map (·.1)).Nodup) (hA : ∀ q ∈ A ++ (X ++ Y), ∃ n, (q, n) ∈ own) (hB : ∀ b ∈ B, b ∈ own) (ho : OwnOk S m0 σ'' ((ptr, n) :: own)) (hl : LiveApart σ'' d) :
     (A ++ (X ++ (Y ++ [ptr])) ++ B.map (·.1)).Nodup ∧ ∀ q ∈ A ++ (X ++ (Y ++ [ptr])), ∃ n', (q, n') ∈ (ptr, n) :: own := by
   have hno : ∀ n', (ptr, n') ∉ own := fun n' hm ↦ by

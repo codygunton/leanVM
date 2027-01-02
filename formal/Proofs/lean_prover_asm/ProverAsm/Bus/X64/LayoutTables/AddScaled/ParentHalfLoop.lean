@@ -268,7 +268,7 @@ end
 /-! ## The remainder's relinks -/
 
 /-- A negated test's value. -/
-theorem not_cond [Kraken.Labels] {env : Env} {c : SBool} {v : Bool} (h : (SBool.not c).eval env = v) :
+theorem not_cond [Host] {env : Env} {c : SBool} {v : Bool} (h : (SBool.not c).eval env = v) :
     c.eval env = !v := by
   rw [← h]; show c.eval env = !!(c.eval env); simp
 
@@ -594,7 +594,7 @@ theorem eqd_edges {P : Node} {j : Nat} {gB : Nat → BitVec 64} (h : EQd P j gB)
   rw [h.2.2.2, h.1.1, edge_off]
 
 /-- **The unrolled loop's child `150 + m` loaded**: from the four edges (region 6 at 124). -/
-theorem eq_load [Kraken.Labels] {env : Env} {P : Node} {j m : Nat} (hm : m < 4) {d : DataMem}
+theorem eq_load [Host] {env : Env} {P : Node} {j m : Nat} (hm : m < 4) {d : DataMem}
     (hb : env.regions[6]? = some (env.vars 124, 32)) (hmem : env.mem0 = d) (hE : EQd P j env.vars)
     (he : ∀ k (hk : k < P.edges.length), UsizeAt d (off P.addr (544 + 8 * k)) P.edges[k].addr.toNat) :
     ∃ h : (env.vars 150).toNat + m < P.edges.length,

@@ -20,7 +20,7 @@ public abbrev f64InvLabel : Label := "_RNvMNtNtCs7VU6Pm764Vb_21primitives_x86v3c
 @[expose] public section
 
 /-- **The bytes that `F64::inv` takes**: its stack, `FROBENIUS`, the product's lookup. -/
-structure InvIn [Kraken.Labels] (E : RunCfg) (m : MachineData) : Prop where
+structure InvIn [Host] (E : RunCfg) (m : MachineData) : Prop where
   stk : E.OnStk Field.Inv.invStack m
   frob : Reads E (InRange (addrOf Field.Inv.frobLabel) 6144)
   spill : Reads E (InRange (addrOf Field.Inv.spillLabel) 16)
@@ -34,7 +34,7 @@ end
 public section
 
 /-- What `F64::inv` takes at a handler's call. -/
-theorem HIn.invIn [Kraken.Labels] {E : RunCfg} {z : HCtx} (h : HIn E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) (hst : StackOk m z.S)
+theorem HIn.invIn [Host] {E : RunCfg} {z : HCtx} (h : HIn E z) {m : MachineData} (hr : rspOf m = z.R - 8#64) (hst : StackOk m z.S)
     (hS : Field.Inv.invStack ≤ z.S) : InvIn E m where
   stk q hq := h.onStk hr q (by
     have h1 := hst.1

@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The length's parity, its low byte read from the spill (region 4). -/
-theorem ev_spillOdd [Kraken.Labels] {E : Env} {m0 : MachineData} {n : Nat}
+theorem ev_spillOdd [Host] {E : Env} {m0 : MachineData} {n : Nat}
     (hr4 : E.regions[4]? = some (sp m0 - BitVec.ofNat 64 24, 24))
     (hsp : UsizeAt E.mem0 (sp m0 - BitVec.ofNat 64 8) n) (hn : n < 256) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.load 4 16 1) (.lit 1)) (.lit 0)).eval E = decide (n % 2 = 0) := by

@@ -42,7 +42,7 @@ writes only `Wr` is a step of `tr`. The stack and the block, `n` bytes at `blk`,
 regions `os` and the source's bytes `Sr` too. -/
 structure Conf (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat)
     (m0 : MachineData) (blk : BitVec 64) (n : Nat) (os : List (BitVec 64 × Nat)) (Sr : BitVec 64 → Prop) : Prop where
-  lift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P
+  lift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s
   stack : ∀ q, scratchRet m0 S q → Rd q ∧ Wr q
   block : ∀ q, InRange blk n q → Rd q ∧ Wr q
   ro : ∀ x ∈ os, ∀ q, InRange x.1 x.2 q → Rd q

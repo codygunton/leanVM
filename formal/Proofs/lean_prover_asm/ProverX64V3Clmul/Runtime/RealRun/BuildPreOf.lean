@@ -81,13 +81,13 @@ theorem blocksBlocks_eq (hf : fits s.dataRegions = true) : ∀ (p : BitVec 64) (
 theorem lay_eq (hf : fits s.dataRegions = true) (a : BitVec 64) (L : LayoutRs) : layoutBlocks L s.data.dmem a = layoutBlocksOf s a L := by
   simp only [layoutBlocks, layoutBlocksOf, blocksVecBlocks, blocksVecOf, bufOf_ptr hf, vecBuf_eq hf, blocksBlocks_eq hf]
 
-theorem powers_eq [Kraken.Labels] (hf : fits s.dataRegions = true) : gPowBlocks s.data.dmem = gPowBlocksOf s := by
+theorem powers_eq [Host] (hf : fits s.dataRegions = true) : gPowBlocks s.data.dmem = gPowBlocksOf s := by
   simp only [gPowBlocks, gPowBlocksOf, wordOf_data hf, vecPtr, usizeOf, ← off_off]
 
 /-! ## The larger parts -/
 
 section
-variable [Kraken.Labels] {R : Rec}
+variable [Host] {R : Rec}
 
 theorem vtableSlot_of {vt f : Label} {o : Nat} (h : vtableSlotB s vt o f = true) : VtableSlotAt s.data.dmem (addrOf vt) o (Kraken.label! f) := by
   rw [vtableSlotB, Bool.and_eq_true] at h
@@ -98,7 +98,7 @@ theorem tableVtables_of (h : tableVtablesB s = true) : TableVtablesAt s.data.dme
   simp only [Bool.and_eq_true] at this
   exact ⟨vtableSlot_of this.1.1, vtableSlot_of this.1.2, vtableSlot_of this.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem powers_of {h : K} : ∀ {n : Nat} {x : K} {a : BitVec 64}, powersB s h n x a = true → BytesAt s.data.dmem a (((List.range n).map fun i ↦ x * h ^ i).flatMap K.toBytes)
   | 0, _, _, _ => fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
   | n + 1, x, a, hb => by
@@ -109,7 +109,7 @@ theorem powers_of {h : K} : ∀ {n : Nat} {x : K} {a : BitVec 64}, powersB s h n
     rw [e, List.flatMap_cons]
     exact bytesAt_app (n := 8) (bytes_of hb.1) (by simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]) (powers_of hb.2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The powers' table at 339 of `prove_execution`. -/
 theorem gPowers_of {p : BitVec 64} {n : Nat} (hn : noWrapB p (8 * n) = true) (h : powersB s g n 1 p = true) :
     KsAt s.data.dmem p (ProverAsm.Model.Witness.Columns.gPowers n).toList := by
@@ -137,7 +137,7 @@ theorem gPowTables_of (h : gPowTablesB R s = true) : GPowTablesAt (s.σP R) s.da
     simp only [one_mul, ← pow_mul] at this
     exact this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_off {b : BitVec 64} {n i : Nat} (h : i < n) : InRange b n (b + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]

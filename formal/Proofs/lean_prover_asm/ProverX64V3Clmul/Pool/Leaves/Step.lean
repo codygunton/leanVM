@@ -22,12 +22,12 @@ open ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0
 public section
 
 /-- A ghost `σ` does not give. -/
-theorem gOf_var [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
+theorem gOf_var [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
     gOf σ env j = env.vars j := by
   simp only [gOf, sv, h, Option.getD_none, Sym.eval]
 
 /-- A ghost `σ` gives. -/
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {e : Sym}
+theorem gOf_some [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {e : Sym}
     (h : σ.lookup j = some e) : gOf σ env j = e.eval env := by
   simp only [gOf, sv, h, Option.getD_some]
 

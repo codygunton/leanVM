@@ -77,7 +77,7 @@ open EntryImage
 variable {Block : Type} {rt : Runtime} {S : Nat}
 
 /-- **`execute_once`'s postcondition with both bounds on the pages** gives the one with the lower bound. -/
-theorem EntryImage.ExecuteOncePost.paged [Kraken.Labels] {R : OnceRel RunTrace Block} {V : ExecVocab} {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
+theorem EntryImage.ExecuteOncePost.paged [Host] {R : OnceRel RunTrace Block} {V : ExecVocab} {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {seg : Bool} {m m' : MachineData}
     (h : ExecuteOncePost V R (pagedReprExact Block) rt S σ H program seg m m') : ExecuteOncePost V R (pagedRepr Block) rt S σ H program seg m m' := by
   obtain ⟨σ', H', hS, o, ks, ebl, kbl, hR, hv, hO, hs, ht⟩ := h
   refine ⟨σ', H', hS, o, ks, ebl, kbl, hR, hv, hO, ?_, ht⟩

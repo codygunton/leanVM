@@ -25,7 +25,7 @@ open ProverAsm.Witness.EntryLoaded (nat_ofNat not_own)
 public section
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- std's error for a path with a NUL byte is not at the address `0` on the host. -/
 theorem path_ne (hF : HostFacts G C) : addrOf hrkPathError ≠ 0 := fun h0 => by

@@ -80,7 +80,7 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)
     (offs : List Nat) (kn : List (Reg64 × Nat)) (priv : BitVec 64 → Prop)
-    (J : MachineState → Prop) (μ : MachineState → Nat) (Stp : MachineState → Prop) (out : BitVec 64) (expected : List UInt8) :
+    (J : MachineState → Prop) (μ : MachineState → Nat) (Stp : Prop → MachineState → Prop) (out : BitVec 64) (expected : List UInt8) :
     joinedDispatchReleaseAt D k n S c σ lines before m o offs kn priv J μ Stp out expected := by
   unfold joinedDispatchReleaseAt joinedDispatchRelease
   intro hstat p wp T job lock w f ctx tb result region post hp hbu hud _ _ _ hitE hd hready hpre hrdi hcellE hrt htls

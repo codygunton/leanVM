@@ -96,6 +96,7 @@ theorem bytes_still {A : Nat} {bs : List UInt8} (h : BytesAt mem (BitVec.ofNat 6
 
 /-- The entry: RSP at `0x40000008`, the input at `0x28000000`, the output's struct at `0x28000300`. -/
 def mE : MachineData where
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
   dmem := dm
 

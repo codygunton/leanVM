@@ -30,7 +30,7 @@ theorem frameCut_mc : FrameCut mc := ⟨rfl, fun q hq => by simpa [mc, mcut] usi
 
 /-- **The facts at `mc`**: both runs sorted and not empty, the shorter one's words (ghost 56 their
 count) in the scratch, the right run's start (57), `c` (68). -/
-def PMc [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PMc [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ g 68 = c ∧ Mrg m0 sizes xs eager g d.dmem fun W X Y =>
     X.Pairwise (KeyLe sizes) ∧ Y.Pairwise (KeyLe sizes) ∧ 0 < X.length ∧ 0 < Y.length ∧ StartAt m0 g W ∧

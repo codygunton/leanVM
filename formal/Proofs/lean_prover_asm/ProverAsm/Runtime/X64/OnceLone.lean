@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr (stackOk_mapped not_isNone_of_isSome)
 /-- **What the caller of such a claim shows**: the runtime's precondition; the bytes `R`, `W` and the cell's are data memory that no callee may find, `W` and
 the cell are in no GOT slot of the runtime's, and the cell is off `R`, `W` and the stack; the slot of `__errno_location`, which `Once::call` loads; and the cell
 at the entry: not built, or built with its blocks data memory off the runtime and off the claim's bytes. -/
-structure OnceLonePre [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (σ0 : RtState) (R W : BitVec 64 → Prop) (m0 : MachineData) : Prop where
+structure OnceLonePre [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (σ0 : RtState) (R W : BitVec 64 → Prop) (m0 : MachineData) : Prop where
   rt : RtPre rt S σ0 m0
   use : ∀ p, R p ∨ W p ∨ O.A p → (m0.dmem.get? p).isSome ∧ ¬ σ0.own p
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ (W (gotAddr l + BitVec.ofNat 64 i) ∨ O.A (gotAddr l + BitVec.ofNat 64 i))
@@ -49,14 +49,14 @@ structure OnceLonePre [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (�
 abbrev OnceWr (O : OnceCell) (S : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (q : BitVec 64) : Prop := (W q ∨ O.A q) ∨ scratchRet m0 S q
 
 /-- **A state `m` of the claim** entered at `m0`, which holds the blocks `bs` and has published `pub`. -/
-structure OnceHere [Kraken.Labels] (O : OnceCell) (rt : Runtime) (S : Nat) (σ0 : RtState) (W : BitVec 64 → Prop) (m0 : MachineData)
+structure OnceHere [Host] (O : OnceCell) (rt : Runtime) (S : Nat) (σ0 : RtState) (W : BitVec 64 → Prop) (m0 : MachineData)
     (σ : RtState) (bs pub : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 [] (OnceWr O S W m0) σ0.live m0 σ bs m
   live : σ.live.Perm (bs ++ (pub ++ σ0.live))
 
 /-- **The value is there**, with the blocks `hs`: each is published or was there at the entry, off the claim's bytes; it was built at the entry, or the claim
 built it. -/
-structure CellSeen [Kraken.Labels] (O : OnceCell) (S : Nat) (σ0 : RtState) (R W : BitVec 64 → Prop) (m0 : MachineData) (hs pub : List Blk)
+structure CellSeen [Host] (O : OnceCell) (S : Nat) (σ0 : RtState) (R W : BitVec 64 → Prop) (m0 : MachineData) (hs pub : List Blk)
     (m : MachineData) : Prop where
   built : O.Built hs m.dmem
   blocks : ∀ b ∈ hs, (b ∈ pub ∨ GotApart b.1 b.2 ∧ ∀ q, InRange b.1 b.2 q → (m0.dmem.get? q).isSome ∧ ¬ Zone σ0 [] m0 q) ∧
@@ -65,7 +65,7 @@ structure CellSeen [Kraken.Labels] (O : OnceCell) (S : Nat) (σ0 : RtState) (R W
   other : ∀ q, InWords hs q → ¬ O.Z q
 
 /-- The cell is not built, and as at the entry. -/
-structure CellCold [Kraken.Labels] (O : OnceCell) (m0 : MachineData) (pub : List Blk) (m : MachineData) : Prop where
+structure CellCold [Host] (O : OnceCell) (m0 : MachineData) (pub : List Blk) (m : MachineData) : Prop where
   start : WordAt m0.dmem O.a 4 3
   word : WordAt m.dmem O.a 4 3
   value : ∀ q, O.V q → m.dmem.get? q = m0.dmem.get? q
@@ -86,7 +86,7 @@ public section
 /-! ## The entry of a walk's call -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m m' : MachineData}
   {bs : List (BitVec 64 × Nat)} {st : MachineState} {G : List (BitVec 64 × Nat) → MachineState → Prop} {q : BitVec 64}
 
 /-- A call of the walk depends on the claim's entry by its stack only. -/
@@ -321,7 +321,7 @@ theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLon
   cases hcall with
   | load at_ step =>
     have hst := step fun q hq ↦ (h.out (h0.out (.inr (.inr (.inl hq))))).1
-    refine .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (step1In_writes hst))) fun s1 h1 ↦ .done _ ?_
+    refine NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (step1In_writes hst))) fun s1 h1 ↦ .done _ ?_
     obtain ⟨hd, h2, h3⟩ := h1.1
     have h' : OnceHere O rt S σ0 W m0 σ bs pub s1.data := ⟨h.body.congr hd, h.live⟩
     rcases hc with hc | ⟨hs, hc⟩

@@ -26,7 +26,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The fragment's outer memory: the runtime's memory at `m0` and the `S` bytes of stack below RSP, but the cuts'
 regions. -/

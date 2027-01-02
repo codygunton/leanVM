@@ -54,7 +54,7 @@ theorem edge_writes {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState
   exact h.1.1.2
 
 /-- A condition of a taken path holds, by membership. -/
-theorem cond_of_mem' [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+theorem cond_of_mem' [Host] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
     {c : SBool × Bool} (hc : c ∈ cs) : c.1.eval env = c.2 := by
   induction cs with
   | nil => cases hc
@@ -65,7 +65,7 @@ theorem cond_of_mem' [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h 
     · exact ih h2 hm
 
 /-- A condition of a taken path holds. -/
-theorem cond_of_mem [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+theorem cond_of_mem [Host] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
     {c : SBool} {b : Bool} (hc : cs.contains (c, b) = true) : c.eval env = b := by
   induction cs with
   | nil => cases hc
@@ -76,7 +76,7 @@ theorem cond_of_mem [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h :
     · exact ih h2 (List.contains_iff_mem.mpr hm)
 
 /-- The arm's test of `TABLES`' `Once` word. -/
-theorem once_eval [Kraken.Labels] (env : Env) (h8 : env.base 8 = addrOf gPowTablesLabel) :
+theorem once_eval [Host] (env : Env) (h8 : env.base 8 = addrOf gPowTablesLabel) :
     onceC.eval env = !(wordOf env.mem0 (addrOf gPowTablesLabel + 48#64) 4 == 0) := by
   show (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 8 48 4) (env.load 8 48 4))
     (BitVec.ofNat 64 0))) = _

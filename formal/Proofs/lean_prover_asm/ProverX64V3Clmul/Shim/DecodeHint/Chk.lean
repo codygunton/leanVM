@@ -59,7 +59,7 @@ def BlkOk (S : Nat) (σ0 σ1 : RtState) (m0 d : MachineData) (f : Flds) : Prop :
 /-- **At `chk`**: the runtime at `σ1`; the match on the kind gave the hint `h`, using `used` words,
 on the answers `orc`; R9 at word `j`, the words from `2 + used` before it zero; the hint's words in
 the registers (`fldsOf`), its buffers in memory, its block live. -/
-def ChkP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
+def ChkP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ1 orc h used rest j, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     Consumes (armPart (recOf (w m0)) names arms) orc (.ok (h, used, rest)) ∧
@@ -72,7 +72,7 @@ def jt1At : List Nat := [543, 543, 543, 543, 300, 543, 300, 300, 543, 543, 543, 
 
 /-- **At a free of the hint** (`jE t`): the status `BAD_INPUT` at `out`, the runtime at `σ1`, the
 hint's block live, `t` its tag's target. -/
-def ErrP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
+def ErrP [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (names : List String) (arms : List Nat)
     (m0 : MachineData) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ1 orc, RtH rt σ0 m0 σ1 d ∧ NoGift σ0 σ1 m0 ∧
     Consumes (ProverAsm.Model.Shim.decodeHint (recOf (w m0)) names arms) orc (.error badInput) ∧
@@ -88,7 +88,7 @@ public section
 theorem hi32_lt (x : BitVec 64) : x.toNat / 2 ^ 32 < 2 ^ 32 :=
   Nat.div_lt_of_lt_mul (by rw [← Nat.pow_add]; exact x.isLt)
 
-theorem add_small [Kraken.Labels] (x : BitVec 64) (n : Nat) (h : x.toNat + n < 2 ^ 32) :
+theorem add_small [Host] (x : BitVec 64) (n : Nat) (h : x.toNat + n < 2 ^ 32) :
     (BinOp.apply .add .W64 x (BitVec.ofNat 64 n)).toNat = x.toNat + n := by
   show (ext .W64 (low .W64 x + low .W64 (BitVec.ofNat 64 n))).toNat = _
   rw [low_W64, low_W64, ext_W64, toNat_add_ofNat _ _ (Nat.lt_trans h (Nat.pow_lt_pow_right
@@ -157,7 +157,7 @@ theorem blkOf_nil {f : Flds} (h4 : f.tag ≠ 4) (h6 : f.tag ≠ 6) (h7 : f.tag �
 
 /-- **`.LBB18_65`'s stores**: the tag and `u32` at `0` and `4`, the words at `8` to `32`, give the
 words `f`. -/
-theorem stored_of [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem stored_of [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40)) (hmap : Mapped d.dmem b 40)
     {vt v4 v8 v16 v24 v32 : Sym} {f : Flds}
     (h0 : ∀ i < 4, findWrite 1 (0 + i) Sy.mem = some (vt, 0 + i))
@@ -323,7 +323,7 @@ theorem j543_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
   obtain ⟨n4, n6, n7, n15⟩ := jt1At_543 _ h27 ht
   have hnil : blkOf (fldsOf g) = [] := blkOf_nil n4 n6 n7 n15
   exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
-    status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
+    status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append], fun h ↦ absurd h (by decide)⟩
 
 /-- **`.LBB18_64`**: a `Vec`'s buffer (`AllocArm`'s sizes, a witness hint's name), freed by the
 tail call of `free` when its capacity is not zero. -/
@@ -373,7 +373,7 @@ theorem j300_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
       hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
     exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
-      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
+      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append], fun h ↦ absurd h (by decide)⟩
 
 /-- **`.LBB18_110`**: `Print`'s label, freed by the tail call of `free` when its capacity is not
 zero. -/
@@ -406,7 +406,7 @@ theorem j514_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg hm
       hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
     exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, orc, .error badInput, hdec,
-      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append]⟩
+      status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, by rw [hblk.1, hnil, List.nil_append], fun h ↦ absurd h (by decide)⟩
   · -- the label's buffer: the tail call of `free`
     have h0 : (fldsOf g).w8 ≠ 0 := fun h ↦ by
       have := (hcap (b := false) hc.1).mpr h

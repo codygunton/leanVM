@@ -96,7 +96,7 @@ structure SinkAt2 [Host] (rt : Runtime) (Ss : Nat) (σ0 : RtState) (T : Nat) (sc
 /-! ## The runtime and the flag's byte -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {d d' : DataMem} {b : BitVec 64 × Nat} {A : BitVec 64}
+variable [Host] {rt : Runtime} {σ : RtState} {d d' : DataMem} {b : BitVec 64 × Nat} {A : BitVec 64}
 
 /-- **A change of one byte of a live block keeps the runtime's clauses.** The byte is neither the runtime's nor in one
 of its GOT slots. -/
@@ -114,7 +114,7 @@ theorem rtAt_flag (h : RtAt rt σ d) (hb : b ∈ σ.live) (hA : InRange b.1 b.2 
     · rw [hs q h1]; exact hq
   · exact hgs.2.1 b hb l hl i hi (by rw [eq_of_sub_lt_one hq]; exact hA)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime can hand out is still `Fresh` after a change of one byte that stays data memory. -/
 theorem rtFresh_flag {j : SinkJob} (hf : RtFresh j σ d) (hs : SameOutside d d' (InRange A 1))
     (hk : (d'.get? A).isSome) : RtFresh j σ d' := by
@@ -285,7 +285,7 @@ theorem claim_sinkAt2 {ka : Nat} (hpa : NativeRustcX64.Placed ProverX64V3Clmul.C
       (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka { m with dmem := D } sx)
     (hrep : ClaimRep cx σ0 T sc lanes m0 pin w s (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) sx)
     (hso : SameOutside D sx.data.dmem (scratchRet m Ss)) :
-    step1 Host.exe sx (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m ·
+    _root_.step1 Host.exe sx (SinkAt2 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m ·
       (claimStep cx σ0 T sc lanes m0 pin a c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) s)) := by
   -- the call's precondition in the memory `D`, from the runtime state `σ₀`
   obtain ⟨σ, hpre0⟩ := h0.callPre h hS hps hfa

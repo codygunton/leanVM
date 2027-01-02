@@ -20,7 +20,7 @@ open ProverAsm.Contract.Commit.Merkle
 @[expose] public section
 
 /-- **The sink's read-only memory is placed**, from what the image gives. -/
-theorem ImageSource.placed [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+theorem ImageSource.placed [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
     {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (hI : ImageSource S σ0 T cell sc m0) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     ReadPlaced S σ0 T pool wp cell sc m0 := by

@@ -50,7 +50,7 @@ theorem freed_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names ar
   obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := []) (by decide) hA hreg
     hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
   exact .done _ ⟨h1, h2, hdf', σ2, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, [true], .error badInput,
-    hcons, status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, hlv⟩
+    hcons, status_congr hout fun i _ ↦ same_nil hA hm (by decide +kernel) _, hlv, fun h ↦ absurd h (by decide)⟩
 
 /-- **From `err108`**: `BAD_INPUT` at `out`; the return with no block, else the call of `free`
 on it and the return. -/
@@ -85,7 +85,7 @@ theorem e108_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arm
     obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1, 2]) (lim := [(1, 0, 8)])
       (by decide) hA hreg hm hpc (by decide +kernel) (by decide +kernel) (by decide +kernel) hdf hrt
     exact .done _ ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h) hpost, hng, hrt'.2, [true],
-      .error badInput, hcons, bad_out hm hr1 (by decide +kernel), hlv⟩
+      .error badInput, hcons, bad_out hm hr1 (by decide +kernel), hlv, fun h ↦ absurd h (by decide)⟩
   · -- the block: the call of `free`
     obtain ⟨hcn, hp0, hlv, hH⟩ : fieldOf st.data.dmem (vecA m0) 0 ≠ 0 ∧
         BitVec.ofNat 64 (fieldOf st.data.dmem (vecA m0) 1) ≠ 0 ∧

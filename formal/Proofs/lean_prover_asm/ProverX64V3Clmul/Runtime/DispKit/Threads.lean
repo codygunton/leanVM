@@ -100,7 +100,7 @@ structure AtPoolT (K : DispSite) (pool : Nat) (rs : List (Reg64 × Sym)) (k : Na
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A site's walks to the dispatch's end on the pool's path**, its head without a task test
 (`HeadCodeT`): `DispCode`'s fields. -/

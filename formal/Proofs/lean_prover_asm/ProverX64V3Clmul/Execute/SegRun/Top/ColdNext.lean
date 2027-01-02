@@ -25,13 +25,13 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 @[expose] public section
 
 /-- **A byte of the call's that is in no object of the setups**: data memory, not the runtime's, off the stack and off the dispatcher's line. -/
-def Plain [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+def Plain [Host] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   (d.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧ (∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q) ∧
     ¬ InRange (lineBlock line).1 (lineBlock line).2 q
 
 /-- **What the call holds where the setup starts**: its objects and `TABLE` at `tbl` are none of the setups' and none of what the threads' code reads, its
 read-only objects none of the setups' objects, and its blocks not the dispatcher's line. -/
-structure ColdHeld [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (tbl : Option GPowHdr) (lv : List Region) (d : DataMem) :
+structure ColdHeld [Host] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (tbl : Option GPowHdr) (lv : List Region) (d : DataMem) :
     Prop where
   objs : ∀ q, InRegions (objRegions c) q ∨ TableMem tbl q → Plain c σ tb line d q ∧ ¬ ThreadRo q
   ro : ∀ q, InRegions segRunRoRegions q → Plain c σ tb line d q

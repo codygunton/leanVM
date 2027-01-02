@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Held
 public import ProverX64V3Clmul.Execute.SegRun.Top.LinesOff
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadRo
+public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `merge`'s head in `segments::run` (x86-64): the facts at `cAllocA`
@@ -487,10 +488,10 @@ theorem HeadA.of_head [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Pre
     (h240 : WordAt m1.dmem (c.R + 240#64) 8 (j + 1)) (hrsp : rspOf m1 = c.R - 8#64)
     {σ' : RtState} {q : BitVec 64} {al : BitVec 64 → Prop}
     (hal : Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' m1 m2 q
-      (8 * min p.at2.cursors.length p.dcur.length) al)
+      (8 * min p.at2.cursors.length p.dcur.length) al Host.refuses)
     {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
-    ∃ xb, (q = 0 ∧ xb = [] ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
+    ∃ xb, (q = 0 ∧ xb = [] ∧ Host.refuses ∨ q ≠ 0 ∧ xb = [(q, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
       HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem ∧
       LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧
       (∀ b ∈ xb, ∀ x, InRange b.1 b.2 x → XbOff c tb x) := by
@@ -511,7 +512,7 @@ theorem HeadA.of_head [ObPin] (hL : Layout c) {s t yp : WalkState GPow} {p : Pre
       HeadA c s t yp p n j es' bl own xb σ' tb m2.dmem :=
     fun _ hsoX hxb hxbD hxbA ↦ HeadA.of_step hL hM h0 hsoL h240 hS hfr12 hsoX hxb hxbD hxbA
   rcases hso1.alloc hrsp henv1.table.1 hal with ⟨hq, hs2⟩ | ⟨hq, hs2⟩
-  · exact ⟨[], .inl ⟨hq, rfl⟩,
+  · exact ⟨[], .inl ⟨hq, rfl, ProverAsm.Runtime.cause_of_null hal.2.1 hq⟩,
       hcore [] hs2 (fun b hb ↦ absurd hb List.not_mem_nil)
         ⟨fun r hr ↦ absurd hr List.not_mem_nil, List.Pairwise.nil⟩
         (fun b hb ↦ absurd hb List.not_mem_nil), hlo, fun b hb ↦ absurd hb List.not_mem_nil⟩
@@ -632,7 +633,7 @@ blocks; `end`'s bytes read by neither environment nor the kit (`XbOff`). -/
     (lines : Nat → BitVec 64 × Nat) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   g 50 = BitVec.ofNat 64 ((Pass.bs n c.threads).getD (j + 1) 0) ∧
     0 < min p.at2.cursors.length p.dcur.length ∧ m.df = false ∧
-    ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∨
+    ∃ σ' xb, (reg m .rax = 0 ∧ xb = [] ∧ Host.refuses ∨
       reg m .rax ≠ 0 ∧ xb = [(reg m .rax, 8 * min p.at2.cursors.length p.dcur.length)]) ∧
     HeadA c s t yp p n j es' bl own xb σ' tb m.dmem ∧
     LinesOffLv c.threads lines (xb ++ (bl ++ own)) ∧

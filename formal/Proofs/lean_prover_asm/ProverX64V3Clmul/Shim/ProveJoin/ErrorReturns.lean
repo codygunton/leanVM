@@ -62,6 +62,7 @@ structure ProveRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M 
   valid : ValidInput x
   rate : x.rho < 2 ^ 32
   trace : Trace r
+  base : (r 0).data.fsBase = Host.tp
   start : r 0 = ⟨b.m0, Host.addrOf b.k⟩
   random : HrkCallsOn r b.rt b.rt.budget eno V
   mask : PathMaskAt b.m0.dmem
@@ -209,7 +210,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
   have hbuf : ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) := fun ⟨h1, h2⟩ ↦ (P.legal.hyp.output.2.2.2.2 h1).1 (BitVec.eq_of_toNat_eq h2)
   have listed : ∀ {n}, ListedStop (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) b tb off (r n) → StopAt r b tb off V eno n := fun h ↦ h.elim .memory .setup
   rcases publication_ends_run (Block := Unit) P.hints P.listed P.more P.entry P.execution P.core P.link E P.execLink P.objects P.library P.profile P.room.1 P.room.2.1 P.room.2.2 ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.kept P.valid P.rate
-    P.trace P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
+    P.trace P.base P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
   swap
   · exact ⟨n, .inr (.inl (.random h))⟩
   cases h with
@@ -265,7 +266,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
           exact absurd code (by cases f <;> simp [faultStatus])
         | after _ _ h => exact absurd (h17 ▸ h.1) (by decide)
       | @fault _ pc ft e order fails _ allowed exact_ ret _ =>
-        obtain ⟨n, hfn, ⟨hs, w⟩, back⟩ := (prove_fault_return (Block := Unit) P.listed P.entry P.link P.objects P.library P.legal taken at_.known ret).along_trace P.trace rfl
+        obtain ⟨n, hfn, ⟨hs, w⟩, back⟩ := (prove_fault_return (Block := Unit) P.listed P.entry P.link P.objects P.library P.legal taken at_.known ret).along_trace P.trace P.base rfl
         have core : CoreCall r b c z n m := ⟨⟨order, hfn⟩, hc, at_.ret, ret.1, ret.2.1⟩
         refine ⟨n, .inl ⟨.fault core taken ⟨pc, ft, fails⟩ allowed (fault_tag taken ret) hs w, (back ?_).returned⟩⟩
         by_cases hU : x.ReadsUnwritten

@@ -57,7 +57,7 @@ theorem errBlk_perm {hm : MemHdrs} {y : Mem GPow} {hk : VecHdr} {eb rest : List 
   abel
 
 /-- The runtime past the first dispatch has `TOPOLOGY` set. -/
-theorem topology_of_topoShared [Kraken.Labels] {W : ExecVocab} {rt : Runtime} {K P : BitVec 64 → Prop} {σ : RtState} {d : DataMem} (h : (sharedRt rt (topoShared W) K P).Inv σ d) : TopologySet d := by
+theorem topology_of_topoShared [Host] {W : ExecVocab} {rt : Runtime} {K P : BitVec 64 → Prop} {σ : RtState} {d : DataMem} (h : (sharedRt rt (topoShared W) K P).Inv σ d) : TopologySet d := by
   obtain ⟨r, H, d₁, h1, -, -, ⟨⟨hat, T, hT⟩, -⟩, h5⟩ := h
   refine ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree hT fun i hi ↦ h5 _ ?_⟩
   rw [h1]

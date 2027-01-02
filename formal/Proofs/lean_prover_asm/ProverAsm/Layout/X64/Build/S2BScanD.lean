@@ -196,9 +196,9 @@ theorem fresh2_in {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : Cut2
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `o + m` bytes into a range that does not wrap, `m` bytes do not wrap. -/
 theorem noWrap_slot {b : BitVec 64} {n o m : Nat} (h : NoWrap b n) (hom : o + m ≤ n) :
     NoWrap (b + BitVec.ofNat 64 o) m := by

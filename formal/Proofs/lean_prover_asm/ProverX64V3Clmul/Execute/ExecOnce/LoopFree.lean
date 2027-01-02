@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (PartHdr)
 @[expose] public section
 
 /-- **At 800**: the global ids of the part's `n` names in their buffer (ghost 72, `4` for none), `n` at ghost 74. -/
-structure PIds [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PIds [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (h : PartHdr) (part : List (String × Nat) × List Nat × Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 (hsBlk part.1.length (g 72) ++ bl) M g d where
   hdr : PartG g1 h part g

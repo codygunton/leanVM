@@ -39,7 +39,7 @@ sym_walk appWPro := run xorTSeg (jumpTable xorTSeg) [30, 67] 0 appProS
 /-! ## The walk's facts -/
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A word a walk wrote at offset `o` of region `r`. -/
 theorem wordAt_written_at {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {r : Nat}

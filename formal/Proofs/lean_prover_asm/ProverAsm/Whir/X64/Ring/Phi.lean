@@ -93,7 +93,7 @@ theorem pdep64 (x y : BitVec 64) : BinOp.apply .pdep .W64 x y = BitVec.pdep x y 
   simp [BinOp.apply, ext, low]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem uX_eval (h : Sym) : (uX h).eval env = sqV (h.eval env) := by
   simp only [uX, xo, sqV, Sym.eval, xor64, or64, shr64 _ (show 61 < 64 by decide), shr64 _ (show 60 < 64 by decide)]

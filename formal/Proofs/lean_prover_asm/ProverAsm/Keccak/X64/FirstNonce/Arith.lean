@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Model.Keccak.Sponge
 
 public section
 
-variable [Kraken.Labels] (E : Env)
+variable [Host] (E : Env)
 
 theorem eval_rdiP :
     Sym.eval E (.bin .shl .W32

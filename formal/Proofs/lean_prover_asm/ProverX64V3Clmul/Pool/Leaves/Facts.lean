@@ -75,7 +75,7 @@ def Out (p : BitVec 64) : Prop :=
 end Ctx
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the job's invariant says without the output's bytes** (`LeavesInv`): a claim sees in memory its own tasks' only. -/
 def LeavesFit (y : LeavesJob) (d : DataMem) : Prop :=
@@ -151,7 +151,7 @@ theorem input_of_usize {I : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {n
   input_of_bytes (bs := LeanVM.Protocol.KeccakHash.wordBytes n.toUInt64) (fun d' h' ↦ (h d' h').2) (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi)
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The job's invariant gives it. -/
 theorem leavesFit_of {y : LeavesJob} {d : DataMem} (h : LeavesInv y d) : LeavesFit y d :=

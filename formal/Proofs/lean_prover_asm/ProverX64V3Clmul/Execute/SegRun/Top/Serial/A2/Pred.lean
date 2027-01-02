@@ -99,7 +99,7 @@ theorem free_bj : σFree a2Fx σBj1 = true ∧ σFree a2Fx σBj2 = true ∧
 /-! ## The stores' values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem laneK_eval (E : Env) (o : Nat) :
     (laneK o).eval E = E.load 13 o 8 + E.load 14 o 8 * (E.vars 220 + 18446744073709551614#64) := by
@@ -235,7 +235,7 @@ theorem Pd.store (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) 
 
 omit [Host] in
 /-- One more. -/
-theorem bo_g0 [Kraken.Labels] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 212 = pd) (h243 : E.vars 243 = b)
+theorem bo_g0 [Host] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 212 = pd) (h243 : E.vars 243 = b)
     (h : E.vars 248 = BitVec.ofNat 64 i) : BoP b pa pd (i + 1) (gOf σBo0 E) := by
   have e1 : BinOp.apply .add .W64 (E.vars 248) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (i + 1) := by
     rw [h, add_ofNat_apply]
@@ -246,7 +246,7 @@ theorem bo_g0 [Kraken.Labels] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 
 
 omit [Host] in
 /-- 1328's test. -/
-theorem bo_cond [Kraken.Labels] {E : Env} {c : Bool} (hN : E.vars 316 = BitVec.ofNat 64 m)
+theorem bo_cond [Host] {E : Env} {c : Bool} (hN : E.vars 316 = BitVec.ofNat 64 m)
     (h248 : E.vars 248 = BitVec.ofNat 64 i) (h64 : m < 2 ^ 64) (hi : i < m)
     (h : (SBool.not (.cmp .eq .W64 (.var 316) (.bin .add .W64 (.var 248) (.lit 1)))).eval E = c) :
     i + 1 = m ↔ c = false := by
@@ -300,7 +300,7 @@ theorem bo_walk (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) �
 
 omit [Host] in
 /-- Eight more. -/
-theorem bv_g0 [Kraken.Labels] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 212 = pd) (h243 : E.vars 243 = b)
+theorem bv_g0 [Host] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 212 = pd) (h243 : E.vars 243 = b)
     (h : E.vars 244 = BitVec.ofNat 64 (8 * i)) : BvP b pa pd (i + 8) (gOf σBv0 E) := by
   have e1 : BinOp.apply .add .W64 (BitVec.ofNat 64 64) (E.vars 244) = BitVec.ofNat 64 (8 * (i + 8)) := by
     rw [h, add_ofNat_apply]
@@ -311,7 +311,7 @@ theorem bv_g0 [Kraken.Labels] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 
 
 omit [Host] in
 /-- From 1299's end to 1328. -/
-theorem bv_g2 [Kraken.Labels] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 212 = pd) (h243 : E.vars 243 = b)
+theorem bv_g2 [Host] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 212 = pd) (h243 : E.vars 243 = b)
     (h : (Sym.reg .rax).eval E = BitVec.ofNat 64 i) : BoP b pa pd i (gOf σBv2 E) := by
   have e2 : ∀ {a a' : BitVec 64}, a = a' → BinOp.apply .add .W64 a (BinOp.apply .mul .W64 ((Sym.reg .rax).eval E)
       (BitVec.ofNat 64 8)) = a' + BitVec.ofNat 64 (8 * i) := fun e ↦ by rw [h, off_word, e]
@@ -319,7 +319,7 @@ theorem bv_g2 [Kraken.Labels] {E : Env} (h208 : E.vars 208 = pa) (h212 : E.vars 
 
 omit [Host] in
 /-- 1299's test. -/
-theorem bv_cond [Kraken.Labels] {E : Env} {c : Bool} {e : Nat} (hs : (Sym.reg .rsi).eval E = BitVec.ofNat 64 (8 * e))
+theorem bv_cond [Host] {E : Env} {c : Bool} {e : Nat} (hs : (Sym.reg .rsi).eval E = BitVec.ofNat 64 (8 * e))
     (h244 : E.vars 244 = BitVec.ofNat 64 (8 * i)) (h64 : 8 * e < 2 ^ 64) (hi : i + 8 ≤ e)
     (h : (SBool.not (.cmp .eq .W64 (.reg .rsi) (.bin .add .W64 (.lit 64) (.var 244)))).eval E = c) :
     i + 8 = e ↔ c = false := by

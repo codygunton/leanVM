@@ -29,7 +29,7 @@ open LeanVM.Protocol.Compile (Sponge rateScalars)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What `x` adds to the ghost `j`, if it is the ghost less a constant. -/
 def varOff (j : Nat) : Sym → Option Nat

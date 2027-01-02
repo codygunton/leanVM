@@ -93,7 +93,7 @@ theorem firstSpecial_of_zero {t : RawTable K V} {pos : Nat}
   have h2 : ¬ 0x80 ≤ (t.ctrl (pos + j)).toNat := by simpa using this.symm
   simpa using h2
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The group's special mask**: bit `j` set exactly when `j < 16` and byte `j`'s top bit is. -/
 theorem slotMask_testBit (j : Nat) :
@@ -144,7 +144,7 @@ theorem eval_slotIdx {pos mask R : Nat} {P M : Sym} (hP : P.eval env = BitVec.of
   simp only [BitVec.toNat_and, BitVec.toNat_add, hc, BitVec.toNat_ofNat, Width.bits]
   rw [Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hm, Nat.mod_add_mod, and_mask_mod hm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte zero-extended is itself. -/
 theorem zext8_ofNat {b : Nat} (hb : b < 256) :
     UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) = BitVec.ofNat 64 b := by

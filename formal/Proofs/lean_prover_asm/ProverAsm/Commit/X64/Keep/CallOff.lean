@@ -25,7 +25,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 public section
 
 /-- No read-only region of `ood_sample` has one byte. -/
-theorem oodRo_ne_one [Kraken.Labels] {r : BitVec 64 × Nat} (hr : r ∈ Ood.Entry.oodRo) : r.2 ≠ 1 := by
+theorem oodRo_ne_one [Host] {r : BitVec 64 × Nat} (hr : r ∈ Ood.Entry.oodRo) : r.2 ≠ 1 := by
   have ht : ∀ t ∈ oodTables, t.2.length ≠ 1 := by decide +kernel
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr

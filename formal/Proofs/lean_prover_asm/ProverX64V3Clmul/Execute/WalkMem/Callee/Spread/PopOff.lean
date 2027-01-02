@@ -22,9 +22,9 @@ open ProverX64V3Clmul.Execute.SegWalk (ctrlOff_of_dvd sub_eq_base_add eq_base_ad
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A table with buckets: its block, one of the `Mem`'s. -/
 theorem tableBlk_mem (hm0 : s.hm.t.mask ≠ 0) : tableBlk s.hm ∈ s.hm.blocks s.x := by
   have hblk : HashTable.block 32 s.hm.ctrl s.hm.t.mask = [tableBlk s.hm] := by

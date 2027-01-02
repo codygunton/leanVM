@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Layout.X64.Build.D2.Facts
 public import ProverAsm.Commit.X64.Keep.Inv
+public meta import ProverAsm.Layout.X64.Build.D2.Cuts
+import ProverAsm.Heavy
 
 /-!
 # The pad tail's dispatch (D2): the start and the inline path (x86-64)
@@ -96,15 +98,15 @@ def chkR (lf : Leaf) : Bool :=
   oldTo 260 cMR tgtD lf && ((decide (lf.stop = .at 1552) && lf.conds.contains (.cmp .eq .W64 tasks2 nextU, true)) ||
     (decide (lf.stop = .at 1186) && lf.conds.contains (.cmp .eq .W64 tasks2 nextU, false) && taskIs cMS nextU lf))
 
-theorem start_ok : walkT c1038T cutsD2 limF false tgtD chkS 1038 c1038T.S = true := by decide +kernel
+theorem start_ok : walkT c1038T cutsD2 limF false tgtD chkS 1038 c1038T.S = true := by heavy_decide
 
-theorem body_ok : bodyOk = true := by decide +kernel
+theorem body_ok : bodyOk = true := by heavy_decide
 
-theorem next_ok : walkT cMR cutsD2 limF false tgtD chkR 1226 cMR.S = true := by decide +kernel
+theorem next_ok : walkT cMR cutsD2 limF false tgtD chkR 1226 cMR.S = true := by heavy_decide
 
-theorem div1198 : ProverX64V3Clmul.Prove.CpuProveExecution.code[1198]? = some (divDir .W64 .rcx) := by decide +kernel
+theorem div1198 : ProverX64V3Clmul.Prove.CpuProveExecution.code[1198]? = some (divDir .W64 .rcx) := by heavy_decide
 
-theorem div1207 : ProverX64V3Clmul.Prove.CpuProveExecution.code[1207]? = some (divDir .W32 .rcx) := by decide +kernel
+theorem div1207 : ProverX64V3Clmul.Prove.CpuProveExecution.code[1207]? = some (divDir .W32 .rcx) := by heavy_decide
 
 /-- `⌈n / 65536⌉`. -/
 def nT (n : Nat) : Nat := (n + 65535) / 65536
@@ -116,7 +118,7 @@ public section
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {E : Env} {n t : Nat}
+variable [Host] {E : Env} {n t : Nat}
 
 theorem tasks2_eval (h : E.vars 183 = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 61) : tasks2.eval E = BitVec.ofNat 64 (nT n) :=
     by

@@ -41,7 +41,7 @@ theorem ult_dec {x y : BitVec 64} {b : Bool} (h : CmpOp.ult.apply .W64 x y = b) 
   simp only [CmpOp.apply, low_W64]
   rfl
 
-theorem fill_callee : fillLabel ∈ balanceCallees := by decide +kernel
+theorem fill_callee : fillLabel ∈ balanceCallees := by heavy_decide
 
 section
 variable [Host] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {ts : BitVec 64 × Nat} {s : BusState} {sp : Sponge} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {v : Levels} {st s0 : MachineState} {k l j Sr : Nat}
@@ -245,7 +245,7 @@ theorem block_step (hp : Placed code k) (hE : AtEntry c) (hfill : FillSpec c.rt 
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
     rcases hq with ⟨hpc2, σ2, b2, hs2, hreg, hfr, hoff⟩ | ⟨-, hq⟩
     swap
-    · exact .done _ (.inl (refused_sub hf fill_callee (hr.trans hr1) hl1.2.2.1 hr2 (hq.elim .of_alloc fun h ↦ .of_raw h.1 h.2)))
+    · exact .done _ (.inl (refused_sub hf fill_callee (hr.trans hr1) hl1.2.2.1 hr2 (hq.1.elim (.of_alloc · hq.2) fun h ↦ .of_raw h.1 h.2 hq.2)))
     have hstep : small c.a s l (j + 1) = smallStep (allCols c.a) (small c.a s l j) x := by rw [small_fill c.a s l hj (by rw [hx]; exact hsm), hx]
     rw [hx] at hs2
     have hz2 : (x.fill 0 ((small c.a s l j).1.extract x.offset (x.offset + 2 ^ x.kappa)) (allCols c.a)).size = 2 ^ x.kappa := by rw [LeafBlock.size_fill, hzo]
