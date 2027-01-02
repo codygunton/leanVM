@@ -7,6 +7,7 @@ import ProverAsm.Bus.X64.Table.Prove.Disp.FoldOk
 import ProverAsm.Bus.X64.Table.Jobs.FoldClaims
 import ProverAsm.Bus.X64.Table.Jobs.EvalsClaims
 import ProverAsm.Bus.X64.Table.Jobs.Share
+import ProverAsm.Bus.X64.Table.Jobs.Each
 import ProverAsm.Bus.X64.Table.Prove.Evals.Serial
 import ProverAsm.Bus.X64.Table.Prove.Bind.Going
 import ProverAsm.Runtime.X64.Reach
@@ -133,8 +134,7 @@ theorem fold_to {ke : Nat} (hp : Placed ProverX64V3Clmul.Bus.FoldAndMessageClosu
   · have hin' : (jobF c r i X v q P d rk).In m.dmem := Bind.FoldJob.In.agree hin hpl.noWrap fun x hx ↦ (hm x hx).trans (clr_off (fold_task he H h hx)).symm
     have hE : ProverAsm.Bus.X64.Table.Entered c.rt ke ⟨gf c.m0 688, addrOf foldSite.vt, tasksN c r, Host.addrOf (ke + 0)⟩ (jobF c r i X v q P d rk).data (taskCount (jobF c r i X v q P d rk).blocks foldBlocks) foldFrame Sd c.rt.budget :=
       ⟨rfl, rfl, rfl, by show tasksN c r < 2 ^ 64; omega, hSd, Nat.le_refl _⟩
-    have hrun := fold_claims hp (jobF c r i X v q P d rk) c.rt Sd c.rt.budget c.sc.tbs _ c.cell (FoldBytes (jobF c r i X v q P d rk)) m.dmem (ClaimNull []) hE hin' hpl
-    refine (ClaimRunSlots.dispatch hd hA hrun (fold_use _ _ _ hin' hpl) hJ (fun x hx ↦ ?hole) fun _ ↦ num_wraps H h).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+    refine (ClaimRunSlots.dispatch_each hd hA (fold_each hp hE hin' hpl) (fold_use _ _ _ hin' hpl) hJ (fun x hx ↦ ?hole) fun _ ↦ num_wraps H h).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case hole =>
       rw [← Option.not_isSome, hmap x, ← clr_some h.some, Option.not_isSome]
       exact hk.hole x hx (hhu x hx)

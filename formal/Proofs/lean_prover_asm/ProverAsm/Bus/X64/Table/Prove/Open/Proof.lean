@@ -9,6 +9,8 @@ import ProverAsm.Bus.X64.Table.Prove.ClaimKeep
 import ProverAsm.Bus.X64.Table.Prove.RoundKeep
 import ProverAsm.Bus.X64.Table.Prove.Open.Walks
 import all ProverAsm.Bus.X64.Table.Prove.Open.Walks
+import ProverAsm.Bus.X64.Table.Prove.Open.Fill
+import all ProverAsm.Bus.X64.Table.Prove.Open.Fill
 import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Runtime.Fragment
 import ProverAsm.Mle.Eq
@@ -46,17 +48,6 @@ theorem num_size : ∀ n < 56, BinOp.add.apply .W64 (BinOp.mul.apply .W64 (BitVe
 theorem num_limit : ∀ n < 56, (CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 384307168202282325) || CmpOp.eq.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 384307168202282325)) = true := by heavy_decide
 
 theorem num_last : ∀ n < 56, 0 < n → BinOp.add.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551615) = BitVec.ofNat 64 (n - 1) := by heavy_decide
-
-/-- **The walk that fills the point's buffer**, for each number of rounds. -/
-theorem fillWalk : ∀ n < 56, 0 < n → FillWalk n = true := by heavy_decide
-
-theorem fill_walk {n : Nat} (hn : n < 56) (h0 : 0 < n) : ∃ lf, run tableCode ProverX64V3Clmul.Bus.TableSumcheckProve.jumpTargets [5066] (fillT n).i (fillT n).S = some [lf] ∧ FillOk n lf = true := by
-  have h := fillWalk n hn h0
-  unfold FillWalk at h
-  split at h
-  · rename_i lf he
-    exact ⟨lf, he, h⟩
-  · cases h
 
 /-! ## Memory -/
 

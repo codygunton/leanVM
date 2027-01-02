@@ -7,6 +7,7 @@ public import ProverAsm.Bus.X64.Table.Prove.Msg.Env
 public import ProverAsm.Bus.X64.Table.Prove.Disp.ExpandOk
 import ProverAsm.Bus.X64.Table.Jobs.ExpClaims
 import ProverAsm.Bus.X64.Table.Jobs.Share
+import ProverAsm.Bus.X64.Table.Jobs.Each
 import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Bus.X64.BodyKit.Arith
@@ -221,14 +222,13 @@ theorem expand_to {ke kn : Nat} (hp : Placed ProverX64V3Clmul.Bus.Closure6Closur
     have hin' : (jobX c r i g q rs v s P d).In m'.dmem := hin.agree (fun x hx ↦ same x (.inl hx)) fun w hw x hx ↦ same x (.inr (made_slot w1 hw hx))
     have hE : ProverAsm.Bus.X64.Table.Entered c.rt ke ⟨gf c.m0 1472, addrOf expandSite.vt, tasksN c r, Host.addrOf (ke + 0)⟩ (jobX c r i g q rs v s P d).data (taskCount (jobX c r i g q rs v s P d).blocks taskBlocks) expandFrame Sd (max 40 c.rt.budget) :=
       ⟨rfl, rfl, rfl, by show tasksN c r < 2 ^ 64; omega, by omega, Nat.le_max_right _ _⟩
-    have hrun := expand_claims hp hpn (jobX c r i g q rs v s P d) c.rt Sd (max 40 c.rt.budget) c.sc.tbs _ c.cell (jobJ (jobX c r i g q rs v s P d)) m'.dmem (ClaimNull (expandCalls ke)) (Nat.le_max_left _ _) (fun _ h ↦ h) hE hin' hpl'
     have hid : ∀ w < c.T, NoWrap (c.sc.tbs w + addrOf workerIdDtpoffLabel) 8 := fun w hw ↦ by
       rcases Nat.eq_zero_or_pos w with rfl | h0
       · obtain ⟨⟨-, -, -, -, e, hn, -⟩, -⟩ := H.ready
         exact e ▸ hn
       · exact (H.start hT).2.1.2 w h0 hw
     have hU := expand_use (jobX c r i g q rs v s P d) _ _ hin' hpl'
-    refine (ClaimRunSlots.dispatch hd hA hrun hU hJ (fun q hq ↦ ?hole) fun _ ↦ hid).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+    refine (ClaimRunSlots.dispatch_each hd hA (expand_each hp hpn (Nat.le_max_left _ _) hE hin' hpl') hU hJ (fun q hq ↦ ?hole) fun _ ↦ hid).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case hole =>
       rw [← Option.not_isSome, hmap q, ← clr_some h.some, Option.not_isSome]
       exact hk.hole q hq (hhu q hq)

@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.Table.Prove.Evals.Serial
 public import ProverAsm.Bus.X64.Table.Jobs.Evals
 import ProverAsm.Bus.X64.Table.Jobs.EvalsClaims
 import ProverAsm.Bus.X64.Table.Jobs.Share
+import ProverAsm.Bus.X64.Table.Jobs.Each
 import ProverAsm.Bus.X64.Table.Prove.Disp.EvalsOk
 import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Bus.X64.Kit
@@ -337,9 +338,7 @@ theorem evals_to {ke km kp kl kf kd : Nat} (hp : Placed ProverX64V3Clmul.Bus.Clo
   · have hin' : (jobOf c i P d evp).In m.dmem := hin.agree hpl'.noWrap fun q hq ↦ hm q (.inl hq)
     have hE : ProverAsm.Bus.X64.Table.Entered c.rt ke ⟨gf c.m0 1488, addrOf evalsSite.vt, ncols c i, Host.addrOf (ke + 0)⟩ (jobOf c i P d evp).data (jobOf c i P d evp).cols.length (evalsFrame + mleFrame) Sd c.rt.budget :=
       ⟨rfl, rfl, rfl, by show ncols c i < 2 ^ 64; omega, hSd, Nat.le_refl _⟩
-    obtain ⟨N, hrun⟩ := evals_claims hp hpe hpp hpl hpf hpd (jobOf c i P d evp) c.rt Sd c.rt.budget c.T c.sc.tbs _ c.cell (jobJ (jobOf c i P d evp)) m.dmem (ClaimNull (evalsCalls km kp)) (fun _ h ↦ h) hE hin' hpl'
-      ⟨hgp, fun q hq ↦ (j_byte he H h hS hq).2⟩
-    refine (ClaimRunSlots.dispatch hd hA hrun (evals_use _ _ _ _ hin' hpl') hJ (fun q hq ↦ ?hole) (fun hx ↦ False.elim hx)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+    refine (ClaimRunSlots.dispatch_some hd hA (evals_each hp hpe hpp hpl hpf hpd hE hin' hpl' ⟨hgp, fun q hq ↦ (j_byte he H h hS hq).2⟩) (evals_use _ _ _ _ hin' hpl') hJ (fun q hq ↦ ?hole) (fun hx ↦ False.elim hx)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case hole =>
       rw [← Option.not_isSome, hmap q, ← clr_some h.some, Option.not_isSome]
       exact hk.hole q hq (hhu q hq)

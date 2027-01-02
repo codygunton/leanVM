@@ -265,7 +265,7 @@ theorem nfB_sound [Kraken.Labels] {env : Env} {b : Nat → BitVec 64} {e : List 
     · cases h
 
 section
-variable [Kraken.Labels] {A : Cut2} {S : SState} {e : List (Sym × List Term)} {d d1 : MachineData} {g : Nat → BitVec 64} {ret : BitVec 64} {b : Nat → BitVec 64}
+variable [Host] {A : Cut2} {S : SState} {e : List (Sym × List Term)} {d d1 : MachineData} {g : Nat → BitVec 64} {ret : BitVec 64} {b : Nat → BitVec 64}
 
 /-- **A word of given terms at a leaf.** -/
 theorem leaf_terms (hm : Match (A.env g d ret) S d1) (he : ∀ p ∈ e, p.1.eval (A.env g d ret) = den b p.2) {r o : Nat} {t : List Term} (h : hasTerms A S e r o t = true) {a : BitVec 64} {n : Nat}
