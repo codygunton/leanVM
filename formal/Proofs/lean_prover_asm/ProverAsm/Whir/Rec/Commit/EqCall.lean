@@ -31,6 +31,19 @@ public section
 
 theorem eqTable_callee : eqTableL ∈ recCallees := callee_mem 2837 (by decide +kernel) (by decide +kernel)
 
+/-- **The `ProverState` across a call that dispatches.** -/
+theorem ps_same_disp [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 m m' : MachineData}
+    {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {V : BitVec 64 → Prop} (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKept rt S σ T pool wp tb cell sc (recFrame + 8) blocks ps m0 σ' lines' own m)
+    (hSr : Sr + (recFrame + 8) ≤ S) (hs : SameOutside m.dmem m'.dmem fun q ↦ DispatchMem Sr σ' pool wp T { sc with lines := lines' } m q ∨ V q) (hV : ∀ q, InRange ps 288 q → ¬ V q) : OwnSame [(ps, 288)] m.dmem m'.dmem := fun b hb q hq ↦ by
+  obtain rfl := List.mem_singleton.mp hb
+  refine hs q fun hx ↦ hx.elim (fun hx ↦ ?_) (hV q hq)
+  obtain ⟨h1, h2, -⟩ := h.mine H (Nat.le_trans (by decide : 48 ≤ recFrame + 8) (by omega)) (.inr (.inl hq))
+  rcases h.disp_back hx with hx | hx | hx
+  · have hr := H.rsp
+    exact ps_stk H hq (H.stkR.mpr (by have := (h.callee_stk H hSr).mp hx; omega))
+  · exact h2 hx
+  · exact h1 (h.disp_pool hx)
+
 section
 variable [Host] {rt : Runtime} {S Sr Sc : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState}
@@ -43,8 +56,8 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
     (hdi : reg st.data .rdi = fr m0 o) (hsi : reg st.data .rsi = p) (hdx : reg st.data .rdx = BitVec.ofNat 64 z.length) {R : MachineState → Prop} (stop : ∀ st', AllocAbort st' → Reaches st st' → R st')
     (cont : ∀ (st' : MachineState) (σ'' : RtState) (lines'' : Nat → BitVec 64 × Nat) (buf : BitVec 64),
       CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines'' ((buf, 24 * 2 ^ z.length) :: own) st'.data →
-      FrSame m0 recFrame frN [(o, o + 24)] st.data.dmem st'.data.dmem → OwnSame own st.data.dmem st'.data.dmem → st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      VecHeld ((buf, 24 * 2 ^ z.length) :: own) st'.data.dmem (fr m0 o) (eqTable z).toList → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+      FrSame m0 recFrame frN [(o, o + 24)] st.data.dmem st'.data.dmem → OwnSame ((a.ps, 288) :: own) st.data.dmem st'.data.dmem → st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
+      VecHeld [(buf, 24 * 2 ^ z.length)] st'.data.dmem (fr m0 o) (eqTable z).toList → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -151,7 +164,7 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
       exact hlb i (by rw [hXT]; exact List.mem_range.mp hi) buf h1 (inRange_self hN0)
     · exact .inl ⟨hb, List.not_mem_nil⟩
   have hpw : 2 ^ z.length < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) h59
-  refine cont st2 σ'' lines'' buf hk2 (frSame_disp H hAr hk hSr hso' fun o' ho' hw ↦ ?_) (ownSame_disp H hk hSr hso' (fun _ h ↦ h) fun b hb q hq hw ↦ (f4 q hw).2.2.2.1 ⟨b, hb, hq⟩) hpc2 hsv.1 ?_ hr2
+  refine cont st2 σ'' lines'' buf hk2 (frSame_disp H hAr hk hSr hso' fun o' ho' hw ↦ ?_) (ownSame_cons (ps_same_disp H hk hSr hso' fun q hq hw ↦ (f4 q hw).2.1 hq) (ownSame_disp H hk hSr hso' (fun _ h ↦ h) fun b hb q hq hw ↦ (f4 q hw).2.2.2.1 ⟨b, hb, hq⟩)) hpc2 hsv.1 ?_ hr2
   · obtain ⟨i, hi, he⟩ := slot_of hw
     have hr := H.rsp
     have e1 := H.slot_nat hAr.wrap (F := recFrame) (by omega) ho'

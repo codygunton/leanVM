@@ -25,6 +25,14 @@ theorem callee_mem (i : Nat) {l : Label} (h : (recCode[i]?).bind callee? = some 
   rw [List.drop_zero, Nat.sub_zero, List.take_length, List.mk_mem_zipIdx_iff_getElem?]
   exact hd
 
+/-- The call at directive `i`. -/
+theorem site_mem (i : Nat) {l : Label} (h : (recCode[i]?).bind callee? = some (some l)) : (i, some l) ∈ callsIn recCode 0 recCode.length := by
+  obtain ⟨d, hd, hc⟩ := Option.bind_eq_some_iff.mp h
+  unfold callsIn
+  refine List.mem_filterMap.mpr ⟨(d, i), ?_, by simp only [hc, Option.map_some]⟩
+  rw [List.drop_zero, Nat.sub_zero, List.take_length, List.mk_mem_zipIdx_iff_getElem?]
+  exact hd
+
 end
 
 end ProverAsm.Whir.Rec.Commit
