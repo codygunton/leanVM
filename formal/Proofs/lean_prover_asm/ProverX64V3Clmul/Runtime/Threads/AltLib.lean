@@ -23,7 +23,7 @@ instantiating them at ANOTHER library beside the same code, one that owns no byt
   state. A never-reusing library meets the allocator's contracts at the least runtime, but it is not the real run.
 - `step1_merge`: bytes of a small memory that the real memory does not map are never touched by a real step that
   succeeds; so fake bookkeeping of the other library (placed where the real run maps nothing) costs no walk.
-- Round 2, the pin: `rtC` owns a counter (above `2 ^ 56`) and admits at call `i` only the state `gs i` (`rtC_pin`). A
+- Round 2, the pin: `rtC` owns a counter (at non-canonical addresses) and admits at call `i` only the state `gs i` (`rtC_pin`). A
   real `free` and a real allocation, stripped, are posts at `gs i` (`freePost_strip`, `allocated_strip`, through
   `rtPostRel_strip'`).
 -/
@@ -270,7 +270,7 @@ end Merge
 
 /-! ## Round 2: the counter runtime and the replay of a real `free`
 
-The other library owns a counter at `τ` (above `2 ^ 56`, where the real process maps nothing) and the fake words of
+The other library owns a counter at `τ` (in the non-canonical range `[2 ^ 56, 2 ^ 64 - 2 ^ 56)`, where no process maps a byte) and the fake words of
 its bookkeeping (`O`, its only own bytes). `gs i` is the runtime state at the `i`th library call of the given real run;
 `rtC` admits at a memory exactly the state that the counter names. So at call `i` the contracts are asked of `gs i`
 alone, and a real post, stripped, is one of them (`freePost_strip`). -/
@@ -460,14 +460,15 @@ theorem apart_of_mapped {d : DataMem} {p b : BitVec 64} {n k : Nat} (hp : ∀ j 
 
 /-- **A real allocation, stripped, is an allocation of the counter runtime at the call's state.** The real call took
 the real runtime from `σr` to `σr'` as `Allocated` says; the memories are stripped with the other library's bytes `O`
-above `2 ^ 56`, where the real process maps nothing (`hlow`), and off the hole; the bytes `W` that others write are
+in the non-canonical range `[2 ^ 56, 2 ^ 64 - 2 ^ 56)`, where no process maps a byte (`hlow`), and off the hole; the bytes `W` that others write are
 mapped program bytes at the call; the next state adds the block, or keeps the blocks on a failure. Then the stripped
 call is an allocation at the counter runtime for `gs i`. -/
 theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     {align : BitVec 64 → Prop} {why : Prop}
     (hreal : Allocated rt S σr σr' m m' (reg m' .rax) n align why)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat) (hlow : ∀ q, (m'.dmem.get? q).isSome → q.toNat < 2 ^ 56)
+    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
+    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
     (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ False)
     (hnW : reg m' .rax ≠ 0 → ∀ j < n, ¬ W' (reg m' .rax + BitVec.ofNat 64 j)) (hown : ∀ j, (gs j).own = O)
     (hpre : RtPre (rtC B L cur τ gs M hτ) S (gs i) { m with dmem := a })
@@ -485,7 +486,7 @@ theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState
   -- The new block: mapped after the call, unmapped in the stripped memory before it, off the fake bytes.
   obtain ⟨hHm, hHw, hHb⟩ := hH
   have hlo : ∀ j < n, ¬ O (reg m' .rax + BitVec.ofNat 64 j) := fun j hj hO ↦ by
-    have := hlow _ (hHm j hj); have := hOlow _ hO; omega
+    exact hlow _ (hHm j hj) (hOlow _ hO)
   have hnew : ∀ j < n, (a'.get? (reg m' .rax + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
     obtain ⟨-, hno, -⟩ := hHb j hj
     rw [(hs' _ (hlo j hj)).2 (fun h ↦ h.elim hno (hnW h0 j hj))]
