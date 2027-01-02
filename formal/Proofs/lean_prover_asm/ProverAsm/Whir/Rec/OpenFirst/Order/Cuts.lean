@@ -10,7 +10,7 @@ From directive 6963 the recursive prover sorts a copy of the queries and drops e
 the queries stays in the frame. So the facts of the cuts are those of `Groups/Facts.lean`, and the proofs follow it.
 
 The code is taken as a function of its own, entered with RSP 88 bytes above the one that it has. Its frame (region `0`, ghost `17`) is the callee's return slot and the first 96 bytes of the real frame, of which it
-knows the words 16, 48, 72 (ghosts `12`, `13`, `14`) and 80, the number of the queries (ghost `2`). Region `1` is `malloc`'s GOT slot, as there; no code here reads it. Ghost `19` is the block. In the loops `21` and `22` are the counters or addresses that change, `24` the sort's end, and `25`, `26`, `30` the bases of the regions that the cut reads and writes.
+knows the word 80, the number of the queries (ghost `2`), and the words that must stay: 8 to 32 and 48 to 72 (ghosts `8` to `15`), and 88 (ghost `16`). Region `1` is `malloc`'s GOT slot, as there; no code here reads it. Ghost `19` is the block. In the loops `21` and `22` are the counters or addresses that change, `24` the sort's end, and `25`, `26`, `30` the bases of the regions that the cut reads and writes.
 
 The cuts: `c6963` the copy is made, `c7508` after the library's sort; `c7142` the sort's loop, which puts two numbers in their places: `c7148`, `c7153`, `c7160` the first one, `c7168`, `c7173`, `c7135` the second;
 `c7069` the scan for two equal neighbours; `c7087`, `c7109`, `c7117`, `c7120`, `c7123` its second part; `c7102` the end.
@@ -29,7 +29,8 @@ set_option Elab.async false
 def L : Lay where
   F := 96
   ro := [(18, 8)]
-  words := [⟨0, 88, 8, .var 2⟩, ⟨0, 24, 8, .var 12⟩, ⟨0, 56, 8, .var 13⟩, ⟨0, 80, 8, .var 14⟩]
+  words := [⟨0, 88, 8, .var 2⟩, ⟨0, 16, 8, .var 8⟩, ⟨0, 24, 8, .var 9⟩, ⟨0, 32, 8, .var 10⟩, ⟨0, 40, 8, .var 11⟩, ⟨0, 56, 8, .var 12⟩, ⟨0, 64, 8, .var 13⟩, ⟨0, 72, 8, .var 14⟩, ⟨0, 80, 8, .var 15⟩,
+    ⟨0, 96, 8, .var 16⟩]
 
 /-- The registers that stay. -/
 def R : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbp, .var 19)]
