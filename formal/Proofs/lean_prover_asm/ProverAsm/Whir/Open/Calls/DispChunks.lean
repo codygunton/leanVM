@@ -10,7 +10,8 @@ import ProverAsm.Heavy
 
 - `ChunkBody`: such a job (`ChunkJob`) at a site of the body: its bytes are in the frame, in held blocks and in read-only data, its buffer in a held block.
 - `ChunkLeft`: what the job leaves, on the pool or by the body itself: each element is made, and all else is as `CallKept` asks once `IN_TASK` is `0` again.
-- `chunks_pool`: **the job on the pool**, by the dispatch that the compiler inlined. `chunks_lone`: **the job by the body itself**, which calls the trampoline on all tasks.
+- `chunks_pool`: **the job on the pool**, by the dispatch that the compiler inlined. `chunks_lone`: **the job by the body itself**, which calls the trampoline on all tasks; `chunks_lone_at`: the same, from what the
+  trampoline does at this one entry (`AloneAt`).
 -/
 
 namespace ProverAsm.Whir.Open
@@ -35,6 +36,11 @@ structure ChunkBody [Kraken.Labels] (C : SiteC) (m0 : MachineData) (F : Nat) (ow
   inv : J.ChunkInv s.dmem
   pos : 0 < J.n
   small : tasks J < 2 ^ 62
+
+/-- **The trampoline called on all tasks at the entry state `m`**: `ChunkJob.Alone` at one state. -/
+def AloneAt [Host] (J : ChunkJob) (S1 : Nat) (entry : Int64) (m : MachineData) : Prop :=
+  reg m .rdi = J.data → (reg m .rsi).toNat = 0 → (reg m .rdx).toNat = tasks J → StackOk m S1 → CallRule m → (∀ p, scratchRet m S1 p → ¬ J.Bytes p) → J.ChunkInv m.dmem →
+    Eventually (step1 Host.exe) (RetOf (fun m m' ↦ SameOutside (J.eff ⟨0, tasks J, 0⟩ m.dmem) m'.dmem (scratch m S1) ∧ Saved m m' ∧ m'.df = false) m) ⟨m, entry⟩
 
 /-- **What the job leaves**, from the state `s`; `L` are the ranges of the frame that may have changed. -/
 structure ChunkLeft [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData)
@@ -108,8 +114,8 @@ theorem chunks_pool (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hC : C.
     exact congrArg some (ProverX64V3Clmul.Whir.FnDisp.new_agree B.ok d1 hf hj hi')
 
 /-- **A chunk job by the body itself**, from the trampoline's entry `c`, whose return address is pushed below the frame, to its return. `hL`: what the writes since the cut have changed. -/
-theorem chunks_lone {c : MachineState} (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (L : Lead m0 (F + 8) tb m1 { c.data with regs := m1.regs })
-    (hT : 0 < T) (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + 8 + F ≤ S) (B : ChunkBody C m0 F own ts J c.data) (hrun : J.Alone Sd entry)
+theorem chunks_lone_at {c : MachineState} (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (L : Lead m0 (F + 8) tb m1 { c.data with regs := m1.regs })
+    (hT : 0 < T) (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + 8 + F ≤ S) (B : ChunkBody C m0 F own ts J c.data) (hrun : AloneAt J Sd entry c.data)
     (hsp : rspOf c.data = rspOf m0 - BitVec.ofNat 64 (F + 8)) (hdf : c.data.df = false) (rdi : reg c.data .rdi = J.data) (rsi : (reg c.data .rsi).toNat = 0) (rdx : (reg c.data .rdx).toNat = tasks J) (hpc : c.pc = entry) :
     Eventually (step1 Host.exe) (fun e ↦ e.pc = retOf c.data ∧ (∀ r, calleeSaved r = true → reg e.data r = reg c.data r) ∧
       ChunkLeft rt S σ T pool wp tb cell sc blocks ps m0 own F n [] J c.data e.data) c := by
@@ -138,7 +144,7 @@ theorem chunks_lone {c : MachineState} (hAr : Args σ T pool wp tb cell sc block
     · exact h.own_stk H hb hy (hst0 q hq)
     · obtain ⟨-, -, -, -, -, a6⟩ := hro.now H h hy
       exact a6 (hst0 q hq)
-  have hal := hrun c.data rdi rsi rdx hstk hrule hoff hi
+  have hal := hrun rdi rsi rdx hstk hrule hoff hi
   rw [← hpc] at hal
   refine hal.mono fun e ⟨e1, e2, e3, ⟨e4, e5⟩, e6⟩ ↦ ?_
   have htl : Tiles T 0 (tasks J) [⟨0, tasks J, 0⟩] := ⟨rfl, tasks_pos hi.width B.pos, Nat.le_refl _, hT, Nat.le_refl _⟩
@@ -175,9 +181,18 @@ theorem chunks_lone {c : MachineState} (hAr : Args σ T pool wp tb cell sc block
     refine (e3 _ fun hx ↦ hoff _ (hsc _ hx) (.inr o1)).trans (((hr _).1 o1).trans ?_)
     rw [o2, o3]
 
+/-- The same, for a trampoline that does so at each entry. -/
+theorem chunks_lone {c : MachineState} (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (L : Lead m0 (F + 8) tb m1 { c.data with regs := m1.regs })
+    (hT : 0 < T) (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + 8 + F ≤ S) (B : ChunkBody C m0 F own ts J c.data) (hrun : J.Alone Sd entry)
+    (hsp : rspOf c.data = rspOf m0 - BitVec.ofNat 64 (F + 8)) (hdf : c.data.df = false) (rdi : reg c.data .rdi = J.data) (rsi : (reg c.data .rsi).toNat = 0) (rdx : (reg c.data .rdx).toNat = tasks J) (hpc : c.pc = entry) :
+    Eventually (step1 Host.exe) (fun e ↦ e.pc = retOf c.data ∧ (∀ r, calleeSaved r = true → reg e.data r = reg c.data r) ∧
+      ChunkLeft rt S σ T pool wp tb cell sc blocks ps m0 own F n [] J c.data e.data) c :=
+  chunks_lone_at H h hAr hro L hT hF48 h16 hS B (hrun c.data) hsp hdf rdi rsi rdx hpc
+
 end
 
 #guard_axioms chunks_pool
+#guard_axioms chunks_lone_at
 #guard_axioms chunks_lone
 
 end
