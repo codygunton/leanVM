@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Runtime.X64.ClaimEnds
 import ProverAsm.Runtime.LibcWitness.Pool
 import ProverAsm.Heavy
+import ProverAsm.Witness.X64.Tramp.Run.Facts
 
 /-!
 # The claim's entry (x86-64)
@@ -117,12 +118,7 @@ theorem geo : (frm m0).toNat % 32 = 0 ∧ S' + 8 ≤ (frm m0).toNat ∧ (frm m0)
   have h4 := c.rule.align
   have h3 : 10832 + S' ≤ S := h3
   have hf : (frm m0).toNat = (rspOf m0).toNat - 48 - ((rspOf m0).toNat - 48) % 32 - 10752 := by
-    have e : ∀ x : BitVec 64, (x &&& BitVec.ofNat 64 18446744073709551584).toNat = x.toNat - x.toNat % 32 := fun x ↦ by
-      have : x &&& BitVec.ofNat 64 18446744073709551584 = x - (x &&& 31#64) := by bv_decide
-      rw [this, BitVec.toNat_sub_of_le (by bv_decide)]
-      rw [BitVec.toNat_and]
-      show x.toNat - (x.toNat &&& 31) = _
-      rw [show (31 : Nat) = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    have e := ProverAsm.Witness.X64.Tramp.Run.toNat_and_m32
     have e48 : (rspOf m0 - 48#64).toNat = (rspOf m0).toNat - 48 := by bv_omega
     unfold frm
     have h5 := e (rspOf m0 - 48#64)

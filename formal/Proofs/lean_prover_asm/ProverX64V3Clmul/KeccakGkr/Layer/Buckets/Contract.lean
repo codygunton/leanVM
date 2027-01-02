@@ -289,6 +289,8 @@ structure PartIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : PartEnv) (M : 
   mapped : ∀ p, PartRd E M p → (d.get? p).isSome
   slotsMapped : Mapped d E.slots (128 * M.T)
   slotsApart : ∀ p, InRange E.slots (128 * M.T) p → ¬ PartRd E M p
+  /-- A claim writes its slot's line and then calls `memset` and `memcpy` through the GOT. -/
+  slotsGot : ∀ p, InRange E.slots (128 * M.T) p → ¬ HeapGot p
   empty : ∀ i < M.T, wordOf d (slotAddr E i) 8 = emptyWord
 
 /-! ## The contract -/
