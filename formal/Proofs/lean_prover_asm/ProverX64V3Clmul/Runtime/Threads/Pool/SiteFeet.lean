@@ -214,6 +214,13 @@ theorem fg_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes) (h : FG p q) : InRa
   rcases h with (h | h) | h <;> bv_omega
 
 omit [Host] in
+/-- The counter lies in the pool's bytes. -/
+theorem ctr_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes) (h : InRange (p + 128#64) 8 q) :
+    InRange p poolBytes q := by
+  unfold InRange NoWrap poolBytes at *
+  bv_omega
+
+omit [Host] in
 /-- The workers' array word lies in the pool's bytes. -/
 theorem arr_pool {p q : BitVec 64} (hnw : NoWrap p poolBytes) (h : InRange (p + BitVec.ofNat 64 576) 8 q) :
     InRange p poolBytes q := by
@@ -486,9 +493,11 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
       ∀ q, Img q → ¬ Call.own g q)
     (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
-    -- the dispatch's bytes and the pool's live blocks, image or threads' own in every state
-    (hlive : ∀ k q, DispB D X job J R W cell S ctr q ∨ InRange L.p poolBytes q →
+    -- the dispatch's bytes live blocks, image or threads' own in the window's states (a later job frees them),
+    -- the pool's in every state
+    (hlive : ∀ k q, k ≤ b → DispB D X job J R W cell S ctr q →
       (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
+    (hlivP : ∀ k q, InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
@@ -559,8 +568,9 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     obtain ⟨a₀, e, rfl, hz, hm⟩ := hz0
     exact ctr_window_start hz hm job.tasks
   -- the pool's words and the generation are none of the library's: the pool is a live block in every state
-  have hlF : ∀ m q, FG L.p q → ¬ Call.own (r.s m).lib q := fun m q h ↦
-    notOwn_of hAC hok hTh (Z := fun q ↦ InRange L.p poolBytes q) (fun k q h ↦ hlive k q (.inr h)) m q (fg_pool hnw h)
+  have hlP : ∀ m q, InRange L.p poolBytes q → ¬ Call.own (r.s m).lib q :=
+    notOwn_of hAC hok hTh (Z := fun q ↦ InRange L.p poolBytes q) hlivP
+  have hlF : ∀ m q, FG L.p q → ¬ Call.own (r.s m).lib q := fun m q h ↦ hlP m q (fg_pool hnw h)
   -- what a drain of the dispatch writes is off the pool's words, the generation and the array word: its stack and
   -- claims' bytes and its buffer at entry off the pool (`hDP`), the counter the pool's word at 128
   have wrDZ : ∀ u m q, D u → WrD r (th u) (n u) (X u) W S (wk u) (B u) m q →
@@ -706,17 +716,20 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   -- the site's pieces: none of the dispatch's bytes the library's
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
-  have hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q :=
-    notOwn_of hAC hok hTh fun k q h ↦ hlive k q (.inl h)
-  have hLg : ∀ u, D u → ∀ k, siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k q hq ↦
-    hlo k q (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
+  have hlo : ∀ k q, k ≤ b → DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hk h ↦ by
+    rcases hlive k q hk h with h | h | h
+    · exact ownOff_of hAC (hok k) (.inl h)
+    · exact ownOff_of hAC (hok k) (.inr h)
+    · exact hTh _ q h
+  have hLg : ∀ u, D u → ∀ k, k ≤ b → siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k hk q hq ↦
+    hlo k q hk (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
       fun h ↦ .inr (.inr (.inl (hl.ctrX u ▸ h))))
   have hlb : ∀ i m, KpD D n b i m → r.who m ≠ th i → ∀ q, KC r (th i) (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.own (r.s (m + 1)).lib q := fun i m hi _ q hq ↦
-    hlo (m + 1) q (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
+    hlo (m + 1) q hi.2.2 (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
       fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ .inr (.inl ⟨_, h⟩))
   have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
-    hlo (m + 1) q (.inr (.inr (.inl h)))
+    hlP (m + 1) q (ctr_pool hnw (hctr ▸ h))
   have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   -- a drain entered before `b` is among the canonical ones up to `b`
   have hDsb : ∀ u, D u → n u < b → Drains k r L.p (fun j ↦ sp0 j - 376#64)
@@ -772,7 +785,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     have hR := fun m (h1 : n u ≤ m) (h2 : m < M) (hIS : ¬ IS r (th u) m) ↦
       hRl u m (fun j' m' h ↦ hg j' m' (by omega)) (hFJ m h2) ⟨hD, h1, by omega⟩ hIS fun _ ↦ hg _ m h2
     entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh u hD) (hrun u hD)
-      (E u hD) (hLg u hD) hnM (fun m h1 h2 hIS ↦ ⟨(hR m h1 h2 hIS).1, (hR m h1 h2 hIS).2.1⟩)
+      (E u hD) hnM (fun k hk ↦ hLg u hD k (hk.trans hMb))
+      (fun m h1 h2 hIS ↦ ⟨(hR m h1 h2 hIS).1, (hR m h1 h2 hIS).2.1⟩)
       (fun m h1 h2 hIS ↦ (hR m h1 h2 hIS).2.2)
   -- a drain running at `m`, with its rely at its moves before `M > m`, is within `drain`'s footprint
   have hAd : ∀ u M, (∀ m, m < M → InD r D th n X AtStop b u m → ¬ IS r (th u) m →
@@ -790,7 +804,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ⟨hD, h1, by omega, fun n' h1' h2' ↦ hne n' h1' (by omega)⟩
     refine rd_foot (fun _ _ hw hq ↦ wrAt_ctr hl hw hq)
       (entry_rd hC0 hLA hlibM hspM hpD hlibP hT0 hT4 hroom' htn hst DrainWalk.noMem_atStop hsys hsp (sh u hD)
-        (hrun u hD) (E u hD) (hLg u hD) (by omega)
+        (hrun u hD) (E u hD) (by omega) (fun k hk ↦ hLg u hD k (by omega))
         (fun m' h1 h2 hIS ↦ ⟨(hk m' (by omega) (hin m' h1 h2) hIS).1, (hk m' (by omega) (hin m' h1 h2) hIS).2.1⟩)
         (fun m' h1 h2 hIS ↦ (hk m' (by omega) (hin m' h1 h2) hIS).2.2)) hne (hbuf u hD) hnm
   -- thread 0's step in `Q` (its rely from the table below, `hBq`) and in its `drain` (within `Ex`)

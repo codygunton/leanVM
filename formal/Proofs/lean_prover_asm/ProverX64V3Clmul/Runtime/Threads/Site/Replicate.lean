@@ -132,7 +132,8 @@ theorem repl_drain_safe (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJ
     (hsl : VtableSlotAt x.dmem (replJob env c).vtable vtableCall (replJob env c).entry)
     (hJ : SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc) x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hg : ∀ k, k ≤ M → siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) (r.s k).lib)
     (hkeep : Lift.KeepOn r i F (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m →
@@ -145,7 +146,7 @@ theorem repl_drain_safe (hoff : SeqOffLib.Claims lib rt (replStack Smc) T (replJ
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ (ReplInv env c B) (replJ env c) cell wk x (replStack Smc)) Stp M :=
   site_drain_safe (repl_shape (repl_cell hs)) hoff hC0 hA hlibM
-    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hNM hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
+    hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr hst hNM hf htop hjob hdf htn hta hsl hJ hsys hspL r i n M hnM hg
     hkeep hkeepC hnr t ht htb hr hat
 
 end

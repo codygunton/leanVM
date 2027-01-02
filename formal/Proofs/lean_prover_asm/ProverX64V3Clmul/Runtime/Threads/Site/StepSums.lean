@@ -106,7 +106,8 @@ theorem sums_drain_safe1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.K
       (ProverX64V3Clmul.KeccakGkr.StepSums.job y).entry)
     (hJ : SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hg : ∀ k, k ≤ M → siteLg Call x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S (r.s k).lib)
     (hkeep : Lift.KeepOn r i F (relyR x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m →
@@ -118,8 +119,8 @@ theorem sums_drain_safe1 (hoff : SeqOffLib.Claims lib rt S T (ProverX64V3Clmul.K
     (hat : Lift.At (relyR x (ProverX64V3Clmul.KeccakGkr.StepSums.job y) (Bytes y) (RdG y) cell S) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ (ProverX64V3Clmul.KeccakGkr.StepSums.Inv y) (Bytes y) cell wk x S) Stp M :=
-  drain_safe hsys hspL r i n hg (sums_hyp1 hoff hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
-    hst hNM hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+  drain_safe hsys hspL r i n (sums_hyp1 hoff hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
+    hst hNM hf htop hjob hdf htn hta hsl hJ hnM hg hkeep hkeepC hnr t ht htb hr hat
 
 end
 

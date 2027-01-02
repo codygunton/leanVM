@@ -453,7 +453,8 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hg : ∀ k, k ≤ M → siteLg Call x job J R cell S (r.s k).lib)
     (hkeep : Lift.KeepOn r i F (relyR x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m → relyC x job J R W cell S wk v w
@@ -463,9 +464,9 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hat : Lift.At (relyR x job J R cell S) t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := F) x (SiteJ Inv J cell wk x S) Stp M :=
-  drain_safe hsys hspL r i n hg
+  drain_safe hsys hspL r i n
     (site_hyp (tb := tb) sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
-    hst hNM hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+    hst hNM hf htop hjob hdf htn hta hsl hJ hnM hg hkeep hkeepC hnr t ht htb hr hat
 
 /-- **`drain` at the site up to a moment, with what it writes and reads** (`drain_safe_rd`): as `site_drain_safe`,
 and thread `i`'s steps write only `WrAt` (with `siteW`) and read only `RdAt` (with `siteRd`: `R`, the claim's bytes,
@@ -484,7 +485,8 @@ theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hg : ∀ k, k ≤ M → siteLg Call x job J R cell S (r.s k).lib)
     (hkeep : Lift.KeepOn r i F (relyR x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i F n m → relyC x job J R W cell S wk v w
@@ -494,9 +496,9 @@ theorem site_drain_rd (sh : Shape T job Inv J R eff W)
     (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hat : Lift.At (relyR x job J R cell S) t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeRd r i n (F := F) x job (SiteJ Inv J cell wk x S) Stp (siteW x W S wk) (siteRd x R W S wk) M :=
-  drain_safe_rd hsys hspL r i n hg
+  drain_safe_rd hsys hspL r i n
     (site_hyp (tb := tb) sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
-    hst hNM hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+    hst hNM hf htop hjob hdf htn hta hsl hJ hnM hg hkeep hkeepC hnr t ht htb hr hat
 
 /-- **What `drain` and its claims leave unchanged** (`site_drain_safe` with `F := keepF`): up to `M`, or up to
 `drain`'s end if it comes first, thread `i`'s steps keep every byte but the job's (`J`), its own stack and frame and
@@ -518,7 +520,8 @@ theorem site_drain_keep (sh : Shape T job Inv J R eff W)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hg : ∀ k, siteLg Call x job J R cell S (r.s k).lib) (i n M : Nat) (hnM : n ≤ M)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hg : ∀ k, k ≤ M → siteLg Call x job J R cell S (r.s k).lib)
     (hkeep : Lift.KeepOn r i (keepF x J S) (relyR x job J R cell S) n n M)
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i (keepF x J S) n m → relyC x job J R W cell S wk v w
@@ -529,7 +532,7 @@ theorem site_drain_keep (sh : Shape T job Inv J R eff W)
     (hat : Lift.At (relyR x job J R cell S) t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
     SafeAt r i n (F := keepF x J S) x (SiteJ Inv J cell wk x S) Stp M :=
   site_drain_safe sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs.keep
-    (fun _ hq h ↦ hq.2.1 (own_fr g h)) (fun _ hq ↦ hq.2.2) hst hNM hf htop hjob hdf htn hta hsl hJ hsys hspL r hg i n M hnM
+    (fun _ hq h ↦ hq.2.1 (own_fr g h)) (fun _ hq ↦ hq.2.2) hst hNM hf htop hjob hdf htn hta hsl hJ hsys hspL r i n M hnM hg
     hkeep hkeepC hnr t ht htb hr hat
 
 end
