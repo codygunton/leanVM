@@ -2554,6 +2554,11 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     (`MemCalls`, `TlsCalls`: library state unchanged; `ErrnoCallIn`, `FutexWakeIn`/`FutexWaitIn`: `g' = g`;
     `StartCallIn`: `LiveKept`, `pthread_key_delete` but `keyOf m`; `AllocCallIn`: every key, every block but the one
     freed or reallocated). No trusted change.
+  - 9eb67c30cd: `Threads/Examples/StartEx.lean` (gate list `/tmp/ts31-gate3.txt`): `exR`/`exR_hyp` (the rely below,
+    proved a `StartHyp`), `startS`/`start_global_of` (the two-thread state in `exL`, `StartSafe`'s first four
+    premises). Next for (a1): the entry memory `d` with `StartMid` at `StartAt.entry` and the worker's facts
+    (`StartStackIn`, `StartTlsIn`, the apart facts: choose `sp`, `box`, `tp`, `dp`, `np` in `exL`'s free space), closed
+    at the recorded host; then the run premises over thread 0's wait.
   - (a1) notes: a rely for `StartHyp` at the example: `R d d' :=` kept bytes equal, a nonzero `DTORS` stays nonzero,
     `DTORS` and the count stay mapped; `wr` holds as the thread's writes `X ⊆ StartWr` agree on `X` and `DtorsWhole X`;
     `lib` needs `Lg g → ∀ q, StartKept q ∨ DTORS q ∨ count q → ¬ C.own g q`, true of every `g` the example reaches if
