@@ -299,7 +299,7 @@ theorem join_to_drops (L0 : CallLib c tls cell off Sd) (ha : ∀ {st}, AllocAbor
     exact .inl (ha (h2.abort fun h ↦ h hks))
   refine .inr ⟨⟨⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩, _, bl', own', σ1, tb1, _, l, obl, fx, z, hA, S, hz, hw⟩, ?_⟩
   obtain ⟨_, _, hD, -⟩ := D.model
-  have L : PassLib c := .of_join L0.join L0.merge.memcpy L0.drop
+  have L : PassLib c := .of_join L0.code L0.join L0.merge.memcpy L0.drop
   obtain ⟨v, hpass, rfl⟩ := D.pass
   exact (drops_head L.placed L.pre L.layout L.free L.cpy L.drop L.counts D (hS.poolAt hD.base.sofar (hT hS) hls2)).mono fun _ ⟨w, hdw, h2⟩ ↦
     ⟨w, hpass.walk, ⟨_, hpass.prep, _, hdw, rfl⟩, h2⟩
@@ -439,7 +439,7 @@ theorem segRun_way_in {μ : ChainKind} {ws : Bool} {S0 : Nat} {σs : RtState} {m
     · exact ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩
   -- the epilogue's own steps
   have ret : ∀ c q C, G c → AtRet c q → CanIn μ b C q (fun L ↦ End L (C ++ [q])) := fun c q C hc hq ↦ hend C q
-    (segRun_shared (.done _ (.inl ⟨c, hc, hq⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
+    (segRun_shared (.done _ (.inl ⟨c, hc, hq⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.code, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hTb hk)
   refine .next (segRun_head hp hE.pre hE.layout hc hS L.finish.tls.symm hE.pool) fun h ⟨σ, hh, _⟩ _ _ ↦ ?_
   have hf : Face44 e e.x0 h := ⟨[], e.bl0, σ, e.tb0, hh⟩

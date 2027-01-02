@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountBucket
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountCell
@@ -32,7 +33,7 @@ public section
 variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The scan from its head** (`3496`): by induction on the full buckets left. -/
-theorem cscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem cscan_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
@@ -62,7 +63,7 @@ variable {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat} {es' : List 
 
 /-- **The counts made serial** (`3480` to `3551`): every full bucket of output `j`'s overlay passed (`kE`), or a stop of
 `Mem::grow` (`hR`). -/
-theorem counts_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem counts_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (hg : BaseG c it g) (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) {R : MachineState → Prop}
@@ -107,7 +108,7 @@ theorem counts_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
   have hitE : (Sym.load 13 432 8).eval E = BitVec.ofNat 64 x.items.length := load_of hb13 hit
   have hlen := hSt.items_lt
   obtain ⟨m0, m1, r14, rbp, r15, r12⟩ := wCounts0_regs
-  refine At2.walk hp hA wCounts0 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wCounts0 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no entry
     have h0 : x.items.length = 0 := (cond_test0 hitE hlen hc.1).mpr rfl

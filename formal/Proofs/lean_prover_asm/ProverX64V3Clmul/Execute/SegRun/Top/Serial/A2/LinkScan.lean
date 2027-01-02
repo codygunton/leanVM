@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.LinkDef
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
 
@@ -152,7 +153,7 @@ theorem ow0_walk (hX : X.Ok) (L : LinkL X ctrl T) (hA : X.At ow0 nb (OwQ b n s p
     load_of (env := ow0.envAt X.c.k g st.data) hb3 w2
   have W := L.group hX hS (G := 0) (.inl rfl)
   rw [show ctrl + BitVec.ofNat 64 (16 * 0) = ctrl from BitVec.add_zero ctrl] at W
-  refine At2.walk hX.placed hA wOw0 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hX.placed hA wOw0 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hb13 : ∀ m : MachineData, (ow.envAt X.c.k (gOf σOw00 (ow0.envAt X.c.k g st.data)) m).base 13 = ctrl := fun m ↦
     (Env.base_eq (n := 16) (show (ow.regions _)[13]? = _ from rfl)).trans g314
   have h1 := Px.nextRo (B := ow) (ws0 := []) (ws := [(314, 16)]) (ro := [13]) (bd := [alignFactAt 13 0 16])
@@ -174,7 +175,7 @@ theorem ow0_walk (hX : X.Ok) (L : LinkL X ctrl T) (hA : X.At ow0 nb (OwQ b n s p
   clear hm hpc
   generalize gOf σOw00 (ow0.envAt X.c.k g st.data) = g1 at h1 hb13
   obtain ⟨-, -, -, hO1, k314, k321⟩ := h1.p
-  refine At2.walk hX.placed h1 wOw ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hX.placed h1 wOw ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine kH _ st2 (Px.nextRo (B := lk) (ws0 := [(314, 16)]) (ws := []) (ro := []) (bd := []) hX h1 rfl rfl rfl
     (by decide) (by decide) rfl hm hpc (by decide) ok_Ow.1 ok_Ow.2 (fun q hq ↦ absurd hq List.not_mem_nil)
     (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) ⟨hO1, ow_ghosts L.shape k314 k321
@@ -346,7 +347,7 @@ theorem lg_step (hX : X.Ok) (L : LinkL X ctrl T) (hA : X.At lg nb (LQ b n s p (L
       g' 296 = BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 296) →
       LSc T (OwnC p n) ctrl g' (G + 1) 0 v (v + 1) := fun e1 e2 e3 e4 ↦
     S.nextGroup L.shape hv hz e1 (by rw [e2]; exact hlow) e3 e4
-  refine At2.walk hX.placed hA wLg ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wLg ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hz1 : fullBits T (G + 1) >>> 0 <<< 0 = 0 := by
       rw [Nat.shiftRight_zero, Nat.shiftLeft_zero, ← hlow]
@@ -408,7 +409,7 @@ theorem lb_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (L : L
       (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) fun _ _ _ _ ↦ hO.2.1)
       (kP fun h ↦ h i hi hf hyes)
   unfold OwnC inR at go fail
-  refine At2.walk hX.placed hA wLb ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wLb ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h1 := of_decide_eq_true (c3.symm.trans hc.1)

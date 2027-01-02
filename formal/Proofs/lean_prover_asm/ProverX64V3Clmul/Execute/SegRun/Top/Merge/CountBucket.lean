@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCell
@@ -33,7 +34,7 @@ variable [Host] {c : Ctx} {x : CountCtx} {q : CountObj} {g : Nat → BitVec 64} 
 
 /-- **A bucket** (`3511`): nothing to put, the scan done (`kE`) or the next item (`kT`); or its count to put (`kP`),
 its cell covered; a stop of `Mem::grow` stops the run (`hR`). -/
-theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem cbucket_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (h : CountSt c x cCountBucket q g st) (hB : CountBkt x st.data G j0 v y) (h46 : g 46 = bucketAt x.ctrl y)
     (hI : ItemsPut x q.m v) {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
@@ -193,7 +194,7 @@ theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
         WordAt.of_agree p4 (hfr 88 4 (by decide))
       have hk2 : SameScan st1.data st2.data := ⟨hsv _ rfl, hsv _ rfl, hsv _ rfl, hsv _ rfl⟩
       obtain ⟨m3, s3, b3, d3⟩ := wTJ3550_regs
-      refine At2.walk hp hA2 wTJ3550 ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+      refine At2.walkB hp hA2 wTJ3550 ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
       have hdm : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hA2.wf m3
       refine kP _ _ st3 (hs2.join hL (rest := []) rfl hm3 (writes_nil m3) hpc3 wTJ3550_edges wTJ3550_cov)
         ⟨(p1.keep hk2).keep (scanKept_same hm3 s3), ?_, hN, ?_, ?_, by rw [hdm]; exact w88⟩
@@ -202,7 +203,7 @@ theorem cbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
         rw [ite_eq_left hu]
       · exact (hm3.regs _ _ b3).trans ((hsv _ rfl).trans p2)
       · exact (hm3.regs _ _ d3).trans ((hsv _ rfl).trans p3)
-  refine At2.walk hp h.at2 wCountBucket
+  refine At2.walkB hp h.at2 wCountBucket
     ⟨trivial, trivial, rfl, trivial, trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,

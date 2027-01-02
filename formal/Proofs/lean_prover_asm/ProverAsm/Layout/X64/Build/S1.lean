@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Layout.X64.Build.At2But
+public import ProverAsm.Layout.X64.Build.Fences
+public import ProverAsm.Runtime.X64.At2But
 public import ProverAsm.Layout.X64.Build.Along
 public import ProverAsm.Layout.X64.Build.Walks1
 public import ProverAsm.Layout.X64.Build.Stops

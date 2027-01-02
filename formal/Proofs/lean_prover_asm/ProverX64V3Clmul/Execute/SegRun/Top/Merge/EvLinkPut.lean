@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCells
 
 /-!
@@ -94,7 +95,7 @@ theorem EvM.putKit [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i : Nat} (h : 
       exact h.leaf_reg hL hrs hm hw e14 hcur
 
 /-- **The store to a link's second cell**, from its page's slot. -/
-theorem putB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putB_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3269 .rax) [] (v :: l) m mo g st) (hlt : x < mo.used) (hput : EvPutOf F v m mo x w) (hg : PgAt x g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 x))
     (hx : reg st.data .r12 = BitVec.ofNat 64 x) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
@@ -140,7 +141,7 @@ theorem putB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitIm
     fun {b} hc ↦ by
     rw [cond_lane (E0 := (evCl 3271 .rdx .rcx).envAt F.c.k g2 st2.data) (b := !b) hV.c2 f2 (congrArg Bool.not hc),
       Bool.not_eq_false']
-  refine At2.walk hp h2.at2 wCl3271 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3271 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
   · obtain ⟨eax, -, -, -, -, -, e13, e14, em, -⟩ := wCl3271_f0
@@ -171,7 +172,7 @@ theorem putB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitIm
     exact kC _ _ q1 hcf q2 q3 q4 q5
 
 /-- **The store to a link's first cell**, from its page's slot. -/
-theorem putA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putA_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evPg 3334 .rax) [] (v :: l) m mo g st) (hlt : x < mo.used) (hput : EvPutOf F v m mo x w) (hg : PgAt x g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 x))
     (hx : reg st.data .rbx = BitVec.ofNat 64 x) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 528) w)
@@ -210,7 +211,7 @@ theorem putA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitIm
     cond_lane (b := b) hV.c1 f1 hc
   have t2 : ∀ {b : Bool}, _ → ((mo.cells x).word.c2.lane = w.c2.lane ↔ b = false) := fun {b} hc ↦
     cond_lane (b := b) hV.c2 f2 hc
-  refine At2.walk hp h2.at2 wCl3336 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3336 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
   · obtain ⟨-, -, -, -, ex, -, e13, e14, em, -⟩ := wCl3336_f0

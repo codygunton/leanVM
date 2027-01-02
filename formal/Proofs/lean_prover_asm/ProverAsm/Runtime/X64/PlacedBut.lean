@@ -218,17 +218,30 @@ theorem PlacedBut.infix (h : PlacedBut c code k) {i : Nat} (hi : i ≠ c) {d : D
 
 theorem _root_.NativeRustcX64.Placed.walkFrom (hp : Placed code k) (i : Nat) : WalkFrom code k jt cuts i := fun hw hwf hret _ hpc hm _ cont ↦ Sym.walk_cases hp hw hwf hret hpc hm cont
 
-/-- **A walk of the function, from a directive from which it does not come to `c`.** -/
-theorem PlacedBut.walkFrom [F : FenceAt c code jt cuts] (hp : PlacedBut c code k) {i : Nat} (hi : i ∉ F.B) : WalkFrom code k jt cuts i := fun {_ S _} hw hwf hret _ hpc hm _ cont ↦ by
+/-- The code that is placed there has the same leaves on a walk that does not come to `c`. -/
+theorem PlacedBut.run [F : FenceAt c code jt cuts] (hp : PlacedBut c code k) {i : Nat} (hi : i ∉ F.B) {S : SState} {lv : List Leaf} (hw : Sym.run code jt cuts i S = some lv) :
+    ∃ code', Placed code' k ∧ Sym.run code' jt cuts i S = some lv := by
   rcases hp with hp | ⟨h1, e, h2, hp⟩
-  · exact Sym.walk_cases hp hw hwf hret hpc hm cont
-  refine Sym.walk_cases hp ((run_fence (fun j hj ↦ List.getElem?_set_ne (Ne.symm hj)) h1 (fun l hl ↦ ?_) hi S).trans hw) hwf hret hpc hm cont
+  · exact ⟨code, hp, hw⟩
+  refine ⟨_, hp, (run_fence (fun j hj ↦ List.getElem?_set_ne (Ne.symm hj)) h1 (fun l hl ↦ ?_) hi S).trans hw⟩
   rw [List.getElem?_set] at hl
   split at hl
   · split at hl
     · exact h2 l (Option.some.inj hl)
     · cases hl
   · exact h1 l hl
+
+/-- A block of the function that does not hold `c`. -/
+theorem PlacedBut.infixAt (h : PlacedBut c code k) {b : List Directive} {o : Nat} (hb : b.IsInfixAt code o) (hc : c < o ∨ o + b.length ≤ c) : b.IsInfixAt Host.prog (k + o) := by
+  refine List.isInfixAt_iff_getElem?.2 fun j hj ↦ ?_
+  have hd := List.isInfixAt_iff_getElem?.1 hb j hj
+  have h1 := List.isInfixAt_iff_getElem?.1 (h.infix (i := o + j) (by omega) hd) 0 Nat.one_pos
+  rwa [Nat.add_zero, ← Nat.add_assoc] at h1
+
+/-- **A walk of the function, from a directive from which it does not come to `c`.** -/
+theorem PlacedBut.walkFrom [F : FenceAt c code jt cuts] (hp : PlacedBut c code k) {i : Nat} (hi : i ∉ F.B) : WalkFrom code k jt cuts i := fun hw hwf hret _ hpc hm _ cont ↦
+  let ⟨_, hp, hw⟩ := hp.run hi hw
+  Sym.walk_cases hp hw hwf hret hpc hm cont
 
 end
 

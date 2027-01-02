@@ -75,8 +75,8 @@ theorem onceRuns_lanes_narrow [WalkMem.SitesLaw] {tb : BitVec 64} {plan : Prover
     have hn := (hk h).2
     rw [hrt h, e1]
     exact (hW _).imp fun hw ↦ hw hn) joins (fun _ h ↦ h) (fun _ _ h ↦ hst _ (h.abort (·.2))) fun h h' ↦ hst _ (h'.abort (absurd (bare h)))
-  refine ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩, ?_⟩
-  exact (segRun_all (fun h ↦ (hG h).join) turns (fun _ ↦ bounds_keep) ⟨hE.ready, L, F⟩ hE.pre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) (by rw [a4, ht]; exact hc) (a5 ▸ hS)
+  refine ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.code, h.2.1.join.lib.layout, h.2.1.finish.reads⟩, ?_⟩
+  exact (segRun_all (fun h ↦ (hG h).code) (fun h ↦ (hG h).join) turns (fun _ ↦ bounds_keep) ⟨hE.ready, L, F⟩ hE.pre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) (by rw [a4, ht]; exact hc) (a5 ▸ hS)
     L.finish.tls.symm hE.pool hE.loop).mono fun _ h ↦ h.imp_left fun ⟨c, h1, h2⟩ ↦ ⟨c, h1, h2.1, h2.2⟩
 
 end

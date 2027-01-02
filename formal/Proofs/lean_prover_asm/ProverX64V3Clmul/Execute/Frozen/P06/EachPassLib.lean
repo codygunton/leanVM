@@ -60,7 +60,7 @@ theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r
   have head : Eventually (step1 Host.exe) (fun st ↦ Stop st ∨ ∃ c, G c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
     induction hn with
     | first =>
-      exact (segRun_head L.join.lib.placed hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦
+      exact (segRun_head L.code hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦
         .inr ⟨e, ⟨⟨.refl hpre.table.1, L, F⟩, hU⟩, ⟨hx, hx'⟩, [], e.bl0, σ, e.tb0, h⟩
     | next before walk pass ih =>
       refine ih.bind fun st1 h ↦ ?_

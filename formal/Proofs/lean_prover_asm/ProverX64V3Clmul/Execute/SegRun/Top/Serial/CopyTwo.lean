@@ -119,6 +119,7 @@ theorem C2_ok : C2.Ok C2Fx where
   fb := rfl
   m0 := rfl
   mf := by decide +kernel
+  off := by decide +kernel
   v2 := ⟨rfl, rfl, by decide, rfl, rfl⟩
   q2 := ⟨rfl, rfl, by decide, rfl, rfl⟩
   o2 := ⟨rfl, rfl, by decide, rfl, rfl⟩

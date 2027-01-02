@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Body
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Grow
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.InvCall
@@ -173,7 +174,7 @@ theorem quot_word {v w : E} {m t : F192} {i : BitVec 64} (hm : m = mul (laneF v)
 
 section
 variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
-  {st : MachineState} {k1 k2 : Cell} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
+  {st : MachineState} {k1 k2 : Cell} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
   (hfree : FreeSpec c.rt (c.S + walkFrame)) {R : MachineState → Prop} (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st')
   (kg : ∀ r σ' g' st', AtP c X ag o a σ' g' st' → ArgG k2 r g' →
     predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)) → Eventually (step1 Host.exe) R st')
@@ -203,7 +204,7 @@ theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
       unfold asBase
       rw [ite_eq_right hn]
       rfl)).mono kn
-  refine At2.walk hp h.held.at2 wRk ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h.held.at2 wRk ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have h1 := q1.symm.trans hc'.1
     exact no no_ok.2.2.2.1 hm hpc fun ⟨h0, _⟩ ↦ by
@@ -231,7 +232,7 @@ theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
 theorem rj_step (h : AtP c X rj o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word ≠ k2.word) (hnz : k1.word ≠ 0)
     (hm0 : mG g = mul (laneF k1.word).frobenius (laneF k1.word).frobenius.frobenius)
     (hi : g 173 = inv64 (mul (laneF k1.word) (mG g)).c0) : Eventually (step1 Host.exe) R st := by
-  refine At2.walk hp h.held.at2 wRj ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp h.held.at2 wRj ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   set E := rj.envAt c.k g st.data with hE
   obtain ⟨-, hg⟩ := rt_gh rj_ok.1 (E := E)
   have hg' : ∀ j ∈ ratGh, gOf (sg rj rk wRj.S0) E j = g j := fun j hj ↦ hg j (List.mem_cons_of_mem _ hj)
@@ -245,7 +246,7 @@ theorem rm_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
     (h : AtP c X rm o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word ≠ k2.word) (hnz : k1.word ≠ 0)
     (hm0 : mG g = mul (laneF k1.word).frobenius (laneF k1.word).frobenius.frobenius) :
     Eventually (step1 Host.exe) R st := by
-  refine At2.walk hp h.held.at2 wRm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp h.held.at2 wRm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hrsp1, hc1, hdf1, -, -⟩ := h.held.atCall hpre hL (ra := []) rfl hm rm_ok.2.2.1 (by
     have := rm_ok.1
     simp only [callOk2, Bool.and_eq_true] at this
@@ -322,7 +323,7 @@ theorem rq_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
   have n0 : k1.word.c0 ≠ k2.word.c0 → k1.word ≠ k2.word := fun h e ↦ h (by rw [e])
   have n1 : k1.word.c1 ≠ k2.word.c1 → k1.word ≠ k2.word := fun h e ↦ h (by rw [e])
   have n2 : k1.word.c2 ≠ k2.word.c2 → k1.word ≠ k2.word := fun h e ↦ h (by rw [e])
-  refine At2.walk hp h.held.at2 wRq ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h.held.at2 wRq ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩

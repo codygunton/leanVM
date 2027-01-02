@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvAt
@@ -173,7 +174,7 @@ theorem LoopP.St.events [ObPin] (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P
     exact h3.2.symm.trans h2.2
 
 /-- **The loop over the table taken** (`2822` to `3022`), or a stop: by induction on the items left. -/
-theorem LoopP.loop [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.loop [ObPin] (hp : PlacedBut 3626 code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hfree : FreeSpec P.c.rt (P.c.S + walkFrame))
     (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec P.c.rt (P.c.S + walkFrame))

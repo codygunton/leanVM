@@ -442,7 +442,7 @@ theorem segRun_full_pin_pool_in {μ : ChainKind} {Wp : BitVec 64 → Prop} [Lane
     · exact ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩
   -- the epilogue's own steps
   have ret : ∀ c q C, G c → PoolOf Wp c.m0.dmem → AtRetPin c q → CanIn μ b C q (fun L ↦ End L (C ++ [q])) := fun c q C hc hcW hq ↦ hend C q
-    (segRun_shared_and (Y := fun d a b ↦ (LanesPin.on → LanesOnErr d a b) ∧ PoolOf Wp d) (.done _ (.inl ⟨c, hc, hq.1, hq.2, hc.1.elim fun _ K ↦ hq.1.poolOf K hc.2.1.finish.reads hcW⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
+    (segRun_shared_and (Y := fun d a b ↦ (LanesPin.on → LanesOnErr d a b) ∧ PoolOf Wp d) (.done _ (.inl ⟨c, hc, hq.1, hq.2, hc.1.elim fun _ K ↦ hq.1.poolOf K hc.2.1.finish.reads hcW⟩)) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.code, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hTb hk)
   refine .next (segRun_head hp hE.pre hE.layout hc hS L.finish.tls.symm hE.pool) fun h ⟨σ, hh, _⟩ _ _ ↦ ?_
   have hf : Face44 e e.x0 h := ⟨[], e.bl0, σ, e.tb0, hh⟩

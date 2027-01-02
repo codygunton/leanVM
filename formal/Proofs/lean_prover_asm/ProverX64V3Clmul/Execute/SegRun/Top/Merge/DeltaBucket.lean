@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaStep
 
 /-!
@@ -246,7 +247,7 @@ theorem DBkt.win_eq {E : Env} (hSc : DScan T mm held ctrl g G j0 v) (B : DBkt ct
 
 /-- **A bucket** (`2741`): its cell in `held`, done (`kN`); past `used`, its count `0` (`kS`); else its
 page (`kP`). -/
-theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dbucket_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
         (DBucketQ T mm held ctrl G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -379,7 +380,7 @@ theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
     exact absurd ((cond_page e66 hk hpu hk32 (b := true)
       (show (!(SBool.cmp .ult .W64 (.bin .shr .W32 (.load 14 0 4) (.lit 16)) (.var 66)).eval
         (cDeltaBucket.envAt c.k g st.data)) = true by rw [h]; rfl)).mp hpg) (by decide)
-  refine At2.walk hp hA wDeltaBucket
+  refine At2.walkB hp hA wDeltaBucket
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -419,7 +420,7 @@ theorem dbucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
     exact (noPage hc.1 (Nat.lt_of_not_le fun h ↦ absurd ((ltU hc.2.1).mp h) (by decide))).elim
 
 /-- **The page** (`2714`): the cell's address. -/
-theorem dpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dpage_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaPage
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
         (DPageQ T mm held ctrl hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -451,7 +452,7 @@ theorem dpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
     exact hD.objW (List.mem_append_right _ hblk) (F.pages.ptr _ hpg) (by
       show 8 * (T.key i / pageCells) + 8 ≤ 8 * hd.pt.cap.toNat
       omega)
-  refine At2.walk hp hA wDeltaPage ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wDeltaPage ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have e46 := B.win_eq hSc (E := cDeltaPage.envAt c.k g st.data) rfl hb14
   have hSc' : DScan T mm held ctrl (gOf wDeltaPage_σ0 (cDeltaPage.envAt c.k g st.data)) G j0 v :=
     hSc.congr rfl rfl rfl rfl
@@ -471,7 +472,7 @@ theorem dpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
       omega) e47 rfl ⟨hSc', B', hin, hlt, e47⟩)
 
 /-- **The cell's count** (`2716`). -/
-theorem dcell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem dcell_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaCell
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
         (DCellQ T mm held ctrl hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
@@ -500,7 +501,7 @@ theorem dcell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
     show cellBytes * (T.key i % pageCells) + 24 + 4 ≤ cellBytes * pageCells
     unfold cellBytes pageCells
     omega
-  refine At2.walk hp hA wDeltaCell ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wDeltaCell ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hSc' : DScan T mm held ctrl (gOf wDeltaCell_σ0 (cDeltaCell.envAt c.k g st.data)) G j0 v :=
     hSc.congr rfl rfl rfl rfl
   have B' : DBkt ctrl (gOf wDeltaCell_σ0 (cDeltaCell.envAt c.k g st.data)) G i :=

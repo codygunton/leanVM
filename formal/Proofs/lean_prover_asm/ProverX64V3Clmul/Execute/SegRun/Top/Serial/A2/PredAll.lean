@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.OkRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Pred
@@ -110,7 +111,7 @@ theorem bm_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hcause : g
       ((bm.withRet 5036).envAt X.c.k g st.data) = c → (8 ≤ m ↔ c = true) := fun hm hc ↦ by
     have h : 8 ≤ (g 316).toNat ↔ _ := cond_ge (E := (bm.withRet 5036).envAt X.c.k g st.data) (x := .var 316) (by decide) hc
     rwa [hK.cnt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h
-  refine At2.walkRet hX.placed hA free_Bm wBm 5036 ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
+  refine At2.walkRetB hX.placed hA free_Bm wBm 5036 ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (hR _ (.of_raw hpc.1 (by
         rw [show reg st'.data .rdi = _ from hm.regs .rdi _ bm_rdi]
         exact (by decide : BitVec.ofNat 64 8 ≠ 0)) (hcause ((cond_nz hc.1).2 rfl)))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -158,7 +159,7 @@ theorem pred_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hmal : M
     ((hgs 213 rfl).trans h213) l1 l2 hm
   have hov := cap_ok eM h60
   have hz := cT_eval ((bj.withRet 1274).envAt X.c.k g st.data) minS
-  refine At2.walkRet hX.placed hA free_Bj wBj 1274
+  refine At2.walkRetB hX.placed hA free_Bj wBj 1274
     ⟨fun hc ↦ absurd (hc.1.symm.trans hov) (by decide), fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st' ⟨hm', hc, hpc⟩ ↦ absurd (hc.1.symm.trans hov) (by decide), fun st' ⟨hm', hc, hpc⟩ ↦ ?_,
       fun st1 ⟨hm', hc, hpc⟩ ↦ ?_, trivial⟩

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.HeadCut
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Walks1a
@@ -55,7 +56,7 @@ variable [Host] {c : Ctx} {σ : RtState} {bl : List Region} {tb : Option GPowHdr
   {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} {st : MachineState}
 
 /-- **`head_cut` with the return** of the pass's first walk. -/
-theorem head_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
+theorem head_cut_back [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 56 s .first w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ WalkBack c s .first w st' ∧
       ∃ it g, it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel ∧
@@ -76,7 +77,7 @@ theorem head_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL 
         rw [hR, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
         cases h) trivial
   obtain ⟨hregs, hw, hws, hok, hcv⟩ := head_leaf
-  refine At2.walk hp hA wHead ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wHead ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h0 : (head.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hR]; rfl
   have hl := Prep.leaf_of hA h0 hH.base.sofar hm hw limHead_fr
   have hstop : StopAtE st1.data.dmem (Ctx.R c + 1744#64) .first := by
@@ -97,7 +98,7 @@ theorem head_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL 
     hok hcv).mono fun st' h ↦ h.symm.imp id fun h ↦ ⟨h.2, it, _, hH.site.it_eq hs, h.1⟩⟩
 
 /-- **From the loop's head (44) to the first call of `walk::<Mem>`**, to the first mark, and from there to its return (`w1`), or the run stops. -/
-theorem head_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
+theorem head_cut [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ AtWalk c 56 s .first w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ it g, it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel ∧
@@ -105,7 +106,7 @@ theorem head_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
   (head_cut_back hp hpre hL hwalk htb0 hH).mono fun _ ⟨a, h⟩ ↦ ⟨a, h.mono fun _ h ↦ h.imp_right And.right⟩
 
 /-- **From the loop's head to the first walk's return** (`w1`), or the run stops. -/
-theorem head_next [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
+theorem head_next [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop} (hwalk : WalkFromPin c s .first Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hH : Head c s es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ it g, it = c.σ0.tls 0 + addrOf ProverAsm.Runtime.inTaskDtpoffLabel ∧

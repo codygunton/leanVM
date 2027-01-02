@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 /-!
 # The functions that the merge calls, from the runtime's contracts and the placed code (x86-64)
 
-`MergeLib.of_contracts`: `MergeLib` at the merge's stack (`S0 + 176 + argsFrame` bytes or more). The functions on the
+`MergeLib.of_lib`: `MergeLib` at the merge's stack (`S0 + 176 + argsFrame` bytes or more). The functions on the
 `Mem` stay premises here: `WalkMem/MemOfCalls.lean` and `WalkMem/CallHoleOf.lean` give them, from `LibSpecs` and
 `MemFnsPlaced`.
 -/
@@ -27,11 +27,11 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Merge (MergePlaced)
 
 public section
 
-variable [Host] {rt : Runtime} {S0 S Sw off : Nat} {tb cell : BitVec 64}
+variable [Host] {rt : Runtime} {S0 S : Nat} {tb : BitVec 64}
 
-/-- **The functions that the merge calls.** -/
-theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS : S0 + 176 + argsFrame ≤ S)
-    (hp : MergePlaced) (hdk : BcmpSpecDf S0) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
+/-- **The functions that the merge calls**, from the C library's contracts alone. -/
+theorem MergeLib.of_lib (hl : LoneLib (rt.withBudget S0) tb) (hS : S0 + 176 + argsFrame ≤ S)
+    (hp : MergePlaced) (hgrow : MemGrowHoleSpec rt S) (hlink : MemLinkHoleSpec rt S)
     (hconf : MemConflictHoleSpec rt S) (hspread : MemSpreadHoleSpec rt S) :
     MergeLib rt S := by
   obtain ⟨_, hra⟩ := hp.rustAlloc
@@ -45,9 +45,10 @@ theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS :
   obtain ⟨_, hsd⟩ := hp.segDrop
   obtain ⟨_, hrd⟩ := hp.rowSetDrop
   obtain ⟨_, hed⟩ := hp.errDrop
-  have hc := LibSpecs.of_contracts hR
-  have hl := loneLib_of_contracts hR hdk
-  obtain ⟨⟨-, -, -, -, -, hcmp, -, -, -, hpm, -⟩, -⟩ := hR
+  have hc : LibSpecs rt S0 := .of_lone hl
+  have hdk : BcmpSpecDf S0 := hl.mem.cmp
+  have hcmp : BcmpSpec S0 := fun m hm ↦ eventually_weaken _ _ _ _ (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (hdk m hm)
+  have hpm : PosixMemalignSpec rt S0 := hl.memalign
   have hf : argsFrame = 224 := rfl
   have hre : Args.SeedsReserveSpec rt (S - argsFrame) :=
     Args.Seeds.seedsReserve_spec (rt := rt.withBudget S0) hsr hfc hl (show S0 + 176 ≤ S - argsFrame by omega)
@@ -70,6 +71,6 @@ theorem MergeLib.of_contracts (hR : RuntimeContracts rt S0 Sw tb cell off) (hS :
 
 end
 
-#guard_axioms MergeLib.of_contracts
+#guard_axioms MergeLib.of_lib
 
 end ProverX64V3Clmul.Execute.SegRun.Top

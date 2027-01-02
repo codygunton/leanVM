@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.BcmpStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsInv
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsWalks
@@ -238,7 +239,7 @@ theorem seeds_in [ObPin] (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
 
 /-- **The scan's start** (`2462` to `2476`): the first group's mask, the items, the pointers; the
 next output's address stored at the frame's word `936`. -/
-theorem seeds0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem seeds0_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeeds0
       (Seeds0P c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (k : ∀ (ctrl : BitVec 64) (T : RawTable Nat Cell) (mm : Mem GPow) (hd : MemHdrs)
@@ -253,7 +254,7 @@ theorem seeds0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
   have hb0 : (cSeeds0.envAt c.k g st.data).base 0 = c.R - 8#64 := Env.base_eq (n := 2456) hreg0
   have hb13 : (cSeeds0.envAt c.k g st.data).base 13 = g 45 := Env.base_eq (n := 584) hreg13
   have hb14 : (cSeeds0.envAt c.k g st.data).base 14 = g 46 := Env.base_eq (n := 16) hreg14
-  refine At2.walk hp hA wSeeds0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wSeeds0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hS := hA.p.1.leaf hL hA hreg0 hm wSeeds0_within (by decide) (by decide) (by decide)
   have h176 := hA.p.1.2.2.2.1
   obtain ⟨-, -, -, h176', σ, ab, hH, -⟩ := id hS
@@ -332,7 +333,7 @@ theorem TabF.len_lt {ro : List Region} {d : DataMem} {a : BitVec 64} {size : Nat
 
 /-- **The head** (`2476` to `2528`, `2488` or `2481`): no item left, every full bucket passed is
 memory's cell (`kE`); else the mask gives a bucket (`kB`) or none (`kG`). -/
-theorem scan_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem scan_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cScan (SeedAt c s t yp p n j es' bl own tb lines
       ctrl T mm hd (ScanQ ctrl T mm G j0 v)) g st c.rel) (hKR : KitRoOff c) {R : MachineState → Prop}
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
@@ -357,7 +358,7 @@ theorem scan_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
     cond_none e80 (Nat.lt_of_le_of_lt (Nat.sub_le _ _) F.tab.len_lt) h
   have h80 : ∀ {y : Nat → BitVec 64}, y 80 = BinOp.apply .sub .W64 (g 80) (BitVec.ofNat 64 1) →
       y 80 = g 80 - BitVec.ofNat 64 1 := fun h ↦ h.trans (sub_apply64 _ _)
-  refine At2.walk hp hA wScan ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wScan ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `2528`: no item left
     have hv : T.fullList.length ≤ v := by
@@ -430,7 +431,7 @@ theorem scan_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
       exact align16 (by rw [hb14]; exact hal)
 
 /-- **The next group** (`2481` to itself or `2488`). -/
-theorem group_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem group_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cGroup (SeedAt c s t yp p n j es' bl own tb lines
       ctrl T mm hd (GroupQ ctrl T mm G j0 v)) g st c.rel) (hKR : KitRoOff c) {R : MachineState → Prop}
     (kB : ∀ (i : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
@@ -457,7 +458,7 @@ theorem group_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
       g' 83 = BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 83) →
       Scan T mm ctrl g' (G + 1) 0 v (v + 1) := fun e80 e81 e82 e83 ↦
     hSc.nextGroup F.tab.shape hv hz e80 (by rw [e81]; exact hlow) e82 e83
-  refine At2.walk hp hA wGroup ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wGroup ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no full bucket: group `G + 2`
     have hz1 : fullBits T (G + 1) >>> 0 <<< 0 = 0 := by
@@ -537,7 +538,7 @@ theorem bucket_loads {C : Cut2} {o : BitVec 64}
 /-- **A bucket** (`2488`): its cell past `used` is compared with an unwritten one (`kS`, the head
 after one more bucket; `kF`, a failure); else its page (`kP`), the page's bounds check never
 failing. -/
-theorem bucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem bucket_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBucket (SeedAt c s t yp p n j es' bl own tb lines
       ctrl T mm hd (BucketQ ctrl T mm G j0 v i)) g st c.rel) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
@@ -583,7 +584,7 @@ theorem bucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
       Eventually (step1 Host.exe) R st' := fun hm hmem hpc hok hpa hne ↦
     kF g _ (plain_next (B := cFailA) hL hg hA hm hmem rfl rfl rfl rfl hpc hok wBucket_cov.1 hS
       fun hdm hdf ↦ ⟨hS.move rfl rfl hdm hdf, F.bad i hi hf (by rw [hpa]; exact hne)⟩)
-  refine At2.walk hp hA wBucket
+  refine At2.walkB hp hA wBucket
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -681,7 +682,7 @@ theorem bucket_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
         exact (BitVec.add_zero _).symm
 
 /-- **The page** (`2499` to `2502`): the cell's address. -/
-theorem page_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem page_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPage (SeedAt c s t yp p n j es' bl own tb lines
       ctrl T mm hd (PageQ ctrl T mm hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
@@ -700,7 +701,7 @@ theorem page_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
   have hw : WordAt st.data.dmem (g 47 + BitVec.ofNat 64 0) 8 (hd.pg (T.key i / pageCells)).toNat := by
     rw [show g 47 + BitVec.ofNat 64 0 = g 47 from BitVec.add_zero _, h47]
     exact F.pages.ptr _ hpg
-  refine At2.walk hp hA wPage ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wPage ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have e47 : gOf wPage_σ0 (cPage.envAt c.k g st.data) 47 = cellAddr hd.pg (T.key i) := by
     show BinOp.apply .add .W64 ((Sym.load 15 0 8).eval (cPage.envAt c.k g st.data))
       (BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 (st.data.regs.get64 .rbx))
@@ -746,7 +747,7 @@ theorem page_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
 
 /-- **The comparison with memory's cell** (`2502`): the head after one more bucket (`kS`), or a
 failure (`kF`). -/
-theorem cell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem cell_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCell (SeedAt c s t yp p n j es' bl own tb lines
       ctrl T mm hd (CellQ ctrl T mm hd G j0 v i)) g st c.rel) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
@@ -776,7 +777,7 @@ theorem cell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
     fun hm hmem hpc hok hne ↦
     kF g _ (plain_next (B := cFailA) hL hg hA hm hmem rfl rfl rfl rfl hpc hok wCell_cov.1 hS
       fun hdm hdf ↦ ⟨hS.move rfl rfl hdm hdf, F.bad i hi hf (by rw [hmc]; exact hne)⟩)
-  refine At2.walk hp hA wCell ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wCell ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the counts differ
@@ -809,7 +810,7 @@ theorem cell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
 
 /-- **Past the groups without a full bucket**, to the next bucket: by induction on the groups
 left. -/
-theorem groups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
+theorem groups_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c)
     {R : MachineState → Prop}
     (kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cBucket (SeedAt c s t yp p n j es' bl own tb lines
@@ -831,7 +832,7 @@ theorem groups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoO
       fun g' st' hg' h ↦ ih (G + 1) 0 g' st' (by omega) hg' h
 
 /-- **The whole scan** from its head: by induction on the full buckets left. -/
-theorem scan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
+theorem scan_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c)
     {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA (SFailP c s t yp p n j es' bl own tb lines)
@@ -886,7 +887,7 @@ theorem seeds_failA [ObPin] (hL : Layout c)
 /-- **The merge's seeds check**, from `cSeedsIn` (`SeedsP`): the run reaches `4339` with `FailA` when
 a seed is not memory's cell (`kA`), or `cHeld0` with every seed memory's (`kE`, `HeldP`).
 `hKR`: the kit's read-only data off what the call writes, from the entry (`kitRoOff_of_pre`). -/
-theorem seeds_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem seeds_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeedsIn
       (SeedsP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),

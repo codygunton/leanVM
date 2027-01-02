@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Copy
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stores
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
@@ -144,7 +145,7 @@ theorem ao_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i < N
   have hN : g 224 = BitVec.ofNat 64 N := (hgs 224 rfl).trans hs.cnt
   have hcopy := fun {st' : MachineState} (hm : Match (ao.envAt X.c.k g st.data) wAo.S0 st'.data) ↦
     C.copy (m := 1) hX ao_w2 hA G hi (Nat.le_refl _) hm (edgeOk2_writes ok_Ao.1) ao_store
-  refine At2.walk hX.placed hA wAo ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wAo ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (ao_cond (E := ao.envAt X.c.k g st.data) hN G.idx (C.n64 hX) hi hc.1).1 (by decide)
     obtain ⟨hF, hl⟩ := hcopy hm
@@ -196,7 +197,7 @@ theorem aq_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i + 4
   have hcopy := fun {T : SState} {st' : MachineState} (hT : T ∈ [wAq.S0, wAq.S1])
     (hw : writesWithin T [(14, 0, 8 * 4)] = true) (hm : Match (aq.envAt X.c.k g st.data) T st'.data) ↦
     C.copy (m := 4) hX aq_w2 hA G (by omega) (Nat.le_refl _) hm hw (aq_store _ hT)
-  refine At2.walk hX.placed hA wAq ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wAq ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (aq_cond (E := aq.envAt X.c.k g st.data) h234 G.idx h64 hi hc.1).1 (by decide)
     have h8 := hnx hne

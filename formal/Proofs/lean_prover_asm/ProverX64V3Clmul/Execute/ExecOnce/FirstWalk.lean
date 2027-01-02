@@ -118,7 +118,7 @@ theorem segRun_walk {rt : Runtime} {tb : BitVec 64} {off S S0 T ks : Nat} {σs r
     (fun W hW ↦ hpre.writes fun q hq hx ↦ (hH q (hW q hq)).2.2.2.1 (.inl hx)) (fun _ h ↦ h) (by show 0 + drainFrame + 232 ≤ S + _; omega)
   have hL : Layout (e0.withW W) := .of_pre hst.toSegRunPre (fun q hq ↦ (hst.planOff q hq).2) hpl hsh.here.noWrap.1 (.of_reads fun q hq ↦ .inr (.inl hq))
     ⟨hal _ (.head _), hal _ (.tail _ (.head _))⟩
-  exact (segRun_head (c := e0.withW W) hks hst hL hC hS ht.symm hrest).bind fun st ⟨σ, h, _⟩ ↦
+  exact (segRun_head (c := e0.withW W) hks.but hst hL hC hS ht.symm hrest).bind fun st ⟨σ, h, _⟩ ↦
     (head_walk (c := e0.withW W) hks hst.entry hL h).mono fun _ h ↦ ⟨h.1, h.2.1, σ, h.2.2⟩
 
 end

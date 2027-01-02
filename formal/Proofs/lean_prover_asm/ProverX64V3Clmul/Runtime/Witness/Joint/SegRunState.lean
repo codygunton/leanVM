@@ -152,7 +152,7 @@ theorem seg_call_low_meets [Host] {B k ks ke km Sw S0 T : Nat} {σ : RtState} {x
   have Lb : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry E.seg hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 E.aligned hR.1 n2
   have J := joinLib_of_contracts Lb hR E.segCode E.extra E.df.bcmp n3
   have w : WalkMem.WalkMemSpecIn (e0.withW W).K (e0.withW W).rt (e0.withW W).S := E.walkMem (S := (B + 6688)) n3
-  have L : CallLib (e0.withW W) tb (tb + addrOf workerIdDtpoffLabel) off (B + 6128 + SegRun.workerFrame) := .of_contracts J w hR E.segCode.merge (E.segCode.finish E.extra)
+  have L : CallLib (e0.withW W) tb (tb + addrOf workerIdDtpoffLabel) off (B + 6128 + SegRun.workerFrame) := .of_contracts E.seg J w hR E.segCode.merge (E.segCode.finish E.extra)
     (E.segCode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) E.df.bcmp n4 (by omega) E.worker (by omega) n5 htb hfit hro hrd
   have F : LaunchLib (e0.withW W) off (B + 6128) := .of_contracts hR E.df.pool htb
     (E.segCode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) E.loaded.tableAt J.counts.own (gpowNew_of_contracts hR E.segCode n3)

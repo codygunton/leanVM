@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.Links.Extend
@@ -80,7 +81,7 @@ variable [Host] {X : LX} {s : LG} {I : Nat} {st st' : MachineState} {R : Machine
   {vp : BitVec 64} {cap : Nat}
 
 /-- **`reserve_rehash`**, and back to the insert's probe. -/
-theorem LX.NoRoom.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.NoRoom s st)
+theorem LX.NoRoom.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.NoRoom s st)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (kS : ∀ st', AllocAbort st' → R st')
     (kM : ∀ s' st', X.Miss s' st' → X.MapOk f s'.mp → Eventually (step1 Host.exe) R st') :
@@ -99,7 +100,7 @@ theorem LX.NoRoom.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h 
   set e := lkG X.c X.it st1.data.dmem X.o s'.ctrl s'.g.mask (gh st1.data [(76, st1.data.regs.get64 .rbp)])
   have e76 : e 76 = BitVec.ofNat 64 (foldHash32 X.key) := (lkG_e (by decide)).trans ((hsv .rbp rfl).trans h.rbp)
   have e80 : e 80 = BitVec.ofNat 64 X.key.toNat := (lkG_e (by decide)).trans ((hsv .r14 rfl).trans h.r14)
-  refine At2.walk hp hA wRehashed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wRehashed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hat', hI', -, hr⟩ := LX.leafQ hI1 K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
     wRehashed_leaf hpc
   exact kM s' st' ⟨hat', hI', ⟨(hr .rax rfl).trans (show e 90 = _ from lkG_90), (hr .rcx rfl).trans
@@ -126,7 +127,7 @@ theorem LX.bkt_cut (hL : Layout X.c) (hX : X.S) (h : X.In s st.data) {i : Nat} (
   exact (lkG_e (by decide)).trans h13
 
 /-- **The entry** (`2949`): room for the item's list, or `do_reserve_and_handle`. -/
-theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+theorem LX.Hit.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame)) (h : X.Hit s I st)
     (hB : (s.g.val I).length + l.length < 2 ^ 59)
     (kS : ∀ st', AllocAbort st' → R st') (k : ∀ lvh' σ' st', X.Got 2957 ⟨σ', s.ctrl, s.g, s.mp, lvh'⟩ I l st' →
@@ -169,7 +170,7 @@ theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
     exact k s.lvh s.σ st' ⟨hat, hI', h.le, h.full, h.key, (hr .r13 rfl).trans g77, show
         (s.g.val I).length + l.length ≤ (s.lvh I).cap.toNat by omega, fun _ ↦ (hr .r14 rfl).trans v24,
         fun h ↦ absurd h (by decide)⟩
-  refine At2.walk hp hA wEntry ⟨rfl, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wEntry ⟨rfl, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `do_reserve_and_handle`
     obtain ⟨hrsp, hI1, -, hr⟩ := LX.leafC hX hI K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
@@ -204,7 +205,7 @@ theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
     set e := lkG X.c X.it st2.data.dmem X.o s'.ctrl s'.g.mask (gh st2.data
       [(46, linkBucket s'.ctrl I), (77, st2.data.regs.get64 .r13), (84, st2.data.regs.get64 .r14)])
     have e77 : e 77 = linkBucket s'.ctrl I + 32#64 := (lkG_e (by decide)).trans h13
-    refine At2.walk hp hA2 wReserved ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+    refine At2.walkB hp hA2 wReserved ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
     obtain ⟨hat3, hI3, -, hr3⟩ := LX.leafQ hI2 K2 (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm3
       wReserved_leaf hpc3
     refine k lvh' σ' st3 ⟨hat3, hI3, h.le, h.full, h.key, (hr3 .r13 rfl).trans e77, hrdx ▸ hroom, fun _ ↦
@@ -241,7 +242,7 @@ theorem LX.Got.blk {i : Nat} (hW : X.W l vp cap) (h : X.Got i s I l st) :
     simp only [VecHdr.block, hcne, ↓reduceIte, List.mem_singleton]⟩)
 
 /-- **`memcpy`** (`2957` to `2965`): the item's list in the room past the entry's elements. -/
-theorem LX.Got.copy (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+theorem LX.Got.copy (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hcp : MemcpySpec X.c.rt (X.c.S + walkFrame)) (h : X.Got 2957 s I l st)
     (k : ∀ st', X.Got 2965 s I l st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hI := h.inn
@@ -252,7 +253,7 @@ theorem LX.Got.copy (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
       [(46, linkBucket s.ctrl I), (77, st.data.regs.get64 .r13), (84, st.data.regs.get64 .r14)])
   have g77 : g 77 = linkBucket s.ctrl I + 32#64 := (lkG_e (by decide)).trans h.r13
   have g84 : g 84 = BitVec.ofNat 64 (s.g.val I).length := (lkG_e (by decide)).trans (h.r14 (by decide))
-  refine At2.walk hp hA wCopy ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wCopy ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   set E := cCopy.envAt X.c.k g st.data with hE
   have hb16 : E.base 16 = linkBucket s.ctrl I := (K.base (r := 16) (n := 32) rfl).trans (lkG_e (by decide))
   obtain ⟨hrsp, hI1, -, hr⟩ := LX.leafC hX hI K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
@@ -352,7 +353,7 @@ theorem LX.Got.copy (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
   rfl
 
 /-- **The length set** (`2965` to `2968`): the item's list is in the key's links. -/
-theorem LX.Got.len (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+theorem LX.Got.len (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (h : X.Got 2965 s I l st) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (k : ∀ s' st', X.Dn (fun c ↦ if c = X.key.toNat then f c ++ l else f c) s' st' → R st') :
     Eventually (step1 Host.exe) R st := by
@@ -363,7 +364,7 @@ theorem LX.Got.len (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X
       [(46, linkBucket s.ctrl I), (77, st.data.regs.get64 .r13), (84, st.data.regs.get64 .r14)])
   have g46 : g 46 = linkBucket s.ctrl I := lkG_e (by decide)
   have g84 : g 84 = BitVec.ofNat 64 (s.g.val I).length := (lkG_e (by decide)).trans (h.r14 (by decide))
-  refine At2.walk hp hA wCopied ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ?_, trivial⟩
+  refine At2.walkB hp hA wCopied ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ ?_, trivial⟩
   set E := cCopied.envAt X.c.k g st.data with hE
   obtain ⟨⟨hrsp, h12, hbx, h15, -⟩, hmem⟩ := wCopied_leaf
   have r16 : E.regions[16]? = some (linkBucket s.ctrl I, 32) := by
@@ -451,7 +452,7 @@ theorem LX.Hit.short (h : X.Hit s I st) {f : Nat → List Nat} (hf : X.MapOk f s
   rwa [← hf.1, linksOf_some hv] at hB
 
 /-- **An item of the segment's own**, from the probe (`2882`) to `2968`: its list appended to its key's links. -/
-theorem LX.item_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+theorem LX.item_walk (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame))
     (hcp : MemcpySpec X.c.rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)

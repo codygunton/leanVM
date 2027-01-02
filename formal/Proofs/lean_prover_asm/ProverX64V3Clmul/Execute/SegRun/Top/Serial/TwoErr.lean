@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.FreeStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.RetKit
 public import ProverAsm.Model.Segments.PrepDet
@@ -250,12 +251,12 @@ theorem err_4821 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toN
     have h1 : g 64 = 0#64 := h0
     rw [h1] at h64
     exact absurd h64.symm (Nat.pos_iff_ne_zero.mp hN)
-  refine At2.walkRet G.placed h.at2 hS wT1 4827 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB G.placed h.at2 hS wT1 4827 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨_, hc, _⟩ ↦ (hnz hc.1 rfl).elim, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   refine (h'.free G (sc_reg0 h.baseG (i := 4821) (regs := [(.r14, .var 64)]) (words := w3W) (ret := 4827) rfl) (B := ce2) (i' := 4827)
     (regs' := []) (words' := []) (ret' := 0) rfl hm1 hrsp hw limR_fr.1 limR_fr.2 hpc1 (hm1.regs .rdi _ hrdi) hok hcv).bindR
       fun st2 ⟨σ2, h2⟩ ↦ ?_
-  refine At2.walk G.placed h2.at2 wT2 ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+  refine At2.walkB G.placed h2.at2 wT2 ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
   exact .done _ (h2.atRet G.layout (i := 4827) (regs := []) (words := []) (ret := 0) rfl hrun hm3 hme hsp2 hpc3)
 
 /-- **From the error's copy** (4816): `frame1` given back, then the cursors. -/
@@ -265,7 +266,7 @@ theorem err_4816 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) (h64 : (g 64).toN
   obtain ⟨hS, -, ⟨hw0, hok0, hcv0⟩, ⟨hw, hrsp, hrdi, hok, hcv⟩, -⟩ := t0_leaves
   have hA := At2.withRet h.at2 hS 4821
   have hreg := sc_reg0 h.baseG (i := 4816) (regs := [(.r14, .var 64)]) (words := w3W) (ret := 4821) (A := ce0.withRet 4821) rfl
-  refine At2.walkRet G.placed h.at2 hS wT0 4821 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB G.placed h.at2 hS wT0 4821 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
   · have hf := (Pred.flag_ev (E := (ce0.withRet 4821).envAt c.k g st.data) hc.1).2 rfl
     obtain rfl : fb = [] := (hF.resolve_left fun h' ↦ hf h'.1).2

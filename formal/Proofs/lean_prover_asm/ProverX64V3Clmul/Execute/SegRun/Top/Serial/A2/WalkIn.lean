@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.CheckAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoWalk
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
@@ -227,7 +228,7 @@ theorem check_cut_back [LanesPin] (G : Lib c) {Stp : MachineState → Prop} (hwa
   have hAr' : (chk.withRet 1134).regions g = baseRegions c :=
     (hg.regions 1123 _ _ [] [] [] [] _ 1134 [] [] []).trans (List.append_nil _)
   have hA' := At2.withRet hA hS 1134
-  refine At2.walkRet G.placed hA hS wChk 1134 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  refine At2.walkRetB G.placed hA hS wChk 1134 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have h0 : ((chk.withRet 1134).envAt c.k g st.data).regions[0]? = some (c.R - 8#64, 2456) := by
     show ((chk.withRet 1134).regions g)[0]? = _
     rw [hAr']; rfl

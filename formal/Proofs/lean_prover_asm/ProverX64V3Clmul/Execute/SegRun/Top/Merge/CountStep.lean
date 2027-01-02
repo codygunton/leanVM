@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountAt
 
 /-!
@@ -171,7 +172,7 @@ theorem CountSt.bucket [ObPin] (hL : Layout c) {A : Cut2} (h : CountSt c x A q g
 /-! ## The groups -/
 
 /-- **The head** (`3496`): the mask gives a bucket (`kB`) or none (`kG`). -/
-theorem ctest_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3496) q g st)
+theorem ctest_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3496) q g st)
     (hS : CountScan x st.data G j0 v) {R : MachineState → Prop}
     (kB : ∀ (y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
       CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st')
@@ -179,7 +180,7 @@ theorem ctest_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
       g' 46 = reg st'.data .r12 → CountScan x st'.data G j0 v → fullBits (oview x.T) G >>> j0 <<< j0 = 0 →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨m0, r1, r2, r3, r4, r5⟩, m1, s1, s2, s3, s4⟩ := wTJ3496_regs
-  refine At2.walk hp h.at2 wTJ3496 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h.at2 wTJ3496 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- a bucket
     have hs : SameScan st.data st'.data := ⟨hm.regs _ _ r2, hm.regs _ _ r3, hm.regs _ _ r4, hm.regs _ _ r5⟩
@@ -200,7 +201,7 @@ theorem ctest_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
     exact kG _ st' h1 h2 (hS.keep hs) hz
 
 /-- **The next group** (`3500`), to itself or a bucket. -/
-theorem cgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountGroup q g st)
+theorem cgroup_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountGroup q g st)
     (h46 : g 46 = reg st.data .r12) (hS : CountScan x st.data G j0 v)
     (hz : fullBits (oview x.T) G >>> j0 <<< j0 = 0) {R : MachineState → Prop}
     (kB : ∀ (y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
@@ -229,7 +230,7 @@ theorem cgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
       reg st'.data .r12 = grpNextS.eval (cCountGroup.envAt c.k g st.data) → CountScan x st'.data (G + 1) 0 v :=
     fun e1 e2 e3 e4 ↦ DScan.nextGroup hS hF.shape hz e1
       ((congrArg (fun z : BitVec 64 ↦ z.toNat % 2 ^ 16) e2).trans hlow) e3 e4
-  refine At2.walk hp h.at2 wCountGroup ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h.at2 wCountGroup ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no full bucket
     have hz1 : fullBits (oview x.T) (G + 1) >>> 0 <<< 0 = 0 := by
@@ -250,7 +251,7 @@ theorem cgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
     exact kB y g' st' h1 h2 h3
 
 /-- **Past the groups without a full bucket**, to the next bucket: by induction on the groups left. -/
-theorem cgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) {R : MachineState → Prop}
+theorem cgroups_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c) {R : MachineState → Prop}
     (kB : ∀ (G j0 y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
       CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), x.T.mask < 16 * G + N →

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.Ends.Drop
@@ -26,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code jumpTargets)
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
-open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc R_sub_add cT writesWords)
+open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meetsB leaf_pc R_sub_add cT writesWords)
 
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes)
 
@@ -205,7 +206,7 @@ structure ScanAt (c : Ctx) (L i : Nat) (ob : BitVec 64) (d : DataMem) (st : Mach
   cap : WordAt st.data.dmem (c.R + 192#64) 8 L
 
 /-- **From 2131 to the scan** at output `0`. -/
-theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
+theorem in_scan (hp : PlacedBut 3626 code c.k) (hL : Layout c) {st : MachineState}
     (h : InPre c L nc nd ob cp dp fp nf sr dn st) :
     Eventually (step1 Host.exe) (ScanAt c L 0 ob st.data.dmem) st := by
   obtain ⟨hm, hnw⟩ := h.frame
@@ -237,7 +238,7 @@ theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
     show decide (env.load 0 80 8 = 0) = false
     rw [l72]
     exact decide_eq_false fun e ↦ by have := (Ends.ofNat_eq_zero hLlt).mp e; omega
-  refine walk_meets hp in_meets hwf (r := 0) rfl (by decide) h.at'.1 hm0
+  refine walk_meetsB hp in_meets hwf (r := 0) rfl (by decide) h.at'.1 hm0
     fun sp hsp lf st' his hl ↦ .done _ ?_
   obtain ⟨hM, hc, hpc⟩ := hl
   have hc' := his.conds hc
@@ -272,7 +273,7 @@ theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
   · exact fw (o := 192) (x := .load 0 536 8) (by decide) (by decide) l528 hLlt hLlt
 
 /-- **The scan from output `i`** to 2241: every output is `Some`. -/
-theorem inScan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (hd : st0.data.dmem = d)
+theorem inScan_walk (hp : PlacedBut 3626 code c.k) {d : DataMem} {st0 : MachineState} (hd : st0.data.dmem = d)
     (h : InPre c L nc nd ob cp dp fp nf sr dn st0)
     (hsome : ∀ j < L, ∃ v, WordAt st0.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) :
     ∀ (m i : Nat) (st : MachineState), i + m = L → 0 < m → ScanAt c L i ob d st →
@@ -401,7 +402,7 @@ theorem inScan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (h
     rw [Bool.eq_iff_iff, decide_eq_true_iff, decide_eq_true_iff]
     show 584 * m = 0 ↔ m = 0
     omega
-  refine walk_meets hp scan_meets hwf (r := 0) rfl (by decide) hA.at'.1 hm0
+  refine walk_meetsB hp scan_meets hwf (r := 0) rfl (by decide) hA.at'.1 hm0
     fun sp hsp lf st' his hl ↦ ?_
   obtain ⟨hM, hc, hpc⟩ := hl
   have hc' := his.conds hc
@@ -538,7 +539,7 @@ theorem inScan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (h
       exact BitVec.add_sub_cancel _ _
 
 /-- **Directives 2131 to 2240, every output `Some`**: `HeadInWalk`. -/
-theorem headInWalk (hp : Placed code c.k) (hL : Layout c) : HeadInWalk c :=
+theorem headInWalk (hp : PlacedBut 3626 code c.k) (hL : Layout c) : HeadInWalk c :=
   fun L _ _ _ _ _ _ _ _ _ _ h hs ↦ (in_scan hp hL h).bind fun st' hA ↦
     inScan_walk hp rfl h hs L 0 st' (Nat.zero_add _) h.pos hA
 

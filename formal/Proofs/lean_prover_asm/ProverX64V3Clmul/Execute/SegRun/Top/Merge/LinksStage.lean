@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
@@ -295,7 +296,7 @@ theorem links_stage [ObPin] (C : Callees c) (hr : LinksRehashKept c.rt (c.S + wa
     intro y hy
     obtain ⟨h1, h2⟩ := of_mem_fullList hy
     exact hP.tab.empty h0 y h1 h2
-  refine At2.walk C.code hA wTake ⟨trivial, trivial, rfl, trivial, trivial, trivial, trivial, rfl, trivial, trivial,
+  refine At2.walkB C.code hA wTake ⟨trivial, trivial, rfl, trivial, trivial, trivial, trivial, rfl, trivial, trivial,
       trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,

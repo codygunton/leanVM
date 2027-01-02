@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Cmp
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Div
@@ -196,7 +197,7 @@ theorem fe_alloc (hX : X.Ok) (hal : RustAllocSpec X.c.rt (X.c.S + walkFrame)) (B
       rfl) (by
       show CmpOp.apply .eq .W64 _ (BitVec.ofNat 64 2305843009213693951) = false
       rw [show (Sym.var 201).eval _ = _ from h201, eq64 (by omega) (by norm_num), decide_eq_false (by omega)])
-  refine At2.walkRet hX.placed hA free_Fe wFe 1471 ⟨fun _ ↦ trivial, fun hc ↦ absurd (hc.1.symm.trans hcap) (by decide),
+  refine At2.walkRetB hX.placed hA free_Fe wFe 1471 ⟨fun _ ↦ trivial, fun hc ↦ absurd (hc.1.symm.trans hcap) (by decide),
     fun _ ↦ rfl, trivial⟩ ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hk6) (by decide),
       fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans hcap) (by decide), fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hrdi : (reg st1.data .rdi).toNat = 8 * (s + 1) := by
@@ -237,7 +238,7 @@ theorem ba_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (B : BdN X 
   have hz : ∀ r, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 280) (.var 280)) (.lit 0)).eval
       ((ba.withRet r).envAt X.c.k g st.data) = decide (g 280 = 0) := fun r ↦ cT_eval _ (.var 280)
   rcases hg with ⟨h0, -, hw⟩ | ⟨h0, rfl⟩
-  · exact At2.walkRet hX.placed hA free_Ba wBa 4923 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
+  · exact At2.walkRetB hX.placed hA free_Ba wBa 4923 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (hR _ (.of_raw hpc.1 (by
           rw [show reg st'.data .rdi = _ from hm.regs .rdi _ ba_rdi]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)) hw)),
         fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans ((hz 4923).trans (decide_eq_true h0))) (by decide), trivial⟩

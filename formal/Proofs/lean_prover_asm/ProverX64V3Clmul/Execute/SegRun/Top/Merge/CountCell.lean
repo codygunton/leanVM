@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountStore
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCell
@@ -142,7 +143,7 @@ theorem CountSt.windowW [ObPin] (hL : Layout c) {A B : Cut2} (h : CountSt c x A 
     omega
 
 /-- **The cell's address** (`3526` to `3539`). -/
-theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3526) q g st)
+theorem cpage_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x (evJ 3526) q g st)
     (hP : CountPut c x G j0 v y m0 q.m st.data) {R : MachineState → Prop}
     (kC : ∀ (N : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountCell q g' st' →
       CountCellAt x G j0 v y N m0 q.m g' st'.data → Eventually (step1 Host.exe) R st') :
@@ -161,7 +162,7 @@ theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
     show UnOp.apply .trunc .W32 (reg st.data .rbx) = _
     rw [hbx, trunc32_ofNat hk32]
   obtain ⟨m1, s1, r13, rax, rcx, rdx, rdi⟩ := wTJ3526_regs
-  refine At2.walk hp h.at2 wTJ3526 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h.at2 wTJ3526 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   · -- `5091`
     exact absurd ((cond_page (E := (evJ 3526).envAt c.k g st.data) (a := .var 66)
@@ -186,7 +187,7 @@ theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
   have g65 : g1 65 = g 65 := rfl
   have hB1 := hB.keep (scanKept_same hm1 s1)
   obtain ⟨m2, s2, r13', rax', rcx', rdx'⟩ := wCountPg_regs
-  refine At2.walk hp h1.at2 wCountPg ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp h1.at2 wCountPg ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq_ro h1.at2.wf m2
   have hR1 := regions_of h1.base (C := cCountPg) (rest := [outR, (46, 8)]) rfl
   set E1 := cCountPg.envAt c.k g1 st1.data
@@ -250,7 +251,7 @@ theorem cpage_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
     exact hw2
 
 /-- **The count stored** (`3539`): the scan done (`kE`), or the next item (`kT`). -/
-theorem ccell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountCell q g st)
+theorem ccell_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c) (h : CountSt c x cCountCell q g st)
     (hC : CountCellAt x G j0 v y N m0 q.m g st.data) (hI : ItemsPut x m0 v) {R : MachineState → Prop}
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
       ItemsPut x q'.m x.items.length → Eventually (step1 Host.exe) R st')
@@ -377,7 +378,7 @@ theorem ccell_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
       rw [putCount_grow hN hu]
       exact hI.put hget
     · exact hI.put hget
-  refine At2.walk hp h.at2 wCountCell ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h.at2 wCountCell ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hl := (hB.item h.items_lt hc.1).mpr rfl
     exact kE _ _ st' (key hm hpc wCountCell_edges.1 wCountCell_cov.1) (hl ▸ hput)

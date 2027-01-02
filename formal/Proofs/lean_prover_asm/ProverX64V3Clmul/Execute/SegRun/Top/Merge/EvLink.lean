@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvUnw
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvPutCell
 
@@ -103,7 +104,7 @@ variable [Host] {F : EvFix} {l : List Event} {m : Mem GPow} {g : Nat → BitVec 
 
 /-- **`Link a b`** at its read (module docstring): to `Mem::link`'s block (`kL`), the second cell's page's slot
 (`kB`), the first one's (`kA`), the first one's when one cell lies in the held frame (`kH`), or the failure (`kF`). -/
-theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.link a b :: l) m g st)
+theorem readL_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.link a b :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.link a b)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3058 3064) (.link a b :: l) m g' st' → m.used ≤ a →
@@ -232,7 +233,7 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
       hne ((hsk a s' gs w gj a1 a2).symm.trans (e.trans (hsk b s' gs w gj a1 a2)))⟩
   have nf : ∀ {p : Prop}, (p ↔ false = true) → ¬ p := fun h' hp' ↦ absurd (h'.mp hp') (by decide)
   have nt : ∀ {p : Prop}, (p ↔ true = false) → ¬ p := fun h' hp' ↦ absurd (h'.mp hp') (by decide)
-  refine At2.walk hp h.at2 wEv (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
+  refine At2.walkB hp h.at2 wEv (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial⟩)

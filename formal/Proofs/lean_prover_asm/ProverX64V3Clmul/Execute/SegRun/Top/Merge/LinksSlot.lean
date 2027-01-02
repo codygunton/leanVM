@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Args.Group
 public import ProverX64V3Clmul.Execute.SegRun.Args.Model
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksProbe
@@ -147,7 +148,7 @@ theorem LX.InsG.spec (h : X.InsG i s n st) {E : Env} (h0 : E.mem0 = st.data.dmem
   rfl
 
 /-- **From `2914`** to the probe's first group. -/
-theorem LX.Miss.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Miss s st)
+theorem LX.Miss.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Miss s st)
     (k : ∀ st', X.InsG 2916 s 0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hax := h.rg.rax
   have hcx := h.rg.rcx
@@ -156,7 +157,7 @@ theorem LX.Miss.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
   set g := lkG X.c X.it st.data.dmem X.o s.ctrl s.g.mask (gh st.data [(76, st.data.regs.get64 .rbp)])
   have g76 : g 76 = BitVec.ofNat 64 (foldHash32 X.key) := (lkG_e (by decide)).trans h.rg.rbp
   have g80 : g 80 = BitVec.ofNat 64 X.key.toNat := (lkG_e (by decide)).trans h.rg.r14
-  refine At2.walk hp hA wInsProbe0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wInsProbe0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hat, hI, -, hr⟩ := LX.leafQ h.inn K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
     wInsProbe0_leaf hpc
   refine k st' ⟨⟨hat, hI, (hr .rax rfl).trans (show g 90 = _ from lkG_90), (hr .rcx rfl).trans
@@ -169,7 +170,7 @@ theorem LX.Miss.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
   rfl
 
 /-- **A group of the insert's probe** (`2916`, `2990`): the slot (`kS`), or the next group (`kN`). -/
-theorem LX.InsG.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hi : i = 2916 ∧ n = 0 ∨ i = 2990)
+theorem LX.InsG.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (hi : i = 2916 ∧ n = 0 ∨ i = 2990)
     (h : X.InsG i s n st) (kS : ∀ v st', X.InsS 2924 s v st' → Eventually (step1 Host.exe) R st')
     (kN : ∀ st', X.InsG 2990 s (n + 1) st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -210,7 +211,7 @@ theorem LX.InsG.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hi :
     have g91 : g 91 = _ := lkG_91
     set E := cInsProbe.envAt X.c.k g st.data with hE
     obtain ⟨hz, h0, h1⟩ := h.spec (E := E) rfl ((K.base (r := 16) (n := 16) rfl).trans (lkG_e (by decide))) g78 g91
-    refine At2.walk hp hA wInsProbe ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+    refine At2.walkB hp hA wInsProbe ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     · obtain ⟨hat, hI, -, hr⟩ := LX.leafQ h.ins.inn K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
         wInsProbe_leaf.1 hpc
@@ -246,7 +247,7 @@ theorem LX.InsG.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hi :
     have g91 : g 91 = _ := lkG_91
     set E := cInsProbeN.envAt X.c.k g st.data with hE
     obtain ⟨hz, h0, h1⟩ := h.spec (E := E) rfl ((K.base (r := 16) (n := 16) rfl).trans (lkG_e (by decide))) g78 g91
-    refine At2.walk hp hA wInsProbeN ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+    refine At2.walkB hp hA wInsProbeN ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     · obtain ⟨hat, hI, -, hr⟩ := LX.leafQ h.ins.inn K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
         wInsProbeN_leaf.1 hpc
@@ -274,7 +275,7 @@ theorem LX.InsG.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hi :
       · exact h0 hc1
 
 /-- **The probe for the slot**, from a group. -/
-theorem LX.slot_probe (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S)
+theorem LX.slot_probe (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S)
     (kS : ∀ v st', X.InsS 2924 s v st' → Eventually (step1 Host.exe) R st') : ∀ N n i st, s.g.mask + 1 - n < N →
     i = 2916 ∧ n = 0 ∨ i = 2990 → X.InsG i s n st → Eventually (step1 Host.exe) R st := by
   intro N
@@ -303,7 +304,7 @@ theorem LX.InsS.cut (hL : Layout X.c) (hX : X.S) (h : X.InsS i s v st) :
 
 /-- **The slot's control byte** (`2924`): the slot (`kW`), or a full bucket, from the trailing bytes of a small table:
 the first group's first special byte (`kF`, `3006`). -/
-theorem LX.InsS.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.InsS 2924 s v st)
+theorem LX.InsS.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.InsS 2924 s v st)
     (kW : ∀ I st', X.InsW s I st' → R st')
     (kF : ∀ st', X.Ins 3006 s st' → s.g.Full v → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -316,7 +317,7 @@ theorem LX.InsS.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
     ((K.base (r := 16) (n := 1) rfl).trans (lkG_e (by decide)))
     (h.ins.inn.lh.tab.tab.ctrlBytes v (by have := h.le; unfold HashTable.ctrlLen; omega))
   have hj := eval_jnsL hby
-  refine At2.walk hp hA wInsSlot ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wInsSlot ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩ <;>
   obtain ⟨hat, hI, -, hr⟩ := LX.leafQ h.ins.inn K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
     wInsSlot_leaf.1 hpc
@@ -332,7 +333,7 @@ theorem LX.InsS.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
       (hr .rsi rfl).trans hby⟩)
 
 /-- **The first group's first special byte's control byte** (`3009`). -/
-theorem LX.InsS.step2 (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.InsS 3009 s v st)
+theorem LX.InsS.step2 (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.InsS 3009 s v st)
     (kW : ∀ I st', X.InsW s I st' → R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨hA, K⟩ := h.cut hL hX
   set g := lkG X.c X.it st.data.dmem X.o s.ctrl s.g.mask (gh st.data [(46, s.ctrl + BitVec.ofNat 64 v),
@@ -342,7 +343,7 @@ theorem LX.InsS.step2 (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h :
   have hby := eval_byteL (E := (insSlotT 3009).envAt X.c.k g st.data)
     ((K.base (r := 16) (n := 1) rfl).trans (lkG_e (by decide)))
     (h.ins.inn.lh.tab.tab.ctrlBytes v (by have := h.le; unfold HashTable.ctrlLen; omega))
-  refine At2.walk hp hA wInsSlot2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wInsSlot2 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hat, hI, -, hr⟩ := LX.leafQ h.ins.inn K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
     wInsSlot_leaf.2 hpc
   have hsl := h.slot
@@ -353,7 +354,7 @@ theorem LX.InsS.step2 (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h :
     (hr .rsi rfl).trans hby⟩)
 
 /-- **The first group** (`3006`), the probe's slot `v` full: its first special byte is the slot. -/
-theorem LX.Ins.first (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Ins 3006 s st)
+theorem LX.Ins.first (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Ins 3006 s st)
     (hsl : s.g.findInsertSlot (foldHash32 X.key) = some (s.g.fixup v)) (hf : s.g.Full v)
     (k : ∀ I st', X.InsS 3009 s I st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hax := h.rax
@@ -385,7 +386,7 @@ theorem LX.Ins.first (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
     simp only [HashTable.RawTable.fixup, hf, ↓reduceIte, specL, grpL]
     rw [show s.g.firstSpecial 0 = _ from this, Option.getD_some]
     rfl
-  refine At2.walk hp hA wInsFirst ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wInsFirst ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hat, hI, -, hr⟩ := LX.leafQ h.inn K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
     wInsFirst_leaf hpc
   refine k (s.g.fixup v) st' ⟨⟨hat, hI, (hr .rax rfl).trans (show g 90 = _ from lkG_90), (hr .rcx rfl).trans
@@ -399,7 +400,7 @@ theorem LX.Ins.first (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : 
     exact hsl.trans (congrArg some (hfix _ hnf).symm)
 
 /-- **`find_insert_slot`** (`2914` to `2928`). -/
-theorem LX.slot_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Miss s st)
+theorem LX.slot_walk (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Miss s st)
     (kW : ∀ I st', X.InsW s I st' → R st') : Eventually (step1 Host.exe) R st :=
   h.step hp hL hX fun st1 h1 ↦ LX.slot_probe hp hL hX (fun v st2 h2 ↦ h2.step hp hL hX kW fun st3 h3 hf ↦
     h3.first hp hL hX h2.slot hf fun _ st4 h4 ↦ h4.step2 hp hL hX kW) (s.g.mask + 2) 0 2916 st1 (by omega)

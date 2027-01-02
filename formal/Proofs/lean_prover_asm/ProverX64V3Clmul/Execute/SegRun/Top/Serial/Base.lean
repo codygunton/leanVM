@@ -1,8 +1,11 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 
 /-!
 # `segments::run`'s serial part (x86-64): the templates' base
@@ -177,6 +180,9 @@ def jt : List (Nat × Nat) :=
     (4805, 4843), (4817, 4821), (4824, 4843), (4827, 4843), (4830, 4833), (4836, 4839),
     (4870, 4875), (4877, 4881), (4883, 4887), (4889, 4843), (4893, 4843), (4896, 4899),
     (4902, 4905), (4907, 4910), (4913, 4837), (4914, 4839), (5026, 4919)]
+
+/-- No walk of part (a) comes to the launch, but from `near2006`. -/
+instance (priority := low) fence2006Serial {cuts : List Nat} : FenceAt 2006 ProverX64V3Clmul.Execute.SegmentsRun.code jt cuts := FenceAt.all ⟨near2006, by heavy_decide, code_noInd⟩
 
 /-- **The loop's head** (`.LBB485_1`, directive 44): the base alone. -/
 def head : Cut2 := sc 44 [] (ret := 56)

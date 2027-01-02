@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvPage
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvVals
 
@@ -70,7 +71,7 @@ theorem EvReg.cur {K : Nat} (hr : EvReg F.c (K + 1) (g 46) st.data) (h13 : reg s
   exact hr.next
 
 /-- **`Unwritten a`** at its read. -/
-theorem readU_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.unwritten a :: l) m g st)
+theorem readU_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (h : EvS F cEv (.unwritten a :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.unwritten a)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →
@@ -141,7 +142,7 @@ theorem readU_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
   have cP : ∀ {b : Bool}, _ → (a / pageCells < m.pages ↔ b = false) := fun {b} hc ↦
     cond_page (E := cEv.envAt F.c.k g st.data) (b := b) (a := .var 66) g66 e4 hpg ha hc
   have panic : m.pages ≤ a / pageCells → a < m.used → False := fun h1 h2 ↦ absurd (hcell a h2).1 (Nat.not_lt.mpr h1)
-  refine At2.walk hp h.at2 wEv (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
+  refine At2.walkB hp h.at2 wEv (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial⟩)
@@ -218,7 +219,7 @@ theorem put_words [ObPin] {w : E} {st' : MachineState} (h : EvS F cEv l m g st) 
 
 /-- **`Put a w`** at its read: skipped, the next event (`kL`); past `used`, `Mem::grow`'s block (`kG`); or the cell's
 page's slot (`kP`). -/
-theorem readP_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {w : E} (h : EvS F cEv (.put a w :: l) m g st)
+theorem readP_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) {w : E} (h : EvS F cEv (.put a w :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.put a w)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →
@@ -291,7 +292,7 @@ theorem readP_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {w : E} (h
   have sHi : ¬ a < hi → EvSkip F a false := fun hge ↦ by
     have hs := hsk a
     rwa [inRange_false (.inr hge)] at hs
-  refine At2.walk hp h.at2 wEv (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
+  refine At2.walkB hp h.at2 wEv (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial⟩)

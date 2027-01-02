@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.SiteKeep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpStep
@@ -406,7 +407,7 @@ theorem bcmp_free [ObPin] (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.
 /-- **`wBcmp` from `cBcmp`** (`BcmpP`), the steps within `MAX_STEPS` (`StepsOk`): a result of
 `bcmp` other than zero reaches `cFailB` with `FailBP` (`kF`); zero, the seeds' check at `cSeedsIn`
 with `SeedsP` (`kS`), `start_of(r)`'s block freed (`bcmp_free`) if there is one. -/
-theorem bcmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem bcmp_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) (hst : StepsOk c p n j yp) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp (BcmpP c s t yp p n j es' bl own tb lines)
@@ -431,7 +432,7 @@ theorem bcmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
           NoH (gOf [] (cBcmp.envAt c.k g st.data)) a ∨ Out c a := fun hck a h ↦
     (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False) (fun _ _ ↦ rfl) hck
       (fun _ h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h)
-  refine At2.walk hp hA wBcmp ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wBcmp ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4332` (`cFailB`): the cursors differ
     have hno : ¬ StartOk c p n j yp := fun h ↦ absurd ((hax _ hc.1).mp h) (by decide)
@@ -470,7 +471,7 @@ theorem bcmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
 null allocation (`hR`), reaches `4339` with `FailA` past `MAX_STEPS` (`kA`), `4332` with `FailB`
 when segment `j` does not stop where `b` starts (`kB`), or `cSeedsIn` with `SeedsP` (`kS`). The
 workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `MergeHead`'s caller. -/
-theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem mergeHead_toSeeds [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hbc : BcmpSpecDf (c.S + WalkMem.walkFrame)) {st : MachineState}

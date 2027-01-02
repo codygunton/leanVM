@@ -31,6 +31,8 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Merge (AtRan)
 
 /-- **What the passes and the dispatches take of a call `c`.** -/
 structure CallLib [Host] (c : Ctx) (tls cell : BitVec 64) (off Sd : Nat) : Prop where
+  /-- The whole function. `join` asks it only but for the launch (2006). -/
+  code : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k
   join : JoinLib c
   /-- `walk::<Mem>`'s contract, with an error in the model too. -/
   walk : WalkFails c
@@ -64,7 +66,7 @@ variable [Host] {G : Ctx → Prop} {I : WalkState GPow → Prop} {c : Ctx} {Stop
 theorem RunStops.wide (L : CallLib c tls cell off Sd) (hst : ∀ st, AtAllocFailure st → Stop st) : RunStops Stop c where
   serial _ h := hst _ (h.elim (·.1) (·.2))
   next hs := fun ⟨_, _, _, _, _, _, _, _, _, _, hA, hsi, hls, hob⟩ ↦
-    (ran_next L.join.lib L.merge L.drop L.finish hA hsi hls hob hs).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ hst _ h.atAlloc)
+    (ran_next L.code L.join.lib L.merge L.drop L.finish hA hsi hls hob hs).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ hst _ h.atAlloc)
 
 /-- **The passes, from the workers' joins**, for each set of stops with the calls' own (`hS`). `hI`: the invariant of the loop's head, `I`, has the loop's bounds, and the
 streams are short. -/
@@ -91,7 +93,7 @@ theorem segRun_joins_at {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off
     (hkeep : ∀ {c}, G c → PassKeeps c I) (hR : ∀ {c}, G c → RunStops Stop c)
     (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
-  segRun_all (fun h ↦ (hG h).join) (turns_of_joins_at hG J hI hR) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) hc hS
+  segRun_all (fun h ↦ (hG h).code) (fun h ↦ (hG h).join) (turns_of_joins_at hG J hI hR) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) hc hS
     (hG hcG).finish.tls.symm hpool h0
 
 /-- **`segments::run`**, from its entry to its epilogue (4843) as a call of `G`, or to a stop. -/

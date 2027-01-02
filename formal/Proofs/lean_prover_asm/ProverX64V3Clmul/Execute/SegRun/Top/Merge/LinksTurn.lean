@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksCut
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksLeaves
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksState
@@ -388,7 +389,7 @@ theorem LoopP.At.item [ObPin] (hL : Layout P.c) (hK : KitImage P.c) (h : P.At d0
   rw [sub_apply64, show BitVec.ofNat 64 32 = 32#64 from rfl, BitVec.sub_add_cancel]
 
 /-- **The next group** (`2829`), to itself or an item. -/
-theorem LoopP.Group.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
+theorem LoopP.Group.step [ObPin] (hp : PlacedBut 3626 code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
     (h : P.Group d0 v G j0 st) (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kG : ∀ st', 16 * (G + 1) + 16 ≤ P.T.mask + 1 → P.Group d0 v (G + 1) 0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -429,7 +430,7 @@ theorem LoopP.Group.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
       show BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 72) = _
       rw [g72]
       rfl)).2
-  refine At2.walk hp hA wIterGroup ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wIterGroup ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no full bucket
     obtain ⟨hmem, hrsp, h12, hbx, h15⟩ := wIterGroup_leaf.1
@@ -446,7 +447,7 @@ theorem LoopP.Group.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
     exact kI _ _ x st' hx
 
 /-- **Past the groups without a full bucket**, to the next item. -/
-theorem LoopP.Group.walk [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
+theorem LoopP.Group.walk [ObPin] (hp : PlacedBut 3626 code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
     (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st') :
     ∀ (N G j0 : Nat) (st : MachineState), P.T.mask < 16 * G + N → P.Group d0 v G j0 st →
       Eventually (step1 Host.exe) R st := by
@@ -458,7 +459,7 @@ theorem LoopP.Group.walk [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
   | succ N ih => exact fun G j0 st hN h ↦ h.step hp hL hK hP kI fun st' _ h' ↦ ih (G + 1) 0 st' (by omega) h'
 
 /-- **The head** (`2822`): the next item (`kI`), or the table freed after the last (`kE`, `3022`). -/
-theorem LoopP.Head.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.Head.step [ObPin] (hp : PlacedBut 3626 code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (hfree : FreeSpec P.c.rt (P.c.S + walkFrame)) (hP : P.Ok d0) (h : P.Head d0 v G j0 st)
     (kI : ∀ G j0 x st', P.Item d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kE : (lview P.T).fullList.length ≤ v → ∀ bl σ tb st', P.St 3022 bl σ tb [] (P.mem v) st' →
@@ -485,7 +486,7 @@ theorem LoopP.Head.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK :
     subst hb
     show _ ↔ CmpOp.apply .eq .W64 (x.eval E) (BitVec.ofNat 64 0) = true
     rw [hx, eq64 hn (by norm_num), decide_eq_true_eq]
-  refine At2.walk hp hA wIter ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wIter ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
     trivial⟩
   · exact absurd ((tz0 vm lm hc.1).mpr rfl) hP.mask

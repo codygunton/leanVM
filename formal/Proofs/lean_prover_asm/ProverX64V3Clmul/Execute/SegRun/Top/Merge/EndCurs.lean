@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndNext
 public import ProverAsm.Runtime.LibcWitness.Pool
 
@@ -87,7 +88,7 @@ theorem leaf_R {T : SState} (h0 : (A.envAt c.k g st.data).base 0 = c.R - 8#64)
   exact ProverX64V3Clmul.Execute.Ends.R_sub_add c.R
 
 /-- **One cursor** (`3607`): the next one (`kN`), or `3614` after the last (`kF`). -/
-theorem curs1_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {k0 n u i : Nat}
+theorem curs1_step (hp : PlacedBut 3626 code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {k0 n u i : Nat}
     (hks : k0 + n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st') (hi : i + (u + 1) = n)
     (H : CursSt c it o a h r S mx d0 cCurs1 (k0 + i) g st) (hr : Curs1R h a k0 i n st.data)
@@ -126,7 +127,7 @@ theorem curs1_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
       fun j hj x hx ↦ by
         obtain rfl : j = 0 := Nat.lt_one_iff.mp hj
         exact hf x hx
-  refine At2.walk hp H.at2 wCurs1 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp H.at2 wCurs1 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- one more
     have hne : n ≠ i + 1 := by
@@ -161,7 +162,7 @@ theorem curs1_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
     exact hrun hm
 
 /-- **The last cursors, one at a time** (`3607`), `k0 + i` of `k0 + n` moved, to `3614`. -/
-theorem curs1_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {k0 n : Nat}
+theorem curs1_walk (hp : PlacedBut 3626 code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {k0 n : Nat}
     (hks : k0 + n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + (u + 1) = n →
@@ -182,7 +183,7 @@ theorem curs1_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
     reg m .rdx = BitVec.ofNat 64 (4 * (n / 4)) ∧ reg m .rax = BitVec.ofNat 64 (n % 4)
 
 /-- **Four cursors** (`3584`): the next four (`kN`), the last ones (`kL`), or `3614` (`kF`). -/
-theorem curs4_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {n u : Nat}
+theorem curs4_step (hp : PlacedBut 3626 code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {n u : Nat}
     (hks : n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st')
     (kL : 0 < n % 4 → ∀ (g' : Nat → BitVec 64) (st' : MachineState),
@@ -243,7 +244,7 @@ theorem curs4_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
       (BinOp.apply .add .W64 (BitVec.ofNat 64 4) (reg st.data .rsi)) (BitVec.ofNat 64 8)) =
         a + BitVec.ofNat 64 (8 * (k + 4)) := by
     rw [l128, esi, mul_apply, add_apply, a8]
-  refine At2.walk hp H.at2 wCurs4 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp H.at2 wCurs4 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- four more
     have hne : 4 * (n / 4) ≠ 4 + k := by
@@ -304,7 +305,7 @@ theorem curs4_step (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.
       exact BitVec.add_zero _
 
 /-- **The cursors four at a time, then one** (`3584` to `3614`). -/
-theorem curs4_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {n : Nat}
+theorem curs4_walk (hp : PlacedBut 3626 code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S d0) {n : Nat}
     (hks : n = min S.cursors.length r.streams.size) {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, AtEndFree c h r S mx d0 st' → Eventually (step1 Host.exe) R st') :
     ∀ (u k : Nat) (g : Nat → BitVec 64) (st : MachineState), k + 4 * (u + 1) = 4 * (n / 4) →

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.DropPred
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Again
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.FrameOne
@@ -193,7 +194,7 @@ theorem one_go (G : Lib c) (h : One287 c s es' st) :
     le32 (E := (a1j.withRet 315).envAt c.k g st.data)
       (sum32_val (E := (a1j.withRet 315).envAt c.k g st.data) hlow hI.fp (by omega)) hfp1 (by omega) (by omega) h
   have h' : (px C1Fx c (itOf c) g tb bl [] σ0 d0).At (a1j.withRet 315) _ _ g st := At2.withRet h go_leaves.2.2.1 315
-  refine At2.walkRet G.placed h go_leaves.2.2.1 wZj 315 ⟨fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
+  refine At2.walkRetB G.placed h go_leaves.2.2.1 wZj 315 ⟨fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no cell
     have hs := (t1 hc.2.1).2 rfl
@@ -240,7 +241,7 @@ theorem one_go (G : Lib c) (h : One287 c s es' st) :
     have hX2 : (px fmFx c (itOf c) g2 tb bl [] σ0 d0).Ok := PCore.ok hC G hg2 (by decide)
     have h2' : (px fmFx c (itOf c) g2 tb bl [] σ0 d0).At (f1m.withRet 5009) _ _ g2 st2 :=
       At2.withRet h2.re go_leaves.2.2.2.1 5009
-    refine At2.walkRet G.placed h2 go_leaves.2.2.2.1 wZm 5009 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
+    refine At2.walkRetB G.placed h2 go_leaves.2.2.2.1 wZm 5009 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
       ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ .done _ (.inr (.inr (.of_raw hpc3.1 (by
         rw [show reg st3.data .rdi = _ from hm3.regs .rdi _ go_stop]
         exact show (BitVec.ofNat 64 8 : BitVec 64) ≠ 0 by decide)

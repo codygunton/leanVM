@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Ratio
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Push
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.End
@@ -32,7 +33,7 @@ end
 
 public section
 
-variable [Host] {c : Ctx} {X : PredX} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c)
+variable [Host] {c : Ctx} {X : PredX} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c)
   (hfree : FreeSpec c.rt (c.S + walkFrame))
   (hgrow : GrowOneAbortFor argGrowOneSym 48 8 c.rt (c.S + walkFrame))
   (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Field.Inv.InvPost) (hM : PredM c X)

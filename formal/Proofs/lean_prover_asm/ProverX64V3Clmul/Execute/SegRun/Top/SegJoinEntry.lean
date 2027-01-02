@@ -76,7 +76,7 @@ theorem cold_from {J : MachineState → Prop} {es : List Emit} {bl own : List Re
     · exact hwr q (.inr (.inl hq))
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hline q hq
-  exact (Prep.launch_joined_cold_at hJ L0.join.lib.placed L hs.counts (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit) hSi C held rfl F.room F.budget F.drain hro
+  exact (Prep.launch_joined_cold_at hJ L0.code L hs.counts (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit) hSi C held rfl F.room F.budget F.drain hro
     (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) (hP.clear L0.finish.reads) hP.inTask hW hEl (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _)
     (fun _ q hq ↦ by rw [hE] at hq; exact hq) hbx fun _ _ _ ↦ hcl _ _).mono fun _ h ↦ h.imp_right fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h⟩ ↦
       ⟨σ1, pn, h1, h2, h3, h.mono fun _ h ↦ h.imp_right (·.events (c := c.rebase σ1 pn) hls)⟩

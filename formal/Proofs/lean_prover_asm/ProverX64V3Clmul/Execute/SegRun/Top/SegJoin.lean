@@ -153,7 +153,7 @@ theorem joins_of_launch_at_call {W : BitVec 64 → Prop} {J : MachineState → P
       exact F.drain
     have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
     refine ⟨⟨_, l, A', hh', h0, hcell, rfl, rfl⟩, fun h2 ↦ ready_not_uninit A'.ready h2, ?_⟩
-    refine (Prep.launch_joined_at hJ hcl L0.join.lib.placed L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+    refine (Prep.launch_joined_at hJ hcl L0.code L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
       (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx).mono fun st' h ↦ h.imp_right fun h ↦ h.events hls
     rw [hE] at hq
     exact hq
@@ -181,7 +181,7 @@ theorem joins_of_launch_at_call {W : BitVec 64 → Prop} {J : MachineState → P
       · exact hwr q (.inr (.inl hq))
       · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
       · exact hline q hq
-    exact (Prep.launch_joined_start_at_call hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit hdf) hSi C held F.room
+    exact (Prep.launch_joined_start_at_call hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.code L (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit hdf) hSi C held F.room
       (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
       hbx).mono fun _ _ ⟨s', e, σ1, p', wp, ho, hWp, P, e1, e2, h2028, K, h⟩ ↦ ⟨s', e, σ1, p', wp, ho, hWp, P, e1, e2, h2028, K, h.mono fun _ h ↦ h.imp_right (·.events hls)⟩
 

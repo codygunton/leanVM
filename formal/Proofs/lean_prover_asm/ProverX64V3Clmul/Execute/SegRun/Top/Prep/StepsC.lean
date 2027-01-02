@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StepsB
 
 /-!
@@ -124,7 +125,7 @@ theorem Tabs.call (hL : Layout c) (hr : FxOk c r yp es bl) {nh : GPowHdr}
 
 /-- **From `cPut`**: the captures stored, `__rust_alloc(584 segs, 8)` returns to `cOuts`, or a
 stop. -/
-theorem put_next (hp : Placed code c.k) (hL : Layout c)
+theorem put_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPut (PPut c r) g st c.rel) :
@@ -141,7 +142,7 @@ theorem put_next (hp : Placed code c.k) (hL : Layout c)
       (outsSize.eval (cPut.envAt c.k g st.data)).toNat = 584 * r.segs := fun hle ↦ by
     rw [outsSize_eval h46, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt
       (Nat.mul_le_mul_left 584 hle) (by norm_num))]
-  refine At2.walk hp hA wPut ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_,
+  refine At2.walkB hp hA wPut ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_,
     fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4927`: the size past `isize::MAX`, which so few segments do not reach
     exact absurd (hc.1.symm.trans (segs_test h46 hr.segsLt)) (by decide)
@@ -170,7 +171,7 @@ theorem put_next (hp : Placed code c.k) (hL : Layout c)
 /-! ## `1988`: to the launch -/
 
 /-- **From `cOuts`**: a null block stops the run, else `cLaunch`. -/
-theorem outs_next (hp : Placed code c.k) (hL : Layout c) (hr : FxOk c r yp es bl)
+theorem outs_next (hp : PlacedBut 2006 code c.k) (hL : Layout c) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOuts (POuts c r) g st c.rel) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
@@ -178,7 +179,7 @@ theorem outs_next (hp : Placed code c.k) (hL : Layout c) (hr : FxOk c r yp es bl
   obtain ⟨σ', nh, ob, hM, hT, hcase⟩ := hA.p
   obtain ⟨-, rs0, hok, hcv⟩ := ok_Outs
   obtain ⟨-, -, -, -, -, -, -, -, hw⟩ := prep_within
-  refine At2.walk hp hA wOuts ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wOuts ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4929`: the block is null
     obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop4929_ok

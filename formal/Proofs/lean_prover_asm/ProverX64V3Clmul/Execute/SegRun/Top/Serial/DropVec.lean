@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkErr
 
 /-!
@@ -30,7 +31,7 @@ abbrev DropLeaves (j : Nat) (S0 S1 : SState) (i : Nat) : List Leaf :=
 def dropOk (A B : Cut2) (jp : Nat) (S0 S1 : SState) (lim0 lim : List (Nat × Nat × Nat)) : Bool :=
   stFree none A.S && edgeOk2 [] (A.withRet B.i) B 13 S0 lim0 && ((A.withRet B.i).dirty ++ lim0).all (covered [] [] (A.withRet B.i) B) &&
     decide (S1.reg .rsp = some (.ptr 0 0) ∧ S1.reg .rdi = some (.var jp)) && callOk2 [] [] [] (A.withRet B.i) B 13 S1 lim [] [] &&
-    ((A.withRet B.i).dirty ++ lim).all (covered [] [] (A.withRet B.i) B)
+    ((A.withRet B.i).dirty ++ lim).all (covered [] [] (A.withRet B.i) B) && decide (A.i ∉ near2006)
 
 end
 
@@ -45,11 +46,11 @@ theorem dropOk_split {lim0 lim : List (Nat × Nat × Nat)} (h : dropOk A B jp S0
     stFree none A.S = true ∧ edgeOk2 [] (A.withRet B.i) B 13 S0 lim0 = true ∧
       ((A.withRet B.i).dirty ++ lim0).all (covered [] [] (A.withRet B.i) B) = true ∧ S1.reg .rsp = some (.ptr 0 0) ∧
       S1.reg .rdi = some (.var jp) ∧ callOk2 [] [] [] (A.withRet B.i) B 13 S1 lim [] [] = true ∧
-      ((A.withRet B.i).dirty ++ lim).all (covered [] [] (A.withRet B.i) B) = true := by
+      ((A.withRet B.i).dirty ++ lim).all (covered [] [] (A.withRet B.i) B) = true ∧ A.i ∉ near2006 := by
   unfold dropOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4, h5⟩, h6⟩, h7⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4, h5⟩, h6⟩, h7⟩, h8⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 /-- **An own `Vec`'s drop**, the objects whole. -/
 theorem PHeld.dropVec (G : Lib c) (h : PHeld c (itOf c) w es bl (v.block n ++ L) tb σ A g st)
@@ -57,9 +58,9 @@ theorem PHeld.dropVec (G : Lib c) (h : PHeld c (itOf c) w es bl (v.block n ++ L)
     (hBr : B.rs = baseRs) (hBa : B.aliases = []) (hBb : B.bounds = spillAligned ++ [])
     (hok : dropOk A B jp S0 S1 Pred.limA Pred.limA = true) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', PHeld c (itOf c) w es bl L tb σ' B g st') st := by
-  obtain ⟨hS, h1, h2, h3, h4, h5, h6⟩ := dropOk_split hok
+  obtain ⟨hS, h1, h2, h3, h4, h5, h6, hnear⟩ := dropOk_split hok
   have h' := h.ret B.i hS
-  refine At2.walkRet G.placed h.at2 hS hw B.i ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB (hi := hnear) G.placed h.at2 hS hw B.i ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h0 := cap_zero (E := (A.withRet B.i).envAt c.k g st.data) (v := v) hj hc.1
     rw [block_nil h0, List.nil_append] at h'
@@ -87,11 +88,11 @@ theorem ErrS.dropVec [LanesPin] (G : Lib c) (h : ErrS c e eb bl (v.block n ++ L)
     {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} (hAe : A = sc iA regsA wA (ret := rA)) (hBe : B = sc iB regsB wB)
     (hok : dropOk A B jp S0 S1 [] limR = true) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', ErrS c e eb bl L tb σ' B g st') st := by
-  obtain ⟨hS, h1, h2, h3, h4, h5, h6⟩ := dropOk_split hok
+  obtain ⟨hS, h1, h2, h3, h4, h5, h6, hnear⟩ := dropOk_split hok
   have hi : B.i = iB := by rw [hBe]; rfl
   have hAe' : A.withRet B.i = sc iA regsA wA (ret := B.i) := by rw [hAe]; rfl
   have h' : ErrS c e eb bl (v.block n ++ L) tb σ (A.withRet B.i) g st := { h with at2 := At2.withRet h.at2 hS B.i }
-  refine At2.walkRet G.placed h.at2 hS hw B.i ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB (hi := hnear) G.placed h.at2 hS hw B.i ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h0 := cap_zero (E := (A.withRet B.i).envAt c.k g st.data) (v := v) hj hc.1
     rw [block_nil h0, List.nil_append] at h'

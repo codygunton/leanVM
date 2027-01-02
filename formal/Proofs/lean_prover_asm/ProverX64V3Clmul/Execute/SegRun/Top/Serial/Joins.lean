@@ -151,7 +151,7 @@ theorem launch_warm_at {J : MachineState → Prop} (hJ : StopsOk J) (hr : Prep.C
     rw [hcell]
     exact F.drain
   have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
-  refine (Prep.launch_joined_at hJ hr L0.join.lib.placed L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+  refine (Prep.launch_joined_at hJ hr L0.code L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
     (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx).mono fun st' h ↦ h.imp_right fun h ↦ h.joined hls
   rw [hE] at hq
   exact hq
@@ -200,7 +200,7 @@ theorem launch_cold_at {J : MachineState → Prop} (hJ : StopsOk J)
     · exact hwr q (.inr (.inl hq))
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hline q hq
-  refine (Prep.launch_joined_start_at hJ hr hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L hinit hSi C held F.room
+  refine (Prep.launch_joined_start_at hJ hr hs.counts L0.finish.ro L0.join.lib.pre hE L0.code L hinit hSi C held F.room
     (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
     hbx).mono fun _ h ↦ h.imp_right fun ⟨P, σ1, h2028, K, h⟩ ↦ ⟨P, σ1, h2028, K, h.mono fun _ h ↦ h.imp_right (·.joined hls)⟩
 
@@ -230,7 +230,7 @@ theorem ready_joined_at {tls cell : BitVec 64} {Sd : Nat} {J : MachineState → 
           Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ Joined (coldCtx c P σ1 (coldLines line) lv tb st1.data.dmem) s st') st1) st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
-  refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).bind fun st1 h ↦ ?_
+  refine (Prep.ready_toLaunch L0.code hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).bind fun st1 h ↦ ?_
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
   · exact .done _ (.inl (ha _ h))
   have L := Prep.LIn.of_launch hL (.of_entry L0.join.lib.pre) hLa hr hF hK h112

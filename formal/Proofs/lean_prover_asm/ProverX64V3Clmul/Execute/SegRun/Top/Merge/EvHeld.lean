@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvLink
 public import ProverX64V3Clmul.Execute.WalkMem.CellStore
 
@@ -99,7 +100,7 @@ theorem EvM.places [ObPin] {A : Cut2} {xb : List Region} {mo : Mem GPow} {rest :
 
 /-- **The second cell's page** (`3220`), the first cell at `RCX + RDX`: to the comparison's cut, both cells in its
 windows. -/
-theorem EvS.page2 [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3220 .r8) l m g st) (ha : a < m.used)
+theorem EvS.page2 [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3220 .r8) l m g st) (ha : a < m.used)
     (hb : b < m.used) (hne : a ≠ b) (hg : PgAt b g)
     (hsi : reg st.data .rsi = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b)) {ga : Nat → BitVec 64}
     (e65 : ga 65 = g 65) (hca : ClAt a ga st.data.dmem) (h46 : ga 46 = reg st.data .rcx + reg st.data .rdx)
@@ -129,7 +130,7 @@ theorem EvS.page2 [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F 
     eB (fun n ↦ if n = 65 then g 65 else pa + BitVec.ofNat 64 (cellBytes * (b % pageCells))) rfl ⟨pa, hpa, rfl⟩
   obtain ⟨rax, rsi, -, -, -, -, -, hmem, hwr⟩ := wPg3220_f0
   obtain ⟨rcx, rdx⟩ := wPg3220_k
-  refine At2.walk hp h.at2 wPg3220 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp h.at2 wPg3220 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨⟨bl, σ, tb, hE⟩, -, -, h176⟩ := h.leaf hL hrs hm hwr
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro h.at2.wf hmem
   have rAx : reg st'.data .rax = pa := (hm.regs .rax _ rax).trans hld
@@ -216,7 +217,7 @@ theorem EvS.page2 [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F 
 
 /-- **A link into the held frame**, from the first cell's page's slot: the next event with the same memory (`kL`), or
 the failure (`kF`). -/
-theorem heldL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3209 .r8) (.link a b :: l) m g st)
+theorem heldL_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3209 .r8) (.link a b :: l) m g st)
     (ha : a < m.used) (hb : b < 2 ^ 32) (hne : a ≠ b) (hs : EvAll F fun sk ↦ sk a ≠ sk b)
     (hg : PgAt a g) (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a))
     (h8 : reg st.data .r8 = g 65) (hk : EvLk m a b st.data) (hcur : EvCur F l.length st.data) {R : MachineState → Prop}
@@ -250,7 +251,7 @@ theorem heldL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
   obtain ⟨-, -, -, -, -, -, w1⟩ := wCl3211_f1
   obtain ⟨s3, d3, -, -, -, u13, u14, m3, w3⟩ := wCl3211_f3
   obtain ⟨k3c, k3d, k38⟩ := wCl3211_k
-  refine At2.walk hp h2.at2 wCl3211 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3211 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
   · refine kF _ _ (h2.toFail hL (hno fun hn ↦ ?_) hrs2 hm3 w0 hpc3 wCl3211_0_4339.1 wCl3211_0_4339.2)
@@ -313,7 +314,7 @@ theorem heldL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
   obtain ⟨-, -, -, -, -, -, z0⟩ := wCl3222_f0
   obtain ⟨-, -, -, -, -, -, -, -, -, z1⟩ := wCl3222_f1
   obtain ⟨-, -, -, -, -, -, y13, y14, -, z2⟩ := wCl3222_f2
-  refine At2.walk hp h4.at2 wCl3222 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h4.at2 wCl3222 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_,
       fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, trivial⟩
   · refine kF _ _ (h4.toFail hL (hno fun hn ↦ ?_) hrs4 hm5 z0 hpc5 wCl3222_0_4339.1 wCl3222_0_4339.2)

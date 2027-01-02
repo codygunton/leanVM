@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StopSpecs
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Keep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.OwnHeld
@@ -13,7 +14,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.OwnHeld
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
@@ -29,7 +30,7 @@ public section
 /-- **From `Ready` (1873) to `Launch` (2006)**, or an allocation failure's stop. At the launch: part (b)'s facts (`LaunchFacts`) from `Ready`'s
 (`FxOk`), what the dispatch keeps (`LaunchKeep`), RBX the outputs' bytes, the pool's state, the bounds' pointer in the frame's word `112`. -/
 theorem ready_toLaunch [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit}
-    {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState} (hp : Placed code c.k) (hL : Layout c)
+    {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState} (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hown : OwnSpecA c.rt (c.S + WalkMem.walkFrame - ownFrame)) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame)) (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
     (hR : Ready c s t yp p n es' bl own σ tb st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :

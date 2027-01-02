@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.EntryBlocks
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.HeadCut
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PoolRest
@@ -164,7 +165,7 @@ section
 variable [Host] {c : Ctx}
 
 /-- **`segments::run`'s prologue to the loop's head**, with `IN_TASK`'s word explicit. -/
-theorem segRun_head (hp : Placed code c.k)
+theorem segRun_head (hp : PlacedBut 2006 code c.k)
     (hpre : Leave.StartPre c) (hL : Layout c) {S0 off : Nat}
     {tbk cell : BitVec 64} (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) :
@@ -229,8 +230,8 @@ theorem segRun_head (hp : Placed code c.k)
       rw [show BitVec.ofInt 64 2448 = BitVec.ofNat 64 2448 by decide, hR8, BitVec.sub_add_cancel]
     · show reg c.m0 .rsi = c.pl + BitVec.ofInt 64 0
       exact (BitVec.add_zero _).symm
-  have hk0 : b0.IsInfixAt Host.prog (c.k + b0Offset) := pro_infixAt_trans b0_in_code hp.1
-  have hk1' : b1.IsInfixAt Host.prog (c.k + b1Offset) := pro_infixAt_trans b1_in_code hp.1
+  have hk0 : b0.IsInfixAt Host.prog (c.k + b0Offset) := hp.infixAt b0_in_code (by decide +kernel)
+  have hk1' : b1.IsInfixAt Host.prog (c.k + b1Offset) := hp.infixAt b1_in_code (by decide +kernel)
   rw [show Host.addrOf c.k = Host.addrOf (c.k + b0Offset) from congrArg Host.addrOf (by omega)]
   refine exec_then_ro hk0 pro_exec0 hwf0 (fun _ _ ↦ rfl) hm0 fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hrsp0, hrdi0, hmem0⟩ := pro_s0

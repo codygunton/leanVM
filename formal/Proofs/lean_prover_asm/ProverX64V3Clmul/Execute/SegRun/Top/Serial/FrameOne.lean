@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.ExecOnce.MemPut
 public import ProverX64V3Clmul.Execute.ExecOnce.Steps4
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.One
@@ -382,7 +383,7 @@ theorem f1_step (hA0 : X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c
         show Sym.byteOf (0#64) m = 0
         interval_cases m <;> rfl
       rw [this _ (Nat.mod_lt i (by decide))]
-  refine At2.walkRet hX.placed hA0 f1h_ret wZh 4951
+  refine At2.walkRetB hX.placed hA0 f1h_ret wZh 4951
     ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
     ⟨fun st' ⟨hm', hc, hpc⟩ ↦ ?_, fun st' ⟨hm', hc, hpc⟩ ↦ ?_, fun st' ⟨hm', hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm', hc, hpc⟩ ↦ ?_, trivial⟩
@@ -456,7 +457,7 @@ theorem f1_step (hA0 : X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c
     -- the page's address
     obtain ⟨-, -, ⟨σ1, hS1⟩, hG1, hD1⟩ := hA1.p
     have f90 : g1 90 = X.g0 90 := hgs1 90 rfl
-    refine At2.walk hX.placed hA1 wZp ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+    refine At2.walkB hX.placed hA1 wZp ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
     have hld : (f1p.envAt X.c.k g1 st'.data).load 13 0 8 = hm.pg ((t.2.1.fp + j) / pageCells) := by
       have hw := hS1.word hX.sofar c4 fun i hi ↦ ⟨_, List.mem_append_left _ c2, by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -541,7 +542,7 @@ theorem f1_step (hA0 : X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c
       rwa [BitVec.add_zero] at this
     have hlast2 := fun {b : Bool} (h : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 95) (.lit 1)) (.lit 0)).eval
         (f1c.envAt X.c.k g2 st2.data) = b) ↦ last64 (E := f1c.envAt X.c.k g2 st2.data) hG2.left (by omega) (by omega) h
-    refine At2.walk hX.placed hA2 wZc ⟨trivial, trivial, trivial⟩
+    refine At2.walkB hX.placed hA2 wZc ⟨trivial, trivial, trivial⟩
       ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
     · obtain ⟨g', h'⟩ := (f1_to hX C hA2 (ws0 := [(99, 32), (100, 32)]) rfl hG2 hD2 hj hm3 hr2
         (hcp List.mem_cons_self hm3)).2 (by have := (hlast2 hc3.1).2 rfl; omega) hpc3 f1_edges.2.2.2.2.2.1

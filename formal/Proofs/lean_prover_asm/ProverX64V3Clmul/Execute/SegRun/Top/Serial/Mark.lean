@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Kit
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.W1
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksM
@@ -468,7 +469,7 @@ theorem mark_at (hL : Layout c) (hM : Marked c it s y es' bl σ tb st) {mk atv :
 /-! ## The step -/
 
 /-- **`mark_cut` with the return** of the walk to iteration 1. -/
-theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+theorem mark_cut_back [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ WalkBack c y (.at y.2.1.pc mk 1) w st' ∧
@@ -490,7 +491,7 @@ theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL 
   have g53 : g 53 = BitVec.ofNat 64 sn :=
     (baseGhosts_own (own := mkOwn c st.data.dmem aA aL sp aS sn) (j := 53) (by decide)).trans rfl
   have ev53 : (mkA.envAt c.k g st.data).vars 53 = BitVec.ofNat 64 sn := g53
-  refine At2.walk hp hA wMkA ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wMkA ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_,
       fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   · -- the lists' bound
@@ -547,7 +548,7 @@ theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL 
     have g56 : g1 56 = BitVec.ofNat 64 e.2 := l15'
     have h1 := hM.pre.leaf (own := []) hpre hL (by simp) hso hl
     obtain ⟨hregs, hwB, hww, hok, hcv⟩ := mkB_leaf
-    refine At2.walk hp hB wMkB ⟨rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+    refine At2.walkB hp hB wMkB ⟨rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
     have hRB : ∀ r < 13, (mkB.regions g1)[r]? = (baseRegions c)[r]? := fun r _ ↦ by
       have h : mkB.regions g1 = _ := hg1.regions _ _ _ [] _ _ _ _ _ _ _ _
       rw [h]
@@ -584,7 +585,7 @@ theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL 
         len := by rw [gk 56 (by decide)]; exact g56 }, h.1⟩
 
 /-- **From a mark to the call of `walk::<Mem>` to iteration 1**, and from there to its return (`w2`), or the run stops. -/
-theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+theorem mark_cut [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
@@ -592,7 +593,7 @@ theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
   (mark_cut_back hp hpre hL hwalk htb0 hM).mono fun _ ⟨mk, e, a, h⟩ ↦ ⟨mk, e, a, h.mono fun _ h ↦ h.imp_right And.right⟩
 
 /-- **From a mark to the second walk's return** (`w2`), or the run stops. -/
-theorem mark_next [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
+theorem mark_next [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ SecondRet c it y

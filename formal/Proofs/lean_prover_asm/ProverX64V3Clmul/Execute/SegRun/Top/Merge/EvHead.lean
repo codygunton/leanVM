@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EnvWin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvStore
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EventWalks
@@ -190,7 +191,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
 
 /-- **The loop's head** (`3064`), the event before the next at R13 less eight bytes: no event left (`kC`), or the next
 event's read (`kE`). -/
-theorem evHead_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem evHead_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (h : EvAt c 3064 s t yp p n j es' bl own ab σ tb l m st) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH (evJ 3064) (fun _ _ ↦ True) g st c.rel)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 (g 45).toNat)
@@ -219,7 +220,7 @@ theorem evHead_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
       show (Sym.reg .r14).eval ((evJ 3064).envAt c.k g st.data) = reg st.data .r14 from rfl, ha, h14,
       evPos_inj hN hK'] at h1
     exact h1
-  refine At2.walk hp hA wJ3064 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wJ3064 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no event left
     obtain rfl : l = [] := List.eq_nil_of_length_eq_zero ((hcond hc.1).mpr rfl)
@@ -254,7 +255,7 @@ theorem evHead_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
       (by rw [h46]; exact h4)
 
 /-- **The events' start** (`3022`), all of them left (`hall`): none (`kC`), or the first event's read (`kE`). -/
-theorem evStart_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem evStart_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (h : EvAt c 3022 s t yp p n j es' bl own ab σ tb l m st) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEvents0 (fun _ _ ↦ True) g st c.rel)
     (h176 : WordAt st.data.dmem (c.R + 176#64) 8 (g 45).toNat)
@@ -278,7 +279,7 @@ theorem evStart_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIma
     (SegWalk.Arith.Back.Get.load_of hb13 h296).trans (ofNat_toNat' e)
   have v304 : (Sym.load 13 304 8).eval (cEvents0.envAt c.k g st.data) = BitVec.ofNat 64 N :=
     SegWalk.Arith.Back.Get.load_of hb13 h304
-  refine At2.walk hp hA wEvents0 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wEvents0 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no event
     have h0 := (cond_test0 v304 (by omega) hc.1).mpr rfl

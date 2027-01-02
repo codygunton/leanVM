@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Since
 public import ProverX64V3Clmul.Execute.SegRun.Top.WalkRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Base
@@ -57,7 +58,7 @@ def exFree (fx : Nat → Bool) (ex : List Nat) : Bool := ex.all fun j ↦ !fx j
 /-- **What holds where the steps start.** -/
 structure Px.Ok [Host] {fx : Nat → Bool} (X : Px fx) : Prop where
   low : ∀ j < 45, fx j = true
-  placed : Placed code X.c.k
+  placed : PlacedBut 2006 code X.c.k
   layout : Layout X.c
   table0 : DlogTableAt X.c.σ0 X.c.m0.dmem X.c.tb0
   g : BaseG X.c X.it X.g0

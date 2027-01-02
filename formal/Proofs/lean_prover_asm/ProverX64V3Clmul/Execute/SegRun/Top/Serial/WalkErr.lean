@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoErr
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksT
 
@@ -209,7 +210,7 @@ theorem two_err [LanesPin] (G : Lib c) {s y t : WalkState GPow} {mk : Nat} {ent 
   obtain ⟨-, m1, σ', nb, tb', -, hW, -⟩ := hA.p
   have htag := ret_tag hW (ret_words (a := 103) (b := 104) hA h0 ha hb).1
   rw [hw] at htag
-  refine At2.walkRet G.placed hA hS wT3 0
+  refine At2.walkRetB G.placed hA hS wT3 0
     ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun hc ↦ absurd (tag_eq hc.2.2.1) htag, fun _ ↦ trivial,
       fun hc ↦ absurd (tag_eq hc.2.2.1) htag, trivial⟩
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.1) htag,
@@ -218,7 +219,7 @@ theorem two_err [LanesPin] (G : Lib c) {s y t : WalkState GPow} {mk : Nat} {ent 
   obtain ⟨σ2, eb', bl', tb2, hE⟩ := err_enter G.layout (E := ceE) (iE := 4806) (rr := [(.r14, .var 64)]) (W := w3W) (a := 103) (b := 104) rfl rfl
     (At2.withRet hA hS 0) hw hd ha hb (fun w hw ↦ List.mem_append_right _ (List.mem_append_left _ hw)) (fun _ _ ↦ w3W_ev)
     (fun q hq ↦ by rw [List.mem_singleton] at hq; subst hq; exact ⟨64, rfl, e14⟩) hm1 e0 esp ecx eax hpc1
-  refine At2.walk G.placed hE.at2 wTE ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+  refine At2.walkB G.placed hE.at2 wTE ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
   obtain ⟨hcp, hwr, hok, hcv⟩ := tE_leaf
   exact err_4816 G hI.pos hI.count hrun hF (hE.copied G.layout rfl rfl hm2 hcp hwr hok hcv hpc2)
 

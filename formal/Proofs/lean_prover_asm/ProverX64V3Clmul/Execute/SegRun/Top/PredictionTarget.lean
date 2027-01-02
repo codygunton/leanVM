@@ -40,7 +40,7 @@ def PredictionAndSeeds [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (cel
     (execDriver c.plan).unseenIsEmpty v p (Pass.bs n c.threads) = true ∧ ArgsFit p (Pass.bs n c.threads) ∧ StartsFit p (Pass.bs n c.threads)
 
 theorem PredictionAndSeeds_holds [Host] c cell off S0 Sd : PredictionAndSeeds c cell off S0 Sd := fun L ↦
-  ⟨fun hpre hc hS hpool ↦ (SegRun.Top.segRun_head L.join.lib.placed hpre L.join.lib.layout hc hS rfl hpool).mono fun _ ⟨_, h, _⟩ ↦ ⟨_, _, _, _, h⟩,
+  ⟨fun hpre hc hS hpool ↦ (SegRun.Top.segRun_head L.code hpre L.join.lib.layout hc hS rfl hpool).mono fun _ ⟨_, h, _⟩ ↦ ⟨_, _, _, _, h⟩,
     fun _ _ hb hs h ↦ Serial.pass_walks L.join L.walk hb.sizes hs.short h, fun _ _ _ _ _ hp ↦ ⟨by obtain ⟨_, _, _, _, _, _, _, h⟩ := prep_ready hp.prep; exact h.2, hp.fit⟩⟩
 
 

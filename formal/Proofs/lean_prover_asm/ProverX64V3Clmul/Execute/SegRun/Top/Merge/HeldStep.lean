@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.HeapBaseRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldModel
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldWalks
@@ -57,7 +58,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {lines : Nat → BitVec 64 × Nat} {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The last segment's fourth check** (`2528` to `2698`). -/
-theorem held0_last [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem held0_last [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     (hlast : j + 1 = segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0
       (HeldP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
@@ -74,7 +75,7 @@ theorem held0_last [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOf
   obtain ⟨_, _, _, _, _, _, -, -, -, -, -, -, -, -, -, -, -, -, h240, -⟩ := hH.model
   obtain ⟨_, -, -, -, -, -, h72⟩ := hH.bounds
   have h72' : WordAt st.data.dmem (c.R + 72#64) 8 (j + 1) := by rw [hlast]; exact h72
-  refine At2.walk hp hA wHeld0 ⟨trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wHeld0 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   · obtain ⟨hS', k936⟩ := hS.leafHeld hL hA hreg0 hm wHeld0_within (by decide) (by decide) (by decide)
     obtain ⟨-, -, -, h176', _, _, hH', -, -, hEW, -⟩ := id hS'

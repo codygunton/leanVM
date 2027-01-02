@@ -1,15 +1,13 @@
 module
 
-public import ProverAsm.Layout.X64.Build.Fences
+public import ProverAsm.Runtime.X64.PlacedBut
 public import Elf.X64.Sym.Cfg.At2
 
 /-!
 # A walk from a cut of a function that is placed but for one directive (x86-64)
 -/
 
-namespace ProverAsm.Layout.X64.Build
-
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+namespace NativeRustcX64.Sym.Cfg
 
 public section
 
@@ -37,4 +35,4 @@ end
 
 end
 
-end ProverAsm.Layout.X64.Build
+end NativeRustcX64.Sym.Cfg

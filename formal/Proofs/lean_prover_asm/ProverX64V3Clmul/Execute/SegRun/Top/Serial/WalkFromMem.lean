@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Other
 public import ProverX64V3Clmul.Execute.WalkMem.ContractIn
 import ProverAsm.Heavy

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.PredAll
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.StartVal
@@ -63,7 +64,7 @@ theorem d184_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) {B :
     Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA free_D184 1545
   obtain ⟨-, -, -, h269⟩ := hA.p
-  refine At2.walkRet hX.placed hA free_D184 wD184 1545 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkRetB hX.placed hA free_D184 wD184 1545 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact (Px.free (B := dp) (xb' := []) (Q' := fun _ _ ↦ True) hX hfree hA' rfl rfl rfl (bd := []) rfl
     (fun q hq ↦ absurd hq List.not_mem_nil) hm ok_D184_1545.2.2 hpc free_nil ok_D184_1545.1 ok_D184_1545.2.1 (by decide)
     List.mem_cons_self ((hm.regs _ _ cmp_regs.2.2.2.2.2).trans h269) List.nodup_nil (fun x ↦ by simp)
@@ -79,7 +80,7 @@ theorem dc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : 
     show (!CmpOp.apply .eq .W64 (g 224) (BitVec.ofNat 64 0)) = true
     rw [hgs 224 rfl, hN, eq64 (by omega) (by decide), decide_eq_false (by omega)]
     rfl
-  refine At2.walk hX.placed hA wDc ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wDc ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans e) (by decide), trivial⟩
   exact d184_walk hX hfree (B := (b1, 8 * N)) (Px.next0 (B := d184) (ws0 := []) hX hA rfl rfl rfl rfl (bd := []) rfl
     (fun q hq ↦ absurd hq List.not_mem_nil) hm hpc (by decide) ok_Dc.1 ok_Dc.2.1 (fun q hq ↦ absurd hq List.not_mem_nil)
@@ -147,7 +148,7 @@ theorem bc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : 
     have h252 : (g 252).setWidth 32 = (0 : BitVec 32) := hiff.2 heq
     have hf : ∀ {c : Bool}, (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.var 252) (.var 252)) (.lit 0))).eval
         ((bc.withRet 1361).envAt X.c.k g st.data) = c → c = false := fun hc ↦ (eax_cond hc).1 h252
-    refine At2.walkRet hX.placed hA free_Bc wBc 1361 ⟨fun _ ↦ trivial, fun hc ↦ absurd (hf hc.2.1) (by decide),
+    refine At2.walkRetB hX.placed hA free_Bc wBc 1361 ⟨fun _ ↦ trivial, fun hc ↦ absurd (hf hc.2.1) (by decide),
       fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩ ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hf hc.2.1) (by decide),
         fun st' ⟨_, hc, _⟩ ↦ absurd (hf hc.2.1) (by decide),
         fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (hnz' 1361)) (by decide), fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -156,7 +157,7 @@ theorem bc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : 
     -- the first block
     have h2' := At2.withRet h2 free_F1 1363
     obtain ⟨-, -, -, h227'⟩ := h2.p
-    refine At2.walkRet hX.placed h2 free_F1 wF1 1363 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+    refine At2.walkRetB hX.placed h2 free_F1 wF1 1363 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
     exact (Px.free (B := f2) (xb' := []) (Q' := fun _ _ ↦ True) hX hfree h2' rfl rfl rfl (bd := []) rfl
       (fun q hq ↦ absurd hq List.not_mem_nil) hm3 ok_F1_1363.2.2 hpc3 free_nil ok_F1_1363.1 ok_F1_1363.2.1 (by decide)
       List.mem_cons_self ((hm3.regs _ _ cmp_regs.2.2.2.2.1).trans h227') List.nodup_nil (fun x ↦ by simp)
@@ -164,7 +165,7 @@ theorem bc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : 
   · have hA' := At2.withRet hA free_Bc 1653
     have hf : ∀ {c : Bool}, (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.var 252) (.var 252)) (.lit 0))).eval
         ((bc.withRet 1653).envAt X.c.k g st.data) = c → c ≠ false := fun hc hf ↦ heq (hiff.1 ((eax_cond hc).2 hf))
-    refine At2.walkRet hX.placed hA free_Bc wBc 1653 ⟨fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial,
+    refine At2.walkRetB hX.placed hA free_Bc wBc 1653 ⟨fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial,
       fun hc ↦ absurd rfl (hf hc.2.1), trivial⟩
       ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans (hnz 1653)) (by decide), fun st1 ⟨hm, _, hpc⟩ ↦ ?_,
         fun st' ⟨_, hc, _⟩ ↦ absurd rfl (hf hc.2.1), fun st' ⟨_, hc, _⟩ ↦ absurd rfl (hf hc.2.1), trivial⟩
@@ -256,7 +257,7 @@ theorem cmp_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hbc 
     obtain ⟨hfn, rfl⟩ := h
     have hnb' : nb = [(b, 8 * N)] := hnb.elim (fun h ↦ absurd h.1 (Nat.ne_of_gt W.pos)) fun h ↦ h.2
     subst hnb'
-    refine At2.walkRet hX.placed hA free_Cmp wCmp 1354
+    refine At2.walkRetB hX.placed hA free_Cmp wCmp 1354
       ⟨fun _ ↦ trivial, fun hc ↦ absurd ((hstart 1354 hc.2.1).1 hfn) (by decide), fun _ ↦ trivial,
         fun hc ↦ absurd ((hcnt 1354 hc.2.1).1 rfl) (by decide), fun _ ↦ rfl, trivial⟩
       ⟨fun st' ⟨_, hc, _⟩ ↦ absurd ((hstart 1354 hc.2.1).1 hfn) (by decide),
@@ -286,7 +287,7 @@ theorem cmp_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hbc 
       exact (free_snd (B := dc) hX hfree hA' rfl rfl rfl rfl hm ok_Cmp_1653.2.2.2.2.1 cmp_regs.2.1 hK.blk hpc
         ok_Cmp_1653.2.2.1 ok_Cmp_1653.2.2.2.1 hK.fst).bind fun st2 ⟨g2, h2⟩ ↦
           dc_walk hX hfree W.cnt W.pos hlt h2 (kD hD)
-    refine At2.walkRet hX.placed hA free_Cmp wCmp 1653
+    refine At2.walkRetB hX.placed hA free_Cmp wCmp 1653
       ⟨fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ rfl,
         fun hc ↦ absurd ⟨(hstart 1653 hc.2.1).2 rfl, (hcnt 1653 hc.1).2 rfl⟩ h, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ go0 ((hz 1653 hc.1).2 rfl) hm hpc,

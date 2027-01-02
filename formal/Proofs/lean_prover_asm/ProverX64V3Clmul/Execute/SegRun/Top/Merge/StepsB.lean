@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
 public import ProverAsm.Runtime.X64.AllocStop
 
@@ -402,7 +403,7 @@ theorem steps_len [ObPin] {it : BitVec 64} {g : Nat → BitVec 64} (hg : BaseG c
 (`kB`).
 
 `8 len < 2 ^ 64` for the call: `steps_len`. -/
-theorem steps_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem steps_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)

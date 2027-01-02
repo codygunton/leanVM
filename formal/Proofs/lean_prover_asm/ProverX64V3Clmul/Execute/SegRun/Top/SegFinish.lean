@@ -86,7 +86,7 @@ private theorem cuts_short {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st
     (herr : ∀ e, ¬ c.Run' c.x0 (.error e)) :
     Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
   refine (segRun_all (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (Stop := fun st ↦ AllocAbort st ∨ ∃ s t yp p n, (LoopBy s ∧ ShortBy s) ∧ DispatchCuts Stop off c s t yp p n st)
-    (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
+    (fun h ↦ h ▸ L.code) (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
     L.finish.tls.symm hpool hx).mono fun _ h ↦ h.imp_left fun ⟨_, e, h⟩ ↦ e ▸ h
   · exact turns_serial (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (fun h ↦ h ▸ L.join) (fun h ↦ h ▸ L.walk) (fun h ↦ ⟨h.1.sizes, h.2⟩)
       (fun {c1 s1 st1} e hcont h ↦ h.elim .inl fun ⟨⟨er, he⟩, _⟩ ↦ (herr er (by subst e; exact he.run hcont)).elim) hc' hs h
@@ -99,7 +99,7 @@ theorem join_through_finish (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R
     {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {ob : BitVec 64} (h : AtRan c s t yp p n es bl own σ tb st) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) :
     Eventually (step1 Host.exe) (fun f ↦ Stop f ∨ FinishOr c s t yp p n f ∧ Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') f) st := by
-  have hP : ∀ {c}, G c → PassLib c := fun h ↦ .of_join (hG h).join (hG h).merge.memcpy (hG h).drop
+  have hP : ∀ {c}, G c → PassLib c := fun h ↦ .of_join (hG h).code (hG h).join (hG h).merge.memcpy (hG h).drop
   have hT : ∀ {σ tb lv d}, SiteIn c σ tb lv d → 0 < c.threads := fun ⟨_, _, hS, _⟩ ↦ by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
@@ -167,7 +167,7 @@ theorem segRun_finish {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 
   -- the epilogue's own steps
   have ret : ∀ {st : MachineState}, (∃ c, G c ∧ AtRet c st) ∨ Stop st → Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
       SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) cell off σs ms).tabled w).whole e.rt e.S e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data) ∨ Stop r) st := fun h ↦
-    segRun_shared (.done _ h) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
+    segRun_shared (.done _ h) (fun c (h : G c) ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.code, h.2.1.join.lib.layout, h.2.1.finish.reads⟩) hE.layout hE.pre.rt.2.2.1
       (fun b hb ↦ (hE.pre.live b hb).1) hE.writes hT hk
   refine (cuts_short h1 h2 L F hE.pre hc hS hE.pool hE.loop herr).mono fun u hu ↦ ?_
   rcases hu with hu | hu | ⟨s, t, yp, p, n, hs, hu, hj⟩

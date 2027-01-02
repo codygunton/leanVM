@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.GrowContract
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.BoundsEnd
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.CopyAll
@@ -119,7 +120,7 @@ theorem aw_walk (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hr : 
     rw [hr.g224] at e
     have := (ofNat_eq_zero (by omega)).1 e
     omega
-  refine At2.walkRet hX.placed hA free_Aw wAw 1150 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB hX.placed hA free_Aw wAw 1150 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans c0) (by decide), fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans c1)
         (by decide),
       fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans c2) (by decide), fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -195,7 +196,7 @@ theorem next_check (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hk
       hX.sofar, hX.env,
     hX.argsEnv⟩
   have hAY : Y.At (fe.withRet 1471) [] (fun _ _ ↦ True) g1 st1 := At2.withRet hA.re free_Fe 1471
-  refine At2.walkRet hX.placed hA free_Fe wFe 1471 ⟨fun _ ↦ trivial, fun hc ↦ absurd ((hk6 1471).symm.trans hc.2.1)
+  refine At2.walkRetB hX.placed hA free_Fe wFe 1471 ⟨fun _ ↦ trivial, fun hc ↦ absurd ((hk6 1471).symm.trans hc.2.1)
       (by decide),
     fun _ ↦ rfl, trivial⟩ ⟨fun st2 ⟨hm, _, hpc⟩ ↦ ?_,
       fun st' ⟨_, hc, _⟩ ↦ absurd ((hk6 1471).symm.trans hc.2.1) (by decide),

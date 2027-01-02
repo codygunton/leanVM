@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.StepsEnd
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.StepsGrow
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksD
@@ -114,7 +115,7 @@ theorem ds_step (G : Lib c) (h : Sta c p ds j cp pp σ g st) (hG : LpG j cp pp g
     rw [hG.idx, ProverX64V3Clmul.Trace.add_ofNat_apply]
   have tl := fun {b : Bool} (hc : (SBool.cmp .eq .W64 (.var 132) (.bin .add .W64 (.var 137) (.lit 1))).eval (ds.envAt c.k g st.data) = b) ↦
     eq64' (E := ds.envAt c.k g st.data) (x := .var 132) h.cnt e1 hn64 (by omega) hc
-  refine At2.walk G.placed h.bas.held.at2 wSs ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB G.placed h.bas.held.at2 wSs ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h1 : g 138 = BitVec.ofNat 64 18446744073709551615 := by
       have : CmpOp.apply .eq .W64 (g 138) (BitVec.ofNat 64 18446744073709551615) = true := hc.1
@@ -179,7 +180,7 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
   have v1 : (Sym.load 14 0 8).eval (dl.envAt c.k g st.data) = BitVec.ofNat 64 (curs c p.t j) := load8 (by
     rw [base_14 hg (A := dl) (r := []) rfl, h143]
     exact hM.cur1 j hN)
-  refine At2.walk G.placed h.bas.held.at2 wSl ⟨trivial, trivial, trivial⟩
+  refine At2.walkB G.placed h.bas.held.at2 wSl ⟨trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hlt := (ult64 v2 v1 l2 l1 hc.1).2 rfl
     exact ((h.next G (ra := [(142, 8), (143, 8)]) rfl hm (B := dx) (rest := []) rfl rfl (fun _ hi ↦ absurd hi (Nat.not_lt_zero _))
@@ -207,7 +208,7 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
       (Nat.lt_trans hN hM.nLt) cp.isLt (not_iff_b hc)
     rw [this]
     cases b <;> simp
-  refine At2.walkRet G.placed h1.bas.held.at2 hS wSc 625 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB G.placed h1.bas.held.at2 hS wSc 625 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st2 ⟨hm, hc, hpc⟩ ↦ ?_, fun st2 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (tc hc.1).1 nofun
     have hj : j < cp.toNat := Nat.lt_of_le_of_ne h1.cap hne
@@ -216,7 +217,7 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
   · have hf := (tc hc.1).2 rfl
     refine (grow_step G hres h1' hG1 hN hf hm hpc).bindR fun st3 h3 ↦ ?_
     rcases h3 with ⟨σ2, g2, cp2, pp2, h2, hG2, e1, hj⟩ | h3
-    · refine At2.walk G.placed h2.bas.held.at2 wSr ⟨trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦ ?_, trivial⟩
+    · refine At2.walkB G.placed h2.bas.held.at2 wSr ⟨trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦ ?_, trivial⟩
       obtain ⟨g3, h3, hG3, e2, e3⟩ := to_ds G h2 hG2 hj rfl hm4 hpc4 loop_edges.2.2.1.1 loop_edges.2.2.1.2
       exact ds_step G h3 hG3 hj hN hle ((e2.trans e1).trans e144) e3 (fun g' st' ↦ kN _ _ _ g' st') fun g' st' ↦ kE _ _ _ g' st'
     · exact .done _ (kF _ h3)

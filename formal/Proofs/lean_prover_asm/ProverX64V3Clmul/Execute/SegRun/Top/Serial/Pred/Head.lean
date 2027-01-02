@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Edge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Walks1c
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.Walks1c
@@ -118,7 +119,7 @@ end
 
 section
 variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
-  {st : MachineState} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
+  {st : MachineState} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
   {R : MachineState → Prop}
 include hp hpre hL hM
 
@@ -160,7 +161,7 @@ theorem pc_step (h : AtP c X pc o a σ g st) (hc : C1 (X.f1.getD o Cell.unwritte
     Eventually (step1 Host.exe) R st := by
   have hlt := h.idx hM
   rw [hk] at hlt
-  refine At2.walk hp h.held.at2 wPc ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp h.held.at2 wPc ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := h_sg2
   obtain ⟨mh, hb, hF⟩ := h.held.core.mem
   obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := cell2 hb hF hu
@@ -232,7 +233,7 @@ theorem pl_step (h : AtP c X pl o a σ g st) {k : Nat} (hk : (X.at2 c).fp + o = 
     exact ev_c2S (E := pl'.envAt c.k g st.data) h.loop.ghosts.fp2 h.loop.g156 (hk ▸ hlt)
   have hused := ev_used (E := pl'.envAt c.k g st.data) w153 hcS hlt
   have hpage := ev_page (E := pl'.envAt c.k g st.data) w155 hcS hlt
-  refine At2.walk hp h0.held.at2 wPl ⟨trivial, rfl, trivial, trivial⟩
+  refine At2.walkB hp h0.held.at2 wPl ⟨trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hu : X.u.1.used ≤ k := of_decide_eq_true (hused.symm.trans hc'.1)
     obtain ⟨d1, d2, d3, d4⟩ := c1_of h0 h_sg.1

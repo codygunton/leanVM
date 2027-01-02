@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Edge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.NoneDrops
 
@@ -80,7 +81,7 @@ theorem AtP.again (hd : edOk A pl S = true) (hn : nextSg (sg A pl S) = true)
     rw [add_apply, add_apply]
 
 /-- **`None`** at the offset `o`: back to the loop's head from iteration 2. -/
-theorem AtP.nones (hM : PredM c X) (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + walkFrame)) (hd : edOk A pn S = true)
+theorem AtP.nones (hM : PredM c X) (hp : PlacedBut 2006 code c.k) (hfree : FreeSpec c.rt (c.S + walkFrame)) (hd : edOk A pn S = true)
     (hpc : st'.pc = Host.addrOf (c.k + 1007))
     (hno : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = none) :
     Eventually (step1 Host.exe) (Quit c X.y X.u X.es' X.bl X.tb) st' := by

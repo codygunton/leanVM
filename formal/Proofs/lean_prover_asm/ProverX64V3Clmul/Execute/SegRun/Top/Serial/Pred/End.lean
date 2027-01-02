@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Drop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.EndCuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Ends
@@ -186,7 +187,7 @@ theorem ps_of [Host] {c : Ctx} {X : PredX} {g : Nat → BitVec 64} (hM : PredM c
 
 section
 variable [Host] {c : Ctx} {X : PredX} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
-  {st : MachineState} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {R : MachineState → Prop}
+  {st : MachineState} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) {R : MachineState → Prop}
 include hp hpre hL
 
 /-- **From `predict`'s end** (989): iteration 1's cursors dropped. -/
@@ -196,7 +197,7 @@ theorem pe_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
   have h' := h.held.ret 1049 ps_free.1
   have e : predOwn X g = ((⟨g 108, g 109⟩ : VecHdr).block 8 ++ (⟨g 141, g 140⟩ : VecHdr).block 8 ++
       (⟨g 150, g 151⟩ : VecHdr).block 48) ++ ((hdA g).block 8 ++ [(g 90, 32 * X.f1.length)]) := rfl
-  refine At2.walk hp h'.at2 wEPe ⟨rfl, trivial, trivial⟩
+  refine At2.walkB hp h'.at2 wEPe ⟨rfl, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have h0 : (hdA g).cap ≠ 0 := by
       exact cap_pos (v := hdA g) rfl (not_T hc'.1)
@@ -217,7 +218,7 @@ theorem pe_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
       · rcases hb' with hb | hb
         · exact q4 b hb y (List.mem_append_left _ hy)
         · exact ProverX64V3Clmul.KeccakGkr.apart_symm (q5 y hy b hb)) fun _ _ ↦ rfl⟩
-    refine At2.walk hp hQ.held.at2 wESf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    refine At2.walkB hp hQ.held.at2 wESf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     exact k _ _ _ (hQ.en hpre hL (B := sq) rfl hm pe_ok.2.2.2.1 hpc rfl rfl rfl)
       (ps_of hM hQ.fin.ghosts (E := sf.envAt c.k g st2.data) rfl
         (by show (sv _ _).eval _ = _; rw [pe_sg.2.1]) (by show (sv _ _).eval _ = _; rw [pe_sg.2.2]))
@@ -256,7 +257,7 @@ theorem sq_step (hM : PredM c X) (h : AtQ c X sq a σ g st) (hS : PS c X g)
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this
     omega
   obtain ⟨_, _, -, -, h16, -, -⟩ := h'.topo rfl
-  refine At2.walk hp h'.held.at2 wESq ⟨trivial, trivial, rfl, trivial, trivial⟩
+  refine At2.walkB hp h'.held.at2 wESq ⟨trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · exact absurd (hne.symm.trans hc'.2.1) (by decide)
@@ -479,7 +480,7 @@ theorem dr_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
       (((gOf agS (dr4.envAt c.k g1 st2.data)) 101).toNat % 256 ≠ 0 ↔ b = true) := fun {b} hb ↦
     flag_ev (E := { dr4.envAt c.k g1 st2.data with vars := gOf agS (dr4.envAt c.k g1 st2.data) }) hb
   have low : ∀ q ∈ agS, 45 ≤ q.1 := by decide
-  refine At2.walk hp h2.at2 wEAg ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wEAg ⟨trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm, hc', hpc⟩ ↦ ?_, fun st3 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · exact .done _ (to_head hpre hL hF (h2.next hpre hL (ra := []) rfl hm (B := hdN) (rest := []) rfl (bd := []) rfl
       (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc low limA_fr limA_64 ag_ok.1 ag_ok.2.2.1
@@ -521,7 +522,7 @@ theorem sv_step (hM : PredM c X) (hfree : FreeSpec c.rt (c.S + walkFrame)) (h : 
       (segmentCount X.n c.threads) (execDriver (T := GPow) c.plan).maxCells = true) →
       ∀ (S : SState), drOk S = true → ∀ st', Match E S st'.data → st'.pc = Host.addrOf (c.k + 1545) → Eventually (step1 Host.exe) R st' :=
     fun hq S hd st' hm hpc ↦ (dr_step hp hpre hL hM hfree h hd hm hpc (Bool.eq_false_iff.mpr hq)).mono kn
-  refine At2.walk hp h.held.at2 wESv ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h.held.at2 wESv ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hy : ¬ X.u.2.1.nextFree - X.t.2.1.nextFree = X.t.2.1.nextFree - X.y.2.1.nextFree := by

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadEntry
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadWalks
@@ -166,7 +167,7 @@ at `424` (`j < L`), `nn` at `224` and output `j`'s address (ghost `45`) at `176`
 panic (`4958`) is not reached; with `nn = 0` the machine is at `cSteps` (`k1`) with facts `P1`
 (`hP1`, from the leaf's state, memory outside `limH` as at `cHead`); with `0 < nn` it calls
 `__rust_alloc` (`k2`, the call's leaf, memory outside `limH` as at `cHead`). -/
-theorem head_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
+theorem head_step (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {P : (Nat → BitVec 64) → MachineData → Prop} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHead P g st c.rel) {j L nn : Nat}
     (h240 : WordAt st.data.dmem (c.R + 240#64) 8 j)
@@ -196,7 +197,7 @@ theorem head_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
     hg.regions 2241 [] mw [outR, (46, 8)] [outAl, (boundAddr, 14, 0)] [14] [] [] 2259 [] [] []
   have hreg0 : (cHead.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRH]; rfl
   have havoid : avoid cHead.toCut 0 184 192 limH = true := by decide
-  refine At2.walk hp hA wHead ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wHead ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4958`: `j = L`, never
     have hc1 : (SBool.cmp .eq .W64 (.load 0 248 8) (.load 0 432 8)).eval E = true := hc.1

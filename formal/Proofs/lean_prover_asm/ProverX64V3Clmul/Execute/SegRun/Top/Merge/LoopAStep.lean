@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 
@@ -77,7 +78,7 @@ theorem stepsP_of [ObPin] {g : Nat → BitVec 64} {m : MachineData} {σ' : RtSta
 (`hR`); otherwise the machine is at `cVecA` with `VecAP` (`kV`, offset `0`) or at `cOneA` with
 `OneAP` (`kO`, entry `0`): `LoopA` with `cAllocA`'s memory as `d0`, the windows at the frame's words
 `256`, `480` and `A` (ghost `70`). -/
-theorem allocA_loops [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem allocA_loops [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
       (HeadAP c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -177,7 +178,7 @@ theorem allocA_loops [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec
 /-- **`wVecA`'s step** from `cVecA` (`VecAP`, offset `x`): eight entries stored (`laneA`), then
 `cVecA` at `x + 64` (`kV`) while below the vector loop's end `64 ⌊nn / 8⌋`; at its end `cSteps`
 (`kS`, `nn` a multiple of `8`) or `cOneA` at entry `8 ⌊nn / 8⌋` (`kO`). -/
-theorem vecA_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
+theorem vecA_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecA
       (VecAP c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -258,7 +259,7 @@ theorem vecA_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
         InLim (B.envAt c.k (gOf σ E) st'.data) B.dirty a ∨ NoH (gOf σ E) a ∨ Out c a :=
     fun hck ↦ cov_win (fun a h ↦ (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False)
       (fun _ _ ↦ rfl) hck (fun _ h ↦ h) a (.inl h)).resolve_right id) hwOut
-  refine At2.walk hp hA wVecA ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wVecA ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `2275` again: `64 ⌊nn / 8⌋ ≠ x + 64`
     have hne : 64 * (min p.at2.cursors.length p.dcur.length / 8) ≠ x + 64 := fun e ↦
@@ -347,7 +348,7 @@ theorem vecA_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
 
 /-- **`wOneA`'s step** from `cOneA` (`OneAP`, entry `i`): entry `i` stored (`oneA`), then `cOneA`
 at `i + 1` (`kO`) while below `nn`, else `cSteps` (`kS`). -/
-theorem oneA_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
+theorem oneA_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneA
       (OneAP c s t yp p n j es' bl own tb lines) g st c.rel)
@@ -417,7 +418,7 @@ theorem oneA_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
         InLim (B.envAt c.k (gOf σ E) st'.data) B.dirty a ∨ NoH (gOf σ E) a ∨ Out c a :=
     fun hck ↦ cov_win (fun a h ↦ (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False)
       (fun _ _ ↦ rfl) hck (fun _ h ↦ h) a (.inl h)).resolve_right id) hwOut
-  refine At2.walk hp hA wOneA ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wOneA ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `2306` again: `nn ≠ i + 1`
     have hne : min p.at2.cursors.length p.dcur.length ≠ i + 1 := fun e ↦
@@ -463,7 +464,7 @@ theorem oneA_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
 /-! ## The loops to `cSteps` -/
 
 /-- **The scalar loop reaches `cSteps`**, by its remaining entries `r`. -/
-theorem oneA_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem oneA_loop [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64}
     {R : MachineState → Prop}
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
@@ -484,7 +485,7 @@ theorem oneA_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
 
 /-- **The vector loop reaches `cSteps`** (directly or through the scalar loop), by its remaining
 blocks of eight entries `r`. -/
-theorem vecA_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem vecA_loop [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64}
     {R : MachineState → Prop}
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
@@ -505,7 +506,7 @@ theorem vecA_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
       (fun g' st' hg' hB ↦ oneA_loop hp hL kS _ g' st' hg' hB rfl) kS
 
 /-- **From `cAllocA` to `cSteps`**: `end.cursors` into `A`, or a stop on a null `A` (`hR`). -/
-theorem allocA_toSteps [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64}
+theorem allocA_toSteps [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
       (HeadAP c s t yp p n j es' bl own tb lines) g st c.rel)

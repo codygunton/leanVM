@@ -130,7 +130,7 @@ theorem pass_onTrace (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (L : C
   have hz := hb.sizes.reaches h1.reaches
   refine ⟨q, hq, .inr ⟨y, mk, h1, h2, h3.onTrace hr hbase L.walk (h3.walkIn h2 hz), ?_⟩⟩
   refine Serial.A2.LaterWalks.onTrace hr hbase L.walk out h2 hz (h4.fin fun st ⟨t, yp, p, n, es, bl, own, σ, tb, hR, hP⟩ ↦ ?_)
-  refine (Prep.ready_toLaunch L.join.lib.placed L.join.lib.layout F.own L.merge.alloc L.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
+  refine (Prep.ready_toLaunch L.code L.join.lib.layout F.own L.merge.alloc L.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr1, hF, hK, hbx, h112⟩
   · exact .inl (.inr (.inr h))
   have hN : AtLaunch c s t yp p n st1 := ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr1, hF, hK, hbx, h112⟩
@@ -153,12 +153,12 @@ theorem segRun_each [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (h
   have hset2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → PoolEnds Stop c.rt (e.σ0.tls 0) off := fun h hw ↦ by rw [h.1.1.rt]; exact h2 (h.2 hw)
   have J : Joins G (fun s ↦ LoopBy s ∧ ShortBy s) Stop := joins_of_at Prep.allocAbort_ok (fun _ h ↦ h) (fun h ↦ (stops h).1) hL hF (fun _ (h : LoopBy _ ∧ ShortBy _) ↦ h.1) cold h1 hset2
   have R : Turns G (fun s ↦ LoopBy s ∧ ShortBy s) Stop := turns_of_joins_at hL J (fun _ h ↦ h) fun h ↦ (stops h).2
-  have hG : ∀ {c}, G c → PassLib c := fun h ↦ .of_join h.1.2.1.join h.1.2.1.merge.memcpy h.1.2.1.drop
+  have hG : ∀ {c}, G c → PassLib c := fun h ↦ .of_join h.1.2.1.code h.1.2.1.join h.1.2.1.merge.memcpy h.1.2.1.drop
   -- the head at the model's state
   have head : Eventually (step1 Host.exe) (fun st ↦ Stop st ∨ ∃ c, G c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
     induction hn with
     | first =>
-      exact (segRun_head L.join.lib.placed hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦
+      exact (segRun_head L.code hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦
         .inr ⟨e, ⟨⟨.refl hpre.table.1, L, F⟩, hU⟩, ⟨hx, hx'⟩, [], e.bl0, σ, e.tb0, h⟩
     | next before walk pass ih =>
       refine ih.bind fun st1 h ↦ ?_

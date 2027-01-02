@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Bridge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
 public import ProverAsm.Commit.X64.Absorb.Div
@@ -120,7 +121,7 @@ theorem cond32 (y s : BitVec 64) :
 the low bits of the dividend `x`, of the divisor `s > 0`; the ghosts `i` and `j` the quotient and the
 remainder. The machine goes on at `d + 1` from `afterDiv i j S`. -/
 theorem divStep {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw : w = .W32 ∨ w = .W64)
-    {d : Nat} (hp : Placed code k) (hc : SegmentsRun.code[d]? = some (divDir w .r8))
+    {d : Nat} (hp : PlacedBut 2006 code k) (hc : SegmentsRun.code[d]? = some (divDir w .r8))
     (hpc : st'.pc = Host.addrOf (k + d)) (hm : Match env S st'.data) {ea : Sym}
     (hrax : S.reg .rax = some ea) (hrdx : S.reg .rdx = some (.lit 0))
     (hr8 : S.reg .r8 = some (.var 201)) {x s : Nat} (hx : (low w (ea.eval env)).toNat = x)
@@ -128,7 +129,7 @@ theorem divStep {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw : 
     (hi : env.vars i = BitVec.ofNat 64 (x / s)) (hj : env.vars j = BitVec.ofNat 64 (x % s))
     {R : MachineState → Prop}
     (cont : ∀ s', s'.pc = Host.addrOf (k + (d + 1)) → Match env (afterDiv i j S) s'.data →
-      Eventually (step1 Host.exe) R s') :
+      Eventually (step1 Host.exe) R s') (hd : d ≠ 2006 := by decide) :
     Eventually (step1 Host.exe) R st' := by
   obtain ⟨dd, pc⟩ := st'
   simp only at hpc
@@ -136,7 +137,7 @@ theorem divStep {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw : 
   have e8 : dd.regs.get64 .r8 = env.vars 201 := hm.regs .r8 _ hr8
   have eax : dd.regs.get64 .rax = ea.eval env := hm.regs .rax _ hrax
   have edx : dd.regs.get64 .rdx = BitVec.ofNat 64 0 := hm.regs .rdx _ hrdx
-  refine Eventually.bind (step_div hw (placed_infix hp hc) hm ?_ ?_ ?_ ?_) fun s' ⟨h1, h2⟩ =>
+  refine Eventually.bind (step_div hw (hp.infix hd hc) hm ?_ ?_ ?_ ?_) fun s' ⟨h1, h2⟩ =>
     cont s' (by rw [h1, Nat.add_assoc]) h2
   · rw [edx]; rcases hw with rfl | rfl <;> rfl
   · rw [e8]
@@ -211,7 +212,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
 /-- A division of `y` by `segs` along the 32-bit path (its test passed) or the 64-bit one, by the
 ghosts `i`, `j` its results. -/
 theorem divStepG {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw : w = .W32 ∨ w = .W64)
-    {d : Nat} (hp : Placed code k) (hc : SegmentsRun.code[d]? = some (divDir w .r8))
+    {d : Nat} (hp : PlacedBut 2006 code k) (hc : SegmentsRun.code[d]? = some (divDir w .r8))
     (hpc : st'.pc = Host.addrOf (k + d)) (hm : Match env S st'.data) {ea : Sym} {y : BitVec 64}
     (hrax : S.reg .rax = some ea) (hrdx : S.reg .rdx = some (.lit 0))
     (hr8 : S.reg .r8 = some (.var 201))
@@ -221,10 +222,10 @@ theorem divStepG {env : Env} {S : SState} {st' : MachineState} {w : Width} (hw :
     (hj : env.vars j = BitVec.ofNat 64 (y.toNat % (env.vars 201).toNat))
     {R : MachineState → Prop}
     (cont : ∀ s', s'.pc = Host.addrOf (k + (d + 1)) → Match env (afterDiv i j S) s'.data →
-      Eventually (step1 Host.exe) R s') :
+      Eventually (step1 Host.exe) R s') (hd : d ≠ 2006 := by decide) :
     Eventually (step1 Host.exe) R st' :=
   divStep hw hp hc hpc hm hrax hrdx hr8 hx hsv
-    (Nat.pos_of_ne_zero fun h => hs (BitVec.eq_of_toNat_eq (by simpa using h))) hi hj cont
+    (Nat.pos_of_ne_zero fun h => hs (BitVec.eq_of_toNat_eq (by simpa using h))) hi hj cont hd
 
 omit [Host] in
 /-- The 32-bit path's test, at the leaf: both operands below `2 ^ 32`. -/
@@ -262,7 +263,7 @@ theorem mem_blTail {lf : Leaf} :
 /-- **The bounds' loop's divisions** (`bl`, 1621): with the ghosts 283 to 286 the quotients and
 remainders of `c (n - 6)` and `n - 6 + c (n - 6)` by `segs` (`blG`), the machine reaches one of the
 walks' ends (`blTail`), from the template at the new ghosts (`cont`). -/
-theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs : g 201 ≠ 0)
+theorem bl_walk (hp : PlacedBut 2006 code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs : g 201 ≠ 0)
     (hH : ∀ g' j x a, 283 ≤ j → j ≤ 286 → (H (setG g' j x) a ↔ H g' a))
     (hP : ∀ g' j x d, 283 ≤ j → j ≤ 286 → P g' d → P (setG g' j x) d) {R : MachineState → Prop}
     (cont : At2 k m0 fsz Out H bl P (blG g) st rel → ∀ lf ∈ blTail, ∀ st',
@@ -292,7 +293,7 @@ theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs
     rw [e 203 (by decide), e 281 (by decide)]
   -- the second division, `divl` or `div`, to the walks' ends
   have second : ∀ {S S1 : SState} {d0 : Nat} {c0 c1 : List (SBool × Bool)} {s2 : MachineState},
-      run code jt stopsD d0 S = some [⟨c0, S1, .stuck 1613⟩,
+      d0 ∉ near2006 → run code jt stopsD d0 S = some [⟨c0, S1, .stuck 1613⟩,
         ⟨(.not (.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.bin .add .W64 (.var 203) (.var 281))
           (.var 201)) (.lit 32)) (.lit 0)), false) :: c1, S1, .stuck 1643⟩] →
       s2.pc = Host.addrOf (k + d0) → Match env S s2.data →
@@ -302,13 +303,13 @@ theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs
       run code jt stopsD 1644 (afterDiv 285 286 S1) = some L2 →
       AllOf (fun lf => lf.stop.RetOk env k) L1 → AllOf (fun lf => lf.stop.RetOk env k) L2 →
       (∀ lf ∈ L1, lf ∈ blTail) → (∀ lf ∈ L2, lf ∈ blTail) → Eventually (step1 Host.exe) R s2 := by
-    intro S S1 d0 c0 c1 s2 hw hpc hm ra rd r8 L1 L2 h1 h2 t1 t2 m1 m2
-    refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ hpc hm
+    intro S S1 d0 c0 c1 s2 hd0 hw hpc hm ra rd r8 L1 L2 h1 h2 t1 t2 m1 m2
+    refine walk_thenB (hi := hd0) hp hw hwf ⟨trivial, trivial, trivial⟩ hpc hm
       ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, fun s3 ⟨hm3, hc3, hpc3⟩ => ?_, trivial⟩
     · refine divStepG (Or.inr rfl) (d := 1613) hp code1613 hpc3 hm3 ra rd r8
         (y := BinOp.apply .add .W64 (g 203) (g 281)) (by rw [low64_toNat, y2]) (low64_toNat _) hs'
         v285 v286 fun s4 hpc4 hm4 => ?_
-      exact walk_cases hp h1 hwf (fun _ h => mem_of_allOf t1 h) hpc4 hm4
+      exact hp.walkFrom (F := fence2006Serial) (i := 1614) (by decide +kernel) h1 hwf (fun _ h => mem_of_allOf t1 h) hpc4 hm4
         fun lf hlf => c lf (m1 lf hlf)
     · have ht : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64
           ((Sym.bin .add .W64 (.var 203) (.var 281)).eval env) (env.vars 201)) (BitVec.ofNat 64 32))
@@ -318,12 +319,12 @@ theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs
       refine divStepG (Or.inl rfl) (d := 1643) hp code1643 hpc3 hm3 ra rd r8
         (y := BinOp.apply .add .W64 (g 203) (g 281)) (by rw [y2]; exact low32_of_lt hy)
         (low32_of_lt h201) hs' v285 v286 fun s4 hpc4 hm4 => ?_
-      exact walk_cases hp h2 hwf (fun _ h => mem_of_allOf t2 h) hpc4 hm4
+      exact hp.walkFrom (F := fence2006Serial) (i := 1644) (by decide +kernel) h2 hwf (fun _ h => mem_of_allOf t2 h) hpc4 hm4
         fun lf hlf => c lf (m2 lf hlf)
   obtain ⟨r0, r1, r2, r3, r4, r5⟩ := wBl_regs
   obtain ⟨q0, q1, q2, q3, q4, q5⟩ := wBl2_regs
   have y1 : (Sym.var 281).eval env = g 281 := e 281 (by decide)
-  refine walk_then hp wBl hwf ⟨trivial, trivial, trivial⟩ hA1.pc hm0
+  refine walk_thenB hp wBl hwf ⟨trivial, trivial, trivial⟩ hA1.pc hm0
     ⟨fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- `divl`: `c (n - 6)` and `segs` below `2 ^ 32`
     have ht : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64
@@ -334,13 +335,13 @@ theorem bl_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bl P g st rel) (hs
       (by show (low .W32 (UnOp.apply .trunc .W32 ((Sym.var 281).eval env))).toNat = _
           rw [y1]; exact low32_trunc_of_lt h281)
       (low32_of_lt h201) hs' v283 v284 fun s2 hpc2 hm2 => ?_
-    exact second wBl32 hpc2 hm2 q0 q1 q2 wBl32a wBl32b ⟨trivial, trivial, trivial⟩
+    exact second (by decide +kernel) wBl32 hpc2 hm2 q0 q1 q2 wBl32a wBl32b ⟨trivial, trivial, trivial⟩
       ⟨trivial, trivial, trivial⟩ (fun lf h => mem_blTail.1 (by rw [wBl32a]; exact h))
       (fun lf h => mem_blTail.2.1 (by rw [wBl32b]; exact h))
   · -- `div`
     refine divStepG (Or.inr rfl) (d := 1628) hp code1628 hpc hm r3 r4 r5 (y := g 281)
       (by rw [low64_toNat, y1]) (low64_toNat _) hs' v283 v284 fun s2 hpc2 hm2 => ?_
-    exact second wBl64 hpc2 hm2 q3 q4 q5 wBl64a wBl64b ⟨trivial, trivial, trivial⟩
+    exact second (by decide +kernel) wBl64 hpc2 hm2 q3 q4 q5 wBl64a wBl64b ⟨trivial, trivial, trivial⟩
       ⟨trivial, trivial, trivial⟩ (fun lf h => mem_blTail.2.2.1 (by rw [wBl64a]; exact h))
       (fun lf h => mem_blTail.2.2.2 (by rw [wBl64b]; exact h))
 
@@ -383,7 +384,7 @@ theorem odd_eval [Host] {env : Env} : (SBool.not (.cmp .eq .W8 (.bin .and .W8 (.
   omega
 
 /-- **The last bound's division** of `segs (n - 6)` along the 32-bit path (`t`), to a walk's ends `L` in `Tl`. -/
-theorem last32 {env : Env} (hp : Placed code k) (hwf : env.WFRo) {y : BitVec 64} (hs' : env.vars 201 ≠ 0)
+theorem last32 {env : Env} (hp : PlacedBut 2006 code k) (hwf : env.WFRo) {y : BitVec 64} (hs' : env.vars 201 ≠ 0)
     (y4 : (Sym.bin .mul .W64 (.var 203) (.var 201)).eval env = y)
     (v285 : env.vars 285 = BitVec.ofNat 64 (y.toNat / (env.vars 201).toNat))
     (v286 : env.vars 286 = BitVec.ofNat 64 (y.toNat % (env.vars 201).toNat)) {Tl : List Leaf} {R : MachineState → Prop}
@@ -401,10 +402,10 @@ theorem last32 {env : Env} (hp : Placed code k) (hwf : env.WFRo) {y : BitVec 64}
     (by show (low .W32 (UnOp.apply .trunc .W32 ((Sym.bin .mul .W64 (.var 203) (.var 201)).eval env))).toNat = _
         rw [y4]; exact low32_trunc_of_lt hy)
     (low32_of_lt h201) hs' v285 v286 fun s4 hpc4 hm4 => ?_
-  exact walk_cases hp hw hwf (fun _ h => mem_of_allOf t h) hpc4 hm4 fun lf hlf => c lf (m lf hlf)
+  exact hp.walkFrom (F := fence2006Serial) (i := 1703) (by decide +kernel) hw hwf (fun _ h => mem_of_allOf t h) hpc4 hm4 fun lf hlf => c lf (m lf hlf)
 
 /-- The same along the 64-bit path. -/
-theorem last64 {env : Env} (hp : Placed code k) (hwf : env.WFRo) {y : BitVec 64} (hs' : env.vars 201 ≠ 0)
+theorem last64 {env : Env} (hp : PlacedBut 2006 code k) (hwf : env.WFRo) {y : BitVec 64} (hs' : env.vars 201 ≠ 0)
     (y4 : (Sym.bin .mul .W64 (.var 203) (.var 201)).eval env = y)
     (v285 : env.vars 285 = BitVec.ofNat 64 (y.toNat / (env.vars 201).toNat))
     (v286 : env.vars 286 = BitVec.ofNat 64 (y.toNat % (env.vars 201).toNat)) {Tl : List Leaf} {R : MachineState → Prop}
@@ -415,12 +416,12 @@ theorem last64 {env : Env} (hp : Placed code k) (hwf : env.WFRo) {y : BitVec 64}
     (t : AllOf (fun lf => lf.stop.RetOk env k) L) (m : ∀ lf ∈ L, lf ∈ Tl) : Eventually (step1 Host.exe) R s := by
   refine divStepG (Or.inr rfl) (d := 1696) hp code1696 hpc hm ra rd r8 (y := y) (by rw [low64_toNat, y4])
     (low64_toNat _) hs' v285 v286 fun s4 hpc4 hm4 => ?_
-  exact walk_cases hp hw hwf (fun _ h => mem_of_allOf t h) hpc4 hm4 fun lf hlf => c lf (m lf hlf)
+  exact hp.walkFrom (F := fence2006Serial) (i := 1697) (by decide +kernel) hw hwf (fun _ h => mem_of_allOf t h) hpc4 hm4 fun lf hlf => c lf (m lf hlf)
 
 /-- **The last bounds' divisions** (`bz`, 1657) of an odd count: with the ghosts 283 to 286 the quotients and
 remainders of `c (n - 6)` and `segs (n - 6)` by `segs` (`bzG`), the machine reaches
 one of the walks' ends (`bzTail`), from the template at the new ghosts (`cont`). -/
-theorem bz_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs : g 201 ≠ 0)
+theorem bz_walk (hp : PlacedBut 2006 code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs : g 201 ≠ 0)
     (hodd : (g 201).toNat % 2 = 1)
     (hH : ∀ g' j x a, 283 ≤ j → j ≤ 286 → (H (setG g' j x) a ↔ H g' a))
     (hP : ∀ g' j x d, 283 ≤ j → j ≤ 286 → P g' d → P (setG g' j x) d) {R : MachineState → Prop}
@@ -459,7 +460,7 @@ theorem bz_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs
     exact decide_eq_true hodd
   obtain ⟨r0, r1, r2, -⟩ := wBz_regs
   obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11⟩ := wBz2_regs
-  refine walk_then hp wBz hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ h1.pc hm0
+  refine walk_thenB hp wBz hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ h1.pc hm0
     ⟨fun s1 ⟨hm, hc, hpc⟩ => ?_, fun s1 ⟨hm, _, hpc⟩ => ?_, fun s1 ⟨_, hc, _⟩ => absurd (hc.2.1.symm.trans hpar) (by decide),
       fun s1 ⟨_, hc, _⟩ => absurd (hc.2.1.symm.trans hpar) (by decide), trivial⟩
   · -- an odd count, `divl`
@@ -471,7 +472,7 @@ theorem bz_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs
     refine divStepG (Or.inl rfl) (d := 1680) hp code1680 hpc hm r0 r1 r2
       (y := BinOp.apply .mul .W64 (g 282) (g 203)) (by rw [y3]; exact low32_of_lt hy)
       (low32_of_lt h201) hs' v283 v284 fun s2 hpc2 hm2 => ?_
-    refine walk_then hp wBz32 hwf ⟨trivial, trivial, trivial⟩ hpc2 hm2
+    refine walk_thenB hp wBz32 hwf ⟨trivial, trivial, trivial⟩ hpc2 hm2
       ⟨fun s3 ⟨hm3, hc3, hpc3⟩ => last32 hp hwf hs' y4 v285 v286 c hpc3 hm3 q0 q1 q2 hc3.1 wBz32a ⟨trivial, trivial⟩
         (fun lf h => mem_bzTail.1 (by rw [wBz32a]; exact h)),
         fun s3 ⟨hm3, _, hpc3⟩ => last64 hp hwf hs' y4 v285 v286 c hpc3 hm3 q3 q4 q5 wBz32b ⟨trivial, trivial⟩
@@ -480,7 +481,7 @@ theorem bz_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs
     refine divStepG (Or.inr rfl) (d := 1673) hp code1673 hpc hm r0 r1 r2
       (y := BinOp.apply .mul .W64 (g 282) (g 203)) (by rw [low64_toNat, y3]) (low64_toNat _) hs'
       v283 v284 fun s2 hpc2 hm2 => ?_
-    refine walk_then hp wBz64 hwf ⟨trivial, trivial, trivial⟩ hpc2 hm2
+    refine walk_thenB hp wBz64 hwf ⟨trivial, trivial, trivial⟩ hpc2 hm2
       ⟨fun s3 ⟨hm3, hc3, hpc3⟩ => last32 hp hwf hs' y4 v285 v286 c hpc3 hm3 q6 q7 q8 hc3.1 wBz64a ⟨trivial, trivial⟩
         (fun lf h => mem_bzTail.2.2.1 (by rw [wBz64a]; exact h)),
         fun s3 ⟨hm3, _, hpc3⟩ => last64 hp hwf hs' y4 v285 v286 c hpc3 hm3 q9 q10 q11 wBz64b ⟨trivial, trivial⟩
@@ -489,7 +490,7 @@ theorem bz_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bz P g st rel) (hs
 /-- **The last bounds' divisions** (`bzE`, 1657) of an even count: with the ghosts 283 to 286 the quotients and
 remainders of `c (n - 6)` and `segs (n - 6)` by `segs` (`bzG`), the machine reaches
 one of the walks' ends (`beTail`), from the template at the new ghosts (`cont`). -/
-theorem bzE_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bzE P g st rel) (hs : g 201 ≠ 0)
+theorem bzE_walk (hp : PlacedBut 2006 code k) (hA : At2 k m0 fsz Out H bzE P g st rel) (hs : g 201 ≠ 0)
     (heven : (g 201).toNat % 2 = 0)
     (hH : ∀ g' j x a, 283 ≤ j → j ≤ 286 → (H (setG g' j x) a ↔ H g' a))
     (hP : ∀ g' j x d, 283 ≤ j → j ≤ 286 → P g' d → P (setG g' j x) d) {R : MachineState → Prop}
@@ -518,7 +519,7 @@ theorem bzE_walk (hp : Placed code k) (hA : At2 k m0 fsz Out H bzE P g st rel) (
     rw [odd_eval, e201]
     exact decide_eq_false (by omega)
   obtain ⟨-, -, -, r3, r4, r5, r6, r7, r8⟩ := wBz_regs
-  exact walk_then hp wBe hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ h1.pc hm0
+  exact walk_thenB hp wBe hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ h1.pc hm0
     ⟨fun s1 ⟨_, hc, _⟩ => absurd (hc.2.1.symm.trans hpar) (by decide),
       fun s1 ⟨_, hc, _⟩ => absurd (hc.2.1.symm.trans hpar) (by decide),
       fun s1 ⟨hm, hc, hpc⟩ => last32 hp hwf hs' y4 v285 v286 c hpc hm r3 r4 r5 hc.1 wBzE32 ⟨trivial, trivial⟩

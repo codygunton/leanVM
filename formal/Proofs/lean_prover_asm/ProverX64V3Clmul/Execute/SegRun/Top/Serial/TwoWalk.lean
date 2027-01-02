@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.OneGo
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksZ
 
@@ -85,7 +86,7 @@ theorem two_cut_back [LanesPin] (G : Lib c) (h : One360 c s es' st) {Stp : Machi
   have hAr : (zc.withRet 373).regions g = baseRegions c :=
     (hH.baseG.regions 360 _ _ [] [] [] [] [] 373 [] [] []).trans (List.append_nil _)
   have hA : At2 c.k c.m0 frameSize (Out c) NoH (zc.withRet 373) (fun _ _ ↦ True) g st c.rel := At2.withRet hH.at2 hS 373
-  refine At2.walkRet G.placed hH.at2 hS wZz 373 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  refine At2.walkRetB G.placed hH.at2 hS wZz 373 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have h0 : ((zc.withRet 373).envAt c.k g st.data).regions[0]? = some (c.R - 8#64, 2456) := by
     show ((zc.withRet 373).regions g)[0]? = _
     rw [hAr]; rfl

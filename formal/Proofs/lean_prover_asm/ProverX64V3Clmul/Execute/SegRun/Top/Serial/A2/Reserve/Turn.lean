@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EnsureStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.TabCell
@@ -182,7 +183,7 @@ theorem pl_step (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 hm.p
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨hgs, h280, h309, h310⟩, hdf, hh, σ, hv, ps, hn, C⟩ := hA.p
   have hg := hgs.base hX
-  refine At2.walkRet hX.placed hA ok_Pl_1907.2.2.2.2.2.2 wPl 1907 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_,
+  refine At2.walkRetB hX.placed hA ok_Pl_1907.2.2.2.2.2.2 wPl 1907 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_,
       trivial⟩
   have hA' := At2.withRet hA ok_Pl_1907.2.2.2.2.2.2 1907
   obtain ⟨hr1, C1, hh1⟩ := hR.push hX hA' hg rfl hm1 ok_Pl_1907.2.2.1 ok_Pl_1907.2.2.2.2.2.1 hh C
@@ -313,7 +314,7 @@ theorem rc_step (hR : RsvAt X hm x) (hX : X.Ok) (hfit : x.pages + n < 2 ^ 50) (h
       ((rc.withRet r).envAt X.c.k g st.data) = decide (g 311 = 0) := fun r g ↦ cT_eval _ (.var 311)
   have hfree := ok_Rc_1914.2.2.2.2.2.1
   by_cases h0 : g 311 = 0
-  · exact At2.walkRet hX.placed hA hfree wRc 4995
+  · exact At2.walkRetB hX.placed hA hfree wRc 4995
       ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun hc ↦ absurd (hc.2.1.symm.trans ((hz _ g).trans (decide_eq_true h0))) (by
           decide), trivial⟩
       ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (hstop _ (.of_alloc hpc.1 (hc.resolve_right fun h1 ↦ h1.1 h0).2)),
@@ -348,7 +349,7 @@ theorem rc_step (hR : RsvAt X hm x) (hX : X.Ok) (hfit : x.pages + n < 2 ^ 50) (h
       exact C.hdr.1
     show (!CmpOp.apply .eq .W64 (setG g 313 y 309) (Sym.eval _ (.load 3 0 8))) = _
     rw [ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.load_of hb3 hw, setG_ne (by decide), h309, eq64 (by omega) hcap]
-  refine At2.walkRet hX.placed hA2 hfree wRc 1914
+  refine At2.walkRetB hX.placed hA2 hfree wRc 1914
     ⟨fun hc ↦ absurd (hc.1.symm.trans ((hz _ _).trans (decide_eq_false (by rw [h311]; exact h0)))) (by decide),
       fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ absurd (hc.1.symm.trans ((hz _ _).trans (decide_eq_false (by rw [h311]; exact h0)))) (by decide),

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountCell
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndCurs
 public import ProverX64V3Clmul.Execute.WalkMem.CellStore
@@ -181,7 +182,7 @@ variable [Host] {c : Ctx} {it o a : BitVec 64} {h : VecHdr} {r : Run} {S : Start
   {st : MachineState} {mc sc : Nat}
 
 /-- **The merge's end** (`3551` to `3614`): the counts' maximum, the run at the start `S`. -/
-theorem cend_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S st.data.dmem)
+theorem cend_walk (hp : PlacedBut 3626 code c.k) (hL : Layout c) (C : EndCtx c o a h r.streams.size S st.data.dmem)
     (hg : BaseG c it g) (h45 : g 45 = o)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH (evJ 3551) (fun _ _ ↦ True) g st c.rel) (hdf : st.data.df = false)
     (hv : VecHdrAt st.data.dmem c.ra h r.streams.size)
@@ -300,7 +301,7 @@ theorem cend_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.s
         InLim (B.envAt c.k (gOf σ E) st'.data) B.dirty q ∨ Out c q := fun hcov q hq ↦
     (covered_cov (H := fun _ ↦ False) (H' := fun _ ↦ False) (fun _ _ ↦ rfl) hcov (fun _ h ↦ h) q (.inl hq)).elim .inl
       fun h ↦ False.elim h
-  refine At2.walk hp hA wTJ3551 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wTJ3551 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no cursor
     have h0 : n = 0 := of_decide_eq_true (ez.symm.trans hc.1)

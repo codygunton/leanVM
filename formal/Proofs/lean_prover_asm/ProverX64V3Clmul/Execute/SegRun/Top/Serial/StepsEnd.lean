@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.StepKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Edge
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoNone
@@ -135,7 +136,7 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
       (.inl (Nat.zero_le _)) hpc (σs := []) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ rfl) hok quit_edges.2
       (fun _ hq ↦ absurd hq List.not_mem_nil) fun _ hq ↦ absurd hq List.not_mem_nil).1.quit1015 G (hT.quits hn) h141 h140).mono
         fun _ h ↦ .inr h
-  refine At2.walk G.placed h.bas.held.at2 wSp ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB G.placed h.bas.held.at2 wSp ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ no quit_edges.1.1 hm hpc fun hT ↦ absurd ((t1 hc.1).1 hT.len) nofun,
       fun _ ⟨hm, hc, hpc⟩ ↦ no quit_edges.1.2 hm hpc fun hT ↦ absurd ((t2 hc.1).1 hT.one) nofun,
       fun _ ⟨_, hc, _⟩ ↦ absurd ((t3 hc.1).2 rfl) (by omega), fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -270,7 +271,7 @@ theorem dj_step (G : Lib c) (h : Sta c p dj p.N cp pp σ g st) (h141 : g 141 = c
   have hA : Sta c p (dj.withRet 5015) p.N cp pp σ g st :=
     { h with bas := ⟨hM, h.bas.held.ret 5015 hS⟩ }
   have h51 : g 51 = BitVec.ofNat 64 p.mark := hM.tw.one.it1.ghosts.mark
-  refine At2.walkRet G.placed h.bas.held.at2 hS wSd 5015 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
+  refine At2.walkRetB G.placed h.bas.held.at2 hS wSd 5015 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · have := (le64 (E := (dj.withRet 5015).envAt c.k g st.data) (x := .var 132) (y := .var 51) (a := p.N) (b := p.mark) (by
       show (g 132).toNat = _

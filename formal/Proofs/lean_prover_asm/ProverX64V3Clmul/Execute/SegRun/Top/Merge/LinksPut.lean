@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.Links.Insert
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksSlot
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksWalkS
@@ -163,7 +164,7 @@ theorem eval_slotEnd [Host] {E : Env} {I : Nat} (h : E.vars 79 = BitVec.ofNat 64
   exact key _ _
 
 /-- **The insert's writes** (`2928`): the key's bucket, its `Vec` empty; the map stays the same as links. -/
-theorem LX.InsW.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) {l : List Nat} {vp : BitVec 64} {cap : Nat}
+theorem LX.InsW.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) {l : List Nat} {vp : BitVec 64} {cap : Nat}
     (hW : X.W l vp cap) (h : X.InsW s I st) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (kH : ∀ s' st', X.Hit s' I st' → X.MapOk f s'.mp → R st') : Eventually (step1 Host.exe) R st := by
   have hI := h.ins.inn
@@ -286,7 +287,7 @@ theorem LX.InsW.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) {l : 
         | 1, 0, hq, hq' =>
           obtain rfl := Option.some.inj hq; obtain rfl := Option.some.inj hq'; exact apart_swap ap
         | 1, 1, _, _ => exact absurd rfl hne) trivial).2
-    refine At2.walk hp hA wInsWriteS ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+    refine At2.walkB hp hA wInsWriteS ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact fin ⟨hA.wf, hR⟩ wInsWrite_put.2 hm (hb16.trans (by rw [g46])) (hb16.trans (by rw [g46, hMI]))
       (hb17.trans (by rw [g48])) hpc
   · have hR := lk_regions (o := X.o) (i := 2928) hbg (regs := (.rdx, .var 79) :: (.rsi, .var 83) :: insRegs)
@@ -337,7 +338,7 @@ theorem LX.InsW.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) {l : 
         | 1, 2, hq, hq' => obtain rfl := Option.some.inj hq; obtain rfl := Option.some.inj hq'; exact a2
         | 2, 1, hq, hq' => obtain rfl := Option.some.inj hq; obtain rfl := Option.some.inj hq'; exact apart_swap a2)
       trivial).2
-    refine At2.walk hp hA wInsWrite ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
+    refine At2.walkB hp hA wInsWrite ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact fin ⟨hA.wf, hR⟩ wInsWrite_put.1 hm (hb16.trans (by rw [g46])) (hb17.trans (by rw [g47]))
       (hb18.trans (by rw [g48])) hpc
 

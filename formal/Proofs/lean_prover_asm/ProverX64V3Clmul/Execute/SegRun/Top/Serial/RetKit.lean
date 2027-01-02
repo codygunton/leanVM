@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Exit
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Prep
@@ -189,7 +190,7 @@ theorem ret_tag [LanesPin] (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m
 
 /-- **An error of `walk::<Mem>`, to the epilogue** (`Ret`): at 4795 with nothing written since the
 return, its first word in RCX and its second's low byte in RAX. -/
-theorem ret_err [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem ret_err [LanesPin] (hp : PlacedBut 2006 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hW : Walked c x es stop σ σ' bl own nb tb tb' m1 m) {e : ProverAsm.Model.Execute.ExecError}
     (hw : ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e)
     (hrun : c.Run' c.x0 (.error e)) (hd : st.data.dmem = m.dmem) (hb1 : Base c 4795 σ' nb tb' st)

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.ExitWalks
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Iter
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Again
@@ -152,13 +153,13 @@ theorem AwR.error [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st)
   obtain ⟨-, m1, σ', nb, tb', -, hW, -⟩ := hA.p
   have htag := ret_tag hW (ret_words (a := 221) (b := 222) hA h0 wa wb).1
   rw [hw] at htag
-  refine At2.walkRet G.placed hA free_Aw wAw 0 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, fun hc ↦ absurd (tag_eq hc.2.2.1) htag,
+  refine At2.walkRetB G.placed hA free_Aw wAw 0 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, fun hc ↦ absurd (tag_eq hc.2.2.1) htag,
       trivial⟩
     ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.1) htag, fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.1) htag,
       fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.1) htag, trivial⟩
   obtain ⟨σ2, eb', bl', tb2, hE⟩ := err_enter G.layout (A := aw.withRet 0) (E := ceX) (iE := 4858) (rr := []) (W := chkW) (a := 221) (b := 222)
     rfl rfl (At2.withRet hA free_Aw 0) hw hdj wa wb hWA (fun _ _ ↦ chkW_ev) (fun _ hq ↦ absurd hq List.not_mem_nil) hm1 hme hsp hcx hax hpc1
-  refine At2.walk G.placed hE.at2 wXE ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+  refine At2.walkB G.placed hE.at2 wXE ⟨trivial, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
   obtain ⟨hcp, hwr, hok, hcv⟩ := xe_leaf
   have hS := hE.copied G.layout (B := cx0) rfl rfl hm2 hcp hwr hok hcv hpc2
   rw [chkOwn_eq] at hS
@@ -168,7 +169,7 @@ theorem AwR.error [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st)
   refine (hS.dropVec G (B := e3) wE2 O.g214 O.g215 rfl rfl d3).bind fun st5 ⟨σ5, hS⟩ ↦ ?_
   obtain ⟨hf, ⟨m0, r0⟩, ⟨hw1, hrsp, hrdi, hok1, hcv1⟩, m2, r2⟩ := e_last
   have hS' : ErrS c e eb' bl' fb tb2 σ5 (e3.withRet 4893) g st5 := { hS with at2 := At2.withRet hS.at2 hf 4893 }
-  refine At2.walkRet G.placed hS.at2 hf wE3 4893 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB G.placed hS.at2 hf wE3 4893 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st6 ⟨hm6, hc6, hpc6⟩ ↦ ?_, fun st6 ⟨hm6, hc6, hpc6⟩ ↦ ?_, trivial⟩
   · have hne : (g 205).toNat % 256 ≠ 0 := fun h0 ↦
       absurd ((byte_ev (E := (e3.withRet 4893).envAt c.k g st5.data) (not_iff_b hc6.1)).1 h0) (by decide)
@@ -177,7 +178,7 @@ theorem AwR.error [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u es g st)
   · obtain ⟨b, rfl, h206⟩ := hG.flag0 ((byte_ev (E := (e3.withRet 4893).envAt c.k g st5.data) (not_iff_b hc6.1)).2 rfl)
     refine (hS'.free G (sc_reg0 hS.baseG (A := e3.withRet 4893) rfl) (B := e4) (i' := 4893) rfl hm6 hrsp hw1 limR_fr.1 limR_fr.2 hpc6
       ((hm6.regs .rdi _ hrdi).trans h206) hok1 hcv1).bindR fun st7 ⟨σ7, h7⟩ ↦ ?_
-    refine At2.walk G.placed h7.at2 wE4 ⟨trivial, trivial⟩ ⟨fun st8 ⟨hm8, _, hpc8⟩ ↦ ?_, trivial⟩
+    refine At2.walkB G.placed h7.at2 wE4 ⟨trivial, trivial⟩ ⟨fun st8 ⟨hm8, _, hpc8⟩ ↦ ?_, trivial⟩
     exact .done _ (h7.atRet G.layout (i := 4893) rfl hrun hm8 m2 r2 hpc8)
 
 /-- **The program's end in the walk to iteration `k`** (1134) to the epilogue. -/
@@ -199,7 +200,7 @@ theorem AwR.done [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u (c.es0 ++
       (.lit 1)) (.lit 0)).eval ((aw.withRet 0).envAt c.k g st.data) = x → x = true := fun h ↦
     (bool_iff (E := (aw.withRet 0).envAt c.k g st.data) hfl h).1 rfl
   obtain ⟨-, hok, hcv⟩ := aw_exits
-  refine At2.walkRet G.placed hA free_Aw wAw 0 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, fun hc ↦ absurd (hbt hc.2.1) nofun, trivial⟩
+  refine At2.walkRetB G.placed hA free_Aw wAw 0 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, fun hc ↦ absurd (hbt hc.2.1) nofun, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.1), fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ absurd (hbt hc.2.1) nofun,
       fun _ ⟨_, hc, _⟩ ↦ absurd (hbt hc.2.1) nofun, trivial⟩
   have hP := ((hH.ret 0 free_Aw).plain (B := A2.h0) G.pre G.layout rfl hm1 rfl rfl rfl hpc1 Pred.limA_fr Pred.limA_64 hok hcv).1
@@ -209,7 +210,7 @@ theorem AwR.done [LanesPin] (G : Lib c) (h : AwR c p n hc hd ha fb k u (c.es0 ++
   refine (PHeld.dropVec G (B := h3) hP wH2 O.g214 O.g215 rfl rfl rfl rfl d3).bind fun st5 ⟨σ5, hP⟩ ↦ ?_
   obtain ⟨hf, ⟨hrsp, hrdi, hok1, hcv1⟩, hok2, hcv2⟩ := h_last
   have hP' := hP.ret 4839 hf
-  refine At2.walkRet G.placed hP.at2 hf wH3 4839 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
+  refine At2.walkRetB G.placed hP.at2 hf wH3 4839 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
     ⟨fun st6 ⟨hm6, hc6, hpc6⟩ ↦ ?_, fun st6 ⟨hm6, hc6, hpc6⟩ ↦ ?_, trivial⟩
   · obtain ⟨b, rfl, h206⟩ := hG.flag0 ((byte_ev (E := (h3.withRet 4839).envAt c.k g st5.data) hc6.1).2 rfl)
     exact (PHeld.free (L1 := []) (L2 := []) (x := b.1) (n := b.2) (B := h4) G.pre G.layout G.free hP' rfl hm6 hrsp Pred.limA_fr Pred.limA_64 hpc6

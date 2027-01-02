@@ -83,7 +83,7 @@ theorem finish_onPath_in {μ : ChainKind} (L0 : CallLib c tls cell off Sd) (hs :
   have hz : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → (topParts c).Fit (c.S + walkFrame) P.Sd := fun P l hS ↦ by
     have h1 : P.Sd + drainFrame + 232 ≤ c.S + walkFrame := hS.ctx.stack.sd
     exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by show c.S + walkFrame - 232 + 232 ≤ _; omega, Nat.le_refl _, by show _ ≤ c.S + walkFrame - 232; omega⟩
-  refine .next (finish_frame L0.merge L0.join.lib.placed L0.join.lib.facts hA hs.sizes.links hob hr hm hsi hz) fun fin hf _ _ ↦ .pure fun _ hL s2 w2 gs2 hr2 _ ↦ ?_
+  refine .next (finish_frame L0.merge L0.code L0.join.lib.facts hA hs.sizes.links hob hr hm hsi hz) fun fin hf _ _ ↦ .pure fun _ hL s2 w2 gs2 hr2 _ ↦ ?_
   -- the model has one result
   cases ProverAsm.Model.Segments.RunSegs.det hr hr2
   exact ⟨fin, hL, hf⟩

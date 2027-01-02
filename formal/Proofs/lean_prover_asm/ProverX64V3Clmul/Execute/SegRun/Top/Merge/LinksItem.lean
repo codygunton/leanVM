@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksTurn
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.InWalk
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopB
@@ -215,7 +216,7 @@ theorem LoopP.St.item_blk [ObPin] {bl : List Region} {σ : RtState} {tb : Option
   exact ⟨h1, h.env.base.sofar.live_of_lv (List.mem_append_right _ (List.mem_append_right _ h1))⟩
 
 /-- **The item** (`2848`): the probe next if its key is the segment's own (`kP`), else its `Vec`'s free (`kM`). -/
-theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
+theorem LoopP.Item.step [ObPin] (hp : PlacedBut 3626 code P.c.k) (hL : Layout P.c) (hK : KitImage P.c) (hP : P.Ok d0)
     (h : P.Item d0 v G j0 x st) (kP : ∀ st', P.Probe d0 v G j0 x st' → Eventually (step1 Host.exe) R st')
     (kM : ∀ st', P.Moved d0 v G j0 x st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨bl, σ, tb, hS, hsame, hW, h88⟩ := id h.at'
@@ -349,7 +350,7 @@ theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK :
   have nn : ∀ {b : SBool} {v : Bool}, (SBool.not b).eval E = v → b.eval E = !v := fun {b v} h ↦ by
     rw [← h]
     exact (Bool.not_not _).symm
-  refine At2.walk hp hA wItem ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wItem ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -393,7 +394,7 @@ theorem LoopP.Item.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK :
     exact own wItem_own hm hpc (hown.mpr (.inr ⟨by omega, e1⟩))
 
 /-- **The item's `Vec` freed** (`2968` to `2822`): the head, one more item done. -/
-theorem LoopP.Moved.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
+theorem LoopP.Moved.step [ObPin] (hp : PlacedBut 3626 code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (hfree : FreeSpec P.c.rt (P.c.S + walkFrame)) (hP : P.Ok d0) (h : P.Moved d0 v G j0 x st)
     (kH : ∀ st', P.Head d0 (v + 1) G j0 st' → Eventually (step1 Host.exe) R st') : Eventually
         (step1 Host.exe) R st := by
@@ -408,7 +409,7 @@ theorem LoopP.Moved.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
   have g72 : g 72 = st.data.regs.get64 .r15 := lkG_e (by decide)
   set E := (iterT 2968).envAt P.c.k g st.data with hE
   have vc : (Sym.load 0 296 8).eval E = BitVec.ofNat 64 (P.lvh x).cap.toNat := frame_load (o := 288) K.b0 h.vecs.cap
-  refine At2.walk hp hA wFreeV ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wFreeV ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no block
     have h1 : CmpOp.apply .eq .W64 ((Sym.load 0 296 8).eval E) (BitVec.ofNat 64 0) = true := hc.1
     rw [vc, eq64 hlc (by norm_num), decide_eq_true_eq] at h1
@@ -464,7 +465,7 @@ theorem LoopP.Moved.step [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK 
     have f70 : g2 70 = st2.data.regs.get64 .r12 := lkG_e (by decide)
     have f71 : g2 71 = st2.data.regs.get64 .rbx := lkG_e (by decide)
     have f72 : g2 72 = st2.data.regs.get64 .r15 := lkG_e (by decide)
-    refine At2.walk hp hA2 wFreedV ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+    refine At2.walkB hp hA2 wFreedV ⟨trivial, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
     obtain ⟨hmem3, hrsp3, h12', hbx', h15', -⟩ := wFreedV_leaf
     have hd : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro K2.wf hmem3
     obtain ⟨-, -, -, -, -, -, h88'⟩ := id h4

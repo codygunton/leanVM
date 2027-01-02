@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.StepsLoop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoEnd
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksD
@@ -138,7 +139,7 @@ theorem dm2_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {pp : 
     exact BitVec.add_zero _
   have t1 := fun {b : Bool} (hc : (SBool.not (.cmp .eq .W64 (.var 132) (.lit 1))).eval (dm2.envAt c.k g st.data) = b) ↦
     eq64' (E := dm2.envAt c.k g st.data) (x := .var 132) (y := .lit 1) (b := 1) h.cnt rfl hM.nLt (by decide) (not_iff_b hc)
-  refine At2.walk G.placed h.bas.held.at2 wSn ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB G.placed h.bas.held.at2 wSn ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hN1 : ¬ p.N = 1 := mt (t1 hc.1).1 nofun
     have e142 : gOf σf (dm2.envAt c.k g st.data) 142 = g 109 + BitVec.ofNat 64 (8 * 1) := off_word _ 1
     have e143 : gOf σf (dm2.envAt c.k g st.data) 143 = g 65 + BitVec.ofNat 64 (8 * 1) := off_word _ 1
@@ -186,7 +187,7 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
     rw [hM.g64, show g 108 = BitVec.ofNat 64 p.N from hT.cnt2]
     exact ite_self _
   have hupB := upB_eval (E := a2j.envAt c.k g st.data) hI.fp hT.fp2 hI.nextFree hT.nf2
-  refine At2.walk G.placed h.held.at2 wSj ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_,
+  refine At2.walkB G.placed h.held.at2 wSj ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h1 : upB.eval (a2j.envAt c.k g st.data) = true := hc.1
     rw [hupB, Bool.not_eq_true', decide_eq_false_iff_not] at h1
@@ -242,7 +243,7 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
     have := hM1.cur1 0 hN
     rwa [show 8 * 0 = 0 from rfl, BitVec.add_zero] at this)
   obtain ⟨⟨hrsp, hrdi⟩, hrd8, hSm, hS0, hlR, -⟩ := start_leaves
-  refine At2.walkRet G.placed h1.held.at2 hS0 wS0 583 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩ ⟨fun st2 ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkRetB G.placed h1.held.at2 hS0 wS0 583 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩ ⟨fun st2 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st2 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   swap
   · have hlt := (ult64 v2 v1 l2 l1 (not_iff_b hc.1)).2 rfl
@@ -288,7 +289,7 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
     hS3.eq (hC.sofar.live_safe (hC.sofar.live_of_lv (h1.own_mem hr)) hq)
   have h2r : (px (fun j ↦ decide (j < 45)) c (itOf c) g2 p.tb p.bl ([] ++ ownR p.N g1 p.fb) σ st1.data.dmem).At (dm.withRet 5020) _ _ g2 st3 :=
     At2.withRet h2'.re hSm 5020
-  refine At2.walkRet G.placed h2' hSm wSm 5020 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩ ⟨fun st4 ⟨hm4, hc4, hpc4⟩ ↦ .done _ (kF _ (.of_raw hpc4.1 (by
+  refine At2.walkRetB G.placed h2' hSm wSm 5020 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩ ⟨fun st4 ⟨hm4, hc4, hpc4⟩ ↦ .done _ (kF _ (.of_raw hpc4.1 (by
     rw [show reg st4.data .rdi = _ from hm4.regs .rdi _ hrd8]
     exact (by decide : BitVec.ofNat 64 8 ≠ 0#64))
     (hgot.elim (·.2.2) fun h ↦ absurd ((nz64 (E := (dm.withRet 5020).envAt c.k g2 st3.data) (x := .var 135) hc4.1).2 rfl) h.1))), fun st4 ⟨hm4, hc4, hpc4⟩ ↦ ?_, trivial⟩

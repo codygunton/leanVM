@@ -187,7 +187,7 @@ private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → Machin
   subst hrt htls hcell
   obtain ⟨hb, hh, v, hv, hw, q, hq, hr⟩ := h
   have hC : CallFacts c := ⟨C.join.lib.pre, C.join.lib.layout, C.join.lib.kit⟩
-  refine ⟨⟨rfl, rfl, hS, C.join.lib.placed, hC, hb, .inr hh⟩, v, hv, walkMeets_of hw rfl hS hke (hok s (.refl _) _) fun _ ↦ .first hb.sizes, q, hq, hr.imp_right fun ⟨y, mk, a1, a2, a3, a4⟩ ↦ ?_⟩
+  refine ⟨⟨rfl, rfl, hS, C.code, hC, hb, .inr hh⟩, v, hv, walkMeets_of hw rfl hS hke (hok s (.refl _) _) fun _ ↦ .first hb.sizes, q, hq, hr.imp_right fun ⟨y, mk, a1, a2, a3, a4⟩ ↦ ?_⟩
   have hr' := a1.reaches
   refine ⟨y, mk, walkMeets_of a3 rfl hS hke (hok y hr' _) fun hp ↦ .at_mark hp.planWF hp.streamsLen a2 (hb.sizes.reaches hr'), laterMeets_of (Fin' := fun st ↦ ∃ t yp p n, JoinMeets c.rt c.rt.budget Sw (c.σ0.tls 0) (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off kl c s t yp p n st) rfl hS hke hb hok a2 (fun q ⟨t, yp, p, n, Sc, _, h⟩ ↦ ?_) hr' a4⟩
   have hN : AtLaunch c s t yp p n (r q) := by
@@ -195,7 +195,7 @@ private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → Machin
     · exact ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩
     · exact ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, h⟩
   obtain ⟨-, es, bl, own, σ, tb, ob, g1, g2⟩ := launch_facts C F hb hN hSw
-  exact ⟨t, yp, p, n, rfl, rfl, C.join.lib.placed, F.closure, hC, F.env, hk, he, es, bl, own, σ, tb, ob, g1, g2.imp_right fun ⟨I, line, h⟩ ↦ ⟨⟨I, line, _, h⟩, hU (h.writes _ (.inl (.inl (.inl (inRange_self (by decide)))))) q⟩⟩
+  exact ⟨t, yp, p, n, rfl, rfl, C.code, F.closure, hC, F.env, hk, he, es, bl, own, σ, tb, ob, g1, g2.imp_right fun ⟨I, line, h⟩ ↦ ⟨⟨I, line, _, h⟩, hU (h.writes _ (.inl (.inl (.inl (inRange_self (by decide)))))) q⟩⟩
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {S Sc k ks ke : Nat} {Hm : DataMem → BitVec 64 → Prop} {ex : Execution x.prog} {r : Nat → MachineState}
 
@@ -272,7 +272,7 @@ theorem events_at_own
     room := by rw [C.stack]; exact h3 }
   have hCF : CallFacts c := ⟨L1.join.lib.pre, L1.join.lib.layout, L1.join.lib.kit⟩
   have hroom : b.rt.budget + 3344 ≤ c.S := by rw [C.stack]; omega
-  refine ⟨j, hj, .inr ⟨c, ⟨C.rt, C.tls, hroom, L1.join.lib.placed, hCF, C.seed ▸ loopBy_seed, .inl ⟨C.pre, hpool, rfl, by rw [hcj], by rw [hcj]⟩⟩, hcj, fun k s hp ↦ ?_⟩⟩
+  refine ⟨j, hj, .inr ⟨c, ⟨C.rt, C.tls, hroom, L1.code, hCF, C.seed ▸ loopBy_seed, .inl ⟨C.pre, hpool, rfl, by rw [hcj], by rw [hcj]⟩⟩, hcj, fun k s hp ↦ ?_⟩⟩
   have hfit' := hfit
   rw [← C.plan, ← C.seed] at hfit'
   rw [← C.tls] at L1

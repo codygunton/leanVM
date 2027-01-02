@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverAsm.Model.Segments.PassSteps
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StopSpecs
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Own
@@ -184,7 +185,7 @@ theorem fxOk_ready {s t : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
 /-- **From `Ready` to `cOwn`** (`own_step`), with the invariant and `Prediction::own`'s four `u32`,
 or the run stops. -/
-theorem ready_next (hp : Placed code c.k) (hL : Layout c)
+theorem ready_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hown : OwnSpecA c.rt (c.S + WalkMem.walkFrame - ownFrame)) {s t : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {own : List Region}
     {σ : RtState} {tb : Option GPowHdr} {st : MachineState}
@@ -236,7 +237,7 @@ theorem ready_next (hp : Placed code c.k) (hL : Layout c)
     hPG.base.regions 1873 [(.rbx, .var 47)] (pw ++ []) [(45, 8), (47, 8), (49, 8)]
       [(.var 47, 14, 0), (lastAt, 15, 0)] (13 :: [14, 15]) [] [] 1880 [(gotLabel "memcpy", 13)] [] []
   have h0 : (cReady.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRg]; rfl
-  refine At2.walk hp hA wReady ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wReady ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
   have hl := leaf_of hA h0 hso hm1 prep_within.1 lim_ret.1
   have hrsp1 := leaf_rsp h0 hm1 wReady_callRegs.1
   have hM1 : Mid c r [] σ g st1.data := hM.leaf hl hm1.df lim_ret.2 hPG
@@ -301,7 +302,7 @@ theorem ready_next (hp : Placed code c.k) (hL : Layout c)
 
 /-- **From `cOwn`**: to `cVec` without pages, to `cPages` after `__rust_alloc(8 pages, 8)`, or a
 stop. -/
-theorem own_next (hp : Placed code c.k) (hL : Layout c)
+theorem own_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOwn (POwn c r) g st c.rel) :
@@ -325,7 +326,7 @@ theorem own_next (hp : Placed code c.k) (hL : Layout c)
     refine ⟨σ', ?_, hT', hpar, fun i hi ↦ absurd hi (by omega)⟩
     rw [show pagesBlk r.pages (g' 57) = [] from ite_eq_left h0]
     exact hM'
-  refine At2.walk hp hA wOwn ⟨trivial, rfl, trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wOwn ⟨trivial, rfl, trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hz : r.pages = 0 := (count_zero h55 hpg hc.1).mpr rfl
     exact .done _ (.inr (.inr ⟨_, pc_next hL (A := cOwn) (B := cVec) rfl rfl hA hM hm wo0 lim_par.1
@@ -358,7 +359,7 @@ theorem own_next (hp : Placed code c.k) (hL : Layout c)
 
 /-- **From `cPages`**: a null block stops the run; else `memcpy(copy, [Mem + 8], 8 pages)` returns
 to `cCopied`. -/
-theorem pages_next (hp : Placed code c.k) (hL : Layout c)
+theorem pages_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPages (PPages c r) g st c.rel) :
@@ -373,7 +374,7 @@ theorem pages_next (hp : Placed code c.k) (hL : Layout c)
   have h8 : 8 * r.pages < 2 ^ 64 := Nat.lt_trans hr.pagesLt (by norm_num)
   have hsize : (pageSize.eval E).toNat = 8 * r.pages := by
     rw [pageSize_eval h55, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h8]
-  refine At2.walk hp hA wPages ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
+  refine At2.walkB hp hA wPages ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `5076`: the block is null, `handle_error`
     obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop5076_ok
@@ -424,7 +425,7 @@ theorem pages_next (hp : Placed code c.k) (hL : Layout c)
 /-! ## `1939`: to the pages' `Vec` -/
 
 /-- **From `cCopied` to `cVec`.** -/
-theorem copied_next (hp : Placed code c.k) (hL : Layout c) {g : Nat → BitVec 64}
+theorem copied_next (hp : PlacedBut 2006 code c.k) (hL : Layout c) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCopied (PCopied c r) g st c.rel) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -432,7 +433,7 @@ theorem copied_next (hp : Placed code c.k) (hL : Layout c) {g : Nat → BitVec 6
   obtain ⟨σ', hM, hT, hpos, hpar, hcp⟩ := hA.p
   obtain ⟨-, -, -, wC, -⟩ := prep_within
   have e : pagesBlk r.pages (g 54) = [(g 54, 8 * r.pages)] := ite_eq_right (by omega)
-  refine At2.walk hp hA wCopied ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
+  refine At2.walkB hp hA wCopied ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
     pc_next hL (A := cCopied) (B := cVec) rfl rfl hA hM hm wC lim_nil.1 lim_nil.2 hpc
       (σ := σCopied0) (by decide) ok_Copied.1 ok_Copied.2 (P' := PVec c r) fun hM1 hl ↦
       ⟨σ', ?_, hT.leaf hL hM.sofar hl, hpar, ?_⟩⟩, trivial⟩

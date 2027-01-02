@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Grow
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Ends
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.Walks2
@@ -386,7 +387,7 @@ end
 
 /-- **The argument pushed**: the next offset, or the loop's end. -/
 theorem ap_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
-    {st : MachineState} {k2 : Cell} {r : K} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c)
+    {st : MachineState} {k2 : Cell} {r : K} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c)
     (hM : PredM c X) {R : MachineState → Prop} (h : AtP c X ap o a σ g st) (hA : ArgG k2 r g)
     (hlt : a.length < (g 150).toNat)
     (hoff : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)))
@@ -398,7 +399,7 @@ theorem ap_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtSt
     (Nat.lt_of_le_of_lt hM.f1Low (by decide)) h.loop.oLt
   have hba : ∀ y ∈ (⟨g 150, g 151⟩ : VecHdr).block 48, y ∈ X.bl ++ predOwn X g := fun y hy ↦ by
     unfold predOwn; simp only [List.mem_append]; tauto
-  refine At2.walk hp h.held.at2 wAp ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h.held.at2 wAp ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have ho : X.f1.length = o + 1 := of_decide_eq_true (hlast.symm.trans hc'.1)
     obtain ⟨hc, hs, hel⟩ := push_core hpre hL hM h hA hlt hm
@@ -480,7 +481,7 @@ theorem ap_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtSt
 
 /-- **The argument found** (975): pushed, after `grow_one` if the `Vec` is full. -/
 theorem ag_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
-    {st : MachineState} {k2 : Cell} {r : K} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c)
+    {st : MachineState} {k2 : Cell} {r : K} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c)
     (hM : PredM c X) (hgrow : GrowOneAbortFor argGrowOneSym 48 8 c.rt (c.S + walkFrame))
     {R : MachineState → Prop} (h : AtP c X ag o a σ g st) (hA : ArgG k2 r g)
     (hoff : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)))
@@ -496,7 +497,7 @@ theorem ag_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtSt
     omega
   have h152 : (g 152).toNat = a.length := by rw [h.loop.aLen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen]
   have htest : (SBool.not (.cmp .eq .W64 (.var 152) (.var 150))).eval (ag'.envAt c.k g st.data) = !(g 152 == g 150) := rfl
-  refine At2.walk hp h'.held.at2 wAg ⟨trivial, rfl, trivial⟩
+  refine At2.walkB hp h'.held.at2 wAg ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st1 ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hne : ¬ g 152 = g 150 := by
       have := htest.symm.trans hc'.1
@@ -510,7 +511,7 @@ theorem ag_step [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtSt
       simpa using this
     refine (args_grow hpre hL hM hgrow h' hA hm hpc (by rw [← heq, h152])).bind fun st2 h2 ↦ ?_
     rcases h2 with ⟨σ', g2, h3, h4, h5⟩ | h2
-    · refine At2.walk hp h3.held.at2 wAgG ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    · refine At2.walkB hp h3.held.at2 wAgG ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
       obtain ⟨g', h1, h2, h3⟩ := to_ap hpre hL h3 h4 h5 rfl hm ap_ok.2.1 ap_ok.2.2.2.1 ap_ok.2.2.2.2.2 hpc
       exact ap_step hp hpre hL hM h1 h2 h3 hoff ke kl
     · exact .done _ (kf st2 h2)

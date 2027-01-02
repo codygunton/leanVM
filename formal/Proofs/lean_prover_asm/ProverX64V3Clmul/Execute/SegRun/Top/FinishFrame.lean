@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.SegRun.Top.FinOf
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FirstHalf
@@ -23,7 +24,7 @@ ends the process at a failed allocation.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Runtime
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segMachine mergeAll)
@@ -66,7 +67,7 @@ public section
 variable [Host] {c e : Ctx} {s t yp w s' : WalkState GPow} {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {bl own lv : List Region}
   {σ : RtState} {tb : Option GPowHdr} {d : DataMem} {st : MachineState} {gs : List SegOut} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {Sd : Nat}
 
-theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c) : Callees c where
+theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : PlacedBut 3626 code c.k) (E : EntryFacts c) : Callees c where
   code := hp
   layout := E.layout
   alloc := L.alloc
@@ -78,7 +79,7 @@ theorem MergeLib.callees (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustc
   table0 := E.held.table
   kit := E.kit
 
-theorem MergeLib.writes [ObPin] (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c) : MergeWrites c :=
+theorem MergeLib.writes [ObPin] (L : MergeLib c.rt (c.S + walkFrame)) (hp : PlacedBut 3626 code c.k) (E : EntryFacts c) : MergeWrites c :=
   mergeWrites (L.callees hp E) ⟨L.grow, L.link, L.conflict, L.spread, E.held.table⟩ ⟨L.free, L.errDrop⟩ L.rehash L.reserve L.memcpy
 
 /-- **The pool at a cut with another stack for `drain`**, which only has to fit (`hs`). -/
@@ -105,7 +106,7 @@ theorem place_of_cut {P0 P1 : PoolPlace} {σ1 : RtState} {l1 : Nat → BitVec 64
 stack, `WORKER_ID`, the threads' blocks and `SCRATCH`'s offset of `P0` (`place_of_cut`).
 The last output's bytes, the counts and the runtime are those of `AtFin`'s memory; the outputs' array is the segments' run's (`hob`: the code reads its address
 at the frame's word `536`). -/
-theorem finish_frame_at {z : StackParts} {ob : BitVec 64} {P0 : PoolPlace} {l0 : Nat → BitVec 64 × Nat} (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c)
+theorem finish_frame_at {z : StackParts} {ob : BitVec 64} {P0 : PoolPlace} {l0 : Nat → BitVec 64 × Nat} (L : MergeLib c.rt (c.S + walkFrame)) (hp : PlacedBut 3626 code c.k) (E : EntryFacts c)
     (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : ProverAsm.Model.Segments.LinksBy s) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
@@ -147,7 +148,7 @@ theorem finish_frame_at {z : StackParts} {ob : BitVec 64} {P0 : PoolPlace} {l0 :
 /-- **From the joined segments (2131) to `finish` (3625)**, when the model's merge gives `w`. `hz`: the stacks of `finish`'s callees fit with the pool where the segments
 ran. The last output's bytes, the counts and the runtime are those of `AtFin`'s memory; the outputs' array is the segments' run's (`hob`: the code reads its address
 at the frame's word `536`). -/
-theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k) (E : EntryFacts c)
+theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S + walkFrame)) (hp : PlacedBut 3626 code c.k) (E : EntryFacts c)
     (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : ProverAsm.Model.Segments.LinksBy s) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)
     (hr : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hm : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
@@ -163,7 +164,7 @@ theorem finish_frame {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S +
 
 /-- **`finish`'s frame from the call's precondition.** `e`: the call as it started; `hks`, `hpl`: the segment workers' shared reads are the call's, and the plan's header
 does not wrap. -/
-theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeRustcX64.Placed code c.k)
+theorem finish_frame_of_pre {z : StackParts} {ob : BitVec 64} (L : MergeLib c.rt (c.S + walkFrame)) (hp : PlacedBut 3626 code c.k)
     (he : SegRunPre e.K e.E e.rt e.S e.σ0 e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.tb0 e.m0) (hks : ∀ q, e.KSreads q → e.K.reads q)
     (hpl : NoWrap e.pl 48) (hc : Origin e c) (h : AtRan c s t yp p n es' bl own σ tb st) (hlk : ProverAsm.Model.Segments.LinksBy s)
     (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat)

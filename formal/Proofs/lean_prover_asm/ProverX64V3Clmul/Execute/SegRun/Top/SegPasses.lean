@@ -88,12 +88,12 @@ theorem segRun_pass {S0 n : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2
   have J : Joins (Calls e tls cell off Sd S) (fun s ↦ LoopBy s ∧ ShortBy s) Stop :=
     joins_libs (I := fun s ↦ LoopBy s ∧ ShortBy s) so.apart (fun _ hb ↦ so.live_of_lv hb) (fun _ h ↦ h.1) h1 h2
   have R : Turns (Calls e tls cell off Sd S) (fun s ↦ LoopBy s ∧ ShortBy s) Stop := turns_of_joins (fun h ↦ h.2.1) J (fun _ h ↦ h) fun st h ↦ h1 st (.inl h)
-  have hG : ∀ {c}, Calls e tls cell off Sd S c → PassLib c := fun h ↦ .of_join h.2.1.join h.2.1.merge.memcpy h.2.1.drop
+  have hG : ∀ {c}, Calls e tls cell off Sd S c → PassLib c := fun h ↦ .of_join h.2.1.code h.2.1.join h.2.1.merge.memcpy h.2.1.drop
   -- the head at the model's state
   have head : Eventually (step1 Host.exe) (fun st ↦ Stop st ∨ ∃ c, Calls e tls cell off Sd S c ∧ (LoopBy s ∧ ShortBy s) ∧ Face44 c s st) ⟨e.m0, Host.addrOf e.k⟩ := by
     induction hn with
     | first =>
-      exact (segRun_head L.join.lib.placed hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦
+      exact (segRun_head L.code hpre L.join.lib.layout hc hS L.finish.tls.symm hpool).mono fun st ⟨σ, h, _⟩ ↦
         .inr ⟨e, ⟨.refl hpre.table.1, L, F⟩, ⟨hx, hx'⟩, [], e.bl0, σ, e.tb0, h⟩
     | next before walk pass ih =>
       refine ih.bind fun st1 h ↦ ?_

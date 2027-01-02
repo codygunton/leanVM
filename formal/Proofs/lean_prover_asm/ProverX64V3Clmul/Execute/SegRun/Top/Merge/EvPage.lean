@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvStep
 
 /-!
@@ -33,7 +34,7 @@ variable [Host] {F : EvFix} {l : List Event} {m mo : Mem GPow} {g : Nat → BitV
 
 /-- **From the slot of cell `k`'s page to the cell**: the walk `hw` loads the page's address into `pg` and shifts the
 cell's place in `of`; it writes nothing. -/
-theorem EvM.page [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat} {b pg of : Reg64}
+theorem EvM.page [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) {i i' : Nat} {b pg of : Reg64}
     (h : EvM F (evPg i b) [] l m mo g st) {k : Nat} (hk : k < mo.used) (hg : PgAt k g)
     (hof : reg st.data of = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 k)) {S : SState}
     (hw : run code jumpTargets evCuts (evPg i b).i (evPg i b).S = some [⟨[], S, .at i'⟩])
@@ -46,7 +47,8 @@ theorem EvM.page [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evCl i' pg of) [] l m mo g' st' →
       g' 65 = g 65 ∧ g' 46 = reg st'.data pg + reg st'.data of →
       ClAt k g' st'.data.dmem → st'.data.dmem = st.data.dmem →
-      Match ((evPg i b).envAt F.c.k g st.data) S st'.data → Eventually (step1 Host.exe) R st') :
+      Match ((evPg i b).envAt F.c.k g st.data) S st'.data → Eventually (step1 Host.exe) R st')
+    (hi : i ∉ FenceAt.B 3626 code jumpTargets evCuts := by decide +kernel) :
     Eventually (step1 Host.exe) R st := by
   subst hgs
   have hrs : (evPg i b).rs = Serial.baseRs ++ outR :: [(46, 8)] := rfl
@@ -61,7 +63,7 @@ theorem EvM.page [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {i i' : Nat}
       BitVec.ofNat 64 (cellBytes * (k % pageCells)) := by
     show BinOp.apply .shl .W32 (reg st.data of) (BitVec.ofNat 64 5) = _
     rw [hof, off32]
-  refine At2.walk hp h.at2 hw ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB (hi := hi) hp h.at2 hw ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨h1, h2⟩ := h.toCell hL hrs evT_memW hm hwr hpc (fun q hq ↦ by
     obtain rfl := List.mem_singleton.mp hq
     show 45 ≤ 46

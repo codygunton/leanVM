@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.NoneDrops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.StepsGrow
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksD
@@ -66,7 +67,7 @@ theorem Bas.quit (h : Bas c p [] pn3 σ g st) :
 theorem Sta.quit626 (h : Sta c p dx j cp pp σ g st) (h138 : g 138 = cp) (h139 : g 139 = pp) :
     Eventually (step1 Host.exe) (Quit c p) st := by
   obtain ⟨hS, hrsp, hrdi, hok, hcv⟩ := dx_free
-  refine At2.walkRet G.placed h.bas.held.at2 hS wSx 1021 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB G.placed h.bas.held.at2 hS wSx 1021 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · have h1 : CmpOp.apply .eq .W64 (g 138) (BitVec.ofNat 64 0) = true := hc.1
     have h2 : g 138 = 0#64 := by simpa only [CmpOp.apply, low_W64, beq_iff_eq] using h1

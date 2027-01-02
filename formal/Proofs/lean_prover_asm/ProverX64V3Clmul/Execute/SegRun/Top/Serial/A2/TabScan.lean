@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.ArgsCall
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
 
@@ -169,7 +170,7 @@ theorem ta_walk (hX : X.Ok) (M : MemL X mm hd) {p : Prediction Arg} {k : Nat} (h
     show st.data.dmem.get? ((ta.envAt X.c.k g st.data).base 13 + BitVec.ofNat 64 i) = some (T.ctrl (0 + i))
     rw [hb13, Nat.zero_add]
     exact hD.bytes i (by omega)
-  refine At2.walk hX.placed hA wTa ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hX.placed hA wTa ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hd' : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf (writes_nil (edgeOk2_writes ok_Ta.1))
   refine kH ctrl T hrep _ st' (Px.next0 (B := hl) (ws0 := [(253, 16)]) (bd := []) hX hA rfl rfl rfl rfl rfl
     (fun q hq ↦ absurd hq List.not_mem_nil) hm hpc (by decide) ok_Ta.1 ok_Ta.2 (fun q hq ↦ absurd hq List.not_mem_nil)
@@ -201,7 +202,7 @@ theorem hl_step (hX : X.Ok) (hA : X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl 
     fun h ↦ by
       have h' : ¬ T.fullList.length - v = 0 := fun h' ↦ absurd ((hno h).mp h') (by decide)
       omega
-  refine At2.walk hX.placed hA wHl ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wHl ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the end
     have hv : T.fullList.length ≤ v := by
@@ -262,7 +263,7 @@ theorem hg_step (hX : X.Ok) (hA : X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl
       show (_ : BitVec 64).toNat % 2 ^ 16 = _
       rw [show ren _ 81 = _ from e81]
       exact hlow) e82 e83
-  refine At2.walk hX.placed hA wHg ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wHg ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no full bucket
     have hz1 : fullBits T (G + 1) >>> 0 <<< 0 = 0 := by

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.AtRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.PoolAt
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkRet
@@ -170,7 +171,7 @@ theorem res_leaf {C : Cut2} {i ret : Nat} {regs : List (Reg64 × Sym)}
 @[expose] def AtRetPin [LanesPin] (c : Ctx) (st : MachineState) : Prop := AtRet c st ∧ (LanesPin.on → LanesOnErr st.data.dmem c.res c.la)
 
 /-- **An error of a walk** (directive 4795) copied to the result, to the epilogue. -/
-theorem err_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem err_exit [LanesPin] (hp : PlacedBut 2006 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hb : Base c 4795 σ (bl ++ eb) tb st) (hP : PoolAt c σ tb (bl ++ eb) st.data.dmem) (hs : HeadSlots c it st.data.dmem)
     (hregs : ∀ p ∈ exERegs, st.data.regs.get64 p.1 = p.2.eval (exE.envAt c.k g st.data))
     (hap : ProverAsm.Statement.TranscriptTier.Disjoint (bl ++ eb))
@@ -194,7 +195,7 @@ theorem err_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
         rw [hR, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
         cases h) trivial
   obtain ⟨hcp, hw, hsp⟩ := exE_leaf
-  refine At2.walk hp hA wExE ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wExE ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hb1, hout, hpool⟩ := res_leaf (C := exE) rfl hA hg hL hb hm1 hw hsp hpc
   have h0 : (exE.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hR]; rfl
   have h1 : (exE.regions g)[1]? = some (c.res, 104) := by rw [hR]; rfl
@@ -225,7 +226,7 @@ theorem err_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
     ProverX64V3Clmul.Hints.VecHdrAt.of_agree hV hla, hbl⟩, hpool hP⟩, fun h _ ↦ (hLn h).of_agree hla⟩
 
 /-- **The program's end** (directive 4839): `Ok(true)` in the result, to the epilogue. -/
-theorem done_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem done_exit [LanesPin] (hp : PlacedBut 2006 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hb : Base c 4839 σ bl tb st) (hP : PoolAt c σ tb bl st.data.dmem) (hs : HeadSlots c it st.data.dmem) {y : WalkState GPow}
     {rows : List ProverAsm.Model.Trace.CountRow}
     (hpre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads y
@@ -245,7 +246,7 @@ theorem done_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
         rw [hR, List.getElem?_eq_none (by rw [baseRegions_length]; exact hr)] at h
         cases h) trivial
   obtain ⟨hws, hw, hsp⟩ := exD_leaf
-  refine At2.walk hp hA wExD ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wExD ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hb1, hout, hpool⟩ := res_leaf (C := exD) rfl hA hg hL hb hm1 hw hsp hpc
   have h1 : (exD.envAt c.k g st.data).regions[1]? = some (c.res, 104) := by
     show (exD.regions g)[1]? = _

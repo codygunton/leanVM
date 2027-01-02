@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.FailWalks
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.InDrop
@@ -43,7 +44,7 @@ open ProverAsm.Model.Segments (Prediction Arg segmentCount segMachine bounds_len
 
 open ProverX64V3Clmul.Hints (GPowHdr)
 
-open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc cond1 callsTo cZ cT
+open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meetsB leaf_pc cond1 callsTo cZ cT
   cZ_eval cT_eval)
 
 open ProverX64V3Clmul.Execute.SegRun (slot outBytes OutDropSpec)
@@ -167,7 +168,7 @@ theorem MergeFail.site [ObPin] (h : MergeFail c s t yp p n es' bl own xb σ tb d
 
 /-- **From 4345** (`MergeFail`), the blocks `xb` freed since `d` (`hrun`, no frame word written):
 every output dropped, to `Fail`; or a stop. -/
-theorem MergeFail.drop [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem MergeFail.drop [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : MergeFail c s t yp p n es' bl own xb σ tb d) (hpc : st.pc = Host.addrOf (c.k + 4345))
     (hrsp : rspOf st.data = c.R) (hdf : st.data.df = false)
@@ -202,12 +203,12 @@ theorem MergeFail.drop [ObPin] (hp : Placed code c.k) (hL : Layout c)
   have e16 : (Sym.load 0 24 8).eval (frEnv c st.data 0) = BitVec.ofNat 64 (m + 1) := by
     rw [← Nat.zero_add (m + 1), hm]
     exact frame_load (frEnv_base st.data 0) (o := 16) (fw (o := 16) h16 (by decide))
-  refine walk_meets hp enter_meets hwf (r := 0) rfl rfl hpc (frEnv_match hrsp)
+  refine walk_meetsB hp enter_meets hwf (r := 0) rfl rfl hpc (frEnv_match hrsp)
     fun sp hsp lf st1 his hl ↦ ?_
   obtain ⟨hM, -, hpc1⟩ := hl
   simp only [enterSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
   subst hsp
-  refine (dropFirst hp hX hdrop hW loopF_meets loopFRet_meets (Nat.le_refl _) hs m 0 st1 hm
+  refine (dropFirst hp hX hdrop hW (by decide +kernel) (by decide +kernel) loopF_meets loopFRet_meets (Nat.le_refl _) hs m 0 st1 hm
     (leaf_pc his rfl hpc1) ((his.reg hM (r := .rbx) (v := .load 0 32 8) (by simp)).trans e24)
     ((his.reg hM (r := .r14) (v := .load 0 24 8) (by simp)).trans e16)
     (hD.congr (fun _ ↦ Iff.rfl) (hM.dmem_eq_ro hwf his.2.2.1)
@@ -256,11 +257,11 @@ theorem drops_of_frees (hso : Sofar c σ (bl ++ own ++ xb) tb st.data.dmem) {EW 
 
 /-- **A test and its free** (`freeSp`), from directive `i` to `i'`: nothing to free (`bs = []`) or the
 block `x` points at. -/
-theorem free_step (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
+theorem free_step (hp : PlacedBut 3626 code c.k) {T : List Nat} [F : FenceAt 3626 code jumpTargets T] (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     {me : MachineData} (B : Ends.Base c.rt (c.S + WalkMem.walkFrame) 2456 c.R σ xb me)
     {EW : BitVec 64 → Prop} {ds : List Region} {σ1 : RtState}
     (D : Ends.DroppingH c.rt (c.S + WalkMem.walkFrame) c.R σ EW Ends.NoX me ds σ1 st.data)
-    (hd : ∀ x ∈ ds, x ∈ xb) {i i' : Nat} {T : List Nat} {cnd : SBool} {x : Sym}
+    (hd : ∀ x ∈ ds, x ∈ xb) {i i' : Nat} {cnd : SBool} {x : Sym}
     (hw : ∃ lv, run code jumpTargets T i failS = some lv ∧ meets lv (freeSp cnd x i') = true)
     (hpc : st.pc = Host.addrOf (c.k + i)) {bs : List Region}
     (hc : let E := Ends.denv 2456 c.R st.data [] (Host.addrOf (c.k + i')).toBitVec
@@ -269,12 +270,13 @@ theorem free_step (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + WalkMem.w
     {Q : MachineState → Prop}
     (cont : ∀ st' σ', st'.pc = Host.addrOf (c.k + i') →
       Ends.DroppingH c.rt (c.S + WalkMem.walkFrame) c.R σ EW Ends.NoX me (ds ++ bs) σ' st'.data →
-      Eventually (step1 Host.exe) Q st') :
+      Eventually (step1 Host.exe) Q st')
+    (hi : i ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) Q st := by
   dsimp only at hc
   have hwf := D.wf B hd (ex := []) (ret := (Host.addrOf (c.k + i')).toBitVec) (by simp) (by simp)
   have hm := D.dmatch (F := 2456) (ret := (Host.addrOf (c.k + i')).toBitVec) (ws := []) (by simp)
-  refine walk_meets hp hw hwf rfl (by simp [callsTo, freeSp]) hpc hm fun sp hsp lf st' his hl ↦ ?_
+  refine walk_meetsB (hi := hi) hp hw hwf rfl (by simp [callsTo, freeSp]) hpc hm fun sp hsp lf st' his hl ↦ ?_
   obtain ⟨hm', hcd, hst⟩ := hl
   simp only [freeSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
   rcases hsp with rfl | rfl
@@ -292,7 +294,7 @@ theorem free_step (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + WalkMem.w
         fun st2 σ2 hpc2 D2 _ ↦ cont st2 σ2 hpc2 D2
 
 /-- **From 4339**, the blocks `ds` freed since `me`: `end`'s block `ab` freed, then the drops. -/
-theorem failA_run [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem failA_run [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {st0 : MachineState}
     (h : MergeFail c s t yp p n es' bl own xb σ tb st0.data.dmem)
@@ -334,7 +336,7 @@ theorem failA_run [ObPin] (hp : Placed code c.k) (hL : Layout c)
       ((hds _).mp (List.mem_append_right _ hm)))).1 (hno _ hm)
 
 /-- **From `FailA`** (4339): to `Fail`, or a stop. -/
-theorem FailA.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem FailA.next [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailA c s t yp p n j es' bl own ab σ tb st) :
@@ -348,7 +350,7 @@ theorem FailA.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
     hb.at'.1
 
 /-- **From `FailB`** (4332): `start_of(r)`'s block freed, then as from `FailA`. -/
-theorem FailB.next [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem FailB.next [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (h : FailB c s t yp p n j es' bl own ab bb σ tb st) :

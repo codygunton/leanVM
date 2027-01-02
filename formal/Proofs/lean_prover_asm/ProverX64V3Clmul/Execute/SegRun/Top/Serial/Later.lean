@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Leave.End
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Again
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.ReadyFor
@@ -15,7 +16,7 @@ So a later pass starts as the first one does: at `Face44`.
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
@@ -32,7 +33,7 @@ variable [Host] {c : Ctx} {s t w yp : WalkState GPow} {p : Prediction Arg} {n i 
   {bl own buf : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState}
 
 /-- **`continue 'loops` to the loop's head.** -/
-theorem again_head (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame))
+theorem again_head (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame))
     (h : AgainAt c i w es' bl buf σ tb st) (hP : PoolAt c σ tb (bl ++ buf) st.data.dmem) : Eventually (step1 Host.exe) (Face44 c w) st :=
   (again hp hpre hL hfree h hP).mono fun _ ⟨σ', h⟩ ↦ ⟨es', bl, σ', tb, h⟩
 

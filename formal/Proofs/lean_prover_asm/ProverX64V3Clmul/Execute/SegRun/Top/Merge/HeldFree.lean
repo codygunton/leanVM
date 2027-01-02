@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldLoop
 public import ProverAsm.Runtime.X64.CallRule
@@ -407,7 +408,7 @@ private theorem end_call [ObPin] (hL : Layout c)
     exact hfr2 _ (by omega)
 
 /-- **The map's free** (`2683` to `2695`). -/
-theorem end_free [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem end_free [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEndScan (EndP c s t yp p n j es' bl own tb
         lines)
@@ -417,7 +418,7 @@ theorem end_free [ObPin] (hp : Placed code c.k) (hL : Layout c)
     Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨-, -, -, -, -, -, -, σ, ab, mb, ctrl, T, hH, hAE, hlo, hoff, hseed, hmb, g67, g68, -⟩, -⟩ :=
     id hA.p
-  refine At2.walk hp hA wEndScan ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wEndScan ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the static empty table
     exact kD st' (end_plain hL hg hA ((cond_nz hc.1).mpr rfl) hm wEndScan_mem.1 hpc
@@ -460,7 +461,7 @@ theorem held_failA [ObPin] (hL : Layout c)
   exact List.any_eq_true.mpr ⟨k, hk, bne_iff_ne.mpr hne⟩
 
 /-- **The scan's outcome** (`2695`): a failure (`kA`), or the deltas next (`kD`). -/
-theorem done_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem done_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cScanDone
       (DoneP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kA : ∀ (σ : RtState) (ab : List Region) (st' : MachineState),
@@ -489,7 +490,7 @@ theorem done_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
     show CmpOp.apply .ult .W32 (g 90) ((Sym.load 0 44 4).eval (cScanDone.envAt c.k g st.data)) = _
     rw [h90, hhl, ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.ult32 (hlo hk32)
       (hlo (wordAt4_lt hhi)) hk32 (wordAt4_lt hhi)]
-  refine At2.walk hp hA wScanDone ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wScanDone ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- short of the end: the failure
     have h1 := hcd.symm.trans hc.1
@@ -539,7 +540,7 @@ theorem done_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
 /-- **The merge's check of the next segment's first frame** (`2528` to `2698` or `4339`): the run
 stops (`hR`: an allocation failure in `Prediction::args`), fails (`kA`), or the deltas are next with
 the check passed (`kD`, `HeldOk`). -/
-theorem held_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c)
+theorem held_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c)
     (hargs : ArgsSpec c.rt (c.S + WalkMem.walkFrame - argsFrame))
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0

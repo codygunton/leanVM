@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Pool.Fixups.Probe
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldExit
 
@@ -44,12 +45,12 @@ variable {x : HX} {k F n pos stride R0 j0 : Nat} {g : Nat → BitVec 64} {st : M
   {R : MachineState → Prop}
 
 /-- **The group's position masked**, its window. -/
-theorem ar0_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar0_step [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cArgProbe0 (x.Ar0Q k F n pos stride) g st)
     (kG : x.Co cArgProbe (x.ArQ k F n pos stride) R) : Eventually (step1 Host.exe) R st := by
   obtain ⟨-, hd, -, -, -, ec, em, -, hB, h92⟩ := id hA.2.p
   obtain ⟨hI, h0, hcv, hP, hs, hh⟩ := hB
-  refine At2.walk hp hA.2 wArgProbe0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA.2 wArgProbe0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   set E := cArgProbe0.envAt x.c.k g st.data
   have ep : gOf wArgProbe0_σ0 E 96 = BitVec.ofNat 64 pos := and_pos em HE.args.lt h92
   have eB : gOf wArgProbe0_σ0 E 46 = x.ac + BitVec.ofNat 64 pos := by
@@ -75,7 +76,7 @@ theorem ar0_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     exact (BitVec.add_zero _).symm
 
 /-- **A group**: no such key (`kC`), the next group (`kN`) or a matching byte (`kD`). -/
-theorem ar_group [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar_group [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cArgProbe (x.ArQ k F n pos stride) g st)
     (kC : x.Co cCmpCells (x.CmpQ k) R)
     (kN : ∀ F' n', n = n' + 1 → x.Co cArgProbe0 (x.Ar0Q k F' n' ((pos + stride + 16) &&& x.T.mask)
@@ -103,7 +104,7 @@ theorem ar_group [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     rw [hz, decide_eq_true_eq] at h2
     rw [h2] at hbI
     exact HE.args.miss k (hP.miss hbI (Classical.byContradiction fun h ↦ h1' (hE0.mpr h)))
-  refine At2.walk hp hA.2 wArgProbe ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA.2 wArgProbe ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -169,7 +170,7 @@ theorem ar_group [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
 
 /-- **A matching byte's bucket**: the key (`kC`), another matching byte (`kD`), or none left:
 no such key, or the next group (`kN`). -/
-theorem ar_cand [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar_cand [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cArgCand (x.ArCQ k F n pos stride R0 j0) g st)
     (kC : x.Co cCmpCells (x.CmpQ k) R)
     (kN : ∀ F' n', n = n' + 1 → x.Co cArgProbe0 (x.Ar0Q k F' n' ((pos + stride + 16) &&& x.T.mask)
@@ -225,7 +226,7 @@ theorem ar_cand [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     refine ⟨?_, ⟨hv.c0, hv.c1, hv.c2, hv.n, zext8_state hv.s, hv.lt⟩⟩
     rw [HX.ar, hf]
     rfl
-  refine At2.walk hp hA.2 wArgCand ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA.2 wArgCand ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -295,7 +296,7 @@ theorem ar_cand [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
       ⟨⟨hI.congr rfl rfl, h0, hcv, hP', next_stride hs, hh⟩, next_pos ep hs HE.args.lt⟩)
 
 /-- **The whole probe** from a group, by induction on the groups left and on the bytes of a group. -/
-theorem ar_walk [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem ar_walk [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kC : x.Co cCmpCells (x.CmpQ k) R) :
     ∀ n F pos stride, x.Co cArgProbe0 (x.Ar0Q k F n pos stride) R := by
   intro n

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopBStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.CopyLoops
@@ -151,7 +152,7 @@ theorem av_step (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N) (hi : i + 1
   have hcopy := fun {T : SState} {st' : MachineState} (hT : T ∈ [wAv.S0, wAv.S1, wAv.S2])
     (hw : writesWithin T [(14, 0, 8 * 16)] = true) (hm : Match (av.envAt X.c.k g st.data) T st'.data) ↦
     C.copy (m := 16) hX av_w2 hA G (by omega) (Nat.le_refl _) hm hw (av_store _ hT)
-  refine At2.walk hX.placed hA wAv ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wAv ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (av_cond (E := av.envAt X.c.k g st.data) h228 G.idx h64' hi hc.1).1 (by decide)
     have h8 := hnx hne
@@ -216,7 +217,7 @@ theorem copy_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hcause :
   have hnz : ∀ {c : Bool}, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 227) (.var 227)) (.lit 0)).eval
       ((am.withRet 4923).envAt X.c.k g st.data) = c → c = false → g 227 ≠ 0#64 := fun hc hb h0 ↦
     absurd ((cond_nz hc).1 h0) (by rw [hb]; decide)
-  refine At2.walkRet hX.placed hA free_Am wAm 4923 ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
+  refine At2.walkRetB hX.placed hA free_Am wAm 4923 ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (hR _ (.of_raw hpc.1 (by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi _ am_rdi]; exact (by decide : BitVec.ofNat 64 8 ≠ 0))
         (hcause ((cond_nz hc.1).2 rfl)))), fun

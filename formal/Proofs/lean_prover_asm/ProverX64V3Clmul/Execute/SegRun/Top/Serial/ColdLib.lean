@@ -40,6 +40,7 @@ theorem ColdStart.stay (h : ColdStart I c P σ σ1 off line lv tb d d1) (h1 : ¬
 /-- **What the passes and the dispatches take, in the one context after the pool's setup.** -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.CallLib.cold (L : CallLib c tls cell off' Sd)
     (h : ColdStart I c P σ σ1 off line lv tb d d1) : CallLib (coldCtx c P σ1 (coldLines line) lv tb d1) tls cell off' Sd where
+  code := L.code
   join := L.join.fresh h.start (fun _ h1 h2 h3 ↦ h.stay h1 h2 h3) (fun p hp hq ↦ h.step.move.hole p hp (h.before.hole p hp hq)) h.entry
   walk := L.walk
   merge := L.merge

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.CopyTwo
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.RetKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoMod
@@ -170,7 +171,7 @@ theorem two_ret [LanesPin] (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e :
     rw [h1] at hcnt
     exact absurd hcnt (Nat.ne_of_lt hI.pos)
   obtain ⟨hrsp, hrdi, hok, hcv, hlim, -⟩ := t3_malloc
-  refine At2.walkRet G.placed hA hS wW3 392
+  refine At2.walkRetB G.placed hA hS wW3 392
     ⟨fun _ ↦ trivial, fun hc ↦ absurd htag (tag_ne hc.2.1), fun _ ↦ trivial, fun hc ↦ absurd rfl (hbt hc.2.1),
       fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.2.1), fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.2.1),

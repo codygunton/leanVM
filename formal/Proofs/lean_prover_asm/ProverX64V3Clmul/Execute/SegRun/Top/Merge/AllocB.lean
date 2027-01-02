@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAStep
 public import ProverAsm.Runtime.X64.CallRule
@@ -95,7 +96,7 @@ variable [Host] {c : Ctx}
 /-- **`wSteps`'s step** from `cSteps` (ghosts `g`): with the steps' sum (`stepsSum`) past
 `2 ^ 27` the machine is at `cFailA` (`k0`); else with no streams (`g 52 = 0`) at `cCmp` (`k1`),
 with some it calls `__rust_alloc` (`k2`, the call's leaf); memory changed only in `limS`. -/
-theorem steps_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem steps_step (hp : PlacedBut 3626 code c.k) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P g st c.rel) {R : MachineState → Prop}
     (k0 : ∀ st' : MachineState, 134217728 < (stepsSum.eval (cSteps.envAt c.k g st.data)).toNat →
@@ -117,7 +118,7 @@ theorem steps_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineDa
       (SBool.cmp .eq .W64 stepsSum (.lit 134217728)).not).eval E = b → b = false →
       (stepsSum.eval E).toNat ≤ 134217728 := fun hc hb ↦
     Nat.le_of_not_lt fun h ↦ absurd ((cond_over hc).mp h) (by rw [hb]; decide)
-  refine At2.walk hp hA wSteps ⟨trivial, trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wSteps ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4339` (`cFailA`): past `MAX_STEPS`
     exact k0 st' ((cond_over hc.1).mpr rfl) hm (hm.sameOutside_within hA.wf wSteps_within.1) hpc
@@ -306,7 +307,7 @@ variable [Host] {c : Ctx}
 `73`) stops the run (`R` holds at a stop: `hR`); otherwise, `len` the ghost `52`, the machine is at
 `cVecB16` for `len ≥ 17` (`k16`), `cVecB4` for `5 ≤ len < 17` (`k4`) or `cOneB` for `len < 5`
 (`k1`), `B ≠ 0`, memory as at `cAllocB`. -/
-theorem allocB_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem allocB_step (hp : PlacedBut 3626 code c.k) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB P g st c.rel) {σ : RtState}
     {lv : List Region} {tb : Option GPowHdr} (hso : Sofar c σ lv tb st.data.dmem)
@@ -335,7 +336,7 @@ theorem allocB_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineD
       (SBool.cmp .ult .W64 (.var 52) (.lit k)).not.eval E = b → (k ≤ (g 52).toNat ↔ b = true) :=
     fun hk hc ↦ cond_ge hk hc
   obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop5086_ok
-  refine At2.walk hp hA wAllocB ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wAllocB ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `5086`: `B` null, a stop entry

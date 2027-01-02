@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.OkRet
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Cmp
@@ -79,7 +80,7 @@ theorem f2_call (hX : X.Ok) (hargs : Args.ArgsSpec X.c.rt (X.c.S + walkFrame - a
   have hA' := At2.withRet hA free_F2 1368
   have hS' : X.c.S + walkFrame - argsFrame + argsFrame = X.c.S + walkFrame :=
     Nat.sub_add_cancel (Nat.le_trans (by decide : argsFrame ≤ walkFrame) (Nat.le_add_left _ _))
-  refine At2.walkRet hX.placed hA free_F2 wF2 1368 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkRetB hX.placed hA free_F2 wF2 1368 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hg := hA.p.1.base hX
   have h0 : ((f2.withRet 1368).envAt X.c.k g st.data).regions[0]? = some (X.c.R - 8#64, 2456) :=
     (base_get (B := f2.withRet 1368) (ws := []) hg rfl (by decide)).trans rfl
@@ -150,7 +151,7 @@ theorem ta0_walk (hX : X.Ok) (hA : X.At ta0 nb (ArgT p k nb) g st)
     (kT : ∀ g' st', X.At ta nb (ArgT p k nb) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, ctrl, T, hD, hrep, h253, h254, h255⟩ := hA.p
-  refine At2.walk hX.placed hA wTa0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hX.placed hA wTa0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hw := edgeOk2_writes ok_Ta0.1
   have hq : ∀ σ', Since X.c X.tb (X.bl ++ X.own) X.σ0 X.d0 nb σ' st'.data.dmem → TabD ctrl T nb st'.data.dmem :=
     fun σ' hS' ↦ hD.keep hX hS hS' fun y hy q hq ↦ Px.leaf_keep hX hA (ws0 := []) rfl hm hw (by decide) hy hq

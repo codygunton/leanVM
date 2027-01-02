@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldArgs
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldStep
@@ -107,7 +108,7 @@ private theorem gMap_keep {E : Env} {d : MachineData} {i : Nat} (h1 : i ≠ 67) 
 
 /-- **The fourth check's map** (`2528` to `2543`), output `j` not the last: `Prediction::args(b)`'s
 contract from `HeadB` (`HeadB.argsPre`, `HeadB.argsPost`); a stop of the call stops the run (`hR`). -/
-theorem held0_args [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem held0_args [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hargs : ArgsSpec c.rt (c.S + WalkMem.walkFrame - argsFrame)) (hg : BaseG c it g)
     (hne : j + 1 ≠ segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cHeld0
@@ -131,7 +132,7 @@ theorem held0_args [ObPin] (hp : Placed code c.k) (hL : Layout c)
   obtain ⟨_, -, -, hbs, -, -, h72⟩ := hH.bounds
   have hblt : bnd n c.threads j < 2 ^ 64 := wordAt8_lt (hbs (j + 1) (by omega))
   obtain ⟨nx, hn1, hn2, hnW⟩ := hH.nextAt h176
-  refine At2.walk hp hA wHeld0 ⟨trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wHeld0 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   · -- the last segment
     have hc1 : (SBool.cmp .eq .W64 (.load 0 248 8) (.load 0 80 8)).eval

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAStep
 
@@ -72,7 +73,7 @@ theorem head0_stepsP [ObPin] (hL : Layout c) (hM : MergeHead c s t yp p n j es' 
 (`head0_stepsP`), else `__rust_alloc` (`mergeHead_toA`) and the copy loops (`allocA_toSteps`,
 the ghosts past the call `BaseG` by `baseG_of_low`); a null result stops the run (`hR`). The
 workers' lines off the function's blocks (`hlo`) and live (`hlines`): from `MergeHead`'s caller. -/
-theorem mergeHead_toSteps [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem mergeHead_toSteps [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hM : MergeHead c s t yp p n j es' bl own σ tb st)
     (hlo : LinesOffLv c.threads lines (bl ++ own))

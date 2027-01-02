@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvRead
 
 /-!
@@ -60,7 +61,7 @@ theorem EvM.toFail [ObPin] (hL : Layout F.c) (h : EvM F A [] (v :: l) m mo g st)
     hobj⟩, hA'⟩
 
 /-- **`Unwritten a`** from its read: the next event's head with the same memory (`kL`), or the failure (`kF`). -/
-theorem evU_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {a : Nat} (h : EvS F cEv (.unwritten a :: l) m g st)
+theorem evU_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) {a : Nat} (h : EvS F cEv (.unwritten a :: l) m g st)
     (hv : EventAt st.data.dmem (g 46) (.unwritten a)) (hr : EvReg F.c (l.length + 1) (g 46) st.data)
     (h13 : reg st.data .r13 = g 46 + 8#64) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →
@@ -87,7 +88,7 @@ theorem evU_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) {a : Nat} (h
         exact (Bool.not_not _).symm)
     rw [h', Bool.not_eq_true']
   obtain ⟨-, -, -, q13, q14, -, hw2⟩ := wCl3189_f0
-  refine At2.walk hp h2.at2 wCl3189 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3189 ⟨trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
   · -- unwritten or linked: the next event
     have hst : (m.cells a).state ≠ .written := fun e ↦ absurd ((tst hc3.1).mp e) (by decide)

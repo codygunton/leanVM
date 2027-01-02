@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A1
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.CopyOne
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.PassRows
@@ -113,7 +114,7 @@ theorem iter1_curs (G : Lib c) (hcont : Cont c s) (hE : ContE c s es') (hcl : s.
   have h63 : g 63 = hs.ptr := BitVec.eq_of_toNat_eq
     ((run_ghost (j := 63) (o := 8) hA h4' (List.mem_append_right _ (by simp))).2.symm.trans w8.2)
   obtain ⟨hw, hrsp, hdi, hok, hcv⟩ := w2n_leaf
-  refine At2.walk G.placed hA wW2n ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
+  refine At2.walkB G.placed hA wW2n ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   have hrdi : (reg st1.data .rdi).toNat = 8 * t.2.1.streams.size := by
     have e1 : reg st1.data .rdi = BinOp.apply .mul .W64 (g 64) (BitVec.ofNat 64 8) := hm1.regs .rdi _ hdi
     rw [e1]

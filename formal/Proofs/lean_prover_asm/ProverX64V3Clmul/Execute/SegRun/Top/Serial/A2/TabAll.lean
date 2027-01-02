@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.TabCell
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
 
@@ -96,13 +97,13 @@ theorem fr_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame))
     have hlt : T.mask < 2 ^ 64 := by have := hD.size h0 hS; omega
     have noA := noblk_a (E := (fr.withRet 1450).envAt X.c.k g st.data) h0 hlt h254
     have noB := hD.noblk_b (E := (fr.withRet 1450).envAt X.c.k g st.data) h0 hS h254
-    refine At2.walkRet hX.placed hA free_Fr wFr 1450 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+    refine At2.walkRetB hX.placed hA free_Fr wFr 1450 ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
       ⟨fun st' ⟨_, hc, _⟩ ↦ absurd hc.1 noA, fun st' ⟨_, hc, _⟩ ↦ absurd hc.1 noB, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     refine (Px.free (B := fr1) (xb' := []) (Q' := fun _ _ ↦ True) (b := tabBlk 40 ctrl T.mask) hX hfree hA' rfl rfl rfl
       (bd := []) rfl (fun q hq ↦ absurd hq List.not_mem_nil) hm ok_Fr_1450.2.2.1 hpc free_nil ok_Fr_1450.1 ok_Fr_1450.2.1
       (by decide) List.mem_cons_self ((hm.regs _ _ ok_Fr_1450.2.2.2).trans (hD.blk_eval h0 hS h253 h254)) List.nodup_nil
       (fun x ↦ by simp) fun _ _ _ _ ↦ trivial).bind fun st2 h2 ↦ ?_
-    refine At2.walk hX.placed h2 wFr1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    refine At2.walkB hX.placed h2 wFr1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     exact kE _ st' (Px.next0 (B := fe) (ws0 := []) (bd := []) hX h2 rfl rfl rfl rfl rfl
       (fun q hq ↦ absurd hq List.not_mem_nil) hm hpc free_nil ok_Fr1.1 ok_Fr1.2 (fun q hq ↦ absurd hq List.not_mem_nil)
       (fun q hq ↦ absurd hq List.not_mem_nil) fun _ _ _ _ ↦ trivial)

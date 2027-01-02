@@ -81,7 +81,7 @@ theorem warm_from {J : MachineState → Prop} {pg : Nat → BitVec 64} {r : Prep
     exact F.drain
   have ro : ∀ q, RoByte c q → QuietRo (site c { P with Sd := S + workerFrame, off := off } σ l st.data.dmem) q := fun q hq ↦ ro_quiet so A' hh' h0 L0.finish.ro hq
   refine ⟨⟨_, l, A', hh', h0, hcell, rfl, rfl⟩, fun h2 ↦ ready_not_uninit A'.ready h2, ?_⟩
-  refine (Prep.launch_joined_at hJ hcl L0.join.lib.placed L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
+  refine (Prep.launch_joined_at hJ hcl L0.code L hs.counts AS hh'.wr (fun _ ↦ ⟨hh'.fit, hh'.named⟩) rfl F.budget hdr ro (fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1)
     (fun q hq ↦ A'.ctx.stat (.inl (.inl ?_))) hbx).mono fun st' h ↦ h.imp_right fun h ↦ h.events hls
   rw [hE] at hq
   exact hq
@@ -110,7 +110,7 @@ theorem head_launched (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (
   refine (pass_ready L0.join L0.walk hs.sizes hw hp h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨es, bl0, own0, σ0, tb, hR, hP⟩
   · exact .done _ (.inl h1)
-  refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st2 h2 ↦ h2.imp_right fun ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ ↦ ?_
+  refine (Prep.ready_toLaunch L0.code hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st2 h2 ↦ h2.imp_right fun ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ ↦ ?_
   exact ⟨es, bl, own, σ, tb, ob, LaunchedAt.seed ⟨_, _, _, _, it, bp, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ hL hs.counts, hP1⟩
 
 /-- **From the loop's head (44) to the join (2131)** for the pass that the model has: at the launch the values, and from there the join with them. -/

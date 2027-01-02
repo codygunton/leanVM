@@ -105,7 +105,7 @@ theorem onceRuns_of_libs_for {A : MemWalkKit → Prop} {tb : BitVec 64} {J : Mac
       have hr : c.rt = rt := (h.1.elim fun _ hr ↦ hr.from.rt).trans a4
       rw [hr, ht]
       exact h2 (h.1.elim fun _ hr ↦ hr.pool_cold hw)
-  exact ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩,
+  exact ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.code, h.2.1.join.lib.layout, h.2.1.finish.reads⟩,
     segRun_joins_at hG K (fun _ h ↦ h) (fun {c} _ ↦ keep c) (fun h ↦ (hP h).2) ⟨hE.ready, L, F⟩ hE.pre (by rw [a4, ht]; exact hc)
       (a5 ▸ hS) hE.pool hE.loop⟩
 

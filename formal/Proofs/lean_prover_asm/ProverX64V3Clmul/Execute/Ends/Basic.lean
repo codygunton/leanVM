@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.PlacedBut
 public import ProverX64V3Clmul.Execute.Ends.BasicTail
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Contract
 public import ProverX64V3Clmul.Execute.LoopEnv
@@ -126,6 +127,17 @@ theorem walk_meets [Host] {code : List Directive} {jt : List (Nat × Nat)} {k : 
     Eventually (step1 Host.exe) R st := by
   obtain ⟨lv, hrun, hmt⟩ := hw
   exact walk_cases hpl hrun hwf (retOk_of_meets hret hmt hc) hpc hm fun lf hlf st' h ↦
+    let ⟨sp, hsp, his⟩ := meets_mem hmt lf hlf
+    cont sp hsp lf st' his h
+
+/-- `walk_meets` where the function is placed but for the directive `c`, to which the walk does not come. -/
+theorem walk_meetsB [Host] {code : List Directive} {jt : List (Nat × Nat)} {c k : Nat} (hpl : PlacedBut c code k) {cuts : List Nat} [F : FenceAt c code jt cuts] {i r : Nat} {S : SState} {sps : List LSpec}
+    (hw : ∃ lv, run code jt cuts i S = some lv ∧ meets lv sps = true) {env : Env} (hwf : env.WFRo) (hret : env.ret = (Host.addrOf (k + r)).toBitVec) (hc : callsTo r sps = true)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
+    (cont : ∀ sp ∈ sps, ∀ (lf : Leaf) st', LeafIs lf sp → lf.Holds env k st' → Eventually (step1 Host.exe) R st')
+    (hi : i ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) : Eventually (step1 Host.exe) R st := by
+  obtain ⟨lv, hrun, hmt⟩ := hw
+  exact hpl.walkFrom hi hrun hwf (retOk_of_meets hret hmt hc) hpc hm fun lf hlf st' h ↦
     let ⟨sp, hsp, his⟩ := meets_mem hmt lf hlf
     cont sp hsp lf st' his h
 

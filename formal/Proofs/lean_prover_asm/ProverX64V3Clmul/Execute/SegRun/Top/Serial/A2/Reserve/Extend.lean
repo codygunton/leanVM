@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EnsureStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.TabCell
@@ -119,7 +120,7 @@ theorem to_ready (hL : Layout c) (hg0 : BaseG c it gS) {A : Cut2}
       False.elim
 
 /-- **`g.grow_to(reach)`** (1867 to 1873). -/
-theorem extend_step (hp : NativeRustcX64.Placed SegmentsRun.code c.k) (hpre : EntryPre c) (hL : Layout c)
+theorem extend_step (hp : PlacedBut 2006 SegmentsRun.code c.k) (hpre : EntryPre c) (hL : Layout c)
     (hK : Merge.KitImage c) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hg0 : BaseG c it gS)
     (hext : MemExtendHoleSpec c.rt (c.S + walkFrame)) (hstop : ∀ st', AllocAbort st' → R st') {r : Nat}
@@ -159,7 +160,7 @@ theorem extend_step (hp : NativeRustcX64.Placed SegmentsRun.code c.k) (hpre : En
     show (!CmpOp.apply .ult .W64 (BinOp.apply .shr .W64 (g 204) (BitVec.ofNat 64 6)) (Sym.eval _ (.load 3 64 8))) = _
     rw [ProverX64V3Clmul.Execute.SegWalk.Arith.Back.Get.load_of h3 hsz, h204, hshr,
       ult64 (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hr64) hsz64]
-  refine At2.walkRet hp hA ok_Rz_4363.2.2.2.2.2.2.1 wRz 4363 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
+  refine At2.walkRetB hp hA ok_Rz_4363.2.2.2.2.2.2.1 wRz 4363 ⟨fun _ ↦ rfl, fun _ ↦ trivial, trivial⟩
     ⟨fun st1 ⟨hm1, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `GPow::extend`
     have hle : y.1.g.strides.size ≤ r / stride := by

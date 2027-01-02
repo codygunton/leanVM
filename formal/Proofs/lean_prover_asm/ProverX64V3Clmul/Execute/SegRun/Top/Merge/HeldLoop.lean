@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldArg
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldOver
 
@@ -91,7 +92,7 @@ variable {x : HX} {k : Nat} {g : Nat → BitVec 64} {st : MachineState} {R : Mac
     k < x.hi ∧ ¬ HeldOk x.c x.p x.n x.j x.yp)
 
 /-- **The comparison**: the next cell (`kL`) or the scan's end at a difference (`kE`). -/
-theorem cmp_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem cmp_step [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cCmpCells (x.CmpQ k) g st) (kE : x.Co cEndScan x.EndQ R)
     (kL : x.Co cHeldLoop (fun g _ ↦ x.Lp (k + 1) g) R) : Eventually (step1 Host.exe) R st := by
   obtain ⟨-, -, -, -, -, -, -, -, hI, h1, h2⟩ := id hA.2.p
@@ -121,7 +122,7 @@ theorem cmp_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
       show k < x.lo + (x.hi - x.lo)
       have := hI.1.2.2.1
       omega⟩)
-  refine At2.walk hp hA.2 wCmpCells
+  refine At2.walkB hp hA.2 wCmpCells
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
@@ -162,7 +163,7 @@ theorem cmp_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
 
 /-- **The loop's head**: the end (`kE`), or cell `k`: the overlay's probe (`kO`), the arguments' if
 the overlay is empty (`kA`), the comparison if both are (`kC`). -/
-theorem loop_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem loop_step [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cHeldLoop (fun g _ ↦ x.Lp k g) g st) (kE : x.Co cEndScan x.EndQ R)
     (kO : ∀ n, x.Co cOvProbe0
       (x.Ov0Q k (x.OT.mask + 1) n (foldHash k &&& x.OT.mask) 0) R)
@@ -196,7 +197,7 @@ theorem loop_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     rw [hlen, decide_eq_true_eq] at h
     rw [HX.ov, HE.overE h k]
     rfl
-  refine At2.walk hp hA.2 wHeldLoop ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA.2 wHeldLoop ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the end: every cell equal
@@ -257,7 +258,7 @@ theorem loop_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     rw [eval_foldS hkey hk32, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (foldHash_lt k)]
 
 /-- **The scan** from its head, by induction on the cells left. -/
-theorem loop_walk [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
+theorem loop_walk [ObPin] (hp : PlacedBut 3626 code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kE : x.Co cEndScan x.EndQ R) :
     ∀ N k, x.fin - k < N → x.Co cHeldLoop (fun g _ ↦ x.Lp k g) R := by
   intro N
@@ -293,7 +294,7 @@ variable {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : Nat}
   {lines : Nat → BitVec 64 × Nat} {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The scan of `held`'s cells** (`2543` to `2683`), output `j` not the last. -/
-theorem held_scan [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem held_scan [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hne : j + 1 ≠ segmentCount n c.threads)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cArgsRet
       (MapP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
@@ -331,7 +332,7 @@ theorem held_scan [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
     refine kE g' st' hg' { h with p := ⟨hM, k, x.hi, h1, h2, ?_, h3⟩ }
     rw [hd]
     exact HE.hiW
-  refine At2.walk hp hA wArgsRet ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wArgsRet ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact HX.loop_walk (x := x) hp hL HE kE' _ x.lo (Nat.lt_succ_self _) _ st'
     (HX.next (B := cHeldLoop) hL hX hm wArgsRet_mem (rest := []) (ro := []) (al := []) rfl rfl rfl
         rfl

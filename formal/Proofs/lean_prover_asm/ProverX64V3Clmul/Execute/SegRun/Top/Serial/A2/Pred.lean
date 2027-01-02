@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.CursorVal
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopAWin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.CopyLoops
@@ -270,7 +271,7 @@ theorem bo_step (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) �
       ⟨oneK, fun x hx ↦ bo_store T hT j hj x hx, by
         obtain rfl : j = 0 := by omega
         exact oneK_eval _⟩
-  refine At2.walk hX.placed hA wBo ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wBo ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne' := mt (bo_cond (E := bo.envAt X.c.k g st.data) hK.cnt h248 h64 hi hc.1).1 (by decide)
     obtain ⟨hF, hF1, hl⟩ := hst List.mem_cons_self (edgeOk2_writes ok_Bo.1) hm
@@ -360,7 +361,7 @@ theorem bv_step (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) �
       show CmpOp.apply .eq .W64 (g 316) (reg st.data .rax) = _
       rw [hK.cnt, hr.2, eq64 h64 (by omega)]
     rw [← hc, e', decide_eq_true_eq]
-  refine At2.walk hX.placed hA wBv ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hX.placed hA wBv ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne' := mt (bv_cond (E := bv.envAt X.c.k g st.data) hr.1 h244 h64' hi hc.1).1 (by decide)
     obtain ⟨hF, hF1, hl⟩ := hst List.mem_cons_self (edgeOk2_writes ok_Bv.1) hm

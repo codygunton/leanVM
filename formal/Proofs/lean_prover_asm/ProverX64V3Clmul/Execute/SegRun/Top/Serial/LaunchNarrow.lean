@@ -22,7 +22,7 @@ theorem RunStops.narrow [Host] {Stp : MachineState → Prop} {c : Ctx} {tls cell
     (hst : ∀ st, AllocAbort st → Stp st) : RunStops Stp c where
   serial hc h := hst _ (h.abort fun ⟨_, he⟩ ↦ herr _ (he.run hc))
   next hs := fun ⟨_, _, _, _, _, _, _, _, _, _, hA, hsi, hls, hob⟩ ↦
-    (ran_next L.join.lib L.merge L.drop L.finish hA hsi hls hob hs).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ hst _ (h.abort fun h ↦ h hb))
+    (ran_next L.code L.join.lib L.merge L.drop L.finish hA hsi hls hob hs).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ hst _ (h.abort fun h ↦ h hb))
 
 end
 

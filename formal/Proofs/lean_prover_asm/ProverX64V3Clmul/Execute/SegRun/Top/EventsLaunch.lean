@@ -90,7 +90,7 @@ theorem libs_of_entry (hRC : RuntimeContracts c.rt S0 Sw tls cell off) (h : SegR
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact h.walk b hb) hS
-  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by scode)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hfit hro hrd,
+  exact ⟨.of_contracts hp J W hRC h.merge (h.finish hx) (h _ (by scode)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hfit hro hrd,
     .of_contracts hRC hdf.pool rfl (h _ (by scode)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 henv⟩
 
 /-- **P.06, clause 2** (changed form). From `segments::run`'s entry, or from the loop's head of a later pass, the machine reaches the launch (2006) with `LaunchSeed` and the pool as `PoolAt` says, or ends at a failed allocation.

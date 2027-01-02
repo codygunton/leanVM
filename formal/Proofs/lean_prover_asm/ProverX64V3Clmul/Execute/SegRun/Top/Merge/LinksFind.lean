@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksProbe
 
 /-!
@@ -85,7 +86,7 @@ theorem LX.Mc.cut (hL : Layout X.c) (hX : X.S) (h : X.Mc s F n pos stride R0 j0 
 
 /-- **A group** (`2882`): a matching byte (`kC`), the next group (`kN`), no such key with a slot free (`kM`) or
 without (`kF`). -/
-theorem LX.Ml.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Ml s F n pos stride st)
+theorem LX.Ml.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Ml s F n pos stride st)
     (kC : ∀ R0 st', X.Mc s F n pos stride R0 0 st' → Eventually (step1 Host.exe) R st')
     (kN : ∀ F' n' st', n = n' + 1 → X.Ml s F' n' ((pos + stride + 16) &&& s.g.mask) (stride + 16) st' →
       Eventually (step1 Host.exe) R st')
@@ -126,7 +127,7 @@ theorem LX.Ml.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.
     rw [h2] at hbI
     exact h.inn.missing (h.pr.miss hbI (Classical.byContradiction fun h ↦ h1' (hE0.mpr h)))
   obtain ⟨l0, l1, ⟨l2, v2⟩, l3, v3, v3'⟩ := wMlProbe_leaf
-  refine At2.walk hp hA wMlProbe ⟨rfl, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wMlProbe ⟨rfl, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no such key, no slot free
@@ -179,7 +180,7 @@ theorem LX.Ml.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.
 
 /-- **A matching byte's bucket** (`2894`): the key (`kH`), another matching byte (`kC`), or none left: the next
 group, no such key. -/
-theorem LX.Mc.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Mc s F n pos stride R0 j0 st)
+theorem LX.Mc.step (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.Mc s F n pos stride R0 j0 st)
     (kH : ∀ I st', X.Hit s I st' → R st')
     (kC : ∀ R1 j1 st', 16 - j1 < 16 - j0 → X.Mc s F n pos stride R1 j1 st' → Eventually (step1 Host.exe) R st')
     (kN : ∀ F' n' st', n = n' + 1 → X.Ml s F' n' ((pos + stride + 16) &&& s.g.mask) (stride + 16) st' →
@@ -243,7 +244,7 @@ theorem LX.Mc.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.
     rw [h2] at hb1
     exact h.inn.missing (h.pr.miss hb1 (Classical.byContradiction fun h ↦ h1' (hE0.mpr h)))
   obtain ⟨l0, ⟨l1, v1, v1'⟩, l2, l3, l4, v4⟩ := wMlCand_leaf
-  refine At2.walk hp hA wMlCand ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wMlCand ⟨trivial, trivial, rfl, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the key
@@ -300,7 +301,7 @@ theorem LX.Mc.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.
       exact next_stride ((congrArg BitVec.toNat g75).trans h.rdx)
 
 /-- **The whole probe** from a group: the key's bucket, no such key with a slot free, or without. -/
-theorem LX.find_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (kH : ∀ I st', X.Hit s I st' → R st')
+theorem LX.find_walk (hp : PlacedBut 3626 code X.c.k) (hL : Layout X.c) (hX : X.S) (kH : ∀ I st', X.Hit s I st' → R st')
     (kM : ∀ st', X.Miss s st' → R st') (kF : ∀ st', X.NoRoom s st' → R st') : ∀ n F pos stride st,
     X.Ml s F n pos stride st → Eventually (step1 Host.exe) R st := by
   intro n

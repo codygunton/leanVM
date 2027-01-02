@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverAsm.Model.Segments.PassSteps
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.EntryHead
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Later
@@ -19,7 +20,7 @@ The call is one of a family `G` (`Turns`): a dispatch that sets the pool up goes
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverAsm.Model.Execute (WalkState maxSteps)
 open ProverAsm.Model.Hints (GPow)

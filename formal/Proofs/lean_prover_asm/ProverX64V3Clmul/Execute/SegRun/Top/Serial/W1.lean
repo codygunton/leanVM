@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.WalkMem.CellStore
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.NoReady
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.RetKit
@@ -57,7 +58,7 @@ variable [Host] {c : Ctx} {it : BitVec 64} {g : Nat → BitVec 64} {σ : RtState
   {es' : List ProverAsm.Model.Trace.Emit}
 
 /-- **From the first walk's return** (directive 56) to the epilogue, or to 66 at a mark. -/
-theorem w1_next [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
+theorem w1_next [LanesPin] (hp : PlacedBut 2006 code c.k) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
     (hcl : s.1.Clean) (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
     {lim : List (Nat × Nat × Nat)} {d : DataMem}
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w1
@@ -88,7 +89,7 @@ theorem w1_next [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hcont : Cont 
     rw [hw] at hwk
     have hwk' : Walk (execInterp c.plan) .first s (.error e) := hwk
     rw [hw] at htag
-    refine At2.walk hp hA wW1x ⟨trivial, trivial, trivial, trivial, trivial⟩
+    refine At2.walkB hp hA wW1x ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.1) htag,
         fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.1) htag,
         fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.1) htag, trivial⟩
@@ -109,7 +110,7 @@ theorem w1_next [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hcont : Cont 
       have h47 := run_ghost (j := 47) (o := 272) hA h4 (List.mem_append_right _ (by simp))
       rw [← h47.2, WalkMem.wordOf_eight_mod]
       exact (run_words hpre).1
-    refine At2.walk hp hA wW1x ⟨trivial, trivial, trivial, trivial, trivial⟩
+    refine At2.walkB hp hA wW1x ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.1), fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
         fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, trivial⟩
     · -- the program's end

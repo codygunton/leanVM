@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Head
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.Ends
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred.RatTab
@@ -134,7 +135,7 @@ end
 
 section
 variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g : Nat → BitVec 64}
-  {st : MachineState} {k1 k2 : Cell} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
+  {st : MachineState} {k1 k2 : Cell} (hp : PlacedBut 2006 code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
   (hfree : FreeSpec c.rt (c.S + walkFrame)) {R : MachineState → Prop} (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st')
   (ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (step1 Host.exe) R st')
   (kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' → Eventually (step1 Host.exe) R st')
@@ -161,7 +162,7 @@ theorem pv_step (h : AtP c X pv o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o C
       by rw [b32_lit, hk0.1], hc1.lt, by rw [hk0.1]; decide⟩
   have hu : touched k2 = false := by unfold touched; rw [hk0.1, hk0.2]; rfl
   clear hk2
-  refine At2.walk hp h.held.at2 wPv ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h.held.at2 wPv ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have ho := h.lastT hM hc'.1
@@ -231,7 +232,7 @@ theorem pc2_step (h : AtP c X pc2 o a σ g st) (hc1 : C1 k1 g) (e1 : X.f1.getD o
           ((ev s1).trans h.loop.g156) ((ev s2).trans h.loop.g157) h.loop.args rfl rfl rfl).1.tab hpre hL)
         ⟨hia, (ev s3).trans hc1.w0, (ev s4).trans hc1.w1, (ev s5).trans hc1.w2, (ev s8).trans l1, (ev s9).trans l2,
           (ev s7).trans l3, (ev s6).trans (hc1.n.trans (by rw [hia.2.2])), l6, isW_eval h186⟩
-  refine At2.walk hp h.held.at2 wPc2
+  refine At2.walkB hp h.held.at2 wPc2
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_, fun st' ⟨hm, hc', hpc⟩ ↦ ?_,

@@ -85,7 +85,7 @@ theorem joinedCut_of (L : CallLib c tls cell off Sd) (hs : LoopBy s) (hp : ∃ v
   cases Walk.det hv.walk hv'.walk
   cases ProverAsm.Model.Segments.prep_det hv.prep hv'.prep
   subst e
-  exact ⟨es, bl, own, σ, tb, ob, hA, hsi, hls, hob, fun s' w gs z hr hm hz ↦ finish_frame L.merge L.join.lib.placed L.join.lib.facts hA hs.sizes.links hob hr hm hsi hz⟩
+  exact ⟨es, bl, own, σ, tb, ob, hA, hsi, hls, hob, fun s' w gs z hr hm hz ↦ finish_frame L.merge L.code L.join.lib.facts hA hs.sizes.links hob hr hm hsi hz⟩
 
 /-- The claims of the call that goes on after a dispatch, with each allocation failure and `resume_unwind` as the stops. -/
 theorem claims_wide (F : LaunchLib c off S) : ∀ c', GoesOn c off c' → Prep.ClaimRuns Prep.JoinStop c' S := by
@@ -125,7 +125,7 @@ theorem cuts_of_ready_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : ∀
     (h : Face1873 c s st) : Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ t yp p n, DispatchCuts Stop off c s t yp p n st') st := by
   obtain ⟨t, yp, p, n, es, bl0, own0, σ0, tb, hR, hP⟩ := h
   have hL := L0.join.lib.layout
-  refine (Prep.ready_toLaunch L0.join.lib.placed hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
+  refine (Prep.ready_toLaunch L0.code hL F.own L0.merge.alloc L0.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩
   · exact .inl h
   exact .inr ⟨t, yp, p, n, cuts_of_launch_at hJ hcl h1 h2 L0 F hs ⟨es, bl, own, σ, tb, _, _, _, _, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩⟩
@@ -142,7 +142,7 @@ theorem segRun_cuts {S0 : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 :
     (herr : ∀ e, ¬ c.Run' c.x0 (.error e)) :
     Eventually (step1 Host.exe) (fun st ↦ AtRet c st ∨ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st) ⟨c.m0, Host.addrOf c.k⟩ := by
   refine (segRun_all (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (Stop := fun st ↦ AllocAbort st ∨ ∃ s t yp p n, LoopBy s ∧ DispatchCuts Stop off c s t yp p n st)
-    (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
+    (fun h ↦ h ▸ L.code) (fun h ↦ h ▸ L.join) ⟨fun {c' s st} hc' hs h ↦ ?_, fun {c' s st} hc' hs h ↦ ?_⟩ (fun _ ↦ bounds_keep) rfl hpre (fun h ↦ h ▸ L.merge.memcpy) (fun h ↦ h ▸ L.drop) hc hS
     L.finish.tls.symm hpool ⟨hx, hx'⟩).mono fun _ h ↦ h.imp_left fun ⟨_, e, h⟩ ↦ e ▸ h
   · exact turns_serial (G := (· = c)) (I := fun s ↦ LoopBy s ∧ ShortBy s) (fun h ↦ h ▸ L.join) (fun h ↦ h ▸ L.walk) (fun h ↦ ⟨h.1.sizes, h.2⟩)
       (fun {c1 s1 st1} e hcont h ↦ h.elim .inl fun ⟨⟨er, he⟩, _⟩ ↦ (herr er (by subst e; exact he.run hcont)).elim) hc' hs h

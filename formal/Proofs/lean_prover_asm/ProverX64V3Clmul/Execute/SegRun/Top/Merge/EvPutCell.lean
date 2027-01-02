@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import Elf.X64.Sym.ReplaceLow
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvPut
 
@@ -117,7 +118,7 @@ theorem EvM.frameWord [ObPin] {A : Cut2} {xb : List Region} (h : EvM F A xb l m 
 
 /-- **`Put a w`'s cell**, from its page's slot: the next event with the word stored (`kL`); `Mem::spread`'s block, the
 cell linked (`kS`); or `Mem::conflict`'s, the replay failing (`kC`). -/
-theorem putCell_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {w : E}
+theorem putCell_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (hK : KitImage F.c) {w : E}
     (h : EvM F (evPg 3120 .rax) [] (v :: l) m mo g st) (hlt : a < mo.used) (hput : EvPutOf F v m mo a w) (hg : PgAt a g)
     (hcx : reg st.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a))
     (hbx : reg st.data .rbx = BitVec.ofNat 64 a) (w1 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 448) w)
@@ -195,7 +196,7 @@ theorem putCell_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : Ki
     · unfold EvCur
       rw [show reg _ .r13 = reg st2.data .r13 from hm3.regs .r13 _ e2]
       exact h2.leaf_reg hL hrs2 hm3 hw3 e3 hcur2
-  refine At2.walk hp h2.at2 wCl3122 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3122 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩

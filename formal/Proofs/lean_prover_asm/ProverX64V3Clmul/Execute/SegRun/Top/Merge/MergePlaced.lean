@@ -34,6 +34,10 @@ theorem LibSpecs.of_contracts (h : RuntimeContracts rt S0 Sw tb cell off) : LibS
   obtain ⟨⟨-, -, hcpy, hmv, hms, -, hmal, hcal, hre, -, hfree, -⟩, -⟩ := h
   exact ⟨hmal, hcal, hre, hfree, hcpy, hmv, hms⟩
 
+/-- The same from those of a function that runs alone. -/
+theorem LibSpecs.of_lone (h : LoneLib (rt.withBudget S0) tb) : LibSpecs rt S0 :=
+  ⟨h.malloc, h.calloc, h.realloc, h.free, h.mem.copy, h.mem.move, h.mem.fill⟩
+
 /-- **The C library's contracts for a function that runs alone**, at the runtime whose budget is the contracts' own. -/
 theorem loneLib_of_contracts (h : RuntimeContracts rt S0 Sw tb cell off) (hdk : BcmpSpecDf S0) :
     LoneLib (rt.withBudget S0) tb := by

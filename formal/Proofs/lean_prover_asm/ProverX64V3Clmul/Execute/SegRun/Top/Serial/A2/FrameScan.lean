@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.FrameDef
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.TabCell
 import all ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Walks
@@ -126,11 +127,11 @@ theorem F_step (hT : Twin F C P) (hX : X.Ok) (N : FrN X p n) (B : BdN X s n) (hn
     exact kC _ _ _ (to_C hT hX hA hrs hm hpc (σs := σFs2) (by decide) hok hcv
       ⟨⟨hQ, hdn⟩, E.cell, E.left h', h', le_refl _, fun x h1 h2 ↦ absurd h2 (Nat.not_lt.mpr h1)⟩)
   rcases id hT with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-  · exact At2.walk hX.placed hA wFs ⟨trivial, trivial, trivial, trivial⟩
+  · exact At2.walkB hX.placed hA wFs ⟨trivial, trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ leaf_E hX B hA hrs hQ hi (empty hc.2.1) hm hc.1 hpc ok_Fs.1 ok_Fs.2.1 kE,
         fun st' ⟨hm, hc, hpc⟩ ↦ leaf_N hT hX B hnb hA hrs hQ hi (empty hc.2.1) hm hc.1 hpc ok_Fs.2.2.1 ok_Fs.2.2.2.1 kN,
         fun st' ⟨hm, hc, hpc⟩ ↦ cell hm hc.1 hpc ok_Fs.2.2.2.2.1 ok_Fs.2.2.2.2.2, trivial⟩
-  · exact At2.walk hX.placed hA wFs' ⟨trivial, trivial, trivial, trivial⟩
+  · exact At2.walkB hX.placed hA wFs' ⟨trivial, trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ leaf_E hX B hA hrs hQ hi (empty hc.2.1) hm hc.1 hpc ok_Fs'.1 ok_Fs'.2.1 kE,
         fun st' ⟨hm, hc, hpc⟩ ↦ leaf_N hT hX B hnb hA hrs hQ hi (empty hc.2.1) hm hc.1 hpc ok_Fs'.2.2.1 ok_Fs'.2.2.2.1 kN,
         fun st' ⟨hm, hc, hpc⟩ ↦ cell hm hc.1 hpc ok_Fs'.2.2.2.2.1 ok_Fs'.2.2.2.2.2, trivial⟩
@@ -371,7 +372,7 @@ theorem P_step (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + w
     simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq] at h'
     exact h'.2
   rcases id hT with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-  · exact At2.walk hX.placed hA wFp ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  · exact At2.walkB hX.placed hA wFp ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ fail (ne1 hc.1) hm hpc ok_Fp.1 ok_Fp.2.1,
         fun st' ⟨hm, hc, hpc⟩ ↦ leaf_E hX B hA hrs hF hi ((done (clean rfl rfl hc.2.2.2.1 hc.2.2.1) hc.2.1).1 rfl)
           hm hc.1 hpc ok_Fp.2.2.1 ok_Fp.2.2.2.1 kE,
@@ -380,7 +381,7 @@ theorem P_step (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + w
         fun st' ⟨hm, hc, hpc⟩ ↦ kC _ _ (to_C hT hX hA hrs hm hpc (σs := σFc2) (by decide) ok_Fp.2.2.2.2.2.2.1
           ok_Fp.2.2.2.2.2.2.2.1 ((done (clean rfl rfl hc.2.2.1 hc.2.1) hc.1).2 rfl)),
         fun st' ⟨hm, hc, hpc⟩ ↦ fail (ne2 hc.1) hm hpc ok_Fp.2.2.2.2.2.2.2.2.1 ok_Fp.2.2.2.2.2.2.2.2.2, trivial⟩
-  · exact At2.walk hX.placed hA wFp' ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  · exact At2.walkB hX.placed hA wFp' ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun st' ⟨hm, hc, hpc⟩ ↦ fail (ne1 hc.1) hm hpc ok_Fp'.1 ok_Fp'.2.1,
         fun st' ⟨hm, hc, hpc⟩ ↦ leaf_E hX B hA hrs hF hi ((done (clean rfl rfl hc.2.2.2.1 hc.2.2.1) hc.2.1).1 rfl)
           hm hc.1 hpc ok_Fp'.2.2.1 ok_Fp'.2.2.2.1 kE,

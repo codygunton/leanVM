@@ -371,7 +371,7 @@ theorem shortTexts_of_few [WalkMem.SitesLaw] {c : SegRun.Top.Ctx} (h : FewKit c.
 theorem pass_facts {Stop : MachineState → Prop} {e : SegRun.Top.Ctx} {s : WalkState GPow} {st : MachineState} (h : PassAt Stop off e s st) :
     ∃ c, Later e c ∧ CallFacts c ∧ LoopBy s ∧ Placed SegmentsRun.code c.k ∧ (∃ W, c.E = ExecOnce.topoEnv W) ∧ ScratchDtpoff off ∧ ∃ es bl σ tb, Head c s es bl σ tb st := by
   obtain ⟨c, h1, ⟨tls, cell, Sd, S, L, F⟩, h2, h3, -⟩ := h
-  exact ⟨c, h1, ⟨L.join.lib.pre, L.join.lib.layout, L.join.lib.kit⟩, h2, L.join.lib.placed, F.env, L.finish.scr, h3⟩
+  exact ⟨c, h1, ⟨L.join.lib.pre, L.join.lib.layout, L.join.lib.kit⟩, h2, L.code, F.env, L.finish.scr, h3⟩
 
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The facts of the third clause at each launch of the prover's run**, with the pool set up or with none. `L`, `F`, `h`: what each launch has (`segRun_pass`, `DispatchCuts`). `hw`: the claims' stack fits in a worker's. -/

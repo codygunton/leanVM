@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaInv
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaSame
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldLoop
@@ -260,7 +261,7 @@ theorem to_group [ObPin] (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g) 
     exact align16 (by rw [hb14, e46]; exact hal)
 
 /-- **The head** (`2726`): the mask gives a bucket (`kB`) or none (`kG`). -/
-theorem test_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem test_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     {G j0 v : Nat}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaTest
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
@@ -275,7 +276,7 @@ theorem test_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
           (DGroupQ T mm held ctrl G j0 v)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hSc : DScan T mm held ctrl g G j0 v := hA.p.cut
-  refine At2.walk hp hA wDeltaTest ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wDeltaTest ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- a bucket
     have hnz : (g 81).toNat % 2 ^ 16 ≠ 0 := (cond_ne16 hc.1).mpr rfl
@@ -301,7 +302,7 @@ theorem test_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff
       wDeltaTest_edges.2 wDeltaTest_cov.2 rfl rfl (hSc.congr rfl rfl rfl rfl) hz rfl)
 
 /-- **The next group** (`2729`), to itself or a bucket. -/
-theorem dgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
+theorem dgroup_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c) (hg : BaseG c it g)
     {G j0 v : Nat}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaScan
       (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
@@ -339,7 +340,7 @@ theorem dgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoO
       g' 83 = BinOp.apply .add .W64 (BitVec.ofNat 64 16) (g 83) →
       DScan T mm held ctrl g' (G + 1) 0 v := fun e80 e81 e82 e83 ↦
     hSc.nextGroup F.tab.shape hz e80 (by rw [e81]; exact hlow) e82 e83
-  refine At2.walk hp hA wDeltaGroup ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA wDeltaGroup ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no full bucket
     have hz1 : fullBits (oview T) (G + 1) >>> 0 <<< 0 = 0 := by
@@ -367,7 +368,7 @@ theorem dgroup_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoO
 
 /-- **Past the groups without a full bucket**, to the next bucket: by induction on the groups
 left. -/
-theorem dgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOff c) {v : Nat}
+theorem dgroups_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hKR : KitRoOff c) {v : Nat}
     {R : MachineState → Prop}
     (kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
@@ -393,7 +394,7 @@ theorem dgroups_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRo
 end
 
 /-- **The scan's start** (`2698`): no entry (`kE`), or the head at the first group (`kT`). -/
-theorem delta0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c it g)
+theorem delta0_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hg : BaseG c it g)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cDelta0
       (DeltaP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kE : ∀ (m1 : MachineData) (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over)
@@ -430,7 +431,7 @@ theorem delta0_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
   have hitE : (Sym.load 13 432 8).eval (cDelta0.envAt c.k g st.data) =
       BitVec.ofNat 64 (oview T).fullList.length := load_of hb13 hit
   have hlen : (oview T).fullList.length < 2 ^ 64 := wordAt8_lt hit
-  refine At2.walk hp hA' wDelta0 ⟨trivial, trivial, trivial⟩
+  refine At2.walkB hp hA' wDelta0 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no entry
     have h0 : (oview T).fullList.length = 0 := (cond_test0 hitE hlen hc.1).mpr rfl

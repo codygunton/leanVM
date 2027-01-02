@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Elf.X64.Sym.WalkCmd
 public import ProverX64V3Clmul.Execute.Ends.Drop
@@ -55,7 +56,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 
 open NativeRustcX64.Sym
 
-open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc cond1 R_sub_add)
+open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meetsB leaf_pc cond1 R_sub_add)
 
 open ProverX64V3Clmul.Trace (ofNat_toNat')
 
@@ -153,7 +154,7 @@ variable [Host] {c : Ctx}
 
 /-- **Directives 3620 to 3624**: from `x` at `936` and `e` at `104`, `x` to `176`, then to 3625 if
 `x = e`, else to 2241. -/
-theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (hat : c.At 3620 st)
+theorem next_walk (hp : PlacedBut 3626 code c.k) {x e : BitVec 64} {st : MachineState} (hat : c.At 3620 st)
     (hdf : st.data.df = false) (hm : Mapped st.data.dmem (c.R - 8#64) 2456)
     (hnw : NoWrap (c.R - 8#64) 2456) (h936 : WordAt st.data.dmem (c.R + 936#64) 8 x.toNat)
     (h104 : WordAt st.data.dmem (c.R + 104#64) 8 e.toNat) :
@@ -213,7 +214,7 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
       have hv : (Sym.load 0 944 8).eval env = x := l936
       rw [hv, Nat.mod_eq_of_lt (show x.toNat < 256 ^ 8 from x.isLt)] at h
       exact h
-  refine walk_meets hp next_meets hwf (r := 0) rfl (by decide) hat.1 hm0
+  refine walk_meetsB hp next_meets hwf (r := 0) rfl (by decide) hat.1 hm0
     fun sp hsp lf st' his hl ↦ .done _ ?_
   simp only [nextSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
   rcases hsp with rfl | rfl
@@ -369,7 +370,7 @@ theorem MergeAt.pinned [ObPin] {i k : Nat} (h : MergeAt c i s t yp p n k es' bl 
 
 /-- **Part (e)**: from output `j` merged to the next merge head, or past the last output to
 `finish`. -/
-theorem outDone_next [ObPin] (hp : Placed code c.k) (hL : Layout c) {j : Nat}
+theorem outDone_next [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) {j : Nat}
     (hO : OutDone c s t yp p n j es' bl own σ tb st)
     (hCnt : CountsSpec c) :
     Eventually (step1 Host.exe) (fun st' ↦

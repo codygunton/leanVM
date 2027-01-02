@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaMem
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvAt
@@ -297,7 +298,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n j : 
   {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **`ensure`** (`2758` to `2767`): `Mid`, or a stop of `Mem::grow` stops the run (`hR`). -/
-theorem ensure_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem ensure_step [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0)
     (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame)) (hg : BaseG c it g)
     (hs : SeedsOk c p n j yp) (hh : HeldOk c p n j yp)
@@ -364,7 +365,7 @@ theorem ensure_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
   have hcd : ∀ {b : Bool}, (SBool.or (.cmp .ult .W64 (.load 13 536 8) (.var 64))
       (.cmp .eq .W64 (.load 13 536 8) (.var 64))).eval E = b → (gj.2.1.used ≤ mm.used ↔ b = true) :=
     fun h ↦ cond_used eu e64 hg64 hu h
-  refine At2.walk hp hA wEnsure ⟨trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wEnsure ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- memory covers the segment's cells
     have hle := (hcd hc.1).mpr rfl

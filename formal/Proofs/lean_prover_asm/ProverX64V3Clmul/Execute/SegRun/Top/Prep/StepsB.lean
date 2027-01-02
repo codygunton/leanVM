@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StopSpecs
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Frame
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.Own
@@ -151,7 +152,7 @@ theorem gpowNew_stack :
   Nat.sub_add_cancel (show 1312 ≤ c.S + 2688 by omega)
 
 /-- **From `cVec`**: the pages' `Vec` stored, `GPow::new(0)` returns to `cNew`, or a stop. -/
-theorem vec_next (hp : Placed code c.k) (hL : Layout c)
+theorem vec_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec (PVec c r) g st c.rel) :
@@ -164,7 +165,7 @@ theorem vec_next (hp : Placed code c.k) (hL : Layout c)
   have hRg : cVec.regions g = baseRegions c ++ [(g 45, 8)] :=
     pc_regions hM.ghosts.base _ _ _ _
   have h0 : (cVec.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRg]; rfl
-  refine At2.walk hp hA wVec ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wVec ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hl1 := leaf_of hA h0 hM.sofar hm hw lim_vec.1
   have hrsp1 := leaf_rsp h0 hm hrsp
   have hM1 : Mid c r _ σ' g st1.data := hM.leaf hl1 hm.df lim_vec.2 hM.ghosts
@@ -230,7 +231,7 @@ theorem vec_next (hp : Placed code c.k) (hL : Layout c)
 /-! ## The `Mem`'s table copied to `R + 1744` -/
 
 /-- **From `cNew`**: `memcpy(R + 1744, Mem + 48, 648)` returns to `cTake`, or a stop. -/
-theorem new_next (hp : Placed code c.k) (hL : Layout c)
+theorem new_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cNew (PNew c r) g st c.rel) :
@@ -251,7 +252,7 @@ theorem new_next (hp : Placed code c.k) (hL : Layout c)
     win_stack hso (a := 1744) (n := 648) (by decide) hq
   have htm : ∀ {d : DataMem}, (∀ p, InTab c p → (d.get? p).isSome) →
       Mapped d (c.ma + 48#64) 648 := fun h j hj ↦ h _ (inRange_off0 hj)
-  refine At2.walk hp hA wNew ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wNew ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine (copy_next hL hcpy hr (A := cNew) (B := cTake) rfl rfl hA hM hm hrsp hw hpc
     (dst := c.R + 1744#64) (src := c.ma + 48#64) (n := 648)
     ((hm.regs .rdi _ rd).trans ((eval_ptr h0 1752).trans (Merge.frame_add c 1744)))
@@ -308,7 +309,7 @@ theorem new_next (hp : Placed code c.k) (hL : Layout c)
 /-! ## The new table put in the `Mem` -/
 
 /-- **From `cTake`**: `memcpy(Mem + 48, R + 1024, 648)` returns to `cPut`, or a stop. -/
-theorem take_next (hp : Placed code c.k) (hL : Layout c)
+theorem take_next (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (PTake c r) g st c.rel) :
@@ -328,7 +329,7 @@ theorem take_next (hp : Placed code c.k) (hL : Layout c)
   have hmap : ∀ {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : DataMem},
       Sofar c σ lv tb d → Mapped d (c.R + 1024#64) 648 := fun h i hi ↦
     h.stack_mapped (win_stack h (a := 1024) (n := 648) (by decide) (inRange_off0 hi))
-  refine At2.walk hp hA wTake ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp hA wTake ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   refine (copy_next hL hcpy hr (A := cTake) (B := cPut) rfl rfl hA hM hm hrsp hw hpc
     (dst := c.ma + 48#64) (src := c.R + 1024#64) (n := 648)
     ((hm.regs .rdi _ rd).trans (eval_ptr h3 48))

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LoopBStep
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Copy
 public import ProverX64V3Clmul.Runtime.AllocAbort
@@ -195,6 +196,8 @@ structure Ok (fx : Nat → Bool) : Prop where
   fb : fx K.b = true
   m0 : K.M.rs = baseRs
   mf : stFree none K.M.S = true
+  /-- No walk starts where a path to the launch (2006) begins. -/
+  off : ∀ A ∈ [K.E, K.M, K.O, K.Q, K.QE, K.T, K.U, K.V], A.i ∉ near2006
   v2 : W2 K.V K.v.gs 608 K.v.gd 128 600 K.v.x K.v.y K.b
   q2 : W2 K.Q K.q.gs 128 K.q.gd 32 120 K.q.x K.q.y K.b
   o2 : W2x K.O K.o.gs 8 K.o.gd 8 0 (.bin .add .W64 (.var K.o.x) (.bin .mul .W64 (.var K.oj) (.lit 8))) K.o.y K.b
@@ -475,7 +478,7 @@ theorem u_step (hi : i + 4 ≤ N) (hA : X.At K.U xb (CpQ b v i (K.PU b sp i)) g 
   have hcopy := fun {T : SState} {st' : MachineState} (hT : Sto T 4) (hw : writesWithin T [(14, 0, 8 * 4)] = true)
       (hm : Match (K.U.envAt X.c.k g st.data) T st'.data) ↦
     C.copy (m := 4) hX hK.u2 hA G hi (Nat.le_refl _) hm hw hT
-  refine At2.walk hX.placed hA hK.wu ⟨trivial, trivial, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.wu ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (more_cond (E := K.U.envAt X.c.k g st.data) hN G.idx h64 hi hc.1).1 nofun
     have h8 := hnx hne
@@ -510,7 +513,7 @@ theorem e_walk (hf : f < N) (hA : X.At K.E xb (CpQ b v (f + (N - f) % 4) (K.PE f
       Match (K.E.envAt X.c.k g st.data) T st'.data → ∀ i, Fill b v i st.data.dmem → Fill b v i st'.data.dmem :=
     fun hw hm i hF j hj ↦ (hF j hj).of_agree fun x _ ↦
       hm.sameOutside_within hA.wf hw _ fun ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil
-  refine At2.walk hX.placed hA hK.we ⟨trivial, trivial, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.we ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hlt := (back_cond (E := K.E.envAt X.c.k g st.data) hN h1 (C.n64 hX) hf hc.1).2 rfl
     obtain ⟨g', h'⟩ := hK.eej.next0 hX hA hE0 hK.j0 (P := fun _ ↦ True) hm hpc (fun q hq ↦ absurd hq List.not_mem_nil)
@@ -541,7 +544,7 @@ theorem o_step (hf : f < N) (hj : j < (N - f) % 4) (hA : X.At K.O xb (CpQ b v (f
     exact congrArg _ (by omega)
   have key := fun {c : Bool} (hc : (more K.oe 5 K.oj).eval (K.O.envAt X.c.k g st.data) = c) ↦
     more_cond (E := K.O.envAt X.c.k g st.data) h5 h3 (by omega) (by omega) hc
-  refine At2.walk hX.placed hA hK.wo ⟨trivial, trivial, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.wo ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (key hc.1).1 nofun
     obtain ⟨hF, hl⟩ := hcopy hm
@@ -596,7 +599,7 @@ theorem t_walk (hf : f < N) (hA : X.At K.T xb (CpQ b v f fun g ↦ g K.ti = BitV
       show CmpOp.apply .eq .W32 (K.remS.eval (K.T.envAt X.c.k g st.data)) (BitVec.ofNat 64 0) = _
       rw [hr, eq32_apply (by omega) (by decide)]
     rw [← hc, e, decide_eq_true_eq]
-  refine At2.walk hX.placed hA hK.wt ⟨trivial, trivial, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.wt ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h0 := (key hc.1).2 rfl
     have hf0 : f + (N - f) % 4 = f := by rw [h0, Nat.add_zero]
@@ -635,7 +638,7 @@ theorem q_step (hi : i + 4 ≤ N - rest 4 N) (hr : 1 ≤ rest 4 N ∧ rest 4 N �
   have h64 : N - rest 4 N < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) (C.n64 hX)
   have hcopy := fun {st' : MachineState} (hm : Match (K.Q.envAt X.c.k g st.data) K.Sq st'.data) ↦
     C.copy (m := 4) hX hK.q2 hA G (by omega) (Nat.le_refl _) hm hK.eqq.writes hK.sq
-  refine At2.walk hX.placed hA hK.wq ⟨trivial, trivial, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.wq ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (more_cond (E := K.Q.envAt X.c.k g st.data) h1 G.idx h64 hi hc.1).1 nofun
     have h8 := hnx hne
@@ -672,7 +675,7 @@ theorem qe_walk (hi : i + 5 ≤ N) (h4 : (N - rest 4 N - i) % 4 = 0)
   have hN : g K.cnt = BitVec.ofNat 64 N := (hgs _ hK.fcnt).trans hs.cnt
   have h64 := C.n64 hX
   have hr := rest4_spec C.pos
-  refine At2.walk hX.placed hA hK.wqe ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.wqe ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨g', h'⟩ := hK.eqe.next2 hX C hA (ws0 := []) (by rw [hK.qe0.1, List.append_nil]) hK.q2 (P := K.PQ b sp N i) hm hpc
     (fun q hq ↦ absurd hq List.not_mem_nil) hK.fb hs.blk
     (fun j hj ↦ (hF j hj).of_agree fun x _ ↦ hm.sameOutside_within hA.wf hK.eqe.writes _
@@ -696,7 +699,7 @@ theorem v_step (hi : i + 16 ≤ N - rest 16 N) (hr : 1 ≤ rest 16 N ∧ rest 16
   have hcopy := fun {T : SState} {st' : MachineState} (hT : Sto T 16) (hw : writesWithin T [(14, 0, 8 * 16)] = true)
       (hm : Match (K.V.envAt X.c.k g st.data) T st'.data) ↦
     C.copy (m := 16) hX hK.v2 hA G (by omega) (Nat.le_refl _) hm hw hT
-  refine At2.walk hX.placed hA hK.wv ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkB (hi := hK.off _ (by simp)) hX.placed hA hK.wv ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := mt (more_cond (E := K.V.envAt X.c.k g st.data) h1 G.idx h64 hi hc.1).1 nofun
     have h8 := hnx hne
@@ -759,7 +762,7 @@ theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (hcause : b = 0#64 �
       show (g K.cnt).toNat = N
       rw [hN, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64]
     rwa [e] at h
-  refine At2.walkRet hX.placed hA hK.mf hK.wm K.mret (allOf_of_forall fun l hl _ ↦ ?_)
+  refine At2.walkRetB (hi := hK.off _ (by simp)) hX.placed hA hK.mf hK.wm K.mret (allOf_of_forall fun l hl _ ↦ ?_)
     (allOf_of_forall fun l hl st' ⟨hm, hc, hpc⟩ ↦ ?_)
   · cases hK.lm l hl with
     | stop _ => rfl

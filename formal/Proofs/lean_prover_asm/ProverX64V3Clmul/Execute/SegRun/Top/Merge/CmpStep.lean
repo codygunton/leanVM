@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.HeapBaseRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CmpKeep
@@ -504,7 +505,7 @@ theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpecDf (c.S + WalkMem.walkFr
 
 /-- **`wCmp` from `cCmp`** (`CmpBP`): a differing frame, `next_free` or count reaches `cFailB` with
 `FailBP` (`kF`); otherwise `bcmp` returns to `cBcmp` with `BcmpP` (`kB`). -/
-theorem cmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem cmp_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hbc : BcmpSpecDf (c.S + WalkMem.walkFrame)) {it : BitVec 64}
     {g : Nat → BitVec 64} (hg : BaseG c it g) {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
@@ -516,7 +517,7 @@ theorem cmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     Eventually (step1 Host.exe) R st := by
   obtain ⟨v, h276, h280, h8, h16, cF, cN, cL⟩ := cmp_facts hg hA
   obtain ⟨-, -, _, _, _, -, -, -, -, -, -, h176, -⟩ := id hA.p
-  refine At2.walk hp hA wCmp ⟨trivial, trivial, trivial, rfl, trivial⟩
+  refine At2.walkB hp hA wCmp ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the frames differ

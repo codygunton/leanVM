@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvKinds
 
@@ -72,7 +73,7 @@ theorem EvAt.outWord [ObPin] (h : EvAt c i s t yp p n j es' bl own ab σ tb l m 
   exact hw
 
 /-- **The loop** from its head (`3064`), by induction on the events left. -/
-theorem events_loop [ObPin] {F : EvFix} (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
+theorem events_loop [ObPin] {F : EvFix} (C : EvCallees F.c) (D : EvDrops F.c) (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (l : List Event) : ∀ {m : Mem GPow} {g : Nat → BitVec 64} {st : MachineState},
     EvS F (evJ 3064) l m g st → EvCur F l.length st.data →
     Eventually (step1 Host.exe) (EventsEnd F.c F.it F.s F.t F.yp F.p F.n F.j F.es' F.own F.ab) st := by
@@ -94,7 +95,7 @@ theorem events_loop [ObPin] {F : EvFix} (C : EvCallees F.c) (D : EvDrops F.c) (h
 
 /-- **The events of output `j`'s segment** (`3022` to `3480`), all of them left (`hall`, by the `Vec`'s length at output
 `j`'s byte `304`): replayed on memory in order, or the merge of output `j` fails, or a callee stops. -/
-theorem events_stage [ObPin] (C : EvCallees c) (D : EvDrops c) (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem events_stage [ObPin] (C : EvCallees c) (D : EvDrops c) (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (hg : BaseG c it g) (h : EvAt c 3022 s t yp p n j es' bl own ab σ tb l m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEvents0 (fun _ _ ↦ True) g st c.rel)
     (hall : ∀ (o : BitVec 64) (N : Nat), WordAt st.data.dmem (c.R + 176#64) 8 o.toNat →

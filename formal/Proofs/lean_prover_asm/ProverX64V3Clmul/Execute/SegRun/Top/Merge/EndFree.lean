@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountLoop
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EndStep
@@ -286,7 +287,7 @@ theorem outDone_of [ObPin] (hE : MergeEnv c i s t yp p n bl own ab σ tb st) (hp
 
 /-- **The end of output `j`'s merge** (`3480` to `3620`): every event replayed, the counts made serial, the run at `end`,
 `end`'s block freed: `OutDone j` (`kO`); or a stop (`hR`). -/
-theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage c)
+theorem mergeEnd_walk [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c) (hK : KitImage c)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcb : HeadBy s) {it : BitVec 64} {g : Nat → BitVec 64}
     (hg : BaseG c it g) {mm : Mem GPow} (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] mm st)

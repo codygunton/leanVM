@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverAsm.Runtime.Mono
 public import ProverX64V3Clmul.Execute.SegRun.Top.Origin
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Start
@@ -12,14 +13,14 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Start
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top.Serial
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.Execute.SegmentsRun (code)
 open ProverX64V3Clmul.Execute.SegRun.Top.Leave (StartPre)
 
 public section
 
 /-- **What the serial part takes, at the entry.** `htopo` is a fact of the link (`PoolHome.nw`), `hal` one of the image (E39). -/
-theorem lib_of_entry [Host] {c : Ctx} {S0 off : Nat} {tbk cell : BitVec 64} (hp : Placed code c.k) (hpre : StartPre c)
+theorem lib_of_entry [Host] {c : Ctx} {S0 off : Nat} {tbk cell : BitVec 64} (hp : PlacedBut 2006 code c.k) (hpre : StartPre c)
     (hks : ∀ q, c.KSreads q → c.K.reads q) (hpl : NoWrap c.pl 48) (htopo : NoWrap (addrOf topologyLabel) 20)
     (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S) : Lib c := by
   obtain ⟨-, -, -, -, hma, -, -, -, hfr, -⟩ := contracts_up hc (Nat.le_trans hS (Nat.le_add_right c.S WalkMem.walkFrame))

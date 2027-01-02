@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.StopSpecs
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadB
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.GoPool
@@ -353,7 +354,7 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
 /-- **Part (b)**: from `Ready` (1873) the machine stops or reaches `Launch` (2006), with what it
 gives beside it (`LaunchFacts`), the function's blocks (`launchOwn`). The callees: `Prediction::own`,
 `__rust_alloc`, `memcpy`, `GPow::new`. -/
-theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
+theorem ready_launch (hp : PlacedBut 2006 code c.k) (hL : Layout c)
     (hown : OwnSpecA c.rt (c.S + WalkMem.walkFrame - ownFrame))
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
     (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))

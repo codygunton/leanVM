@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvHeld
 
 /-!
@@ -74,7 +75,7 @@ theorem evAll_deref (ha : EvSkip F a false) (hb : EvSkip F b false) :
   fun s' gs w gj a1 a2 ↦ replay_deref (ha s' gs w gj a1 a2) (hb s' gs w gj a1 a2)
 
 /-- **The first cell of a link**, from its page's slot. -/
-theorem readA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3246 .rcx) (.link a b :: l) m g st)
+theorem readA_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3246 .rcx) (.link a b :: l) m g st)
     (ha : a < m.used) (hb : b < 2 ^ 32) (sa : EvSkip F a false) (sb : EvSkip F b false) (hg : PgAt a g)
     (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a)) (hk : EvLk m a b st.data)
     (hcur : EvCur F l.length st.data) {R : MachineState → Prop}
@@ -137,7 +138,7 @@ theorem readA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
       hb64 hc
   have put : (m.cells a).state = .written → EvPutOf F (.link a b) m m b (m.cells a).word := fun hst s' gs w gj a1 a2 ↦
     (evAll_deref sa sb s' gs w gj a1 a2).trans (by rw [deref_left ha hst])
-  refine At2.walk hp h2.at2 wCl3248 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3248 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
   · obtain ⟨-, ebx, e12, e13, e14, -, ew⟩ := wCl3248_f0
@@ -176,7 +177,7 @@ theorem readA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
       ((hm3.regs .r12 _ e12).trans x12) w1 w2 (cur hm3 ew e13 e14)
 
 /-- **The second cell of a link**, from its page's slot, the first one not written. -/
-theorem readB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3311 .rcx) (.link a b :: l) m g st)
+theorem readB_step [ObPin] (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (h : EvS F (evPg 3311 .rcx) (.link a b :: l) m g st)
     (hna : ¬(a < m.used ∧ (m.cells a).state = .written)) (hbu : b < m.used) (ha : a < 2 ^ 32) (sa : EvSkip F a false)
     (sb : EvSkip F b false) (hg : PgAt b g)
     (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b)) (hk : EvLk m a b st.data)
@@ -236,7 +237,7 @@ theorem readB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
       ha64 hc
   have put : (m.cells b).state = .written → EvPutOf F (.link a b) m m a (m.cells b).word := fun hst s' gs w gj a1 a2 ↦
     (evAll_deref sa sb s' gs w gj a1 a2).trans (by rw [deref_right hna hbu hst])
-  refine At2.walk hp h2.at2 wCl3313 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkB hp h2.at2 wCl3313 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_,
       fun st3 ⟨hm3, hc3, hpc3⟩ ↦ ?_, trivial⟩
   · obtain ⟨-, ebx, e12, e13, e14, -, ew⟩ := wCl3313_f0

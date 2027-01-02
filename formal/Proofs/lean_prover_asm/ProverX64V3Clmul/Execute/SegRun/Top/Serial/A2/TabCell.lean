@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldFree
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.TabScan
 public import ProverAsm.Whir.X64.FoldRows.Vars
@@ -114,11 +115,12 @@ theorem free_Hk : stFree none hk.S = true := by
 theorem _root_.NativeRustcX64.Sym.Cfg.At2.walkC {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {rel : Option (BitVec 64 → Prop)} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
-    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel) (hS : stFree none A.S = true) {lv : List Leaf}
+    {c : Nat} (hp : PlacedBut c code k) [F : FenceAt c code jt cuts] (hA : At2 k m0 fsz Out H A P g st rel) (hS : stFree none A.S = true) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf ↦ CondsOk (A.envAt k g st.data) lf.conds → lf.stop.RetOk (A.envAt k g st.data) k) lv)
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := At2.walkRet hp hA hS hw A.ret hret cont
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv)
+    (hi : A.i ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) :
+    Eventually (step1 Host.exe) R st := At2.walkRetB (hi := hi) hp hA hS hw A.ret hret cont
 
 /-- **The bucket's fields** at a template with its window as region 13. -/
 theorem bucket_loads {C : Cut2} (hD : TabD ctrl T nb st.data.dmem) (B : Bkt T ctrl (ren g) G v i) (hi : i ≤ T.mask)
@@ -359,7 +361,7 @@ theorem hp_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : M
       hb (kP fun h ↦ hne (hmc.symm.trans (h i hi hf)))
   obtain ⟨-, -, -, -, e2, c2, -, -, -, -, e5, c5, -, -, -, -, e8, c8, -, -, -, -, e11, c11, e12, c12, -, -, -, -,
       e15, c15⟩ := ok_Hp
-  refine At2.walk hX.placed hA wHp
+  refine At2.walkB hX.placed hA wHp
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial,
       trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc,

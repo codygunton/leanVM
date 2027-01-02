@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalkErr
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoNone
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.TwoRet
@@ -60,7 +61,7 @@ theorem end_4833 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) {g : Nat → BitV
     Eventually (step1 Host.exe) (AtRetPin c) st := by
   obtain ⟨-, -, ⟨hrsp, hrdi, hok, hcv⟩, hS⟩ := t3_leaves
   have h' := h.ret 4839 hS
-  refine At2.walkRet G.placed h.at2 hS wT4 4839 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
+  refine At2.walkRetB G.placed h.at2 hS wT4 4839 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   · have h1 : g 64 = 0#64 := (Merge.cond_nz (E := (ce3.withRet 4839).envAt c.k g st.data) hc.1).2 rfl
     rw [h1] at h64
@@ -104,7 +105,7 @@ theorem two_brk [LanesPin] (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : 
   have hbt : ∀ {x : Bool}, (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var 104)))
       (.lit 1)) (.lit 0)).eval ((w3.withRet 4833).envAt c.k g st.data) = x → x = true := fun h ↦
     (bool_iff (E := (w3.withRet 4833).envAt c.k g st.data) hfl' h).1 rfl
-  refine (At2.walkRet G.placed hA hS wT3 4833
+  refine (At2.walkRetB G.placed hA hS wT3 4833
     ⟨fun _ ↦ trivial, fun _ ↦ trivial, fun _ ↦ rfl, fun _ ↦ trivial, fun hc ↦ absurd (hbt hc.2.1) nofun, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.1), fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
       fun _ ⟨_, hc, _⟩ ↦ absurd (hbt hc.2.1) nofun, fun _ ⟨_, hc, _⟩ ↦ absurd (hbt hc.2.1) nofun, trivial⟩).mono

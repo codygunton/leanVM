@@ -45,7 +45,7 @@ theorem turns_lanes_if {N : Prop} (hG : ∀ {c}, G c → CallLib c tls cell off 
     rcases h1 with h1 | ⟨c', hc', _, _, _, _, _, _, _, _, _, _, hA, hsi, hls, hob⟩
     · exact .done _ (.inr (.inr h1))
     have L := hG hc'
-    exact (ran_next_ok L.join.lib L.merge L.drop L.finish hA hsi hls hob (hI _ hs).1).mono fun _ h2 ↦ by
+    exact (ran_next_ok L.code L.join.lib L.merge L.drop L.finish hA hsi hls hob (hI _ hs).1).mono fun _ h2 ↦ by
       rcases h2 with ⟨t, yp, p, n, h2⟩ | ⟨h2, hr⟩ | h2
       · exact .inl ⟨c', t, yp, p, n, hc', h2⟩
       · exact .inr (.inl ⟨c', hc', ⟨h2.1, .of_ok (h2.1.okFalse hr).1⟩, h2.2⟩)
@@ -75,8 +75,8 @@ theorem onceRuns_lanes {tb : BitVec 64} {plan : ProverAsm.Model.Execute.Plan} {x
     have e1 : c.S = S := (h.1.elim fun _ hr ↦ hr.from.stack).trans a5
     rw [hrt h, e1]
     exact hW _) joins (fun _ h ↦ h) fun st h ↦ h1 st (.inl h)
-  refine ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.join.lib.placed, h.2.1.join.lib.layout, h.2.1.finish.reads⟩, ?_⟩
-  exact (segRun_all (fun h ↦ (hG h).join) turns (fun _ ↦ bounds_keep) ⟨hE.ready, L, F⟩ hE.pre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) (by rw [a4, ht]; exact hc) (a5 ▸ hS)
+  refine ⟨OnceFam cell off Sd Sc σs ms H e, fun c h ↦ ⟨h.1, h.2.1.join.lib.pre, h.2.1.code, h.2.1.join.lib.layout, h.2.1.finish.reads⟩, ?_⟩
+  exact (segRun_all (fun h ↦ (hG h).code) (fun h ↦ (hG h).join) turns (fun _ ↦ bounds_keep) ⟨hE.ready, L, F⟩ hE.pre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) (by rw [a4, ht]; exact hc) (a5 ▸ hS)
     L.finish.tls.symm hE.pool hE.loop).mono fun _ h ↦ h.imp_left fun ⟨c, h1, h2⟩ ↦ ⟨c, h1, h2.1, h2.2⟩
 
 end

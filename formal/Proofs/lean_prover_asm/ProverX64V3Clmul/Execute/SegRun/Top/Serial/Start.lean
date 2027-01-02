@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Env
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.KitCall
@@ -34,7 +35,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PCore PHeld)
 /-- **What the serial part takes**: the code placed, the entry's precondition, the layout, the workers' kit's reads, the
 constant pools' alignment in the image, and the library's contracts with the stack below the frame. -/
 structure Lib [Host] (c : Ctx) : Prop where
-  placed : Placed code c.k
+  placed : PlacedBut 2006 code c.k
   pre : EntryPre c
   layout : Layout c
   kit : Merge.KitImage c

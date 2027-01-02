@@ -64,7 +64,7 @@ structure MidAt [ObPin] [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Predicti
 /-- **The runtime and the functions that the first half calls**, on the callees' stack: `__rust_alloc`, `free`, `bcmp`,
 `Prediction::args`, `Mem::grow`, the outputs' drop; `TABLE` at the entry; the workers' kit read-only (`KitImage`). -/
 structure Callees [Host] (c : Ctx) : Prop where
-  code : Placed code c.k
+  code : PlacedBut 3626 code c.k
   layout : Layout c
   alloc : RustAllocSpec c.rt (c.S + walkFrame)
   free : FreeSpec c.rt (c.S + walkFrame)

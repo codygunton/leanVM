@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.At2But
 public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.Walk
 
@@ -269,6 +270,15 @@ theorem At2.walkRet {code : List Directive} {jt : List (Nat × Nat)} {cuts : Lis
   obtain rfl : pc = Host.addrOf (k + A.i) := hA'.pc
   refine eventually_trans _ _ _ _ (walk_c hp hA'.wf _ [] _ _ _ lv hw (dropN_eq A.i code).symm
     (fun _ h ↦ mem_of_allOf hret h) trivial d hA'.m).step1 fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
+
+/-- `At2.walkRet` where the function is placed but for the directive `c`, to which the walk does not come. -/
+theorem At2.walkRetB {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {c : Nat} (hp : PlacedBut c code k) [F : FenceAt c code jt cuts]
+    (hA : At2 k m0 fsz Out H A P g st rel) (hS : stFree none A.S = true) {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (r : Nat)
+    (hret : AllOf (fun lf ↦ CondsOk ((A.withRet r).envAt k g st.data) lf.conds → lf.stop.RetOk ((A.withRet r).envAt k g st.data) k) lv) {R : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds ((A.withRet r).envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv)
+    (hi : A.i ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) : Eventually (step1 Host.exe) R st := by
+  obtain ⟨_, hp, hw⟩ := hp.run hi hw
+  exact hA.walkRet hp hS hw r hret cont
 
 end
 

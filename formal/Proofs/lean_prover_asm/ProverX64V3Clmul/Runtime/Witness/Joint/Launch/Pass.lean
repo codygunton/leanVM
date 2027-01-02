@@ -193,7 +193,7 @@ variable {tls : BitVec 64} {off Sw : Nat} {xb : List Region}
 /-- What the serial part takes at the entry for the loop. -/
 theorem EntryOf.lib (R : Real c tls off Sw) (E : EntryOf c σ xb d) : Leave.StartPre (call2 c σ d) ∧ Serial.Lib (call2 c σ d) := by
   have hS := E.ok.start R.start R.layout
-  exact ⟨hS, Serial.lib_of_entry R.lib.join.lib.placed hS (fun _ h ↦ h) (by show NoWrap pl 48; unfold NoWrap; decide) R.topo R.aligned R.runtime.1 (by show c.rt.budget ≤ c.S; rw [R.stack]; omega)⟩
+  exact ⟨hS, Serial.lib_of_entry R.lib.code hS (fun _ h ↦ h) (by show NoWrap pl 48; unfold NoWrap; decide) R.topo R.aligned R.runtime.1 (by show c.rt.budget ≤ c.S; rw [R.stack]; omega)⟩
 
 /-- **The state of the pass.** `exS`: the sizes of the other blocks; `Q`: a fact on the pool; `full`: the rest of the heap is given out too; without it the heap from there on is the library's. -/
 theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState → List Region → DataMem → Prop} (K : Carried (call2 c σ d) Q) (q0 : Q σ objB d) (full : Bool) (h1 : full = true → σ.tls 1 = 0) (k : Nat) (f : Nat → UInt8) (exS : List Nat) (exP : List Put) (h0 : ∀ n ∈ exS, 0 < n) (hn : nexts 0x12060800 exS ≤ 0x1fffff00)

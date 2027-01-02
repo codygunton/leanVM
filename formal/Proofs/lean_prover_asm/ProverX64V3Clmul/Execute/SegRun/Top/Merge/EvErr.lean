@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvFree
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvCallees
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EvLinkPut
@@ -271,7 +272,7 @@ theorem EvM.frameMapped [ObPin] (h : EvM F A eb l m mo g st) :
   exact fun i hi ↦ hE.env.objs.2.1 i hi
 
 /-- **A `Put` whose `Mem::spread` failed**, from its return (`3152`): the error dropped, the failure's exit. -/
-theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evB 3152 3166) eb (v :: l) m mo g st) (he : ErrRes F.c st.data.dmem eb)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -281,7 +282,7 @@ theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : La
   obtain ⟨cap, _, hcap, hlt, -⟩ := id he
   have eC : (Sym.load 0 1032 8).eval ((evB 3152 3166).envAt F.c.k g st.data) = BitVec.ofNat 64 cap :=
     frame_load (Env.base_eq h0) (o := 1024) hcap
-  refine At2.walk hp h.at2 wB3152 ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨_, hc1, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_,
+  refine At2.walkB hp h.at2 wB3152 ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨_, hc1, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_,
     trivial⟩
   · exact absurd (eC.symm.trans ((cond_eq64 hc1.1).mpr rfl)) (capNe hlt)
   obtain ⟨-, rbx, rdi, rsp, -, -, -, rmem, hws⟩ := wB3152_f1
@@ -299,14 +300,14 @@ theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : La
     (fun hat ↦ hat.drop hL D hdi he1 hf) fun st2 h2 hsv _ ↦ ?_
   have hbx : reg st2.data .rbx = BitVec.ofNat 64 cap := ((hsv .rbx rfl).trans (hm1.regs .rbx _ rbx)).trans eC
   obtain ⟨-, -, -, -, -, -, hw3⟩ := wJ3166_f0
-  refine At2.walk hp h2.at2 wJ3166 ⟨trivial, trivial, trivial⟩ ⟨fun st3 ⟨_, hc3, _⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_,
+  refine At2.walkB hp h2.at2 wJ3166 ⟨trivial, trivial, trivial⟩ ⟨fun st3 ⟨_, hc3, _⟩ ↦ ?_, fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_,
     trivial⟩
   · exact absurd (hbx.symm.trans ((cond_eq64 hc3.1).mpr rfl)) (capNe hlt)
   · exact kF _ _ (h2.toFail hL hno (rest := []) rfl hm3 hw3 hpc3 wJ3166_0_4339.1 wJ3166_0_4339.2)
 
 /-- **A `Put` whose cell held another word**, from `Mem::conflict`'s return (`3394`): the error dropped, the failure's
 exit. -/
-theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evJ 3394) eb (v :: l) m mo g st) (he : ErrRes F.c st.data.dmem eb)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -316,7 +317,7 @@ theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : 
   obtain ⟨cap, _, hcap, hlt, -⟩ := id he
   have eC : (Sym.load 0 1032 8).eval ((evJ 3394).envAt F.c.k g st.data) = BitVec.ofNat 64 cap :=
     frame_load (Env.base_eq h0) (o := 1024) hcap
-  refine At2.walk hp h.at2 wJ3394 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨_, hc1, _⟩ ↦ ?_,
+  refine At2.walkB hp h.at2 wJ3394 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨_, hc1, _⟩ ↦ ?_,
     fun st1 ⟨_, hc1, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
   · exact absurd (eC.symm.trans ((cond_eq64 hc1.2.1).mpr rfl)) (capNe hlt)
   · exact absurd (eC.symm.trans ((cond_eq64 hc1.2.1).mpr rfl)) (capNe hlt)
@@ -326,7 +327,7 @@ theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : 
     decide +kernel
   have h1 := h.toBlock (i := 4781) (r := 4794) hL (rest := []) rfl hm1 hws hpc1 wJ3394_1_4781.1 wJ3394_1_4781.2
   have h1r := h1.reg0 (rest := []) rfl
-  refine At2.walk hp h1.at2 wB4781 ⟨rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+  refine At2.walkB hp h1.at2 wB4781 ⟨rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
   obtain ⟨-, qdi, qsp, -, -, -, -, qmem, hw2⟩ := wB4781_f0
   have hcp2 : copies wB4781.S0.mem (537 + 8) (800 + 8) 95 = true := by
     rw [qmem]
@@ -362,7 +363,7 @@ theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : 
     (fun hA ↦ ⟨(sc_at hA rfl).1, sc_saved hA rfl hL⟩) wB4781_0_4794.1 wB4781_0_4794.2
     (fun hat ↦ hat.drop hL D hdi he2 hf) fun st3 h3 _ _ ↦ ?_
   obtain ⟨-, -, -, -, -, -, hw3⟩ := wJ4794_f0
-  exact At2.walk hp h3.at2 wJ4794 ⟨trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦
+  exact At2.walkB hp h3.at2 wJ4794 ⟨trivial, trivial⟩ ⟨fun st4 ⟨hm4, _, hpc4⟩ ↦
     kF _ _ (h3.toFail hL hno (rest := []) rfl hm4 hw3 hpc4 wJ4794_0_4339.1 wJ4794_0_4339.2), trivial⟩
 
 /-- **The parts of a link's error** at its join (`3383`): the capacity in RAX, the pointer at `R + 496`, the tag at
@@ -391,7 +392,7 @@ theorem EvM.errParts [ObPin] (h : EvM F A eb l m mo g st) {rest : List (Nat × N
     frame_written hm h0 hmem hws i2 (by decide) (frame_loadK hb0 (o := 1048) (at' 24 ▸ ht)) (by decide) (by decide)⟩
 
 /-- **A link's error** from the join (`3383`): its block freed, the failure's exit. -/
-theorem linkErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
+theorem linkErr [ObPin] (D : EvDrops F.c) (hp : PlacedBut 3626 code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evJ 3383) eb (v :: l) m mo g st) (he : LinkErr F.c eb st.data)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
@@ -409,11 +410,11 @@ theorem linkErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout 
       rw [eT] at h5
       exact absurd (show (0 : Nat) = 5 from h5) (by decide)
     obtain ⟨-, -, -, -, -, -, hw⟩ := wB4370_f0
-    exact At2.walk hp h'.at2 wB4370 ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦
+    exact At2.walkB hp h'.at2 wB4370 ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦
       kF _ _ (h'.toFail hL hno (rest := []) rfl hm2 hw hpc2 wB4370_0_4339.1 wB4370_0_4339.2),
       fun _ ⟨_, hc, _⟩ ↦ absurd rfl (no5 hc.2.1), fun _ ⟨_, hc, _⟩ ↦ absurd rfl (no5 hc.2.1), trivial⟩
   obtain ⟨-, -, -, -, -, rmem, hws⟩ := wJ3383_f0
-  refine At2.walk hp h.at2 wJ3383 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨_, hc1, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_,
+  refine At2.walkB hp h.at2 wJ3383 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨_, hc1, _⟩ ↦ ?_, fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_,
     trivial⟩
   · exact absurd (hax.symm.trans ((cond_eq64 hc1.1).mpr rfl)) (capNe hlt)
   have h1 := h.toBlock (i := 4364) (r := 4370) hL (rest := []) rfl hm1 hws hpc1 wJ3383_0_4364.1 wJ3383_0_4364.2
@@ -424,7 +425,7 @@ theorem linkErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout 
   have tst : ∀ {b : Bool}, (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       ((evB 4364 4370).envAt F.c.k g st1.data) = b → (cap = 0 ↔ b = true) := fun hb ↦
     cond_test0 (E := (evB 4364 4370).envAt F.c.k g st1.data) (x := .reg .rax) hax1 hcap hb
-  refine At2.walk hp h1.at2 wB4364 ⟨trivial, rfl, trivial⟩ ⟨fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_,
+  refine At2.walkB hp h1.at2 wB4364 ⟨trivial, rfl, trivial⟩ ⟨fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_,
     fun st2 ⟨hm2, hc2, hpc2⟩ ↦ ?_, trivial⟩
   · -- nothing to free
     obtain ⟨-, -, -, -, -, qmem, hw2⟩ := wB4364_f0

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverAsm.Model.Segments.WalkRowsNever
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Mark
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.WalksN
@@ -62,7 +63,7 @@ variable [Host] {c : Ctx} {it : BitVec 64} {σ : RtState} {bl : List Region} {tb
   {st : MachineState} {s y : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit}
 
 /-- **From the second walk's return** (directive 98) to the epilogue, or to iteration 1. -/
-theorem w2_next [LanesPin] (hp : Placed code c.k) (hpre0 : Leave.EntryPre c) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
+theorem w2_next [LanesPin] (hp : PlacedBut 2006 code c.k) (hpre0 : Leave.EntryPre c) (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
     (hcl : s.1.Clean) (hwk1 : Walk (execInterp c.plan) .first s (.ok (true, y)))
     (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
     (hR : SecondRet c it y
@@ -104,7 +105,7 @@ theorem w2_next [LanesPin] (hp : Placed code c.k) (hpre0 : Leave.EntryPre c) (hL
     have hwk' : Walk (execInterp c.plan) (.at y.2.1.pc mk 1) y (.error err) := hwk
     have hprep : prep (execDriver c.plan) c.threads y (.exit (.err err)) :=
       (prep_eq (execDriver c.plan) c.threads hD _).mpr (walkThen_err hwk')
-    refine At2.walk hp hA wW2x ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+    refine At2.walkB hp hA wW2x ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.1) htag,
         fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.1) htag,
         fun _ ⟨_, hc, _⟩ ↦ absurd (tag_eq hc.2.2.2.1) htag,
@@ -128,7 +129,7 @@ theorem w2_next [LanesPin] (hp : Placed code c.k) (hpre0 : Leave.EntryPre c) (hL
       have := hpos hpre
       rw [← h64, h'] at this
       exact absurd this (by decide)
-    refine At2.walk hp hA wW2x ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+    refine At2.walkB hp hA wW2x ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ ↦ absurd htag (tag_ne hc.1), fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_,
         fun st1 ⟨hm1, hc, hpc1⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ absurd (nz_eval hc.2.1) hnz,
         fun _ ⟨_, hc, _⟩ ↦ absurd (nz_eval hc.2.1) hnz, trivial⟩

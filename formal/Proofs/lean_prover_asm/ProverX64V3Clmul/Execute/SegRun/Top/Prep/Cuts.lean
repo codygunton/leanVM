@@ -1,6 +1,9 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.Base
+import ProverAsm.Heavy
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 
 /-!
 # `segments::run`'s dispatch's preparation (x86-64): the cuts of part (b)
@@ -126,6 +129,10 @@ def cLaunch : Cut2 :=
 and `5076` (the pages' copy's). -/
 def prepCuts : List Nat :=
   [1873, 1880, 1932, 1939, 1942, 1949, 1956, 1960, 1988, 2006, 4927, 4929, 5076]
+
+open NativeRustcX64.Sym ProverX64V3Clmul.Execute.SegmentsRun in
+/-- 2006 is a cut of this list, so each walk with it ends there. -/
+instance fence2006Prep : FenceAt 2006 code jumpTargets prepCuts := ⟨[2006], by heavy_decide, code_noInd⟩
 
 end
 

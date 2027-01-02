@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.Fences
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Elf.X64.Sym.WalkCmd
@@ -49,7 +50,7 @@ open ProverAsm.Model.Segments (Prediction Arg SegOut RunSegs segmentCount segOut
 
 open ProverX64V3Clmul.Hints (GPowHdr GPowAt gpowBytes)
 
-open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meets leaf_pc R_sub_add cT cZ)
+open ProverX64V3Clmul.Execute.Ends (LSpec LeafIs meets walk_meetsB leaf_pc R_sub_add cT cZ)
 
 open ProverX64V3Clmul.Execute.ExecOnce (segRunFrame)
 
@@ -735,7 +736,7 @@ theorem DropSite.lt64 (hX : DropSite c L ob obl xb lv σ tb d) : L < 2 ^ 64 := b
   omega
 
 /-- **From 2170**: outputs `i` to `L - 1`, those between `j0` and `i` dropped, to 2176. -/
-theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
+theorem dropRest (hp : PlacedBut 3626 code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {j0 : Nat}
     (houts : ∀ i < L, OptAt c ob obl d i) :
     ∀ (n i : Nat) (st : MachineState), i + (n + 1) = L → j0 < i → st.pc = Host.addrOf (c.k + 2170) →
@@ -784,7 +785,7 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
       rfl
     have ev1 := last_eval (env := env) (r := .rbx) hbx (by omega)
     have hreg : ∀ r, (Sym.reg r).eval env = reg st.data r := fun _ ↦ rfl
-    refine walk_meets hp rest_meets hwf (r := 2175) rfl (by decide) hpc
+    refine walk_meetsB hp rest_meets hwf (r := 2175) rfl (by decide) hpc
       (outEnv_match hD.rsp h14) fun sp hsp lf st1 his hl ↦ ?_
     obtain ⟨hM, hc, hpc1⟩ := hl
     have hc' := his.conds hc
@@ -851,7 +852,7 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
         (hsv .r15 rfl).trans (((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans
           (hreg _)).trans h15)
       have ev2 := last_eval (env := frEnv c st2.data 0) (r := .rbx) hbx2 (by decide)
-      refine walk_meets hp restRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
+      refine walk_meetsB hp restRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
         (frEnv_match hD2.rsp) fun sp hsp lf st3 his3 hl3 ↦ .done _ (.inr ?_)
       obtain ⟨hM3, hc3, hpc3⟩ := hl3
       have hc3' := his3.conds hc3
@@ -891,7 +892,7 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
         (hsv .r15 rfl).trans (((his.reg hM (r := .r15) (v := .reg .r15) (by simp)).trans
           (hreg _)).trans h15)
       have ev2 := last_eval (env := frEnv c st2.data 0) (r := .rbx) hbx2 (by omega)
-      refine walk_meets hp restRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
+      refine walk_meetsB hp restRet_meets (frEnv_wf hF2) (r := 0) rfl (by decide) hpc2
         (frEnv_match hD2.rsp) fun sp hsp lf st3 his3 hl3 ↦ ?_
       obtain ⟨hM3, hc3, hpc3⟩ := hl3
       have hc3' := his3.conds hc3
@@ -916,9 +917,9 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
 /-- **The loop at directive `h`**, whose call returns to `r` (2189 and 2192, or a failed merge's
 4348 and 4352): outputs `i` to `j0 - 1`, all `Some`, those below `i` and past `j0` dropped, to
 4355. -/
-theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
+theorem dropFirst (hp : PlacedBut 3626 code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) (hW : Below W) {h r : Nat}
-    {T T' : List Nat} (hw : ∃ lv, run code jumpTargets T h frS = some lv ∧
+    {T T' : List Nat} [F : FenceAt 3626 code jumpTargets T] [F' : FenceAt 3626 code jumpTargets T'] (hB : h ∉ F.B) (hB' : r ∉ F'.B) (hw : ∃ lv, run code jumpTargets T h frS = some lv ∧
       meets lv (firstSp r) = true)
     (hwR : ∃ lv, run code jumpTargets T' r frS = some lv ∧ meets lv (firstRetSp h) = true)
     {j0 : Nat} (hj0 : j0 ≤ L) (hsome : ∀ j < j0, SomeAt c ob obl d j) :
@@ -945,7 +946,7 @@ theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d
     have hF := hD.frame_mapped hX
     set env := frEnv c st.data r
     have hwf : env.WFRo := frEnv_wf hF
-    refine walk_meets hp hw hwf (r := r) rfl (by simp [Ends.callsTo, firstSp]) hpc (frEnv_match hD.rsp)
+    refine walk_meetsB (hi := hB) hp hw hwf (r := r) rfl (by simp [Ends.callsTo, firstSp]) hpc (frEnv_match hD.rsp)
       fun sp hsp lf st1 his hl ↦ ?_
     obtain ⟨hM, -, hpc1⟩ := hl
     simp only [firstSp, List.mem_cons, List.not_mem_nil, or_false] at hsp
@@ -964,7 +965,7 @@ theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d
     have h142 := (hsv .r14 rfl).trans
       ((his.reg hM (r := .r14) (v := .reg .r14) (by simp)).trans h14)
     have ev2 := last_eval (env := frEnv c st2.data 0) (r := .r14) h142 (by omega)
-    refine walk_meets hp hwR (frEnv_wf hF2) (r := 0) rfl rfl hpc2
+    refine walk_meetsB (hi := hB') hp hwR (frEnv_wf hF2) (r := 0) rfl rfl hpc2
       (frEnv_match hD2.rsp) fun sp hsp lf st3 his3 hl3 ↦ ?_
     obtain ⟨hM3, hc3, hpc3⟩ := hl3
     have hc3' := his3.conds hc3
@@ -1000,7 +1001,7 @@ theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d
 
 /-- **From 2156**, output `j0` the first `None`, no output dropped: to 2176, those past it
 dropped. -/
-theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
+theorem dropPast (hp : PlacedBut 3626 code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {j0 : Nat} (hj0 : j0 < L)
     (houts : ∀ i < L, OptAt c ob obl d i) {st : MachineState} (hpc : st.pc = Host.addrOf (c.k + 2156)) (h15 : reg st.data .r15 = slot ob j0)
     (hD : Dropped c inW L ob obl xb σ d (fun _ ↦ False) st.data) :
@@ -1017,7 +1018,7 @@ theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
   have evE : cEnd.eval env = decide (slot ob L = slot ob (j0 + 1)) := by
     show CmpOp.apply .eq .W64 ((Sym.load 0 112 8).eval env) (nextO.eval env) = _
     rw [e104, enx, eq64_apply]
-  refine walk_meets hp past_meets hwf (r := 0) rfl (by decide) hpc (frEnv_match hD.rsp)
+  refine walk_meetsB hp past_meets hwf (r := 0) rfl (by decide) hpc (frEnv_match hD.rsp)
     fun sp hsp lf st1 his hl ↦ ?_
   obtain ⟨hM, hc, hpc1⟩ := hl
   have hc' := (his.conds hc)
@@ -1053,7 +1054,7 @@ theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     omega
 
 /-- **From 2176**, the outputs past the first `None`, `j0`, dropped: to 4355, the others too. -/
-theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
+theorem dropMid (hp : PlacedBut 3626 code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {j0 : Nat} (hj0 : j0 < L)
     (hnum : WordAt d (c.R + 72#64) 8 L) (hsome : ∀ j < j0, SomeAt c ob obl d j) {st : MachineState}
     (hpc : st.pc = Host.addrOf (c.k + 2176)) (h15 : reg st.data .r15 = slot ob j0)
@@ -1086,7 +1087,7 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     rw [h15, e24, e0]
     exact quot_apply (Nat.lt_of_le_of_lt (Nat.mul_le_mul_left _ hj0.le)
       (Nat.lt_of_le_of_lt (Nat.le_add_left _ _) hX.low))
-  refine walk_meets hp mid_meets hwf (r := 0) rfl (by decide) hpc (frEnv_match hD.rsp)
+  refine walk_meetsB hp mid_meets hwf (r := 0) rfl (by decide) hpc (frEnv_match hD.rsp)
     fun sp hsp lf st1 his hl ↦ ?_
   obtain ⟨hM, hc, hpc1⟩ := hl
   have hc' := (his.conds hc)
@@ -1126,7 +1127,7 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
       have : j0 ≠ 0 := fun e ↦ h (by rw [e])
       exact ⟨j0 - 1, by omega⟩
     have hD1 := hkeep rfl (by simp)
-    refine dropFirst hp hX hdrop (by decide) first_meets firstRet_meets hj0.le hsome n 0 st1 rfl (leaf_pc his rfl hpc1)
+    refine dropFirst hp hX hdrop (by decide) (by decide +kernel) (by decide +kernel) first_meets firstRet_meets hj0.le hsome n 0 st1 rfl (leaf_pc his rfl hpc1)
       ((his.reg hM (r := .rbx) (v := .load 0 32 8) (by simp)).trans e24)
       ((his.reg hM (r := .r14) (v := firstS) (by simp)).trans (eQ.trans (by rw [Nat.zero_add])))
       (hD1.congr (fun b ↦ ⟨fun ⟨t, ht, h, hb⟩ ↦ ⟨t, ht, .inl h, hb⟩, fun ⟨t, ht, h, hb⟩ ↦
@@ -1160,7 +1161,7 @@ theorem ScanAt.dropped (hX : DropSite c L ob obl [] lv σ tb d) {i : Nat} {st : 
 
 /-- **The scan from output `i`** to 2156, output `j0` the first `None`: R15 its address, no output
 dropped. -/
-theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl [] lv σ tb d) {j0 : Nat} (hj0 : j0 < L)
+theorem scan_none (hp : PlacedBut 3626 code c.k) (hX : DropSite c L ob obl [] lv σ tb d) {j0 : Nat} (hj0 : j0 < L)
     (hnone : WordAt d (slot ob j0) 8 (2 ^ 64 - 1))
     (hsome : ∀ j < j0, ∃ v, WordAt d (slot ob j) 8 v ∧ v < 2 ^ 63) :
     ∀ (m i : Nat) (st : MachineState), i + m = j0 → ScanAt c L i ob d st →
@@ -1198,7 +1199,7 @@ theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl [] lv σ tb d
         show reg st.data .r15 = slot ob i + BitVec.ofInt 64 0
         rw [add_ofInt_zero]
         exact hA.r15, trivial⟩ trivial trivial trivial
-    refine walk_meets hp scan_meets hwf (r := 0) rfl (by decide) hA.at'.1 hm0
+    refine walk_meetsB hp scan_meets hwf (r := 0) rfl (by decide) hA.at'.1 hm0
       fun sp hsp lf st1 his hl ↦ ?_
     obtain ⟨hM, hc, hpc1⟩ := hl
     have hc' := his.conds hc
@@ -1406,7 +1407,7 @@ theorem Dropped.post (hL : Layout c) {W : List (Nat × Nat)} (hW : Below W)
 
 /-- **Directives 2131 to 4355, some output `None`**: `HeadInDrop`, given `drop_glue::<Out>`'s
 contract. -/
-theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
+theorem headInDrop (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) : HeadInDrop c := by
   intro s t yp p n es' bl own σ tb st ob pg obl w hR hsi hbx hS hK hobj hex
   have hX := ran_site hL hR hS hK
@@ -1444,7 +1445,7 @@ theorem headInDrop (hp : Placed code c.k) (hL : Layout c)
 the outputs' bytes, to the merge of output `0` or, a segment having failed, to `Fail`; or a stop.
 Open: `drop_glue::<Out>`'s contract (`hdrop`; its machine proof has no module yet), the merge's words
 fit (`hF`, as `headIn`'s). -/
-theorem ran_merge [ObPin] (hp : Placed code c.k) (hL : Layout c)
+theorem ran_merge [ObPin] (hp : PlacedBut 3626 code c.k) (hL : Layout c)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame))
     (hR : Ran c s t yp p n es' bl own σ tb st)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads))

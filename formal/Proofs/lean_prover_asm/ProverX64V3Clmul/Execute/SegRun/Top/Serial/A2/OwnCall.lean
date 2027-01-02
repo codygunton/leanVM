@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.Stops
 public import ProverX64V3Clmul.Pool.GPowers.Seed
 public import ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2.BoundsEnd
@@ -245,7 +246,7 @@ theorem own_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hLow : Lo
   have hS' : X.c.S + walkFrame - ownFrame + ownFrame = X.c.S + walkFrame :=
     Nat.sub_add_cancel (Nat.le_trans (by decide : ownFrame ≤ walkFrame) (Nat.le_add_left _ _))
   obtain ⟨hgs, -, -, hF, h280, h282, h289, h290⟩ := hA.p
-  refine At2.walkRet hX.placed hA free_Bw wBw 1711 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkRetB hX.placed hA free_Bw wBw 1711 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hg := hgs.base hX
   have h0 : ((bw.withRet 1711).envAt X.c.k g st.data).regions[0]? = some (X.c.R - 8#64, 2456) :=
     (base_get (B := bw.withRet 1711) (ws := [(290, 8)]) hg rfl (by decide)).trans rfl

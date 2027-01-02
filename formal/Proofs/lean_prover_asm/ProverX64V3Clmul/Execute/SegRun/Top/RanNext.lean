@@ -68,7 +68,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.Lib.facts (G : Lib c) 
 
 /-- **From the workers' join (2131) to the outputs' last drop (4690), or to the epilogue (4843)** where the model's run ends with `Ok(false)`, or to a failed
 allocation; where `BareMerge` does not hold, to an allocation failure's entry. `ob`: the outputs' array, at the frame's word that the merge reads. -/
-theorem ran_next_ok {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : MergeLib c.rt (c.S + walkFrame))
+theorem ran_next_ok {tls cell ob : BitVec 64} {off Sd : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (G : Lib c) (M : MergeLib c.rt (c.S + walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (F : FinishLib c tls cell off Sd)
     (h : AtRan c s t yp p n es bl own σ tb st)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) (hby : LoopBy s) :
@@ -76,7 +76,6 @@ theorem ran_next_ok {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : Me
   have hT : ∀ {σ tb lv d}, SiteIn c σ tb lv d → 0 < c.threads := fun ⟨_, _, hS, _⟩ ↦ by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
-  have hp := G.placed
   let _ : ObPin := ⟨(· = ob), True⟩
   refine (ran_ends M hp G.facts G.pre hdrop (dispatchCounts_of_entry G.pre) h hby.sizes.links (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2))
     hsi hls).bind fun st1 h1 ↦ ?_
@@ -100,12 +99,12 @@ theorem ran_next_ok {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : Me
 
 /-- **From the workers' join (2131) to the outputs' last drop (4690), or to the epilogue (4843)**, or to a failed
 allocation; where `BareMerge` does not hold, to an allocation failure's entry. `ob`: the outputs' array, at the frame's word that the merge reads. -/
-theorem ran_next {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : MergeLib c.rt (c.S + walkFrame))
+theorem ran_next {tls cell ob : BitVec 64} {off Sd : Nat} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k) (G : Lib c) (M : MergeLib c.rt (c.S + walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (F : FinishLib c tls cell off Sd)
     (h : AtRan c s t yp p n es bl own σ tb st)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) (hby : LoopBy s) :
     Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ (AtRet c st' ∧ LastPass c s) ∨ ProverX64V3Clmul.Runtime.FailStop (¬ Merge.BareMerge c) st') st :=
-  (ran_next_ok G M hdrop F h hsi hls hob hby).mono fun _ h ↦ h.imp_right (·.imp_left And.left)
+  (ran_next_ok hp G M hdrop F h hsi hls hob hby).mono fun _ h ↦ h.imp_right (·.imp_left And.left)
 
 end
 
