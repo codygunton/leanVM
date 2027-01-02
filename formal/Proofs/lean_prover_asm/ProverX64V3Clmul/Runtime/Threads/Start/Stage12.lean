@@ -41,7 +41,7 @@ theorem adv_at58 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
@@ -81,9 +81,9 @@ theorem adv_at58 (hsys : lib (Kraken.label! "syscall"))
   have hf2 : Mapped s2.data.dmem tp 8 := fun j hj ↦ by rw [hmem21]; exact common.handle.cnt j hj
   have hl60 : ¬ lib s2.pc := by rw [hpc2]; exact not_lib_at hlib hpl ThreadStart.code60
   have hst60 := cnt_stepA (lib := lib) (Call := Call) (Spawn := Spawn) (F := F) (Wa := fun _ ↦ False)
-    (tb := (L.tls i).1) hpl (.inr ⟨rfl, rfl⟩) hy (fun q hF hq ↦ hFW q (.inr (.inr (.inr (.inl hq)))) hF) hpc2 hl60
+    (tb := (L.tb i)) hpl (.inr ⟨rfl, rfl⟩) hy (fun q hF hq ↦ hFW q (.inr (.inr (.inr (.inl hq)))) hF) hpc2 hl60
     h15 hf2 hnw8 common.handle.align
-  have hsp60 : StepP lib Call Spawn (L.tls i).1 F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
+  have hsp60 : StepP lib Call Spawn (L.tb i) F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
       (StartPlace lib) Inv s2 _ :=
     ⟨⟨hst60.1, Lift.AtomAt.mono (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inl h))))) hst60.2⟩,
       place_code (c := ProverX64V3Clmul.Runtime.ThreadStart.code) (by simp [startCodes]) hpl (by decide +kernel)

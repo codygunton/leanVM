@@ -11,9 +11,8 @@ import ProverAsm.Heavy
 `ProductsCall` and `TableCall` hold of the entry states of `BusEntry.lean`, one thread, three trees of depth 4 and six small tables. So the premises on the state of C8.04, C8.05, C8.09 and C8.10 do not contradict each
 other.
 
-**`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. Of that state
-there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads, the GOT, the bytecode and the hole (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
-the layout and the columns of their witnesses. That is a comparison by a program and no theorem.
+`BalanceCall`, which asks for the layout and the columns of the witness of an execution, does not hold of `BusEntry.lean`'s layout `Lb` with five empty columns. Of that state there is the precondition (`BusEntry.balance_pre`) and the
+clauses on the pool's threads, the GOT, the bytecode and the hole (`balance_off`). Its example, with two threads, is `bus_rows_two` (`Runtime/Witness/Joint/States/BusCallTwo.lean`).
 -/
 
 namespace ProverAsm.Witness.BusRows

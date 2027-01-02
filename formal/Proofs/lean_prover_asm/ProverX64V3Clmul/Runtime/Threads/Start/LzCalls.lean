@@ -62,9 +62,9 @@ variable [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl n
 
 /-- **The stage's facts are off the `errno` word and `DTORS`** (`StartWordsApart`: `DTORS` is one of
 `startBlocks`, apart from the others and from the bytes the start reads). -/
-theorem factsOff_lz (hw : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) :
+theorem factsOff_lz (hw : StartWordsApart L i (L.tb i) box tp dp p wp np nl num) :
     FactsOff L i box tp dp p wp np nl num
-      (fun q ↦ InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange (addrOf dtorsKeyLabel) 8 q) := by
+      (fun q ↦ InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (addrOf dtorsKeyLabel) 8 q) := by
   have he := factsOff_errno hw
   have hd : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange box 24 q ∧ ¬ InRange dp 56 q ∧
       ¬ InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∧ ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q :=
@@ -120,11 +120,11 @@ theorem create_step (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_creat
     (hmap : Mapped s2.data.dmem (reg s1.data .rdi) 4) (hnw : NoWrap (reg s1.data .rdi) 4)
     (hgot : GotApart (reg s1.data .rdi) 4) (hncs : ∀ q, InRange (reg s1.data .rdi) 4 q → ¬ callStk s1.data rt.budget q)
     (hsite : SiteOk L i rt b nF oF s1) :
-    Lift.StepAt lib Call Spawn (L.tls i).1 (callF F L i rt s1.data (InRange (reg s1.data .rdi) 4)) R
+    Lift.StepAt lib Call Spawn (L.tb i) (callF F L i rt s1.data (InRange (reg s1.data .rdi) 4)) R
         (fun g ↦ (Lg g ∧ Kx g) ∧ True) s2
         (LibBack k j rt.budget s1.data (StkOf L i) (InRange (reg s1.data .rdi) 4)
           (LibRetQ L i s1.data (fun g ↦ (Lg g ∧ Kx g) ∧ True) (createPost Call B K))) ∧
-      Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) R
+      Lift.AtomAt lib Call (L.tb i) (callW L i box) (StartRd L i box tp dp p wp np nl num) R
         (fun g ↦ Lg g ∧ Kx g) s2 := by
   have hlm : "pthread_key_create" ∈ startLabels := by simp [startLabels]
   have hl : lib (Kraken.label! "pthread_key_create") := hL.startLib _ ⟨_, hlm, rfl⟩
@@ -169,14 +169,14 @@ theorem create_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_creat
     (hmap : Mapped s2.data.dmem (reg s1.data .rdi) 4) (hnw : NoWrap (reg s1.data .rdi) 4)
     (hgot : GotApart (reg s1.data .rdi) 4)
     (hncs : ∀ q, InRange (reg s1.data .rdi) 4 q → ¬ callStk s1.data rt.budget q) :
-    ∀ g d, (Lg g ∧ Kx g) → True → R s2.data.dmem d → Call.call (L.tls i).1 g (view s2 d) fun g' st' ↦
+    ∀ g d, (Lg g ∧ Kx g) → True → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d) fun g' st' ↦
       (∀ v, K g v → K g' v) ∧ ((reg st'.data .rax).setWidth 32 = 0 →
         ∃ n, WordAt st'.data.dmem (reg s1.data .rdi) 4 n ∧ K g' n ∧ ¬ K g n) := by
   have hlm : "pthread_key_create" ∈ startLabels := by simp [startLabels]
   have hne := hL.create_ne
   have hrdi : ∀ d, reg (view s2 d).data .rdi = reg s1.data .rdi := fun _ ↦ hce.2.2.2.1 .rdi (by decide)
   intro g d hg _ hd
-  have h := libCall_at (tb := (L.tls i).1) (Lg := fun g ↦ Lg g ∧ Kx g) (Rl := fun _ ↦ noBytes)
+  have h := libCall_at (tb := (L.tb i)) (Lg := fun g ↦ Lg g ∧ Kx g) (Rl := fun _ ↦ noBytes)
     (Wl := fun _ m ↦ InRange (reg m .rdi) 4) (Rel := fun _ ↦ noBytes)
     (Pre := fun _ m ↦ Mapped m.dmem (reg m .rdi) 4 ∧ NoWrap (reg m .rdi) 4 ∧ GotApart (reg m .rdi) 4 ∧
       ∀ q, InRange (reg m .rdi) 4 q → ¬ scratchRet m rt.budget q)
@@ -209,11 +209,11 @@ site, live where the call starts): from the callee's entry `s2` that the call in
 site `s1`, no named write, a step within `R` returning to `LibBack`, reading atomically. -/
 theorem delete_step (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_delete") s1 s2)
     (hsite : SiteOk L i rt b nF oF s1) :
-    Lift.StepAt lib Call Spawn (L.tls i).1 (callF F L i rt s1.data fun _ ↦ False) R
+    Lift.StepAt lib Call Spawn (L.tb i) (callF F L i rt s1.data fun _ ↦ False) R
         (fun g ↦ (Lg g ∧ Kx g) ∧ K g (keyOf s1.data)) s2
         (LibBack k j rt.budget s1.data (StkOf L i) (fun _ ↦ False)
           (LibRetQ L i s1.data (fun g ↦ (Lg g ∧ Kx g) ∧ K g (keyOf s1.data)) (deletePost Call B K))) ∧
-      Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) R
+      Lift.AtomAt lib Call (L.tb i) (callW L i box) (StartRd L i box tp dp p wp np nl num) R
         (fun g ↦ Lg g ∧ Kx g) s2 := by
   have hlm : "pthread_key_delete" ∈ startLabels := by simp [startLabels]
   have hl : lib (Kraken.label! "pthread_key_delete") := hL.startLib _ ⟨_, hlm, rfl⟩
@@ -243,12 +243,12 @@ include hL hy hstko in
 live key but the deleted one (EDI at the site) kept. -/
 theorem delete_post (hce : CallEnd k j b nF oF (Kraken.label! "pthread_key_delete") s1 s2)
     (hsite : SiteOk L i rt b nF oF s1) :
-    ∀ g d, (Lg g ∧ Kx g) → K g (keyOf s1.data) → R s2.data.dmem d → Call.call (L.tls i).1 g (view s2 d)
+    ∀ g d, (Lg g ∧ Kx g) → K g (keyOf s1.data) → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d)
       fun g' _ ↦ ∀ v, K g v → v ≠ keyOf s1.data → K g' v := by
   have hlm : "pthread_key_delete" ∈ startLabels := by simp [startLabels]
   have hne := hL.delete_ne
   intro g d hg hk hd
-  have h := libCall_at (tb := (L.tls i).1) (Lg := fun g ↦ (Lg g ∧ Kx g) ∧ K g (keyOf s1.data))
+  have h := libCall_at (tb := (L.tb i)) (Lg := fun g ↦ (Lg g ∧ Kx g) ∧ K g (keyOf s1.data))
     (Rl := fun _ ↦ noBytes) (Wl := fun _ ↦ noBytes) (Rel := fun _ ↦ noBytes) (Pre := fun g m ↦ K g (keyOf m))
     (Post := deletePost Call B K) (hy.mono_lg fun _ h ↦ h.1.1)
     (start_cut hL.start hlm (fun _ _ _ h ↦ h.elim (fun h ↦ absurd h.1 hne.1)

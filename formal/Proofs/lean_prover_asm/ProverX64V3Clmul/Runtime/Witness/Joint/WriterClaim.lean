@@ -148,9 +148,9 @@ theorem stackC (h : scratchRet (mC G C k) 42384 q) : 0x6F5A78 ≤ q.toNat ∧ q.
   exact rgN h (by decide)
 
 /-- The constants are in the image. -/
-theorem tablesC (hF : HostFacts G C) (hT : ThreadFacts C) : TablesIn (dC G C k) rdTables ∧ ∀ q, InTables rdTables q → (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := by
+theorem tablesC (hF : HostFacts G C) (hT : ThreadFacts C) : TablesIn (dC G C k) rdTables ∧ ∀ q, InTables rdTables q → (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := by
   have hm : ∀ t ∈ rdTables, (t.1, t.2.1) ∈ proveImageAll.tables := by decide +kernel
-  have at_ : ∀ q, InTables rdTables q → (q.toNat < 648 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := fun q ⟨t, ht, hq⟩ ↦
+  have at_ : ∀ q, InTables rdTables q → (q.toNat < 4744 ∨ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∧ GotApart q 1 := fun q ⟨t, ht, hq⟩ ↦
     fixed_where hF ⟨_, table_fixed (hm t ht), hq⟩
   have h := (ProverAsm.Layout.X64.Build.D3.tables_at (preU hF hT) (Nat.le_refl _) (pastU (k := k) (B := 64) (S := 8) (it := tbP + addrOf inTaskDtpoffLabel) hF hT)).1
   refine ⟨fun t ht ↦ ⟨fun i hi ↦ ?_, (h t ht).2⟩, at_⟩
@@ -158,7 +158,7 @@ theorem tablesC (hF : HostFacts G C) (hT : ThreadFacts C) : TablesIn (dC G C k) 
   exact (h t ht).1 i hi
 
 omit [End] in
-theorem gotC (hF : HostFacts G C) (h : 648 ≤ q.toNat) : GotApart q 1 := WarmProve.got_byte hF h
+theorem gotC (hF : HostFacts G C) (h : 4744 ≤ q.toNat) : GotApart q 1 := WarmProve.got_byte hF h
 
 omit [Host] [End] in
 theorem padC : 0x10100750 ≤ adr 68 ∧ adr 68 + 204800 ≤ 0x1fffffe0 := by decide +kernel
