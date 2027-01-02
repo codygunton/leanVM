@@ -15,7 +15,7 @@ glibc's `calloc` has no memory for the record. Each other call does not come bac
 - `refused_ends`: a call of `__cxa_thread_atexit_impl` with 8 bytes of stack ends at `DtorNoMemory`.
 - `refused_spec`: so this library meets `CxaThreadAtexitSpec`, and no call of it returns.
 - `refused_text`, `refused_live`: it has the two properties that an end theorem asks for.
-- `dtorNoMemory_reached`: a call that the contract covers reaches the end.
+- `dtorNoMemory_reached`: a call that the contract covers reaches the end, in a state with two threads (`pairRt`): the dispatcher calls, and the pool's worker is alive.
 -/
 
 public section
@@ -131,15 +131,28 @@ theorem words_at {W : List (BitVec 64 × BitVec 64)} (h : W.Pairwise fun x y ↦
     · exact put_word _ _ _
     · exact (ih h2 x hx).of_agree fun i hi ↦ put_out (h1 x hx i hi)
 
-/-- A runtime with one fixed byte, `0` at `p`, and nothing else. -/
-@[expose] def oneByte (p : BitVec 64) : Runtime where
+/-- The blocks of thread-local storage of two threads: the dispatcher's and the pool's worker 1's. -/
+@[expose] def pairTls (i : Nat) : BitVec 64 := if i = 0 then 0x110000#64 else if i = 1 then 0x100010#64 else 0
+
+/-- The worker's thread record. -/
+@[expose] def pairThr (i : Nat) : BitVec 64 := if i = 1 then 0x120000#64 else 0
+
+/-- **A runtime with two threads.** Its memory is the worker's `CURRENT`, which holds the record's address plus `16`: the worker has started and has not ended. -/
+@[expose] def pairRt : Runtime where
   budget := 16
   current := 0
   pre _ := True
-  Inv σ d := σ.own = (· = p) ∧ (∀ i, σ.tls i = 0) ∧ d.get? p = some 0
-  inv_frame σ d d' h he := ⟨h.1, h.2.1, (he p (by rw [h.1])).trans h.2.2⟩
-  inv_rec _ _ h i _ hn := absurd (h.2.1 i) hn
-  inv_tls _ _ _ h _ i hn _ := absurd (h.2.1 i) hn
+  Inv σ d := σ.own = InRange 0x100010#64 8 ∧ σ.tls = pairTls ∧ σ.thr = pairThr ∧ WordAt d 0x100010#64 8 0x120010
+  inv_frame σ d d' h he := ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.of_agree fun i hi ↦ he _ (by rw [h.1]; unfold InRange; bv_omega)⟩
+  inv_rec σ d h i hi hn := by
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    rw [h2] at hn
+    obtain rfl : i = 1 := by
+      by_contra hc
+      exact hn (by rw [pairTls, ite_eq_right (Nat.pos_iff_ne_zero.1 hi), ite_eq_right hc])
+    have e : σ.tls 1 + 0 = 0x100010#64 := by rw [h2]; decide
+    refine ⟨fun q hq ↦ by rw [h1]; rwa [e] at hq, _, by rw [e]; exact h4, fun _ ↦ by rw [h3]; decide, fun h ↦ absurd h (by decide)⟩
+  inv_tls _ _ _ h h' _ _ _ := ⟨by rw [h'.2.1, h.2.1], by rw [h'.2.2.1, h.2.2.1]⟩
 
 section
 attribute [local instance] refusedHost
@@ -154,9 +167,9 @@ theorem refused_got : ∀ l ∈ runtimeSyms, gotAddr l = 0xA000#64 + BitVec.ofNa
   have := hc l hl
   rwa [ha, Option.getD_some] at this
 
-/-- The words: the library's byte, the stack, and the GOT slots. -/
+/-- The words: the worker's `CURRENT`, the stack, and the GOT slots. -/
 def refusedWords : List (BitVec 64 × BitVec 64) :=
-  (0x100010#64, 0#64) :: (0x9008#64, 0#64) :: (0x9010#64, 0#64) :: (0x9018#64, 0#64) :: runtimeSyms.map fun l ↦ (0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l), (Kraken.label! l).toBitVec)
+  (0x100010#64, 0x120010#64) :: (0x9008#64, 0#64) :: (0x9010#64, 0#64) :: (0x9018#64, 0#64) :: runtimeSyms.map fun l ↦ (0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l), (Kraken.label! l).toBitVec)
 
 def refusedData : MachineData where
   regs := { rsp := 0x9018, rdx := .ofBitVec (Kraken.label! dsoHandleWordLabel).toBitVec }
@@ -171,9 +184,9 @@ theorem refusedWords_apart : refusedWords.Pairwise fun x y ↦ ∀ i < 8, ¬ InR
     decide +kernel
   exact List.pairwise_map.1 h
 
-/-- **The end is reached**: on one host a library with an answer for each call meets the contract, and a call that the contract covers ends at the named end. -/
+/-- **The end is reached, with two threads**: on one host a library with an answer for each call meets the contract, and a call that the contract covers, in a state that names a second live thread, ends at the named end. -/
 theorem dtorNoMemory_reached : ∃ (_ : Host) (rt : Runtime) (σ : RtState) (m : MachineData), TextOk ∧ Host.library.Live ∧ m.fsBase = Host.tp ∧ CxaThreadAtexitSpec rt 16 ∧ RtPre rt 16 σ m ∧ CallRule m ∧
-    reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec ∧ Eventually (step1 Host.exe) (DtorNoMemory m) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
+    (σ.tls 0 ≠ 0 ∧ σ.tls 1 ≠ 0 ∧ σ.tls 0 ≠ σ.tls 1) ∧ reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec ∧ Eventually (step1 Host.exe) (DtorNoMemory m) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
   have hW := words_at refusedWords_apart
   have hst : StackOk refusedData 16 := ⟨by decide, by decide, fun i hi ↦ by
     have h1 := hW (0x9008#64, 0#64) (by simp [refusedWords])
@@ -189,17 +202,21 @@ theorem dtorNoMemory_reached : ∃ (_ : Host) (rt : Runtime) (σ : RtState) (m :
     have : ∀ l ∈ runtimeSyms, ∀ i < 8, 0xA000 ≤ (0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) + BitVec.ofNat 64 i).toNat ∧
       (0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) + BitVec.ofNat 64 i).toNat < 0xA068 := by decide +kernel
     intro l hl; rw [refused_got l hl]; exact this l hl
-  have h0 : (words refusedWords).get? 0x100010#64 = some 0 := by
-    show (put _ 0x100010#64 0#64).get? _ = _
-    rw [put, get?_storeInt_in _ (by decide) (by decide)]; decide
-  refine ⟨refusedHost, oneByte 0x100010#64, ⟨(· = 0x100010#64), [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩, refusedData, refused_text, refused_live, rfl, refused_spec (by decide), ⟨hst, ⟨rfl, fun _ ↦ rfl, h0⟩,
-    ⟨fun _ h ↦ (nomatch h), List.Pairwise.nil, fun _ h ↦ (nomatch h)⟩, ?_, ⟨fun l hl' ↦ ⟨?_, ?_, ?_⟩, fun _ h ↦ (nomatch h), ?_⟩, ?_⟩, ⟨by decide, rfl⟩, rfl, refused_ends hst (by decide)⟩
-  · rintro p hp rfl
-    exact absurd hp (by unfold scratchRet InRange; decide)
+  have h0 := hW (0x100010#64, 0x120010#64) List.mem_cons_self
+  have own : ∀ p, InRange 0x100010#64 8 p → 0x100010 ≤ p.toNat := fun p hp ↦ by unfold InRange at hp; bv_omega
+  refine ⟨refusedHost, pairRt, ⟨InRange 0x100010#64 8, [], pairTls, pairThr, fun _ ↦ 0⟩, refusedData, refused_text, refused_live, rfl, refused_spec (by decide), ⟨hst, ⟨rfl, rfl, rfl, h0⟩,
+    ⟨fun _ h ↦ (nomatch h), List.Pairwise.nil, fun _ h ↦ (nomatch h)⟩, ?_, ⟨fun l hl' ↦ ⟨?_, ?_, ?_⟩, fun _ h ↦ (nomatch h), ?_⟩, ?_⟩, ⟨by decide, rfl⟩, ⟨by decide, by decide, by decide⟩, rfl, refused_ends hst (by decide)⟩
+  · intro p hp ho
+    have h1 := own p ho
+    have h2 : (p - (0x9018#64 - BitVec.ofNat 64 16)).toNat < 16 + 8 := hp
+    bv_omega
   · rw [refused_got l hl']
     exact hW (_, (Kraken.label! l).toBitVec) (by simp only [refusedWords, List.mem_cons]; exact .inr (.inr (.inr (.inr (List.mem_map.2 ⟨l, hl', rfl⟩)))))
   · have := hb l hl' 0 (by decide); unfold NoWrap; bv_omega
-  · intro i hi h; have h : gotAddr l + BitVec.ofNat 64 i = 0x100010#64 := h; have := hb l hl' i hi; rw [h] at this; exact absurd this.2 (by decide)
+  · intro i hi h
+    have h1 := own _ h
+    have h2 := hb l hl' i hi
+    omega
   · have : runtimeSyms.Pairwise fun l l' ↦ Apart (0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l)) 8 (0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l')) 8 := by
       unfold Apart; decide +kernel
     exact this.imp_of_mem fun h1 h2 h ↦ by rw [refused_got _ h1, refused_got _ h2]; exact h
