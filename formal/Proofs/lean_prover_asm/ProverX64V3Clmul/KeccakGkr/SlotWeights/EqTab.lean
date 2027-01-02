@@ -194,9 +194,9 @@ theorem eqTabPre_of (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   have hwd : ∀ {a : BitVec 64} {n v : Nat}, Area S σ D m0 a n → WordAt m0.dmem a n v →
       WordAt m.dmem a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ Area.same hpre ha hc.same hi
   refine ⟨hc.rt, hc.df, hc.rsp16, by rw [hlen]; exact hpre.eqStack, hpre.hSc, hc.len, hc.rdx,
-    hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA.1 hpre.one, (AreaX.fill hpre hc hpre.oneA).ro,
-    hwd hpre.s32A hpre.s32, hpre.s32Al, Area.fillRo hpre hc hpre.s32A, hwd hpre.s16A.1 hpre.s16,
-    hpre.s16Al, (AreaX.fill hpre hc hpre.s16A).ro,
+    hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA hpre.one, Area.fillRo hpre hc hpre.oneA,
+    hwd hpre.s32A hpre.s32, hpre.s32Al, Area.fillRo hpre hc hpre.s32A, hwd hpre.s16A hpre.s16,
+    hpre.s16Al, Area.fillRo hpre hc hpre.s16A,
     hpre.disp.of_kept hc.kept fun q hq ↦ shared_get hpre hc hq,
     fun q hq hsh ↦ hpre.stackX q (scratchRet_call hpre hc hq) ((shared_iff hpre hc q).mp hsh),
     fun hT ↦ (hpre.there hT).next ((hpre.there hT).entryOk hpre.rt hpre.disp hpre.stackX (hpre.disp.vtOk hpre.stackX)) hT

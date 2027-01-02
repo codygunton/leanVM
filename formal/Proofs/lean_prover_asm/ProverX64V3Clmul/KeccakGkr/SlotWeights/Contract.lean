@@ -163,15 +163,15 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : 
   hSc : 160 ≤ Sc
   pointS : ∀ i < 24 * c.point.length, ¬ X.Shared lines m.dmem (pp + BitVec.ofNat 64 i)
   one : WordAt m.dmem (addrOf oneConst) 16 1
-  oneA : AreaX S σ X lines D m (addrOf oneConst) 16
+  oneA : Area S σ D m (addrOf oneConst) 16
   s32 : WordAt m.dmem (addrOf spill32) 32 spill32Word
   s32Al : (addrOf spill32).toNat % 32 = 0
-  /-- Apart from what the dispatch writes (`D`), not from all its shared bytes: the linker merges `spill32` with the
+  /-- As the other two constants, apart from what the dispatch writes (`D`), not from all its shared bytes: the linker merges `spill32` with the
   trampoline's constant (`fillConst`), which is one of them, and both are only read (as `FillTab.AreaRo`). -/
   s32A : Area S σ D m (addrOf spill32) 32
   s16 : WordAt m.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
-  s16A : AreaX S σ X lines D m (addrOf spill16) 16
+  s16A : Area S σ D m (addrOf spill16) 16
   disp : DispAt X σ lines m.dmem
   /-- The stack is none of the dispatch's shared bytes. -/
   stackX : ∀ q, scratchRet m (S + frameBytes) q → ¬ X.Shared lines m.dmem q

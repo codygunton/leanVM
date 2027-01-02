@@ -126,13 +126,9 @@ theorem ORun.eqTable (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (he : O
   rcases hs with ⟨h1, h2, hpost⟩ | hab'
   swap
   · exact .done _ (hab st' hab' hre)
-  obtain ⟨hsv, hdf', hhk, σ', buf, hF, w0, w8, w16', hE, -, hal, hlive, hown, hkeep, lines', hdisp, hnew, hnb, hsi', hnl⟩ := hpost
+  obtain ⟨hsv, hdf', hhk, σ', buf, hF, w0, w8, w16', hE, -, hal, hlive, hown, hkeep, lines', hdisp, hnew, hnb, hsi', -⟩ := hpost
   rw [hdi] at hF w0 w8 w16'
   have hN : 0 < 24 * 2 ^ xs.length := Nat.mul_pos (by decide) (Nat.two_pow_pos _)
-  have hnl' : ∀ b ∈ σ'.live, b ∈ σc.live ∨ b ∈ [(buf, 24 * 2 ^ xs.length)] ∨ ∃ i < c.X.T, b = lineBlock (lines' i) := fun b hb ↦ by
-    by_cases hb' : b ∈ σc.live
-    · exact .inl hb'
-    · exact .inr (hnl b hb (.inl hb'))
   have hnb' : ∀ b ∈ [(buf, 24 * 2 ^ xs.length)], b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc st.data.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q := fun b hb ↦ by
     obtain rfl := List.mem_singleton.mp hb
     refine ⟨hlive, hN, fun q hq ↦ ⟨.inl ?_, fun ⟨i, hi, hl⟩ ↦ hnb i hi q hl hq⟩⟩
@@ -143,7 +139,7 @@ theorem ORun.eqTable (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (he : O
     (fun q hq ↦ hq.imp (fun hq ↦ by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩) .inl) (fun _ hq ↦ hq.elim) hkeep hdisp
-    (fun q ⟨i, hi, hq⟩ ↦ (hnew i hi q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) fun h ↦ .inr (.inr (.inr h))) hsi' hnl' hnb' (List.pairwise_singleton ..)
+    (fun q ⟨i, hi, hq⟩ ↦ (hnew i hi q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) fun h ↦ .inr (.inr (.inr h))) hsi' hnb' (List.pairwise_singleton ..)
   exact cont st' σ' lines' buf h1 (fun r hr ↦ hsv.1 r hr) a1 a2 w0 (by rw [← Prove.add_add_ofNat]; exact w8) (by rw [← Prove.add_add_ofNat]; exact w16') hE hal hre
 
 end
