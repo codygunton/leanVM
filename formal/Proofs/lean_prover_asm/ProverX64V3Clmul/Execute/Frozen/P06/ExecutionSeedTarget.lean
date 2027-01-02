@@ -1,10 +1,11 @@
 import ProverX64V3Clmul.Execute.Frozen.P06.SeedFixed
+import ProverX64V3Clmul.Shim.ExecuteJoin.StartFirst
 import ProverAsm.Heavy
 
 /-!
 # P.06: the statement of `executionSeed`, written out
 
-The `def` has the words of `Frozen.P06.P06SeedFixed`. It is that statement by definition (`executionSeed_eq`), so `Frozen.P06.p06_seedFixed` proves it (`executionSeed_holds`).
+The first clause says more than that of `Frozen.P06.P06SeedFixed`: the run comes to the return address of `start` for the first time (`Frozen.P06.start_first`). The second clause has the words of `P06SeedFixed`, whose proof gives it.
 -/
 
 namespace Deployment.P06.Target
@@ -19,7 +20,7 @@ open ProverAsm.Model.Execute (maxCells)
 open ProverX64V3Clmul
 open ProverAsm.Runtime.Hrk (EntropyAt EntropyBlocked EntropyEndless HrkCallsOn PathMaskAt Seen)
 open ProverAsm.Runtime.Spawn (StartRefused)
-open ProverX64V3Clmul.DispKit (Later NamedSetupStop OrUnmet PoolSetupEnd Runs SetupConditions SetupStopOf SetupsEnd Trace eventually_tied later_of_eventually namedSetupStop_of setupStops_ends)
+open ProverX64V3Clmul.DispKit (LibraryAnswers RuntimeCode Later NamedSetupStop OrUnmet PoolSetupEnd Runs SetupConditions SetupStopOf SetupsEnd Trace eventually_tied later_of_eventually namedSetupStop_of setupStops_ends)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
@@ -30,7 +31,7 @@ open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
 - the placed bodies; `TABLES` not at the address 0; the stacks; `start`'s data and statics in the form of its proof; a valid input;
 - a call of `execute_once` that a run of `cpu::prove` makes, where the witness's elements own their blocks. That run gives the facts of the call;
 - `DBG_PROF` is not set;
-- `LibDf`: only `bcmp` and the two setups are asked to return with the direction flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards;
+- the C library by its answers (`LibraryAnswers`), and the code beside it (`RuntimeCode`);
 - for a run that starts with no pool, `SetupConditions`, which no theorem gives for a process.
 
 **The ends of `start` without random bytes.** That a request for random bytes returns is not asked, since a real system does not promise it; asked is only what each of the five library functions does if it returns. So `start` can also end
@@ -38,19 +39,21 @@ where the system refuses the bytes, where a request is asked again for ever, or 
 
 **The ends of `execute_once` with no pool**: also a stop inside a setup of the pool, at an end with a name.
 
-`Frozen.P06.seed_at_prove`: at the prover's own calls the premises of both clauses hold, under the premises of that theorem.
+`Frozen.P06.seed_at_prove`: at the prover's own calls the premises of both clauses hold, under the premises of that theorem, but for the four of the first clause on `start`'s return address.
 
 `Frozen.P06.executionSeed` is another text, kept as a record. It lacks facts of this list, and neither text gives the other. `Frozen.P06.frozen_executionSeed_of` has each fact that it lacks as a named hypothesis. -/
 def executionSeed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off →
+  LibraryAnswers rt libcStack tls → RuntimeCode rt libcStack workerStack tls cell off →
   -- `DBG_PROF` is not set: an approved limit of the statement.
   ProverAsm.Runtime.GetenvDbgProfSpec rt libcStack →
-  SeedLinked fns → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off → SeedStacks startStack libcStack workerStack →
-  -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them.
+  SeedLinked fns → SeedStacks startStack libcStack workerStack →
+  -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them. No place of `r` before is at `start`'s return address. This address is in none of
+  -- the functions that `start` runs and is no entry of the library, and the library's calls for random bytes and the stub of `__tls_get_addr` do not pass it.
   (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
     ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → (r 0).data.fsBase = Host.tp → HrkCallsOn r rt libcStack e V →
     ∀ σ x R buf cap m, r i = ⟨m, Host.addrOf k⟩ → σ.tls 0 = tls → StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m → PathMaskAt m.dmem →
-      ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨
+      Frozen.P08.Clear ProverX64V3Clmul.Shim.ExecuteJoin.startBodies [retOf m] → ¬ Host.library.entry (retOf m) → RandomOff [retOf m] r rt libcStack e V → @PltJmp (Frozen.P08.exitHost [retOf m]) "__tls_get_addr" →
+      ∃ j, i ≤ j ∧ (∀ l, i ≤ l → l < j → (r l).pc ≠ retOf m) ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨
         AllocationAbort (r j) ∨ RandomBytesEnd r V e i j)) ∧
   -- `execute_once` comes from its entry to the interpreter's call.
   ∃ H : WalkMem.HeldLaws, H.Held = EventsAt ∧
@@ -85,13 +88,18 @@ def executionSeed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Run
             WalkMem.WalkMemPre K rt S σ plan x.prog seed [] .never bl tb st.data)
       ⟨c.m0, Host.addrOf k⟩
 
-theorem executionSeed_eq [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
-    Deployment.P06.Target.executionSeed fns rt startStack libcStack workerStack tls cell off = Frozen.P06.P06SeedFixed fns rt startStack libcStack workerStack tls cell off := rfl
-
 theorem executionSeed_holds [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
-    Deployment.P06.Target.executionSeed fns rt startStack libcStack workerStack tls cell off := Frozen.P06.p06_seedFixed
+    Deployment.P06.Target.executionSeed fns rt startStack libcStack workerStack tls cell off := by
+  intro hL hP hG hF hS
+  have hRC := hP.contracts hL
+  have h := Frozen.P06.p06_seedFixed (startStack := startStack) hRC hG hF (hP.libDf hL) hS
+  refine ⟨fun k hk r i V e hr hbase hrand σ x R buf cap m hi ht hpre hmask hA hlib hoff hplt ↦ ?_, h.2⟩
+  obtain ⟨⟨_, _, _, _, _, _, _, _, _, _, _, _, htls, hplt0, _⟩, _⟩ := id hRC
+  subst ht
+  have L : ProverX64V3Clmul.Shim.ExecuteJoin.StartHost rt libcStack (σ.tls 0) := ⟨⟨k, hk⟩, startPlaced_of hF.placed, hF.random, .of_contracts hRC, htls, hplt0, hF.tables⟩
+  obtain ⟨j, h1, h2, h3⟩ := start_first L hL hS.start hk hr hbase hrand hoff hplt hA hlib hi hpre hmask
+  exact ⟨j, h1, h2, h3.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b, startPostTables_of c⟩) (.imp_left fun h ↦ ⟨h.1, h.2.1⟩)⟩
 
-#guard_axioms executionSeed_eq
 #guard_axioms executionSeed_holds
 
 end Deployment.P06.Target

@@ -38,7 +38,9 @@ That no step of the process sets the direction flag (`DfKept`) is no premise: th
 
 **Why `EntryHeld c` and not `SegRunPre` of `c`.** `SegRunPre` holds of the context of the call's entry only. After a dispatch that set the pool up, the context is
 `c.rebase σ1 pn`, whose blocks `pn` were not there at the entry, and `SegRunPre` is false of it. `EntryHeld` follows from `SegRunPre` (`entryHeld_of_pre`) and a setup keeps it
-(`EntryHeld.rebase`). -/
+(`EntryHeld.rebase`).
+
+**An example**: `Runtime.Witness.Joint.Launch.p08_met`, a state at `finish` that meets all premises, on a host with two threads. -/
 def p08AppendCountFixup [Host] : Prop :=
   ∀ (c : Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)

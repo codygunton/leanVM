@@ -60,6 +60,8 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop allocAbort_ok)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib ShortBy Face44)
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.DispKit (FirstAt InBody LibraryAnswers RuntimeCode cutHost)
+open ProverX64V3Clmul.Execute.WalkMem (walkMemCode)
 
 @[expose] public section
 
@@ -128,28 +130,31 @@ variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {L 
 /-! ## The premises are all -/
 
 /-- **The first clause gives its conclusion at this state.** -/
-theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) :
-    ∃ σ es bl, Eventually (step1 Host.exe) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
+theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hL : LibraryAnswers rt L tls) (hP : RuntimeCode rt L Sw tls cell off) (hF : EventsLinked fns off)
+    (hb : st.data.fsBase = Host.tp) (hr : ∀ F ∈ Isa.OnceCall.code :: walkMemCode, ∀ j, Placed F j → ¬ InBody j F.length (retOf st.data)) (hl : ¬ Host.library.entry (retOf st.data)) :
+    ∃ σ es bl, FirstAt (· = retOf st.data) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
   obtain ⟨rfl, h1, ⟨k, hk, hpc⟩, ⟨b, m, r, ks, hw⟩, hin, σ, es, bl, tb, hpre⟩ := h
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf k := hpc
-  exact ⟨σ, es, bl, (p06_eventsFixed hRC hF hdk).1 c.K c.S k h1 hk σ c.plan c.prog x es stop bl tb b m r ks hw hin d hpre⟩
+  exact ⟨σ, es, bl, (p06_eventsFixed hL hP hF).1 c.K c.S k h1 hk σ c.plan c.prog x es stop bl tb b m r ks hw hin d hb hr hl hpre⟩
 
+omit [Host] in
 /-- **The second clause gives its conclusion at this state**, where the model's pass has a dispatch. -/
-theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
+theorem HeadMeets.goes [H : Host] {c : SegRun.Top.Ctx} {st : MachineState} (h : HeadMeets rt L tls c s st) (hL : LibraryAnswers rt L tls) (hP : RuntimeCode rt L Sw tls cell off) (hF : EventsLinked fns off)
+    (hplt : @PltJmp (cutHost H (c.k + 2006)) "__tls_get_addr") (hb : st.data.fsBase = Host.tp)
     (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hp : prep (execDriver c.plan) c.threads t (.ready p n v)) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+    FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) st :=
-  (p06_eventsFixed hRC hF hdk).2.1 c s t v p n st h.rt h.thread h.room h.code h.call h.bounds h.start hw hp
+  (p06_eventsFixed hL hP hF).2.1 c s t v p n st hplt hb h.rt h.thread h.room h.code h.call h.bounds h.start hw hp
 
 /-- **The third clause gives its conclusion at this state**, where the segments all run. -/
-theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
+theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hL : LibraryAnswers rt L tls) (hP : RuntimeCode rt L Sw tls cell off) (hF : EventsLinked fns off)
     (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) :
     ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st ∨
       Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
         ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
   obtain ⟨h1, h2, h3, ⟨kw, h4⟩, h5, h6, h7, h8, es, bl, own, σ, tb, ob, h9, h10⟩ := h
-  have g := (p06_eventsFixed hRC hF hdk).2.2 c kw s t yp p n es bl own σ tb st ob s' gs h1 h2 h3 h4 h5 h6 h7 h8 h9 hrun
+  have g := (p06_eventsFixed hL hP hF).2.2 c kw s t yp p n es bl own σ tb st ob s' gs h1 h2 h3 h4 h5 h6 h7 h8 h9 hrun
   rcases h10 with ⟨P, l, W⟩ | ⟨⟨I, line, Sd, W⟩, hC⟩
   · exact ⟨es, ob, σ, .inl (g.1 P l W)⟩
   · exact ⟨es, ob, σ, .inr (g.2 I line Sd kl W hC)⟩

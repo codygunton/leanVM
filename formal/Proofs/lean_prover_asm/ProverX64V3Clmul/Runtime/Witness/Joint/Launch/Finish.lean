@@ -111,9 +111,13 @@ theorem finished (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : EndOf 21
           have hx : x ∈ [((cuA : BitVec 64), 8), (dsA, 8)] := hx
           have h3 := congrArg Prod.fst e
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-          rcases hx with rfl | rfl <;> exact absurd h3 (by decide)⟩
+          rcases hx with rfl | rfl
+          · exact absurd h3 (show (cuA : BitVec 64) ≠ obA by decide)
+          · exact absurd h3 (show (dsA : BitVec 64) ≠ obA by decide)⟩
       setup := ⟨by decide, fr H 224 _ rfl (by decide) rfl, fr H 312 _ rfl (by decide) rfl, fr H 952 _ rfl (by decide) rfl, fr H 248 _ rfl (by decide) rfl,
-        w4 896 _ (by decide) (by decide) (by decide), w4 696 _ (by decide) (by decide) (by decide), w4 700 _ (by decide) (by decide) (by decide), w4 692 _ (by decide) (by decide) (by decide)⟩
+        w4 896 _ (by decide) (by decide) (by show (BitVec.ofNat 64 (F 2)).toNat / 256 ^ 0 % 256 ^ 4 = F 2; decide),
+        w4 696 _ (by decide) (by decide) (by show (BitVec.ofNat 64 (N0 + 2 * 2 ^ 32)).toNat / 256 ^ 0 % 256 ^ 4 = N0; decide), w4 700 _ (by decide) (by decide) (by show (BitVec.ofNat 64 (N0 + 2 * 2 ^ 32)).toNat / 256 ^ 4 % 256 ^ 4 = 2; decide),
+        w4 692 _ (by decide) (by decide) (by show (0 : BitVec 64).toNat / 256 ^ 4 % 256 ^ 4 = 0; decide)⟩
       bounds := by
         obtain ⟨bp, h1, h2, h3, h4, -⟩ := K.bounds
         rw [hsg] at h2 h3 h4 ⊢
@@ -175,7 +179,7 @@ theorem p08_met : ∃ (_ : Host) (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) 
   have hst : c.S = 8000 := R.stack.trans (by rw [hB])
   obtain ⟨A, hh⟩ := site_of H S
   have h0 : P.tbs 0 = tls := S.site.2.1.trans ((congrFun E.ok.so.threads.1 0).trans R.tls0)
-  have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := R.launch.scr.trans hh.fit.symm
+  have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := R.lib.finish.scr.trans hh.fit.symm
   have hcell : P.cell = tls + addrOf workerIdDtpoffLabel := by
     have h1 : P.cell = P.tbs 0 + addrOf workerIdDtpoffLabel := A.ready.1.2.2.2.2.1
     rw [h1, h0]

@@ -65,7 +65,7 @@ end
 
 open ProverAsm.Witness.ColdLib (host2) in
 /-- **There is such a call with the pool set up**, on `host2`. -/
-theorem real_at : ∃ (c : @SegRun.Top.Ctx host2) (tls : BitVec 64) (off Sw : Nat) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), @Real host2 c tls off Sw ∧ c.rt.budget = 1312 ∧ @Warm host2 c P l (fun _ ↦ False) c.σ0 c.bl0 c.m0.dmem := by
+theorem real_at : letI : Host := host2; ∃ (c : SegRun.Top.Ctx) (tls : BitVec 64) (off Sw : Nat) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), Real c tls off Sw ∧ c.rt.budget = 1312 ∧ Warm c P l (fun _ ↦ False) c.σ0 c.bl0 c.m0.dmem := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, Q, hT⟩ := call_premises shaped_shim

@@ -5,6 +5,7 @@ import ProverX64V3Clmul.Runtime.Witness.Joint.AfterJoin
 import ProverX64V3Clmul.Execute.SegRun.Top.HostCtx
 import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
 import ProverAsm.Witness.ModelLibrary
+import ProverAsm.Witness.Place.Lists
 import ProverAsm.Heavy
 
 /-!
@@ -273,22 +274,6 @@ end
 
 host_same_at ExecuteMem.code ExecOnce.SegRunPre Merge.AtRan SiteIn AtSite
 
-/-- `execute`'s walk is a function of the witness's host. -/
-theorem walk_fn : ProverAsm.Witness.Place.Execute2.fExecuteMem ∈ ProverAsm.Witness.ColdLib.functions := by
-  have h : ProverAsm.Witness.Place.Execute2.fExecuteMem ∈ ProverAsm.Witness.Place.Execute2.fns := by simp [ProverAsm.Witness.Place.Execute2.fns]
-  unfold ProverAsm.Witness.ColdLib.functions
-  repeat first
-    | with_reducible exact List.mem_append_right _ h
-    | refine List.mem_append_left _ ?_
-
-/-- So is `segments::run`. -/
-theorem segs_fn : ProverAsm.Witness.Place.Execute4.fSegmentsRun ∈ ProverAsm.Witness.ColdLib.functions := by
-  have h : ProverAsm.Witness.Place.Execute4.fSegmentsRun ∈ ProverAsm.Witness.Place.Execute4.fns := by simp [ProverAsm.Witness.Place.Execute4.fns]
-  unfold ProverAsm.Witness.ColdLib.functions
-  repeat first
-    | with_reducible exact List.mem_append_right _ h
-    | refine List.mem_append_left _ ?_
-
 open ProverAsm.Witness.ColdLib (host2 hostM) in
 /-- The host whose library answers has the same labels and addresses as `host2`, and the walk's code at the same places. -/
 theorem same_hostM {rt : Runtime} {tb : BitVec 64} {gives : MachineState → MachineState → Prop} : HostSameAt ExecuteMem.code (hostM rt tb gives) host2 where
@@ -296,11 +281,10 @@ theorem same_hostM {rt : Runtime} {tb : BitVec 64} {gives : MachineState → Mac
   addr := funext ProverAsm.Witness.ColdLib.addrM
   tp := rfl
   refuses := rfl
-  code := funext fun _ ↦ propext ⟨placed_unmask (H := host2) (by heavy_decide), ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute2.fExecuteMem) walk_fn⟩
+  code := funext fun _ ↦ propext ⟨placed_unmask (H := host2) (by heavy_decide), ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute2.fExecuteMem) (ProverAsm.Witness.Place.Lists.in_Execute2 (by simp [ProverAsm.Witness.Place.Execute2.fns]))⟩
 
-open ProverAsm.Witness.ColdLib (host2 hostM) in
-/-- **P.07: all premises of `finishFrame` hold together**, with two threads and a dispatch of two segments, on a host whose C library is no code but answers as its contracts say. -/
-theorem finishFrame_met : ∃ (H : Host) (libcStack : Nat) (tls : BitVec 64) (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
+/-- **The premises of P.07's `finishFrame` hold together** on the host `H`, with two threads and a dispatch of two segments. -/
+def FinishMet [H : Host] : Prop := ∃ (libcStack : Nat) (tls : BitVec 64) (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)
     (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState) (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts),
     (c.threads = 2 ∧ gs.length = 2) ∧
     DispKit.LibraryAnswers c.rt libcStack tls ∧ @PltJmp (DispKit.cutHost H (c.k + 3625)) "__tls_get_addr" ∧ libcStack ≤ c.S ∧ PinnedCalleePlacement ProverAsm.Statement.X64.proverFunctions mergeCode ∧
@@ -311,36 +295,50 @@ theorem finishFrame_met : ∃ (H : Host) (libcStack : Nat) (tls : BitVec 64) (c 
     Merge.AtRan c s t yp p n es bl own σ tb st ∧ SiteIn c σ tb (bl ++ own) st.data.dmem ∧ WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat ∧ LinksBy s ∧
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w ∧
-    ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd := by
-  obtain ⟨c, tls, off, Sw, P, l, R, hB, S0⟩ := real_at
-  let _ : Host := host2
+    ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd
+
+/-- **They do at a host `K` with the labels and addresses of `H` and the walk's code at the same places**, if its library answers, where `H` has a call of `segments::run` with the pool set up. -/
+theorem finish_met_at [H : Host] {c : SegRun.Top.Ctx} {rt : Runtime} {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (R : Real c tls off Sw) (hrt : c.rt = rt) (hB : c.rt.budget = 1312)
+    (S0 : Warm c P l (fun _ ↦ False) c.σ0 c.bl0 c.m0.dmem) {K : Host} (Q : HostSameAt ExecuteMem.code K H) (hans : @DispKit.LibraryAnswers K rt rt.budget tls) (hplt : ∀ n, @PltJmp (DispKit.cutHost K n) "__tls_get_addr")
+    (hlist : @ProverAsm.Contract.Prove.PlacedCode.ListPlaced K) (hseg : ∀ k, @NativeRustcX64.Placed H SegmentsRun.code k → @NativeRustcX64.Placed K SegmentsRun.code k) : @FinishMet K := by
+  let _ : Host := H
+  subst hrt
   obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
   obtain ⟨σ, d, H, S⟩ := join_of R E (E.warm S1) 5
   obtain ⟨hS, L⟩ := E.lib R
   have hb : Pass.bs 22 (SegRun.Top.Ctx.threads (call2 c σ0 d0)) = ProverAsm.Model.Segments.bounds 22 (segmentCount 22 2) := (ec_bs R).trans bounds_eq.symm
   have hst : (call2 c σ0 d0).S = 8000 := R.stack.trans (by rw [hB])
-  have Q := same_hostM (rt := c.rt) (tb := tls) (gives := fun _ _ ↦ True)
-  refine ⟨hostM c.rt tls fun _ _ ↦ True, c.rt.budget, tls, (call2 c σ0 d0).to Q.toHostSame, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ (oblO 0 ++ oblO 1), σ, _, machine (call2 c σ0 d0) 2131 d, obA, _, [outK 5, outK 13], _,
-    ⟨8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame - 232, 0⟩, ⟨R.threads, rfl⟩, ProverAsm.Witness.ColdLib.answersM _,
-    @Meets.plt (DispKit.cutHost (hostM c.rt tls fun _ _ ↦ True) _) _ _ _ (@Meets.mask (hostM c.rt tls fun _ _ ↦ True) _ _ _ ProverAsm.Witness.ColdLib.meetsM _), ?_, ⟨mergeCode_sub, ProverAsm.Witness.ColdLib.listM⟩,
-    ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) segs_fn L.placed, R.base, fun _ h ↦ h,
-    ⟨(call2 c σ0 d0).to Q.toHostSame, by show NoWrap pl 48; unfold NoWrap; decide, ?_, .inl rfl⟩, ?_, ?_, fr H 536 _ rfl (by decide) rfl, fun k ↦ Nat.zero_le _,
-    hb ▸ segs_run, hb ▸ segs_merge, fun P' l' h ↦ ?_⟩
-  · show c.rt.budget ≤ (call2 c σ0 d0).S
-    rw [hst, hB]
-    decide
-  · show @ExecOnce.SegRunPre (hostM c.rt tls fun _ _ ↦ True) _ ((call2 c σ0 d0).E.to Q.toHostSame) _ _ _ _ _ _ _ _ _ _ _
+  have hsd : ∀ P' l', @AtSite K ((call2 c σ0 d0).to Q.toHostSame) P' σ l' (call2 c σ0 d0).tb0 (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d → P'.Sd + drainFrame + 232 ≤ 8000 + walkFrame := fun P' l' h ↦ by
+    rw [AtSite.hostSame _ _ Q.toHostSame] at h
+    exact hst ▸ h.ctx.stack.sd
+  have hpre : @ExecOnce.SegRunPre K (call2 c σ0 d0).K ((call2 c σ0 d0).E.to Q.toHostSame) (call2 c σ0 d0).rt (call2 c σ0 d0).S (call2 c σ0 d0).σ0 (call2 c σ0 d0).plan (call2 c σ0 d0).prog (call2 c σ0 d0).threads (call2 c σ0 d0).x0
+      (call2 c σ0 d0).es0 (call2 c σ0 d0).bl0 (call2 c σ0 d0).tb0 (call2 c σ0 d0).m0 := by
     rw [ExecOnce.SegRunPre.hostSame _ _ Q]
     exact hS.toSegRunPre
-  · rw [Merge.AtRan.hostSame _ _ Q]
+  have hran : @Merge.AtRan K ((call2 c σ0 d0).to Q.toHostSame) (St 0) (St 0) (St 5) pred 22 (ems 5) blV (ownV ++ (oblO 0 ++ oblO 1)) σ (call2 c σ0 d0).tb0 (machine (call2 c σ0 d0) 2131 d) := by
+    rw [Merge.AtRan.hostSame _ _ Q]
     exact joined R E H S
-  · rw [SiteIn.hostSame _ _ Q.toHostSame]
+  have hsite : @SiteIn K ((call2 c σ0 d0).to Q.toHostSame) σ (call2 c σ0 d0).tb0 (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d := by
+    rw [SiteIn.hostSame _ _ Q.toHostSame]
     exact ⟨P, l, (site_of H S).1, fun _ ↦ (site_of H S).2⟩
-  rw [AtSite.hostSame _ _ Q.toHostSame] at h
-  have hsd : P'.Sd + drainFrame + 232 ≤ (call2 c σ0 d0).S + walkFrame := h.ctx.stack.sd
-  show StackParts.Fit _ ((call2 c σ0 d0).S + walkFrame) _
-  rw [hst] at hsd ⊢
-  exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by dsimp only; omega, Nat.zero_le _, by dsimp only; omega⟩
+  have hsz : c.rt.budget ≤ (call2 c σ0 d0).S := by rw [hst, hB]; decide
+  exact ⟨c.rt.budget, tls, (call2 c σ0 d0).to Q.toHostSame, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ (oblO 0 ++ oblO 1), σ, _, machine (call2 c σ0 d0) 2131 d, obA, _, [outK 5, outK 13], _,
+    ⟨8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame - 232, 0⟩, ⟨R.threads, rfl⟩, hans, hplt _, hsz, ⟨mergeCode_sub, hlist⟩, hseg _ R.lib.code, R.base.trans (congrArg id Q.tp).symm, fun _ h ↦ h,
+    ⟨(call2 c σ0 d0).to Q.toHostSame, by show NoWrap pl 48; unfold NoWrap; decide, hpre, .inl rfl⟩, hran, hsite, fr H 536 _ rfl (by decide) rfl, fun k ↦ Nat.zero_le _,
+    hb ▸ segs_run, hb ▸ segs_merge, fun P' l' h ↦ by
+      have h1 := hsd P' l' h
+      show StackParts.Fit _ ((call2 c σ0 d0).S + walkFrame) _
+      rw [hst]
+      exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _, by dsimp only; omega, Nat.zero_le _, by dsimp only; omega⟩⟩
+
+open ProverAsm.Witness.ColdLib (host2 hostM) in
+/-- **P.07: all premises of `finishFrame` hold together**, on a host whose C library is no code but answers as its contracts say. -/
+theorem finishFrame_met : ∃ H : Host, @FinishMet H := by
+  let _ : Host := host2
+  obtain ⟨c, tls, off, Sw, P, l, R, hB, S0⟩ := real_at
+  exact ⟨hostM c.rt tls fun _ _ ↦ True, finish_met_at R rfl hB S0 same_hostM (ProverAsm.Witness.ColdLib.answersM _)
+    (fun _ ↦ @Meets.plt (DispKit.cutHost (hostM c.rt tls fun _ _ ↦ True) _) _ _ _ (@Meets.mask (hostM c.rt tls fun _ _ ↦ True) _ _ _ ProverAsm.Witness.ColdLib.meetsM _)) ProverAsm.Witness.ColdLib.listM
+    fun _ ↦ ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) (ProverAsm.Witness.Place.Lists.in_Execute4 (by simp [ProverAsm.Witness.Place.Execute4.fns]))⟩
 
 /-- **So the clause speaks of a run with two threads**: from this state it comes to `finish`, or to a refused allocation, and not to the address of `finish` before. -/
 theorem finishFrame_two : ∃ (_ : Host) (c : SegRun.Top.Ctx) (st : MachineState), c.threads = 2 ∧ c.At 2131 st ∧ DispKit.FirstAt (· = Host.addrOf (c.k + 3625)) (fun fin ↦ ProverX64V3Clmul.Runtime.AllocAbort fin ∨ c.At 3625 fin) st := by

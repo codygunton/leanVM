@@ -74,7 +74,7 @@ def AdmitInput : Prop :=
 
 /-! ## C11.02, the decoder -/
 
-/-- **C11.02, the decoder: `start` on records in memory that spell an input.** It is the first part of `Deployment.P06.Target.executionSeed`. In each execution `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for
+/-- **C11.02, the decoder: `start` on records in memory that spell an input.** It is the first part of `Frozen.P06.P06SeedFixed`. In each execution `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for
 random bytes does not give them. -/
 def DecodeMappedRecords [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (startStack libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
   RuntimeContracts rt libcStack workerStack tls cell off → GetenvDbgProfSpec rt libcStack → Frozen.P06.SeedLinked fns → LibDf rt libcStack tls off →
@@ -142,7 +142,7 @@ theorem admitInput : AdmitInput := by
 /-- **`DecodeMappedRecords` holds**, with no premise. -/
 theorem decodeMappedRecords [Host] {fns rt startStack libcStack workerStack tls cell off} :
     DecodeMappedRecords fns rt startStack libcStack workerStack tls cell off :=
-  fun h1 h2 h3 h4 h5 ↦ (Deployment.P06.Target.executionSeed_holds fns rt startStack libcStack workerStack tls cell off h1 h2 h3 h4 h5).1
+  fun h1 h2 h3 h4 h5 ↦ (Frozen.P06.p06_seedFixed h1 h2 h3 h4 h5).1
 
 /-! ## The premises hold together -/
 

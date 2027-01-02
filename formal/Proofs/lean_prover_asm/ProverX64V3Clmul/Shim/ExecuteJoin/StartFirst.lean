@@ -56,17 +56,18 @@ theorem start_first {k i : Nat} (L : StartHost rt S0 tls) (hL : LibraryAnswers r
   have hu1 : @Trace (exitHost [retOf m]) fun j ↦ r (i + min j n) := hh ▸ ht.haltAt fun a ha ↦ List.mem_singleton.1 ha ▸ hlib
   have hu2 : @Trace (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) fun j ↦ r (i + min j n) := hu1.second fun _ _ h ↦ h
   have L2 := startHost_exit L hL hplt hA
-  have hR : @HrkCallsWith (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) rt (ProverX64V3Clmul.DispKit.CallBack fun j ↦ r (i + min j n)) (fun _ _ _ _ ↦ True) S0 e V := by
+  have hR : @HrkCallsWith (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) rt (ProverX64V3Clmul.Shim.StartK.CallBack fun j ↦ r (i + min j n)) (fun _ _ _ _ ↦ True) S0 e V := by
     obtain ⟨r0, r1, r2, r3, r4⟩ := hoff
     exact @HrkCallsWith.mk (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) _ _ _ _ _ _ (fun σ m hm ↦ run_second (r0 σ m hm)) (fun σ m hm ↦ callBack_of (r1 σ m hm) hn) (fun σ m hm ↦ callBack_of (r2 σ m hm) hn) (fun σ m hm ↦ callBack_of (r3 σ m hm) hn)
       fun σ m hm ↦ callBack_of (r4 σ m hm) hn
   have hi0 : r (i + min 0 n) = r i := by rw [Nat.zero_min, Nat.add_zero]
   have hbase0 : (r (i + min 0 n)).data.fsBase = K.tp := by rw [hr.base]; exact hbase
   have hk2 : @Placed (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) Prove.LeanvmProverPinStart.code k := second_placed hk fun j hj hz hc ↦ hA _ (.head _) k hk _ hc ⟨j, hj, hz, rfl⟩
-  obtain ⟨p, -, hp⟩ := @start_from (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) rt startStack tls S0 k 0 L2.callees L2.random L2.memory L2.tls L2.plt L2.tables hS (fun j ↦ r (i + min j n)) buf cap σ x R SM m hk2 hu2 hbase0
-    (by show r (i + min 0 n) = _; rw [hi0, hi, second_addrOf]) (startPre_second hA hpre) hmask
+  obtain ⟨l1, l2, l3, l4, l5, l6, l7⟩ := L2
+  obtain ⟨p, -, hp⟩ := @start_from (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) rt startStack tls S0 k 0 l2 l3 l4 l5 l6 l7 hS (fun j ↦ r (i + min j n)) buf cap σ x R SM m hk2 hu2 hbase0
+    (by show r (i + min 0 n) = _; rw [hi0, hi, second_addrOf]) (startPre_second hA hpre) (by rw [second_labels]; exact hmask)
     (fun p ↦ ∃ h m', h ≤ p ∧ @EntropyAt (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) (fun j ↦ r (i + min j n)) h V e m' p)
-    (@leafLater_back (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) V rt S0 e _ 0 _ L2.random hR hu2 hbase0 (fun h p m' _ h1 h2 ↦ .inr (.inr ⟨h, m', h1, h2⟩))
+    (@leafLater_back (K.second (· ∈ [retOf m]) (fun _ _ ↦ False) Host.refuses) V rt S0 e _ 0 _ l3 hR hu2 hbase0 (fun h p m' _ h1 h2 ↦ .inr (.inr ⟨h, m', h1, h2⟩))
       fun h m' _ ⟨_, _, _, _, _, again⟩ ↦ False.elim (by
         -- the execution stands still from `n` on, so a request after `n` has no return
         obtain ⟨a, h1, -, l, c1, c2, b, h2, -, -, h3, h4, h5, -⟩ := again n
