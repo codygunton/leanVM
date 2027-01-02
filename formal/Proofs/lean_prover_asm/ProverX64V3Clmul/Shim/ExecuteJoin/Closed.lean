@@ -230,7 +230,9 @@ theorem legal_of (L : Placement p) (B : Library p) {a : Args} (h : Inv p σ K m)
     tables := L.positive _ (by simp)
     mask := (hk.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
     fits := C.hints
-    outside := C.outside }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
+    outside := C.outside
+    thread := C.thread
+    back := C.back }, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hK, hPM⟩
 
 /-- The memory that an earlier call keeps, with its blocks, is kept memory. -/
 private theorem shared_kept {c : Call} (hc : c.Legal) {q : BitVec 64} (hq : HeldMem c.σ (sharedMem c.tb c.M c.t) q) : KeptByte c.σ c.tb c.M c.t q := by

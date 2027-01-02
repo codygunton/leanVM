@@ -213,7 +213,7 @@ theorem libEntry_off {spec : X64ElfSpec} {lay : X64ElfLayout} {X lib : List (Fla
     (hX : lay.structuralOkExt spec (X ++ lib) = true) (hlib : lib.all libSecOk = true) :
     letI : Host := mkX64HostExt spec lay (X ++ lib) hX
     ∀ k d, Host.prog[k]? = some d → 0 < Host.layout.size k → LibEntry lib (Host.addrOf k) →
-      ProverAsm.Threads.X64.IsData d := by
+      IsData d := by
   let host : Host := mkX64HostExt spec lay (X ++ lib) hX
   intro k d hd hk ⟨s, hs, ha⟩
   obtain ⟨hdata, hpos⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp hlib s hs)

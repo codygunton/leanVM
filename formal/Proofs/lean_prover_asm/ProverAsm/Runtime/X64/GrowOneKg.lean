@@ -69,7 +69,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHdr} {m0 : MachineData}
 
-/-- `PostQ`, and the error of `finish_grow` has an alignment (ghost `22`) when the layout is in bounds. -/
+/-- `PostQ`, and the error of `finish_grow` has an alignment (ghost `22`), and the host refused it, when the layout is in bounds. -/
 @[expose] def PostK (rt : Runtime) (σ0 : RtState) (S : Nat) (h : VecHdr) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PostQ rt σ0 S 24 h m0 g d ∧ (g 21 = 1#64 → 24 * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses)
 

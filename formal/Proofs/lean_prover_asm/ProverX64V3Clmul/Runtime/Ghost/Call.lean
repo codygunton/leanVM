@@ -43,12 +43,12 @@ structure Sim [Host] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m 
 
 /-- **`posix_memalign` has returned**, as its caller needs it (`PosixMemalignPost`, which also says that a failed call leaves the word at `out`): the
 word is written in both cases, and nothing is given to the runtime. -/
-def PosixMemalignBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+def PosixMemalignBack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
   ∃ σ', RtPost rt S σ σ' (InRange out 8) m m' ∧ NoGift σ σ' m ∧
     (((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt m'.dmem out 8 q.toNat ∧ Handed S σ σ' (fun _ ↦ False) m m' q n ∧
         q ≠ 0 ∧ q.toNat % a = 0 ∧ σ'.live = (q, n) :: σ.live) ∨
-      ((reg m' .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live)) ∧ HoleKept m m'
+      ((reg m' .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live ∧ Host.refuses)) ∧ HoleKept m m'
 
 /-- **The ghost run is at a call of the allocator**, with `S'` bytes of the claim's stack for it. The call takes no block of `H`. -/
 inductive GAlloc [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData)
@@ -491,12 +491,12 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
         { st'.data with dmem := g' } → RtPost (ghostRt rt S tb R W X m) S' σ σ' (InRange (reg gd .rdi) 8) gd { st'.data with dmem := g' } :=
       fun h ↦ by
         rwa [show (fun q ↦ False ∨ InRange (reg gd .rdi) 8 q) = InRange (reg gd .rdi) 8 from funext fun _ ↦ false_or _] at h
-    rcases hcase with ⟨h0, rfl, -⟩ | ⟨h0, p, hw, hb, hal', rfl⟩
+    rcases hcase with ⟨h0, rfl, hrf⟩ | ⟨h0, p, hw, hb, hal', rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh, hown⟩ := ghost_ret_out (bs₀ := bs' ++ H) (bs' := bs' ++ H) (L' := σ.live) (G := fun _ ↦ False) hs sub hrt
         (perm hrt) (back_shared hc) (fun _ h ↦ h) (fun _ h ↦ .inl h) (fun _ h ↦ h.elim) (perm hrt) (fun _ h ↦ .inl h) hrt.2.2.1.2.1 (fun _ h ↦ h)
         (hxs _ hx) hO
-      exact ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hpost hrel, fun q hq ↦ (hown q hq).imp_right False.elim, .inr ⟨h0, hl⟩, hh⟩, hc.df⟩,
+      exact ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hpost hrel, fun q hq ↦ (hown q hq).imp_right False.elim, .inr ⟨h0, hl, hrf⟩, hh⟩, hc.df⟩,
         base_same_out hrt.2.1 hrt.2.2.1 hs.base sub (fun q h ↦ .inr (out q (h.resolve_left id))) (shared hrt) hrel⟩
     · have hpE : BitVec.ofNat 64 (wordOf st'.data.dmem (reg gd .rdi) 8) = p := by rw [hw.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
       refine ⟨⟨true, by simp only [ite_true, hpE]⟩, fun hx ↦ ?_⟩

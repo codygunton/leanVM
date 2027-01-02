@@ -17,7 +17,7 @@ library's functions, in each execution (`HrkCallsOn`). A request without an answ
 namespace ProverAsm.Runtime.Topo
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
-open ProverX64V3Clmul.DispKit (Trace BackFrom eventually_iff_traces)
+open ProverX64V3Clmul.DispKit (Trace BackFrom eventually_of_all_traces)
 
 /-- **`hashmap_random_keys`**, with its statics `HrkStatics` and `RandomInit`: memory changed only in the runtime's memory, the scratch
 stack and `hrkWrites`; the statics valid for the next call; the runtime given nothing, its live blocks and the hole as before. -/
@@ -51,7 +51,8 @@ public theorem randomKeys_spec [Host] {V : Seen} {rt : Runtime} {S S0 : Nat} {e 
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc) (hL : ∀ t, Trace t → (t 0).data.fsBase = Host.tp → HrkCallsOn t rt S0 e V) : RandomKeysSpec rt S := by
   intro σ m ⟨h1, h2, h3, h4⟩
-  refine eventually_iff_traces.mpr fun t ht h0 ↦ ?_
+  refine Eventually.ofThread fun hb ↦ eventually_of_all_traces fun t ht h0 ↦ ?_
+  have hbase : (t 0).data.fsBase = Host.tp := by rw [h0]; exact hb
   have req : ∀ {kh ko' : Nat} {l : Label} {a : Int64}, LeafSite kh ko' l a → l ∈ topoRequests := fun h ↦ by
     rcases h with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> decide
   suffices h : ∃ k, 0 ≤ k ∧ ∃ j, ((t j).pc = retOf m ∧ rspOf (t j).data = rspOf m + 8#64 ∧ ((∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ hrkWrites, InRange r.1 r.2 p) m (t j).data ∧
@@ -59,7 +60,7 @@ public theorem randomKeys_spec [Host] {V : Seen} {rt : Runtime} {S S0 : Nat} {e 
   refine hashmap_random_keys_sites (p := 0)
     (G := fun _ ↦ ∃ j, ((t j).pc = retOf m ∧ rspOf (t j).data = rspOf m + 8#64 ∧ ((∃ σ', RtPost rt S σ σ' (fun p ↦ ∃ r ∈ hrkWrites, InRange r.1 r.2 p) m (t j).data ∧
       NoGift σ σ' m ∧ σ'.live = σ.live ∧ HoleKept m (t j).data ∧ RandomStatics (t j).data.dmem) ∧ (t j).data.df = false)) ∨ TopoOut (t j))
-    hS hp hpn hpd hpo hpi hpc (hL t ht) ht ⟨h1, h2, h4, fun r hr ↦ (h3 r hr).1⟩
+    hS hp hpn hpd hpo hpi hpc (hL t ht hbase) ht hbase ⟨h1, h2, h4, fun r hr ↦ (h3 r hr).1⟩
     (fun r g1 g2 ⟨g3, g4, _⟩ ↦ .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, i, by rw [hi]; exact .inl ⟨g1, g2, g3, g4⟩⟩)
     (fun i ⟨k', hp', h⟩ ↦ ⟨i, .inr (h.elim (fun h ↦ TopoOut.of_call .keysError hp' h trivial) fun h ↦ TopoOut.of_call .keysDevice hp' h trivial)⟩)
     (fun i _ ⟨kh, ko', _, _, _, h⟩ ↦ ?_) (fun _ i _ ⟨_, _, _, _, _, _, l, c, h0, h1, _, h2, h3⟩ ↦ ?_) 0 (Nat.le_refl _) h0
@@ -69,7 +70,7 @@ public theorem randomKeys_spec [Host] {V : Seen} {rt : Runtime} {S S0 : Nat} {e 
       (([("getrandom", Host.addrOf (kh + 33)), ("syscall", Host.addrOf (kh + 68)), ("read", Host.addrOf (kh + 142)), ("open64", Host.addrOf (ko' + 95))] : List (Label × Int64)).flatMap fun x ↦
         [(x, rspOf m - 112#64), (x, rspOf m - 112#64 - 640#64 - 80#64)]) fun N ↦ by
           obtain ⟨i, g1, _, l, c, r, j, ⟨⟨σ', g9⟩, g10⟩, g2, g3, g4, g5, g6, g7, g8⟩ := h N
-          refine ⟨i, g1, ((l, retOf c), rspOf c), List.mem_flatMap.mpr ⟨(l, retOf c), ?_, ?_⟩, c, r, j, g2, rfl, rfl, g5, g6, g7, g8, req g3, errnoFrom (hL t ht).errno g9, g10⟩
+          refine ⟨i, g1, ((l, retOf c), rspOf c), List.mem_flatMap.mpr ⟨(l, retOf c), ?_, ?_⟩, c, r, j, g2, rfl, rfl, g5, g6, g7, g8, req g3, errnoFrom (hL t ht hbase).errno g9, g10⟩
           · rcases g3 with ⟨rfl, g⟩ | ⟨rfl, g⟩ | ⟨rfl, g⟩ | ⟨rfl, g⟩ <;> rw [g] <;> simp
           · rcases g4 with g | g <;> rw [g] <;> simp
     obtain ⟨i0, -, c0, _, _, -, k1, k2, k3, -, -, -, hl, he, hs⟩ := h 0

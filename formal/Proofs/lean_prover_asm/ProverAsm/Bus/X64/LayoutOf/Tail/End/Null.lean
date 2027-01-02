@@ -32,6 +32,7 @@ structure NullBack [Host] (k : Nat) (l : Label) (i : Nat) (c st : MachineState) 
   null : reg st.data .rax = 0
   wrap : (rspOf c.data).toNat + 192 ≤ 2 ^ 64
   slot : Mapped st.data.dmem (rspOf c.data) 192
+  why : Host.refuses
 
 /-- The cut at a null answer: RAX, ghost 1, RSP, the return address below it and the start of the frame. -/
 def nullCut (i : Nat) : Cut2 where
@@ -116,7 +117,7 @@ theorem null_run (hp : Placed code k) {l : Label} (hi : i ∈ ownMallocs ++ ownC
   · rename_i l' j e
     rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hs
     rw [e] at hpc
-    exact .done _ (allocStop_of hm hpc hs.2)
+    exact .done _ (allocStop_of hm hpc hs.2 h.why)
   · obtain ⟨c', hc1, hc2⟩ := List.any_eq_true.mp hs
     obtain rfl := of_decide_eq_true hc2
     exact absurd ((null_test (.var 1) (mem_of_allOf hcs hc1)).mp h.null) (by decide)
@@ -126,9 +127,9 @@ theorem null_run (hp : Placed code k) {l : Label} (hi : i ∈ ownMallocs ++ ownC
 theorem nullBack_of {m : MachineData} {l : Label} {st : MachineState} {σ σ' : RtState} (hm : FrameOk σ m)
     (hret : retOf m = Host.addrOf (k + i)) (h1 : st.pc = retOf m) (h2 : rspOf st.data = rspOf m + 8#64)
     (hpost : RtPost rt S σ σ' (fun _ ↦ False) m st.data) (hr : ProverAsm.Runtime.Reaches ⟨m, Kraken.label! l⟩ st)
-    (h0 : reg st.data .rax = 0) : NullBack k l i ⟨m, Kraken.label! l⟩ st :=
+    (h0 : reg st.data .rax = 0) (hrf : Host.refuses) : NullBack k l i ⟨m, Kraken.label! l⟩ st :=
   ⟨rfl, hret, h1.trans hret, hr, h2, h0, hm.1, fun x hx ↦
-    hpost.1.2 _ (fun h ↦ h.elim (hm.2 x hx).2 id) (hm.2 x hx).1⟩
+    hpost.1.2 _ (fun h ↦ h.elim (hm.2 x hx).2 id) (hm.2 x hx).1, hrf⟩
 
 /-- **The own calls of `malloc`**, a null answer in `Stp`, or the call itself. -/
 theorem mallocAt_of (hmal : MallocSpec rt S)
@@ -139,8 +140,8 @@ theorem mallocAt_of (hmal : MallocSpec rt S)
   · exact .done _ (.inr h)
   · refine (eventually_reaches (hmal σ m hm)).mono fun st ⟨⟨h1, h2, h3⟩, hr⟩ ↦ ?_
     by_cases h0 : reg st.data .rax = 0
-    · obtain ⟨⟨σ', hpost, -⟩, -⟩ := h3
-      exact .inr (h i hi st (nullBack_of hf hret h1 h2 hpost hr h0))
+    · obtain ⟨⟨σ', hpost, hres, -⟩, -⟩ := h3
+      exact .inr (h i hi st (nullBack_of hf hret h1 h2 hpost hr h0 (ProverAsm.Runtime.cause_of_null hres h0)))
     · exact .inl ⟨h1, h2, h3, h0⟩
 
 /-- **The own call of `calloc`**, a null answer in `Stp`, or the call itself. -/
@@ -152,8 +153,8 @@ theorem callocAt_of (hcal : CallocSpec rt S)
   · exact .done _ (.inr h)
   · refine (eventually_reaches (hcal σ m hm)).mono fun st ⟨⟨h1, h2, h3⟩, hr⟩ ↦ ?_
     by_cases h0 : reg st.data .rax = 0
-    · obtain ⟨⟨σ', ⟨hpost, -⟩, -⟩, -⟩ := h3
-      exact .inr (h i hi st (nullBack_of hf hret h1 h2 hpost hr h0))
+    · obtain ⟨⟨σ', ⟨hpost, hres, -⟩, -⟩, -⟩ := h3
+      exact .inr (h i hi st (nullBack_of hf hret h1 h2 hpost hr h0 (ProverAsm.Runtime.cause_of_null hres h0)))
     · exact .inl ⟨h1, h2, h3, h0⟩
 
 end

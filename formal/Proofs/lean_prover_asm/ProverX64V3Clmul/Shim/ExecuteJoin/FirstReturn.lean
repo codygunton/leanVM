@@ -126,11 +126,11 @@ theorem placed_exit (hl : AllPlaced) (hc : c.Legal) : @AllPlaced (exitOf c) :=
 /-- **A call is legal at the host with data at its return address**, if the runtime's contracts hold there. -/
 theorem legal_exit (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (A : AtExit c r V e) : @Call.Legal (exitOf c) c := by
   have out := offCode_mask hl hc.outside
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, -, -, -, a23, a24, a25, a26, a27, a28, a29, -⟩ := hc
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, -, -, -, a23, a24, a25, a26, a27, a28, a29, -, a31, a32⟩ := hc
   have hcell : @Call.cell (@instLabelsOfHost (exitOf c)) c = c.cell := by
     unfold Call.cell
     rw [mask_inst]
-  refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ (by rw [hcell]; exact A.contracts) A.library A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out
+  refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ (by rw [hcell]; exact A.contracts) A.library A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out a31 a32
   · rwa [mask_inst]
   · rwa [byte_mask]
   all_goals rwa [mask_inst]
@@ -418,7 +418,7 @@ theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := b
     exact @HrkCallsWith.mk (exitOf c) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.m]) r
   have P := P.congr fun _ ↦ List.mem_singleton
-  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e ht.haltAt hH (by
+  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e (ht.haltAt fun _ ha ↦ List.mem_singleton.1 ha ▸ hc.back) hH (by
     show haltAt _ r 0 = _
     rw [haltAt_zero, h0]
     unfold Call.start

@@ -834,7 +834,7 @@ def OtherCallIn [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 
 the row's `rd` and writing `libWr` with its `wr` and the thread's `errno` word (`off` from its block, as
 `ErrnoCalls`), at the row's stack; and at `pthread_create`'s entry no call steps: `pthread_create` is `Spawn`
 (`SpawnOk`), never a `C.call`. -/
-def OtherCalls [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
+def OtherCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) : Prop :=
   (∀ row ∈ otherRows, ∀ tb g st, OtherAt row st →
     C.rd tb g st = libRd (otherRt rt row) row.rd st.data ∧
@@ -860,11 +860,6 @@ def libEntries : List Label :=
     "abort"] ++ startLabels ++
   [glibcAlloc.malloc, glibcAlloc.calloc, glibcAlloc.realloc, glibcAlloc.posixMemalign, glibcAlloc.free] ++
   otherRows.map (·.name)
-
-/-- Bytes that the machine does not run (the rebuild's `IsData`, `Elf/X64/Host.lean`: this copy goes with it). -/
-def IsData : Directive → Prop
-  | .byteArray _ | .word _ _ => True
-  | _ => False
 
 /-- **The library's places `lib` are its text** (trusted of the instance, until `Host.lib`; the rebuild's `TextOk`
 and `HostLib.off`, `REBUILD-TEXT-2.diff`): each function that the contracts name is at a place of `lib`

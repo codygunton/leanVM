@@ -48,7 +48,7 @@ structure Ln [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R
   rbp : (reg m .rbp).toNat = n
 
 /-- **At a line's start** `p`. -/
-structure Top [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Top [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n p : Nat) (m : MachineData) : Prop where
   ln : Ln rt S σ0 tb R m0 B cnt cap n m
   hp : p ≤ n
@@ -58,7 +58,7 @@ structure Top [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : Bit
   rbx : (reg m .rbx).toNat = p
 
 /-- **In the line** from `p` to `q`: the next starts at `q`, unless R14 says that this is the last. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B cnt cap : BitVec 64) (n p q : Nat) (m : MachineData) : Prop where
   ln : Ln rt S σ0 tb R m0 B cnt cap n m
   hp : p < q

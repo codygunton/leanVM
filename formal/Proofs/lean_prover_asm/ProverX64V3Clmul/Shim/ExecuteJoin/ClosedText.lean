@@ -122,6 +122,8 @@ structure Args where
 - `output`, `width`, `wrap`: the output's struct, which names a buffer of fewer than `2 ^ 32` words;
 - `align`, `flag`: the x86-64 calling convention;
 - `outside`: the return address is not in the prover's own code;
+- `thread`: the calling thread is the host's: its thread pointer, the FS base, is `Host.tp`;
+- `back`: the return address is not an entry of the C library;
 - `stack`, `room`: `n` bytes of stack: 32 KiB more than the C library's functions take. A worker's stack has 8224 bytes more;
 - `apart`: the input, the struct, the buffer and the stack do not overlap;
 - `own`, `heap`: none of them is the C library's or kept by the prover, and no heap block is on the stack. -/
@@ -135,6 +137,8 @@ structure Proper (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : Machine
   align : (rspOf m).toNat % 16 = 8
   flag : m.df = false
   outside : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf m ≠ Host.addrOf (k + i)
+  thread : m.fsBase = Host.tp
+  back : ¬ Host.library.entry (retOf m)
   stack : StackOk m a.n
   room : p.rt.budget + 32768 ≤ a.n ∧ p.rt.budget + 8224 ≤ p.Sw
   apart : (∀ q, a.R q → ¬ InRange (reg m .rsi) 32 q ∧ ¬ InRange a.buf (8 * a.cap) q ∧ ¬ scratchRet m a.n q) ∧

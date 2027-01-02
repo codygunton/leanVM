@@ -46,7 +46,7 @@ def MallocAt [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : 
   ∀ σ, SpecTo Stp (Kraken.label! "malloc")
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ FrameOk σ m ∧
       ∃ i ∈ ownMallocs, retOf m = Host.addrOf (k + i))
-    fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧
+    fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧
       m'.df = false) ∧ reg m' .rax ≠ 0
 
 /-- **`calloc`'s contract at the code's own calls**, as `MallocAt`. -/
@@ -54,7 +54,7 @@ def CallocAt [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : 
   ∀ σ, SpecTo Stp (Kraken.label! "calloc")
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ FrameOk σ m ∧
       ∃ i ∈ ownCallocs, retOf m = Host.addrOf (k + i))
-    fun m m' ↦ (CallocPost rt S σ m m' ∧ m'.df = false) ∧ reg m' .rax ≠ 0
+    fun m m' ↦ (CallocPost rt S σ m m' Host.refuses ∧ m'.df = false) ∧ reg m' .rax ≠ 0
 
 /-- An address that is a multiple of `8`. -/
 def Al8 (p : BitVec 64) : Prop := p.toNat % 8 = 0

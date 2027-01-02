@@ -111,11 +111,10 @@ private theorem answered_unmask {s s' : MachineState} {l : Label} {e : Int64} {C
   exact ⟨c, r, callsAt_unmask h1, reaches_unmask h2, h3, h4, h5, reaches_unmask h6⟩
 
 private theorem dtorNoMemory_unmask {m : MachineData} {s : MachineState} (h : @DtorNoMemory (H.mask N) m s) : DtorNoMemory m s := by
-  obtain ⟨h1, h2, c, r, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  obtain ⟨h1, h2, h3, h4⟩ := h
   unfold LibAbort at h1
-  have h3 := reaches_unmask h3
-  rw [mask_inst] at h1 h3 h4
-  exact ⟨h1, h2, c, r, h3, h4, h5, h6, reaches_unmask h7, h8, h9, h10, reaches_unmask h11⟩
+  rw [mask_inst] at h1 h4
+  exact ⟨h1, h2, h3, h4⟩
 
 /-- **The named ends of `POOL`'s setup at the masked host are named ends at the first one.** -/
 theorem poolInitEnd_unmask {s s' : MachineState} (h : @PoolInitEnd (H.mask N) s s') : PoolInitEnd s s' := by

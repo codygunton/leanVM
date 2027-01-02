@@ -305,7 +305,7 @@ theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState �
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h1
       exact h1
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi) (by decide) hpc3 ?_ ?_ fun st h ↦ .inr ⟨h0, h⟩
+    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi) (by decide) (ProverAsm.Runtime.cause_of_null hal.2.1 h0) hpc3 ?_ ?_ fun st h ↦ .inr ⟨h0, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega

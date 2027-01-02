@@ -48,7 +48,7 @@ open NativeRustcX64 ProverAsm.Runtime
 /-! ## The shared memory -/
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- The statics a dispatch reads, apart from `WORKER_ID`: `TOPOLOGY`'s and `POOL`'s bytes it reads (`topoBytes`,
 `poolStaticBytes`, as in the statement's `DispatchStatics`) and `GLOBAL_PANIC_COUNT`'s. -/
