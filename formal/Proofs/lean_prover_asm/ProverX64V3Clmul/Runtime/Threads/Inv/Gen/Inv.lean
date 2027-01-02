@@ -221,11 +221,12 @@ def Pend (Tr : L → BitVec 64 → Nat → Prop) (Pw : L → BitVec 64 → Prop)
 /-- A claim's wait on a shared word: at no phase, on the word's futex address, at a value one sleeps on. -/
 def ShTr (s : L) (a : BitVec 64) (v : Nat) : Prop := C.ph s = none ∧ ∃ k < P.ns, a = (P.sh k).fa ∧ (P.sh k).q v
 
-/-- **The threads' modes, for the liveness**: a thread that is not running is at a futex wait (`wt`); a claim's
+/-- **The threads' modes, for the liveness**: a thread that is not running is at a futex wait, its buffer empty
+(`wt`: it slept with an empty buffer, and no other thread's move adds to it, so a woken one can return); a claim's
 sleeper whose word left its value has a wake pending (`sl`); a running word's guarded bytes are held by a thread at
 no phase, its winner (`rn`). -/
 structure RunOk (Hb : Nat → BitVec 64 → Prop) (S : Sys L M B G) : Prop where
-  wt : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none
+  wt : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none ∧ S.buf i = []
   sl : Pend A (ShTr C P) C.pw S
   rn : ∀ k < P.ns, ¬ (P.sh k).inc ((P.sh k).v (R.byte S.mem)) → ¬ (P.sh k).done ((P.sh k).v (R.byte S.mem)) →
     ∃ i < P.T, ∃ t, S.thr i = some t ∧ C.ph t.st = none ∧ ∀ x, (P.sh k).g x → Hb i x

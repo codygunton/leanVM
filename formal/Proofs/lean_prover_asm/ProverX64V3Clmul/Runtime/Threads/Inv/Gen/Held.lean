@@ -193,11 +193,15 @@ theorem pend_one {Tr : L → BitVec 64 → Nat → Prop} {Pw : L → BitVec 64 �
   pend_step hp h hsp hw fun t a ht hpw ↦ (hk t a ht hpw).imp id fun ⟨hr, hwt, _, hwk, hn⟩ ↦
     wake_single h ht hr hwk hwt (hsp t ht) hn (hone t a ht hpw)
 
-/-- **`RunOk` stays when the threads and the shared words do** (a flush). -/
+/-- **`RunOk` stays when the threads and the shared words do, and a buffer changes only if it held an entry** (a
+flush). -/
 theorem RunOk.same {S S' : Sys L M B G} (h : RunOk A R C P Hb S) (ht : S'.thr = S.thr)
+    (hb : ∀ j, S'.buf j ≠ S.buf j → S.buf j ≠ [])
     (hv : ∀ k < P.ns, (P.sh k).v (R.byte S'.mem) = (P.sh k).v (R.byte S.mem))
     (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) : RunOk A R C P Hb S' := by
-  refine ⟨fun i hi t h' ↦ h.wt i hi t (ht ▸ h'), fun j t a hj ha ↦ ?_, fun k hk hi hd ↦ ?_⟩
+  refine ⟨fun i hi t h' hm ↦ ?_, fun j t a hj ha ↦ ?_, fun k hk hi hd ↦ ?_⟩
+  · obtain ⟨hw, hb0⟩ := h.wt i hi t (ht ▸ h') hm
+    exact ⟨hw, Classical.byContradiction fun hne ↦ hb i (fun he ↦ hne (he.trans hb0)) hb0⟩
   · rw [ht] at hj
     obtain ⟨v, hw, hp⟩ := h.sl j t a hj ha
     refine ⟨v, hw, fun htr ↦ ?_⟩
@@ -456,9 +460,13 @@ theorem held_flush (hL : Laws A R) (hso : ShOk R C P)
     · rw [hbj j hji] at hg'; exact ⟨g', hg', List.Sublist.refl _⟩
   refine ⟨⟨hh.apart, hh.off, fun j hj x hx ↦ by rw [hlib]; exact hh.lib j hj x hx,
     fun j hj e he x hn k hk hkj ↦ hh.buf j hj e (hsub j e he) x hn k hk hkj, fun j hj g' hg' ↦ ?_,
-    hh.run.same hthr hv hwd, hsw, hinc, hdone⟩, fun k hk x hx ↦ ?_, hshr⟩
+    hh.run.same hthr (fun j hne ↦ ?_) hv hwd, hsw, hinc, hdone⟩, fun k hk x hx ↦ ?_, hshr⟩
   · obtain ⟨g, hg, hs⟩ := hgs j g' hg'
     rw [hlib]; exact (hh.td j hj g hg).sublist hs
+  · by_cases hji : j = i
+    · subst hji
+      rcases (flush_shape hf).2.2.2 with ⟨c, hb, -⟩ | ⟨b, g1, e, g2, c, hb, -⟩ <;> rw [hb] <;> simp
+    · exact absurd (hbj j hji) hne
   · obtain ⟨-, hc | ⟨Pe, e, Qe, hb, hb', hm, hd⟩⟩ := flush_flat hL hf (hh.td i hi)
     · obtain ⟨hfl, hm, -⟩ := hc
       rw [byte_sview hL, byte_sview hL, hm]
@@ -472,35 +480,37 @@ theorem held_flush (hL : Laws A R) (hso : ShOk R C P)
         rw [hbj k hki, hm, hL.apply, lastV_nn fun hn ↦ hh.buf i hi e he x hn k hk hki hx]
 
 omit hh in
-/-- **A step keeps "a thread that is not running is at a futex wait"**: a thread that sleeps does so at its wait, a
-woken one or one the wake finds off the queue was asleep, a spurious wake is a sleeper's, the others run. -/
+/-- **A step keeps "a thread that is not running is at a futex wait, its buffer empty"**: a thread that sleeps does
+so at its wait with an empty buffer, a woken one or one the wake finds off the queue was asleep, a spurious wake is a
+sleeper's, the others run; no step but the mover's changes another thread's buffer, but a spawn's new one, empty. -/
 theorem run_step {S' : Sys L M B G} {i : Nat} (hex : ∀ j < P.T, ∃ t, S.thr j = some t)
-    (hrun : ∀ j < P.T, ∀ t, S.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) (h : Step A i S S') :
-    ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none := by
+    (hrun : ∀ j < P.T, ∀ t, S.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none ∧ S.buf j = [])
+    (h : Step A i S S') :
+    ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none ∧ S'.buf j = [] := by
   intro j hj t' ht' hm
   cases h with
   | exec hti hr =>
     by_cases hji : j = i
     · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht'; subst ht'; exact absurd hr hm
-    · simp only [Sys.set, hji, ↓reduceIte] at ht'; exact hrun j hj t' ht' hm
+    · simp only [Sys.set, hji, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
   | execD hti hr =>
     by_cases hji : j = i
     · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht'; subst ht'; exact absurd hr hm
-    · simp only [Sys.set, hji, ↓reduceIte] at ht'; exact hrun j hj t' ht' hm
+    · simp only [Sys.set, hji, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
   | sleep hti _ _ hw =>
     by_cases hji : j = i
-    · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht'; subst ht'; rw [hw]; simp
-    · simp only [Sys.set, hji, ↓reduceIte] at ht'; exact hrun j hj t' ht' hm
+    · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht' ⊢; subst ht'; rw [hw]; simp
+    · simp only [Sys.set, hji, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
   | spurious hti ha =>
     by_cases hji : j = i
-    · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht'; subst ht'
+    · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht' ⊢; subst ht'
       have h := hrun j hj _ hti (by rw [ha]; simp)
       exact h
-    · simp only [Sys.set, hji, ↓reduceIte] at ht'; exact hrun j hj t' ht' hm
+    · simp only [Sys.set, hji, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
   | resume hti =>
     by_cases hji : j = i
     · subst hji; simp only [Sys.set, ↓reduceIte, Option.some.injEq] at ht'; subst ht'; exact absurd rfl hm
-    · simp only [Sys.set, hji, ↓reduceIte] at ht'; exact hrun j hj t' ht' hm
+    · simp only [Sys.set, hji, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
   | wake W Rq hti hr _ _ _ _ hW hR =>
     by_cases hji : j = i
     · subst hji; simp only [↓reduceIte, Option.some.injEq] at ht'; subst ht'; exact absurd hr hm
@@ -520,7 +530,7 @@ theorem run_step {S' : Sys L M B G} {i : Nat} (hex : ∀ j < P.T, ∃ t, S.thr j
     · subst hji; simp only [↓reduceIte, Option.some.injEq] at ht'; subst ht'; exact absurd hr hm
     · by_cases hjk : j = k
       · subst hjk; obtain ⟨_, h⟩ := hex j hj; rw [hk] at h; cases h
-      · simp only [hji, hjk, ↓reduceIte] at ht'; exact hrun j hj t' ht' hm
+      · simp only [hji, hjk, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
 
 /-- **A move of a thread at a phase keeps the held bytes**, as they were: it names none (`HeldCls.wr`: a tracked, a
 private, a free worker's or a library's byte), the library takes back nothing (`HeldCls.lo`), and its new group names

@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.WindowThm
 import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Frame
 import ProverX64V3Clmul.Runtime.Threads.Inv.ClaimGo
+import ProverX64V3Clmul.Runtime.Threads.Start.Statement
 
 /-!
 # The pool's global argument by one invariant: the top (threads, the invariant route)
@@ -125,13 +126,19 @@ structure SiteData where
 def x64Rd : Gen.Rd DataMem Ent := ⟨fun m q ↦ m.get? q, Ent.bytes, Ent.nt, Ent.fence⟩
 
 /-- **The bytes a free worker may write**, its thread pointer `tb`: that worker's thread record, thread-locals,
-`errno` word and stack, the workers' array, the statics the idle pool writes: the idle pool's bytes
-(`IdleBytes`) but the generation and `Pool::entry`, with the statics but the read-only words only the threads' code
-reads (`ThreadRo`: `L.statics` holds `syscall`'s and `__errno_location`'s GOT slots, which no thread writes). -/
+`errno` word and stack, its own slot of the workers' array (slot `i` for thread `i`: the bytes of the array whose
+offset from `L.wp` is in the `i`-th `workerBytes`), and the statics the idle pool writes. Left out of the statics:
+the read-only words only the threads' code reads (`ThreadRo`: `L.statics` holds `syscall`'s and
+`__errno_location`'s GOT slots, which no thread writes), the words a worker's start reads and the others keep
+(`Start.StartImage`: GOT slots, vtables, `tls_index`es, the destructors' key), the pool's array pointer and length
+(`p + poolWorkers`, 16 bytes) and the array: so no worker writes a byte another worker's start keeps
+(`Start.StartKept`). -/
 def x64Own (L : PoolLayout) (tb q : BitVec 64) : Prop :=
   (∃ i, 0 < i ∧ i < L.T ∧ L.tb i = tb ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
-    InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q)) ∨
-    InRange L.wp (workerBytes * L.T) q ∨ (L.statics q ∧ ¬ ThreadRo q)
+    InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q ∨
+    InRange L.wp (workerBytes * L.T) q ∧ (q - L.wp).toNat / workerBytes = i)) ∨
+    (L.statics q ∧ ¬ ThreadRo q ∧ ¬ Start.StartImage q ∧ ¬ InRange (L.p + BitVec.ofNat 64 poolWorkers) 16 q ∧
+      ¬ InRange L.wp (workerBytes * L.T) q)
 
 /-- **A thread's private bytes**, its thread pointer `tb`: the program's thread-locals, the `errno` word and the stack
 of the thread of `L` whose block pointer is `tb` (`ThreadsOwn`'s regions of one thread; `LayoutApart` keeps two
@@ -143,8 +150,11 @@ def x64Pv (L : PoolLayout) (tb q : BitVec 64) : Prop :=
 /-- **No byte a free worker may write is thread 0's** (`Mine` leaves out the idle pool's bytes and the statics). -/
 theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVec 64} (h : x64Own L tb q) :
     ¬ X64.Mine L H q := fun ⟨_, _, hI, hs⟩ ↦ by
-  rcases h with ⟨i, h0, hi, -, hr⟩ | hw | hs'
-  · exact hI (.inr (.inr (.inr ⟨i, h0, hi, hr⟩)))
+  rcases h with ⟨i, h0, hi, -, hr | hr | hr | hr | ⟨hw, -⟩⟩ | hs'
+  · exact hI (.inr (.inr (.inr ⟨i, h0, hi, .inl hr⟩)))
+  · exact hI (.inr (.inr (.inr ⟨i, h0, hi, .inr (.inl hr)⟩)))
+  · exact hI (.inr (.inr (.inr ⟨i, h0, hi, .inr (.inr (.inl hr))⟩)))
+  · exact hI (.inr (.inr (.inr ⟨i, h0, hi, .inr (.inr (.inr hr))⟩)))
   · exact hI (.inr (.inr (.inl hw)))
   · exact hs hs'.1
 

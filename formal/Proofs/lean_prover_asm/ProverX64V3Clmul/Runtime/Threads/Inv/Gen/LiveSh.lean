@@ -112,7 +112,7 @@ theorem busy_run (hC : Claims A R C P V Prog Post Lc Lo) (hI : InvW A R C P V Pr
       · exact absurd hH (hg k hk x hx)
       · exact absurd ha (hpw a)
   exact ⟨hw, Classical.byContradiction fun hr ↦
-    hI.2.2.2.2.2.2.2.run.wt i (thr_ls hI.1 ht).1 t ht hr hw⟩
+    (hI.2.2.2.2.2.2.2.run.wt i (thr_ls hI.1 ht).1 t ht hr).1 hw⟩
 
 /-- **A wake owed is owed by a claimer at no phase, not waiting, running** (`Claims.pwPh`, `busy_run`). -/
 theorem owe_busy (hC : Claims A R C P V Prog Post Lc Lo) (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc)
@@ -462,7 +462,7 @@ theorem modes_after (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.
   have hj := (thr_ls hI.1 ht).1
   cases hp : C.ph t.st with
   | none => exact absurd ⟨t, a, ht, ha, hp⟩ (h m hm j hj)
-  | some p => exact ⟨p, rfl, hsl _ _ hp (hI.2.2.2.2.2.2.2.run.wt j hj t ht (by rw [ha]; simp))⟩
+  | some p => exact ⟨p, rfl, hsl _ _ hp (hI.2.2.2.2.2.2.2.run.wt j hj t ht (by rw [ha]; simp)).1⟩
 
 end
 

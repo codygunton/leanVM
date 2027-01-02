@@ -298,7 +298,8 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     (hmv : Moves A t.tb S.lib (ls i, S.view A i) S'.lib (l, es)) (hlc : Lc S.lib)
     (hli : (S'.thr i).map Thr.st = some l) (hlj : ∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st)
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb)
-    (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) (hs : Step A i S S')
+    (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none ∧ S'.buf j = [])
+    (hs : Step A i S S')
     (hsp : ∀ g l m o, ¬ A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o) (hts : t.st = ls i) {X : Prop} :
     InvK A R C P V Prog Hb fl Lo Post S.mem X S' i ls ps := by
   have hphi : C.ph (ls i) = some (ps i) := by rw [(hph i hi).1, Ph.pre_of hnc]
@@ -396,7 +397,8 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb)
     (hgv : t.mode = .run → ¬ A.direct t.st → A.wake t.st = none →
       ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives S.lib S'.lib e)
-    (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) (hs : Step A i S S') :
+    (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none ∧ S'.buf j = [])
+    (hs : Step A i S S') :
     InvK A R C P V Prog Hb fl Lo Post S.mem (C.nul t.st l) S' i ls ps := by
   have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
   obtain ⟨⟨t0, ht0, hprog⟩, -⟩ := pub_claimR hP hi hp hc
@@ -408,7 +410,7 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
   obtain ⟨H', hprog', hhs⟩ := hnext (hh.hok hi)
   have hgv' : ¬ A.direct t.st → A.wake t.st = none → ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten,
       ¬ A.gives S.lib S'.lib e := fun hd hw ↦ (Classical.em (t.mode = .run)).elim (fun hr ↦ hgv hr hd hw) fun hr ↦ by
-    obtain ⟨⟨a, v⟩, hw'⟩ := Option.ne_none_iff_exists'.mp (hh.run.wt i hi t ht hr)
+    obtain ⟨⟨a, v⟩, hw'⟩ := Option.ne_none_iff_exists'.mp (hh.run.wt i hi t ht hr).1
     exact absurd (hC.wait _ _ _ _ _ _ _ hprog htk a v hw').1 hd
   have hsp : ∀ t', S.thr i = some t' → ∀ g l m o, ¬ A.spawn t'.tb S.lib (t'.st, S.mem) g (l, m) o :=
     fun t' ht' ↦ by rw [ht] at ht'; cases ht'; exact hC.spawn _ _ _ _ _ _ _ hprog htk _ _
@@ -434,7 +436,7 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
           cases hw : A.wait t.st with
           | none => rfl
           | some av => exact absurd hpw ((hC.wait _ _ _ _ _ _ _ hprog htk av.1 av.2 hw).2.2.2 a)
-        have hr : t.mode = .run := Classical.byContradiction fun hr ↦ hh.run.wt i hi t ht hr hwt
+        have hr : t.mode = .run := Classical.byContradiction fun hr ↦ (hh.run.wt i hi t ht hr).1 hwt
         refine .inr (wake_all hs ht hr hwk hwt (hsp t ht) fun j hj ↦ ?_)
         obtain ⟨tj, htj, -⟩ := hj
         have := hthr j
