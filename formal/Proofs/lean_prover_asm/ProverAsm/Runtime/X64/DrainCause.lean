@@ -14,6 +14,8 @@ set `Cs`, which holds each failure with `Host.refuses`.
 - `orCause N Cs`: the stops of the claims: `N`, a failure that names `Host.refuses` (`AllocAbort`, `ClaimNull`), here with `short` in its place, or one of `Cs`.
 - `orCause_ok`: they are stops that the contract takes. **`DrainStop.stop`**: a stop of the dispatch is then one of `Cs`.
 
+- **`Safe.because`**: a job that is safe at the host is safe for each cause `short` that has the host's.
+
 So the function's own statement stays as it is, and its claims are shown at `Host.because short` for each `short`.
 -/
 
@@ -98,9 +100,48 @@ theorem nullN_here {calls : Host → List LibSite} (hc : ∀ short, (short → H
   obtain ⟨s', h7, h8⟩ := go (hc short hs) s h1
   exact ⟨s', h7, r, h2.trans h8.ret.symm, h8.fails _ h3, h4.here, h8.exit _ h5, hs h6⟩
 
+/-! ## A job that is safe for the host's own cause -/
+
+/-- What the library may answer with the cause `short` it may answer at the host, where `short` has the host's cause. So a claim's call that is safe at the host is safe with `short`. -/
+theorem RtCallIn.because {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {stop : MachineState → Prop} {st : MachineState} {post : MachineState → Prop} (short : Prop) (hs : short → Host.refuses)
+    (h : RtCallIn rt tb Rd Wr stop st post) : @RtCallIn (Host.because short) rt tb Rd Wr stop st post := by
+  rcases h with h | h | h | h | h
+  · exact .inl h
+  · obtain ⟨S, σ, h1, h2, h3, h4, hd, h5, h6, h7⟩ := h
+    exact .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, h6, fun st' h' hr ↦ h7 st' h' (hs hr)⟩)
+  · obtain ⟨S, σ, h1, h2, h3, h4, h5, h6, h7⟩ := h
+    exact .inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' ⟨a, b, ⟨σ', g1, g3⟩, d⟩ ↦
+      h7 st' ⟨a, b, ⟨σ', g1.imp_right fun g ↦ ⟨g.1, g.2.1, g.2.2.1, hs g.2.2.2⟩, g3⟩, d⟩⟩))
+  · obtain ⟨S, σ, h1, h2, h3, h4, h5, h6, h7⟩ := h
+    exact .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' ⟨a, b, ⟨σ', g1, g2, g3⟩, d⟩ ↦
+      h7 st' ⟨a, b, ⟨σ', g1, g2.imp_left fun g ↦ ⟨g.1, g.2.1, hs g.2.2⟩, g3⟩, d⟩⟩)))
+  · obtain ⟨S, σ, h1, h2, h3, h4, h5, h6, h7⟩ := h
+    exact .inr (.inr (.inr (.inr ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' ⟨a, b, ⟨σ', ⟨g1, g2, g3⟩, g5⟩, d⟩ ↦
+      h7 st' ⟨a, b, ⟨σ', ⟨g1, g2.imp_left fun g ↦ ⟨g.1, g.2.1, hs g.2.2⟩, g3⟩, g5⟩, d⟩⟩)))
+
+/-- The same for `realloc`. -/
+theorem ReallocIn.because {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : (BitVec 64 → Prop) → MachineState → Prop} (short : Prop) (hs : short → Host.refuses)
+    (h : ReallocIn rt Rd Wr st post) : @ReallocIn (Host.because short) rt Rd Wr st post := by
+  obtain ⟨S, σ, n0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  exact ⟨S, σ, n0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, fun st' ⟨a, b, ⟨σ', g1, g3⟩, d⟩ ↦
+    h11 st' ⟨a, b, ⟨σ', g1.imp_left fun g ↦ ⟨g.1, g.2.1, g.2.2.1, hs g.2.2.2⟩, g3⟩, d⟩⟩
+
+/-- The same for the end of a segment. -/
+theorem SegEnd.because {exe : Executable} {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun} {Rd Wr oR oW held Sh : BitVec 64 → Prop} {st : MachineState}
+    {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (short : Prop) (hs : short → Host.refuses) (h : SegEnd exe rt tb on Rd Wr oR oW held Sh stop st G) :
+    @SegEnd (Host.because short) exe rt tb on Rd Wr oR oW held Sh stop st G :=
+  .imp_right (.imp_right (.imp_right (.imp (ReallocIn.because short hs) (.imp_left (RtCallIn.because short hs))))) h
+
+/-- **A job that is safe at the host is safe for each cause `short` that has the host's**: fewer answers are possible. Its stops do not name the cause. -/
+theorem Safe.because {D : Disp} {Post : Ghost → DataMem → Prop} {X : Type} {Inv : X → Conf → Prop} {fp : X → Conf → Nat → Foot} (short : Prop) (hs : short → Host.refuses) (h : Safe D Post Inv fp) :
+    @Safe (Host.because short) D Post X Inv fp :=
+  @Safe.mk (Host.because short) D Post X Inv fp h.init h.good h.start
+    (fun x C w r k h1 h2 h3 ↦ Eventually.monoR (h.move x C w r k h1 h2 h3) fun _ h ↦ h.imp_right (SegEnd.because short hs)) h.ret h.fin
+
 end
 
 end ProverAsm.Runtime
 
 #guard_axioms ProverAsm.Runtime.orCause_ok
 #guard_axioms ProverAsm.Runtime.DrainStop.stop
+#guard_axioms ProverAsm.Runtime.Safe.because
