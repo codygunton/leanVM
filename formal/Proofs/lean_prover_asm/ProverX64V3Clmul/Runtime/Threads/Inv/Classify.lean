@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Store
 import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
+import ProverX64V3Clmul.Runtime.Threads.Start.Count
 
 /-!
 # Classified steps: the invariant's hypotheses on any `Arch`, and x86's steps classified
@@ -126,6 +127,61 @@ theorem quiet_moves {Trk : BitVec 64 → Prop} {s : MachineState} {dm : DataMem}
     simp only [List.mem_singleton] at hy
     subst hy
     exact fun ht ↦ hne (hk a ht).symm
+
+/-- **A claim's streaming store on `X64.arch`** (`vmovntdq`, off the library, no `sfence`): if its write spans lie
+in `W` (the claim's output) and its end keeps every byte off `W`, every entry is a streaming one (`nt`), no fence, on
+bytes of `W` only: what `BufFenced` and the claim's ownership need of it. -/
+theorem stream_moves {W : BitVec 64 → Prop} {s : MachineState} {dm : DataMem} (hnl : ¬ lib s.pc)
+    (hnt : ntAt s.pc = true) (hsf : sfAt s.pc = false)
+    (hq : stepS Host.exe (view s dm) fun st _ ws ↦ (∀ sp ∈ ws, ∀ a ∈ addrs sp, W a) ∧
+      ∀ a, ¬ W a → st.data.dmem.get? a = dm.get? a)
+    {tb : BitVec 64} {g g' : G} {l : MachineState} {es : List Ent}
+    (h : Moves (arch lib Call Spawn) tb g (s, dm) g' (l, es)) :
+    ∀ e ∈ es, e.nt = true ∧ e.fence = false ∧ ∀ x ∈ e.bytes, W x.1 := by
+  refine h.2 (fun _ x ↦ ∀ e ∈ x.2, e.nt = true ∧ e.fence = false ∧ ∀ y ∈ e.bytes, W y.1) (.inr ⟨hnl, ?_⟩)
+  refine stepS.mono (fun st _ ws ⟨hw, hk⟩ cs hcs e he ↦ ?_) hq
+  have hnt' : ntAt (s, dm).1.pc = true := hnt
+  have hsf' : sfAt (s, dm).1.pc = false := hsf
+  rw [hnt'] at hcs he
+  rw [hsf'] at he
+  simp only [Bool.false_eq_true, ↓reduceIte, List.nil_append, List.mem_append] at he
+  rcases he with he | he
+  · refine ⟨entries_nt _ _ _ e he, ?_, fun y hy ↦ ?_⟩
+    · unfold entriesOf at he
+      simp only [List.mem_flatMap] at he
+      obtain ⟨sp, -, he⟩ := he
+      split at he
+      · simp only [List.mem_singleton] at he; subst he; rfl
+      · simp only [List.mem_map] at he; obtain ⟨a, -, rfl⟩ := he; rfl
+    · have hm : y.1 ∈ ((entriesOf true ws st.data.dmem).flatMap Ent.bytes).map Prod.fst :=
+        List.mem_map.mpr ⟨y, List.mem_flatMap.mpr ⟨e, he, hy⟩, rfl⟩
+      rw [entries_bytes_fst] at hm
+      obtain ⟨sp, hsp, ha⟩ := List.mem_flatMap.mp hm
+      exact hw sp hsp _ ha
+  · obtain ⟨a, rfl, -, hne⟩ := hcs.2 e he
+    refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
+    simp only [List.mem_singleton] at hy
+    subst hy
+    exact Classical.byContradiction fun hn ↦ hne (hk a hn).symm
+
+/-- **The generation's `lock incq` on `X64.arch`, as a step of the run** (the landed `Start.rmw_mem`, an `IncStep`
+at directive `j` of the placed code): the thread's buffer is empty before and after (a draining step), the word at
+`a` is one more on memory, no other byte of memory changes, and the thread stands at the next directive, its
+registers kept. -/
+theorem inc_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : LibOffInstr lib) {code : List Directive} {k j : Nat} {rb : Reg64} {po : Int} (hp : Placed code k)
+    {as ow op e} (hc : code[j]? = some (.instr (.regular as ow (.lock op e)))) (hrs : Start.IncStep code j rb po)
+    {a : BitVec 64} {i : Nat} {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
+    (h : Step (arch lib Call Spawn) i S S') (ht : S.thr i = some t) (hr : t.mode = .run)
+    (hpc : t.st.pc = Host.addrOf (k + j)) (hb : reg t.st.data rb = a + BitVec.ofInt 64 po)
+    (hmap : Mapped (S.view (arch lib Call Spawn) i) a 8) (hnw : NoWrap a 8) :
+    S.buf i = [] ∧ S'.buf i = [] ∧ ∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + j + 1) ∧
+      (∀ r, reg l.data r = reg t.st.data r) ∧
+      WordAt S'.mem a 8 ((NativeRustcX64.Sym.bin .add .W64 (.load 0 0 8) (.lit 1)).eval
+        (Start.envF a 8 { t.st.data with dmem := S.mem } 0)).toNat ∧
+      SameOutside S.mem S'.mem (InRange a 8) := by
+  obtain ⟨h0, h1, l, hl, hpc', hr', -, hw, hs⟩ := Start.rmw_mem hsys hsp hlib hp hc hrs.1 h ht hr hpc hb hmap hnw
+  exact ⟨h0, h1, l, hl, hpc', hr', hw, hs⟩
 
 end
 
