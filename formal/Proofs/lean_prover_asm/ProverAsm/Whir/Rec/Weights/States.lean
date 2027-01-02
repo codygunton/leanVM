@@ -76,6 +76,21 @@ structure AtInduced : Prop extends WeightBase rt S σ T pool wp tb cell sc a m0 
   held : Held own (reg m .r12) (24 * 2 ^ s.mu)
   size : FrWord m0 848 (2 ^ s.mu) m
 
+/-- The buffers that the end of a level frees, in the order of the code: the powers that scale the two weights, the out-of-domain point's table, the queries' table, the opened commitment (`1752`, `1776`, `1728`,
+`1800`; in level `0` it is gone), the folded values, the opened rows, the powers of `λ`, the queries. -/
+def usedBufs (m0 : MachineData) (i : Nat) (m : MachineData) : List (BitVec 64) :=
+  frBuf m0 136 144 m ++ (frBuf m0 3136 3144 m ++ (frBuf m0 3184 3192 m ++ ((if i = 0 then [] else frBuf m0 1752 1760 m ++ (frBuf m0 1776 1784 m ++ (frBuf m0 1728 1736 m ++ frBuf m0 1800 1808 m))) ++
+    (frBuf m0 80 176 m ++ (frBuf m0 192 224 m ++ (frBuf m0 2152 2160 m ++ frBuf m0 1856 1864 m))))))
+
+/-- **Directive 6511, the weights are glued**: `s` is the state with which level `i + 1` starts. All buffers that the level made besides the next commitment are freed next. -/
+structure AtGlued : Prop where
+  base : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (usedBufs m0 i m ++ laterBufs m0 2688 m) i s m
+  tag : i ≠ 0 → wordOf m.dmem (fr m0 1680) 8 < 2
+  fresh : ∃ b, CommitmentHeld own (fr m0 2688) b s.p (s.mu - next.fold) next m
+  freshRows : NewRows m0 s next m
+  noMsg : NoVec m0 448 664 560 m
+  left : FrWord m0 88 (2 ^ s.mu) m ∧ FrWord m0 2576 (i + 1) m
+
 end
 end
 
