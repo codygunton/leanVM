@@ -45,11 +45,11 @@ theorem ready_of [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : Pro
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
       HeapInv σ (t j).data.dmem Cells1216.bump0 ∧ 0x20000000 + 2896 ≤ (rspOf (t j).data).toNat ∧ TopologyAt T (t j).data.dmem := by
   have hS : 1312 + 128448 ≤ S0 := Nat.le_trans (Nat.le_max_left _ _) P.stack
-  obtain ⟨t, ht, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
+  obtain ⟨t, ht, h0⟩ := trace_exists (fun _ h ↦ absurd h (P.noLib _)) ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
   obtain ⟨_, hw⟩ := (PlacedCode.runCode P.list P.more P.execution).executeWith
   obtain ⟨j, -, w, g1, g2, g3, -⟩ := (publish_through_once (Sc := S0 - 1024) P.prove hw E.start P.call.shared P.call.tables E.onceClosed (hmc _) (by
     show 8000 + 5136 + 2896 + 672 ≤ S0 - 1024
-    omega) (by omega)).along_trace ht h0
+    omega) (by omega)).along_trace ht (by rw [h0]; exact P.base) h0
   obtain ⟨p1, -, -, -, -, -, -, -, -, -, p2, -⟩ := E.start.pre
   have hr : S0 ≤ (rspOf m0).toNat := p1.1.1
   have same : ∀ {a : BitVec 64}, ¬ scratchRet m0 S0 a → ¬ InRange (reg m0 .rdi) 296 a → (∀ l ∈ runtimeSyms, ¬ InRange (gotAddr l) 8 a) → (t j).data.dmem.get? a = m0.dmem.get? a :=

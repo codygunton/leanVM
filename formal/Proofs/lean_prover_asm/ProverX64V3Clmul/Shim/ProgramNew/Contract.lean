@@ -96,8 +96,9 @@ variable [Host]
 
 /-! ## The constants the callees read -/
 
+omit [Host] in
 /-- `TABLES` (56 bytes at `gPowTablesLabel`). -/
-def tablesRegion : BitVec 64 × Nat := (addrOf gPowTablesLabel, 56)
+def tablesRegion [Kraken.Labels] : BitVec 64 × Nat := (addrOf gPowTablesLabel, 56)
 
 /-- The read-only data `Program::new`'s callees read: `clmul`'s (`g_pow`, `TABLES`' initializer)
 and `keccak_f`'s round constants (`keccak_hash`), at their labels (`TablesAt`), none of the

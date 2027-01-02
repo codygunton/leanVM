@@ -35,9 +35,10 @@ variable [Host]
 def PoolInitWrites (T : Nat) (tb q : BitVec 64) : Prop :=
   InRange (addrOf poolLabel) 16 q ∨ (2 ≤ T ∧ InStatics (spawnStatics tb) q)
 
+omit [Host] in
 /-- **The program's bytes that a pool ready for a dispatch names**, beside `SCRATCH`: the statics that a dispatch
 reads, the count of panics, `IN_TASK`, what a worker's start only reads, and the statics that it writes. -/
-def PoolProg (tb cell q : BitVec 64) : Prop :=
+def PoolProg [Kraken.Labels] (tb cell q : BitVec 64) : Prop :=
   DispatchStatics cell q ∨ InRange (addrOf globalPanicCountLabel) 8 q ∨ q = tb + addrOf inTaskDtpoffLabel ∨
     ThreadRo q ∨ ∃ l ∈ startStatics, InRange (addrOf l.1) l.2 q
 

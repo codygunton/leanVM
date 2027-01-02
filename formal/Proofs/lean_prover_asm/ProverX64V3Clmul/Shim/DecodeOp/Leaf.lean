@@ -41,8 +41,9 @@ def stdRs : List (Nat × Nat) :=
 section
 variable [Host]
 
+omit [Host] in
 /-- The jump table's address. -/
-def tab : BitVec 64 := (Kraken.label! tableLabel).toBitVec
+def tab [Kraken.Labels] : BitVec 64 := (Kraken.label! tableLabel).toBitVec
 
 /-- **The jump table** `.LJTI20_0` in `d`: data memory, not wrapping, its `j`th `i32` the offset of
 arm `j`'s address (the code placed at `k`) from the table. -/

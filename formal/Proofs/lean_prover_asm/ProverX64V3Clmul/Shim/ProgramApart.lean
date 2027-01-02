@@ -19,7 +19,7 @@ open ProverAsm.Statement
 @[expose] public section
 
 /-- **The program at RSI is apart** from the result's slot at RDI and off its own heap blocks `bl`; the public input at R8 is apart from both, and off the GOT slots. -/
-structure ProgramApart [Host] (bl : List HeapBlock) (m : MachineData) : Prop where
+structure ProgramApart [Kraken.Labels] (bl : List HeapBlock) (m : MachineData) : Prop where
   res : Apart (reg m .rsi) 216 (reg m .rdi) 296
   blocks : ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → ¬ InRange (reg m .rsi) 216 q
   pub : Apart (reg m .r8) 48 (reg m .rsi) 216

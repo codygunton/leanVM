@@ -17,8 +17,9 @@ open NativeRustcX64 ProverAsm.Runtime
 
 variable [Host] {I : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData}
 
+omit [Host] in
 /-- **The image at a call**, cold or not: `LoadedImage` without the values of the statics. -/
-structure CallImage (I : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
+structure CallImage [Kraken.Labels] (I : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat) (R : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   link : LinkOk I
   file : FileAt I m.dmem

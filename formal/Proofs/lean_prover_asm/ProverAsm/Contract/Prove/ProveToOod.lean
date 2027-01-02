@@ -62,7 +62,7 @@ open LeanVM LeanVM.Prover LeanVM.Parameters
 
 /-- **The linked file's part for the run up to the end of the build**, that `LinkOk` does not have: the read-only data
 that the build and a pool's threads read are apart (`BuildLink`), and std's path error is not at the address `0`. -/
-structure BuildRunLink [Host] : Prop where
+structure BuildRunLink [Kraken.Labels] : Prop where
   build : BuildLink
   path : addrOf hrkPathError ≠ 0
 

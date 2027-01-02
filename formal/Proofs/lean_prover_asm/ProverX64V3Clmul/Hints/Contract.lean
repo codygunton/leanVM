@@ -212,7 +212,7 @@ def ConstsOff [Kraken.Labels] (rs : List Region) : Prop :=
 at `648`, its blocks live and apart from `TABLE` and from the read-only constants. Not
 `ProverAsm.Statement.Build.X64.TablesBuilt`, which is the g-power tables' Once (`TABLES`); this is
 `bounded_dlog`'s `TABLE`. -/
-def TableBuilt [Host] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
+def TableBuilt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
   let a := addrOf tableLabel
   GPowAt d a h babyTable ∧ WordAt d (a + BitVec.ofNat 64 giantOff) 8 giantStep.lane.toNat ∧
     BlocksLive σ d (h.blocks babyTable) ∧ Disjoint ((a, tableBytes) :: h.blocks babyTable) ∧
@@ -222,7 +222,7 @@ def TableBuilt [Host] (σ : RtState) (d : DataMem) (h : GPowHdr) : Prop :=
 (incomplete, no waiter); `some h`, the word `0` (complete) and the table built (`TableBuilt`).
 `TABLE`'s bytes are data memory the runtime does not own, apart from its GOT slots. The table is
 in the sequential view of the calls on its `Once` (module doc, "The table across threads"). -/
-def DlogTableAt [Host] (σ : RtState) (d : DataMem) (tb : Option GPowHdr) : Prop :=
+def DlogTableAt [Kraken.Labels] (σ : RtState) (d : DataMem) (tb : Option GPowHdr) : Prop :=
   let a := addrOf tableLabel
   Mapped d a tableBytes ∧ NoWrap a tableBytes ∧ NotOwned σ [(a, tableBytes)] ∧
     GotApart a tableBytes ∧
@@ -296,7 +296,7 @@ def tableNew (tb tb' : Option GPowHdr) : List Region :=
 def TableStep (tb tb' : Option GPowHdr) : Prop := tb.isSome → tb' = tb
 
 /-- The table's bytes and its blocks: what a call that may build it writes. -/
-def TableMem [Host] (tb' : Option GPowHdr) (p : BitVec 64) : Prop :=
+def TableMem [Kraken.Labels] (tb' : Option GPowHdr) (p : BitVec 64) : Prop :=
   InRange (addrOf tableLabel) tableBytes p ∨ ∃ h, tb' = some h ∧ InRegions (h.blocks babyTable) p
 
 /-! ## Frames: own stack and the return slot of a call -/

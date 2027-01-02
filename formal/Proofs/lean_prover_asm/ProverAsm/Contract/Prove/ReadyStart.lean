@@ -35,7 +35,7 @@ open LeanVM LeanVM.Prover
 - `same`: it has its value, but in `startWrites`;
 - `live`, `new`: the live blocks stay, and each byte of a new one was the runtime's or not data memory;
 - `apart`, `threads`: the live blocks are apart and in data memory, and the threads are the same. -/
-structure StartStep [Host] (tb : BitVec 64) (σ σ' : RtState) (d d' : DataMem) : Prop where
+structure StartStep [Kraken.Labels] (tb : BitVec 64) (σ σ' : RtState) (d d' : DataMem) : Prop where
   keep : ∀ q, (d.get? q).isSome → ¬ σ.own q → (d'.get? q).isSome ∧ ¬ σ'.own q
   same : ∀ q, (d.get? q).isSome → ¬ σ.own q → ¬ InRegions (startWrites tb) q → d'.get? q = d.get? q
   live : ∀ b ∈ σ.live, b ∈ σ'.live
