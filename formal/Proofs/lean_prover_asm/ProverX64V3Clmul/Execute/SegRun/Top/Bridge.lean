@@ -50,25 +50,25 @@ open ProverX64V3Clmul.Execute.ExecOnce
 
 /-- **The five regions the call writes**: the frame from `R - 8` (a callee's return slot, the
 locals, the pushes, the return address), the result, the `Mem`, the `Run`, the steps' `Vec`. -/
-def wrs [Kraken.Labels] (c : Ctx) : List Region :=
+def wrs [Host] (c : Ctx) : List Region :=
   [(c.R - 8#64, 2456), (c.res, 104), (c.ma, 768), (c.ra, 288), (c.la, 24)]
 
 /-- **The outer memory** of the templates: every byte outside the writable regions. -/
-def Out [Kraken.Labels] (c : Ctx) (a : BitVec 64) : Prop := ¬ InRegions (wrs c) a
+def Out [Host] (c : Ctx) (a : BitVec 64) : Prop := ¬ InRegions (wrs c) a
 
 /-- **What the call may have unmapped at a cut**: the runtime's memory at the entry and the objects' old blocks,
 outside the regions that the call writes itself. -/
-abbrev Ctx.relB [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop :=
+abbrev Ctx.relB [Host] (c : Ctx) (p : BitVec 64) : Prop :=
   (c.σ0.own p ∨ InRegions c.bl0 p) ∧ Out c p
 
 /-- The last argument of the templates' `At2` and `CallEff`: what a cut keeps of the entry's memory. -/
-abbrev Ctx.rel [Kraken.Labels] (c : Ctx) : Option (BitVec 64 → Prop) := rtRel c.relB
+abbrev Ctx.rel [Host] (c : Ctx) : Option (BitVec 64 → Prop) := rtRel c.relB
 
 /-- No heap part. -/
 def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- **The regions every template has** (`Serial.baseRs` at `BaseG`'s ghosts). -/
-def baseRegions [Kraken.Labels] (c : Ctx) : List Region :=
+def baseRegions [Host] (c : Ctx) : List Region :=
   [(c.R - 8#64, 2456), (c.res, 104), (c.pl, 48), (c.ma, 768), (c.ra, 288), (c.la, 24),
     (gotAddr "malloc", 8), (gotAddr "free", 8), (gotAddr "calloc", 8), (gotAddr "bcmp", 8),
     (addrOf Serial.lcpi0, 16), (addrOf Serial.lcpi1, 16), (addrOf ProverAsm.Runtime.topologyLabel, 20)]
@@ -79,7 +79,7 @@ vtable's word at `32`, the error strings, `segments::run`'s constant pools (`run
 `Prediction::args`' (`ArgsFoot`: hashbrown's empty table and its 16-byte constants) and the segment
 workers' kit's (`KS.ro`, `KS.reads`). A write of the `Run` (`run.steps += r.steps`) keeps what
 reads those (`RunEnv`, `ArgsEnv`, the outputs' facts). -/
-def RunOff [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop :=
+def RunOff [Host] (c : Ctx) (p : BitVec 64) : Prop :=
   ¬ c.K.reads p ∧ (∀ r ∈ roData, ¬ InRange r.1 r.2 p) ∧ ¬ ConstByte p ∧
     ¬ InRange (addrOf vtableLabel + 32#64) 8 p ∧ ¬ InRegions errConstRegions p ∧
     (∀ q ∈ runRoData, ¬ InRange (addrOf q.1) q.2.length p) ∧
@@ -92,7 +92,7 @@ def wIdx : List Nat := [0, 1, 3, 4, 5]
 
 /-- **The entry's address facts**: the base regions do not wrap and are data memory at the entry,
 each writable one apart from every other; RSP is `8` modulo `16`. -/
-structure Layout [Kraken.Labels] (c : Ctx) : Prop where
+structure Layout [Host] (c : Ctx) : Prop where
   noWrap : ∀ r ∈ baseRegions c, NoWrap r.1 r.2
   mapped : ∀ r ∈ baseRegions c, Mapped c.m0.dmem r.1 r.2
   apart : ∀ i j (a b : Region), i ∈ wIdx → i ≠ j → (baseRegions c)[i]? = some a →
@@ -242,7 +242,7 @@ theorem Layout.runOff_of_pre [Host] {c : Ctx}
     · exact hobj r hr hin
 
 /-- **The `Run`'s steps word is off the constant reads** (`Layout.runOff`). -/
-theorem Layout.stepsWord_off [Kraken.Labels] {c : Ctx} (hL : Layout c) {p : BitVec 64}
+theorem Layout.stepsWord_off [Host] {c : Ctx} (hL : Layout c) {p : BitVec 64}
     (hp : InRange (c.ra + 264#64) 8 p) : RunOff c p := by
   obtain ⟨k, hk, rfl⟩ := inRange_exists hp
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -267,7 +267,7 @@ structure BaseG [Host] (c : Ctx) (it : BitVec 64) (g : Nat → BitVec 64) : Prop
 
 /-- **A range a leaf may write** (`(r, lo, hi)` of the template's environment `env`): bytes the call
 writes itself (`Wable`) below the pushed registers' words. -/
-def LimGood [Kraken.Labels] (c : Ctx) (lv : List Region) (env : Env) (q : Nat × Nat × Nat) : Prop :=
+def LimGood [Host] (c : Ctx) (lv : List Region) (env : Env) (q : Nat × Nat × Nat) : Prop :=
   ∀ a, InLim env [q] a → Wable c lv a ∧ ¬ InRange (c.R + 2392#64) 56 a
 
 end
@@ -276,17 +276,17 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 theorem baseRegions_length (c : Ctx) : (baseRegions c).length = 13 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wIdx_of : ∀ r < 13, r ∉ Serial.baseRo → r ∈ wIdx := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_baseRo_of_wIdx : ∀ r ∈ wIdx, r ∉ Serial.baseRo := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wIdx_lt : ∀ r ∈ wIdx, r < 13 := by decide
 
 /-- A writable base region is one of `wrs`. -/
@@ -347,7 +347,7 @@ theorem Sofar.lv_not_entry0 (hL : Layout c) {σ : RtState} {lv : List Region}
   let ⟨h1, h2, h3⟩ := hL.entry0 p hp
   h.lv_not_entry hb h1 h2 h3
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of two apart ranges is in at most one. -/
 theorem notInRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n)
     (hb : NoWrap b k) (hq : InRange a n q) : ¬ InRange b k q := fun hq' ↦ by
@@ -356,7 +356,7 @@ theorem notInRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) 
   unfold Apart at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x - N` for `N ≤ x`. -/
 theorem toNat_sub_ofNat_le {x : BitVec 64} {N : Nat} (h : N ≤ x.toNat) :
     (x - BitVec.ofNat 64 N).toNat = x.toNat - N := by
@@ -395,7 +395,7 @@ theorem obj_good (hL : Layout c) {lv : List Region} {r : Nat} (hr : r ∈ wIdx) 
   rw [inRange_iff (by rw [hp]; omega), hp] at hin
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `i` of `n` bytes from `b` is in them. -/
 theorem inRange_of_lt {b : BitVec 64} {n i : Nat} (hn : n < 2 ^ 64) (hi : i < n) :
     InRange b n (b + BitVec.ofNat 64 i) := by
@@ -495,7 +495,7 @@ variable [Host] {c : Ctx} {it : BitVec 64} {g : Nat → BitVec 64}
 
 omit [Host] in
 /-- A word of the frame (`R + o`), as bytes of region 0 at `o + 8`. -/
-theorem frame_byte [Kraken.Labels] {c : Ctx} {d : DataMem} {o off v : Nat}
+theorem frame_byte [Host] {c : Ctx} {d : DataMem} {o off v : Nat}
     (h : WordAt d (c.R + BitVec.ofNat 64 o) 8 v) (ho : o + 8 = off) {x : BitVec 64}
     (hx : x.toNat = v) {i : Nat} (hi : i < 8) :
     d.get? (c.R - 8#64 + BitVec.ofNat 64 (off + i)) = some (Sym.byteOf x i) := by

@@ -243,7 +243,7 @@ theorem RX.Pre.values (h : X.Pre rt) :
   · unfold RX.L
     rw [hc, Nat.mul_assoc, Nat.mul_comm c, ← Nat.mul_assoc, Nat.mul_mod_right]
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 /-- A byte at offset `b` of the frame is in its run at offset `a` of `n` bytes. -/
 theorem inRange_fb {F : BitVec 64} {a b n : Nat} (hab : a ≤ b) (hlt : b < a + n) :
     InRange (F + BitVec.ofNat 64 a) n (F + BitVec.ofNat 64 b) := by
@@ -252,12 +252,12 @@ theorem inRange_fb {F : BitVec 64} {a b n : Nat} (hab : a ≤ b) (hlt : b < a + 
   have := F.isLt
   omega
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 theorem fb_add (F : BitVec 64) (a b : Nat) :
     F + BitVec.ofNat 64 a + BitVec.ofNat 64 b = F + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 /-- `n` bytes at offset `o` of the frame, kept where memory agrees on them. -/
 theorem bytesAt_fb {F : BitVec 64} {d d' : DataMem} {o : Nat} {bs : List UInt8}
     (hag : ∀ i < bs.length, d'.get? (F + BitVec.ofNat 64 (o + i)) = d.get? (F + BitVec.ofNat 64 (o + i)))
@@ -267,7 +267,7 @@ theorem bytesAt_fb {F : BitVec 64} {d d' : DataMem} {o : Nat} {bs : List UInt8}
   rw [hag i hi]
   exact this
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 /-- **`FrameAt` reads only the frame's bytes** `FrameBytes`. -/
 theorem FrameAt.of_agree {d d' : DataMem} (hf : FrameAt X d)
     (hag : ∀ q, FrameBytes X q → d'.get? q = d.get? q) : FrameAt X d' := by

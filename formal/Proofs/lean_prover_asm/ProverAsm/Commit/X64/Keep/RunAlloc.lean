@@ -415,7 +415,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   rw [hnz] at hblk hzero
   have hsczS : ∀ q, scratch z.data Sc q → scratchRet m Ss q := fun q hq ↦ kS q (hscz q (ret_of_scratch hq))
   obtain ⟨hJ', hgst⟩ := hJz.alloc hs hrp hsczS (by
-      rcases hblk with ⟨-, e⟩ | ⟨-, ⟨-, hnw, hby⟩, -, e⟩
+      rcases hblk with ⟨-, e, -⟩ | ⟨-, ⟨-, hnw, hby⟩, -, e⟩
       · exact .inl e
       · refine .inr ⟨_, e, fun q hq ↦ ?_⟩
         have h := (hby _ hq).1
@@ -502,7 +502,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   · -- the live blocks are those before, and the new one
     have hl : x ∈ σ'.live := hx.1
     have ht : ∀ v < T, x ∉ γ.tok v := hx.2
-    rcases hblk with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    rcases hblk with ⟨-, e, -⟩ | ⟨-, -, -, e⟩
     · rw [e] at hl
       exact .inl ⟨hl, ht⟩
     · rw [e] at hl

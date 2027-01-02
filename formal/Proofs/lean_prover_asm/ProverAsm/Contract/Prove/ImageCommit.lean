@@ -196,13 +196,15 @@ theorem RunTo.runOff {Z : BitVec 64 → Prop} (hR : RunTo Z σ n m S σ0 T sc m0
 theorem imageBytes_fixed {r : BitVec 64 × Nat} (hr : r ∈ imageBytes) : r ∈ proveImageAll.fixed := by
   rcases List.mem_append.mp hr with hr | hr
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-    exact table_fixed (absorb_mem ht)
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact got_fixed errno_mem
-    · rcases List.mem_cons.mp hr with rfl | hr
-      · exact tls_fixed scratch_mem
-      · obtain rfl := List.mem_singleton.mp hr
-        exact jump_fixed runClosure_jump
+    exact table_fixed (I := proveImageAll) (absorb_mem ht)
+  · rcases List.mem_cons.mp hr with h0 | hr
+    · rw [h0]
+      exact got_fixed (I := proveImageAll) errno_mem
+    · rcases List.mem_cons.mp hr with h0 | hr
+      · rw [h0]
+        exact tls_fixed (I := proveImageAll) scratch_mem
+      · rw [List.mem_singleton.mp hr]
+        exact jump_fixed (I := proveImageAll) runClosure_jump
 
 /-- **`ImageSource` at the commitment's start**, from Prove's image at the entry and `RunTo`. The commitment's scratches
 have the entry's thread block `tb` and offset `off`, and `cell` is the dispatcher's `WORKER_ID`, as `PoolReady` says. -/
@@ -214,12 +216,12 @@ theorem CallImage.imageSource (h : CallImage proveImageAll σ tb off n unit R bu
   refine ⟨(imageAt_of h.link h.file h.loader h.held T).of_same fun r hr q hq =>
     hR.seg.same q fun hx => fixed_new h.held hR.off hx ⟨r, imageBytes_fixed hr, hq⟩, ?_⟩
   exact {
-    tab := fun t ht' _ => run (table_fixed (absorb_mem ht'))
-    slot := run (slot_fixed claim_mem)
-    errnoOne := fun _ => run (got_fixed errno_mem)
-    errnoCell := fun _ q hq hx => (fixed_cells h.held h.loader.scratch (got_fixed errno_mem) hq).2 (hc ▸ hx)
-    index := run (tls_fixed scratch_mem)
-    runJt := run (jump_fixed runClosure_jump)
+    tab := fun t ht' _ => run (table_fixed (I := proveImageAll) (absorb_mem ht'))
+    slot := run (slot_fixed (I := proveImageAll) (s := (ProverAsm.Statement.Commit.X64.claimOnceVtableLabel, ProverAsm.Statement.Commit.X64.vtableCallMut, ProverAsm.Statement.Commit.X64.claimOnceClosureLabel)) claim_mem)
+    errnoOne := fun _ => run (got_fixed (I := proveImageAll) errno_mem)
+    errnoCell := fun _ q hq hx => (fixed_cells h.held h.loader.scratch (got_fixed (I := proveImageAll) errno_mem) hq).2 (hc ▸ hx)
+    index := run (tls_fixed (I := proveImageAll) scratch_mem)
+    runJt := run (jump_fixed (I := proveImageAll) runClosure_jump)
     dtpoff := by rw [hoff]; exact h.loader.scratch
     inTask := fun n => by rw [ht]; exact h.held.inTaskImage n
     inTaskIndex := by rw [ht]; exact h.held.inTask_index

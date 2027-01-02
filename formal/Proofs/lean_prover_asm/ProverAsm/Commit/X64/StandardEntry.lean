@@ -177,7 +177,7 @@ def Goal (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData)
 allocation can fail (`F`), or `n` bytes at `p`
 that were the runtime's or unmapped at the entry, aligned as `malloc` aligns, now live. -/
 def MallocRes (F : Prop) (σ0 σc σ : RtState) (m0 : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
-  (p = 0 ∧ F ∧ σ.live = σc.live) ∨
+  (p = 0 ∧ F ∧ σ.live = σc.live ∧ Host.refuses) ∨
     (p ≠ 0 ∧ NoWrap p n ∧ (∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (p + BitVec.ofNat 64 i)).isNone) ∧
       MallocAligned n p ∧ σ.live = (p, n) :: σc.live)
 
@@ -397,7 +397,7 @@ theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {G
     df := hdf3
     res := by
       rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hh, hal', hl⟩
-      · exact .inl ⟨h0, hfull h0, hl.1⟩
+      · exact .inl ⟨h0, hfull h0, hl.1, hl.2⟩
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl⟩
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact .inl h

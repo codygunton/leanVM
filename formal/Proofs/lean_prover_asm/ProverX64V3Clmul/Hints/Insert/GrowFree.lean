@@ -65,18 +65,18 @@ structure RI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t :
   idx : IndexAt d.dmem (aOf m0) (hN g) (t.regrow i)
 
 /-- At `100`: old slot `i` at offset ghost `35`, region `5` (ghost `36`). -/
-def PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PR [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i < t.slots.size, g 35 = BitVec.ofNat 64 (16 * i) ∧ g 36 = g 34 + g 35 ∧
     RI rt S σ hc t m0 g d i
 
 /-- At `106`, after old slot `i`'s re-insertion. -/
-def PJ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PJ [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ i < t.slots.size, g 35 = BitVec.ofNat 64 (16 * i) ∧ RI rt S σ hc t m0 g d (i + 1)
 
 /-- At `107`, every old slot re-inserted. -/
-def PK [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PK [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RI rt S σ hc t m0 g d t.slots.size
 

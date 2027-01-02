@@ -345,14 +345,14 @@ theorem workerConsts_fixed (hI : setupImage.Sub I) :
   obtain ⟨h1, h2, h3, -⟩ := worker_reads
   unfold workerConsts
   refine List.forall_mem_append.mpr ⟨?_, List.forall_mem_cons.mpr
-    ⟨tls_fixed (hI.tls (h1 _ (by decide))), fun r hr => ?_⟩⟩
-  · exact List.forall_mem_cons.mpr ⟨tls_fixed (hI.tls (h1 _ (by decide))), List.forall_mem_cons.mpr
-      ⟨tls_fixed (hI.tls (h1 _ (by decide))), List.forall_mem_cons.mpr ⟨reads_fixed (hI.reads h2),
+    ⟨(tls_fixed (I := I) (hI.tls (h1 _ (by decide))) :), fun r hr => ?_⟩⟩
+  · exact List.forall_mem_cons.mpr ⟨(tls_fixed (I := I) (hI.tls (h1 _ (by decide))) :), List.forall_mem_cons.mpr
+      ⟨(tls_fixed (I := I) (hI.tls (h1 _ (by decide))) :), List.forall_mem_cons.mpr ⟨(reads_fixed (I := I) (hI.reads h2) :),
         List.forall_mem_cons.mpr
-        ⟨reads_fixed (hI.reads h3), List.forall_mem_cons.mpr ⟨got_fixed (hI.got errno_got),
+        ⟨(reads_fixed (I := I) (hI.reads h3) :), List.forall_mem_cons.mpr ⟨(got_fixed (I := I) (hI.got errno_got) :),
           fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-    exact got_fixed (hI.got (pool_reads.2 l (List.mem_append_right _ hl)))
+    exact (got_fixed (I := I) (hI.got (pool_reads.2 l (List.mem_append_right _ hl))) :)
 
 /-- **What a setup that spawns reads of the image.** -/
 theorem poolImage_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs : SetupStack I S σ tb line m)
@@ -364,17 +364,17 @@ theorem poolImage_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (h
   obtain ⟨t1, -⟩ := worker_reads
   obtain ⟨t4, t5, t6⟩ := worker_slots
   have hhook : spawnHooksTlsIndexLabel ∈ I.tls := hI.tls (t1 _ (by decide))
-  obtain ⟨a, b, c⟩ := pool_ro h hl hs hI (tls_fixed hhook)
+  obtain ⟨a, b, c⟩ := pool_ro h hl hs hI (tls_fixed (I := I) hhook :)
   refine ⟨⟨a, b, h.loader.tls _ hhook, c⟩, fun l hl' => ?_,
-    ⟨fun r hr => pool_ro h hl hs hI (reads_fixed (hI.reads (h1 r hr))),
+    ⟨fun r hr => pool_ro h hl hs hI ((reads_fixed (I := I) (hI.reads (h1 r hr)) :)),
       part_zero h.file (hI.parts h2), part_zero h.file (hI.parts h3), part_zero h.file (hI.parts h4),
-      part_zero h.file (hI.parts h5), slot_at h.file hI h6, hl.link.align _ (hI.aligns h7),
-      hl.link.align _ (hI.aligns h8)⟩,
+      part_zero h.file (hI.parts h5), slot_at h.file hI h6, (hl.link.align _ (hI.aligns h7) :),
+      (hl.link.align _ (hI.aligns h8) :)⟩,
     ⟨fun r hr => pool_ro h hl hs hI (workerConsts_fixed hI r (List.mem_append_left _ hr)),
       h.loader.tls _ (hI.tls (t1 _ (by decide))), h.loader.tls _ (hI.tls (t1 _ (by decide))),
       slot_at h.file hI t4, slot_at h.file hI t5, h.loader.got _ (hI.got errno_got),
-      fun r hr => hl.link.got r (List.mem_append_left _ (workerConsts_fixed hI r hr)), hl.link.align _ (hI.aligns t6)⟩⟩
-  obtain ⟨-, b, c⟩ := pool_ro h hl hs hI (got_fixed (hI.got (h10 l hl')))
+      fun r hr => hl.link.got r (List.mem_append_left _ (workerConsts_fixed hI r hr)), (hl.link.align _ (hI.aligns t6) :)⟩⟩
+  obtain ⟨-, b, c⟩ := pool_ro h hl hs hI ((got_fixed (I := I) (hI.got (h10 l hl')) :))
   exact ⟨h.loader.got l (hI.got (h10 l hl')), b, c⟩
 
 /-- **The dispatcher at `POOL`'s setup**, from the state of the process. -/
@@ -385,10 +385,10 @@ theorem coldPool_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs
   have hw : (Obj.at tb (.cell (workerIdDtpoffLabel, 8))) ∈ imageRegions I tb := Obj.region (setupObj_in hI worker_obj)
   have hro : ∀ q, ThreadRo q → ∃ r ∈ I.fixed, InRange r.1 r.2 q := by
     rintro q ((⟨l, hl', hq⟩ | hq | hq) | ⟨l, hl', hq⟩)
-    · exact ⟨_, got_fixed (hI.got (t7 l hl')), hq⟩
-    · exact ⟨_, reads_fixed (hI.reads t2), hq⟩
-    · exact ⟨_, reads_fixed (hI.reads t3), hq⟩
-    · exact ⟨_, tls_fixed (hI.tls (t1 l hl')), hq⟩
+    · exact ⟨_, (got_fixed (I := I) (hI.got (t7 l hl')) :), hq⟩
+    · exact ⟨_, (reads_fixed (I := I) (hI.reads t2) :), hq⟩
+    · exact ⟨_, (reads_fixed (I := I) (hI.reads t3) :), hq⟩
+    · exact ⟨_, (tls_fixed (I := I) (hI.tls (t1 l hl')) :), hq⟩
   have hself : InRange ((Obj.at tb (.cell (inTaskDtpoffLabel, 1))).1) 1 (tb + addrOf inTaskDtpoffLabel) := by
     show (tb + addrOf inTaskDtpoffLabel - (tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]
@@ -510,7 +510,7 @@ theorem poolPre_of_cold (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
       (ne_of_list ho (by decide +kernel)) hx hq
   · exact obj_disjoint hl (setupObj_in hI panic_obj) (setupObj_in hI (spawn_sub ho))
       (ne_of_list ho (by decide +kernel)) hx hq
-  · exact obj_fixed hl (setupObj_in hI (spawn_sub ho)) (slot_fixed (hI.slots hv)) hx hq
+  · exact obj_fixed hl (setupObj_in hI (spawn_sub ho)) ((slot_fixed (I := I) (hI.slots hv) :)) hx hq
 
 end
 

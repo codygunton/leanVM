@@ -67,8 +67,8 @@ theorem framed_spec {entry : Int64} {P P2 : MachineData → Prop} {Q : MachineDa
 /-- `absorb`'s own steps write only its stack. -/
 theorem liftO_framed {S : Nat} {m0 : MachineData} (hW : ∀ q, scratchRet m0 S q → W q) :
     Absorb.LiftO S m0 (Framed W) := fun _ _ h ↦
-  NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
-    .done _ ⟨h1, fun q hq ↦ h2 q fun h ↦ hq (hW q h)⟩
+  .step _ _ (NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_frame h)) fun _ ⟨h1, h2⟩ ↦
+    .done _ ⟨h1, fun q hq ↦ h2 q fun h ↦ hq (hW q h)⟩) fun _ h ↦ .done _ h
 
 /-- **The callees of `absorb` before `complete`, from their contracts**, writing only the block's bytes. -/
 theorem blockCalls_framed {rt : Runtime} {S Sl Sh Sm : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}

@@ -361,7 +361,7 @@ theorem cXs_to_xaddN {Nd : BitVec 64 → Prop}
         ∃ g1, Absorb.Shape st xs g1 ∧ Absorb.Block st first g1)) s0 := by
   intro Ret
   have h1 := eventually_accFrame (Absorb.cXs_stepR (tr := step1Acc (Absorb.leadRdO S m0) (scratchRet m0 S) Host.exe)
-    (fun _ _ h ↦ h) hpa h hS hA)
+    (fun _ _ h ↦ .step _ _ h fun _ h ↦ .done _ h) hpa h hS hA)
   refine (h1.of_imp fun _ _ hs ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono
     (fun q hq ↦ hRd q (.inr (.inr (Absorb.leadRd_block hq)))) (fun q hq ↦ hWr q (.inl hq)) hs))).bindR
     fun s ⟨hs, hso⟩ ↦ ?_

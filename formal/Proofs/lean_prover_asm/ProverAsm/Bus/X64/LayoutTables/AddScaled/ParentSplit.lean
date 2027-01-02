@@ -236,7 +236,7 @@ theorem us1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 130, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h130 : g' 130 ≠ 0 := fun h0 => by have := (zero_test (.var 130) hcd.1).mpr h0; cases this
-  obtain ⟨-, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p.resolve_left h130
+  obtain ⟨-, p, i, cx, l, kup, r, hU, g100, g101, g102, hK, hlen, g111, hSI⟩ := hA.p.resolve_left fun h => h130 h.1
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hk' : Kept st.data.dmem st'.data.dmem := fun a h => by rw [hmem]; exact h
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc

@@ -36,7 +36,7 @@ def CellIn [Host] (r : PC) (s0 : SegMem GPow) (x : Nat) (d : MachineData) (a : B
 /-- **At the event's slot's cut**: `Gh`, `MulMid` at `s0`, the events' capacity and pointer words
 at `0(sa)`, `8(sa)`, room for one event, the length in ghost 66, the slot `ptr + 32 len` in ghost
 61. -/
-def QS [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (g : Nat → BitVec 64) (d : MachineData) :
+def QS [Host] (r : PC) (s0 : SegMem GPow) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac s0 d ∧ ∃ cap ptr : Nat, WordAt d.dmem r.c.sa 8 cap ∧
     WordAt d.dmem (r.c.sa + 8#64) 8 ptr ∧ s0.seg.events.size < cap ∧

@@ -36,7 +36,7 @@ def rebaseRt (σ σ1 : RtState) (bl pn : List Region) : RtState :=
     thr := σ1.thr }
 
 /-- **The call from the runtime that has the pool.** -/
-def Ctx.rebase [Kraken.Labels] (c : Ctx) (σ1 : RtState) (pn : List Region) : Ctx :=
+def Ctx.rebase [Host] (c : Ctx) (σ1 : RtState) (pn : List Region) : Ctx :=
   { c with
     σ0 := rebaseRt c.σ0 σ1 c.bl0 pn
     bl0 := c.bl0.filter fun b ↦ decide (b ∉ pn) }

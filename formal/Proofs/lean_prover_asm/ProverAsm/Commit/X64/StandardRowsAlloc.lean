@@ -250,7 +250,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
-    rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
+    rcases hal.2.1 with ⟨-, h', -⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
   refine .done _ (.inl ⟨σ', {
     rsp := by rw [hrsp3, hrsp2, fbase_eq]
     traj := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
@@ -284,7 +284,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
     live1 := h.live
     res := by
       rcases hal.2 with ⟨h0, hl'⟩ | ⟨h0, hh, hal', hl'⟩
-      · exact .inl ⟨h0, hfull h0, hl'⟩
+      · exact .inl ⟨h0, hfull h0, hl'.1, hl'.2⟩
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl'⟩
         rcases (hh.2.2 i hi).1 with h' | h' | h'
         · exact ht2.own _ h'
@@ -374,11 +374,11 @@ theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc :
       (frame_wf c ht1 (Host.addrOf (k + b140Offset + b140.length)).toBitVec) (fun _ _ => rfl)
       (hpc1.trans (hp.label label_110_at)) (frame_match hrsp1 _) fun s' hm' hpc' => ?_
     rw [stop2_exit] at hpc'
-    have hF : F := by
-      rcases h.res with ⟨-, h', -⟩ | ⟨h', -⟩
-      · exact h'
+    have hF : F ∧ Host.refuses := by
+      rcases h.res with ⟨-, h', -, hr⟩ | ⟨h', -⟩
+      · exact ⟨h', hr⟩
       · exact absurd hP0 h'
-    exact .done _ (.inr (stop_alloc hF hpc'.1 (hm'.regs .rdi _ stop2_rdi)))
+    exact .done _ (.inr (stop_alloc hF.1 hpc'.1 (hm'.regs .rdi _ stop2_rdi) hF.2))
   simp only [hP0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   set P := reg st.data .rax with hPdef
   obtain ⟨hPne, hPnw, hPfr, hPal, hlive⟩ : P ≠ 0 ∧ NoWrap P (8 * nOf dim) ∧

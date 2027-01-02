@@ -193,7 +193,7 @@ theorem Sofar.alloc {m m' : MachineData} (h : Sofar c σ lv tb m.dmem)
     (hpost.2.2.2.2.1 x hx).elim .inl fun h' ↦ h'.elim .inr False.elim
   rcases hcase with ⟨rfl, hl⟩ | ⟨hq, hH, -, hl⟩
   · exact .inl ⟨rfl, h.call rfl hsc (fun _ hg ↦ False.elim hg) htb hpost hgift hhole (nb := [])
-      (fun b hb ↦ by cases hb) fun x ↦ by rw [hl]; simp⟩
+      (fun b hb ↦ by cases hb) fun x ↦ by rw [hl.1]; simp⟩
   · exact .inr ⟨hq, h.call rfl hsc (fun _ hg ↦ False.elim hg) htb hpost hgift hhole
       (nb := [(q, n)]) (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH)
       fun x ↦ by rw [hl]; simp⟩

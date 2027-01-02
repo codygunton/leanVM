@@ -413,7 +413,7 @@ theorem AtSite.alloc {m m' : MachineData} (h : AtSite c P σ l tb lv m.dmem) (so
   refine ⟨fun h0 so' ↦ ?_, fun h0 so' ↦ ?_⟩
   · have hl := (hcase.resolve_right fun h1 ↦ h1.1 h0).2
     exact h.call so (nb := []) so' hO hsc (fun _ hg ↦ False.elim hg) hpost hgift (fun b hb ↦ absurd hb List.not_mem_nil)
-      (fun x ↦ by rw [hl]; simp) hw
+      (fun x ↦ by rw [hl.1]; simp) hw
   · obtain ⟨-, hH, -, hl⟩ := hcase.resolve_left fun h1 ↦ h0 h1.1
     exact h.call so (nb := [(q, n)]) so' hO hsc (fun _ hg ↦ False.elim hg) hpost hgift
       (fun b hb ↦ by rw [List.mem_singleton] at hb; subst hb; exact hH) (fun x ↦ by rw [hl]; simp) hw

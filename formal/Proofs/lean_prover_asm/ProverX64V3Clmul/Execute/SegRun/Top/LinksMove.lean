@@ -40,8 +40,7 @@ end
 
 variable [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr} {d : DataMem} {q : BitVec 64}
 
-omit [Host] in
-theorem mem_obj [Kraken.Labels] (c : Ctx) : (c.ma, memBytes) ∈ objRegions c := by simp [objRegions]
+theorem mem_obj (c : Ctx) : (c.ma, memBytes) ∈ objRegions c := by simp [objRegions]
 
 /-- **A byte of the `Mem`'s** is safe, and in no block of the call's. -/
 theorem Sofar.mem_byte (hL : Layout c) (so : Sofar c σ lv tb d) (hq : InRange c.ma memBytes q) : Safe c σ d q ∧ ∀ b ∈ lv, ¬ InRange b.1 b.2 q :=

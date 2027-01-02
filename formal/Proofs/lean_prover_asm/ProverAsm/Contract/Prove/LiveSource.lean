@@ -64,7 +64,7 @@ theorem _root_.ProverAsm.Runtime.Allocated.newLiveFrom {align : BitVec 64 → Pr
     (h : Allocated rt S σ σ' m m' p n align Host.refuses) : NewLiveFrom σ m σ' ∧ HoleKept m m' := by
   obtain ⟨-, h2, h3⟩ := h
   refine ⟨?_, h3⟩
-  rcases h2 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
+  rcases h2 with ⟨-, hl, -⟩ | ⟨-, hh, -, hl⟩
   · exact newLiveFrom_of_sub fun b hb ↦ hl ▸ hb
   · exact newLiveFrom_of_handed hh (fun _ h ↦ h.elim) fun b hb ↦ List.mem_cons.mp (hl ▸ hb)
 
@@ -81,7 +81,7 @@ theorem _root_.ProverAsm.Runtime.PosixMemalignPost.newLiveFrom (h : PosixMemalig
   obtain ⟨σ', h1 | h1, h2⟩ := h
   · obtain ⟨-, q, hrt, -, -, hh, -, hl⟩ := h1
     exact ⟨σ', newLiveFrom_of_handed hh (fun _ h ↦ h.elim) fun b hb ↦ List.mem_cons.mp (hl ▸ hb), h2, hrt.2.1⟩
-  · obtain ⟨-, hrt, hl⟩ := h1
+  · obtain ⟨-, hrt, hl, -⟩ := h1
     exact ⟨σ', newLiveFrom_of_sub fun b hb ↦ hl ▸ hb, h2, hrt.2.1⟩
 
 /-- **`free`**, for each runtime. -/

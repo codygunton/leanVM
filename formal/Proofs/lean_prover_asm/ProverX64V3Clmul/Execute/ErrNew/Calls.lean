@@ -439,7 +439,7 @@ theorem mal_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
         fun h ↦ h.elim (fun h ↦ .inr h.1) (fun h ↦ .inl (List.mem_singleton.mp h))⟩
 
 /-- **After `malloc`**: `handle_error` on a null result, a stop entry; else `memcpy` (`mcp`). -/
-theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st → Stp st) (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS : 144 ≤ S)
+theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st ∧ Host.refuses → Stp st) (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS : 144 ≤ S)
     (hnext : Reach Stp E rt S σ0 m0 k mcp (McpP rt σ0 S m0)) :
     Reach Stp E rt S σ0 m0 k malRet (MalRetP rt σ0 S m0) := by
   intro g st hA

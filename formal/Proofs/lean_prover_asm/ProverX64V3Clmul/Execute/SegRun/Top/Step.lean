@@ -63,10 +63,10 @@ theorem Step.alloc {m m' : MachineData} (hrsp : rspOf m = c.R - 8#64) {q : BitVe
     · exact hp.2 (scratchRet_of_scratch (scratch_callee hrsp h))
     · exact h
     · exact isSome_isNone hp.1.2 h
-  · rcases hcase with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
-    · rw [hl]; exact hx
+  · rcases hcase with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩
+    · rw [hl.1]; exact hx
     · rw [hl]; exact List.mem_cons_of_mem _ hx
-  · rcases hcase with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+  · rcases hcase with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
     · rw [hl] at hx; exact absurd hx hnx
     · have hpos := (hpost.2.2.1.2.2 x hx).2.2.2.2.1
       rw [hl] at hx

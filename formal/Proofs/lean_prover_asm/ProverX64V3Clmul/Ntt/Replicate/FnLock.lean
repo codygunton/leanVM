@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.FillTab (region_byte wordAt_of_bytesAt_n)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Memory on the pool's path**, with the runtime at `σ1`: the run's invariant; the frame, `IN_TASK`'s address at `fb
 + 24`; the window

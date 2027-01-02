@@ -148,7 +148,7 @@ theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
-    rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
+    rcases hal.2.1 with ⟨-, h', -⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
   have ht3 : Traj rt' S σ0 m0 σ' s3.data.dmem := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
   have kf : ∀ o, o + 8 ≤ 6640 → (o + 8 ≤ 128 ∨ 136 ≤ o) → ∀ x,
       W st.data.dmem (fbase m0 + BitVec.ofNat 64 o) x → W s3.data.dmem (fbase m0 + BitVec.ofNat 64 o) x :=

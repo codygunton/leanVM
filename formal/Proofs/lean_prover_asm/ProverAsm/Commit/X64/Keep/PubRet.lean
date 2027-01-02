@@ -202,7 +202,7 @@ theorem absorbEnd_exitR {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **What the two returns read**: the call's stack, the builder's header without its `OnceLock` and
 `memcpy`'s GOT slot. They write the call's stack alone. -/
-def backRd [Host] (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
+def backRd (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m Ss q ∨ Absorb.headO (frameAt m0 1344) q ∨ InRange (gotAddr "memcpy") 8 q
 
 /-- **The call returns**, from a snapshot (`ClimbBack`) with the task done, in the memory of `st`. That memory is as in
@@ -409,7 +409,7 @@ theorem sinkClimb_exitR {ka kq : Nat}
     rw [ha _ (Or.inl (readJ_header j hj))]
     exact hC.mapped _ _ (hC.invSame _ _ hs hi) (readJ_header j hj)
   refine (climbBack_exitR (tr := SegStepIn Host.exe { rt with pre := pr } Rd Wr) (Rd := Rd) (Wr := Wr)
-    (fun _ _ h' ↦ .inl (.inl (step1Acc_iff.mp h'))) hpa hpq hb hF hst.1
+    (fun _ _ h' ↦ .step _ _ (.inl (.inl (step1Acc_iff.mp h'))) fun _ h ↦ .done _ h) hpa hpq hb hF hst.1
     (hgs.1 "memcpy" (by decide)).1 (hgo "memcpy" (by decide)) hhdr hRd
     hWr).monoR fun st' hr ↦ ⟨?_, hr⟩
   obtain ⟨e1, e2, e3, e4, e5, e7⟩ := hr

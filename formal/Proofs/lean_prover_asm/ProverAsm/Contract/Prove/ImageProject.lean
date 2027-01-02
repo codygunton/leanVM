@@ -156,7 +156,7 @@ theorem LinkOk.tables_key_tr (h : LinkOk proveImageAll) {r r' : BitVec 64 × Nat
     exact .inr (h4 t' ht' t ht (absorb_transform_bytes t' ht' t ht))
   · rcases List.mem_cons.mp hr' with h0 | hr'
     · rw [h0]
-      exact .inl (h3 t (List.mem_append_right _ ht) _ List.mem_cons_self)
+      exact .inl (h3 t (List.mem_append_right _ ht) (claimOnceVtableLabel, vtableCallMut) List.mem_cons_self)
     · rw [List.mem_singleton.mp hr']
       exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
         (List.mem_append_left _ errno_mem))

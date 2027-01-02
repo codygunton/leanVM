@@ -73,7 +73,7 @@ abbrev PCPW [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs
   PCW q L ℓ m0 sizes xs A cur B e c sp pp (lcopy q cur) g d
 
 /-- **After the first partition's left part's copy** (`cp1`). -/
-abbrev PCP1 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PCP1 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PCPW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp g d
 

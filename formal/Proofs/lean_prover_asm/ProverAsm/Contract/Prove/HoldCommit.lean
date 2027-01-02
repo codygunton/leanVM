@@ -53,13 +53,14 @@ theorem claim_region : claimOnceSlot ∈ commitRegions := List.mem_append_right 
 theorem commitRegions_fixed {r : BitVec 64 × Nat} (hr : r ∈ commitRegions) : r ∈ proveImageAll.fixed := by
   rcases List.mem_append.mp hr with hr | hr
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-    exact table_fixed (absorb_mem (List.mem_filter.mp ht).1)
+    exact table_fixed (I := proveImageAll) (absorb_mem (List.mem_filter.mp ht).1)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl
-    · exact got_fixed errno_mem
-    · exact tls_fixed scratch_mem
-    · exact jump_fixed runClosure_jump
-    · exact slot_fixed claim_mem
+    rcases hr with h0 | h0 | h0 | h0 <;> rw [h0]
+    · exact got_fixed (I := proveImageAll) errno_mem
+    · exact tls_fixed (I := proveImageAll) scratch_mem
+    · exact jump_fixed (I := proveImageAll) runClosure_jump
+    · exact slot_fixed (I := proveImageAll) (s := (ProverAsm.Statement.Commit.X64.claimOnceVtableLabel,
+        ProverAsm.Statement.Commit.X64.vtableCallMut, ProverAsm.Statement.Commit.X64.claimOnceClosureLabel)) claim_mem
 
 theorem commitHeld_fixed {q : BitVec 64} (h : commitHeld q) : InRegions proveImageAll.fixed q :=
   let ⟨r, hr, hin⟩ := h; ⟨r, commitRegions_fixed hr, hin⟩

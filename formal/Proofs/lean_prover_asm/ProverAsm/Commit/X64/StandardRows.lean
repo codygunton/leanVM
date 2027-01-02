@@ -55,7 +55,7 @@ def rowVals (dim i : Nat) : List (BitVec 64) :=
     BitVec.ofNat 64 (dim - i - 1), BitVec.ofNat 64 (aOf dim i + 1)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Along the rows**: `Core`, the basis's block and the vector's, live. -/
 structure RowsSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
@@ -63,8 +63,6 @@ structure RowsSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : Mach
   blkB : Blk σ0 m0 σ B (8 * dim)
   blkP : Blk σ0 m0 σ P (8 * nOf dim)
   live : σ.live = (P, 8 * nOf dim) :: (B, 8 * dim) :: σ0.live
-
-variable [Host]
 
 variable (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
   (B P : BitVec 64)

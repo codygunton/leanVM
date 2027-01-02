@@ -88,7 +88,7 @@ open ProverAsm.Statement.RawVec
 
 namespace Ctx
 
-variable [Kraken.Labels] (c : Ctx)
+variable [Host] (c : Ctx)
 
 end Ctx
 
@@ -110,7 +110,7 @@ def SiteIn [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Regi
 /-- **The rows' continuation** (`SegRunPost`'s `LoopsRows`): the steps `es'` pushed since the entry
 are the emits of rows `rs`, and the rows of every run with segments from `s` follow `rs` to make
 the rows of a run from the entry's `x0`. -/
-def ContE [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) :
+def ContE [Host] (c : Ctx) (s : WalkState GPow) (es' : List ProverAsm.Model.Trace.Emit) :
     Prop :=
   ∃ rs : List CountRow, es' = rs.map (·.emit) ∧ ∀ y rs'', LoopsRows c.plan c.prog c.threads s y rs'' →
     LoopsRows c.plan c.prog c.threads c.x0 y (rs ++ rs'')
