@@ -61,7 +61,7 @@ private theorem fg_unmask {kf : Nat} {s t : MachineState} (h : @StageStop (H.mas
     simp only [mask_addrOf]
     rw [mask_inst]
   rw [e] at h
-  refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   simp only [fgStage, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl <;> rfl
 
@@ -70,7 +70,7 @@ private theorem bl_unmask {e : Int64} {s t : MachineState} (h : @StageStop (H.ma
     unfold blStage
     rw [mask_inst]
   rw [e'] at h
-  refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   simp only [blStage, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl <;> rfl
 
@@ -79,16 +79,16 @@ private theorem calloc_unmask {e : Int64} {s t : MachineState} (h : @StageStop (
     unfold callocStage
     rw [mask_inst]
   rw [e'] at h
-  refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  refine stageStop_unmask (fun c hc ↦ ⟨hc, ?_⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   obtain rfl := List.mem_singleton.1 hc
   rfl
 
-/-- A stop of the stage of a code's own calls at the masked host is one at the first host, for any code. -/
-private theorem stageOf_unmask {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@Cut.stageOf (H.mask N) F k lo hi) s0 st) : StageStop (Cut.stageOf F k lo hi) s0 st := by
+/-- A stop of the stage of a code's own calls at the masked host is one at the first host, for any code that calls no function of `dtorFns`. -/
+private theorem stageOf_unmask {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@Cut.stageOf (H.mask N) F k lo hi) s0 st) (hd : Cut.dtorsOf F lo hi = []) : StageStop (Cut.stageOf F k lo hi) s0 st := by
   have e : (@Cut.stageOf (H.mask N) F k lo hi).libs = (Cut.stageOf F k lo hi).libs := by
     simp only [Cut.stageOf, Cut.allocsOf, Cut.sitesOf, mask_addrOf]
     rw [mask_inst]
-  refine stageStop_unmask (fun c hc ↦ ⟨e ▸ hc, ?_⟩) (fun d hd ↦ ?_) rfl h
+  refine stageStop_unmask (fun c hc ↦ ⟨e ▸ hc, ?_⟩) (fun d hd ↦ ?_) rfl hd h
   · obtain ⟨_, -, hc⟩ := List.mem_filterMap.1 hc
     obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 hc
     rfl
@@ -96,7 +96,7 @@ private theorem stageOf_unmask {F : List Directive} {k lo hi : Nat} {s0 st : Mac
     exact ⟨SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort, List.mem_map.2 ⟨l, hl, rfl⟩, rfl, fun _ _ ⟨h1, h2⟩ ↦ ⟨reaches_unmask h1, by rwa [mask_inst] at h2⟩⟩
 
 /-- **A named stop of `layout_of` at the masked host is one at the first host.** -/
-theorem layoutStop_unmask {k : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@layoutStage (H.mask N) k) s0 st) : StageStop (layoutStage k) s0 st := stageOf_unmask h
+theorem layoutStop_unmask {k : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@layoutStage (H.mask N) k) s0 st) : StageStop (layoutStage k) s0 st := stageOf_unmask h (by decide +kernel)
 
 /-- **A named stop of the build at the masked host is one at the first host.** -/
 theorem buildStop_unmask {kR cd ka : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@buildStage (H.mask N) (@runCalls (H.mask N) kR) cd ka) s0 st) : StageStop (buildStage (runCalls kR) cd ka) s0 st := by
@@ -138,6 +138,7 @@ theorem buildStop_unmask {kR cd ka : Nat} {s0 st : MachineState} (h : @StageStop
     rw [e] at null
     rw [adr] at at_
     exact .claim buildStage_run (reaches_unmask arrives) at_ (reaches_unmask run) (claimNull_unmask null)
+  | record mem => exact absurd mem List.not_mem_nil
 
 end
 
