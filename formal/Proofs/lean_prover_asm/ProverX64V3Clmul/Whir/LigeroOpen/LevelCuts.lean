@@ -32,39 +32,39 @@ def pw (b i : Sym) : Sym := .bin .add .W64 b (.bin .mul .W64 i (.lit 8))
 def half (a : Sym) : Sym := .bin .shr .W64 a (.lit 1)
 
 /-- The words of the loop over the levels, but for the level. -/
-def WL : List Write := [fw 192 (.var 48), fw 176 (.var 49), fw 128 (.var 50), fw 144 (.var 51), fw 184 (.var 52), fw 200 (.var 46), fw 56 (.var 47), fw 96 (.var 41), fw 104 (.var 40), fw 112 (.var 42), fw 16 (.var 37), fw 40 (.var 34),
+def WLev : List Write := [fw 192 (.var 48), fw 176 (.var 49), fw 128 (.var 50), fw 144 (.var 51), fw 184 (.var 52), fw 200 (.var 46), fw 56 (.var 47), fw 96 (.var 41), fw 104 (.var 40), fw 112 (.var 42), fw 16 (.var 37), fw 40 (.var 34),
   fw 248 (.var 33), fw 208 (.var 35), fw 88 (.var 36), fw 48 (.var 25), fw 152 (.var 28)] ++ WE
 /-- The words of a level. -/
-def WT : List Write := [fw 24 (.var 55), fw 80 (.var 56), fw 64 (.var 57), fw 160 (.var 54), fw 72 (.var 58), fw 136 (.var 68), fw 8 (.var 53)] ++ WL
+def WTok : List Write := [fw 24 (.var 55), fw 80 (.var 56), fw 64 (.var 57), fw 160 (.var 54), fw 72 (.var 58), fw 136 (.var 68), fw 8 (.var 53)] ++ WLev
 
-def c683 : Cut2 := L.cut 683 [] [] [] [(.rsp, .ptr 0 8), (.r14, .var 38), (.rdi, .var 54), (.r9, .var 28)] (fw 8 (.var 53) :: WL)
+def c683 : Cut2 := L.cut 683 [] [] [] [(.rsp, .ptr 0 8), (.r14, .var 38), (.rdi, .var 54), (.r9, .var 28)] (fw 8 (.var 53) :: WLev)
 
 /-- The registers of a node's turn. -/
-def RT : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r14, .var 38), (.rbx, .var 59), (.r15, .var 60)]
-def RK : List (Reg64 × Sym) := RT ++ [(.rdi, .var 54), (.r9, .var 28), (.r8, .var 58)]
-def c721 : Cut2 := L.cut 721 [] [] [] RK WT
-def c725 : Cut2 := L.cut 725 [] [(60, 8)] [] RK WT (aliases := [(.var 60, 4, 0)])
-def c737 : Cut2 := L.cut 737 [] [(70, 8)] [] (RK ++ [(.r13, .var 61), (.rcx, .var 62), (.rax, .var 63)]) WT (aliases := [(pw (.var 38) (.bin .add .W64 (half (.var 63)) (.var 62)), 4, 0)])
-def c747 : Cut2 := L.cut 747 [] [(70, 8)] [] (RK ++ [(.r13, .var 61), (.rcx, .var 62)]) WT (aliases := [(pw (.var 38) (.var 62), 4, 0)])
-def c761 : Cut2 := L.cut 761 [] [(70, 8)] [] (RT ++ [(.r13, .var 61), (.r8, .var 34), (.rcx, .var 62), (.rdx, .var 63), (.rax, .var 64)]) WT
+def RTok : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r14, .var 38), (.rbx, .var 59), (.r15, .var 60)]
+def RKey : List (Reg64 × Sym) := RTok ++ [(.rdi, .var 54), (.r9, .var 28), (.r8, .var 58)]
+def c721 : Cut2 := L.cut 721 [] [] [] RKey WTok
+def c725 : Cut2 := L.cut 725 [] [(60, 8)] [] RKey WTok (aliases := [(.var 60, 4, 0)])
+def c737 : Cut2 := L.cut 737 [] [(70, 8)] [] (RKey ++ [(.r13, .var 61), (.rcx, .var 62), (.rax, .var 63)]) WTok (aliases := [(pw (.var 38) (.bin .add .W64 (half (.var 63)) (.var 62)), 4, 0)])
+def c747 : Cut2 := L.cut 747 [] [(70, 8)] [] (RKey ++ [(.r13, .var 61), (.rcx, .var 62)]) WTok (aliases := [(pw (.var 38) (.var 62), 4, 0)])
+def c761 : Cut2 := L.cut 761 [] [(70, 8)] [] (RTok ++ [(.r13, .var 61), (.r8, .var 34), (.rcx, .var 62), (.rdx, .var 63), (.rax, .var 64)]) WTok
   (aliases := [(pw (.var 34) (.bin .add .W64 (half (.var 63)) (.var 62)), 4, 0)])
-def c782 : Cut2 := L.cut 782 [] [(70, 8)] [] (RT ++ [(.r13, .var 61), (.r8, .var 34), (.rcx, .var 62), (.rax, .var 64)]) WT (aliases := [(pw (.var 34) (.var 62), 4, 0)])
-def c793 : Cut2 := L.cut 793 [] [] [] (RT ++ [(.r13, .var 65), (.rbp, .var 66)]) WT (ret := 796)
-def c796 : Cut2 := L.cut 796 [] [] [] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (ret := 1101)
+def c782 : Cut2 := L.cut 782 [] [(70, 8)] [] (RTok ++ [(.r13, .var 61), (.r8, .var 34), (.rcx, .var 62), (.rax, .var 64)]) WTok (aliases := [(pw (.var 34) (.var 62), 4, 0)])
+def c793 : Cut2 := L.cut 793 [] [] [] (RTok ++ [(.r13, .var 65), (.rbp, .var 66)]) WTok (ret := 796)
+def c796 : Cut2 := L.cut 796 [] [] [] (RTok ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WTok (ret := 1101)
 def adS : Sym := .bin .add .W64 (.var 66) (.bin .shl .W64 (.var 65) (.lit 5))
 /-- The digest is in the tree. -/
-def c798t : Cut2 := L.cut 798 [(70, 32)] [] [(67, 32)] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (aliases := [(adS, 4, 0), (.var 67, 5, 0)])
+def c798t : Cut2 := L.cut 798 [(70, 32)] [] [(67, 32)] (RTok ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WTok (aliases := [(adS, 4, 0), (.var 67, 5, 0)])
 /-- The digest is in the local tree. -/
-def c798l : Cut2 := L.cut 798 [] [(70, 32)] [(67, 32)] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (aliases := [(adS, 4, 0), (.var 67, 5, 0)])
+def c798l : Cut2 := L.cut 798 [] [(70, 32)] [(67, 32)] (RTok ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WTok (aliases := [(adS, 4, 0), (.var 67, 5, 0)])
 /-- The list is full. -/
-def c805 : Cut2 := L.cut 805 [] [] [] (RT ++ [(.r12, .var 67), (.r13, .var 42)]) WT (ret := 808)
-def c808 : Cut2 := L.cut 808 [] [] [] (RT ++ [(.r12, .var 67), (.r13, .var 42)]) WT
+def c805 : Cut2 := L.cut 805 [] [] [] (RTok ++ [(.r12, .var 67), (.r13, .var 42)]) WTok (ret := 808)
+def c808 : Cut2 := L.cut 808 [] [] [] (RTok ++ [(.r12, .var 67), (.r13, .var 42)]) WTok
 def nxT : Sym := .bin .add .W64 (.var 40) (.bin .mul .W64 (.bin .add .W64 (.var 42) (.bin .mul .W64 (.var 42) (.lit 2))) (.lit 8))
-def c709 : Cut2 := L.cut 709 [] [] [(70, 24)] (RT ++ [(.r12, .var 67), (.r13, .var 42)]) WT (aliases := [(nxT, 4, 0)])
+def c709 : Cut2 := L.cut 709 [] [] [(70, 24)] (RTok ++ [(.r12, .var 67), (.r13, .var 42)]) WTok (aliases := [(nxT, 4, 0)])
 
 /-- The registers while the siblings are dropped. -/
 def RD : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r9, .var 28), (.r14, .var 38), (.rdi, .var 54), (.rbx, .var 25), (.r15, .var 37)]
-def WD : List Write := [fw 136 (.var 68), fw 8 (.var 53)] ++ WL
+def WD : List Write := [fw 136 (.var 68), fw 8 (.var 53)] ++ WLev
 def c811 : Cut2 := L.cut 811 [] [] [] [(.rsp, .ptr 0 8), (.r9, .var 28), (.r14, .var 38), (.rdi, .var 54)] WD
 def c817 : Cut2 := L.cut 817 [] [(38, 16)] [] RD WD (aliases := [(.var 38, 4, 0)])
 /-- The search for the first two siblings. -/
@@ -81,7 +81,7 @@ def c881 : Cut2 := L.cut 881 [] [(71, 8)] [(70, 16)] RE WD (aliases := [(pw (.va
 
 /-- The registers while the numbers are halved: RAX is their count, RCX their end. -/
 def RH : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r9, .var 28), (.r14, .var 38), (.rbx, .var 25), (.r15, .var 37), (.rax, .var 61)]
-def WH : List Write := fw 8 (.var 53) :: WL
+def WH : List Write := fw 8 (.var 53) :: WLev
 def c898 : Cut2 := L.cut 898 [] [] [] (RH ++ [(.rcx, .var 62)]) WH
 def c918 : Cut2 := L.cut 918 [] [] [(70, 128)] (RH ++ [(.rcx, .var 62), (.rdx, .var 63), (.rdi, .var 64), (.rsi, .var 65), (.r8, .var 66)]) WH (aliases := [(pw (.var 38) (.var 66), 4, 0)])
 def c944 : Cut2 := L.cut 944 [] [] [(70, 32)] (RH ++ [(.rcx, .var 62), (.rdx, .var 63), (.r8, .var 64), (.rsi, .var 65), (.rdi, .var 66)]) WH (aliases := [(pw (.var 38) (.var 66), 4, 0)])

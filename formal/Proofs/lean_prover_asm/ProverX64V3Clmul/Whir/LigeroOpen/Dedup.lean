@@ -35,7 +35,7 @@ section
 variable [Host] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K k a w j : Nat} {ts : List (BitVec 64 × List UInt8)} {F G : Nat → Nat} {g : Nat → BitVec 64} {st : MachineState}
 variable (hp : Placed code k) (hv : Ok' x v)
 
-local notation "Os" G => osT v ob gp gc lp (v.kn qb K G) tp tc ts
+local notation "Os" G => osLev v ob gp gc lp (v.kn qb K G) tp tc ts
 local notation "At" => HAt x k
 local notation "S898" => fun st' ↦ ∃ w G g', De K F G w K ∧ At c898 (blks (Os G)) (F898 v ob gp gc lp qb tp tc ts l K (Os G) w) g' st'
 

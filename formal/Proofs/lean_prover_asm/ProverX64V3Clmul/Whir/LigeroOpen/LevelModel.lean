@@ -33,17 +33,17 @@ def Vw.locN (v : Vw) : Nat → Nat → Option Digest256 := if v.tree.cut = 0 ∨
 /-- **The node that the opening reads.** -/
 def Vw.node (v : Vw) : Nat → Nat → Digest256 := v.tree.openNode (v.tree.groups v.a.qs) v.locN
 /-- The rows' tokens. -/
-def Vw.rowT (v : Vw) : List (List UInt8) := v.once.map fun q ↦ (v.a.word q).flatMap LeanVM.Parameters.K.toBytes
+def Vw.rowTs (v : Vw) : List (List UInt8) := v.once.map fun q ↦ (v.a.word q).flatMap LeanVM.Parameters.K.toBytes
 /-- **The tokens and the known nodes after `l` levels.** -/
-def Vw.acc (v : Vw) (l : Nat) : List (List UInt8) × List Nat := (List.range l).foldl (openLevel v.node) (v.rowT, v.once)
+def Vw.acc (v : Vw) (l : Nat) : List (List UInt8) × List Nat := (List.range l).foldl (openLevel v.node) (v.rowTs, v.once)
 
 end
 
 public section
 
-theorem cut_cases (N : Nat) : (cutOf N = 0 ∧ N < 12) ∨ (cutOf N = 4 ∧ 12 ≤ N) := by unfold cutOf; split <;> omega
+theorem cut_sizes (N : Nat) : (cutOf N = 0 ∧ N < 12) ∨ (cutOf N = 4 ∧ 12 ≤ N) := by unfold cutOf; split <;> omega
 
-theorem cut_le (N : Nat) : cutOf N ≤ N := by have := cut_cases N; omega
+theorem cut_le (N : Nat) : cutOf N ≤ N := by have := cut_sizes N; omega
 
 variable {v : Vw}
 
@@ -182,17 +182,17 @@ omit [Kraken.Labels] in
 theorem acc_len (hq : ∀ q ∈ v.a.qs, q < 2 ^ v.a.N) (hw : ∀ q < 2 ^ v.a.N, (v.a.word q).length = 48) :
     ∀ l, (∀ t ∈ (v.acc l).1, 0 < t.length) ∧ v.once.length ≤ (v.acc l).1.length ∧ (v.acc l).1.length ≤ v.nq * (l + 1) ∧ (v.acc l).1.flatten.length ≤ v.nq * (384 + 32 * l)
   | 0 => by
-    have h : ∀ t ∈ v.rowT, t.length = 384 := fun t ht ↦ by
+    have h : ∀ t ∈ v.rowTs, t.length = 384 := fun t ht ↦ by
       obtain ⟨q, hq', rfl⟩ := List.mem_map.mp ht
       obtain ⟨p, hp, e⟩ := (known_once.2 q).mp hq'
       have e : p = q := e
       rw [ProverAsm.Contract.Commit.length_flatMap_toBytes, hw q (e ▸ hq p hp)]
-    have hl : v.rowT.length = v.once.length := List.length_map ..
+    have hl : v.rowTs.length = v.once.length := List.length_map ..
     have h1 := once_len (v := v)
-    refine ⟨fun t ht ↦ by rw [h t ht]; decide, Nat.le_of_eq hl.symm, by show v.rowT.length ≤ _; omega, ?_⟩
+    refine ⟨fun t ht ↦ by rw [h t ht]; decide, Nat.le_of_eq hl.symm, by show v.rowTs.length ≤ _; omega, ?_⟩
     have := flat_le fun t ht ↦ Nat.le_of_eq (h t ht)
     rw [hl] at this
-    show v.rowT.flatten.length ≤ _
+    show v.rowTs.flatten.length ≤ _
     omega
   | l + 1 => by
     obtain ⟨h1, h2, h3, h4⟩ := acc_len hq hw l

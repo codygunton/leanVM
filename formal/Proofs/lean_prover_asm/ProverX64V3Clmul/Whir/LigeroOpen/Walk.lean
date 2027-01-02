@@ -41,12 +41,12 @@ structure Lib [Host] (rt : Runtime) (S Sm Sk : Nat) : Prop where
   room : Sm + 656 ≤ S
   roomK : leafHashStack Sk + 656 ≤ S
 
-/-- **From the rows to the rows' tokens**, or a refused allocation. -/
+/-- **From the rows to the rows' tokens**, the result's buffer aligned to 8 bytes, or a refused allocation. -/
 theorem walk_done [Host] {x : Fx} {v : Vw} {k Sm Sk : Nat} {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hv : Ok' x v) (hT : Tr x v) (hTb : Tabs x) (hl : Lib x.rt x.S Sm Sk)
     (h : HAt x k c27 (blks [v.pos, v.rows]) (F27 v) g st) :
-    Ev (fun st' ↦ (∃ ob gp gc lp qb tp ts g', HAt x k c643 (blks (listO tp v.once.length ts :: (toksO ts ++ v.onceO qb :: (v.locs lp ++ osG v ob gp gc)))) (F643 v ob gp gc lp qb tp ts) g' st') ∨ Runtime.AllocAbort st') st := by
+    Ev (fun st' ↦ (∃ ob gp gc lp qb tp ts g', ob.toNat % 8 = 0 ∧ HAt x k c643 (blks (listO tp v.once.length ts :: (toksO ts ++ v.onceO qb :: (v.locs lp ++ osG v ob gp gc)))) (F643 v ob gp gc lp qb tp ts) g' st') ∨ Runtime.AllocAbort st') st := by
   refine (rows_done hp hv hl.malloc hl.room h).bind fun st1 h1 ↦ ?_
-  rcases h1 with ⟨ob, g1, h1⟩ | h1
+  rcases h1 with ⟨ob, ha, g1, h1⟩ | h1
   swap
   · exact .done _ (.inr h1)
   refine (t184 hv hp hl.groups hl.room h1).bind fun st2 h2 ↦ ?_
@@ -63,7 +63,7 @@ theorem walk_done [Host] {x : Fx} {v : Vw} {k Sm Sk : Nat} {g : Nat → BitVec 6
   · exact .done _ (.inr h4)
   refine (tokens_done hv hp hT hl.malloc hl.room h4).mono fun st5 h5 ↦ ?_
   rcases h5 with ⟨tp, ts, g5, h5⟩ | h5
-  · exact .inl ⟨ob, gp, gc, lp, qb, tp, ts, g5, h5⟩
+  · exact .inl ⟨ob, gp, gc, lp, qb, tp, ts, g5, ha, h5⟩
   · exact .inr h5
 
 end

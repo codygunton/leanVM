@@ -332,16 +332,16 @@ theorem t27 (hp : Placed code k) (hv : Ok' x v) {Sr : Nat} (hmal : MallocSpec x.
   · have : (SBool.cmp .ult .W64 (.bin .mul .W64 (.lit 16) (.var 2)) (.lit 384307168202282325)).eval (c27.envAt k g st.data) = false := (Bool.or_eq_false_iff.mp hl.2.1.1).1
     exact absurd (isF q this) (by omega)
 
-/-- **`malloc`'s answer**: it was refused, or the loop begins. -/
+/-- **`malloc`'s answer**: it was refused, or the loop begins. The buffer is aligned to 8 bytes. -/
 theorem t48 (hp : Placed code k) (hv : Ok' x v) {new : List (BitVec 64 × Nat)} (h : HAt x k c48 new (F48 v new) g st) :
-    Ev (fun st' ↦ (∃ ob g', HAt x k c97q (blks (osL v ob (16 * 0))) (F97q v ob 0) g' st') ∨ Runtime.AllocAbort st') st := by
+    Ev (fun st' ↦ (∃ ob g', ob.toNat % 8 = 0 ∧ HAt x k c97q (blks (osL v ob (16 * 0))) (F97q v ob 0) g' st') ∨ Runtime.AllocAbort st') st := by
   have f := h.p
   refine h.at2.walk hp w48 (by exact ⟨rfl, trivial, trivial⟩) ⟨fun st1 hl ↦ .done _ (.inr (.of_raw hl.2.2.1 ?_)), fun st1 hl ↦ .done _ (.inl ?_), trivial⟩
   · rw [show reg st1.data .rdi = _ from hl.1.regs .rdi _ r48]
     show BitVec.ofNat 64 8 ≠ 0
     decide
   · have hne : ¬ g 32 = 0 := isF (ev0 (.var 32)) hl.2.1.1
-    obtain ⟨-, -, rfl, hn⟩ := f.got.resolve_left fun h ↦ hne h.1
+    obtain ⟨-, hal, rfl, hn⟩ := f.got.resolve_left fun h ↦ hne h.1
     have hk : Hp x (blks (osL v (g 32) (16 * 0))) st1.data → Same x (blks (osL v (g 32) (16 * 0))) st.data.dmem st1.data.dmem (InLim (c48.envAt k g st.data) []) → F97q v (g 32) 0 (gOf s48 (c48.envAt k g st.data)) st1.data := fun _ hs ↦
       { toGh := f.toGh.keep fun j hj ↦ ChunkWalk.gOf_low (N := 30) (by decide) _ hj
         blk := by
@@ -352,7 +352,7 @@ theorem t48 (hp : Placed code k) (hv : Ok' x v) {new : List (BitVec 64 × Nat)} 
           · exact hb.all o ho
         g30 := f.g30, g32 := rfl, g33 := rfl, g34 := congrArg (· + BitVec.ofNat 64 384) f.g25, g35 := (gp8 f.g3 (gv f.g2)), g51 := rfl
         g52 := f.g3.trans (at8_zero _), end_ := .inl rfl }
-    exact ⟨g 32, _, h.to hv.ok (F97q.good hv hv.nq0) hv.F hl e48 hk⟩
+    exact ⟨g 32, _, hal 3 (by decide) (by have := hv.nq0; show 8 ≤ 384 * v.nq; omega), h.to hv.ok (F97q.good hv hv.nq0) hv.F hl e48 hk⟩
 
 /-- Before query `t`, or after the last one. -/
 def AtQ (x : Fx) (v : Vw) (ob : BitVec 64) (k t : Nat) (st : MachineState) : Prop :=
@@ -398,10 +398,10 @@ theorem rows_loop (hp : Placed code k) (hv : Ok' x v) : ∀ (n t : Nat) (st : Ma
 
 /-- **The opened rows, from the start on**, or a refused allocation. -/
 theorem rows_done (hp : Placed code k) (hv : Ok' x v) {Sr : Nat} (hmal : MallocSpec x.rt Sr) (hSr : Sr + 656 ≤ x.S) (h : HAt x k c27 (blks [v.pos, v.rows]) (F27 v) g st) :
-    Ev (fun st' ↦ (∃ ob g', HAt x k c184 (blks (osL v ob (16 * v.nq))) (F184 v ob) g' st') ∨ Runtime.AllocAbort st') st :=
+    Ev (fun st' ↦ (∃ ob, ob.toNat % 8 = 0 ∧ ∃ g', HAt x k c184 (blks (osL v ob (16 * v.nq))) (F184 v ob) g' st') ∨ Runtime.AllocAbort st') st :=
   (t27 hp hv hmal hSr h).bind fun _ ⟨_, _, h1⟩ ↦ (t48 hp hv h1).bind fun st2 h2 ↦ by
-    rcases h2 with ⟨ob, g2, h2⟩ | h2
-    · exact (rows_loop hp hv _ 0 st2 (Nat.le_refl _) (.inl ⟨hv.nq0, g2, h2⟩)).mono fun _ h ↦ .inl ⟨ob, h⟩
+    rcases h2 with ⟨ob, g2, ha, h2⟩ | h2
+    · exact (rows_loop hp hv _ 0 st2 (Nat.le_refl _) (.inl ⟨hv.nq0, g2, h2⟩)).mono fun _ h ↦ .inl ⟨ob, ha, h⟩
     · exact .done _ (.inr h2)
 
 end

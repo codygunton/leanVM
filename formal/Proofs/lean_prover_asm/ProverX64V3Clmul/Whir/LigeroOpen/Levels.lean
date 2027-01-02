@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # `LigeroWitness::open`, the loop over the tree's levels
 
-`t643`: to the first level. `level`: one level. `t676`: the next level, or none is left. `levels`: from `c643`, the rows' tokens, to `c960`, all tokens of the opening, or a refused allocation.
+`t643a`: to the first level. `level`: one level. `t676`: the next level, or none is left. `levels_done`: from `c643`, the rows' tokens, to `c960`, all tokens of the opening, or a refused allocation.
 -/
 
 namespace ProverX64V3Clmul.Whir.LigeroOpen
@@ -44,7 +44,7 @@ abbrev At683 (x : Fx) (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb : BitVec 64
   Listed x v ob gp gc lp (v.kn qb ks.length (gd ks)) k c683 (fun tp tc ts ↦ F683 v ob gp gc lp qb tp tc ts l ks.length (gd ks)) T
 /-- The end of a level with the known nodes `ks'` of the next one. -/
 abbrev At676 (x : Fx) (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb : BitVec 64) (k l : Nat) (T : List (List UInt8)) (ks' : List Nat) : MachineState → Prop :=
-  Listed x v ob gp gc lp (v.kn qb ks'.length (gd ks')) k c676 (fun tp tc ts ↦ F676 v ob gp gc lp qb tp tc ts l ks'.length (osT v ob gp gc lp (v.kn qb ks'.length (gd ks')) tp tc ts) ks'.length) T
+  Listed x v ob gp gc lp (v.kn qb ks'.length (gd ks')) k c676 (fun tp tc ts ↦ F676 v ob gp gc lp qb tp tc ts l ks'.length (osLev v ob gp gc lp (v.kn qb ks'.length (gd ks')) tp tc ts) ks'.length) T
 
 include hp hv ht
 
@@ -80,7 +80,7 @@ theorem t676 (hl : l < v.a.N) (h : At676 x v ob gp gc lp qb k l T ks st) :
   have e1 : (Sym.bin .add .W64 (.var 53) (.lit 1)).eval (c676.envAt k g st.data) = BitVec.ofNat 64 (l + 1) := nv_add (gv f.g53) (nv_lit 1)
   have q := nv_eq (E := c676.envAt k g st.data) e1 (gv f.g48) (by omega) (by omega)
   refine h.at2.walk hp w676 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl2 ↦ .done _ (.inr ?_), fun st1 hl2 ↦ .done _ (.inl ?_), trivial⟩
-  · have hlist : blks (osT v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts) = blks (listO tp tc ts :: (toksO ts ++ .any (qb, 8 * v.nq) :: (v.locs lp ++ osG v ob gp gc))) := by simp [osT, osR, blks, Vw.kn, Obj.nums, Obj.any]
+  · have hlist : blks (osLev v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts) = blks (listO tp tc ts :: (toksO ts ++ .any (qb, 8 * v.nq) :: (v.locs lp ++ osG v ob gp gc))) := by simp [osLev, osR, blks, Vw.kn, Obj.nums, Obj.any]
     refine ⟨isT q hl2.2.1.1, tp, tc, ts, gOf [] (c676.envAt k g st.data), hts, ?_⟩
     have h2 := h.to hv.ok (P' := Tk v ob gp gc lp (.any (qb, 8 * v.nq)) tp tc ts) (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl2 e676e fun _ hs ↦ ?_
     · rw [hlist] at h2
@@ -88,12 +88,12 @@ theorem t676 (hl : l < v.a.N) (h : At676 x v ob gp gc lp qb k l T ks st) :
     · have hb := f.blk.still hs
       refine { toLo := f.toLo, g38 := f.g38, g40 := f.g40, g41 := f.g41, g42 := f.g42, blk := ⟨hlist ▸ hb.nd, fun o ho ↦ ?_⟩ }
       rcases List.mem_cons.mp ho with rfl | ho
-      · exact hb.all _ (by simp [osT])
+      · exact hb.all _ (by simp [osLev])
       · rcases List.mem_append.mp ho with ho | ho
-        · exact hb.all _ (by simp [osT, osR, ho])
+        · exact hb.all _ (by simp [osLev, osR, ho])
         · rcases List.mem_cons.mp ho with rfl | ho
           · trivial
-          · exact hb.all _ (by simp only [osT, osR, List.mem_cons, List.mem_append]; exact .inr (.inr (.inr (by simpa using ho))))
+          · exact hb.all _ (by simp only [osLev, osR, List.mem_cons, List.mem_append]; exact .inr (.inr (.inr (by simpa using ho))))
   · have c := isF q hl2.2.1.1
     refine ⟨by omega, tp, tc, ts, _, hts, h.to hv.ok (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl2 e676 fun _ hs ↦ ?_⟩
     exact { toLv := f.toLv.keep fun j hj _ ↦ ChunkWalk.gOf_low (N := 53) (by decide) _ hj
@@ -123,13 +123,13 @@ theorem levels_from {Sr : Nat} (hmal : MallocSpec x.rt Sr) (hgr : GrowVecsSpec x
     · exact .done _ (.inr h1)
 
 /-- **To the first level.** -/
-theorem t643 {tp : BitVec 64} {ts : List (BitVec 64 × List UInt8)} {g : Nat → BitVec 64}
+theorem t643a {tp : BitVec 64} {ts : List (BitVec 64 × List UInt8)} {g : Nat → BitVec 64}
     (h : HAt x k c643 (blks (listO tp v.once.length ts :: (toksO ts ++ v.onceO qb :: (v.locs lp ++ osG v ob gp gc)))) (F643 v ob gp gc lp qb tp ts) g st) : Ev (At683 x v ob gp gc lp qb k 0 (v.acc 0).1 (v.acc 0).2) st := by
   have f := h.p
   have hN := ht.dim
   obtain ⟨-, -, hn, hcn, h56⟩ := ht.counts hv.nq0
   have hn2 : v.ps.length < 2 ^ 38 := by rw [hn]; exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (ht.counts hv.nq0).2.1) hv.few
-  have hc := cut_cases v.a.N
+  have hc := cut_sizes v.a.N
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = Host.addrOf (k + 643) := h.at2.pc
   have hctz : (Sym.un .ctz .W64 (.var 43)).eval (c643.envAt k g d) = BitVec.ofNat 64 v.a.N := by
@@ -150,10 +150,10 @@ theorem t643 {tp : BitVec 64} {ts : List (BitVec 64 × List UInt8)} {g : Nat →
           g40 := f.g40, g41 := f.g41, g42 := f.g42, g53 := rfl, blk := f.blk.still hs, le := hle, g54 := f.g39 }
 
 /-- **From the rows' tokens to all tokens of the opening**, or a refused allocation. -/
-theorem levels {Sr : Nat} (hmal : MallocSpec x.rt Sr) (hgr : GrowVecsSpec x.rt Sr) (hSr : Sr + 656 ≤ x.S) {tp : BitVec 64} {ts : List (BitVec 64 × List UInt8)} {g : Nat → BitVec 64}
+theorem levels_done {Sr : Nat} (hmal : MallocSpec x.rt Sr) (hgr : GrowVecsSpec x.rt Sr) (hSr : Sr + 656 ≤ x.S) {tp : BitVec 64} {ts : List (BitVec 64 × List UInt8)} {g : Nat → BitVec 64}
     (h : HAt x k c643 (blks (listO tp v.once.length ts :: (toksO ts ++ v.onceO qb :: (v.locs lp ++ osG v ob gp gc)))) (F643 v ob gp gc lp qb tp ts) g st) :
     Ev (fun st' ↦ (∃ tp tc ts g', HAt x k c960 (blks (listO tp tc ts :: (toksO ts ++ .any (qb, 8 * v.nq) :: (v.locs lp ++ osG v ob gp gc)))) (F960 v ob gp gc lp qb tp tc ts) g' st') ∨ Runtime.AllocAbort st') st := by
-  refine (t643 hp hv ht h).bind fun st1 h1 ↦ (levels_from hp hv ht hmal hgr hSr _ 0 st1 (Nat.le_refl _) ht.dim.1 h1).mono fun st2 h2 ↦ h2.imp_left fun ⟨tp, tc, ts, g', hts, h2⟩ ↦ ⟨tp, tc, ts, g', h2.imp fun f ↦ ?_⟩
+  refine (t643a hp hv ht h).bind fun st1 h1 ↦ (levels_from hp hv ht hmal hgr hSr _ 0 st1 (Nat.le_refl _) ht.dim.1 h1).mono fun st2 h2 ↦ h2.imp_left fun ⟨tp, tc, ts, g', hts, h2⟩ ↦ ⟨tp, tc, ts, g', h2.imp fun f ↦ ?_⟩
   obtain ⟨a1, a2, a3, a4⟩ := acc_len ht.rows ht.len v.a.N
   have h0 := known_some (known_once (v := v)) hv.nq0
   have hq := hv.nq38
@@ -172,6 +172,6 @@ end
 
 end
 
-#guard_axioms levels
+#guard_axioms levels_done
 
 end ProverX64V3Clmul.Whir.LigeroOpen

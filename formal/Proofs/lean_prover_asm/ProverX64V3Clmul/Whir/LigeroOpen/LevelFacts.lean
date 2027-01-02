@@ -8,8 +8,8 @@ import ProverAsm.Heavy
 /-!
 # `LigeroWitness::open`, the loop over the tree's levels: what holds at its cuts
 
-- `osT`: the blocks that are held: the list, the tokens, the known nodes `qo`, and the rest. `osN`: the same with the new token's block `po` beside the list.
-- `Lv`: the ghosts that stay over the levels. `Ld`: a state in the loop, at level `l`. `Tu`: the ghosts of a level. `FK` and `FT`: the known nodes are the `K` numbers `G`.
+- `osLev`: the blocks that are held: the list, the tokens, the known nodes `qo`, and the rest. `osN`: the same with the new token's block `po` beside the list.
+- `Lv`: the ghosts that stay over the levels. `Ld`: a state in the loop, at level `l`. `Tu`: the ghosts of a level. `FK` and `FLev`: the known nodes are the `K` numbers `G`.
 - `HAt.perm`, `Blk.perm`: the blocks in another order. `gd0`: a cut without regions of its own.
 -/
 
@@ -33,7 +33,7 @@ def gd (ks : List Nat) (i : Nat) : Nat := ks.getD i 0
 
 /-- The blocks besides the list. -/
 def osR (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (ts : List (BitVec 64 × List UInt8)) : List Obj := toksO ts ++ qo :: (v.locs lp ++ osG v ob gp gc)
-def osT (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) : List Obj := listO tp tc ts :: osR v ob gp gc lp qo ts
+def osLev (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) : List Obj := listO tp tc ts :: osR v ob gp gc lp qo ts
 def osN (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (po : Obj) : List Obj := listO tp tc ts :: po :: osR v ob gp gc lp qo ts
 
 /-- The count of the tree's nodes. -/
@@ -75,18 +75,18 @@ structure Tu (v : Vw) (qb : BitVec 64) (l K : Nat) (g : Nat → BitVec 64) : Pro
 
 /-- The head of a level. -/
 structure F683 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (G : Nat → Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends Ld v ob gp gc lp qb tp tc ts l (osT v ob gp gc lp (v.kn qb K G) tp tc ts) g d where
+    extends Ld v ob gp gc lp qb tp tc ts l (osLev v ob gp gc lp (v.kn qb K G) tp tc ts) g d where
   g54 : g 54 = BitVec.ofNat 64 K
 
 /-- In the turn of node `i`; `os` are the blocks. -/
-structure FT [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (os : List Obj) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure FLev [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (os : List Obj) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ld v ob gp gc lp qb tp tc ts l os g d, Tu v qb l K g where
   hi : i < K
   g60 : g 60 = at8 qb i
 
 /-- The search of the node `y` among the known ones: it is among the `z` from `b` on, if it is one. -/
 structure F747 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (G : Nat → Nat) (i y b z : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends FT v ob gp gc lp qb tp tc ts l K (osT v ob gp gc lp (v.kn qb K G) tp tc ts) i g d where
+    extends FLev v ob gp gc lp qb tp tc ts l K (osLev v ob gp gc lp (v.kn qb K G) tp tc ts) i g d where
   g61 : g 61 = BitVec.ofNat 64 y
   g62 : g 62 = BitVec.ofNat 64 b
   hb : b + z ≤ K
@@ -99,7 +99,7 @@ structure F737 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp
 
 /-- The search of the group of `y` among the groups. -/
 structure F782 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (os : List Obj) (i y b z : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends FT v ob gp gc lp qb tp tc ts l K os i g d where
+    extends FLev v ob gp gc lp qb tp tc ts l K os i g d where
   hl : l < cutOf v.a.N
   g61 : g 61 = BitVec.ofNat 64 y
   g62 : g 62 = BitVec.ofNat 64 b
@@ -114,7 +114,7 @@ structure F761 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp
 
 /-- The digest is at place `m` of the nodes at `bp`. -/
 structure F793 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (os : List Obj) (i m : Nat) (bp : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends FT v ob gp gc lp qb tp tc ts l K os i g d where
+    extends FLev v ob gp gc lp qb tp tc ts l K os i g d where
   g65 : g 65 = BitVec.ofNat 64 m
   g66 : g 66 = bp
 
@@ -131,7 +131,7 @@ structure F798 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp
 
 /-- The digest is in the new block. -/
 structure F808 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (qo : Obj) (i : Nat) (p : BitVec 64) (xs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends FT v ob gp gc lp qb tp tc ts l K (osN v ob gp gc lp qo tp tc ts (.bytes p 32 xs)) i g d where
+    extends FLev v ob gp gc lp qb tp tc ts l K (osN v ob gp gc lp qo tp tc ts (.bytes p 32 xs)) i g d where
   g67 : g 67 = p
 structure F709 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (qo : Obj) (i : Nat) (p : BitVec 64) (xs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends F808 v ob gp gc lp qb tp tc ts l K qo i p xs g d where
@@ -178,7 +178,7 @@ theorem Blk.mid {x : Fx} {o o' : Obj} {as bs : List Obj} {d d' : DataMem} {W : B
 theorem Blk.mid_ne {o : Obj} {as bs : List Obj} {d : DataMem} (h : Blk (as ++ o :: bs) d) {y : Obj} (hy : y ∈ as ++ bs) : y.b ≠ o.b := (h.perm List.perm_middle).ne hy
 
 theorem osN_perm (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (po : Obj) :
-    (po :: osT v ob gp gc lp qo tp tc ts).Perm (osN v ob gp gc lp qo tp tc ts po) := List.Perm.swap ..
+    (po :: osLev v ob gp gc lp qo tp tc ts).Perm (osN v ob gp gc lp qo tp tc ts po) := List.Perm.swap ..
 
 section
 variable [Kraken.Labels] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K : Nat} {ts : List (BitVec 64 × List UInt8)} {os : List Obj} {g g' : Nat → BitVec 64} {d d' : MachineData}
@@ -209,8 +209,8 @@ theorem Blk.still {env : Env} (h : Blk os d.dmem) (hs : Same x (blks os) d.dmem 
 theorem Ld.still {env : Env} (h : Ld v ob gp gc lp qb tp tc ts l os g d) (hs : Same x (blks os) d.dmem d'.dmem (InLim env [])) (hg : ∀ j < 54, g' j = g j) : Ld v ob gp gc lp qb tp tc ts l os g' d' :=
   h.keep hg (h.blk.still hs)
 
-theorem FT.still {i : Nat} {env : Env} (h : FT v ob gp gc lp qb tp tc ts l K os i g d) (hs : Same x (blks os) d.dmem d'.dmem (InLim env [])) (hg : ∀ j < 61, g' j = g j) (h68 : g' 68 = g 68) :
-    FT v ob gp gc lp qb tp tc ts l K os i g' d' :=
+theorem FLev.still {i : Nat} {env : Env} (h : FLev v ob gp gc lp qb tp tc ts l K os i g d) (hs : Same x (blks os) d.dmem d'.dmem (InLim env [])) (hg : ∀ j < 61, g' j = g j) (h68 : g' 68 = g 68) :
+    FLev v ob gp gc lp qb tp tc ts l K os i g' d' :=
   { toLd := h.toLd.still hs fun j hj ↦ hg j (by omega), toTu := h.toTu.keep fun j _ hj ↦ hj.elim (fun hj ↦ hg j (by omega)) fun e ↦ e ▸ h68, hi := h.hi, g60 := (hg 60 (by decide)).trans h.g60 }
 
 /-- A part of the known nodes' block. -/
@@ -221,9 +221,9 @@ theorem grp_bl (h : Blk os d.dmem) (hm : v.grp gp gc ∈ os) {i : Nat} (hi : i <
   bl8 (p := gp) (c := 8 * gc) (mem_blks hm) (by have := (h.all _ hm).1; omega) (by decide)
 
 omit [Kraken.Labels] in
-theorem kn_mem {G : Nat → Nat} : v.kn qb K G ∈ osT v ob gp gc lp (v.kn qb K G) tp tc ts := by simp [osT, osR]
+theorem kn_mem {G : Nat → Nat} : v.kn qb K G ∈ osLev v ob gp gc lp (v.kn qb K G) tp tc ts := by simp [osLev, osR]
 omit [Kraken.Labels] in
-theorem grp_mem {qo : Obj} : v.grp gp gc ∈ osT v ob gp gc lp qo tp tc ts := by simp [osT, osR, osG]
+theorem grp_mem {qo : Obj} : v.grp gp gc ∈ osLev v ob gp gc lp qo tp tc ts := by simp [osLev, osR, osG]
 omit [Kraken.Labels] in
 theorem loc_mem {qo : Obj} (hc : 0 < cutOf v.a.N) : v.locO lp v.lc ∈ osR v ob gp gc lp qo ts := by
   have : v.locs lp = [v.locO lp v.lc] := ite_eq_right (by omega)
@@ -247,10 +247,10 @@ section
 variable [Host] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K : Nat} {ts : List (BitVec 64 × List UInt8)} {os : List Obj} {G : Nat → Nat} {k i : Nat} (hv : Ok' x v)
 include hv
 
-theorem F725.good : Good x k c725 (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) (FT v ob gp gc lp qb tp tc ts l K (osT v ob gp gc lp (v.kn qb K G) tp tc ts) i) := fun g _ h hp ↦
+theorem F725.good : Good x k c725 (blks (osLev v ob gp gc lp (v.kn qb K G) tp tc ts)) (FLev v ob gp gc lp qb tp tc ts l K (osLev v ob gp gc lp (v.kn qb K G) tp tc ts) i) := fun g _ h hp ↦
   ⟨h.toGh.regs hv hp trivial ⟨by show Bl _ (g 60) 8; rw [h.g60]; exact kn_bl h.blk kn_mem (n := 1) h.hi (by decide), trivial⟩ trivial .nil trivial, aliasOk ⟨alias0 rfl, trivial⟩⟩
 
-theorem F737.good {y b z : Nat} : Good x k c737 (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) (F737 v ob gp gc lp qb tp tc ts l K G i y b z) := fun g d h hp ↦ by
+theorem F737.good {y b z : Nat} : Good x k c737 (blks (osLev v ob gp gc lp (v.kn qb K G) tp tc ts)) (F737 v ob gp gc lp qb tp tc ts l K G i y b z) := fun g d h hp ↦ by
   have hz := h.hz
   have hb := h.hb
   have hn := (h.blk.all _ kn_mem).1
@@ -259,7 +259,7 @@ theorem F737.good {y b z : Nat} : Good x k c737 (blks (osT v ob gp gc lp (v.kn q
   refine (gp8 h.g38 (nv_add (nv_shrv (gv h.g63) (nv_lit 1) (by omega) (by decide)) (gv h.g62))).trans ?_
   rw [Nat.shiftRight_eq_div_pow, Nat.pow_one, Nat.add_comm]
 
-theorem F747.good {y b : Nat} : Good x k c747 (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) (F747 v ob gp gc lp qb tp tc ts l K G i y b 1) := fun g d h hp ↦
+theorem F747.good {y b : Nat} : Good x k c747 (blks (osLev v ob gp gc lp (v.kn qb K G) tp tc ts)) (F747 v ob gp gc lp qb tp tc ts l K G i y b 1) := fun g d h hp ↦
   ⟨h.toGh.regs hv hp trivial ⟨by show Bl _ (g 70) 8; rw [h.g70]; exact kn_bl h.blk kn_mem (n := 1) h.hb (by decide), trivial⟩ trivial .nil trivial, aliasOk ⟨aliasE rfl h.g70 (gp8 h.g38 (gv h.g62)), trivial⟩⟩
 
 theorem F761.good (hm : v.grp gp gc ∈ os) {y b z : Nat} : Good x k c761 (blks os) (F761 v ob gp gc lp qb tp tc ts l K os i y b z) := fun g d h hp ↦ by
@@ -291,7 +291,7 @@ theorem F798.goodL (hc : 0 < cutOf v.a.N) (hbp : bp = lp) (hm : m < v.lc) : Good
   have p1 : Part (p, 32) (g 67) 32 := by rw [h.g67]; exact Part.whole (c := (p, 32)) (show 0 < 32 by decide)
   have p2 : Part (lp, 32 * v.lc) (g 70) 32 := ⟨32 * m, by rw [h.g70, hbp], by show _ ≤ 32 * v.lc; omega, by decide⟩
   have hne : (p, 32) ≠ (lp, 32 * v.lc) := fun e ↦ by
-    have := (h.blk.perm (osN_perm ..).symm).ne (y := v.locO lp v.lc) (by simp [osT, loc_mem hc])
+    have := (h.blk.perm (osN_perm ..).symm).ne (y := v.locO lp v.lc) (by simp [osLev, loc_mem hc])
     exact this e.symm
   exact ⟨h.toGh.regs hv hp trivial ⟨⟨_, m2, p2⟩, trivial⟩ ⟨.inr ⟨_, m1, p1⟩, trivial⟩ (List.pairwise_singleton _ _) ⟨⟨hp.apart m1 m2 hne p1 p2, trivial⟩, trivial⟩,
     aliasOk ⟨aliasE rfl h.g70 (ad_eval h.g65 h.g66), alias0 rfl, trivial⟩⟩

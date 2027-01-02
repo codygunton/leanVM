@@ -44,7 +44,7 @@ theorem hdW_new (ts : List (BitVec 64 × List UInt8)) (t : BitVec 64 × List UIn
   rfl
 
 theorem osN_snoc (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (t : BitVec 64 × List UInt8) :
-    (listO tp tc (ts ++ [t]) :: .bytes t.1 t.2.length t.2 :: osR v ob gp gc lp qo ts).Perm (osT v ob gp gc lp qo tp tc (ts ++ [t])) := by
+    (listO tp tc (ts ++ [t]) :: .bytes t.1 t.2.length t.2 :: osR v ob gp gc lp qo ts).Perm (osLev v ob gp gc lp qo tp tc (ts ++ [t])) := by
   refine .cons _ ?_
   unfold osR
   rw [toks_snoc, List.append_assoc]
@@ -54,7 +54,7 @@ section
 variable [Host] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K k i m : Nat} {ts : List (BitVec 64 × List UInt8)} {qo : Obj} {bp p : BitVec 64} {g : Nat → BitVec 64} {st : MachineState} {xs : List UInt8}
 variable (hp : Placed code k) (hv : Ok' x v)
 
-local notation "Os" => osT v ob gp gc lp qo tp tc ts
+local notation "Os" => osLev v ob gp gc lp qo tp tc ts
 local notation "At" => HAt x k
 include hp hv
 
@@ -70,7 +70,7 @@ theorem t793 {Sr : Nat} (hmal : MallocSpec x.rt Sr) (hSr : Sr + 656 ≤ x.S) (h 
     rw [gC_gok [] [(.rax, 67)] [] _ d2 j (by simpa [exOf] using hj)]
     rfl
   have hF : F796 v ob gp gc lp qb tp tc ts l K Os i m bp new' (gC [] [(.rax, 67)] [] (c793.envAt k g st.data) d2) d2 :=
-    { toFT := f.toFT.still hs (fun j hj ↦ hk j (by omega)) (hk 68 (by decide)), g65 := (hk 65 (by decide)).trans f.g65, g66 := (hk 66 (by decide)).trans f.g66, got := hg }
+    { toFLev := f.toFLev.still hs (fun j hj ↦ hk j (by omega)) (hk 68 (by decide)), g65 := (hk 65 (by decide)).trans f.g65, g66 := (hk 66 (by decide)).trans f.g66, got := hg }
   obtain ⟨r1, r2⟩ := (gd0 hv (fun _ _ h ↦ h.toGh) : Good x k c796 new' (F796 v ob gp gc lp qb tp tc ts l K Os i m bp new')) _ _ hF hp2
   exact ⟨r1, r2, hF⟩
 
@@ -116,18 +116,18 @@ theorem t796 (ht : Tr x v) {dg : Digest256} (hsrc : Src x v lp bp m dg) (hc : ts
   have hdl : (digestBytes dg).length = 32 := ProverAsm.Commit.X64.Finish.length_digestBytes dg
   have hpm := osN_perm v ob gp gc lp qo tp tc ts (.any (g 67, 32))
   have h' : At c796 (blks (osN v ob gp gc lp qo tp tc ts (.any (g 67, 32)))) (F793 v ob gp gc lp qb tp tc ts l K (osN v ob gp gc lp qo tp tc ts (.any (g 67, 32))) i m bp) g st := by
-    refine HAt.perm h (blks_perm hpm) fun _ ↦ { toFT := { f.toFT with blk := Blk.perm (os := .any (g 67, 32) :: Os) ⟨List.nodup_cons.mpr ⟨fun hm ↦ hn _ hm rfl, f.blk.nd⟩, fun o ho ↦ ?_⟩ hpm }, g65 := f.g65, g66 := f.g66 }
+    refine HAt.perm h (blks_perm hpm) fun _ ↦ { toFLev := { f.toFLev with blk := Blk.perm (os := .any (g 67, 32) :: Os) ⟨List.nodup_cons.mpr ⟨fun hm ↦ hn _ hm rfl, f.blk.nd⟩, fun o ho ↦ ?_⟩ hpm }, g65 := f.g65, g66 := f.g66 }
     rcases List.mem_cons.mp ho with rfl | ho
     · trivial
     · exact f.blk.all o ho
   have f' := h'.p
   have F8 : ∀ {st1 : MachineState}, Same x (blks (osN v ob gp gc lp qo tp tc ts (.any (g 67, 32)))) st.data.dmem st1.data.dmem (InLim (c796.envAt k g st.data) []) →
       F798 v ob gp gc lp qb tp tc ts l K qo i m bp (g 67) (gOf s796 (c796.envAt k g st.data)) st1.data := fun hs ↦
-    { toFT := f'.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g65 := f.g65, g66 := f.g66, g67 := rfl, g70 := ad_eval f.g65 f.g66 }
+    { toFLev := f'.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g65 := f.g65, g66 := f.g66, g67 := rfl, g70 := ad_eval f.g65 f.g66 }
   have nxe : ∀ {A : Cut2} {g' : Nat → BitVec 64} {d : MachineData}, F798 v ob gp gc lp qb tp tc ts l K qo i m bp (g 67) g' d → nxT.eval (A.envAt k g' d) = at8 tp (3 * ts.length) := fun f2 ↦
     (gp8 f2.g40 (nv_add (gv f2.g42) (nv_mul (gv f2.g42) 2))).trans (by rw [show ts.length + ts.length * 2 = 3 * ts.length by omega])
   have htc : tc < 2 ^ 64 := by
-    have : 24 * tc < 2 ^ 63 := (h.hp.size (c := (tp, 24 * tc)) (List.mem_cons_of_mem _ (by simp [osT, blks, listO, Obj.nums]))).2.1
+    have : 24 * tc < 2 ^ 63 := (h.hp.size (c := (tp, 24 * tc)) (List.mem_cons_of_mem _ (by simp [osLev, blks, listO, Obj.nums]))).2.1
     omega
   rcases hsrc with ⟨hb, hm, hx⟩ | ⟨hb, hc0, hx⟩
   · have hrd : In x.Rd (bp + BitVec.ofNat 64 (32 * m)) 32 := by rw [hb]; exact ht.nodes.part (by omega) (by decide)
@@ -245,12 +245,12 @@ theorem t808 (hlt : ts.length < tc) (h : At c808 (blks (osN v ob gp gc lp qo tp 
     Ev (fun st' ↦ ∃ g', At c709 (blks (osN v ob gp gc lp qo tp tc ts (.bytes p 32 xs))) (F709 v ob gp gc lp qb tp tc ts l K qo i p xs) g' st') st := by
   have f := h.p
   refine h.at2.walk hp w808 ⟨trivial, trivial⟩ ⟨fun st1 hl ↦ .done _ ⟨_, h.to hv.ok (F709.good hv) hv.F hl e808 fun _ hs ↦ ?_⟩, trivial⟩
-  exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g67 := f.g67, lt := hlt
+  exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g67 := f.g67, lt := hlt
           g70 := (gp8 f.g40 (nv_add (gv f.g42) (nv_mul (gv f.g42) 2))).trans (by rw [show ts.length + ts.length * 2 = 3 * ts.length by omega]) }
 
 /-- **The token is in the list.** -/
 theorem t709 (hxl : xs.length = 32) (h : At c709 (blks (osN v ob gp gc lp qo tp tc ts (.bytes p 32 xs))) (F709 v ob gp gc lp qb tp tc ts l K qo i p xs) g st) :
-    Ev (fun st' ↦ ∃ g', At c721 (blks (osT v ob gp gc lp qo tp tc (ts ++ [(p, xs)]))) (FT v ob gp gc lp qb tp tc (ts ++ [(p, xs)]) l K (osT v ob gp gc lp qo tp tc (ts ++ [(p, xs)])) i) g' st') st := by
+    Ev (fun st' ↦ ∃ g', At c721 (blks (osLev v ob gp gc lp qo tp tc (ts ++ [(p, xs)]))) (FLev v ob gp gc lp qb tp tc (ts ++ [(p, xs)]) l K (osLev v ob gp gc lp qo tp tc (ts ++ [(p, xs)])) i) g' st') st := by
   have f := h.p
   have hlt := f.lt
   have mL : (listO tp tc ts) ∈ osN v ob gp gc lp qo tp tc ts (.bytes p 32 xs) := by simp [osN]
@@ -275,8 +275,8 @@ theorem t709 (hxl : xs.length = 32) (h : At c709 (blks (osN v ob gp gc lp qo tp 
     · have := (HAt.wroteW hl.1 (o := 16) hb4 (by decide) fun i hi ↦ (m709 i hi).2.2).2
       rw [f.g70, shift_add] at this
       simpa [hxl, Nat.mul_add] using this
-  have hmid := h.to hv.ok (P' := FT v ob gp gc lp qb tp tc (ts ++ [(p, xs)]) l K (listO tp tc (ts ++ [(p, xs)]) :: .bytes p 32 xs :: osR v ob gp gc lp qo ts) i) (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl e709 fun _ hs ↦ ?_
-  · exact ⟨_, HAt.perm hmid (new' := blks (osT v ob gp gc lp qo tp tc (ts ++ [(p, xs)]))) (show ∀ c, c ∈ blks (listO tp tc (ts ++ [(p, xs)]) :: .bytes p 32 xs :: osR v ob gp gc lp qo ts) ↔ _ from blks_perm hpm) fun f2 ↦ { f2 with blk := f2.blk.perm hpm }⟩
+  have hmid := h.to hv.ok (P' := FLev v ob gp gc lp qb tp tc (ts ++ [(p, xs)]) l K (listO tp tc (ts ++ [(p, xs)]) :: .bytes p 32 xs :: osR v ob gp gc lp qo ts) i) (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl e709 fun _ hs ↦ ?_
+  · exact ⟨_, HAt.perm hmid (new' := blks (osLev v ob gp gc lp qo tp tc (ts ++ [(p, xs)]))) (show ∀ c, c ∈ blks (listO tp tc (ts ++ [(p, xs)]) :: .bytes p 32 xs :: osR v ob gp gc lp qo ts) ↔ _ from blks_perm hpm) fun f2 ↦ { f2 with blk := f2.blk.perm hpm }⟩
   · have hlo : ∀ j < 42, gOf s709 (c709.envAt k g st.data) j = g j := fun j hj ↦ ChunkWalk.gOf_low (N := 42) (by decide) _ hj
     have hhi : ∀ j, 42 < j → gOf s709 (c709.envAt k g st.data) j = g j := fun j hj ↦ by
       show ((s709.lookup j).getD (.var j)).eval _ = _
@@ -303,7 +303,7 @@ theorem t709 (hxl : xs.length = 32) (h : At c709 (blks (osN v ob gp gc lp qo tp 
 /-- **A node's digest becomes a token**, or an allocation is refused. -/
 theorem put {Sr : Nat} (hmal : MallocSpec x.rt Sr) (hgr : GrowVecsSpec x.rt Sr) (hSr : Sr + 656 ≤ x.S) (ht : Tr x v) {dg : Digest256} (hsrc : Src x v lp bp m dg) (hc : ts.length < 2 ^ 50)
     (h : At c793 (blks Os) (F793 v ob gp gc lp qb tp tc ts l K Os i m bp) g st) :
-    Ev (fun st' ↦ (∃ p tp' tc' g', At c721 (blks (osT v ob gp gc lp qo tp' tc' (ts ++ [(p, digestBytes dg)]))) (FT v ob gp gc lp qb tp' tc' (ts ++ [(p, digestBytes dg)]) l K (osT v ob gp gc lp qo tp' tc' (ts ++ [(p, digestBytes dg)])) i) g' st') ∨
+    Ev (fun st' ↦ (∃ p tp' tc' g', At c721 (blks (osLev v ob gp gc lp qo tp' tc' (ts ++ [(p, digestBytes dg)]))) (FLev v ob gp gc lp qb tp' tc' (ts ++ [(p, digestBytes dg)]) l K (osLev v ob gp gc lp qo tp' tc' (ts ++ [(p, digestBytes dg)])) i) g' st') ∨
       Runtime.AllocAbort st') st := by
   have hdl : (digestBytes dg).length = 32 := ProverAsm.Commit.X64.Finish.length_digestBytes dg
   refine (t793 hp hv hmal hSr h).bind fun st1 ⟨new, g1, h1⟩ ↦ (t796 hp hv ht hsrc hc h1).bind fun st2 h2 ↦ ?_

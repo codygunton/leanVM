@@ -101,17 +101,17 @@ section
 variable [Kraken.Labels] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K : Nat} {ts : List (BitVec 64 × List UInt8)} {G G' : Nat → Nat} {g : Nat → BitVec 64} {d : MachineData}
 
 /-- Fewer numbers of the block. -/
-theorem kn_less {w : Nat} (h : Blk (osT v ob gp gc lp (v.kn qb K G) tp tc ts) d.dmem) (hw : w ≤ K) (he : ∀ j < w, G' j = G j) : Blk (osT v ob gp gc lp (v.kn qb w G') tp tc ts) d.dmem := by
+theorem kn_less {w : Nat} (h : Blk (osLev v ob gp gc lp (v.kn qb K G) tp tc ts) d.dmem) (hw : w ≤ K) (he : ∀ j < w, G' j = G j) : Blk (osLev v ob gp gc lp (v.kn qb w G') tp tc ts) d.dmem := by
   refine ⟨?_, fun o ho ↦ ?_⟩
   · have := h.nd
-    simpa [osT, osR, blks, Vw.kn, Obj.nums] using this
-  · simp only [osT, osR, List.mem_cons, List.mem_append] at ho
+    simpa [osLev, osR, blks, Vw.kn, Obj.nums] using this
+  · simp only [osLev, osR, List.mem_cons, List.mem_append] at ho
     rcases ho with rfl | ho | rfl | ho
-    · exact h.all _ (by simp [osT])
-    · exact h.all _ (by simp [osT, osR, ho])
+    · exact h.all _ (by simp [osLev])
+    · exact h.all _ (by simp [osLev, osR, ho])
     · obtain ⟨h1, h2⟩ := h.all _ (kn_mem (G := G) (K := K))
       exact ⟨Nat.le_trans (Nat.mul_le_mul_left 8 hw) h1, fun j hj ↦ (h2 j (by omega)).trans (he j hj).symm⟩
-    · exact h.all _ (by simp only [osT, osR, List.mem_cons, List.mem_append]; exact .inr (.inr (.inr ho)))
+    · exact h.all _ (by simp only [osLev, osR, List.mem_cons, List.mem_append]; exact .inr (.inr (.inr ho)))
 
 end
 
@@ -120,15 +120,15 @@ variable [Host] {x : Fx} {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → Machi
   {ts : List (BitVec 64 × List UInt8)} {G : Nat → Nat} {d : MachineData}
 
 omit [Host] in
-theorem blks_kn {K' : Nat} {G' : Nat → Nat} : blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts) = blks (osT v ob gp gc lp (v.kn qb K' G') tp tc ts) := by
-  simp [osT, osR, blks, Vw.kn, Obj.nums]
+theorem blks_kn {K' : Nat} {G' : Nat → Nat} : blks (osLev v ob gp gc lp (v.kn qb K G) tp tc ts) = blks (osLev v ob gp gc lp (v.kn qb K' G') tp tc ts) := by
+  simp [osLev, osR, blks, Vw.kn, Obj.nums]
 
 /-- **A walk's leaf at the cut `B`** where the known nodes' block holds other numbers. -/
-theorem HAt.toK {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {K' : Nat} {G' : Nat → Nat} (h : HAt x k A (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) P g st) (hx : Ok x)
-    (hG : Good x k B (blks (osT v ob gp gc lp (v.kn qb K' G') tp tc ts)) P') {F : Nat} (hF : x.F = F) {cs : List (SBool × Bool)} (hl : (⟨cs, S, .at B.i⟩ : Leaf).Holds (A.envAt k g st.data) k st1) {σ : List (Nat × Sym)}
+theorem HAt.toK {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {K' : Nat} {G' : Nat → Nat} (h : HAt x k A (blks (osLev v ob gp gc lp (v.kn qb K G) tp tc ts)) P g st) (hx : Ok x)
+    (hG : Good x k B (blks (osLev v ob gp gc lp (v.kn qb K' G') tp tc ts)) P') {F : Nat} (hF : x.F = F) {cs : List (SBool × Bool)} (hl : (⟨cs, S, .at B.i⟩ : Leaf).Holds (A.envAt k g st.data) k st1) {σ : List (Nat × Sym)}
     {lim : List (Nat × Nat × Nat)} (hok : edgeC F σ A B S lim = true)
-    (hP : Same x (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) st.data.dmem st1.data.dmem (InLim (A.envAt k g st.data) lim) → P' (gOf σ (A.envAt k g st.data)) st1.data) :
-    HAt x k B (blks (osT v ob gp gc lp (v.kn qb K' G') tp tc ts)) P' (gOf σ (A.envAt k g st.data)) st1 := by
+    (hP : Same x (blks (osLev v ob gp gc lp (v.kn qb K G) tp tc ts)) st.data.dmem st1.data.dmem (InLim (A.envAt k g st.data) lim) → P' (gOf σ (A.envAt k g st.data)) st1.data) :
+    HAt x k B (blks (osLev v ob gp gc lp (v.kn qb K' G') tp tc ts)) P' (gOf σ (A.envAt k g st.data)) st1 := by
   rw [← blks_kn (K := K) (G := G)] at hG ⊢
   exact h.to hx hG hF hl hok fun _ hs ↦ hP hs
 
@@ -139,13 +139,13 @@ theorem readO {n r sz i o : Nat} {b p : BitVec 64} (hb : (A.regions g)[r]? = som
   refine (load_reg hb).trans ?_
   rw [hj, shift_add, ← Nat.mul_add]
 
-local notation "Os" => osT v ob gp gc lp (v.kn qb K G) tp tc ts
+local notation "Os" => osLev v ob gp gc lp (v.kn qb K G) tp tc ts
 
 /-- **The known nodes' block after a write** of `c` numbers from `w` on, at `q` in the region `r`. -/
 theorem wrote {w c r lo sz i : Nat} {G' : Nat → Nat} (hv : Ok' x v) (h : HAt x k A (blks Os) P g st) (hb : Blk Os st.data.dmem) (hm : Match (A.envAt k g st.data) S st1.data)
     (hs : Same x (blks Os) st.data.dmem st1.data.dmem (InLim (A.envAt k g st.data) [(r, 8 * lo, 8 * (lo + c))])) (hr : (A.regions g)[r]? = some (g i, 8 * sz)) {u : Nat} (hu : g i = at8 qb u) (hw : w = u + lo) (hlo : lo + c ≤ sz) (hsz : u + sz ≤ K)
     (h0 : 0 < sz) {F : Nat → Sym} (hf : ∀ j < c, ∀ t < 8, findWrite r (8 * (lo + j) + t) S.mem = some (F j, t)) (hF : ∀ j < c, (F j).eval (A.envAt k g st.data) = BitVec.ofNat 64 (G' (w + j)) ∧ G' (w + j) < 2 ^ 64)
-    (he : ∀ j < K, ¬(w ≤ j ∧ j < w + c) → G' j = G j) : Blk (osT v ob gp gc lp (v.kn qb K G') tp tc ts) st1.data.dmem := by
+    (he : ∀ j < K, ¬(w ≤ j ∧ j < w + c) → G' j = G j) : Blk (osLev v ob gp gc lp (v.kn qb K G') tp tc ts) st1.data.dmem := by
   subst hw
   obtain ⟨z1, z2, z3, z4⟩ := kn_size hv h.hp hb kn_mem
   have mk : (v.kn qb K G) ∈ Os := kn_mem

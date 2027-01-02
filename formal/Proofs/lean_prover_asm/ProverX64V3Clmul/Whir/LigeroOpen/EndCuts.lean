@@ -23,13 +23,13 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The words of the end: the joined bytes' too. -/
-def WZ : List Write := [fw 352 (.var 51), fw 360 (.var 52), fw 368 (.var 53), fw 40 (.var 34), fw 248 (.var 33), fw 88 (.var 36)] ++ WE
+def WEnd : List Write := [fw 352 (.var 51), fw 360 (.var 52), fw 368 (.var 53), fw 40 (.var 34), fw 248 (.var 33), fw 88 (.var 36)] ++ WE
 
-def c975 : Cut2 := L.cut 975 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r14, .var 38), (.r15, .var 37)] WZ (ret := 979)
-def c979 : Cut2 := L.cut 979 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r15, .var 37)] WZ (ret := 984)
-def c984 : Cut2 := L.cut 984 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WZ (ret := 989)
-def c989 : Cut2 := L.cut 989 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WZ
-def c990 : Cut2 := L.cut 990 [] [] [(5, 48)] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WZ (aliases := [(.var 5, 4, 0)])
+def c975 : Cut2 := L.cut 975 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r14, .var 38), (.r15, .var 37)] WEnd (ret := 979)
+def c979 : Cut2 := L.cut 979 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r15, .var 37)] WEnd (ret := 984)
+def c984 : Cut2 := L.cut 984 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WEnd (ret := 989)
+def c989 : Cut2 := L.cut 989 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WEnd
+def c990 : Cut2 := L.cut 990 [] [] [(5, 48)] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WEnd (aliases := [(.var 5, 4, 0)])
 /-- The result is written. -/
 def c999 : Cut2 := L.cut 999 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25)] WE (ret := 1003)
 def c1003 : Cut2 := L.cut 1003 [] [] [] [(.rsp, .ptr 0 8)] WE (ret := 1008)

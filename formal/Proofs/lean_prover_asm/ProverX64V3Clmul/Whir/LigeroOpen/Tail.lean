@@ -211,7 +211,7 @@ theorem t1008 (hxs : xs = v.opening) (hjc : jc < 2 ^ 63) (h : At c1008 (blks [By
 theorem tail (ht : Tr x v) {Sr kj : Nat} (hmal : MallocSpec x.rt Sr) (hfree : FreeSpec x.rt Sr) (hgr : GrowVecsSpec x.rt Sr) (hj : JoinSpec kj x.rt Sr) (hSr : Sr + 656 ≤ x.S) {tp : BitVec 64} {ts : List (BitVec 64 × List UInt8)}
     (h : At c643 (blks (listO tp v.once.length ts :: (toksO ts ++ v.onceO qb :: (v.locs lp ++ osG v ob gp gc)))) (F643 v ob gp gc lp qb tp ts) g st) :
     Ev (fun st' ↦ (∃ jp jc, Left x v ob jp jc st') ∨ Runtime.AllocAbort st') st := by
-  refine (levels hp hv ht hmal hgr hSr h).bind fun st1 h1 ↦ ?_
+  refine (levels_done hp hv ht hmal hgr hSr h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨tp', tc, ts', g1, h1⟩ | h1
   · refine (t960 hp hv hj hSr h1).bind fun st2 h2 ↦ ?_
     rcases h2 with ⟨jp, jc, g2, -, -, hjc, h2⟩ | h2

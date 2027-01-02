@@ -132,12 +132,12 @@ theorem mPush : ∀ S ∈ [w850.S1, w873.S1, w881.S1], ∀ t < 8, findWrite 5 (8
 /-! ## The numbers are halved -/
 
 /-- The count of the numbers, as the code makes it again. -/
-def ctS : Sym := .bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.var 62) (.var 49)) (.lit 3)) (.lit 1)
+def shS : Sym := .bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.var 62) (.var 49)) (.lit 3)) (.lit 1)
 def mk4 (a : Sym) : Sym := .bin .and .W64 (.lit 4611686018427387900) a
 def mk16 (a : Sym) : Sym := .bin .and .W64 a (.lit 4611686018427387888)
 def s898o : List (Nat × Sym) := [(65, .var 38)]
-def s898x : List (Nat × Sym) := [(63, ctS), (64, mk16 ctS), (65, pw (.var 38) (mk16 ctS)), (66, .lit 0), (70, .var 38)]
-def s898f : List (Nat × Sym) := [(63, ctS), (64, mk4 ctS), (65, pw (.var 38) (mk4 ctS)), (66, .lit 0), (70, .var 38)]
+def s898x : List (Nat × Sym) := [(63, shS), (64, mk16 shS), (65, pw (.var 38) (mk16 shS)), (66, .lit 0), (70, .var 38)]
+def s898f : List (Nat × Sym) := [(63, shS), (64, mk4 shS), (65, pw (.var 38) (mk4 shS)), (66, .lit 0), (70, .var 38)]
 def s918 : List (Nat × Sym) := [(66, .bin .add .W64 (.lit 16) (.var 66)), (70, pw (.var 38) (.bin .add .W64 (.lit 16) (.var 66)))]
 def s918f : List (Nat × Sym) := [(64, mk4 (.var 63)), (65, pw (.var 38) (mk4 (.var 63))), (66, .var 64), (70, pw (.var 38) (.var 64))]
 def s944 : List (Nat × Sym) := [(66, .bin .add .W64 (.lit 4) (.var 66)), (70, pw (.var 38) (.bin .add .W64 (.lit 4) (.var 66)))]

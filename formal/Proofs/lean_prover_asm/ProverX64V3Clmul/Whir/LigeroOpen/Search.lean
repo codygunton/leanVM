@@ -69,13 +69,13 @@ section
 variable [Host] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l k i y b z : Nat} {ts : List (BitVec 64 × List UInt8)} {ks : List Nat} {g : Nat → BitVec 64} {st : MachineState}
 variable (hp : Placed code k) (hv : Ok' x v) (ht : Tr x v) (hk : Known v.a.qs l ks) (hl : l < v.a.N)
 
-local notation "Os" => osT v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts
+local notation "Os" => osLev v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts
 local notation "At" => HAt x k
 
 include hp hv ht hk hl
 
 /-- **The level's numbers are made.** -/
-theorem t683 (h : At c683 (blks Os) (F683 v ob gp gc lp qb tp tc ts l ks.length (gd ks)) g st) : Ev (fun st' ↦ ∃ g', At c725 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os 0) g' st') st := by
+theorem t683 (h : At c683 (blks Os) (F683 v ob gp gc lp qb tp tc ts l ks.length (gd ks)) g st) : Ev (fun st' ↦ ∃ g', At c725 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os 0) g' st') st := by
   have f := h.p
   obtain ⟨z1, z2, z3, -⟩ := kn_size hv h.hp f.blk kn_mem
   have hK := known_some hk hv.nq0
@@ -83,7 +83,7 @@ theorem t683 (h : At c683 (blks Os) (F683 v ob gp gc lp qb tp tc ts l ks.length 
   have hfew := hv.few
   have hn2 : v.ps.length < 2 ^ 38 := by rw [hn]; exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ (ht.counts hv.nq0).2.1) hfew
   have hl64 : l < 64 := by have := ht.dim.2; omega
-  have hc := cut_cases v.a.N
+  have hc := cut_sizes v.a.N
   have q := nv_z (E := c683.envAt k g st.data) (gv f.g54) (by omega)
   have hsh : ∀ m, m >>> l = m / 2 ^ l := fun m ↦ Nat.shiftRight_eq_div_pow m l
   have hw : l < cutOf v.a.N → wS.eval (c683.envAt k g st.data) = BitVec.ofNat 64 (cutOf v.a.N - l) := fun h ↦ dist_eval (gv f.g28) (gv f.g53) (by omega) h
@@ -101,8 +101,8 @@ theorem t683 (h : At c683 (blks Os) (F683 v ob gp gc lp qb tp tc ts l ks.length 
 
 omit hk hl ht in
 /-- **A node is done**: the next one is, or none is left. -/
-theorem t721 (h : At c721 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os i) g st) :
-    Ev (fun st' ↦ (i + 1 < ks.length ∧ ∃ g', At c725 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os (i + 1)) g' st') ∨ (i + 1 = ks.length ∧ ∃ g', At c811 (blks Os) (FD v ob gp gc lp qb tp tc ts l ks.length Os) g' st')) st := by
+theorem t721 (h : At c721 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os i) g st) :
+    Ev (fun st' ↦ (i + 1 < ks.length ∧ ∃ g', At c725 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os (i + 1)) g' st') ∨ (i + 1 = ks.length ∧ ∃ g', At c811 (blks Os) (FD v ob gp gc lp qb tp tc ts l ks.length Os) g' st')) st := by
   have f := h.p
   obtain ⟨z1, z2, z3, -⟩ := kn_size hv h.hp f.blk kn_mem
   have hi := f.hi
@@ -118,7 +118,7 @@ theorem t721 (h : At c721 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os
 
 omit hl in
 /-- **The sibling's search begins.** -/
-theorem t725 (h : At c725 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os i) g st) :
+theorem t725 (h : At c725 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os i) g st) :
     Ev (fun st' ↦ (∃ g', At c737 (blks Os) (F737 v ob gp gc lp qb tp tc ts l ks.length (gd ks) i (gd ks i ^^^ 1) 0 ks.length) g' st') ∨ ∃ g', At c747 (blks Os) (F747 v ob gp gc lp qb tp tc ts l ks.length (gd ks) i (gd ks i ^^^ 1) 0 1) g' st') st := by
   have f := h.p
   obtain ⟨z1, z2, z3, z4⟩ := kn_size hv h.hp f.blk kn_mem
@@ -130,11 +130,11 @@ theorem t725 (h : At c725 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os
   refine h.at2.walk hp w725 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ .done _ (.inl ?_), fun st1 hl ↦ .done _ (.inr ?_), trivial⟩
   · have e := isT (nv_not q) hl.2.1.1
     exact ⟨_, h.to hv.ok (F737.good hv) hv.F hl e725 fun _ hs ↦
-      { toFT := f.still hs hlo rfl, g61 := hy, g62 := rfl, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩, hz := by omega, g63 := f.g54
+      { toFLev := f.still hs hlo rfl, g61 := hy, g62 := rfl, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩, hz := by omega, g63 := f.g54
         g70 := (gp8 f.g38 (nv_add (nv_shrv (gv f.g54) (nv_lit 1) (by omega) (by decide)) (nv_lit 0))).trans (by rw [Nat.shiftRight_eq_div_pow, Nat.pow_one, Nat.add_comm]) }⟩
   · have e := Decidable.not_not.mp (isF (nv_not q) hl.2.1.1)
     exact ⟨_, h.to hv.ok (F747.good hv) hv.F hl e725o fun _ hs ↦
-      { toFT := f.still hs hlo' rfl, g61 := hy, g62 := rfl, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩, g70 := f.g38.trans (at8_zero _) }⟩
+      { toFLev := f.still hs hlo' rfl, g61 := hy, g62 := rfl, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩, g70 := f.g38.trans (at8_zero _) }⟩
 
 omit hl in
 /-- **A step of the sibling's search.** -/
@@ -155,17 +155,17 @@ theorem t737 (hy : y < 2 ^ 64) (h : At c737 (blks Os) (F737 v ob gp gc lp qb tp 
   refine h.at2.walk hp w737 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ .done _ (.inl ?_), fun st1 hl ↦ .done _ (.inr ?_), trivial⟩
   · have h1 := isT q hl.2.1.1
     refine ⟨if y < gd ks (b + z / 2) then b else b + z / 2, z - z / 2, _, by omega, h.to hv.ok (F737.good hv) hv.F hl e737 fun _ hs ↦ ?_⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g61 := f.g61, g62 := hbs, hb := n1, win := n2, hz := by omega, g63 := hl'
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g61 := f.g61, g62 := hbs, hb := n1, win := n2, hz := by omega, g63 := hl'
             g70 := (gp8 f.g38 (nv_add (nv_shrv hl' (nv_lit 1) (by omega) (by decide)) hbs)).trans (by rw [Nat.shiftRight_eq_div_pow, Nat.pow_one, Nat.add_comm]) }
   · have h1 := isF q hl.2.1.1
     have e1 : z - z / 2 = 1 := by omega
     rw [e1] at n1 n2
     refine ⟨if y < gd ks (b + z / 2) then b else b + z / 2, _, h.to hv.ok (F747.good hv) hv.F hl e737e fun _ hs ↦ ?_⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g61 := f.g61, g62 := hbs, hb := n1, win := n2, g70 := gp8 f.g38 hbs }
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g61 := f.g61, g62 := hbs, hb := n1, win := n2, g70 := gp8 f.g38 hbs }
 
 /-- **The search's end**: the sibling is known; or it is in the tree; or its group is searched. -/
 theorem t747 (h : At c747 (blks Os) (F747 v ob gp gc lp qb tp tc ts l ks.length (gd ks) i (gd ks i ^^^ 1) b 1) g st) :
-    Ev (fun st' ↦ (gd ks i ^^^ 1 ∈ ks ∧ ∃ g', At c721 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os i) g' st') ∨ (gd ks i ^^^ 1 ∉ ks ∧
+    Ev (fun st' ↦ (gd ks i ^^^ 1 ∈ ks ∧ ∃ g', At c721 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os i) g' st') ∨ (gd ks i ^^^ 1 ∉ ks ∧
       ((∃ m bp g', Src x v lp bp m (v.node l (gd ks i ^^^ 1)) ∧ At c793 (blks Os) (F793 v ob gp gc lp qb tp tc ts l ks.length Os i m bp) g' st') ∨
         (∃ g', At c761 (blks Os) (F761 v ob gp gc lp qb tp tc ts l ks.length Os i (gd ks i ^^^ 1) 0 v.gs.length) g' st') ∨
         (∃ g', At c782 (blks Os) (F782 v ob gp gc lp qb tp tc ts l ks.length Os i (gd ks i ^^^ 1) 0 1) g' st')))) st := by
@@ -175,7 +175,7 @@ theorem t747 (h : At c747 (blks Os) (F747 v ob gp gc lp qb tp tc ts l ks.length 
   have hb : b < ks.length := f.hb
   have hy : gd ks i ^^^ 1 < 2 ^ 56 := xor_lt (known_lt ht hk i hi) (by decide)
   have l4 := readN (A := c747) (g := g) (st := st) (k := k) (r := 4) (sz := 8) rfl (i := b) (f.g70.trans rfl) z4 hb
-  have hc := cut_cases v.a.N
+  have hc := cut_sizes v.a.N
   have hl56 := ht.dim.2
   obtain ⟨c1, c2, c3, c4, hN⟩ := ht.counts hv.nq0
   have hg := f.blk.all _ (grp_mem (v := v) (gp := gp) (gc := gc))
@@ -205,22 +205,22 @@ theorem t747 (h : At c747 (blks Os) (F747 v ob gp gc lp qb tp tc ts l ks.length 
     (nv_shrv (gv f.g61) (gv (f.g59 hlc)) (by omega) (by omega)).trans (by rw [Nat.shiftRight_eq_div_pow])
   refine h.at2.walk hp w747 (by exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) ⟨fun st1 hl ↦ .done _ (.inl ?_), fun st1 hl ↦ ?_, fun st1 hl ↦ .done _ (.inr ?_), fun st1 hl ↦ .done _ (.inr ?_), fun st1 hl ↦ ?_, fun st1 hl ↦ .done _ (.inr ?_), trivial⟩
   · have e := isT q hl.2.1.1
-    refine ⟨?_, _, h.to hv.ok (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl e747 fun _ hs ↦ f.toFT.still hs (fun _ _ ↦ rfl) rfl⟩
+    refine ⟨?_, _, h.to hv.ok (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl e747 fun _ hs ↦ f.toFLev.still hs (fun _ _ ↦ rfl) rfl⟩
     rw [← e]; unfold gd; rw [List.getD_eq_getElem _ _ hb]; exact List.getElem_mem hb
   · have hcl := isT q2 hl.2.1.2.1
     exact absurd (isT (nv_not (nv_lt (hix hcl) (gv f.g47) (by have := (hsrc hcl).1; omega) hcnt)) hl.2.1.1) (fun h ↦ h (hsrc hcl).1)
   · have hcl := isT q2 hl.2.1.2.1
     refine ⟨hnot (isF q hl.2.1.2.2.1), .inl ⟨_, _, _, (hsrc hcl).2, h.to hv.ok (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl e747t fun _ hs ↦ ?_⟩⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g65 := hix hcl, g66 := f.g46 }
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g65 := hix hcl, g66 := f.g46 }
   · have hlc : l < cutOf v.a.N := Nat.lt_of_not_le (isF q2 hl.2.1.2.1)
     have e1 := isT q1 hl.2.1.1
     refine ⟨hnot (isF q hl.2.1.2.2.1), .inr (.inr ⟨_, h.to hv.ok (F782.good hv grp_mem) hv.F hl e747o fun _ hs ↦ ?_⟩)⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := hlc, g61 := f.g61, g62 := rfl, g64 := hgr hlc, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩, g70 := f.g34.trans (at8_zero _) }
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := hlc, g61 := f.g61, g62 := rfl, g64 := hgr hlc, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩, g70 := f.g34.trans (at8_zero _) }
   · exact absurd (isT q0 hl.2.1.1) (by omega)
   · have hlc : l < cutOf v.a.N := Nat.lt_of_not_le (isF q2 hl.2.1.2.2.1)
     have e1 := isF q1 hl.2.1.2.1
     refine ⟨hnot (isF q hl.2.1.2.2.2.1), .inr (.inl ⟨_, h.to hv.ok (F761.good hv grp_mem) hv.F hl e747l fun _ hs ↦ ?_⟩)⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := hlc, g61 := f.g61, g62 := rfl, g64 := hgr hlc, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := hlc, g61 := f.g61, g62 := rfl, g64 := hgr hlc, hb := by omega, win := fun j hj _ ↦ ⟨Nat.zero_le _, by omega⟩
             hz := by omega, g63 := f.g35
             g70 := (gp8 f.g34 (nv_add (nv_shrv (gv f.g35) (nv_lit 1) (by omega) (by decide)) (nv_lit 0))).trans (by rw [Nat.shiftRight_eq_div_pow, Nat.pow_one, Nat.add_comm]) }
 
@@ -253,13 +253,13 @@ theorem t761 (hy : y < 2 ^ 64) (h : At c761 (blks Os) (F761 v ob gp gc lp qb tp 
   refine h.at2.walk hp w761 ⟨trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ .done _ (.inl ?_), fun st1 hl ↦ .done _ (.inr ?_), trivial⟩
   · have h1 := isT q hl.2.1.1
     refine ⟨if Y < gd v.gs (b + z / 2) then b else b + z / 2, z - z / 2, _, by omega, h.to hv.ok (F761.good hv grp_mem) hv.F hl e761 fun _ hs ↦ ?_⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := f.hl, g61 := f.g61, g62 := hbs, g64 := f.g64, hb := n1, win := hY ▸ n2, hz := by omega, g63 := hl'
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := f.hl, g61 := f.g61, g62 := hbs, g64 := f.g64, hb := n1, win := hY ▸ n2, hz := by omega, g63 := hl'
             g70 := (gp8 f.g34 (nv_add (nv_shrv hl' (nv_lit 1) (by omega) (by decide)) hbs)).trans (by rw [Nat.shiftRight_eq_div_pow, Nat.pow_one, Nat.add_comm]) }
   · have h1 := isF q hl.2.1.1
     have e1 : z - z / 2 = 1 := by omega
     rw [e1] at n1 n2
     refine ⟨if Y < gd v.gs (b + z / 2) then b else b + z / 2, _, h.to hv.ok (F782.good hv grp_mem) hv.F hl e761e fun _ hs ↦ ?_⟩
-    exact { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := f.hl, g61 := f.g61, g62 := hbs, g64 := f.g64, hb := n1, win := hY ▸ n2, g70 := gp8 f.g34 hbs }
+    exact { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, hl := f.hl, g61 := f.g61, g62 := hbs, g64 := f.g64, hb := n1, win := hY ▸ n2, g70 := gp8 f.g34 hbs }
 
 /-- **The group is found**: the digest is in the local tree. -/
 theorem t782 (h : At c782 (blks Os) (F782 v ob gp gc lp qb tp tc ts l ks.length Os i (gd ks i ^^^ 1) b 1) g st) :
@@ -271,7 +271,7 @@ theorem t782 (h : At c782 (blks Os) (F782 v ob gp gc lp qb tp tc ts l ks.length 
   have hg : Has v.gs.length (gd v.gs) gp st.data := (f.blk.all _ (grp_mem (v := v) (gp := gp) (gc := gc))).2
   have hb : b < v.gs.length := f.hb
   have hy : gd ks i ^^^ 1 < 2 ^ 56 := xor_lt (known_lt ht hk i hi) (by decide)
-  have hc := cut_cases v.a.N
+  have hc := cut_sizes v.a.N
   obtain ⟨c1, c2, c3, c4, hN⟩ := ht.counts hv.nq0
   have hfew := hv.few
   have hn2 : v.ps.length < 2 ^ 38 := by rw [c3]; exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_right _ c2) hfew
@@ -291,7 +291,7 @@ theorem t782 (h : At c782 (blks Os) (F782 v ob gp gc lp qb tp tc ts l ks.length 
   have q2 := nv_lt ix (gv f.g37) (by omega) (by omega)
   refine h.at2.walk hp w782 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 hl ↦ absurd j2 (isT (nv_not q) hl.2.1.1), fun st1 hl ↦ absurd hix (isT (nv_not q2) hl.2.1.1), fun st1 hl ↦ .done _ ?_, trivial⟩
   exact ⟨_, lp, _, .inr ⟨rfl, by omega, fun d hd ↦ j3 lp d hd⟩, h.to hv.ok (gd0 hv fun _ _ h ↦ h.toGh) hv.F hl e782 fun _ hs ↦
-    { toFT := f.toFT.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g65 := ix, g66 := f.g36 }⟩
+    { toFLev := f.toFLev.still hs (fun j hj ↦ ChunkWalk.gOf_low (N := 61) (by decide) _ hj) rfl, g65 := ix, g66 := f.g36 }⟩
 
 omit hl in
 theorem searchN (hy : y < 2 ^ 64) : ∀ (n b z : Nat) (g : Nat → BitVec 64) (st : MachineState), z ≤ n → At c737 (blks Os) (F737 v ob gp gc lp qb tp tc ts l ks.length (gd ks) i y b z) g st →
@@ -312,11 +312,11 @@ theorem searchG (hy : y < 2 ^ 64) : ∀ (n b z : Nat) (g : Nat → BitVec 64) (s
     · exact .done _ h1
 
 /-- **The sibling of node `i`**: it is known, or its digest's place is found. -/
-theorem sib (h : At c725 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os i) g st) :
-    Ev (fun st' ↦ (gd ks i ^^^ 1 ∈ ks ∧ ∃ g', At c721 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os i) g' st') ∨
+theorem sib (h : At c725 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os i) g st) :
+    Ev (fun st' ↦ (gd ks i ^^^ 1 ∈ ks ∧ ∃ g', At c721 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os i) g' st') ∨
       (gd ks i ^^^ 1 ∉ ks ∧ ∃ m bp g', Src x v lp bp m (v.node l (gd ks i ^^^ 1)) ∧ At c793 (blks Os) (F793 v ob gp gc lp qb tp tc ts l ks.length Os i m bp) g' st')) st := by
   have hy : gd ks i ^^^ 1 < 2 ^ 64 := Nat.lt_trans (xor_lt (known_lt ht hk i h.p.hi) (by decide)) (by decide)
-  have fin : ∀ {b g1 st1}, At c747 (blks Os) (F747 v ob gp gc lp qb tp tc ts l ks.length (gd ks) i (gd ks i ^^^ 1) b 1) g1 st1 → Ev (fun st' ↦ (gd ks i ^^^ 1 ∈ ks ∧ ∃ g', At c721 (blks Os) (FT v ob gp gc lp qb tp tc ts l ks.length Os i) g' st') ∨
+  have fin : ∀ {b g1 st1}, At c747 (blks Os) (F747 v ob gp gc lp qb tp tc ts l ks.length (gd ks) i (gd ks i ^^^ 1) b 1) g1 st1 → Ev (fun st' ↦ (gd ks i ^^^ 1 ∈ ks ∧ ∃ g', At c721 (blks Os) (FLev v ob gp gc lp qb tp tc ts l ks.length Os i) g' st') ∨
       (gd ks i ^^^ 1 ∉ ks ∧ ∃ m bp g', Src x v lp bp m (v.node l (gd ks i ^^^ 1)) ∧ At c793 (blks Os) (F793 v ob gp gc lp qb tp tc ts l ks.length Os i m bp) g' st')) st1 := fun {b g1 st1} h1 ↦
     (t747 hp hv ht hk hl h1).bind fun st2 h2 ↦ by
       rcases h2 with h2 | ⟨hn, h2 | ⟨g2, h2⟩ | ⟨g2, h2⟩⟩

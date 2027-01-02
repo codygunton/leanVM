@@ -37,7 +37,7 @@ section
 variable [Host] {x : Fx} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K k w i : Nat} {ts : List (BitVec 64 × List UInt8)} {G : Nat → Nat} {g : Nat → BitVec 64} {st : MachineState}
 variable (hp : Placed code k) (hv : Ok' x v)
 
-local notation "Os" G => osT v ob gp gc lp (v.kn qb K G) tp tc ts
+local notation "Os" G => osLev v ob gp gc lp (v.kn qb K G) tp tc ts
 local notation "At" => HAt x k
 local notation "H" i => hvd G i
 local notation "S676" => fun st' ↦ ∃ g', At c676 (blks (Os (H w))) (F676 v ob gp gc lp qb tp tc ts l K (Os (H w)) w) g' st'
@@ -88,7 +88,7 @@ theorem t898 (h : At c898 (blks (Os G)) (F898 v ob gp gc lp qb tp tc ts l K (Os 
     rw [show 8 * w = 8 * (w - 1) + 8 by omega, BitVec.ofNat_add]
     generalize BitVec.ofNat 64 (8 * (w - 1)) = y
     bv_omega
-  have e2 : ctS.eval (c898.envAt k g st.data) = BitVec.ofNat 64 w := (nv_add (nv_shr e1 (by omega) (n := 3) (by decide)) (nv_lit 1)).trans (num_eq (by omega))
+  have e2 : shS.eval (c898.envAt k g st.data) = BitVec.ofNat 64 w := (nv_add (nv_shr e1 (by omega) (n := 3) (by decide)) (nv_lit 1)).trans (num_eq (by omega))
   obtain ⟨e3, e4⟩ := mk_ev e2 (by omega)
   have q1 := nv_lt e1 (nv_lit 24) (by omega) (by decide)
   have q2 := nv_lt e1 (nv_lit 120) (by omega) (by decide)

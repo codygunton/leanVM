@@ -33,11 +33,11 @@ variable (hp : Placed code k) (hv : Ok' x v) (ht : Tr x v) (hk : Known v.a.qs l 
 /-- The tokens, their list and the cut's facts, at the cut `A`. -/
 @[expose] def Listed (x : Fx) (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (qo : Obj) (k : Nat) (A : Cut2)
     (P : BitVec 64 → Nat → List (BitVec 64 × List UInt8) → (Nat → BitVec 64) → MachineData → Prop) (T : List (List UInt8)) (st : MachineState) : Prop :=
-  ∃ tp tc ts g, ts.map (·.2) = T ∧ HAt x k A (blks (osT v ob gp gc lp qo tp tc ts)) (P tp tc ts) g st
+  ∃ tp tc ts g, ts.map (·.2) = T ∧ HAt x k A (blks (osLev v ob gp gc lp qo tp tc ts)) (P tp tc ts) g st
 
 local notation "Lst" => Listed x v ob gp gc lp (v.kn qb ks.length (gd ks)) k
-local notation "Pt" i => fun tp tc ts ↦ FT v ob gp gc lp qb tp tc ts l ks.length (osT v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts) i
-local notation "Pd" => fun tp tc ts ↦ FD v ob gp gc lp qb tp tc ts l ks.length (osT v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts)
+local notation "Pt" i => fun tp tc ts ↦ FLev v ob gp gc lp qb tp tc ts l ks.length (osLev v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts) i
+local notation "Pd" => fun tp tc ts ↦ FD v ob gp gc lp qb tp tc ts l ks.length (osLev v ob gp gc lp (v.kn qb ks.length (gd ks)) tp tc ts)
 
 include hp hv ht hk hl
 
