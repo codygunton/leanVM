@@ -339,6 +339,8 @@ def rowC12_09Start : Row where
   premises := [
       .notChecked "ThreadsAt.forall" "a statement on the model: the threads of every state that the run reaches",
       .notChecked "ThreadsAt.forall#2" "free: L (the layout's stacks)",
+      .notChecked "ThreadsAt.LayoutApart" "free: L (the threads' regions apart: blocks, errno words, rseq areas, stacks, records), discharged at the pool's setup",
+      .notChecked "ThreadsAt.TlsIn" "free: L (each block holds the program's thread-locals: at the recorded host, a block of the PT_TLS size 160 by dtpoffIn_recorded)",
       .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
       .notChecked "SpawnOk" "a statement on the model: every spawn of the library (pthread_create), trusted of glibc",
@@ -353,7 +355,7 @@ def rowC12_09Start : Row where
       .notChecked "StartHyp.mapped" "free: R (the rely), discharged at the pool's setup",
       .notChecked "forall#2" "free: F (apart from the start's writes)",
       .notChecked "StartStackIn" "free: L (the layout's stacks), discharged at the pool's setup",
-      .notChecked "StartTlsIn" "free: L (the layout's blocks of thread-local storage), discharged at the pool's setup",
+      .byTheorem "StartTlsFit" "ProverAsm.P03.Recorded.startTlsFit_recorded" "a fact of the program's labels, at the recorded host" [],
       .notChecked "thr" "a statement on the model: the thread's slot in the system's state",
       .notChecked "mode" "a statement on the model: the thread's mode",
       .notChecked "forall#3" "a statement on the model: no thread at a stop before M (StartSafe's window)",

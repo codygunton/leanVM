@@ -62,7 +62,7 @@ theorem off_dtors {q : BitVec 64} (h : InRange (addrOf dtorsKeyLabel) 8 q) :
 (`StartWordsApart.blocks`). -/
 theorem dtors_apart (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
     (∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) ∧
-    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q) ∧
+    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q) ∧
     (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange tp 40 q) := by
   have hb := hw.blocks
   unfold startBlocks at hb
