@@ -41,9 +41,9 @@ def recRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
     vtableRegions (dispatchVtables (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables))
 
 /-- **What the jobs of the recursive prover need besides `RecPre`**, as `OpenPre` gives it: the jump tables, the `tls_index`es of `SCRATCH` and `WORKER_ID`, the `Once` vtable's slot and the
-GOT slot of `__errno_location`, which a claim's `Once::call` reads, all read-only data off what the run writes, the scratches off the stack, and the thread's destructor function. -/
+GOT slot of `__errno_location`, which a claim's `Once::call` reads, all read-only data off what the run writes, the scratches off the stack (by byte: a line of capacity `0` holds none, and its pointer is not stated), and the thread's destructor function. -/
 def RecJobs [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : RecArgs) (m : MachineData) : Prop :=
-  RegionsRo σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) recRo ∧ RodataSafe σ pool wp T m.dmem recRo ∧ ScratchPre T sc recRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+  RegionsRo σ m S (a.regions ++ a.owned ++ a.psBufs.blocks) recRo ∧ RodataSafe σ pool wp T m.dmem recRo ∧ ScratchPre T sc recRo ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     (∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i "") ∧ TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m ∧ ScratchDtpoff sc.off ∧ CxaThreadAtexitLinked
 

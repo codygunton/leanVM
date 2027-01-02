@@ -20,8 +20,8 @@ public section
 
 /-- **The checks for the code `f`**, from those of the site: only these name the code. -/
 theorem SiteC.Ok.on {C : SiteC} (h : C.Ok) {f : List Directive} (pub : (C.on f).pubOk = true)
-    (opn : Open.check C.cert (C.on f).fins f (C.on f).hd 60 C.openI (Open.openSt C.pR [] C.cert) = true) (fixed : (C.on f).fins.fixed C.cert = true) (fin : (C.on f).finOk = true)
-    (chk : Quiet.check C.pR C.slots (C.on f).wcode C.out (Quiet.start C.kn) = true) (wait : (C.on f).waitOk = true) (last : Quiet.isInstr (C.on f).wcode[C.out - 1]? = true) (rel : (C.on f).relOk = true) : (C.on f).Ok where
+    (opn : Open.check C.cert (C.on f).fins f (C.on f).hd 60 C.openI (Open.openSt C.pO C.pslot.toList C.cert) = true) (fixed : (C.on f).fins.fixed C.cert = true) (fin : (C.on f).finOk = true)
+    (chk : Quiet.check C.pR C.slots (C.on f).wcode C.out (Quiet.start C.known) = true) (wait : (C.on f).waitOk = true) (last : Quiet.isInstr (C.on f).wcode[C.out - 1]? = true) (rel : (C.on f).relOk = true) : (C.on f).Ok where
   pub := pub
   opn := opn
   fixed := fixed

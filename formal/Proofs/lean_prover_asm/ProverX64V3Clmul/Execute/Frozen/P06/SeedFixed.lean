@@ -33,7 +33,8 @@ The facts are in four groups. Beside each: where it is shown at the prover's own
 **What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them; and that the entropy function returns.
 So neither of the two texts gives the other.
 
-**Not shown**: `SetupConditions` of a process, or of a model host for the runs from a call of `execute_once` (`StopConditions` has it for the runs from the entry of each setup, which stop early); a state that meets all premises of one clause.
+**States with all premises of a clause**, on model hosts, in `Runtime/Witness/Joint`: of the first, `TwoCalls.lean`; of the second, `FixedCalls.lean` with a pool and `NoPoolOnce.lean` with none, where `SetupConditions` holds as the run stops at its first allocation.
+**Not shown**: `SetupConditions` of a process, or for a run that comes to a setup.
 -/
 
 namespace Frozen.P06

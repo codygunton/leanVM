@@ -65,8 +65,8 @@ theorem nibs_run (hp : Placed code k) (he : Entry c) (hI : InK K B c)
     · omega
 
 /-- **`malloc` runs by its contract**, the runtime's state being the real one. -/
-theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hmal : MallocSpec c.rt c.S) {σ' : RtState} {bl : List (BitVec 64 × Nat)} {n : Nat} {st : MachineState}
-    (h : MalAt c σ' bl n st) : Eventually (step1 Host.exe) (MalRet c σ' bl n st) st := by
+theorem MalAt.run (he : Entry c) (hr : c.real) (ht : c.tie = fun _ bl ↦ ∀ b ∈ bl, b.1.toNat % 8 = 0) (hmal : MallocSpec c.rt c.S) {σ' : RtState} {bl : List (BitVec 64 × Nat)} {n : Nat} {st : MachineState}
+    (h : MalAt c σ' bl n st) (h8 : 8 ≤ n) : Eventually (step1 Host.exe) (MalRet c σ' bl n st) st := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨hpc, hsp, hn, hpos, hdf, hrt, hk⟩ := h
   simp only at hpc
@@ -74,17 +74,20 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
   refine (hmal σ' m ⟨he.rtPre_call hr hrt hsp hk, by rw [hn]; exact hpos, he.rule hsp hdf⟩).mono fun st2 ⟨h1, h2, ⟨σ'', hal⟩, hdf2⟩ ↦ ?_
   rw [hn] at hal
   refine ⟨h1, h2, hdf2, .of hal.1, σ'', ?_⟩
-  rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive (ht _ _)⟩
-  · exact .inr ⟨h0, RtNow.alloc he hrt hk hal.1 hH hlive (ht _ _)⟩
+  have ho : ∀ b ∈ bl, b.1.toNat % 8 = 0 := by
+    have := hrt.tie
+    rwa [ht] at this
+  rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, hg, hlive⟩
+  · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive (by rw [ht]; exact ho)⟩
+  · exact .inr ⟨h0, RtNow.alloc he hrt hk hal.1 hH hlive (by rw [ht]; exact fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ hg 3 (by decide) h8) (ho b))⟩
 
 /-- **`BitFold::new`'s run and its named stops**: a panic for a row that is not of one of the lengths `chunkCounts`, or one of the two `malloc`s that
-failed (`nullCalls`). -/
-theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
+failed (`nullCalls`).-/
+theorem new_ends_out (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
     {ws : List E} {m0 : MachineData} (hpre : NewPre rt S σ ws m0) : Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ ws m0 st.data) ∨
+      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewOut rt S σ ws m0 st.data) ∨
       (AtStop st ∧ ¬ (ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)) ∨ ClaimNull (nullCalls k) st) ⟨m0, Kraken.label! newLabel⟩ := by
-  let c : Call := ⟨True, fun _ _ ↦ True, rt, S, σ, ws, m0⟩
+  let c : Call := ⟨True, fun _ bl ↦ ∀ b ∈ bl, b.1.toNat % 8 = 0, rt, S, σ, ws, m0⟩
   have he : Entry c := Entry.of hpre
   have hinv0 : rt.Inv σ m0.dmem := hpre.1.2.1
   have hfree : ∀ {σ' : RtState} {d : DataMem} {q : BitVec 64}, rt.Inv σ' d → ¬ σ'.own q → ∀ b, ¬ rt.Fixes q b := fun hi hn b hb ↦ hn (hb _ _ hi).1
@@ -106,18 +109,25 @@ theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpe
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
       exact hfree hi.1 this
   rw [hp.label (j := 0) (by rfl), Nat.add_zero]
-  refine Eventually.bind (X64.Conf.fix_run (entry_call hp he hI (entry_at he trivial)) (.of_inv hinv0 fun _ h ↦ h.elim)) fun st1 ⟨h1, _⟩ ↦ ?_
+  refine Eventually.bind (X64.Conf.fix_run (entry_call hp he hI (entry_at he fun _ h ↦ (nomatch h))) (.of_inv hinv0 fun _ h ↦ h.elim)) fun st1 ⟨h1, _⟩ ↦ ?_
   rcases h1 with h1 | ⟨hM, hB⟩
   · exact .done _ (.inr (.inl h1))
-  refine Eventually.bind (hM.run he trivial (fun _ _ ↦ trivial) hmal) fun st2 h2 ↦ ?_
+  refine Eventually.bind (hM.run he trivial rfl hmal (Nat.le_trans (by decide) (Nat.le_mul_of_pos_right tableBytes (Nat.pos_of_mul_pos_left hM.pos)))) fun st2 h2 ↦ ?_
   obtain ⟨g2, hA2⟩ := hB _ st2 h2 (key h2).2
   refine Eventually.bind (X64.Conf.fix_run (tabs_run hp he hI hset.toCallR hcpy.toCallR hA2) (key h2).1) fun st3 ⟨h3, hd3⟩ ↦ ?_
   rcases h3 with h3 | ⟨g3, hA3⟩
   · exact .done _ (.inr (.inr h3))
   refine Eventually.bind (X64.Conf.fix_run (tabDone_call hp he hI hA3) hd3) fun st4 ⟨⟨σ', hM4, hB4⟩, _⟩ ↦ ?_
-  refine Eventually.bind (hM4.run he trivial (fun _ _ ↦ trivial) hmal) fun st5 h5 ↦ ?_
+  refine Eventually.bind (hM4.run he trivial rfl hmal (Nat.le_trans (by decide) (Nat.le_mul_of_pos_right entryBytes (Nat.pos_of_mul_pos_left hM4.pos)))) fun st5 h5 ↦ ?_
   obtain ⟨g5, hA5⟩ := hB4 _ st5 h5 (key h5).2
-  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp (fun h ↦ h.post trivial) .inr
+  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp (fun h ↦ h.out trivial fun _ _ h ↦ h) .inr
+
+/-- The same with the shorter result. -/
+theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
+    {ws : List E} {m0 : MachineData} (hpre : NewPre rt S σ ws m0) : Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ ws m0 st.data) ∨
+      (AtStop st ∧ ¬ (ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)) ∨ ClaimNull (nullCalls k) st) ⟨m0, Kraken.label! newLabel⟩ :=
+  (new_ends_out hp hmal hset hcpy hpre).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩
 
 /-- **`BitFold::new` meets its contract**, the runtime's `malloc`, `memset` and `memcpy` meeting theirs. -/
 theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)

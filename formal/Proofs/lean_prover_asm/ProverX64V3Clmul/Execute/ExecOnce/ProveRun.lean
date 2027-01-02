@@ -266,7 +266,7 @@ theorem run_passes_of_started_in_with {μ : ChainKind} {md : ProverX64V3Clmul.Ex
     have hK := hk.state I hxo hMx
     exact ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, hk.blocks, hK.laterCalls I hxo hk.live hk.got⟩
   · intro D σ0 program bl0 m0 m1 y es A hs hld hE hR hser
-    obtain ⟨σ', m1', m', L', d, Z, hM, hup, hnew, hfr⟩ := hR
+    obtain ⟨σ', m1', m', L', d, Z, hM, hup, hnew, -, hfr⟩ := hR
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv A.made hex)
     have hN0 : PoolUninit m0.dmem → SetupsEnd Et Ep b.rt tb off := fun hu ↦ hN (Classical.byContradiction fun hn ↦ by
       obtain ⟨_, _, h, -⟩ := vocab_iff.1 A.shared.shared.1

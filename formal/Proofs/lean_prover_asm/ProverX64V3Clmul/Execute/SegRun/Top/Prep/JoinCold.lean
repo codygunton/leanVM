@@ -106,7 +106,7 @@ theorem launch_joined_start_at_call {Stp J : MachineState → Prop} {W : BitVec 
         exact h1⟩
   refine ⟨s', e, σ1, p', wp, ho, hWp, _, rfl, rfl, h.at', K, ?_⟩
   exact (lock_joined_at (c := coldCtx c (coldPlace σ1 (c.σ0.tls 0) p' wp off Sd) σ1 (coldLines line) (bl ++ own) tb st1.data.dmem) (P := coldPlace σ1 (c.σ0.tls 0) p' wp off Sd)
-    (l := coldLines line) hJ (hr K) hp (h.launch.fresh K.entry K.start) hcnt K.pool K.held.wr (fun _ ↦ K.held.fit) h.wit hSd hbud hdr (fun q hq ↦ ro_quiet K.start K.pool K.held rfl (K.roOff hR) hq)
+    (l := coldLines line) hJ (hr K) hp (h.launch.fresh K.entry K.start) hcnt K.pool K.held.wr (fun _ ↦ ⟨K.held.fit, K.held.named⟩) h.wit hSd hbud hdr (fun q hq ↦ ro_quiet K.start K.pool K.held rfl (K.roOff hR) hq)
     (fun ctrl h1 h2 q hq ↦ (h.quiet q (h.empty ctrl h1 h2 q hq)).1) (fun q hq ↦ K.pool.ctx.stat (.inl (.inl hq))) (h.rbx.trans hbx) h.at'.1).mono
     fun _ h1 ↦ h1.imp_right (·.from fun hl ↦ hl.kept h.links)
 

@@ -189,7 +189,7 @@ abbrev AtF (F k S : Nat) (xs : List T) (m0 : MachineData) (c : Cut2) (P : (Nat �
 /-- Where the function ends: the slice a sorted permutation, by `Le`. -/
 abbrev DoneL (rt : Runtime) (S : Nat) (σ : RtState) (Le : T → T → Prop) (xs : List T) (m0 : MachineData) :
     MachineState → Prop :=
-  Done rt S σ PairAt 16 (List.Pairwise Le) xs m0
+  DoneS NoStop rt S σ PairAt 16 (List.Pairwise Le) xs m0
 
 /-- The slice's length bound, elements of `16` bytes. -/
 theorem len59 (hpre : SortPre rt S σ PairAt 16 21 xs m0) : xs.length < 2 ^ 59 := by

@@ -293,13 +293,14 @@ structure EntryBase [Host] (c : Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop
   df : c.m0.df = false
   jt : JumpTableAt c.m0.dmem c.k
   noWrap : ∀ o ∈ c.objs, NoWrap o.1 o.2
-  apart : c.objs.Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
+  /-- But for an empty buffer: the caller may pass any address with the capacity `0`. -/
+  apart : (c.objs.filter (0 < ·.2)).Pairwise fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
   notOwn : ∀ o ∈ c.objs, ∀ i < o.2, ¬ c.σ₀.own (o.1 + BitVec.ofNat 64 i)
   gotApart : ∀ o ∈ c.objs, GotApart o.1 o.2
   /-- The hint map drop's jump table `.LJTI11_0` placed, apart from the objects written, none of
   the runtime's memory nor of its GOT slots. -/
   hintsJt : HintsJtAt c.m0.dmem
-  hintsJtApart : ∀ o ∈ c.written, Apart o.1 o.2 c.hjt 64
+  hintsJtApart : ∀ o ∈ c.written, 0 < o.2 → Apart o.1 o.2 c.hjt 64
   hintsJtOwn : ∀ i < 64, ¬ c.σ₀.own (c.hjt + BitVec.ofNat 64 i)
   hintsJtGot : GotApart c.hjt 64
   areas : ∀ p, R p → ¬ InRange c.outp 32 p ∧ ¬ InRange c.buf c.cap p ∧

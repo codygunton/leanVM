@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.PoolStays
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.LockJob
 import ProverAsm.Contract.Prove.HoldShared
 import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Closure.Facts
@@ -54,6 +55,8 @@ structure JobDone [Kraken.Labels] (rt : Runtime) (c : Call) (V : ExecVocab) (Fd 
   topo : TopoIs d1.dmem m.dmem
   /-- `POOL` is as before the job. -/
   pool : ∀ q, InRange (addrOf poolLabel) 16 q → m.dmem.get? q = d1.dmem.get? q
+  /-- The workers' address in a pool that is set up is as before the job. -/
+  workers : WorkersStay d1.dmem m.dmem
 
 end
 
@@ -393,7 +396,7 @@ theorem site_done (he : Entry c) (R : RealAt rt c tb off Sh r1 H1 d1.dmem) (A : 
     obtain ⟨i, hi, rfl⟩ := frees_warm ready2 hn.2.1 hT hb
     exact .inr fun j hj ↦ src (rm (g3 i hi _ (inRange_add hj)))
   refine ⟨vocabMem tb (LinesMoved M sc.lines l1 T) t', bs, hs', ⟨fun b hb ↦ ?_, ⟨W, mv⟩, hrt2, vocab_iff.2 ⟨_, t', hv2, fun _ ↦ Iff.rfl⟩, freesV, wrs, next, nextF, fun q hq hf ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_,
-    NB.nodup, fun b hb ↦ ?_, hperm, fun t ht ↦ ?_, fun q h1 h2 h3 h4 h5 ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩⟩
+    NB.nodup, fun b hb ↦ ?_, hperm, fun t ht ↦ ?_, fun q h1 h2 h3 h4 h5 ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, .of_ready (fun _ ↦ hn.2.2.1) (fun _ ↦ ready2) hn.2.2.1.1.1⟩⟩
   · obtain ⟨i, hi, h0, rfl⟩ := hb
     have hx : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 (lineBlock (sc.lines i)).1 :=
       ProverAsm.Runtime.inRange_self (Nat.mul_pos (by decide) h0)

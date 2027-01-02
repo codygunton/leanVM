@@ -231,7 +231,7 @@ before give `DecNeed`. -/
 theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem → DecNeed a S σ0 m0 σ g md)
     (hrt0 : RtPre rt S σ0 m0) {g : Nat → BitVec 64} {d : MachineData} (h : PD rt S σ0 m0 a X g d) :
     PDec rt S σ0 m0 a 0 g d := by
-  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin⟩, hsd, hLc, h34, h35, h36⟩ := h
+  obtain ⟨hdf, hag, σ, Lc, Lo, ⟨hrt, hk0, hsn, hbl, hin, -⟩, hsd, hLc, h34, h35, h36⟩ := h
   rw [hLc, List.nil_append] at hsn hbl
   obtain ⟨w, beta, zeta, sp, bytes, hM, hS, hT, hL⟩ :=
     decNeed_of_snap hX (fun _ hp => below_entry hrt0 hp) hsn
@@ -242,7 +242,7 @@ theorem pdec_init {X : XFacts} (hX : ∀ g σ (md : MachineData), X g σ md.dmem
     hT.weaken fun _ hq => hq.elim (fun hb => .inr (by simpa [noW, hcw] using hb)) .inl,
     by rw [noW, hcw]; exact wFree_nil, by rw [noW, hcw]; exact hbl.widen,
     ⟨by rw [h36]; rfl, Nat.zero_le _, .inl rfl, fun i h => absurd h (Nat.not_lt_zero _), fun _ => h35⟩,
-    fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd l hl, fun _ => hsd 0 (by decide)⟩
+    fun l hl => absurd hl (Nat.not_lt_zero _), fun l _ hl => hsd.side hl, fun _ => hsd.side (by decide)⟩
 
 /-- **The facts in a state with the same memory and direction flag**: `PSide` reads nothing else, when its own
 facts `Q` do not. -/

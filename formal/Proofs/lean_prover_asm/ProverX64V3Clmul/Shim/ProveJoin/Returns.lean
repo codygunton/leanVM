@@ -8,18 +8,20 @@ import ProverAsm.Contract.Prove.Handoff.FromProve
 import ProverAsm.Heavy
 
 /-!
-# C11.06 and C11.07 for Prove, the whole call, from the part that is open (x86-64)
+# C11.06 and C11.07 for Prove, the whole call, from its middle (x86-64)
 
-**The middle of the prover has no proof yet.** It is here as two premises on one execution:
+**The middle of the prover is here as two premises on one execution:**
 
-- **`BuildToOod`**: from the build's start (118 of `prove_execution`) to the end of `ood_sample` (3748). Its parts are proved, but not yet on one given execution;
-- **`OodToReturn`**: from 3748 to the return of `cpu::prove`, with a proof or with the error of the grind. This is the bus, the tables, KECCAK, the opening and `into_proof`.
+- **`BuildToOod`**: from the build's start (118 of `prove_execution`) to the end of `ood_sample` (3748). Proved in `BuildToOod.lean` (`build_to_ood`);
+- **`OodToReturn`**: from 3748 to the return of `cpu::prove`, with a proof or with the error of the grind. This is the bus, the tables, KECCAK, the opening and `into_proof`. **It has no proof yet.**
 
 With them, **`ProveReturnsClassified`** (C11.06) and **`ProveAbiFrame`** (C11.07) say of each execution of a legal call that Prove returns with a cause and keeps the caller's state, or that it is at an end with a name.
 
-**A premise is no proof**: the two rows are open until both premises have one. What `ErrorReturns.lean` lists as open is open here too.
+**A premise is no proof**: the two rows are open until `OodToReturn` has one. What `ErrorReturns.lean` lists as open is open here too.
 
 **Each premise speaks of a place of an execution that started at Prove's entry**, and not of any state with the facts that are listed. So a fact that is missing in the list makes a premise harder to prove, but not false.
+
+**The C library's own abort** (`LibAbort`): a claim of a job registers a destructor, and the library ends the process where it has no memory for the record.
 
 **Many threads** (`ManyThreads`): no contract bounds the count of threads. With `2 ^ 56` or more the code can stop at an overflow of a capacity, which is none of the ends of `StopAt`, so this is an end beside them.
 -/
@@ -54,15 +56,15 @@ def CoreBack [Host] (b : Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Pr
     ((∃ bytes, proveBytes C x.prog x.input program program.decoded.witness x.rho = .ok bytes) ∨ proveBytes C x.prog x.input program program.decoded.witness x.rho = .error .grindFailed ∧ x.proof = none) ∧
     CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (callMem tb M t m.dmem) m f.data
 
-/-- **Premise 1, open on one execution: from the build's start to the end of `ood_sample`**, or to an end with a name. -/
+/-- **Premise 1, proved by `build_to_ood`: from the build's start to the end of `ood_sample`**, or to an end with a name. -/
 def BuildToOod [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
-    ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j ∨ ManyThreads r j)
+    ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j ∨ LibAbort (r j) ∨ ManyThreads r j)
 
 /-- **Premise 2, open: from the end of `ood_sample` to the return of `cpu::prove`**, or to an end with a name. -/
 def OodToReturn [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z j, OodPlace r b x R M t tb off kp ke i c σ program bl m z j →
-    ∃ f, j ≤ f ∧ (CoreBack b tb off M t x σ program m (r f) ∨ StopAt r b tb off V eno f ∨ ManyThreads r f)
+    ∃ f, j ≤ f ∧ (CoreBack b tb off M t x σ program m (r f) ∨ StopAt r b tb off V eno f ∨ LibAbort (r f) ∨ ManyThreads r f)
 
 /-- **Why Prove returned at the place `n`, after a run whose stack fits.** -/
 inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : Nat) : Prop
@@ -77,11 +79,11 @@ inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : N
 /-- C11.06, Prove · **Each execution of a legal call comes to a return with its cause, or to an end with a name.** No way has the status 1 or 2. -/
 def ProveReturnsClassified [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno →
-    ∃ n, (BackFrom b.m0 (r n) ∧ (ErrorWay r b tb x n ∨ LateWay r b x n)) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n
+    ∃ n, (BackFrom b.m0 (r n) ∧ (ErrorWay r b tb x n ∨ LateWay r b x n)) ∨ StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n
 
 /-- C11.07, Prove · **Each execution of a legal call comes to a return that keeps the caller's state, or to an end with a name.** -/
 def ProveAbiFrame [Host] : Prop :=
-  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∃ n, ProveReturned b tb off M t (r n) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n
+  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∃ n, ProveReturned b tb off M t (r n) ∨ StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n
 
 end
 
@@ -108,7 +110,7 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
       (proveBytes C x.prog x.input program program.decoded.witness x.rho) rbl := by
     obtain ⟨_, _, _, _, _, _, _, -, -, -, rbl, hr, -⟩ := hf
     exact ⟨rbl, hr⟩
-  obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := B.call.known
+  obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩ := B.call.known
   obtain ⟨n, hfn, ⟨h1, h2, h3, h4, -, h6⟩, ⟨hrate, hb, r', rfl, hr, hw⟩, ⟨_, _, _, k⟩, -, hs⟩ := (return_from_ret_kept (Q := fun _ ↦ True) P.legal P.objects P.link.path P.entry hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1
     Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 (fun h ↦ ⟨h, trivial⟩) ⟨f1, f2, hf⟩).along_trace P.trace rfl
@@ -139,7 +141,7 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
 
 /-- **Both halves at one place, from the two premises.** -/
 theorem prove_returns (h1 : BuildToOod) (h2 : OodToReturn) (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) :
-    ∃ n, ((ErrorWay r b tb x n ∨ LateWay r b x n) ∧ ProveReturned b tb off M t (r n)) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n := by
+    ∃ n, ((ErrorWay r b tb x n ∨ LateWay r b x n) ∧ ProveReturned b tb off M t (r n)) ∨ StopAt r b tb off V eno n ∨ LibAbort (r n) ∨ ManyThreads r n := by
   rcases prove_errors P with ⟨n, h | h | ⟨i, c, σ, program, bl, m, B⟩⟩
   · exact ⟨n, .inl ⟨.inl h.1, h.2⟩⟩
   · exact ⟨n, .inr (.inl h)⟩

@@ -174,6 +174,16 @@ theorem frame_cov [Kraken.Labels] {F : Nat} {E E' : Env} {b : BitVec 64} {a : Bi
 theorem lim_small : ∀ j < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32 (BitVec.ofNat 64 j) (BitVec.ofNat 64 j))
     (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 127 := by decide
 
+set_option maxRecDepth 20000 in
+theorem lim_few : ∀ n < 202, (BinOp.apply .xor .W32 (BinOp.apply .add .W32 (UnOp.apply .clz .W64 (BinOp.apply .or .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1))) (UnOp.apply .clz .W64 (BinOp.apply .or .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1))))
+    (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 14 := by decide +kernel
+
+/-- **The quicksort's limit for at most `201` elements** is at most `14`. -/
+theorem lim_le_few [Kraken.Labels] {n : Nat} (hn : n ≤ 201) (E : Env) (h : E.vars 4 = BitVec.ofNat 64 n) : (limS.eval E).toNat % 2 ^ 32 ≤ 14 := by
+  show (BinOp.apply .xor .W32 (BinOp.apply .add .W32 (UnOp.apply .clz .W64 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1))) (UnOp.apply .clz .W64 (BinOp.apply .or .W64 (E.vars 4) (BitVec.ofNat 64 1)))) (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 14
+  rw [h]
+  exact lim_few n (by omega)
+
 /-- The quicksort's limit is at most `127`. -/
 theorem lim_le [Kraken.Labels] (E : Env) : (limS.eval E).toNat % 2 ^ 32 ≤ 127 := by
   have key : ∀ c : BitVec 64, c.toNat < 64 →

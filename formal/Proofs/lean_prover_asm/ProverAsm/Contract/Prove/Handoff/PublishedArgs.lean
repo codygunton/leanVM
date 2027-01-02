@@ -68,7 +68,7 @@ variable [Kraken.Labels] {σ : RtState} {w d d' : DataMem} {H : BitVec 64 → Pr
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.TablesKept.powers (h : TablesKept w σ d H) (hT : GPowTablesAt σ d) : PowersKept σ w d := by
   intro hb
   have hb2 : TablesBuilt w := hb.2
-  obtain ⟨k1, -⟩ := h hb2
+  obtain ⟨k1, -⟩ := h.1 hb2
   have same : ∀ i < 56, d.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) = w.get? (addrOf gPowTablesLabel + BitVec.ofNat 64 i) := fun i hi ↦
     (k1 _ (Or.inl (inRange_offset hi))).2
   have hw : ProverAsm.Runtime.WordAt d (addrOf gPowTablesLabel + 48#64) 4 0 := by
@@ -150,14 +150,15 @@ theorem tables_at69 {w : DataMem} {L : List HeapBlock} (h : ProveExecutionFreedP
   have hd := (readyVocab tb cell off σs ms).whole.Sh.step hs.1 ⟨rfl, rfl⟩ (run_at69 h hL hA).pre.2.2.2.1.2.2.1 same
     (fun p hp ↦ ((readyVocab tb cell off σs ms).whole.Sh.off hs.1 p hp).2.1) (fun _ hb _ ↦ hb) fun _ hb ↦ .inl hb
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 hd
-  refine TablesKept.powers (H := H) (fun hb ↦ ⟨fun p hp ↦ ⟨((hk hb).1 p hp).1, (same p ((hk hb).1 p hp).1).trans ((hk hb).1 p hp).2⟩, (hk hb).2⟩) hv.ready.tables
+  refine TablesKept.powers (H := H) ⟨fun hb ↦ ⟨fun p hp ↦ ⟨((hk.1 hb).1 p hp).1, (same p ((hk.1 hb).1 p hp).1).trans ((hk.1 hb).1 p hp).2⟩, (hk.1 hb).2⟩, hk.2.step same⟩ hv.ready.tables
 
 /-- **A `TABLES` that is in the shared memory at `prove_execution`'s entry** is in it at 118. -/
 theorem At118At.tables {w : DataMem} {V : ExecVocab} {L : List HeapBlock} (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (h : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) (hs : SharedAt V (S + hF.P + 8) σ H L mx) (hk : TablesKept w σ mx.dmem H) :
-    TablesKept w σ1 m1.dmem H := fun hb ↦ by
+    TablesKept w σ1 m1.dmem H := by
   have Q := h1.quiet_mem (X := H) h fun q hq ↦ ⟨(V.Sh.off hs.1 q hq).1, (V.Sh.off hs.1 q hq).2.1, (hs.2 q (.inl hq)).1⟩
-  obtain ⟨k1, k2⟩ := hk hb
+  refine ⟨fun hb ↦ ?_, hk.2.step Q.same⟩
+  obtain ⟨k1, k2⟩ := hk.1 hb
   refine ⟨fun p hp ↦ ⟨(k1 p hp).1, (Q.same p (k1 p hp).1).trans (k1 p hp).2⟩, fun b hm ↦ ⟨Q.keep b (k2 b hm).1 ?_, (k2 b hm).2⟩⟩
   have h0 := inRange_self (a := b.1) (k2 b hm).2
   exact ⟨b.1, (k1 _ (.inr ⟨b, hm, h0⟩)).1, h0⟩

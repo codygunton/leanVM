@@ -150,7 +150,6 @@ theorem proveInput_dmem [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x x' : ProverAsm
   out := I.out
   buf := I.buf
   outWrap := I.outWrap
-  empty := I.empty
   got := I.got
   live := I.live
 

@@ -1,3 +1,4 @@
+import ProverX64V3Clmul.Shim.ProveJoin.BusTables.Forms
 import ProverAsm.Bus.X64.Balance.Stages
 import ProverAsm.Bus.X64.Balance.Bounded
 import ProverAsm.Model.OrchA.BusFollows
@@ -146,9 +147,6 @@ theorem sideForms_ok {a : BalanceArgs} {s : BusState} (hB : ∃ hs rs, busBlocks
   · exact h3
 
 /-! ## The sum -/
-
-/-- One form added to the running one: coefficients pointwise, the products appended, the constants added. -/
-def addForm (f g : BusForm) : BusForm := ⟨Array.zipWith (· + ·) f.coeffs g.coeffs, f.prods ++ g.prods, f.constant + g.constant⟩
 
 /-- Side `l`'s form of table `t`. -/
 def sideForm (a : BalanceArgs) (s : BusState) (l t : Nat) : BusForm := (sideForms a s l).getD t ⟨#[], [], 0⟩

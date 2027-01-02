@@ -103,13 +103,21 @@ theorem LoopInv.fail_head {s : LS} {m : MachineData} (hI : LoopInv c a s m)
 
 /-! ## Stage A: the halt test (`hwA`) -/
 
+/-- **The head fails** after `n` steps: past the last slot, at the step limit, or the segment given up. -/
+@[expose] def HeadFails (c : Ctx) (a : Start) (n : Nat) : Prop :=
+  ∃ s : LS, Rel c a s ∧ s.r.steps = n ∧ (c.plan.prog.size - 1 < s.r.pc ∨ ProverAsm.Model.Execute.maxSteps ≤ s.r.steps ∨ s.mem.seg.abandoned = true)
+
+/-- **The head ends the walk** after `n` steps: at the halt, or at the stop. -/
+@[expose] def HeadEnds (c : Ctx) (a : Start) (n : Nat) : Prop :=
+  ∃ s : LS, Rel c a s ∧ s.r.steps = n ∧ (walkHead c.plan s.r = .ok true ∨ reached (segInterp c.plan) c.stop (xOf a s) = true)
+
 /-- **The halt test** (`hwA`, from `.LBB520_1`, 123): the halt to the write-back, `HaltOutsideMain`
 through `ExecError::new` to the error exit, else on to 131. -/
-theorem head_a (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) (hE : ExecErrorNewE E c.rt c.hS) {n : Nat} {s : LS}
+theorem head_a (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} (hE : HeadFails c a n → ExecErrorNewE E c.rt c.hS) {s : LS}
     {st : MachineState} (hI : LoopInv c a s st.data) (hn : s.r.steps = n)
     (hrbp : (reg st.data .rbp).toNat % 2 ^ 32 = s.r.pc) (hr10 : reg st.data .r10 = c.sa)
     (hpc : st.pc = Host.addrOf (k + 123)) (hrax : (reg st.data .rax).toNat % 2 ^ 32 = s.r.fp) :
-    Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
+    Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
       At131 k c a n st) st := by
   have hon := hI.on
   have hLI := hI.loopIn hCI
@@ -140,16 +148,17 @@ theorem head_a (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code
   have herr : ∀ st', c.plan.prog.size - 1 < s.r.pc →
       Match env hwA.S0 st'.data →
       Stop.Ok env k st' (.call execErrorNewLabel 10533) →
-      Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
+      Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
         At131 k c a n st) st' := fun st' hgt hm' hpc' ↦
-    (head_err hR hF hpl hE hLI hon hI.acc.toAcc hI.model.own (hI.fail_head hgt) hm' hpc' hwA_S0 (by decide)
-      (by decide) hwE1_leaves hwE1_S0).monoR fun _ h ↦ h.elim (fun h ↦ .inr (.inl h))
-        fun h ↦ .inr (.inr (.inl h))
+    have hf : HeadFails c a n := ⟨s, hI.model.rel, hn, .inl hgt⟩
+    (head_err hR hF hpl (hE hf) hLI hon hI.acc.toAcc hI.model.own (hI.fail_head hgt) hm' hpc' hwA_S0 (by decide)
+      (by decide) hwE1_leaves hwE1_S0).monoR fun _ h ↦ h.elim (fun h ↦ .inr (.inl ⟨hf, h⟩))
+        fun h ↦ .inr (.inr (.inl ⟨hf, h⟩))
   -- On to 131: the model's head test `false`.
   have hgo : ∀ st', s.r.pc ≤ c.plan.prog.size - 1 →
       ¬ (s.r.pc = c.plan.prog.size - 1 ∧ s.r.fp = 0) → Match env hwA.S1 st'.data →
       st'.pc = Host.addrOf (k + 131) →
-      Eventually E.tr (fun st ↦ ExitSt k c a st ∨ ErrSt k c a st ∨ E.Stp st ∨
+      Eventually E.tr (fun st ↦ (HeadEnds c a n ∧ ExitSt k c a st) ∨ (HeadFails c a n ∧ ErrSt k c a st) ∨ (HeadFails c a n ∧ E.Stp st) ∨
         At131 k c a n st) st' := fun st' hle hnh hm' hpc' ↦ by
     obtain ⟨⟨hmem, hrsp, hr15, hr10S, -⟩, hrbpS⟩ := hwA_S1
     obtain ⟨hI', -⟩ := hI.quiet hwf hm' hmem hrsp hr15 rfl
@@ -174,7 +183,7 @@ theorem head_a (hR : E.Ok) (hF : E.Full) (hCI : CallIn E c a) (hpl : Placed code
     have h2' : s.r.fp = 0 := by simpa using h2
     obtain ⟨hmem, hraxS, hrbx, hrcx, hrsp, hr15⟩ := hwA_S2
     obtain ⟨hI', -⟩ := hI.quiet hwf hm' hmem hrsp hr15 rfl
-    refine .done _ (.inl (exitSt_of hI' hpc' (Walk.halt (walkHead_halt h1' h2')) ?_ ?_ ?_))
+    refine .done _ (.inl ⟨⟨s, hI.model.rel, hn, .inl (walkHead_halt h1' h2')⟩, exitSt_of hI' hpc' (Walk.halt (walkHead_halt h1' h2')) ?_ ?_ ?_⟩)
     · rw [show reg st'.data .rax = _ from hm'.regs _ _ hraxS, h1']; exact hLn
     · rw [show reg st'.data .rcx = _ from hm'.regs _ _ hrcx, h2']; rfl
     · rw [show reg st'.data .rbx = _ from hm'.regs _ _ hrbx]; rfl
@@ -243,7 +252,7 @@ theorem atv_eq_zero {d : DataMem} (hP : PlanAt c.LK.HintAt c.LK.OpAt d c.pl c.ph
 `at[pc]` into EAX; no list or `Stop::Never` on to 175 (the stop not reached), `Stop::First` to
 146, `Stop::At` to 163; `at` has an entry of each pc, so its bound does not panic. -/
 theorem head_b (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {n : Nat} {st : MachineState} (h : At131 k c a n st) :
-    Eventually E.tr (fun st ↦ E.Stp st ∨
+    Eventually E.tr (fun st ↦ False ∨
       HeadMid k c a 175 n (fun s ↦ reached (segInterp c.plan) c.stop (xOf a s) = false) st ∨
       HeadMid k c a 146 n (fun s ↦ c.stop = .first ∧ ∃ l, c.plan.lists s.r.pc = some l) st ∨
       HeadMid k c a 163 n (fun s ↦ (∃ p q r, c.stop = .at p q r) ∧
