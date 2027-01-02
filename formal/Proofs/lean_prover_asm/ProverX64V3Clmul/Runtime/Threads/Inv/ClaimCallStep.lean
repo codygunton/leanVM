@@ -88,8 +88,11 @@ theorem callBack_of {rt : Runtime} {off tb : BitVec 64} {S S' : Nat} {R W : BitV
   · exact hsv.2 q (fun h ↦ h.elim (hnot g'' hok'' q hq) id) (by show (d.get? q).isSome; rw [hag q hq]; exact hm)
 
 /-- **A segment of a claim's walk is a run within a rely** (`Site.eventually_runStepIn`'s argument, for
-`ClaimStep`): an instruction step by `Lift.stepA_of_acc`, a memory call by `stepAt_mem` and `atomAt_mem`; the other
-one-step calls of a segment (`calloc` taken as a leaf, `Once::call`) by their own `StepA` (`hleaf`, `honce`: owed). -/
+`ClaimStep`): an instruction step by `Lift.stepA_of_acc`, a memory call by `stepAt_mem` and `atomAt_mem`; `calloc`
+taken as a leaf by its own `StepA` (`hleaf`: owed, its null return the end that takes no byte,
+`ClaimSafe.alloc_end0`); `Once::call` as a RUN of `StepA`
+steps to its post (`honce`: owed, from `Once::call`'s walks, `OnceCallWalk`, and the closure's steps). `Once::call` is
+the program's code, many instructions, so one `StepA` (one move) cannot reach its return. -/
 theorem claimSteps_stepA {rt : Runtime} {tb : BitVec 64} {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop}
     {Lg : G → Prop} (hC : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
@@ -99,7 +102,8 @@ theorem claimSteps_stepA {rt : Runtime} {tb : BitVec 64} {F : BitVec 64 → Prop
     (hF : ∀ q, F q → ¬ Wr q)
     (hleaf : ∀ s post, LeafCallIn rt Rd Wr s post → ¬ MemCallIn rt Rd Wr s post →
       Lift.StepA lib Call Spawn tb F Wr Rd R Lg s post)
-    (honce : ∀ s post, OnceCallIn Host.exe rt Rd Wr s post → Lift.StepA lib Call Spawn tb F Wr Rd R Lg s post)
+    (honce : ∀ s post, OnceCallIn Host.exe rt Rd Wr s post →
+      Eventually (Lift.StepA lib Call Spawn tb F Wr Rd R Lg) post s)
     {Q : MachineState → Prop} {s : MachineState} (h : Eventually (ClaimStep lib Host.exe rt Rd Wr) Q s) :
     Eventually (Lift.StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
   induction h with
@@ -112,7 +116,7 @@ theorem claimSteps_stepA {rt : Runtime} {tb : BitVec 64} {F : BitVec 64 → Prop
       · exact .step s mid ⟨Site.stepAt_mem hC hA hlibM hsp hAg hM hRo hW (fun q _ ↦ Site.mem_allAddrs q) hF hm,
           Site.atomAt_mem hC hA hlibM hAg hm⟩ ih
       · exact .step s mid (hleaf s mid hs hm) ih
-    · exact .step s mid (honce s mid hs) ih
+    · exact eventually_trans _ _ _ _ (honce s mid hs) ih
 
 /-- **A claim's `__tls_get_addr` as a move**: the walk's state `st` is at the stub `__tls_get_addr@PLT`, whose jump
 through the GOT slot (an instruction step) brings the thread to the library's entry with `st`'s registers. From there,

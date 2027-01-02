@@ -145,9 +145,12 @@ x86 side:
      resetting the run's state to the thread's own (`hcallRun`: the next segment's run; `hcallH`: the held bytes),
      `hpost` at `take` only.
    Findings that shape the rest:
-   - Lift's `StepAt` does NOT fit the allocator: its library case asks an end that takes no byte (for progress), and
-     `AllocCalls` gives no such end (its one sure end may be a success). So the claims' calls go through `Moves` (the
-     `moves_*` lemmas) and the invariant gives progress (no buffer names a library byte, so `gives` never blocks).
+   - (Corrected, PoolInv16.) The claims' calls go through `Moves` (the `moves_*` lemmas). Progress does NOT come from
+     the invariant: a buffer CAN name a library byte (a claim that wrote its block and freed it keeps its entries),
+     so `gives` can hold back an end that takes that block. It comes from an end that takes no byte: every
+     allocation may fail, and its null return at the library's state unchanged is an allowed end (`ClaimSafe`:
+     `alloc_end0`, `alloc_end12`; `free` and `__cxa_thread_atexit_impl` keep every library byte). So `StepAt`'s
+     library clause does fit the allocator (for `hleaf`'s `calloc`, with that end).
    - A call's end must reset the sequential state to the thread's own (`claimsB_of`): a rely-related end loses the
      new block's bytes (`NewBlock` asks them mapped, calloc/realloc their contents).
    - `Gen.Claims.start` gives `Prog .. H` for EVERY `H`: so `Prog` can only ask `InWords bs ⊆ H` (not `=`).
@@ -368,6 +371,24 @@ x86 side:
      at W 173; its callee's phase is `O`'s, read at the return place), `own` at 75/102, `rqOff`/`nowRo` on x86 (item
      3; W touches no slot +0..15 but at the start: LOADS.md), the claims' rely over `ro`, then the start ghost (item
      2, limit 700).
+4k. **PoolInv16: `safe` at a claim's segment end (`ClaimSafe.lean`).** `step_of_noTake` (a library call with an end
+   that takes no byte is a step of a running thread with an empty buffer, whatever the other buffers hold);
+   `callRet`, `alloc_end0`/`alloc_end12` (null / `ENOMEM` returns), `noTake_malloc/calloc/memalign/realloc/free/dtor`
+   (at the thread's view from the walk's facts, as `moves_*` take them; label distinctness from `StartApart`);
+   `claimCall_step` (every `ClaimCall` end out of `Once::call`: a step, a `pause` going on, or `InstrEnd`);
+   `ClaimEnd` (x86 `Qc`: stop, a non-`Once` call with `k < n` ends left, the claim's end), `claim_safe` (with
+   `prog_enabled`, strong induction on the ends left: a step, or the walk's state at a stop, at the claim's return, or
+   at an `InstrEnd`); `endStop_view` (a stop of the walk's state is the thread's, the return slot read alike).
+   - **FOUND UNSATISFIABLE (Main told): `claimSteps_stepA`'s `honce`** asked `Once::call` as ONE `StepA` (one move);
+     it is the program's code. Now a RUN (`Eventually StepA`), composed by `eventually_trans`; `ClaimEnd` has no end in
+     `Once::call`'s code (`NotOnce`), so `claimsB_of`'s `hcallRun` is never asked at a `Once` end (the run goes
+     through it, the count of ends left falling by more than one).
+   - OWED: `honce` itself (an access-bounded run of `Once::call` from `OnceCallWalk`'s region walks and the closure's
+     `step0In` steps); `hrun` (the walk as a run to `ClaimEnd`: `claimSteps_stepA` plus the `Once` ends as runs);
+     `InstrEnd`'s step (the PLT stub's jump, an atomic instruction: one-step tasks); `hblk` (a held block live, mapped,
+     not wrapping, off the stack: `others_keep_live`, `NewBlock`), `hout` (`posix_memalign`'s out word mapped, off the
+     GOT); at the claim's return the thread is at `drain`'s place after the call (D 57 / D 93), `take` by O (`hthT`).
+
 4j. **PoolInv15.** Three fields FOUND FALSE (Main told, approved), fixed:
    - **F1 (Gen): `Classified.smv`'s `th` part** (th kept by EVERY move from EVERY state) cannot hold for any `th` that
      binds a frame: `Priv.sm` asked `th` at every thread's state, claims included, and a claim's move whose target
@@ -411,6 +432,43 @@ x86 side:
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
+
+## One-step tasks
+
+The last group of the plan owner's order (by risk: these go to cheaper agents). Each is one step from an invariant
+state, on the concrete `x64Cls`; none may add a `Cls`/`Gen` field (ask Main first) or an assumed per-moment fact.
+
+- `ev_store57` (`Classified.ev` at W 57, the frame store `[rsp+64] := r13`, idle to idle), `ClassifyLoop.lean`:
+  `ph_at`, `loopOk_of`, `frame_agree`, `frR_of`, `recOf_of`, `cntIn_of`, `LoopTh`, `Classify.quiet_moves`/
+  `store0_moves`' walk, `moves_view`; a lemma that the loop's facts survive a change of one frame word off
+  `[rsp+8]`, `[rsp+16]`, `[rsp+56]`. ~120.
+- `ev_futex173` (`Classified.ev` at W 173 and at the library's states the futex call passes, idle to idle), new
+  `ClassifyPark.lean`: `ParkFact` (stage `FutexWaitPre`), `lib_moves_within`, `inc_step`, `Woke.resume_of`, `LibModel`'s
+  futex contract, `x64Lg`; O's `ph` at a library state is the caller's. ~200.
+- `own_xchg75`, `own_xchg102` (`Classified.own`, `ownE` at W 75/102), `ClassifyLoop.lean`: `LoopTh`'s slot
+  (`[rsp+56] = 3 i`), `RoAg (C.roOf p)` (`[p+576] = L.wp` from `m0`), `x64Own`'s slot disjunct (add slot `i` + 16),
+  `x64Own_mine`. ~100.
+- `O` (the concrete `Gen.Cls` off the loop: `ph`, `rem`, `wk`, `nul`, `pw`, `th` at `drain`, the dispatch, the start
+  outside the loop, the claims), `Cls.lean`: `EDGES.md`'s D/E tables, `Drain/Steps`, `Drain/Run`'s `Inv.saves`,
+  `ClaimProg`, `NullAt`, `Ow`. ~300.
+- `now_x64`, `nowPv_x64`, `nowRo_x64`, `lw_x64` (`Classified.now`, `nowPv`, `nowRo`, `lw`), `Fields.lean`: `x64Lg`,
+  `x64Lw` (`lw` is `And.left`), `After.now_own`, `AllocCalls` (live blocks, `Img`), `OwnApart (ThreadsOwn L)`,
+  `X64Inst.roF`. ~60.
+- `keepArr_x64` (`WinInst.keepArr`), `Fields.lean`: `keepIdle`'s route (`alloc_keeps`), the futex and start calls'
+  `LibModel` contracts, `NoOwn`. ~60.
+- `rqOff_x64` (`Classified.rqOff`), `ClassifyLoop.lean`: `LOADS.md` (no W/D/E store names slot `+0..15`), `SlotH`,
+  `RqB`, the per-instruction `ev` walks. ~150.
+- the claims' rely over `ro` (`claimsB_of`'s `hrel`/`Claims.frame` with the read-only bytes), `ClaimRun.lean`:
+  `HeldOk.ro_view`, `RoAg`, `Classified.ro`. ~100.
+- `load_unmapped_noStep` (a load of an unmapped byte has no step; discharges `ev_load63`'s `hmap`), `Classify.lean`:
+  Kraken's `nonmem_load` (`AllS` False). ~60.
+- `thv_x64` (`Classified.thv`, per phase move) and `claimsB_of`'s `hthT` (`Claims.th`), `ClassifyLoop.lean`,
+  `ClaimRun.lean`: `LoopTh`, `frame_agree`, `recOf_th`, O's `th` at `drain`. ~200.
+- `passNoExit` (`window_of`'s `hpass`), `After.lean`: `PassOff`, the invariant's phases (`InvW`), `Claims.noPh`,
+  `ClaimTrace`. ~200.
+- `instrEnd_step` (`ClaimSafe.InstrEnd`: the `__tls_get_addr@PLT` jump and an atomic instruction step at the
+  thread's view), `ClaimSafe.lean`: `AllocCall.tls`, `ClaimCall.atomic`'s `step1`/`step1In`, `RoAg` (the GOT),
+  `Lift.stepA_of_acc`, `changed_of`. ~80.
 
 ## The instance's fields (X64Inst, WinInst): status
 
@@ -456,6 +514,9 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 12,831 lines (after `ClaimSafe.lean`, 458, and `honce` as a run); `EDGES.md` 0 edges without an arm,
+`LOADS.md` 0 loads in no class.
 
 `Inv/`: 12,363 lines (after F5); 12,309 after F1-F4 and `ThreadsPassNoExit`; `EDGES.md` 0 edges without an arm,
 `LOADS.md` 0 loads in no class.

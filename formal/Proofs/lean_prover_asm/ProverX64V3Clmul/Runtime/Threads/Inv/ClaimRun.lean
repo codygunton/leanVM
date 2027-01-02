@@ -147,7 +147,9 @@ each `short`, the run's data and rely depending on the blocks `bs` the claim hol
 `prog_step` (the held bytes kept: `hseg`), a move at a segment's end (`Qc .. short bs`, a call) resets the run's state
 to the thread's own (`Rel` reflexive: a rely-related end would lose a new block's bytes), from which the next segment
 runs with the blocks then held (`hcallRun`, given `short` if the move was refused: `moves_malloc`, `moves_tls`,
-`moves_dtor`, `claimSteps_stepA`), and the held bytes follow (`hcallH`). A claim starts holding no block, whatever the
+`moves_dtor`, `claimSteps_stepA`), and the held bytes follow (`hcallH`). No `Qc` end is in `Once::call`'s code (on
+x86 `ClaimSafe.ClaimEnd`, `NotOnce`): a `Once` end is many moves, which the run goes through (`claimSteps_stepA`'s
+`honce`), so one move from it reaches no next segment. A claim starts holding no block, whatever the
 flag; at a step the two runs' held bytes are joined (`HStep.union`); `hend`/`hpost` at `take` only (a call's end is an
 end of the segment's run too). A guarded byte held is a word the claim's state runs (`Ow`): kept inside a segment
 (`hOwSeg`), given by the call that begins a word (`hcallH`); a state that runs a word waits on no futex (`hOwW`) and
