@@ -111,13 +111,13 @@ theorem lan4_of {f : Nat → Sym} {x : BitVec 512} (h : VecOk env (lst4 f) x) : 
     rfl
 
 /-- The lanes of a register as four ghosts. -/
-theorem vecOk_lanes {x : BitVec 512} (h : Lan4 x) (hg : ∀ j < 4, env.vars (i + j) = lane64 x j) : VecOk env (lanes i) x := fun j hj ↦ by
+theorem vecOk_lanes {x : BitVec 512} (h : Lan4 x) (hg : ∀ j < 4, env.vars (i + j) = lane64 x j) : VecOk env (laneVars i) x := fun j hj ↦ by
   by_cases h4 : j < 4
   · rw [← hg j h4]
     obtain rfl | rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
     all_goals exact var_eval.symm
   · rw [h j (by omega) hj]
-    unfold vlaneAt lanes
+    unfold vlaneAt laneVars
     rw [List.getD_eq_default _ _ (by simpa using h4)]
     simp only [Sym.eval]
     rfl
@@ -197,10 +197,10 @@ theorem blk_data (hE : AtEntry c) (hl : l < 3) (hb : b < (sideBlks c.a l).length
 
 omit [Kraken.Labels] in
 /-- Coordinate `i` of a list of them. -/
-theorem coords_get : ∀ {cs : List ProverAsm.Model.Bus.Balance.Coord} {p : BitVec 64} {i : Nat} (h : i < cs.length), CoordsAt d p cs → CoordAt d (off p (32 * i)) cs[i]
+theorem blk_coords_get : ∀ {cs : List ProverAsm.Model.Bus.Balance.Coord} {p : BitVec 64} {i : Nat} (h : i < cs.length), CoordsAt d p cs → CoordAt d (off p (32 * i)) cs[i]
   | _ :: _, p, 0, _, h => by rw [Nat.mul_zero, off_zero]; exact h.1
   | _ :: cs, p, i + 1, hi, h => by
-    have := coords_get (cs := cs) (i := i) (Nat.lt_of_succ_lt_succ hi) h.2
+    have := blk_coords_get (cs := cs) (i := i) (Nat.lt_of_succ_lt_succ hi) h.2
     rwa [off_add, show 32 + 32 * i = 32 * (i + 1) by omega] at this
 
 end

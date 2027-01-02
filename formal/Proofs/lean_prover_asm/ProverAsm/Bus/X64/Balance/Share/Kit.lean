@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 /-!
 # The steps of the bytecode's share in `leaf::prove_balance`
 
-- `Body.go`, `Body.leaf`: a walk from a template of `Share/Cuts.lean`, and what the cut keeps at a leaf of it.
+- `Body.go`, `Body.leafAt`: a walk from a template of `Share/Cuts.lean`, and what the cut keeps at a leaf of it.
 - `Ctx`: what each cut of the share keeps of the cuts before it, with the blocks `X` beside. `Ctx.keep`: across a step, `Ctx.walk`: at a leaf that stays in the body.
 - `AtEntry.nibbles`: `.LCPI332_6`. `es_word`: a limb of an element of a table. `esOfWords`: an element from its words.
 -/
@@ -176,7 +176,7 @@ theorem Body.go (hE : AtEntry c) (hS : 2464 ≤ c.S) (hp : Placed balanceCode k)
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
 
 /-- **What a cut keeps at a leaf** that writes the frame and held blocks `wb`: the other blocks `bs`, the `ProverState` and the frame outside the leaf's ranges. -/
-theorem Body.leaf (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 0 st.data) (hrs : A.regions (ghosts c.m0 2456 vs) = frameReg c.m0 2456 64 :: rs) (hr : AllOf (Seen c.S c.m0 64 st.data.dmem) rs)
+theorem Body.leafAt (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 0 st.data) (hrs : A.regions (ghosts c.m0 2456 vs) = frameReg c.m0 2456 64 :: rs) (hr : AllOf (Seen c.S c.m0 64 st.data.dmem) rs)
     (hpw : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hl : lf.Holds env' k st') {o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + δ' = 8) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin lf.S lim = true) (hlim : ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 ≤ 2416) ∨ (p.1 ≠ 0 ∧ ∀ b n, (A.regions (ghosts c.m0 2456 vs))[p.1]? = some (b, n) → p.2.2 ≤ n ∧ ∀ q, InRange b n q → InRegions wb q))
     (hwo : ∀ b ∈ wb, b ∈ own) (hbs : ∀ b ∈ bs, b ∈ own ∧ b ∉ wb) :
@@ -229,7 +229,7 @@ theorem Ctx.leaf (hE : AtEntry c) (hS : 2464 ≤ c.S) (h : Ctx c F z Fs Cs pv s 
     (hw : writesWithin lf.S lim = true) (hlim : ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 ≤ 2416) ∨ (p.1 ≠ 0 ∧ ∀ b n, (A.regions (ghosts c.m0 2456 vs))[p.1]? = some (b, n) → p.2.2 ≤ n ∧ ∀ q, InRange b n q → InRegions wb q))
     (hwo : ∀ b ∈ wb, b ∈ X) (hbs : ∀ b ∈ bs, b ∈ X ∧ b ∉ wb) :
     Body c σ' lines (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ X)) δ' st'.data ∧ Sent c pv sp bytes σ' st'.data ∧ Stay c (frOf lim) (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ bs)) st.data st'.data := by
-  obtain ⟨h1, h2, h3⟩ := h.body.leaf (bs := psBlocks c pv ++ (rest0 c F z Fs Cs s ++ bs)) hE hS hrs hr hpw hl hsp ho hw hlim (fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ (hwo b hb))) fun b hb ↦ by
+  obtain ⟨h1, h2, h3⟩ := h.body.leafAt (bs := psBlocks c pv ++ (rest0 c F z Fs Cs s ++ bs)) hE hS hrs hr hpw hl hsp ho hw hlim (fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ (hwo b hb))) fun b hb ↦ by
     rcases List.mem_append.mp hb with hb | hb
     · exact ⟨List.mem_append_left _ hb, fun hx ↦ (h.sep (hwo b hx)).1 hb⟩
     · rcases List.mem_append.mp hb with hb | hb

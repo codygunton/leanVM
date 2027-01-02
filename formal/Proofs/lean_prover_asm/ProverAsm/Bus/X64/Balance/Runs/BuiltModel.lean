@@ -161,7 +161,7 @@ theorem side_mem {l : Nat} (hl : l < 3) : sideBlks a l ∈ [(sidesOf a.L).1, (si
 theorem blkAt_mem {l b : Nat} (hb : b < (sideBlks a l).length) : blkAt a l b ∈ sideBlks a l := by
   rw [blkAt, List.getD_eq_getElem _ _ hb]; exact List.getElem_mem _
 
-theorem kappa_le (hB : LayoutBounded a.L) {l b : Nat} (hl : l < 3) (hb : b < (sideBlks a l).length) : (blkAt a l b).kappa ≤ 30 := (sides_small hB _ (side_mem hl)).1 _ (blkAt_mem hb)
+theorem blk_kappa_le (hB : LayoutBounded a.L) {l b : Nat} (hl : l < 3) (hb : b < (sideBlks a l).length) : (blkAt a l b).kappa ≤ 30 := (sides_small hB _ (side_mem hl)).1 _ (blkAt_mem hb)
 
 theorem side_len (hB : LayoutBounded a.L) {l : Nat} (hl : l < 3) : (sideBlks a l).length ≤ 67 := (sides_small hB _ (side_mem hl)).2
 

@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.CutRows
 import ProverAsm.Contract.Bus.LayoutPlacements
-import ProverAsm.Bus.X64.Balance.AtPoint
+import ProverAsm.Whir.Rec.Kit.Cuts
 import ProverAsm.Heavy
 
 /-!
@@ -26,7 +26,7 @@ open LeanVM.Prover
 
 public section
 
-theorem off_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
+private theorem off_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
 
 /-- The three words of a `Vec`'s header. -/
 theorem VecOf.fields {d : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {n : Nat} (h : VecOf d a b n) : fieldOf d a 0 = b.2 ∧ ptrOf d a 1 = b.1 ∧ fieldOf d a 2 = n := by
@@ -51,6 +51,7 @@ theorem ClaimsAt.free {d : DataMem} {p : BitVec 64} {B : ClaimBufs} {cs : List C
   congr 1
   refine List.flatMap_congr fun i hi ↦ ?_
   have hi := List.mem_range.mp hi
+  beta_reduce
   rw [List.flatMap_cons, List.flatMap_nil, List.append_nil, off_zero, List.getD_eq_getElem _ _ hi]
   exact (hc i hi).1.free 24
 
@@ -65,6 +66,7 @@ theorem FormsAt.free {d : DataMem} {p : BitVec 64} {B : FormBufs} {fs : Array Bu
   congr 1
   refine List.flatMap_congr fun t hi ↦ ?_
   obtain ⟨a1, -, a3, -⟩ := ht t (by rw [h6]; exact List.mem_range.mp hi)
+  beta_reduce
   rw [List.flatMap_cons, List.flatMap_cons, List.flatMap_nil, List.append_nil, off_zero, List.map_append]
   exact congrArg₂ _ (a1.free 24) (a3.free 40)
 
@@ -81,8 +83,13 @@ theorem Sent.free {c : Call} {pv : VecHdr} {sp : Sponge} {bytes : List UInt8} {�
   rw [e1, e2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   by_cases h0 : pv.cap = 0
   · simp [h0]
-  · rw [ite_eq_right h0, ite_eq_right fun h' ↦ h0 (BitVec.eq_of_toNat_eq h')]
+  · have h1 : pv.cap.toNat ≠ 0 := fun h' ↦ h0 (BitVec.eq_of_toNat_eq h')
+    rw [ite_eq_right h0, ite_eq_right h1]
     rfl
+
+theorem perm_blocks {α : Type} {A X Y Z D F : List α} (h : D.Perm F) : (A ++ (X ++ Y ++ Z ++ D)).Perm (A ++ Z ++ F ++ (Y ++ X)) := by
+  rw [List.append_assoc A Z F, List.append_assoc A (Z ++ F), List.append_assoc (X ++ Y) Z D]
+  exact .append_left _ ((List.Perm.append List.perm_append_comm (.append_left _ h)).trans List.perm_append_comm)
 
 /-- **The state at the return is C8.07's cut**, with the blocks that the caller's drops free. -/
 theorem AtReturn.back_row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {st : MachineState}
@@ -93,13 +100,10 @@ theorem AtReturn.back_row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs 
   refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row hown, h.claims.row hcl, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb hz h.point.1.le⟩,
     fun l hl ↦ (h.forms l hl).row fun _ hb ↦ List.mem_append_left _ (List.mem_append_right _ (formBlocks_mem hl _ hb)), ?_⟩
   obtain ⟨_, hrun, -⟩ := h.back.run
-  have hnd := own_nodup h.back.own hrun.1.2.1
+  have hnd := ProverAsm.Whir.Rec.Kit.own_nodup h.back.own hrun.1.2.1
   have hperm : (pv.block 1 ++ ((((List.range (busProofOf c.a s).claims.length).flatMap fun i ↦ vb 24 (Cs.points i, ((busProofOf c.a s).claims.getD i default).point.length)) ++ vb 56 Cs.buf) ++ vb 24 z ++
-      (List.range 3).flatMap fun l ↦ (Fs l).drops)).Perm (pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims) := by
-    rw [List.append_assoc, List.append_assoc, List.append_assoc (pv.block 1)]
-    refine .append_left _ ((List.Perm.append List.perm_append_comm (.append_left _ (.flatMap_left _ fun l _ ↦ (Fs l).drops_perm))).trans ?_)
-    rw [← List.append_assoc (vb 24 z)]
-    exact List.perm_append_comm
+      (List.range 3).flatMap fun l ↦ (Fs l).drops)).Perm (pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims) :=
+    perm_blocks (.flatMap_left _ fun l _ ↦ (Fs l).drops_perm)
   refine ⟨_, ?_, hperm.nodup_iff.mpr hnd, fun b hb ↦ hperm.mem_iff.mp hb⟩
   unfold busFree
   rw [h.sent.free, h.claims.free, h.point.1.free 24, List.map_append, List.map_append, List.map_append, List.map_flatMap]

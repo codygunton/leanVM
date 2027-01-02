@@ -99,7 +99,7 @@ theorem sumB_step (C : BltLib k Sr c s0) (hl : l < 3) (h : SumB c F s sp lines c
   have hrm : 1 ≤ rm n 16 ∧ rm n 16 ≤ 16 ∧ (n - rm n 16) % 16 = 0 := by unfold rm; split <;> omega
   have hsn := blk_seen hE hb (by omega) hl (o := 40 * i) (n := 640) (by decide) (by omega)
   let κ : Nat → Nat := fun j ↦ (blkAt c.a l (i + j)).kappa
-  have hκ : ∀ j < 16, κ j ≤ 30 := fun j hj ↦ kappa_le hE.call.inputs.bounded hl (by omega)
+  have hκ : ∀ j < 16, κ j ≤ 30 := fun j hj ↦ blk_kappa_le hE.call.inputs.bounded hl (by omega)
   let z : Nat → BitVec 512 := fun a ↦ st.data.zmms.get512 (accR a)
   obtain ⟨vs, evs⟩ : ∃ vs, vs = [off (sidePtr c l) (40 * i), BitVec.ofNat 64 n, BitVec.ofNat 64 (rm n 16), BitVec.ofNat 64 (n - i), BitVec.ofNat 64 (n - rm n 16), sidePtr c l] ++ ((List.range 16).map (fun j ↦ BitVec.ofNat 64 (κ j)) ++ (List.range 16).map fun j ↦ lane64 (z (j / 4)) (j % 4)) := ⟨_, rfl⟩
   have gk : ∀ j < 16, pG c.m0 vs (24 + j) = BitVec.ofNat 64 (κ j) := fun j hj ↦ by
@@ -107,7 +107,7 @@ theorem sumB_step (C : BltLib k Sr c s0) (hl : l < 3) (h : SumB c F s sp lines c
   have gz : ∀ a < 4, ∀ j < 4, pG c.m0 vs (40 + 4 * a + j) = lane64 (z a) j := fun a ha j hj ↦ by
     rw [show 40 + 4 * a + j = 24 + (16 + (4 * a + j)) by omega, evs, pG_app (i := 24) rfl, List.getD_append_right _ _ _ _ (by simp), List.length_map, List.length_range, Nat.add_sub_cancel_left, getD_range (by omega), show (4 * a + j) / 4 = a by omega, show (4 * a + j) % 4 = j by omega]
   have W : Walk k c _ _ _ _ sdB _ _ := walkC (i := 955) (ret := 0) (rsN := [(18, 640)]) (vs := vs) (regs := [(.rax, .var 19), (.rsi, .ptr 1 624), (.rdx, .var 20), (.r8, .var 21), (.rcx, .var 22), (.rbx, .var 23)])
-    (words := (List.range 16).map (fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) ++ wds 0 680 4 (fun _ ↦ .lit 1)) (al := []) (os := []) (ls := []) (vr := [(.mm0, lanes 40), (.mm1, lanes 44), (.mm2, lanes 48), (.mm3, lanes 52), (.mm10, msk4), (.mm11, ones4)])
+    (words := (List.range 16).map (fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) ++ wds 0 680 4 (fun _ ↦ .lit 1)) (al := []) (os := []) (ls := []) (vr := [(.mm0, laneVars 40), (.mm1, laneVars 44), (.mm2, laneVars 48), (.mm3, laneVars 52), (.mm10, msk4), (.mm11, ones4)])
     hE C.placed (by omega) hb hpc (fun r hr ↦ by obtain rfl := List.mem_singleton.mp hr; rw [evs]; exact .inr hsn.seen) (List.pairwise_singleton _ _) (by subst evs en; exact ⟨rv h.at_.rax, h.rsi.trans (by rw [← off_add]; rfl), rv h.rdx, rv h.r8, rv h.rcx, rv h.at_.rbx, trivial⟩)
     (wordsAt_all fun w hw ↦ (List.mem_append.mp hw).elim (fun hw ↦ by
         obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
@@ -226,7 +226,7 @@ theorem sumC_step (C : BltLib k Sr c s0) (hl : l < 3) (h : SumC c F s sp lines c
   have hrm : 1 ≤ rm n 4 ∧ rm n 4 ≤ 4 ∧ (n - rm n 4) % 4 = 0 := by unfold rm; split <;> omega
   have hsn := blk_seen hE hb (by omega) hl (o := 40 * i) (n := 160) (by decide) (by omega)
   let κ : Nat → Nat := fun j ↦ (blkAt c.a l (i + j)).kappa
-  have hκ : ∀ j < 4, κ j ≤ 30 := fun j hj ↦ kappa_le hE.call.inputs.bounded hl (by omega)
+  have hκ : ∀ j < 4, κ j ≤ 30 := fun j hj ↦ blk_kappa_le hE.call.inputs.bounded hl (by omega)
   let z : BitVec 512 := st.data.zmms.get512 .mm0
   obtain ⟨vs, evs⟩ : ∃ vs, vs = [off (sidePtr c l) (40 * i), BitVec.ofNat 64 n, BitVec.ofNat 64 (i + rm n 4) - BitVec.ofNat 64 n, 0, BitVec.ofNat 64 (n - rm n 4), sidePtr c l] ++ ((List.range 16).map (fun j ↦ BitVec.ofNat 64 (κ j)) ++ (List.range 4).map fun j ↦ lane64 z j) := ⟨_, rfl⟩
   have gk : ∀ j < 16, pG c.m0 vs (24 + j) = BitVec.ofNat 64 (κ j) := fun j hj ↦ by
@@ -234,7 +234,7 @@ theorem sumC_step (C : BltLib k Sr c s0) (hl : l < 3) (h : SumC c F s sp lines c
   have gz : ∀ j < 4, pG c.m0 vs (40 + j) = lane64 z j := fun j hj ↦ by
     rw [show 40 + j = 24 + (16 + j) by omega, evs, pG_app (i := 24) rfl, List.getD_append_right _ _ _ _ (by simp), List.length_map, List.length_range, Nat.add_sub_cancel_left, getD_range hj]
   have W : Walk k c _ _ _ _ sdC _ _ := walkC (i := 1026) (ret := 0) (rsN := [(18, 160)]) (vs := vs) (regs := [(.rax, .var 19), (.rsi, .ptr 1 144), (.rdx, .var 20), (.rcx, .var 22), (.rbx, .var 23)])
-    (words := (List.range 4).map fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) (al := []) (os := []) (ls := []) (vr := [(.mm0, lanes 40), (.mm4, msk4), (.mm5, ones4)])
+    (words := (List.range 4).map fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) (al := []) (os := []) (ls := []) (vr := [(.mm0, laneVars 40), (.mm4, msk4), (.mm5, ones4)])
     hE C.placed (by omega) hb hpc (fun r hr ↦ by obtain rfl := List.mem_singleton.mp hr; rw [evs]; exact .inr hsn.seen) (List.pairwise_singleton _ _) (by subst evs en; exact ⟨rv h.at_.rax, h.rsi.trans (by rw [← off_add]; rfl), rv h.rdx, rv h.rcx, rv h.at_.rbx, trivial⟩)
     (wordsAt_all fun w hw ↦ by
         obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
@@ -318,7 +318,7 @@ theorem sumD_step (C : BltLib k Sr c s0) (hl : l < 3) (h : SumD c F s sp lines c
   obtain ⟨n, en⟩ : ∃ n, n = (sideBlks c.a l).length := ⟨_, rfl⟩
   have hn : n ≤ 67 := en ▸ side_len hE.call.inputs.bounded hl
   have hr := h.range
-  have hκ := kappa_le hE.call.inputs.bounded hl hr
+  have hκ := blk_kappa_le hE.call.inputs.bounded hl hr
   rw [← en] at hr
   have hsn := blk_seen hE hb (by omega) hl (o := 40 * i + 24) (n := 8) (by decide) (by omega)
   have W : Walk k c _ _ _ _ (sdD l) _ _ := walkC (i := 1052) (ret := 0) (rsN := [(18, 8)]) (vs := [off (sidePtr c l) (40 * i + 24), BitVec.ofNat 64 n, BitVec.ofNat 64 (n - i), BitVec.ofNat 64 (sumK c.a l i), sidePtr c l, bf c.m0 (1296 + 32 * l), BitVec.ofNat 64 (blkAt c.a l i).kappa])

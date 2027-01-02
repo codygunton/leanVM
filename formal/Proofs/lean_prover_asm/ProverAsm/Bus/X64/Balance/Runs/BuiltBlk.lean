@@ -181,7 +181,7 @@ theorem blk_head (C : BltLib k Sr c s0) (hl : l < 3) (h : BlkAt c F s sp lines c
   have hb : Body c σ1 lines (bltOwn c F cols buf T (front c.a s l b).length []) 0 st.data := hB.body
   have hr := h.range
   have hn := side_len hE.call.inputs.bounded hl
-  have hκ := kappa_le hE.call.inputs.bounded hl hr
+  have hκ := blk_kappa_le hE.call.inputs.bounded hl hr
   have hco := coords_le hE.call.inputs.bounded hl hr
   have hle := offs_le c.a hl hr
   have hlt := sumK_lt hE.call.inputs.bounded hl
@@ -262,7 +262,7 @@ theorem blk_head (C : BltLib k Sr c s0) (hl : l < 3) (h : BlkAt c F s sp lines c
 
 omit [Host] in
 /-- `32 n`, as the code computes it. -/
-theorem shl5 (n : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * n) := by
+private theorem shl5 (n : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * n) := by
   apply BitVec.eq_of_toNat_eq
   have h : shiftCount .W64 (BitVec.ofNat 64 5) = 5 := by decide
   simp only [BinOp.apply, h]

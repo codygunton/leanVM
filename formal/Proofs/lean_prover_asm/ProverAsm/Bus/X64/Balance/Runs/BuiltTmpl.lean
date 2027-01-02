@@ -44,7 +44,7 @@ def wds (r o n : Nat) (f : Nat → Sym) : List Write := (List.range n).map fun j
 
 def msk4 : List Sym := [.lit 63, .lit 63, .lit 63, .lit 63]
 def ones4 : List Sym := [.lit 1, .lit 1, .lit 1, .lit 1]
-def lanes (n : Nat) : List Sym := [.var n, .var (n + 1), .var (n + 2), .var (n + 3)]
+def laneVars (n : Nat) : List Sym := [.var n, .var (n + 1), .var (n + 2), .var (n + 3)]
 
 def maskLabel : Label := ".LCPI332_2"
 def unitLabel : Label := ".LCPI332_3"
@@ -63,9 +63,9 @@ def bdI : Cut2 := conTmpl 908 [(18, 8)] [(.r13, .lit 16)] [⟨1, 0, 8, .lit 1⟩
 
 def sdA (l : Nat) : Cut2 := conTmpl 915 [] [(.r11, .lit (64 * l)), (.r14, .lit l)] (wds 0 (1896 + 64 * l) 8 (fun j ↦ .var (18 + j)) ++ wds 0 616 4 (fun _ ↦ .lit 63) ++ wds 0 680 4 (fun _ ↦ .lit 1)) 0 [] [1136] [] []
 def sdB : Cut2 := conTmpl 955 [(18, 640)] [(.rax, .var 19), (.rsi, .ptr 1 624), (.rdx, .var 20), (.r8, .var 21), (.rcx, .var 22), (.rbx, .var 23)]
-  ((List.range 16).map (fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) ++ wds 0 680 4 (fun _ ↦ .lit 1)) 0 [] [] [] [(.mm0, lanes 40), (.mm1, lanes 44), (.mm2, lanes 48), (.mm3, lanes 52), (.mm10, msk4), (.mm11, ones4)]
+  ((List.range 16).map (fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) ++ wds 0 680 4 (fun _ ↦ .lit 1)) 0 [] [] [] [(.mm0, laneVars 40), (.mm1, laneVars 44), (.mm2, laneVars 48), (.mm3, laneVars 52), (.mm10, msk4), (.mm11, ones4)]
 def sdC : Cut2 := conTmpl 1026 [(18, 160)] [(.rax, .var 19), (.rsi, .ptr 1 144), (.rdx, .var 20), (.rcx, .var 22), (.rbx, .var 23)]
-  ((List.range 4).map fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) 0 [] [] [] [(.mm0, lanes 40), (.mm4, msk4), (.mm5, ones4)]
+  ((List.range 4).map fun j ↦ ⟨1, 24 + 40 * j, 8, .var (24 + j)⟩) 0 [] [] [] [(.mm0, laneVars 40), (.mm4, msk4), (.mm5, ones4)]
 def sdD (l : Nat) : Cut2 := conTmpl 1052 [(18, 8)] [(.rcx, .ptr 1 0), (.rax, .var 19), (.rdx, .var 20), (.rsi, .var 21), (.rbx, .var 22), (.r10, .lit 1), (.r15, .var 23), (.r14, .lit l)] [⟨1, 0, 8, .var 24⟩] 0 [] [] [] []
 def sdE (l : Nat) : Cut2 := levTmpl 1190 [(.r11, .lit (64 * l)), (.r14, .lit l)] [] 0
 

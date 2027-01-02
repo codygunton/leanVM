@@ -143,7 +143,7 @@ theorem blk_words (C : BltLib k Sr c s0) (hl : l < 3) (h : TrmEnd c F s sp lines
   have hb : Body c σ1 lines (bltOwn c F cols buf T (front c.a s l b).length (vb 48 tb)) 0 st.data := hB.body
   have hr := h.trm.blk.range
   have hfl := front_length_le hE.call.inputs.bounded s hl (Nat.le_of_lt hr)
-  have hκ := kappa_le hE.call.inputs.bounded hl hr
+  have hκ := blk_kappa_le hE.call.inputs.bounded hl hr
   have hle := offs_le c.a hl hr
   have hlt := sumK_lt hE.call.inputs.bounded hl
   obtain ⟨n, en⟩ : ∃ n, n = (front c.a s l b).length := ⟨_, rfl⟩
@@ -268,7 +268,7 @@ theorem blk_push (C : BltLib k Sr c s0) (hl : l < 3) (h : Psh c F s sp lines col
   have hr := h.blk.range
   have hfl := front_length_le hE.call.inputs.bounded s hl (Nat.le_of_lt hr)
   have hn := side_len hE.call.inputs.bounded hl
-  have hκ := kappa_le hE.call.inputs.bounded hl hr
+  have hκ := blk_kappa_le hE.call.inputs.bounded hl hr
   have hle := offs_le c.a hl hr
   have hsk := sumK_lt hE.call.inputs.bounded hl
   obtain ⟨n, en⟩ : ∃ n, n = (front c.a s l b).length := ⟨_, rfl⟩
