@@ -124,7 +124,7 @@ theorem shape : (h.job ev tb).Shape := by
   have hsort : ps.Pairwise (· ≤ ·) := by
     obtain ⟨-, -, -, -, ev, tb, -, -, -, -, -, -, -, hs, -⟩ := h.site.pre
     exact hs
-  have hP : 48 * cap < 2 ^ 63 := (hla.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1
+  have hP : 48 * cap < 2 ^ 63 := Nat.lt_trans (hla.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1 (by decide)
   have hL := hla.2.2 (g 24, 8 * ps.length) (h.site.live _ (by simp))
   have hB := hla.2.2 (X.built, 8 * X.tot) (h.site.live _ (by simp))
   have h2 := hR.len
@@ -568,7 +568,7 @@ theorem run {kb ka kf kr N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dme
     omega
   have hO := h.out_mem (ev := ev) (tb := tb)
   have hP : 48 * cap < 2 ^ 63 :=
-    (h.site.since.disp.1.2.1.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1
+    Nat.lt_trans (h.site.since.disp.1.2.1.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1 (by decide)
   have h2 := hR.len
   refine (ProverX64V3Clmul.Ntt.RowsDisp.br2_dispatch hp (h.site.site (by omega) (by decide +kernel))
     (h.site.since.taskOk h.site.pre h.site.more)

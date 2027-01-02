@@ -11,9 +11,8 @@ import ProverAsm.Heavy
 `ProductsCall` and `TableCall` hold of the entry states of `BusEntry.lean`, one thread, three trees of depth 4 and six small tables. So the premises on the state of C8.04, C8.05, C8.09 and C8.10 do not contradict each
 other.
 
-**`BalanceCall` has no such example.** Its premise `HonestBus` asks for the layout and the columns of the witness of an execution, and `BusEntry.lean`'s layout `Lb` has five empty columns. Of that state
-there is the precondition (`BusEntry.balance_pre`) and the clauses on the pool's threads, the GOT, the bytecode and the hole (`balance_off`). No state with an execution's columns was made for the kernel: the least recorded one has 75776 words. The recorded runs of `RealRun/Rows/C8State.lean` have at this call
-the layout and the columns of their witnesses. That is a comparison by a program and no theorem.
+`BalanceCall`, which asks for the layout and the columns of the witness of an execution, does not hold of `BusEntry.lean`'s layout `Lb` with five empty columns. Of that state there is the precondition (`BusEntry.balance_pre`) and the
+clauses on the pool's threads, the GOT, the bytecode and the hole (`balance_off`). Its example, with two threads, is `bus_rows_two` (`Runtime/Witness/Joint/States/BusCallTwo.lean`).
 -/
 
 namespace ProverAsm.Witness.BusRows
@@ -49,8 +48,8 @@ private theorem rodataGotE : ∀ r ∈ tableRegions productsRodata, GotApart r.1
 
 /-- **The entry of `prove_products_with` holds** of three trees of sixteen ones. -/
 theorem products_call : ProductsCall rt 0 σE 1 0x4000 0x5000 (scr.tbs 0) 0x6000 scr aP sP :=
-  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 (.inr hx),
-    scratchPreE _ (by decide), fun hx ↦ regionsApart_of (tableRegions productsRodata) [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] (by decide) _ hx ⟨_, List.mem_cons_self, by simp [InRange]⟩,
+  ⟨products_pre, rfl, rfl, few_one, by decide, fun q hq hx ↦ (threadsOffE _ (by decide) (regionsApart_of _ _ (by decide)) q hq).1 hx,
+    fun _ ↦ (by decide : ∀ r ∈ (aP.leaves 0).ones, r.2 ≤ 2 ^ aP.D), scratchPreE _ (by decide), fun hx ↦ regionsApart_of (tableRegions productsRodata) [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] (by decide) _ hx ⟨_, List.mem_cons_self, by simp [InRange]⟩,
     rodataGotE⟩
 
 /-- The constants of `prove_products_with` are among those of `prove_balance`. -/

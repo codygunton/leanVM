@@ -127,7 +127,7 @@ theorem launch_jobPre (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : L
       · exact L.segRo_notTable h (.inl hw)
     tasks := by
       have h := (L.sofar.apart.2.2 _ (L.sofar.live_of_lv (List.mem_append_right bl L.keep.keep.out))).2.2.2.1
-      have h : 584 * segmentCount n c.threads < 2 ^ 63 := h
+      have h : 584 * segmentCount n c.threads < 2 ^ 61 := h
       show segmentCount n c.threads < 2 ^ 55
       omega
     ed := show (448 : Nat) < 2448 by decide }
