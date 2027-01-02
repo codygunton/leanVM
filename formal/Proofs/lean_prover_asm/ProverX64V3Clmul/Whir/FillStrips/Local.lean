@@ -124,7 +124,7 @@ theorem zeroF (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fill
     have := zs hm h4 q
     rwa [hlt] at this
 
-/-- **The call of `malloc` for `local`**: `L2` is the rest of the claim, from the cut `cAl` on. -/
+/-- **The call of `malloc` for `local`**: `cont` is the rest of the claim, from the cut `cAl` on. -/
 theorem toL (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW A D c) m S [b1] d) (h2 : b1.2 = 24576) (hwc : w < c.stop) (ho : D.occ.getD w false = true)
     (hS : 1136 + rt.budget ≤ S) (hstop : ∀ st, ClaimNull (sites k) st → stop st)
     (hA : AT A D c m S k b [b1] d (cF0 (pd b)) (fun g d ↦ (Own D c b1 w g ∧ Kd A D c w d) ∧ DW b1 (fun _ ↦ 0) d) g st)
@@ -154,7 +154,7 @@ theorem toL (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW 
     · refine (ev_ult _ _).trans (decide_eq_false ?_)
       show ¬ (g 65).toNat < (g 64).toNat
       rw [hO.g65, hO.g64, toNat_ofNat_of (by omega), toNat_ofNat_of (by omega)]; omega
-    · exact (gt_eval (s := v 65) (s' := v 45) hO.g65 g45 (by omega) (by omega)).trans (decide_eq_false (by omega))
+    · exact (gt_eval (env := (cF0 (pd b)).envAt k g st.data) (x := D.first (w + 1)) (y := D.nz.length) (s := v 65) (s' := v 45) hO.g65 g45 (by omega) (by omega)).trans (decide_eq_false (by omega))
     · show (!(eqS (v 65) (v 64)).eval _) = true
       rw [ev_eq, show decide _ = false from decide_eq_false fun e ↦ ?_]; · rfl
       have e : g 65 = g 64 := e
