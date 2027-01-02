@@ -211,7 +211,7 @@ theorem out_eval [Kraken.Labels] {env : Env} {ls : Fin 3 → Layer} {t : Fin 3} 
 theorem tree_sizes [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks W own : List (BitVec 64 × Nat)} {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {f : Nat}
     (hk : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines own m) {d : DataMem} {p : BitVec 64} {b : TreeBufs} {s : Layer} {tt : Array E} {i : Nat} (h : TreeStateAt d p b s tt i) (hb : ∀ x ∈ b.blocks, x ∈ own) :
     s.values.size ≤ b.vcap ∧ 24 * s.values.size < 2 ^ 61 ∧ s.groups.size ≤ b.gcap ∧ 1536 * s.groups.size < 2 ^ 61 ∧ s.ones.length ≤ b.ocap ∧ 16 * s.ones.length < 2 ^ 61 := by
-  have lv : ∀ x ∈ own, x.2 < 2 ^ 61 := fun x hx ↦ (hk.la.2.2 x (hk.own.live x hx)).2.2.2.1
+  have lv : ∀ x ∈ own, x.2 < 2 ^ 61 := fun x hx ↦ (hk.la.2.2 x (hk.own.live x hx)).2.2.2.1.trans (by decide)
   obtain ⟨⟨⟨c, hc, -, -, hcl, -⟩, -⟩, hcap, -⟩ := h.layer
   have h1 : s.values.size ≤ b.vcap := by rw [ProverAsm.Contract.Layout.usize_unique hcap hc]; simpa using hcl
   have one : ∀ {a : BitVec 64} {z c : Nat}, ((a, z * c) ∈ [(b.vp, 24 * b.vcap), (b.gp, 1536 * b.gcap), (b.sp, 1536 * b.scap)]) → z * c < 2 ^ 61 := fun {a z c} hm ↦ by

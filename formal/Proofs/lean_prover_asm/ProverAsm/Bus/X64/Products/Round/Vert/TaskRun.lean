@@ -151,7 +151,7 @@ local notation "Tk'" => Tk rt S σ T pool wp tb cell sc g m0 own hold d0 lines n
 theorem Tk.small {m : MachineData} (h : Tk' p c j l f t σ' m) : 16 * c < 2 ^ 61 ∧ NoWrap p (16 * c) ∧ p ≠ 0 := by
   have h1 := h.hold.kept.la.2.2 _ (h.hold.kept.own.live (p, 16 * c) List.mem_cons_self)
   have h2 := own_live h.hold.kept (b := (p, 16 * c)) List.mem_cons_self
-  exact ⟨h1.2.2.2.1, h2.2.1, h2.2.2.1⟩
+  exact ⟨h1.2.2.2.1.trans (by decide), h2.2.1, h2.2.2.1⟩
 
 /-- The list's block is none of the blocks that stay. -/
 theorem Tk.fresh {m : MachineData} (h : Tk' p c j l f t σ' m) (hh : ∀ b ∈ hold, b ∈ own) : (p, 16 * c) ∉ hold := fun hx ↦
@@ -213,10 +213,10 @@ theorem err_run (H : Home') (hp : Placed productsCode k) {A : Cut2} {ret : Nat} 
     (hA : A.regs = (.rsp, .ptr 0 8) :: xs ∧ A.words = (fs.map fun x ↦ fw x.1 x.2) ++ [] ∧ A.bounds = frameBounds [] ++ [] ∧ boundsOk [] = true) (ha : A.labels = [] ∧ A.aliases = [] ∧ A.vregs = []) (hrs : A.regions (ghosts m0 []) = frameReg m0 :: [])
     {L : List (Nat × Nat)} (P : Hold rt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) (g.regions m0) m0 L hold d0 lines (depth m0) own σ' st.data) (hpc : st.pc = Host.addrOf (k + A.i))
     (hx : AllOf (fun p : Reg64 × Sym ↦ reg st.data p.1 = p.2.eval (A.envAt k (ghosts m0 []) st.data)) xs) (hf : AllOf (fun x : Nat × Sym ↦ WordAt st.data.dmem (gf m0 x.1) 8 (x.2.eval (A.envAt k (ghosts m0 []) st.data)).toNat) fs) {s1 : MachineState} (hs : Reaches s1 st)
-    (stop : ∀ st', Reaches s1 st' → RefusedExit st' → Q st') : Eventually (step1 Host.exe) Q st := by
+    (stop : ∀ st', Reaches s1 st' → (Host.refuses → RefusedExit st') → Q st') : Eventually (step1 Host.exe) Q st := by
   have P0 : Hold rt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) (g.regions m0) m0 [(0, 3072)] [] st.data.dmem lines (depth m0) own σ' st.data := Hold.start P.kept P.rbp fun _ h ↦ by cases h
   refine P0.walk H hp hw (bs := []) (bd := []) hA hrs (fun _ h ↦ by cases h) .nil hpc hx hf (fun _ h ↦ by cases h) (by rw [ha.1]; trivial) (by rw [ha.2.1]; trivial) (fun _ h ↦ by rw [ha.2.2] at h; cases h) (fun _ h ↦ by cases h) (c := (0, 0)) (.inl rfl)
-    (fun w hw' q hq ↦ by rw [List.mem_singleton.mp hw'] at hq; cases hq) hs ⟨fun st1 G hs1 _ ↦ .done _ (stop _ hs1 (.inl ⟨(G.stop _ rfl).1, ?_⟩)), trivial⟩
+    (fun w hw' q hq ↦ by rw [List.mem_singleton.mp hw'] at hq; cases hq) hs ⟨fun st1 G hs1 _ ↦ .done _ (stop _ hs1 fun hr ↦ .inl ⟨(G.stop _ rfl).1, ?_, hr⟩), trivial⟩
   rw [(G.live rfl).2.2.2.1.1]
   show BitVec.ofNat 64 8 ≠ 0
   decide
@@ -311,7 +311,7 @@ theorem push_step (H : Home') (hp : Placed productsCode k) (hre : RustReallocSpe
   have nat : ∀ {v : Nat}, v < 2 ^ 64 → (BitVec.ofNat 64 v).toNat = v := fun h ↦ by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
   let vs3 (q : BitVec 64) : List (BitVec 64) := [0, 0, q, BitVec.ofNat 64 D, BitVec.ofNat 64 j, BitVec.ofNat 64 (16 * j + 8), BitVec.ofNat 64 (l - 1), BitVec.ofNat 64 f, BitVec.ofNat 64 t, BitVec.ofNat 64 (t + 1)]
   have back : ∀ (st3 : MachineState) (σ3 : RtState) (own' : List (BitVec 64 × Nat)), Hold rt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) (g.regions m0) m0 wrV hold d0 lines (depth m0) own' σ3 st3.data → ∀ {kp : List (BitVec 64 × Nat)},
-      After m0 (Kit.written g m0) s0 st2 rustReallocLabel [] kp st3 → (reg st3.data .rax = 0 → ∀ st', Reaches st3 st' → RefusedExit st' → Q st') →
+      After m0 (Kit.written g m0) s0 st2 rustReallocLabel [] kp st3 → (reg st3.data .rax = 0 → ∀ st', Reaches st3 st' → (Host.refuses → RefusedExit st') → Q st') →
       (reg st3.data .rax ≠ 0 → ∀ st4, st4.pc = Host.addrOf (k + 7520) → Hold rt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) (g.regions m0) m0 wrV hold d0 lines (depth m0) own' σ3 st4.data → ListR st4.data (reg st3.data .rax) D j (l - 1) f t →
         FrSame m0 [] st3.data.dmem st4.data.dmem → (∀ b ∈ own', ∀ q, InRange b.1 b.2 q → st4.data.dmem.get? q = st3.data.dmem.get? q) → Reaches st3 st4 → Eventually (step1 Host.exe) Q st4) → Eventually (step1 Host.exe) Q st3 := fun st3 σ3 own' P3 kp A bad good ↦ by
     have hrs3 : grown.regions (ghosts m0 (vs3 (reg st3.data .rax))) = frameReg m0 :: [] := rfl
@@ -336,11 +336,11 @@ theorem push_step (H : Home') (hp : Placed productsCode k) (hre : RustReallocSpe
         rw [Bool.not_eq_true'] at hc
         exact of_decide_eq_false (zero_eval hc).symm
       exact good h0 st4 (G4.stop _ rfl) P4 ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9⟩ f4 (fun b hb q hq ↦ o4 q (P3.kept.own_stk H hb hq) fun _ h ↦ by cases h) s4
-  refine P2.rust_realloc H hre hSr (c := (p, 16 * c)) (n := 16 * D) (h.fresh hh) g1 b1 (by rw [b2, shl4_eval (c := c) rfl]; exact nat (by omega)) (by rw [b3]; rfl) (by rw [b4, shD]; exact nat (by omega)) (by omega) s2 (fun st3 σ3 hx0 P3 A ↦ ?_) fun st3 σ3 hx0 hx8 hcp P3 A ↦ ?_
+  refine P2.rust_realloc H hre hSr (c := (p, 16 * c)) (n := 16 * D) (h.fresh hh) g1 b1 (by rw [b2, shl4_eval (c := c) rfl]; exact nat (by omega)) (by rw [b3]; rfl) (by rw [b4, shD]; exact nat (by omega)) (by omega) s2 (fun st3 σ3 hx0 href P3 A ↦ ?_) fun st3 σ3 hx0 hx8 hcp P3 A ↦ ?_
   · refine back st3 σ3 _ P3 A (fun _ st' s' he ↦ stop st' ?_) fun hx ↦ absurd hx0 hx
     have := A.answered (· = 0) hx0 st' s'
     rw [g2] at this
-    exact lib_stop (i := 7596) (l := rustReallocLabel) (f := rustReallocLabel) (by decide +kernel) rfl this he
+    exact lib_stop (i := 7596) (l := rustReallocLabel) (f := rustReallocLabel) (by decide +kernel) rfl this (he href)
   · refine back st3 σ3 _ P3 A (fun hx ↦ absurd hx hx0) fun _ st4 pc4 P4 R4 f4 o4 s4 ↦ ?_
     have fr : FrSame m0 [(40, 64), (96, 104), (128, 136)] st.data.dmem st4.data.dmem := (f12.into A.frame (by unfold within; rfl)).into f4 (by unfold within; rfl)
     refine store_step H hp hh (c := D) (l := l - 1) (f := f) ⟨P4, R4, hx8, by omega, by omega, fun i hi x hxi ↦ ?_, fr.word rfl (by decide) h.w160, fr.word rfl (by decide) h.w224, h.frame.into fr (by decide)⟩ pc4 (by omega) ht hf hx (A.reach.trans s4)

@@ -145,7 +145,7 @@ theorem freed_tree (H : Home') (hp : Placed productsCode k) (hpm : PosixMemalign
     exact ⟨f2.into f3' hinF.1, fun p hp' ↦ f3'.word ((c t ht).2 p hp') (s2 p hp').2.2 (wa p hp'), f3'.word (c t ht).1 (by omega) w0⟩
   -- After `posix_memalign`.
   have given : ∀ (st3 : MachineState) (σ3 : RtState) (q0 : BitVec 64) (own' : List (BitVec 64 × Nat)) (L1 : List (Nat × Nat)), Hold' hold d0 lines (depth m0) own' σ3 st3.data → FW m0 st3.data 672 q0.toNat → (L1 = [] ∨ L1 = [(672, 680)]) →
-      After m0 (Kit.written g m0) s0 st2 "posix_memalign" L1 own st3 → ((reg st3.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → ∀ st', Reaches st3 st' → RefusedExit st' → Eventually (step1 Host.exe) Q st') →
+      After m0 (Kit.written g m0) s0 st2 "posix_memalign" L1 own st3 → ((reg st3.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → ∀ st', Reaches st3 st' → (Host.refuses → RefusedExit st') → Eventually (step1 Host.exe) Q st') →
       ((reg st3.data .rax).setWidth 32 = 0 → own' = (q0, 1536 * n t) :: own ∧ q0 ≠ 0 ∧ q0.toNat % 64 = 0) → Eventually (step1 Host.exe) Q st3 := fun st3 σ3 q0 own' L1 P3 hq hL A bad good ↦ by
     obtain ⟨f3, wa3, z3⟩ := out hL A.frame
     let vs3 := gh 0 n dst [0, 0, reg st3.data .rax, q0]
@@ -156,11 +156,11 @@ theorem freed_tree (H : Home') (hp : Placed productsCode k) (hpm : PosixMemalign
       rw [BitVec.and_self, BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq, decide_not]
       rfl
     have exit : ∀ {st4 : MachineState} {w : Want}, Got rt S σ T pool wp tb cell sc (taken g) (g.regions m0) m0 σ3 lines own' (given t) (ghosts m0 vs3) k st3.data w st4 → w.dead = false →
-        w.stop = some (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 8897) → (Reg64.rdi, Sym.lit 64) ∈ w.regs → RefusedExit st4 := fun G hd h1 h2 ↦ .inl ⟨(G.stop _ h1).1, by
+        w.stop = some (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 8897) → (Reg64.rdi, Sym.lit 64) ∈ w.regs → Host.refuses → RefusedExit st4 := fun G hd h1 h2 hr ↦ .inl ⟨(G.stop _ h1).1, by
       obtain ⟨-, -, -, r1, -⟩ := G.live hd
       rw [mem_of_allOf r1 h2]
       show BitVec.ofNat 64 64 ≠ 0
-      decide⟩
+      decide, hr⟩
     refine P3.walk H hp (given_ok t ht) (bs := []) (bd := []) (fs := (672, .var 29) :: (1808 + 104 * t + 48, .lit 0) :: (savA t).map fun p ↦ (p.1, .var (23 + p.2))) (ms := []) ⟨rfl, by rw [List.append_nil, List.map_cons, List.map_cons, List.map_map]; rfl, rfl, rfl⟩ hrs3
       (fun _ h ↦ by cases h) .nil (A.pc.trans g2) ⟨rfl, (A.regs .r14 rfl).trans a5, (A.regs .r13 rfl).trans a6, (A.regs .rbx rfl).trans a7, trivial⟩ ⟨hq, z3, allOf_intro fun p hp' ↦ ?_⟩ (fun _ h ↦ by cases h) trivial trivial
       (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (c := (0, 0)) (.inl rfl) (fun w hw p hp' ↦ ?_) (Reaches.refl st3) ⟨fun st4 G4 s4 _ ↦ ?_, fun st4 G4 s4 _ ↦ ?_, fun st4 G4 s4 hlv4 ↦ ?_, trivial⟩
@@ -185,12 +185,12 @@ theorem freed_tree (H : Home') (hp : Placed productsCode k) (hpm : PosixMemalign
     subst h0
     exact ⟨c1.word rfl (by decide) (n3 rfl).1, c1.word rfl (by decide) (n3 rfl).2.1, c1.word rfl (by decide) (n3 rfl).2.2⟩
   refine P2.memalign H hpm hSr g1 (o := 672) (i := 6) (n := 1536 * n t) (a1.trans (frame_ptr H hrs 672)) (by decide) (by rw [a2]; rfl) (by decide) (by rw [a3, vz, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) (by decide) hs2
-    (fun st3 σ3 hx P3 A ↦ ?_) fun st3 σ3 q0 hx hq wq P3 A ↦ ?_
+    (fun st3 σ3 hx href P3 A ↦ ?_) fun st3 σ3 q0 hx hq wq P3 A ↦ ?_
   · refine given st3 σ3 0 own [] P3 (A.frame.word rfl (by decide) w2.1) (.inl rfl) A (fun _ st4 s4 he ↦ ?_) fun h ↦ absurd h hx
     have := A.answered (fun v ↦ v.setWidth 32 ≠ 0) hx st4 s4
     rw [g2] at this
     exact .done _ (stop _ (lib_stop (i := givenI t - 1) (l := "posix_memalign@GOTPCREL") (f := "posix_memalign") ((by decide +kernel : ∀ t < 3, (calls.any fun c ↦ c == (givenI t - 1, some "posix_memalign@GOTPCREL")) = true) t ht) rfl
-      (by rwa [show givenI t - 1 + 1 = givenI t from (by decide : ∀ t < 3, givenI t - 1 + 1 = givenI t) t ht]) he))
+      (by rwa [show givenI t - 1 + 1 = givenI t from (by decide : ∀ t < 3, givenI t - 1 + 1 = givenI t) t ht]) (he href)))
   · have hq0 : q0 ≠ 0 := (own_live P3.kept (b := (q0, 1536 * n t)) List.mem_cons_self).2.2.1
     exact given st3 σ3 q0 _ _ P3 wq (.inr rfl) A (fun h ↦ (h.elim (absurd hx) (absurd · hq0))) fun _ ↦ ⟨rfl, hq0, hq⟩
 

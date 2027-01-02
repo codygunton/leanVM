@@ -147,10 +147,10 @@ theorem Hold.after {σ'' : RtState} {lines' : Nat → BitVec 64 × Nat} {st1 st2
 
 /-- **`malloc(n)`**: a refusal, or a block more. -/
 theorem Hold.malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (P : Hold' hold d0 lines (depth m0 + 8) own σ' st.data) (hpc : st.pc = Kraken.label! "malloc") (hdi : (reg st.data .rdi).toNat = n) (hn : 0 < n) (hs : Reaches s0 st)
-    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∨ reg st'.data .rax ≠ 0 ∧ MallocAligned n (reg st'.data .rax) ∧ own' = (reg st'.data .rax, n) :: own) → Hold' hold d0 lines (depth m0) own' σ'' st'.data →
+    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ MallocAligned n (reg st'.data .rax) ∧ own' = (reg st'.data .rax, n) :: own) → Hold' hold d0 lines (depth m0) own' σ'' st'.data →
       After m0 rw s0 st "malloc" [] own st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine malloc_step H hmal hSr P.kept hpc hdi hn hs fun st' σ'' own' hc hk ha ↦ cont st' σ'' own' hc (P.after hk ha (by unfold within; rfl) P.sub fun b hb ↦ ?_) ha
-  rcases hc with ⟨-, rfl⟩ | ⟨-, -, rfl⟩
+  rcases hc with ⟨-, rfl, -⟩ | ⟨-, -, rfl⟩
   · exact P.sub b hb
   · exact List.mem_cons_of_mem _ (P.sub b hb)
 

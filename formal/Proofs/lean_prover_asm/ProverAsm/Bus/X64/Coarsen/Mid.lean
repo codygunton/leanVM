@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Bus.X64.Coarsen.Loop1
 public import ProverAsm.Bus.X64.Coarsen.Vec
 public import Elf.X64.Sym.WalkCmd
@@ -112,7 +113,7 @@ theorem pm_step {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code 
   obtain ⟨hdf, hpos, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (AllocEnds.alloc (.of_raw hpc.1 (by rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]; exact (by decide : BitVec.ofNat 64 8 ≠ 0))))))
+  · exact .done _ (.inl (.inr (AllocEnds.alloc (.of_raw hpc.1 (by rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]; exact (by decide : BitVec.ofNat 64 8 ≠ 0)) (ProverAsm.Runtime.cause_of_null hcase (by simpa [SBool.eval, Sym.eval, eq64, and64, envAt_vars] using hc.1))))))
   · have hc1 : (BinOp.apply .and .W64 (g 22) (g 22) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, eq64, envAt_vars] using this
     have h0 : g 22 ≠ 0#64 := by simpa [and64] using hc1

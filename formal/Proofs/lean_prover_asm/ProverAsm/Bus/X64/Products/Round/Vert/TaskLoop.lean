@@ -222,11 +222,11 @@ theorem tasks_run (H : Home') (hp : Placed productsCode k) (hra : RustAllocSpec 
   refine P2.rust_alloc H hra hSr (n := 16 * C) g1 (by rw [b1]; exact nat (by omega)) (by rw [b2]; rfl) (by omega) s2 fun st3 σ3 own' hcase P3 A ↦ ?_
   have f3 : FrSame m0 wrC st.data.dmem st3.data.dmem := ((f1.mono (by decide)).into f2 (by decide)).into A.frame (by decide)
   have kw : ∀ {o v : Nat}, o + 8 ≤ 3072 → FW m0 st2.data o v → FW m0 st3.data o v := fun ho h ↦ A.frame.word rfl ho h
-  rcases hcase with ⟨hx0, rfl⟩ | ⟨hx0, hx8, rfl⟩
+  rcases hcase with ⟨hx0, rfl, href⟩ | ⟨hx0, hx8, rfl⟩
   · refine err_run H hp firstNil_ok (xs := [(.rax, .lit 0)]) (fs := [(128, .lit 8)]) ⟨rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl P3 (A.pc.trans g2) ⟨hx0, trivial⟩ ⟨kw (by decide) y1, trivial⟩ (Reaches.refl st3) fun st' s' he ↦ stop st' ?_
     have := A.answered (· = 0) hx0 st' s'
     rw [g2] at this
-    exact lib_stop (i := 7499) (l := rustAllocLabel) (f := rustAllocLabel) (by decide +kernel) rfl this he
+    exact lib_stop (i := 7499) (l := rustAllocLabel) (f := rustAllocLabel) (by decide +kernel) rfl this (he href)
   have hm : (reg st3.data .rax, 16 * C) ∈ (reg st3.data .rax, 16 * C) :: own := List.mem_cons_self
   have hnh : (reg st3.data .rax, 16 * C) ∉ hold := fun hx ↦ (List.nodup_cons.mp (own_nodup P3.kept)).1 (hh _ hx)
   let vs3 : List (BitVec 64) := [0, 0, reg st3.data .rax, BitVec.ofNat 64 C, BitVec.ofNat 64 (cnt n 0 - 1)]

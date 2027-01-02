@@ -37,32 +37,32 @@ include H
 /-- **`posix_memalign(out, 2 ^ i, n)`**, its result's word at `o` of the frame: a refusal, or a block more. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Build.Hold.memalign (hpm : PosixMemalignSpec rt Sr) (hSr : Sr + 3184 ≤ S) (P : Hold' hold d0 lines (depth m0 + 8) own σ' st.data) (hpc : st.pc = Kraken.label! "posix_memalign") {o i : Nat}
     (hdi : reg st.data .rdi = gf m0 o) (ho : o + 8 ≤ 3072) (hsi : (reg st.data .rsi).toNat = 2 ^ i) (hi : 3 ≤ i) (hdx : (reg st.data .rdx).toNat = n) (h0 : 0 < n) (hL : within [(o, o + 8)] L = true) (hs : Reaches s0 st)
-    (null : ∀ st' σ'', (reg st'.data .rax).setWidth 32 ≠ 0 → Hold' hold d0 lines (depth m0) own σ'' st'.data → After m0 rw s0 st "posix_memalign" [] own st' → Eventually (step1 Host.exe) R st')
+    (null : ∀ st' σ'', (reg st'.data .rax).setWidth 32 ≠ 0 → Host.refuses → Hold' hold d0 lines (depth m0) own σ'' st'.data → After m0 rw s0 st "posix_memalign" [] own st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'' (q : BitVec 64), (reg st'.data .rax).setWidth 32 = 0 → q.toNat % 2 ^ i = 0 → FW m0 st'.data o q.toNat → Hold' hold d0 lines (depth m0) ((q, n) :: own) σ'' st'.data →
       After m0 rw s0 st "posix_memalign" [(o, o + 8)] own st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
-  memalign_step H hpm hSr P.kept hpc hdi ho hsi hi hdx h0 hs (fun st' σ'' hx hk ha ↦ null st' σ'' hx (P.after hk ha (by unfold within; rfl) P.sub P.sub) ha)
+  memalign_step H hpm hSr P.kept hpc hdi ho hsi hi hdx h0 hs (fun st' σ'' hx hr hk ha ↦ null st' σ'' hx hr (P.after hk ha (by unfold within; rfl) P.sub P.sub) ha)
     fun st' σ'' q hx hq hw hk ha ↦ cont st' σ'' q hx hq hw (P.after hk ha hL P.sub fun b hb ↦ List.mem_cons_of_mem _ (P.sub b hb)) ha
 
 /-- **`__rust_alloc(n, 8)`**: a refusal, or a block more. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Build.Hold.rust_alloc (hmal : RustAllocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (P : Hold' hold d0 lines (depth m0 + 8) own σ' st.data) (hpc : st.pc = Kraken.label! rustAllocLabel)
     (hdi : (reg st.data .rdi).toNat = n) (hsi : (reg st.data .rsi).toNat = 8) (h0 : 0 < n) (hs : Reaches s0 st)
-    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ own' = (reg st'.data .rax, n) :: own) → Hold' hold d0 lines (depth m0) own' σ'' st'.data →
+    (cont : ∀ st' σ'' own', (reg st'.data .rax = 0 ∧ own' = own ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ own' = (reg st'.data .rax, n) :: own) → Hold' hold d0 lines (depth m0) own' σ'' st'.data →
       After m0 rw s0 st rustAllocLabel [] own st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine rust_alloc_step H hmal hSr P.kept hpc hdi hsi h0 hs fun st' σ'' own' hc hk ha ↦ cont st' σ'' own' hc (P.after hk ha (by unfold within; rfl) P.sub fun b hb ↦ ?_) ha
-  rcases hc with ⟨-, rfl⟩ | ⟨-, -, rfl⟩
+  rcases hc with ⟨-, rfl, -⟩ | ⟨-, -, rfl⟩
   · exact P.sub b hb
   · exact List.mem_cons_of_mem _ (P.sub b hb)
 
 /-- **`__rust_realloc`** of the first block, `c`, to `n` bytes: a refusal, or a block in its place that has its first bytes. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Build.Hold.rust_realloc (hre : RustReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) {c : BitVec 64 × Nat} (P : Hold' hold d0 lines (depth m0 + 8) (c :: own) σ' st.data) (hc : c ∉ hold)
     (hpc : st.pc = Kraken.label! rustReallocLabel) (hdi : reg st.data .rdi = c.1) (hsi : (reg st.data .rsi).toNat = c.2) (hdx : (reg st.data .rdx).toNat = 8) (hcx : (reg st.data .rcx).toNat = n) (h0 : 0 < n) (hs : Reaches s0 st)
-    (null : ∀ st' σ'', reg st'.data .rax = 0 → Hold' hold d0 lines (depth m0) (c :: own) σ'' st'.data → After m0 rw s0 st rustReallocLabel [] (c :: own) st' → Eventually (step1 Host.exe) R st')
+    (null : ∀ st' σ'', reg st'.data .rax = 0 → Host.refuses → Hold' hold d0 lines (depth m0) (c :: own) σ'' st'.data → After m0 rw s0 st rustReallocLabel [] (c :: own) st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'', reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % 8 = 0 → BytesAt st'.data.dmem (reg st'.data .rax) (NativeRustcX64.bytesOf st.data.dmem c.1 (min c.2 n)) →
       Hold' hold d0 lines (depth m0) ((reg st'.data .rax, n) :: own) σ'' st'.data → After m0 rw s0 st rustReallocLabel [] own st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hnd := List.nodup_cons.mp (own_nodup P.kept)
   have hsub : ∀ x ∈ own, x ∈ (c :: own).filter (· ∉ [c]) := fun x hx ↦ List.mem_filter.mpr ⟨List.mem_cons_of_mem _ hx, decide_eq_true fun hx' ↦ hnd.1 (List.mem_singleton.mp hx' ▸ hx)⟩
   have hh : ∀ b ∈ hold, b ∈ own := fun b hb ↦ (List.mem_cons.mp (P.sub b hb)).resolve_left fun e ↦ hc (e ▸ hb)
-  refine rust_realloc_step H hre hSr P.kept (b := c) List.mem_cons_self hpc hdi hsi hdx hcx h0 hs (fun st' σ'' hx hk ha ↦ null st' σ'' hx (P.after hk ha (by unfold within; rfl) P.sub P.sub) ha) fun st' σ'' hx hal hb hk ha ↦ ?_
+  refine rust_realloc_step H hre hSr P.kept (b := c) List.mem_cons_self hpc hdi hsi hdx hcx h0 hs (fun st' σ'' hx hr hk ha ↦ null st' σ'' hx hr (P.after hk ha (by unfold within; rfl) P.sub P.sub) ha) fun st' σ'' hx hal hb hk ha ↦ ?_
   have hnd2 := List.nodup_cons.mp (own_nodup hk)
   have k2 := hk.sub (own' := (reg st'.data .rax, n) :: own) (fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun h ↦ List.mem_cons_of_mem _ (hsub b h)) (List.nodup_cons.mpr ⟨fun h ↦ hnd2.1 (hsub _ h), hnd.2⟩)
   have ha' : After m0 rw s0 st rustReallocLabel [] own st' := { ha with blocks := ha.blocks.sub hsub }

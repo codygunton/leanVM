@@ -157,7 +157,7 @@ theorem par_tree (H : Home') (hop : ∀ b ∈ openBlocks g.ps.heap, b ∈ σ.liv
   have b1 : ∀ x ∈ hold, ∀ q, InRange x.1 x.2 q → st1.data.dmem.get? q = st.data.dmem.get? q := fun x hx q hq ↦ q1 q (P.kept.own_stk H (P.mem hx) hq) fun h ↦ (h rfl).elim
   -- `posix_memalign`'s answer.
   have given : ∀ (st2 : MachineState) (σ2 : RtState) (q0 : BitVec 64) (l2' : List (BitVec 64 × Nat)), Path' LoopW.wr hold h0 lines (depth m0) l1 l2' σ2 pv sp bytes st2.data → FW m0 st2.data 1472 q0.toNat → ∀ {L : List (Nat × Nat)},
-      After m0 (Kit.written g m0) s0 st1 "posix_memalign" L (l1 ++ pv.block 1 ++ l2) st2 → clear L 128 8 = true → clear L 2128 8 = true → ((reg st2.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → ∀ st', Reaches st2 st' → RefusedExit st' → Eventually (step1 Host.exe) Q st') →
+      After m0 (Kit.written g m0) s0 st1 "posix_memalign" L (l1 ++ pv.block 1 ++ l2) st2 → clear L 128 8 = true → clear L 2128 8 = true → ((reg st2.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → ∀ st', Reaches st2 st' → (Host.refuses → RefusedExit st') → Eventually (step1 Host.exe) Q st') →
       ((reg st2.data .rax).setWidth 32 = 0 → ∀ st3, Path' LoopW.wr hold h0 lines (depth m0) l1 l2' σ2 pv sp bytes st3.data → FrSame m0 [(96, 104)] st2.data.dmem st3.data.dmem → OwnSame hold st2.data.dmem st3.data.dmem →
         SlotRegs st3.data q0 e T (reg st.data .r12) → reg st3.data .rcx = 0 → reg st3.data .rax = BitVec.ofNat 64 (T % 4) →
         (T < 4 ∧ st3.pc = Host.addrOf (k + 3503) ∨ 4 ≤ T ∧ st3.pc = Host.addrOf (k + 3491) ∧ reg st3.data .rdx = BitVec.ofNat 64 (4 * (T / 4)) ∧ reg st3.data .rsi = off q0 384) → FW m0 st3.data 96 T → Reaches s0 st3 →
@@ -167,11 +167,11 @@ theorem par_tree (H : Home') (hop : ∀ b ∈ openBlocks g.ps.heap, b ∈ σ.liv
     have t32 := test32 (reg st2.data .rax)
     have t64 := test64 q0
     have exit : ∀ {st3 : MachineState} {w : Want}, Got rt S σ T pool wp tb cell sc (taken g) (g.regions m0) m0 σ2 lines (l1 ++ pv.block 1 ++ l2') LoopW.given (ghosts m0 vs2) k st2.data w st3 → w.dead = false →
-        w.stop = some (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 8757) → (Reg64.rdi, Sym.lit 128) ∈ w.regs → RefusedExit st3 := fun G hd h1 h2 ↦ .inl ⟨(G.stop _ h1).1, by
+        w.stop = some (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" 8757) → (Reg64.rdi, Sym.lit 128) ∈ w.regs → Host.refuses → RefusedExit st3 := fun G hd h1 h2 hr ↦ .inl ⟨(G.stop _ h1).1, by
       obtain ⟨-, -, -, r1, -⟩ := G.live hd
       rw [mem_of_allOf r1 h2]
       show BitVec.ofNat 64 128 ≠ 0
-      decide⟩
+      decide, hr⟩
     have v3 : (Sym.bin .sub .W64 (.bin .add .W64 (.var 31) (.var 30)) (.lit 1)).eval (LoopW.given.envAt k (ghosts m0 vs2) st2.data) = BitVec.ofNat 64 (T - 1) := by
       show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 e) (BitVec.ofNat 64 p)) (BitVec.ofNat 64 1) = _
       rw [Lin.add_apply, ← BitVec.ofNat_add, Round.sub_apply]
@@ -217,12 +217,12 @@ theorem par_tree (H : Home') (hop : ∀ b ∈ openBlocks g.ps.heap, b ∈ σ.liv
       exact good (by simpa using e2) st3 P3 f3 o3 ⟨b1, b2, b3, b4.trans ((A.regs .r12 rfl).trans r1.2.2.2.2.2.1)⟩ a2 (a1.trans vr) (.inl ⟨Nat.lt_of_not_le (of_decide_eq_false e3.symm), G.stop _ rfl⟩) w96 (A.reach.trans hs3)
   have v1472 : FW m0 st1.data 1472 (0 : BitVec 64).toNat := w1.2.2.1
   refine P1.memalign H (psIn g m0) hpm hSr hop g1 (o := 1472) (i := 7) (n := 128 * T) (r1.1.trans (frame_ptr H hrs 1472)) (by decide) (by rw [r1.2.1]; rfl) (by decide) (by rw [r1.2.2.1, v7, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) (by decide) hs1
-    (fun st2 σ2 hx P2 h2 ↦ ?_) fun st2 σ2 q0 hx hq wq P2 h2 ↦ ?_
+    (fun st2 σ2 hx href P2 h2 ↦ ?_) fun st2 σ2 q0 hx hq wq P2 h2 ↦ ?_
   · -- The allocation was refused.
     refine given st2 σ2 0 l2 P2 (h2.frame.word rfl (by decide) v1472) h2 rfl rfl (fun _ st4 s4 he ↦ ?_) fun hx' ↦ absurd hx' hx
     have := h2.answered (fun v ↦ v.setWidth 32 ≠ 0) hx st4 s4
     rw [g2] at this
-    exact .done _ (stop _ (lib_stop (i := 3266) (l := "posix_memalign@GOTPCREL") (f := "posix_memalign") (by decide +kernel) rfl this he))
+    exact .done _ (stop _ (lib_stop (i := 3266) (l := "posix_memalign@GOTPCREL") (f := "posix_memalign") (by decide +kernel) rfl this (he href)))
   · -- The block is there.
     have mq : (q0, 128 * T) ∈ l1 ++ pv.block 1 ++ ((q0, 128 * T) :: l2) := List.mem_append_right _ List.mem_cons_self
     have hq0 : q0 ≠ 0 := (own_live P2.kept mq).2.2.1
