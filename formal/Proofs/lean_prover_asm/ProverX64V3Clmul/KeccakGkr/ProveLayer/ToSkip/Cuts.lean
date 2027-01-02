@@ -9,8 +9,7 @@ The stretch from `ProductCut` (directive 1239) to `SkipCut` (3418), cut at the p
 
 - `PointCut` (1282, the return of `mu_at`): `t` is drawn, `s` is the layer's point, the instance weights at `s` are in the frame;
 - `ValueCut` (the call of `calloc` before 1417): the claim's value at `s`, the operands of a product by `s`, the instance weights in their slots;
-- `ColumnsCut` (the call of `malloc` before 1602): the columns of `PowerBasis::new(s)` after the elimination, the instance weights' sum;
-- `BasisCut` (1661): the 24 tables of `to_poly`;
+- `BasisCut` (1661): the 24 tables of `to_poly`, the instance weights' sum;
 - `FieldCut` (2036): the `PowerField` at `1552`, with the tables of `to_field`;
 - `BinaryCut` (the call of `malloc` before 2253): the packs' own sums at the binary points;
 - `PolysCut` (2308): the claim's weights in the power basis;
@@ -25,7 +24,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Bus
 open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.KeccakGkr.Stage (LayerState layerView)
 open ProverAsm.Model.KeccakGkr.Callees (toF fieldOf weightPolys groupPolys basisAt)
-open ProverAsm.Model.KeccakGkr.Clmul (Column elimStep initColumns)
 open ProverX64V3Clmul.KeccakGkr.Prove (drive)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
 open Row (LayerArgs lf)
@@ -96,10 +94,6 @@ structure ValueCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d :
   muHigh : reg m .r13 = (toF (muOf x.s 12)).c2 ∧ reg m .r12 = (toF (muOf x.s 13)).c2 ∧ FW m0 m 464 (toF (muOf x.s 14)).c2.toNat ∧ FW m0 m 1000 (toF (muOf x.s 15)).c2.toNat
   perPack : PerPackAt a d P m.dmem
 
-/-- The first `n` columns of the elimination from `p`: each has its element's limbs and then the powers that it combines. -/
-def ColumnsAt (d : DataMem) (p : BitVec 64) (n : Nat) (cols : Nat → Column) : Prop :=
-  ∀ b < n, ∀ k < 3, WordAt d (p + BitVec.ofNat 64 (48 * b + 8 * k)) 8 ((cols b).1 k).toNat ∧ WordAt d (p + BitVec.ofNat 64 (48 * b + 24 + 8 * k)) 8 ((cols b).2 k).toNat
-
 /-- The words that the stretch has from the elimination on: `pack_weights` is put away, the value, the instance weights' sum. -/
 structure WordsV (a : LayerArgs) (m0 : MachineData) (P : Ptrs1) (d : Nat) (x : LayerState) (m : DataMem) : Prop where
   packW : WordAt m (lf m0 8) 8 P.packW.toNat
@@ -109,23 +103,13 @@ structure WordsV (a : LayerArgs) (m0 : MachineData) (P : Ptrs1) (d : Nat) (x : L
   kappa : SplitAt m (lf m0 1648) (lf m0 1000) (kappaOf x.s)
   perPack : PerPackAt a d P m
 
-/-- **The elimination is done** (the call before 1602): `cols` are the columns of `PowerBasis::new(s)`. -/
-structure ColumnsCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q : BitVec 64) (cols : Nat → Column) (x : LayerState)
-    (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P (P.blocks ++ [(q, 9216)]) x sp pf pv σc m where
-  rsp : rspOf m = lf m0 0 - 8#64
-  rdi : reg m .rdi = 147456#64
-  rbx : reg m .rbx = q
-  wordsV : WordsV a m0 P d x m.dmem
-  columns : ColumnsAt m.dmem q 192 cols
-  elim : (List.range 192).foldl elimStep (some (initColumns (toF x.s))) = some cols
-
 /-- The basis' tables at `p`. -/
 def TablesAt (d : DataMem) (p : BitVec 64) (s : E) : Prop :=
   Layer.RoundAdd.WordsAt d p (3 * 256 * 24) fun n ↦ (basisAt s (n / 768) (n % 768 / 3) (n % 3)).toNat
 
 /-- **The tables of `to_poly`** (1661), at `q`; the columns' block is freed. -/
 structure BasisCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q : BitVec 64) (x : LayerState) (sp : Sponge)
-    (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P (P.blocks ++ [(q, 147456)]) x sp pf pv σc m where
+    (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P ((q, 147456) :: P.blocks) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   wordsV : WordsV a m0 P d x m.dmem
   basisPtr : FW m0 m 96 q.toNat
@@ -133,7 +117,7 @@ structure BasisCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d :
   basis : (ProverAsm.Model.KeccakGkr.Clmul.PowerBasis.new (toF x.s)).isSome
 
 /-- The blocks from the `PowerField` on. -/
-def fieldBlocks (P : Ptrs1) (q e : BitVec 64) : List Region := P.blocks ++ [(q, 147456), (e, 147456)]
+def fieldBlocks (P : Ptrs1) (q e : BitVec 64) : List Region := (e, 147456) :: (q, 147456) :: P.blocks
 
 /-- **The `PowerField` at `1552`**: the tables of `to_poly` at `q` and of `to_field` at `e`. -/
 structure PowerFieldAt (m0 : MachineData) (q e : BitVec 64) (s : E) (d : DataMem) : Prop where
@@ -171,7 +155,7 @@ def PolysAt (a : LayerArgs) (p : BitVec 64) (s : E) (d : DataMem) : Prop :=
   ∀ j < 1600, Skip.WordsAt d (p + BitVec.ofNat 64 (24 * j)) 3 ((weightPolys (basisAt s) a.claim).getD j fun _ ↦ 0)
 
 /-- The blocks from the weights in the power basis on. -/
-def polyBlocks (P : Ptrs1) (q e p : BitVec 64) : List Region := fieldBlocks P q e ++ [(p, 38400)]
+def polyBlocks (P : Ptrs1) (q e p : BitVec 64) : List Region := (p, 38400) :: fieldBlocks P q e
 
 /-- **The weights in the power basis** (2308), at `p`. -/
 structure PolysCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p : BitVec 64) (x : LayerState) (sp : Sponge)
@@ -190,7 +174,7 @@ def nGroups (a : LayerArgs) : Nat := 2 ^ (a.claim.point.length - 4)
 
 /-- **The groups' weights in the power basis** (2425), at `g`: the state from which `skip_sums` starts. -/
 structure GroupsCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p g : BitVec 64) (x : LayerState) (sp : Sponge)
-    (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P (polyBlocks P q e p ++ [(g, 24 * nGroups a)]) x sp pf pv σc m where
+    (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P ((g, 24 * nGroups a) :: polyBlocks P q e p) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   r13 : reg m .r13 = 1600#64
   r14 : reg m .r14 = lf m0 49856
