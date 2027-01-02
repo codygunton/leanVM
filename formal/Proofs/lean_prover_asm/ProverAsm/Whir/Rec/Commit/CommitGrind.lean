@@ -41,6 +41,23 @@ set_option linter.unusedSectionVars false
 
 public section
 
+/-- **After the rounds of level `i`** the folded polynomial has `2 ^ mu` scalars. -/
+theorem roundsAt_psize {π : KeccakState → KeccakState} {levels : List Whir.Level} {start s : LevelState} {ρ i : Nat} (hl : Whir.ladder start.mu ρ = some levels) (hp : start.p.size = 2 ^ start.mu)
+    (hs : roundsAt π levels start i = some s) : s.p.size = 2 ^ s.mu := by
+  obtain ⟨s0, h1, h⟩ := Option.bind_eq_some_iff.mp hs
+  obtain ⟨level, hv, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
+  have h0 := (Grind.ladder_sizes hl hv).1
+  rw [Grind.muAfter_eq, List.take_add_one, hv] at h0
+  simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons, List.sum_nil] at h0
+  have hi := (List.getElem?_eq_some_iff.mp hv).1
+  have hsum : (levels.map (·.fold)).sum ≤ start.mu := by
+    have h2 := (Grind.ladder_sizes hl (l := levels.length - 1) (List.getElem?_eq_getElem (by omega))).1
+    rw [Grind.muAfter_eq, show levels.length - 1 + 1 = levels.length by omega, List.take_length] at h2
+    omega
+  obtain ⟨hz, hm⟩ := ProverAsm.Model.Whir.Recursive.levelAt_size hp hsum i s0 hi h1
+  exact ProverAsm.Model.Whir.Recursive.rounds_size (π := π) _ _ _ _ _ hz (by omega) r hr
+
 section
 variable [Host] {rt : Runtime} {S Sr Sd Sc Se : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {k kl kd kt i lanes : Nat} {level next : Whir.Level} {before s : LevelState} {st s0 : MachineState} {StpS : MachineState → Prop} {Ss : Nat}
@@ -61,10 +78,11 @@ theorem commit_grind (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
     (heq : ∀ X S σ lines D r, SpecOrAbort (Kraken.label! eqTableL) (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X lines D r)) (hSc : 160 ≤ Sc) (hSe : Se + (recFrame + 8) ≤ S)
     (hstk : ProverX64V3Clmul.Mle.EqTab.frameSize + ProverX64V3Clmul.Mle.FillTab.stackFor s.mu Sc ≤ Se) (hSo : observeStack + (recFrame + 8) ≤ S) (hSa : addRootStack Sr + (recFrame + 8) ≤ S) (hbud : rt.budget + 112 ≤ Sd) (hSrd : Sr + 112 ≤ Sd)
     (hS : Sd + drainFrame + 8 + recFrame ≤ S) (hSr : Sr + (recFrame + 8) ≤ S) (hS4 : 40 + (recFrame + 8) ≤ S)
-    (hv : a.levels[i]? = some level) (hn : a.levels[i + 1]? = some next) (hs : roundsAt keccakF1600 a.levels (recStart a W) i = some s) (hsz : s.p.size = 2 ^ s.mu)
+    (hv : a.levels[i]? = some level) (hn : a.levels[i + 1]? = some next) (hs : roundsAt keccakF1600 a.levels (recStart a W) i = some s)
     (hC : AtCommit rt S σ T pool wp tb cell sc a m0 σ' own i level before s st.data) (hpc : st.pc = Host.addrOf (k + 2456)) (hr : Reaches s0 st) {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
     (cont : ∀ st' σ'' own' s' z, commitAt keccakF1600 a.levels (recStart a W) i = some (s', z) → AtGrind rt S σ T pool wp tb cell sc a m0 σ'' own' i level next before s' z st'.data → st'.pc = Host.addrOf (k + 3209) → Reaches s0 st' → R st') : Eventually (step1 Host.exe) R st := by
   have hl : Whir.ladder a.μ a.ρ = some a.levels := hE.pre.2.2.2.2.2.2.2.1
+  have hsz : s.p.size = 2 ^ s.mu := roundsAt_psize (start := recStart a W) hl (by show (LeanVM.Prover.stackTableA a.μ a.stack.toArray).size = _; rw [LeanVM.Prover.stackTableA, Array.size_ofFn]; rfl) hs
   obtain ⟨-, h5⟩ := sizes_ok (start := recStart a W) hl hs hn hsz
   obtain ⟨-, h31, h0f, -, -, h1, -⟩ := Grind.roundsAt_sizes hs hl hv
   have h2 : 1 ≤ next.logInvRate := Nat.le_trans (ProverAsm.Model.Whir.Recursive.ladder_range hl).2.1 (Grind.ladder_sizes hl hn).2.2.2.2.1
