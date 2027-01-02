@@ -7,7 +7,7 @@ makes the definition empty for a state with another FS base. Such a definition m
 The second list: an `Eventually` of guarded steps to the LEFT of an implication or under a negation, in the text of a definition. For a state with another base it holds
 of every end, so the definition asks too much there. (A contract that is a premise by its name is not in the list: there the guard is what we want.)
 
-Use: `lake env lean --run scripts/step-scan.lean DIR...`, each DIR a `.lake/build/lib/lean`.
+Use: `lake env lean --run cli/StepScan.lean DIR...`, each DIR a `.lake/build/lib/lean`.
 -/
 open Lean
 
