@@ -141,13 +141,15 @@ x86 side:
      library state in order owns a claim byte), `herr`/`hgot` (errno word, GOT), `hhole` (the view maps no hole byte),
      `hsz` (a handed block: `n < 2^61`, from Handed's `n < 2^56` on rebuild2-secs, and `p + n < 2^64`, NO source
      yet), `malloc ≠ posix_memalign` labels.
-   - `ClaimRun.lean`: `ClaimProgB` (ClaimProg for the blocks `bs`), `progB_step` (inside a segment), `progB_call`
-     (a call resets the run's state to the thread's own: `Rel` reflexive).
+   - `ClaimRun.lean`: **`claimsB_of`**: `Gen.Claims` with `Prog c tb k l m H := ∃ bs, InWords bs ⊆ H ∧ ClaimProg ..
+     bs` (data and rely per held blocks), a segment's move by `prog_step` (`hseg`: held bytes kept), a call's move
+     resetting the run's state to the thread's own (`hcallRun`: the next segment's run; `hcallH`: the held bytes),
+     `hpost` at `take` only.
    Findings that shape the rest:
    - Lift's `StepAt` does NOT fit the allocator: its library case asks an end that takes no byte (for progress), and
      `AllocCalls` gives no such end (its one sure end may be a success). So the claims' calls go through `Moves` (the
      `moves_*` lemmas) and the invariant gives progress (no buffer names a library byte, so `gives` never blocks).
-   - A call's end must reset the sequential state to the thread's own (`progB_call`): a rely-related end loses the
+   - A call's end must reset the sequential state to the thread's own (`claimsB_of`): a rely-related end loses the
      new block's bytes (`NewBlock` asks them mapped, calloc/realloc their contents).
    - `Gen.Claims.start` gives `Prog .. H` for EVERY `H`: so `Prog` can only ask `InWords bs ⊆ H` (not `=`).
    - `ClaimsGo`'s `End` is the claim's RETURN to the trampoline; `Prog` must go on to `take` (the trampoline's return
@@ -155,9 +157,10 @@ x86 side:
    - The flag (short's cause in the invariant) is not in `InvW` yet: `Prog` must carry `∃ short, (short → fl) ∧
      ClaimGo short ..` with `fl` a ghost of `InvW` set by a claimer's move with `NullAt` (or the dtor's LibAbort) and
      kept; `Prog`'s arity has no room for `fl` today (add it to `Prog`'s arguments, or to `HStep`).
-   Next: `claims_of` over `ClaimProgB` (the old `claims_of` with `progB_step`/`progB_call` in `step`, the segment's
-   run from `claimSteps_stepA` with `Rel bs := Agree (Xc ∪ pv tb ∪ AllocRd bs)`), then glue for tls/dtor/free/
-   realloc/calloc/memalign as `go_malloc`, the PLT jump before `moves_tls`, the `End → take` tail, the flag, `hpost`.
+   Next: discharge `claimsB_of`'s `hcallRun`/`hcallH` per `ClaimCall` case (`Qc .. bs` := the segment end of
+   `ClaimGo`; the run from `claimSteps_stepA` with `Rel bs := Agree (Xc ∪ pv tb ∪ AllocRd bs)`): glue for
+   tls/dtor/free/realloc/calloc/memalign as `go_malloc`, the PLT jump before `moves_tls`; then the `End → take` tail,
+   the flag, `hpost`, and `WinInst.claims := claimsB_of ..`.
    Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
    run-defined `short` would make it depend on the run).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
@@ -179,7 +182,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
 | X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5) |
 | X64Inst.out, freeSafe, sleep; WinInst.dec (Dec and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
-| WinInst.claims | reduced: `ClaimRun.claims_of` (proved, old ClaimProg) from its one-step hypotheses; to redo over ClaimGo (Open 3, 4) |
+| WinInst.claims | reduced: `ClaimRun.claimsB_of` (proved, over ClaimGo's segments) from its one-step hypotheses; the call cases: `ClaimCallStep` (tls, malloc, dtor moves; Open 4b) |
+| Gen.LiveCls (for `others_keep_live`) | owed by: `AllocCallIn.others`, the other calls' `LiveKept`; not yet a field of X64Inst/WinInst |
 | WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
 | WinInst.atom (reads, wr, others; creads, cwr, cothers in a claim) | owed by: the claims' footprints (ClaimGo), the walks |
 | WinInst.libf (off, coff in a claim), lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |

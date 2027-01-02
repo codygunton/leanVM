@@ -18,7 +18,9 @@ a run, but for memory, its view related to `s`'s memory by `Rel` (`Lift.At`): `C
   rely holds across agreement on the claim's and the claimer's private bytes, the claim's call starts its run
   (`hstart`), a claimer not back in `drain` is not at the run's end (`hnq`) and is back only there (`hend`), and the
   end gives the call's generation and kind and `Post` (`hpost`); each step keeps the held bytes (`hhs`: runs of
-  this form take no block).
+    this form take no block);
+- `claimsB_of`: the same over `ClaimGo`'s segments, the data and rely per held blocks, a call's move resetting the
+  run's state to the thread's own.
 -/
 
 namespace ProverAsm.Threads.Inv
@@ -90,35 +92,6 @@ theorem prog_step {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
     show (⟨{ l.data with dmem := (A).view m es }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := (A).view m es }, l.pc⟩
     rw [hv, ← heq]
 
-variable (lib Call Spawn) in
-/-- **A claim's state over `ClaimGo`** (Open 4b): as `ClaimProg`, for the blocks `bs` the claim holds, the segment's
-run within `Rel bs` to its end `Q bs` (a call of `ClaimCall`, the claim's end or a stop). A call resets the run's
-state to the thread's own after the move (`progB_call`): the call's ends are stated of the state the thread reaches
-(`moves_malloc`, `moves_tls`, `moves_dtor`), not within a rely. -/
-def ClaimProgB (tb : BitVec 64) (F W Rd : List (BitVec 64 × Nat) → BitVec 64 → Prop)
-    (Rel : List (BitVec 64 × Nat) → DataMem → DataMem → Prop) (Lg : G → Prop)
-    (Q : List (BitVec 64 × Nat) → MachineState → Prop) (l : MachineState) (m : DataMem) : Prop :=
-  ∃ bs, ClaimProg lib Call Spawn tb (F bs) (W bs) (Rd bs) (Rel bs) Lg (Q bs) l m
-
-/-- **Inside a segment, a move keeps `ClaimProgB`** with the same blocks (`prog_step`). -/
-theorem progB_step {F W Rd : List (BitVec 64 × Nat) → BitVec 64 → Prop}
-    {Rel : List (BitVec 64 × Nat) → DataMem → DataMem → Prop} {Q : List (BitVec 64 × Nat) → MachineState → Prop}
-    {bs : List (BitVec 64 × Nat)} {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
-    (h : ClaimProg lib Call Spawn tb (F bs) (W bs) (Rd bs) (Rel bs) Lg (Q bs) l0 m)
-    (hnq : ∀ s, At (Rel bs) ⟨l0, tb, .run⟩ m s → ¬ Q bs s) (hLg : Lg g) (hmv : Moves A tb g (l0, m) g' (l, es)) :
-    ClaimProgB lib Call Spawn tb F W Rd Rel Lg Q l ((A).view m es) :=
-  ⟨bs, prog_step h hnq hLg hmv⟩
-
-/-- **At a segment's end, the call's move starts the next segment at the thread's own state**: `Rel` reflexive,
-the view after the move the thread's memory, and the next segment's run from there. -/
-theorem progB_call {F W Rd : List (BitVec 64 × Nat) → BitVec 64 → Prop}
-    {Rel : List (BitVec 64 × Nat) → DataMem → DataMem → Prop} {Q : List (BitVec 64 × Nat) → MachineState → Prop}
-    (hrefl : ∀ bs d, Rel bs d d) {l : MachineState} {m : DataMem} {es : List Ent} (hv : (A).view m es = l.data.dmem)
-    {bs' : List (BitVec 64 × Nat)}
-    (hgo : Eventually (StepA lib Call Spawn tb (F bs') (W bs') (Rd bs') (Rel bs') Lg) (Q bs') l) :
-    ClaimProgB lib Call Spawn tb F W Rd Rel Lg Q l ((A).view m es) :=
-  ⟨bs', l, ⟨by rw [hv], by rw [hv]; exact hrefl bs' _⟩, hgo⟩
-
 /-- **The claims' sequential facts from the claims' runs within a rely** (`Gen.Claims`, `Prog c tb k := ClaimProg ..
 (Qc c tb k)`, the run's end depending on the call `k`): for each claim `c` and claimer `tb` a rely `Rel c tb`,
 transitive and implied by agreement on the claim's bytes and the claimer's private bytes, and the run's data (`Fc`,
@@ -170,6 +143,88 @@ theorem claims_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem}
     hpost c tb k s s' m hat (hend c tb k s m s' hs hat hev)
   noPh c tb k s m _ h := hph c tb k s m h
   wait c tb k s m _ h := hwt c tb k s m h
+
+/-- **The claims' sequential facts over `ClaimGo`'s segments** (`Gen.Claims`, `Prog c tb k l m H := ∃ bs, InWords bs ⊆
+H ∧ ClaimProg .. bs`): as `claims_of`, the run's data and rely depending on the blocks `bs` the claim holds, a move
+inside a segment by `prog_step` (the held bytes kept: `hseg`), a move at a segment's end (`Qc .. bs`, a call) resets
+the run's state to the thread's own (`Rel` reflexive: a rely-related end would lose a new block's bytes), from which
+the next segment runs with the blocks then held (`hcallRun`, from `moves_malloc`, `moves_tls`, `moves_dtor` and
+`claimSteps_stepA`), and the held bytes follow
+(`hcallH`). A claim starts holding no block; `hend`/`hpost` as `claims_of`'s, `hpost` at `take` only (a call's end is
+an end of the segment's run too). -/
+theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem}
+    {Rel : Nat → BitVec 64 → List (BitVec 64 × Nat) → DataMem → DataMem → Prop}
+    {Fc Wc Rdc : Nat → BitVec 64 → List (BitVec 64 × Nat) → BitVec 64 → Prop}
+    {Qc : Nat → BitVec 64 → MachineState → List (BitVec 64 × Nat) → MachineState → Prop} {Post : Nat → DataMem → Prop}
+    (htr : ∀ c tb bs a b d, Rel c tb bs a b → Rel c tb bs b d → Rel c tb bs a d) (hrefl : ∀ c tb bs d, Rel c tb bs d d)
+    (hrel : ∀ c tb bs m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' →
+      Gen.Agree x64Rd (InWords bs) m m' → Rel c tb bs m m')
+    (hpf : ∀ c m m', Post c m → Gen.Agree x64Rd (P.Xc c) m m' → Post c m')
+    (hkeep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lg g → Lg g')
+    (hstart : ∀ c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
+      C.ph l = none → Gen.Agree x64Rd (P.Xc c) m V → Lg g →
+      ClaimProg lib Call Spawn tb (Fc c tb []) (Wc c tb []) (Rdc c tb []) (Rel c tb []) Lg (Qc c tb s []) l
+        ((A).view m es))
+    (hcs : ∀ c tb k bs g s m g' l es, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs)
+      (Rel c tb bs) Lg (Qc c tb k bs) s m → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g →
+      Gen.CStep A x64Rd C P c tb s g' es ∧ Lg g')
+    (hsp : ∀ c tb k bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
+      (Qc c tb k bs) s m → C.ph s ≠ some .take → ∀ g d g' l m' o, ¬ (A).spawn tb g (s, d) g' (l, m') o)
+    (hwt : ∀ c tb k bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
+      (Qc c tb k bs) s m → C.ph s ≠ some .take → (A).wait s = none)
+    (hph : ∀ c tb k bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
+      (Qc c tb k bs) s m → C.ph s = none ∨ C.ph s = some .take)
+    (hseg : ∀ c tb k bs g s m g' l es H, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs)
+      (Rel c tb bs) Lg (Qc c tb k bs) s m → (∀ s', At (Rel c tb bs) ⟨s, tb, .run⟩ m s' → ¬ Qc c tb k bs s') →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g → Gen.HOk C P Call.own g H →
+      (∀ x, InWords bs x → H x) → Gen.HStep A x64Rd C P Call.own tb s g g' es H H)
+    (hcallRun : ∀ c tb k bs g s m g' l es s', At (Rel c tb bs) ⟨s, tb, .run⟩ m s' → Qc c tb k bs s' →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g → (A).view m es = l.data.dmem ∧
+        ∃ bs', Eventually (StepA lib Call Spawn tb (Fc c tb bs') (Wc c tb bs') (Rdc c tb bs') (Rel c tb bs') Lg)
+          (Qc c tb k bs') l)
+    (hcallH : ∀ c tb k bs g s m g' l es s' bs' H, At (Rel c tb bs) ⟨s, tb, .run⟩ m s' → Qc c tb k bs s' →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g →
+      Eventually (StepA lib Call Spawn tb (Fc c tb bs') (Wc c tb bs') (Rdc c tb bs') (Rel c tb bs') Lg)
+        (Qc c tb k bs') l → Gen.HOk C P Call.own g H → (∀ x, InWords bs x → H x) →
+      ∃ H', (∀ x, InWords bs' x → H' x) ∧ Gen.HStep A x64Rd C P Call.own tb s g g' es H H')
+    (hend : ∀ c tb k bs l m s, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ m s →
+      Eventually (StepA lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg) (Qc c tb k bs) s →
+      Qc c tb k bs s)
+    (hpost : ∀ c tb k bs l s d, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ d s → Qc c tb k bs s →
+      Gen.Keep C k l ∧ Post c d) :
+    Gen.Claims A x64Rd C P V
+      (fun c tb k l m H ↦ ∃ bs, (∀ x, InWords bs x → H x) ∧ ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs)
+        (Rdc c tb bs) (Rel c tb bs) Lg (Qc c tb k bs) l m)
+      Post Lg Call.own where
+  frame c tb _ _ _ _ _ h hx hp hH :=
+    let ⟨bs, hbH, hprog⟩ := h
+    ⟨bs, hbH, prog_frame (htr c tb bs) hprog (hrel c tb bs _ _ hx hp fun x hx ↦ hH x (hbH x hx))⟩
+  postFrame := hpf
+  keep := hkeep
+  start c tb g s m g' l es _ hcl hg hmv hl hV hLg :=
+    ⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, hstart c tb g s m g' l es hcl hg hmv hl hV hLg⟩
+  step c tb k g s m g' l es H h hs hmv hLg := by
+    obtain ⟨bs, hbH, hprog⟩ := h
+    obtain ⟨hc, hg⟩ := hcs c tb k bs g s m g' l es hprog hs hmv hLg
+    rcases Classical.em (∀ s', At (Rel c tb bs) ⟨s, tb, .run⟩ m s' → ¬ Qc c tb k bs s') with hnq | hq
+    · -- inside a segment
+      have hp' := prog_step hprog hnq hLg hmv
+      exact ⟨hc, hg, hph c tb k bs _ _ hp', fun hok ↦
+        ⟨H, ⟨bs, hbH, hp'⟩, hseg c tb k bs g s m g' l es H hprog hnq hs hmv hLg hok hbH⟩⟩
+    · -- at a segment's end: the call
+      obtain ⟨s', hs'⟩ := Classical.not_forall.mp hq
+      have hat : At (Rel c tb bs) ⟨s, tb, .run⟩ m s' := Classical.byContradiction fun h ↦ hs' fun h' ↦ absurd h' h
+      have hq' : Qc c tb k bs s' := Classical.byContradiction fun h ↦ hs' fun _ ↦ h
+      obtain ⟨hv, bs', hgo⟩ := hcallRun c tb k bs g s m g' l es s' hat hq' hs hmv hLg
+      refine ⟨hc, hg, hph c tb k bs' l l.data.dmem ⟨l, ⟨rfl, hrefl c tb bs' _⟩, hgo⟩, fun hok ↦ ?_⟩
+      obtain ⟨H', hbH', hst⟩ := hcallH c tb k bs g s m g' l es s' bs' H hat hq' hs hmv hLg hgo hok hbH
+      exact ⟨H', ⟨bs', hbH', l, ⟨by rw [hv], by rw [hv]; exact hrefl c tb bs' _⟩, hgo⟩, hst⟩
+  spawn c tb k s m _ h hs := let ⟨bs, _, hprog⟩ := h; hsp c tb k bs s m hprog hs
+  done c tb k s m _ h hs :=
+    let ⟨bs, _, s', hat, hev⟩ := h
+    hpost c tb k bs s s' m hs hat (hend c tb k bs s m s' hs hat hev)
+  noPh c tb k s m _ h := let ⟨bs, _, hprog⟩ := h; hph c tb k bs s m hprog
+  wait c tb k s m _ h hs := let ⟨bs, _, hprog⟩ := h; hwt c tb k bs s m hprog hs
 
 end
 
