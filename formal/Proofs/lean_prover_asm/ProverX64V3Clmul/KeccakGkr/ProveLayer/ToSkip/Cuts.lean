@@ -26,7 +26,7 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState layerView)
 open ProverAsm.Model.KeccakGkr.Callees (toF fieldOf weightPolys groupPolys basisAt)
 open ProverX64V3Clmul.KeccakGkr.Prove (drive)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 @[expose] public section
 
@@ -52,7 +52,7 @@ structure Common [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r :
   run : LRun (a.call rt S m0) lines bl sp pf pv σc m
   rbp : reg m .rbp = rspOf m0 - 8#64
   df : m.df = false
-  saved : ProverAsm.Contract.Prove.Cut.Saved (Row.rbpSlots m0) m0 m.dmem
+  saved : ProverAsm.Contract.Prove.Cut.Saved (ProverAsm.Contract.Bus.Rows.rbpSlots m0) m0 m.dmem
   words0 : Words0 a m0 P m
   words1 : Words1 a m0 m
   words2 : Words2 a d m0 P m

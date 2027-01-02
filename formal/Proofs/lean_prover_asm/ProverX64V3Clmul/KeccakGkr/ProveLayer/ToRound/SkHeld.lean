@@ -18,7 +18,7 @@ open ProverAsm.Statement.TranscriptTier (Region VecHdr InRegions)
 open ProverAsm.Model.KeccakGkr.Stage (LayerState packLog)
 open ProverAsm.Model.KeccakGkr.Callees (toF fieldOf basisAt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 open Round
 
 @[expose] public section

@@ -20,7 +20,7 @@ open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Statement.TranscriptTier (InRegions Region VecHdr)
 open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (inRange_of_lt eq_add_of_inRange)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (layerCode)
+open ProverX64V3Clmul.KeccakGkr.Rows (layerCode)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open ProverAsm.Model.KeccakGkr.Layer (LocalEntry zeroEntry localPad localFold)
 open ProverAsm.Model.KeccakGkr.Callees (toF)

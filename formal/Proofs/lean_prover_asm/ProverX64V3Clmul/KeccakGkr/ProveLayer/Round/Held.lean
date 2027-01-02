@@ -20,7 +20,7 @@ open ProverAsm.Statement.TranscriptTier (Region VecHdr)
 open ProverAsm.Model.KeccakGkr.Stage (LayerState packLog)
 open ProverAsm.Model.KeccakGkr.Callees (toF WRow TailStateW)
 open LeanVM.Parameters LeanVM.Protocol.Compile
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 

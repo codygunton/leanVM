@@ -100,31 +100,31 @@ end
 
 public section
 
-sym_walk ksmA := run Row.layerCode jumpTargets [] 741 smA
-sym_walk ksmB := run Row.layerCode jumpTargets [766, 877, 10517] 751 smB
-sym_walk ksmE := run Row.layerCode jumpTargets [766, 877] 766 smE
-sym_walk ksmC := run Row.layerCode jumpTargets [766, 877] 766 smC
-sym_walk ksmD := run Row.layerCode jumpTargets [792] 783 smD
-sym_walk ksmF := run Row.layerCode jumpTargets [823, 847, 870] 791 smF
-sym_walk ksmG := run Row.layerCode jumpTargets [823, 845] 823 smG
-sym_walk ksmH := run Row.layerCode jumpTargets [847, 766, 877] 845 smH
-sym_walk ksmI := run Row.layerCode jumpTargets [766, 877] 876 smI
-sym_walk ksmJ := run Row.layerCode jumpTargets [883] 877 smJ
+sym_walk ksmA := run Rows.layerCode jumpTargets [] 741 smA
+sym_walk ksmB := run Rows.layerCode jumpTargets [766, 877, 10517] 751 smB
+sym_walk ksmE := run Rows.layerCode jumpTargets [766, 877] 766 smE
+sym_walk ksmC := run Rows.layerCode jumpTargets [766, 877] 766 smC
+sym_walk ksmD := run Rows.layerCode jumpTargets [792] 783 smD
+sym_walk ksmF := run Rows.layerCode jumpTargets [823, 847, 870] 791 smF
+sym_walk ksmG := run Rows.layerCode jumpTargets [823, 845] 823 smG
+sym_walk ksmH := run Rows.layerCode jumpTargets [847, 766, 877] 845 smH
+sym_walk ksmI := run Rows.layerCode jumpTargets [766, 877] 876 smI
+sym_walk ksmJ := run Rows.layerCode jumpTargets [883] 877 smJ
 
-sym_walk krf751 := run Row.layerCode jumpTargets [] 751 rf51
+sym_walk krf751 := run Rows.layerCode jumpTargets [] 751 rf51
 
-theorem oksmA : ∃ lv, run Row.layerCode jumpTargets [] 741 smA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmA].any (·.ok lf)) = true := ⟨_, ksmA, by heavy_decide⟩
-theorem oksmB : ∃ lv, run Row.layerCode jumpTargets [766, 877, 10517] 751 smB = some lv ∧ lv.all (fun lf ↦ deadLf smNo lf || [toSmB].any (·.ok lf)) = true := ⟨_, ksmB, by heavy_decide⟩
-theorem oksmE : ∃ lv, run Row.layerCode jumpTargets [766, 877] 766 smE = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmI 766 false, toSmI 877 true].any (·.ok lf)) = true := ⟨_, ksmE, by heavy_decide⟩
-theorem oksmC : ∃ lv, run Row.layerCode jumpTargets [766, 877] 766 smC = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmC].any (·.ok lf)) = true := ⟨_, ksmC, by heavy_decide⟩
-theorem oksmD : ∃ lv, run Row.layerCode jumpTargets [792] 783 smD = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmD].any (·.ok lf)) = true := ⟨_, ksmD, by heavy_decide⟩
-theorem oksmF : ∃ lv, run Row.layerCode jumpTargets [823, 847, 870] 791 smF = some lv ∧ lv.all (fun lf ↦ deadLf [(.not (.cmp .ult .W64 bzS (.lit 3)), false)] lf || [toSmF].any (·.ok lf)) = true := ⟨_, ksmF, by heavy_decide⟩
-theorem oksmG : ∃ lv, run Row.layerCode jumpTargets [823, 845] 823 smG = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmG 823 true, toSmG 845 false].any (·.ok lf)) = true := ⟨_, ksmG, by heavy_decide⟩
-theorem oksmH : ∃ lv, run Row.layerCode jumpTargets [847, 766, 877] 845 smH = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmH].any (·.ok lf)) = true := ⟨_, ksmH, by heavy_decide⟩
-theorem oksmI : ∃ lv, run Row.layerCode jumpTargets [766, 877] 876 smI = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmI 766 false, toSmI 877 true].any (·.ok lf)) = true := ⟨_, ksmI, by heavy_decide⟩
-theorem oksmJ : ∃ lv, run Row.layerCode jumpTargets [883] 877 smJ = some lv ∧ lv.all (fun lf ↦ deadLf [(.cmp .eq .W64 (.var 0) (.lit 0), true)] lf || [toSmJ].any (·.ok lf)) = true := ⟨_, ksmJ, by heavy_decide⟩
-theorem okrf751 : ∃ lv, run Row.layerCode jumpTargets [] 751 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10521 8].any (·.ok lf)) = true := ⟨_, krf751, by heavy_decide⟩
-theorem call750 : (750, some "calloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem oksmA : ∃ lv, run Rows.layerCode jumpTargets [] 741 smA = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmA].any (·.ok lf)) = true := ⟨_, ksmA, by heavy_decide⟩
+theorem oksmB : ∃ lv, run Rows.layerCode jumpTargets [766, 877, 10517] 751 smB = some lv ∧ lv.all (fun lf ↦ deadLf smNo lf || [toSmB].any (·.ok lf)) = true := ⟨_, ksmB, by heavy_decide⟩
+theorem oksmE : ∃ lv, run Rows.layerCode jumpTargets [766, 877] 766 smE = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmI 766 false, toSmI 877 true].any (·.ok lf)) = true := ⟨_, ksmE, by heavy_decide⟩
+theorem oksmC : ∃ lv, run Rows.layerCode jumpTargets [766, 877] 766 smC = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmC].any (·.ok lf)) = true := ⟨_, ksmC, by heavy_decide⟩
+theorem oksmD : ∃ lv, run Rows.layerCode jumpTargets [792] 783 smD = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmD].any (·.ok lf)) = true := ⟨_, ksmD, by heavy_decide⟩
+theorem oksmF : ∃ lv, run Rows.layerCode jumpTargets [823, 847, 870] 791 smF = some lv ∧ lv.all (fun lf ↦ deadLf [(.not (.cmp .ult .W64 bzS (.lit 3)), false)] lf || [toSmF].any (·.ok lf)) = true := ⟨_, ksmF, by heavy_decide⟩
+theorem oksmG : ∃ lv, run Rows.layerCode jumpTargets [823, 845] 823 smG = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmG 823 true, toSmG 845 false].any (·.ok lf)) = true := ⟨_, ksmG, by heavy_decide⟩
+theorem oksmH : ∃ lv, run Rows.layerCode jumpTargets [847, 766, 877] 845 smH = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmH].any (·.ok lf)) = true := ⟨_, ksmH, by heavy_decide⟩
+theorem oksmI : ∃ lv, run Rows.layerCode jumpTargets [766, 877] 876 smI = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSmI 766 false, toSmI 877 true].any (·.ok lf)) = true := ⟨_, ksmI, by heavy_decide⟩
+theorem oksmJ : ∃ lv, run Rows.layerCode jumpTargets [883] 877 smJ = some lv ∧ lv.all (fun lf ↦ deadLf [(.cmp .eq .W64 (.var 0) (.lit 0), true)] lf || [toSmJ].any (·.ok lf)) = true := ⟨_, ksmJ, by heavy_decide⟩
+theorem okrf751 : ∃ lv, run Rows.layerCode jumpTargets [] 751 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10521 8].any (·.ok lf)) = true := ⟨_, krf751, by heavy_decide⟩
+theorem call750 : (750, some "calloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

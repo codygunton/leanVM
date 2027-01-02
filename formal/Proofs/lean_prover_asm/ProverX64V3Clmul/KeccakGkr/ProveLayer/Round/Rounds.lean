@@ -28,7 +28,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd (addFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass (foldFrame)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs LayerRefused)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 

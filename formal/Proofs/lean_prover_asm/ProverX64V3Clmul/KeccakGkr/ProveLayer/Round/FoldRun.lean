@@ -31,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass
 open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd (addFrame)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs LayerRefused layerJobAllocs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs layerJobAllocs)
 
 set_option Elab.async false
 
@@ -225,7 +225,7 @@ theorem fold_call : (1040, some "calloc@GOTPCREL") ∈ callsIn ProverSumsClosure
 
 /-- **A stop of the fold's job is an end of `prove_layer`.** -/
 theorem fold_stop {k1 k2 k3 : Nat} (h1 : NativeRustcX64.Placed ProverPartClosure1.code k1) (h2 : NativeRustcX64.Placed SkipClmulSkipBlockClosure1.code k2) (h3 : NativeRustcX64.Placed ProverSumsClosure1.code k3)
-    (h4 : NativeRustcX64.Placed ProverSumsClosure12.code kF) {s0 s : MachineState} (h : ClaimNull (foldCalls kF) s) : LayerRefused k s0 s := by
+    (h4 : NativeRustcX64.Placed ProverSumsClosure12.code kF) {s0 s : MachineState} (h : ClaimNull (foldCalls kF) s) : Refused k s0 s := by
   obtain ⟨x, hx, r, r1, r2, r3, r4⟩ := h
   obtain rfl := List.mem_singleton.mp hx
   have hm := mem_libs (k := kF) fold_call (f := "calloc") (fails := (· = 0)) rfl
@@ -237,7 +237,7 @@ theorem SlotCut.dispatch {k1 k2 k3 kA : Nat} (hp : NativeRustcX64.Placed ProverP
     (h3 : NativeRustcX64.Placed ProverSumsClosure1.code k3) (h4 : NativeRustcX64.Placed ProverSumsClosure12.code kF) (hpA : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.RoundAdd.code kA) (he : LEntry (a.call rt S m0))
     (F : PassFile (a.call rt S m0)) (L : SiteLib (a.call rt S m0) Sj) (hroom : foldFrame + addFrame + S' ≤ Sj) (hbud : rt.budget ≤ S') (hal : a.table.1.toNat % 8 = 0) (hc : RdCore a i x base tw ts padsW pads)
     (hi : i < a.claim.point.length) (H : SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 7094)) {s0 : MachineState} :
-    Eventually (step1 Host.exe) (fun s ↦ LayerRefused k s0 s ∨ s.pc = Host.addrOf (k + 7231) ∧ ∃ lines' σ' v bf, FoldedCut rt S a i m0 lines' P h x ch tw padsW sp pf pv σ' pw eb sl v bf s.data) st := by
+    Eventually (step1 Host.exe) (fun s ↦ Refused k s0 s ∨ s.pc = Host.addrOf (k + 7231) ∧ ∃ lines' σ' v bf, FoldedCut rt S a i m0 lines' P h x ch tw padsW sp pf pv σ' pw eb sl v bf s.data) st := by
   have hK := foldFit F
   have j := H.siteJob h4 hpA he F hc hi hal hroom hbud
   have hk := H.head he F hpc j.lt

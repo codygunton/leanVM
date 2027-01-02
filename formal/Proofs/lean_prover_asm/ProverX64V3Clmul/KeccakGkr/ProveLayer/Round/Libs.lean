@@ -8,7 +8,6 @@ import ProverAsm.Heavy
 /-!
 # The premises of the rounds over the table, from the program and the C library (x86-64)
 
-- `RoundLinked`: what the linked file has at the call besides `LinkedAt`: the vtables of the two jobs do not wrap around;
 - `roundCtx`: `RoundCtx` at each call that meets the row's entry, with the row's premises: the placed code, the contracts of the C library (`BusCalls`), the stack `layerStack`, a library whose states have no data in the hole;
 - `first_to_last`: with these premises alone, the run from the first table's dispatch (`5188`) to the last row (`8263`).
 -/
@@ -28,34 +27,28 @@ open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd (addFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass (foldFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.Bind (bindStack)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open ToSkip (LinkedAt placed_in eqTable_at bind_at)
-open Row (LayerArgs LayerEntry BusCalls layerStack)
+open ToSkip (entry_threads entry_jobFile entry_block entry_vts placed_in eqTable_at bind_at)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry layerStack)
+open ProverAsm.Contract.Bus.Rows (BusCalls)
 
 set_option Elab.async false
-
-@[expose] public section
-
-/-- **What the linked file has at the call** besides `LinkedAt`: the vtables of the fold's job and of the first table's do not wrap around. -/
-structure RoundLinked [Kraken.Labels] : Prop where
-  fold : NoWrap (addrOf ProveLayer.foldK.vt) (vtableCall + 8)
-  table : NoWrap (addrOf ProveLayer.tabK.vt) (vtableCall + 8)
-
-end
 
 public section
 
 variable [Host] {rt : Runtime} {S S0 Sw off d k : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
 /-- **The premises of the rounds, with the row's.** -/
-theorem roundCtx (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt rt S tb a m0) (hR : RoundLinked)
-    (hT : 640 * a.X.T < 2 ^ 63) : ∃ Sj, RoundCtx rt S a m0 k S0 S0 (calleeStack S0) (S0 + 80) S0 Sj := by
+theorem roundCtx (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Rows.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) :
+    ∃ Sj, RoundCtx rt S a m0 k S0 S0 (calleeStack S0) (S0 + 80) S0 Sj := by
   have hL := hB.list
   have hC := hB.contracts
   have hw := hB.worker
   have he := h.entry hS
   have N := h.nums
   obtain ⟨t1, t2, t3⟩ := h.thread
+  have hT := entry_threads h
   have hT' : a.X.T < 2 ^ 56 := by omega
+  have F := entry_jobFile (S := S) h
   have hS' : 108664 + S0 ≤ S := hS
   have fits : ∀ {n}, n ≤ 34112 + S0 → Fits (a.call rt S m0) n := fun {n} hn ↦ by
     show n + 74552 ≤ S
@@ -93,21 +86,21 @@ theorem roundCtx (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Pl
   obtain ⟨_, q7⟩ := placed_in hL 6 42 rfl rfl
   obtain ⟨_, q8⟩ := hB.more _ (List.mem_of_getElem? (i := 18) rfl)
   have hd : foldFrame + addFrame + S0 + drainFrame + 8 ≤ (a.call rt S m0).dc.S := he.fits (fits (by omega))
-  refine ⟨foldFrame + addFrame + S0, RoundCtx.of h hS ?_ hp q3 q4 q5 q6 q7 q8 ⟨hI.file.free, hI.file.idx, hR.fold, hR.table⟩ ?_ (Nat.le_refl _) (Nat.le_of_eq hb) hT⟩
+  refine ⟨foldFrame + addFrame + S0, RoundCtx.of h hS ?_ hp q3 q4 q5 q6 q7 q8 ⟨F.free, F.idx, entry_vts h _ (by decide), entry_vts h _ (by decide)⟩ ?_ (Nat.le_refl _) (Nat.le_of_eq hb) hT⟩
   · exact {
       lib := ⟨fits (by omega), h5, h6, h8, h9, h3, h1⟩
       inv := ProverAsm.Contract.Layout.F64Inv.inv_tables_spec q1 q2
       add := Layer.RoundAdd.add_spec q7 h3
       addFits := fits (by omega)
-      eq := eqTable_at hL hC (by omega) hI.block t2 t3 hT'
+      eq := eqTable_at hL hC (by omega) (entry_block h) t2 t3 hT'
       eqStack := by omega
       eqFits := fun j hj ↦ fits (heqS j (by omega))
       bind := bind_at hL hC hO
       bindFits := fits hbind
       short := ⟨h.ground, h.proof, by have h1 : a.claim.point.length = _ + 1 := N.point; have := N.high; omega⟩ }
   · exact {
-      free := hI.file.free
-      cellNw := hI.file.cellNw
+      free := F.free
+      cellNw := F.cellNw
       hole := hole
       budget := by show rt.budget ≤ _; omega
       stack := hd
@@ -122,10 +115,10 @@ theorem roundCtx (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Pl
 
 /-- **From the first table's dispatch to the last row, with the row's premises**: `RowCut` at `8263`, or an allocation was refused. -/
 theorem first_to_last {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {cw eb sl : BitVec 64} {st : MachineState}
-    (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt rt S tb a m0) (hR : RoundLinked)
-    (hT : 640 * a.X.T < 2 ^ 63) (H : FirstCut rt S a d m0 lines P x padsW sp pf pv σ cw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 5188)) :
+    (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Rows.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0)
+    (H : FirstCut rt S a d m0 lines P x padsW sp pf pv σ cw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 5188)) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 8263) ∧ ∃ lines' b x' sp' pf' pv' σ' row, RowCut rt S a d m0 lines' { P with bound := b } row x' sp' pf' pv' σ' st'.data) st := by
-  obtain ⟨_, C⟩ := roundCtx hB hO hp hS hb h hI hR hT
+  obtain ⟨_, C⟩ := roundCtx hB hO hp hS hb h
   exact FirstCut.rows h C H hpc
 
 end

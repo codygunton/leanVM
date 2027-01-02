@@ -77,7 +77,7 @@ theorem els_keep {d d' : DataMem} (h : BlSame bl d d') {p : BitVec 64} {R : Regi
   elemsSame h.sm E0 fun i hi ↦ ⟨R, hR, hin i hi⟩
 
 /-- **A pack's sum.** -/
-theorem pack_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : q < 16) (h0 : l0.length = 47) (h1 : l1.length = 47) (H : AtL k c lines bl sp' pf' pv σc 2055 st) (rax : reg st.data .rax = BitVec.ofNat 64 q) (rcx : reg st.data .rcx = C)
+theorem pack_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : q < 16) (h0 : l0.length = 47) (h1 : l1.length = 47) (H : AtL k c lines bl sp' pf' pv σc 2055 st) (rax : reg st.data .rax = BitVec.ofNat 64 q) (rcx : reg st.data .rcx = C)
     (B : BvAt st.data (toF g) (toF h)) (w0 : WordAt st.data.dmem (c.l + BitVec.ofNat 64 112) 8 (toF h).c0.toNat) (w1 : WordAt st.data.dmem (c.l + BitVec.ofNat 64 120) 8 (toF h).c1.toNat)
     (hs : ∀ p ∈ [(48, (toF x).c0), (56, (toF x).c1), (80, (toF x).c2), (88, (toF x).c0 ^^^ (toF x).c1), (176, (toF x).c0 ^^^ (toF x).c2), (184, (toF x).c1 ^^^ (toF x).c2)], WordAt st.data.dmem (c.l + BitVec.ofNat 64 p.1) 8 p.2.toNat)
     (hN : NoWrap C 19176) {R : Region} (hR : R ∈ bl) (hin : ∀ i < 19176, InRange R.1 R.2 (C + BitVec.ofNat 64 i)) (E0 : ElemsAt st.data.dmem C 47 fun i ↦ l0.getD i 0) (E1 : ElemsAt st.data.dmem (C + BitVec.ofNat 64 18048) 47 fun i ↦ l1.getD i 0) :

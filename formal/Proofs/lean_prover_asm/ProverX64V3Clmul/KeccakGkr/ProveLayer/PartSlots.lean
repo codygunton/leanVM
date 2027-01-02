@@ -137,7 +137,7 @@ structure SlAt (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl0 : L
   empty : SlotsE st.data.dmem q j
 
 /-- **The last slots**, one a turn, `t` of `m` done. -/
-theorem slots_last (hp : Placed Row.layerCode k) (he : LEntry c) {bl0 : List Region} {m a : Nat} (hm : a + m = c.X.T) (hm4 : m < 4) : ∀ f t, t + f + 1 = m → ∀ st, SlAt k c lines bl0 sp' pf' pv σc q s 584 (a + t) st →
+theorem slots_last (hp : Placed Rows.layerCode k) (he : LEntry c) {bl0 : List Region} {m a : Nat} (hm : a + m = c.X.T) (hm4 : m < 4) : ∀ f t, t + f + 1 = m → ∀ st, SlAt k c lines bl0 sp' pf' pv σc q s 584 (a + t) st →
     reg st.data .rcx = q + BitVec.ofNat 64 (128 * a) → reg st.data .rdx = BitVec.ofNat 64 (128 * t) → reg st.data .rax = BitVec.ofNat 64 (128 * m) →
     Eventually (step1 Host.exe) (SlAt k c lines bl0 sp' pf' pv σc q s 590 c.X.T) st := by
   intro f
@@ -188,7 +188,7 @@ theorem shl32_7 {n : Nat} (h : n < 4) : BinOp.apply .shl .W32 (BitVec.ofNat 64 n
   interval_cases n <;> rfl
 
 /-- **Four slots a turn**, `t` of the turns done, and then the last ones. -/
-theorem slots_four (hp : Placed Row.layerCode k) (he : LEntry c) (hT : 640 * c.X.T < 2 ^ 63) {bl0 : List Region} : ∀ f t, t + f + 1 = c.X.T / 4 → ∀ st, SlAt k c lines bl0 sp' pf' pv σc q s 567 (4 * t) st →
+theorem slots_four (hp : Placed Rows.layerCode k) (he : LEntry c) (hT : 640 * c.X.T < 2 ^ 63) {bl0 : List Region} : ∀ f t, t + f + 1 = c.X.T / 4 → ∀ st, SlAt k c lines bl0 sp' pf' pv σc q s 567 (4 * t) st →
     reg st.data .rcx = BitVec.ofNat 64 (4 * t) → reg st.data .rsi = q + BitVec.ofNat 64 (512 * t + 384) → reg st.data .rdx = BitVec.ofNat 64 (4 * (c.X.T / 4)) → reg st.data .rax = BitVec.ofNat 64 (c.X.T % 4) → reg st.data .r12 = q →
     Eventually (step1 Host.exe) (SlAt k c lines bl0 sp' pf' pv σc q s 590 c.X.T) st := by
   intro f
@@ -260,7 +260,7 @@ structure SlGot (k : Nat) (c : LCall) (P d : Nat) (rounds wt ob sb q : BitVec 64
   r14 : reg st.data .r14 = BitVec.ofNat 64 c.X.T
 
 /-- **The allocation of the slots** (`471` to `532`). -/
-theorem slots_alloc (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d) (hT : 640 * c.X.T < 2 ^ 63) (Q : At471 k c P d rounds wt ob sb lines σc st) :
+theorem slots_alloc (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (N : Nums c P d) (hT : 640 * c.X.T < 2 ^ 63) (Q : At471 k c P d rounds wt ob sb lines σc st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ q σ', SlGot k c P d rounds wt ob sb q lines σ' 532 st' ∧ (reg st'.data .rax).setWidth 32 = 0 ∧ q ≠ 0 ∧ WordAt st'.data.dmem (c.l + BitVec.ofNat 64 11472) 8 q.toNat ∧
       reg st'.data .r12 = 128#64 ∧ BitVec.ofNat 64 c.X.T = reg st'.data .r15 + reg st'.data .rbx) st := by
   have H := Q.at_
@@ -322,7 +322,7 @@ theorem slots_alloc (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) 
       show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0)) = true
       rw [Round.eax0]
       simpa using hax
-    have fin : ∀ b st3, Went k c lines (blG c P rounds wt ob sb) c.sp c.pf c.h.proof σ2 (VEnv st2.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + 522)).toBitVec) (toSlR [(slR, b)]) st2 st3 → Row.LayerRefused k st st3 := fun b st3 W3 ↦ by
+    have fin : ∀ b st3, Went k c lines (blG c P rounds wt ob sb) c.sp c.pf c.h.proof σ2 (VEnv st2.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + 522)).toBitVec) (toSlR [(slR, b)]) st2 st3 → Refused k st st3 := fun b st3 W3 ↦ by
       refine .inl (stop_lib (mem_libs call531 (f := "posix_memalign") (fails := fun v ↦ v.setWidth 32 ≠ 0) rfl) W1.reach H1.pc H1.ret re (H2.pc.trans H1.ret.symm) (by rw [H2.rsp, H1.rsp]; exact (add_add_ofNat c.l 8 8).symm) hax W3.reach (.inl ⟨W3.stop.1, ?_⟩))
       rw [W3.regs (.rdi, .lit 128) (List.mem_singleton_self _)]
       exact (by decide : BitVec.ofNat 64 128 ≠ 0)
@@ -338,7 +338,7 @@ theorem slots_alloc (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) 
     rw [← BitVec.ofNat_add, hsum, Nat.add_comm]
 
 /-- **The slots**, `471` to `603`. -/
-theorem slots_run (hp : Placed Row.layerCode k) (L : Lib c S) (htls : TlsGetAddrSpec c.rt Si c.X.tb) (hplt : PltJmp "__tls_get_addr") (hSi : Fits c Si) (he : LEntry c) (N : Nums c P d) (hT : 640 * c.X.T < 2 ^ 63)
+theorem slots_run (hp : Placed Rows.layerCode k) (L : Lib c S) (htls : TlsGetAddrSpec c.rt Si c.X.tb) (hplt : PltJmp "__tls_get_addr") (hSi : Fits c Si) (he : LEntry c) (N : Nums c P d) (hT : 640 * c.X.T < 2 ^ 63)
     (Q : At471 k c P d rounds wt ob sb lines σc st) : Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ q σ', At603 k c P d rounds wt ob sb q lines σ' st') st := by
   refine bindR (slots_alloc hp L he N hT Q) fun st1 ⟨q, σ1, G, hax, hne, hq, a12, hsum⟩ _ ↦ ?_
   have hT1 : 1 ≤ c.X.T := by obtain ⟨_, _, _, _, _, _, h⟩ := G.at_.run.disp.pub.topo; exact h

@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.Bind
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
 open Round (ShortIn nextSt at_succ at_sent at_ground bind_named)
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -82,7 +82,7 @@ variable [Kraken.Labels] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m m' :
 
 /-- **The next place of a round after its challenge**: a step keeps the ranges `foldR` and the blocks `stayBlocks`. -/
 theorem FoldRun.next (H : FoldRun rt S a d i m0 lines P bl sums x sp pf pv σc m) (hlen : i < a.claim.point.length) (hr : LRun (a.call rt S m0) lines' bl' sp pf pv σ' m') (hb : reg m' .rbp = rspOf m0 - 8#64) (hdf : m'.df = false)
-    (hs : ProverAsm.Contract.Prove.Cut.Saved (Row.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 foldR) m.dmem m'.dmem) (hp : Same (BlB (stayBlocks a P)) m.dmem m'.dmem) : FoldRun rt S a d i m0 lines' P bl' sums x sp pf pv σ' m' := by
+    (hs : ProverAsm.Contract.Prove.Cut.Saved (ProverAsm.Contract.Bus.Rows.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 foldR) m.dmem m'.dmem) (hp : Same (BlB (stayBlocks a P)) m.dmem m'.dmem) : FoldRun rt S a d i m0 lines' P bl' sums x sp pf pv σ' m' := by
   have Xs : ∀ {R : List (Nat × Nat)}, subR R foldR = true → Same (FrB m0 R) m.dmem m'.dmem := fun h ↦ hd.mono fun _ hq ↦ hq.sub h
   have Bq : Same (BlB (polyBlocks P.toPtrs1 P.basis P.toField P.polys)) m.dmem m'.dmem := hp.mono fun q ⟨b, hb, hq⟩ ↦ ⟨b, List.mem_cons_of_mem _ hb, hq⟩
   have Bp : Same (BlB P.toPtrs1.blocks) m.dmem m'.dmem := Bq.mono fun q ⟨b, hb, hq⟩ ↦ ⟨b, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)), hq⟩
@@ -124,7 +124,7 @@ variable [Host] {rt : Runtime} {S Sb k d i T : Nat} {a : LayerArgs} {m0 : Machin
   {st : MachineState}
 
 /-- **The round's sums at the call of `bind`.** -/
-theorem round_sums (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hpc : st.pc = Host.addrOf (k + 2983)) (V : EqCut rt S a d i m0 lines P u sums x sp pf pv σc st.data) :
+theorem round_sums (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hpc : st.pc = Host.addrOf (k + 2983)) (V : EqCut rt S a d i m0 lines P u sums x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ AtCall k (a.call rt S m0) lines ((u, 24 * 2 ^ (3 - i)) :: roundBlocks a P i) sp pf pv σc bindLabel 3195 st' ∧ reg st'.data .rbx = P.sums ∧ reg st'.data .r15 = BitVec.ofNat 64 (i + 1) ∧
       reg st'.data .rdi = (a.call rt S m0).l + BitVec.ofNat 64 49872 ∧ reg st'.data .rsi = reg m0 .rsi ∧ reg st'.data .rdx = (a.call rt S m0).l + BitVec.ofNat 64 11472 ∧ reg st'.data .rcx = (a.call rt S m0).l + BitVec.ofNat 64 1904 ∧
       reg st'.data .r8 = (a.call rt S m0).l + BitVec.ofNat 64 1448 ∧ ElemsAt st'.data.dmem ((a.call rt S m0).l + BitVec.ofNat 64 11472) 3 (fun j ↦ (skipRound (laterE a i) sums).getD j 0) ∧
@@ -169,7 +169,7 @@ theorem round_sums (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) 
   · exact ⟨wd (v := .var 118) (by simp [tzW]) rfl (by decide) (by decide), wd (v := .var 119) (by simp [tzW]) rfl (by decide) (by decide), wd (v := .var 120) (by simp [tzW]) rfl (by decide) (by decide)⟩
 
 /-- **The round's polynomial is sent and its challenge drawn**, or a refused allocation of `bind`'s. -/
-theorem round_bind (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hF : ShortIn a) (hpc : st.pc = Host.addrOf (k + 2983))
+theorem round_bind (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hF : ShortIn a) (hpc : st.pc = Host.addrOf (k + 2983))
     (V : EqCut rt S a d i m0 lines P u sums x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3195) ∧ ∃ ch sp' pf' pv' σ', BoundCut rt S a d i m0 lines P u sums ch (nextSt x ch) sp' pf' pv' σ' st'.data) st := by
   have hi := V.range

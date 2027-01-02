@@ -48,10 +48,10 @@ theorem njRun : ∃ lv, run code jumpTargets [] 3652 (sS [.got "free"] [] [] [] 
 theorem along0 : alongChk 0 800 = true := by decide +kernel
 theorem along1 : alongChk 800 800 = true := by decide +kernel
 
-theorem call_3427 : (3427, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem call_3434 : (3434, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem call_3587 : (3587, some PolyEvalNew.entryLabel) ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem call_3590 : (3590, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
+theorem call_3427 : (3427, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem call_3434 : (3434, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem call_3587 : (3587, some PolyEvalNew.entryLabel) ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem call_3590 : (3590, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
 
 section
 variable [Kraken.Labels] {env : Env} {j : Nat}

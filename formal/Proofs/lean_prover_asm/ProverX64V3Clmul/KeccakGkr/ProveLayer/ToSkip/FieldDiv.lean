@@ -103,7 +103,7 @@ structure DvAt (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl : Li
   rem : Arr 8 st.data.dmem (c.l + BitVec.ofNat 64 11472) 7 fun n ↦ (wOf D.1 n).toNat
   quo : Arr 8 st.data.dmem (c.l + BitVec.ofNat 64 5328) 3 fun n ↦ (wOf D.2 n).toNat
 
-theorem dv_step (hp : Placed Row.layerCode k) (he : LEntry c) (hM : ∀ j, 3 ≤ j → wOf M j = 0) (hn : n < 193) (P : DvAt k c lines bl sp' pf' pv σc M s 1993 (192 + n + 1) D st) :
+theorem dv_step (hp : Placed Rows.layerCode k) (he : LEntry c) (hM : ∀ j, 3 ≤ j → wOf M j = 0) (hn : n < 193) (P : DvAt k c lines bl sp' pf' pv σc M s 1993 (192 + n + 1) D st) :
     Eventually (step1 Host.exe) (DvAt k c lines bl sp' pf' pv σc M s (if n = 0 then 2016 else 1993) (192 + n) (divStep M D (192 + n))) st := by
   have hw := walkOk.ex (List.all_eq_true.mp okdv n (List.mem_range.mpr hn))
   have hs : (if 192 + n = 192 then 2016 else 1993) = if n = 0 then 2016 else 1993 := by split <;> split <;> omega
@@ -186,7 +186,7 @@ theorem dv_step (hp : Placed Row.layerCode k) (he : LEntry c) (hM : ∀ j, 3 ≤
         rcases hfr ab hab with rfl | rfl | ⟨_, rfl⟩ <;> dsimp only at hin <;> omega
 
 /-- **The long division.** -/
-theorem div_run (hp : Placed Row.layerCode k) (he : LEntry c) (hM : ∀ j, 3 ≤ j → wOf M j = 0) : ∀ n < 193, ∀ D st, DvAt k c lines bl sp' pf' pv σc M s 1993 (192 + n + 1) D st →
+theorem div_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hM : ∀ j, 3 ≤ j → wOf M j = 0) : ∀ n < 193, ∀ D st, DvAt k c lines bl sp' pf' pv σc M s 1993 (192 + n + 1) D st →
     Eventually (step1 Host.exe) (DvAt k c lines bl sp' pf' pv σc M s 2016 192 (divLoop M (n + 1) D)) st := by
   intro n
   induction n with

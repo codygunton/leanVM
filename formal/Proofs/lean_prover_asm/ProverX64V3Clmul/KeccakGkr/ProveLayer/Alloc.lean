@@ -43,7 +43,7 @@ structure Lib [Host] (c : LCall) (S : Nat) : Prop where
   memcpy : MemcpySpec c.rt S
 
 /-- **The end of a piece that starts at `s`**: `A`, or a refused allocation. -/
-def OutL [Host] (k : Nat) (s : MachineState) (A : MachineState → Prop) (st : MachineState) : Prop := A st ∨ Row.LayerRefused k s st
+def OutL [Host] (k : Nat) (s : MachineState) (A : MachineState → Prop) (st : MachineState) : Prop := A st ∨ Refused k s st
 
 /-- `raw_vec::handle_error`. -/
 abbrev hErrL : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
@@ -155,34 +155,42 @@ theorem got_al {env : Env} (f : Label) {l : Label} {r n : Nat} (hl : l = f ++ "@
   exact (BitVec.add_zero _).symm
 
 /-- **After a refused allocation**: the code comes to `handle_error` with a layout. -/
-theorem AtL.refused (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc j st) (h0 : reg st.data .rax = 0) {jt : List (Nat × Nat)} {cuts : List Nat} {n v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
-    (hw : ∃ lv, run Row.layerCode jt cuts j (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr n v].any (·.ok lf)) = true) :
+theorem AtL.refused (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc j st) (h0 : reg st.data .rax = 0) {jt : List (Nat × Nat)} {cuts : List Nat} {n v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+    (hw : ∃ lv, run Rows.layerCode jt cuts j (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr n v].any (·.ok lf)) = true) :
     Eventually (step1 Host.exe) (fun st' ↦ RefusedExit st' ∧ Reaches st st') st := by
   refine H.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + n)).toBitVec (known := [(.rax, .lit 0)]) hw trivial trivial (ap_ro (by simp)) ⟨h0, trivial⟩ trivial trivial trivial trivial ⟨rfl, trivial⟩
     ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st' W _ ↦ .done _ ⟨.inl ⟨W.stop.1, ?_⟩, W.reach⟩, trivial⟩
   rw [W.regs (.rdi, .lit v) (List.mem_singleton_self _)]
   exact hv
 
-/-- **A call of `malloc`**: its block, or the piece ends. -/
-theorem AtCall.malloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "malloc" (i + 1) st) {n : Nat} (hn : (reg st.data .rdi).toNat = n)
-    (hpos : 0 < n) (hi : (i, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
-    (hw : ∃ lv, run Row.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
+/-- **A call of `malloc`** as `AtCall.malloc`, with the block's alignment. -/
+theorem AtCall.mallocA {A : MachineState → Prop} (L : Lib c S) (hp : Placed Rows.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "malloc" (i + 1) st) {n : Nat} (hn : (reg st.data .rdi).toNat = n)
+    (hpos : 0 < n) (hi : (i, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+    (hw : ∃ lv, run Rows.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
-      (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
+      (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → MallocAligned n (reg st'.data .rax) → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data))
-    (fun R hR ↦ H.run.malloc L.malloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax))))
+    (fun R hR ↦ H.run.mallocA L.malloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
   have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨hne, hR, hb⟩
+  rcases h4 with ⟨h4, hR⟩ | ⟨⟨hne, hR, hb⟩, hal⟩
   · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
     exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
-  · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
+  · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre) hal
+
+/-- **A call of `malloc`**: its block, or the piece ends. -/
+theorem AtCall.malloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Rows.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "malloc" (i + 1) st) {n : Nat} (hn : (reg st.data .rdi).toNat = n)
+    (hpos : 0 < n) (hi : (i, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+    (hw : ∃ lv, run Rows.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
+    (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
+      (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st :=
+  H.mallocA L hp he h0 hn hpos hi hv hw fun st' σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st' σ' h1 h2 h3 h4 h5 h6
 
 /-- **A call of `calloc`**: its block, all zero, or the piece ends. -/
-theorem AtCall.calloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "calloc" (i + 1) st) {n : Nat}
-    (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n) (hi : (i, some "calloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat}
+theorem AtCall.calloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Rows.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "calloc" (i + 1) st) {n : Nat}
+    (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n) (hi : (i, some "calloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat}
     (hv : (BitVec.ofNat 64 v) ≠ 0)
-    (hw : ∃ lv, run Row.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
+    (hw : ∃ lv, run Rows.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
       BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
@@ -205,7 +213,7 @@ theorem AtCall.free {R : MachineState → Prop} (L : Lib c S) (he : LEntry c) (h
 
 /-- **A call of `eq_table`** on the slice `xs` at `a`, the `Vec` at the frame's offset `o`: its table, or the piece ends. -/
 theorem AtCall.eqTable {A : MachineState → Prop} {Sc : Nat} (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc Field.MultilinearEqTable.entryLabel j st)
-    (hi : (i, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length) {xs : List E} (hlen : xs.length < 59) (hS : Fits c (frameSize + stackFor xs.length Sc)) {o : Nat}
+    (hi : (i, some Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length) {xs : List E} (hlen : xs.length < 59) (hS : Fits c (frameSize + stackFor xs.length Sc)) {o : Nat}
     (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 24 ≤ 74480) {a : BitVec 64} (hsi : reg st.data .rsi = a) (hdx : reg st.data .rdx = BitVec.ofNat 64 xs.length)
     (hA : Area (frameSize + stackFor xs.length Sc) σc c.X lines st.data a (24 * xs.length)) (hap : Apart (c.l + BitVec.ofNat 64 o) 24 a (24 * xs.length) ∨ xs.length = 0) (hat : EsAt st.data.dmem a xs)
     (cont : ∀ st' σ' lines' buf, AtL k c lines' ((buf, 24 * 2 ^ xs.length) :: bl) sp' pf' pv σ' j st' → Kp c σc [(0, 16), (o, o + 24)] (LineB c lines) (fun q ↦ c.X.W lines st.data.dmem q ∨ False) σ' st st' →

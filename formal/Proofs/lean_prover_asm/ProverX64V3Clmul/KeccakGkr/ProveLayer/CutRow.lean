@@ -25,7 +25,8 @@ open ProverX64V3Clmul.Runtime (PubBytes Statics)
 open ProverX64V3Clmul.KeccakGkr.Prove (scratchBlocks claimBlocks eq_add_of_inRange not_unm_of_isSome inRange_of_lt)
 open ProverX64V3Clmul.KeccakGkr.SlotWeights (inRange_first)
 open LeanVM.Parameters LeanVM.Protocol.Compile
-open Row (LayerArgs LayerEntry LayerKept LayerTranscript lf rbpSlots layerStack)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry LayerKept LayerTranscript lf layerStack)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 
 public section
 
@@ -77,7 +78,7 @@ theorem LRun.ready (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (h0 : 
 variable {rt : Runtime} {S S0 dd : Nat} {a : LayerArgs} {m0 m : MachineData} {tb cell : BitVec 64} {off : Nat}
 
 /-- **The row's entry gives the run's entry**, with the room that the row's stack has. -/
-theorem Row.LayerEntry.entry (h : LayerEntry rt S tb cell off a dd m0) (hS : layerStack S0 ≤ S) : LEntry (a.call rt S m0) where
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.entry (h : LayerEntry rt S tb cell off a dd m0) (hS : layerStack S0 ≤ S) : LEntry (a.call rt S m0) where
   pre := h.pre
   image := h.image
   link := h.link

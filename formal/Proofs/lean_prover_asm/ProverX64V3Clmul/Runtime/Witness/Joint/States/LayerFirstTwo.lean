@@ -1,4 +1,5 @@
-import ProverX64V3Clmul.Runtime.Witness.Joint.States.LayerRoundTwo
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.LayerSkipTwo
+import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Libs
 import ProverAsm.Witness.Layout
 import ProverAsm.Heavy
 
@@ -29,9 +30,9 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState layerAt packRounds layerSent pa
 open ProverAsm.Model.KeccakGkr.Callees ProverAsm.Model.KeccakGkr.Power
 open ProverAsm.Model.KeccakGkr.Clmul (PolyEval.new)
 open ProverX64V3Clmul.KeccakGkr.ProveLayer
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (lf LayerArgs rbpSlots)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 open ProverX64V3Clmul.KeccakGkr.ProveLayer.Round (firstL firstPt firstPads firstMats firstTasks firstGroups passEq FirstL FirstCut firstBl)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip (LinkedAt)
 
 /-! ## The specification's prover comes to an end -/
 
@@ -349,7 +350,7 @@ theorem args_nums (col : Array K) {cl : KeccakClaim} (hp : cl.point.length = 6) 
 omit [End] in
 /-- **The state at `5188`** for the call of `layer_entry_at`. -/
 theorem first_cut_at (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) (hS' : 108664 ≤ S) {σ : RtState} {d : DataMem} {n : Nat} {cl : KeccakClaim} {col : Array K}
-    (h : ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry ((wrt B).unmapped InHole) S tbP cellW (C scratchDtpoffLabel) (argsF C col cl σ) n (mA d n)) (g : Good C σ d (nexts 0x10000510 sizes))
+    (h : ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry ((wrt B).unmapped InHole) S tbP cellW (C scratchDtpoffLabel) (argsF C col cl σ) n (mA d n)) (g : Good C σ d (nexts 0x10000510 sizes))
     (hz : ∀ k < 9600, WordAt d (pA + BitVec.ofNat 64 (8 * k)) 8 0) (hp : cl.point.length = 6) :
     ∃ (x : LayerState) (padsW : Array WRow) (sp : Sponge) (pf : List UInt8) (σ' : RtState) (d' : DataMem),
       FirstCut ((wrt B).unmapped InHole) S (argsF C col cl σ) n (mA d n) (scW C).lines ptrsA x padsW sp pf ⟨65536, prA⟩ σ' cwA ebA slA (mF C d') := by
@@ -630,32 +631,30 @@ end
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Witness.PlaceCells (startOf)
 open ProverAsm.Witness.Place.All (cellsAt)
-open ProverX64V3Clmul.KeccakGkr.ProveLayer.Round (RoundLinked RoundCtx)
 open ProverAsm.Witness.ColdLib
 
 attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 
-/-- **All premises of `first_to_last` hold together**, with two threads, for each layer: those of `layer_round_two`, and a state at the first table's dispatch. -/
-theorem first_rows_two : ∃ (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.BusCalls rt S0 Sw tb cell off ∧ HoleOff rt ∧
-    Placed ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.layerCode k ∧ ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.layerStack S0 ≤ S ∧ rt.budget = S0 ∧ RoundLinked ∧
+/-- **All premises of `first_to_last` hold together**, with two threads, for each layer: those of `layer_skip_two`, and a state at the first table's dispatch. -/
+theorem first_rows_two : ∃ (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverAsm.Contract.Bus.Rows.BusCalls rt S0 Sw tb cell off ∧ HoleOff rt ∧
+    Placed ProverX64V3Clmul.KeccakGkr.Rows.layerCode k ∧ ProverX64V3Clmul.KeccakGkr.Rows.layerStack S0 ≤ S ∧ rt.budget = S0 ∧
     ∀ n < keccakDepth, ∃ (a : LayerArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState)
-      (cw eb sl : BitVec 64) (st : MachineState), a.X.T = 2 ∧ 640 * a.X.T < 2 ^ 63 ∧ ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry rt S tb cell off a n m0 ∧ LinkedAt rt S tb a m0 ∧
+      (cw eb sl : BitVec 64) (st : MachineState), a.X.T = 2 ∧ ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry rt S tb cell off a n m0 ∧
         FirstCut rt S a n m0 lines P x padsW sp pf pv σ cw eb sl st.data ∧ st.pc = Host.addrOf (k + 5188) := by
   obtain ⟨_⟩ := end_exists
   have hB := States.busCalls_two (startOf cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.placed_in hB.list 6 34 rfl rfl
   obtain ⟨col, -, hcol⟩ := column_exists 5 #[(default : KeccakState)]
   obtain ⟨cl, hp, hw, hmu⟩ := claim_exists
-  refine ⟨_, _, _, _, _, _, k, ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.layerStack States.holeLib.budget, ⟨hB.list, hB.more, hB.contracts, hB.df, Nat.le_trans (by omega) hB.worker⟩, States.holeOff_lib, hk, Nat.le_refl _, rfl,
-    round_linked hostFacts2, fun n hn ↦ ?_⟩
-  obtain ⟨σ, d, h, g, hz, hq⟩ := layer_entry_at (B := States.libBudget) (S := ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.layerStack States.holeLib.budget) hostFacts2 ColdFill.threads2 (by decide) (inputs := #[default])
+  refine ⟨_, _, _, _, _, _, k, ProverX64V3Clmul.KeccakGkr.Rows.layerStack States.holeLib.budget, hB, States.holeOff_lib, hk, Nat.le_refl _, rfl,
+    fun n hn ↦ ?_⟩
+  obtain ⟨σ, d, h, g, hz, hq⟩ := layer_entry_at (B := States.libBudget) (S := ProverX64V3Clmul.KeccakGkr.Rows.layerStack States.holeLib.budget) hostFacts2 ColdFill.threads2 (by decide) (inputs := #[default])
     (Nat.le_refl 1) (by decide) hcol hn hp hw hmu
   have h' := row_addOwn (U := InHole) h fun q hq ↦ g.none' q (Nat.le_trans (by decide) hq.1)
   obtain ⟨x, padsW, sp, pf, σ', d', H⟩ := first_cut_at hostFacts2 ColdFill.threads2 (by decide) (by decide) h' g hz hp
-  have hl := linked_at (S := ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.layerStack States.holeLib.budget) (B := States.libBudget) hostFacts2 ColdFill.threads2 (a := argsA _ 1 col cl σ) (m := mA d n) rfl rfl g hq
   rw [show cellW = tbP + addrOf workerIdDtpoffLabel from by rw [tb_eq]; rfl] at h'
-  exact ⟨_, _, _, _, x, padsW, sp, pf, _, _, _, _, _, { data := _, pc := _ }, rfl, by show 640 * 2 < 2 ^ 63; decide, h', hl, H, rfl⟩
+  exact ⟨_, _, _, _, x, padsW, sp, pf, _, _, _, _, _, { data := _, pc := _ }, rfl, h', H, rfl⟩
 
 #guard_axioms first_cut_at
 #guard_axioms first_rows_two

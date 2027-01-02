@@ -31,7 +31,7 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 
 set_option Elab.async false
 
@@ -53,7 +53,7 @@ section
 variable [Host] {k S Sl Sc T : Nat} {rt : Runtime} {a : LayerArgs} {d : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs1} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {Q e p : BitVec 64}
 
 /-- **The claim's weights in the power basis.** -/
-theorem polys_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf (k + 2253))
+theorem polys_run (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf (k + 2253))
     (V : BinaryCut rt S a d m0 lines P Q e x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2309) ∧ ∃ p σ', PolysCut rt S a d m0 lines P Q e p x sp pf pv σ' st'.data) st := by
   have hrsp : rspOf st.data = (a.call rt S m0).l + BitVec.ofNat 64 8 := by
@@ -142,7 +142,7 @@ structure GpDone (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (bl : 
   out : Arr 8 st.data.dmem g (3 * N) (pbF tb w)
 
 /-- **`eq_table` of the groups, and its entries in the power basis.** -/
-theorem gp_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : Fits (a.call rt S m0) (frameSize + stackFor (T - 3) Sc))
+theorem gp_run (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : Fits (a.call rt S m0) (frameSize + stackFor (T - 3) Sc))
     {s1 : MachineState} (H1 : AtCall k (a.call rt S m0) lines (polyBlocks P Q e p) sp pf pv σc Field.MultilinearEqTable.entryLabel 2321 s1) (rdi : reg s1.data .rdi = (a.call rt S m0).l + BitVec.ofNat 64 49872) (rsi : reg s1.data .rsi = a.pb.1 + 96#64)
     (rdx : reg s1.data .rdx = BitVec.ofNat 64 (T - 3)) (hf : PowerFieldAt m0 Q e x.s s1.data.dmem) :
     Eventually (step1 Host.exe) (OutL k s1 fun st' ↦ ∃ u g lines' σ', GpDone k (a.call rt S m0) lines' (polyBlocks P Q e p) sp pf pv σ' (basisAt x.s) (fun i ↦ (eqTable (a.claim.point.drop 4)).getD i 0) (2 ^ (T - 3)) u g x.s s1 st') s1 := by
@@ -245,7 +245,7 @@ theorem bindR' {A B : MachineState → Prop} {s s1 : MachineState} (h0 : Reaches
   (eventually_reaches h).bind fun st ⟨h1, h2⟩ ↦ h1.elim (fun h1 ↦ h' st h1 h2) fun h ↦ .done _ (.inr (reach_refused h0 h))
 
 /-- **The groups' weights in the power basis.** -/
-theorem groups_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : Fits (a.call rt S m0) (frameSize + stackFor (T - 3) Sc))
+theorem groups_run (hp : Placed Rows.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc) (hSe : Fits (a.call rt S m0) (frameSize + stackFor (T - 3) Sc))
     (hpc : st.pc = Host.addrOf (k + 2309)) (V : PolysCut rt S a d m0 lines P Q e p x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2425) ∧ ∃ g lines' σ', GroupsCut rt S a d m0 lines' P Q e p g x sp pf pv σ' st'.data) st := by
   have hlen : a.claim.point.length = T + 1 := N.point

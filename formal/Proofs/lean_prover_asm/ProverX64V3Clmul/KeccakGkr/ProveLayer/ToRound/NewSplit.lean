@@ -30,8 +30,8 @@ open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get)
 open ProverX64V3Clmul.Trace (wordAt_of_bytesAt)
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Rows (Goes)
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 open Round
 
 @[expose] public section

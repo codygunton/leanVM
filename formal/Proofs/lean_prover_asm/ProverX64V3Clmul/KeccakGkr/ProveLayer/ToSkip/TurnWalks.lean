@@ -87,14 +87,14 @@ def toTc : To where
 end
 
 public section
-sym_walk ktz := run Row.layerCode jumpTargets [3188] 3163 tzS
-sym_walk ktc := run Row.layerCode jumpTargets [] 3188 peS
+sym_walk ktz := run Rows.layerCode jumpTargets [3188] 3163 tzS
+sym_walk ktc := run Rows.layerCode jumpTargets [] 3188 peS
 
 theorem okth : ((List.range 4).all fun i ↦ walkOk [2997] 2983 (thS i) [] [toTh i]) = true := by heavy_decide
 theorem oktt : ((List.range 4).all fun i ↦ (List.range (2 ^ (3 - i))).all fun b ↦ walkOk [2997, 3163] 2997 (ttS i b) [] [toTt i b]) = true := by heavy_decide
-theorem oktz : ∃ lv, run Row.layerCode jumpTargets [3188] 3163 tzS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTz].any (·.ok lf)) = true := ⟨_, ktz, by heavy_decide⟩
-theorem oktc : ∃ lv, run Row.layerCode jumpTargets [] 3188 peS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTc].any (·.ok lf)) = true := ⟨_, ktc, by heavy_decide⟩
-theorem call3194 : (3194, some Layer.Bind.bindLabel) ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem oktz : ∃ lv, run Rows.layerCode jumpTargets [3188] 3163 tzS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTz].any (·.ok lf)) = true := ⟨_, ktz, by heavy_decide⟩
+theorem oktc : ∃ lv, run Rows.layerCode jumpTargets [] 3188 peS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTc].any (·.ok lf)) = true := ⟨_, ktc, by heavy_decide⟩
+theorem call3194 : (3194, some Layer.Bind.bindLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

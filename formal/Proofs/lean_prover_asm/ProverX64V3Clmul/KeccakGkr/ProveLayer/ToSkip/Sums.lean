@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Field.Powers (F192At)
 open ProverAsm.FieldE (F192)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs LayerRefused layerJobCodes layerJobAllocs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs layerJobCodes layerJobAllocs lf)
 
 set_option Elab.async false
 
@@ -65,11 +65,11 @@ theorem skip_calls : (SkipClmulSkipBlockClosure1.b9Offset - 1, some "malloc@GOTP
 
 /-- **A stop of the job is an end of `prove_layer`.** -/
 theorem skip_stop [Host] {k kJ k1 k3 k4 : Nat} (h1 : Placed ProverPartClosure1.code k1) (h2 : Placed SkipClmulSkipBlockClosure1.code kJ) (h3 : Placed ProverSumsClosure1.code k3) (h4 : Placed ProverSumsClosure12.code k4)
-    {s0 s : MachineState} (h : SkipStop kJ s) : LayerRefused k s0 s := by
+    {s0 s : MachineState} (h : SkipStop kJ s) : Refused k s0 s := by
   obtain ⟨x, hx, r, r1, r2, r3, r4⟩ := h
   have hks : List.Forall₂ (fun F k ↦ Placed F k) layerJobCodes [k1, kJ, k3, k4] := .cons h1 (.cons h2 (.cons h3 (.cons h4 .nil)))
   have hj : SkipClmulSkipBlockClosure1.code ∈ layerJobCodes := List.mem_cons_of_mem _ (List.mem_cons_self ..)
-  have key : ∀ i, (i, some "malloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn SkipClmulSkipBlockClosure1.code 0 SkipClmulSkipBlockClosure1.code.length → x = .c "malloc" (Host.addrOf (kJ + (i + 1))) VecExit → LayerRefused k s0 s := fun i hi e ↦ by
+  have key : ∀ i, (i, some "malloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn SkipClmulSkipBlockClosure1.code 0 SkipClmulSkipBlockClosure1.code.length → x = .c "malloc" (Host.addrOf (kJ + (i + 1))) VecExit → Refused k s0 s := fun i hi e ↦ by
     subst e
     have hm := mem_libs (k := kJ) hi (f := "malloc") (fails := (· = 0)) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem hks (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hm
@@ -155,7 +155,7 @@ theorem sumsAt_congr {D : DataMem} {Z : BitVec 64} {s : F192} {v w : ℕ → ℕ
 
 set_option maxHeartbeats 800000 in
 /-- **From the dispatch's end to the ternary points' sums** (`2689` to `2952`), or a refused allocation. -/
-theorem merge_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (hK : SiteFit skipK) (W : WitM (a.call rt S m0) P V) (L : Lib (a.call rt S m0) S0)
+theorem merge_run (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (hK : SiteFit skipK) (W : WitM (a.call rt S m0) P V) (L : Lib (a.call rt S m0) S0)
     (hpn : Placed PolyEvalNew.code kn) (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmv : MemmoveSpec rt S0) (hfit : Fits (a.call rt S m0) (S0 + PolyEval.frameBytes + Field.Powers.powersFrame))
     (H : GroupsCut rt S a d m0 lines Q t e p g x sp pf pv σc st.data)
     (A : AtStart k (a.call rt S m0).dc (Plain (a.call rt S m0).dc σc st.data) (skipM a d V x.s) (WitLayer.WitAt (a.call rt S m0).wit V) (WitLayer.WitFp (a.call rt S m0).wit V) p Q.rounds (a.call rt S m0).wit g σc lines st.data q σ1 s1)
@@ -293,7 +293,7 @@ structure PhaseLib [Host] (c : LCall) (kJ kL S S' : Nat) : Prop where
   jobs : ∃ k1 k3 k4, Placed ProverPartClosure1.code k1 ∧ Placed ProverSumsClosure1.code k3 ∧ Placed ProverSumsClosure12.code k4
 
 /-- **From the groups' weights to the ternary points' sums** (`2425` to `2952`), by both paths of the dispatch, or a refused allocation. -/
-theorem groups_to_sums {Sc Sq Sm ku : Nat} (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (W : WitM (a.call rt S m0) P V) (L : Lib (a.call rt S m0) S0)
+theorem groups_to_sums {Sc Sq Sm ku : Nat} (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (W : WitM (a.call rt S m0) P V) (L : Lib (a.call rt S m0) S0)
     (L' : SkipLib (a.call rt S m0) P ku kn kp S0 Sc Sq Sm) (M : PhaseLib (a.call rt S m0) kJ kL Sj Sj') (hT : a.X.T < 2 ^ 56) (hpc : st.pc = Host.addrOf (k + 2425)) (H : GroupsCut rt S a d m0 lines Q t e p g x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun s3 ↦ s3.pc = Host.addrOf (k + 2952) ∧
       ∃ lines' Z σ', SumsCut rt S a d m0 lines' Q t e p Z x sp pf pv σ' s3.data) st := by

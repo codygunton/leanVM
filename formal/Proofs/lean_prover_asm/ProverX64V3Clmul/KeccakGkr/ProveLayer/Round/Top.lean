@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Rounds
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToCut
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.FirstRun
 public import ProverAsm.Whir.Open.Target.Span
 import ProverAsm.Heavy
@@ -10,7 +11,7 @@ import ProverAsm.Heavy
 
 - `spanSpec`: the span's drop, from its code;
 - `RoundCtx.of`: the premises of the rounds, from `LayerEntry`, the library's contracts and the placed code;
-- `LayerEntry.witM`: the witness in memory; `LayerEntry.dispatch`: the first table's dispatch from the entry's facts;
+- `LayerEntry.dispatch`: the first table's dispatch from the entry's facts;
 - `TabledCut.model`: the state before round `4` in the model, from the dispatch's end.
 -/
 
@@ -26,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass (foldFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.TablePass (tableFrame)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs LayerRefused LayerEntry layerStack)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs LayerEntry layerStack)
 
 public section
 
@@ -57,20 +58,13 @@ theorem RoundCtx.of {k k1 k2 k3 kF kA ks : Nat} (h : LayerEntry rt S tb cell off
   threads := hT
   span := spanSpec hs
 
-/-- **The witness in memory at the entry**, with the blocks that the jobs ask for. -/
-theorem LayerEntry.witM (h : LayerEntry rt S tb cell off a d m0) : ∃ V, WitM (a.call rt S m0) (packLog a.steps) V := by
-  obtain ⟨-, V, h1, h2, h3⟩ := h.blocks
-  have hn : a.witness.shape.nBlocks = 2 ^ (packLog a.steps - 5) := view_nBlocks h.nums
-  rw [hn] at h3
-  exact ⟨V, h1, h2, h3⟩
-
 /-- **The first table's dispatch**, from the entry's facts. -/
 theorem LayerEntry.dispatch {k k1 k2 k3 kF kA : Nat} {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {cw eb sl : BitVec 64} {st s0 : MachineState}
     (h : LayerEntry rt S tb cell off a d m0) (hS : layerStack S0 ≤ S) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (h1 : NativeRustcX64.Placed ProverPartClosure1.code k1) (h2 : NativeRustcX64.Placed SkipClmulSkipBlockClosure1.code k2)
     (h3 : NativeRustcX64.Placed ProverSumsClosure1.code k3) (h4 : NativeRustcX64.Placed ProverSumsClosure12.code kF) (hA : NativeRustcX64.Placed ProverX64V3Clmul.KeccakGkr.RoundAdd.code kA) (F : PassFile (a.call rt S m0))
     (L : SiteLib (a.call rt S m0) Sj) (hroom : tableFrame + addFrame + S' ≤ Sj) (hb : rt.budget ≤ S') (H : FirstCut rt S a d m0 lines P x padsW sp pf pv σ cw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 5188)) :
-    Eventually (step1 Host.exe) (fun s ↦ LayerRefused k s0 s ∨ s.pc = Host.addrOf (k + 5327) ∧ ∃ lines' σ' v bf, TabledCut rt S a d m0 lines' P x padsW sp pf pv σ' cw eb sl v bf s.data) st := by
-  obtain ⟨V, W⟩ := LayerEntry.witM h
+    Eventually (step1 Host.exe) (fun s ↦ Refused k s0 s ∨ s.pc = Host.addrOf (k + 5327) ∧ ∃ lines' σ' v bf, TabledCut rt S a d m0 lines' P x padsW sp pf pv σ' cw eb sl v bf s.data) st := by
+  obtain ⟨V, W⟩ := h.witM
   exact H.dispatch hp h1 h2 h3 h4 hA (h.entry hS) F h.nums W L hroom hb h.scratch.2.2 hpc
 
 /-- **The state before round `4` in the model**, whose table is the one that the dispatch wrote. -/

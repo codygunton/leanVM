@@ -24,7 +24,7 @@ open ProverAsm.Model.KeccakGkr.Callees
 open ProverAsm.Model.KeccakGkr.Power
 open ProverX64V3Clmul.KeccakGkr.Prove (drive inRange_of_lt)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 @[expose] public section
 

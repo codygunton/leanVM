@@ -72,7 +72,7 @@ theorem tcS_ap [Kraken.Labels] {env : Env} {i : Nat} (rax : env.regs .rax = BitV
   · rw [ite_eq_right h, aS, ev_bin, ev_reg, rax, ev_lit, ProverX64V3Clmul.Trace.add_ofNat_apply]
 
 /-- **Entry `b` of table `i`.** -/
-theorem entry_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) {i b : Nat} (hi : i < 24) (hb0 : 0 < b) (hb : b < 256) (H : AtL k c lines bl sp' pf' pv σc 1618 st) (hA : Arr 8 st.data.dmem q 1152 (colF cols))
+theorem entry_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) {i b : Nat} (hi : i < 24) (hb0 : 0 < b) (hb : b < 256) (H : AtL k c lines bl sp' pf' pv σc 1618 st) (hA : Arr 8 st.data.dmem q 1152 (colF cols))
     (rbx : reg st.data .rbx = q) (rax : reg st.data .rax = BitVec.ofNat 64 (8 * i)) (r12 : reg st.data .r12 = 9223372036854775808#64) (rcx : reg st.data .rcx = BitVec.ofNat 64 b) (rdx : reg st.data .rdx = c.l + BitVec.ofNat 64 (11472 + 24 * b))
     (hT : Arr 8 st.data.dmem (c.l + BitVec.ofNat 64 11472) (3 * b) (tbF cols i)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc (if b = 255 then 1642 else 1618) st' ∧ Ke c teR [(0, 16), (11472, 17616)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st' ∧ reg st'.data .r12 = 9223372036854775808#64 ∧
@@ -128,7 +128,7 @@ theorem entry_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) 
       exact this
 
 /-- **The entries of table `i`.** -/
-theorem entries_run (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hq : (q, 9216) ∈ bl) {i : Nat} (hi : i < 24) (hA : Arr 8 s.data.dmem q 1152 (colF cols)) (rbx : reg s.data .rbx = q)
+theorem entries_run (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : LRun c lines bl sp' pf' pv σc s.data) (hq : (q, 9216) ∈ bl) {i : Nat} (hi : i < 24) (hA : Arr 8 s.data.dmem q 1152 (colF cols)) (rbx : reg s.data .rbx = q)
     (rax : reg s.data .rax = BitVec.ofNat 64 (8 * i)) : ∀ m b, m + 1 + b = 256 → 0 < b → ∀ st, AtL k c lines bl sp' pf' pv σc 1618 st → Ke c teR [(0, 16), (11472, 17616)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st →
       reg st.data .r12 = 9223372036854775808#64 → reg st.data .rcx = BitVec.ofNat 64 b → reg st.data .rdx = c.l + BitVec.ofNat 64 (11472 + 24 * b) → Arr 8 st.data.dmem (c.l + BitVec.ofNat 64 11472) (3 * b) (tbF cols i) →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1642 st' ∧ Ke c teR [(0, 16), (11472, 17616)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st' ∧ Arr 8 st'.data.dmem (c.l + BitVec.ofNat 64 11472) 768 (tbF cols i)) st := by
@@ -182,7 +182,7 @@ omit [Host] in
 theorem tbd_ap : ∀ i < 24, BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 i) (BinOp.apply .mul .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 11) = BitVec.ofNat 64 (6144 * i) := by decide +kernel
 
 /-- **Table `i` in the frame.** -/
-theorem table_make (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hq : (q, 9216) ∈ bl) {i : Nat} (hi : i < 24) (H : AtL k c lines bl sp' pf' pv σc j st)
+theorem table_make (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hq : (q, 9216) ∈ bl) {i : Nat} (hi : i < 24) (H : AtL k c lines bl sp' pf' pv σc j st)
     (hj : j = 1605 ∧ i = 0 ∨ j = 1608 ∧ reg st.data .rdi = c.l + BitVec.ofNat 64 11472 ∧ reg st.data .r15 = BitVec.ofNat 64 i) (r12 : reg st.data .r12 = 9223372036854775808#64) (hA : Arr 8 st.data.dmem q 1152 (colF cols)) (rbx : reg st.data .rbx = q) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1642 st' ∧ Ke c [.rbx] tbDR (fun _ ↦ False) (fun _ ↦ False) σc σc st st' ∧ reg st'.data .r13 = c.l + BitVec.ofNat 64 11472 ∧ reg st'.data .r14 = BitVec.ofNat 64 (i + 1) ∧
       reg st'.data .r15 = BitVec.ofNat 64 i ∧ Arr 8 st'.data.dmem (c.l + BitVec.ofNat 64 11472) 768 (tbF cols i)) st := by
@@ -224,7 +224,7 @@ theorem tb_keep {n : Nat} {f : Nat → Nat} {rs : List Reg64} {dr : List (Nat ×
   Arr.kb (b := (Q, 147456)) h he R hQ (by show 8 * n ≤ 147456; omega) K fun _ _ ↦ id
 
 /-- **Table `i` goes to its place.** -/
-theorem table_put (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hQ : (Q, 147456) ∈ bl) {i : Nat} (hi : i < 24) (H : AtL k c lines bl sp' pf' pv σc 1642 st) (r13 : reg st.data .r13 = c.l + BitVec.ofNat 64 11472)
+theorem table_put (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hQ : (Q, 147456) ∈ bl) {i : Nat} (hi : i < 24) (H : AtL k c lines bl sp' pf' pv σc 1642 st) (r13 : reg st.data .r13 = c.l + BitVec.ofNat 64 11472)
     (r14 : reg st.data .r14 = BitVec.ofNat 64 (i + 1)) (r15 : reg st.data .r15 = BitVec.ofNat 64 i) (hT : Arr 8 st.data.dmem (c.l + BitVec.ofNat 64 11472) 768 (tbF cols i)) (hw : FWs c st.data.dmem [(112, Q)])
     (hO : Arr 8 st.data.dmem Q (768 * i) fun n ↦ tbF cols (n / 768) (n % 768)) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc (if i = 23 then 1659 else 1608) st' ∧ TbAt c σc Q cols st (i + 1) st' ∧ reg st'.data .rdi = c.l + BitVec.ofNat 64 11472 ∧ reg st'.data .r15 = BitVec.ofNat 64 (i + 1)) st := by
@@ -287,7 +287,7 @@ theorem table_put (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (h
   exact ⟨K.tt (wd K5 (by simp) (by simp [tbDR])), r5, t5⟩
 
 /-- **The tables**, from the loop's entry to its end. -/
-theorem tables_run (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 1605 s) (hq : (q, 9216) ∈ bl) (hQ : (Q, 147456) ∈ bl) (r12 : reg s.data .r12 = 9223372036854775808#64) (rbx : reg s.data .rbx = q)
+theorem tables_run (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 1605 s) (hq : (q, 9216) ∈ bl) (hQ : (Q, 147456) ∈ bl) (r12 : reg s.data .r12 = 9223372036854775808#64) (rbx : reg s.data .rbx = q)
     (hA : Arr 8 s.data.dmem q 1152 (colF cols)) (hw : FWs c s.data.dmem [(112, Q)]) :
     Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1659 st' ∧ TbAt c σc Q cols s 24 st') s := by
   have off : ∀ a, InRange q 9216 a → ¬InRange Q 147456 a := fun a ha ↦ Hs.run.blk_off he hQ hq (fun e ↦ by cases e) ha

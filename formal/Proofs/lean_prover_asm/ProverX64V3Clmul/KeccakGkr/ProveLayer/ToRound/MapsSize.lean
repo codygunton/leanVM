@@ -24,9 +24,9 @@ open ProverAsm.Model.KeccakGkr.Stage (LayerState packLog)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (inRange_of_lt scratchBlocks claimBlocks)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
 open ProverX64V3Clmul.Trace (eval_load)
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 open Round
 
 @[expose] public section

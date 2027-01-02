@@ -146,7 +146,7 @@ theorem eb_env {m : MachineData} {vs : Nat → BitVec 64} {b o : BitVec 64} {y :
   · exact load_ap (b := b) (sz := 24) rfl g1
   · exact load_ap (b := b) (sz := 24) rfl g2
 
-theorem ps_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : PsIn lines sp' pf' pv σc c bl tb w Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) (hi : i < 1600) (P : PsAt k c lines bl sp' pf' pv σc tb w Q p s 2274 i st) :
+theorem ps_step (hp : Placed Rows.layerCode k) (he : LEntry c) (I : PsIn lines sp' pf' pv σc c bl tb w Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) (hi : i < 1600) (P : PsAt k c lines bl sp' pf' pv σc tb w Q p s 2274 i st) :
     Eventually (step1 Host.exe) (PsAt k c lines bl sp' pf' pv σc tb w Q p s (if i = 1599 then 2309 else 2274) (i + 1)) st := by
   have H := P.at_
   have hQr := H.run.block_reg he I.memQ
@@ -189,7 +189,7 @@ theorem ps_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : PsIn lines sp
   · exact W1.wordS (r := 3) (o := 8 * t) (v := ebS t 24) (List.mem_map.mpr ⟨t, List.mem_range.mpr ht, rfl⟩) rfl (val t ht)
 
 /-- **The weights go to the power basis.** -/
-theorem ps_loop (hp : Placed Row.layerCode k) (he : LEntry c) (I : PsIn lines sp' pf' pv σc c bl tb w Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) : ∀ m i, m + 1 + i = 1600 → ∀ st, PsAt k c lines bl sp' pf' pv σc tb w Q p s 2274 i st →
+theorem ps_loop (hp : Placed Rows.layerCode k) (he : LEntry c) (I : PsIn lines sp' pf' pv σc c bl tb w Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) : ∀ m i, m + 1 + i = 1600 → ∀ st, PsAt k c lines bl sp' pf' pv σc tb w Q p s 2274 i st →
     Eventually (step1 Host.exe) (PsAt k c lines bl sp' pf' pv σc tb w Q p s 2309 1600) st := by
   intro m
   induction m with
@@ -225,7 +225,7 @@ structure GsIn (c : LCall) (bl : List Region) (tb : Nat → Nat → Limbs) (w : 
   r12 : reg s.data .r12 = BitVec.ofNat 64 N
   r15 : reg s.data .r15 = p
 
-theorem gs_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : GsIn c bl tb w N Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) (hi : i < N) (P : GsAt k c lines bl sp' pf' pv σc tb w N Q p s 2341 i st) :
+theorem gs_step (hp : Placed Rows.layerCode k) (he : LEntry c) (I : GsIn c bl tb w N Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) (hi : i < N) (P : GsAt k c lines bl sp' pf' pv σc tb w N Q p s 2341 i st) :
     Eventually (step1 Host.exe) (GsAt k c lines bl sp' pf' pv σc tb w N Q p s (if i + 1 = N then 2376 else 2341) (i + 1)) st := by
   have H := P.at_
   have hQr := H.run.block_reg he I.memQ
@@ -271,7 +271,7 @@ theorem gs_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : GsIn c bl tb 
   · exact W1.wordS (r := 3) (o := 8 * t) (v := ebS t 24) (List.mem_map.mpr ⟨t, List.mem_range.mpr ht, rfl⟩) rfl (val t ht)
 
 /-- **The groups' weights go to the power basis.** -/
-theorem gs_loop (hp : Placed Row.layerCode k) (he : LEntry c) (I : GsIn c bl tb w N Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) : ∀ m i, m + 1 + i = N → ∀ st, GsAt k c lines bl sp' pf' pv σc tb w N Q p s 2341 i st →
+theorem gs_loop (hp : Placed Rows.layerCode k) (he : LEntry c) (I : GsIn c bl tb w N Q p u s) (R : LRun c lines bl sp' pf' pv σc s.data) : ∀ m i, m + 1 + i = N → ∀ st, GsAt k c lines bl sp' pf' pv σc tb w N Q p s 2341 i st →
     Eventually (step1 Host.exe) (GsAt k c lines bl sp' pf' pv σc tb w N Q p s 2376 N) st := by
   intro m
   induction m with

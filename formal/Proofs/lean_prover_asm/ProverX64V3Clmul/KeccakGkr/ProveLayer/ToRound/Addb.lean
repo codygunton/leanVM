@@ -16,7 +16,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Statement.TranscriptTier (Region VecHdr InRegions)
 open LeanVM.Parameters LeanVM.Protocol.Compile
-open Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 
 @[expose] public section

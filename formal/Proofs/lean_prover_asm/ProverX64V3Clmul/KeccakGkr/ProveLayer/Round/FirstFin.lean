@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Runtime (wroteAt)
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt not_unm_of_isSome scratchBlocks claimBlocks)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs LayerRefused)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 
 set_option Elab.async false
 
@@ -62,8 +62,8 @@ end
 
 public section
 
-theorem first_malloc_site : (6029, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem first_malloc_null : ∃ lv, run Row.layerCode jumpTargets [] 6030 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10621 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem first_malloc_site : (6029, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem first_malloc_null : ∃ lv, run Rows.layerCode jumpTargets [] 6030 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10621 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 theorem firstTW_vals {a : LayerArgs} {d : Nat} {x : LayerState} {padsW : Array WRow} : (firstTW a d x padsW).values = (firstV a d x padsW).1 ∧ TailStateW.quad (firstTW a d x padsW) = (firstV a d x padsW).2 := by
   have hr : (a.claim.point.drop 5).headD 0 = a.claim.point.getD 5 0 := by rw [List.headD_eq_head?_getD, List.head?_drop, ← List.getD_eq_getElem?_getD]

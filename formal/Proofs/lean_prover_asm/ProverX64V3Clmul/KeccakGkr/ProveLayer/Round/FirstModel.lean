@@ -26,7 +26,7 @@ open ProverAsm.Model.KeccakGkr.Power
 open ProverX64V3Clmul.KeccakGkr.Prove (drive drive_bind)
 open ProverX64V3Clmul.KeccakGkr.Layer.TablePass (tableWr mapRow_eq)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs)
 
 @[expose] public section
 
@@ -109,7 +109,7 @@ theorem at_state {r : Nat} (h : drive (a.at_ d r) a.sponge a.proof = some (x, sp
 
 open ProverAsm.Model.KeccakGkr.Witness in
 /-- **The witness at an entry has the specification's masks.** -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Row.LayerEntry.blocksHold [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {m : MachineData} (h : Row.LayerEntry rt S tb cell off a d m) :
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.blocksHold [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {m : MachineData} (h : Rows.LayerEntry rt S tb cell off a d m) :
     BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)) := by
   obtain ⟨inputs, hsize, hw⟩ := h.column
   obtain ⟨hP, hn⟩ := ProverAsm.Model.KeccakGkr.Stage.packLog_spec a.steps

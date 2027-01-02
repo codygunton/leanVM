@@ -26,8 +26,8 @@ open ProverX64V3Clmul.KeccakGkr.PolyEval (PolyEvalPre PolyEvalPost frameBytes)
 open ProverX64V3Clmul.Field.Powers (powersFrame)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 open ProverAsm.FieldE
-open Rows (Goes)
-open Row (lf layerCode LayerRefused)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf layerCode)
 
 public section
 

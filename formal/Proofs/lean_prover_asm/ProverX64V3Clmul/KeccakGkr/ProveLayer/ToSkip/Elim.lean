@@ -96,27 +96,27 @@ end
 
 public section
 
-sym_walk ke0 := run Row.layerCode jumpTargets [1536] 1530 emS
-sym_walk ke1 := run Row.layerCode jumpTargets [1546] 1536 emS
-sym_walk kfd := run Row.layerCode jumpTargets [1546, 1554, 9954] 1546 fdS
-sym_walk ksw := run Row.layerCode jumpTargets [1574] 1554 swS
-sym_walk ksw1 := run Row.layerCode jumpTargets [1574] 1554 swS1
-sym_walk kmk0 := run Row.layerCode jumpTargets [1574, 1592] 1574 (mkS 0)
-sym_walk kmk1 := run Row.layerCode jumpTargets [1574, 1592] 1574 (mkS 1)
-sym_walk kmk2 := run Row.layerCode jumpTargets [1574, 1592] 1574 (mkS 2)
-sym_walk knx := run Row.layerCode jumpTargets [1536, 1598] 1592 emS
+sym_walk ke0 := run Rows.layerCode jumpTargets [1536] 1530 emS
+sym_walk ke1 := run Rows.layerCode jumpTargets [1546] 1536 emS
+sym_walk kfd := run Rows.layerCode jumpTargets [1546, 1554, 9954] 1546 fdS
+sym_walk ksw := run Rows.layerCode jumpTargets [1574] 1554 swS
+sym_walk ksw1 := run Rows.layerCode jumpTargets [1574] 1554 swS1
+sym_walk kmk0 := run Rows.layerCode jumpTargets [1574, 1592] 1574 (mkS 0)
+sym_walk kmk1 := run Rows.layerCode jumpTargets [1574, 1592] 1574 (mkS 1)
+sym_walk kmk2 := run Rows.layerCode jumpTargets [1574, 1592] 1574 (mkS 2)
+sym_walk knx := run Rows.layerCode jumpTargets [1536, 1598] 1592 emS
 
-theorem oke0 : ∃ lv, run Row.layerCode jumpTargets [1536] 1530 emS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toE0].any (·.ok lf)) = true := ⟨_, ke0, by heavy_decide⟩
-theorem oke1 : ∃ lv, run Row.layerCode jumpTargets [1546] 1536 emS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toE1h].any (·.ok lf)) = true := ⟨_, ke1, by heavy_decide⟩
-theorem okfd : ∃ lv, run Row.layerCode jumpTargets [1546, 1554, 9954] 1546 fdS = some lv ∧ lv.all (fun lf ↦ deadLf fdD lf || [toFd 1546 true, toFd 1554 false].any (·.ok lf)) = true := ⟨_, kfd, by heavy_decide⟩
-theorem oksw : ∃ lv, run Row.layerCode jumpTargets [1574] 1554 swS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSw 2].any (·.ok lf)) = true := ⟨_, ksw, by heavy_decide⟩
-theorem oksw1 : ∃ lv, run Row.layerCode jumpTargets [1574] 1554 swS1 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSw 1].any (·.ok lf)) = true := ⟨_, ksw1, by heavy_decide⟩
-theorem okmk {t : Nat} (ht : t < 3) : ∃ lv, run Row.layerCode jumpTargets [1574, 1592] 1574 (mkS t) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toMk t 1574 true, toMk t 1592 false].any (·.ok lf)) = true := by
+theorem oke0 : ∃ lv, run Rows.layerCode jumpTargets [1536] 1530 emS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toE0].any (·.ok lf)) = true := ⟨_, ke0, by heavy_decide⟩
+theorem oke1 : ∃ lv, run Rows.layerCode jumpTargets [1546] 1536 emS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toE1h].any (·.ok lf)) = true := ⟨_, ke1, by heavy_decide⟩
+theorem okfd : ∃ lv, run Rows.layerCode jumpTargets [1546, 1554, 9954] 1546 fdS = some lv ∧ lv.all (fun lf ↦ deadLf fdD lf || [toFd 1546 true, toFd 1554 false].any (·.ok lf)) = true := ⟨_, kfd, by heavy_decide⟩
+theorem oksw : ∃ lv, run Rows.layerCode jumpTargets [1574] 1554 swS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSw 2].any (·.ok lf)) = true := ⟨_, ksw, by heavy_decide⟩
+theorem oksw1 : ∃ lv, run Rows.layerCode jumpTargets [1574] 1554 swS1 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSw 1].any (·.ok lf)) = true := ⟨_, ksw1, by heavy_decide⟩
+theorem okmk {t : Nat} (ht : t < 3) : ∃ lv, run Rows.layerCode jumpTargets [1574, 1592] 1574 (mkS t) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toMk t 1574 true, toMk t 1592 false].any (·.ok lf)) = true := by
   match t, ht with
   | 0, _ => exact ⟨_, kmk0, by heavy_decide⟩
   | 1, _ => exact ⟨_, kmk1, by heavy_decide⟩
   | 2, _ => exact ⟨_, kmk2, by heavy_decide⟩
-theorem oknx : ∃ lv, run Row.layerCode jumpTargets [1536, 1598] 1592 emS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toNx 1536 true, toNx 1598 false].any (·.ok lf)) = true := ⟨_, knx, by heavy_decide⟩
+theorem oknx : ∃ lv, run Rows.layerCode jumpTargets [1536, 1598] 1592 emS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toNx 1536 true, toNx 1598 false].any (·.ok lf)) = true := ⟨_, knx, by heavy_decide⟩
 
 end
 
@@ -160,7 +160,7 @@ theorem Arr.ke {rs : List Reg64} {dr : List (Nat × Nat)} (h : Arr 8 s.data.dmem
   (K.blk he R (bl' := [(q, 9216)]) (fun _ h ↦ List.mem_singleton.mp h ▸ hq) fun _ _ _ _ ↦ ⟨id, id⟩) _ (List.mem_singleton_self _) _ (inRange_of_lt _ (by omega))
 
 /-- **The search for the pivot.** -/
-theorem find_run (hp : Placed Row.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 1546 s) (hq : (q, 9216) ∈ bl) (hpv : pivot cols r = some p) (hA : Arr 8 s.data.dmem q 1152 (colF cols))
+theorem find_run (hp : Placed Rows.layerCode k) (he : LEntry c) (Hs : AtL k c lines bl sp' pf' pv σc 1546 s) (hq : (q, 9216) ∈ bl) (hpv : pivot cols r = some p) (hA : Arr 8 s.data.dmem q 1152 (colF cols))
     (r8 : reg s.data .r8 = BitVec.ofNat 64 (r % 64)) : ∀ n b, b + n = p → r ≤ b → ∀ st, AtL k c lines bl sp' pf' pv σc 1546 st → Ke c fdR [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st →
       reg st.data .r11 = BitVec.ofNat 64 b - 1#64 → reg st.data .r10 = q + BitVec.ofNat 64 (48 * b + 8 * (r / 64)) →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1554 st' ∧ Ke c fdR [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc s st' ∧ reg st'.data .r11 = BitVec.ofNat 64 p) st := by
@@ -288,7 +288,7 @@ theorem al32_ok [Kraken.Labels] (he : LEntry c) {m : MachineData} {rs : List (Bi
   omega
 
 /-- **The change of the two columns.** -/
-theorem swap_run (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1554 st) (hq : (q, 9216) ∈ bl) (hrp : r ≤ p) (hp1 : p < 192) (hA : Arr 8 st.data.dmem q 1152 (colF cols)) (rbx : reg st.data .rbx = q)
+theorem swap_run (hp : Placed Rows.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 1554 st) (hq : (q, 9216) ∈ bl) (hrp : r ≤ p) (hp1 : p < 192) (hA : Arr 8 st.data.dmem q 1152 (colF cols)) (rbx : reg st.data .rbx = q)
     (r9 : reg st.data .r9 = BitVec.ofNat 64 r) (r11 : reg st.data .r11 = BitVec.ofNat 64 p) : Eventually (step1 Host.exe) (SwAt k c lines bl sp' pf' pv σc q cols r p st) st := by
   have hS : Sub (q, 9216) q 9216 := Sub.refl _
   have hnw : q.toNat + 9216 ≤ 2 ^ 64 := (H.run.block_reg he hq).2.2.1
@@ -339,7 +339,7 @@ structure PvV (x : Column) (d : MachineData) : Prop where
   v1 : Lanes (d.zmms.get512 .mm1) [cw x 4, cw x 5]
 
 /-- **The pass over the columns.** -/
-theorem mask_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) (hr : r < 192) (rbx : reg s.data .rbx = q) (rdi : reg s.data .rdi = q + BitVec.ofNat 64 (8 * (r / 64))) (r8 : reg s.data .r8 = BitVec.ofNat 64 (r % 64))
+theorem mask_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) (hr : r < 192) (rbx : reg s.data .rbx = q) (rdi : reg s.data .rdi = q + BitVec.ofNat 64 (8 * (r / 64))) (r8 : reg s.data .r8 = BitVec.ofNat 64 (r % 64))
     (rcx : reg s.data .rcx = BitVec.ofNat 64 (48 * r)) : ∀ m j, m + 1 + j = 192 → ∀ st, AtL k c lines bl sp' pf' pv σc 1574 st → Ke c mkR [(0, 16)] (fun _ ↦ False) (InRange q 9216) σc σc s st → reg st.data .r9 = BitVec.ofNat 64 (48 * j) →
       PvV (cols r) st.data → Arr 8 st.data.dmem q 1152 (colF (mixE cols r j)) →
       Eventually (step1 Host.exe) (fun st' ↦ AtL k c lines bl sp' pf' pv σc 1592 st' ∧ Ke c mkR [(0, 16)] (fun _ ↦ False) (InRange q 9216) σc σc s st' ∧ Arr 8 st'.data.dmem q 1152 (colF (eliminate cols r))) st := by
@@ -435,7 +435,7 @@ structure ElAt [Host] (k : Nat) (c : LCall) (lines : Nat → BitVec 64 × Nat) (
   arr : Arr 8 st.data.dmem q 1152 (colF (cs r))
 
 /-- **One row.** -/
-theorem row_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) {cs : Nat → Nat → Column} (hr : r < 192) (hpv : pivot (cs r) r = some p) (hcs : cs (r + 1) = eliminate (swapCols (cs r) r p) r)
+theorem row_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) {cs : Nat → Nat → Column} (hr : r < 192) (hpv : pivot (cs r) r = some p) (hcs : cs (r + 1) = eliminate (swapCols (cs r) r p) r)
     (P : ElAt k c lines bl sp' pf' pv σc q cs s 1536 r st) : Eventually (step1 Host.exe) (ElAt k c lines bl sp' pf' pv σc q cs s (if r + 1 = 192 then 1598 else 1536) (r + 1)) st := by
   obtain ⟨-, p2, p3, -⟩ := pivot_spec hpv
   refine P.at_.goW hp he [] (fun _ ↦ 0) oke1 trivial rfl trivial (fun _ _ _ _ h ↦ by cases h) trivial trivial trivial trivial trivial trivial ⟨ours0 rfl, trivial⟩ ⟨fun st1 H1 W1 ↦ ?_, trivial⟩
@@ -494,7 +494,7 @@ theorem row_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) �
     rw [ite_eq_left (by omega)]
 
 /-- **The elimination.** -/
-theorem elim_run (hp : Placed Row.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) {cs : Nat → Nat → Column} (hcs : ∀ r < 192, ∃ p, pivot (cs r) r = some p ∧ cs (r + 1) = eliminate (swapCols (cs r) r p) r)
+theorem elim_run (hp : Placed Rows.layerCode k) (he : LEntry c) (hq : (q, 9216) ∈ bl) {cs : Nat → Nat → Column} (hcs : ∀ r < 192, ∃ p, pivot (cs r) r = some p ∧ cs (r + 1) = eliminate (swapCols (cs r) r p) r)
     (H : AtL k c lines bl sp' pf' pv σc 1530 s) (rbx : reg s.data .rbx = q) (hA : Arr 8 s.data.dmem q 1152 (colF (cs 0))) : Eventually (step1 Host.exe) (ElAt k c lines bl sp' pf' pv σc q cs s 1598 192) s := by
   refine H.goW hp he [] (fun _ ↦ 0) oke0 trivial rfl trivial (fun _ _ _ _ h ↦ by cases h) trivial trivial trivial trivial trivial trivial ⟨ours0 rfl, trivial⟩ ⟨fun st1 H1 W1 ↦ ?_, trivial⟩
   have K1 := W1.kf (rs := [.rbx, .r13]) (by simp [toE0, same])

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.DispKit hiding eq_add_of_inRange inRange_of_lt
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover.KeccakGkr
-open Row (lf LayerArgs)
+open ProverX64V3Clmul.KeccakGkr.Rows (lf LayerArgs)
 open ToRound Round
 
 set_option Elab.async false
@@ -98,8 +98,8 @@ end
 
 namespace Round
 
-theorem last_malloc_site : (8201, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem last_malloc_null : ∃ lv, run Row.layerCode jumpTargets [] 8202 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10715 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem last_malloc_site : (8201, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem last_malloc_null : ∃ lv, run Rows.layerCode jumpTargets [] 8202 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10715 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 /-- **`24` lookups give the entry**: `PolyEval` of its three words. -/
 theorem last_entry (s : E) {r : WRow} {j : Nat} (hr : ∀ t < 3, r (1600 * t + j) < 2 ^ 64) :

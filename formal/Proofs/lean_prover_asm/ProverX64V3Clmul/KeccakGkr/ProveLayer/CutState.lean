@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RowText
+public import ProverX64V3Clmul.KeccakGkr.Rows.Layer
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Run
 public import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.Contract
 public import ProverX64V3Clmul.KeccakGkr.Skip.Contract
@@ -43,14 +43,15 @@ open ProverAsm.Model.KeccakGkr.Clmul (PolyEval.new)
 open ProverX64V3Clmul.Field.Powers (F192At)
 open ProverX64V3Clmul.KeccakGkr.Prove (drive)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
-open Row (LayerArgs lf rbpSlots)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
+open ProverAsm.Contract.Bus.Rows (rbpSlots)
 
 @[expose] public section
 
 /-! ## The call -/
 
 /-- The call `a` of the row, entered at `m0`. -/
-def Row.LayerArgs.call (a : LayerArgs) (rt : Runtime) (S : Nat) (m0 : MachineData) : LCall :=
+def _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerArgs.call (a : LayerArgs) (rt : Runtime) (S : Nat) (m0 : MachineData) : LCall :=
   ⟨rt, S, a.σ, a.X, a.lines, a.Rd, a.witness, a.claim, a.pb, a.wb, a.table, a.pads, a.sponge, a.proof, a.openings, a.heap, m0⟩
 
 /-- The layer's rounds of Keccak, one for each segment. -/

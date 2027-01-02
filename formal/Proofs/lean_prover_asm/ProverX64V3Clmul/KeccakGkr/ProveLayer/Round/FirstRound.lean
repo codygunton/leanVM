@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd (addFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.TablePass (tableFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass (foldFrame)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
-open Row (LayerArgs LayerEntry)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry)
 
 set_option Elab.async false
 
@@ -55,7 +55,7 @@ theorem FirstCut.rows (h : LayerEntry rt S tb cell off a d m0) (C : RoundCtx rt 
     (hpc : st.pc = Host.addrOf (k + 5188)) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 8263) ∧ ∃ lines' b x' sp' pf' pv' σ' row, RowCut rt S a d m0 lines' { P with bound := b } row x' sp' pf' pv' σ' st'.data) st := by
   obtain ⟨k1, h1⟩ := C.part; obtain ⟨k2, h2⟩ := C.skip; obtain ⟨k3, h3⟩ := C.first; obtain ⟨kF, h4⟩ := C.fold; obtain ⟨kA, hA⟩ := C.addCode
-  obtain ⟨V, W⟩ := LayerEntry.witM h
+  obtain ⟨V, W⟩ := h.witM
   refine bindR ((H.dispatch C.placed h1 h2 h3 h4 hA C.entry C.file h.nums W C.site (by have h1 := C.room; have h2 : tableFrame ≤ foldFrame := (by decide); omega) C.budget C.align hpc (s0 := st)).mono fun _ h ↦ h.symm) fun s1 ⟨g1, l1, σ1, v, bf, T⟩ _ ↦
     bindR (T.round h C g1) fun s2 ⟨g2, l2, b, ch, ts, pads, sp2, pf2, pv2, σ2, R⟩ _ ↦ ?_
   exact (RoundCut.rows C _ 4 l2 false x ch x.st _ ts sp2 pf2 pv2 σ2 s2 rfl R g2).mono fun _ h ↦ h.imp_left fun ⟨e1, l', x', sp', pf', pv', σ', row, e2⟩ ↦ ⟨e1, l', b, x', sp', pf', pv', σ', row, e2⟩

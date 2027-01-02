@@ -121,7 +121,7 @@ theorem PartEnd.cut (he : LEntry c) (N : Nums c P pd) (J : JobFile c) (H : At603
     rwa [partM_tasks N.low] at this
 
 /-- **The dispatch of `pack_products_buckets`**, `603` to `741`: a stop at a refused `calloc` of the closure, or the workers' sums. -/
-theorem part_run (hp : Placed Row.layerCode k) (he : LEntry c) (N : Nums c P pd) (J : JobFile c) (L : JobLib c kJ kL S S') (W : WitM c P V) (H : At603 k c P pd rounds wt ob sb q lines σc st) :
+theorem part_run (hp : Placed Rows.layerCode k) (he : LEntry c) (N : Nums c P pd) (J : JobFile c) (L : JobLib c kJ kL S S') (W : WitM c P V) (H : At603 k c P pd rounds wt ob sb q lines σc st) :
     Eventually (step1 Host.exe) (fun s ↦ ClaimNull (partCalls kJ) s ∨ ∃ σ' lines' cs, At741 k c P pd V rounds wt ob sb q lines' σ' cs s) st := by
   have hk := H.head he N J
   refine (head_ends partH hp hk).bind fun s1 h1 ↦ Eventually.mono (p := fun s ↦ ClaimNull (partCalls kJ) s ∨ ∃ σ' lines' cs, PartEnd k c (partE c rounds wt ob sb q) (partM c P pd V) σc lines st.data σ' lines' cs s) ?_

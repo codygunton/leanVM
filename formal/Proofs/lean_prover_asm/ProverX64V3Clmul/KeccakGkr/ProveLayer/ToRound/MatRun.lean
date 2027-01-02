@@ -25,8 +25,8 @@ open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 open ProverX64V3Clmul.KeccakGkr.Prove (eq_add_of_inRange inRange_of_lt)
 open ProverX64V3Clmul.KeccakGkr.SlotSlices (bitVal)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Rows (Goes)
-open Row (LayerArgs lf)
+open ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows (Goes)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs lf)
 open Round
 
 @[expose] public section

@@ -94,9 +94,9 @@ theorem ocRun : ∃ lv, run code jumpTargets [3743, 3779] 3743 sOC = some lv ∧
 theorem odRun : ∃ lv, run code jumpTargets [] 3779 (sS [.got "free"] [] [] [] [] [] [] [⟨0, 49872, 8, .lit 16⟩] []) = some lv ∧ lv.all (fun lf ↦ [toOD].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem oeRun : ∃ lv, run code jumpTargets [] 3784 sOE = some lv ∧ lv.all (fun lf ↦ [toOE].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
-theorem call_3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem call_3720 : (3720, some "malloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
-theorem call_3956 : (3956, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Row.layerCode 0 Row.layerCode.length := by heavy_decide
+theorem call_3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem call_3720 : (3720, some "malloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
+theorem call_3956 : (3956, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
 
 end
 

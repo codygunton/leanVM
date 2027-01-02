@@ -51,14 +51,14 @@ end
 
 public section
 
-sym_walk kpkA := run Row.layerCode jumpTargets [] 959 (libS "malloc")
-sym_walk kpkF := run Row.layerCode jumpTargets [10527] 962 pkF
-sym_walk krf962 := run Row.layerCode jumpTargets [] 962 rf51
+sym_walk kpkA := run Rows.layerCode jumpTargets [] 959 (libS "malloc")
+sym_walk kpkF := run Rows.layerCode jumpTargets [10527] 962 pkF
+sym_walk krf962 := run Rows.layerCode jumpTargets [] 962 rf51
 
-theorem okpkA : ∃ lv, run Row.layerCode jumpTargets [] 959 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPkA].any (·.ok lf)) = true := ⟨_, kpkA, by heavy_decide⟩
-theorem okpkF : ∃ lv, run Row.layerCode jumpTargets [10527] 962 pkF = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPkF].any (·.ok lf)) = true := ⟨_, kpkF, by heavy_decide⟩
-theorem okrf962 : ∃ lv, run Row.layerCode jumpTargets [] 962 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10531 8].any (·.ok lf)) = true := ⟨_, krf962, by heavy_decide⟩
-theorem call961 : (961, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem okpkA : ∃ lv, run Rows.layerCode jumpTargets [] 959 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPkA].any (·.ok lf)) = true := ⟨_, kpkA, by heavy_decide⟩
+theorem okpkF : ∃ lv, run Rows.layerCode jumpTargets [10527] 962 pkF = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPkF].any (·.ok lf)) = true := ⟨_, kpkF, by heavy_decide⟩
+theorem okrf962 : ∃ lv, run Rows.layerCode jumpTargets [] 962 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10531 8].any (·.ok lf)) = true := ⟨_, krf962, by heavy_decide⟩
+theorem call961 : (961, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 section
 variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {a : BitVec 64} {n : Nat}
@@ -102,7 +102,7 @@ theorem AtCall.pure {R : MachineState → Prop} {Si : Nat} (hSi : Fits c Si) (he
 variable {P d₀ : Nat} {ws : List (Nat × BitVec 64)}
 
 /-- **The packs' weights.** -/
-theorem packs_run (hp : Placed Row.layerCode k) {kf : Nat} (hpf : Placed Field.MultilinearFillEqDoubling.code kf) (L : Lib c S) (hS : Fits c 152) (he : LEntry c) (N : Nums c P d₀) (H : AtL k c lines bl sp' pf' pv σc 959 st)
+theorem packs_run (hp : Placed Rows.layerCode k) {kf : Nat} (hpf : Placed Field.MultilinearFillEqDoubling.code kf) (L : Lib c S) (hS : Fits c 152) (he : LEntry c) (N : Nums c P d₀) (H : AtL k c lines bl sp' pf' pv σc 959 st)
     (f : FWs c st.data.dmem ((576, c.pb.1) :: ws)) (ho : ((ws.map (·.1)).all fun o ↦ decide (o + 8 ≤ 74480) && decide (16 ≤ o)) = true) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ W σ', AtL k c lines ((W, 768) :: bl) sp' pf' pv σ' 970 st' ∧ reg st'.data .r14 = W ∧ reg st'.data .r15 = reg st.data .r15 ∧ EsF st'.data.dmem W 32 (ProverAsm.Mle.eqWeight (c.cl.point.take 5)) ∧
       FWs c st'.data.dmem ((576, c.pb.1) :: ws) ∧ BlSame bl st.data.dmem st'.data.dmem) st := by

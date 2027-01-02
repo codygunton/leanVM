@@ -81,24 +81,24 @@ end
 
 public section
 
-sym_walk ktb0 := run Row.layerCode jumpTargets [1605, 10538] 1602 tbS0
-sym_walk ktbB := run Row.layerCode jumpTargets [1618] 1614 tbS0
-sym_walk ktbC := run Row.layerCode jumpTargets [] 1642 cpS
-sym_walk ktbD := run Row.layerCode jumpTargets [] 1648 tbS3
-sym_walk ktbF := run Row.layerCode jumpTargets [] 1659 (libS "free")
-sym_walk krf1602 := run Row.layerCode jumpTargets [] 1602 rf51
+sym_walk ktb0 := run Rows.layerCode jumpTargets [1605, 10538] 1602 tbS0
+sym_walk ktbB := run Rows.layerCode jumpTargets [1618] 1614 tbS0
+sym_walk ktbC := run Rows.layerCode jumpTargets [] 1642 cpS
+sym_walk ktbD := run Rows.layerCode jumpTargets [] 1648 tbS3
+sym_walk ktbF := run Rows.layerCode jumpTargets [] 1659 (libS "free")
+sym_walk krf1602 := run Rows.layerCode jumpTargets [] 1602 rf51
 
-theorem oktb0 : ∃ lv, run Row.layerCode jumpTargets [1605, 10538] 1602 tbS0 = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toTb0].any (·.ok lf)) = true := ⟨_, ktb0, by heavy_decide⟩
+theorem oktb0 : ∃ lv, run Rows.layerCode jumpTargets [1605, 10538] 1602 tbS0 = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toTb0].any (·.ok lf)) = true := ⟨_, ktb0, by heavy_decide⟩
 theorem oktbA0 : walkOk [] 1605 (libS "memset") [] [toTbA 0 (.lit 0)] = true := by decide +kernel
 theorem oktbA : (List.range 24).all (fun i ↦ walkOk [] 1608 (tbS1 i) [] [toTbA i (.lit i)]) = true := by decide +kernel
-theorem oktbB : ∃ lv, run Row.layerCode jumpTargets [1618] 1614 tbS0 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbB].any (·.ok lf)) = true := ⟨_, ktbB, by heavy_decide⟩
-theorem oktbC : ∃ lv, run Row.layerCode jumpTargets [] 1642 cpS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbC].any (·.ok lf)) = true := ⟨_, ktbC, by heavy_decide⟩
-theorem oktbD : ∃ lv, run Row.layerCode jumpTargets [] 1648 tbS3 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbD].any (·.ok lf)) = true := ⟨_, ktbD, by heavy_decide⟩
+theorem oktbB : ∃ lv, run Rows.layerCode jumpTargets [1618] 1614 tbS0 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbB].any (·.ok lf)) = true := ⟨_, ktbB, by heavy_decide⟩
+theorem oktbC : ∃ lv, run Rows.layerCode jumpTargets [] 1642 cpS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbC].any (·.ok lf)) = true := ⟨_, ktbC, by heavy_decide⟩
+theorem oktbD : ∃ lv, run Rows.layerCode jumpTargets [] 1648 tbS3 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbD].any (·.ok lf)) = true := ⟨_, ktbD, by heavy_decide⟩
 theorem oktbE : (List.range 24).all (fun i ↦ walkOk [1608, 1659] 1654 (tbS4 i) [] [toTbE i]) = true := by decide +kernel
-theorem oktbF : ∃ lv, run Row.layerCode jumpTargets [] 1659 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbF].any (·.ok lf)) = true := ⟨_, ktbF, by heavy_decide⟩
-theorem okrf1602 : ∃ lv, run Row.layerCode jumpTargets [] 1602 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10541 8].any (·.ok lf)) = true := ⟨_, krf1602, by heavy_decide⟩
+theorem oktbF : ∃ lv, run Rows.layerCode jumpTargets [] 1659 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toTbF].any (·.ok lf)) = true := ⟨_, ktbF, by heavy_decide⟩
+theorem okrf1602 : ∃ lv, run Rows.layerCode jumpTargets [] 1602 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10541 8].any (·.ok lf)) = true := ⟨_, krf1602, by heavy_decide⟩
 theorem okte : (List.range 255).all (fun b ↦ walkOk [1618, 1642, 9964] 1618 (teS (b + 1)) (teD (b + 1)) [toTe (b + 1)]) = true := by heavy_decide
-theorem call1601 : (1601, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel
+theorem call1601 : (1601, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 end
 

@@ -66,7 +66,7 @@ theorem AtCall.copyRow {R : MachineState → Prop} (L : Lib c S) (he : LEntry c)
 variable {P : Nat} {rounds wt ob sb q tot pp : BitVec 64} {V : ℕ → F192Unreduced} {d0 : DataMem} {σ : RtState}
 
 /-- **One pack.** -/
-theorem pp_step (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (A0 : Arr 8 d0 tot 9216 (uW V)) {n : Nat} (hn : n < 32) (Q : PpAt k c P rounds wt ob sb q tot pp V lines d0 893 n σ st) :
+theorem pp_step (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (A0 : Arr 8 d0 tot 9216 (uW V)) {n : Nat} (hn : n < 32) (Q : PpAt k c P rounds wt ob sb q tot pp V lines d0 893 n σ st) :
     Eventually (step1 Host.exe) (fun st' ↦ PpAt k c P rounds wt ob sb q tot pp V lines d0 (if n + 1 = 32 then 942 else 893) (n + 1) σ st') st := by
   obtain ⟨H, fw, B, r12, r14, r15, X⟩ := Q
   have hbp : (pp, 36096) ∈ (pp, 36096) :: (tot, 73728) :: blG c P rounds wt ob sb := List.mem_cons_self ..
@@ -150,7 +150,7 @@ theorem pp_step (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (A0 
     exact .done _ h1
 
 /-- **All packs.** -/
-theorem pp_loop (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (A0 : Arr 8 d0 tot 9216 (uW V)) : ∀ m n, m + 1 + n = 32 → ∀ st, PpAt k c P rounds wt ob sb q tot pp V lines d0 893 n σ st →
+theorem pp_loop (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (A0 : Arr 8 d0 tot 9216 (uW V)) : ∀ m n, m + 1 + n = 32 → ∀ st, PpAt k c P rounds wt ob sb q tot pp V lines d0 893 n σ st →
     Eventually (step1 Host.exe) (PpAt k c P rounds wt ob sb q tot pp V lines d0 942 32 σ) st
   | 0, n, hn, st, Q => by
     obtain rfl : n = 31 := by omega
@@ -166,7 +166,7 @@ theorem EsF.row {d d' : DataMem} {n : Nat} (X : EsF d (pp + BitVec.ofNat 64 (112
   exact h _ hb _ (inRange_of_lt _ (by show _ < 36096; omega))
 
 /-- **One `Vec` is freed**: its capacity at the frame's offset `o`, its block `b` at `p`. -/
-theorem free_vec (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {i n o p : Nat} {rs : List (Reg64 × Sym)} {cuts : List Nat} (hw : ∃ lv, run Row.layerCode jumpTargets cuts i (pcI o p) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ n rs].any (·.ok lf)) = true)
+theorem free_vec (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) {i n o p : Nat} {rs : List (Reg64 × Sym)} {cuts : List Nat} (hw : ∃ lv, run Rows.layerCode jumpTargets cuts i (pcI o p) = some lv ∧ lv.all (fun lf ↦ deadLf pcNo lf || [toPcJ n rs].any (·.ok lf)) = true)
     {l1 l2 : List Region} {b : Region} (H : AtL k c lines (l1 ++ b :: l2) sp' pf' pv σc i st) {x0 : BitVec 64} (h0 : x0 ≠ 0) (f : FWs c st.data.dmem [(o, x0), (p, b.1), (608, c.ps)]) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', AtL k c lines (l1 ++ l2) sp' pf' pv σ' n st' ∧ Ke c [] [(0, 16)] (InRange b.1 b.2) (fun _ ↦ False) σc σ' st st' ∧ BlSame (l1 ++ l2) st.data.dmem st'.data.dmem ∧
       ((.r15, .reg .r15) ∈ rs → reg st'.data .r15 = reg st.data .r15) ∧ ((.r15, .var 2) ∈ rs → reg st'.data .r15 = c.ps)) st := by
@@ -185,7 +185,7 @@ theorem free_vec (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) {i 
   exact (List.mem_append.mp h).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_cons_of_mem _ h)
 
 /-- From `942`: the total, the groups and the weights are freed. -/
-theorem pp_end (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hk : BitVec.ofNat 64 (c.tk P) ≠ 0) {d : Nat} (Q : PpAt k c P rounds wt ob sb q tot pp V lines d0 942 32 σ st) (hr : RoundsAt d d0 rounds) :
+theorem pp_end (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hk : BitVec.ofNat 64 (c.tk P) ≠ 0) {d : Nat} (Q : PpAt k c P rounds wt ob sb q tot pp V lines d0 942 32 σ st) (hr : RoundsAt d d0 rounds) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', At959 k c P d rounds pp (redE V) lines σ' st') st := by
   obtain ⟨H, fw, B, -, -, r15, X⟩ := Q
   have g := H.got he (f := "free") (by decide)
@@ -207,7 +207,7 @@ theorem pp_end (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hk :
     exact ((((((X q hq).row B1 (by simp) hq).row B2 (by simp) hq).row B3 (by simp) hq).row B4 (by simp) hq).row B5 (by simp) hq)
 
 /-- **The packs' coefficients**, `883` to `959`. -/
-theorem packs_reduced (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) (hk : BitVec.ofNat 64 (c.tk P) ≠ 0) {d : Nat} (Q : At883 k c P d rounds wt ob sb q tot V lines σc st) :
+theorem packs_reduced (hp : Placed Rows.layerCode k) (L : Lib c S) (he : LEntry c) (hk : BitVec.ofNat 64 (c.tk P) ≠ 0) {d : Nat} (Q : At883 k c P d rounds wt ob sb q tot V lines σc st) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ pp σ', At959 k c P d rounds pp (redE V) lines σ' st') st := by
   have H := Q.at_
   have g := H.got he (f := "malloc") (by decide)
