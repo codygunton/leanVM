@@ -44,7 +44,7 @@ theorem adv_at58 (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 14 := by
   subst htbL

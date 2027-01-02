@@ -97,9 +97,9 @@ theorem Guard.restart {F₂ : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q) {
   ⟨h.onView, fun k h1 h2 hIS hq' ↦ h.keep k h1 h2 hIS (DrainWalk.quiet_restart r i n₀ hF hq hq'), h.now, h.next⟩
 
 /-- **`KeepOn` and the library's states at every moment** are the guard of `Inv` true everywhere. -/
-theorem Guard.of_all (hk : Lift.KeepOn r i F R n₀ a b) (hg : ∀ k, Lg (r.s k).lib) :
+theorem Guard.of_all (hk : Lift.KeepOn r i F R n₀ a b) (hg : ∀ k, k ≤ b → Lg (r.s k).lib) :
     Guard r i F R Lg (fun _ ↦ True) n₀ a b :=
-  ⟨fun _ _ ↦ Iff.rfl, fun k h1 h2 hIS hq _ ↦ hk k h1 h2 hIS hq, fun k _ _ _ ↦ hg k, fun k _ _ _ ↦ hg (k + 1)⟩
+  ⟨fun _ _ ↦ Iff.rfl, fun k h1 h2 hIS hq _ ↦ hk k h1 h2 hIS hq, fun k _ h2 _ ↦ hg k h2, fun k _ h2 _ ↦ hg (k + 1) h2⟩
 
 /-- **A guard for fewer states** `Inv'` (that read no memory): it asks the rely and the library's states only where
 the thread stands at one. -/
@@ -583,7 +583,7 @@ library's): the others' moves change it by their change of `o` (`CountOn`), thre
 count's own steps (`lock incq`/`lock decq`) are taken apart, by `rmw_mem`. -/
 theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r i F tp o n M)
     {F₂ : BitVec 64 → Prop} (hF₂ : ∀ q, InRange tp 8 q → F₂ q)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {a : Nat} (hna : n ≤ a) (v : Nat)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {a : Nat} (hna : n ≤ a) (v : Nat)
     (h : WordAt ((r.s a).view (arch lib Call Spawn) i) tp 8 (v + o a)) :
     ∀ e, a + e ≤ M → Lift.Quiet r i F n (a + e) → Lift.Quiet r i F₂ a (a + e) →
       WordAt ((r.s (a + e)).view (arch lib Call Spawn) i) tp 8 (v + o (a + e)) := by
@@ -597,7 +597,8 @@ theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r 
     by_cases hIS : Lift.IS r i (a + e)
     · rw [show a + (e + 1) = a + e + 1 by omega, hk.2.1 hIS]
       exact DrainWalk.wordAt_tr ih' fun x hx ↦ (hq₂ (a + e) (by omega) (by omega) hIS).1 _
-        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)), hown _ _ (LibcWitness.inRange_ofNat hx (by decide))⟩
+        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)),
+          hown _ _ (by omega) (LibcWitness.inRange_ofNat hx (by decide))⟩
     · exact hk.2.2 hIS v ih'
 
 /-- **std's `DTORS` key, once set, stays set on the view** from `a` to `a + e`, as long as thread `i` stands at states
@@ -643,7 +644,7 @@ theorem rmw_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → 
     (hs : StepP lib Call Spawn tb F W Rd R Lg Ok Inv s mid) (hpc : s.pc = Host.addrOf (k + j))
     (hb : reg s.data rb = a + BitVec.ofInt 64 po) (hnw : NoWrap a 8) (hmapR : ∀ d, R s.data.dmem d → Mapped d a 8)
     {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M) (hnr : Lift.NoReadOn r i F W n m M) {o : Nat → Nat}
-    (hcnt : CountOn r i F a o n M) (hown : ∀ k q, InRange a 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
+    (hcnt : CountOn r i F a o n M) (hown : ∀ k q, k < M → InRange a 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
     (hx : WordAt ((r.s m).view (arch lib Call Spawn) i) a 8 (x + o m))
     (hDa : ∀ q, InRange a 8 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
