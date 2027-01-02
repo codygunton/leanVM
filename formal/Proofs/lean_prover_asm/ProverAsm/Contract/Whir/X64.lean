@@ -231,14 +231,14 @@ structure BasisLoc where
 /-- The point claim the opening receives, as the statement lays it out. -/
 def stackPointOf (c : PointClaim) : StackPoint := ⟨c.offset, c.lowPoint, c.value⟩
 
-/-- The regions `initial_basis` reads or writes. -/
+/-- The regions `initial_basis` reads or writes; of the claims' points those that are not empty, as in `OpenArgs.regions`. -/
 def BasisLoc.regions (loc : BasisLoc) (stack : List K) (ptrs : List (BitVec 64)) (claims : List PointClaim)
     (lambdas : List E) (wptr : BitVec 64) (weights : List RingWeight) (m : MachineData) :
     List (BitVec 64 × Nat) :=
   [(loc.stack m, 8 * stack.length), (loc.claims m, stackClaimBytes * claims.length),
     (loc.lambdas m, 24 * lambdas.length), (loc.ring m, ringOpenBytes), (loc.weights m, 24),
     (wptr, ringWeightBytes * weights.length), (loc.out m, basisBytes)] ++
-    (List.zip ptrs claims).map (fun pc ↦ (pc.1, 24 * pc.2.lowPoint.length))
+    ((List.zip ptrs claims).map fun pc ↦ (pc.1, 24 * pc.2.lowPoint.length)).filter (0 < ·.2)
 
 /-- `initial_basis`'s entry state, with `S` bytes of stack: a fragment's (`FragmentPre`); the stack's
 words; the point claims with as many scales; the `RingSwitchOpen`'s offset; the ring weights;

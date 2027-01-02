@@ -408,13 +408,14 @@ def OpenArgs.taken (a : OpenArgs) (d : DataMem) : List (BitVec 64 × Nat) :=
 
 /-- The regions the call reads or writes, besides the heap blocks it takes: the `ProverState`, the
 stack's `Vec`, the `ProverData`, the `WhirConfig` and its three buffers, the claims and their
-points, the `RingSwitchOpen`, its claim, the claim's point and slices. -/
+points, the `RingSwitchOpen`, its claim, the claim's point and slices. A claim on a column of one row has an empty
+point: its buffer's address is not stated, as no state says where it is. -/
 def OpenArgs.regions (a : OpenArgs) : List (BitVec 64 × Nat) :=
   [(a.ps, proverStateBytes), (a.stackVec, 24), (a.data, proverDataBytes), (a.config, whirConfigBytes),
     (a.claims, stackClaimBytes * a.rest.length), (a.ring, ringOpenBytes), (a.ringBufs.claims, ringClaimBytes),
     (a.ringBufs.point, 24 * a.point.length), (a.ringBufs.slices, 24 * a.slices.length)] ++
     a.configBufs.regions a.levels.length ++
-    (List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)
+    ((List.zip a.claimPtrs a.rest).map fun pc ↦ (pc.1, 24 * (pointOf a.μ pc.2).lowPoint.length)).filter (0 < ·.2)
 
 /-- `open_batch_mixed_whir_stacked`'s entry state, with `S` bytes of stack: the runtime at `σ`, the
 pool set up with the workers' scratches `sc`; RSP `8` mod `16` (the call's alignment), the direction
