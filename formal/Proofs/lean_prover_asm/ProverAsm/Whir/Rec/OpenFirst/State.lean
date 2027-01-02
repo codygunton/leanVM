@@ -32,9 +32,10 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- The words of the frame that the opening writes: its locals, the rows and the spans below 800, the hasher's state and the tokens at 960, the moved `ProverData` at 1504, a word of the out-of-domain
-value, and the scratch place at 3136. None of them is a word that a later cut asks of an earlier one, but 448, 560 and 664, which the end of the opening sets. -/
+value, and the scratch place at 3136. None of them is a word that a later cut asks of an earlier one, but 560, which the end of the opening sets. The words 448 and 664, the stack's `Vec` of `RecOpened.msg`, are
+read at the end and are not among them. -/
 def wroteO : List (Nat × Nat) :=
-  [(0, 8), (16, 24), (40, 56), (80, 88), (96, 104), (120, 160), (168, 184), (192, 208), (216, 232), (248, 280), (288, 312), (336, 368), (400, 408), (432, 448), (448, 456), (520, 536), (560, 568), (664, 672),
+  [(0, 8), (16, 24), (40, 56), (80, 88), (96, 104), (120, 160), (168, 184), (192, 208), (216, 232), (248, 280), (288, 312), (336, 368), (400, 408), (432, 448), (520, 536), (560, 568),
     (792, 800), (872, 880), (960, 1368), (1504, 1672), (2552, 2568), (3136, 3360)]
 
 /-- **What a cut in the middle keeps** of the state `mQ` at directive 3244. -/
