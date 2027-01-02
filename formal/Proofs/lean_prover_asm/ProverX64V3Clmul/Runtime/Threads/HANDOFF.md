@@ -2646,8 +2646,18 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     records apart; `exL_apart` covers it.
   - Use parameters (above): a worker's `L.stack` is its usable stack, below its static TLS and TCB.
   - `threads_two_recorded`: `DrainEnds`' premises with two threads in `exL` (real sizes) at the recorded host.
-  - Left: (a1) ReplWait (untracked in the worktree: `omit [Host]`, `maxRecDepth` applied; rest as above), the split,
-    (a2), example (b), `once_mem`/`once_buf`.
+  - `Examples/ReplWait.lean` builds (second commit): replicate's wait as `WaitRun`'s site (`repl_offLib`,
+    `repl_quietAt`, `repl_enter`; `replM_ret` needs no bound on `sp`).
+  - (a1) next, the plan: a `startS` whose thread 0 is any running thread of `exL`'s block 0 (today `exThr`, RSP
+    only: replicate's wait needs `replSt`'s R14, RDI, R12), so `start_global_of` holds at thread 0 in
+    `repl_enter`'s invariant; the worker's entry memory by `fillW` (`StartMid`: `StartBox`, `FreshTls`,
+    `ThreadImage`, the start's words) at concrete `box`, `tp`, `dp`, `wp`, `np` apart from `exL`'s regions and the
+    pool's entry word (`StartKept` holds `p + poolWorkers`, not the entry word, so thread 0's close keeps `exR`);
+    `wait_run` from it; then over its run: `KeepOn`/`CountOn`/`BoxOn` (only thread 0 moves, writing the entry
+    word), `BoxNotLib` (`WLib.empty` owns nothing), no stop and no `StartEnd` (the worker stays at
+    `thread_start`'s entry; thread 0 in the wait), `Lg := fun g ↦ g = WLib.empty ThS`, `F := fun _ ↦ False`,
+    `x0 = 1`, `StartTlsFit`/`DTORS` from P03. Row in EXAMPLES-TWO-THREADS.tsv stays 'no, in work'.
+  - Left after (a1): the split, (a2), example (b), `once_mem`/`once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
