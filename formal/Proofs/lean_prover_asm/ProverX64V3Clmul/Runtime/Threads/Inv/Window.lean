@@ -135,4 +135,17 @@ theorem win_live (hT : 0 < P.T) (hf : r.Fair) :
 
 end
 
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+omit [Host] in
+/-- **A spawn keeps the library in order** (`SpawnOk`'s last clause): `Pool.ok_run`'s `hsp`, so `Call.ok`
+holds along every run from a state where it holds. -/
+theorem spawn_ok {rt : Runtime} {L : PoolLayout} (hSO : SpawnOk Call Spawn rt L) :
+    ∀ tb g st g' st' o, Spawn tb g st g' st' o → Call.ok g → Call.ok g' :=
+  fun tb g st g' st' o hs ↦ (hSO tb g st g' st' o hs).2.2
+
+end
+
 end ProverAsm.Threads.Inv

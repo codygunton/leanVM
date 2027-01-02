@@ -36,9 +36,11 @@ x86 side:
    needs `Classified` to cover a free worker's step on memory too: entries on `own tb` or the entry word), `PoolOk`
    (`Gen.pool_run`, bounded to `k`). All need the library to own no byte of the generation and `Pool::entry` after
    each of thread 0's steps (Disc's `Quiet` exempts bytes the library owns after): the pool's block live across
-   thread 0's calls after `out` is BETWEEN's ground too (Pool/Live `block_run` asks that no thread frees it). Main:
-   `Call.ok` at S0 and spawns keeping it may be X64Inst premises (SpawnOk does NOT give ok kept: checked); the rest
-   to be derived from AllocCalls/PoolLive, not assumed.
+   thread 0's calls after `out` is BETWEEN's ground too (Pool/Live `block_run` asks that no thread frees it).
+   `Call.ok` along the run: `SpawnOk` now says a spawn keeps it (trusted, read and approved), so `Window.spawn_ok` with
+   `Pool.ok_run` proves it from `Call.ok` at S0 (Pool/Live clashes with Pool/Mapped's `moves_lib` on import) (a premise, owed at S0). The pool's bytes not the library's: to be
+   derived from AllocCalls/PoolLive, not assumed. What rests on live blocks relies on NO SPAWN AFTER THE POOL'S
+   SETUP (named in `SpawnOk`'s docstring; `SpawnOk` has no `LiveKept`): name it wherever the route uses it.
 2. Every field below is one step from an invariant state (or a state fact at S0); none may stay a premise.
 3. Stage 4: recorded-host premises; the two-thread example.
 
@@ -63,6 +65,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | WinInst.libf, lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
 | WinInst.safe | owed by: the walks and the claims' safety (hardest, second) |
 | WinInst.outPh, atOut, avoid | owed by: the concrete Cls, `hsite`, `avoid*` |
+| spawns keep `Call.ok` (Pool/Live `ok_run`'s `hsp`) | proved: `Window.spawn_ok` (from `SpawnOk`'s new clause) |
+| `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Next: `WinInst.claims` (design, not started in Lean)
 
