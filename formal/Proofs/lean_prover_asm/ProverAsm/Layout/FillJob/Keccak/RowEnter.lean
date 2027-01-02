@@ -24,7 +24,7 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code frameSize bufOff)
 @[expose] public section
 
 /-- **What the rows' head holds** at row `j`. -/
-structure RowH [Kraken.Labels] (J : Job) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop
+structure RowH [Host] (J : Job) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop
     extends RowB J j g m where
   adr : RowA J j (g 24) (g 25) (g 26)
 
@@ -52,7 +52,7 @@ theorem Start.v1083 (hJ : Start J) : startG J.y J.m0 1083 = BitVec.ofNat 64 J.st
 
 omit [Host] in
 /-- The chunk header's address, evaluated. -/
-theorem enCh_eval [Kraken.Labels] {E : Env} {b x : Sym} {cp : BitVec 64} {st j : Nat} (hb : b.eval E = cp)
+theorem enCh_eval [Host] {E : Env} {b x : Sym} {cp : BitVec 64} {st j : Nat} (hb : b.eval E = cp)
     (hx : x.eval E = BitVec.ofNat 64 j) (h : E.vars 1083 = BitVec.ofNat 64 st) (hlt : st + j < 2 ^ 64) :
     (enCh b x).eval E = cp + BitVec.ofNat 64 (24 * ((st + j) / 2 ^ 14)) := by
   have e : BitVec.ofNat 64 j + BitVec.ofNat 64 st = BitVec.ofNat 64 (st + j) := by
@@ -63,7 +63,7 @@ theorem enCh_eval [Kraken.Labels] {E : Env} {b x : Sym} {cp : BitVec 64} {st j :
 
 omit [Host] in
 /-- The row's address, evaluated. -/
-theorem enRw_eval [Kraken.Labels] {E : Env} {b x : Sym} {p : BitVec 64} {st j : Nat} (hb : b.eval E = p)
+theorem enRw_eval [Host] {E : Env} {b x : Sym} {p : BitVec 64} {st j : Nat} (hb : b.eval E = p)
     (hx : x.eval E = BitVec.ofNat 64 j) (h : E.vars 1083 = BitVec.ofNat 64 st) (hlt : st + j < 2 ^ 64) :
     (enRw b x).eval E = p + BitVec.ofNat 64 (176 * ((st + j) % 2 ^ 14)) := by
   have e : BinOp.apply .add .W64 (BitVec.ofNat 64 j) (BitVec.ofNat 64 st) = BitVec.ofNat 64 (st + j) := by

@@ -43,7 +43,7 @@ def lenAddr (c : OpCtx) : BitVec 64 := BitVec.ofNat 64 c.prog + 16#64
 bound reads: at most `MAX_INDEX` (`GPow::find`'s bound), not wrapping, apart from the frame, the
 segment and the `GPow`; none of its bytes the runtime's, the callees' stack, the machine's, `TABLE`'s
 or the rows', so that the handler's step keeps it. -/
-structure PlanLen [Kraken.Labels] (c : OpCtx) (plan : Plan) : Prop where
+structure PlanLen [Host] (c : OpCtx) (plan : Plan) : Prop where
   word : WordAt c.m0.dmem (lenAddr c) 8 plan.prog.size
   le : plan.prog.size ≤ ProverAsm.Model.Hints.maxIndex
   noWrap : NoWrap (lenAddr c) 8

@@ -174,7 +174,7 @@ def TasksNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes
 
 /-- `next`'s return: memory changed only in the result and the iterator; with no task left the result `None` (its
 tag word `0`), else `Some` of the first, the iterator over the rest, on the same buffers. -/
-def TasksNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
+def TasksNextPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (shapes : List (Nat × Nat))
     (groups : List (List LeafBlock)) (it : TasksIt) (m m' : MachineData) : Prop :=
   let r := reg m .rdi; let a := reg m .rsi
   RtPost rt S σ σ (fun p ↦ InRange r 32 p ∨ InRange a 152 p) m m' ∧ m'.df = false ∧
@@ -214,7 +214,7 @@ def FoldHalvesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : L
 /-- `from_iter`'s return: at RDI a `Vec<F192>` of capacity `n = |v| / 2` holding the model's `foldHalves r v`, its
 buffer a block of `24 n` bytes handed out during the call and the one new live block (none for no pairs);
 memory changed only in the result and the runtime's, which the call gives nothing (`NoGift`). -/
-def FoldHalvesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E)
+def FoldHalvesPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E)
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi; let n := v.length / 2
   ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 24) m m' ∧ NoGift σ σ' m ∧
@@ -333,7 +333,7 @@ def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
 def LeavesJ (y : LeavesJob) (p : BitVec 64) : Prop := y.inputs p ∨ y.Out p
 
 /-- The job that `build_leaves` publishes, one task per `(g, start, end)`. -/
-def leavesJob [Kraken.Labels] (y : LeavesJob) (vt : BitVec 64) : Job :=
+def leavesJob [Host] (y : LeavesJob) (vt : BitVec 64) : Job :=
   ⟨y.data, vt, y.tasks.length, Kraken.label! buildLeavesEntryLabel⟩
 
 /-- The slots `xs` written from `base`, 24 bytes each: a written slot (`some`) its scalar's bytes, an unwritten one

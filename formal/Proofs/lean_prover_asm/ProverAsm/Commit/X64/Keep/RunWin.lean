@@ -28,7 +28,7 @@ variable {cx : Ctx} {p base units : BitVec 64} {uptr : Nat → BitVec 64} {N cut
 
 /-- **The published job's calls on the window are admissible off `Bad`** (`SinkAdmissibleOnce`), from the sink's code
 for the calls whose stacks are off `Bad`. -/
-theorem merkleP_sinkAdmissibleOnce [Kraken.Labels] {Stp : MachineState → Prop} {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs}
+theorem merkleP_sinkAdmissibleOnce [Host] {Stp : MachineState → Prop} {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs}
     {first0 wt : Nat} {blk : Nat → List K} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     (hL : MerkleInst.Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
@@ -54,7 +54,7 @@ theorem merkleP_sinkAdmissibleOnce [Kraken.Labels] {Stp : MachineState → Prop}
 
 /-- `merkleP_sinkAdmissibleOnce` with the arguments of `transform` that the steps read (`aT`'s size, layer, width and
 sink) given by equations. An instance then needs no unfolding of `aT` in the types of the steps. -/
-theorem admissibleOnce_args [Kraken.Labels] {Stp : MachineState → Prop} {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs} {hN hs hw : Nat}
+theorem admissibleOnce_args [Host] {Stp : MachineState → Prop} {Bad Ro : BitVec 64 → Prop} {T : Nat} {aT : TransformArgs} {hN hs hw : Nat}
     {sink : Sink} {first0 wt : Nat} {blk : Nat → List K} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)}
     (eN : aT.N = hN) (eS : aT.start = hs) (eW : aT.numNtts = hw) (eK : aT.sink = sink)

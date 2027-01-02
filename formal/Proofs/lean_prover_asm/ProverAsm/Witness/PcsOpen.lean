@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.WhirPre
 public import ProverAsm.Contract.Whir.PcsEntry
 public import ProverAsm.Heavy
+public meta import ProverAsm.Witness.WhirPre
 
 /-!
 # `pcs::open`'s entry hypotheses hold together
@@ -63,7 +64,7 @@ def mP : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec aPs, rsi := UInt64.ofBitVec aData,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aClaims, r8 := 0,
               r9 := UInt64.ofBitVec aRing },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkP : StackOk mP Sp :=
   ⟨by decide, by decide, mapped_of (hold 20 (by decide) 1 (by decide)) (Sp + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -78,7 +79,7 @@ theorem hold_arr (i : Nat) (h : i < 35) : HoldsAt dm (arrAddr i) (arr i).2 :=
 theorem arr_facts : ∀ i < 35, (Kraken.label! (arr i).1).toBitVec = arrAddr i ∧ 0x10000 ≤ (arrAddr i).toNat ∧
     (arrAddr i).toNat + (arr i).2.length ≤ 0x11000 ∧
       (arrAddr i).toNat % ProverAsm.Statement.tableAlign (arr i).1 = 0 := by
-  decide +kernel
+  heavy_decide
 
 theorem mem_arr {t : Label × List UInt8} (ht : t ∈ pcsOpenTables) : ∃ i < 35, arr i = t := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
@@ -136,11 +137,11 @@ theorem queriesAt : QueriesAt dm := by
       (wordOf_at h (16 * k + 8) 8 (by show _ ≤ queriesBytes.length; omega)).trans (hv k hk).2⟩
 
 /-- The array of the instance's query counts is at `0x10000`, 24 bytes. -/
-theorem array_eq : pa.queryArray = (0x10000, 24) := by decide +kernel
+theorem array_eq : pa.queryArray = (0x10000, 24) := by heavy_decide
 
-theorem arrayPre : QueryArrayPre σ0 1 0x4000 0x5000 tbW 0x6000 scW pa dm := by
+theorem arrayPre [H : Host] (hl : @instLabelsOfHost H = labelsW) : QueryArrayPre σ0 1 0x4000 0x5000 tbW 0x6000 scW pa dm := by
   unfold QueryArrayPre
-  rw [array_eq]
+  rw [hl, array_eq]
   have hlt : ∀ p : BitVec 64, InRange 0x10000 24 p → 0x10000 ≤ p.toNat := fun p h ↦ by
     unfold InRange at h; bv_omega
   refine ⟨by decide, gotApart_at (g := 0x6500) (by decide +kernel) (by decide) (by decide) (.inl (by decide)),
@@ -233,13 +234,13 @@ theorem mapped_ro : ∀ r ∈ pcsOpenRo, Mapped dm r.1 r.2 := by
 
 set_option maxHeartbeats 1000000 in
 /-- **`pcs::open`'s entry hypotheses hold together.** -/
-theorem pcsOpen_pre : PcsOpenPre rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP := by
+theorem pcsOpen_pre [H : Host] (hl : @instLabelsOfHost H = labelsW) : PcsOpenPre rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP := by
   unfold PcsOpenPre
-  rw [show mP.dmem = dm from rfl, oodBlock_eq, takenP_eq]
+  rw [hl, show mP.dmem = dm from rfl, oodBlock_eq, takenP_eq]
   refine ⟨rtPre_at mP rfl (by unfold GotOffStack scratchRet InRange; decide) stackOkP, poolReady, by decide, rfl,
     calleesPre_at mP rfl (by decide) _ tablesP _ (apartP _ (by decide +kernel)) (by decide +kernel)
       (by decide +kernel) (by decide +kernel), vtablesAt_open, queriesAt,
-    (by decide +kernel : OffStackD mP Sp queriesRegion.1 queriesRegion.2), arrayPre,
+    (by decide +kernel : OffStackD mP Sp queriesRegion.1 queriesRegion.2), arrayPre hl,
     rodataSafe_of _ (by decide +kernel) mapped_ro,
     (by decide +kernel : ∀ r ∈ pcsOpenRo, OffStackD mP Sp r.1 r.2), ?_, rfl, psAt, rfl, committedAt, by decide,
     by decide, rfl, stackVecAt, by decide, by decide, by decide, rfl, by decide,
@@ -252,18 +253,18 @@ theorem pcsOpen_pre : PcsOpenPre rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP 
 
 set_option maxHeartbeats 1000000 in
 /-- **The entry of the rows of `pcs::open` holds of a state.** -/
-theorem pcs_entry : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP where
-  pre := pcsOpen_pre
+theorem pcs_entry [H : Host] (hl : @instLabelsOfHost H = labelsW) : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP where
+  pre := pcsOpen_pre hl
   ro := by
-    rw [show mP.dmem = dm from rfl, oodBlock_eq]
+    rw [hl, show mP.dmem = dm from rfl, oodBlock_eq]
     exact regionsRo_of mP Sp _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  counts := by unfold Apart; decide +kernel
-  consts := ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
-  tls := ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
-  safe := ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel)⟩
-  once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+  counts := by rw [hl]; unfold Apart; decide +kernel
+  consts := by rw [hl]; exact ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
+  tls := by rw [hl]; exact ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
+  safe := by rw [hl]; exact ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel)⟩
+  once := by rw [hl]; exact ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
     by unfold scratchRet InRange; decide⟩⟩
-  links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  links := by rw [hl]; exact ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
   backing := dataBacking
 
 /-- The stacks of the three entries are enough for the rows that start there. -/

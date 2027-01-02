@@ -42,15 +42,15 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the proof's block is one of the transcript's blocks. -/
 theorem block_blocks {h : PsHeap} {p : BitVec 64} (hp : InRegions (h.proof.block 1) p) : InRegions h.blocks p := by
   obtain ⟨r, hr, hin⟩ := hp
   exact ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the transcript is the proof's or one of the openings', which the call does not change. -/
 theorem hT_blocks {b : Region} (hb : b ∈ (hT c pv).blocks) : b ∈ pv.block 1 ∨ (b ∈ c.h.blocks ∧ ∀ pv', b ∈ (hT c pv').blocks) := by
   simp only [hT, PsHeap.blocks, List.mem_append] at hb ⊢
@@ -223,7 +223,7 @@ theorem LRun.obj_ps (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {p : 
       exact hp.elim this.1 this.2.2
     · exact hp.elim (he.psOff p (.inr ⟨b, hb, hin⟩)).1 fun hr ↦ (he.rsOff p hr).2.2.2.1 ⟨b, hb, hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The result's bytes and the scratch's blocks are among the objects that the call was given. -/
 theorem out_rs {p : BitVec 64} (hp : InRange c.out 456 p ∨ InRegions (scratchBlocks c.tb c.pdb) p) : InRegions c.rs p := by
   rcases hp with hp | ⟨b, hb, hp⟩

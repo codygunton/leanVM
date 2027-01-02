@@ -74,7 +74,7 @@ theorem fold_claims : FoldClaims k := by
     have hl : ∀ s P, step1Acc (y.cx S (tbs c.worker) c m).Rd (y.cx S (tbs c.worker) c m).Wr Host.exe s P →
         RunStepIn Host.exe rt.loose (Rd y.slotTasks S (tbs c.worker) c m) (Wr y.slotTasks S c m) s P := by
       rw [show (y.cx S (tbs c.worker) c m).Rd = Rd y.slotTasks S (tbs c.worker) c m from funext fun q ↦ propext (ofClaim_rd q)]
-      exact liftIn rt _ _
+      exact fun s P h ↦ .inl (step1Acc_iff.mp h)
     have F := fd_ft hi hp E
     refine entry_call (x := y.cx S (tbs c.worker) c m) hl hpl (E.good ok (by omega)) rfl rfl hE.entry E.rdi F.oD F.d0 fun s hpc hret hrsp hrdi hsame hk hdf hbx h14 h15 _ hsv hst ↦ ?_
     exact .done _ ⟨⟨hpc, hrsp, hrdi, ⟨hsame.mono fun _ h ↦ .inr h, hk⟩, hdf⟩, ⟨hret, hbx, h14, h15, hsv, hst⟩⟩
@@ -82,7 +82,7 @@ theorem fold_claims : FoldClaims k := by
   have hl : ∀ s P, step1Acc (y.cx S (tbs c.worker) c { m with dmem := d }).Rd (y.cx S (tbs c.worker) c { m with dmem := d }).Wr Host.exe s P →
       RunStepIn Host.exe rt.loose (Rd y.slotTasks S (tbs c.worker) c m) (Wr y.slotTasks S c m) s P := by
     rw [show (y.cx S (tbs c.worker) c { m with dmem := d }).Rd = Rd y.slotTasks S (tbs c.worker) c m from funext fun q ↦ propext (ofClaim_rd q)]
-    exact liftIn rt _ _
+    exact fun s P h ↦ .inl (step1Acc_iff.mp h)
   have hms : ProverX64V3Clmul.KeccakGkr.FoldGroup.MemsetR (RunStepIn Host.exe rt.loose (Rd y.slotTasks S (tbs c.worker) c m) (Wr y.slotTasks S c m))
       (y.cx S (tbs c.worker) c { m with dmem := d }).Rd (y.cx S (tbs c.worker) c { m with dmem := d }).Wr rt.budget := by
     rw [show (y.cx S (tbs c.worker) c { m with dmem := d }).Rd = Rd y.slotTasks S (tbs c.worker) c m from funext fun q ↦ propext (ofClaim_rd q)]

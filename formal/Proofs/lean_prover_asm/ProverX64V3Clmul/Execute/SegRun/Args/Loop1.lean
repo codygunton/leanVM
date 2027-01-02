@@ -30,7 +30,7 @@ variable {c : Call}
 /-! ## Terms -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem eval_k2 (h3 : E.vars Reg64.rdx.idx = reg c.m0 .rdx) (hk : 2 ≤ c.kk) :
     k2S.eval E = BitVec.ofNat 64 (c.kk - 2) := by
@@ -131,7 +131,7 @@ theorem Iter.leaf (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.
     (fun a ha => frame_keeps he hrs hA hm hW (blk_heapish hrt ha)) hrt'
 
 omit [Host] in
-theorem gOf_keeps [Kraken.Labels] {σ : List (Nat × Sym)} {js : List Nat}
+theorem gOf_keeps [Host] {σ : List (Nat × Sym)} {js : List Nat}
     (h : js.all (fun j => σ.lookup j == none) = true) (env : Env) :
     ∀ j ∈ js, gOf σ env j = env.vars j := fun j hj => by
   have := List.all_eq_true.mp h j hj

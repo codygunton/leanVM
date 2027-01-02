@@ -51,20 +51,20 @@ end
 /-! ## The exits' environment -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {me m : MachineData}
+variable [Host] {c : Ctx} {s : LS} {me m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.exRegs_sizes (c : Ctx) : c.exRegs.map (·.2) = exSizes := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.exRegs_frame (c : Ctx) : c.exRegs[0]? = some (c.R - 8#64, exFrameBytes) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.exRegs_sublist (c : Ctx) (s : LS) : List.Sublist c.exRegs (s.regions c) :=
   ((List.take_sublist 3 c.fixedRegs).trans (List.sublist_append_left _ _)).trans
     (List.sublist_append_left _ _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.exRegs_fixed {r : Region} (hr : r ∈ c.exRegs) : r ∈ c.fixedRegs :=
   (List.take_sublist 3 c.fixedRegs).subset hr
 
@@ -131,7 +131,7 @@ theorem ex_load_slot {ret : BitVec 64} {o n v : Nat} (h : WordAt m.dmem (c.slot 
     (Sym.load 0 (o + 8) n).eval (LoopEnv.env m c.exRegs [] [] ret) = BitVec.ofNat 64 v :=
   LoopEnv.load_of_wordAt (LoopEnv.env_base c.exRegs_frame) (by rw [c.slot_eq]; exact h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An `ofNat` word, its low `n` bytes. -/
 theorem ofNat_word {n v : Nat} (h : v < 256 ^ n) (hn : n ≤ 8) :
     (BitVec.ofNat 64 v).toNat % 256 ^ n = v := by
@@ -139,7 +139,7 @@ theorem ofNat_word {n v : Nat} (h : v < 256 ^ n) (hn : n ≤ 8) :
     (Nat.pow_le_pow_right (by norm_num) hn).trans (by norm_num)
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show v < 2 ^ 64 by omega), Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem trunc_toNat (w : Width) (x : BitVec 64) : (UnOp.apply .trunc w x).toNat = x.toNat % 2 ^ w.bits := by
   simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth]
   exact Nat.mod_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by positivity))
@@ -209,7 +209,7 @@ end
 /-! ## Facts of the loop's state the exits read -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {me : MachineData}
+variable [Host] {c : Ctx} {s : LS} {me : MachineData}
 
 /-- A byte of a fixed region but the frame is not the callees' stack. -/
 theorem On.tail_not_cs (h : On c s me) {r : Region} (hr : r ∈ c.fixedRegs.tail) {p : BitVec 64}

@@ -36,7 +36,7 @@ theorem rs_el (m0 : MachineData) (j : Nat) :
     show BitVec.ofInt 64 (-792) + BitVec.ofNat 64 16 = BitVec.ofInt 64 (-776) by decide, sp_eq]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_spAdd {b : BitVec 64} {n : Nat} (h0 : E.regions[0]? = some (b, n)) (x : Sym) :
     (spAdd x).eval E = b + BitVec.ofInt 64 (-792) + x.eval E := by
@@ -47,7 +47,7 @@ end
 /-! ## The compare -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The code's compare**, `jne` on the byte against `1`: `y` at most `x` by the key. -/
 theorem cmpH {E : Env} {a0 a1 b0 b1 : Sym} {x y : T} (hx : x.1 < 2 ^ 64 ∧ x.2 < 2 ^ 64)

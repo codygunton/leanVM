@@ -90,7 +90,7 @@ def GuardLeaf (L : LockLay) (S' : SState) : Prop :=
     S'.reg L.guard.fr = some L.fixed
 
 /-- The guard's environment: region 0 the frame, region 1 `GLOBAL_PANIC_COUNT`, region 2 the `Pool`; 1 and 2 read only. -/
-def guardEnv [Kraken.Labels] (C : CallG) (ms : MachineData) : Env :=
+def guardEnv [Host] (C : CallG) (ms : MachineData) : Env :=
   { Env.ofMachine ms [(C.F - 8#64, 176), (addrOf globalPanicCountLabel, 8), (C.p, ProverAsm.Runtime.poolBytes)] with
     roRegions := [1, 2] }
 

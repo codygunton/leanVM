@@ -340,7 +340,7 @@ the runtime owns only what it owned, what was unmapped and the old blocks; the b
 each new one (and `TABLE`'s, if built, and `eb`) handed out; the taken parts' headers kept; the
 links' table back at the static empty group only if it was there; none of the error's blocks one of
 `TABLE`'s new ones. -/
-structure Step [Kraken.Labels] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : MachineData) :
+structure Step [Host] (c : Ctx) (s s' : LS) (eb : List Region) (m m' : MachineData) :
     Prop where
   frame : ProverX64V3Clmul.KeccakGkr.Frame c.rt s.σ s'.σ (fun p ↦ InRegions c.fixedRegs p ∨ TableMem s'.tb p ∨
     InRange (c.R - BitVec.ofNat 64 (c.S + 8)) (c.S + 8) p) (InRegions s.blocks) m m'

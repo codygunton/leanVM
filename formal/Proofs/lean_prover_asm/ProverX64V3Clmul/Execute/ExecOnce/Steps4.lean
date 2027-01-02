@@ -601,6 +601,7 @@ theorem put_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl 
           evTab := fun _ => hP.evTab
           ne := hP.ne
           g49 := by show chunksS.eval E = _; rw [hch, hlast]
+          null := fun h0 => (hcase.resolve_right fun h => h.1 h0).2.2
           blk := fun hne => ?_ }
       rw [h48] at hne ⊢
       rcases hcase with ⟨h0, -⟩ | ⟨-, hH, -, hlive⟩
@@ -620,7 +621,8 @@ theorem mr2_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
       AllocAbort st') st := by
   have hM : PMr2 c nc hs ctrl N g st.data := hA.p
   refine At2.walk hp hA wMr2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ => ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) (by decide +kernel)]; decide)
+        (hM.null (of_decide_eq_true (zE.symm.trans hc.1))))), fun st' ⟨hm, hc, hpc⟩ => ?_,
       trivial⟩
   have h48 : g 48 ≠ 0 := fun h0 => by
     have := zE.symm.trans hc.1

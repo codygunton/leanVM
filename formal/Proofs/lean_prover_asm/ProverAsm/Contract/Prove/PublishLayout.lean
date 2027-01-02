@@ -150,7 +150,7 @@ theorem ExecEntry.image118 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8)
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMem}
+variable [Host] {rt : Runtime} {σ : RtState} {d : DataMem}
 
 /-- **Blocks of a run, live, each listed once**, are data memory and pairwise apart. -/
 theorem blocks_packet {bs : List HeapBlock} (hr : RtAt rt σ d) (hl : ∀ b ∈ bs, b ∈ σ.live) (hn : bs.Nodup) :

@@ -97,7 +97,7 @@ theorem img_words (e : BitVec 64) (f : Nat → BitVec 64) {k : Nat} (hk : k < 4)
 
 theorem rmfe_lt (i : Nat) : rmfeEmbed.getD i 0 < 2 ^ 64 := Nat.lt_trans (ProverAsm.Model.KeccakGkr.Layer.rmfeEmbed_lt i) (by decide)
 
-theorem imS_val [Kraken.Labels] {env : Env} {x : LayerState} {q i k : Nat} (hq : q < 16) (hi : i < 16) (hk : k < 4)
+theorem imS_val [Host] {env : Env} {x : LayerState} {q i k : Nat} (hq : q < 16) (hi : i < 16) (hk : k < 4)
     (hf : ∀ n < 48, (fL (1984 + 8 * n)).eval env = BitVec.ofNat 64 (foldWords (basisAt x.s) x.rs (n / 16) (n % 16))) : ((imS q i k).eval env).toNat = wiW x k (16 * q + i) := by
   have hw : ∀ t j, foldWords (basisAt x.s) x.rs t j < 2 ^ 64 := fun _ _ ↦ BitVec.isLt _
   let e : BitVec 64 := BitVec.ofNat 64 (rmfeEmbed.getD i 0)

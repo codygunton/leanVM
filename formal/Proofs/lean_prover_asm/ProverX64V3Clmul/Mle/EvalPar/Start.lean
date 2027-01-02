@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 /-- **The entry's `Base`**, for the dispatch `mleDisp`. -/
@@ -72,8 +72,6 @@ theorem Mid.start (hb0 : Base rt S Sc σ X lines m0) {st : MachineState} (h : At
   rw [Runtime.inRange_iff (by rw [h5]; omega), h5, toNat_add (by omega)] at hin
   omega
 
-omit [Host] in
-variable [Kraken.Labels] in
 /-- A byte the dispatch writes at `m` is one `Mid` allows to write, off the saved words. -/
 theorem Mid.W_wf {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64} (hq : X.W linesc m.dmem q) :
@@ -155,7 +153,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
 
 /-- **A frame byte above the return slot survives a callee** from the frame's base that writes its

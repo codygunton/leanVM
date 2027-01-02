@@ -41,7 +41,7 @@ def vals (values : Array E) (r : E) (identity : List (Nat × Nat)) (R fullRows :
   (LayerState.foldedRows values r identity (t * R) (min R (fullRows - t * R))).toList
 
 /-- The claim's context at the trampoline's entry. -/
-structure Ctx [Kraken.Labels] (S S' : Nat) (y : ChunksView) (inputs : BitVec 64 → Prop)
+structure Ctx [Host] (S S' : Nat) (y : ChunksView) (inputs : BitVec 64 → Prop)
     (cl : Claim) (m : MachineData) : Prop where
   hS : S' + 32 ≤ S
   st : StackOk m S
@@ -180,12 +180,12 @@ theorem inRange_add_nw {x : BitVec 64} {n i : Nat} (h : NoWrap x n) (hi : i < n)
   exact hi
 
 /-- A word's bytes are the job's. -/
-theorem word_J [Kraken.Labels] {y : ChunksView} {inputs : BitVec 64 → Prop} {w : BitVec 64 × Nat}
+theorem word_J [Host] {y : ChunksView} {inputs : BitVec 64 → Prop} {w : BitVec 64 × Nat}
     (hw : w ∈ y.words) {i : Nat} (hi : i < 8) : JF y inputs (w.1 + BitVec.ofNat 64 i) :=
   .inl (.inr ⟨w, hw, ProverX64V3Clmul.Runtime.inRange_add (by decide) hi⟩)
 
 section
-variable [Kraken.Labels] {S S' : Nat} {y : ChunksView} {inputs : BitVec 64 → Prop} {cl : Claim}
+variable [Host] {S S' : Nat} {y : ChunksView} {inputs : BitVec 64 → Prop} {cl : Claim}
   {m : MachineData}
 
 /-- A byte of the job's is off the stack. -/

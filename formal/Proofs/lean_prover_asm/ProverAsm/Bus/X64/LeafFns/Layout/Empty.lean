@@ -44,7 +44,7 @@ theorem ckEmp : (retCk 80 2 [1] emp wEmp.S0 [(0, 0, 80), (1, 0, 32)] &&
   decide +kernel
 
 /-- `stack_offsets`' precondition: its contract's, or that of a call with no sizes, whose pointer is free. -/
-def SoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m : MachineData) : Prop :=
+def SoPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m : MachineData) : Prop :=
   StackOffsetsPre rt S σ sizes m ∨
     sizes = [] ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 32 ∧ reg m .rdx = 0 ∧ Regions σ m S [(reg m .rdi, 32)] ∧
       CallRule m

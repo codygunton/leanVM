@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Share.Found
+public import ProverAsm.Whir.Rec.Kit.Heap
 public import ProverAsm.Bus.X64.Balance.Share.Round
 import all ProverAsm.Bus.X64.Balance.Share.Walks
 import ProverAsm.Bus.X64.Balance.AtPoint
@@ -35,7 +36,7 @@ set_option Elab.async false
 def theSlots (c : Call) (s : BusState) : Array E := bytecodeSlotsA c.a.L.bytecode.toArray c.a.L.logBytecode (s.point.take c.a.L.logBytecode)
 
 /-- **Slot `j` is next** (directive 5448): the slots before it are in the buffer `sb`. RBX and R15 are the point's buffer and `κ`, R14 the coordinate past its tag, RBP the slot's place. -/
-structure AtSlot [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtSlot [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (sb p : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   pre : Pre c F z Fs Cs pv s sp bytes σ' lines [(sb, 384)] m
   rbx : reg m .rbx = z.1
@@ -58,9 +59,9 @@ variable [Host] {k S0 Sw i n : Nat} {offS : Nat} {c : Call} {σ' : RtState} {lin
 /-- **The return of an allocation** of `n` bytes, called from the body. `Y`: the blocks beside that are the same since `m`. -/
 theorem Pre.alloc {al : BitVec 64 → Prop} {Sr : Nat} {Y : List (BitVec 64 × Nat)} (hY : ∀ b ∈ Y, b ∈ X) (hS1 : Sr + 2464 ≤ c.S) (hE : AtEntry c) (h : Pre c F z Fs Cs pv s sp bytes σ' lines X m) (h1 : Body c σ' lines (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ X)) 8 st1.data) (h2 : Sent c pv sp bytes σ' st1.data)
     (h3 : Stay c L (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ Y)) m st1.data) (hc : (ctxClear L && clear L 1096) = true) (hn : 0 < n) (hret : retOf st1.data = Host.addrOf (k + i))
-    (hrun : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ (∃ σ'', Allocated c.rt Sr σ' σ'' st1.data st'.data (reg st'.data .rax) n al) ∧ st'.data.df = false) st1) :
+    (hrun : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ (∃ σ'', Allocated c.rt Sr σ' σ'' st1.data st'.data (reg st'.data .rax) n al Host.refuses) ∧ st'.data.df = false) st1) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + i) ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ Stay c L Y m st'.data ∧ Stay c [] X st1.data st'.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st1.data r) ∧
-      ∃ σ'', (reg st'.data .rax = 0 ∧ Pre c F z Fs Cs pv s sp bytes σ'' lines X st'.data) ∨
+      ∃ σ'', (reg st'.data .rax = 0 ∧ Host.refuses ∧ Pre c F z Fs Cs pv s sp bytes σ'' lines X st'.data) ∨
         (reg st'.data .rax ≠ 0 ∧ al (reg st'.data .rax) ∧ Pre c F z Fs Cs pv s sp bytes σ'' lines (X ++ [(reg st'.data .rax, n)]) st'.data)) st1 := by
   have H := hE.home
   have hk1 := h1.call
@@ -88,8 +89,8 @@ theorem Pre.alloc {al : BitVec 64 → Prop} {Sr : Nat} {Y : List (BitVec 64 × N
     h.keep hE hb (h2.keep (fun b hb _ ↦ hl b hb) hps (stay.own.sub fun b hb ↦ List.mem_append_left _ hb)) (stay'.sub fun b hb ↦ List.mem_append_right _ (List.mem_append_left _ hb)) hc
   have lv : ∀ b ∈ psBlocks c pv, b ∈ σ'.live := fun b hb ↦ hk1.own.live b (List.mem_append_left _ hb)
   refine ⟨stay'.sub fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ hb), stay.sub sub, hp.1.1, σ'', ?_⟩
-  rcases hcase with ⟨h0, hlv⟩ | ⟨h0, ⟨-, -, hm3⟩, hal, hlv⟩
-  · refine .inl ⟨h0, fin X (fun b hb ↦ hlv ▸ lv b hb) (h1.rtCall (old := []) (new := []) hE (Sr := Sr) (by omega) hp hhole hsp' hdf (fun b ↦ by rw [hlv]; simp) (fun b hb ↦ by cases hb) (fun q hq ↦ hq.elim) (fun q hq ↦ hq.elim) (fun q hq ↦ hq.elim)
+  rcases hcase with ⟨h0, hlv, why⟩ | ⟨h0, ⟨-, -, hm3⟩, hal, hlv⟩
+  · refine .inl ⟨h0, why, fin X (fun b hb ↦ hlv ▸ lv b hb) (h1.rtCall (old := []) (new := []) hE (Sr := Sr) (by omega) hp hhole hsp' hdf (fun b ↦ by rw [hlv]; simp) (fun b hb ↦ by cases hb) (fun q hq ↦ hq.elim) (fun q hq ↦ hq.elim) (fun q hq ↦ hq.elim)
       (fun b hb ↦ by cases hb) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup hk1))⟩
   generalize hpp : reg st'.data .rax = p at *
   have hnb : ∀ q, InRange p n q → σ'.own q ∨ (st1.data.dmem.get? q).isNone := fun q hq ↦ by
@@ -122,7 +123,7 @@ theorem Body.allocPre {own : List (BitVec 64 × Nat)} {m : MachineData} {Sr : Na
 
 /-- **The code's branch for a null pointer**, at 5988 and at 5998, calls `raw_vec::handle_error`. -/
 theorem null_exit (hE : AtEntry c) (hS : 2464 ≤ c.S) (hp : Placed balanceCode k) (h : Pre c F z Fs Cs pv s sp bytes σ' lines X st.data) (hpc : st.pc = Host.addrOf (k + 5988) ∨ st.pc = Host.addrOf (k + 5998)) :
-    Eventually (step1 Host.exe) RefusedExit st := by
+    Eventually (step1 Host.exe) ProverAsm.Whir.Rec.Kit.RefusedAt st := by
   have hb := h.ctx.body
   rcases hpc with hpc | hpc
   · refine hb.go (A := Share.atX 5988 5992) (vs := []) (rs := []) hE hS hp Share.wX0 rfl trivial .nil hpc ⟨hb.call.rsp.trans (body_rsp 2456), trivial⟩ trivial trivial trivial trivial trivial ⟨rfl, trivial⟩ ⟨fun st' hl _ ↦ .done _ (.inl ⟨hl.2.2.1, ?_⟩), trivial⟩
@@ -232,7 +233,7 @@ theorem setup_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
   generalize hq : reg st2.data .rax = sb at hc2
   let vs2 : List (BitVec 64) := [0, 0, 0, z.1, 0, 0, 0, p, sixteen, κ, sb]
   have hrs2 : Share.atM.regions (ghosts c.m0 2456 vs2) = frameReg c.m0 2456 64 :: [] := rfl
-  obtain ⟨X2, hb2⟩ : ∃ X, Pre c F z Fs Cs pv s sp bytes σ2 lines X st2.data := hc2.elim (fun h ↦ ⟨_, h.2⟩) fun h ↦ ⟨_, h.2.2⟩
+  obtain ⟨X2, hb2⟩ : ∃ X, Pre c F z Fs Cs pv s sp bytes σ2 lines X st2.data := hc2.elim (fun h ↦ ⟨_, h.2.2⟩) fun h ↦ ⟨_, h.2.2⟩
   refine hb2.ctx.body.go (A := Share.atM) (vs := vs2) hE hS2 hp Share.wM hrs2 trivial .nil hpc2 ⟨hb2.ctx.body.call.rsp.trans (body_rsp 2456), rg (r := .rbx) (x := .var 21) rfl (by decide +kernel), hq, rg (r := .r15) (x := .var 27) rfl (by decide +kernel),
     rg (r := .r14) (x := .var 25) rfl (by decide +kernel), rg (r := .r13) (x := .var 26) rfl (by decide +kernel), trivial⟩ trivial trivial trivial trivial trivial ⟨trivial, trivial, trivial⟩ ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 hr3 ↦ ?_, trivial⟩
   · have h0 : sb = 0 := by
@@ -242,7 +243,7 @@ theorem setup_step (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : busStack S0
       exact BitVec.eq_of_toNat_eq (of_decide_eq_true (BackWalks.eq_zero this).symm)
     obtain ⟨q1, -⟩ := hb2.walk (wb := []) (bs := []) (lim := [(0, 64, 72)]) hE hS2 hrs2 trivial .nil hl3 (by decide +kernel) (by decide +kernel) (fun p hp ↦ .inl (by rw [List.mem_singleton.mp hp]; decide)) (fun b hb ↦ by cases hb) (fun b hb ↦ by cases hb) (by decide)
     refine (eventually_reaches (null_exit hE hS2 hp q1 (.inl hl3.2.2))).mono fun st4 ⟨h4, hr4⟩ ↦ .inr ?_
-    exact null_stop hB malloc_site rfl (hr.trans hrl) hl.2.2.1 hl.2.2.2 hr2 hpc2 hsp2 (hq.trans h0) (hr3.trans hr4) h4
+    exact null_stop hB malloc_site rfl (hr.trans hrl) hl.2.2.1 hl.2.2.2 hr2 hpc2 hsp2 (hq.trans h0) (hr3.trans hr4) (h4.exit (hc2.resolve_right fun h ↦ h.1 h0).2.1)
   · have h0 : sb ≠ 0 := fun h0 ↦ by
       have := hl3.2.1.1
       simp only [SBool.eval, Sym.eval] at this

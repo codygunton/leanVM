@@ -78,7 +78,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
   {m0 mA m m' : MachineData} {lines lines'' : Nat → BitVec 64 × Nat} {mid P P' own own' : List (BitVec 64 × Nat)} {rb : BitVec 64} {f f' c : Nat} {ps ps' : ProverState} {rs : List E} {pb : PsBufs} {sp : Sponge}
   {blocks : List (BitVec 64 × Nat)} {p0 : BitVec 64}
 

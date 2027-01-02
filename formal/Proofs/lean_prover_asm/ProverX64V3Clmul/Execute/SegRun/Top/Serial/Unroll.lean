@@ -168,7 +168,8 @@ def σuu : List (Nat × Sym) :=
 /-- **A leaf at `malloc`'s return**: the call that ends the run without a block; the loop of sixteen, for 17 cursors or
 more; the loop of four, for five or more; the last ones, for any count. -/
 inductive MLeaf (fx : Nat → Bool) : Leaf → Prop
-  | stop {cs : List (SBool × Bool)} {S : SState} (rdi : S.reg .rdi = some (.lit 8)) :
+  | stop {cs : List (SBool × Bool)} {S : SState} (rdi : S.reg .rdi = some (.lit 8))
+    (z : (.cmp .eq .W64 (.bin .and .W64 (.var K.b) (.var K.b)) (.lit 0), true) ∈ cs) :
     MLeaf fx ⟨cs, S, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" K.mret⟩
   | v {cs : List (SBool × Bool)} {S : SState}
     (nz : (.cmp .eq .W64 (.bin .and .W64 (.var K.b) (.var K.b)) (.lit 0), false) ∈ cs)
@@ -295,9 +296,9 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env} {b sp : BitVec 64} {N i : Nat}
+variable [Host] {E : Env} {b sp : BitVec 64} {N i : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The end of a loop of some at a time. -/
 theorem sub_val {x y : BitVec 64} {n r : Nat} (hx : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hr : r ≤ n)
     (hy : y = BitVec.ofNat 64 r) : BinOp.apply .sub .W64 x y = BitVec.ofNat 64 (n - r) := by
@@ -379,24 +380,24 @@ theorem Cps.strS_val {K : Cps} (a : Nat) {y : Nat} (hp : E.vars K.src = sp) (he 
     simp only [add_apply]
     ac_rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The block by its name. -/
 theorem Gh.At.to {k : Gh} {g : Nat → BitVec 64} {o : Nat} {a i' b' : BitVec 64} (h : k.At g b' o a i') (e : b' = b) :
     k.At g b o a i' := e ▸ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next streams' address. -/
 theorem src_step {x : BitVec 64} {a n m : Nat} (h : x = sp + BitVec.ofNat 64 n) (e : n + a = m) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 a) x = sp + BitVec.ofNat 64 m := by
   rw [h, off_add, e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The next cursors' index. -/
 theorem idx_step {x : BitVec 64} {a : Nat} (h : x = BitVec.ofNat 64 i) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 a) x = BitVec.ofNat 64 (i + a) := by
   rw [h, add_ofNat_apply, Nat.add_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The windows' ghosts from their values. -/
 theorem Gh.At.lp {k : Gh} {g : Nat → BitVec 64} {o z : Nat} {a i' : BitVec 64} (h : k.At g b o a i') (hz : g z = b)
     (ha : a = sp + BitVec.ofNat 64 (40 * i + 32 + o)) (hi : i' = BitVec.ofNat 64 i) :
@@ -739,7 +740,7 @@ theorem v_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' �
 omit C
 
 /-- **The copy**: from `malloc`'s return to `J`; the run stops without a block. -/
-theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (C : b ≠ 0#64 → Cp X b sp N v xb) (hA : X.At K.M xb Q g st)
+theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (hcause : b = 0#64 → Host.refuses) (C : b ≠ 0#64 → Cp X b sp N v xb) (hA : X.At K.M xb Q g st)
     (kJ : b ≠ 0#64 → ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA hK.mf K.mret
@@ -764,8 +765,8 @@ theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (C : b ≠ 0#64 → C
     | stop _ => rfl
     | _ => trivial
   cases hK.lm l hl with
-  | stop rdi =>
-    refine .done _ (hR _ (.of_raw hpc.1 ?_))
+  | stop rdi z =>
+    refine .done _ (hR _ (.of_raw hpc.1 ?_ (hcause (hb.symm.trans ((cond_nz (mem_of_allOf hc z)).2 rfl)))))
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi]
     exact show (BitVec.ofNat 64 8 : BitVec 64) ≠ 0 by decide
   | v nz h17 e =>

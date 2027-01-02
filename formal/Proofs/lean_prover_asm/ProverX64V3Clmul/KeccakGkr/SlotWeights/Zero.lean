@@ -39,7 +39,7 @@ def Hb (sh : Shape) (g : Nat → BitVec 64) (a : BitVec 64) : Prop :=
   InRange (g 25) (24 * lenOf sh) a
 
 /-- **From `malloc`'s return on**: `eq`'s `Vec` and entries, `slot_log`, the output's block. -/
-structure LoopF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+structure LoopF [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
@@ -59,7 +59,7 @@ structure LoopF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
 
 /-- **The zeroing's head**: `27 - 8` entries zeroed, the cursor (ghost `26`) at the next, `16`
 entries left at least. -/
-def PZ [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PZ [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
@@ -80,7 +80,7 @@ def Outs (sh : Shape) (c : KeccakClaim) (first s j : Nat) (g : Nat → BitVec 64
   ∀ e < lenOf sh, EAt d (g 25 + BitVec.ofNat 64 (24 * e)) (swAt sh c first s j e)
 
 /-- **At the end** (`xC`): the output's `count` segments written. -/
-def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PX [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (first count : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
@@ -99,7 +99,7 @@ structure SegG (c : KeccakClaim) (wp : BitVec 64) (first count s : Nat) (g : Nat
 
 /-- **At a segment's head** (`oC`): segment `s` the ghost `28`, at most `eq`'s length (each
 segment before it passed the bound check on `eq`), the segments before it written. -/
-def PO [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PO [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (wp : BitVec 64) (first count : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -110,23 +110,23 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lenOf_le (h : sh.slotLog ≤ 10) : lenOf sh ≤ 65536 := by
   have : 2 ^ sh.slotLog ≤ 2 ^ 10 := Nat.pow_le_pow_right (by decide) h
   unfold lenOf
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lenOf_ge : 64 ≤ lenOf sh := by
   have := Nat.one_le_two_pow (n := sh.slotLog)
   unfold lenOf
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lenOf_mod : lenOf sh % 8 = 0 := by
   unfold lenOf
   omega
@@ -188,7 +188,7 @@ theorem LoopF.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   · rw [hg 19 (by decide) (by decide)]; exact h19
   · rw [hg 20 (by decide) (by decide)]; exact h20
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem limb_zero (q : Nat) : ProverX64V3Clmul.Pool.FillEq.limb (ProverAsm.Mle.F192.ofE 0) q = 0 := by
   match q with
   | 0 => rfl
@@ -214,7 +214,7 @@ theorem PM.loopF {g : Nat → BitVec 64} (h : PM rt S σ X lines D m0 sh c g d) 
   · exact absurd h0 hne
   · exact ⟨hl, hdf, h21, h23, h22, hv, h24, hL, hne, hal, hrun, hap⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut whose regions start with the base regions has them first. -/
 theorem regions_prefix {B : Cut} {l : List (Nat × Nat)} (hrs : B.rs = baseRs ++ l)
     {g : Nat → BitVec 64} {r : Nat} (hr : r < 6) :
@@ -374,7 +374,7 @@ theorem zdone_iff {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
     rw [BitVec.toNat_ofNat, BitVec.toNat_add, BitVec.toNat_ofNat, h64]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and15 (v : BitVec 64) : (v &&& BitVec.ofNat 64 15).toNat = v.toNat % 16 := by
   rw [BitVec.toNat_and, BitVec.toNat_ofNat, show (15 : Nat) % 2 ^ 64 = 2 ^ 4 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod]
@@ -422,8 +422,10 @@ theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc1
     exact hc1
   · rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) ok_wM_err]
-    show (8 : BitVec 64) ≠ 0
-    decide
+    refine ⟨show (8 : BitVec 64) ≠ 0 by decide, ?_⟩
+    have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval (mC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc1
+    exact cause_of_null hA.p.res hc1
   have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval
       (mC.envAt k g st.data) = false := hc.1
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64,

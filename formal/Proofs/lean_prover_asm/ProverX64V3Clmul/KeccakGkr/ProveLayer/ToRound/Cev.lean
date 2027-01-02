@@ -51,7 +51,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {ρ : Reg64 → Option (BitVec 64)} {v : Nat → Option (BitVec 64)}
+variable [Host] {env : Env} {ρ : Reg64 → Option (BitVec 64)} {v : Nat → Option (BitVec 64)}
 
 mutual
 

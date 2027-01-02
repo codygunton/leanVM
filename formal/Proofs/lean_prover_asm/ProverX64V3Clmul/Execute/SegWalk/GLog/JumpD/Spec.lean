@@ -49,7 +49,7 @@ theorem bndC_core (b e : Nat) :
   simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not]
   omega
 
-variable [Kraken.Labels] {z : HCtx}
+variable [Host] {z : HCtx}
 
 /-- `bndC`, R13 the bound `b`, of `e`. -/
 theorem bndC_eval {env : Env} {y : Sym} {b e : Nat} (hr : (Sym.reg .r13).eval env = BitVec.ofNat 64 b)

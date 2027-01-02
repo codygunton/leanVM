@@ -49,7 +49,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {W : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {W : BitVec 64 → Prop}
 
 /-- The contract's precondition. -/
 theorem Base.of_pre (h : LeafPre rt S σ m) : Base rt S σ m := by

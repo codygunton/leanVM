@@ -32,7 +32,7 @@ def node : Nat → Cut2
   | 0 => s2 | 1 => lp | 2 => la | 3 => lb | 4 => lz | 5 => rp | 6 => ra | 7 => rb | 8 => rz | 9 => mg | _ => od
 
 /-- The cuts' facts, each for some runtime state `σc` and slice `pre ++ cur`. -/
-def fact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) :
+def fact [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => fun g d => ∃ σc pre cur, PS2 rt S σ xs m0 σc pre cur g d
   | 1 => fun g d => ∃ σc pre cur, PLp rt S σ xs m0 σc pre cur g d

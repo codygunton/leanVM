@@ -14,15 +14,15 @@ namespace ProverAsm.Bus.X64.Table.Prove.Disp
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverAsm.Runtime.X64.DispSite
 
-theorem foldSite_pub : foldSite.pubOk = true := by decide +kernel
+theorem foldSite_pub : foldSite.pubOk = true := by heavy_decide
 theorem foldSite_opn : Open.check foldSite.cert foldSite.fins foldSite.code foldSite.hd 60 foldSite.openI (Open.openSt foldSite.pO foldSite.pslot.toList foldSite.cert) = true := by
-  decide +kernel
-theorem foldSite_fixed : foldSite.fins.fixed foldSite.cert = true := by decide +kernel
-theorem foldSite_fin : foldSite.finOk = true := by decide +kernel
-theorem foldSite_chk : Quiet.check foldSite.pR foldSite.slots foldSite.wcode foldSite.out (Quiet.start foldSite.known) = true := by decide +kernel
-theorem foldSite_wait : foldSite.waitOk = true := by decide +kernel
-theorem foldSite_last : Quiet.isInstr foldSite.wcode[foldSite.out - 1]? = true := by decide +kernel
-theorem foldSite_rel : foldSite.relOk = true := by decide +kernel
+  heavy_decide
+theorem foldSite_fixed : foldSite.fins.fixed foldSite.cert = true := by heavy_decide
+theorem foldSite_fin : foldSite.finOk = true := by heavy_decide
+theorem foldSite_chk : Quiet.check foldSite.pR foldSite.slots foldSite.wcode foldSite.out (Quiet.start foldSite.known) = true := by heavy_decide
+theorem foldSite_wait : foldSite.waitOk = true := by heavy_decide
+theorem foldSite_last : Quiet.isInstr foldSite.wcode[foldSite.out - 1]? = true := by heavy_decide
+theorem foldSite_rel : foldSite.relOk = true := by heavy_decide
 
 /-- **The checks.** -/
 public theorem foldSite_ok : foldSite.Ok :=

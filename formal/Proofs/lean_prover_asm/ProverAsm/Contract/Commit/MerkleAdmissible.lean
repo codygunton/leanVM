@@ -464,7 +464,7 @@ are the bytes of `Arena` in the flags' block; `P` is `Arena`, `Free` and the fla
 the header words and the nodes and counters, the reads all but the cell. The claims synchronize through the
 aligned words `L` and `O`, and the sink's code realizes the steps in `exe` (`hreal`, the machine side:
 `SinkCodeSteps`). `merkle_invFrameB` gives decision 8's extra clause for the same choice. -/
-theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
+theorem merkle_sinkAdmissible [Host] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (aT : TransformArgs) (k first0 wt : Nat) (blk blkR : Nat → List K) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat))
     (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q)

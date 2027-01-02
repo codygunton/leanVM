@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.Table.Jobs.GrpTabs
+public meta import ProverAsm.Bus.X64.Table.Jobs.GrpTabs
+public meta import ProverX64V3Clmul.Whir.Slots.Seg
+import ProverAsm.Heavy
 
 /-!
 # The job of `table_sumcheck::fold_and_message`: the block's tail, as tables
@@ -85,6 +88,6 @@ def tailChain : Option Tab := (((tailC1.bind tailC2).bind tailC3).bind tailC4).b
 
 end
 
-public theorem tailChain_ok : tailChain.any (sameT · tailT1) = true := by decide +kernel
+public theorem tailChain_ok : tailChain.any (sameT · tailT1) = true := by heavy_decide
 
 end ProverAsm.Bus.X64.Table.Fold

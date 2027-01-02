@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Trace (eval_load add_ofNat_zero)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`posix_memalign` returned** (`c1309`): `PDiv`'s facts but the run; `T` (ghost `127`), below
 `2^57` (the size check, `1283`); the result (`130`): `0` with the buffer (`131`, `128`-aligned) a
@@ -67,7 +67,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`num_threads()` is below `2^64`**: with two threads the workers' array does not wrap
 around. -/
@@ -79,7 +79,7 @@ theorem DispAt.T_lt {X : Disp} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     omega
   · omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `T << 7` for `T` below `2^57`. -/
 theorem shl7_toNat {T : Nat} (hT : T < 2 ^ 57) :
     (BinOp.apply .shl .W64 (BitVec.ofNat 64 T) (BitVec.ofNat 64 7)).toNat = 128 * T := by
@@ -200,7 +200,7 @@ end
 
 section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {G : BitVec 64 → Prop}
   {m m' : MachineData}
 
 /-- A call that gives the runtime nothing (`NoGift`): its `RtPost` is a `Frame` that writes its
@@ -443,11 +443,11 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
       · exact not_isNone_of_isSome hmap' h
   · -- an error: the run as before
     have hf := ProverX64V3Clmul.KeccakGkr.Frame.of_post hpost
-    have hl' : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hl]; exact hb
+    have hl' : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hl.1]; exact hb
     have hps := hrun1.ps_call he hf (fun p hp ↦ hpsW p (.inl hp)) (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
     exact .inr ⟨hax, ⟨lines, σ2, hrun1.call he hf (fun p hp ↦ hW' p (.inl hp)) (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl] at hb; exact hb))
+      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl.1] at hb; exact hb))
       (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
 
 /-- **From `TOPOLOGY`'s read** (`c1272T`): a stop (`handle_error` for `T` above `2^57 - 1`), or

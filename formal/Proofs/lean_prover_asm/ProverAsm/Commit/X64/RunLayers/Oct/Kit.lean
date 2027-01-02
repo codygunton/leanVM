@@ -59,7 +59,7 @@ def offs [Kraken.Labels] (a : OctArgs) : List (BitVec 64 × Nat) :=
 instance : Frame 1600 1384 := ⟨by decide⟩
 instance : Slots 1384 slots := ⟨by decide⟩
 
-instance [Kraken.Labels] : Layout OctPre ".LCPI635_0" OctArgs.env OctArgs.self OctArgs.blk
+instance [Host] : Layout OctPre ".LCPI635_0" OctArgs.env OctArgs.self OctArgs.blk
     OctArgs.N OctArgs.be OctArgs.b OctArgs.cells OctArgs.cellRegions offs where
   parts h := by
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -, -, -, -, -, -, -, -, -, h21, h22, -⟩ := h
@@ -72,7 +72,7 @@ instance [Kraken.Labels] : Layout OctPre ".LCPI635_0" OctArgs.env OctArgs.self O
       simp [OctArgs.cellRegions]
 
 /-- `R14`'s regions: the pushes' frame, the frame, the others off the stack. -/
-theorem R14_ok [Kraken.Labels] {a : OctArgs} {m0 : MachineData} :
+theorem R14_ok [Host] {a : OctArgs} {m0 : MachineData} :
     RegOk 1384 m0 (offs a) (R14 a m0) :=
   regOk_of (by unfold offs; simp) (by unfold offs; simp) (by unfold offs; simp) fun x hx => by
     simp only [List.append_eq, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -80,13 +80,13 @@ theorem R14_ok [Kraken.Labels] {a : OctArgs} {m0 : MachineData} :
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [offs]
 
 /-- The regions `R14`: off the stack, the pushes' frame or the frame. -/
-theorem R14_cases [Kraken.Labels] {a : OctArgs} {m0 : MachineData} {r : Nat} {x : BitVec 64 × Nat}
+theorem R14_cases [Host] {a : OctArgs} {m0 : MachineData} {r : Nat} {x : BitVec 64 × Nat}
     (h : (R14 a m0)[r]? = some x) :
     x ∈ offs a ∨ x = (rspOf m0 - BitVec.ofNat 64 48, 56) ∨ x = (fBase 1384 m0, 1384) :=
   R14_ok.cases h
 
 /-- The regions `R10`: the first of `R14`'s. -/
-theorem R10_ok [Kraken.Labels] {a : OctArgs} {m0 : MachineData} : RegOk 1384 m0 (offs a) (R10 a m0) :=
+theorem R10_ok [Host] {a : OctArgs} {m0 : MachineData} : RegOk 1384 m0 (offs a) (R10 a m0) :=
   fun r x hr => R14_ok r x (by
     unfold R14
     rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hr).1]

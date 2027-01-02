@@ -44,13 +44,13 @@ end
 /-! ## The addresses the row's walks form -/
 
 public section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_succ (x : Nat) : BitVec.ofNat 64 (x + 1) = BitVec.ofNat 64 x + 1 := by
   rw [BitVec.ofNat_add]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_24 (x : Nat) : BitVec.ofNat 64 (24 * x) = 24 * BitVec.ofNat 64 x := by
   rw [BitVec.ofNat_mul]; rfl
 

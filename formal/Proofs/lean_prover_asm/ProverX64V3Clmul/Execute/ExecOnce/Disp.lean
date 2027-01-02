@@ -129,7 +129,7 @@ sym_walk dJoin := run code jt pCuts 300 (joinS .r15)
 sym_walk dClose := run code jt pCuts 304 (joinS .r15)
 sym_walk dUn := run code jt pCuts 320 (unS 2912 24 40 .r15 [] true)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The head's walk**: the task test the site's (`cN`). -/
 def eoH : HeadCode code eoK eoRs where

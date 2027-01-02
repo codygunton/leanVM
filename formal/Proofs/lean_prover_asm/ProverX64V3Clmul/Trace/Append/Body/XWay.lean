@@ -71,7 +71,7 @@ theorem rows_hdr {rows q : BitVec 64} (hnw : NoWrap rows 192) (hq : InRange rows
   · exact ⟨.kec, key .kec (by omega) (by omega)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **`PoolWayNew` survives writes, for any lines `l`**: each written byte on the call's stack, `Loose` at the entry, `IN_TASK` or table
 `tb`'s `RowSet` words; not the runtime's at `σ` and apart from the GOT slots; memory kept mapped. -/

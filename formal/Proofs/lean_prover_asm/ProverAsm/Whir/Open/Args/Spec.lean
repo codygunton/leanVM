@@ -29,7 +29,7 @@ attribute [local irreducible] openClaims openPowers equalBlocks openBasis
 @[expose] public section
 
 /-- **Directive 3559**: the basis is at 480, its terms at 504 too; the lanes' factors still have their block. -/
-structure AtMoved [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtMoved [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (t : BitVec 64 × Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [t] (openBasis a).terms (openLanes a).toList [(480, (openBasis a).a.size), (488, t.1.toNat), (496, (openBasis a).a.size)] m
   moved : Moves m.dmem m.dmem (ofr m0 5248) (ofr m0 504) 136

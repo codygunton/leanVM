@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes the pool's path writes before the claims: the frame's low words (the return slot,
 the futex wake's stack, the flag and `IN_TASK`'s address below `F + 24`, the lock's address at

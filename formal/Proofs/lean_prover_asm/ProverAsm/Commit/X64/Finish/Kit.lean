@@ -49,7 +49,7 @@ def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : 
     (σ : RtState) (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ X a
 
-theorem RtIn.weak [Kraken.Labels] {rt rt' : Runtime} (hw : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) {σ0 : RtState}
+theorem RtIn.weak [Host] {rt rt' : Runtime} (hw : ∀ σ d, rt.Inv σ d → rt'.Inv σ d) {σ0 : RtState}
     {m0 : MachineData} {X : BitVec 64 → Prop} {σ : RtState} {d : MachineData} (h : RtIn rt σ0 m0 X σ d) :
     RtIn rt' σ0 m0 X σ d := ⟨hw _ _ h.1, h.2⟩
 
@@ -63,7 +63,7 @@ def DirtyF (fsz : Nat) (c : Cut2) : Bool :=
   c.rs[0]? == some (17, fsz + 8) && c.dirty.all fun q => q.1 == 0 && decide (q.2.2 ≤ fsz + 8)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S fsz : Nat} {σ0 σ : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S fsz : Nat} {σ0 σ : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
 
 theorem stack_facts (hrt : RtPre rt S σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hrt.1.1, hrt.1.2.1⟩
@@ -106,7 +106,7 @@ theorem out_scratch (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : OutF σ0 S fs
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the function only reads is not among what its calls may release. -/
 theorem MineF.not_relF {a : BitVec 64} (h : MineF σ0 S m0 X a) : ¬(σ0.own a ∨ X a) :=
   fun h' => h'.elim h.2.1 h.2.2.2
@@ -124,7 +124,7 @@ theorem stack_mapped_rt (hrt : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratch
   exact hk.getRt (R := fun a => σ0.own a ∨ X a) (fun h => h.elim (stack_ok hrt hsr).2 fun h => hX _ h hsr)
     (hrt.1.2.2 i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the function's calls may release is outer memory or was not data memory at the entry. -/
 theorem relF_out {a : BitVec 64} (h : σ0.own a ∨ X a) : OutF σ0 S fsz m0 X a ∨ Unm m0 a :=
   .inl (h.elim .inl fun h => .inr (.inr h))
@@ -133,7 +133,7 @@ theorem MineF.not_out (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : MineF σ0 S
     ¬OutF σ0 S fsz m0 X a := fun ho =>
   (out_cases hrt ho).elim h.2.1 fun ho => ho.elim h.2.2.1 h.2.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem MineF.not_unm {a : BitVec 64} (h : MineF σ0 S m0 X a) : ¬Unm m0 a := fun hu => by
   have := h.1
   unfold Unm at hu
@@ -191,7 +191,7 @@ theorem RtIn.frame {d d' : MachineData} (h : RtIn rt σ0 m0 X σ d) {R : BitVec 
     ProverAsm.Runtime.LibcWitness.LiveApart.kept h.2.1 hk,
     ProverAsm.Runtime.LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ (hgot l hl i hi), h.2.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S a) : scratchRet m S a := by
   unfold scratch at h; unfold scratchRet InRange at *; omega
 
@@ -285,7 +285,7 @@ theorem RtPost.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} 
 /-- A call's post as one that may release only `Gr` of its gift: what it keeps is given
   (`hk`, outside the runtime's memory
 and `Gr`). -/
-theorem RtPostGive.of_free [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Gr : BitVec 64 → Prop}
+theorem RtPostGive.of_free [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Gr : BitVec 64 → Prop}
     {m m' : MachineData} (h : RtPostFree rt S σ σ' G m m')
     (hk : KeptRel (rtRel fun p => σ.own p ∨ Gr p) m.dmem m'.dmem) : RtPostGive rt S σ σ' G Gr m m' :=
   ⟨rtPostFree_saved (G := Gr) (SavedRel.of h.regs hk) fun _ h => h, h.inv, h.apart, h.frame, h.owns, h.got, h.threads⟩

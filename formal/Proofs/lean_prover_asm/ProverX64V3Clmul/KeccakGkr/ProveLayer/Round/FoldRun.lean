@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What the code after the dispatch has of the state before it.** -/
-structure FoldL [Kraken.Labels] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (pw eb : BitVec 64) (m : MachineData) : Prop where
+structure FoldL [Host] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (pw eb : BitVec 64) (m : MachineData) : Prop where
   held : RdHeld a m0 P h (nextSt x ch) (tw.bound ++ [ch]) tw padsW m
   next : FW m0 m 1504 (nextL tw.layout (tw.bound ++ [ch])).m ∧ FW m0 m 1512 (nextL tw.layout (tw.bound ++ [ch])).live ∧ FW m0 m 1520 (nextL tw.layout (tw.bound ++ [ch])).segments
   round : FW m0 m 384 (i + 2) ∧ FW m0 m 736 (i + 1)
@@ -101,7 +101,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {a : LayerArgs} {i : Nat} {m0 m m' : MachineData} {P : Ptrs3} {h : Bool} {x : LayerState} {ch : E} {tw : TailStateW} {padsW : Array WRow} {pw eb : BitVec 64}
+variable [Host] {a : LayerArgs} {i : Nat} {m0 m m' : MachineData} {P : Ptrs3} {h : Bool} {x : LayerState} {ch : E} {tw : TailStateW} {padsW : Array WRow} {pw eb : BitVec 64}
 
 /-- It holds where the bytes it speaks of are the same. -/
 theorem FoldL.congr (H : FoldL a i m0 P h x ch tw padsW pw eb m) (hd : Same (FrB m0 flR) m.dmem m'.dmem) (ho : Same (ObjB a P h tw) m.dmem m'.dmem) (hb : Same (InRange eb (24 * 2 ^ (taskPt a i tw ch).length)) m.dmem m'.dmem) :

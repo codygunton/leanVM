@@ -23,7 +23,7 @@ open ProverAsm.Model.Execute (Cell CellState)
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A byte zero-extended (`movzbl`). -/
 theorem zext8_eval {x : Sym} {v : Nat} (hx : x.eval env = BitVec.ofNat 64 v) (hv : v < 256) :
@@ -35,7 +35,7 @@ theorem zext8_eval {x : Sym} {v : Nat} (hx : x.eval env = BitVec.ofNat 64 v) (hv
     BitVec.zeroExtend_eq_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value's low byte as a number. -/
 theorem mod256_low (v : BitVec 64) : v.toNat % 256 = (low .W8 v).toNat := by
   simp only [low, Width.bits, BitVec.toNat_setWidth]
@@ -110,11 +110,10 @@ theorem sub_region {d : DataMem} {b : BitVec 64} {n o n' : Nat} (hm : Mapped d b
   refine ⟨hm.shift hle, hnw.shift hle hpos, ?_, ?_⟩ <;> unfold Apart at * <;> rw [e] <;> omega
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {R : BitVec 64}
 
-omit [Host] in
 /-- **The page table's slot** of page `i`: mapped, not wrapping, apart from the frame and the
 segment. -/
 theorem slot_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)
@@ -132,7 +131,6 @@ theorem slot_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   exact sub_region (H.mapped _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
     (H.disj.1 _ hR) (by omega) (by decide) (hF.seg _ hR) hS
 
-omit [Host] in
 /-- **An own cell's 29 bytes** in its page: mapped, not wrapping, apart from the frame and the
 segment. -/
 theorem cell_region (H : SegHeld σ d sa h s pg pgt ga n gh tb)

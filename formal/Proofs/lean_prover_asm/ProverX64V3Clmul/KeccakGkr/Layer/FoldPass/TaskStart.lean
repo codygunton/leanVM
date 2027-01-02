@@ -28,7 +28,7 @@ def lLoop (x : Cx) (a : BitVec 64) : List (Nat × BitVec 64) :=
   [(24, a), (128, x.E.fold), (152, BitVec.ofNat 64 (4800 * x.M.group)), (160, BitVec.ofNat 64 x.c.stop), (184, sumsAddr x.L x.c.worker), (192, x.E.tasksP)]
 
 /-- **At the head of the task `t`**, the sums `v`. -/
-structure TaskSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where
+structure TaskSt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   body : Body x a (lLoop x a) v t m.dmem
@@ -38,7 +38,7 @@ structure TaskSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ →
   r15 : reg m .r15 = BitVec.ofNat 64 t
 
 /-- With the task divided: its segment in RAX, its group's number in RSI. -/
-structure TaskDiv [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends TaskSt x a v t m where
+structure TaskDiv [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends TaskSt x a v t m where
   rax : reg m .rax = BitVec.ofNat 64 (x.M.seg t)
   rsi : reg m .rsi = BitVec.ofNat 64 (t % x.M.tasks)
 
@@ -52,8 +52,7 @@ public section
 
 variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
-omit [Host] in
-theorem TaskSt.keep [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.stop) {m m' : MachineData} (h : TaskSt x a v t m) (h1 : rspOf m' = rspOf m) (h2 : m'.df = m.df)
+theorem TaskSt.keep (hx : FOk x P W T slots dst) (ht : t < x.c.stop) {m m' : MachineData} (h : TaskSt x a v t m) (h1 : rspOf m' = rspOf m) (h2 : m'.df = m.df)
     (h3 : ∀ q, m'.dmem.get? q = m.dmem.get? q) (h4 : ∀ r ∈ [Reg64.rbp, .r13, .r14, .r15], reg m' r = reg m r) : TaskSt x a v t m' :=
   ⟨h1.trans h.rsp, h2.trans h.df, h.body.same hx.toOk (Nat.le_of_lt ht) h3, (h4 _ (by simp)).trans h.rbp, (h4 _ (by simp)).trans h.r13, (h4 _ (by simp)).trans h.r14,
     (h4 _ (by simp)).trans h.r15⟩

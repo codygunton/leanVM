@@ -120,7 +120,7 @@ theorem counted_call (hcnt : CountedClosureTo Stp rt Sr) (hSc : countedClosureSt
 /-- **The address and the values of `memory` and `memory_if_any`** at the entry: the address's 24 bytes at `pA`, the
 three values at `pV`, their forms and heights; the trees' blocks live; all data memory off the stack, none of it the
 runtime's; the values and the blocks pairwise apart. -/
-structure MemArgs [Kraken.Labels] (S H : Nat) (σ0 : RtState) (pA pV : BitVec 64) (fA : FormRs) (tA : Option Node)
+structure MemArgs [Host] (S H : Nat) (σ0 : RtState) (pA pV : BitVec 64) (fA : FormRs) (tA : Option Node)
     (vs : Vector FormRs 3) (tv : List (Option Node)) (m0 : MachineData) : Prop where
   addr : LabOk σ0 S m0 (pA, 24)
   vals : LabOk σ0 S m0 (pV, 72)

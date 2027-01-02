@@ -38,7 +38,7 @@ open WitnessStack (Gh GhR GhP P0 PC ghK blk rsH3 regions_gh3 regions_ghx base_gh
 
 /-- **At the call of `heap_base`**: the entry's ghosts, memory as at the entry, the cell within
 `MAX_CELLS`. -/
-def PA [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
+def PA [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhH c r sp ptr lo len g ∧ (∀ p, d.dmem.get? p = c.m0.dmem.get? p) ∧ d.df = false ∧
     c.fp + ptr < maxCells
@@ -47,7 +47,7 @@ def PA [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
 from the entry to `s1` (the handler's writes); `heapBaseS`'s `Ok (hb, s1)` with its result
 (`u32::MAX`, `hb`) at `2672(%rsp)`, or a fault, `s1`'s rows and own ranges the entry's, the fault's
 tag `2` or `3` at `2672(%rsp)`. -/
-def PHb [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
+def PHb [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhH c r sp ptr lo len g ∧ d.df = false ∧ c.fp + ptr < maxCells ∧
     ∃ σ1 h1 s1 tb1, SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1
@@ -60,7 +60,7 @@ def PHb [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
 
 /-- **`HeapBaseE ρ`'s postcondition** at a machine on the segment `c.s`, its runtime at `σ2`, its
 tables `h2`, `TABLE` `tb2`. -/
-def HbQ [Kraken.Labels] (c : HCtx) (σ2 : RtState) (h2 : SegHdrs) (tb2 : Option GPowHdr)
+def HbQ [Host] (c : HCtx) (σ2 : RtState) (h2 : SegHdrs) (tb2 : Option GPowHdr)
     (m m' : MachineData) : Prop :=
   let post (s' : SegMem GPow) (ret : MachineData → Prop) :=
     SegCallPost c.rt c.S σ2 (reg m .rsi) h2 c.s c.pg c.pgt c.ga c.n c.gh tb2 s'
@@ -74,7 +74,7 @@ def HbQ [Kraken.Labels] (c : HCtx) (σ2 : RtState) (h2 : SegHdrs) (tb2 : Option 
 /-- **At `heap_base`'s `Ok`**: the entry's ghosts, the cell within `MAX_CELLS`; `heapBaseS`'s
 `Ok (hb, s1)`, ghost 48 its result's first 8 bytes (`u32::MAX`, `hb`); the machine stepped from
 the entry to `s1`. -/
-def PHbOk [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
+def PHbOk [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhH c r sp ptr lo len g ∧ d.df = false ∧ c.fp + ptr < maxCells ∧
     ∃ hb s1, heapBaseS (M := SegMem GPow) (c.fp + ptr) c.s = .ok (hb, s1) ∧ hb < 2 ^ 32 ∧
@@ -100,7 +100,7 @@ theorem bytes04 {x : Nat} (hx : x < 2 ^ 32) : Sym.bytesOf (BitVec.ofNat 64 x) 0 
 
 omit [Host] in
 /-- **The cell `a = fp + ptr`**, both `u32`s. -/
-theorem aSym_eval [Kraken.Labels] {env : Env} {fp a : Nat}
+theorem aSym_eval [Host] {env : Env} {fp a : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 a)
     (hfp : fp < 2 ^ 32) (ha : a < 2 ^ 32) : aSym.eval env = BitVec.ofNat 64 (fp + a) := by
   apply BitVec.eq_of_toNat_eq
@@ -111,7 +111,7 @@ theorem aSym_eval [Kraken.Labels] {env : Env} {fp a : Nat}
 
 omit [Host] in
 /-- **The test `a < MAX_CELLS`.** -/
-theorem cellC_eval [Kraken.Labels] {env : Env} {fp a : Nat}
+theorem cellC_eval [Host] {env : Env} {fp a : Nat}
     (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = BitVec.ofNat 64 a)
     (hfp : fp < 2 ^ 32) (ha : a < 2 ^ 32) : cellC.eval env = decide (fp + a < maxCells) := by
   show CmpOp.apply .ult .W64 (aSym.eval env) (BitVec.ofNat 64 268435456) = _
@@ -120,7 +120,7 @@ theorem cellC_eval [Kraken.Labels] {env : Env} {fp a : Nat}
 
 omit [Host] in
 /-- **The run's base `hb + lo`**: ghost 48 `u32::MAX` then `hb`, `lo` a `u32`. -/
-theorem hbLo_eval [Kraken.Labels] {env : Env} {hb l : Nat}
+theorem hbLo_eval [Host] {env : Env} {hb l : Nat}
     (h48 : (env.vars 48).toNat = 2 ^ 32 - 1 + 2 ^ 32 * hb) (h34 : env.vars 34 = BitVec.ofNat 64 l)
     (hl : l < 2 ^ 32) : hbLoSym.eval env = BitVec.ofNat 64 (hb + l) := by
   have e : Sym.bytesOf (env.vars 48) 4 4 = BitVec.ofNat 64 hb := by
@@ -136,7 +136,7 @@ theorem hbLo_eval [Kraken.Labels] {env : Env} {hb l : Nat}
 
 omit [Host] in
 /-- **The test `hb + lo + len ≤ MAX_CELLS`** (`< MAX_CELLS + 1`). -/
-theorem runC_eval [Kraken.Labels] {env : Env} {hb l n : Nat}
+theorem runC_eval [Host] {env : Env} {hb l n : Nat}
     (h48 : (env.vars 48).toNat = 2 ^ 32 - 1 + 2 ^ 32 * hb) (h34 : env.vars 34 = BitVec.ofNat 64 l)
     (h36 : env.vars 36 = BitVec.ofNat 64 n) (hl : l < 2 ^ 32)
     (hn : n < 2 ^ 32) : runC.eval env = decide (hb + l + n ≤ maxCells) := by

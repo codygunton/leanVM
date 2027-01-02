@@ -52,7 +52,7 @@ def FirstSlot (g : Nat) (sl : BitVec 64) (v : Nat → Option SumsW) (bf : Nat �
 
 /-- **After the first table's dispatch** (`5327`): slot `w` is empty or has its sums `v w` and its buffer `bf w`, the sums add up to the model's, and the table's rows are in the scratch's first half. The slots' number,
 address and bytes are at `352`, `384` and `64`. Conditions not shown together. -/
-structure TabledCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
+structure TabledCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σ : RtState) (cw eb sl : BitVec 64) (v : Nat → Option SumsW) (bf : Nat → BitVec 64) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (bufL (min (firstL a).m 4) v bf a.X.T 0 ++ (sl, 640 * a.X.T) :: firstBl a P cw eb) sp pf pv σ 16 m
   keep : FirstL a m0 P x padsW cw eb m

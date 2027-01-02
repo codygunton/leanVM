@@ -75,7 +75,7 @@ theorem den_limbT {el : Nat → F192} (xs ys zs : List Nat) {k : Nat} (hk : k < 
   | cons z zs ih => rw [List.map_cons, den_v, ih]; rfl
 
 /-- **A word that the walk leaves is a limb of `x * y + z`.** -/
-theorem isLimb_sound [Kraken.Labels] {env : Env} {el : Nat → F192} {e : Tab} (he : TabOk (limbN el) e env.vars) {xs ys zs : List Nat} {k : Nat} (hk : k < 3) {s : Sym} (h : isLimb e xs ys zs k s = true) :
+theorem isLimb_sound [Host] {env : Env} {el : Nat → F192} {e : Tab} (he : TabOk (limbN el) e env.vars) {xs ys zs : List Nat} {k : Nat} (hk : k < 3) {s : Sym} (h : isLimb e xs ys zs k s = true) :
     s.eval env = limb ((mul (sumE el xs) (sumE el ys)).add (sumE el zs)) k := by
   unfold isLimb at h
   split at h
@@ -248,7 +248,7 @@ def HL.leafOk (L : HL) (e : Tab) (lf : Leaf) : Bool :=
 def HL.gs : List Nat := [200, 201, 202, 203, 204, 205]
 
 /-- **The checks of the loop's walks.** -/
-def HL.Ok [Kraken.Labels] (L : HL) (code : List Directive) (jt : List (Nat × Nat)) : Prop :=
+def HL.Ok [Host] (L : HL) (code : List Directive) (jt : List (Nat × Nat)) : Prop :=
   ∃ S lv e, run code jt [L.j] L.head.i L.head.S = some [⟨[], S, .at L.midC.i⟩] ∧ roStage [] HL.gs L.xr L.head L.midC S [] e = true ∧ run code jt [L.i, L.e] L.midC.i L.midC.S = some lv ∧ lv.all (L.leafOk e) = true
 
 /-- The vector register has the words `a`, `b`, and zero above. -/
@@ -268,18 +268,18 @@ end
 
 public section
 
-theorem vecOk_xmm [Kraken.Labels] {env : Env} {d : MachineData} {r : RegMm} {a b : Sym} (h : VecOk env [a, b] (d.zmms.get512 r)) : XmmAt d r (a.eval env) (b.eval env) := fun j hj ↦ by
+theorem vecOk_xmm [Host] {env : Env} {d : MachineData} {r : RegMm} {a b : Sym} (h : VecOk env [a, b] (d.zmms.get512 r)) : XmmAt d r (a.eval env) (b.eval env) := fun j hj ↦ by
   rw [h j hj]
   have : j < 8 := by have h512 : AvxWidth.W512.bits = 512 := rfl; omega
   interval_cases j <;> rfl
 
-theorem xmm_vecOk [Kraken.Labels] {env : Env} {d : MachineData} {r : RegMm} {a b : Sym} {x y : BitVec 64} (h : XmmAt d r x y) (ha : a.eval env = x) (hb : b.eval env = y) : VecOk env [a, b] (d.zmms.get512 r) := fun j hj ↦ by
+theorem xmm_vecOk [Host] {env : Env} {d : MachineData} {r : RegMm} {a b : Sym} {x y : BitVec 64} (h : XmmAt d r x y) (ha : a.eval env = x) (hb : b.eval env = y) : VecOk env [a, b] (d.zmms.get512 r) := fun j hj ↦ by
   rw [h j hj]
   have : j < 8 := by have h512 : AvxWidth.W512.bits = 512 := rfl; omega
   subst ha hb
   interval_cases j <;> rfl
 
-theorem ev_xV [Kraken.Labels] (a b : Nat) (env : Env) : (xV a b).eval env = env.vars a ^^^ env.vars b := by
+theorem ev_xV [Host] (a b : Nat) (env : Env) : (xV a b).eval env = env.vars a ^^^ env.vars b := by
   show BinOp.apply .xor .W64 _ _ = _
   simp [BinOp.apply, Sym.eval]
 

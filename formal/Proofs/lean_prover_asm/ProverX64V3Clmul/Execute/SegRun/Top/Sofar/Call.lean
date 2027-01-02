@@ -28,14 +28,14 @@ open ProverX64V3Clmul.Hints ProverX64V3Clmul.Execute.ExecOnce
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb : Option GPowHdr}
+variable [Host] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb : Option GPowHdr}
   {d : DataMem}
 
 /-- **A good byte**: data memory the runtime does not own. -/
 @[expose] def Good (σ : RtState) (d : DataMem) (p : BitVec 64) : Prop :=
   ¬ σ.own p ∧ (d.get? p).isSome
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges with no common byte are apart. -/
 theorem apart_of_inRange {b c : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
     (h : ∀ p, InRange b n p → InRange c l p → False) : Apart b n c l := by
@@ -45,7 +45,7 @@ theorem apart_of_inRange {b c : BitVec 64} {n l : Nat} (hn : 0 < n) (hl : 0 < l)
   obtain ⟨j, hj, hj'⟩ := addr_of_range h3 h4
   exact h _ (inRange_add hi) (hj' ▸ inRange_add hj)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A live block's bytes are good. -/
 theorem live_good (hla : LiveApart σ d) {b : Region} (hb : b ∈ σ.live) {p : BitVec 64}
     (hp : InRange b.1 b.2 p) : Good σ d p := by
@@ -74,7 +74,7 @@ theorem Sofar.stack_good (h : Sofar c σ lv tb d) {p : BitVec 64}
   rw [he] at e
   exact e
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {p : BitVec 64} (h : scratch m S p) :
     scratchRet m S p := by
   unfold scratch InRange at h

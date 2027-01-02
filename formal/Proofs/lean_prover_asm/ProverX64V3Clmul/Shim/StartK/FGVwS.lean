@@ -45,7 +45,7 @@ theorem vwS_err639 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     hbr⟩ := hA.p
   have henv : (vwS.envAt c.k g s.data).vars = g := rfl
   have h69 : g 69 = BitVec.ofNat 64 18446744073709551615 := cond_eqT hc
-  obtain ⟨⟨-, hby⟩, hG⟩ : AllocFailedAt c g s.data 69 ∧
+  obtain ⟨⟨-, hby, hrf⟩, hG⟩ : AllocFailedAt c g s.data 69 ∧
       GCore c g s.data names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat) := by
     rcases hbr with hr | ⟨⟨hn, -, -, -, hcap⟩, -⟩
     · exact hr
@@ -75,7 +75,7 @@ theorem vwS_err639 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
       simp only [σVwS0_err639, List.mem_singleton] at hq; subst hq; exact hj
   have hG' := GCore.congr (g' := gOf σVwS0_err639 (vwS.envAt c.k g s.data))
     (fun j h1 h2 ↦ hk' j (by omega)) (fun j h1 h2 ↦ hk' j (by omega)) hG1
-  refine ⟨⟨o ++ [true, false], allocFailed, w, hfail, ?_, by decide, ?_, hG'.map.tableOk, hG'.wit⟩, ?_⟩
+  refine ⟨⟨o ++ [true, false], allocFailed, w, ⟨hfail, fun _ ↦ hrf⟩, ?_, by decide, ?_, hG'.map.tableOk, hG'.wit⟩, ?_⟩
   · rw [gOf_some rfl]
     show (Sym.bytesOf (g 70) 0 4).toNat = _
     rw [bytesOf04, h70, hst]

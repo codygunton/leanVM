@@ -69,7 +69,7 @@ theorem or_apply {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   exact (Nat.mod_eq_of_lt (Nat.or_lt_two_pow ha hb)).symm
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`1 << j`'s words** (RCX `j < 128`). -/
 theorem bit_eval {j : Nat} (h : env.regs .rcx = BitVec.ofNat 64 j) (hj : j < 128) :

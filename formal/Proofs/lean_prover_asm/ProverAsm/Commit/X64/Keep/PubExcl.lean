@@ -37,7 +37,7 @@ def segAt [Host] (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) (sc : Sc
 
 /-- **The bytes of a call's sets**: its stack, the builder's header, the job's read bytes, or a GOT slot of the
 runtime's. -/
-theorem claimRd_cases [Kraken.Labels] {Ss : Nat} {m0 m : MachineData} {q : BitVec 64} (hq : claimRd Ss m0 m q) :
+theorem claimRd_cases [Host] {Ss : Nat} {m0 m : MachineData} {q : BitVec 64} (hq : claimRd Ss m0 m q) :
     scratchRet m Ss q ∨ Hdr (frameAt m0 1344) q ∨ q ∈ readAddrs m0 ∨
       ∃ l ∈ runtimeSyms, ∃ j < 8, q = gotAddr l + BitVec.ofNat 64 j := by
   rcases hq with (hq | hq) | (hq | hq | hq | hq) | hq | hq

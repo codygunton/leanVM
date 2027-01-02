@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Runtime.BlocksSite
 public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Witness.X64.Tramp.Run.Claim
@@ -71,7 +72,7 @@ def ws : List (BitVec 64 × Nat) :=
     e.pad e.padLen none
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions the trampoline reads: the inputs, the padding lanes, the constants. -/
 def rs : List (BitVec 64 × Nat) :=
@@ -94,7 +95,7 @@ def PadIn (d : DataMem) : Prop :=
         ⟨fun _ ↦ 0, fun _ ↦ 0⟩).col (s * 512 + i)).toNat
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's invariant**: `SiteInv`, the padding lanes, the constants. -/
 def Inv (d : DataMem) : Prop :=
@@ -110,7 +111,7 @@ def eff : Claim → DataMem → DataMem :=
   blocksEff (bufsRanges e.bufs) (decodeInputs e.inp e.nInputs) (runVal e.shape e.col)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What does not depend on memory**: the stacks, the regions not wrapping and apart, the model's
 shape. -/
@@ -140,7 +141,7 @@ structure Ok (S S' : Nat) : Prop where
 end
 
 /-- **What a claim reads** but the column's blocks of its tasks: the environment's words, the inputs, the padding lanes, the constants. -/
-def Rd [Kraken.Labels] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
+def Rd [Host] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
 
 /-- A claim's calls of the allocator. -/
 def calls (cl : Claim) : Nat := 4 * (min cl.stop e.written - cl.start)
@@ -211,7 +212,7 @@ theorem padWord_lt (hpl : e.padLen = 512 * e.slots) {s i j : Nat} (hs : s < e.sl
 
 omit [Host] in
 /-- The column as the job's buffer. -/
-theorem RunEnv.Ok.bufsOk [Kraken.Labels] (he : e.Ok S S') : BufsOk e.bufs := by
+theorem RunEnv.Ok.bufsOk [Host] (he : e.Ok S S') : BufsOk e.bufs := by
   have hsize := colBuf_size he.hn
   refine ⟨fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb b' hb' hne ↦ ?_⟩ <;>
     simp only [RunEnv.bufs, List.mem_singleton] at hb
@@ -349,6 +350,10 @@ theorem run_claim (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed ProverX
         from he.hn] at this) hin]
   rfl
 
+/-- What the job asks does not name the cause of a refused request. -/
+theorem RunEnv.Ok.because {S' : Nat} (he : e.Ok S S') (short : Prop) : @RunEnv.Ok e (Host.because short) S S' := by
+  because_of he at short
+
 /-- **`run`'s dispatch from the pool's one contract**, from the opening of the dispatch to the end of the site's wait. -/
 theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S (S'' + 1328)) {rt : Runtime} (hbud : rt.budget ≤ S'')
@@ -364,11 +369,14 @@ theorem run_dispatch (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed Prov
       (∃ σ' lines', DrainEnd S T (forEachJob runTrampoline e.data vt e.nBlocks) 0 e.eff (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have hB := he.blocksOk hinv hcell
-  refine (run_claim (tbs := tbs) (ids := False) hp hpL hpLin he hbud
-    (fun p hp ↦ ((hJ (fun _ ↦ 0) m.dmem).off p hp).2.2.2.2.1) hstop).dispatch hd hA (blocks_confined hB)
+  have hC : CauseStops (fun short ↦ nullN (fun h ↦ @runCalls h k) (Host.because short)) stop :=
+    (CauseStops.null (calls := fun h ↦ @runCalls h k) (fun h ↦ @runCalls_exits h k) fun short hs ↦ .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) .nil)).mono hstop
+  refine (ClaimRunAlloc.dispatch (ids := False) hd hA (hC.ok hA.stops) (fun short ↦ by
+      have h := @run_claim (Host.because short)
+      exact h (tbs := tbs) (ids := False) hp hpL hpLin (he.because short) hbud (fun p hp ↦ ((hJ (fun _ ↦ 0) m.dmem).off p hp).2.2.2.2.1) fun _ ↦ .inl) (blocks_confined hB)
     (fun c c' _ _ ha q ⟨g, hg, hq⟩ ↦ ⟨fun ⟨g', hg', hq'⟩ ↦ ?_, hB.apart g q hq⟩) hJ
     (fun c d _ hag hm ↦ RunEnv.inv_of_agree (fun hw ↦ (he.padOk hw).1) hinv (fun q hq ↦ hag q (.inl hq)) hm) hhu
-    (fun h ↦ h.elim)
+    (fun h ↦ h.elim)).mono fun _ h ↦ h.imp_left hC.drain
   simp only [List.mem_range'_1] at hg hg'
   exact hB.disjoint g g' q (by rcases ha with h | h <;> omega) hq hq'
 
@@ -398,7 +406,7 @@ end
 
 /-- **A block that is live at a dispatch and is no scratch line is live after it and no scratch line there**: a new line is one of the
 bytes that the runtime or the old lines had. -/
-theorem run_kept [Kraken.Labels] {rt : Runtime} {Sd T c off : Nat} {job : Job} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop}
+theorem run_kept [Host] {rt : Runtime} {Sd T c off : Nat} {job : Job} {eff : Claim → DataMem → DataMem} {Free : BitVec 64 → Prop}
     {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} (hla : LiveApart σ m.dmem)
     (htls : TlsScratch σ T tbs off lines m.dmem) (h : DrainEnd Sd T job c eff Free rt σ tbs off lines m m' σ' lines')
     {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hn : ∀ i < T, b ≠ lineBlock (lines i)) :

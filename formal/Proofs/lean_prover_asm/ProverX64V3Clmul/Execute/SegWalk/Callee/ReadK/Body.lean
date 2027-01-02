@@ -78,7 +78,7 @@ def saved : List (Nat × Reg64) :=
   [(48, .rbx), (56, .r12), (64, .r13), (72, .r14), (80, .r15), (88, .rbp)]
 
 /-- **The run's bytes that the call takes**: what `ReadKE` asks, and the run's stack and live blocks. -/
-structure In [Kraken.Labels] : Prop where
+structure In [Host] : Prop where
   seg : SegIn c.E (c.S + 96) c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.m0
   out : Owns c.E (InRange c.out faultBytes)
   stk : ∀ d q, c.E.Stk q → c.E.Rd d q ∧ c.E.Wr d q
@@ -87,13 +87,13 @@ structure In [Kraken.Labels] : Prop where
   room : Room c.E c.s 1 1
 
 /-- **The call's precondition.** -/
-def Pre [Kraken.Labels] : Prop :=
+def Pre [Host] : Prop :=
   SegCallPre c.rt (c.S + 96) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0 ∧
     SegOutOk c.σ c.m0 (c.S + 96) c.sa c.ga c.pgt c.n c.pg c.h c.gh c.s.mem.g c.tb c.out faultBytes ∧
     c.s.seg.nbump + 1 < 2 ^ 8 ∧ (c.s.slot (u32Arg c.m0 .r8)).1.count + 1 < 2 ^ 32 ∧ c.In
 
 /-- The step from the entry to memory `d`. -/
-def Run [Kraken.Labels] (W : BitVec 64 → Prop) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
+def Run [Host] (W : BitVec 64 → Prop) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
     (tb1 : Option GPowHdr) (σ2 : RtState) (h2 : SegHdrs) (s2 : SegMem GPow) (tb2 : Option GPowHdr)
     (m m' : MachineData) : Prop :=
   SegStep c.rt (c.S + 96) σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 W σ2 h2 s2 tb2 m m'
@@ -103,7 +103,7 @@ end RCtx
 /-- **In the body, at memory `d`**: the run from the entry a step to the machine `s1` in the tables
 `h1`, on it with the call's stack; the saved registers and the return address in place; the ranges
 the entry's. -/
-structure RB [Kraken.Labels] (c : RCtx) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
+structure RB [Host] (c : RCtx) (σ1 : RtState) (h1 : SegHdrs) (s1 : SegMem GPow)
     (tb1 : Option GPowHdr) (d : DataMem) : Prop where
   step : c.Run (scratch c.m0 (c.S + 96)) c.σ c.h c.s c.tb σ1 h1 s1 tb1 c.m0 (c.up d)
   on : SegOn c.rt (c.S + 96) σ1 c.sa h1 s1 c.pg c.pgt c.ga c.n c.gh tb1 (c.up d)
@@ -115,9 +115,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : RCtx}
+variable [Host] {c : RCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame is the 96 bytes below the entry's RSP. -/
 theorem RCtx.R_eq (c : RCtx) : c.R = c.F + 96#64 := (BitVec.sub_add_cancel _ _).symm
 

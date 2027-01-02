@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 @[expose] public section
 
 /-- **A block to be mapped**: its address in R13, its place in the buffer in RBX. -/
-structure MapSt [Kraken.Labels] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
+structure MapSt [Host] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
   buf : BufRows x a t (2 * g) m.dmem
   rbx : reg m .rbx = a + BitVec.ofNat 64 (76800 * g)
   r12 : reg m .r12 = a + BitVec.ofNat 64 (76800 * (g + 1))
@@ -33,20 +33,20 @@ structure MapSt [Kraken.Labels] (x : Cx) (W : TableModel) (T : TableEnv) (a : Bi
   rg : Rg x (some a) (.fix, reg m .r13, 102400)
 
 /-- **A block mapped** (469): its two rows are in the buffer. -/
-structure MapDone [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
+structure MapDone [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
   buf : BufRows x a t (2 * (g + 1)) m.dmem
   r12 : reg m .r12 = a + BitVec.ofNat 64 (76800 * (g + 1))
   r14 : reg m .r14 = BitVec.ofNat 64 (g + 1)
 
 /-- **The task's rows in the buffer.** -/
-structure RowsSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
+structure RowsSt [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
   buf : BufRows x a t (x.M.n t) m.dmem
   rbx : reg m .rbx = x.E.fold
   r14 : reg m .r14 = BitVec.ofNat 64 t
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
 
 /-- **Before the quad's rows are picked** (478). -/
-structure QuadSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
+structure QuadSt [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
   rcx : reg m .rcx = BitVec.ofNat 64 x.M.group
 
 end
@@ -58,7 +58,7 @@ sym_walk w469 := run ProverSumsClosure1.code claimJt cuts 469 s469
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t g : Nat}
+variable [Host] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t g : Nat}
 
 theorem TOk.mapsR (hx : TOk x P W T slots dst) : Rg x (some a) (.fix, T.rowMaps, 24576) :=
   have hn := hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1

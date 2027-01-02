@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 @[expose] public section
 
 /-- **The bytes of a claim of worker `w`**: what the job reads, and the worker's slot. -/
-def SlotJ [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (w : Nat) (p : BitVec 64) : Prop :=
+def SlotJ [Host] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (w : Nat) (p : BitVec 64) : Prop :=
   SkipRd E M WitFp Keep p ∨ InRange (slotAddr E w) 32 p
 
 /-- **The worker `w`'s slot in place at `pl`** in `d`, the runtime at `σ`, from Closure1's entry
@@ -31,7 +31,7 @@ def SlotJ [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 
 each byte not the runtime's, off the entry's stack and the job's bytes, off the GOT slots and
 mapped; the job's bytes not the runtime's; the slot's words (the box, the totals, `65`), mapped; the
 box's vector headers (the weight vectors, `1600`). -/
-structure SlotReady [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (E : SkipEnv)
+structure SlotReady [Host] (σ : RtState) (m : MachineData) (S : Nat) (E : SkipEnv)
     (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (w : Nat) (pl : Place) (d : DataMem) :
     Prop where
   noWrap : ∀ b ∈ pl.blocks, NoWrap b.1 b.2
@@ -71,7 +71,7 @@ theorem Place.apart_of {pl : Place} (h : pl.blocks.Pairwise (fun b b' ↦ Apart 
     exacts [h14, h24, h34]
 
 /-- Bytes apart from the GOT slots one by one, a range apart from them. -/
-theorem gotApart_of_bytes [Kraken.Labels] {a : BitVec 64} {n : Nat}
+theorem gotApart_of_bytes [Host] {a : BitVec 64} {n : Nat}
     (h : ∀ p, InRange a n p → GotApart p 1) : GotApart a n := fun l hl i hi hin ↦
   h _ hin l hl i hi (by unfold InRange; simp)
 
@@ -113,7 +113,7 @@ theorem slotAbs_empty {d : DataMem} {E : SkipEnv} {i : Nat} (h : ¬ SlotFull d E
 not own at `σ0` off the entry's stack; the slot's blocks not the runtime's at `σ0`, apart from the
 GOT slots and off the stack (the job's heap, `HeapPre`); the job's bytes not the runtime's at `σ0`
 and off the stack; the runtime at `σ` owning only what it owned at `σ0` or what was unmapped. -/
-theorem slotReady_full [Kraken.Labels] {σ0 σ : RtState} {m : MachineData} {S : Nat} {E : SkipEnv}
+theorem slotReady_full [Host] {σ0 σ : RtState} {m : MachineData} {S : Nat} {E : SkipEnv}
     {M : SkipModel} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop} {w : Nat}
     {d : DataMem} (hI : SkipInv E M WitInv WitFp Keep m.dmem) (hw : w < M.T)
     (hfull : SlotFull m.dmem E w)
@@ -176,7 +176,7 @@ theorem slotReady_full [Kraken.Labels] {σ0 σ : RtState} {m : MachineData} {S :
 
 /-- **The new blocks**: none wraps around; each byte was the runtime's or unmapped before, is
 not the runtime's after, and is data memory. -/
-theorem NewBlocks.blocks [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W : BitVec 64}
+theorem NewBlocks.blocks [Host] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W : BitVec 64}
     {pl : Place} {d : DataMem} (hN : NewBlocks σ0 σ m0 S W pl d) :
     ∀ b ∈ pl.blocks, NoWrap b.1 b.2 ∧ ∀ i < b.2,
       (σ0.own (b.1 + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
@@ -197,7 +197,7 @@ theorem NewBlocks.blocks [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {
 `σ1` before it; a byte the runtime owned at `σ1` or unmapped then is off the entry's stack and the
 job's bytes, and apart from the GOT slots; the job's bytes not the runtime's at `σ2`; the slot
 mapped. -/
-theorem slotReady_new [Kraken.Labels] {σ1 σ2 : RtState} {m m0 : MachineData} {S S0 : Nat}
+theorem slotReady_new [Host] {σ1 σ2 : RtState} {m m0 : MachineData} {S S0 : Nat}
     {E : SkipEnv} {M : SkipModel} {WitFp Keep : BitVec 64 → Prop} {w : Nat} {W : BitVec 64}
     {pl : Place} {d : DataMem} (hN : NewSlot σ1 σ2 m0 S0 W (slotAddr E w) pl d)
     (hfr : ∀ p, σ1.own p ∨ (m0.dmem.get? p).isNone →

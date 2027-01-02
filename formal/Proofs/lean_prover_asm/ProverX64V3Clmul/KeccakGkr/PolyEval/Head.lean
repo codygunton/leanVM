@@ -41,7 +41,7 @@ def BufOk (σ : RtState) (m0 : MachineData) (pbuf buf : BitVec 64) (σc : RtStat
 
 /-- **At chunk `c`** (`b12`): RAX `c`, RBX the table's address, R14 `n`; the frame's words: the
 powers' pointer (16), the tables' pointer (24) and capacity (32), `out` (152), the count (160). -/
-structure AtC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+structure AtC [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (pbuf : BitVec 64) (σc : RtState) (buf : BitVec 64) (c : Nat) (d : MachineData) : Prop where
   I : In rt S σ s m0 pbuf σc d
   rax : reg d .rax = BitVec.ofNat 64 c
@@ -57,7 +57,7 @@ structure AtC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
   lt : c < nOf m0
 
 /-- **At the end** (`b19`): R14 `n`, the tables' pointer and capacity, `out`, all tables. -/
-structure Ed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+structure Ed [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (pbuf : BitVec 64) (σc : RtState) (buf cap : BitVec 64) (d : MachineData) : Prop where
   I : In rt S σ s m0 pbuf σc d
   r14 : reg d .r14 = reg m0 .rdx
@@ -217,7 +217,7 @@ theorem from_b6 (hp : Placed code k) (hmal : MallocSpec rt S)
   have hfm : Frame rt σ1 σ2 (scratch c.data S) (fun _ ↦ False) c.data st2.data := Frame.of_post hpost
   have hlive2 : ∀ b ∈ σ1.live, b ∈ σ2.live := by
     rcases hal2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
-    · rw [hl]; exact fun b hb ↦ hb
+    · rw [hl.1]; exact fun b hb ↦ hb
     · rw [hl]; exact fun b hb ↦ List.mem_cons_of_mem _ hb
   have I2 : In rt S σ s m0 pbuf σ2 st2.data :=
     I.step P ((hfb.trans hfm).mono (fun _ h ↦ h) fun _ h ↦ h.elim id id)

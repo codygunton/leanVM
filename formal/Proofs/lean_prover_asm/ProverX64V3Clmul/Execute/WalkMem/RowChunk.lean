@@ -101,7 +101,7 @@ def NewChunkPushOk [Host] (rt : Runtime) (S : Nat) : Prop :=
     (RtPre rt S s.σ m1 ∧ m1.df = false) ∧
     ∀ (σ1 : RtState) (m2 : MachineData),
       Allocated rt S s.σ σ1 m1 m2 (reg m2 .rax) (rowBytes.getD j 0 * chunkRows)
-        (MallocAligned (rowBytes.getD j 0 * chunkRows)) →
+        (MallocAligned (rowBytes.getD j 0 * chunkRows)) Host.refuses →
       reg m2 .rax ≠ 0 → rspOf m2 = c.R → m2.df = false →
       (∀ m3 : MachineData, SpillLeaf c s m2 m3 → CallEntry c m3 →
         reg m3 .rdi = tableAddr c j →

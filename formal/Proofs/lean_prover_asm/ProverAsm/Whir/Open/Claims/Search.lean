@@ -35,7 +35,7 @@ attribute [local irreducible] claimsAfter openClaims openPowers equalBlocks
 def pats (a : OpenArgs) (i : Nat) : List Pattern := (claimsAfter a i).2.2
 
 /-- **Within the search**, the memory as it was at `m1`. -/
-structure AtSearch [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtSearch [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (i : Nat) (b : BitVec 64) (F : List E) (m1 m : MachineData) : Prop where
   part : AtPart rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own i b (midTerms a i) F m
   same : Same m0 a.ps [] own m1.dmem m.dmem

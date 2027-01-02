@@ -59,7 +59,7 @@ theorem OpExit.post [Host] {c : Ctx} {k L : Nat} {s : LS} {op : Op} {m : Machine
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `base + j`, `leaq (%rcx, %rbp)`. -/
 theorem cellS_eval {j b : Nat} (h : env.regs .rcx = BitVec.ofNat 64 b) (hb : b + j < 2 ^ 64) :

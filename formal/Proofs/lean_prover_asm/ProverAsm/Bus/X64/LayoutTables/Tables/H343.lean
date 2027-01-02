@@ -24,12 +24,12 @@ set_option Elab.async false
 
 /-- After `malloc` for JUMP's padding: the length (ghost 24) `14`, the bytes (25) `336`; the block (23) null, or
 a new live block of 336 bytes, 8-aligned; JUMP's flushes at the frame's 440. -/
-def PMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
+def PMal [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => g 24 = 14 ∧ g 25 = 336 ∧ ((g 23 = 0 ∧ HFacts rt σ0 m0 440 [] g d) ∨
+  fun g d => g 24 = 14 ∧ g 25 = 336 ∧ ((g 23 = 0 ∧ HFacts rt σ0 m0 440 [] g d ∧ Host.refuses) ∨
     (g 23 ≠ 0 ∧ (g 23).toNat % 8 = 0 ∧ HFacts rt σ0 m0 440 [(g 23, 336)] g d))
 
-theorem padBytes_eval [Kraken.Labels] {env : Env} (h : env.load 0 888 8 = 14) : padBytes.eval env = 336 := by
+theorem padBytes_eval [Host] {env : Env} (h : env.load 0 888 8 = 14) : padBytes.eval env = 336 := by
   simp only [padBytes, Sym.eval, h]
   decide
 
@@ -178,8 +178,8 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
         fun _ => rfl
       have h23 : gC σHMal [(.rax, 23)] [] (h343.envAt k g st.data) st2.data 23 = reg st2.data .rax := rfl
       simp only [HFacts, Stage, hB, h23]
-      rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-      · refine .inl ⟨h0, hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => hold x (by simpa using hx), ht2⟩
+      rcases hal.2 with ⟨h0, hl2, hr⟩ | ⟨h0, hH, hal8, hl2⟩
+      · refine .inl ⟨h0, ⟨hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => hold x (by simpa using hx), ht2⟩, hr⟩
         rw [hl2]
         exact hperm
       · refine .inr ⟨h0, hal8 3 (by decide) (by decide), hdf2, ⟨h22, h22a⟩, σ1, s, hrt2, ?_, fun x hx => ?_, ht2⟩

@@ -28,7 +28,7 @@ set_option Elab.async false
 
 /-- At `cLd`: the runtime, the shape and the block; the builder's buffers as at the entry. It says nothing of the
 `OnceLock`. -/
-def PLd [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
+def PLd [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
     (first : Nat) (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 X σ0 d ∧ Shape st xs g ∧ Block st first g ∧ ∀ a, X a → d.dmem.get? a = m0.dmem.get? a
 

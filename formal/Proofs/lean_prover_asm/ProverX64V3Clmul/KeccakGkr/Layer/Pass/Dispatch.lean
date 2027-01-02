@@ -72,7 +72,7 @@ theorem PassModel.at_apart (hg : 0 < M.group) (hT : M.tasks = (M.live + M.group 
 end
 
 section
-variable [Kraken.Labels] {E : PassEnv} {L : PassLay} {M : PassModel} {R : RoundPtrs} {WInv : DataMem → Prop} {WRd : BitVec 64 → Prop} {d : DataMem}
+variable [Host] {E : PassEnv} {L : PassLay} {M : PassModel} {R : RoundPtrs} {WInv : DataMem → Prop} {WRd : BitVec 64 → Prop} {d : DataMem}
 
 theorem PassIn.dstNw (h : PassIn E L M R WInv WRd d) : NoWrap L.dst (rowBytes * (M.live * M.segments)) := h.noWrap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
@@ -113,7 +113,7 @@ theorem PassIn.line_slots (h : PassIn E L M R WInv WRd d) {w : Nat} (hw : w < M.
   unfold slotStride
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of a slot is in its line. -/
 theorem slotAt_line {i o j : Nat} (ho : o + j < 640) : (passSlot L M).Line i (slotAt L i o + BitVec.ofNat 64 j) := by
   show InRange (slotAddr L i) 640 _
@@ -195,10 +195,14 @@ in memory that the runtime could hand out at the dispatch's start. -/
       ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧
     LocalReal D False ((passSlot L M).Wr (RowsOut L M)) (fun c _ ↦ rowsQ L M c) γ d
 
+/-- The job's memory does not name the cause of a refused request. -/
+theorem PassIn.because {e : DataMem} (h : PassIn E L M R WInv WRd e) (short : Prop) : @PassIn (Host.because short) E L M R WInv WRd e := by
+  because_of h at short
+
 /-- **The pass's dispatch**: a claim stops, or the site is at `out` in a state of `I`, the wait over, and the pass is done (`PassLeft`). -/
 theorem pass_dispatch (hd : DrainSpecMachine rt S cell off)
     (hA : DispatchAt rt S M.T tbs off (passJob E M vt entry) cell σ lines wp o m slot priv out J₀ I stop) {N : Claim → Nat}
-    (h : PassIn E L M R WInv WRd m.dmem) (hL : L.rowsOff = 0 ∨ L.rowsOff = 24) (hrun : PassRun rt S tbs cell E L M R vt entry WRd N stop m.dmem)
+    (h : PassIn E L M R WInv WRd m.dmem) (hL : L.rowsOff = 0 ∨ L.rowsOff = 24) (hrun : EachCause (fun h s ↦ @PassRun h rt S tbs cell E L M R vt entry WRd N s m.dmem) stop)
     (hJ : ∀ stk mem, PassPlace E L M R WRd (dispOf rt S M.T tbs off (passJob E M vt entry) cell σ lines 0 m slot priv stop stk mem))
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧

@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Trace (ofNat_toNat')
 
 /-- **The run's words at the merge's end**, from memory `d0` (the run `r`, its streams' `Vec` `h`): the counts' maximum
 `mx`, the run at the start `S`, its first `k` cursors moved there. -/
-structure EndRun [Kraken.Labels] (c : Ctx) (h : VecHdr) (r : Run) (S : Start) (mx : Nat) (d0 d : DataMem) (k : Nat) :
+structure EndRun [Host] (c : Ctx) (h : VecHdr) (r : Run) (S : Start) (mx : Nat) (d0 d : DataMem) (k : Nat) :
     Prop where
   kept : Kept d0 d
   same : ∀ p, ¬ RunEndW c h r.streams.size p → d.get? p = d0.get? p

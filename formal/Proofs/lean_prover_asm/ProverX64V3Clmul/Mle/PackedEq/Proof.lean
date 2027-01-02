@@ -50,7 +50,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne handed_ne)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G W' G' : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G W' G' : BitVec 64 → Prop}
   {m m' : MachineData}
 
 /-- **A call that gives the runtime nothing** (`NoGift`): its `RtPost` is a `Frame` that writes its
@@ -93,7 +93,7 @@ public section
 variable [Host] {k : Nat} {rt0 rt1 rt : Runtime} {Sc : Nat} {X : Disp}
 
 omit [Host] in
-theorem shr3_ofNat [Kraken.Labels] {c : Nat} (h : c < 2 ^ 64) :
+theorem shr3_ofNat [Host] {c : Nat} (h : c < 2 ^ 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (c / 8) := by
   simp only [BinOp.apply, low_W64, ext_W64, FillDbl.shiftCount_ofNat (show 3 < 64 by omega)]
   apply BitVec.eq_of_toNat_eq
@@ -263,7 +263,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
         beq_iff_eq] at hc3
       exact hc3
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
-    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi.1) (by decide) hpc3 ?_ ?_
+    refine alloc_of_walk hp wErr rfl 8 (.inl errRdi.1) (by decide) (cause_of_null hal.2.1 hax0) hpc3 ?_ ?_
       fun st h ↦ .inr ⟨hax0, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
@@ -1120,7 +1120,7 @@ theorem packed_eq_specIn (hp : Placed code k) {r : List E} {G : Label → Machin
       · exact hm.regs _ _ postErr.1
       · exact hm.regs _ _ postErr.2
     have hk : Kept m6.dmem st.data.dmem := by rcases hm with hm | hm <;> exact hm.kept_ro hwf6
-    refine alloc_of_walk hp wErr2 rfl 64 (.inl errRdi.2) (by decide) hpc ?_ ?_
+    refine alloc_of_walk hp wErr2 rfl 64 (.inl errRdi.2) (by decide) (hpost.1.resolve_left fun h ↦ hfullOf hz h.1).2.2.2 hpc ?_ ?_
       fun st h ↦ .inr ⟨hfullOf hz, h⟩
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap6 le_rfl (by omega) (by omega)) hk

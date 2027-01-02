@@ -68,7 +68,7 @@ def blockWr (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first 
 
 /-- **What it reads there**: what it writes, the builder's header without its `OnceLock`, the rows, the tables, and the
 GOT slots of `memset` and `memcpy`. -/
-def blockRd [Kraken.Labels] (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K)
+def blockRd [Host] (S : Nat) (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K)
     (q : BitVec 64) : Prop :=
   blockWr S m0 st np first xs q ∨ headO (reg m0 .rdi) q ∨ InRange (reg m0 .rdx) (8 * xs.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memset") 8 q ∨
@@ -82,7 +82,7 @@ def LeafArgs (m0 : MachineData) (st : Builder) (np : BitVec 64) (first : Nat) (x
     (reg m .r8).toNat = (rowsOf st.leaves.rowBytes xs).length
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np : BitVec 64} {first : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np : BitVec 64} {first : Nat}
   {xs : List K} {m0 : MachineData}
 
 /-- `absorb`'s own reads are among the block's. -/
@@ -163,7 +163,7 @@ def segWrN (S : Nat) (m0 : MachineData) (Nd : BitVec 64 → Prop) (q : BitVec 64
   scratchRet m0 S q ∨ Nd q
 
 /-- **What the run reads**, `Nd` the set of the nodes' bytes: `segWrN`, `blockRd` and the outer box of the counters. -/
-def segRdN [Kraken.Labels] (S : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def segRdN [Host] (S : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (first : Nat) (xs : List K) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   segWrN S m0 Nd q ∨ InRange up (16 * ups.length) q ∨ blockRd S m0 st np first xs q
 
@@ -173,7 +173,7 @@ abbrev blockSet (st : Builder) (np : BitVec 64) (first : Nat) (xs : List K) : Bi
   climbSet np st.numLeaves st.cut st.cut (first >>> st.cut) ((rowsOf st.leaves.rowBytes xs).length >>> st.cut)
 
 /-- The block's digests are nodes of its climb. -/
-theorem blockWr_segN [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem blockWr_segN [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
     (hsh : Absorb.Shape st xs g) (hbl : Absorb.Block st first g) {Nd : BitVec 64 → Prop}
@@ -189,7 +189,7 @@ theorem blockWr_segN [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtSta
   exact hq
 
 /-- **The block's digests are in the nodes' buffer.** -/
-theorem blockWr_seg [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem blockWr_seg [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {g : Nat → BitVec 64}
     (hsh : Absorb.Shape st xs g) (hbl : Absorb.Block st first g) {q : BitVec 64}

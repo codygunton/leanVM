@@ -71,7 +71,7 @@ theorem after_23 [ProverAsm.Model.End.Repr.CallShape] {tpr : Bool} (hPp : (seria
     -- The library and the stacks.
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution; the call of `cpu::prove` was at `m`.
-    (hr : Trace r) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (htab : TablesBuilt m.dmem) (hser : SerialRun x program m1 y es)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (htab : TablesBuilt m.dmem) (hser : SerialRun x program m1 y es)
     -- The run is published at `p`, and `prove_execution`'s entry follows.
     (h23 : ∃ σO HO, AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σO HO (r p))
     (hgo : Eventually (step1 Host.exe) (fun st ↦ EntryAt b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl st tpr ∧
@@ -95,7 +95,7 @@ theorem after_23 [ProverAsm.Model.End.Repr.CallShape] {tpr : Bool} (hPp : (seria
   have hb : execStack b + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8 = b.S - 1024 := by omega
   -- `prove_execution`'s entry
   obtain ⟨_, _, h23⟩ := h23
-  obtain ⟨q, hpq, ⟨hpc, σ1, H1, he, hat, hkb, ha, hsz, hback⟩, -⟩ := hgo.along_trace hr rfl
+  obtain ⟨q, hpq, ⟨hpc, σ1, H1, he, hat, hkb, ha, hsz, hback⟩, -⟩ := hgo.along_trace hr hbase rfl
   have hpc : (r q).pc = Host.addrOf ke := hpc.trans (hke.label (j := 0) rfl)
   obtain ⟨mx, hq⟩ : ∃ mx, r q = ⟨mx, Host.addrOf ke⟩ := ⟨(r q).data, by rw [← hpc]⟩
   rw [hq] at he hat hkb ha hsz hback
@@ -128,7 +128,7 @@ theorem after_23 [ProverAsm.Model.End.Repr.CallShape] {tpr : Bool} (hPp : (seria
     rcases Nat.lt_or_eq_of_le h2 with - | rfl
     · exact .stopped h1 h3 clean before
     · exact last clean before
-  rcases end_from_entry (tp := tpr) hPp hl hm hke hkp L E B hv hρ hr A htab hser hq h23.nodup ha he hat E0 hkb hafter hrd hrep with ⟨e, h⟩ | ⟨d, z, σL, HL, h69, hdz, h⟩
+  rcases end_from_entry (tp := tpr) hPp hl hm hke hkp L E B hv hρ hr hbase A htab hser hq h23.nodup ha he hat E0 hkb hafter hrd hrep with ⟨e, h⟩ | ⟨d, z, σL, HL, h69, hdz, h⟩
   · refine first (hpq.trans h.le) (fun k hk clean ↦ ?_) (.inl ⟨q, hpq, h.plain⟩) fun _ h1 ↦ absurd ⟨q, hpq, h.plain⟩ (h1 e (Nat.le_refl _))
     cases tpr with
     | true =>

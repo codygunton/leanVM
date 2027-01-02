@@ -19,7 +19,7 @@ open ProverAsm.Statement.TranscriptTier (LiveSwap)
 
 public section
 
-variable [Kraken.Labels] {x : Fx} {gv new : List (BitVec 64 × Nat)} {d : MachineData}
+variable [Host] {x : Fx} {gv new : List (BitVec 64 × Nat)} {d : MachineData}
 
 /-- **A call that is given blocks.** -/
 theorem Ok.give (h : Ok x) (hd : ∀ q, InRegions gv q → ¬ x.St q ∧ ¬ x.Rd q) : Ok { x with gv := gv } := by

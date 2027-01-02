@@ -38,7 +38,7 @@ def cellCount (a : OpenArgs) : Nat := 64 * rowLen a
 def zeroWords (a : OpenArgs) (tp : BitVec 64) : List (Nat × Nat) := [(56, 1), (48, cellCount a), (160, cellCount a), (80, tp.toNat), (96, rowLen a), (192, 6)]
 
 /-- **Directive 3507**: the table's block is at `tp`, all but its last 24 bytes are 0. -/
-structure AtZeros [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtZeros [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (tp : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(tp, 24 * cellCount a)] (openBasis a).terms (openLanes a).toList (zeroWords a tp) m
   zeros : ∀ i < 24 * cellCount a - 24, m.dmem.get? (tp + BitVec.ofNat 64 i) = some 0

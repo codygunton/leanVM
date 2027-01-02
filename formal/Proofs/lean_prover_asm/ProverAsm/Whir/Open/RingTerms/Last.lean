@@ -30,7 +30,7 @@ attribute [local irreducible] openClaims openPowers equalBlocks activeTerms
 @[expose] public section
 
 /-- **Directive 3390**: the lanes' factors are whole. -/
-structure AtLanes [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtLanes [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] (ringedTerms a) (openLanes a).toList ((56, 1) :: restWords a e b) m
   rbx : reg m .rbx = b

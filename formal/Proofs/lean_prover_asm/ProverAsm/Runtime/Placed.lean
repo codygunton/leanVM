@@ -159,7 +159,7 @@ theorem got_mapped {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d
 
 omit [Host] in
 /-- A live block's bytes are data memory. -/
-theorem live_mapped [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
+theorem live_mapped [Host] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
     {q : BitVec 64} (hq : InRange b.1 b.2 q) : (d.get? q).isSome := mapped_at (h.2.1.2.2 b hb).1 hq
 
 omit [Host] in
@@ -597,44 +597,11 @@ theorem SlotJob.dispatch [Host] {D : Disp} {U A : Prop} {K : Slots} {R W : Claim
   exact hm.late_free E P hl a1 a2 a3 a4
 
 /-- The dispatch of `DrainSpecMachine` at the entry `m`, for one place of the claims' stacks. -/
-abbrev dispFor [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
+abbrev dispFor [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (c : Nat) (m : MachineData) (slot priv : BitVec 64 → Prop) (stop : MachineState → Prop)
     (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
   ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,
     WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
-
-/-- **`drain` runs a `LocalJob`**: from the entry's facts, the wait of the site and the job at each legal place of the stacks, the
-machine reaches a stop that the claims may reach, or the end of the site's wait with the job's post in the real memory. The
-place in the post's `Disp` does not matter: `LocalReal` does not read it. -/
-theorem LocalJob.drain [Host] {rt : Runtime} {S T off c : Nat} {cell : BitVec 64} {job : Job} {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop} {μ : MachineState → Nat} {o : MachineState} {m : MachineData}
-    {U A : Prop} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
-    (hd : DrainSpec rt S cell off) (hgot : CellsGot T tbs off) (hpre : DrainPre S T job cell c 0 m) (hcell : cell = tbs 0 + addrOf workerIdDtpoffLabel)
-    (hret : ∀ p, InRange (rspOf m) 8 p → OffRt σ T tbs off lines p) (hroom : CounterRoom T job.tasks c)
-    (hen : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0) (hex : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0)
-    (hopen : QuietOpen Host.exe rt S T (dispFor rt S T tbs off job cell σ lines c m slot priv stop (fun _ ↦ 0) m.dmem).wp σ slot priv o m J₀ μ)
-    (hwait : QuietWait Host.exe (reg m .rdi) slot m J₀ out I) (hstop : StopsOk stop)
-    (E : ∀ stk mem, EntryAt (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem))
-    (hslot : ∀ stk mem, (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem).SlotsOk)
-    (J : ∀ stk mem, Placed S T stk σ m mem → ∃ B, LocalJob (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem) U A R W Q n B)
-    (stk₀ : Nat → BitVec 64) (mem₀ : DataMem) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧
-      ∃ γ, LocalReal (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk₀ mem₀) U W Q γ st.data.dmem)
-      o := by
-  have E0 := E stk₀ mem₀
-  have split : ∀ p, scratchRet m (S + drainFrame) p → scratch m (S + drainFrame) p ∨ InRange (rspOf m) 8 p := fun p hp ↦ by
-    have hs : StackOk m (S + drainFrame) := hpre.1
-    unfold StackOk at hs
-    unfold scratchRet InRange at hp
-    unfold scratch InRange
-    have := (rspOf m).isLt
-    bv_omega
-  refine hd T job c σ tbs lines
-    (fun γ M ↦ LocalReal (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk₀ mem₀) U W Q γ M) slot out priv J₀ I stop μ _ o m hpre hcell
-    E0.rt E0.tls hgot (fun p hp ↦ ?_) E0.there hroom hen hex hopen hwait hstop fun stk mem hP ↦ ⟨hslot stk mem, ?_⟩
-  · exact (split p hp).elim (fun h ↦ (E0.loc p (.inl h)).1) (hret p)
-  · obtain ⟨B, hB⟩ := J stk mem hP
-    exact LocalJob.dispatch (E stk mem) hP hB
 
 end
 

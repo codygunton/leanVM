@@ -38,7 +38,7 @@ theorem tab5 : tab 5 = ⟨opKeccakRs, keccakColumnsRs, padK, flushesKeccakRs⟩ 
   rw [h, keccakPadding_eq, keccakF_zero, lenB_eq]
 
 /-- **C's facts after the output words' loop**: `KFacts`, and the output words (ghosts 126 to 161) `kOutW`'s. -/
-def KFacts2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
+def KFacts2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   KFacts rt σ0 m0 g d ∧ ∀ i < 36, g (126 + i) = kOutW.getD i 0
 

@@ -44,13 +44,13 @@ open LeanVM LeanVM.Prover
 
 /-- **The workers' thread-locals are off the image's statics**: for each pool that the memory `d` shows, `SCRATCH`, `WORKER_ID` and the words that a thread's start writes, of each
 worker but the dispatcher. It speaks of addresses only. -/
-def WorkersOff [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (d : DataMem) : Prop :=
+def WorkersOff [Host] (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (d : DataMem) : Prop :=
   ∀ T pool wp (sc : Scratches), sc.tbs 0 = tb → sc.off = tlsOff → PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc d →
     ∀ i, 0 < i → i < T → ∀ q, TlsByte sc i q → ¬ InRegions proveImageAll.writable q
 
 /-- **The ready state at `m` with the memory `M`**, which is safe, and whose bytes come from the state `m0` with the runtime at `σ0`: each was the runtime's, unmapped, in a live
 block, or in `Z`, what the call from `m0` may write. `heap`: so are the bytes that the heap has or can get at `m`. -/
-structure ReadyFrom [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (M : BitVec 64 → Prop)
+structure ReadyFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (M : BitVec 64 → Prop)
     (m : MachineData) : Prop where
   ready : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem
   safe : MemSafe proveImageAll σ M
@@ -63,7 +63,7 @@ structure ReadyFrom [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0
 - `live`: the live blocks are mapped and apart;
 - `table`, `tableOff`, `apart`: `bounded_dlog`'s `TABLE`, built or not, data memory off the runtime and the GOT slots, off `M` and off the statics that the calls share;
 - `blocks`: the build and the trace's drop hand none of its blocks back. -/
-structure BuildFrom [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat) (σ : RtState) (tb : BitVec 64) (M : BitVec 64 → Prop)
+structure BuildFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat) (σ : RtState) (tb : BitVec 64) (M : BitVec 64 → Prop)
     (t : Option ProverX64V3Clmul.Hints.GPowHdr) (a : BuildArgs) (m : MachineData) : Prop where
   same : ∀ q, ¬ HeapByte Z σ0 m0 q → m.dmem.get? q = m0.dmem.get? q
   code : ∀ q, InRange (frameRegion S m).1 (frameRegion S m).2 q → HeapByte Z σ0 m0 q
@@ -83,7 +83,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {M : BitVec 64 → Prop} {d : DataMem}
+variable [Host] {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {M : BitVec 64 → Prop} {d : DataMem}
 
 /-- **The workers' thread-locals are off the image's statics**, in a ready state whose memory `M` has no byte of `TABLE` (`hT`). -/
 theorem ReadyState.workersOff (h : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M d)

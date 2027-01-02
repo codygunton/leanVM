@@ -76,7 +76,7 @@ theorem moved_of_ok {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 omit [Host] in
 /-- **`open`'s moved arguments in their new places** (`eq` at `e'`, the `AtInstance` at `i'`), their
 headers' bytes moved and their blocks kept. -/
-theorem movedAt_reloc [Kraken.Labels] {a : OpenMoved} {e i e' i' : Nat} {d d' : DataMem}
+theorem movedAt_reloc [Host] {a : OpenMoved} {e i e' i' : Nat} {d d' : DataMem}
     (h : MovedAt c a e i d)
     (he : ∀ j < 24, d'.get? (fa c e' + BitVec.ofNat 64 j) = d.get? (fa c e + BitVec.ofNat 64 j))
     (hi : ∀ j < 72, d'.get? (fa c i' + BitVec.ofNat 64 j) = d.get? (fa c i + BitVec.ofNat 64 j))

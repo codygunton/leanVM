@@ -30,7 +30,7 @@ variable {H : HoldSet} {SM G : BitVec 64 → Prop} {rt : Runtime} {S : Nat} {σ 
 
 /-- **The set without `SM` is held after a call** of the runtime from `m` to `m'` that writes `G`. `hoff`: a held byte outside `SM` is off the call's stack and none
 of `G`. `hk`, `hn`: the live blocks stay live, and a new one was the runtime's or not data memory at the call. `hh`: the hole is left alone. -/
-theorem Held.after [Kraken.Labels] (h : Held H σ m.dmem) (hL : ∀ b ∈ H.L, ∀ i < b.2, ¬ SM (b.1 + BitVec.ofNat 64 i))
+theorem Held.after [Host] (h : Held H σ m.dmem) (hL : ∀ b ∈ H.L, ∀ i < b.2, ¬ SM (b.1 + BitVec.ofNat 64 i))
     (hoff : ∀ q, H.F q → ¬ SM q → ¬ scratch m S q ∧ ¬ G q) (hr : RtPostW rt S σ σ' G m m') (hk : KeepsLive σ σ')
     (hn : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone)
     (hh : HoleKept m m') : Held (H.less SM) σ' m'.dmem := by

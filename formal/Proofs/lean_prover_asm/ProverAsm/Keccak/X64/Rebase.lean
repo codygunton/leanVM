@@ -86,7 +86,7 @@ def locOk (S : SState) : Loc → Bool
   | .reg r => (S.vreg r).isSome
   | .slot o => slotIn S o
 
-variable [Kraken.Labels] {env : Env} {S T : SState} {m : MachineData}
+variable [Host] {env : Env} {S T : SState} {m : MachineData}
 
 theorem eval_envOf_fixed (env : Env) (m : MachineData) :
     ∀ s : Sym, fixedSym s = true → s.eval (envOf env m) = s.eval env
@@ -95,11 +95,11 @@ theorem eval_envOf_fixed (env : Env) (m : MachineData) :
     simp only [fixedSym, Bool.and_eq_true] at h
     simp only [Sym.eval, eval_envOf_fixed env m a h.1, eval_envOf_fixed env m b h.2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_allRegs (r : Reg64) : r ∈ allRegs := by
   cases r <;> simp [allRegs]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_of_vlookup {r : RegMm} {ls : List Sym} :
     ∀ {vs : List (RegMm × List Sym)}, vlookup r vs = some ls → (r, ls) ∈ vs
   | [], h => nomatch h
@@ -111,15 +111,15 @@ theorem mem_of_vlookup {r : RegMm} {ls : List Sym} :
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (mem_of_vlookup h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_mkLanes (f : Nat → Sym) {n j : Nat} (h : j < n) : vlaneAt (mkLanes n f) j = f j := by
   simp [vlaneAt, mkLanes, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_slotL (o : Nat) {j : Nat} (h : j < 4) : vlaneAt (slotL o) j = .load 0 (o + 8 * j) 8 := by
   simp [vlaneAt, slotL, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_of_le {ls : List Sym} {j : Nat} (h : ls.length ≤ j) : vlaneAt ls j = .lit 0 := by
   simp [vlaneAt, h]
 

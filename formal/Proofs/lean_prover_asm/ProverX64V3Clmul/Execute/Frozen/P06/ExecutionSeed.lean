@@ -104,7 +104,7 @@ def IsaTablesKept [Kraken.Labels] (σ' : RtState) (d d' : DataMem) : Prop :=
       d'.get? q = d.get? q
 
 /-- **`start`'s postcondition, with `TABLES` built after a success** (frozen text). -/
-def StartPostTables [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def StartPostTables [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (m m' : MachineData) : Prop :=
   let res := reg m .rdi
   let outp := reg m .rdx
@@ -346,7 +346,7 @@ open ProverX64V3Clmul.Shim.StartK in
 /-- **`start`'s postcondition gives the frozen one**: after a success the `Once` word of `TABLES` is `0`, and its two buffers are live. -/
 theorem startPostTables_of {S : Nat} {σ : RtState} {x : Input} {m m' : MachineData} (h : StartPostK shimRepr rt S (StartWrites (σ.tls 0)) (σ.tls 0) σ x m m') :
     StartPostTables rt S σ x m m' :=
-  let ⟨σ', h1, h2, h3, h4, h5⟩ := h
+  let ⟨σ', h1, h2, h3, h4, h5, _⟩ := h
   ⟨σ', h1, h2, h3, h4, fun hne ↦ ⟨h5.2.2.1.1, (h5.2.2.2.1 hne).1⟩⟩
 
 open ProverX64V3Clmul.Shim.StartK in
@@ -423,9 +423,9 @@ theorem seed_of (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (
   have hstart : PublishStart (rt'.withBudget libcStack) (σ.tls 0) off w.S0 x p w.bl0 w.rho w.σ0 w.H0 w.m0 := { hw.start with }
   have henv : EnvLookupSite (rt'.withBudget libcStack) (S + segRunFrame) off :=
     envLookup_once (P _ (by scode)) (P _ (by scode)) h_getenv hstart hRC (Nat.le_refl _) h3
-  refine (seed_blocks (rt := rt') (Stp := AllocationAbort) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv (Nat.le_refl _) h2 h3
+  refine (seed_blocks (rt := rt') (Stp := ProverX64V3Clmul.Runtime.AllocAbort) (Cs := ProverX64V3Clmul.Runtime.AllocAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv (Nat.le_refl _) h2 h3
     (fun _ h ↦ h) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok (.of_ready (fun _ h ↦ h) hwarm) { hw.pre with } hel (fun V d keep ↦ elems_src (rt := rt'.withBudget libcStack) { hw.pre with } hel keep) hT.2 hP).mono
-      fun st a ↦ a.imp_right fun ⟨T, r, t, ht, he⟩ ↦ ?_
+      fun st a ↦ a.imp (fun h ↦ ⟨h.1, h.2.1⟩) fun ⟨T, r, t, ht, he⟩ ↦ ?_
   obtain ⟨a1, a2, pbs, bl, a3, a4⟩ := he
   have hr : eoReadsOf (callOf (rt'.withBudget libcStack) (S + segRunFrame) σ p m) (ProverAsm.Model.End.elemsBlocks m.dmem (reg m .rdx) 0 p.decoded.witness.length) pbs =
       eoReads ⟨rt', S + segRunFrame, σ, p.decoded.witness.map Prod.fst, p.decoded.mainFrame, m⟩ pbs := by

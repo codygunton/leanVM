@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 def lArg (x : Cx) : List (Nat × BitVec 64) := [(32, BitVec.ofNat 64 x.c.start), (48, BitVec.ofNat 64 x.c.stop)]
 
 /-- **The slot not written yet**: it is as at the entry, and no byte that the claim had is unmapped. -/
-structure Fresh [Kraken.Labels] (x : Cx) (l : List (Nat × BitVec 64)) (m : MachineData) : Prop where
+structure Fresh [Host] (x : Cx) (l : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   df : m.df = false
   mem : Mem x none l m.dmem
   slot : ∀ q, x.In none .slot q → m.dmem.get? q = x.m0.dmem.get? q
@@ -35,25 +35,25 @@ structure Fresh [Kraken.Labels] (x : Cx) (l : List (Nat × BitVec 64)) (m : Mach
   rbp : reg m .rbp = Cx.fp x
 
 /-- **At the call of `__tls_get_addr`**, and after it. -/
-structure EntSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop extends Fresh x (lArg x) m where
+structure EntSt [Host] (x : Cx) (m : MachineData) : Prop extends Fresh x (lArg x) m where
   rbx : reg m .rbx = x.E.env
   r14 : reg m .r14 = x.E.view
 
 /-- **The worker's slot found**, in R14. -/
-structure SlSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop extends Fresh x ((40, x.E.fold) :: lArg x) m where
+structure SlSt [Host] (x : Cx) (m : MachineData) : Prop extends Fresh x ((40, x.E.fold) :: lArg x) m where
   rsp : rspOf m = x.B + 8#64
   rcx : reg m .rcx = x.E.run
   rbx : reg m .rbx = x.E.fold
   r14 : reg m .r14 = x.sl
 
 /-- **The slot's block asked for**: at the call of `calloc`, and after it. The scratch is an empty `Vec`. -/
-structure NewSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop extends Fresh x ((72, 8#64) :: (40, x.E.fold) :: lArg x) m where
+structure NewSt [Host] (x : Cx) (m : MachineData) : Prop extends Fresh x ((72, 8#64) :: (40, x.E.fold) :: lArg x) m where
   rbx : reg m .rbx = BitVec.ofNat 64 (4800 * x.M.group)
   r13 : reg m .r13 = 0
   r14 : reg m .r14 = x.sl
 
 /-- **The slot full** (37), with the buffer `a` and the sums `v`. -/
-structure ReadySt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m : MachineData) : Prop extends At x a ((40, x.E.fold) :: lArg x) v x.c.start m where
+structure ReadySt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m : MachineData) : Prop extends At x a ((40, x.E.fold) :: lArg x) v x.c.start m where
   rbx : reg m .rbx = x.E.fold
   r14 : reg m .r14 = x.sl
 
@@ -67,7 +67,7 @@ sym_walk wE16 := run code claimJt cuts 16 s16
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {l : List (Nat × BitVec 64)}
+variable [Host] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {l : List (Nat × BitVec 64)}
 
 theorem TOk.off24 (hx : TOk x P W T slots dst) : x.L.rowsOff = 24 := by rw [hx.hL]; rfl
 

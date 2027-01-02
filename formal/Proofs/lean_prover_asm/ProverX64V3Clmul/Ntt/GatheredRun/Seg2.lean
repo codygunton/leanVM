@@ -177,7 +177,7 @@ theorem asked_call (h : Site D y) (hG : GrowOk D y) {A : Prop} (hA : ¬ A)
   have hrdx : (reg s.data .rdx).toNat = 64 * nc.toNat := hM.rdx
   refine hc.posix trivial hA hn (Nat.le_refl _)
     (.of_sub hS.pre.2.2.2.2.1 (hr.trans (gbase_sub m0)) (by decide) hM.mid.df) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_ (fun q hq => ?_)
-    (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' st' hp _ hax hpc hsp hdf => ?_
+    (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_) fun σ' st' hp hlr hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
   · rw [hdi]
@@ -200,7 +200,7 @@ theorem asked_call (h : Site D y) (hG : GrowOk D y) {A : Prop} (hA : ¬ A)
     rw [htok, hrdx]
     exact hB _ _ ⟨a1, line, len, .inr ⟨sv, nc, a2, .inr ⟨q, rfl, hax, hw8, hal⟩⟩⟩
   · obtain ⟨a1, a2⟩ := asked σ' _ st' hp (fun _ h' => h'.elim) hpc hsp hdf
-    exact hB _ _ ⟨a1, line, len, .inr ⟨sv, nc, a2, .inl ⟨htok, hax⟩⟩⟩
+    exact hB _ _ ⟨a1, line, len, .inr ⟨sv, nc, a2, .inl ⟨htok, hax, hlr.2⟩⟩⟩
 
 /-- **Segment 2**: `LocalJob.walk` from the return of `register`, or from the borrow. -/
 theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)

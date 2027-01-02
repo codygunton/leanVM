@@ -33,12 +33,12 @@ open ProverAsm.Runtime.Fragment (sub_toNat not_apart)
 /-- What a dispatch reads and nobody writes: the statics, the words of the threads' code, the `call` slot of the job's
 vtable `vt`,
 `GLOBAL_PANIC_COUNT`. -/
-def ReadOnly [Kraken.Labels] (cell vt q : BitVec 64) : Prop :=
+def ReadOnly [Host] (cell vt q : BitVec 64) : Prop :=
   DispatchStatics cell q ∨ ThreadRo q ∨ InRange (vt + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange
       (addrOf globalPanicCountLabel) 8 q
 
 /-- **What a function's entry `m0` and its frame give a dispatch site**, for `Sd` bytes of stack a claim. -/
-structure Caller [Kraken.Labels] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : RtState) (T : Nat)
+structure Caller [Host] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches)
     (rs : List (BitVec 64 × Nat)) (entry : Int64) (m0 : MachineData) (F : BitVec 64) : Prop where
   ok : EntryOk rt S σ0 T pool wp cell sc rs (addrOf C.vt) m0
@@ -53,7 +53,7 @@ structure Caller [Kraken.Labels] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : 
 
 /-- **The runtime and the pool between two dispatches** of the function entered at `m0`: the runtime at `σ`, the
 workers' lines at `l`. -/
-structure Way [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell vt : BitVec 64) (sc : Scratches)
+structure Way [Host] (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell vt : BitVec 64) (sc : Scratches)
     (rs : List (BitVec 64 × Nat)) (m0 : MachineData) (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : DataMem) :
         Prop where
   rt : RtAt rt σ d
@@ -66,7 +66,7 @@ structure Way [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp 
 /-- **A byte that a job's claims may use** at memory `d`: data memory, none of the pool's, the runtime's or the
 workers' scratches', and not on the
 function's stack below the frame. -/
-structure JByte [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure JByte [Host] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (F : BitVec 64)
     (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop where
   mapped : (d.get? q).isSome
@@ -100,7 +100,7 @@ end
 
 public section
 
-theorem lateMem_net [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+theorem lateMem_net [Host] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {tbs : Nat → BitVec 64}
     {d : DataMem} (hT : 2 ≤ T)
     {q : BitVec 64} (hq : LateMem σ T tbs q) : BarFix.PoolNet σ T pool wp cell tbs d q := by
   rcases hq with hq | ⟨w, -, hw, hq⟩
@@ -114,7 +114,7 @@ theorem in_iff {x q : BitVec 64} {c w : Nat} (h : x.toNat + c + w ≤ 2 ^ 64) (h
   rw [Sym.inRange_iff (by rw [e]; exact h), e]
 
 section
-variable [Kraken.Labels] {C : SiteC} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat}
+variable [Host] {C : SiteC} {rt : Runtime} {S Sd : Nat} {σ0 σ : RtState} {T : Nat}
     {pool wp cell : BitVec 64} {sc : Scratches}
   {rs : List (BitVec 64 × Nat)} {entry : Int64} {m0 : MachineData} {F : BitVec 64} {l : Nat → BitVec 64 × Nat}
       {d : DataMem} {q : BitVec 64}
@@ -197,7 +197,7 @@ theorem frame {vt : BitVec 64} (W : Way rt σ0 T pool wp cell vt sc rs m0 l σ d
 
 end Way
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frW_frame (hC : C.Ok) (hq : FrW C F q) : InRange F C.fsz q := by
   obtain ⟨x, hx, hin⟩ := hq
   have hle := (hC.frW x hx).1

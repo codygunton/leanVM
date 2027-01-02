@@ -41,7 +41,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {R : List (BitVec 64 × Nat)} {δ : Nat} {m m' : MachineData} {q : BitVec 64} {pv : VecHdr}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {R : List (BitVec 64 × Nat)} {δ : Nat} {m m' : MachineData} {q : BitVec 64} {pv : VecHdr}
 
 /-- **The writes of such a fragment** are the body's own: of the `ProverState`'s sponge, below RSP, or of the fragment's words. -/
 theorem wr_mine (hE : AtEntry c) (hS : 2464 ≤ c.S) (s : Site) (hw : ∀ w ∈ s.writes, w.1 + w.2 ≤ 2408) (hrsp : rspOf m = rspOf c.m0 - 2456#64) (hq : Wr s (c.S - 2456) (balancePs c.m0) m q) :
@@ -134,9 +134,8 @@ theorem Body.sendCall {m : MachineData} {st2 : MachineState} (hB : BusCalls c.rt
   rw [List.append_nil]
   exact List.all_eq_true.mpr fun r hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, by simp⟩))
 
-omit [Host] in
 /-- The callee-saved registers at the start of a run of such calls. -/
-theorem shares_held [Kraken.Labels] (ps : BitVec 64) (m : MachineData) : ProverAsm.Transcript.X64Tier.ObserveSite.Held balanceShares balanceShares.start ps m m := by
+theorem shares_held (ps : BitVec 64) (m : MachineData) : ProverAsm.Transcript.X64Tier.ObserveSite.Held balanceShares balanceShares.start ps m m := by
   refine ⟨rfl, fun q hq ↦ ?_, fun o ho ↦ absurd ho List.not_mem_nil⟩
   simp only [balanceShares, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl

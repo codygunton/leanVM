@@ -29,7 +29,7 @@ set_option Elab.async false
 /-! ## Ghosts -/
 
 /-- The ghosts after an edge whose `σ` sets only ghosts from `39`. -/
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 39 ≤ q.1) (env : Env)
+theorem gOf_low [Host] {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, 39 ≤ q.1) (env : Env)
     {j : Nat} (hj : j < 39) : gOf σ env j = env.vars j := by
   have : σ.lookup j = none := by
     cases h : σ.lookup j with

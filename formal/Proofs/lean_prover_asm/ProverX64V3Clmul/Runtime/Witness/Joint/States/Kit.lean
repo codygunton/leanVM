@@ -44,20 +44,20 @@ end
 
 public section
 
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {L : List (BitVec 64 × Nat)} {m : MachineData} {S lo R : Nat}
+variable [Host] {G C : Label → Nat} {σ : RtState} {L : List (BitVec 64 × Nat)} {m : MachineData} {S lo R : Nat}
 
 /-! ## The image's objects -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tables_calm : ∀ t ∈ proveImageAll.tables, ∀ s ∈ busyStatics, s.1 ≠ t.1 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slots_calm : ∀ v ∈ proveImageAll.slots, ∀ s ∈ busyStatics, s.1 ≠ v.1 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem jumps_calm : ∀ j ∈ proveImageAll.jumps, (∀ s ∈ busyStatics, s.1 ≠ j.1) ∧ 4 * j.2.length ≤ 0x4000 := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tls_calm : ∀ l ∈ proveImageAll.tls, ∀ s ∈ busyStatics, s.1 ≠ l := by decide +kernel
 
 /-- A part of an object that is no static of the pool. -/

@@ -29,13 +29,13 @@ def CallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G Rel 
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) ∧ GotSlots σ' m'.dmem
 
 /-- A call into the runtime leaves that, and releases only the runtime's own memory. -/
-theorem RtPost.call [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState}
+theorem RtPost.call [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState}
     {G : BitVec 64 → Prop} {m m' : MachineData} (h : RtPost rt S σ σ' G m m') :
     CallPost rt S σ σ' G (fun _ ↦ False) m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
 /-- **A byte stays mapped** if the call does not release it. -/
-theorem CallPost.mapped [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop}
+theorem CallPost.mapped [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop}
     {m m' : MachineData} (h : CallPost rt S σ σ' G Rel m m') {p : BitVec 64} (hp : (m.dmem.get? p).isSome)
     (ho : ¬ σ.own p) (hr : ¬ Rel p) : (m'.dmem.get? p).isSome :=
   h.1.2 p (fun h ↦ h.elim ho hr) hp

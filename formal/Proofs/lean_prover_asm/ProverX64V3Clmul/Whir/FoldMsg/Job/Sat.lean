@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Whir.FoldMsg.Job.Contract
 public import ProverAsm.Witness.PlaceHost
 public import ProverAsm.Witness.Commit
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.SeqHost
 
 /-!
 # The premises of `fold_and_msg_lsb`'s job and of its two closures hold together
@@ -50,7 +51,7 @@ def fns : List Fn := [fnJ, fnT, fnB, fnA]
 def labels : List Label := [dotsOne, workerIdTlsIndexLabel, tab4L, tab2L] ++ runtimeSyms.map gotLabel
 
 theorem bytes_ok : bytes (joined fns) ≤ ProverAsm.Witness.PlaceHost.dataAt := Nat.le_trans (joined_bytes fns) (by decide +kernel)
-theorem count_ok : labels.length ≤ 2 ^ 20 := by decide +kernel
+theorem count_ok : labels.length ≤ 2 ^ 20 := by heavy_decide
 theorem own_ok : (fns.flatMap (·.own)).Nodup := by decide +kernel
 theorem apart_ok : ∀ l ∈ labels, ownOf l ∉ fns.flatMap (·.own) := by decide +kernel
 
@@ -113,11 +114,11 @@ theorem len_ok {v : Nat} : ∀ e ∈ entsM v, e.2.2.length = e.2.1 := by
 @[irreducible] def mem (v : Nat) : DataMem := storeAll {} (entsM v)
 
 /-- A machine at the chunks' closure's entry, and its arguments. -/
-def machT (v : Nat) : MachineData := { regs := { rsp := 0x2013568, rdi := 0x2000e00, rsi := 0x2000500, rdx := 0, rcx := 0x2000b00, r8 := 2, r9 := 0x2000c00 }, dmem := mem v }
+def machT (v : Nat) : MachineData := { regs := { rsp := 0x2013568, rdi := 0x2000e00, rsi := 0x2000500, rdx := 0, rcx := 0x2000b00, r8 := 2, r9 := 0x2000c00 }, dmem := mem v, fsBase := 0 }
 def argsT : TaskAt := ⟨0x2000e00, 0x2000500, 0x2000700, 0x2000800, 4, 0x2000900, 0x2000a00, true, 0x2000b00, 0x2000c00, 2, 0⟩
 
 /-- A machine at the inner closure's entry, and its arguments. -/
-def machS (v : Nat) : MachineData := { regs := { rsp := 0x2020398, rdi := 0x2000e00, rsi := 0x2000500, rdx := 0x2000b00, rcx := 2, r8 := 0x2000c00, r9 := 2 }, dmem := mem v }
+def machS (v : Nat) : MachineData := { regs := { rsp := 0x2020398, rdi := 0x2000e00, rsi := 0x2000500, rdx := 0x2000b00, rcx := 2, r8 := 0x2000c00, r9 := 2 }, dmem := mem v, fsBase := 0 }
 def argsS : StageAt := ⟨0x2000e00, 0x2000500, 0x2000700, 0x2000800, 4, 0x2000900, 0x2000b00, 0x2000c00, 2, 0⟩
 
 end
@@ -415,7 +416,7 @@ public section
 /-- **The premises hold together**: one host with the four functions' code, one memory with the job's objects, and machines at the entries of the two closures. -/
 theorem fold_sat : ∃ (h : Host) (k kt kb ka : Nat) (E : FoldEnv) (F G : ℕ → F192) (r : F192) (B : BitVec 64 → Prop) (d : DataMem) (A : TaskAt) (A' : StageAt) (m m' : MachineData),
     @Placed h WhirAccumulateMsgChunksClosure1.code k ∧ @Placed h FoldAndMsgLsbClosure0.code kt ∧ @Placed h Closure0Closure02.code kb ∧ @Placed h WhirAdjacentDots.code ka ∧
-      @FoldIn (@instLabelsOfHost h) E F G r d ∧ @FoldPlaces (@instLabelsOfHost h) E B ∧ 0 < tasksN E.half ∧ 2 ≤ E.T ∧ A.stream = true ∧ m.dmem = d ∧ m'.dmem = d ∧
+      @FoldIn h E F G r d ∧ @FoldPlaces h E B ∧ 0 < tasksN E.half ∧ 2 ≤ E.T ∧ A.stream = true ∧ m.dmem = d ∧ m'.dmem = d ∧
         @TaskPre (@instLabelsOfHost h) A F G r taskStack m ∧ @StagePre (@instLabelsOfHost h) A' F G r m' := by
   obtain ⟨k, hk⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnJ) (by simp [fns])
   obtain ⟨kt, hkt⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnT) (by simp [fns])

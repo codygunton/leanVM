@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The `mu` table's model: `eq` of the instance's first four variables. -/
 def muM (c : Call) : List LeanVM.Parameters.E := (LeanVM.Prover.eqTable (c.output.instance.take 4)).toList
@@ -53,7 +53,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem muM_length (he : Entry c) : (muM c).length = 16 := by
   have h9 := he.shape.nLog_ge
@@ -146,7 +146,7 @@ theorem vs170_bytes (he : Entry c) {g : Nat → BitVec 64} {p : BitVec 64} (hp :
   · rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
     exact .inr (inRange_of_lt _ hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem valByte_append {vs ws : List (Nat × List LeanVM.Parameters.E)} {p : BitVec 64}
     (h : ValByte (vs ++ ws) p) : ValByte vs p ∨ ValByte ws p := by
   obtain ⟨v, hv, i, hi, rfl⟩ := h
@@ -154,7 +154,7 @@ theorem valByte_append {vs ws : List (Nat × List LeanVM.Parameters.E)} {p : Bit
   · exact .inl ⟨v, hv, i, hi, rfl⟩
   · exact .inr ⟨v, hv, i, hi, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rs0_pos : ∀ q ∈ rs0, 0 < q.2 := by decide
 
 end

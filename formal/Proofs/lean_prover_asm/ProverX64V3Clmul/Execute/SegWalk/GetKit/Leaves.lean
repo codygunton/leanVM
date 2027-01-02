@@ -42,7 +42,7 @@ public section
 
 /-- **The abandoned flag set** while memory changed outside the machine's footprint too: memory
 agrees on the footprint but the flag, which holds `1`. -/
-theorem held_abandon [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+theorem held_abandon [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
     {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
     {tb : Option GPowHdr} (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d d')
     (hs : ∀ p, Foot sa h s pg pgt ga n gh tb p → ¬ InRange (sa + 264#64) 1 p →
@@ -78,7 +78,7 @@ variable [Host] {k : Nat} {X : PCtx} {fr : List (Nat × Nat)} {os : List Nat} {b
 
 omit [Host] in
 /-- **The word's ghosts kept** across an edge whose new ghosts are none of `24`, `25`, `26`. -/
-theorem OWAt.over [Kraken.Labels] {g : Nat → BitVec 64} (h : OWAt b X g)
+theorem OWAt.over [Host] {g : Nat → BitVec 64} (h : OWAt b X g)
     {σ : List (Nat × Sym)}
     (hσ : σ.lookup 24 = none ∧ σ.lookup 25 = none ∧ σ.lookup 26 = none) {env : Env}
     (hv : env.vars = g) : OWAt b X (gOf σ env) := by
@@ -87,7 +87,7 @@ theorem OWAt.over [Kraken.Labels] {g : Nat → BitVec 64} (h : OWAt b X g)
 
 omit [Host] in
 /-- **The word's ghosts kept** across a call whose new ghosts and results are none of them. -/
-theorem OWAt.overC [Kraken.Labels] {g : Nat → BitVec 64} (h : OWAt b X g)
+theorem OWAt.overC [Host] {g : Nat → BitVec 64} (h : OWAt b X g)
     {σ : List (Nat × Sym)}
     (hσ : σ.lookup 24 = none ∧ σ.lookup 25 = none ∧ σ.lookup 26 = none) {env : Env}
     (hv : env.vars = g) {d2 : MachineData} : OWAt b X (gC σ [] [] env d2) := by

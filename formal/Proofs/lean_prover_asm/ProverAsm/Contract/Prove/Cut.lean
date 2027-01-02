@@ -24,7 +24,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 /-! ## The ends -/
 
 /-- The exit of a refused allocation: `raw_vec::handle_error` with a layout, or `handle_alloc_error`. -/
-def RefusedExit [Kraken.Labels] (st : MachineState) : Prop := VecExit st ∨ BoxExit st
+def RefusedExit [Host] (st : MachineState) : Prop := VecExit st ∨ BoxExit st
 
 /-- The allocation that a direct or a GOT call names, with the answers that are a refusal: `posix_memalign` a code in EAX that is not `0`, each other one the pointer `0`. -/
 def allocOf : List (Label × Label × (BitVec 64 → Prop)) :=
@@ -59,12 +59,12 @@ def stageOf [Host] (F : List Directive) (k lo hi : Nat) : Stage where
 
 /-- Whether a directive takes an allocation's address as data, in any register or place. -/
 def takesAlloc : Directive → Bool
-  | .instr (.regular _ _ (.mov _ (.regOrMem (.mem ⟨_, _, .sub (.label l) _⟩)))) => (allocOf.lookup l).isSome
+  | .instr (.regular _ _ (.mov _ (.regOrMem (.mem ⟨_, _, .sub (.label l) _, _⟩)))) => (allocOf.lookup l).isSome
   | _ => false
 
 /-- The register and the name of a directive that loads a named word into a register, as `movq calloc@GOTPCREL(%rip), %r15`. -/
 def loads : Directive → Option (Reg64 × Label)
-  | .instr (.regular _ _ (.mov (.reg (.low r _)) (.regOrMem (.mem ⟨_, _, .sub (.label l) _⟩)))) => some (r, l)
+  | .instr (.regular _ _ (.mov (.reg (.low r _)) (.regOrMem (.mem ⟨_, _, .sub (.label l) _, _⟩)))) => some (r, l)
   | _ => none
 
 /-- **The calls of an allocation through a register**, each with its directive and the allocation: the register's nearest load before the call, in the order of the text, is the allocation's address.

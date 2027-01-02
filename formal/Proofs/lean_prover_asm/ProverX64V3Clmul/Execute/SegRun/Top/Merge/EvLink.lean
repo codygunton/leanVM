@@ -58,7 +58,7 @@ theorem low8_and (x y : BitVec 64) : low .W8 (BinOp.apply .and .W8 x y) = low .W
   BitVec.setWidth_setWidth_of_le _ (show 8 ≤ 64 by decide)
 
 section
-variable [Kraken.Labels] {E0 : Env}
+variable [Host] {E0 : Env}
 
 /-- **The second cell's test** (`test %cl, %cl`). -/
 theorem cond_flag {lo hi b : Nat} {r : Bool} (h160 : (Sym.load 0 168 4).eval E0 = BitVec.ofNat 64 lo)

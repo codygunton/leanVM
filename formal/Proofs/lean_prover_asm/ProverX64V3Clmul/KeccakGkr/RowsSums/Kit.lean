@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A claim `c`, entered at `m0` with `S` bytes of stack, `fsz` of them (with the word that a call pushes) for the frame, its worker's block `tb`. -/
 structure Cx where
@@ -106,7 +106,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {x : Cx}
+variable [Host] {x : Cx}
 
 theorem Regs.of {A : Cut2} {ros wos : List (Nat × Nat)} (h : regsC x.fsz A ros wos = true) {g : Nat → BitVec 64}
     (hr : ∀ p ∈ ros, Obj x (g p.1) p.2) (hw : ∀ p ∈ wos, WObj x (g p.1) p.2)
@@ -277,7 +277,7 @@ theorem fresh (hR : Regs x A g) (h : Good x) (hf : Fixed x.m0 x.fsz g) {d : Mach
   ⟨fun i hi ↦ hk _ (hm.2 i hi), hm.1, fun _ _ _ hne hb2 hor ↦ hR.apart' h hf hne.symm hb hb2 hor, ho.1, fun hr i hi ↦ .inl (ho.2 hr i hi)⟩
 
 /-- **A leaf's writes** are in the frame, below the return address, or in the new regions. -/
-theorem lim (hR : Regs x A g) (h : Good x) (hf : Fixed x.m0 x.fsz g) {k : Nat} [Host] {d : MachineData} {lim : List (Nat × Nat × Nat)}
+theorem lim (hR : Regs x A g) (h : Good x) (hf : Fixed x.m0 x.fsz g) {k : Nat} {d : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ x.fsz) ∨ (0 < q.1 ∧ q.1 ∉ A.ro ∧ ∀ v m, A.rs[q.1]? = some (v, m) → q.2.2 ≤ m)) {a : BitVec 64}
     (ha : InLim (A.envAt k g d) lim a) : scratch x.m0 x.S a ∨ x.Own a := by
   obtain ⟨q, hq, b, sz, hr, h1, h2⟩ := ha

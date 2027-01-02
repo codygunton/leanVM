@@ -53,7 +53,7 @@ def Out (q : BitVec 64) : Prop := ¬ (x.Fr q ∨ x.Rd q)
 end Fx
 
 /-- **What the call finds.** -/
-structure Ok [Kraken.Labels] (x : Fx) : Prop where
+structure Ok [Host] (x : Fx) : Prop where
   stk : StackOk x.m0 x.S
   room : x.F ≤ x.S
   al : (rspOf x.m0).toNat % 16 = 8
@@ -63,7 +63,7 @@ structure Ok [Kraken.Labels] (x : Fx) : Prop where
   rd : ∀ q, x.Rd q → ¬ HeapBase x.σ0 x.m0 x.gv q ∧ ¬ x.St q
 
 /-- **The heap at a state**: the function holds the blocks `new`. -/
-def Hp [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
+def Hp [Host] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   (∃ σ, Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d) ∧ d.df = false
 
 /-- `n` bytes from `b` of the bytes `X`. -/
@@ -167,7 +167,7 @@ theorem Part.apart {c : BitVec 64 × Nat} (hc : NoWrap c.1 c.2) {o o' n n' : Nat
   omega
 
 section
-variable [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
+variable [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
 
 theorem Ok.rsp (h : Ok x) : x.S ≤ (rspOf x.m0).toNat ∧ (rspOf x.m0).toNat + 8 ≤ 2 ^ 64 := ⟨h.stk.1, h.stk.2.1⟩
 
@@ -198,7 +198,7 @@ theorem Ok.fb (h : Ok x) {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) : (g 17
   have := (g 17).isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's base, as an address. -/
 theorem base_eq {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) : g 17 = rspOf x.m0 - BitVec.ofNat 64 x.F := by
   rw [← hf.base, BitVec.add_sub_cancel]
@@ -273,7 +273,7 @@ theorem Hp.live (h : Hp x new d) (hx : Ok x) {q : BitVec 64} (hq : Live x new q)
 
 variable {L : Lay} {rd rb ow : List (Nat × Nat)} {A B : Cut2} {g : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Shape.get (hs : Shape L rd rb ow B) {r : Nat} {b : BitVec 64} {n : Nat} (hr : r ≠ 0) (hb : (B.regions g)[r]? = some (b, n)) :
     (r ∈ B.ro ∧ r ∉ B.born ∧ ∃ p ∈ L.ro ++ rd, b = g p.1 ∧ n = p.2) ∨ (r ∈ B.ro ∧ r ∈ B.born ∧ ∃ p ∈ rb, b = g p.1 ∧ n = p.2) ∨
       (∃ i p, r = (L.ro ++ rd ++ rb).length + 1 + i ∧ r ∉ B.ro ∧ r ∈ B.born ∧ ow[i]? = some p ∧ b = g p.1 ∧ n = p.2) := by
@@ -334,12 +334,12 @@ theorem Shape.regs (hs : Shape L rd rb ow B) (hF : L.F = x.F) (hal : ∀ o ∈ L
       · exact absurd (by rw [ei, ei', hl]) hne
       · have := hpw i' i l2 l1 hl; rw [f, f'] at this; exact sym this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Other blocks may come. -/
 theorem Regs.more (h : Regs x A new g) {new' : List (BitVec 64 × Nat)} (hs : ∀ c ∈ new, c ∈ new') : Regs x A new' g :=
   { h with get := fun r b n hr hb ↦ (h.get r b n hr hb).imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, h2.imp_right fun ⟨c, hc, hp⟩ ↦ ⟨c, hs c hc, hp⟩⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region besides the frame. -/
 theorem Regs.live (h : Regs x A new g) {r : Nat} {b : BitVec 64} {n : Nat} (hr : r ≠ 0) (hb : (A.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     Live x new (b + BitVec.ofNat 64 i) := by
@@ -348,7 +348,7 @@ theorem Regs.live (h : Regs x A new g) {r : Nat} {b : BitVec 64} {n : Nat} (hr :
   · exact .inr (.inl (h i hi))
   · exact .inr (.inr ⟨c, hc, h.in_ hi⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Regs.frame (h : Regs x A new g) {b : BitVec 64} {n : Nat} (hb : (A.regions g)[0]? = some (b, n)) : b = g 17 ∧ n = x.F + 8 := by
   rw [Cut.regions_get, h.fr] at hb
   simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb

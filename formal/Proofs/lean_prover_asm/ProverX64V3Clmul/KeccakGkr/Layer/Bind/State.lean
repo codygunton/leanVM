@@ -60,7 +60,7 @@ def Low (q : BitVec 64) : Prop := InRange (c.base - BitVec.ofNat 64 c.n1) c.n1 q
 /-- The bytes that `bind` writes, but its blocks'. -/
 def W (q : BitVec 64) : Prop := scratch c.m (bindStack c.S) q ∨ InRegions c.a.own q
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions of the call that no callee takes. -/
 def statics : List Region := stackRegion c.m (bindStack c.S) :: c.a.extra ++ [(c.a.ps, psSize), (addrOf tabLabel, 16)]
@@ -71,7 +71,7 @@ def Pre : Prop := BindPre c.rt c.S c.σ c.a c.sponge c.proof c.openings c.h c.cs
 end Call
 
 /-- **The memory `d` of the run from `c`**, the runtime at `σ`. -/
-structure Mem [Kraken.Labels] (c : Call) (sp : Sponge) (pf : List UInt8) (pv hq : VecHdr) (pts : List E) (σ : RtState) (d : DataMem) : Prop where
+structure Mem [Host] (c : Call) (sp : Sponge) (pf : List UInt8) (pv hq : VecHdr) (pts : List E) (σ : RtState) (d : DataMem) : Prop where
   tr : Trade c.rt c.W c.old (pv.block 1 ++ hq.block f192Bytes) c.σ c.m.dmem σ d
   ps : ProverStateAt σ d c.a.ps sp pf c.openings { c.h with proof := pv }
   gr : sp.ground = none
@@ -86,9 +86,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem esBytes_length : ∀ xs : List E, (xs.flatMap E.toBytes).length = 24 * xs.length
   | [] => rfl
   | x :: xs => by
@@ -146,7 +146,7 @@ structure Geo (c : Call) : Prop where
   point : ∀ x ∈ c.hp.block f192Bytes, ∀ y ∈ (c.a.ps, psSize) :: c.h.blocks, Apart x.1 x.2 y.1 y.2
   tab : ∀ r ∈ stackRegion c.m (bindStack c.S) :: c.a.own, Apart (addrOf tabLabel) 16 r.1 r.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_symm {r b : Region} (h : Apart r.1 r.2 b.1 b.2) : Apart b.1 b.2 r.1 r.2 := by unfold Apart at h ⊢; omega
 
 theorem Call.Pre.geo (P : c.Pre) : Geo c := by
@@ -181,7 +181,7 @@ theorem Call.Pre.geo (P : c.Pre) : Geo c := by
   · simp only [List.mem_append, List.mem_cons] at hr ⊢
     tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks that may be given back are live at the entry. -/
 theorem given_sub {b : Region} (hb : b ∈ c.old) : b ∈ c.h.blocks ++ c.hp.block f192Bytes := by
   simp only [Call.old, given, List.mem_append] at hb ⊢
@@ -239,7 +239,7 @@ theorem Call.Pre.w_static (P : c.Pre) {q : BitVec 64} (hq : c.W q) :
     exact ⟨_, List.mem_cons_self, P.stk_iff.mpr (by omega)⟩
   · exact ⟨r, List.mem_cons_of_mem _ hr, hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem live_ne {σ : RtState} {d : DataMem} (hla : LiveApart σ d) {x y : Region} (hx : x ∈ σ.live) (h : Apart x.1 x.2 y.1 y.2) : x ≠ y := by
   rintro rfl
   have := (hla.2.2 x hx).2.2.2.2.1
@@ -291,7 +291,7 @@ theorem Mem.apart (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) {r : Region} (hr 
     · exact P.geo.blocks r hr b (List.mem_append_left _ hb)
   · exact hn (List.mem_append_right _ hb)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The point where its bytes did not change. -/
 theorem PointAt.keep {pa : BitVec 64} {X : BitVec 64 → Prop} (h : PointAt σ d pa hq pts) (hs : SameOutside d d' X) (hl : ∀ b ∈ hq.block f192Bytes, b ∈ σ'.live)
     (hm : ∀ b ∈ hq.block f192Bytes, Mapped d' b.1 b.2) (hX : ∀ q, X q → ¬ InRange pa vecSize q ∧ ¬ InRegions (hq.block f192Bytes) q) :

@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The scratch's table's and pads' blocks. -/
 def tbBl (g : Nat → BitVec 64) : Region := (g 78, 8 * (g 77).toNat)
@@ -61,7 +61,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
     LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
 

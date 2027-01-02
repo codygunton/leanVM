@@ -45,7 +45,7 @@ theorem SegCall.addOwn {Z : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)} (h
 
 theorem HeldIn.addOwn {Z H : BitVec 64 → Prop} (h : HeldIn Z σ m σ' H) : HeldIn Z (σ.addOwn U) m (σ'.addOwn U) H := fun q hq ↦ (h q hq).addOwn
 
-variable [Kraken.Labels] {tb cell pool wp buf : BitVec 64} {off unit cap T : Nat} {sc : Scratches} {H : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)}
+variable [Host] {tb cell pool wp buf : BitVec 64} {off unit cap T : Nat} {sc : Scratches} {H : BitVec 64 → Prop} {L : List (BitVec 64 × Nat)}
 
 theorem SegReads.addOwn {Z : BitVec 64 → Prop} (h : SegReads Z σ m L) : SegReads Z (σ.addOwn U) m L := fun q hq ↦ (h q hq).imp_left fun h ↦ h.addOwn
 

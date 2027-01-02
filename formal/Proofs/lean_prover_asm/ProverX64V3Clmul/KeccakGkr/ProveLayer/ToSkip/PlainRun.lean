@@ -27,7 +27,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData} {G : BitVec 64 → Prop} {r : Nat}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData} {G : BitVec 64 → Prop} {r : Nat}
   {dr : List (Nat × Nat)}
 
 /-- **The run across a stretch that keeps the caller's bytes** but `G`, bytes of blocks that the run held. A new block has none of the kept bytes and none of the stack's. -/

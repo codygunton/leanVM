@@ -141,7 +141,7 @@ theorem Words0.congr {P : Ptrs1} (h : Words0 a m0 P m) (hd : Same (FrB m0 words0
   ⟨fwSame hd (by decide) h.1, fwSame hd (by decide) h.2, fwSame hd (by decide) h.3, fwSame hd (by decide) h.4, fwSame hd (by decide) h.5, fwSame hd (by decide) h.6,
     fwSame hd (by decide) h.7⟩
 
-theorem Words1.congr [Kraken.Labels] (h : Words1 a m0 m) (hd : Same (FrB m0 words1R) m.dmem m'.dmem) : Words1 a m0 m' :=
+theorem Words1.congr [Host] (h : Words1 a m0 m) (hd : Same (FrB m0 words1R) m.dmem m'.dmem) : Words1 a m0 m' :=
   ⟨fwSame hd (by decide) h.1, fwSame hd (by decide) h.2, fwSame hd (by decide) h.3⟩
 
 theorem Words3.congr {P : Ptrs2} {x : LayerState} (h : Words3 a m0 P x m) (hx : x.rs.length ≤ a.claim.point.length) (hd : Same (FrB m0 words3R) m.dmem m'.dmem)
@@ -216,7 +216,7 @@ theorem TableOk.congr {h : Bool} {tw : TailStateW} {pads : Array WRow} (H : Tabl
   padRows := rowsSame hp H.padRows fun _ hi ↦ inRange_at hi
 
 /-- **The frame's bytes off what a stretch writes**: from the kit's state, whose ranges `dr` are the code's offsets and `16`. -/
-theorem LSt.sameFr [Kraken.Labels] {c : LCall} (h0 : c.m0 = m0) {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {σ : RtState}
+theorem LSt.sameFr [Host] {c : LCall} (h0 : c.m0 = m0) {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {σ : RtState}
     (h : LSt c.dc r X dr m σ m') (hR : (R.all fun ab ↦ decide (ab.2 + 16 ≤ 74480) && dr.all fun cd ↦ decide (ab.2 + 16 ≤ cd.1) || decide (cd.2 ≤ ab.1 + 16)) = true) :
     Same (FrB m0 R) m.dmem m'.dmem := by
   subst h0
@@ -230,7 +230,7 @@ theorem LSt.sameFr [Kraken.Labels] {c : LCall} (h0 : c.m0 = m0) {r : Nat} {X : B
   omega
 
 /-- The caller's bytes of the kit's state. -/
-theorem LSt.sameX [Kraken.Labels] {c : DispKit.DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {σ : RtState} (h : LSt c r X dr m σ m') : Same X m.dmem m'.dmem :=
+theorem LSt.sameX [Host] {c : DispKit.DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {σ : RtState} (h : LSt c r X dr m σ m') : Same X m.dmem m'.dmem :=
   fun q hq ↦ (h.keep q hq).1
 
 end

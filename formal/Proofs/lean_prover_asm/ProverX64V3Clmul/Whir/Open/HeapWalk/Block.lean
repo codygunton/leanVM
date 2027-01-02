@@ -19,28 +19,28 @@ open ProverAsm.Runtime hiding setAt byteOf
 public section
 
 section
-variable [Kraken.Labels] {x : Fx} {new kp : List (BitVec 64 × Nat)} {d d' : MachineData} {p : BitVec 64} {N n : Nat} {F : Nat → Nat} {W : BitVec 64 → Prop}
+variable [Host] {x : Fx} {new kp : List (BitVec 64 × Nat)} {d d' : MachineData} {p : BitVec 64} {N n : Nat} {F : Nat → Nat} {W : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The numbers after a step that writes none of their block.** -/
 theorem _root_.ProverX64V3Clmul.Whir.Open.Has.keep (h : Has n F p d) (hs : Same x new d.dmem d'.dmem W) (hc : (p, 8 * N) ∈ new) (hn : n ≤ N) (hW : ∀ q, InRange p (8 * N) q → ¬ W q) : Has n F p d' :=
   h.same fun i hi ↦ hs _ (.inr (.inr ⟨_, hc, inRange_lt (a := p) (by show i < 8 * N; omega)⟩)) (hW _ (inRange_lt (by omega)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add16 (b : BitVec 64) : b + BitVec.ofNat 64 8 + 8#64 = b + BitVec.ofNat 64 16 := shift_add b 8 8
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A number moved. -/
 theorem word_moved {d d' : DataMem} {a b : BitVec 64} (h : ∀ i < 8, d'.get? (b + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : wordOf d' b 8 = wordOf d a 8 := by
   unfold wordOf
   congr 1
   exact List.map_congr_left fun i hi ↦ by rw [h i (List.mem_range.mp hi)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word in memory, as a load reads it. -/
 theorem word_at {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) : word d a = v := ProverAsm.Commit.X64.word_of_bytes fun _ hi ↦ ChunkWalk.byte_of_word h rfl hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No range is written. -/
 theorem noW {env : Env} {q : BitVec 64} : ¬ InLim env [] q := fun ⟨_, h, _⟩ ↦ by cases h
 

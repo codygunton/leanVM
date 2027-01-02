@@ -21,21 +21,21 @@ open ProverX64V3Clmul.Runtime.StdioEprint (code entryLabel)
 `OS_FUNCTIONS` and, for a thread that had no id, in its id and the counter of the ids; the live blocks and the hole are as before, and `stderr` is free again (`EprintPost`). At the stop the execution has made the failed call: an error other than `EINTR` and `EBADF`, or
 `0` bytes written (`StderrAt`). In the last end a `write` has no return, or `EINTR` comes for ever (`EprintStuck`).
 
-**Premises.** The code of `__eprint` and of the functions that write (`WriterCode`) is placed; the contracts of `write`, of `__errno_location` (`WriteCalls`) and of `__tls_get_addr`, and those of the functions that print the message's arguments (`ArgOk`); and at the entry
+**Premises.** The execution is that of the host's thread (its FS base is `Host.tp`); the code of `__eprint` and of the functions that write (`WriterCode`) is placed; the contracts of `write`, of `__errno_location` (`WriteCalls`) and of `__tls_get_addr`, and those of the functions that print the message's arguments (`ArgOk`); and at the entry
 the message and the free lock (`EprintPre`).
 
 **No bound on `EINTR` is assumed**, nor that each `write` returns. A library that gives `EINTR` twice in a row has no such bound (`Retries`, `no_retries_of_repeat`). The third end covers these runs. -/
 def diagnosticReturnFrame : Prop :=
   ∀ [Host] {rt : Runtime} {S S0 S1 Sa k kf ks ka ki : Nat} {σ : RtState} {tb e T A : BitVec 64} {ps : List FmtPiece} {xs : List Arg} {m : MachineData} {r : Nat → MachineState} {p : Nat},
     112 + S0 ≤ S → 112 + Sa ≤ S0 → 112 + S1 ≤ Sa → NativeRustcX64.Placed code k → WriterCode kf ks ka ki →
-    TlsGetAddrSpec rt S0 tb → PltJmp "__tls_get_addr" → Trace r → WriteCalls rt (CallThen r) (fun _ _ _ _ ↦ True) S1 e →
+    TlsGetAddrSpec rt S0 tb → PltJmp "__tls_get_addr" → Trace r → (r 0).data.fsBase = Host.tp → WriteCalls rt (CallThen r) (fun _ _ _ _ ↦ True) S1 e →
     Shape A ps xs → (∀ x ∈ xs, ArgOk rt (CallThen r) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e x) → EprintPre rt S σ tb (message T A ps xs) m →
     r p = ⟨m, Kraken.label! entryLabel⟩ →
     (∃ j, p < j ∧ BackFrom m (r j) ∧ EprintPost rt S σ tb m (r j).data) ∨ (∃ j, StderrAt r p e j) ∨ ∃ i, p ≤ i ∧ EprintStuck r e i
 
 theorem diagnosticReturnFrame_holds : Deployment.C12.Target.diagnosticReturnFrame := by
-  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hS hS0 hSa hp hC htls hplt ht W hM hxs E h0
-  exact eprint_ends ht hS hS0 hSa hp hC htls hplt W hM hxs E h0
+  intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hS hS0 hSa hp hC htls hplt ht hb W hM hxs E h0
+  exact eprint_ends ht hb hS hS0 hSa hp hC htls hplt W hM hxs E h0
 
 end
 

@@ -32,7 +32,7 @@ attribute [local irreducible] claimsAfter openClaims openPowers equalBlocks
 @[expose] public section
 
 /-- **Directive 2568**: pattern `j` at `q + 120 j` gets the claim, the `Vec` of its claims has room. -/
-structure AtRoom [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtRoom [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (i : Nat) (b q : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] (midTerms a i) (claimsAfter a (i + 1)).2.1.toList (claimWords a pw i) m
   vec : VecOfAt m.dmem (ofr m0 5296) q 120 8 (PatternAt m.dmem) (pats a i)
@@ -51,7 +51,7 @@ variable [Host] {rt : Runtime} {S S0 Sr : Nat} {σ σ' σ'' : RtState} {T : Nat}
 
 local notation "Built'" => Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw
 
-theorem usize_label : ProverX64V3Clmul.Runtime.GrowOneVerifier.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+theorem usize_label : ProverX64V3Clmul.Runtime.GrowOneVerifier.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
 
 /-- **The `Vec` of pattern `j`'s claims**, and the blocks of it and of the patterns' buffer. -/
 theorem _root_.ProverAsm.Whir.Open.Built.claims_vec (B : Built' σ' own x Te F more m) (hv : VecOfAt m.dmem (ofr m0 5296) q 120 8 (PatternAt m.dmem) Te.patterns) (hj : j < Te.patterns.length) :

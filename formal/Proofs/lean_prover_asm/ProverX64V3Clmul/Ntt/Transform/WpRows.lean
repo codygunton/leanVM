@@ -66,9 +66,9 @@ theorem lane_of_bytes {d : DataMem} {a : BitVec 64} {v : K} (h : BytesAt d a v.t
   rw [hw, UInt64.ofNat_toNat]
 
 section
-variable [Kraken.Labels] {c : Call} {s : Nat} {inP : Bool} {d d' : DataMem}
+variable [Host] {c : Call} {s : Nat} {inP : Bool} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The window's words as the model's buffer, from their bytes. -/
 theorem Call.winBuf_of {f : ProverAsm.Model.Ntt.Buf} {r l : Nat}
     (h : BytesAt d (c.wordAddr r l) (f (c.a.firstRow + r) l).toBytes) :
@@ -138,7 +138,7 @@ theorem Call.SrcRows.layers (h : c.SrcRows s inP d) (hp : Pre c) (hl : c.LayerOk
     show (c.a.lane l).getD (c.a.firstRow + _ - c.a.firstRow) 0 = _
     rw [Nat.add_sub_cancel_left]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's bytes in memory that keeps the window. -/
 theorem Call.word_keep {r l : Nat} {bs : List UInt8} (h8 : bs.length = 8) (hr : r < c.a.windowRows)
     (hl : l < c.a.numNtts) (h : BytesAt d (c.wordAddr r l) bs)
@@ -152,12 +152,12 @@ theorem Call.word_keep {r l : Nat} {bs : List UInt8} (h8 : bs.length = 8) (hr : 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hx ⊢
   exact (hs _ (by omega)).trans hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A field element is 8 bytes. -/
 theorem lane_length (v : K) : v.toBytes.length = 8 := by
   simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The rows in memory that keeps the window.** -/
 theorem Call.RowsAt.keep (h : c.RowsAt s d)
     (hs : ∀ b < 8 * (c.a.windowRows * c.a.numNtts), d'.get? (c.a.w + BitVec.ofNat 64 b) =
@@ -174,7 +174,7 @@ theorem Call.SrcRows.keep (h : c.SrcRows s inP d) (hp : Pre c)
     exact ⟨h1, fun r hr l hl => Call.word_keep (lane_length _) (Nat.lt_of_lt_of_le hr hp.window_blocks.2.2.1) hl
       (h2 r hr l hl) hs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes read at an address that holds them. -/
 theorem bytesOf_at {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
     NativeRustcX64.bytesOf d a bs.length = bs := by

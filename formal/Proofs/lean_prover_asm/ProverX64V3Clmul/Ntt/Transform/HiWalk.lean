@@ -74,7 +74,7 @@ sym_walk wInlP := run AdditiveNttF64Transform.code jt inlCuts 1903 inlSite.retS
 public section
 
 /-- **The walks of the inline loop.** -/
-def inlCode [Kraken.Labels] : HoCode AdditiveNttF64Transform.code inlSite where
+def inlCode [Host] : HoCode AdditiveNttF64Transform.code inlSite where
   jt := jt
   cuts := inlCuts
   sP := wInlH.S0

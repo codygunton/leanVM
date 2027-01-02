@@ -71,7 +71,7 @@ theorem elems_blocks {d : DataMem} :
 /-! ## The runtime's blocks, permuted -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
 
 theorem RtIn.perm {nb nb' : List HeapBlock} {d : MachineData} (h : RtIn Tb rt σ0 m0 nb d)
     (hp : nb.Perm nb') : RtIn Tb rt σ0 m0 nb' d := by

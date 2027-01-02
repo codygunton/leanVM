@@ -127,7 +127,7 @@ theorem stackFrame_step {m0 st st' : MachineData} {E : Env} (hF : StackFrame m0 
     omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_none {σ : List (Nat × Sym)} {E : Env} {j : Nat} (h : σ.lookup j = none) :
     gOf σ E j = E.vars j := by

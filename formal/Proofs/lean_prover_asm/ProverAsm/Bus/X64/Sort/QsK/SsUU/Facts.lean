@@ -55,7 +55,7 @@ theorem lexLe_key {x y : T} (hx : x.2 < 2 ^ 64) (hy : y.2 < 2 ^ 64) : LexLe x y 
       omega
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) (σc : RtState)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) (σc : RtState)
   (pre cur : List T)
 
 /-- `cur`'s address. -/
@@ -127,7 +127,7 @@ def PRp (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     ∃ p0 R SL, RPres m0 cur g d p0 R ∧ SL.Perm (srcL cur) ∧ (SL.Pairwise fun x y => keyUU x ≤ keyUU y) ∧
       EAt d (sp m0) SL
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Pres`'s right half. -/
 theorem Pres.r {g : Nat → BitVec 64} {d : MachineData} {p0 : Nat} {L R : List T} (h : Pres m0 cur g d p0 L R) :
     RPres m0 cur g d p0 R :=

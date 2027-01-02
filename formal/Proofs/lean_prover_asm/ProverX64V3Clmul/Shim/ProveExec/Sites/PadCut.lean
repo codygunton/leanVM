@@ -97,7 +97,7 @@ def padObjs : List Obj := .cell (inTaskDtpoffLabel, 1) :: .static (topologyLabel
 
 /-- **What the pad tail's `memset`s need** at the state `m`, for `n` words at `base`: the runtime at `σ` with `S + 8` bytes of stack; the frame's first
 2208 bytes; the job's words in it (`pad_frame`); the slice, off the stack and the runtime. -/
-structure PadAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop where
+structure PadAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (base : BitVec 64) (n : Nat) (m : MachineData) : Prop where
   rt : RtPre rt (S + 8) σ m
   align : (rspOf m).toNat % 16 = 0
   df : m.df = false
@@ -114,12 +114,12 @@ structure PadAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (base : 
   off : ∀ q, InRange base (8 * n) q → ¬ scratchRet m (S + 8) q ∧ ¬ σ.own q
 
 /-- The frame's first 2208 bytes and the slice are not the runtime's, and none of `padObjs`. -/
-def PadOff [Kraken.Labels] (σ : RtState) (tb base : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
+def PadOff [Host] (σ : RtState) (tb base : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
   ∀ q, InRange (rspOf m) 2208 q ∨ InRange base (8 * n) q → ¬ σ.own q ∧ ∀ o ∈ padObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q
 
 /-- **A process with no pool and `TOPOLOGY` not detected** at the pad tail: the image `I`, the dispatcher's thread-locals at `tb` and its scratch's line
 (`ColdAt`), the `Once` word as the image holds it, and the stack off the image and the line. -/
-structure PadCold [Kraken.Labels] (I : Image) (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat)
+structure PadCold [Host] (I : Image) (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat)
     (m : MachineData) : Prop where
   cold : ColdAt I rt σ tb off line m
   once : ProverAsm.Runtime.WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3
@@ -186,7 +186,7 @@ private theorem frame_scr {m : MachineData} {S j : Nat} (h : StackOk m (S + 8)) 
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n T : Nat} {σ σ' : RtState} {tb base : BitVec 64} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S n T : Nat} {σ σ' : RtState} {tb base : BitVec 64} {m m' : MachineData}
 
 /-- **The stretch keeps what the pad tail needs.** -/
 theorem PadAt.pass (h : PadAt rt S σ base n m) (hoff : PadOff σ tb base n m) (hr : rspOf m' = rspOf m) (hdf : m'.df = false)
@@ -244,22 +244,22 @@ theorem topo_map {d : DataMem} (h : TopologyAt T d) : Mapped d (addrOf topologyL
     rwa [show addrOf topologyLabel + 16#64 + BitVec.ofNat 64 (i - 16) = addrOf topologyLabel + BitVec.ofNat 64 (16 + (i - 16)) from
       ProverAsm.Runtime.add_ofNat_add _ 16 _, show 16 + (i - 16) = i by omega] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Areas that share no byte are apart. -/
 private theorem apart_of {a b : BitVec 64} {i j : Nat} (ha : NoWrap a i) (hb : NoWrap b j) (hi : 0 < i) (hj : 0 < j)
     (h : ∀ q, InRange a i q → ¬ InRange b j q) : Apart a i b j :=
   apart_of_off ha hb hi hj fun _ ht hq => h _ (ProverAsm.Runtime.inRange_add ht) hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem noWrap_one (a : BitVec 64) : NoWrap a 1 := by
   unfold NoWrap
   have := a.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem inTask_pad : Obj.cell (inTaskDtpoffLabel, 1) ∈ padObjs := List.mem_cons_self
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem inTask_mem : Obj.cell (inTaskDtpoffLabel, 1) ∈ setupObjs := by decide +kernel
 
 end
@@ -434,7 +434,7 @@ theorem pad_count (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (
 
 omit [Host] in
 /-- The runtime's state stays where memory is the same. -/
-theorem rtAt_same [Kraken.Labels] {rt : Runtime} {σ : RtState} {d d' : DataMem} (h : RtAt rt σ d) (hs : ∀ q, d'.get? q = d.get? q) : RtAt rt σ d' :=
+theorem rtAt_same [Host] {rt : Runtime} {σ : RtState} {d d' : DataMem} (h : RtAt rt σ d) (hs : ∀ q, d'.get? q = d.get? q) : RtAt rt σ d' :=
   ⟨rt.inv_frame σ _ _ h.1 fun q _ => hs q, LiveApart.of_kept h.2.1 fun q hq => by rw [hs q]; exact hq,
     GotSlots.of_sameOutside h.2.2 (W := fun _ => False) (fun q _ => hs q) fun _ _ _ _ hf => hf⟩
 
@@ -449,7 +449,7 @@ private theorem done_regs : ∀ r ∈ [Reg64.rbp, .r12, .r13], r ∈ setupRegs �
 
 omit [Host] in
 /-- `TOPOLOGY` outlasts the store to `IN_TASK`. -/
-theorem topo_task [Kraken.Labels] {I : Image} {T : Nat} {tb : BitVec 64} {d d' : DataMem} (hl : ImageLink I tb) (hI : setupImage.Sub I) (hT : TopologyAt T d)
+theorem topo_task [Host] {I : Image} {T : Nat} {tb : BitVec 64} {d d' : DataMem} (hl : ImageLink I tb) (hI : setupImage.Sub I) (hT : TopologyAt T d)
     (hso : SameOutside d d' (InRange (tb + addrOf inTaskDtpoffLabel) 1)) : TopologyAt T d' := by
   have key : ∀ {o i : Nat}, o + i < 24 → d'.get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 i) =
       d.get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun {o i} hoi => hso _ fun hq =>
@@ -471,7 +471,7 @@ private theorem one_byte {a q : BitVec 64} (hq : InRange a 1 q) : q = a := by
 
 omit [Host] in
 /-- The store to `IN_TASK`, as `SetupKept`. -/
-theorem kept_task [Kraken.Labels] {S : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData} (hm : Mapped m.dmem (tb + addrOf inTaskDtpoffLabel) 1)
+theorem kept_task [Host] {S : Nat} {σ : RtState} {tb : BitVec 64} {m m' : MachineData} (hm : Mapped m.dmem (tb + addrOf inTaskDtpoffLabel) 1)
     (hk : Kept m.dmem m'.dmem) (hso : SameOutside m.dmem m'.dmem (InRange (tb + addrOf inTaskDtpoffLabel) 1)) :
     SetupKept S σ σ tb padObjs m m' where
   same q _ _ _ hq := hso q (hq (.cell (inTaskDtpoffLabel, 1)) inTask_pad)
@@ -640,7 +640,7 @@ theorem pad_setup {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Cl
 
 omit [Host] in
 /-- The store to `IN_TASK`, then the setup: what the two write. -/
-theorem kept_both [Kraken.Labels] {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {m m1 m2 m' : MachineData} (hm : Mapped m.dmem (tb + addrOf inTaskDtpoffLabel) 1)
+theorem kept_both [Host] {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {m m1 m2 m' : MachineData} (hm : Mapped m.dmem (tb + addrOf inTaskDtpoffLabel) 1)
     (hr : rspOf m1 = rspOf m) (hk : Kept m.dmem m1.dmem) (hso : SameOutside m.dmem m1.dmem (InRange (tb + addrOf inTaskDtpoffLabel) 1))
     (k : SetupKept S σ σ' tb (.static (topologyLabel, 24) :: topoObjs) m1 m2) (hd : ∀ q, m'.dmem.get? q = m2.dmem.get? q) :
     SetupKept S σ σ' tb padObjs m m' := by
@@ -670,7 +670,7 @@ private theorem topo_other : ∀ o ∈ Obj.static (topologyLabel, 24) :: topoObj
 
 omit [Host] in
 /-- `IN_TASK` stays set across the setup. -/
-theorem inTask_after [Kraken.Labels] {I : Image} {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {m m' : MachineData} (hl : ImageLink I tb)
+theorem inTask_after [Host] {I : Image} {S : Nat} {σ σ' : RtState} {tb : BitVec 64} {m m' : MachineData} (hl : ImageLink I tb)
     (hI : setupImage.Sub I) (k : SetupKept S σ σ' tb (.static (topologyLabel, 24) :: topoObjs) m m')
     (hw : ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 1) (ho : ¬ σ.own (tb + addrOf inTaskDtpoffLabel))
     (hs : ¬ scratchRet m S (tb + addrOf inTaskDtpoffLabel)) : ProverAsm.Runtime.WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 1 := by

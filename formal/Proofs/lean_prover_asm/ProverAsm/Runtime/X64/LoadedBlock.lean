@@ -85,7 +85,7 @@ def BytesFirst (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr
 - `got`, `weak`: each GOT slot holds its function, a weak one its function or `0`;
 - `cxa`: `__cxa_thread_atexit_impl` is linked;
 - `offRun`: no byte of the image or of the thread-locals is the runtime's, in a live block, or the call's. -/
-structure ProcessLeft [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat)
+structure ProcessLeft [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   got : ∀ l ∈ I.got, SlotBound m l
   weak : ∀ l ∈ I.weak, WeakSlot m l
@@ -108,7 +108,7 @@ theorem inRange_nat {a q : BitVec 64} {n : Nat} (hw : a.toNat + n ≤ 2 ^ 64) (h
   omega
 
 section
-variable [Kraken.Labels] {adr : Label → Option Nat} {k size top : Nat} {I J : Image} {blk tb : BitVec 64}
+variable [Host] {adr : Label → Option Nat} {k size top : Nat} {I J : Image} {blk tb : BitVec 64}
 
 /-- A thread-local's address, as a number in the block. -/
 theorem cell_nat (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (htb : tb = blk + BitVec.ofNat 64 k)
@@ -196,7 +196,7 @@ theorem cells_placed (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (
 end
 
 /-- **The `tls_index`es**, from the file. -/
-theorem index_of_file [Kraken.Labels] {f : File} {d : DataMem} {adr : Label → Option Nat} {I : Image}
+theorem index_of_file [Host] {f : File} {d : DataMem} {adr : Label → Option Nat} {I : Image}
     (hL : FileLoaded f d) (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : indexOk f adr I = true) :
     ∀ l ∈ I.tls, Mapped d (addrOf l) 16 ∧ WordAt d (addrOf l + 8#64) 8 0 := by
   intro l hl
@@ -219,18 +219,18 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 
 /-- **`ProcessAt`, the statics' first values and the empty `SCRATCH`**, from the checks on the file, the thread's block,
 the first bytes and what stays for the process. `hoff`: the layout's `@DTPOFF` of `SCRATCH`. -/
-theorem processAt_first (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
+theorem processAt_first {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {k size top off : Nat}
     (h : proverFirstOk spec lay X bs k size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off)
     {blk : BitVec 64} (hB : BlockAt blk size top) {σ : RtState} {n unit cap : Nat} {R : BitVec 64 → Prop}
     {buf : BitVec 64} {m : MachineData} (hld : BytesLoaded bs m.dmem) (hF : BytesFirst spec lay X bs k blk m.dmem) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ProcessLeft proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) n unit R buf cap m →
       ProcessAt proveImageAll execOnly σ (blk + BitVec.ofNat 64 k) off n unit R buf cap m ∧
         FirstState proveImageAll (blk + BitVec.ofNat 64 k) m.dmem ∧
         ScratchAt m.dmem (scratchCell (blk + BitVec.ofNat 64 k) off) scratchEmpty := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro L
-  have hadr := layoutAddr_host hX
+  have hadr := layoutAddr_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
   obtain ⟨hp, h⟩ := Bool.and_eq_true_iff.mp h
   split at h
   · next f hf =>

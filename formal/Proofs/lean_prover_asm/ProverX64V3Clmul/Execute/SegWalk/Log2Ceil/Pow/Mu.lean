@@ -43,7 +43,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The word is below `2`** (ghosts 53, 54 its words). -/
 theorem smallC_eval {w : Nat} (h53 : env.vars 53 = BitVec.ofNat 64 (w % 2 ^ 64))
@@ -113,7 +113,7 @@ theorem muS_eval {w fl : Nat} (h53 : env.vars 53 = BitVec.ofNat 64 (w % 2 ^ 64))
       apply BitVec.eq_of_toNat_eq
       simp; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `μ` is at most `max 128 floor`. -/
 theorem ceilLog_le (w : Nat) (hw : w < 2 ^ 128) : ceilLog w ≤ 128 := by
   unfold ceilLog

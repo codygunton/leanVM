@@ -37,7 +37,7 @@ theorem rN_le (n : Nat) : rN n ≤ max n 250000 := by unfold rN; omega
 
 theorem rN_half (n : Nat) : n - n / 2 ≤ rN n := by unfold rN; omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem minS_eval (env : Env) : (minS.eval env).toNat = min (env.vars 4).toNat 250000 := by
   have h1 : (BitVec.ofNat 64 250000).toNat = 250000 := by decide

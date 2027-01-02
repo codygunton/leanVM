@@ -65,7 +65,7 @@ theorem vOf_byte {d : DataMem} {a : BitVec 64} {m : Vector Nat 4} {tail b8 cap o
       exact h7 c hp
 
 section
-variable [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} {f : KeccakFlags}
+variable [Host] {env : Env} {cs : List (SBool × Bool)} {f : KeccakFlags}
 
 /-- **A path whose conditions every valid combination refutes** is not taken. -/
 theorem flags_refute

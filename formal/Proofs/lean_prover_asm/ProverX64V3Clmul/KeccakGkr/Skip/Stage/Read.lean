@@ -45,14 +45,14 @@ def Vread (d : DataMem) (G : Geo) (pk : ℕ → ℕ → ℕ → BitVec 64) (i : 
   else 0
 
 /-- The staging's regions placed by `G`, the constants at their labels. -/
-def slayAt [Kraken.Labels] (G : Geo) : List (BitVec 64 × Nat) :=
+def slayAt [Host] (G : Geo) : List (BitVec 64 × Nat) :=
   [(G.F, 6304), (G.box, 30112), (G.wb 0, 12800), (G.wb 1, 12800), (G.wb 2, 12800), (G.blk, 102400)] ++
     lcpiNs.map fun n ↦ (addrOf (lcpi n), lcpiSize n)
 
 /-- **The staging's regions in memory `d`**: mapped, not wrapping around, the two writable ones
 (frame and box) apart from every other, the frame, the box and the 32-byte constants 32-aligned,
 the constants' bytes, the box's weight headers. -/
-structure GeoOk [Kraken.Labels] (G : Geo) (d : DataMem) : Prop where
+structure GeoOk [Host] (G : Geo) (d : DataMem) : Prop where
   regs : ∀ e ∈ slayAt G, Mapped d e.1 e.2 ∧ NoWrap e.1 e.2
   apart : ∀ i < 2, ∀ j, i ≠ j → ∀ a b, (slayAt G)[i]? = some a → (slayAt G)[j]? = some b →
     Apart a.1 a.2 b.1 b.2
@@ -90,37 +90,37 @@ theorem Mapped.sub {d : DataMem} {a : BitVec 64} {n o l : Nat} (h : Mapped d a n
   rw [addr_add]; exact h _ (by omega)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Vread_frame {d : DataMem} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {i : Nat} (h : i < 788) :
     Vread d G pk i = rd d (G.F + BitVec.ofNat 64 (8 * i)) := by
   unfold Vread; rw [ite_eq_left_of_eq_true _ _ (eq_true h)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Vread_box {d : DataMem} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {j : Nat} (h : j < 3764) :
     Vread d G pk (788 + j) = rd d (G.box + BitVec.ofNat 64 (8 * j)) := by
   unfold Vread; rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.add_sub_cancel_left]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Vread_w {d : DataMem} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {c t : Nat} (hc : c < 3)
     (ht : t < 1600) : Vread d G pk (wVar c t) = rd d (G.wb c + BitVec.ofNat 64 (8 * t)) := by
   unfold Vread wVar
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_left_of_eq_true _ _ (eq_true (by omega)),
     show (5000 + 1600 * c + t - 5000) / 1600 = c by omega, show (5000 + 1600 * c + t - 5000) % 1600 = t by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Vread_wb {d : DataMem} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {c : Nat} (hc : c < 3) :
     Vread d G pk (wbVar c) = G.wb c := by
   unfold Vread wbVar
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.add_sub_cancel_left]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Vread_blk {d : DataMem} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} :
     Vread d G pk blkVar = G.blk := by
   unfold Vread blkVar; simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Vread_pack {d : DataMem} {G : Geo} {pk : ℕ → ℕ → ℕ → BitVec 64} {x q s : Nat} (hx : x < 5)
     (hq : q < 32) (hs : s < 4) : Vread d G pk (packVar x q s) = pk x q s := by
   unfold Vread packVar
@@ -136,7 +136,7 @@ def lcpiOk (n : Nat) : Bool :=
     | .lit x => (List.range w.n).all fun i ↦ byteOf (BitVec.ofNat 64 x) i == (lcpiBytes n).getD (w.off + i) 0
     | _ => false
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lcpiWords_r (idx n : Nat) : lcpiWords idx n = (lcpiWords 0 n).map fun w ↦ { w with r := idx } := by
   simp only [lcpiWords]
   split <;> simp
@@ -146,7 +146,7 @@ theorem slayAt_lcpi (G : Geo) (idx : Nat) :
   rw [slayAt, List.getElem?_append_right (by simp), List.getElem?_map]
   simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lcpiOk_all : ∀ n ∈ lcpiNs, lcpiOk n = true := by
   heavy_decide
 

@@ -37,7 +37,7 @@ def Piece (m0 d : MachineData) (o : Nat) (ys : List Nat) : Prop :=
 
 /-- The small sort's facts: the closure's regions, `v` holding `xs`, `v` and `n` in ghosts 22 and
 23, `2 ≤ n ≤ 32`. -/
-def SF [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
+def SF [Host] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Clo m0 e c g ∧ g 22 = reg m0 .rdi ∧ g 23 = reg m0 .rsi ∧ 2 ≤ xs.length ∧ xs.length ≤ 32 ∧
     UsizesAt d.dmem (reg m0 .rdi) xs
@@ -45,7 +45,7 @@ def SF [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g :
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_add (a b : Sym) : (add64 a b).eval E = a.eval E + b.eval E := by
   simp [add64, Sym.eval, BinOp.apply, low, ext]

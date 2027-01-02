@@ -58,7 +58,7 @@ theorem ev_sub (h : OctPre S a m0) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ 8 * 
 
 omit [Host] in
 /-- The regions of a cut with `rs14`'s and the two pieces. -/
-theorem rs16_R [Kraken.Labels] {B : Cut} (hB : B.rs = rs14 ++ [(41, 8), (42, 16)])
+theorem rs16_R [Host] {B : Cut} (hB : B.rs = rs14 ++ [(41, 8), (42, 16)])
     {g : Nat → BitVec 64} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 48) (h5 : g 5 = a.env)
     (hG : G11 a m0 g) {x y : BitVec 64} (h41 : g 41 = x) (h42 : g 42 = y) :
     B.regions g = R14 a m0 ++ [(x, 8), (y, 16)] := by

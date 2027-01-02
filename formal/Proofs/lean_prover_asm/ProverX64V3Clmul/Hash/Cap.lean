@@ -130,12 +130,12 @@ theorem ov_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
     ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inr ⟨hns, _, by simp [stopEntries], hpc.1⟩)), trivial⟩
 
 /-- **`malloc` failed**: `handle_alloc_error`. -/
-theorem ae_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : 64 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem ae_step (href : Host.refuses) (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : 64 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 64 (Out σ0 S 64 m0 []) NoH ae P g st (rtRel σ0.own)) :
     Eventually E.tr (Done E.rt S σ0 m0) st :=
   At2.walkE hE hp hA (cap_in hE hU h hS (mid_regions hA) rfl _) (cuts := []) (jt := jumpTable code) wA ⟨rfl, trivial⟩
-    ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inl (.inl hpc.1))), trivial⟩
+    ⟨fun _ ⟨_, _, hpc⟩ ↦ .done _ (.inr (.inl ⟨.inl hpc.1, href⟩)), trivial⟩
 
 /-- **The buckets**: a size overflow goes to `ov`; else `malloc` of the block. -/
 theorem bk_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0) (hS : Sc + 72 ≤ S) (hp : Placed code k)
@@ -298,7 +298,7 @@ theorem pm_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
     (hms : MemsetFn E Sc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ0 S 64 m0 []) NoH pm (Ppm E.rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually E.tr (fun st' ↦
-      (∃ g', At2 k m0 64 (Out σ0 S 64 m0 []) NoH ae (fun _ _ ↦ True) g' st' (rtRel σ0.own)) ∨
+      (∃ g', At2 k m0 64 (Out σ0 S 64 m0 []) NoH ae (fun _ _ ↦ Host.refuses) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 64 (Out σ0 S 64 m0 []) NoH pz (Ppz E.rt σ0 S m0) g' st' (rtRel σ0.own)) st := by
   have hS' : 64 ≤ S := by omega
   have hF := pre_fpre h
@@ -311,8 +311,9 @@ theorem pm_step (hE : E.Ok) (hU : Use E σ0 S m0) (h : FalliblePre E.rt S σ0 m0
   refine At2.walkE hE hp hA (cap_in hE hU h hS' (mid_regions hA) rfl _) (cuts := [109]) (jt := jumpTable code) wP ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `malloc` failed
-    exact .done _ (.inl ⟨_, next_mid (A := pm) (B := ae) (P' := fun _ _ ↦ True) hA hm hpc (σ := [])
-      (by decide +kernel) (by decide +kernel) (by decide) rfl rfl (by decide +kernel) fun _ _ _ ↦ trivial⟩)
+    have href : Host.refuses := (hcase.resolve_right fun h ↦ h.1 (of_decide_eq_true (cZero_spec (x := .var 21) hc.1).symm)).2.2
+    exact .done _ (.inl ⟨_, next_mid (A := pm) (B := ae) (P' := fun _ _ ↦ Host.refuses) hA hm hpc (σ := [])
+      (by decide +kernel) (by decide +kernel) (by decide) rfl rfl (by decide +kernel) fun _ _ _ ↦ href⟩)
   · -- `memset`
     have h21 : g 21 ≠ 0 := of_decide_eq_false (cZero_spec (x := .var 21) hc.1).symm
     obtain ⟨hH, hal, hlv⟩ : Handed S σ0 σ1 (fun _ ↦ False) m0 st.data (g 21)
@@ -562,7 +563,7 @@ theorem fallible_run (hp : Placed code k) (hE : E.Ok) (hmal : ∀ σ, MallocFn E
   · exact ov_step hE hU h hS' hp hns hA
   refine Eventually.bindR (pm_step hE hU h hS hp hms hA) fun st hst ↦ ?_
   rcases hst with ⟨g, hA⟩ | ⟨g, hA⟩
-  · exact ae_step hE hU h hS' hp hA
+  · exact ae_step hA.p hE hU h hS' hp hA
   · exact pz_step hE hU h hS' hp hA
 
 /-- **`fallible_with_capacity` meets its contract under the run `E`**, the hole left alone, given `malloc`'s and

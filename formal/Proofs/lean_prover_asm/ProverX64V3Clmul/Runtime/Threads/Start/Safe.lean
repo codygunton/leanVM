@@ -198,6 +198,32 @@ theorem stages_safe {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Pr
       · exact .inl h
       · exact .inr ⟨n', by omega, rest⟩
 
+/-- **The stages below `J` advancing with the library's state, the start runs, ends, or comes to a stage `J` or later**
+(`stages_safe` stopping at `J`): from a stage `j < J` at `m`, thread `i` runs at `M`, or its start ended by `M`, or it
+stands at a stage `j' ≥ J` at a position `m'` up to `M`. -/
+theorem stages_upto {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop} {J : Nat}
+    (hadv : ∀ j, j < J → AdvanceL r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o K B M j) :
+    ∀ k j s m, J - j ≤ k → j < J → m ≤ M → SPos r i n tb F Rd (Rs j) s m →
+      StartAt rt sp tb box tp dp p wp np num nl (o m) j s ((r.s m).view (arch lib Call Spawn) i) →
+      StageLib r i n K B box j m →
+      RunsOk r i n F Rd (StartPlace lib) M ∨ EndBy r i n F sp tb p wp tp x0 num m M ∨
+      ∃ j' s' m', J ≤ j' ∧ m ≤ m' ∧ m' ≤ M ∧ SPos r i n tb F Rd (Rs j') s' m' ∧
+        StartAt rt sp tb box tp dp p wp np num nl (o m') j' s' ((r.s m').view (arch lib Call Spawn) i) := by
+  intro k
+  induction k with
+  | zero => intro j _ _ hk hj; omega
+  | succ k ih =>
+    intro j s m hk hj hmM hp hs hL
+    rcases hadv j hj s m hmM hp hs hL with h | h | ⟨j', s', m', hj', hm, hm', hp', hs', hL'⟩
+    · exact .inl h
+    · exact .inr (.inl h)
+    · rcases Nat.lt_or_ge j' J with hJ | hJ
+      · rcases ih j' s' m' (by omega) hJ hm' hp' hs' hL' with h | ⟨n', h1, rest⟩ | ⟨j'', s'', m'', h1, h2, rest⟩
+        · exact .inl h
+        · exact .inr (.inl ⟨n', by omega, rest⟩)
+        · exact .inr (.inr ⟨j'', s'', m'', h1, by omega, rest⟩)
+      · exact .inr (.inr ⟨j', s', m', hJ, hm, hm', hp', hs'⟩)
+
 /-- **`StartSafeAt` from the stages' advance**: thread `i`, standing at `n` at a place of its start (`StartMid`, on its
 view, the state the view gives it), carrying `StageLib` there (`hL`), every stage advancing with the library's state
 up to `M`, is at `StartSafeAt` at `M`. -/

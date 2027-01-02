@@ -27,7 +27,7 @@ open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime now**: at some `σ` in memory, the workers' scratches in place, the live blocks the
 entry's and `bs` (the trampoline's allocations), the runtime owning only what it owned at the
@@ -44,7 +44,7 @@ def RtNow (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
 variable {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
   {lines : Nat → BitVec 64 × Nat} {σ0 : RtState} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_one {a p : BitVec 64} : InRange a 1 p ↔ p = a := by
   unfold InRange
   constructor
@@ -57,7 +57,7 @@ theorem inRange_one {a p : BitVec 64} : InRange a 1 p ↔ p = a := by
   · rintro rfl
     simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte in a range is the range's base plus its offset. -/
 theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
     ∃ j < n, p = a + BitVec.ofNat 64 j :=
@@ -179,7 +179,7 @@ theorem RtNow.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
     · rw [hs q hw]
       exact hhole q hq hu
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte unmapped now was the runtime's at the entry, or unmapped then. -/
 theorem own_or_unm {d : DataMem} (hk0 : KeptOff σ0.own m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
     σ0.own p ∨ Unm m0 p := by
@@ -280,10 +280,10 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i))
     (hk0 : KeptOff σ0.own m0.dmem m1.dmem) (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ scratch m1 S p)
-    (h : CallocPost rt S σ m1 m2) :
+    (h : CallocPost rt S σ m1 m2 Host.refuses) :
     let n := (reg m1 .rdi).toNat * (reg m1 .rsi).toNat; let p := reg m2 .rax
     ∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m1 m2 ∧
-      ((p = 0 ∧ RtNow rt T tbs off lines σ0 m0 bs m2.dmem) ∨
+      ((p = 0 ∧ RtNow rt T tbs off lines σ0 m0 bs m2.dmem ∧ Host.refuses) ∨
         (p ≠ 0 ∧ Handed S σ σ' (fun _ ↦ False) m1 m2 p n ∧ n < 2 ^ 64 ∧
           BytesAt m2.dmem p (List.replicate n 0) ∧
           RtNow rt T tbs off lines σ0 m0 ((p, n) :: bs) m2.dmem)) := by
@@ -292,7 +292,7 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
   have hG : ∀ q, (fun _ ↦ False : BitVec 64 → Prop) q → σ0.own q ∨ Unm m0 q := fun _ h ↦ h.elim
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, -, hl⟩
-  · exact .inl ⟨h0, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun _ h ↦ h) hG hcell (by rw [hl, hlive]) hborn⟩
+  · exact .inl ⟨h0, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun _ h ↦ h) hG hcell (by rw [hl.1, hlive]) hborn, hl.2⟩
   · refine .inr ⟨hne, hh, (hz hne).1, (hz hne).2, RtNow.of_rtPost htls0 htls hown hthr0 hk0 hhole hhk hpost (fun _ h ↦ h) hG hcell
       (by rw [hl, hlive]; rfl) fun b hb i hi ↦ ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb

@@ -45,7 +45,7 @@ theorem bitOf_lanes (v : E) (j : Nat) : (bitOf v j).c0.lane.toNat = wordBit v j 
   exact Nat.mod_eq_of_lt (by omega)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `u32` truncation of a value below `2^32`. -/
 theorem trunc_eval {e : Sym} {a : Nat} (h : e.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :

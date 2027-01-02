@@ -38,7 +38,7 @@ abbrev noS : (Nat → BitVec 64 × Nat) → BufAddrs → Bufs → RtState → (N
     fun _ _ _ _ _ _ ↦ True
 
 /-- The padding block's lanes: none (the capacity's word `-1`), or a block of S4's own, its pointer in R13. -/
-def PadV [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (l : Nat → BitVec 64 × Nat)
+def PadV [Host] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (l : Nat → BitVec 64 × Nat)
     (ba : BufAddrs) (bP : Bufs) (σ : RtState)
     (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
   g 206 = BitVec.allOnes 64 ∨ OwnB σ0 T sc m0 [] l ba bP σ g (g 211, 8 * (g 206).toNat)

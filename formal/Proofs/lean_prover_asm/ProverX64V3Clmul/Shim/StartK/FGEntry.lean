@@ -133,7 +133,7 @@ theorem entry5_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     hk' j (by omega) (by omega)
   unfold PDropS
   rw [e 89 (by omega), e 90 (by omega), e 95 (by omega), e 96 (by omega), e 97 (by omega)]
-  refine ⟨⟨o ++ [], badInput, w, hfail, by rw [gOf_some rfl]; rfl, by decide, ?_, hG'.map.tableOk,
+  refine ⟨⟨o ++ [], badInput, w, ⟨hfail, fun h ↦ absurd h (by decide)⟩, by rw [gOf_some rfl]; rfl, by decide, ?_, hG'.map.tableOk,
     hG'.wit⟩, fun h0 ↦ ?_, by rw [h97, h95]; omega⟩
   · rw [h97, hin, ← List.append_assoc (vecBlock 1 (g 89).toNat (g 90).toNat)]
     exact hG'.base

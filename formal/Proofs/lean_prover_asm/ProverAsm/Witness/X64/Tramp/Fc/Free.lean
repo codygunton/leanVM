@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A task's facts once its slot is done, the claim holding the blocks `bs g`. -/
-def PF [Kraken.Labels] (x : Ctx) (bs : (Nat → BitVec 64) → List (BitVec 64 × Nat))
+def PF [Host] (x : Ctx) (bs : (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start ((g 25).toNat + 1) d.dmem ∧ d.df = false ∧ x.Held (bs g)
 
@@ -35,7 +35,7 @@ def bs35 (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := [(g 33, 102400), (
 def bs37 (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := [(g 32, 102400)]
 
 /-- At the epilogue (`c880`): the claim's tasks done. -/
-def P880 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P880 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ ExtDone x x.start x.stop d.dmem ∧ d.df = false
 
 /-- The heap part at the epilogue: the extent's blocks of the claim's tasks. -/

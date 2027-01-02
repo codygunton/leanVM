@@ -299,7 +299,7 @@ private theorem frame_memKept {initDmem d₁' d₂ : Mem 64} {regs : List (BitVe
 
 theorem confined_implies_correct (h : VerifyConfined) : VerifyCorrect := by
   intro host hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
-  have ⟨_, hev⟩ := h hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  have ⟨_, hev⟩ := @h host.alone hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
   exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
@@ -312,9 +312,9 @@ theorem verifyConfined_iff_verifyCorrect : VerifyConfined ↔ VerifyCorrect :=
 open VmAsm.Statement.BinaryX64 NativeRustcX64.BinaryBridge in
 /-- **The linked-ELF statement from the theorems.** -/
 theorem linked_of (hth : Theorems) : LinkedElfVerifyConfined := by
-  intro elfBytes lay hok
-  have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok
-  let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok)
+  intro elfBytes lay hok tp
+  have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok tp
+  let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok) tp
   refine ⟨fun j hj ↦ ?_, hth.verifyConfined hPlaced⟩
   have h := congrArg Int64.toBitVec (hRodata j (by simpa [vmX64ElfSpec] using hj))
   simpa [vmX64ElfSpec] using h

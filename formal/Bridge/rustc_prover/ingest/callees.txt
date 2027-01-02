@@ -24,6 +24,7 @@ _RNvNvNtCskADBYZwJmSU_4core5slice20copy_from_slice_impl17len_mismatch_fail stopE
 _Unwind_Resume stopEntries
 __tls_get_addr TlsGetAddrSpec
 __cxa_thread_atexit_impl CxaThreadAtexitSpec
+abort stopEntries
 bcmp BcmpSpec
 calloc CallocSpec
 free FreeSpec

@@ -25,7 +25,7 @@ theorem n_eq {c : Call} {x : Bool} (hk : c.kind = .arith x) : c.n = 15 := by
   simp [Call.n, hk, ProverAsm.Model.Witness.Tables.TableKind.nCommittedColumns]
 
 /-- The entry's regions: `c0`'s, the byte at RDI before the read-only data's. -/
-theorem entry_regions [Kraken.Labels] (x : Bool) (m0 : MachineData) :
+theorem entry_regions [Host] (x : Bool) (m0 : MachineData) :
     (entry x).regions (entryG m0 (O x).fsz labs) =
       [(rspOf m0 - BitVec.ofNat 64 (O x).fsz, (O x).fsz + 8), (reg m0 .rsi, 96), (reg m0 .rdx, 16 * (O x).nCols),
         (reg m0 .rdi, 1), (addrOf topologyLabel, 20), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),

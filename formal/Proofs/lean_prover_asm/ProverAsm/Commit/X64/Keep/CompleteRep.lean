@@ -31,7 +31,7 @@ open ProverAsm.Commit.X64.Finish (length_digestBytes)
 @[expose] public section
 
 /-- **`complete`'s memory represents the site's builder.** -/
-theorem repMem_of_mem [Kraken.Labels] {c : Call} (hp : PreC c) {base : BitVec 64} {uptr : Nat → BitVec 64}
+theorem repMem_of_mem [Host] {c : Call} (hp : PreC c) {base : BitVec 64} {uptr : Nat → BitVec 64}
     {d0 : DataMem} {st' : Builder} {d : MachineData}
     (hbase : c.np = base) (hups : ∀ j < c.ups.length, c.ups.getD j 0 = uptr j)
     (hR : RepMem base uptr c.N c.cut d0 c.m0.dmem c.st)

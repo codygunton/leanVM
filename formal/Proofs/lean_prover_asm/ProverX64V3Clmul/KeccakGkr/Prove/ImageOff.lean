@@ -20,7 +20,7 @@ open ProverAsm.Contract.Prove.EntryImage (FileAt proveImageAll)
 
 /-- **The file's read-only objects** are in the memory `m`: their bytes are data memory, and none is the runtime's, on the stack (`N` bytes below RSP), in the call's regions `rs`, in the transcript at `ps` or its blocks, or one that
 a dispatch writes (`X.W`). -/
-def ImageOff [Kraken.Labels] (σ : RtState) (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (ps : BitVec 64)
+def ImageOff [Host] (σ : RtState) (X : ProverX64V3Clmul.Mle.FillTab.Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (ps : BitVec 64)
     (rs : List (BitVec 64 × Nat)) (h : PsHeap) (m : MachineData) : Prop :=
   FileAt proveImageAll m.dmem ∧ ∀ q, InRegions proveImageAll.fixed q → (m.dmem.get? q).isSome ∧
     ¬ σ.own q ∧ ¬ scratchRet m N q ∧ ¬ InRegions rs q ∧ ¬ InRange ps psSize q ∧ ¬ InRegions h.blocks q ∧ ¬ X.W lines m.dmem q

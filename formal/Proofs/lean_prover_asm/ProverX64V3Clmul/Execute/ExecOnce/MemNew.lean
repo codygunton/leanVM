@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Hints (GPowHdr GPowAt GPowNewAllocSpec GPowNewPre GPowNewP
 /-- **`GPow::new`'s read-only constants**: each lookup's 16 bytes and `FROBENIUS`' tables, areas of the entry
 whose bytes `M` gives, and the GOT slot of `__errno_location`, which `Once::call` loads, an area off `TABLE`.
 Not proved on this base: it is a fact of the image. -/
-structure HintRo [Kraken.Labels] (c : Call) (M : DataMem → Prop) : Prop where
+structure HintRo [Host] (c : Call) (M : DataMem → Prop) : Prop where
   look : ∀ l ∈ lookupLabels, c.fr.Area (addrOf l) 16 ∧ (addrOf l).toNat % 16 = 0
   frob : c.fr.Area (addrOf ProverX64V3Clmul.Field.Inv.frobLabel) 6144
   errno : c.fr.Area (gotAddr "__errno_location") 8 ∧
@@ -50,7 +50,7 @@ def uptoS : Sym :=
     (.not (.cmp .eq .W64 (.var 30) (.bin .add .W64 (.var 31) (.lit 2))))) (.var 30) (.bin .add .W64 (.var 31) (.lit 2))
 
 /-- **At 1052**: `GPow::new(u)` at `base + 808`, in the blocks `h`. -/
-structure PGp [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
+structure PGp [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
     (h : GPowHdr) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 (h.blocks (ProverAsm.Model.Hints.GPow.new u) ++ bl) M g d where
   gp : GPowAt d.dmem (c.fr.base + BitVec.ofNat 64 808) h (ProverAsm.Model.Hints.GPow.new u)
@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem upto_eval {mf nc : Nat} (h30 : E.vars 30 = BitVec.ofNat 64 mf) (h31 : E.vars 31 = BitVec.ofNat 64 nc)
     (hm : mf < 2 ^ 64) (hn : nc + 2 < 2 ^ 64) : (uptoS.eval E).toNat = max (nc + 2) mf := by
@@ -147,7 +147,7 @@ theorem held_gift (he : Entry c) {σ' σ'' : RtState} {d1 d2 : MachineData} (hrt
 
 omit [Host] in
 /-- **A block that a call hands out** is none of the function's. -/
-theorem handed_new [Kraken.Labels] {σ' σ'' : RtState} {d1 d2 : MachineData} (hrt : c.fr.RtNow σ' bl d1) {S : Nat}
+theorem handed_new [Host] {σ' σ'' : RtState} {d1 d2 : MachineData} (hrt : c.fr.RtNow σ' bl d1) {S : Nat}
     {b : Region} (h : Handed S σ' σ'' (fun _ ↦ False) d1 d2 b.1 b.2) (hpos : 0 < b.2) : b ∉ bl := fun hb ↦ by
   obtain ⟨hmap, -, hH⟩ := hrt.handed b hb
   rcases (h.2.2 0 hpos).1 with h | h | h

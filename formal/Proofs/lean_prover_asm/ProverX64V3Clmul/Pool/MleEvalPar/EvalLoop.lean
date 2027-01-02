@@ -98,12 +98,12 @@ theorem accN_zero (ws : List Weights8) (ks : List (Fin 8 → BitVec 64)) :
     accN ws ks 0 = fun _ ↦ 0#256 := rfl
 
 /-- The scratch stack holds no byte the evaluation reads. -/
-theorem notScratch_of_evalJ [Kraken.Labels] {y : MleLayout} {S i : Nat} {m : MachineData}
+theorem notScratch_of_evalJ [Host] {y : MleLayout} {S i : Nat} {m : MachineData}
     (hpre : EvalPre y S i m) {p : BitVec 64} (hp : EvalJ y p) : ¬ scratch m S p := fun h ↦
   (hpre.2.2.2.2.2.2.2.2.1 p (by unfold scratchRet InRange; unfold scratch InRange at h; omega)).1 hp
 
 /-- A byte the evaluation reads is as at the entry. -/
-theorem MemAt.evalJ [Kraken.Labels] {y : MleLayout} {S i : Nat} {m : MachineData} {d : DataMem}
+theorem MemAt.evalJ [Host] {y : MleLayout} {S i : Nat} {m : MachineData} {d : DataMem}
     (h : MemAt S m d) (hpre : EvalPre y S i m) {p : BitVec 64} (hp : EvalJ y p) :
     d.get? p = m.dmem.get? p :=
   h.1 p (notScratch_of_evalJ hpre hp)
@@ -111,7 +111,7 @@ theorem MemAt.evalJ [Kraken.Labels] {y : MleLayout} {S i : Nat} {m : MachineData
 end
 
 public section
-variable [Kraken.Labels] {y : MleLayout} {S i : Nat} {m : MachineData}
+variable [Host] {y : MleLayout} {S i : Nat} {m : MachineData}
 
 /-- Chunk `c`'s weights' words, as the loop's region 0 at `wp + 192 c` loads them. -/
 theorem ws_load {env : Env} (hpre : EvalPre y S i m) (hmem : MemAt S m env.mem0) {c : Nat}

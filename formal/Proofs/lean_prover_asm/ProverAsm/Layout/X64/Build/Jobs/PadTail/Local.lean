@@ -72,7 +72,7 @@ theorem padTail_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {r
 
 /-- **Memory after the dispatch**: every word `i < n` of the tail is `0`, every other byte is as at `drain`'s call, but
 for `drain`'s stack, the pool's counts, `Free` and the runtime's memory. -/
-theorem padTail_end [Kraken.Labels] {rt : Runtime} {S T off : Nat} {data vt e v base : BitVec 64} {n : Nat}
+theorem padTail_end [Host] {rt : Runtime} {S T off : Nat} {data vt e v base : BitVec 64} {n : Nat}
     {Free : BitVec 64 → Prop}
     {σ σ' : RtState} {tbs : Nat → BitVec 64} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
     (hinv : PadTailInv data e v base n m.dmem)

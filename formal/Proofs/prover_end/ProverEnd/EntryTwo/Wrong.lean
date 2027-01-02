@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.LibcW
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.LibHost ProverAsm.Witness.SmallInput
-open ProverX64V3Clmul.DispKit (Trace exists_trace BackFrom)
+open ProverX64V3Clmul.DispKit (Trace trace_exists BackFrom)
 open ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverX64V3Clmul.Shim.ProveJoin ProverX64V3Clmul.Shim.ProveJoin.Example
 
@@ -102,8 +102,8 @@ theorem mB_between : Between thr thr.file σN mN σN (mB ρ ra s v) :=
 
 /-- **The call is proper**, whatever RAX and RDX hold. -/
 theorem mB_proper (h : ρ < 2 ^ 32) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) : ProperProve thr thr.file σN (args (xR ρ) aI) (mB ρ ra s v) :=
-  let ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := proper_prove (x := xR ρ) (A := aI) (ra := ra) fresh (small_rate h) valid_small fits_in h1 h2
-  ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩
+  let ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := proper_prove (x := xR ρ) (A := aI) (ra := ra) fresh (small_rate h) valid_small fits_in h1 h2
+  ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩
 
 theorem mB_regs : reg (mB ρ ra s v) .rax = s ∧ reg (mB ρ ra s v) .rdx = v ∧ reg (mB ρ ra s v) .rdi = 0x31000000#64 ∧ reg (mB ρ ra s v) .rsi = 0x3F000000#64 ∧ rspOf (mB ρ ra s v) = 0x40000008#64 := ⟨rfl, rfl, rfl, rfl, rfl⟩
 
@@ -176,7 +176,7 @@ theorem zero_out {d : DataMem} (h : ∀ p : BitVec 64, 0x3F000010 ≤ p.toNat �
 /-- The state after the return from `m`. -/
 private def after (m : MachineData) : MachineState := ⟨{ m with regs := m.regs.set64 .rsp (rspOf m + 8) }, retOf m⟩
 
-private theorem ret_step {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : Mapped m.dmem (rspOf m) 8) (hw : NoWrap (rspOf m) 8) : step1 Host.exe ⟨m, Host.addrOf k⟩ (· = after m) :=
+private theorem ret_step {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : Mapped m.dmem (rspOf m) 8) (hw : NoWrap (rspOf m) 8) : _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (· = after m) :=
   step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = after m)) (retq_step hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1
 
 private theorem ret_off {ra : BitVec 64} (h1 : 2 ^ 31 ≤ ra.toNat) : ∀ f ∈ offCalls, Int64.ofBitVec ra ≠ Kraken.label! f := fun f hf ↦ by
@@ -196,10 +196,10 @@ private theorem ret_returns {s : BitVec 64} (hs : s ≠ 0#64) : ∃ (entry : Int
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
   have hret : retOf (mB 1 ra s 0) = Int64.ofBitVec ra := mB_ret (by decide)
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨mB 1 ra s 0, Host.addrOf (k + 8)⟩
-  have he : KeepsOff thr (retOf (mB 1 ra s 0)) r bumpW := hret ▸ keeps_off h1 hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨mB 1 ra s 0, Host.addrOf (k + 8)⟩
+  have he : KeepsOff thr (retOf (mB 1 ra s 0)) r bumpW := hret ▸ keeps_off h1 hr (by rw [h0]; rfl)
   have hP := mB_proper (ρ := 1) (ra := ra) (s := s) (v := 0) (by decide) h1 h2
-  have e1 : r 1 = after (mB 1 ra s 0) := trace_step hr h0 (ret_step d8 ret_mapped (by show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide))
+  have e1 : r 1 = after (mB 1 ra s 0) := trace_step hr (fun h ↦ False.elim h) h0 (ret_step d8 ret_mapped (by show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide))
   have back : BackFrom (mB 1 ra s 0) (r 1) := by rw [e1]; exact ⟨rfl, rfl⟩
   have cases1 : ∀ {P : Nat → Prop}, P 0 → P 1 → ∀ i ≤ 1, P i := fun h0 h1 i hi ↦ by
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
@@ -255,8 +255,8 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
   have d6 := placed_get hk (j := 6) rfl
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 7)⟩
-  have he : KeepsOff thr (retOf m) r bumpW := hret ▸ keeps_off h1 hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 7)⟩
+  have he : KeepsOff thr (retOf m) r bumpW := hret ▸ keeps_off h1 hr (by rw [h0]; exact hP.thread)
   have hq : (args (xR 5) aI).R 0x31000020#64 := in_byte
   have hmap : Mapped m.dmem 0x31000020#64 8 := fun i hi ↦ hsome _ (by bv_omega) (by bv_omega)
   -- the store, and the return after it
@@ -273,10 +273,10 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
     have hs : rspOf m1 = 0x40000008#64 := hrsp
     rw [hs, far _ (by unfold InRange; bv_omega)]
     exact hretw i hi
-  have e1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
+  have e1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr (fun h ↦ False.elim h) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
     (store_step d7 (a := 0x31000020#64) (fun _ ↦ by rw [base_addr, show m.regs.get64 .rdi = 0x31000000#64 from hrdi]; rfl) hmap (by unfold NoWrap; decide) (fun _ _ ↦ trivial) (by
       rw [show m.regs.get64 .rdx = v from hrdx]))) fun _ h ↦ h.1)
-  have e2 : r 2 = after m1 := trace_step hr e1 (ret_step d8 map1 (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hrsp]; decide))
+  have e2 : r 2 = after m1 := trace_step hr (fun h ↦ False.elim h) e1 (ret_step d8 map1 (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hrsp]; decide))
   have back : BackFrom m (r 2) := by rw [e2]; exact ⟨hret1, rfl⟩
   have st : status (r 2).data = 16 := by
     rw [e2]

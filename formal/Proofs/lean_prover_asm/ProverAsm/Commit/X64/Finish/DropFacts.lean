@@ -50,7 +50,7 @@ outer box at `up` holds `ups.length` entries, level `j`'s box `ups[j]` of `cnt j
 flags' buffer `fp` of `n` bytes is initialized (its `Once` word `0`); each block not empty a live
 block of data memory; the `Progress` and the blocks apart, off the stack, none of the runtime's and
 apart from its GOT slots (`Regions`), `free`'s among them. -/
-def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec 64)
+def DropPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec 64)
     (ups : List (BitVec 64)) (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
   let q := reg m .rdi
   let rs := (q, 36) :: dropBlocks up ups cnt fp n
@@ -64,7 +64,7 @@ def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec
 
 /-- The return: the runtime took the blocks back, memory changed only in them, its memory and the
 stack; the live blocks are the entry's, and each of those apart from the blocks not empty is still live. -/
-def DropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec 64) (ups : List (BitVec 64))
+def DropPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec 64) (ups : List (BitVec 64))
     (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (m m' : MachineData) : Prop :=
   ∃ σ', RtPostFree rt S σ σ' (InRegions (dropBlocks up ups cnt fp n)) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ'.live, b ∈ σ.live) ∧

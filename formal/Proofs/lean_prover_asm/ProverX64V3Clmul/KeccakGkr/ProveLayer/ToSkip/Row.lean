@@ -26,7 +26,7 @@ variable {rt : Runtime} {S S0 Sw off d k : Nat} {tb cell : BitVec 64} {a : Layer
   {pv : ProverAsm.Statement.TranscriptTier.VecHdr} {σc : RtState}
 
 /-- **The next claim's point so far**, in the block that the run holds for it. -/
-theorem point_held [Kraken.Labels] {bl : List ProverAsm.Statement.TranscriptTier.Region} {own : List (BitVec 64 × Nat)} (hr : LRun (a.call rt S m0) lines bl sp pf pv σc m) (W : Words3 a m0 P x m) (hlen : x.rs.length ≤ a.claim.point.length)
+theorem point_held [Host] {bl : List ProverAsm.Statement.TranscriptTier.Region} {own : List (BitVec 64 × Nat)} (hr : LRun (a.call rt S m0) lines bl sp pf pv σc m) (W : Words3 a m0 P x m) (hlen : x.rs.length ≤ a.claim.point.length)
     (hb : (P.point, 24 * a.claim.point.length) ∈ bl) (ho : (P.point, 24 * a.claim.point.length) ∈ own) (hal : P.point.toNat % 8 = 0) : ProverAsm.Contract.Prove.Cut.VecHeld own m.dmem (lf m0 1432) x.rs := by
   obtain ⟨-, n1, n2, n3, -⟩ := hr.frame.2.2.1.2.2 _ (hr.blocks _ hb).1
   have n1 : P.point.toNat + 24 * a.claim.point.length ≤ 2 ^ 64 := n1
@@ -39,7 +39,7 @@ theorem point_held [Kraken.Labels] {bl : List ProverAsm.Statement.TranscriptTier
     omega
 
 /-- **The claim's value** in the frame. -/
-theorem value_held [Kraken.Labels] (he : LEntry (a.call rt S m0)) {v : LeanVM.Parameters.E} (h : ElemAt m.dmem (lf m0 1888) v) : ProverAsm.Statement.Bus.EsAt m.dmem (lf m0 1888) [v] := by
+theorem value_held [Host] (he : LEntry (a.call rt S m0)) {v : LeanVM.Parameters.E} (h : ElemAt m.dmem (lf m0 1888) v) : ProverAsm.Statement.Bus.EsAt m.dmem (lf m0 1888) [v] := by
   refine ⟨?_, ?_⟩
   · have e' : (lf m0 1888).toNat = (a.call rt S m0).l.toNat + 1904 := by
       rw [show lf m0 1888 = _ from lf_eq (a.call rt S m0) 1888]
@@ -54,7 +54,7 @@ theorem value_held [Kraken.Labels] (he : LEntry (a.call rt S m0)) {v : LeanVM.Pa
     exact elemAt_bytes.mp h
 
 /-- **The next claim's point and the claim's value** at the end of the skip rounds, as the row states them. -/
-theorem skip_held [Kraken.Labels] (he : LEntry (a.call rt S m0)) (hlen : 4 ≤ a.claim.point.length) (H : SkipCut rt S a d m0 lines P x sp pf pv σc m) (hal : P.point.toNat % 8 = 0) :
+theorem skip_held [Host] (he : LEntry (a.call rt S m0)) (hlen : 4 ≤ a.claim.point.length) (H : SkipCut rt S a d m0 lines P x sp pf pv σc m) (hal : P.point.toNat % 8 = 0) :
     RoundHeld (pv.block 1 ++ P.blocks a.claim.point.length) a m0 x m := by
   have hrs : x.rs.length = 4 := layerAt_length hlen H.drive
   have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length := List.mem_append_right _ (by simp)

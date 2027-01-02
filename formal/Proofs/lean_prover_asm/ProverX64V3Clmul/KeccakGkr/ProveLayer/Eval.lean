@@ -81,7 +81,7 @@ end
 @[expose] public section
 
 /-- The words that `powers` reads, its constants, are the caller's. -/
-structure EvalConsts [Kraken.Labels] (X : BitVec 64 → Prop) (d : DataMem) : Prop where
+structure EvalConsts [Host] (X : BitVec 64 → Prop) (d : DataMem) : Prop where
   oneX : ∀ q, InRange (addrOf oneLabel) 4 q → X q
   spillX : ∀ q, InRange (addrOf spillLabel) 16 q → X q
   oneNw : NoWrap (addrOf oneLabel) 4

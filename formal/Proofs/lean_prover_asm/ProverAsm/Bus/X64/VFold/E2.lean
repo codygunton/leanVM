@@ -5,6 +5,10 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+public meta import ProverAsm.Bus.X64.VFold.Local
+public meta import ProverAsm.Bus.X64.VFold.N9
+public meta import ProverAsm.Bus.X64.VFold.Search
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the end of the first input group's search
@@ -31,7 +35,7 @@ sym_walk wF2 := run code jumpTargets cuts f2.i f2.S
 sym_walk wE2 := run code jumpTargets cuts e2.i e2.S
 
 /-- At the run's end `e2`. -/
-structure Pe2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pe2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       End (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where
@@ -89,22 +93,22 @@ theorem groups_size (hpre : VFoldPre rt S inputs r eq dst i inp m0) {gs : Array 
 omit [Host] in
 theorem f2_rw : edgeOk2 σRw f2 rw2 15 wF2.S0 dirtyB = true ∧
     (f2.dirty ++ dirtyB).all (covered σRw [] f2 rw2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem f2_past : edgeOk2 σOnes f2 g2 15 wF2.S1 dirtyB = true ∧
     (f2.dirty ++ dirtyB).all (covered σOnes [] f2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem f2_cpy : callOk2 [] [] (resS 5632 400) f2 g2 15 wF2.S2 dirtyC [(8, 5632, 5632 + 1536)] [] = true ∧
     (f2.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all (covered [] (exOf [] (resS 5632 400)) f2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem f2_end : edgeOk2 σE2 f2 e2 15 wF2.S3 dirtyB = true ∧
     (f2.dirty ++ dirtyB).all (covered σE2 [] f2 e2) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The search's last test at `f2`. -/
 theorem f2_search (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {g : Nat → BitVec 64}
@@ -209,22 +213,22 @@ theorem f2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
 omit [Host] in
 theorem e2_ones : edgeOk2 σOnes e2 g2 15 wE2.S0 dirtyB = true ∧
     (e2.dirty ++ dirtyB).all (covered σOnes [] e2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem e2_rw : edgeOk2 σRw e2 rw2 15 wE2.S1 dirtyB = true ∧
     (e2.dirty ++ dirtyB).all (covered σRw [] e2 rw2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem e2_past : edgeOk2 σOnes e2 g2 15 wE2.S2 dirtyB = true ∧
     (e2.dirty ++ dirtyB).all (covered σOnes [] e2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem e2_cpy : callOk2 [] [] (resS 5632 400) e2 g2 15 wE2.S3 dirtyC [(8, 5632, 5632 + 1536)] [] = true ∧
     (e2.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all (covered [] (exOf [] (resS 5632 400)) e2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The first input group's run's end**: covered, the identity (to `g2`); not covered, rows,
 groups past the end, or copied. -/

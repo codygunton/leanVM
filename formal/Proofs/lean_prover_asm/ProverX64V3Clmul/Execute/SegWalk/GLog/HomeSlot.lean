@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {g o : Nat}
+variable [Host] {env : Env} {g o : Nat}
 
 /-- The mix of `x`. -/
 theorem mixAt_eval (x : Sym) : (mixAt x).eval env = mixB (x.eval env) := by

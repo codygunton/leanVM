@@ -38,7 +38,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 @[expose] public section
 
 /-- **`BuildAdmissionFrame` for the program in the layout `callRepr`.** -/
-def BuildAdmissionFrameOn [CallShape] [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildAdmissionFrameOn [CallShape] [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (tlsOff : Nat) (pub : BitVec 64) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (a : ProverAsm.Contract.Layout.BuildArgs) (d : MachineData) : Prop :=
   let loc := ProverAsm.Contract.Layout.proveBuildLoc
@@ -74,7 +74,7 @@ def BuildAdmissionFrameOn [CallShape] [Kraken.Labels] (rt : Runtime) (S : Nat) (
       ProverAsm.Contract.Layout.BlocksOffPool σ pool wp T sc.tbs d.dmem protectedRegions)
 
 /-- **`BuildExecutionInputs` for the program in the layout `callRepr`.** -/
-def BuildExecutionInputsOn [CallShape] [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildExecutionInputsOn [CallShape] [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (tlsOff : Nat) (pub : BitVec 64) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (prog : Array ProverAsm.Model.Witness.Tables.Op) (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit))
     (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)

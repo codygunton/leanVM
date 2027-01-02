@@ -21,7 +21,7 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {T : Nat} {p wp tb cell q : BitVec 64} {sc : Scratches} {d : DataMem}
+variable [Host] {σ : RtState} {T : Nat} {p wp tb cell q : BitVec 64} {sc : Scratches} {d : DataMem}
 
 /-- A byte of the scratches is in a worker's cell or in its line, which is live then. -/
 theorem regions_cases (h : PoolReady σ T p wp cell sc d) (hq : InRegions (sc.regions T) q) : ∃ i < T,

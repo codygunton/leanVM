@@ -31,7 +31,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **What `SegHeld` reads**: the machine's regions, `TABLE`'s memory, the static empty groups. -/
-def Foot [Kraken.Labels] (sa : BitVec 64) (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64)
+def Foot [Host] (sa : BitVec 64) (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64)
     (pgt ga : BitVec 64) (n : Nat) (gh : GPowHdr) (tb : Option GPowHdr) (p : BitVec 64) : Prop :=
   InRegions (segRegions sa ga pgt n pg h gh s.mem.g) p ∨ TableMem tb p ∨
     ∃ c ∈ emptyCtrls h, InRange c 16 p
@@ -113,11 +113,11 @@ end ranges
 
 section held
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An empty table's control bytes are its static group's, all `EMPTY`. -/
 theorem static_ctrl {c : BitVec 64} {mask : Nat} {ctrlB : Nat → UInt8}
     (hbytes : BytesAt d c (List.replicate 16 0xFF))
@@ -347,12 +347,12 @@ theorem SegHeld.scalars (H : SegHeld σ d sa h s pg pgt ga n gh tb) (hk : Kept d
     obtain ⟨-, -, -, -, -, -, -, -, hdj, -⟩ := hT
     exact notSc (hdj.1 b (List.mem_cons_of_mem _ hb')) (hTB x rfl b hb') hp hs
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A segment's scalars in memory, from the segment in full. -/
 theorem Scalars.of_full {g : Segment} (hF : SegFullAt d sa h g pgt ga n) : Scalars d sa g :=
   ⟨hF.seg.used, hF.seg.parLo, hF.seg.counts, hF.seg.abandoned, hF.nbump⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte's word. -/
 theorem wordAt1_of {a : BitVec 64} {b : UInt8} (h : d.get? a = some b) : WordAt d a 1 b.toNat :=
   ⟨fun i hi ↦ by

@@ -90,7 +90,7 @@ further read-only objects `J`:
 - `words`: the `tls_index`es and the writable statics are data memory (`loader` gives it for the GOT slots);
 - `offRun`: no object is the runtime's, the heap's or the call's;
 - `cells`, `cellsNoWrap`, `cellsGot`, `cellsOff`, `cellsApart`: the thread-locals, as in `HeldApart`, and off `J`. -/
-structure ProcessAt [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat)
+structure ProcessAt [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (off n unit : Nat)
     (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   loader : LoaderAt I off m
   words : ∀ r ∈ (I.tls.map fun l ↦ (addrOf l, 16)) ++ I.writable, Mapped m.dmem r.1 r.2
@@ -139,8 +139,8 @@ theorem codeTab_at {l : Label} {a : Nat} (h : addrIn (codeTab (lay.rawSectionsEx
   exact ⟨s, hm, j, h1, h3⟩
 
 /-- **The addresses of the layout are the host's.** -/
-theorem layoutAddr_host (hX : lay.structuralOkExt spec X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem layoutAddr_host {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ l a, layoutAddr spec lay X l = some a → (addrOf l).toNat = a := by
   intro l a h
   unfold layoutAddr addrTab at h
@@ -168,25 +168,25 @@ theorem proverFile_layout {bs : ByteArray} (h : proverFileOk spec lay X bs = tru
   (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).2
 
 /-- **The read-only objects of both images are in memory**, from the one check and the loader's rule. -/
-theorem proverFile_facts (hX : lay.structuralOkExt spec X = true) {bs : ByteArray}
+theorem proverFile_facts {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {bs : ByteArray}
     (h : proverFileOk spec lay X bs = true) {d : DataMem} (hL : BytesLoaded bs d) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     FileAt proveImageAll d ∧ (∀ r ∈ proveImageAll.readOnly, Mapped d r.1 r.2) ∧
       FileAt execOnly d ∧ ∀ r ∈ execOnly.readOnly, Mapped d r.1 r.2 := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have h := (Bool.and_eq_true_iff.mp h).2
   split at h
   · next f hf =>
     obtain ⟨hP, hE⟩ := Bool.and_eq_true_iff.mp h
     have hL := hL f hf
-    have ha := layoutAddr_host hX
+    have ha := layoutAddr_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
     exact ⟨fileAt_of_check hL ha hP, mapped_of_check hL ha hP, fileAt_of_check hL ha hE, mapped_of_check hL ha hE⟩
   · cases h
 
 /-! ## With the process -/
 
 section
-variable [Kraken.Labels] {I J : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
+variable [Host] {I J : Image} {σ : RtState} {tb : BitVec 64} {off n unit : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData}
 
 /-- **The image at a call**, from the linked addresses, the file and the process. -/

@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Fx} {new kp nw : List (BitVec 64 × Nat)} {d d' : MachineData} {Sg : Nat}
+variable [Host] {x : Fx} {new kp nw : List (BitVec 64 × Nat)} {d d' : MachineData} {Sg : Nat}
 
 /-- **The effect of a call that hands out the blocks `nw`** and writes `G`, bytes that the function may write. -/
 theorem Eff.gain (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) {σ σ' : RtState} (hh : Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d)
@@ -63,7 +63,7 @@ theorem Eff.gain (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (
       · exact hh.fresh b hb h
   exact Eff.rt hx hr hS hh hdf hpost hh' hdf' (fun _ h ↦ h) fun _ h ↦ List.mem_append_right _ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes that were moved, as a list. -/
 theorem moved_bytes {d d' : DataMem} {a b : BitVec 64} {n : Nat} (h : ∀ i < n, d'.get? (b + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
     (hm : ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isSome) : BytesAt d' b (NativeRustcX64.bytesOf d a n) := fun i hi ↦ by
@@ -131,7 +131,7 @@ theorem Swapped.of {rt : Runtime} {σ σ' : RtState} {W : BitVec 64 → Prop} {o
     · have := hm.1 0 h1; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
     · exact live_not_both hlv hc (hold c hb) (fun e ↦ hnc (e ▸ hb)) (inRange_lt h1) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem block_cases (h : VecHdr) (size : Nat) : (h.cap = 0 ∧ h.block size = []) ∨ (h.cap ≠ 0 ∧ h.block size = [(h.ptr, size * h.cap.toNat)]) := by
   by_cases h0 : h.cap = 0
   · exact .inl ⟨h0, ite_eq_left h0⟩
@@ -145,7 +145,7 @@ theorem GrownVec.of {rt : Runtime} {σ : RtState} {size align keep : Nat} {h : V
   rw [show h'.block size = [(h'.ptr, size * h'.cap.toNat)] from ite_eq_right h0'] at hl hmv
   exact ⟨h', .of hpost hlv hold ((block_cases h size).imp (·.2) fun h ↦ ⟨_, h.2⟩) hl hmv (fun q hq ↦ hno q ⟨_, List.mem_singleton_self _, hq⟩) hdf', hv, hcp, hsz, hal, hby⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes moved. -/
 theorem bytes_moved {d d' : DataMem} {a b : BitVec 64} {n : Nat} (h : BytesAt d' b (bytesOf d a n)) (hm : ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).isSome) :
     ∀ i < n, d'.get? (b + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) := fun i hi ↦ by

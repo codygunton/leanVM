@@ -31,7 +31,7 @@ private theorem array_in {i j : Nat} (hi : i < 2) (hj : j < 4) : InRange wE (wor
   exact rgN' (A := 0x10000310) (n := 48) (ha i hi j hj) (by decide)
 
 /-- **The placement for the same threads in another memory** that has the same array of workers and the same buffers of `TABLES`. -/
-theorem placement_of [Kraken.Labels] {σ : RtState} {p cell : BitVec 64} {sc sc' : Scratches} {d d' : DataMem} (h : PoolPlacement σ 2 p wE cell sc d)
+theorem placement_of [Host] {σ : RtState} {p cell : BitVec 64} {sc sc' : Scratches} {d d' : DataMem} (h : PoolPlacement σ 2 p wE cell sc d)
     (ha : ∀ q, InRange wE (workerBytes * 2) q → d'.get? q = d.get? q) (hg : gPowBlocks d' = gPowBlocks d) (ht : ∀ i < 2, sc'.tbs i = sc.tbs i) (ho : sc'.off = sc.off) (hl : ∀ i < 2, sc'.lines i = sc.lines i) :
     PoolPlacement σ 2 p wE cell sc' d' := by
   have hS : ∀ q, StartMem σ 2 sc'.tbs q → StartMem σ 2 sc.tbs q := fun q hq ↦ hq.imp_left fun ⟨i, h0, hi, h⟩ ↦ ⟨i, h0, hi, h.imp_right fun ⟨l, hm, hx⟩ ↦ ⟨l, hm, ht i hi ▸ hx⟩⟩
@@ -50,7 +50,7 @@ theorem placement_of [Kraken.Labels] {σ : RtState} {p cell : BitVec 64} {sc sc'
     exact ⟨fun hx ↦ hb.1 (hW q hx), hR ▸ hb.2⟩
 
 /-- **Two memories that agree on the pool's words show one pool**: its addresses, the threads' blocks and the scratches' lines. -/
-theorem same_places [Kraken.Labels] {σ : RtState} {T : Nat} {p wp p' wp' cell : BitVec 64} {sc sc' : Scratches} {d d' : DataMem} (h : PoolReady σ 2 p wp cell sc d) (h' : PoolReady σ T p' wp' cell sc' d') (ho : sc'.off = sc.off)
+theorem same_places [Host] {σ : RtState} {T : Nat} {p wp p' wp' cell : BitVec 64} {sc sc' : Scratches} {d d' : DataMem} (h : PoolReady σ 2 p wp cell sc d) (h' : PoolReady σ T p' wp' cell sc' d') (ho : sc'.off = sc.off)
     (ha : ∀ q, InRange (addrOf topologyLabel) 24 q ∨ InRange (addrOf poolLabel) 16 q ∨ InRange p poolBytes q ∨ (∃ i < 2, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) → d'.get? q = d.get? q) :
     T = 2 ∧ p' = p ∧ wp' = wp ∧ (∀ i < 2, sc'.tbs i = sc.tbs i) ∧ ∀ i < 2, sc'.lines i = sc.lines i := by
   have hT : TopologyAt 2 d' := ProverX64V3Clmul.Runtime.TopologyAt.of_agree h.1.1 fun i hi ↦ ha _ (.inl (inRange_offset (Nat.lt_of_lt_of_le hi (by decide))))

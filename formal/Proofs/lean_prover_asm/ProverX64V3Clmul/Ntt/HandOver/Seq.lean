@@ -41,7 +41,7 @@ open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters
 job's heap's blocks are live (`SinkSpec`'s); each new live block was the runtime's or unmapped memory
 (`RtStep`'s clause) and is in the job's heap, and the heap's blocks are its old ones or new; the threads are the
 same. -/
-structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 64 × Nat))
+structure SinkPost [Host] (rt : Runtime) (H : DataMem → List (BitVec 64 × Nat))
     (σ σ' : RtState) (m m' : DataMem) : Prop where
   rtAt : RtAt rt σ' m'
   keeps : KeepsLive σ σ'
@@ -96,7 +96,7 @@ unmapped or an old line at the start; the heap's blocks the start's, new, or an 
 freed (and the sink's allocator handed out again); each block new since the start in the heap or a line
 now, and the start's heap kept (`LiveInHeap` at the claim's return); no byte of the hole unmapped at the
 start mapped (`HoleKept` at the claim's return); the threads the start's. -/
-structure Acc [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (σ0 : RtState) (T : Nat)
+structure Acc [Host] (rt : Runtime) (Stk : BitVec 64 → Prop) (σ0 : RtState) (T : Nat)
     (lines lines' : Nat → BitVec 64 × Nat) (m0 : MachineData) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (G : BitVec 64 → Prop) (σ : RtState) (m E : DataMem) :
     Prop where
@@ -140,13 +140,13 @@ theorem inRange_one {p q : BitVec 64} : InRange p 1 q ↔ q = p := by
     simp
 
 /-- No GOT slot's byte is a byte apart from them. -/
-theorem GotApart.ne [Kraken.Labels] {p : BitVec 64} (h : GotApart p 1) :
+theorem GotApart.ne [Host] {p : BitVec 64} (h : GotApart p 1) :
     ∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ p :=
   fun l hl i hi he ↦ h l hl i hi (inRange_one.mpr he)
 
 /-- **The runtime's state after writes** that keep mapped memory mapped, to bytes neither the
 runtime's nor of its GOT slots. -/
-theorem RtAt.frame [Kraken.Labels] {rt : Runtime} {σ : RtState} {m m' : DataMem} {W : BitVec 64 → Prop}
+theorem RtAt.frame [Host] {rt : Runtime} {σ : RtState} {m m' : DataMem} {W : BitVec 64 → Prop}
     (h : RtAt rt σ m) (hk : Kept m m') (hs : SameOutside m m' W) (hown : ∀ p, W p → ¬ σ.own p)
     (hgot : ∀ p, W p → GotApart p 1) : RtAt rt σ m' :=
   ⟨rt.inv_frame σ m m' h.1 fun p hp ↦ hs p fun hw ↦ hown p hw hp,
@@ -159,7 +159,7 @@ theorem inRange_base {b : BitVec 64} {n : Nat} {p : BitVec 64} (h : InRange b n 
   ⟨by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel], h⟩
 
 /-- A byte of a live block is neither the runtime's nor unmapped. -/
-theorem live_not_rtMem [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d)
+theorem live_not_rtMem [Host] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d)
     {b : BitVec 64 × Nat} (hb : b ∈ σ.live) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     ¬ σ.own p ∧ (d.get? p).isSome := by
   obtain ⟨-, ⟨hown, -, hmap⟩, -⟩ := h
@@ -167,7 +167,7 @@ theorem live_not_rtMem [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMe
   exact ⟨e ▸ hown b hb _ hi, e ▸ (hmap b hb).1 _ hi⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Stk : BitVec 64 → Prop} {σ0 : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {Stk : BitVec 64 → Prop} {σ0 : RtState} {T : Nat}
   {lines lines' : Nat → BitVec 64 × Nat} {m0 : MachineData} {j : SinkJob} {J : BitVec 64 → Prop}
   {H : DataMem → List (BitVec 64 × Nat)}
 
@@ -194,7 +194,7 @@ theorem acc_start (hrefl : ∀ d, j.Same d d) (hrt : RtAt rt σ0 m0.dmem)
   hole _ _ h := h
   threads := ⟨rfl, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `RtMem` at the start is none of `Safe`'s. -/
 theorem Safe.not_rtMem {p : BitVec 64} (hs : Safe σ0 T lines m0 J H p) : ¬ RtMem σ0 T lines m0.dmem p := by
   rintro (h1 | h1 | ⟨i, hi, h1⟩)
@@ -251,7 +251,7 @@ theorem acc_stack {G : BitVec 64 → Prop} {σ : RtState} {m m' E : DataMem}
     · rw [hs p hsc]
       exact h.hole p hh hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What is unmapped along the claim is memory the runtime could change at its start. -/
 theorem rtMem_of_none {d d' : DataMem} (hk : KeptOff (RtMem σ0 T lines d) d d') {p : BitVec 64}
     (h : (d'.get? p).isNone) : RtMem σ0 T lines d p := by

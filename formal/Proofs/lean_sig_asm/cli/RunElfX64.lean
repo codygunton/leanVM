@@ -553,6 +553,7 @@ def run (scheme : Scheme) (layoutPath snapPath : String) (tracePath? : Option St
   let initDmem := dmem
   let entryPc := @Kraken.label! labels scheme.entry
   let mut state : MachineState := ⟨{
+    fsBase := 0
     regs := entryRegs
     status := statusOfU64 entryFlagsU64
     df := dfOfU64 entryFlagsU64
@@ -707,6 +708,7 @@ def runCalleeBatch (scheme : Scheme) (layoutPath batchPath : String) (undefSeed 
       | do IO.eprintln s!"unknown callee {callee}"; return 1
     let entryPc : Int64 := Int64.ofBitVec entryU64.toBitVec
     let mut state : MachineState := ⟨{
+      fsBase := 0
       regs := entryRegs
       status := statusOfU64 entryFlagsU64
       df := dfOfU64 entryFlagsU64

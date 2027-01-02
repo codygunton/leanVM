@@ -29,7 +29,7 @@ def poolObjs : List Obj := .static (poolLabel, 16) :: spawnObjs
 
 /-- **What a fill needs in a process with no pool**, `n` threads detected, besides `Entry`: the process as the setup
 takes it, the image off the fill's stack and off what it writes, and what the setup writes off what the fill reads. -/
-structure ColdFill [Kraken.Labels] (c : Call) (n : Nat) : Prop where
+structure ColdFill [Host] (c : Call) (n : Nat) : Prop where
   cold : c.cold = some n
   lt : n < 2 ^ 64
   tb : c.sc.tbs 0 = c.tb
@@ -63,7 +63,7 @@ theorem self_byte (a : BitVec 64) : InRange a 1 a := by
   decide
 
 section
-variable [Kraken.Labels] {c : Call} {n : Nat} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {q : BitVec 64} (he : Entry c)
+variable [Host] {c : Call} {n : Nat} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {q : BitVec 64} (he : Entry c)
     (C : ColdFill c n)
 include he C
 

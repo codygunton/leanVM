@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Mle.FillTab (DispAt)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {tb : BitVec 64}
+variable [Host] {c : Call} {tb : BitVec 64}
 
 /-- **`WorkerIdx` in a loaded image**: `hro` says of the index's bytes that they are data memory and that the call does not write them. -/
 theorem WorkerIdx.of_image (hl : ImageLink proveImageAll tb) (hX : DispAt c.X c.σ c.lines c.m0.dmem) (hth : 2 ≤ c.X.T → c.X.There c.σ c.lines c.m0.dmem)

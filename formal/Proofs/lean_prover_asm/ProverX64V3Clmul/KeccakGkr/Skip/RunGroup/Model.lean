@@ -50,11 +50,11 @@ def _root_.ProverAsm.Model.KeccakGkr.Clmul.SkipBlock.word (sb : SkipBlock) (o : 
   else (sb.factors ((o - 25856) / 64)).2 (laneOf o)
 
 /-- Table `t`'s address. -/
-def jtAddr [Kraken.Labels] (t : Nat) : BitVec 64 := (Kraken.Labels.label! (jtLabel t)).toBitVec
+def jtAddr [Host] (t : Nat) : BitVec 64 := (Kraken.Labels.label! (jtLabel t)).toBitVec
 
 /-- **The jump tables in `d`**: entry `j` of table `t`, the `i32` at `.LJTI236_<t> + 4 j`, is the
 offset of its target block from the table. -/
-def JtAt [Kraken.Labels] (d : DataMem) : Prop :=
+def JtAt [Host] (d : DataMem) : Prop :=
   ∀ t < 2, ∀ j < 4, ∃ v : BitVec 32, WordAt d (jtAddr t + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
     jtAddr t + v.signExtend 64 = (Kraken.Labels.label! (blk ((jtTargets t).getD j 0))).toBitVec
 
@@ -80,7 +80,7 @@ theorem block_word {half : Nat} {T : CutT} (h : blockOk half T = true) {i : Nat}
   exact hw
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem SBS.word_eval (env : Env) (sb : SBS) (ws : ℕ → Array (BitVec 64)) (o : Nat) :
     (sb.word o).eval env = (sb.eval env ws).word o := by
@@ -90,7 +90,7 @@ theorem SBS.word_eval (env : Env) (sb : SBS) (ws : ℕ → Array (BitVec 64)) (o
 end
 
 /-- **The jumps go where the tables say**, the tables' entries read at `b90`. -/
-theorem jtOk_of [Kraken.Labels] {V : Nat → BitVec 64} {half : Nat} {m : MachineData} (hA : AtCut lay (T90 half) V m)
+theorem jtOk_of [Host] {V : Nat → BitVec 64} {half : Nat} {m : MachineData} (hA : AtCut lay (T90 half) V m)
     (hJ : JtAt m.dmem) : JtOk V := by
   intro t ht j hj env hv
   obtain ⟨v, hw, he⟩ := hJ t ht j hj

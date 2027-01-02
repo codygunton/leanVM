@@ -5,6 +5,9 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Down
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Kit
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Search
 
 /-!
 # The search for the first coefficient, from its two starts
@@ -46,22 +49,22 @@ sym_walk w184 := run code (jumpTable code) cuts (pk c184 (.var 50) 544 8).i (pk 
 
 theorem k213 : (pkCk 272 c213 (.var 50) 0 544 &&
     rdOk 272 c213 c229 (.var 50) 0 544 [(52, .var 50), (53, .lit 0), (49, .lit 0)] w213.S0 &&
-    rdOk 272 c213 c220 (.var 50) 0 544 [(49, .lit 0)] w213.S1) = true := by decide +kernel
+    rdOk 272 c213 c220 (.var 50) 0 544 [(49, .lit 0)] w213.S1) = true := by heavy_decide
 theorem k220 : (pkCk 272 c220 (.var 50) 0 544 &&
-    rdOk 272 c220 c227 (.var 50) 0 544 [(52, ldS), (53, zx 536), (49, inc 49)] w220.S1) = true := by decide +kernel
+    rdOk 272 c220 c227 (.var 50) 0 544 [(52, ldS), (53, zx 536), (49, inc 49)] w220.S1) = true := by heavy_decide
 theorem k227 : (pkCk 272 c227 (.var 52) 0 544 && rdOk 272 c227 c220 (.var 52) 0 544 [(50, .var 52)] w227.S0 &&
-    rdOk 272 c227 c229 (.var 52) 0 544 [] w227.S0) = true := by decide +kernel
+    rdOk 272 c227 c229 (.var 52) 0 544 [] w227.S0) = true := by heavy_decide
 theorem kEd : (pkCk 272 ed (.var 50) 0 544 && rdOk 272 ed c117 (.var 50) 0 544 σz wEd.S0 &&
     rdOk 272 ed c220 (.var 50) 0 544 [(49, .lit 0)] wEd.S5 &&
-    rdOk 272 ed c229 (.var 50) 0 544 [(52, .var 50), (53, .var 51), (49, .lit 0)] wEd.S6) = true := by decide +kernel
+    rdOk 272 ed c229 (.var 50) 0 544 [(52, .var 50), (53, .var 51), (49, .lit 0)] wEd.S6) = true := by heavy_decide
 theorem kLz : (toOk 272 4 [1] lz c117 σz wLz.S0 && toOk 272 4 [1] lz c213 [(50, .var 44)] wLz.S2 &&
     toOk 272 4 [1] lz (u1 0) [(50, .var 44), (48, .var 45)] wLz.S3 &&
-    toOk 272 4 [1] lz c184 [(50, .var 44), (46, .lit 0), (47, low3 45)] wLz.S4) = true := by decide +kernel
+    toOk 272 4 [1] lz c184 [(50, .var 44), (46, .lit 0), (47, low3 45)] wLz.S4) = true := by heavy_decide
 theorem k184 : (pkCk 272 c184 (.var 50) 544 8 && rdOk 272 c184 c184 (.var 50) 544 8 [(50, ldS), (46, inc 46)] w184.S0 &&
     rdOk 272 c184 (u1 0) (.var 50) 544 8 [(50, ldS), (48, restS 45)] w184.S1 &&
-    rdOk 272 c184 c213 (.var 50) 544 8 [(50, ldS)] w184.S1) = true := by decide +kernel
-theorem k1 : ∀ j < 7, ldCk (u1 j) (u1 (j + 1)) 544 = true := by decide +kernel
-theorem k1_7 : endCk8 (u1 7) (u1 0) c213 [(50, ldS), (48, less8)] [(50, ldS)] = true := by decide +kernel
+    rdOk 272 c184 c213 (.var 50) 544 8 [(50, ldS)] w184.S1) = true := by heavy_decide
+theorem k1 : ∀ j < 7, ldCk (u1 j) (u1 (j + 1)) 544 = true := by heavy_decide
+theorem k1_7 : endCk8 (u1 7) (u1 0) c213 [(50, ldS), (48, less8)] [(50, ldS)] = true := by heavy_decide
 
 end
 

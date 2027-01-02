@@ -44,7 +44,7 @@ structure TaskAddrs where
 
 /-- **The bytes the tasks read and never write**: the task closure's chain, the rounds, the slot,
 the box's vector headers, the weights, the groups, the constants and the witness's bytes `WitFp`. -/
-def TaskFp [Kraken.Labels] (A : TaskAddrs) (len nG : Nat) (WitFp : BitVec 64 → Prop)
+def TaskFp [Host] (A : TaskAddrs) (len nG : Nat) (WitFp : BitVec 64 → Prop)
     (p : BitVec 64) : Prop :=
   InRange A.fc 32 p ∨ InRange A.wp 8 p ∨ InRange A.nbp 8 p ∨ InRange A.lay 32 p ∨
     InRange A.rnds (8 * len) p ∨ InRange A.slot 32 p ∨ InRange (A.box + 30016#64) 96 p ∨
@@ -55,7 +55,7 @@ def TaskFp [Kraken.Labels] (A : TaskAddrs) (len nG : Nat) (WitFp : BitVec 64 →
 `s` the number `rounds s`), the witness's invariant `WitInv` and its bytes mapped; the slot's words
 (the box, the totals, `65`); the box's vector headers (the weights `wb c`, `1600`); the weights'
 words `ws c j`; the groups (`nG`, group `n`'s words `gs n`); the constants. -/
-structure TaskEnv [Kraken.Labels] (A : TaskAddrs) (written nb len nG : Nat) (rounds : ℕ → ℕ)
+structure TaskEnv [Host] (A : TaskAddrs) (written nb len nG : Nat) (rounds : ℕ → ℕ)
     (ws : ℕ → Array (BitVec 64)) (gs : ℕ → ℕ → BitVec 64) (WitInv : DataMem → Prop)
     (WitFp : BitVec 64 → Prop) (d : DataMem) : Prop where
   fc0 : WordAt d A.fc 8 A.wp.toNat
@@ -119,7 +119,7 @@ theorem inRange_of_add' {a : BitVec 64} {n o : Nat} (ha : NoWrap a n) (ho : o < 
   omega
 
 /-- **`TaskEnv` in a memory that agrees on the mapped bytes of `TaskFp`.** -/
-theorem TaskEnv.congr [Kraken.Labels] {A : TaskAddrs} {written nb len nG : Nat}
+theorem TaskEnv.congr [Host] {A : TaskAddrs} {written nb len nG : Nat}
     {rounds : ℕ → ℕ} {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64}
     {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {d d' : DataMem}
     (h : TaskEnv A written nb len nG rounds ws gs WitInv WitFp d) (hw : TaskWrap A len nG)
@@ -757,8 +757,7 @@ omit [Host] in
 theorem mask_bytes : ∀ i (h : i < 64), Sym.byteOf (if i < 32 then 0xff00ff00ff00ff00#64
     else 0x00ff00ff00ff00ff#64) (i % 8) = maskBytes[i]'(show i < 64 from h) := by decide
 
-omit [Host] in
-theorem frame_alignAt [Kraken.Labels] {env : Env} {F : BitVec 64} {o : Nat}
+theorem frame_alignAt {env : Env} {F : BitVec 64} {o : Nat}
     (hb : env.base 0 = F - 8#64) (hF8 : (F - 8#64).toNat + 8 = F.toNat) (hal : F.toNat % 32 = 0)
     (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (ho : o < 33896) (ho32 : o % 32 = 8) :
     ((alignFactAt 0 o 32).1.eval env).toNat < 1 := by

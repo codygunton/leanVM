@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 /-- `h = n / 2`. -/
 theorem ev_hS (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : hS.eval E = BitVec.ofNat 64 (n / 2) := by

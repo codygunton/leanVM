@@ -23,7 +23,7 @@ def Fix.passCode : PassCode := ⟨Fix.fixLock, fixWin, Fix.fixUnlock, rfl, rfl, 
 
 namespace FinG
 
-variable [Kraken.Labels] (F : FinG)
+variable [Host] (F : FinG)
 
 /-- The task count. -/
 abbrev nT : Nat := Fix.nTasksOf F.L F.T
@@ -51,9 +51,9 @@ namespace FinG
 public section
 
 section
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop}
+variable [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fixups write only their counts. -/
 theorem fixRun_off (d : DataMem) {q : BitVec 64} (hq : ¬ F.FixWrites q) : (F.fixRun d).get? q = d.get? q := by
   rw [fixRun, ← regionsEff_whole _ F.nT 0]

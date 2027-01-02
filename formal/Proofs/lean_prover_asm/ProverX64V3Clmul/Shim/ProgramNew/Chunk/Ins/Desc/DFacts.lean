@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- `PBase` for ghosts that agree on the loop's. -/
 theorem pbase_of_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' : Nat → BitVec 64}

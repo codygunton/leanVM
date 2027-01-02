@@ -30,7 +30,7 @@ def slotsOf (Is : List Image) : List (Label × Nat × Label) := Is.flatMap (·.s
 def staticsOf (Is : List Image) : List (Label × Nat) := Is.flatMap (·.statics)
 
 /-- **`LinkedPlaces` of the frozen text, for the objects of the images `Is`.** -/
-structure LinkedPlacesOf [Kraken.Labels] (Is : List Image) : Prop where
+structure LinkedPlacesOf [Host] (Is : List Image) : Prop where
   near : ∀ j ∈ jumpsOf Is, ∀ l ∈ j.2,
     (((addrOf l - addrOf j.1).setWidth 32).signExtend 64 = addrOf l - addrOf j.1)
   placed : (∀ j ∈ jumpsOf Is, 0 < (addrOf j.1).toNat ∧ (addrOf j.1).toNat % tableAlign j.1 = 0 ∧
@@ -48,7 +48,7 @@ abbrev ExecuteTableLabel : Label :=
   "_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
 
 /-- The base alignment consumed by the executor and the aligned, nonwrapping extent of the atomic `Once` word, as in the frozen text. -/
-def ExecuteTableAligned [Kraken.Labels] (bias : Nat) : Prop :=
+def ExecuteTableAligned [Host] (bias : Nat) : Prop :=
   let base := bias + (addrOf ExecuteTableLabel).toNat
   base % 8 = 0 ∧ (base + 656) % 8 = 0 ∧ base + 664 ≤ 2 ^ 64
 
@@ -96,7 +96,7 @@ def execK (adr : Label → Option Nat) : Bool :=
   | some a, some b => Nat.beq (a % 32) 0 && Nat.beq (b % 8) 0 && Nat.beq ((b + 656) % 8) 0 && Nat.ble (b + 664) (2 ^ 64)
   | _, _ => false
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem execute_of_tests {adr : Label → Option Nat} (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : execK adr = true) :
     ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0 := by

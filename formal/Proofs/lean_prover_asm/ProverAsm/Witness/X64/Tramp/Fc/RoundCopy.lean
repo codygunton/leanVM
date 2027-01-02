@@ -33,7 +33,7 @@ open ProverAsm.Witness.X64.Lanes (Tpl hOf hOf_lt hOf_eq hOf_mod or_eq_add mapped
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The round copy's start.** -/
 structure RcOk (S : Nat) (m : MachineData) (F u base D : BitVec 64) (stride r : Nat) : Prop where
@@ -96,14 +96,14 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_off' {x : BitVec 64} {i n : Nat} (hx : x.toNat + n ≤ 2 ^ 64) (hi : i < n) :
     (x + BitVec.ofNat 64 i).toNat = x.toNat + i := by
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_Fo {F : BitVec 64} {o : Nat} (h : F.toNat + o < 2 ^ 64) :
     (F + BitVec.ofNat 64 o).toNat = F.toNat + o := by
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
@@ -210,7 +210,7 @@ end
 
 /-- After the first `memcpy`: RSP, the registers, the frame words the walk wrote, the destination's
 first `h` bytes `u`'s, memory as it was outside them and the stack below the frame. -/
-public structure Rc1Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
+public structure Rc1Done [Host] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
   rsp : rspOf d = F
   rbx : d.regs.get64 .rbx = D + BitVec.ofNat 64 (hOf D.toNat)
   r12 : d.regs.get64 .r12 = u + BitVec.ofNat 64 (hOf D.toNat)
@@ -438,7 +438,7 @@ end
 
 /-- After the loop: RSP, the registers the tail reads, the frame words, the destination's first
 `h + rbOf h` bytes `u`'s, memory as it was outside `RcW`. -/
-public structure Rc2Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
+public structure Rc2Done [Host] (S : Nat) (m d : MachineData) (F u D : BitVec 64) : Prop where
   rsp : rspOf d = F
   r13 : d.regs.get64 .r13 = BitVec.ofNat 64 (hOf D.toNat)
   r15 : d.regs.get64 .r15 = BitVec.ofNat 64 (rbOf (hOf D.toNat))
@@ -455,7 +455,7 @@ public structure Rc2Done [Kraken.Labels] (S : Nat) (m d : MachineData) (F u D : 
   df : d.df = false
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The second walk's ghosts: RBX `A`, R12 `Sv`, R15 the bound. -/
 @[expose] public def rVars2 (A Sv : BitVec 64) (B : Nat) (j : Nat) : BitVec 64 :=

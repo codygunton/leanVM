@@ -40,7 +40,7 @@ structure LoopRegs (a : LayerArgs) (m0 : MachineData) (tw : TailStateW) (r14 : N
   r15 : reg m .r15 = a.pb.1
 
 /-- **Before round `i`** (`6363`). Conditions not shown together. -/
-structure HeadCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
+structure HeadCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
   range : 4 ≤ i ∧ i < a.claim.point.length
@@ -54,7 +54,7 @@ structure HeadCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   model : RdModel a d i x base tw ts padsW pads sp pf
 
 /-- **The round's coefficients are ready** (`6702`). Conditions not shown together. -/
-structure CoefCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
+structure CoefCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
   range : 4 ≤ i ∧ i < a.claim.point.length
@@ -66,7 +66,7 @@ structure CoefCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   model : RdModel a d i x base tw ts padsW pads sp pf
 
 /-- **The challenge is pushed** (`6723`): the specification's state is the one after round `i`, the table's still the one before. RBX has the number of challenges that the table did not have, RDX one more, RSI their list. Conditions not shown together. -/
-structure TurnCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (base : PackState)
+structure TurnCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
   range : 4 ≤ i ∧ i < a.claim.point.length
@@ -85,10 +85,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {a : LayerArgs} {d i : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {h : Bool} {x : LayerState} {ch : E} {base : PackState}
+variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {d i : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {h : Bool} {x : LayerState} {ch : E} {base : PackState}
   {tw : TailStateW} {ts : TailState} {padsW : Array WRow} {pads : Array ProverAsm.Model.KeccakGkr.Layer.Row} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- At most one challenge waits for the next fold. -/
 theorem RdCore.bound_le (h : RdCore a i x base tw ts padsW pads) : tw.bound.length ≤ 1 := by
   rw [h.rep.1.bound]; exact h.inv.bound

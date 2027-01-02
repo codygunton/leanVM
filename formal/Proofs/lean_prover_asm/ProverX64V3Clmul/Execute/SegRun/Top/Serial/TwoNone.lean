@@ -42,7 +42,7 @@ variable [Host] {c : Ctx} {p : Ps} {σ : RtState} {g : Nat → BitVec 64} {st : 
 
 omit [Host] in
 /-- `frame1`'s block by its flag. -/
-theorem F1Own.flagG [Kraken.Labels] {c : Ctx} {g : Nat → BitVec 64} {y t : WalkState GPow} {fb : List Region} {d : DataMem} (h : F1Own c y t g fb d) : FlagG fb g :=
+theorem F1Own.flagG [Host] {c : Ctx} {g : Nat → BitVec 64} {y t : WalkState GPow} {fb : List Region} {d : DataMem} (h : F1Own c y t g fb d) : FlagG fb g :=
   h.flag.symm.imp (fun h ↦ ⟨h.2.1, _, h.2.2, rfl⟩) fun h ↦ h.2
 
 /-- The blocks of the pass in the drops' order. -/

@@ -32,7 +32,7 @@ open ProverAsm.Statement (stackOf TablesAt BufAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The frame's base: the entry's RSP less the 40984 bytes `linear` uses below it. -/
 def frameOf (m0 : MachineData) : BitVec 64 := stackOf m0 linearStack
@@ -143,9 +143,9 @@ end
 /-! ## Walks from a frame template -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fEnv_base (t : Tpl) (d : MachineData) (F : BitVec 64) : (fEnv t d F).base 0 = F := rfl
 
 theorem eval_ptr0 (t : Tpl) (d : MachineData) (F : BitVec 64) (o : Int) :
@@ -156,7 +156,7 @@ theorem eval_lit (env : Env) (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 
 theorem eval_reg (t : Tpl) (d : MachineData) (F : BitVec 64) (r : Reg64) :
     (Sym.reg r).eval (fEnv t d F) = reg d r := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of the frame, as a walk's load reads it. -/
 theorem fEnv_load {t : Tpl} {d : MachineData} {F : BitVec 64} {o : Nat} {x : BitVec 64}
     (h : WordBytes d.dmem (F + BitVec.ofNat 64 o) x) : (fEnv t d F).load 0 o 8 = x :=
@@ -165,7 +165,7 @@ theorem fEnv_load {t : Tpl} {d : MachineData} {F : BitVec 64} {o : Nat} {x : Bit
     rw [← addr_add]
     exact h i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame template's environment is well formed. -/
 theorem fEnv_wf {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym)} {d : MachineData}
     {F : BitVec 64} (hmap : Mapped d.dmem F frameSize) (hnw : NoWrap F frameSize) :
@@ -196,7 +196,7 @@ theorem fEnv_match {regs : List (Reg64 × Sym)} {vregs : List (RegMm × List Sym
       · exact hregs p hp)
     (by simp [frameT]) (by simp [frameT]) (by simp [frameT]) (by simp [frameT]) hv
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `litOk`'s leaf. -/
 theorem litOk_spec {o : Option (List Leaf)} {j : Nat} {regs' : List (Reg64 × Sym)} {keep : List Reg64}
     {lim : List (Nat × Nat × Nat)} {extra : SState → Bool} (h : litOk o j regs' keep lim extra = true) :
@@ -259,7 +259,7 @@ end
 /-! ## `Base` across a frame walk -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The entry's stack: the frame, the pushes and the return address, data memory that does not
 wrap. -/

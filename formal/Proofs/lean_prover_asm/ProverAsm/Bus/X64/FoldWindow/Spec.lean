@@ -34,7 +34,7 @@ def node : Nat → Cut2
   | 18 => c360 | 19 => c55 | _ => c65
 
 /-- The cuts' facts. -/
-def fact [Kraken.Labels] (S n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat)
+def fact [Host] (S n : Nat) (id : List (Nat × Nat)) (values : Array E) (r : E) (base : Nat)
     (m0 : MachineData) (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => Bs S n m0 g d ∧ match j with
     | 0 => True | 1 => Q3 id base m0 g d | 2 => Q4 id base m0 g d | 3 => Q5 id base m0 g d

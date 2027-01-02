@@ -76,7 +76,7 @@ the frame and the frame's words `80` to `104`. -/
 def SRoundW (S : Nat) (st u f D : BitVec 64) (p : BitVec 64) : Prop := BW0 st u f p ∨ RcW S f D p
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A round's start with a slot** (directive `460`), round `r`: `BlRoundPre`'s facts with the tag `1`, and the
 copy's: the frame's words it reads, the destination `D`, apart from what the round reads and writes,

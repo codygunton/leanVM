@@ -42,7 +42,7 @@ def Can [Host] (b : MachineState) (C : List MachineState) (a : MachineState) (P 
 /-- **A run from `a` to `st` with every state of it in `l`**: each state of `l` is one step after the state before it, or the same state named again. -/
 def Steps [Host] : MachineState → List MachineState → MachineState → Prop
   | a, [], st => a = st
-  | a, q :: l, st => (a = q ∨ (∃ Q, step1 Host.exe a Q) ∧ StepTo Host.exe a q) ∧ Steps q l st
+  | a, q :: l, st => (a = q ∨ (∃ Q, Host.step a Q) ∧ StepTo Host.exe a q) ∧ Steps q l st
 
 /-- **What a chain on the path `L` says of the next state `q` that it names** after the states `D`, for the set `Stop` of the stops that may stand in its place. -/
 abbrev LegRead := List MachineState → (MachineState → Prop) → List MachineState → MachineState → Prop
@@ -124,9 +124,16 @@ theorem OnPath.steps (h : OnPath a l st) : ∃ l', Steps a l' st ∧ l <+ l' := 
     obtain ⟨l2, h2, h3⟩ := ih h.2
     exact ⟨l1 ++ [q] ++ l2, h1.append h2, by simpa using (List.nil_sublist l1).append (h3.cons_cons q)⟩
 
-/-- **A run from `a` that has come to `c`** met `Q` on its way, or it meets `Q` from `c` on. -/
-theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) Q a) (hr : Runs Host.exe a c) :
-    (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (step1 Host.exe) Q c := by
+/-- A run keeps the base of FS. -/
+theorem runs_base (hr : Runs Host.exe a c) : c.data.fsBase = a.data.fsBase := by
+  induction hr with
+  | refl a => rfl
+  | step _ h2 h3 _ ih =>
+    obtain ⟨Q, hQ⟩ := h2
+    exact ih.trans (h3 _ (stepOn_fs hQ)).2
+
+private theorem along_raw (h : Eventually (Host.step) Q a) (hr : Runs Host.exe a c) :
+    (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (Host.step) Q c := by
   induction hr with
   | refl a => exact .inr h
   | @step a a' c h1 h2 h3 h4 ih =>
@@ -135,6 +142,13 @@ theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) 
     · cases h with
       | done _ h => exact absurd h hq
       | step _ mid hs hm => exact (ih (hm _ (h3 mid hs))).imp_left fun ⟨q, k1, k2, k3⟩ ↦ ⟨q, k1, .step h1 h2 h3 k2, k3⟩
+
+/-- **A run from `a` that has come to `c`** met `Q` on its way, or it meets `Q` from `c` on. -/
+theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) Q a) (hr : Runs Host.exe a c) :
+    (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (step1 Host.exe) Q c := by
+  by_cases hb : a.data.fsBase = Host.tp
+  · exact (along_raw (h.atBase hb) hr).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1.1, h2⟩) fun h ↦ (eventually_weaken _ _ _ c (fun _ h ↦ h.1) h).guard
+  · exact .inr (.step _ (fun _ ↦ False) (fun h ↦ absurd ((runs_base hr).symm.trans h) hb) fun _ h ↦ h.elim)
 
 theorem OnPath.mem (h : OnPath a l st) {q : MachineState} (hq : q ∈ a :: l) : Runs Host.exe a q ∧ Runs Host.exe q st := by
   induction l generalizing a q with

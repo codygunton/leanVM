@@ -74,7 +74,7 @@ def argsR : Args where
 
 /-- The machine at the call: RSP in the stack's object, `8` modulo `16`. -/
 def machR (ms : Nat) : MachineData :=
-  { regs := { rsp := 0x9000008, rdi := 0x2000000, rsi := 0x3000000, rdx := 0x2020000, rcx := 0x2030000 }, dmem := memR ms }
+  { regs := { rsp := 0x9000008, rdi := 0x2000000, rsi := 0x3000000, rdx := 0x2020000, rcx := 0x2030000 }, dmem := memR ms, fsBase := 0 }
 
 def fieldR : PowerField := ⟨fun _ ↦ 0, fun _ ↦ 0⟩
 
@@ -232,7 +232,7 @@ steps (`Conf.claim`) within all bytes for reading and the sums and the stack for
 theorem add_premises_sat (rt : Runtime) {S : Nat} (hb : rt.budget ≤ S) (hS : S ≤ 0x800000) :
     ∃ (h : Host) (k : Nat) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ) (sums : Fin 8 → ℕ → ℕ) (eq : F192) (m : MachineData)
       (Rd Wr : BitVec 64 → Prop), @NativeRustcX64.Placed h code k ∧ @Lift h (@X64.Conf.claim h rt Rd Wr).tr Rd Wr ∧ @MemsetR h (@X64.Conf.claim h rt Rd Wr).tr Rd Wr S ∧
-      @AddPre (@instLabelsOfHost h) S A F tb a c t sums eq m ∧ (∀ r ∈ (A.sp, 576) :: @Args.reads (@instLabelsOfHost h) A, ∀ q, InRange r.1 r.2 q → Rd q) ∧
+      @AddPre h S A F tb a c t sums eq m ∧ (∀ r ∈ (A.sp, 576) :: @Args.reads (@instLabelsOfHost h) A, ∀ q, InRange r.1 r.2 q → Rd q) ∧
       (∀ q, InRange A.sp 576 q → Wr q) ∧ (∀ q, scratchRet m (S + addFrame) q → Rd q ∧ Wr q) ∧ ∀ q, InRange (@gotAddr (@instLabelsOfHost h) "memset") 8 q → Rd q := by
   obtain ⟨k, hk⟩ := place_placed bytesR countR ownR apartR (f := fnR) List.mem_cons_self
   let := hostR

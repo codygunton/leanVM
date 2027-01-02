@@ -25,7 +25,7 @@ open ProverAsm.Layout.FillJob.Block (MaAt pageOr addU32_lt pageS_eval pageLt_eva
 @[expose] public section
 
 section
-variable [Kraken.Labels] (isXor : Bool) (B : Blk)
+variable [Host] (isXor : Bool) (B : Blk)
 
 /-- **The row's facts past its `Op`'s tag check**: the row, its address stored (ghost 90), its `Op` an `XOR` or a
 `MUL`, its `pc` (38), `fp` (55), `a` (56). -/

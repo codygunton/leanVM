@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le)
 
 @[expose] public section
 
-variable [Kraken.Labels] {S S' : Nat} {m m' : MachineData}
+variable [Host] {S S' : Nat} {m m' : MachineData}
 
 /-- **The slot from the loaded image**: its GOT label at the link-time slot `s`, the slot's word data memory that
 does not wrap around, off the call's stack. -/
@@ -41,7 +41,7 @@ theorem OnceErrnoSlot.frame (h : OnceErrnoSlot S m) (hk : Kept m.dmem m'.dmem)
     (hs : ∀ p, scratchRet m' S' p → scratchRet m S p) : OnceErrnoSlot S' m' :=
   ⟨fun i hi ↦ hk _ (h.1 i hi), h.2.1, fun i hi hp ↦ h.2.2 i hi (hs _ hp)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A call's stack inside another's, by the bounds of their windows. -/
 theorem scratchRet_of_bounds (hn : S ≤ (rspOf m).toNat) (hn' : S' ≤ (rspOf m').toNat)
     (h1 : (rspOf m).toNat - S ≤ (rspOf m').toNat - S') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat)

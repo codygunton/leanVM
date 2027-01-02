@@ -59,7 +59,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {z : HCtx} {m : MachineData}
+variable [Host] {z : HCtx} {m : MachineData}
 
 /-! ## The cache in memory -/
 
@@ -71,7 +71,7 @@ theorem cache_rep (H : HFrame z) : ∃ mp : UInt64 → Option UInt32,
     z.h.cx.t.Rep foldHash64 mp ∧ ∀ k, (mp k).map UInt32.toNat = z.s.seg.cache ⟨k⟩ :=
   (cache_at H).2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A full bucket's entry: the key's word at `0`, the exponent's `u32` at `8`. -/
 theorem enc64_words {d : DataMem} {a : BitVec 64} {k : UInt64} {v : UInt32}
     (h : BytesAt d a (enc64 k v)) : WordAt d a 8 k.toNat ∧ WordAt d (a + 8#64) 4 v.toNat := by
@@ -242,7 +242,7 @@ theorem genv_bkt (H : HFrame z) (hd : m.dmem = z.m0.dmem) (hr : rspOf m = z.R)
 
 variable {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Fold`'s hash of a `u64`: the product's high word xor its low word. -/
 theorem foldHash64_hi_lo (y : UInt64) :
     foldHash64 y = (11400714819323198485 * y.toNat / 2 ^ 64) ^^^

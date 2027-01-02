@@ -23,7 +23,7 @@ open ProverAsm.Statement.TranscriptTier (VecHdrAt)
 variable {A : Type}
 
 /-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] (c : Call A) : Nat → BitVec 64 := entryG c.m0 frameSize labs
+abbrev gE [Host] (c : Call A) : Nat → BitVec 64 := entryG c.m0 frameSize labs
 
 end
 
@@ -49,13 +49,13 @@ theorem wordAt_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
   rw [← h.2]; exact wordOf_lt d a 8
 
 /-- A load of a word the memory holds. -/
-theorem load_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
+theorem load_wordAt [Host] {env : Env} {r off v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 8 v) :
     env.load r off 8 = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2]
 
 /-- A load as the word of the memory. -/
-theorem load_word [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load_word [Host] (env : Env) (r off : Nat) :
     env.load r off 8 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8) :=
   ProverX64V3Clmul.Pool.load_eq_wordOf env r off
 
@@ -64,7 +64,7 @@ theorem off_add (a : BitVec 64) (x y : Nat) :
 
 /-! ## The entry's cut -/
 
-variable [Kraken.Labels] {c : Call A}
+variable [Host] {c : Call A}
 
 theorem entry_regions (c : Call A) :
     entry.regions (gE c) = [(c.base, frameSize + 8), (reg c.m0 .rdi, 16), (reg c.m0 .rsi, 96),

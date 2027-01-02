@@ -186,7 +186,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- `x = 0`, as the code tests it (`cmp $0`). -/
 theorem eq0_cond {env : Env} {x : Sym} {a : Nat} (hx : x.eval env = BitVec.ofNat 64 a)

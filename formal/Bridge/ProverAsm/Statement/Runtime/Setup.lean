@@ -487,6 +487,13 @@ def Hrk.Asks (e : BitVec 64) (l : Label) (m : MachineData) : Prop :=
 /-- **The functions of the C library by which `TOPOLOGY`'s setup asks the system.** -/
 def topoRequests : List Label := topoLibcSyms ++ ["read", "open64", "getrandom", "syscall", "statx"]
 
+/-- **What an instance that speaks of a linked file owes for its library.** That the program has no code at an entry, `HostLib.off` says; that each call has an answer is `HostLib.Live`. -/
+structure TextOk [Host] : Prop where
+  /-- Each function of the C library that the statements name is an entry of it: no contract asks the program to have its code. -/
+  entries : ∀ l ∈ "abort" :: (runtimeSyms ++ threadSyms ++ poolLibcSyms ++ topoRequests), Host.library.entry (Kraken.label! l)
+  /-- `abort` does not come back: its one answer is the state at its entry. -/
+  aborts : ∀ s t, s.pc = Kraken.label! "abort" → Host.library.ans s t → t = s
+
 /-- **`__errno_location`, called from the state `m`, returns `e`**: if the machine enters it with the registers, the stack and the memory of `m`, each run comes back to `m`'s return address with RAX `e`.
 The first return is not asked for: where the code after the return address comes to it again on every run, a later RAX could be named too. -/
 def ErrnoFrom [Host] (m : MachineData) (e : BitVec 64) : Prop :=

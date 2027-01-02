@@ -21,7 +21,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What the call finds.** -/
-structure Ok' [Kraken.Labels] (x : Fx) (v : Cx) (r : BitVec 64) : Prop where
+structure Ok' [Host] (x : Fx) (v : Cx) (r : BitVec 64) : Prop where
   ok : Ok x
   F : x.F = 80
   gv : x.gv = v.old
@@ -35,7 +35,7 @@ structure Ok' [Kraken.Labels] (x : Fx) (v : Cx) (r : BitVec 64) : Prop where
 def OldB (x : Fx) (v : Cx) (d : MachineData) : Prop := ∀ q, InRegions v.old q → d.dmem.get? q = x.m0.dmem.get? q
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What holds at every cut after the entry. -/
 structure Base (v : Cx) (r : BitVec 64) (g : Nat → BitVec 64) : Prop where
@@ -59,7 +59,7 @@ def NewB (x : Fx) (v : Cx) (q : BitVec 64) (d : MachineData) : Prop := ∀ i < v
 
 /-- The allocator's answer. -/
 def Ans (x : Fx) (v : Cx) (new : List (BitVec 64 × Nat)) (q : BitVec 64) (d : MachineData) : Prop :=
-  (q = 0 ∧ new = v.old ∧ OldB x v d) ∨ (q ≠ 0 ∧ MallocAligned v.n q ∧ new = [(q, v.n)] ∧ NewB x v q d)
+  (q = 0 ∧ Host.refuses ∧ new = v.old ∧ OldB x v d) ∨ (q ≠ 0 ∧ MallocAligned v.n q ∧ new = [(q, v.n)] ∧ NewB x v q d)
 
 structure F79 (x : Fx) (v : Cx) (r : BitVec 64) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base v r g where
   ans : Ans x v new (g 21) d

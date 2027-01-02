@@ -45,22 +45,25 @@ def esM : List Ent := [(0x20003000#64, 64, (zs 8).flatMap K.toBytes), (0x2000310
 def rsM : List (BitVec 64 × Nat) := [(0x20001000#64, 24), (0x20003000#64, 64), (0x20003100#64, 72)]
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- **The call of `mle_eval_par` or `mle_eval`**: the result at RDI, the table and its length, the point and its length. -/
 def mPar (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 0x20003000, rdx := 8, rcx := 0x20003100, r8 := 3 }
   dmem := dT G C esM
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **The call of `packed_eq`**: the result at RDI, the point and its length. -/
 def mEq (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 0x20003100, rdx := 3 }
   dmem := dT G C esM
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **The call of `fill_eq_table`**: one scalar at RDI, the two scalars that it writes at RDX. -/
 def mFill (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20003100, rsi := 1, rdx := 0x20003000, rcx := 2 }
   dmem := dT G C esM
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -89,7 +92,7 @@ theorem args_fit : ParFits (zs 8).length pt3.length := by
   decide
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat}
+variable [Host] {G C : Label → Nat} {S : Nat}
 
 theorem args_call (hF : HostFacts G C) : ArgRegs rsM 0x200F0008 0x20100008 := arg_regs hF args_place (by unfold Apart; decide)
 

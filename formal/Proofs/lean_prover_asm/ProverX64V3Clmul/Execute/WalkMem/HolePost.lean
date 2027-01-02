@@ -33,14 +33,14 @@ public section
 /-! ## The precondition's facts -/
 
 section
-variable [Kraken.Labels] {H : BitVec 64 → Prop} {σ : RtState} {m : MachineData} {d : DataMem}
+variable [Host] {H : BitVec 64 → Prop} {σ : RtState} {m : MachineData} {d : DataMem}
   {S : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapped_bytesAt {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) :
     Mapped d a bs.length := fun i hi ↦ by rw [h i hi]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem notOwned_holed (hH : ∀ p, H p → d.get? p = none) {rs : List Region} (h : NotOwned σ rs)
     (hm : ∀ r ∈ rs, Mapped d r.1 r.2) : NotOwned (σ.holed H) rs := fun p hp ↦
   RtState.holed_not_own hH (h p hp) (let ⟨r, hr, hin⟩ := hp; mapped_byte (hm r hr) hin)

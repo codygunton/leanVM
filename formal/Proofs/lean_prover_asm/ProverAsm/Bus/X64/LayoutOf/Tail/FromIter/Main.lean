@@ -354,7 +354,8 @@ theorem fromTo {rt : Runtime} {S : Nat} (hp : Placed code k)
     · -- the result's buffer
       have h2 := (hz0 hcd.2.1).not.mpr (by decide)
       refine Eventually.bind (p := fun st2 ↦ ∃ g', AtF z k c23 (fun g ↦ mal (g 32) (24 * fss.length) ++ T) (fun g d ↦
-        (g 30 = s.buf.ptr ∧ (g 29).toNat = 24 * fss.length ∧ (g 32 ≠ 0 → Al8 (g 32))) ∧ Eqs T m.dmem d) g' st2) ?_
+        (g 30 = s.buf.ptr ∧ (g 29).toNat = 24 * fss.length ∧ ((g 32 = 0 → Host.refuses) ∧ (g 32 ≠ 0 → Al8 (g 32)))) ∧
+          Eqs T m.dmem d) g' st2) ?_
         fun st2 ⟨g1, hB⟩ ↦ ?_
       · refine AtO.alloc (σs := σE) (sz := 24 * fss.length) r.hz hA hm hpc (zrt.symm ▸ hmal) (by rw [r.hF, zS]; omega)
           (r.hF.symm ▸ c3) (r.hF.symm ▸ c4) ?_ (by omega) (fun d2 ↦ ?_) fun d2 d ↦ ?_
@@ -367,12 +368,13 @@ theorem fromTo {rt : Runtime} {S : Nat} (hp : Placed code k)
             (congrArg BitVec.toNat (gC_gok σE [(.rax, 32)] [] _ d2 29 rfl)).trans hsz, hal⟩, hd⟩
       by_cases h0 : g1 32 = 0
       · refine At2.walk hp hB (cuts := cuts) (jt := jumpTable code) w23 ⟨rfl, trivial, trivial⟩
-          ⟨fun st9 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g23⟩))), fun st9 ⟨_, hcd, _⟩ ↦ ?_,
+          ⟨fun st9 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g23⟩)
+            ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).1.2.2.1 h0))), fun st9 ⟨_, hcd, _⟩ ↦ ?_,
             trivial⟩
         exact Bool.noConfusion ((null_test (.var 32) hcd.1).mp h0)
       obtain ⟨res, hres⟩ : ∃ res, g1 32 = res := ⟨_, rfl⟩
       have hB : AtF z k c23 (fun _ ↦ (res, 24 * fss.length) :: ([] ++ T)) (fun g d ↦ ((g 30 = s.buf.ptr ∧
-          (g 29).toNat = 24 * fss.length ∧ (g 32 ≠ 0 → Al8 (g 32))) ∧ g 32 = res) ∧
+          (g 29).toNat = 24 * fss.length ∧ ((g 32 = 0 → Host.refuses) ∧ (g 32 ≠ 0 → Al8 (g 32)))) ∧ g 32 = res) ∧
             (ArrAt TupE 24 d res (coordsRs (fss.take 0)) [] ∧ Eqs T m.dmem d)) g1 st2 := by
         refine ⟨hB.pc, hB.fixed, hB.wf, hB.m, hB.kept, hB.frame, hB.outer, hB.born, hB.p.1, hB.p.2.imp fun _ H ↦ ?_⟩
         have H : HeldO z (mal (g1 32) (24 * fss.length) ++ T) _ _ _ _ := H
@@ -387,7 +389,7 @@ theorem fromTo {rt : Runtime} {S : Nat} (hp : Placed code k)
         ⟨fun st9 ⟨_, hcd, _⟩ ↦ absurd ((null_test (.var 32) hcd.1).mpr rfl) h0, fun st9 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
       refine rows_run (a0 := s.buf.ptr) (res := res) r (zrt.symm ▸ hmal) (zrt.symm ▸ hre) (zrt.symm ▸ hfree) hp3
         (zS.symm ▸ hS) (congrArg (·.dmem) zm.symm) (hz ▸ rfl) hok
-        (rows_in hT (fun x hx ↦ (hTm x).mpr hx) hfa) (hres ▸ hal h0) (fss.length - 1) 0 (by omega)
+        (rows_in hT (fun x hx ↦ (hTm x).mpr hx) hfa) (hres ▸ hal.2 h0) (fss.length - 1) 0 (by omega)
         (rr.edge (B := c68) (σ := [(33, .lit 0), (31, numS)]) (G' := Ro s.buf.ptr fss.length res 0)
           rfl hB hm hpc k23 rfl
           ⟨(gOf_cut rfl).trans g30, (congrArg BitVec.toNat (gOf_some (v := numS) rfl)).trans (numS_eq g29 hok.1),

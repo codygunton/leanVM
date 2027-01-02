@@ -25,7 +25,7 @@ set_option Elab.async false
 /-- The form `x`'s address, `RDI + 24 · x`, as a ghost's value. -/
 def formSym (x : Sym) : Sym := .bin .add .W64 (.var 5) (.bin .mul .W64 x (.lit 24))
 
-theorem formSym_eval [Kraken.Labels] (env : Env) (x : Sym) :
+theorem formSym_eval [Host] (env : Env) (x : Sym) :
     (formSym x).eval env = env.vars 5 + x.eval env * 24#64 := by
   simp only [formSym, Sym.eval, add_eq, mul_eq]
 
@@ -35,7 +35,7 @@ theorem three_eight (x : BitVec 64) : (x + x * 2#64) * 8#64 = x * 24#64 := by
     BitVec.mul_comm]
   rfl
 
-theorem formAt_eval [Kraken.Labels] (env : Env) : formAt.eval env = env.vars 5 + env.vars 20 * 24#64 := by
+theorem formAt_eval [Host] (env : Env) : formAt.eval env = env.vars 5 + env.vars 20 * 24#64 := by
   rw [show formAt = .bin .add .W64 (.var 5) (.bin .mul .W64 (.bin .add .W64 (.var 20)
     (.bin .mul .W64 (.var 20) (.lit 2))) (.lit 8)) from rfl]
   simp only [Sym.eval, add_eq, mul_eq]

@@ -67,7 +67,7 @@ def Area (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : 
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- `powers`' precondition: `out` (RDI), `&x` (RSI), `n` (RDX). -/
-structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
+structure PowersPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + powersFrame) σ m
   df : m.df = false
@@ -88,7 +88,7 @@ structure PowersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x :
   outSpill : Apart (reg m .rdi) 24 (addrOf spillLabel) 16
 
 /-- `powers`' postcondition. -/
-def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
+def PowersPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192)
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
   let frame := InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame
@@ -100,7 +100,7 @@ def PowersPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192
       (0 < n ∧ buf ≠ 0 ∧ ∃ (m1 m2 : MachineData) (σ' : RtState),
         reg m1 .rdi = BitVec.ofNat 64 (24 * n) ∧ rspOf m1 = rspOf m - BitVec.ofNat 64 powersFrame ∧
         SameOutside m.dmem m1.dmem frame ∧ Kept m.dmem m1.dmem ∧
-        Allocated rt S σ σ' m1 m2 buf (24 * n) (MallocAligned (24 * n)) ∧
+        Allocated rt S σ σ' m1 m2 buf (24 * n) (MallocAligned (24 * n)) Host.refuses ∧
         Kept m2.dmem m'.dmem ∧ SameOutside m2.dmem m'.dmem
           (fun a ↦ frame a ∨ InRange out 24 a ∨ InRange buf (24 * n) a)))
 

@@ -31,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr
 def rowArgs (a : Rows.LayerArgs) (U : BitVec 64 → Prop) : Rows.LayerArgs := { a with σ := a.σ.addOwn U }
 
 /-- **The entry for a library that also owns bytes `U` that are not mapped.** -/
-theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : BitVec 64} {a : Rows.LayerArgs} {m : MachineData} {U : BitVec 64 → Prop} (h : Rows.LayerEntry rt S tb cell off a n m) (hU : NoneOf U m.dmem) :
+theorem row_addOwn [Host] {rt : Runtime} {S off n : Nat} {tb cell : BitVec 64} {a : Rows.LayerArgs} {m : MachineData} {U : BitVec 64 → Prop} (h : Rows.LayerEntry rt S tb cell off a n m) (hU : NoneOf U m.dmem) :
     Rows.LayerEntry (rt.unmapped U) S tb cell off (rowArgs a U) n m := by
   obtain ⟨⟨t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, D, t15, t16⟩, w, rd, p4, p5, p6, p7, p8⟩ := h.pre
   have off' : ∀ {q : BitVec 64}, (m.dmem.get? q).isSome → ¬a.σ.own q → ¬(a.σ.addOwn U).own q := fun hm ho h' ↦ h'.elim ho (hU.absurd hm)
@@ -80,7 +80,7 @@ theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : Bit
     exact ⟨a1, off' a1 a2, a3⟩
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Host] [End] {G C : Label → Nat}
 
 /-- **The entry for a library that owns the hole.** -/
 theorem layer_hole_two {S B : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}

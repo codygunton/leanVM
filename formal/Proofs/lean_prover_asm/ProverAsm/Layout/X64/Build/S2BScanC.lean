@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At `cM1b k`**: placement `k` the first stacked one, its words at ghosts 169 and 170, the pairs' first block
 (ghost 166, `96` bytes) new, apart from the allocations' blocks, not `g_powers`' buffer. -/
@@ -47,7 +47,7 @@ def XB (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (pairsUpTo a.layout.placements k).length ≤ (g 167).toNat ∧ 0 < (pairsUpTo a.layout.placements k).length ∧
     PairsB σs m0 a (pairsUpTo a.layout.placements k) g σ d
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `X829` across a step that keeps the blocks handed out and `TABLES`' buffers. -/
 theorem X829.keep {σs : RtState} {m0 : MachineData} {a : BuildArgs}
     {g : Nat → BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hx : X829 σs m0 a g σ d)
@@ -141,7 +141,8 @@ theorem cM1_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
   · obtain ⟨hs, hC⟩ := Bool.and_eq_true _ _ |>.mp hs
     have h0 : g 166 = 0 := zeroC_true (cond_of hc hC)
-    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr ⟨h, h0⟩)
+    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc (hx0.2.2.2.2.2.1.cause hx0.2.2.2.2.2.2.1 h0)).mono
+      fun _ h => .inr (.inr ⟨h, h0⟩)
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -167,7 +168,7 @@ theorem cM1_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreA
           (writes_of_edgeOk2 hok)
       have hblk : Blk σs m0 (gbOf g) (g 166, 96) σ st1.data ∧ ∀ y ∈ LU a g 27, 0 < y.2 → y ≠ (g 166, 96) := by
         rcases hx.2.2.2.2.2.1 with h0 | ⟨hb1, hn1⟩
-        · exact absurd h0 hne
+        · exact absurd h0.1 hne
         · exact ⟨hb1.keep hkb hb1.1.1.1, hn1⟩
       have hla : LiveApart σ st1.data.dmem := LiveApart.keep hx.2.2.2.2.2.2.1 hk1
       have hfr : Fresh2 m0 st1.data (OutP a (tb + addrOf inTaskDtpoffLabel) m0) (cM1b n)

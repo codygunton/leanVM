@@ -59,7 +59,7 @@ theorem segRs_take1 {B : Cut2} (hrs : B.rs.take 16 = segRs) :
   rw [show B.rs.take 1 = (B.rs.take 16).take 1 by rw [List.take_take]; rfl, hrs]; rfl
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **The later cuts' aliases hold**: the bounds' window at segment `cc`'s bounds, the page
 pointers' `Vec` at its region. -/

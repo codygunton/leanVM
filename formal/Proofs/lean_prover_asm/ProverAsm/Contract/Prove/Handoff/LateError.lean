@@ -36,7 +36,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 
 /-- **The input error that `prove_execution` finds before its build**, for the run `e`, from the entry `mx`: unconstrained reads, or the size of the stack that the code computed for the run (the
 layout at directive 69), which is too large. -/
-def IsLateError [Kraken.Labels] {Block : Type} (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (mx : MachineData)
+def IsLateError [Host] {Block : Type} (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (mx : MachineData)
     (err : ProverAsm.Model.Orch.ProveError (ProverAsm.Model.End.EntryTypes RunTrace Block)) : Prop :=
   (e.unconstrainedReads ≠ [] ∧ err = .unconstrainedReads e.unconstrainedReads) ∨
   (e.unconstrainedReads = [] ∧ ∃ d, At69 mx d ∧ LeanVM.Parameters.Whir.maxLogStack < (proveLayoutOfLoc.layoutRs d).shape.mu ∧ err = .witnessOutOfRange (proveLayoutOfLoc.layoutRs d).shape.mu)
@@ -50,13 +50,13 @@ def LateResult {Block : Type} (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model
         err = .witnessOutOfRange (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu))
 
 /-- **The model's callees `C` compute the stack's size that the code computes** at directive 69, for the run `e`. -/
-def FitsLayout [Kraken.Labels] {Block : Type} (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (program : ProverAsm.Model.Shim.Program)
+def FitsLayout [Host] {Block : Type} (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (program : ProverAsm.Model.Shim.Program)
     (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (mx : MachineData) : Prop :=
   ∀ d, At69 mx d → (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu = (proveLayoutOfLoc.layoutRs d).shape.mu
 
 /-- **`prove_execution` returned with an input error** at `m'`, from its entry `mx` with the runtime at `σ`: the result is the error `err`, with the blocks `rbl`; the runtime is at `σ'`, and
 `ErrPost` says what changed: the freed blocks `F` are among the run's and the lanes', each other block that was live is live, and no block is new. -/
-structure LateLeft [Kraken.Labels] {Block : Type} (rt : Runtime) (S : Nat) (σ : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block))
+structure LateLeft [Host] {Block : Type} (rt : Runtime) (S : Nat) (σ : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block))
     (ebl kbl : List HeapBlock) (mx : MachineData) (err : ProverAsm.Model.Orch.ProveError (ProverAsm.Model.End.EntryTypes RunTrace Block)) (σ' : RtState) (F rbl : List HeapBlock)
     (m' : MachineData) : Prop where
   late : IsLateError e mx err
@@ -115,7 +115,7 @@ theorem lateCallees_runs {Block : Type} (e : ProverAsm.Model.Orch.Execution (Pro
   serial := by rintro ks' (⟨h, -⟩ | ⟨h, -⟩) <;> cases h
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H : BitVec 64 → Prop} {F : List HeapBlock} {m m' : MachineData}
+variable [Host] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' : RtState} {H : BitVec 64 → Prop} {F : List HeapBlock} {m m' : MachineData}
 
 /-- **The shared memory is kept by an error exit** (`ErrPost`) that frees blocks `F` with no byte of it, and writes a result with none. -/
 theorem errPost_shared (hs : V.Sh.At σ m.dmem H) (hst : ∀ p, HeldMem σ H p → ¬ scratchRet m S p ∧ ¬ InRange (reg m .rdi) 32 p) (hF : ∀ b ∈ F, ¬ Meets H b)
@@ -163,7 +163,7 @@ theorem LateLeft.shared {Block : Type} {C : ProverAsm.Model.Orch.Callees (Prover
 end
 
 section
-variable [Kraken.Labels] {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {program : ProverAsm.Model.Shim.Program}
+variable [Host] {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {program : ProverAsm.Model.Shim.Program}
   {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {mx : MachineData} {err : ProverAsm.Model.Orch.ProveError (ProverAsm.Model.End.EntryTypes RunTrace Block)}
 
 /-- **It is the model's error**, for callees that compute the layout's stack as the code does. -/

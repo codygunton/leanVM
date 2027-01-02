@@ -88,7 +88,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`count.saturating_add(pos)`**, `u32`s. -/
 theorem satS_eval {n p : Nat} (h20 : env.load 2 20 4 = BitVec.ofNat 64 n)

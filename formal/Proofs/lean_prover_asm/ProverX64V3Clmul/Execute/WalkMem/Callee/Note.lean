@@ -59,7 +59,7 @@ theorem index_blocks_pos {h : IndexHdr} {t : Index} (ht : t.WF) {b : Region}
   rcases hb with rfl | rfl <;> dsimp only <;> omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr} {m : MachineData}
 
 /-- **`Index::insert`'s precondition from a call on the `Mem`**, RDI the index, RSI the power `y`, not

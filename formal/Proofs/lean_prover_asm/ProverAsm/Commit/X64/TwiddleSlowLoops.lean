@@ -42,7 +42,7 @@ public section
 
 /-- **What the entry blocks leave**: memory `d1` with the evaluations at `ev`, the constant pools,
 the pushed RBX and R14 in the frame, and the facts of the arguments. -/
-structure Ctx [Kraken.Labels] (m0 : MachineData) (d1 : DataMem) (dim layer block : Nat) (ev : BitVec 64) :
+structure Ctx [Host] (m0 : MachineData) (d1 : DataMem) (dim layer block : Nat) (ev : BitVec 64) :
     Prop where
   hdim : dim ≤ 63
   hl : layer < dim
@@ -81,7 +81,7 @@ structure Keep (m0 : MachineData) (d1 : DataMem) (dim layer block : Nat) (ev : B
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TwiddlePost dim layer block m0 st.data
 
 section
-variable [Kraken.Labels] {m0 : MachineData} {d1 : DataMem} {dim layer block : Nat} {ev : BitVec 64}
+variable [Host] {m0 : MachineData} {d1 : DataMem} {dim layer block : Nat} {ev : BitVec 64}
 
 theorem Ctx.layer_le (c : Ctx m0 d1 dim layer block ev) : layer ≤ 62 := by
   have := c.hdim; have := c.hl; omega
@@ -216,7 +216,7 @@ end
 /-! ## Vector registers -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The atoms of a vector register are its lanes. -/
 theorem vecOk_vin (d : MachineData) (rs : List (BitVec 64 × Nat)) (r : RegMm) :

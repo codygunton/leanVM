@@ -64,7 +64,7 @@ def colSize : Nat := 8 * (25 * (c.mm + 1) * c.n)
 def D (l w : Nat) : BitVec 64 := lanesDst c.col c.n c.g c.mm l w 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the closure may change: the destination runs and the scratch stack. -/
 def Changes (p : BitVec 64) : Prop := LanesDsts c.col c.n c.g c.mm p ∨ scratch c.m0 c.S p
@@ -124,7 +124,7 @@ namespace Call
 
 variable {c : Call}
 
-theorem ok_of_pre [Kraken.Labels] (h : LanesPre c.S c.cp c.gp c.col c.st c.n c.g c.mm c.m0) : c.Ok := by
+theorem ok_of_pre [Host] (h : LanesPre c.S c.cp c.gp c.col c.st c.n c.g c.mm c.m0) : c.Ok := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
     h20, h21⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
@@ -173,7 +173,7 @@ theorem apart_of_pointwise {a b : BitVec 64} {n n' : Nat} (ha : NoWrap a n) (hb 
 
 namespace Ok
 
-variable [Kraken.Labels] (h : c.Ok)
+variable [Host] (h : c.Ok)
 include h
 
 theorem rsp0_ge : c.S ≤ c.rsp0.toNat := h.stackOk.1
@@ -262,14 +262,14 @@ theorem mapped_stack {a : BitVec 64} {k : Nat} (h1 : c.rsp0.toNat - c.S ≤ a.to
   rw [e]
   exact h.stackOk.2.2 _ (by omega)
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 theorem scratchRet_of_scratch {p : BitVec 64} (hp : scratch c.m0 c.S p) : scratchRet c.m0 c.S p := by
   unfold scratch at hp
   unfold scratchRet InRange
   unfold InRange at hp
   omega
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- **What the closure does not change**: a range none of whose addresses is a destination run or
 scratch. -/
 theorem notChanges {a : BitVec 64} {n : Nat}
@@ -310,7 +310,7 @@ theorem notChanges_ret : ∀ p, InRange c.rsp0 8 p → ¬ c.Changes p := by
     have := p.isLt
     omega
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- Memory that agrees with the entry's outside `Changes` agrees on a range that is not. -/
 theorem keep {d : DataMem} (hs : SameOutside c.m0.dmem d c.Changes) {a : BitVec 64} {n : Nat}
     (hnw : NoWrap a n) (hn : ∀ p, InRange a n p → ¬ c.Changes p) :
@@ -321,7 +321,7 @@ theorem keep {d : DataMem} (hs : SameOutside c.m0.dmem d c.Changes) {a : BitVec 
   rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- A word that does not change. -/
 theorem keepWord {d : DataMem} (hs : SameOutside c.m0.dmem d c.Changes) {a : BitVec 64} {v : Nat}
     (hw : WordAt c.m0.dmem a 8 v) (hnw : NoWrap a 8) (hn : ∀ p, InRange a 8 p → ¬ c.Changes p) :
@@ -411,7 +411,7 @@ namespace Call
 variable (c : Call)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What holds at both loop heads**: RSP the frame, RBP the pushed RBP's address, the pushed
 registers, YMM9 the `j = 8` mask, the frame's words that stay (`25·mm` at `32`, the arguments at
@@ -474,7 +474,7 @@ namespace Call
 
 variable {c : Call}
 
-theorem RunOk.of_agree [Kraken.Labels] {d d' : DataMem} {l w : Nat} (hr : c.RunOk d l w)
+theorem RunOk.of_agree [Host] {d d' : DataMem} {l w : Nat} (hr : c.RunOk d l w)
     (he : ∀ z < 64, ∀ i < 8, d'.get? (lanesDst c.col c.n c.g c.mm l w z + BitVec.ofNat 64 i) =
       d.get? (lanesDst c.col c.n c.g c.mm l w z + BitVec.ofNat 64 i)) : c.RunOk d' l w := by
   intro z hz
@@ -492,7 +492,7 @@ theorem wordAt_keep {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside 
 
 namespace Ok
 
-variable [Kraken.Labels] (h : c.Ok)
+variable [Host] (h : c.Ok)
 include h
 
 /-- A destination is apart from the stack and the return address. -/

@@ -20,7 +20,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
+variable [Host] {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
   {lanes : KeccakState} {s : SegMem GPow} {m m' : MachineData}
 
 /-- **`MidL` where memory, RSP, the direction flag and R15 are the same.** -/

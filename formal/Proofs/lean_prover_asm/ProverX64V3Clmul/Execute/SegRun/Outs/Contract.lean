@@ -43,7 +43,7 @@ frame for its callees:
 - the buffer's and the outputs' blocks live, pairwise apart, none empty;
 - the caller's live blocks off the stack; the shared reads (`K.reads`) and the kit's read-only data
   (`K.ro`) data memory, none of the runtime's, off the stack and apart from the blocks. -/
-structure OutsDropPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
+structure OutsDropPre [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (os : List (Option SegOut)) (h : VecHdr) (bl : Nat → List Region)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + outsFrame) σ m

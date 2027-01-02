@@ -34,7 +34,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' isNone_of_kept not_isNone
 
 /-- **A state of the handler from which an error path starts**, at `m`: see the module's
 docstring. -/
-structure ErrKit.AtL [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure ErrKit.AtL [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (σ1 : RtState) (h1 : SegHdrs) (s : SegMem GPow)
     (tb1 : Option GPowHdr) (rs' : Nat → RowTable) (hk' : VecHdr) (ks' : Array KeccakState)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where

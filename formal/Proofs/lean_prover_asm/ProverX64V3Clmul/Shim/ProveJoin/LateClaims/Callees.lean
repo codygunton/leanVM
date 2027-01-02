@@ -51,7 +51,7 @@ def eqConsts : List (Label × List UInt8) := (oneLabel, wordsLE [1, 0, 0]) :: eq
 def eqRo [Kraken.Labels] : List (BitVec 64 × Nat) := vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ tableRegions eqConsts
 
 /-- **What the entry says of that data** and of `IN_TASK`. -/
-structure EqEntry [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop where
+structure EqEntry [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks rw : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop where
   tbs : sc.tbs 0 = tb
   task : ¬ DispatchReads pool wp T cell m0.dmem (tb + addrOf inTaskDtpoffLabel) ∧ GotApart (tb + addrOf inTaskDtpoffLabel) 1 ∧ (2 ≤ T → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel))
   ro : RoAt S σ T pool wp tb cell sc blocks rw m0 eqRo
@@ -68,14 +68,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m m' : MachineData} {lines' : Nat → BitVec 64 × Nat} {own rs : List (BitVec 64 × Nat)} {o n : Nat} {X : BitVec 64 → Prop} {L : List (Nat × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fr_in {m0 : MachineData} {o n : Nat} {q : BitVec 64} (h : InRange (fr m0 o) n q) (hn : o + n ≤ 2888) : ∃ i < 2888, q = fr m0 i ∧ o ≤ i ∧ i < o + n :=
   ⟨o + (q - fr m0 o).toNat, by have : (q - fr m0 o).toNat < n := h; omega, by rw [fr_add, eq_add_off], by omega, by have : (q - fr m0 o).toNat < n := h; omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rc_length : Keccak.rcBytes.length = rcSize := by decide +kernel
 
 variable (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
@@ -125,7 +125,7 @@ theorem frSame_disp (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own rs : List (BitVec 64 × Nat)}
 
 theorem eqRo_pos : ∀ t ∈ eqRo, 0 < t.2 := by
@@ -204,7 +204,7 @@ theorem eq_parts (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (Q : EqE
     constMem := ⟨List.mem_append_right _ const_mem, List.mem_append_right _ const_mem⟩
     const := ⟨ProverX64V3Clmul.Mle.FillTab.wordAt_fillConst (show BytesAt m.dmem (addrOf fillConst) layersShuffleBytes from hcon.1.1), hcon.1.2⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The table's elements**, each by its three words. -/
 theorem eq_elems {d : DataMem} {a : BitVec 64} {r : List E} (hw : NoWrap a (24 * 2 ^ r.length)) (h : ∀ x < 2 ^ r.length, ProverX64V3Clmul.Mle.EqEval.EAt d (a + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) :
     EsAt d a (LeanVM.Prover.eqTable r).toList := by

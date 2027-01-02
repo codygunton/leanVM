@@ -26,7 +26,7 @@ theorem task_step (h : x.Ok) (hsink : SinkSpecR Stp x.rt x.Ss x.s x.j x.J x.H)
     {σ : RtState} {t : Nat} {st : MachineState} (hd : Head x G σ t st.data)
     (hpc : st.pc = Host.addrOf (k + x.L.head)) (hR : x.ReadyE t) :
     Eventually (step1 Host.exe) (Out Stp x k t) st := by
-  refine (to_sink (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) C hp
+  refine (to_sink (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) C hp
     ⟨fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial⟩ h.num h.frNw
     (fun i hi ↦ hd.acc.kept _ (h.frSafe i hi).not_rtMem (h.frSafe i hi).2.2.1) (h.words hd.keep)
     (h.headEnv_wf hd.acc.kept) (by have := hd.hi; have := h.stop_le; omega) hd.rc hd.rsp hd.re hpc).bind

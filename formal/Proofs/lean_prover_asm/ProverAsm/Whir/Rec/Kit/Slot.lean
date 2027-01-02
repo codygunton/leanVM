@@ -22,7 +22,7 @@ open LeanVM.Parameters
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {m0 m : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S n : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {m0 m : MachineData} {q : BitVec 64}
   {F : Nat} {lines : Nat → BitVec 64 × Nat} {own blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
 
 local notation "Kept'" => CallKept rt S σ T pool wp tb cell sc

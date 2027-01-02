@@ -77,7 +77,7 @@ theorem allOf_mem {α : Type} {P : α → Prop} {l : List α} (h : AllOf P l) {x
     · exact ih h.2 hx
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A failed null check**: the block's ghost is not `0`. -/
 theorem null_ne {cs : List (SBool × Bool)} (hc : CondsOk env cs) {j : Nat}
@@ -201,7 +201,7 @@ theorem or_merge (x y z : BitVec 64) :
   simp only [BinOp.apply, low8_replaceLow]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem s49_eval {s : Nat} (hs : s < 64) (h49 : env.vars 49 = BitVec.ofNat 64 s) :
     s49.eval env = BitVec.ofNat 64 s := by
@@ -264,10 +264,11 @@ def outs (a : BuildArgs) (g : Nat → BitVec 64) (k : Nat) : List (BitVec 64 × 
 def ins (a : BuildArgs) (g : Nat → BitVec 64) (j : Nat) : List (BitVec 64 × Nat) :=
   (List.range j).map fun v => (g (137 + v), 8 * stepsOf a)
 
-/-- **A block `malloc` returned**, null or handed out along the fragment, none of `L`. -/
-def NewB (σs : RtState) (m0 : MachineData) (gb : BitVec 64 × Nat) (x : BitVec 64 × Nat)
+/-- **A block `malloc` returned**, null, with its cause (`Host.refuses`), or handed out along the fragment, none of
+`L`. -/
+def NewB [Host] (σs : RtState) (m0 : MachineData) (gb : BitVec 64 × Nat) (x : BitVec 64 × Nat)
     (L : List (BitVec 64 × Nat)) (σ : RtState) (d : MachineData) : Prop :=
-  x.1 = 0 ∨ Blk σs m0 gb x σ d ∧ ∀ y ∈ L, 0 < y.2 → y ≠ x
+  (x.1 = 0 ∧ Host.refuses) ∨ Blk σs m0 gb x σ d ∧ ∀ y ∈ L, 0 < y.2 → y ≠ x
 
 /-- **At `c574`**: `q` allocated. -/
 def X574 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
@@ -275,7 +276,7 @@ def X574 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtStat
   XQ g ∧ Blks σs m0 (gbOf g) [qB g] σ d
 
 /-- **At `c578`**: the output words' `Vec` buffer's `malloc` returned. -/
-def X578 (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
+def X578 [Host] (σs : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (σ : RtState)
     (d : MachineData) : Prop :=
   XQ g ∧ Blks σs m0 (gbOf g) [qB g] σ d ∧ NewB σs m0 (gbOf g) (g 98, 864) [qB g] σ d ∧ LiveApart σ d.dmem
 
@@ -302,23 +303,28 @@ theorem X574.of_qAt {g : Nat → BitVec 64} {σ : RtState} {d : MachineData} (h 
     exact hb
 
 /-- **`malloc`'s result** is `NewB` of the blocks before it. -/
-theorem NewB.of_malloc {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
+theorem NewB.of_malloc [Host] {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
     (hL : Blks σs m0 gb L σ d) {x : BitVec 64 × Nat}
-    (h : x.1 = 0 ∨ (Blk σs m0 gb x σ' d' ∧ x ∉ σ.live)) : NewB σs m0 gb x L σ' d' :=
+    (h : (x.1 = 0 ∧ Host.refuses) ∨ (Blk σs m0 gb x σ' d' ∧ x ∉ σ.live)) : NewB σs m0 gb x L σ' d' :=
   h.imp id fun ⟨hb, hn⟩ => ⟨hb, fun y hy hp hxy => hn (hxy ▸ (hL.1 y hy hp).1.1.1)⟩
 
+/-- **The cause of a null block**: a live block is not null. -/
+theorem NewB.cause [Host] {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData}
+    (h : NewB σs m0 gb x L σ d) (hla : LiveApart σ d.dmem) (h0 : x.1 = 0) : Host.refuses :=
+  (h.resolve_right fun hb => (hla.2.2 _ hb.1.1.1.1).2.2.1 h0).2
+
 /-- `NewB` across a step that keeps the live blocks and the blocks handed out. -/
-theorem NewB.keep {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
+theorem NewB.keep [Host] {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ σ' : RtState} {d d' : MachineData}
     (h : NewB σs m0 gb x L σ d) (hkb : KeepsB σs m0 σ σ' d d') (hl : ∀ y ∈ σ.live,
         y ∈ σ'.live) : NewB σs m0 gb x L σ' d' :=
   h.imp id fun ⟨hb, hn⟩ => ⟨hb.keep hkb (hl _ hb.1.1.1), hn⟩
 
 /-- **A block not null** joins the blocks before it. -/
-theorem NewB.add {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData}
+theorem NewB.add [Host] {x : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : MachineData}
     (h : NewB σs m0 gb x L σ d) (hL : Blks σs m0 gb L σ d) (hx : x.1 ≠ 0) (hla : LiveApart σ d.dmem) :
     Blks σs m0 gb (L ++ [x]) σ d := by
   rcases h with h | ⟨hb, hn⟩
-  · exact absurd h hx
+  · exact absurd h.1 hx
   · exact hL.snoc hla hb hn
 
 /-- `LiveApart` across a step that keeps data memory. -/
@@ -353,7 +359,7 @@ theorem ins_congr {a : BuildArgs} {g g' : Nat → BitVec 64} {j : Nat} (he : ∀
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 /-- **A walk of the allocations** whose leaves pass `walkOkS` and `f`. -/
 theorem walkS2 (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -368,9 +374,9 @@ theorem walkS2 (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 
   At2.walkOk (hp.walkFrom hi) hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
-omit [StopOk Stp a] in
 /-- **A leaf at a stop's call** in a walk of the allocations: a failed allocation (`FailStop`, with what the leaf
-gives of it, `F`), or the run is in `Stp`, a panic's conditions `rf` refuted by the arguments' facts. -/
+gives of it, `F`, from which its cause follows), or the run is in `Stp`, a panic's conditions `rf` refuted by the
+arguments' facts. -/
 theorem stop_leafAC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -380,7 +386,7 @@ theorem stop_leafAC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
     {rf : List (SBool × Bool) → Bool} {F : Prop}
     (hs : (failLf lf = true ∧ F) ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
     (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
-    (hh : lf.Holds (A.envAt k g st.data) k st1) :
+    (hF : F → Host.refuses) (hh : lf.Holds (A.envAt k g st.data) k st1) :
     Eventually (step1 Host.exe) (fun s => Stp s ∨ (FailStop s ∧ F)) st1 := by
   obtain ⟨hm, hc, hpc⟩ := hh
   obtain ⟨d, hd, hi⟩ : ∃ i, lf.stop = .at i ∧ stopSites.contains i = true := hs.elim (failLf_at ·.1) (·.1)
@@ -394,23 +400,9 @@ theorem stop_leafAC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
     · rw [hd] at hs'
       cases hs'
   rw [hd] at hpc
-  rcases hs with ⟨hs, hF⟩ | ⟨-, hs⟩
-  · exact (fail_leaf_rawB hp hA hrs hm hrsp hs hd hpc).mono fun _ h => .inr ⟨h, hF⟩
+  rcases hs with ⟨hs, hf⟩ | ⟨-, hs⟩
+  · exact (fail_leaf_rawB hp hA hrs hm hrsp hs hd hpc (hF hf)).mono fun _ h => .inr ⟨h, hf⟩
   · exact (panic_leafB hp hA hrs hm hrsp (List.contains_iff_mem.mp hi) hpc (hrf _ hs hc)).mono fun _ h => .inl h
-
-/-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted
-by the arguments' facts. -/
-theorem stop_leafA (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))
-    {tgt : Nat → Option Cut2} {res : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf}
-        (hl : leafOkS A tgt res lim lf = true)
-    {rf : List (SBool × Bool) → Bool}
-    (hs : failLf lf = true ∨ (∃ i, lf.stop = .at i ∧ stopSites.contains i = true) ∧ rf lf.conds = true)
-    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
-    (hh : lf.Holds (A.envAt k g st.data) k st1) : Eventually (step1 Host.exe) Stp st1 :=
-  (stop_leafAC (Stp := Stp) (a := a) hp hA hrs hl (hs.imp_left (⟨·, trivial⟩)) hrf hh).mono fun s h =>
-    h.elim id fun h => StopOk.fail (a := a) s h.1
 
 /-- The register a `malloc` leaf names, its value. -/
 theorem mallocA_regs {env : Env} {S' : SState} {d : MachineData} (hm : Match env S' d) {rdi : Sym}

@@ -43,7 +43,7 @@ public section
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A store of a copy loop's leaf**: with the streams' window (region `14`, at `bw`) and `B`'s
 (region `15`, at `bb`), the leaf's eight bytes at `8 u` of `B`'s window are the load at `40 u + 32`

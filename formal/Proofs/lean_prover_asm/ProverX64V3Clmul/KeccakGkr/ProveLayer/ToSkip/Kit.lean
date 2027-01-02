@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- **The constant `bs` at `a`** in the state `d` of the run: its bytes, none of them the stack's, the runtime's, the transcript's or the run's own. -/
-structure ConstAt [Kraken.Labels] (c : LCall) (bl : List Region) (pv : VecHdr) (σc : RtState) (d : MachineData) (a : BitVec 64) (bs : List UInt8) : Prop where
+structure ConstAt [Host] (c : LCall) (bl : List Region) (pv : VecHdr) (σc : RtState) (d : MachineData) (a : BitVec 64) (bs : List UInt8) : Prop where
   bytes : BytesAt d.dmem a bs
   noWrap : NoWrap a bs.length
   off : ∀ q, InRange a bs.length q → ¬scratchRet c.m0 c.N q ∧ ¬Born σc d.dmem q ∧ ¬PsB c pv q ∧ ¬Ours c bl q
@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
 
 /-- **A table of the linked file along the run.** -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.const (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {t : Label × List UInt8} (ht : t ∈ proveImageAll.tables) :
@@ -129,7 +129,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.wrote (he : LEntry c) 
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, add_add_ofNat _ _ _⟩) (fun _ hq ↦ hq.elim)
     (fun _ hq ↦ hq.elim) (fun _ hb ↦ .inl hb) (fun _ hb ↦ .inl hb) (fun b hb ↦ ⟨(h.blocks b hb).1, .inl hb⟩) h.blApart
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allOf_of {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ x ∈ l, P x) → AllOf P l
   | [], _ => trivial
   | x :: _, h => ⟨h x List.mem_cons_self, allOf_of fun y hy ↦ h y (List.mem_cons_of_mem _ hy)⟩
@@ -198,8 +198,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.AtL.walk (hp : Placed Rows.
   refine h.run.go hp he h.rsp h.df h.pc (L0.wf hrs fun j hj ↦ List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩) hm hw (fun T' hT' ↦ by rw [List.mem_singleton.mp hT']; exact hret)
     (fun T' hT' q ⟨x, hx, _⟩ ↦ by rw [List.mem_singleton.mp hT', hT] at hx; cases hx) fun T' hT' st' W ↦ cont st' (by rw [← List.mem_singleton.mp hT']; exact W)
 
-omit [Host] in
-theorem noHeap [Kraken.Labels] {T : To} (hT : T.hp = []) {env : Env} {q : BitVec 64} (h : T.Heap env q) : False := by
+theorem noHeap {T : To} (hT : T.hp = []) {env : Env} {q : BitVec 64} (h : T.Heap env q) : False := by
   obtain ⟨x, hx, -⟩ := h
   rw [hT] at hx
   cases hx

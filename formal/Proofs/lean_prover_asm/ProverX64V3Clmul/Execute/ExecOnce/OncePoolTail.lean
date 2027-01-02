@@ -35,7 +35,7 @@ open LeanVM.Semantics (LeanIsaProgram)
 public section
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop}
+variable [Host] {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop}
 
 theorem pooled_stable (h : VStable V) : VStable (V.pooled hV W) := ⟨fun h0 h1 h2 h3 h4 h5 h6 h7 ↦ h.sets h0.1 h1 h2 h3 h4 h5 h6 h7⟩
 

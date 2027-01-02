@@ -39,7 +39,7 @@ def tailRes (x : Mem GPow) (fp dst b nb floor : Nat) : Except Fault (Mem GPow) :
   if fp + dst < maxCells then x.put (fp + dst) (ofK (g ^ muOf x b nb floor)) else .error .outOfMemory
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `μ = 0` (EBX). -/
 theorem muZ_eval {mu : Nat} (h : env.regs .rbx = BitVec.ofNat 64 mu) (hl : mu < 2 ^ 32) :

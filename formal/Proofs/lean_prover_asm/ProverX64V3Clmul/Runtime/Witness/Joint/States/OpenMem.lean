@@ -56,7 +56,7 @@ end
 theorem wsA_lt : ∀ p ∈ wsA, p.2 < 2 ^ 64 := by decide +kernel
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {rt : Runtime} {σ : RtState} {d : DataMem}
+variable [Host] [End] {G C : Label → Nat} {rt : Runtime} {σ : RtState} {d : DataMem}
 
 theorem Mem.u (hM : Mem G C rt σ d) {a : BitVec 64} {n : Nat} (h : (a, n) ∈ wsA) : UsizeAt d a n :=
   usizeAt_of (hM.near.holds (a, 8, w n) (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩))) (wsA_lt _ h)
@@ -87,12 +87,12 @@ theorem ps_at (hM : Mem G C rt σ d) : ProverStateAt d aPs sponge proofW [] ⟨(
 theorem stack_at (hM : Mem G C rt σ d) : VecKAt d aStackVec aStackBuf stackW :=
   ⟨by rw [stackW_len]; exact hM.vec (by decide +kernel) (by decide), noWrap_of (by rw [stackW_len]; decide), hM.eh 0 (by decide)⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem word_eq : committedWord 16 1 stackW = wordW := by
   unfold wordW
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem cw_eq : (List.ofFn (n := 2 ^ 11 * 8) fun i ↦ codewordAt 11 1 (laneMsg stackW 2 8 1024) (i.val / 8) (i.val % 8)) = cwW := by
   unfold cwW
   rfl
@@ -147,9 +147,9 @@ theorem config_at (hM : Mem G C rt σ d) : WhirConfigAt d aConfig ⟨aRates, aFo
   · exact hM.u (n := 56) (by decide +kernel)
   · exact hM.u (n := 30) (by decide +kernel)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem ring_block : ringBlock 16 layoutW = 0 := by decide +kernel
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem ring_offset : ringOffset 16 layoutW = 0 := by decide +kernel
 
 theorem ring_at (hM : Mem G C rt σ d) : RingOpenAt d aRing ⟨aRingClaim, aPoint, aSlices⟩ (ringBlock 16 layoutW) pointW slicesW := by
@@ -175,7 +175,7 @@ theorem pts_at (hM : Mem G C rt σ d) (i : Nat) (h : i < ccsW.length) : EsAt d (
     rw [List.flatMap_cons, List.flatMap_nil, List.append_nil]
     exact hb
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- A claim from its bytes. -/
 theorem claim_of {a p : BitVec 64} {c : StackPoint} (h : HoldsAt d a (claimB (p, c))) (hl : c.lowPoint.length < 2 ^ 63) (ho : c.offset < 2 ^ 64)
     (hp : p ≠ 0 ∧ p.toNat % 8 = 0) (he : EsAt d p c.lowPoint) : StackClaimAt d a p c := by
@@ -235,7 +235,7 @@ theorem claims_at (hM : Mem G C rt σ d) : StackClaimsAt d aClaims allPtrs spW :
     rw [e1, e2] at hb ⊢
     exact claim_of hb (by decide) (by decide) (by decide) ⟨noWrap_of (by decide), hM.e 6 (by decide)⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- All claims but the last. -/
 theorem claims_init {a p : BitVec 64} {ps : List (BitVec 64)} {cs : List StackPoint} {c : StackPoint} (h : StackClaimsAt d a (ps ++ [p]) (cs ++ [c])) :
     StackClaimsAt d a ps cs := by

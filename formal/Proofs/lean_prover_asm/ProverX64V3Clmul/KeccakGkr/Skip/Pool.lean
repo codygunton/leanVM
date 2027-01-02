@@ -34,15 +34,15 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1 (code)
 def SkipEnv.noCell (E : SkipEnv) : SkipEnv := { E with cell := E.env }
 
 /-- The bytes that every claim reads, besides its worker's number and slot. -/
-abbrev SkipR [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
+abbrev SkipR [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
   SkipRd E.noCell M (WitLayer.WitFp E.wit V) fun _ ↦ False
 
 /-- **The job's bytes**: those and the slots' lines. -/
-abbrev SkipB [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
+abbrev SkipB [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
   SkipJ E.noCell M (WitLayer.WitFp E.wit V) fun _ ↦ False
 
 /-- The bytes that a claim reads, besides its worker's number. -/
-abbrev SkipRs [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) (q : BitVec 64) : Prop :=
+abbrev SkipRs [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) (q : BitVec 64) : Prop :=
   SkipR E M V q ∨ InRange (slotAddr E c.worker) 32 q
 
 /-- The state of a new slot: `SkipBlock::new`, and zero totals. -/
@@ -57,7 +57,7 @@ def SkipModel.after (M : SkipModel) (ks : List Claim) : SkipBlock × (ℕ → �
 
 /-- **A full slot holds the state `st`**: its words the box, `65`, the totals and `65`; the box's headers of the weights, each of capacity and length `1600`; the weights' and
 the totals' words. Its blocks are apart and do not wrap around, the box is `32`-aligned, and they are off the runtime's GOT slots. The box's other bytes are no state: a task writes them before it reads them. -/
-structure SlotHolds [Kraken.Labels] (E : SkipEnv) (w : Nat) (st : SkipBlock × (ℕ → ℕ → BitVec 64)) (d : DataMem) : Prop where
+structure SlotHolds [Host] (E : SkipEnv) (w : Nat) (st : SkipBlock × (ℕ → ℕ → BitVec 64)) (d : DataMem) : Prop where
   words : WordsAt d (slotAddr E w) 4 fun t ↦ [(slotPlace d E w).box, 65#64, (slotPlace d E w).buf, 65#64].getD t 0
   hdr : ∀ c < 3, WordAt d (hdrAddr (slotPlace d E w).box c 0) 8 1600 ∧ WordAt d (hdrAddr (slotPlace d E w).box c 1) 8 ((slotPlace d E w).wb c).toNat ∧
     WordAt d (hdrAddr (slotPlace d E w).box c 2) 8 1600
@@ -70,14 +70,14 @@ structure SlotHolds [Kraken.Labels] (E : SkipEnv) (w : Nat) (st : SkipBlock × (
 
 open Classical in
 /-- **The workers' slots**: an empty one holds no block; a full one holds its box, its weights and its totals, and the state after the worker's claims. -/
-noncomputable def skipSlots [Kraken.Labels] (E : SkipEnv) (M : SkipModel) : Slots where
+noncomputable def skipSlots [Host] (E : SkipEnv) (M : SkipModel) : Slots where
   V w := InRange (slotAddr E w) 32
   H w d := if SlotFull d E w then (slotPlace d E w).blocks else []
   I w ks d := (ks = [] → ¬ SlotFull d E w) ∧ (ks ≠ [] → SlotFull d E w ∧ SlotHolds E w (M.after ks) d)
 
 /-- **The job at the dispatch's start**, with `S` bytes of stack for a claim and `S'` for what it calls: the job's invariant, with the witness `V`; the slots are empty; each
 task's block is one that the witness has; the runtime's GOT slots are apart from each other and from the job's bytes. -/
-structure SkipIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (d : DataMem) : Prop where
+structure SkipIn [Host] (rt : Runtime) (S S' : Nat) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (d : DataMem) : Prop where
   room : closure1Frame + S' ≤ S
   budget : rt.budget ≤ S'
   call : 16 ≤ S'
@@ -98,14 +98,14 @@ def SkipRuns : Prop := ∀ [Host] {k kL S S' : Nat} {rt : Runtime} {tbs : Nat �
       (fun _ _ _ ↦ True) N stop e
 
 /-- Where the job's bytes lie: mapped, off what the pool and the runtime own, and the slots not in what the dispatch keeps fixed. -/
-def SkipPlace [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (D : Disp) : Prop :=
+def SkipPlace [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (D : Disp) : Prop :=
   (∀ q, SkipB E M V q → (D.m.dmem.get? q).isSome ∧ ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q) ∧
     ∀ q, InRange E.slots (128 * M.T) q → ¬ D.Fixed q
 
 /-- **What the job leaves** in the memory `d` when the site's wait is over, for the dispatch `D`: there are claims `cs` that tile the tasks, so that worker `w`'s slot is
 empty if it ran none of them, and else holds the state after the tasks of its own, in their order. The full slots' blocks are live blocks in memory that the runtime could hand
 out at the dispatch's start; no two slots share one, and none is a worker's scratch line. -/
-def SkipLeft [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (D : Disp) (d : DataMem) : Prop :=
+def SkipLeft [Host] (E : SkipEnv) (M : SkipModel) (D : Disp) (d : DataMem) : Prop :=
   ∃ cs γ, Tiles D.T 0 M.tasks cs ∧
     (∀ w < D.T, (skipSlots E M).I w (cs.filter (·.worker == w)) d ∧ ∀ b ∈ (skipSlots E M).H w d, b ∈ γ.rt.live ∧
       (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧ (∀ w' < D.T, w' ≠ w → b ∉ (skipSlots E M).H w' d) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧
@@ -154,12 +154,12 @@ theorem slotBlocks_eq (h : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.
   simp only [Place.blocks]
   rw [h1, h2, hw 0 (by decide), hw 1 (by decide), hw 2 (by decide)]
 
-theorem skipSlots_full [Kraken.Labels] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
+theorem skipSlots_full [Host] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
 
-theorem skipSlots_empty [Kraken.Labels] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
+theorem skipSlots_empty [Host] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
 
 /-- A word that a full slot's facts speak of, in a memory with the same line and blocks. -/
-theorem SlotHolds.congr [Kraken.Labels] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
+theorem SlotHolds.congr [Host] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
     (hb : ∀ q, InWords (slotPlace d E w).blocks q → d'.get? q = d.get? q) : SlotHolds E w st d' := by
   have box := fun q hq ↦ hb q ⟨_, mem_blocks_box _, hq⟩
   obtain ⟨e1, e2⟩ := slotBox_eq hV
@@ -184,7 +184,7 @@ theorem SlotHolds.congr [Kraken.Labels] {st : SkipBlock × (ℕ → ℕ → BitV
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {d : DataMem}
+variable [Host] {rt : Runtime} {S S' : Nat} {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {d : DataMem}
 
 /-- The environment without the worker's cell reads fewer bytes. -/
 theorem SkipRd.ofNoCell {WitFp Keep : BitVec 64 → Prop} {p : BitVec 64} (h : SkipRd E.noCell M WitFp Keep p) : SkipRd E M WitFp Keep p := by

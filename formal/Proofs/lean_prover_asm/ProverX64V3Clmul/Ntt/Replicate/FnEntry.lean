@@ -122,9 +122,7 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {X : RX}
 
 section
-variable [Kraken.Labels]
 
-omit [Host] in
 /-- The frame's geometry: `176 ≤ S`, the frame's base `176` below RSP, mapped, not wrapping. -/
 theorem RX.Pre.geo (h : X.Pre rt) (hS : 176 ≤ X.S) :
     X.fb.toNat = (rspOf X.m0).toNat - 176 ∧ 176 ≤ (rspOf X.m0).toNat ∧ (rspOf X.m0).toNat + 8 ≤ 2 ^ 64 ∧
@@ -137,7 +135,6 @@ theorem RX.Pre.geo (h : X.Pre rt) (hS : 176 ≤ X.S) :
   refine ⟨hfb, h1, hst.2.1, Mapped.sub hst.2.2 (by rw [hfb, hsb]; omega) (by rw [hfb, hsb]; omega)
     (by rw [hsb]; have := hst.2.1; omega), by unfold NoWrap; rw [hfb]; have := hst.2.1; omega⟩
 
-omit [Host] in
 /-- A byte of the frame below the return address is on the stack. -/
 theorem RX.Pre.fb_scratch (h : X.Pre rt) (hS : 176 ≤ X.S) {q : BitVec 64} (hq : InRange X.fb 176 q) :
     scratch X.m0 X.S q := by
@@ -150,7 +147,6 @@ theorem RX.Pre.fb_scratch (h : X.Pre rt) (hS : 176 ≤ X.S) {q : BitVec 64} (hq 
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb]; omega), hsb]
   omega
 
-omit [Host] in
 /-- A byte of the frame, the return address included, is on the stack's `scratchRet`. -/
 theorem RX.Pre.fb_scratchRet (h : X.Pre rt) (hS : 176 ≤ X.S) {q : BitVec 64} (hq : InRange X.fb 184 q) :
     scratchRet X.m0 X.S q := by
@@ -163,7 +159,6 @@ theorem RX.Pre.fb_scratchRet (h : X.Pre rt) (hS : 176 ≤ X.S) {q : BitVec 64} (
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb]; omega), hsb]
   omega
 
-omit [Host] in
 /-- A byte of the stack's return address is none the run may change. -/
 theorem RX.Pre.notChg (h : X.Pre rt) {q : BitVec 64} (hr : scratchRet X.m0 X.S q) (hns : ¬ scratch X.m0 X.S q) :
     ¬ X.Chg q := by
@@ -175,7 +170,6 @@ theorem RX.Pre.notChg (h : X.Pre rt) {q : BitVec 64} (hr : scratchRet X.m0 X.S q
   · exact h.stk_not_rt hr hx
   · exact (h.preads (RX.Pre.late_pb hT hx)).1 hr
 
-omit [Host] in
 /-- The return address's bytes are on the stack's `scratchRet`, not its `scratch`. -/
 theorem RX.Pre.ret_byte (h : X.Pre rt) {j : Nat} (hj : j < 8) :
     scratchRet X.m0 X.S (rspOf X.m0 + BitVec.ofNat 64 j) ∧ ¬ scratch X.m0 X.S (rspOf X.m0 + BitVec.ofNat 64 j) := by
@@ -189,7 +183,6 @@ theorem RX.Pre.ret_byte (h : X.Pre rt) {j : Nat} (hj : j < 8) :
   rw [Nat.mod_eq_of_lt (by have := hst.1; omega)] at hs
   omega
 
-omit [Host] in
 /-- A callee's stack below the frame is the entry's stack. -/
 theorem RX.Pre.callee_scratch (h : X.Pre rt) {Sr : Nat} (hSr : Sr + 176 ≤ X.S) {m : MachineData}
     (hrsp : rspOf m = X.fb) {q : BitVec 64} (hq : scratchRet m Sr q) : scratch X.m0 X.S q := by
@@ -204,7 +197,6 @@ theorem RX.Pre.callee_scratch (h : X.Pre rt) {Sr : Nat} (hSr : Sr + 176 ≤ X.S)
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hsb]; omega), hsb]
   omega
 
-omit [Host] in
 /-- A callee's stack below the frame: the runtime's precondition from the run's invariant. -/
 theorem RInv.rtPre (h : X.Pre rt) {σc : RtState} {lc : Nat → BitVec 64 × Nat} {m : MachineData}
     (hi : RInv rt X σc lc m.dmem) {Sr : Nat} (hSr : Sr + 176 ≤ X.S) (hrsp : rspOf m = X.fb) :
@@ -221,7 +213,6 @@ theorem RInv.rtPre (h : X.Pre rt) {σc : RtState} {lc : Nat → BitVec 64 × Nat
     hi.rtAt.2.2, fun l hl j hj hs ↦ ?_⟩
   exact h.rtPre.2.2.2.2.2 l hl j hj (Trace.scratchRet_of_scratch (h.callee_scratch hSr hrsp hs))
 
-omit [Host] in
 /-- The frame, the window and the message are data memory along the run. -/
 theorem RInv.fbMapped (h : X.Pre rt) (hS : 176 ≤ X.S) {σc : RtState} {lc : Nat → BitVec 64 × Nat} {d : DataMem}
     (hi : RInv rt X σc lc d) : Mapped d X.fb 184 := fun _ hj ↦ hi.stk h (h.fb_scratchRet hS (inRange_add_lt hj))
@@ -234,7 +225,6 @@ def entryEnv (k : Nat) (X : RX) : Env :=
   Env.ofMachine X.m0 [(X.fb, 184)] (fun i ↦ if i = 0 then BitVec.ofNat 64 X.R else 0)
     (Host.addrOf (k + 52)).toBitVec
 
-omit [Host] in
 theorem RX.Pre.values (h : X.Pre rt) :
     reg X.m0 .rcx = BitVec.ofNat 64 X.L ∧ reg X.m0 .rsi = BitVec.ofNat 64 (X.held * X.numNtts) ∧
       0 < X.L ∧ X.L < 2 ^ 64 ∧ X.held * X.numNtts < 2 ^ 64 ∧ X.held * X.numNtts / X.L = X.R ∧
@@ -253,7 +243,7 @@ theorem RX.Pre.values (h : X.Pre rt) :
   · unfold RX.L
     rw [hc, Nat.mul_assoc, Nat.mul_comm c, ← Nat.mul_assoc, Nat.mul_mod_right]
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 /-- A byte at offset `b` of the frame is in its run at offset `a` of `n` bytes. -/
 theorem inRange_fb {F : BitVec 64} {a b n : Nat} (hab : a ≤ b) (hlt : b < a + n) :
     InRange (F + BitVec.ofNat 64 a) n (F + BitVec.ofNat 64 b) := by
@@ -262,12 +252,12 @@ theorem inRange_fb {F : BitVec 64} {a b n : Nat} (hab : a ≤ b) (hlt : b < a + 
   have := F.isLt
   omega
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 theorem fb_add (F : BitVec 64) (a b : Nat) :
     F + BitVec.ofNat 64 a + BitVec.ofNat 64 b = F + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 /-- `n` bytes at offset `o` of the frame, kept where memory agrees on them. -/
 theorem bytesAt_fb {F : BitVec 64} {d d' : DataMem} {o : Nat} {bs : List UInt8}
     (hag : ∀ i < bs.length, d'.get? (F + BitVec.ofNat 64 (o + i)) = d.get? (F + BitVec.ofNat 64 (o + i)))
@@ -277,7 +267,7 @@ theorem bytesAt_fb {F : BitVec 64} {d d' : DataMem} {o : Nat} {bs : List UInt8}
   rw [hag i hi]
   exact this
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 /-- **`FrameAt` reads only the frame's bytes** `FrameBytes`. -/
 theorem FrameAt.of_agree {d d' : DataMem} (hf : FrameAt X d)
     (hag : ∀ q, FrameBytes X q → d'.get? q = d.get? q) : FrameAt X d' := by

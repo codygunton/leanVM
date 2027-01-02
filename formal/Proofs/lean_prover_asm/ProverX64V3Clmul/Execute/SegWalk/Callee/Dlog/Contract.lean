@@ -37,11 +37,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A g-power table's blocks are not empty**: the strides' (capacity not zero), the indices'
 (of a power of two of slots). -/
 theorem gpowBlocks_pos {d : DataMem} {a : BitVec 64} {x : GPowHdr} {t : GPow}

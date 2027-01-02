@@ -354,7 +354,7 @@ theorem runCall_priv
   swap
   · exact absurd hk (by omega)
   have h4 : RunAt4 rt Ss Sc σ0 T sc 4 m0 msg pin cx a ka ki kk w c i m γ on st s := h
-  rcases h4 with h4 | ⟨o, -, -, hop, -, -, -, -, -, hgb⟩
+  rcases h4 with h4 | ⟨o, -, -, hop, -, -, -, -, -, -, hgb⟩
   · exact absurd h4.shut hon
   have hB := hgb hp
   have e := ProverAsm.Runtime.eq_add_of_inRange hq

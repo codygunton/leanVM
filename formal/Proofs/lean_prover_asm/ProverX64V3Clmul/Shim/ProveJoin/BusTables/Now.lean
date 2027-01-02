@@ -67,7 +67,7 @@ set_option maxRecDepth 2000
 set_option linter.unusedSectionVars false
 
 section
-variable [Kraken.Labels] {own bus : List (BitVec 64 × Nat)} {heap : TranscriptTier.PsHeap} {b : LiveBlocks} {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} {z : List E × E} {mx m m' : MachineData} {a : BalanceArgs} {s : BusState}
+variable [Host] {own bus : List (BitVec 64 × Nat)} {heap : TranscriptTier.PsHeap} {b : LiveBlocks} {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} {z : List E × E} {mx m m' : MachineData} {a : BalanceArgs} {s : BusState}
   {q : BitVec 64} {stack : List K} {bufs : DataBufs} {zb : BitVec 64}
 
 /-- **Where a column is**: in the stack's block at its placement, or in a block of its own. -/

@@ -41,7 +41,7 @@ def EntryWr [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : Machi
   HeldMem σ H q ∨ Src0 ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0 q
 
 /-- **A byte that the call `d` of `segments::run` only reads**: its read-only data, the shared reads `R`, the plan's first word. -/
-def CallRo [Kraken.Labels] (R : BitVec 64 → Prop) (d : MachineData) (q : BitVec 64) : Prop :=
+def CallRo [Host] (R : BitVec 64 → Prop) (d : MachineData) (q : BitVec 64) : Prop :=
   InRegions segRunImageRegions q ∨ R q ∨ InRange (reg d .rsi) 8 q
 
 /-- **The shared memory at the call `d` of `segments::run`**, for the shared reads `R`, the callee's blocks `bl` and `TABLE` at `t`: the pool is in the ready state, in memory
@@ -96,7 +96,7 @@ theorem topo_table {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).who
 
 omit [Host] in
 /-- A byte of a region that is off the GOT slots is off them. -/
-theorem got_byte [Kraken.Labels] {a : BitVec 64} {n : Nat} {q : BitVec 64} (h : GotApart a n) (hq : InRange a n q) : GotApart q 1 := fun l hl i hi hx ↦ by
+theorem got_byte [Host] {a : BitVec 64} {n : Nat} {q : BitVec 64} (h : GotApart a n) (hq : InRange a n q) : GotApart q 1 := fun l hl i hi hx ↦ by
   obtain rfl := BarFix.one hx
   exact h l hl i hi hq
 
@@ -105,7 +105,7 @@ private theorem stk_noWrap {r a : Nat} (h1 : a ≤ r) (h2 : r + 8 ≤ 2 ^ 64) : 
 
 omit [Host] in
 /-- A byte of the function's frame is on its stack. -/
-theorem frame_stk [Kraken.Labels] {c : Call} (he : Entry c) {o n : Nat} {q : BitVec 64} (ho : o + n ≤ frameSize + 8)
+theorem frame_stk [Host] {c : Call} (he : Entry c) {o n : Nat} {q : BitVec 64} (ho : o + n ≤ frameSize + 8)
     (hq : InRange (c.fr.base + BitVec.ofNat 64 o) n q) : scratchRet c.m0 (c.S + frameSize) q := by
   obtain ⟨h1, h2, h3, h4⟩ := he.ok.rsp_toNat
   have h1 : c.S + frameSize ≤ (rspOf c.m0).toNat := h1
@@ -126,7 +126,7 @@ theorem frame_stk [Kraken.Labels] {c : Call} (he : Entry c) {o n : Nat} {q : Bit
 
 omit [Host] in
 /-- Two parts of the function's frame that do not meet. -/
-theorem frame_two [Kraken.Labels] {c : Call} (_he : Entry c) {o n o' n' : Nat} {q : BitVec 64} (ho : o + n ≤ frameSize + 8)
+theorem frame_two [Host] {c : Call} (_he : Entry c) {o n o' n' : Nat} {q : BitVec 64} (ho : o + n ≤ frameSize + 8)
     (h : o' + n' ≤ o ∨ o + n ≤ o' ∧ o' + n' ≤ frameSize + 8) (hq : InRange (c.fr.base + BitVec.ofNat 64 o) n q)
     (hq' : InRange (c.fr.base + BitVec.ofNat 64 o') n' q) : False := by
   have hf : frameSize = 2896 := rfl
@@ -143,7 +143,7 @@ theorem frame_two [Kraken.Labels] {c : Call} (_he : Entry c) {o n o' n' : Nat} {
 
 omit [Host] in
 /-- A byte of the stack is in nothing that is apart from it. -/
-theorem stk_apart [Kraken.Labels] {c : Call} (he : Entry c) {a : BitVec 64} {n : Nat} {q : BitVec 64}
+theorem stk_apart [Host] {c : Call} (he : Entry c) {a : BitVec 64} {n : Nat} {q : BitVec 64}
     (h : Apart (rspOf c.m0 - BitVec.ofNat 64 (c.S + frameSize)) (c.S + frameSize + 8) a n) (hw : NoWrap a n) (hq : scratchRet c.m0 (c.S + frameSize) q)
     (hx : InRange a n q) : False := by
   obtain ⟨h1, h2, h3, -⟩ := he.ok.rsp_toNat
@@ -160,7 +160,7 @@ theorem stk_apart [Kraken.Labels] {c : Call} (he : Entry c) {a : BitVec 64} {n :
 
 omit [Host] in
 /-- **The image's fixed bytes are areas of the entry.** -/
-theorem fixed_area [Kraken.Labels] {c : Call} {τ : RtState} (he : Entry c) (hI : ImageHere proveImage (c.S + frameSize) τ tb off c.m0)
+theorem fixed_area [Host] {c : Call} {τ : RtState} (he : Entry c) (hI : ImageHere proveImage (c.S + frameSize) τ tb off c.m0)
     (hfix : ∀ q, InRegions proveImage.fixed q → ¬ c.σ.own q) {g : Region} (hg : g ∈ proveImage.fixed) (h0 : 0 < g.2) : c.fr.Area g.1 g.2 := by
   obtain ⟨h1, h2, h3, h4⟩ := he.ok.rsp_toNat
   have h1 : c.S + frameSize ≤ (rspOf c.m0).toNat := h1

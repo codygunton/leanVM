@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`SegOn`'s and `SegHeld`'s constant part** at `m`, `TABLE` in the state `tb`: `TABLE` and its
 blocks off the machine's regions, the static empty group's facts, the module's constants, the
@@ -58,7 +58,7 @@ structure SegOnConsts (S : Nat) (σ : RtState) (sa : BitVec 64) (h : SegHdrs) (s
       ∀ r' ∈ segRegions sa ga pgt n pg h gh s.mem.g, Apart r.1 r.2 r'.1 r'.2
   poolsOff : OffTable tb segPoolRegions
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges with no common byte, neither empty, are apart. -/
 theorem apart_of_none {a b : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
     (h : ∀ p, InRange a n p → InRange b n2 p → False) : Apart a n b n2 :=
@@ -73,7 +73,7 @@ variable {T : Type} {K : WalkKit T} {rt : Runtime} {S : Nat} {σ : RtState} {pla
 theorem mem_walkConsts_pools {r : Region} (hr : r ∈ segPoolRegions) : r ∈ walkConsts := by
   simp only [walkConsts, List.mem_append]; exact .inl (.inl (.inr hr))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The machine's regions, by kind**: each byte what the walk writes, the page pointers or the
 pages (`WalkT`), or a region of the g-power table. -/
 theorem segRegions_cases {sa : BitVec 64} {h : SegHdrs} {gh : GPowHdr} {t : GPow}

@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Shim.StartK (StartPostK StartLeaves TablesLeft startWrites
 private theorem none_of_not {o : Option UInt8} (h : ¬ o.isSome) : o.isNone := by cases o <;> simp_all
 
 /-- **`TABLES`' buffers after `start`** are the old ones, or blocks that the call made. -/
-theorem blocks_left [Kraken.Labels] {S : Nat} {σ σ' : RtState} {m m' : MachineData} (h0 : GPowTablesAt σ m.dmem) (h : TablesLeft S σ σ' m m') : gPowBlocks m'.dmem = gPowBlocks m.dmem ∨ ∀ b ∈ gPowBlocks m'.dmem, b ∉ σ.live := by
+theorem blocks_left [Host] {S : Nat} {σ σ' : RtState} {m m' : MachineData} (h0 : GPowTablesAt σ m.dmem) (h : TablesLeft S σ σ' m m') : gPowBlocks m'.dmem = gPowBlocks m.dmem ∨ ∀ b ∈ gPowBlocks m'.dmem, b ∉ σ.live := by
   have hw : ProverAsm.Runtime.WordAt m.dmem (ProgramNew.tablesRegion.1 + 48#64) 4 0 ∨ ProverAsm.Runtime.WordAt m.dmem (ProgramNew.tablesRegion.1 + 48#64) 4 3 := by
     obtain ⟨-, -, -, -, hst⟩ := h0
     exact hst.symm.imp And.left id
@@ -55,7 +55,7 @@ structure StartLeft (c : Call) (m1 d : MachineData) (σ' : RtState) (t' : Option
 
 /-- **The process at `start`'s return.** -/
 theorem started_left (hc : c.Legal) (hA : AtStart c k ⟨m1, Kraken.label! startLabel⟩) (hpost : StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x m1 d) : ∃ σ' t', StartLeft c m1 d σ' t' := by
-  obtain ⟨σ', hP, hdf, hw, hres, hL⟩ := hpost
+  obtain ⟨σ', hP, hdf, hw, hres, hL, -⟩ := hpost
   have hsl : reg m1 .rdi = c.base + 64#64 := hA.slot
   have hou : reg m1 .rdx = reg c.m .rsi := hA.output
   rw [hsl, hou] at hP hres

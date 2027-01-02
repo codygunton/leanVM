@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The limit's low 32 bits. -/
 theorem ev_trunc32 (a : Sym) : ((Sym.un .trunc .W32 a).eval E).toNat = (a.eval E).toNat % 2 ^ 32 := by

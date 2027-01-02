@@ -32,7 +32,7 @@ theorem lits_lane1 : LitsOk [0, 1, 1, 0, 1, 2, 2, 1, 2, 2] := by unfold LitsOk; 
 theorem lits_lane2 : LitsOk [0, 2, 1, 1, 2, 0, 2, 2] := by unfold LitsOk; decide
 
 /-- **A table's words**: the words `litsW r xs` of a table holding `wordsLE xs` at `a` are its bytes. -/
-theorem litsW_bytes [Kraken.Labels] {d : DataMem} {a : BitVec 64} {xs : List Nat} (hb : BytesAt d a (wordsLE xs))
+theorem litsW_bytes [Host] {d : DataMem} {a : BitVec 64} {xs : List Nat} (hb : BytesAt d a (wordsLE xs))
     (hx : LitsOk xs) {r : Nat} {env : Env} :
     ∀ w ∈ litsW r xs, ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi

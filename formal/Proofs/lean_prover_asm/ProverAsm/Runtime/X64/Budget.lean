@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {b : Nat} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+variable [Host] {rt : Runtime} {b : Nat} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
   {P : MachineState → Prop} {exe : Executable} {σ₀ : RtState}
 
 theorem MemCallIn.lower (hb : rt.budget ≤ b) (h : MemCallIn (rt.withBudget b) Rd Wr st P) :
@@ -98,8 +98,8 @@ theorem QuietOpen.lower {S T : Nat} {wp : BitVec 64} {σ : RtState} {slot priv :
     · exact .inr (.inr (.inr ⟨S', Nat.le_trans hb h, r⟩))
   last := h.last
 
-omit [Kraken.Labels] in
-theorem Late.withBudget [Kraken.Labels] {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' : RtState}
+omit [Host] in
+theorem Late.withBudget [Host] {T : Nat} {wp : BitVec 64} {tbs : Nat → BitVec 64} {σ σ' : RtState}
     {d d' : DataMem} (h : Late rt T wp tbs σ d σ' d') : Late (rt.withBudget b) T wp tbs σ d σ' d' :=
   ⟨h.rt, h.live, h.threads, h.own, h.kept, h.same, h.hole, h.woken, h.ids⟩
 
@@ -127,9 +127,10 @@ theorem DrainSpecMachine.withBudget {S : Nat} {cell : BitVec 64} {off : Nat} (hb
     (h : DrainSpecMachine rt S cell off) : DrainSpecMachine (rt.withBudget b) S cell off := by
   intro T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
   refine h T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 (h11.lower hb) h12
-    h13 fun stk mem hp => ?_
-  obtain ⟨g1, X, Inv, fp, g2⟩ := h14 stk mem hp
-  exact ⟨g1, X, Inv, fp, Safe.lower hb g2 fun γ M hM j hj d hd σ' d' hl => hM j hj d hd σ' d' hl.withBudget⟩
+    h13 fun short stk mem hp => ?_
+  obtain ⟨g1, X, Inv, fp, g2⟩ := h14 short stk mem hp
+  letI : Host := Host.because short
+  exact ⟨g1, X, Inv, fp, Safe.lower hb g2 fun γ M hM j hj d hd σ' d' hl => hM j hj d hd σ' d' (@Late.withBudget _ _ _ _ _ _ _ _ _ _ hl)⟩
 
 theorem TopologyInitSpec.withBudget {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb) : TopologyInitSpec (rt.withBudget b) S tb := h
 

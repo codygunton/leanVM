@@ -23,15 +23,15 @@ open ProverAsm.Model.Execute (Cell CellState)
 @[expose] public section
 
 /-- At `PB2` (7664): `QPB`, BL `0`. -/
-def QPB2 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QPB2 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QPB r g d ∧ low .W8 (g 65) = 0#8
 
 /-- After `over(ab)` (`OB`, 7657): `QO`, BL `1`, `b` not own. -/
-def QOB [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QOB [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QO r (sA r) r.ab g d ∧ low .W8 (g 65) = 1#8 ∧ (sA r).own r.ab = false ∧ XJ r g
 
 /-- At `CB` (7667). -/
-def QCB [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QCB [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QC r (sA r) r.ab g d ∧ XJ r g
 
 /-- `b`'s observe, an `Unwritten` event: its outcome, its cell not written. -/

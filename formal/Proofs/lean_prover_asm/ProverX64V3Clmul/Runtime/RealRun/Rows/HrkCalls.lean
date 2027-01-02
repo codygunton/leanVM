@@ -89,7 +89,7 @@ def rtSameOutsideB (R : Rec) (a b : Stop) (S : Nat) (Gr : List (BitVec 64 × Nat
 /-! ## Preconditions -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `CallPre rt S σ m` but the runtime's invariant, for `σ := Stop.σ`. -/
 def callPreB (R : Rec) (a : Stop) (S : Nat) : Bool :=
@@ -300,7 +300,7 @@ theorem sameThreads_of {R : Rec} {a b : Stop} (h : sameThreadsB a b = true) : Sa
     rw [h1, h2]
 
 /-- **The check of `IoPostWith`'s runtime state**, given the runtime's invariant at `b`. `again`: any. -/
-theorem ioPostWith_of {rt : Runtime} {R : Rec} {a b : Stop} {S : Nat} {buf : BitVec 64} {n : Nat} [Kraken.Labels]
+theorem ioPostWith_of {rt : Runtime} {R : Rec} {a b : Stop} {S : Nat} {buf : BitVec 64} {n : Nat} [Host]
     {again : MachineData → Prop} (h : ioPostB R a b S [(buf, n)] = true) (hinv : rt.Inv (b.σ R) b.data.dmem) :
     IoPostWith rt (fun _ _ _ _ ↦ True) S (a.σ R) (InRange buf n) again a.data b.data := by
   simp only [ioPostB, Bool.and_eq_true] at h
@@ -316,12 +316,12 @@ theorem ioPostWith_of {rt : Runtime} {R : Rec} {a b : Stop} {S : Nat} {buf : Bit
 theorem countOk_of {n : Nat} {b : Stop} (h : countOkB n b = true) : CountOk n b.data := by
   simpa [countOkB, CountOk, Stop.reg_data] using h
 
-theorem callPre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : callPreB R a S = true) (hinv : rt.Inv (a.σ R) a.data.dmem) :
+theorem callPre_of [Host] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : callPreB R a S = true) (hinv : rt.Inv (a.σ R) a.data.dmem) :
     CallPre rt S (a.σ R) a.data := by
   simp only [callPreB, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨rtPre_of h.1.1 hinv, df_of h.1.2, by rw [Stop.rsp_data]; exact h.2⟩
 
-theorem callerBytes_of [Kraken.Labels] {R : Rec} {a : Stop} {S : Nat} {buf : BitVec 64} {n : Nat} (h : callerBytesB R a S buf n = true) :
+theorem callerBytes_of [Host] {R : Rec} {a : Stop} {S : Nat} {buf : BitVec 64} {n : Nat} (h : callerBytesB R a S buf n = true) :
     CallerBytes (a.σ R) S a.data buf n := by
   simp only [callerBytesB, Bool.and_eq_true] at h
   have hw := noWrap_of h.1.2
@@ -335,12 +335,12 @@ theorem flagsOk_of {f : BitVec 64} (h : flagsOkB f = true) : FlagsOk f := by
   have h' : decide (f = 1#64 ∨ f = 4#64) = true := h
   exact of_decide_eq_true (p := f = 1#64 ∨ f = 4#64) h'
 
-theorem linked_of [Kraken.Labels] {a : Stop} {l : Label} (h : linkedB a l = true) : Linked a.data l := by
+theorem linked_of [Host] {a : Stop} {l : Label} (h : linkedB a l = true) : Linked a.data l := by
   simp only [linkedB, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨slotBound_of h.1, h.2⟩
 
 /-- **The precondition of `getrandom`.** -/
-theorem getrandomPre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : getrandomPreB R a S = true)
+theorem getrandomPre_of [Host] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : getrandomPreB R a S = true)
     (hinv : rt.Inv (a.σ R) a.data.dmem) :
     Linked a.data "getrandom" ∧ CallPre rt S (a.σ R) a.data ∧ LenOk (reg a.data .rsi) ∧ FlagsOk (reg a.data .rdx) ∧
       CallerBytes (a.σ R) S a.data (reg a.data .rdi) (reg a.data .rsi).toNat := by
@@ -348,7 +348,7 @@ theorem getrandomPre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S :
   exact ⟨linked_of h.1.1.1.1.2, callPre_of h.1.1.1.2 hinv, lenOk_of h.1.1.2, flagsOk_of h.1.2, callerBytes_of h.2⟩
 
 /-- **The precondition of `syscall`.** -/
-theorem syscallPre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : syscallPreB R a S = true)
+theorem syscallPre_of [Host] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : syscallPreB R a S = true)
     (hinv : rt.Inv (a.σ R) a.data.dmem) :
     CallPre rt S (a.σ R) a.data ∧ (reg a.data .rdi).toNat = 318 ∧ LenOk (reg a.data .rdx) ∧ FlagsOk (reg a.data .rcx) ∧
       CallerBytes (a.σ R) S a.data (reg a.data .rsi) (reg a.data .rdx).toNat := by
@@ -356,14 +356,14 @@ theorem syscallPre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : N
   exact ⟨callPre_of h.1.1.1.1.2 hinv, h.1.1.1.2, lenOk_of h.1.1.2, flagsOk_of h.1.2, callerBytes_of h.2⟩
 
 /-- **The precondition of `read`.** -/
-theorem readPre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : readPreB R a S = true)
+theorem readPre_of [Host] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : readPreB R a S = true)
     (hinv : rt.Inv (a.σ R) a.data.dmem) :
     CallPre rt S (a.σ R) a.data ∧ LenOk (reg a.data .rdx) ∧ CallerBytes (a.σ R) S a.data (reg a.data .rsi) (reg a.data .rdx).toNat := by
   simp only [readPreB, Bool.and_eq_true] at h
   exact ⟨callPre_of h.1.1.2 hinv, lenOk_of h.1.2, callerBytes_of h.2⟩
 
 /-- **The precondition of `open64`.** -/
-theorem open64Pre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : open64PreB R a S = true)
+theorem open64Pre_of [Host] {rt : Runtime} {R : Rec} {a : Stop} {S : Nat} (h : open64PreB R a S = true)
     (hinv : rt.Inv (a.σ R) a.data.dmem) :
     CallPre rt S (a.σ R) a.data ∧ CallerBytes (a.σ R) S a.data (reg a.data .rdi) 13 ∧ BytesAt a.data.dmem (reg a.data .rdi) urandomPath ∧
       reg a.data .rsi = 524288#64 ∧ reg a.data .rdx = 438#64 := by
@@ -371,7 +371,7 @@ theorem open64Pre_of [Kraken.Labels] {rt : Runtime} {R : Rec} {a : Stop} {S : Na
   exact ⟨callPre_of h.1.1.1.1.2 hinv, callerBytes_of h.1.1.1.2, bytes_of h.1.1.2, h.1.2, h.2⟩
 
 /-- **The postcondition of `__errno_location`**, with `σ := Stop.σ` at `a`. -/
-theorem errnoPost_of [Kraken.Labels] {R : Rec} {a b : Stop} {S : Nat} {e : BitVec 64} (h : errnoPostB R a b S e = true) :
+theorem errnoPost_of [Host] {R : Rec} {a b : Stop} {S : Nat} {e : BitVec 64} (h : errnoPostB R a b S e = true) :
     NoEffectPost S a.data b.data ∧ reg b.data .rax = e ∧ ErrnoOwned (a.σ R) b.data.dmem e ∧ b.data.df = false := by
   simp only [errnoPostB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨hag, hsv⟩, hkp⟩, hrax⟩, hmap⟩, hnw⟩, hown⟩, hdf⟩ := h
@@ -379,7 +379,7 @@ theorem errnoPost_of [Kraken.Labels] {R : Rec} {a b : Stop} {S : Nat} {e : BitVe
     savedB_of hsv, fun p hs ↦ keptOff_of hkp rfl hs⟩, hrax, ⟨mappedAt_of hmap, noWrap_of hnw, fun i hi ↦ inOwnB_iff.mp (hown i hi)⟩, df_of hdf⟩
 
 /-- **`PathMaskAt` from the check.** -/
-theorem pathMask_of [Kraken.Labels] {s : Stop} (h : pathMaskB s = true) : PathMaskAt s.data.dmem := bytes_of h
+theorem pathMask_of [Host] {s : Stop} (h : pathMaskB s = true) : PathMaskAt s.data.dmem := bytes_of h
 
 end
 

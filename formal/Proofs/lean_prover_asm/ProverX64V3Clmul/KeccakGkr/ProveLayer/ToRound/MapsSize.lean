@@ -60,9 +60,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scr_mem : (c.scr, 48) ∈ c.rs := List.mem_cons_of_mem _ (List.mem_cons_self ..)
 
 /-- **The caller's `Scratch` keeps its bytes** along the run. -/
@@ -101,7 +101,7 @@ theorem LRun.scr_word (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {o v :
     rw [Prove.add_add_ofNat]
     exact LRun.scr_same he h (inRange_of_lt _ (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low byte of a word. -/
 theorem word_low {dm : DataMem} {p : BitVec 64} {v : Nat} (h : WordAt dm p 8 v) : WordAt dm p 1 (v % 256) := by
   have h0 := WordAt.byte h (i := 0) (by decide)
@@ -117,7 +117,7 @@ theorem word_low {dm : DataMem} {p : BitVec 64} {v : Nat} (h : WordAt dm p 8 v) 
 end
 
 /-- `SkHeld` where the byte at `1392` is written again. -/
-theorem SkHeld.toN [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m)
+theorem SkHeld.toN [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m)
     (hd : Same (FrB m0 (words0R ++ words1R ++ words3R ++ fieldR ++ [(1888, 1912), (1112, 1120), (1104, 1112), (1056, 1064), (1872, 1880)])) m.dmem m'.dmem) (hn : WordAt m'.dmem (lf m0 1392) 1 (packLog a.steps + 4))
     (ho : Same (BlB (P.blocks a.claim.point.length)) m.dmem m'.dmem) : SkHeld a d m0 P x m' := by
   refine H.to (fun q hq ↦ ?_) ho

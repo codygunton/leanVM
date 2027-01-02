@@ -378,7 +378,7 @@ theorem flagsAt_of {s : Stop} {p : BitVec 64} {lanes : Nat} (h : flagsAtB s (bvi
   flagsAtV_of (fun j u hu ↦ by rw [bview_units]; exact unitsOf_zero s _ _ j u hu)
     (fun j u hj ↦ by rw [bview_units]; unfold unitsOf; exact ite_eq_right hj) h
 
-theorem onceErrnoOk_of [Kraken.Labels] {s : Stop} {S : Nat} {w : BitVec 64} (h : onceErrnoOkB s S w = true) :
+theorem onceErrnoOk_of [Host] {s : Stop} {S : Nat} {w : BitVec 64} (h : onceErrnoOkB s S w = true) :
     ProverAsm.Contract.Commit.Merkle.OnceErrnoOk S s.data w := by
   simp only [onceErrnoOkB, Bool.and_eq_true] at h
   obtain ⟨⟨⟨hm, hs⟩, ho⟩, ha⟩ := h
@@ -386,7 +386,7 @@ theorem onceErrnoOk_of [Kraken.Labels] {s : Stop} {S : Nat} {w : BitVec 64} (h :
   exact ⟨⟨mappedAt_of hm, ho'.1, fun i hi ↦
     ProverAsm.Runtime.Fragment.not_scratchRet_of_offStack (stack_of hs) ho' (inRange_add (by omega) hi)⟩, apart_of ha⟩
 
-theorem claimOnceVtableAt_of [Kraken.Labels] {s : Stop} (h : claimOnceVtableAtB s = true) :
+theorem claimOnceVtableAt_of [Host] {s : Stop} (h : claimOnceVtableAtB s = true) :
     ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt s.data.dmem := by
   simp only [claimOnceVtableAtB, Bool.and_eq_true] at h
   exact ⟨wordAt_of h.1, noWrap_of h.2⟩

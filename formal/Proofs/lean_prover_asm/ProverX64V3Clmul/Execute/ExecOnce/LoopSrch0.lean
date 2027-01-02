@@ -42,9 +42,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `48` less. -/
 theorem dec48 (m : Nat) : BitVec.ofNat 64 18446744073709551568 + BitVec.ofNat 64 (48 * (m + 1)) =
     BitVec.ofNat 64 (48 * m) := by

@@ -107,7 +107,7 @@ theorem windows_mapped {o : BitVec 64} {ws : List (BitVec 64 × Nat)} (h : Windo
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The fill's outer memory: the runtime's, and the stack below the frame. -/
 def Out (O : Offs) (c : Call) (p : BitVec 64) : Prop :=
@@ -280,7 +280,7 @@ end
 
 /-- **The entry's regions but the frame are off the stack**: the context's 96 bytes, the windows' slices, the
 read-only data at their labels. -/
-theorem static_off [Kraken.Labels] {O : Offs} {c : Call} (he : Entry c) (hn : O.nCols = c.n) (hpos : 0 < O.nCols) :
+theorem static_off [Host] {O : Offs} {c : Call} (he : Entry c) (hn : O.nCols = c.n) (hpos : 0 < O.nCols) :
     ∀ r ∈ [(reg c.m0 .rsi, 96), (reg c.m0 .rdx, 16 * O.nCols), (addrOf topologyLabel, 20),
       (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8), (gotAddr "syscall", 8), (gotAddr "memcpy", 8)],
       0 < r.2 ∧ ∀ i < r.2, Off c (r.1 + BitVec.ofNat 64 i) := by
@@ -301,7 +301,7 @@ theorem static_off [Kraken.Labels] {O : Offs} {c : Call} (he : Entry c) (hn : O.
 
 /-- The entry's regions: the frame, the context's 96 bytes, the windows' slices, the read-only data at their labels.
 -/
-theorem c0_regions [Kraken.Labels] (O : Offs) (os : List Nat) (m0 : MachineData) :
+theorem c0_regions [Host] (O : Offs) (os : List Nat) (m0 : MachineData) :
     (c0 O os).regions (entryG m0 O.fsz labs) =
       [(rspOf m0 - BitVec.ofNat 64 O.fsz, O.fsz + 8), (reg m0 .rsi, 96), (reg m0 .rdx, 16 * O.nCols),
         (addrOf topologyLabel, 20), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
@@ -393,7 +393,7 @@ end
 /-! ## The head -/
 
 /-- The head's regions, the entry's and the three new ones. -/
-theorem c1_regions [Kraken.Labels] (O : Offs) (i : Nat) (fw : List Write) (m0 : MachineData)
+theorem c1_regions [Host] (O : Offs) (i : Nat) (fw : List Write) (m0 : MachineData)
     (g' : Nat → BitVec 64) (hlow : ∀ j < 23, g' j = entryG m0 O.fsz labs j) :
     (c1 O i fw).regions g' =
       [(rspOf m0 - BitVec.ofNat 64 O.fsz, O.fsz + 8), (reg m0 .rsi, 96), (reg m0 .rdx, 16 * O.nCols),
@@ -405,7 +405,7 @@ theorem c1_regions [Kraken.Labels] (O : Offs) (i : Nat) (fw : List Write) (m0 : 
   rfl
 
 /-- The head's aliases hold in `env` when its loads of the context are the new regions' bases. -/
-theorem aliasH_ok [Kraken.Labels] {O : Offs} {env : Env}
+theorem aliasH_ok [Host] {O : Offs} {env : Env}
     (h8 : env.load 1 24 8 = env.base 8 + BitVec.ofInt 64 (-(O.rowsLen : Int)))
     (h9 : env.load 1 8 8 = env.base 9 + BitVec.ofInt 64 0)
     (h10 : env.base 1 + BitVec.ofInt 64 96 = env.base 10 + BitVec.ofInt 64 0) :

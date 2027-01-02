@@ -25,7 +25,7 @@ open ProverAsm.Model.Witness.Tables (runRows)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The trace's ghosts** from the head on: the table's rows' count (`61`), the trace's rows' word's address
 (`62`, the closure's second word). -/
@@ -50,11 +50,11 @@ theorem gC_J {env : Env} {d : MachineData} {j : Nat} (h63 : j ≠ 63) :
     rw [show ((63 : Nat) == j) = false from by simp; omega]
   simp only [gC, h, List.find?_nil]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_J_pad {j : Nat} (hj : j < 8) : sv σJ (80 + j) = .load 9 (8 * j) 8 := by
   interval_cases j <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_J_other {j : Nat} (h64 : j ≠ 64) (h80 : j < 80 ∨ 88 ≤ j) : sv σJ j = .var j := by
   unfold sv
   rw [lookup_none fun q hq => ?_]

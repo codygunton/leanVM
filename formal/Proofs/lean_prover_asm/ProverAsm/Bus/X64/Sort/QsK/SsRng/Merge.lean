@@ -43,7 +43,7 @@ theorem trunc_merge8 (v y : BitVec 64) :
   simp [BitVec.getLsbD_eq_getElem (show i < 64 by omega)]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A front's step: `16` for the compare. -/
 theorem ev_advF (x : Sym) (c : SBool) :
@@ -70,7 +70,7 @@ theorem ev_backX (c : SBool) :
     (if c.eval E then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BitVec.ofNat 64 4) = _
   cases c.eval E <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `16` on, or not. -/
 theorem add_if16 (c : Bool) (s : BitVec 64) (j : Nat) :
     (if c then BitVec.ofNat 64 16 else BitVec.ofNat 64 0) + el s j = el s (if c then j + 1 else j) := by
@@ -78,7 +78,7 @@ theorem add_if16 (c : Bool) (s : BitVec 64) (j : Nat) :
   · exact BitVec.zero_add _
   · rw [BitVec.add_comm]; exact el_succ _ _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `16` back, or not. -/
 theorem add_ifm16 (c : Bool) (s : BitVec 64) {j : Nat} (hj : 1 ≤ j) :
     (if c then BitVec.ofNat 64 m16 else BitVec.ofNat 64 0) + el s j = el s (if c then j - 1 else j) := by

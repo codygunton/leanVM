@@ -28,14 +28,14 @@ def EntryByte (σ0 : RtState) (S : Nat) (m0 : MachineData) (p : BitVec 64) : Pro
   (m0.dmem.get? p).isSome ∧ ¬σ0.own p ∧ ¬scratchRet m0 S p
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- An entry byte is none of the runtime's at a later state. -/
 theorem EntryByte.not_own {σ : RtState} {d : MachineData} (hrt : RtAt rt σ0 m0 σ d) {p : BitVec 64}
     (h : EntryByte σ0 S m0 p) : ¬σ.own p :=
   entry_not_own hrt h.1 h.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes of a range apart from the stack and its return address are off it. -/
 theorem not_scratchRet {b : BitVec 64} {n : Nat} (hS0 : S ≤ (rspOf m0).toNat)
     (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64) (hnw : NoWrap b n)

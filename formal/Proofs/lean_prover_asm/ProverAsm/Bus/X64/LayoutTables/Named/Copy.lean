@@ -156,8 +156,8 @@ theorem lp_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 �
   rw [g20] at hR
   rw [hrdi] at hal
   refine ⟨hlen', by rw [g26]; exact List.getElem?_eq_getElem hip, ?_⟩
-  rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
-  · refine .inl ⟨by rw [g25]; exact h0, hdf2, hpos', σ2, names, hn, ?_⟩
+  rcases hal.2 with ⟨h0, hl, hr⟩ | ⟨h0, hH, -, hl⟩
+  · refine .inl ⟨by rw [g25]; exact h0, ⟨hdf2, hpos', σ2, names, hn, ?_⟩, hr⟩
     rw [g20]
     simpa using hB1.call hrt2 hk2 hown2 hal.1.frame hR (ns := []) (by rw [hl]; rfl) (fun b hb => by cases hb)
   · have hnew : NewBlk σ0 m0 σ2 st2.data (reg st2.data .rax) s.utf8ByteSize :=
@@ -179,8 +179,8 @@ theorem lk_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lq (PQ rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hlen, hq, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wK ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel))))
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  · exact .done _ (.inl (.inr (hpc.call_alloc hm (by decide +kernel) (null_cause g 25, hc, hcase))))
   · have h0 : g 25 ≠ 0 := fun h => by
       have := (zero_test (.var 25) hc.1).mpr h
       cases this

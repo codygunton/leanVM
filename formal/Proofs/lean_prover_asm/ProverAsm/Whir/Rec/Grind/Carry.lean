@@ -68,7 +68,7 @@ theorem clear_sub {L : List (Nat × Nat)} {o n o' n' : Nat} (h : clear L o n = t
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
   {own mid own' : List (BitVec 64 × Nat)} {bufs bufs' : List (BitVec 64)} {i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {sp sp' : Sponge} {pf pf' : List UInt8}
   {os os' : List (List UInt8)} {L : List (Nat × Nat)}
 
@@ -86,10 +86,10 @@ section
 variable (hf : FrSame m0 recFrame (recFrame + 8 + 8) L m.dmem m'.dmem) (hc : misses L = true)
 include hf hc
 
-omit [Kraken.Labels] hf in
+omit [Host] hf in
 theorem miss {o n o' n' : Nat} (hm : (o, n) ∈ keptWords) (h1 : o ≤ o') (h2 : o' + n' ≤ o + n) : clear L o' n' = true := clear_sub (List.all_eq_true.mp hc (o, n) hm) h1 h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The buffers that the kept words name** are the same. -/
 theorem names_same : levelBufs m0 m' = levelBufs m0 m ∧ openedBufs a m0 i m' = openedBufs a m0 i m ∧ freshBufs m0 m' = freshBufs m0 m := by
   have c : ∀ {o n o' n' : Nat}, (o, n) ∈ keptWords → o ≤ o' → o' + n' ≤ o + n → clear L o' n' = true := miss hc

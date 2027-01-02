@@ -83,7 +83,7 @@ def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
   NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i)
 
 /-- **What the call takes of its run `E`**: its stack, the result, the lanes and the pools; `prior`, while the caller's blocks are live. -/
-structure PlaceRun [Kraken.Labels] (c : Call) : Prop where
+structure PlaceRun [Host] (c : Call) : Prop where
   stk : c.E.OnStk c.T c.m0
   out : ∀ d q, InRange c.out SegWalk.placedBytes q → c.E.Rd d q ∧ c.E.Wr d q
   reads : ∀ r ∈ placeValueReads c.lp, ∀ d q, InRange r.1 r.2 q → c.E.Rd d q
@@ -93,7 +93,7 @@ structure PlaceRun [Kraken.Labels] (c : Call) : Prop where
   thaw : Thaw c.E c.σ c.T c.m0 (InRange c.out SegWalk.placedBytes)
 
 /-- **The entry's facts**: `PlaceValueSpec`'s precondition with `S + fsz` bytes of stack. -/
-structure Entry [Kraken.Labels] (c : Call) : Prop where
+structure Entry [Host] (c : Call) : Prop where
   rt : RtPre c.rt c.T c.σ c.m0
   df : c.m0.df = false
   align : (rspOf c.m0).toNat % 16 = 8
@@ -113,7 +113,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
 
 /-- The runtime at `σ'` in `d`: its state, its memory heapish, the function's live blocks `blocks`
 before the caller's, each handed out from the entry. -/
-structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
+structure RtNow [Host] (c : Call) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop where
   at' : RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p
@@ -170,7 +170,7 @@ theorem not_own_clean {c : Call} {σ' : RtState} (hown : ∀ p, σ'.own p → He
 
 namespace Entry
 
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 theorem rsp_toNat : c.T ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 ∧
@@ -398,7 +398,7 @@ end Entry
 
 /-! ## The runtime -/
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The runtime after writes it allows**: none of the bytes written is the runtime's or a GOT
 slot's. -/
@@ -418,7 +418,7 @@ theorem RtNow.keep {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : Machin
   refine List.map_congr_left fun i hi => ?_
   rw [hs _ fun hr => (hR _ hr).2 ⟨l, hl, i, by simpa using hi, rfl⟩]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte unmapped now is heapish. -/
 theorem heapish_of_none {d : DataMem} (hk : KeptOff c.σ.own c.m0.dmem d) {a : BitVec 64}
     (h : (d.get? a).isNone) : Heapish c a := by
@@ -431,13 +431,13 @@ theorem heapish_of_none {d : DataMem} (hk : KeptOff c.σ.own c.m0.dmem d) {a : B
     · have := hk a ho (by rw [h0]; rfl)
       rw [Option.isNone_iff_eq_none.mp h] at this; cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A clean region stays data memory. -/
 theorem Clean.mapped {d : DataMem} {b : BitVec 64} {n : Nat} (h : Clean c b n)
     (hk : KeptOff c.σ.own c.m0.dmem d) : Mapped d b n :=
   fun i hi => hk _ (fun ho => h.2.2 i hi (.inl ho)) (h.2.1 i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a block handed out from the entry are heapish. -/
 theorem heapish_handed {σ' : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
     (h : Handed c.T c.σ σ' (fun _ ↦ False) c.m0 d b n) : ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) :=

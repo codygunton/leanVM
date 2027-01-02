@@ -116,7 +116,7 @@ theorem moves_end {tb : BitVec 64} {g g' : G} {s : MachineState} {d : DataMem} {
   refine h.2 (fun _ x ↦ (∀ e ∈ x.2, ∀ y ∈ e.bytes, y.2 = x.1.data.dmem.get? y.1) ∧
     x.2.foldl Ent.apply d = x.1.data.dmem ∧ (¬ lib s.pc → Kept d x.1.data.dmem)) ?_
   rcases h.1 with ⟨hl, hc⟩ | ⟨hl, hc⟩
-  · refine .inl ⟨hl, Call.mono _ _ _ _ _ (fun g' st _ es he ↦ ⟨fun e he' y hy ↦ ?_, he.1, fun hn ↦ absurd hl hn⟩) hc⟩
+  · refine .inl ⟨hl, Call.mono _ _ _ _ _ (fun g' st _ _ es he ↦ ⟨fun e he' y hy ↦ ?_, he.1, fun hn ↦ absurd hl hn⟩) hc⟩
     rw [← he.1, foldl_apply]
     exact vals_of_nodup _ d (by rw [List.map_flatMap]; exact he.2.1) y (List.mem_flatMap.mpr ⟨e, he', hy⟩)
   · refine .inr ⟨hl, ?_⟩
@@ -140,7 +140,7 @@ theorem moves_lib {tb : BitVec 64} {g g' : G} {s : MachineState} {d : DataMem} {
     (h : Moves (arch lib Call Spawn) tb g (s, d) g' (l, es)) : R g' l := by
   refine h.2 (fun g' x ↦ R g' x.1) ?_
   rcases h.1 with ⟨-, hc⟩ | ⟨hn, -⟩
-  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ hp _ _ ↦ hp.2) (hR _ hc)⟩
+  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ hp _ _ _ ↦ hp.2) (hR _ hc)⟩
   · exact absurd hl hn
 
 /-- **`LibCalls.frame` at a call's end**: a byte off the call's `wr` and the library's bytes before and after it is
@@ -156,7 +156,7 @@ end
 /-! ## The contracts keep data memory -/
 
 /-- **A call by `LibCallAt` keeps every byte of data memory but the library's and `Rel`** (`SavedOff`). -/
-theorem libCallAt_kept [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
+theorem libCallAt_kept [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
     {R W Rel : MachineData → BitVec 64 → Prop} {Pre : MachineData → Prop} {Post : G → MachineData → MachineData → Prop}
     {g : G} {st : MachineState} {P : G → MachineState → Prop} (h : LibCallAt rt C l R W Rel Pre Post g st P) :
     LibCallAt rt C l R W Rel Pre Post g st fun g' st' ↦ P g' st' ∧
@@ -165,13 +165,13 @@ theorem libCallAt_kept [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun g' st' hr ↦ ⟨h8 g' st' hr, hr.2.2.2.1.2⟩⟩
 
 /-- **`__tls_get_addr` keeps every byte of data memory but the library's** (`SavedOff`). -/
-theorem tlsCall_kept [Kraken.Labels] {rt : Runtime} {ok : Prop} {own : BitVec 64 → Prop} {off tb : BitVec 64}
+theorem tlsCall_kept [Host] {rt : Runtime} {ok : Prop} {own : BitVec 64 → Prop} {off tb : BitVec 64}
     {st : MachineState} {P : MachineState → Prop} (h : TlsCall rt ok own off tb st P) :
     TlsCall rt ok own off tb st fun st' ↦ P st' ∧ KeptOff own st.data.dmem st'.data.dmem :=
   ⟨h.1, h.2.1, fun st' hr ↦ ⟨h.2.2 st' hr, hr.2.2.2.2.1.2⟩⟩
 
 /-- **`memcpy`, `memmove`, `memset` and `bcmp` keep every byte of data memory** (`UpToScratch`, `BcmpPost`). -/
-theorem memCallIn_kept [Kraken.Labels] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+theorem memCallIn_kept [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
     {P : MachineState → Prop} (h : MemCallIn rt Rd Wr st P) :
     MemCallIn rt Rd Wr st fun st' ↦ P st' ∧ Kept st.data.dmem st'.data.dmem := by
   rcases h with ⟨S, h1, h2, h3, h4, h5, h6, h7, h8⟩ | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ |
@@ -286,7 +286,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
       · intro e he; simp at he
       · exact hI.2 j
   | spawn j ht _ hb _ hsp =>
-    obtain ⟨hs1, hs2⟩ := hsp
+    obtain ⟨hs1, hs2, -⟩ := hsp
     dsimp only at hs2
     refine ⟨fun q hq ↦ ?_, fun k ↦ ?_⟩
     · show ((_ : DataMem).get? q).isSome

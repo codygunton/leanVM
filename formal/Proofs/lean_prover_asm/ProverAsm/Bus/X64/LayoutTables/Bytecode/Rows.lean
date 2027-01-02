@@ -100,7 +100,7 @@ theorem d1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d2
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r3 m0 ops []) [(g 52, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 52, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -150,7 +150,7 @@ theorem d4_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d5
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r4 m0 ops) [(g 53, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 53, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0
@@ -183,7 +183,7 @@ theorem d6_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 d7
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r4 m0 ops) [(g 53, 8), (g 54, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD6 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 54, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -453,7 +453,7 @@ theorem f3_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f4
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r5 m0 ops) [(g 55, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 55, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 55 ≠ 0 := fun h0 => by
     have := (zero_test (.var 55) hc.1).mpr h0
@@ -486,7 +486,7 @@ theorem f5_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S (σC σ0 so) m0 f6
       (fun g d => Held rt (σC σ0 so) m0 304 (fun _ => True) (r5 m0 ops) [(g 55, 8), (g 56, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF5 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 56, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 56 ≠ 0 := fun h0 => by
     have := (zero_test (.var 56) hc.1).mpr h0

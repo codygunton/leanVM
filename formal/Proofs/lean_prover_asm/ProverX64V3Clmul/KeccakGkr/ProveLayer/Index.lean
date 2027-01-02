@@ -58,7 +58,7 @@ def ixB : SState := gS "memcpy" [74480, 144, 64] [1, 2] [fr16, (.rax, ixRax)] [(
 def ixC : SState := withWords 2 lowW (withWords 1 highW ixB)
 
 /-- The words of `mixed_points`' tables are the caller's. -/
-structure IndexConsts [Kraken.Labels] (X : BitVec 64 → Prop) (d : DataMem) : Prop where
+structure IndexConsts [Host] (X : BitVec 64 → Prop) (d : DataMem) : Prop where
   highX : ∀ q, InRange (addrOf lowLbl) 144 q → X q
   lowX : ∀ q, InRange (addrOf higLbl) 64 q → X q
   highNw : NoWrap (addrOf lowLbl) 144
@@ -93,9 +93,9 @@ def okID (lf : Leaf) : Bool :=
 
 /-- The instruction at `2790`, and the same one with a sum. -/
 abbrev leaAt : Kraken.X64.Operation .W64 :=
-  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction⟩
+  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction, none⟩
 abbrev leaAdd : Kraken.X64.Operation .W64 :=
-  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction⟩
+  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction, none⟩
 
 def okLea : Bool := decide (ProverProveLayer.code[2790]? = some (.instr (.regular .W64 .W64 leaAt))) &&
   match stepOp leaAdd suD with
@@ -123,12 +123,12 @@ theorem okID_run : ∃ lv, run code jumpTargets (ixCuts.erase 2852) 2852 suD = s
 theorem okLea_run : okLea = true := by heavy_decide
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The two operands are one address. -/
 theorem lea_addr [AddressSize] (r : Reg64s) (p : Std.Rco Int64) :
-    (⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction⟩ : AddrExpr).interp r p =
-      (⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction⟩ : AddrExpr).interp r p := by
+    (⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction, none⟩ : AddrExpr).interp r p =
+      (⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction, none⟩ : AddrExpr).interp r p := by
   have h : (ConstExpr.sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction).interp! p =
       (ConstExpr.sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction).interp! p := by
     show Kraken.Labels.label! lowLbl - 896 - p.upper = Kraken.Labels.label! lowLbl + -896 - p.upper

@@ -55,7 +55,7 @@ theorem Eqs.codeword_none {N s w : Nat} {lane : Nat → Array K} {msg : List K} 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
   {f f' : Nat} {lines lines' : Nat → BitVec 64 × Nat} {own mid own' : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {N : Nat} {level : Whir.Level} {before : LevelState} {n : Nat}
 
 local notation "taken" => a.owned ++ a.psBufs.blocks

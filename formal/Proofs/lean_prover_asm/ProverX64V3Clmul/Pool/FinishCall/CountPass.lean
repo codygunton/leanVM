@@ -89,7 +89,7 @@ namespace FinG
 
 @[expose] public section
 
-variable [Kraken.Labels] (F : FinG)
+variable [Host] (F : FinG)
 
 /-- **The state where the count pass's tasks start**: the runtime at `σa` after the allocation, the buffer `b`, the memory `da` with the environment
 written. A byte that was data memory where the pass started, not the runtime's, off the stack and `IN_TASK`, is as there; the buffer's bytes were the
@@ -238,7 +238,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {rs b : BitVec 64} {σa : RtState} {da : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {rs b : BitVec 64} {σa : RtState} {da : DataMem}
 
 section
 variable (M : F.Mid rt σa b da)

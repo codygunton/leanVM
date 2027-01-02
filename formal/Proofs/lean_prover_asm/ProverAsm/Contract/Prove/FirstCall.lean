@@ -262,7 +262,7 @@ end
 /-! ## The entry -/
 
 /-- The statics of `StartStatics` are some of `StartK.StartStatics`'. -/
-private theorem statics_sub [Kraken.Labels] : ∀ r ∈ ProverX64V3Clmul.Shim.staticRegions, r ∈ StartK.staticRegions := by
+private theorem statics_sub [Host] : ∀ r ∈ ProverX64V3Clmul.Shim.staticRegions, r ∈ StartK.staticRegions := by
   intro r hr
   simp only [ProverX64V3Clmul.Shim.staticRegions, ProverX64V3Clmul.Shim.startRo, StartK.staticRegions, StartK.startRo,
     List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢

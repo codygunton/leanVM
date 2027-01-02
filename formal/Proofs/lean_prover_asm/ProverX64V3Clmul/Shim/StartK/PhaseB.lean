@@ -183,7 +183,7 @@ theorem nameBytes_get (c : SC) {j t : Nat} (hj : j < c.A.names.length)
     List.getElem?_append_left ht]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The names' loop at name `j`**: the buffer's capacity the names' count, room for it; `j`
 (ghost 120, also the length), `16 j`, `8 (n - j)` (ghosts 121, 122), the bytes' pointer past the
@@ -203,7 +203,7 @@ def NamesJ (c : SC) (d : DataMem) (g : Nat → BitVec 64) (j : Nat) : Prop :=
 the error `1`, no block, or `0` and the block of `16 n` bytes (ghost 126). -/
 def PFgR (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   c.A.names.length ≠ 0 ∧ GA c 8 8 g ∧ ∃ new : List HeapBlock, SBase c new d ∧
-    ((g 125 = 1#64 ∧ new = []) ∨
+    ((g 125 = 1#64 ∧ new = [] ∧ Host.refuses) ∨
       (g 125 = 0#64 ∧ 16 * c.A.names.length + 8 ≤ 2 ^ 63 ∧
         new = [(g 126, 16 * c.A.names.length)]))
 

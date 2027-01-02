@@ -82,7 +82,7 @@ theorem toNat_replaceLow8 (x : BitVec 64) (y : BitVec 8) :
   simp only [Width.bits]
   omega
 
-variable [Kraken.Labels] {env : Env} {N : BitVec 64}
+variable [Host] {env : Env} {N : BitVec 64}
 
 theorem cutS_eval (hN : env.vars 4 = N) : (cutS.eval env).toNat = cutOf N.toNat := by
   unfold cutOf
@@ -162,7 +162,7 @@ theorem condsEA (hN : env.vars 4 = N) (h2 : capOk.eval env = true)
   rw [Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem capB_pow : ∀ kk < 62, capB ((BitVec.ofNat 64 (2 ^ kk) + BitVec.ofNat 64 (2 ^ kk)) >>>
       cutOf (BitVec.ofNat 64 (2 ^ kk)).toNat - 1#64) (BitVec.ofNat 64 (2 ^ kk)) = true ∧
     CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 (BitVec.ofNat 64 (2 ^ kk))) (BitVec.ofNat 64 1) = true := by

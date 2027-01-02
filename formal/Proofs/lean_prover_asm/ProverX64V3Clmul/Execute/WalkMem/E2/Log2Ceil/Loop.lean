@@ -60,7 +60,7 @@ theorem word_eq_zero (v : E) :
   simp only [E.ofLimbs.injEq]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The word's test** at 1282: its lanes (region `5`) or'ed are `0`. -/
 theorem zeroWC_eval {v : E} (h0 : env.load 5 0 8 = BitVec.ofNat 64 v.c0.lane.toNat)

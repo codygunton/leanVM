@@ -25,7 +25,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {B B' : List Region}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {B B' : List Region}
   {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
 
 /-- **A run's frame, its writes moved to the gifts.** -/

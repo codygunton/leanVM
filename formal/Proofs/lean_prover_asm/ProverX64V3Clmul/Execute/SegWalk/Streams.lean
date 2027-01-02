@@ -56,7 +56,7 @@ structure StreamsAt (c : HCtx) (d : DataMem) (sp : BitVec 64) (streams : Array S
 writes: data memory that does not wrap, none of the runtime's, no GOT slot nor read-only data, apart
 from the frame, the callees' stack, the hint, the machine's regions and static groups, `TABLE`,
 and none of the shared reads `rd`. -/
-structure StreamBlockOk [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (a : BitVec 64) :
+structure StreamBlockOk [Host] (c : HCtx) (rd : BitVec 64 → Prop) (a : BitVec 64) :
     Prop where
   mapped : Mapped c.m0.dmem a streamBytes
   noWrap : NoWrap a streamBytes
@@ -77,7 +77,7 @@ indexes the streams with it); the other copies of the program and the pc; the ru
 stream's 40 bytes (`StreamBlockOk`) if its id is within the count, each other stream's too, the streams' buffer not wrapping;
 each byte of `rd` data memory, none of the runtime's, of the segment's writes, of `TABLE`'s, of the
 handler's. -/
-structure WitnessPre [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : Run)
+structure WitnessPre [Host] (c : HCtx) (rd : BitVec 64 → Prop) (r : Run)
     (sp : BitVec 64) (es : Nat → BitVec 64 × Nat) : Prop extends HandlerPre c where
   r14 : reg c.m0 .r14 = BitVec.ofNat 64 c.sid
   locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
@@ -100,7 +100,7 @@ structure WitnessPre [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : R
 
 /-- **A witness hint at the next hint**: the handler's end; the machine stepped to `s'` writing
 also the popped stream's cursor; the streams `streams'` at `sp`. -/
-structure WitnessNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
+structure WitnessNext [Host] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
     (s' : SegMem GPow) (sp : BitVec 64) (streams' : Array Stream) (es : Nat → BitVec 64 × Nat)
     (m : MachineData) : Prop extends HandlerEnd c fw kept m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb

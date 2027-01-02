@@ -39,7 +39,7 @@ open Round
 abbrev ptBl (a : LayerArgs) (P : Ptrs2) (B V C w eb : BitVec 64) : List Region := (eb, 24 * 2 ^ (firstPt a).length) :: (w, 384) :: mBl a P B V C
 
 /-- **What the code has after the table's point**: the padding rows `padsW`, the layout at `1784`, the closure's words that are written before the call, the tasks' weights. -/
-structure PtHeld [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (w eb : BitVec 64) (padsW : Array WRow) (md : MachineData) : Prop where
+structure PtHeld [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (w eb : BitVec 64) (padsW : Array WRow) (md : MachineData) : Prop where
   core : PadCore a d m0 P B V C x w md
   rows : RowsAt md.dmem a.pads.1 padsW 2
   padsOf : ∃ padsIn, (∀ i, Words (3 * keccakBits) (padsIn.getD i zeroRow)) ∧ padsW = firstPads a d x padsIn
@@ -60,7 +60,7 @@ end
 
 public section
 
-theorem PtHeld.eff [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState} {w eb : BitVec 64} {padsW : Array WRow} {rt : Runtime} {S : Nat} {W : List (Nat × Nat)}
+theorem PtHeld.eff [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState} {w eb : BitVec 64} {padsW : Array WRow} {rt : Runtime} {S : Nat} {W : List (Nat × Nat)}
     (H : PtHeld a d m0 P B V C x w eb padsW m) (hs : a.pads.2 = 9600) (E : Eff (a.call rt S m0) (ptK a P B V C w eb) W m.dmem m'.dmem) (hW : offR ptR W = true) : PtHeld a d m0 P B V C x w eb padsW m' := by
   have hd := E.fr hW
   have t : ∀ {o v : Nat}, inR ptR o 8 = true → FW m0 m o v → FW m0 m' o v := fun h1 h2 ↦ fwSame hd h1 h2
@@ -98,9 +98,8 @@ theorem firstL_m (h5 : 5 ≤ packLog a.steps) : (firstL a).m = 2 ^ (packLog a.st
   show 2 * 2 ^ (packLog a.steps - 5) = _
   rw [show packLog a.steps - 4 = packLog a.steps - 5 + 1 by omega, Nat.pow_succ, Nat.mul_comm]
 
-omit [Host] in
 /-- The test of the shape's size. -/
-theorem smP_eval [Kraken.Labels] {m : MachineData} {ret : BitVec 64} (h : WordAt m.dmem (lf m0 1392) 8 (packLog a.steps + 4)) (h51 : packLog a.steps ≤ 51) : smP.eval (sE m (a.call rt S m0) [] [] [] ret) = decide (packLog a.steps < 6) := by
+theorem smP_eval {m : MachineData} {ret : BitVec 64} (h : WordAt m.dmem (lf m0 1392) 8 (packLog a.steps + 4)) (h51 : packLog a.steps ≤ 51) : smP.eval (sE m (a.call rt S m0) [] [] [] ret) = decide (packLog a.steps < 6) := by
   have hw4 := word_low4 h (by omega)
   rw [show lf m0 1392 = (a.call rt S m0).l + BitVec.ofNat 64 1408 from (lf_eq (a.call rt S m0) 1392).trans (congrArg (fun n ↦ (a.call rt S m0).l + BitVec.ofNat 64 n) (by decide : 1392 + 16 = 1408))] at hw4
   have e : (Sym.load 0 1408 4).eval (sE m (a.call rt S m0) [] [] [] ret) = BitVec.ofNat 64 (packLog a.steps + 4) := eval_load (r := 0) (off := 1408) hw4
@@ -114,9 +113,8 @@ theorem less6 {n : Nat} (h : 6 ≤ n) : BitVec.ofNat 64 n + BitVec.ofNat 64 1844
   obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le' h
   rw [Nat.add_sub_cancel, BitVec.ofNat_add, BitVec.add_assoc, show BitVec.ofNat 64 6 + BitVec.ofNat 64 18446744073709551610 = 0#64 by decide, BitVec.add_zero]
 
-omit [Host] in
 /-- A word of the frame at the machine's offset, as `FW` has it. -/
-theorem fwD [Kraken.Labels] {c : LCall} {m : MachineData} {o o' v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 o') 8 v) (e : o' = o + 16) : FW c.m0 m o v := by
+theorem fwD {c : LCall} {m : MachineData} {o o' v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 o') 8 v) (e : o' = o + 16) : FW c.m0 m o v := by
   subst e; exact fw_of h
 
 /-- **The table's point, and `eq_table` of it** (`4951` to `4983`). -/

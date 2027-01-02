@@ -85,7 +85,7 @@ sym_walk wPost2 := run code (jumpTable code) [] post2.i post2.S
 /-! ## The facts the cuts carry -/
 
 /-- **`string_of`'s precondition**, `StringOfSpec`'s, with `out` as `OutPre` states it. -/
-structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (bs : List UInt8)
+structure Facts [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (bs : List UInt8)
     (m0 : MachineData) : Prop where
   out : OutPre rt S σ0 m0
   bytes : BytesAt m0.dmem (reg m0 .rsi) bs
@@ -99,7 +99,7 @@ error `1`, the live blocks unchanged, or `0` and the new block (ghost 21). -/
 def PostP [Host] (rt : Runtime) (σ0 : RtState) (S : Nat) (bs : List UInt8) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ HoleKept m0 d ∧ bs.length ≠ 0 ∧ ∃ σ1, ProverAsm.Runtime.X64.OutFrame.RtAt rt σ0 m0 σ1 d ∧
-    ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ bs.length < 2 ^ 63 ∧
+    ((g 20 = 1#64 ∧ σ1.live = σ0.live ∧ (bs.length < 2 ^ 63 → Host.refuses)) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ bs.length < 2 ^ 63 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) bs.length ∧
       σ1.live = (g 21, bs.length) :: σ0.live))
 
@@ -118,7 +118,7 @@ def Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m m' 
   let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
   m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
     ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧ u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
-        σ'.live = σ.live) ∨
+        σ'.live = σ.live ∧ (n < 2 ^ 63 → Host.refuses)) ∨
       (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
         ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
           (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
@@ -146,7 +146,7 @@ theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : 
     rfl
 
 /-- The `u32` `4` a leaf wrote, `ALLOC_FAILED`. -/
-theorem u32_four [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem u32_four [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {r : Nat} {b : BitVec 64} {n off : Nat} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 4 ≤ n) (hw : ∀ t < 4, findWrite r (off + t) S'.mem = some (.lit 4, t)) :
     u32At m.dmem b off = 4 := by
@@ -363,7 +363,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
       refine ⟨hdf2, hhk1.trans hhk2, hn0, σ1, hrt, ?_⟩
       rw [hg20, hg21]
       rcases hres with ⟨h1, hl⟩ | ⟨h0, ⟨hz, -⟩ | ⟨-, hlt, hq, hH, hlv⟩⟩
-      · exact .inl ⟨h1, hl⟩
+      · exact .inl ⟨h1, hl.1, hn ▸ hl.2⟩
       · exact absurd (hn.symm.trans hz) hn0
       · rw [hn] at hH hlv hlt
         exact .inr ⟨h0, hq, hlt, handed_up F.out.2.1 hk1 hH, hlv⟩
@@ -531,7 +531,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec rt Sm) (hS : Sm + 80 �
   · -- `finish_grow` failed: `ALLOC_FAILED`.
     have hc1 : (!CmpOp.apply .eq .W32 (UnOp.apply (.bytes 0 4) .W64 (g 20)) (BitVec.ofNat 64 1)) =
         false := hc.1
-    obtain ⟨-, hl⟩ : g 20 = 1#64 ∧ σ1.live = σ0.live := by
+    obtain ⟨-, hl⟩ : g 20 = 1#64 ∧ σ1.live = σ0.live ∧ (bs.length < 2 ^ 63 → Host.refuses) := by
       rcases hcase with h | ⟨h0, -⟩
       · exact h
       · rw [h0] at hc1; exact absurd hc1 (by decide)

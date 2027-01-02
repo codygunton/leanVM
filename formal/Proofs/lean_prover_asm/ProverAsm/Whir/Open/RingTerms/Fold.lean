@@ -38,9 +38,9 @@ theorem fold_label : newLabel ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpen
 
 /-- Each of its refused allocations ends at a named exit. -/
 theorem fold_abort {st : MachineState} (h : ClaimNull (nullCalls kb) st) : ProverX64V3Clmul.Runtime.AllocAbort st := by
-  obtain ⟨s, hs, _, _, _, _, he⟩ := h
+  obtain ⟨s, hs, _, _, _, _, he, _⟩ := h
   simp only [nullCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> exact .of_raw he.1 he.2
+  rcases hs with rfl | rfl <;> exact .of_raw he.1 he.2.1 he.2.2
 
 /-- **`BitFold::new`** of the weights `ws`, which are at the start of the held block `b`; the result goes to the 56 bytes at `o`. `N` and `t`: the blocks of the nibbles and of the tables. -/
 theorem go_fold {o : Nat} {b : BitVec 64 × Nat} {ws : List E} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hp : Placed ProverX64V3Clmul.Field.BitFoldNew.code kb) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr)

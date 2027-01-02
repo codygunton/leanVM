@@ -150,7 +150,7 @@ def segOf (s : Stop) (j : Nat) : SegB :=
 def segs (s : Stop) : List SegB := (List.range (L s)).map (segOf s)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The pool, the thread and the image -/
 
@@ -360,7 +360,7 @@ def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 /-- The keys whose check has a lemma (). -/
 def provedKeys : List String := ["FinPre.stack"]
 
-def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
+def keysP (id pre : String) (ks : ∀ [Host], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
   names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
     match (ks.lookup k) with
     | some f => let p := finP id (pre ++ k) f ghosts; (if k = "pool" || k = "ex" then p.onRecords else p).check c

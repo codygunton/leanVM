@@ -24,7 +24,7 @@ open LeanVM.Protocol.Compile (Sponge)
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s0 s : Stop} {rt : Runtime} {S : Nat} {q : BitVec 64}
+variable [Host] {R : Rec} {s0 s : Stop} {rt : Runtime} {S : Nat} {q : BitVec 64}
 
 theorem late_of (h : InRegions (lateRanges R s) q) : (s.disp R).Late q := by
   have h := lateMem_of h
@@ -87,12 +87,12 @@ theorem SameT.started0 (h : SameT R s0 s) (h2 : 2 ≤ s0.threadCount) (i : Nat) 
 theorem loose0_of {r : BitVec 64 × Nat} (hf : fits s0.dataRegions = true) (h : looseB R s0 [] r = true) (hq : InRange r.1 r.2 q) : RtMem (s0.σP R) s0.threadCount s0.scratches.lines s0.data.dmem q :=
   (loose_of hf h hq).resolve_right fun ⟨_, h, _⟩ ↦ by cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sponge_of {a : BitVec 64} {sp : Sponge} (h : spongeIsB s a sp = true) : ProverAsm.Statement.TranscriptTier.FsAt s.data.dmem a sp := by
   simp only [spongeIsB, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨_, ⟨h.1, spareOf s a, by simp [spareOf, ProverAsm.Statement.Transcript.scalarSize], rfl⟩, bytes_of h.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_pair {a b : BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} (h : InRange a.1 a.2 q ∨ InRange b.1 b.2 q ∨ InRegions rs q) : InRegions (a :: b :: rs) q := by
   rw [inRegions_cons, inRegions_cons]; exact h
 
@@ -197,7 +197,7 @@ theorem runAt_of {v : PsView} {bl : List (BitVec 64 × Nat)} {sp : Sponge} (hf :
 
 /-! ## The values -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sliceR_of {a : BitVec 64} {xs : List E} {P : BitVec 64 → Prop} (h : sliceEB s a xs = true) (hr : ∀ i < 24 * xs.length, P (a + BitVec.ofNat 64 i)) : SliceAt 24 8 (F192At P) s.data.dmem a.toNat xs := by
   simp only [sliceEB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
@@ -213,10 +213,10 @@ theorem sliceR_of {a : BitVec 64} {xs : List E} {P : BitVec 64 → Prop} (h : sl
   · have := hr (24 * i + j) (by omega)
     rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slice_of {a : BitVec 64} {xs : List E} (h : sliceEB s a xs = true) : SliceAt 24 8 (F192At fun _ ↦ True) s.data.dmem a.toNat xs := sliceR_of h fun _ _ ↦ trivial
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem len_of {x cap : BitVec 64} {n : Nat} (h : lenB x cap n = true) : x = BitVec.ofNat 64 n ∧ n ≤ cap.toNat ∧ cap.toNat < 2 ^ 63 := of_decide_eq_true h
 
 /-! The model's values of the call are those that the checks compute. -/
@@ -224,14 +224,14 @@ theorem len_of {x cap : BitVec 64} {n : Nat} (h : lenB x cap n = true) : x = Bit
 theorem shM_eq {v : PsView} : shM (proveCall R s0 rt S v) = shOf s0 := rfl
 theorem segN_eq {v : PsView} : segN (proveCall R s0 rt S v) = (shOf s0).segLog := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sampledN_congr {sp sp' : Sponge} {n n' : Nat} (h : sp = sp') (h' : n = n') : ProverAsm.Statement.Commit.X64.sampledN sp n = ProverAsm.Statement.Commit.X64.sampledN sp' n' := by rw [h, h']
 
 theorem sampled_eq {v : PsView} : ProverAsm.Statement.Commit.X64.sampledN (proveCall R s0 rt S v).sp (segN (proveCall R s0 rt S v)) = segOf s0 := sampledN_congr rfl rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem segment_def (c : Call) : segment c = Prod.fst (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sp1_def (c : Call) : sp1 c = Prod.snd (ProverAsm.Statement.Commit.X64.sampledN c.sp (segN c)) := rfl
 theorem segment_eq {v : PsView} : segment (proveCall R s0 rt S v) = (segOf s0).1 := (segment_def _).trans (congrArg Prod.fst sampled_eq)
 theorem sp1_eq {v : PsView} : sp1 (proveCall R s0 rt S v) = (segOf s0).2 := (sp1_def _).trans (congrArg Prod.snd sampled_eq)

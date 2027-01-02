@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.ESquare.Entry
 public import ProverAsm.Bus.X64.LayoutTables.ESquare.Arith
 public import ProverAsm.Bus.X64.LayoutTables.FieldSym
+import ProverAsm.Heavy
 
 /-!
 # `E::square`: from the last load to the return
@@ -121,8 +122,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.ESquare.esquare_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms esquare_spec
+#guard_axioms esquare_spec
 
 end ProverAsm.Bus.X64.LayoutTables.ESquare

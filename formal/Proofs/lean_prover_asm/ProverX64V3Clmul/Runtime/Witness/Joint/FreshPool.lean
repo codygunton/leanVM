@@ -25,7 +25,7 @@ open ProverAsm.Witness.ColdFill (firstC linkC setup_all)
 open Wave0.Runtime
 
 section
-variable [Kraken.Labels] (G C : Label → Nat)
+variable [Host] (G C : Label → Nat)
 
 /-- The process with no pool, where the processors are counted. -/
 def cold : MachineData := { mP G C with dmem := writeBytes (dP G C) (addrOf topologyLabel) (fun i ↦ if i = 0 then 2 else 0) 24 }
@@ -36,9 +36,9 @@ def done [End] : MachineData := { cold G C with dmem := dW G C }
 end
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem topo_mem : ((topologyLabel, 24) : Label × Nat) ∈ proveImageAll.statics := dispatch_statics _ List.mem_cons_self
 
 theorem cold_off {q : BitVec 64} (h : ¬ InRange (addrOf topologyLabel) 24 q) : (cold G C).dmem.get? q = (dP G C).get? q := by

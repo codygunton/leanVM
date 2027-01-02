@@ -92,7 +92,7 @@ theorem env_base {env : Env} {r : Nat} {a : BitVec 64} {n : Nat} (h : env.region
 
 /-- **A step of the copy**: `n` words copied from outputs `c` on (region 2) to the buffer's words `c`
 on (region 3). -/
-theorem copy_step [Kraken.Labels] (hf : CopyFix b base L d0) {env : Env} {S : SState}
+theorem copy_step [Host] (hf : CopyFix b base L d0) {env : Env} {S : SState}
     {m : MachineData} (hm : Match env S m) (hwf : env.WFRo) {c n Ns : Nat}
     (hb2 : env.regions[2]? = some (outW base c, Ns))
     (hb3 : env.regions[3]? = some (b + BitVec.ofNat 64 (8 * c), 8 * n)) (hok : copyOk n S = true)
@@ -148,7 +148,7 @@ theorem CopyCtx.it0 (h : CopyCtx R it b base L d0) {d : DataMem} {c : Nat}
 
 /-- The copy's walks' environment is well formed: the frame, `IN_TASK`, `Ns` bytes of the outputs
 from output `s`'s word (read-only), and `Nd` bytes of the buffer from its word `t`. -/
-theorem copy_wf [Kraken.Labels] (h : CopyCtx R it b base L d0) {m : MachineData} {c : Nat}
+theorem copy_wf [Host] (h : CopyCtx R it b base L d0) {m : MachineData} {c : Nat}
     (hc : Copied b base L d0 m.dmem c) {s Ns t Nd : Nat} (hs : 584 * s + 32 + Ns ≤ 584 * L)
     (hNs : 0 < Ns) (ht : 8 * t + Nd ≤ 8 * L) (hNd : 0 < Nd) (vars : Nat → BitVec 64 := fun _ ↦ 0) :
     (renv R m [(it, 1), (outW base s, Ns), (b + BitVec.ofNat 64 (8 * t), Nd)] [0, 1, 2] vars).WFRo := by
@@ -199,7 +199,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R it b base : BitVec 64} {L : Nat} {d0 : DataMem}
+variable [Host] {R it b base : BitVec 64} {L : Nat} {d0 : DataMem}
 
 /-- The copy's walks' facts at a step from output `c`, `Ns` bytes of outputs and `Nd` of buffer. -/
 theorem copy_env (h : CopyCtx R it b base L d0) {m : MachineData} {c : Nat}
@@ -228,7 +228,7 @@ theorem addMul_eval {env : Env} {x y : Reg64} {a : BitVec 64} {c s : Nat} (hx : 
   show BinOp.apply .add .W64 (env.regs x) (BinOp.apply .mul .W64 (env.regs y) (BitVec.ofNat 64 s)) = _
   rw [hx, hy, ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.add_apply, Nat.mul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_ofNat_lt {c L : Nat} (hc : c < L) (hL : L < 2 ^ 64) :
     BinOp.apply .sub .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 L) = BitVec.ofNat 64 (2 ^ 64 - (L - c)) := by
   apply BitVec.eq_of_toNat_eq
@@ -254,7 +254,7 @@ theorem rest_eval {env : Env} {c L : Nat} (hc : c < L) (hL : L < 2 ^ 64)
     · rw [decide_eq_true h5]; rfl
     · rw [decide_eq_false h5, decide_eq_true (by omega)]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and3_ofNat (L : Nat) (hL : L < 2 ^ 64) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (L % 4) := by
   apply BitVec.eq_of_toNat_eq
@@ -263,7 +263,7 @@ theorem and3_ofNat (L : Nat) (hL : L < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt hL, Nat.mod_eq_of_lt (show 3 < 2 ^ 64 by decide), h3,
     Nat.mod_eq_of_lt (show L % 4 < 2 ^ 64 by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `L` with its low `j` bits clear, for `L < 2 ^ K`: the masks `run`'s vector copy uses. -/
 theorem and_maskK {K L j : Nat} (hL : L < 2 ^ K) (hj : j ≤ K) :
     L &&& (2 ^ K - 2 ^ j) = 2 ^ j * (L / 2 ^ j) := by
@@ -282,11 +282,11 @@ theorem and_maskK {K L j : Nat} (hL : L < 2 ^ K) (hj : j ≤ K) :
       simp [hi, this]
   · simp [hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_mask {L j : Nat} (hL : L < 2 ^ 55) (hj : j ≤ 55) :
     L &&& (2 ^ 55 - 2 ^ j) = 2 ^ j * (L / 2 ^ j) := and_maskK hL hj
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bits `2` and `3` of a byte clear: fewer than `4` past a multiple of `16`. -/
 theorem and12 (x : Nat) : x &&& 12 = 4 * (x % 16 / 4) := by
   have h1 : x &&& 12 = (x % 2 ^ 4) &&& (2 ^ 4 - 2 ^ 2) := by
@@ -295,7 +295,7 @@ theorem and12 (x : Nat) : x &&& 12 = 4 * (x % 16 / 4) := by
   rw [h1, and_maskK (Nat.mod_lt _ (by decide)) (by decide)]
   norm_num
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_mask_apply {L j : Nat} (hL : L < 2 ^ 55) (hj : j ≤ 55) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 L) (BitVec.ofNat 64 (2 ^ 55 - 2 ^ j)) =
       BitVec.ofNat 64 (2 ^ j * (L / 2 ^ j)) := by
@@ -308,7 +308,7 @@ theorem and_mask_apply {L j : Nat} (hL : L < 2 ^ 55) (hj : j ≤ 55) :
     and_mask hL hj,
     Nat.mod_eq_of_lt (show 2 ^ j * (L / 2 ^ j) < 2 ^ 64 by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem outW_off (base : BitVec 64) (c o : Nat) :
     outW base c + BitVec.ofNat 64 o = base + BitVec.ofNat 64 (584 * c + 32 + o) := by
   rw [outW, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -804,7 +804,7 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
     (hctx : reg st.data .rax ≠ 0 → CopyCtx R it (reg st.data .rax) base L st.data.dmem)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
-    (hL55 : L < 2 ^ 55) :
+    (hL55 : L < 2 ^ 55) (hnull : reg st.data .rax = 0 → Host.refuses) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       (reg st.data .rax ≠ 0 ∧
         CopyEnd (k := k) R (reg st.data .rax) base L st.data.dmem st st')) st := by
@@ -880,7 +880,11 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
   refine walk_then hp kA_eq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm
     ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · -- A null block: `handle_alloc_error`.
-    rintro st1 ⟨hm', -, hpc1⟩
+    rintro st1 ⟨hm', hcn, hpc1⟩
+    have href : Host.refuses := hnull (by
+      have h0 : cNull.eval env = true := hcn.1
+      rw [c_null] at h0
+      exact of_decide_eq_true h0)
     have hfm1 : Mapped st1.data.dmem (R - 8#64) 2456 := by rw [hm'.dmem_eq_ro hwf hm0]; exact hfm
     let env1 : Env := Env.ofMachine st1.data [(R - 8#64, 2456)] (fun _ ↦ 0) (Host.addrOf (k + 4971)).toBitVec
     have hwf1 : env1.WF := Env.wf_of ⟨⟨hfm1, hfnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -892,7 +896,7 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
     rintro st2 ⟨hm2, -, hpc2, -⟩
     exact .done _ (.inl (AllocEnds.alloc (.of_raw hpc2
       (Eq.trans_ne (b := 8#64)
-        ((hm2.regs .rdi _ kE_S.1).trans ((hm'.regs .r14 _ kE_S.2).trans hr14)) (by decide)))))
+        ((hm2.regs .rdi _ kE_S.1).trans ((hm'.regs .r14 _ kE_S.2).trans hr14)) (by decide)) href)))
   · rintro st1 ⟨hm', ⟨hc1, hc2, -⟩, hpc1⟩
     rw [c_null] at hc2
     have hb0 : b ≠ 0 := of_decide_eq_false hc2

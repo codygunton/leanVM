@@ -212,7 +212,7 @@ theorem head (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
 
 omit [Host] in
 /-- The tests of `front` and `back`: neither is done. -/
-theorem tests [Kraken.Labels] {E : Env} : (SBool.cmp .eq .W8 (.bin .or .W8
+theorem tests [Host] {E : Env} : (SBool.cmp .eq .W8 (.bin .or .W8
     (.bin .merge .W8 (.bin .merge .W8 (.reg .rax) (.lit 0)) (.lit 0))
     (.bin .merge .W8 (.bin .merge .W8 (.reg .rcx) (.lit 0))
       (.bin .or .W8 (.bin .merge .W8 (.reg .rcx) (.lit 0)) (.bin .merge .W8 (.reg .rax) (.lit 0))))) (.lit 0)).eval E =

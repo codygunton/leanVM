@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The copy's ghosts: window `c` of the height, its address (`45`), the head's bytes (`46`), the
 bytes after it (`47`), the destination (`48`) and the source (`49`). -/
@@ -67,7 +67,7 @@ theorem alignUp (d : BitVec 64) :
   omega
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The window's destination, evaluated. -/
 theorem dstE_eval (E : Env) : dstE.eval E = E.load 7 8 8 + E.vars 34 * 8#64 := by
@@ -113,7 +113,7 @@ theorem condTag {E : Env} {v : Nat} (hv : v < 2) (h : E.load 7 0 1 = BitVec.ofNa
   all_goals (simp only [SBool.eval, Sym.eval, CmpOp.apply, h]; decide)
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem srcA_succ (c : Nat) : srcA x (c + 1) = srcA x c + 256#64 := by
   unfold srcA
   rw [show 256 * (c + 1) = 256 * c + 256 by omega, ← ProverAsm.Witness.X64.Tramp.add_ofNat_add]

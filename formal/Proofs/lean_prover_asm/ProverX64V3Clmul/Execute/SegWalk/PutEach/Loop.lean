@@ -43,7 +43,7 @@ def putEachSeg (s : SegMem GPow) (b : Nat) (f : Nat → E) (j : Nat) : SegMem GP
 
 /-- **At the loop's head after `j` writes**: the machine stepped from the handler's entry `c.m0`
 to `putEachSeg s1 b f j` at `m`, its writes the handler's (`c.W`). -/
-def PutStep [Kraken.Labels] (c : HCtx) (s1 : SegMem GPow) (b : Nat) (f : Nat → E) (j : Nat)
+def PutStep [Host] (c : HCtx) (s1 : SegMem GPow) (b : Nat) (f : Nat → E) (j : Nat)
     (m : MachineData) : Prop :=
   ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h'
     (putEachSeg s1 b f j) tb' c.m0 m
@@ -92,7 +92,7 @@ theorem putEachS_eq (n : Nat) :
 
 /-! ## The steps -/
 
-variable [Kraken.Labels] {c : HCtx} {s1 : SegMem GPow} {j : Nat} {m m' : MachineData}
+variable [Host] {c : HCtx} {s1 : SegMem GPow} {j : Nat} {m m' : MachineData}
 
 /-- **One more write** at the loop's head: a step from the head's machine `m` (RSP `c.R`, as at the
 entry) to `putEachSeg s1 b f j`'s `put (b + j) (f j)` at `m'`, with the handler's writes, follows
@@ -113,7 +113,7 @@ theorem PutStep.succ (H : HandlerPre c) (hown : s1.seg.own = c.s.seg.own)
     fun p hp hn ↦ absurd (by unfold scratchRet at hp ⊢; rwa [hsr]) hn).mono fun p hp ↦ ?_
   rcases hp with hp | hp <;> exact hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A loop of `n` iterations** from its head, under any step relation: `P j st` at the head after `j` iterations; each
 iteration `j < n` reaches the head at `j + 1` or `Q`; the head at `n` reaches `Q`. -/
 theorem loop {tr : MachineState → (MachineState → Prop) → Prop} {n : Nat} (P : Nat → MachineState → Prop) {Q : MachineState → Prop}

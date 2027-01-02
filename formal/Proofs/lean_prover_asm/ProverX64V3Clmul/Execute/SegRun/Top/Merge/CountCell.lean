@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code)
 
 /-- **At the cell** (`3539`): the window (ghost `46`) at its 32 bytes, its page's address read from the page table; its
 new count `N` in `R13`. The memory `m` covers it (`m0` before). -/
-structure CountCellAt [Kraken.Labels] (x : CountCtx) (G j0 v y N : Nat) (m0 m : Mem GPow) (g : Nat → BitVec 64)
+structure CountCellAt [Host] (x : CountCtx) (G j0 v y N : Nat) (m0 m : Mem GPow) (g : Nat → BitVec 64)
     (md : MachineData) : Prop where
   bkt : CountBkt x md G j0 v y
   mem : m = m0.ensure (x.T.key y)
@@ -67,7 +67,7 @@ theorem lim_in {b p : BitVec 64} {o k sz : Nat} (hnw : b.toNat + sz ≤ 2 ^ 64) 
   exact ⟨h1, by omega⟩
 
 /-- **The new maximum** (`maxCountS`). -/
-theorem maxCount_eval [Kraken.Labels] {E : Env} {u w : Nat} (hu : E.regs .r13 = BitVec.ofNat 64 u)
+theorem maxCount_eval [Host] {E : Env} {u w : Nat} (hu : E.regs .r13 = BitVec.ofNat 64 u)
     (hw : (Sym.load 3 760 4).eval E = BitVec.ofNat 64 w) (hu32 : u < 2 ^ 32) (hw32 : w < 2 ^ 32) :
     (maxCountS.eval E).toNat = max w u := by
   have hr : (Sym.reg .r13).eval E = BitVec.ofNat 64 u := hu

@@ -16,9 +16,9 @@ open ProverAsm.Bus.X64.Sort (ev_add ev_ult ev_eq)
 
 public section
 
-variable [Kraken.Labels] {E : Env} {a b : Sym} {x y : Nat} {B : BitVec 64}
+variable [Host] {E : Env} {a b : Sym} {x y : Nat} {B : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem num_eq {y z : Nat} (h : y = z) : BitVec.ofNat 64 y = BitVec.ofNat 64 z := by rw [h]
 
 theorem nv_lit (n : Nat) : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl

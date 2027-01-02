@@ -28,7 +28,7 @@ open ProverAsm.Statement.TranscriptTier
 
 /-- **`TABLE` as a claim sees it**: the word is not complete; or the cell's value is published, its blocks off the runtime's GOT slots and the
 job's bytes `Z` (`OnceCell.Z`). -/
-def cellView [Kraken.Labels] (Z : BitVec 64 → Prop) : TableView where
+def cellView [Host] (Z : BitVec 64 → Prop) : TableView where
   unseen d := Mapped d (addrOf tableLabel) tableBytes ∧ ¬ WordAt d tableCell.a 4 0
   seen h d := tableCell.Built (h.blocks babyTable) d ∧ (∀ b ∈ h.blocks babyTable, GotApart b.1 b.2) ∧ ∀ q, InWords (h.blocks babyTable) q → ¬ Z q
   new h := h.blocks babyTable
@@ -53,9 +53,9 @@ private theorem not_marked_empty {q : BitVec 64} : ¬ Marked ∅ q := by
   simp
 
 section
-variable [Kraken.Labels] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData} {σ σ' : RtState} {d : DataMem}
+variable [Host] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData} {σ σ' : RtState} {d : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem markByte_perm {L L' : List (BitVec 64 × Nat)} (h : L'.Perm L) (q : BitVec 64) : markByte L' q = markByte L q := by
   have h1 : StartsAt L' = StartsAt L := funext fun p ↦ propext ⟨fun ⟨n, hn⟩ ↦ ⟨n, h.subset hn⟩, fun ⟨n, hn⟩ ↦ ⟨n, h.symm.subset hn⟩⟩
   have h2 : InWords L' = InWords L := funext fun p ↦ propext ⟨InWords.perm h, InWords.perm h.symm⟩
@@ -82,7 +82,7 @@ theorem _root_.ProverAsm.Runtime.GInv.base_or (h : GInv S tb R W X m σ d) {q : 
 end
 
 section
-variable [Kraken.Labels] {S : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m : MachineData} {σ : RtState} {d d' : DataMem}
+variable [Host] {S : Nat} {tb : BitVec 64} {R W Z : BitVec 64 → Prop} {m : MachineData} {σ : RtState} {d d' : DataMem}
 
 local notation "TC" => tableCellZ Z
 
@@ -133,7 +133,7 @@ theorem came {Y : BitVec 64 → Prop} {hs : List Region} (hi : GInv S tb R W (ta
     refine (hi.own q).mpr ⟨fun h ↦ h'.base q h ⟨b, List.mem_append_right _ hb, hq⟩, fun ⟨b', hb', hq'⟩ ↦ ?_⟩
     exact not_both_of_apart (hpw.2.2 b' hb' b hb) (l'.2.2 b' (List.mem_append_left _ hb')).2.1 (l'.2.2 b (List.mem_append_right _ hb)).2.1 hq' hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Blocks at the live list's end are a call's new ones. -/
 theorem liveSwap_append {σ σ' : RtState} {hs : List Region} (h : σ'.live = σ.live ++ hs) : LiveSwap σ σ' [] hs := fun b ↦ by simp [h]
 

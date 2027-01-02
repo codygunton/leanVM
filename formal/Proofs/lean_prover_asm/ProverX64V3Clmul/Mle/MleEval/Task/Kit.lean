@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Mle.SerialRun
 
 /-- `mle_eval`'s return, but the hole: the run writes the stack and the result and gives nothing, the live
 blocks are the entry's, and the value is at the result. -/
-def TRet [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (table : List K) (point : List E)
+def TRet [Host] (rt : Runtime) (S : Nat) (σ : RtState) (table : List K) (point : List E)
     (m0 m : MachineData) : Prop :=
   ∃ σ', Frame rt σ σ' (fun q ↦ scratch m0 S q ∨ InRange (reg m0 .rdi) 24 q) (fun _ ↦ False) m0 m ∧
     σ'.live = σ.live ∧ SavedOff σ.own m0 m ∧ m.df = false ∧
@@ -52,7 +52,7 @@ def mleSites [Host] (km kp : Nat) : List LibSite :=
 
 /-- **The bytes that `mle_eval` takes of its run `ρ`**, on a table of `a` words and a point of `b` coordinates: its stack, the result, and the regions
 that it only reads. -/
-structure TaskIn [Kraken.Labels] (ρ : RunCfg) (S a b : Nat) (m : MachineData) : Prop where
+structure TaskIn [Host] (ρ : RunCfg) (S a b : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   out : ∀ d, ∀ i < 24, ρ.Rd d (reg m .rdi + BitVec.ofNat 64 i) ∧ ρ.Wr d (reg m .rdi + BitVec.ofNat 64 i)
   ro : ∀ d, ∀ r ∈ mleEvalRo m a b, ∀ i < r.2, ρ.Rd d (r.1 + BitVec.ofNat 64 i)
@@ -62,7 +62,7 @@ structure TaskIn [Kraken.Labels] (ρ : RunCfg) (S a b : Nat) (m : MachineData) :
 def taskStack (Sc : Nat) : Nat := 464 + Sc
 
 /-- The addresses of the entry's stack and frame. -/
-structure Geo [Kraken.Labels] (S : Nat) (m0 : MachineData) : Prop where
+structure Geo [Host] (S : Nat) (m0 : MachineData) : Prop where
   st : StackOk m0 160
   hS : S ≤ (rspOf m0).toNat
   hR : (rspOf m0).toNat + 8 ≤ 2 ^ 64
@@ -79,7 +79,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {table : List K} {point : List E}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σc' : RtState} {table : List K} {point : List E}
   {m0 m m' : MachineData}
 
 /-! ## The precondition's regions -/
@@ -256,7 +256,7 @@ section
 variable {ρ : RunCfg} {a b : Nat}
 
 /-- The frame's bytes are the run's. -/
-theorem TaskIn.frm [Host] (hg : TaskIn ρ S a b m0) (hρ : ρ.Acc) (g : Geo S m0) (d : DataMem) :
+theorem TaskIn.frm (hg : TaskIn ρ S a b m0) (hρ : ρ.Acc) (g : Geo S m0) (d : DataMem) :
     ∀ i < 168, ρ.Rd d (fb m0 + BitVec.ofNat 64 i) ∧ ρ.Wr d (fb m0 + BitVec.ofNat 64 i) := fun _ hi ↦
   hρ.stk d _ (hg.stk _ (g.fsr (FillTab.inRange_add_of_lt hi)))
 
@@ -272,7 +272,7 @@ theorem TaskIn.const_in (hg : TaskIn ρ S a b m0) (d : DataMem) {l : Label} {bs 
 
 end
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- RSP after a walk that ends at the frame's base. -/
 theorem fb_zero : fb m0 + BitVec.ofInt 64 0 = fb m0 := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
@@ -287,10 +287,10 @@ theorem fail_at_frame {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) (hst : S
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call rawVecHandleErrorLabel j⟩]) (hrdi : S'.reg .rdi = some (.lit c))
     (hc : BitVec.ofNat 64 c ≠ 0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168)
-    (hin : ∀ i < 168, Rd (fb m0 + BitVec.ofNat 64 i) ∧ Wr (fb m0 + BitVec.ofNat 64 i)) :
+    (hin : ∀ i < 168, Rd (fb m0 + BitVec.ofNat 64 i) ∧ Wr (fb m0 + BitVec.ofNat 64 i)) (href : Host.refuses) :
     Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
   have hr : rspOf st.data - 8#64 = fb m0 := by rw [show rspOf st.data = _ from hrsp, BitVec.add_sub_cancel]
-  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_
+  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_ href
   · rw [List.mem_singleton] at hlf
     subst hlf
     exact ⟨rfl, hrdi⟩

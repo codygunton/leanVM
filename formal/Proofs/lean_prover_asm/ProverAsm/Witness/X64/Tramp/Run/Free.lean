@@ -21,15 +21,15 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A block task's facts with its block of the column done, but the blocks. -/
-def PD0 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PD0 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ BlockG x g ∧ ColDone x x.start ((g 25).toNat + 1) d.dmem ∧
     d.df = false ∧ g 32 ≠ 0 ∧ g 38 ≠ 0
 
 /-- At the frees (`c26`): the block of the column done, the state and `u` held. -/
-def P26 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop := PD0 x g d ∧ Held x (blks g) d.dmem
+def P26 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop := PD0 x g d ∧ Held x (blks g) d.dmem
 
 /-- After the first free (`c32`): the state held. -/
-def P32 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P32 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PD0 x g d ∧ Held x [(g 32, blockBytes)] d.dmem
 
 section

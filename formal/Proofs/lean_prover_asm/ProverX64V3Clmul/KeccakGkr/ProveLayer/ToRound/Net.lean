@@ -34,7 +34,7 @@ end
 public section
 
 /-- A word whose bits are those of `n` is `n`. -/
-theorem bitsAt_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat} {f : Nat → Bit} (h : bitsAt S r o f = true) {b : Region} (hb : env.regions[r]? = some b) (ho : o + 8 ≤ b.2)
+theorem bitsAt_word [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat} {f : Nat → Bit} (h : bitsAt S r o f = true) {b : Region} (hb : env.regions[r]? = some b) (ho : o + 8 ≤ b.2)
     {n : Nat} (hn : ∀ i < 64, bitVal env (f i) = n.testBit i) (hl : ∀ i, 64 ≤ i → n.testBit i = false) : WordAt m.dmem (b.1 + BitVec.ofNat 64 o) 8 n := by
   unfold bitsAt at h
   split at h

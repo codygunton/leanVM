@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.Skip
 public section
 
 section
-variable [Kraken.Labels] {K : DispSite} {c : DispCtx} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
+variable [Host] {K : DispSite} {c : DispCtx} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
   {d0 : MachineData}
 
 /-- A scratch's cell is not `IN_TASK` and none of the pool's memory. -/

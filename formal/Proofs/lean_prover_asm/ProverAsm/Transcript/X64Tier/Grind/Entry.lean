@@ -69,7 +69,7 @@ theorem nonced_duplexed {s : Sponge} (h : s.pending.length = 4) : nonced (duplex
   simp [nonced, absorb, duplexed, duplex, h, rateScalars]
 
 /-- The count of a state at offset `o` of a region, as the environment loads it. -/
-theorem load_count_at [Kraken.Labels] {env : Env} {r o : Nat} {s : Sponge}
+theorem load_count_at [Host] {env : Env} {r o : Nat} {s : Sponge}
     (h : FsAt env.mem0 (env.base r + BitVec.ofNat 64 o) s) :
     env.load r (o + 232) 8 = BitVec.ofNat 64 s.pending.length := by
   obtain ⟨B, hB, hat⟩ := h
@@ -82,7 +82,7 @@ theorem load_count_at [Kraken.Labels] {env : Env} {r o : Nat} {s : Sponge}
 
 /-- **The state's copy**: a walk that wrote, at the frame's offset `184 + j`, byte `j % 8` of the
 state's word at `8 (j / 8)` for each `j < 240`, leaves there a state of the sponge. -/
-theorem fsAt_copy [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem fsAt_copy [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b0 : BitVec 64} (hb0 : env.regions[0]? = some (b0, 680)) {s : Sponge}
     (hfs : FsAt env.mem0 (env.base 1) s)
     (hfw : ∀ j < 240, findWrite 0 (184 + j) S.mem = some (.load 1 (8 * (j / 8)) 8, j % 8)) :
@@ -100,10 +100,10 @@ theorem fsAt_copy [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm
 /-! ## The frame -/
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 theorem n_ge (c : Call) : 672 ≤ c.n := by
   show 672 ≤ grindStack c.S
   unfold grindStack
@@ -222,7 +222,7 @@ theorem frame_topo : Apart (rspOf c.m0 - BitVec.ofNat 64 672) 680 (addrOf topolo
   apart_of_bytes (by decide) (by decide) (frame_nw he) fun i hi h =>
     (topo he h).1 ⟨_, List.mem_append_left _ (List.mem_cons_self ..), (frame_in he (inRange_add _ hi)).1⟩
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- The stack holds `duplex`'s below the frame. -/
 theorem n_dup (c : Call) : 672 + duplexStack ≤ c.n := by
   have h1 : duplexStack = 296 := rfl
@@ -331,7 +331,7 @@ theorem below_scratch {a : BitVec 64} {o len : Nat} (ha : a = rspOf c.m0 - BitVe
   unfold scratch
   exact inRange_sub h (by rw [hs, hat]; omega) (by rw [hs, hat]; omega)
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   rw [ProverAsm.Statement.Keccak.rcBytes, List.length_flatMap]
   simp only [NativeRustc.length_wordBytes]

@@ -24,7 +24,7 @@ public abbrev move (F : FinG) (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (d
 public section
 
 /-- **`PassCtx` at `L567`.** -/
-theorem FinPre.ctx [Kraken.Labels] {F : FinG} {rt : Runtime} (h : F.FinPre rt) : F.PassCtx rt := by
+theorem FinPre.ctx [Host] {F : FinG} {rt : Runtime} (h : F.FinPre rt) : F.PassCtx rt := by
   have E := h.pool.entry .xor
   refine ⟨⟨h.stack.frame, h.stack.align, by have := h.stack.sd; have := h.stack.sap; omega, h.stack.low⟩, E.rt,
     ⟨E.ready.1.2.2.2.1, E.scr⟩, fun _ ↦ ⟨Tbl.vt .xor, E.rt, E.ready,

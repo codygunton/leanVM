@@ -42,7 +42,7 @@ set_option Elab.async false
 sym_walk wInT := run AdditiveNttF64Transform.code jt [425] c424.i c424.S
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes that a run of the transpose may release to the system: the runtime's at the entry, those that were not
 data memory, and the workers' old lines. -/

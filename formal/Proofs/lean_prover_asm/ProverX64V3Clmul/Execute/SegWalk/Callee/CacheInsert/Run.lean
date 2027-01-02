@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.Links (setVal)
 def frm (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 48
 
 /-- **The runtime, the block and the table at `m`**, entered at `m0` with `S` bytes for the callee. -/
-structure Sta [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl0 : BitVec 64) (mask0 : Nat)
+structure Sta [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl0 : BitVec 64) (mask0 : Nat)
     (m0 : MachineData) (key : UInt64) (mp : UInt64 → Option UInt32) (σ : RtState) (ctrl : BitVec 64) (g : CT)
     (gm : UInt64 → Option (Vector UInt8 8)) (m : MachineData) : Prop where
   mid : Mid rt (S + 48) σ0 ctrl0 mask0 m0 σ ctrl g.mask m

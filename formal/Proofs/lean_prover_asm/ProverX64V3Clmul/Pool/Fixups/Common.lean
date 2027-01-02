@@ -51,7 +51,7 @@ def X0Empty (m : MachineData) : Prop := ∀ j < 2, lane64 (m.zmms.get512 .mm0) j
 
 /-- Memory `d` is `D` outside the frame; `D` keeps what the trampoline reads as in `m`, and `m`'s
 mapped bytes. -/
-structure MemAt [Kraken.Labels] (m : MachineData) (F : FixupsLayout) (D d : DataMem) : Prop where
+structure MemAt [Host] (m : MachineData) (F : FixupsLayout) (D d : DataMem) : Prop where
   out : ∀ p, ¬ InFrame m p → d.get? p = D.get? p
   reads : ∀ p, F.Reads p → D.get? p = m.dmem.get? p
   kept : Kept m.dmem D
@@ -71,7 +71,7 @@ theorem X0Empty.of_same {a b : MachineData} (h : X0Empty a) (hs : X0Same a b) : 
 /-! ## Words and loads -/
 
 /-- A load of `n ≤ 8` bytes is the runtime's little-endian `wordOf` of them. -/
-theorem load_eq_wordOfN [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem load_eq_wordOfN [Host] (env : Env) (r off n : Nat) :
     env.load r off n =
       BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =
@@ -81,7 +81,7 @@ theorem load_eq_wordOfN [Kraken.Labels] (env : Env) (r off n : Nat) :
   simp only [ha]
 
 /-- **A symbolic load is the word there.** -/
-theorem load_eval [Kraken.Labels] {env : Env} {r off n v : Nat}
+theorem load_eval [Host] {env : Env} {r off n v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     (Sym.load r off n).eval env = BitVec.ofNat 64 v := by
   show env.load r off n = _
@@ -99,7 +99,7 @@ theorem byteOf_add32 (x y : Nat) {i : Nat} (hi : i < 4) :
   omega
 
 /-- A register a state keeps as its atom is the environment's. -/
-theorem reg_of_keepsAll [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem reg_of_keepsAll [Host] {env : Env} {S : SState} {m : MachineData}
     {rs : List Reg64} (hregs : ∀ r v, S.reg r = some v → reg m r = v.eval env)
     (h : keepsAll S rs = true) {r : Reg64} (hr : r ∈ rs) : reg m r = env.regs r := by
   have := List.all_eq_true.mp h r hr
@@ -122,7 +122,7 @@ theorem wordAt_lt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v)
   h.2 ▸ wordOfN_lt d a n
 
 /-- A region's first word, as a load at offset `0`. -/
-theorem load0_eval [Kraken.Labels] {env : Env} {r n v : Nat}
+theorem load0_eval [Host] {env : Env} {r n v : Nat}
     (h : WordAt env.mem0 (env.base r) n v) : (Sym.load r 0 n).eval env = BitVec.ofNat 64 v :=
   load_eval (by
     rw [show env.base r + BitVec.ofNat 64 0 = env.base r from BitVec.add_zero _]; exact h)
@@ -166,7 +166,7 @@ theorem inRange_self_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 
 /-- **The environment is well formed**: the frame mapped and not wrapping, each further region
 mapped, not wrapping and apart from the frame, and those further regions read-only unless there is
 one. -/
-theorem fenv_wf [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+theorem fenv_wf [Host] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hf : Mapped st.dmem (stackBelow m 208) 216) (hnf : NoWrap (stackBelow m 208) 216)
     (hrs : ∀ e ∈ rs, Mapped st.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ Apart (stackBelow m 208) 216 e.1 e.2)
@@ -206,7 +206,7 @@ theorem fenv_wf [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Na
   ∀ i < 216, Rd (stackBelow m 208 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 208 + BitVec.ofNat 64 i)
 
 /-- **The environment within `Rd` and `Wr`**: the frame, and the further regions, all read-only, within `Rd`. -/
-theorem fenv_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem fenv_in [Host] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hfr : FrameIn Rd Wr m)
     (hrs : ∀ e ∈ rs, ∀ i < e.2, Rd (e.1 + BitVec.ofNat 64 i)) (hro : ∀ r, 1 ≤ r → r ≤ rs.length → r ∈ ro) :
     EnvIn Rd Wr (fenv m st rs ro vars ret) := by
@@ -221,12 +221,12 @@ theorem fenv_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData
       fun hn ↦ absurd (hro (r + 1) (by omega) (by have := (List.getElem?_eq_some_iff.mp h).1; omega)) hn⟩
 
 /-- The frame alone. -/
-theorem fenv_in0 [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {vars : Nat → BitVec 64}
+theorem fenv_in0 [Host] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hfr : FrameIn Rd Wr m) : EnvIn Rd Wr (fenv m st [] [] vars ret) :=
   fenv_in hfr (fun _ h ↦ absurd h List.not_mem_nil) fun _ h1 h2 ↦ absurd h1 (by simp at h2; omega)
 
 /-- The frame and one read-only region. -/
-theorem fenv_in1 [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {b : BitVec 64} {n : Nat}
+theorem fenv_in1 [Host] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {b : BitVec 64} {n : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hfr : FrameIn Rd Wr m) (h : ∀ i < n, Rd (b + BitVec.ofNat 64 i)) :
     EnvIn Rd Wr (fenv m st [(b, n)] [1] vars ret) :=
   fenv_in hfr (fun e he ↦ by obtain rfl := List.mem_singleton.1 he; exact h) fun r h1 h2 ↦ by
@@ -235,14 +235,14 @@ theorem fenv_in1 [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineDat
     omega
 
 /-- The frame and one region read and written. -/
-theorem fenv_inRw [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {b : BitVec 64} {n : Nat}
+theorem fenv_inRw [Host] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {b : BitVec 64} {n : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (hfr : FrameIn Rd Wr m)
     (h : ∀ i < n, Rd (b + BitVec.ofNat 64 i) ∧ Wr (b + BitVec.ofNat 64 i)) :
     EnvIn Rd Wr (fenv m st [(b, n)] [] vars ret) :=
   .of ⟨fun i hi ↦ ⟨(hfr i hi).1, fun _ ↦ (hfr i hi).2⟩, fun i hi ↦ ⟨(h i hi).1, fun _ ↦ (h i hi).2⟩, trivial⟩
 
 /-- RSP at the frame's offset `8`: `RSP` 200 below `m`'s. -/
-theorem fenv_rsp [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+theorem fenv_rsp [Host] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} (h : rspOf st = stackBelow m 200) :
     reg st .rsp = (Sym.ptr 0 8).eval (fenv m st rs ro vars ret) := by
   show rspOf st = stackBelow m 208 + BitVec.ofInt 64 8
@@ -252,7 +252,7 @@ theorem fenv_rsp [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × N
   omega
 
 /-- A register at a region's base plus `o`. -/
-theorem fenv_ptr [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+theorem fenv_ptr [Host] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : rs[r]? = some (b, n)) {x : BitVec 64} {o : Int} (h : x = b + BitVec.ofInt 64 o) :
     x = (Sym.ptr (r + 1) o).eval (fenv m st rs ro vars ret) := by
@@ -261,17 +261,17 @@ theorem fenv_ptr [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × N
   simp [Env.base, Env.ofMachine, hr]
 
 /-- The base of region `r + 1`. -/
-theorem fenv_base [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+theorem fenv_base [Host] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : rs[r]? = some (b, n)) : (fenv m st rs ro vars ret).base (r + 1) = b := by
   simp [Env.base, Env.ofMachine, hr]
 
-theorem fenv_base0 [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem fenv_base0 [Host] {m st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (fenv m st rs ro vars ret).base 0 = stackBelow m 208 := rfl
 
 /-- A frame word: frame offset `o` is region offset `o + 8`. -/
-theorem frame_word [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem frame_word [Host] {m st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {o n v : Nat}
     (h : WordAt st.dmem (stackBelow m 208 + BitVec.ofNat 64 o) n v) :
     (Sym.load 0 o n).eval (fenv m st rs ro vars ret) = BitVec.ofNat 64 v :=
@@ -326,7 +326,7 @@ theorem FrameOk.apart_of {m : MachineData} {J : BitVec 64 → Prop} {d : DataMem
 /-! ## Memory -/
 
 /-- What the trampoline reads is `m`'s. -/
-theorem MemAt.get_reads [Kraken.Labels] {m : MachineData} {F : FixupsLayout} {D d : DataMem}
+theorem MemAt.get_reads [Host] {m : MachineData} {F : FixupsLayout} {D d : DataMem}
     (h : MemAt m F D d) {p : BitVec 64} (hr : F.Reads p) (hf : ¬ InFrame m p) :
     d.get? p = m.dmem.get? p :=
   (h.out p hf).trans (h.reads p hr)
@@ -334,7 +334,7 @@ theorem MemAt.get_reads [Kraken.Labels] {m : MachineData} {F : FixupsLayout} {D 
 /-! ## Leaves -/
 
 /-- The leaf's RSP: the frame's offset `8`. -/
-theorem leaf_rsp [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem leaf_rsp [Host] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (fenv m st rs ro vars ret) S st')
     (h : S.reg .rsp = some (.ptr 0 8)) : rspOf st' = stackBelow m 200 := by
@@ -351,7 +351,7 @@ theorem leaf_frame [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 6
 
 /-- **A leaf writes only the frame within `[lo, hi)`**: memory outside the frame and the frame
 outside `[lo, hi)` are as before. -/
-theorem frame_keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem frame_keep [Host] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (fenv m st rs ro vars ret).WFRo) (hm : Match (fenv m st rs ro vars ret) S st')
     (hnf : NoWrap (stackBelow m 208) 216) {lo hi : Nat} (hb216 : hi ≤ 216)
@@ -384,7 +384,7 @@ theorem frame_keep [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 6
     omega
 
 /-- A leaf that has a vector register's atoms keeps its lanes. -/
-theorem leaf_vreg [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem leaf_vreg [Host] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (fenv m st rs ro vars ret) S st') {r : RegMm} (h : S.vreg r = some (mkLanes 8 (Sym.vreg r))) :
     ∀ j < 8, lane64 (st'.zmms.get512 r) j = lane64 (st.zmms.get512 r) j := fun j hj ↦ by
@@ -393,7 +393,7 @@ theorem leaf_vreg [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64
   rfl
 
 /-- A leaf that has XMM0's atoms keeps it. -/
-theorem leaf_x0 [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem leaf_x0 [Host] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hm : Match (fenv m st rs ro vars ret) S st') (h : S.vreg .mm0 = some x0L) : X0Same st st' :=
   leaf_vreg hm h
@@ -404,7 +404,7 @@ theorem match0 [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat
   h.withVReg .mm0 (vecOk_vreg .mm0)
 
 /-- **A leaf's standard facts** (`LeafOk`). -/
-theorem leaf_std [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
+theorem leaf_std [Host] {m st st' : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
     (hwf : (fenv m st rs ro vars ret).WFRo) (hm : Match (fenv m st rs ro vars ret) S st')
     (hnf : NoWrap (stackBelow m 208) 216) (hf : Mapped st.dmem (stackBelow m 208) 216)
@@ -423,7 +423,7 @@ theorem leaf_std [Kraken.Labels] {m st st' : MachineData} {rs : List (BitVec 64 
 
 /-- **A write's word**: where a write of `v` covers the `n` bytes at `off` of region `r`, they are
 `v`'s value's word. -/
-theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+theorem wordAt_of_write [Host] {env : Env} {S : SState} {st : MachineData}
     (hm : Match env S st) {r off n : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : off + n ≤ sz) {v : Sym}
     (hw : ∀ i < n, findWrite r (off + i) S.mem = some (v, i)) {x : Nat}

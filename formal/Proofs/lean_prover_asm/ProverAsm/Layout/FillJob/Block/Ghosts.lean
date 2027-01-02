@@ -22,7 +22,7 @@ def svKeep (σ : List (Nat × Sym)) (l : List Nat) : Bool := l.all fun x => sv �
 def svIs (σ : List (Nat × Sym)) (l : List (Nat × Sym)) : Bool := l.all fun q => sv σ q.1 == q.2
 
 section
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+variable [Host] {σ : List (Nat × Sym)} {env : Env}
 
 /-- **A ghost an edge keeps.** -/
 theorem gOf_svKeep {l : List Nat} (h : svKeep σ l = true) {x : Nat} (hx : x ∈ l) :

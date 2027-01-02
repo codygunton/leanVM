@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 @[expose] public section
 
 /-- **A stop of a dispatch, which is a failed allocation if `q` holds.** -/
-def FitStop [Kraken.Labels] (q : Prop) (st : MachineState) : Prop := JoinStop st ∧ (q → AllocAbort st)
+def FitStop [Host] (q : Prop) (st : MachineState) : Prop := JoinStop st ∧ (q → AllocAbort st)
 
 /-- **Where the call `c` of `segments::run` stops only at a failed allocation**: the model's run of its plan gives no error and has room for its events (`RunFits`); its kit reads programs whose functions and lines
 have few bytes, and no long run of bytes; the code that the merge reaches is placed, and the C library meets its contracts at its own budget. -/
@@ -49,7 +49,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {q : Prop} {st : MachineState}
+variable [Host] {q : Prop} {st : MachineState}
 
 theorem FitStop.ofAbort (h : AllocAbort st) : FitStop q st := ⟨.inl h.1, fun _ ↦ h⟩
 

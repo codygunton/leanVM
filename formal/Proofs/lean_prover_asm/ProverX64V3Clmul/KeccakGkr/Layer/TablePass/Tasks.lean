@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **Past the last task** (723): the sums `v`, all of the claim's rows in the table. -/
-structure DoneSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m : MachineData) : Prop where
+structure DoneSt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m : MachineData) : Prop where
   rbp : reg m .rbp = Cx.fp x
   df : m.df = false
   body : Body x a [] v x.c.stop m.dmem

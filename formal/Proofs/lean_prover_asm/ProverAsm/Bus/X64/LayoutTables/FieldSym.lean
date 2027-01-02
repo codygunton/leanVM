@@ -63,7 +63,7 @@ end
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- `Lin.reduceShortS` is `reduce` when the high word's top bit is clear. -/
 theorem eval_redS (lo hi : Sym) (h : hi.eval env >>> 63 = 0#64) :
@@ -72,7 +72,7 @@ theorem eval_redS (lo hi : Sym) (h : hi.eval env >>> 63 = 0#64) :
 
 theorem eval_spreadS (a : Sym) : (Lin.spreadS a).eval env = spread (a.eval env) := Lin.eval_spreadS env a
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ldEnv_var (r v j : Nat) : (ldEnv env r v).vars (v + j) = env.load r (8 * j) 8 := by
   simp only [ldEnv, Nat.add_sub_cancel_left]
 

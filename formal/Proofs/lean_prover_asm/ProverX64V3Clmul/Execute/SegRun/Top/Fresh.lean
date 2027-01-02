@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Hints (GPowHdr tableNew DlogTableAt)
 @[expose] public section
 
 /-- **The same call from the runtime at `σ1` in memory `d`**, its blocks `lv`, `TABLE` at `tb`; its dispatches write `W'`. -/
-def Ctx.fresh [Kraken.Labels] (c : Ctx) (σ1 : RtState) (lv : List Region) (tb : Option GPowHdr) (d : DataMem) (W' : BitVec 64 → Prop) : Ctx :=
+def Ctx.fresh [Host] (c : Ctx) (σ1 : RtState) (lv : List Region) (tb : Option GPowHdr) (d : DataMem) (W' : BitVec 64 → Prop) : Ctx :=
   { c with σ0 := σ1, m0 := c.virt d, bl0 := lv, tb0 := tb, E := topoEnv W' }
 
 end

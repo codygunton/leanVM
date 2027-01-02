@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The frame's words while the packs are reduced. -/
-abbrev Wpk [Kraken.Labels] (c : LCall) (P : Nat) (rounds wt ob sb q pp : BitVec 64) : List (Nat × BitVec 64) := (616, pp) :: Wsm c P rounds wt ob sb q
+abbrev Wpk [Host] (c : LCall) (P : Nat) (rounds wt ob sb q pp : BitVec 64) : List (Nat × BitVec 64) := (616, pp) :: Wsm c P rounds wt ob sb q
 
 /-- **`n` packs are in the block `pp`**, since the memory `d0`. -/
 structure PpAt [Host] (k : Nat) (c : LCall) (P : Nat) (rounds wt ob sb q tot pp : BitVec 64) (V : ℕ → F192Unreduced) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (i n : Nat) (σ : RtState) (st : MachineState) : Prop where

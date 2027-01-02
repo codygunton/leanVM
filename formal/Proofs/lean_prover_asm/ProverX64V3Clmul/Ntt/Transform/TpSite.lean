@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The dispatch in the machine's terms, from `drain`'s entry `m`: a claim's stack of `S` bytes, the claims' stacks at
 `stk` in the memory `mem`. -/
@@ -59,7 +59,7 @@ public section
 /-! ## Labels -/
 
 /-- The vtable's `call` slot holds the closure. -/
-theorem tlmEntry_eq [Kraken.Labels] :
+theorem tlmEntry_eq [Host] :
     vtEntry transposeLaneMajorVtableLabel = Kraken.label! ProverX64V3Clmul.Ntt.Transpose.tlmLabel := by
   unfold vtEntry
   rw [show (transformVtables.lookup transposeLaneMajorVtableLabel).getD "" =
@@ -69,7 +69,7 @@ theorem tlmEntry_eq [Kraken.Labels] :
 theorem tlsIndex_eq [Kraken.Labels] : ProverX64V3Clmul.Ntt.Transpose.tlsIndex = addrOf scratchTlsIndexLabel := rfl
 
 /-- `SCRATCH`'s offset, as the closure's contract names it. -/
-theorem tlsOff_eq [Kraken.Labels] {off : Nat} (h : ScratchDtpoff off) :
+theorem tlsOff_eq [Host] {off : Nat} (h : ScratchDtpoff off) :
     BitVec.ofNat 64 off = (Kraken.label! (ProverX64V3Clmul.Ntt.Transpose.scratchSym ++ "@DTPOFF")).toBitVec :=
   h.trans (congrArg (fun l => (Kraken.label! l).toBitVec)
     (show ProverX64V3Clmul.Ntt.Transpose.scratchSym ++ "@DTPOFF" = scratchDtpoffLabel by decide +kernel).symm)

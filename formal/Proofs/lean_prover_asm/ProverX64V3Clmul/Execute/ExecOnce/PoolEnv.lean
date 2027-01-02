@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Runtime (addr_of_sub')
 @[expose] public section
 
 /-- **`TOPOLOGY` with `T` threads**, none of its bytes the runtime's; the dispatches write in `W`. -/
-def topoEnv [Kraken.Labels] (W : BitVec 64 → Prop) : DispatchEnv where
+def topoEnv [Host] (W : BitVec 64 → Prop) : DispatchEnv where
   Ok σ m T := TopologyAt T m.dmem ∧ ∀ q, InRange (addrOf topologyLabel) topoBytes q → ¬ σ.own q
   writes _ := W
   reads _ := InRange (addrOf topologyLabel) topoBytes

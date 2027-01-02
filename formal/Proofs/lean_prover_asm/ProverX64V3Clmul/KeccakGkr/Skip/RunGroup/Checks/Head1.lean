@@ -11,13 +11,13 @@ namespace ProverX64V3Clmul.KeccakGkr.Skip
 public section
 
 theorem head90_1 : step90Ok 1 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem head90m_1 : step90mOk 1 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem head92_1 : step92Ok 1 = true := by
-  decide +kernel
+  heavy_decide
 
 
 end

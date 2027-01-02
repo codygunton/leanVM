@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame.get_eq not_isNone_of_isSome)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d : MachineData} {Bs R : List Topo.Blk}
 
 /-- A GOT slot of the runtime's is read only. -/
@@ -76,6 +76,10 @@ theorem TurnAt.sized (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d)
     Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 := by
   have h1 := hi.fr.2.2.1.2.2 b (hi.live.mem_iff.2 (List.mem_append_left _ hb))
   exact ⟨h1.1, h1.2.1⟩
+
+/-- No block of the turn's is at `0`. -/
+theorem TurnAt.ne_zero (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) {b : Topo.Blk} (hb : b ∈ Bs) : b.1 ≠ 0 :=
+  (hi.fr.2.2.1.2.2 b (hi.live.mem_iff.2 (List.mem_append_left _ hb))).2.2.1
 
 /-- **The environment of a turn's walk** is well formed: region `0` the frame, then the blocks `Us` of the turn's, then
 the read-only `Rs`. -/

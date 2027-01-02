@@ -42,7 +42,7 @@ theorem zext8_eval {v : Nat} (h : v < 256) :
   simp only [UnOp.apply, ext, Sym.low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
@@ -57,7 +57,7 @@ theorem pend_fix_apart (H : SegHeld σ d sa h s pg pgt ga n gh tb)
   · simp [SegVec.after, VecHdr.block, show h.x.pending.cap ≠ 0#64 from hp0]
   · simp [SegVec.hdr, SegVec.size, VecHdr.block, show h.x.fixups.cap ≠ 0#64 from hf0]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The fixups' block, with room for one more: a block of the tables. -/
 theorem fix_block {j : Nat} (hj : j < h.x.fixups.cap.toNat) :
     (h.x.fixups.ptr, 12 * h.x.fixups.cap.toNat) ∈ h.blocks := by

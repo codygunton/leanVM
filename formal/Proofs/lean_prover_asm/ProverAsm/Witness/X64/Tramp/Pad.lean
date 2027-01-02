@@ -33,7 +33,7 @@ frame's words up to `88`; the frame's words `160` to `224`. -/
     x.F.toNat + 168 ≤ p.toNat ∧ p.toNat < x.F.toNat + 240
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **By the head of slot `s`**: slots `0` to `s - 1` copied from the padding lanes as they were
 at `m`; memory written only in their blocks and in `WR`, kept mapped; RSP, RBP, the direction
@@ -49,7 +49,7 @@ public structure Done (x : PadCtx) (m : MachineData) (s : Nat) (d : MachineData)
 end
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- Slot `s`'s block in the column. -/
 theorem D_bounds (hx : PadOk x) {s : Nat} (hs : s < x.slots) :
@@ -201,16 +201,16 @@ theorem wP0_shape : ∃ c0 c1 c2, run code (jumpTable code) [785, 34] 749 p0T.S 
 /-! ## From the precondition -/
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_toNat {f : BitVec 64} {a : Nat} (h : a ≤ f.toNat) :
     (f - BitVec.ofNat 64 a).toNat = f.toNat - a := by
   have := f.isLt
   rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by rw [toNat_ofNat_lt (by omega)]; omega)),
     toNat_ofNat_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stk_noWrap {f : BitVec 64} {S : Nat} (h1 : S + 8 ≤ f.toNat) (h2 : NoWrap f 1312) :
     NoWrap (f - BitVec.ofNat 64 (S + 8)) (S + 8 + 1312) := by
   unfold NoWrap at *
@@ -265,9 +265,9 @@ end
   [(x.F, 1320), (BitVec.ofNat 64 c + 40#64, 16), (BitVec.ofNat 64 pd, 16), (BitVec.ofNat 64 cp, 24)]
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem r0_base {d : MachineData} {t : Tpl} {vars : Nat → BitVec 64} {ret : BitVec 64} {c pd cp : Nat} :
     (t.env d (r0 x c pd cp) vars ret).base 0 = x.F ∧
     (t.env d (r0 x c pd cp) vars ret).base 1 = BitVec.ofNat 64 c + 40#64 ∧
@@ -276,11 +276,11 @@ theorem r0_base {d : MachineData} {t : Tpl} {vars : Nat → BitVec 64} {ret : Bi
   simp only [Tpl.env, Env.base, Env.ofMachine, r0, List.getElem?_cons_zero, List.getElem?_cons_succ,
     Option.map_some, Option.getD_some, and_self]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addr8 (a : BitVec 64) (o : Nat) : a + BitVec.ofNat 64 o + BitVec.ofNat 64 8 = a + BitVec.ofNat 64 (o + 8) :=
   add_ofNat_add a o 8
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Frame word `o` from `F`. -/
 theorem F_word {o : Nat} : x.F + BitVec.ofNat 64 (o + 8) = x.f + BitVec.ofNat 64 o := by
   unfold PadCtx.F
@@ -325,7 +325,7 @@ end
   ⟨rspOf m, BitVec.ofNat 64 pad, BitVec.ofNat 64 col, padLen, n, slots, frameWord m 112, S⟩
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
 /-- **Nothing done yet**: the start's walk, writing only the frame's words `16` to `88`. -/
 theorem done0 {m d : MachineData} {c pd cp : Nat} {vars : Nat → BitVec 64}
@@ -427,9 +427,9 @@ end
 /-! ## The start's loads -/
 
 public section
-variable [Kraken.Labels] {x : PadCtx}
+variable [Host] {x : PadCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shl12 (t : Nat) : BitVec.ofNat 64 t <<< 12 = BitVec.ofNat 64 (4096 * t) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq,

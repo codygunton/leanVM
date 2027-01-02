@@ -27,7 +27,7 @@ open ProverAsm.Statement (ElemsAt SliceAt F192At NatAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The weights' clone's block (ghost `43`): none for no weight. -/
 def wBl (c : Call) (g : Nat → BitVec 64) : List Region :=
@@ -82,9 +82,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The third division, `divb %cl`. -/
 theorem code_181 : WitnessProve.code[181]? = some (divbDir .rcx) := by heavy_decide
 
@@ -104,7 +104,7 @@ theorem PV.regh {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PV c bl vs g d)
     (hk : ∀ i ∈ [30, 31, 35, 36, 37], g' i = g i) : PV c bl vs g' d := h.congr hk
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PG` with other ghosts, the same at `38` to `41`. -/
 theorem PG.regh {g g' : Nat → BitVec 64} (h : PG c g) (hk : ∀ i ∈ [38, 39, 40, 41], g' i = g i) :
     PG c g' := by
@@ -113,11 +113,11 @@ theorem PG.regh {g g' : Nat → BitVec 64} (h : PG c g) (hk : ∀ i ∈ [38, 39,
   exact ⟨h39.trans h.g39, h40.trans h.g40, by rw [h41]; exact h.inst, by rw [h38]; exact h.ne,
     by rw [h38]; exact h.al⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem segBl_regh {g g' : Nat → BitVec 64} (hk : ∀ i ∈ [35, 36], g' i = g i) :
     segBl c g' = segBl c g := segBl_congr (hk 35 (by simp)) (hk 36 (by simp))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ptBl_regh {g g' : Nat → BitVec 64} (hk : ∀ i ∈ [35, 36, 38], g' i = g i) :
     ptBl c g' = ptBl c g := by
   unfold ptBl

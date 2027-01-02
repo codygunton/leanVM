@@ -32,7 +32,7 @@ def HintsRehashSpec [Host] (H : Hasher) (rt : Runtime) (S : Nat) : Prop :=
       (fun m m' ↦ ((reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
           TablePost 32 hintE (H k0 k1) (reg m .rsi).toNat rt S σ ctrl t mp m m') ∨
         (reg m' .rax ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ m'.df = false ∧ ∃ σ',
-          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live)) ∧
+          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧ ((reg m .rsi).toNat < 2 ^ 32 → Host.refuses))) ∧
         HoleKept m m')
 
 end
@@ -49,7 +49,7 @@ theorem HintsRehashSpec.start_of_empty [Host] {H : Hasher} {rt : Runtime} {S : N
       (fun m m' ↦ (reg m' .rax = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
           TablePost 32 hintE (H k0 k1) (reg m .rsi).toNat rt S σ ctrl t mp m m') ∨
         (reg m' .rax ≠ BitVec.ofNat 64 (2 ^ 64 - 1) ∧ m'.df = false ∧ ∃ σ',
-          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live)) :=
+          RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧ ((reg m .rsi).toNat < 2 ^ 32 → Host.refuses))) :=
   fun m ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, ha⟩, hadd⟩ ↦
     (h k0 k1 σ ctrl t mp m ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, ht, hadd, ha⟩).mono
       fun _ ⟨hpc, hsp, hx, _⟩ ↦ ⟨hpc, hsp, hx⟩

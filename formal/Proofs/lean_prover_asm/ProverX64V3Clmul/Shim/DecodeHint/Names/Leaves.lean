@@ -147,7 +147,7 @@ theorem witness_hint {S : Nat} {σ0 σ1 : RtState} {m0 d : MachineData} {s : Str
   ⟨hh hw.1, hw.2⟩
 
 /-- **`StrOut` with the capacity not all ones** is the `String`. -/
-theorem strOut_new {S : Nat} {σ0 σ1 : RtState} {m0 d : MachineData} {bs : List UInt8} {c p l : BitVec 64}
+theorem strOut_new [Host] {S : Nat} {σ0 σ1 : RtState} {m0 d : MachineData} {bs : List UInt8} {c p l : BitVec 64}
     (h : StrOut S σ0 σ1 m0 d bs c p l) (hc : c.toNat ≠ 2 ^ 64 - 1) : StrNew S σ0 σ1 m0 d bs c p l :=
   h.resolve_left fun h' ↦ hc h'.1
 
@@ -172,15 +172,20 @@ theorem str_failed (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize
     (hc : (g 42).toNat = 2 ^ 64 - 1) (ha : NameArm (w m0) names arms f) :
     Done rt S σ0 names arms m0 st' := by
   obtain ⟨hdf, hj, σ1, hrt, hng, hout⟩ := hA.p
-  have hA4 : (g 43).toNat % 2 ^ 32 = allocFailed ∧ σ1.live = σ0.live := by
+  have hA4 : (g 43).toNat % 2 ^ 32 = allocFailed ∧ σ1.live = σ0.live ∧
+      ((nameBytes names (w m0 2)).length < 2 ^ 63 → Host.refuses) := by
     rcases hout with ⟨-, h4', hlv⟩ | hn
     · exact ⟨h4', hlv⟩
     · exact absurd (hc ▸ StrNew.cap_lt hn) (by decide)
   obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL hL'
     hdf hrt
-  exact ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, hrt'.2, [false], .error allocFailed,
+  refine ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, hrt'.2, [false], .error allocFailed,
     name_failed ha hj,
-    status_u32 hm (by rw [hreg]; rfl) h0 h4 (by rw [eval_bytes04, Nat.mod_mod]; exact hA4.1), hA4.2⟩
+    status_u32 hm (by rw [hreg]; rfl) h0 h4 (by rw [eval_bytes04, Nat.mod_mod]; exact hA4.1), hA4.2.1, fun _ hn ↦ hA4.2.2 ?_⟩
+  unfold nameBytes
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+  rw [ProverAsm.Model.Shim.length_toUTF8_toList]
+  exact hn _ (List.getElem_mem hj)
 
 /-- **A word not below `2^32`, no block**: the capacity `0`; `BAD_INPUT`, the return. -/
 theorem str_bad_ret (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize ≤ S)
@@ -204,7 +209,7 @@ theorem str_bad_ret (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSiz
   obtain ⟨h1, h2, hdf', hrt', hpost, -⟩ := exit8 hpre hS (wr := [1]) (by decide) hA hreg hm hpc hok hL hL'
     hdf hrt
   exact ⟨h1, h2, hdf', σ1, post_of (fun _ h ↦ h.elim) hpost, hng, hrt'.2, [true], .error badInput,
-    name_word ha hj (hf hj), bad_out hm (by rw [hreg]; rfl) hbad, hlv⟩
+    name_word ha hj (hf hj), bad_out hm (by rw [hreg]; rfl) hbad, hlv, fun h ↦ absurd h (by decide)⟩
 
 /-- **A word not below `2^32`, the name's block**: the capacity not `0`; `BAD_INPUT`, the tail
 call of `free` on the block. -/

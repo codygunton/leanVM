@@ -217,7 +217,7 @@ def X1 (m0 : MachineData) (a : BitVec 64) (d : MachineData) : Prop :=
     HandleAt d.dmem (frB 544 m0 + BitVec.ofNat 64 160) (some (a, 0, 0))
 
 omit [Host] in
-theorem gC_dn [Kraken.Labels] {env : Env} {d2 : MachineData} {j : Nat} (hj : j < 60) :
+theorem gC_dn [Host] {env : Env} {d2 : MachineData} {j : Nat} (hj : j < 60) :
     gC [] [] dnRes env d2 j = env.vars j := by
   have h1 : (dnRes.find? fun q => q.2.2 == j) = none := by
     simp only [dnRes, List.find?]

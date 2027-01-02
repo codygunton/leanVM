@@ -90,7 +90,7 @@ theorem ofNat_toNat_u64 (v : UInt64) : BitVec.ofNat 64 v.toNat = v.toBitVec := b
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The model's round in the normal form has the round's value**, where the atoms at `L` have
 the lanes `a`, those at `P` their parities and region 1's `o` the round constant. -/
@@ -169,9 +169,9 @@ end
 /-! ## The cuts' environments -/
 
 section
-variable [Kraken.Labels] {Ls : List Loc} {R rcb : BitVec 64} {d : MachineData} {X : Cut2}
+variable [Host] {Ls : List Loc} {R rcb : BitVec 64} {d : MachineData} {X : Cut2}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A register location's ghost is the register.** -/
 theorem gLoc_reg (h : gOk Ls = true) {r : Reg64} {j : Nat} (hl : Loc.r r j ∈ Ls) :
     gLoc Ls R rcb d j = d.regs.get64 r := by
@@ -181,13 +181,13 @@ theorem gLoc_reg (h : gOk Ls = true) {r : Reg64} {j : Nat} (hl : Loc.r r j ∈ L
   simp only [gLoc, h17, h18, ↓reduceIte, h1]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gLoc_17 : gLoc Ls R rcb d 17 = R - 8#64 := by simp [gLoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gLoc_18 : gLoc Ls R rcb d 18 = rcb := by simp [gLoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's region. -/
 theorem env_reg0 {ret : BitVec 64} (hrs : X.rs = [frameR, (18, 16)]) :
     (X.env (gLoc Ls R rcb d) d ret).regions[0]? = some (R - 8#64, 2808) := by
@@ -195,7 +195,7 @@ theorem env_reg0 {ret : BitVec 64} (hrs : X.rs = [frameR, (18, 16)]) :
   rw [hrs]
   simp [frameR, gLoc_17]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The round constants' pair. -/
 theorem env_reg1 {ret : BitVec 64} (hrs : X.rs = [frameR, (18, 16)]) :
     (X.env (gLoc Ls R rcb d) d ret).regions[1]? = some (rcb, 16) := by

@@ -308,21 +308,18 @@ theorem nodup_mid {α : Type} {a c : List α} {b : α} (h : (a ++ b :: c).Nodup)
   · exact List.mem_append_left _ hx
   · exact List.mem_append_right _ (List.mem_cons_of_mem _ hx)
 
-omit [Host] in
-theorem free_pc [Kraken.Labels] {v : BitVec 64} (h : v = (Kraken.label! "free").toBitVec) : Int64.ofBitVec v = Kraken.label! "free" := by
+theorem free_pc {v : BitVec 64} (h : v = (Kraken.label! "free").toBitVec) : Int64.ofBitVec v = Kraken.label! "free" := by
   rw [h]; rfl
 
 omit [Host] in
 theorem box_neg (a : BitVec 64) : a + BitVec.ofNat 64 30016 + BitVec.ofInt 64 (-30016) = a := by
   rw [BitVec.add_assoc, show BitVec.ofNat 64 30016 + BitVec.ofInt 64 (-30016) = 0#64 by decide, BitVec.add_zero]
 
-omit [Host] in
-theorem eval_load64 [Kraken.Labels] {env : Env} {r off : Nat} {x : BitVec 64}
+theorem eval_load64 {env : Env} {r off : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 8 x.toNat) : env.load r off 8 = x :=
   (eval_load h).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
 
-omit [Host] in
-theorem cap_absurd [Kraken.Labels] {env : Env} {r o : Nat} (h : env.load r o 8 = 1600#64)
+theorem cap_absurd {env : Env} {r o : Nat} (h : env.load r o 8 = 1600#64)
     (h' : (capC r o).eval env = true) : False := by
   have h1 : CmpOp.apply .eq .W64 (env.load r o 8) (BitVec.ofNat 64 0) = true := h'
   rw [h] at h1
@@ -675,8 +672,7 @@ theorem merge_full (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
   | _, 0, v => v
   | i, f + 1, v => mTotal pl tv (i + 1) f (if (pl i).isSome then xorT v (tv i) else v)
 
-omit [Host] in
-theorem cmp_eq64 [Kraken.Labels] (a b : BitVec 64) : CmpOp.apply .eq .W64 a b = decide (a = b) := by
+theorem cmp_eq64 (a b : BitVec 64) : CmpOp.apply .eq .W64 a b = decide (a = b) := by
   have := ProverX64V3Clmul.Trace.eq_apply a.isLt b.isLt
   rw [BitVec.ofNat_toNat, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq] at this
   exact this.trans (decide_eq_decide.mpr BitVec.toNat_inj)

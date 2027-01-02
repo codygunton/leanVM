@@ -104,6 +104,7 @@ theorem prove_halted
       valid := C.valid
       rate := C.rate
       trace := hr
+      base := by rw [h0]; exact C.thread
       start := h0.trans (congrArg (fun a ↦ (⟨m, a⟩ : MachineState)) (hk.label (j := 0) (l := ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel) rfl))
       random := hH
       mask := (hs.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
@@ -185,8 +186,8 @@ private theorem placement_mask (L : ProvePlacement p) : @ProvePlacement (H.mask 
   all_goals rwa [mask_inst]
 
 private theorem proper_mask (hl : AllPlaced) (C : ProperProve p K σ a m) : @ProperProve (exitHost [retOf m]) p K σ a m := by
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := C
-  exact @ProperProve.mk (exitHost [retOf m]) p K σ a m a1 a2 a3 a4 a5 a6 a7 a8 (ProverX64V3Clmul.Shim.ExecuteJoin.offCode_mask hl a9) (by rwa [mask_inst]) a11 a12 a13 a14 a15
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := C
+  exact @ProperProve.mk (exitHost [retOf m]) p K σ a m a1 a2 a3 a4 a5 a6 a7 a8 (ProverX64V3Clmul.Shim.ExecuteJoin.offCode_mask hl a9) (by rwa [mask_inst]) a11 a12 a13 a14 a15 a16 a17
 
 end
 
@@ -219,7 +220,7 @@ theorem proveCorrect_of_pieces
     obtain ⟨R0, R1, R2, R3, R4⟩ := hH.random
     exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (exitHost [retOf m]) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   have first : ∀ {j}, NotLeft u j → NotLeft r (φ j) := fun {j} _ l hl ↦ by rw [hr0]; exact P.off j l hl
-  have res := @prove_halted (exitHost [retOf m]) p σ K m c1 c2 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 h9 hR placed' (placement_mask L) hH.library Hh a (inv_mask.2 I) (proper_mask placed C) u e hr.haltAt
+  have res := @prove_halted (exitHost [retOf m]) p σ K m c1 c2 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 h9 hR placed' (placement_mask L) hH.library Hh a (inv_mask.2 I) (proper_mask placed C) u e (hr.haltAt fun _ ha ↦ List.mem_singleton.1 ha ▸ C.back)
     (by show haltAt _ r 0 = _; rw [haltAt_zero, h0, mask_inst]) hu (halts_of P)
   rcases res with ⟨j, hj, hE⟩ | ⟨j, hj, hs, i, hi, T, hT, hn⟩ | ⟨j, hj, K', σ', ret, inv⟩
   · exact ⟨φ j, first hj, .inl (ProverX64V3Clmul.Shim.ExecuteJoin.end_back (hr0 ▸ P) out hr0 (ProverX64V3Clmul.Shim.ExecuteJoin.end_unmask hE))⟩

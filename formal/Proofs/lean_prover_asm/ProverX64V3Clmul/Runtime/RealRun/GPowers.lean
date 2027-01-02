@@ -48,7 +48,7 @@ def gJobText (g : GJobView) : String :=
   s!"data {g.data.toNat}, vt {g.vt.toNat}, e {g.e.toNat}, v {g.v.toNat}, base {g.base.toNat}, n {g.n}"
 
 /-- `JobAt (reg m rdi) (gPowersJob g.data g.vt g.n) m.dmem`. -/
-def jobAtB [Kraken.Labels] (s : Stop) (g : GJobView) : Bool :=
+def jobAtB [Host] (s : Stop) (g : GJobView) : Bool :=
   let p := s.reg .rdi
   decide (g.data ≠ 0) && wordAtB s (p + BitVec.ofNat 64 poolJob) 8 g.data.toNat &&
     wordAtB s (p + BitVec.ofNat 64 (poolJob + 8)) 8 g.vt.toNat &&
@@ -57,7 +57,7 @@ def jobAtB [Kraken.Labels] (s : Stop) (g : GJobView) : Bool :=
     noWrapB g.vt (vtableCall + 8)
 
 /-- `GPowersInv g.data g.e g.v g.base g.n m.dmem`. -/
-def gPowersInvB [Kraken.Labels] (s : Stop) (g : GJobView) : Bool :=
+def gPowersInvB [Host] (s : Stop) (g : GJobView) : Bool :=
   let ws := gPowersWords g.data g.e g.v
   wordAtB s g.data 8 g.e.toNat && wordAtB s (g.e + 8#64) 8 g.v.toNat && wordAtB s g.v 8 g.base.toNat &&
     wordAtB s (g.v + 8#64) 8 4096 && wordAtB s (g.v + 16#64) 8 g.n && decide (g.v.toNat + 24 ≤ 2 ^ 64) &&
@@ -67,21 +67,21 @@ def gPowersInvB [Kraken.Labels] (s : Stop) (g : GJobView) : Bool :=
     regionsApartB [(addrOf gPowersConst, 16)] [(g.base, 8 * g.n)]
 
 /-- The cell's eight bytes are none of the buffer's and none of the trampoline's reads. -/
-def cellApartB [Kraken.Labels] (cell : BitVec 64) (g : GJobView) : Bool :=
+def cellApartB [Host] (cell : BitVec 64) (g : GJobView) : Bool :=
   regionsApartB [(cell, 8)] ((g.base, 8 * g.n) :: (gPowersWords g.data g.e g.v).map (·, 8) ++ [(addrOf gPowersConst, 16)])
 
 end
 
 public section
 
-theorem jobAt_of [Kraken.Labels] {s : Stop} {g : GJobView} (h : jobAtB s g = true) :
+theorem jobAt_of [Host] {s : Stop} {g : GJobView} (h : jobAtB s g = true) :
     JobAt (reg s.data .rdi) (gPowersJob g.data g.vt g.n) s.data.dmem := by
   simp only [jobAtB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩ := h
   rw [Stop.reg_data]
   exact ⟨h0, wordAt_of h1, wordAt_of h2, wordAt_of h3, ⟨wordAt_of h4, noWrap_of h5⟩⟩
 
-theorem gPowersInv_of [Kraken.Labels] {s : Stop} {g : GJobView} (h : gPowersInvB s g = true) :
+theorem gPowersInv_of [Host] {s : Stop} {g : GJobView} (h : gPowersInvB s g = true) :
     GPowersInv g.data g.e g.v g.base g.n s.data.dmem := by
   simp only [gPowersInvB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w1, w2⟩, w3⟩, w4⟩, w5⟩, l1⟩, m1⟩, l2⟩, w6⟩, hm⟩, hnw⟩, hap⟩, hcap⟩ := h
@@ -92,7 +92,7 @@ theorem gPowersInv_of [Kraken.Labels] {s : Stop} {g : GJobView} (h : gPowersInvB
   · exact regionsApart_of hcap _ ⟨(addrOf gPowersConst, 16), List.mem_singleton_self _, inRange_add (by omega) hi⟩
       ⟨(g.base, 8 * g.n), List.mem_singleton_self _, hin⟩
 
-theorem cellApart_of [Kraken.Labels] {cell : BitVec 64} {g : GJobView} (h : cellApartB cell g = true) :
+theorem cellApart_of [Host] {cell : BitVec 64} {g : GJobView} (h : cellApartB cell g = true) :
     ∀ i < 8, ¬ InRange g.base (8 * g.n) (cell + BitVec.ofNat 64 i) ∧ ¬ GPowersR g.data g.e g.v (cell + BitVec.ofNat 64 i) := by
   intro i hi
   have hc : InRegions [(cell, 8)] (cell + BitVec.ofNat 64 i) := ⟨(cell, 8), List.mem_singleton_self _, inRange_add (by omega) hi⟩

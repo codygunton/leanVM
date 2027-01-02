@@ -18,7 +18,7 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 /-- `IdleBytes` at the layout of the stop: address and length. The arriving thread is thread 0. -/
-def idleBytes [Kraken.Labels] (s : Stop) : List (Nat × Nat) :=
+def idleBytes [Host] (s : Stop) : List (Nat × Nat) :=
   if 2 ≤ s.threadCount then
     [(s.pool.toNat, 8), (s.pool.toNat + poolEntry, 8), (s.workers.toNat, workerBytes * s.threadCount)] ++
       ((List.range s.threadCount).filter (0 < ·)).flatMap fun i ↦ [((s.threadRec i).toNat, threadBytes), ((s.threads[i]?.map (·.stackLo)).getD 0, (s.threads[i]?.map fun t ↦ t.stackHi - t.stackLo).getD 0)]
@@ -34,7 +34,7 @@ def Region.keepIn (rs : List Region) (l : List (Nat × Nat)) (g : Region) : Regi
   else g
 
 /-- **The view**: the stop `s` with the bytes of the idle set as at the earlier stop `s1`. -/
-def Stop.keepIdle [Kraken.Labels] (s s1 : Stop) : Stop :=
+def Stop.keepIdle [Host] (s s1 : Stop) : Stop :=
   let rs := s1.dataRegions; let l := idleBytes s1
   { s with regions := s.regions.map (Region.keepIn rs l) }
 

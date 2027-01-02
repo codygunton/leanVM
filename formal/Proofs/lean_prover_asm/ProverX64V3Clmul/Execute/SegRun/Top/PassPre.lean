@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`finish`'s values are the cut's**: its memory, frame, runtime, headers and blocks are `AtFin`'s; its counts' addresses `fx`, `tot` and
 `P` and its outputs' blocks `obl` are those that `AtFin.passPre` names. A choice of `F`, no fact of the machine. -/

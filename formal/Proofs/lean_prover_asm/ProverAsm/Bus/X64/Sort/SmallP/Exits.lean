@@ -38,7 +38,7 @@ theorem el0 (b : BitVec 64) : el b 0 = b := BitVec.add_zero b
 theorem el_el (b : BitVec 64) (o j : Nat) : el (el b o) j = el b (o + j) := el_add b o j
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `n - h`. -/
 theorem ev_nh {n : Nat} (h4 : E.vars 4 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :

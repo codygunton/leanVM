@@ -27,18 +27,18 @@ open ProverX64V3Clmul.Pool.GPowers (wordAt_of_bytesAt)
 def roundOf (x : Cx) (W : TableModel) (t : Nat) : Nat := W.rounds.getD (x.M.seg t) 0
 
 /-- **Before the block's search**: its round in RCX, its number in RDX. -/
-structure LayerSt [Kraken.Labels] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
+structure LayerSt [Host] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
   rcx : reg m .rcx = BitVec.ofNat 64 (roundOf x W t)
   rdx : reg m .rdx = BitVec.ofNat 64 (x.M.r0 t / 2 + g)
 
 /-- **In the search**, extent `i` next. -/
-structure SrchSt [Kraken.Labels] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g i : Nat) (m : MachineData) : Prop extends
+structure SrchSt [Host] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g i : Nat) (m : MachineData) : Prop extends
     LayerSt x W T a v t g m where
   rax : reg m .rax = W.V.extsPtr + BitVec.ofNat 64 (40 * i) + BitVec.ofInt 64 (-40)
   rsi : reg m .rsi = BitVec.ofNat 64 (40 * (W.V.exts.length - i))
 
 /-- **The block found**: its address in R13, its words in memory. -/
-structure SrcSt [Kraken.Labels] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
+structure SrcSt [Host] (x : Cx) (W : TableModel) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
   src : ∀ w < 12800, WordAt m.dmem (reg m .r13 + BitVec.ofNat 64 (8 * w)) 8 (WitLayer.blocksOf W.V (roundOf x W t) (x.M.r0 t / 2 + g) w).toNat
   rg : Rg x (some a) (.fix, reg m .r13, 102400)
 
@@ -55,7 +55,7 @@ sym_walk w164 := run ProverSumsClosure1.code claimJt cuts 164 s164
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64}
+variable [Host] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64}
   {v : Fin 8 → ℕ → ℕ} {t g : Nat}
 
 theorem InBlk.still (hx : TOk x P W T slots dst) (ht : t < x.c.stop) (hg : 2 * g < x.M.n t) {m m' : MachineData} (h : InBlk x T a v t g m) {rs : List (BitVec 64 × Nat)}
@@ -70,7 +70,7 @@ theorem TOk.witAt (hx : TOk x P W T slots dst) : WitLayer.WitAt T.wit W.V x.e :=
 theorem TOk.wit_rd (hx : TOk x P W T slots dst) {q : BitVec 64} (h : WitLayer.WitFp T.wit W.V q) : PassRd x.E x.R x.WRd q :=
   hx.wr_rd (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kwn {d : DataMem} {p : BitVec 64} {n : Nat} (h : KeccakF.WordAt d p (BitVec.ofNat 64 n)) (hn : n < 2 ^ 64) : WordAt d p 8 n := by
   have := wordAt_of_bytesAt h
   rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at this
@@ -135,7 +135,7 @@ theorem TOk.blockAt (hx : TOk x P W T slots dst) {e : WitLayer.Ext} (he : e ∈ 
 end
 
 section
-variable [Kraken.Labels] {E : Env} {len off : Sym}
+variable [Host] {E : Env} {len off : Sym}
 
 /-- **The bounds' checks of a block** that is there pass. -/
 theorem bounds_pass {n o : Nat} (hl : (len.eval E).toNat = n) (ho : (off.eval E).toNat = o) (h : o + 12800 ≤ n) :

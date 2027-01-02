@@ -17,7 +17,7 @@ open ProverX64V3Clmul.Execute.PredictionArgs (code)
 @[expose] public section
 
 /-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] (c : Call) : Nat → BitVec 64 := entryG c.m0 frameSize labs
+abbrev gE [Host] (c : Call) : Nat → BitVec 64 := entryG c.m0 frameSize labs
 
 end
 
@@ -26,19 +26,19 @@ public section
 variable {c : Call}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem entry_regions (c : Call) : entry.regions (gE c) = baseList c := rfl
 
 theorem baseG_entry (c : Call) : BaseG c (gE c) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a word. -/
 theorem word_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) {x : BitVec 64} (hx : x.toNat = v) :
     ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf x i) := fun i hi => by
   rw [h.byte hi, Sym.byteOf, hx, Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of half of a constant pool. -/
 theorem list_bytes {d : DataMem} {a : BitVec 64} {l : List UInt8} (h : BytesAt d a l) {o : Nat} {x : BitVec 64}
     (hl : ∀ i < 8, l[o + i]? = some (Sym.byteOf x i)) :
@@ -130,7 +130,7 @@ theorem base_all : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (baseList c)[r]? = s
   have h1 := (List.getElem?_eq_some_iff.mp hr).1
   exact (baseList_clean he r (by rw [baseList_len] at h1; exact h1) b n hr).1
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- `start(k).fp` in `u32` arithmetic. -/
 theorem fp_arith {f s x : Nat} : (f % 2 ^ 32 + (s % 2 ^ 32 * (x % 2 ^ 32)) % 2 ^ 32 % 2 ^ 32) % 2 ^ 32 =
     (f + x * s) % 2 ^ 32 := by

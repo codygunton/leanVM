@@ -22,7 +22,7 @@ open ProverAsm.Runtime
 public section
 
 /-- **The fixups' invariant needs only what the trampoline reads, and the job's bytes mapped.** -/
-theorem fixupsInv_of_mapped [Kraken.Labels] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout} {d d' : DataMem}
+theorem fixupsInv_of_mapped [Host] {fx : Nat → List (BitVec 64 × Nat)} {F : FixupsLayout} {d d' : DataMem}
     (h : FixupsInv fx F d) (hag : ∀ p, F.Reads p → d'.get? p = d.get? p) (hm : ∀ p, F.J fx p → (d'.get? p).isSome) :
     FixupsInv fx F d' := by
   have hw : ∀ {a v}, (a = F.data ∨ a = F.e + 8#64 ∨ a = F.v ∨ a = F.v + 8#64 ∨ a = F.v + 16#64) → WordAt d a 8 v → WordAt d' a 8 v :=

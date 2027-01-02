@@ -46,7 +46,7 @@ abbrev mergeXY (sizes X Y : List Nat) : List Nat := List.merge X Y (keyLeB sizes
 
 /-- **The physical merge's context**: as `Mrg` but for `v`'s words; `sizes`' pointer (66) and length
 (67), `c` (68); both runs sorted and not empty. -/
-def MCtx [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def MCtx [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : DataMem) (W X Y N R rs ds : List Nat) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ g 66 = sp ∧ g 67 = BitVec.ofNat 64 sizes.length ∧ g 68 = c ∧
     (W ++ X ++ Y ++ N ++ R).Perm xs ∧ RunsAt sizes (reg m0 .rcx).toNat eager rs W ∧ rs.head? = some 1 ∧
@@ -59,7 +59,7 @@ def MCtx [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool)
 /-- **The merge from the end's state** (`md`): `a` words of `X` and `b` of `Y` left, the scratch
 holding `Y`; the left run's end (57) and its last word (61), the scratch's end (59) and its last word
 (60), the output word (58). -/
-def MdAt [Kraken.Labels] (m0 : MachineData) (sizes : List Nat) (g : Nat → BitVec 64) (d : DataMem)
+def MdAt [Host] (m0 : MachineData) (sizes : List Nat) (g : Nat → BitVec 64) (d : DataMem)
     (W X Y N R : List Nat) (a b : Nat) : Prop :=
   0 < a ∧ a ≤ X.length ∧ 0 < b ∧ b ≤ Y.length ∧ Y.length ≤ (reg m0 .rcx).toNat ∧
     (∃ G : List Nat, G.length = b ∧
@@ -74,7 +74,7 @@ def MdAt [Kraken.Labels] (m0 : MachineData) (sizes : List Nat) (g : Nat → BitV
 /-- **The merge from the start's state** (`mu`): `a` words of `X` and `b` of `Y` taken, the scratch
 holding `X`; the right run's word (57) and end (61), the scratch's word (59) and end (60), the output
 word (58). -/
-def MuAt [Kraken.Labels] (m0 : MachineData) (sizes : List Nat) (g : Nat → BitVec 64) (d : DataMem)
+def MuAt [Host] (m0 : MachineData) (sizes : List Nat) (g : Nat → BitVec 64) (d : DataMem)
     (W X Y N R : List Nat) (a b : Nat) : Prop :=
   a < X.length ∧ b < Y.length ∧ X.length ≤ (reg m0 .rcx).toNat ∧
     (∃ G : List Nat, G.length = X.length - a ∧
@@ -87,14 +87,14 @@ def MuAt [Kraken.Labels] (m0 : MachineData) (sizes : List Nat) (g : Nat → BitV
     g 58 = reg m0 .rdi + BitVec.ofNat 64 (8 * (W.length + (a + b)))
 
 /-- **The facts at `md`**. -/
-def PMd [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PMd [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W X Y N R rs ds a b, MCtx m0 sizes xs eager c sp g d.dmem W X Y N R rs ds ∧
     MdAt m0 sizes g d.dmem W X Y N R a b
 
 /-- **The facts at `md1`**: `md`'s, the two words (62 the scratch's, 63 the left run's) and their
 sizes' addresses (65, 64). -/
-def PMd1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PMd1 [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W X Y N R rs ds a b, MCtx m0 sizes xs eager c sp g d.dmem W X Y N R rs ds ∧
     MdAt m0 sizes g d.dmem W X Y N R a b ∧ g 62 = BitVec.ofNat 64 (Y.getD (b - 1) 0) ∧
@@ -102,14 +102,14 @@ def PMd1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool)
     g 65 = sp + BitVec.ofNat 64 (Y.getD (b - 1) 0) * BitVec.ofNat 64 8
 
 /-- **The facts at `mu`**. -/
-def PMu [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PMu [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W X Y N R rs ds a b, MCtx m0 sizes xs eager c sp g d.dmem W X Y N R rs ds ∧
     MuAt m0 sizes g d.dmem W X Y N R a b
 
 /-- **The facts at `mu1`**: `mu`'s, the two words (62 the right run's, 63 the scratch's) and their
 sizes' addresses (64, 65). -/
-def PMu1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PMu1 [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W X Y N R rs ds a b, MCtx m0 sizes xs eager c sp g d.dmem W X Y N R rs ds ∧
     MuAt m0 sizes g d.dmem W X Y N R a b ∧ g 62 = BitVec.ofNat 64 (Y.getD b 0) ∧
@@ -117,7 +117,7 @@ def PMu1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool)
     g 65 = sp + BitVec.ofNat 64 (X.getD a 0) * BitVec.ofNat 64 8
 
 /-- **The facts at `mf`**: the merge done, `c` (68). -/
-def PMf [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PMf [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (g 49).toNat ≤ 64 ∧ g 68 = c ∧ Done m0 sizes xs eager g d.dmem
 
@@ -174,29 +174,29 @@ theorem UsizesAt.set1 {d d' : DataMem} {b : BitVec 64} {P Q : List Nat} {z z' : 
   simpa [off] using hz
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext_bitv (q : Bool) :
     UnOp.apply (.zext .W8) .W32 (Sort4.bitv q) = BitVec.ofNat 64 (if q then 1 else 0) := by
   cases q <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem notB_bitv (q : Bool) :
     BinOp.apply .merge .W8 (Sort4.bitv q) (BinOp.apply .xor .W8 (Sort4.bitv q) (BitVec.ofNat 64 1)) =
       Sort4.bitv (!q) := by
   cases q <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem t32_bitv (q : Bool) : UnOp.apply .trunc .W32 (Sort4.bitv q) = Sort4.bitv q := by
   cases q <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sel_bitv (q : Bool) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (Sort4.bitv q) (Sort4.bitv q)) (BitVec.ofNat 64 0) = !q :=
   andB_eq q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `p + 8 n` plus `8` when `q`. -/
 theorem step8 (p : BitVec 64) (n : Nat) (q : Bool) :
     BinOp.apply .add .W64 (p + BitVec.ofNat 64 (8 * n))
@@ -205,7 +205,7 @@ theorem step8 (p : BitVec 64) (n : Nat) (q : Bool) :
   simp only [BinOp.apply, low_W64, ext_W64, Sort4.ofNat_mul8, off_add]
   rw [Nat.mul_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `-8 + (p + 8 (n + 1))` plus `8` when `q`. -/
 theorem dstep8 (p : BitVec 64) (n : Nat) (q : Bool) :
     BinOp.apply .add .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608) (p + BitVec.ofNat 64 (8 *
@@ -214,7 +214,7 @@ theorem dstep8 (p : BitVec 64) (n : Nat) (q : Bool) :
       p + BitVec.ofNat 64 (8 * (n + if q then 1 else 0)) := by
   rw [dec8_addr, step8]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `(p + 8 (n + 1)) + -8`: `p + 8 n`. -/
 theorem add_m8 (p : BitVec 64) (n : Nat) :
     BinOp.apply .add .W64 (p + BitVec.ofNat 64 (8 * (n + 1))) (BitVec.ofNat 64 18446744073709551608) =
@@ -223,7 +223,7 @@ theorem add_m8 (p : BitVec 64) (n : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64] at this ⊢
   rw [← this, BitVec.add_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `p + 8 n` is `p` only for `n = 0`, `8 n` below `2^64`. -/
 theorem add_eq_self (p : BitVec 64) {n : Nat} (hn : 8 * n < 2 ^ 64) :
     CmpOp.apply .eq .W64 (p + BitVec.ofNat 64 (8 * n)) p = decide (n = 0) := by
@@ -240,7 +240,7 @@ theorem add_eq_self (p : BitVec 64) {n : Nat} (hn : 8 * n < 2 ^ 64) :
     omega
   · rintro rfl; simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `(p + 8 n) - p`: `8 n`. -/
 theorem sub_base (p : BitVec 64) (n : Nat) :
     BinOp.apply .sub .W64 (p + BitVec.ofNat 64 (8 * n)) p = BitVec.ofNat 64 (8 * n) := by

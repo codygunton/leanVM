@@ -78,7 +78,7 @@ theorem row_el {A : PairsIn} {n s : Nat} {g : Nat → BitVec 64} :
   · exact (e 31 (by decide) (by decide) 12 rfl).trans (key (q := 3) (i0 := 8) hq h)
 
 section
-variable [Kraken.Labels] {x : Cx} {A : PairsIn}
+variable [Host] {x : Cx} {A : PairsIn}
 
 /-- **The rows of `pairs` that `m` steps from `s` on read**, from their bytes. -/
 theorem els_of (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hK : Keep x d) (hc : Holds g (cstS x A)) {s m : Nat} (hs : s + m ≤ x.n)

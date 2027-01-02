@@ -33,7 +33,7 @@ end
 public section
 
 /-- A postcondition of `cpu::prove` at `rt'` is one at a runtime `rt` whose invariant follows. -/
-theorem _root_.ProverX64V3Clmul.Shim.CpuProvePostM.weaken [Kraken.Labels] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {rt rt' : Runtime} {S ρ : Nat} {σ : RtState} {x : Input}
+theorem _root_.ProverX64V3Clmul.Shim.CpuProvePostM.weaken [Host] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {rt rt' : Runtime} {S ρ : Nat} {σ : RtState} {x : Input}
     {program : ProverAsm.Model.Shim.Program} {m m' : MachineData} (h : CpuProvePostM C rt' S σ x program ρ m m') (hR : ∀ {σ d}, rt'.Inv σ d → rt.Inv σ d) : CpuProvePostM C rt S σ x program ρ m m' := by
   obtain ⟨σ', ⟨⟨h1, h2, h3⟩, h4⟩, h5⟩ := h
   exact ⟨σ', ⟨⟨h1, hR h2, h3⟩, h4⟩, h5⟩

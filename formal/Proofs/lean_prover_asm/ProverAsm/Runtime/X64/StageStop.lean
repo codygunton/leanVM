@@ -50,12 +50,12 @@ structure SubSite where
   Ends : MachineState → MachineState → Prop
 
 /-- **A claim's stop after one of `calls` failed**: from a state `r` at the call's return, with an answer in RAX that is a failure, the code
-runs to the call's exit `st`. The call is named by its function and its return address.
+runs to the call's exit `st`, and the host allows that a request for memory is refused. The call is named by its function and its return address.
 
 **It does not say that the dispatch's run passed through `r`.** Other workers write between a claim's segments, and a call of the C library
 is a step of its contract there. So no run of the machine's code links the dispatch's opening to `r`. `PoolInitEnd.start` has the same limit. -/
 def ClaimNull [Host] (calls : List LibSite) (st : MachineState) : Prop :=
-  ∃ s ∈ calls, ∃ r, r.pc = s.ret ∧ s.fails (reg r.data .rax) ∧ Reaches r st ∧ s.exit st
+  ∃ s ∈ calls, ∃ r, r.pc = s.ret ∧ s.fails (reg r.data .rax) ∧ Reaches r st ∧ s.exit st ∧ Host.refuses
 
 /-- **The stops of claims that may register the destructor of a thread-local**: one of `calls` failed, or the C library ended the process
 (`LibAbort`), as it does when it has no memory for the record. -/
@@ -108,10 +108,10 @@ def LibSite.through [Host] (callee : Label) (ret : Int64) (G : Stage) (exit : Ma
   ⟨callee, ret, (· = 0), exit, G.FailedIn⟩
 
 /-- **The exit of a failed allocation of a `Vec`**: `raw_vec::handle_error` with a layout in RDI (`FailStop`). -/
-abbrev VecExit [Kraken.Labels] : MachineState → Prop := FailStop
+abbrev VecExit [Host] : MachineState → Prop := FailStop
 
-/-- **The exit of a failed allocation of a `Box` or an `Arc`**: `alloc::handle_alloc_error`. -/
-def BoxExit [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! handleAllocErrorLabel
+/-- **The exit of a failed allocation of a `Box` or an `Arc`**: `alloc::handle_alloc_error`, in a host whose allocator may refuse. -/
+def BoxExit [Host] (st : MachineState) : Prop := st.pc = Kraken.label! handleAllocErrorLabel ∧ Host.refuses
 
 /-- **A callee whose stops are those of its own stage `G`.** -/
 def SubSite.stage [Host] (entry : Label) (G : Stage) : SubSite := ⟨entry, StageStop G⟩

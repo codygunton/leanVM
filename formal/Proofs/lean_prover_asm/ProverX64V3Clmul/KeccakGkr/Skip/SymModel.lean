@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Model.KeccakGkr.Clmul
 abbrev SY := Fin 4 → Sym
 
 /-- Its value. -/
-def evalSY [Kraken.Labels] (env : Env) (a : SY) : Ymm := fun i ↦ (a i).eval env
+def evalSY [Host] (env : Env) (a : SY) : Ymm := fun i ↦ (a i).eval env
 
 namespace SY
 
@@ -64,7 +64,7 @@ end
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem evalSY_xor (a b : SY) : evalSY env (SY.xor a b) = (evalSY env a).xor (evalSY env b) := rfl
 
@@ -83,7 +83,7 @@ theorem evalSY_unpacklo (a b : SY) :
   funext i
   fin_cases i <;> simp [evalSY, SY.unpacklo, Ymm.unpacklo]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A map that commutes with the additions commutes with the extension. -/
 theorem extendAt_map {α β : Type} (f : α → β) {op : α → α → α} {op' : β → β → β}
     (hf : ∀ x y, f (op x y) = op' (f x) (f y)) (v : ℕ → α) (i : ℕ) :

@@ -87,7 +87,7 @@ def RowsOk (B : BitVec 64 → Nat) (d : DataMem) (T : BitVec 64) : Prop :=
 /-- **What the drop needs at its entry**: `DropTracePre` with `CapOk` in the place of `TraceAt`. So the trace need
 hold no model trace, and nothing is asked of the
 bytecode counts' buffer but its block. -/
-def DropCapPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def DropCapPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let bs := traceBlocks m.dmem (reg m .rdi)
   RtPre rt S σ m ∧ CallRule m ∧ CapOk m.dmem (reg m .rdi) ∧ Mapped m.dmem (reg m .rdi) 224 ∧ Regions σ m S ((reg m .rdi, 224) :: bs) ∧
     ∀ b ∈ bs, b ∈ σ.live ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2
@@ -314,7 +314,7 @@ theorem rowsOk_of {d : DataMem} {T : BitVec 64} {tr : ProverAsm.Model.Witness.Ta
   | 5, _ => exact hv h5
 
 /-- A test of a word against zero, by `testq`. -/
-theorem tz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
+theorem tz_eval [Host] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
     (tz o).eval env = decide (w = 0) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, hl, BitVec.and_self]
   by_cases h : w = 0
@@ -326,7 +326,7 @@ theorem tz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = B
     exact beq_false_of_ne this
 
 /-- A test of a word against zero, by `cmpq $0`. -/
-theorem cz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
+theorem cz_eval [Host] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
     (cz o).eval env = decide (w = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hl]
   by_cases h : w = 0
@@ -363,7 +363,7 @@ omit [Host] in
 theorem tObj_mem (m0 : MachineData) : (reg m0 .rdi, 208) ∈ tObj m0 := List.mem_singleton_self _
 
 /-- The environment of the trace's blocks: the frame, the trace and `free`'s GOT slot. -/
-abbrev tEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm tF m0, (reg m0 .rdi, 208), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- The environment of a chunk's `Vec` at `c`. -/
@@ -511,7 +511,7 @@ variable {C : TCode} (hC : Facts C) (hp : Placed C.code k) (hfree : FreeSpec rt 
 
 omit [Host] in
 /-- A register a block keeps (`Same`). -/
-theorem kept_of_same [Kraken.Labels] {env : Env} {S0 S' : SState} {m m' : MachineData} {rs : List Reg64}
+theorem kept_of_same [Host] {env : Env} {S0 S' : SState} {m m' : MachineData} {rs : List Reg64}
     (hm : Match env S0 m) (hm' : Match env S' m') (hs : Same rs S0 S') {r : Reg64} (hr : r ∈ rs) :
     m'.regs.get64 r = m.regs.get64 r :=
   reg_kept hm hm' (hs r hr).1 (hs r hr).2

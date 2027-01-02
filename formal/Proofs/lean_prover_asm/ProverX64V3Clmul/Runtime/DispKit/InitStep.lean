@@ -44,7 +44,7 @@ structure PoolEndsOf [Host] (W : BitVec 64 → Prop) (E : MachineState → Prop)
   run : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitEnds rt S tb off → PoolInitOf W E rt S tb off
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The head's data after the setup**, from the head's `d0`, the runtime `σ` and the dispatcher's
 lines `line` there: the registers and the flag `d0`'s; `HeadInv` for the context the setup made; data

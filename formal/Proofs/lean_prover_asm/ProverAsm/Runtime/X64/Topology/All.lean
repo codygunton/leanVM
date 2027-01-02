@@ -119,7 +119,7 @@ structure SetupLibc [Host] (rt : Runtime) (S : Nat) (tb e : BitVec 64) : Prop wh
   /-- `__errno_location`, `read` and `open64`. -/
   hrk : IoLibc rt S e
   /-- The functions of `hashmap_random_keys`: `getrandom`, its system call, and `read` and `open64` of `/dev/urandom`. -/
-  keys : ∃ V, ∀ t, Trace t → HrkCallsOn t rt S e V
+  keys : ∃ V, ∀ t, Trace t → (t 0).data.fsBase = Host.tp → HrkCallsOn t rt S e V
   /-- `sched_getaffinity`, `sysconf`, `lseek64`, `close`, `fstat64`, `stat64`, `statx` and its system call. -/
   libc : TopoLibc rt S e
   malloc : MallocSpec rt S

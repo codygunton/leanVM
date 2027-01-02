@@ -26,7 +26,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **After the task's quad is added** (616): the sums `v` with it, the task's number in its segment in R12. -/
-structure Added [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
+structure Added [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
   r12 : reg m .r12 = BitVec.ofNat 64 (t % x.M.tasks)
 
 end

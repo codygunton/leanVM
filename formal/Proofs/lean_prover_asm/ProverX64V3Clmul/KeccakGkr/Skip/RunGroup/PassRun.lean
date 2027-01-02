@@ -31,7 +31,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.SkipClmulSkipB
 @[expose] public section
 
 /-- **The second pass's variables**: the block's words are the first pass's values in `env`, the others stay. -/
-def reV [Kraken.Labels] (h : Nat) (env : Env) (V : Nat → BitVec 64) (i : Nat) : BitVec 64 :=
+def reV [Host] (h : Nat) (env : Env) (V : Nat → BitVec 64) (i : Nat) : BitVec 64 :=
   if 788 ≤ i ∧ i < 4540 then (block1 h 9 (i - 788)).eval env else V i
 
 /-- No variable of a block's word is in the value, which is closed. -/
@@ -151,7 +151,7 @@ end
 
 /-! ## The variables between the passes -/
 
-theorem eval_noBlk [Kraken.Labels] {e1 e2 : Env} (hv : ∀ i, ¬ (788 ≤ i ∧ i < 4540) → e1.vars i = e2.vars i) (hr : e1.regions = e2.regions) :
+theorem eval_noBlk [Host] {e1 e2 : Env} (hv : ∀ i, ¬ (788 ≤ i ∧ i < 4540) → e1.vars i = e2.vars i) (hr : e1.regions = e2.regions) :
     ∀ s : Sym, noBlk s = true → s.eval e1 = s.eval e2
   | .lit _, _ => rfl
   | .var i, h => by
@@ -184,7 +184,7 @@ theorem frame_re : ∀ h < 2, (List.range 788).all (fun i ↦ match frame2 h 0 i
 theorem regs_re : ∀ h < 2, ∀ p ∈ (P2 h 0).regs, (Q1 h).regs.lookup p.1 = some p.2 ∧ noBlk p.2 = true := by decide +kernel
 
 section
-variable [Kraken.Labels] {V : Nat → BitVec 64} {m : MachineData} {h : Nat}
+variable [Host] {V : Nat → BitVec 64} {m : MachineData} {h : Nat}
 
 theorem reV_off {env : Env} {i : Nat} (hi : ¬ (788 ≤ i ∧ i < 4540)) : reV h env V i = V i := ite_eq_right hi
 

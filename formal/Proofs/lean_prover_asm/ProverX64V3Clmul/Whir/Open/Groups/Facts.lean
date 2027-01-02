@@ -38,7 +38,7 @@ def Cx.T (v : Cx) (i : Nat) : Nat := v.Q i >>> v.c
 def Cx.new (v : Cx) : List (BitVec 64 × Nat) := [(v.p, 8 * v.n)]
 
 /-- **What the call is**: the positions are of the bytes that it reads, the result is its own, and the numbers are few. -/
-structure Ok' [Kraken.Labels] (x : Fx) (v : Cx) : Prop where
+structure Ok' [Host] (x : Fx) (v : Cx) : Prop where
   ok : Ok x
   F : x.F = 64
   n0 : 0 < v.n
@@ -57,7 +57,7 @@ structure Base [Kraken.Labels] (v : Cx) (g : Nat → BitVec 64) : Prop where
   g19 : g 19 = v.p
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 structure F43 (v : Cx) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base v g where
   i16 : i % 16 = 0

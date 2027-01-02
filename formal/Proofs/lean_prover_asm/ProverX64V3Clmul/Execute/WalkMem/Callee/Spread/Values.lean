@@ -35,7 +35,7 @@ public section
 
 /-! ## The hash -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem kLit_eval : kLit.eval env = foldC := rfl
 
@@ -110,7 +110,7 @@ theorem eval_zeroOf {M : Sym} (h : (M.eval env).toNat < 2 ^ 16) :
   rw [show low .W32 (ext .W32 (low .W32 (M.eval env))) = low .W32 (M.eval env) by
     simp [low, ext], show low .W32 (BitVec.ofNat 64 0) = 0 from rfl, low32_eq_zero h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mask whose bits are the bytes `P j` of 16 is zero exactly when no byte holds. -/
 theorem mask_zero_iff {R : Nat} {P : Nat → Bool}
     (hR : ∀ j, R.testBit j = (decide (j < 16) && P j)) : R = 0 ↔ ∀ j < 16, P j = false := by
@@ -138,7 +138,7 @@ theorem grpMask_lt : (grpMask.eval env).toNat < 2 ^ 16 := movmsk_cmpeq_lt _ _
 
 theorem eval_zX : zX.eval env = decide ((grpMask.eval env).toNat = 0) := eval_zeroOf grpMask_lt
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem uint8_toNat_ff {b : UInt8} : b.toNat = 0xFF ↔ b = ctrlEmpty := by
   constructor
   · intro h; exact UInt8.toNat_inj.mp (by rw [h]; rfl)
@@ -187,7 +187,7 @@ theorem emptyMask1_zero {V : Type} {t : RawTable V} {pos : Nat}
 
 /-! ## The bucket -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 

@@ -37,7 +37,7 @@ public section
 variable [Host] {k : Nat} {t : Nat → MachineState} {W E : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K : PthreadKeys} {Sw lib : Nat}
 
 /-- **`POOL`'s setup with its ends in the execution `t`.** -/
-theorem poolInitIn_on (ht : Trace t) (hfew : ∀ p T, (t p).pc = Kraken.label! poolInitLabel → TopologyAt T (t p).data.dmem → T < threadCap)
+theorem poolInitIn_on (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hfew : ∀ p T, (t p).pc = Kraken.label! poolInitLabel → TopologyAt T (t p).data.dmem → T < threadCap)
     (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
@@ -50,7 +50,7 @@ theorem poolInitIn_on (ht : Trace t) (hfew : ∀ p T, (t p).pc = Kraken.label! p
   refine callOrStop_own (P := fun (g : RtState × Nat) m ↦ PoolInitPre rt rt.budget g.1 g.2 tb off m ∧ g.2 < threadCap)
     (Q := fun g m m' ↦ (∃ σ' p wp, PoolInitPost rt rt.budget off g.1 g.2 m m' σ' p wp) ∧ m'.df = false) (F := fun p _ n ↦ KnownEndAt k W t p n) (E := fun _ ↦ FewEnd k W) (fun g m hm ↦ ?_) (fun p g hent hret ↦ ?_) (σ, T) m ⟨hm, hT⟩
   · exact (poolInit_few hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt hm.2 g.1 m (hm.1.down hb)).mono fun _ h ↦ h.imp_left fun ⟨a, b, c, d⟩ ↦ ⟨a, b, PoolInitPost.up hb hm.1 c, d⟩
-  · obtain ⟨n, h1, h2⟩ := poolInit_along ht hent.1 hent.2.1 hent.2.2 hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt
+  · obtain ⟨n, h1, h2⟩ := poolInit_along ht hbase hent.1 hent.2.1 hent.2.2 hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt
     exact ⟨n, h1, h2.resolve_left (hret n h1)⟩
 
 end

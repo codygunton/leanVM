@@ -18,7 +18,7 @@ open ProverAsm.Runtime.Fragment
 
 public section
 
-variable [Kraken.Labels] {σ : RtState} {size : Nat} {m : MachineData}
+variable [Host] {σ : RtState} {size : Nat} {m : MachineData}
 
 theorem OwnFrame.noWrap (h : OwnFrame σ size m) : NoWrap (fragBase m) (size + 8) := by
   have h8 := h.low

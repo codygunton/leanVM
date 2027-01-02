@@ -334,7 +334,7 @@ theorem mulhi_nat (x y : BitVec 64) :
   rw [h1, toNat_lt64 hlt]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The branch conditions -/
 

@@ -71,7 +71,7 @@ def BitsOut [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (bit
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem stackL_eval {t : Nat} (ht : env.load 5 16 4 = BitVec.ofNat 64 t)
     (htl : t < 2 ^ 32) : stackL.eval env = !decide (t = 1) := by

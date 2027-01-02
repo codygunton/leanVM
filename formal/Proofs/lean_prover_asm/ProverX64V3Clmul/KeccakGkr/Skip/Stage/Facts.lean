@@ -41,7 +41,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem lowByte_sound {s : Sym} {b : Nat} (h : lowByte s = some b) : (s.eval env).toNat % 256 = b := by
   unfold lowByte at h
@@ -64,14 +64,14 @@ theorem lowByte_sound {s : Sym} {b : Nat} (h : lowByte s = some b) : (s.eval env
   · cases h
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two numbers equal modulo `256` are the same byte. -/
 theorem uint8_ofNat_eq {a b : Nat} (h : a % 256 = b % 256) : UInt8.ofNat a = UInt8.ofNat b := by
   apply UInt8.toNat.inj
   simp
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bits `k` to `k + n` of `a`, read below `2^m` for `k + n ≤ m`. -/
 theorem mod_div_mod {a m k n : Nat} (h : k + n ≤ m) : a % 2 ^ m / 2 ^ k % 2 ^ n = a / 2 ^ k % 2 ^ n := by
   apply Nat.eq_of_testBit_eq
@@ -81,7 +81,7 @@ theorem mod_div_mod {a m k n : Nat} (h : k + n ≤ m) : a % 2 ^ m / 2 ^ k % 2 ^ 
   · simp [hi, show i + k < m by omega]
   · simp [hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte stored below a word shifted by a byte**: byte `0` is the byte, byte `j + 1` the word's
 byte `j`. -/
 theorem byte_addShl (x y : BitVec 64) (hx : x.toNat < 256) :
@@ -155,7 +155,7 @@ theorem Vlay_jt {d : DataMem} {G : Geo} {rax : BitVec 64} {t j : Nat} (ht : t < 
 theorem Vlay_rax {d : DataMem} {G : Geo} {rax : BitVec 64} : Vlay d G rax raxVar = rax := by
   unfold Vlay raxVar; simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's bytes as a 64-bit value's, for words of at most eight bytes. -/
 theorem byte_wordAt8 {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hn : n ≤ 8)
     {i : Nat} (hi : i < n) : d.get? (a + BitVec.ofNat 64 i) = some (byteOf (BitVec.ofNat 64 v) i) := by

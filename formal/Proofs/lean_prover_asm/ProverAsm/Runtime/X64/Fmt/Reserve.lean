@@ -69,13 +69,13 @@ def rsvSym : Label :=
   "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalEBa_"
 
 /-- The precondition: a writer's, RDI the header, RSI the text's length, RDX the length of the bytes `bs` to come. -/
-def RsvPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+def RsvPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop :=
   WPre rt S σ L a b m ∧ reg m .rdi = a ∧ (reg m .rsi).toNat = b.text.length ∧ (reg m .rdx).toNat = bs.length
 
 /-- The postcondition: the same text, room for RDX more bytes; the capacity at most twice the bytes and `8` when they
 did not fit before. -/
-structure RsvPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure RsvPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m m' : MachineData) : Prop where
   saved : SavedOff (Rl σ b.In) m m'
   same : SameOutside m.dmem m'.dmem fun p ↦ σ.own p ∨ scratch m S p ∨ GX a b p ∨ (m.dmem.get? p).isNone
@@ -84,10 +84,10 @@ structure RsvPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : L
       Run rt σ L a b m σ' b' m'
 
 /-- After `finish_grow`: its error, or the new block of the new capacity. -/
-def PostP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
+def PostP [Host] (rt : Runtime) (σ0 : RtState) (L : List (BitVec 64 × Nat)) (b : SBuf) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat ≤ max (b.text.length + (reg m0 .rdx).toNat) (max (2 * b.cap) 8) ∧
-    (g 21 = 1#64 ∧ ((g 20).toNat < 2 ^ 63 → g 22 = 1#64) ∨ g 21 = 0#64 ∧ HoleKept m0 d ∧ g 22 ≠ 0 ∧ (g 20).toNat < 2 ^ 63 ∧ 0 < (g 20).toNat ∧
+    (g 21 = 1#64 ∧ ((g 20).toNat < 2 ^ 63 → g 22 = 1#64 ∧ Host.refuses) ∨ g 21 = 0#64 ∧ HoleKept m0 d ∧ g 22 ≠ 0 ∧ (g 20).toNat < 2 ^ 63 ∧ 0 < (g 20).toNat ∧
     b.text.length + (reg m0 .rdx).toNat ≤ (g 20).toNat ∧
       ∃ σ1, Grown rt σ0 L b m0 (g 22) (g 20).toNat σ1 d.dmem)
 
@@ -96,7 +96,7 @@ end
 public section
 
 /-- **The new capacity** is at least `len + additional`, which does not overflow, and `8`. -/
-theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem ncap_spec [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat ≤ (ncapS.eval env).toNat ∧ 8 ≤ (ncapS.eval env).toNat := by
   have hs : (sumS.eval env).toNat = (env.vars 3).toNat + (env.vars 4).toNat := by
     simp only [cOvf, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
@@ -122,7 +122,7 @@ theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
     omega
 
 /-- **The new capacity** is `len + additional`, twice the capacity or `8` at most. -/
-theorem ncap_ub [Kraken.Labels] {env : Env} : (ncapS.eval env).toNat ≤
+theorem ncap_ub [Host] {env : Env} : (ncapS.eval env).toNat ≤
     max ((env.vars 3).toNat + (env.vars 4).toNat) (max (2 * (env.load 1 0 8).toNat) 8) := by
   have hs : (sumS.eval env).toNat ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
     simp only [sumS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add]
@@ -317,7 +317,7 @@ theorem entry_step {tr : Steps} [TakesV tr]
       refine ⟨hq.df, by rw [h20]; exact hub, ?_⟩
       rw [h20, h21, h22]
       rcases hq.res with ⟨h, h'⟩ | ⟨h0, hh, hn, σ1, q, hqw, hq0, hrt, hby, hlv, hbuf⟩
-      · exact .inl ⟨word_of_wordAt h, fun hn ↦ word_of_wordAt (h' (by rw [hcx]; exact hn))⟩
+      · exact .inl ⟨word_of_wordAt h, fun hn ↦ (h' (by rw [hcx]; exact hn)).imp_left word_of_wordAt⟩
       · rw [hcx] at hn hlv hbuf
         have he : word d2.dmem (reg st1.data .rdi + 8#64) = q := by
           rw [word_of_wordAt hqw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -346,11 +346,12 @@ theorem post_step {tr : Steps} [TakesV tr]
   obtain ⟨hw, hrdi, -, hrdx⟩ := hpre
   refine walkV hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    refine .done _ (.inr ⟨⟨_, by decide +kernel, hpc.1⟩, fun ⟨hs1, hs2⟩ ↦ .inr ⟨hpc.1, ?_⟩⟩)
+    refine .done _ (.inr ⟨⟨_, by decide +kernel, hpc.1⟩, fun ⟨hs1, hs2⟩ ↦ ?_⟩)
     obtain ⟨-, hub, htag⟩ := hA.p
     rcases htag with ⟨-, h22⟩ | ⟨h0, -⟩
-    · rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) (by decide +kernel),
-        h22 (by rw [hrdx] at hub; omega)]
+    · have h1 := h22 (by rw [hrdx] at hub; omega)
+      refine ⟨.inr ⟨hpc.1, ?_⟩, h1.2⟩
+      rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) (by decide +kernel), h1.1]
       decide
     · have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval (post.envAt k g st.data) =
         true := hc.1

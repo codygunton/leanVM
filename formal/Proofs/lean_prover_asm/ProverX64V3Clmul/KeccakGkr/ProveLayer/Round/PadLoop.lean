@@ -36,7 +36,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What the code after the pass's sums has of the state before it.** -/
-structure FoldU [Kraken.Labels] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (pw eb : BitVec 64) (m : MachineData) : Prop where
+structure FoldU [Host] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (pw eb : BitVec 64) (m : MachineData) : Prop where
   held : RdHeld a m0 P h (nextSt x ch) (tw.bound ++ [ch]) tw padsW m
   idx : FW m0 m 736 (i + 1)
   vec : FW m0 m 1528 (2 ^ (tw.bound.length + 1)) ∧ FW m0 m 1536 pw.toNat
@@ -50,7 +50,7 @@ structure FoldU [Kraken.Labels] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P 
 abbrev fuR : List (Nat × Nat) := heldR ++ [(736, 744), (1528, 1544), (1456, 1464), (1008, 1024)]
 
 /-- **What the code after the tasks' sums has of the state before it**: the next coordinate's number and place too. -/
-structure FoldT [Kraken.Labels] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (pw eb : BitVec 64) (m : MachineData) : Prop
+structure FoldT [Host] (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (tw : TailStateW) (padsW : Array WRow) (pw eb : BitVec 64) (m : MachineData) : Prop
     extends FoldU a i m0 P h x ch tw padsW pw eb m where
   next : FW m0 m 384 (i + 2)
   point : i + 2 ≤ a.claim.point.length → FW m0 m 256 (a.pb.1 + BitVec.ofNat 64 (24 * (i + 2))).toNat
@@ -186,7 +186,7 @@ theorem and_eights {n : Nat} (hn : n < 2 ^ 60) : BitVec.ofNat 64 115292150460684
   · simp [h]
 
 /-- **The numbers that the loop's registers get**: of the segments, and of a segment's padding groups with their bytes. -/
-theorem gb_eval [Kraken.Labels] {env : Env} {g : Bool} {sg n : Nat} (hsg : sg = 1 ∨ sg = 2) (hn : 24 * n < 2 ^ 64) (hax : env.regs .rax = BitVec.ofNat 64 sg) (hcx : env.regs .rcx = BitVec.ofNat 64 n) (h8 : (fL 1408).eval env = BitVec.ofNat 64 2) :
+theorem gb_eval [Host] {env : Env} {g : Bool} {sg n : Nat} (hsg : sg = 1 ∨ sg = 2) (hn : 24 * n < 2 ^ 64) (hax : env.regs .rax = BitVec.ofNat 64 sg) (hcx : env.regs .rcx = BitVec.ofNat 64 n) (h8 : (fL 1408).eval env = BitVec.ofNat 64 2) :
     (sgS g).eval env = BitVec.ofNat 64 sg ∧ byS.eval env = BitVec.ofNat 64 (24 * n) ∧ nuS.eval env = BitVec.ofNat 64 n ∧ (Sym.bin .and .W64 (.lit 1152921504606846968) nuS).eval env = BitVec.ofNat 64 (8 * (n / 8)) := by
   have hqs : (if g then Sym.un .trunc .W32 (.reg .rax) else .reg .rax).eval env = BitVec.ofNat 64 sg := by
     cases g

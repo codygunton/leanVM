@@ -31,7 +31,7 @@ local macro "recsIn" : term => `(by simp [RecsIn, Tables.GRecs.recs])
 abbrev PV (cs : List Nat) (m0 : MachineData) (c : Nat) (g : Nat → BitVec 64) : Prop := PC cs m0 g ∧ (g 40).toNat = c
 
 /-- A cut whose blocks are the zero leaf. -/
-theorem blkZ [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 544)]) (h2 : c.born = [8]) {g : Nat → BitVec 64}
+theorem blkZ [Host] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 544)]) (h2 : c.born = [8]) {g : Nat → BitVec 64}
     {L : List (BitVec 64 × Nat)} (hL : ∀ x ∈ [(g 50, 544)], x ∈ L) : BlkIn 8 c g L :=
   mk_blkIn (rs0 := rs0) (bl := [(50, 544)]) h1 rfl (fun q hq => by
     have hq : q < 1 := hq
@@ -40,7 +40,7 @@ theorem blkZ [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 544)]) (h2 : c
     rw [h2] at hj; exact (List.mem_singleton.mp hj).ge) hL
 
 /-- A cut whose blocks are the zero leaf and a key's buffer. -/
-theorem blkK [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 544), (51, 8)]) (h2 : c.born = [8, 9])
+theorem blkK [Host] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 544), (51, 8)]) (h2 : c.born = [8, 9])
     {g : Nat → BitVec 64} {L : List (BitVec 64 × Nat)} (hL : ∀ x ∈ [(g 50, 544), (g 51, 8)], x ∈ L) : BlkIn 8 c g L :=
   mk_blkIn (rs0 := rs0) (bl := [(50, 544), (51, 8)]) h1 rfl (fun q hq => by
     have hq : q < 2 := hq

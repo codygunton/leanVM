@@ -52,12 +52,12 @@ def layerLabel : Label := "_RNvMs1_NtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witne
 abbrev blockWords : Nat := 12800
 
 /-- What a call of `Witness::layer` finds (`LayerSpec`). -/
-def LayerPre [Kraken.Labels] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) (written : Nat) (m : MachineData) : Prop :=
+def LayerPre [Host] (S : Nat) (wit : BitVec 64) (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) (written : Nat) (m : MachineData) : Prop :=
   StackOk m S ∧ reg m .rdi = wit ∧ (reg m .rdx).toNat < written ∧ WitInv m.dmem ∧
     (∀ p, scratchRet m S p → ¬ WitFp p) ∧ m.df = false
 
 /-- What `Witness::layer` returns with (`LayerSpec`). -/
-def LayerPost [Kraken.Labels] (S : Nat) (WitFp : BitVec 64 → Prop) (blocks : ℕ → ℕ → ℕ → BitVec 64) (m m' : MachineData) : Prop :=
+def LayerPost [Host] (S : Nat) (WitFp : BitVec 64 → Prop) (blocks : ℕ → ℕ → ℕ → BitVec 64) (m m' : MachineData) : Prop :=
   let b := reg m' .rax
   (∀ i < blockWords, WordAt m'.dmem (b + BitVec.ofNat 64 (8 * i)) 8
     (blocks (reg m .rsi).toNat (reg m .rdx).toNat i).toNat) ∧
@@ -176,7 +176,7 @@ def skipJtTargets : Nat → List Nat
 /-- **Closure1's read-only data in `d`**: each `.LCPI236_<n>` holds its bytes, the 32-byte ones
 `32`-aligned (`vmovdqa`); entry `j` of jump table `t`, the `i32` at `.LJTI236_<t> + 4 j`, is its
 target block's offset from the table; none wraps around. -/
-def SkipConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
+def SkipConstsAt [Host] (d : DataMem) : Prop :=
   (∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧
     NoWrap (addrOf (lcpi n)) (lcpiBytes n).length ∧
     ((lcpiBytes n).length = 32 → (addrOf (lcpi n)).toNat % 32 = 0)) ∧
@@ -187,14 +187,14 @@ def SkipConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
   ∀ t < 2, NoWrap (addrOf (skipJt t)) 16
 
 /-- **Closure1's read-only constants' bytes**: `.LCPI236_1` to `15` and the two jump tables. -/
-def SkipConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
+def SkipConstFp [Host] (p : BitVec 64) : Prop :=
   (∃ n ∈ lcpiNs, InRange (addrOf (lcpi n)) (lcpiBytes n).length p) ∨
     ∃ t < 2, InRange (addrOf (skipJt t)) 16 p
 
 /-- **The bytes the job reads** for the model `M`, with the witness's bytes `WitFp` and the
 caller's `Keep`: the pointer chain's words, the weights, the rounds, the groups, the `tls_index`,
 `WORKER_ID`, Closure1's constants. -/
-def SkipRd [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
+def SkipRd [Host] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
   InRange E.env 16 p ∨ InRange E.view 24 p ∨ InRange E.run 24 p ∨ InRange E.initS 16 p ∨
     InRange E.fold 32 p ∨ InRange E.writtenP 8 p ∨ InRange E.nbP 8 p ∨ InRange E.layer 32 p ∨
     InRange E.groupsV 24 p ∨ InRange E.tlsIndex 16 p ∨ InRange E.cell 8 p ∨
@@ -202,7 +202,7 @@ def SkipRd [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64
     InRange E.groups (24 * M.nGroups) p ∨ SkipConstFp p ∨ WitFp p ∨ Keep p
 
 /-- **The job's bytes**: those it reads and the slots' lines. -/
-def SkipJ [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
+def SkipJ [Host] (E : SkipEnv) (M : SkipModel) (WitFp Keep : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
   SkipRd E M WitFp Keep p ∨ InRange E.slots (128 * M.T) p
 
 /-- The slots' pointer words: each slot's box and totals' buffer, which a renaming of the blocks
@@ -272,7 +272,7 @@ def WordsAt (d : DataMem) (a : BitVec 64) (n : Nat) (f : ℕ → BitVec 64) : Pr
 /-- **The job's invariant**: memory holds the pointer chain and the model's inputs, the witness's
 invariant holds, the slots' lines are apart from the other bytes the job reads, and every full
 slot is well formed with its blocks apart from every other slot's. -/
-structure SkipInv [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (WitInv : DataMem → Prop)
+structure SkipInv [Host] (E : SkipEnv) (M : SkipModel) (WitInv : DataMem → Prop)
     (WitFp Keep : BitVec 64 → Prop) (d : DataMem) : Prop where
   env : WordsAt d E.env 2 (fun j ↦ [E.view, E.run].getD j 0)
   view : WordsAt d E.view 3 (fun j ↦ [E.slots, 1#64, BitVec.ofNat 64 M.T].getD j 0)
@@ -383,7 +383,7 @@ noncomputable def skipHeap (E : SkipEnv) (M : SkipModel) (d : DataMem) : List (B
 /-! ## The contract -/
 
 /-- The job: Closure1 on the environment, `rounds.len() * written` tasks. -/
-def skipJob [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) : Job :=
+def skipJob [Host] (E : SkipEnv) (M : SkipModel) (vt : BitVec 64) : Job :=
   ⟨E.env, vt, M.tasks, Kraken.label! SkipClmulSkipBlockClosure1.entryLabel⟩
 
 /-- **Closure1's contract**: on every claim, from the job's invariant, the effect `skipEff` up to

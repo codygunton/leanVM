@@ -175,7 +175,7 @@ def RangeOk [Kraken.Labels] (σ : RtState) (S : Nat) (m0 : MachineData) (x : Bit
   OffStack m0 S x.1 x.2 ∧ (∀ i < x.2, ¬σ.own (off x.1 i)) ∧ GotApart x.1 x.2
 
 /-- A sub-range of a range off the stack, none of whose bytes the runtime's. -/
-theorem RangeOk.sub [Kraken.Labels] {σ : RtState} {S : Nat} {m0 : MachineData} {x y : BitVec 64 × Nat}
+theorem RangeOk.sub [Host] {σ : RtState} {S : Nat} {m0 : MachineData} {x y : BitVec 64 × Nat}
     (hy : RangeOk σ S m0 y) (h : Within x y) : RangeOk σ S m0 x := by
   obtain ⟨⟨hnw, hap⟩, hown, hg⟩ := hy
   have hnwy : NoWrap y.1 y.2 := hnw
@@ -213,7 +213,7 @@ theorem ww_of_callOk2 {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SSt
 
 /-- **`memcpy`'s return as the runtime's**: it wrote the destination and its stack, neither the
 runtime's nor a GOT slot. -/
-theorem rtPost_memcpy [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ : RtState} {m m' : MachineData}
+theorem rtPost_memcpy [Host] {rt : Runtime} {S' : Nat} {σ : RtState} {m m' : MachineData}
     (hrt : RtPre rt S' σ m)
     (hd : ∀ p, InRange (reg m .rdi) (reg m .rdx).toNat p → ¬σ.own p)
     (hg : GotApart (reg m .rdi) (reg m .rdx).toNat)

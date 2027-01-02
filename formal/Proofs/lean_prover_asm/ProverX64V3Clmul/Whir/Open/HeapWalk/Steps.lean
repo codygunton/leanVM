@@ -53,7 +53,7 @@ theorem Bl.part {new : List (BitVec 64 × Nat)} {c : BitVec 64 × Nat} (hc : c �
   ⟨c, hc, o, rfl, h, h0⟩
 
 /-- **The regions of a cut of this shape**, each by its fact. -/
-theorem Shape.good [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData} {L : Lay} {rd rb ow : List (Nat × Nat)} {B : Cut2} {g : Nat → BitVec 64}
+theorem Shape.good [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData} {L : Lay} {rd rb ow : List (Nat × Nat)} {B : Cut2} {g : Nat → BitVec 64}
     (hs : Shape L rd rb ow B) (hF : L.F = x.F) (hal : ∀ o ∈ L.al, (o + 8) % 16 = 0) (hx : Ok x) (hp : Hp x new d) (h1 : AllOf (fun p ↦ In x.Rd (g p.1) p.2) (L.ro ++ rd))
     (h2 : AllOf (fun p ↦ Bl new (g p.1) p.2) rb) (h3 : AllOf (fun p ↦ In x.Wr (g p.1) p.2 ∨ Bl new (g p.1) p.2) ow)
     (h4 : ow.Pairwise fun p p' ↦ Apart (g p.1) p.2 (g p'.1) p'.2) (h5 : AllOf (fun p ↦ AllOf (fun p' ↦ Apart (g p.1) p.2 (g p'.1) p'.2) rb) ow) : Regs x B new g :=
@@ -134,7 +134,7 @@ end
 /-! ## What the function did -/
 
 section
-variable [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
+variable [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
 
 /-- **The function's effect on the runtime**, when it was given no block: it wrote `x.Wr`, and its blocks are new. -/
 theorem Hp.post (h : Hp x new d) (hx : Ok x) (hg : x.gv = []) (hr : ∀ r, calleeSaved r = true → d.regs.get64 r = x.m0.regs.get64 r)
@@ -160,7 +160,7 @@ end
 /-! ## Numbers -/
 
 section
-variable [Kraken.Labels] {E : Env} {a b : Sym} {m n : Nat}
+variable [Host] {E : Env} {a b : Sym} {m n : Nat}
 
 /-- A ghost that is a number. -/
 theorem gv {g : Nat → BitVec 64} {j : Nat} (h : g j = BitVec.ofNat 64 m) (hE : E.vars = g := by rfl) : (Sym.var j).eval E = BitVec.ofNat 64 m := by subst hE; exact h
@@ -190,7 +190,7 @@ theorem gqn {g : Nat → BitVec 64} {j c : Nat} {p : BitVec 64} (h : g j = p + B
   subst hE
   exact KeccakGkr.RowsSums.pv_neg (E := E) (a := .var j) h hc h64
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two addresses of one block. -/
 theorem addr_inj {p : BitVec 64} {i j : Nat} (hi : p.toNat + i < 2 ^ 64) (hj : p.toNat + j < 2 ^ 64) : p + BitVec.ofNat 64 i = p + BitVec.ofNat 64 j ↔ i = j := by
   refine ⟨fun h ↦ ?_, fun h ↦ by rw [h]⟩
@@ -252,13 +252,13 @@ theorem nv_neg (ha : a.eval E = BitVec.ofNat 64 m) {c : Nat} (hc : c ≤ m) (h0 
   simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isT {p : Prop} [Decidable p] {e : Bool} (h : e = decide p) (c : e = true) : p := of_decide_eq_true (h.symm.trans c)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isF {p : Prop} [Decidable p] {e : Bool} (h : e = decide p) (c : e = false) : ¬p := of_decide_eq_false (h.symm.trans c)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A mask that clears low bits.** -/
 theorem mask_eq {n k j : Nat} (hn : n < 2 ^ (k + j)) : n &&& (2 ^ k * (2 ^ j - 1)) = 2 ^ k * (n / 2 ^ k) := by
   apply Nat.eq_of_testBit_eq

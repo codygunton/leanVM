@@ -5,6 +5,7 @@ public import NativeRustcProverX64.Transcript.Proof.New
 public import NativeRustcProverX64.Transcript.Proof.Observe
 public import NativeRustcProverX64.Transcript.Proof.Sample
 public import NativeRustcProverX64.Transcript.Proof.AbsorbNonce
+import ProverAsm.Heavy
 
 /-!
 # Root theorem witness for the x86-64 prover transcript
@@ -35,8 +36,6 @@ theorem theorems_hold : Theorems where
 
 end ProverAsm.Transcript.X64
 
-/-- info: 'ProverAsm.Transcript.X64.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms ProverAsm.Transcript.X64.theorems_hold
+#guard_axioms ProverAsm.Transcript.X64.theorems_hold
 
 end

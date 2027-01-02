@@ -82,9 +82,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {d : DataMem} {a : BitVec 64} {i v : Nat}
+variable [Host] {env : Env} {d : DataMem} {a : BitVec 64} {i v : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem env_vars [Host] {A : Cut2} {k i : Nat} {g : Nat → BitVec 64} {m : MachineData} : (A.envAt k g m).vars i = g i := rfl
 
 theorem var_eval : (Sym.var i).eval env = env.vars i := by simp only [Sym.eval]
@@ -92,13 +92,13 @@ theorem var_eval : (Sym.var i).eval env = env.vars i := by simp only [Sym.eval]
 /-- The word of a ghost. -/
 theorem wv (h : WordAt d a 8 (env.vars i).toNat) : WordAt d a 8 ((Sym.var i).eval env).toNat := by rw [var_eval]; exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wn (h : WordAt d a 8 v) : WordAt d a 8 (BitVec.ofNat 64 v).toNat := by rw [word_nat h]; exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem un (h : UsizeAt d a v) : WordAt d a 8 (BitVec.ofNat 64 v).toNat := wn (ProverAsm.Bus.X64.wordAt_of_usizeAt h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word that is a `usize`. -/
 theorem wordU (h : WordAt d a 8 v) : UsizeAt d a v := ProverAsm.Bus.X64.usizeAt_of_wordAt h (h.2 ▸ wordOf_lt_pow _ _ 8)
 

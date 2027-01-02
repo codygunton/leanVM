@@ -30,7 +30,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {X : PCtx}
 
 omit [Host] in
 /-- **The not-own test** (`testb %bpl, %bpl`): zero exactly for an own cell. -/
-theorem flag_eval [Kraken.Labels] {env : Env} (h : Flag X env.vars) :
+theorem flag_eval [Host] {env : Env} (h : Flag X env.vars) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.var 34) (.var 34)) (.lit 0)).eval env = X.s.own X.t := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars 34) (env.vars 34)) (BitVec.ofNat 64 0) = _
   have hm : ∀ x y : BitVec 64, BinOp.apply .and .W8 x y = ext .W8 (low .W8 x &&& low .W8 y) :=

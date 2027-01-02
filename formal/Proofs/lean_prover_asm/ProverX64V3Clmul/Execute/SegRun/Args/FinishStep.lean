@@ -25,7 +25,7 @@ public section
 variable {c : Call}
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- **The writes to the frame and the result**: on the function's stack, or the result. -/

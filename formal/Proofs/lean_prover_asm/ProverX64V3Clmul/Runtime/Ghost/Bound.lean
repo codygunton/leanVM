@@ -157,9 +157,9 @@ theorem Bdd.status : Bdd StatusFlags :=
 
 /-- **The machine has finitely many states**, in the form that a walk uses. -/
 theorem state_bdd : Bdd MachineState :=
-  ((((Bdd.regs.prod Bdd.zmms).prod Bdd.status).prod (Bdd.bool.prod Bdd.mem)).prod Bdd.i64).surj
-    (fun x ↦ ⟨⟨x.1.1.1.1, x.1.1.1.2, x.1.1.2, x.1.2.1, x.1.2.2⟩, x.2⟩)
-    fun s ↦ ⟨((((s.data.regs, s.data.zmms), s.data.status), s.data.df, s.data.dmem), s.pc), rfl⟩
+  (((((Bdd.regs.prod Bdd.zmms).prod Bdd.status).prod (Bdd.bool.prod Bdd.mem)).prod Bdd.i64).prod Bdd.i64).surj
+    (fun x ↦ ⟨⟨x.1.1.1.1.1, x.1.1.1.1.2, x.1.1.1.2, x.1.1.2.1, x.1.1.2.2, x.2.toUInt64⟩, x.1.2⟩)
+    fun s ↦ ⟨(((((s.data.regs, s.data.zmms), s.data.status), s.data.df, s.data.dmem), s.pc), s.data.fsBase.toInt64), rfl⟩
 
 end
 

@@ -38,6 +38,7 @@ variable [End]
 def mCall (es : List Commit.Ent) (rdi rsi rdx : BitVec 64) : MachineData where
   regs := { rsp := 0x20100008, rdi := UInt64.ofBitVec rdi, rsi := UInt64.ofBitVec rsi, rdx := UInt64.ofBitVec rdx }
   dmem := dT slotOf (startOf cellsAt) es
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mCall_rsp (es : List Commit.Ent) (rdi rsi rdx : BitVec 64) : (rspOf (mCall es rdi rsi rdx)).toNat % 16 = 8 := by
   rw [show rspOf (mCall es rdi rsi rdx) = 0x20100008#64 from rfl]
@@ -176,7 +177,7 @@ theorem ret_run {k : Nat} (hk : Host.prog[k]? = some retD) {σ : RtState} {m1 : 
     have := hs.2.2 (64 + i) (by omega)
     rwa [show rspOf m1 - BitVec.ofNat 64 64 + BitVec.ofNat 64 (64 + i) = rspOf m1 + BitVec.ofNat 64 i by
       rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]] at this
-  exact .step _ _ (Kraken.Effects.AllAcc.all (step1Acc_iff.mpr (retq_step (Rd := fun _ => True) (Wr := fun _ => False)
+  exact NativeRustcX64.Eventually.bind (Kraken.Effects.AllAcc.step1 (step1Acc_iff.mpr (retq_step (Rd := fun _ => True) (Wr := fun _ => False)
     (post := fun st => st = ⟨afterRet m1, retOf m1⟩) hk hslot hs.2.1 (fun _ _ => trivial) rfl))) fun st h => .done _ h
 
 end

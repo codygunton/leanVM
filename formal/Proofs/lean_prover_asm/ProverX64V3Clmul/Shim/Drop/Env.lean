@@ -45,7 +45,7 @@ public section
 variable {F : Fr} {m0 : MachineData}
 
 /-- A load is the word `wordOf` reads. -/
-theorem loadW [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem loadW [Host] (env : Env) (r off n : Nat) :
     env.load r off n = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, LibcWitness.wordOf_eq_ofBytes]
   congr 3
@@ -129,7 +129,7 @@ theorem wf0 [Kraken.Labels] {m : MachineData} {ret : BitVec 64}
 /-! ## Words -/
 
 /-- A 16-aligned address satisfies `alignFact`. -/
-theorem align16 [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
+theorem align16 [Host] {env : Env} {r : Nat} (h : (env.base r).toNat % 16 = 0) :
     ((alignFact r 16).1.eval env).toNat < (alignFact r 16).2 := by
   simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, BitVec.toNat_ofNat]
   rw [show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero,
@@ -137,21 +137,21 @@ theorem align16 [Kraken.Labels] {env : Env} {r : Nat} (h : (env.base r).toNat % 
   decide
 
 /-- An alias of a frame word: the load of the frame's word at `off` is the value it holds. -/
-theorem load_frame [Kraken.Labels] {m : MachineData} {rest : List Blk} {ret : BitVec 64} {off : Nat}
+theorem load_frame [Host] {m : MachineData} {rest : List Blk} {ret : BitVec 64} {off : Nat}
     {v : BitVec 64} (hv : FW F m0 m.dmem off v.toNat) : (FE F m0 m rest ret).load 0 off 8 = v := by
   rw [loadW]
   show BitVec.ofNat 64 (wordOf m.dmem (stackBelow m0 (F.P + 8) + BitVec.ofNat 64 off) 8) = v
   rw [hv, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- The load of region `r + 1`'s word at `off`. -/
-theorem load_rest [Kraken.Labels] {m : MachineData} {rest : List Blk} {ret : BitVec 64} {r off n : Nat}
+theorem load_rest [Host] {m : MachineData} {rest : List Blk} {ret : BitVec 64} {r off n : Nat}
     {b : BitVec 64} {sz : Nat} (ha : rest[r]? = some (b, sz)) :
     (FE F m0 m rest ret).load (r + 1) off n = BitVec.ofNat 64 (wordOf m.dmem (b + BitVec.ofNat 64 off) n) := by
   rw [loadW]
   simp [FE, Env.base_ofMachine_eq, ha]
 
 /-- The load of the frame's word at `off`. -/
-theorem load_frameN [Kraken.Labels] {m : MachineData} {rest : List Blk} {ret : BitVec 64} {off v : Nat}
+theorem load_frameN [Host] {m : MachineData} {rest : List Blk} {ret : BitVec 64} {off v : Nat}
     (hv : FW F m0 m.dmem off v) : (FE F m0 m rest ret).load 0 off 8 = BitVec.ofNat 64 v := by
   rw [loadW]
   show BitVec.ofNat 64 (wordOf m.dmem (stackBelow m0 (F.P + 8) + BitVec.ofNat 64 off) 8) = _
@@ -187,7 +187,7 @@ theorem eq0 (x : BitVec 64) :
   rfl
 
 /-- A state whose `free` GOT slot (region `r + 1`) holds `free`'s address. -/
-theorem m_got [Kraken.Labels] (ret : BitVec 64) {m : MachineData} {S0 : SState} {rest : List Blk} {r : Nat} (hm : Match (FE F m0 m rest ret) S0 m)
+theorem m_got [Host] (ret : BitVec 64) {m : MachineData} {S0 : SState} {rest : List Blk} {r : Nat} (hm : Match (FE F m0 m rest ret) S0 m)
     (hgr : rest[r]? = some (gotAddr "free", 8))
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
@@ -208,7 +208,7 @@ theorem Within.inRange_of {a' b : BitVec 64} {n m : Nat} (h : Within a' n b m) (
   omega
 
 /-- An area within another, apart from the GOT slots. -/
-theorem gotApart_within [Kraken.Labels] {a' b : BitVec 64} {n m : Nat} (h : Within a' n b m) (hb : NoWrap b m)
+theorem gotApart_within [Host] {a' b : BitVec 64} {n m : Nat} (h : Within a' n b m) (hb : NoWrap b m)
     (hg : GotApart b m) : GotApart a' n :=
   fun l hl i hi hx ↦ hg l hl i hi (Within.inRange_of h hb hx)
 

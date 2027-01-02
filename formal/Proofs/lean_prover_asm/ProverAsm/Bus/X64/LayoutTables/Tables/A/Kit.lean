@@ -65,15 +65,15 @@ def ARecs.recs (r : ARecs) : List (Nat × Nat) :=
 
 /-- **Phase A's facts** in `d`: `Stage` at the records `r`, no result's buffer yet (ghost 22 `0`), the blocks `pad`
 new besides. -/
-def AFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
+def AFacts [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Stage rt σ0 m0 (fun g => g 22 = 0) (fun _ s => s.blocks r) (AAt r) pad g d
 
 /-- After a `malloc` of `n` bytes, its result the ghost `j`: null, or a new block of `n` bytes besides `pad`, 8-aligned
 when `n` is 8 or more. -/
-def AMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
+def AMal [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r : ARecs)
     (pad : List (BitVec 64 × Nat)) (j n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g j = 0 ∧ AFacts rt σ0 m0 r pad g d) ∨
+  (g j = 0 ∧ AFacts rt σ0 m0 r pad g d ∧ Host.refuses) ∨
     (g j ≠ 0 ∧ (8 ≤ n → (g j).toNat % 8 = 0) ∧ AFacts rt σ0 m0 r (pad ++ [(g j, n)]) g d)
 
 /-- A pending `String` of the records, by index. -/
@@ -472,7 +472,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   unfold AMal AFacts Stage
   simp only [hj st2.data, hpad st2.data]
   rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · exact .inl ⟨h0, hdf2, hP', σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩
+  · exact .inl ⟨h0, ⟨hdf2, hP', σ', s, hrt2, by rw [hl2.1]; exact hperm, hnb2, hat2⟩, hl2.2⟩
   · refine .inr ⟨h0, fun h8 => hal8 3 (by decide) h8, hdf2, hP', σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
     · rw [hl2]
       simp only [List.append_assoc, List.cons_append] at hperm ⊢

@@ -24,7 +24,7 @@ def tOut (x : Cx) (t : Nat) : BitVec 64 := x.L.dst + BitVec.ofNat 64 (38400 * x.
 def headN (d : Nat) : Nat := (d + 56) / 64 * 64 - d
 
 /-- **The memory in the copy of the task `t`**, with the locals' words `l`: the task's first `c` bytes in the table. -/
-structure CopyM [Kraken.Labels] (x : Cx) (l : List (Nat × BitVec 64)) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (d : DataMem) : Prop where
+structure CopyM [Host] (x : Cx) (l : List (Nat × BitVec 64)) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (d : DataMem) : Prop where
   body : Body x a l v t d
   buf : BufRows x a t (x.M.n t) d
   cp : ∀ i < c, d.get? (tOut x t + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
@@ -34,9 +34,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop} {l : List (Nat × BitVec 64)} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t c : Nat}
+variable [Host] {x : Cx} {WInv : DataMem → Prop} {l : List (Nat × BitVec 64)} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t c : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A number below `2 ^ 64` rounded down to a multiple of `2 ^ k`. -/
 theorem nat_and_low {n k j : Nat} (hk : k + j = 64) (hn : n < 2 ^ 64) : n &&& 2 ^ k * (2 ^ j - 1) = n - n % 2 ^ k := by
   rw [show n - n % 2 ^ k = 2 ^ k * (n / 2 ^ k) by have := Nat.div_add_mod n (2 ^ k); omega]
@@ -51,12 +51,12 @@ theorem nat_and_low {n k j : Nat} (hk : k + j = 64) (hn : n < 2 ^ 64) : n &&& 2 
       simp
   · simp [h6]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and64 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551552).toNat = x.toNat - x.toNat % 64 := by
   rw [BitVec.toNat_and, show (BitVec.ofNat 64 18446744073709551552).toNat = 2 ^ 6 * (2 ^ 58 - 1) from rfl]
   exact nat_and_low rfl x.isLt
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and32 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551584).toNat = x.toNat - x.toNat % 32 := by
   rw [BitVec.toNat_and, show (BitVec.ofNat 64 18446744073709551584).toNat = 2 ^ 5 * (2 ^ 59 - 1) from rfl]
   exact nat_and_low rfl x.isLt

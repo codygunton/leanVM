@@ -71,7 +71,7 @@ theorem lim_of {j : Nat} (h : j < 3) (x : E) : lim x j = limbW x ⟨j, h⟩ := b
   simp only [h, ↓reduceDIte]
 
 /-- The words of an array. -/
-theorem limbs_at [Kraken.Labels] {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) : ∀ e < xs.length, ∀ j < 3, WordAt d (limbAt a e j) 8 (lim (xs.getD e 0) j).toNat := fun e he j hj ↦ by
+theorem limbs_at [Host] {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) : ∀ e < xs.length, ∀ j < 3, WordAt d (limbAt a e j) 8 (lim (xs.getD e 0) j).toNat := fun e he j hj ↦ by
   refine ProverAsm.Transcript.X64Tier.wordAt_of_bytes fun i hi ↦ ?_
   have hl : (xs.flatMap E.toBytes).length = 24 * xs.length := flatMap_length_uniform _ E.toBytes_length xs
   have h1 := inBytes_getElem? xs he hj hi
@@ -81,13 +81,13 @@ theorem limbs_at [Kraken.Labels] {d : DataMem} {a : BitVec 64} {xs : List E} (h 
   rfl
 
 /-- An array from its words. -/
-theorem esAt_limbs [Kraken.Labels] {d : DataMem} {a : BitVec 64} {xs : List E} (hw : NoWrap a (24 * xs.length)) (h : ∀ e < xs.length, ∀ j < 3, WordAt d (limbAt a e j) 8 (lim (xs.getD e 0) j).toNat) : EsAt d a xs := by
+theorem esAt_limbs [Host] {d : DataMem} {a : BitVec 64} {xs : List E} (hw : NoWrap a (24 * xs.length)) (h : ∀ e < xs.length, ∀ j < 3, WordAt d (limbAt a e j) 8 (lim (xs.getD e 0) j).toNat) : EsAt d a xs := by
   refine ⟨hw, bytesAt_of_get? fun q hq ↦ ?_⟩
   rw [flatMap_length_uniform _ E.toBytes_length xs] at hq
   have hq' : 24 * (q / 24) + (8 * (q % 24 / 8) + q % 8) = q := by omega
   have he : q / 24 < xs.length := by omega
   have key := inBytes_getElem? xs he (show q % 24 / 8 < 3 by omega) (show q % 8 < 8 by omega)
-  have hb := known_word (d := { dmem := d }) (h (q / 24) he (q % 24 / 8) (by omega)) (i := q % 8) (by omega)
+  have hb := known_word (d := { dmem := d, fsBase := 0 }) (h (q / 24) he (q % 24 / 8) (by omega)) (i := q % 8) (by omega)
   have hb : d.get? (limbAt a (q / 24) (q % 24 / 8) + BitVec.ofNat 64 (q % 8)) = _ := hb
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc, hq'] at hb
   rw [hq'] at key
@@ -95,11 +95,11 @@ theorem esAt_limbs [Kraken.Labels] {d : DataMem} {a : BitVec 64} {xs : List E} (
   rfl
 
 /-- One element's three words. -/
-theorem const_limbs [Kraken.Labels] {d : DataMem} {a : BitVec 64} {c : E} (hw : NoWrap a 24) (h : BytesAt d a c.toBytes) : ∀ j < 3, WordAt d (a + BitVec.ofNat 64 (8 * j)) 8 (lim c j).toNat := fun j hj ↦ by
+theorem const_limbs [Host] {d : DataMem} {a : BitVec 64} {c : E} (hw : NoWrap a 24) (h : BytesAt d a c.toBytes) : ∀ j < 3, WordAt d (a + BitVec.ofNat 64 (8 * j)) 8 (lim c j).toNat := fun j hj ↦ by
   have := limbs_at (xs := [c]) ⟨hw, by simpa using h⟩ 0 Nat.one_pos j hj
   rwa [show limbAt a 0 j = a + BitVec.ofNat 64 (8 * j) by unfold limbAt; rw [Nat.mul_zero, Nat.zero_add]] at this
 
-theorem const_bytes [Kraken.Labels] {d : DataMem} {a : BitVec 64} {c : E} (hw : NoWrap a 24) (h : ∀ j < 3, WordAt d (a + BitVec.ofNat 64 (8 * j)) 8 (lim c j).toNat) : BytesAt d a c.toBytes := by
+theorem const_bytes [Host] {d : DataMem} {a : BitVec 64} {c : E} (hw : NoWrap a 24) (h : ∀ j < 3, WordAt d (a + BitVec.ofNat 64 (8 * j)) 8 (lim c j).toNat) : BytesAt d a c.toBytes := by
   have := (esAt_limbs (d := d) (a := a) (xs := [c]) hw fun e he j hj ↦ by
     obtain rfl : e = 0 := by simpa using he
     have := h j hj

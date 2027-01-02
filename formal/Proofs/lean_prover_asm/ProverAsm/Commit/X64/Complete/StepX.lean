@@ -190,9 +190,8 @@ theorem PreC.frame_leafX (hp : PreC c) {P : (Nat → BitVec 64) → MachineData 
     simp only at h1 h2
     omega
 
-omit [Host] in
 /-- A call's precondition does not read its pin. -/
-theorem PreC.repin [Kraken.Labels] (hp : PreC c) (q : Builder → Prop) : PreC { c with pin := q } :=
+theorem PreC.repin (hp : PreC c) (q : Builder → Prop) : PreC { c with pin := q } :=
   ⟨hp.stackOk, hp.data, hp.b, hp.pmap, hp.nodesBound, hp.offRs, hp.pw, hp.tables, hp.apartTables, hp.got,
     hp.stack⟩
 
@@ -213,7 +212,7 @@ model's state with the arrival), R9 the counter's old value (ghost 44), the othe
 (`Call.arrivePin`). -/
 theorem cX_xadd (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx cX c.PX g st) :
-    step1 Host.exe st (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx cXa ({ c with pin := c.arrivePin g } : Call).PA g' s ∧
+    _root_.step1 Host.exe st (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx cXa ({ c with pin := c.arrivePin g } : Call).PA g' s ∧
       ∀ j, j ≠ 44 → g' j = g j) := by
   obtain ⟨⟨⟨hdf, h42, fuel, stc, hG, h23, h24, -, hM, hF⟩, h31, h32, h33, h40, h41, h34, h35, h36⟩, h37, h38,
     hidx, h39⟩ := hA.p

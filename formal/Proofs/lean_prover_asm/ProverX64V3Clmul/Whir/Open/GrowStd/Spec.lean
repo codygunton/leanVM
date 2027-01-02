@@ -30,11 +30,10 @@ omit [Host] in
 theorem _root_.ProverX64V3Clmul.Whir.Open.HeapWalk.Same.blk {d d' : DataMem} {W : BitVec 64 → Prop} (h : Same x new d d' W) {c : BitVec 64 × Nat} (hc : c ∈ new) {q : BitVec 64} (hq : InRange c.1 c.2 q) (hW : ¬ W q) : d'.get? q = d.get? q :=
   h q (.inr (.inr ⟨c, hc, hq⟩)) hW
 
-omit [Host] in
 theorem Ans.step {q : BitVec 64} {d d' : MachineData} {W : BitVec 64 → Prop} (h : Ans x v new q d) (hn : v.n0 ≤ v.n) (hs : Same x new d.dmem d'.dmem W) (hW : ∀ c ∈ new, ∀ q, InRange c.1 c.2 q → ¬ W q) :
     Ans x v new q d' := by
-  rcases h with ⟨h1, rfl, h3⟩ | ⟨h1, h2, rfl, h4⟩
-  · exact .inl ⟨h1, rfl, fun z ⟨c, hc, hz⟩ ↦ (hs.blk hc hz (hW c hc z hz)).trans (h3 z ⟨c, hc, hz⟩)⟩
+  rcases h with ⟨h1, why, rfl, h3⟩ | ⟨h1, h2, rfl, h4⟩
+  · exact .inl ⟨h1, why, rfl, fun z ⟨c, hc, hz⟩ ↦ (hs.blk hc hz (hW c hc z hz)).trans (h3 z ⟨c, hc, hz⟩)⟩
   · refine .inr ⟨h1, h2, rfl, fun i hi ↦ ?_⟩
     have hz : InRange q v.n (q + BitVec.ofNat 64 i) := inRange_lt (by omega)
     exact (hs.blk (List.mem_singleton_self _) hz (hW _ (List.mem_singleton_self _) _ hz)).trans (h4 i hi)
@@ -76,14 +75,14 @@ theorem s56 (hp : Placed code k) (hv : Ok' x v r) {S0 : Nat} (hlib : MallocSpec 
         exact ⟨new', _, h2⟩
     have hF : F79 x v r new' (gC [] [(.rax, 21)] [] (c56.envAt k g st.data) d2) d2 :=
       { g5 := f.g5, g8 := f.g8, g18 := f.g18, g34 := f.g34, g20 := f.g20
-        ans := hg.imp (fun ⟨e1, e2⟩ ↦ ⟨e1, e2, fun z ⟨c, hc, _⟩ ↦ by rw [f.none.1] at hc; cases hc⟩) fun ⟨e1, e2, e3, _⟩ ↦
+        ans := hg.imp (fun ⟨e1, e2, why⟩ ↦ ⟨e1, why, e2, fun z ⟨c, hc, _⟩ ↦ by rw [f.none.1] at hc; cases hc⟩) fun ⟨e1, e2, e3, _⟩ ↦
           ⟨e1, e2, by rw [e3, f.none.1]; rfl, fun i hi ↦ by rw [f.none.2] at hi; omega⟩ }
     exact ⟨(F88.good (k := k) hv _ _ hF hp2).1, fun _ h ↦ absurd h List.not_mem_nil, hF⟩
   · exact absurd (q2.symm.trans hl.2.1.1) (by decide)
 
 /-- `realloc`'s answer. -/
-@[expose] def Realloced [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
-  (∃ σ', ((reg m' .rax = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+@[expose] def Realloced (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
+  (∃ σ', ((reg m' .rax = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
     (reg m' .rax ≠ 0 ∧ RtPostRel rt S σ σ' (InRange (reg m .rdi) n0) (InRange (reg m .rdi) n0) m m' ∧ Handed S σ σ' (InRange (reg m .rdi) n0) m m' (reg m' .rax) (reg m .rsi).toNat ∧
       MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧ BytesAt m'.dmem (reg m' .rax) (NativeRustcX64.bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat)) ∧
       σ'.live = (reg m' .rax, (reg m .rsi).toNat) :: σ.live.erase (reg m .rdi, n0))) ∧ HoleKept m m') ∧ m'.df = false
@@ -142,9 +141,9 @@ theorem s25 (hp : Placed code k) (hv : Ok' x v r) {S0 : Nat} (hre : ReallocSpec 
     · obtain ⟨⟨σ', ha, -⟩, hdf'⟩ := hq
       rw [hrdi, hrsi] at ha
       have key : ∃ new', Eff x [] new' st1.data d2 (InRange v.p v.n0) ∧ Ans x v new' (reg d2 .rax) d2 := by
-        rcases ha with ⟨e0, hpost, hl0⟩ | ⟨e0, hpost, hh2, hal, hby, hl0⟩
+        rcases ha with ⟨e0, hpost, hl0, why⟩ | ⟨e0, hpost, hh2, hal, hby, hl0⟩
         · have hE := Eff.inplace hx hr hS' hh hdf hpost hl0 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) hdf'
-          refine ⟨v.old, hE.less (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ h.elim, .inl ⟨e0, rfl, fun z ⟨c, hc, hz⟩ ↦ ?_⟩⟩
+          refine ⟨v.old, hE.less (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ h.elim, .inl ⟨e0, why, rfl, fun z ⟨c, hc, hz⟩ ↦ ?_⟩⟩
           exact (hE.same z (.inr (.inr (.inr ⟨c, hc, hz⟩))) id).trans (hst z ⟨c, hc, hz⟩)
         · have hsw : Swapped x.rt S0 σr (fun _ ↦ False) v.old (reg d2 .rax, v.n) st1.data d2 := by
             refine .of (by rw [eold, eold']; exact hpost) hh.rtAt.2.1 (fun c hc ↦ hh.mem_live hc) (.inr ⟨_, hold⟩) (by rw [hold]; exact hl0) (.inr fun b hb ↦ ?_) (fun _ h ↦ h.elim) hdf'
@@ -217,11 +216,11 @@ end
 /-! ## The contract -/
 
 /-- The call at `m`. -/
-@[expose] def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (v : Cx) : Fx :=
+@[expose] def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (v : Cx) : Fx :=
   { Fx.of rt σ m S 80 ["malloc", "realloc"] [] [(reg m .rdi, 24)] with gv := v.old }
 
 /-- The ghosts of the GOT slots at the entry. -/
-@[expose] def gots [Kraken.Labels] (j : Nat) : BitVec 64 := if j = 34 then gotAddr "realloc" else gotAddr "malloc"
+@[expose] def gots [Host] (j : Nat) : BitVec 64 := if j = 34 then gotAddr "realloc" else gotAddr "malloc"
 
 section
 variable [Host] {rt : Runtime} {k S S0 : Nat}
@@ -284,8 +283,8 @@ theorem fin_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hre : ReallocSp
     have := e4.swapped e3 e5
     rw [hW] at this
     exact ⟨hal, this, hby⟩
-  · refine (s95 hp hv h2).mono fun st3 ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ ↦ ⟨e1, e2, e4.2, .inl ⟨e6, e7, ?_⟩⟩
-    obtain ⟨-, rfl, hsm⟩ := e8.resolve_right fun h ↦ h.1 hq
+  · refine (s95 hp hv h2).mono fun st3 ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ ↦ ⟨e1, e2, e4.2, .inl ⟨e6, e7, (e8.resolve_right fun h ↦ h.1 hq).2.1, ?_⟩⟩
+    obtain ⟨-, -, rfl, hsm⟩ := e8.resolve_right fun h ↦ h.1 hq
     have := e4.unchanged hpre.live e3 e5 hsm
     rw [hW] at this
     exact this

@@ -26,8 +26,8 @@ variable [Host] {k : Nat}
 
 /-- Copy `0` as a `CopyGoal`. -/
 theorem copy0_goal (hp : Placed code k) {Rd Wr : BitVec 64 → Prop} : CopyGoal Rd Wr 0 (k + b9Offset) (k + b17Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
-  refine (copy0_run hp hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR).monoR fun st' h ↦ ?_
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR
+  refine (copy0_run hp hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR).monoR fun st' h ↦ ?_
   refine h.imp id fun ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨h1, h2, h3, h4, h5, fun e he ↦ ?_, h7⟩
   simpa only [Nat.mul_zero, Nat.zero_add] using h6 e he
 
@@ -71,10 +71,10 @@ theorem alloc_copy {E : RunCfg} {rt : Runtime} {S S' : Nat} {m0 : MachineData} {
   have hrbx1 : reg st1.data .rbx = W := (hsv1.1 .rbx rfl).trans hrbx
   have hWM1 : Mapped st1.data.dmem W 38400 := fun i hi ↦
     hsv1.2 _ (hW _ (inRange_add (by decide) hi)).1 (hWM i hi)
-  rcases ha with ⟨h0, -⟩ | ⟨hne, hh, hl⟩
+  rcases ha with ⟨h0, -, href⟩ | ⟨hne, hh, hl⟩
   · -- A null block: `handle_error`.
-    exact .done _ (.inl ⟨_, hs, hpc1', h0, (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h0 h)
-      (fun p h ↦ hE.stk_in _ p (hFr p h)) (fun p h ↦ hE.inp _ p (hWI p h)) fun h ↦ absurd h0 h).monoR fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2⟩)
+    exact (skipStop_of hs hpc1' h0 href ((hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ href) (fun h ↦ absurd h0 h)).mono
+      fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2)).mono fun _ h ↦ .inl h
   set buf := reg st1.data .rax with hbufDef
   have h12800 : (reg st.data .rdi).toNat = 12800 := by rw [hrdi]; rfl
   rw [h12800] at hh hl
@@ -90,7 +90,7 @@ theorem alloc_copy {E : RunCfg} {rt : Runtime} {S S' : Nat} {m0 : MachineData} {
       · exact h1 h
       · exact not_isNone_of_isSome h2 h
       · exact h
-  refine (hE.acc.run _ _ (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ ⟨hbM, hbN, hap⟩) (fun p h ↦ hE.stk_in _ p (hFr p h))
+  refine (hE.acc.run _ _ (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h hne) (fun _ ↦ ⟨hbM, hbN, hap⟩) (fun p h ↦ hE.stk_in _ p (hFr p h))
     (fun p h ↦ hE.inp _ p (hWI p h)) fun _ ↦ hE.live_in hf1.2.1 hf1.2.2.1 (by rw [hl]; exact List.mem_cons_self))).monoR
     fun st2 h ↦ h.imp (fun h ↦ absurd h.1 hne) fun ⟨_, hpc2, hreg2, hk2, hso2, hw2, hdf2⟩ ↦ ?_
   have hown1 : ∀ p, InRange buf 12800 p → ¬ σ1.own p := fun p hp ↦ by

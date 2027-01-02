@@ -137,9 +137,9 @@ theorem bit_ap (x : BitVec 64) {n : Nat} (hn : n < 64) : CmpOp.apply .bit .W64 x
   rw [Nat.mod_eq_of_lt (by omega : n < 2 ^ 64), Nat.mod_eq_of_lt hn]
 
 section
-variable [Kraken.Labels] {env : Env} {d : DataMem} {q : BitVec 64} {cols : Nat → Column}
+variable [Host] {env : Env} {d : DataMem} {q : BitVec 64} {cols : Nat → Column}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Word `j` of column `b`. -/
 theorem col_word (h : Arr 8 d q 1152 (colF cols)) {b j : Nat} (hb : b < 192) (hj : j < 6) : WordAt d (q + BitVec.ofNat 64 (48 * b) + BitVec.ofNat 64 (8 * j)) 8 (cw (cols b) j).toNat := by
   have := h (6 * b + j) (by omega)
@@ -216,9 +216,8 @@ theorem col_keep {env : Env} {T : To} {st' : MachineState} (W : Went k c lines b
   cases hr
   exact not_part (o := 48 * b') (k := 48) (by omega) (by omega) (by omega) hin
 
-omit [Host] in
 /-- The columns that a walk writes are in the block. -/
-theorem col_heap [Kraken.Labels] {env : Env} {T : To} (h : ∀ x ∈ T.hp, ∃ b', b' < 192 ∧ env.regions[x.1]? = some (q + BitVec.ofNat 64 (48 * b'), 48)) {a : BitVec 64} (ha : T.Heap env a) : InRange q 9216 a := by
+theorem col_heap {env : Env} {T : To} (h : ∀ x ∈ T.hp, ∃ b', b' < 192 ∧ env.regions[x.1]? = some (q + BitVec.ofNat 64 (48 * b'), 48)) {a : BitVec 64} (ha : T.Heap env a) : InRange q 9216 a := by
   obtain ⟨x, hx, b2, n2, hr, hin⟩ := ha
   obtain ⟨b', h1, h3⟩ := h x hx
   rw [h3] at hr
@@ -276,9 +275,8 @@ theorem sw_out {env : Env} {i : Nat} {st' : MachineState} (he : LEntry c) (H : A
       beta_reduce
       rw [lp (j := 4) (by decide), lp (j := 5) (by decide)]
 
-omit [Host] in
 /-- The frame's place where the code keeps the column is a multiple of `32`. -/
-theorem al32_ok [Kraken.Labels] (he : LEntry c) {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} : ((alignFactAt 0 11472 32).1.eval (VEnv m c.dc rs ro vs)).toNat < (alignFactAt 0 11472 32).2 := by
+theorem al32_ok (he : LEntry c) {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} : ((alignFactAt 0 11472 32).1.eval (VEnv m c.dc rs ro vs)).toNat < (alignFactAt 0 11472 32).2 := by
   refine Round.align_eval (o := 11472) (k := 5) (b := c.l) (sz := 74480) rfl rfl (by decide) ?_
   have h := he.l_ok
   have : (c.l + BitVec.ofNat 64 11472).toNat = c.l.toNat + 11472 := by

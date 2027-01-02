@@ -153,7 +153,7 @@ path = "../common"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "41c3a69e09d83b608229ec3c0697fa287ef9664c"
+rev = "3a2d969568dfb26dd1fc6ab26dd5eb062a91a9f6"
 
 [[require]]
 name = "mathlib"
@@ -993,4 +993,4 @@ globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "
 [[lean_lib]]
 name = "ProverAsmP03"
 roots = []
-globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03.StartHost", "ProverAsm.P03.TlsLayout", "ProverAsm.P03.StartA1", "ProverAsm.P03Rec.+"]
+globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03.StartHost", "ProverAsm.P03.TlsLayout", "ProverAsm.P03.StartA1", "ProverAsm.P03.HostImage", "ProverAsm.P03Rec.+"]

@@ -42,7 +42,7 @@ theorem lt32_of_word4 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 4 
     v < 2 ^ 32 := lt_of_lt_of_eq (wordAt_lt h) (by norm_num)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **BL's second-range test** (`.LBB520_827`): BL not `1` exactly when the cell is in the
 second own range `[lo, hi)`. -/

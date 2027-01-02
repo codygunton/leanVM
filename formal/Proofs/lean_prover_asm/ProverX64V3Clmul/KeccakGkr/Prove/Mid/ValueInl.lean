@@ -67,7 +67,7 @@ def IW (c : Call) (g : Nat → BitVec 64) (q : BitVec 64) : Prop :=
   InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q ∨ (∃ o ∈ [32, 40, 72, 88], InRange (c.base + BitVec.ofNat 64 o) 8 q) ∨ InRange (g 131) 56 q
 
 /-- **The memory along the path**, from the head's `d0`: changed only at `IN_TASK`, which is set, and in `IW`; `TOPOLOGY`'s count in its slot. -/
-structure IMem [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d0 d : DataMem) : Prop where
+structure IMem [Host] (c : Call) (g : Nat → BitVec 64) (d0 d : DataMem) : Prop where
   kept : Kept d0 d
   same : SameOutside d0 d fun q ↦ q = c.X.it ∨ IW c g q
   it : d.get? c.X.it = some 1
@@ -164,7 +164,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **The accumulator's words after a step**: the product added. -/
 theorem acc_eval {u : F192Unreduced} {a b : F192} (h15 : E.regs .r15 = qOf u 0) (h8 : E.regs .r8 = qOf u 1)
@@ -394,7 +394,7 @@ theorem sumR (ht : t < nM c) : Rg c g st0.data.dmem (g 82 + BitVec.ofNat 64 (48 
 end Site
 
 /-- The steps of a walk are the machine's. -/
-theorem tr1 : ∀ s P, step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe s P → step1 Host.exe s P := fun _ _ h ↦ LibcWitness.allIn_all (step1Acc_iff.mp h)
+theorem tr1 : ∀ s P, step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe s P → Eventually (step1 Host.exe) P s := fun _ _ h ↦ .one (LibcWitness.allIn_all (step1Acc_iff.mp h))
 
 omit [Host] in
 theorem hv4 (j : Nat) (hj : j < 4) : 64 * j < AvxWidth.W512.bits := by show 64 * j < 512; omega

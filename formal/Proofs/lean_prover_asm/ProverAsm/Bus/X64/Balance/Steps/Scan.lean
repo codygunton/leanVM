@@ -338,7 +338,7 @@ theorem left_sub88 {n i : Nat} (hi : i < n) :
   omega
 
 /-- **Block `i`'s `kappa` and `rows`**, read through a region at it. -/
-theorem kr_load [Kraken.Labels] {L : List (BitVec 64 × Nat)} {env : Env} {p : BitVec 64} {ks : List (Nat × Nat)}
+theorem kr_load [Host] {L : List (BitVec 64 × Nat)} {env : Env} {p : BitVec 64} {ks : List (Nat × Nat)}
     {i j : Nat} (hsc : Scan L env.mem0 p ks j) (hi : i < ks.length) {r : Nat} (hb : env.base r = off p (88 * i)) :
     env.load r 40 8 = BitVec.ofNat 64 (ks.getD i (0, 0)).1 ∧ env.load r 48 8 = BitVec.ofNat 64 (ks.getD i (0, 0)).2 :=
         by

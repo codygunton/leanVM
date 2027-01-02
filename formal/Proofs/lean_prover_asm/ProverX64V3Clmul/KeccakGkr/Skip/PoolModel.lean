@@ -66,7 +66,7 @@ theorem after_weights (M : SkipModel) (ks : List Claim) : (M.after ks).1.weights
 theorem after_append (M : SkipModel) (ks : List Claim) (c : Claim) : M.after (ks ++ [c]) = M.claim (M.after ks) c := by simp [SkipModel.after]
 
 section
-variable [Kraken.Labels] {E : SkipEnv} {w : Nat} {d : DataMem} {ws : Array (ℕ → BitVec 64)} {a b : SkipBlock × (ℕ → ℕ → BitVec 64)}
+variable [Host] {E : SkipEnv} {w : Nat} {d : DataMem} {ws : Array (ℕ → BitVec 64)} {a b : SkipBlock × (ℕ → ℕ → BitVec 64)}
 
 theorem SlotHolds.same (ha : SlotHolds E w a d) (hb : SlotHolds E w b d) (h1 : a.1.weights = (SkipBlock.new ws).weights) (h2 : b.1.weights = (SkipBlock.new ws).weights) :
     Alike ws a b := ⟨h1, h2, fun i hi t ht ↦ BitVec.eq_of_toNat_eq ((ha.tot i hi t ht).2.symm.trans (hb.tot i hi t ht).2)⟩

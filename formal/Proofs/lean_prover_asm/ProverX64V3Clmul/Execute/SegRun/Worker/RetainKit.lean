@@ -81,7 +81,7 @@ theorem sv_sig {σ ch : List (Nat × Sym)} (h : SigIs σ ch = true) (j : Nat) :
     simp only [sv, this, Option.getD_some]
 
 section
-variable [Kraken.Labels] {σ ch : List (Nat × Sym)} {E : Env}
+variable [Host] {σ ch : List (Nat × Sym)} {E : Env}
 
 theorem gOf_sig (h : SigIs σ ch = true) (j : Nat) :
     gOf σ E j = ((ch.lookup j).getD (.var j)).eval E := by
@@ -158,7 +158,7 @@ theorem win_of (hrs : B.rs = entryRs ++ envRs ++ [(32, 24)] ++ win) {g : Nat →
 end
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- **A loop cut's first sixteen regions are clean**, of positive size, none of their bytes outer
 memory: the head's and the page pointers' `Vec`. -/
@@ -177,7 +177,7 @@ theorem rt_clean (he : c.Entry) {B : Cut2} {win : List (Nat × Nat)}
     rw [hg.pv]
     exact ⟨he.read_clean Call.pv_mem, by decide, fun i hi ↦ he.read_out Call.pv_mem hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A range of bytes within a block. -/
 theorem within_noWrap {b : BitVec 64} {n : Nat} {q : Region} (hnw : NoWrap q.1 q.2)
     (hw : Within b n q) : NoWrap b n := by
@@ -185,7 +185,7 @@ theorem within_noWrap {b : BitVec 64} {n : Nat} {q : Region} (hnw : NoWrap q.1 q
   unfold NoWrap at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges, one of whose bytes all satisfy `P`, the other's none, are apart. -/
 theorem apart_of_pred {P : BitVec 64 → Prop} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
     (hn2 : 0 < n2) (h : ∀ i < n, P (b + BitVec.ofNat 64 i))
@@ -234,7 +234,7 @@ theorem fresh_blk (he : c.Entry) {B : Cut2} {win : List (Nat × Nat)}
     · exact .inl (.inl (.inl h))
     · exact .inr (Option.isNone_iff_eq_none.mp h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A loop leaf's writes**: the frame's, or bytes of the windows (regions from 16), all within
 the block `q`. -/
 theorem lim_blk [Host] {A : Cut2} (hdir : A.dirty = lim0) {k : Nat} {g : Nat → BitVec 64}
@@ -260,7 +260,7 @@ theorem lim_blk [Host] {A : Cut2} (hdir : A.dirty = lim0) {k : Nat} {g : Nat →
     rw [inRange_iff hnw]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A loop leaf's writes are covered** at the next loop cut: the frame's by its dirty range, the
 block's by the heap. -/
 theorem cov_blk [Host] {A B : Cut2} (hAd : A.dirty = lim0) (hBd : B.dirty = lim0) {k : Nat}
@@ -376,7 +376,7 @@ end
 /-! ## The loops' conditions -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **`test r16, r16`; `je`**: the low 16 bits of `x` are zero. -/
 theorem cond_eq16 {x : Sym} {bb : Bool}

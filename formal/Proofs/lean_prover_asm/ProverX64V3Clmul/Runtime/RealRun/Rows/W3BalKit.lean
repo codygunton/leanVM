@@ -215,13 +215,13 @@ def balanceArgsOf (s : Stop) (a : BalanceArgs) : BalanceArgs :=
 
 /-- `apart` by its parts for the chosen `σ`, `S` bytes of stack and the entry's regions `rs`: the inputs off `rs`, none of the runtime's, off
 the stack and the return address (`scratchRet`), mapped. -/
-def balApartParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : List (String × Bool) :=
+def balApartParts [Host] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : List (String × Bool) :=
   let I := balInputs s
   [("off the entry's regions", regionsApartB I rs), ("none of the runtime's", I.all fun r ↦ notOwnedB R s r.1 r.2),
    (s!"off the stack (S {S})", offStackB s S I), ("mapped", I.all fun r ↦ mappedAtB s r.1 r.2)]
 
 /-- The inputs that `balApartParts` rejects, for a failure's text. -/
-def balApartText [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : String :=
+def balApartText [Host] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : String :=
   let bad := (balInputs s).filter fun r ↦ !(regionsApartB [r] rs && notOwnedB R s r.1 r.2 && offStackB s S [r] && mappedAtB s r.1 r.2)
   s!"{bad.length} of {(balInputs s).length} input regions: {(bad.take 6).map fun r ↦ (r.1.toNat, r.2)}"
 

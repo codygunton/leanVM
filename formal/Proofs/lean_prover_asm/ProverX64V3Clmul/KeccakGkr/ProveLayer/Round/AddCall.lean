@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- **What `Round::add` reads**: its arguments in registers, the `Round`, the rows' slices, the weight, its constants, the sums. -/
-structure AddData [Kraken.Labels] (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ) (sums : Fin 8 → ℕ → ℕ) (eq : F192) (m : MachineData) : Prop where
+structure AddData [Host] (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs) (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ) (sums : Fin 8 → ℕ → ℕ) (eq : F192) (m : MachineData) : Prop where
   regs : reg m .rdi = A.rd ∧ reg m .rsi = A.sp ∧ reg m .rdx = A.rows ∧ reg m .rcx = A.ep
   round : UsizeAt m.dmem (A.rd + 32#64) A.wp.toNat ∧ UsizeAt m.dmem (A.rd + 40#64) (9 * width) ∧ UsizeAt m.dmem (A.rd + 56#64) A.cp.toNat ∧ UsizeAt m.dmem (A.rd + 64#64) (3 * width) ∧
     UsizeAt m.dmem (A.rd + 72#64) A.fp.toNat
@@ -40,7 +40,7 @@ structure AddData [Kraken.Labels] (A : Args) (F : PowerField) (tb : ℕ → ℕ 
   sums : WordsAt m.dmem A.sp 72 fun n ↦ sums ⟨n / 9 % 8, Nat.mod_lt _ (by decide)⟩ (n % 9)
 
 /-- A region that the callee reads: each byte is one that a stretch keeps, or one of the frame's off the sums. -/
-def ReadR [Kraken.Labels] (c : LCall) (σ : RtState) (d : DataMem) (os : Nat) (r : Region) : Prop :=
+def ReadR [Host] (c : LCall) (σ : RtState) (d : DataMem) (os : Nat) (r : Region) : Prop :=
   0 < r.2 ∧ NoWrap r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → Keep c σ d q ∨ ∃ j, 16 ≤ j ∧ j < 74480 ∧ (j < os ∨ os + 576 ≤ j) ∧ q = c.l + BitVec.ofNat 64 j
 
 end

@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **`PNR`, the function holding `ex` besides.** -/
 def PNRx (cj w : Nat) (ex : List HeapBlock) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -51,7 +51,7 @@ def PNRx (cj w : Nat) (ex : List HeapBlock) (g : Nat → BitVec 64) (d : Machine
 
 /-- **`malloc` returned** (`NM`): a block `g 96`, unless `0`, held. -/
 def PNM (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 96 ≠ 0 → PNRx rt r cj w [(g 96, 464)] g d
+  (g 96 ≠ 0 → PNRx rt r cj w [(g 96, 464)] g d) ∧ (g 96 = 0 → Host.refuses)
 
 /-- **The new root's block** (`NB`): `g 96`, not `0`, held. -/
 def PNB (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -60,7 +60,7 @@ def PNB (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 theorem pnrx_of_pnr {cj w : Nat} {g : Nat → BitVec 64} {d : MachineData}
     (h : PNR rt r cj w g d) : PNRx rt r cj w [] g d := by
@@ -185,7 +185,7 @@ theorem nc_nm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
     exact ProverAsm.Bus.X64.BTree.inRange_off (by omega) (by simp only at hnw; omega)
   refine Eventually.bind (malloc_call (A := NC) (B := NM) (σc := []) (j := 96) (p := 13)
     (n := 464) (P' := PNM rt r cj w) hr hS hSc hmal hA hb rfl rfl hext hm hpc (by decide) (by decide)
-    rdi_NC rsp_NC ww_NC ok_NCM cov_NCM (by decide) rfl rfl fun d2 hb2 hag => ?_)
+    rdi_NC rsp_NC ww_NC ok_NCM cov_NCM (by decide) rfl rfl fun d2 hb2 hag hrf => ⟨?_, hrf⟩)
     fun st2 hA2 => .done _ ⟨_, hA2⟩
   intro h96
   let g' := gC [] [(.rax, 96)] [] (NC.envAt r.k g st.data) d2

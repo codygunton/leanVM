@@ -46,7 +46,7 @@ structure PHeld [Host] (c : Ctx) (it : BitVec 64) (w : WalkState GPow) (es : Lis
 
 /-- **A window of a live block** for a template: data memory, not wrapping, apart from the base's regions, outer
 memory. -/
-structure WinS [Kraken.Labels] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop where
+structure WinS [Host] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop where
   map : Mapped d b n
   noWrap : NoWrap b n
   apart : ∀ r ∈ Top.baseRegions c, Apart b n r.1 r.2

@@ -78,7 +78,7 @@ theorem step_divW [Host] {C : WConf} {env : Env} {S : SState} {m : MachineData} 
     (hk : [divDir w r].IsInfixAt Host.prog k) (hm : Match env S m) (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (m.regs.get64 r) ≠ 0)
     {i j : Nat} (hq : env.vars i = udivW w (m.regs.get64 .rax) (m.regs.get64 r)) (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
     Eventually C.tr (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data) ⟨m, Host.addrOf k⟩ :=
-  Eventually.of_imp C.lift (step_divAcc hw hk hm hrdx hb hq hrm)
+  (step_divAcc hw hk hm hrdx hb hq hrm).thenR C.lift fun _ h ↦ .done _ h
 
 end
 

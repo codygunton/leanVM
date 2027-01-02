@@ -54,7 +54,7 @@ def gtC (e : Sym) : SBool :=
 def stackC (h : Nat) : SBool := (SBool.cmp .eq .W32 (.load h 12 4) (.lit 1)).not
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem gtC_eval {e : Sym} {a : Nat} (h : e.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 64) :
     (gtC e).eval env = decide (maxCells < a) := by

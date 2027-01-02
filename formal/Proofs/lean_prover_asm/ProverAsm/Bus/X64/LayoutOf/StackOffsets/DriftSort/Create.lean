@@ -36,14 +36,14 @@ theorem frameCut_q1r : FrameCut q1r := ⟨rfl, fun q hq => by simpa [q1r, mcut] 
 
 /-- **The facts at `f`**, `find_existing_run` from the rest's first two words: the loop's state, the
 rest at least two words and the good run's length, the run's start (ghost 28) at the rest. -/
-def PF [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PF [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ ∃ W R rs ds, Loop m0 sizes xs eager W R rs ds (g 25).toNat d.dmem ∧
     (g 23).toNat = W.length ∧ (g 24).toNat = R.length ∧ 2 ≤ R.length ∧ (g 27).toNat ≤ R.length ∧
     (g 26).toNat = rs.length ∧ g 28 = reg m0 .rdi + BitVec.ofNat 64 (8 * W.length)
 
 /-- **The facts at `q1r`**, after the eager `quicksort` of the rest's first `|Z|` words (ghost 34). -/
-def PQ1r [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PQ1r [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ ∃ W Z R rs ds,
     Loop m0 sizes xs eager W (keySort sizes Z ++ R) rs ds (g 25).toNat d.dmem ∧
@@ -64,7 +64,7 @@ theorem sorted32 : ∀ n ≤ 32, (BinOp.apply .add .W64 (BinOp.apply .mul .W64 (
   decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `min a b`, as the code computes it. -/
 theorem min_eval {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
@@ -83,7 +83,7 @@ theorem addr_eval {a i : Sym} {b : BitVec 64} {n : Nat} (ha : a.eval E = b) (hi 
   rw [ha, hi]
   simp only [BinOp.apply, low_W64, ext_W64, Sort4.ofNat_mul8]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The eager byte, R8's low byte, is zero. -/
 theorem eagerB_eq (x : BitVec 64) :
     CmpOp.apply .eq .W8 (UnOp.apply (.bytes 0 1) .W64 (UnOp.apply .trunc .W32 x)) (BitVec.ofNat 64 0) =

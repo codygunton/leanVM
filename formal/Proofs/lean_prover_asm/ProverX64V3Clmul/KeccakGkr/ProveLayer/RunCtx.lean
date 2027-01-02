@@ -30,14 +30,14 @@ open ProverX64V3Clmul.KeccakGkr.Rows (lf)
 def LCall.l (c : LCall) : BitVec 64 := lf c.m0 0 - 16#64
 
 /-- **The dispatch kit's context** of the call: the runtime, the dispatch's parameters, the frame, the callees' stack below it. -/
-def LCall.dc [Kraken.Labels] (c : LCall) : DispCtx :=
+def LCall.dc [Host] (c : LCall) : DispCtx :=
   ⟨c.rt, ⟨c.X.T, c.X.p, c.X.wp, c.X.it, c.X.cell, c.X.w0, c.X.tbs, c.X.off⟩, c.l, c.lo, c.l.toNat - c.lo.toNat + 8⟩
 
 /-- **The call's stack has `n` bytes for a callee**, below the frame, the pushed registers and the alignment. -/
 def Fits (c : LCall) (n : Nat) : Prop := n + 74552 ≤ c.N
 
 /-- **The bytes that a stretch keeps**: data memory, but the stack's and the runtime's. -/
-def Keep [Kraken.Labels] (c : LCall) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop := (d.get? q).isSome ∧ ¬σ.own q ∧ ¬skipK.Stk c.dc q
+def Keep [Host] (c : LCall) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop := (d.get? q).isSome ∧ ¬σ.own q ∧ ¬skipK.Stk c.dc q
 
 end
 
@@ -67,7 +67,7 @@ theorem lf_eq (c : LCall) (o : Nat) : lf c.m0 o = c.l + BitVec.ofNat 64 (o + 16)
   rw [BitVec.ofNat_add]
   bv_omega
 
-variable [Kraken.Labels] {c : LCall}
+variable [Host] {c : LCall}
 
 /-- **The frame's place**: its base a multiple of `16`, its `74480` bytes `56` or `72` below the entry's RSP. -/
 theorem LEntry.l_ok (he : LEntry c) : c.l.toNat % 16 = 0 ∧ (c.l.toNat + 16) % 32 = 0 ∧ c.l.toNat + 74536 ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat ≤ c.l.toNat + 74552 := by

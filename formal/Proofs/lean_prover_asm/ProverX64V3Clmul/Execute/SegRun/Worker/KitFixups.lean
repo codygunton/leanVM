@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Kit
 @[expose] public section
 
 /-- **A heap's output's fixups and what they read.** -/
-theorem heapAt_fixups [Kraken.Labels] {ro : List Region} {d : DataMem} {o : BitVec 64} {r : Run}
+theorem heapAt_fixups [Host] {ro : List Region} {d : DataMem} {o : BitVec 64} {r : Run}
     {g : Segment} {ks : Array KeccakState} {bl : List Region}
     (H : HeapAt ro d o (o + 288#64) (o + 560#64) r g ks bl)
     (hlow : ∀ b ∈ bl, b.1.toNat + b.2 < 2 ^ 64) (hF : SegFixOk g) :

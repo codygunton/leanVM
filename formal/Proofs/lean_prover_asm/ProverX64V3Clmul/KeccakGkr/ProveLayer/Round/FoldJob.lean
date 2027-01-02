@@ -75,7 +75,7 @@ def foldSP (a : LayerArgs) (i : Nat) (x : LayerState) (ch : E) (tw : TailStateW)
   passM (basisAt x.s) x.s (roundData a x.s) a.X.T (nextL tw.layout (tw.bound ++ [ch])) padsW (a.claim.point.drop (i + 2)) fun _ _ _ _ ↦ 0
 
 /-- **What the two dispatches of the rounds need of the linked file** besides the entry's facts. -/
-structure PassFile [Kraken.Labels] (c : LCall) : Prop where
+structure PassFile [Host] (c : LCall) : Prop where
   free : ImgFree c
   idx : WordAt c.m0.dmem (addrOf workerIdTlsIndexLabel + 8#64) 8 0
   foldN : NoWrap (addrOf ProveLayer.foldK.vt) (vtableCall + 8)
@@ -85,18 +85,18 @@ structure PassFile [Kraken.Labels] (c : LCall) : Prop where
 def okFr (K : DispSite) (o n : Nat) : Bool := decide (o + 16 + n ≤ 74480) && K.slots.all fun s ↦ decide (o + 16 + n ≤ s.1) || decide (s.1 + s.2.1 ≤ o + 16)
 
 /-- **Where a byte that the fold reads is.** -/
-def FoldAt [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (ch : E) (tw : TailStateW) (pw eb : BitVec 64) (q : BitVec 64) : Prop :=
+def FoldAt [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (ch : E) (tw : TailStateW) (pw eb : BitVec 64) (q : BitVec 64) : Prop :=
   (∃ o n, okFr ProveLayer.foldK o n = true ∧ InRange (lf m0 o) n q) ∨ BlB (foldBl a i P ch tw pw eb) q ∨ InRange a.pads.1 (8 * a.pads.2) q ∨ InRange (half a h).1 (8 * (half a h).2) q ∨ RoB (a.call rt S m0) q
 
 end
 
 public section
 
-theorem foldFit [Kraken.Labels] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.foldK := ⟨rfl, by decide, by decide +kernel, F.foldN⟩
-theorem tabFit [Kraken.Labels] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.tabK := ⟨rfl, by decide, by decide +kernel, F.tabN⟩
+theorem foldFit [Host] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.foldK := ⟨rfl, by decide, by decide +kernel, F.foldN⟩
+theorem tabFit [Host] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.tabK := ⟨rfl, by decide, by decide +kernel, F.tabN⟩
 
 section
-variable [Kraken.Labels] {K : DispSite} {c : LCall} {bl : List Region} {q : BitVec 64}
+variable [Host] {K : DispSite} {c : LCall} {bl : List Region} {q : BitVec 64}
 
 /-- A byte of such a range is one of the site's. -/
 theorem okFr_site {o n : Nat} (h : okFr K o n = true) (hq : InRange (lf c.m0 o) n q) : SiteG K c bl q := by

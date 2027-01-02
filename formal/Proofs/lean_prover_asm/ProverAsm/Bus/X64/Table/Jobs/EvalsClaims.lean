@@ -122,12 +122,12 @@ theorem evals_go (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.Closure0Closur
     obtain ⟨t1, t2⟩ := mem_tasksOf.1 ht
     refine bytesAt_agree (q5 t t1 (by omega)) fun i hi ↦ hs.rd _ (.inr (.inl ⟨t, ht, inRange_ofNat ?_ (by decide)⟩))
     rwa [toBytes_length] at hi
-  · have := FailAt.lift (calls := evalsCalls km kp) hs' hs hf fun st d h ↦ by
+  · have := FailAt.lift (calls := evalsCalls km kp) hs' hs hf (fun st d h ↦ by
       have hx := mleSites_exit hs' h
       have e : ∀ {s : LibSite}, s ∈ mleSites km kp → ∀ {st}, VecExit st → s.exit st := fun {s} hs {st} h ↦ by
         simp only [mleSites, ProverX64V3Clmul.Mle.PackedEq.packedSites, List.mem_cons, List.not_mem_nil, or_false] at hs
         rcases hs with rfl | rfl | rfl | rfl <;> exact h
-      exact e hs' hx
+      exact e hs' hx) fun _ h ↦ (mleSites_exit hs' h).2.2
     rw [eR] at this
     exact this.monoR fun st h ↦ .inl (hst st h)
 

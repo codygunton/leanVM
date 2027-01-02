@@ -58,7 +58,7 @@ theorem first_ctz (hb : ∀ q, R.testBit q = (decide (q < 16) && decide (0x80 �
       rw [h4]
       rfl
 
-variable [Kraken.Labels] {E : Env} {r : Nat}
+variable [Host] {E : Env} {r : Nat}
 
 theorem spS_lt : ((spS r).eval E).toNat < 2 ^ 16 := by
   refine Nat.lt_pow_two_of_testBit _ fun i hi ↦ ?_

@@ -36,7 +36,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The two lengths as the walk from `c0` reads them**: the environment's words are those at `m0`. -/
 def LengthsIn (m0 : MachineData) (env : Env) : Prop :=

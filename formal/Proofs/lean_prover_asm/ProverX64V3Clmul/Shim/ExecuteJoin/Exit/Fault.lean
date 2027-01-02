@@ -245,7 +245,7 @@ theorem Now.faultBlocks (S : Start c σ1 m1 all X) (hp : Placed ec k) {σ : RtSt
 
 omit [Host] in
 /-- The status's four bytes. -/
-theorem status_word [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m) {b : BitVec 64} (hb : env.regions[0]? = some (b, 976)) (hi : i < 10) (hv : stSym.eval env = BitVec.ofNat 64 (32 + i)) (hw : ∀ j < 4, findWrite 0 (16 + j) S'.mem = some (stSym, j)) :
+theorem status_word [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m) {b : BitVec 64} (hb : env.regions[0]? = some (b, 976)) (hi : i < 10) (hv : stSym.eval env = BitVec.ofNat 64 (32 + i)) (hw : ∀ j < 4, findWrite 0 (16 + j) S'.mem = some (stSym, j)) :
     wordOf m.dmem (b + BitVec.ofNat 64 16) 4 = 32 + i := by
   have h := hm.bytesAt_write hb (show 16 + 4 ≤ 976 by decide) hw
   rw [hv] at h

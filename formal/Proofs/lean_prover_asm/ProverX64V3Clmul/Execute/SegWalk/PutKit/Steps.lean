@@ -61,12 +61,12 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem strip_eval (c : SBool) : xor ((strip c).1.eval env) (strip c).2 = c.eval env := by
   cases c <;> simp [strip, SBool.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allOf_mem {α : Type} {P : α → Prop} : ∀ {l : List α} {a : α}, AllOf P l → a ∈ l → P a
   | _ :: _, _, h, .head _ => h.1
   | _ :: _, _, h, .tail _ hm => allOf_mem h.2 hm
@@ -183,7 +183,7 @@ end
 public section
 
 /-- **`ensure`'s new `used`** from `t + 1` (`x`), below `2^64`: `max used (t + 1)`. -/
-theorem usedS_eval [Kraken.Labels] {env : Env} {x : Sym} {t u : Nat}
+theorem usedS_eval [Host] {env : Env} {x : Sym} {t u : Nat}
     (hx : x.eval env = BitVec.ofNat 64 (t + 1)) (h44 : env.vars 44 = BitVec.ofNat 64 u)
     (hc : t + 1 < 2 ^ 64) (hu : u < 2 ^ 64) :
     (usedS x).eval env = BitVec.ofNat 64 (max u (t + 1)) := by
@@ -198,7 +198,7 @@ theorem usedS_eval [Kraken.Labels] {env : Env} {x : Sym} {t u : Nat}
     · simp [h1, h2, Nat.max_eq_right (by omega : u ≤ t + 1)]
 
 /-- **`ensure`'s new `used`**, the cell `t` below `2^32`: `max used (t + 1)`. -/
-theorem usedT_eval [Kraken.Labels] {env : Env} {e : Sym} {t u : Nat}
+theorem usedT_eval [Host] {env : Env} {e : Sym} {t u : Nat}
     (he : e.eval env = BitVec.ofNat 64 t) (h44 : env.vars 44 = BitVec.ofNat 64 u)
     (ht : t < 2 ^ 32) (hu : u < 2 ^ 64) :
     (usedT e).eval env = BitVec.ofNat 64 (max u (t + 1)) := by

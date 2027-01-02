@@ -43,7 +43,7 @@ def completeWr (c : Call) (q : BitVec 64) : Prop :=
 
 /-- **What `complete` reads**: what it writes, the builder up to its `OnceLock`, the counters' outer box, the tables
 and `memcpy`'s GOT slot. -/
-def completeRd [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop :=
+def completeRd [Host] (c : Call) (q : BitVec 64) : Prop :=
   completeWr c q ∨ InRange c.p 288 q ∨ InRange c.up (16 * c.ups.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 
@@ -59,7 +59,7 @@ def nodeWr (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   scratchRet c.m0 c.S q ∨ Nd q
 
 /-- What `complete` reads, with `Nd` for the nodes' bytes: `completeRd c` for the whole buffer. -/
-def nodeRd [Kraken.Labels] (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def nodeRd [Host] (c : Call) (Nd : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   nodeWr c Nd q ∨ InRange c.p 288 q ∨ InRange c.up (16 * c.ups.length) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
 
@@ -68,7 +68,7 @@ variable [Host] {c : Call}
 
 /-- A step relation `tr` that takes every step reading only `nodeRd c Nd` and writing only `nodeWr c Nd`. -/
 abbrev LiftN (c : Call) (Nd : BitVec 64 → Prop) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
-  ∀ s P, step1Acc (nodeRd c Nd) (nodeWr c Nd) Host.exe s P → tr s P
+  ∀ s P, step1Acc (nodeRd c Nd) (nodeWr c Nd) Host.exe s P → Eventually tr P s
 
 /-- `hash_many_from_state_uninit`'s contract under `tr`, called within `nodeRd c Nd` and `nodeWr c Nd`. -/
 def HashManyN (rt : Runtime) (c : Call) (Nd : BitVec 64 → Prop) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
@@ -80,7 +80,7 @@ def HashManyN (rt : Runtime) (c : Call) (Nd : BitVec 64 → Prop) (tr : MachineS
 /-- `step0In` within sets holding `nodeRd c Nd` and `nodeWr c Nd` takes every step within them. -/
 theorem lift_step0InN {rt : Runtime} {Nd Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, nodeRd c Nd q → Rd q)
     (hWr : ∀ q, nodeWr c Nd q → Wr q) : LiftN c Nd (step0In Host.exe rt Rd Wr) :=
-  fun _ _ h ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
+  fun _ _ h ↦ .single (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- `hash_many_from_state_uninit`'s confined contract is its contract under `step0In` within such sets, for calls
 whose fixed bytes are those of a runtime `rtD` that fixes each byte the step's runtime `rt` does (`hfix`). -/
@@ -92,7 +92,7 @@ theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toN {rt rtD : Runtime} {Nd Rd
 
 /-- A step relation `tr` that takes every step reading only `completeRd c` and writing only `completeWr c`. -/
 abbrev Lift (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
-  ∀ s P, step1Acc (completeRd c) (completeWr c) Host.exe s P → tr s P
+  ∀ s P, step1Acc (completeRd c) (completeWr c) Host.exe s P → Eventually tr P s
 
 /-- **`hash_many_from_state_uninit`'s contract under `tr`**, called within `complete`'s accesses. -/
 def HashManyR (rt : Runtime) (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
@@ -102,12 +102,12 @@ def HashManyR (rt : Runtime) (c : Call) (tr : MachineState → (MachineState →
     (HashManyPost c.S0)
 
 /-- `step1` takes every step within `complete`'s accesses. -/
-theorem lift_step1 : Lift c (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.all h
+theorem lift_step1 : Lift c (step1 Host.exe) := fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h
 
 /-- `step0In` within sets holding `complete`'s accesses takes every step within them. -/
 theorem lift_step0In {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, completeRd c q → Rd q)
     (hWr : ∀ q, completeWr c q → Wr q) : Lift c (step0In Host.exe rt Rd Wr) :=
-  fun _ _ h ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
+  fun _ _ h ↦ .single (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
 
 /-- `hash_many_from_state_uninit`'s contract is its contract under `step1`. -/
 theorem _root_.ProverAsm.Statement.Keccak.HashManySpec.toR {rt : Runtime} (h : HashManySpec rt c.S0) :

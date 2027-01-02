@@ -23,7 +23,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 @[expose] public section
 
 /-- **The first `i` rows of the quad picked**, in R9, R10, R11. -/
-structure Picked [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i : Nat) (m : MachineData) : Prop extends QuadSt x T a v t m where
+structure Picked [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i : Nat) (m : MachineData) : Prop extends QuadSt x T a v t m where
   r8 : reg m .r8 = x.E.pads
   rsi : reg m .rsi = BitVec.ofNat 64 x.E.nPads
   rdi : reg m .rdi = x.R.rd
@@ -35,7 +35,7 @@ structure Picked [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fi
 def pickRegs (i : Nat) : List Reg64 := [.rbx, .r14, .r15, .rcx, .r8, .rsi, .rdi] ++ [Reg64.r9, .r10, .r11].take i
 
 /-- **The quad picked** (587): the rows' addresses in R9, R10, R11, RAX. -/
-structure Quad [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
+structure Quad [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
   rdi : reg m .rdi = x.R.rd
   r9 : reg m .r9 = qPtr x a t 0
   r10 : reg m .r10 = qPtr x a t 1
@@ -57,8 +57,7 @@ public section
 
 variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t i : Nat}
 
-omit [Host] in
-theorem Picked.keep [Kraken.Labels] (hx : TOk x P W T slots dst) (ht : t < x.c.stop) (hi : i ≤ 3) {m m' : MachineData} (h : Picked x T a v t i m) (h0 : At x a (lBlk x T a t) v t m')
+theorem Picked.keep (hx : TOk x P W T slots dst) (ht : t < x.c.stop) (hi : i ≤ 3) {m m' : MachineData} (h : Picked x T a v t i m) (h0 : At x a (lBlk x T a t) v t m')
     (h3 : ∀ q, m'.dmem.get? q = m.dmem.get? q) (h4 : ∀ r ∈ pickRegs i, reg m' r = reg m r) : Picked x T a v t i m' := by
   have c : ∀ r ∈ [Reg64.rbx, .r14, .r15, .rcx, .r8, .rsi, .rdi], reg m' r = reg m r := fun r hr ↦ h4 r (List.mem_append_left _ hr)
   refine ⟨⟨⟨h0, h.buf.agree hx.toOk (hx.task ht).2.2.1 fun q _ ↦ h3 q, (c _ (by simp)).trans h.rbx, (c _ (by simp)).trans h.r14, (c _ (by simp)).trans h.r15⟩, (c _ (by simp)).trans h.rcx⟩,
@@ -66,9 +65,8 @@ theorem Picked.keep [Kraken.Labels] (hx : TOk x P W T slots dst) (ht : t < x.c.s
     fun h' ↦ (h4 _ ?_).trans (h.r11 h')⟩
   all_goals interval_cases i <;> simp_all [pickRegs]
 
-omit [Host] in
 /-- **The padding row of the task's segment is there.** -/
-theorem TOk.pad [Kraken.Labels] (hx : TOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.seg t + 4800 ≤ x.E.nPads ∧ x.E.nPads < 2 ^ 64 := by
+theorem TOk.pad (hx : TOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.seg t + 4800 ≤ x.E.nPads ∧ x.E.nPads < 2 ^ 64 := by
   have h1 := (hx.toOk.task ht).1
   have h2 : 4800 * x.M.segments ≤ x.E.nPads := hx.inp.lens.1
   have h3 : x.E.pads.toNat + 8 * x.E.nPads ≤ 2 ^ 64 := hx.inp.noWrap.2.2.2.2.2.2.2.2.2.2.2.2.1

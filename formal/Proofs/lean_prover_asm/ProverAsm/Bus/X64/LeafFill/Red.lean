@@ -69,7 +69,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem xe_append (l1 l2 : List Sym) : xe env (l1 ++ l2) = xe env l1 ^^^ xe env l2 := by
   induction l1 with
@@ -103,7 +103,7 @@ theorem xe_perm {l1 l2 : List Sym} (h : l1.Perm l2) : xe env l1 = xe env l2 := b
   have : LeftCommutative (α := BitVec 64) (β := BitVec 64) (· ^^^ ·) := ⟨fun a b c ↦ xor_lc a b c⟩
   exact (h.map _).foldr_eq _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shl3_8 (x : BitVec 64) : x * 8#64 = x <<< 3 := ProverX64V3Clmul.Pool.GPowers.mul8_eq x
 
 theorem red_eval {w lo hi sh : Sym} {ext : List Sym} (h : redOk w ext lo hi sh = true)
@@ -138,7 +138,7 @@ theorem red_eval {w lo hi sh : Sym} {ext : List Sym} (h : redOk w ext lo hi sh =
   · exact key hd2 (hz2 _) (ht1 _) h
   · exact key hd2 (hz2 _) (ht2 _) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nib_lt (x : BitVec 64) : (x >>> 60).toNat < 16 := by
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; omega
 
@@ -175,7 +175,7 @@ theorem hi64_eval (a b : Sym) : (hi64 a b).eval env = ph (a.eval env) (b.eval en
 /-- The word product's table as a vector. -/
 def tabVecG : BitVec 128 := BitVec.ofNat 128 (tabG0 + tabG1 * 2 ^ 64)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabG_byte : ∀ c : Fin 16,
     lane64 (tabVecG.shuffleBytes (BitVec.ofLanes .W128 .W64 (fun _ ↦ BitVec.ofNat 64 c.val) (by decide))) 0 =
       BitVec.ofNat 64 (ProverX64V3Clmul.Pool.GPowers.spillByte c.val) := by decide +kernel

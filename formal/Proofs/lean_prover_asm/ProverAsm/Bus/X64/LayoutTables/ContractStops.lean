@@ -29,20 +29,20 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 @[expose] public section
 
 /-- **`Stp` has the entries of a failed allocation.** -/
-class TakesAlloc [Kraken.Labels] (Stp : MachineState → Prop) : Prop where
+class TakesAlloc [Host] (Stp : MachineState → Prop) : Prop where
   of_alloc : ∀ st, AllocStop st → Stp st
 
 /-- **`Stp` has every stop entry.** -/
-def Wide [Kraken.Labels] (Stp : MachineState → Prop) : Prop := ∀ st, AtStop st → Stp st
+def Wide [Host] (Stp : MachineState → Prop) : Prop := ∀ st, AtStop st → Stp st
 
 /-- `Wide Stp`, or fewer than `2 ^ 32` rows on each side. -/
-abbrev Few [Kraken.Labels] (Stp : MachineState → Prop) (lP lL : Nat) : Prop := Wide Stp ∨ lP < 2 ^ 32 ∧ lL < 2 ^ 32
+abbrev Few [Host] (Stp : MachineState → Prop) (lP lL : Nat) : Prop := Wide Stp ∨ lP < 2 ^ 32 ∧ lL < 2 ^ 32
 
-instance [Kraken.Labels] : TakesAlloc AllocStop := ⟨fun _ h ↦ h⟩
+instance [Host] : TakesAlloc AllocStop := ⟨fun _ h ↦ h⟩
 
-instance [Kraken.Labels] : TakesAlloc AtStop := ⟨fun _ h ↦ h.atStop⟩
+instance [Host] : TakesAlloc AtStop := ⟨fun _ h ↦ h.atStop⟩
 
-theorem wide_atStop [Kraken.Labels] : Wide AtStop := fun _ h ↦ h
+theorem wide_atStop [Host] : Wide AtStop := fun _ h ↦ h
 
 /-- **A leaf at a failed allocation's label**, by its label and RDI. -/
 def allocLeaf (l : Label) (S : SState) : Bool :=
@@ -50,7 +50,7 @@ def allocLeaf (l : Label) (S : SState) : Bool :=
     l == rawVecHandleErrorLabel && (S.reg .rdi == some (.lit 8) || S.reg .rdi == some (.lit 1))
 
 /-- **A leaf that calls `l` is a stop of `Stp`**: a failed allocation's label, or any stop entry for `Wide Stp`. -/
-abbrev StopLeaf [Kraken.Labels] (Stp : MachineState → Prop) (l : Label) (S : SState) : Prop :=
+abbrev StopLeaf [Host] (Stp : MachineState → Prop) (l : Label) (S : SState) : Prop :=
   allocLeaf l S = true ∨ Wide Stp ∧ l ∈ stopEntries
 
 section
@@ -99,8 +99,8 @@ public section
 
 theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_alloc [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
     {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))
-    (hm : Match env S st.data) (h : allocLeaf l S = true) : Stp st := by
-  refine TakesAlloc.of_alloc st ?_
+    (hm : Match env S st.data) (h : allocLeaf l S = true) (href : Host.refuses) : Stp st := by
+  refine TakesAlloc.of_alloc st ⟨?_, href⟩
   simp only [allocLeaf, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
   rcases h with rfl | ⟨rfl, h | h⟩
   · exact .inl hpc.1
@@ -110,10 +110,34 @@ theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_alloc [Host] {Stp : MachineState 
     show BitVec.ofNat 64 _ ≠ 0
     decide
 
+set_option hygiene false in
+/-- The refusal in the null case of the facts `hq'`, where `hz'` says that the block is null: the case is found behind the facts before it. -/
+syntax "null_dig" : tactic
+
+set_option hygiene false in
+macro_rules
+  | `(tactic| null_dig) => `(tactic| first
+    | exact (Or.resolve_right hq' fun h => h.1 hz').2.2
+    | exact (Or.resolve_right hq' fun h => h.1 hz').2
+    | exact (Or.resolve_right hq'.1 fun h => h.1 hz').2.2
+    | exact (Or.resolve_right hq'.1 fun h => h.1 hz').2
+    | (obtain ⟨_, hq'⟩ := hq'; null_dig))
+
+set_option hygiene false in
+/-- **The cause at a null block's stop**: ghost `$x` is `0` by the walk's test `$hc`, so the cut's facts `$hp` are their null case, which has the refusal. -/
+macro "null_cause " x:term ", " hc:term ", " hp:term : term => `(by
+  have hz' : $x = 0 := by
+    have hz'' := ($hc).1
+    first
+      | simpa [SBool.eval, Sym.eval, eq64, and64] using hz''
+      | (simp only [SBool.eval, Sym.eval, eq64, and64, decide_eq_true_eq, beq_iff_eq, BitVec.and_self] at hz''; exact hz'')
+  have hq' := $hp
+  null_dig)
+
 theorem _root_.NativeRustcX64.Sym.Stop.Ok.call_leaf [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {env : Env}
     {k i : Nat} {st : MachineState} {l : Label} {S : SState} (hpc : Stop.Ok env k st (.call l i))
-    (hm : Match env S st.data) (h : StopLeaf Stp l S) : Stp st :=
-  h.elim (hpc.call_alloc hm) fun ⟨hw, hl⟩ => hw _ (hpc.call_stop fun _ h => ⟨_, hl, h⟩)
+    (hm : Match env S st.data) (h : StopLeaf Stp l S) (href : Host.refuses) : Stp st :=
+  h.elim (hpc.call_alloc hm · href) fun ⟨hw, hl⟩ => hw _ (hpc.call_stop fun _ h => ⟨_, hl, h⟩)
 
 end
 

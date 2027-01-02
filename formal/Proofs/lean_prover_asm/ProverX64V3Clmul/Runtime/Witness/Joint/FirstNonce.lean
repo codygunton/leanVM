@@ -38,6 +38,7 @@ from `0` to `64`, the mask `0xf`. -/
 def mN : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20000000, rsi := 0, rdx := 0, rcx := 64, r8 := 0xf }
   dmem := dN
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem stackN_eq : rspOf mN - BitVec.ofNat 64 firstNonceStack = BitVec.ofNat 64 (0x40000008 - 2680) := by decide
 
@@ -73,9 +74,9 @@ after the 23 rounds of the first batch, at `post` with `fact mN 23`, is reached 
 theorem c202_premises : ∃ k g st, Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code k ∧ StackOk mN firstNonceStack ∧
     At2 k mN 24 Out0 H0 post (fact mN 23) g st := by
   obtain ⟨k, hk⟩ := placedS_Keccak_LanesFirstNonce
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (⟨mN, Host.addrOf k⟩ : MachineState)
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) (⟨mN, Host.addrOf k⟩ : MachineState)
   obtain ⟨j, -, g, hA⟩ := NativeRustcX64.Eventually.along_trace
-    (post_of_entry (tr := step1 Host.exe) (fun _ _ h ↦ h.all) hk preN rangeN) ht h0
+    (post_of_entry (tr := step1 Host.exe) (fun _ _ h ↦ h.step1) hk preN rangeN) ht (by rw [h0]; rfl) h0
   exact ⟨k, g, t j, hk, stackN, hA⟩
 
 /-- **C2.02 on the joint host**: its premises hold at a state after the 23 rounds, so its conclusion: the test, with

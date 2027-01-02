@@ -68,7 +68,7 @@ theorem errCallOk_spec {P : PutCode} {hl : Bool} {o : Nat} {S : SState} (h : err
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A `u32` argument the code truncates from a value `a < 2^32`. -/
 theorem u32_trunc {m : MachineData} {e : Sym} {a : Nat} (ha : a < 2 ^ 32)
@@ -79,7 +79,7 @@ theorem u32_trunc {m : MachineData} {e : Sym} {a : Nat} (ha : a < 2 ^ 32)
   simp [Sym.eval, UnOp.apply, low, ext, Width.bits, hr]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `u32` argument the code passes as a value `a < 2^32`. -/
 theorem u32_val {m : MachineData} {a : Nat} (ha : a < 2 ^ 32) (h : reg m .rdx = BitVec.ofNat 64 a) :
     u32Arg m .rdx = a := by

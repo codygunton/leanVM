@@ -5,6 +5,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Fams.Msg.Body.Defs
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
+import ProverAsm.Heavy
 
 /-! # `fold_and_message_scalar`'s task: the pair's body, walk 2o, from `c566o` to `c603o` -/
 
@@ -19,9 +20,9 @@ sym_walk w2o := run code jumpTargets [c603o.i] c566o.i c566o.S
 
 public section
 
-theorem edge2o : edgeOk2 (σAt w2o.S0 c603o 231) c566o c603o 19 w2o.S0 limM = true := by decide +kernel
+theorem edge2o : edgeOk2 (σAt w2o.S0 c603o 231) c566o c603o 19 w2o.S0 limM = true := by heavy_decide
 
-theorem facts2o : factsOk MXo (σAt w2o.S0 c603o 231) Fc566o Fc603o (fun _ _ _ => []) = true := by decide +kernel
+theorem facts2o : factsOk MXo (σAt w2o.S0 c603o 231) Fc566o Fc603o (fun _ _ _ => []) = true := by heavy_decide
 
 end
 

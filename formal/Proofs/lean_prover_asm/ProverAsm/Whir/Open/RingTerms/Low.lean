@@ -33,7 +33,7 @@ def ringLow (a : OpenArgs) : List Factor := (ringFacs a).take 10
 def lowWeights (a : OpenArgs) : Array E := extendTable #[] (ringLow a)
 
 /-- **Directive 3287**: the factors are in the block `b`, the table of the low ones at `tp`, with room for `cap`. -/
-structure AtLow [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtLow [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(tp, 24 * cap), (b, 32 * a.μ)] (activeTerms a) (openClaims a).2.1.toList ((640, cap) :: (648, tp.toNat) :: (656, 1024) :: factorWords a e pt b) m
   room : 1024 ≤ cap ∧ cap < 2 ^ 63

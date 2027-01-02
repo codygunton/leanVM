@@ -46,7 +46,7 @@ theorem k_ofBitVec (x : K) : (‚ü®UInt64.ofBitVec (BitVec.ofNat 64 x.lane.toNat)‚
     rw [UInt64.toNat_ofBitVec, BitVec.toNat_ofNat, Nat.mod_eq_of_lt l.toNat_lt]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`in_k`'s test**: the word's high lanes not both `0`. -/
 theorem notKC_eval {v : E} (h8 : env.load 5 8 8 = BitVec.ofNat 64 v.c1.lane.toNat)

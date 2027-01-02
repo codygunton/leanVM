@@ -7,6 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.BasisTermsClosure03
 public meta import ProverX64V3Clmul.Whir.LiftPatterns.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.BasisTermsClosure03
+import ProverAsm.Heavy
 
 /-!
 # `Terms::lift`'s pattern weights: the code between the cuts
@@ -94,26 +95,26 @@ public section
 
 /-! ## The edges -/
 
-theorem eE : edgeB L σE cE cH wE.S1 = true := by decide +kernel
-theorem eC : edgeB L σC cC cK wC.S0 = true := by decide +kernel
-theorem eK : edgeB L σK cK cP wK.S1 = true := by decide +kernel
-theorem ePW : edgeB L σPW cP cW wP.S0 = true := by decide +kernel
-theorem ePB : edgeB L σP cP cB wP.S1 = true := by decide +kernel
-theorem eB : edgeB L σB cB cC1 wB.S0 = true := by decide +kernel
+theorem eE : edgeB L σE cE cH wE.S1 = true := by heavy_decide
+theorem eC : edgeB L σC cC cK wC.S0 = true := by heavy_decide
+theorem eK : edgeB L σK cK cP wK.S1 = true := by heavy_decide
+theorem ePW : edgeB L σPW cP cW wP.S0 = true := by heavy_decide
+theorem ePB : edgeB L σP cP cB wP.S1 = true := by heavy_decide
+theorem eB : edgeB L σB cB cC1 wB.S0 = true := by heavy_decide
 theorem eC1 : edgeB L σC1 cC1 cM1 wC1.S4 = true := by decide +kernel
 theorem eM1L : edgeB L σM1L cM1 cL wM1.S0 = true := by decide +kernel
 theorem eM1W : edgeB L σM1W cM1 cW wM1.S1 = true := by decide +kernel
-theorem eL : edgeB L σL cL cC2 wL.S0 = true := by decide +kernel
+theorem eL : edgeB L σL cL cC2 wL.S0 = true := by heavy_decide
 theorem eC2 : edgeB L σC2 cC2 cM2 wC2.S3 = true := by decide +kernel
 theorem eM2L : edgeB L σM2L cM2 cL wM2.S0 = true := by decide +kernel
 theorem eM2W : edgeB L σM2W cM2 cW wM2.S0 = true := by decide +kernel
-theorem eWP : edgeW L σW cW cP wW.S0 8 24 = true := by decide +kernel
-theorem eWN : edgeW L [] cW cN wW.S0 8 24 = true := by decide +kernel
-theorem eNX : edgeB L [] cN cX wN.S0 = true := by decide +kernel
-theorem eNH : edgeB L σN cN cH wN.S0 = true := by decide +kernel
+theorem eWP : edgeW L σW cW cP wW.S0 8 24 = true := by heavy_decide
+theorem eWN : edgeW L [] cW cN wW.S0 8 24 = true := by heavy_decide
+theorem eNX : edgeB L [] cN cX wN.S0 = true := by heavy_decide
+theorem eNH : edgeB L σN cN cH wN.S0 = true := by heavy_decide
 
 /-- **The return.** -/
-theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by decide +kernel
+theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by heavy_decide
 
 /-! ## The words -/
 
@@ -137,7 +138,7 @@ theorem outM2L : ∀ l < 3, acEq 4 (sv σM2L (70 + l)) (outM l (.var (70 + l))) 
 theorem outM2W : ∀ l < 3, acEq 4 (sv σM2W (70 + l)) (outM l (.var (70 + l))) = true := by decide +kernel
 
 /-- **What the store writes.** -/
-theorem storeW : stored wW.S0 8 24 (fun j ↦ .var (70 + j)) = true := by decide +kernel
+theorem storeW : stored wW.S0 8 24 (fun j ↦ .var (70 + j)) = true := by heavy_decide
 
 /-! ## The chunk's bounds -/
 

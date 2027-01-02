@@ -702,7 +702,7 @@ end
 /-! ## The leaf's insertion -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The leaf where the key goes**, at `vac`'s memory `d0`: the search at the leaf `a` (30) with the keys

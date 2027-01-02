@@ -138,7 +138,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp sp' : Sponge} {σc : RtState} {d d' : MachineData} {g : Nat → BitVec 64}
 
 /-- A byte written on the stack or in the transcript's state is no byte of the transcript past its

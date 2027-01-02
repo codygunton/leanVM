@@ -40,7 +40,7 @@ structure PsKept (S : Nat) (ps : BitVec 64) (σ : RtState) (pv0 : VecHdr) (m : M
   threads : SameThreads σ σ'
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The state at the loop's head** (7687), the scalars `xs` left to append, at least one:
 

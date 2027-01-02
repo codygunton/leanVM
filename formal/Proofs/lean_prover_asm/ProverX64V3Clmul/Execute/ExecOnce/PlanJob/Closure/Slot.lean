@@ -25,12 +25,12 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 @[expose] public section
 
 /-- Before the slot's writes. -/
-def P_slot [Kraken.Labels] (c : CC) (t : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P_slot [Host] (c : CC) (t : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ hs hn ih, Cm c cur g d t hs (hn.block 24 ++ ih.block 4) ∧ g 29 = c.e.slots ∧ EndF c g d.dmem t hn ih ∧ g 48 = c.e.slot t ∧
     g 36 = BitVec.ofNat 64 (numberTask (taskHints c.ls t)).1.length
 
 /-- **The tasks before `t` done**: the blocks are their parts'. -/
-structure Dn [Kraken.Labels] (c : CC) (cur : List Region) (d : MachineData) (t : Nat) (hs : Nat → PartHdr) : Prop where
+structure Dn [Host] (c : CC) (cur : List Region) (d : MachineData) (t : Nat) (hs : Nat → PartHdr) : Prop where
   df : d.df = false
   perm : cur.Perm (prevBlocks hs c.start t)
   held : c.x.Held cur d.dmem
@@ -42,7 +42,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {cur : List Region} {g : Nat → BitVec 64} {t : Nat}
+variable [Host] {c : CC} {cur : List Region} {g : Nat → BitVec 64} {t : Nat}
 
 theorem slot_eval {E : Env} (h29 : E.vars 29 = c.e.slots) (h33 : E.vars 33 = BitVec.ofNat 64 t) : slotS.eval E = c.e.slot t := by
   show BinOp.apply .add .W64 (E.vars 29) (BinOp.apply .mul .W64 (E.vars 33) (BitVec.ofNat 64 56)) = _

@@ -39,6 +39,7 @@ attribute [local instance] hostS
 def mF : MachineData where
   regs := { rsp := 0x40000008 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **C12.04: the premises of the six ways that start inside a function hold together.** The state `mF` has the frame of each of them, its direction flag is clear, and the PC of a start is any place of the code, as no premise ties it to the state. The host also has
 `standard`'s contract with a failed allocation as its only stop, which the seventh way asks for. -/

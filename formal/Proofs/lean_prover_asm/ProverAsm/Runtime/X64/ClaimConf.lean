@@ -25,7 +25,7 @@ def Conf.claim (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Conf where
   Rd := Rd
   Wr := Wr
   X _ _ _ := False
-  lift _ _ h := .inl (step1Acc_iff.mp h)
+  lift _ _ h := .single (.inl (step1Acc_iff.mp h))
   back _ _ _ h := h.elim
 
 /-- `memcpy` is one step of a claim. -/

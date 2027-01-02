@@ -53,7 +53,7 @@ theorem mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
 /-! ## The conditions -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_zeroC (x : Sym) : (zeroC x).eval E = (x.eval E == 0#64) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (x.eval E) (x.eval E)) (BitVec.ofNat 64 0) = _
@@ -168,7 +168,7 @@ end
 /-! ## Leaves -/
 
 /-- A cut's regions beyond the frame are elements of the slice. -/
-def ElemRegs [Kraken.Labels] (s : Shape) {α : Type} (xs : List α) (m0 : MachineData) (c : Cut2) (g : Nat → BitVec 64) : Prop :=
+def ElemRegs [Host] (s : Shape) {α : Type} (xs : List α) (m0 : MachineData) (c : Cut2) (g : Nat → BitVec 64) : Prop :=
   ∀ r, 1 ≤ r → ∀ b n, (c.regions g)[r]? = some (b, n) → n = s.sz ∧ ∃ j < xs.length, b = ea s m0 j
 
 /-- A leaf's writes: in the frame, or of a region beyond it, at most an element's bytes. -/

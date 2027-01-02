@@ -105,7 +105,7 @@ def Ok [Kraken.Labels] (x : Ctx) : Prop :=
 
 /-- **What the call of `__tls_get_addr` needs besides**: `SCRATCH`'s `tls_index` and its `@DTPOFF` (`TlsAt`), the
 index off the call's stack. -/
-def Idx [Kraken.Labels] (x : Ctx) : Prop :=
+def Idx [Host] (x : Ctx) : Prop :=
   TlsAt x.m0.dmem x.off ∧ ∀ p, InRange tlsIndex 16 p → ¬ scratchRet x.m0 x.n p
 
 end
@@ -132,7 +132,7 @@ public theorem outLow {x : Ctx} {p : BitVec 64} (h : InRange x.lo (x.n - 176) p)
   omega
 
 public section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- `TlmPre` gives what the closure's own code needs. -/
 public theorem Ok.of_pre (h : TlmPre x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0) : Ok x := by
@@ -178,7 +178,7 @@ public theorem Ok.linesOff (hx : Ok x) : ∀ p, InScratch x.cell (x.lines 0) p �
   fun p h ↦ ⟨hx.scratchOff 0 hx.tlsT p h, hx.2.2.2.2.2.2.2.2.2.2.2.2.2.1 p h⟩
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The word at RDI is a range of `bodyRegions`. -/
 public theorem a_mem : (x.a, 8) ∈ bodyRegions x.c x.a := by simp [bodyRegions, TCapture.reads]
 
@@ -241,7 +241,7 @@ public theorem Ok.aByte (hx : Ok x) {i : Nat} (hi : i < 8) :
       ∀ j < x.T, ¬ InScratch (scratchCell (x.tbs j) x.off) (x.lines j) (x.a + BitVec.ofNat 64 i) :=
   hx.regions _ a_mem _ (inRange_self hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte off the call's stack, the runtime and the dispatcher's lines is not outer memory. -/
 public theorem not_out {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.n p) (h2 : ¬ x.σ0.own p)
     (h3 : ¬ InScratch x.cell (x.lines 0) p) : ¬ x.Out p := by
@@ -250,12 +250,12 @@ public theorem not_out {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.n p) (h2 : ¬ 
   · exact h2 h
   · exact h3 (.inr h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte off the runtime and the dispatcher's lines is none of what the calls may release. -/
 public theorem not_rel {p : BitVec 64} (h2 : ¬ x.σ0.own p) (h3 : ¬ InScratch x.cell (x.lines 0) p) : ¬ x.Rel p :=
   fun h ↦ h.elim h2 (h3 ∘ .inr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A write to bytes that were data memory at the entry, or are now, leaves the hole alone. -/
 public theorem Ctx.HoleIn.frame {d d' : DataMem} (h : x.HoleIn d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → (x.m0.dmem.get? p).isSome ∨ (d.get? p).isSome) : x.HoleIn d' := fun p hp hu ↦ by

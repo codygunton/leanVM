@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
 /-- The label of a memory operand that is a label's address relative to RIP. -/
 def ripLab : AddrExpr → Option Label
-  | ⟨some .rip, none, .sub (.label l) .after_current_instruction⟩ => some l
+  | ⟨some .rip, none, .sub (.label l) .after_current_instruction, none⟩ => some l
   | _ => none
 
 /-- The label whose memory a `mov` writes or a `movzx` reads, as `try_statx` uses its static. -/

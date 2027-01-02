@@ -75,7 +75,7 @@ theorem format_sub_proveAll : formatImage.Sub proveImageAll where
   groups _ h := nomatch h
 
 section
-variable [Kraken.Labels] {σ : RtState} {S : Nat} {areas : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {σ : RtState} {S : Nat} {areas : List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- `format_inner`'s constants, from the image. -/
 theorem ImageRead.fmtConsts (h : ImageRead formatImage σ S areas m) : FmtConstsAt m.dmem :=

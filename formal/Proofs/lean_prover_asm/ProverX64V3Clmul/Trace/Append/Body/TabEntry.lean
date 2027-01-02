@@ -30,7 +30,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 @[expose] public section
 
 /-- **The bytes a table's resize keeps** (`Krd`) but `IN_TASK`; `mulKr` and `setKr` are its instances. -/
-def tabKr [Kraken.Labels] (t : Tbl) (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
+def tabKr [Host] (t : Tbl) (C : CallG) (m : MachineData) (q : BitVec 64) : Prop :=
   (C.ghost m.dmem).Krd t q ∧ ¬ InRange C.it 1 q
 
 section

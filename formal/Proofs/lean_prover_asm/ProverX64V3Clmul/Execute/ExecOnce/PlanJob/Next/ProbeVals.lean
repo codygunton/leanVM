@@ -137,7 +137,7 @@ end
 /-! ## The masks -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem isZ32_eval {m : Sym} (h : (m.eval E).toNat < 2 ^ 16) : (isZ32 m).eval E = decide ((m.eval E).toNat = 0) := by
   simp only [isZ32, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, BitVec.and_self]
@@ -240,7 +240,7 @@ theorem dec_eval {R : Nat} (h44 : E.vars 44 = BitVec.ofNat 64 R) (h1 : 1 ≤ R) 
   simp only [Width.bits]
   rw [Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n < 2 ^ 32 by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and16_eval {R : Nat} (h1 : 1 ≤ R) (hR : R < 2 ^ 16) :
     BinOp.apply .and .W16 (BitVec.ofNat 64 (R - 1)) (BitVec.ofNat 64 R) = BitVec.ofNat 64 (R &&& (R - 1)) := by
   apply BitVec.eq_of_toNat_eq
@@ -287,7 +287,7 @@ theorem match_eval {p m : Sym} {pos R mask : Nat} (hp : p.eval E = BitVec.ofNat 
   unfold lowB
   rw [Nat.mod_add_mod, and_mask_mod hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem neg24 (x : BitVec 64) : (-x + -x * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 = 0 - 24#64 * x := by
   grind
 

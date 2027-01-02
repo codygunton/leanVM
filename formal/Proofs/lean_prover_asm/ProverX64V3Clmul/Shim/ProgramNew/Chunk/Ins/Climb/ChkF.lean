@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb.StepChk
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Climb.StepChk
+import ProverAsm.Heavy
 
 /-!
 # A level of the climb: the full parent's walks
@@ -15,18 +16,18 @@ set_option Elab.async false
 
 @[expose] public section
 
-theorem okF_0 : okF 0 = true := by decide +kernel
-theorem okF_1 : okF 1 = true := by decide +kernel
-theorem okF_2 : okF 2 = true := by decide +kernel
-theorem okF_3 : okF 3 = true := by decide +kernel
-theorem okF_4 : okF 4 = true := by decide +kernel
-theorem okF_5 : okF 5 = true := by decide +kernel
-theorem okF_6 : okF 6 = true := by decide +kernel
-theorem okF_7 : okF 7 = true := by decide +kernel
-theorem okF_8 : okF 8 = true := by decide +kernel
-theorem okF_9 : okF 9 = true := by decide +kernel
-theorem okF_10 : okF 10 = true := by decide +kernel
-theorem okF_11 : okF 11 = true := by decide +kernel
+theorem okF_0 : okF 0 = true := by heavy_decide
+theorem okF_1 : okF 1 = true := by heavy_decide
+theorem okF_2 : okF 2 = true := by heavy_decide
+theorem okF_3 : okF 3 = true := by heavy_decide
+theorem okF_4 : okF 4 = true := by heavy_decide
+theorem okF_5 : okF 5 = true := by heavy_decide
+theorem okF_6 : okF 6 = true := by heavy_decide
+theorem okF_7 : okF 7 = true := by heavy_decide
+theorem okF_8 : okF 8 = true := by heavy_decide
+theorem okF_9 : okF 9 = true := by heavy_decide
+theorem okF_10 : okF 10 = true := by heavy_decide
+theorem okF_11 : okF 11 = true := by heavy_decide
 
 /-- **The full parent's walks pass**, for every index. -/
 theorem okF_all : ∀ pi < 12, okF pi = true := by

@@ -153,7 +153,7 @@ theorem err_slot (Block : Type) {d d' : DataMem} {eb : List Region} {e : ExecErr
 
 omit [Host] in
 /-- The capacity of the error's site is not `Ok`'s niche. -/
-theorem tag_err [Kraken.Labels] {E : Env} {cap : Nat} (h : E.load 0 216 8 = BitVec.ofNat 64 cap) (h63 : cap < 2 ^ 63)
+theorem tag_err [Host] {E : Env} {cap : Nat} (h : E.load 0 216 8 = BitVec.ofNat 64 cap) (h63 : cap < 2 ^ 63)
     (hc : (SBool.cmp .eq .W64 (.load 0 216 8) (.lit 18446744073709551615)).eval E = true) : False := by
   simp only [SBool.eval, Sym.eval, h, CmpOp.apply, low_W64] at hc
   have h1 : BitVec.ofNat 64 cap = 18446744073709551615#64 := beq_iff_eq.mp hc

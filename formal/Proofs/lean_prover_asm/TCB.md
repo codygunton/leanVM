@@ -193,7 +193,7 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 | Assembly | `formal/Bridge/rustc/SHA256SUMS-transcript`, checked by `build-transcript.sh --check` and by `faithful.sh` | pinned |
 | The shared functions' assembly | `formal/Bridge/rustc/SHA256SUMS`, compared by `ingest/shared.sh` | pinned there |
 | Known answers | `scripts/transcript_kat.txt`, checked by `scripts/transcript-kat.sh --check`; the helper's dependencies by `scripts/Cargo.lock` | pinned; the helper's compiler is the host's stable one |
-| Kraken | `lakefile.toml`, at the commit of `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm` | pinned by commit, on the fork `codygunton/kraken` (branch `leanvm/union-next3`: upstream `afdb3e72e` and branches not merged upstream, `formal/Proofs/elf/README.md`) |
+| Kraken | `lakefile.toml`, at the commit of `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm` | pinned by commit, on the fork `codygunton/kraken` (`3a2d969568dfb26dd1fc6ab26dd5eb062a91a9f6`, tag `leanvm-prover-pin-1`: upstream `afdb3e72e` and branches not merged upstream, `formal/Proofs/elf/README.md`) |
 | Lean and the Lean libraries | `lean-toolchain`, `lake-manifest.json` | pinned |
 | `formal/Spec`, `formal/Bridge`, `formal/Proofs/elf`, `formal/Proofs/fast`, `formal/Proofs/lean_sig_asm` | path dependencies | move with the repository |
 | `unicorn` | `prover-asm-proofs.yml`, at the version `sig-asm-proofs.yml` installs | pinned in CI only |

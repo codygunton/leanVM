@@ -35,7 +35,7 @@ theorem trunc32_mod (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 2 ^ 32 
   omega
 
 /-- **The counts' maximum.** -/
-theorem endMax_eval [Kraken.Labels] {E : Env} {u w : Nat} (hu : (Sym.load 13 548 4).eval E = BitVec.ofNat 64 u)
+theorem endMax_eval [Host] {E : Env} {u w : Nat} (hu : (Sym.load 13 548 4).eval E = BitVec.ofNat 64 u)
     (hw : (Sym.load 3 760 4).eval E = BitVec.ofNat 64 w) (hu32 : u < 2 ^ 32) (hw32 : w < 2 ^ 32) :
     (endMaxS.eval E).toNat = max w u := by
   have hc : (SBool.and (.not (.cmp .ult .W32 (.load 13 548 4) (.load 3 760 4)))

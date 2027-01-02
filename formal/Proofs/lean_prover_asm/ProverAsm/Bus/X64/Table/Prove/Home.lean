@@ -107,9 +107,9 @@ theorem input_mapped {b : TableInputBufs} {t : TableInputData} (h : TableInputAt
 end
 
 section
-variable [Kraken.Labels] {c : TCall}
+variable [Host] {c : TCall}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes that the call may write are those that the body writes and the proof's block. -/
 theorem ownWrites_perm : (ownWrites c ++ c.a.ps.proofBlock).Perm (c.a.written c.m0) := by
   show (_ :: _ :: ((_ ++ _) ++ _)).Perm (_ :: _ :: ((_ ++ _) ++ _))
@@ -117,7 +117,7 @@ theorem ownWrites_perm : (ownWrites c ++ c.a.ps.proofBlock).Perm (c.a.written c.
   rw [List.append_assoc (c.a.ps.heap.proof.block 1)]
   exact List.perm_append_comm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region. -/
 theorem in_of {l l' : List (BitVec 64 × Nat)} (h : ∀ r ∈ l, r ∈ l') {q : BitVec 64} : InRegions l q → InRegions l' q := fun ⟨r, hr, hq⟩ ↦ ⟨r, h r hr, hq⟩
 
@@ -127,7 +127,7 @@ variable (h : Entry c)
 /-- The regions that the call may write, with `IN_TASK`'s byte. -/
 abbrev rwAll (c : TCall) : List (BitVec 64 × Nat) := c.a.regions c.m0 ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem own_written : ∀ r ∈ ownWrites c ++ c.a.ps.proofBlock, r ∈ c.a.written c.m0 := fun _ hr ↦ ownWrites_perm.mem_iff.mp hr
 
 theorem own_rw : ∀ r ∈ ownWrites c ++ c.a.ps.proofBlock, r ∈ rwAll c := fun r hr ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (own_written r hr)))

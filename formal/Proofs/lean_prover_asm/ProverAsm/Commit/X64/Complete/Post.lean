@@ -84,7 +84,7 @@ end Call
 
 namespace PreC
 
-variable [Kraken.Labels] {c : Call} (hp : PreC c)
+variable [Host] {c : Call} (hp : PreC c)
 include hp
 
 theorem pw' : (∀ r ∈ (c.np, 32 * c.len) :: (c.up, 16 * c.ups.length) :: c.rest, Apart c.p builderBytes r.1 r.2) ∧
@@ -234,7 +234,7 @@ theorem builderAt_of {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} {d : MachineDa
       exact ⟨word_tr hR hw fun i hi => c.ro_p (by simp [builderBytes]; omega), u8 (by decide) h288,
         u8 (by decide) h296, hm.of_kept hk⟩
 
-omit [Kraken.Labels] hp in
+omit [Host] hp in
 /-- **The return's frame**: memory changed only on the stack and in `BuilderWrites` of the model's state. -/
 theorem frame_of {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units }) {d : MachineData}
     (hF : c.Fr stc d) :

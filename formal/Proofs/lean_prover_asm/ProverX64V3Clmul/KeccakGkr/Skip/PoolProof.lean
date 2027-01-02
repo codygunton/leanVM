@@ -20,9 +20,9 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 public section
 
 section
-variable [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W : BitVec 64} {pl : Place} {d : DataMem} {E : SkipEnv} {w : Nat}
+variable [Host] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W : BitVec 64} {pl : Place} {d : DataMem} {E : SkipEnv} {w : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The slot's words are the new blocks' addresses. -/
 theorem NewSlot.place (h : NewSlot σ0 σ m0 S W (slotAddr E w) pl d) : (slotPlace d E w).box = pl.box ∧ (slotPlace d E w).buf = pl.buf ∧
     (∀ c < 3, (slotPlace d E w).wb c = pl.wb c) ∧ (slotPlace d E w).blocks = pl.blocks := by

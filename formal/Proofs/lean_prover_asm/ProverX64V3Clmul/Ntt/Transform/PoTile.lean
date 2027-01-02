@@ -65,7 +65,7 @@ def tileSite : PubSite where
   lockO := some 104
 
 /-- **The transpose's job**: its environment in the frame, its vtable, a task for each tile. -/
-def Call.tlmJob [Kraken.Labels] (c : Call) : Job := tileSite.job c
+def Call.tlmJob [Host] (c : Call) : Job := tileSite.job c
 
 end
 
@@ -85,11 +85,11 @@ theorem tlmVt_mem : (transposeLaneMajorVtableLabel,
   decide +kernel
 
 /-- The transpose has at most `2 ^ 62` tasks. -/
-theorem Pre.tpTasks_le [Kraken.Labels] {c : Call} (hp : Pre c) : c.tpTasks ≤ 2 ^ 62 := by
+theorem Pre.tpTasks_le [Host] {c : Call} (hp : Pre c) : c.tpTasks ≤ 2 ^ 62 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, h1, hsN, hN63, -⟩ := hp.pre
   exact Nat.le_trans (Nat.div_le_self _ _) (Nat.pow_le_pow_right (by decide) (by omega))
 
-theorem tileSite_ok [Kraken.Labels] : tileSite.Ok where
+theorem tileSite_ok [Host] : tileSite.Ok where
   env := by decide
   vt := tlmVt_mem
   tasks := fun _ hp => hp.tpTasks_le

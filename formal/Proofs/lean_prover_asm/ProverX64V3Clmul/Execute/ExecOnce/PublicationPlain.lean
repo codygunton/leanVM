@@ -94,7 +94,7 @@ theorem publication_plain
       ⟨m, Kraken.label! cpuProveLabel⟩ := by
   have hrate : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
   have K : LegStepsBy (step1 Host.exe) (fun _ ↦ step1 Host.exe) kp ke m (step1 Host.exe) (step1 Host.exe) (fun _ ↦ step1 Host.exe) ColdStop fun _ ↦ AllocAbort :=
-    legSteps_of hkp hke (hrate ▸ hρ) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ ↦ id) (fun _ _ ↦ id) fun _ _ ↦ id
+    legSteps_of hkp hke (hrate ▸ hρ) (fun _ _ h _ ↦ h.2) (fun _ _ h _ ↦ h.2) (fun _ _ h _ ↦ h.2) (fun _ _ ↦ id) (fun _ _ ↦ id) fun _ _ ↦ id
   have h := publication_nested hke hkp L (Nat.le_trans (by omega) B.build) hv hρ A hap hcomp (callees_plain (Block := Unit) hf hl hm hke L E B hge h1 h2 h3 hv hρ A hap hld hcomp) K
   refine Eventually.monoR h fun _ ↦ Or.imp_right fun ⟨P, ebl, kbl, hP, w, h⟩ ↦ ⟨P, ebl, kbl, hP, w, fun hu ↦ ?_⟩
   exact Eventually.monoR (h hu) fun _ ⟨σL, w, h⟩ ↦ ⟨σL, w, Eventually.monoR h fun _ ↦ Or.imp_right (·.imp_right fun h ↦ atStop_of_atAllocFailure h.1)⟩

@@ -49,7 +49,7 @@ constant tables. -/
 
 omit [Host] in
 /-- A constant table is one of `buildRod`'s. -/
-theorem tab_rod [Kraken.Labels] {r : BitVec 64 × Nat} (hr : r ∈ buildTabs) : r ∈ buildRod := by
+theorem tab_rod [Host] {r : BitVec 64 × Nat} (hr : r ∈ buildTabs) : r ∈ buildRod := by
   simp only [buildRod, buildTabs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
   exact hr.imp_right .inr
 

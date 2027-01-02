@@ -47,7 +47,7 @@ theorem Call.ctr_X {c : Call} {a : BitVec 64} (h : c.Ctr a) : c.X a := by
   exact ⟨_, hm, hin⟩
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace PreC
 

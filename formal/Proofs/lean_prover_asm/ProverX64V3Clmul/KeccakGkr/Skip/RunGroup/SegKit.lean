@@ -52,7 +52,7 @@ def St.cut (s : St) : CutT := ⟨s.regs, wordsOf s.f (List.range 4540) ++ jtWord
 def St.narrow (s : St) (need : List (Nat × Nat)) : CutT := ⟨s.regs, wordsOf s.f (idxs need) ++ jtWords, s.vregs⟩
 
 /-- **The machine `m` is at the state `s`**, whose values are closed. -/
-def AtSt [Kraken.Labels] (s : St) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
+def AtSt [Host] (s : St) (V : Nat → BitVec 64) (m : MachineData) : Prop :=
   AtCut lay s.cut V m ∧ ∀ i < 4540, ∀ v, s.f i = some v → closedB v = true
 
 /-! ## The check of a segment -/
@@ -112,13 +112,13 @@ theorem inRs_iff {rs : List (Nat × Nat)} {i : Nat} : inRs rs i = true ↔ i ∈
   simp only [mem_idxs, inRs, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq]
 
 /-- A template with other words that hold. -/
-theorem AtCut.withWords [Kraken.Labels] {V : Nat → BitVec 64} {m : MachineData} {T : CutT} (h : AtCut lay T V m) {ws : List Write}
+theorem AtCut.withWords [Host] {V : Nat → BitVec 64} {m : MachineData} {T : CutT} (h : AtCut lay T V m) {ws : List Write}
     (hw : ∀ w ∈ ws, ∀ i < w.n, m.dmem.get? ((lay.env m V).base w.r + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (lay.env m V)) i)) :
     AtCut lay ⟨T.regs, ws, T.vregs⟩ V m :=
   ⟨h.1, { h.2 with known := hw }⟩
 
 /-- The place of word `i`: its region, with its base and size, and its offset. -/
-theorem wAt_place [Kraken.Labels] (m : MachineData) (V : Nat → BitVec 64) {i : Nat} (hi : i < 4540) (v : Sym) :
+theorem wAt_place [Host] (m : MachineData) (V : Nat → BitVec 64) {i : Nat} (hi : i < 4540) (v : Sym) :
     ∃ r o sz b, wAt i v = ⟨r, 8 * o, 8, v⟩ ∧ (lay.env m V).regions[r]? = some (b, sz) ∧ 8 * o + 8 ≤ sz ∧ (if r = 0 then 0 else 788) + o = i := by
   unfold wAt
   split
@@ -126,7 +126,7 @@ theorem wAt_place [Kraken.Labels] (m : MachineData) (V : Nat → BitVec 64) {i :
   · exact ⟨1, i - 788, 30016, _, rfl, rfl, by omega, by simp; omega⟩
 
 /-- A jump table's entry, its region read-only. -/
-theorem jtWords_place [Kraken.Labels] (m : MachineData) (V : Nat → BitVec 64) {w : Write} (h : w ∈ jtWords) :
+theorem jtWords_place [Host] (m : MachineData) (V : Nat → BitVec 64) {w : Write} (h : w ∈ jtWords) :
     closedB w.v = true ∧ ∃ b, (lay.env m V).regions[w.r]? = some (b, 16) ∧ w.r ∈ lay.ro ∧ w.off + w.n ≤ 16 := by
   simp only [jtWords, List.mem_flatMap, List.mem_map, List.mem_range] at h
   obtain ⟨t, ht, j, hj, rfl⟩ := h

@@ -74,7 +74,7 @@ structure Call where
   m0 : MachineData
 
 /-- **The entry**: the row's premise. -/
-structure AtEntry [Kraken.Labels] (c : Call) : Prop where
+structure AtEntry [Host] (c : Call) : Prop where
   call : BalanceCall c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0
 
 /-! ## Memory -/

@@ -135,7 +135,7 @@ theorem GCtx.len_le {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : M
   exact hbg.2.2.2.2
 
 /-- An edge's ghosts that `σl` leaves as they were. -/
-theorem gctx_keep [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem gctx_keep [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (h : gctxG.all (fun j => sv σl j == .var j) = true) (env : Env) :
     ∀ j ∈ gctxG, gOf (sigmaOf A B Sy) env j = env.vars j := fun j hj => by
   rw [gOf_sv hσ, beq_iff_eq.mp (List.all_eq_true.mp h j hj)]
@@ -155,7 +155,7 @@ def Q3965 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → Mach
 def Q3966 : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop := fun _ _ _ _ => True
 
 /-- A condition `x & x ≠ 0`: `x` is not zero. -/
-theorem c_and_ne [Kraken.Labels] {env : Env} {v : Sym} (h : (Sym.bin .and .W64 v v).eval env ≠ (Sym.lit 0).eval env) :
+theorem c_and_ne [Host] {env : Env} {v : Sym} (h : (Sym.bin .and .W64 v v).eval env ≠ (Sym.lit 0).eval env) :
     v.eval env ≠ 0 := by
   have e : (Sym.bin .and .W64 v v).eval env = v.eval env := and_self _
   rw [e] at h
@@ -293,7 +293,7 @@ theorem e3965_3966 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
   refine (alloc_stepB h hSr hA hrsA rfl hok hl hstop rfl rfl hrs hpos hborn hbd
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
     (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; decide, h2⟩) (n := 88) (by decide)
     (al := MallocAligned 88) (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
   intro st2 σ σ1 L _ _ _ _ _ _

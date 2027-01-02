@@ -34,7 +34,7 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## Phase F: a run's list -/
 
@@ -84,7 +84,7 @@ def PDh (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (g 74).toNat = runLen rest ∧ (g 76).toNat = acc.length ∧ g 75 ≠ 0#64 ∧ (g 75).toNat % 8 = 0 ∧
     40 * runLen rest + 8 ≤ 2 ^ 63 ∧
     VecBody d.dmem 40 8 (RHintAt d.dmem) (g 74).toNat (g 75).toNat acc ∧
-    ((∃ s, r = .error s ∧ (g 78).toNat % 2 ^ 32 = 2 ^ 32 - 1 ∧ (g 78).toNat / 2 ^ 32 = s ∧
+    ((∃ s, r = .error s ∧ (s = ProverAsm.Model.Shim.allocFailed → Host.refuses) ∧ (g 78).toNat % 2 ^ 32 = 2 ^ 32 - 1 ∧ (g 78).toNat / 2 ^ 32 = s ∧
         SBase c (nameOpBlocks (lo g) ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++
           listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length) d ∧
         MapHolds c d.dmem c.mapA m) ∨
@@ -148,7 +148,7 @@ def PVwOp (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     (lists : Nat),
     ((g 69 = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
         BytesAt d.dmem (c.base + BitVec.ofNat 64 24 + 8#64) [4, 0, 0, 0] ∧
-        Leads (start c.hd c.ct) o (fail allocFailed) ∧ FCore c (lo g) d names prog m lists [] []) ∨
+        Fails c o allocFailed ∧ FCore c (lo g) d names prog m lists [] []) ∨
       (g 69 = g 37 ∧ g 71 = 0#64 ∧ g 70 ≠ 0#64 ∧ (g 70).toNat % 8 = 0 ∧
         48 * (g 69).toNat < 2 ^ 63 ∧
         Leads (start c.hd c.ct) o (streamsAt names [] c.A.streams c.A.entries c.ct.values >>=
@@ -158,7 +158,7 @@ def PVwOp (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **`decode_hint`'s failure** (568): `start` failing with the status `s` (R15, ghost `29`); the
 list's `Vec` (`328(%rsp)`, ghosts `74` to `76`) holding the hints `acc`, its blocks `start`'s. -/
 def PDhErr (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ (o : List Bool) (s : Nat) (acc : List RHint), Leads (start c.hd c.ct) o (fail s) ∧
+  ∃ (o : List Bool) (s : Nat) (acc : List RHint), Fails c o s ∧
     (g 29).toNat = s ∧ s < 2 ^ 32 ∧
     SBase c (nameOpBlocks g ++ ProverAsm.Model.End.hintsBlocks d.dmem c.mapA ++
       listBlocks d.dmem (g 74).toNat (g 75).toNat acc.length) d ∧

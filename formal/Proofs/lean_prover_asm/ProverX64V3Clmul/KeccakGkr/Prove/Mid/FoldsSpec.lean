@@ -96,7 +96,7 @@ def row (y : FoldsLayout) (g : Nat × List Nat) : Array LeanVM.Parameters.E :=
 
 end FoldsLayout
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The job: the environment `e`, the vtable, `n` tasks, the trampoline. -/
 def foldsJob (y : FoldsLayout) : Job :=

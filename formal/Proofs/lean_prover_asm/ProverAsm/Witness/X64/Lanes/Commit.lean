@@ -33,7 +33,7 @@ open ProverAsm.Runtime.LibcWitness (load_of_wordAt wordAt_of_byteOf)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the commit reads and writes**: the frame at `F` and the stack below it, the destination; it only reads the
 column's two
@@ -91,7 +91,7 @@ end
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The first walk's regions: the frame from 8 bytes below RSP, the column's two words, the block
 index, `memcpy`'s GOT slot. -/
@@ -135,7 +135,7 @@ theorem f8_add {F : BitVec 64} (h : 8 ≤ F.toNat) (o : Nat) :
 
 namespace CommitIn
 
-variable [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {S' : Nat} {F D cp gp : BitVec 64} (h : CommitIn Rd Wr S' F D cp gp)
+variable [Host] {Rd Wr : BitVec 64 → Prop} {S' : Nat} {F D cp gp : BitVec 64} (h : CommitIn Rd Wr S' F D cp gp)
 include h
 
 theorem frame8 (hs : S' + 8 ≤ F.toNat) : ∀ i < fSize, Rd (F - 8#64 + BitVec.ofNat 64 i) ∧ Wr
@@ -167,7 +167,7 @@ theorem callee {d : MachineData} (hr : rspOf d = F - 8#64) {q : BitVec 64} (hq :
 
 end CommitIn
 
-variable [Kraken.Labels]
+variable [Host]
 
 set_option maxRecDepth 8000 in
 theorem commit_wf1 {S' : Nat} {m : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}
@@ -529,7 +529,7 @@ public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The second walk's ghosts: RBX `h`, R12 the loop's bound, R13 `g << 12`, R15 `n`. -/
 @[expose] public def vars2 (h B g n : Nat) (j : Nat) : BitVec 64 :=
@@ -761,7 +761,7 @@ public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The third walk's regions: the frame from 8 bytes below RSP, `memcpy`'s GOT slot. -/
 @[expose] public def regions3 (F : BitVec 64) : List (BitVec 64 × Nat) :=
@@ -865,7 +865,7 @@ theorem commit_keep3 {S' : Nat} {d d5 : MachineData} {d6' d6 : DataMem} {F D p :
     omega
   · rw [inRange_iff (by rw [toNat_FS hs]; omega), toNat_FS hs]; omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `memcpy`'s GOT slot after the loop. -/
 theorem commit_got3 {S' : Nat} {m d : MachineData} {F cp gp R D W v8 v16 v24 : BitVec 64}

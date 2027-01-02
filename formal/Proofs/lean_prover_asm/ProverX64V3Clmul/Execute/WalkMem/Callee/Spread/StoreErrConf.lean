@@ -30,7 +30,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **What the error's path keeps**: see the module's doc. -/
-structure ErrSt [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (mh : VecHdr)
+structure ErrSt [Host] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (mh : VecHdr)
     (eb : List Region) (m : MachineData) : Prop where
   inv : SInv c s (th.block 4 ++ mh.block 4 ++ eb) m
   regs : BodyRegs c m

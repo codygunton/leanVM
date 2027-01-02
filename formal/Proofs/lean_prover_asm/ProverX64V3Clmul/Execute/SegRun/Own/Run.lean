@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 variable {A : Type}
 
 /-- The run `ρ`, which may also stop at any allocation failure: what `RunCfg.Ok` asks of a run. -/
-abbrev orAlloc [Kraken.Labels] (ρ : RunCfg) : RunCfg := { ρ with Stp := fun st ↦ ρ.Stp st ∨ AtAllocFailure st }
+abbrev orAlloc [Host] (ρ : RunCfg) : RunCfg := { ρ with Stp := fun st ↦ ρ.Stp st ∨ AtAllocFailure st }
 
 /-- **The call `c` in the run `ρ`** (see the module's docstring). -/
 structure On [Host] (ρ : RunCfg) (c : Call A) : Prop where
@@ -59,7 +59,7 @@ variable {A : Type} {c : Call A}
 /-! ## The writes since the entry -/
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- **The writes to the frame and the result** of a cut's environment `E`: on the function's
@@ -83,7 +83,7 @@ theorem inLim_res {E : Env} (h0 : E.regions[0]? = some (c.base, frameSize + 8))
     unfold NoWrap at hnw
     exact .inr ((inRange_iff hnw).mpr ⟨by simpa using ha1, by simpa using ha2⟩)
 
-omit he [Kraken.Labels] in
+omit he [Host] in
 /-- Memory changed only in `R` (the frame and the result), in heapish bytes, in outer memory or where the entry had no data memory. -/
 theorem same_of {d : MachineData} {R : BitVec 64 → Prop} (hR : ∀ a, R a → scratch c.m0 (c.S + ownFrame) a ∨ InRange c.out 16 a)
     (hs : SameOutside c.m0.dmem d.dmem (fun a => R a ∨ Heapish c a ∨ Out c a ∨ Unm c.m0 a)) : Same c d := fun p hp => hs p fun h => hp <| by
@@ -130,7 +130,7 @@ variable [Host] {ρ : RunCfg}
 
 theorem malloc (hρ : On ρ c) (σ : RtState) : SpecR ρ.tr (Kraken.label! "malloc")
     (fun m ↦ (RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ ρ.OnStk c.S m)
-    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := by
+    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.malloc _ hb σ

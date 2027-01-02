@@ -34,7 +34,7 @@ theorem lin_mod (u v k : Nat) :
   simp [Nat.add_mod, Nat.mul_mod]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`u + (a - 2) v` in `u32` arithmetic**, `u` and `v` ghosts' `u32`s, `a` ghost 30 (`fpA`,
 `nfA`). -/
@@ -61,7 +61,7 @@ theorem lin32 {E : Env} {p q u v a : Nat} (hu : E.vars p = BitVec.ofNat 64 u)
 end
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The run's words at `atW`**, from a leaf's ghosts `σRun cp pc` at a cut of segment `cc`. -/
 theorem runG_of (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
@@ -87,7 +87,7 @@ theorem runG_of (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Reg
     exact lin32 ((hv 108).trans hpg.nf) ((hv 109).trans hpg.dnf) h30 ha
       (wordAt_lt4 he.pred.nextFree) (wordAt_lt4 he.pred.dnf)
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- **The streams copied stay** while the copy's block does. -/
 theorem StreamsDone.keep {g g' : Nat → BitVec 64} {cc : Nat} {sx : List Region} {d d' : DataMem}
     (h : StreamsDone c g cc sx d) (h134 : g' 134 = g 134)
@@ -304,9 +304,9 @@ theorem cntS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
     have h129 : g2 129 = BitVec.ofNat 64 c.pcs := (v 129 (by decide)).trans l14
     have h147 : g2 147 = BitVec.ofNat 64 c.p.pc := (v 147 (by decide)).trans hpc9
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-    · exact ⟨cc, cb, sb, t0, sx, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive hal.2.2)
+    · exact ⟨cc, cb, sb, t0, sx, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive.1 hal.2.2)
         hmid1.xbFoot hmid1.xbDisj, hO2, hSD2, Nat.pos_of_ne_zero hn0, h129, h147,
-        .inl ⟨h0', rfl⟩⟩
+        .inl ⟨h0', rfl, hlive.2⟩⟩
     · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept.toRel hal.1 hH hlive hal.2.2
       refine ⟨cc, cb, sb, t0, sx, [(g2 133, 4 * c.pcs)], hrt _ hrt2 ?_ ?_, hO2, hSD2,
         Nat.pos_of_ne_zero hn0, h129, h147, .inr ⟨h0', rfl, fun i hi ↦ ?_⟩⟩
@@ -335,8 +335,9 @@ theorem callocC_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   have hrs : callocC.rs.take 16 = segRs := rfl
   have h9 : E.base 9 = c.E.pr := (seg_base hrs g st.data (by decide) rfl).trans hg.pr
   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wCallocC ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC ok_abort.2.2.2 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+    ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC ok_abort.2.2.2 (by decide) hpc
+      ((hblk.resolve_right fun h ↦ h.1 (nz_null (E := E) (x := .var 133) (v := g 133) rfl hc0.1)).2.2)).monoR fun _ h ↦ .inl (.inr h)
   have hm : Match E wCallocC.S1 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + atW.i) := hpc
   have h133 : g 133 ≠ 0 := by
@@ -346,7 +347,7 @@ theorem callocC_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
     exact h1
   obtain ⟨hxb, hz⟩ : xb = [(g 133, 4 * c.pcs)] ∧ ∀ i < 4 * c.pcs,
       st.data.dmem.get? (g 133 + BitVec.ofNat 64 i) = some 0 := by
-    rcases hblk with ⟨h, -⟩ | ⟨-, h, hz⟩
+    rcases hblk with ⟨h, -, -⟩ | ⟨-, h, hz⟩
     · exact absurd h h133
     · exact ⟨h, hz⟩
   subst hxb

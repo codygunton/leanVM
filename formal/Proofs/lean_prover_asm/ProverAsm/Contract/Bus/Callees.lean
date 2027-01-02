@@ -216,14 +216,14 @@ def accumulateTable : Label × List UInt8 := (".LCPI386_0", reduceNibbles)
 theorem accumulateTable_mem : accumulateTable ∈ balanceRodata := by decide
 
 /-- The read-only data `accumulate_form` reads: its constant's 16 bytes and its jump table. -/
-def accumulateRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def accumulateRodata [Host] : List (BitVec 64 × Nat) :=
   [(addrOf accumulateTable.1, 16), jumpTableRegion accumulateFormJT accumulateFormArms]
 
 /-- `accumulate_form`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `80` more for each level of a `Sum` (`accumulate_form`
 recurses on a `Sum`'s children: five pushes, 32 bytes of locals and the callee's return address a level; its caller bounds the coordinates' height): the
 calling rule; the runtime at `σ`; the coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `base` in RDX; the form `f` at RCX, its coefficients'
 buffer of exactly their number of entries and its products' buffer of `cap` entries at `pp` live heap blocks, the latter below `2 ^ 63` bytes; the read-only data `accumulateRodata` in place, none of the runtime's. -/
-def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
+def AccumulatePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord) (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let S' := S + 80 * coordHeight c
@@ -243,7 +243,7 @@ def AccumulatePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : P
 products in a buffer of `cap'` entries at `pp'`, live, below `2 ^ 63` bytes: the old one, or one that took its place (`Moved`), the old one then
 freed, and maybe unmapped. Every other live block is kept and no other is new; the direction flag is clear. The runtime owns neither the form's 72 bytes
 nor the coefficients. -/
-def AccumulatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
+def AccumulatePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Balance.Coord)
     (w : E)
     (base : Nat) (f : ProverAsm.Model.Bus.Balance.BusForm) (pp : BitVec 64) (cap : Nat) (m m' : MachineData) :
     Prop :=
@@ -306,7 +306,7 @@ def pushTermsTable : Label × List UInt8 := (".LCPI383_0", reduceNibbles)
 theorem pushTermsTable_mem : pushTermsTable ∈ balanceRodata := by decide
 
 /-- The read-only data `push_terms` reads: its constant's 16 bytes and its jump table. -/
-def pushTermsRodata [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def pushTermsRodata [Host] : List (BitVec 64 × Nat) :=
   [(addrOf pushTermsTable.1, 16), jumpTableRegion pushTermsJT pushTermsArms]
 
 /-- `push_terms`'s entry state, with `S` bytes of stack for a coordinate of height `0` and `112` more for each level
@@ -316,7 +316,7 @@ coordinate `c` at RDI, in the bytes `inputs`; `w` at RSI; `public` in RDX, each 
 `public + s` below `2^64` (the code adds them in 64 bits; its caller has them from the stacked bytecode's width); the
 terms `ts` at RCX, their buffer of `cap` entries at `tp`, a live heap block (with no entry its address is not stated); the constant `k` at R8; the read-only
 data `pushTermsRodata` in place, none of the runtime's. -/
-def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
+def PushTermsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let S' := S + 112 * c.height
@@ -333,7 +333,7 @@ def PushTermsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : Pr
 /-- `push_terms`'s return: the terms and the constant are the model's `pushTerms`, the terms in a buffer of `cap'` entries at `tp'`, live: the old one, or
 one that took its place (`Moved`), the old one then freed, and maybe unmapped. Every other live block is kept and no other is new; the direction flag
 is clear. The runtime owns neither the terms' 24 bytes nor the constant's. -/
-def PushTermsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
+def PushTermsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (c : ProverAsm.Model.Bus.Leaves.Coord) (w : E)
     (pub : Nat) (ts : Array ProverAsm.Model.Bus.Leaves.Term) (k : E) (tp : BitVec 64) (cap : Nat)
     (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.Bus.Leaves.pushTerms pub w c (ts, k)
@@ -391,7 +391,7 @@ def FillRoom (lb : ProverAsm.Model.Bus.Leaves.LeafBlock) (tp : BitVec 64) (z0 n 
 slots `out` at RDX, RCX; the columns at R8, R9, their words at `cs`. The block, its terms and the columns are in the
 bytes `inputs` (`FillRoom`), which are data memory, none of the runtime's, off the stack and apart from the output. The constants
 `leafFillRodata` are in memory, aligned, and among `inputs` too. The caller follows the calling convention (`CallRule`). -/
-def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
+def FillPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (tp : BitVec 64)
     (z0 : Nat) (out : Array (Option E)) (cols : List (List K)) (cs : List (BitVec 64))
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
@@ -405,7 +405,7 @@ def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prover
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
 coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`); the direction flag clear. -/
-def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
+def FillPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock)
     (z0 : Nat)
     (out : Array (Option E)) (cols : List (List K)) (m m' : MachineData) : Prop :=
   ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdx) (24 * out.size)) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
@@ -439,7 +439,7 @@ calls through the `call` slot: the last three of `tableVtables`. -/
 def messageSmallVtables : List (Label × Label) := tableVtables.drop 3
 
 /-- The read-only data that `message_small` and its closures read: the table and the vtables. -/
-def messageSmallRo [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def messageSmallRo [Host] : List (BitVec 64 × Nat) :=
   Statement.tableRegions messageSmallTables ++ Statement.vtableRegions (Statement.dispatchVtables messageSmallVtables)
 
 /-- `message_small`'s entry state, with `S` bytes of stack: the calling rule; the runtime at `σ`; the result's 48 bytes at RDI;
@@ -450,7 +450,7 @@ from the result.
 
 `half ≤ 4` and `half ≤ |eqr|` are the bounds checks of the closures, which read `v[half + i]` of a row's eight scalars and `eqr[i]` for every `i < half`.
 Both callers pass the length of `eqr` as `half`: `1`, `2` or `4`. -/
-def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
+def MessageSmallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool)
     (inputs : BitVec 64 → Prop) (m : MachineData) : Prop :=
   let inp := fun d ↦ SummandAt d (reg m .rsi) s ∧
@@ -466,7 +466,7 @@ def MessageSmallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s :
 /-- `message_small`'s return: the model's `messageSmall`, its two scalars at the result; memory changed only in the
 result, the runtime's memory and the stack; the live blocks as they were (its three buffers are freed); the runtime given nothing (`NoGift`); the hole left
 alone; the direction flag clear. -/
-def MessageSmallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
+def MessageSmallPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : ProverAsm.Model.Table.Summand)
     (state : ProverAsm.Model.Table.State) (eqr : List E) (half : Nat) (atOne : Bool) (m m' : MachineData) :
     Prop :=
   let r := ProverAsm.Model.Table.messageSmall s state eqr.toArray half atOne
@@ -545,7 +545,7 @@ fresh block from `malloc`, frees `b`'s blocks and leaves `groups` and
 `spare` as two empty `Vec`s (their pointers dangle at `64`) and the same `ones`. Every live block but `b`'s kept, and no new one but `b'`'s; memory changed only in the state, `b`'s blocks, the
 runtime's memory and the stack; the hole left alone (`HoleKept`); the direction flag clear. The runtime does not own the state's 104 bytes: only its
 old blocks may be freed, and `free` may unmap them. -/
-def LeaveGroupsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
+def LeaveGroupsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     (b : LayerBufs) (m m' : MachineData) : Prop :=
   ∃ σ' b', RtPostRel rt S σ σ' (InRegions ((reg m .rdi, 104) :: b.blocks)) (InRegions b.blocks) m m' ∧ m'.df = false ∧ HoleKept m m' ∧
     (∀ x ∈ σ.live, x ∉ b.blocks → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x ∈ σ.live ∨ x ∈ b'.blocks) ∧ (∀ x ∈ b'.blocks, x ∈ σ'.live) ∧
@@ -581,7 +581,7 @@ def flushTables : List (Label × List UInt8) := [(".LCPI404_0", reduceNibbles ++
 `repr(align(32))`; the code moves its sums and totals with `vmovdqa`), its `SplitEq` `eq` at the word `488`, the
 `SplitEq` and its `hi` buffer apart from the message's first 480 bytes (the code zeroes the sums before it reads
 them); the message off the stack; the table of `flushTables` in place, apart from the message. -/
-def FlushPre [Kraken.Labels] (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
+def FlushPre [Host] (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     (msg : ProverAsm.Model.Gkr.Vertical.Message) (m : MachineData) : Prop :=
   StackOk m S ∧ MessageAt m.dmem (reg m .rdi) msg ∧ (reg m .rdi).toNat % 32 = 0 ∧ msg.block < eq.hi.size ∧
     (∃ e, UsizeAt m.dmem (off (reg m .rdi) 488) e.toNat ∧ SplitEqAt m.dmem e eq ∧ NoWrap e 80 ∧

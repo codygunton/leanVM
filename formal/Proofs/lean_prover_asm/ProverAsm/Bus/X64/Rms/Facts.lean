@@ -64,7 +64,7 @@ end
 /-! ## The entry state -/
 
 @[expose] public section
-variable [Kraken.Labels] {S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
+variable [Host] {S R fullPairs index : Nat} {identity : List (Nat × Nat)} {eq : SplitEq}
   {values : Array E} {inputs : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **The entry state, unpacked.** -/
@@ -101,14 +101,14 @@ structure Inp (S R fullPairs : Nat) (identity : List (Nat × Nat)) (eq : SplitEq
   rowsV : VecEAt m0.dmem (vA m0) (qA m0) values.toList
   obj : ∀ o ∈ objs m0 identity eq values, Obj S m0 o.1 o.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem words_some {d : DataMem} {a : BitVec 64} {k : Nat} (h : ∀ w < k, ∃ n, UsizeAt d (off a (8 * w)) n)
     {i : Nat} (hi : i < 8 * k) : (d.get? (off a i)).isSome := by
   obtain ⟨n, hn⟩ := h (i / 8) (by omega)
   have := usize_some hn (i := i % 8) (by omega)
   rwa [off, addr_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem esAt_some {d : DataMem} {a : BitVec 64} {xs : List E} (h : EsAt d a xs) {i : Nat}
     (hi : i < 24 * xs.length) : (d.get? (off a i)).isSome := by
   have hl : (xs.flatMap E.toBytes).length = 24 * xs.length := by
@@ -311,7 +311,7 @@ theorem nib_table (hI : Inp S R fullPairs identity eq values index m0) :
   subst hx
   exact ⟨_, List.mem_map.mpr ⟨_, ht, rfl⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A range of an object is apart from a range of the stack's `S + 8` bytes and from the message. -/
 theorem obj_apart {a : BitVec 64} {n : Nat}
     (ho : Obj S m0 a n) (hn : 0 < n) {b : BitVec 64} {n2 : Nat} (hn2 : 0 < n2)
@@ -330,7 +330,7 @@ theorem obj_apart {a : BitVec 64} {n : Nat}
 
 /-- **A cut's regions from `p` on are new** when each is a range of an object, read-only, the cut's
 other regions read-only but the frame and the message. -/
-theorem fresh_obj [Host] (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
+theorem fresh_obj (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {B : Cut2} {g : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (hf : Fixed m0 728 g) (hB0 : B.rs[0]? = some (17, 736)) (hB1 : B.rs[1]? = some (5, 96))
     (hro : ∀ r < B.rs.length, p ≤ r → r ∈ B.ro)

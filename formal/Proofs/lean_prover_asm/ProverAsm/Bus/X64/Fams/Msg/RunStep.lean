@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The peeked run `j`**, read at `q440` (region 17, ghost 104). -/
-def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def Q440 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, j < identityPairs.length ∧ g 104 = pairsP m0 + BitVec.ofNat 64 (16 * j) ∧
@@ -49,7 +49,7 @@ def Q440 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq :
         add4 T (openSum (g 32).toNat (fR eq V) (g 102).toNat (identityPairs.drop j)) ∧ QF T g d
 
 /-- **A run in the blocks' loop**, from the block at `p`. -/
-structure RunF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+structure RunF [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   lf : LF identityPairs eq m0 g
   fst : 16 * index ≤ p
@@ -64,7 +64,7 @@ structure RunF [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat))
     QF T g d ∧ RS S g
 
 /-- The blocks' head: the block at the pair in R13 (ghost 54). -/
-def QK4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QK4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RunF pairs identityPairs eq V index m0 (g 54).toNat g d
 
@@ -80,7 +80,7 @@ variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identity
 
 omit [Host] in
 /-- The loops' words kept by an edge that keeps their ghosts. -/
-theorem lf_keep [Kraken.Labels] {g : Nat → BitVec 64} (hL : LF identityPairs eq m0 g) {σ : List (Nat × Sym)}
+theorem lf_keep [Host] {g : Nat → BitVec 64} (hL : LF identityPairs eq m0 g) {σ : List (Nat × Sym)}
     {env : Env} (hv : env.vars = g) (hk : keeps σ lfG = true) (h3 : gOf σ env 3 = g 3) :
     LF identityPairs eq m0 (gOf σ env) := by
   have kv : ∀ j ∈ lfG, gOf σ env j = g j := fun j hj => by rw [keeps_eval hk hj, hv]

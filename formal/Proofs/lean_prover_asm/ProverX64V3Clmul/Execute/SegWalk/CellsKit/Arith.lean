@@ -30,7 +30,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {fp x w y : Nat}
+variable [Host] {env : Env} {fp x w y : Nat}
 
 /-- **Register `j` plus `fp`**, both `u32`s. -/
 theorem cellS_eval {j : Nat} (hj : env.vars j = BitVec.ofNat 64 x)
@@ -71,7 +71,7 @@ theorem cellLt_eval {s : Sym} {v : Nat} (h : s.eval env = BitVec.ofNat 64 v) (hv
 
 /-! ## The op's words -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of `n + n'` bytes is its first `n` and then its next `n'`. -/
 theorem wordOf_add (d : DataMem) (a : BitVec 64) (n n' : Nat) :
     wordOf d a (n + n') = wordOf d a n + 256 ^ n * wordOf d (a + BitVec.ofNat 64 n) n' := by
@@ -83,7 +83,7 @@ theorem wordOf_add (d : DataMem) (a : BitVec 64) (n n' : Nat) :
   simp only [Function.comp_apply, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.pow_add]
   ring
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low `u32` of the op's word at `8` is its `u32` at `8`. -/
 theorem opWord_lo (c : OpCtx) : opWord c 8 4 = opWord c 8 8 % 2 ^ 32 := by
   have h := wordOf_add c.m0.dmem (c.q + BitVec.ofNat 64 8) 4 4
@@ -91,7 +91,7 @@ theorem opWord_lo (c : OpCtx) : opWord c 8 4 = opWord c 8 8 % 2 ^ 32 := by
   rw [h, show (2 : Nat) ^ 32 = 256 ^ 4 from rfl, Nat.add_mul_mod_self_left,
     Nat.mod_eq_of_lt (wordOfN_lt _ _ 4)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The high `u32` of the op's word at `8` is its `u32` at `12`. -/
 theorem opWord_hi (c : OpCtx) : opWord c 12 4 = opWord c 8 8 / 2 ^ 32 := by
   have h := wordOf_add c.m0.dmem (c.q + BitVec.ofNat 64 8) 4 4

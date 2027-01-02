@@ -21,7 +21,7 @@ open ProverAsm.Model.Witness.Tables (runRows arithRow)
 @[expose] public section
 
 /-- **The row's stored values** at site 9, its value `v`: the row's (`arithRow`), column by column. -/
-theorem rowS_eval [Kraken.Labels] {isXor : Bool} {B : Blk} {j : Nat} {g : Nat → BitVec 64} {d : MachineData}
+theorem rowS_eval [Host] {isXor : Bool} {B : Blk} {j : Nat} {g : Nat → BitVec 64} {d : MachineData}
     {E : Env} (hE : E.vars = g) (hT : TF isXor B j 9 g d) {v : Sym}
     (hv : v.eval E = kWord ((B.a.ctx (.arith isXor)).gAt (xOf isXor B j 9))) {c : Nat}
     (hc : c < (shape isXor).kind.nCommittedColumns) :

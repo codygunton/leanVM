@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.Grow (pageBytes)
 @[expose] public section
 
 /-- **The loop's facts** at offset `o` with the arguments `a`, in the ghosts `g` and memory `d`. -/
-structure LoopD [Kraken.Labels] (c : Ctx) (X : PredX) (o : Nat) (a : List Arg) (g : Nat → BitVec 64) (d : DataMem) :
+structure LoopD [Host] (c : Ctx) (X : PredX) (o : Nat) (a : List Arg) (g : Nat → BitVec 64) (d : DataMem) :
     Prop where
   ghosts : PredG c X g
   data : PredD c X g d

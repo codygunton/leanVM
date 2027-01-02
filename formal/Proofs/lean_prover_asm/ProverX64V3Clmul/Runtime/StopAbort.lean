@@ -35,7 +35,7 @@ theorem reserve_core_few (hp : NativeRustcX64.Placed ReserveCore.code k) (hpf : 
         split <;> omega
       have h2 := Nat.mul_le_mul hs h1
       have h3 := Nat.le_of_dvd (by decide) hdvd
-      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2
+      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2.1 h.2.2
 
 /-- **`RawVec<segments::Event>`'s `grow_one`, in bounds.** -/
 theorem event_abort (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsEventGrowOne.code k) (hpf : NativeRustcX64.Placed FinishGrowCore.code kf)

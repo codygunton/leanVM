@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Hints
 
 /-- **The segment workers' constant pools** in `d`: their bytes and alignments, the cache insert's
 apart from each other. -/
-structure SegPoolsAt [Kraken.Labels] (d : DataMem) : Prop where
+structure SegPoolsAt [Host] (d : DataMem) : Prop where
   lookups : ∀ l ∈ [overPoolLabel, linkPoolLabel],
     BytesAt d (addrOf l) poolBytes ∧ (addrOf l).toNat % 16 = 0
   unwritten : BytesAt d (addrOf unwrittenLabel) (List.replicate 32 0)
@@ -34,7 +34,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {d d' : DataMem}
+variable [Host] {d d' : DataMem}
 
 /-- Constant pools stay where memory agrees on their regions. -/
 theorem poolsAt_of_agree {ps : List (Label × List UInt8)} (h : HashTable.PoolsAt d ps)

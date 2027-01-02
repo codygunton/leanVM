@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The ghosts a probe's edge keeps: all below 124 but the pops' count. -/
 theorem gOf_low {σ : List (Nat × Sym)} (hσ : (σ.all fun q ↦ decide (q.1 = 61 ∨ 124 ≤ q.1)) = true) {j : Nat}
@@ -77,7 +77,7 @@ theorem MidG.pop {h : StrHdr} {nS nP : Nat} {g g' : Nat → BitVec 64} (hG : Mid
     (hk 64 (by decide) (by decide) (by decide)).trans hG.g64, (hk 65 (by decide) (by decide) (by decide)).trans hG.g65⟩
 
 section
-variable [Kraken.Labels] {c : Call} {bl bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
+variable [Host] {c : Call} {bl bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
   {ps : List Nat} {tm : String → Option Nat} {σ' : RtState} {d : MachineData} {d' : DataMem} {nS nP : Nat}
 
 /-- **Ranges of two blocks** are apart. -/
@@ -100,7 +100,7 @@ theorem MidOk.tblk (hO : MidOk c bl0 M0 h nS nP tm) :
       HashTable.ctrlOff 24 (h.t.mask + 1) + h.t.mask + 1 + 16) ∈ HashTable.block 24 h.ctrl h.t.mask :=
   tab_block hO.mask
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The pops' block with room for a word. -/
 theorem pop_slot {np : Nat} (hlt : np < h.p.cap.toNat) :
     (h.p.ptr, 8 * h.p.cap.toNat) ∈ h.p.block 8 ∧ 8 * np + 8 ≤ 8 * h.p.cap.toNat := by
@@ -114,7 +114,7 @@ theorem MidOk.ne_pt (hO : MidOk c bl0 M0 h nS nP tm) {X Y : Region} (hX : X ∈ 
   (List.nodup_append.mp ((perm_p (h := h) (bl0 := bl0)).nodup_iff.mp hO.nd)).2.2 X hX Y
     (List.mem_append_right _ (List.mem_append_left _ hY))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ctrl_addr (ctrl : BitVec 64) (C q : Nat) :
     ctrl - BitVec.ofNat 64 C + BitVec.ofNat 64 (C + q) = ctrl + BitVec.ofNat 64 q := by
   rw [← addr_add, BitVec.sub_add_cancel]

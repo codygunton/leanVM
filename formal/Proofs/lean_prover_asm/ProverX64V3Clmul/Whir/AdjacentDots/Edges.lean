@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.AdjacentDots.Walks
 public import ProverX64V3Clmul.Whir.AdjacentDots.Terms
 import all ProverX64V3Clmul.Whir.AdjacentDots.Walks
+import ProverAsm.Heavy
 
 /-!
 # `whir::adjacent_dots`: the edges between its cuts, and the terms of its words (x86-64)
@@ -69,8 +70,8 @@ theorem tailTab : endC (184 + ·) (fun i ↦ pairsT 2 84 i 1) tailT = true := by
 
 theorem lastTab : endC (196 + ·) (fun i ↦ ProverX64V3Clmul.KeccakGkr.RowsSums.addT [(0, .v (96 + i))] (pairsT 2 84 i 1)) lastT = true := by decide +kernel
 
-theorem learn67 : learnOk b67' blockW = true := by decide +kernel
-theorem learn688 : learnOk c688' pairW = true := by decide +kernel
+theorem learn67 : learnOk b67' blockW = true := by heavy_decide
+theorem learn688 : learnOk c688' pairW = true := by heavy_decide
 
 theorem kE_664 : edgeC gE_664 entry c664 3 wE.S0 dirtyF dirtyF [] = true := by decide +kernel
 theorem kE_39 : edgeC gE_39 entry c39 3 wE.S1 dirtyF dirtyF [] = true := by decide +kernel

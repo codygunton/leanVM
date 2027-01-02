@@ -52,7 +52,7 @@ def ok (s : Bool) (rsp : Int) (ks : List Reg64) (vr : List (RegMm × List Sym))
     rv.all (fun p ↦ S.reg p.1 == some p.2) && S.mem == mem
 
 /-- What a leaf whose state passes `ok` says of the machine. -/
-structure OkAt [Kraken.Labels] (env : Env) (s : Bool) (rsp : Int) (ks : List Reg64)
+structure OkAt [Host] (env : Env) (s : Bool) (rsp : Int) (ks : List Reg64)
     (vr : List (RegMm × List Sym)) (rv : List (Reg64 × Sym)) (mem : List Write) (S : SState)
     (st : MachineData) : Prop where
   hm : Match env S st
@@ -245,7 +245,7 @@ theorem walk_exit : chk (wk 201 exitS) exitE = true := by decide +kernel
 /-! ## Running one -/
 
 /-- **A leaf whose state passes `ok`.** -/
-theorem OkAt.of [Kraken.Labels] {st : MachineData} {env : Env} {s : Bool} {rsp : Int} {ks : List Reg64}
+theorem OkAt.of [Host] {st : MachineData} {env : Env} {s : Bool} {rsp : Int} {ks : List Reg64}
     {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {mem : List Write} {S : SState}
     (hm : Match env S st) (h : ok s rsp ks vr rv mem S = true) : OkAt env s rsp ks vr rv mem S st := by
   simp only [ok, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true',
@@ -259,7 +259,7 @@ theorem OkAt.of [Kraken.Labels] {st : MachineData} {env : Env} {s : Bool} {rsp :
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- A vector register kept as its atom keeps its lanes. -/
-theorem lanes_of_xL [Kraken.Labels] {env : Env} {r : RegMm} {z : BitVec 512} (h : VecOk env (xL r) z) :
+theorem lanes_of_xL [Host] {env : Env} {r : RegMm} {z : BitVec 512} (h : VecOk env (xL r) z) :
     ∀ j < 8, lane64 z j = lane64 (env.zmms r) j := by
   intro j hj
   rw [h j (by omega)]

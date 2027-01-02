@@ -19,7 +19,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 @[expose] public section
 
 /-- **A failed allocation ends the process, or, where `F` holds, an allocation failure's entry.** -/
-def FailStop [Kraken.Labels] (F : Prop) (st : MachineState) : Prop := AllocAbort st ∨ F ∧ AtAllocFailure st
+def FailStop [Host] (F : Prop) (st : MachineState) : Prop := AllocAbort st ∨ F ∧ AtAllocFailure st
 
 /-- **A contract whose run may stop at a failed allocation, or where `F` holds at an allocation failure's entry.** -/
 def SpecOrFail [Host] (entry : Int64) (P : MachineData → Prop) (F : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
@@ -38,30 +38,30 @@ public section
 variable {F G : Prop}
 
 /-- A failed allocation is one of these stops. -/
-instance [Kraken.Labels] {st : MachineState} : Coe (AllocAbort st) (FailStop F st) := ⟨.inl⟩
+instance [Host] {st : MachineState} : Coe (AllocAbort st) (FailStop F st) := ⟨.inl⟩
 
-theorem FailStop.of_alloc [Kraken.Labels] {st : MachineState} (hF : F) (h : AtAllocFailure st) : FailStop F st :=
+theorem FailStop.of_alloc [Host] {st : MachineState} (hF : F) (h : AtAllocFailure st) : FailStop F st :=
   .inr ⟨hF, h⟩
 
-theorem FailStop.imp [Kraken.Labels] {st : MachineState} (h : FailStop F st) (hF : F → G) : FailStop G st :=
+theorem FailStop.imp [Host] {st : MachineState} (h : FailStop F st) (hF : F → G) : FailStop G st :=
   Or.imp_right (And.imp_left hF) h
 
 /-- **Where the model does not fail, only a failed allocation stops.** -/
-theorem FailStop.abort [Kraken.Labels] {st : MachineState} (h : FailStop F st) (hF : ¬ F) : AllocAbort st :=
+theorem FailStop.abort [Host] {st : MachineState} (h : FailStop F st) (hF : ¬ F) : AllocAbort st :=
   h.elim id fun h ↦ absurd h.1 hF
 
-theorem FailStop.atAlloc [Kraken.Labels] {st : MachineState} (h : FailStop F st) : AtAllocFailure st :=
+theorem FailStop.atAlloc [Host] {st : MachineState} (h : FailStop F st) : AtAllocFailure st :=
   h.elim (·.1) (·.2)
 
-theorem FailStop.atStop [Kraken.Labels] {st : MachineState} (h : FailStop F st) : AtStop st :=
+theorem FailStop.atStop [Host] {st : MachineState} (h : FailStop F st) : AtStop st :=
   Shim.atStop_of_atAllocFailure h.atAlloc
 
 /-- What holds from each of these stops holds from a failed allocation. -/
-theorem FailStop.onAbort [Kraken.Labels] {R : MachineState → Prop} (h : ∀ st, FailStop F st → R st) : ∀ st, AllocAbort st → R st :=
+theorem FailStop.onAbort [Host] {R : MachineState → Prop} (h : ∀ st, FailStop F st → R st) : ∀ st, AllocAbort st → R st :=
   fun st h' ↦ h st (.inl h')
 
 /-- What holds from each of these stops holds from an allocation failure's entry where the model fails. -/
-theorem FailStop.onAlloc [Kraken.Labels] {R : MachineState → Prop} (hF : F) (h : ∀ st, FailStop F st → R st) : ∀ st, AtAllocFailure st → R st :=
+theorem FailStop.onAlloc [Host] {R : MachineState → Prop} (hF : F) (h : ∀ st, FailStop F st → R st) : ∀ st, AtAllocFailure st → R st :=
   fun st h' ↦ h st (.of_alloc hF h')
 
 section

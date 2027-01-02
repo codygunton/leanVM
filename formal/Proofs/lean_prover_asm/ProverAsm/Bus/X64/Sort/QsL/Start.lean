@@ -21,7 +21,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A leaf's byte that its writes copy from a byte of region `r'`: that byte before the leaf. -/
-theorem byte_copy [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
+theorem byte_copy [Host] {E : Env} {Sy : SState} {d' : DataMem}
     (hmem : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
       d'.get? (b + BitVec.ofNat 64 i) = memByte E Sy.mem r b i)
     {r r' : Nat} {b b' : BitVec 64} {n n' o o' t : Nat} (hr : E.regions[r]? = some (b, n))
@@ -41,7 +41,7 @@ theorem byte_copy [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
   cases E.mem0.get? (b' + BitVec.ofNat 64 (o' + t)) <;> simp
 
 /-- A leaf's byte that its writes leave: the byte before the leaf. -/
-theorem byte_none [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
+theorem byte_none [Host] {E : Env} {Sy : SState} {d' : DataMem}
     (hmem : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
       d'.get? (b + BitVec.ofNat 64 i) = memByte E Sy.mem r b i)
     {r : Nat} {b : BitVec 64} {n i : Nat} (hr : E.regions[r]? = some (b, n)) (hi : i < n)

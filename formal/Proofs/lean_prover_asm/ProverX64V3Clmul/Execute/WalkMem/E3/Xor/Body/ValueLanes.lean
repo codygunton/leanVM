@@ -33,7 +33,7 @@ open LeanVM.Parameters (E)
 /-! ## Ghosts replaced -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment whose ghosts are `σ`'s values in `env`. -/
 def substEnv (σ : Nat → Sym) (env : Env) : Env := { env with vars := fun i ↦ (σ i).eval env }
@@ -114,7 +114,7 @@ theorem reduce_halves (p : BitVec 128) :
   rw [ProverAsm.FieldE.reduce_eq_lanes, ProverAsm.Field.lane_zero, ProverAsm.Field.lane_one]
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem d0L_lo : (d0L .clmul).eval env = lo64 (mulUnreduced (opF opA env) (opF opB env)).d0 := by
   simp only [d0L, eval_xr, eval_cl_lo, mulUnreduced_eq, lo64_xor, opF]
@@ -161,7 +161,7 @@ end
 def valT (isXor : Bool) : Fin 3 → Sym := cond isXor xorT mulT
 
 /-- **The value's lanes are `arithVal`'s**, from the operands'. -/
-theorem valT_eval [Kraken.Labels] {env : Env} {va vb : E} (hA : opF opA env = laneF va)
+theorem valT_eval [Host] {env : Env} {va vb : E} (hA : opF opA env = laneF va)
     (hB : opF opB env = laneF vb) (isXor : Bool) :
     opF (valT isXor) env = laneF (arithVal isXor va vb) := by
   cases isXor

@@ -450,7 +450,7 @@ theorem at13 (hp : NativeRustcX64.Placed code k) (he : Ent S m0) (hS : 8 ≤ S) 
 
 omit [Host] in
 /-- The bytes that complete the pending word are at most the message's. -/
-theorem min_le [Kraken.Labels] {env : Env} {x y : Sym} :
+theorem min_le [Host] {env : Env} {x y : Sym} :
     ((Sym.ite (.cmp .ult .W64 x y) x y).eval env).toNat ≤ (y.eval env).toNat := by
   rw [Sym.eval]
   split

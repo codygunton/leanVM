@@ -33,7 +33,7 @@ set_option Elab.async false
 
 /-- The run's end: `PolyEval::new`'s return with its postcondition, or an allocation
 failure. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PolyEvalPost rt S σ s m0 st.data) ∨
     AllocAbort st
@@ -42,21 +42,21 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {s : F192} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc : RtState} {s : F192} {m0 d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem savedAt_cover : ∀ r, calleeSaved r = true → ∃ o, (r, o) ∈ savedAt := by
   intro r hr
   cases r <;> simp_all [calleeSaved, savedAt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fw6600 : fw m0 6600 = rspOf m0 + 8#64 := by
   unfold fw stkBase
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fw6592 : fw m0 6592 = rspOf m0 := by
   unfold fw stkBase
   apply BitVec.eq_of_toNat_eq

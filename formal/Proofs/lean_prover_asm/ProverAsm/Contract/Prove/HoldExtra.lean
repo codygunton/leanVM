@@ -31,7 +31,7 @@ def _root_.ProverAsm.Runtime.HoldSet.with (H : HoldSet) (X : BitVec 64 → Prop)
 
 /-- **The bytes `X` at a call** from `m` with the runtime at `σ`: data memory, none of the runtime's, of a live block or of the call's objects (`OffRun`), off the GOT slots and off what
 `start` writes. -/
-structure ExtraAt [Kraken.Labels] (X : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
+structure ExtraAt [Host] (X : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   mapped : ∀ q, X q → (m.dmem.get? q).isSome
   off : ∀ q, X q → OffRun σ n unit R buf cap m q
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ X (gotAddr l + BitVec.ofNat 64 i)
@@ -49,7 +49,7 @@ end
 
 public section
 
-theorem ExtraAt.none [Kraken.Labels] {tb : BitVec 64} {σ : RtState} {n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} :
+theorem ExtraAt.none [Host] {tb : BitVec 64} {σ : RtState} {n unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} :
     ExtraAt (fun _ ↦ False) tb σ n unit R buf cap m := ⟨fun _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ _ _ _ h ↦ h, fun _ h ↦ h.elim⟩
 
 section

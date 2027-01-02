@@ -32,7 +32,7 @@ open ProverAsm.Statement.Commit (off)
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment's addresses: `memcpy`'s slot, `Cell::UNWRITTEN`, the page log, the pair, the
 columns' addresses, the memory. -/
@@ -78,19 +78,19 @@ end
 /-! ## The ghosts an edge keeps -/
 
 /-- A ghost the substitution does not give is kept. -/
-theorem gOf_keep [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
+theorem gOf_keep [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
     gOf σ env j = env.vars j := by
   simp [gOf, sv, h, Sym.eval]
 
 /-- A ghost the substitution gives is its value. -/
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {v : Sym}
+theorem gOf_some [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {v : Sym}
     (h : σ.lookup j = some v) : gOf σ env j = v.eval env := by
   simp [gOf, sv, h]
 
 /-! ## Regions -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **Bytes off the claim's stack are apart from the frame's region.** -/
 theorem Ok.apart_fr (hx : Ok x) {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hn : 0 < n)
@@ -170,7 +170,7 @@ end
 
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The columns' words: `8·cells` bytes from a column's address do not wrap. -/
 theorem Ok.cells_le (hx : Ok x) : 8 * x.cells ≤ 2 ^ 64 := by
@@ -232,7 +232,7 @@ end
 /-! ## The invariant's words, by name -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.wX (hx : Ok x) : WordAt x.m0.dmem x.y.data 8 x.y.x.toNat := hx.inv.1
 theorem Ok.wPl (hx : Ok x) : WordAt x.m0.dmem (x.y.data + 8#64) 8 x.y.pl.toNat := hx.inv.2.1
@@ -315,7 +315,7 @@ theorem Ctx.MemAt.congr {x : Ctx} {hi hi' : Nat → Nat} {d : DataMem} (h : x.Me
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- Memory at a cut survives writes to the claim's stack. -/
 theorem Ok.memAt_scratch (hx : Ok x) {hi : Nat → Nat} {d d' : DataMem} (h : x.MemAt hi d)
@@ -333,7 +333,7 @@ end
 /-! ## Regions and aliases from the block's head on -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The page log's byte, the pair, the columns' addresses, the memory's `32` bytes and `gpow`'s `Vec`
 are data memory at the entry. -/
@@ -513,7 +513,7 @@ theorem UsizeAt.wordAt {d : DataMem} {a : BitVec 64} {n : Nat}
   rwa [e] at hw
 
 /-- A load of a `usize`. -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o n : Nat}
+theorem load_usize [Host] {env : Env} {r o n : Nat}
     (h : ProverAsm.Statement.Commit.UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) n) :
     env.load r o 8 = BitVec.ofNat 64 n := load_wordAt (UsizeAt.wordAt h)
 
@@ -521,7 +521,7 @@ theorem load_usize [Kraken.Labels] {env : Env} {r o n : Nat}
 /-! ## Ghosts an edge keeps -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- A ghost no entry of `σ` names. -/
 theorem gOf_keep' {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64} (henv : env.vars = g) {j : Nat}

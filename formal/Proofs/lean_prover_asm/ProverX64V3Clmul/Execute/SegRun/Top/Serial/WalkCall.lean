@@ -38,11 +38,11 @@ macro "omega64" : tactic => `(tactic| (generalize (2 : Nat) ^ 64 = N at *; omega
 @[expose] public section
 
 /-- The frame's base: the callee's return slot, `8` below RSP in the body. -/
-def frameBase [Kraken.Labels] (c : Ctx) : BitVec 64 := c.R - 8#64
+def frameBase [Host] (c : Ctx) : BitVec 64 := c.R - 8#64
 
 /-- **At a call of `walk::<Mem>`** from `segments::run`'s body: RSP the frame's base (the return
 address pushed), the arguments in place, the direction flag clear. -/
-structure CallAt [Kraken.Labels] (c : Ctx) (m : MachineData) : Prop where
+structure CallAt [Host] (c : Ctx) (m : MachineData) : Prop where
   rsp : rspOf m = frameBase c
   rdi : reg m .rdi = Ctx.R c + 1024#64
   rsi : reg m .rsi = c.pl
@@ -54,14 +54,14 @@ structure CallAt [Kraken.Labels] (c : Ctx) (m : MachineData) : Prop where
 
 /-- `segments::run`'s stack, from the entry: `S + segRunFrame` bytes below its RSP and the return
 address. -/
-def InStack [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := scratchRet c.m0 (c.S + segRunFrame) p
+def InStack [Host] (c : Ctx) (p : BitVec 64) : Prop := scratchRet c.m0 (c.S + segRunFrame) p
 
 end
 
 /-! ## The stacks as numbers -/
 
 public section
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 theorem virt_rsp (d : DataMem) : rspOf (c.virt d) = rspOf c.m0 := rfl
 
@@ -70,23 +70,23 @@ theorem virt_reg (d : DataMem) (r : Reg64) : reg (c.virt d) r = reg c.m0 r := rf
 theorem scratchRet_virt (d : DataMem) {n : Nat} {p : BitVec 64} :
     scratchRet (c.virt d) n p ↔ scratchRet c.m0 n p := Iff.rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem srf_eq : segRunFrame = 5136 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wf_eq : walkFrame = 2688 := rfl
 
 /-! ## Arithmetic without `2 ^ 64` (rule 34: `omega` must not see the literal) -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nat_sub_add_le {s t N : Nat} (h : t ≤ s) (h2 : s + 8 ≤ N) : s - t + (t + 8) ≤ N := by
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wf_le_srf (S : Nat) : S + walkFrame + 8 ≤ S + segRunFrame + 8 :=
   Nat.add_le_add_right (Nat.add_le_add_left (by decide) S) 8
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nat_sub_add_le' {s S N : Nat} (h : S + segRunFrame ≤ s) (h2 : s + 8 ≤ N) :
     s - (S + segRunFrame) + (S + walkFrame + 8) ≤ N :=
   calc s - (S + segRunFrame) + (S + walkFrame + 8)
@@ -94,24 +94,24 @@ theorem nat_sub_add_le' {s S N : Nat} (h : S + segRunFrame ≤ s) (h2 : s + 8 �
     _ = s + 8 := by rw [← Nat.add_assoc, Nat.sub_add_cancel h]
     _ ≤ N := h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nat_stack_iff {s t q : Nat} (h : t ≤ s) :
     s - t ≤ q ∧ q < s - t + (t + 8) ↔ s - t ≤ q ∧ q < s + 8 := by
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nat_callee_iff {s S q : Nat} (h : S + segRunFrame ≤ s) :
     s - (S + segRunFrame) ≤ q ∧ q < s - (S + segRunFrame) + (S + walkFrame + 8) ↔
       s - (S + segRunFrame) ≤ q ∧ q < s - 2440 := by
   have := srf_eq; have := wf_eq; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nat_apart_shrink {b x n S : Nat} (h : x + n ≤ b ∨ b + (S + segRunFrame + 8) ≤ x) :
     x + n ≤ b ∨ b + (S + walkFrame + 8) ≤ x :=
   h.imp_right fun h' => Nat.le_trans (Nat.add_le_add_left (wf_le_srf S) b) h'
 
 /-- The stack's numbers: room for `segRunFrame` and the return address. -/
-structure Nums [Kraken.Labels] (c : Ctx) : Prop where
+structure Nums [Host] (c : Ctx) : Prop where
   le : c.S + segRunFrame ≤ (rspOf c.m0).toNat
   top : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64
 
@@ -239,7 +239,7 @@ end
 /-! ## Bytes of the frame and of the stack -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} (hn : Nums c)
+variable [Host] {c : Ctx} (hn : Nums c)
 include hn
 
 omit hn in
@@ -280,7 +280,7 @@ end
 /-! ## What the walk writes -/
 
 public section
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 /-- **The walk's writes at the call**: the result in the frame, or what `segments::run`'s own
 callee would write (the objects and their blocks, as at `c.virt`). -/

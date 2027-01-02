@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64}
 
 theorem plain_shared (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hq : c.X.Shared lines d.dmem q) : Plain c.dc σc d q :=
   ⟨h.disp.mapped q hq, (h.disp.own q hq).1, fun hs ↦ h.stackX q (.inl (he.stk_ret hs)) hq⟩
@@ -69,12 +69,12 @@ theorem plain_ro (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hq : Ro
 /-- A byte that only the call reads is in no block of the run. -/
 theorem ro_block (h : LRun c lines bl sp' pf' pv σc d) (hq : RoB c q) {b : Region} (hb : b ∈ bl) : ¬InRange b.1 b.2 q := fun hx ↦ hq.prov ((h.blocks b hb).2.2 q hx)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skip_image : (∀ n ∈ lcpiNs, (lcpi n, lcpiBytes n) ∈ proveImageAll.tables ∧ ((lcpiBytes n).length = 32 → (lcpi n, 32) ∈ proveImageAll.aligns)) ∧
     (∀ t < 2, (skipJt t, (skipJtTargets t).map fun n ↦ ".LSkipClmulSkipBlockClosure1_" ++ toString n) ∈ proveImageAll.jumps) ∧ (spillLabel, 16) ∈ proveImageAll.aligns :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem index_image : ∃ hi lo, (lowLbl, hi) ∈ proveImageAll.tables ∧ (higLbl, lo) ∈ proveImageAll.tables ∧ hi.length = 144 ∧ lo.length = 64 ∧
     (∀ i < 18, ∀ j < 8, hi[8 * i + j]? = some (UInt8.ofNat (highW.getD i 0 / 256 ^ j)) ∧ highW.getD i 0 < 256 ^ 8) ∧
     ∀ i < 8, ∀ j < 8, lo[8 * i + j]? = some (UInt8.ofNat (lowW.getD i 0 / 256 ^ j)) ∧ lowW.getD i 0 < 256 ^ 8 :=
@@ -175,9 +175,8 @@ theorem skip_claim (N : a.claim.weights.length = 1600) (hb : (ProverAsm.Model.Ke
   · unfold skipM skipW; with_reducible rfl
   · unfold skipBin; exact (ProverAsm.Model.KeccakGkr.Callees.toE_toF _).symm
 
-omit [Host] in
 /-- **The phase's sums are those of the layer**: the tasks read only blocks that the witness has. -/
-theorem skipSums_view [Kraken.Labels] (N : Nums (a.call rt S m0) P d) (W : WitM (a.call rt S m0) P V) (s : E) (b : Array E) :
+theorem skipSums_view (N : Nums (a.call rt S m0) P d) (W : WitM (a.call rt S m0) P V) (s : E) (b : Array E) :
     ProverAsm.Model.KeccakGkr.Layer.skipSums (skipW a V) d a.claim s b = ProverAsm.Model.KeccakGkr.Layer.skipSums (layerView a.witness) d a.claim s b := by
   have hr : (layerView a.witness).rounds d = [12 - d, 24 - d] := view_rounds N
   have hw : a.witness.written ≤ 2 ^ (P - 5) := N.written

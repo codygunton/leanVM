@@ -32,7 +32,7 @@ def padClob : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r13]
 variable (J : BlkJob)
 
 /-- The job's regions. -/
-def pregs [Kraken.Labels] : List (BitVec 64 × Nat) := [(J.B, 12496), (J.src, 102400), (J.tb, 24576), (J.D, 38400), (addrOf padMask, 1)]
+def pregs [Host] : List (BitVec 64 × Nat) := [(J.B, 12496), (J.src, 102400), (J.tb, 24576), (J.D, 38400), (addrOf padMask, 1)]
 
 /-- The frame's bytes that the code uses. -/
 def PTmp (q : BitVec 64) : Prop := ∃ i, (48 ≤ i ∧ i < 144 ∨ 176 ≤ i ∧ i < 208 ∨ 368 ≤ i ∧ i < 432 ∨ 11472 ≤ i ∧ i < 12496) ∧ q = J.B + BitVec.ofNat 64 i
@@ -40,7 +40,7 @@ def PTmp (q : BitVec 64) : Prop := ∃ i, (48 ≤ i ∧ i < 144 ∨ 176 ≤ i �
 def PWrote (q : BitVec 64) : Prop := PTmp J q ∨ ∃ i < 38400, q = J.D + BitVec.ofNat 64 i
 
 /-- What the code reads besides its frame. -/
-structure PIn [Kraken.Labels] (d : DataMem) : Prop where
+structure PIn [Host] (d : DataMem) : Prop where
   src : ∀ w < 12800, WordAt d (J.src + BitVec.ofNat 64 (8 * w)) 8 (J.blk w)
   tab : ∀ t < 32, ∀ o < 24, ∀ i < 32, WordAt d (J.tb + BitVec.ofNat 64 (768 * t + 32 * o + i)) 1 (nibbleTable (J.mats t o) i)
   mask : d.get? (addrOf padMask) = some 15
@@ -61,7 +61,7 @@ end
 public section
 
 /-- **Bytes of a word with known bits.** -/
-theorem bitsAt_byte [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat} {f : Nat → SlotSlices.Bit} (h : bitsAt S r o f = true) {b : BitVec 64 × Nat} (hb : env.regions[r]? = some b) (ho : o + 8 ≤ b.2) {i : Nat}
+theorem bitsAt_byte [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat} {f : Nat → SlotSlices.Bit} (h : bitsAt S r o f = true) {b : BitVec 64 × Nat} (hb : env.regions[r]? = some b) (ho : o + 8 ≤ b.2) {i : Nat}
     (hi : i < 8) : ∃ y : UInt8, m.dmem.get? (b.1 + BitVec.ofNat 64 (o + i)) = some y ∧ ∀ u < 8, y.toNat.testBit u = bitVal env (f (8 * i + u)) := by
   unfold bitsAt at h
   split at h
@@ -80,7 +80,7 @@ theorem bitsAt_byte [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (
 /-! ## What stays -/
 
 section
-variable [Kraken.Labels] {J : BlkJob} {Rd Wr : BitVec 64 → Prop} {s0 m m' : MachineData} {N : Nat}
+variable [Host] {J : BlkJob} {Rd Wr : BitVec 64 → Prop} {s0 m m' : MachineData} {N : Nat}
 
 theorem p_apart (W : Win Rd Wr s0.dmem (pregs J) [1, 2, 4]) {b : BitVec 64} {n : Nat} (hb : (b, n) ∈ [(J.src, 102400), (J.tb, 24576), (addrOf padMask, 1)]) : ∀ i < n, ¬PWrote J (b + BitVec.ofNat 64 i) := fun i hi hw ↦ by
   obtain ⟨z, hz⟩ : ∃ z, (z = 1 ∨ z = 2 ∨ z = 4) ∧ (pregs J)[z]? = some (b, n) := by
@@ -140,7 +140,7 @@ theorem PAt.quiet {st : MachineState} {m' : MachineData} (W : Win Rd Wr s0.dmem 
   have rg : ∀ r, L.contains r = false → reg m' r = reg st.data r := fun r hr ↦ h1.regs r _ (keepsR_reg hL hr)
   exact ⟨hA.step W (fun r hr ↦ rg r (hs r hr)) h1.df (h1.kept_ro W1.wf) fun q _ ↦ same q, same, rg⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem PSplit.keep {p : Nat} {d d' : DataMem} (hS : PSplit J p d) (hd : ∀ i < 12496, 11472 ≤ i → d'.get? (J.B + BitVec.ofNat 64 i) = d.get? (J.B + BitVec.ofNat 64 i)) : PSplit J p d' := fun t ht n hn ↦
   (hd _ (by omega) (by omega)).trans (hS t ht n hn)
 

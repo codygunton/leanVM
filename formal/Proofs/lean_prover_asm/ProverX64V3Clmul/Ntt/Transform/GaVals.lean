@@ -58,7 +58,7 @@ theorem replaceLow8 (x : BitVec 64) (v : BitVec 8) : (x.replaceLow v).toNat % 25
   rwa [BitVec.toNat_setWidth] at this
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pass's batch** at a leaf with `tagOk`: RBX's low byte `1` and R15 `8`, or `0` and `1`. -/
 theorem tag_of_ok {S : SState} (h : tagOk S = true) (env : Env) :
@@ -123,7 +123,7 @@ def Call.passG (c : Call) : Nat :=
 /-- The first gathered pass's step: its groups' distance in rows, `2^(log_d - start - g)`. -/
 def Call.passStep (c : Call) : Nat := 2 ^ (c.a.N - c.a.start - c.passG)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The step is at least `8`: the plan reads the lanes. -/
 theorem Call.eight_le_step {c : Call} (h : ReadsLanes c.T c.a.N c.a.numNtts c.a.start) : 8 ≤ c.passStep := by
   have h3 : 3 ≤ c.a.N - c.a.start - c.passG := h.2.2

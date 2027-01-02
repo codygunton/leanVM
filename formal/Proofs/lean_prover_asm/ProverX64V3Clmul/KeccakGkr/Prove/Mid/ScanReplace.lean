@@ -23,12 +23,12 @@ open ProverAsm.Statement.TranscriptTier (Region PsHeap)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- The run's blocks after a call that replaces `ob` by `nb`. -/
 @[expose] def replBl (bl ob nb : List Region) : List Region := nb ++ bl.filter fun x ↦ x ∉ ob
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_replBl {bl ob nb : List Region} {x : Region} :
     x ∈ replBl bl ob nb ↔ x ∈ nb ∨ (x ∈ bl ∧ x ∉ ob) := by
   simp [replBl]

@@ -56,7 +56,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The entry's writable regions are apart from a runtime function's GOT slot.** -/
 theorem entry_apart_got (he : Entry c) {l : Label} (hl : l ∈ runtimeSyms) {r : Nat}

@@ -58,7 +58,7 @@ theorem noLim [Kraken.Labels] {env : Env} {a : BitVec 64} {l : List (Nat × Nat 
   have := hl q hq; omega
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_ult (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by
@@ -174,7 +174,7 @@ theorem off32_back (x : BitVec 64) : x = off x 32 + BitVec.ofInt 64 (-32) := by
   rw [off, BitVec.add_assoc, show BitVec.ofNat 64 32 + BitVec.ofInt 64 (-32) = 0#64 by decide, BitVec.add_zero]
 
 /-- **The outer loop's end test**: `v + sz i + sz` (ghost `a`) against the slice's end `v + sz n` (ghost `e`). -/
-theorem end_cond [Kraken.Labels] {env : Env} {v : BitVec 64} {sz i n a e : Nat}
+theorem end_cond [Host] {env : Env} {v : BitVec 64} {sz i n a e : Nat}
     (ha : env.vars a = v + BitVec.ofNat 64 (sz * i)) (he : env.vars e = v + BitVec.ofNat 64 (sz * n))
     (hn : sz * n < 2 ^ 64) (hi : i < n) (hsz : 0 < sz) :
     (SBool.cmp .eq .W64 (.bin .add .W64 (.var a) (.lit sz)) (.var e)).eval env = decide (i + 1 = n) := by

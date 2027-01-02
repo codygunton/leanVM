@@ -61,7 +61,7 @@ theorem spill_n (m0 : MachineData) :
   congr 1
 
 /-- `n` spilled: the spill's last word, ghost 21's. -/
-theorem put_spill [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {m0 : MachineData}
+theorem put_spill [Host] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {m0 : MachineData}
     {r : Nat} (hr : E.regions[r]? = some (sp m0 - BitVec.ofNat 64 24, 24))
     (hc : cpB Sy r 16 8 (fun _ => .var 21) = true) {n : Nat} (hn : n < 2 ^ 64) (h21 : E.vars 21 = BitVec.ofNat 64 n) :
     UsizeAt d.dmem (sp m0 - BitVec.ofNat 64 8) n := by

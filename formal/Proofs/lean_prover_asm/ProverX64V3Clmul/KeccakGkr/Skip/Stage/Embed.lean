@@ -101,7 +101,7 @@ theorem mask_lanes : ∀ j < 4,
   heavy_decide
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem vecOk_lcpi {i : Nat} (hi : i < 12) : VecOk env (lcpiLanes (lcpiOf i)) (bcast (nibTable i)) :=
   VecOk.mkLanes 4 rfl fun j hj ↦ lcpi_lanes i hi j hj
@@ -207,7 +207,7 @@ theorem highReg_code : highReg words half =
 end Half
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem vecOk_lkS {n0 n1 : List Sym} {nib0 nib1 : BitVec 256} (h0 : VecOk env n0 nib0)
     (h1 : VecOk env n1 nib1) {k h : Nat} (hk : 4 * k + 2 * h + 1 < 12) :

@@ -55,11 +55,11 @@ def PolyArgs.others [Kraken.Labels] (A : PolyArgs) : List (BitVec 64 × Nat) :=
   [(A.out, 24), (A.cf, 72), (A.pa, 24), (addrOf tabLabel, 16)]
 
 /-- A part's environment: the machine `d` at its start, the regions. -/
-abbrev penv [Kraken.Labels] (A : PolyArgs) (d : MachineData) : Env :=
+abbrev penv [Host] (A : PolyArgs) (d : MachineData) : Env :=
   { Env.ofMachine d A.regions with roRegions := [0, 1, 3, 4] }
 
 /-- **What the run needs at `b5`.** -/
-structure PolyPre [Kraken.Labels] (A : PolyArgs) (d : MachineData) : Prop where
+structure PolyPre [Host] (A : PolyArgs) (d : MachineData) : Prop where
   r14 : reg d .r14 = A.out
   r12 : reg d .r12 = A.cf
   r15 : reg d .r15 = A.vp
@@ -81,9 +81,9 @@ public section
 
 /-! ## Lanes across parts -/
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_two {a b : Sym} {j : Nat} (hj : 2 ≤ j) : vlaneAt [a, b] j = .lit 0 := by
   unfold vlaneAt
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp; omega)]
@@ -195,7 +195,7 @@ theorem penv_wf {A : PolyArgs} {d : MachineData} (hnw : ∀ e ∈ A.regions, NoW
     unfold Apart at this
     exact this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_add_ofNat (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -274,7 +274,7 @@ end
 /-! ## The values -/
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An `F192`'s limbs at offset `o` of a region whose base is `a`. -/
 theorem f192_loads {env : Env} {r o : Nat} {a : BitVec 64} {e : F192} (hb : env.base r = a)
@@ -324,11 +324,11 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem lit0_eval {env : Env} : (Sym.lit 0).eval env = 0 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zero_xor64 (x : BitVec 64) : (0 : BitVec 64) ^^^ x = x := BitVec.zero_xor
 
 /-- A load in a part's environment reads the machine's memory. -/

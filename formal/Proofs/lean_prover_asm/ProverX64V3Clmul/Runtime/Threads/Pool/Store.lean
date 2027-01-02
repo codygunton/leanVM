@@ -140,7 +140,7 @@ def span8 (a : BitVec 64) (h : a.toNat + 8 ≤ 2 ^ 64) : Std.Rco Kraken.AddressB
 span the 8 bytes at `a`, its end the next directive with `0` stored there. -/
 theorem store_stepS {j : Nat} {r : Reg64} {d : Int64} (hj : Host.prog[j]? = some (storeZero r d)) {s : MachineData}
     {a : BitVec 64}
-    (ha : operandAddr .W64 { base := some (.reg r), idx := none, disp := .int64 d } s.regs
+    (ha : operandAddr .W64 { base := some (.reg r), idx := none, disp := .int64 d } s.regs s.fsBase
       ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a)
     (hnw : a.toNat + 8 ≤ 2 ^ 64) {v : Int} (hld : Mem.loadInt s.dmem a 8 = some v) :
     stepS Host.exe ⟨s, Host.addrOf j⟩ fun st _ ws ↦ st.pc = Host.addrOf (j + 1) ∧
@@ -148,8 +148,7 @@ theorem store_stepS {j : Nat} {r : Reg64} {d : Int64} (hj : Host.prog[j]? = some
   refine stepS_of_interp hj (Sym.instr_size_pos hj) ?_
   simp only [storeZero, Directive.interp, Instr.interp, AllS, Kraken.X64.Operation.interp, Operand.interp,
     MachineData.set, MachineData.store, Kraken.require_access]
-  unfold operandAddr at ha
-  dsimp only at ha
+  have ha : @MachineData.linear _ ⟨.W64⟩ s { base := some (.reg r), idx := none, disp := .int64 d } ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a := ha
   rw [ha]
   have h8 : (a.toFin.castSucc : Nat) + (UInt64.ofNat Width.W64.bytes).toNat ≤ UInt64.size := by
     simpa [Width.bytes, UInt64.size] using hnw
@@ -237,7 +236,7 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' s
     (hj : Host.prog[j]? = some (storeZero rr d)) (hs : Step (arch lib Call Spawn) 0 S S') {t : Thr MachineState}
     (ht : S.thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j))
     {a : BitVec 64}
-    (ha : operandAddr .W64 { base := some (.reg rr), idx := none, disp := .int64 d } t.st.data.regs
+    (ha : operandAddr .W64 { base := some (.reg rr), idx := none, disp := .int64 d } t.st.data.regs t.st.data.fsBase
       ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a)
     (hnw : a.toNat + 8 ≤ 2 ^ 64) (hal : a.toNat % 8 = 0) {v : Int}
     (hld : Mem.loadInt (S.view (arch lib Call Spawn) 0) a 8 = some v) :
@@ -301,7 +300,7 @@ theorem store_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
     (hw : r.who m = 0) (hs : Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1))) {t : Thr MachineState}
     (ht : (r.s m).thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j))
     {a : BitVec 64}
-    (ha : operandAddr .W64 { base := some (.reg rr), idx := none, disp := .int64 d } t.st.data.regs
+    (ha : operandAddr .W64 { base := some (.reg rr), idx := none, disp := .int64 d } t.st.data.regs t.st.data.fsBase
       ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a)
     (hnw : a.toNat + 8 ≤ 2 ^ 64) (hal : a.toNat % 8 = 0) {v : Int}
     (hld : Mem.loadInt ((r.s m).view (arch lib Call Spawn) 0) a 8 = some v) : ∃ e, Store0 r m e ∧ IsZ a e :=

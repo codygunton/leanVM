@@ -54,7 +54,7 @@ def AtSrch [Host] (k : Nat) (c : Call) (D : BitVec 64 → Prop) (g0 g1 : Nat →
     g 136 = BitVec.ofNat 64 (48 * (c.n - i)) ∧ AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st
 
 /-- **The names' `reserve_rehash`'s pool**, read-only, its bytes in what the loop keeps. -/
-structure RhOk [Kraken.Labels] (c : Call) (M0 : DataMem → Prop) : Prop where
+structure RhOk [Host] (c : Call) (M0 : DataMem → Prop) : Prop where
   area : c.fr.Area (addrOf ".LCPI273_0") 16
   al : (addrOf ".LCPI273_0").toNat % 16 = 0
   bytes : ∀ d, M0 d → BytesAt d (addrOf ".LCPI273_0") (List.replicate 16 HashTable.ctrlDeleted)
@@ -236,7 +236,7 @@ theorem lim8 {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ more)
   exact addr_of_range (by omega) h2
 
 omit [Host] in
-theorem InArea.off [Kraken.Labels] (he : c.fr.Ok) {a : BitVec 64} (h : InArea c a) :
+theorem InArea.off [Host] (he : c.fr.Ok) {a : BitVec 64} (h : InArea c a) :
     ¬ c.fr.σ.own a ∧ ¬ scratchRet c.fr.m0 (c.fr.S + c.fr.F) a ∧ ¬ c.fr.Heapish a ∧
       ¬ InRange c.fr.base (frameSize + 8) a ∧ (c.m0.dmem.get? a).isSome := by
   obtain ⟨b, n, hb, hin⟩ := h

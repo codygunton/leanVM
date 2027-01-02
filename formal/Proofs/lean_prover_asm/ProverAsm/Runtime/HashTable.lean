@@ -249,7 +249,7 @@ bytes of stack: the calling rule; the runtime's precondition; the table's bytes 
 map; its block live; the constant pools `ps` the copy reads at their labels; the header, the
 stack, what the table reads and the pools pairwise apart; the header and the pools not the
 runtime's, the header apart from its GOT slots; and the copy's own facts `extra`. -/
-def TablePre [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
+def TablePre [Host] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
     (ps : List (Label × List UInt8)) (extra : MachineData → Prop) (rt : Runtime) (S : Nat)
     (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V) (mp : K → Option V) (m : MachineData) :
     Prop :=
@@ -267,7 +267,7 @@ out (`Moved`), and replaces the old one among the live blocks (up to their order
 keeps its block keeps the runtime's list, wherever its block is in it); what a next call on the table needs
 again holds (the header not the runtime's, the header, the stack and the table apart); the
 direction flag is clear. -/
-def TablePost [Kraken.Labels] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
+def TablePost [Host] (size : Nat) (E : DataMem → BitVec 64 → K → V → Prop) (hash : K → Nat)
     (add : Nat)
     (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : RawTable K V)
     (mp' : K → Option V) (m m' : MachineData) : Prop :=

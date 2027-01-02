@@ -27,7 +27,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 public section
 
 /-- **The seed is off the hole too**: its bytes are data memory. -/
-theorem SeedIn.hole_owned [Kraken.Labels] {S T : Nat} {σ : RtState} {pool wp tb w : BitVec 64} {sc : Scratches}
+theorem SeedIn.hole_owned [Host] {S T : Nat} {σ : RtState} {pool wp tb w : BitVec 64} {sc : Scratches}
     {iv pi : LeanVM.Protocol.Digest256} {m : MachineData} (h : SeedIn S σ T pool wp tb sc iv pi w m) :
     SeedIn S (withHole σ m.dmem) T pool wp tb sc iv pi w m :=
   { h with

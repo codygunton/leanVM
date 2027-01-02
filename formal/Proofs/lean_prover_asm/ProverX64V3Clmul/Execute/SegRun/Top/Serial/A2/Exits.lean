@@ -85,7 +85,7 @@ theorem h_last : stFree none h3.S = true ∧ (wH3.S0.reg .rsp = some (.ptr 0 0) 
   decide +kernel
 
 /-- The words the part's templates keep depend on the ghosts alone. -/
-theorem chkW_ev [Kraken.Labels] {E E' : Env} (h : E.vars = E'.vars) : ∀ w ∈ chkW, w.v.eval E = w.v.eval E' := by
+theorem chkW_ev [Host] {E E' : Env} (h : E.vars = E'.vars) : ∀ w ∈ chkW, w.v.eval E = w.v.eval E' := by
   have hv : ∀ w ∈ chkW, ∃ j, w.v = .var j := by
     have : ∀ w ∈ chkW, (match w.v with | .var _ => true | _ => false) = true := by decide
     intro w hw

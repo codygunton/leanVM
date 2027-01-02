@@ -106,7 +106,7 @@ theorem MemFullAt.setCount (H : MemFullAt d ma h x) (hD : Disjoint ((ma, memByte
 end
 
 section
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr}
 
 /-- **The `Mem` held after a write of its pages and its maximum** (`hag`, of the bytes it reads), its cells `y` and

@@ -38,7 +38,7 @@ theorem off_split (a : BitVec 64) (i : Nat) : a + BitVec.ofNat 64 i = off a (8 *
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod]
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **The bytes of a `usize` the job reads are inputs.** -/
 theorem Ok.inU (hx : Ok x) {a : BitVec 64} {n : Nat} (f : ∀ d, x.y.ReadsAt d → UsizeAt d a n)
@@ -59,7 +59,7 @@ end
 /-! ## What the job reads, by part -/
 
 section
-variable [Kraken.Labels] {y : LeavesJob} {d : DataMem}
+variable [Host] {y : LeavesJob} {d : DataMem}
 
 theorem R.data (h : y.ReadsAt d) : UsizeAt d y.data y.c.toNat := h.1
 theorem R.tv (h : y.ReadsAt d) : UsizeAt d y.c y.tv.toNat := h.2.1
@@ -107,15 +107,15 @@ end
 /-! ## The objects' regions are inputs -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem off_m8 (a : BitVec 64) (i : Nat) : off a (i + 8) + BitVec.ofInt 64 (-8) = off a i := by
   rw [← off_off]
   show a + BitVec.ofNat 64 i + BitVec.ofNat 64 8 + BitVec.ofInt 64 (-8) = a + BitVec.ofNat 64 i
   rw [BitVec.add_assoc, show BitVec.ofNat 64 8 + BitVec.ofInt 64 (-8) = 0#64 by decide, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem off_zero (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
 
 /-- A region of usizes at `a + 8 k`, `k < n`, each read at every memory `ReadsAt` holds of. -/

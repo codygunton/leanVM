@@ -27,7 +27,7 @@ def node : Nat → Cut2
   | 0 => oh | 1 => h8 | 2 => l18 | 3 => l28 | 4 => h15 | 5 => l115 | _ => l215
 
 /-- Their facts. -/
-def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
+def fact [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => POh rt σ0 m0 P c | 1 => P8 rt σ0 m0 P c | 2 => P18 rt σ0 m0 P c | 3 => P28 rt σ0 m0 P c
   | 4 => P15 rt σ0 m0 P c | 5 => P115 rt σ0 m0 P c | _ => P215 rt σ0 m0 P c
@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
 
 omit [Host] in
 /-- At an inner loop's head the rows left are at most a chunk's. -/
-theorem rows_le [Kraken.Labels] {Sl : (Nat → BitVec 64) → Nat → Prop} {F : E → (Nat → BitVec 64) → Prop}
+theorem rows_le [Host] {Sl : (Nat → BitVec 64) → Nat → Prop} {F : E → (Nat → BitVec 64) → Prop}
     {g : Nat → BitVec 64} {d : MachineData} (h : PIn rt σ0 m0 P c Sl F g d) :
     (-(g 48)).toNat ≤ 2048 := by
   obtain ⟨-, t, j, -, ⟨hj, -, -, -, h48⟩, -⟩ := h

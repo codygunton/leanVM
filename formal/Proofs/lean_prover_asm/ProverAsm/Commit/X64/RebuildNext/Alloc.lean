@@ -31,7 +31,7 @@ sym_walk w42 := run code (jumpTable code) cuts c42.i c42.S
 sym_walk w60 := run code (jumpTable code) cuts c60.i c60.S
 
 /-- The ghosts from `c60` on: the words written to the iterator and to the counter. -/
-def fixD [Kraken.Labels] (a : NextArgs) (r : Nat) : List (Nat × BitVec 64) :=
+def fixD [Host] (a : NextArgs) (r : Nat) : List (Nat × BitVec 64) :=
   fixR a r ++ [(35, a.p + BitVec.ofNat 64 (8 * r)), (36, BitVec.ofNat 64 (a.subs.length - r)),
     (38, BitVec.ofNat 64 (a.n0 + r))]
 
@@ -97,13 +97,13 @@ theorem row_eval {x g : Nat} (hx : x < 2 ^ 64) (hg : g < 64) :
 /-! ## The loops' facts -/
 
 /-- **The block, `j` of its `r` words written.** -/
-def Blk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r : Nat) (q : BitVec 64)
+def Blk [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r : Nat) (q : BitVec 64)
     (j : Nat) (d : MachineData) : Prop :=
   d.df = false ∧ q ≠ 0 ∧ q.toNat % 8 = 0 ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live = (q, 8 * r) :: σ0.live ∧
     NewBlk σ0 m0 σ d q (8 * r) ∧ ∀ i < j, UsizeAt d.dmem (q + BitVec.ofNat 64 (8 * i)) (a.el i % 2 ^ a.g)
 
 /-- **At a copy loop of `w` elements**, `j` of them done. -/
-def PL [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r w j : Nat)
+def PL [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : NextArgs) (r w j : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IsRun a.g a.subs r ∧ (∀ p ∈ fixD a r, g p.1 = p.2) ∧ j % w = 0 ∧ j + w ≤ w * (r / w) ∧
     g 37 = BitVec.ofNat 64 (2 ^ a.g - 1) ∧ g 39 = BitVec.ofNat 64 j ∧ g 42 = BitVec.ofNat 64 (w * (r / w)) ∧
@@ -114,7 +114,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : NextA
   {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st st' : MachineState}
 
 omit [Host] in
-theorem fixD_parts [Kraken.Labels] {r : Nat} (h : ∀ p ∈ fixD a r, g p.1 = p.2) :
+theorem fixD_parts [Host] {r : Nat} (h : ∀ p ∈ fixD a r, g p.1 = p.2) :
     (∀ p ∈ fixA a, g p.1 = p.2) ∧ g 29 = BitVec.ofNat 64 (a.el 0) ∧ g 32 = BitVec.ofNat 64 r ∧
       g 35 = a.p + BitVec.ofNat 64 (8 * r) ∧ g 36 = BitVec.ofNat 64 (a.subs.length - r) ∧
       g 38 = BitVec.ofNat 64 (a.n0 + r) := by
@@ -124,7 +124,7 @@ theorem fixD_parts [Kraken.Labels] {r : Nat} (h : ∀ p ∈ fixD a r, g p.1 = p.
     hi 13 _ rfl, hi 14 _ rfl⟩
 
 omit [Host] in
-theorem fixD_of [Kraken.Labels] {r : Nat} (hx : ∀ p ∈ fixA a, g p.1 = p.2) (h1 : g 29 = BitVec.ofNat 64 (a.el 0))
+theorem fixD_of [Host] {r : Nat} (hx : ∀ p ∈ fixA a, g p.1 = p.2) (h1 : g 29 = BitVec.ofNat 64 (a.el 0))
     (h2 : g 32 = BitVec.ofNat 64 r) (h3 : g 35 = a.p + BitVec.ofNat 64 (8 * r))
     (h4 : g 36 = BitVec.ofNat 64 (a.subs.length - r)) (h5 : g 38 = BitVec.ofNat 64 (a.n0 + r)) :
     ∀ p ∈ fixD a r, g p.1 = p.2 := by
@@ -143,7 +143,7 @@ theorem fixD_kept {σ : List (Nat × Sym)} {env : Env} {r : Nat} (hx : ∀ p ∈
   fun p hp => (ghostsKept_gOf (js := (fixD a r).map (·.1)) h (List.mem_map_of_mem hp)).trans (hx p hp)
 
 omit [Host] in
-theorem run_lt [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) {r : Nat} (hr : IsRun a.g a.subs r) :
+theorem run_lt [Host] (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) {r : Nat} (hr : IsRun a.g a.subs r) :
     0 < r ∧ r ≤ a.subs.length ∧ a.n0 + r < 2 ^ 64 ∧ 8 * r < 2 ^ 64 := by
   have h1 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨hS0, hS1, -⟩ := hpre.1.1
@@ -299,7 +299,11 @@ theorem c60_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st'.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (hcase.resolve_right fun h => h.1 (by
+        have h0 := hc.1
+        change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 34) (g 34)) (BitVec.ofNat 64 0) = true at h0
+        rw [eq64, and64, BitVec.and_self] at h0
+        simpa using h0)).2.2))
   · have hr16 : 16 ≤ r := by
       have hc1 := hc.1
       simp only [SBool.eval, Bool.not_eq_true'] at hc1

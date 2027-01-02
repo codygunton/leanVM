@@ -85,35 +85,35 @@ theorem cap_load {A : Cut2} (hA0 : Std0 A = true) {P : (Nat → BitVec 64) → M
 /-! ## The cuts' facts -/
 
 /-- At `dPair`: the four temporaries; R12 `t₁`'s buffer, R14 `t₃`'s. -/
-def PPair [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₁ t₂ t₃ t₄ : Temp) :
+def PPair (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₁ t₂ t₃ t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => FStage rt σ0 m0 [t₁, t₂, t₃, t₄] g d ∧ (g 27 = t₁.s.buf.ptr ∧ g 28 = t₃.s.buf.ptr)
 
-def PD1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₁ t₂ t₃ t₄ : Temp) :
+def PD1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₁ t₂ t₃ t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => DStage rt σ0 m0 408 t₁.s.buf [t₂, t₃, t₄] g d ∧ (g 27 = t₁.s.buf.ptr ∧ g 28 = t₃.s.buf.ptr)
 
-def PF1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₂ t₃ t₄ : Temp) :
+def PF1 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₂ t₃ t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => FStage rt σ0 m0 [t₂, t₃, t₄] g d ∧ g 28 = t₃.s.buf.ptr
 
-def PD2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₂ t₃ t₄ : Temp) :
+def PD2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₂ t₃ t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => DStage rt σ0 m0 432 t₂.s.buf [t₃, t₄] g d ∧ (g 29 = t₂.s.buf.ptr ∧ g 28 = t₃.s.buf.ptr)
 
-def PF2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₃ t₄ : Temp) :
+def PF2 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₃ t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => FStage rt σ0 m0 [t₃, t₄] g d ∧ g 28 = t₃.s.buf.ptr
 
-def PD3 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₃ t₄ : Temp) :
+def PD3 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₃ t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => DStage rt σ0 m0 200 t₃.s.buf [t₄] g d ∧ g 28 = t₃.s.buf.ptr
 
-def PF3 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₄ : Temp) :
+def PF3 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => FStage rt σ0 m0 [t₄] g d ∧ True
 
-def PD4 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₄ : Temp) :
+def PD4 (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (t₄ : Temp) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => DStage rt σ0 m0 224 t₄.s.buf [] g d ∧ g 30 = t₄.s.buf.ptr
 

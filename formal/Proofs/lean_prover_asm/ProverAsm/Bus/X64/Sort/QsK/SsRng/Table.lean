@@ -40,7 +40,7 @@ abbrev LeR (x y : T) : Prop := x.1 ≤ y.1
 abbrev keyR (x : T) : Nat := x.1
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) (σc : RtState)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) (σc : RtState)
   (pre cur : List T)
 
 /-- From `8` elements, before the presort. -/
@@ -84,7 +84,7 @@ def At [Kraken.Labels] (xs : List T) (m0 : MachineData) (c : Cut2)
   ∃ σc pre cur, P σc pre cur g d ∧ Ss.Parts 848 xs m0 pre c g
 
 /-- The cuts' facts. -/
-def fact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) :
+def fact [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => At xs m0 s8 (PS8 rt S σ xs m0)
   | 1 => At xs m0 q1 (PQ1 rt S σ xs m0)

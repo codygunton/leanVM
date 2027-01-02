@@ -34,14 +34,14 @@ def PoolOf [Kraken.Labels] (W : BitVec 64 → Prop) (d : DataMem) : Prop :=
   ∀ a : BitVec 64, ProverAsm.Runtime.WordAt d (addrOf poolLabel) 8 a.toNat → ProverAsm.Runtime.WordAt d (addrOf poolLabel + 8#64) 4 0 → W a
 
 /-- **The shared memory of `V` has `POOL`'s bytes.** -/
-def HasPool [Kraken.Labels] (V : ExecVocab) : Prop := ∀ {σ : RtState} {d : DataMem} {H : BitVec 64 → Prop}, V.Sh.At σ d H → ∀ q, InPool q → H q
+def HasPool [Host] (V : ExecVocab) : Prop := ∀ {σ : RtState} {d : DataMem} {H : BitVec 64 → Prop}, V.Sh.At σ d H → ∀ q, InPool q → H q
 
 end
 
 public section
 
 /-- `PoolOf` speaks of `POOL`'s bytes only. -/
-theorem PoolOf.step [Kraken.Labels] {W : BitVec 64 → Prop} {d d' : DataMem} (h : PoolOf W d) (hs : ∀ q, InPool q → d'.get? q = d.get? q) : PoolOf W d' := fun a h1 h2 ↦
+theorem PoolOf.step [Host] {W : BitVec 64 → Prop} {d d' : DataMem} (h : PoolOf W d) (hs : ∀ q, InPool q → d'.get? q = d.get? q) : PoolOf W d' := fun a h1 h2 ↦
   h a (h1.of_agree fun i hi ↦ (hs _ (inRange_add (by omega))).symm) (h2.of_agree fun i hi ↦ by
     rw [ProverAsm.Runtime.add_ofNat_add]
     exact (hs _ (inRange_add (show 8 + i < 16 by omega))).symm)
@@ -51,7 +51,7 @@ end
 @[expose] public section
 
 /-- **The shared memory of `V`, where the pool is in `W`.** -/
-def ExecVocab.pooled [Kraken.Labels] (V : ExecVocab) (hV : HasPool V) (W : BitVec 64 → Prop) : ExecVocab where
+def ExecVocab.pooled [Host] (V : ExecVocab) (hV : HasPool V) (W : BitVec 64 → Prop) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ PoolOf W d
       off := fun h ↦ V.Sh.off h.1
@@ -67,7 +67,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {V : ExecVocab} {W : BitVec 64 → Prop} {hV : HasPool V} {σ σ' : RtState} {d d' : DataMem} {H H' : BitVec 64 → Prop}
+variable [Host] {V : ExecVocab} {W : BitVec 64 → Prop} {hV : HasPool V} {σ σ' : RtState} {d d' : DataMem} {H H' : BitVec 64 → Prop}
 
 /-- With no pool. -/
 theorem PoolOf.of_uninit (h : PoolUninit d) : PoolOf W d := fun _ _ h0 ↦ absurd (h0.2.symm.trans h.2) (by decide)

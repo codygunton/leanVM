@@ -372,7 +372,7 @@ theorem e2204_2205 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   refine (alloc_stepB h hSr hA (List.append_nil _).symm rfl hok hl hstop rfl rfl hrs hpsB hborn hbd
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
     (fun σ => hral σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hpos, ⟨3, by rw [hrsi]⟩, h2⟩) (n := (g 33).toNat) hpos
     (al := fun p ↦ p.toNat % 8 = 0)
     (fun _ _ hq => by rw [hrdi, hrsi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩
@@ -526,7 +526,7 @@ theorem e2211_2212 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcp
 
 omit [Host] in
 /-- A block's `onto` byte, loaded and zero-extended. -/
-theorem onto_zext [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
+theorem onto_zext [Host] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : env.regions[r]? = some (b, n)) {lb : LeafBlock}
     (h : BytesAt env.mem0 (off b 80) [if lb.onto then 1 else 0]) :
     (Sym.un (.zext .W8) .W32 (.load r 80 1)).eval env = ontoW lb := by
@@ -537,7 +537,7 @@ theorem onto_zext [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat
 
 omit [Host] in
 /-- The `onto` byte written back. -/
-theorem onto_trunc [Kraken.Labels] {env : Env} {lb : LeafBlock} (h : env.vars 32 = ontoW lb) :
+theorem onto_trunc [Host] {env : Env} {lb : LeafBlock} (h : env.vars 32 = ontoW lb) :
     (List.range 1).map (Sym.byteOf ((Sym.un .trunc .W8 (.var 32)).eval env)) = [if lb.onto then 1 else 0] := by
   show [Sym.byteOf (UnOp.apply .trunc .W8 (env.vars 32)) 0] = _
   rw [h]

@@ -59,7 +59,7 @@ def PQ (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- After `malloc` (`c36`): the buffer handed out, `8`-aligned, or the allocation failed. -/
 def P36 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PQ x g d ∧ ((g 22 = 0 ∧ RtNow x [] d.dmem) ∨
+  PQ x g d ∧ ((g 22 = 0 ∧ RtNow x [] d.dmem ∧ Host.refuses) ∨
     (g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧ RtNow x [(g 22, 8 * x.len)] d.dmem))
 
 /-- The buffer allocated: not null, `8`-aligned. -/
@@ -72,14 +72,14 @@ def P39 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- After the first `calloc` (`c49`): the state zeros, or the allocation failed. -/
 def P49 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PBuf x g d ∧ ((g 23 = 0 ∧ RtNow x [(g 22, 8 * x.len)] d.dmem) ∨
+  PBuf x g d ∧ ((g 23 = 0 ∧ RtNow x [(g 22, 8 * x.len)] d.dmem ∧ Host.refuses) ∨
     (g 23 ≠ 0 ∧ RtNow x [(g 23, stateBytes), (g 22, 8 * x.len)] d.dmem ∧
       BytesAt d.dmem (g 23) (List.replicate stateBytes 0)))
 
 /-- After the second `calloc` (`c56`): the state zeros; `u` zeros, or the allocation failed. -/
 def P56 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PBuf x g d ∧ g 23 ≠ 0 ∧ BytesAt d.dmem (g 23) (List.replicate stateBytes 0) ∧
-    ((g 24 = 0 ∧ RtNow x [(g 23, stateBytes), (g 22, 8 * x.len)] d.dmem) ∨
+    ((g 24 = 0 ∧ RtNow x [(g 23, stateBytes), (g 22, 8 * x.len)] d.dmem ∧ Host.refuses) ∨
       (g 24 ≠ 0 ∧ RtNow x [(g 24, stateBytes), (g 23, stateBytes), (g 22, 8 * x.len)] d.dmem ∧
         BytesAt d.dmem (g 24) (List.replicate stateBytes 0)))
 
@@ -162,7 +162,7 @@ def avoids (J : List Nat) : Sym → Bool
 
 /-- **A value that reads no ghost of `J`** is the same at two cuts of the same regions under ghosts
 that differ only in `J`, whatever the machine. -/
-theorem eval_avoids2 [Kraken.Labels] [Host] {A B : Cut2} {k : Nat} {g g' : Nat → BitVec 64}
+theorem eval_avoids2 [Host] {A B : Cut2} {k : Nat} {g g' : Nat → BitVec 64}
     {J : List Nat} (hr : B.regions g' = A.regions g) (hv : ∀ j, j ∉ J → g' j = g j)
     {d d' : MachineData} : ∀ v : Sym, avoids J v = true →
       v.eval (B.envAt k g' d') = v.eval (A.envAt k g d)

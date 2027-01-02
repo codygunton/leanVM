@@ -58,7 +58,7 @@ theorem randomInit_mapped [Kraken.Labels] {S : Nat} {σ : RtState} {m : MachineD
 
 /-- **`hashmap_random_keys`' entry facts at a later point** `m'`: its statics valid there and data memory, what it only
 reads unchanged, RSP `8` modulo `16`, a stack inside the first one and no more of the runtime's memory in its bytes. -/
-theorem RandomInit.later [Kraken.Labels] {S S' : Nat} {σ σ' : RtState} {m m' : MachineData} (h : RandomInit S σ m)
+theorem RandomInit.later [Host] {S S' : Nat} {σ σ' : RtState} {m m' : MachineData} (h : RandomInit S σ m)
     (hs : RandomStatics m'.dmem) (hr : AgreeOn m.dmem m'.dmem hrkReads) (hrsp : (rspOf m').toNat % 16 = 8)
     (hx : ∀ p, InRegions hrkRegions p → ¬ scratchRet m' S' p ∧ ¬ σ'.own p) : RandomInit S' σ' m' := by
   obtain ⟨-, hv, ho, ⟨hl, hg⟩, hpw, hap, hreg, -, hgw, hop, hj0, hj1, hc, ht, hpe⟩ := h

@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegRun (runBytes)
 /-- **What the segments' run leaves for `finish`**: memory `d`, the runtime at `σ`, the blocks `bl` of the call's objects and `own` of the function;
 `L` outputs from `base`, output `j` with the layout `OutLay` and the blocks `obl j`; the run's six tables of shape `rh` with `Nr tb` rows; the
 steps' `Vec` `hk` of `nk`; the program's `pcs` instructions. -/
-structure FinLay [Kraken.Labels] (c : Ctx) (σ : RtState) (d : DataMem) (bl own : List Region) (obl : Nat → List Region) (L : Nat) (base : BitVec 64)
+structure FinLay [Host] (c : Ctx) (σ : RtState) (d : DataMem) (bl own : List Region) (obl : Nat → List Region) (L : Nat) (base : BitVec 64)
     (rh : List RowsHdr) (Nr : Tbl → Nat) (hk : VecHdr) (nk : Nat) (hc hl : Nat → VecHdr) (X : Nat → Tbl → RowsHdr) (N : Nat → Tbl → Nat) (pcs : Nat)
     (n : Nat → Nat) (hd : Nat → List Region) : Prop where
   la : LiveApart σ d
@@ -119,7 +119,7 @@ theorem size_idx (tb : Tbl) : rowSize tb.idx = tb.kind.size := Pool.FinishCall.r
 theorem cb_ge (tb : Tbl) : 2 ^ 18 ≤ tb.cb := by cases tb <;> decide
 
 section
-variable [Kraken.Labels] {c : Ctx} {σ : RtState} {d : DataMem} {bl own : List Region} {obl : Nat → List Region} {L : Nat} {base : BitVec 64}
+variable [Host] {c : Ctx} {σ : RtState} {d : DataMem} {bl own : List Region} {obl : Nat → List Region} {L : Nat} {base : BitVec 64}
   {rh : List RowsHdr} {Nr : Tbl → Nat} {hk : VecHdr} {nk : Nat} {hc hl : Nat → VecHdr} {X : Nat → Tbl → RowsHdr} {N : Nat → Tbl → Nat} {pcs : Nat}
   {n : Nat → Nat} {hd : Nat → List Region}
 
@@ -170,7 +170,7 @@ theorem kinds (h : FinLay c σ d bl own obl L base rh Nr hk nk hc hl X N pcs n h
   · exact d2 b hb b (List.mem_append_left _ h') rfl
   · exact d2 b hb b (List.mem_append_right _ (List.mem_append_left _ h')) rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tab_chunks {X : Tbl → RowsHdr} {tb : Tbl} {b : Region} (hb : b ∈ (X tb).chunks.flatMap (·.block tb.kind.size)) : b ∈ chunksOfTabs X :=
   List.mem_flatMap.2 ⟨tb, Pool.FinishCall.Tbl.mem_all tb, hb⟩
 

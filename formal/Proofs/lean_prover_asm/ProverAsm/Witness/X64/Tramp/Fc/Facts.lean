@@ -73,11 +73,11 @@ def fr : BitVec 64 := ((x.rsp0 - 48#64) &&& 18446744073709551584#64) - 1408#64
 def lo : BitVec 64 := x.rsp0 - BitVec.ofNat 64 x.S
 
 /-- **A byte that is not the claim's own**: the runtime or another claim may change it. -/
-def Oth [Kraken.Labels] (p : BitVec 64) : Prop := ¬ AllocRd x.S x.R x.W x.m0 [] p
+def Oth [Host] (p : BitVec 64) : Prop := ¬ AllocRd x.S x.R x.W x.m0 [] p
 
 /-- **The outer memory** (`AllocOut`): the claim's stack below the frame's region (a callee's stack), and what is not
 the claim's own. -/
-def Out [Kraken.Labels] (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p
+def Out [Host] (p : BitVec 64) : Prop := InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p
 
 /-- The environment's words (`fromCommittedWords`). -/
 def ws : List (BitVec 64 × Nat) :=
@@ -94,7 +94,7 @@ def Exts (a b : Nat) (p : BitVec 64) : Prop :=
 def Mine (p : BitVec 64) : Prop := x.Exts x.start x.stop p
 
 /-- **The claim holds the blocks `bs`**: none of their bytes is the claim's own at its entry, and no two of them share one. -/
-def Held [Kraken.Labels] (bs : List (BitVec 64 × Nat)) : Prop :=
+def Held [Host] (bs : List (BitVec 64 × Nat)) : Prop :=
   (∀ b ∈ bs, ∀ i < b.2, x.Oth (b.1 + BitVec.ofNat 64 i)) ∧ bs.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
 end Ctx
@@ -108,7 +108,7 @@ def fcRdTables : List ProverAsm.Witness.X64.Lanes.Table :=
       fun t ↦ (t.1, t.2, ProverAsm.Statement.tableAlign t.1)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry gives**: the trampoline's precondition and the job's invariant, as the cut
 proof uses them. -/
@@ -168,7 +168,7 @@ end
 /-! ## Addresses -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem Ok.lo_toNat {x : Ctx} (hx : Ok x) : x.lo.toNat = x.rsp0.toNat - x.S := by
   have := hx.stack.1
@@ -254,7 +254,7 @@ theorem Ok.frameApartPush {x : Ctx} (hx : Ok x) : Apart (x.fr - 8#64) 1416 (x.rs
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The slots' `Vec`'s bytes** are bytes of the environment's words. -/
 theorem slByte {x : Ctx} {j : Nat} (hj : j < 24) :
     ∃ q ∈ x.ws, ∃ i < 8, x.sl + BitVec.ofNat 64 j = q.1 + BitVec.ofNat 64 i := by
@@ -273,7 +273,7 @@ theorem slByte {x : Ctx} {j : Nat} (hj : j < 24) :
   · exact key 16 (by omega) (by omega) _ (m (x.sl + 16#64, x.written)
       (by simp [fromCommittedWords, slotsWords])) rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The closure's bytes** are bytes of the environment's words. -/
 theorem closureByte {x : Ctx} {j : Nat} (hj : j < 40) :
     ∃ q ∈ x.ws, ∃ i < 8, x.c + BitVec.ofNat 64 j = q.1 + BitVec.ofNat 64 i := by
@@ -319,7 +319,7 @@ theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.w
       omega)
   · exact h (.inl (hx.wordsR q hq i hi).1)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame word `4096·t + 24` the code makes with a shift and an `or`. -/
 theorem shl12_or24 (a : BitVec 64) : a <<< 12 ||| 24#64 = BitVec.ofNat 64 (4096 * a.toNat + 24) := by
   have h : a <<< 12 ||| 24#64 = a <<< 12 + 24#64 := by
@@ -339,7 +339,7 @@ theorem shl12_or24 (a : BitVec 64) : a <<< 12 ||| 24#64 = BitVec.ofNat 64 (4096 
 
 /-! ## The regions -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The regions from the head on. -/
 theorem regions_rs9 {c : Cut2} (hc : c.rs = rs9) {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64}
     {n : Nat} (h : (c.regions g)[r]? = some (b, n)) :
@@ -364,7 +364,7 @@ theorem regions_rs9 {c : Cut2} (hc : c.rs = rs9) {g : Nat → BitVec 64} {r : Na
             exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, h.1.symm, h.2.symm⟩)))))))
   | r + 9, h => simp [rs9, rs6] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The regions from `c10` on, before the head's. -/
 theorem regions_rs6 {c : Cut2} (hc : c.rs = rs6) {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64}
     {n : Nat} (h : (c.regions g)[r]? = some (b, n)) :
@@ -432,7 +432,7 @@ theorem extWord_in {x : Ctx} {t r k j : Nat} (ht : t < x.written) (hr : r < 25) 
   omega
 
 /-- **A byte of task `t`'s block in the extent**, `i` bytes into its round `r`. -/
-theorem Ok.exts_byte [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b t r i : Nat} (ha : a ≤ t) (hb : t < b) (ht : t < x.written) (hr : r < 25)
+theorem Ok.exts_byte [Host] {x : Ctx} (hx : Ok x) {a b t r i : Nat} (ha : a ≤ t) (hb : t < b) (ht : t < x.written) (hr : r < 25)
     (hi : i < 102400) : x.Exts a b (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t) * 12800) + i)) := by
   have hnw := hx.extNoWrap
   unfold NoWrap at hnw
@@ -450,24 +450,24 @@ theorem Ok.exts_byte [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b t r i : Nat} (ha
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), e2]
 
 /-- A byte of a word of the extent's blocks. -/
-theorem Ok.extWord_exts [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b t r k j : Nat} (ha : a ≤ t) (hb : t < b) (ht : t < x.written) (hr : r < 25)
+theorem Ok.extWord_exts [Host] {x : Ctx} (hx : Ok x) {a b t r k j : Nat} (ha : a ≤ t) (hb : t < b) (ht : t < x.written) (hr : r < 25)
     (hk : k < 12800) (hj : j < 8) :
     x.Exts a b (x.ext + BitVec.ofNat 64 (8 * ((r * x.written + t) * 12800 + k)) + BitVec.ofNat 64 j) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add, Nat.add_assoc]
   exact hx.exts_byte ha hb ht hr (by omega)
 
 /-- The extent's blocks of the claim's tasks are in the extent. -/
-theorem Ok.exts_in [Kraken.Labels] {x : Ctx} (hx : Ok x) {a b : Nat} {p : BitVec 64}
+theorem Ok.exts_in [Host] {x : Ctx} (hx : Ok x) {a b : Nat} {p : BitVec 64}
     (h : x.Exts a b p) : InRange x.ext (8 * (25 * (12800 * x.written))) p := by
   obtain ⟨t, -, -, hp⟩ := h
   exact Buf.inRange_of (b := extBuf x.ext x.written) (by have := hx.extNoWrap; exact this) hp
 
 /-- The claim's bytes of the extent are off its stack, and its own. -/
-theorem Ok.mineOff [Kraken.Labels] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : ¬ scratchRet x.m0 x.S p ∧ ¬ x.Oth p :=
+theorem Ok.mineOff [Host] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : ¬ scratchRet x.m0 x.S p ∧ ¬ x.Oth p :=
   ⟨hx.extOff p (hx.exts_in h), fun ho ↦ ho (.inr (.inl (hx.extW p h)))⟩
 
 /-- **The finished blocks stay** under a change of memory off the claim's bytes of the extent. -/
-theorem ExtDone.frame [Kraken.Labels] {x : Ctx} (hx : Ok x) {b : Nat} (hb : b ≤ x.stop) {d d' : DataMem} (h : ExtDone x x.start b d)
+theorem ExtDone.frame [Host] {x : Ctx} (hx : Ok x) {b : Nat} (hb : b ≤ x.stop) {d d' : DataMem} (h : ExtDone x x.start b d)
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ p, W p → ¬ x.Mine p) : ExtDone x x.start b d' :=
   fun t h1 h2 r hr k hk ↦ WordAt.of_sameOutside (h t h1 h2 r hr k hk) hs fun _ hj _ hw ↦
     hW _ hw (hx.extWord_exts h1 (by omega) (by have := hx.inside; omega) hr hk hj)

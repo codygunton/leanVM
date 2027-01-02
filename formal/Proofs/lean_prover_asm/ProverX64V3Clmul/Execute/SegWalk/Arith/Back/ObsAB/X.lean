@@ -30,7 +30,7 @@ def XJ (r : PC) (g : Nat → BitVec 64) : Prop :=
 def sA (r : PC) : SegMem GPow := (r.s.observe r.aa).2
 
 /-- **At the exits**: `MulMid` after both observes, `a`'s code in ghost 64. -/
-def QX [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QX [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (obsAB r.s r.aa r.ab) d ∧ XJ r g
 
 /-- **`ObsABSpec`'s end**. -/

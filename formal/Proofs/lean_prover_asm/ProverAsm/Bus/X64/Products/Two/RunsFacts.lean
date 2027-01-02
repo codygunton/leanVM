@@ -46,7 +46,7 @@ theorem coarsen_length (xs : List (Nat × Nat)) (n : Nat) : (coarsen xs n).lengt
 /-- The mask of the shift `n`, as the code has it. -/
 @[expose] def maskOf (n : Nat) : BitVec 64 := BitVec.ofNat 64 18446744073709551615 <<< n
 
-variable [Kraken.Labels] {env : Env} {n : Nat}
+variable [Host] {env : Env} {n : Nat}
 
 /-- **The shift.** -/
 theorem shift_eval (hn : n ≤ 62) (he : n % 2 = 0) (h : env.vars 20 = BitVec.ofNat 64 n) : shiftS.eval env = BitVec.ofNat 64 n ∧ maskS.eval env = maskOf n := by
@@ -59,7 +59,7 @@ theorem shift_eval (hn : n ≤ 62) (he : n % 2 = 0) (h : env.vars 20 = BitVec.of
   rw [e, shl_apply _ (by omega)]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low `n` bits. -/
 theorem low_bits {x : Nat} (hn : n < 64) : BinOp.and.apply .W64 (UnOp.not.apply .W64 (maskOf n)) (BitVec.ofNat 64 x) = BitVec.ofNat 64 (x % 2 ^ n) := by
   have e : BinOp.and.apply .W64 (UnOp.not.apply .W64 (maskOf n)) (BitVec.ofNat 64 x) = ~~~(maskOf n) &&& BitVec.ofNat 64 x := by
@@ -108,7 +108,7 @@ theorem lo_eval {a : Nat} (ha : a < 2 ^ 63) (hn : n ≤ 62) (h21 : env.vars 21 =
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ushiftRight, ofNat_word (by omega), ofNat_word (by omega), Nat.shiftRight_eq_div_pow]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem up_lt {r : Nat × Nat} (h1 : r.1 < 2 ^ 62) (h2 : r.2 < 2 ^ 63) (hn : n ≤ 62) : (up n r).1 < 2 ^ 64 ∧ (up n r).2 < 2 ^ 64 := by
   have hp' : 2 ^ n ≤ 2 ^ 62 := Nat.pow_le_pow_right (by decide) hn
   exact ⟨Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega), Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)⟩

@@ -56,7 +56,7 @@ theorem shl5_toNat {x : BitVec 64} (h : x.toNat ≤ 2 ^ 20) :
   omega
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ult_true {a b : Sym} (h : (SBool.cmp .ult .W64 a b).eval E = true) :
     (a.eval E).toNat < (b.eval E).toNat := by

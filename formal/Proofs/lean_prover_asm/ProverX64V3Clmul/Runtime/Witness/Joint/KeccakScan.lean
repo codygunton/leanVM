@@ -20,7 +20,7 @@ open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.PlaceCells ProverAsm.
 open ProverX64V3Clmul.KeccakGkr ProverX64V3Clmul.Mle.EvalPar
 
 /-- **C9.06: each environment meets the premises**, with the group's values, weights, sums and words that it reads itself; so its stores are the model's of these values. -/
-theorem stores_joint [Kraken.Labels] (env : Env) (gr tr : Nat) :
+theorem stores_joint [Host] (env : Env) (gr tr : Nat) :
     (∃ e w, Skip.CofAtoms env e w ∧ ∀ c < 2, ∀ n < 4, ∀ j : Fin 4, (Skip.cofLane c n j).eval env = Skip.cofVal e w c n j) ∧
     ∃ tot a b : Nat → BitVec 64, (∀ k < 4, (Skip.AM.g k).eval env = a k) ∧ (∀ k < 3, env.load gr (8 * k) 8 = b k) ∧ (∀ t < 7, env.load tr (8 * t) 8 = tot t) ∧
       ∀ t < 7, ((Skip.amWords gr tr).getD (6 - t) Skip.AM.z).eval env = ProverAsm.Model.KeccakGkr.Clmul.addMul 4 3 tot a b t := by

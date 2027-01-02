@@ -15,7 +15,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Topo ProverAsm.Runtime.S
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ : RtState} {c P tb : BitVec 64} {T : Nat} {m : MachineData}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ : RtState} {c P tb : BitVec 64} {T : Nat} {m : MachineData}
 
 theorem worker_facts (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) : WorkerFacts Sc σ c P tb m := by
   have hi := hs.image

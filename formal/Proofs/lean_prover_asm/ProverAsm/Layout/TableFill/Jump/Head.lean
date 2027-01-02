@@ -23,7 +23,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 padding block's copy at `448`, the rows' count's word at `168`, the closure at `400`, its slice's copy at `432` and
 its
 memory word's copy at `160`, the windows' array at `176`; the trace `ta`. -/
-def yOf [Kraken.Labels] (c : Call) (ta : BitVec 64) : FillEnv :=
+def yOf [Host] (c : Call) (ta : BitVec 64) : FillEnv :=
   ⟨fb O c + BitVec.ofNat 64 4032, fb O c + BitVec.ofNat 64 80, fb O c + BitVec.ofNat 64 448,
     fb O c + BitVec.ofNat 64 168, fb O c + BitVec.ofNat 64 400, fb O c + BitVec.ofNat 64 176, c.ctx, ta,
     fb O c + BitVec.ofNat 64 432, fb O c + BitVec.ofNat 64 160⟩

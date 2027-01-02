@@ -43,9 +43,9 @@ open LeanVM.Semantics (KeccakFlags KeccakState)
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The flags' word's low half** is the flags' word at `1416(%rsp)`. -/
 theorem flags_low {fw b1 b2 pbv : Nat} (hfw : fw < 2 ^ 32) (hb1 : b1 < 256) :
     ((BitVec.ofNat 64 pbv <<< 48 ||| ((BitVec.ofNat 64 b2 <<< 40) |||

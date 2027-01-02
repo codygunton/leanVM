@@ -39,7 +39,7 @@ def Konst (ly : Layer) (b : LayerBufs) (g : Nat → BitVec 64) : Prop :=
     g 28 = BitVec.ofNat 64 (1536 * nG ly) ∧ g 29 = BitVec.ofNat 64 (64 * nG ly)
 
 /-- The rows' block at ghost 26, `1536 n` bytes, handed out and live; the runtime at some `σ`. -/
-def BlkInv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (g : Nat → BitVec 64)
+def BlkInv [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ∃ σ, RtOk rt σ0 m0 σ d ∧ σ.live = (g 26, 1536 * nG ly) :: σ0.live ∧ NewBlk σ0 m0 σ d (g 26) (1536 * nG ly) ∧
     g 26 ≠ 0 ∧ (g 26).toNat % 16 = 0
@@ -51,7 +51,7 @@ def Loop (b : LayerBufs) (gi : Nat) (g : Nat → BitVec 64) : Prop :=
     g 34 = g 26 + BitVec.ofNat 64 (1536 * gi)
 
 /-- What every cut after `memset` carries: the direction flag, the ghosts, the block, the groups' bytes. -/
-def Base [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def Base [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Konst ly b g ∧ g 35 = b.gp + BitVec.ofNat 64 (1536 * nG ly) ∧ BlkInv rt σ0 m0 ly g d ∧
     GrpKept m0 b d
@@ -92,7 +92,7 @@ theorem Inp.safe_reg (hrt : RtOk rt σ0 m0 σ d) {x : BitVec 64 × Nat} (hx : x 
 end
 
 /-- A byte of a block the runtime handed out is safe. -/
-theorem NewBlk.safe [Kraken.Labels] {σ0 σ : RtState} {m0 d : MachineData} {p : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d p n) (hg : ∀ l ∈ runtimeSyms, ∀ i < 8,
+theorem NewBlk.safe [Host] {σ0 σ : RtState} {m0 d : MachineData} {p : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d p n) (hg : ∀ l ∈ runtimeSyms, ∀ i < 8,
     (m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (gotAddr l + BitVec.ofNat 64 i))
     {i : Nat} (hi : i < n) : Safe σ (p + BitVec.ofNat 64 i) := by
   refine ⟨(h.2.2 i hi).2, fun l hl t ht he ↦ ?_⟩

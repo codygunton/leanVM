@@ -29,7 +29,7 @@ set_option Elab.async false
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m : MachineData} {q : BitVec 64}
 
 /-- The blocks that the call takes. -/
 local notation "taken" => a.owned ++ a.psBufs.blocks
@@ -38,12 +38,12 @@ local notation "taken" => a.owned ++ a.psBufs.blocks
 def ringArgs (a : OpenArgs) : List (BitVec 64 × Nat) :=
   [(a.ps, proverStateBytes), (a.ring, ringOpenBytes), (a.ringBufs.claims, ringClaimBytes), (a.ringBufs.point, 24 * a.point.length), (a.ringBufs.slices, 24 * a.slices.length)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem es_mapped {d : DataMem} {p : BitVec 64} {xs : List E} (h : EsAt d p xs) : Mapped d p (24 * xs.length) := by
   have := ProverAsm.Transcript.X64Tier.BytesAt.mapped h.2
   rwa [ProverAsm.Bus.X64.LayoutTables.esBytes_length] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ringArgs_sub : (ringArgs a).Sublist a.regions := by
   unfold OpenArgs.regions
   refine List.Sublist.trans ?_ (List.sublist_append_left _ _)
@@ -82,7 +82,7 @@ theorem ringArgs_mapped (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : O
   · exact es_mapped h3.2
   · exact es_mapped h4.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rcSize_eq : Keccak.rcBytes.length = TranscriptTier.rcSize := by decide +kernel
 
 /-- The ring switch's read-only data is the opening's. -/
@@ -222,7 +222,7 @@ omit hE hI
 /-- The places of the two results in the frame: the `Vec` of states and the coordinate weights. -/
 def results (m0 : MachineData) : List (BitVec 64 × Nat) := [(ofr m0 232, 24), (ofr m0 5248, coordinateWeightsBytes)]
 
-omit [Kraken.Labels] H h in
+omit [Host] H h in
 theorem results_cases {r : BitVec 64 × Nat} (hr : r ∈ results m0) : ∃ o n, r = (ofr m0 o, n) ∧ 8 ≤ o ∧ o + n ≤ 18008 ∧ 0 < n := by
   simp only [results, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl

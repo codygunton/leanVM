@@ -59,7 +59,7 @@ theorem toList_getD (d : Digest256) {t : Nat} (ht : t < 4) : d.toList.getD t 0 =
   simp [ht]
 
 /-- The seed's words are the walk's values. -/
-theorem seed_eval [Kraken.Labels] {iv pi : Digest256} {m : MachineData} {env : Env}
+theorem seed_eval [Host] {iv pi : Digest256} {m : MachineData} {env : Env}
     (hv : ∀ j, (Sym.var j).eval env = g0 iv pi m j) : ∀ t < 26,
     (seedS t).eval env = ((seedWords iv pi).getD t 0).toBitVec := by
   intro t ht

@@ -101,7 +101,7 @@ theorem rowsOf_pos {H Tp : Nat} (hH : 64 ≤ H) : 0 < rowsOf H Tp := by
 theorem rowsOf_le (H Tp : Nat) : rowsOf H Tp ≤ H := Nat.min_le_left _ _
 
 /-- **The rows' value** from the first `div`'s quotient and remainder. -/
-theorem rows_eval [Kraken.Labels] {env : Env} {H Tp : Nat} (hT : 0 < Tp) (hH : H < 2 ^ 60)
+theorem rows_eval [Host] {env : Env} {H Tp : Nat} (hT : 0 < Tp) (hH : H < 2 ^ 60)
     (h0 : env.vars 0 = BitVec.ofNat 64 (H / Tp)) (h1 : env.vars 1 = BitVec.ofNat 64 (H % Tp))
     (h14 : env.regs .r14 = BitVec.ofNat 64 H) :
     rowsS.eval env = BitVec.ofNat 64 (rowsOf H Tp) := by
@@ -171,7 +171,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ σc σc' : RtState} {m0 : MachineData} {X : Disp}
+variable [Host] {σ σc σc' : RtState} {m0 : MachineData} {X : Disp}
   {linesc : Nat → BitVec 64 × Nat} {d d' : DataMem} {a : BitVec 64} {rr : List E}
 
 /-- A table survives memory that agrees on its bytes. -/

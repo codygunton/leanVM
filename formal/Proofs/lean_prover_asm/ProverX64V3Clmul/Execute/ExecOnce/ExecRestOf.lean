@@ -46,7 +46,7 @@ theorem execImage_sameRest : execImage.SameRest proveImage where
   groups := by decide +kernel
 
 section
-variable [Kraken.Labels] {I I' J : Image} {M M' R : BitVec 64 → Prop} {rt : Runtime} {σ σ' : RtState} {tb cell buf : BitVec 64} {off n unit cap : Nat} {m mr : MachineData}
+variable [Host] {I I' J : Image} {M M' R : BitVec 64 → Prop} {rt : Runtime} {σ σ' : RtState} {tb cell buf : BitVec 64} {off n unit cap : Nat} {m mr : MachineData}
 
 /-- **At the first call**, the memory of the ready state (`LoadedImage.ready`) has no byte of the objects of `J`. -/
 theorem ObjectsAt.first_off (hx : ObjectsAt I J σ tb n unit R buf cap m) (hI : HasStatics I) (ho : ScratchDtpoff off) :

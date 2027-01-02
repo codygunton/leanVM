@@ -35,7 +35,7 @@ open Round
 abbrev mBl (a : LayerArgs) (P : Ptrs2) (B V C : BitVec 64) : List Region := (V, 115200) :: (B, 442368) :: (C, 38400) :: P.blocks a.claim.point.length
 
 /-- **What the code keeps from `3711` on.** -/
-structure MHeld [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (m : MachineData) : Prop where
+structure MHeld [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (m : MachineData) : Prop where
   sk : SkHeld a d m0 P x m
   new : NewHeld a m0 (p3 P B V C) x.s m
   sizes : SizeHeld a m0 m
@@ -51,7 +51,7 @@ public section
 theorem nil_ob {α : Type} {l : α → Prop} : ∀ x ∈ ([] : List α), l x := fun _ h ↦ absurd h List.not_mem_nil
 
 section
-variable [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState}
+variable [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState}
 
 theorem MHeld.eff {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)} (H : MHeld a d m0 P B V C x m) (E : Eff (a.call rt S m0) K W m.dmem m'.dmem) (hW : offR mhR W = true)
     (hK : ∀ b ∈ mBl a P B V C, b ∈ K) : MHeld a d m0 P B V C x m' := by
@@ -117,9 +117,8 @@ theorem part_word (he : LEntry c) (R : LRun c lines bl sp pf pv σ st.data) {fx 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact part_keep he R W hT hb hx (by omega) (by omega)
 
-omit [Host] in
 /-- The frame's places that are `16` more than a multiple of `32` are aligned. -/
-theorem alF_ok [Kraken.Labels] (he : LEntry c) {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64} {os : List Nat} (h : (os.all fun o ↦ decide (o % 32 = 16 ∧ o < 74480)) = true) :
+theorem alF_ok (he : LEntry c) {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64} {os : List Nat} (h : (os.all fun o ↦ decide (o % 32 = 16 ∧ o < 74480)) = true) :
     AllOf (fun p : Sym × Nat ↦ (p.1.eval (sE m c fx w r ret)).toNat < p.2) (alF os) := allOf_of fun p hp ↦ by
   obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hp
   obtain ⟨h1, h2⟩ := of_decide_eq_true (List.all_eq_true.mp h o ho)

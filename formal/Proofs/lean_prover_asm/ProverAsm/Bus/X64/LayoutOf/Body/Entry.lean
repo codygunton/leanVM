@@ -55,7 +55,7 @@ def entryC (cs : List (Label × List UInt8)) (als : List (Nat × Nat)) (ret : Na
 def nbC (cs : List (Label × List UInt8)) : Nat := 7 + cs.length
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A read-only range** of the body: data memory at the entry that nobody writes. -/
 def Ro (S : Nat) (σ0 : RtState) (m0 : MachineData) (b : BitVec 64) (n : Nat) : Prop :=

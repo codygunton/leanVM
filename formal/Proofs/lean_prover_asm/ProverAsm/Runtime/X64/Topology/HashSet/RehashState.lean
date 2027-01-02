@@ -41,7 +41,7 @@ structure TabMem (d : DataMem) (nb : BitVec 64) (b : Nat) (u : SetTab) : Prop wh
 abbrev oldAt (ctrl : BitVec 64) (t : SetTab) : BitVec 64 := ctrl - BitVec.ofNat 64 (24 * (t.mask + 1))
 
 /-- **The entry**: the contract's precondition. -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl : BitVec 64) (t : SetTab)
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl : BitVec 64) (t : SetTab)
     (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 (setBlk ctrl t) m0
   out : OutOk σ0 S m0 (reg m0 .rdi) 32
@@ -61,7 +61,7 @@ def Wr (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨
 def pu : List (Reg64 × Nat) := [(.rbx, 80), (.r12, 88), (.r13, 96), (.r14, 104), (.r15, 112), (.rbp, 120)]
 
 /-- **A state of the body**, holding the blocks `L`: `ex` are the frame's spilled words. -/
-structure Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
+structure Base [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
     (m0 : MachineData) (σ : RtState) (L : List Blk) (ex : List (Nat × BitVec 64)) (d : Nat) (m : MachineData) :
     Prop where
   body : Body rt σ0 (setBlk ctrl t) (Wr S m0) R m0 σ L m
@@ -76,7 +76,7 @@ structure Room (t : SetTab) (nb : BitVec 64) (b : Nat) : Prop where
   align : nb.toNat % 16 = 0
 
 /-- **A state of the loop**: the new table `u` holds the strings `l`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
     (m0 : MachineData) (σ : RtState) (nb : BitVec 64) (b : Nat) (ex : List (Nat × BitVec 64)) (d : Nat) (u : SetTab)
     (l : List Str) (m : MachineData) : Prop where
   base : Base rt S σ0 R ctrl t m0 σ (tabBlk nb b :: setBlk ctrl t) ex d m
@@ -147,7 +147,7 @@ theorem TabMem.put {d d' : DataMem} {nb : BitVec 64} {b : Nat} {u : SetTab} (h :
 /-! ## The entry -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {ctrl : BitVec 64} {t : SetTab}
   {m0 m m1 : MachineData} {R L : List Blk} {ex ex' : List (Nat × BitVec 64)} {d d' : Nat}
   {nb : BitVec 64} {b : Nat} {u : SetTab} {l : List Str} {p : BitVec 64}
 
@@ -167,7 +167,7 @@ theorem Ent.pow (he : Ent rt S σ0 ctrl t m0) (h0 : t.mask ≠ 0) : Pow (t.mask 
 theorem Ent.blk (he : Ent rt S σ0 ctrl t m0) (h0 : t.mask ≠ 0) : setBlk ctrl t = [tabBlk (oldAt ctrl t) (t.mask + 1)] :=
   block_pow (he.pow h0)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ent.blk0 (h0 : t.mask = 0) : setBlk ctrl t = [] := by rw [setBlk, HashTable.block, ite_eq_left h0]
 
 theorem Ent.items_eq (he : Ent rt S σ0 ctrl t m0) : t.items = capOf t.mask := by
@@ -187,7 +187,7 @@ theorem Ent.mask_lt (he : Ent rt S σ0 ctrl t m0) : t.mask < 2 ^ 59 := by
     simp only at h1
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ctrl_eq : ctrl = oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1)) := (BitVec.sub_add_cancel _ _).symm
 
 /-- **The old table's block**, by offsets from its start. -/
@@ -306,7 +306,7 @@ theorem walkB (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
 
 omit [Host] in
 /-- A full table of so many strings has a block of `2 ^ 61` bytes. -/
-theorem Ent.table_big [Kraken.Labels] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 ≤ t.items + 1) :
+theorem Ent.table_big [Host] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 ≤ t.items + 1) :
     ∃ b ∈ setBlk ctrl t, 2 ^ 61 ≤ b.2 := by
   have h1 := RawTable.capOf_lt t.mask
   rw [he.items_eq] at h

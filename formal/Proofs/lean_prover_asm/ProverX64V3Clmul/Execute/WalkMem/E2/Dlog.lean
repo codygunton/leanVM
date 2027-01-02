@@ -24,7 +24,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 
 public section
 
-variable [Kraken.Labels] {σ σ' : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {σ σ' : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr}
 
 /-- **The `Mem` held after a run that left it, `TABLE` changed** (`MemHeld.frame`, `TABLE` now

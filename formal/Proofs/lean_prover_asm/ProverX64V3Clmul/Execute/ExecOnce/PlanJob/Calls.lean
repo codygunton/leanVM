@@ -22,7 +22,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 @[expose] public section
 
 /-- **The blocks `cur` in the function's hands**, in memory `d`: apart from its own bytes and from each other. -/
-structure Fun.Held [Kraken.Labels] (x : Fun) (cur : List Region) (d : DataMem) : Prop where
+structure Fun.Held [Host] (x : Fun) (cur : List Region) (d : DataMem) : Prop where
   own : x.Cur cur d
   pos : ∀ b ∈ cur, b.1 ≠ 0 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
   apart : cur.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
@@ -52,7 +52,7 @@ theorem pairwise_ne {l : List Region} (h : l.Pairwise fun b b' ↦ Apart b.1 b.2
     · exact ih h2 b hb1 b' hb2 hne
 
 section
-variable [Kraken.Labels] {x : Fun} {old cur cs cs' rest : List Region} {W' : BitVec 64 → Prop} {d d' : DataMem} {d1 : MachineData}
+variable [Host] {x : Fun} {old cur cs cs' rest : List Region} {W' : BitVec 64 → Prop} {d d' : DataMem} {d1 : MachineData}
 
 theorem Fun.Held.perm {cur' : List Region} (h : x.Held cur d) (hp : cur.Perm cur') : x.Held cur' d :=
   ⟨h.own.perm hp, fun b hb ↦ h.pos b (hp.mem_iff.mpr hb), (hp.pairwise_iff fun h ↦ h.symm).mp h.apart⟩
@@ -162,7 +162,7 @@ theorem Fun.At.pre (hA : x.At k cur A P g st) (h : x.Ok old) (hF : 0 < x.F) (h16
 
 omit [Host] in
 /-- **At the return of the callee**, which leaves the blocks `cs'`. -/
-theorem Fun.Held.after [Kraken.Labels] (hheld : x.Held (cs ++ rest) d1.dmem) (h : x.Ok old) (hsp : rspOf d1 = x.base)
+theorem Fun.Held.after [Host] (hheld : x.Held (cs ++ rest) d1.dmem) (h : x.Ok old) (hsp : rspOf d1 = x.base)
     (hsr : ∀ q, scratchRet d1 x.S q → scratchRet x.m0 (x.S + x.F) q) (hW : x.Lent W')
     (hf : Framed (x.S + x.F) x.R x.W x.m0 rest x.S W' d1 d1.dmem cs' d2) (hb : BlocksIn d2 cs')
     (h1 : cs'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) : x.Held (cs' ++ rest) d2 ∧
@@ -198,7 +198,7 @@ theorem Fun.Held.after [Kraken.Labels] (hheld : x.Held (cs ++ rest) d1.dmem) (h 
 
 omit [Host] in
 /-- **A call of the allocator** as the call of a function that leaves the blocks `cs'`. -/
-theorem _root_.ProverAsm.Runtime.CallBack.framed [Kraken.Labels] {S S' : Nat} {R W X : BitVec 64 → Prop} {m : MachineData}
+theorem _root_.ProverAsm.Runtime.CallBack.framed [Host] {S S' : Nat} {R W X : BitVec 64 → Prop} {m : MachineData}
     {st st' : MachineState} (h : CallBack S S' R W m rest X st st') (hX : ∀ q, X q → W' q)
     (hoff : ∀ q, InWords cs' q → ¬ AllocRd S R W m rest q) : Framed S R W m rest S' W' st.data st.data.dmem cs' st'.data.dmem :=
   ⟨fun q hq hw hs ↦ h.mem q hq (fun h ↦ hs (BarFix.toRet h)) fun h ↦ hw (hX q h), h.mapped, hoff⟩

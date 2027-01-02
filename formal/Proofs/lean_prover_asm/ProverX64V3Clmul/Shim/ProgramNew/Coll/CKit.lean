@@ -31,7 +31,7 @@ variable {Tb : Prop}
 /-! ## Ghosts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- The ghosts the blocks' loop reads. -/
 def phGhosts : List Nat := [31, 36, 40, 60, 61, 62, 63, 64, 65, 66, 67, 72]
@@ -377,7 +377,7 @@ theorem step0 {D : DataMem} {h k : Nat} {par : Option (BitVec 64 × Nat)} {t : P
 /-! ## Conditions -/
 
 section
-variable [Kraken.Labels] {env : Env} {x : Sym}
+variable [Host] {env : Env} {x : Sym}
 
 theorem c_odd : (SBool.cmp .eq .W8 (.bin .and .W8 x (.lit 1)) (.lit 0)).eval env =
     decide ((x.eval env).toNat % 2 = 0) := by
@@ -407,7 +407,7 @@ theorem c_eq (y : Sym) : (SBool.cmp .eq .W64 x y).eval env = decide (x.eval env 
   simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `zext` of a 16-bit word below `2^16`. -/
 theorem zext16_eval {v : BitVec 64} (hv : v.toNat < 2 ^ 16) : UnOp.apply (.zext .W16) .W32 v = v := by
   apply BitVec.eq_of_toNat_eq

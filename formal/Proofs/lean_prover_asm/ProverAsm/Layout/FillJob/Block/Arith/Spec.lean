@@ -74,7 +74,7 @@ theorem row_run (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre (shape isXor)
 end
 
 /-- **The facts at the start**, from the block's precondition. -/
-theorem atHd_start [Kraken.Labels] {B : Blk} {isXor : Bool} (hpre : B.Pre (shape isXor)) : AtHd isXor B
+theorem atHd_start [Host] {B : Blk} {isXor : Bool} (hpre : B.Pre (shape isXor)) : AtHd isXor B
     (startG isXor B.y B.m0) B.m0 := by
   obtain ⟨hrbx, -, hrax, h24, h32, h40, -⟩ := hpre.1
   have w : ∀ {o v : Nat}, slotAt B.m0 o v →

@@ -36,11 +36,21 @@ variable [Kraken.Labels]
 /-- `IN_TASK`'s byte. -/
 abbrev itR (sc : Scratches) : BitVec 64 × Nat := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
 
+end
+
+section
+variable [Host]
+
 /-- The message of the commitment, the stack of `ood_sample`. -/
 abbrev msgR (m0 : MachineData) (msg : List K) : BitVec 64 × Nat := (proveCommitLoc.msg m0, 8 * msg.length)
 
 /-- The frame above the return address of the function's callees. -/
 abbrev frameR (m0 : MachineData) : BitVec 64 × Nat := (frameAt m0 8, 2880)
+
+end
+
+section
+variable [Kraken.Labels]
 
 /-- `OodPre`'s read-only regions. -/
 abbrev oodRo : List (BitVec 64 × Nat) := argRo (addrOf inTaskTlsIndexLabel)
@@ -52,6 +62,16 @@ abbrev heldR (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 6
 /-- Those regions and the proof's block. -/
 abbrev startR (sc : Scratches) (m0 : MachineData) (msg : List K) (pv : VecHdr) : List (BitVec 64 × Nat) :=
   pv.block 1 ++ heldR sc m0 msg
+
+end
+
+section
+variable [Host]
+
+end
+
+section
+variable [Kraken.Labels]
 
 /-- **What `prove_execution` knows at `commit_keeping`'s start (3267) for `ood_sample`**, beside `CommitPre`:
 
@@ -80,6 +100,11 @@ structure OodEntry (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64
   scratch : ScratchPre T sc (startR sc m0 msg pv)
   inTask : WordAt m0.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m0.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0
+
+end
+
+section
+variable [Host]
 
 /-- **A held byte**: the runtime does not change it from the start to `ood_sample`. -/
 def Held (σ0 : RtState) (T : Nat) (sc : Scratches) (pv : VecHdr) (m0 : MachineData) (q : BitVec 64) : Prop :=

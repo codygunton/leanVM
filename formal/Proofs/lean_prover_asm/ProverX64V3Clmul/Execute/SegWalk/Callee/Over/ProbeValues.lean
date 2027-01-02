@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Pool.Fixups (byteV vbyte H2At movmsk_cmpeq_getLsbD movmsk_
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## Bytes -/
 
@@ -80,7 +80,7 @@ theorem eval_zE : zE.eval env = decide ((emptyMask.eval env).toNat = 0) :=
 theorem eval_zE1 : zE1.eval env = decide ((emptyMask1.eval env).toNat = 0) :=
   eval_maskZero emptyMask1_lt
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mask whose bits are the bytes `P j` of 16 is zero exactly when no byte holds. -/
 theorem mask_zero_iff {R : Nat} {P : Nat → Bool} (hR : ∀ j, R.testBit j = (decide (j < 16) && P j)) :
     R = 0 ↔ ∀ j < 16, P j = false := by

@@ -112,7 +112,7 @@ def symVal (f : BitVec 64) : Sym → BitVec 64
   | _ => 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The constants' regions. -/
 def Setting.constRegions (T : Setting) : List (BitVec 64 × Nat) :=
@@ -312,7 +312,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {T : Setting}
+variable [Host] {T : Setting}
 
 variable {xs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
 
@@ -361,7 +361,7 @@ theorem ConstsIn.mapped {d : DataMem} {f : BitVec 64} (h : ConstsIn T d f) {t : 
     (ht : t ∈ T.tables) : Mapped d (tableAddr t) t.2.1.length := fun i hi ↦ by
   rw [(h.tables t ht).1 i hi]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regionsOk_self : ∀ l : List (BitVec 64 × Nat), RegionsOk (l.map (·.2)) l
   | [] => trivial
   | _ :: l => ⟨rfl, regionsOk_self l⟩
@@ -514,7 +514,7 @@ theorem stage_match {m : MachineData} {regs : List (Reg64 × Sym)} {vregs : List
     | none => rfl
     | some s => exact hfv p hp s (List.mem_of_getElem? hl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of a symbolic load, as `Frame`'s `word`. -/
 theorem word_of_loadInt {d : DataMem} {a x : BitVec 64}
     (h : Mem.loadInt d a 8 = some (x.toNat : Int)) : word d a = x := by
@@ -579,7 +579,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {T : Setting}
+variable [Host] {T : Setting}
 
 /-- **A leaf's end**: a leaf of a walk from a template over the setting with `EndOk` has RSP the
 start's and memory the start's outside the frame's bytes `[lo, hi)`. -/
@@ -728,7 +728,7 @@ theorem srcAll_get {S : SState} {base lo : Nat} (h : SrcAll S base lo = true) {z
     rintro ⟨⟨⟨⟨rfl, h1⟩, h2⟩, h3⟩, h4⟩
     exact ⟨by rw [show lo + 8 * ((o' - lo) / 8) = o' by omega], by omega, h4⟩
 
-variable [Kraken.Labels] {T : Setting}
+variable [Host] {T : Setting}
 
 /-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with every source is its source's
 bit at the start. -/

@@ -48,7 +48,7 @@ theorem Hyps.hyp [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)
 /-- **After `start`**: the direction flag clear, the output's `length` and `fault_pc` (ghosts `66`,
 `67`) zero, and `start`'s post-state from the call's state `m1` (the runtime at `σ`, the entry's
 data memory kept) to the runtime at `σ'`. -/
-def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
+def QStarted [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', (∀ a, σ.own a → c.Fresh a) ∧
     KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
@@ -65,7 +65,7 @@ structure SlotOk (c : Ctx) (x : Input) (r : Run) : Prop where
 
 /-- **Past `start`'s success** (`startOk`): the run, the runtime with its blocks to give back, the
 memory the one `start` left, the slot's words. -/
-def QStartOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
+def QStartOk [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ∃ r : Run, RunOk PR c x r ∧ Rt c (r.elems 0 ++ r.wb ++ r.bl) r.dh d.dmem ∧ d.df = false ∧
     g 66 = 0#64 ∧ g 67 = 0#64 ∧ (∀ p, d.dmem.get? p = r.dh.get? p) ∧ SlotOk c x r
@@ -105,7 +105,7 @@ theorem and15' (v : BitVec 64) : (v &&& BitVec.ofNat 64 15).toNat = v.toNat % 16
     Nat.and_two_pow_sub_one_eq_mod]
 
 /-- The test `a >> 32 = 0`. -/
-theorem shr32_eval [Kraken.Labels] (env : Env) (a : Sym) :
+theorem shr32_eval [Host] (env : Env) (a : Sym) :
     (SBool.cmp .eq .W64 (.bin .shr .W64 a (.lit 32)) (.lit 0)).eval env =
       decide ((a.eval env).toNat < 2 ^ 32) := by
   rw [eval_cmp0]

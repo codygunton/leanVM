@@ -35,7 +35,7 @@ def joinS (pR : Reg64) (lk : Sym) : SState :=
     [(poolLabel, 1), (globalPanicCountLabel, 2)] [] [(lk, 3, 536), (.ptr 0 616, 4, 0)]
 
 /-- The walk's memory at the end of the wait: `poEnv`'s regions, and the stack argument. -/
-def joEnv [Kraken.Labels] (B p : BitVec 64) (d : MachineData) : Env :=
+def joEnv [Host] (B p : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 616), (addrOf poolLabel, poolStaticBytes), (addrOf globalPanicCountLabel, 8),
     (p, poolBytes), (B + BitVec.ofNat 64 616, 8)] with roRegions := [1, 2, 4] }
 
@@ -44,7 +44,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The walk's regions**: `poEnv`'s, and the argument's word, off the frame and the `Pool`. -/
 theorem joEnv_wf {B p : BitVec 64} {d : MachineData} (h : (poEnv B p d).WFRo) (hm : Mapped d.dmem

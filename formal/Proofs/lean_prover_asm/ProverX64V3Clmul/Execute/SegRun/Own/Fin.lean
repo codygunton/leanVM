@@ -32,7 +32,7 @@ theorem fin_labels : fin.labels = baseLabels := rfl
 /-! ## Frames -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte in a range of a function's block is heapish. -/
 theorem RtNow.heapish_in {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineData}
@@ -65,7 +65,7 @@ theorem RtNow.free {σ' σ'' : RtState} {q : BitVec 64 × Nat} {bl : List (BitVe
 end
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 /-- The result is off the function's stack and return address. -/
@@ -127,11 +127,11 @@ end
 
 /-! ## The result's terms -/
 
-theorem eval_a2S [Kraken.Labels] (E : Env) : a2S.eval E = minus2 (E.vars Reg64.rdx.idx) := by
+theorem eval_a2S [Host] (E : Env) : a2S.eval E = minus2 (E.vars Reg64.rdx.idx) := by
   simp only [a2S, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rfl
 
-theorem eval_b2S [Kraken.Labels] (E : Env) : b2S.eval E = minus2 (E.vars Reg64.rcx.idx) := by
+theorem eval_b2S [Host] (E : Env) : b2S.eval E = minus2 (E.vars Reg64.rcx.idx) := by
   simp only [b2S, Sym.eval, BinOp.apply, low_W64, ext_W64]
   rfl
 
@@ -139,7 +139,7 @@ section
 variable [Host] {k : Nat}
 
 /-- **The result's terms** at a cut: `resLoV` and `resHiV` of its ghosts. -/
-theorem eval_res [Kraken.Labels] {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+theorem eval_res {B : Cut2} {g : Nat → BitVec 64} {d : MachineData}
     (hfx : Fixed c.m0 frameSize g) :
     resLo.eval (B.envAt k g d) = resLoV c g ∧ resHi.eval (B.envAt k g d) = resHiV c g := by
   have hx : (B.envAt k g d).vars Reg64.rdx.idx = reg c.m0 .rdx := hfx.regs .rdx

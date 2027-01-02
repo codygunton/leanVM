@@ -29,7 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 def RdLive (E : RunCfg) (σ : RtState) (q : BitVec 64) : Prop := (∀ d, E.Rd d q) ∨ InWords σ.live q
 
 /-- **The bytes of the run `E` that `format_inner` takes** with `S` bytes of stack. -/
-structure FmtIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (ps : List FmtPiece) (xs : List FmtArg) (m : MachineData) : Prop where
+structure FmtIn [Host] (E : RunCfg) (S : Nat) (σ : RtState) (ps : List FmtPiece) (xs : List FmtArg) (m : MachineData) : Prop where
   stk : E.OnStk S m
   out : Owns E (InRange (reg m .rdi) 24)
   rd : ∀ r ∈ fmtRegs ps xs m, ∀ q, InRange r.1 r.2 q → RdLive E σ q
@@ -60,7 +60,7 @@ def SiteReg [Kraken.Labels] (m : MachineData) (r : BitVec 64 × Nat) : Prop :=
       r ∈ [(reg m .rsi, 13), (reg m .rdx, 32), (BitVec.ofNat 64 ps, 16), (BitVec.ofNat 64 q, sl), (BitVec.ofNat 64 pn, 4)] ++ fmtConstRegions
 
 /-- **The bytes of the run `E` that `format_inner` takes on that template**, besides its stack. -/
-structure SiteIn [Kraken.Labels] (E : RunCfg) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure SiteIn [Host] (E : RunCfg) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   out : Owns E (InRange (reg m .rdi) 24)
   rd : ∀ r, SiteReg m r → Reads E (InRange r.1 r.2)
   /-- No byte that the call may write becomes frozen. -/
@@ -102,7 +102,7 @@ theorem _root_.ProverAsm.Runtime.FmtArg.TextAt.le_max {d : DataMem} : ∀ {x : F
   | .usize _, _, ⟨_, h, e⟩ => e ▸ ProverAsm.Runtime.X64.Fmt.Num.text_len (word_lt h (by decide))
 
 /-- The arguments' texts together. -/
-theorem fmtArgs_len [Kraken.Labels] {d : DataMem} : ∀ (xs : List FmtArg) (ts : List (List UInt8)) (a : BitVec 64), FmtArgsAt d a xs ts →
+theorem fmtArgs_len [Host] {d : DataMem} : ∀ (xs : List FmtArg) (ts : List (List UInt8)) (a : BitVec 64), FmtArgsAt d a xs ts →
     (ts.map List.length).sum ≤ (xs.map FmtArg.maxLen).sum
   | [], [], _, _ => Nat.le_refl _
   | _ :: xs, _ :: ts, _, h => by
@@ -114,7 +114,7 @@ theorem fmtArgs_len [Kraken.Labels] {d : DataMem} : ∀ (xs : List FmtArg) (ts :
   | _ :: _, [], _, h => h.elim
 
 /-- **The text is short** where the template and the arguments' bounds are together. -/
-theorem FmtShort.of_args [Kraken.Labels] {d : DataMem} {a : BitVec 64} {ps : List FmtPiece} {xs : List FmtArg} {ts : List (List UInt8)} (h : FmtArgsAt d a xs ts)
+theorem FmtShort.of_args [Host] {d : DataMem} {a : BitVec 64} {ps : List FmtPiece} {xs : List FmtArg} {ts : List (List UInt8)} (h : FmtArgsAt d a xs ts)
     (hb : (fmtTemplate ps).length + (xs.map FmtArg.maxLen).sum ≤ 2 ^ 60) : FmtShort ps ts :=
   ⟨by omega, Nat.le_trans (fmtText_le ps ts) (Nat.le_trans (Nat.add_le_add_left (fmtArgs_len xs ts a h) _) hb)⟩
 

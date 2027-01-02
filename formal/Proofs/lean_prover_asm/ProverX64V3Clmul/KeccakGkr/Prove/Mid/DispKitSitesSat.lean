@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.DispKitSites
 public import ProverAsm.Witness.Commit
+public import ProverAsm.Witness.LabelHost
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -23,20 +24,32 @@ public section
 
 /-! ## The vtable's premise -/
 
-/-- Every label at `0`. -/
-@[instance_reducible] def zLabels : Kraken.Labels where
-  label? _ := some 0
+/-- The labels of `ls` at `0`, and no other label. -/
+@[expose, instance_reducible] def zLabels (ls : List Label) : Kraken.Labels where
+  label? l := if l ∈ ls then some 0 else none
 
 /-- The vtable at `0`: `48` zero bytes, the `call` slot (`40`) the trampoline's address `0`. -/
 def vtMem : DataMem := ProverAsm.Witness.Commit.storeAll {} [(0#64, 48, List.replicate 48 0)]
 
-/-- **`ProveVt` is satisfiable**: with every label at `0`, `vtMem` holds every vtable, so all of
-`ProvePre`'s (`vt`, `vtS`, `vtV`) at once. -/
-theorem proveVt_sat (l tramp : Label) : @ProveVt zLabels (fun _ ↦ True) vtMem l tramp := by
-  let _ := zLabels
-  have ha : addrOf l = 0#64 := rfl
-  have ht : Kraken.label! tramp = 0 := rfl
-  show ProveVt _ _ _ _
+/-- **`ProveVt` is satisfiable**: on a host with both labels at `0`, `vtMem` holds the vtable. With `l` any label, this is each of
+`ProvePre`'s (`vt`, `vtS`, `vtV`). -/
+theorem proveVt_sat (l tramp : Label) : ∃ h : Host, @ProveVt h (fun _ ↦ True) vtMem l tramp := by
+  let h : Host := ProverAsm.Witness.LabelHost.labelHost (zLabels [l, tramp]) [l, tramp]
+  have q (x : Label) : (zLabels [l, tramp]).label? x = if x ∈ [l, tramp] then some 0 else none := rfl
+  have e : @instLabelsOfHost h = zLabels [l, tramp] := ProverAsm.Witness.LabelHost.labelHost_labels fun x ↦ by
+    rw [q x]
+    by_cases hx : x ∈ [l, tramp]
+    · rw [ite_eq_left hx]; exact ⟨fun _ ↦ hx, fun _ ↦ rfl⟩
+    · rw [ite_eq_right hx]; exact ⟨fun h ↦ absurd h Bool.false_ne_true, fun h ↦ absurd h hx⟩
+  have z : ∀ x ∈ [l, tramp], Kraken.label! x = 0 := fun x hx ↦ by
+    rw [e]
+    have q1 := q x
+    rw [ite_eq_left hx] at q1
+    unfold Kraken.label!
+    rw [q1]
+  have ha : addrOf l = 0#64 := congrArg Int64.toBitVec (z l (by simp))
+  have ht : Kraken.label! tramp = 0 := z tramp (by simp)
+  refine ⟨h, ?_⟩
   unfold ProveVt
   rw [ha, ht]
   have hh := ProverAsm.Witness.Commit.holdsAt_storeAll [(0#64, 48, List.replicate 48 0)] {}

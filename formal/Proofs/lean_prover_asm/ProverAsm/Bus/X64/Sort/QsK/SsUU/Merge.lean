@@ -27,7 +27,7 @@ set_option Elab.async false
 /-! ## The code's steps -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A run's step: `16` for the compare's `1`. -/
 theorem ev_adv {x : Sym} {c : Bool} (hx : x.eval E = if c then BitVec.ofNat 64 0 else BitVec.ofNat 64 1) :
@@ -42,7 +42,7 @@ theorem ev_advX {x : Sym} {c : Bool} (hx : x.eval E = if c then BitVec.ofNat 64 
     (BinOp.apply .xor .W8 (x.eval E) (BitVec.ofNat 64 1)))) (BitVec.ofNat 64 4) = _
   rw [hx]; cases c <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `16` on, or not. -/
 theorem add_if16 (c : Bool) (s : BitVec 64) (j : Nat) :
     (if c then BitVec.ofNat 64 16 else BitVec.ofNat 64 0) + el s j = el s (if c then j + 1 else j) := by

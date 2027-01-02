@@ -61,7 +61,7 @@ def G (g : Nat → BitVec 64) (xs : List (Nat × Nat)) (i : Nat) : Prop :=
     g 21 = BitVec.ofNat 64 (xs.getD (i - 1) (0, 0)).2 ∧ g 23 = g 22 + BitVec.ofNat 64 8
 
 section
-variable [Kraken.Labels] {E : Env} {xs : List (Nat × Nat)}
+variable [Host] {E : Env} {xs : List (Nat × Nat)}
 
 /-- **A pair's loads**: element `i`'s words, through a region at `o` bytes below it. -/
 theorem pair_load {r nr o i : Nat} {b v : BitVec 64} (hb : E.regions[r]? = some (b, nr))
@@ -77,7 +77,7 @@ theorem pair_load {r nr o i : Nat} {b v : BitVec 64} (hb : E.regions[r]? = some 
   · rw [ho]; exact h1
   · rw [← addr_add, ho]; exact h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A pair's words are below `2^64`. -/
 theorem pair_lt' {d : DataMem} {v : BitVec 64} (hv : ElemsAt PairAt 16 d v xs) {i : Nat} (hi : i < xs.length) :
     (xs.getD i (0, 0)).1 < 2 ^ 64 ∧ (xs.getD i (0, 0)).2 < 2 ^ 64 := by
@@ -85,7 +85,7 @@ theorem pair_lt' {d : DataMem} {v : BitVec 64} (hv : ElemsAt PairAt 16 d v xs) {
   rw [← getD_eq hi] at h
   exact ⟨h.1.1, h.2.1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byte_test (p : Prop) [Decidable p] :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (if p then BitVec.ofNat 64 0 else BitVec.ofNat 64 1)
       (if p then BitVec.ofNat 64 0 else BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = decide p := by

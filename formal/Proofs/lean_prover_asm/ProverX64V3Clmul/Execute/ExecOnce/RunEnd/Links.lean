@@ -219,7 +219,7 @@ theorem no_lim {E : Env} {a : BitVec 64} (h : InLim E [] a) : False := by
   cases hq
 
 /-- **A bucket's end and base**: from the group's buckets' end and the first bit `j` of the mask. -/
-theorem bkt_eval [Kraken.Labels] {E : Env} {e x : Sym} {ctrl : BitVec 64} {mask G j : Nat}
+theorem bkt_eval [Host] {E : Env} {e x : Sym} {ctrl : BitVec 64} {mask G j : Nat}
     (hnw : NoWrap (tblk ctrl mask).1 (tblk ctrl mask).2) (hj : j < 16) (hi : 16 * G + j ≤ mask)
     (he : e.eval E = ctrl - BitVec.ofNat 64 (512 * G)) (hx : ((x.eval E).setWidth 32).ctz.toNat = j) :
     (lkEnd e x).eval E = linkBucket ctrl (16 * G + j) + BitVec.ofNat 64 32 ∧
@@ -244,7 +244,7 @@ variable [Host] {k : Nat} {c : Call} {X R : BitVec 64 → Prop} {Lr : Others} {r
   {d1 : MachineData} {hm : MemHdrs} {lvh : Nat → VecHdr} {st : MachineState} {G j0 v : Nat}
 
 /-- **The facts of the scan**, `v` full buckets' `Vec`s given back. -/
-abbrev PLk [Kraken.Labels] (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (g0 : Nat → BitVec 64) (d1 : MachineData)
+abbrev PLk (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (g0 : Nat → BitVec 64) (d1 : MachineData)
     (hm : MemHdrs) (lvh : Nat → VecHdr) (rest : List Region) (v : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   PX c X R Lr g0 d1 (lvRest hm lvh v ++ ([tblk hm.ctrl hm.t.mask] ++ rest))
 
@@ -254,7 +254,7 @@ theorem tb_mem : tblk hm.ctrl hm.t.mask ∈ lvRest hm lvh v ++ ([tblk hm.ctrl hm
 
 omit [Host] in
 /-- The table's block does not wrap, and is not at address zero. -/
-theorem PLk.tb [Kraken.Labels] {d : MachineData} (h : PLk c X R Lr g0 d1 hm lvh rest v g d) :
+theorem PLk.tb [Host] {d : MachineData} (h : PLk c X R Lr g0 d1 hm lvh rest v g d) :
     NoWrap (tblk hm.ctrl hm.t.mask).1 (tblk hm.ctrl hm.t.mask).2 ∧ (tblk hm.ctrl hm.t.mask).1 ≠ 0 := by
   obtain ⟨σ', hrt⟩ := h.rt
   obtain ⟨-, h2, h3, -⟩ := hrt.at'.2.1.2.2 _ ((hrt.live _).mpr (.inl tb_mem))
@@ -262,13 +262,13 @@ theorem PLk.tb [Kraken.Labels] {d : MachineData} (h : PLk c X R Lr g0 d1 hm lvh 
 
 omit [Host] in
 /-- The table's bytes are as in `d1`. -/
-theorem PLk.get [Kraken.Labels] {d : MachineData} (h : PLk c X R Lr g0 d1 hm lvh rest v g d) {a : BitVec 64}
+theorem PLk.get [Host] {d : MachineData} (h : PLk c X R Lr g0 d1 hm lvh rest v g d) {a : BitVec 64}
     (ha : InRange (tblk hm.ctrl hm.t.mask).1 (tblk hm.ctrl hm.t.mask).2 a) : d.dmem.get? a = d1.dmem.get? a :=
   h.same a (.inr ⟨_, tb_mem, ha⟩)
 
 omit [Host] in
 /-- A group's control bytes. -/
-theorem PLk.ctrl [Kraken.Labels] (hL : LkH hm lvh g0 d1.dmem) {d : MachineData}
+theorem PLk.ctrl [Host] (hL : LkH hm lvh g0 d1.dmem) {d : MachineData}
     (h : PLk c X R Lr g0 d1 hm lvh rest v g d) (h0 : hm.t.mask ≠ 0) (hG : 16 * G ≤ hm.t.mask) {j : Nat} (hj : j < 16) :
     d.dmem.get? (hm.ctrl + BitVec.ofNat 64 (16 * G) + BitVec.ofNat 64 j) = some ((lview hm.t).ctrl (16 * G + j)) := by
   rw [h.get ((grp_num h.tb.1 (by omega)).2.2 j hj), addr_add]

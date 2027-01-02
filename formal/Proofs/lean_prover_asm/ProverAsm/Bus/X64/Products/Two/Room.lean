@@ -54,7 +54,7 @@ theorem usize_fw {m0 m : MachineData} {o i v : Nat} (h : FW m0 m (o + i) v) : Us
   rw [gf_add] at h
   exact ProverAsm.Bus.X64.usizeAt_of_wordAt h h2
 
-theorem many_eval [Kraken.Labels] {env : Env} {r : Nat} (hr : r ≤ 56) (h : env.vars 21 = BitVec.ofNat 64 r) : manyC.eval env = false := by
+theorem many_eval [Host] {env : Env} {r : Nat} (hr : r ≤ 56) (h : env.vars 21 = BitVec.ofNat 64 r) : manyC.eval env = false := by
   show (!CmpOp.ult.apply .W64 (env.vars 21) (BitVec.ofNat 64 384307168202282325) && !CmpOp.eq.apply .W64 (env.vars 21) (BitVec.ofNat 64 384307168202282325)) = false
   rw [h, ult64, ofNat_word (by omega), ofNat_word (by decide), decide_eq_true (by omega)]
   rfl
@@ -64,7 +64,7 @@ theorem size_eval [Kraken.Labels] {env : Env} {r : Nat} (h : env.vars 21 = BitVe
   rw [h, mul64, mul64, ← BitVec.ofNat_mul, ← BitVec.ofNat_mul, add64, ← BitVec.ofNat_add]
   exact congrArg _ (by omega)
 
-theorem deep_eval [Kraken.Labels] {env : Env} {n D : Nat} (hn : n ≤ 56) (hD : D ≤ 56) (h : env.vars 22 = BitVec.ofNat 64 D) (h' : env.vars 20 = BitVec.ofNat 64 n) : deepC.eval env = !decide (n = D) := by
+theorem deep_eval [Host] {env : Env} {n D : Nat} (hn : n ≤ 56) (hD : D ≤ 56) (h : env.vars 22 = BitVec.ofNat 64 D) (h' : env.vars 20 = BitVec.ofNat 64 n) : deepC.eval env = !decide (n = D) := by
   show (!CmpOp.eq.apply .W64 (env.vars 22) (env.vars 20)) = _
   rw [h, h', eq_dec, Bool.not_inj_iff, decide_eq_decide, ← BitVec.toNat_inj, ofNat_word (by omega), ofNat_word (by omega)]
   exact eq_comm
@@ -126,8 +126,8 @@ theorem room (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt Sr) 
     exact h1 (by rw [zs, h]; rfl)
   have hst := G1.stop _ rfl
   refine Path.malloc H (psIn g m0) hmal hSr hop P1 hst.1 (n := 24 * r) (by rw [r1.1, zs, ofNat_word (by omega)]) (by omega) hs1 fun st2 σ2 l2' hc P2 ha ↦ ?_
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
-  · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ room_ok.2.2 room_stay.2.2.1 rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx ha.answered (by decide) hst.2 room_called rfl stop
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
+  · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ room_ok.2.2 room_stay.2.2.1 rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx why ha.answered (by decide) hst.2 room_called rfl stop
   let V : Buf := ⟨reg st2.data .rax, r⟩
   have vb : V.block 24 = [(V.ptr, 24 * r)] := by rw [Buf.block, ite_eq_right (show r ≠ 0 by omega)]
   let vs2 : List (BitVec 64) := [0, 0, BitVec.ofNat 64 n, BitVec.ofNat 64 r, BitVec.ofNat 64 g.D, V.ptr]

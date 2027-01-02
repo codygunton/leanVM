@@ -8,6 +8,7 @@ public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
 public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
+import ProverAsm.Heavy
 
 /-!
 # `memcpy` at a call site: the C shim's `string_of`
@@ -51,7 +52,7 @@ frame mapped; `out` (R15) apart from the stack; `memcpy`'s GOT slot; the frame's
 `buf` at `RSP + 32`, the saved RBX, R14 and R15 and the return address; `n` (R14) bytes at `buf`
 and at `src` (RBX) data memory that does not wrap around, the buffer apart from the source, the
 stack and `out`, the source apart from the frame; the direction flag clear. -/
-def CopyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
+def CopyPre [Host] (rt : Runtime) (S : Nat) (buf rbx0 r140 r150 ra : BitVec 64) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .r15; let src := reg m .rbx; let n := (reg m .r14).toNat
   StackOk m (S + 8) ∧ Mapped m.dmem (r - 8#64) 88 ∧ NoWrap (r - 8#64) 88 ∧
     Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
@@ -90,32 +91,32 @@ sym_part back := exec b2 store.out
 
 public section
 
-theorem call_exit : call.exit = .call "memcpy" := by decide +kernel
+theorem call_exit : call.exit = .call "memcpy" := by heavy_decide
 
 theorem call_mem : call.out.mem =
-    [⟨0, 0, 8, .retAddr⟩, ⟨0, 8, 8, .reg .r14⟩, ⟨0, 16, 8, .load 0 40 8⟩] := by decide +kernel
+    [⟨0, 0, 8, .retAddr⟩, ⟨0, 8, 8, .reg .r14⟩, ⟨0, 16, 8, .load 0 40 8⟩] := by heavy_decide
 
 theorem call_regs : call.out.reg .rsp = some (.ptr 0 0) ∧ call.out.reg .rdi = some (.load 0 40 8) ∧
     call.out.reg .rsi = some (.reg .rbx) ∧ call.out.reg .rdx = some (.reg .r14) ∧
     call.out.reg .r15 = some (.ptr 1 0) ∧
-    ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], call.out.reg q = some (.reg q) := by decide +kernel
+    ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], call.out.reg q = some (.reg q) := by heavy_decide
 
-theorem tail_exit : tail.exit = .jump label_4 := by decide +kernel
+theorem tail_exit : tail.exit = .jump label_4 := by heavy_decide
 
-theorem store_exit : store.exit = .fall := by decide +kernel
+theorem store_exit : store.exit = .fall := by heavy_decide
 
-theorem back_exit : back.exit = .ret (.load 0 72 8) := by decide +kernel
+theorem back_exit : back.exit = .ret (.load 0 72 8) := by heavy_decide
 
 theorem back_mem : back.out.mem = [⟨1, 8, 8, .load 0 8 8⟩, ⟨1, 0, 8, .load 0 0 8⟩,
-    ⟨1, 16, 8, .reg .r14⟩, ⟨0, 16, 8, .reg .r14⟩] := by decide +kernel
+    ⟨1, 16, 8, .reg .r14⟩, ⟨0, 16, 8, .reg .r14⟩] := by heavy_decide
 
 theorem back_regs : back.out.reg .rsp = some (.ptr 0 80) ∧ back.out.reg .rbx = some (.load 0 48 8) ∧
     back.out.reg .r14 = some (.load 0 56 8) ∧ back.out.reg .r15 = some (.load 0 64 8) ∧
-    ∀ q ∈ keptRegs, back.out.reg q = some (.reg q) := by decide +kernel
+    ∀ q ∈ keptRegs, back.out.reg q = some (.reg q) := by heavy_decide
 
-theorem label_3_eq : label_3Offset = b6Offset := by decide +kernel
+theorem label_3_eq : label_3Offset = b6Offset := by heavy_decide
 
-theorem label_4_eq : label_4Offset = b1Offset := by decide +kernel
+theorem label_4_eq : label_4Offset = b1Offset := by heavy_decide
 
 theorem saved_regs : ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], calleeSaved q = true := by decide
 

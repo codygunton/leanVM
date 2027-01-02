@@ -76,7 +76,7 @@ end
 /-! ## The page check -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The page check** `a >> 16 < pages` (`pageLt`), `a` in register `r`. -/
 theorem pageLt_eval {r : Reg64} {a n : Nat} (hr : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32)

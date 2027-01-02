@@ -213,7 +213,7 @@ end
 /-! ## `complete`'s precondition without its arguments -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`PreC` from `CompletePre`** at a machine `d` with the same RSP, builder, memory and direction flag as `m`. The
 arguments' registers can differ: `PreC` does not read them. -/

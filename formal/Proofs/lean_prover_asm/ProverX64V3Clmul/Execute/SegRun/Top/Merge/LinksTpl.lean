@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.MemDrop (align16)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A window that may be written** on the links' way: `WinW`, apart from `memcpy`'s GOT slot and from
 `.LCPI485_2`. -/
@@ -86,7 +86,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {c : Ctx} {it o ctrl : BitVec 64} {d d' : DataMem} {m : Nat}
+variable [Host] {c : Ctx} {it o ctrl : BitVec 64} {d d' : DataMem} {m : Nat}
   {e : Nat → BitVec 64}
 
 /-- A ghost of a window or of a cut's own. -/

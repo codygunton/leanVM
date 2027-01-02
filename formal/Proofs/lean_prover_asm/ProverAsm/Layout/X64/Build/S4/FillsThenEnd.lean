@@ -65,7 +65,7 @@ def FillsTo (L : List MachineState) (Call : Nat → MachineState → Prop) (Done
     Nat → Nat → List MachineState → Prop := FillsToOf namedLeg L Call Done Stp P
 
 /-- **`ColdPost` with a fact `W` of the pool that the fill set up.** -/
-def ColdPostOn [Kraken.Labels] (c : Call) (n Si : Nat) (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (W : BitVec 64 → BitVec 64 → Prop) (m' : MachineData) : Prop :=
+def ColdPostOn [Host] (c : Call) (n Si : Nat) (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (W : BitVec 64 → BitVec 64 → Prop) (m' : MachineData) : Prop :=
   ((n < 2 ∨ c.a.height ≤ ProverAsm.Model.Witness.Tables.runRows) ∧ FillPost c m') ∨
     ∃ σ1 σ' p wp m me, TableFill.PoolMade c n Si Pl σ1 σ' p wp m me ∧ W p wp ∧ FillPost (c.warm n σ' p wp (c.offTask me)) m'
 
@@ -88,7 +88,7 @@ theorem _root_.ProverX64V3Clmul.DispKit.CanIn.namedCall [Host] {μ : ChainKind} 
     (h1 : ∀ s e g q, Back s e g → X (some (s, e, g)) q → Runs Host.exe a q → CanIn μ b (C ++ [a] ++ [s] ++ [e]) q P) : CanIn μ b C a P :=
   .next h fun s hx _ r1 ↦ hx.elim (fun hx ↦ h0 s hx r1) fun ⟨_, hx⟩ ↦ .next hx fun e hx _ r2 ↦ hx.elim (fun hx ↦ hs s e hx (r1.trans r2)) fun ⟨g, hb, hx⟩ ↦ .next hx fun q hx _ r3 ↦ h1 s e g q hb hx ((r1.trans r2).trans r3)
 
-theorem ColdPostOn.post [Kraken.Labels] {c : Call} {n Si : Nat} {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {W : BitVec 64 → BitVec 64 → Prop} {m' : MachineData} (h : ColdPostOn c n Si Pl W m') : ColdPost c n Si Pl m' :=
+theorem ColdPostOn.post [Host] {c : Call} {n Si : Nat} {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {W : BitVec 64 → BitVec 64 → Prop} {m' : MachineData} (h : ColdPostOn c n Si Pl W m') : ColdPost c n Si Pl m' :=
   h.imp_right fun ⟨_, _, _, _, _, _, h1, _, h2⟩ ↦ ⟨_, _, _, _, _, _, h1, h2⟩
 
 section

@@ -41,7 +41,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the run may write: the stack, the result, the dispatch's bytes and `Born`. -/
 def Wf (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData)
@@ -80,7 +80,7 @@ end
 
 public section
 
-theorem Mid.weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
+theorem Mid.weak [Host] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
     {σ σc : RtState} {X : Disp} {lines linesc : Nat → BitVec 64 × Nat} {m0 m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) : Mid rt' S σ X lines m0 σc linesc m :=
   { h with frame := KeccakGkr.Frame.weak hw h.frame }
@@ -91,7 +91,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
 
 theorem Base.geo (h : Base rt S Sc σ X lines m0) :
@@ -197,7 +197,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m m' : MachineData}
 
@@ -365,11 +365,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Saves` survives memory that agrees on the pushed words and the return address. -/
 theorem Saves.of_agree {d d' : DataMem} (h : Saves m0 d)
     (hag : ∀ q, InRange (fb m0 + BitVec.ofNat 64 256) 56 q → d'.get? q = d.get? q) :
@@ -505,7 +505,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m m' : MachineData}
 
@@ -548,7 +548,7 @@ theorem Blk.ne_live {a : BitVec 64} {n : Nat} (hb : Blk σ X lines m0 σc linesc
   · exact hown _ hl 0 hpos h
   · exact KeccakGkr.not_isNone_of_isSome (by have := (hmap _ hl).1 0 hpos; exact this) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A scratch's line is none of the run's blocks. -/
 theorem Blk.ne_line {a : BitVec 64} {n : Nat} (hb : Blk σ X lines m0 σc linesc a n) {i : Nat}
     (hi : i < X.T) : lineBlock (linesc i) ≠ (a, n) := fun he ↦
@@ -616,7 +616,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData}
 
 /-- No bytes at any address are an area. -/
@@ -652,7 +652,7 @@ theorem gf_apart {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (hnw
     · exact (hb j hj).2.1 (he ▸ h)
     · exact KeccakGkr.not_isNone_of_isSome (hb j hj).1 (he ▸ h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block the run allocated stays one** across a step that keeps it live and makes the new lines
 of what the runtime could change. -/
 theorem Blk.step {σc σc' : RtState} {linesc linesc' : Nat → BitVec 64 × Nat} {d : DataMem}
@@ -666,7 +666,7 @@ theorem Blk.step {σc σc' : RtState} {linesc linesc' : Nat → BitVec 64 × Nat
     · exact KeccakGkr.not_isNone_of_isSome ((hla.2.2 _ hb.live).1 j hj) hn
     · exact hb.offLines i' hi' j hj hl'⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block's byte is not the runtime's and is mapped. -/
 theorem Blk.byte {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {d : DataMem} {a : BitVec 64} {n : Nat}
     (hb : Blk σ X lines m0 σc linesc a n) (hla : LiveApart σc d) {q : BitVec 64} (hq : InRange a n q) :

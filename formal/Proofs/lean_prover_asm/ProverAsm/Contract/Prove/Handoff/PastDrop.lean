@@ -23,7 +23,7 @@ open ProverX64V3Clmul.DispKit (Runs)
 
 /-- **The state `d` at 2658**, after the drop of the trace, in the build's run from `m`: the pool and the scratches are `T`, `pool`, `wp`, `sc`, the runtime is at `σd`, and `w` is the
 witness that the model builds. -/
-structure DropAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+structure DropAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m cut : MachineData) (σd : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (w : ProverAsm.Model.Witness.Columns.StackWitness) (d : MachineData) : Prop where
   built : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w

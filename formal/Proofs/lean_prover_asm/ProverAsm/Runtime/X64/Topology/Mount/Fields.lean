@@ -83,7 +83,7 @@ public section
 /-! ## Dead branches -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {m n x r : Nat}
+variable [Host] {env : Env} {a b : Sym} {m n x r : Nat}
 
 theorem dead_ge (ha : a.eval env = BitVec.ofNat 64 m) (hb : b.eval env = BitVec.ofNat 64 n) (h : m < n)
     (hn : n < 2 ^ 64) : (SBool.not (.cmp .ult .W64 a b)).eval env ≠ true := fun ht ↦ by

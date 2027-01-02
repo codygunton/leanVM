@@ -22,11 +22,11 @@ open ProverX64V3Clmul.Isa.ErrorError (code jumpTargets)
 @[expose] public section
 
 /-- **The function's writes**: its stack, `DEVICE`, `OS_FUNCTIONS`. -/
-def Wi [Kraken.Labels] (S : Nat) (mi : MachineData) (p : BitVec 64) : Prop :=
+def Wi [Host] (S : Nat) (mi : MachineData) (p : BitVec 64) : Prop :=
   scratch mi S p ∨ InRange (la hrkDevice) 8 p ∨ InRange (la hrkOsFunctions) 8 p
 
 /-- **The return**: RAX `0` with the file open, or an error, then with `open64`'s failure. -/
-def Post [Kraken.Labels] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ : RtState) (mi m : MachineData) :
+def Post [Host] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ : RtState) (mi m : MachineData) :
     Prop :=
   (∃ σ', Run rt σ σ' (Wi S mi) mi m) ∧ (∀ r, calleeSaved r = true → m.regs.get64 r = mi.regs.get64 r) ∧
     m.df = false ∧ (reg m .rax = 0#64 ∧ WordAt m.dmem (la hrkDevice) 4 0 ∨ reg m .rax ≠ 0#64 ∧
@@ -38,7 +38,7 @@ def Goal [Host] (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Run
   (st.pc = retOf mi ∧ rspOf st.data = rspOf mi + 8#64 ∧ Post V e rt S σ mi st.data) ∨ N st
 
 /-- **The state at the call of `Once::call`**, from the function's entry `mi`. -/
-structure AtOnce [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mi m : MachineData) : Prop where
+structure AtOnce [Host] (rt : Runtime) (S : Nat) (σ : RtState) (mi m : MachineData) : Prop where
   run : Run rt σ σ (scratch mi S) mi m
   rsp : reg m .rsp = sa mi 64
   rbp : reg m .rbp = sa mi 8
@@ -61,7 +61,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {V : Seen} {e : BitVec 64} {rt : Runtime} {S S1 : Nat} {σ σ' : RtState} {mi m m1 m2 m' : MachineData}
+variable [Host] {V : Seen} {e : BitVec 64} {rt : Runtime} {S S1 : Nat} {σ σ' : RtState} {mi m m1 m2 m' : MachineData}
 
 theorem dev_mem : (la hrkDevice, 8) ∈ hrkWrites := by simp [hrkWrites, getrandomStatics, hrkDevice]
 
@@ -73,7 +73,7 @@ theorem dev4_dev8 {p : BitVec 64} (h : InRange (la hrkDevice) 4 p) :
   unfold InRange at h ⊢
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sa_sub {a b : Nat} : sa mi a - BitVec.ofNat 64 b = sa mi (a + b) := by
   unfold sa
   rw [BitVec.sub_sub, BitVec.ofNat_add]

@@ -82,7 +82,7 @@ def saved : List (Nat × Reg64) :=
   [(16, .rbx), (24, .r12), (32, .r13), (40, .r14), (48, .r15), (56, .rbp)]
 
 /-- **The call's precondition.** -/
-def Pre [Kraken.Labels] : Prop :=
+def Pre [Host] : Prop :=
   MemCallPre c.rt (c.S + 64) c.σ c.ma c.hm c.x c.tb c.m0 ∧
     LinkPoolsOk c.σ c.m0 (c.S + 64) (memRegions c.ma c.hm c.x) c.tb
 
@@ -93,7 +93,7 @@ def restRegs (h : MemHdrs) (x : Mem GPow) : List Region :=
   h.pt.block 8 ++ pageRegs h.pg x.pages ++ h.rd.block 4 ++ h.gh.blocks x.g
 
 /-- **In the body, at memory `d`.** -/
-structure MB [Kraken.Labels] (c : MCtx) (σ1 : RtState) (h1 : MemHdrs) (x1 : Mem GPow) (d : DataMem) :
+structure MB [Host] (c : MCtx) (σ1 : RtState) (h1 : MemHdrs) (x1 : Mem GPow) (d : DataMem) :
     Prop where
   run : SwapRun c.rt (c.S + 64) c.σ σ1 c.ma c.hm c.x c.Wm (c.hm.blocks c.x) (h1.blocks x1) [] c.m0
     (c.up d)
@@ -106,9 +106,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : MCtx}
+variable [Host] {c : MCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame is the 64 bytes below the entry's RSP. -/
 theorem MCtx.R_eq (c : MCtx) : c.R = c.F + 64#64 := (BitVec.sub_add_cancel _ _).symm
 
@@ -258,7 +258,7 @@ theorem MB.off (P : c.Pre) (B : MB c σ1 h1 x1 d) {r : Region} (hr : r ∈ h1.bl
 
 /-! ## The links -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `Mem`'s blocks, the links' first. -/
 theorem blocks_lb (h : MemHdrs) (x : Mem GPow) :
     (h.blocks x).Perm ((HashTable.block 32 h.ctrl h.t.mask ++ h.lv) ++ restRegs h x) := by
@@ -294,7 +294,7 @@ theorem MCtx.Pre.pools (P : c.Pre) {q : BitVec 64} (hq : q = addrOf memLinkPoolL
   · exact not_in_of_apart hnw (P.on.disj.1 b (List.mem_cons_of_mem _ hb'))
       (hap b (List.mem_cons_of_mem _ hb')) hp hpb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callees' stack with the frame is the call's stack. -/
 theorem MCtx.stk_eq (c : MCtx) (L : Lay) :
     (c.lctx L).stk = (c.R - BitVec.ofNat 64 (c.S + 64), c.S + 64 + 8) := by

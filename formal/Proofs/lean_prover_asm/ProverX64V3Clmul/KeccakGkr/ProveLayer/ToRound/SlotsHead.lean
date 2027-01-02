@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The closure's environment** in the frame. -/
-structure CapHeld [Kraken.Labels] (a : LayerArgs) (m0 m : MachineData) : Prop where
+structure CapHeld [Host] (a : LayerArgs) (m0 m : MachineData) : Prop where
   counts : FW m0 m 96 (firstTasks a) ∧ FW m0 m 160 (firstGroups a)
   tasks : FW m0 m 680 (firstTasks a) ∧ FW m0 m 1736 (firstGroups a)
   dstP : FW m0 m 1504 (half a false).1.toNat
@@ -48,7 +48,7 @@ end
 
 public section
 
-theorem CapHeld.eff [Kraken.Labels] {a : LayerArgs} {m0 m m' : MachineData} {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)} (H : CapHeld a m0 m) (E : Eff (a.call rt S m0) K W m.dmem m'.dmem)
+theorem CapHeld.eff [Host] {a : LayerArgs} {m0 m m' : MachineData} {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)} (H : CapHeld a m0 m) (E : Eff (a.call rt S m0) K W m.dmem m'.dmem)
     (hW : offR caR W = true) : CapHeld a m0 m' := by
   have t : ∀ {o v : Nat}, inR caR o 8 = true → FW m0 m o v → FW m0 m' o v := fun h1 h2 ↦ fwSame (E.fr hW) h1 h2
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩ := H.caps

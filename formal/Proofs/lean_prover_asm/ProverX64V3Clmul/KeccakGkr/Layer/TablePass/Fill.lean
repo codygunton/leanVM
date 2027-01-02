@@ -33,7 +33,7 @@ sym_walk wE690 := run code claimJt cuts 690 frS
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64}
+variable [Host] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64}
 
 theorem TOk.scratchR (hx : TOk x P W T slots dst) : FixR x x.E.scratch 8 [(0, T.maps.toNat)] :=
   hx.toOk.fixR (by decide) hx.inv.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (fun _ h ↦ hx.wr_rd (.inr (.inl h))) (by simp) ⟨at0 hx.inv.2.2.1, trivial⟩

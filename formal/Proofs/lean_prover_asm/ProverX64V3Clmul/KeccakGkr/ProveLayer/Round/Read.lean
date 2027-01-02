@@ -52,7 +52,7 @@ def arS (ss : List Nat) (kn : List (Reg64 × Sym)) (al : List (Sym × Nat × Int
   wS (74480 :: 16 :: ss) ((List.range (ss.length + 1)).map (· + 1)) (fr16 :: kn) [(redLbl, 1)] [alignFact 0 16, alignFactAt 0 16 32, alignFact 1 16] al redTab (vr.map own ++ vs)
 
 /-- The environment of `arS`, the regions past the table `rs`. -/
-def arE [Kraken.Labels] (m : MachineData) (c : LCall) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
+def arE [Host] (m : MachineData) (c : LCall) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
   LEnv m c.dc ((addrOf redLbl, 16) :: rs) ((List.range (rs.length + 1)).map (· + 1)) ret
 
 /-- A word of the frame, by the code's offset. -/
@@ -108,7 +108,7 @@ def ranOk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (i 
   | none => false
 
 /-- A leaf's value is its name's. -/
-def AtOk [Kraken.Labels] (env : Env) (el : Nat → F192) (at_ : List (Sym × List Nat)) : Prop := ∀ p ∈ at_, p.1.eval env = xorN (limbN el) p.2
+def AtOk [Host] (env : Env) (el : Nat → F192) (at_ : List (Sym × List Nat)) : Prop := ∀ p ∈ at_, p.1.eval env = xorN (limbN el) p.2
 
 end
 
@@ -124,13 +124,13 @@ theorem ranOk_get {code : List Directive} {jt : List (Nat × Nat)} {cuts : List 
 /-! ## The walk's start -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m m' : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The reduction's table is one of the file's constants. -/
 theorem red_mem : (redLbl, [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]) ∈ ProverAsm.Contract.Prove.EntryImage.proveImageAll.tables := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem red_align : (redLbl, 16) ∈ ProverAsm.Contract.Prove.EntryImage.proveImageAll.aligns := by decide +kernel
 
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Base.red (he : LEntry c) (h : Base c lines bl sp pf pv σ 16 m) : (addrOf redLbl).toNat % 16 = 0 ∧ Reg1 c.dc m (addrOf redLbl, 16) ∧
@@ -201,7 +201,7 @@ end
 /-! ## Reading a check -/
 
 section
-variable [Kraken.Labels] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+variable [Host] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
 
 theorem regIs_get {r : Reg64} {p : Sym → Bool} (h : regIs S r p = true) {env : Env} (hm : Match env S m') : ∃ v, p v = true ∧ reg m' r = v.eval env := by
   unfold regIs at h
@@ -242,7 +242,7 @@ theorem fL_eval' {o v : Nat} (h : FW c.m0 m o v) : (fL o).eval (arE m c rs ret) 
 
 /-! ## Elements -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem limbN_at (el : Nat → F192) (x k : Nat) (hk : k < 3) : limbN el (3 * x + k) = limb (el x) k := by
   unfold limbN
   rw [show (3 * x + k) / 3 = x by omega, show (3 * x + k) % 3 = k by omega]
@@ -255,15 +255,15 @@ theorem AtOk.cons {env : Env} {el : Nat → F192} {p : Sym × List Nat} {l : Lis
 
 theorem AtOk.nil {env : Env} {el : Nat → F192} : AtOk env el [] := fun _ h ↦ absurd h List.not_mem_nil
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xorN_one (el : Nat → F192) (i : Nat) : xorN (limbN el) [i] = limbN el i := BitVec.xor_zero
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xorN_two (el : Nat → F192) (i j : Nat) : xorN (limbN el) [i, j] = limbN el i ^^^ limbN el j := by
   show limbN el i ^^^ (limbN el j ^^^ 0#64) = _
   rw [BitVec.xor_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lf8 (m0 : MachineData) (o : Nat) : lf m0 o + 8#64 = lf m0 (o + 8) := lf_add m0 o 8
 
 theorem splL_ok {el : Nat → F192} {x lo hi : Nat} {y : E} (hy : el x = toF y) (h : SplitAt m.dmem (lf c.m0 lo) (lf c.m0 hi) y) : AtOk (arE m c rs ret) el (splL x lo hi) := by
@@ -288,7 +288,7 @@ theorem karL_ok {el : Nat → F192} {x lo mid cr : Nat} {y : E} (hy : el x = toF
   · rw [fL_eval h5, xorN_two, e0, e2]
   · rw [fL_eval h6, xorN_two, e1, e2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toF_toE (z : F192) : toF z.toE = z := by cases z; rfl
 
 /-- **The limbs written at the walk's end are the element.** -/
@@ -308,25 +308,25 @@ theorem splIs_get {el : Nat → F192} {at_ : List (Sym × List Nat)} {its : List
   · rw [hz, lf8]; exact w1
   · rw [hz]; exact w2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem word_kw {d : DataMem} {p v : BitVec 64} (h : WordAt d p 8 v.toNat) : KeccakF.WordAt d p v := fun i hi ↦ by
   have hi : i < 8 := by simpa using hi
   refine (WordAt.byte h hi).trans ?_
   simp only [List.getElem_map, List.getElem_range, NativeRustcX64.Sym.byteOf]
   rw [Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Three words in a row are an element. -/
 theorem elem_of_split {d : DataMem} {m0 : MachineData} {o : Nat} {x : E} (h : SplitAt d (lf m0 o) (lf m0 (o + 16)) x) : ElemAt d (lf m0 o) x := by
   obtain ⟨h1, h2, h3⟩ := h
   rw [← lf_add m0 o 16] at h3
   exact ⟨word_kw h1, word_kw h2, word_kw h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `F192At`'s words, as `WordAt`. -/
 theorem wordAt_of_kw {d : DataMem} {p v : BitVec 64} (h : KeccakF.WordAt d p v) : WordAt d p 8 v.toNat := wordAt_of_bytesAt h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A zero byte as a word of one byte. -/
 theorem zero_byte {d : DataMem} {p : BitVec 64} (h : d.get? p = some 0) : WordAt d p 1 0 := by
   refine ⟨fun i hi ↦ ?_, ?_⟩
@@ -346,7 +346,7 @@ theorem sqS2_eval {env : Env} {x y s : Sym} (h : Layer.RoundAdd.XorForm.check (s
   rw [← Layer.RoundAdd.XorForm.eval_eq_of_check env h, sqS2, sqRow_eval, ← sqAsm_xor]
   simp only [xo, Sym.eval, ProverAsm.Whir.X64.FoldRows.xor64, spLo_eval, spHi_eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The square's limbs. -/
 theorem sq_limbs (v : E) : (toF (v * v)).c0 = square64 (toF v).c0 ∧ (toF (v * v)).c1 = square64 (toF v).c2 ∧ (toF (v * v)).c2 = square64 (toF v).c1 ^^^ square64 (toF v).c2 :=
   ⟨lw0_sq v, lw1_sq v, lw2_sq v⟩
@@ -358,9 +358,8 @@ end
 section
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState}
 
-omit [Host] in
 /-- The reduction's table in a vector register, for a walk's start. -/
-theorem vecOk_lit [Kraken.Labels] {env : Env} {m : MachineData} {r : RegMm} (hr : ∀ j < 8, (Sym.vreg r j).eval env = lane64 (m.zmms.get512 r) j)
+theorem vecOk_lit {env : Env} {m : MachineData} {r : RegMm} (hr : ∀ j < 8, (Sym.vreg r j).eval env = lane64 (m.zmms.get512 r) j)
     (h : lane64 (m.zmms.get512 r) 0 = BitVec.ofNat 64 gSpillLo ∧ lane64 (m.zmms.get512 r) 1 = BitVec.ofNat 64 gSpillHi) : VecOk env (litR r).2 (m.zmms.get512 (litR r).1) := by
   intro j hj
   have hj : 64 * j < 512 := hj

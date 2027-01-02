@@ -57,7 +57,7 @@ public section
 /-! ## The numbers of the lines -/
 
 section
-variable [Kraken.Labels] {env : Env} {n len cap : Nat}
+variable [Host] {env : Env} {n len cap : Nat}
 
 /-- `a` and `b` as numbers. -/
 theorem cMoreV_eval {a b : Sym} {m n : Nat} (ha : a.eval env = BitVec.ofNat 64 m) (hb : b.eval env = BitVec.ofNat 64 n)
@@ -155,7 +155,7 @@ variable [Host] {D : Disp} {x : RbArgs} {k ka kf kr kl N0 : Nat} {c : Claim} {m0
 
 omit [Host] in
 /-- The registers of a claim at a leaf of a walk that keeps them. -/
-theorem Task.leaf [Kraken.Labels] {env : Env} {S : SState} {m m1 : MachineData} (h : Task x (reg m))
+theorem Task.leaf [Host] {env : Env} {S : SState} {m m1 : MachineData} (h : Task x (reg m))
     (hm : Match env S m1) (he : ∀ r, env.regs r = reg m r) {rs : List (Reg64 × Sym)} (hr : regsOk rs S = true)
     (hs : ∀ w ∈ keepRs, w ∈ rs) : Task x (reg m1) := by
   have g : ∀ r, (r, Sym.reg r) ∈ keepRs → reg m1 r = reg m r := fun r hin =>

@@ -18,7 +18,7 @@ segment worker and `walk::<Segment>`'s exits use it to carry `TABLE`'s state acr
 namespace ProverX64V3Clmul.Hints
 open NativeRustcX64 ProverAsm.Runtime
 public section
-variable [Kraken.Labels]
+variable [Host]
 /-- **`TABLE`'s bytes fix its state**: two states of `bounded_dlog`'s table in memories that agree
 on `TABLE`'s bytes are one. -/
 theorem dlog_unique {σ1 σ2 : RtState} {d1 d2 : DataMem} {tb1 tb2 : Option GPowHdr}

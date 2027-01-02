@@ -160,7 +160,7 @@ theorem w491L_5 : LeafL w491.S5 := by
 /-! ## The values of the symbols -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem σK_106 (inP : Bool) (S : SState) (q : Nat) (st : Bool) :
     gOf (σK inP S q st) E 106 = Sym.eval E (Sym.var 82) := rfl
@@ -270,7 +270,7 @@ end
 /-! ## The pass's numbers -/
 
 section
-variable [Kraken.Labels] {c : Call} {s : Nat}
+variable [Host] {c : Call} {s : Nat}
 
 /-- **The bounds of a pass** from the layer `s`. -/
 theorem Call.LayerOk.lt (h : c.LayerOk s) (hp : Pre c) :

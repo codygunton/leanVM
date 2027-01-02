@@ -27,12 +27,12 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 
 /-- **The bytes `W` are the function's to write**: data memory at the entry, not of the runtime or of a block it
 took, in no GOT slot of the runtime's. -/
-def WrOk [Kraken.Labels] (σ0 : RtState) (take : List Blk) (m0 : MachineData) (W : BitVec 64 → Prop) : Prop :=
+def WrOk [Host] (σ0 : RtState) (take : List Blk) (m0 : MachineData) (W : BitVec 64 → Prop) : Prop :=
   (∀ p, W p → (m0.dmem.get? p).isSome ∧ ¬ Zone σ0 take m0 p) ∧
     ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)
 
 /-- **A state of the function's body.** -/
-structure Body [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (take : List Blk) (W : BitVec 64 → Prop) (R : List Blk)
+structure Body [Host] (rt : Runtime) (σ0 : RtState) (take : List Blk) (W : BitVec 64 → Prop) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   kept : KeptOff (Zone σ0 take m0) m0.dmem m.dmem
   at_ : RtAt rt σ m.dmem
@@ -49,7 +49,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' j n : Nat} {σ0 σ σ' : RtState} {W G V : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S S' j n : Nat} {σ0 σ σ' : RtState} {W G V : BitVec 64 → Prop}
   {take give tk gv L L' R : List Blk} {m0 m m' : MachineData} {a p : BitVec 64}
 
 /-- The entry. -/
@@ -211,7 +211,7 @@ theorem Eff.word (e : Eff rt S' σ σ' G tk gv m m') (h0 : RtPre rt S' σ m) {v 
 theorem Body.get_eq (h : Body rt σ0 take W R m0 σ L m) (hz : ¬ Zone σ0 take m0 p) (hw : ¬ W p) :
     m.dmem.get? p = m0.dmem.get? p := h.same p fun h' ↦ h'.elim hz hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the caller's memory is not in the function's zone. -/
 theorem not_zone (hc : CallerBytes σ0 S m0 a n) (ht : ∀ i < n, ¬ InBlks take (a + BitVec.ofNat 64 i)) :
     ∀ i < n, ¬ Zone σ0 take m0 (a + BitVec.ofNat 64 i) := fun i hi h ↦ by

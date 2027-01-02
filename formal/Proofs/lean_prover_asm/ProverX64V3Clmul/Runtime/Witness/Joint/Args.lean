@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs ts L : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {G C : Label → Nat} {es : List Ent} {rs ts L : List (BitVec 64 × Nat)} {m : MachineData}
   {S lo R : Nat}
 
 /-- `ood_sample`'s read-only objects are of this kind. -/

@@ -23,7 +23,7 @@ open ProverAsm.Model.Execute (Mem)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A register's low 32 bits, of a value below `2^32`. -/
 theorem trunc32_eval {r : Reg64} {a : Nat} (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :

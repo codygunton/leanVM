@@ -16,8 +16,8 @@ open NativeRustcX64 ProverAsm.Runtime
 public section
 
 /-- **`AllocStop` implies `AllocAbort`**, under any labels. -/
-theorem AllocAbort.of_stop [Kraken.Labels] {st : MachineState} (h : AllocStop st) : AllocAbort st :=
-  h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
+theorem AllocAbort.of_stop [Host] {st : MachineState} (h : AllocStop st) : AllocAbort st :=
+  h.1.elim (.of_alloc · h.2) fun h' ↦ .of_raw h'.1 h'.2 h.2
 
 end
 

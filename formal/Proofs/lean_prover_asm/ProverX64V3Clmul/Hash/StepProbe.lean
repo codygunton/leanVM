@@ -37,7 +37,7 @@ theorem byteOf_trunc8 (x : BitVec 64) : byteOf (UnOp.apply .trunc .W8 x) 0 = UIn
   omega
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C} {d d' : MachineData}
+variable [Host] {C : Copy} {c : Ctx C} {d d' : MachineData}
 
 /-- **The new table's group at `p`**: its mask's bits. -/
 theorem new_bits {x1 x2 x3 nc nk ng : BitVec 64} {nx : Nat} (h : Cp c x1 x2 x3 nc nk ng d nx) {env : Env}

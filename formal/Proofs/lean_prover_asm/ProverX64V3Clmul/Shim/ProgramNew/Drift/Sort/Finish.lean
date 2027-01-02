@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **Where a run of `drift::sort` ends**: its return, `SortBcPost`. -/
-def DoneD [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m0 : MachineData)
+def DoneD [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortBcPost rt S σ xs m0 st.data
 

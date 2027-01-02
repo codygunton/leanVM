@@ -35,7 +35,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {f : F192} {tb : Nat → Nat → Limbs}
+variable [Host] {env : Env} {f : F192} {tb : Nat → Nat → Limbs}
 
 theorem ebZ_val (hv : ∀ t < 3, env.load 2 (8 * t) 8 = toLimbs f t) {j : Nat} (hj : j < 24) : ((ebZ j).eval env).toNat = byF f j := by
   show ((UnOp.zext .W8).apply .W32 (BinOp.apply .shr .W64 (env.load 2 (8 * (j / 8)) 8) (BitVec.ofNat 64 (8 * (j % 8))))).toNat = _
@@ -82,7 +82,7 @@ theorem elA_ap {p : Sym} {r : Reg64} {b : BitVec 64} {i : Nat} (hp : p.eval env 
   rw [ev_bin, ev_bin, ev_bin, ev_bin, ev_reg, hp, hr, ev_lit, ev_lit, ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.add_apply, ProverX64V3Clmul.Trace.add_apply, ← BitVec.ofNat_add, ProverX64V3Clmul.Trace.mul_apply]
   exact congrArg (b + BitVec.ofNat 64 ·) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Three regions, the last one written. -/
 theorem ap_three {r s t : BitVec 64 × Nat} (h1 : Apart t.1 t.2 r.1 r.2) (h2 : Apart t.1 t.2 s.1 s.2) : ∀ i j a b, [r, s, t][i]? = some a → [r, s, t][j]? = some b → i ≠ j → i + 1 ∉ [1, 2] → Apart a.1 a.2 b.1 b.2
   | 0, _, _, _, _, _, _, hn => absurd (by simp) hn

@@ -53,7 +53,7 @@ theorem shuffle_lut : ∀ c : Fin 16,
       BitVec.ofNat 64 (spillByte c.val) := by
   heavy_decide
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- A lane of `vpshufd $238` is the high lane. -/
 theorem eval_maskT (h : Sym) : (maskT h).eval env = h.eval env := by

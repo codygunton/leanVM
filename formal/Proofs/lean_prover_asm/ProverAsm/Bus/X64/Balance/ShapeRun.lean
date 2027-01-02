@@ -75,7 +75,7 @@ theorem maxOk_spec {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} (h : ma
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2⟩
 
 section
-variable [Kraken.Labels] {a : BalanceArgs}
+variable [Host] {a : BalanceArgs}
 
 /-- A max tree has the value of one of its leaves. -/
 theorem maxLeaves_one {bl : Bool} {env : Env} : ∀ n s, ∃ l ∈ maxLeaves bl n s, s.eval env = l.eval env
@@ -126,7 +126,7 @@ theorem wide_step {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} {env : E
   · obtain ⟨j', hj', hm⟩ := hn o ho
     exact ⟨j', hj', Nat.le_trans hle (maxLeaves_le hfl 16 _ _ hm)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Every block has at most 16 coordinates**, when RSI bounds every block and is below 17. -/
 theorem wide_all {g : Nat → BitVec 64} (hW : Wide a [138] (sideBs a 0).length (sideBs a 1).length g)
     (h17 : (g 138).toNat < 17) : ∀ l < 2, ∀ b ∈ sideBs a l, b.coords.length ≤ 16 := by
@@ -198,7 +198,7 @@ theorem stop_of_leafOk {A : Cut2} {lf : Leaf} (h : leafOk A .stop lf = true) :
 /-! ## After the check: `c432` -/
 
 /-- The `ProverState`'s first 288 bytes: apart from the start's regions. -/
-theorem ps_apart [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} (h :
+theorem ps_apart [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} (h :
     BalanceInputs rt S σ0 a m0)
     (hS : fsz ≤ S) : ∀ x ∈ startRegions m0, Apart (psOf m0) 288 x.1 x.2 := by
   obtain ⟨hoff, -, hgot⟩ := ps_region h.toBalanceEntry
@@ -347,7 +347,7 @@ theorem dirtyE_ok {born : List Nat} {rs : List (Nat × Nat)} :
   · exact .inl ⟨rfl, by simp⟩
 
 /-- The constants' ghosts at a cut that carries them. -/
-theorem lab_ghosts [Kraken.Labels] {A : Cut2} {env : Env} {d : MachineData} (hm : Match env A.S d)
+theorem lab_ghosts [Host] {A : Cut2} {env : Env} {d : MachineData} (hm : Match env A.S d)
     {w : List (Nat × Nat)} {al : List (Sym × Nat × Int)} (hrs : A.rs = rsL ++ w) (hal : A.aliases = aliL ++ al)
     (hreg : env.regions = A.rs.map fun p => (env.vars p.1, p.2)) :
     env.vars 131 = (Kraken.Labels.label! ".LCPI332_0").toBitVec ∧
@@ -390,7 +390,7 @@ end
 /-! ## An edge into a loop's head -/
 
 /-- The constants' ghosts across an edge that `labOk` checks. -/
-theorem labOk_g [Kraken.Labels] {A B : Cut2} {σ : List (Nat × Sym)} {env : Env} (h : labOk A B σ = true)
+theorem labOk_g [Host] {A B : Cut2} {σ : List (Nat × Sym)} {env : Env} (h : labOk A B σ = true)
     (hB : tabOf B.i = true)
     (hA : tabOf A.i = true → env.vars 131 = (Kraken.Labels.label! ".LCPI332_0").toBitVec ∧
       env.vars 132 = (Kraken.Labels.label! ".LCPI332_1").toBitVec) :

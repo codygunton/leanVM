@@ -22,9 +22,9 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
   | _ => false
 
 /-- **A leaf that calls `handle_error` with a constant alignment** ends the process. -/
-public theorem alignLit_abort [Kraken.Labels] {env : Env} {S : SState} {st : MachineState} (hm : Match env S st.data)
-    (hpc : st.pc = Kraken.label! rawVecHandleErrorLabel) (h : alignLit S = true) : AllocAbort st := by
-  refine .of_raw hpc ?_
+public theorem alignLit_abort [Host] {env : Env} {S : SState} {st : MachineState} (hm : Match env S st.data)
+    (hpc : st.pc = Kraken.label! rawVecHandleErrorLabel) (h : alignLit S = true) (href : Host.refuses) : AllocAbort st := by
+  refine .of_raw hpc ?_ href
   unfold alignLit at h
   split at h
   · rename_i v hv

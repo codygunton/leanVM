@@ -170,7 +170,7 @@ theorem alloc_call (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok
     (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf [(.rax, 73)] []) A B) = true)
     (hal : B.aliases = []) (hbd : B.bounds = []) (hfr : B.rs.length = 11)
     (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64), (∀ q, q ≠ 73 → g' q = g q) →
-      (g' 73 = 0 ∨ (RtIn Tb rt r.σ0 r.m0 (nb ++ [(g' 73, n)]) d2 ∧ AgreeBlks nb st.data.dmem d2.dmem ∧
+      ((g' 73 = 0 ∧ Host.refuses) ∨ (g' 73 ≠ 0 ∧ RtIn Tb rt r.σ0 r.m0 (nb ++ [(g' 73, n)]) d2 ∧ AgreeBlks nb st.data.dmem d2.dmem ∧
         Mapped d2.dmem (g' 73) n ∧ NoWrap (g' 73) n)) → P' g' d2) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', r.At S B P' g' st2) st1 := by
   have hpre := hr.2
@@ -227,12 +227,12 @@ theorem alloc_call (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok
       unfold gC
       rw [h1]
       rfl) ?_⟩
-  rcases hal2.2.1 with ⟨h0, -⟩ | ⟨h0, hH, -, -⟩
-  · exact .inl (hg73.trans h0)
+  rcases hal2.2.1 with ⟨h0, -, hrf⟩ | ⟨h0, hH, -, -⟩
+  · exact .inl ⟨hg73.trans h0, hrf⟩
   · obtain ⟨hB2, -⟩ := RtInAt.alloc hpre hB hal2 h0 hk0 hdf2 fun a h => Iv.scratch_m0 hpre hSc hrsp h
     rw [hrdi] at hH hB2
     rw [hg73]
-    exact .inr ⟨rtIn_iff.mpr ⟨σ2, hB2⟩, hkeep, hH.1, hH.2.1⟩
+    exact .inr ⟨h0, rtIn_iff.mpr ⟨σ2, hB2⟩, hkeep, hH.1, hH.2.1⟩
 
 end
 

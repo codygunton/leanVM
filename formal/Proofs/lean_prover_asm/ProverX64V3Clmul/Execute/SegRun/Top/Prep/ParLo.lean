@@ -83,7 +83,7 @@ theorem trunc32_mod (x : BitVec 64) :
     Nat.mod_mod_of_dvd _ (by decide : 2 ^ 32 ∣ 2 ^ 64), Nat.mod_mod]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A ghost's low `u32`. -/
 theorem loS_toNat {j a b : Nat} (hx : (E.vars j).toNat = a + 2 ^ 32 * b) (ha : a < 2 ^ 32) :

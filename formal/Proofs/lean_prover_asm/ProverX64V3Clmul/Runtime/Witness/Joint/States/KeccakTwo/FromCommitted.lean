@@ -20,17 +20,18 @@ open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X
 open ProverAsm.Contract.KeccakGkr
 
 /-- What the function and its callees read is in the image. -/
-theorem fc_tables : ∀ t ∈ fromCommittedTables, t ∈ proveImageAll.tables := by decide +kernel
-theorem fc_slots : ∀ v ∈ fromCommittedVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
-theorem fc_aligns : ∀ a ∈ fcAligns, a.1 ∈ proveLabels ∧ a.2 ∣ 0x4000 := by decide +kernel
+theorem fc_tables : ∀ t ∈ fromCommittedTables, t ∈ proveImageAll.tables := by heavy_decide
+theorem fc_slots : ∀ v ∈ fromCommittedVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
+theorem fc_aligns : ∀ a ∈ fcAligns, a.1 ∈ proveLabels ∧ a.2 ∣ 0x4000 := by heavy_decide
 
 /-- **The registers and the memory at the call**: the result goes to the caller's frame. -/
-def mFc [Kraken.Labels] [End] (es : List ProverAsm.Witness.Commit.Ent) (G C : Label → Nat) : MachineData where
+def mFc [Host] [End] (es : List ProverAsm.Witness.Commit.Ent) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x220001F0, rsi := 9, rdx := 12, rcx := 1, r8 := 0x20040000, r9 := 0x8000 }
   dmem := dT G C es
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
-variable [Kraken.Labels] [End] {es : List ProverAsm.Witness.Commit.Ent} {G C : Label → Nat}
+variable [Host] [End] {es : List ProverAsm.Witness.Commit.Ent} {G C : Label → Nat}
 
 theorem fc_regions : fromCommittedRegions (mFc es G C) colV = [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 262144)] := by
   show [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 8 * colV.size)] = _
@@ -48,7 +49,7 @@ theorem regions_hole {m : MachineData} {S : Nat} {rs ts : List (BitVec 64 × Nat
   exact ⟨⟨fun r hr ↦ ⟨(h.1.1 r hr).1, fun i hi ho ↦ ho.elim ((h.1.1 r hr).2.1 i hi) (key r (.inl hr) i hi), (h.1.1 r hr).2.2⟩, h.1.2⟩,
     fun r hr ↦ ⟨(h.2.1 r hr).1, fun i hi ho ↦ ho.elim ((h.2.1 r hr).2.1 i hi) (key r (.inr hr) i hi), (h.2.1 r hr).2.2⟩, h.2.2⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem rodata_hole {d : DataMem} {L : List (BitVec 64 × Nat)} (h : RodataSafe sT pE wE 2 d L) (hU : NoneOf InHole d) : RodataSafe sK pE wE 2 d L := fun r hr ↦
   ⟨(h r hr).1, fun i hi ↦ ⟨fun ho ↦ ho.elim ((h r hr).2 i hi).1 (hU.absurd ((h r hr).1 i hi)), ((h r hr).2 i hi).2⟩⟩
 

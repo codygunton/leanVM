@@ -53,7 +53,7 @@ structure Elems (d : DataMem) (p : BitVec 64) (xs : List E) : Prop where
   align : p.toNat % 8 = 0
 
 /-- **Directive 3335**: the parts of the ring are there: the `BitFold` at 10280, the blocks' table at `hp`, the point's copy at `zp`. -/
-structure AtParts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtParts [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N hp zp : BitVec 64) (cap hcap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own (pointBlock a zp ++ [(hp, 24 * hcap), (N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)]) (activeTerms a) (openClaims a).2.1.toList
     (partWords a e b tp t N hp cap) m
@@ -71,7 +71,7 @@ structure AtParts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   rbp : reg m .rbp = BitVec.ofNat 64 a.point.length
 
 /-- **Directive 3315**: the block `zp` for the point's copy is there. -/
-structure AtPointRoom [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtPointRoom [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N hp zp : BitVec 64) (cap hcap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(zp, 24 * a.point.length), (hp, 24 * hcap), (N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)] (activeTerms a) (openClaims a).2.1.toList (halfWords a e pt b tp t N cap) m
   w88 : OfrWord m0 88 hp.toNat m
@@ -126,7 +126,7 @@ theorem highs_len (b1 : 16 ≤ a.μ) (h : 2 ^ (openLane a - 10) ≤ hcap) : 24 *
 
 /-- **The block was refused.** -/
 theorem point_refused {R : MachineState → Prop} {r : MachineState} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (B2 : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own x Te F (halfWords a e pt b tp t N cap) r.data) (hroom : cap < 2 ^ 63)
-    (hpc2 : r.pc = Host.addrOf (k + 3315)) (hx0 : reg r.data .rax = 0) (hstop : ∀ z, Reaches r z → RefusedExit z → R z) (rbx : reg r.data .rbx = BitVec.ofNat 64 hcap) (r12 : reg r.data .r12 = BitVec.ofNat 64 (2 ^ (openLane a - 10)))
+    (hpc2 : r.pc = Host.addrOf (k + 3315)) (hx0 : reg r.data .rax = 0) (hstop : ∀ z, Reaches r z → RefusedAt z → R z) (rbx : reg r.data .rbx = BitVec.ofNat 64 hcap) (r12 : reg r.data .r12 = BitVec.ofNat 64 (2 ^ (openLane a - 10)))
     (rbp : reg r.data .rbp = BitVec.ofNat 64 a.point.length) (r15 : reg r.data .r15 = BitVec.ofNat 64 (24 * a.point.length)) : Eventually (step1 Host.exe) R r := by
   have hF : openFrame = 18056 := rfl
   have hS := E.stack

@@ -83,7 +83,7 @@ structure EntSlots (c : Ctx) (offs : List Nat) (f : KeccakFlags) (pb : Nat) (d :
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A sum below `2^64`. -/
 theorem add_eval {t u : Sym} {x y : Nat} (ht : t.eval env = BitVec.ofNat 64 x)

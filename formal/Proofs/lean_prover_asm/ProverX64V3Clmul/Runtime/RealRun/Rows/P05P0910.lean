@@ -150,6 +150,7 @@ def p0910 : Row where
     placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",
     onInput "Ok" fun _ D ↦ ProverAsm.Model.Segments.eventsFit D.x.adv,
     .notChecked "Trace" "a contract over all steps: the record has stops, not each step",
+    .notChecked "fsBase" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
     atHost "call" "eq_r" (fun h s ↦ letI : Host := h; (placeOf ProverX64V3Clmul.Prove.LeanvmProverProve.code).any (pcB s)) (fun _ s ↦ s!"pc {s.pc}") "r 0 := the state at the stop"] ++ hrkPremises
 
 end

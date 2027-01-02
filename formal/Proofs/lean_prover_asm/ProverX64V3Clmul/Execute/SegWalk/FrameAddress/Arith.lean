@@ -34,9 +34,9 @@ theorem covAliases_eq : covAliases = [(strideSym, 5, 0), (firstSym, 6, 0)] := rf
 
 theorem σCov_eq : σCov = [(24, strideSym), (25, firstSym)] := rfl
 
-variable [Kraken.Labels] {env : Env} {fp o : Nat}
+variable [Host] {env : Env} {fp o : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_lt {x : Nat} (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
@@ -83,7 +83,7 @@ theorem kHi_eval (h30 : env.vars 30 = BitVec.ofNat 64 fp) (h33 : env.vars 33 = B
   rw [hu, BitVec.toNat_setWidth, toNat_ofNat_lt (by omega), Nat.mod_eq_of_lt hk]
   exact Nat.mod_eq_of_lt (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An unsigned 64-bit comparison of two numbers. -/
 theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     CmpOp.apply .ult .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a < b) := by

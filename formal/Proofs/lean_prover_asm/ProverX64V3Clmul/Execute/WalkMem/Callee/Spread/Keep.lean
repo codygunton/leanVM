@@ -73,7 +73,7 @@ theorem TodoAt.agree {th : VecHdr} {todo : List Nat} (h : FrameAgree c lo d d') 
     TodoAt c th todo d' :=
   ⟨hs.1.agree h (by omega) hag, h.word (o := 16) hlo (by decide) hs.2⟩
 
-variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+variable [Host] {env : Env} {S : SState} {st : MachineData}
 
 /-- **A leaf that writes the frame only below `lo`** agrees with the walk's start from `lo`. -/
 theorem leaf_frameAgree (hm : Match env S st) (h0 : env.regions[0]? = some (c.F, frameBytes))

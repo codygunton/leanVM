@@ -60,7 +60,7 @@ theorem tA_dom {s : Bool} {r j : Nat} {x : Aff} (h : tA s r j = some x) : j ∈ 
   split at h <;> first | (simp [tD]; done) | exact tB_dom h
 
 /-- **The readings kept** by an edge that sets none of the ghosts they read. -/
-theorem reads_keep [Kraken.Labels] {E : Env} {A : Nat → Option Aff} {c : Nat} {σ : List (Nat × Sym)}
+theorem reads_keep [Host] {E : Env} {A : Nat → Option Aff} {c : Nat} {σ : List (Nat × Sym)}
     (hD : ∀ j x, A j = some x → j ∈ tD) (hk : σ.all (fun q => !tD.contains q.1) = true)
     (hv : Reads A c E.vars) : Reads A c (gOf σ E) := by
   intro j x hx

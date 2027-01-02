@@ -65,7 +65,7 @@ def σH : List (Nat × Sym) :=
 /-- What the loop keeps, whatever the group: `Base`; the tree `t` (ghost 30), the task's end (32,
 `min (n_out t) (first + 32)`), `3 t` (36), `1` (99); the regions 10 to 14 the `SplitEq`'s header,
 the challenge, the outputs' addresses, tree `t`'s runs and its input. -/
-structure Pl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pl [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Base S inputs dst i m0 g d where
   t : (g 30).toNat = (task inputs i).1
@@ -80,7 +80,7 @@ structure Pl [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst 
 
 /-- At the loop's head: `Pl`; the group `g` (ghost 31) from the task's first, below the end;
 `3072 g + 1360` (34), `3072 g + 2896` (35). -/
-structure Ph [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Ph [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Pl S inputs dst i m0 g d where
   first : (task inputs i).2 ≤ (g 31).toNat

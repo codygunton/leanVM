@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Witness.X64.FromCommitted.Lone
 public import ProverAsm.Witness.X64.FromCommitted.Post
 import ProverAsm.Heavy
@@ -26,9 +27,13 @@ open ProverAsm.Witness.X64.Tramp.Fc (FcEnv)
 @[expose] public section
 
 /-- **The interface of the job's trampoline**: its claims, with the stops `Stp`, with `S1` bytes of stack, `S2` of them for the callees. -/
-def FcClaims [Host] (Stp : MachineState → Prop) (rt : Runtime) (S1 S2 : Nat) : Prop :=
+def FcClaimsAt [Host] (Stp : MachineState → Prop) (rt : Runtime) (S1 S2 : Nat) : Prop :=
   ∀ (e : FcEnv) (T : Nat) (tbs : Nat → BitVec 64) (vt cell : BitVec 64), e.Ok S1 S2 → (∀ p, e.J p → GotApart p 1) →
     e.Claims rt S1 T tbs vt cell Stp
+
+/-- **The trampoline's claims on the caller's thread, and on the pool for each cause of a refused request** (`EachCause`). -/
+def FcClaims [Host] (Stp : MachineState → Prop) (rt : Runtime) (S1 S2 : Nat) : Prop :=
+  FcClaimsAt Stp rt S1 S2 ∧ EachCause (fun h stop ↦ @FcClaimsAt h stop rt S1 S2) Stp
 
 /-- **The interface of the pool's dispatch**, inlined between directives `213` and `331` of the function placed at `k`: from a state before the
 tasks, with two blocks and two threads or more, the run stops in `Stp` or reaches `331`, the tasks done, with `S1` bytes of stack used. The
@@ -107,7 +112,7 @@ theorem tasks_lone {Stp : MachineState → Prop} (hp : Placed code k) (hc : c.Pr
         simp only at h1 h2
         omega
     have hok := h.env_ok hc (by omega) hw h1 h2 h3
-    have hrun := hcl _ 1 c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell hok
+    have hrun := hcl.1 _ 1 c.sc.tbs (addrOf fromCommittedVtableLabel) c.cell hok
       (fun p hp ↦ (h.job_byte hc (by omega) hw hp).2.2.1.2.1)
     have hpc1 : st1 = ⟨st1.data, (forEachJob fromCommittedTrampoline (c.env (g 33) (g 34)).data (addrOf fromCommittedVtableLabel) c.w).entry⟩ := by
       obtain ⟨d, pc⟩ := st1

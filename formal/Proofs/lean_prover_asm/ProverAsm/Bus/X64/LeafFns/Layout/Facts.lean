@@ -46,7 +46,7 @@ theorem pre_rt (hpre : LeafLayoutPre rt S σ0 bs m0) : RtPre rt S σ0 m0 := (pre
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The stack's bounds at the entry. -/
 theorem stack_facts (hrt : RtPre rt S σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
@@ -133,7 +133,7 @@ theorem heap_not_stack (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : σ0.own a 
     · exact ho h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the runtime owned or that was no data memory at the entry is no byte the function only reads. -/
 theorem heap_not_mine {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a) : ¬Mine σ0 S m0 a := fun hm =>
   h.elim hm.2.1 hm.not_unm

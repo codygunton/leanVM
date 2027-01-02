@@ -17,13 +17,13 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (wenv add_off at0)
 @[expose] public section
 
 /-- **A region that the claim only reads**, with the words `ws` (offset and value) in each memory of the claim. -/
-def FixR [Kraken.Labels] (x : Cx) (a : BitVec 64) (n : Nat) (ws : List (Nat × Nat)) : Prop :=
+def FixR [Host] (x : Cx) (a : BitVec 64) (n : Nat) (ws : List (Nat × Nat)) : Prop :=
   ∀ p, Rg x p (.fix, a, n) ∧ ∀ l d, Mem x p l d → AllOf (fun w ↦ WordAt d (a + BitVec.ofNat 64 w.1) 8 w.2) ws
 
 end
 
 public section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop} (hx : x.Ok WInv)
+variable [Host] {x : Cx} {WInv : DataMem → Prop} (hx : x.Ok WInv)
 include hx
 
 theorem Cx.Ok.fixR {a : BitVec 64} {n : Nat} {ws : List (Nat × Nat)} (hn : 0 < n) (hw : NoWrap a n) (hr : ∀ q, InRange a n q → PassRd x.E x.R x.WRd q)

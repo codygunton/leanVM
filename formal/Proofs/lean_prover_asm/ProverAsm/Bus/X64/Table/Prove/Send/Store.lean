@@ -55,7 +55,7 @@ theorem storeWalk : ∀ n < 4, StoreWalk n
   | 3, _ => ⟨_, _, wStore3, by decide +kernel⟩
 
 theorem grow_ok : (QuietAt wGrow.S0 8 [] && decide (wGrow.S0.reg .rsi = some (.var 29)) && decide (wGrow.S0.reg .r13 = some (.var 21)) && decide (wGrow.S0.reg .r14 = some (.var 20)) &&
-    decide (wGrow.S0.reg .r15 = some (.var 24)) && decide (wGrow.S0.reg .rbx = some (.var 25)) && decide (wGrow.S0.reg .r12 = some (.var 26))) = true := by decide +kernel
+    decide (wGrow.S0.reg .r15 = some (.var 24)) && decide (wGrow.S0.reg .rbx = some (.var 25)) && decide (wGrow.S0.reg .r12 = some (.var 26))) = true := by heavy_decide
 
 theorem reserve_sub : (((callsIn tableCode 0 tableCode.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).contains reserveSym = true := by
   set_option maxRecDepth 100000 in decide +kernel

@@ -73,7 +73,7 @@ sym_walk ktabInl := run code jumpTargets (tabCuts [5325, 5327]) 5318 (inlS 74480
 sym_walk ktabClr := run code jumpTargets (tabCuts [5325, 5327]) 5325 (clrS tabK [.r15])
 sym_walk ktabOpen := run code jumpTargets (tabCuts [5235]) 5206 (lockS 74480)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-! Each check of the site's walks is a theorem of its own, so that no definition needs all of them at once. -/
 
@@ -82,7 +82,7 @@ theorem tabH_cN (env : Env) (n : Nat) (hn : n < 2 ^ 64) (h : tabK.nS.eval env = 
   show CmpOp.apply .ult .W64 (tabK.nS.eval env) (BitVec.ofNat 64 2) = _
   rw [h, ProverX64V3Clmul.Trace.ult_apply hn (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabH_ok : leafOk tabK tabRs ktabHead.S2 = true ∧ leafOk tabK tabRs ktabHead.S3 = true ∧ leafOk tabK tabRs ktabHead.S3 = true := by
   heavy_decide
 
@@ -131,29 +131,29 @@ theorem tabH_ok : leafOk tabK tabRs ktabHead.S2 = true ∧ leafOk tabK tabRs kta
   o0_S := by heavy_decide
   saved := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabD_okL : leavesOk (lockGood tabK tabRs .r15 .rbx [.rbp, .r12] 5481 .rdx false) lockBad
     (leavesOf (run code jumpTargets tabPool 5206 (lockS 74480))) = true := by
   rw [ktabLock]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabD_okS : setupOk tabR .r15 .rbx (krW [.rbp, .r12] .rdx false) (DispWake.got tabW).sysR (DispWake.got tabW).head
     (leavesOf (run code jumpTargets tabPool 5481 (wake0S .r15))) = true := by
   rw [ktabSetup]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabD_okC : callOk .r15 (krW [.rbp, .r12] .rdx false) tabK.back (leavesOf (run code jumpTargets tabPool 5244 (callS 74480))) = true := by
   rw [ktabCall]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabD_okJ : j0Ok .r15 [.rbp, .r12] 5250 .rdx false (leavesOf (run code jumpTargets tabPool 5247 (joinS .r15))) = true := by
   rw [ktabJ0]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabD_okCl : leavesOk (closeGood .r15 [.rbp, .r12] 5266 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets tabPool 5250 (joinS .r15))) = true := by
   rw [ktabClose]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabD_okU : leavesOk (unlockGood tabK [.rbp, .r12]) unlockBad
     (leavesOf (run code jumpTargets tabPool 5266 (unS 74480 40 48 .r15))) = true := by
   rw [ktabUn]; heavy_decide
@@ -201,12 +201,12 @@ theorem tabD_okU : leavesOk (unlockGood tabK [.rbp, .r12]) unlockBad
   okLo := by decide
   okCs := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabI_okI : inlOk tabK [(.r15, .it), (.rbp, .kept .rbp), (.r12, .kept .r12), (.r14, .word 24)]
     (leavesOf (run code jumpTargets (tabCuts [5325, 5327]) 5318 (inlS 74480))) = true := by
   rw [ktabInl]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabI_okT : clrOk tabK [(.r15, .it), (.rbp, .kept .rbp), (.r12, .kept .r12), (.r14, .word 24)]
     (leavesOf (run code jumpTargets (tabCuts [5325, 5327]) 5325 (clrS tabK [.r15]))) = true := by
   rw [ktabClr]; heavy_decide
@@ -236,7 +236,7 @@ theorem tabI_okT : clrOk tabK [(.r15, .it), (.rbp, .kept .rbp), (.r12, .kept .r1
 theorem tabOpen : run code jumpTargets (tabCuts [5235]) tabH.pool (lockS 74480) = some (leavesOf (run code jumpTargets (tabCuts [5235]) 5206 (lockS 74480))) :=
   ktabOpen.trans (by rw [ktabOpen]; rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabOpen_ok : leavesOk (fun lf ↦ lockCore tabK tabRs .r15 5235 lf && (openRest lf && [Reg64.rbp, .r12].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
     (leavesOf (run code jumpTargets (tabCuts [5235]) 5206 (lockS 74480))) = true := by
   rw [ktabOpen]; heavy_decide
@@ -251,20 +251,20 @@ theorem tabOpen_ok : leavesOk (fun lf ↦ lockCore tabK tabRs .r15 5235 lf && (o
   len := 20
   over := 19
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabC_check : Open.check tabC.cert (tabC.fin code) code (tabC.head code) tabC.fuel tabC.opn (Open.openSt tabC.pR [] tabC.cert) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabC_regs : (tabC.table code).all (fun x ↦ decide (x.1 ≤ tabC.over) && (decide (x.1 ≠ tabC.over) || (decide (x.2.ph = .waited) &&
     tabC.waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabC_kept : (tabC.keep.all fun r ↦ decide ((tabC.fin code).regs.lookup r = some (.var (20 + r.idx)))) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabC_wait : Quiet.check tabC.pR [] (tabC.waitCode code) tabC.over (Quiet.start []) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabC_ok : tabC.Ok code where
   own := ⟨rfl, rfl⟩
   check := tabC_check

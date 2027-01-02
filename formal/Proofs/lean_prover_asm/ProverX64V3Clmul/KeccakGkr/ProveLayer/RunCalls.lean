@@ -34,13 +34,13 @@ def InDr (c : LCall) (dr : List (Nat × Nat)) (q : BitVec 64) : Prop := ∃ ab �
 def Ours (c : LCall) (bl : List Region) (q : BitVec 64) : Prop := (InRange c.out 456 q ∨ InRegions (scratchBlocks c.tb c.pdb) q) ∨ InRegions bl q
 
 /-- The bytes that a call keeps which takes `G` and writes `D`. -/
-def KeepBut [Kraken.Labels] (c : LCall) (σ : RtState) (d : DataMem) (G D : BitVec 64 → Prop) (q : BitVec 64) : Prop := Keep c σ d q ∧ ¬G q ∧ ¬D q
+def KeepBut [Host] (c : LCall) (σ : RtState) (d : DataMem) (G D : BitVec 64 → Prop) (q : BitVec 64) : Prop := Keep c σ d q ∧ ¬G q ∧ ¬D q
 
 end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
 
 /-- **The runtime's precondition at a callee's entry**, for its stack of `Si` bytes, and the calling rule. -/
 theorem LRun.callPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) :
@@ -188,7 +188,7 @@ theorem LRun.mallocA (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry 
 theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
-      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
+      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   h.mallocA hmal hSi he hr hdf hpc hn hpos fun st' σ' h1 h2 h3 h4 ↦ cont st' σ' h1 h2 h3 (h4.imp_right And.left)
 
@@ -196,21 +196,21 @@ theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c
 theorem LRun.calloc (hca : CallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "calloc") {n : Nat} (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
-      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨
+      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨
         (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0)) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
   refine Skip.calloc_call hca hpc hpre (by omega) hcr fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
   obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi hF h2 h4 (h3.1 .rbp rfl) (List.mem_singleton_self _) fun q hq ↦ .inl hq
   rw [hn] at hres
-  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
+  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2.1, h.2.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
 
 /-- **A call of `posix_memalign`** of `n` bytes, the pointer's word at the frame's offset `o`. -/
 theorem LRun.memalign (hpm : PosixMemalignSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
     (hdf : st.data.df = false) (hpc : st.pc = Kraken.label! "posix_memalign") {o n : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 8 ≤ 74480)
     (hal : ∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k) (hn : (reg st.data .rdx).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16), (o, o + 8)] st.data σ' st'.data →
-      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨
+      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨
         ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (c.l + BitVec.ofNat 64 o) 8 q.toNat ∧ q.toNat % (reg st.data .rsi).toNat = 0 ∧
           Got c lines bl sp' pf' pv σc st.data.dmem q n σ' st'.data) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -235,7 +235,7 @@ theorem LRun.memalign (hpm : PosixMemalignSpec c.rt Si) (hSi : Fits c Si) (he : 
   obtain ⟨a1, a2, a3⟩ := h.alloc (dr := [(0, 16), (o, o + 8)]) he hr hdf hSi hF h2 h4 (h3.1 .rbp rfl) (List.mem_cons_self ..) fun q hq ↦ hq.imp_right fun hq ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩
-  refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.symm.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun ⟨h0, q, hw, hH, hq, hl⟩ ↦ ⟨h0, q, hw, hq, a3 _ _ ?_ hH hl⟩)
+  refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.symm.imp (fun h ↦ ⟨h.1, a2 h.2.1, h.2.2⟩) fun ⟨h0, q, hw, hH, hq, hl⟩ ↦ ⟨h0, q, hw, hq, a3 _ _ ?_ hH hl⟩)
   have := hF.2.2.1.2.2 (q, n) (hl ▸ List.mem_cons_self)
   exact this.2.2.1
 

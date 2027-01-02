@@ -46,7 +46,7 @@ def tasksItW : List Write :=
     ⟨0, 1448, 8, .lit 0⟩, ⟨0, 1496, 1, .lit 2⟩, ⟨0, 1544, 1, .lit 2⟩]
 
 section
-variable [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} {b : BitVec 64} {N : Nat}
+variable [Host] {env : Env} {Sy : SState} {d : MachineData} {b : BitVec 64} {N : Nat}
 
 /-- **The tasks iterator's words** at region 0's `1400`, from its writes: its shapes' buffer (ghost 1084), groups'
 buffer (1143), index `0`, shapes' count (1014), no front and no back iterator. -/

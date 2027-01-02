@@ -41,7 +41,7 @@ def DigHint [Host] (c : Ctx) (s : LS) (L : Nat) (m : MachineData) (D : Dig) : Pr
     (c.env d [(D.h, 40)] [5] 0).load 5 16 4 = BitVec.ofNat 64 D.db
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A product, below `2^64`. -/
 theorem mul64_eval {e1 e2 : Sym} {a b : Nat} (h1 : e1.eval env = BitVec.ofNat 64 a)

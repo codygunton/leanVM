@@ -64,7 +64,7 @@ public section
 /-! ## Addresses by their numbers -/
 
 /-- The calls with no results: the ghosts as they were. -/
-theorem gC_empty [Kraken.Labels] {env : Env} {d : MachineData} : gC [] [] [] env d = env.vars := rfl
+theorem gC_empty [Host] {env : Env} {d : MachineData} : gC [] [] [] env d = env.vars := rfl
 
 section
 variable [Host] {k : Nat} {c : Call} {tr : MachineState → (MachineState → Prop) → Prop}

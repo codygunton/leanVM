@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Trace.Append (AppendCallPre AppendCallSite rowSetAppendSym
 public section
 
 /-- `CntOut` speaks only of the parts of the context that a later memory keeps. -/
-theorem FinG.CntOut.of_move [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem} {b : BitVec 64}
+theorem FinG.CntOut.of_move [Host] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem} {b : BitVec 64}
     (h : (F.move σ1 l1 m1).CntOut rt σ1 l1 m1 σ2 l2 m2 b) : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b :=
   ⟨h.reach, h.rt, h.tls, h.frame, h.same, h.counts, h.bufCap, h.buf, h.bufLive⟩
 

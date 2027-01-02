@@ -18,7 +18,7 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (add_off)
 @[expose] public section
 
 /-- **The claim's return**, the slot with the sums `v`. -/
-structure RetSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (s : MachineState) : Prop where
+structure RetSt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (s : MachineState) : Prop where
   pc : s.pc = retOf x.m0
   rsp : rspOf s.data = rspOf x.m0 + 8#64
   regs : ∀ g, calleeSaved g = true → s.data.regs.get64 g = x.m0.regs.get64 g
@@ -26,13 +26,13 @@ structure RetSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → 
   body : Body x a [] v x.c.stop s.data.dmem
 
 /-- The worker's slots, as the claims' walk takes them. -/
-def Ks [Kraken.Labels] (x : Cx) : Slots := (passSlot x.L x.M).slots
+def Ks [Host] (x : Cx) : Slots := (passSlot x.L x.M).slots
 
 /-- What holds at the ends of the segments. -/
-def MidC [Kraken.Labels] (x : Cx) : List (BitVec 64 × Nat) → DataMem → Prop := SlotMid (Ks x) x.c.worker ((Ks x).H x.c.worker x.m0.dmem)
+def MidC [Host] (x : Cx) : List (BitVec 64 × Nat) → DataMem → Prop := SlotMid (Ks x) x.c.worker ((Ks x).H x.c.worker x.m0.dmem)
 
 /-- The claim's end. -/
-def EndC [Kraken.Labels] (x : Cx) : List (BitVec 64 × Nat) → MachineState → Prop := SlotEnd (Ks x) (fun c _ ↦ rowsQ x.L x.M c) x.c x.m0
+def EndC [Host] (x : Cx) : List (BitVec 64 × Nat) → MachineState → Prop := SlotEnd (Ks x) (fun c _ ↦ rowsQ x.L x.M c) x.c x.m0
 
 end
 
@@ -68,7 +68,7 @@ theorem foldl_one {α : Type} (f : α → ℕ → α) (v : α) (t : ℕ) : (List
 theorem foldl_more {α : Type} (f : α → ℕ → α) (v : α) (t n : ℕ) : (List.range' t (n + 1 + 1)).foldl f v = (List.range' (t + 1) (n + 1)).foldl f (f v t) := rfl
 
 section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ}
+variable [Host] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ}
 
 /-- The bytes of each kind are data memory at the entry. -/
 theorem map0 (hx : x.Ok WInv) {κ : Kd} {q : BitVec 64} (h : x.In none κ q) : (x.m0.dmem.get? q).isSome := by

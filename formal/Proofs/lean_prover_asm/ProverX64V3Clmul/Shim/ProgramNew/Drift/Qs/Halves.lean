@@ -50,7 +50,7 @@ theorem shl5w_ofNat {p : Nat} (h : p ≤ 32) : BinOp.apply .shl .W32 (UnOp.apply
   interval_cases p <;> decide
 
 /-- `32` or `0`, from a comparison's bit in a cleared register. -/
-theorem oBit [Kraken.Labels] {E : Env} (c : SBool) :
+theorem oBit [Host] {E : Env} (c : SBool) :
     (shl5w (bitS c)).eval E = BitVec.ofNat 64 (32 * if c.eval E = true then 1 else 0) := by
   show BinOp.apply .shl .W32 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
     (if c.eval E = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)) (BitVec.ofNat 64 5) = _

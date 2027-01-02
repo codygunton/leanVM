@@ -39,7 +39,7 @@ open Round
 @[expose] public section
 
 /-- **What the code keeps from the sizes on.** -/
-structure PadCore [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (w : BitVec 64) (md : MachineData) : Prop where
+structure PadCore [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (w : BitVec 64) (md : MachineData) : Prop where
   held : MHeld a d m0 P B V C x md
   m : FW m0 md 800 (2 ^ (packLog a.steps - 4))
   ptr : FW m0 md 432 w.toNat
@@ -83,7 +83,7 @@ end
 
 public section
 
-theorem PadCore.eff [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState} {w : BitVec 64} {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)}
+theorem PadCore.eff [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState} {w : BitVec 64} {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)}
     (H : PadCore a d m0 P B V C x w m) (E : Eff (a.call rt S m0) K W m.dmem m'.dmem) (hW : offR pkR W = true) (hK : ∀ b ∈ mBl a P B V C, b ∈ K) : PadCore a d m0 P B V C x w m' := by
   have hd := E.fr hW
   have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ pkR) → offR R W = true := fun h2 ↦ List.all_eq_true.mpr fun ab hab ↦ List.all_eq_true.mp hW ab (h2 ab hab)

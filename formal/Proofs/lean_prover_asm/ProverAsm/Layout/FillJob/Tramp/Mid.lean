@@ -27,7 +27,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `min L h` as the code computes it: `L` when it is below `h`. -/
 theorem eval_iteMin {env : Env} {j : Nat} {X : Sym} {L h : Nat} (hj : env.vars j = BitVec.ofNat 64 L)
@@ -51,7 +51,7 @@ theorem bnd_toNat {env : Env} : (bndS.eval env).toNat = (env.vars 43).toNat / 64
   simp only [BinOp.apply, low_W64, ext_W64]
   exact ProverAsm.Witness.X64.Lanes.and_m64 _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The tail's length: the rest modulo `64`. -/
 theorem and63_toNat (v : BitVec 64) : (BinOp.apply .and .W32 v (BitVec.ofNat 64 63)).toNat = v.toNat % 64 := by
   simp only [BinOp.apply, ext, low, BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat]
@@ -60,7 +60,7 @@ theorem and63_toNat (v : BitVec 64) : (BinOp.apply .and .W32 v (BitVec.ofNat 64 
   have := v.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's words of the cuts from a task's head on: values of ghosts and literals; in the frame, or `memcpy`'s
 GOT slot. -/
 theorem baseWords_ok {O : Offs} (hb : BufOk O) {ws : List Write}
@@ -86,7 +86,7 @@ theorem baseWords_ok {O : Offs} (hb : BufOk O) {ws : List Write}
   · obtain ⟨h1, h2, h3⟩ := hws w h
     exact ⟨h1, .inl ⟨h2, h3⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem copyWords_ok {O : Offs} (hb : BufOk O) :
     ∀ w ∈ copyWords O, symAvoids [] w.v = true ∧ w.r = 0 ∧ w.off + w.n ≤ O.fsz + 8 := by
   have hbi := hb.bufIn
@@ -97,7 +97,7 @@ theorem copyWords_ok {O : Offs} (hb : BufOk O) :
   simp only [copyWords, colWords, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with (rfl | rfl | rfl | rfl) | rfl <;> exact ⟨rfl, rfl, by simp only [fw]; omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem colWords_ok {O : Offs} (hb : BufOk O) :
     ∀ w ∈ colWords O, symAvoids [] w.v = true ∧ w.r = 0 ∧ w.off + w.n ≤ O.fsz + 8 := fun w hw ↦
   copyWords_ok hb w (List.mem_append_left _ hw)

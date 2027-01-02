@@ -61,7 +61,7 @@ structure DispPool where
 
 namespace DispPool
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes the dispatch may write**: with `T ≥ 2` the pool's memory, `IN_TASK`, and the
 workers' scratch lines. -/
@@ -207,7 +207,7 @@ theorem regIn_false {l : List Reg64} {x : Reg64} (h : x ∉ l) : regIn l x = fal
 
 namespace DVal
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The head's environment as `sym` reads it**: the head's data `d0`, region `0` the frame from
 `c.base` (a symbolic value does not depend on a region's size, so the frame's size is not needed:
@@ -267,7 +267,7 @@ end
 
 namespace DispSite
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The head's regions: the frame (`fsz` bytes from `c.base`, RSP at its offset `16`), the
 `IN_TASK` byte, `TOPOLOGY`'s `20` bytes (read-only). -/
@@ -314,7 +314,7 @@ workers' `SCRATCH` cells none of a GOT slot's (a cell is thread-local storage, w
 dispatch does not need apart from the GOT, as `Mle.FillTab.DispAt.own` states), the lines apart
 from the rest of them; the closure's vtable (its `call` slot the
 trampoline, the slot's bytes none of the call's stack or the shared bytes). -/
-structure HeadInv [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
+structure HeadInv [Host] (K : DispSite) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   fr : FrameOk K c
   stkMapped : ∀ q, K.Stk c q → (d.dmem.get? q).isSome
@@ -336,7 +336,7 @@ structure HeadInv [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
 
 /-- **A shared byte that the dispatch's own code writes is no GOT slot's**: `IN_TASK`'s by `PubPre`,
 the pool's memory's by `PoolPre`. -/
-theorem HeadInv.got [Kraken.Labels] {K : DispSite} {c : DispCtx} {σc : RtState}
+theorem HeadInv.got [Host] {K : DispSite} {c : DispCtx} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hI : HeadInv K c σc lines d) {q : BitVec 64}
     (h : q = c.X.it ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d.dmem q)) : GotApart q 1 := by
   rcases h with rfl | ⟨hT, hq⟩
@@ -382,7 +382,7 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
 callees' stack below the frame. -/
-def DispW [Kraken.Labels] (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : BitVec 64) : Prop :=
+def DispW (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : BitVec 64) : Prop :=
   q = c.X.it ∨ InRange c.base 16 q ∨ (∃ s ∈ K.slots, InRange (c.base + BitVec.ofNat 64 s.1) s.2.1 q) ∨
     (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨ InRange c.lo (c.S - 8) q
 
@@ -390,7 +390,7 @@ def DispW [Kraken.Labels] (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : B
 only at `IN_TASK`, the frame's bytes, the pool's memory (`PoolMem`, with two threads) and the
 callees' stack below the frame; the frame but `DispW` kept; `IN_TASK` set; the frame's slots
 `sl` (the head's `K.hslots`, after the lock all of `K.slots`). -/
-structure PubKeep [Kraken.Labels] (K : DispSite) (c : DispCtx) (sl : List (Nat × Nat × DVal))
+structure PubKeep [Host] (K : DispSite) (c : DispCtx) (sl : List (Nat × Nat × DVal))
     (d0 : MachineData) (d : DataMem) : Prop where
   kept : Kept d0.dmem d
   same : SameOutside d0.dmem d (fun q ↦ q = c.X.it ∨ InRange c.base K.fsz q ∨
@@ -502,7 +502,7 @@ def leafOk (K : DispSite) (rs : List (Reg64 × Sym)) (S : SState) : Bool :=
     rs.all fun r ↦ decide (S.reg r.1 = some r.2)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A site's head walk**, from `K.head` (`headS`): `IN_TASK` set or `TOPOLOGY` not initialized to
 their slow paths (`sIT`, `sTopo`), fewer than two tasks (`cN`) or threads (`cT`) to the inline path,
@@ -646,7 +646,7 @@ theorem inRange_of_lt (b : BitVec 64) {j n : Nat} (h : j < n) :
 /-! ## Values and leaves -/
 
 section
-variable [Kraken.Labels] {c : DispCtx} {K : DispSite} {d : MachineData}
+variable [Host] {c : DispCtx} {K : DispSite} {d : MachineData}
 
 theorem DVal.headSym_eval (hit : K.itS.eval (K.headEnv c d) = c.X.it) {v : DVal} {s : Sym}
     (h : v.headSym K = some s) : s.eval (K.headEnv c d) = v.eval c d := by
@@ -747,7 +747,7 @@ theorem DVal.sym_headEnv {s : Sym} (hs : frameSym (fun _ ↦ true) s = true) :
   frameSym_eval (fun o _ ↦ by
     rw [ProverX64V3Clmul.Trace.load_eq_wordOf', DVal.env_load]; rfl) s hs
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `n` bytes of a value below `256 ^ n` a write leaves. -/
 theorem wordAt_of_bytesAt' {dm : DataMem} {a x : BitVec 64} {n : Nat}
     (h : BytesAt dm a ((List.range n).map (Sym.byteOf x))) (hx : x.toNat < 256 ^ n) :
@@ -756,7 +756,7 @@ theorem wordAt_of_bytesAt' {dm : DataMem} {a x : BitVec 64} {n : Nat}
   have := h i (by simp; exact hi)
   rw [this, List.getElem_map, List.getElem_range, Sym.byteOf, Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `a + j` lies in the `n` bytes at `a + o` when `o ≤ j < o + n`. -/
 theorem inRange_of_off {a : BitVec 64} {o n j : Nat} (h1 : o ≤ j) (h2 : j < o + n)
     (hj : j < 2 ^ 64) : InRange (a + BitVec.ofNat 64 o) n (a + BitVec.ofNat 64 j) := by

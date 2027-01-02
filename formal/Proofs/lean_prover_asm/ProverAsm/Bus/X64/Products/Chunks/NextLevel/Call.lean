@@ -38,7 +38,7 @@ theorem eq_add_off {a q : BitVec 64} : q = a + BitVec.ofNat 64 (q - a).toNat := 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Host] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- A byte of task `t`'s slice is an input. -/

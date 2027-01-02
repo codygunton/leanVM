@@ -27,7 +27,7 @@ set_option Elab.async false
 def lonePool (S : Nat) (e : MachineData) : BitVec 64 := rspOf e - BitVec.ofNat 64 (S + 760)
 
 /-- **The dispatch of one worker** for the claim entered at `e`, with `S` bytes of stack. -/
-def loneDisp [Kraken.Labels] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
+def loneDisp [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
     (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (e : MachineData)
     (stop : MachineState → Prop := AtStop) : Disp where
   rt := rt
@@ -56,7 +56,7 @@ def LoneStk (S : Nat) (e : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **What the caller has at the trampoline's entry** `e`: the runtime, this thread's scratch, the stack, and the words
 that every dispatch reads. -/
-structure LoneRoom [Kraken.Labels] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (cell : BitVec 64)
+structure LoneRoom [Host] (rt : Runtime) (S : Nat) (tbs : Nat → BitVec 64) (off : Nat) (cell : BitVec 64)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (e : MachineData) : Prop where
   rt : RtAt rt σ e.dmem
   tls : TlsScratch σ 1 tbs off lines e.dmem
@@ -97,7 +97,7 @@ theorem lone_one {a q : BitVec 64} (h : InRange q 1 a) : a = q := by
   bv_omega
 
 section
-variable [Kraken.Labels] {stop : MachineState → Prop} {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+variable [Host] {stop : MachineState → Prop} {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {job : Job} {cell : BitVec 64}
   {σ : RtState} {lines : Nat → BitVec 64 × Nat} {e : MachineData} {q : BitVec 64}
 

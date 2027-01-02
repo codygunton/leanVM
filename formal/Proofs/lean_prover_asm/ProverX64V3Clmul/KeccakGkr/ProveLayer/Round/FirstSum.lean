@@ -42,7 +42,7 @@ abbrev firstK (a : LayerArgs) (P : Ptrs3) (cw eb : BitVec 64) : List Region := f
 abbrev fsW : List (Nat × Nat) := [(0, 16), (48, 56), (80, 88), (2448, 3024), (3024, 3600), (5328, 5912), (11472, 12624)]
 
 /-- **What each step of a turn keeps**: the bytes, the end of the slots, the slot in R15. -/
-structure FsM [Kraken.Labels] (c : LCall) (K0 : List Region) (T : Nat) (sl : BitVec 64) (d : DataMem) (j : Nat) (m : MachineData) : Prop where
+structure FsM [Host] (c : LCall) (K0 : List Region) (T : Nat) (sl : BitVec 64) (d : DataMem) (j : Nat) (m : MachineData) : Prop where
   eff : Eff c ((sl, 640 * T) :: K0) fsW d m.dmem
   last : FW c.m0 m 64 (sl + BitVec.ofNat 64 (640 * T)).toNat
   r15 : reg m .r15 = sl + BitVec.ofNat 64 (640 * j)
@@ -68,7 +68,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S d : Nat} {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {cw eb : BitVec 64} {bl : List Region} {W : List (Nat × Nat)}
+variable [Host] {rt : Runtime} {S d : Nat} {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {cw eb : BitVec 64} {bl : List Region} {W : List (Nat × Nat)}
 
 theorem firstK_kept (hs : ∀ b ∈ firstBl a P cw eb, b ∈ bl) : ∀ b ∈ firstK a P cw eb, KeptB (a.call rt S m0) bl b := fun b hb ↦ (List.mem_append.mp hb).imp (hs b) scratch_rs
 

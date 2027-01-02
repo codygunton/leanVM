@@ -34,7 +34,7 @@ def elG (g : Nat → BitVec 64) (i : Nat) : F192 :=
 def rosP (n : Nat) : List (Nat × Nat) := rosS ++ [(70, 192 * n)]
 def wosP (n : Nat) : List (Nat × Nat) := [(26, 104), (71, 96 * n)]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The objects of the code of `n` rows. -/
 structure Objs (x : Cx) (A : PairsIn) (n : Nat) (g : Nat → BitVec 64) : Prop where
@@ -84,7 +84,7 @@ variable [Host] {x : Cx} {A : PairsIn} {k n : Nat} {tr : MachineState → (Machi
   {g0 : Nat → BitVec 64}
 
 omit [Host] in
-theorem Objs.of_eq [Kraken.Labels] (hO : Objs x A n g0) {g : Nat → BitVec 64} (e : ∀ j < 200, g j = g0 j) : Objs x A n g where
+theorem Objs.of_eq [Host] (hO : Objs x A n g0) {g : Nat → BitVec 64} (e : ∀ j < 200, g j = g0 j) : Objs x A n g where
   cs := hO.cs.keep fun p hp ↦ e _ (by
     have hk : (cstS x A).map (·.1) ++ [80] = keysS := rfl
     have : p.1 ∈ keysS := by rw [← hk]; exact List.mem_append_left _ (List.mem_map_of_mem hp)
@@ -97,7 +97,7 @@ theorem Objs.of_eq [Kraken.Labels] (hO : Objs x A n g0) {g : Nat → BitVec 64} 
 
 omit [Host] in
 /-- **The regions of a cut of the code.** -/
-theorem Hyp.regsP [Kraken.Labels] (h : Hyp x A) (h0 : 0 < n) {g : Nat → BitVec 64} (hO : Objs x A n g) {B : Cut2}
+theorem Hyp.regsP [Host] (h : Hyp x A) (h0 : 0 < n) {g : Nat → BitVec 64} (hO : Objs x A n g) {B : Cut2}
     (hB : regsC fsz B (rosP n) (wosP n) = true) : Regs x B g := by
   have g26 : g 26 = x.sl := hO.cs (26, x.sl) (by simp [cstS, cst, cstH, cstW])
   have hrow : WObj x (g 71) (96 * n) := ⟨hO.nw, by omega, fun i hi ↦ .inr (hO.row i hi)⟩

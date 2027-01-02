@@ -26,7 +26,7 @@ theorem below328 (v : Nat) : BitVec.ofNat 64 v = BitVec.ofNat 64 (v + 328) + Bit
   rw [BitVec.ofNat_add, BitVec.add_assoc, show BitVec.ofNat 64 328 + BitVec.ofInt 64 (-328) = 0#64 by decide, BitVec.add_zero]
 
 /-- **The size test**: block `mb1` branches to `ma0` unless the size in RDI is 17 to 24. -/
-theorem size_cond [Kraken.Labels] (env : Env) {x : BitVec 64} (hx : env.regs .rdi = x) :
+theorem size_cond [Host] (env : Env) {x : BitVec 64} (hx : env.regs .rdi = x) :
     (SBool.cmp .ult .W64 (.bin .add .W64 (.reg .rdi) (.lit 18446744073709551599)) (.lit 8)).not.eval env =
       decide (¬ (17 ≤ x.toNat ∧ x.toNat ≤ 24)) := by
   have e : (Sym.bin .add .W64 (.reg .rdi) (.lit 18446744073709551599)).eval env = x + 18446744073709551599#64 := by

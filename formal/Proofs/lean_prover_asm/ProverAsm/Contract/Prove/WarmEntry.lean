@@ -63,7 +63,7 @@ end
 
 omit [Host] in
 /-- The frame's region is the stack below the frame, and the frame. -/
-theorem frameRegion_cases [Kraken.Labels] {m : MachineData} (h : InRange (frameRegion S m).1 (frameRegion S m).2 q) :
+theorem frameRegion_cases [Host] {m : MachineData} (h : InRange (frameRegion S m).1 (frameRegion S m).2 q) :
     scratch m S q ∨ Fragment.InFrag m 2888 q := by
   obtain ⟨i, hi, rfl⟩ := range_offset h
   unfold frameRegion at hi ⊢

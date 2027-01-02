@@ -65,7 +65,7 @@ theorem hd_lt (x : Ctx) (t L c : Nat) : x.hd t L c < 64 := by unfold Ctx.hd; ome
 
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- A line of the claim lies in the columns' words. -/
 theorem LineG.line_le {t L : Nat} {g : Nat → BitVec 64} (hl : LineG x t L g)
@@ -150,7 +150,7 @@ end
 /-! ## The columns' progress -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **Bytes of the image written in column `c`** advance its progress from `p` to `p + n`, when
 memory changes only there and on the claim's stack. -/

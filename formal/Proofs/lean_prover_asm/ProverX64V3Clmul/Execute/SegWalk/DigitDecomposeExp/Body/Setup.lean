@@ -215,7 +215,7 @@ def loopEx (D : DL) (q : BitVec 64) (j : Nat) : List (Nat × BitVec 64) :=
 frame; `j < ndigits < 2^32`, the run below `MAX_CELLS`, `st < 2^32`, `n` a `u128`,
 `digit_bits ≤ 64`; the hint's facts and `digit_bits` its `u32` at `16`; the piece's cell
 `bb + j`, its word digit `j`, its own ghosts the loop's. -/
-structure LoopAt [Kraken.Labels] (X : PCtx) (D : DL) (j : Nat) : Prop where
+structure LoopAt [Host] (X : PCtx) (D : DL) (j : Nat) : Prop where
   rbp : reg X.d.m0 .rbp = BitVec.ofNat 64 j
   segW : WordAt X.d.m0.dmem X.d.R 8 X.d.sa.toNat
   ndW : WordAt X.d.m0.dmem (X.d.R + 504#64) 8 D.nd
@@ -253,7 +253,7 @@ structure LGh (D : DL) (q : BitVec 64) (j : Nat) (g : Nat → BitVec 64) : Prop 
   c0 : g 59 = BitVec.ofNat 64 0
 
 /-- At the head: the kit's facts on the entry's machine. -/
-def PH [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PH [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X Put.fr X.d.s fun _ ↦ True
 
 end
@@ -331,14 +331,14 @@ def pureSym : Sym → Bool
   | _ => false
 
 /-- The ghosts of `g_pow`'s loop's state `pw`: the frame from `R - 8`, the lookup. -/
-def gp [Kraken.Labels] (R : BitVec 64) (j : Nat) : BitVec 64 :=
+def gp [Host] (R : BitVec 64) (j : Nat) : BitVec 64 :=
   if j = 17 then R - 8#64 else if j = 23 then addrOf FrameAddress.spillLabel else 0
 
 end
 
 public section
 
-theorem pure_eval [Kraken.Labels] {s : Sym} (h : pureSym s = true) {e1 e2 : Env}
+theorem pure_eval [Host] {s : Sym} (h : pureSym s = true) {e1 e2 : Env}
     (hv : e1.vars = e2.vars) (hr : e1.regions = e2.regions) : s.eval e1 = s.eval e2 := by
   cases s <;> simp_all [pureSym, Sym.eval, Env.base]
 

@@ -31,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 
 /-- **After the pop** of `p`: the head's facts with the stack `todo`, RBP its length, the stack's
 pointer at the frame's `16`; the links' probe's facts for `p` (`ProbeAt`). -/
-structure Popped [Kraken.Labels] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (p : Nat)
+structure Popped [Host] (c : SCtx) (s : St) (th : VecHdr) (todo : List Nat) (p : Nat)
     (m : MachineData) : Prop where
   inv : SInv c s (th.block 4) m
   regs : BodyRegs c m
@@ -62,7 +62,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {th : VecHdr} {todo : List Nat} {p : Nat}
+variable [Host] {c : SCtx} {s : St} {th : VecHdr} {todo : List Nat} {p : Nat}
 
 /-- What the probe keeps keeps the pop's facts. -/
 theorem Popped.of_same {m m' : MachineData} (hP : c.Pre) (h : Popped c s th todo p m)
@@ -74,7 +74,7 @@ theorem Popped.of_same {m m' : MachineData} (hP : c.Pre) (h : Popped c s th todo
     hrbp.trans h.rbp, hd ▸ h.out, hd ▸ h.v, hd ▸ h.stack, hd ▸ h.saved, h.cells,
     h.probe.of_same hs'⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- RBP one down. -/
 theorem ofNat_succ_sub_one (L : Nat) :
     BitVec.ofNat 64 (L + 1) - BitVec.ofNat 64 1 = BitVec.ofNat 64 L := by

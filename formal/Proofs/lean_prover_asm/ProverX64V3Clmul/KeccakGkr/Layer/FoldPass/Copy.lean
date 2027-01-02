@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **In the copy**: the registers that it keeps. -/
-structure CopySt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c t' : Nat) (m : MachineData) : Prop where
+structure CopySt [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c t' : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   mem : CopyM x (lTask x W T a t) a v t c m.dmem
@@ -34,13 +34,13 @@ structure CopySt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : Bit
   r15 : reg m .r15 = BitVec.ofNat 64 t'
 
 /-- Between the two `memcpy`s: the first part's length in RBX, the address in RBP, the rest's length in R12. -/
-structure MidSt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (m : MachineData) : Prop extends CopySt x W T a v t c t m where
+structure MidSt [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (m : MachineData) : Prop extends CopySt x W T a v t c t m where
   rbx : reg m .rbx = BitVec.ofNat 64 (headN (tOut x t).toNat)
   rbp : reg m .rbp = tOut x t
   r12 : reg m .r12 = BitVec.ofNat 64 (38400 * x.M.n t - headN (tOut x t).toNat)
 
 /-- At the loop's head, `i` bytes after the first part copied, of `l`. -/
-structure LoopSt [Kraken.Labels] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i l : Nat) (m : MachineData) : Prop extends
+structure LoopSt [Host] (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i l : Nat) (m : MachineData) : Prop extends
     MidSt x W T a v t (headN (tOut x t).toNat + i) m where
   rax : reg m .rax = BitVec.ofNat 64 l
   rcx : reg m .rcx = tOut x t + BitVec.ofNat 64 (headN (tOut x t).toNat)
@@ -75,7 +75,7 @@ sym_walk w46 := run code jt cuts 46 sT
 
 public section
 
-theorem tn_off [Kraken.Labels] {E : Env} {l n : Nat} (h1 : ((Sym.reg .rax).eval E).toNat = l) (h2 : ((Sym.reg .rbx).eval E).toNat = n) (h3 : l % 64 = 0) (h4 : n < 64) : (offT.eval E).toNat = n + l := by
+theorem tn_off [Host] {E : Env} {l n : Nat} (h1 : ((Sym.reg .rax).eval E).toNat = l) (h2 : ((Sym.reg .rbx).eval E).toNat = n) (h3 : l % 64 = 0) (h4 : n < 64) : (offT.eval E).toNat = n + l := by
   unfold offT
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at h1 h2 ⊢
   rw [BitVec.toNat_or, h1, h2]

@@ -45,7 +45,7 @@ def cs : List Reg64 := [.r12, .r13, .r15]
 abbrev res (m0 : MachineData) : BitVec 64 := fr 64 m0 + BitVec.ofNat 64 16
 
 /-- **The entry**: the contract's precondition, `R` the other live blocks. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (cap : Nat) (p : BitVec 64) (R : List Blk)
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (cap : Nat) (p : BitVec 64) (R : List Blk)
     (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 (bufBlk p cap) m0
   live : σ0.live.Perm (bufBlk p cap ++ R)
@@ -60,7 +60,7 @@ structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (cap : 
   add : 2 ^ 61 ≤ (reg m0 .rdx).toNat → BigLive σ0
 
 /-- **The state after the prologue**, holding the blocks `L`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (cap : Nat) (p : BitVec 64) (R : List Blk)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (cap : Nat) (p : BitVec 64) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 (bufBlk p cap) (Wr S m0) R m0 σ L m
   frame : Fr 64 8 [] pu cs m0 m

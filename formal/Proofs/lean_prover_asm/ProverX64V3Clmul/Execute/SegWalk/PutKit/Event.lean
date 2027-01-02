@@ -28,14 +28,14 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_write)
 @[expose] public section
 
 /-- **The events' `Vec` with room**: its length (ghost 38) below the capacity. -/
-def EG [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow) (q : Prop) :
+def EG [Host] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow) (q : Prop) :
     (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   PF X fr b (fun h2 ↦ q ∧ g 38 = BitVec.ofNat 64 b.seg.events.size ∧
     b.seg.events.size < h2.x.events.cap.toNat) g m
 
 /-- **The new event's slot**: as `EG`, the events' pointer (ghost 39), the event's place (ghost
 23). -/
-def EV [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow) (q : Prop) :
+def EV [Host] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow) (q : Prop) :
     (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   PF X fr b (fun h2 ↦ q ∧ g 38 = BitVec.ofNat 64 b.seg.events.size ∧
     b.seg.events.size < h2.x.events.cap.toNat ∧ g 39 = h2.x.events.ptr ∧

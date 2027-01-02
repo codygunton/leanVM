@@ -28,7 +28,7 @@ set_option Elab.async false
 
 /-- **A byte that neither the pool's threads nor the claims write** is in `d` as at `drain`'s entry `m`: the runtime at
 `σ`, the workers' lines `ls`, a claim's stack of `S` bytes, the claims' writes `W`. -/
-def Call.WaitSame [Kraken.Labels] (c : Call) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (W : BitVec 64 → Prop)
+def Call.WaitSame [Host] (c : Call) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (W : BitVec 64 → Prop)
     (m : MachineData) (d : DataMem) : Prop :=
   ∀ q, ¬ σ.own q → (∀ i < c.T, ¬ InScratch (scratchCell (c.sc.tbs i) c.sc.off) (ls i) q) → (m.dmem.get? q).isSome →
     ¬ scratch m (S + drainFrame) q →

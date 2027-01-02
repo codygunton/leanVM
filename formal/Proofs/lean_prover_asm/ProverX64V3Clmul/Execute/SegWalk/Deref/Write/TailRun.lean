@@ -61,7 +61,7 @@ theorem tailExit_facts : (mkTail 8317 PutKit.rs keptR putWords).S.reg .rsp = som
     (mkTail 8317 PutKit.rs keptR putWords).dirty.all DirtyOk = true := by decide +kernel
 
 /-- `ensure`'s `used` from the cell's 8 bytes `cg`: as from the cell. -/
-theorem usedT_eqL [Kraken.Labels] {env : Env} {cg : Nat} (hl : Low33 env cg) :
+theorem usedT_eqL [Host] {env : Env} {cg : Nat} (hl : Low33 env cg) :
     (PutKit.usedT (.var cg)).eval env = (PutKit.usedT (.var 33)).eval env := by
   simp only [PutKit.usedT, PutKit.usedS, SBool.eval, Sym.eval, UnOp.apply, hl]
   rfl

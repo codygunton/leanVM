@@ -176,7 +176,7 @@ theorem merge_toNat (b y : BitVec 64) :
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `v`'s byte `t` is region `0`'s byte `q` (as `Env.load` reads it). -/
 def Src (env : Env) (v : Sym) (t q : Nat) : Prop :=

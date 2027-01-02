@@ -31,7 +31,7 @@ set_option Elab.async false
 
 /-- **At directive 1160**, the runtime at `σ`, the workers' lines `ls`: `deep_start` in RDX, no layer left, the sink's
 vtable in R13, the defer flag `0` in RBP, `IN_TASK` `0`, and the frame's words. -/
-structure Call.OverAt [Kraken.Labels] (c : Call) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
+structure Call.OverAt [Host] (c : Call) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
     (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
   df : m.df = false

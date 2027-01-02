@@ -24,14 +24,14 @@ open ProverX64V3Clmul.Trace.Append.Body (Idle Foreign TabFin outBlk)
 public section
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {lines lines' : Nat → BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {d d' d0 : DataMem} {p wp q : BitVec 64}
+variable [Host] {σ σ' : RtState} {T : Nat} {lines lines' : Nat → BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {d d' d0 : DataMem} {p wp q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The runtime's memory with the hole owned is the runtime's memory: a byte of the hole is unmapped. -/
 private theorem rtMem_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : RtMem (withHole σ d0) T lines d q) : RtMem σ T lines d q :=
   h.elim (fun h ↦ (own_withHole.mp h).elim .inl fun h ↦ .inr (.inl (hn q h))) .inr
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem loose_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : Loose (withHole σ d0) T lines rs d q) : Loose σ T lines rs d q :=
   h.imp_left (rtMem_unhole hn)
 
@@ -57,7 +57,7 @@ private theorem rtReach_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone)
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {F : FinG} {σ σ1 σ2 σ' σE : RtState} {l l1 l2 : Nat → BitVec 64 × Nat} {d d0 d1 dS m1 m2 : DataMem} {b pp q : BitVec 64} {m : MachineData}
+variable [Host] {rt : Runtime} {F : FinG} {σ σ1 σ2 σ' σE : RtState} {l l1 l2 : Nat → BitVec 64 × Nat} {d d0 d1 dS m1 m2 : DataMem} {b pp q : BitVec 64} {m : MachineData}
   {hh : VecHdr} {D : List (BitVec 64 × Nat)} {W : BitVec 64 → Prop}
 
 private theorem fixG_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : F.FixG (withHole σ d0) l d q) : F.FixG σ l d q := by
@@ -95,7 +95,7 @@ private theorem FinG.CntOut.unhole (h : (F.holed F.d).CntOut (holeRt rt F.d) (wi
 section
 variable {C : SCtx} {h1 : VecHdr} {len : Nat} {B : List UInt8} {c : Nat} {rows : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem born_unhole (hn : ∀ q, HoleFree d0 q → (C.d0.get? q).isNone) (h : ({ C with σ0 := withHole C.σ0 d0 } : SCtx).Born q) : C.Born q :=
   h.elim (fun h ↦ (own_withHole.mp h).elim .inl fun h ↦ .inr (.inl (hn q h))) .inr
 

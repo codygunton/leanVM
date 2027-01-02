@@ -56,7 +56,7 @@ theorem vec_elem_in {d : DataMem} {a : BitVec 64} {h : VecHdr} {len size i j : N
 
 /-- What the objects (`ObjsHeld`, at `ma`, `ra`, `la`, blocks `bl`) read in `d`: their bytes, the
 blocks, the shared reads, `TABLE`'s memory, the links' static empty group. -/
-@[expose] def ObjsFoot [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem)
+@[expose] def ObjsFoot [Host] (c : Ctx) (tb : Option GPowHdr) (d : DataMem)
     (bl : List Region) (p : BitVec 64) : Prop :=
   InRange c.ma WalkMem.memBytes p ∨ InRange c.ra SegRun.runBytes p ∨ InRange c.la 24 p ∨
     InRegions bl p ∨

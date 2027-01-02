@@ -24,13 +24,13 @@ open LeanVM.Protocol.Compile (Sponge)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own R : List (BitVec 64 × Nat)} {δ : Nat} {m m' : MachineData} {q : BitVec 64} {pv : VecHdr} {sp : Sponge} {bytes bs : List UInt8}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own R : List (BitVec 64 × Nat)} {δ : Nat} {m m' : MachineData} {q : BitVec 64} {pv : VecHdr} {sp : Sponge} {bytes bs : List UInt8}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem exists_off {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a + BitVec.ofNat 64 i :=
   ⟨(q - a).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_nat (x : BitVec 64) (n : Nat) (h : n ≤ x.toNat) : (x - BitVec.ofNat 64 n).toNat = x.toNat - n := by
   have := x.isLt
   have hn : n % 2 ^ 64 = n := Nat.mod_eq_of_lt (by omega)

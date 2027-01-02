@@ -376,7 +376,7 @@ theorem high_run (hC : C.Ok) (H : Home') (hps : PsIn rw ps t) (hp : Placed produ
 /-- **The answer of `posix_memalign`**, `q0` at 672: an error or no block, or the head of the copy. -/
 theorem given_run (hC : C.Ok) (H : Home') (hps : PsIn rw ps t) (hp : Placed productsCode k) {s : Nat} {q0 : BitVec 64} (P : Path' C.wr hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st.data) (hR : HR (vals a n b b1 s q0) C.givenR st.data)
     (hW : HW m0 (vals a n b b1 s q0) C.midW st.data) (hq : FW m0 st.data 672 q0.toNat) (hpc : st.pc = Host.addrOf (k + C.ip)) (hs : Reaches s0 st)
-    (bad : (reg st.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → ∀ st', Reaches st st' → RefusedExit st' → Eventually (step1 Host.exe) R st')
+    (why : (reg st.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → Host.refuses) (bad : (reg st.data .rax).setWidth 32 ≠ 0 ∨ q0 = 0 → ∀ st', Reaches st st' → RefusedExit st' → Eventually (step1 Host.exe) R st')
     (good : (reg st.data .rax).setWidth 32 = 0 → ∀ st', st'.pc = Host.addrOf (k + C.head) → Path' C.wr hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st'.data → FrSame m0 [] st.data.dmem st'.data.dmem →
       (∀ q, ¬ scratchRet m0 S q → st'.data.dmem.get? q = st.data.dmem.get? q) → HR (vals a n b b1 s q0) C.headR st'.data → reg st'.data .rax = BitVec.ofNat 64 160 → reg st'.data .rcx = BitVec.ofNat 64 (s / 8) → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -391,13 +391,13 @@ theorem given_run (hC : C.Ok) (H : Home') (hps : PsIn rw ps t) (hp : Placed prod
   have t32 := test32 (reg st.data .rax)
   have t64 := test64 q0
   have exit : ∀ {st1 : MachineState} {w : Want}, Got rt S σ T pool wp tb cell sc blocks W m0 σ' lines (l1 ++ pv.block 1 ++ l2) C.given (ghosts m0 vs) k st.data w st1 → w.dead = false → w.stop = some (.call SpC.errL C.ie) → (Reg64.rdi, Sym.lit 64) ∈ w.regs →
-      RefusedExit st1 := fun G hd h1 h2 ↦ .inl ⟨(G.stop _ h1).1, by
+      Host.refuses → RefusedExit st1 := fun G hd h1 h2 href ↦ .inl ⟨(G.stop _ h1).1, by
     obtain ⟨-, -, -, r1, -⟩ := G.live hd
     rw [mem_of_allOf r1 h2]
     show BitVec.ofNat 64 64 ≠ 0
-    decide⟩
+    decide, href⟩
   refine P.want H hps hp (c := (0, 0)) hC.given.1 hC.given.2 hrs (fun _ h ↦ by cases h) .nil hpc (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (.inl rfl)
-    (fun w hw p hp' ↦ ?_) (Reaches.refl st) ⟨fun st1 G hs1 _ ↦ bad (.inl ?_) st1 hs1 (exit G rfl rfl (.head _)), fun st1 G hs1 _ ↦ bad (.inr ?_) st1 hs1 (exit G rfl rfl (.head _)), fun st1 G hs1 hlv ↦ ?_, trivial⟩
+    (fun w hw p hp' ↦ ?_) (Reaches.refl st) ⟨fun st1 G hs1 _ ↦ have h : (reg st.data .rax).setWidth 32 ≠ 0 := ?_; bad (.inl h) st1 hs1 (exit G rfl rfl (.head _) (why (.inl h))), fun st1 G hs1 _ ↦ have h : q0 = 0 := ?_; bad (.inr h) st1 hs1 (exit G rfl rfl (.head _) (why (.inr h))), fun st1 G hs1 hlv ↦ ?_, trivial⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact (P.kept.rsp.trans H.gf0.symm).trans (frame_ptr H hrs 0).symm
     rcases List.mem_cons.mp hp' with rfl | hp'
@@ -528,9 +528,9 @@ public theorem split_run (hC : C.Ok) (H : Home') (hps : PsIn rw ps t) (hp : Plac
   obtain ⟨g1, g2⟩ := G.stop _ rfl
   obtain ⟨hcall, hip⟩ := hC.call
   refine P2.memalign H hps hpm hSr hop g1 (o := 672) (i := 6) (n := 192 * (2 ^ zs.length / 8)) (r2.1.trans (frame_ptr H hrs 672)) (by decide) (by rw [r2.2.1]; rfl) (by decide)
-    (by rw [r2.2.2.1, hby, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) hC.wr.1 hs2 (fun st3 σ3 hx P3 h3 ↦ ?_) fun st3 σ3 q0 hx hq64 wq P3 h3 ↦ ?_
+    (by rw [r2.2.2.1, hby, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) hC.wr.1 hs2 (fun st3 σ3 hx why P3 h3 ↦ ?_) fun st3 σ3 q0 hx hq64 wq P3 h3 ↦ ?_
   · -- The allocation was refused.
-    refine given_run hC H hps hp (q0 := 0) P3 (fun x hx ↦ (h3.regs _ (bG x hx).2.2).trans (hR2 0 x hx)) ((hW2 0).keep h3.frame fun x hx ↦ ⟨rfl, (bW x hx).2.2.2⟩) (h3.frame.word rfl (by decide) v672) (h3.pc.trans g2) h3.reach (fun _ st4 s4 he ↦ ?_)
+    refine given_run hC H hps hp (q0 := 0) P3 (fun x hx ↦ (h3.regs _ (bG x hx).2.2).trans (hR2 0 x hx)) ((hW2 0).keep h3.frame fun x hx ↦ ⟨rfl, (bW x hx).2.2.2⟩) (h3.frame.word rfl (by decide) v672) (h3.pc.trans g2) h3.reach (fun _ ↦ why) (fun _ st4 s4 he ↦ ?_)
       fun hx' ↦ absurd hx' hx
     have := h3.answered (fun v ↦ v.setWidth 32 ≠ 0) hx st4 s4
     rw [g2] at this
@@ -541,7 +541,7 @@ public theorem split_run (hC : C.Ok) (H : Home') (hps : PsIn rw ps t) (hp : Plac
     have hnd := List.nodup_cons.mp ((List.perm_middle.nodup_iff).mp (own_nodup P3.kept))
     have he : EightOk ⟨q0, 2 ^ zs.length / 8⟩ (2 ^ zs.length) := ⟨rfl, hq0, hq64, (own_live P3.kept mq).2.1⟩
     have hbe : (Buf.mk q0 (2 ^ zs.length / 8)).block 192 = [(q0, 192 * (2 ^ zs.length / 8))] := by rw [Buf.block, ite_eq_right (by simpa using e0)]
-    refine given_run hC H hps hp (q0 := q0) P3 (fun x hx ↦ (h3.regs _ (bG x hx).2.2).trans (hR2 q0 x hx)) ((hW2 q0).keep h3.frame fun x hx ↦ (bW x hx).2.2) wq (h3.pc.trans g2) h3.reach (fun hx' ↦ ?_)
+    refine given_run hC H hps hp (q0 := q0) P3 (fun x hx ↦ (h3.regs _ (bG x hx).2.2).trans (hR2 q0 x hx)) ((hW2 q0).keep h3.frame fun x hx ↦ (bW x hx).2.2) wq (h3.pc.trans g2) h3.reach (fun hx' ↦ hx'.elim (fun h ↦ absurd hx h) fun h ↦ absurd h hq0) (fun hx' ↦ ?_)
       fun _ st4 p4 P4 f4 q4 hR4 rax rcx s4 ↦ ?_
     · rcases hx' with hx' | hx'
       · exact absurd hx hx'

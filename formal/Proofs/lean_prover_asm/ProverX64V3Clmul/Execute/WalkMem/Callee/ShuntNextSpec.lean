@@ -49,7 +49,7 @@ precondition asks; the iterator's 32 bytes, the program's pointer and the pc (12
 and `base` memory that does not wrap around, apart from the stack, the last two apart from the
 iterator; `start`, which `next` writes before it calls `ExecError::new`, apart from the sites'
 bytes and from the strings. -/
-def ShuntNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (env bp res : BitVec 64)
+def ShuntNextPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (env bp res : BitVec 64)
     (prog : BitVec 64) (pc base j n : Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     WordAt m.dmem (reg m .rdi) 8 env.toNat ∧ WordAt m.dmem (reg m .rdi + 8#64) 8 bp.toNat ∧
@@ -72,7 +72,7 @@ does not take; the blocks `eb` handed out and live; and either the range done (`
 nothing handed), or `start` one more and the cell `base + j` in range (EAX `1`, EDX the cell, the
 residual `Ok`), or past `MAX_CELLS` (EAX `0`, the residual the error of the fault `OutOfMemory`,
 tag `6`, at `pc`, owning `eb`). -/
-def ShuntNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (res : BitVec 64)
+def ShuntNextPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (res : BitVec 64)
     (pc base j n : Nat) (m m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ σ' eb, RtPost rt S σ σ'
       (fun p ↦ InRange (reg m .rdi + 16#64) 4 p ∨ InRange res errBytes p) m m' ∧

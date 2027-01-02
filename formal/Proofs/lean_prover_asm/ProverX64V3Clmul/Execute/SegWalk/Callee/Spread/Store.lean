@@ -60,9 +60,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A store by `slot`'s cell.** -/
 theorem store_slot (s : SegMem GPow) (p : Nat) (v : E) : s.store p v =
     if (s.slot p).1.state = .written ∧ (s.slot p).1.word ≠ v then (false, (s.slot p).2.abandon)

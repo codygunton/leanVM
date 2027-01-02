@@ -32,7 +32,7 @@ theorem apart_by (X : BitVec 64 → Prop) {b c : BitVec 64} {n m : Nat} (hn : 0 
   exact h2 j hj (hj' ▸ h1 i hi)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   (hc : Ctx rt S σ0 sponge proof O h m0)
 
@@ -59,11 +59,11 @@ theorem Ctx.ours_frame {i : Nat} (hi : i < 88) :
   rw [e1, e2]
   omega
 
-omit [Kraken.Labels] hc in
+omit [Host] hc in
 theorem ours_ps {i : Nat} (hi : i < psSize) : Ours S m0 (reg m0 .rsi + BitVec.ofNat 64 i) :=
   .inr (.inr (inRange_self_add _ hi (by unfold psSize at hi; omega)))
 
-omit [Kraken.Labels] hc in
+omit [Host] hc in
 theorem ours_out {i : Nat} (hi : i < vecSize) : Ours S m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
   .inr (.inl (inRange_self_add _ hi (by unfold vecSize at hi; omega)))
 

@@ -125,7 +125,7 @@ theorem Walked.core [LanesPin] (hW : Walked c u es stop σ σ' bl own nb tb tb' 
 
 omit [Host] in
 /-- **The prediction across a step** that keeps the frame's words and the own blocks. -/
-theorem pred_move [Kraken.Labels] {R : BitVec 64} (hP : PredAt d (R + 328#64) hc hd p) (hA : ArgsAt d (R + 384#64) ha p.args)
+theorem pred_move [Host] {R : BitVec 64} (hP : PredAt d (R + 328#64) hc hd p) (hA : ArgsAt d (R + 384#64) ha p.args)
     (hf : AgreeAt d d' (R + 328#64) 96) (ho : ∀ q, InRegions (chkOwn hc hd ha fb) q → d'.get? q = d.get? q) :
     PredAt d' (R + 328#64) hc hd p ∧ ArgsAt d' (R + 384#64) ha p.args := by
   have hv : ∀ {a : BitVec 64} {h : VecHdr} {len size : Nat}, VecHdrAt d a h len → h.block size ⊆ chkOwn hc hd ha fb →

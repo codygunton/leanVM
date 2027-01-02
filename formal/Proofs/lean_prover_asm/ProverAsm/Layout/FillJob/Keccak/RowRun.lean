@@ -112,11 +112,11 @@ theorem thenG {X : (Nat → BitVec 64) → MachineState → Prop} {w : BitVec 64
   h.bindR fun s ⟨g', e, hx⟩ => f g' s e hx
 
 omit [Host] in
-theorem noK_eval [Kraken.Labels] {E : Env} {j : Nat} (S : SState) : ∀ p ∈ noK S, p.1.eval E = J.val j p.2 :=
+theorem noK_eval [Host] {E : Env} {j : Nat} (S : SState) : ∀ p ∈ noK S, p.1.eval E = J.val j p.2 :=
   fun _ h => absurd h List.not_mem_nil
 
 omit [Host] in
-theorem zK_eval [Kraken.Labels] {E : Env} {j : Nat} (S : SState) : ∀ p ∈ zK S, p.1.eval E = J.val j p.2 := fun p h => by
+theorem zK_eval [Host] {E : Env} {j : Nat} (S : SState) : ∀ p ∈ zK S, p.1.eval E = J.val j p.2 := fun p h => by
   obtain rfl := List.mem_singleton.mp h
   rfl
 

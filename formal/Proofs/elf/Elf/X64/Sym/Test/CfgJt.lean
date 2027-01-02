@@ -22,9 +22,9 @@ it unreachable from it.
 
 /-- A switch through a relative jump table over three cases. -/
 def code : List Directive := [
-  .instr (.regular .W64 .W64 (.lea (.low .rax .W64) ⟨some .rip, none, .sub (.label "LJT") .after_current_instruction⟩)),
+  .instr (.regular .W64 .W64 (.lea (.low .rax .W64) ⟨some .rip, none, .sub (.label "LJT") .after_current_instruction, none⟩)),
   .instr (.regular .W64 .W64 (.movsx (w' := .W32) (.reg (.low .rcx .W64))
-    (.mem ⟨some (.reg .rax), some ⟨.rdi, .W32⟩, .int64 0⟩))),
+    (.mem ⟨some (.reg .rax), some ⟨.rdi, .W32⟩, .int64 0, none⟩))),
   .instr (.regular .W64 .W64 (.add (.reg (.low .rcx .W64)) (.reg (.low .rax .W64)))),
   .instr (.regular .W64 .W64 (.jmp (.reg .rcx))),
   .label "C0",

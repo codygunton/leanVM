@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Verifier.X64.WeightsOf.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.KeccakWeightsOf
+import ProverAsm.Heavy
 
 /-!
 # `verifier::keccak::weights_of`: the walks and their edges
@@ -130,81 +131,81 @@ end
 
 public section
 
-theorem okEntry : callOk2 [] [(.rax, 29)] [] entry pm pm.rs.length wEntry.S0 dirt [] [] = true := by decide +kernel
-theorem ckEntry : callCk fsz 24 entry pm wEntry.S0 dirt = true := by decide +kernel
-theorem rdiEntry : wEntry.S0.reg .rdi = some (.bin .add .W64 (.bin .mul .W64 (.var 8) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 8) (.lit 8)) (.lit 2))) := by decide +kernel
-theorem rdiPm : wPm.S0.reg .rdi = some (.lit 8) := by decide +kernel
-theorem okPm : edgeOk2 (σPm wPm.S1) pm z8 2 wPm.S1 [] = true := by decide +kernel
-theorem okZ8 : edgeOk2 σZ8 z8 z8 2 wZ8.S0 [(13, 0, 192)] = true := by decide +kernel
-theorem okZ8' : edgeOk2 (σZ8' wZ8.S2) z8 z1 2 wZ8.S2 [(13, 0, 192), (0, 0, 624)] = true := by decide +kernel
-theorem okZ1 : edgeOk2 σZ1 z1 z1 2 wZ1.S0 [(13, 0, 24)] = true := by decide +kernel
-theorem okZ1' : edgeOk2 (σZ1' wZ1.S1) z1 tl 2 wZ1.S1 [(13, 0, 24)] = true := by decide +kernel
-theorem okTl : edgeOk2 (σTl wTl.S0) tl hd 2 wTl.S0 [(13, 0, 24), (0, 0, 624)] = true := by decide +kernel
-theorem okHd : callOk2 σHd [(.rax, 43), (.rdx, 44)] [] hd ac ac.rs.length wHd.S0 dirt [] [] = true := by decide +kernel
-theorem ckHd : callCk fsz 24 hd ac wHd.S0 dirt = true := by decide +kernel
-theorem okAcN : edgeOk2 [] ac nx 2 wAc.S0 dirt = true := by decide +kernel
-theorem okAc : edgeOk2 σAc ac rv 2 wAc.S1 dirt = true := by decide +kernel
-theorem okNx : edgeOk2 σNx nx hd 2 wNx.S1 [] = true := by decide +kernel
-theorem okNxR : exitOk fsz nx.toCut wNx.S0 (.var 16) [(1, 0, 24)] = true := by decide +kernel
-theorem okRv : edgeOk2 (σRv wRv.S0) rv wh 2 wRv.S0 dirt = true := by decide +kernel
-theorem okWhN : edgeOk2 [] wh nx 2 wWh.S0 dirt = true := by decide +kernel
-theorem okWhW : edgeOk2 σWn wh wh 2 wWh.S0 dirt = true := by decide +kernel
-theorem okWhB : edgeOk2 σWb wh bh 2 wWh.S1 dirt = true := by decide +kernel
-theorem okBh : edgeOk2 (σBh wBh.S1) bh mt 2 wBh.S1 dirt = true := by decide +kernel
-theorem okMt : edgeOk2 (σMt wMt.S0) mt rt 2 wMt.S0 dirt = true := by decide +kernel
-theorem okRt : edgeOk2 (σRt wRt.S0) rt md 2 wRt.S0 dirt = true := by decide +kernel
-theorem okMd : edgeOk2 (σMd wMd.S0) md sb 2 wMd.S0 dirt = true := by decide +kernel
-theorem okSb : edgeOk2 σSb sb rd 2 wSb.S0 dirt = true := by decide +kernel
+theorem okEntry : callOk2 [] [(.rax, 29)] [] entry pm pm.rs.length wEntry.S0 dirt [] [] = true := by heavy_decide
+theorem ckEntry : callCk fsz 24 entry pm wEntry.S0 dirt = true := by heavy_decide
+theorem rdiEntry : wEntry.S0.reg .rdi = some (.bin .add .W64 (.bin .mul .W64 (.var 8) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 8) (.lit 8)) (.lit 2))) := by heavy_decide
+theorem rdiPm : wPm.S0.reg .rdi = some (.lit 8) := by heavy_decide
+theorem okPm : edgeOk2 (σPm wPm.S1) pm z8 2 wPm.S1 [] = true := by heavy_decide
+theorem okZ8 : edgeOk2 σZ8 z8 z8 2 wZ8.S0 [(13, 0, 192)] = true := by heavy_decide
+theorem okZ8' : edgeOk2 (σZ8' wZ8.S2) z8 z1 2 wZ8.S2 [(13, 0, 192), (0, 0, 624)] = true := by heavy_decide
+theorem okZ1 : edgeOk2 σZ1 z1 z1 2 wZ1.S0 [(13, 0, 24)] = true := by heavy_decide
+theorem okZ1' : edgeOk2 (σZ1' wZ1.S1) z1 tl 2 wZ1.S1 [(13, 0, 24)] = true := by heavy_decide
+theorem okTl : edgeOk2 (σTl wTl.S0) tl hd 2 wTl.S0 [(13, 0, 24), (0, 0, 624)] = true := by heavy_decide
+theorem okHd : callOk2 σHd [(.rax, 43), (.rdx, 44)] [] hd ac ac.rs.length wHd.S0 dirt [] [] = true := by heavy_decide
+theorem ckHd : callCk fsz 24 hd ac wHd.S0 dirt = true := by heavy_decide
+theorem okAcN : edgeOk2 [] ac nx 2 wAc.S0 dirt = true := by heavy_decide
+theorem okAc : edgeOk2 σAc ac rv 2 wAc.S1 dirt = true := by heavy_decide
+theorem okNx : edgeOk2 σNx nx hd 2 wNx.S1 [] = true := by heavy_decide
+theorem okNxR : exitOk fsz nx.toCut wNx.S0 (.var 16) [(1, 0, 24)] = true := by heavy_decide
+theorem okRv : edgeOk2 (σRv wRv.S0) rv wh 2 wRv.S0 dirt = true := by heavy_decide
+theorem okWhN : edgeOk2 [] wh nx 2 wWh.S0 dirt = true := by heavy_decide
+theorem okWhW : edgeOk2 σWn wh wh 2 wWh.S0 dirt = true := by heavy_decide
+theorem okWhB : edgeOk2 σWb wh bh 2 wWh.S1 dirt = true := by heavy_decide
+theorem okBh : edgeOk2 (σBh wBh.S1) bh mt 2 wBh.S1 dirt = true := by heavy_decide
+theorem okMt : edgeOk2 (σMt wMt.S0) mt rt 2 wMt.S0 dirt = true := by heavy_decide
+theorem okRt : edgeOk2 (σRt wRt.S0) rt md 2 wRt.S0 dirt = true := by heavy_decide
+theorem okMd : edgeOk2 (σMd wMd.S0) md sb 2 wMd.S0 dirt = true := by heavy_decide
+theorem okSb : edgeOk2 σSb sb rd 2 wSb.S0 dirt = true := by heavy_decide
 
 /-- The masks of the third limb's reversal and of the second limb in the other order. -/
-theorem rv_checks : checkN [34] 0 (lhs (frameW wRv.S0 200)) (Lin.revS (.var 34)) = true ∧ checkN [31] 0 (lhs (frameW wRv.S0 496)) (.var 31) = true := by decide +kernel
+theorem rv_checks : checkN [34] 0 (lhs (frameW wRv.S0 200)) (Lin.revS (.var 34)) = true ∧ checkN [31] 0 (lhs (frameW wRv.S0 496)) (.var 31) = true := by heavy_decide
 
 /-- The power reversed. -/
-theorem mt_checks : checkN [48] 0 ((wMt.S0.reg .r14).getD (.lit 0)) (Lin.revS (.var 48)) = true := by decide +kernel
+theorem mt_checks : checkN [48] 0 ((wMt.S0.reg .r14).getD (.lit 0)) (Lin.revS (.var 48)) = true := by heavy_decide
 
 /-- **The words of a product**, before the reversals. -/
 theorem md_checks : checkN [50, 53] 0 (σS (σRt wRt.S0) hi0S) (Lin.clmulLowS (.var 50) (.var 53)) = true ∧
     checkN [51, 53] 0 (σS (σRt wRt.S0) hi1S) (Lin.clmulLowS (.var 51) (.var 53)) = true ∧
     checkN [30, 48] 0 (σS (σRt wRt.S0) lo0S) (Lin.clmulLowS (.var 30) (.var 48)) = true ∧
     checkN [31, 48] 0 (σS sub55 (σS (σRt wRt.S0) lo1S)) (Lin.clmulLowS (.var 31) (.var 48)) = true ∧
-    checkN [34, 48] 0 (σS (σRt wRt.S0) lo2S) (Lin.clmulLowS (.var 34) (.var 48)) = true := by decide +kernel
+    checkN [34, 48] 0 (σS (σRt wRt.S0) lo2S) (Lin.clmulLowS (.var 34) (.var 48)) = true := by heavy_decide
 
 /-- The swapped bytes of the high words: lane `j`. -/
 @[expose] def swpS (j : Nat) : Sym := orS (vlaneAt (swapL (.var 60) (.var 61)) j) (.bin .and .W64 (vlaneAt (swapL (.var 62) (.var 63)) j) (.lit m8))
 
-theorem sb_lanes : laneOf wMd.S0 .mm2 0 = swpS 0 ∧ laneOf wMd.S0 .mm2 1 = swpS 1 := by decide +kernel
+theorem sb_lanes : laneOf wMd.S0 .mm2 0 = swpS 0 ∧ laneOf wMd.S0 .mm2 1 = swpS 1 := by heavy_decide
 
 /-- The ghosts of the last stage. -/
 def rdL : List Nat := [52, 53, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 77, 80, 81]
 
 /-! The scalar that is stored is the old one plus the product reduced. -/
 
-theorem rd_checks0 : checkN rdL 14 (σS sub82 (outW wRd.S0 0)) (newS (.load 14 0 8) lo0S (.var 80)) = true := by decide +kernel
-theorem rd_checks1 : checkN rdL 14 (σS sub82 (outW wRd.S0 8)) (newS (.load 14 8 8) lo1S (.var 81)) = true := by decide +kernel
-theorem rd_checks2 : checkN rdL 14 (σS sub82 (outW wRd.S0 16)) (newS (.load 14 16 8) lo2S (Lin.revS (Lin.clmulLowS (.var 52) (.var 53)))) = true := by decide +kernel
-theorem okRdB : edgeOk2 σRdB rd bh 2 wRd.S0 [(14, 0, 24), (0, 0, 624)] = true := by decide +kernel
-theorem okRdN : edgeOk2 [] rd nx 2 wRd.S1 [(14, 0, 24), (0, 0, 624)] = true := by decide +kernel
-theorem okRdW : edgeOk2 σWn rd wh 2 wRd.S1 [(14, 0, 24), (0, 0, 624)] = true := by decide +kernel
+theorem rd_checks0 : checkN rdL 14 (σS sub82 (outW wRd.S0 0)) (newS (.load 14 0 8) lo0S (.var 80)) = true := by heavy_decide
+theorem rd_checks1 : checkN rdL 14 (σS sub82 (outW wRd.S0 8)) (newS (.load 14 8 8) lo1S (.var 81)) = true := by heavy_decide
+theorem rd_checks2 : checkN rdL 14 (σS sub82 (outW wRd.S0 16)) (newS (.load 14 16 8) lo2S (Lin.revS (Lin.clmulLowS (.var 52) (.var 53)))) = true := by heavy_decide
+theorem okRdB : edgeOk2 σRdB rd bh 2 wRd.S0 [(14, 0, 24), (0, 0, 624)] = true := by heavy_decide
+theorem okRdN : edgeOk2 [] rd nx 2 wRd.S1 [(14, 0, 24), (0, 0, 624)] = true := by heavy_decide
+theorem okRdW : edgeOk2 σWn rd wh 2 wRd.S1 [(14, 0, 24), (0, 0, 624)] = true := by heavy_decide
 
 /-! ## Words of the leaves, and the ghosts that the edges keep -/
 
 theorem rcxPm : (wPm.S1.reg .rcx).getD (.lit 0) = .bin .and .W32 (.un .trunc .W32 (.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff))) (.lit 7) ∧
-    (wPm.S1.reg .rdx).getD (.lit 0) = .bin .and .W64 (.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)) (.lit 0xfffffffffffffff8) := by decide +kernel
+    (wPm.S1.reg .rdx).getD (.lit 0) = .bin .and .W64 (.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)) (.lit 0xfffffffffffffff8) := by heavy_decide
 
 theorem stZ : storedW wZ8.S0 13 0 (List.replicate 24 (.lit 0)) = true ∧ storedW wZ8.S2 13 0 (List.replicate 24 (.lit 0)) = true ∧
     storedW wZ1.S0 13 0 (List.replicate 3 (.lit 0)) = true ∧ storedW wZ1.S1 13 0 (List.replicate 3 (.lit 0)) = true ∧ storedW wTl.S0 13 0 (List.replicate 3 (.lit 0)) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem lowZ : sameLow σZ8 ∧ sameLow (σZ8' wZ8.S2) ∧ sameLow σZ1 ∧ sameLow (σZ1' wZ1.S1) ∧ sameLow (σTl wTl.S0) := by unfold sameLow; decide +kernel
 
-theorem stNx : storedW wNx.S0 1 0 [.var 8, .var 29, .var 8] = true ∧ wNx.S0.reg .rax = some (.ptr 1 0) := by decide +kernel
+theorem stNx : storedW wNx.S0 1 0 [.var 8, .var 29, .var 8] = true ∧ wNx.S0.reg .rax = some (.ptr 1 0) := by heavy_decide
 
 theorem bh_regs : (wBh.S1.reg .rdi).getD (.lit 0) = ixS ∧ (wBh.S1.reg .rax).getD (.lit 0) = .bin .shl .W64 (.lit 1) (.bin .add .W32 (.load 13 24 4) (.var 46)) ∧
-    frameW wBh.S1 40 = .bin .add .W64 (.var 46) (.lit 1) := by decide +kernel
+    frameW wBh.S1 40 = .bin .add .W64 (.var 46) (.lit 1) := by heavy_decide
 
-theorem ovS : onlyVars lo0S = true ∧ onlyVars lo1S = true ∧ onlyVars lo2S = true ∧ onlyVars hi0S = true ∧ onlyVars hi1S = true ∧ onlyVars (σS (σRt wRt.S0) lo1S) = true := by decide +kernel
+theorem ovS : onlyVars lo0S = true ∧ onlyVars lo1S = true ∧ onlyVars lo2S = true ∧ onlyVars hi0S = true ∧ onlyVars hi1S = true ∧ onlyVars (σS (σRt wRt.S0) lo1S) = true := by heavy_decide
 
-theorem stRd : storedW wRd.S0 14 0 [outW wRd.S0 0, outW wRd.S0 8, outW wRd.S0 16] = true ∧ storedW wRd.S1 14 0 [outW wRd.S0 0, outW wRd.S0 8, outW wRd.S0 16] = true := by decide +kernel
+theorem stRd : storedW wRd.S0 14 0 [outW wRd.S0 0, outW wRd.S0 8, outW wRd.S0 16] = true ∧ storedW wRd.S1 14 0 [outW wRd.S0 0, outW wRd.S0 8, outW wRd.S0 16] = true := by heavy_decide
 
 theorem gPm : sameLow (σPm wPm.S1) ∧ True := by unfold sameLow; decide +kernel
 
@@ -220,13 +221,13 @@ theorem gMd : sameLow (σMd wMd.S0) ∧ keepsL (σMd wMd.S0) (bitL ++ [53]) = tr
 
 theorem regZ : (wZ8.S2.reg .rdx).getD (.lit 0) = .bin .add .W64 (.bin .shl .W32 (.var 31) (.lit 3)) (.bin .mul .W64 (.bin .shl .W32 (.var 31) (.lit 3)) (.lit 2)) ∧
     (wZ1.S1.reg .rax).getD (.lit 0) = .bin .add .W64 (.bin .add .W64 (.lit 24) (.var 31)) (.var 33) ∧
-    frameW wTl.S0 128 = .bin .add .W64 (.var 3) (.bin .mul .W64 (.bin .add .W64 (.var 2) (.bin .mul .W64 (.var 2) (.lit 2))) (.lit 8)) := by decide +kernel
+    frameW wTl.S0 128 = .bin .add .W64 (.var 3) (.bin .mul .W64 (.bin .add .W64 (.var 2) (.bin .mul .W64 (.var 2) (.lit 2))) (.lit 8)) := by heavy_decide
 
-theorem rdiHd : wHd.S0.reg .rdi = some (.var 35) := by decide +kernel
+theorem rdiHd : wHd.S0.reg .rdi = some (.var 35) := by heavy_decide
 
-theorem keepMd : σS (σMd wMd.S0) lo0S = lo0S ∧ σS (σMd wMd.S0) lo1S = lo1S ∧ σS (σMd wMd.S0) lo2S = lo2S := by decide +kernel
+theorem keepMd : σS (σMd wMd.S0) lo0S = lo0S ∧ σS (σMd wMd.S0) lo1S = lo1S ∧ σS (σMd wMd.S0) lo2S = lo2S := by heavy_decide
 
-theorem keepSb : σS σSb lo0S = lo0S ∧ σS σSb lo1S = lo1S ∧ σS σSb lo2S = lo2S := by decide +kernel
+theorem keepSb : σS σSb lo0S = lo0S ∧ σS σSb lo1S = lo1S ∧ σS σSb lo2S = lo2S := by heavy_decide
 
 end
 

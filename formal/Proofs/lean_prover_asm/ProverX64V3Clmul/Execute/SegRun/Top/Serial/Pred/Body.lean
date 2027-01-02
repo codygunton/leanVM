@@ -73,7 +73,7 @@ theorem p2_sg : nextSg (sg pc2 pl wPc2.S2) = true ∧ nextSg (sg pc2 pl wPc2.S6)
     ratSg (sg pc2 rq0 wPc2.S4) = true ∧ ratSg (sg pc2 rq0 wPc2.S5) = true := by
   decide +kernel
 
-theorem isW_eval [Kraken.Labels] {E : Env} : ∀ {t : Sym}, isW t = true → b8 (t.eval E) = 2 := by
+theorem isW_eval [Host] {E : Env} : ∀ {t : Sym}, isW t = true → b8 (t.eval E) = 2 := by
   intro t h
   unfold isW at h
   split at h

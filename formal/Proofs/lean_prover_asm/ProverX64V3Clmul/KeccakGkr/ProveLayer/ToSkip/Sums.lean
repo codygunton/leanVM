@@ -41,7 +41,7 @@ set_option Elab.async false
 abbrev sumsR : List (Nat × Nat) := fldR ++ (344, 352) :: wordsRR ++ commonR
 
 /-- **The ternary points' sums** (2952), at `Z`: those of the specification's layer, at the binary points the packs' own. The workers' slots, the merged totals, the tables and the groups' weights are freed. -/
-structure SumsCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p Z : BitVec 64) (x : LayerState) (sp : Sponge)
+structure SumsCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p Z : BitVec 64) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P ((Z, 1944) :: polyBlocks P q e p) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   rbx : reg m .rbx = Z

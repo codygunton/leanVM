@@ -190,7 +190,7 @@ restricted run. -/
 theorem new_correct : NewCorrect := by
   intro h kNew kKeccakF kMemcpy kMemset hNew hKeccakF hMemcpy hMemset iv publicInput m retAddr hyps
   exact returns_of_frame (fun _ _ hsub h ↦ stateAt_of_memSub hsub h)
-    (new_confined hNew hKeccakF hMemcpy hMemset iv publicInput m retAddr hyps).2
+    (@new_confined h.alone _ _ _ _ hNew.alone hKeccakF.alone hMemcpy.alone hMemset.alone iv publicInput m retAddr hyps).2
 
 end
 

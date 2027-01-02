@@ -30,7 +30,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## The table's entries -/
 

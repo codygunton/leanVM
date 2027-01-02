@@ -29,7 +29,7 @@ theorem srcAll_get {S : SState} {base : Nat} (h : Transpose.SrcAll S base 704 = 
       (srcW S base z c).1 < 64 ∧ (srcW S base z c).2 < 64 :=
   Transpose.srcAll_get h hz hc
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A stage's bits**: bit `c` of word `z` from `base` at a leaf with every source is its source's
 bit at the start. -/

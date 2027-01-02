@@ -66,10 +66,10 @@ sym_walk w29 := run code jumpTargets [] 29 (cutO [1] (body ++ [(.rbx, .ptr 3 0)]
 @[expose] public section
 
 /-- The result, and what `open_c` writes. -/
-abbrev wsO [Kraken.Labels] (m0 : MachineData) : List Blk := [(reg m0 .rdi, 16), (osF, 8)]
+abbrev wsO [Host] (m0 : MachineData) : List Blk := [(reg m0 .rdi, 16), (osF, 8)]
 
 /-- `free`'s slot. -/
-abbrev rsO [Kraken.Labels] : List Blk := [(gotAddr "free", 8)]
+abbrev rsO [Host] : List Blk := [(gotAddr "free", 8)]
 
 /-- The pushed registers, and the callee-saved one the code leaves alone. -/
 def pu : List (Reg64 × Nat) := [(.rbx, 40), (.r12, 48), (.r14, 56), (.r15, 64), (.rbp, 72)]
@@ -95,12 +95,12 @@ def krc (m0 : MachineData) (q : BitVec 64) : List (Reg64 × BitVec 64) :=
   [(.rbx, q), (.r12, BitVec.ofNat 64 (len m0 + 1))]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (L : List Blk) (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 80 σ0 [] (wsO m0) σ0.live m0 pu cs d σ L (kr0 m0 ++ kr) m
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb a : BitVec 64) (m0 : MachineData) :
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb a : BitVec 64) (m0 : MachineData) :
     Prop where
   io : IoOk rt S σ0 tb [] m0
   out : OutN σ0 S tb m0 (reg m0 .rdi) 16
@@ -119,7 +119,7 @@ def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st 
       FileRes st.data.dmem (reg m0 .rdi)) ∨ TopoOut st
 
 /-- The environment of a walk. -/
-abbrev EO [Kraken.Labels] (m0 : MachineData) (wins : List Blk) (a b ret : BitVec 64) (m : MachineData) : Env :=
+abbrev EO [Host] (m0 : MachineData) (wins : List Blk) (a b ret : BitVec 64) (m : MachineData) : Env :=
   env 80 (wsO m0) wins rsO m0 (vo a b) ret m
 
 end
@@ -127,7 +127,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb a : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb a : BitVec 64} {m0 m m1 : MachineData}
   {L : List Blk} {kr : List (Reg64 × BitVec 64)} {ret x y q p : BitVec 64} {wins : List Blk}
 
 theorem ws_named (he : Entry rt S σ0 tb a m0) (h : InBlks (wsO m0) p) : ¬ Named tb p ∨ IoG p := by
@@ -219,7 +219,7 @@ theorem file_keep {d d' : DataMem} (he : Entry rt S σ0 tb a m0)
     exact ⟨_, List.mem_cons_self, inRange_at hnw (by omega)⟩
   exact hr.imp (hk _ _ _ h0) fun ⟨h1, v, hv, h2⟩ ↦ ⟨hk _ _ _ h0 h1, v, hv, hk _ _ _ h8 h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The count as a register's value. -/
 theorem len_val (hn : len m0 + 1 < 2 ^ 63) : (BitVec.ofNat 64 (len m0 + 1)).toNat = len m0 + 1 := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

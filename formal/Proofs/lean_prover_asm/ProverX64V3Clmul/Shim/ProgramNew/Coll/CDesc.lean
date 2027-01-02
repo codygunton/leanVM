@@ -106,7 +106,7 @@ theorem bnt {b : Bool} (h : (!b) = true) : b = false := by cases b <;> simp_all
 
 
 /-- A ghost an edge does not give. -/
-theorem gOf_keep [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
+theorem gOf_keep [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : (σ.map (·.1)).contains j = false) : gOf σ env j = env.vars j := by
   refine gOf_none (ProverAsm.Bus.X64.LayoutOf.DyingNext.lookup_none fun q hq he => ?_)
   have : (σ.map (·.1)).contains j = true := List.contains_iff_mem.mpr (List.mem_map.mpr ⟨q, hq, he⟩)
@@ -131,7 +131,7 @@ theorem sub_toNat' {x y : BitVec 64} (h : y.toNat ≤ x.toNat) :
   ProverAsm.Bus.X64.LayoutOf.DyingNext.sub_toNat h
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The step loop's test, `incq; cmpq`. -/
 theorem c_succ (a b : Nat) (h : (env.vars b).toNat + 1 < 2 ^ 64) :

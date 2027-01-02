@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At the call of table `t`'s fill**: its four arguments, the `FillCtx`'s words, `IN_TASK` clear. -/
-structure FillRegs [Kraken.Labels] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) (W : Array Win) (t : Nat)
+structure FillRegs [Host] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) (W : Array Win) (t : Nat)
     (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   rsp : rspOf d = Fragment.fragBase m0
@@ -43,7 +43,7 @@ structure FillRegs [Kraken.Labels] (tb : BitVec 64) (a : BuildArgs) (m0 : Machin
 /-- The call of table `t`'s fill. -/
 abbrev callOf (cold : Option Nat) (rt : Runtime) (Sf : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64)
     (sc : Scratches)
-    [Kraken.Labels] (a : BuildArgs)
+    [Host] (a : BuildArgs)
     (m0 : MachineData) (W : Array Win) (t : Nat) (l : Nat → BitVec 64 × Nat) (g : Nat → BitVec 64) (d : MachineData) :
     TableFill.Call :=
   ⟨rt, Sf, σ, T, pool, wp, cell, tb, { sc with lines := l }, kindOf t, fa4 a W t m0 g d.dmem, d, cold⟩
@@ -98,7 +98,7 @@ theorem back_word (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
 
 omit [Host] in
 /-- The fills' vtables are among the build's. -/
-theorem fillVt_mem [Kraken.Labels] {v : Label × Label} (hv : v ∈ tableFillVtables) : (addrOf v.1, vtableCall + 8) ∈
+theorem fillVt_mem [Host] {v : Label × Label} (hv : v ∈ tableFillVtables) : (addrOf v.1, vtableCall + 8) ∈
     vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod := by
   have h1 : (v.1, vtableCall + 8) ∈ dispatchVtables (buildJobVtables ++ tableFillVtables) :=
     List.mem_map.2 ⟨v, List.mem_append_right _ hv, rfl⟩
@@ -106,13 +106,13 @@ theorem fillVt_mem [Kraken.Labels] {v : Label × Label} (hv : v ∈ tableFillVta
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨_, h2, rfl⟩))
 
 omit [Host] in
-theorem gInit_mem [Kraken.Labels] : (addrOf gPowInitVtableLabel, 40) ∈
+theorem gInit_mem [Host] : (addrOf gPowInitVtableLabel, 40) ∈
     vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (f := fun v : Label × Nat ↦ (addrOf v.1, v.2))
     (List.mem_append_right _ (List.mem_singleton_self (gPowInitVtableLabel, 40)))))
 
 omit [Host] in
-theorem tls_mem [Kraken.Labels] : (addrOf inTaskTlsIndexLabel, 16) ∈
+theorem tls_mem [Host] : (addrOf inTaskTlsIndexLabel, 16) ∈
     vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod :=
   List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun t : BitVec 64 ↦ (t, 16))
       (List.mem_singleton_self _)))
@@ -130,7 +130,7 @@ theorem fillT_mem {x : Label × List UInt8} (hx : x ∈ tableFillTables ++ unwri
 
 omit [Host] in
 /-- **The fills' read-only data** is the build's. -/
-theorem rodata_mem [Kraken.Labels] {r : BitVec 64 × Nat} (hr : r ∈ fillRodata) :
+theorem rodata_mem [Host] {r : BitVec 64 × Nat} (hr : r ∈ fillRodata) :
     r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod := by
   rcases List.mem_append.1 hr with hr | hr
   · obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hr

@@ -53,7 +53,7 @@ theorem sorted_eq_placedOrder {L : ProverAsm.Model.Layout.LayoutRs} (hc : CarveO
   rw [← eq_placedOrder_of_sorted hcv hu hsu, List.map_map, show tri ∘ untri = id from funext tri_untri, List.map_id]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pairs' block during the sort**: the allocations' blocks, the pairs' count and capacity, their block. -/
 def SortAt (σs : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64) (σ : RtState)
@@ -83,7 +83,7 @@ theorem c7873_dirtyIn : dirtyIn c7873 = true := by decide +kernel
 theorem c7873_alookup : c7873.aliases.lookup inTaskS = some (4, 0) := aliasD_lookup []
 
 /-- **A byte a walk does not write** (`noW`) holds the cut's. -/
-theorem noW_byte [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {r o n : Nat}
+theorem noW_byte [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {r o n : Nat}
     (hw : noW S r o n = true) {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hn : o + n ≤ sz)
     {i : Nat} (hi : i < n) : d.dmem.get? (b + BitVec.ofNat 64 (o + i)) = env.mem0.get? (b + BitVec.ofNat 64
         (o + i)) := by

@@ -24,7 +24,7 @@ open ProverAsm.Runtime.Topo.PathBack hiding NextPre NextG
 @[expose] public section
 
 /-- The entry's facts: two paths of the caller's and `bcmp`'s GOT slot. -/
-structure TwoPre [Kraken.Labels] (S : Nat) (m : MachineData) : Prop where
+structure TwoPre [Host] (S : Nat) (m : MachineData) : Prop where
   stk : StackOk m S
   df : CallRule m
   p : Off S m (reg m .rdi) (reg m .rsi).toNat
@@ -92,7 +92,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
 
 /-- The entry's facts, from the exported contracts' precondition. -/
 theorem TwoPre.of (h : TwoPaths rt S σ m) : TwoPre S m := by
@@ -109,7 +109,7 @@ theorem eff_noG (h : TwoPaths rt S σ m) (e : MemEff S NoG m m') : Eff rt S σ �
 end
 
 section
-variable [Kraken.Labels] {E : Env} {L : SState} {f c c' o v : Nat} {m0 m m1 : MachineData} {r r1 : Reg64}
+variable [Host] {E : Env} {L : SState} {f c c' o v : Nat} {m0 m m1 : MachineData} {r r1 : Reg64}
 
 /-- A root flag at a leaf. -/
 theorem flag_at {regs : List (BitVec 64 × Nat)} {w sz : Nat} {on : Bool} {p : BitVec 64} {n : Nat}

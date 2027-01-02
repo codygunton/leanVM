@@ -131,7 +131,7 @@ theorem one_load (hp : Placed ParallelDrain.code k)
   · have hk := Cfg.placed_infix hp hj
     refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
     simp only [Directive.interp, Instr.interp, Operation.interp, Operand.interp, RegOrMem.interp,
-      MachineData.load, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64, BitVec.toAddressSize, BitVec.signed,
+      MachineData.load, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64, BitVec.toAddressSize, BitVec.signed,
       take_64_self, addr_disp, Int64.toBitVec_ofNat]
     rw [ctr_addr]
     refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ ?_)
@@ -148,7 +148,7 @@ theorem one_xadd (hp : Placed ParallelDrain.code k)
   obtain ⟨v, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_mapped hmap
   have hk := Cfg.placed_infix hp hj
   refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
-  simp only [Directive.interp, Instr.interp, Operation.interp, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
+  simp only [Directive.interp, Instr.interp, Operation.interp, MachineData.linear, MachineData.linearAt, AddrExpr.interp, ConstExpr.interp!, Reg64s.get64,
     BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp, Int64.toBitVec_ofNat, MachineData.rmw,
     Kraken.Effects.rmw]
   rw [ctr_addr]

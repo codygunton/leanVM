@@ -197,7 +197,7 @@ theorem t0_leaves : stFree none ce0.S = true ∧ stFree none ce1.S = true ∧
 
 omit [Host] in
 /-- The words' values depend on the ghosts alone. -/
-theorem w3W_ev [Kraken.Labels] {E E' : Env} (h : E.vars = E'.vars) : ∀ w ∈ w3W, w.v.eval E = w.v.eval E' := by
+theorem w3W_ev [Host] {E E' : Env} (h : E.vars = E'.vars) : ∀ w ∈ w3W, w.v.eval E = w.v.eval E' := by
   intro w hw
   simp only [w3W, a1cW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hw
   rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [lo32, hi32, Sym.eval, h]

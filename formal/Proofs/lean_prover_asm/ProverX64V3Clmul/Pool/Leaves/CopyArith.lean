@@ -39,7 +39,7 @@ theorem al_val {D : BitVec 64} (h8 : D.toNat % 8 = 0) {s : BitVec 64} (hs : s = 
   omega
 
 /-- **A head's length** `min n (toAlign D)`, with `D`'s alignment bytes as the code computes them. -/
-theorem head_eval [Kraken.Labels] {env : Env} {nS aS : Sym} {n a : Nat} (hn : nS.eval env = BitVec.ofNat 64 n)
+theorem head_eval [Host] {env : Env} {nS aS : Sym} {n a : Nat} (hn : nS.eval env = BitVec.ofNat 64 n)
     (ha : aS.eval env = BitVec.ofNat 64 a) (hn' : n < 2 ^ 64) (ha' : a < 2 ^ 64) :
     (minS nS aS).eval env = BitVec.ofNat 64 (min n a) := by
   show (if CmpOp.apply .ult .W64 (nS.eval env) (aS.eval env) then nS.eval env else aS.eval env) = _
@@ -48,21 +48,21 @@ theorem head_eval [Kraken.Labels] {env : Env} {nS aS : Sym} {n a : Nat} (hn : nS
   · simp only [h, decide_true, ↓reduceIte]; congr 1; omega
   · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]; congr 1; omega
 
-theorem al1_eval [Kraken.Labels] {env : Env} {DS : Sym} {D : BitVec 64} (hD : DS.eval env = D)
+theorem al1_eval [Host] {env : Env} {DS : Sym} {D : BitVec 64} (hD : DS.eval env = D)
     (h8 : D.toNat % 8 = 0) :
     (al1 DS).eval env = BitVec.ofNat 64 (toAlign D.toNat) := by
   show BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (DS.eval env) (BitVec.ofNat 64 56))
     (BitVec.ofNat 64 mask64)) (DS.eval env) = _
   rw [hD]; exact al_val h8 (add_apply _ _)
 
-theorem al2_eval [Kraken.Labels] {env : Env} {DS : Sym} {D : BitVec 64} (hD : DS.eval env = D)
+theorem al2_eval [Host] {env : Env} {DS : Sym} {D : BitVec 64} (hD : DS.eval env = D)
     (h8 : D.toNat % 8 = 0) :
     (al2 DS).eval env = BitVec.ofNat 64 (toAlign D.toNat) := by
   show BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 56) (DS.eval env))
     (BitVec.ofNat 64 mask64)) (DS.eval env) = _
   rw [hD]; exact al_val h8 (by rw [add_apply, BitVec.add_comm])
 
-theorem alL_eval [Kraken.Labels] {env : Env} {SS BS QS : Sym} {B Q : BitVec 64} (hB : BS.eval env = B)
+theorem alL_eval [Host] {env : Env} {SS BS QS : Sym} {B Q : BitVec 64} (hB : BS.eval env = B)
     (hQ : QS.eval env = Q) (hS : SS.eval env = B + Q) (h8 : (B + Q).toNat % 8 = 0) :
     (alL SS BS QS).eval env = BitVec.ofNat 64 (toAlign (B + Q).toNat) := by
   show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64

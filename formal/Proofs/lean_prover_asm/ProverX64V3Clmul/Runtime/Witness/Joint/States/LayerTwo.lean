@@ -79,15 +79,16 @@ theorem regions_apart : regionsA.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := b
 def mA (d : DataMem) (n : Nat) : MachineData where
   regs := { rsp := 0x21000008, rdi := .ofBitVec oA, rsi := .ofBitVec sA, rdx := .ofBitVec xA, rcx := .ofBitVec rA, r8 := .ofBitVec (BitVec.ofNat 64 n), r9 := .ofBitVec cA }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The call's arguments: the steps and the committed column, the claim, the runtime's state. -/
 def argsA (C : Label → Nat) (steps : Nat) (col : Array K) (cl : KeccakClaim) (σ : RtState) : LayerArgs :=
   ⟨steps, col, fun _ ↦ 0, σ, XG C, (scW C).lines, witB, cl, (qA, 6), (wA, 1600), (tA, 28800), (pA, 9600), spongeZ, List.replicate 24 0, [], heapA⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The transcript with one zero scalar in its proof, in a live block. -/
 theorem transcript_put {σ : RtState} {d : DataMem} {es : List Put} (hw : Words d es) {s f : BitVec 64} (h1 : lput s (List.replicate 30 0 ++ [64, f.toNat, 24, 0, 8, 0]) ∈ es) (h2 : wput f 3 (fun _ ↦ 0) ∈ es)
     (hl : (f, 64) ∈ σ.live) (hm : Mapped d f 64) (hn : NoWrap f 64) (hd : ProverAsm.Statement.TranscriptTier.Disjoint [(s, 288), (f, 64)]) :
@@ -291,7 +292,7 @@ the right lengths, a call with enough stack whose pool is ready with two threads
 theorem layer_rows_two : ∃ (_ : Host) (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverAsm.Contract.Bus.Rows.BusCalls rt S0 Sw tb cell off ∧ Placed layerCode k ∧ layerStack S0 ≤ S ∧ rt.budget = S0 ∧
     ∀ n < keccakDepth, ∀ cl : KeccakClaim, cl.point.length = 6 → cl.weights.length = 1600 → cl.mu.length = 16 →
       ∃ (a : LayerArgs) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ a.claim = cl ∧ 4 < a.claim.point.length ∧ LayerEntry rt S tb cell off a n m := by
-  obtain ⟨H, hF, hT, hB, hP⟩ := host_two
+  obtain ⟨H, hF, hT, hB, hP, -⟩ := host_two
   let _ := H
   obtain ⟨_⟩ := end_exists
   obtain ⟨k, hk⟩ := hP.layer

@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Runtime (StackOk.mono)
 
 /-- The dispatch `D` runs the grind job at `data` in a place where its claims may run: the entry's facts, the job's invariant in the
 memory at the entry, `best` empty, the job's bytes shared data memory that the pool does not use, `best` not read by it. -/
-structure GJob [Host] (D : Disp) (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) : Prop where
+structure GJob [Kraken.Labels] (D : Disp) (data : BitVec 64) (e : GrindEnv) (tmpl : KeccakState) (pos bits w : Nat) : Prop where
   ent : EntryOk D
   job : D.job = grindJob data
   first : D.first = 0
@@ -79,11 +79,11 @@ structure GInv [Host] (D : Disp) (k : Nat) (data : BitVec 64) (e : GrindEnv) (pr
   done : ∀ j < C.next, pred j = true → x.1 ≤ j ∨ ∃ v r, C.thr v = some r ∧ Pend r.c.start r.c.stop (x.2 v) j
 
 /-- What a running claim reads but its stack. -/
-def GRd [Kraken.Labels] (e : GrindEnv) (data : BitVec 64) (q : BitVec 64) : Prop :=
+def GRd [Host] (e : GrindEnv) (data : BitVec 64) (q : BitVec 64) : Prop :=
   ∃ r ∈ e.reads data ++ tableRegions firstNonceTables, InRange r.1 r.2 q
 
 /-- Its footprint: its stack to write; that, the job's data and the tables to read; `best` is in none. -/
-def gfp [Kraken.Labels] (e : GrindEnv) (data : BitVec 64) (C : Conf) (v : Nat) : Foot :=
+def gfp [Host] (e : GrindEnv) (data : BitVec 64) (C : Conf) (v : Nat) : Foot :=
   match C.thr v with
   | none => ⟨fun _ ↦ False, fun _ ↦ False⟩
   | some r => ⟨fun q ↦ scratchRet r.m0 grindClaimStack q ∨ GRd e data q, scratchRet r.m0 grindClaimStack⟩
@@ -123,17 +123,17 @@ section
 variable [Host] {D : Disp} {data : BitVec 64} {e : GrindEnv} {tmpl : KeccakState} {pos bits w k kf : Nat}
 
 omit [Host] in
-theorem bestJ [Kraken.Labels] {q : BitVec 64} (h : InRange e.best 8 q) : GrindJ e data q :=
+theorem bestJ [Host] {q : BitVec 64} (h : InRange e.best 8 q) : GrindJ e data q :=
   ⟨_, List.mem_cons_self, h⟩
 
 omit [Host] in
-theorem GRd.job [Kraken.Labels] {q : BitVec 64} (h : GRd e data q) : GrindJ e data q := by
+theorem GRd.job [Host] {q : BitVec 64} (h : GRd e data q) : GrindJ e data q := by
   obtain ⟨r, hr, h⟩ := h
   exact ⟨r, List.mem_cons_of_mem _ hr, h⟩
 
 omit [Host] in
 /-- `best` is no byte that a claim reads. -/
-theorem GRd.off_best [Kraken.Labels] {d : DataMem} (hi : GrindInv data e tmpl pos bits w d) {q : BitVec 64} (h : GRd e data q) :
+theorem GRd.off_best [Host] {d : DataMem} (hi : GrindInv data e tmpl pos bits w d) {q : BitVec 64} (h : GRd e data q) :
     ¬ InRange e.best 8 q := fun hb ↦ by
   obtain ⟨r, hr, h⟩ := h
   have hd := hi.2.2.2.2.2.2 r hr
@@ -147,7 +147,7 @@ theorem GRd.off_best [Kraken.Labels] {d : DataMem} (hi : GrindInv data e tmpl po
 
 omit [Host] in
 /-- The word at an address, in a memory with the same bytes there. -/
-theorem word_eq [Kraken.Labels] {d d' : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
+theorem word_eq [Host] {d d' : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
     (h : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : word d' a = word d a := by
   have hm' : Mapped d' a 8 := fun i hi ↦ by rw [h i hi]; exact hm i hi
   have h1 := (GrindClaim.wordAt_of_bytes (w := word d' a) fun i hi ↦ get?_of_word hm' hi).2
@@ -400,7 +400,7 @@ theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : 
   have hb : BestOk x.1 := hI.val.imp id fun h ↦ Nat.lt_of_lt_of_le h.1 hI.next
   rw [gfp_some hr]
   refine (seg_run c hp hf (tr := RunStepIn Host.exe D.rt.loose _ (scratchRet r.m0 grindClaimStack))
-    (fun s P h ↦ .inl (step1Acc_iff.mp (h.mono hCR hCW))) hpt W.claim.1 hb (left := n) (hl ▸ W.fact) rfl W.here).monoR fun st1 h ↦ .inr ?_
+    (fun s P h ↦ .single (.inl (step1Acc_iff.mp (h.mono hCR hCW)))) hpt W.claim.1 hb (left := n) (hl ▸ W.fact) rfl W.here).monoR fun st1 h ↦ .inr ?_
   rcases h with ⟨pt', h1, h2, h3, h4⟩ | ⟨h1, h2⟩
   · refine .inl ⟨C.gh, ghost_same v _ h3, fun _ h ↦ h.elim, fun C' hM ↦ ?_⟩
     exact advance J hI hr h1 (c.bestAt h2) ((show SameOutside r.st.data.dmem st1.data.dmem (scratch c.m0 grindClaimStack) from h2).mono

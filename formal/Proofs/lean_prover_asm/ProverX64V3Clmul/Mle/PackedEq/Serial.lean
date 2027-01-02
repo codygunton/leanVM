@@ -9,6 +9,7 @@ public import ProverX64V3Clmul.Shim.Spec
 public import ProverX64V3Clmul.Shim.Drop.Run
 public import ProverX64V3Clmul.Runtime.Ghost.Heap
 public import ProverAsm.Runtime.X64.FailCall
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
 
@@ -60,7 +61,7 @@ open ProverX64V3Clmul.Field.Powers (apart_of_ne)
 
 /-- **`packed_eq`'s precondition on any thread**, `3 ≤ n ≤ 15` coordinates: `64` bytes of frame, below it
 `fill_eq_table`'s `240` and the `Sc` of `malloc` and `posix_memalign`. -/
-structure PackSerPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (r : List E)
+structure PackSerPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : CallRule m
@@ -86,7 +87,7 @@ structure PackSerPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) 
   ap16 : Apart (addrOf spill16) 16 (reg m .rdi) 24
 
 /-- **`packed_eq`'s postcondition on any thread.** -/
-def PackSerPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E) (m m' : MachineData) :
+def PackSerPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E) (m m' : MachineData) :
     Prop :=
   SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (p : BitVec 64),
     Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange (reg m .rdi) 24 q) (fun _ ↦ False) m m' ∧
@@ -156,7 +157,7 @@ structure SerAt [Host] (k i : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (m0 :
   run : Run rt S σ m0 σc st.data
 
 /-- The environment of a walk on the frame that reads the GOT slot of `l`. -/
-def pgotEnv [Kraken.Labels] (m0 m : MachineData) (l : Label) (ret : BitVec 64) : Env :=
+def pgotEnv [Host] (m0 m : MachineData) (l : Label) (ret : BitVec 64) : Env :=
   { Env.ofMachine m [(pb m0, 72), (gotAddr l, 8)] (fun _ ↦ 0) ret with roRegions := [1] }
 
 end
@@ -284,10 +285,10 @@ theorem ser_err {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) (g : PGeo S m0
     (hc : BitVec.ofNat 64 c ≠ 0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = pb m0 + 8#64)
     (hk : ∀ q, scratchRet m0 S q → (st.data.dmem.get? q).isSome)
-    (hin : ∀ i < 72, Rd (pb m0 + BitVec.ofNat 64 i) ∧ Wr (pb m0 + BitVec.ofNat 64 i)) :
+    (hin : ∀ i < 72, Rd (pb m0 + BitVec.ofNat 64 i) ∧ Wr (pb m0 + BitVec.ofNat 64 i)) (href : Host.refuses) :
     Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
   have hr : rspOf st.data - 8#64 = pb m0 := by rw [show rspOf st.data = _ from hrsp, BitVec.add_sub_cancel]
-  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_
+  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_ href
   · rw [List.mem_singleton] at hlf
     subst hlf
     exact ⟨rfl, hrdi⟩
@@ -318,7 +319,7 @@ theorem ser_alloc (hp : Placed code k) (G : ρ.Heap rt Sc) (hpre : PackSerPre rt
     {R : MachineState → Prop}
     (cont : ∀ σ1 st, SerAt k 14 rt S σ m0 σ1 st → reg st.data .r12 = BitVec.ofNat 64 r.length →
       reg st.data .r13 = reg m0 .rsi →
-      (reg st.data .rax = 0 ∨ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
+      (reg st.data .rax = 0 ∧ Host.refuses ∨ reg st.data .rax ≠ 0 ∧ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
         ∀ i < 24 * 2 ^ r.length, Born σ m0 (reg st.data .rax + BitVec.ofNat 64 i)) →
       Eventually ρ.tr R st) :
     Eventually ρ.tr R ⟨m0, Host.addrOf (k + 0)⟩ := by
@@ -400,9 +401,9 @@ theorem ser_alloc (hp : Placed code k) (G : ρ.Heap rt Sc) (hpre : PackSerPre rt
   have hal2 := hal.2.1
   rw [hrdi1] at hal2
   by_cases h0 : reg m2 .rax = 0
-  · exact .inl h0
+  · exact .inl ⟨h0, ProverAsm.Runtime.cause_of_null hal2 h0⟩
   · obtain ⟨-, hh, -, hl⟩ := hal2.resolve_left fun h ↦ h0 h.1
-    refine .inr ⟨hl, fun i hi ↦ Run.born C1 ?_⟩
+    refine .inr ⟨h0, hl, fun i hi ↦ Run.born C1 ?_⟩
     rcases (hh.2.2 i hi).1 with h | h | h
     · exact .inl h
     · exact .inr h
@@ -414,7 +415,7 @@ theorem ser_fill (hp : Placed code k) (G : ρ.Heap rt Sc) (hg : PackIn ρ S r.le
     (hpF : Placed Field.MultilinearFillEqDoubling.code kf) (hpre : PackSerPre rt S Sc σ r m0)
     {σ1 : RtState} {st : MachineState} (H : SerAt k 14 rt S σ m0 σ1 st)
     (hr12 : reg st.data .r12 = BitVec.ofNat 64 r.length) (hr13 : reg st.data .r13 = reg m0 .rsi)
-    (hblk : reg st.data .rax = 0 ∨ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
+    (hblk : reg st.data .rax = 0 ∧ Host.refuses ∨ reg st.data .rax ≠ 0 ∧ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
       ∀ i < 24 * 2 ^ r.length, Born σ m0 (reg st.data .rax + BitVec.ofNat 64 i))
     {R : MachineState → Prop} (hR : ∀ s ∈ packedSites k, ∀ st, FailAt ρ s st → Eventually ρ.tr R st)
     (cont : ∀ buf st', SerAt k 24 rt S σ m0 σ1 st' → reg st'.data .rbx = buf →
@@ -441,7 +442,7 @@ theorem ser_fill (hp : Placed code k) (G : ρ.Heap rt Sc) (hg : PackIn ρ S r.le
     refine hR _ List.mem_cons_self st ⟨H.pc, hax0, walk_thenIn hp wAlloc hwf2 hin2 (by simp [AllOf, Stop.RetOk, env2]) H.pc hm2
       ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩⟩
     · exact ser_err hp g wErr errRdi.1 (by decide) h.2.2 (h.1.regs _ _ allocErr)
-        (fun q hq ↦ h.1.kept_ro hwf2 q (Run.stack_kept H.run hrt q hq)) (hg.frm G.acc g _)
+        (fun q hq ↦ h.1.kept_ro hwf2 q (Run.stack_kept H.run hrt q hq)) (hg.frm G.acc g _) (hblk.resolve_right fun h ↦ h.1 hax0).2
     · have hc3 := h.2.1
       simp only [CondsOk, AllOf, and_true] at hc3
       change (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env2 = false at hc3
@@ -459,7 +460,7 @@ theorem ser_fill (hp : Placed code k) (G : ρ.Heap rt Sc) (hg : PackIn ρ S r.le
   obtain ⟨hmem3, hsp3, hdi3, hsi3, hdx3, hcx3, hbx3, h153, hkeep3⟩ := allocFill
   set m3 := st3.data with hm3def
   set buf := reg m2 .rax with hbufdef
-  obtain ⟨hlive, hborn⟩ := hblk.resolve_left hax0
+  obtain ⟨-, hlive, hborn⟩ := hblk.resolve_left fun h ↦ hax0 h.1
   have hN : 0 < 24 * 2 ^ r.length := by omega
   have s23 : SameOutside m2.dmem m3.dmem (InRange (pb m0) 8) := fun p hp ↦
     hm3.get?_mem0_ro hwf2 fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hp (by
@@ -714,9 +715,9 @@ theorem ser_memalign (hp : Placed code k) (G : ρ.Heap rt Sc) (hg : PackIn ρ S 
   · -- `posix_memalign` failed: `handle_error`.
     refine hR _ (List.mem_cons_of_mem _ List.mem_cons_self) st6 ⟨hpc6, heax, walk_thenIn hp wPost hwf6 hin6 (by simp [AllOf, Stop.RetOk]) hpc6 hm6
       ⟨fun st h ↦ ser_err hp g wErr2 errRdi.2 (by decide) h.2.2 (h.1.regs _ _ postErr.1)
-          (fun q hq ↦ h.1.kept_ro hwf6 q (k06 q hq)) (hg.frm G.acc g _),
+          (fun q hq ↦ h.1.kept_ro hwf6 q (k06 q hq)) (hg.frm G.acc g _) (hpost.resolve_left fun h ↦ heax h.1).2.2,
         fun st h ↦ ser_err hp g wErr2 errRdi.2 (by decide) h.2.2 (h.1.regs _ _ postErr.2)
-          (fun q hq ↦ h.1.kept_ro hwf6 q (k06 q hq)) (hg.frm G.acc g _),
+          (fun q hq ↦ h.1.kept_ro hwf6 q (k06 q hq)) (hg.frm G.acc g _) (hpost.resolve_left fun h ↦ heax h.1).2.2,
         fun st h ↦ absurd ?_ heax, trivial⟩⟩
     have hc := h.2.1.2.1
     simp only [SBool.eval, Bool.not_eq_false', CmpOp.apply, BinOp.apply, Sym.eval, low, ext,

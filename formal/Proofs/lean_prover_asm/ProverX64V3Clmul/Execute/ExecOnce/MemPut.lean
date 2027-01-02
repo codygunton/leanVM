@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {Ev : Env} {w o : Nat}
+variable [Host] {Ev : Env} {w o : Nat}
 
 theorem nwS_eval (h : (Sym.load 12 o 1).eval Ev = 0#64) : (nwS o).eval Ev = true := by
   show (!(low .W8 (UnOp.apply (.zext .W8) .W32 ((Sym.load 12 o 1).eval Ev)) == low .W8 (BitVec.ofNat 64 2))) = true
@@ -123,7 +123,7 @@ theorem cell_byte {i j : Nat} (hj : j < 32) :
 end
 
 section
-variable [Kraken.Labels] {c : Call} {g0 g g' : Nat → BitVec 64} {bl : List Region} {M : DataMem → Prop} {u : Nat}
+variable [Host] {c : Call} {g0 g g' : Nat → BitVec 64} {bl : List Region} {M : DataMem → Prop} {u : Nat}
   {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64} {n used : Nat} {cells : Nat → Cell} {d d' : MachineData}
 
 /-- **The `Mem` where its bytes and its blocks stay.** -/

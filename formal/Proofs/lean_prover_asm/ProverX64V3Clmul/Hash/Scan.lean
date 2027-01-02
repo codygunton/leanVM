@@ -26,7 +26,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem tst16 {x : Sym} : (tst .W16 x).eval env = decide ((x.eval env).toNat % 2 ^ 16 = 0) := by
   show CmpOp.apply .eq .W16 (BinOp.apply .and .W16 (x.eval env) (x.eval env)) (BitVec.ofNat 64 0) = _
@@ -165,7 +165,7 @@ end
 
 /-! ## The scan -/
 
-variable {C : Copy} [Kraken.Labels] {c : Ctx C} {r8 bp r11 r10 : BitVec 64} {lo : Nat}
+variable {C : Copy} [Host] {c : Ctx C} {r8 bp r11 r10 : BitVec 64} {lo : Nat}
 
 
 /-- The new table past buckets that are not full. -/

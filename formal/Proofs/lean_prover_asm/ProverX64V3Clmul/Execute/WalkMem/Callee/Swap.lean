@@ -61,7 +61,7 @@ structure MemFull0 (d : DataMem) (a : BitVec 64) (h : MemHdrs) (x : Mem GPow) : 
 
 /-- **A call on the `Mem` `x` at `ma`, its links not bounded by `used`**: what `MemCallPost.of_swap`
 needs of `MemCallPre` and `MemHeld`, whose fields these are, with `MemFull0` for `MemFullAt`. -/
-structure MemCallPre0 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
+structure MemCallPre0 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (m : MachineData) : Prop where
   full : MemFull0 m.dmem ma hm x
   rt : RtPre rt S σ m
@@ -89,7 +89,7 @@ structure MemCallPre0 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m
 stack, the runtime from `σ` to `σ'`: memory written in the `Mem`'s bytes `Wm`, off its program and
 conflict site and none the runtime's after, and in `old`; `keep` the `Mem`'s other blocks; each
 byte of `new` was the runtime's, unmapped or in `old`. -/
-structure SwapRun [Kraken.Labels] (rt : Runtime) (n : Nat) (σ σ' : RtState) (ma : BitVec 64)
+structure SwapRun [Host] (rt : Runtime) (n : Nat) (σ σ' : RtState) (ma : BitVec 64)
     (hm : MemHdrs) (x : Mem GPow) (Wm : BitVec 64 → Prop) (old new keep : List Region)
     (m m' : MachineData) : Prop where
   df : m'.df = false
@@ -121,7 +121,7 @@ theorem MemFull0.full {d : DataMem} {a : BitVec 64} {h : MemHdrs} {x : Mem GPow}
 
 section
 
-variable [Kraken.Labels] {rt : Runtime} {n : Nat} {σ σ' : RtState} {ma : BitVec 64}
+variable [Host] {rt : Runtime} {n : Nat} {σ σ' : RtState} {ma : BitVec 64}
   {hm hm' : MemHdrs} {x x' : Mem GPow} {tb : Option GPowHdr} {Wm : BitVec 64 → Prop}
   {old new keep : List Region} {m m' : MachineData}
 

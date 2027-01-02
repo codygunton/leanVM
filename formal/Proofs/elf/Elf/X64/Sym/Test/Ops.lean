@@ -30,7 +30,7 @@ set_option Elab.async false
 abbrev vins {w : AvxWidth} (op : AvxOperation w) : Directive := .instr (.avx .W64 w op)
 
 /-- `off(%rdi)`. -/
-abbrev at_ (off : Int64) : AddrExpr := ⟨some (.reg .rdi), none, .int64 off⟩
+abbrev at_ (off : Int64) : AddrExpr := ⟨some (.reg .rdi), none, .int64 off, none⟩
 
 /-- `%ymmN`. -/
 abbrev Y (r : RegMm) : AvxRegOrMem .W256 := .avx (.ymm r)
@@ -534,6 +534,23 @@ example : ((exec [aop (w := .W32) (.lock (.cmpxchg (.low .rbx .W32)) (at_ 24))]
 example : ((exec [aop (w := .W64) .pause] startAt).map (fun r => r.1.reg .rbx)) = some (some (.lit 7)) := by
   rfl
 
+/-- `endbr64` and a prefetch change nothing. -/
+example : ((exec [aop (w := .W64) .endbr64, aop (w := .W64) (.prefetch .t0 (at_ 8))] startAt).map
+    (fun r => r.1.reg .rbx)) = some (some (.lit 7)) := by
+  rfl
+
+/-- `movbe` writes its source with the bytes reversed, at 32 and 64 bits, and not at 16. -/
+example : ((exec [aop (w := .W64) (.movbe (.reg (.low .rax .W64)) (.regOrMem (.reg (.low .rbx .W64))))] startAt).map
+    (fun r => r.1.reg .rax)) = some (some (.lit 0x0700000000000000)) := by
+  decide +kernel
+
+example : ((exec [aop (w := .W32) (.movbe (.reg (.low .rax .W32)) (.regOrMem (.reg (.low .rbx .W32))))] startAt).map
+    (fun r => r.1.reg .rax)) = some (some (.lit 0x07000000)) := by
+  decide +kernel
+
+example : exec [aop (w := .W16) (.movbe (.reg (.low .rax .W16)) (.regOrMem (.reg (.low .rbx .W16))))] startAt = none := by
+  rfl
+
 /-! ## `BSR` -/
 
 def bsrDir (w : Width) : Directive :=
@@ -579,7 +596,7 @@ def subsetLane (j : Nat) : Sym :=
   mkBin .shl .W64 (mkIte (mkCmp .ult .W64 (.var (2 + j)) (.lit 64))
     (mkBin .shr .W64 (.var 0) (.var (2 + j))) (.lit 0)) (.lit 63)
 
-def subsetLd : AddrExpr := ⟨some (.reg .r15), some ⟨.r12, .W64⟩, .int64 8⟩
+def subsetLd : AddrExpr := ⟨some (.reg .r15), some ⟨.r12, .W64⟩, .int64 8, none⟩
 
 def subsetSt (bounds : List (Sym × Nat)) : SState :=
   (init [200] [(.r15, .ptr 0 0), (.r12, .var 1)] [] bounds).setVReg .mm10

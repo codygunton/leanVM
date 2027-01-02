@@ -27,7 +27,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`dst` at the job**: with a chunk, a live block of `8 C` bytes at `dp`; none of its bytes in the chunks' buffer `hc`, in one
 of the `C` chunks `cp`, or, but for the old buffer's, in a block that was live at the resize's start `X`; the word at `8 c` the
@@ -78,14 +78,14 @@ public section
 /-! ## `dst` -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx} {σ : RtState} {hc : VecHdr}
+variable [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx} {σ : RtState} {hc : VecHdr}
   {cp : Nat → BitVec 64} {dp : BitVec 64} {d : DataMem}
 
 /-- `dst`, its pointers copied. -/
 theorem CState.dstOk' (h : CState rt S m0 K X σ hc cp dp (chunksOf X.E) d) : DstOk X σ hc cp dp d :=
   ⟨fun _ ↦ h.dst, h.dstOk, h.dstNew, fun _ ↦ h.dstFresh, h.copied⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- With no chunk, `dst` is empty. -/
 theorem DstOk.none (h0 : chunksOf X.E = 0) : DstOk X σ hc cp dp d := by
   have hn : ∀ q, ¬ InRange dp (8 * chunksOf X.E) q := fun q hq ↦ by

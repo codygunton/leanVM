@@ -35,7 +35,7 @@ same, the blocks it needs live, new blocks
 `fresh_ok`, the runtime owning none of what it reads that it did not own or was unmapped, the hole
 left alone, keeps `Ok`; `reads_frame`, `writes_frame`: what `Ok` reads and what a dispatch writes are fixed by
 those bytes. -/
-structure DispatchEnv [Kraken.Labels] where
+structure DispatchEnv [Host] where
   Ok : RtState → MachineData → Nat → Prop
   writes : MachineData → BitVec 64 → Prop
   reads : MachineData → BitVec 64 → Prop
@@ -91,7 +91,7 @@ open ProverX64V3Clmul.Execute.ExecOnce
 
 /-- **A call of `segments::run`**: what `SegmentsRunSpec` quantifies, the machine `m0` at the
 entry and the code's place `k`. -/
-structure Ctx [Kraken.Labels] where
+structure Ctx [Host] where
   K : MemWalkKit
   /-- The segment workers' kit's shared reads (`Ctx.KS`). -/
   KSreads : BitVec 64 → Prop
@@ -113,7 +113,7 @@ structure Ctx [Kraken.Labels] where
 
 namespace Ctx
 
-variable [Kraken.Labels] (c : Ctx)
+variable [Host] (c : Ctx)
 
 /-- RSP in the body: the entry's less the six pushes and the 2392 bytes of locals. -/
 def R : BitVec 64 := rspOf c.m0 - 2440#64

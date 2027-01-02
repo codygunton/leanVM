@@ -114,7 +114,7 @@ end
 
 /-! ## The leaves' conditions -/
 
-theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
+theorem cA_spec [Host] {env : Env} {b : Bool} (h : cA.eval env = b) :
     b = decide ((env.vars 4).toNat ≤ (env.vars 5).toNat) := by
   subst h
   simp only [cA, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
@@ -132,7 +132,7 @@ theorem ite01 (c : Bool) :
       if c = true then 1#8 else 0#8 := by
   cases c <;> rfl
 
-theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
+theorem cZ_spec [Host] {env : Env} {b : Bool} (h : cZ.eval env = b) :
     b = (!decide (env.vars 22 = 0) && decide ((env.vars 21).setWidth 32 = 0)) := by
   subst h
   have e1 : zA.eval env = decide (env.vars 22 = 0) := by
@@ -475,7 +475,7 @@ def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat �
     (((g 21).setWidth 32 = 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 22) (reg m0 .rdi).toNat ∧
         (g 22).toNat % (reg m0 .rsi).toNat = 0 ∧
         σ1.live = (g 22, (reg m0 .rdi).toNat) :: σ0.live) ∨
-      ((g 21).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live))
+      ((g 21).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live ∧ Host.refuses))
 
 /-- After `memset`: DF clear, the hole as at the entry, the block (ghost 22) handed out, aligned,
 live and zero. -/
@@ -489,7 +489,7 @@ def Post2P (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat 
 def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∃ σ', Allocated rt S σ0 σ' m0 st.data (reg st.data .rax) (reg m0 .rdi).toNat
-      (fun p ↦ p.toNat % (reg m0 .rsi).toNat = 0) ∧
+      (fun p ↦ p.toNat % (reg m0 .rsi).toNat = 0) Host.refuses ∧
       (reg st.data .rax ≠ 0 →
         BytesAt st.data.dmem (reg st.data .rax) (List.replicate (reg m0 .rdi).toNat 0))) ∧
     st.data.df = false
@@ -499,7 +499,7 @@ from `m`'s only on the scratch stack, and which left the hole alone. -/
 theorem allocated_of_scratch {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 64} {n : Nat}
     {A A' : BitVec 64 → Prop} (hw : SameOutside m.dmem d.dmem (scratch m S))
     (hr : rspOf d = rspOf m) (hs : Saved m d) (hhk : HoleKept m d)
-    (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A) : Allocated rt S σ σ' m m' p n A' := by
+    (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A Host.refuses) : Allocated rt S σ σ' m m' p n A' Host.refuses := by
   obtain ⟨⟨hsv, hinv, hla, hso, hown, hgs⟩, hres, hhk'⟩ := h
   have hsc : scratch d S = scratch m S := ProverX64V3Clmul.Runtime.scratch_congr hr
   have hk := hs.2
@@ -734,7 +734,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hms
     have hcz := (cZ_spec hz).symm
     rw [hv22, hv21] at hcz
     have hrax : reg st'.data .rax = 0 := hm.regs .rax (.lit 0) rfl
-    have hl : σ1.live = σ0.live := by
+    have hl : σ1.live = σ0.live ∧ Host.refuses := by
       rcases hcase with ⟨h0, -, -, hl⟩ | ⟨-, hl⟩
       · have hne : g 22 ≠ 0 := (hla1.2.2 _ (by rw [hl]; exact List.mem_cons_self ..)).2.2.1
         rw [decide_eq_false hne, decide_eq_true h0] at hcz

@@ -26,9 +26,9 @@ open ProverAsm.Model.Execute (Op maxCells)
 /-! ## The cells' arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env} {fp : Nat}
+variable [Host] {env : Env} {fp : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two `u32` fields side by side: the 8 bytes from `a` hold `y + 2^32 z`. -/
 theorem word8_of_halves {d : DataMem} {a : BitVec 64} {v y z : Nat} (hv : WordAt d a 8 v)
     (hy : WordAt d a 4 y) (hz : WordAt d (a + 4#64) 4 z) : v = y + 2 ^ 32 * z := by

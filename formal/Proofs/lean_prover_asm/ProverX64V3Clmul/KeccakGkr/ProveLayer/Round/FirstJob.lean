@@ -72,7 +72,7 @@ def firstSP (a : LayerArgs) (x : LayerState) (padsW : Array WRow) : PassModel :=
 abbrev firstPM (a : LayerArgs) (d : Nat) (x : LayerState) (padsW : Array WRow) (V : WitLayer.WitV) : PassModel := (firstSW a d x V).pass (firstSP a x padsW)
 
 /-- **Where a byte that the pass reads is.** -/
-def FirstAt [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (cw eb : BitVec 64) (q : BitVec 64) : Prop :=
+def FirstAt [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (cw eb : BitVec 64) (q : BitVec 64) : Prop :=
   (∃ o n, okFr ProveLayer.tabK o n = true ∧ InRange (lf m0 o) n q) ∨ BlB (firstBl a P cw eb) q ∨ InRange a.pads.1 (8 * a.pads.2) q ∨ RoB (a.call rt S m0) q
 
 /-- The bytes that the claims write: the slots and the table. -/
@@ -116,7 +116,7 @@ theorem first_groups (hP : 5 ≤ packLog a.steps) (hlen : a.claim.point.length =
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {a : LayerArgs} {d : Nat} {m0 : MachineData} {P : Ptrs3} {x : LayerState} {cw eb sl : BitVec 64} {V : WitLayer.WitV} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {d : Nat} {m0 : MachineData} {P : Ptrs3} {x : LayerState} {cw eb sl : BitVec 64} {V : WitLayer.WitV} {q : BitVec 64}
 
 /-- **Where a byte that the pass reads is.** -/
 theorem firstRd_at (he : LEntry (a.call rt S m0)) (F : ImgFree (a.call rt S m0)) (N : Nums (a.call rt S m0) (packLog a.steps) d) (W : WitM (a.call rt S m0) (packLog a.steps) V) (hz : a.pads.2 = 9600) (hr : (roundsOf a d).length = 2)

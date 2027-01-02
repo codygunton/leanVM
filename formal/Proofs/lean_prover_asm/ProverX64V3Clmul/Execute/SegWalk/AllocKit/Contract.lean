@@ -94,7 +94,7 @@ def DynAt (d : DataMem) (q : BitVec 64) (ptr size : Nat) : Prop :=
 /-- **`n` bytes at `a` a handler only reads**, as the hint's (`HintOk`): data memory that does not
 wrap, not the runtime's, apart from the frame, the segment, its pages and blocks, `TABLE`, its
 blocks and the stack. -/
-structure ReadOk [Kraken.Labels] (c : HCtx) (a : BitVec 64) (n : Nat) : Prop where
+structure ReadOk [Host] (c : HCtx) (a : BitVec 64) (n : Nat) : Prop where
   mapped : Mapped c.m0.dmem a n
   noWrap : NoWrap a n
   notOwned : NotOwned c.σ [(a, n)]
@@ -106,7 +106,7 @@ structure ReadOk [Kraken.Labels] (c : HCtx) (a : BitVec 64) (n : Nat) : Prop whe
 /-- **`AllocArm { ptr, sel, sizes }` at the hint `c.q`** (`WalkMem.allocArmFields`: `ptr`, `sel`,
 the sizes' slice), the sizes' bytes (`WalkMem.hintRefs`) only read when there are any (an empty
 slice's pointer may dangle: the code bounds-checks and never reads it). -/
-def ArmAt [Kraken.Labels] (c : HCtx) (ptr sel : Nat) (sizes : List Nat) : Prop :=
+def ArmAt [Host] (c : HCtx) (ptr sel : Nat) (sizes : List Nat) : Prop :=
   WalkMem.allocArmFields c.m0.dmem c.q ptr sel sizes ∧
     ∀ p : BitVec 64, WordAt c.m0.dmem (c.q + 24#64) 8 p.toNat → 0 < sizes.length →
       ReadOk c p (4 * sizes.length)
@@ -144,7 +144,7 @@ def FramesSpec [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (ptr size stop nf : Nat
 /-- **What each handler's proof assumes at its entry**: `HandlerPre`, the program and the pc's
 other copies (`HintLocals2`, which the error paths' `ExecError::new` reads), `next_free` at
 `524(%rsp)`. -/
-structure Pre [Kraken.Labels] (c : HCtx) (nf : Nat) : Prop extends HandlerPre c where
+structure Pre [Host] (c : HCtx) (nf : Nat) : Prop extends HandlerPre c where
   locals2 : HintLocals2 c.m0.dmem c.R c.prog c.pc
   nfW : WordAt c.m0.dmem (c.R + 524#64) 4 nf
 

@@ -59,7 +59,7 @@ theorem relE {σ0 : RtState} {cbl : List HeapBlock} {m0 : MachineData} {a : BitV
   h.elim (fun h => .inl (.inl h)) fun h => h.elim .inr fun h => .inl (.inr h)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The hole as at the entry `m0`, in data memory `d`: `HoleKept m0` on `d`. -/
 def HoleIn (m0 : MachineData) (d : DataMem) : Prop :=
@@ -112,7 +112,7 @@ theorem inRange_self {b : BitVec 64} {n i : Nat} (hnw : NoWrap b n) (hi : i < n)
   omega
 
 /-- Live blocks with positive sizes, pairwise apart, are distinct. -/
-theorem live_nodup [Kraken.Labels] {σ : RtState} {d : DataMem} (h : LiveApart σ d) :
+theorem live_nodup [Host] {σ : RtState} {d : DataMem} (h : LiveApart σ d) :
     σ.live.Nodup := by
   refine List.Pairwise.imp_of_mem (fun {a b} ha _ hab he => ?_) h.2.1
   subst he
@@ -121,7 +121,7 @@ theorem live_nodup [Kraken.Labels] {σ : RtState} {d : DataMem} (h : LiveApart �
   omega
 
 /-- A byte of a live block is in no other live block. -/
-theorem live_other [Kraken.Labels] {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b c : HeapBlock}
+theorem live_other [Host] {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b c : HeapBlock}
     (hb : b ∈ σ.live) (hc : c ∈ σ.live) (hne : b ≠ c) {i : Nat} (hi : i < b.2) :
     ¬InRange c.1 c.2 (b.1 + BitVec.ofNat 64 i) := fun hin =>
   apart_contra (h.2.2 b hb).2.1 (h.2.2 c hc).2.1 (pairwise_apart h.2.1 hb hc hne)
@@ -274,7 +274,7 @@ theorem safe_out_fp {σ : RtState}
 
 omit [Host] in
 /-- `GPowTablesMem` for a larger set of live blocks. -/
-theorem gPowTablesMem_mono [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : DataMem}
+theorem gPowTablesMem_mono [Host] {L L' : BitVec 64 × Nat → Prop} {d : DataMem}
     (h : GPowTablesMem L d) (hl : ∀ b ∈ gPowBlocks d, L b → L' b) : GPowTablesMem L' d := by
   unfold GPowTablesMem at h ⊢
   obtain ⟨hmap, hnw, hal, hst⟩ := h

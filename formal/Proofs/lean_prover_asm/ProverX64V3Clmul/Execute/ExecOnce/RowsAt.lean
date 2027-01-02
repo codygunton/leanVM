@@ -49,9 +49,9 @@ variable [Host] {t' : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x :
 
 /-- `start`'s contract on the execution `t'`, from the library that may refuse. -/
 theorem startOnTrace_of_file {So : Nat} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf gPowTablesLabel ≠ 0) (hL : HrkLibc Q b.rt.budget eno V)
-    (himg : CallImage proveImageAll b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f ProverAsm.Statement.X64.proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t') :
+    (himg : CallImage proveImageAll b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f ProverAsm.Statement.X64.proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) :
     StartOnTrace t' (StartRefusedAt b V eno t') shimRepr b tb x R :=
-  fun _ hR hA _ hat hpre K ↦ .done _ (start_later_of_file hl B hT0 hL himg hT hF ht (fun k _ h ↦ hA k h) hR hat hpre K)
+  fun _ hR hA _ hat hpre K ↦ .done _ (start_later_of_file hl B hT0 hL himg hT hF ht hbase (fun k _ h ↦ hA k h) hR hat hpre K)
 
 /-- **`pool_at_run` on each given execution, where the system may refuse random bytes**: a place `k` with an end of the landed theorem, or with a refusal at its places in `t'`. -/
 theorem pool_at_run_at
@@ -65,7 +65,7 @@ theorem pool_at_run_at
     -- The state at the call, with the input. `M`, `t`: what earlier calls left.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The random bytes: the contracts of the five functions that ask for them, in the place of a contract of `start`. They allow a refusal.
     (hL : HrkLibc Q b.rt.budget eno V)
     -- The file `f` has the statement's read-only tables, and its read-only bytes are in memory at the entry. `hT0`: `TABLES` is not at address 0.
@@ -76,7 +76,7 @@ theorem pool_at_run_at
       ((∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx (t' k)) ∨
         ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
         ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k :=
-  pool_at_run_trace (C₀ := C₀) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht) hex Rp hparts
+  pool_at_run_trace (C₀ := C₀) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht hbase h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht hbase) hex Rp hparts
 
 /-- **`prove_links` on each given execution, where the system may refuse random bytes**: a place `k` with an end of the landed theorem, or with a refusal at its places in `t'`. -/
 theorem prove_links_at
@@ -92,7 +92,7 @@ theorem prove_links_at
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The random bytes: the contracts of the five functions that ask for them, in the place of a contract of `start`. They allow a refusal.
     (hL : HrkLibc Q b.rt.budget eno V)
     -- The file `f` has the statement's read-only tables, and its read-only bytes are in memory at the entry. `hT0`: `TABLES` is not at address 0.
@@ -104,7 +104,7 @@ theorem prove_links_at
         ∃ (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) (h : MachineState) (D : List MachineState) (n : Nat),
             ProverX64V3Clmul.Shim.StartProgram x program ∧ RunCall b.rt tb off S ks x program m c ∧ D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h] <+ ⟨b.m0, Host.addrOf b.k⟩ :: l ∧ Face44 c c.x0 h ∧
             LinkedOn namedLeg false (WayStop b tb off) off (fun _ ↦ True) (⟨b.m0, Host.addrOf b.k⟩ :: l) n c c.x0 (D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h]))) ∨ StartRefusedAt b V eno t' k :=
-  prove_links_trace (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht) hex Rp hparts
+  prove_links_trace (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht hbase h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht hbase) hex Rp hparts
 
 end
 

@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Pool.GPowers (powAcc)
 /-! ## The tests (`Execute.WindowArith`'s, at this code's registers) -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The bit's index `start + width · t + j`. -/
 theorem idxS_eval {x j : Nat} (h9 : env.regs .r9 = BitVec.ofNat 64 x)

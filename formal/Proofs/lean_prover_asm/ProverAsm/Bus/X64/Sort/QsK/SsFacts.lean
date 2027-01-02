@@ -39,7 +39,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (Le : T → T → Prop) (key : T → Nat) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T)
+variable [Host] (Le : T → T → Prop) (key : T → Nat) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T)
   (m0 : MachineData) (σc : RtState) (pre cur : List T)
 
 /-- `cur`'s address. -/

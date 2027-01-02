@@ -321,7 +321,7 @@ end
 are folded from a padding row. -/
 theorem fold_sat (rt : Runtime) {S S' : Nat} (hS : foldFrame + addFrame + S' ≤ S) (hb : rt.budget ≤ S') :
     ∃ (h : Host) (k kA : Nat) (E : PassEnv) (T : FoldEnv) (slots dst : BitVec 64) (W : FoldModel) (P : PassModel) (R : RoundPtrs) (e : DataMem),
-      @Placed h code k ∧ @Placed h KeccakGkr.RoundAdd.code kA ∧ @FoldIn (@instLabelsOfHost h) rt S S' E T slots dst W P R e ∧ P.T = 2 ∧ P.nTasks = 2 ∧ W.fromLive < W.fromM := by
+      @Placed h code k ∧ @Placed h KeccakGkr.RoundAdd.code kA ∧ @FoldIn h rt S S' E T slots dst W P R e ∧ P.T = 2 ∧ P.nTasks = 2 ∧ W.fromLive < W.fromM := by
   obtain ⟨k, hk⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnF) (by simp [fns])
   obtain ⟨kA, hkA⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnR) (by simp [fns])
   exact ⟨host, k, kA, E1, T1, _, _, W1, P1, R1, mem1, hk, hkA, in_1 hS hb, rfl, rfl, by decide⟩

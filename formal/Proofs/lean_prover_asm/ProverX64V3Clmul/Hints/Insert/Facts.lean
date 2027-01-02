@@ -63,7 +63,7 @@ structure InsIn (C : RunCfg) (S : Nat) (m0 : MachineData) : Prop where
 
 /-- **The runtime at a cut**: in a state `σc` with `Q σc`, a `Frame` from the entry, the blocks `bs`
 live, the `Index` data memory and not the runtime's, the hole left alone since the entry. -/
-def RtI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def RtI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (old : List Region) (Q : RtState → Prop) (bs : List Region) (d : MachineData) : Prop :=
   ∃ σc, Q σc ∧ Frame rt σ σc (WrI S m0) (GI m0 old) m0 d ∧ BlocksLive σc d.dmem bs ∧
     NotOwned σc [(aOf m0, indexBytes)] ∧ Mapped d.dmem (aOf m0) indexBytes ∧ HoleKept m0 d
@@ -82,7 +82,7 @@ theorem tagged_tags (t : Index) (x : K) :
 /-- **The probe's table**, at any cut of it: `tc` well formed with room for the key, not holding it,
 in the blocks `hc`, which are apart from the stack and the `Index` and come from the runtime's
 memory, unmapped memory or the old blocks; the slot count in ghost 21, `k` in ghost 22's low half. -/
-structure Ctx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+structure Ctx [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (old : List Region) (Q : RtState → Prop) (hc : IndexHdr) (tc : Index) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
   df : d.df = false
@@ -100,7 +100,7 @@ structure Ctx [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : Mach
   run : RtI rt S σ m0 old Q (hc.blocks tc.slots.size) d
 
 /-- At the probe's start (`tC`): the table `tc`. -/
-def TF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def TF [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (old : List Region) (Q : RtState → Prop) (hc : IndexHdr) (tc : Index) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Ctx rt S σ m0 old Q hc tc g d ∧ IndexAt d.dmem (aOf m0) hc tc
@@ -110,7 +110,7 @@ abbrev hhOf (tc : Index) (m0 : MachineData) : Nat := (home tc.slots.size (xOf m0
 
 /-- **In the probe's loop** (`pC`), `j` slots past the home slot, the first empty slot `D` past it:
 the tag bit set, ghost 26 the slot, ghost 28 the slots' block. -/
-def PF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def PF [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (old : List Region) (Q : RtState → Prop) (hc : IndexHdr) (tc : Index) (j D : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Ctx rt S σ m0 old Q hc tc g d ∧ IndexAt d.dmem (aOf m0) hc (tagged tc (xOf m0)) ∧
@@ -134,7 +134,7 @@ public section
 /-- **The function's own writes** after a run in `Frame`: memory changed only at bytes `X` the
 runtime does not own in `σc` and none of its GOT slots, each the runtime's at the entry, written,
 given or not data memory then. -/
-theorem Frame.step [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W G : BitVec 64 → Prop}
+theorem Frame.step [Host] {rt : Runtime} {σ σc : RtState} {W G : BitVec 64 → Prop}
     {m d d' : MachineData} (h : Frame rt σ σc W G m d) (hk : Kept d.dmem d'.dmem)
     {X : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem X)
     (hX : ∀ p, X p → (σ.own p ∨ W p ∨ G p ∨ (m.dmem.get? p).isNone) ∧ ¬ σc.own p)
@@ -147,7 +147,7 @@ theorem Frame.step [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W G : BitV
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot, hgs.2⟩
 
 /-- **The function's `RtPostRel` at its return.** -/
-theorem post_rel [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m0 m : MachineData} {old : List Region}
+theorem post_rel [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m0 m : MachineData} {old : List Region}
     (hs : SavedRel (RelI σ old) m0 m) (hF : Frame rt σ σ' (WrI S m0) (GI m0 old) m0 m) :
     RtPostRel rt (S + insertFrame) σ σ' (GI m0 old) (InRegions old) m0 m :=
   ⟨saved_rt _ hs fun _ h ↦ h, hF.2⟩

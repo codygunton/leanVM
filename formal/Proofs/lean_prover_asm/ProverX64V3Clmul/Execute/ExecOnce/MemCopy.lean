@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Hints (GPowHdr GPowAt)
 @[expose] public section
 
 /-- **At 1070**: `GPow::new(u)` at `base + 1544`, in the blocks `h`. -/
-structure PGm [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
+structure PGm [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (u : Nat)
     (h : GPowHdr) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 (h.blocks (ProverAsm.Model.Hints.GPow.new u) ++ bl) M g d where
   gp : GPowAt d.dmem (c.fr.base + BitVec.ofNat 64 1544) h (ProverAsm.Model.Hints.GPow.new u)

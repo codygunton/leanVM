@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem keyNext_eval {node x : Sym} {b : BitVec 64} {X : Nat} (hb : node.eval env = b)
     (hx : (x.eval env).toNat = X) : (keyNext node x).eval env = off b (8 + 24 * X) := by
@@ -39,7 +39,7 @@ theorem keyNext_eval {node x : Sym} {b : BitVec 64} {X : Nat} (hb : node.eval en
   rw [three_of, hx]
   exact key_off b X
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `decq` of the entries left, `c ≥ 1` of them. -/
 theorem sub_one {x : BitVec 64} {c : Nat} (hx : x = BitVec.ofNat 64 c) (h1 : 1 ≤ c) (hc : c < 2 ^ 64) :
     BinOp.apply .sub .W64 x (BitVec.ofNat 64 1) = BitVec.ofNat 64 (c - 1) := by

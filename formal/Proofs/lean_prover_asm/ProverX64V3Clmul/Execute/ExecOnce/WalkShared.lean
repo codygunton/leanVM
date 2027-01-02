@@ -30,7 +30,7 @@ open LeanVM.Semantics (LeanIsaProgram)
 public section
 
 /-- `TABLE`'s bytes after a call that may build it: the old ones, or those of the blocks that it built. -/
-theorem tableMem_step [Kraken.Labels] {t t' : Option GPowHdr} (h : TableStep t t') {p : BitVec 64} (hp : TableMem t' p) : TableMem t p ∨ InRegions (tableNew t t') p := by
+theorem tableMem_step [Host] {t t' : Option GPowHdr} (h : TableStep t t') {p : BitVec 64} (hp : TableMem t' p) : TableMem t p ∨ InRegions (tableNew t t') p := by
   rcases hp with hp | ⟨g, rfl, hp⟩
   · exact .inl (.inl hp)
   · cases t with
@@ -40,7 +40,7 @@ theorem tableMem_step [Kraken.Labels] {t t' : Option GPowHdr} (h : TableStep t t
         cases this
         exact hp⟩)
 
-theorem tableMem_mono [Kraken.Labels] {t t' : Option GPowHdr} (h : TableStep t t') {p : BitVec 64} (hp : TableMem t p) : TableMem t' p := by
+theorem tableMem_mono [Host] {t t' : Option GPowHdr} (h : TableStep t t') {p : BitVec 64} (hp : TableMem t p) : TableMem t' p := by
   rcases hp with hp | ⟨g, rfl, hp⟩
   · exact .inl hp
   · rw [h rfl]

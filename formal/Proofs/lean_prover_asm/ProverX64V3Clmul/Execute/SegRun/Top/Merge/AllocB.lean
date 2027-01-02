@@ -49,7 +49,7 @@ public section
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `run.steps + r.steps`: the `Run`'s word `264` (region `4`) plus output `j`'s (region `13`). -/
 @[expose] def stepsSum : Sym := .bin .add .W64 (.load 13 264 8) (.load 4 264 8)
@@ -153,7 +153,7 @@ theorem steps_allocB (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wa
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ (st2 : MachineState) (σ' : RtState) (al : BitVec 64 → Prop),
       Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' st1.data st2.data (reg st2.data .rax)
-        (8 * (g 52).toNat) al →
+        (8 * (g 52).toNat) al Host.refuses →
       (reg st2.data .rax = 0 ∧ Sofar c σ' lv tb st2.data.dmem ∨
         reg st2.data .rax ≠ 0 ∧
           Sofar c σ' ((reg st2.data .rax, 8 * (g 52).toNat) :: lv) tb st2.data.dmem) →
@@ -310,7 +310,7 @@ theorem allocB_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineD
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB P g st c.rel) {σ : RtState}
     {lv : List Region} {tb : Option GPowHdr} (hso : Sofar c σ lv tb st.data.dmem)
-    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
+    {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st') (hnull : g 73 = 0 → Host.refuses)
     (k16 : ∀ st' : MachineState, 17 ≤ (g 52).toNat → g 73 ≠ 0 →
       Match (cAllocB.envAt c.k g st.data) wAllocB.S1 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocB.envAt c.k g st.data) []) →
@@ -336,11 +336,12 @@ theorem allocB_step (hp : Placed code c.k) {P : (Nat → BitVec 64) → MachineD
     fun hk hc ↦ cond_ge hk hc
   obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop5086_ok
   refine At2.walk hp hA wAllocB ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `5086`: `B` null, a stop entry
     exact (stop_leaf_frame hp hA rfl hso hm wAllocB_rsp0 hw hs ⟨hl, _, h1, .inl rfl⟩
-      (fun h ↦ absurd (h1.symm.trans h) (by simp)) hpc).mono fun _ h ↦ hR _ h
+      (fun h ↦ absurd (h1.symm.trans h) (by simp)) hpc
+      (hnull ((cond_nz hc.1).mpr rfl))).mono fun _ h ↦ hR _ h
   · -- `2363` (`cVecB16`): `len ≥ 17`
     exact k16 st' ((hge (by norm_num) hc.1).mpr rfl) (hnz hc.2.2.1 rfl) hm
       (hm.sameOutside_within hA.wf wAllocB_within.1) hpc

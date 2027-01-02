@@ -101,7 +101,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A hint's `u32` field** (ghost `j`). -/
 theorem u32_eval {j v : Nat} (h : env.vars j = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :

@@ -40,14 +40,14 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **At `R1`**: the machine after `read(ac)` on its segment, its result at `2456(%rsp)`, the
 cells `ad`, `af` in the ghosts `41`, `42`. -/
-def Q1 [Kraken.Labels] (r : RC) (ac ad af : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q1 [Host] (r : RC) (ac ad af : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ h tb, r.Seg σ h (r.s.read ac).2.2 tb d) ∧
     Reads.ReadOut (r.s.read ac) (r.c.R + BitVec.ofNat 64 2456) d ∧
     ((g 41).setWidth 32).toNat = ad ∧ ((g 42).setWidth 32).toNat = af
 
 /-- **At `R2`**: the machine after `read(ad)` on `s1`, its result at `2528(%rsp)`, `af` in the
 ghost `42`, `c` in the ghost `43`, its count `kc` in `46`. -/
-def Q2 [Kraken.Labels] (r : RC) (s1 : SegMem GPow) (ad af : Nat) (cv : K) (kc : Nat)
+def Q2 [Host] (r : RC) (s1 : SegMem GPow) (ad af : Nat) (cv : K) (kc : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ h tb, r.Seg σ h (s1.read ad).2.2 tb d) ∧
     Reads.ReadOut (s1.read ad) (r.c.R + BitVec.ofNat 64 2528) d ∧
@@ -56,7 +56,7 @@ def Q2 [Kraken.Labels] (r : RC) (s1 : SegMem GPow) (ad af : Nat) (cv : K) (kc : 
 
 /-- **At `R3`**: the machine after `read(af)` on `s2`, its result at `2600(%rsp)`, `c`, `d` in the
 ghosts `43`, `44`, their counts in `46`, `47`. -/
-def Q3 [Kraken.Labels] (r : RC) (s2 : SegMem GPow) (af : Nat) (cv dv : K) (kc kd : Nat)
+def Q3 [Host] (r : RC) (s2 : SegMem GPow) (af : Nat) (cv dv : K) (kc kd : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ h tb, r.Seg σ h (s2.read af).2.2 tb d) ∧
     Reads.ReadOut (s2.read af) (r.c.R + BitVec.ofNat 64 2600) d ∧
@@ -91,14 +91,14 @@ theorem lane_lt (v : K) : v.lane.toNat < 2 ^ 64 := v.lane.toBitVec.isLt
 
 omit [Host] in
 /-- **A ghost after a call** that `σ` does not name: the cut's. -/
-theorem gC_var [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat}
+theorem gC_var [Host] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat}
     (h : σ.lookup j = none) : gC σ [] [] env d j = env.vars j := by
   rw [gC_gok σ [] [] env d j rfl]
   simp [sv, h, Sym.eval]
 
 omit [Host] in
 /-- **A ghost after a call** that `σ` sets to `v`. -/
-theorem gC_set [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat}
+theorem gC_set [Host] {σ : List (Nat × Sym)} {env : Env} {d : MachineData} {j : Nat}
     {v : Sym} (h : σ.lookup j = some v) : gC σ [] [] env d j = v.eval env := by
   rw [gC_gok σ [] [] env d j rfl]
   simp [sv, h]

@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **`driftsort_main`'s precondition** (`DriftsortSpec`'s). -/
-def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (sp c : BitVec 64)
+def Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (sp c : BitVec 64)
     (m : MachineData) : Prop :=
   SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8 sizes xs sp m ∧
     Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length), (reg m .rdx, 8)] ∧

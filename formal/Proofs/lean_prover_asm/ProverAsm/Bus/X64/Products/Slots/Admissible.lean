@@ -162,7 +162,7 @@ theorem slotGEff_kept (h : OutLocal out outW) (c : Claim) (d : DataMem) :
 
 /-- **The job's invariant reads no byte a claim of a dispatch writes**: the outputs are in `W`, and
 neither the environment's words nor the `tls_index` are. -/
-theorem slot_invFrame [Kraken.Labels] {P : DataMem → Prop} {inputs W : BitVec 64 → Prop}
+theorem slot_invFrame [Host] {P : DataMem → Prop} {inputs W : BitVec 64 → Prop}
     (hW : ∀ i < n, ∀ p, outW i p → W p)
     (hwW : ∀ w ∈ y.words, ∀ i < 8, ¬ W (w.1 + BitVec.ofNat 64 i))
     (htW : ∀ i < 16, ¬ W (addrOf tlsIndex + BitVec.ofNat 64 i)) :

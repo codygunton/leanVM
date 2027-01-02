@@ -40,7 +40,7 @@ abbrev CC.base (c : CC) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 frameSize
 abbrev CC.N (c : CC) : BitVec 64 → Prop := HintNames c.m0.dmem c.ls c.hp
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The empty table's address. -/
 abbrev tblAddr : BitVec 64 := (Kraken.label! emptyTableLabel).toBitVec
@@ -74,7 +74,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {g g' : Nat → BitVec 64} {B : Cut2}
+variable [Host] {c : CC} {g g' : Nat → BitVec 64} {B : Cut2}
 
 theorem BaseG.base (h : BaseG c g) : c.x.Base g := by
   show baseRs.map (fun p ↦ (g p.1, p.2)) = baseList c
@@ -127,7 +127,7 @@ theorem CC.ok (he : c.Entry) : c.x.Ok [] where
     | _ + 6, hb => simp [baseList] at hb
   first := ⟨_, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's windows: its regions from 6 on. -/
 theorem regions_tail {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more) (g : Nat → BitVec 64) {r : Nat} (hr : 6 ≤ r) :
     (B.regions g)[r]? = more[r - 6]?.map fun p ↦ (g p.1, p.2) := by

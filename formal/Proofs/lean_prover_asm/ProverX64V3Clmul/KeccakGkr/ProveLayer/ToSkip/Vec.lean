@@ -25,7 +25,7 @@ open LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- The three regions past the frame. -/
-def tRs [Kraken.Labels] (f : Label) : List (BitVec 64 × Nat) := [((Kraken.label! ".LCPI228_3").toBitVec, 16), ((Kraken.label! ".LCPI228_33").toBitVec, 4), (gotAddr f, 8)]
+def tRs [Host] (f : Label) : List (BitVec 64 × Nat) := [((Kraken.label! ".LCPI228_3").toBitVec, 16), ((Kraken.label! ".LCPI228_33").toBitVec, 4), (gotAddr f, 8)]
 
 /-- The state of a walk. -/
 def tS (f : Label) (known : List (Reg64 × Sym)) (os : List Nat) (vr : List RegMm) : SState :=
@@ -34,7 +34,7 @@ def tS (f : Label) (known : List (Reg64 × Sym)) (os : List Nat) (vr : List RegM
     vregs := vr.map fun r ↦ (r, [.vreg r 0, .vreg r 1]) }
 
 /-- The environment of a walk. -/
-abbrev tE [Kraken.Labels] (c : LCall) (f : Label) (d : MachineData) (ret : BitVec 64) : Env := LEnv d c.dc (tRs f) [1, 2, 3] ret
+abbrev tE [Host] (c : LCall) (f : Label) (d : MachineData) (ret : BitVec 64) : Env := LEnv d c.dc (tRs f) [1, 2, 3] ret
 
 /-- The vector register is zero above its two first words. -/
 def Hi0 (d : MachineData) (r : RegMm) : Prop := ∃ a b, XmmAt d r a b
@@ -47,7 +47,7 @@ theorem one_mem : (".LCPI228_33", [(1 : UInt8), 0, 0, 0]) ∈ proveImageAll.tabl
 
 theorem one_bytes : ∀ i < 4, ([1, 0, 0, 0] : List UInt8)[i]? = some (Sym.byteOf (BitVec.ofNat 64 1) i) := by decide +kernel
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {f : Label}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {f : Label}
 
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.tRegs (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 16#64) (hdf : d.df = false) (hf : f ∈ runtimeSyms) : ∀ e ∈ tRs f, Reg1 c.dc d e := fun e hm ↦ by
   rcases List.mem_cons.mp hm with rfl | hm

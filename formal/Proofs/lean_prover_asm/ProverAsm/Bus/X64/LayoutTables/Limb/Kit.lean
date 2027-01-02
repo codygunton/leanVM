@@ -53,7 +53,7 @@ theorem blkIn21 [Kraken.Labels] {c : Cut2} (h : c.rs.length ≤ 21) (hb0 : c.bor
   omega
 
 /-- **A cut's regions from 21 on are its blocks `bl`, born.** -/
-theorem mk_blkIn21 [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
+theorem mk_blkIn21 [Host] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
     (hborn : ∀ q < bl.length, 21 + q ∈ c.born) (hb21 : ∀ j ∈ c.born, 21 ≤ j) {g : Nat → BitVec 64}
     {L : List (BitVec 64 × Nat)} (hL : ∀ x ∈ bl.map (fun p => (g p.1, p.2)), x ∈ L) : BlkIn 21 c g L := by
   intro j hj' b sz hb
@@ -129,7 +129,7 @@ theorem ult_apply (a b : BitVec 64) : CmpOp.apply .ult .W64 a b = decide (a.toNa
 theorem eq_apply (a b : BitVec 64) : CmpOp.apply .eq .W64 a b = (a == b) := by
   simp [CmpOp.apply, low]
 
-theorem minS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem minS_toNat [Host] (env : Env) (x y : Sym) :
     ((minS x y).eval env).toNat = min (x.eval env).toNat (y.eval env).toNat := by
   show (if (CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) = true then x.eval env else y.eval env).toNat = _
   generalize x.eval env = a
@@ -137,7 +137,7 @@ theorem minS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
   rw [ult_apply]
   by_cases h1 : a.toNat < b.toNat <;> simp [h1] <;> omega
 
-theorem maxS_toNat [Kraken.Labels] (env : Env) (x y : Sym) :
+theorem maxS_toNat [Host] (env : Env) (x y : Sym) :
     ((maxS x y).eval env).toNat = max (x.eval env).toNat (y.eval env).toNat := by
   show (if (!(CmpOp.apply .ult .W64 (x.eval env) (y.eval env)) && !(CmpOp.apply .eq .W64 (x.eval env) (y.eval env)))
     = true then x.eval env else y.eval env).toNat = _

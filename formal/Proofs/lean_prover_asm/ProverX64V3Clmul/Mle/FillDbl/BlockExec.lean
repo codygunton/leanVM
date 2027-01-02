@@ -88,7 +88,7 @@ theorem lookups_out : wG0.S0.vreg .mm3 = some (mkLanes 4 (shufLaneSym spill4 mas
     wG1.S0.vreg .mm3 = some (mkLanes 4 (shufLaneSym spill4 mask1)) ∧
     wG2.S0.vreg .mm4 = some (mkLanes 4 (shufLaneSym spill4 mask2)) ∧
     wG3.S0.vreg .mm4 = some (mkLanes 4 (shufLaneSym spill4 mask3)) := by
-  decide +kernel
+  heavy_decide
 
 theorem block_out : wG4.S0.vreg .mm1 = some spill4 ∧ wG4.S0.vreg .mm5 = some (evenL .mm5) ∧
     wG4.S0.vreg .mm6 = some (evenL .mm6) ∧ wG4.S0.vreg .mm7 = some (evenL .mm7) ∧
@@ -97,16 +97,16 @@ theorem block_out : wG4.S0.vreg .mm1 = some spill4 ∧ wG4.S0.vreg .mm5 = some (
     ProverX64V3Clmul.Pool.GPowers.keepsAll wG4.S0 blockKept = true ∧
     wG4.S0.reg .r9 = some (.bin .add .W64 (.lit 96) (.reg .r9)) ∧
     wG4.S0.reg .r13 = some r13Dec := by
-  decide +kernel
+  heavy_decide
 
 /-- The stores: byte `i < 96` of `lo` is byte `i % 8` of qword `i / 8`, the write `11 - i / 8` of
 the list, and of `hi` the write `23 - i / 8`. -/
 theorem block_writes : ∀ i < 96,
     findWrite 0 i wG4.S0.mem = some ((wG4.S0.mem.getD (11 - i / 8) noWrite).v, i % 8) ∧
     findWrite 1 i wG4.S0.mem = some ((wG4.S0.mem.getD (23 - i / 8) noWrite).v, i % 8) := by
-  decide +kernel
+  heavy_decide
 
-theorem block_written : ∀ w ∈ wG4.S0.mem, w.r < 2 ∧ w.off + w.n ≤ 96 := by decide +kernel
+theorem block_written : ∀ w ∈ wG4.S0.mem, w.r < 2 ∧ w.off + w.n ≤ 96 := by heavy_decide
 
 end
 
@@ -126,7 +126,7 @@ public section
 
 /-- The values the block reads, in the environment: `rk`'s packed limbs (lane `0` of YMM5 to
 YMM10), `lo`'s four entries' limbs (region 0) and the lookups (the variables). -/
-structure BAtoms [Kraken.Labels] (env : Env) (H : ProverAsm.FieldE.F192)
+structure BAtoms [Host] (env : Env) (H : ProverAsm.FieldE.F192)
     (L : Nat → ProverAsm.FieldE.F192) : Prop where
   r5 : lane64 (env.zmms .mm5) 0 = H.c0
   r6 : lane64 (env.zmms .mm6) 0 = H.c1
@@ -182,7 +182,7 @@ macro "block_alg " ha:term:max " [" ids:ident,* "]" : tactic => `(tactic| (
 
 public section
 
-variable [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192} {L : Nat → ProverAsm.FieldE.F192}
+variable [Host] {env : Env} {H : ProverAsm.FieldE.F192} {L : Nat → ProverAsm.FieldE.F192}
 
 set_option linter.unusedSimpArgs false
 

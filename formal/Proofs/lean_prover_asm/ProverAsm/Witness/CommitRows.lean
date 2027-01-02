@@ -38,24 +38,26 @@ attribute [local instance high] instLabelsOfHost
 public section
 
 /-- The runtime's contracts hold those of the C library. -/
-theorem libc_of [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off) :
+theorem libc_of [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off) (hcr : CxaReturnsSpec rt S) :
     CContracts rt S tb := by
   obtain ⟨-, -, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, -⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, hcr⟩
 
 /-- **All premises of the row hold together in a state**, with two threads and the real Merkle sink: the state at the
 commitment's first call of `transform`, on the run from the example state `mC`. The premises here are the host's: the
 pinned code, the contracts of the C library and the runtime, and room in the heap of its `malloc`. -/
 theorem keep_window_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFacts G C) (hT : ThreadFacts C)
     (hP : CodePlaced commitCode) (hR : RuntimeContracts (wrt 64) 64 (jobStack 64) tbP cellW (C scratchDtpoffLabel))
-    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
+    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64)
+    (hcr : CxaReturnsSpec (wrt 64) 64) (hb : (mC G C).fsBase = Host.tp)
+    (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) :
     ∃ m, KeepWindowPremises (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW tbP (scW C) (zs 1024)
       (mC G C) m := by
   have hC := CommitCode.of_placed hP
   obtain ⟨kt, hkt⟩ := hC.transform
   obtain ⟨k, hp, hrun⟩ := commit_call_twoTo (fun _ _ _ h =>
-    (h.alloc Once.boxCalls_exits).elim ProverX64V3Clmul.Runtime.AllocAbort.of_alloc fun h => .of_raw h.1 h.2) hF hT hP hR.1.1 (libc_of hR.1) hroom
-  obtain ⟨st, -, hret, hcall, -⟩ := ProverAsm.Runtime.LibcWitness.SetupRun.reached hrun
+    let ⟨h1, hr⟩ := h.alloc Once.boxCalls_exits; h1.elim (fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_alloc h hr) fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_raw h.1 h.2 hr) hF hT hP hR.1.1 (libc_of hR.1 hcr) hroom
+  obtain ⟨st, -, hret, hcall, -⟩ := ProverAsm.Runtime.LibcWitness.SetupRun.reached hb hlive hrun
   exact ⟨st.data, k, kt, _, _, _, _, hp, tb_eq.symm,
     transform_parts hC hkt hR rfl hbc (Nat.le_refl _), hret, hcall⟩
 
@@ -75,9 +77,11 @@ theorem entry_of_window [Host] {rt : Runtime} {Sr Ss lanes : Nat} {σ0 : RtState
 are the host's, as in `keep_window_premises_two`. -/
 theorem first_data_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFacts G C) (hT : ThreadFacts C)
     (hP : CodePlaced commitCode) (hR : RuntimeContracts (wrt 64) 64 (jobStack 64) tbP cellW (C scratchDtpoffLabel))
-    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
+    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64)
+    (hcr : CxaReturnsSpec (wrt 64) 64) (hb : (mC G C).fsBase = Host.tp)
+    (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) :
     ∃ (c : Call) (k Sc St Sg Sm : Nat), c.exe = Host.exe ∧ c.Parts (sinkStack 64) k Sc St Sg Sm ∧ c.Entry c.inTask := by
-  obtain ⟨m, h⟩ := keep_window_premises_two hF hT hP hR hbc hroom
+  obtain ⟨m, h⟩ := keep_window_premises_two hF hT hP hR hbc hroom hcr hb hlive
   obtain ⟨c, k, Sc, St, Sg, Sm, -, h1, h2, h3⟩ := entry_of_window h
   exact ⟨c, k, Sc, St, Sg, Sm, h1, h2, h3⟩
 
@@ -85,13 +89,15 @@ theorem first_data_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFac
 call of `transform`. The premises here are the host's, as in `keep_window_premises_two`. -/
 theorem deep_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFacts G C) (hT : ThreadFacts C)
     (hP : CodePlaced commitCode) (hR : RuntimeContracts (wrt 64) 64 (jobStack 64) tbP cellW (C scratchDtpoffLabel))
-    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
+    (hbc : BcmpSpecDf 64) (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64)
+    (hcr : CxaReturnsSpec (wrt 64) 64) (hb : (mC G C).fsBase = Host.tp)
+    (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) :
     ∃ (c : Call) (Ss k Sc St Sg Sr : Nat) (σ0 : RtState) (sc0 : Scratches) (mCommit : MachineData) (msg : List K)
       (b w : Nat) (buf : BitVec 64) (pin : JPins), DeepPremises c Ss k Sc St Sg Sr σ0 sc0 mCommit msg b w buf pin ∧
         Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨ c.AtM k c.inTask c842 (fun _ => True) st)
           ⟨c.m0, Host.addrOf k⟩ := by
   obtain ⟨m, _, kt, Sc, St, Sg, Sm, -, htb, H, -, b, w, buf, σ, lines, cx, pin, a, -, -, -, -, -, hsink, hst, hC, hfr,
-    hP⟩ := keep_window_premises_two hF hT hP hR hbc hroom
+    hP⟩ := keep_window_premises_two hF hT hP hR hbc hroom hcr hb hlive
   obtain ⟨-, -, -, -, -, hD, -, hI, ⟨Ss', hpre⟩, -, hm⟩ := id hP
   let c : Call := ⟨wrt 64, Host.exe, transformStack 64, Ss', σ, 2, pE, wE, cellW, { scW C with lines := lines },
     keepArgs (mC G C) (zs 1024) b w buf, readJobP cx sT 2 (scW C) 4 (mC G C) (zs 1024) pin a, readJ (mC G C) 4 pin,

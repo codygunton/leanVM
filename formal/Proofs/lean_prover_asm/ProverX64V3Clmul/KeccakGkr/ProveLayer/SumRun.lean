@@ -35,7 +35,7 @@ def mixW (u v : ℕ → F192Unreduced) (n i : Nat) : Nat := if i < n then uW u i
 def restB (E : PartEnv) (M : PartModel) (T : Nat) (d0 : DataMem) (w : Nat) : List Region := (List.range' w (T - w)).flatMap fun i ↦ (partSlot E M).slots.H i d0
 
 /-- The frame's words that the code after the sums reads. -/
-def Wsm [Kraken.Labels] (c : LCall) (P : Nat) (rounds wt ob sb q : BitVec 64) : List (Nat × BitVec 64) :=
+def Wsm [Host] (c : LCall) (P : Nat) (rounds wt ob sb q : BitVec 64) : List (Nat × BitVec 64) :=
   [(208, BitVec.ofNat 64 c.X.T), (272, q), (5328, 24#64), (5336, ob), (5352, 24#64), (5360, sb), (2448, BitVec.ofNat 64 (c.tk P)), (2456, wt)] ++ (W1239 c P rounds 0).eraseIdx 3
 
 /-- **In the loop over the slots**, at directive `i`: the slots before `w` are added up and freed, R14 is at slot `w'`. The memory `d0` is the loop's start's. -/
@@ -62,8 +62,7 @@ theorem bz_eq (x : BitVec 64) : BinOp.apply .bzhi .W64 (BitVec.ofNat 64 11529215
 section
 variable [Host] {k S : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {s st : MachineState} {tot sm : BitVec 64} {u v : ℕ → F192Unreduced}
 
-omit [Host] in
-theorem words_of [Kraken.Labels] {d : DataMem} {b : BitVec 64} {n : Nat} {f : Nat → Nat} (h : Arr 8 d b n f) (hf : ∀ i, f i < 2 ^ 64) {a : Nat} (ha : a + 24 ≤ n) {env : Env} {r g : Nat} (hr : env.base r = b + BitVec.ofNat 64 (8 * a))
+theorem words_of {d : DataMem} {b : BitVec 64} {n : Nat} {f : Nat → Nat} (h : Arr 8 d b n f) (hf : ∀ i, f i < 2 ^ 64) {a : Nat} (ha : a + 24 ≤ n) {env : Env} {r g : Nat} (hr : env.base r = b + BitVec.ofNat 64 (8 * a))
     (hv : ∀ i < 24, env.vars (g + i) = BitVec.ofNat 64 (f (a + i))) :
     AllOf (fun w : Write ↦ WordAt d (env.base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval env).toNat) ((List.range 24).map fun i ↦ (⟨r, 8 * i, 8, .var (g + i)⟩ : Write)) :=
   NativeRustcX64.Sym.Cfg.allOf_of_forall fun w hw ↦ by

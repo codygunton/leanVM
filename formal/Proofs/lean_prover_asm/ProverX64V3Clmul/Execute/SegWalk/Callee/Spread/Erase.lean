@@ -59,7 +59,7 @@ theorem blocks_erase {g : HashTable.RawTable UInt32 (Vector UInt8 28)}
   rw [hs]
   omega
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h h' : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h h' : SegHdrs}
   {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
@@ -131,7 +131,7 @@ theorem SegHeld.shrink (H : SegHeld σ d sa h s pg pgt ga n gh tb) {mb : List Re
     vtable := fun r hr ↦ H.vtable r (sub r hr)
     vtableOff := H.vtableOff }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The links' table with a full bucket has buckets. -/
 theorem mask_ne_of_full {a ctrl : BitVec 64} {t : LinkT}
     (hg : GenTableAt 32 HashTable.enc32 HashTable.foldHash32 UInt32.toNat d a ctrl t) {I : Nat}
@@ -143,7 +143,7 @@ theorem mask_ne_of_full {a ctrl : BitVec 64} {t : LinkT}
   rw [he] at hf
   exact absurd hf (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A table with buckets: its block, one of the segment's. -/
 theorem tableBlk_mem (hm0 : h.x.links.mask ≠ 0) : tableBlk h ∈ h.blocks := by
   have hblk : HashTable.block 32 h.x.linkCtrl h.x.links.mask = [tableBlk h] := by

@@ -149,9 +149,9 @@ theorem pm_step (hp : Placed code k) (C : Ctx rt S fsz 24 σ0 (ros T N words m0)
   obtain ⟨h8, hm8, h16, hlt⟩ := I.length
   have g8 : g 8 = BitVec.ofNat 64 len := (hA.fixed.regs .r8).trans h8
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
       rw [show reg st'.data .rdi = 8 from hm.regs .rdi _ rdiPm]
-      decide⟩)), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+      decide⟩, hal.1 ((zero_test (.var 29) hc.1).mp rfl)⟩), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h29 : g 29 ≠ 0 := fun h ↦ absurd ((zero_test (.var 29) hc.1).mpr h) (by decide)
   have hbl : mal (g 29) (24 * len) = blk len g := by rw [mal, ite_eq_right h29, blk]
   have hs : sameLow (σPm wPm.S1) := gPm.1
@@ -163,7 +163,7 @@ theorem pm_step (hp : Placed code k) (C : Ctx rt S fsz 24 σ0 (ros T N words m0)
     have hbe : blk len (gOf (σPm wPm.S1) (pm.envAt k g st.data)) = blk len g := by rw [blk, blk, h29']
     rw [← hbe] at H' ⊢
     have hL : PZ8 len 0 (gOf (σPm wPm.S1) (pm.envAt k g st.data)) st'.data.dmem := by
-      refine ⟨⟨arr_nil (by rw [h29']; exact h29) (by rw [h29']; exact hal h29) _, ?_⟩, rfl, by omega, ?_, ?_⟩
+      refine ⟨⟨arr_nil (by rw [h29']; exact h29) (by rw [h29']; exact hal.2 h29) _, ?_⟩, rfl, by omega, ?_, ?_⟩
       · rw [h29']
         exact (BitVec.add_zero _).symm
       · show ((wPm.S1.reg .rcx).getD (.lit 0)).eval _ = _

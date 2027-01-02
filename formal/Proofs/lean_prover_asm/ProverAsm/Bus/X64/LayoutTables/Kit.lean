@@ -40,7 +40,7 @@ theorem rsp_sub {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) :
 
 /-- **Tables a callee's frame leaves alone**: at `m'`, `n` bytes further down the stack, with the tables' bytes as
 at `m`, the tables are apart from `S'` bytes of stack when `S' + n ≤ S`. -/
-theorem tablesAt_below [Kraken.Labels] {m m' : MachineData} {S S' n : Nat} {ts : List (Label × List UInt8)}
+theorem tablesAt_below [Host] {m m' : MachineData} {S S' n : Nat} {ts : List (Label × List UInt8)}
     (h : Statement.TablesAt m S ts) (hS : S ≤ (rspOf m).toNat) (hn : S' + n ≤ S)
     (hrsp : rspOf m' = rspOf m - BitVec.ofNat 64 n)
     (hb : ∀ t ∈ ts, ∀ i < t.2.length, m'.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) =
@@ -184,7 +184,7 @@ theorem UsizeAt.of_eq {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d 
     exact h.2 i hi⟩
 
 /-- A word of a region the leaf's writes give. -/
-theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem word_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S.mem = some (v, t)) :
     ∀ t < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 t) =
@@ -316,7 +316,7 @@ theorem ofNat_toNat (u : UInt64) : BitVec.ofNat 64 u.toNat = u.toBitVec := by
   simp
 
 /-- **The environment's load of a word's bytes** is the word. -/
-theorem load_of_bytes [Kraken.Labels] {env : Env} {r off : Nat} {x : BitVec 64}
+theorem load_of_bytes [Host] {env : Env} {r off : Nat} {x : BitVec 64}
     (h : ∀ i < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 off + BitVec.ofNat 64 i) = some (byteOf x i)) :
     env.load r off 8 = x := by
   unfold Env.load
@@ -334,7 +334,7 @@ theorem load_of_bytes [Kraken.Labels] {env : Env} {r off : Nat} {x : BitVec 64}
   simp [Nat.mod_eq_of_lt x.isLt]
 
 /-- **A limb's load**: limb `j` of the `E` at region `r`'s base. -/
-theorem load_limb [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : E} (hb : env.base r = a)
+theorem load_limb [Host] {env : Env} {r : Nat} {a : BitVec 64} {x : E} (hb : env.base r = a)
     (hx : EsAt env.mem0 a [x]) (j : Fin 3) : env.load r (8 * j.val) 8 = (x.limb j).lane.toBitVec := by
   rw [← ofNat_toNat]
   refine load_of_bytes fun i hi => ?_
@@ -342,7 +342,7 @@ theorem load_limb [Kraken.Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : E} 
   exact bytes_of_usizeAt (esAt_limb hx j) i hi
 
 /-- A stored limb: its eight bytes at offset `8j` of region `r`, at `a`. -/
-theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : MachineData}
+theorem limb_at [Host] {env : Env} {a : BitVec 64} {Sy : SState} {d : MachineData}
     (hm : Match env Sy d) {r : Nat} (hr1 : env.regions[r]? = some (a, 24)) {j : Fin 3} {v : Sym}
     {w : BitVec 64} (hw : ∀ t < 8, findWrite r (8 * j.val + t) Sy.mem = some (v, t)) (hv : v.eval env = w) :
     UsizeAt d.dmem (a + BitVec.ofNat 64 (8 * j.val)) w.toNat := by
@@ -355,7 +355,7 @@ theorem limb_at [Kraken.Labels] {env : Env} {a : BitVec 64} {Sy : SState} {d : M
 data memory then, the hole left alone since the entry (`HoleKept`: every runtime call the code
 made left it alone), and the threads those of the entry. A structure, so that `.1`, `.2` and a pattern of the first two
 fields read the first two facts. -/
-structure RtOk [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure RtOk [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (d : MachineData) : Prop where
   rtAt : RtAt rt σ d.dmem
   own : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a
@@ -433,7 +433,7 @@ theorem known_usize (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d' : M
 
 end
 
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {σ0 σ : RtState} {m0 d d' : MachineData}
 
 /-- `RtOk` across writes, keeping data memory and the hole, to bytes neither the runtime's nor its GOT slots'. -/
 theorem RtOk.frame (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
@@ -469,14 +469,14 @@ theorem holeKept_of_match {env : Env} {Sy : SState} {d d' : MachineData} (hm : M
   · rw [hm.outside p fun r b sz hb hc => hin ⟨r, b, sz, hb, hc⟩, he]
     exact hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A change of bytes that were data memory at the entry leaves the hole alone**: a callee writing the frame
 and its scratch stack. -/
 theorem holeKept_of_entry {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R) (hk0 : Kept m0.dmem d.dmem)
     (hR : ∀ a, R a → (m0.dmem.get? a).isSome) : HoleKept d d' :=
   HoleKept.of_sameOutside hs fun a h => hk0 a (hR a h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `holeKept_of_entry` in a function that has called the runtime: the bytes are not the runtime's. -/
 theorem holeKept_of_entry_rt {R Rel : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk0 : KeptRel (rtRel Rel) m0.dmem d.dmem) (hR : ∀ a, R a → (m0.dmem.get? a).isSome ∧ ¬Rel a) :
@@ -487,19 +487,19 @@ theorem holeKept_of_entry_rt {R Rel : BitVec 64 → Prop} (hs : SameOutside d.dm
 theorem rtOk_entry {S : Nat} (h : RtPre rt S σ0 m0) : RtOk rt σ0 m0 σ0 m0 :=
   ⟨⟨h.2.1, h.2.2.1, h.2.2.2.2.1⟩, fun _ ha => .inl ha, HoleKept.refl m0, rfl, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `NewBlk` across writes that keep data memory. -/
 theorem NewBlk.kept {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     (hk : Kept d.dmem d'.dmem) : NewBlk σ0 m0 σ d' b n :=
   ⟨fun i hi => hk _ (h.1 i hi), h.2.1, h.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of a block the runtime handed out. -/
 theorem NewBlk.sub {b : BitVec 64} {n o n' : Nat} (h : NewBlk σ0 m0 σ d b n) (hle : o + n' ≤ n) (hn : 0 < n') :
     NewBlk σ0 m0 σ d (b + BitVec.ofNat 64 o) n' :=
   ⟨h.1.shift hle, h.2.1.shift hle hn, fun i hi => by rw [addr_add]; exact h.2.2 _ (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `NewBlk` across a call that keeps data memory and owns only what its caller's runtime owned and what was
 not data memory. -/
 theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n) (hk : Kept d.dmem d'.dmem)
@@ -511,7 +511,7 @@ theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `NewBlk` across a call that releases at most the runtime's memory and bytes `Gr` off the block
 (`RtPost.keep`, `.keepFree`), and owns only what its caller's runtime owned and what was not data memory. -/
 theorem NewBlk.step_rt {σ' : RtState} {Rel : BitVec 64 → Prop} {b : BitVec 64} {n : Nat}
@@ -525,7 +525,7 @@ theorem NewBlk.step_rt {σ' : RtState} {Rel : BitVec 64 → Prop} {b : BitVec 64
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `newBlk_of_handed` in a function that states what it keeps with `rtRel`. -/
 theorem newBlk_of_handed_rt {Sr : Nat} {σ1 σ2 : RtState} {d1 d2 : MachineData}
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
@@ -537,7 +537,7 @@ theorem newBlk_of_handed_rt {Sr : Nat} {σ1 σ2 : RtState} {d1 d2 : MachineData}
     · exact hk0.isNoneRt h
     · exact h.elim, (hH.2.2 i hi).2.1⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block a call handed out** (`Handed`, nothing given) is one the function allocated. -/
 theorem newBlk_of_handed {Sr : Nat} {σ1 σ2 : RtState} {d1 d2 : MachineData} (hk0 : Kept m0.dmem d1.dmem)
     (hown : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {b : BitVec 64} {n : Nat}
@@ -628,7 +628,7 @@ theorem rtPre_callee_rtPre (h : RtPre rt S σ0 m0) (hSr : Sr + fsz ≤ S)
   · exact hn h'
   · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes `StackOk` maps are the stack's. -/
 theorem scratchRet_add {i : Nat} (hS0 : S ≤ (rspOf m0).toNat) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     (hi : i < S + 8) : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i) := by
@@ -637,7 +637,7 @@ theorem scratchRet_add {i : Nat} (hS0 : S ≤ (rspOf m0).toNat) (hS1 : (rspOf m0
   rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A callee's stack is there**, entered `fsz` bytes below the entry's RSP, when the function's own stack
 still is (`hm`). -/
 theorem callee_stackOk_of (hS0 : S ≤ (rspOf m0).toNat) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64) (hSr : Sr + fsz ≤ S)

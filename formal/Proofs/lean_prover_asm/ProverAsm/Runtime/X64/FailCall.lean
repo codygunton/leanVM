@@ -24,8 +24,8 @@ theorem fail_callAcc {Rd Wr : BitVec 64 → Prop} {code : List Directive} {jt : 
     {lv : List Leaf} (hw : run code jt [] d stopS = some lv)
     (hl : ∀ lf ∈ lv, lf.stop = .call rawVecHandleErrorLabel d' ∧ lf.S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8)
-    (hRd : ∀ i < 8, Rd (rspOf st.data - 8#64 + BitVec.ofNat 64 i)) (hWr : ∀ i < 8, Wr (rspOf st.data - 8#64 + BitVec.ofNat 64 i)) :
-    Eventually (step1Acc Rd Wr Host.exe) FailStop st := by
+    (hRd : ∀ i < 8, Rd (rspOf st.data - 8#64 + BitVec.ofNat 64 i)) (hWr : ∀ i < 8, Wr (rspOf st.data - 8#64 + BitVec.ofNat 64 i))
+    (href : Host.refuses) : Eventually (step1Acc Rd Wr Host.exe) FailStop st := by
   have hnw : NoWrap (rspOf st.data - 8#64) 8 := by
     unfold NoWrap
     have := (rspOf st.data).isLt
@@ -50,7 +50,7 @@ theorem fail_callAcc {Rd Wr : BitVec 64 → Prop} {code : List Directive} {jt : 
     rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
   · have hok := hh.2.2
     rw [(hl lf hlf).1] at hok
-    refine .done _ ⟨hok.1, ?_⟩
+    refine .done _ ⟨hok.1, ?_, href⟩
     rw [show reg st'.data .rdi = _ from hh.1.regs .rdi _ (hl lf hlf).2]
     exact hc
 

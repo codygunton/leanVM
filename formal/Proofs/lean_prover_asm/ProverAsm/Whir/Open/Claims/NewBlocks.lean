@@ -32,7 +32,7 @@ attribute [local irreducible] claimsAfter openClaims openPowers equalBlocks tabl
 @[expose] public section
 
 /-- **A new pattern is being made for claim `i`**, whose factors are in the block `b`. `x`: the body's other blocks, `b` and those of the pattern. `ws`: the words of the frame. -/
-structure AtNew [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtNew [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (i : Nat) (b : BitVec 64) (σ' : RtState) (own x : List (BitVec 64 × Nat)) (ws : List (Nat × Nat)) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own x (midTerms a i) (claimsAfter a (i + 1)).2.1.toList ws m
   mem : (b, 32 * a.μ) ∈ x

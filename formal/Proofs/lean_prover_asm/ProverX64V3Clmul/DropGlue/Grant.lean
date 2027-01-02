@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Shim.Drop (Blk Fr Perm)
 @[expose] public section
 
 /-- **The bytes that a drop glue takes of its run**, with `S` bytes of stack: nothing that it may write is frozen. -/
-structure GlueIn [Kraken.Labels] (ρ : RunCfg) (S : Nat) (σ : RtState) (objs bl : List Blk) (m : MachineData) : Prop where
+structure GlueIn [Host] (ρ : RunCfg) (S : Nat) (σ : RtState) (objs bl : List Blk) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   obj : ∀ o ∈ objs, ∀ d q, InRange o.1 o.2 q → ρ.Rd d q ∧ ρ.Wr d q
   thaw : Thaw ρ σ S m (InBlocks bl)
@@ -36,7 +36,7 @@ end
 public section
 
 /-- The bytes, as a drop's frame `F` splits the stack. -/
-theorem GlueIn.perm [Kraken.Labels] {ρ : RunCfg} {S S' : Nat} {σ : RtState} {objs bl : List Blk} {m : MachineData} (h : GlueIn ρ S σ objs bl m) (F : Fr)
+theorem GlueIn.perm [Host] {ρ : RunCfg} {S S' : Nat} {σ : RtState} {objs bl : List Blk} {m : MachineData} (h : GlueIn ρ S σ objs bl m) (F : Fr)
     (hS : S' + F.P + 8 = S) : Perm ρ F S' σ objs bl m := by
   subst hS
   exact ⟨h.stk, h.obj, h.thaw⟩

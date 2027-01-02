@@ -28,7 +28,7 @@ open ProverAsm.Statement.Keccak (LeafHasherAt stageTileBytes)
 def notOwnedAllB (R : Rec) (s : Stop) (rs : List (BitVec 64 × Nat)) : Bool := rs.all fun r ↦ notOwnedB R s r.1 r.2
 
 /-- **`PsCallPre` at the stop**, `n` bytes of stack, the structure at `ps`, the regions `extra` the call reads. -/
-def psCallPreB [Kraken.Labels] (R : Rec) (s : Stop) (n : Nat) (ps : BitVec 64) (extra : List (BitVec 64 × Nat)) : Bool :=
+def psCallPreB [Host] (R : Rec) (s : Stop) (n : Nat) (ps : BitVec 64) (extra : List (BitVec 64 × Nat)) : Bool :=
   (psOf s ps).any fun v ↦
     dfB s && decide ((s.reg .rsp).toNat % 16 = 8) && rtPreB R s n && psAtB R s ps v &&
       disjointB ((s.reg .rsp - BitVec.ofNat 64 n, n + 8) :: extra ++ (ps, psSize) :: v.heap.blocks) &&
@@ -69,7 +69,7 @@ theorem notOwnedAll_of {R : Rec} {s : Stop} {rs : List (BitVec 64 × Nat)} (h : 
   exact notOwned_of (List.all_eq_true.mp h r hr) i hi ho
 
 /-- **`psCallPreB` gives `PsCallPre`**, of the ghosts `fsOf` and `psOf` read, given the runtime's invariant. -/
-theorem psCallPre_of [Kraken.Labels] {R : Rec} {s : Stop} {n : Nat} {ps : BitVec 64} {extra : List (BitVec 64 × Nat)}
+theorem psCallPre_of [Host] {R : Rec} {s : Stop} {n : Nat} {ps : BitVec 64} {extra : List (BitVec 64 × Nat)}
     {rt : Runtime} (h : psCallPreB R s n ps extra = true) (hinv : rt.Inv (s.σ R) s.data.dmem) :
     ∃ v, psOf s ps = some v ∧
       PsCallPre rt n (s.σ R) ps (fsOf s ps) v.proof v.openings v.heap extra s.data := by

@@ -64,7 +64,7 @@ theorem lim_range {env : Env} {q : Nat} {b : BitVec 64} {sz : Nat}
 
 section eval
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A cell's count plus one (`cnt1`). -/
 theorem cnt1_val {q x : Nat} (hl : (Sym.load q 24 4).eval env = BitVec.ofNat 64 x)
@@ -118,7 +118,7 @@ theorem ofNat_lane (x : UInt64) : BitVec.ofNat 64 x.toNat = x.toBitVec := by
   simp
 
 /-- **A word's lanes from its cell**: the three loads of the cell at region `q`. -/
-theorem lanes_cell [Kraken.Labels] {env : Env} {q : Nat} {a : BitVec 64}
+theorem lanes_cell [Host] {env : Env} {q : Nat} {a : BitVec 64}
     {x : ProverAsm.Model.Execute.Cell} (hb : env.base q = a) (hc : CellAt env.mem0 a x) :
     (Sym.load q 0 8).eval env = x.word.c0.lane.toBitVec ∧
       (Sym.load q 8 8).eval env = x.word.c1.lane.toBitVec ∧

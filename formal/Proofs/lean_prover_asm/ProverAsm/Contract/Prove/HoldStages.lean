@@ -75,7 +75,7 @@ end
 /-! ## `layout_of` -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {H : HoldSet} {S : Nat} {σ σ' : RtState}
   {loc : LayoutOfLoc} {m m' : MachineData} {W : BitVec 64 → Prop}
 
 /-- **The fragment's entry at the runtime that holds `H`**: the held bytes are off the frame and off the regions. -/
@@ -122,7 +122,7 @@ theorem layoutLeft_unhold {a : BitVec 64} {bs : List (BitVec 64 × Nat)} {L : Pr
     · exact .inl (hF.hid b hL).1
     · exact (h.live b (mem_hold.mpr ⟨hb, hL⟩)).imp_left fun h ↦ (mem_hold.mp h).1, h.hole, h.df⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fresh_unhold {p : BitVec 64} {n : Nat} (h : Fresh S (σ.hold H) (σ'.hold H) m m' p n)
     (hH : Held H σ' m'.dmem) : Fresh S σ σ' m m' p n :=
   have h1 := mem_hold.mp h.2.1
@@ -132,7 +132,7 @@ theorem fresh_unhold {p : BitVec 64} {n : Nat} (h : Fresh S (σ.hold H) (σ'.hol
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `LayoutOfFragOk` for `prove_execution`, its state `σ'` named. -/
 def LayoutOfFragOkAt (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=

@@ -19,7 +19,7 @@ part before the deep layers, or nothing), end with the same root, the same cut t
 
 The premises are two ends `CommitEnd` with equal message, `log_n` and rate. The threads, the runtimes, the scratches and the starts may differ. That
 the pinned code reaches `CommitEnd` on each way is `keep_spec`, with its own premises. No pair of real runs is shown here. -/
-def FinishRoutesAgree [Kraken.Labels] : Prop :=
+def FinishRoutesAgree [Host] : Prop :=
   ∀ (rt rt' : Runtime) (S S' : Nat) (σ σ' : RtState) (T T' : Nat) (pool wp cell pool' wp' cell' : BitVec 64)
     (sc sc' : Scratches) (msg : List K) (m0 d m0' d' : MachineData),
     CommitEnd rt S σ T pool wp cell sc msg m0 d → CommitEnd rt' S' σ' T' pool' wp' cell' sc' msg m0' d' →
@@ -38,7 +38,7 @@ def FinishRoutesAgree [Kraken.Labels] : Prop :=
     CodewordAt d.dmem (proveCommitLoc.codeword m0) N ρ rw lane msg ∧
     CodewordAt d'.dmem (proveCommitLoc.codeword m0') N ρ rw lane msg
 
-theorem FinishRoutesAgree_holds [Kraken.Labels] : FinishRoutesAgree := by
+theorem FinishRoutesAgree_holds [Host] : FinishRoutesAgree := by
   rintro _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ msg m0 d m0' d' ⟨_, _, _, _, np, h, -⟩ ⟨_, _, _, _, np', h', -⟩ hn hr
   obtain ⟨-, -, -, -, -, -, root, -, -, -, word, -, -, tree, -⟩ := h
   obtain ⟨-, -, -, -, -, -, root', -, -, -, word', -, -, tree', -⟩ := h'

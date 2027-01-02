@@ -62,7 +62,7 @@ structure LoopQ (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (ta
   tot : ∀ i (h : i < 12), g (348 + i) = lwk (i % 3) (m.total ⟨i / 3, by omega⟩)
 
 /-- At a loop's cut: `Bs`, `LoopQ`, `PH`'s accumulators the sums of `msgAt n`. -/
-def LP [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
+def LP [Host] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   PH (fun g d => Bs S m0 g d ∧ LoopQ values ones eq task m0 j (msgAt values ones eq task n) g)
     (msgN (msgAt values ones eq task n).sums)
@@ -125,7 +125,7 @@ theorem LoopQ.keep {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq} 
     by rw [hl 24 (by decide)]; exact hQ.blk, fun i hi => by rw [hm i hi]; exact hQ.tot i hi⟩
 
 /-- `LP` at new ghosts and memory that keep its ghosts, `Bs` there. -/
-theorem LP.keep [Kraken.Labels] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
+theorem LP.keep [Host] {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
     {task : Nat} {m0 : MachineData} {j n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hP : LP S values ones eq task m0 j n g d) (hB : Bs S m0 g' d') (hl : ∀ i < 32, g' i = g i)
     (hh : ∀ i < 60, g' (300 + i) = g (300 + i)) : LP S values ones eq task m0 j n g' d' := by

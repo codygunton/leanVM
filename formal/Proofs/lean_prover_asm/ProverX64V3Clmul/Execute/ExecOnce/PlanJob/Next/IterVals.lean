@@ -23,7 +23,7 @@ public section
 /-! ## Conditions -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_cmpEq {E : Env} {a b : Sym} :
     (SBool.cmp .eq .W64 a b).eval E = decide (a.eval E = b.eval E) := by
@@ -151,18 +151,18 @@ theorem μ_next {g g' : Nat → BitVec 64} {d d' : MachineData} (h : listsLeft g
 /-! ## Loads -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A load of a word** of `n` bytes that memory holds. -/
 theorem load_word {env : Env} {r off n v : Nat} (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     env.load r off n = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_of_ofNat {x : BitVec 64} {n : Nat} (h : x = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : x.toNat = n := by
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's value fits it. -/
 theorem word_lt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) : v < 256 ^ n := h.2 ▸ wordOf_lt_pow d a n
 
@@ -190,13 +190,13 @@ theorem win_read (he : c.Entry) (hr : ReadsIn c.R b n) (hnw : NoWrap b n) (hn : 
 theorem win_blk {p : Region} (hp : p ∈ cur) (hw : Fun.Within b n p) (hbo : r ∈ B.born) : c.x.Win cur B r b n :=
   .inr ⟨hbo, p, hp, hw⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Within.noWrap {p : Region} (hw : Fun.Within b n p) (h : NoWrap p.1 p.2) : NoWrap b n := by
   unfold Fun.Within at hw
   unfold NoWrap at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Within.mapped {d : DataMem} {p : Region} (hw : Fun.Within b n p) (h : Mapped d p.1 p.2) : Mapped d b n := fun i hi ↦ by
   obtain ⟨i', hi', e⟩ := at_off (hw.byte hi)
   rw [e]

@@ -20,19 +20,19 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 public section
 
-variable [Kraken.Labels] {σ σ' : RtState} {m m' : MachineData} {S S' : Nat} {rs ts : List (BitVec 64 × Nat)}
+variable [Host] {σ σ' : RtState} {m m' : MachineData} {S S' : Nat} {rs ts : List (BitVec 64 × Nat)}
 
 /-- **`RegionsRo` at another state**: the pairs do not depend on the state. -/
 theorem RegionsRo.of_entry (h : RegionsRo σ m S rs ts)
     (he : ∀ r ∈ rs ++ ts, OffStack m' S' r.1 r.2 ∧ (∀ i < r.2, ¬ σ'.own (off r.1 i)) ∧ GotApart r.1 r.2) : RegionsRo σ' m' S' rs ts :=
   ⟨⟨fun r hr ↦ he r (List.mem_append_left _ hr), h.pw⟩, fun t ht ↦ he t (List.mem_append_right _ ht), h.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The read-only regions in their place in `CommitPre`'s list. -/
 theorem mem_tables_mid {α : Type} {r : α} {X T V R : List α} (h : r ∈ X ++ (T ++ V ++ R)) : r ∈ X ++ T ++ V ++ R := by
   rwa [← List.append_assoc, ← List.append_assoc] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem mem_tables_end {α : Type} {r : α} {X T V R : List α} (h : r ∈ X ++ T ++ V ++ R) : r ∈ X ++ (T ++ V ++ R) := by
   rwa [← List.append_assoc, ← List.append_assoc]
 

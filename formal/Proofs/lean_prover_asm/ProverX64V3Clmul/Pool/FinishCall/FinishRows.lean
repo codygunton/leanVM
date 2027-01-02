@@ -56,7 +56,7 @@ variable {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ : RtState} {l1 l2 l : Nat →
   {W : BitVec 64 → Prop} {sb : BitVec 64 → Prop} {rs0 : BitVec 64} {obl : Nat → List (BitVec 64 × Nat)}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- One finished table, as the model's rows. -/
 theorem tab_rows {α γ : Type} [Row α] [Inhabited α] {S Sw Sd : Nat} {C : CallG} {M : DataMem}
@@ -84,7 +84,7 @@ theorem tab_rows {α γ : Type} [Row α] [Inhabited α] {S Sw Sd : Nat} {C : Cal
     simpa using this
   exact TabOut.rowsIn hk f.out hnw hl hold (hS.vec tb) (hS.clen tb) (hS.ptrs tb) hP.parts hP.src hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The rows' bytes at the call are the sources', read after both passes. -/
 theorem callG_bytes (tb : Tbl) : (F.callG m2 l2 σ' pp).bytes tb =
     ((F.callG m2 l2 σ' pp).Q tb).byRow ((F.callG m2 l2 σ' pp).start tb)
@@ -156,7 +156,7 @@ theorem LeftOff.steps (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.LeftOff
 end
 
 /-- `steps`' block is none that a drop frees. -/
-theorem Here.steps_dropped [Kraken.Labels] (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hF : F.FixOut rt σ1 l1 m1)
+theorem Here.steps_dropped [Host] (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (hF : F.FixOut rt σ1 l1 m1)
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (o : F.OutsHeap obl) (e : F.FinEntry) {b0 : BitVec 64 × Nat} (hb : b0 ∈ hh.block 200) :
     ∀ {j}, j ≤ F.L → b0 ∉ F.dropped obl pp b j
   | 0, _ => H.steps_freed hF hC hb

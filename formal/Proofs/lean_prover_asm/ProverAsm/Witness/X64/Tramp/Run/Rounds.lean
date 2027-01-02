@@ -37,7 +37,7 @@ set_option Elab.async false
 def rnd (g : Nat → BitVec 64) : Nat := (g 39).toNat
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A block task's facts in its rounds, but the rounds' own: the block's, the state and `u` held,
 the last round `24 − depth` (ghost `42`). -/
@@ -74,7 +74,7 @@ end
 /-! ## The shape -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.depth_pos (hx : Ok x) : 0 < x.depth := hx.depth_eq ▸ hx.valid.depth_pos
 
@@ -121,7 +121,7 @@ theorem PR.congr {g g' : Nat → BitVec 64} (he : LowEq g g') (h42 : g' 42 = g 4
   exact ⟨h0.congr he, by rw [he 32 (by omega)]; exact h32, by rw [he 38 (by omega)]; exact h38,
     by rw [blks, he 32 (by omega), he 38 (by omega)]; exact hheld, by rw [h42]; exact hl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem StU.congr {g g' : Nat → BitVec 64} (he : LowEq g g') {r : Nat} {d : DataMem}
     (h : StU x g r d) : StU x g' r d := by
   simp only [StU, blk, he 25 (by omega), he 32 (by omega), he 38 (by omega)] at h ⊢
@@ -170,7 +170,7 @@ theorem Ok.colAddr_inj (hx : Ok x) {s t i j s' t' i' j' : Nat} (hs : s < x.slots
   have hpos : 0 < x.nBlocks := by omega
   exact ⟨Nat.eq_of_mul_eq_mul_right hpos (by omega), rfl, rfl, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A destination word's byte, as a byte of the column. -/
 theorem lanesDst_byte (col : BitVec 64) (n t mm l w z j : Nat) :
     lanesDst col n t mm l w z + BitVec.ofNat 64 j =
@@ -180,7 +180,7 @@ theorem lanesDst_byte (col : BitVec 64) (n t mm l w z j : Nat) :
   rw [show (25 * mm + l) * n + 512 * t + 64 * w + z = (25 * mm + l) * n + 512 * t + (64 * w + z)
     by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the destination runs, as a byte of a word of the column. -/
 theorem dsts_byte {col : BitVec 64} {n t mm : Nat} {p : BitVec 64} (h : LanesDsts col n t mm p) :
     ∃ l < 25, ∃ i < 512, ∃ j < 8,
@@ -193,7 +193,7 @@ theorem dsts_byte {col : BitVec 64} {n t mm : Nat} {p : BitVec 64} (h : LanesDst
   congr 2
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of block `t`'s words, as a byte of a word of the column. -/
 theorem colBlock_byte {col : BitVec 64} {n slots t : Nat} {p : BitVec 64}
     (h : ColBlock col n slots t p) :
@@ -208,7 +208,7 @@ theorem colBlock_byte {col : BitVec 64} {n slots t : Nat} {p : BitVec 64}
 
 /-! ## The facts survive writes elsewhere -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The committed segments survive** a write off the claim's blocks of the column. -/
 theorem SegDone.frame {t M : Nat} {d d' : DataMem} (ht : x.start ≤ t ∧ t < x.stop)
     (hM : 25 * M ≤ x.slots) (h : SegDone x t M d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)

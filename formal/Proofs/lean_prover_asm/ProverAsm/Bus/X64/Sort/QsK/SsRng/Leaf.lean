@@ -61,7 +61,7 @@ theorem spill_scr [Host] {Le : T → T → Prop} {rt : Runtime} {S L : Nat} {σ 
   unfold InScr; rw [h, hD]; omega
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The spill's words' aliases, as region `r` at the spill. -/
 theorem al_spill (m0 : MachineData) {r n m : Nat} (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, n))

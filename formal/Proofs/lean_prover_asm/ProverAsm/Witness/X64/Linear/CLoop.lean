@@ -26,7 +26,7 @@ open ProverAsm.Statement (stackOf)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `c`'s iteration `n`'s regions: `a` from its position `n`, `c`'s position `n`. -/
 def cRegions (m0 : MachineData) (n : Nat) : List (BitVec 64 × Nat) :=

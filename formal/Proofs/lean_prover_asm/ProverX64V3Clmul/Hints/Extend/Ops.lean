@@ -24,7 +24,7 @@ open ProverAsm.Model.Hints LeanVM.Parameters ProverX64V3Clmul.Pool.GPowers
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The lookup's value, its lanes `ls` the lookup's. -/
 theorem eval_lookupG {ls : List Sym} (hX : VecOk env ls (n := 128) spillVec) (h : Sym)
@@ -67,11 +67,11 @@ theorem eval_mulTG {ls : List Sym} (hX : VecOk env ls (n := 128) spillVec) (a b 
   rw [eval_lookupG env hX _ hlt]
   simp only [Sym.eval, BinOp.apply, ext_W64, mulHi, hc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem spill_lane0 : lane64 spillVec 0 =
     BitVec.ofInt 64 (Int.ofBytes (Field.Inv.spillBytes.take 8)) := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem spill_lane1 : lane64 spillVec 1 =
     BitVec.ofInt 64 (Int.ofBytes (Field.Inv.spillBytes.drop 8)) := by decide +kernel
 

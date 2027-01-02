@@ -38,7 +38,7 @@ theorem sorted_key {d : MachineData} {v : BitVec 64} {L : List T} (h : EAt d v L
   List.Pairwise.imp_of_mem (fun hx hy hl => (lexLe_key (eat_snd h _ hx) (eat_snd h _ hy)).mp hl) hs
 
 /-- `16 h` past `v`, as the code computes it. -/
-theorem arg_hS [Kraken.Labels] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) :
+theorem arg_hS [Host] {E : Env} {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 59) :
     (sh4 hS).eval E = BitVec.ofNat 64 (16 * (n / 2)) :=
   ev_sh4 (ev_hS h21 (by omega)) (by omega)
 

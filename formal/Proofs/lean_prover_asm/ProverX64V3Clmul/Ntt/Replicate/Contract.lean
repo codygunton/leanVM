@@ -126,7 +126,7 @@ def reads (a : BitVec 64) (c : Capture) : List (BitVec 64 × Nat) :=
 ; the captures at RDI; the tasks `[lo, hi)` in RSI and RDX, `replicate`'s; the window mapped;
 the message its first replica or apart from it; `memcpy`'s GOT slot; the window and the stack apart
 from what is read and from each other. -/
-def ReplPre [Kraken.Labels] (S : Nat) (c : Capture) (m : MachineData) : Prop :=
+def ReplPre [Host] (S : Nat) (c : Capture) (m : MachineData) : Prop :=
   let n := replStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
   let stk := (stackBelow m n, n + 8); let win := (c.dst, c.winBytes)
   StackOk m n ∧ ProverAsm.Runtime.CallRule m ∧ CaptureAt m.dmem (reg m .rdi) c ∧

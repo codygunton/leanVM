@@ -37,7 +37,7 @@ theorem mul8_shl (s : BitVec 64) : s * BitVec.ofNat 64 8 = s <<< 3 := by
   rfl
 
 /-- **The walks' reduction is `reduceTail`.** -/
-theorem redS_eval [Kraken.Labels] (env : Env) (lo hi : Sym) :
+theorem redS_eval [Host] (env : Env) (lo hi : Sym) :
     (redS lo hi).eval env = reduceTail (lo.eval env) (hi.eval env) := by
   simp only [redS, sR, Sym.eval, BinOp.apply, low, ext, shiftCount, shiftMask, BitVec.setWidth_eq]
   generalize hiv : hi.eval env = h

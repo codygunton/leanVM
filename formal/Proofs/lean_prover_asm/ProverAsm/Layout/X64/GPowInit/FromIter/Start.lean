@@ -245,7 +245,8 @@ theorem pm_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : FromI
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · refine .done _ (.inl (hF _ ⟨hpc.1, ?_⟩))
     rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) (by decide +kernel)]
-    exact (by decide : BitVec.ofNat 64 8 ≠ 0)
+    exact ⟨(by decide : BitVec.ofNat 64 8 ≠ 0), hcase.elim (·.2.2) fun h => absurd (by
+      have := hc.1; simpa [SBool.eval, Sym.eval, ProverAsm.Bus.X64.Coarsen.eq64, ProverAsm.Bus.X64.Coarsen.and64, ProverAsm.Bus.X64.Coarsen.envAt_vars] using this : g 25 = 0) h.1⟩
   · have hc1 : (BinOp.apply .and .W64 (g 25) (g 25) == 0#64) = false := by
       have := hc.1; simpa [SBool.eval, Sym.eval, ProverAsm.Bus.X64.Coarsen.eq64, ProverAsm.Bus.X64.Coarsen.envAt_vars] using this
     have h0 : g 25 ≠ 0#64 := by simpa [ProverAsm.Bus.X64.Coarsen.and64] using hc1

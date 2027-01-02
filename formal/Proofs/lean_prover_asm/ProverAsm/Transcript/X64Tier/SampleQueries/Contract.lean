@@ -32,7 +32,7 @@ open LeanVM.Protocol.Compile
 def sampleQueriesSym : Label := "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir22sample_queries_ordered"
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The call's precondition**, with `N` bytes of stack and `block_len = 2^D`. -/
 structure CallPre (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8) (os : List (List UInt8))

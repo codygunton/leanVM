@@ -67,7 +67,7 @@ def σi : List (Nat × Sym) :=
       (.bin .mul .W64 (.bin .mul .W64 (.bin .shr .W64 (.var 9) (.lit 7)) (.var 3)) (.lit 4))))]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Input `i`'s ghosts: its index, its pointer plus 128. -/
 def InAt (m0 : MachineData) (g : Nat → BitVec 64) (i : Nat) : Prop :=

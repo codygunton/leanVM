@@ -31,7 +31,7 @@ open LeanVM.Parameters (E K)
 /-! ## The values the walks compute -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A 64-bit sum of two numbers. -/
 theorem add_eval {e1 e2 : Sym} {a b : Nat} (h1 : e1.eval env = BitVec.ofNat 64 a)

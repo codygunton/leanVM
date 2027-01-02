@@ -37,9 +37,9 @@ open LeanVM.Semantics (DerefMode)
 /-! ## The conditions' meaning -/
 
 section
-variable [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)}
+variable [Host] {env : Env} {cs : List (SBool × Bool)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem contains_mem {α : Type} [DecidableEq α] {l : List α} {a : α} (h : l.contains a = true) :
     a ∈ l := by simpa using h
 

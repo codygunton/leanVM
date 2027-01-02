@@ -28,7 +28,7 @@ end
 public section
 
 /-- The loop's condition, CL odd, holds on the first pass only. -/
-theorem clOdd_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 2)
+theorem clOdd_eval [Host] {env : Env} {i : Nat} (hi : i < 2)
     (h : low .W8 (env.regs .rcx) = if i = 0 then 1#8 else 0#8) :
     clOdd.eval env = decide (i = 0) := by
   simp only [clOdd, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_ext, h]

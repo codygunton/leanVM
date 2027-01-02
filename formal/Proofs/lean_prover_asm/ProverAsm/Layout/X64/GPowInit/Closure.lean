@@ -8,6 +8,8 @@ public import ProverAsm.Layout.X64.GPowInit.FromIter.Facts
 public import ProverAsm.Mle.GPowers
 public import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure05
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure05
+public meta import ProverAsm.Contract.Layout.GPowInit
+import ProverAsm.Heavy
 
 /-!
 # The closure that builds `g_pow`'s `TABLES` (x86-64)
@@ -51,7 +53,7 @@ def gFrame : Nat := 128
 flag clear, RSP `8` modulo `16`; at RDI the pointer to `c`, whose first word is `T`, `TABLES`' address, 48 bytes of
 data memory. The data word, `c`'s word and `T`'s 48 bytes are apart, off the stack, none of the runtime's and apart
 from its GOT slots; `clmul`'s constants at their labels, none of the runtime's, apart from `c`. -/
-def GClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m : MachineData) :
+def GClosurePre [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m : MachineData) :
     Prop :=
   RtPre rt (Sc + gFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     UsizeAt m.dmem (reg m .rdi) c.toNat ∧ UsizeAt m.dmem c T.toNat ∧ Mapped m.dmem T 48 ∧
@@ -69,7 +71,7 @@ def VecAt (d : DataMem) (a buf : BitVec 64) (cap : Nat) (xs : List K) : Prop :=
 only in its memory, the scratch stack, `c`'s word and `T`'s 48 bytes; two blocks handed out during the call, newly
 live, their `Vec`s at `T` and `T + 24`: the powers `g^i` and `(g^(2^16))^i`, `i < 2^16`; the hole left alone
 (`HoleKept`, which `Once::call`'s `OnceReturn` needs). -/
-def GClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m m' : MachineData) :
+def GClosurePost [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m m' : MachineData) :
     Prop :=
   m'.df = false ∧ ∃ σ' p1 cap1 p2 cap2,
     RtPost rt (Sc + gFrame) σ σ' (fun q ↦ InRange c 8 q ∨ InRange T 48 q) m m' ∧ NoGift σ σ' m ∧
@@ -133,34 +135,34 @@ sym_walk w5 := run code (jumpTable code) [] b5Offset stopS
 public section
 
 theorem q0_exit : q0.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.ptr 3 0) (.ptr 3 0)) (.lit 0)) label_9 := by
-  decide +kernel
-theorem q0_rsp : q0.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
-theorem q1_exit : q1.exit = .call gPowFromIterLabel := by decide +kernel
+  heavy_decide
+theorem q0_rsp : q0.out.reg .rsp = some (.ptr 0 8) := by heavy_decide
+theorem q1_exit : q1.exit = .call gPowFromIterLabel := by heavy_decide
 theorem q1_mem : q1.out.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 32, 8, .lit 65536⟩, ⟨0, 24, 8, .ptr 0 96⟩,
     ⟨0, 16, 8, .lit 1⟩, ⟨0, 8, 8, .lit 1⟩, ⟨0, 96, 8, .lit 2⟩, ⟨2, 0, 8, .lit 0⟩, ⟨0, 120, 8, .reg .rbx⟩] := by
-  decide +kernel
+  heavy_decide
 theorem q1_regs : q1.out.reg .rsp = some (.ptr 0 0) ∧ q1.out.reg .rdi = some (.ptr 0 64) ∧
     q1.out.reg .rsi = some (.ptr 0 8) ∧ q1.out.reg .rbx = some (.ptr 3 0) ∧
-    ∀ r ∈ kept, q1.out.reg r = some (.reg r) := by decide +kernel
+    ∀ r ∈ kept, q1.out.reg r = some (.reg r) := by heavy_decide
 theorem q2_exit : q2.exit = .cond ((SBool.cmp .ult .W64 (.load 0 80 8) (.lit 65535)).or
-    (SBool.cmp .eq .W64 (.load 0 80 8) (.lit 65535))) label_2 := by decide +kernel
-theorem q2_mem : q2.out.mem = [] := by decide +kernel
-theorem q3_exit : q3.exit = .call gPowFromIterLabel := by decide +kernel
+    (SBool.cmp .eq .W64 (.load 0 80 8) (.lit 65535))) label_2 := by heavy_decide
+theorem q2_mem : q2.out.mem = [] := by heavy_decide
+theorem q3_exit : q3.exit = .call gPowFromIterLabel := by heavy_decide
 theorem q3_mem : q3.out.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 32, 8, .lit 65536⟩, ⟨0, 24, 8, .ptr 0 88⟩,
-    ⟨0, 16, 8, .lit 1⟩, ⟨0, 8, 8, .lit 1⟩, ⟨0, 88, 8, sE⟩] := by decide +kernel
+    ⟨0, 16, 8, .lit 1⟩, ⟨0, 8, 8, .lit 1⟩, ⟨0, 88, 8, sE⟩] := by heavy_decide
 theorem q3_regs : q3.out.reg .rsp = some (.ptr 0 0) ∧ q3.out.reg .rdi = some (.ptr 0 96) ∧
     q3.out.reg .rsi = some (.ptr 0 8) ∧ q3.out.reg .rbx = some (.ptr 1 0) ∧
-    ∀ r ∈ kept, q3.out.reg r = some (.reg r) := by decide +kernel
-theorem q4_exit : q4.exit = .ret (.load 0 128 8) := by decide +kernel
+    ∀ r ∈ kept, q3.out.reg r = some (.reg r) := by heavy_decide
+theorem q4_exit : q4.exit = .ret (.load 0 128 8) := by heavy_decide
 theorem q4_mem : q4.out.mem = [⟨1, 24, 8, .load 0 96 8⟩, ⟨1, 16, 8, .load 0 80 8⟩, ⟨1, 8, 8, .load 0 72 8⟩,
     ⟨1, 0, 8, .load 0 64 8⟩, ⟨1, 40, 8, .load 0 112 8⟩, ⟨1, 32, 8, .load 0 104 8⟩, ⟨0, 48, 8, .load 0 112 8⟩,
     ⟨0, 40, 8, .load 0 104 8⟩, ⟨0, 32, 8, .load 0 96 8⟩, ⟨0, 24, 8, .load 0 80 8⟩, ⟨0, 16, 8, .load 0 72 8⟩,
-    ⟨0, 8, 8, .load 0 64 8⟩] := by decide +kernel
+    ⟨0, 8, 8, .load 0 64 8⟩] := by heavy_decide
 theorem q4_regs : q4.out.reg .rsp = some (.ptr 0 136) ∧ q4.out.reg .rbx = some (.load 0 120 8) ∧
-    ∀ r ∈ kept, q4.out.reg r = some (.reg r) := by decide +kernel
+    ∀ r ∈ kept, q4.out.reg r = some (.reg r) := by heavy_decide
 
-theorem entry_eq : entryOffset = b0Offset := by decide +kernel
-theorem label_9_eq : label_9Offset = b5Offset := by decide +kernel
+theorem entry_eq : entryOffset = b0Offset := by heavy_decide
+theorem label_9_eq : label_9Offset = b5Offset := by heavy_decide
 
 end
 
@@ -209,7 +211,7 @@ theorem mulByG_asm (a : BitVec 64) :
       BitVec.xor_comm (a <<< 1), show (16#64 ^^^ 8#64 ^^^ 2#64 ||| 1#64) = 27#64 by decide]
 
 /-- `sE` is `mul_by_g` of the word it loads: the product by `g`. -/
-theorem sE_eval [Kraken.Labels] {env : Env} {y : K} (h : env.load 2 524280 8 = W y) : sE.eval env = W (y * g) := by
+theorem sE_eval [Host] {env : Env} {y : K} (h : env.load 2 524280 8 = W y) : sE.eval env = W (y * g) := by
   rw [← ProverAsm.Mle.mulByG_eq]
   show sE.eval env = (y.lane.toBitVec <<< 1) ^^^ (0x1B#64 * (y.lane.toBitVec >>> 63))
   simp only [sE, Sym.eval, h]
@@ -225,7 +227,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 → Prop} {m m' : MachineData}
 
 /-- **Writes off the runtime**: memory changed only in `W`, none of the runtime's and apart from its GOT slots. -/
 theorem frame_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dmem) (hgs : GotSlots σ m.dmem)
@@ -360,7 +362,7 @@ theorem inRange_of_num {a p : BitVec 64} {n : Nat} (hnw : a.toNat + n ≤ 2 ^ 64
     (h2 : p.toNat < a.toNat + n) : InRange a n p := (Sym.inRange_iff hnw).2 ⟨h1, h2⟩
 
 /-- A table apart from the stack is not on it. -/
-theorem not_scratchRet_of_apart [Kraken.Labels] {m : MachineData} {S : Nat} {a : BitVec 64} {len : Nat}
+theorem not_scratchRet_of_apart [Host] {m : MachineData} {S : Nat} {a : BitVec 64} {len : Nat}
     (hS : S ≤ (rspOf m).toNat) (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64) (hnw : NoWrap a len)
     (h : Apart a len (ProverAsm.Statement.stackOf m S) (S + 8)) {i : Nat} (hi : i < len) :
     ¬ scratchRet m S (a + BitVec.ofNat 64 i) := fun hs ↦ by

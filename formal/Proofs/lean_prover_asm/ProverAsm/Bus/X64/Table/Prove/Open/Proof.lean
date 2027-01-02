@@ -36,19 +36,19 @@ set_option Elab.async false
 /-! ## Numbers -/
 
 /-- The last round's number, as the code computes it: one less, zero of zero. -/
-theorem num_pred : ∀ n < 56, (if (!CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1)) = true then BinOp.sub.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) else BitVec.ofNat 64 0) = BitVec.ofNat 64 (n - 1) := by decide +kernel
+theorem num_pred : ∀ n < 56, (if (!CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1)) = true then BinOp.sub.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) else BitVec.ofNat 64 0) = BitVec.ofNat 64 (n - 1) := by heavy_decide
 
 /-- The bytes of the point. -/
 theorem num_size : ∀ n < 56, BinOp.add.apply .W64 (BinOp.mul.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8)) (BinOp.mul.apply .W64 (BinOp.mul.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) =
-    BitVec.ofNat 64 (24 * n) := by decide +kernel
+    BitVec.ofNat 64 (24 * n) := by heavy_decide
 
 /-- They are fewer than the greatest size of an allocation. -/
-theorem num_limit : ∀ n < 56, (CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 384307168202282325) || CmpOp.eq.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 384307168202282325)) = true := by decide +kernel
+theorem num_limit : ∀ n < 56, (CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 384307168202282325) || CmpOp.eq.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 384307168202282325)) = true := by heavy_decide
 
-theorem num_last : ∀ n < 56, 0 < n → BinOp.add.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551615) = BitVec.ofNat 64 (n - 1) := by decide +kernel
+theorem num_last : ∀ n < 56, 0 < n → BinOp.add.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551615) = BitVec.ofNat 64 (n - 1) := by heavy_decide
 
 /-- **The walk that fills the point's buffer**, for each number of rounds. -/
-theorem fillWalk : ∀ n < 56, 0 < n → FillWalk n = true := by decide +kernel
+theorem fillWalk : ∀ n < 56, 0 < n → FillWalk n = true := by heavy_decide
 
 theorem fill_walk {n : Nat} (hn : n < 56) (h0 : 0 < n) : ∃ lf, run tableCode ProverX64V3Clmul.Bus.TableSumcheckProve.jumpTargets [5066] (fillT n).i (fillT n).S = some [lf] ∧ FillOk n lf = true := by
   have h := fillWalk n hn h0
@@ -110,7 +110,7 @@ theorem one_word [Host] {c : TCall} (he : Entry c) (H : HomeC c) {f : Nat} {σ' 
 /-- What the walk before `eq_table` says at the call. -/
 theorem forms_ok : (QuietAt wForms.S1 0 [(1344, 1368)] && decide (wForms.S1.reg .rdi = some (.ptr 0 1288)) && decide (wForms.S1.reg .rsi = some (.var 20)) && decide (wForms.S1.reg .r14 = some (.var 23)) &&
     decide (wForms.S1.reg .rbx = some (.var 19)) && decide (wForms.S1.reg .rdx = some (.ite (.not (.cmp .ult .W64 (.var 19) (.lit 1))) (.bin .sub .W64 (.var 19) (.lit 1)) (.lit 0))) &&
-    hasWord formsT wForms.S1 0 1352 (.lit 6) && hasWord formsT wForms.S1 0 1360 (.var 22) && hasWord formsT wForms.S1 0 1368 (.lit 6)) = true := by decide +kernel
+    hasWord formsT wForms.S1 0 1352 (.lit 6) && hasWord formsT wForms.S1 0 1360 (.var 22) && hasWord formsT wForms.S1 0 1368 (.lit 6)) = true := by heavy_decide
 
 /-- **From the tables to the first round.** -/
 public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {P : Ptrs} {pv : VecHdr} (he : Entry c) (hp : Placed tableCode k)
@@ -261,9 +261,9 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
       ⟨rfl, trivial⟩ r5 ⟨⟨0, [], depth c.m0 + 8, by decide +kernel, by omega, fun st6 hl6 r6 _ _ ↦ .done _ (.inr ?_)⟩, trivial⟩
     have hx : RefusedExit st6 := refused_raw hl6.2.2.1 (by
       rw [show reg st6.data .rdi = BitVec.ofNat 64 8 from tmpl_reg hl6 (show wNull.S0.reg .rdi = some (.lit 8) by decide +kernel)]
-      decide)
+      decide) ((hown.resolve_right fun h ↦ h.1 hax).2.2)
     exact refused_malloc (i := 1211) (by decide) hx (hl3.2.2.2 ▸ a4.answered (· = 0) hax st6 r6)
-  obtain ⟨hax, rfl⟩ | ⟨-, -, rfl⟩ := hown
+  obtain ⟨hax, rfl, -⟩ | ⟨-, -, rfl⟩ := hown
   · have h := hl5.2.1.1
     change CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st4.data .rax) (reg st4.data .rax)) (BitVec.ofNat 64 0) = false at h
     rw [zero64] at h

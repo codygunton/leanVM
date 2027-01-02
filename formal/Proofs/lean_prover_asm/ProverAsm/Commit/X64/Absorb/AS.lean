@@ -29,14 +29,14 @@ set_option Elab.async false
 
 /-- At `cS`: the block's flag (block `first >> log2 n`) was clear, the entry's flags (if any) are the blocks'
 count, and the flags are `done` with it set. -/
-def PS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PS [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧
     PO rt S σ0 m0 X Y st fp (fun i => done i || i == first >>> (g 25).toNat) first xs g d
 
 /-- `PS` sees the ghosts up to `25`. -/
-theorem PS.of_eq [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 → Prop}
+theorem PS.of_eq [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 → Prop}
     {st : Builder} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {g g' : Nat → BitVec 64} {d : MachineData} (h : PS rt S σ0 m0 X Y st fp done first xs g d)
     (he : ∀ j, j ≤ 25 → g' j = g j) : PS rt S σ0 m0 X Y st fp done first xs g' d := by
@@ -49,7 +49,7 @@ theorem PS.of_eq [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : 
 
 /-- At `cXs`, right after the swap: CL the old flag (ghost 48), the block's index, and, the old flag clear,
 `PS`. -/
-def PXs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop)
+def PXs [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop)
     (st : Builder) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   low .W8 (g 48) = low .W8 (BitVec.ofNat 64 (if done (g 27).toNat then (1 : UInt8) else 0).toNat) ∧
@@ -89,7 +89,7 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
+    _root_.step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own) ∧
       g' 25 = g 25) := by
   have hrt := apre_rt h
@@ -265,7 +265,7 @@ theorem cX_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => (AtStop s ∧ Claimed st first xs done) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
-  .step _ _ (cX_xchg hp h hS hA) fun _ ⟨_, hA', e25⟩ => (cXs_step hp h hS hA').mono fun _ h => h.imp_left fun ⟨hs, hd⟩ =>
+  NativeRustcX64.Eventually.bind (.one (cX_xchg hp h hS hA)) fun _ ⟨_, hA', e25⟩ => (cXs_step hp h hS hA').mono fun _ h => h.imp_left fun ⟨hs, hd⟩ =>
     have ⟨⟨_, hsh, hbl, _⟩, _⟩ := hA.p
     ⟨hs, (g 25).toNat, by rw [← hbl.1]; exact hsh.2.2.2.2.1.symm, by rw [← e25]; exact hd⟩
 

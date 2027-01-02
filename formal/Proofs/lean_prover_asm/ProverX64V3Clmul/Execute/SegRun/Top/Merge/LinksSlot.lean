@@ -80,7 +80,7 @@ public section
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `jns`: the control byte's top bit. -/
 theorem eval_jnsL {b : UInt8} (h : byteL.eval E = BitVec.ofNat 64 b.toNat) :

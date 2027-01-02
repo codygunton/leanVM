@@ -20,9 +20,9 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (u32v_eval ult32 eq32 flagAnd_ev
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A 64-bit equality** of two numbers. -/
 theorem eq64 {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     CmpOp.apply .eq .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) = decide (x = y) := by

@@ -99,7 +99,7 @@ def proveRoomB (n S : Nat) : Bool :=
   decide (ProverX64V3Clmul.KeccakGkr.SlotWeights.frameBytes + ProverX64V3Clmul.Mle.EqTab.frameSize + ProverX64V3Clmul.Mle.FillTab.stackFor n proveSc ≤ S)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The round constants. -/
 def proveRc : BitVec 64 × Nat := (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)
@@ -172,7 +172,7 @@ def proveWhy (R : Rec) (s : Stop) (p : String) : String :=
 
 end
 
-def proveText (R : Rec) (s : Stop) [Kraken.Labels] : String :=
+def proveText (R : Rec) (s : Stop) [Host] : String :=
   let w := s.reg .rsi
   s!"S = {buildStack s - proveFrame}, Sc = {proveSc}; w: shape ({at8 s w 64}, {at8 s w 72}), {lenAt s w} extents of {(List.range (lenAt s w)).map fun i ↦ at8 s (extentPtr s w i) 32} blocks, written {at8 s w 80}, padding {!noPadB s w}; \
     committed: {(s.reg .r8).toNat} words; Rd: {(proveRd s).length} regions; {s.poolText R}"

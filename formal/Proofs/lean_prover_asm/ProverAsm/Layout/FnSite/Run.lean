@@ -60,7 +60,7 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S Sd : Nat) (σ0 : RtState) (
     ∀ q, ¬ Hole Sd T σ l (LateFree σ wp T sc.tbs) m q → ¬ Wr q → m'.dmem.get? q = m.dmem.get? q
 
 /-- The site at the opening `o`, for the check of the window. -/
-def openCtx [Kraken.Labels] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
+def openCtx [Host] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
     (o : MachineData) : Open.Ctx where
   p := pool
   wp := wp

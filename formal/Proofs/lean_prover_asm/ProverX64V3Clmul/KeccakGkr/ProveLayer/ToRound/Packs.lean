@@ -73,7 +73,7 @@ public section
 theorem call3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ callsIn ProverX64V3Clmul.KeccakGkr.Rows.layerCode 0 ProverX64V3Clmul.KeccakGkr.Rows.layerCode.length := call_3710
 
 section
-variable [Kraken.Labels] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
+variable [Host] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
 
 /-- The bytes of a word of the frame, as a walk's start wants them. -/
 theorem fbytes {o v : Nat} (h : FW c.m0 m o v) : ∀ i < 8, m.dmem.get? ((sE m c fx w r ret).base 0 + BitVec.ofNat 64 (o + 16 + i)) = some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 v) i) := fun i hi ↦ by
@@ -84,7 +84,7 @@ theorem fbytes {o v : Nat} (h : FW c.m0 m o v) : ∀ i < 8, m.dmem.get? ((sE m c
 
 end
 
-theorem basis_num [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m) : FW m0 m 1568 24 := by
+theorem basis_num [Host] {a : LayerArgs} {d : Nat} {m0 m : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m) : FW m0 m 1568 24 := by
   have := H.field.field.2.1
   exact u_word (by exact (lf_add m0 1552 16) ▸ this)
 

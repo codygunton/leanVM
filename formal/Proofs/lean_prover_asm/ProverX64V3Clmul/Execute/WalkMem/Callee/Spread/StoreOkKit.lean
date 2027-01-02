@@ -23,7 +23,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
 
 /-- **The invariant after one cell's store**: memory kept mapped, changed only in cell `p`'s 32
 bytes, which hold `y`. -/
@@ -55,7 +55,7 @@ theorem SInv.setCell (h : SInv c s tmp m) (hP : c.Pre) {p : Nat}
 
 /-! ## A call on the `Mem` from the body -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A range of which no byte is the call's stack** is apart from it. -/
 theorem apart_stack_of {a : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap a n)
     (hq : ∀ q, InRange a n q → ¬ scratchRet c.m0 c.T q) :

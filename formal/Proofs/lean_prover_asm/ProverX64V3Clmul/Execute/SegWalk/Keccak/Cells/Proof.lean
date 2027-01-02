@@ -116,7 +116,7 @@ theorem gOfL_ne [Kraken.Labels] {env : Env} {j i : Nat} (h : i ≠ 44 + j) :
   rfl
 
 omit [Host] in
-theorem gOfL_eq [Kraken.Labels] {env : Env} {j : Nat} :
+theorem gOfL_eq [Host] {env : Env} {j : Nat} :
     gOf (σL j) env (44 + j) = (Sym.un .trunc .W32 (cellB j)).eval env := by
   unfold gOf sv σL
   simp [List.lookup]

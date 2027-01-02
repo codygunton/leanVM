@@ -45,7 +45,7 @@ def XJLoose [Kraken.Labels] (C : CallG) (m : MachineData) (q : BitVec 64) : Prop
   ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg .drow L.chunkPtr i q
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 theorem fresh_loose {q : BitVec 64} (h : C.σ.own q ∨ (m.dmem.get? q).isNone ∨ InRegions ((C.hc0 .xor).block 24) q) :
     XJLoose C m q := by

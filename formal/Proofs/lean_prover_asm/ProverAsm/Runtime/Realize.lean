@@ -197,7 +197,7 @@ theorem allIn_mono {Rd Wr Rd' Wr' : BitVec 64 → Prop} {P Q : MachineState → 
   | require_exec_access _ _ ih => exact ih _ he
   | _ => exact he.elim
 
-theorem RtCallIn.mono [Kraken.Labels] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+theorem RtCallIn.mono [Host] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
     {P P' : MachineState → Prop} (hP : ∀ st', P st' → P' st') (h : RtCallIn rt tb Rd Wr stop st P) : RtCallIn rt tb Rd Wr stop st P' := by
   rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩
@@ -242,11 +242,11 @@ theorem SegEnd.mono [Host] {stop : MachineState → Prop} {rt : Runtime} {tb : B
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨h1, hO _ h2, word _ h3, h4⟩)))))))
 
 /-- A segment's end with a larger set of stops: only the case `__cxa_thread_atexit_impl` names them. -/
-theorem SegEnd.mono_stop [Kraken.Labels] {exe : Executable} {stop stop' : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
+theorem SegEnd.mono_stop [Host] {exe : Executable} {stop stop' : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
     {Rd Wr oR oW held Sh : BitVec 64 → Prop} {st : MachineState} {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hs : ∀ st, stop st → stop' st) (h : SegEnd exe rt tb on Rd Wr oR oW held Sh stop st G) : SegEnd exe rt tb on Rd Wr oR oW held Sh stop' st G :=
   .imp_right (.imp_right (.imp_right (.imp_right (.imp_left (.imp_right (.imp_left
-    fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ ⟨S, σ, h1, h2, h3, h4, hd, h5, h.1, fun st' h' ↦ hs _ (h.2 st' h')⟩)))))) h
+    fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ ⟨S, σ, h1, h2, h3, h4, hd, h5, h.1, fun st' h' hr ↦ hs _ (h.2 st' h' hr)⟩)))))) h
 
 /-- `CodeSteps` is the case with no auxiliary state. -/
 theorem CodeSteps.toG [Host] {D : Disp} {A : Prop} {Loc : Type} {steps : Claim → List (DataMem × Loc → DataMem × Loc)}

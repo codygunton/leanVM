@@ -793,7 +793,7 @@ private def {p}_rsp : UInt64 := {rsp_addr:#x}
 private def {p}_ret : Int64 := Int64.ofBitVec ({ret_addr:#x} : UInt64).toBitVec
 {dmem_defs}
 private def {p}_state : MachineData :=
-  {{ regs := {{ rsp := {p}_rsp, rdi := {p}_pk, rsi := {p}_msg, rdx := {p}_sig }},
+  {{ fsBase := 0, regs := {{ rsp := {p}_rsp, rdi := {p}_pk, rsi := {p}_msg, rdx := {p}_sig }},
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
@@ -870,7 +870,7 @@ private theorem {p}_premises :
       unfold Apart; omega
 
 theorem {p}_correct :
-    Eventually (step1 Host.exe)
+    Eventually (NativeRustcX64.step1 Host.exe)
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
@@ -895,7 +895,7 @@ theorem {p}_confined :
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (NativeRustcX64.step1 Host.exe)
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -1087,7 +1087,11 @@ private theorem realSecs_ok : flatSecsOk realLayout realSecs 0 = true := by deci
 private theorem realLabels_nodup : (progLabels realProg).Nodup :=
   nodup_of_labelKeys (allDistinct_sound (by decide +kernel))
 
+/-- The linked program with no library beside it, in a thread whose FS base is 0, as in the entry states below. The code does not read the base, and the theorems hold for each one. -/
 instance realHost : Host where
+  library := .none _ _
+  refuses := True
+  tp := 0
   prog := realProg
   layout := realLayout.toLayout _
   addr_determines_offset := by

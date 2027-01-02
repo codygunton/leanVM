@@ -79,8 +79,8 @@ theorem p08_once_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x 
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, -⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
-  obtain ⟨j, -, hpc, hpre⟩ := (to_once_call P E memcpy2).along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (P.noLib _)) ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
+  obtain ⟨j, -, hpc, hpre⟩ := (to_once_call P E memcpy2).along_trace ht (by rw [h0]; rfl) h0
   have h := E.onceClosed _ _ _ _ _ _ hpre
   rw [← hpc] at h
   exact ⟨_, k, ks, ke, km, Sw, _, _, _, _, _, _, _, _, _, m1, y, es, t, j, E, ht, h0, hpc, hpre, h⟩

@@ -35,12 +35,12 @@ theorem byte_ap (x : BitVec 64) {r : Nat} : (x >>> r).toNat &&& 0xff = x.toNat /
   exact Nat.and_two_pow_sub_one_eq_mod _ 8
 
 section
-variable [Kraken.Labels] {env : Env} {f : F192} {tb : Nat → Nat → Limbs}
+variable [Host] {env : Env} {f : F192} {tb : Nat → Nat → Limbs}
 
 /-- Byte `j` of the element. -/
 @[expose] def byF (f : F192) (j : Nat) : Nat := (toLimbs f (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byF_lt (f : F192) (j : Nat) : byF f j < 256 := lt_of_le_of_lt Nat.and_le_right (by decide)
 
 theorem tpR_ev (h0 : env.regs .rbx = f.c0) (h1 : env.regs .rcx = f.c1) (h2 : env.regs .rax = f.c2) {j : Nat} (hj : j < 24) : (tpR j).eval env = toLimbs f (j / 8) := by
@@ -51,7 +51,7 @@ theorem tpR_ev (h0 : env.regs .rbx = f.c0) (h1 : env.regs .rcx = f.c1) (h2 : env
     · rw [show j / 8 = 1 by omega]; exact h1
     · rw [show j / 8 = 2 by omega]; exact h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tpZ_ap (x : BitVec 64) : ((UnOp.zext .W8).apply .W32 x).toNat = x.toNat % 256 ∧ ((UnOp.zext .W8).apply .W32 ((UnOp.bytes 1 1).apply .W64 x)).toNat = x.toNat / 2 ^ 8 % 256 ∧
     ((UnOp.zext .W8).apply .W32 (BinOp.apply .shr .W32 (UnOp.trunc.apply .W32 x) (BitVec.ofNat 64 16))).toNat = x.toNat / 2 ^ 16 % 256 ∧ (BinOp.apply .shr .W32 (UnOp.trunc.apply .W32 x) (BitVec.ofNat 64 24)).toNat = x.toNat / 2 ^ 24 % 256 ∧
     (BinOp.apply .shr .W64 x (BitVec.ofNat 64 56)).toNat = x.toNat / 2 ^ 56 % 256 := by

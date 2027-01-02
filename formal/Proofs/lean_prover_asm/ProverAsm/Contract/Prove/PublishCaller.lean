@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Shim (ProgramApart CpuProvePreGot)
 
 public section
 
-variable [Kraken.Labels] {tb cell : BitVec 64} {off S : Nat} {σs σ : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {rt : Runtime}
+variable [Host] {tb cell : BitVec 64} {off S : Nat} {σs σ : RtState} {ms m : MachineData} {H : BitVec 64 → Prop} {rt : Runtime}
   {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
 
 /-- **The ready state counts the threads' steps from any later state of the same run.** -/

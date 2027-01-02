@@ -95,7 +95,7 @@ end OpenCall
 - `instance`: the sums and weights of the two claims at the instance point are the specification's. `AtInstance::new` in C9.12 (`instanceAt_new`);
 - `proof`: the proof so far is short, by which no buffer of it has too large a size. The bound on the whole proof;
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry. -/
-structure OpenEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : OpenCall) (m : MachineData) : Prop where
+structure OpenEntry [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : OpenCall) (m : MachineData) : Prop where
   pre : OpenKPre rt S a.σ a.X a.lines a.Rd a.shape a.col a.claim a.pb a.wb a.moved a.ca a.ea a.ia a.sponge a.proof a.openings a.heap m
   image : OpenImage a.σ a.X a.lines S a.pb a.wb a.moved a.ca a.ea a.ia a.heap m
   link : LinkOk proveImageAll
@@ -112,7 +112,7 @@ structure OpenEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 6
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
-theorem OpenEntry.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : OpenCall} {m : MachineData} (H : OpenEntry rt S tb cell off a m) :
+theorem OpenEntry.sharedApart [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : OpenCall} {m : MachineData} (H : OpenEntry rt S tb cell off a m) :
     SharedApart a.σ S a.X.p a.X.wp a.X.T a.X.cell a.sc ((reg m .rsi, psSize) :: ((reg m .rdi, 48) :: (a.ca, 456) :: (a.ea, 24) :: (a.ia, 72) :: ProverX64V3Clmul.KeccakGkr.Prove.claimBlocks a.pb a.wb ++ a.moved.taken) ++ a.heap.blocks) m [] :=
   H.pre.1.sharedApart
 
@@ -219,13 +219,13 @@ section checks
 variable {m0 m : MachineData} {own own' : List (BitVec 64 × Nat)} {a : OpenCall}
 
 /-- **The code's model of the opening is the specification's** at an entry (`openSent`, whose moves are `openProve`'s: `openSent_moves`), so the third part of C9.17 speaks of the specification. -/
-theorem OpenEntry.model [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} (h : OpenEntry rt S tb cell off a m) :
+theorem OpenEntry.model [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} (h : OpenEntry rt S tb cell off a m) :
     ProverAsm.Model.KeccakGkr.open a.shape a.col a.claim a.moved.eq a.moved.ai = a.input.openSent := by
   rw [h.eq]
   exact open_eq_openSent (i := a.input) (packLog_spec a.steps).1 rfl (by rw [show a.input.eq = eqTable a.inst from rfl, ProverAsm.Model.KeccakGkr.size_eqTable, h.inst]; rfl) h.instance_
 
 /-- **C9.17 gives `open`'s contract** (`OpenKSpec`'s postcondition) with a refused allocation as the one other end, and the opening's point has the steps' variables and six more, with 64 slices. -/
-theorem openReturn_shape [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {m' : MachineData} (hE : OpenEntry rt S tb cell off a m0)
+theorem openReturn_shape [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {m' : MachineData} (hE : OpenEntry rt S tb cell off a m0)
     (h : OpenKPost rt S a.σ a.X a.lines a.shape a.col a.claim a.moved a.sponge a.proof a.openings a.heap m0 m') :
     ∃ x sp pf sp' pf', drive (a.input.openSlots qkeccakSlotBits) a.sponge a.proof = some (x, sp, pf) ∧ drive (Script.sendList x.slices) sp pf = some ((), sp', pf') ∧
       (∃ ob sb, KeccakOpeningAt (fun p ↦ InRange (reg m0 .rdi) 48 p ∨ InRegions (Prove.claimBlocks ob sb) p) m'.dmem (reg m0 .rdi) (x.steps.rs ++ x.rs) x.slices) ∧ (x.steps.rs ++ x.rs).length = a.rounds + 6 := by

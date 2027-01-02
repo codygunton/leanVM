@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
 public section
 
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- **A frame word a walk does not write** keeps its value: the walk's writes are in region `0`, the
 frame's `312` bytes from `fb m0`, and miss the word's bytes. -/
@@ -47,7 +47,7 @@ theorem walk_word {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S
   rw [FillDbl.addr_ofNat_add, toNat_add (by omega)] at h1 h2
   exact hnot t ht w hwm ⟨by omega, by omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `eq` of a register's low 32 bits with `0`. -/
 theorem eq32_zero {x : BitVec 64}
     (h : CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) (BitVec.ofNat 64 0) = true) :
@@ -55,7 +55,7 @@ theorem eq32_zero {x : BitVec 64}
   simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits] at h
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem andMask_apply {x : Nat} (hx : x < 2 ^ 57) :
     BinOp.apply .and .W64 (BitVec.ofNat 64 144115188075855868) (BitVec.ofNat 64 x) = BitVec.ofNat 64 (4 * (x / 4)) := by
   apply BitVec.eq_of_toNat_eq
@@ -63,17 +63,17 @@ theorem andMask_apply {x : Nat} (hx : x < 2 ^ 57) :
   rw [Nat.mod_eq_of_lt (a := x) (by omega), Nat.mod_eq_of_lt (a := 144115188075855868) (by decide), and_mask4 hx]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ZeroMem.of_eq {sl : BitVec 64} {T : Nat} {d0 d d' : DataMem} {n : Nat} (h : ZeroMem sl T d0 d n)
     (hk : Kept d d') (he : ∀ q, d'.get? q = d.get? q) : ZeroMem sl T d0 d' n :=
   ⟨fun q hq ↦ hk q (h.kept q hq), fun q hq ↦ (he q).trans (h.same q hq),
     fun w hw ↦ (h.tags w hw).of_agree fun _ _ ↦ he _⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext8_apply : ∀ x < 256, UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 x) = BitVec.ofNat 64 x := by
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x << 7` in 32 bits, for `x < 4`. -/
 theorem shl32_7 : ∀ x < 4, BinOp.apply .shl .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 7) =
     BitVec.ofNat 64 (128 * x) := by
@@ -131,9 +131,9 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
       exact ⟨EqTabSer.Mapped.sub hmap le_rfl (by omega) (by omega), by unfold NoWrap; omega⟩
   -- A failed allocation: `handle_error`, the alignment `128` in RDI.
   have hfail : ∀ {C : Prop} {st' : MachineState}, st'.pc = Host.addrOf (k + 124) → reg st'.data .rsp - 8#64 = fb m0 →
-      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → C →
-      Eventually (step1 Host.exe) (fun s ↦ R s ∨ (C ∧ FailStop s)) st' := fun {C st'} hpc hr hmap h13 hf ↦ by
-    exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) hpc (hbase hr hmap).1
+      Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → Host.refuses → C →
+      Eventually (step1 Host.exe) (fun s ↦ R s ∨ (C ∧ FailStop s)) st' := fun {C st'} hpc hr hmap h13 href hf ↦ by
+    exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) href hpc (hbase hr hmap).1
       (hbase hr hmap).2 fun st h ↦ .inr ⟨hf, h⟩
   -- The walk to `posix_memalign`: the frame, `TOPOLOGY`, `posix_memalign`'s GOT slot.
   have htopoS : ∀ i < 20, X.Shared linesc st.data.dmem (addrOf topologyLabel + BitVec.ofNat 64 i) :=
@@ -292,10 +292,10 @@ theorem slots_spec (hp : Placed code k) {G : Label → MachineState → Prop} {S
     · obtain ⟨hm3, -, hpc3⟩ := h3
       exact hfail hpc3 (hr8 hm3 slotsBFacts.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
         ((hm3.regs _ _ stopRdi5).trans ((hrp.1.1 .r13 rfl).trans h13_1))
-        heax
+        hlive2.2 heax
     · obtain ⟨hm3, -, hpc3⟩ := h3
       exact hfail hpc3 (hr8 hm3 slotsBFacts.2.1 rfl) (fun i hi ↦ hk3 _ (hfm2 hrp.1.2 i hi))
-        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) heax
+        ((hm3.regs _ _ stopRdi6).trans ((hrp.1.1 .r13 rfl).trans h13_1)) hlive2.2 heax
     · obtain ⟨-, hc, -⟩ := h3
       simp only [CondsOk, AllOf, and_true] at hc
       obtain ⟨-, c2⟩ := hc

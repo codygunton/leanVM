@@ -73,7 +73,7 @@ open ProverX64V3Clmul.Execute.SegRun.Args (argsConsts emptyTableLabel emptyGroup
 open ProverAsm.Statement.RawVec
 @[expose] public section
 namespace Ctx
-variable [Kraken.Labels] (c : Ctx)
+variable [Host] (c : Ctx)
 end Ctx
 end
 public section
@@ -103,6 +103,6 @@ open ProverAsm.Model.Trace (CountRow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
 public section
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 end
 end ProverX64V3Clmul.Execute.SegRun.Top

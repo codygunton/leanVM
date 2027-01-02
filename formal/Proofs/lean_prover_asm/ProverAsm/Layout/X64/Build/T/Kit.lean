@@ -165,7 +165,7 @@ variable [Host] {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut2} {k : Nat} 
 
 omit [Host] in
 /-- A ghost that neither `σ` nor the results give. -/
-theorem gok_keep [Kraken.Labels] {E : Env} (hv : GOk σ ex E g') {j : Nat} (h1 : σ.any (·.1 == j) = false)
+theorem gok_keep [Host] {E : Env} (hv : GOk σ ex E g') {j : Nat} (h1 : σ.any (·.1 == j) = false)
     (h2 : ex.contains j = false) : g' j = E.vars j := by
   rw [hv j h2]
   simp only [sv, lookup_none h1, Option.getD_none, Sym.eval]
@@ -447,7 +447,7 @@ theorem callT_writes {lim : List (Nat × Nat × Nat)} {t : Tgt} {S : SState} (ho
 
 omit [Host] in
 /-- A ghost that the edge gives. -/
-theorem gOf_some [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} {v : Sym} (h : (σ.lookup j == some v) = true)
+theorem gOf_some [Host] {σ : List (Nat × Sym)} {j : Nat} {v : Sym} (h : (σ.lookup j == some v) = true)
     {E : Env} : gOf σ E j = v.eval E := by
   simp only [gOf, sv, eq_of_beq h, Option.getD_some]
 

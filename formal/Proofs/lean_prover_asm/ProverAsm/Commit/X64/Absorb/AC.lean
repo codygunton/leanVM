@@ -38,7 +38,7 @@ abbrev absorbSt (st : Builder) (first : Nat) (xs : List K) : Builder :=
 the direction flag is clear, the shape, the block, the flags `done` with the block's set; the nodes and the
 counters `Y` as at the entry but the bytes the model's `absorb` writes (`BuilderWrites` of `absorbSt`); the
 builder of `absorbSt` with whatever flags its `OnceLock` holds. -/
-def PC [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def PC [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

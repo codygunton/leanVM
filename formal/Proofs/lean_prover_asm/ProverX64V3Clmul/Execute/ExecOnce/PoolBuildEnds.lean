@@ -139,11 +139,11 @@ private theorem pool_whole (h : BuildInPoolOf Ep rt S Si k σ M tb off x pi hold
   · obtain ⟨A, f, h4, h5⟩ := cutsFills_cut (Call' := FillCallAt k) (Done' := WarmDone (holeRt rt m.dmem) (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a)
       (Q := fun f ↦ ∃ σ' lines, DispatchRt rt σ σ' pool wp (tb + addrOf workerIdDtpoffLabel) T sc (onFoot a m).taken lines m f.data ∧
         PoolPlacementAt σ' T pool wp (tb + addrOf workerIdDtpoffLabel) { sc with lines := lines } f.data.dmem ∧ ProverAsm.Runtime.WordAt f.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0)
-      h hn (fun q hq h ↦ hn q hq (.inl h.failure)) (fun _ _ ⟨v, k1, k2, k3, _⟩ ↦ ⟨v, k1, k2, k3⟩) (fun _ _ _ h ↦ h) fun _ e _ h he ↦ h.2.elim (·.2) fun h ↦ (hn e he (.inl h)).elim
+      h hn (fun q hq h ↦ hn q hq (.inl ⟨h.failure.1, h.2.2, h.failure.2⟩)) (fun _ _ ⟨v, k1, k2, k3, _⟩ ↦ ⟨v, k1, k2, k3⟩) (fun _ _ _ h ↦ h) fun _ e _ h he ↦ h.2.elim (·.2) fun h ↦ (hn e he (.inl h)).elim
     exact ⟨A, f, h4, fun L' hL ↦ .inl ⟨T, pool, wp, sc, h1, h2, h0.1.2.2.2.2.1, h3, h5 L' hL⟩⟩
   · obtain ⟨A, f, h4, h5⟩ := cutsFills_cut (Call' := FillCallAt k)
       (Done' := fun t c q ↦ ColdDone (holeRt rt m.dmem) (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t T c q ∨ WarmDone (holeRt rt m.dmem) (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t c q)
-      (Q := fun f ↦ PoolUpAt2656 tb off f.data ∧ SetupPoolAt (holeRt rt m.dmem) Si T tb off L D f) (hm T h2 hu ht) hn (fun q hq h ↦ hn q hq (h.elim (fun h ↦ .inl h.failure) fun h ↦ .inr ⟨hu, ⟨T, h2, ht⟩, Si, hSi, h⟩))
+      (Q := fun f ↦ PoolUpAt2656 tb off f.data ∧ SetupPoolAt (holeRt rt m.dmem) Si T tb off L D f) (hm T h2 hu ht) hn (fun q hq h ↦ hn q hq (h.elim (fun h ↦ .inl ⟨h.failure.1, h.2.2, h.failure.2⟩) fun h ↦ .inr ⟨hu, ⟨T, h2, ht⟩, Si, hSi, h⟩))
       (fun _ _ h ↦ h.elim (fun ⟨v, k1, k2, k3, _⟩ ↦ ⟨v, k1, k2, k3⟩) fun ⟨v, k1, k2, k3, _⟩ ↦ ⟨v, k1, k2, k3⟩) (fun _ _ _ h ↦ h) fun _ _ _ h _ ↦ ⟨h.1.1.pool, h.2⟩
     -- up to the last place of `f` on the list, the setup's two states and the chain's are both there
     obtain ⟨B, h6, h7⟩ := last_place h4
@@ -155,10 +155,10 @@ private theorem pool_whole (h : BuildInPoolOf Ep rt S Si k σ M tb off x pi hold
       exact .inr ⟨hu, T, h2, ht, h⟩⟩
 
 /-- **Each execution from the build's start at its place `z`**: the whole build to 2656 with no stop before it, or the first stop, with the whole build not done at or before it. `hE`: the setup of `POOL` ends in `Ep'`; `hEp`: at a place of `r` such an end is in `Ep`. -/
-theorem pool_build_ends {r : Nat → MachineState} {z : Nat} (hr : ProverX64V3Clmul.DispKit.Trace r) (hz : r z = ⟨m, Host.addrOf (k + 118)⟩) (hE : PoolUninit m.dmem → ∀ d, PoolInitIn Ep' (holeRt rt d) Si tb off) (hEp : ∀ i, Ep' (r i) → Ep (r i)) (K : RunCode k)
+theorem pool_build_ends {r : Nat → MachineState} {z : Nat} (hr : ProverX64V3Clmul.DispKit.Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hz : r z = ⟨m, Host.addrOf (k + 118)⟩) (hE : PoolUninit m.dmem → ∀ d, PoolInitIn Ep' (holeRt rt d) Si tb off) (hEp : ∀ i, Ep' (r i) → Ep (r i)) (K : RunCode k)
     (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb off x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb off a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem) (hS : MemSafe proveImageAll σ M) :
     PoolBuildEnds Ep r rt S Si k σ tb off a m z := by
-  obtain ⟨n, hT, L, hN, h⟩ := ((build_inPool_made_in (μ := .each) (b0 := ⟨m, Host.addrOf (k + 118)⟩) (C0 := []) hE K F B hpow R hR hS).each).met_from hr hz
+  obtain ⟨n, hT, L, hN, h⟩ := ((build_inPool_made_in (μ := .each) (b0 := ⟨m, Host.addrOf (k + 118)⟩) (C0 := []) hE K F B hpow R hR hS).each).met_from hr hz (hz ▸ (hr.base z).trans hbase)
   by_cases hs : ∃ j ≤ n, BuildStopOf Ep rt k tb off m (r (z + j))
   · obtain ⟨j, -, hj⟩ := hs
     rcases first_unless (S := fun i ↦ BuildStopOf Ep rt k tb off m (r i)) (A := PoolWholeBy r rt S Si k σ tb off a m z) (Nat.le_add_right z j) hj with ⟨e, h1, h2⟩ | ⟨e, h1, h2, h3, h4⟩

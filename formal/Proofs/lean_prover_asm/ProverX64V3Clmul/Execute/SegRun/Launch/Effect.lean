@@ -76,7 +76,7 @@ variable [Host] {c : Ctx} {σ σ' : RtState} {lv : List Region} {tb tb' : Option
 omit [Host] in
 /-- **A good byte of `TABLE`'s memory after a call that may build it** was `TABLE`'s before: a block
 it built held no good byte. -/
-theorem tableMem_old [Kraken.Labels] (hstep : TableStep tb tb')
+theorem tableMem_old [Host] (hstep : TableStep tb tb')
     (hnew : ∀ b ∈ tableNew tb tb', ∀ q, InRange b.1 b.2 q → ¬ Good σ d q) {q : BitVec 64}
     (hg : Good σ d q) (h : TableMem tb' q) : TableMem tb q := by
   rcases h with h | ⟨g, e, x, hx, hin⟩
@@ -87,7 +87,7 @@ theorem tableMem_old [Kraken.Labels] (hstep : TableStep tb tb')
 
 omit [Host] in
 /-- **Regions of good bytes off `TABLE` stay off it** across a call that may build it. -/
-theorem OffTable.built [Kraken.Labels] {rs : List Region} (h : OffTable tb rs)
+theorem OffTable.built [Host] {rs : List Region} (h : OffTable tb rs)
     (hstep : TableStep tb tb')
     (hnew : ∀ b ∈ tableNew tb tb', 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → ¬ Good σ d q)
     (hpos : ∀ r ∈ rs, 0 < r.2) (hg : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → Good σ d q) :
@@ -154,7 +154,7 @@ end
 /-! ## The `Mem` with other cells -/
 
 section
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb tb' : Option GPowHdr}
 
 /-- **The `Mem` held with the cells its pages hold**: memory kept mapped and the same on the

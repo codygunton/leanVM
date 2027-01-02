@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.SegmentsRun (code)
 /-- At `cOuts`: the outputs' block at ghost `58`, or null. -/
 def POuts [Host] (c : Ctx) (r : Fx) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   ∃ σ' nh ob, Mid c r (ob ++ newBlks r nh g) σ' g m ∧ Tabs c r nh g m.dmem ∧
-    ((g 58 = 0 ∧ ob = []) ∨ (g 58 ≠ 0 ∧ ob = [(g 58, 584 * r.segs)]))
+    ((g 58 = 0 ∧ ob = [] ∧ Host.refuses) ∨ (g 58 ≠ 0 ∧ ob = [(g 58, 584 * r.segs)]))
 
 /-- At `cLaunch`: the outputs' block at ghost `58`, their capacity at `61`. -/
 def PLaunch [Host] (c : Ctx) (r : Fx) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
@@ -44,7 +44,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A value tested against `0`. -/
 theorem cond_nzS {s : Sym} {b : Bool}
@@ -178,12 +178,13 @@ theorem outs_next (hp : Placed code c.k) (hL : Layout c) (hr : FxOk c r yp es bl
   obtain ⟨σ', nh, ob, hM, hT, hcase⟩ := hA.p
   obtain ⟨-, rs0, hok, hcv⟩ := ok_Outs
   obtain ⟨-, -, -, -, -, -, -, -, hw⟩ := prep_within
-  refine At2.walk hp hA wOuts ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_,
+  refine At2.walk hp hA wOuts ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4929`: the block is null
     obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop4929_ok
     exact (Merge.stop_leaf_frame hp hA (pc_sc _ _ _ _) hM.sofar hm rs0 hw hs ⟨hl, _, h1, .inr rfl⟩
-      (fun _ ↦ hm.regs .r14 _ wOuts_r14) hpc).mono
+      (fun _ ↦ hm.regs .r14 _ wOuts_r14) hpc
+      (hcase.resolve_right fun h ↦ h.1 ((Merge.cond_nz hc.1).mpr rfl)).2.2).mono
       fun _ h ↦ .inl h
   · have hnz : g 58 ≠ 0 := fun h ↦ absurd ((Merge.cond_nz hc.1).mp h) (by decide)
     obtain rfl : ob = [(g 58, 584 * r.segs)] := hcase.elim (fun h ↦ absurd h.1 hnz) fun h ↦ h.2

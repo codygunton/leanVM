@@ -41,7 +41,7 @@ method appends (each method ends in one `pair`). -/
 def rowOf (g : FlushesRs) : List FormRs × List FormRs := (g.push.headD [], g.pull.headD [])
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A call's entry: the runtime's precondition, the direction flag clear, RSP 8 past a multiple of 16 (the ABI's;
 the callees store vectors to their frames aligned) and the return address not the runtime's. -/
@@ -124,7 +124,7 @@ def memoryLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushe
 def memoryStack (Sr H : Nat) : Nat := countedClosureStack Sr H + 208
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Flushes::memory(&mut self, address, count, values)`'s precondition, with `S` bytes of stack and the runtime at
 `σ`: `EntryOk`; RDI a `Flushes` (`SelfAt`); RSI the 24 bytes of the form `address` moved in, holding `fA`, its
@@ -179,7 +179,7 @@ the counter, a sum of at most 69 terms, of height at most `1`. -/
 def memoryIfAnyStack (Sr H : Nat) : Nat := countedClosureStack Sr (H + 1) + 912
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Flushes::memory_if_any(&mut self, flags, address, count, values)`'s precondition: as `MemoryPre`, with RSI
 and RDX the slice `flags` (`fl`, at most 34 of them: the counter's `2 · fl.length + 1 ≤ 69` terms, and an
@@ -233,7 +233,7 @@ def memoryColsLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Fl
 def memoryColsStack (Sr H : Nat) : Nat := memoryStack Sr H + 224
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Flushes::memory_cols(&mut self, address, count, columns)`'s precondition: as `MemoryPre`, with RSI the address,
 RDX `count`, RCX and R8 the slice `columns` (`cs`), one to three of them. The pinned assembly reads `columns[0]`
@@ -286,7 +286,7 @@ def bytecodeLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flus
 def bytecodeStack (Sr H : Nat) : Nat := countedClosureStack Sr H + 304
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Flushes::bytecode(&mut self, pc, count, opcode, operands)`'s precondition: as `MemoryPre`, with RSI `pc`, RDX
 `count`, RCX `opcode`, R8 the 24 bytes of the `Vec<Form>` `operands` moved in, holding `ops` in the blocks `so`,
@@ -343,7 +343,7 @@ def layoutLimbLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6layout11layout_lim
 def layoutLimbStack (Sr : Nat) : Nat := Sr + 544
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `layout_limb(even, odd, flag, missing)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`,
 neither the runtime's nor on the stack; RSI and RDX `even`, RCX and R8 `odd`, R9 `flag`; `missing` the two words
@@ -425,7 +425,7 @@ def ValueColumnArgs (f t a : Nat) : Prop :=
 
 /-- `value_column`'s precondition, with `S` bytes of stack: RDI, RSI and RDX `from`, `to` and `at`, in
 `ValueColumnArgs`; its jump table (`VcJtAt`) at its label, apart from the stack. -/
-def ValueColumnPre [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+def ValueColumnPre [Host] (S : Nat) (m : MachineData) : Prop :=
   StackOk m S ∧ ValueColumnArgs (reg m .rdi).toNat (reg m .rsi).toNat (reg m .rdx).toNat ∧
     VcJtAt m S
 
@@ -458,7 +458,7 @@ def flushesArithStack (Sr : Nat) : Nat := memoryColsStack Sr 0 + bytecodeStack S
 abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `flushes_arith(opcode, multiply)`'s precondition: `EntryOk`; RDI the 48 bytes of the returned `Flushes`,
 neither the runtime's nor on the stack; RSI `opcode`; DL `multiply`; `FlushesConstsAt` apart from the result;
@@ -512,7 +512,7 @@ def keccakLimbLabel : Label := "_RNCNvNtCs2L9M1WNSt1a_8verifier6layout14flushes_
 def keccakLimbStack (Sr : Nat) : Nat := layoutLimbStack Sr + 640
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `limb(e, o, high)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`, neither the runtime's
 nor on the stack; RSI the closure, whose words at 8, 16, 24 and 32 point to the captured `cell` (a message cell,
@@ -569,7 +569,7 @@ def keccakPlacedLabel : Label := "_RNCNvNtCs2L9M1WNSt1a_8verifier6layout14flushe
 def keccakPlacedStack (Sr : Nat) : Nat := Sr + 384
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `placed(base, k)`'s precondition: `EntryOk`; RDI the 24 bytes of the result `Form`, neither the runtime's nor
 on the stack; RSI the captured `place`, its eight columns; RDX the 24 bytes of the form `base` moved in, holding

@@ -129,7 +129,7 @@ theorem terms_shape (h16 : 16 ≤ a.μ) (h30 : a.μ ≤ 30) (h1 : 0 < a.rest.len
     exact Nat.lt_of_le_of_lt (Nat.le_of_succ_le hn) (by decide)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {m0 : MachineData}
 
 /-- The stack's variables are 16 to 30. -/
 theorem mu_range (hE : OpenPre rt S σ T pool wp tb cell sc a m0) : 16 ≤ a.μ ∧ a.μ ≤ 30 := by

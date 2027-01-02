@@ -29,7 +29,7 @@ namespace Run
 @[expose] public section
 
 /-- The entry's environment: the frame, the word at RDI, the closure, `memcpy`'s GOT slot. -/
-def entEnv [Kraken.Labels] (R : Run) : Env :=
+def entEnv [Host] (R : Run) : Env :=
   { frameEnv R.m0 R.m0 replFrame [(reg R.m0 .rdi, 8), (R.c.cl, 40), (gotAddr "memcpy", 8)] with
     roRegions := [1, 2, 3] }
 
@@ -39,7 +39,7 @@ variable {R : Run}
 
 public section
 
-variable [Kraken.Labels] (h : R.Pre)
+variable [Host] (h : R.Pre)
 include h
 
 theorem got : GotAt R.m0 R.n [(R.c.dst, R.c.winBytes)] ["memcpy"] := h.2.2.2.2.2.2.2.2.1
@@ -96,12 +96,12 @@ include h hp
 omit hp in
 /-- An environment of the frame alone is within `C`'s bytes. -/
 theorem In.frame {C : X64.Conf} (hC : R.In C) {d : MachineData} :
-    ∀ s P, step1Env (frameEnv R.m0 d replFrame []) Host.exe s P → C.tr s P :=
+    ∀ s P, step1Env (frameEnv R.m0 d replFrame []) Host.exe s P → Eventually C.tr P s :=
   hC.lift h rfl fun r p hp ↦ by simp [frameEnv, Env.ofMachine] at hp
 
 omit hp in
 /-- The entry's environment is within `C`'s bytes. -/
-theorem In.ent {C : X64.Conf} (hC : R.In C) : ∀ s P, step1Env R.entEnv Host.exe s P → C.tr s P := by
+theorem In.ent {C : X64.Conf} (hC : R.In C) : ∀ s P, step1Env R.entEnv Host.exe s P → Eventually C.tr P s := by
   refine hC.lift h rfl fun r p hp ↦ ?_
   have hlt : r + 1 < 4 := (List.getElem?_eq_some_iff.mp hp).1
   match r, hlt with

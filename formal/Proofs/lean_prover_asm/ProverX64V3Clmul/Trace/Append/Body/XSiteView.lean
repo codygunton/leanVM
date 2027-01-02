@@ -25,7 +25,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 @[expose] public section
 
 /-- **The view before its return address**: `xmW` with the workers' bytes in `wb`. -/
-def xmWr [Kraken.Labels] (wb : Reg64) (C : CallG) (o : MachineData) : MachineData :=
+def xmWr [Host] (wb : Reg64) (C : CallG) (o : MachineData) : MachineData :=
   { o with regs := o.regs.set64 wb (BitVec.ofNat 64 (24 * C.T)),
            dmem := Open.put (Open.put o.dmem (C.p + BitVec.ofNat 64 poolEntry) 0#64 8) C.p
              (BitVec.ofNat 64 (wordOf o.dmem C.p 8) + 1#64) 8 }
@@ -35,7 +35,7 @@ abbrev PSite.view [Host] (P : PSite) (K0 : Nat) (C : CallG) (Sd : Nat) (o : Mach
   (P.ctx C Sd o).view P.fin (Host.addrOf (K0 + P.cert.call + 1)) o
 
 /-- **The table's job**: the environment `F + 96`, its vtable, `n` tasks. -/
-abbrev PSite.job [Kraken.Labels] (P : PSite) (C : CallG) (n : Nat) : Job :=
+abbrev PSite.job [Host] (P : PSite) (C : CallG) (n : Nat) : Job :=
   appendJob (Tbl.kind P.tb) (slot C.F 96) (Tbl.vt P.tb) n
 
 end

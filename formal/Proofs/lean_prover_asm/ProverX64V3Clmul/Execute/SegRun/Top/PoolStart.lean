@@ -35,23 +35,20 @@ theorem topology_unique [Kraken.Labels] {T T' : Nat} (h : TopologyAt T d) (h' : 
   obtain ⟨a', b', h1', h2', -, h3', -⟩ := h'
   rw [h3, h3', ← h1.2, ← h2.2, h1'.2, h2'.2]
 
-omit [Host] in
 /-- **What a dispatch writes of a pool that is there**: `IN_TASK`, the pool's memory, with two threads or more what its threads write at any time, and the
 threads' scratches. -/
-@[expose] def WarmWr [Kraken.Labels] (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+@[expose] def WarmWr (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   InRange (site c P σ l d).it 1 q ∨ PoolMem P.p P.wp c.threads d q ∨ (2 ≤ c.threads ∧ LateMem σ c.threads P.tbs q) ∨
     ProverAsm.Statement.Commit.X64.InRegions (Scratches.regions ⟨P.tbs, P.off, l⟩ c.threads) q
 
-omit [Host] in
 /-- **What a dispatch writes when there is no pool**: the setup's statics (`PoolWrites`), `IN_TASK`, the statics of a thread's start, and the dispatcher's
 scratch with its line. The memory of the new pool is the runtime's. -/
-@[expose] def ColdWr [Kraken.Labels] (tb : BitVec 64) (T off : Nat) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
+@[expose] def ColdWr (tb : BitVec 64) (T off : Nat) (line : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
   (PoolWrites tb T q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) ∨ StartStatic q ∨ InRange (scratchCell tb off) scratchCellBytes q ∨
     InRange (lineBlock line).1 (lineBlock line).2 q
 
-omit [Host] in
 /-- **The bytes that the pool's code uses**: its memory, the statics, the threads' words and scratches, `IN_TASK`. -/
-@[expose] def PoolUse [Kraken.Labels] (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+@[expose] def PoolUse (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   PoolBytes σ c.threads P.p P.wp P.cell P.tbs d q ∨ ProverAsm.Statement.Commit.X64.InRegions (Scratches.regions ⟨P.tbs, P.off, l⟩ c.threads) q ∨
     InRange (P.tbs 0 + addrOf inTaskDtpoffLabel) 1 q
 

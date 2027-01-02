@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The live blocks that the pool needs**: the scratches' lines and, with two threads or more, the `Pool`, its workers' array and the threads' records. -/
 def SiteNeeds (F : SiteG) (b : Region) : Prop :=

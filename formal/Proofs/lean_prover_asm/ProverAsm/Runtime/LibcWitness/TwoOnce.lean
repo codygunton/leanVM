@@ -74,8 +74,8 @@ structure Gave (C : Conf) (x : List Claim × (Nat → BitVec 64)) (w : Nat) (d :
 
 /-- **An allocation that meets the contract**, from `m1`, which differs from the shared memory in `Local` alone. -/
 theorem gave {x C} (h : GInv x C) (w t : Nat) {d : DataMem} {m1 m' : MachineData} (hs : SameOutside C.mem m1.dmem D.Local)
-    (hm : ∀ q, D.Local q → (m1.dmem.get? q).isSome) (hk : Kept d m1.dmem) {σ' : RtState} {al : BitVec 64 → Prop}
-    (hla : LiveApart C.gh.rt m1.dmem) (hA : Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al) : Gave C x w d m1 m' σ' t := by
+    (hm : ∀ q, D.Local q → (m1.dmem.get? q).isSome) (hk : Kept d m1.dmem) {σ' : RtState} {al : BitVec 64 → Prop} {why : Prop}
+    (hla : LiveApart C.gh.rt m1.dmem) (hA : Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al why) : Gave C x w d m1 m' σ' t := by
   obtain ⟨⟨hsv, hinv, hla', hso, hown, hgot, hthr⟩, hres, -⟩ := hA
   have hprot1 : ∀ q, Prot q → (m1.dmem.get? q).isSome := fun q hq ↦ by
     by_cases hl : D.Local q
@@ -86,7 +86,7 @@ theorem gave {x C} (h : GInv x C) (w t : Nat) {d : DataMem} {m1 m' : MachineData
     have := hsv.2 q
     exact this (fun hr ↦ hr.elim ho id) hq
   have hlive : ∀ b ∈ C.gh.rt.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hres with ⟨-, h⟩ | ⟨-, -, -, h⟩ <;> rw [h]
+    rcases hres with ⟨-, h, -⟩ | ⟨-, -, -, h⟩ <;> rw [h]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   -- The new block is none of the old ones: its first byte was the runtime's or was not mapped.
@@ -139,7 +139,7 @@ theorem gave {x C} (h : GInv x C) (w t : Nat) {d : DataMem} {m1 m' : MachineData
         | none => rfl
         | some b => exact (none_some (hk q (by rw [e]; rfl)) ho).elim))
     · exact ho.elim
-  · rcases hres with ⟨-, e⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
+  · rcases hres with ⟨-, e, -⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
     · have hb : b ∈ σ'.live := hb
       exact absurd (e ▸ hb) hnb
     · have hb : b ∈ σ'.live := hb
@@ -210,7 +210,7 @@ theorem seg_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = som
         post ⟨m1, Kraken.label! "malloc"⟩ → Eventually (step1In Host.exe Rd Wr) post r.st) ∧
       RtPre (wrt 64) 64 C.gh.rt m1 ∧ reg m1 .rdi = 64#64 ∧ CallRule m1 ∧ (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) ∧
       SameOutside C.mem m1.dmem D.Local ∧
-      ∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
+      ∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al Host.refuses → m'.df = false →
         Seg C x w r 4 none ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 r.c.start (reg m' .rax)) := by
   obtain ⟨hw, hrc, hR⟩ := h.run w r hr
   have hs2 := h.start_lt hrc
@@ -500,7 +500,7 @@ theorem seg_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = s
         post ⟨m1, Kraken.label! "malloc"⟩ → Eventually (step1In Host.exe Rd Wr) post r.st) ∧
       RtPre (wrt 64) 64 C.gh.rt m1 ∧ reg m1 .rdi = 64#64 ∧ CallRule m1 ∧ (∀ q, scratchRet m1 64 q → scratch r.m0 512 q) ∧
       SameOutside C.mem m1.dmem D.Local ∧
-      ∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al → m'.df = false →
+      ∀ σ' m' al, rspOf m' = rspOf m1 + 8#64 → Allocated (wrt 64) 64 C.gh.rt σ' m1 m' (reg m' .rax) 64 al Host.refuses → m'.df = false →
         Seg C x w r 2 (some o) ⟨m', retOf m1⟩ ⟨σ', C.gh.tok, C.gh.gone⟩ (upd x.2 3 (reg m' .rax)) := by
   obtain ⟨hw, hrc, hR⟩ := h.run w r hr
   have hs2 := h.start_lt hrc

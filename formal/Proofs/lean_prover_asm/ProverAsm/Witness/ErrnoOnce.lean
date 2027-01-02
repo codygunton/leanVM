@@ -22,15 +22,15 @@ public section
 
 variable [Host] {m : MachineData} {e e' : BitVec 64}
 
-/-- **Two addresses that `__errno_location` returns from `m` are one**, if no step starts at `m`'s return address. -/
-theorem errnoFrom_unique (stuck : ∀ d Q, ¬ step1 Host.exe ⟨d, retOf m⟩ Q) (h : ErrnoFrom m e) (h' : ErrnoFrom m e') : e = e' := by
+/-- **Two addresses that `__errno_location` returns from `m` are one**, if no step starts at `m`'s return address. `hlv`: each call of the library has an answer. `hb`: `m` is a state of the host's thread. -/
+theorem errnoFrom_unique (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (hb : m.fsBase = Host.tp) (stuck : ∀ d Q, ¬ Host.step ⟨d, retOf m⟩ Q) (h : ErrnoFrom m e) (h' : ErrnoFrom m e') : e = e' := by
   refine Classical.byContradiction fun hne ↦ ?_
-  have all := eventually_iff_traces.mp h
-  have all' := eventually_iff_traces.mp h'
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨m, Kraken.label! "__errno_location"⟩
+  have all := (eventually_iff_traces hlv hb).mp h
+  have all' := (eventually_iff_traces hlv hb).mp h'
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists hlv ⟨m, Kraken.label! "__errno_location"⟩
   obtain ⟨i, hi, ei⟩ := all t ht h0
   obtain ⟨j, hj, ej⟩ := all' t ht h0
-  have stay : ∀ {n : Nat}, (t n).pc = retOf m → ∀ l, n ≤ l → t l = t n := fun {n} hp ↦ Trace.stays ht (by
+  have stay : ∀ {n : Nat}, (t n).pc = retOf m → ∀ l, n ≤ l → t l = t n := fun {n} hp ↦ Trace.stays_from ht (by
     have hs := stuck (t n).data
     rw [← hp] at hs
     exact hs)
@@ -40,8 +40,9 @@ theorem errnoFrom_unique (stuck : ∀ d Q, ¬ step1 Host.exe ⟨d, retOf m⟩ Q)
   · rw [stay hj.1 i h]
 
 /-- **A wrong address is refused**, at a call that meets the library's contract and returns to where the run ends. -/
-theorem errnoFrom_refused {rt : Runtime} {S : Nat} {σ : RtState} (hL : ErrnoLocationSpec rt S e) (hm : CallPre rt S σ m) (stuck : ∀ d Q, ¬ step1 Host.exe ⟨d, retOf m⟩ Q) (hne : e' ≠ e) : ¬ ErrnoFrom m e' :=
-  fun h ↦ hne (errnoFrom_unique stuck h (errnoFrom hL hm))
+theorem errnoFrom_refused {rt : Runtime} {S : Nat} {σ : RtState} (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (hb : m.fsBase = Host.tp) (hL : ErrnoLocationSpec rt S e) (hm : CallPre rt S σ m)
+    (stuck : ∀ d Q, ¬ Host.step ⟨d, retOf m⟩ Q) (hne : e' ≠ e) : ¬ ErrnoFrom m e' :=
+  fun h ↦ hne (errnoFrom_unique hlv hb stuck h (errnoFrom hL hm))
 
 end
 

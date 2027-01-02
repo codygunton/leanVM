@@ -33,7 +33,7 @@ def rest0 (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (C
   F.blocks c.a ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims
 
 /-- **What each cut of the share keeps of the cuts before it**; the blocks `X` are held beside. -/
-structure Ctx [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure Ctx [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   body : Body c σ' lines (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ X)) 0 m
   sent : Sent c pv sp bytes σ' m
@@ -55,7 +55,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {m : MachineData} {r : RegMm} {a b : BitVec 64} {x y : Sym}
+variable [Host] {env : Env} {m : MachineData} {r : RegMm} {a b : BitVec 64} {x y : Sym}
 
 theorem X2.ok (h : X2 m r a b) (hx : x.eval env = a) (hy : y.eval env = b) : VecOk env [x, y] (m.zmms.get512 r) := fun j hj ↦ by
   have h5 : AvxWidth.W512.bits = 512 := rfl
@@ -100,7 +100,7 @@ theorem bytesOfWords {d : DataMem} {a : BitVec 64} {x : E} (hnw : NoWrap a 24) (
   rwa [ProverAsm.Bus.X64.LayoutTables.flatMap_one] at this
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
 
 /-- The address of `.LCPI332_6`. -/
 abbrev nibAddr : BitVec 64 := (Kraken.label! ".LCPI332_6").toBitVec
@@ -142,7 +142,7 @@ theorem aligned {x : BitVec 64} (h : x.toNat % 16 = 0) : (BinOp.apply .and .W64 
   omega
 
 /-- **A slot of the frame at a multiple of 16** is aligned. -/
-theorem AtEntry.slotAt [Kraken.Labels] {c : Call} (hE : AtEntry c) (hS : 2464 ≤ c.S) {o : Nat} (ho : o % 16 = 0) (hb : o < 2528) : (BinOp.apply .and .W64 ((frameReg c.m0 2456 64).1 + BitVec.ofInt 64 ((o + 8 : Nat) : Int)) (BitVec.ofNat 64 15)).toNat < 1 := by
+theorem AtEntry.slotAt [Host] {c : Call} (hE : AtEntry c) (hS : 2464 ≤ c.S) {o : Nat} (ho : o % 16 = 0) (hb : o < 2528) : (BinOp.apply .and .W64 ((frameReg c.m0 2456 64).1 + BitVec.ofInt 64 ((o + 8 : Nat) : Int)) (BitVec.ofNat 64 15)).toNat < 1 := by
   refine aligned ?_
   rw [BitVec.ofInt_natCast, show (frameReg c.m0 2456 64).1 + BitVec.ofNat 64 (o + 8) = bf c.m0 o from frame_slot (F := 2456) o, bf_nat hE (by omega) hb]
   have h1 := hE.home.align

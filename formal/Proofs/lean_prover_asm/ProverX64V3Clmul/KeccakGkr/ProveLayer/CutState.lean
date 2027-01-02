@@ -130,7 +130,7 @@ structure Words0 (a : LayerArgs) (m0 : MachineData) (P : Ptrs1) (m : MachineData
   rounds : FW m0 m 1096 P.rounds.toNat
 
 /-- **The words up to the last round over the table**: `IN_TASK`'s address, the claim's point. -/
-structure Words1 [Kraken.Labels] (a : LayerArgs) (m0 m : MachineData) : Prop where
+structure Words1 [Host] (a : LayerArgs) (m0 m : MachineData) : Prop where
   inTask : FW m0 m 24 a.X.it.toNat
   nPoint : FW m0 m 152 a.claim.point.length
   point : FW m0 m 560 a.pb.1.toNat
@@ -221,7 +221,7 @@ structure TableOk (a : LayerArgs) (m0 : MachineData) (h : Bool) (tw : TailStateW
 /-! ## The four cuts -/
 
 /-- **What each cut has of the call `a` entered at `m0`**: RSP at the frame, RBP at the saved RBP, the saved registers in their slots, the run so far, which holds the blocks `bl` besides the proof's. -/
-structure Body [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (bl : List Region) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σc : RtState)
+structure Body [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (bl : List Region) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σc : RtState)
     (m : MachineData) : Prop where
   rsp : rspOf m = lf m0 0
   rbp : reg m .rbp = rspOf m0 - 8#64
@@ -231,7 +231,7 @@ structure Body [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : Ma
 
 /-- **The product polynomial is sent** (directive 1239). R14 has `pack_weights`, R15 the transcript's address. The sums of products per pack are in `per_pack`, the product polynomial's 47 coefficients in the frame
 from `3800(%rsp)`. The word at `640` is the number `2^63 - 128`, which a test of an allocation's size reads. -/
-structure ProductCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (sp : Sponge) (pf : List UInt8) (pv : VecHdr)
+structure ProductCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (sp : Sponge) (pf : List UInt8) (pv : VecHdr)
     (σc : RtState) (m : MachineData) : Prop where
   body : Body rt S a m0 lines P.blocks sp pf pv σc m
   r14 : reg m .r14 = P.packW
@@ -248,7 +248,7 @@ structure ProductCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d
 
 /-- **The four skip rounds are done** (directive 3418). `x` is the specification's state: `s`, the four challenges, the packs' states folded at them. R13 has the number of the weights, R14 the last ternary sums,
 of which one is left. The claim's value is at `1888`, the sum of the instance weights at `1648` with its high limb at `1000`. -/
-structure SkipCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (x : LayerState) (sp : Sponge) (pf : List UInt8) (pv : VecHdr)
+structure SkipCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (x : LayerState) (sp : Sponge) (pf : List UInt8) (pv : VecHdr)
     (σc : RtState) (m : MachineData) : Prop where
   body : Body rt S a m0 lines (P.blocks a.claim.point.length) sp pf pv σc m
   r13 : reg m .r13 = 1600#64
@@ -267,7 +267,7 @@ structure SkipCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : 
 `x` is the specification's state before the round, and `after x ch` the one now, with the challenge `ch` at `1680` and the next claim's point and value as `bind` left them. The table is still the one of `x`:
 `tw` is the code's model of the loop's state on words, `ts` the same over the field, and `TailInv` ties it to the packs' states `x.st`: the table has the rows of `base`, which the challenges in `bound` (at most
 one) fold into `x.st`, and the quad is the one for the values of `after x ch`. -/
-structure RoundCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (base : PackState)
+structure RoundCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop where
   body : Body rt S a m0 lines (P.blocks a.claim.point.length) sp pf pv σc m
   range : 4 ≤ r ∧ r < a.claim.point.length
@@ -298,7 +298,7 @@ structure RoundCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r
   drive : drive (a.at_ d (r + 1)) a.sponge a.proof = some (⟨x.s, x.rs ++ [ch], packFold x.st ch⟩, sp, pf)
 
 /-- **All rounds are done** (directive 8263). R12 has the number of a row's entries. The table's last row is in the standard basis, in a block `row` of its own. -/
-structure RowCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (row : BitVec 64) (x : LayerState) (sp : Sponge) (pf : List UInt8)
+structure RowCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (row : BitVec 64) (x : LayerState) (sp : Sponge) (pf : List UInt8)
     (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop where
   body : Body rt S a m0 lines (P.blocks a.claim.point.length ++ [(row, 38400)]) sp pf pv σc m
   r12 : reg m .r12 = 1600#64

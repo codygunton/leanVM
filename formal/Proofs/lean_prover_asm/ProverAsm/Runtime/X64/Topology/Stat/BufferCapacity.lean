@@ -68,7 +68,7 @@ def cs : List Reg64 := [.r12, .r13, .r15]
 def kr0 (m0 : MachineData) : List (Reg64 × BitVec 64) := [(.rbp, frm 208 m0 + BitVec.ofNat 64 200)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (m : MachineData) : Prop :=
   Md rt S 208 σ0 [] (wsF none) σ0.live m0 pu cs d σ [] (kr0 m0) m
 
@@ -85,7 +85,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {ret a b : BitVec 64} {e : Option (BitVec 64)}
 
 theorem no_out : ∀ o ∈ (none : Option Blk), OutN σ0 S tb m0 o.1 o.2 := fun _ ho ↦ nomatch ho
@@ -223,7 +223,7 @@ theorem from36 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
       (by rw [show reg st3.data .rax = _ from hm3.regs .rax (flagS _) rfl]; exact flag_le)
 
 /-- `try_statx`'s result in the frame. -/
-def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
+def Got (m0 : MachineData) (d : DataMem) : Prop :=
   WordAt d (frm 208 m0 + BitVec.ofNat 64 8) 8 (2 ^ 64 - 1) ∨ WordAt d (frm 208 m0 + BitVec.ofNat 64 8) 8 1 ∨
     (WordAt d (frm 208 m0 + BitVec.ofNat 64 8) 8 2 ∧
       ∃ v, OsErr d v ∧ WordAt d (frm 208 m0 + BitVec.ofNat 64 16) 8 v.toNat)

@@ -49,7 +49,7 @@ def callWr (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m S q ∨ InRange (off (word m.dmem (reg m .rdi)) 288) 24 q
 
 /-- **What it reads**: what it writes, `prefixRd`, the closure's `call_mut` slot and `calloc`'s GOT slot. -/
-def callRd [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+def callRd [Host] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   callWr S m q ∨ prefixRd S m q ∨ InRange claimOnceSlot.1 8 q ∨ InRange (gotAddr "calloc") 8 q
 
 end

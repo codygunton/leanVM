@@ -23,7 +23,7 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
 
 /-- Entry `n` of the `usize`s at ghost `p`, ghost `j` holding `n`. -/
 theorem pushAt_eval {env : Env} {p j n : Nat} (h : env.vars j = BitVec.ofNat 64 n) :
@@ -47,7 +47,7 @@ theorem TblDone.congr' {j : Nat} (h : TblDone c j g d) (e1 : slotsBuf g' j = slo
 theorem tblBl_of (h : VecB c k g d) : tblBl g k = [(slotsBuf g k, 8 * (slotsCap g k).toNat)] :=
   capBl_of_ne fun h0 ↦ by have := h.cap4; rw [h0] at this; simp at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A range inside a block**: `n` bytes `o` into the block at `b`. -/
 theorem inRange_in {b p : BitVec 64} {o n m : Nat} (hnw : b.toNat + m ≤ 2 ^ 64) (hom : o + n ≤ m)
     (hp : InRange (b + BitVec.ofNat 64 o) n p) : InRange b m p := by

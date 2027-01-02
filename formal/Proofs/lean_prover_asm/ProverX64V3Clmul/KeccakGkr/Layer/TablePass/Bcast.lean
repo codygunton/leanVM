@@ -44,7 +44,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S S' : SState} {m : MachineData}
+variable [Host] {env : Env} {S S' : SState} {m : MachineData}
 
 /-- The lanes of a 128-bit value in both halves. -/
 theorem vecOk_bcast128 {ls : List Sym} {y : BitVec 128} (h : VecOk env ls y) (hl : LaneWidth.W128.bits ≤ AvxWidth.W256.bits) :

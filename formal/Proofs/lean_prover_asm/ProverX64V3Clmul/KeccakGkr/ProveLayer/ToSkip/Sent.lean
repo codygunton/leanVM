@@ -45,7 +45,7 @@ abbrev sentR : List (Nat × Nat) := (312, 320) :: (5312, 5336) :: fldR ++ [(344,
 def stayBlocks (a : LayerArgs) (P : Ptrs2) : List Region := (P.point, 24 * a.claim.point.length) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys
 
 /-- **What every place of skip round `i` has after its challenge**: the specification's state `x` after the round; `sums` are the ternary sums of the next round. -/
-structure FoldRun [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (bl : List Region) (sums : Array E) (x : LayerState) (sp : Sponge)
+structure FoldRun [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (bl : List Region) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends Common rt S a d (i + 1) m0 lines P.toPtrs1 bl x sp pf pv σc m where
   range : i < 4
@@ -58,7 +58,7 @@ structure FoldRun [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   point : ElemsAt m.dmem P.point (i + 1) fun j ↦ x.rs.getD j 0
 
 /-- **The round's challenge `ch` is drawn** (3195): the table of `eq` is at `u`, the sums of the round are still there. -/
-structure BoundCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (u : BitVec 64) (sums : Array E) (ch : E) (x : LayerState) (sp : Sponge)
+structure BoundCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (u : BitVec 64) (sums : Array E) (ch : E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends FoldRun rt S a d i m0 lines P ((P.point, 24 * a.claim.point.length) :: (u, 24 * 2 ^ (3 - i)) :: (P.sums, 24 * 3 ^ (4 - i)) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys) (skipFold sums ch) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
@@ -77,7 +77,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m m' : MachineData} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs2} {bl bl' : List Region} {sums : Array E} {x : LayerState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m m' : MachineData} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs2} {bl bl' : List Region} {sums : Array E} {x : LayerState} {sp : Sponge} {pf : List UInt8}
   {pv : VecHdr} {σc σ' : RtState}
 
 /-- **The next place of a round after its challenge**: a step keeps the ranges `foldR` and the blocks `stayBlocks`. -/
@@ -97,12 +97,12 @@ theorem FoldRun.next (H : FoldRun rt S a d i m0 lines P bl sums x sp pf pv σc m
       pointVec := ⟨fwSame hd (by decide) H.pointVec.1, fwSame hd (by decide) H.pointVec.2.1, fwSame hd (by decide) H.pointVec.2.2⟩
       point := elemsSame hp H.point fun t ht ↦ blB_of (n := 24 * a.claim.point.length) (by simp [stayBlocks]) (by omega) }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tSum_succ (later : List E) (sums : Array E) (t b : Nat) : tSum later sums t (b + 1) = (eqTable later).getD b 0 * sums.getD (3 * ternary b + t) 0 + tSum later sums t b := by
   unfold tSum
   rw [ProverAsm.Model.KeccakGkr.Layer.sumRange_eq, ProverAsm.Model.KeccakGkr.Layer.sumRange_eq, Finset.sum_range_succ, add_comm, Nat.add_comm t]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The sums are the round's coefficients.** -/
 theorem skipRound_tSum {later : List E} {n : Nat} (h : later.length = n) (sums : Array E) :
     skipRound later sums = [tSum later sums 0 (2 ^ n), tSum later sums 1 (2 ^ n) + tSum later sums 0 (2 ^ n) + tSum later sums 2 (2 ^ n), tSum later sums 2 (2 ^ n)] := by
@@ -110,7 +110,7 @@ theorem skipRound_tSum {later : List E} {n : Nat} (h : later.length = n) (sums :
   rw [ProverAsm.Model.KeccakGkr.Layer.size_eqTable, h]
   rw [add_comm (sumRange (2 ^ n) fun b ↦ (eqTable later).getD b 0 * sums.getD (0 + 3 * ternary b) 0)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The sums of round `i`** are the specification's round polynomial. -/
 theorem round_coefs (hi : i < 4) (h : ProverAsm.Model.KeccakGkr.Layer.SkipInv (kappaOf x.s) a.claim.weights.toArray a.claim.point (4 - i) sums x.st) : skipRound (laterE a i) sums = packRound (kappaOf x.s) a.claim.weights.toArray x.st := by
   rw [show 4 - i = (3 - i) + 1 by omega] at h

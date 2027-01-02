@@ -25,7 +25,7 @@ set_option Elab.async false
 
 /-! ## Conditions and ghosts -/
 
-theorem condsOk_mem [Kraken.Labels] {E : Env} {p : SBool × Bool} :
+theorem condsOk_mem [Host] {E : Env} {p : SBool × Bool} :
     ∀ {cs : List (SBool × Bool)}, CondsOk E cs → p ∈ cs → p.1.eval E = p.2
   | [], _, h => absurd h List.not_mem_nil
   | _ :: _, ⟨h1, h2⟩, h => by
@@ -33,7 +33,7 @@ theorem condsOk_mem [Kraken.Labels] {E : Env} {p : SBool × Bool} :
     · exact h1
     · exact condsOk_mem h2 h
 
-theorem condB_eval [Kraken.Labels] {E : Env} {lf : Leaf} {c : SBool} {b : Bool} (hc : CondsOk E lf.conds)
+theorem condB_eval [Host] {E : Env} {lf : Leaf} {c : SBool} {b : Bool} (hc : CondsOk E lf.conds)
     (h : condB c b lf = true) : c.eval E = b := by
   have mem : ∀ p ∈ lf.conds, p.1.eval E = p.2 := fun p hp => condsOk_mem hc hp
   simp only [condB, Bool.or_eq_true, List.contains_iff_mem] at h
@@ -55,7 +55,7 @@ theorem sv_low {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (18 ≤ q.1
     simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at h
     simp only [List.lookup, show (j == a) = false by simp; omega, ih h.2]
 
-theorem sv_low2 [Kraken.Labels] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+theorem sv_low2 [Host] {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ A B p Sy lim = true) {j : Nat} (hj : j < 18) :
     sv σ j = .var j := by
   simp only [edgeOk2, Bool.and_eq_true] at h
@@ -74,7 +74,7 @@ theorem σLp_eq {σ : List (Nat × Sym)} {v n l a : Sym} (h : σLp σ v n l a = 
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_q8 {n : Sym} {N : Nat} (hn : n.eval E = BitVec.ofNat 64 N) (hN : N < 2 ^ 64) :
     (q8Of n).eval E = BitVec.ofNat 64 (N / 8) := by
@@ -102,7 +102,7 @@ end
 /-! ## The small sort's facts -/
 
 section
-variable [Kraken.Labels] (Le : T → T → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T)
+variable [Host] (Le : T → T → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T)
   (m0 : MachineData)
 
 /-- At the small sort: the runtime now, the direction flag clear; the slice holds `pre ++ cur`, a permutation of

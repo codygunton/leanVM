@@ -27,7 +27,7 @@ theorem realloc_step (hre : RustReallocSpec rt Sr) (H : Home rt S σ T pool wp t
     (hr : Reaches s0 st) (hdi : reg st.data .rdi = p) (hsi : (reg st.data .rsi).toNat = n0) (hdx : PowTwo (reg st.data .rdx).toNat) (hcx : (reg st.data .rcx).toNat = n) (h0 : 0 < n)
     (cont : ∀ st' σ'' q, st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → reg st'.data .rax = q → FrSame m0 F (F + 8 + 8) [] st.data.dmem st'.data.dmem →
       OwnSame ((ps, proverStateBytes) :: own) st.data.dmem st'.data.dmem → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      ((q = 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines ((p, n0) :: own) st'.data) ∨
+      ((q = 0 ∧ Host.refuses ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines ((p, n0) :: own) st'.data) ∨
         (q ≠ 0 ∧ BytesAt st'.data.dmem q (bytesOf st.data.dmem p (min n0 n)) ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines ((q, n) :: own) st'.data)) → Reaches st st' → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hlk := hk.la
@@ -45,10 +45,10 @@ theorem realloc_step (hre : RustReallocSpec rt Sr) (H : Home rt S σ T pool wp t
     rw [show BitVec.ofNat 64 8 = 8#64 from rfl]
     bv_omega
   rw [hdi, hsi, hcx] at hx
-  rcases hx with ⟨hq, hR, hlive⟩ | ⟨hq, hR, hh, -, hb, hlive⟩
+  rcases hx with ⟨hq, hR, hlive, why⟩ | ⟨hq, hR, hh, -, hb, hlive⟩
   · refine cont st' σ'' _ h1 h2 rfl (frSame_rt H hA hk hn hR fun _ _ hw ↦ hw.elim)
       ((ownSame_cons (ps_same_rt H hk hS hn hR fun _ _ hw ↦ hw) (ownSame_rt H hk (by omega) hn hR (fun _ h ↦ h) fun _ _ _ _ hw ↦ hw)).sub fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦
-        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hR.1.1 (.inl ⟨hq, ?_⟩) hr1 hr2
+        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hR.1.1 (.inl ⟨hq, why, ?_⟩) hr1 hr2
     exact hk.rtCall (old := []) (new := []) H (by omega) hn hR hsp hdf (fun b ↦ by rw [hlive]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)
       (fun _ hb ↦ absurd hb List.not_mem_nil) (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) hnd
   · have hoff : ∀ b ∈ own, ∀ q, InRange b.1 b.2 q → ¬ InRange p n0 q := fun b hb q h3 h4 ↦

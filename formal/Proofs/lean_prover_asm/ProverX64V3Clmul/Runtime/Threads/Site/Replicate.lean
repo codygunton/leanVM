@@ -25,9 +25,9 @@ open ProverX64V3Clmul.Ntt.Replicate (Capture replStack)
 open ProverAsm.Runtime.DrainWalk (Geo)
 
 section
-variable [Kraken.Labels] {env : BitVec 64} {c : Capture} {B : Nat → UInt8}
+variable [Host] {env : BitVec 64} {c : Capture} {B : Nat → UInt8}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem win_J {q : BitVec 64} (h : InRange c.dst c.winBytes q) : replJ env c q := .inr (.inl h)
 
 /-- **`replicate`'s job has the site's shape**, its `WORKER_ID` cell apart from the window. -/
