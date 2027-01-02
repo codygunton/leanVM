@@ -89,6 +89,9 @@ theorem libS_rests : ∀ l ∈ progLabels libS, Nat.mod (ownOf l) M ∈ restLib 
 
 theorem new_code : ∀ r ∈ newRests, r ∉ allRests := by decide +kernel
 
+#eval (newRests.filter (fun r => r ∈ allRests), newRests.length, allRests.length)
+#eval ((progLabels libS).filter fun l ↦ (Nat.mod (ownOf l) M ∈ (newRests.filter (fun r => r ∈ allRests))))
+
 theorem new_data : ∀ r ∈ newRests, r ∉ callLabels.map fun l ↦ Nat.mod (ownOf l) M := by decide +kernel
 
 theorem off_rests (l : Label) (h : Nat.mod (ownOf l) M ∈ restLib) : ownOf l ∉ codes.flatMap (·.own) :=
