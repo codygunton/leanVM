@@ -59,10 +59,20 @@ theorem PowerFieldAt.congr {m0 : MachineData} {q e : BitVec 64} {s : E} {d d' : 
     rw [Prove.add_add_ofNat]
     exact inRange_of_lt _ (by show _ < 147456; omega)
 
+/-- A word moved. -/
+theorem word_move {d d' : DataMem} {p p' : BitVec 64} {v : Nat} (h : WordAt d p 8 v) (hm : ∀ t < 8, d'.get? (p' + BitVec.ofNat 64 t) = d.get? (p + BitVec.ofNat 64 t)) : WordAt d' p' 8 v := by
+  have h1 : Arr 8 d p 1 fun _ ↦ v := fun i hi ↦ by
+    obtain rfl : i = 0 := by omega
+    rwa [show p + BitVec.ofNat 64 (8 * 0) = p from BitVec.add_zero _]
+  have := Arr.move (p' := p') h1 hm 0 (by decide)
+  rwa [show p' + BitVec.ofNat 64 (8 * 0) = p' from BitVec.add_zero _] at this
+
+theorem polys_size : BinOp.apply .add .W64 (BinOp.apply .mul .W64 1600#64 (BitVec.ofNat 64 8)) (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 1600#64 (BitVec.ofNat 64 8)) (BitVec.ofNat 64 2)) = 38400#64 := by decide +kernel
+
 /-- An element moved. -/
 theorem elem_move {d d' : DataMem} {p p' : BitVec 64} {x : E} (h : ElemAt d p x) (hm : ∀ t < 24, d'.get? (p' + BitVec.ofNat 64 t) = d.get? (p + BitVec.ofNat 64 t)) : ElemAt d' p' x := by
   obtain ⟨h0, h1, h2⟩ := elem_words.mp h
-  refine elem_words.mpr ⟨h0.move fun t ht ↦ hm t (by omega), h1.move fun t ht ↦ ?_, h2.move fun t ht ↦ ?_⟩
+  refine elem_words.mpr ⟨word_move h0 fun t ht ↦ hm t (by omega), word_move h1 fun t ht ↦ ?_, word_move h2 fun t ht ↦ ?_⟩
   · rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, Prove.add_add_ofNat, Prove.add_add_ofNat]; exact hm _ (by omega)
   · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, Prove.add_add_ofNat, Prove.add_add_ofNat]; exact hm _ (by omega)
 
@@ -161,7 +171,7 @@ theorem bi_head (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (hl
   have hh : ElemAt st.data.dmem (a.pb.1 + BitVec.ofNat 64 96) (a.claim.point.getD 4 0) := by
     have := c3 4 hlen
     rw [show a.claim.point.getD 4 0 = a.claim.point[4] by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlen]; rfl]
-    exact this
+    exact elem_words.mpr this
   obtain ⟨t1, t2, t3, t4⟩ := H.run.tab he
   generalize a.claim.point.getD 4 0 = h at hh ⊢
   refine H.goW hp he [(a.pb.1 + BitVec.ofNat 64 96, 24), (addrOf ".LCPI228_3", 16)] (fun _ ↦ 0) (known := []) okbh ⟨rfl, rfl, trivial⟩ rfl ⟨hr, t1, trivial⟩ (ap_ro (by simp; omega)) trivial ⟨?_, ?_, trivial⟩ ⟨?_, ?_, trivial⟩ trivial
@@ -264,7 +274,7 @@ theorem binary_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (
         rw [lf_eq]
         show _ + 8#64 = _ + 16#64 - 8#64
         bv_omega
-      rdi := W5.reg (r := .rdi) (by simp [toBn]; rfl) (by rw [ev_bin, ev_bin, ev_bin, ev_bin, ev_reg, env_reg, r13]; rfl)
+      rdi := W5.reg (r := .rdi) (v := .bin .add .W64 (.bin .mul .W64 (.reg .r13) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.reg .r13) (.lit 8)) (.lit 2))) (by simp [toBn]) (by rw [ev_bin, ev_bin, ev_bin, ev_bin, ev_reg, env_reg, r13]; exact polys_size)
       r13 := W5.sam r13 (by simp [toBn, same])
       r15 := W5.sam r15' (by simp [toBn, same])
       wordsV := F.wordsV.congr (X.mono fun _ h ↦ h.sub (by decide)) Bp.sm
@@ -281,14 +291,14 @@ theorem binary_run (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (
           exact h1.trans ((copy_get B4 m3 ht).trans h3)
         have ev : (ProverAsm.Model.KeccakGkr.Layer.binarySums a.claim (perPackOf a d) x.s).getD i 0 = (1 + a.claim.point.getD 4 0) * polyEval ((perPackOf a d).getD i #[]).toList x.s + a.claim.point.getD 4 0 * polyEval ((perPackOf a d).getD (16 + i) #[]).toList x.s := by
           unfold ProverAsm.Model.KeccakGkr.Layer.binarySums
-          rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left (show i < groupPacks from hi)]
+          rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left (show i < ProverAsm.Model.KeccakGkr.Layer.groupPacks from hi)]
           rfl
         dsimp only
         rw [ev, show lf m0 4928 = (a.call rt S m0).l + BitVec.ofNat 64 4944 from lf_eq (a.call rt S m0) 4928]
         refine elem_move e1 fun t ht ↦ ?_
-        rw [Prove.add_add_ofNat, Prove.add_add_ofNat]
         have := m2 (24 * i + t) (by omega)
-        rwa [Prove.add_add_ofNat, Prove.add_add_ofNat, ← Nat.add_assoc, ← Nat.add_assoc] at this }
+        simp only [Prove.add_add_ofNat, Nat.add_assoc] at this ⊢
+        exact this }
 
 end
 
