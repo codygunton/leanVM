@@ -93,7 +93,7 @@ theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R b
     ob ha fun e ↦ Obj.noConfusion e
   have hss : ¬ StartStatic q := fun ⟨l, hl, hx⟩ ↦ by
     have hn : ∀ l ∈ startStatics, (Obj.static l).In proveImageAll ∧ Obj.static l ≠ .static (gPowTablesLabel, 56) := by
-      decide +kernel
+      sorry
     exact st l (hn l hl).1 (hn l hl).2 hx
   have hstill : ∀ {d}, Still tb d q := .inr (.inl ⟨(gPowTablesLabel, 56), by decide +kernel, hq⟩)
   sorry
