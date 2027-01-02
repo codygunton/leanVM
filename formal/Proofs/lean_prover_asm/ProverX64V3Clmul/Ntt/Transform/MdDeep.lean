@@ -179,17 +179,25 @@ theorem Call.deepEnv {B : Cut2} (hBr : B.rs = gaRs) (hBw : ∀ w ∈ deepW, w �
   · rw [c.fr_off]
     exact num (by decide +kernel) hvt
 
+/-- `Call.s842_1021` within its footprint, `mdU` (BETWEEN-STRIP-TABLE). -/
+theorem Call.s842_1021A (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
+    (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
+    (h : c.AtM k it c842 (fun _ => True) s) :
+    Eventually (step1Acc (c.mdU it) (c.mdU it) Host.exe) (c.MidEnd k it) s := by
+  refine eventually_trans _ _ _ _ (Call.s842A hp hk hit harg hsh hin hs hc hcp h) fun s1 h1 => ?_
+  rcases h1 with h1 | h1
+  · exact .done _ (.inl h1)
+  · refine (Call.s892A hp hk hit hin hs hc hcp h1).monoR fun s2 h2 => .inr ⟨h2, ?_⟩
+    obtain ⟨g, σ, ls, hA, -, -⟩ := h2
+    exact Call.deepEnv rfl (by decide +kernel) hp hA hA.p.1 hA.p.2
+
 /-- **From 842 to the end of this part.** No stop is on the way. -/
 theorem Call.s842_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
-    (h : c.AtM k it c842 (fun _ => True) s) : Eventually (step1 Host.exe) (c.MidEnd k it) s := by
-  refine (Call.s842 hp hk hit harg hsh hin hs hc hcp h).bind fun s1 h1 => ?_
-  rcases h1 with h1 | h1
-  · exact .done _ (.inl h1)
-  · refine (Call.s892 hp hk hit hin hs hc hcp h1).mono fun s2 h2 => .inr ⟨h2, ?_⟩
-    obtain ⟨g, σ, ls, hA, -, -⟩ := h2
-    exact Call.deepEnv rfl (by decide +kernel) hp hA hA.p.1 hA.p.2
+    (h : c.AtM k it c842 (fun _ => True) s) : Eventually (step1 Host.exe) (c.MidEnd k it) s :=
+  (Call.s842_1021A hp hk hit harg hsh hin hs hc hcp h).step1
 
 /-- **From 820 after the gathered passes** to the deep pass's dispatch, or to 1160. No stop is on the way. -/
 theorem Call.s820r_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)

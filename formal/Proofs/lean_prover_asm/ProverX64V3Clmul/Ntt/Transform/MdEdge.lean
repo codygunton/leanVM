@@ -32,6 +32,9 @@ def MidOk (σ : List (Nat × Sym)) (A B : Cut2) (S : SState) : Prop :=
 /-- The ghosts of the plan's facts. -/
 def midGhosts : List Nat := [17, 19, 21, 26, 27, 29, 30, 81]
 
+/-- **MdWalks' footprint**: the entry's regions and `IN_TASK`'s byte. -/
+def Call.mdU [Host] (c : Call) (it q : BitVec 64) : Prop := InRegions c.regs q ∨ InRange it 1 q
+
 end
 
 public section
@@ -122,6 +125,68 @@ theorem Call.at842v {P : (Nat → BitVec 64) → MachineData → Prop} {rel : Op
   rw [e]
   rfl
 
+omit [Host] in
+theorem inRange_off_add {a : BitVec 64} {o i N : Nat} (hN : N < 2 ^ 64) (h : o + i < N) :
+    InRange a N (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact ProverX64V3Clmul.Runtime.inRange_add hN h
+
+omit [Host] in
+/-- MdWalks' cuts' regions, spelled out. -/
+theorem gaRs_eq : gaRs = [(17, fsz + 8), (Reg64.rdx.idx, 33), (Reg64.rsi.idx, 48), (Reg64.r8.idx, 32),
+    (Reg64.rdi.idx, 48), (18, 20), (19, 8), (81, 1)] := rfl
+
+/-- **A cut of MdWalks has its regions within `mdU`.** -/
+theorem Call.mdIn {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hAr : A.rs = gaRs) (hl : A.labels.lookup topologyLabel = some 5)
+    (hA : At2 k c.m0 fsz c.Out H A P g s rel) (hstk : g 17 + 632#64 = g 19) (h81 : g 81 = it) :
+    A.In (c.mdU it) (c.mdU it) g := by
+  have hb5 : (A.envAt k g s.data).base 5 = addrOf topologyLabel := hA.m.labels topologyLabel 5 hl
+  have h18 : g 18 = addrOf topologyLabel := by
+    rw [← hb5]; exact (Env.base_eq (regions_at (j := 18) (n := 20) (by rw [hAr, gaRs_eq]; rfl))).symm
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have fr : ∀ {o i : Nat}, o + i < fsz + 16 → c.mdU it (g 17 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
+    fun h ↦ .inl ⟨_, List.mem_cons_self, by rw [h17]; exact inRange_off_add (by unfold fsz; omega) h⟩
+  have rg : ∀ {r : Reg64} {n i : Nat}, (reg c.m0 r, n) ∈ c.regs → n < 2 ^ 64 → i < n →
+      c.mdU it (g r.idx + BitVec.ofNat 64 i) := fun hm hn hi ↦
+    .inl ⟨_, hm, by rw [hA.fixed.regs]; exact ProverX64V3Clmul.Runtime.inRange_add hn hi⟩
+  intro r b n hb i hi
+  rw [Cut.regions_get, hAr, gaRs_eq] at hb
+  suffices h : c.mdU it (b + BitVec.ofNat 64 i) from ⟨h, fun _ ↦ h⟩
+  match r, hb with
+  | 0, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    have := fr (o := 0) (i := i) (by unfold fsz at hi ⊢; omega)
+    rwa [BitVec.add_zero] at this
+  | 1, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact rg (r := .rdx) (by simp [Call.regs]) (by norm_num) hi
+  | 2, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact rg (r := .rsi) (by simp [Call.regs]) (by norm_num) hi
+  | 3, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact rg (r := .r8) (by simp [Call.regs]) (by norm_num) hi
+  | 4, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact rg (r := .rdi) (by simp [Call.regs]) (by norm_num) hi
+  | 5, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact .inl ⟨(addrOf topologyLabel, 20),
+      List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))),
+      by rw [h18]; exact ProverX64V3Clmul.Runtime.inRange_add (by norm_num) hi⟩
+  | 6, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    rw [← hstk]
+    exact fr (o := 632) (i := i) (by unfold fsz; omega)
+  | 7, hb =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    exact .inr (by rw [h81]; exact ProverX64V3Clmul.Runtime.inRange_add (by norm_num) hi)
+  | _ + 8, hb => simp at hb
+
 /-- **From 820 after a gathered pass to 842.** -/
 theorem Call.s820r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
@@ -132,15 +197,25 @@ theorem Call.s820r (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
     .done _ (Call.midEdge hp hit hin hs hc hcp rfl rfl rfl rfl hA hL hR hm hpc w820r_0 (by decide +kernel) trivial),
     trivial⟩
 
+/-- `Call.s841` within its footprint, `mdU` (BETWEEN-STRIP-TABLE). -/
+theorem Call.s841A (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+    (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
+    (h : c.AtM k it c841 (fun _ => True) s) :
+    Eventually (step1Acc (c.mdU it) (c.mdU it) Host.exe) (c.AtM k it c842 fun _ => True) s := by
+  obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
+  exact At2.walkIn (cuts := mCuts) (jt := jt) hk hA
+      (Call.mdIn rfl rfl hA hA.p.1.stk hA.p.1.addr) w841 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ =>
+    .done _ (Call.midEdge hp hit hin hs hc hcp rfl rfl rfl rfl hA hL hR hm hpc w841_0 (by decide +kernel) trivial),
+    trivial⟩
+
+/-! ## What the code reads -/
+
 /-- **From the return of `replicate` to 842.** -/
 theorem Call.s841 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
     (h : c.AtM k it c841 (fun _ => True) s) :
-    Eventually (step1 Host.exe) (c.AtM k it c842 fun _ => True) s := by
-  obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
-  exact At2.walk (cuts := mCuts) (jt := jt) hk hA w841 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ =>
-    .done _ (Call.midEdge hp hit hin hs hc hcp rfl rfl rfl rfl hA hL hR hm hpc w841_0 (by decide +kernel) trivial),
-    trivial⟩
+    Eventually (step1 Host.exe) (c.AtM k it c842 fun _ => True) s :=
+  (Call.s841A hp hk hit hin hs hc hcp h).step1
 
 /-! ## What the code reads -/
 

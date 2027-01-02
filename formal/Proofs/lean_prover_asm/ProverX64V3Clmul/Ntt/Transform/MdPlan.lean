@@ -59,12 +59,13 @@ public section
 section
 variable [Host] {k : Nat} {c : Call} {it : BitVec 64}
 
-/-- **From 842**: to 1160 with every layer done, or to the deep pass's setup at 892. No stop is on the way. -/
-theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+/-- `Call.s842` within its footprint, `mdU` (BETWEEN-STRIP-TABLE). -/
+theorem Call.s842A (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
     (h : c.AtM k it c842 (fun _ => True) s) :
-    Eventually (step1 Host.exe) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) s := by
+    Eventually (step1Acc (c.mdU it) (c.mdU it) Host.exe)
+        (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) s := by
   obtain ⟨g, σ, ls, hA0, hL, hR⟩ := h
   have hA := Call.at842v hA0
   have hT := hA.p.1
@@ -83,7 +84,8 @@ theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     omega
   have go : ∀ {S : SState} {st : MachineState} {p : Sym}, Match E S st.data → st.pc = Host.addrOf (k + c892.i) →
       MidOk (σ892 p) c842v c892 S → c.ds < c.a.N → (p.eval E).toNat = planParLog c.T c.a.N →
-      Eventually (step1 Host.exe) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) st := by
+      Eventually (step1Acc (c.mdU it) (c.mdU it) Host.exe)
+          (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) st := by
     intro S st p hm hpc hok hlt hpar
     have hf : (deferS.eval E).toNat % 256 = 1 := by
       rw [defer_byte, h21, h26, ite_eq_left ⟨hds0, hlt⟩]
@@ -106,7 +108,8 @@ theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp64] at this
     have h0 : (perf + eff).nextPowerOfTwo = 0 := this
     omega
-  refine At2.walk (cuts := mCuts) (jt := jt) hk hA w842 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  refine At2.walkIn (cuts := mCuts) (jt := jt) hk hA
+      (Call.mdIn rfl rfl hA hA.p.1.stk hA.p.1.addr) w842 ⟨trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st ⟨hm, hc0, hpc⟩ => ?_, fun st ⟨hm, hc0, hpc⟩ => ?_, fun st ⟨_, hc0, _⟩ => ?_,
       fun st ⟨hm, hc0, hpc⟩ => ?_, trivial⟩
   · -- 1160: `log_d ≤ deep_start`
@@ -143,6 +146,16 @@ theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 
 /-! ## 892 to 1021 -/
 
+/-- **From 842**: to 1160 with every layer done, or to the deep pass's setup at 892. No stop is on the way. -/
+theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
+    (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
+    (h : c.AtM k it c842 (fun _ => True) s) :
+    Eventually (step1 Host.exe) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) s :=
+  (Call.s842A hp hk hit harg hsh hin hs hc hcp h).step1
+
+/-! ## 892 to 1021 -/
+
 /-- A ghost of the divisions set at 892. -/
 theorem Call.upd892 {g : Nat → BitVec 64} {s : MachineState} {j : Nat} {x : BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c892 (fun g d => c.MidAt it g d ∧ c.Deep0 g) g s (rtRel c.RtGone))
@@ -165,11 +178,11 @@ theorem Call.upd892 {g : Nat → BitVec 64} {s : MachineState} {j : Nat} {x : Bi
   · rw [ne 86 (by decide)]; exact h5
   · rw [ne 87 (by decide)]; exact h6
 
-/-- **From 892 to the deep pass's dispatch**: its call of `__tls_get_addr@PLT` at 1021, before it runs. No stop is on
-the way. -/
-theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+/-- `Call.s892` within its footprint, `mdU` (BETWEEN-STRIP-TABLE). -/
+theorem Call.s892A (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
-    (h : c.AtM k it c892 c.Deep0 s) : Eventually (step1 Host.exe) (c.AtM k it c1021 c.Deep) s := by
+    (h : c.AtM k it c892 c.Deep0 s) :
+    Eventually (step1Acc (c.mdU it) (c.mdU it) Host.exe) (c.AtM k it c1021 c.Deep) s := by
   obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
   obtain ⟨hds0, -⟩ := hp.ds_pos
   obtain ⟨_, _, -, -, hwin, -, hsN, hN63, -⟩ := hp.args
@@ -241,7 +254,7 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     mid_header hp hit hin hs hc rfl hA1 hL (by decide) hwin.2.2.2.1
   have go : ∀ {S : SState} {st : MachineState} {n : Sym}, Match E S st.data → st.pc = Host.addrOf (k + c1021.i) →
       MidOk (σ1021 n) c892 c1021 S → n.eval E = BitVec.ofNat 64 t →
-      Eventually (step1 Host.exe) (c.AtM k it c1021 c.Deep) st := by
+      Eventually (step1Acc (c.mdU it) (c.mdU it) Host.exe) (c.AtM k it c1021 c.Deep) st := by
     intro S st n hm hpc hok hn
     have a91 : BinOp.apply .sub .W64 (E.vars 21) (ltS.eval E) = BitVec.ofNat 64 (c.a.N - lt) := by
       rw [v21, eL]
@@ -273,7 +286,8 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
       · exact toNat_of l8 hM
   obtain ⟨rax0, rdx0, rcx0⟩ := w892_div
-  refine At2.walk (cuts := mCuts) (jt := jt) hk hA1 w892 ⟨trivial, trivial, trivial, trivial⟩
+  refine At2.walkIn (cuts := mCuts) (jt := jt) hk hA1
+      (Call.mdIn rfl rfl hA1 hA1.p.1.stk hA1.p.1.addr) w892 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st ⟨_, hc0, _⟩ => ?_, fun st ⟨hm, hc0, hpc⟩ => ?_, fun st ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- 1559: a task has a word
     exfalso
@@ -296,11 +310,13 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     have hrcx : d.regs.get64 .rcx = BitVec.ofNat 64 (c.a.numNtts * 2 ^ lt) := (hm.regs .rcx _ rcx0).trans eC
     have hrdx : d.regs.get64 .rdx = 0 := hm.regs .rdx _ rdx0
     obtain ⟨hq1, hr1⟩ := ProverAsm.Commit.X64.Keep.udiv32_nat h0.1 h0.2
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .rcx) (i := 56) (j := 57)
+    refine eventually_trans _ _ _ _ (step_divAcc (Rd := c.mdU it) (Wr := c.mdU it) (Or.inl rfl)
+      (r := .rcx) (i := 56) (j := 57)
       (placed_infix hk code_div892.2) hm (by rw [hrdx]; rfl)
       (by rw [hrcx]; exact ProverAsm.Commit.X64.Absorb.low32_ne h0.2 hW0)
       (by rw [hrax, hrcx, hq1, hq]; exact e56) (by rw [hrax, hrcx, hr1, hrm]; exact e57)) fun _ ⟨hps, hms⟩ => ?_
-    refine walk_then hk w1010 hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
+    have in1 := Call.mdIn rfl rfl hA1 hA1.p.1.stk hA1.p.1.addr
+    refine walk_thenAcc hk w1010 hA1.wf ⟨trivial, trivial⟩ (in1.rd _ _) (in1.wr _ _) (by rw [hps]) hms
       ⟨fun _ ⟨hm', _, hpc'⟩ => go hm' hpc' w1010_0 (ceil_eval ?_ e57), trivial⟩
     show UnOp.apply .trunc .W32 (g1 56) = _
     rw [e56, ProverAsm.Commit.X64.Absorb.trunc32_apply (by omega)]
@@ -312,12 +328,21 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     have hrcx : d.regs.get64 .rcx = BitVec.ofNat 64 (c.a.numNtts * 2 ^ lt) := (hm.regs .rcx _ rcx0).trans eC
     have hrdx : d.regs.get64 .rdx = 0 := hm.regs .rdx _ rdx0
     obtain ⟨hq1, hr1⟩ := ProverAsm.Commit.X64.Absorb.div64_apply _ _ hM hW
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .rcx) (i := 58) (j := 59)
+    refine eventually_trans _ _ _ _ (step_divAcc (Rd := c.mdU it) (Wr := c.mdU it) (Or.inr rfl)
+      (r := .rcx) (i := 58) (j := 59)
       (placed_infix hk code_div892.1) hm (by rw [hrdx]; rfl)
       (by rw [hrcx]; exact ProverAsm.Commit.X64.Absorb.ofNat_ne hW hW0)
       (by rw [hrax, hrcx, hq1, hq]; exact e58) (by rw [hrax, hrcx, hr1, hrm]; exact e59)) fun _ ⟨hps, hms⟩ => ?_
-    exact walk_then hk w975 hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
+    have in1 := Call.mdIn rfl rfl hA1 hA1.p.1.stk hA1.p.1.addr
+    exact walk_thenAcc hk w975 hA1.wf ⟨trivial, trivial⟩ (in1.rd _ _) (in1.wr _ _) (by rw [hps]) hms
       ⟨fun _ ⟨hm', _, hpc'⟩ => go hm' hpc' w975_0 (ceil_eval e58 e59), trivial⟩
+
+/-- **From 892 to the deep pass's dispatch**: its call of `__tls_get_addr@PLT` at 1021, before it runs. No stop is on
+the way. -/
+theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+    (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
+    (h : c.AtM k it c892 c.Deep0 s) : Eventually (step1 Host.exe) (c.AtM k it c1021 c.Deep) s :=
+  (Call.s892A hp hk hit hin hs hc hcp h).step1
 
 end
 
