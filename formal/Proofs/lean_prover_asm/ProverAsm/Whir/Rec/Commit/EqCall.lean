@@ -109,15 +109,8 @@ theorem eqTable_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : R
   have hXit : X.it = tb + addrOf inTaskDtpoffLabel := by rw [hX, mleDisp_it]; exact congrArg (· + addrOf inTaskDtpoffLabel) htb
   have hN0 : 0 < 24 * 2 ^ z.length := Nat.mul_pos (by decide) (Nat.two_pow_pos _)
   have hlines : ∀ i < T, ∀ q, InRange (lineBlock (lines'' i)).1 (lineBlock (lines'' i)).2 q → RtMem σ' T lines' st.data.dmem q := fun i hi q hq ↦ by
-    rcases hln i (hXT ▸ hi) q hq with h | h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-    · rcases h with h | h | ⟨j, hj, h⟩
-      · have h1 := (hsi h.1).lines i (hXT ▸ hi) q hq
-        have h2 : RtMem σ' T lines' st.data.dmem q ∨ InRegions [] q := by rw [hXT] at h1; exact h1
-        exact h2.resolve_right fun ⟨r, hr, _⟩ ↦ absurd hr List.not_mem_nil
-      · exact absurd (.inr (.inl h)) (hD.linesApart i (hXT ▸ hi) q hq)
-      · exact .inr (.inr ⟨j, hXT ▸ hj, h⟩)
+    have h := hln i (hXT ▸ hi) q hq
+    rwa [hXT] at h
   have hsrc' : ∀ q, InRange buf (24 * 2 ^ z.length) q → σ'.own q ∨ (st.data.dmem.get? q).isNone := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
     exact hsrc i hi
