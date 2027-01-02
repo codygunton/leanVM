@@ -89,9 +89,9 @@ theorem refused_at {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home
 /-- **The folds of a row's copy `c`**, from the challenge `j` on. -/
 theorem chal_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
     {c cb : BitVec 64 × Nat} (hc : c ∈ own) (hn : c ∉ own1) {n : Nat} (hn64 : n < 64) (hcn : c.2 = 24 * 2 ^ n) (hc64 : c.2 < 2 ^ 64) (hcb : cb ∈ own) (hcbn : 24 * n ≤ cb.2) {x13 : BitVec 64} {R : MachineState → Prop}
-    (cont : ∀ st', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data → st'.pc = Host.addrOf (k + 4429) → reg st'.data .r12 = c.1 →
+    (cont : ∀ st', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data → st'.pc = Host.addrOf (k + 4429) → reg st'.data .r12 = c.1 →
       reg st'.data .r13 = x13 → reg st'.data .r14 = off cb.1 (24 * n) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
-    ∀ (u j : Nat), j + u = n → 0 < u → ∀ {st : MachineState}, Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data → st.pc = Host.addrOf (k + 4474) → Reaches s0 st →
+    ∀ (u j : Nat), j + u = n → 0 < u → ∀ {st : MachineState}, Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data → st.pc = Host.addrOf (k + 4474) → Reaches s0 st →
       reg st.data .rdx = off cb.1 (24 * j) → reg st.data .rsi = BitVec.ofNat 64 (2 ^ u) → reg st.data .r12 = c.1 → reg st.data .r13 = x13 → reg st.data .r14 = off cb.1 (24 * n) → Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -165,9 +165,9 @@ theorem chal_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecI
 /-- **One row** `r`: from 4449 to 4449 for the next row, or to 4557 after the last. -/
 theorem row_turn (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hmc : MemcpySpec rt Sr)
     (hfree : FreeSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) {n q : Nat} {v : BitVec 64} {rb cb : BitVec 64 × Nat} (C : RowsCx m0 own own1 n q v rb cb d1) (hv64 : 24 * q < 2 ^ 64) {r : Nat} (hrq : r < q) {st : MachineState}
-    (hM : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own limR st.data) (hsub : ∀ b ∈ own1, b ∈ own) (hpc : st.pc = Host.addrOf (k + 4449)) (hr : Reaches s0 st)
+    (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own limR st.data) (hsub : ∀ b ∈ own1, b ∈ own) (hpc : st.pc = Host.addrOf (k + 4449)) (hr : Reaches s0 st)
     (rbx : reg st.data .rbx = BitVec.ofNat 64 (24 * 2 ^ n)) (r13 : reg st.data .r13 = BitVec.ofNat 64 r) (r14 : reg st.data .r14 = off cb.1 (24 * n)) {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
-    (cont : ∀ st' σ'', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' own limR st'.data → st'.pc = Host.addrOf (k + if r + 1 = q then 4557 else 4449) → Reaches s0 st' →
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' own limR st'.data → st'.pc = Host.addrOf (k + if r + 1 = q then 4557 else 4449) → Reaches s0 st' →
       (r + 1 = q → reg st'.data .r11 = BitVec.ofNat 64 q) → reg st'.data .rbx = BitVec.ofNat 64 (24 * 2 ^ n) → reg st'.data .r13 = BitVec.ofNat 64 (r + 1) → reg st'.data .r14 = off cb.1 (24 * n) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hS : recFrame + 8 ≤ S := by omega
@@ -266,7 +266,7 @@ theorem row_turn (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
   have r14' : reg st4.data .r14 = off cb.1 (24 * n) := (cs4 (r := .r14) rfl rfl).trans ((cs2 (r := .r14) rfl rfl).trans r14)
   have hn64 := C.fold
   -- The copy is folded: its first scalar goes to the frame, the copy is freed, the value is written.
-  have tail : ∀ st', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ2 lines' ((p, 24 * N) :: own) limR st'.data → st'.pc = Host.addrOf (k + 4429) → reg st'.data .r12 = p →
+  have tail : ∀ st', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ2 lines' ((p, 24 * N) :: own) limR st'.data → st'.pc = Host.addrOf (k + 4429) → reg st'.data .r12 = p →
       reg st'.data .r13 = BitVec.ofNat 64 r → reg st'.data .r14 = off cb.1 (24 * n) → Reaches s0 st' → Eventually (step1 Host.exe) R st' := by
     intro s5 hM5 hpc5 r12 r13 r14 hr5
     have hk5 := hM5.kept
@@ -372,9 +372,9 @@ theorem row_turn (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
 theorem rows_all (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hmc : MemcpySpec rt Sr)
     (hfree : FreeSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) {n q : Nat} {v : BitVec 64} {rb cb : BitVec 64 × Nat} (C : RowsCx m0 own own1 n q v rb cb d1) (hv64 : 24 * q < 2 ^ 64) (hsub : ∀ b ∈ own1, b ∈ own)
     {R : MachineState → Prop} (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
-    (cont : ∀ st' σ'', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' own limR st'.data → st'.pc = Host.addrOf (k + 4557) → Reaches s0 st' →
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ'' lines' own limR st'.data → st'.pc = Host.addrOf (k + 4557) → Reaches s0 st' →
       reg st'.data .r11 = BitVec.ofNat 64 q → Eventually (step1 Host.exe) R st') :
-    ∀ (u r : Nat), r + u = q → 0 < u → ∀ {σ' : RtState} {st : MachineState}, Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own limR st.data →
+    ∀ (u r : Nat), r + u = q → 0 < u → ∀ {σ' : RtState} {st : MachineState}, Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own limR st.data →
       st.pc = Host.addrOf (k + 4449) → Reaches s0 st → reg st.data .rbx = BitVec.ofNat 64 (24 * 2 ^ n) → reg st.data .r13 = BitVec.ofNat 64 r → reg st.data .r14 = off cb.1 (24 * n) → Eventually (step1 Host.exe) R st := by
   intro u
   induction u with

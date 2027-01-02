@@ -72,19 +72,19 @@ theorem level_next (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hSr : Sr + 
     rcases hb with hb | hb | hb | hb | hb | hb | hb | hb | hb
     exacts [o1 b hb, o2 b hb, o3 b hb, oo b hb, o8 b hb, o9 b hb, oa b hb, ob b hb, hKo b hb]) hKn.2
   have hE0 : ∀ m : MachineData, Extra S m0 m [] := fun m ↦ ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩
-  have W0 : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem K recFrame σ' lines' (B1 ++ (B2 ++ (B3 ++ (Bo ++ (B8 ++ (B9 ++ (Ba ++ (Bb ++ K)))))))) [] st.data :=
-    (Way.start hk0).less fun b hb ↦ by simp [hb]
+  have W0 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem K recFrame σ' lines' (B1 ++ (B2 ++ (B3 ++ (Bo ++ (B8 ++ (B9 ++ (Ba ++ (Bb ++ K)))))))) [] st.data :=
+    (Mid.start hk0).less fun b hb ↦ by simp [hb]
   -- A free of one of the buffers, `L` what the frame's bytes have changed since 6511.
   have step : ∀ {x : Nat × Nat × Nat × Nat}, x ∈ frees → ∀ {L : List (Nat × Nat)}, (clear L x.2.1 && clear L x.2.2.1) = true → ∀ {sb : MachineData} {σ1 : RtState} {s1 : MachineState} {B D : List (BitVec 64 × Nat)},
-      Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 sb.dmem K recFrame σ1 lines' (B ++ D) L s1.data → (∀ b ∈ K, b ∈ D) → B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 sb →
-      s1.pc = Host.addrOf (k + x.1) → Reaches s0 s1 → ∀ {R : MachineState → Prop}, (∀ st' σ'', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 sb.dmem K recFrame σ'' lines' D L st'.data →
+      Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 sb.dmem K recFrame σ1 lines' (B ++ D) L s1.data → (∀ b ∈ K, b ∈ D) → B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 sb →
+      s1.pc = Host.addrOf (k + x.1) → Reaches s0 s1 → ∀ {R : MachineState → Prop}, (∀ st' σ'', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 sb.dmem K recFrame σ'' lines' D L st'.data →
         st'.pc = Host.addrOf (k + x.2.2.2) → reg st'.data .rbx = reg s1.data .rbx → Reaches s0 st' → Eventually (step1 Host.exe) R st') → Eventually (step1 Host.exe) R s1 := by
     intro x hx L hL sb σ1 s1 B D hM hsub hB hpc hr R cont
     have hco : x.2.1 + 8 ≤ frN ∧ x.2.2.1 + 8 ≤ frN := (show ∀ x ∈ frees, x.2.1 + 8 ≤ frN ∧ x.2.2.1 + 8 ≤ frN by decide) x hx
     rw [Bool.and_eq_true] at hL
     exact free_opt hp hfree H hAr hSr hx hM hsub (hB.trans (frBuf_same hM.frame hL.1 hL.2 hco.1 hco.2).symm) hpc hr cont
   -- From the move of the commitment on.
-  have tail : ∀ {σ1 : RtState} {s1 : MachineState}, Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem K recFrame σ1 lines' (B8 ++ (B9 ++ (Ba ++ (Bb ++ K)))) [] s1.data →
+  have tail : ∀ {σ1 : RtState} {s1 : MachineState}, Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem K recFrame σ1 lines' (B8 ++ (B9 ++ (Ba ++ (Bb ++ K)))) [] s1.data →
       s1.pc = Host.addrOf (k + 6553) → Reaches s0 s1 → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2246) ∧ (∃ σ2 own2, AtLevel rt S σ T pool wp tb cell sc a m0 σ2 own2 (i + 1) next s st'.data) ∧ Reaches s0 st') s1 := by
     intro σ1 s1 W1 p1 r1
     have hself : ∀ {o : Nat}, o + 8 ≤ recFrame → FrWord m0 o (BitVec.ofNat 64 (wordOf st.data.dmem (fr m0 o) 8)).toNat st.data := fun {o} ho ↦ word_self fun j hj ↦ by
@@ -116,7 +116,7 @@ theorem level_next (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hSr : Sr + 
       rwa [e, nat64 (wordOf_lt _ _)] at this
     have W2 := W1.trans_keep M2
     have W2 := W2.norm (L' := [(1680, 1856)]) (by decide)
-    have V2 : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 s2.data.dmem K recFrame σ1 lines' (B8 ++ (B9 ++ (Ba ++ (Bb ++ K)))) [] s2.data := (Way.start W2.kept).less fun b hb ↦ by simp [hb]
+    have V2 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 s2.data.dmem K recFrame σ1 lines' (B8 ++ (B9 ++ (Ba ++ (Bb ++ K)))) [] s2.data := (Mid.start W2.kept).less fun b hb ↦ by simp [hb]
     have b2 : ∀ {c p : Nat}, (clear [(1680, 1856)] c && clear [(1680, 1856)] p) = true → c + 8 ≤ frN → p + 8 ≤ frN → frBuf m0 c p s2.data = frBuf m0 c p st.data := fun hc h1 h2 ↦ by
       rw [Bool.and_eq_true] at hc
       exact frBuf_same W2.frame hc.1 hc.2 h1 h2
@@ -185,7 +185,7 @@ theorem level_next (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hSr : Sr + 
     refine .done _ ⟨hl7.2.2, ⟨σ6, K, ?_⟩, r7⟩
     have hi1 : ¬ i + 1 = 0 := Nat.succ_ne_zero i
     have hrsp : rspOf t7.data = rspOf st.data := W7.kept.rsp.trans hk.rsp.symm
-    refine ⟨⟨⟨_, W7.kept⟩, fixed_keep hf h.base.fixed hrsp (by decide) (by decide), hf.frWord h.base.inTask (by decide) (by decide), ⟨sp, pb, h1, Eqs.proverState (Eqs.ofOwn W7.state (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hs
+    refine ⟨⟨⟨_, W7.kept⟩, fixed_keep hf h.base.fixed hrsp (by decide) (by decide), hf.frWord h.base.inTask (by decide) (by decide), ⟨sp, pb, h1, Eqs.proverState (Eqs.ofOwn W7.held (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hs
         (fun b hb ↦ by simp [hK, hb]) h2, fun b hb ↦ by simp [hK, hb], ?_, fun q hq ↦ ?_⟩, tables_keep hf hs (fun _ h ↦ h) h.base.tables h.base.capW (by decide) (by decide) (hst el hKl),
         h.base.capW.imp fun c hc ↦ ⟨hc.1, hf.frWord hc.2 (by decide) (by decide)⟩, fun h ↦ absurd h hi1⟩,
       ⟨by unfold OpenedHeld; rw [ite_eq_right hi1]; exact ⟨bn, hcom⟩, by rw [ite_eq_right hi1]; exact w72, by

@@ -103,9 +103,9 @@ variable {st s0 : MachineState} {L : List (Nat × Nat)}
 /-- **The pairs of a fold**, from the pair `i`, with `c` the copy, `w` pairs, `x25` the next challenge and `x26` the challenges' end. -/
 theorem pair_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
     {c : BitVec 64 × Nat} (hc : c ∈ own) (hn : c ∉ own1) {w : Nat} (hw : 48 * w ≤ c.2) (hw64 : 48 * w < 2 ^ 64) {x25 x26 x13 : BitVec 64} {R : MachineState → Prop}
-    (cont : ∀ st', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data → st'.pc = Host.addrOf (k + if x25 = x26 then 4429 else 4474) →
+    (cont : ∀ st', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data → st'.pc = Host.addrOf (k + if x25 = x26 then 4429 else 4474) →
       reg st'.data .rdx = x25 → reg st'.data .rsi = BitVec.ofNat 64 w → reg st'.data .r12 = c.1 → reg st'.data .r13 = x13 → reg st'.data .r14 = x26 → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
-    ∀ (u i : Nat), i + u = w → 0 < u → ∀ {st : MachineState}, Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data → st.pc = Host.addrOf (k + 4495) → Reaches s0 st →
+    ∀ (u i : Nat), i + u = w → 0 < u → ∀ {st : MachineState}, Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data → st.pc = Host.addrOf (k + 4495) → Reaches s0 st →
       reg st.data .r12 = c.1 → reg st.data .r9 = BitVec.ofNat 64 (24 * i) → reg st.data .r8 = BitVec.ofNat 64 (24 * w) → reg st.data .rdx = BitVec.ofNat 64 (24 * w) → reg st.data .rax = x25 →
       reg st.data .r14 = x26 → reg st.data .rcx = BitVec.ofNat 64 w → reg st.data .r13 = x13 → Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
@@ -157,7 +157,7 @@ theorem pair_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecI
     have ev : ∀ j, ((Sym.var j).eval ((at7 x).envAt k g st.data)) = g j := fun _ ↦ rfl
     -- A leaf after the pair.
     have key : ∀ j ∈ [1, 2, 3], ∀ {cs : List (SBool × Bool)} {i1 : Nat} {st' : MachineState}, (⟨cs, sP x j, .at i1⟩ : Leaf).Holds ((at7 x).envAt k g st.data) k st' →
-        Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data ∧ reg st'.data .r12 = c.1 ∧ reg st'.data .r13 = x13 ∧ reg st'.data .r14 = x26 ∧
+        Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data ∧ reg st'.data .r12 = c.1 ∧ reg st'.data .r13 = x13 ∧ reg st'.data .r14 = x26 ∧
           reg st'.data .rax = x25 ∧ reg st'.data .rcx = BitVec.ofNat 64 w ∧ reg st'.data .r8 = BitVec.ofNat 64 (24 * w) ∧ reg st'.data .r9 = BitVec.ofNat 64 (24 * (i + 1)) ∧
           (j = 1 → reg st'.data .rdx = BitVec.ofNat 64 (24 * w)) ∧ (j ≠ 1 → reg st'.data .rdx = x25 ∧ reg st'.data .rsi = BitVec.ofNat 64 w) := by
       intro j hj cs i1 st' hl

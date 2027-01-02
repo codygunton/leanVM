@@ -43,9 +43,9 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
 /-- **The loop of the sum**, from the value `i` on. -/
 theorem sum_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
     {q dom : Nat} {vb pb : BitVec 64 × Nat} (hv : vb ∈ own) (hpb : pb ∈ own) (hne : vb ≠ pb) (hvq : 24 * q ≤ vb.2) (hpq : 24 * q ≤ pb.2) (hq : 24 * q + 24 < 2 ^ 64) {R : MachineState → Prop}
-    (cont : ∀ st', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data → st'.pc = Host.addrOf (k + 4637) → Reaches s0 st' → SumRegs m0 dom q st'.data →
+    (cont : ∀ st', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st'.data → st'.pc = Host.addrOf (k + 4637) → Reaches s0 st' → SumRegs m0 dom q st'.data →
       FrWord m0 40 pb.1.toNat st'.data → Eventually (step1 Host.exe) R st') :
-    ∀ (u i : Nat), i + u = q → 0 < u → ∀ {st : MachineState}, Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data → st.pc = Host.addrOf (k + 4574) → Reaches s0 st →
+    ∀ (u i : Nat), i + u = q → 0 < u → ∀ {st : MachineState}, Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data → st.pc = Host.addrOf (k + 4574) → Reaches s0 st →
       SumRegs m0 dom q st.data → FrWord m0 40 pb.1.toNat st.data → reg st.data .r9 = vb.1 → reg st.data .rsi = pb.1 → reg st.data .rax = BitVec.ofNat 64 (24 * i + 16) → reg st.data .r11 = BitVec.ofNat 64 u →
       Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
@@ -106,9 +106,9 @@ theorem sum_loop (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
 /-- **The weighted sum**: from 4557 to 4641. -/
 theorem sum_all (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
     {q dom : Nat} {vb pb : BitVec 64 × Nat} (hv : vb ∈ own) (hpb : pb ∈ own) (hne : vb ≠ pb) (hvq : 24 * q ≤ vb.2) (hpq : 24 * q ≤ pb.2) (hq : 24 * q + 24 < 2 ^ 64) (hq0 : 0 < q) (hd0 : 0 < dom)
-    (hdom : dom < 2 ^ 64) {st : MachineState} (hM : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data) (hpc : st.pc = Host.addrOf (k + 4557)) (hr : Reaches s0 st)
+    (hdom : dom < 2 ^ 64) {st : MachineState} (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own L st.data) (hpc : st.pc = Host.addrOf (k + 4557)) (hr : Reaches s0 st)
     (r11 : reg st.data .r11 = BitVec.ofNat 64 q) (w2160 : FrWord m0 2160 pb.1.toNat st.data) (w2168 : FrWord m0 2168 q st.data) (w656 : FrWord m0 656 dom st.data) (w176 : FrWord m0 176 vb.1.toNat st.data)
-    {R : MachineState → Prop} (cont : ∀ st', Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own (L ++ limS) st'.data → st'.pc = Host.addrOf (k + 4641) → Reaches s0 st' →
+    {R : MachineState → Prop} (cont : ∀ st', Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own1 recFrame σ' lines' own (L ++ limS) st'.data → st'.pc = Host.addrOf (k + 4641) → Reaches s0 st' →
       SumRegs m0 dom q st'.data → FrWord m0 40 pb.1.toNat st'.data → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI

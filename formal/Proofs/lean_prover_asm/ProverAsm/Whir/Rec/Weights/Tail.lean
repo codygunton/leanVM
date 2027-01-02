@@ -53,15 +53,15 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
   {m0 : MachineData} {d1 : DataMem} {own1 B D : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState} {L : List (Nat × Nat)} {R : MachineState → Prop}
 
 /-- An empty range says nothing. -/
-theorem Way.drop0 {f : Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} (h : Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines own (L ++ frOf [(0, 0, 8)]) m) :
-    Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines own L m :=
+theorem _root_.ProverAsm.Whir.Rec.Commit.Mid.drop0 {f : Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines own (L ++ frOf [(0, 0, 8)]) m) :
+    Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines own L m :=
   ⟨⟨h.kept, fun i hi hr ↦ h.frame i hi fun r hr' ↦ (List.mem_append.mp hr').elim (hr r) fun hx ↦ by rw [List.mem_singleton.mp hx]; exact .inr (Nat.zero_le _), h.same, h.sub⟩, h.state⟩
 
 /-- **A buffer that the frame names is freed**, if it is one: `B` is its block, or nothing. -/
 theorem free_opt (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (hSr : Sr + (recFrame + 8) ≤ S)
-    {x : Nat × Nat × Nat × Nat} (hx : x ∈ frees) (hM : Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines (B ++ D) L st.data) (hsub : ∀ b ∈ own1, b ∈ D) (hB : B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 st.data)
+    {x : Nat × Nat × Nat × Nat} (hx : x ∈ frees) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines (B ++ D) L st.data) (hsub : ∀ b ∈ own1, b ∈ D) (hB : B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 st.data)
     (hpc : st.pc = Host.addrOf (k + x.1)) (hr : Reaches s0 st)
-    (cont : ∀ st' σ'', Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines D L st'.data → st'.pc = Host.addrOf (k + x.2.2.2) → reg st'.data .rbx = reg st.data .rbx → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines D L st'.data → st'.pc = Host.addrOf (k + x.2.2.2) → reg st'.data .rbx = reg st.data .rbx → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hS : recFrame + 8 ≤ S := by omega
   have hk := hM.kept

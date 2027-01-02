@@ -106,7 +106,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : N
 /-- **The state when the rows are folded.** -/
 theorem folded_of (h : AtOpened rt S σ T pool wp tb cell sc a m0 σ' own i level next before s z qs lam rows m) (Z : LevelSizes s level next qs)
     (hi0 : i ≠ 0 → 0 < before.mu - level.fold + level.logInvRate) {v : BitVec 64} {n : Nat} (hvn : (v, n) ∉ own)
-    (hM : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ'' lines' ((v, n) :: own) wroteF m') (G : SumRegs m0 (2 ^ (s.mu + level.logInvRate)) qs.length m')
+    (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ'' lines' ((v, n) :: own) wroteF m') (G : SumRegs m0 (2 ^ (s.mu + level.logInvRate)) qs.length m')
     (hps : OwnSame [(a.ps, proverStateBytes)] m.dmem m'.dmem)
     (w40 : FrWord m0 40 (wordOf m.dmem (fr m0 2160) 8) m') (w80 : FrWord m0 80 qs.length m') (w176 : FrWord m0 176 v.toNat m') (w192 : FrWord m0 192 (reg m .r13).toNat m') (w168 : FrWord m0 168 qs.length m')
     (w200 : FrWord m0 200 (wordOf m.dmem (fr m0 1864) 8) m') (w1504 : FrWord m0 1504 2 m') (w1536 : FrWord m0 1536 0 m') :

@@ -145,11 +145,11 @@ theorem rows_folded (hp : Placed recCode k) (hpd : Placed spanCode kd) (halloc :
   rw [show (⟨s1.data, Kraken.label! spanL⟩ : MachineState) = s1 from by rw [← hl1.2.2.1]] at hsp
   refine (eventually_reaches hsp).bind fun s2 ⟨hQ, hr12⟩ ↦ ?_
   have hr2 := hr1.trans hr12
-  have hM2 : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own recFrame σ' lines' own (frOf lim0) s2.data :=
-    ⟨hM1.toMid.quiet H hAr (by omega) hQ, hM1.state.trans fun b hb q hx ↦ hQ.same q fun hs ↦ H.stk_blocks (H.stkR.mpr (by have := (hM1.kept.callee_stk H (by omega)).mp hs; omega)) ⟨_, List.mem_cons_self, List.mem_singleton.mp hb ▸ hx⟩⟩
+  have hM2 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own recFrame σ' lines' own (frOf lim0) s2.data :=
+    hM1.quiet H hAr (by omega) hQ
   have hpc2 : s2.pc = Host.addrOf (k + 4375) := hQ.pc.trans hl1.2.2.2
   -- The rows are counted.
-  have mv : ∀ {m : MachineData} {σ1 : RtState} {o1 : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {fq o x : Nat}, Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own fq σ1 lines' o1 L m →
+  have mv : ∀ {m : MachineData} {σ1 : RtState} {o1 : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {fq o x : Nat}, Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own fq σ1 lines' o1 L m →
       clear L o = true → o + 8 ≤ frN → FrWord m0 o x st.data → FrWord m0 o x m := fun hM hc ho hw ↦ hM.word hw hc ho
   let g1' := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [BitVec.ofNat 64 (q * 2 ^ f), BitVec.ofNat 64 f, BitVec.ofNat 64 q]
   have hA1 : WideAt m0 recFrame [] at1 g1' := rfl
@@ -227,7 +227,7 @@ theorem rows_folded (hp : Placed recCode k) (hpd : Placed spanCode kd) (halloc :
   have hM4 := hM3.trans_keep hM4
   have x13 := (rg4 .r13 rfl).trans x13
   have x14 : reg s4.data .r14 = BitVec.ofNat 64 8 := rg4 .r14 rfl
-  refine alloc_mid halloc H hAr hSr site_vals (Way.start hM4.kept) hl4.2.2.1 hl4.2.2.2 hr4 (n := 24 * q) (by omega) ?_ (rg4 .rsi rfl) (fun s5 σ5 hM5 hpc5 h0 hsv5 hr5 hstop ↦ ?_) fun s5 σ5 hM5 hpc5 h0 hal8 hno hsv5 hr5 ↦ ?_
+  refine alloc_mid halloc H hAr hSr site_vals (Mid.start hM4.kept) hl4.2.2.1 hl4.2.2.2 hr4 (n := 24 * q) (by omega) ?_ (rg4 .rsi rfl) (fun s5 σ5 hM5 hpc5 h0 hsv5 hr5 hstop ↦ ?_) fun s5 σ5 hM5 hpc5 h0 hal8 hno hsv5 hr5 ↦ ?_
   · rw [(rg4 .rdi rfl).trans e24]
     exact nat64 (by omega)
   all_goals
@@ -303,7 +303,7 @@ theorem rows_folded (hp : Placed recCode k) (hpd : Placed spanCode kd) (halloc :
       w128 := t128
       w176 := t176
       w224 := back (by decide) (by decide) w224 }
-  have hMs : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 s6.data.dmem own recFrame σ5 lines' ((v, 24 * q) :: own) limR s6.data := ((Way.start hM6.kept).less hsub5).norm (by decide)
+  have hMs : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 s6.data.dmem own recFrame σ5 lines' ((v, 24 * q) :: own) limR s6.data := ((Mid.start hM6.kept).less hsub5).norm (by decide)
   refine rows_all hE hI htb hp halloc hmc hfree hSr C (by omega) hsub5 (fun _ h ↦ .inr h) (fun s7 σ7 hM7 hpc7 hr7 r11 ↦ ?_) q 0 (by omega) hq0 hMs hl6.2.2 (hr5.trans hr6) ((rg6 .rbx rfl).trans e120) (rg6 .r13 rfl) ((rg6 .r14 rfl).trans ?_)
   swap
   · show BinOp.apply .add .W64 cb.1 (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 f) (BinOp.apply .mul .W64 (BitVec.ofNat 64 f) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
@@ -321,7 +321,7 @@ theorem rows_folded (hp : Placed recCode k) (hpd : Placed spanCode kd) (halloc :
     (w8 (by decide) (by decide) (t (by decide) (by decide) u1536))⟩, hr8⟩)
   · have := Z.rate
     omega
-  · exact hM.state
+  · exact hM.held
 
 end
 

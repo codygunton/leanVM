@@ -47,7 +47,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : N
 
 /-- **The shared clauses stay** over a stretch that adds the blocks `new`. -/
 theorem weight_keep (h : WeightBase rt S σ T pool wp tb cell sc a m0 σ' own i next s z qs lam m []) (hN : 0 < s.mu - next.fold + next.logInvRate)
-    (hM : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ'' lines' (new ++ own) L m') (hL : weightClear L = true) :
+    (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ'' lines' (new ++ own) L m') (hL : weightClear L = true) :
     WeightBase rt S σ T pool wp tb cell sc a m0 σ'' (new ++ own) i next s z qs lam m' (new.map (·.1)) := by
   simp only [weightClear, Bool.and_eq_true] at hL
   obtain ⟨hL1, hL2⟩ := hL
@@ -85,7 +85,7 @@ theorem weight_keep (h : WeightBase rt S σ T pool wp tb cell sc a m0 σ' own i 
       tables_keep hf hs hsub h.base.tables h.base.capW cT (by decide) (hst _), h.base.capW.imp fun c hc ↦ ⟨hc.1, w hc.2 (by decide) (by decide)⟩, fun h0 ↦ w (h.base.none h0) (by decide) (by decide)⟩,
     queried_keep hf hs hsub h.queried hN cQ (by decide) (hst _), ⟨w h.freshRows.1 (by decide) (by decide), w h.freshRows.2 (by decide) (by decide)⟩,
     ⟨w h.noMsg.1 (by decide) (by decide), w h.noMsg.2.1 (by decide) (by decide), w h.noMsg.2.2 (by decide) (by decide)⟩, ⟨w h.span.1 (by decide) (by decide), w h.span.2 (by decide) (by decide)⟩⟩
-  · exact Eqs.proverState (Eqs.ofOwn hM.state (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hs h3 h2
+  · exact Eqs.proverState (Eqs.ofOwn hM.held (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hs h3 h2
   · rw [e0, e2]
     rw [List.append_nil] at h4 h5
     have hp : (levelBufs m0 m ++ (weightBufs m0 i m ++ new.map (·.1)) ++ pb.blocks.map (·.1)).Perm (new.map (·.1) ++ (levelBufs m0 m ++ weightBufs m0 i m ++ pb.blocks.map (·.1))) := by
@@ -112,7 +112,7 @@ theorem weight_keep (h : WeightBase rt S σ T pool wp tb cell sc a m0 σ' own i 
 
 /-- **`AtFolded` stays** over a stretch that writes none of its words and keeps its registers. -/
 theorem folded_keep (h : AtFolded rt S σ T pool wp tb cell sc a m0 σ' own i level next before s z qs lam m) (hN : 0 < s.mu - next.fold + next.logInvRate) (hi0 : i ≠ 0 → 0 < before.mu - level.fold + level.logInvRate)
-    (hM : Way rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ'' lines' own [] m')
+    (hM : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m.dmem own recFrame σ'' lines' own [] m')
     (hr : ∀ r ∈ [Reg64.r10, .r14, .r12, .r13, .rdi], reg m' r = reg m r) : AtFolded rt S σ T pool wp tb cell sc a m0 σ'' own i level next before s z qs lam m' := by
   have hf := hM.frame
   have hst : ∀ ps, Stays own own ps := fun _ _ hb _ ↦ hb
