@@ -166,7 +166,7 @@ theorem bits_run (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ m i (g : Nat �
     obtain rfl : i = 127 := by omega
     obtain ⟨hA, h145, hC⟩ := H.p
     obtain ⟨c1, c2, c3, c4, -, c6, c7⟩ := g3644
-    refine H.walkJ T.ok T.pc F3644 ⟨rfl, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+    refine H.walk T.ok T.pc F3644 ⟨rfl, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     have hT := turn_cols T n (by decide) H hm c2
     have hC' : Cols x (bk y t h) 128 st'.data.dmem := fun j hj r hr ↦ by
       by_cases e : j = 127
@@ -183,7 +183,7 @@ theorem bits_run (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ m i (g : Nat �
     obtain ⟨S, hrun, hS⟩ := one_spec (bits3644 i (by omega))
     simp only [Bool.and_eq_true] at hS
     obtain ⟨⟨hE, ht⟩, hw⟩ := hS
-    refine H.walkJ T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+    refine H.walk T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
     refine ih (i + 1) _ st' (by omega) (H.to T.ok (good3644 T n (i + 1)) T.F hl hE fun hp' hs ↦ ⟨hA.to (fun _ _ ↦ rfl) (hA.rg.pj.same hs fun q hq ↦ absurd hq lim_none), h145, fun j hj r hr ↦ ?_⟩)
     by_cases e : j = i
     · subst e; exact turn_cols T n (by omega) H hl.1 ht r hr
@@ -204,12 +204,12 @@ theorem zero_run (T : Tk x k kf ka kd y t o) (H : HAt x k c3718 (five y t b) (At
     Eventually (x.c.tr (five y t b ++ x.old)) (fun st' ↦ ∃ g', HAt x k (c3738 0) (five y t b) (At38 x y t o b s h P 0) g' st') st := by
   obtain ⟨hA, hC⟩ := H.p
   obtain ⟨c1, c2, c3, -, c5, c6⟩ := g3718
-  refine H.walkJ T.ok T.pc F3718 ⟨rfl, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc F3718 ⟨rfl, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hC' := hC.same (d' := st'.data) (by decide) fun i h1 h2 ↦ H.frameB T.ok hm c6 (by rw [T.F]; omega) (by intro q hq; obtain rfl := List.mem_singleton.mp hq; simp only [ite_true]; omega)
   refine (HAt.msetF T H hm hpc (a := 664) (by decide) c2 c3 c5 rfl c1 (good3733 T (b := b) (s := s) (h := h) (P := P)) fun g' d2 hg hk hf ↦
     ⟨hA.to (fun j _ ↦ hg j) (hA.rg.pj.of_eq hk), hC'.same (by decide) fun i h1 h2 ↦ hf i (by omega) (by omega)⟩).bindR fun st2 ⟨g2, H2⟩ ↦ ?_
   obtain ⟨hA2, hC2⟩ := H2.p
-  refine H2.walkJ T.ok T.pc F3733 ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ .done _ ⟨_, H2.to T.ok (good3738 T 0) T.F hl g3733.1 fun hp' hs ↦ ⟨hA2.to (fun j hj ↦ keepsF_out (by decide) hj)
+  refine H2.walk T.ok T.pc F3733 ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ .done _ ⟨_, H2.to T.ok (good3738 T 0) T.F hl g3733.1 fun hp' hs ↦ ⟨hA2.to (fun j hj ↦ keepsF_out (by decide) hj)
     (hA2.rg.pj.same hs fun q hq ↦ absurd hq lim_none), hC2.same (by decide) fun i h1 h2 ↦ H2.frameB T.ok hl.1 g3733.2 (by rw [T.F]; omega) (by intro q hq; cases hq), ?_, fun l r hr hl' ↦ by omega⟩⟩, trivial⟩
   show BinOp.apply .add .W64 (g2 57) (BitVec.ofNat 64 480) = _
   rw [add64, hA2.rg.gh 57 (by decide) (by decide)]; rfl

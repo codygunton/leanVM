@@ -23,7 +23,6 @@ def lane (S : SState) (r : RegMm) (j : Nat) : Sym := ((S.vreg r).getD []).getD j
 
 def minS : Sym := .ite (.cmp .ult .W64 (.var 64) (.var 114)) (.var 64) (.var 114)
 def p3370 : List (Nat × Sym) := [(116, .lit 0), (117, minS)]
-def p3370e : List (Nat × Sym) := [(117, minS)]
 def shl5 : Sym := .bin .shl .W64 (.var 116) (.lit 5)
 def p3389 : List (Nat × Sym) := [(106, .bin .add .W64 (.lit 8) (.bin .add .W64 shl5 (.var 72))), (110, .bin .add .W64 (.var 116) (.lit 1)), (118, .var 115),
   (119, .bin .add .W64 (.var 34) (.bin .mul .W64 (.var 116) (.lit 120))), (120, .bin .add .W64 (.var 72) shl5), (121, .bin .mul .W64 (.var 116) (.var 64))]
@@ -43,7 +42,6 @@ end
 
 public section
 
-theorem q3370z : edgeC 11984 p3370e c3370 c3546 P3370.S0 = true := by decide +kernel
 theorem q3370 : edgeC 11984 p3370 c3370 c3389 P3370.S2 = true := by decide +kernel
 theorem q3389 : edgeC 11984 p3389 c3389 c3408 P3389.S0 = true := by decide +kernel
 theorem q3408a : edgeC 11984 [] c3408 c3416p P3408.S0 [(33, 0, 8)] = true := by decide +kernel

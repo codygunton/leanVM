@@ -85,7 +85,7 @@ theorem drop_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3408 (
   have big : ∀ q, InRange (b.d + BitVec.ofNat 64 (32 * p)) 8 q → InRange (b.d + BitVec.ofNat 64 (32 * p)) 32 q := fun q hq ↦ by
     rw [inRange_iff nw8] at hq; rw [inRange_iff nw1]; omega
   have cl : Good x k c3416p (five y t b) (AtB y t o b s p h (drop y t p h P)) := goodB T ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl
-  refine H.walkJ T.ok T.pc P3408 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc P3408 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · -- past the tags
     have c := condT hl.2.1.1 (by num_simp; omega)
     num_at c
@@ -121,7 +121,7 @@ theorem drop_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3408 (
     have tg := tag_eq (env := c3411.envAt k g2 st'.data) (r := 33) (B := rep y t h) ((rs_base (p := (127, 1)) rfl).trans e2) (by
       rw [show (c3411.envAt k g2 st'.data).mem0 = st'.data.dmem from rfl, H2.hp.read T.ok (by have := r1.2.2 0 (by decide); rwa [show repP y t + BitVec.ofNat 64 h + BitVec.ofNat 64 0 = repP y t + BitVec.ofNat 64 h from BitVec.add_zero _] at this)]
       exact r2)
-    refine H2.walkJ T.ok T.pc P3411 ⟨trivial, trivial, trivial⟩ ⟨fun st3 hl3 ↦ ?_, fun st3 hl3 ↦ ?_, trivial⟩
+    refine H2.walk T.ok T.pc P3411 ⟨trivial, trivial, trivial⟩ ⟨fun st3 hl3 ↦ ?_, fun st3 hl3 ↦ ?_, trivial⟩
     · have c : _ = true := hl3.2.1.1
       rw [SBool.eval, tg.1] at c
       refine .done _ ⟨_, H2.to T.ok cl T.F hl3 q3411a fun hp' hs ↦ A2.to (fun _ _ ↦ rfl) ?_⟩
@@ -300,7 +300,7 @@ theorem store_run (T : Tk x k kf ka kd y t o) (n : Nums y t) {e : E} (H : HAt x 
   have hPl : y.P * Body.len y t ≤ nB y * y.P := by rw [Nat.mul_comm]; exact Nat.mul_le_mul_right _ (by unfold Body.len; omega)
   have nwq := (Bl.byte H.hp (Bl.part (c := (b.q, 24 * (y.P * Body.len y t))) mem_q (o := 24 * (p * Body.len y t + h)) (n := 24) (by show _ ≤ 24 * (y.P * Body.len y t); omega) (by decide))).1
   have hb33 : (c3536.envAt k g st.data).base 33 = b.d + BitVec.ofNat 64 (32 * p) := (rs_base (p := (120, 32)) rfl).trans A.v120
-  refine H.walkJ T.ok T.pc P3536 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc P3536 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · have c := condT hl.2.1.1 (by num_simp; omega)
     num_at c
     omega

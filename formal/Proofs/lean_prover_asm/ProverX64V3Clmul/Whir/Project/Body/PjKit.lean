@@ -73,13 +73,6 @@ theorem HAt.set [Host] {x : Fx} {k : Nat} {A : Cut2} {new : List (BitVec 64 × N
       get := by rw [eR]; exact h.regs.get
       sep := by rw [eR]; exact h.regs.sep }, hP⟩
 
-/-- **A walk from a cut**, with any jump table: the table is a hint that the walk checks. -/
-theorem HAt.walkJ [Host] {x : Fx} {k : Nat} {A : Cut2} {new : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {j : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hrun : run code j cuts A.i A.S = some lv)
-    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (x.c.tr (new ++ x.old)) R st') lv) : Eventually (x.c.tr (new ++ x.old)) R st :=
-  At2.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret cont
-
 /-- The writes of a leaf to one region. -/
 theorem lim_one [Host] {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} {r lo hi : Nat} {p : Nat × Nat} (hr : A.rs[r]? = some p) {b : BitVec 64} (hb : g p.1 = b) (hw : NoWrap b hi) {q : BitVec 64}
     (hq : InLim (A.envAt k g d) [(r, lo, hi)] q) : InRange b hi q := by

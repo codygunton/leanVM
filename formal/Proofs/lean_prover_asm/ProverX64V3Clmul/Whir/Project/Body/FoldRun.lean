@@ -111,7 +111,7 @@ theorem limb_run (T : Tk x k kf ka kd y t o) {kk : Nat} (hk : kk < 3) (H : HAt x
     Eventually (x.c.tr (five y t b ++ x.old)) (fun st' ↦ ∃ g', HAt x k (c3914 kk) (five y t b) (AtR x y t o b s h P kk 32) g' st') st := by
   obtain ⟨S, hrun, e1, hw⟩ := g3738 kk hk
   obtain ⟨hA, hC, h146, hR⟩ := H.p
-  refine H.walkJ T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   have z : ∀ i < 32, gOf f3738 ((c3738 kk).envAt k g st.data) (150 + i) = 0 := fun i hi ↦ by
     show (sv f3738 (150 + i)).eval _ = _; rw [(zer_acc i hi).1]; rfl
   have H2 : HAt x k (c3750 kk) (five y t b) (AtL x y t o b s h P kk 0) _ st' := H.to T.ok (goodLU T hk).1 T.F hl e1 fun hp' hs ↦ by
@@ -124,7 +124,7 @@ theorem limb_run (T : Tk x k kf ka kd y t o) {kk : Nat} (hk : kk < 3) (H : HAt x
       rw [h146, show 480 + 512 * kk = 1536 * 0 + 512 * kk + 480 by omega]
   refine (cols_lo T hk 127 0 _ _ rfl H2).bindR fun st3 ⟨g3, H3⟩ ↦ ?_
   obtain ⟨S', hrun', e1', ho', hw'⟩ := g3807 kk hk
-  refine H3.walkJ T.ok T.pc hrun' ⟨trivial, trivial⟩ ⟨fun st4 hl4 ↦ ?_, trivial⟩
+  refine H3.walk T.ok T.pc hrun' ⟨trivial, trivial⟩ ⟨fun st4 hl4 ↦ ?_, trivial⟩
   obtain ⟨r1, r2⟩ := rows_store T H3 H3.p hk (.inl rfl) hl4.1 (by rw [Nat.mul_zero, Nat.add_zero]; exact ho') (by rw [show 664 + 512 * kk + 8 * 0 + 256 = 920 + 512 * kk by omega]; exact hw')
   have z' : ∀ i < 32, gOf f3807 ((c3807 kk).envAt k g3 st3.data) (150 + i) = 0 := fun i hi ↦ by
     show (sv f3807 (150 + i)).eval _ = _; rw [(zer_acc i hi).2]; rfl
@@ -142,7 +142,7 @@ theorem limbs_run (T : Tk x k kf ka kd y t o) (H : HAt x k (c3738 0) (five y t b
       Eventually (x.c.tr (five y t b ++ x.old)) (fun st' ↦ ∃ g', HAt x k (c3738 (kk + 1)) (five y t b) (At38 x y t o b s h P (kk + 1)) g' st') st := fun kk hk g st H ↦ by
     refine (limb_run T (by omega) H).bindR fun st2 ⟨g2, H2⟩ ↦ ?_
     obtain ⟨S, hrun, e1, ho, hw⟩ := g3914 kk hk
-    refine H2.walkJ T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ .done _ ⟨_, H2.to T.ok (good3738 T (kk + 1)) T.F hl e1 fun hp' hs ↦ ?_⟩, trivial⟩
+    refine H2.walk T.ok T.pc hrun ⟨trivial, trivial⟩ ⟨fun st3 hl ↦ .done _ ⟨_, H2.to T.ok (good3738 T (kk + 1)) T.F hl e1 fun hp' hs ↦ ?_⟩, trivial⟩
     obtain ⟨r1, r2⟩ := rows_store T H2 H2.p (by omega) (.inr rfl) hl.1 (by rw [show 664 + 512 * kk + 8 * 32 = 920 + 512 * kk by omega]; exact ho)
       (by rw [show 664 + 512 * kk + 8 * 32 + 256 = 1176 + 512 * kk by omega, show 664 + 512 * kk + 8 * 32 = 920 + 512 * kk by omega]; exact hw)
     obtain ⟨⟨hA, -, h3, -⟩, -⟩ := H2.p
@@ -151,7 +151,7 @@ theorem limbs_run (T : Tk x k kf ka kd y t o) (H : HAt x k (c3738 0) (five y t b
     rw [add64, h3, shift_add, show 480 + 512 * kk + 512 = 480 + 512 * (kk + 1) by omega]
   refine (step 0 (by decide) g st H).bindR fun st2 ⟨g2, H2⟩ ↦ (step 1 (by decide) g2 st2 H2).bindR fun st3 ⟨g3, H3⟩ ↦ (limb_run T (by decide) H3).bindR fun st4 ⟨g4, H4⟩ ↦ ?_
   obtain ⟨e1, ho, hw⟩ := g3914e
-  refine H4.walkJ T.ok T.pc F3914_2 ⟨trivial, trivial⟩ ⟨fun st5 hl ↦ .done _ ⟨_, H4.to T.ok (good3958 T) T.F hl e1 fun hp' hs ↦ ?_⟩, trivial⟩
+  refine H4.walk T.ok T.pc F3914_2 ⟨trivial, trivial⟩ ⟨fun st5 hl ↦ .done _ ⟨_, H4.to T.ok (good3958 T) T.F hl e1 fun hp' hs ↦ ?_⟩, trivial⟩
   obtain ⟨r1, -⟩ := rows_store T H4 H4.p (by decide) (.inr rfl) hl.1 ho hw
   obtain ⟨⟨hA, -, -, -⟩, -⟩ := H4.p
   exact ⟨hA.to (fun _ _ ↦ rfl) (hA.rg.pj.same hs fun q hq ↦ absurd hq lim_none), r1.next⟩
@@ -182,7 +182,7 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
     Eventually (x.c.tr (five y t b ++ x.old)) (fun st' ↦ ∃ g', HAt x k c3554 (five y t b) (AtFo y t o b s h (setF (rowFold y.ring.fold (bk y t h)) P)) g' st') st := by
   obtain ⟨hA, hR⟩ := H.p
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8⟩ := g3958
-  refine H.walkJ T.ok T.pc F3958 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc F3958 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have e0 : (c3958.envAt k g st.data).base 0 = x.fb := (rs_base H.regs.fr).trans H.fbase
   have hE : ∀ i < 64, ∀ l < 3, W8 st1.data.dmem (x.fb + BitVec.ofNat 64 (2200 + 24 * i + 8 * l)) (limb (fS y.ring.fold (bk y t h) 128 i) l) := fun i hi l hl ↦ by
     obtain ⟨w1, w2⟩ := c8 i hi l hl
@@ -203,7 +203,7 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
   have sub : ∀ q, InRange (b.f + BitVec.ofNat 64 8) 1536 q → InRange b.f 1544 q ∧ ¬ InRange b.f 8 q := fun q hq ↦ by
     rw [inRange_iff nwd, e8] at hq; rw [inRange_iff nwf, inRange_iff nw8]; omega
   obtain ⟨nws, es, ers, rgs⟩ := frame_rg T (a := 664) (n := 1536) (by decide) (by decide) (by decide)
-  refine H2.walkJ T.ok T.pc F3991 ⟨rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
+  refine H2.walk T.ok T.pc F3991 ⟨rfl, trivial⟩ ⟨fun st3 ⟨hm3, _, hpc3⟩ ↦ ?_, trivial⟩
   have hb := env_reg (k := k) (d := st2.data) (A := c3991) (r := 33) (p := (73, 8)) rfl g73
   have hnR : ∀ q, InRange b.f 1544 q → ¬ x.Fr q ∧ ¬ x.Rd q := fun q hq ↦ by
     have := T.ok.blk_off (H2.hp.byte mem_f hq).2
@@ -259,7 +259,7 @@ theorem copy_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3958 (
       show _ = some (NativeRustcX64.Sym.byteOf (limb ((rowFold y.ring.fold (bk y t h)).getD i 0) l) u)
       rw [fS_last _ bs hi, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, shift_add, shift_add, h1]; exact h2
   · have A4 := H4.p
-    exact H4.walkJ T.ok T.pc F3997 ⟨trivial, trivial⟩ ⟨fun st5 hl ↦ .done _ ⟨_, H4.to T.ok (good3997 T).2 T.F hl g3997 fun hp' hs ↦ A4.to (fun _ _ ↦ rfl) (A4.rg.pj.same hs fun q hq ↦ absurd hq lim_none)⟩, trivial⟩
+    exact H4.walk T.ok T.pc F3997 ⟨trivial, trivial⟩ ⟨fun st5 hl ↦ .done _ ⟨_, H4.to T.ok (good3997 T).2 T.F hl g3997 fun hp' hs ↦ A4.to (fun _ _ ↦ rfl) (A4.rg.pj.same hs fun q hq ↦ absurd hq lim_none)⟩, trivial⟩
 
 /-- **A block's fold**, from the first turn of the transpose. -/
 theorem fold_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k (c3644 0) (five y t b) (At44 x y t o b s h P 0) g st) :
