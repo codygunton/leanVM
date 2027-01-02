@@ -272,8 +272,16 @@ theorem reads_ok {s s' : SegMem GPow} {c n : Nat} {v : E} (h : s.read c = (v, n,
 
 theorem inK_one : inK 1 = .ok 1 := by rw [one_ofK, inK_ofK]
 
-/-- **One iteration of a segment.** -/
-theorem seg_step {a j : Nat} (hj : j < 8) (ha : a + 8 < 23) : (segInterp thePlan).step (SegSt a j) = .ok (SegSt a (j + 1)) := by
+/-- What one iteration of a segment does in memory: its hint, and its three reads. -/
+theorem seg_parts {a j : Nat} (hj : j < 8) (ha : a + 8 < 23) :
+    (runHintS (M := SegMem GPow) (runK (a + j) j j) theHint 0 (SM (cellsK (a + j)) a (if j = 0 then 0 else F (a + j)) (cntK j) 0 j) =
+      .ok ({ runK (a + j) j j with streams := #[⟨some ents, a + j + 1⟩] }, SM (cellsP (a + j)) a (F (a + (j + 1))) (cntK j) 0 j)) ∧
+    ((SM (cellsP (a + j)) a (F (a + (j + 1))) (cntK j) 0 j).read (F (a + j)) =
+      (1, 0, SM (upd (cellsP (a + j)) (F (a + j)) ⟨1, 1, .written⟩) a (F (a + (j + 1))) (max (cntK j) 1) 1 j)) ∧
+    ((SM (upd (cellsP (a + j)) (F (a + j)) ⟨1, 1, .written⟩) a (F (a + (j + 1))) (max (cntK j) 1) 1 j).read (F (a + j)) =
+      (1, 1, SM (upd (upd (cellsP (a + j)) (F (a + j)) ⟨1, 1, .written⟩) (F (a + j)) ⟨1, 2, .written⟩) a (F (a + (j + 1))) (max (max (cntK j) 1) 2) 2 j)) ∧
+    ((SM (upd (upd (cellsP (a + j)) (F (a + j)) ⟨1, 1, .written⟩) (F (a + j)) ⟨1, 2, .written⟩) a (F (a + (j + 1))) (max (max (cntK j) 1) 2) 2 j).read (F (a + j) + 1) =
+      (ofK (g ^ F (a + j + 1)), 0, SM (cellsK (a + j + 1)) a (F (a + (j + 1))) 2 3 j)) := by
   obtain ⟨r0, c0, c1, h1, h0, hm⟩ := frame_ok (k := a + j) (by omega)
   have o0 : F a ≤ F (a + j) := by unfold F; omega
   have o1 : F (a + j) + 1 < F (a + 8) := by unfold F; omega
@@ -299,10 +307,6 @@ theorem seg_step {a j : Nat} (hj : j < 8) (ha : a + 8 < 23) : (segInterp thePlan
     rw [p0, p1] at hp
     unfold runHintS theHint
     exact (sbind (lift_ok r0)).trans ((sbind (lift_ok (pop_ok (by omega)))).trans ((sbind hp).trans rfl))
-  let r1 : Run := ⟨0, F (a + j), N0, j, #[⟨some ents, a + j + 1⟩], fun i ↦ if i = 0 then j + 1 else 0⟩
-  have hbc : (fun i ↦ if i = 0 then (runK (a + j) j j).bytecodeCount i + 1 else (runK (a + j) j j).bytecodeCount i) = r1.bytecodeCount := by
-    funext i
-    by_cases hi : i = 0 <;> simp [runK, r1, hi]
   have rd0 : (SM (cellsP (a + j)) a (F (a + (j + 1))) (cntK j) 0 j).read (F (a + j)) =
       (1, 0, SM (upd (cellsP (a + j)) (F (a + j)) ⟨1, 1, .written⟩) a (F (a + (j + 1))) (max (cntK j) 1) 1 j) := by
     rw [SM_read o0 (by omega) (by rw [cellsP_0]), cellsP_0, hu3]
@@ -316,6 +320,17 @@ theorem seg_step {a j : Nat} (hj : j < 8) (ha : a + 8 < 23) : (segInterp thePlan
       rw [upd, ite_eq_right (Nat.succ_ne_self _), upd, ite_eq_right (Nat.succ_ne_self _), cellsP_1]
     have e2 : max (max (max (cntK j) 1) 2) (0 + 1) = 2 := by unfold cntK; split <;> rfl
     rw [SM_read (by omega) o1 (by rw [e]), e, hu4, e2, ← cells_read (a + j)]
+  exact ⟨hint, rd0, rd1, rd2⟩
+
+/-- **One iteration of a segment.** -/
+theorem seg_step {a j : Nat} (hj : j < 8) (ha : a + 8 < 23) : (segInterp thePlan).step (SegSt a j) = .ok (SegSt a (j + 1)) := by
+  obtain ⟨r0, c0, c1, h1, h0, hm⟩ := frame_ok (k := a + j) (by omega)
+  obtain ⟨hint, rd0, rd1, rd2⟩ := seg_parts hj ha
+  let u := if j = 0 then 0 else F (a + j)
+  let r1 : Run := ⟨0, F (a + j), N0, j, #[⟨some ents, a + j + 1⟩], fun i ↦ if i = 0 then j + 1 else 0⟩
+  have hbc : (fun i ↦ if i = 0 then (runK (a + j) j j).bytecodeCount i + 1 else (runK (a + j) j j).bytecodeCount i) = r1.bytecodeCount := by
+    funext i
+    by_cases hi : i = 0 <;> simp [runK, r1, hi]
   have jump : runOpS (M := SegMem GPow) thePlan #[] r1 (.jump 0 0 1) (SM (cellsP (a + j)) a (F (a + (j + 1))) (cntK j) 0 j) =
       .ok (({ r1 with fp := F (a + j + 1) }, #[]), SM (cellsK (a + j + 1)) a (F (a + (j + 1))) 2 0 (j + 1)) := by
     unfold runOpS

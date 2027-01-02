@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # The entry of `segments::run` for the loop
 
-From the real call (`Real`), the library gives out the blocks `newB` of the plan, of the run, of the interpreter's pages and of its g-power table. With the words of `St 0` in them and in the three
+From the real call (`Real`), the library gives out a first block, then the blocks `newB` of the plan, of the run, of the interpreter's pages and of its g-power table. With the words of `St 0` in them and in the three
 objects, the same code is called with the loop's program.
 
 - `call2`: that call;
@@ -226,7 +226,7 @@ theorem Real.writes (R : Real c tls off Sw P l) {q : BitVec 64} (hq : InRegions 
 structure EntryOf (c : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (σ : RtState) (xb : List Region) (d : DataMem) : Prop where
   ok : AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 1872)] objB d
   blocks : ∀ b ∈ newB, b ∈ xb
-  heap : HeapInv σ d h5
+  heap : HeapInv σ d 0x12000000
   bytes : ∀ e ∈ newPuts ++ objPuts c, Has d e
   site : SiteFor (call2 c σ d) σ c.tb0 objB d P l
 
@@ -235,25 +235,30 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
   have hlo := hi.lo
   have so0 := Leave.Sofar.entry R.start
   have e1 : bumpNext hb (0x10400000 - hb - 16) = 0x10400000 := by unfold bumpNext; omega
-  have en : nexts hb ((0x10400000 - hb - 16) :: newSizes) = h5 := by
-    rw [nexts_cons, e1]
-    exact next_new.1
-  have eb : blocksAt hb ((0x10400000 - hb - 16) :: newSizes) = (BitVec.ofNat 64 (hb + 16), 0x10400000 - hb - 16) :: newB := by
-    rw [blocksAt_cons, e1, blocks_new]
-  have hn := next_new.2.1
-  obtain ⟨σ, d1, G⟩ := granted ((0x10400000 - hb - 16) :: newSizes) c.σ0 c.m0.dmem hb hi so0.apart so0.got (fun n hn ↦ by
+  obtain ⟨e5, hn, -, h16⟩ := next_new
+  have e6 : bumpNext h5 (0x12000000 - h5 - 16) = 0x12000000 := by unfold bumpNext; omega
+  have en : nexts hb ((0x10400000 - hb - 16) :: (newSizes ++ [0x12000000 - h5 - 16])) = 0x12000000 := by
+    rw [nexts_cons, e1, nexts_append, e5]
+    exact e6
+  have eb : blocksAt hb ((0x10400000 - hb - 16) :: (newSizes ++ [0x12000000 - h5 - 16])) = (BitVec.ofNat 64 (hb + 16), 0x10400000 - hb - 16) :: (newB ++ [(BitVec.ofNat 64 (h5 + 16), 0x12000000 - h5 - 16)]) := by
+    rw [blocksAt_cons, e1, blocksAt_append, blocks_new, e5]
+    rfl
+  obtain ⟨σ, d1, G⟩ := granted ((0x10400000 - hb - 16) :: (newSizes ++ [0x12000000 - h5 - 16])) c.σ0 c.m0.dmem hb hi so0.apart so0.got (fun n hn ↦ by
     rcases List.mem_cons.1 hn with rfl | hn
     · omega
-    · exact sizes_pos n hn) (by rw [en]; omega)
+    rcases List.mem_append.1 hn with hn | hn
+    · exact sizes_pos n hn
+    · rw [List.mem_singleton.1 hn]
+      omega) (by rw [en]; decide)
   rw [en, eb] at G
-  have inv : ∀ {d}, HeapInv σ d h5 → c.rt.Inv σ d := fun h ↦ by
+  have inv : ∀ {d}, HeapInv σ d 0x12000000 → c.rt.Inv σ d := fun h ↦ by
     rw [R.rt]
     exact ⟨_, h⟩
   obtain ⟨so1, st1, hlv⟩ := give so0 R.start.table.1 G (inv G.inv)
-  let xb : List Region := (BitVec.ofNat 64 (hb + 16), 0x10400000 - hb - 16) :: newB
+  let xb : List Region := (BitVec.ofNat 64 (hb + 16), 0x10400000 - hb - 16) :: (newB ++ [(BitVec.ofNat 64 (h5 + 16), 0x12000000 - h5 - 16)])
   have hL := R.layout
   obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := newPuts) (lo := objPuts c) so1 hL (List.pairwise_append.1 R.start.disj.2).1
-    (fun e he ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (newPuts_reg ▸ List.mem_map_of_mem he))) (newPuts_reg ▸ newB_nodup) rfl
+    (fun e he ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ (newPuts_reg ▸ List.mem_map_of_mem he)))) (newPuts_reg ▸ newB_nodup) rfl
   have S2 : SiteFor c σ c.tb0 (xb ++ c.bl0) (putAll d1 (newPuts ++ objPuts c)) P l := (R.site.step hL so0 st1 so1 hlv).write hL so1 so2 (fun _ h ↦ .inr h) hso hk
   generalize putAll d1 (newPuts ++ objPuts c) = d at so2 hbt hso hk S2
   have ho : ∀ p, σ.own p → d.get? p = d1.get? p := fun p hp ↦ hso p fun hw ↦ (so1.wOk p (.inr hw)).1 hp
@@ -284,8 +289,8 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
     head := fun q h ↦ ⟨_, List.mem_cons_self, Nat.lt_of_lt_of_le h (by decide)⟩
     planIn := fun b hb ↦ by
       rw [List.mem_singleton.1 hb]
-      exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
-    objsIn := fun b hb ↦ ⟨List.mem_cons_of_mem _ (newB_perm.mem_iff.2 (List.mem_cons_of_mem _ hb)), fun h ↦ (List.nodup_cons.1 nd).1 (List.mem_singleton.1 h ▸ hb)⟩
+      exact List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_self ..))
+    objsIn := fun b hb ↦ ⟨List.mem_cons_of_mem _ (List.mem_append_left _ (newB_perm.mem_iff.2 (List.mem_cons_of_mem _ hb))), fun h ↦ (List.nodup_cons.1 nd).1 (List.mem_singleton.1 h ▸ hb)⟩
     apart := (List.nodup_cons.1 nd).2
     objs := objs_of hbt g1 g2
     len := has_word hr 40 1 rfl (by decide) rfl
@@ -297,7 +302,7 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
       exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
     old := R.old
     writes := fun q hq ↦ R.writes hq }
-  exact ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ hb, G.inv.frame ho, hbt, A.site S2⟩
+  exact ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt, A.site S2⟩
 
 end
 

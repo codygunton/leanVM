@@ -20,6 +20,14 @@ theorem nexts_cons {h n : Nat} {ns : List Nat} : nexts h (n :: ns) = nexts (bump
 
 theorem blocksAt_cons {h n : Nat} {ns : List Nat} : blocksAt h (n :: ns) = (BitVec.ofNat 64 (h + 16), n) :: blocksAt (bumpNext h n) ns := rfl
 
+theorem nexts_append : ∀ (ns ms : List Nat) (h : Nat), nexts h (ns ++ ms) = nexts (nexts h ns) ms
+  | [], _, _ => rfl
+  | _ :: ns, ms, _ => nexts_append ns ms _
+
+theorem blocksAt_append : ∀ (ns ms : List Nat) (h : Nat), blocksAt h (ns ++ ms) = blocksAt h ns ++ blocksAt (nexts h ns) ms
+  | [], _, _ => rfl
+  | _ :: ns, ms, _ => congrArg (List.cons _) (blocksAt_append ns ms _)
+
 theorem blocksAt_lt : ∀ (ns : List Nat) (h : Nat), nexts h ns ≤ 0x1fffff00 → ∀ b ∈ blocksAt h ns, h + 16 ≤ b.1.toNat
   | [], _, _, _, hb => by cases hb
   | n :: ns, h, hn, b, hb => by
