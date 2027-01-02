@@ -45,7 +45,7 @@ theorem transform_stack_off (h : CommitPre rt S σ0 T pool wp cell sc proveCommi
     (d : MachineData) (hd : rspOf d = Fragment.fragBase m0) : ∀ q, scratchRet d Sr q → ¬ InHole q := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hhu : HoleUnmapped m0.dmem := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hhu⟩ := h
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hhu, -⟩ := h
     exact hhu
   exact fun q hq ↦ stack_off_hole hstk hhu (Fragment.callee_scratchRet hstk hSr hd hq)
 

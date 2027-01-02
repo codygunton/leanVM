@@ -1300,13 +1300,48 @@ later, the entry word is closed before `a` and after thread 0's close until `b`:
   it); `foot_still` (`WFoot`: `h0o` before thread 0's first step, from its buffer at `S0`; `S0` has thread 0 at the
   opening `o`, whose step is the store, so `h0o` is only `[0, s)` — `Q` covers `[s, n 0)` and `[e₀, b)`, `InD`
   `[n 0, e₀)`).
-- **K2, `hSo`/`hSw`/`hJs` (`SomeOn`)**: blocked on a trusted clause. `drafts/live/MAPSWR.diff` (Main approved the
-  form, 29th read pending): `LibContracts.mapsKept`, a call unmaps no byte it does not own after. Examples built:
-  `Pool/MapsKept.lean` (`unmapLib_maps`, `wrongLib_fails`). Open for the plan owner: the same of `Spawn`. Once it
-  lands: `LibKeepsAt` at every move from it and `LibCalls.frame`, then `mapInv_run` gives `SomeOn`.
+- **K2, `hSo`/`hSw`/`hJs` (`SomeOn`)**: the trusted clauses are in (the library-model change, `LibModel2`):
+  `LibContracts.mapsKept` (`MapsKept`, a call unmaps no byte it does not own after) and `SpawnOk` (the same of
+  `pthread_create`, a premise of `DrainEnds` and `StartSafe`). Examples: `LibExamples.lean`. Next: `LibKeepsAt` at
+  every move from them and `LibCalls.frame`, then `mapInv_run` gives `SomeOn`.
 
 **Next:** item 7's `hwk` (`Woken`: the start line's `once_mem`/`once_buf`) and `hSo`/`hSw` after MAPSWR; item 9
 (`OpenWindow`, `GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`); 8; 10–12; POOL's setup.
+
+## The library model (worker `LibModel2`, 1 Jan 2027; branch `prover-fv/worker/a/a-libmodel`)
+
+Trusted text changed in `Design/X64.lean` (plan owner's rulings P0, P1, M3; reviewer's 29th and 30th reads):
+`LibCallAt`'s return keeps data memory off `own g' ∨ Rel` (not `own g ∨ own g' ∨ Rel`); `FatalEnd` unmaps nothing
+the library does not own at the end; `LibContracts` gains `mapsKept` (`MapsKept`), `others` (`OtherCalls`: group A
+of `otherRows`, 24 rows; no call at `pthread_create`), `otherApart` (`OtherApart`) and `text` (`TextOk lib`:
+`entries`, `off`, the rebuild's form); `DrainEnds` and `StartSafe` take `SpawnOk Call Spawn rt L` (32nd read, L1:
+the frame names the new thread's index by its block, `NewThr L i`, and holds the creator's stack scratch; the creator
+returns as a library call with EAX `0` exactly when a thread is made; the new thread starts at the routine (RDX),
+argument (RCX) in RDI, DF clear, RSP `8` modulo `16` in `L.stack i`). `StartLibs` loses its
+fields `sys`, `startLib`, `memLib`, `tlsLib`, `freeLib`: they are theorems from `text.entries` (same names).
+
+- The witness (`Start/Witness.lean`, `libModel_exists`) meets every clause: its merge set is
+  `mergeL F g g' d' = F ∨ own g' ∨ (own g ∧ mapped in d')`; group A by `rowAt` (unique by `OtherApart`, `other_uniq`).
+- Right and wrong libraries: `LibExamples.lean` (`unmapLib_maps`, `wrongLib_fails`, `wrongLib_not_others`,
+  `newSpawn_ok`, `unmapSpawn_fails`, `otherSpawn_fails`, `noThreadSpawn_fails`).
+- `TextOk.off` at P.02's host: `Instance.libEntry_off` (ported from the rebuild); `TextOk` whole and `OtherApart` at
+  the recorded host: `text_ok`, `other_apart` (`scripts/p03record/library.lean.in`).
+- Gate: `scripts/lib-calls-scan.sh` against `scripts/lib-calls-expected.txt` (61 external functions, syscall 202, 318,
+  332, 186; group A equal to `otherRows`; every entry the contracts name an external symbol of the pin), in
+  `check-all.sh`'s lean_prover_asm gate.
+- Next premises to get a giver (the pool's setup): `ThreadsAt`, `OwnApart`, and `L`'s stacks, blocks and records
+  apart (what makes `SpawnOk`'s `NewThr L i` no running thread's).
+- The stack rows: `sysconf` 8 KiB, `dlsym` 16 KiB, `__xpg_strerror_r` 4 KiB, checked against glibc 2.41's source and
+  the local glibc 2.44's code (stack painting): 1.4 KiB measured on `/sys`'s path, at most about 4.2 KiB on the
+  `sched_getaffinity` fallback (a 4 KiB mask, `getsysstats.c`); `dlsym` 1.4 KiB; `__xpg_strerror_r` 1.9 KiB for an
+  unknown number (C locale), 0.4 KiB for a known one.
+
+**Use parameters** (30th read; the end theorem fixes them; also at `DrainEnds` as a comment): `S0` (the site's state;
+`ThreadsAt` discharged from the setup), `L.p` (`reg m .rdi` at the site's call of `drain`), `L.stack`, `L.tls` (the
+real sizes), `L.statics` (lane B's rows 11 to 13), `L.tp`, `L.record` (the real ones), `out` (the site's
+`DrainOutAt`), `I` (the site's `QuietWait` invariant), `Post` (the job's), `H` (from the job's `Post`), `A` (P.08's
+cuts), `rt` (the runtime); `StartSafe`'s `Lg` is `Call.ok`, its `R` framed by `StartHyp`, its `F` the complement of
+`StartWr`.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 

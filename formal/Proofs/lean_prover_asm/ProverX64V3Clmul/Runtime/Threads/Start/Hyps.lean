@@ -20,21 +20,17 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
-contract assumptions (`LibContracts`, a thread's `errno` word `off` from its block), the library in order in every
-state of `Lg` (`ok`), the entries the start calls at places of the library, `syscall` too, and `pthread_create` at none
-of the start's entries. The `Spawn` premises are in the drain's forms (`Site/MemCall.lean`'s `hsp`,
-`Site/Generic.lean`'s `hspL`): `spawnLib` is `hspL`, `spawnMem` is `hsp`; `spawnOff` adds the start's own entries.
-`start_safe` takes it at `L.errnoOff`, from `StartSafe`'s `LibModel` (condition C1), never at a free `off`. -/
+contract assumptions (`LibContracts`, a thread's `errno` word `off` from its block, `lib` the library's text
+`TextOk`, whose `entries` put the start's entries, `syscall` too, at places of the library: `StartLibs.sys` and its
+neighbours), the library in order in every state of `Lg` (`ok`), and `pthread_create` at none of the start's entries.
+The `Spawn` premises are in the drain's forms (`Site/MemCall.lean`'s `hsp`, `Site/Generic.lean`'s `hspL`): `spawnLib`
+is `hspL`, `spawnMem` is `hsp`; `spawnOff` adds the start's own entries. `start_safe` takes it at `L.errnoOff`, from
+`StartSafe`'s `LibModel` (condition C1), never at a free `off`. -/
 structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
     (off : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop
     extends LibContracts rt Call lib off B K where
   ok : ∀ g, Lg g → Call.ok g
-  sys : lib (Kraken.label! "syscall")
-  startLib : ∀ pc, StartPc pc → lib pc
-  memLib : ∀ pc, MemPc pc → lib pc
-  tlsLib : lib (Kraken.label! "__tls_get_addr")
-  freeLib : lib (Kraken.label! glibcAlloc.free)
   spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
   spawnMem : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc
   spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
@@ -44,6 +40,22 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+
+theorem StartLibs.sys (h : StartLibs lib Call Spawn rt off B K Lg) : lib (Kraken.label! "syscall") :=
+  h.text.entries _ (by simp [libEntries])
+
+theorem StartLibs.startLib (h : StartLibs lib Call Spawn rt off B K Lg) : ∀ pc, StartPc pc → lib pc := by
+  rintro _ ⟨l, hl, rfl⟩
+  exact h.text.entries _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hl)))
+
+theorem StartLibs.memLib (h : StartLibs lib Call Spawn rt off B K Lg) : ∀ pc, MemPc pc → lib pc := by
+  rintro _ (rfl | rfl | rfl | rfl) <;> exact h.text.entries _ (by simp [libEntries])
+
+theorem StartLibs.tlsLib (h : StartLibs lib Call Spawn rt off B K Lg) : lib (Kraken.label! "__tls_get_addr") :=
+  h.text.entries _ (by simp [libEntries])
+
+theorem StartLibs.freeLib (h : StartLibs lib Call Spawn rt off B K Lg) : lib (Kraken.label! glibcAlloc.free) :=
+  h.text.entries _ (by simp [libEntries, glibcAlloc])
 
 theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
     Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall" := fun e ↦ by

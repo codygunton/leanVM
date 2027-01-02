@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LeafFill.Cuts
 public import ProverAsm.Contract.Bus.Callees
 public import ProverAsm.Runtime.X64.RtFrame
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
+public import ProverX64V3Clmul.Runtime.Ghost.Heap
 
 /-!
 # `LeafBlock::fill`: its memory and its runtime
@@ -13,6 +14,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Leaf
   of the coefficients' buffer (`HeapB`). Bytes of two kinds are distinct (`kb_disj`), so a cut whose regions have
   kinds (`kindsOk`) has apart regions (`fresh`).
 - `Core bf`: what holds at each cut: the label regions' bases, and the runtime with the buffer `bf` live, if any.
+- `RegIn`: every region's bytes are the frame's, bytes that the call only reads (in a read-only region), the output's or the buffer's. So a cut's regions are the run's
+  (`At.inRun`), for any run `ρ` that has the call's bytes (`InRun`).
 - `edge`: a walk's leaf at a cut, from one check (`eOk`), the new regions' kinds, the aliases and the cut's own facts.
 - `rd_kept`: a byte that the call only reads is as at the entry.
 -/
@@ -137,13 +140,14 @@ def KB : Kd → BitVec 64 → Prop
 def kindOf (ks : List Kd) (r : Nat) : Kd := if r = 0 then .frm else if r < 8 then .rd else ks.getD (r - 8) .frm
 
 /-- **A cut's shape**, its kinds `ks`, its regions from `p` on new: the common regions first; two regions not both read-only of two
-kinds; a region born exactly when it is the heap's. -/
+kinds; a region born exactly when it is the heap's; no old region the heap's; the regions of bytes that the call only reads read-only. -/
 def kindsOk (B : Cut2) (ks : List Kd) (p : Nat) (bd : List (Sym × Nat)) : Bool :=
   B.rs.take 8 == rs0 && B.rs.length == 8 + ks.length && B.dirty == [(0, 0, 320)] && B.labels == labsAt &&
     B.bounds == labB ++ bd && decide (8 ≤ p) && B.rs.all (fun q ↦ decide (0 < q.2)) &&
-    (List.range B.rs.length).all fun r ↦ decide (r < p) ||
+    ((List.range B.rs.length).all fun r ↦ decide (r < p) ||
       (List.range B.rs.length).all (fun r2 ↦ r2 == r || (B.ro.contains r && B.ro.contains r2) || kindOf ks r != kindOf ks r2) &&
-        (B.born.contains r == (kindOf ks r == .heap))
+        (B.born.contains r == (kindOf ks r == .heap))) &&
+    (List.range B.rs.length).all fun r ↦ (kindOf ks r != .heap || decide (p ≤ r)) && (kindOf ks r != .rd || B.ro.contains r)
 
 /-- **The runtime at a later state.** -/
 structure Now (σ : RtState) (d : MachineData) : Prop where
@@ -167,6 +171,18 @@ def Core (bf : Option (BitVec 64)) (g : Nat → BitVec 64) (d : MachineData) : P
 /-- A byte that a step writes besides the frame: of the output, or of the buffer. -/
 def WB (bf : Option (BitVec 64)) (a : BitVec 64) : Prop := x.OutB a ∨ ∃ p, bf = some p ∧ InRange p x.H a
 
+/-- A byte of the buffer. -/
+def InBuf (bf : Option (BitVec 64)) (a : BitVec 64) : Prop := ∃ p, bf = some p ∧ InRange p x.H a
+
+/-- A range of data memory in the buffer. -/
+def HeapIn (bf : Option (BitVec 64)) (d : DataMem) (b : BitVec 64) (len : Nat) : Prop :=
+  Mapped d b len ∧ ∀ i < len, InBuf x bf (b + BitVec.ofNat 64 i)
+
+/-- **Every region's bytes** are the frame's, bytes that the call only reads (the region read-only), the output's or the buffer's. -/
+def RegIn (bf : Option (BitVec 64)) (A : Cut2) (g : Nat → BitVec 64) : Prop :=
+  ∀ r b n, (A.regions g)[r]? = some (b, n) → ∀ i < n,
+    KB x .frm (b + BitVec.ofNat 64 i) ∨ (r ∈ A.ro ∧ x.RdB (b + BitVec.ofNat 64 i)) ∨ x.OutB (b + BitVec.ofNat 64 i) ∨ InBuf x bf (b + BitVec.ofNat 64 i)
+
 /-- The outer memory and the heap part, the same at each cut. -/
 abbrev Oo : BitVec 64 → Prop := RtOut x.σ0 x.S 320 x.m0
 abbrev Hh : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a ↦ x.OutB a ∨ x.HeapB a
@@ -174,9 +190,17 @@ abbrev Hh : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a ↦ x.OutB a �
 end
 
 /-- **At the cut `A`** with the facts `Q`. -/
-abbrev At [Host] (k : Nat) (x : Ctx) (bf : Option (BitVec 64)) (A : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
-    (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k x.m0 320 (Oo x) (Hh x) A (fun g d ↦ Core x bf g d ∧ Q g d) g st (rtRel x.σ0.own)
+structure At [Host] (k : Nat) (x : Ctx) (bf : Option (BitVec 64)) (A : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
+    (g : Nat → BitVec 64) (st : MachineState) : Prop extends
+    At2 k x.m0 320 (Oo x) (Hh x) A (fun g d ↦ Core x bf g d ∧ Q g d) g st (rtRel x.σ0.own) where
+  inReg : RegIn x bf A g
+
+/-- **The run `ρ` has the call's bytes**: its stack, its inputs and its output, and the runtime's functions with `Sr` bytes of stack. -/
+structure InRun [Host] (ρ : RunCfg) (x : Ctx) (Sr : Nat) : Prop where
+  heap : ρ.Heap x.rt Sr
+  stk : ρ.OnStk x.S x.m0
+  inp : ∀ d a, x.inputs a → ρ.Rd d a
+  out : ∀ d a, x.OutB a → ρ.Rd d a ∧ ρ.Wr d a
 
 /-- **An edge's check.** -/
 def eOk (σ : List (Nat × Sym)) (A B : Cut2) (ks : List Kd) (p : Nat) (bd : List (Sym × Nat)) (S : SState)
@@ -367,6 +391,24 @@ section
 variable [Host] {k : Nat} {x : Ctx} {bf : Option (BitVec 64)} {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
+/-- **A cut's regions are the run's.** -/
+theorem At.inRun {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hx : Ok x) (hA : At k x bf A Q g st) : A.In (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) g := by
+  intro r b n hb i hi
+  rcases hA.inReg r b n hb i hi with h | ⟨h1, h⟩ | h | ⟨p, rfl, h⟩
+  · exact (hr.heap.acc.stk _ _ (hr.stk _ (hx.frm_stack h))).imp_right fun h _ ↦ h
+  · refine ⟨?_, fun h2 ↦ absurd h1 h2⟩
+    rcases h with h | ⟨l, hl, j, hj, e⟩
+    · exact hr.inp _ _ h
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
+      rw [e]
+      rcases hl with rfl | rfl <;> exact hr.heap.got_in (by simp [runtimeSyms]) (by decide) _ hj
+  · exact (hr.out _ _ h).imp_right fun h _ ↦ h
+  · obtain ⟨⟨-, σ, hn, hl, ⟨-, hnw, -⟩, -⟩, -⟩ := hA.p
+    have := (Sym.inRange_iff hnw).mp h
+    obtain ⟨j, hj, e⟩ := addr_of_range (b := p) (a := b + BitVec.ofNat 64 i) (n := x.H) (by omega) (by omega)
+    rw [e]
+    exact (hr.heap.live_in hn.inv hn.live (by rw [hl]; exact List.mem_cons_self ..) hj).imp_right fun h _ ↦ h
+
 /-- The common regions of a cut. -/
 theorem base_region {d : MachineData} (h : A.rs.take 8 = rs0) {r : Nat} (hr : r < 8) :
     (A.envAt k g d).regions[r]? = (rs0.map fun p ↦ (g p.1, p.2))[r]? := by
@@ -375,6 +417,13 @@ theorem base_region {d : MachineData} (h : A.rs.take 8 = rs0) {r : Nat} (hr : r 
 
 theorem At.g17 (hA : At k x bf A Q g st) : g 17 = x.fb := hA.fixed.base_eq
 theorem At.g5 (hA : At k x bf A Q g st) : g 5 = reg x.m0 .rdi := hA.fixed.regs .rdi
+
+/-- **A walk from a cut**, in the run `ρ`. -/
+theorem At.walk {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : NativeRustcX64.Placed code k) (hx : Ok x)
+    (hA : At k x bf A Q g st) {lv : List Leaf} (hw : Sym.run code jt cuts A.i A.S = some lv)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually ρ.tr R st') lv) : Eventually ρ.tr R st :=
+  hA.toAt2.walkA hr.heap.acc hp (hA.inRun hr hx) hw hret cont
 
 /-- A byte in the frame's ranges. -/
 theorem lim0 (hA : At k x bf A Q g st) (h : A.rs.take 8 = rs0) {d : MachineData} {a : BitVec 64} {lo hi : Nat} (hh : hi ≤ 320)
@@ -493,7 +542,7 @@ theorem fresh (hx : Ok x) {ks : List Kd} {p : Nat} {bd : List (Sym × Nat)} (hok
     Fresh2 x.m0 d (Oo x) B g' p := by
   simp only [kindsOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true,
     bne_iff_ne] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨hrs, hlen⟩, -⟩, -⟩, -⟩, hp8⟩, hpos⟩, hall⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hrs, hlen⟩, -⟩, -⟩, -⟩, hp8⟩, hpos⟩, hall⟩, -⟩ := hok
   have hlt : ∀ {r b len}, (B.regions g')[r]? = some (b, len) → r < B.rs.length ∧ 0 < len := fun {r b len} hb ↦ by
     rw [Cut.regions_get] at hb
     obtain ⟨q, hq, e⟩ := Option.map_eq_some_iff.mp hb
@@ -568,6 +617,48 @@ theorem fresh (hx : Ok x) {ks : List Kd} {p : Nat} {bd : List (Sym × Nat)} (hok
     · exact .inl (.inl h)
     · exact .inr (Option.isNone_iff_eq_none.mp h)
 
+/-- **A cut's regions, from their kinds.** -/
+theorem regIn_of (hx : Ok x) {ks : List Kd} {p : Nat} {bd : List (Sym × Nat)} (hok : kindsOk B ks p bd = true) {g' : Nat → BitVec 64}
+    (hg : ∀ j, 18 ≤ j → j < 24 → g' j = Ctx.lab j) (h17 : g' 17 = x.fb) (h5 : g' 5 = reg x.m0 .rdi)
+    (hreg : ∀ r, 8 ≤ r → ∀ b len, (B.regions g')[r]? = some (b, len) → InK x (kindOf ks r) b len)
+    (hheap : ∀ r, p ≤ r → kindOf ks r = .heap → ∀ b len, (B.regions g')[r]? = some (b, len) → ∀ i < len, InBuf x bf (b + BitVec.ofNat 64 i)) :
+    RegIn x bf B g' := by
+  simp only [kindsOk, Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hrs, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hk⟩ := hok
+  intro r b n hb i hi
+  have hr : r < B.rs.length := by
+    have h := hb
+    rw [Cut.regions_get] at h
+    obtain ⟨q, hq, -⟩ := Option.map_eq_some_iff.mp h
+    exact (List.getElem?_eq_some_iff.mp hq).1
+  obtain ⟨k1, k2⟩ := (Bool.and_eq_true _ _).mp (List.all_eq_true.mp hk r (List.mem_range.mpr hr))
+  have hin : InK x (kindOf ks r) b n := by
+    rcases Nat.lt_or_ge r 8 with h8 | h8
+    · rw [kindOf_base h8]
+      refine (base_inK hx hg h17 h5 h8 ?_).1
+      rw [List.getElem?_map, ← hrs, List.getElem?_take, ite_eq_left h8, ← Cut.regions_get]
+      exact hb
+    · exact hreg r h8 b n hb
+  have h := hin.2 i hi
+  cases hq : kindOf ks r with
+  | frm => rw [hq] at h; exact .inl h
+  | rd =>
+    rw [hq] at h k2
+    exact .inr (.inl ⟨by simpa using k2, h⟩)
+  | out => rw [hq] at h; exact .inr (.inr (.inl h))
+  | heap =>
+    rw [hq] at k1
+    exact .inr (.inr (.inr (hheap r (by simpa using k1) hq b n hb i hi)))
+
+/-- **A cut that does not mention ghost `j` holds with it set to any value.** -/
+theorem At.update (hA : At k x bf A Q g st) {j : Nat} {w : BitVec 64} (hj : 24 ≤ j) (hrs : ∀ p ∈ A.rs, p.1 ≠ j)
+    (hS : stFree (some j) A.S = true) (hQ : Q (setG g j w) st.data) : At k x bf A Q (setG g j w) st := by
+  obtain ⟨⟨hl, hc⟩, -⟩ := hA.p
+  refine ⟨hA.toAt2.update (by omega) hrs hS (fun _ ↦ Iff.rfl) ⟨⟨fun i h1 h2 ↦ (setG_ne (by omega)).trans (hl i h1 h2), hc⟩, hQ⟩, ?_⟩
+  unfold RegIn
+  rw [regions_setG hrs]
+  exact hA.inReg
+
 omit [Host] in
 theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) : gOf σ env j = env.vars j := by
   have : σ.lookup j = none := List.lookup_eq_none_iff.mpr fun q hq ↦ by simpa using (h q hq).symm
@@ -591,7 +682,7 @@ theorem edge (hx : Ok x) (hA : At k x bf A Q g st) {S : SState} (hm : Match (A.e
     (hlim : ∀ a, InLim (A.envAt k g st.data) lim a → WB x bf a)
     (hreg : ∀ r, 8 ≤ r → ∀ b len, (B.regions (gOf σ (A.envAt k g st.data)))[r]? = some (b, len) → InK x (kindOf ks r) b len)
     (hheap : ∀ r, p ≤ r → kindOf ks r = .heap → ∀ b len, (B.regions (gOf σ (A.envAt k g st.data)))[r]? = some (b, len) →
-      Mapped st.data.dmem b len)
+      HeapIn x bf st.data.dmem b len)
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ bd, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
@@ -600,7 +691,7 @@ theorem edge (hx : Ok x) (hA : At k x bf A Q g st) {S : SState} (hm : Match (A.e
   obtain ⟨⟨⟨⟨hE, hσ⟩, hB⟩, hArs⟩, hAd⟩ := hok
   have hB' := hB
   simp only [kindsOk, Bool.and_eq_true, beq_iff_eq] at hB'
-  obtain ⟨⟨⟨⟨⟨⟨⟨hBrs, -⟩, hBd⟩, -⟩, hBb⟩, -⟩, -⟩, -⟩ := hB'
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hBrs, -⟩, hBd⟩, -⟩, hBb⟩, -⟩, -⟩, -⟩, -⟩ := hB'
   have hw : writesWithin S ((0, 0, 320) :: lim) = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hE; exact hE.1.1.2
   have hlow := gOf_low (env := A.envAt k g st.data) hσ
@@ -609,8 +700,8 @@ theorem edge (hx : Ok x) (hA : At k x bf A Q g st) {S : SState} (hm : Match (A.e
   have h17 : gOf σ (A.envAt k g st.data) 17 = x.fb := (hlow 17 (by decide)).trans hA.g17
   have h5 : gOf σ (A.envAt k g st.data) 5 = reg x.m0 .rdi := (hlow 5 (by decide)).trans hA.g5
   obtain ⟨⟨-, σ1, hn, hb⟩, -⟩ := hA.p
-  refine hA.next hm hpc hE (fresh (bf := bf) hx hB hC h17 h5 (hA.kept.trans hk) hreg
-    fun r h1 h2 b len h3 i hi ↦ hk _ (hheap r h1 h2 b len h3 i hi)) hal (fun q hq ↦ ?_) (fun a ha ↦ ?_) ⟨hC, hQ⟩
+  refine ⟨hA.toAt2.next hm hpc hE (fresh (bf := bf) hx hB hC h17 h5 (hA.kept.trans hk) hreg
+    fun r h1 h2 b len h3 i hi ↦ hk _ ((hheap r h1 h2 b len h3).1 i hi)) hal (fun q hq ↦ ?_) (fun a ha ↦ ?_) ⟨hC, hQ⟩, regIn_of hx hB hC.1 h17 h5 hreg fun r h1 h2 b len h3 ↦ (hheap r h1 h2 b len h3).2⟩
   · rw [hBb] at hq
     rcases List.mem_append.mp hq with hq | hq
     · exact labB_ok hx hBrs hC.1 h17 q hq

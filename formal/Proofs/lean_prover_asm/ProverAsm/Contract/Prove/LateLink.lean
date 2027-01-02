@@ -116,6 +116,10 @@ theorem lateStat_flat (ht : sc.tbs 0 = tb) (hq : InRegions (lateStat sc) q ∨ T
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact .inl ⟨_, slot_fixed claim_mem, hx⟩
       · rcases List.mem_append.mp hr with hr | hr
+        swap
+        · rw [List.mem_singleton.mp hr] at hx
+          exact .inl ⟨_, got_fixed errno_mem, hx⟩
+        rcases List.mem_append.mp hr with hr | hr
         · rcases List.mem_append.mp hr with hr | hr
           · simp only [dispatchStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
             rcases hr with rfl | rfl | rfl

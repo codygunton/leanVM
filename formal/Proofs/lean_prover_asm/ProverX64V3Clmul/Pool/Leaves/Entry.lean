@@ -165,7 +165,7 @@ theorem Ok.stackKept (hx : Ok x) {d : DataMem} (hk : KeptRel (rtRel x.σ0.own) x
 /-- **Stack writes keep the runtime and the output's bytes.** -/
 theorem Ok.stackKeep (hx : Ok x) {d d' : MachineData} (hs : SameOutside d.dmem d'.dmem (scratchRet x.m0 x.S))
     (hk : Kept d.dmem d'.dmem) (hrt : Rt x d) :
-    Rt x d' ∧ ∀ q, x.y.Out q → d'.dmem.get? q = d.dmem.get? q :=
+    Rt x d' ∧ ∀ q, x.W q → d'.dmem.get? q = d.dmem.get? q :=
   ⟨ProverAsm.Witness.X64.Tramp.RtNow.frame hrt hk hs fun _ h ↦ hx.stackOff h,
     fun q hq ↦ hs q fun h ↦ hx.apart q h (.inr hq)⟩
 
