@@ -41,9 +41,9 @@ theorem inv_reachPre (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (ho
   | refl => exact ⟨h0, hl0⟩
   | tail i _ hns hs ih =>
     exact ⟨inv_move hL hC hok hcls hHC hSt ih.1 ih.2 (.inr ⟨hs, fun t ht ho ↦ hns i t ht (.inr ho)⟩),
-      lc_move hC hcls hSt ih.1 ih.2 (.inl hs)⟩
+      lc_move hL hC hcls hSt ih.1 ih.2 (.inl hs)⟩
   | flush i _ _ hf ih =>
-    exact ⟨inv_move hL hC hok hcls hHC hSt ih.1 ih.2 (.inl hf), lc_move hC hcls hSt ih.1 ih.2 (.inr hf)⟩
+    exact ⟨inv_move hL hC hok hcls hHC hSt ih.1 ih.2 (.inl hf), lc_move hL hC hcls hSt ih.1 ih.2 (.inr hf)⟩
 
 /-! ## After `out` -/
 

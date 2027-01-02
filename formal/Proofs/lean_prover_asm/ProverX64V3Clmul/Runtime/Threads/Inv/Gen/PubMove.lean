@@ -51,7 +51,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     (∃ p' jc', C.ph l = some p' ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) jc') ∨
       ∃ c, ps i = .got c ∧ C.ph l = none ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i (.claim c)) ls jc := by
   have hnow : ∀ e ∈ es, A.now (ls i) g e = true → ∀ x, P.Trk x → ¬ R.Names e x :=
-    fun e _ hn x hx hne ↦ hcls.now (ls i) g e x (hC.keep _ _ _ _ _ _ _ _ hph hmv hlc) (by rw [hph]; simp) hn hne hx
+    fun e _ hn x hx hne ↦ hcls.now (ls i) g e x (hC.keep _ _ _ _ _ _ _ _ hph hsm (hcls.roAg hro) hmv hlc) (by rw [hph]; simp) hn hne hx
   have hev := hcls.ev tb g0 (ls i) (S.view A i) g l es (ps i) hph hsm (hcls.roAg hro) hmv
   have hw0 : i ≠ 0 → (ps i).wrk := fun h ↦ hP.pw i (by omega) hi
   have hd0 : i = 0 → (ps i).disp := fun h ↦ by subst h; exact hP.p0

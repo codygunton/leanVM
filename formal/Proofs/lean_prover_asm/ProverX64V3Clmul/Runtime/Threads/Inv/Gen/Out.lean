@@ -135,11 +135,11 @@ theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     obtain ⟨ih, ihl⟩ := inv_upto hL hC hok hcls hHC hSt h0 hl0 hn k (by omega)
     rcases r.next k with hs | hf | ⟨-, -, he⟩
     · refine ⟨inv_move hL hC hok hcls hHC hSt ih ihl (.inr ⟨hs, fun t ht ho ↦ ?_⟩),
-        lc_move hC hcls hSt ih ihl (.inl hs)⟩
+        lc_move hL hC hcls hSt ih ihl (.inl hs)⟩
       by_cases hw : r.who k = 0
       · rw [hw] at ht; exact hn k (by omega) t ht ho
       · exact inv_no_out hC hSt ih hw ht ho
-    · exact ⟨inv_move hL hC hok hcls hHC hSt ih ihl (.inl hf), lc_move hC hcls hSt ih ihl (.inr hf)⟩
+    · exact ⟨inv_move hL hC hok hcls hHC hSt ih ihl (.inl hf), lc_move hL hC hcls hSt ih ihl (.inr hf)⟩
     · rw [he]; exact ⟨ih, ihl⟩
 
 /-- **At thread 0's arrival at `out`**, from the invariant: the threads at their phases or in their start, the pool

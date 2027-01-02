@@ -142,8 +142,8 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     · by_cases htk : C.ph t.st = some .take
       · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv,
           hcls.td _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
-          ⟨hcls.now _ _ _ _ (hC.keep _ _ _ _ _ _ _ _ htk hmv hlc) (by rw [htk]; simp) hn hne, fun tb' ↦
-            hcls.nowPv _ _ _ _ tb' (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ htk hmv hlc)) (by rw [htk]; simp) hn hne⟩,
+          ⟨hcls.now _ _ _ _ (hC.keep _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv hlc) (by rw [htk]; simp) hn hne, fun tb' ↦
+            hcls.nowPv _ _ _ _ tb' (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv hlc)) (by rw [htk]; simp) hn hne⟩,
           fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv) (by simp)
             (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
               (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
@@ -167,8 +167,8 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     · have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hp, h])
       exact ⟨hcls.wr _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv,
         hcls.td _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
-        ⟨hcls.now _ _ _ _ (hC.keep _ _ _ _ _ _ _ _ hp hmv hlc) (by rw [hp]; simp) hn hne, fun tb' ↦
-          hcls.nowPv _ _ _ _ tb' (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hp hmv hlc)) (by rw [hp]; simp) hn hne⟩,
+        ⟨hcls.now _ _ _ _ (hC.keep _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv hlc) (by rw [hp]; simp) hn hne, fun tb' ↦
+          hcls.nowPv _ _ _ _ tb' (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv hlc)) (by rw [hp]; simp) hn hne⟩,
         fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv) hno'
           (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
             (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))

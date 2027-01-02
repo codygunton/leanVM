@@ -159,7 +159,8 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
     (hrel : ∀ c tb bs m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' →
       Gen.Agree x64Rd (InWords bs) m m' → Gen.ShR x64Rd P m m' → Rel c tb bs m m')
     (hpf : ∀ c m m', Post c m → Gen.Agree x64Rd (P.Xc c) m m' → Post c m')
-    (hkeep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lg g → Lg g')
+    (hkeep : ∀ tb g s m g' l es p, C.ph s = some p → Gen.SmAg x64Rd C tb m s → Gen.RoAg x64Rd C (C.roOf p) m →
+      Moves A tb g (s, m) g' (l, es) → Lg g → Lg g')
     (hstart : ∀ short c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
       C.ph l = none → Gen.Agree x64Rd (P.Xc c) m V → Lg g →
       ClaimProg lib Call Spawn tb (Fc c tb []) (Wc c tb []) (Rdc c tb []) (Rel c tb []) Lg (Qc c tb s short []) l

@@ -115,7 +115,7 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
   dec : ∃ μ, Gen.Dec A x64Rd C P μ ∧ Gen.DecC A x64Rd C P Prog μ
   /-- A move at a phase keeps every live block; a claimer's move every one whose first byte it does not hold
   (owed by `AllocCallIn`'s `others` and the other calls' `LiveKept`). -/
-  live : Gen.LiveCls A C Prog Lg Bk
+  live : Gen.LiveCls A x64Rd C Prog Lg Bk
 
 end
 

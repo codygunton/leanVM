@@ -382,7 +382,8 @@ theorem thr_moves (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hlc : Lc S.lib)
     {i : Nat} (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t)
     (hsp0 : ps i = .start → ∀ d g l m o, ¬ A.spawn t.tb S.lib (t.st, d) g (l, m) o) :
-    (ps i ≠ .start → ∀ g l es, Moves A t.tb S.lib (t.st, S.view A i) g (l, es) → Lc g) ∧
+    (ps i ≠ .start → ∀ g l es, SmAg R C t.tb (S.view A i) t.st → RoAg R C C.roA (S.view A i) →
+      Moves A t.tb S.lib (t.st, S.view A i) g (l, es) → Lc g) ∧
       ∀ d g l m o, ¬ A.spawn t.tb S.lib (t.st, d) g (l, m) o := by
   have hti : t.st = ms i := by have := hthr i; rw [ht] at this; simpa [hi] using this
   by_cases hs : ps i = .start
@@ -391,17 +392,17 @@ theorem thr_moves (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R
   · obtain ⟨c, hp⟩ := hcl
     have hP : Pub A R C P V Prog Post Hb fl S ps ls jc := hbody.resolve_left fun ⟨hpre, _⟩ ↦ pre_nc hpre hi c hp
     by_cases htk : C.ph t.st = some .take
-    · exact ⟨fun _ g l es hmv ↦ hC.keep _ _ _ _ _ _ _ _ htk hmv hlc,
+    · exact ⟨fun _ g l es hsm hro hmv ↦ hC.keep _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv hlc,
         fun d g l m o hsp ↦ absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [htk]; simp)⟩
     · have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
       obtain ⟨⟨t0, ht0, hprog⟩, -⟩ := pub_claimR hP hi hp hc
       rw [ht] at ht0; cases ht0
       rw [tbOf_some ht] at hprog
-      exact ⟨fun _ g l es hmv ↦ (hC.step c t.tb (ls i) S.lib t.st _ g l es _ _ hprog htk hmv hlc).2.1,
+      exact ⟨fun _ g l es _ _ hmv ↦ (hC.step c t.tb (ls i) S.lib t.st _ g l es _ _ hprog htk hmv hlc).2.1,
         hC.spawn c t.tb (ls i) t.st _ _ _ hprog htk S.lib⟩
   · have hp : C.ph t.st = some (ps i) := by
       rw [hti, hms i hi (fun c h ↦ hcl ⟨c, h⟩) hs, (hph i hi hs).1, Ph.pre_of fun c h ↦ hcl ⟨c, h⟩]
-    exact ⟨fun _ g l es hmv ↦ hC.keep _ _ _ _ _ _ _ _ hp hmv hlc,
+    exact ⟨fun _ g l es hsm hro hmv ↦ hC.keep _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv hlc,
       fun d g l m o hsp ↦ absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)⟩
 
 variable (C) in
@@ -466,7 +467,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (s := ls i) (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv e he x hn tb' (htS ▸ hne))
     (htS ▸ hcls.td _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv)
-    (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hphi hmv hlc))
+    (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv hlc))
       (by rw [hphi]; simp) hn hne)
     (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smAgP hphi hsm (hcls.roAg hro) hmv)
   replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
@@ -516,7 +517,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
   rcases hbody with ⟨hpre, hz⟩ | hP
   · obtain ⟨p', hl, h | h⟩ :=
       pre_move (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hcls hpre hi hphi hsd hmv hsm hro
-        (hC.keep _ _ _ _ _ _ _ _ hphi hmv hlc)
+        (hC.keep _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv hlc)
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
   · rcases pub_move hL hC hok hcls hP hi hphi (hph i hi hns).2 hsd hmv hsm hro hlc hno hli hpv
@@ -981,12 +982,12 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
 
 /-- **Every move from a state of the invariant keeps the library's state in `Lc`** (`thr_moves`; a worker in its
 start by `Starts.lc`). -/
-theorem lc_move (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P Lc Lw)
+theorem lc_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P Lc Lw)
     (hSt : Starts A R C P V Prog Post Lo St Lc) {S S' : Sys L M B G} {i : Nat}
     (hI : Inv A R C P V Prog Post Lo St S) (hlc : Lc S.lib) (h : Step A i S S' ∨ Flush A i S S') : Lc S'.lib := by
   rcases h with hs | hf
   · obtain ⟨_, _, ls, ms, ps, jc, hIw⟩ := hI
-    obtain ⟨hthr, -, hph, hms, hbody, -⟩ := id hIw
+    obtain ⟨hthr, -, hph, hms, hbody, -, hpr, hh, -⟩ := id hIw
     obtain ⟨t, ht⟩ := step_thr hs
     have hti := hthr i
     rw [ht] at hti
@@ -994,7 +995,7 @@ theorem lc_move (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C
     by_cases hps : ps i = .start
     · exact hSt.lc _ _ _ _ _ _ _ _ i hIw hlc hi hps hs
     obtain ⟨hk, hsp⟩ := thr_moves hC hcls hthr hph hms hbody hlc hi ht fun h ↦ absurd h hps
-    replace hk := hk hps
+    replace hk := fun g l es ↦ hk hps g l es (hpr.sm i hi t ht) (hh.ro_view hL hcls hi)
     have hv : S.buf i = [] → S.mem = S.view A i := fun hb ↦ by simp [Sys.view, hb, Arch.view]
     cases hs with
     | exec ht' _ _ _ _ _ hmv _ => rw [ht] at ht'; cases ht'; exact hk _ _ _ hmv
@@ -1054,8 +1055,8 @@ theorem others_free_apart (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo
 (`Bk`, the form AltLib3 carries): at a phase by `LiveCls.ph`; in a claim by `LiveCls.claim`, the block's first byte
 being `k`'s and so not the claimer's (`HeldOk.apart`); in its start by `hstB`; a mode change or a flush leaves the
 library's state. -/
-theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A R C P V Prog Post Lc Lo)
-    (hcls : Classified A R C P Lc Lw) (hLv : LiveCls A C Prog Lc Bk) (hSt : Starts A R C P V Prog Post Lo St Lc)
+theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo)
+    (hcls : Classified A R C P Lc Lw) (hLv : LiveCls A R C Prog Lc Bk) (hSt : Starts A R C P V Prog Post Lo St Lc)
     {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L}
     {ps : Nat → Ph} {jc : Nat → Nat} (hI : InvW A R C P V Prog Post Hb fl Lo St S ls ms ps jc) (hlc : Lc S.lib)
     (hk : k < P.T) (hik : i ≠ k) (h : Step A i S S' ∨ Flush A i S S')
@@ -1065,7 +1066,7 @@ theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A 
   intro q n hq hb
   rcases h with hs | hf
   · have hI0 := hI
-    obtain ⟨hthr, -, hph, hms, hbody, -, -, hh, -⟩ := hI
+    obtain ⟨hthr, -, hph, hms, hbody, -, hpr, hh, -⟩ := hI
     obtain ⟨t, ht⟩ := step_thr hs
     have hti := hthr i
     rw [ht] at hti
@@ -1074,13 +1075,15 @@ theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A 
     have hmv : ∀ d l es, Moves A t.tb S.lib (t.st, d) S'.lib (l, es) → d = S.view A i → Bk S'.lib q n := by
       intro d l es hmv hd
       subst hd
+      have hsm := hpr.sm i hi t ht
+      have hro := hh.ro_view hL hcls hi
       rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | hp | ⟨-, hp, -⟩
       · by_cases htk : C.ph t.st = some .take
-        · exact hLv.ph _ _ _ _ _ _ _ _ htk hmv hlc q n hb
+        · exact hLv.ph _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv hlc q n hb
         · exact hLv.claim c t.tb (ls i) S.lib t.st _ S'.lib l es _ _ hprog htk hmv hlc q n hb
             fun h ↦ hh.apart i k hi hk hik q h hq
       · exact hstB hp t _ l es ht hmv q n hq hb
-      · exact hLv.ph _ _ _ _ _ _ _ _ hp hmv hlc q n hb
+      · exact hLv.ph _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv hlc q n hb
     rcases step_shape_lib hs ht with ⟨-, -, -, hlb⟩ | ⟨g, l, es, -, hm, -, -, -, -, -, hlb, -⟩ |
         ⟨g, l, es, hb0, hm, -, -, -, -, -, hlb, -⟩ | ⟨g, l, m, o, hsp⟩
     · rw [hlb]; exact hb

@@ -88,8 +88,8 @@ theorem inv_ro (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M B 
 /-- **The measure of the moves that stay at a phase**: such a move lowers `μ`, but a free worker's, and the wait's
 while `exited` in the view is not yet its count (the claims' termination, the loops' bounds). -/
 def Dec (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (μ : L → Nat) : Prop :=
-  ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → C.ph l = some p → ¬ p.free →
-    p ≠ .out → (∀ j, p = .wait j → wd (R.byte m) P.exi = j) → μ l < μ s
+  ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → C.ph l = some p → ¬ p.free → p ≠ .out → (∀ j, p = .wait j → wd (R.byte m) P.exi = j) → μ l < μ s
 
 /-- **The claims' measure**: a claim's step, not back in `drain`, to no phase, lowers `μ` (the claims'
 termination), but a step of a claim that holds no guarded byte and owes no wake while some shared word runs in its
@@ -214,7 +214,7 @@ theorem rho0_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     · revert h'; generalize ps 0 = p; cases p <;> simp [Ph.free, Ph.disp]
     · rw [h']; simp [Ph.free]
   have hd : C.ph l = some (ps 0) → μ l < μ s := fun hl' ↦
-    hdec tb g0 s (S.view A 0) g l es (ps 0) hph0 hmv hl' hnf hno fun j h ↦ absurd h (hnw j)
+    hdec tb g0 s (S.view A 0) g l es (ps 0) hph0 hsm (hcls.roAg hro) hmv hl' hnf hno fun j h ↦ absurd h (hnw j)
   have hP : (ps 0).lp → Pub A R C P V Prog Post Hb fl S ps ls jc := fun h ↦ by
     rcases hbody with ⟨hp, -⟩ | hp
     · rcases hp.p0 with ⟨k, -, h'⟩ | h' <;> rw [h'] at h <;> cases h
@@ -507,7 +507,7 @@ theorem rhoW_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
   rw [rhoW_of hs0 hphi]
   have hev := hcls.ev tb g0 s (S.view A i) g l es (ps i) hphi hsm (hcls.roAg hro) hmv
   have hd : C.ph l = some (ps i) → μ l < μ s := fun hl' ↦
-    hdec tb g0 s (S.view A i) g l es (ps i) hphi hmv hl' hnf hno fun j h ↦ by rw [h] at hw; cases hw
+    hdec tb g0 s (S.view A i) g l es (ps i) hphi hsm (hcls.roAg hro) hmv hl' hnf hno fun j h ↦ by rw [h] at hw; cases hw
   have hroom : Bd P - W R S' P.ctr ≤ Bd P - W R S P.ctr :=
     Nat.sub_le_sub_left (ctr_sd hL hok hcls hP hi hphi hsd hmv hsm hro hno) _
   generalize hp : ps i = p at hev hno hd hnf hw
@@ -916,11 +916,12 @@ theorem live_from (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     have hex : W R (r.s (K + m + d)) P.exi = j := by
       have := hP.bal; have := hP.wait j hp0; omega
     have hv := pub_wd hL hP hT (by rw [hp0]; simp) (a := P.exi) fun x ↦ Site.trk_exi
-    obtain ⟨-, -, h | ⟨h, -⟩⟩ := hcls.ev _ _ _ _ _ _ _ _ hpt (inv_sm (hinv (K + m + d)).1 ht)
-      (hcls.roAg (inv_ro hL hcls (hinv (K + m + d)).1 0 hT)) hmv
+    have hsm0 := inv_sm (hinv (K + m + d)).1 ht
+    have hro0 := hcls.roAg (p := .wait j) (inv_ro hL hcls (hinv (K + m + d)).1 0 hT)
+    obtain ⟨-, -, h | ⟨h, -⟩⟩ := hcls.ev _ _ _ _ _ _ _ _ hpt hsm0 hro0 hmv
     · refine ⟨t, t', ht, ht', ?_⟩
       rw [hl]
-      refine hdec _ _ _ _ _ _ _ _ hpt hmv h hnf (by simp) fun j' hj ↦ ?_
+      refine hdec _ _ _ _ _ _ _ _ hpt hsm0 hro0 hmv h hnf (by simp) fun j' hj ↦ ?_
       cases hj
       exact hv.trans hex
     · exact absurd (by rw [hl]; exact h) (hno _ t' ht')

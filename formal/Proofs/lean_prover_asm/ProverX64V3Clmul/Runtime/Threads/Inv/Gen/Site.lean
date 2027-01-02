@@ -542,7 +542,8 @@ structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec
     Agree R H m m' → ShR R P m m' → Prog c tb k l m' H fl
   mono : ∀ c tb k l m H (fl fl' : Prop), Prog c tb k l m H fl → (fl → fl') → Prog c tb k l m H fl'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
-  keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
+  keep : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
   start : ∀ c tb g s m g' l es H fl, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
     C.ph l = none → Agree R (P.Xc c) m V → Lc g → (∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x) →
       Prog c tb s l (A.view m es) H fl
@@ -585,7 +586,8 @@ a move of a thread at a phase keeps every live block; a claimer's move keeps eve
 does not hold (`H`): only the thread that holds a block frees or resizes it. -/
 structure LiveCls (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop) (Lc : G → Prop)
     (Bk : G → BitVec 64 → Nat → Prop) : Prop where
-  ph : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → ∀ q n, Bk g q n → Bk g' q n
+  ph : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → Lc g → ∀ q n, Bk g q n → Bk g' q n
   claim : ∀ c tb k g s m g' l es H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
     Lc g → ∀ q n, Bk g q n → ¬ H q → Bk g' q n
 
