@@ -98,20 +98,29 @@ theorem and_neg8 (x : BitVec 64) : BinOp.apply .and .W64 x (BitVec.ofNat 64 0xff
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.reducePow]
 
+omit [Host] in
+/-- `n - 1`, as the code has it. -/
+theorem pred_toNat {x : BitVec 64} (h : x.toNat = len) (h0 : 0 < len) : (x + 0xffffffffffffffff).toNat = len - 1 := by
+  have e : (0xffffffffffffffff : BitVec 64) = -1 := by decide
+  rw [e, ← BitVec.sub_eq_add_neg, BitVec.toNat_sub, h, show (1 : BitVec 64).toNat = 1 from rfl]
+  have := x.isLt
+  omega
+
 /-- The register's value, when the test of a null pointer fails. -/
 theorem pm_regs {env : Env} (h : env.vars 8 = BitVec.ofNat 64 len) (h8 : len % 8 = 0) (h16 : 16 ≤ len) (hlt : len < 2 ^ 32) :
     (Sym.bin .and .W32 (.un .trunc .W32 (.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff))) (.lit 7)).eval env = 7 ∧
       (Sym.bin .and .W64 (.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)) (.lit 0xfffffffffffffff8)).eval env = BitVec.ofNat 64 (len - 8) := by
-  have e : ((Sym.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)).eval env).toNat = len - 1 := by
-    simp only [Sym.eval, add64, h, BitVec.toNat_add, BitVec.toNat_ofNat]
-    omega
-  generalize hx : (Sym.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)).eval env = x at e
-  constructor
-  · show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 ((Sym.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)).eval env)) (BitVec.ofNat 64 7) = _
-    rw [hx, and7, e, show (len - 1) % 8 = 7 by omega]
-    rfl
-  · show BinOp.apply .and .W64 ((Sym.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)).eval env) (BitVec.ofNat 64 0xfffffffffffffff8) = _
-    rw [hx, and_neg8, e, show (len - 1) / 8 * 8 = len - 8 by omega]
+  have e : (env.vars 8 + 0xffffffffffffffff).toNat = len - 1 := pred_toNat (by rw [h, BitVec.toNat_ofNat]; omega) (by omega)
+  have hx : (Sym.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)).eval env = env.vars 8 + 0xffffffffffffffff := add64 _ _
+  clear h
+  revert e hx
+  generalize (Sym.bin .add .W64 (.var 8) (.lit 0xffffffffffffffff)) = s
+  generalize env.vars 8 + 0xffffffffffffffff = x
+  intro e hx
+  have h1 : (Sym.bin .and .W32 (.un .trunc .W32 s) (.lit 7)).eval env = BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (s.eval env)) (BitVec.ofNat 64 7) := rfl
+  have h2 : (Sym.bin .and .W64 s (.lit 0xfffffffffffffff8)).eval env = BinOp.apply .and .W64 (s.eval env) (BitVec.ofNat 64 0xfffffffffffffff8) := rfl
+  rw [h1, h2, hx]
+  exact ⟨(and7 x).trans (by rw [e, show (len - 1) % 8 = 7 by omega]; rfl), (and_neg8 x).trans (by rw [e, show (len - 1) / 8 * 8 = len - 8 by omega])⟩
 
 omit [Host] in
 theorem arr_nil (h0 : g 29 ≠ 0) (h8 : (g 29).toNat % 8 = 0) (d : DataMem) : Arr (Array.replicate 0 0) g d :=
