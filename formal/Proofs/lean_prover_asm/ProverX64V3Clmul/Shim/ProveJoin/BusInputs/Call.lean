@@ -50,7 +50,7 @@ structure Joined [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime
     (columns layout : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs) (program bytes : BitVec 64) (st0 : MachineState) (pl po pi bP bQ bC : BitVec 64) (bo bi : Nat → BitVec 64) (sl sp q0 q1 q2 : BitVec 64) (σ1 : RtState) (own : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   from_ : CommitReturned cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx W z ps σ' T' pool' wp' sc' own0 t q stack bufs zb columns layout L program bytes st0
   cut0 : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ' T' pool' wp' sc' own0 0 st0.data
-  given : Given mx own0 columns layout W q stack st0.data.dmem pl po pi bP bQ bC bo bi
+  given : CommitReads mx own0 columns layout W q stack st0.data.dmem pl po pi bP bQ bC bo bi
   at_ : AtBus rt S σ' T' pool' wp' tb cell sc' own0 own0 (atEntry mx st0.data) sc'.lines own0 st0.data.dmem st0 cd (sliceOf W q bo (outLen W) bi (inLen W)) sl sp q0 q1 q2 bP bQ bC bytes W.layout.bytecode.length σ1 own st
   aligned : MallocAligned 3360 sl ∧ q0.toNat % 8 = 0 ∧ q1.toNat % 8 = 0 ∧ q2.toNat % 8 = 0
 

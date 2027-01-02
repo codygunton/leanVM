@@ -457,7 +457,11 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.EndAt.drop {prog : LeanIsaPro
     witnessOff := fun b hb ↦ by
       rw [drop_witness E t Z] at hb
       exact ⟨List.not_mem_nil, fun q hq hx ↦ (E.witnessOff b hb).2 q hq ((hscr q).mp hx)⟩
+    witnessPool := fun b hb q hq ↦ by
+      rw [drop_witness E t Z] at hb
+      exact ⟨fun hx ↦ (E.witnessPool b hb q hq).1 (ProverAsm.Commit.X64.Ood.pool_back hD hx), (E.witnessPool b hb q hq).2⟩
     layoutFree := fun _ _ ↦ List.not_mem_nil
+    layoutPool := fun b hb q hq ↦ ⟨fun hx ↦ (E.layoutPool b hb q hq).1 ((hscr q).mp hx), fun hx ↦ (E.layoutPool b hb q hq).2.1 (ProverAsm.Commit.X64.Ood.pool_back hD hx), (E.layoutPool b hb q hq).2.2⟩
     layoutAt := layoutAt_move E.layoutAt hmv hbytes
     layoutSame := hlsame.trans E.layoutSame
     mu := (wd (by decide) (by decide)).trans E.mu

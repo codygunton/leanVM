@@ -42,7 +42,7 @@ abbrev inLen (W : Witness) (j : Nat) : Nat := ((colsL W).getD (152 + j) []).leng
 
 /-- **Each slice is its column's**, in a memory with the bytes of the stack and of the virtual columns. -/
 theorem cols_ok [Host] {prog : LeanIsaProgram} {input : PublicInput} {e : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input e = some W) {mx : MachineData} {own columns layout : List (BitVec 64 × Nat)} {q : BitVec 64} {stack : List K} {d d' : DataMem} {pl po pi bP bQ bC : BitVec 64}
-    {bo bi : Nat → BitVec 64} (G : Given mx own columns layout W q stack d pl po pi bP bQ bC bo bi) (hS : ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog) (hl : stack.length = W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6)) (hk : KsAt d q stack) (h0 : q ≠ 0) (h8 : q.toNat % 8 = 0)
+    {bo bi : Nat → BitVec 64} (G : CommitReads mx own columns layout W q stack d pl po pi bP bQ bC bo bi) (hS : ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog) (hl : stack.length = W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6)) (hk : KsAt d q stack) (h0 : q ≠ 0) (h8 : q.toNat % 8 = 0)
     (hs : ∀ i < 8 * stack.length, d'.get? (q + BitVec.ofNat 64 i) = d.get? (q + BitVec.ofNat 64 i)) (hc : OwnSame columns d d') :
     ∀ i < 210, (sliceOf W q bo (outLen W) bi (inLen W) i).2 = ((colsL W).getD i []).length ∧ (sliceOf W q bo (outLen W) bi (inLen W) i).1 ≠ 0 ∧ (sliceOf W q bo (outLen W) bi (inLen W) i).1.toNat % 8 = 0 ∧ KsAt d' (sliceOf W q bo (outLen W) bi (inLen W) i).1 ((colsL W).getD i []) := by
   intro i hi

@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 # C4.06: the deep pass and `hand_over` of the commitment's `transform`
 
 `DeepAndHandOver` is the run from directive 842 of `transform` to its return, for the arguments and the Merkle sink of
-`commit_keeping`. `DeepAndHandOver_holds` proves it from the parts of `transform_exactTo`.
+`commit_keeping`. `DeepAndHandOver_holds` proves it from the parts of `transform_onceTo`.
 
 `DeepPremises` has all premises of the row but the one on the state at 842. `deep_premises_two`
 (`Witness/CommitRows.lean`) shows a call that has them, the commitment's first call of `transform`, and that the run of
@@ -22,6 +22,7 @@ namespace Deployment.C4.Target
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open LeanVM.Parameters ProverX64V3Clmul.Ntt.Transform ProverAsm.Commit.X64.Keep
+open ProverAsm.Contract.Commit (ExactPlanAt)
 
 @[expose] public section
 

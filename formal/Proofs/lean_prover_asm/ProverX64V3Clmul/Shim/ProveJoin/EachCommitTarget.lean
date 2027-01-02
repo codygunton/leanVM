@@ -9,8 +9,7 @@ import ProverAsm.Heavy
 
 **`buildEnd_to_packet`**: an execution of a legal call that is at the end of the build (2656) inside the call goes through all cuts to the packet at 3748, or is at the named end of the part that it is in (`FromBuild`). It is the second half of `PacketReturn`; the first half, from the entry to 2656, has no proof here.
 
-Two of its premises are not of `PacketReturn`. `BufferKept`: at the end of the build the caller's buffer is as at the entry, and nothing that the code writes from there on has a byte of it. It needs facts of the run before 2656, so it belongs to the first half. `BackingAt3748`: the `ProverData` at 3748 has the plan of the commitment.
-`transform` gives the plan (`ExactPlanAt`), but the commitment's end (`CommitEnd`) does not carry it yet.
+One of its premises is not of `PacketReturn`. `BufferKept`: at the end of the build the caller's buffer is as at the entry, and nothing that the code writes from there on has a byte of it. It needs facts of the run before 2656, so it belongs to the first half.
 
 The run is taken at the host with data at the return address of the call (`AtBuildEnd.run` there), so that it stays inside the call. What it says comes back to the first host: the facts at a cut speak of labels and of memory only, and a named stop is one of a possible run (`stageStop_unmask`).
 -/
@@ -172,13 +171,9 @@ def BufferKept (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (
   ∀ q, InRange c.b.buf c.b.cap q → built.dmem.get? q = c.b.m0.dmem.get? q ∧
     Untouched (execStack c.b + 8) σ T pool wp sc (ProverAsm.Contract.Layout.traceBlocks built.dmem (frameAt built 536)) built q
 
-/-- **The `ProverData` at 3748 has the plan of its commitment**, for `T` threads and the message `msg`. Open. -/
-def BackingAt3748 (c : PacketCall) (r : Nat → MachineState) (T : Nat) (msg : List K) : Prop := ∀ j, NotLeft r j → (r j).pc = Host.addrOf (c.cd + 3748) →
-  Deployment.C4.Target.DataBacking (r j).data.dmem (frameAt (r j).data 2192) T c.W.layout.stackLog c.x.rho msg
-
 /-- **C5.08, from the end of the build to the packet**, on each execution of a legal call. -/
 theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {b : Nat} (hb : NotLeft r b) {σ : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {p w : BitVec 64} {len : Nat}
-    (h : AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)) (hbuf : BufferKept c σ T pool wp sc (r b).data) (hback : BackingAt3748 c r T msg) : FromBuild c (failStage (evalParCalls km ke kp kf)) r True b T pool wp sc msg := by
+    (h : AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)) (hbuf : BufferKept c σ T pool wp sc (r b).data) : FromBuild c (failStage (evalParCalls km ke kp kf)) r True b T pool wp sc msg := by
   obtain ⟨a1, a2, a3, a4, a5⟩ := code_exit L hr hq
   have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
   have hlib := hr.library
@@ -227,7 +222,7 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
   refine ⟨⟨k1.1, k1.2.1⟩, k2, next_exit hr.trace h0 hv' run fun z hz hs ↦ hs.imp ostop ?_⟩
   rintro ⟨l1, l2, l3, l4, l5, l6⟩
   rw [mask_inst] at l2
-  have hk := b8.trans l5
+  have hk := b8.trans l5.early
   have fa : ∀ {m m' : MachineData}, rspOf m' = rspOf m → ∀ o, frameAt m' o = frameAt m o := fun h o ↦ by unfold frameAt; rw [h]
   refine {
     pc := l1.trans (adr _)
@@ -238,7 +233,7 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
     rbp := ?_
     kept := fun o ho i hi ↦ by rw [fa hk.1]; exact hk.2 o ho i hi
     buffer := fun q hq ↦ (untouched_commit (hbuf q hq).2 b9.1 b9.2 b8.1 h.ready h.start.start.frame h.start.lend b7 l2).trans (hbuf q hq).1
-    backing := by rw [b3.trans h.logN, b4.trans h.rate]; exact hback z hz (l1.trans (adr _)) }
+    backing := by rw [fa l5.1]; exact l2.backing }
   have hw : WordAt (r m).data.dmem (frameAt (r m).data 1696) 8 (frameWord (r m).data 1696) := ⟨b7.frame.2.2.1.shift (o := 1696) (n' := 8) (by decide), rfl⟩
   rw [l6, fa l5.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show frameWord (r m).data 1696 < 2 ^ 64 from Nat.lt_of_lt_of_le (ProverAsm.Layout.X64.Build.wordOf_lt _ _ 8) (by decide))]
   exact hw.of_agree fun i hi ↦ l5.2 1696 (by decide) i hi

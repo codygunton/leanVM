@@ -7,11 +7,9 @@ import ProverAsm.Heavy
 
 - `CommitReturned`: what the code from 3748 to the call of `prove_balance` reads, and what that call and the code after it need of the state at 3748;
 - `CommitToBus`: the stretch from there to the call (`BusCall`), with no dispatch. Its proof is `commitToBus` (`BusInputs/Whole.lean`);
-- `FromCommit`: the run from the entry of `prove_execution` to 3748, a row in the form of `FromExecution`. It has no proof yet.
+- `FromCommit`: the run from the entry of `prove_execution` to 3748, a row in the form of `FromExecution`. Its proof is `fromCommit` (`BusInputs/FromCommitOf.lean`).
 
-The two are to give C8.01 (`BusCallInputs`).
-
-The cut at 3748 that is proved (`Packet`, `OodOf`) says less than `CommitReturned`.
+The two give C8.01 (`BusCallInputs`): `BusInputs/BusInputsTarget.lean`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.BusInputs
@@ -83,8 +81,8 @@ def CommitToBus [Host] : Prop := Rows.Stretch commitEnd balanceCall
   fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb,
     BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb (r j)
 
-/-- **C8.01, the first part**: from the entry of `prove_execution` to 3748. -/
-def FromCommit [Host] : Prop := FromExecution execJobAllocs commitEnd fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
+/-- **C8.01, the first part**: from the entry of `prove_execution` to 3748. The ends may be at any call in the text of the function: the calls that let the proof's `Vec` grow are at its end. -/
+def FromCommit [Host] : Prop := FromExecution execJobAllocs execCode.length fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦
   ∃ W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes,
     CommitReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes st
 

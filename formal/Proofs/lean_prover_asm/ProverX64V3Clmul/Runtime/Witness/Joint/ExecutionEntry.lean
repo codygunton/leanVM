@@ -109,6 +109,34 @@ public section
 
 /-! ## The model -/
 
+/-- **The run is the one of the input's program**, with the memory of the public input and no step. -/
+theorem known0 {Block : Type} {program : ProverAsm.Model.Shim.Program} (hp : StartProgram wInput program) : RunKnownAt wProg img0 #[] (run0 Block) program lanes0 := by
+  have h := ((ProverX64V3Clmul.Shim.startProgram_iff CallInput.valid_input).1 hp).2.prog
+  change program.decoded.prog.map ProverAsm.Model.Execute.Op.toIsa = [LeanVM.Semantics.LeanIsaProgram.instructions wProg ⟨0, by decide⟩] at h
+  obtain ⟨op, hop, ho⟩ : ∃ op, program.decoded.prog = [op] ∧ op.toIsa = LeanVM.Semantics.LeanIsaProgram.instructions wProg ⟨0, by decide⟩ := by
+    cases hq : program.decoded.prog with
+    | nil => rw [hq] at h; cases h
+    | cons op l =>
+      rw [hq] at h
+      obtain ⟨h1, h2⟩ := List.cons.inj h
+      exact ⟨op, by rw [List.map_eq_nil_iff.1 h2], h1⟩
+  have hpr : ∀ g buf cap L inputs, (argsOf (run0 Block) g program lanes0 buf cap L inputs).prog = #[op.toTables] := fun _ _ _ _ _ ↦ by
+    show (program.decoded.prog.map _).toArray = _
+    rw [hop]
+    rfl
+  refine fun g buf cap L inputs ↦ ⟨rows_of_empty ?_ rfl rfl rfl rfl (by rw [hpr]; rfl) fun n hn ↦ ?_, rfl, fun i hi ↦ ?_⟩
+  · show imageOf (run0 Block).mem = _
+    unfold imageOf
+    simp [run0]
+  · obtain rfl : n = 0 := by omega
+    rw [hpr]
+    show op.toTables.toIns = _
+    rw [ProverAsm.Model.Execute.toTables_toIns, ho]
+    rfl
+  · have hi : i < 1 := hi
+    obtain rfl : i = 0 := by omega
+    exact (by decide : 0 < 1)
+
 /-- **The model's facts hold for each `C` whose `execute_with` gives the run.** -/
 theorem model0 {Block : Type} {C : Callees (EntryTypes RunTrace Block)} (hC : ∀ p h i, C.executeWith p h i = (.ok (run0 Block), lanes0))
     (ho : ∀ x p, OnceRuns C (oneRun (run0 Block) lanes0) x p) : ProveModel C (oneRun (run0 Block) lanes0) wInput := by
@@ -118,30 +146,8 @@ theorem model0 {Block : Type} {C : Callees (EntryTypes RunTrace Block)} (hC : �
     obtain ⟨h1, h2⟩ := Prod.mk.inj he
     exact ⟨(Except.ok.inj h1).symm, h2.symm, ((ProverX64V3Clmul.Shim.startProgram_iff CallInput.valid_input).1 hp).2.prog⟩
   refine ⟨ho wInput, fun program e ks hp he ↦ ?_, fun program e ks hp he g buf cap L inputs ↦ ?_⟩
-  · obtain ⟨rfl, rfl, h⟩ := key program e ks hp he
-    obtain ⟨op, hop, ho⟩ : ∃ op, program.decoded.prog = [op] ∧ op.toIsa = LeanVM.Semantics.LeanIsaProgram.instructions wProg ⟨0, by decide⟩ := by
-      cases hq : program.decoded.prog with
-      | nil => rw [hq] at h; cases h
-      | cons op l =>
-        rw [hq] at h
-        obtain ⟨h1, h2⟩ := List.cons.inj h
-        exact ⟨op, by rw [List.map_eq_nil_iff.1 h2], h1⟩
-    have hpr : ∀ g buf cap L inputs, (argsOf (run0 Block) g program lanes0 buf cap L inputs).prog = #[op.toTables] := fun _ _ _ _ _ ↦ by
-      show (program.decoded.prog.map _).toArray = _
-      rw [hop]
-      rfl
-    refine ⟨wProg, 1, img0, #[], fun g buf cap L inputs ↦ ⟨rows_of_empty ?_ rfl rfl rfl rfl (by rw [hpr]; rfl) fun n hn ↦ ?_, rfl, fun i hi ↦ ?_⟩⟩
-    · show imageOf (run0 Block).mem = _
-      unfold imageOf
-      simp [run0]
-    · obtain rfl : n = 0 := by omega
-      rw [hpr]
-      show op.toTables.toIns = _
-      rw [ProverAsm.Model.Execute.toTables_toIns, ho]
-      rfl
-    · have hi : i < 1 := hi
-      obtain rfl : i = 0 := by omega
-      exact (by decide : 0 < 1)
+  · obtain ⟨rfl, rfl, -⟩ := key program e ks hp he
+    exact ⟨wProg, 1, img0, #[], known0 hp⟩
   · obtain ⟨rfl, rfl, h⟩ := key program e ks hp he
     have hl : program.decoded.prog.length = 1 := by have := congrArg List.length h; simpa using this
     show max (max 0 ((program.decoded.prog.map _).toArray.size)) 1 < 2 ^ 60
@@ -673,7 +679,8 @@ theorem entry_of_more {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)
     sizes := runSizes_of hk (progX H hP hF) (fun b hb ↦ by
       obtain ⟨-, h, -⟩ := heapQ (ws := ws) (G := G) (C := C) hF
       exact (h.2.2 b (live_blocks (hP.sub b hb))).2.1) execAtX
-    pool := poolX H hP hF hT hX }
+    pool := poolX H hP hF hT hX
+    given := trivial }
   · show SharedEntry _ _ _ _ _ _ _ (fun p ↦ callMine stackX (mQ ws G C) p ∨ HeldMem σQ (Hm (dQ ws 0x101008C0 G C)) p) _ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [hH]
     exact entryX H hP hF hT hX

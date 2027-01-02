@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # What the code from 3748 reads, out of `CommitReturned`
 
-`Given`: the data of `CommitReturned` in the form in which the run takes them (`commit_run`) and in which the call gives them on: the `Layout`'s lists and their buffers, the placements (`PlAt`), the two `Vec`s of virtual columns (`VirtAt`) with their buffers. `given` makes them.
+`CommitReads`: the data of `CommitReturned` in the form in which the run takes them (`commit_run`) and in which the call gives them on: the `Layout`'s lists and their buffers, the placements (`PlAt`), the two `Vec`s of virtual columns (`VirtAt`) with their buffers. `given` makes them.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.BusInputs
@@ -67,7 +67,7 @@ theorem vecs_free {d : DataMem} {a p : BitVec 64} {n : Nat} {b : Nat → BitVec 
   exact List.flatMap_congr fun w hw ↦ vecFree_vec (hb w (List.mem_range.mp hw)) (hl w (List.mem_range.mp hw))
 
 /-- **What the run and the call take of `CommitReturned`**, at the memory `d` with the blocks `own`: `pl`, `bP`, `bQ`, `bC` are the buffers of the placements and of the three lists, `po`, `pi` those of the two `Vec`s of virtual columns, whose columns are at `bo`, `bi`. -/
-structure Given [Host] (mx : MachineData) (own columns layout : List (BitVec 64 × Nat)) (W : Witness) (q : BitVec 64) (stack : List K) (d : DataMem) (pl po pi bP bQ bC : BitVec 64) (bo bi : Nat → BitVec 64) : Prop where
+structure CommitReads [Host] (mx : MachineData) (own columns layout : List (BitVec 64 × Nat)) (W : Witness) (q : BitVec 64) (stack : List K) (d : DataMem) (pl po pi bP bQ bC : BitVec 64) (bo bi : Nat → BitVec 64) : Prop where
   sides : Ws mx d [(1904, bP.toNat), (1912, 59), (1928, bQ.toNat), (1936, 59), (1952, bC.toNat), (1960, 49)]
   blocks : ∃ n1 n2 n3 n4, 2360 ≤ n1 ∧ 2360 ≤ n2 ∧ 1960 ≤ n3 ∧ 5040 ≤ n4 ∧ [(bP, n1), (bQ, n2), (bC, n3), (pl, n4)].Sublist layout
   at_ : ∀ d', (∀ p, InRange (xf mx 1896) 208 p ∨ InRegions layout p → d'.get? p = d.get? p) → BlocksAt d' bP (sidesOf W.layout).1 ∧ BlocksAt d' bQ (sidesOf W.layout).2.1 ∧ BlocksAt d' bC (sidesOf W.layout).2.2
@@ -96,7 +96,7 @@ theorem virt_pos {prog : LeanIsaProgram} {input : PublicInput} {e : LeanVM.Seman
 set_option maxHeartbeats 1000000 in
 /-- **The data of `CommitReturned`.** -/
 theorem given (R : CommitReturned cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes st) (C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ' T' pool' wp' sc' own 0 st.data) :
-    ∃ pl po pi bP bQ bC bo bi, Given mx own columns layout W q stack st.data.dmem pl po pi bP bQ bC bo bi := by
+    ∃ pl po pi bP bQ bC bo bi, CommitReads mx own columns layout W q stack st.data.dmem pl po pi bP bQ bC bo bi := by
   obtain ⟨⟨e, -, hW⟩, -⟩ := id R.start
   obtain ⟨hlay, hpl, hta, -⟩ := R.layoutAt
   obtain ⟨hL, hbs⟩ := hlay _ fun _ _ ↦ rfl

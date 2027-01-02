@@ -239,15 +239,13 @@ def NoBuild (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop :
 - `start`: a failed `start` (`StartStops`). Open is the cause: that a request for memory inside the call was refused;
 - `execute`: a listed stop after the call of `cpu::prove` (`ExecuteStops`). Open are the cause of a failed allocation in `execute_with`, and that `r` itself has an end of a setup;
 - `again`: `start` asks for random bytes again for ever. `StartEndlessAt` says only that there is always one more answer that asks again;
-- `setup`: for a build that finds no pool and has two threads or more, and an end of the pool's setup, which the build calls: `r` comes from the start to a named stop, or to the end of the build. The end may be one of a call that came back (`OwnEnd.other`), so it alone is no named stop;
-- `backing`: `transform` gives the plan of the commitment, but the commitment's end does not carry it. -/
+- `setup`: for a build that finds no pool and has two threads or more, and an end of the pool's setup, which the build calls: `r` comes from the start to a named stop, or to the end of the build. The end may be one of a call that came back (`OwnEnd.other`), so it alone is no named stop. -/
 structure PacketOpen (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop where
   start : NoBuild c e r → StartStops c (inCall c r) → EndFromPlace c e r 0
   execute : ∀ kp, NoBuild c e r → ExecuteStops c kp (inCall c r) → EndFromPlace c e r 0
   again : ∀ k, NoBuild c e r → @ProverX64V3Clmul.Shim.StartK.StartEndlessAt (exitOf c.b) c.b e (inCall c r) k → EndFromPlace c e r 0
   setup : ∀ s σ M a j, StartPlace c r s σ M a → PoolUninit (r s).data.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) → s ≤ j → NotLeft r j →
     @PoolOwn (exitOf c.b) (inCall c r) c.b.rt c.tb c.off (r j) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r)
-  backing : ∀ b σ T pool wp sc msg p len w, NotLeft r b → AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) → BackingAt3748 c r T msg
 
 /-- The facts at the end of the build, back at the first host. -/
 theorem atBuildEnd_unmask {b : ProverX64V3Clmul.Shim.Ctx} {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb : BitVec 64} {off : Nat} {sc : Scratches} {msg : List K} {x : ProverAsm.Statement.Input} {W : LeanVM.Prover.Witness} {p w : BitVec 64} {len : Nat}
@@ -530,7 +528,7 @@ theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c
     · exact ⟨j, h1, h2, .inr h⟩
   refine build.imp (fun _ _ _ h ↦ ⟨trivial, h⟩) fun b _ hb h ↦ ?_
   obtain ⟨σ', T, pool, wp, sc, msg, p, len, w, hA, hU, hP⟩ := h
-  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, trivial, hA, hP, buildEnd_to_packet L hq hr hb hA hU (O.backing b σ' T pool wp sc msg p len w hb hA)⟩
+  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, trivial, hA, hP, buildEnd_to_packet L hq hr hb hA hU⟩
 
 end
 

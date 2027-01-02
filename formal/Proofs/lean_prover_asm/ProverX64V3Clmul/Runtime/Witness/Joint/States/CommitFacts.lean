@@ -186,7 +186,7 @@ theorem sides_at (V : Honest W) (hw : ∀ b ∈ layB.map toB, NoWrap b.1 b.2) {d
     (∃ p, VecAt d' (fA 1920) p (ProverAsm.Contract.Bus.Balance.sidesOf W.layout).2.1.length ∧ ProverAsm.Contract.Bus.Balance.BlocksAt d' p (ProverAsm.Contract.Bus.Balance.sidesOf W.layout).2.1) ∧
     ∃ p, VecAt d' (fA 1944) p (ProverAsm.Contract.Bus.Balance.sidesOf W.layout).2.2.length ∧ ProverAsm.Contract.Bus.Balance.BlocksAt d' p (ProverAsm.Contract.Bus.Balance.sidesOf W.layout).2.2 := by
   obtain ⟨h1, h2⟩ := layout_at H d' hd
-  have := sides_of V h1 fun b hb ↦ hw b ((lay_perm H).subset (h2 ▸ hb))
+  have := ProverX64V3Clmul.Shim.ProveJoin.BusInputs.sides_at V.sides h1 fun b hb ↦ hw b ((lay_perm H).subset (h2 ▸ hb))
   simpa only [fo, Nat.reduceAdd] using this
 
 /-! ## The virtual columns -/

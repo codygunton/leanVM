@@ -211,7 +211,7 @@ theorem sizes_ok : (∀ n ∈ sizesC, 0 < n) ∧ nexts hp0 sizesC ≤ 0x1fffff00
 theorem length_es (l : List E) : (l.flatMap E.toBytes).length = 24 * l.length := by
   induction l with
   | nil => rfl
-  | cons x l ih => rw [List.flatMap_cons, List.length_append, ih, length_E, List.length_cons]; omega
+  | cons x l ih => rw [List.flatMap_cons, List.length_append, ih, ProverX64V3Clmul.Shim.ProveJoin.BusInputs.length_E, List.length_cons]; omega
 
 theorem nodes_len (q : List K) : (cutNodes 11 0 (wordQ q)).length = 4095 := by
   simp only [cutNodes, List.length_flatMap, List.length_map, List.length_range]
