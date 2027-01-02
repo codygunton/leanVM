@@ -67,8 +67,8 @@ INFEASIBLE = {
     ("W", 16, 252): {"*": GHOST + ": `WORKER_ID` < the array's length"},
     ("W", 28, 282): {("start", "idle"): GHOST + ": R15 is the TLS block, not `rsp + 32`"},
     ("W", 84, 282): {("idle", "start"): "idle's facts: R15 = `rsp + 32` (set at 47, not written after)"},
-    ("W", 71, 214): {"*": "idle's facts: `[rsp+8]` (private, `Cls.sm`) < the array's length (read-only, `RoAg`)"},
-    ("W", 97, 218): {"*": "idle's facts: `[rsp+8]` (private, `Cls.sm`) < the array's length (read-only, `RoAg`)"},
+    ("W", 71, 214): {"*": "`PlaceFact .idleCF`: CF set (`[rsp+8]` < RSI, the array's length: `LoopOk`, `.idleL` at 70)"},
+    ("W", 97, 218): {"*": "`PlaceFact .idleCF`: CF set (`[rsp+8]` < RSI, the array's length: `LoopOk`, `.idleL` at 96)"},
     ("W", 82, 107): {"*": "idle's facts: `CURRENT` = the worker's record + 16, above 2 (private; `LoopOk`, the start "
                           "ghost sets it, HANDOFF 4f)"},
     ("W", 91, 92): {"*": "idle's facts: ZF clear at 90-91 (the `Arc` count's `lock dec` at 89 leaves it ≥ 1: the "

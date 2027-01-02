@@ -96,17 +96,20 @@ end
 
 /-- **How the classification reads a place of the workers' loop** (`Inv/EDGES.md`'s `W`). -/
 inductive LK where
-  | start | idle | idleR | idleG | idleGR | idleC | idleC2 | idleH | park (k : Nat) | idleZ | idleRZ | idle12
-  | gated | gatedS | gatedA | gatedJ | gatedT | take | exit | stopIS | none
+  | start | idle | idleR | idleG | idleGR | idleL | idleCF | idleA | idleAX | idleB | idleBX | idleC | idleC2 | idleH
+  | park (k : Nat) | idleZ | idleRZ | idle12 | gated | gatedS | gatedA | gatedJ | gatedT | take | exit | stopIS | none
   deriving DecidableEq
 
 /-- **The loop's table**, by directive: a directive of no step reads as the instruction after it. The park's futex
 path is `park k`, `k` the stage of its facts (`ParkFact`). -/
 def lk (j : Nat) : LK :=
   if j ≤ 51 then .start else if j ≤ 53 then .idleG else if j ≤ 57 then .idle else if j ≤ 63 then .idleR
-  else if j ≤ 65 then .idleGR else if j ≤ 80 then .idleR else if j ≤ 83 then .idleC else if j ≤ 85 then .idleC2
+  else if j ≤ 65 then .idleGR else if j ≤ 69 then .idleR else if j = 70 then .idleL else if j = 71 then .idleCF
+  else if j = 72 then .idleR else if j ≤ 74 then .idleA else if j = 75 then .idleAX
+  else if j ≤ 80 then .idleR else if j ≤ 83 then .idleC else if j ≤ 85 then .idleC2
   else if j ≤ 87 then .idleH else if j ≤ 89 then .park 0 else if j = 90 then .idleZ else if j = 91 then .idleRZ
-  else if j ≤ 93 then .none else if j ≤ 103 then .idleR
+  else if j ≤ 93 then .none else if j ≤ 95 then .idleR else if j = 96 then .idleL else if j = 97 then .idleCF
+  else if j = 98 then .idleR else if j ≤ 101 then .idleB else if j = 102 then .idleBX else if j ≤ 103 then .idleR
   else if j ≤ 105 then .idleGR else if j = 106 then .gated else if j ≤ 146 then .none
   else if j ≤ 148 then .park 0 else if j ≤ 157 then .park 1 else if j ≤ 163 then .park 2 else if j = 164 then .park 3
   else if j = 165 then .park 4 else if j = 166 then .park 5 else if j = 167 then .park 6 else if j = 168 then .park 7
@@ -174,12 +177,24 @@ def frRem (l : MachineState) : Nat := wordOf l.data.dmem (rspOf l.data + 64#64) 
 def FrR (l : MachineState) : Prop := WordAt l.data.dmem (rspOf l.data + 64#64) 8 (reg l.data .r13).toNat
 
 /-- **What a place of the loop knows of its registers**: in the spin and the park the frame word holds R13 (`FrR`;
-after a load of the generation, if it stays `idle`); R12 `CURRENT` (80), then its record (85); ZF clear after the
+after a load of the generation, if it stays `idle`); at the array's bound check (70, 96) RSI the array's length (read
+in `m0`: `RoAg`), and after it (71, 97) CF set, the worker's number being below it (`LoopOk`), so the `jae` to the
+overflow panic is not taken; on the way to the slot's `xchgb` RAX (73-75) or RCX (99-102) the array's pointer
+`L.wp`, and at the `xchgb` RDX (75) or RSI (102) the frame word `[rsp+56]` (three times the number: `LoopTh`);
+R12 `CURRENT` (80), then its record (85); ZF clear after the
 count's `lock dec` (89: the count stays positive), so 92-93 (`drop_slow`) are at no phase; the park's stages
 (`ParkFact`); after the entry word's `test` (199) SF is its sign bit; past the `js` (200) it is not closed; at the
 `lock cmpxchg` (201) RCX is one more. -/
-def PlaceFact (L : PoolLayout) : LK → MachineState → Prop
+def PlaceFact (L : PoolLayout) (m0 : DataMem) : LK → MachineState → Prop
   | .idleR, l => FrR l
+  | .idleL, l => FrR l ∧ WordAt m0 (L.p + BitVec.ofNat 64 poolWorkers + 8#64) 8 (reg l.data .rsi).toNat
+  | .idleCF, l => FrR l ∧ l.data.status.cf = true
+  | .idleA, l => FrR l ∧ reg l.data .rax = L.wp
+  | .idleAX, l => FrR l ∧ reg l.data .rax = L.wp ∧
+      WordAt l.data.dmem (rspOf l.data + 56#64) 8 (reg l.data .rdx).toNat
+  | .idleB, l => FrR l ∧ reg l.data .rcx = L.wp
+  | .idleBX, l => FrR l ∧ reg l.data .rcx = L.wp ∧
+      WordAt l.data.dmem (rspOf l.data + 56#64) 8 (reg l.data .rsi).toNat
   | .idleGR, l => reg l.data .r12 = reg l.data .r13 → FrR l
   | .idleC, l | .idleC2, l => FrR l ∧ reg l.data .r12 = recOf L l + 16#64
   | .idleH, l => FrR l ∧ reg l.data .r12 = recOf L l
@@ -193,8 +208,8 @@ def PlaceFact (L : PoolLayout) : LK → MachineState → Prop
 
 /-- The phase a place of the loop read as `k` gives the state `l`, when it has the place's facts. -/
 def phOf : LK → MachineState → Option Ph
-  | .idle, _ | .idleR, _ | .idleC, _ | .idleC2, _ | .idleH, _ | .park _, _ | .idleZ, _ | .idleRZ, _ | .idle12, _ =>
-    some .idle
+  | .idle, _ | .idleR, _ | .idleL, _ | .idleCF, _ | .idleA, _ | .idleAX, _ | .idleB, _ | .idleBX, _ | .idleC, _
+  | .idleC2, _ | .idleH, _ | .park _, _ | .idleZ, _ | .idleRZ, _ | .idle12, _ => some .idle
   | .idleG, l | .idleGR, l => some (if reg l.data .r12 = reg l.data .r13 then .idle else .gated)
   | .gated, _ | .gatedS, _ | .gatedA, _ | .gatedJ, _ => some .gated
   | .gatedT, l => some (if l.data.status.zf then .take else .gated)
@@ -212,11 +227,11 @@ noncomputable def loopPh [Host] (L : PoolLayout) (m0 : DataMem) : LK → Machine
   | .none, _ => none
   | .stopIS, l => if reg l.data .r15 = rspOf l.data + 32#64 then
       (if LoopOk L m0 l then some .idle else none) else some .start
-  | k, l => if LoopOk L m0 l ∧ CntFact L k l ∧ PlaceFact L k l then phOf k l else none
+  | k, l => if LoopOk L m0 l ∧ CntFact L k l ∧ PlaceFact L m0 k l then phOf k l else none
 
 /-- **A place read through its facts has them if it reads a phase.** -/
 theorem facts_of_loopPh [Host] {L : PoolLayout} {m0 : DataMem} {k : LK} {l : MachineState} {p : Ph}
-    (hk : k.factual) (h : loopPh L m0 k l = some p) : LoopOk L m0 l ∧ CntFact L k l ∧ PlaceFact L k l := by
+    (hk : k.factual) (h : loopPh L m0 k l = some p) : LoopOk L m0 l ∧ CntFact L k l ∧ PlaceFact L m0 k l := by
   obtain ⟨h1, h2, h3⟩ := hk
   refine Classical.byContradiction fun hc ↦ ?_
   cases k <;> first | exact h1 rfl | exact h2 rfl | exact h3 rfl |
@@ -224,7 +239,7 @@ theorem facts_of_loopPh [Host] {L : PoolLayout} {m0 : DataMem} {k : LK} {l : Mac
 
 /-- **A place read through its facts reads `phOf` when it has them.** -/
 theorem loopPh_of [Host] {L : PoolLayout} {m0 : DataMem} {k : LK} {l : MachineState} (hk : k.factual)
-    (hf : LoopOk L m0 l ∧ CntFact L k l ∧ PlaceFact L k l) : loopPh L m0 k l = phOf k l := by
+    (hf : LoopOk L m0 l ∧ CntFact L k l ∧ PlaceFact L m0 k l) : loopPh L m0 k l = phOf k l := by
   obtain ⟨h1, h2, h3⟩ := hk
   cases k <;> first | exact absurd rfl h1 | exact absurd rfl h2 | exact absurd rfl h3 |
     (simp only [loopPh, hf, and_self, ↓reduceIte])
@@ -233,7 +248,8 @@ theorem loopPh_of [Host] {L : PoolLayout} {m0 : DataMem} {k : LK} {l : MachineSt
 the park's futex path, R12 on the join path and in `drain` (which saves it), and on the way from one to the other
 (190, 206). -/
 def loopRem : LK → MachineState → Nat
-  | .idle, l | .idleR, l | .idleC, l | .idleC2, l | .idleH, l | .idleRZ, l | .stopIS, l => (reg l.data .r13).toNat
+  | .idle, l | .idleR, l | .idleL, l | .idleCF, l | .idleA, l | .idleAX, l | .idleB, l | .idleBX, l | .idleC, l
+  | .idleC2, l | .idleH, l | .idleRZ, l | .stopIS, l => (reg l.data .r13).toNat
   | .park _, l | .idleZ, l => frRem l
   | .idleG, l | .idleGR, l =>
     (if reg l.data .r12 = reg l.data .r13 then reg l.data .r13 else reg l.data .r12).toNat

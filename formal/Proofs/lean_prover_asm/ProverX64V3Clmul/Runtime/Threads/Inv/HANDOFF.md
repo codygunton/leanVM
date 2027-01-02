@@ -33,7 +33,7 @@ x86 side:
   `SpawnOk`), its `after` by `win_after`: `AftSt` (pool legal, threads `0..T-1`, library owning no byte of `IdleW`,
   thread 0's buffer off gen/ent, no buffer on another's private byte, workers' TD) at the arrival at `out`
   (`aft_start`, from the invariant and `lgIdle`) and kept by each move while thread 0 keeps `Disc` (`aft_step0`:
-  `Quiet` + F'; `aft_stepW`: classified, `keepIdle`; `aft_flush`); workers' atomicity across `out` (`pv_window`:
+  `Quiet` + F'; `aft_stepW`: classified, `HeldCls.lo`; `aft_flush`); workers' atomicity across `out` (`pv_window`:
   `fr_window` then `aft_frame`; readers: `AtomFacts.others`, thread 0 by R'); KeepMine by `keep_step`
   (`Classified.own`, `ownE`). Also `win_keepRo`: BETWEEN's `keepE` (KeepOn of `IdleRo`: gen, entry word, `ThreadRo`)
   under `Disc n k`. No spawn after `out` is DERIVED there (threads `0..T-1` all present, `ThreadsAt` allows no other).
@@ -272,8 +272,9 @@ x86 side:
    restored RBX/RBP/R14. Checks: `x64Pv` is the whole TLS block, errno and stack; no move of another thread writes them
    (`Classified.wr`, claims' `CStep`), no spawn happens inside the invariant (a born thread's stack is item 1's
    slot); the clause is on the view, so buffered and streaming stores are in it. `Fields.claim_off_drainFrame`: a
-   claim's writes (`W`, `scratchRet` below its call) miss `drain`'s 88-byte frame (for `hpost`'s `Keep`). Still `∀ m`:
-   `Dec`, `Claims.keep`, `LiveCls.ph`, `WinInst.keepIdle`/`freeOff` (restrict when a case needs it).
+   claim's writes (`W`, `scratchRet` below its call) miss `drain`'s 88-byte frame (for `hpost`'s `Keep`). `Dec`,
+   `Claims.keep`, `LiveCls.ph`, `WinInst.freeOff` now also take `SmAg`/`RoAg` (PoolInv18, review U2/U3);
+   `keepIdle`/`keepArr` are gone (N1: `HeldCls.lo`).
    `ClaimRun.prog_enabled`: `WinInst.safe` at the claim phases inside a segment (a claimer running with an empty
    buffer steps, `Lift.can_step_grp`, or stands at its segment's end). Owed there: a move at each `ClaimCall` end
    (the call's contract), the `End → take` tail, a stop as an end of the process (`SitePrem.noPanic`, on the view).
@@ -402,7 +403,7 @@ x86 side:
    - Liveness: `live_out` takes `hse` (every start ends for good) and runs from a moment after all have ended.
    - x86: `WinInst` takes `St` (`SiteData.st`; `SitePrem.legal0`, `WinConcl.after`, `SiteIn` at `d.st`; `window_of`
      takes `d.st = St`). OWED to (b), all St-level: `starts`, `startsW`, `stAtom`, `stOff`, `stReads`, `stSafe`,
-     `stIdle` (a start's call gives back no byte of `IdleW`/the array: beside `keepIdle`; see below), `stMine` (`KeepMine`'s
+     `stIdle` (a start's call gives back no byte of `IdleW`/the array; see below), `stMine` (`KeepMine`'s
      clauses and `IdleRo`'s at a start), `stEnds`.
    - **`stEnds`'s giver (to find, for (b))**: the start's walks reach `StartEnd` or a stop under fairness (`Once::call`'s
      wait and the library calls' answers included). Plan owner's hint: `start_safe`'s stages are step-indexed walks of
@@ -410,9 +411,10 @@ x86 side:
      DTORS/TLS `Once`s are its own or complete), so there is an `N` of the worker's OWN steps after which it stands at
      a `StartEnd` or a stop: a BOUND carried along the stages (each stage at most `n_i` own steps, a library call one
      step), then `Fair` gives `stEnds`. A stage whose walk loops without a bound: name it (file:line).
-   - **`stIdle` stays a field (PoolInv18 checked).** It does not follow from `X64Inst.held.lo` as `keepIdle`/`keepArr`
-     do (N1): `HeldCls.lo` speaks only of a move from a state at a phase (`C.ph s = some p`, with `SmAg`/`RoAg` of
-     the view), and a worker in its start stands at none (`Starts.none`; after `out` `PoolW` asks `C.ph` only for
+   - **`stIdle` stays a field (PoolInv18 checked; Main: owed to (b), no new Gen field).** It does not follow from
+     `X64Inst.held.lo` as the deleted `keepIdle`/`keepArr` did (N1): `HeldCls.lo` speaks only of a move from a state at
+     a phase (`C.ph s = some p`, with `SmAg`/`RoAg` of the view), and a worker in its start stands at none
+     (`Starts.none`; after `out` `PoolW` asks `C.ph` only for
      `ps j ≠ .start`). The start's own move facts do not say it either: before `out` `StMv.lo` does (`Lo g ⊆ Lo S.lib`
      up to `Nt`), but `stIdle` is used after `out` (`aft_stepW`'s start branch), where the start's move is `StMvW`,
      which has no `lo` clause. Two ways to make it a lemma, both later: a `lo` clause on `StMvW` (a new Gen field:
@@ -483,7 +485,7 @@ x86 side:
      `X64Inst` gains `Lg`; `SitePrem.inst` at `x64Lg`). Each part from landed clauses: the pool's block, records and
      the claims' outputs are live blocks (`AllocCalls`: `ok g` → no live byte owned) or image (`Img`); stacks, TLS,
      errno by `OwnApart`; after `out` `IdleW` by `Disc`'s `OwnKeptAt`, the array by `ArrKeptAt`. `AftSt` carries
-     `arr`; `WinInst.keepArr` (a free worker's move keeps the array off the library, as `keepIdle`) is OWED;
+     `arr`; a free worker's move keeps the array off the library by `HeldCls.lo` (`aft_stepW`);
      `pool_move`/`pool_run`/`privW_sd`/`free_noRo` take `Lw` of the library after the move, `pre_move` `Lc`.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
@@ -501,17 +503,16 @@ state, on the concrete `x64Cls`; none may add a `Cls`/`Gen` field (ask Main firs
 - `ev_futex173` (`Classified.ev` at W 173 and at the library's states the futex call passes, idle to idle), new
   `ClassifyPark.lean`: `ParkFact` (stage `FutexWaitPre`), `lib_moves_within`, `inc_step`, `Woke.resume_of`, `LibModel`'s
   futex contract, `x64Lg`; O's `ph` at a library state is the caller's. ~200.
-- `own_xchg75`, `own_xchg102` (`Classified.own`, `ownE` at W 75/102), `ClassifyLoop.lean`: `LoopTh`'s slot
-  (`[rsp+56] = 3 i`), `RoAg (C.roOf p)` (`[p+576] = L.wp` from `m0`), `x64Own`'s slot disjunct (add slot `i` + 16),
-  `x64Own_mine`. ~100.
+- `own_xchg75`, `own_xchg102` (`Classified.own`, `ownE` at W 75/102), `ClassifyLoop.lean`: the array's pointer is in
+  RAX at 75 and RCX at 102 (`PlaceFact .idleAX`/`.idleBX`: `L.wp`, loaded at 72/98 from `[p+576]`, `RoAg`), the index
+  in RDX/RSI (the frame word `[rsp+56]`, `LoopTh`: `3 i`), `x64Own`'s slot disjunct (add slot `i` + 16),
+  `x64Own_mine`. The tags' own keeping (`ev` at 69-75, 95-102: the facts hold after each step) is part of it. ~120.
 - `O` (the concrete `Gen.Cls` off the loop: `ph`, `rem`, `wk`, `nul`, `pw`, `th` at `drain`, the dispatch, the start
   outside the loop, the claims), `Cls.lean`: `EDGES.md`'s D/E tables, `Drain/Steps`, `Drain/Run`'s `Inv.saves`,
   `ClaimProg`, `NullAt`, `Ow`. ~300.
 - `now_x64`, `nowPv_x64`, `nowRo_x64`, `lw_x64` (`Classified.now`, `nowPv`, `nowRo`, `lw`), `Fields.lean`: `x64Lg`,
   `x64Lw` (`lw` is `And.left`), `After.now_own`, `AllocCalls` (live blocks, `Img`), `OwnApart (ThreadsOwn L)`,
   `X64Inst.roF`. ~60.
-- `keepArr_x64` (`WinInst.keepArr`), `Fields.lean`: `keepIdle`'s route (`alloc_keeps`), the futex and start calls'
-  `LibModel` contracts, `NoOwn`. ~60.
 - `rqOff_x64` (`Classified.rqOff`), `ClassifyLoop.lean`: `LOADS.md` (no W/D/E store names slot `+0..15`), `SlotH`,
   `RqB`, the per-instruction `ev` walks. ~150.
 - the claims' rely over `ro` (`claimsB_of`'s `hrel`/`Claims.frame` with the read-only bytes), `ClaimRun.lean`:
@@ -543,21 +544,19 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.cls.smv | proved (`smv_x64`: the agreement only, F1) |
 | X64Inst.cls.thv | owed: per phase move (`LoopTh` kept at the loop; O's `th` at `drain`, the dispatch, library states) |
 | X64Inst.cls.now, nowPv, nowRo, lw | owed: from `x64Lg`/`x64Lw` (definitional: `lw` is `And.left`) and `arch`'s `now` (the library's own bytes) |
-| WinInst.keepArr | owed: a free worker's calls (futex, the start's) give back no byte of the pool's block |
 | WinInst.starts, startsW, stAtom, stOff, stReads, stSafe, stIdle, stMine | owed by (b): x86's `St` (`start_move`'s prefix), Open 4l (`stIdle`: not from `held.lo`, 4l) |
 | WinInst.stEnds | owed by (b): a bound on a start's own steps to `StartEnd` or a stop, with `Fair` (Open 4l) |
 | WinConcl.passNoExit (`ThreadsPassNoExit`) | owed (`window_of`'s `hpass`): the window's steps by phase, the claims' traces |
 | `claimsB_of`'s `hthT` (`Claims.th`) | owed: the claim's `take` state carries O's `th` (drain's frame, the loop's facts) |
 | the concrete C | `Inv/Cls.lean` at the loop; `O` (drain, dispatch, start outside the loop, claims) owed |
-| X64Inst.out, freeSafe, sleep; WinInst.dec (Dec and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
+| X64Inst.out, freeSafe (at `PoolOk`), sleep; WinInst.dec (Dec at `SmAg`/`RoAg`, and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
 | WinInst.claims | reduced: `ClaimRun.claimsB_of` (proved, over ClaimGo's segments, with the flag: `ProgF`) from its one-step hypotheses; the call cases: `ClaimCallStep` (tls, malloc, calloc, memalign, dtor moves; free, realloc owed; Open 4b) |
 | WinInst.live (`Gen.LiveCls`, for `others_keep_live`) | owed by: `AllocCallIn.others`, the other calls' `LiveKept` (not one step) |
 | WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
 | WinInst.atom (reads, wr, others; creads, cwr, cothers in a claim) | owed by: the claims' footprints (ClaimGo), the walks |
 | WinInst.libf (off, coff in a claim), lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
 | WinInst.lgIdle | owed by: the concrete `Lg` (definitional: ok and NoOwn of `IdleW`) |
-| WinInst.keepIdle | owed by: a free worker's calls (`alloc_keeps`, the pool's blocks live, futex and start calls) |
-| WinInst.freeOff | owed by: the free phases' walks, `OwnApart`, NoOwn `IdleW`, `AllocCalls` (image) |
+| WinInst.freeOff | owed by: the free phases' walks, `OwnApart`, NoOwn `IdleW` and the array, `AllocCalls` (image), at `SmAg`/`RoAg` |
 | WinInst.ro | proved from `PoolThere.ro` and the layout premise `hreg`: `Fields.ro_of` |
 | Classified.ownE | owed by: the free phases' per-instruction cases (the join's `lock cmpxchg` on the entry word, futex calls) |
 | `ThreadsAt`, `SpawnOk` | Window's own premises (used by `window_of`) |
