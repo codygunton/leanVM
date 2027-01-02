@@ -503,9 +503,10 @@ theorem apart_of_mapped {d : DataMem} {p b : BitVec 64} {n k : Nat} (hp : ∀ j 
 returned (`RealRet`, releasing nothing) writing its scratch stack or the other library's bytes (the caller's `errno`
 word is among them); on success its block `(p, n)` was the library's or unmapped, is mapped after the call, none of
 the library's, off the call's stack, and of a size and place that a live block has (`hsz`). The memories are stripped
-with the other library's bytes `O` in the non-canonical range, where the real process maps nothing (`hlow`), and off
-the hole; the next state adds the block, or keeps the blocks on a failure. Then the stripped call is an allocation at
-the counter runtime for `gs i`. -/
+with the other library's bytes `O` off the hole, a byte of `O` that the real call leaves mapped being one that was
+mapped before it and not the library's (`hOnew`: the counter and the fake blocks lie in the non-canonical range, where
+the real process maps nothing; the caller's `errno` word is thread 0's); the next state adds the block, or keeps the
+blocks on a failure. Then the stripped call is an allocation at the counter runtime for `gs i`. -/
 theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     {align : BitVec 64 → Prop} {why : Prop}
     (hR : RealRet own own' Wr (fun _ ↦ False) m m') (hWr : ∀ q, Wr q → scratch m S q ∨ O q) (hk : HoleKept m m')
@@ -515,8 +516,7 @@ theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState
       align (reg m' .rax)))
     (hsz : 0 < n ∧ n < 2 ^ 61 ∧ (reg m' .rax).toNat + n < 2 ^ 64)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
-    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
+    (hOnew : ∀ q, O q → (m'.dmem.get? q).isSome → (m.dmem.get? q).isSome ∧ ¬ own q)
     (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ False)
     (hnW : reg m' .rax ≠ 0 → ∀ j < n, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
     (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ own' q) (hown : ∀ j, (gs j).own = O)
@@ -534,7 +534,11 @@ theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState
   · exact ⟨rtPostRel_strip hR hWr' hs hs' hWW hno' hown hla hgot hgs (by rw [hlive0 h0]; exact List.Sublist.refl _)
       (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) hth hinv, .inl ⟨h0, hlive0 h0, hwhy⟩, hhk⟩
   -- The new block: mapped after the call, unmapped in the stripped memory before it, off the fake bytes.
-  have hlo : ∀ j < n, ¬ O (reg m' .rax + BitVec.ofNat 64 j) := fun j hj hO ↦ hlow _ (hHm j hj) (hOlow _ hO)
+  have hlo : ∀ j < n, ¬ O (reg m' .rax + BitVec.ofNat 64 j) := fun j hj hO ↦ by
+    obtain ⟨hmb, hnob⟩ := hOnew _ hO (hHm j hj)
+    rcases (hHb j hj).1 with h | h
+    · exact hnob h
+    · rw [Option.isNone_iff_eq_none.mp h] at hmb; simp at hmb
   have hnew : ∀ j < n, (a'.get? (reg m' .rax + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
     rw [(hs' _ (hlo j hj)).2 (fun h ↦ h.elim (hHb j hj).2.1 (hnW h0 j hj))]
     exact hHm j hj
@@ -719,8 +723,7 @@ theorem realloc_strip {B L n0 : Nat} {cur τ : BitVec 64} {gs : Nat → RtState}
       BytesAt m'.dmem (reg m' .rax) (bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat))))
     (hsz : 0 < (reg m .rsi).toNat ∧ (reg m .rsi).toNat < 2 ^ 61 ∧ (reg m' .rax).toNat + (reg m .rsi).toNat < 2 ^ 64)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
-    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
+    (hOnew : ∀ q, O q → (m'.dmem.get? q).isSome → (m.dmem.get? q).isSome ∧ ¬ own q)
     (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a')
     (hWW : ∀ q, W' q → W q ∨ (reg m' .rax ≠ 0 ∧ InRange (reg m .rdi) n0 q))
     (hnW : reg m' .rax ≠ 0 → ∀ j < (reg m .rsi).toNat, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
@@ -758,7 +761,16 @@ theorem realloc_strip {B L n0 : Nat} {cur τ : BitVec 64} {gs : Nat → RtState}
   generalize hnd : (reg m .rsi).toNat = n at *
   obtain ⟨hlo0, hld, hlm⟩ := hla
   obtain ⟨hpm, hpw, -, -, hp0, -⟩ := hlm _ hold
-  have hlo : ∀ j < n, ¬ O (q + BitVec.ofNat 64 j) := fun j hj hO ↦ hlow _ (hHm j hj) (hOlow _ hO)
+  have hlo : ∀ j < n, ¬ O (q + BitVec.ofNat 64 j) := fun j hj hO ↦ by
+    obtain ⟨hmb, hnob⟩ := hOnew _ hO (hHm j hj)
+    rcases (hHb j hj).1 with h | h | h
+    · exact hnob h
+    · rw [Option.isNone_iff_eq_none.mp h] at hmb; simp at hmb
+    · -- A byte of the old block: a live block's, none of the runtime's.
+      obtain ⟨k, hk', he⟩ : ∃ k < n0, q + BitVec.ofNat 64 j = p + BitVec.ofNat 64 k :=
+        ⟨(q + BitVec.ofNat 64 j - p).toNat, h, by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm p, BitVec.sub_add_cancel]⟩
+      exact hlo0 _ hold k hk' (by rw [hown, ← he]; exact hO)
   -- The new block after the call: the real bytes.
   have hnewv : ∀ j < n, a'.get? (q + BitVec.ofNat 64 j) = m'.dmem.get? (q + BitVec.ofNat 64 j) := fun j hj ↦
     (hs' _ (hlo j hj)).2 (fun h ↦ h.elim (hHb j hj).2.1 (hnW h0 j hj))

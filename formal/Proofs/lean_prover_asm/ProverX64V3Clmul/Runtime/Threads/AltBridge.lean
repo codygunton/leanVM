@@ -1,5 +1,7 @@
 import ProverX64V3Clmul.Runtime.Threads.AltLib
 import ProverX64V3Clmul.Runtime.Threads.Design.X64
+import ProverX64V3Clmul.Runtime.Threads.Site.Witness
+import ProverAsm.Runtime.X64.Hrk.Contract
 
 /-!
 # From the thread model's library calls to the other library's contracts (BETWEEN-ALTLIB, item 4)
@@ -62,8 +64,7 @@ theorem allocated_of_lib
     (hSb : rt.budget ≤ S) (hSr : S ≤ (rspOf m).toNat) (hstk : ∀ q, scratchRet m S q → ¬ C.own g q)
     (hsz : 0 < n ∧ n < 2 ^ 61 ∧ (reg m' .rax).toNat + n < 2 ^ 64)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
-    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
+    (hOnew : ∀ q, O q → (m'.dmem.get? q).isSome → (m.dmem.get? q).isSome ∧ ¬ C.own g q)
     (hs : Strip (C.own g) W O m.dmem a) (hs' : Strip (C.own g') W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ False)
     (hnW : reg m' .rax ≠ 0 → ∀ j < n, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
     (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ C.own g' q) (hown : ∀ j, (gs j).own = O)
@@ -74,7 +75,7 @@ theorem allocated_of_lib
     Allocated (rtC Bb L cur τ gs M hτ) S (gs i) (gs (i + 1)) { m with dmem := a } { m' with dmem := a' }
       (reg m' .rax) n (MallocAligned n) True := by
   refine allocated_strip (Wr := libWr rt (fun _ ↦ InRange (tb + off) 4) m) (RealRet.ofLib ⟨hret.1, hret.2.1⟩)
-    (fun q h ↦ h.imp (scratch_mono hSb hSr) (herr q)) hret.2.2 ?_ hsz hhole hOh hOlow hlow hs hs' hWW hnW hno hown
+    (fun q h ↦ h.imp (scratch_mono hSb hSr) (herr q)) hret.2.2 ?_ hsz hhole hOh hOnew hs hs' hWW hnW hno hown
     hpre hlive0 hlive hth hinv
   by_cases h0 : reg m' .rax = 0
   · exact .inl ⟨h0, trivial⟩
@@ -129,8 +130,7 @@ theorem realloc_of_lib {n0 : Nat} {why : Prop}
       ¬ scratchRet m S (reg m' .rax + BitVec.ofNat 64 j))
     (hsz : 0 < (reg m .rsi).toNat ∧ (reg m .rsi).toNat < 2 ^ 61 ∧ (reg m' .rax).toNat + (reg m .rsi).toNat < 2 ^ 64)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
-    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
+    (hOnew : ∀ q, O q → (m'.dmem.get? q).isSome → (m.dmem.get? q).isSome ∧ ¬ C.own g q)
     (hs : Strip (C.own g) W O m.dmem a) (hs' : Strip (C.own g') W' O m'.dmem a')
     (hWW : ∀ q, W' q → W q ∨ (reg m' .rax ≠ 0 ∧ InRange (reg m .rdi) n0 q))
     (hnW : reg m' .rax ≠ 0 → ∀ j < (reg m .rsi).toNat, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
@@ -164,7 +164,7 @@ theorem realloc_of_lib {n0 : Nat} {why : Prop}
     (fun _ ↦ ⟨⟨hret.2.1.1, fun q hq ↦ hret.2.1.2 q fun h ↦ hq (h.elim (.inr ∘ .inl) False.elim), fun q hq ↦
         hret.1 q fun h ↦ hq (h.elim (fun h ↦ .inl ⟨h, fun h0' ↦ absurd h0' ‹_›⟩) fun h ↦ .inr (h.elim .inl (.inr ∘ .inl)))⟩,
       fun q h ↦ hwr q h.1⟩)
-    hret.2.2 ?_ hsz hhole hOh hOlow hlow hs hs' hWW hnW hno hown hpre hlive0 hlive hth hinv
+    hret.2.2 ?_ hsz hhole hOh hOnew hs hs' hWW hnW hno hown hpre hlive0 hlive hth hinv
   · -- On a failure the old block is as it was; elsewhere memory is kept off the writes and the library's.
     by_cases hb : InRange (reg m .rdi) n0 q
     · obtain ⟨i', hi', rfl⟩ : ∃ i' < n0, q = reg m .rdi + BitVec.ofNat 64 i' :=
@@ -182,5 +182,201 @@ theorem realloc_of_lib {n0 : Nat} {why : Prop}
       · rcases (hb j hj).1 with h | h
         · exact fun hsc ↦ hstk _ hsc h
         · exact hold j hj h
+
+/-! ## The calls with no state of the runtime's: `memcpy`, `memmove`, `memset`, `bcmp`, `__errno_location`,
+`__tls_get_addr`
+
+These calls leave the library's state as it was (`MemCalls`, `ErrnoCallIn`, `TlsCall`), so the stripped bytes are the
+same before and after the call (`own`, `W`). The other library's bytes `O` are kept by the replay (`hO`), but for
+`__tls_get_addr`, which may move the counter as an allocation does. -/
+
+section NoState
+
+omit [Host] in
+/-- Two strips with the same stripped bytes agree off `O` where the real memories agree. -/
+theorem strip_eq {own : BitVec 64 → Prop} {d d' : DataMem} (hs : Strip own W O d a) (hs' : Strip own W O d' a')
+    {q : BitVec 64} (hO : ¬ O q) (he : ¬ (own q ∨ W q) → d'.get? q = d.get? q) : a'.get? q = a.get? q := by
+  by_cases hw : own q ∨ W q
+  · rw [(hs' q hO).1 hw, (hs q hO).1 hw]
+  · rw [(hs' q hO).2 hw, (hs q hO).2 hw, he hw]
+
+omit [Host] in
+/-- **A call that changes only `R` and the library's bytes, stripped, changes only `R`** and keeps every mapped byte
+mapped, the library's bytes and the stripped ones being the same before and after it and the other library's kept. -/
+theorem keep_strip {own R : BitVec 64 → Prop} (hso : SameOutside m.dmem m'.dmem fun q ↦ R q ∨ own q)
+    (hk : KeptOff own m.dmem m'.dmem) (hs : Strip own W O m.dmem a) (hs' : Strip own W O m'.dmem a')
+    (hO : ∀ q, O q → a'.get? q = a.get? q) : SameOutside a a' R ∧ Kept a a' := by
+  refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+  · by_cases hOq : O q
+    · exact hO q hOq
+    · exact strip_eq hs hs' hOq fun hw ↦ hso q fun h ↦ h.elim hq fun h ↦ hw (.inl h)
+  · by_cases hOq : O q
+    · rw [hO q hOq]; exact hq
+    · obtain ⟨hw, ha⟩ := hs.real hOq hq
+      rw [(hs' q hOq).2 hw]
+      exact hk q (fun h ↦ hw (.inl h)) (by rw [← ha]; exact hq)
+
+omit [Host] in
+/-- The little-endian number of bytes that agree. -/
+theorem wordOf_congr {d d' : DataMem} {p : BitVec 64} {n : Nat}
+    (hs : ∀ q, InRange p n q → d'.get? q = d.get? q) : wordOf d' p n = wordOf d p n := by
+  unfold wordOf
+  congr 1
+  exact List.map_congr_left fun i hi ↦ by rw [hs _ (inRange_add (List.mem_range.mp hi))]
+
+open ProverAsm.Threads.Site in
+omit [Host] in
+/-- **A copy, stripped, is a copy** (`memcpy`, `memmove` and `memset`: `CopyPost`): the real return, the destination,
+the stack and the bytes copied (`bs`) none of the stripped or the other library's, gives the return from the stripped
+memory to the stripped one after it. The witness of `UpToScratch` is `copy_end`'s merge, which is the stripped memory
+after the call. -/
+theorem copy_strip {own : BitVec 64 → Prop} {st' : MachineState} {bs : DataMem → List UInt8}
+    (hst : StackOk m S) (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
+    (hr : RetOf (fun m m' ↦ UpToScratch S (CopyPost bs) m m' ∧ m'.df = false) m st')
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
+    (hfp : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q))
+    (hbs : bs m.dmem = bs a) (hlen : (bs a).length = (reg m .rdx).toNat) :
+    RetOf (fun m m' ↦ UpToScratch S (CopyPost bs) m m' ∧ m'.df = false) { m with dmem := a }
+      ⟨{ st'.data with dmem := a' }, st'.pc⟩ := by
+  have hagW : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → a.get? q = m.dmem.get? q :=
+    fun q hq ↦ (hs q (hfp q hq).1).2 (hfp q hq).2
+  have hst0 : StackOk { m with dmem := a } S := stack_tr hst fun q hq ↦ (hagW q (.inr hq)).symm
+  obtain ⟨h1, h2⟩ := copy_end (m := { m with dmem := a }) (d := m.dmem) hst0 hnw hagW hbs hlen hr
+  -- `copy_end`'s merge is the stripped memory after the call.
+  have hmem : (merged { m with dmem := a } S st').data.dmem = a' := by
+    apply Std.ExtHashMap.ext_getElem?
+    intro q
+    rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
+    by_cases hc : InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q
+    · rw [(h2 q).1 hc]
+      have hf := hfp q (hc.imp id scratch_ret_w)
+      exact ((hs' q hf.1).2 hf.2).symm
+    · obtain ⟨hm1, hm2⟩ := (h2 q).2 hc
+      rw [hm1]
+      by_cases hOq : O q
+      · exact (hO q hOq).symm
+      · exact (strip_eq hs hs' hOq fun _ ↦ hm2).symm
+  have he : merged { m with dmem := a } S st' = ⟨{ st'.data with dmem := a' }, st'.pc⟩ := by
+    rw [← hmem]; rfl
+  exact he ▸ h1
+
+omit [Host] in
+/-- **`memcpy`, stripped** (`copy_strip`): its source none of the stripped or the other library's bytes either. -/
+theorem memcpy_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
+    (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
+    (hr : RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) m st')
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
+    (hfp : ∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ InRange (reg m .rdi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) { m with dmem := a }
+      ⟨{ st'.data with dmem := a' }, st'.pc⟩ :=
+  copy_strip (bs := fun dm ↦ bytesOf dm (reg m .rsi) (reg m .rdx).toNat) hst hnw hr hs hs' hO
+    (fun q hq ↦ hfp q (.inr hq))
+    (Site.bytesOf_tr fun i hi ↦ (hs _ (hfp _ (.inl (inRange_add hi))).1).2 (hfp _ (.inl (inRange_add hi))).2)
+    (by simp [bytesOf])
+
+omit [Host] in
+/-- **`memmove`, stripped**, as `memcpy`. -/
+theorem memmove_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
+    (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
+    (hr : RetOf (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) m st')
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
+    (hfp : ∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ InRange (reg m .rdi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    RetOf (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) { m with dmem := a }
+      ⟨{ st'.data with dmem := a' }, st'.pc⟩ :=
+  copy_strip (bs := fun dm ↦ bytesOf dm (reg m .rsi) (reg m .rdx).toNat) hst hnw hr hs hs' hO
+    (fun q hq ↦ hfp q (.inr hq))
+    (Site.bytesOf_tr fun i hi ↦ (hs _ (hfp _ (.inl (inRange_add hi))).1).2 (hfp _ (.inl (inRange_add hi))).2)
+    (by simp [bytesOf])
+
+omit [Host] in
+/-- **`memset`, stripped** (`copy_strip`). -/
+theorem memset_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
+    (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
+    (hr : RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m st')
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
+    (hfp : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) { m with dmem := a }
+      ⟨{ st'.data with dmem := a' }, st'.pc⟩ :=
+  copy_strip (bs := fun _ ↦ List.replicate (reg m .rdx).toNat (UInt8.ofNat (reg m .rsi).toNat)) hst hnw hr hs hs' hO
+    hfp rfl (by simp)
+
+omit [Host] in
+/-- **`bcmp`, stripped**: its two strings and its stack none of the stripped or the other library's bytes. -/
+theorem bcmp_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
+    (hr : RetOf (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false) m st')
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
+    (hfp : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    RetOf (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false) { m with dmem := a }
+      ⟨{ st'.data with dmem := a' }, st'.pc⟩ := by
+  obtain ⟨hpc, hrsp, ⟨hiff, hso, hregs, hk⟩, hdf⟩ := hr
+  have hag : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → a.get? q = m.dmem.get? q := fun q hq ↦ (hs q (hfp q hq).1).2 (hfp q hq).2
+  obtain ⟨hso', hk'⟩ := keep_strip (own := own) (R := scratch m S) (fun q hq ↦ hso q fun h ↦ hq (.inl h))
+    (fun q _ h ↦ hk q h) hs hs' hO
+  have hret : retOf { m with dmem := a } = retOf m :=
+    ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦ hag _ (.inr (.inr (Site.slot_in hst hj)))
+  refine ⟨hpc.trans hret.symm, hrsp, ⟨?_, hso', hregs, hk'⟩, hdf⟩
+  show (reg st'.data .rax).setWidth 32 = 0 ↔ bytesOf a (reg m .rdi) (reg m .rdx).toNat =
+    bytesOf a (reg m .rsi) (reg m .rdx).toNat
+  rw [Site.bytesOf_tr (dm := m.dmem) fun i hi ↦ (hag _ (.inl (inRange_add hi))).symm,
+    Site.bytesOf_tr (dm := m.dmem) (a := reg m .rsi) fun i hi ↦ (hag _ (.inr (.inl (inRange_add hi)))).symm]
+  exact hiff
+
+omit [Host] in
+/-- **`__errno_location`, stripped, meets `ErrnoLocationSpec` at the counter runtime for `gs i`**, with the word `e`
+the real one: from the thread model's return (`ErrnoCallIn`: nothing of the caller's written but the stack, the
+library's state kept, RAX `e`), the word among the other library's bytes, mapped after the call in the stripped
+memory and not wrapping, and the strip's premises. -/
+theorem errno_of_lib {e : BitVec 64}
+    (hret : SameOutside m.dmem m'.dmem (fun q ↦ libWr rt (fun _ _ ↦ False) m q ∨ C.own g q ∨ C.own g q) ∧
+      SavedOff (fun q ↦ C.own g q ∨ False) m m')
+    (hrax : reg m' .rax = e) (hSb : rt.budget ≤ S) (hSr : S ≤ (rspOf m).toNat)
+    (hs : Strip (C.own g) W O m.dmem a) (hs' : Strip (C.own g) W O m'.dmem a')
+    (hO : ∀ q, O q → a'.get? q = a.get? q) (herr : ∀ q, InRange e 4 q → O q) (hown : (gs i).own = O)
+    (hem : Mapped a' e 4) (hew : NoWrap e 4) :
+    NoEffectPost S { m with dmem := a } { m' with dmem := a' } ∧ reg m' .rax = e ∧
+      Hrk.ErrnoOwned (gs i) a' e := by
+  obtain ⟨hso, hk⟩ := keep_strip (R := scratch m S)
+    (fun q hq ↦ hret.1 q fun h ↦ hq (h.elim (fun h ↦ .inl (h.elim (scratch_mono hSb hSr) fun h ↦ False.elim h))
+      fun h ↦ .inr (h.elim id id)))
+    (fun q hq ↦ hret.2.2 q fun h ↦ hq (h.elim id False.elim)) hs hs' hO
+  exact ⟨⟨hso, hret.2.1, hk⟩, hrax, hem, hew, fun j hj ↦ by rw [hown]; exact herr _ (inRange_add hj)⟩
+
+/-- **`__tls_get_addr`, stripped, meets `TlsGetAddrSpec` at the counter runtime for `gs i`**, with the thread's real
+block `tb`: from the thread model's return (`TlsCall`: RAX `tb` plus the offset in the `tls_index`, the caller's bytes
+changed only on the stack and the `errno` word, the library's state kept), the `errno` word among the other library's
+bytes, the `tls_index`'s offset none of the stripped or the other library's, and the strip's premises; the next state
+keeps the live blocks (the counter may move, as at an allocation). -/
+theorem tls_of_lib
+    (hret : reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
+      SameOutside m.dmem m'.dmem (fun q ↦ libWr rt (fun _ ↦ InRange (tb + off) 4) m q ∨ C.own g q) ∧
+      SavedOff (C.own g) m m' ∧ HoleKept m m')
+    (herr : ∀ q, InRange (tb + off) 4 q → O q) (hSb : rt.budget ≤ S) (hSr : S ≤ (rspOf m).toNat)
+    (hidx : ∀ q, InRange (reg m .rdi + 8#64) 8 q → ¬ O q ∧ ¬ (C.own g q ∨ W q))
+    (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
+    (hs : Strip (C.own g) W O m.dmem a) (hs' : Strip (C.own g) W O m'.dmem a') (hown : ∀ j, (gs j).own = O)
+    (hpre : RtPre (rtC Bb L cur τ gs M hτ) S (gs i) { m with dmem := a })
+    (hlive : (gs (i + 1)).live = (gs i).live)
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC Bb L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    ∃ σ', RtPost (rtC Bb L cur τ gs M hτ) S (gs i) σ' (fun _ ↦ False) { m with dmem := a }
+        { m' with dmem := a' } ∧ σ'.live = (gs i).live ∧
+      reg m' .rax = tb + BitVec.ofNat 64 (wordOf a (reg m .rdi + 8#64) 8) ∧
+      HoleKept { m with dmem := a } { m' with dmem := a' } := by
+  obtain ⟨hrax, hso, hsv, hk⟩ := hret
+  obtain ⟨-, -, hla, -, hgot, hgs⟩ := hpre
+  have hR : RealRet (C.own g) (C.own g) (libWr rt (fun _ ↦ InRange (tb + off) 4) m) (fun _ ↦ False) m m' :=
+    RealRet.ofLib ⟨fun q hq ↦ hso q fun h ↦ hq (h.elim .inl fun h ↦ .inr (.inl h)),
+      hsv.1, fun q hq ↦ hsv.2 q fun h ↦ hq (.inl h)⟩
+  refine ⟨gs (i + 1), rtPostRel_strip hR (fun q h ↦ h.elim (fun h ↦ .inl (scratch_mono hSb hSr h))
+      fun h ↦ .inr (.inr (herr q h))) hs hs' (fun _ h ↦ .inl h)
+      (fun q hOq hm _ ho ↦ (hs.real hOq hm).1 (.inl ho)) hown hla hgot hgs
+      (by rw [hlive]; exact List.Sublist.refl _) (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) hth hinv, hlive, ?_,
+    holeKept_strip hk hhole hOh hs'⟩
+  rw [hrax, wordOf_congr (d := m.dmem) fun q hq ↦ (hs q (hidx q hq).1).2 (hidx q hq).2]
+
+end NoState
 
 end ProverAsm.Threads.AltLib
