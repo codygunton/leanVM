@@ -73,10 +73,14 @@ def toSa : To where
   stop := .call "malloc" 451
   rsp := 8
   regs := [(.rdi, t24 (.var 0)), (.r14, t24 (.var 0)), (.rbx, .var 0), (.r13, .reg .r13), (.rbp, .reg .rbp), (.r15, .reg .r15)]
+  words := [(0, 800, .bin .sub .W64 (.reg .rcx) (.lit 1))]
   fr := [(800, 808)]
 /-- The bound, and the size is not `0`. -/
 def saD : List (SBool × Bool) := [(.or (.cmp .ult .W64 (.var 0) (.bin .sub .W64 (.reg .rcx) (.lit 1))) (.cmp .eq .W64 (.var 0) (.bin .sub .W64 (.reg .rcx) (.lit 1))), false),
   (.cmp .eq .W64 (.bin .and .W64 (t24 (.var 0)) (t24 (.var 0))) (.lit 0), true)]
+
+/-- The bound on a number of elements, less one: the code compares with it until its end. -/
+abbrev limW : Nat × BitVec 64 := (800, BitVec.ofNat 64 384307168202282325)
 
 /-- **The sums' buffer `suP` is there**, not zero yet (directive `451`). -/
 structure At451 [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (hs hd ho : VecHdr) (tn : Nat → BitVec 64 × BitVec 64) (gs : List (List Nat)) (suP : BitVec 64) (σc : RtState) (st : MachineState) : Prop where
@@ -85,19 +89,20 @@ structure At451 [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) 
   ne : suP ≠ 0
   rbx : reg st.data .rbx = BitVec.ofNat 64 c.n
   r14 : reg st.data .r14 = BitVec.ofNat 64 (24 * c.n)
+  lim : FWs c st.data.dmem [limW]
 
 /-- **All but the last element are zero** (directive `465`). -/
 structure At465 [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (hs hd ho : VecHdr) (tn : Nat → BitVec 64 × BitVec 64) (gs : List (List Nat)) (suP : BitVec 64) (σc : RtState) (st : MachineState) : Prop where
   s : SumS k c lines inP hs hd ho tn gs [(suP, 24 * c.n)] 465 σc st
   rbx : reg st.data .rbx = suP
   r14 : reg st.data .r14 = BitVec.ofNat 64 (24 * c.n)
-  ws : FWs c st.data.dmem [(56, suP), (144, BitVec.ofNat 64 c.n), (152, BitVec.ofNat 64 c.n)]
+  ws : FWs c st.data.dmem [(56, suP), (144, BitVec.ofNat 64 c.n), (152, BitVec.ofNat 64 c.n), limW]
   zero : ∀ i < 24 * c.n - 24, st.data.dmem.get? (suP + BitVec.ofNat 64 i) = some 0
 
 /-- The words of the sums' job, but those that the last steps write. -/
 def sumJ0 (c : OCall) (suP : BitVec 64) : List (Nat × BitVec 64) :=
   [(56, suP), (144, BitVec.ofNat 64 c.n), (272, c.l + BitVec.ofNat 64 104), (280, c.l + BitVec.ofNat 64 512), (288, c.colP), (296, BitVec.ofNat 64 c.col.size), (304, c.l + BitVec.ofNat 64 592), (696, c.l + BitVec.ofNat 64 272),
-    (192, suP), (200, BitVec.ofNat 64 512), (208, BitVec.ofNat 64 c.n)]
+    (192, suP), (200, BitVec.ofNat 64 512), (208, BitVec.ofNat 64 c.n), limW]
 /-- All of them. -/
 def sumJw (c : OCall) (suP : BitVec 64) : List (Nat × BitVec 64) := [(344, c.l + BitVec.ofNat 64 696), (352, c.l + BitVec.ofNat 64 192), (416, c.l + BitVec.ofNat 64 344)] ++ sumJ0 c suP
 
@@ -241,9 +246,13 @@ theorem sum_alloc (L : Lib c S) (hp : Placed code k) (he : OEntry c) (H : At431 
   · dsimp only
     rw [ev_cmp, ev_bin, h24, and_self_ap, ev_lit, cmp_eq_small (by omega) (by decide), decide_eq_false (by omega)]
     exact Bool.false_ne_true
+  have hlim : (Sym.bin .sub .W64 (.reg .rcx) (.lit 1)).eval (VEnv st1.data c.dc [(gotAddr "malloc", 8)] [1] (vals [BitVec.ofNat 64 c.n]) (Host.addrOf (k + 451)).toBitVec) = BitVec.ofNat 64 384307168202282325 := by
+    show BinOp.apply .sub .W64 (reg st1.data .rcx) (BitVec.ofNat 64 1) = _
+    rw [hcx]; decide
   have H2 := W2.call he H1.in_.at_ (ours0 rfl) (l := "malloc") (j := 451) rfl rfl
   refine H2.malloc L hp he W2.reach (n := 24 * c.n) (by rw [W2.regs (.rdi, t24 (.var 0)) (by simp [toSa]), h24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) call450 (v := 8) (by decide) (walkOk.ex okSae) fun st3 σ3 H3 hne K3 hborn hbl hre ↦
-    .done _ (.inl ⟨reg st3.data .rax, σ3, ?_, rfl, hne, (K3.regs .rbx rfl).trans (W2.regs (.rbx, .var 0) (by simp [toSa])), (K3.regs .r14 rfl).trans ((W2.regs (.r14, t24 (.var 0)) (by simp [toSa])).trans h24)⟩)
+    .done _ (.inl ⟨reg st3.data .rax, σ3, ?_, rfl, hne, (K3.regs .rbx rfl).trans (W2.regs (.rbx, .var 0) (by simp [toSa])), (K3.regs .r14 rfl).trans ((W2.regs (.r14, t24 (.var 0)) (by simp [toSa])).trans h24),
+      K3.fw (W2.fws [(800, .bin .sub .W64 (.reg .rcx) (.lit 1), BitVec.ofNat 64 384307168202282325)] (by simp [toSa]) ⟨hlim, trivial⟩)⟩)
   exact H1.keep he (bl' := [(reg st3.data .rax, 24 * c.n)]) (W2.andThen rfl (rs := [.r13, .rbp, .r15]) (by simp [toSa]) (K3.ke [.r13, .rbp, .r15])) (fun _ h ↦ h) H3 fun _ _ _ _ ↦ ⟨id, id⟩
 
 /-- **A call of `memset`** on the first `n` bytes of a block of the run. -/
@@ -281,7 +290,7 @@ theorem sum_zero (L : Lib c S) (hp : Placed code k) (he : OEntry c) (H : At451 k
     omega
   refine H1.memset L he (b := (suP, 24 * c.n)) (n := 24 * c.n - 24) (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))) ((W1.regs (.rdi, .reg .rax) (by simp [toSb])).trans H.rax) (by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega)
     (Nat.sub_le _ _) fun st2 H2 K2 hz ↦ .done _ ⟨?_, (K2.regs .rbx rfl).trans ((W1.regs (.rbx, .reg .rax) (by simp [toSb])).trans H.rax), (K2.regs .r14 rfl).trans ((W1.regs (.r14, .reg .r14) (by simp [toSb])).trans H.r14),
-      K2.fw (W1.fws [(56, .reg .rax, suP), (144, .reg .rbx, BitVec.ofNat 64 c.n), (152, .reg .rbx, BitVec.ofNat 64 c.n)] (by simp [toSb]) ⟨H.rax, H.rbx, H.rbx, trivial⟩), fun i hi ↦ ?_⟩
+      K2.fw ((W1.fws [(56, .reg .rax, suP), (144, .reg .rbx, BitVec.ofNat 64 c.n), (152, .reg .rbx, BitVec.ofNat 64 c.n)] (by simp [toSb]) ⟨H.rax, H.rbx, H.rbx, trivial⟩).append (W1.fwKeep H.lim)), fun i hi ↦ ?_⟩
   · refine H.s.keep he (bl' := [(suP, 24 * c.n)]) (W1.andThen rfl (rs := [.r13, .rbp, .r15]) (by simp [toSb]) (K2.ke [.r13, .rbp, .r15])) (fun _ h ↦ h) H2 fun b hb q hq ↦ ⟨id, fun hq' ↦ ?_⟩
     have hR' : ORun c lines ((suP, 24 * c.n) :: (sumBl c inP hs hd ho tn gs ++ inB inP :: c.mv.taken)) c.sp1 c.pf c.h.proof σc st.data := hR.run
     exact hR'.head_off he hb hq (Nat.lt_of_lt_of_le hq' (Nat.sub_le _ _))
@@ -309,7 +318,7 @@ theorem sum_words (hp : Placed code k) (he : OEntry c) (H : At465 k c lines inP 
     refine ⟨⟨?_, W.regs (.rax, .var 5) (by simp [toSc]), W.regs (.rdx, .lit 0) (by simp [toSc]), (W.regs (.rcx, chS) (by simp [toSc])).trans hch, W.regs (.rbx, .var 0) (by simp [toSc]), ?_, fun i hi ↦ ?_⟩, ?_⟩
     · exact H.s.keep he (bl' := [(suP, 24 * c.n)]) (W.ke (rs := [.r13, .rbp, .r15]) rfl (by simp [toSc])) (fun _ h ↦ h) H1 fun b hb q hq ↦ ⟨id, fun hq' ↦ hR.run.head_off he hb hq (hOurs _ rfl q hq')⟩
     · exact ((W.fwKeep (H.ws.sub (ws' := [(56, suP), (144, BitVec.ofNat 64 c.n)]) (by simp))).append (W.fws [(272, .ptr 0 104, c.l + BitVec.ofNat 64 104), (280, .ptr 0 512, c.l + BitVec.ofNat 64 512), (288, .var 2, c.colP), (296, .var 3, BitVec.ofNat 64 c.col.size),
-        (304, .ptr 0 592, c.l + BitVec.ofNat 64 592), (696, .ptr 0 272, c.l + BitVec.ofNat 64 272), (192, .var 4, suP), (200, chS, BitVec.ofNat 64 512), (208, .var 5, BitVec.ofNat 64 c.n)] (by simp [toSc]) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hch, rfl, trivial⟩))
+        (304, .ptr 0 592, c.l + BitVec.ofNat 64 592), (696, .ptr 0 272, c.l + BitVec.ofNat 64 272), (192, .var 4, suP), (200, chS, BitVec.ofNat 64 512), (208, .var 5, BitVec.ofNat 64 c.n)] (by simp [toSc]) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hch, rfl, trivial⟩)).append (W.fwKeep (H.ws.sub (ws' := [limW]) (by simp)))
     · rcases Nat.lt_or_ge i (24 * c.n - 24) with h | h
       · exact (W.off he hR.run hpB (Sub.refl _) rfl (r := 1) (o := 24 * c.n - 24) (m := 24) rfl (by show 24 * c.n - 24 + 24 ≤ 24 * c.n; omega) (by show i < 24 * c.n; exact hi) (.inl h)).trans (H.zero i h)
       · obtain ⟨t, rfl⟩ : ∃ t, i = 24 * c.n - 24 + t := ⟨i - (24 * c.n - 24), by omega⟩
