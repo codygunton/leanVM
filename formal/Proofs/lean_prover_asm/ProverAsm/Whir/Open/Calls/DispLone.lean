@@ -29,12 +29,13 @@ variable [Host] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool w
   {m0 m1 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own ts : List (BitVec 64 × Nat)} {F n : Nat} {C : SiteC} {c : MachineState} {job : Job} {J Wr : BitVec 64 → Prop}
   {eff : Claim → DataMem → DataMem} {Inv : DataMem → Prop}
 
-/-- **The job's trampoline called by the body**, from the state `c` at its entry, whose return address is pushed below the frame: all tasks as one claim of worker `0`. -/
+/-- **The job's trampoline called by the body**, from the state `c` at its entry, whose return address is pushed below the frame: all tasks as one claim of worker `0`. The job's bytes may
+have the number of the worker, at `cell`. -/
 theorem lone_to (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ' lines' own m1) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n)
     (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 C.vt job.entry) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (L : Lead m0 (F + 8) tb m1 { c.data with regs := m1.regs })
     (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + drainFrame + 8 + F ≤ S) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F)
     (hspec : JobSpecTo (fun _ ↦ False) rt Sd T sc.tbs sc.off job cell Inv J (fun _ _ ↦ True) eff Eq fun _ ↦ []) (hT : 0 < T) (h0 : 0 < job.tasks)
-    (bytes : ∀ q, J q → (FrLow m0 F q ∧ ¬ FrW C (rspOf m0 - BitVec.ofNat 64 F) q) ∨ InRegions own q ∨ InRegions ts q) (wr : ∀ q, Wr q → InRegions own q)
+    (bytes : ∀ q, J q → (FrLow m0 F q ∧ ¬ FrW C (rspOf m0 - BitVec.ofNat 64 F) q) ∨ InRegions own q ∨ InRegions ts q ∨ InRange cell 8 q) (wr : ∀ q, Wr q → InRegions own q)
     (heff : ∀ d q, ¬ Wr q → (eff ⟨0, job.tasks, 0⟩ d).get? q = d.get? q) (hinv : Inv c.data.dmem) (hsp : rspOf c.data = rspOf m0 - BitVec.ofNat 64 (F + 8)) (hdf : c.data.df = false)
     (rdi : reg c.data .rdi = job.data) (rsi : (reg c.data .rsi).toNat = 0) (rdx : (reg c.data .rdx).toNat = job.tasks) (hpc : c.pc = job.entry) :
     Eventually (step1 Host.exe) (fun e ↦ e.pc = retOf c.data ∧ (∀ r, calleeSaved r = true → reg e.data r = reg c.data r) ∧
@@ -49,7 +50,7 @@ theorem lone_to (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKe
   have D1 := lead_rt H h Ro L (by omega) hS48
   have hready : PoolReady σ' T pool wp cell { sc with lines := lines' } c.data.dmem := D1.2.2.1
   obtain ⟨-, rtL, src⟩ := lead_src H h L
-  have hb := fun q hq ↦ lead_byte H h L hF48 hS hfw hro bytes hE q hq
+  have hcell : ∀ q, InRange cell 8 q → PoolByte σ T pool wp cell sc m0 q := fun q hq ↦ .inl (.inr (.inr (.inr (.inl hq))))
   have hsub : (rspOf c.data - BitVec.ofNat 64 Sd).toNat = (rspOf m0).toNat - (F + 8) - Sd := by
     rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hsp, h3]; omega), hsp, h3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   -- The callee's stack.
@@ -64,9 +65,22 @@ theorem lone_to (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKe
   have hm : ∀ q, scratchRet c.data Sd q → (c.data.dmem.get? q).isSome := fun q hq ↦ L.kept q (h.stk_map H (H.stkR.mpr (by have := hst q hq; omega)))
   have hstk : StackOk c.data Sd := by
     refine ⟨by rw [hsp, h3]; omega, by rw [hsp, h3]; omega, fun i hi ↦ hm _ (inRange_lt' hi)⟩
+  -- A byte of the job.
+  have hb : ∀ q, J q → ¬ scratchRet c.data Sd q ∧ OffRt σ' T sc.tbs sc.off lines' q ∧ ¬ RtMem σ' T lines' c.data.dmem q := fun q hq ↦ by
+    by_cases hc : InRange cell 8 q
+    · have tw : ThreadWord sc.tbs 0 q := .inl (by rw [← hready.1.2.2.2.2.1]; exact hc)
+      have r : ¬ RtMem σ' T lines' c.data.dmem q := fun hx ↦ src hx (hcell q hc)
+      obtain ⟨-, -, -, -, -, k, -⟩ := hready.1.2.2.2.1 0 hT
+      exact ⟨fun hx ↦ (lead_off H h Ro (by omega) hS48 (hmine q hx)).1 (hcell q hc), ⟨(k q tw).2.1, (hready.2.1 0 hT).2 q tw, fun i hi hx ↦ hx.elim ((k q tw).2.2 i hi) fun hx ↦ r (.inr (.inr ⟨i, hi, hx⟩))⟩, r⟩
+    · have b := lead_byte (J := fun q ↦ J q ∧ ¬ InRange cell 8 q) H h L hF48 hS hfw hro (fun q hq ↦ (bytes q hq.1).imp_right (Or.imp_right fun h ↦ h.resolve_right hq.2)) hE q ⟨hq, hc⟩
+      refine ⟨fun hx ↦ b.stack (by rw [h2]; have := hst q hx; omega), b.off, fun hx ↦ ?_⟩
+      rcases hx with hx | hx | ⟨i, hi, hx⟩
+      · exact b.off.1 hx
+      · exact not_none_of_some b.mapped hx
+      · exact b.off.2.2 i hi (.inr hx)
   have hpre : JobPre rt Sd T sc.tbs sc.off job cell Inv J (fun _ _ ↦ True) (fun _ ↦ []) ⟨0, job.tasks, 0⟩ σ' lines' c.data := by
-    refine ⟨⟨rdi, rsi, rdx, hstk, by rw [hsp, h3]; omega, fun q hq hj ↦ (hb q hj).stack (by rw [h2]; have := hst q hq; omega), hready.1.2.2.1, hinv, trivial, hdf⟩, ⟨fun _ hb ↦ (nomatch hb), fun _ hb ↦ (nomatch hb)⟩, D1.1,
-      hready.1.2.2.2.1, fun q hq ↦ hq.elim (fun hq ↦ (hb q hq).off) fun hq ↦ ?_⟩
+    refine ⟨⟨rdi, rsi, rdx, hstk, by rw [hsp, h3]; omega, fun q hq hj ↦ (hb q hj).1 hq, hready.1.2.2.1, hinv, trivial, hdf⟩, ⟨fun _ hb ↦ (nomatch hb), fun _ hb ↦ (nomatch hb)⟩, D1.1,
+      hready.1.2.2.2.1, fun q hq ↦ hq.elim (fun hq ↦ (hb q hq).2.1) fun hq ↦ ?_⟩
     have t := lead_off H h Ro (by omega) hS48 (hmine q hq)
     exact ⟨fun hx ↦ t.2.1 (.inl hx), t.2.2, fun i hi hx ↦ hx.elim (fun hx ↦ t.1 (.inr (.inr ⟨i, hi, hx⟩))) fun hx ↦ t.2.1 (.inr (.inr ⟨i, hi, hx⟩))⟩
   have hrun := hspec hready.2.1 ⟨0, job.tasks, 0⟩ ⟨h0, Nat.le_refl _, hT⟩ σ' lines' c.data hpre
@@ -105,13 +119,7 @@ theorem lone_to (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : CallKe
     · exact a1 (.inr (.inl hx))
     · exact a1 (.inr (.inr (.inl hx)))
     · exact a1 (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hx⟩)))))
-  · have b := hb q hq
-    rcases hx with hx | ⟨hx, -⟩
-    · exact b.stack (by rw [h2]; have := hst q (hsc q hx); omega)
-    · rcases hx with hx | hx | ⟨i, hi, hx⟩
-      · exact b.off.1 hx
-      · exact not_none_of_some b.mapped hx
-      · exact b.off.2.2 i hi (.inr hx)
+  · exact hx.elim (fun hx ↦ (hb q hq).1 (hsc q hx)) fun hx ↦ (hb q hq).2.2 hx.1
 
 #guard_axioms lone_to
 
