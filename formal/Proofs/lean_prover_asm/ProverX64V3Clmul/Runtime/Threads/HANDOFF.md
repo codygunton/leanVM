@@ -2783,7 +2783,7 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `onceWaiterWaits` at the second thread's entry, and its futex wait). Left: `onceWaiterResumes`' premises at a return
     of that wait (needs `ErrnoLocationSpec (wrt 64)` on hostS: `LibcWitness/Pinned/Entropy.errno_spec`, and the return
     state u from `WaitReady`), `dlogOnceAcquire`'s (TABLE on the joint layout), then `once_mem`/`once_buf`.
-- **Worker `ThreadStart38`**:
+- **Worker `ThreadStart38`** (second entry):
   - Example (b) C12.15, second part, a-thstart b0a7a15741: `OnceWaitTwo.resumes_two` (the second thread's execution
     from its entry reaches the wait; the first makes the word COMPLETE, the wait returns at `wakeRet`; all premises of
     `onceWaiterResumes` there, `__errno_location` by `errno_spec` on the joint host; it returns), `entryOk_word`.
@@ -2813,11 +2813,47 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `once_mem` (the Woken clauses for index `num` on any other thread's view, at i's moves) and `once_buf`. Others'
     writes: `KeepOn` keeps StartKept (the record is in it) on i's view; that is enough, because the Once word never
     sits in i's buffer, and after the xchgl the handle is not in it either.
-  - Step 3 (HostImage at the recorded host) is on worktree `a-hostimg` (rebuild2-rc 2b7dda3d21, plus HostImage.lean
+  - Step 3 (HostImage at the recorded host): per Main 2 Jan, redo it on a fresh worktree of
+    `prover-fv/worker/a/rebuild2-gen`'s tip (3859584185, the generator fixed), once RebuildGen says P03Rec/Library
+    is green. HostImage.lean imports it. The old worktree is `a-hostimg` (rebuild2-rc 2b7dda3d21, plus HostImage.lean
     and its glob from a-hostsecs, not the foreign P03 copies). P02Cert/P03Rec are generated there by
     `scripts/p03record/build.sh --generate-only` (log `~/prover-fv/logs/a-hostimg-gen.log`). Build +ProverAsm.P03.HostImage
     only after RebuildSix confirms P03/Stub and Runtime/Threads are green there, and after Main says go. Push as the new
     branch `prover-fv/worker/a/hostimg-rec`, and tell agent://611611/RebuildSix to merge it.
+- **Worker `ThreadStart39`** (a-thstart, on fe5ab5ec90; built normally, no sorry, no new warning):
+  - Steps (1)–(4) of the list above, and most of (5), are done:
+    (1) `Stage23.rec_off`. It needs a new premise, `hrs`: the record lies off the thread's stack. No existing
+    premise gives it.
+    (2) `once31_run` is read-only (`Walks.sym_walk once31` has ro region 0). `hd_once` takes `hFW` over `StartWrO`
+    and no longer takes `hca`.
+    (3) `Theorem.stages_adv` (stages 0–22 for any F off `StartWrO`) and `Safe.stages_upto` (the stages below J
+    advance → RunsOk, EndBy, or a position at a stage ≥ J).
+    (4) `Start/OnceWalksR.lean` and `Start/OnceSegsR.lean` hold Once::call's walks, cut at the `lock cmpxchgl` (30)
+    and the `xchgl` (78), plus the one-step lemmas `cx_step` and `xg_step`. `iHead3R_run` and `Stage23Init.srW_upto`
+    (a walk within any `Wr₀ ⊆ StartWr` off F) are new; `init_in` and `init_out` take `hFWO` over StartWrO.
+    (5) `Start/OnceMem.lean` holds the helpers and the trace. Helpers: `lock_upto` (a drained step, with the
+    `Keeps (F₂ ∧ ¬own)` of its StepAt and the wait's rely), `stepP_one`, `flush_xchg_at`, `dtors_step`, `count_lock`,
+    `view_kept`, `pre_span`/`post_span`. The trace: `RecPre` (the Once word not 0 on memory), `RecPost` (0 on memory,
+    the handle tp, i's buffer naming no record byte), and `OnceTrace n M` (pre up to some x, post after it).
+    `Start/OncePath.lean` `once_phased`: `once_body` in three runs, with F₁ ⊇ F ∪ RecW from n, then F ∪ once
+    re-anchored after the cmpxchgl, then F₁ re-anchored after the xchgl. It gives `OnceTrace n M`, or the thread at
+    initialize's 17 with once_body's facts, the trace up to the xchgl and the record after it (Quiet F n c, BufIn c,
+    and the view at c has once 0 and handle tp).
+  - **Left, in order**:
+    (a) Restate once_phased's conclusion with `c = x + 1`. Extract `trace_pre` (RunsOk within F₁ from n →
+    OnceTrace) and `trace_post` (the c-facts plus Quiet F₁ c M → OnceTrace with x := c - 1), and use them in
+    doneA/doneC.
+    (b) `init_phased`: hd_init's body with F₁, with `init_in` → `once_phased` → `init_out` (anchor c), and the same
+    hso/f3 facts.
+    (c) `trace23`: adv_atHd12 with F₁ (Guard from `Guard.of_all (KeepOn.anti hF1 hk) hLg`), with init_phased in
+    place of hd_init and hd_back anchored at c. Its conclusion is OnceTrace n M ∨ (m5 ≤ M ∧ OnceTrace n m5 ∧ the
+    EndBy shape at m5). Post on [c, m5] comes from post_span with hd_back's Quiet F₁.
+    (d) `once_trace`: start_safe's preamble with F' = F ∨ RecW (`hFWO'` by rec_off; the .anti lemmas in OnceMem),
+    `stages_adv`, then stages_upto with J = 23 or trace23. RunsOk/EndBy before 23 gives RecPre on [n, M] by
+    pre_span: the Once word is 3 at the start. Stage 0 has it on the view.
+    (e) `once_mem` and `once_buf` from OnceTrace. Premises: start_safe's, plus hrs, hb0 (i's buffer at n names no
+    RecW byte) and hend (no StartEnd before M, so that the end at m5 forces m5 = M).
+    `once_body`/`hd_init` duplicate once_phased/init_phased. Remove them once start_safe can take hrs and hb0.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
