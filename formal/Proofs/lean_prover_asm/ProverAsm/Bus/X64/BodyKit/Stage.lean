@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 
 - `quiet_walk`: from a template with the frame and any other regions, for leaves that write the frame alone (`QuietLeaf`).
 - `quiet_transcript`: the transcript across such a walk. `opens_live`: the openings' blocks, which the frame does not hold, are live at each cut.
-- `refused_lib`, `refused_sub`: a refused allocation of the code, or of a function that it calls.
+- `refused_of`, `refused_sub`: a refused allocation of the code, or of a function that it calls.
 -/
 
 namespace ProverAsm.Bus.X64.BodyKit
@@ -66,7 +66,7 @@ theorem frOf_map (lim : List (Nat × Nat)) : frOf (lim.map fun r ↦ (0, r.1 + 8
 /-- **A walk whose leaves write the frame alone.** At each leaf: what the cut keeps, the frame but for the leaf's ranges, and all memory off the stack as before. -/
 theorem quiet_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st.data) {code : List Directive} (hpl : Placed code k)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 :: rs) (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r)
-    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
+    (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
     (hwords : ∀ w ∈ A.words, ByteWord st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)))
     (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
     (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
@@ -112,6 +112,11 @@ theorem opens_live (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) {os : 
   refine h.run.2.1 b (hl b hb) (fun hx ↦ ?_) fun hx ↦ H.rw_blocks ⟨b, hr b hb, hq⟩ ⟨b, hx, hq⟩
   obtain ⟨i, hi, e⟩ := List.mem_map.mp hx
   exact (H.rw_rt ⟨b, hr b hb, hq⟩).2 (.inr (.inr ⟨i, List.mem_range.mp hi, by rw [e]; exact hq⟩))
+
+/-- **A refused allocation of the code `F`**: the library call at directive `i` of the allocation `l` answered a refusal, and the run is at the stop's entry. -/
+theorem refused_of {F : List Directive} {i : Nat} {l f : Label} {fails : BitVec 64 → Prop} (hm : ((callsIn F 0 F.length).contains (i, some l)) = true) (hl : allocOf.lookup l = some (f, fails))
+    (hx : RefusedExit st) (ha : AnsweredVia s0 f (Host.addrOf (k + (i + 1))) fails (fun _ _ ↦ True) st) : StageStop (stageOf F k 0 F.length) s0 st :=
+  .lib (c := ⟨f, Host.addrOf (k + (i + 1)), fails, RefusedExit, fun _ _ ↦ True⟩) (List.mem_filterMap.mpr ⟨(i, l), List.mem_map.mpr ⟨(i, some l), List.contains_iff_mem.mp hm, rfl⟩, by simp only [hl, Option.map_some]⟩) hx ha
 
 /-- A refused allocation inside a function that the code `F` calls. -/
 theorem refused_sub {F : List Directive} {l : Label} {c : MachineState} (hm : (((callsIn F 0 F.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).contains l = true) (hr : Reaches s0 c)
