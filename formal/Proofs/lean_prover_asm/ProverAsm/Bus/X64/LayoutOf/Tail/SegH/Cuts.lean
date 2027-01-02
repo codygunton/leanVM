@@ -211,7 +211,7 @@ noncomputable def toCall (ns : List Nat) (A B : Cut2) (l : Label) (rs : List (Re
 def newS (A B : Cut2) (j : Nat) (lf : Leaf) : Bool :=
   match lf.stop with
   | .call l i => decide (l = ProverAsm.Runtime.handleAllocErrorLabel ∧ i = A.ret) &&
-      lf.conds.any (fun c ↦ decide (c = ((liveC j).1, true)))
+      lf.conds.any fun c ↦ decide (c = ((liveC j).1, true))
   | .at i => decide (i = B.i) && lf.conds.any (fun c ↦ decide (c = liveC j)) &&
       edgeOkF 18 [] A B A.rs.length lf.S A.dirty && edgeCk 912 8 [1] A B [] A.rs.length A.dirty
   | _ => false

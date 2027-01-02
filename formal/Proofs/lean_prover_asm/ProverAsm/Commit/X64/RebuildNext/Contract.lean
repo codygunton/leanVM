@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Whir.Layout
 public import ProverAsm.Model.Ntt.Drivers.Rebuild
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # `Rebuild::new`'s iterator: `next`'s contract
@@ -149,14 +150,14 @@ def NextSome [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m m'
     UsizeAt m'.dmem a.it (off a.p (8 * r)).toNat ∧ UsizeAt m'.dmem (off a.it 8) (a.subs.length - r) ∧
     UsizeAt m'.dmem a.pn (a.n0 + r) ∧ UsizesAt m'.dmem q ((a.subs.take r).map (· % 2 ^ a.g))
 
-/-- `next`'s return. -/
+/-- `next`'s return; it maps no byte of the hole. -/
 def NextPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : NextArgs) (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ((a.subs = [] ∧ NextNone rt S σ a m m') ∨
+  m'.df = false ∧ HoleKept m m' ∧ ((a.subs = [] ∧ NextNone rt S σ a m m') ∨
     ∃ r σ' q, NextSome rt S σ a m m' r σ' q)
 
-/-- **`next`'s contract**: a run may stop only at a stop entry (`malloc` gives no block). -/
+/-- **`next`'s contract**: a run may stop only at a failed allocation. -/
 def NextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ a, SpecOrStop (Kraken.label! nextLabel) (NextPre rt S σ a) (NextPost rt S σ a)
+  ∀ σ a, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! nextLabel) (NextPre rt S σ a) (NextPost rt S σ a)
 
 end
 

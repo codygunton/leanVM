@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {s0 : MachineState} {E Stp : MachineState → Prop}
 
 /-- **After `grow_one`** (`c632`, `c699`), the push's cut (`c605`, `c673`): `PGp` kept, the entry
 `101 + 24 · 102` (ghost `74`). -/
@@ -109,15 +109,15 @@ theorem grow_push (he : Entry c) {t : Nat} {A B : Cut2} {g : Nat → BitVec 64}
   exact ⟨hk2, hp2, j, gs, hgd2, hj, by rw [hkeep 73 (by decide)]; exact h73,
     by rw [hkeep 71 (by decide)]; exact h71, by rw [hkeep 100 (by decide)]; exact hcap⟩
 
-/-- **From table `0`'s groups' loop** (`c616`): the slice's bounds' panic, or the push's cut
+/-- **From table `0`'s groups' loop** (`c616`): the slice's bounds check passes, to the push's cut
 (`c605`), directly or through `grow_one` (`c632`), the slots left fewer. -/
 theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ GrowEnd E st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat) st := by
-  obtain ⟨r0, r3, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w616_ok
+  obtain ⟨-, -, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w616_ok
   obtain ⟨b1, s1, b2, s2, b4, s4, b5, s5, n2, n5⟩ := w616_regs
   have hE : OnEntry c616 := ⟨rfl, rfl⟩
   obtain ⟨-, hpr, j, gs, -, hj, h71⟩ := hA.p
@@ -135,7 +135,7 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
   -- After `grow_one`: the push's cut, the slots left as at the call.
   have hgrow : ∀ {S : SState} {r : Reg64} {st1 : MachineState}, Match (c616.envAt k g st.data) S
       st1.data → Stop.Ok (c616.envAt k g st.data) k st1
-        (.call ProverAsm.Runtime.X64.GrowOneKg.growOneSym c632.i) →
+        (.call ProverAsm.Runtime.X64.GrowOneKg.growOneSym c632.i) → Reaches st st1 →
       writesWithin S limMu = true → S.reg .rsp = some (.ptr 0 8) →
       S.reg .rdi = some (.ptr 0 104) → (∀ t < 16, findWrite 0 (104 + t) S.mem = none) →
       callOk2 (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] c616 c632 8 S lim0
@@ -146,12 +146,12 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
         (regOf S .rbp).eval (c616.envAt k g st.data) = BitVec.ofNat 64 (grpSize n) ∧
         (regOf S r).eval (c616.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n)) →
       g 102 = g 100 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ GrowEnd E st st' ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat)
         st1 := by
-    intro S r st1 hm hpc hWm hrsp hrdi hnw hok hcv hsz hfull
-    refine (grow_step (B := c632) he hgo (t := 0) (by decide) hA hE (by decide) (by decide) hm hpc
-      hWm hrsp hrdi hnw hok hcv rfl rfl rfl hsz hfull).bind fun st2 h ↦ ?_
+    intro S r st1 hm hpc hr1 hWm hrsp hrdi hnw hok hcv hsz hfull
+    refine (eventually_reaches (grow_step (B := c632) he hgo (t := 0) (by decide) hA hE (by decide) (by decide) hm hpc
+      hWm hrsp hrdi hnw hok hcv rfl rfl rfl hsz hfull)).bind fun st2 ⟨h, hr2⟩ ↦ ?_
     rcases h with ⟨g', hB, h71'⟩ | h
     · obtain ⟨w0, w0'⟩ := w632_ok
       refine At2.walk hp hB w632s ⟨trivial, trivial⟩
@@ -161,36 +161,37 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
       show (g' 71).toNat < _
       rw [h71']
       exact hdec hsz
-    · exact .done _ (.inl h)
-  refine At2.walk hp hA w616s ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    · exact .done _ (.inl ⟨st1, hr1, hpc.1, hr2, h⟩)
+  have hsp := split_eval (env := c616.envAt k g st.data) h71 (by omega) hn64
+  refine walkReach hp hA w616s ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ _ ↦ absurd (hc.1.symm.trans hsp.1) (by decide),
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨_, hc, _⟩ _ ↦ absurd (hc.1.symm.trans (hsp.2 hc.2.1)) (by decide),
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_, trivial⟩
   · have hsz := grp_sz (env := c616.envAt k g st.data) b1 s1 (.inl ⟨rfl, rfl, hc.2.2.1⟩)
     exact .done _ (.inr ⟨_, loop_push (B := c605) he (t := 0) (by decide) hA hE hm hpc w1 wm1 e616_605S1
       e616_605S1_cov rfl rfl rfl rfl hsz (var_ne_of_cond (not_eval_true hc.1)),
       by rw [h71S]; exact hdec hsz⟩)
-  · exact hgrow hm hpc wm2 rsp2 rdi2 n2 e616_632S2 e616_632S2_cov
+  · exact hgrow hm hpc r wm2 rsp2 rdi2 n2 e616_632S2 e616_632S2_cov
       (grp_sz (env := c616.envAt k g st.data) b2 s2 (.inl ⟨rfl, rfl, hc.2.2.1⟩))
       (var_eq_of_cond (not_eval_false hc.1))
   · have hsz := grp_sz (env := c616.envAt k g st.data) b4 s4 (.inr ⟨rfl, rfl, hc.2.2.1⟩)
     exact .done _ (.inr ⟨_, loop_push (B := c605) he (t := 0) (by decide) hA hE hm hpc w4 wm4 e616_605S4
       e616_605S4_cov rfl rfl rfl rfl hsz (var_ne_of_cond (not_eval_true hc.1)),
       by rw [h71S]; exact hdec hsz⟩)
-  · exact hgrow hm hpc wm5 rsp5 rdi5 n5 e616_632S5 e616_632S5_cov
+  · exact hgrow hm hpc r wm5 rsp5 rdi5 n5 e616_632S5 e616_632S5_cov
       (grp_sz (env := c616.envAt k g st.data) b5 s5 (.inr ⟨rfl, rfl, hc.2.2.1⟩))
       (var_eq_of_cond (not_eval_false hc.1))
 
-/-- **From table `1`'s groups' loop** (`c684`): the slice's bounds' panic, or the push's cut
+/-- **From table `1`'s groups' loop** (`c684`): the slice's bounds check passes, to the push's cut
 (`c673`), directly or through `grow_one` (`c699`), the slots left fewer. -/
 theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ GrowEnd E st st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat) st := by
-  obtain ⟨r0, r3, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w684_ok
+  obtain ⟨-, -, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w684_ok
   obtain ⟨b1, s1, b2, s2, b4, s4, b5, s5, n2, n5⟩ := w684_regs
   have hE : OnEntry c684 := ⟨rfl, rfl⟩
   obtain ⟨-, hpr, j, gs, -, hj, h71⟩ := hA.p
@@ -206,7 +207,7 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
       (gOf (σgrp S r) env 71) = (regOf S r).eval env := gOf_get (by simp [σgrp])
   have hgrow : ∀ {S : SState} {r : Reg64} {st1 : MachineState}, Match (c684.envAt k g st.data) S
       st1.data → Stop.Ok (c684.envAt k g st.data) k st1
-        (.call ProverAsm.Runtime.X64.GrowOneKg.growOneSym c699.i) →
+        (.call ProverAsm.Runtime.X64.GrowOneKg.growOneSym c699.i) → Reaches st st1 →
       writesWithin S limMu = true → S.reg .rsp = some (.ptr 0 8) →
       S.reg .rdi = some (.ptr 0 104) → (∀ t < 16, findWrite 0 (104 + t) S.mem = none) →
       callOk2 (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] c684 c699 8 S lim0
@@ -217,12 +218,12 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
         (regOf S .rbp).eval (c684.envAt k g st.data) = BitVec.ofNat 64 (grpSize n) ∧
         (regOf S r).eval (c684.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n)) →
       g 102 = g 100 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1 Host.exe) (fun st' ↦ GrowEnd E st st' ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat)
         st1 := by
-    intro S r st1 hm hpc hWm hrsp hrdi hnw hok hcv hsz hfull
-    refine (grow_step (B := c699) he hgo (t := 1) (by decide) hA hE (by decide) (by decide) hm hpc
-      hWm hrsp hrdi hnw hok hcv rfl rfl rfl hsz hfull).bind fun st2 h ↦ ?_
+    intro S r st1 hm hpc hr1 hWm hrsp hrdi hnw hok hcv hsz hfull
+    refine (eventually_reaches (grow_step (B := c699) he hgo (t := 1) (by decide) hA hE (by decide) (by decide) hm hpc
+      hWm hrsp hrdi hnw hok hcv rfl rfl rfl hsz hfull)).bind fun st2 ⟨h, hr2⟩ ↦ ?_
     rcases h with ⟨g', hB, h71'⟩ | h
     · obtain ⟨w0, w0'⟩ := w699_ok
       refine At2.walk hp hB w699s ⟨trivial, trivial⟩
@@ -232,40 +233,41 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
       show (g' 71).toNat < _
       rw [h71']
       exact hdec hsz
-    · exact .done _ (.inl h)
-  refine At2.walk hp hA w684s ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_,
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r3 (by decide) hpc).mono fun _ h ↦ .inl h,
-      fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    · exact .done _ (.inl ⟨st1, hr1, hpc.1, hr2, h⟩)
+  have hsp := split_eval (env := c684.envAt k g st.data) h71 (by omega) hn64
+  refine walkReach hp hA w684s ⟨trivial, trivial, rfl, trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ _ ↦ absurd (hc.1.symm.trans hsp.1) (by decide),
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_,
+      fun st' ⟨_, hc, _⟩ _ ↦ absurd (hc.1.symm.trans (hsp.2 hc.2.1)) (by decide),
+      fun st' ⟨hm, hc, hpc⟩ r ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ r ↦ ?_, trivial⟩
   · have hsz := grp_sz (env := c684.envAt k g st.data) b1 s1 (.inl ⟨rfl, rfl, hc.2.2.1⟩)
     exact .done _ (.inr ⟨_, loop_push (B := c673) he (t := 1) (by decide) hA hE hm hpc w1 wm1
       e684_673S1 e684_673S1_cov rfl rfl rfl rfl hsz (var_ne_of_cond (not_eval_true hc.1)),
       by rw [h71S]; exact hdec hsz⟩)
-  · exact hgrow hm hpc wm2 rsp2 rdi2 n2 e684_699S2 e684_699S2_cov
+  · exact hgrow hm hpc r wm2 rsp2 rdi2 n2 e684_699S2 e684_699S2_cov
       (grp_sz (env := c684.envAt k g st.data) b2 s2 (.inl ⟨rfl, rfl, hc.2.2.1⟩))
       (var_eq_of_cond (not_eval_false hc.1))
   · have hsz := grp_sz (env := c684.envAt k g st.data) b4 s4 (.inr ⟨rfl, rfl, hc.2.2.1⟩)
     exact .done _ (.inr ⟨_, loop_push (B := c673) he (t := 1) (by decide) hA hE hm hpc w4 wm4
       e684_673S4 e684_673S4_cov rfl rfl rfl rfl hsz (var_ne_of_cond (not_eval_true hc.1)),
       by rw [h71S]; exact hdec hsz⟩)
-  · exact hgrow hm hpc wm5 rsp5 rdi5 n5 e684_699S5 e684_699S5_cov
+  · exact hgrow hm hpc r wm5 rsp5 rdi5 n5 e684_699S5 e684_699S5_cov
       (grp_sz (env := c684.envAt k g st.data) b5 s5 (.inr ⟨rfl, rfl, hc.2.2.1⟩))
       (var_eq_of_cond (not_eval_false hc.1))
 
 /-- Where the groups' loops lead: a stop, or the groups built. -/
-abbrev ExitG (c : Call) (k : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st (rtRel (RelC c))
+abbrev ExitG (Stp : MachineState → Prop) (c : Call) (k : Nat) (st : MachineState) : Prop :=
+  Stp st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st (rtRel (RelC c))
 
 /-- **Table `1`'s groups' loop** (`c684`), the slots left (ghost `71`) at most `n`. -/
-theorem G1_le (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) (n : Nat) :
-    ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 71).toNat ≤ n →
+theorem G1_le (F : ScanEnds k s0 E Stp) (hp : Placed WitnessProve.code k) (he : Entry c)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) (n : Nat) :
+    ∀ {g : Nat → BitVec 64} {st : MachineState}, Reaches s0 st → (g 71).toNat ≤ n →
       At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (ExitG c k) st := by
+      Eventually (step1 Host.exe) (ExitG Stp c k) st := by
   induction n with
   | zero =>
-    intro g st hn hA
+    intro g st r0 hn hA
     obtain ⟨-, -, j, gs, -, hj, h71⟩ := hA.p
     have hlt := (hA.p.prior 1 (by decide)).le
     have : (slotsM c 1).length - j < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _)
@@ -273,32 +275,32 @@ theorem G1_le (hp : Placed WitnessProve.code k) (he : Entry c)
     rw [h71, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this] at hn
     omega
   | succ n ih =>
-    intro g st hn hA
-    refine (c684_step hp he hgo hA).bind fun st1 h ↦ ?_
+    intro g st r0 hn hA
+    refine (eventually_reaches (c684_step hp he hgo hA)).bind fun st1 ⟨h, r1⟩ ↦ ?_
     rcases h with h | ⟨g1, hB, hlt⟩
-    · exact .done _ (.inl h)
-    refine (c673_step hp he hB).bind fun st2 h ↦ ?_
+    · exact .done _ (.inl (F.grow (h.pre r0)))
+    refine (eventually_reaches (c673_step hp he hB)).bind fun st2 ⟨h, r2⟩ ↦ ?_
     rcases h with h | ⟨g2, hC, h71⟩
     · exact .done _ (.inr h)
-    exact ih (by rw [h71]; omega) hC
+    exact ih ((r0.trans r1).trans r2) (by rw [h71]; omega) hC
 
 /-- **Table `1`'s groups' loop** (`c684`): a stop, or the groups built (`c702`). -/
-theorem G1 (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
-    {g : Nat → BitVec 64} {st : MachineState}
+theorem G1 (F : ScanEnds k s0 E Stp) (hp : Placed WitnessProve.code k) (he : Entry c)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
+    {g : Nat → BitVec 64} {st : MachineState} (r0 : Reaches s0 st)
     (hA : At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (ExitG c k) st :=
-  G1_le hp he hgo _ le_rfl hA
+    Eventually (step1 Host.exe) (ExitG Stp c k) st :=
+  G1_le F hp he hgo _ r0 le_rfl hA
 
 /-- **Table `0`'s groups' loop** (`c616`), the slots left at most `n`. -/
-theorem G0_le (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) (n : Nat) :
-    ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 71).toNat ≤ n →
+theorem G0_le (F : ScanEnds k s0 E Stp) (hp : Placed WitnessProve.code k) (he : Entry c)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) (n : Nat) :
+    ∀ {g : Nat → BitVec 64} {st : MachineState}, Reaches s0 st → (g 71).toNat ≤ n →
       At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (ExitG c k) st := by
+      Eventually (step1 Host.exe) (ExitG Stp c k) st := by
   induction n with
   | zero =>
-    intro g st hn hA
+    intro g st r0 hn hA
     obtain ⟨-, -, j, gs, -, hj, h71⟩ := hA.p
     have hlt := (hA.p.prior 0 (by decide)).le
     have : (slotsM c 0).length - j < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _)
@@ -306,24 +308,24 @@ theorem G0_le (hp : Placed WitnessProve.code k) (he : Entry c)
     rw [h71, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this] at hn
     omega
   | succ n ih =>
-    intro g st hn hA
-    refine (c616_step hp he hgo hA).bind fun st1 h ↦ ?_
+    intro g st r0 hn hA
+    refine (eventually_reaches (c616_step hp he hgo hA)).bind fun st1 ⟨h, r1⟩ ↦ ?_
     rcases h with h | ⟨g1, hB, hlt⟩
-    · exact .done _ (.inl h)
-    refine (c605_step hp he hB).bind fun st2 h ↦ ?_
+    · exact .done _ (.inl (F.grow (h.pre r0)))
+    refine (eventually_reaches (c605_step hp he hB)).bind fun st2 ⟨h, r2⟩ ↦ ?_
     rcases h with h | ⟨g2, hC⟩ | ⟨g2, hC, h71⟩
     · exact .done _ (.inr h)
-    · exact G1 hp he hgo hC
-    exact ih (by rw [h71]; omega) hC
+    · exact G1 F hp he hgo ((r0.trans r1).trans r2) hC
+    exact ih ((r0.trans r1).trans r2) (by rw [h71]; omega) hC
 
 /-- **Table `0`'s groups' loop** (`c616`): a stop, or the groups built (`c702`), through table
 `1`'s. -/
-theorem G0 (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
-    {g : Nat → BitVec 64} {st : MachineState}
+theorem G0 (F : ScanEnds k s0 E Stp) (hp : Placed WitnessProve.code k) (he : Entry c)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
+    {g : Nat → BitVec 64} {st : MachineState} (r0 : Reaches s0 st)
     (hA : At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (ExitG c k) st :=
-  G0_le hp he hgo _ le_rfl hA
+    Eventually (step1 Host.exe) (ExitG Stp c k) st :=
+  G0_le F hp he hgo _ r0 le_rfl hA
 
 end
 

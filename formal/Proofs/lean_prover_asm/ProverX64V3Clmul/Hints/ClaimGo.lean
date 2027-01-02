@@ -43,7 +43,7 @@ theorem ClaimTable.goAt (rt : Runtime) {entry : Int64} {P stop : MachineState �
     (hst : ∀ s st : MachineState, st.pc = s.pc → st.data.regs = s.data.regs → P s → stop st)
     (hgot : ∀ l ∈ runtimeSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
-    (hF : ∀ b ∈ F, Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hF : ∀ b ∈ F, Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ GBase S R W (tableCellZ Z).B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2)
     {Fact : List Region → DataMem → Prop}
     (hrun : ∀ (g : DataMem) (σ : RtState), RtAt (ghostRt rt S tb R W (tableCellZ Z).B m) σ g → σ.live = F → DlogTableAt σ g none →
@@ -83,7 +83,7 @@ theorem ClaimTable.goAt (rt : Runtime) {entry : Int64} {P stop : MachineState �
 theorem ClaimTable.go (rt : Runtime) {entry : Int64} {stop : MachineState → Prop} (h : ClaimTable F S R W Z m m.dmem) (hst : ∀ st, AtAllocFailure st → stop st)
     (hgot : ∀ l ∈ runtimeSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
-    (hF : ∀ b ∈ F, Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hF : ∀ b ∈ F, Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ GBase S R W (tableCellZ Z).B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2)
     {Fact : List Region → DataMem → Prop}
     (hrun : ∀ (g : DataMem) (σ : RtState), RtAt (ghostRt rt S tb R W (tableCellZ Z).B m) σ g → σ.live = F → DlogTableAt σ g none →

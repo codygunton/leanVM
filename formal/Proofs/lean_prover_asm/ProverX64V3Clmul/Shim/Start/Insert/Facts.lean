@@ -135,7 +135,7 @@ theorem Facts.geo (he : Facts c) :
   obtain ⟨hl, -, hnw⟩ := he.blk
   have hlt := (he.liveApart.2.2 _ hl).2.2.2.1
   unfold NoWrap at hnw
-  refine ⟨?_, hnw, hlt⟩
+  refine ⟨?_, hnw, Nat.lt_trans hlt (by decide)⟩
   have h32 : 32 * (c.M + 1) < 2 ^ 64 := by simp only [Ctx.blkN] at hlt; omega
   have hsub : c.blkB.toNat = (2 ^ 64 - 32 * (c.M + 1) + c.ctrl.toNat) % 2 ^ 64 := by
     simp only [Ctx.blkB]

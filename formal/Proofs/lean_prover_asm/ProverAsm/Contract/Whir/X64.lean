@@ -583,7 +583,7 @@ call's alignment), the direction flag clear; its read-only data at its labels (`
 write, and apart from the result it writes; the result's 24 bytes at RDI; the rows at RSI, RDX;
 `width > 0` in RCX, its double below `2^64` (the code computes `2 * width` in 64 bits for
 `rows.chunks(2 * width)`; the caller `fold` (`whir_lanes.rs`) discharges it, its slice `a` of at
-least `2 · n_terms` scalars being in a live block of fewer than `2^63` bytes: `LiveMapped`,
+least `2 · n_terms` scalars being in a live block of fewer than `2^61` bytes: `LiveMapped`,
 `Contract.Bus.Bounds.lt_of_live`); the challenge at R8. The regions are apart, off the stack, none of the
 runtime's. -/
 def FoldRowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)

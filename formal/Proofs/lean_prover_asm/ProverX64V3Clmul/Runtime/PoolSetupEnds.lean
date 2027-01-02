@@ -8,16 +8,16 @@ public meta import ProverX64V3Clmul.Runtime.BodyOff
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure02
 
 /-!
-# `POOL`'s setup ends at its return, at a failed allocation or at a refused thread, and at no other stop entry (x86-64)
+# `POOL`'s setup ends at its return, at a failed allocation, at a refused thread or at `abort`, and at no other stop entry (x86-64)
 
 The trusted contract `PoolInitSpec` lets the setup stop at each of the 42 entries of `stopEntries`. `poolInitIn_room` names its ends. Here:
 
 - **`ProcessorsFew s0`**: in no state of a possible run from `s0` does `TOPOLOGY` hold `2 ^ 56` threads or more. It gives `FewThreads`;
 - **`AttrsTaken s0`**: in no possible run from `s0` does the C library refuse to make or to destroy a thread's attributes, or refuse a stack size with another error than `EINVAL`;
-- **`PoolSetupEnd`**: a failed allocation, a refused thread with the refused call, or an end of a new thread's own start, in `W`;
+- **`PoolSetupEnd`**: a failed allocation, a refused thread with the refused call, an end of a new thread's own start, in `W`, or no memory for a destructor's record;
 - **`poolSetup_ends`**: with the two premises and `IdsLeft`, the setup on the possible runs from `s0` returns or is at a `PoolSetupEnd`;
 - **`KnownEnd.stop`**: an end of the setup that is at a stop entry is a failed allocation or the C library's `abort`. **`poolSetup_off`**: so it is at none of the other entries that are not in `allocFailureEntries`, and at `raw_vec::handle_error` RDI is
-  not `0`: no capacity overflow. This holds without the three premises, where `W` and the function for used up thread ids are at no stop entry.
+  not `0`: no capacity overflow. This holds without the three premises, where `W` is at no stop entry but `abort`, and the function for used up thread ids at none.
 
 A refused thread is an end where the closure has seen the refusal, before it prints a message and aborts.
 
@@ -68,7 +68,7 @@ theorem PoolSetupEnd.known (h : PoolSetupEnd k W s0 st) : KnownEnd k W s0 st := 
 
 variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K : PthreadKeys} {Sw lib : Nat}
 
-/-- **`POOL`'s setup on the possible runs from `s0` returns, or it is at a failed allocation, at a refused thread, or at an end of a new thread's start.** `hfew`, `hids`, `hattr`: the system reports fewer than
+/-- **`POOL`'s setup on the possible runs from `s0` returns, or it is at a failed allocation, at a refused thread, at an end of a new thread's start, or at `abort` for want of memory for a destructor's record.** `hfew`, `hids`, `hattr`: the system reports fewer than
 `2 ^ 56` processors, std's thread ids are not used up, and the C library takes a thread's attributes. The other premises are those of `poolInitIn_known`. -/
 theorem poolSetup_ends (hfew : ProcessorsFew s0) (hids : IdsLeft s0) (hattr : AttrsTaken s0) (hb : initStack Sc ≤ rt.budget)
     (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)

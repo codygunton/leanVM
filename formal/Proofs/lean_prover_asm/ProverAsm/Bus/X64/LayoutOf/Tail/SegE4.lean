@@ -19,7 +19,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Stateme
 open ProverAsm.Bus.X64.LayoutOf.Body (Blk blks Al8 vblk leafWord inRegions_one inRegions_nil inRegions_append
   inRegions_perm off_off)
 open ProverAsm.Bus.X64.LayoutOf.Fn
-open ProverAsm.Runtime.X64.ReserveVerifier (ReserveAllocSpec ReservePre GrowFits reserveSym)
+open ProverAsm.Runtime.X64.ReserveVerifier (ReservePre GrowFits reserveSym)
 
 set_option linter.unusedSectionVars false
 
@@ -78,7 +78,7 @@ theorem rs710 : ∀ j < 6, rsOk 912 8 (e710 j) = true ∧ limF.all (limOk 912 8 
 theorem lnT_pos : ∀ j < 6, 0 < lnT j := by decide
 
 /-- **The growth of the sizes.** -/
-theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hP : Keeps 42 bl P) (hj : j < 6)
+theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResVTo Stp rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (RdE rows lb lm P hT q cT p c j pv) g st)
     (hm : Match ((e710 j).envAt k g st.data) (leafS (tI j) 0) st'.data)
@@ -133,8 +133,7 @@ theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt S
     e.ok hA hm hpc (fun σ' m' hpre ↦ ?_) hk.1 hk.2 e.hS (by decide) hrdi (congrArg (· + BitVec.ofNat 64 24) hb0)
     (fun x ↦ e.lim (o := 24) (n := 16) hA r1 (by decide) (by decide)) hc64 (fun c h ↦ by omega) hmine hbl
     (fun x hx ↦ (inRegions_nil hx).elim) (fun σ' H hrt hsp ↦ ?_) (fun d2 ↦ rfl) fun d2 d hcp hsz hal hby hrs ↦ ?_
-  · refine (hres σ' _ m' hpre.1).mono fun st2 hs ↦ hs.imp (fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, ?_⟩) fun h ↦
-      e.stop _ (h.2 trivial)
+  · refine (hres σ' _ m' hpre.1).mono fun st2 hs ↦ hs.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, ?_⟩
     unfold ReservePostFor at a3
     simp only [hpre.2.1, hpre.2.2] at a3
     exact a3
@@ -187,7 +186,7 @@ theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt S
       exact inRange_base (by omega)
 
 /-- **710 to 715**: room for the copies. -/
-theorem step710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hP : Keeps 42 bl P) (hj : j < 6)
+theorem step710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResVTo Stp rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (RdE rows lb lm P hT q cT p c j pv) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ p' c' g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e715 j)

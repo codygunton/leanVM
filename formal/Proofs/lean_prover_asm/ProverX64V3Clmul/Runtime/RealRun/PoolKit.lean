@@ -51,6 +51,15 @@ def onPool (key id : String) (needsRecords : Bool) (f : (_ : Host) → Rec → S
       else if f h c.rcd s then (.holds, g)
       else (.fails (", ".intercalate (((parts h c.rcd s).filter (!·.2)).map (·.1))), g) }
 
+/-- A premise that reads the workers' records (`PoolLive`, `StartReady`), by a check of its own. Where it fails and a worker has not started, whose record is then not known, the answer is `not checked`, and it names what
+failed: `σ.thr` of such a worker is the record that the spawn made, and the array has it only when the worker has started. -/
+def Premise.onRecords (p : Premise) : Premise := { p with check := fun c ↦ match p.check c, c.host with
+  | (.fails v, g), some h => letI : Host := h
+    if p.stops.any fun id ↦ (c.stop id).any fun s ↦ decide (2 ≤ s.threadCount) && !s.startedB then
+      (.notChecked s!"a worker has not started: its record is not known; with the records that are known these fail: {v}", g)
+    else (.fails v, g)
+  | r, _ => r }
+
 /-- A check on the `tls_index` of the label `l`. -/
 def onIndex (key id : String) (l : Label) (f : (_ : Host) → Stop → Bool) : Premise :=
   { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h

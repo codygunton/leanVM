@@ -551,12 +551,13 @@ theorem LateState.commitPre (H : LateState rt me S σ T pool wp cell sc msg cp m
     H.frame.isSome H.rt.1 H.eight (H.frm_in hr (inRange_offset hi))
   have hrm : ∀ r ∈ startLoc.results m, Mapped m.dmem r.1 r.2 := fun r hr i hi ↦
     (H.commit_ok h (List.mem_append_left _ (List.mem_cons_of_mem _ hr))).some _ (inRange_offset hi)
+  have herr := H.fixed h (got_fixed errno_mem) (show 0 < 8 by decide)
   have hcl := (H.file h).slot (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) claim_mem
   have hrc := ((H.file h).table _ rc_mem).1
   rw [← e] at hF hpan hfa hscr
   exact ⟨H.df, H.align, hF, H.rt, H.ready, ⟨H.live, z6⟩, H.tables h (fun t ht ↦ commitTables_mem ht) commitTables_pos,
     H.vtables h commitSlots commitVtables_sub, ⟨hcl, hw⟩, hrc, H.ks, z1, z2, z3, z4, z5, hreg, hrm, hfm, hfa, hscr,
-    hpan, H.safe h, H.hole⟩
+    hpan, H.safe h, H.hole, ⟨fun i hi ↦ herr.some _ (inRange_offset hi), herr.noWrap, fun i hi ↦ herr.stack _ (inRange_offset hi)⟩⟩
 
 /-- The `IN_TASK` byte is none that the image fixes. -/
 theorem it_fixed (h : CallImage proveImageAll σe tb off n unit R buf cap me) (ht : sc.tbs 0 = tb) {q : BitVec 64}
@@ -629,7 +630,8 @@ theorem LateState.oodStart (H : LateState rt me S σ T pool wp cell sc msg cp m)
         (H.image.stack q ⟨r, commitRo_fixed hr', hq⟩).2 (hfrI q hx)
     claim := fun q hq ↦ by
       have hk := H.fixed h (slot_fixed claim_mem) (show 0 < 8 by decide)
-      exact ⟨hk.own q hq, hk.stack q hq, (H.image.stack q ⟨_, slot_fixed claim_mem, hq⟩).2⟩ }
+      exact ⟨hk.own q hq, hk.stack q hq, (H.image.stack q ⟨_, slot_fixed claim_mem, hq⟩).2⟩
+    errno := fun q hq ↦ (H.fixed h (got_fixed errno_mem) (show 0 < 8 by decide)).own q hq }
 
 end
 

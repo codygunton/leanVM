@@ -15,7 +15,7 @@ At 118 `TOPOLOGY` is set, so the one setup in the build is `POOL`'s. It can run:
 - **`poolInitIn_hole`**: the setup's contract with the ends `E` holds also for the library that keeps the caller's unmapped bytes unmapped, `holeRt`: the run is the same one, and `E` is about the machine's states only;
 - `PoolSetupStartAt Ep`: the build's start at 118 on `r`, and from there the whole build to 2656 on `r`, or its first stop, with the setup's stop in `Ep`; **`PoolStartAt.setup`**: it holds where `PoolStartAt` does, by the premise `SetupsEnd`, asked only where the pool is not set up at 118.
 
-With `SetupEndOn` for `Ep` the ends have names: a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start. With `PoolOwn`: a call of the setup that `r` makes.
+With `SetupEndOn` for `Ep` the ends have names: a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, an end of a new thread's start, or no memory for a destructor's record. With `PoolOwn`: a call of the setup that `r` makes.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

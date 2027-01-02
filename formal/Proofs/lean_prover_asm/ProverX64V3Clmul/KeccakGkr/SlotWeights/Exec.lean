@@ -373,6 +373,9 @@ theorem shl_table : ∀ L ≤ 10, BinOp.apply .shl .W64 (BitVec.ofNat 64 64) (Bi
     BinOp.apply .shl .W64 (BitVec.ofNat 64 1536) (BitVec.ofNat 64 L) =
       BitVec.ofNat 64 (24 * (64 * 2 ^ L)) := by decide +kernel
 
+/-- RDI at `malloc`'s failure: the alignment. -/
+theorem ok_wM_err : wM.S0.reg .rdi = some (.lit 8) := by decide +kernel
+
 theorem ok_wM : edgeOkF 18 σZ0 mC zC 6 wM.S1 lim0 = true ∧
     (mC.dirty ++ lim0).all (covered σZ0 [] mC zC) = true := by decide +kernel
 

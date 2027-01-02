@@ -160,14 +160,14 @@ theorem ood_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536)
     usize_ood (a := 0x201004B0#64) (List.mem_of_getElem? (i := 4) rfl) (by decide), usize_ood (a := 0x201004C8#64) (List.mem_of_getElem? (i := 7) rfl) (by decide),
     ⟨0, usize_ood (a := 0x201004D0#64) (List.mem_of_getElem? (i := 8) rfl) (by decide)⟩, usize_ood (a := 0x201004D8#64) (List.mem_of_getElem? (i := 9) rfl) (by decide),
     List.mem_cons_self, by decide, ⟨by unfold NoWrap; decide, dT_holds hD (0x20003000#64, 64, (zs 8).flatMap K.toBytes) (List.mem_of_getElem? (i := 11) rfl)⟩, hzs.symm, by decide, by decide, by decide,
-    by decide, hmap (0x20100938#64, 56) (by decide), (ood_args hF).regions hF hT (fun _ h => h) hs,
-    fun r hr => hmap r (List.mem_append_right _ hr), ?_, args_scratch hF hT hk, args_panic hF hT hD rfl hk (fun _ h => h) hs,
-    args_rodata hF hD rfl ?_, ⟨args_rodata hF hD rfl ?_, fun p hp => hs.scratch hF hT hp, hx.1.1, hx.1.2, hx.2⟩,
-    args_rodata hF hD rfl ?_, index_at hF hD oodIndex_mem.2⟩
+    by decide, hmap (0x20100938#64, 56) (by decide), (ood_args hF).regions hF hT (still_ood hF) hs,
+    fun r hr => hmap r (List.mem_append_right _ hr), ?_, args_scratch hT (still_ood hF) hk, args_panic hF hT hD rfl hk (still_ood hF) hs,
+    args_rodata hF hD rfl (still_ood hF) ?_, ⟨args_rodata hF hD rfl (still_ood hF) ?_, fun p hp => hs.scratch hF hT hp, hx.1.1, hx.1.2, hx.2⟩,
+    args_rodata hF hD rfl (still_ood hF) ?_, index_at hF hD oodIndex_mem.2⟩
   · obtain ⟨f1, f2, -, f4, -, f6, f7, f8⟩ := frame_commit (G := G) (S := S) hF hT hS
     refine ⟨f1, f2, dT_mapped (A := 0x20100000) hD (by decide), f4, ?_, f6, f7, f8⟩
     rw [hf]
-    refine args_shared hF hT hD rfl (fun r hr => ?_) (fun _ h => h) hs
+    refine args_shared hF hT hD rfl (fun r hr => ?_) (still_ood hF) hs
     rcases List.mem_cons.mp hr with rfl | hr
     · exact .inl hframeC
     · exact hk r hr

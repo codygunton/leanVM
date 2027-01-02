@@ -12,7 +12,8 @@ import ProverAsm.Heavy
 
 `layoutOf_spec` has as premises that 81 functions are placed (`PlacedL`, `PlacedT` and `layout_of`) and four facts
 about linked addresses (`LayoutLinked`). Here they come from what a linked file gives. `layoutOf_linked_alloc`
-proves `LayoutOfAllocSpec`, the contract of `layout_of`, from these (`layoutOf_linked` is the weaker `LayoutOfRun`):
+proves `LayoutOfAllocSpec`, the contract of `layout_of`, from these (`layoutOf_linked` is the weaker `LayoutOfRun`,
+`layoutOf_linked_named` the stronger `LayoutOfNamed`, which has the cause of each stop):
 
 - `ListPlaced`: each function of the list `proverFunctions` is in the program;
 - `LayoutMorePlaced`: so are three functions of the list `proverFunctionsMore`. `MorePlaced`, that all of that list are,
@@ -36,7 +37,7 @@ open ProverAsm.Statement.Bus (keccakHeadLabel)
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Bus.X64.LayoutTables (LayoutLinked inPrefixLabel)
 open ProverAsm.Bus.X64.LayoutTables (PlacedT)
-open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL layoutOf_alloc)
+open ProverAsm.Bus.X64.LayoutOf.Tail.End (PlacedL layoutOf_named)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 HeadPre RunMem)
 open ProverAsm.Layout.X64.Frag (PowLens)
 
@@ -147,15 +148,20 @@ theorem layoutLinked_of_secs [Host] {Instr Const : Type} {l : Sizes} {secs : Lis
 variable [Host] {rt : Runtime} {S Sr k : Nat} {σ : RtState} {mx d : MachineData} {l : Sizes}
   {secs : List (FlatSec Instr ConstExpr)} {p q v : FlatSec Instr ConstExpr}
 
-/-- **The contract of `layout_of`** with one kind of stop, the entry of a failed allocation, from what its
-call needs. -/
-theorem layoutOf_placed_alloc (D : LayoutCall rt S Sr l secs p q v) : LayoutOfAllocSpec rt S :=
+/-- **The contract of `layout_of` with the cause of each stop** (`LayoutOfNamed`), its code at `k`, from what its call needs. -/
+theorem layoutOf_placed_named (D : LayoutCall rt S Sr l secs p q v) (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) :
+    LayoutOfNamed k rt S :=
   let ⟨C, L, E, hr, h1, h2, h3⟩ := D
-  let ⟨_, hp⟩ := C.code
-  layoutOf_alloc hp C.callees C.tables
+  layoutOf_named hp C.callees C.tables
     (layoutLinked_of_secs E.ok E.prefixIn E.headIn E.writeIn E.prefixAt E.headAt E.writeAt E.prefixPos E.headPos
       E.headLen E.writeLen)
     L.malloc L.calloc L.realloc L.free L.memset L.memcpy L.memmove hr h1 h2 h3
+
+/-- **The contract of `layout_of`** with one kind of stop, the entry of a failed allocation, from what its
+call needs. -/
+theorem layoutOf_placed_alloc (D : LayoutCall rt S Sr l secs p q v) : LayoutOfAllocSpec rt S :=
+  let ⟨_, hp⟩ := D.code.code
+  (layoutOf_placed_named D hp).alloc
 
 /-- **The contract of `layout_of` in a run** from what its call needs. -/
 theorem layoutOf_placed (D : LayoutCall rt S Sr l secs p q v) : LayoutOfRun rt S := (layoutOf_placed_alloc D).run
@@ -216,6 +222,7 @@ end
 
 #guard_axioms layoutLinked_of_secs
 #guard_axioms layoutOf_placed
+#guard_axioms layoutOf_placed_named
 #guard_axioms layoutOf_placed_alloc
 #guard_axioms layout_cut_placed
 #guard_axioms layout_cut_image_placed
@@ -385,6 +392,13 @@ theorem layoutCode (h : ListPlaced) (e : LayoutMorePlaced) : LayoutCode where
   callees := placedL h e
   tables := placedT h
 
+/-- **`layout_of` meets `LayoutOfNamed` on a linked file**, its code at `k`: each stop is at a named failed allocation. The premises are those of
+`layoutOf_linked_alloc`. -/
+theorem layoutOf_linked_named {rt : Runtime} {S Sr k : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
+    {p q v : FlatSec Instr ConstExpr} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (h : ListPlaced) (e : LayoutMorePlaced)
+    (E : LayoutSecs l secs p q v) (L : LayoutLib rt Sr) (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
+    LayoutOfNamed k rt S := layoutOf_placed_named ⟨layoutCode h e, L, E, hr, h1, h2, h3⟩ hp
+
 /-- **`layout_of` meets its contract on a linked file, with one kind of stop, the entry of a failed
 allocation**: the functions of the first list and three of the second are
 placed (`h`, `e`), the three sections of the file are checked (`E`), the library functions meet their contracts with
@@ -408,5 +422,6 @@ end
 #guard_axioms layoutCode
 #guard_axioms layoutOf_linked
 #guard_axioms layoutOf_linked_alloc
+#guard_axioms layoutOf_linked_named
 
 end ProverAsm.Contract.Prove.PlacedCode

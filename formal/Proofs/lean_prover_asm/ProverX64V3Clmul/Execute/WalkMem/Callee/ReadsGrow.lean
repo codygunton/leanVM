@@ -75,7 +75,7 @@ theorem readsGrowPre [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec
       decide
     · have hb : (hm.rd.ptr, 4 * hm.rd.cap.toNat) ∈ hm.rd.block 4 := by
         simp only [VecHdr.block, hc, ↓reduceIte, List.mem_singleton]
-      exact (P.rt.2.2.1.2.2 _ (P.live _ (mem_blocks_rd hb)).1).2.2.2.1
+      exact Nat.lt_trans (P.rt.2.2.1.2.2 _ (P.live _ (mem_blocks_rd hb)).1).2.2.2.1 (by decide)
   · rw [List.mem_singleton] at hr
     subst hr
     exact P.notOwned p ⟨_, List.mem_cons_self, hsub hp⟩

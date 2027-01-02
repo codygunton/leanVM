@@ -116,12 +116,12 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
     · obtain ⟨i, c, σ, program, bl, m, Q, hO⟩ := h
       exact ⟨i, c, σ, program, bl, m, Q, hρ, .inl hO⟩
     refine ⟨i, c, σ, program, bl, m, Q, hρ, .inr ⟨fun i c σ program bl m Q hO ↦ h ⟨i, c, σ, program, bl, m, Q, hO⟩, ?_⟩⟩
-    obtain ⟨j, hij, hj | ⟨hpc, σ', program', bl', C, htab, hO⟩⟩ := (call_of_started_owned (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx Q.started).along_trace hr hbase rfl
+    obtain ⟨j, hij, hj | ⟨hpc, σ', program', bl', C, htab, Lw, hO, hsb⟩⟩ := (call_of_started_kept (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx Q.started).along_trace hr hbase rfl
     · exact ⟨j, hij, hj⟩
     have hret := C.ret
     obtain ⟨m', hc⟩ : ∃ m, r j = ⟨m, Kraken.label! cpuProveLabel⟩ := ⟨(r j).data, by rw [← hpc]⟩
-    rw [hc] at C htab hret hO
-    exact absurd ⟨i, j, σ', program', bl', m', ⟨hij, Q.started, hc, hret, C, htab⟩, hO⟩ h
+    rw [hc] at C htab hret hO hsb
+    exact absurd ⟨i, j, σ', program', bl', m', ⟨hij, Q.started, hc, hret, C, htab, hsb⟩, Lw, hO⟩ h
   have C := Q.known
   refine .inl (.called Q hρ hown (call_path hf (fun _ ↦ hN) (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hbase Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)

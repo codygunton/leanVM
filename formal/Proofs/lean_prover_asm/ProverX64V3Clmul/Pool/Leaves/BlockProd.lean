@@ -2,14 +2,15 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockFill
 public import ProverAsm.Runtime.X64.CallRule
+public import ProverAsm.Bus.X64.ProductsInto.Spec
 import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `build_leaves`' trampoline: a block's products
 
 `filled_step`: from after `fill`, `products_into` of the live leaves into the stage of four
-(`ProductsIntoSpec`), then `prod1`, or a stop entry; `prod1_step`: the products of sixteen, then
-`prod2`, or a stop entry.
+(`ProductsIntoFn`), then `prod1`, or a refused allocation; `prod1_step`: the products of sixteen, then
+`prod2`, or a refused allocation.
 
 `liveOf_eval`: the code's `live`, `min (roundUp16 (rows - z0)) len`, by the bits of its mask
 (`and_mask16`), not by evaluating it.
@@ -20,7 +21,7 @@ namespace ProverX64V3Clmul.Pool.Leaves
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg NativeRustcX64.Sym.Lin ProverAsm.Runtime
 open ProverAsm.Contract.Bus.BalanceCallees ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.Callees ProverAsm.Statement.Bus
-open ProverAsm.Statement.Bus.X64 (RodataPre ProductsIntoSpec ProductsIntoPre ProductsIntoPost)
+open ProverAsm.Statement.Bus.X64 (RodataPre ProductsIntoPre ProductsIntoPost)
 open ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0
 open ProverAsm.Model.Bus.Leaves (Levels Stages LeafBlock roundUp16)
 open LeanVM.Parameters (E)
@@ -158,7 +159,7 @@ end
 /-! ## The products' steps -/
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 theorem blkOf_rows (hx : Ok x) {t j : Nat} (hg : (task x.y t).1 < x.y.groups.length) (hj : j < (grpOf x.y t).length) :
     (blkOf x.y t j).rows + 15 < 2 ^ 64 := by
@@ -216,26 +217,50 @@ theorem Ok.callFrameW (hx : Ok x) {m1 : MachineData} (hrs : rspOf m1 = x.fb) {o 
     exact ⟨.inl ⟨h1, by omega⟩, hs⟩
   · exact ⟨hx.callee_stepW hrs ha, hx.calleeRet' hrs (scratch_ret ha)⟩
 
+/-- **A call of `products_into` on two parts of the frame**: its bytes are the run's. -/
+theorem InRun.piIn (hρ : InRun ρ x) (hx : Ok x) {m : MachineData} {cur : List LeanVM.Parameters.E} (hrs : rspOf m = x.fb) {o1 o2 : Nat}
+    (h1 : reg m .rdi = off x.fb o1) (h2 : reg m .rdx = off x.fb o2) (h3 : o1 + 24 * cur.length ≤ fsz) (h4 : o2 + 24 * (cur.length / 4) ≤ fsz) :
+    ProverAsm.Bus.X64.ProductsInto.PiIn ρ x.S' cur m where
+  stk q hq := hρ.stk q (hx.calleeRet' hrs hq)
+  inp d i hi := by rw [h1]; exact (hρ.frame hx h3 d i hi).1
+  out d i hi := by rw [h2]; exact hρ.frame hx h4 d i hi
+  tbl d i hi := hρ.inp _ _ ((hx.inv.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_cons_self ..))).2.2 i hi)
+  ktbl d i hi := hρ.inp _ _ ((hx.inv.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))).2.2 i hi)
+
 omit [Host] in
 theorem ro_prod1 : ∀ r < prod1.rs.length, r ∉ prod1.ro → r = 0 := by decide
 
-/-- **After `fill`**: the products of four, then `prod1`, or a stop entry. -/
-theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.rt x.S') {g : Nat → BitVec 64}
+/-- **After `fill`**: the products of four, then `prod1`, or a refused allocation. -/
+theorem filled_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hps : ProverAsm.Bus.X64.ProductsInto.ProductsIntoFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, f40, f41⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
-  have hstop : ∀ st' : MachineState, (∀ S, Match (filled.envAt k g st.data) S st'.data →
-      S.reg .rsp = some (.ptr 0 8) → ∀ i ∈ stopSites, st'.pc = Host.addrOf (k + i) →
-      Eventually (step1 Host.exe) AtStop st') := fun st' S hm hrsp i hi hpc ↦
-    hx.stopLeaf hp hA rfl hm hrsp hi hpc
-  have hsr := stops_rsp
-  simp only [Bool.and_eq_true, beq_iff_eq] at hsr
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wFilled ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (hstop st' _ hm hsr.1.1.1.1.1.1.2 _ (by decide) hpc).mono fun _ h ↦ .inr h,
-     fun st' ⟨hm, _, hpc⟩ ↦ (hstop st' _ hm hsr.1.1.1.1.1.2 _ (by decide) hpc).mono fun _ h ↦ .inr h,
+  have hlen0 := lenOf_le x.y (g 22).toNat
+  have hlive0 : liveB x.y (g 22).toNat ci j ≤ lenOf x.y (g 22).toNat := liveB_le
+  have f330 : g 33 = BitVec.ofNat 64 (lenOf x.y (g 22).toNat) := hC.2.2.2.2.1.2.2.1
+  have hlvE : (liveOf rowsS).eval (filled.envAt k g st.data) = BitVec.ofNat 64 (liveB x.y (g 22).toNat ci j) := by
+    have hC1 := hC
+    obtain ⟨-, ⟨-, ht2, -, -⟩, ⟨-, -, -, -, -, -, -, -, f29, hci⟩, -, ⟨hgrp, -, f33, -⟩, ⟨hj, -, -, -⟩⟩ := hC
+    have htl : (g 22).toNat < x.y.tasks.length := by have := hx.stopLe; omega
+    exact liveOf_eval (blkRows_eval rfl hC1 hr) f29 f33 (blkOf_rows hx hgrp hj)
+      (z0_lt (by have := (R.task hx.reads0 htl).2.2.1; rwa [← task_eq htl] at this) hci) (by omega)
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wFilled ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 ((liveOf rowsS).eval (filled.envAt k g st.data)) (g 41) &&
+        !CmpOp.apply .eq .W64 ((liveOf rowsS).eval (filled.envAt k g st.data)) (g 41)) = true := hc.1
+      rw [hlvE, f41, gt_false hlive0 (by omega)] at h1
+      exact absurd h1 Bool.false_ne_true,
+     fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 (BinOp.apply .shr .W64 ((liveOf rowsS).eval (filled.envAt k g st.data)) (BitVec.ofNat 64 2))
+          (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (g 33)) (BitVec.ofNat 64 2)) &&
+        !CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 ((liveOf rowsS).eval (filled.envAt k g st.data)) (BitVec.ofNat 64 2))
+          (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (g 33)) (BitVec.ofNat 64 2))) = true := hc.1
+      rw [hlvE, f330, trunc32_ofNat (by omega), shr32_ofNat (by omega) (by decide), shr_ofNat (by omega) (by decide),
+        gt_false (Nat.div_le_div_right hlive0) (by omega)] at h1
+      exact absurd h1 Bool.false_ne_true,
      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := filled.envAt k g st.data
   have hf : fsz = 64752 := rfl
@@ -304,9 +329,10 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.r
       omega
     · rw [e_rdi, e_rdx, hcl]; exact hx.gotMemcpyF (hx.rtPreF hrs hk1 hrtσ hown) hfr1 hfr4
     · rw [hcl]; omega
-  refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc (hps cur) hpre rfl
+  refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc (Pc := fun m ↦ ProductsIntoPre ρ.rt x.S' cur m ∧ ProverAsm.Bus.X64.ProductsInto.PiIn ρ x.S' cur m)
+      (fun m h ↦ (hps cur m h).monoR fun _ h ↦ .inl h) ⟨hρ.rtE ▸ hpre, hρ.piIn hx hrs e_rdi e_rdx (by rw [hcl]; omega) (by rw [hcl]; omega)⟩ rfl
       (σ := σP) (res := [(.rax, 42), (.rdx, 43)]) (p := 12) (clim := [(0, 3264, 15552)])
-      e_filled_prod1 (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
+      e_filled_prod1 (by decide) rfl rfl fun st2 hpost ↦ ?_).monoR
     fun st2 h ↦ h.imp (fun h ↦ ⟨_, h, keep_gC (by simp [σP]) (by simp)⟩) id
   obtain ⟨hdf2, hrax, hrdx', hes, hso0, hsv⟩ := hpost
   have hso : SameOutside st1.data.dmem st2.data.dmem (StepW x 3264 (3264 + 24 * (liveB x.y t ci j / 4))) :=
@@ -365,18 +391,26 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.r
 omit [Host] in
 theorem ro_prod2 : ∀ r < prod2.rs.length, r ∉ prod2.ro → r = 0 := by decide
 
-/-- **After the products of four**: the products of sixteen, then `prod2`, or a stop entry. -/
-theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.rt x.S') {g : Nat → BitVec 64}
+/-- **After the products of four**: the products of sixteen, then `prod2`, or a refused allocation. -/
+theorem prod1_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hps : ProverAsm.Bus.X64.ProductsInto.ProductsIntoFn ρ x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩, f42, f43⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
-  have hsr := stops_rsp
-  simp only [Bool.and_eq_true, beq_iff_eq] at hsr
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wProd1 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (hx.stopLeaf hp hA rfl hm hsr.1.1.1.1.2 (by decide) hpc).mono fun _ h ↦ .inr h,
+  have hlen0 := lenOf_le x.y (g 22).toNat
+  have hlive0 : liveB x.y (g 22).toNat ci j ≤ lenOf x.y (g 22).toNat := liveB_le
+  have f330 : g 33 = BitVec.ofNat 64 (lenOf x.y (g 22).toNat) := hC.2.2.2.2.1.2.2.1
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wProd1 ⟨trivial, rfl, trivial⟩
+    ⟨fun st' ⟨_, hc, _⟩ ↦ by
+      have h1 : (!CmpOp.apply .ult .W64 (BinOp.apply .shr .W64 (g 44) (BitVec.ofNat 64 4))
+          (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (g 33)) (BitVec.ofNat 64 4)) &&
+        !CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (g 44) (BitVec.ofNat 64 4))
+          (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (g 33)) (BitVec.ofNat 64 4))) = true := hc.1
+      rw [show g 44 = BitVec.ofNat 64 (liveB x.y (g 22).toNat ci j) from f44, f330, trunc32_ofNat (by omega), shr32_ofNat (by omega) (by decide), shr_ofNat (by omega) (by decide),
+        gt_false (Nat.div_le_div_right hlive0) (by omega)] at h1
+      exact absurd h1 Bool.false_ne_true,
      fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := prod1.envAt k g st.data
   have hf : fsz = 64752 := rfl
@@ -438,9 +472,10 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.rt
       omega
     · rw [e_rdi, e_rdx, hcl]; exact hx.gotMemcpyF (hx.rtPreF hrs hk1 hrtσ hown) hfr1 hfr4
     · rw [hcl]; omega
-  refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc (hps cur) hpre rfl
+  refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc (Pc := fun m ↦ ProductsIntoPre ρ.rt x.S' cur m ∧ ProverAsm.Bus.X64.ProductsInto.PiIn ρ x.S' cur m)
+      (fun m h ↦ (hps cur m h).monoR fun _ h ↦ .inl h) ⟨hρ.rtE ▸ hpre, hρ.piIn hx hrs e_rdi e_rdx (by rw [hcl]; omega) (by rw [hcl]; omega)⟩ rfl
       (σ := []) (res := []) (p := 12) (clim := [(0, 192, 3264)])
-      e_prod1_prod2 (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
+      e_prod1_prod2 (by decide) rfl rfl fun st2 hpost ↦ ?_).monoR
     fun st2 h ↦ h.imp (fun h ↦ ⟨_, h, keep_gC (by simp) (by simp)⟩) id
   obtain ⟨hdf2, -, -, hes, hso0, hsv⟩ := hpost
   have hso : SameOutside st1.data.dmem st2.data.dmem (StepW x 192 (192 + 24 * (liveB x.y t ci j / 4 / 4))) :=

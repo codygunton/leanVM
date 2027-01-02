@@ -120,7 +120,7 @@ theorem prog_block (hr : r.Ok rt S) (hn : 0 < r.prog.length) :
     rw [hcbl]
     simp [compiledBlocks, vecBlock, hcap]
   have hlive := hpre.2.2.2.2.2.2.2.2.2.1 _ hmem
-  exact ⟨hmem, hvb.1, ((pre_rt hpre).2.2.1.2.2 _ hlive).2.2.2.1, hvb⟩
+  exact ⟨hmem, hvb.1, Nat.lt_trans ((pre_rt hpre).2.2.1.2.2 _ hlive).2.2.2.1 (by decide), hvb⟩
 
 /-- **Instruction `pc`'s 48 bytes** are those of `prog`'s buffer from `48 pc`. -/
 theorem instr_byte (hr : r.Ok rt S) {pc : Nat} (hpc : pc < r.prog.length) {g : Nat → BitVec 64}

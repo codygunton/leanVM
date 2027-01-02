@@ -111,7 +111,7 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
 omit [StopOk Stp a] in
 /-- **A walk of stops and one edge** to `B`, its leaves `leafA`'s: a failed allocation comes with the null check
 `nul` taken (`NullG`). -/
-theorem edgeStepC [PanicOk Stp a] (hp : Placed code k)
+theorem edgeStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {A B : Cut2}
     {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
@@ -133,10 +133,11 @@ theorem edgeStepC [PanicOk Stp a] (hp : Placed code k)
       CondsOk (A.envAt k g st.data) lf.conds → PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
           m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
-      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
+      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2 ∨ (FailStop st2 ∧ NullG nul g)) st := by
-  refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
+  refine walkS2 hp hA hw hf (fun lf hl hf st1 hh => ?_) hi
   rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
   · exact (stop_leafAC (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl (F := NullG nul g)
       (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hh).mono
@@ -161,7 +162,7 @@ theorem edgeStepC [PanicOk Stp a] (hp : Placed code k)
     cases hs
 
 /-- **A walk of stops and one edge** to `B`, its leaves `leafA`'s. -/
-theorem edgeStep (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem edgeStep (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {A B : Cut2}
     {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
     (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
@@ -182,16 +183,17 @@ theorem edgeStep (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
       CondsOk (A.envAt k g st.data) lf.conds → PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
           m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
-      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
+      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st :=
-  (edgeStepC hp h hS8 hAr hAd hAa hBr hBb hBa hw htgt hf hBi hA hrf hb hfr hX).mono fun s h =>
+  (edgeStepC hp h hS8 hAr hAd hAa hBr hBb hBa hw htgt hf hBi hA hrf hb hfr hX hi).mono fun s h =>
     h.imp_right fun h => h.elim id fun h => StopOk.fail (a := a) s h.1
 
 omit [StopOk Stp a] in
 /-- **A walk of stops and one call of `malloc`** of `n > 0` bytes, returning at `B` with the call kept (`WithCall`),
 its leaves `leafA`'s: a failed allocation comes with the null check `nul` taken (`NullG`). -/
-theorem mallocStepC [PanicOk Stp a] (hp : Placed code k)
+theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2}
     {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
@@ -214,12 +216,13 @@ theorem mallocStepC [PanicOk Stp a] (hp : Placed code k)
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       (reg st2.data .rax = 0 ∨
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
-      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
+      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B
         (WithCall Stp "malloc" (Host.addrOf (k + B.i)) res X') g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG nul g)) st := by
-  refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
+  refine walkS2 hp hA hw hf (fun lf hl hf st1 hh => ?_) hi
   rcases leafA_cases hf with hst | ⟨hstop, hch⟩
   · exact (stop_leafAC (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl (F := NullG nul g)
       (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hh).mono
@@ -248,7 +251,7 @@ theorem mallocStepC [PanicOk Stp a] (hp : Placed code k)
       by rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)], CallRec.of_run hstp hcall.1 hcall.2 hruns hr8⟩
 
 /-- **A walk of stops and one call of `malloc`** of `n > 0` bytes, returning at `B`, its leaves `leafA`'s. -/
-theorem mallocStep (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem mallocStep (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2}
     {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
     (hAl : A.labels = labs1) (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD)
@@ -270,10 +273,11 @@ theorem mallocStep (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
       (reg st2.data .rax = 0 ∨
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
-      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
+      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data)
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st :=
-  (mallocStepC hp h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hw htgt hf hchk hA hrf hb hn hn0 hX).mono
+  (mallocStepC hp h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hw htgt hf hchk hA hrf hb hn hn0 hX hi).mono
     fun s h => h.elim (fun ⟨g, hA⟩ => .inl ⟨g, { hA with p := hA.p.imp fun _ h => h.1 }⟩)
       fun h => .inr (h.elim id fun h => StopOk.fail (a := a) s h.1)
 
@@ -376,7 +380,7 @@ theorem forgetEv {A : Cut2} {X : (Nat → BitVec 64) → RtState → MachineData
 
 omit [StopOk Stp a] in
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`, the call kept. -/
-theorem c574_stepC [PanicOk Stp a] (hp : Placed code k)
+theorem c574_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
@@ -402,7 +406,7 @@ theorem c574_stepC [PanicOk Stp a] (hp : Placed code k)
     exact NewB.of_malloc hb hnew
 
 /-- **From `q` allocated** (`c574`): `malloc` of the output words' `Vec` buffer's 864 bytes, to `c578`. -/
-theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c574_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
@@ -413,7 +417,7 @@ theorem c574_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 omit [StopOk Stp a] in
 /-- **The output words' `Vec` buffer's null check** (`c578`): a stop, a failed allocation (ghost 98 null), or
 `c580`. -/
-theorem c578_stepF [PanicOk Stp a] (hp : Placed code k)
+theorem c578_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st) :
@@ -446,7 +450,7 @@ theorem c578_stepF [PanicOk Stp a] (hp : Placed code k)
       (LiveApart.keep hla hk)⟩
 
 /-- **The output words' `Vec` buffer's null check** (`c578`): a stop, or `c580`. -/
-theorem c578_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c578_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -455,7 +459,7 @@ theorem c578_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 
 omit [StopOk Stp a] in
 /-- **The output words' `Vec` buffer not null** (`c580`): `steps` read and checked (`steps < 61`), to `cL 0`. -/
-theorem c580_step [PanicOk Stp a] (hp : Placed code k)
+theorem c580_step [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st) :
@@ -514,7 +518,7 @@ theorem gC_res [Host] {env : Env} {res : Nat} {d2 : MachineData} :
 
 omit [StopOk Stp a] in
 /-- **The output loop's head** (`cL k`): `malloc` of block `k`, to `cR k`, the call kept. -/
-theorem cL_stepC [PanicOk Stp a] (hp : Placed code k)
+theorem cL_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {j : Nat} (hj : j < 36)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -523,7 +527,7 @@ theorem cL_stepC [PanicOk Stp a] (hp : Placed code k)
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cR j)
         (WithCall Stp "malloc" (Host.addrOf (k + (cR j).i)) (101 + j) (XR σs m0 a j)) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
-  refine failNone (g := g) <| mallocStepC (A := cL j) (B := cR j)
+  refine failNone (g := g) <| mallocStepC (hi := show (607 : Nat) ∉ fenceS2.B by decide +kernel) (A := cL j) (B := cR j)
       (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S)
       (rdi := .var 97) hp h hSr hmal (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) (wL_ok ⟨j, hj⟩) rfl (gxL j hj)
@@ -540,7 +544,7 @@ theorem cL_stepC [PanicOk Stp a] (hp : Placed code k)
     exact NewB.of_malloc hbs hnew
 
 /-- **The output loop's head** (`cL k`): `malloc` of block `k`, to `cR k`. -/
-theorem cL_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cL_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {j : Nat} (hj : j < 36)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cL j) (XL σs m0 a j) g st) :
@@ -551,7 +555,7 @@ theorem cL_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
 omit [StopOk Stp a] in
 /-- **After block `k`'s `malloc`** (`cR k`, `k < 35`): a failed allocation (ghost `101 + k` null), or block `k` not
 null, to `cL (k + 1)`. -/
-theorem cR_stepF [PanicOk Stp a] (hp : Placed code k)
+theorem cR_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {j : Nat} (hj : j < 35)
@@ -560,7 +564,7 @@ theorem cR_stepF [PanicOk Stp a] (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cL (j + 1)) (XL σs m0 a (j + 1)) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some (101 + j)) g)) st := by
-  refine edgeStepC (A := cR j) (B := cL (j + 1)) (rf := noPanic)
+  refine edgeStepC (hi := show (610 : Nat) ∉ fenceS2.B by decide +kernel) (A := cR j) (B := cL (j + 1)) (rf := noPanic)
     (chk := fun σ c _ => σId σ && c.contains (nullC (101 + j), false)) hp h hS8 (o := true) (i := false) (o' := true)
       (i' := false) rfl rfl rfl rfl
     rfl rfl (wR_ok ⟨j, by omega⟩) rfl (gxR j hj) rfl hA (fun _ h => Bool.noConfusion h)
@@ -578,7 +582,7 @@ theorem cR_stepF [PanicOk Stp a] (hp : Placed code k)
     (LiveApart.keep hla hk)
 
 /-- **After block `k`'s `malloc`** (`cR k`, `k < 35`): block `k` not null, to `cL (k + 1)`. -/
-theorem cR_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cR_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {j : Nat} (hj : j < 35)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -590,7 +594,7 @@ theorem cR_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
 omit [StopOk Stp a] in
 /-- **After the last output block's `malloc`** (`cR 35`): a failed allocation (ghost 136 null), or block `35` not null,
 `malloc` of the input words' `648` bytes, to `c622`, the call kept. -/
-theorem cR35_stepF [PanicOk Stp a] (hp : Placed code k)
+theorem cR35_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -626,7 +630,7 @@ theorem cR35_stepF [PanicOk Stp a] (hp : Placed code k)
 
 /-- **After the last output block's `malloc`** (`cR 35`): block `35` not null, `malloc` of the input words' `648`
 bytes, to `c622`. -/
-theorem cR35_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cR35_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cR 35) (XR σs m0 a 35) g st) :
@@ -637,7 +641,7 @@ theorem cR35_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 omit [StopOk Stp a] in
 /-- **The input words' `Vec` buffer's null check** (`c622`): a stop, a failed allocation (ghost 99 null), or
 `c625`. -/
-theorem c622_stepF [PanicOk Stp a] (hp : Placed code k)
+theorem c622_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st) :
@@ -675,7 +679,7 @@ theorem c622_stepF [PanicOk Stp a] (hp : Placed code k)
       (LiveApart.keep hla hk)⟩
 
 /-- **The input words' `Vec` buffer's null check** (`c622`): a stop, or `c625`. -/
-theorem c622_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c622_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -684,7 +688,7 @@ theorem c622_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 
 omit [StopOk Stp a] in
 /-- **The input words' `Vec` buffer not null** (`c625`): `malloc` of input block `0`, to `cU 0`, the call kept. -/
-theorem c625_stepC [PanicOk Stp a] (hp : Placed code k)
+theorem c625_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -712,7 +716,7 @@ theorem c625_stepC [PanicOk Stp a] (hp : Placed code k)
     exact NewB.of_malloc hbs hnew
 
 /-- **The input words' `Vec` buffer not null** (`c625`): `malloc` of input block `0`, to `cU 0`. -/
-theorem c625_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c625_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st) :
@@ -727,7 +731,7 @@ theorem retsU_ne : ∀ j < 26, retsU.getD (j + 1) 0 ≠ 829 := by decide
 omit [StopOk Stp a] in
 /-- **After input block `j`'s `malloc`** (`cU j`, `j < 26`): a failed allocation (ghost `137 + j` null), or block `j`
 not null, `malloc` of block `j + 1`, to `cU (j + 1)`, the call kept. -/
-theorem cU_stepF [PanicOk Stp a] (hp : Placed code k)
+theorem cU_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {j : Nat} (hj : j < 26)
     {g : Nat → BitVec 64} {st : MachineState}
@@ -737,7 +741,7 @@ theorem cU_stepF [PanicOk Stp a] (hp : Placed code k)
         (WithCall Stp "malloc" (Host.addrOf (k + (cU (j + 1)).i)) (138 + j) (XU σs m0 a (j + 1))) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some (137 + j)) g)) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
-  refine mallocStepC (A := cU j) (B := cU (j + 1))
+  refine mallocStepC (hi := (by decide +kernel : ∀ k : Fin 27, (cU k).i ∉ fenceS2.B) ⟨j, by omega⟩) (A := cU j) (B := cU (j + 1))
     (chk := fun σ c S => σ.isEmpty && c.contains (nullC (137 + j),
         false) && mallocA (.var 97) S) (rdi := .var 97) hp h hSr hmal (o := true) (i := true) (o' := true)
         (i' := true) rfl rfl
@@ -768,7 +772,7 @@ theorem cU_stepF [PanicOk Stp a] (hp : Placed code k)
 
 /-- **After input block `j`'s `malloc`** (`cU j`, `j < 26`): block `j` not null, `malloc` of block `j + 1`, to
 `cU (j + 1)`. -/
-theorem cU_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cU_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {j : Nat} (hj : j < 26)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cU j) (XU σs m0 a j) g st) :
@@ -779,7 +783,7 @@ theorem cU_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
 omit [StopOk Stp a] in
 /-- **After the last input block's `malloc`** (`cU 26`): a failed allocation (ghost 163 null), or block `26` not null,
 to the allocations' end `c829`. -/
-theorem cU26_stepF [PanicOk Stp a] (hp : Placed code k)
+theorem cU26_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cU 26) (XU σs m0 a 26) g st) :
@@ -805,7 +809,7 @@ theorem cU26_stepF [PanicOk Stp a] (hp : Placed code k)
     (LiveApart.keep hla hk)
 
 /-- **After the last input block's `malloc`** (`cU 26`): block `26` not null, to the allocations' end `c829`. -/
-theorem cU26_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cU26_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cU 26) (XU σs m0 a 26) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -822,7 +826,7 @@ theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
   h.bind fun s hs => hs.elim (k s) fun h => .done _ (.inr h)
 
 /-- **The output loop** from `cL j`: to `c622` or a stop. -/
-theorem cL_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cL_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) :
     ∀ n j, j + n = 35 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtP cold rt S σs T pool wp cell sc a k tb m0 (cL j) (XL σs m0 a j) g st →
@@ -841,7 +845,7 @@ theorem cL_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp c
       ev_then (cR_step hp h hS8 (by omega) hA) fun _ ⟨_, hA⟩ => ih (j + 1) (by omega) hA
 
 /-- **The input blocks** from `cU j`: to `c829` or a stop. -/
-theorem cU_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem cU_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) :
     ∀ n j, j + n = 26 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtP cold rt S σs T pool wp cell sc a k tb m0 (cU j) (XU σs m0 a j) g st →
@@ -858,7 +862,7 @@ theorem cU_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp c
     exact ev_then (cU_step hp h hSr hmal (by omega) hA) fun _ ⟨_, hA⟩ => ih (j + 1) (by omega) hA
 
 /-- **The allocations** from `q` allocated (`c574`) to their end `c829`, or a stop. -/
-theorem c574_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c574_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
@@ -907,7 +911,7 @@ theorem named_at [StopOkC G Stp a] (hG : MallocsIn G k) {d : Nat} (hd : d ∈ bu
     h.imp_right (Or.imp_right fun ⟨hf, hn⟩ => ⟨hf, by rw [← hres]; exact hN hn⟩))
 
 /-- **The output loop** from `cL j` to `c622` (the call kept), or a stop of `Stp`, a failed `malloc` named. -/
-theorem cL_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
+theorem cL_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) :
     ∀ n j, j + n = 35 → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -929,7 +933,7 @@ theorem cL_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
         ih (j + 1) (by omega) hA
 
 /-- **The input blocks** from `cU j` (the call kept) to `c829`, or a stop of `Stp`, a failed `malloc` named. -/
-theorem cU_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
+theorem cU_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) :
     ∀ n j, j + n = 26 → ∀ {g : Nat → BitVec 64} {st : MachineState},
@@ -951,7 +955,7 @@ theorem cU_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
 
 /-- **The allocations** from `q` allocated (`c574`) to their end `c829`, or a stop of `Stp`: a failed `malloc` is
 named (`StopOkC`). -/
-theorem c574_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
+theorem c574_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
@@ -968,7 +972,7 @@ theorem c574_runN [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
 
 /-- **`split_stack`'s allocations** from its start (`c339`) to their end `c829`, or a stop of `Stp`: a failed
 `malloc` (533 to 823, before `handle_error` at 361, 595, 635, 7599 or 7604) is named (`StopOkC`). -/
-theorem s2a_named [StopOkC G Stp a] (hG : MallocsIn G k) (hp : Placed code k)
+theorem s2a_named [StopOkC G Stp a] (hG : MallocsIn G k) (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :

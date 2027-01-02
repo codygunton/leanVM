@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanCuts
+public import ProverAsm.Runtime.X64.Reach
 public import ProverX64V3Clmul.KeccakGkr.Prove.Steps
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanState
 
@@ -805,14 +806,23 @@ theorem perm_snoc_scanBl {x : Region} {g : Nat → BitVec 64} {ex : List Region}
   rw [this]
   exact (List.perm_append_singleton _ _).symm
 
+/-- RSP at a cut with the locals at `16` into the frame's region: `8` above its value at a call. -/
+theorem rsp_back {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016)) (hs : A.S.reg .rsp = some (.ptr 0 16)) :
+    rspOf st.data = rspOf c.m0 - BitVec.ofNat 64 2000 + 8#64 := by
+  rw [show rspOf st.data = _ from hA.m.regs .rsp _ hs]
+  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 16 = _
+  rw [Env.base_eq (region0 hA hA0), show BitVec.ofInt 64 16 = BitVec.ofInt 64 8 + 8#64 from rfl, ← BitVec.add_assoc]
+  exact congrArg (· + 8#64) (sub_add_8 _)
+
 /-- **The first weighted slot's `malloc(32)`** (`c298` to `c317`, `c466` to `c489`): from the
-inner loop of phase `a` with slot `s` weighted, the result (ghost `69`) null or a new block. -/
+inner loop of phase `a` with slot `s` weighted, the result (ghost `69`) null or a new block. The call is kept (`CallAnswered`). -/
 theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t : Nat}
     (ht : t ≤ 1) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias]) (hBrs : B.rs = rs0 ++ [(76, 8)]) (hBal : B.aliases = [reAlias])
-    (hBbd : B.bounds = [alignFact 0 16])
+    (hBbd : B.bounds = [alignFact 0 16]) (hBsp : B.S.reg .rsp = some (.ptr 0 16)) (hBax : B.S.reg .rax = some (.var 69))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     (hW : writesWithin S lim0 = true) (hWm : writesWithin S limMu = true)
@@ -820,7 +830,8 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
     (hok : callOk2 [] [(.rax, 69)] [] A B 9 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 69)] []) A B) = true)
     (hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAm c t) g' st2 (rtRel (RelC c)))
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAm c t) g' st2 (rtRel (RelC c)) ∧
+      CallAnswered "malloc" st1 st2 (g' 69))
       st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
@@ -832,14 +843,15 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
   have hrd : (reg st1.data .rdi).toNat = 32 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     rfl
-  refine (malloc_stepX (B := B) he hmal hA hA0 hP.sk.pv segBl_scanBl
+  refine (eventually_reaches (malloc_stepX (B := B) he hmal hA hA0 hP.sk.pv segBl_scanBl
     (fun p hp ↦ (scan_regByte he hA hArs hAlab h76 (by omega) hP.base hP.lt hP.sk hp).imp_right
       fun h ↦ ⟨_, cw_scanBl, h⟩) hm hpc hW
     hrsp hok hcv (by rw [hBrs]; rfl) (by rw [hBrs, rs0_eq]; decide)
     (fun st2 ↦ reAlias_at (g' := gC [] [(.rax, 69)] [] env st2.data) hBrs
       (by rw [gC_res (by decide)]; exact h76) hBal fun _ h ↦ by cases h) hBbd (by decide)
     (by rw [hrd]; decide)
-    fun d hdf hagB hagS hres ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
+    fun d hdf hagB hagS hres ↦ ?_)).mono fun st2 ⟨h, hr2⟩ ↦ ⟨_, h, st1, .refl _, hpc.1, hpc.2.trans h.pc.symm, hr2,
+      by rw [rsp_back h (by rw [hBrs]; rfl) hBsp, hr1], h.m.regs .rax _ hBax⟩
   set g' := gC [] [(.rax, 69)] [] env d
   have e64 : ∀ i < 64, g' i = g i := fun i hi ↦ gC_res (by omega)
   have eT : TblG g' g := fun i hi ↦ gC_res (by simp at hi; omega)

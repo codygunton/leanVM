@@ -198,7 +198,7 @@ theorem Cr.apart2 {d : Nat} (h : Cr rt S σ0 tb R m0 d σ L ex m) (hL : L.Perm (
 theorem Cr.buf_lt {d c : Nat} (h : Cr rt S σ0 tb R m0 d σ L ex m) (hb : ∀ b ∈ bufBlk p c, b ∈ L) : c < 2 ^ 63 := by
   rcases Nat.eq_zero_or_pos c with h0 | h0
   · omega
-  · exact (h.body.at_.2.1.2.2 _ (h.body.mem_live (hb _ (mem_buf h0)))).2.2.2.1
+  · exact Nat.lt_trans (h.body.at_.2.1.2.2 _ (h.body.mem_live (hb _ (mem_buf h0)))).2.2.2.1 (by decide)
 
 end
 

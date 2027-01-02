@@ -26,7 +26,7 @@ namespace ProverX64V3Clmul.Mle.FillDbl
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqDoubling
 open ProverX64V3Clmul.Pool.FillEq (noWrite limb)
 open ProverX64V3Clmul.Mle.EqEval (EAt load_of_wordAt' ofNat_toNat_eq spillWord)
-open ProverAsm.Runtime (WordAt addrOf)
+open ProverAsm.Runtime (WordAt addrOf EnvIn walk_thenIn rwIn roIn)
 open ProverAsm.FieldE (F192)
 open LeanVM.Parameters
 
@@ -120,7 +120,13 @@ def TailPost (h : Nat) (rk : E) (L : Nat → E) (F O : BitVec 64) (st st' : Mach
     (∀ e < h, EAt st'.data.dmem (O + BitVec.ofNat 64 (24 * e)) (L e + L e * rk)) ∧
     (∀ e < h, EAt st'.data.dmem (O + BitVec.ofNat 64 (24 * (h + e))) (L e * rk)) ∧
     (∀ p, ¬ InRange O (48 * h) p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧
-    Kept st.data.dmem st'.data.dmem
+    Kept st.data.dmem st'.data.dmem ∧ st'.data.df = st.data.df
+
+/-- The tail's bytes are the run's: it writes `out[..2 h]`, and reads the spills and the table besides. -/
+structure TailIn [Kraken.Labels] (h : Nat) (F O : BitVec 64) (Rd Wr : BitVec 64 → Prop) : Prop where
+  frame : ∀ i < 160, Rd (F + BitVec.ofNat 64 i)
+  out : ∀ i < 48 * h, Rd (O + BitVec.ofNat 64 i) ∧ Wr (O + BitVec.ofNat 64 i)
+  spill : ∀ i < 16, Rd (addrOf spill16 + BitVec.ofNat 64 i)
 
 end
 
@@ -150,6 +156,9 @@ theorem TailAt.wf (ht : TailAt h rk L F O st) : (tailEnv h rk L F O st).WFRo := 
     obtain ⟨rfl, rfl⟩ := h1
     obtain ⟨rfl, rfl⟩ := h2
     exact ht.apT
+
+theorem TailIn.env {Rd Wr : BitVec 64 → Prop} (h' : TailIn h F O Rd Wr) : EnvIn Rd Wr (tailEnv h rk L F O st) :=
+  .of ⟨roIn (by simp) h'.frame, rwIn h'.out, roIn (by simp) h'.spill, trivial⟩
 
 theorem TailAt.vecOk_tableL (ht : TailAt h rk L F O st) :
     VecOk (tailEnv h rk L F O st) tableL (ProverAsm.FieldLanes64.gSpillTable .W128) := by
@@ -242,7 +251,7 @@ theorem tail_post {S : SState} {idx : Nat → Nat} {st' : MachineState}
   have hwf := ht.wf
   refine ⟨fun q hq ↦ ProverX64V3Clmul.Pool.GPowers.reg_of_keepsAll (fun r v h ↦ hm.regs r v h)
       hkeep hq, ?_, ?_, ?_, table_of_vecOk (hm.vregs _ _ y1), fun e he ↦ ?_, fun e he ↦ ?_,
-    fun p hp ↦ ?_, hm.kept_ro hwf⟩
+    fun p hp ↦ ?_, hm.kept_ro hwf, hm.df⟩
   · refine (hm.regs _ _ hsp).trans ?_
     show F + BitVec.ofInt 64 0 = F
     simp
@@ -273,24 +282,24 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rk : E} {L : Nat → E} {F O : BitVec 64}
+variable [Host] {k : Nat} {rk : E} {L : Nat → E} {F O : BitVec 64} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A tail of one entry.** -/
 theorem tailA_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 160))
-    (ht : TailAt 1 rk L F O st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
+    (ht : TailAt 1 rk L F O st) (hin : TailIn 1 F O Rd Wr) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
       TailPost 1 rk L F O st st') st := by
   have hwf := ht.wf
   have ha := ht.atoms
   have hT := ht.vecOk_tableL
   obtain ⟨la, lb⟩ := tlookupsA
-  refine walk_then hp tGA0 hwf (by simp [AllOf, Stop.RetOk]) hpc ht.match ⟨fun st1 h ↦ ?_, trivial⟩
+  refine walk_thenIn hp tGA0 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc ht.match ⟨fun st1 h ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h
-  refine walk_then hp tGA1 hwf (by simp [AllOf, Stop.RetOk]) hpc1
+  refine walk_thenIn hp tGA1 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc1
     (Match.lookupVars2 hm1 hT la (tmaskA0_eval ha) fun j hj ↦ ha.vars (0 + j) (by omega))
     ⟨fun st2 h ↦ ?_, trivial⟩
   obtain ⟨hm2, -, hpc2⟩ := h
-  refine walk_then hp tGA2 hwf (by simp [AllOf, Stop.RetOk]) hpc2
+  refine walk_thenIn hp tGA2 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc2
     (Match.lookupVars2 hm2 hT lb (tmaskA1_eval ha) fun j hj ↦ ha.vars (2 + j) (by omega))
     ⟨fun st3 h ↦ ?_, trivial⟩
   obtain ⟨hm3, -, hpc3⟩ := h
@@ -300,28 +309,28 @@ theorem tailA_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.
 
 /-- **A tail of two entries.** -/
 theorem tailB_step (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 160))
-    (ht : TailAt 2 rk L F O st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
+    (ht : TailAt 2 rk L F O st) (hin : TailIn 2 F O Rd Wr) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
       TailPost 2 rk L F O st st') st := by
   have hwf := ht.wf
   have ha := ht.atoms
   have hT := ht.vecOk_tableL
   obtain ⟨la, lb, lc, ld⟩ := tlookupsB
-  refine walk_then hp tGB0 hwf (by simp [AllOf, Stop.RetOk]) hpc ht.match ⟨fun st1 h ↦ ?_, trivial⟩
+  refine walk_thenIn hp tGB0 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc ht.match ⟨fun st1 h ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h
-  refine walk_then hp tGB1 hwf (by simp [AllOf, Stop.RetOk]) hpc1
+  refine walk_thenIn hp tGB1 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc1
     (Match.lookupVars2 hm1 hT la (tmaskB0_eval ha) fun j hj ↦ ha.vars (0 + j) (by omega))
     ⟨fun st2 h ↦ ?_, trivial⟩
   obtain ⟨hm2, -, hpc2⟩ := h
-  refine walk_then hp tGB2 hwf (by simp [AllOf, Stop.RetOk]) hpc2
+  refine walk_thenIn hp tGB2 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc2
     (Match.lookupVars2 hm2 hT lb (tmaskB1_eval ha) fun j hj ↦ ha.vars (2 + j) (by omega))
     ⟨fun st3 h ↦ ?_, trivial⟩
   obtain ⟨hm3, -, hpc3⟩ := h
-  refine walk_then hp tGB3 hwf (by simp [AllOf, Stop.RetOk]) hpc3
+  refine walk_thenIn hp tGB3 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc3
     (Match.lookupVars2 hm3 hT lc (tmaskB2_eval ha) fun j hj ↦ ha.vars (4 + j) (by omega))
     ⟨fun st4 h ↦ ?_, trivial⟩
   obtain ⟨hm4, -, hpc4⟩ := h
-  refine walk_then hp tGB4 hwf (by simp [AllOf, Stop.RetOk]) hpc4
+  refine walk_thenIn hp tGB4 hwf hin.env (by simp [AllOf, Stop.RetOk]) hpc4
     (Match.lookupVars2 hm4 hT ld (tmaskB3_eval ha) fun j hj ↦ ha.vars (6 + j) (by omega))
     ⟨fun st5 h ↦ ?_, trivial⟩
   obtain ⟨hm5, -, hpc5⟩ := h

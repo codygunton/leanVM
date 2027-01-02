@@ -177,7 +177,7 @@ theorem XHead.endW (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT
       have hb : (hc.ptr, 24 * hc.cap.toNat) ∈ σ'.live := by
         rw [r.call.live]
         exact (r.rsz.live _ (by simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton])).1
-      have h63 : 24 * hc.cap.toNat < 2 ^ 63 := (hla.2.2 _ hb).2.2.2.1
+      have h63 : 24 * hc.cap.toNat < 2 ^ 63 := Nat.lt_trans (hla.2.2 _ hb).2.2.2.1 (by decide)
       have hin : InRange hc.ptr (24 * hc.cap.toNat) q := by
         obtain ⟨j, hj, rfl⟩ : ∃ j, j < 8 ∧ q = centry hc.ptr c + 16#64 + BitVec.ofNat 64 j :=
           ⟨_, hq, (addr_of_sub' _ q).symm⟩

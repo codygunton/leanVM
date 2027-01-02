@@ -78,9 +78,9 @@ def FormAt (d : DataMem) (a cp pp : BitVec 64) (f : BusForm) : Prop :=
   VecEAt d a cp f.coeffs.toList ∧ (VecAt d (off a 24) pp f.prods.length ∧ ProdsAt d pp f.prods) ∧
     BytesAt d (off a 48) f.constant.toBytes
 
-/-- What `scaled` reads of its arguments: the form's 72 bytes, its two buffers, and `w`. -/
+/-- What `scaled` reads of its arguments: the form's 72 bytes, `w`, and the two buffers, where they are not empty: the address of an empty `Vec`'s buffer is none of memory. -/
 def scaledReads (m : MachineData) (cp pp : BitVec 64) (f : BusForm) : List (BitVec 64 × Nat) :=
-  [(reg m .rsi, 72), (reg m .rdx, 24), (cp, 24 * f.coeffs.size), (pp, 40 * f.prods.length)]
+  (reg m .rsi, 72) :: (reg m .rdx, 24) :: (bufBlock cp (24 * f.coeffs.size) ++ bufBlock pp (40 * f.prods.length))
 
 /-- `scaled(&f, w)`'s entry state, with `S` bytes of stack: the runtime at `σ`, the calling rule; the result's
 72 bytes at RDI; the form at RSI, its buffers at `cp` and `pp`; `w` at RDX; its read-only data, which it loads with
@@ -92,7 +92,7 @@ def ScaledPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusFo
     RegionsRo σ m S [(reg m .rdi, 72)] (scaledReads m cp pp f ++ Statement.tableRegions scaledTables)
 
 /-- `scaled`'s return: at RDI the form `f` scaled by `w`, its two `Vec`s of capacities their lengths, their buffers the
-only new live blocks (none for an empty one), handed out during the call; memory changed only in the result and the
+only new live blocks (none for an empty one; without a product its address is `8`), handed out during the call; memory changed only in the result and the
 runtime's; the runtime owns none of the result; the hole kept; the direction flag clear. -/
 def ScaledPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusForm) (w : E) (m m' : MachineData) :
     Prop :=
@@ -100,7 +100,7 @@ def ScaledPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (f : BusForm) (w :
   ∃ (σ' : RtState) (cp pp : BitVec 64), RtPost rt S σ σ' (InRange a 72) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
     m'.df = false ∧ FormAt m'.dmem a cp pp (scaledForm f w) ∧ UsizeAt m'.dmem a n ∧ UsizeAt m'.dmem (off a 24) k ∧
     σ'.live = bufBlock pp (40 * k) ++ bufBlock cp (24 * n) ++ σ.live ∧ (n = 0 ∨ Fresh S σ σ' m m' cp (24 * n)) ∧
-    (k = 0 ∨ Fresh S σ σ' m m' pp (40 * k))
+    (k = 0 ∨ Fresh S σ σ' m m' pp (40 * k)) ∧ (k = 0 → pp = 8#64)
 
 /-- **`scaled`'s contract**: it returns as `ScaledPost`, or stops at a failed allocation. -/
 def ScaledSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

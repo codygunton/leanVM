@@ -111,7 +111,7 @@ public section
 variable [Host] {k : Nat} {c : Call}
 
 /-- **`realloc`'s call** from phase `b`'s inner loop (`c361`, `c523`), the `Vec` full, slot `s`
-weighted: to `B` (`c398`, `c564`) with `PRe`, the result null or the new block holding the slots. -/
+weighted: to `B` (`c398`, `c564`) with `PRe`, the result null or the new block holding the slots. The call is kept (`CallAnswered`). -/
 theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {t : Nat}
     (ht : t ≤ 1) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
@@ -120,7 +120,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
     (hcV : ∀ g, slotsCap g t = g cp)
     (hBrs : B.rs = rs0 ++ [(76, 8)]) (hBal : B.aliases = [reAlias])
-    (hBbd : B.bounds = [alignFact 0 16])
+    (hBbd : B.bounds = [alignFact 0 16]) (hBsp : B.S.reg .rsp = some (.ptr 0 16)) (hBax : B.S.reg .rax = some (.var 77))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.callAt (.load 8 0 8) B.i))
     (hWm : writesWithin S limMu = true)
@@ -132,7 +132,8 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     (hfull : g n = g cp) (h2cap : 2 * (slotsCap g t).toNat < 2 ^ 60)
     (hwt : slotW (wM c t) (sOf g) = true) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2 (rtRel (RelC c)) ∧ sOf g' = sOf g) st1 := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2 (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
+        CallAnswered "realloc" st1 st2 (g' 77)) st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -201,12 +202,13 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     exact ⟨hr.rtPre he hr1, (hr.blocks ob hob).1, hmap, hnw',
       fun i hi h ↦ he.block_not_stack hr hob (inRange_of_lt ob.1 hi) (scratchRet_call he hr1 h),
       by omega, (by call_rule hdf1)⟩
-  refine (At2.callAt (B := B) (P' := PRe c t) (H' := NoH) hA hm hpc ht15 (hre σc (8 * cap)) hpre
+  refine (eventually_reaches (At2.callAt (B := B) (P' := PRe c t) (H' := NoH) hA hm hpc ht15 (hre σc (8 * cap)) hpre
     rfl (σ := σcap S) (res := [(.rax, 77)]) (resM := []) (p := 9) (lim := lim0) (clim := [cstk])
-    (cp := []) (Rc := RcOf c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h, by
+    (cp := []) (Rc := RcOf c env) hok fun st2 hq ↦ ?_)).mono fun _ ⟨h, hr2⟩ ↦ ⟨_, h, by
       simp only [sOf]
       rw [gC_keep (by simp [σcap]) (by simp) (by simp)]
-      rfl⟩
+      rfl, st1, .refl _, hpc.1.trans ht15, hpc.2.trans h.pc.symm, hr2, by rw [rsp_back h (by rw [hBrs]; rfl) hBsp, hr1],
+      h.m.regs .rax _ hBax⟩
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
   set g' := gC (σcap S) [(.rax, 77)] [] env st2.data with hg'
   have hkeepG : ∀ i, i ≠ 77 → i ≠ 78 → g' i = g i := fun i h1 h2 ↦

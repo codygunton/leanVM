@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# guests.sh OUT: the flat inputs of the three standard traces, OUT/{plain,keccak,recursion}.flat. It compiles the prover of this commit in a temporary copy,
+# guests.sh OUT: the flat inputs of the three standard traces, OUT/{plain,keccak,recursion}.flat, and of the trace plain160. It compiles the prover of this commit in a temporary copy,
 # where the aggregation also keeps the input of its last call of the prover; the repository itself is not changed.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd); R=$(git -C "$H" rev-parse --show-toplevel); mkdir -p "$1"; OUT=$(cd "$1" && pwd); T=${GUESTS_TMP:-$(mktemp -d)}

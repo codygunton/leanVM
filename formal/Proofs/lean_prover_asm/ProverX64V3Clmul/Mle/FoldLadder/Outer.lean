@@ -61,20 +61,21 @@ theorem ptr_ne {x : BitVec 64} {j l : Nat} (hnw : NoWrap x (24 * l)) (hlt : j + 
   omega
 
 variable [Host] {k : Nat} {F buf pend rdx0 : BitVec 64} {len : Nat} {m1 : MachineData}
-  {point : List E} {v : E}
+  {point : List E} {v : E} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The coordinates**: from `L3` at coordinate `j` with `foldLadder cur L (point.drop j) = v`, to
 `L7` with the buffer's first entry `v`. -/
 theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
-    (hbnw : NoWrap buf (24 * len)) (hpt : EsAt m1.dmem rdx0 point)
+    (hbnw : NoWrap buf (24 * len)) (hRb : ∀ i < 24 * len, Rd (buf + BitVec.ofNat 64 i) ∧ Wr (buf + BitVec.ofNat 64 i))
+    (hRp : ∀ i < 24 * point.length, Rd (rdx0 + BitVec.ofNat 64 i)) (hpt : EsAt m1.dmem rdx0 point)
     (hptnw : NoWrap rdx0 (24 * point.length)) (hptb : Apart rdx0 (24 * point.length) buf (24 * len))
     (hpend : pend = rdx0 + BitVec.ofNat 64 (24 * point.length)) {R : MachineState → Prop}
     (cont : ∀ st (c : ProverAsm.Mle.Buf E), st.pc = Host.addrOf (k + 102) →
       Base F buf pend len m1 st.data → BufAt st.data.dmem buf len c → c 0 = v →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (step1Acc Rd Wr Host.exe) R st) :
     ∀ n j L (cur : ProverAsm.Mle.Buf E) (st : MachineState), point.length - j = n →
       ProverAsm.Mle.foldLadder cur L (point.drop j) = v →
-      AtL3 k F buf pend rdx0 len m1 point j L cur st → Eventually (step1 Host.exe) R st := by
+      AtL3 k F buf pend rdx0 len m1 point j L cur st → Eventually (step1Acc Rd Wr Host.exe) R st := by
   intro n
   induction n with
   | zero => intro j L cur st h _ A; have := A.hj; omega
@@ -140,7 +141,7 @@ theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
   have l2 : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 26) → Base F buf pend len m1 st2.data →
       reg st2.data .rax = C → reg st2.data .r14 = BitVec.ofNat 64 (L / 2) →
       BufAt st2.data.dmem buf len (ProverAsm.Mle.ladderPass p (L / 2) cur) →
-      Eventually (step1 Host.exe) R st2 := by
+      Eventually (step1Acc Rd Wr Host.exe) R st2 := by
     intro st2 hpc2 B2 hax2 h142 hbuf2
     let env2 : Env := Env.ofMachine st2.data [] (fun _ ↦ 0) 0
     have hwf2 : env2.WFRo := Env.wf_of_ro trivial fun _ _ _ _ _ _ _ _ h1 _ ↦ by simp [env2, Env.ofMachine] at h1
@@ -182,7 +183,7 @@ theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
         (xmm_of_atoms (fun _ ↦ rfl) hm3 hv03).trans B2.x0, hm3.df.trans B2.df,
         by rw [hd3]; exact B2.kept, by rw [hd3]; exact B2.same⟩,
         (hm3.regs _ _ hax3).trans hraxv, (hk .r14 (by simp)).trans h142, by rw [hd3]; exact hbuf2⟩
-    refine walk_then hp wL2 hwf2 ⟨trivial, trivial, trivial⟩ hpc2 hm2
+    refine walk_thenIn hp wL2 hwf2 (.of trivial) ⟨trivial, trivial, trivial⟩ hpc2 hm2
       ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
     · -- Past the last coordinate: `L7`.
       obtain ⟨hm3, hc3, hpc3⟩ := h
@@ -206,7 +207,7 @@ theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
       keepsAll S' [.rax, .rsp, .rsi, .rdi, .r9, .r10, .r11] = true →
       ∀ r ∈ [Reg64.rax, .rsp, .rsi, .rdi, .r9, .r10, .r11], reg st1.data r = reg d r :=
     fun S' st1 hm1 hkeep r hr ↦ reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep hr
-  refine walk_then hp wL3 hwf ⟨trivial, trivial, trivial⟩ hpc hm ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
+  refine walk_thenIn hp wL3 hwf (.of ⟨roIn (by simp [env]) fun t ht ↦ by rw [hC, addr_ofNat_add]; exact hRp _ (by omega), trivial⟩) ⟨trivial, trivial, trivial⟩ hpc hm ⟨fun st1 h ↦ ?_, fun st1 h ↦ ?_, trivial⟩
   · -- A zero half: no pass.
     obtain ⟨hm1, hc1, hpc1⟩ := h
     have hc : (SBool.cmp .eq .W64 halfS (.lit 0)).eval env = true := hc1.1
@@ -236,7 +237,7 @@ theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
     obtain ⟨hw0, hw1, hw2⟩ := eAt_loads (env := env) (r := 0) (o := 0) hpd
     simp only [Nat.zero_add] at hw0 hw1 hw2
     have hl : ∀ o, (Sym.load 0 o 8).eval env = env.load 0 o 8 := fun _ ↦ rfl
-    refine inner_run (ax := C) (cur := cur) (half := L / 2) hp (fun t ht ↦ ?_) hbnw
+    refine inner_run (ax := C) (cur := cur) (half := L / 2) hp (fun t ht ↦ ?_) hbnw hRb
       (fun st2 hpc2 B2 hax2 h142 hbuf2 ↦ l2 st2 hpc2 B2 hax2 h142 hbuf2) (L / 2) 0 st1 (by omega)
       ⟨hpc1, ⟨(hk1 .rsp (by simp)).trans B.rsp, (hk1 .rsi (by simp)).trans B.rsi,
         (hk1 .rdi (by simp)).trans B.rdi, (hk1 .r9 (by simp)).trans B.r9,

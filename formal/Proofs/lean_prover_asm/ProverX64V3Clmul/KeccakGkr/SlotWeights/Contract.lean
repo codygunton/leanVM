@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Mle.EqEval.Contract
+public import ProverAsm.Runtime.X64.NullFrom
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Model.KeccakGkr.Open.Model
@@ -88,6 +89,11 @@ abbrev rOf (sh : Shape) (c : KeccakClaim) : List E := c.point.drop sh.packVars
 /-- `eq`'s length. -/
 abbrev nOf (sh : Shape) (c : KeccakClaim) : Nat := 2 ^ (rOf sh c).length
 
+/-- **The sizes that `slot_weights`' checks take**: the slice of the point past `pack_vars`, an entry of `eq` for each segment, the claim's `1600`
+weights, and the segments' entries in the output. -/
+def SwFits (sh : Shape) (c : KeccakClaim) (first count : Nat) : Prop :=
+  4 ≤ sh.nLog ∧ sh.packVars ≤ c.point.length ∧ count ≤ nOf sh c ∧ 1600 ≤ c.weights.length ∧ 1600 * (first + count) ≤ 64 * 2 ^ sh.slotLog
+
 /-- **`eq_table`'s call** from `slot_weights` entered at `m0`: RDI the `Vec`'s 24 bytes in the frame
 (`40` above the callee's RSP), RSI the point `rOf sh c` in the claim's point buffer `pp` past
 `pack_vars`, RDX its length, the runtime's precondition with `S` bytes, the direction flag clear,
@@ -110,12 +116,15 @@ structure EqCallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 6
   kept : Kept m0.dmem m.dmem
   rsp : rspOf m = rspOf m0 - BitVec.ofNat 64 frameBytes
 
-/-- **`eq_table`'s contract at the call** from `slot_weights` entered at `m0`. -/
-def EqCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+/-- **`eq_table`'s contract at `slot_weights`' call**, with the stops `Stp`. -/
+def EqCall [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (m0 : MachineData) (sh : Shape)
     (c : KeccakClaim) (pp : BitVec 64) : Prop :=
-  SpecOrStop (Kraken.label! Field.MultilinearEqTable.entryLabel) (EqCallPre rt S σ D m0 sh c pp)
+  ProverAsm.Contract.Commit.Room.SpecVia Stp (Kraken.label! Field.MultilinearEqTable.entryLabel) (EqCallPre rt S σ D m0 sh c pp)
     (Mle.EqTab.EqTabPost rt S σ X lines D (rOf sh c))
+
+/-- **The calls of `slot_weights` that may fail**: its own `malloc` of the output. -/
+def swCalls [Host] (k : Nat) : List (Kraken.Label × Int64) := [("malloc", Host.addrOf (k + 43))]
 
 /-! ## The contract -/
 

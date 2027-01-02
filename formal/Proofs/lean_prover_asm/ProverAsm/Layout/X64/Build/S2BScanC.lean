@@ -122,7 +122,7 @@ theorem cB_aliases (n : Nat) : (cB n).aliases = aliasD ++ [] := rfl
 
 /-- **The first block null, a failed allocation (`FailStop`, ghost 166 `0`); not null** (`cM1 n`): to `cM1b n`,
 the block region `rD + 3`. -/
-theorem cM1_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM1_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
@@ -226,7 +226,7 @@ theorem cM1_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
 /-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
-theorem cM1_step [StopOk Stp a] (hp : Placed code k)
+theorem cM1_step [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -258,7 +258,7 @@ theorem pl_lt {d : DataMem} {b : BitVec 64} (hpl : PlAt a m0 b a.layout.placemen
   exact ⟨h.2.1.1, h.2.2.1⟩
 
 /-- **The first pair** (`cM1b n`): `(n, p)` written in the block, capacity `4`, length `1`, on to `cB (n + 1)`. -/
-theorem cM1b_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cM1b_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1b n) (tgtM1b n) (fM1b n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st) :

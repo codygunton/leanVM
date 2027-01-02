@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.ProductsInto.Facts
+public import ProverAsm.Bus.X64.ProductsInto.In
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.Cuts
@@ -45,7 +45,7 @@ def noBlk : SBool := .cmp .eq .W64 (.bin .and .W64 blocksS blocksS) (.lit 0)
 def someDone : SBool := .not (.cmp .eq .W64 (.bin .and .W64 doneS doneS) (.lit 0))
 
 section
-variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 omit [Host] in
 theorem ofNat_shr (n j : Nat) (hn : n < 2 ^ 64) :
@@ -147,9 +147,9 @@ def FOut (k S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Pro
     (∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g st)
 
 /-- **After the realignment.** -/
-theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem f_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st) :
-    Eventually (step1 Host.exe) (FOut k S cur m0) st := by
+    Eventually ρ.tr (FOut k S cur m0) st := by
   have hB := hA.p
   obtain ⟨h4, h2, h3, h5, hl24⟩ := lens_of hpre hA.fixed
   have hlen : cur.length < 2 ^ 64 := by omega
@@ -158,7 +158,8 @@ theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
   let env := f.envAt k g st.data
   have e2 : env.vars 2 = BitVec.ofNat 64 (cur.length / 4) := h2
   have e4 : env.vars 4 = BitVec.ofNat 64 cur.length := h4
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hB (rs := []) rfl (by decide) (by decide) rfl rfl trivial)
+    (cuts := cuts) (jt := jumpTable code) wF
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

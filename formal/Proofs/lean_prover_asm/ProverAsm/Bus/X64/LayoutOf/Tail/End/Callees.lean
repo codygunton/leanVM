@@ -21,8 +21,7 @@ import ProverAsm.Heavy
 # The callees of `layout_of`
 
 `calL`: the callees' contracts (`CalL`) for any stops `Stp` that take the failed allocations, from the placement of
-their code and the runtime's contracts. Open: `tables()`'s contract with the stops `Stp`. `layoutOf_format'`: the
-contract of `layout_of` from them.
+their code and the runtime's contracts. Open: `tables()`'s contract with the stops `Stp`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail.End
@@ -122,8 +121,6 @@ theorem calL (P : PlacedL) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (
         (by omega) (by omega)
       cc := CountColumns.countColumns_spec C1 C2 C3 C4 C5
       res := fun σ h ↦ hst (resCapTo P2 P3 hmal hre (by omega) (by decide) σ h)
-      mal := hmal.up (by omega)
-      cal := hcal.up (by omega)
       offs := Off.offTo P7 P8 (by omega)
       dropP := CoordsDrop.dropPairsTo Q1 (by omega)
       free := hfree.up (by omega)
@@ -134,7 +131,8 @@ theorem calL (P : PlacedL) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (
       from_ := fun fss s σ ↦ hst (FromIter.fromTo R4 R5 hmal hre hfree (by omega) fss s σ)
       dropT := TableDrop.dropTableTo Q2 Q3 hfree (by omega)
       dropTs := TablesDrop.dropTablesTo R1 R2 R3 hfree (by omega)
-      resV := ProverAsm.Runtime.X64.ReserveVerifier.reserve_verifier_alloc P4 P5 hmal hre (by omega) (by decide)
+      resV := fun σ h m hm ↦ (ProverAsm.Runtime.X64.ReserveVerifier.reserve_verifier_alloc P4 P5 hmal hre (by omega)
+        (by decide) σ h m hm).mono fun _ h ↦ h.imp_right fun h ↦ ha _ (h.2 trivial).abort
       stk := stackTo_code (Sc := max Sr 1280) (fun _ h ↦ ha _ h.abort) R6 R7 S1 S2 S3 S4 S5 S6 hmal hcal hfree
         (hcpy.up (Nat.le_max_left _ _)) (Nat.le_max_right _ _) (by omega) (by omega)
       sort := Drift.Main.sortedTo Q5 Q6 (by omega)
@@ -142,18 +140,8 @@ theorem calL (P : PlacedL) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (
       mov := hmov.up (by omega)
       dropM := MapDrop.dropMapTo Q4 hfree (by omega) }
 
-/-- **`layout_of` meets `LayoutOfFormatTo Stp`** for `S` bytes of stack: 912 for its frame, and what its callees take.
-Open: `tables()`. -/
-theorem layoutOf_format' {k : Nat} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (P : PlacedL)
-    (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr) {Stp : MachineState → Prop}
-    (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (htab : ∀ σ, Body.SpecTo Stp
-      (Kraken.label! ProverAsm.Bus.X64.LayoutTables.tablesLabel) (TablesImagePre rt Sc σ) (TablesImagePost rt Sc σ))
-    (h1 : Sr + 22128 ≤ Sc) (h2 : 23408 ≤ Sc) (hS : Sc + 912 ≤ S) : LayoutOfFormatTo Stp rt S :=
-  layoutOf_format hp hS (fun _ h ↦ ha _ h.abort) (calL P hmal hcal hre hfree hcpy hmov ha htab h1 h2)
-
 end
 
-#guard_axioms layoutOf_format'
+#guard_axioms calL
 
 end ProverAsm.Bus.X64.LayoutOf.Tail.End

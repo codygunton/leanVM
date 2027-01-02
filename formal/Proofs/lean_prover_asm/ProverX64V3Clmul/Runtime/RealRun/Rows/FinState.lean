@@ -363,7 +363,7 @@ def provedKeys : List String := ["FinPre.stack"]
 def keysP (id pre : String) (ks : ∀ [Host], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
   names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
     match (ks.lookup k) with
-    | some f => (finP id (pre ++ k) f ghosts).check c
+    | some f => let p := finP id (pre ++ k) f ghosts; (if k = "pool" || k = "ex" then p.onRecords else p).check c
     | none => (.fails "no such clause", "") }
 
 end

@@ -259,7 +259,7 @@ def appCallSite (e : String) : List Premise :=
           match rs.find? fun r ↦ match r.2.1 with | .holds => false | .notChecked why => !why.startsWith "free: " | _ => true with
           | some r => (.notChecked s!"{r.1} is not checked", "")
           | none => (.holds, "all the conjuncts of AppendCallPre hold") },
-    appP e (k "entry") (fun R s ↦ decide (s.threadCount < 2) || (rtPreB R s S' && poolReadyB R s && sharedApartB R s S' (regsR s) [] &&
+    Premise.onRecords <| appP e (k "entry") (fun R s ↦ decide (s.threadCount < 2) || (rtPreB R s S' && poolReadyB R s && sharedApartB R s S' (regsR s) [] &&
         offStackB s S' (s.scratches.regions s.threadCount) && (regsR s).all (fun r ↦ offStk s r && gotApartB r.1 r.2) &&
         regionsApartB threadRoRanges (regsR s) &&
         tbAll fun tb ↦ let r := vtSlot tb

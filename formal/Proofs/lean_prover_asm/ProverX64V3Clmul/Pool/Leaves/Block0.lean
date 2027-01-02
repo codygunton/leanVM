@@ -93,7 +93,7 @@ theorem rsB_eq : rsB = [(17, fsz + 8), (5, 8), (18, 8), (19, 24), (20, 32), (81,
     (83, 16), (27, 72), (30, 16), (85, 32)] := rfl
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- **A block cut's region bytes**: the frame's, `memcpy`'s GOT slot's, or input bytes. -/
 theorem Ok.blockIn (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
@@ -151,6 +151,29 @@ theorem Ok.blockIn (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
   · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hq.symm.trans (rfl : rsB[11]? = some (85, 32))))
     exact .inr (.inr (by rw [f85]; exact hx.rgBlk hgrp (by rw [← hgl]; exact hj) i hi))
 
+/-- **A block cut's regions are the run's.** -/
+theorem InRun.block (hρ : InRun ρ x) (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 fsz x.Out NoH c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) (hro : ∀ r < 12, r ∉ c.ro → r = 0) {ci j : Nat}
+    (hC : BlockCtx x g ci j) {d : DataMem} : c.In (ρ.Rd d) (ρ.Wr d) g := fun r b n hb i hi ↦ by
+  have hr : r < 12 := by have := regions_lt (B := c.toCut) hb; rw [hrs] at this; exact this
+  rcases hx.blockIn hA hrs hl hC hb hi with ⟨-, rfl, hi'⟩ | ⟨rfl, hi'⟩ | hin
+  · exact (hρ.acc.stk _ _ (hρ.stk _ (hx.frameByte hi').2)).imp_right fun h _ ↦ h
+  · have h := hx.gotOff hi'
+    refine ⟨hρ.acc.got d _ memcpy_mem (by decide) _ (inRange_at _ hi'), fun hn ↦ ?_⟩
+    have h0 := hro r hr hn
+    subst h0
+    obtain ⟨hb0, -⟩ := region0 (by rw [hrs]; rfl) hb
+    have := (hx.frameByte (i := i) (by omega)).2
+    rw [← g17_of hA, ← hb0] at this
+    exact absurd this h.1
+  · refine ⟨hρ.inp _ _ hin, fun hn ↦ ?_⟩
+    have h0 := hro r hr hn
+    subst h0
+    obtain ⟨hb0, hn0⟩ := region0 (by rw [hrs]; rfl) hb
+    have := (hx.frameByte (i := i) (by omega)).2
+    rw [← g17_of hA, ← hb0] at this
+    exact absurd this (hx.inputOff hin).2.1
+
 /-- **A block cut's region bytes were data memory at the entry**, off the runtime then. -/
 theorem Ok.blockMapped (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -171,7 +194,7 @@ end
 /-! ## A block cut's aliases and bounds -/
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- **A block cut's aliases.** -/
 theorem blockAl_ok {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : MachineData} {ci j : Nat}
@@ -217,7 +240,7 @@ end
 /-! ## A call between frame cuts -/
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- **A call between frame cuts**: the callee's contract, which may stop, changing memory only in
 the frame's ranges `clim`, the outer memory and what was not data memory, keeping the callee-saved
@@ -230,7 +253,7 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat} {l : Label}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop} {Stp : MachineState → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually ρ.tr (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) (hi : B.i = i) {σ : List (Nat × Sym)}
     {res : List (Reg64 × Nat)} {p : Nat} {clim : List (Nat × Nat × Nat)}
@@ -246,11 +269,11 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually ρ.tr (fun st2 ↦
       At2 k x.m0 fsz x.Out NoH B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 (rtRel x.σ0.own) ∨ Stp st2)
         st1 := by
   obtain ⟨hσ, hres⟩ := call_fixed hok
-  refine At2.callS hA hm hpc hspec hPc hi (Rc := fun a ↦ x.Out a ∨ Unm x.m0 a) hok fun st2 hq ↦ ?_
+  refine At2.callSR hA hm hpc hspec hPc hi (Rc := fun a ↦ x.Out a ∨ Unm x.m0 a) hok fun st2 hq ↦ ?_
   obtain ⟨hso, hk, hsv, hfr, hal, hbd, hP⟩ := hB st2 hq
   have h17 : gC σ res [] (A.envAt k g st.data) st2.data 17 = g 17 := gC_low hσ hres (by decide)
   refine ⟨⟨hso.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hb j hj hrc ↦ ?_,
@@ -426,7 +449,7 @@ theorem eval_pure {E1 E2 : Env} (hv : E1.vars = E2.vars) (hr : E1.regions = E2.r
 end
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- **A cut reached by a run that writes only outer bytes**: `B`, with `A`'s regions, dirty
 ranges, labels and read-only regions, its words pure and `A`'s, at the run's end, given its
@@ -523,19 +546,19 @@ end
 /-! ## A copy into the output, part by part -/
 
 /-- `LvCopy` from nothing copied. -/
-theorem LvCopy.start {y : LeavesJob} {d0 d : DataMem} {lv : Levels} (h : LvAt y d0 lv d)
-    (dst src : BitVec 64) : LvCopy y d0 lv dst src 0 d :=
+theorem LvCopy.start {y : LeavesJob} {O : BitVec 64 → Prop} {d0 d : DataMem} {lv : Levels} (h : LvAt y O d0 lv d)
+    (dst src : BitVec 64) : LvCopy y O d0 lv dst src 0 d :=
   ⟨fun p hp _ ↦ h p hp, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
 /-- **One more part of a copy**: `k` bytes from `c` copied, memory written only there and in `W`,
 which misses the output and the source. -/
-theorem LvCopy.step {y : LeavesJob} {d0 d d' : DataMem} {lv : Levels} {dst src : BitVec 64} {c k n : Nat}
-    (h : LvCopy y d0 lv dst src c d) (hcp : Copied d d' (dst + BitVec.ofNat 64 c) (src + BitVec.ofNat 64 c) k)
+theorem LvCopy.step {y : LeavesJob} {O : BitVec 64 → Prop} {d0 d d' : DataMem} {lv : Levels} {dst src : BitVec 64} {c k n : Nat}
+    (h : LvCopy y O d0 lv dst src c d) (hcp : Copied d d' (dst + BitVec.ofNat 64 c) (src + BitVec.ofNat 64 c) k)
     {W : BitVec 64 → Prop} (hso : SameOutside d d' (fun p ↦ InRange (dst + BitVec.ofNat 64 c) k p ∨ W p))
-    (hW : ∀ p, W p → ¬ y.Out p) (hWs : ∀ i < n, ¬ W (src + BitVec.ofNat 64 i))
+    (hW : ∀ p, W p → ¬ O p) (hWs : ∀ i < n, ¬ W (src + BitVec.ofNat 64 i))
     (hck : c + k ≤ n) (hdn : NoWrap dst n) (hsn : NoWrap src n) (hap : Apart dst n src n)
-    (hdo : ∀ i < n, y.Out (dst + BitVec.ofNat 64 i)) :
-    LvCopy y d0 lv dst src (c + k) d' := by
+    (hdo : ∀ i < n, O (dst + BitVec.ofNat 64 i)) :
+    LvCopy y O d0 lv dst src (c + k) d' := by
   unfold NoWrap at hdn hsn
   unfold Apart at hap
   rcases Nat.eq_zero_or_pos k with rfl | hk0

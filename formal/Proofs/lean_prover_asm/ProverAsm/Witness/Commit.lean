@@ -1708,7 +1708,10 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
       (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
-        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc), holeUnmapped_dm⟩
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc), holeUnmapped_dm,
+    ⟨(show gotAddr "__errno_location" = (BitVec.ofNat 64 0 : BitVec 64) by decide) ▸
+        mapped_of (hold 64 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) 8 (by decide),
+      noWrap_of (by decide), by unfold scratchRet InRange; decide⟩⟩
   · exact regionsRo_dm _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)

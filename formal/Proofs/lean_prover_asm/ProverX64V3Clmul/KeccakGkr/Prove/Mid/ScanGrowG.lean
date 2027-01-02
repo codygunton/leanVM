@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanPushG
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanEnds
 public import ProverAsm.Runtime.Word
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverAsm.Runtime.X64.CallRule
@@ -92,12 +93,12 @@ end
 
 public section
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {E : MachineState → Prop}
 
 /-- **`grow_one`'s call** from the groups' loop (`c616`, `c684`), the groups' `Vec` full: to `B`
-(`c632`, `c699`) with `PGp`, the new buffer holding the groups; or a stop. -/
+(`c632`, `c699`) with `PGp`, the new buffer holding the groups; or a stop `E` of `grow_one`. The groups are few (`groups_le`), so the new capacity is in bounds. -/
 theorem grow_step (he : Entry c)
-    (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {t : Nat} (ht : t < 2) {A B : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A (PGl c t) g st (rtRel (RelC c))) (hE : OnEntry A)
     (hk100 : (⟨0, 104, 8, .var 100⟩ : Write) ∈ A.S.known)
@@ -119,7 +120,7 @@ theorem grow_step (he : Entry c)
     (hfull : g 102 = g 100) :
     Eventually (step1 Host.exe) (fun st2 ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH B (PGp c t) g' st2 (rtRel (RelC c)) ∧
-        g' 71 = (regOf S r).eval (A.envAt k g st.data)) ∨ AtStop st2) st1 := by
+        g' 71 = (regOf S r).eval (A.envAt k g st.data)) ∨ E st2) st1 := by
   obtain ⟨hk, hp, j, gs, hgd, hj, h71⟩ := hA.p
   let env := A.envAt k g st.data
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hE.rs]; rfl
@@ -166,7 +167,7 @@ theorem grow_step (he : Entry c)
       x.2 < 2 ^ 63 := fun x hx ↦ by
     have hl := (hr.blocks x (hgb x hx)).1
     obtain ⟨hmap, hnw', -, h63⟩ := hr.frame.2.2.1.2.2 x hl
-    exact ⟨hl, hmap, hnw', h63.1⟩
+    exact ⟨hl, hmap, hnw', Nat.lt_trans h63.1 (by decide)⟩
   have hc63 : 24 * (g 100).toNat < 2 ^ 63 := by
     by_cases h0 : g 100 = 0
     · rw [h0]; decide
@@ -229,8 +230,14 @@ theorem grow_step (he : Entry c)
     unfold Apart at hap
     omega
   have hgl : (grpBl g).length ≤ 1 := by unfold grpBl capBl; split <;> simp
-  refine (At2.callS (Stp := AtStop) (B := B) (P' := PGp c t) (H' := NoH) hA hm hpc
-    (hgo σc h) hpre rfl (σ := σgrow S r) (res := []) (resM := [(0, 104, 100), (0, 112, 101)])
+  have hfit : ProverX64V3Clmul.Runtime.GrowFits 24 h := by
+    have h1 := groups_le he hgd
+    have h2 : (g 100).toNat = gs.length := by
+      rw [← hfull, hgd.len, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    show 24 * max (2 * (g 100).toNat) 4 + 8 ≤ 2 ^ 63
+    omega
+  refine (At2.callS (Stp := E) (B := B) (P' := PGp c t) (H' := NoH) hA hm hpc
+    (fun m hm ↦ hgo σc h m hm hfit) hpre rfl (σ := σgrow S r) (res := []) (resM := [(0, 104, 100), (0, 112, 101)])
     (p := 8) (lim := lim0) (clim := [cstk, (0, 104, 120)]) (cp := []) (Rc := RcOf c env) hok
     fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inl ⟨_, h, by simp [gC, σgrow, sv]⟩) .inr

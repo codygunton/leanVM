@@ -62,6 +62,7 @@ theorem packed_inv : BlockInv (fun _ ↦ (0 : E)) 0 0x1000#64 4 1 0 mPacked mPac
   r9 := by decide +kernel
   rbp := by decide +kernel
   r13 := by decide +kernel
+  df := by rfl
   kept := fun _ _ => rfl
   tab := by unfold TableReg; decide +kernel
   rkr := by unfold RkRegs Packed; decide +kernel

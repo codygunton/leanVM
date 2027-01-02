@@ -234,7 +234,7 @@ theorem lib_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr Mach
     exact hk q ⟨hF.1, fun ho ↦ hF.2 (hmono q hF.1 ho), hF.2⟩
   | sleep ht' _ _ hw =>
     rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-  | wake _ ht' _ _ hk =>
+  | wake _ _ ht' _ _ hk =>
     rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
   | spurious ht' hm =>
     rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm

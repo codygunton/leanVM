@@ -208,13 +208,12 @@ theorem region0 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   rw [Cut.regions_get, h0]
   simp only [Option.map_some, hA.fixed.base_eq]
 
-/-- **A leaf at a stop site** (`stopSites`), RSP `16` into the frame's region: the run stops. -/
-theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+/-- **At a leaf with RSP `16` into the frame's region** the 8 bytes below RSP are data memory and do not wrap around. -/
+theorem leaf_below {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
-    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16))
-    {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) :
+    Mapped st'.data.dmem (rspOf st'.data - 8#64) 8 ∧ NoWrap (rspOf st'.data - 8#64) 8 := by
   have hb0 := region0 hA h0
   have hnw := hA.wf.noWrap 0 _ _ hb0
   have hr : rspOf st'.data - 8#64 = c.base + 8#64 := by
@@ -222,16 +221,39 @@ theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 16 - 8#64 = _
     rw [Env.base_eq hb0, show BitVec.ofInt 64 16 = 8#64 + 8#64 from rfl, ← BitVec.add_assoc,
       BitVec.add_sub_cancel]
-  obtain ⟨d, pc⟩ := st'
-  simp only at hpc
-  subst hpc
-  refine stop_at hp hi (fun j hj ↦ ?_) ?_
+  refine ⟨fun j hj ↦ ?_, ?_⟩
   · rw [hr, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hb0 (8 + j) (by omega))
   · rw [hr]
     unfold NoWrap
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
+
+/-- **A leaf at a stop site** (`stopSites`), RSP `16` into the frame's region: the run stops. -/
+theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16))
+    {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
+    Eventually (step1 Host.exe) AtStop st' := by
+  obtain ⟨d, pc⟩ := st'
+  simp only at hpc
+  subst hpc
+  obtain ⟨h1, h2⟩ := leaf_below hA h0 hm hrsp
+  exact stop_at hp hi h1 h2
+
+/-- **A leaf at a failed allocation's site** (`fail_at`), RSP `16` into the frame's region and the alignment `8` in RDI. -/
+theorem fail_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) (hrdi : S.reg .rdi = some (.lit 8))
+    {i : Nat} (hi : i = 646 ∨ i = 2580) (hpc : st'.pc = Host.addrOf (k + i)) :
+    Eventually (step1 Host.exe) FailStop st' := by
+  obtain ⟨d, pc⟩ := st'
+  simp only at hpc
+  subst hpc
+  obtain ⟨h1, h2⟩ := leaf_below hA h0 hm hrsp
+  exact fail_at hp hi h1 h2 (by rw [show reg d .rdi = _ from hm.regs .rdi _ hrdi]; show (8 : BitVec 64) ≠ 0; decide)
 
 /-- The frame's region is `16`-aligned. -/
 theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016)) :

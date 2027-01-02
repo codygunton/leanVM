@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 - **`IdsUsedUp k st`** (`TurnId.lean`): the closure calls `ThreadId::new::exhausted`, and std's counter of the thread ids holds `2 ^ 64 - 1`;
 - **`StartRefusedBy`**: a new thread's start is at the function that reports a failed `pthread_setspecific`, or at the one that prints a failed `pthread_key_create`, with a code other than `0` in EAX. `StartKnownSpec` is the
   contract of the start routine with this set of ends, and `SpawnKnown` are the setup's premises with it. They stand beside `WorkerStartSpec StartRefused` and `SpawnExternal`, which stay the premises of the landed theorems; `StartKnownSpec.start` gives the first;
-- `KnownEnd k W s0`: a failed allocation, a refused thread, or one of the first two, each with its cause, or an end of a start in `W`; `KnownEnd.cause` gives `CauseEnd`;
+- `KnownEnd k W s0`: a failed allocation, a refused thread, or one of the first two, each with its cause, an end of a start in `W`, or no memory for a destructor's record; `KnownEnd.cause` gives `CauseEnd`;
 - **`poolInitIn_known`**: `POOL`'s setup on the possible runs from `s0`, with these ends; `poolInitIn_known_start`: from `SpawnKnown`, with `StartRefusedBy` for `W`.
 
 Not said: that each run to the stop makes the call (`PoolTrace.lean` has this for a given execution), which error a code is, why the system refused, or that no later call from the same place succeeded.

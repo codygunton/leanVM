@@ -374,7 +374,7 @@ theorem oodPre_of_after {pv' : VecHdr} {sponge' : Sponge} {proof' : List UInt8}
       (safe _ (hin (htb t ht))).1, (e.tables t ht).2.2.1, ?_⟩,
     fun v hv => ⟨keep _ (hin (hvt v hv)) vtableCall 8 _ (Nat.le_refl _) (e.vtables v hv).1, (e.vtables v hv).2⟩,
     fun i hi => (a.get_reg hS h e (hin hrcM) hi).trans (hrc i hi), by rw [hpsl]; exact hfs, hg,
-    ⟨pv'.cap.toNat, hcap, ?_, ?_, hle, hB63, hB0, ?_, hby⟩, hcap, ?_, ⟨p.toNat, ?_⟩, ?_, a.live, hle, ?_, ?_, hl, ?_,
+    ⟨pv'.cap.toNat, hcap, ?_, ?_, hle, Nat.lt_trans hB63 (by decide), hB0, ?_, hby⟩, hcap, ?_, ⟨p.toNat, ?_⟩, ?_, a.live, hle, ?_, ?_, hl, ?_,
     ?_, ?_, fun i hi => ?_, regions_ro_end (sc := sc) a hS h hl e h160, fun r hr => ?_,
     slots_apart_end (sc := sc) a hS h e h160,
     fun q hs ⟨r, hr, hq⟩ => (((kind_all (sc := sc) a.rsp h160 hr).facts a hS h hl e).2.2.2 q hq).2 hs, ⟨hO hpf.1, ?_⟩, ?_,

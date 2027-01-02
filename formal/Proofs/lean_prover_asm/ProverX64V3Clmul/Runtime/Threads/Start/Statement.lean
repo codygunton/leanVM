@@ -60,7 +60,7 @@ def startIdDtpoffLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2i
 `dp` and the pool's vtable for a worker's closure (`startVtableLabel`, whose `call_once` slot the image gives:
 `ThreadImage`). The closure's data holds the vector of spawn hooks to run, empty (capacity and length `0`: the program
 installs no spawn hook), no spawn hooks (`0`), the pool `p` and the worker's number `num`. The box's 24 bytes do not
-wrap (a heap block). -/
+wrap, and the closure's data's 56 bytes are mapped and do not wrap (heap blocks). -/
 structure StartBox [Host] (d : DataMem) (box t dp p : BitVec 64) (num : Nat) : Prop where
   handle : WordAt d box 8 t.toNat
   data : WordAt d (box + 8#64) 8 dp.toNat
@@ -71,21 +71,25 @@ structure StartBox [Host] (d : DataMem) (box t dp p : BitVec 64) (num : Nat) : P
   pool : WordAt d (dp + 32#64) 8 p.toNat
   num : WordAt d (dp + 40#64) 8 num
   noWrap : NoWrap box 24
+  dpMapped : Mapped d dp 56
+  dpNoWrap : NoWrap dp 56
 
 /-- **The closure's data**, in `d`: of `StartBox`, the words at `dp` that the start reads after it has freed the box
-(the shim reads the closure's 56 bytes): the vector of spawn hooks to run, empty (capacity and length `0`), no spawn
-hooks (`0`), the pool `p` and the worker's number `num`. -/
+(the shim reads the closure's 56 bytes, mapped and not wrapping): the vector of spawn hooks to run, empty (capacity
+and length `0`), no spawn hooks (`0`), the pool `p` and the worker's number `num`. -/
 structure StartClosure (d : DataMem) (dp p : BitVec 64) (num : Nat) : Prop where
   cap : WordAt d dp 8 0
   len : WordAt d (dp + 16#64) 8 0
   hooks : WordAt d (dp + 24#64) 8 0
   pool : WordAt d (dp + 32#64) 8 p.toNat
   num : WordAt d (dp + 40#64) 8 num
+  dpMapped : Mapped d dp 56
+  dpNoWrap : NoWrap dp 56
 
 /-- The box's closure data. -/
 theorem StartBox.closure [Host] {d : DataMem} {box t dp p : BitVec 64} {num : Nat}
     (h : StartBox d box t dp p num) : StartClosure d dp p num :=
-  ⟨h.cap, h.len, h.hooks, h.pool, h.num⟩
+  ⟨h.cap, h.len, h.hooks, h.pool, h.num, h.dpMapped, h.dpNoWrap⟩
 
 /-- **A new thread's thread-locals**, as the loader copies `.tdata` into its block `tb`: `CURRENT` and `ID` `0`, and
 `SPAWN_HOOKS` empty, its state byte `1` (its destructor not registered yet). -/
@@ -146,12 +150,17 @@ def nameCopy (nl : Nat) : Nat := min (nl - 1) 15
 id, name and the name's length, 40 bytes, not wrapping) the count and the `Thread`'s words at `tp + 16` mapped (the
 weak count is never read, and the others may change it), the name `np` (a `CString`: its length `nl` counts the
 `NUL`), whose first `nameCopy nl` bytes are mapped, and `tp` is 8-aligned (an `ArcInner`'s alignment: the count's
-`lock incq` and `lock decq` read it in one piece). The pool names its workers (`parallel-{id}`). -/
+`lock incq` and `lock decq` read it in one piece) and not `0`: `tp` is the heap pointer of the `Arc<Inner>` of a
+live `Thread` handle, a `NonNull` that `spawn_unchecked_`'s `Arc::new` made (an allocation that succeeded), so the
+pool's setup discharges it with the rest of `StartHandle`. The loop head reads the handle back as an
+`Option<Thread>` (`OnceLock::initialize`'s closure), whose `None` is `0`. The pool names its workers
+(`parallel-{id}`). -/
 structure StartHandle (d : DataMem) (tp np : BitVec 64) (nl : Nat) : Prop where
   cnt : Mapped d tp 8
   words : Mapped d (tp + 16#64) 24
   arcNoWrap : NoWrap tp 40
   align : tp.toNat % 8 = 0
+  nz : tp ≠ 0
   name : WordAt d (tp + 24#64) 8 np.toNat
   len : WordAt d (tp + 32#64) 8 nl
   pos : 1 ≤ nl
@@ -165,6 +174,24 @@ structure StartRecord (d : DataMem) (p wp : BitVec 64) (num : Nat) : Prop where
   len : ∃ n, WordAt d (p + BitVec.ofNat 64 poolWorkersLen) 8 n ∧ num < n
   once : WordAt d (onceAddr wp num) 4 3
   handle : Mapped d (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8
+  /-- The pool's two words of the workers' array (at `p + 576`) do not wrap: a part of the `Pool`'s block, which
+  does not wrap at the pool's setup (`NoWrap p poolBytes`, `StartRecord.poolNoWrap_of`). -/
+  poolNoWrap : NoWrap (p + BitVec.ofNat 64 poolWorkers) 16
+  /-- The worker's record's handle and `Once` words (12 bytes) do not wrap: a part of the records' block, which does
+  not wrap at the pool's setup (`NoWrap wp (workerBytes * T)`, `num < T`, `StartRecord.noWrap_of`). -/
+  noWrap : NoWrap (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 12
+
+/-- `StartRecord.poolNoWrap` from the setup's `NoWrap p poolBytes`. -/
+theorem StartRecord.poolNoWrap_of {p : BitVec 64} (h : NoWrap p poolBytes) :
+    NoWrap (p + BitVec.ofNat 64 poolWorkers) 16 := by
+  unfold NoWrap poolBytes poolWorkers at *
+  bv_omega
+
+/-- `StartRecord.noWrap` from the setup's `NoWrap wp (workerBytes * T)`, the worker's number below `T`. -/
+theorem StartRecord.noWrap_of {wp : BitVec 64} {T num : Nat} (h : NoWrap wp (workerBytes * T)) (hn : num < T) :
+    NoWrap (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 12 := by
+  unfold NoWrap workerBytes workerThread at *
+  bv_omega
 
 /-- **How a worker's start ends**, at the state `st` (the thread's state on its view); `lib` the C library's places,
 `sp` its RSP at `thread_start`'s entry, `tb` its block of thread-local storage, `p` the pool, `wp` the workers'
@@ -187,7 +214,7 @@ inductive StartEnd [Host] (lib : Int64 → Prop) (sp tb p wp t : BitVec 64) (x0 
       (rbp : reg st.data .rbp = (Kraken.label! "__errno_location").toBitVec)
       (df : st.data.df = false)
       (w16 : WordAt st.data.dmem (sp - 376#64 + 16#64) 8 (blockOf tb (addrOf currentDtpoffLabel)).toNat)
-      (w56 : WordAt st.data.dmem (sp - 376#64 + 56#64) 8 (3 * num))
+      (w56 : WordAt st.data.dmem (sp - 376#64 + 56#64) 8 (3 * num % 2 ^ 64))
 
 /-- **The runtime's GOT slots that a worker's start reads**, beside `threadSyms`' (`ThreadImage`'s), which are not in
 `threadSyms`: `syscall` (the loop head's 48, `Once::call`'s futex calls), `memcpy` (`thread_start` 49), `free`
@@ -209,11 +236,14 @@ slot and the `tls_index`es' 16 bytes. The GOT slots, by function of the start (`
 - the loop head: `pthread_setspecific`, `__errno_location`, `syscall`, `__tls_get_addr`;
 - `Once::call`: `__errno_location`, `syscall`.
 
-That is `threadSyms` (`ThreadImage`'s words) and `startRtSyms`. -/
+That is `threadSyms` (`ThreadImage`'s words) and `startRtSyms`. Last, std's `DTORS` key's destructor word at
+`DTORS + 8`, which `lazy_init` reads (5, 14) and passes to `pthread_key_create`: std's `LazyKey`'s destructor is
+written only by its static initializer (in `.data`, never at run time), so it is an image word like the others. -/
 def StartImage [Kraken.Labels] (q : BitVec 64) : Prop :=
   (∃ l ∈ threadSyms, InRange (gotAddr l) 8 q) ∨ (∃ l ∈ startRtSyms, InRange (gotAddr l) 8 q) ∨
     InRange (addrOf startVtableLabel) 32 q ∨
-    InRange (addrOf handleVtableLabel + 32#64) 8 q ∨ ∃ l ∈ threadTlsIndexes, InRange (addrOf l) 16 q
+    InRange (addrOf handleVtableLabel + 32#64) 8 q ∨ (∃ l ∈ threadTlsIndexes, InRange (addrOf l) 16 q) ∨
+    InRange (addrOf dtorsKeyLabel + 8#64) 8 q
 
 /-- **The bytes the other threads keep while thread `i` starts**: its stack and its block of thread-local storage
 (`L`'s), the closure's 56 bytes at `dp`, the pool's workers' array and its length (at `p`), the worker's record (its
@@ -400,16 +430,17 @@ def threadStartLabel : Label :=
 freed it at 66. This reads only `st`'s `pc` and RSP. It holds at `thread_start`'s entry, at `thread_start`'s directives
 up to 66 and from 83 to 97 (the id's store and the path that registers `DTORS`, between 20 and 35), at `lazy_init`'s
 directives, and at a
-place off the start's functions (`CodePc`: a library's entry or the `__tls_get_addr` stub) with RSP in the 160 bytes
-below `sp`. The start's calls of the library before the free enter at RSP `sp - 80` (from `thread_start`) or `sp - 128`
-(from `lazy_init`); those after it, at RSP `sp - 368` or lower (the spawn hooks, the loop head, `Once::call`). -/
+place off the start's functions (`CodePc`: a library's entry) or at the stub `__tls_get_addr@PLT` (one of the start's
+functions, `startCodes`), with RSP in the 160 bytes below `sp`. The start's calls of the library (and of the stub)
+before the free enter at RSP `sp - 80` (from `thread_start`) or `sp - 128` (from `lazy_init`); those after it, at RSP
+`sp - 368` or lower (the spawn hooks, the loop head, `Once::call`). -/
 def BoxLive [Host] (sp : BitVec 64) (st : MachineState) : Prop :=
   st.pc = Kraken.label! threadStartLabel ∨
     (∃ k j, Placed ProverX64V3Clmul.Runtime.ThreadStart.code k ∧ (j ≤ 66 ∨ (83 ≤ j ∧ j ≤ 97)) ∧
       st.pc = Host.addrOf (k + j)) ∨
     (∃ k j, Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k ∧
       j < ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code.length ∧ st.pc = Host.addrOf (k + j)) ∨
-    (¬ CodePc st.pc ∧ InRange (sp - 160#64) 160 (rspOf st.data))
+    ((¬ CodePc st.pc ∨ st.pc = Kraken.label! "__tls_get_addr@PLT") ∧ InRange (sp - 160#64) 160 (rspOf st.data))
 
 /-- **What holds of the view at every place of a worker's start**: the image's words (`ThreadImage`, and the GOT
 slots of `startRtSyms`), the start's stack and thread-locals mapped (`StartStack`, `StartTls`), the handle
@@ -417,16 +448,24 @@ slots of `startRtSyms`), the start's stack and thread-locals mapped (`StartStack
 the GOT slots of `threadSyms` and `startRtSyms` not wrapping. That last fact is about addresses only. It is a setup
 obligation: the pool's setup has it as premises, `PoolSlots` for the five `workerLibcSyms`, `OnceErrnoSlot` for
 `__errno_location` and the runtime's `GotSlots` for `startRtSyms` (`Statement/Runtime/Setup.lean`, `Once.lean`); no
-alignment fact gives it. -/
+alignment fact gives it. And `DTORS`' destructor word at `DTORS + 8` mapped (an image word, `StartImage`, which
+`lazy_init` reads). -/
 structure StartCommon [Host] (rt : Runtime) (sp tb tp p wp np : BitVec 64) (nl : Nat) (d : DataMem) : Prop where
   image : ThreadImage d
   rtGot : ∀ l ∈ startRtSyms, WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat
+  roMapped : (∀ l ∈ threadTlsIndexes, Mapped d (addrOf l) 16 ∧ NoWrap (addrOf l) 16) ∧
+    Mapped d (addrOf startVtableLabel) 32 ∧ NoWrap (addrOf startVtableLabel) 32
   stack : StartStack d rt sp
   tlsMap : StartTls d tb
   handle : StartHandle d tp np nl
   workers : WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
   dtors : Mapped d (addrOf dtorsKeyLabel) 8
   gotNoWrap : ∀ l ∈ threadSyms ++ startRtSyms, NoWrap (gotAddr l) 8
+  /-- The handle closure's vtable slot (`ThreadImage`'s word at `handleVtableLabel + 32`, read by `Once::call`'s call
+  of the closure at 76) does not wrap. About addresses only, like `gotNoWrap`; the pool's setup has it
+  (`Statement/Runtime/Setup.lean`). -/
+  vtNoWrap : NoWrap (addrOf handleVtableLabel + 32#64) 8
+  dtorsFn : Mapped d (addrOf dtorsKeyLabel + 8#64) 8
 
 /-- **A worker in its start, at the place of stage `j`** (the state `st`, its view `d`): what holds of a worker
 there, place by place, so that a worker caught mid-start (at an opening of the pool) is described and `StartSafe`
@@ -460,6 +499,8 @@ stage has `StartCommon`; the stages so far:
 - `at30` (stage `8`): back from `pthread_setspecific` (30, its result in EAX), the rest as at `at86`, the facts on the
   view the call returned to, and `DTORS` set on the view (the key the call was given; the others keep a set key,
   `StartHyp.dtors`, so every later stage has it too);
+- `at94` (stage `8` too): as `at30`, back from the `pthread_setspecific` at 93 that follows `lazy_init` (94), the key
+  the one `DTORS` holds;
 - `at35` (stage `9`): `pthread_setspecific` succeeded, at `CURRENT`'s store (35), R15 the handle's `Thread` (`tp + 16`),
   RAX `CURRENT`'s address, the rest as at `at30`;
 - `at40` (stage `10`): `CURRENT` holds the handle's `Thread` (`tp + 16`; every later stage has it, for
@@ -478,7 +519,27 @@ stage has `StartCommon`; the stages so far:
   return address 67), the thread's reference for `CURRENT` alone left (the count `1 + c`), R14 the closure's data `dp`
   and R12 its vtable, both read from the box, the rest as at `at58`;
 - `at67` (stage `16`): back from `free` at 67, the box freed: of the box's facts the closure's data alone
-  (`StartClosure`), RSP and RBP as at `at58`, R12, R14 and R15 as at `atFree`, the rest as at `atFree`. -/
+  (`StartClosure`), RSP and RBP as at `at58`, R12, R14 and R15 as at `atFree`, the rest as at `atFree`;
+- `atShim` (stage `17`): called through the closure's vtable at 68, at the entry of the worker closure's `call_once`
+  shim (placed at `ks`), RSP `sp - 80` (the return address 69 pushed), RDI the closure's data `dp`, the rest as at
+  `at67` but the registers;
+- `atHooks` (stage `18`): at the shim's call of the spawn hooks (its directive 23), its frame the 176 bytes at
+  `sp - 248` (RSP its base), the closure's 56 bytes copied into the frame at `sp - 248 + 64` (`StartClosure` of
+  the copy, which the hooks and the pool's loop read), RDI the copy, the rest as at `atShim` but the closure's data;
+- `atHkReg` (stage `19`): in the spawn hooks (placed at `kh`, called from the shim's 23, the return address the shim's
+  24 at `sp - 256`), at the call of `register` (91) for `SPAWN_HOOKS` of a new thread (its state byte `1`), the hooks'
+  frame the 112 bytes at `sp - 360` (RSP its base), RDI and R14 `SPAWN_HOOKS`' word in the block, R15 the closure's
+  hooks (`0`), RBX the copy, the rest as at `atHooks`;
+- `atHk92` (stage `20`): back from `register` in the spawn hooks (92, `SPAWN_HOOKS`' state byte still `1`), the rest
+  as at `atHkReg` but RDI;
+- `atSh24` (stage `21`): back from the spawn hooks in the shim (24), RSP `sp - 248` (the shim's frame's base), the
+  copy of the closure (`StartClosure`), the rest as at `atHooks` but the registers and `SPAWN_HOOKS` (the hooks set
+  it);
+- `atHd11` (stage `22`): in the pool's loop (placed at `kl`, called from the shim's 26), at its call of
+  `__tls_get_addr` (11), its frame the 128 bytes at `sp - 376` (RSP its base), R14 the pool `p`, RBX the worker's
+  number `num`, RDI `WORKER_ID`'s `tls_index`, the rest as at `atSh24` but the closure's copy;
+- `atHd12` (stage `23`): back from `__tls_get_addr` in the loop head (12), RAX the thread's block `tb`, the rest as
+  at `atHd11` but RDI. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
@@ -541,6 +602,14 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       StartAt rt sp tb box tp dp p wp np num nl c 7 st d
   | at30 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
       (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 30))
+      (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
+      (rbx : reg st.data .rbx = box) (r14 : reg st.data .r14 = tb) (r15 : reg st.data .r15 = tp)
+      (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (2 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 8 st d
+  | at94 {st : MachineState} {d : DataMem} {k : Nat} (code : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (k + 94))
       (rsp : rspOf st.data = sp - 80#64 + 8#64) (rbp : reg st.data .rbp = sp - 80#64 + 72#64)
       (rbx : reg st.data .rbx = box) (r14 : reg st.data .r14 = tb) (r15 : reg st.data .r15 = tp)
       (df : st.data.df = false) (boxW : StartBox st.data.dmem box tp dp p num) (hooks : HooksTls st.data.dmem tb)
@@ -626,6 +695,81 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
       (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
       StartAt rt sp tb box tp dp p wp np num nl c 16 st d
+  | atShim {st : MachineState} {d : DataMem} {ks : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (ks + 0))
+      (rsp : rspOf st.data = sp - 80#64) (rdi : reg st.data .rdi = dp) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem dp p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 17 st d
+  | atHooks {st : MachineState} {d : DataMem} {ks : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (ks + 23))
+      (rsp : rspOf st.data = sp - 248#64) (rdi : reg st.data .rdi = sp - 248#64 + 64#64) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem (sp - 248#64 + 64#64) p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 18 st d
+  | atHkReg {st : MachineState} {d : DataMem} {ks kh : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (hkCode : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (kh + 91))
+      (rsp : rspOf st.data = sp - 360#64)
+      (ret : Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt st.data.dmem (sp - 256#64) 8).getD 0)) =
+        Host.addrOf (ks + 24))
+      (rdi : reg st.data .rdi = blockOf tb (addrOf spawnHooksDtpoffLabel))
+      (r14 : reg st.data .r14 = blockOf tb (addrOf spawnHooksDtpoffLabel)) (r15 : reg st.data .r15 = 0#64)
+      (rbx : reg st.data .rbx = sp - 248#64 + 64#64) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem (sp - 248#64 + 64#64) p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 19 st d
+  | atHk92 {st : MachineState} {d : DataMem} {ks kh : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (hkCode : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (kh + 92))
+      (rsp : rspOf st.data = sp - 360#64)
+      (ret : Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt st.data.dmem (sp - 256#64) 8).getD 0)) =
+        Host.addrOf (ks + 24))
+      (r14 : reg st.data .r14 = blockOf tb (addrOf spawnHooksDtpoffLabel)) (r15 : reg st.data .r15 = 0#64)
+      (rbx : reg st.data .rbx = sp - 248#64 + 64#64) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem (sp - 248#64 + 64#64) p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 20 st d
+  | atSh24 {st : MachineState} {d : DataMem} {ks : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (ks + 24))
+      (rsp : rspOf st.data = sp - 248#64) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem (sp - 248#64 + 64#64) p num)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 21 st d
+  | atHd11 {st : MachineState} {d : DataMem} {kl : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code kl)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (kl + 11))
+      (rsp : rspOf st.data = sp - 376#64) (r14 : reg st.data .r14 = p)
+      (rbx : reg st.data .rbx = BitVec.ofNat 64 num)
+      (rdi : reg st.data .rdi = addrOf workerIdTlsIndexLabel) (df : st.data.df = false)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 22 st d
+  | atHd12 {st : MachineState} {d : DataMem} {kl : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code kl)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (kl + 12))
+      (rsp : rspOf st.data = sp - 376#64) (r14 : reg st.data .r14 = p)
+      (rbx : reg st.data .rbx = BitVec.ofNat 64 num) (rax : reg st.data .rax = tb) (df : st.data.df = false)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 23 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)
@@ -684,35 +828,47 @@ variable (lib Call Spawn) in
 /-- **The start's statement** (`start_safe`'s shape), the pool's threads at `L`, the runtime's stack budget `rt`, the
 library's states from which the thread's calls start `Lg`, the rely `R` of the thread's view and what it writes not `F`:
 as `DrainEnds`, it holds of a library that owns none of the threads' own bytes (`OwnApart`, `ThreadsOwn L`), with `L`
-tied to the real threads (`ThreadsAt`) and the library's calls meeting their contracts at `L`'s `errno` offset
-(`LibModel`). In every run, a thread `i` that stands at `n` at a place of its start (`StartMid`, on its view: its
+tied to the real threads (`ThreadsAt`), the library's calls meeting their contracts at `L`'s `errno` offset and `lib`
+the library's text (`LibModel`), and `pthread_create` changing no byte of the caller's (`SpawnOk`; the use parameters
+`Lg`, `R`, `F`: `DrainEnds`' comment). In every run, a thread `i` that stands at the run's first moment `0` at a place
+of its start (`StartMid`, on its view: its
 entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
 `StartTlsIn`), its bytes off the stack apart from the stack's region (`StartStackApart`), the handle's count apart from
 the kept bytes (`StartCountApart`), the box apart from the other objects it keeps (`StartBoxApart`), the words it
 stores apart from the other bytes it uses (`StartWordsApart`),
 std's `DTORS` key 8-aligned
 (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it in one piece), the others holding
-`o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
-the others keeping `R` on its view from `n` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
+`o 0 ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
+the others keeping `R` on its view from `0` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
 allowing the thread's writes `StartWr`, which hold no byte of `F`), dropping their references only (`CountOn`) and
 keeping the box while it is live (`BoxOn`; no library state owning a byte of it then, `BoxNotLib`), the
-library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
+library's state in `Lg` at each moment up to `M`, is at `StartSafeAt` at `M`, for every `M` before the first of: a
+stop of any thread (`EndStop`, as `Ends`: the state `M` itself may be the first stop) and an end of its start
+(`StartEnd`, `ready` among them). So every premise speaks only of the moments from the start to that end; after
+`ready` the pool's own statements take over, and `StartSafeAt` at the end carries to every later `M` (its second
+case). A worker whose start lies later in a run is covered by the run re-based at its first moment (`Run.after`), its
+premises there given by the setup at that moment. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
-  ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → (∀ k, Lg (r.s k).lib) →
-  ∀ i n M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
+  SpawnOk Call Spawn rt L →
+  ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 →
+  ∀ i M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat),
+    (∀ k, k ≤ M → Lg (r.s k).lib) →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
-    (r.s n).thr i = some t0 → t0.mode = .run →
+    (r.s 0).thr i = some t0 → t0.mode = .run →
     StartStackIn L i rt sp → StartTlsIn L i t0.tb → StartStackApart L i rt sp box tp dp p wp np nl num →
     StartCountApart L i box tp dp p wp np nl num → StartBoxApart box dp p np nl →
     StartWordsApart L i t0.tb box tp dp p wp np nl num →
-    StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
-      ((r.s n).view (arch lib Call Spawn) i) →
-    Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M → BoxOn r i F sp box n M →
-    BoxNotLib r i sp box n M →
-    StartSafeAt r i n F sp t0.tb p wp tp x0 num M
+    StartMid rt sp t0.tb box tp dp p wp np num nl (o 0) (view t0.st ((r.s 0).view (arch lib Call Spawn) i))
+      ((r.s 0).view (arch lib Call Spawn) i) →
+    (∀ j, j < M → NoStop (EndStop lib) (r.s j)) →
+    (∀ j, j < M → ∀ t', (r.s j).thr i = some t' →
+      ¬ StartEnd lib sp t0.tb p wp tp x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) →
+    Lift.KeepOn r i F R 0 0 M → o 0 ≤ x0 → CountOn r i F tp o 0 M → BoxOn r i F sp box 0 M →
+    BoxNotLib r i sp box 0 M →
+    StartSafeAt r i 0 F sp t0.tb p wp tp x0 num M
 
 end
 

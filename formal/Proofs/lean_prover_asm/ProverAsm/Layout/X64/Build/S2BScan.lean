@@ -118,17 +118,18 @@ variable [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Na
   {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A walk of the placements** whose leaves pass `leafOkB` and `f` (`walkOkBG`). -/
-theorem walkStepB (hp : Placed code k) (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option EdgeB}
+theorem walkStepB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option EdgeB}
     {f : Leaf → Bool} (hw : walkOkBG A tgt f = true) {Q : MachineState → Prop}
     (cont : ∀ lf, leafOkB A tgt (limS2 A) lf = true → f lf = true → ∀ st',
-      lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
+      lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st')
+    (hi : A.i ∉ (fenceB).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) Q st :=
-  At2.walkOk hp hA (walkOkBG_leaves hw) (fun _ hl => leafOkB_ret (Bool.and_eq_true _ _ |>.mp hl).1)
+  At2.walkOk (hp.walkFrom hi) hA (walkOkBG_leaves hw) (fun _ hl => leafOkB_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
 /-- **A leaf at a failed allocation's call** (`failLf`) that `leafOkB` accepts: the run comes to `handle_error`
 (`FailStop`). -/
-theorem fail_leafB_raw (hp : Placed code k)
+theorem fail_leafB_raw (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896)) {tgt : Nat → Option EdgeB}
     {lim : List (Nat × Nat × Nat)} {lf : Leaf} (hl : leafOkB A tgt lim lf = true) (hf : failLf lf = true)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) lf.S st1.data)
@@ -136,7 +137,7 @@ theorem fail_leafB_raw (hp : Placed code k)
   obtain ⟨d, hd, hc⟩ := failLf_at hf
   rcases leafOkB_cases hl with ⟨i, hs, -, hrsp⟩ | ⟨i, e, hs, hi, -⟩ | ⟨l, e, hs, -⟩
   · rw [hs] at hpc
-    exact fail_leaf_raw hp hA hrs hm hrsp hf hs hpc
+    exact fail_leaf_rawB hp hA hrs hm hrsp hf hs hpc
   · rw [hd] at hs
     cases hs
     rw [hc] at hi
@@ -145,7 +146,7 @@ theorem fail_leafB_raw (hp : Placed code k)
     rcases hs with hs | hs <;> cases hs
 
 /-- **A leaf at a failed allocation's call** (`failLf`) that `leafOkB` accepts: the run is in `Stp`. -/
-theorem fail_leafB (a : BuildArgs) {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code k)
+theorem fail_leafB (a : BuildArgs) {Stp : MachineState → Prop} [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896)) {tgt : Nat → Option EdgeB}
     {lim : List (Nat × Nat × Nat)} {lf : Leaf} (hl : leafOkB A tgt lim lf = true) (hf : failLf lf = true)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) lf.S st1.data)

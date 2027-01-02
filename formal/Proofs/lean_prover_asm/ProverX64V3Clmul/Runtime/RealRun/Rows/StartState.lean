@@ -64,7 +64,7 @@ def traceParts (s : Stop) : List (String × Bool) :=
 def lendParts (h : Host) (R : Rec) (s : Stop) : List (String × Bool) :=
   let bs := traceR s; let live := setOf (s.σP R).live
   [("live", bs.all fun b ↦ live.contains (keyOf b)), ("scratch", sepB bs (s.scratches.regions s.threadCount)), ("shared", sepB bs (poolBytesR R s)), ("thread", decide (s.threadCount < 2) || sepB bs threadRoRanges),
-    ("reads", sepB bs (commitMsg s :: inTaskByte h s :: slotR :: (panicCountAddr, 8) :: (commitRo ++ oodRoAreas h s)))]
+    ("reads", sepB bs (commitMsg s :: inTaskByte h s :: slotR :: (panicCountAddr, 8) :: (commitRo ++ oodRoAreas h s))), ("errno", sepB bs [(gotAddr "__errno_location", 8)])]
 
 /-- What the code from 2656 to 3267 reads off its frame (`lateReads`). -/
 def lateRegions (s : Stop) : List Blk :=
@@ -103,9 +103,9 @@ def tablesLineParts (s : Stop) : List (String × Bool) := [("line", (List.range 
 def tablesFreedParts (s : Stop) : List (String × Bool) := [("freed", let t := traceR s; (gPowBlocksOf s).all fun b ↦ !t.contains b)]
 def tablesStackParts (s : Stop) : List (String × Bool) := [("stack", sepB (gPowBlocksOf s) [stkR s])]
 
-/-- `OodStart.consts` and `.claim`. -/
+/-- `OodStart.consts`, `.claim` and `.errno`. -/
 def constsClaimParts (R : Rec) (s : Stop) : List (String × Bool) :=
-  [("consts", regionsApartB commitRo [(s.frameAt 8, 2880)]), ("claim", offOwnB R s slotR && regionsApartB [slotR] [stkR s, fragR s])]
+  [("consts", regionsApartB commitRo [(s.frameAt 8, 2880)]), ("claim", offOwnB R s slotR && regionsApartB [slotR] [stkR s, fragR s]), ("errno", offOwnB R s (gotAddr "__errno_location", 8))]
 
 /-- `OffStack.NoWrap`, `OffStack.Apart` of `TABLES`, and `RegionsApart` of it. -/
 def tablesNoWrapParts : List (String × Bool) := [("NoWrap", noWrapB powTablesRange.1 56)]
@@ -149,7 +149,7 @@ def oodStart (e : String) : List Premise :=
     fragmentFramePremise "frame" e S 2888 heldAreas oodRoAreas,
     regionsRoPremise "regs" e S (fun h s ↦ [(s.frameAt 8, 2880), commitMsg s, inTaskByte h s]) oodRoAreas,
     scratchPremise "scratch" e heldAreas,
-    partsAt "consts, claim" e (fun h R s ↦ letI : Host := h; constsClaimParts R s) true ]
+    partsAt "consts, claim, errno" e (fun h R s ↦ letI : Host := h; constsClaimParts R s) true ]
 
 def at2656Premises (e : String) : List Premise := [
   allOf "At2656.commit" (commitStart e), allOf "At2656.start" (oodStart e), partsAt "At2656.trace" e (fun h _ s ↦ letI : Host := h; traceParts s) true,

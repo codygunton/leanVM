@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Rows.Pre
+public import ProverAsm.Commit.X64.Rows.Backing
 public import ProverAsm.Model.Merkle.Complete.Groups
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedBasis
@@ -23,16 +24,6 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 open ProverAsm.Commit.X64.Keep
 
 @[expose] public section
-
-/-- C4.08 body geometry exported by C4.07/C5.05 for L0. `CodewordAt` alone does not require a
-rebuildable plan for tag 2, or say a before-deep buffer has the initialized full extent. Those
-facts matter to the live-row layer call; a periodic value equation is not a length guarantee. -/
-def L0RowsBacking (d : DataMem) (packet : BitVec 64) (T N ρ rw nLanes : Nat) : Prop :=
-  let deep := planDeepStart T N rw ρ
-  UsizeAt d (off packet 32) deep ∧ UsizeAt d (off packet 40) (planFit (2 ^ 17) rw) ∧
-    (UsizeAt d packet 0 ∨
-      UsizeAt d packet 1 ∧ UsizeAt d (off packet 64) (2 ^ N * rw) ∨
-      UsizeAt d packet 2 ∧ UsizeAt d (off packet 48) nLanes ∧ RebuildsFromLanes T N rw ρ)
 
 /-- C4.08: the message argument of the L0 `rows` call, fixed by the codeword's tag at `packet`. `lanes.finish(keep_stack)`
 keeps the lanes' stack only when the codeword is `Nothing` (tag 2; `whir.rs:686`, `keep_stack = matches!(codeword,

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanSteps1
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanEnds
 
 /-!
 # `Witness::prove`'s scan of table `1`: the push (x86-64)
@@ -67,7 +68,7 @@ end
 
 public section
 
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {Stp : MachineState → Prop}
 
 /-- **Table `1`'s push to its next slot** (`c584` to `c507`). -/
 theorem push1_507 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
@@ -221,13 +222,13 @@ theorem push1_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
         h71.trans (by rw [Nat.sub_zero, hsM, List.length_append, List.length_singleton])⟩⟩
 
 /-- Where a push of table `1` leads (`Exit1`, or the next slot in phase `b`). -/
-abbrev PushExit1 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
-  Exit1 c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1
+abbrev PushExit1 (Stp : MachineState → Prop) (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
+  Exit1 Stp c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1
 
 /-- **From a push of table `1`'s slot** (`c584`). -/
 theorem c584_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (PushExit1 c k g) st := by
+    Eventually (step1 Host.exe) (PushExit1 Stp c k g) st := by
   have hP := hA.p
   have hv : (c584.envAt k g st.data).vars = g := rfl
   have hd0 : TblDone c 0 g st.data := hP.prior 0 (by decide)
@@ -251,7 +252,7 @@ theorem c584_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **From `c564`**, after `realloc`: its failure's stop, or the push into the new block (`c584`). -/
 theorem c564_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (g 77 = 0 ∧ FailStop st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨wm0, r1⟩ := w564_ok
   refine At2.walk hp hA w564s ⟨trivial, trivial, trivial⟩
@@ -262,7 +263,7 @@ theorem c564_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
           obtain rfl : j = 0 := by omega
           exact ⟨e 103 (by decide), e 104 (by decide), e 67 (by decide)⟩⟩)
         rfl rfl rfl rfl rfl hm hpc wm0 e564_584 e564_584_cov (zero69 (not_eval_true hc.1)))),
-      fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r1 (by decide) hpc).mono fun _ h ↦ .inl h,
+      fun st' ⟨hm, hc, hpc⟩ ↦ (fail_leaf hp hA rfl hm r1 w564_rdi (.inl rfl) hpc).mono fun _ h ↦ .inl ⟨(zero_of (not_eval_false hc.1)), h⟩,
       trivial⟩
 
 end

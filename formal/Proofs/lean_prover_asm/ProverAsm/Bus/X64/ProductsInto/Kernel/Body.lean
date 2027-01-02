@@ -16,11 +16,12 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters ProverAsm.Runtime
 open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
+open ProverAsm.Bus.X64.ProductsInto (KIn)
 
 public section
 
 section
-variable [Host] {k Sk : Nat} {m0 : MachineData}
+variable [Host] {k Sk : Nat} {m0 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 theorem st_ok1 : ∀ e ∈ st1, e.2.1 < 3 ∧ e.2.2.1 < 2 := by decide
@@ -86,15 +87,15 @@ theorem abG_range {h m i : Nat} (hh : h < 2) (hm : m < 3) (hi : i < 4) : 20 ≤ 
   unfold abG; omega
 
 /-- **`a·b`'s products** (`wE`). -/
-theorem kw1 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E}
+theorem kw1 (hp : Placed code k) (hf : KF Sk m0) (hin : KIn m0 Rd Wr) {a b : Fin 8 → E}
     (ha : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .rsi) a)
     (hb : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .rdx) b) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH entry (KP m0 fun _ => True) g st)
     (hd : st.data = m0) :
-    Eventually (step1 Host.exe)
+    Eventually (step1Acc Rd Wr Host.exe)
       (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q1 (KP m0 (QF st1 a b)) g' st') st := by
   have hg := hA.p.1
-  refine At2.walk hp hA wE (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
+  refine At2.walkIn hp hA (cut_in hin rfl rfl hA.p.1) wE (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := entry) (B := q1) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okEQ1 keysE fun _ => ?_⟩, trivial⟩
   have hmem : (entry.envAt k g st.data).mem0 = m0.dmem := by rw [← hd]; rfl
   refine q_val st_ok1 (ld_eval (r := 2) (base_of rfl hg (q := (reg m0 .rsi, 192)) rfl) (by rw [hmem]; exact ha))
@@ -102,11 +103,11 @@ theorem kw1 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E}
     prodQ1 fun j T h => gOf_lookup h
 
 /-- **`a·b` reduced** (`wQ1`). -/
-theorem kw2 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E} {g : Nat → BitVec 64}
+theorem kw2 (hp : Placed code k) (hf : KF Sk m0) (hin : KIn m0 Rd Wr) {a b : Fin 8 → E} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH q1 (KP m0 (QF st1 a b)) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (step1Acc Rd Wr Host.exe)
       (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH p1 (KP m0 (PF abG a b)) g' st') st := by
-  refine At2.walk hp hA wQ1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
+  refine At2.walkIn hp hA (cut_in hin rfl rfl hA.p.1) wQ1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := q1) (B := p1) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okQ1P1 keysQ1 fun hq => ?_⟩, trivial⟩
   intro h hh m hm i hi
   obtain ⟨e, he, h1, h2, h3⟩ := stOk_mem stOk1 hh hm
@@ -115,14 +116,14 @@ theorem kw2 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E} {g : Nat �
   rw [gOf_lookup hT, hv]
 
 /-- **`c·d`'s products** (`wP1`), `a·b` carried. -/
-theorem kw3 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E}
+theorem kw3 (hp : Placed code k) (hf : KF Sk m0) (hin : KIn m0 Rd Wr) {a b c d : Fin 8 → E}
     (hc : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .rcx) c)
     (hd : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .r8) d) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH p1 (KP m0 (PF abG a b)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q2
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q2
       (KP m0 fun g => PF abG a b g ∧ QF st2 c d g) g' st') st := by
   obtain ⟨hg, hfr, -⟩ := hA.p
-  refine At2.walk hp hA wP1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
+  refine At2.walkIn hp hA (cut_in hin rfl rfl hA.p.1) wP1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := p1) (B := q2) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okP1Q2 keysP1 (fun hab => ⟨?_, ?_⟩)⟩, trivial⟩
   · intro h hh m hm i hi
     obtain ⟨r1, r2⟩ := abG_range hh hm hi
@@ -134,12 +135,12 @@ theorem kw3 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E}
       prodQ2 fun j T h => gOf_lookup h
 
 /-- **`c·d` reduced** (`wQ2`), `a·b` carried. -/
-theorem kw4 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E} {g : Nat → BitVec 64}
+theorem kw4 (hp : Placed code k) (hf : KF Sk m0) (hin : KIn m0 Rd Wr) {a b c d : Fin 8 → E} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH q2
       (KP m0 fun g => PF abG a b g ∧ QF st2 c d g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH p2
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH p2
       (KP m0 fun g => PF abG a b g ∧ PF cdG c d g) g' st') st := by
-  refine At2.walk hp hA wQ2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
+  refine At2.walkIn hp hA (cut_in hin rfl rfl hA.p.1) wQ2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := q2) (B := p2) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okQ2P2 keysQ2 (fun ⟨hab, hq⟩ => ⟨?_, ?_⟩)⟩,
     trivial⟩
   · intro h hh m hm i hi
@@ -153,12 +154,12 @@ theorem kw4 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E} {g : Na
     rw [gOf_lookup hT, hv]
 
 /-- **`(a·b)·(c·d)`'s products** (`wP2`). -/
-theorem kw5 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E} {g : Nat → BitVec 64}
+theorem kw5 (hp : Placed code k) (hf : KF Sk m0) (hin : KIn m0 Rd Wr) {a b c d : Fin 8 → E} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH p2
       (KP m0 fun g => PF abG a b g ∧ PF cdG c d g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q3
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q3
       (KP m0 (QF st3 (fun p => a p * b p) (fun p => c p * d p))) g' st') st := by
-  refine At2.walk hp hA wP2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
+  refine At2.walkIn hp hA (cut_in hin rfl rfl hA.p.1) wP2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := p2) (B := q3) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okP2Q3 keysP2 (fun ⟨hab, hcd⟩ => ?_)⟩, trivial⟩
   refine q_val st_ok3 (envA := p2.envAt k g st.data) (fun h hh i hi m hm => ?_)
     (fun h hh i hi m hm => ?_) prodQ3 fun j T h => gOf_lookup h

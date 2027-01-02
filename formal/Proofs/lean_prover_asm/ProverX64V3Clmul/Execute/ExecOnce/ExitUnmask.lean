@@ -90,7 +90,7 @@ theorem runsBy_unmask {R : MachineState → Prop} {s s' : MachineState} (h : Run
     · exact h3 (fun s ↦ RunsBy Host.exe R s _ → RunsBy Host.exe R _ _) (.inr ⟨hl, hs _ id⟩) ih
     · exact .step h1 ⟨Q, .inr ⟨hl, hs.2⟩⟩ (fun Q' h' ↦ h3 Q' (.inr ⟨hl, mask_step1 ⟨hs.1, (h'.resolve_left fun h ↦ hl h.1).2⟩⟩)) ih
 
-private theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
+theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
   induction h with
   | refl a => exact .refl a
   | step h2 h3 _ ih =>
@@ -101,7 +101,7 @@ private theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s 
     · exact h3 (fun s ↦ Reaches s _ → Reaches _ _) (.inr ⟨hl, hs _ id⟩) ih
     · exact .step ⟨Q, .inr ⟨hl, hs.2⟩⟩ (fun Q' h' ↦ h3 Q' (.inr ⟨hl, mask_step1 ⟨hs.1, (h'.resolve_left fun h ↦ hl h.1).2⟩⟩)) ih
 
-private theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h : @CallsAt (H.mask N) s l e c) : CallsAt s l e c := by
+theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h : @CallsAt (H.mask N) s l e c) : CallsAt s l e c := by
   obtain ⟨h1, h2, h3⟩ := h
   rw [mask_inst] at h2
   exact ⟨reaches_unmask h1, h2, h3⟩

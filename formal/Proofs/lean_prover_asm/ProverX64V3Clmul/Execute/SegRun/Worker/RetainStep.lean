@@ -237,7 +237,7 @@ section
 variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The seeds' table's block**, the table not empty: one of the segment's, live, not wrapping,
-below `2 ^ 63` bytes (`LiveMapped`). -/
+below `2 ^ 61` bytes (`LiveMapped`). -/
 theorem blk_live {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {cb sb : List Region}
     {F : Nat → Cell} {d : MachineData} (h : Mid c cc σ' bl (sb ++ cb) F d) {ctrl : BitVec 64}
     {t0 : RawTable Nat Cell} (hs : SeedBlk ctrl t0 sb) (hi : t0.items ≠ 0) :
@@ -252,7 +252,7 @@ theorem blk_live {cc : Nat} {σ' : RtState} {bl : Nat → List Region} {cb sb : 
   have hm : cellTableBlock ctrl t0.mask ∈ sb ++ cb := by rw [hsb]; simp
   have hlive := (h.rt.live _).mpr (.inl (List.mem_append_left _ hm))
   have hlm := h.rt.at'.2.1.2.2 _ hlive
-  exact ⟨hsb, hm, hlm.2.1, hlm.2.2.2.1⟩
+  exact ⟨hsb, hm, hlm.2.1, Nat.lt_trans hlm.2.2.2.1 (by decide)⟩
 
 omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
 /-- The iterator, its ghosts unchanged. -/

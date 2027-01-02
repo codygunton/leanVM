@@ -71,7 +71,7 @@ variable [Host] (x : Ctx)
 /-- **During copy `l`**, `c` bytes copied. -/
 def PCb (l c ci j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BlockCtx x g ci j ∧ Rt x d ∧ d.df = false ∧
-    LvCopy x.y (bef x (tk g)) (cLv x.y (tk g) ci j l) (cDst x.y (tk g) ci j l) (off x.fb (cSo l)) c d.dmem ∧
+    LvCopy x.y x.W (bef x (tk g)) (cLv x.y (tk g) ci j l) (cDst x.y (tk g) ci j l) (off x.fb (cSo l)) c d.dmem ∧
     SlotsAt d.dmem (stage x) (lvsB x.y (tk g) ci j) ∧ SlotsAt d.dmem (stage4 x) (f4B x.y (tk g) ci j) ∧
     SlotsAt d.dmem (stage16 x) (f16B x.y (tk g) ci j) ∧ ProdG x (tk g) ci j g ∧
     (blkOf x.y (tk g) j).side < 3

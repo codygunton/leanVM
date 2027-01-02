@@ -331,7 +331,7 @@ theorem xd_free (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ
       fun q hq ↦ ⟨hk1 q (hr.lowOk q hq).1, (hr.lowOk q hq).2⟩, fun q hq ↦ ⟨hk1 q (hr.hdrOk q hq).1, (hr.hdrOk q hq).2⟩,
       fun _ h ↦ h.elim⟩
   have hpre := hr1.rtPre hy hrsp1
-  have hn63 : n < 2 ^ 63 := (hr.rt.2.1.2.2 _ hl).2.2.2.1
+  have hn63 : n < 2 ^ 63 := Nat.lt_trans (hr.rt.2.1.2.2 _ hl).2.2.2.1 (by decide)
   have hoff : ∀ i < n, ¬ scratchRet st1.data S (reg st1.data .rdi + BitVec.ofNat 64 i) := fun i hi hs ↦ by
     rw [hrdi] at hs
     unfold scratchRet at hs

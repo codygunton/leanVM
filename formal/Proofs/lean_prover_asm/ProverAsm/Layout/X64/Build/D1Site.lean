@@ -182,12 +182,12 @@ theorem base_facts (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt₀ (S + 288
   exact ⟨hm, a1, a2, (PF.shared q hq hm).1⟩
 
 /-- **At the locks' release** (292): the wait over, RSP, the pool and the buffer as the site keeps them. -/
-theorem wait_out (hp : Placed code k) {m : MachineData} {st : MachineState} (h : Quiet.Inv (waitCtx pool m) (k + 272) waitTable st)
+theorem wait_out (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {m : MachineData} {st : MachineState} (h : Quiet.Inv (waitCtx pool m) (k + 272) waitTable st)
     (hpc : st.pc = Host.addrOf (k + 292)) :
     rspOf st.data = rspOf m + 8#64 ∧ reg st.data .r13 = reg m .r13 ∧ reg st.data .r15 = reg m .r15 ∧ st.data.df = false ∧
       reg st.data .r14 = BitVec.ofNat 64 (wordOf m.dmem (rspOf m + 8#64 + BitVec.ofNat 64 192) 8) := by
   have hall := List.all_eq_true.mp wait_regs
-  obtain ⟨x, hx, hxo, t, hs⟩ := Quiet.Inv.out (o := 20) (Quiet.Frag.of_placed hp 272 21) h hpc
+  obtain ⟨x, hx, hxo, t, hs⟩ := Quiet.Inv.out (o := 20) (wait_frag hp) h hpc
     (fun x hx ↦ of_decide_eq_true (Bool.and_eq_true_iff.mp (hall x hx)).1) wait_last
   rcases Bool.or_eq_true_iff.mp (Bool.and_eq_true_iff.mp (hall x hx)).2 with h | h
   · exact absurd hxo (of_decide_eq_true h)
@@ -238,7 +238,7 @@ private theorem slotsOk_rt [Host] {rt rt₀ : Runtime} {S c0 T off : Nat} {tbs :
     (dispOf rt S T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk := h
 
 /-- `d1_dispatch` from the entry `mE` that holds the frame. -/
-theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt) {Sd : Nat}
+theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt₀ (S + 2880) σ T pool wp cell sc a.taken (addrOf gPowersVtableLabel)
     mE)
@@ -269,9 +269,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     refine ⟨by rw [← ed]; exact (E.shared.2.2.2.2.2 hT).1 q (.inr hq), a2, a1, fun hin ↦ ?_⟩
     exact ((E.ready.2.2.2.1 hT).2.2 q hq).1 ⟨hT, .inl hin⟩
   -- The view of `drain`'s call.
-  have hfrag : Quiet.Frag code k := by
-    have := Quiet.Frag.of_placed hp 0 code.length
-    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
+  obtain ⟨fw, hfrag, hchk⟩ := open_frag hp
   let KO := openCtx pool wp (rspOf m0) T Sd σ'.thr o.data
   show Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem (KO.view openFin (Host.addrOf (k + 272)) o.data)) o
   obtain ⟨m, hm⟩ : ∃ m, m = KO.view openFin (Host.addrOf (k + 272)) o.data := ⟨_, rfl⟩
@@ -434,12 +432,12 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     exact Open.Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)
   have hSat : Open.Sat KO 0 1#64 (Open.openSt .r13 [] openCert) o.data :=
     Open.sat_open (K := KO) (pR := .r13) (ps := []) hMem h.rsp h.r13 rfl hgen (fun _ ho ↦ absurd ho List.not_mem_nil) (fun _ ho ↦ absurd ho List.not_mem_nil) h.df
-  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin code k openHead 60 r st'
+  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin fw k openHead 60 r st'
   have hal : pool.toNat % 128 = 0 := PP.align
   have hopen : QuietOpen Host.exe rt Sd T wp σ' K.Slot (fun _ ↦ False) o m JO
-      (Open.bound (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin code k openHead 60) := by
+      (Open.bound (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin fw k openHead 60) := by
     rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed h.pc hSat rfl rfl hbud hal h16 (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
+    exact Open.quietOpen_view (K := KO) hfrag hKOk hchk open_fixed h.pc hSat rfl rfl hbud hal h16 (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
       (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) h.shut
   have hs192 : (rspOf m0 + BitVec.ofNat 64 192).toNat = (rspOf m0).toNat + 192 := toNat_add_ofNat _ _ (by omega)
   have hsl : ∀ q, InRange (rspOf m0 + BitVec.ofNat 64 192) 8 q → scratchRet mE (S + 2880) q := fun q hq ↦ by
@@ -553,7 +551,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     opened := ⟨_, hopen⟩
     quiet := by
       rw [hrdi]
-      refine Quiet.quietWait_of (K := waitCtx pool m) (o := 20) (kn := []) (Quiet.Frag.of_placed hp 272 21) hKok ?_ (fun r n h ↦ by cases h) hret1 wait_check
+      refine Quiet.quietWait_of (K := waitCtx pool m) (o := 20) (kn := []) (wait_frag hp) hKok ?_ (fun r n h ↦ by cases h) hret1 wait_check
       have hal : (reg (KO.view openFin (Host.addrOf (k + 272)) o.data) .rdi).toNat % 128 = 0 := by
         rw [show reg (KO.view openFin (Host.addrOf (k + 272)) o.data) .rdi = pool from hvr.1]
         exact hal
@@ -594,6 +592,24 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
       by rw [o5, hrspm, BitVec.sub_add_cancel], ?_, hend, hwk⟩
     rwa [hrdi] at hw3
 
+/-- `d1_coreB` where the function is placed. -/
+theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt) {Sd : Nat}
+    (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
+    (hT : 2 ≤ T) {mE : MachineData} (E : EntryOk rt₀ (S + 2880) σ T pool wp cell sc a.taken (addrOf gPowersVtableLabel)
+    mE)
+    (ed : mE.dmem = m0.dmem) (hSF : S ≤ (rspOf m0).toNat) (hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64) (h16 : (rspOf m0).toNat % 16 = 0)
+    (hsc : ∀ q, scratchRet mE (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 2888)
+    (hvo : ∀ q, InRange (addrOf gPowersVtableLabel) (vtableCall + 8) q →
+      ¬ scratchRet mE (S + 2880) q ∧ ¬ PoolBytes σ T pool wp cell sc.tbs m0.dmem q)
+    (hvw : VtableSlotAt m0.dmem (addrOf gPowersVtableLabel) vtableCall (Kraken.label! gPowersTrampoline))
+    (hco : ∀ q, InRange (addrOf gPowersConst) 16 q → (¬ scratchRet mE (S + 2880) q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T) q ∧
+      ¬ PoolBytes σ T pool wp cell sc.tbs m0.dmem q ∧ ¬ InRegions a.taken q) ∧ (m0.dmem.get? q).isSome ∧ ¬ σ.own q)
+    (hcw : WordAt m0.dmem (addrOf gPowersConst) 16 gPowersConstWord) (hca : (addrOf gPowersConst).toNat % 16 = 0)
+    (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
+    Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
+      (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o :=
+  d1_coreB hp hpT hd h40 hSd hbud hT E ed hSF hF h16 hsc hvo hvw hco hcw hca h
+
 /-- What `BuildPre` says of the trampoline's constant: its bytes are data memory and none of the runtime's; its value; its alignment. -/
 theorem const_facts (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) :
     (∀ q, InRange (addrOf gPowersConst) 16 q → (m0.dmem.get? q).isSome) ∧ (∀ q, InRange (addrOf gPowersConst) 16 q → ¬ σ.own q) ∧
@@ -621,7 +637,7 @@ theorem constOff (h : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuil
   exact ⟨h1, h3, back_scratch h hr hq, back_free h hr hq, back_taken h hr hq⟩
 
 /-- **`g_powers`' dispatch**, from the store that opens it (259) to the locks' release (292), from the build's entry facts. -/
-theorem d1_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+theorem d1_dispatch (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
@@ -645,7 +661,7 @@ theorem d1_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Clo
   have h3 := hpre.2.1
   have h4 := vtable_word hpre
   clear hpre hv hvm
-  exact d1_core hp hpT hd h40 hSd hbud hT E ed h1 h2 h3 hsc (fun q hq ↦ ⟨(hoff q hq).1, hvf q hq⟩) h4
+  exact d1_coreB hp hpT hd h40 hSd hbud hT E ed h1 h2 h3 hsc (fun q hq ↦ ⟨(hoff q hq).1, hvf q hq⟩) h4
     (fun q hq ↦ ⟨hconst q hq, c1 q hq, c2 q hq⟩) c3 c4 h
 
 end

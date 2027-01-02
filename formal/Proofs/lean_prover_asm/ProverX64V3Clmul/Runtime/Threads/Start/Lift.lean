@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Statement
 import ProverX64V3Clmul.Runtime.Threads.Start.Segs
 import ProverX64V3Clmul.Runtime.Threads.Start.TSegs
 import ProverX64V3Clmul.Runtime.Threads.Start.Access
+import ProverX64V3Clmul.Runtime.Threads.Start.TextOff
 
 /-!
 # The start's segments as steps within the rely (threads, a thread's start)
@@ -22,22 +23,23 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Lift (StepAt)
 
 /-- **The bytes the others keep, over a span of the start**: they hold the thread's stack and are among the bytes kept
-while the box is live (so the start reads them within `StartRd`). Before the box's free they are `StartKeptB`
-(`KeptIn.b`), after it `StartKept` (`KeptIn.a`). -/
+while the box is live (so the start reads them within `StartRd`), the image's words among them. Before the box's
+free they are `StartKeptB` (`KeptIn.b`), after it `StartKept` (`KeptIn.a`). -/
 structure KeptIn [Host] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (Kp : BitVec 64 → Prop) : Prop where
   stk : ∀ q, InRange (L.stack i).1 (L.stack i).2 q → Kp q
   sub : ∀ q, Kp q → StartKeptB L i box tp dp p wp np nl num q
+  img : ∀ q, StartImage q → Kp q
 
 /-- The bytes kept while the box is live. -/
 theorem KeptIn.b [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
     KeptIn L i box tp dp p wp np nl num (StartKeptB L i box tp dp p wp np nl num) :=
-  ⟨fun _ h ↦ .inl h, fun _ h ↦ h⟩
+  ⟨fun _ h ↦ .inl h, fun _ h ↦ h, fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))))⟩
 
 /-- The bytes kept after the box's free. -/
 theorem KeptIn.a [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} :
     KeptIn L i box tp dp p wp np nl num (StartKept L i box tp dp p wp np nl num) :=
-  ⟨fun _ h ↦ .inl h, fun _ h ↦ h.toB⟩
+  ⟨fun _ h ↦ .inl h, fun _ h ↦ h.toB, fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))⟩
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -45,22 +47,22 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tp : BitVec 64}
 
 /-- **A confined run on kept bytes is a run within `R`**: its steps read only `Rd` and write only `Wr`, which `R` keeps
-(`K`), `Wr` written by the thread alone (`W`), none of `F`, listed in `wl`; each step at a place of the program, which
-is none of the C library's (`LibOffProg`). -/
+(`K`), `Wr` written by the thread alone (`W`), none of `F`, listed in `wl`; each step off the C library's places once
+a step at one, which leaves the state as it is, is dropped (`Eventually.offText`, from the library's text). -/
 theorem eventually_stepAt_start {K W Rd Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    (hlib : LibOffProg lib) (hy : StartHyp Call Lg R tp K W)
+    (hlib : TextOk lib) (hy : StartHyp Call Lg R tp K W)
     (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hD : DtorsWhole Wr) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
     {Q : MachineState → Prop} {s : MachineState} (h : Eventually (step1AccP Rd Wr) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
   Lift.eventually_stepAt (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
     (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW hD d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
-    hwl hF (h.offLib hlib)
+    hwl hF ((h.offText hlib fun _ _ h ↦ Kraken.Effects.AllAcc.all h.1).of_imp fun _ _ h ↦ ⟨h.1.1, h.2⟩)
 
 /-- **A frame segment is a run within `R`**: its steps read and write only the `n` bytes at `b`, which are in the
 thread's stack (`L.stack i`), none of `F`, listed in `wl`. The loop head's segments (`HAcc`, 128 bytes) and
 `thread_start`'s (`ThreadStart.TAcc`, 88 bytes) are such runs. -/
 theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b : BitVec 64}
-    {n : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    {n : Nat} {wl : List (BitVec 64)} (hlib : TextOk lib) {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
@@ -76,7 +78,7 @@ theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} 
 bytes at `a`, and write only the frame, which is in the thread's stack, none of `F`, listed in `wl`; `R` keeps the `m`
 bytes (`Kp`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
 theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
-    {n m : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    {n m : Nat} {wl : List (BitVec 64)} (hlib : TextOk lib) {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hK : ∀ q, InRange a m q → Kp q)
@@ -93,19 +95,19 @@ theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64
 /-- **A confined run on kept bytes is a run within `R` that reads atomically** (`eventually_stepAt_start` with
 `AtomAt`): it reads only `Rd ∪ Wr`'s kept bytes, on which memories that `R` relates agree; any `W'`. -/
 theorem eventually_stepA_start {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    (hlib : LibOffProg lib) (hy : StartHyp Call Lg R tp K W)
+    (hlib : TextOk lib) (hy : StartHyp Call Lg R tp K W)
     (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hD : DtorsWhole Wr) (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q)
     {Q : MachineState → Prop} {s : MachineState} (h : Eventually (step1AccP Rd Wr) Q s) :
     Eventually (Lift.StepA lib Call Spawn tb F W' Rd R Lg) Q s :=
   Lift.eventually_stepA (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
     (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW hD d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
-    hwl hF (h.offLib hlib)
+    hwl hF ((h.offText hlib fun _ _ h ↦ Kraken.Effects.AllAcc.all h.1).of_imp fun _ _ h ↦ ⟨h.1.1, h.2⟩)
 
 /-- **A frame segment that may read kept bytes is a run within `R` that reads atomically** (`frame_stepAt`,
 `frameRo_stepAt` with `AtomAt`): it reads the frame and the `m` bytes at `a` (kept), and writes the frame alone. -/
 theorem frameRo_stepA {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
     {n m : Nat} {wl : List (BitVec 64)} {W' : BitVec 64 → Prop}
-    (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    (hlib : TextOk lib) {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hK : ∀ q, InRange a m q → Kp q)
@@ -121,7 +123,7 @@ theorem frameRo_stepA {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64}
 
 /-- **A read-only run on kept bytes is a run within `R`**, for any `F`: it reads only bytes of `Rd`, which `R` keeps,
 and writes none (the box's reads, the vtable's). -/
-theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : LibOffProg lib)
+theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : TextOk lib)
     (hy : StartHyp Call Lg R tp K W) (hK : ∀ q, Rd q → K q) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1AccP Rd (fun _ ↦ False)) Q s) :
     Eventually (StepAt lib Call Spawn tb F R Lg) Q s :=
@@ -131,7 +133,7 @@ theorem ro_stepAt {K W Rd : BitVec 64 → Prop} (hlib : LibOffProg lib)
 /-- **An access of a word the thread alone writes and `R` keeps is a run within `R`** (a thread-local word): it
 reads and writes only the `n` bytes at `a`, kept (`K`), the thread's to write (`W`), none of `F`. -/
 theorem word_stepAt {K W : BitVec 64 → Prop} {a : BitVec 64} {n : Nat}
-    (hlib : LibOffProg lib) (hy : StartHyp Call Lg R tp K W)
+    (hlib : TextOk lib) (hy : StartHyp Call Lg R tp K W)
     (hK : ∀ q, InRange a n q → K q) (hW : ∀ q, InRange a n q → W q) (hF : ∀ q, F q → ¬ InRange a n q)
     (hD : ∀ q, InRange a n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     {Q : MachineState → Prop} {s : MachineState}
