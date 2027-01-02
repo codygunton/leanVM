@@ -103,7 +103,7 @@ theorem wStop3818_rdi : wStop3818.S0.reg .rdi = some (.reg .r15) := by decide +k
 theorem wStop4747_rdi : wStop4747.S0.reg .rdi = some (.lit 8) := by decide +kernel
 theorem wStop4749_rdi : wStop4749.S0.reg .rdi = some (.lit 8) := by decide +kernel
 theorem wStop4751_rdi : wStop4751.S0.reg .rdi = some (.lit 8) := by decide +kernel
-theorem wStop5357_rdi : wStop5357.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wStop5357_rdi : wStop5357.S0.reg .rdi = some (.load 0 168 8) := by decide +kernel
 theorem wStop5430_rdi : wStop5430.S0.reg .rdi = some (.lit 8) := by decide +kernel
 
 end

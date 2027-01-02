@@ -287,7 +287,7 @@ theorem w_cOf2_ok : cOfChk 2 w_cOf2.S0 w_cOf2.S1 = true := by decide +kernel
 def cAChk (s : Nat) (S0 S1 : SState) : Bool :=
   leafOk (cA s) (.edge (cSel s) 8 (some [(102, selN)]) (some [⟨0, 592, 8, .var 100⟩, ⟨0, 712, 8, selN⟩]))
       ⟨[], S0, .at 5026⟩ &&
-    leafOk (cA s) .stop ⟨[], S1, .at 5357⟩
+    leafOk (cA s) .stop ⟨[], S1, .at 5357⟩ && S1.mem == [⟨0, 592, 8, .var 100⟩, ⟨0, 712, 8, selN⟩]
 
 theorem w_cA0_ok : cAChk 0 w_cA0.S0 w_cA0.S0 = true := by decide +kernel
 theorem w_cA1_ok : cAChk 1 w_cA1.S0 w_cA1.S0 = true := by decide +kernel

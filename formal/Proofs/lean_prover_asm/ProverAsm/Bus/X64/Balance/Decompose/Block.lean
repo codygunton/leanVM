@@ -130,7 +130,7 @@ def selR : List (Reg64 × Sym) := [(.r12, selN), (.r13, .var 98), (.r14, .var 10
 
 /-- **After `__rust_alloc`** of the selector's bits (4916): RAX the buffer (ghost 100). -/
 def cA (s : Nat) : Cut2 :=
-  bCut s 4916 (.var 85) [] ((.rax, .var 100) :: selR) [slotW 232 (.var 99)]
+  bCut s 4916 (.var 85) [] ((.rax, .var 100) :: selR) [slotW 232 (.var 99), slotW 160 (.lit 8)]
 
 /-- **The selector's bits' buffer** (5026), allocated or dangling when empty. -/
 def cSel (s : Nat) : Cut2 := bCut s 5026 (.var 85) [] selR selW (ret := 5091)

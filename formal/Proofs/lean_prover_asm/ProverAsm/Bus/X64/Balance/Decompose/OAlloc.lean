@@ -349,7 +349,7 @@ theorem cA_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
       cAChk s S0 S1 = true → Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cSel s) (PSel rt S σ0 m0 a o s b 0) g' st' (rtRel (widen a σ0).own)) ∨
         (RefusedExit st' ∧ Reaches st st' ∧ g 100 = 0)) st := fun {S0 S1} hw hc => by
     simp only [cAChk, Bool.and_eq_true] at hc
-    obtain ⟨cS, cR⟩ := hc
+    obtain ⟨⟨cS, cR⟩, cM⟩ := hc
     have hz : ∀ {v : Bool}, (SBool.cmp .eq .W64 (.bin .and .W64 (.var 100) (.var 100)) (.lit 0)).not.eval ((cA s).envAt k g st.data) = v → (!decide (g 100 = 0)) = v := fun he => by
       rw [← he]; show _ = !(SBool.eval _ _); rw [test0_eval]; rfl
     refine At2.walkReach hp hA hw ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc', hpc⟩ _ => .done _ (.inl ?_), fun st' ⟨hm, hc', hpc⟩ hr1 => ?_, trivial⟩
@@ -371,7 +371,15 @@ theorem cA_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
         simp only [Bool.and_eq_true, beq_iff_eq] at cR
         exact cR.2
       have h0 : g 100 = 0 := by simpa using hz hc'.1
-      exact (refused_at hp hA wStop5357 wStop5357_rdi rfl hm hrsp hpc).mono fun _ h => .inr ⟨h.1, hr1.trans h.2, h0⟩
+      have hb0 := Balance.region0 hA (c := cA s) rfl (d := st.data)
+      have h8 : ∀ t < 8, st'.data.dmem.get? (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (168 + t)) = some (Sym.byteOf 8#64 t) := fun t ht => by
+        rw [hm.mem 0 _ _ hb0 (168 + t) (by have : fsz = 2464 := rfl; omega), beq_iff_eq.mp cM]
+        have hk := hA.m.known ⟨0, 168, 8, .lit 8⟩ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) t ht
+        rw [Env.base_eq hb0] at hk
+        have ht' : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7 := by omega
+        refine Eq.trans ?_ hk
+        rcases ht' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      exact (refused_at hp hA wStop5357 (.inr ⟨wStop5357_rdi, h8⟩) rfl hm hrsp hpc).mono fun _ h => .inr ⟨h.1, hr1.trans h.2, h0⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · exact go w_cA0 w_cA0_ok
   · exact go w_cA1 w_cA1_ok
