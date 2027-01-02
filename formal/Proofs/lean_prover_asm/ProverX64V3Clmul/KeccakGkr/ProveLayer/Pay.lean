@@ -49,7 +49,7 @@ abbrev endS : Sym := .bin .add .W64 (.reg .r13) (.load 0 176 8)
     wroteAt 0 176 8 endS lf.S.mem && keepsBy 0 74480 [(0, 16), (176, 184), (11472, 11504)] lf.S.mem
 
 @[expose] def okPayB (lf : Leaf) : Bool :=
-  decide (lf.stop = .call hErr 10556) ||
+  decide (lf.stop = .call hErr 10556) && decide ((zC .rax, true) ∈ lf.conds) && decide (lf.S.reg .rdi = some (.lit 8)) ||
     (decide (lf.stop = .at 2772) && decide ((zC .r12, true) ∈ lf.conds)) ||
     (decide (lf.stop = .at 2713) && decide ((zC .rax, false) ∈ lf.conds) && decide (lf.S.mem = []) &&
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && decide (lf.S.reg .r13 = some (.reg .rax)) &&
@@ -93,7 +93,7 @@ variable [Host] {k : Nat} {c : DispCtx} {X : BitVec 64 → Prop} {σ : RtState}
   b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → ¬ X q ∧ ¬ skipK.Stk c q
 
 /-- **The slots merged and freed** (`2689` to `2778`): from the caller's bytes, every slot `MSlot` and its blocks in
-the runtime, the total `v` at a new block `Q`, in `r13`; or a stop. -/
+the runtime, the total `v` at a new block `Q`, in `r13`; or the total's allocation is refused. -/
 theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : CallocSpec c.rt Si) (hfree : FreeSpec c.rt Si)
     {pl : ℕ → Option Place} {tv : ℕ → ℕ → ℕ → BitVec 64} {p : BitVec 64} {T : Nat} (hT1 : 1 ≤ T) (hT64 : T < 2 ^ 57)
     {dr : List (Nat × Nat)} {m0 : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2689))
@@ -104,12 +104,11 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
     (h176 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 176) 8 (128 * T))
     (h208 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 208) 8 p.toNat)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 T) (h13 : reg st.data .r13 = p) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2778) ∧ ∃ Q σ',
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨ (st'.pc = Host.addrOf (k + 2778) ∧ ∃ Q σ',
       LSt c 16 X pyDr st.data σ' st'.data ∧ Held c X σ' (Q, 3640) ∧
       QAt st'.data.dmem Q (mTotal pl tv 0 T fun _ _ ↦ 0#64) ∧ SameThreads σ σ' ∧
       (∀ x ∈ σ.live, x ∉ mBlocks pl 0 T ++ [(p, 128 * T)] → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x = (Q, 3640) ∨ x ∈ σ.live) ∧
       (∀ q, InRange Q 3640 q → ∀ x ∈ σ.live, ¬ InRange x.1 x.2 q) ∧ reg st'.data .r13 = Q)) st := by
-  have hstop : hErr ∈ stopEntries := by decide +kernel
   have H := H0.rebase
   have hpL : (p, 128 * T) ∈ mBlocks pl 0 T ++ [(p, 128 * T)] := List.mem_append_right _ (List.mem_singleton.mpr rfl)
   obtain ⟨-, hpN, hp0, -⟩ := H.ls.live (H.live _ hpL)
@@ -122,7 +121,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
     gS_match (rs := []) (ss := []) (ro := []) (known := [fr16]) (lb := []) (al := []) trivial rfl ⟨H.ls.rsp, trivial⟩ trivial
       trivial (H.ls.regGot hcG).2
   obtain ⟨lv, hw, hall⟩ := okPayA_run
-  refine walk_cases hp hw hwfA (fun lf hlf ↦ ?_) hpc hmA fun lf hlf st1 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwfA (fun lf hlf ↦ ?_) hpc hmA fun lf hlf st1 h' ↦ .done _ fun q1 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okPayA, Bool.and_eq_true, decide_eq_true_eq] at this
     rw [this.1.1.1.1.1.1.1]; rfl
@@ -146,9 +145,9 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
     exact (congrArg (fun x : BitVec 64 ↦ WordAt st1.data.dmem (c.base + BitVec.ofNat 64 176) 8 x.toNat) hend).mp this
   have hslot1 : ∀ j < T, MSlot st1.data.dmem (p + BitVec.ofNat 64 (128 * j)) (pl j) (tv j) := fun j hj ↦
     (hs j hj).keep H1 (sz := 128 * T) hpL (by omega) fun x hx ↦ List.mem_append_left _ (mBlocks_mem (Nat.zero_le _) (by omega) hx)
-  refine H1.ls.rebase.calloc hSi hca hpc1.1 (n := 3640) (by
+  refine andReach (H1.ls.rebase.calloc hSi hca hpc1.1 (n := 3640) (by
       rw [show reg st1.data .rdi = 3640#64 from hm1.regs .rdi _ hdi, show reg st1.data .rsi = 1#64 from hm1.regs .rsi _ hsi]
-      rfl) (by decide) fun st2 σ2 hpc2 hr2 L2r ht2 hres hcont2 ↦ ?_
+      rfl) (by decide) fun st2 σ2 hpc2 hr2 L2r ht2 hres hcont2 ↦ .done _ fun q2 ↦ ?_)
   have L2 : LSt c 16 (XL X (mBlocks pl 0 T ++ [(p, 128 * T)])) [(0, 16), (176, 184), (11472, 11504)] st.data σ2 st2.data :=
     (H1.ls.trans L2r).mono_dr (by simp)
   have hstkL : ∀ x ∈ mBlocks pl 0 T ++ [(p, 128 * T)], ∀ q, InRange x.1 x.2 q → ¬ skipK.Stk c q := fun x hx q hq ↦
@@ -190,19 +189,23 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
     (hr2 r ((by decide : ∀ r ∈ [Reg64.r12, .r13], calleeSaved r = true) r hr)).trans (kr1 r hr)
   obtain ⟨hmB, hwfB⟩ := suD_match L2 (Host.addrOf (k + 10556)).toBitVec
   obtain ⟨lv, hw, hall⟩ := okPayB_run
-  refine walk_cases hp hw hwfB (fun lf hlf ↦ ?_) (hpc2.trans hpc1.2) hmB fun lf hlf st3 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwfB (fun lf hlf ↦ ?_) (hpc2.trans hpc1.2) hmB fun lf hlf st3 h' ↦ .done _ fun q3 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okPayB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with (h | h) | h
-    · rw [h]; rfl
+    · rw [h.1.1]; rfl
     · rw [h.1]; trivial
     · rw [h.1.1.1.1.1.1]; trivial
   obtain ⟨hm3, hcs, hpc3⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okPayB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with (hs3 | ⟨-, hc⟩) | ⟨⟨⟨⟨⟨⟨hs3, hc⟩, hme⟩, hsp3⟩, hr13⟩, hbx⟩, hr14⟩
+  rcases hl with (⟨⟨hs3, hc⟩, hdi3⟩ | ⟨-, hc⟩) | ⟨⟨⟨⟨⟨⟨hs3, hc⟩, hme⟩, hsp3⟩, hr13⟩, hbx⟩, hr14⟩
   · rw [hs3] at hpc3
-    exact .done _ (.inl ⟨_, hstop, hpc3.1⟩)
+    have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = true :=
+      mem_of_allOf hcs hc
+    have h0 : reg st2.data .rax = 0 := by rw [and64_self'] at h1; simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
+    exact .done _ (.inl (layer_lib (i := 2699) (l := "calloc@GOTPCREL") (by decide) rfl q1 hpc1.1 hpc1.2 q2 hpc2 (L2.rsp.trans (by rw [H1.ls.rsp, BitVec.add_assoc]; rfl)) h0 q3
+      (.inl ⟨hpc3.1, by rw [show reg st3.data .rdi = 8#64 from hm3.regs .rdi _ hdi3]; decide⟩)))
   · have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .r12) (reg st2.data .r12)) (BitVec.ofNat 64 0) = true :=
       mem_of_allOf hcs hc
     rw [hr2s .r12 (by simp), h12, and64_self', ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide), decide_eq_true_eq] at h1

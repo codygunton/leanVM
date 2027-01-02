@@ -84,7 +84,7 @@ variable [Host] {k k1 kl kn kp : Nat} {c : DispCtx} {M : SkipModel} {W R q G : B
   {bin : ℕ → F192} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
 
 /-- **The skip phase on the inline path, its code placed**: from the caller's state at `2425` to `2952`, with
-`Layer.skipSums` at `Z`; or a stop; or `drain`'s entry. The hypotheses on the host are placements and the C library's
+`Layer.skipSums` at `Z`; or a refused allocation, one of the phase (`layerStage`) or one of its claim (`SkipStop`); or `drain`'s entry. The hypotheses on the host are placements and the C library's
 contracts. -/
 theorem skip_phase_placed (hp : Placed ProverProveLayer.code k) (hp1 : Placed SkipClmulSkipBlockClosure1.code k1)
     (hpl : Placed WitnessLayer.code kl) (hpn : Placed PolyEvalNew.code kn)
@@ -95,13 +95,13 @@ theorem skip_phase_placed (hp : Placed ProverProveLayer.code k) (hp1 : Placed Sk
     (hhas : ∀ s < (M.W.rounds M.step).length, ∀ g < M.W.written, HasBlock V ((M.W.rounds M.step).getD s 0) g) {claim : KeccakClaim} {tb : ℕ → ℕ → Limbs} {binary : Array E}
     (C : SkipClaim M s bin claim tb binary) {st : MachineState}
     (H : SkipPhase c M (WitAt q V) (WitFp q V) W R q G lg gcap s bin σ lines st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (StageStop (layerStage k) st st' ∨ SkipStop k1 st') ∨
       (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ', PhaseOut c M G gcap s bin σ lines st.data Z σ' st'.data ∧
         SumsE st'.data.dmem Z (Layer.skipSums M.W M.step claim s.toE binary)) ∨
       ∃ p σ1 s1, AtStart k c (Plain c σ st.data) M (WitAt q V) (WitFp q V) W R q G σ lines st.data p σ1 s1 ∧
         AtDrain skipK k c M.tasks Sd s1.data st') st := by
-  have hrun := fun p ↦ (closure1_run_placed (rt := c.rt) (S := closure1Frame + S') (tbs := c.X.tbs) (off := c.X.off)
-    (E := skipE c p W R q G) (M := M) (vt := addrOf skipK.vt) hp1 hpl (Nat.le_refl _) hC h16 rfl V hV hhas (fun _ ↦ False) fun _ _ ↦ True).mono fun _ ↦ SkipStop.atStop
+  have hrun := fun p ↦ closure1_run_placed (rt := c.rt) (S := closure1Frame + S') (tbs := c.X.tbs) (off := c.X.off)
+    (E := skipE c p W R q G) (M := M) (vt := addrOf skipK.vt) hp1 hpl (Nat.le_refl _) hC h16 rfl V hV hhas (fun _ ↦ False) fun _ _ ↦ True
   obtain ⟨-, -, hmc, hmv, hms, -, hmal, hca, -, hpm, hfree, hwake, -⟩ := hC'
   refine (skip_phase hp hpn hpp (Si := closure1Frame + S') hS hSd (by omega) hSp hwake hpm hmal hca hfree hms hmv hmc
     (witFrame q V) hrun H hpc).mono fun st' h ↦ h.imp_right fun h ↦ h.imp_left fun ⟨h1, Z, σ', h2⟩ ↦

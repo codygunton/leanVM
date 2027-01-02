@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Base
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.Base
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SlotInit
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Stop
 public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.SlotInit
 import ProverAsm.Heavy
@@ -14,9 +15,10 @@ import ProverAsm.Runtime.X64.CallRuleTac
 From directive `2425`: the closure's words (`written`, `n_blocks`, the weights, the task closure
 and the job's `run`) in the frame, the tasks' count, `TOPOLOGY`'s `T` threads, and the allocation
 of `T` slots of `128` bytes (`posix_memalign`), to `2498`, where the slots are emptied
-(`SlotInit`). A failed allocation ends at a stop entry.
+(`SlotInit`). The one stop is that this allocation is refused (`layerStage`). The code also tests that the slots' size
+is in range, and that test passes: fewer than `2 ^ 56` threads, `SetupPre.few`.
 
-`setup_run`: from the caller's state `SetupPre` at `2425` to `SetupOut` at `2498`, or a stop.
+`setup_run`: from the caller's state `SetupPre` at `2425` to `SetupOut` at `2498`, or that stop.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer
@@ -81,6 +83,9 @@ abbrev fitC : SBool := .cmp .eq .W8 (.bin .or .W8 (gtS (.reg .rcx) bytS (.load 0
 /-- `posix_memalign` failed. -/
 abbrev paC : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))
 
+/-- The slots' pointer is null, after `posix_memalign` gave no error. -/
+abbrev nullC : SBool := .cmp .eq .W64 (.bin .and .W64 (.load 0 11472 8) (.load 0 11472 8)) (.lit 0)
+
 abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 
 @[expose] def okSA (lf : Leaf) : Bool :=
@@ -95,7 +100,7 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
       keepsBy 0 74480 [(1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)] lf.S.mem)
 
 @[expose] def okSB (lf : Leaf) : Bool :=
-  decide (lf.stop = .call hErr 2473) ||
+  decide (lf.stop = .call hErr 2473) && decide ((fitC, false) ∈ lf.conds) ||
     (decide (lf.stop = .at 2474) && decide ((fitC, true) ∈ lf.conds) && writesIn [0] lf.S &&
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx] lf.S && decide (lf.S.reg .r12 = some thrS) &&
       decide (lf.S.reg .r14 = some (.load 1 0 8)) && decide (lf.S.reg .r15 = some (.load 1 8 8)) &&
@@ -107,10 +112,11 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
     (decide (lf.stop = .call "posix_memalign" 2482) && writesIn [0] lf.S &&
       decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR [.rbx, .r12, .r14, .r15, .rdx] lf.S &&
       decide (lf.S.reg .rdi = some (.ptr 0 11472)) && decide (lf.S.reg .rsi = some (.lit 128)) &&
-      keepsBy 0 74480 [(8, 16), (11472, 11480)] lf.S.mem)
+      keepsBy 0 74480 [(8, 16), (11472, 11480)] lf.S.mem && decide (lf.S.reg .r13 = some (.lit 128)))
 
 @[expose] def okSD (lf : Leaf) : Bool :=
-  decide (lf.stop = .call hErr 2473) ||
+  decide (lf.stop = .call hErr 2473) && decide (lf.S.reg .rdi = some (.reg .r13)) &&
+      (decide ((paC, true) ∈ lf.conds) || decide ((paC, false) ∈ lf.conds) && decide ((nullC, true) ∈ lf.conds)) ||
     (decide (lf.stop = .at 2498) && decide ((paC, false) ∈ lf.conds) && writesIn [0] lf.S &&
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx, .r12, .r14, .r15] lf.S &&
       wroteAt 0 112 8 (.reg .r12) lf.S.mem && wroteAt 0 208 8 (.load 0 11472 8) lf.S.mem &&
@@ -149,6 +155,10 @@ theorem test32 (x : BitVec 64) (h : CmpOp.apply .eq .W32 (BinOp.apply .and .W32 
   simp only [BitVec.toNat_setWidth] at h2 ⊢
   omega
 
+theorem test32' (x : BitVec 64) (h : x.setWidth 32 = 0) : CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) 0#64 = true := by
+  show (((x.setWidth 32 &&& x.setWidth 32).setWidth 64).setWidth 32 == (0#64).setWidth 32) = true
+  rw [h]; rfl
+
 /-! ## The run -/
 
 /-- The frame's ranges the set-up writes. -/
@@ -169,6 +179,10 @@ structure SetupPre [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (q W :
   r14 : reg m .r14 = c.base + BitVec.ofNat 64 49872
   topo : TopologyAt T m.dmem ∧ T < 2 ^ 64
   topoX : (∀ p, InRange (addrOf topologyLabel) 20 p → X p) ∧ NoWrap (addrOf topologyLabel) 20
+  /-- A fact about the machine: the slots' size, `128 * T` bytes, is in range. -/
+  few : T < 2 ^ 56
+  /-- The largest size that the code allows, which `prove_layer` wrote in its first dispatch. -/
+  capW : WordAt m.dmem (c.base + BitVec.ofNat 64 656) 8 (2 ^ 63 - 128)
 
 /-- **At `2498`**: `T` slots allocated at `p`; the tasks' count in RBX; the closure's words. -/
 structure SetupOut [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (W : BitVec 64)
@@ -201,13 +215,12 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
     (hpc : st.pc = Host.addrOf (k + 2474)) (hdx : reg st.data .rdx = BitVec.ofNat 64 (128 * T))
     (h12 : reg st.data .r12 = BitVec.ofNat 64 T)
     (hsum : reg st.data .r15 + reg st.data .r14 = BitVec.ofNat 64 T) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
       ∃ p σ', LSt c 16 X [(0, 16), (11472, 11480), (112, 120), (208, 216)] st.data σ' st'.data ∧
         SlotStart c.base p T st'.data ∧ σ'.live = (p, 128 * T) :: σ.live ∧ SameThreads σ σ' ∧
         (∀ q, InRange p (128 * T) q → ¬ X q ∧ ¬ skipK.Stk c q ∧ ((st.data.dmem.get? q).isSome → σ.own q)) ∧
         reg st'.data .rbx = reg st.data .rbx ∧
         WordAt st'.data.dmem (c.base + BitVec.ofNat 64 112) 8 T)) st := by
-  have hstop : hErr ∈ stopEntries := by decide +kernel
   have hgot := h.regGot (f := "posix_memalign") (by decide)
   have hm0 : Match (LEnv st.data c [(gotAddr "posix_memalign", 8)] [1] (Host.addrOf (k + 2482)).toBitVec)
       suC st.data :=
@@ -216,16 +229,16 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   have hwf0 : (LEnv st.data c [(gotAddr "posix_memalign", 8)] [1] (Host.addrOf (k + 2482)).toBitVec).WFRo :=
     h.wfG (rs := []) (ro := []) (f := "posix_memalign") (by decide) (by simp) (by simp)
   obtain ⟨lv, hw, hall⟩ := okSC_run
-  refine walk_cases hp hw hwf0 (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st1 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwf0 (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st1 h' ↦ .done _ fun q1 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okSC, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with h | h
     · rw [h.2]; trivial
-    · rw [h.1.1.1.1.1.1]; rfl
+    · rw [h.1.1.1.1.1.1.1]; rfl
   obtain ⟨hm1, hcs, hpc1⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okSC, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with ⟨hz, -⟩ | ⟨⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hkr⟩, hdi⟩, hsi⟩, hko⟩
+  rcases hl with ⟨hz, -⟩ | ⟨⟨⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hkr⟩, hdi⟩, hsi⟩, hko⟩, h13⟩
   · have h0 := mem_of_allOf hcs hz
     have : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .rdx) (reg st.data .rdx))
       (BitVec.ofNat 64 0) = true := h0
@@ -249,10 +262,10 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   have hdx1 : (reg st1.data .rdx).toNat = 128 * T := by
     rw [kr1 .rdx (by simp), hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   have hfN := h.fr.frame_nw
-  refine posix_memalign_call hpm hpc1 (L1.rtPre hSi) (.of (by
+  refine andReach (posix_memalign_call hpm hpc1 (L1.rtPre hSi) (.of (by
       rw [L1.rsp, h.fr.base_add (o := 8) (show 8 < 74480 by decide)]
       have := h.fr.al; omega) L1.df) ⟨7, by decide, by rw [hsi1]; rfl⟩ ?_ ?_ ?_ ?_
-    (by omega) fun st2 σ' hpc2 hrsp2 hsv hdf2 hF hres ↦ ?_
+    (by omega) fun st2 σ' hpc2 hrsp2 hsv hdf2 hF hres ↦ .done _ fun q2 ↦ ?_)
   · rw [hdi1]; intro i hi; rw [add_add_ofNat]; exact (L1.frameAt (by omega)).1
   · rw [hdi1]
     show (c.base + BitVec.ofNat 64 11472).toNat + 8 ≤ 2 ^ 64
@@ -277,18 +290,33 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
     match_ofMachine ⟨rfl, trivial⟩ ⟨L2.rsp, trivial⟩ trivial trivial trivial
   obtain ⟨lv, hw, hall⟩ := okSD_run
   have hwf2 := L2.wf (rs := []) (ro := []) (ret := (Host.addrOf (k + 2473)).toBitVec) (by simp) (by simp)
-  refine walk_cases hp hw hwf2 (fun lf hlf ↦ ?_) (hpc2.trans hret1) hm2 fun lf hlf st3 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwf2 (fun lf hlf ↦ ?_) (hpc2.trans hret1) hm2 fun lf hlf st3 h' ↦ .done _ fun q3 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okSD, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with h | h
-    · rw [h]; rfl
+    · rw [h.1.1]; rfl
     · rw [h.1.1.1.1.1.1.1]; trivial
   obtain ⟨hm3, hcs, hpc3⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okSD, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with hs1 | ⟨⟨⟨⟨⟨⟨⟨hs1, hc⟩, hwi3⟩, hsp3⟩, hkr3⟩, w1⟩, w2⟩, hko3⟩
+  rw [hdi1] at hres
+  rcases hl with ⟨⟨hs1, hdi3⟩, hwhy⟩ | ⟨⟨⟨⟨⟨⟨⟨hs1, hc⟩, hwi3⟩, hsp3⟩, hkr3⟩, w1⟩, w2⟩, hko3⟩
   · rw [hs1] at hpc3
-    exact .done _ (.inl ⟨_, hstop, hpc3.1⟩)
+    have hdi' : reg st3.data .rdi = 128#64 :=
+      (hm3.regs .rdi _ hdi3).trans ((hsv.1 .r13 (by decide)).trans (hm1.regs .r13 _ h13))
+    have hne : (reg st2.data .rax).setWidth 32 ≠ 0 := fun h0 ↦ by
+      rcases hwhy with hc | ⟨-, hc⟩
+      · have h1 : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax)) 0#64) = true := mem_of_allOf hcs hc
+        rw [test32' _ h0] at h1
+        exact absurd h1 (by decide)
+      · obtain ⟨p, hpw, -, -, hlive⟩ := (hres.resolve_right fun h ↦ h.1 h0).2
+        have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (Env.load _ 0 11472 8) (Env.load _ 0 11472 8)) (BitVec.ofNat 64 0) = true :=
+          mem_of_allOf hcs hc
+        rw [eval_load (r := 0) hpw, BitVec.ofNat_toNat, BitVec.setWidth_eq, and64_self'] at h1
+        have h2 : p = 0 := by simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
+        exact (L2.live (p := (p, (reg st1.data .rdx).toNat)) (by rw [hlive]; exact List.mem_cons_self)).2.2.1 h2
+    exact .done _ (.inl (layer_lib (i := 2481) (l := "posix_memalign@GOTPCREL") (by decide) rfl q1 hpc1 hret1 q2 hpc2 hrsp2 hne q3
+      (.inl ⟨hpc3.1, by rw [hdi']; decide⟩)))
   rw [hs1] at hpc3
   have hz : (reg st2.data .rax).setWidth 32 = 0 := test32 _ (by
     have h0 := mem_of_allOf hcs hc
@@ -297,7 +325,6 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   rcases hres with ⟨-, p, hpw, hH, -, hlive⟩ | ⟨hne, -⟩
   swap
   · exact absurd hz hne
-  rw [hdi1] at hpw
   rw [hdx1] at hH hlive
   have L3 : LSt c 16 X [(0, 16), (11472, 11480), (112, 120), (208, 216)] st.data σ' st3.data :=
     L2.walk hm3 hwf2 rfl rfl rfl hwi3 hko3 (by simp) (by simp) (r' := 16) hsp3
@@ -338,9 +365,8 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
 theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : PosixMemalignSpec c.rt Si)
     {st : MachineState} (h : LSt c 16 X [(0, 16)] st.data σ st.data)
     (H : SetupPre c X q W lg wr nr nw T st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ StageStop (layerStage k) st st' ∨ (st'.pc = Host.addrOf (k + 2498) ∧
       ∃ p σ', SetupOut c X W lg wr nr nw T st.data σ p σ' st'.data)) st := by
-  have hstop : hErr ∈ stopEntries := by decide +kernel
   obtain ⟨perf, eff, hperf, heff, hTT, hT1⟩ := TopologyAt.counts H.topo.1
   have honce := TopologyAt.once H.topo.1
   -- the closure's words
@@ -360,7 +386,7 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
       exact (BitVec.add_zero _).symm, trivial⟩
   obtain ⟨lv, hw, hall⟩ := okSA_run
-  refine walk_cases hp hw hwf0 (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st1 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwf0 (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st1 h' ↦ .done _ fun q1 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okSA, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with h | h
@@ -409,19 +435,15 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
       st1.data :=
     match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨L1.rsp, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
   obtain ⟨lv, hw, hall⟩ := okSB_run
-  refine walk_cases hp hw hwf1 (fun lf hlf ↦ ?_) hpc1 hm1' fun lf hlf st2 h' ↦ ?_
+  refine andReach (walk_cases hp hw hwf1 (fun lf hlf ↦ ?_) hpc1 hm1' fun lf hlf st2 h' ↦ .done _ fun q2 ↦ ?_)
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okSB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with h | h
-    · rw [h]; rfl
+    · rw [h.1]; rfl
     · rw [h.1.1.1.1.1.1.1.1.1.1]; trivial
   obtain ⟨hm2, hcs, hpc2⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okSB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with hs1 | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, hc⟩, hwi2⟩, hsp2⟩, hkr⟩, h12⟩, h14⟩, h15⟩, hdx⟩, wb⟩, hko2⟩
-  · rw [hs1] at hpc2
-    exact .done _ (.inl ⟨_, hstop, hpc2.1⟩)
-  rw [hs1] at hpc2
   set env1 := LEnv st1.data c [(addrOf topologyLabel, 20)] [1] (Host.addrOf (k + 2473)).toBitVec with henv1
   have e1 : env1.load 1 0 8 = BitVec.ofNat 64 perf := eval_load (r := 1) (by
     rw [show env1.base 1 + BitVec.ofNat 64 0 = addrOf topologyLabel from BitVec.add_zero _]; exact hperf1)
@@ -432,7 +454,9 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   have hbyt : bytS.eval env1 = BitVec.ofNat 64 (128 * T) := by
     show BinOp.apply .shl .W64 (thrS.eval env1) (BitVec.ofNat 64 7) = _
     rw [hthr, ProverX64V3Clmul.Trace.shl_apply _ _ (by decide), show (2 : Nat) ^ 7 = 128 from rfl]
-  have hT57 : T < 2 ^ 57 := by
+  have hT57 : T < 2 ^ 57 := Nat.lt_trans H.few (by decide)
+  rcases hl with ⟨-, hc⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, hc⟩, hwi2⟩, hsp2⟩, hkr⟩, h12⟩, h14⟩, h15⟩, hdx⟩, wb⟩, hko2⟩
+  · -- the size is in range
     have h0 := mem_of_allOf hcs hc
     have h1 : CmpOp.apply .eq .W8 (BinOp.apply .or .W8
         (BinOp.apply .merge .W8 (env1.regs .rcx) (if (!(CmpOp.apply .ult .W64 (bytS.eval env1) (env1.load 0 656 8)) &&
@@ -440,12 +464,16 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
         (BinOp.apply .merge .W8 (BitVec.ofNat 64 144115188075855871)
           (if (!(CmpOp.apply .ult .W64 (thrS.eval env1) (BitVec.ofNat 64 144115188075855871)) &&
           !(CmpOp.apply .eq .W64 (thrS.eval env1) (BitVec.ofNat 64 144115188075855871))) = true then 1#64 else 0#64)))
-        0#64 = true := h0
-    rw [seta_or, Bool.and_eq_true] at h1
-    have h2 := h1.2
-    rw [hthr, ProverX64V3Clmul.Trace.ult_apply hT64 (by decide), ProverX64V3Clmul.Trace.eq_apply hT64 (by decide)] at h2
-    simp only [Bool.not_eq_true', Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq] at h2
+        0#64 = false := h0
+    have hcap : env1.load 0 656 8 = BitVec.ofNat 64 (2 ^ 63 - 128) := eval_load (r := 0) (L1.word (o := 656) (by decide) (fun i hi ab hab ↦ by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hab
+      rcases hab with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) H.capW)
+    have hfew := H.few
+    rw [seta_or, hcap, hbyt, hthr, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide), ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide),
+      ProverX64V3Clmul.Trace.ult_apply hT64 (by decide), ProverX64V3Clmul.Trace.eq_apply hT64 (by decide)] at h1
+    simp only [Bool.and_eq_false_iff, Bool.not_eq_false', Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h1
     omega
+  rw [hs1] at hpc2
   have L2 : LSt c 16 X [(0, 16), (176, 184)] st1.data σ st2.data :=
     L1.rebase.walk hm2 hwf1 rfl rfl rfl hwi2 hko2 (by simp) (by simp) (r' := 16) hsp2
   have kr2 := keepR_get hkr hm2 (m := st1.data) fun _ ↦ rfl
@@ -459,7 +487,7 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
       show reg st2.data .r14 = env1.load 1 0 8 from hm2.regs .r14 _ h14, e1, e2, ← BitVec.ofNat_add, hTT,
       Nat.add_comm]
   rcases h3 with h3 | ⟨hpc3, p, σ', L3, hsl, hlive, hth, hoff, hbx3, hcap⟩
-  · exact .inl h3
+  · exact .inl (layer_up h3 (q1.trans q2))
   have L12 := L1.trans L2
   have up : ∀ {o v : Nat}, o + 8 ≤ 74480 → 16 ≤ o → (o + 8 ≤ 176 ∨ 184 ≤ o) → (o + 8 ≤ 11472 ∨ 11480 ≤ o) →
       (o + 8 ≤ 112 ∨ 120 ≤ o) → (o + 8 ≤ 208 ∨ 216 ≤ o) →
