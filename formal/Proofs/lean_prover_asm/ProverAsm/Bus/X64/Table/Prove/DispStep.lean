@@ -25,6 +25,13 @@ set_option Elab.async false
 /-- The frame's ranges that the site writes. -/
 @[expose] public def siteRanges (C : SiteC) : List (Nat × Nat) := C.frW.map fun s ↦ (s.1, s.1 + s.2)
 
+/-- **What a step leaves as it was** whose job writes `Wr` in held blocks: RBP, the frame but for the ranges `L`, the other bytes of the held blocks `own`, and the regions that the body writes. -/
+public structure Across (c : TCall) (L : List (Nat × Nat)) (own : List (BitVec 64 × Nat)) (Wr : BitVec 64 → Prop) (m m' : MachineData) : Prop where
+  rbp : reg m' .rbp = reg m .rbp
+  frame : FrSame c.m0 L m.dmem m'.dmem
+  blocks : ∀ b ∈ own, ∀ q, InRange b.1 b.2 q → ¬ Wr q → m'.dmem.get? q = m.dmem.get? q
+  own : ∀ q, InRegions (ownWrites c) q → m'.dmem.get? q = m.dmem.get? q
+
 public section
 
 section
@@ -102,13 +109,12 @@ end
 section
 variable [Host] {c : TCall} {k Sd : Nat} {σ' σ1 : RtState} {lines l1 : Nat → BitVec 64 × Nat} {own bs : List (BitVec 64 × Nat)} {s : MachineData} {st : MachineState} {C : SiteC}
 
-/-- **Across a dispatch.** `s` is the state at the site's start and `st` its end, both with `IN_TASK` set. The claims write held blocks, none of `bs`. -/
-theorem disp_stay (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (itOf c) s)) (hi : (s.dmem.get? (itOf c)).isSome) (V : SiteHome c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) c.m0 C.vt)
+/-- **After a job at the site**: the call goes on, with what the job does not write as it was. -/
+theorem disp_keep (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (itOf c) s)) (hi : (s.dmem.get? (itOf c)).isSome) (V : SiteHome c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) c.m0 C.vt)
     (hC : C.Ok) (hT : 2 ≤ c.T) (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) (hN : C.N = 3840) (hbp : (Reg64.rbp, RV.kept) ∈ C.regs) {J : BitVec 64 → Prop}
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {Wr : BitVec 64 → Prop}
-    (E : SiteTo C k c.rt c.T c.pool c.wp c.cell { c.sc with lines := lines } (gf c.m0 0) Sd lines σ' J End Wr s σ1 l1 st) (hW : ∀ q, Wr q → InRegions own q)
-    (hbs : ∀ b ∈ bs, b ∈ own ∧ ∀ q, InRange b.1 b.2 q → ¬ Wr q) :
-    KeptC c (depth c.m0) σ1 l1 own (clr (itOf c) st.data) ∧ (st.data.dmem.get? (itOf c)).isSome ∧ Stay c (siteRanges C) bs (clr (itOf c) s) (clr (itOf c) st.data) := by
+    (E : SiteTo C k c.rt c.T c.pool c.wp c.cell { c.sc with lines := lines } (gf c.m0 0) Sd lines σ' J End Wr s σ1 l1 st) (hW : ∀ q, Wr q → InRegions own q) :
+    KeptC c (depth c.m0) σ1 l1 own (clr (itOf c) st.data) ∧ (st.data.dmem.get? (itOf c)).isSome ∧ Across c (siteRanges C) own Wr (clr (itOf c) s) (clr (itOf c) st.data) := by
   have hd := H.depth
   have hr := H.rsp
   have eB : LocalArea.bytes = 3840 := rfl
@@ -125,7 +131,7 @@ theorem disp_stay (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (it
     have hx := frW_frame hC hq
     rw [hN, inRange_iff (by omega), hg] at hx
     exact H.stkR.mpr (by omega)
-  refine ⟨k1, i1, (E.regs _ hbp), fun i hi hr' ↦ ?_, fun b hb q hq ↦ hsame q fun hx ↦ ?_, fun q hq ↦ hsame q fun hx ↦ ?_⟩
+  refine ⟨k1, i1, (E.regs _ hbp), fun i hi hr' ↦ ?_, fun b hb q hq hw ↦ hsame q fun hx ↦ ?_, fun q hq ↦ hsame q fun hx ↦ ?_⟩
   · have hv : (gf c.m0 i).toNat = (rspOf c.m0).toNat - depth c.m0 + i := H.gf_nat (by omega)
     refine hsame _ fun hx ↦ ?_
     rcases hx with hx | hx | ⟨x, hx, hin⟩
@@ -139,9 +145,9 @@ theorem disp_stay (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (it
       simp only at this
       omega
   · rcases hx with hx | hx | hx
-    · exact h.own_keep_disp H hS (hbs b hb).1 hq hx
-    · exact (hbs b hb).2 q hq hx
-    · exact h.own_stk H (hbs b hb).1 hq (fst q hx)
+    · exact h.own_keep_disp H hS hb hq hx
+    · exact hw hx
+    · exact h.own_stk H hb hq (fst q hx)
   · rcases hx with hx | hx | hx
     · rcases h.disp_back hx with hx | hx | hx
       · have h2 := (h.callee_stk H hS).mp hx
@@ -151,6 +157,16 @@ theorem disp_stay (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (it
     · obtain ⟨b, hb, hin⟩ := hW q hx
       exact h.own_rw H hb hin hq
     · exact H.stk_blocks (fst q hx) (inl_reg hq)
+
+/-- **Across a dispatch.** `s` is the state at the site's start and `st` its end, both with `IN_TASK` set. The claims write held blocks, none of `bs`. -/
+theorem disp_stay (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (itOf c) s)) (hi : (s.dmem.get? (itOf c)).isSome) (V : SiteHome c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) c.m0 C.vt)
+    (hC : C.Ok) (hT : 2 ≤ c.T) (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) (hN : C.N = 3840) (hbp : (Reg64.rbp, RV.kept) ∈ C.regs) {J : BitVec 64 → Prop}
+    {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {Wr : BitVec 64 → Prop}
+    (E : SiteTo C k c.rt c.T c.pool c.wp c.cell { c.sc with lines := lines } (gf c.m0 0) Sd lines σ' J End Wr s σ1 l1 st) (hW : ∀ q, Wr q → InRegions own q)
+    (hbs : ∀ b ∈ bs, b ∈ own ∧ ∀ q, InRange b.1 b.2 q → ¬ Wr q) :
+    KeptC c (depth c.m0) σ1 l1 own (clr (itOf c) st.data) ∧ (st.data.dmem.get? (itOf c)).isSome ∧ Stay c (siteRanges C) bs (clr (itOf c) s) (clr (itOf c) st.data) := by
+  obtain ⟨k1, i1, A⟩ := disp_keep H h hi V hC hT hS hN hbp E hW
+  exact ⟨k1, i1, A.rbp, A.frame, fun b hb q hq ↦ A.blocks b (hbs b hb).1 q hq ((hbs b hb).2 q hq), A.own⟩
 
 end
 

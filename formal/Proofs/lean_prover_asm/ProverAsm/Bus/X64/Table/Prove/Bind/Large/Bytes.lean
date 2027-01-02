@@ -156,6 +156,27 @@ theorem fold_byte (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) {x : BitVec 64
     exact hx
   · exact ownb (.head _) hx
 
+/-- No byte of the job is the flag `IN_TASK`. -/
+theorem fold_task {x : BitVec 64} (hx : FoldBytes (jobF c r i X v q P d rk) x) : x ≠ itOf c := by
+  have S := h.st.st
+  have hk := S.kept
+  rintro rfl
+  obtain ⟨b1, b2, -⟩ := fold_held he H S
+  have stp := fun {a n : Nat} (ha : a + n ≤ 4 * quarterOf c r i d) (hx : InRange (off v.1 (192 * a)) (192 * n) (itOf c)) ↦ hk.own_task H (.tail _ b1) (state_part he H S ha hx).1
+  rcases hx with ⟨ob, hr, hx⟩ | hx | hx
+  · rcases fold_kind he H S hr with ⟨p, hp, rfl⟩ | ⟨e1, e2⟩ | rfl | hr
+    · obtain ⟨-, p2, -⟩ := frameObjs_ok p hp
+      have ht : (itOf c - gf c.m0 p.1).toNat < p.2 := hx
+      have e : gf c.m0 (p.1 + (itOf c - gf c.m0 p.1).toNat) = itOf c := (gf_add ..).trans eq_add_off
+      exact H.taskOff.1 (show scratchRet c.m0 c.S (itOf c) from e ▸ H.slot_stk (by show _ < 3840 + 48; omega))
+    · exact hk.own_task H (.tail _ b2) (by rw [e1] at hx; exact Nat.lt_of_lt_of_le hx e2)
+    · exact stp (a := 2 * quarterOf c r i d) (n := 2 * quarterOf c r i d) (by omega) hx
+    · exact (he.ro.free _ ⟨ob, hr, hx⟩).2.2.2 rfl
+  · refine stp (a := 0) (n := 4 * quarterOf c r i d) (by omega) ?_
+    rw [Nat.mul_zero, show off v.1 0 = v.1 from BitVec.add_zero _]
+    exact hx
+  · exact hk.own_task H (.head _) hx
+
 /-- **Where the job's bytes lie.** -/
 theorem fold_places (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) :
     ProverAsm.Bus.X64.Table.Places c.T (tasksN c r) (FoldBytes (jobF c r i X v q P d rk)) (jobF c r i X v q P d rk).objs (jobF c r i X v q P d rk).slotV (jobF c r i X v q P d rk).own := by
