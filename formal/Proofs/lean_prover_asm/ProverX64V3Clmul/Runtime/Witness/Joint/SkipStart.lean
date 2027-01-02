@@ -90,7 +90,7 @@ theorem headInvD {K : DispSite} {c : DispCtx} (hX : c.X = xR) (hrt : c.rt = wrt 
     exact (sharedD_off hD hs).1 (hstk q hq)
   · have ha := hstk _ hs
     obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
-    have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+    have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
       rw [e, EntryLoaded.nat_add (by omega)]
       omega
     unfold TwoState.Area at ha
