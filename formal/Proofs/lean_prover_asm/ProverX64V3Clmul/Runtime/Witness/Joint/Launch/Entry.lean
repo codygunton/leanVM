@@ -229,6 +229,7 @@ structure EntryOf (c : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 ×
   heap : HeapInv σ d 0x12000000
   bytes : ∀ e ∈ newPuts ++ objPuts c, Has d e
   site : SiteFor (call2 c σ d) σ c.tb0 objB d P l
+  clear : WordAt d (itOf c) 1 0
 
 theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb d := by
   obtain ⟨hb, hle, hi⟩ := R.heap
@@ -260,7 +261,9 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
   obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := newPuts) (lo := objPuts c) so1 hL (List.pairwise_append.1 R.start.disj.2).1
     (fun e he ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ (newPuts_reg ▸ List.mem_map_of_mem he)))) (newPuts_reg ▸ newB_nodup) rfl
   have S2 : SiteFor c σ c.tb0 (xb ++ c.bl0) (putAll d1 (newPuts ++ objPuts c)) P l := (R.site.step hL so0 st1 so1 hlv).write hL so1 so2 (fun _ h ↦ .inr h) hso hk
-  generalize putAll d1 (newPuts ++ objPuts c) = d at so2 hbt hso hk S2
+  have hcl : WordAt (putAll d1 (newPuts ++ objPuts c)) (itOf c) 1 0 :=
+    (R.site.step hL so0 st1 so1 hlv).clear so1 (.of_write (fun _ h ↦ .inr h) hso hk) (R.site.clear so0 st1 R.clear)
+  generalize putAll d1 (newPuts ++ objPuts c) = d at so2 hbt hso hk S2 hcl
   have ho : ∀ p, σ.own p → d.get? p = d1.get? p := fun p hp ↦ hso p fun hw ↦ (so1.wOk p (.inr hw)).1 hp
   have hI : SegRunImage d := R.start.entry.image.of_agree fun q hq ↦ (so2.image q (.inl hq)).2.2
   obtain ⟨g1, g2⟩ := hI.segRo.2.2.1 _ List.mem_cons_self
@@ -302,7 +305,7 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
       exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
     old := R.old
     writes := fun q hq ↦ R.writes hq }
-  exact ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt, A.site S2⟩
+  exact ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt, A.site S2, hcl⟩
 
 end
 

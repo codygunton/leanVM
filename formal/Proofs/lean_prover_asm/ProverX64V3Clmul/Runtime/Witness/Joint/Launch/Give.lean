@@ -62,6 +62,17 @@ theorem SiteFor.step {lv' : List Region} {P : PoolPlace} {l : Nat → BitVec 64 
     (so' : Sofar c σ' lv' tb d') (hlv : ∀ b ∈ lv', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) : SiteFor c σ' tb lv' d' P l :=
   ⟨A.1.step so H so' hL.objs_noWrap hlv fun _ hq ↦ .inl hq, A.2.1, A.2.2.step A.1 so H⟩
 
+/-- `IN_TASK` stays clear over such a step. -/
+theorem SiteFor.clear {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (A : SiteFor c σ tb lv d P l) (so : Sofar c σ lv tb d) (H : SiteStep c σ tb lv [] d σ' d') (h : WordAt d (itOf c) 1 0) : WordAt d' (itOf c) 1 0 := by
+  have e : itOf c = (site c P σ l d).it := by
+    show c.σ0.tls 0 + _ = P.tbs 0 + _
+    rw [A.2.1]
+  rw [e] at h ⊢
+  refine h.of_agree fun i hi ↦ ?_
+  obtain rfl : i = 0 := by omega
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  exact (H.needed A.1 so (.inl (.inr (.inl (ProverAsm.Runtime.BarFix.self _))))).1
+
 /-- The own writes of the call. -/
 theorem SiteFor.write {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (A : SiteFor c σ tb lv d P l) (hL : Layout c) (so : Sofar c σ lv tb d) (so' : Sofar c σ lv tb d') {W : BitVec 64 → Prop}
     (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') : SiteFor c σ tb lv d' P l :=
