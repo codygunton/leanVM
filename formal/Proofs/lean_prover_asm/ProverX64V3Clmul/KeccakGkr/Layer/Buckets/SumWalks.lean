@@ -137,8 +137,20 @@ theorem gat_regs : keepBut wGat.S0 [.rax, .rsi, .r10] = true ∧ wGat.S0.reg .rs
 
 theorem gat_sym : ∀ i < 64, loadSym wGat.S0.mem 0 (1280 + 8 * i) 8 = .load 2 (192 * gRow i) 8 := by heavy_decide
 
+private theorem sw_perm8 : PermOk wS8.S0 0 1280 (bsL.getD 4 []) = true := by heavy_decide
+
+private theorem sw_perm4 : PermOk wS4.S0 0 1280 (bsL.getD 3 []) = true := by heavy_decide
+
+private theorem sw_perm2 : PermOk wS2.S0 0 1280 (bsL.getD 2 []) = true := by heavy_decide
+
+private theorem sw_perm1 : PermOk wS1.S0 0 1280 (bsL.getD 1 []) = true := by heavy_decide
+
+private theorem sw_permFix : PermOk wFix.S0 1 0 (bsL.getD 0 []) = true := by heavy_decide
+
+/-- Each of `transpose64`'s swaps permutes the bits. One check for each: together they are too much for the kernel. -/
 theorem sw_perm : PermOk wS8.S0 0 1280 (bsL.getD 4 []) = true ∧ PermOk wS4.S0 0 1280 (bsL.getD 3 []) = true ∧ PermOk wS2.S0 0 1280 (bsL.getD 2 []) = true ∧
-    PermOk wS1.S0 0 1280 (bsL.getD 1 []) = true ∧ PermOk wFix.S0 1 0 (bsL.getD 0 []) = true := by heavy_decide
+    PermOk wS1.S0 0 1280 (bsL.getD 1 []) = true ∧ PermOk wFix.S0 1 0 (bsL.getD 0 []) = true :=
+  ⟨sw_perm8, sw_perm4, sw_perm2, sw_perm1, sw_permFix⟩
 
 theorem sw_keep : ∀ S ∈ [wS4.S0, wS2.S0, wS1.S0], keepBut S [.rax, .r11, .r15] = true ∧ S.reg .r15 = some (.reg .r15) := by heavy_decide
 
