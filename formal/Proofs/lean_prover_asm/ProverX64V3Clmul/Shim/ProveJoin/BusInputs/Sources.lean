@@ -20,8 +20,6 @@ open ProverAsm.Model.Layout.Verifier (tablesRs)
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 4000
 
-theorem srcAll_len : srcB.length = 59 := by decide
-
 /-- The sources of the three sides' blocks, in one list. -/
 def srcAll : List Nat := srcB ++ (srcB ++ srcC)
 

@@ -115,7 +115,7 @@ theorem stackBlock : ∃ c ∈ own0, c.1 = q ∧ 8 * stack.length ≤ c.2 := by
 /-- A byte of the program stays, and is off all that the call writes. -/
 theorem code {p : BitVec 64} (h : InRange program 152 p ∨ InRange bytes (8 * W.layout.bytecode.length) p) :
     st.data.dmem.get? p = st0.data.dmem.get? p ∧ Free S mx σ1 T' pool' wp' tb sc' own st.data.dmem p ∧ GotApart p 1 ∧ ¬ InRegions proveImageAll.fixed p ∧ ¬ (DispatchReads pool' wp' T' cell st.data.dmem p ∨ WorkerMem σ1 wp' T' sc'.tbs st.data.dmem p) := by
-  obtain ⟨-, -, -, -, -, -, h7⟩ := J.from_.program
+  obtain ⟨-, -, -, -, -, -, -, h7⟩ := J.from_.program
   obtain ⟨f1, f2, f3, f4⟩ := h7 p h
   have K := J.at_.made.now.kept
   obtain ⟨g1, g2⟩ := J.cut0.same_free (δ' := 8) K f1
@@ -157,7 +157,7 @@ theorem inputs_at {d : DataMem} (hd : ∀ p, Inp mx own t.heap.blocks bytes (8 *
   rw [J.at_.rsi, J.at_.rdx, J.at_.rcx, J.at_.r8, J.at_.r9, a1, a2, a3, a4, a5, a6, a7, back, back, back, back]
   refine ⟨S1, s1.symm, S2, s2.symm, S3, s3.symm, cols_at ?_ J.slw.1 (colsL_length hW) hcols, (colsL_length hW).symm, ?_, rfl, ?_, ?_⟩
   · exact J.at_.slices.keep fun i hi ↦ bn (c := (sl, 3360)) (by simp) _ (inRange_lt' (by simp only; omega))
-  · obtain ⟨-, -, -, k, -⟩ := J.from_.program
+  · obtain ⟨-, -, -, -, k, -⟩ := J.from_.program
     refine ksAt_same k fun i hi ↦ ?_
     have hr : InRange bytes (8 * W.layout.bytecode.length) (bytes + BitVec.ofNat 64 i) := inRange_lt' hi
     exact (hd _ (.inr hr)).trans (J.code (.inr hr)).1

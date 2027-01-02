@@ -259,7 +259,7 @@ theorem balance_call (hHole : HoleOff rt) : BalanceCall rt (S - 2944) σ1 T' poo
       vtablesOff := fun p ⟨r, hr, hp⟩ ↦ ⟨C.fixed_pool ⟨r, (balVts_fixed r hr).1, hp⟩, (C.free_fixed ⟨r, (balVts_fixed r hr).1, hp⟩).task⟩
       bytecode := by
         rw [h4]
-        obtain ⟨-, -, -, -, h5, h6, -⟩ := J.from_.program
+        obtain ⟨-, -, -, -, -, h5, h6, -⟩ := J.from_.program
         exact ⟨h5, h6⟩
       bytecodeRo := fun p hp ↦ by
         rw [h4] at hp
