@@ -16,7 +16,7 @@ public meta import ProverAsm.Whir.Rec.Kit.Cuts
 /-!
 # The code around the three jobs of the lift and of the folded lanes: its walks (x86-64)
 
-For each job: from its layout to the test of `POOL` or to the body's own call of the trampoline (`atA`), that call (`atB`), and the store that clears `IN_TASK` (`atE`). `jtZ`: the jumps of the code from directive 1128 to
+For each job: from its layout to the test of `POOL` or to the body's own call of the trampoline (`atA`), that call (`atB`), and the store that clears `IN_TASK` (`atClr`). `jtZ`: the jumps of the code from directive 1128 to
 2123 but those inside the dispatches.
 -/
 
@@ -75,14 +75,14 @@ def atB (i r : Nat) : Cut2 where
   ret := r
 
 /-- The job is done, R13 the address of `IN_TASK`. -/
-def atE (i : Nat) : Cut2 where
+def atClr (i : Nat) : Cut2 where
   i := i
   rs := [(17, 7832), (31, 1)]
   regs := [(.rsp, .ptr 0 8), (.r13, .ptr 1 0)]
   words := []
 
 /-- The folded lanes are there; the address of `IN_TASK` is in the frame. -/
-def atE57 : Cut2 where
+def atClr57 : Cut2 where
   i := 2062
   rs := [(17, 7832), (31, 1)]
   regs := [(.rsp, .ptr 0 8)]
@@ -94,9 +94,9 @@ sym_walk wA57 := run code jtZ cutsJ atA57.i atA57.S
 sym_walk wB55 := run code jtZ cutsJ (atB 1523 1531).i (atB 1523 1531).S
 sym_walk wB56 := run code jtZ cutsJ (atB 1716 1723).i (atB 1716 1723).S
 sym_walk wB57 := run code jtZ cutsJ (atB 2057 2062).i (atB 2057 2062).S
-sym_walk wE55 := run code jtZ cutsJ (atE 1531).i (atE 1531).S
-sym_walk wE56 := run code jtZ cutsJ (atE 1723).i (atE 1723).S
-sym_walk wE57 := run code jtZ cutsJ atE57.i atE57.S
+sym_walk wE55 := run code jtZ cutsJ (atClr 1531).i (atClr 1531).S
+sym_walk wE56 := run code jtZ cutsJ (atClr 1723).i (atClr 1723).S
+sym_walk wE57 := run code jtZ cutsJ atClr57.i atClr57.S
 
 end
 

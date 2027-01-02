@@ -32,7 +32,7 @@ def atV (i c p r : Nat) : Cut2 where
 
 /-- The seven buffers: the test, the capacity's word, the address's word, the next directive. -/
 def freesZ : List (Nat × Nat × Nat × Nat) :=
-  [(2065, 960, 968, 2069), (2080, 1680, 1688, 2084), (2088, 1680, 1688, 2092), (2095, 1168, 1176, 2100), (2106, 1328, 1336, 2110), (2111, 1352, 1360, 2115), (2118, 1376, 1384, 2122)]
+  [(2065, 960, 968, 2069), (2080, 1680, 1688, 2084), (2088, 1680, 1688, 2092), (2095, 1168, 1176, 2100), (2106, 1328, 1336, 2110), (2110, 1352, 1360, 2115), (2118, 1376, 1384, 2122)]
 
 /-- The registers that stay over these walks, but R13. -/
 def keptV : List Reg64 := [.rbx, .rbp, .r12, .r14, .r15]
@@ -72,7 +72,6 @@ sym_walk wTagZ := run code jtZ cutsV atTagZ.i atTagZ.S
 sym_walk wP2084 := run code jtZ cutsV (atP 2084 []).i (atP 2084 []).S
 sym_walk wP2092 := run code jtZ cutsV (atP 2092 []).i (atP 2092 []).S
 sym_walk wP2100 := run code jtZ cutsV (atP 2100 []).i (atP 2100 []).S
-sym_walk wP2110 := run code jtZ cutsV (atP 2110 []).i (atP 2110 []).S
 sym_walk wP2115 := run code jtZ cutsV (atP 2115 [fw 544 (.var 19)]).i (atP 2115 [fw 544 (.var 19)]).S
 sym_walk wP2122 := run code jtZ cutsV (atP 2122 []).i (atP 2122 []).S
 sym_walk wDrop := run code jtZ cutsV atDrop.i atDrop.S

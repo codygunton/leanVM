@@ -347,7 +347,7 @@ theorem folded_job (hp : Placed recCode k) (hpj : Placed ProverX64V3Clmul.Whir.C
     obtain ⟨⟨_, _, -, -, -, -, t⟩, -⟩ := topo_readOk H hAr hk
     exact t
   refine job_go H hAr hp site57_ok rfl Ro ((ro_of hE hI).sub fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact table_ro tab57) hd hbud hS hT0 hmem (fun T cell ↦ hJ ▸ foldQ_run hpj hSd) hk hL hf'
-    ⟨by decide, by decide, rfl, rfl⟩ (fun {m F'} hF _ hL' hf2 ↦ hbody hF hL' (by have := hf'.trans hf2; exact this)) (by rw [hJ]; exact Nat.succ_pos 511) (fun _ _ _ _ ↦ by rw [hJ]; rfl) q14 (AL := atB 2057 2062) (AX := atE57) hpc1 hr1 (kr := [.r12, .rbx, .rbp]) ?_ (zs := []) wB57 rfl
+    ⟨by decide, by decide, rfl, rfl⟩ (fun {m F'} hF _ hL' hf2 ↦ hbody hF hL' (by have := hf'.trans hf2; exact this)) (by rw [hJ]; exact Nat.succ_pos 511) (fun _ _ _ _ ↦ by rw [hJ]; rfl) q14 (AL := atB 2057 2062) (AX := atClr57) hpc1 hr1 (kr := [.r12, .rbx, .rbp]) ?_ (zs := []) wB57 rfl
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (.inl rfl) (by decide +kernel) wE57 (by decide +kernel) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl ?_ (fun w hw ↦ List.mem_singleton.mp hw) (h.more (8, _) List.mem_cons_self) (by decide) (own2 := rest) hsub
     (fun x hx q hq ho ↦ (hne x hx).2 (by rw [ProverAsm.Whir.Open.own_eq hk (hsub x hx) hbm hq (by rw [hJ] at ho; exact ho)])) fun s2 σ2 l2 hM hnew hkr hpc2 hr2 ↦ ?_
   · intro r hr
