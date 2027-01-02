@@ -34,13 +34,13 @@ def σH : List (Nat × Sym) :=
     (35, .bin .add .W64 (.var 23) (.var 28))]
 
 /-- After `memset`: the ghosts, the rows' block, the groups' bytes as at the entry. -/
-def PMs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PMs [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Konst ly b g ∧ g 30 = g 26 + BitVec.ofNat 64 (1536 * nG ly - 24) ∧ BlkInv rt σ0 m0 ly g d ∧
     GrpKept m0 b d
 
 /-- At group `gi`'s head: `Base`, the group's ghosts, the rows below `64 gi` written. -/
-def PH [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PH [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt σ0 m0 ly b g d ∧ ∃ gi, gi < nG ly ∧ Loop b gi g ∧ RowsBelow ly d.dmem (g 26) (64 * gi)
 
