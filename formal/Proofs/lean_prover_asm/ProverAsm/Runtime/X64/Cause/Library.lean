@@ -73,8 +73,8 @@ def DispatchFailed [Kraken.Labels] (s t : MachineState) : Prop := s.pc = Kraken.
 /-- **The answer `t` to the call at `s` tells of a request for memory that got none**: the request `s` itself, the library's own for a destructor's record, or one in a dispatch that stopped. -/
 def Failed [Kraken.Labels] (s t : MachineState) : Prop := Refused s t ∨ RecordRefused s t ∨ DispatchFailed s t
 
-/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** -/
-def NoMemory [Kraken.Labels] (r : Nat → MachineState) (i j : Nat) : Prop := ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ Refused (r a) (r b)
+/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** The library answers in one step, so the answer is the next place. -/
+def NoMemory [Kraken.Labels] (r : Nat → MachineState) (i j : Nat) : Prop := ∃ a, i ≤ a ∧ a < j ∧ Refused (r a) (r (a + 1))
 
 /-- **The causes of a failure at the place `j`**, for a call that `r` entered at `i`: a request of `r` itself got no memory; or the library answered with `abort` in a call that records a destructor; or a dispatch to the pool stopped.
 The case of a dispatch (`DispatchFailed`) says only that the process ended at a handler in this `drain`. That a request of a claim got no memory is not said: it comes with the theorem on the threads. -/

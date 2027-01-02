@@ -160,9 +160,12 @@ def AsksMemory (st : MachineState) : Prop :=
 def GotNone (a b : MachineState) : Prop :=
   (a.pc ≠ Kraken.label! ("posix_memalign" : Label) ∧ reg b.data .rax = 0#64) ∨ (a.pc = Kraken.label! ("posix_memalign" : Label) ∧ (reg b.data .rax).setWidth 32 ≠ 0#32)
 
-/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** -/
+/-- **The place `b` is the first return of the call that `r` makes at `a`.** With a library that answers in one step it is `b = a + 1`. -/
+def FirstBack (r : Nat → MachineState) (a b : Nat) : Prop := BackFrom (r a).data (r b) ∧ ∀ l, a < l → l < b → ¬ BackFrom (r a).data (r l)
+
+/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** The answer is the first return of the request (`FirstBack`): a later state at the same place, such as the return of another call, does not count. -/
 def NoMemory (r : Nat → MachineState) (i j : Nat) : Prop :=
-  ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ AsksMemory (r a) ∧ BackFrom (r a).data (r b) ∧ GotNone (r a) (r b)
+  ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ AsksMemory (r a) ∧ FirstBack r a b ∧ GotNone (r a) (r b)
 
 /-- **The code is at the entry of one of Rust's handlers for a failed allocation**, which end the process. -/
 def AtHandler (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st

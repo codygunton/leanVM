@@ -50,7 +50,7 @@ theorem ends_named (hr : @Trace K r) (hbase : (r 0).data.fsBase = K.tp) (hE : �
     ∃ j, i ≤ j ∧ (∀ a, i ≤ a → a < j → ¬ @EndOf (@instLabelsOfHost K) (r i) (r a).pc) ∧
       ((BackFrom (r i).data (r j) ∧ Q (r j).data) ∨ @AtHandler (@instLabelsOfHost K) (r j) ∧ @NoMemory (@instLabelsOfHost K) r i j) := by
   obtain ⟨j, h1, h2, h3⟩ := ends_with_cause hr hbase hE (fun _ h ↦ .inl h.1.1) (fun _ h ↦ .inr (h.imp id (·.1))) T
-  exact ⟨j, h1, h2, h3.imp_right fun ⟨h4, a, h5, h6, _, h7⟩ ↦ ⟨h4, a, a + 1, h5, Nat.lt_succ_self a, h6, h7⟩⟩
+  exact ⟨j, h1, h2, h3.imp_right fun ⟨h4, a, h5, h6, _, h7⟩ ↦ ⟨h4, a, h5, h6, h7⟩⟩
 
 /-- **`ends_named` for a function that can dispatch to the pool or record a destructor**: the failure has one of the three causes. If a dispatch stopped at a handler, `r` is at this handler: `j` is the place of the dispatch's answer. -/
 theorem ends_named_all (hr : @Trace K r) (hbase : (r 0).data.fsBase = K.tp) (hE : ∀ a, @EndOf (@instLabelsOfHost K) (r i) a → ¬ (@Host.library K).entry a) {Q : MachineData → Prop}
@@ -63,7 +63,7 @@ theorem ends_named_all (hr : @Trace K r) (hbase : (r 0).data.fsBase = K.tp) (hE 
   obtain ⟨j, h1, h2, h3⟩ := ends_with_cause hr hbase hE (fun _ h ↦ .inl h.1.1) hB T
   refine ⟨j, h1, h2, h3.imp_right fun ⟨h4, a, h5, h6, _, h7⟩ ↦ ⟨h4, ?_⟩, fun a h4 h5 h6 ↦ Nat.le_antisymm (Nat.le_of_not_lt fun h ↦ h2 (a + 1) (by omega) h (hB _ h6)) h5⟩
   rcases h7 with h7 | h7 | h7
-  · exact .inl ⟨a, a + 1, h5, Nat.lt_succ_self a, h6, h7⟩
+  · exact .inl ⟨a, h5, h6, h7⟩
   · exact .inr (.inl ⟨a, h5, h6, h7⟩)
   · exact .inr (.inr ⟨a, h5, h6, h7⟩)
 
