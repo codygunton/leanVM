@@ -403,7 +403,7 @@ theorem rec_jobs_two (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thre
   have h4 : ∀ j ∈ openJumps, JumpTab d j.1 j.2.length fun i ↦ j.2.getD i "" := fun j hj ↦ H.jump hF (jumps_mem j hj)
   unfold RecJobs
   rw [regions_eq]
-  exact ⟨H.regionsRo hF hr hro hs, H.rodata rfl fun r h ↦ (hro r h).1, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)), scratch_off hT hs, h4,
+  exact ⟨H.regionsRo hF hr hro hs, H.rodata rfl fun r h ↦ (hro r h).2.1, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)), scratch_off hT hs, h4,
     h1, h2, honce, H.errno hF rfl hs, h3, hF.cxa⟩
 
 /-- The argument on the stack is off all that the call writes. -/
@@ -426,6 +426,16 @@ theorem arg_two (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : ThreadFac
     rw [h] at h1
     omega
 
+omit [Kraken.Labels] [End] in
+/-- The plan of the commitment, in the words of `L0RowsBacking`. -/
+theorem backing_cut (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) :
+    Deployment.C4.Target.L0RowsBacking (mR d).dmem (ra x).data 2 ((ra x).μ - 6 + (ra x).ρ) (ra x).ρ (rowWordsOf (ra x).nLanes) (ra x).nLanes := by
+  have h : (ra x).nLanes = 1 := by
+    show x.stack.length / 1024 = 1
+    rw [x.stack_len]
+  rw [h]
+  exact backing_at hd
+
 /-- **`RecEntry` holds at this state**, with two threads, for each runtime whose invariant holds there. -/
 theorem rec_entry_cut {rt : Runtime} (H : Grown G C σ d blocks) (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) (hF : HostFacts G C) (hT : ThreadFacts C) (hi : rt.Inv σ d) (hS : S ≤ 0xF0000) :
     RecEntry rt S σ 2 pE wE (tbE 0) cellW (scW C) (ra x) x.weight (mR d) where
@@ -439,16 +449,7 @@ theorem rec_entry_cut {rt : Runtime} (H : Grown G C σ d blocks) (hd : ∀ e ∈
   sub := fun h ↦ absurd ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans (wordW hd (a := aData) (n := 0) (by decide +kernel))) (by decide)
   few := ⟨(by decide : 0 < 2 ^ 50), by show x.proof.length < _; rw [x.proof_len]; decide, by unfold FewThreads; decide⟩
   takenApart := by rw [taken_eq hd]; decide +kernel
-
-omit [Kraken.Labels] [End] in
-/-- The plan of the commitment, in the words of `L0RowsBacking`. -/
-theorem backing_cut (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) :
-    Deployment.C4.Target.L0RowsBacking (mR d).dmem (ra x).data 2 ((ra x).μ - 6 + (ra x).ρ) (ra x).ρ (rowWordsOf (ra x).nLanes) (ra x).nLanes := by
-  have h : (ra x).nLanes = 1 := by
-    show x.stack.length / 1024 = 1
-    rw [x.stack_len]
-  rw [h]
-  exact backing_at hd
+  backing := backing_cut hd
 
 /-- **`RecImage` holds at this state.** -/
 theorem rec_image_cut (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0xF0000) : RecImage S σ 2 pE wE (tbE 0) cellW (scW C) (ra x) (mR d) := by
@@ -457,7 +458,7 @@ theorem rec_image_cut (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thr
   have hro := read_only hF
   have hit := it_at hT
   have lt : ∀ r ∈ readOnly, ∀ q, InRange r.1 r.2 q → q.toNat < 0x5000000 := fun r h q hq ↦ by
-    have := (hro r h).1.1
+    have := (hro r h).1.2.1
     have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
     omega
   have used : ∀ {q : BitVec 64}, q.toNat < 0x40001000 → σ.own q → 0x10000000 ≤ q.toNat := fun hl ho ↦ (own_at (H.own (by omega) ho)).1.1
@@ -469,7 +470,7 @@ theorem rec_image_cut (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thr
       exact List.mem_append_right _ h
   have shared : ∀ {q : BitVec 64}, DispatchReads pE wE 2 cellW (mR d).dmem q ∨ WorkerMem σ wE 2 (scW C).tbs (mR d).dmem q → Busy q := fun h ↦ H.busy hF hT h
   refine ⟨⟨fun r h ↦ ?_, fun r h hq ↦ ?_⟩, fun r h ↦ (hro r h).2.2, ?_, fun q ⟨r, h, hq⟩ ⟨r', h', hq'⟩ ↦ ?_, got_free hF fun q hq ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, ?_⟩
-  · obtain ⟨⟨h1, h2, h3⟩, h4, -⟩ := hro r h
+  · obtain ⟨⟨-, h1, h2, h3⟩, h4, -⟩ := hro r h
     exact ⟨h4, by unfold NoWrap; omega, h2, fun q hq ↦ H.some q (by have := lt r h q hq; omega), fun q hq ho ↦ by have := lt r h q hq; have := used (by omega) ho; omega,
       fun q hq hx ↦ by have := lt r h q hq; have := (hs.area hx).1; omega, fun q hq hx ↦ h3 q hq (shared hx), fun q hq hx ↦ h3 q hq (scratch_busy hT hx)⟩
   · have := lt r h _ hq
