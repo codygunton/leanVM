@@ -28,11 +28,11 @@ namespace Leave
 
 @[expose] public section
 
-/-- **A cut of this stretch** at directive `i`, with the words `ws`. RBP is ghost 18 and R13 ghost 19. -/
-def cut (i ret : Nat) (ws : List Write) : Cut2 where
+/-- **A cut of this stretch** at directive `i`, with the words `ws` and the registers `xs`. RBP is ghost 18 and R13 ghost 19. -/
+def cut (i ret : Nat) (ws : List Write) (xs : List (Reg64 × Sym) := []) : Cut2 where
   i := i
   rs := [(17, 3080)]
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r13, .var 19)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r13, .var 19)] ++ xs
   words := ws
   ret := ret
 

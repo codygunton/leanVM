@@ -44,9 +44,9 @@ end
 
 public section
 
-theorem ptr_eval {env : Env} [Kraken.Labels] (r : Nat) (i : Int) : (Sym.ptr r i).eval env = env.base r + BitVec.ofInt 64 i := rfl
+theorem ptr_eval {env : Env} [Host] (r : Nat) (i : Int) : (Sym.ptr r i).eval env = env.base r + BitVec.ofInt 64 i := rfl
 
-theorem over_zero {env : Env} [Kraken.Labels] {a : Sym} {x b : Nat} (h : a.eval env = BitVec.ofNat 64 x) (hx : x ≤ b) (hb : b < 2 ^ 64) : (LoopW.over a b).eval env = BinOp.apply .merge .W8 (BitVec.ofNat 64 b) (BitVec.ofNat 64 0) := by
+theorem over_zero {env : Env} [Host] {a : Sym} {x b : Nat} (h : a.eval env = BitVec.ofNat 64 x) (hx : x ≤ b) (hb : b < 2 ^ 64) : (LoopW.over a b).eval env = BinOp.apply .merge .W8 (BitVec.ofNat 64 b) (BitVec.ofNat 64 0) := by
   show BinOp.apply .merge .W8 (BitVec.ofNat 64 b) (if (!CmpOp.ult.apply .W64 (a.eval env) (BitVec.ofNat 64 b) && !CmpOp.eq.apply .W64 (a.eval env) (BitVec.ofNat 64 b)) then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
   rw [h, cmp_ult (by omega) hb rfl, cmp_eq (by omega) hb rfl]
   congr 1
@@ -65,15 +65,15 @@ private theorem test64 (x : BitVec 64) : CmpOp.eq.apply .W64 (BinOp.apply .and .
   rw [BitVec.setWidth_eq]
   rfl
 
-theorem thr_eval {env : Env} [Kraken.Labels] {p e : Nat} (h1 : env.vars 30 = BitVec.ofNat 64 p) (h2 : env.vars 31 = BitVec.ofNat 64 e) : LoopW.thr.eval env = BitVec.ofNat 64 (p + e) := by
+theorem thr_eval {env : Env} [Host] {p e : Nat} (h1 : env.vars 30 = BitVec.ofNat 64 p) (h2 : env.vars 31 = BitVec.ofNat 64 e) : LoopW.thr.eval env = BitVec.ofNat 64 (p + e) := by
   show BinOp.apply .add .W64 (env.vars 30) (env.vars 31) = _
   rw [h1, h2, Lin.add_apply, ← BitVec.ofNat_add]
 
-theorem thr7_eval {env : Env} [Kraken.Labels] {p e : Nat} (h1 : env.vars 30 = BitVec.ofNat 64 p) (h2 : env.vars 31 = BitVec.ofNat 64 e) : LoopW.thr7.eval env = BitVec.ofNat 64 (128 * (p + e)) := by
+theorem thr7_eval {env : Env} [Host] {p e : Nat} (h1 : env.vars 30 = BitVec.ofNat 64 p) (h2 : env.vars 31 = BitVec.ofNat 64 e) : LoopW.thr7.eval env = BitVec.ofNat 64 (128 * (p + e)) := by
   show BinOp.apply .shl .W64 (LoopW.thr.eval env) (BitVec.ofNat 64 7) = _
   rw [thr_eval h1 h2, shl_apply _ (by decide), BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 7 = BitVec.ofNat 64 128 from rfl, ← BitVec.ofNat_mul, Nat.mul_comm]
 
-theorem quotS_eval {env : Env} [Kraken.Labels] {T : Nat} (h : env.vars 32 = BitVec.ofNat 64 T) (hT : T < 2 ^ 56) : LoopW.quotS.eval env = BitVec.ofNat 64 (4 * (T / 4)) := by
+theorem quotS_eval {env : Env} [Host] {T : Nat} (h : env.vars 32 = BitVec.ofNat 64 T) (hT : T < 2 ^ 56) : LoopW.quotS.eval env = BitVec.ofNat 64 (4 * (T / 4)) := by
   show BinOp.apply .and .W64 (env.vars 32) (BitVec.ofNat 64 144115188075855868) = _
   rw [h, Lin.and_apply]
   refine ofNat_of_toNat ?_
@@ -90,7 +90,7 @@ theorem quotS_eval {env : Env} [Kraken.Labels] {T : Nat} (h : env.vars 32 = BitV
     rw [this, show 144115188075855868 % 4 = 0 from rfl, Nat.and_zero]
   omega
 
-theorem restS_eval {env : Env} [Kraken.Labels] {T : Nat} (h : env.vars 32 = BitVec.ofNat 64 T) : LoopW.restS.eval env = BitVec.ofNat 64 (T % 4) := by
+theorem restS_eval {env : Env} [Host] {T : Nat} (h : env.vars 32 = BitVec.ofNat 64 T) : LoopW.restS.eval env = BitVec.ofNat 64 (T % 4) := by
   show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (env.vars 32)) (BitVec.ofNat 64 3) = _
   rw [h]
   show BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 T))) &&& BitVec.setWidth 32 (BitVec.ofNat 64 3)) = _

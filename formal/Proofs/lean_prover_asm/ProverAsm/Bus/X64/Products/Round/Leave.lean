@@ -83,7 +83,7 @@ theorem tree_mono : ∀ t : Fin 3, ((frOf [(0, 0, 8)] ++ [(1808 + 104 * t.val, 1
   decide
 
 /-- The one constant of `leave_groups`. -/
-theorem one_regions [Kraken.Labels] : tableRegions leaveGroupsRodata = [((Kraken.label! oneLabel).toBitVec, 24)] := by
+theorem one_regions [Host] : tableRegions leaveGroupsRodata = [((Kraken.label! oneLabel).toBitVec, 24)] := by
   show [(_, (wordsLE [1, 0, 0]).length)] = _
   rw [show (wordsLE [1, 0, 0]).length = 24 by decide]
 
@@ -158,21 +158,25 @@ theorem leave_regions (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.pr
 theorem leave_tree (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0) (hr : ∀ b ∈ (reg m0 .rdx, TranscriptTier.psSize) :: psRest g, b ∈ rw')
     (hl : ∀ b ∈ psRest g, b ∈ σ.live) (hp : Placed productsCode k) (hspec : LeaveGroupsSpec rt Sr) (hSr : Sr + 3184 ≤ S)
     (Rc : RoAt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' m0 (tableRegions leaveGroupsRodata)) (hT : TablesAt m0 S leaveGroupsRodata)
-    (hG : ∀ r ∈ tableRegions leaveGroupsRodata, GotApart r.1 r.2) {i ret o : Nat} {t : Fin 3} (ho : o = 1808 + 104 * t.val)
-    (h : InRound rt S σ T pool wp tb cell sc g m0 j r 0 x y c sp bytes more σ' lines B P R L ls st.data) {S1 : SState}
-    (hw : run productsCode Leave.jt [] (Leave.cut i ret []).i (Leave.cut i ret []).S = some [⟨[], S1, .call leaveGroupsLabel ret⟩])
+    (hG : ∀ r ∈ tableRegions leaveGroupsRodata, GotApart r.1 r.2) {i ret o n : Nat} {t : Fin 3} {xs : List (Reg64 × Sym)} {kr : List Reg64} (ho : o = 1808 + 104 * t.val)
+    (h : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more σ' lines B P R L ls st.data) {S1 : SState}
+    (hw : run productsCode Leave.jt [] (Leave.cut i ret [] xs).i (Leave.cut i ret [] xs).S = some [⟨[], S1, .call leaveGroupsLabel ret⟩])
     (h1 : S1.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ S1.reg .rbp = some (.var 18) ∧ S1.reg .r13 = some (.var 19) ∧ S1.reg .rdi = some (.ptr 0 ((o + 8 : Nat) : Int)) ∧ writesWithin S1 [(0, 0, 8)] = true)
+    (hxs : ∀ p ∈ xs, reg st.data p.1 = p.2.eval ((Leave.cut i ret [] xs).envAt k (ghosts m0 [reg st.data .rbp, reg st.data .r13]) st.data)) (hkr : ∀ r ∈ kr, calleeSaved r = true ∧ S1.reg r = some (.reg r))
     (hpc : st.pc = Host.addrOf (k + i)) (hs : Reaches s0 st)
-    (cont : ∀ st' σ'' L' ls', st'.pc = Host.addrOf (k + ret) → InRound rt S σ T pool wp tb cell sc g m0 j r 0 x y c sp bytes more σ'' lines B P R L' ls' st'.data →
-      reg st'.data .r13 = reg st.data .r13 → (ls' t).groups = #[] → (∀ s, s ≠ t → ls' s = ls s) → FrSame m0 [(0, 0), (1808, 2120)] st.data.dmem st'.data.dmem → OwnSame more st.data.dmem st'.data.dmem →
+    (cont : ∀ st' σ'' L' ls', st'.pc = Host.addrOf (k + ret) → InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more σ'' lines B P R L' ls' st'.data →
+      reg st'.data .r13 = reg st.data .r13 → (∀ r ∈ kr, reg st'.data r = reg st.data r) → (ls' t).groups = #[] → (∀ s, s ≠ t → ls' s = ls s) → FrSame m0 [(0, 0), (1808, 2120)] st.data.dmem st'.data.dmem → OwnSame more st.data.dmem st'.data.dmem →
       Reaches s0 st' → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ ProductsRefused k s0 st) st') : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ ProductsRefused k s0 st) st := by
   have hk := (kept_body H).mp h.walking.kept
   have hdp := H.depth
   have htl := t.isLt
-  have hrs : (Leave.cut i ret []).regions (ghosts m0 [reg st.data .rbp, reg st.data .r13]) = frameReg m0 :: [] := rfl
+  have hrs : (Leave.cut i ret [] xs).regions (ghosts m0 [reg st.data .rbp, reg st.data .r13]) = frameReg m0 :: [] := rfl
   refine tmpl_walk H hk hp hw hrs (fun _ hr ↦ by cases hr) .nil hpc (fun p hp' ↦ ?_) (fun w hw' ↦ by cases hw') (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp')
     ⟨rfl, trivial⟩ hs ⟨fun st1 hl1 hs1 ↦ ?_, trivial⟩
-  · simp only [Leave.cut, List.mem_cons, List.not_mem_nil, or_false] at hp'
+  · rcases List.mem_append.mp hp' with hp' | hp'
+    swap
+    · exact hxs p hp'
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl
     · exact h.walking.kept.rsp.trans (frame_ptr H hrs 0).symm
     · rfl
@@ -265,9 +269,9 @@ theorem leave_tree (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proof
   have hff : FrSame m0 [(0, 0), (1808, 2120)] st.data.dmem st2.data.dmem := (hf1.trans ha.frame).mono (by rw [ho]; exact tree_mono t)
   have hkp : OwnSame (O ++ restBlocks g B P R L t more) st.data.dmem st2.data.dmem := (hosame.sub fun b hb ↦ (inkp b hb).1).trans ha.blocks
   refine cont st2 σ'' (Function.update L t X) (Function.update ls t (ProverAsm.Model.Gkr.LayerState.leaveGroups (ls t))) (ha.pc.trans hl1.2.2.2)
-    (h.stepTrees (n' := 0) H hr hl ((kept_body H).mpr hk2) ((ha.regs .rbp rfl).trans (tmpl_reg hl1 h1.2.1)) hff (by decide +kernel) (hkp.sub fun b hb ↦ ?_)
+    (h.stepTrees (n' := n) H hr hl ((kept_body H).mpr hk2) ((ha.regs .rbp rfl).trans (tmpl_reg hl1 h1.2.1)) hff (by decide +kernel) (hkp.sub fun b hb ↦ ?_)
       (fun q hq' ↦ (ha.written q hq' id).trans (hq q fun hx ↦ H.stk_blocks hx (inl_reg hq'))) fun s ↦ ?_)
-    ((ha.regs .r13 rfl).trans (tmpl_reg hl1 h1.2.2.1)) (by rw [Function.update_self]; exact (ProverAsm.Model.Gkr.leaveGroups_fields _).2.2.1) (fun s hs ↦ Function.update_of_ne hs _ _) hff
+    ((ha.regs .r13 rfl).trans (tmpl_reg hl1 h1.2.2.1)) (fun r hr ↦ (ha.regs r (hkr r hr).1).trans (tmpl_reg hl1 (hkr r hr).2)) (by rw [Function.update_self]; exact (ProverAsm.Model.Gkr.leaveGroups_fields _).2.2.1) (fun s hs ↦ Function.update_of_ne hs _ _) hff
     (hkp.sub fun b hb ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hb))) ha.reach
   · rcases List.mem_append.mp hb with hb | hb
     · exact List.mem_append_right _ (List.mem_append_left _ hb)
@@ -298,7 +302,7 @@ public theorem leave (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.pro
   have hrs : (Leave.cut 6251 0 Leave.rowsW).regions (ghosts m0 [reg m .rbp, reg m .r13, BitVec.ofNat 64 (ls 0).logicalRows]) = frameReg m0 :: [] := rfl
   refine tmpl_walk H hk (st := ⟨m, _⟩) hp Leave.wTest hrs (fun _ hr ↦ by cases hr) .nil rfl (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp')
     (fun _ hp' ↦ by cases hp') ⟨trivial, trivial, trivial⟩ (.refl _) ⟨fun st1 hl1 hs1 ↦ ?_, fun st1 hl1 _ ↦ ?_, trivial⟩
-  · simp only [Leave.cut, List.mem_cons, List.not_mem_nil, or_false] at hp'
+  · simp only [Leave.cut, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl
     · exact h0.walking.kept.rsp.trans (frame_ptr H hrs 0).symm
     · rfl
@@ -321,17 +325,17 @@ public theorem leave (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.pro
     fun q hq' ↦ hq q fun hx ↦ H.stk_blocks hx (inl_reg hq')
   have o1 : OwnSame W.blocks m.dmem st1.data.dmem := fun b hb q hq' ↦ hq q (hk.own_stk H (List.mem_append_right _ (List.mem_append_right _ hb)) hq')
   have r1 : reg st1.data .r13 = reg m .r13 := tmpl_reg hl1 (show Leave.wTest.S0.reg .r13 = some (.var 19) by decide +kernel)
-  refine leave_tree H hr hl hp hspec hSr Rc hT hG (o := 1808) (t := 0) rfl h1 Leave.wCall0 ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩ hl1.2.2 hs1
-    fun st2 σ2 L2 ls2 p2 h2 r2 g2 e2 f2 o2 s2 ↦ ?_
-  refine leave_tree H hr hl hp hspec hSr Rc hT hG (o := 1912) (t := 1) rfl h2 Leave.wCall1 ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩ p2 s2
-    fun st3 σ3 L3 ls3 p3 h3 r3 g3 e3 f3 o3 s3 ↦ ?_
-  refine leave_tree H hr hl hp hspec hSr Rc hT hG (o := 2016) (t := 2) rfl h3 Leave.wCall2 ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩ p3 s3
-    fun st4 σ4 L4 ls4 p4 h4 r4 g4 e4 f4 o4 s4 ↦ ?_
+  refine leave_tree H hr hl hp hspec hSr Rc hT hG (o := 1808) (t := 0) rfl h1 Leave.wCall0 ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩ (kr := []) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) hl1.2.2 hs1
+    fun st2 σ2 L2 ls2 p2 h2 r2 _ g2 e2 f2 o2 s2 ↦ ?_
+  refine leave_tree H hr hl hp hspec hSr Rc hT hG (o := 1912) (t := 1) rfl h2 Leave.wCall1 ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩ (kr := []) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) p2 s2
+    fun st3 σ3 L3 ls3 p3 h3 r3 _ g3 e3 f3 o3 s3 ↦ ?_
+  refine leave_tree H hr hl hp hspec hSr Rc hT hG (o := 2016) (t := 2) rfl h3 Leave.wCall2 ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩ (kr := []) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) p3 s3
+    fun st4 σ4 L4 ls4 p4 h4 r4 _ g4 e4 f4 o4 s4 ↦ ?_
   have hk4 := (kept_body H).mp h4.walking.kept
   have hrs4 : (Leave.cut 6363 0 []).regions (ghosts m0 [reg st4.data .rbp, reg st4.data .r13]) = frameReg m0 :: [] := rfl
   refine tmpl_walk H hk4 hp Leave.wEnd hrs4 (fun _ hr ↦ by cases hr) .nil p4 (fun p hp' ↦ ?_) (fun w hw' ↦ by cases hw') (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp') (fun _ hp' ↦ by cases hp')
     (fun _ hp' ↦ by cases hp') ⟨trivial, trivial⟩ s4 ⟨fun st5 hl5 _ ↦ ?_, trivial⟩
-  · simp only [Leave.cut, List.mem_cons, List.not_mem_nil, or_false] at hp'
+  · simp only [Leave.cut, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl
     · exact h4.walking.kept.rsp.trans (frame_ptr H hrs4 0).symm
     · rfl

@@ -101,20 +101,20 @@ theorem val_blocks {b : TreeBufs} (hb : ∀ x ∈ b.blocks, x ∈ hold) : (∀ x
     rw [List.mem_singleton.mp hx]
     exact ⟨List.mem_cons_self, by simpa using Nat.pos_of_ne_zero h0⟩
 
-/-- **The `SplitEq` at 1216**, as the closures read it. -/
-theorem weights_in [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw' X : List (BitVec 64 × Nat)}
-    (H : Home rt S σ T pool wp tb cell sc blocks rw' X m0) {d : DataMem} {W : EqBufs} {eq : SplitEq} (h : WeightsAt d (gf m0 1216) W eq) (hW : ∀ x ∈ W.blocks, x ∈ hold) (hF : (1216, 80) ∈ F) :
-    SplitEq8At (TaskIn m0 hold F) d (gf m0 1216) eq := by
+/-- **The `SplitEq` at a place of the frame**, as the closures read it. -/
+theorem weights_in [Host] {o : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw' X : List (BitVec 64 × Nat)}
+    (H : Home rt S σ T pool wp tb cell sc blocks rw' X m0) {d : DataMem} {W : EqBufs} {eq : SplitEq} (h : WeightsAt d (gf m0 o) W eq) (hW : ∀ x ∈ W.blocks, x ∈ hold) (hF : (o, 80) ∈ F) (ho : o + 80 ≤ 3072 := by decide) :
+    SplitEq8At (TaskIn m0 hold F) d (gf m0 o) eq := by
   have v1 := vec_of h.lo.1
   have v2 := vec_of h.hi.1
   rw [← Array.length_toList] at v1 v2
   have i1 : Within (TaskIn m0 hold F) W.lo.ptr (24 * eq.lo.size) := in_hold (fun x hx ↦ hW x (List.mem_append_left _ (List.mem_append_left _ hx))) h.lo.1.le
   have i2 : Within (TaskIn m0 hold F) W.hi.ptr (24 * eq.hi.size) := in_hold (fun x hx ↦ hW x (List.mem_append_left _ (List.mem_append_right _ hx))) h.hi.1.le
-  exact ⟨⟨⟨⟨_, v1, h.lo.2⟩, ⟨_, v2, h.hi.2⟩, h.loBits⟩, in_frame hF (Nat.le_refl _) (Nat.le_refl _), _, _, ⟨v1, h.lo.2⟩, ⟨v2, h.hi.2⟩, i1, i2⟩, gf_wrap H (by decide), W.lo8.ptr, vec_of h.lo8.1, h.lo8.2.2.1,
+  exact ⟨⟨⟨⟨_, v1, h.lo.2⟩, ⟨_, v2, h.hi.2⟩, h.loBits⟩, in_frame hF (Nat.le_refl _) (Nat.le_refl _), _, _, ⟨v1, h.lo.2⟩, ⟨v2, h.hi.2⟩, i1, i2⟩, gf_wrap H ho, W.lo8.ptr, vec_of h.lo8.1, h.lo8.2.2.1,
     by have := h.lo8.2.1; omega, in_hold (fun x hx ↦ hW x (List.mem_append_right _ hx)) h.lo8.1.le, h.lo8.2.2.2⟩
 
-theorem weights_keep {d d' : DataMem} (h : ∀ q, TaskIn m0 hold F q → d'.get? q = d.get? q) {W : EqBufs} {eq : SplitEq} (hw : WeightsAt d (gf m0 1216) W eq) (hW : ∀ x ∈ W.blocks, x ∈ hold) (hF : (1216, 80) ∈ F) :
-    WeightsAt d' (gf m0 1216) W eq := hw.keep (ag_frame h hF (Nat.le_refl _) (Nat.le_refl _)) (own := hold) (fun b hb q hq ↦ h q (.inl ⟨b, hb, hq⟩)) hW
+theorem weights_keep {o : Nat} {d d' : DataMem} (h : ∀ q, TaskIn m0 hold F q → d'.get? q = d.get? q) {W : EqBufs} {eq : SplitEq} (hw : WeightsAt d (gf m0 o) W eq) (hW : ∀ x ∈ W.blocks, x ∈ hold) (hF : (o, 80) ∈ F) :
+    WeightsAt d' (gf m0 o) W eq := hw.keep (ag_frame h hF (Nat.le_refl _) (Nat.le_refl _)) (own := hold) (fun b hb q hq ↦ h q (.inl ⟨b, hb, hq⟩)) hW
 
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw' X : List (BitVec 64 × Nat)}
   (H : Home rt S σ T pool wp tb cell sc blocks rw' X m0) {m : MachineData} {W : EqBufs} {eq : SplitEq} {b : TreeBufs} {s : Layer}
