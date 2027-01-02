@@ -189,7 +189,7 @@ theorem cap_lt {C : Nat} (h : C ∈ [4, 8, 16, 32, 64]) : 0 < 8 * C ∧ C ≤ 64
 /-- **Across a stretch that writes nothing.** -/
 theorem ScG.keep (he : OEntry c) (h : ScG k c lines inP vP C i j σc st) {rs : List Reg64} {j' : Nat} (K : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st') (hr : ∀ r ∈ scR, r ∈ rs)
     (H : AtL k c lines ([(vP, 8 * C)] ++ inB inP :: c.mv.taken) c.sp1 c.pf c.h.proof σc j' st') : ScG k c lines inP vP C i j' σc st' where
-  in_ := h.in_.keep he K H fun _ _ ↦ ⟨id, id⟩
+  in_ := h.in_.keep he K H fun _ _ _ _ ↦ ⟨id, id⟩
   v := h.v.same (K.blk he h.in_.at_.run (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun _ _ _ _ ↦ ⟨id, id⟩)
   r8 := (K.regs .r8 (hr _ (by simp))).trans h.r8
   r9 := (K.regs .r9 (hr _ (by simp))).trans h.r9
@@ -261,7 +261,7 @@ theorem scan_slot (hp : Placed code k) (he : OEntry c) (H : At286 k c lines inP 
       have hb : BlSame [(vP, 8 * C)] st2.data.dmem st3.data.dmem := W3.blocks he H2.run (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun _ _ _ _ ↦ heap0 rfl
       have V3 := G2.v.same hb
       have e64 : slotsUpto c.inputsT 64 = slotsUpto c.inputsT s := h64 ▸ hsl
-      refine ⟨G2.in_.keep he K3 H3 (fun q _ ↦ ⟨id, heap0 rfl⟩), ⟨V3.cap, e64 ▸ V3.le, e64 ▸ V3.ne, e64 ▸ V3.vals⟩, e64 ▸ (K3.regs .r12 (by simp)).trans G2.r12, ?_⟩
+      refine ⟨G2.in_.keep he K3 H3 (fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩), ⟨V3.cap, e64 ▸ V3.le, e64 ▸ V3.ne, e64 ▸ V3.vals⟩, e64 ▸ (K3.regs .r12 (by simp)).trans G2.r12, ?_⟩
       exact (W3.fws [(80, .var 2, vP), (32, .var 1, BitVec.ofNat 64 C)] (by simp [toNx2]) ⟨rfl, rfl, trivial⟩).append (W3.fwKeep (G2.ws.sub fun p hp' ↦ List.mem_append_right _ hp'))
   · have G2 := G1.keep he K2 hsc H2
     exact .done _ (.inr (.inr ⟨G2, hs, (K2.regs .rbp (by simp)).trans b1, (K2.regs .r13 (by simp)).trans c1, (slotW_true_iff _ _).mpr hz⟩))
@@ -385,7 +385,9 @@ theorem push_next (L : Lib c S) (hre : ReallocSpec c.rt S) (hp : Placed code k) 
           have h := W.words (1, 0, .reg .r13) (by simp [toRe, same])
           rw [show (1, 0, Sym.reg .r13).2.2 = Sym.reg .r13 from rfl, show (Sym.reg .r13).eval _ = reg st3.data .r13 from rfl, hk3 .r13 (by simp), h13] at h
           rw [hn]; exact h)
-      refine ⟨⟨H4, W.fwKeep hws3, hin3.same (m := 98304) hb4 (by simp) (by decide), G.in_.al⟩, hV.1, ?_, ((W.fws [(56, .var 2, reg st3.data .rax), (64, .var 1, BitVec.ofNat 64 (2 * C)), (80, .var 2, reg st3.data .rax)] (by simp [toRe, same]) ⟨rfl, rfl, rfl, trivial⟩).append
+      refine ⟨⟨H4, W.fwKeep hws3, hin3.same (m := 98304) hb4 (by simp) (by decide), G.in_.al,
+        G.in_.held.trans (((W2.blocks he G.in_.at_.run (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) fun _ _ _ _ ↦ heap0 rfl).trans (hbl3.sub fun b hb ↦ List.mem_cons_of_mem _ hb)).trans
+          (W.blocks he H3.run (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) fun b hb q hq hq' ↦ H3.run.head_off he (b' := b) (List.mem_cons_of_mem _ hb) hq (hOurs _ rfl q hq')))⟩, hV.1, ?_, ((W.fws [(56, .var 2, reg st3.data .rax), (64, .var 1, BitVec.ofNat 64 (2 * C)), (80, .var 2, reg st3.data .rax)] (by simp [toRe, same]) ⟨rfl, rfl, rfl, trivial⟩).append
         (W.fwKeep (hw3.sub (ws' := [(32, BitVec.ofNat 64 (2 * C))]) (by simp)))).append (W.fwKeep hng3), ?_⟩
       · rw [hV.2, hn]
         refine (W.regs (.r12, .bin .add .W64 (.reg .r12) (.lit 1)) (by simp [toRe, same])).trans ?_
@@ -440,7 +442,8 @@ theorem push_next (L : Lib c S) (hre : ReallocSpec c.rt S) (hp : Placed code k) 
           have h := W.words (1, 0, .reg .r13) (by simp [toIn, same])
           rw [show (1, 0, Sym.reg .r13).2.2 = Sym.reg .r13 from rfl, show (Sym.reg .r13).eval _ = reg st1.data .r13 from rfl, h13] at h
           rw [hn]; exact h)
-      refine ⟨⟨H4, W.fwKeep G.in_.ws, G.in_.ins.same (m := 98304) hb4 (by simp) (by decide), G.in_.al⟩, hV.1, ?_, (W.fws [(80, .var 2, vP), (32, .reg .rdx, BitVec.ofNat 64 C)] (by simp [toIn, same]) ⟨rfl, hdx, trivial⟩).append (W.fwKeep G.ws), ?_⟩
+      refine ⟨⟨H4, W.fwKeep G.in_.ws, G.in_.ins.same (m := 98304) hb4 (by simp) (by decide), G.in_.al,
+        G.in_.held.trans (W.blocks he G.in_.at_.run (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) fun b hb q hq hq' ↦ G.in_.at_.run.head_off he (b' := b) (List.mem_cons_of_mem _ hb) hq (hOurs _ rfl q hq'))⟩, hV.1, ?_, (W.fws [(80, .var 2, vP), (32, .reg .rdx, BitVec.ofNat 64 C)] (by simp [toIn, same]) ⟨rfl, hdx, trivial⟩).append (W.fwKeep G.ws), ?_⟩
       · rw [hV.2, hn]
         refine (W.regs (.r12, .bin .add .W64 (.reg .r12) (.lit 1)) (by simp [toIn, same])).trans ?_
         show BinOp.apply .add .W64 (reg st1.data .r12) (BitVec.ofNat 64 1) = _

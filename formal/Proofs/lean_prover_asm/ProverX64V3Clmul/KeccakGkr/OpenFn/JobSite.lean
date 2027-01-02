@@ -70,7 +70,6 @@ among `calls`. Claim `cl` writes the bytes `Wc cl`, its worker's slot among them
 structure SiteJobB [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (ids : Prop) (W : Slots) (J R Bf : BitVec 64 → Prop)
     (Wc : Claim → BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (calls : List LibSite) : Prop where
   lt : n < 2 ^ 48
-  pos : 0 < n
   use : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → SlotUse c.X.T n J W (fun _ ↦ R) Wc Q e
   post : ∀ cl bs d d', ClaimOf c.X.T n cl → Q cl bs d → (∀ q, Wc cl q ∨ InRegions bs q → d'.get? q = d.get? q) → Q cl bs d'
   run : ∃ N : Claim → Nat, ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
@@ -406,6 +405,19 @@ theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJobB
     obtain ⟨rfl, hpos⟩ := mem_lineTok.mp hl
     exact (P.tls w' hw').2.1 hpos
 
+/-- The workers' scratches in memory that only the site's own code changed. -/
+theorem keep_tls (hr : ORun c lines bl sp' pf' pv σc st.data) (he : OEntry c) (hK : SiteFit K) (hk : AtHeadK K k c.dc σc lines n st) {sl : List (Nat × Nat × DVal)} {d : DataMem} (h : PubKeep K c.dc sl st.data d) :
+    TlsScratch σc c.X.T c.X.tbs c.X.off lines d := by
+  have hI := hk.inv
+  have hdisp := hr.disp
+  refine ProverX64V3Clmul.DispKit.tls_of_same hI.tls h.kept h.same fun i hi x hq hx ↦ ?_
+  have hs : c.X.Shared lines st.data.dmem x := used_shared (.inr (.inr (.inl ⟨i, hi, hq⟩)))
+  rcases hx with hx | hx | hx | hx
+  · exact (hdisp.apart x (.inr (.inl (by rw [hx]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))).2.2.2.1 i hi hq
+  · exact (hr.site_stk hK he (hI.fr.frame_stk hx)).1 hs
+  · exact (hdisp.apart x (.inl ⟨hx.1, .inl hx.2⟩)).2.2.2.1 i hi hq
+  · exact (hr.site_stk hK he (hI.fr.out_stack hx).1).1 hs
+
 /-- **At the closure's entry from the site.** -/
 theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st) (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls)
     (h : AtTramp K k c.dc n st.data st1) : InlPre K c bl J st.data S σc lines st1.data := by
@@ -433,14 +445,8 @@ theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun
   have hcS : ∀ {x}, Num (c.X.tbs 0) x → c.X.Shared lines st.data.dmem x := fun hx ↦ .inr (.inl (.inr (.inr (hcW hx))))
   refine ⟨fun x hx ↦ (hx.byte hK he hr).pub hK h.keep, h.keep.kept, fun x hx ↦ ⟨h.keep.kept x (hsrc hx).map, (hsrc hx).own, (hsrc hx).got, hnst hx⟩,
     fun x hq ↦ ⟨hI.stkOwn x (hstk hq), fun l hl i hi hin ↦ hI.stkGot l hl i hi (ProverX64V3Clmul.Runtime.eq_of_inRange_one hin ▸ hstk hq)⟩, h.keep.rtAt hI,
-    ProverX64V3Clmul.DispKit.tls_of_same hI.tls h.keep.kept h.keep.same fun i hi x hq hx ↦ ?_, fun i hi x hq ↦ ⟨fun hj ↦ (hsrc hj).used (hcellS i hi x hq), fun hs ↦ hst hs (used_shared (hcellS i hi x hq))⟩,
+    keep_tls hr he hK hk h.keep, fun i hi x hq ↦ ⟨fun hj ↦ (hsrc hj).used (hcellS i hi x hq), fun hs ↦ hst hs (used_shared (hcellS i hi x hq))⟩,
     fun x hx ↦ ⟨(hdisp.own x (hcS hx)).1, h.keep.kept x (hdisp.mapped x (hcS hx)), fun hj ↦ (hsrc hj).used (.inr (.inl (.inr (.inr (hcW hx))))), fun hs ↦ hst hs (hcS hx)⟩⟩
-  have hs := used_shared (hcellS i hi x hq)
-  rcases hx with hx | hx | hx | hx
-  · exact (hdisp.apart x (.inr (.inl (by rw [hx]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))).2.2.2.1 i hi hq
-  · exact (hr.site_stk hK he (hf.frame_stk hx)).1 hs
-  · exact (hdisp.apart x (.inl ⟨hx.1, .inl hx.2⟩)).2.2.2.1 i hi hq
-  · exact (hr.site_stk hK he (hf.out_stack hx).1).1 hs
 
 /-- **The clear of `IN_TASK`** after the one thread did the job itself, to the dispatch's end. `m` is the data at the closure's entry, or where there is no task at the clear. The pool, if there is one, is as at the head. -/
 theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
@@ -586,31 +592,14 @@ theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Sit
       · exact t6 b b1 b3 x hx
       · exact .inr (.inr ⟨w, hw, by rw [← (mem_lineTok.mp b3).1]; exact hx⟩)
 
-/-- **The dispatch where the site calls the closure itself**: a stop at a refused allocation, or the dispatch's end. -/
-theorem job_inl (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
-    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) (h : AtInl K k c.dc P.D.rs st.data st1) :
-    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) st1 := by
+/-- **The dispatch where the site calls the closure itself**, from the closure's entry. -/
+theorem job_inlT (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) {s1 : MachineState} {tr : List (Reg64 × DVal)} {itR : List Reg64} {jt : List (Nat × Nat)} {cu : List Nat} {lv : List Leaf} (hitR : itROk K tr itR = true) (wT : run code jt cu K.tback (clrS K itR) = some lv)
+    (okT : clrOk K tr lv = true) (okSv : savedOk tr = true) (ht : AtTramp K k c.dc n st.data s1) (htr : ∀ r ∈ tr, reg s1.data r.1 = r.2.eval c.dc st.data) :
+    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) s1 := by
   have hI := hk.inv
   have hf := hI.fr
   have hdisp := hr.disp
-  have hcr : rsOk K K.callRegs P.D.rs = true := List.all_eq_true.mpr fun r hr ↦ by
-    have := List.all_eq_true.mp P.D.okCR r hr
-    simp only [Bool.and_eq_true] at this
-    have h2 := this.2
-    revert h2
-    cases r.2.headSym K with
-    | some s => exact id
-    | none =>
-      intro h2
-      have h3 : (decide (r.2 = DVal.lock) && regIn K.lockRegs r.1) = true := h2
-      rw [P.lockR] at h3
-      simp [regIn] at h3
-  have key : Eventually (step1 Host.exe) (fun s1 ↦ ∃ (tr : List (Reg64 × DVal)) (itR : List Reg64) (jt : List (Nat × Nat)) (cu : List Nat) (lv : List Leaf), itROk K tr itR = true ∧ run code jt cu K.tback (clrS K itR) = some lv ∧ clrOk K tr lv = true ∧
-      savedOk tr = true ∧ AtTramp K k c.dc n st.data s1 ∧ ∀ r ∈ tr, reg s1.data r.1 = r.2.eval c.dc st.data) st1 := by
-    rcases P.I with I | I
-    · exact (inl_step hp hk P.D.okSl P.D.okHs P.D.okN hcr I.okRs I.wI I.okI h).mono fun s1 h1 ↦ h1.elim (fun h1 ↦ ⟨_, _, _, _, _, I.okItR, I.wT, I.okT, I.okSv, h1⟩) fun h1 ↦ absurd h1.1 (Nat.ne_of_gt j.pos)
-    · exact (inl_stepT hp hk j.pos P.D.okSl P.D.okHs P.D.okN hcr I.okRs I.wI I.okI h).mono fun s1 h1 ↦ ⟨_, _, _, _, _, I.okItR, I.wT, I.okT, I.okSv, h1⟩
-  refine key.bind fun s1 ⟨tr, itR, jt, cu, lv, hitR, wT, okT, okSv, ht, htr⟩ ↦ ?_
   have hPre := job_inlPre he hK L hr hk j ht
   obtain ⟨dm, pcm⟩ := s1
   have hpc0 : pcm = Kraken.label! K.tramp := ht.pc
@@ -631,17 +620,50 @@ theorem job_inl (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteF
   exact (job_clear P hp he hK L hr hk j ht.keep (fun q hT hq ↦ ht.pool q hT hq) (fun x hx ↦ ProverX64V3Clmul.DispKit.scratchRet_stk hf ht.rsp hSi hx) (fun x hx ↦ scratchRet_low hf ht.rsp hSi hx) R.toInlEff hitR wT okT
     (R.pc.trans ht.retA) (by rw [R.rsp, show rspOf dm = _ from ht.rsp, BitVec.add_assoc]; rfl) R.df fun r hr ↦ (R.regs r.1 (List.all_eq_true.mp okSv r hr)).trans (htr r hr)).mono fun _ h ↦ .inr ⟨_, _, _, h⟩
 
+/-- **The dispatch where the site calls the closure itself**: a stop at a refused allocation, or the dispatch's end; without a task no claim runs. -/
+theorem job_inl (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) (hn : 0 < n ∨ P.I.isLeft = true) (h : AtInl K k c.dc P.D.rs st.data st1) :
+    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) st1 := by
+  have hcr : rsOk K K.callRegs P.D.rs = true := List.all_eq_true.mpr fun r hr ↦ by
+    have := List.all_eq_true.mp P.D.okCR r hr
+    simp only [Bool.and_eq_true] at this
+    have h2 := this.2
+    revert h2
+    cases r.2.headSym K with
+    | some s => exact id
+    | none =>
+      intro h2
+      have h3 : (decide (r.2 = DVal.lock) && regIn K.lockRegs r.1) = true := h2
+      rw [P.lockR] at h3
+      simp [regIn] at h3
+  rcases hI : P.I with I | I
+  · refine (inl_step hp hk P.D.okSl P.D.okHs P.D.okN hcr I.okRs I.wI I.okI h).bind fun s1 h1 ↦ ?_
+    rcases h1 with h1 | ⟨rfl, h1, h2, h3, h4, h5⟩
+    · exact job_inlT P hp he hK L hr hk j I.okItR I.wT I.okT I.okSv h1.1 h1.2
+    have hkp : PubKeep K c.dc K.hslots st.data s1.data.dmem := by rw [h4]; exact h.keep
+    have hag : ∀ x, SiteG K c bl x → s1.data.dmem.get? x = st.data.dmem.get? x := fun x hx ↦ (hx.byte hK he hr).pub hK hkp
+    have use := j.use _ hag
+    have E : InlEff c W Bf Q 0 (fun _ ↦ False) σc lines s1.data σc [] s1.data :=
+      { step := ProverX64V3Clmul.Runtime.rtStep_of_offRt (W := fun _ ↦ False) (hkp.rtAt hk.inv) (keep_tls hr he hK hk hkp) (fun _ h ↦ h) (fun _ _ ↦ rfl) fun _ h ↦ h.elim
+        kept := fun _ _ h ↦ h
+        same := fun _ _ ↦ rfl
+        slots := ⟨Nat.le_refl 0, fun w hw ↦ (use.init w hw).2, fun w hw b hb ↦ (by rw [(use.init w hw).1] at hb; cases hb), fun w hw b hb ↦ (by rw [(use.init w hw).1] at hb; cases hb)⟩
+        post := ⟨fun _ ↦ [], Nat.le_refl 0, fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil⟩ }
+    exact (job_clear P hp he hK L hr hk j hkp (fun q hT hq ↦ by rw [h4]; exact h.pool q hT hq) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) E I.okItR I.wE I.okE h1 h2 h3 h5).mono fun _ h ↦ .inr ⟨_, _, _, h⟩
+  · have hn : 0 < n := hn.resolve_right (by rw [hI]; exact Bool.false_ne_true)
+    exact (inl_stepT hp hk hn P.D.okSl P.D.okHs P.D.okN hcr I.okRs I.wI I.okI h).bind fun s1 h1 ↦ job_inlT P hp he hK L hr hk j I.okItR I.wT I.okT I.okSv h1.1 h1.2
+
 /-- **The dispatch**, from its head by either path: a stop at a refused allocation of a claim, or the dispatch's end. -/
 theorem job_runB (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
-    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) :
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) (hn : 0 < n ∨ P.I.isLeft = true) :
     Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) st :=
-  (head_ends P.D.H hp hk).bind fun _ h1 ↦ h1.elim (fun h ↦ job_inl P hp he hK L hr hk j h.1) fun h ↦ job_pool P hp he hK L hr hk j h
+  (head_ends P.D.H hp hk).bind fun _ h1 ↦ h1.elim (fun h ↦ job_inl P hp he hK L hr hk j hn h.1) fun h ↦ job_pool P hp he hK L hr hk j h
 
 /-- **The dispatch** of claims that keep blocks in their workers' slots only. -/
 theorem job_run {Q : Claim → DataMem → Prop} (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
     (j : SiteJob K c bl st.data n S W J R Bf Wc Q calls) :
     Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEnd K k c W Bf Q n σc lines st.data σ' lines' cs s) st :=
-  (job_runB P hp he hK L hr hk (Q := fun cl _ ↦ Q cl) ⟨j.lt, j.pos, j.use, fun cl _ d d' h h1 h2 ↦ j.post cl d d' h h1 fun q hq ↦ h2 q (.inl hq), j.run, j.reads, j.src, j.line, j.wr, j.out, j.calls⟩).mono fun _ h ↦ h.imp_right
+  (job_runB P hp he hK L hr hk (Q := fun cl _ ↦ Q cl) ⟨j.lt, j.use, fun cl _ d d' h h1 h2 ↦ j.post cl d d' h h1 fun q hq ↦ h2 q (.inl hq), j.run, j.reads, j.src, j.line, j.wr, j.out, j.calls⟩ (.inl j.pos)).mono fun _ h ↦ h.imp_right
     fun ⟨σ', lines', cs, E⟩ ↦ ⟨σ', lines', cs, E.pc, E.regs, E.words, E.site, E.keep, E.born, E.slots, by obtain ⟨cs', gs, h⟩ := E.post; exact ⟨cs', h.tiles, fun cl hcl ↦ (h.holds cl hcl).1⟩⟩
 
 /-! ## The run after the dispatch -/
