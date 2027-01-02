@@ -36,7 +36,7 @@ theorem adv_at67 (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {ks : Nat} (hshim : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 16 := by

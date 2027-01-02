@@ -28,13 +28,15 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **`lib_at` for a call that may end the process**: the contract is `LibCallAt … ∧ FatalEnd …` (`hcall`), the
 fatal ends' named writes those of its returns (`Wl g`). Its step ends at `LibBack` (as `lib_at`'s) or at a fatal end
 of the call (`CallFatal`). -/
-theorem lib_atF {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
+theorem lib_atF {Bl : G → BitVec 64 → Nat → Prop} {Kl : G → Nat → Prop}
+    {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop}
     {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hl : lib (Kraken.label! l)) (hsys : Kraken.label! l ≠ Kraken.label! "syscall")
     (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
-      (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q ∧ FatalEnd rt Call lib (Wl g) g s Q →
+      (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q ∧
+          FatalEnd rt Call lib Bl Kl (Wl g) g s Q →
         Call.call tb g s Q) ∧
       (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)

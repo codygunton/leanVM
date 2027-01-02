@@ -830,36 +830,45 @@ library's states from which the thread's calls start `Lg`, the rely `R` of the t
 as `DrainEnds`, it holds of a library that owns none of the threads' own bytes (`OwnApart`, `ThreadsOwn L`), with `L`
 tied to the real threads (`ThreadsAt`), the library's calls meeting their contracts at `L`'s `errno` offset and `lib`
 the library's text (`LibModel`), and `pthread_create` changing no byte of the caller's (`SpawnOk`; the use parameters
-`Lg`, `R`, `F`: `DrainEnds`' comment). In every run, a thread `i` that stands at `n` at a place of its start
-(`StartMid`, on its view: its
+`Lg`, `R`, `F`: `DrainEnds`' comment). In every run, a thread `i` that stands at the run's first moment `0` at a place
+of its start (`StartMid`, on its view: its
 entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
 `StartTlsIn`), its bytes off the stack apart from the stack's region (`StartStackApart`), the handle's count apart from
 the kept bytes (`StartCountApart`), the box apart from the other objects it keeps (`StartBoxApart`), the words it
 stores apart from the other bytes it uses (`StartWordsApart`),
 std's `DTORS` key 8-aligned
 (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it in one piece), the others holding
-`o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
-the others keeping `R` on its view from `n` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
+`o 0 ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
+the others keeping `R` on its view from `0` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
 allowing the thread's writes `StartWr`, which hold no byte of `F`), dropping their references only (`CountOn`) and
 keeping the box while it is live (`BoxOn`; no library state owning a byte of it then, `BoxNotLib`), the
-library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
+library's state in `Lg` at each moment up to `M`, is at `StartSafeAt` at `M`, for every `M` before the first of: a
+stop of any thread (`EndStop`, as `Ends`: the state `M` itself may be the first stop) and an end of its start
+(`StartEnd`, `ready` among them). So every premise speaks only of the moments from the start to that end; after
+`ready` the pool's own statements take over, and `StartSafeAt` at the end carries to every later `M` (its second
+case). A worker whose start lies later in a run is covered by the run re-based at its first moment (`Run.after`), its
+premises there given by the setup at that moment. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
   SpawnOk Call Spawn rt L →
-  ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → (∀ k, Lg (r.s k).lib) →
-  ∀ i n M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat), n ≤ M →
+  ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 →
+  ∀ i M (t0 : Thr MachineState) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat) (o : Nat → Nat),
+    (∀ k, k ≤ M → Lg (r.s k).lib) →
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
-    (r.s n).thr i = some t0 → t0.mode = .run →
+    (r.s 0).thr i = some t0 → t0.mode = .run →
     StartStackIn L i rt sp → StartTlsIn L i t0.tb → StartStackApart L i rt sp box tp dp p wp np nl num →
     StartCountApart L i box tp dp p wp np nl num → StartBoxApart box dp p np nl →
     StartWordsApart L i t0.tb box tp dp p wp np nl num →
-    StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
-      ((r.s n).view (arch lib Call Spawn) i) →
-    Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M → BoxOn r i F sp box n M →
-    BoxNotLib r i sp box n M →
-    StartSafeAt r i n F sp t0.tb p wp tp x0 num M
+    StartMid rt sp t0.tb box tp dp p wp np num nl (o 0) (view t0.st ((r.s 0).view (arch lib Call Spawn) i))
+      ((r.s 0).view (arch lib Call Spawn) i) →
+    (∀ j, j < M → NoStop (EndStop lib) (r.s j)) →
+    (∀ j, j < M → ∀ t', (r.s j).thr i = some t' →
+      ¬ StartEnd lib sp t0.tb p wp tp x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) →
+    Lift.KeepOn r i F R 0 0 M → o 0 ≤ x0 → CountOn r i F tp o 0 M → BoxOn r i F sp box 0 M →
+    BoxNotLib r i sp box 0 M →
+    StartSafeAt r i 0 F sp t0.tb p wp tp x0 num M
 
 end
 

@@ -77,7 +77,7 @@ theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
     (hpc : s.pc = Host.addrOf (k + j)) (hmapR : ∀ d, R s.data.dmem d → Mapped d (addrOf dtorsKeyLabel) 8)
     (hnw : NoWrap (addrOf dtorsKeyLabel) 8) {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
     (hnr : Lift.NoReadOn r i F W n m M) {tp : BitVec 64} {o : Nat → Nat} (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
     (hx : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (x + o m)) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
       reg s'.data .rdi =
@@ -121,7 +121,7 @@ theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
     (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 5 := by

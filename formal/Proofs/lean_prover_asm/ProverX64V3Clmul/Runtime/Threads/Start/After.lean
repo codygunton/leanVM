@@ -55,6 +55,44 @@ theorem startSafeAt_after {sp tb p wp t : BitVec 64} {x0 num : Nat}
     · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hge
       exact .inr ⟨d, Nat.zero_le _, by omega, quiet_after hq hnb, atomOn_after ha hnb, t', ht', hr, he⟩
 
+/-- **At an end of its start, `StartSafeAt` carries to every later moment**: thread `i` at `StartSafeAt` at `M`, from
+`n ≤ M`, standing at `M` at an end of `StartEnd`, has come to that end by `M` (`StartSafeAt`'s second case), so it is
+at `StartSafeAt` at every `M' ≥ M`. -/
+theorem startSafeAt_carry {sp tb p wp t : BitVec 64} {x0 num M M' : Nat}
+    (h : StartSafeAt r i n F sp tb p wp t x0 num M) (hnM : n ≤ M) (hMM : M ≤ M')
+    (hend : ∀ t', (r.s M).thr i = some t' →
+      StartEnd lib sp tb p wp t x0 num (view t'.st ((r.s M).view (arch lib Call Spawn) i))) :
+    StartSafeAt r i n F sp tb p wp t x0 num M' := by
+  rcases h with ⟨⟨hq, ha, t', ht', hr, -⟩, -⟩ | ⟨n', h1, h2, rest⟩
+  · exact .inr ⟨M, hnM, hMM, hq, ha, t', ht', hr, hend t' ht'⟩
+  · exact .inr ⟨n', h1, Nat.le_trans h2 hMM, rest⟩
+
+/-- **`StartSafe`'s window reaches every moment before the first stop**: `StartSafeAt` from `0` at each `M ≤ N` before
+the first stop of any thread and the first end of `i`'s start (`StartSafe`'s form), and no stop before `N`, give
+`StartSafeAt` at every `M ≤ N`: past the start's first end `j₀` it is the one at `j₀`, carried (`startSafeAt_carry`). -/
+theorem startSafeAt_upto {sp tb p wp t : BitVec 64} {x0 num N : Nat}
+    (hS : ∀ M, M ≤ N → (∀ j, j < M → NoStop (EndStop lib) (r.s j)) →
+      (∀ j, j < M → ∀ t', (r.s j).thr i = some t' →
+        ¬ StartEnd lib sp tb p wp t x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) →
+      StartSafeAt r i 0 F sp tb p wp t x0 num M)
+    (hN : ∀ j, j < N → NoStop (EndStop lib) (r.s j)) :
+    ∀ M, M ≤ N → StartSafeAt r i 0 F sp tb p wp t x0 num M := by
+  classical
+  intro M hMN
+  by_cases he : ∃ j, j < M ∧ ∃ t', (r.s j).thr i = some t' ∧
+      StartEnd lib sp tb p wp t x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))
+  · obtain ⟨j₀, ⟨hj₀M, t', ht', he'⟩, hmin⟩ : ∃ j₀, (j₀ < M ∧ ∃ t', (r.s j₀).thr i = some t' ∧
+        StartEnd lib sp tb p wp t x0 num (view t'.st ((r.s j₀).view (arch lib Call Spawn) i))) ∧
+        ∀ j, j < j₀ → ¬ (j < M ∧ ∃ t', (r.s j).thr i = some t' ∧
+          StartEnd lib sp tb p wp t x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) :=
+      ⟨Nat.find he, Nat.find_spec he, fun j hj ↦ Nat.find_min he hj⟩
+    refine startSafeAt_carry (hS j₀ (by omega) (fun j hj ↦ hN j (by omega))
+      (fun j hj t'' ht'' hE ↦ hmin j hj ⟨by omega, t'', ht'', hE⟩)) (Nat.zero_le _) hj₀M.le fun t'' ht'' ↦ ?_
+    rw [ht'] at ht''
+    cases ht''
+    exact he'
+  · exact hS M hMN (fun j hj ↦ hN j (by omega)) fun j hj t' ht' hE ↦ he ⟨j, hj, t', ht', hE⟩
+
 end
 
 end ProverAsm.Threads.Start

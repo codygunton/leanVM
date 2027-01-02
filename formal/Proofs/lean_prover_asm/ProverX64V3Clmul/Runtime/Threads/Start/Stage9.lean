@@ -54,7 +54,7 @@ theorem frun_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hfr : ∀ q, InRange b len q → StackReg rt sp q)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {Q : MachineState → Prop} {s1 : MachineState} {m1 : Nat}
     (hrun : Eventually (StepP lib Call Spawn tb (fun q ↦ F q ∨ ¬ InRange b len q) (fun _ ↦ False)
       (StartRd L i box tp dp p wp np nl num) R Lg (StartPlace lib) Inv) Q s1)
@@ -86,7 +86,7 @@ theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hfr : ∀ q, InRange b len q → StackReg rt sp q)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {Q : MachineState → Prop} {s1 : MachineState} {m1 : Nat}
     (hrun : Eventually (StepP lib Call Spawn tb (fun q ↦ F q ∨ ¬ InRange b len q) (fun _ ↦ False)
       (StartRd L i box tp dp p wp np nl num) R Lg (StartPlace lib) Inv) Q s1)
@@ -117,7 +117,7 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k j : Nat} (hpl : Placed code k)
     {Ok₀ : Int64 → Prop} (hok : ∀ j, j ∉ cuts → j < code.length → Ok₀ (Host.addrOf (k + j)))
     (hcode : ∀ pc, Ok₀ pc → CodePc pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
@@ -179,7 +179,7 @@ theorem got_upto (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k j : Nat} (hpl : Placed code k)
     {Ok₀ : Int64 → Prop} (hok : ∀ j, j ∉ cuts → j < code.length → Ok₀ (Host.addrOf (k + j)))
     (hcode : ∀ pc, Ok₀ pc → CodePc pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
@@ -219,7 +219,7 @@ theorem tgot_upto (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k) {l : Label} {S' : Sym.SState}
     (hw : Sym.run ProverX64V3Clmul.Runtime.ThreadStart.code ProverX64V3Clmul.Runtime.ThreadStart.jumpTargets
       ((j + 1) :: ThreadStart.tOff) j (cGot l 88 8) = some [⟨[], S', .call l (j + 1)⟩])
@@ -290,7 +290,7 @@ theorem lcall_upto_kf (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} {l : Label} (hl : lib (Kraken.label! l))
     {b : BitVec 64} {nF oF e : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
     (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (he2 : e + 8 ≤ startFrames) (hal : e % 16 = 8)
@@ -301,7 +301,7 @@ theorem lcall_upto_kf (hsys : lib (Kraken.label! "syscall"))
     {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2) (hinv2 : Inv s2)
     (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M) {v : Nat}
     (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2))
-    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
+    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → k' ≤ M → Kx (r.s k').lib)
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q)
     {Qp : MachineData → Prop}
     (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
@@ -354,7 +354,7 @@ theorem lcall_upto_kf (hsys : lib (Kraken.label! "syscall"))
   rcases call_upto_w (Lg := fun g ↦ Lg g ∧ Kx g) (Lw := Lw) hsys hsp r i n hy.trans hF₂ hy.keep
       (fun g hg q hq ↦ hy.not_own hg.1 hq) (hstep hsite).1 (hstep hsite).2 (place_lib hl2) hinv2
       (fun _ g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg.1)
-      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk _ ↦ hKx k' hk)
+      hp2 hm2M ((hG.mono hp2.1.1.1 (Nat.le_refl _)).and fun k' hk hkM ↦ hKx k' hk hkM)
       (hnr.mono hp2.1.1.1 (Nat.le_refl _)) hw with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hq3, hK3, hmp3, hst3, hno3, hIS3, hlp3⟩
   · exact .inl hrun
@@ -426,7 +426,7 @@ theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} {l : Label} (hl : lib (Kraken.label! l))
     {b : BitVec 64} {nF oF e : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
     (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (he2 : e + 8 ≤ startFrames) (hal : e % 16 = 8)
@@ -437,7 +437,7 @@ theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
     {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2) (hinv2 : Inv s2)
     (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M) {v : Nat}
     (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2))
-    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
+    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → k' ≤ M → Kx (r.s k').lib)
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q)
     {Qp : MachineData → Prop}
     (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
@@ -489,7 +489,7 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} {l : Label} (hl : lib (Kraken.label! l)) (hlf : Kraken.label! l ≠ Kraken.label! glibcAlloc.free)
     {b : BitVec 64} {nF oF e : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
     (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (he : e ≤ 152) (hal : e % 16 = 8)
@@ -500,7 +500,7 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
     {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2)
     (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M)
     (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (2 + o m2))
-    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
+    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → k' ≤ M → Kx (r.s k').lib)
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q)
     {Qp : MachineData → Prop}
     (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
@@ -553,7 +553,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} {l : Label} (hl : lib (Kraken.label! l)) (hlf : Kraken.label! l ≠ Kraken.label! glibcAlloc.free)
     {b : BitVec 64} {nF oF e : Nat} (hfr : ∀ q, InRange b nF q → StackReg rt sp q) (hnwf : NoWrap b nF)
     (ho8 : 8 ≤ oF) (hon : oF ≤ nF) (he : e ≤ 152) (hal : e % 16 = 8)
@@ -564,7 +564,7 @@ theorem lcall_upto (hsys : lib (Kraken.label! "syscall"))
     {s2 : MachineState} {m2 : Nat} (hce : CallEnd k j b nF oF (Kraken.label! l) s1 s2)
     (hp2 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s2 m2) (hm2M : m2 ≤ M)
     (hc2 : WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (2 + o m2))
-    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → Kx (r.s k').lib)
+    {Kx : G → Prop} (hKx : ∀ k', m2 ≤ k' → k' ≤ M → Kx (r.s k').lib)
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q)
     {Qp : MachineData → Prop}
     (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
@@ -611,7 +611,7 @@ theorem tcall_upto (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {k j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k) {l : Label} {S' : Sym.SState}
     (hw : Sym.run ProverX64V3Clmul.Runtime.ThreadStart.code ProverX64V3Clmul.Runtime.ThreadStart.jumpTargets
       ((j + 1) :: ThreadStart.tOff) j (cGot l 88 8) = some [⟨[], S', .call l (j + 1)⟩])
@@ -626,7 +626,7 @@ theorem tcall_upto (hsys : lib (Kraken.label! "syscall"))
     (hp1 : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s1 m1) (hm1M : m1 ≤ M)
     (hc1 : WordAt ((r.s m1).view (arch lib Call Spawn) i) tp 8 (2 + o m1))
     (hd1 : ¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0)
-    {Kx : G → Prop} (hKx : ∀ k', m1 ≤ k' → Kx (r.s k').lib)
+    {Kx : G → Prop} (hKx : ∀ k', m1 ≤ k' → k' ≤ M → Kx (r.s k').lib)
     {Wn : BitVec 64 → Prop} (hWn : ∀ q, Wn q → StackReg rt sp q)
     {Qp : MachineData → Prop}
     (hQp : ∀ m', Qp m' → (∀ r, calleeSaved r = true → reg m' r = reg s1.data r) ∧ m'.df = false ∧
@@ -657,7 +657,7 @@ theorem tcall_upto (hsys : lib (Kraken.label! "syscall"))
   rcases lcall_upto hsys hsp hy hstk hap hwa hG hI hcnt hnr hown hl hlf
       (tFrame hstack).1 (tFrame hstack).2.2 (Nat.le_refl _) (by decide) (e := 72) (by decide) (by decide) hT.rsp
       (by rw [hT.rsp]; bv_omega) hstack hdf hD1 hce hp2 hm2M hc2
-      (fun k' hk ↦ hKx k' (by omega)) (fun q h ↦ .inl (hWn q h)) hQp (hstep s2 hce) with
+      (fun k' hk hkM ↦ hKx k' (by omega) hkM) (fun q h ↦ .inl (hWn q h)) hQp (hstep s2 hce) with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3⟩
   · exact .inl hrun
   exact .inr ⟨m3, s3, by omega, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3 hd2, hD3⟩

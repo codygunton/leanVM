@@ -1,6 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Position
 import ProverX64V3Clmul.Runtime.Threads.Pool.Park
-import ProverX64V3Clmul.Runtime.Threads.Start.Statement
+import ProverX64V3Clmul.Runtime.Threads.Start.After
 import ProverX64V3Clmul.Runtime.Threads.Start.LibCall
 import ProverX64V3Clmul.Runtime.Threads.Start.Count
 import ProverX64V3Clmul.Runtime.Threads.Pool.Joins
@@ -2159,8 +2159,9 @@ theorem startOff_zero {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {
   ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ ↦ h M⟩
 
 /-- **`StartOff` at the run's start from the start's statement `StartSafe`**, for a worker in its start at moment 0
-(`StartMid` on its view, the others holding `o 0 ≤ x0` of its handle's references): `StartSafe` at `n := 0` for every
-`M`, given the others' rely up to every `M` (`KeepOn … 0 0 M`, `CountOn … 0 M`), on every run. -/
+(`StartMid` on its view, the others holding `o 0 ≤ x0` of its handle's references): `StartSafe` for every `M ≤ N`, given
+the others' rely up to every `M` (`KeepOn … 0 0 M`, `CountOn … 0 M`), with no stop before `N` (`hstop`; `StartSafe`
+speaks only before the first stop, `Start.startSafeAt_upto`). -/
 theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop} (hS : Start.StartSafe lib Call Spawn rt L S0 Lg R F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
@@ -2175,10 +2176,12 @@ theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState 
     (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
     (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl (o 0) (view t0.st (Vw r i 0)) (Vw r i 0))
     (ho : o 0 ≤ x0) (hkeep : ∀ M, Lift.KeepOn r i F R 0 0 M) (hcount : ∀ M, Start.CountOn r i F tp o 0 M)
-    (hbox : ∀ M, Start.BoxOn r i F sp box 0 M) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) :
-    StartOff r F p i sp t0.tb wp tp x0 num 0 :=
-  startOff_zero fun M ↦ hS hTA hLM hOA hSO r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl o (Nat.zero_le M) hH hF
-    hx0 hal ht0 hrun hstk htls hap hca hba hwa hmid (hkeep M) ho (hcount M) (hbox M) (hboxL M)
+    (hbox : ∀ M, Start.BoxOn r i F sp box 0 M) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) {N : Nat}
+    (hstop : ∀ j, j < N → NoStop (EndStop lib) (r.s j)) :
+    StartOffTo r F p i sp t0.tb wp tp x0 num 0 N :=
+  ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ hMN ↦ Start.startSafeAt_upto (fun M' _ hs he ↦
+    hS hTA hLM hOA hSO r hr0 i M' t0 sp box tp dp p wp np x0 num nl o (fun k _ ↦ hlg k) hH hF hx0 hal ht0 hrun hstk
+      htls hap hca hba hwa hmid hs he (hkeep M') ho (hcount M') (hbox M') (hboxL M')) hstop M hMN⟩
 
 /-- **`StartOff` at the run's start for a worker at its start's end** (at 51, at a named abort, or refused). -/
 theorem startOff_end0 {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}

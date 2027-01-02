@@ -61,7 +61,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Inv : MachineState → Prop}
   {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
   (hG : Guard r i F R Lg Inv n n M) (hcnt : CountOn r i F tp o n M)
-  (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+  (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
 include hsys hsp hlib hy hG hcnt hown
 
 omit hsys hsp hlib in

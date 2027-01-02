@@ -40,7 +40,7 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
-    (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
     (hln : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)
@@ -126,7 +126,7 @@ theorem adv_atHkReg (hsys : lib (Kraken.label! "syscall"))
   rcases lcall_upto_kf (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tls i).1 + L.errnoOff) 4)
       (Fat := CallFatal lib rt.budget u.data) (Qp := Qp) hsys hsp hy hstk hap hwa hG hcnt hnr hown hl hfrT hnwfT
       (Nat.le_refl _) (by decide) (e := 360) (by decide) (by decide) (by rw [hursp]; bv_omega) hursp
-      common2.stack hdfu common2.dtors hce2 trivial hp2 hm2M hc2 (fun _ _ ↦ trivial) (fun _ h ↦ .inr h)
+      common2.stack hdfu common2.dtors hce2 trivial hp2 hm2M hc2 (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦
         ⟨stepAt_true (lib_atF (Lg := fun g ↦ Lg g ∧ True) (Rl := fun _ ↦ noBytes)
             (Wl := fun _ _ ↦ InRange ((L.tls i).1 + L.errnoOff) 4) (Rel := fun _ ↦ noBytes)

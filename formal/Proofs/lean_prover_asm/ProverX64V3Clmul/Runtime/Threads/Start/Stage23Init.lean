@@ -146,7 +146,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
   (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
   (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
-  (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+  (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
 include hsys hsp hlib hy hFW hstk hap hwa hG hcnt hown
 
 /-- **A walk on the start's stack and the record's words, up to `M`** (`mix_upto`): its reads in those and the

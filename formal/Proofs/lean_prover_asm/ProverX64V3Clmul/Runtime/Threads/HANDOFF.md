@@ -2498,6 +2498,31 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     can hold them. Give stages 0..22 and stage 23 before `Once::call`'s `lock cmpxchg` an `hFW` on `StartWr` without
     the record words (`StartWrN`), run them at `F ∨ RecW`, and then the three record writes (the cmpxchg to RUNNING,
     the closure's handle store, the `xchg` to COMPLETE, both locked steps draining the buffer) by hand.
+- **Worker `ThreadStart30`** (gate list `/tmp/ts30-gate.txt` on Lucy = ts29's plus `Start.After`; built green before
+  each commit; `realrun` rebuilt; `run.py complete --rows C12_09Start` ok, 39 keys):
+  - 23aa1c0ea5: `Start/After.lean`: `Run.after` moved word for word from Pool (the pool line deleted its copy,
+    a-threads3 f64e0b4aae, and shifts `Kb`: `Kb j (b + m)`), `startSafeAt_after` (`StartSafeAt` on `r` at `b + M`,
+    entered at `n ≤ b`, no `StartEnd` in `[n, b)` ⇒ on `r.after b` from `0` at `M`), `quiet_after`, `atomOn_after`.
+  - 6a53d9f1d7 (trusted docstring): `FatalEnd`'s reviewer wording.
+  - The cut (trusted, plan owner's yes; read 34; `drafts/live/STARTSAFE-CUT.diff`): `FatalEnd rt C lib B K W g st P`
+    fences `g'` (owns every byte `g` owns, `LiveKept B K`); `StartSafe` at `n = 0`, its window before the first stop of
+    any thread (`NoStop (EndStop lib)`, `Ends`' form) and the start's end; `startSafe_of`'s hrun `∃ B K, LibContracts ∧`
+    the five facts in that window, `DtorsLive r i K 0 M` bounded (the old `∀ M'` was unsatisfiable: known-faults row
+    C12.09 "premises over the whole future"); `startSafeAt_carry`, `startSafeAt_upto`; `fatal_exists` (g' = g) and
+    `fatal_fresh` (a fresh block owned by g'); Witness's `libCallAt_ret` renamed `libCallAt_retW`. Pool's
+    `startOff_of_safe`, `startIn_of_safe` take a temporary `hstop : ∀ j, NoStop …` (ThreadPool41 replaces it).
+  - **Left, in Main's order**: (2) `LibOffInstr` (WindowExample's finding: `LibOffProg` is false beside
+    `lib (label! "syscall")`, the library's sections being placed code): `∀ c k j i, Placed c k → c[j]? = some (.instr i)
+    → ¬ lib (addrOf (k + j))`, proved from `TextOk.off` (an instruction has positive size, so at a library entry it
+    would be data); `ProgPc` then asks an instruction, and its builders (`progPc_of`, `CodePc.prog`, `HeadPc.prog`,
+    `stub_prog`, the kits' `hprog` from `Ok₀` at every index, labels included) need the instruction fact: from the
+    walker (`walk_okPc`: an executed directive is an instruction) or per code (`decide`: each label followed by an
+    instruction at the same address). Pool's users switch after the merge (ThreadPool41). (1) the split: the start's own
+    steps keep DTORS' key and the box block live (`LiveKept` of each call), proved in stages 0-17 (the invariant
+    threaded through `Advance`), so `DtorsLive`/`BoxBlock` speak only of the others' moves; then example (a)
+    (EXAMPLES-TWO-THREADS.tsv: a second worker at its start, thread 0 in the site's wait `QuietWait`, `wait_upto'` and
+    `waitPos_foot` of `Pool/Site0Run.lean`, witness library `libModel_exists`), then SETUP-OWED.md,
+    `once_mem`/`once_buf`, PREMISES-SHOWN's rows.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

@@ -127,9 +127,9 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     -- `StartSafe`'s premises, its `LibModel` at `B` and `K`
     (hTh : ThreadsAt lib Call Spawn L S0) (hC : LibContracts rt Call lib L.errnoOff B K)
     (hO : OwnApart Call (ThreadsOwn L))
-    (r : Run (arch lib Call Spawn)) (hr0 : r.s 0 = S0) (hLg : ∀ k, Lg (r.s k).lib)
+    (r : Run (arch lib Call Spawn)) (hr0 : r.s 0 = S0)
     {i n M : Nat} {t0 : Thr MachineState} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat}
-    (hnM : n ≤ M)
+    (hLg : ∀ k, k ≤ M → Lg (r.s k).lib) (hnM : n ≤ M)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0)
@@ -143,7 +143,7 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
     (hk : Lift.KeepOn r i F R n n M) (hox : o n ≤ x0) (hcnt : CountOn r i F tp o n M)
     (hbo : BoxOn r i F sp box n M) (hbl : BoxNotLib r i sp box n M)
     -- the start's internal premises about the run
-    (hlive : ∀ M', DtorsLive r i K n M') (hkeys : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
+    (hlive : DtorsLive r i K n M) (hkeys : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
     (hblk : BoxBlock r i sp box B n M) (hnr : StartNoRead r i F L box n M) :
     StartSafeAt r i n F sp t0.tb p wp tp x0 num M := by
   -- thread `i` is one of `L`'s, its block `L`'s
@@ -156,8 +156,8 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
   have hstko : ∀ g q, StkOf L i q → ¬ Call.own g q := stk_not_own hO hi
   have hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
     hO g q ⟨i, hi, .inr (.inr hq)⟩
-  have hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q := fun k q hq ↦
-    hy.not_own_mapped (hLg (k + 1)) (.inr hq)
+  have hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q := fun k q hk hq ↦
+    hy.not_own_mapped (hLg (k + 1) hk) (.inr hq)
   -- before the free: within `boxRel box R`, under the guard `BoxInv`
   have hyB := hy.box
   have hGB := box_guard hk hLg hbo hbl
@@ -212,10 +212,11 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
   exact startSafeAt_of hadv hRs ht0 rfl hrun hmid hnM
 
 variable (lib Call Spawn) in
-/-- **The start's statement holds** (`StartSafe`), from the start's internal premises (`start_safe`'s), the run's
-ones (`hrun`) given for the live blocks and keys `B`, `K` of the library's contracts (`LibModel`'s witnesses), every
-run from `S0` and every thread `i` that stands at `n` at a place of its start, its stack in `L`'s. `StartSafe`'s
-`SpawnOk` is not used: no step of the start is a spawn (`hspO`). -/
+/-- **The start's statement holds** (`StartSafe`), from the start's internal premises (`start_safe`'s) and the run's
+ones (`hrun`): for some live blocks and keys `B`, `K` of the library's contracts (`LibContracts`, so `StartSafe`'s
+`LibModel` is not used), every run from `S0`, every thread `i` that stands at `0` at a place of its start, its stack in
+`L`'s, and every `M` before the first stop of any thread and the first end of `i`'s start (`StartSafe`'s window).
+`StartSafe`'s `SpawnOk` is not used: no step of the start is a spawn (`hspO`). -/
 theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop}
     (hlib : LibOffProg lib) (hok : ∀ g, Lg g → Call.ok g)
@@ -236,21 +237,26 @@ theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState Data
     (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
     (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
-    (hrun : ∀ (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop), LibContracts rt Call lib L.errnoOff B K →
-      ∀ (r : Run (arch lib Call Spawn)), r.s 0 = S0 → ∀ (i n M : Nat) (t0 : Thr MachineState)
-        (sp box tp dp p wp np : BitVec 64) (num nl c : Nat), n ≤ M → (r.s n).thr i = some t0 →
+    (hrun : ∃ (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop), LibContracts rt Call lib L.errnoOff B K ∧
+      ∀ (r : Run (arch lib Call Spawn)), r.s 0 = S0 → ∀ (i M : Nat) (t0 : Thr MachineState)
+        (sp box tp dp p wp np : BitVec 64) (x0 num nl c : Nat), (r.s 0).thr i = some t0 →
         StartStackIn L i rt sp →
-        StartMid rt sp t0.tb box tp dp p wp np num nl c (view t0.st ((r.s n).view (arch lib Call Spawn) i))
-          ((r.s n).view (arch lib Call Spawn) i) →
-      (∀ M', DtorsLive r i K n M') ∧ KeysHeld r i K n M ∧ StackGotApart rt sp ∧ BoxBlock r i sp box B n M ∧
-        StartNoRead r i F L box n M) :
+        StartMid rt sp t0.tb box tp dp p wp np num nl c (view t0.st ((r.s 0).view (arch lib Call Spawn) i))
+          ((r.s 0).view (arch lib Call Spawn) i) →
+        (∀ j, j < M → NoStop (EndStop lib) (r.s j)) →
+        (∀ j, j < M → ∀ t', (r.s j).thr i = some t' →
+          ¬ StartEnd lib sp t0.tb p wp tp x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) →
+      DtorsLive r i K 0 M ∧ KeysHeld r i K 0 M ∧ StackGotApart rt sp ∧ BoxBlock r i sp box B 0 M ∧
+        StartNoRead r i F L box 0 M) :
     StartSafe lib Call Spawn rt L S0 Lg R F := by
-  intro hTh ⟨B, K, hC⟩ hO _hSp r hr0 hLg i n M t0 sp box tp dp p wp np x0 num nl o hnM hy hFW hx0 hal ht0 hmode
-    hstk htls hap hca hba hwa hmid hk hox hcnt hbo hbl
-  obtain ⟨hlive, hkeys, hgot, hblk, hnr⟩ := hrun B K hC r hr0 i n M t0 sp box tp dp p wp np num nl (o n) hnM ht0
-    hstk hmid
+  intro hTh _ hO _hSp r hr0 i M t0 sp box tp dp p wp np x0 num nl o hLg hy hFW hx0 hal ht0 hmode
+    hstk htls hap hca hba hwa hmid hst hend hk hox hcnt hbo hbl
+  obtain ⟨B, K, hC, hrun⟩ := hrun
+  obtain ⟨hlive, hkeys, hgot, hblk, hnr⟩ := hrun r hr0 i M t0 sp box tp dp p wp np x0 num nl (o 0) ht0 hstk hmid
+    hst hend
   exact start_safe hlib hok hspL hspM hspO hln hkts hkst hklz hks hkh hkr hkd hkg hkl hki hko hkc hTh hC hO r hr0
-    hLg hnM hy hFW hx0 hal ht0 hmode hstk htls hap hca hba hwa hmid hk hox hcnt hbo hbl hlive hkeys hgot hblk hnr
+    hLg (Nat.zero_le M) hy hFW hx0 hal ht0 hmode hstk htls hap hca hba hwa hmid hk hox hcnt hbo hbl hlive hkeys hgot
+    hblk hnr
 
 end
 

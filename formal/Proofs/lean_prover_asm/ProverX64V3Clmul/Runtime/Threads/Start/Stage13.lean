@@ -114,9 +114,9 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
-    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
+    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, k ≤ M → Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
     (hblk : BoxBlock r i sp box B n M) (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     {Rs : Nat → DataMem → DataMem → Prop} (hR15 : Rs 15 = boxRel box R) (hR16 : Rs 16 = R) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) Rs rt sp box tp dp p wp np x0 num nl o M 15 := by

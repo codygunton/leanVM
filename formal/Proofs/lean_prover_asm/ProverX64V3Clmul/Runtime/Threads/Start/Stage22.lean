@@ -32,7 +32,7 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
-    (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hnr : StartNoRead r i F L box n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
     {kst : Nat} (hstub : Placed tlsStubCode kst) :
@@ -73,7 +73,7 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
   rcases lcall_upto_k (Kx := fun _ ↦ True) (Lw := fun _ ↦ True) (Wn := InRange ((L.tls i).1 + L.errnoOff) 4)
       (Qp := Qp) hsys hsp hy hstk hap hwa hG hcnt hnr hown hL.tlsLib hfrT hnwfT (Nat.le_refl _) (by decide)
       (e := 376) (by decide) (by decide) hrsp rsp common.stack df
-      common.dtors hce5 trivial hp5 hm5M hc5 (fun _ _ ↦ trivial) (fun _ h ↦ .inr h)
+      common.dtors hce5 trivial hp5 hm5M hc5 (fun _ _ _ ↦ trivial) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦ by
         refine ⟨stepAt_true (DrainWalk.stepAt_mono (fun st'' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦
             ⟨h1, h2, h3, h4, h5, h6, h7, hrax.trans (by

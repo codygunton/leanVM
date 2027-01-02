@@ -239,7 +239,7 @@ theorem mix_upto (hsys : lib (Kraken.label! "syscall"))
     {tb box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat} {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) {Rd Wr : BitVec 64 → Prop}
     (hK : ∀ q, Rd q ∨ Wr q → Kp q) (hW : ∀ q, Wr q → StartWr L i box tp wp num q)
     (hD : ∀ q, Wr q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) (hT : ∀ q, Wr q → ¬ InRange tp 8 q)
