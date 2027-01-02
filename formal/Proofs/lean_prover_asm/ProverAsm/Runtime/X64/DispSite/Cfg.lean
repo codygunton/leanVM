@@ -60,11 +60,6 @@ def RV.wins : RV → List Nat
   | .win o => [o]
   | _ => []
 
-/-- The frame's word that keeps the register, written in the window. -/
-def RV.wins : RV → List Nat
-  | .win o => [o]
-  | _ => []
-
 /-- The index of the frame's word that the wait reads. -/
 def RV.waits : RV → List Nat
   | .wait j | .wsav _ j => [j]
