@@ -34,7 +34,8 @@ The runtime bridge is `DrainSpecMachine` (reference revision
 35c3eaa964, `Bridge/ProverAsm/Statement/Runtime/Machine.lean`), conditional on its
 `TCB-runtime.md` assumptions, including FairWorkers, WaitEnds, StackViews, OneGhost,
 LibraryView and late-start behavior. `Safe` for every `Placed` stack view is the
-C12.12 worker obligation, for each cause `short` of a refused request as the contract asks, with its abstract END transferred through `EndMem` and
+C12.12 worker obligation, for each cause `short` of a refused request as the contract
+asks, with its abstract END transferred through `EndMem` and
 `Late`. `post` keeps the workers' numbers (`WorkerIdsSet` at `before` gives it at the end), as the end's
 `PoolReady` needs them: a claim writes no worker's `WORKER_ID` word, and a worker that starts late sets its own
 before its handle's word (`Late.ids`), so the caller's `Safe` carries it through `EndMem` and `Late`.
