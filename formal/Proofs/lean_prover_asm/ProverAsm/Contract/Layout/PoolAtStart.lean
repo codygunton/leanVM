@@ -27,7 +27,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 dispatcher's
 `WORKER_ID` and scratch, `POOL`'s bytes data memory, no panic. It says nothing of `POOL`'s `Once` word and of other
 threads. -/
-def NoPool [Host] (n : Nat) (σ : RtState) (cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop :=
+def NoPool [Kraken.Labels] (n : Nat) (σ : RtState) (cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop :=
   TopologyAt n d ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧ TlsScratch σ 1 sc.tbs sc.off sc.lines d ∧
     cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧ Mapped d (addrOf poolLabel) poolStaticBytes ∧
     NoPanic d ∧ CellsGot 1 sc.tbs sc.off
@@ -35,7 +35,7 @@ def NoPool [Host] (n : Nat) (σ : RtState) (cell : BitVec 64) (sc : Scratches) (
 /-- **The pool where the build starts**: `none`, it is ready (`PoolReady`); `some n`, it is not set up, with `n`
 threads
 detected (`NoPool`), and one worker, the dispatcher (`T = 1`). -/
-def PoolAtStart [Host] (cold : Option Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def PoolAtStart [Kraken.Labels] (cold : Option Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
   match cold with
   | none => PoolReady σ T pool wp cell sc d

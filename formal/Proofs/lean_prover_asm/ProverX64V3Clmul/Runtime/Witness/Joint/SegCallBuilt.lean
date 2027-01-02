@@ -57,7 +57,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
       x program bl true m)
     (hi : HeapInv σ m.dmem Cells1216.bump0) (hbase : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
     (h1 : program.decoded.prog.length = 1) (h2 : program.decoded.hints = []) (h3 : program.decoded.witness = []) (h4 : program.decoded.mainFrame = 0) (seg : Bool) :
-    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧
+    ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ (t 0).data.fsBase = Host.tp ∧
       EndAtOf ((wrt 1312).withBudget 1312) (callOf ((wrt 1312).withBudget 1312) (8000 + segRunFrame) σ program m) wb
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
@@ -135,7 +135,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
   have hoff : ∀ q, HeldMem r H1 q → ¬ scratchRet (t j).data (8000 + segRunFrame) q ∧ ¬ WalkMem.WalkW (t j).data (Fo ++ hk'.block _) q := fun q hq ↦ ⟨fun hx ↦
     he.ok.not_scratchRet_of_heapish (hrt'.own q (.inr (.inl (.inl (hheld q hq))))) (he.ok.scratch_sub hd.rsp hx),
     fun hx ↦ (wOwn_call he hS.live hrt' hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
-  refine ⟨wb, t, j, r, tab, ht, ?_, endAtOf_of (c := callOf rt (8000 + segRunFrame) σ program m) (c' := c) hks hke rfl rfl rfl rfl (show NoWrap c.fr.base (frameSize + 8) from frame_noWrap he)
+  refine ⟨wb, t, j, r, tab, ht, ?_, by rw [h0, hst, htp], endAtOf_of (c := callOf rt (8000 + segRunFrame) σ program m) (c' := c) hks hke rfl rfl rfl rfl (show NoWrap c.fr.base (frameSize + 8) from frame_noWrap he)
     ⟨d0, pb, _, hd0, hpb, hcb, ?_⟩⟩
   rotate_left
   · cases seg with

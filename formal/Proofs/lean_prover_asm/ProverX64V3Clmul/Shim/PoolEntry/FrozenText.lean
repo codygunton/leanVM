@@ -59,7 +59,7 @@ def BuildArgs.At (a : BuildArgs) (loc : BuildLoc) (m : MachineData) (d : DataMem
     UsizeAt d (loc.blocks m) a.blocksCap ∧ LayoutAt d (loc.layout m) a.layout
 
 /-- The build's entry state, over the frozen `TraceAt`. Source: `ProverAsm/Contract/Layout/Build.lean`, `BuildPre`, at `eb503720c4`. -/
-def BuildPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
   let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++
