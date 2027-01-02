@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 `dropNoTable`: the drop of an empty slice of tables returns and writes nothing but its stack. It needs 96 bytes of stack.
 -/
 
-namespace ProverAsm.Bus.X64.LayoutOf.Tail.TablesDrop
+namespace ProverAsm.Bus.X64.LayoutOf.Tail.NoTableDrop
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Bus.X64.LayoutOf.Fn
@@ -51,7 +51,7 @@ theorem dropNoTable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S k : N
     exact ⟨a1, a2, σ2, [], E, rfl⟩
   · have : (startG (Pm.mk rt S 96 σ m [] [] r0) ["free"] [] 4 == (0 : BitVec 64)) = false := by
       have h := hc.1
-      simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, ext_W64] at h
+      simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64] at h
       exact h
     rw [h4] at this
     cases this
@@ -60,4 +60,4 @@ end
 
 #guard_axioms dropNoTable
 
-end ProverAsm.Bus.X64.LayoutOf.Tail.TablesDrop
+end ProverAsm.Bus.X64.LayoutOf.Tail.NoTableDrop

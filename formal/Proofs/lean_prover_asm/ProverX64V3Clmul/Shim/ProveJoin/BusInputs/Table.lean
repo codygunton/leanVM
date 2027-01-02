@@ -33,6 +33,8 @@ structure Libs [Host] (rt : Runtime) (S Sr : Nat) : Prop where
   flushes : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFlushesFlushes.code k
   forms : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutFormForm2.code k
   room : Sr + 144 + 2888 + 112 ≤ S
+  room96 : 96 ≤ Sr
+  noTable : ∃ k, Placed ProverX64V3Clmul.Verifier.LayoutTableTable3.code k
 
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
