@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Mle
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 open ProverX64V3Clmul.Calib (frame_noWrap)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll keepsAll)
-open ProverAsm.Runtime (WordAt addrOf)
+open ProverAsm.Runtime (WordAt addrOf EnvIn walk_thenIn rwIn roIn)
 
 @[expose] public section
 
@@ -177,6 +177,7 @@ structure HeadOut (m0 : MachineData) (d d' : MachineData) : Prop where
   same : ∀ p, ¬ InRange (stackBelow m0 152) 96 p → d'.dmem.get? p = d.dmem.get? p
   kept : Kept d.dmem d'.dmem
   tab : TableReg d'.zmms
+  df : d'.df = d.df
 
 theorem headOut {d : MachineData} (hpre : FillDblPre r m0) (hL : LevelAt r m0 i i d)
     (hwf : (headEnv m0 d i).WFRo) {S : SState} {d' : MachineData} (hm : Match (headEnv m0 d i) S d')
@@ -186,7 +187,7 @@ theorem headOut {d : MachineData} (hpre : FillDblPre r m0) (hL : LevelAt r m0 i 
   have hk : ∀ q ∈ [Reg64.rax, .rbx, .rcx, .rdx, .r8, .r10, .r11], reg d' q = reg d q :=
     fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hkeep hq
   refine ⟨fun q hq ↦ ?_, fun p hp ↦ hm.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hp ?_,
-    hm.kept_ro hwf, table_of_vecOk (hm.vregs _ _ h1)⟩
+    hm.kept_ro hwf, table_of_vecOk (hm.vregs _ _ h1), hm.df⟩
   · simp only [levelRegs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · refine (hm.regs _ _ hsp).trans ?_
@@ -316,9 +317,9 @@ theorem levelEnd_of_tail (hi : i < r.length) (hL : LevelAt r m0 i i d) {st2 st' 
     (hT : TailPost h r[i] (eqWeight (r.take i)) (stackBelow m0 152) (reg m0 .rdx) st2 st') :
     LevelEnd r m0 i d st'.data := by
   subst hh
-  obtain ⟨hk, hsp, hdx, h8, htab, hlo, hhi, hsame, hkept⟩ := hT
+  obtain ⟨hk, hsp, hdx, h8, htab, hlo, hhi, hsame, hkept, hdf⟩ := hT
   refine ⟨fun q hq ↦ ?_, htab, fun x hx ↦ ?_, fun p hp hF ↦ (hsame p hp).trans (hO.same p hF),
-    fun p hp ↦ hkept p (hO.kept p hp)⟩
+    fun p hp ↦ hkept p (hO.kept p hp), hdf.trans hO.df⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact hsp.trans hL.rsp.symm
@@ -374,7 +375,8 @@ theorem blockInv_of_head (hpre : FillDblPre r m0) (hi : i < r.length) (hL : Leve
     part := fun x hx ↦ ?_
     mapped := fun j hj ↦ hO.out hpre hL j (by omega)
     same := fun _ _ ↦ rfl
-    keptMem := fun _ h ↦ h }⟩
+    keptMem := fun _ h ↦ h
+    df := rfl }⟩
   · refine (hm.regs _ _ h9).trans ?_
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (headEnv m0 d i).regs .rdx = reg m0 .rdx from hL.rdx]
@@ -394,10 +396,10 @@ theorem levelEnd_of_block (hi : i < r.length) {d3 d4 d5 : MachineData}
     (hO : HeadOut m0 d d3) {B : Nat} (hB : 2 ^ i = 4 * B)
     (hI : BlockInv (eqWeight (r.take i)) r[i] (reg m0 .rdx) (2 ^ i) B B d3 d4)
     (hregs : ∀ q ∈ levelRegs, reg d5 q = reg d4 q) (hdm : d5.dmem = d4.dmem)
-    (htab : TableReg d5.zmms) : LevelEnd r m0 i d d5 := by
+    (htab : TableReg d5.zmms) (hdf : d5.df = d4.df) : LevelEnd r m0 i d d5 := by
   have hkb : ∀ q ∈ levelRegs, q ∈ blockKept := by simp [levelRegs, blockKept]
   refine ⟨fun q hq ↦ (hregs q hq).trans ((hI.kept q (hkb q hq)).trans (hO.regs q hq)), htab,
-    fun x hx ↦ ?_, fun p hp hF ↦ ?_, fun p hp ↦ ?_⟩
+    fun x hx ↦ ?_, fun p hp hF ↦ ?_, fun p hp ↦ ?_, hdf.trans (hI.df.trans hO.df)⟩
   · have := hI.part x (by omega)
     rw [← hB] at this
     rw [hdm, getD_eq hi]
@@ -410,12 +412,12 @@ end
 
 public section
 
-variable [Host] {k : Nat} {r : List E} {m0 : MachineData} {i : Nat}
+variable [Host] {k : Nat} {r : List E} {m0 : MachineData} {i : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **One level.** -/
-theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.length)
+theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hg : FillDblIn r m0 Rd Wr) (hi : i < r.length)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 27)) (hL : LevelAt r m0 i i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 22) ∧
       LevelEnd r m0 i st.data st'.data) st := by
   have hn := length_lt hpre.nwO
   have hnwF := frame_noWrap hpre.stack
@@ -471,7 +473,11 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
   obtain ⟨hc349, hc63, hcblk, hblocks, hhalf, hsub⟩ := head_conds (env := env) hi hn hL.r10 hL.r11
     hL.rbx (hL.rcx.trans hpre.rcx)
   obtain ⟨hr0, hr1, hr2⟩ := ProverX64V3Clmul.Mle.EqEval.EAt.loads (env := env) (q := 1) hrE
-  refine walk_then hp wHead hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+  have hin : EnvIn Rd Wr env := .of ⟨rwIn hg.frame, roIn (by simp [env]) fun t ht ↦ by
+    rw [addr_ofNat_add]; exact hg.rR _ (by omega), trivial⟩
+  have hT : ∀ h, h = 2 ^ i → TailIn h (stackBelow m0 152) (reg m0 .rdx) Rd Wr := fun h hh ↦
+    ⟨fun t ht ↦ (hg.frame t ht).1, fun t ht ↦ hg.out t (by subst hh; omega), hg.s16⟩
+  refine walk_thenIn hp wHead hwf hin (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st2 h ↦ ?_, fun st2 h ↦ ?_, trivial⟩
   · obtain ⟨-, hc, -⟩ := h
     simp only [CondsOk, AllOf, and_true] at hc
@@ -497,9 +503,9 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
       have : 2 ^ 2 ≤ 2 ^ i := Nat.pow_le_pow_right (by omega) (by omega)
       omega
     rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl
-    · exact (tailA_step hp hpc2 ht).mono fun st' ⟨hpc', hT⟩ ↦
+    · exact (tailA_step hp hpc2 ht (hT _ rfl)).monoR fun st' ⟨hpc', hT⟩ ↦
         ⟨hpc', levelEnd_of_tail hi hL hO rfl hT⟩
-    · exact (tailB_step hp hpc2 ht).mono fun st' ⟨hpc', hT⟩ ↦
+    · exact (tailB_step hp hpc2 ht (hT _ rfl)).monoR fun st' ⟨hpc', hT⟩ ↦
         ⟨hpc', levelEnd_of_tail hi hL hO rfl hT⟩
   · -- The block loop: `half ≥ 4`.
     obtain ⟨hm3, hc3, hpc3⟩ := h
@@ -518,7 +524,7 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
       omega
     obtain ⟨hO, hsi3, h143, hI0⟩ := blockInv_of_head hpre hi hL hwf hrE hm3
     have hnwO : NoWrap (reg m0 .rdx) (48 * 2 ^ i) := noWrap_mono hpre.nwO (by omega)
-    refine Eventually.bind (block_loop hp hB hnwO _ 0 st2 rfl (by omega) hpc3 hI0)
+    refine Eventually.bindR (block_loop hp hB hnwO (fun t ht ↦ hg.out t (by omega)) _ 0 st2 rfl (by omega) hpc3 hI0)
       fun st4 ⟨hpc4, hI⟩ ↦ ?_
     -- The tail with no entry left.
     let env4 : Env := Env.ofMachine st4.data []
@@ -530,14 +536,14 @@ theorem level_step (hp : Placed code k) (hpre : FillDblPre r m0) (hi : i < r.len
         trivial trivial trivial trivial).withVReg .mm1
         (vecOk_table hI.tab)
     have hk4 : ∀ q ∈ blockKept, reg st4.data q = reg st2.data q := hI.kept
-    refine walk_then hp wSkip hwf4 (by simp [AllOf, Stop.RetOk]) hpc4 hm4
+    refine walk_thenIn hp wSkip hwf4 (.of trivial) (by simp [AllOf, Stop.RetOk]) hpc4 hm4
       ⟨fun st5 h ↦ ?_, fun st5 h ↦ ?_, trivial⟩
     · obtain ⟨hm5, -, hpc5⟩ := h
       obtain ⟨hmem5, hkeep5, h15⟩ := skipOut
       refine .done _ ⟨hpc5, levelEnd_of_block hi hO hB hI
         (fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hkeep5 (by
           revert q; simp [levelRegs]))
-        (hm5.dmem_eq_ro hwf4 hmem5) (table_of_vecOk (hm5.vregs _ _ h15))⟩
+        (hm5.dmem_eq_ro hwf4 hmem5) (table_of_vecOk (hm5.vregs _ _ h15)) hm5.df⟩
     · obtain ⟨-, hc5, -⟩ := h
       simp only [CondsOk, AllOf, and_true] at hc5
       change skipC.eval env4 = false at hc5

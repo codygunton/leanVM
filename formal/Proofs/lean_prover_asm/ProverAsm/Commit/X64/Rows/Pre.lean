@@ -59,7 +59,8 @@ end
 - `few`: the positions are so few that the list of their sub-blocks grows with no overflow of its layout, which would be
   a panic;
 - `dim`: the domain has more than one row. `run_layers` asks it;
-- `fits`: the whole codeword is at most `2^61` words, so no product of a row's number and `num_ntts` wraps;
+- `fits`: the whole codeword is fewer than `2^60` words, so no product of a row's number and `num_ntts` wraps, and the
+  bytes of the sub-blocks that the code builds again are at most `isize::MAX`;
 - `subBlocks`: the words of a codeword kept before its deep layers (tag 1) are `2^e` rows, and no fewer than the
   `2^(N - deep)` rows of a sub-block. A claim takes one sub-block of them, and it panics if the words end inside it. The sub-block is
   small, so that the growth of a worker's scratch for it does not overflow. -/
@@ -85,7 +86,7 @@ structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp :
   size : 8 * (positions.length * numNtts) < 2 ^ 63
   few : positions.length < 2 ^ 51
   dim : 0 < N
-  fits : numNtts * 2 ^ N ≤ 2 ^ 61
+  fits : numNtts * 2 ^ N < 2 ^ 60
   subBlocks : UsizeAt m.dmem (reg m .rdx) 1 → ∀ deep, UsizeAt m.dmem (off (reg m .rdx) 32) deep →
     numNtts * 2 ^ (N - deep) ≤ 2 ^ 55 ∧
       ∃ e, N - deep ≤ e ∧ wordOf m.dmem (off (reg m .rdx) 64) 8 = numNtts * 2 ^ e

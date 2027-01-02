@@ -53,6 +53,7 @@ structure LevelAt [Kraken.Labels] (r : List E) (m0 : MachineData) (i w : Nat) (d
   saved : ∀ j < 6, WordAt d.dmem (stackBelow m0 152 + BitVec.ofNat 64 (104 + 8 * j)) 8
     (reg m0 (savedAt j)).toNat
   kept : Kept m0.dmem d.dmem
+  df : d.df = m0.df
 
 end
 
@@ -131,6 +132,7 @@ structure LevelEnd [Kraken.Labels] (r : List E) (m0 : MachineData) (i : Nat) (d2
   same : ∀ p, ¬ InRange (reg m0 .rdx) (48 * 2 ^ i) p → ¬ InRange (stackBelow m0 152) 96 p →
     d.dmem.get? p = d27.dmem.get? p
   kept : Kept d27.dmem d.dmem
+  df : d.df = d27.df
 
 end
 
@@ -152,7 +154,7 @@ theorem LevelEnd.levelAt (hpre : FillDblPre r m0) {i : Nat} (hi : i < r.length) 
     (hreg .rax (by simp)).trans hL.rax, (hreg .r10 (by simp)).trans hL.r10,
     (hreg .r11 (by simp)).trans hL.r11, (hreg .rbx (by simp)).trans hL.rbx,
     (hreg .r8 (by simp)).trans hL.r8, hE.tab, fun x hx ↦ ?_, fun p hO hF ↦ ?_, fun j hj ↦ ?_,
-    fun p hp ↦ hE.kept p (hL.kept p hp)⟩
+    fun p hp ↦ hE.kept p (hL.kept p hp), hE.df.trans hL.df⟩
   · have hw := levelPartial_weights (eqWeight (r.take i)) (r[i]?.getD 0) 1 (r.take i)
       (fun x _ ↦ (one_mul _).symm) x (by
         rw [List.length_append, List.length_take, Nat.min_eq_left hi.le, List.length_singleton]

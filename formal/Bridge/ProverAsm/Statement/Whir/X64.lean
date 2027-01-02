@@ -437,7 +437,7 @@ may make one `tls_index` for the module); the workers' scratches are off the sta
 `SCRATCH`'s `@DTPOFF` is `sc.off` (`ScratchDtpoff`: `transform`'s jobs reach the scratch through `__tls_get_addr`
 and it), and `__cxa_thread_atexit_impl` is linked (`CxaThreadAtexitLinked`: a thread's first use of its `SCRATCH`
 registers the destructor through it, and else std's list of destructors, which no clause gives), as `TransformMore`
-has them. -/
+has them. The claims, the ring claim among them, are at most `maxStackedClaims`: the code panics with more. -/
 def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
@@ -467,15 +467,16 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m ∧ ScratchDtpoff sc.off ∧
-    CxaThreadAtexitLinked
+    CxaThreadAtexitLinked ∧ a.rest.length + 1 ≤ LeanVM.Protocol.Verifier.maxStackedClaims
 
 /-- `open_batch_mixed_whir_stacked`'s return: the `ProverState` at `ps` holds a state of some sponge
 and a proof and openings in live heap blocks, and, if the program accepts along the honest script
 (`Accepts`): if the specification's run writes the bytes `r`, the call returns `Ok` and
 `into_proof`'s bytes are those before the call with `r` inserted after the proof
 (`ProverAsm.Model.Transcript.proveFrom_intoProof`'s form); if a proof-of-work search finds no
-nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the runtime
-and the pool after it as `DispatchRt` states (its GOT slots holding its functions, the workers'
+nonce, it returns `Err`. The callee-saved registers are kept and the direction flag clear; the mapped memory is
+kept but the runtime's, the workers' old lines and the blocks that the call takes (`SavedOff`: `free` may unmap
+its pages); the runtime and the pool after it as `DispatchRt` states (its GOT slots holding its functions, the workers'
 scratches some lines, the pool ready for the next dispatch), the taken blocks and the `ProverState`'s
 old buffers the ones it may hand back; `IN_TASK` is clear; memory changes only in the `ProverState`,
 those blocks, `IN_TASK` and where code that dispatches may write (`DispatchMem`, the scratches with
@@ -484,7 +485,8 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     (sc : Scratches) (a : OpenArgs) (m m' : MachineData) : Prop :=
   ∃ σ' sponge' proof' openings' bufs',
     (∃ lines', DispatchRt rt σ σ' pool wp cell T sc (a.owned ++ a.psBufs.blocks) lines' m m') ∧
-    Saved m m' ∧ m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions (a.owned ++ a.psBufs.blocks) p) m m' ∧
+    m'.df = false ∧ WordAt m'.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
     (∀ b ∈ bufs'.blocks, b ∈ σ'.live) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨ InRegions ((a.ps, proverStateBytes) :: a.owned ++ a.psBufs.blocks) p) ∧

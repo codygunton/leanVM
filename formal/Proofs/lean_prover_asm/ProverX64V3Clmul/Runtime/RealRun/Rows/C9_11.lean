@@ -77,6 +77,7 @@ open C911
 def rowC9_11 : Row where
   id := "C9.11"
   thm := "ProverFv.Draft.C9.RebuildWitnessReturn"
+  draft := true
   work := ["C9.11"]
   stops := C911.stops
   premises := [

@@ -40,6 +40,7 @@ fn guests() {
     let elt = |v: u64| F192 { c0: v, c1: 0, c2: 0 };
     // GEN ** j is the polynomial x ** j
     small("plain", vec![("w".into(), (0..40u64).map(|i| vec![elt(1 << (i * 5 % 4)), elt(3 * i + 1)]).collect())], 1);
+    small("plain160", vec![("w".into(), (0..160u64).map(|i| vec![elt(1 << (i * 5 % 4)), elt(3 * i + 1)]).collect())], 1);
     small("keccak", vec![("w".into(), (0..64u64).map(|i| (0..4).map(|j| elt(100 * i + j)).collect()).collect())], 2);
 
     // the aggregation guest: a leaf with signatures of both kinds, and a node over it with three more

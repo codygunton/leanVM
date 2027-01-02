@@ -250,7 +250,7 @@ theorem RowsPreAtL0_holds [Host] : RowsPreAtL0 := by
         few := hfew
         dim := by omega
         fits := by
-          show rw' * 2 ^ N ≤ 2 ^ 61
+          show rw' * 2 ^ N < 2 ^ 60
           omega
         subBlocks := fun ht deep hdp => ?_ }
     · rw [rsi, show frameAt m 1576 = off packet 72 from (fr_add m 1504 72).symm] at hN2

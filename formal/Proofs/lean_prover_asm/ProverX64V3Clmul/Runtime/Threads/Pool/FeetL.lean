@@ -1,0 +1,269 @@
+import ProverX64V3Clmul.Runtime.Threads.Pool.ParkL
+import ProverX64V3Clmul.Runtime.Threads.Pool.Arrivals
+
+/-!
+# The footprint table at the pool's layout, its induction driven (threads, step 2)
+
+`pool_feet` (`Pool/Table.lean`) asks, at each move `M` and from the footprints below `M`, where each worker stands
+(`hpos`), what its paths not walked need from the run's start (`hOff`) and from each parking (`hPk`). At the pool's
+layout `L` these come from the footprints below `M` themselves and from static premises:
+
+- `hPk` is `offPark_at` at `ParkFeet … M` (`ParkFeet.up`: `ParkFeet` at horizon 0 and the footprints below `M`);
+- `hOff` is `offHyp_at` at `ParkFeet … M`; a worker not in its start at moment 0 and not at a walked place is on the
+  parking path (`ParkStart0`);
+- `hpos` is `wpos_zero` at `M = 0`, and `wpos_at` at `M = m + 1`: each worker's `OffHyp … M M` (`offHyp_at`; for a
+  worker in its start at moment 0, its statement up to `m + 1` from `StartIn` with its rely up to `m`,
+  `startRl_move` from the footprints below `M`) and `WorkerHyp … M` (`workerHyp_of` with the site's `DrainHyp`).
+
+Each worker `j` of `L`: its loop RSP `sp0 j - 376`, `CURRENT` in its block `(L.tb j)`, `q56` three times its number
+`num j`, `CURRENT` holding its `Thread` `L.record j` plus 16 (`XAtL`); a worker in its start keeps `OffFs`, and its
+count is at its `Thread`.
+
+- `pool_feet_at`: the table at `L`, and the workers' joins counted at each horizon (`JoinsUpTo`, `joinsUpTo_of` at
+  the workers' premises there, by strong induction: `drain`'s clauses at `M` see the joins below `M`).
+-/
+
+namespace ProverAsm.Threads.Pool
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverX64V3Clmul.Pool
+open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Start
+open ProverAsm.Threads.Lift (IS)
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+/-- **The footprint table at the pool's layout `L`** (`pool_feet` with `hpos`, `hOff`, `hPk` given), within the
+horizon `Hz` (closed downwards, before the first stop; a site takes it up to the next opening). Per worker, with
+nothing asked per move:
+- `hPF0`: its parking premises at horizon 0 (`ParkFeet`: the layout, the library; `ParkFeet.up` gives them at each
+  move from the footprints below it and their apartness, `hapS_of` … `hapCur_of` from the layout `hPA` and thread 0's
+  footprint and `drain`'s writes apart from the workers' stacks, the array word, the counts and `CURRENT`: `h0S` …
+  `hDU`);
+- `hPS0`: not in its start at moment 0 and not at a walked place there, it is on the parking path (`ParkStart0`);
+- `hDr`, `hlw`: the site's `drain` clauses (`DrainHyp`) at each horizon `M` within `Hz`, from the footprints below
+  `M` (`drain`'s rely up to `M` comes from them) and the workers' joins counted below `M` (`JoinsUpTo`: the counter's
+  room counts the drains), and the pool's two words off the library (`WordsOff`);
+- the workers' reads (`Ro`, thread 0's `R0`): in a start `hRs`, at a walked place `hRw`, on a path not walked `hrd`
+  (the start's and the paths not walked' walks do not track reads);
+- a worker in its start at moment 0 (`St`, `hS`): `StartIn` keeping `OffFs` with its count at its `Thread`
+  `L.record j`, its frame among its kept bytes (`hfK`); its rely from the others' footprints as `pool_feet`'s
+  (`hap0`, and `hapW_of` from `hPA`, the box `hKb` and `drain`'s writes apart, `hDw`);
+and, at every moment, each worker's frame and generation mapped (`mapF`, `mapG`), a refused start (`refused`), its
+buffer empty at the run's start (`hb0e`), its parkings running with its block (`hpk`), the parking path's writes in
+`Bo` (`hBo`), the words at a walked place at moment 0 (`x0w`) and off its frame and the pool's words (`xF`); the pool's
+invariant at the start, kept by thread 0 (`h0P`, `hsite`, `hgen`), fewer than `2 ^ 32` threads (`hT32`), each step by
+a thread below `L.T` (`hT`). The rest is `pool_feet`'s. -/
+theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} {rt : Runtime} {Hz : Nat → Prop}
+    (hHz : ∀ m, Hz m → NoStopBefore r L.T (m + 1)) (hHd : ∀ m, Hz (m + 1) → Hz m)
+    (hp : Placed Closure0Closure1Closure12.code k) (hlibP : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
+    (hl205 : ¬ lib (Host.addrOf (k + 205)))
+    (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels) (hnw : NoWrap L.p poolBytes)
+    {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat → BitVec 64 → Prop}
+    {Kb : Nat → Nat → BitVec 64 → Prop}
+    {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop}
+    {St : Nat → Prop} {In' : Nat → Nat → Prop} {Rl' : Nat → Nat → DataMem → DataMem → Prop}
+    {Ro : Nat → Nat → BitVec 64 → Prop} {R0 : Nat → BitVec 64 → Prop} {Ex : Nat → Nat → Prop}
+    (h0 : BufsOk (r.s 0))
+    (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
+    (hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
+    (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
+    (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
+    (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
+    (hT32 : L.T < 2 ^ 32) (hgen : GenSite r L.p) (h0P : PoolAt r L.p L.T 0)
+    (hsite : ∀ m, (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
+      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+    -- the workers at `L`
+    (hPF0 : ∀ j, 1 ≤ j → j < L.T →
+      ParkFeet Call k r L rt j (num j) 0 (sp0 j) (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0))
+    (hPS0 : ∀ j, 1 ≤ j → j < L.T → ¬ St j →
+      ¬ Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) j → ParkStart0 k r L rt j (num j) (sp0 j))
+    (hDr : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
+      (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
+      DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M)
+    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
+    (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
+    (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
+    (hb0e : ∀ j, 1 ≤ j → j < L.T → (r.s 0).buf j = [])
+    (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
+      ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) t₀.st (Vw r j n₀) →
+      t₀.mode = .run ∧ t₀.tb = (L.tb j))
+    (hBo : ∀ j, 1 ≤ j → j < L.T → ∀ q, ParkWr ⟨sp0 j - 376#64, L.p,
+      Start.blockOf (L.tb j) (addrOf currentDtpoffLabel), BitVec.ofNat 64 (3 * num j), 0#64⟩ rt (L.record j) L.wp
+      (L.tb j) L.errnoOff q → Bo j q)
+    (x0w : ∀ j, 1 ≤ j → j < L.T →
+      Walked0 k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) j → XAtL r L j 0)
+    (xF : ∀ j, 1 ≤ j → j < L.T →
+      ∀ q, XB (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (L.record j + 16#64) q →
+        ¬ InRange (wframe (sp0 j - 376#64)) 80 q ∧ ¬ WordByte L.p q)
+    -- the starts
+    (hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T) (hthr : ∀ j, St j → ((r.s 0).thr j).isSome)
+    (hS : ∀ j, St j → StartIn k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+      (BitVec.ofNat 64 (3 * num j)) (L.record j) j (OffFs L.p (sp0 j - 376#64) (Bo j))
+      fun m ↦ StartRl (K j) (L.record j) (Kb j m))
+    (hfK : ∀ j, St j → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q → K j q)
+    -- the workers' reads: in a start, at a walked place, on a path not walked (`pool_feet`'s)
+    (hRs : ∀ j m, St j → Hz m → IS r j m → ∀ t, (r.s m).thr j = some t →
+      ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → Ro j m q)
+    (hRw : ∀ j m, 1 ≤ j → j < L.T → Hz m → ∀ q, InRange (wframe (sp0 j - 376#64)) 80 q ∨
+      InRange (L.p + BitVec.ofNat 64 0) 8 q ∨ InRange (L.p + BitVec.ofNat 64 256) 8 q → Ro j m q)
+    (hrd : ∀ j m, 1 ≤ j → j < L.T → Hz m →
+      (∃ n₀, n₀ ≤ m ∧ OffFrom k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) (Bo j) j n₀ ∧ ∀ m', n₀ < m' → m' ≤ m → ¬ Back k r j m') →
+      IS r j m → ∀ t, (r.s m).thr j = some t →
+        ∀ q, Reads lib Call t.tb (r.s m).lib t.st ((r.s m).view (arch lib Call Spawn) j) q → Ro j m q)
+    (hap0 : ∀ i m, St i → Hz m → i ≠ 0 → ∀ q, StartK (K i) (L.record i) q ∨ Kb i m q →
+      ¬ W0 m q)
+    -- the layout (`PoolApart`), and thread 0's footprint and `drain`'s writes apart from what the workers keep
+    {box : Nat → BitVec 64} (hPA : PoolApart L L.p (fun j ↦ sp0 j - 376#64) Bo K (fun j ↦ L.record j) box)
+    (hKb : ∀ i m q, Kb i m q → InRange (box i) 24 q)
+    (hDw : ∀ i j m, St i → Hz m → j ≠ i → ∀ q, StartK (K i) (L.record i) q ∨ Kb i m q → ¬ Dw j m q)
+    (h0S : ∀ i, 1 ≤ i → i < L.T → ∀ m q, Hz m → InRange (L.stack i).1 (L.stack i).2 q → ¬ W0 m q)
+    (h0A : ∀ m q, Hz m → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ W0 m q)
+    (h0C : ∀ i, 1 ≤ i → i < L.T → ∀ m q, Hz m → InRange (L.record i) 8 q → ¬ W0 m q)
+    (h0U : ∀ i, 1 ≤ i → i < L.T → ∀ m q, Hz m →
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
+    (hDS : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, Hz m → j ≠ i → InRange (L.stack i).1 (L.stack i).2 q → ¬ Dw j m q)
+    (hDA : ∀ j m q, Hz m → InRange (L.p + BitVec.ofNat 64 576) 8 q → ¬ Dw j m q)
+    (hDC : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, Hz m → j ≠ i → InRange (L.record i) 8 q → ¬ Dw j m q)
+    (hDU : ∀ i, 1 ≤ i → i < L.T → ∀ j m q, Hz m → j ≠ i →
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q)
+    (hlib : ∀ i m, St i → Hz m → ∀ q, (StartK (K i) (L.record i) q ∨ Kb i m q) ∨ DtorsB q →
+      ¬ Call.own (r.s (m + 1)).lib q)
+    (hD : ∀ i m, St i → DtorsOnce r i m) (hmap : ∀ i m, St i → DtorsMapped r i m)
+    -- `drain`, the exit, thread 0
+    (hdr : ∀ j m, 1 ≤ j → j < L.T → Hz m → (∃ n t₀, n ≤ m ∧ (r.s n).thr j = some t₀ ∧
+      AtDrain k (sp0 j - 376#64) L.p (view t₀.st ((r.s n).view (arch lib Call Spawn) j)) ∧
+        FirstArr k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+          (BitVec.ofNat 64 (3 * num j)) j n ∧
+      ∀ n', n ≤ n' → n' ≤ m → ¬ Ended r j (view t₀.st ((r.s n).view (arch lib Call Spawn) j)).data AtStop n') →
+      In' j m)
+    (hret : ∀ j m, 1 ≤ j → j < L.T → Hz m →
+      FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →
+      (∃ t, (r.s m).thr j = some t ∧ t.mode = .run ∧ WReg k (sp0 j - 376#64) L.p 205 t.st ∧
+        RetFrom k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+          (BitVec.ofNat 64 (3 * num j)) j m) →
+      FootAt r j m (fun q ↦ InRange (exitedAt L.p) 8 q ∨ Dw j m q) (Ro j m))
+    (h0F : ∀ m, Hz m →
+      FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →
+      ¬ In' 0 m → FootAt r 0 m (W0 m) (R0 m))
+    (hEo : ∀ j m, ¬ In' j m → Ex j m)
+    (hA : ∀ j M, (∀ m, m < M → In' j m → ¬ IS r j m →
+        Rl' j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
+      ∀ m, m < M → FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →
+        In' j m → FootAt r j m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m) (PoolRd Hz L.T Ro R0 j m) ∧
+          Ex j m)
+    (hB : ∀ i m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex m →
+      (Hz m → JoinsUpTo r L.p L.T m) → In' i m → ¬ IS r i m →
+      (r.who m ≠ i → FootAt r (r.who m) m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 (r.who m) m)
+        (PoolRd Hz L.T Ro R0 (r.who m) m) ∧ Ex (r.who m) m) →
+      Rl' i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
+    (∀ j m, FootAt r j m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m) (PoolRd Hz L.T Ro R0 j m) ∧
+      Ex j m) ∧ ∀ M, Hz M → JoinsUpTo r L.p L.T M := by
+  have hapW := hapW_of hPA hKb hDw
+  -- `ParkFeet` at the horizon `M` within `Hz`, from the footprints below `M` and the layout
+  have hPF : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
+      ∀ j, 1 ≤ j → j < L.T →
+        ParkFeet Call k r L rt j (num j) M (sp0 j) (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0) :=
+    fun M hg hM j hj hjT ↦ (hPF0 j hj hjT).up (fun j' m' h ↦ (hg j' m' h).1.mono (fun _ h ↦ h) fun _ _ ↦ trivial)
+      (fun j' m _ hmM ↦ hapS_of hPA (h0S j hj hjT) (hDS j hj hjT) j' m (hz_le hHd hM hmM.le))
+      (fun j' m _ hmM ↦ hapA_of hPA h0A hDA j' m (hz_le hHd hM hmM.le))
+      (fun j' m _ hmM ↦ hapC_of hPA (h0C j hj hjT) (hDC j hj hjT) j' m (hz_le hHd hM hmM.le))
+      (fun j' m _ hmM ↦ hapCur_of hPA (h0U j hj hjT) (hDU j hj hjT) j' m (hz_le hHd hM hmM.le))
+  -- `OffHyp` of worker `j` at the horizon `M`, the start's statement up to `Ns`
+  have hH : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
+      ∀ j (hj : 1 ≤ j) (hjT : j < L.T) Ns, M ≤ Ns → OffStartL k r L rt j (num j) (sp0 j) (Bo j) Ns →
+      OffHyp (Call := Call) k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) (OffFs L.p (sp0 j - 376#64) (Bo j)) L.T M Ns :=
+    fun M hg hM j hj hjT _ hNs hs ↦ offHyp_at (hPF M hg hM j hj hjT) (mapF j · hj hjT) (hmapG j · hj hjT) hs
+      (refused j hj hjT) (hb0e j hj hjT) (hpk j hj hjT) (hBo j hj hjT) hNs (x0w j hj hjT) (xF j hj hjT)
+  -- where a worker not at a walked place at moment 0 is, up to `m + 1`: in its start, its statement from `StartIn`
+  -- with its rely up to `m` from the footprints below `m + 1` (`startRl_move`); else on the parking path
+  have hS1 : ∀ m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1) →
+      Hz m → ∀ j, 1 ≤ j → j < L.T → OffStartL k r L rt j (num j) (sp0 j) (Bo j) (m + 1) := by
+    intro m hg hN j hj hjT hW0
+    by_cases hs : St j
+    · obtain ⟨sp0', tb, wp, x0, num', hsp0, hcura, hq56, hx0, -, hto⟩ := hS j hs
+      refine .inl ⟨sp0', tb, wp, L.record j, x0, num', 0, hto m fun k' hk' hn ↦ ?_, Nat.zero_le _, hsp0, hcura,
+        hq56, rfl, hx0⟩
+      have hNk : Hz k' := hz_le hHd hN hk'
+      exact startRl_move (Wf := PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0) (Rf := PoolRd Hz L.T Ro R0) h0
+        (hthr j hs) hn
+        (fun _ ↦ (hg _ k' (by omega)).1) (fun _ hw _ hq ↦ poolWf_startK hap0 hapW hs hNk hw hq) (hlib j k' hs hNk)
+        (hD j k' hs) (hmap j (k' + 1) hs)
+    · exact .inr (hPS0 j hj hjT hs hW0)
+  -- each worker's `OffHyp` and `WorkerHyp` at the horizon `m + 1`, `drain`'s clauses seeing the joins below it
+  have hH1 : ∀ m, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1) → Hz (m + 1) →
+      ∀ j (hj : 1 ≤ j) (hjT : j < L.T),
+      OffHyp (Call := Call) k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) (OffFs L.p (sp0 j - 376#64) (Bo j)) L.T (m + 1)
+        (m + 1) :=
+    fun m hg hM j hj hjT ↦ hH (m + 1) hg hM j hj hjT (m + 1) (Nat.le_refl _) (hS1 m hg (hHd m hM) j hj hjT)
+  have hW1 : ∀ m (hg : FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1))
+      (hM : Hz (m + 1)), (∀ m', m' < m + 1 → JoinsUpTo r L.p L.T m') → ∀ j (hj : 1 ≤ j) (hjT : j < L.T),
+      WorkerHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+        (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j (m + 1) :=
+    fun m hg hM hF j hj hjT ↦ workerHyp_of (hH1 m hg hM j hj hjT) (hPF0 j hj hjT).hY.apart (hmapE j · hj hjT)
+      (hDr (m + 1) hg hM hF j hj hjT) (hlw j hj hjT)
+  -- the joins counted at each horizon, by strong induction (`drain`'s clauses at `M` see those below `M`)
+  have hFJ : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M →
+      JoinsUpTo r L.p L.T M := by
+    intro M
+    induction M using Nat.strong_induction_on with
+    | _ M ih =>
+      cases M with
+      | zero => exact fun _ _ ↦ joinsUpTo_zero
+      | succ m =>
+        intro hg hM
+        have hF : ∀ m', m' < m + 1 → JoinsUpTo r L.p L.T m' := fun m' hm' ↦
+          ih m' hm' (fun j m'' h ↦ hg j m'' (by omega)) (hz_le hHd hM hm'.le)
+        have hW := hW1 m hg hM hF
+        have hpool : ∀ m' ≤ m + 1, PoolAt r L.p L.T m' := fun m' hm' ↦
+          poolInv_run_gen hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
+            (fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
+            (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ (hH1 m hg hM i h1 h2).x0w) hT32
+            (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hgen h0P hsite m'
+            (fun x hx ↦ hHz (m + 1) hM x (by omega)) hm'
+        exact joinsUpTo_of hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
+          (fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
+          (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ (hH1 m hg hM i h1 h2).x0w)
+          (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hgen hpool (hHz (m + 1) hM)
+  have hbelow : ∀ M M', M' ≤ M → FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M →
+      FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M' :=
+    fun _ _ h hg j m hm ↦ hg j m (by omega)
+  have htab : ∀ j m, FootAt r j m (PoolWf Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 j m)
+      (PoolRd Hz L.T Ro R0 j m) ∧ Ex j m := by
+    refine pool_feet (cura := fun j ↦ Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
+      (q56 := fun j ↦ BitVec.ofNat 64 (3 * num j)) (cv := fun j ↦ L.record j + 16#64)
+      (F := fun j ↦ OffFs L.p (sp0 j - 376#64) (Bo j)) (tp := fun j ↦ L.record j)
+      hHz hHd hp hlibP hl201 hsys hsp hst0 hnw h0 hnone ?_ hmapG hmapE ?_ ?_ hSt hthr hS
+      (fun j hs ↦ (hPF0 j (hSt j hs).1 (hSt j hs).2).hY.nwF) hfK
+      (fun j hs m ↦ mapF j m (hSt j hs).1 (hSt j hs).2)
+      (fun j hs ↦ have P := hPF0 j (hSt j hs).1 (hSt j hs).2; offFs_frame P.hY.apart (P.hY.lay 0#64).nwP P.hY.nwF)
+      (fun _ _ ↦ offFs_out) hRs hRw hrd (fun j hs e he ↦ by simp [hb0e j (hSt j hs).1 (hSt j hs).2] at he)
+      hap0 hapW hlib hD hmap hdr hret h0F hEo hA
+      (fun i m hg hin hn hmv ↦ hB i m hg (hFJ m hg) hin hn hmv)
+    · -- `hpos`: `wpos_zero` at moment 0, `wpos_at` at the horizon `m + 1`
+      intro M hg hM j hj hjT
+      cases M with
+      | zero => exact wpos_zero (fun e he ↦ by simp [hb0e j hj hjT] at he) (x0w j hj hjT)
+      | succ m =>
+        have hm : Hz m := hHd m hM
+        exact wpos_at hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (hH1 m hg hM)
+          (hW1 m hg hM fun m' hm' ↦ hFJ m' (hbelow _ _ hm'.le hg) (hz_le hHd hM hm'.le))
+          hT32 hgen h0P hsite (hHz m hm) j hj hjT
+    · -- `hOff`: `offHyp_at` at the horizon `M`; a worker not in its start at moment 0 is on the parking path
+      exact fun M hg hM j hj hjT hs ↦
+        ⟨_, hH M hg hM j hj hjT (M + 1) (Nat.le_succ M) fun hW0 ↦ .inr (hPS0 j hj hjT hs hW0)⟩
+    · -- `hPk`: `offPark_at` at the horizon `M`
+      exact fun M hg hM j hj hjT ↦ offPark_at (hPF M hg hM j hj hjT) (hpk j hj hjT) (hBo j hj hjT)
+  exact ⟨htab, fun M hM ↦ hFJ M (fun j m _ ↦ htab j m) hM⟩
+
+end
+
+end ProverAsm.Threads.Pool

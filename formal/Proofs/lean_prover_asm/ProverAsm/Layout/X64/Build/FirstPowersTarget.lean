@@ -23,8 +23,9 @@ run: `TOPOLOGY` is set at 118 on each path (`Handoff.Entry.dispatch`, `Contract/
 `Handoff.entry_at118` and `Handoff.start118_pool` give at 118), with a ready pool (`BuildPre`) or with none (`ColdBuildPre`).
 
 The statement is the text of `drafts/targets/C7.02.lean` with its bundles (`Bundles.lean`); `FirstPowers_holds` proves it from
-main's `first_powers_ready` and `first_powers_cold_at`. The premises on the state at 118 are checked on real runs (row `C7.02`). No
-example of a state at 118 is proved here.
+main's `first_powers_ready` and `first_powers_cold_at`. The premises on the state at 118 are checked on real runs (row `C7.02`).
+For the ready route `Runtime.Witness.Joint.WriterStart` (`build_pre_two`) has a state that meets `BuildPre`, and `Runtime.Witness.Joint.WarmState` one that
+meets `WarmStart`, each with a pool of two threads. No run is shown to come to either. No example of a state is proved for the cold route.
 -/
 
 namespace Deployment.C7.Target

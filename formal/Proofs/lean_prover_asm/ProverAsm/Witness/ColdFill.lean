@@ -340,7 +340,7 @@ theorem src_ok (hF : HostFacts G C) (hS : S ≤ 0x1000000) {q : BitVec 64} (h : 
           ¬ InRegions (callC G C B S).ws q := fun hg h ↦ by
     unfold readC at h
     exact ⟨usableC hF hS hg (by omega), fun hx ↦ by have := wsC hF hx; omega⟩
-  have hi : 648 ≤ q.toNat → GotApart q 1 := WarmProve.got_byte hF
+  have hi : 4744 ≤ q.toNat → GotApart q 1 := WarmProve.got_byte hF
   rcases srcC hF h with h | ⟨r, hr, h⟩ | h | h | h
   · exact fin (hi (by unfold readC at h; omega)) (.inr (.inr (.inr h)))
   · exact fin (got_one ((link_ok hF).got r (List.mem_append_left _ hr)) h) (.inl (low (List.mem_append_left _ hr) h))
@@ -678,7 +678,7 @@ theorem wsUseC (hF : HostFacts G C) (hS : S ≤ 0x1000000) : ∀ q, InRegions (c
         fun q hq ↦ by
   obtain ⟨-, hit, -⟩ := taskC hF
   have h := wsC hF hq
-  have hq6 : 648 ≤ q.toNat := by omega
+  have hq6 : 4744 ≤ q.toNat := by omega
   have ha := locals_apart hF
   have nr : ¬ InRange (tbP + addrOf workerIdDtpoffLabel) 8 q := fun hx ↦ by
     have := localC hF proveImageAll_statics.worker hx

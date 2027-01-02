@@ -34,7 +34,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 start runs at `M`. -/
 theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -42,10 +42,10 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 11 := by
@@ -74,7 +74,7 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
     ∀ q, StkOf L i q → (s.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome
   rcases tcall_upto (Kx := fun _ ↦ True) (Wn := Wn) (Qp := Qp) hsys hsp hlib hy hFW hstk hap hwa hG hI hcnt hnr hown
       hpl tsMem49 callLeaf_sites.2.2.1 (by decide) hls hl hlf hT common.stack common.image common.rtGot
-      common.gotNoWrap df common.dtors hp hmM count dtors (fun _ _ ↦ trivial) (fun q h ↦ hfr q (hdst q h))
+      common.gotNoWrap df common.dtors hp hmM count dtors (fun _ _ _ ↦ trivial) (fun q h ↦ hfr q (hdst q h))
       (fun _ h ↦ h) (fun s2 hce hsite ↦ by
         -- the call's state: the site's registers but RSP, its memory the site's but the return address
         have hreg2 : ∀ g, g ≠ .rsp → reg s2.data g = reg s.data g := hce.2.2.2.1
@@ -125,7 +125,7 @@ theorem adv_at49 (hsys : lib (Kraken.label! "syscall"))
           · rcases hq with h | h
             · exact .inr (by rw [hrdi2, hn2] at h; exact h)
             · exact .inl (scratch_callStk hce.2.2.1 h)
-        have hst := Site.stepAt_mem (tb := (L.tls i).1) (F := callF F L i rt s.data Wn) (Lg := fun g ↦ Lg g ∧ True)
+        have hst := Site.stepAt_mem (tb := (L.tb i)) (F := callF F L i rt s.data Wn) (Lg := fun g ↦ Lg g ∧ True)
           hL.mem hL.libApart hL.memLib hL.spawnMem (wl := allAddrs) hAg
           (fun g _ q hq ↦ hstko g q (hstk q (hWrS q hq)))
           (fun g d₁ d₂ d₃ hg ↦ hy.lib g d₁ d₂ d₃ hg.1)

@@ -38,26 +38,33 @@ abbrev LgBox (Lg : G → Prop) (box : BitVec 64) (g : G) : Prop :=
   Lg g ∧ ∀ q, InRange box 24 q → ¬ Call.own g q
 
 /-- **`BoxInv` is a guard the stages before the free can use**: at `thread_start`'s directives before the free the box
-is live and no library place is there; at a library's entry other than `free`'s, RSP in the 160 bytes below `sp`, the
-box is live. -/
-theorem boxInv_ok (hlib : LibOffProg lib) (hfree : lib (Kraken.label! glibcAlloc.free)) (sp : BitVec 64) :
-    InvOk lib sp (BoxInv sp) where
+is live and no library place is there (`not_lib_codePc`, from the library's text); at a library's entry other than
+`free`'s, or at the placed stub `__tls_get_addr@PLT` (not a place of the library, so not `free`'s), RSP in the 160
+bytes below `sp`, the box is live. -/
+theorem boxInv_ok (hlib : TextOk lib) (hR : RegTail lib) (hfree : lib (Kraken.label! glibcAlloc.free))
+    (sp : BitVec 64) : InvOk lib sp (BoxInv sp) where
   code s h := by
     have hc := h.code
     obtain ⟨k, j, hp, -, hr, he⟩ := h
-    exact ⟨.inr (.inl ⟨k, j, hp, hr, he⟩), fun e ↦ hlib.not_lib (CodePc.prog hc) (e ▸ hfree)⟩
-  call _ hl hne hrsp := ⟨.inr (.inr (.inr ⟨fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrsp⟩)), hne⟩
+    exact ⟨.inr (.inl ⟨k, j, hp, hr, he⟩), fun e ↦ not_lib_codePc hlib hR hc (e ▸ hfree)⟩
+  lazy s h := by
+    have hc := h.code
+    obtain ⟨k, j, hp, hj, he⟩ := h
+    exact ⟨.inr (.inr (.inl ⟨k, j, hp, hj, he⟩)), fun e ↦ not_lib_codePc hlib hR hc (e ▸ hfree)⟩
+  call _ hl hne hrsp := ⟨.inr (.inr (.inr ⟨.inl fun hc ↦ not_lib_codePc hlib hR hc hl, hrsp⟩)), hne⟩
+  stub _ s hstub hpc hrsp := ⟨.inr (.inr (.inr ⟨.inr hpc, hrsp⟩)), fun e ↦
+    not_lib_stub hlib hstub (by rw [← hpc, e]; exact hfree)⟩
 
 /-- **The guard of the stages before the free, from `StartSafe`'s premises**: while thread `i` stands at a state of
 `BoxInv`, the others keep `R` (`KeepOn`) and the box (`BoxOn`), and the library's state, in `Lg`, owns no byte of the
 box there and just after its step (`BoxNotLib`: the step is not `free`'s). -/
 theorem box_guard {r : Run (arch lib Call Spawn)} {i n M : Nat} {sp box : BitVec 64}
-    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
+    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, k ≤ M → Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
     (hbl : BoxNotLib r i sp box n M) : Guard r i F (boxRel box R) (LgBox Call Lg box) (BoxInv sp) n n M :=
   ⟨boxInv_view sp,
     fun k h1 h2 hIS hq ⟨t, ht, hinv⟩ ↦ ⟨hk k h1 h2 hIS hq, hbo k h1 h2 hq hIS ⟨t, ht, hinv.1⟩⟩,
-    fun k h1 h2 ⟨t, ht, hinv⟩ ↦ ⟨hg k, hbl k h1 h2 (.inl ⟨t, ht, hinv.1⟩)⟩,
-    fun k h1 h2 ⟨t, ht, hinv⟩ ↦ ⟨hg (k + 1), hbl (k + 1) (by omega) (by omega)
+    fun k h1 h2 ⟨t, ht, hinv⟩ ↦ ⟨hg k h2, hbl k h1 h2 (.inl ⟨t, ht, hinv.1⟩)⟩,
+    fun k h1 h2 ⟨t, ht, hinv⟩ ↦ ⟨hg (k + 1) h2, hbl (k + 1) (by omega) (by omega)
       (.inr ⟨by omega, t, by simpa using ht, hinv.1, hinv.2⟩)⟩⟩
 
 variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
@@ -75,7 +82,7 @@ the step at some `m' < M` and stands at the step's end at `m' + 1`, a position w
 library state owns stays mapped. The thread stood where its box is live from `m` to `m'`. -/
 theorem free_upto {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     (htr : ∀ a b c, boxRel box R a b → boxRel box R b c → boxRel box R a c) {M : Nat}
-    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
+    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, k ≤ M → Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
     (hblk : BoxBlock r i sp box B n M)
     (hRo : ∀ g', Lg g' → ∀ d₁ d₂ d₃, R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
@@ -107,10 +114,10 @@ theorem free_upto {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     exact DrainWalk.noReadOn_restart r i n hF hnr hq
   -- while it stands there, the box is a block of the library's state
   have hgB : ∀ k, m ≤ k → k ≤ M → (∀ j, m ≤ j → j < k → ¬ Lift.IS r i j) → Lg (r.s k).lib ∧ B (r.s k).lib box 24 :=
-    fun k h1 h2 hno ↦ ⟨hg k, hblk k (by omega) h2 (hlv k h1 hno) box 24 (List.mem_singleton_self _)⟩
+    fun k h1 h2 hno ↦ ⟨hg k h2, hblk k (by omega) h2 (hlv k h1 hno) box 24 (List.mem_singleton_self _)⟩
   rcases Lift.step_upto3 hsys hsp r i htr m n (R₀ := boxRel box R) (R' := R) (Lg₂ := Lg) (fun _ _ h ↦ h)
       (fun _ _ h ↦ h.1) hS hA (fun _ g' hg₂ ↦ hRo g' hg₂) (M - m) m t
-      (fun k h1 h2 hno ↦ hgB k h1 (by omega) hno) (fun k _ _ _ ↦ hg k)
+      (fun k h1 h2 hno ↦ hgB k h1 (by omega) hno) (fun k h1 h2 _ ↦ hg k (by omega))
       (fun k h1 h2 hno ↦ hgB k h1 (by omega) hno)
       (Nat.le_refl _) hfr DrainWalk.quiet_nil ht htb hr hat hk2 hnr2 with
     ⟨hte, hate, hqM, haM, hrM, hnoM⟩ |
@@ -135,11 +142,11 @@ theorem free_upto {sp box : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
     ⟨⟨⟨by omega, DrainWalk.quiet_restart r i n hF hq hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩,
       Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩, hrd.trans hr1⟩, hq1, fun q hqK hqF ↦ ?_,
     fun q hmR hnoq hqF hm ↦ ?_, fun j h1 h2 ↦ hlv j h1 fun j' h1' h2' ↦ hno' j' h1' (by omega)⟩
-  · rw [h1 q hqF (hno _ (hg _) q hqK)]
+  · rw [h1 q hqF (hno _ (hg _ (by omega)) q hqK)]
     rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
     · rfl
     · exact hK _ _ (hc hlt) q hqK
-  · rw [h1 q hqF (hnoq _ (hg _))]
+  · rw [h1 q hqF (hnoq _ (hg _ (by omega)))]
     rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
     · exact hm
     · exact hmR _ _ (hc hlt) hm

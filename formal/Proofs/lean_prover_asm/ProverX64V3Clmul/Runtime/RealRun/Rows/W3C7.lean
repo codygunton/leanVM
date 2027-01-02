@@ -61,6 +61,7 @@ def layoutOfImagePreP : Premise :=
 def w3C701 : Row := Row.gid {
   id := "C7.01"
   thm := "DeploymentDraft.C7_01.LayoutBody"
+  draft := true
   work := ["C7.01"]
   stops := [entryStop layoutOfCode]
   premises := [
@@ -104,6 +105,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C701Accepted : Row := Row.gid {
   id := "C7.01:accepted"
   thm := "DeploymentDraft.C7_01.AcceptedWitnessExists"
+  draft := true
   work := ["C7.01"]
   stops := [atD "layout" proveCode 69,
     afterD "build" proveCode 118 "layout"]
@@ -141,6 +143,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C702Inputs : Row := Row.gid {
   id := "C7.02:inputs"
   thm := "DeploymentDraft.C7_02.BuildInputs"
+  draft := true
   work := ["C7.02"]
   stops := [atD "layout" proveCode 69,
     afterD "build" proveCode 118 "layout"]
@@ -207,56 +210,15 @@ def w3C702 : Row := Row.gid {
 /-!
 # C7.09
 
-`DeploymentDraft.C7_09.ViewHandoff`. From directive 3748 of `prove_execution` to `prove_balance`'s entry: the views of the layout's columns. The premises are on the state at 3748.
-
-The variables, and how each is read from the record:
-
-- `a : BuildArgs`: a ghost: read from the record where a premise names its words, else chosen.
-- `w : StackWitness`: a ghost: read from the record where a premise names its words, else chosen.
-- `q : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
-- `virtOut : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
-- `virtIn : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
-- `L : Layout`: a ghost: read from the record where a premise names its words, else chosen.
-- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
-- `rt`: the model's runtime: `rt.budget` = 2048 where a bound names it (`W3C7R.budget`), `rt.Inv` free; `Sw`: the workers' stack, free.
-- `S`: all of the thread's stack below RSP at `site` (`buildStack`).
-- `σ`: `Stop.σ` at `site`; `tb`: the thread's `tbs 0`; `cell`: `tbs 0 + addrOf workerIdDtpoffLabel`; `offS`: `SCRATCH`'s `@DTPOFF`.
-- `m : MachineData`: the state at the stop (the one that the checks read).
-
-What the theorem claims besides (not premises; the states are not checked):
-
-- Eventually (step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun x m' => ∃ b, b.L = L ∧ ViewsAt a w q virtOut virtIn b m'.dmem ∧ b.InputsAt m' m'.dmem) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 3748) }
+`ProverX64V3Clmul.Shim.ProveJoin.Rows.ViewHandoff`. From the entry of `prove_execution` to its call of `prove_balance`, on one execution: the views of the layout's columns. The premises are on the state at the entry. Only the places of the code are checked.
 -/
 
 def w3C709 : Row := Row.gid {
   id := "C7.09"
-  thm := "DeploymentDraft.C7_09.ViewHandoff"
+  thm := "ProverX64V3Clmul.Shim.ProveJoin.Rows.ViewHandoff"
   work := ["C7.09"]
-  stops := [atD "site" proveCode 3748]
-  premises := [
-    placedPremise "Placed" proveCode,
-    codeAt (symOf proveCode) "site"] ++ (W3C7R.buildCallsK "BuildCalls" "site").filter (!·.name.startsWith "BuildCalls.lone.") ++ [
-    .notChecked "BuildCalls.lone" "a contract over all states (LoneLib: the C library on a lone claim's thread)",
-    W3C7R.stackK "ViewStack.tables" "site" (2 * max W3C7R.budget 176 + 4704 + 8) "2 * max rt.budget 176 + 4712",
-    W3C7R.stackK "ViewStack.callees" "site" (W3C7R.budget + 240 + 8) "rt.budget + 248"] ++ W3C7R.rtPreK "site" ++ [
-    keyed (dfAt "site" "") "df"] ++
-    W3C7R.imageReadK "ImageRead" "site" ProverAsm.Contract.Prove.EntryImage.layoutImage buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "areas := the frame (rspOf m, 2888)" ++
-    W3C7R.imageReadK "ImageRead#2" "site" formatObjs buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "formatImage = formatObjs; areas := the frame (rspOf m, 2888)" ++ [
-    .notChecked "layout" "needs the ghosts' values (read by their At-checks): a.layout = layoutOf logBytecode logMemory a.layout.rows",
-    .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory a.layout.rows.toList = some L",
-    .notChecked "stack" "needs a check of this clause: stack m = q",
-    .notChecked "KsAt.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap q (8 * w.q.toList.length)",
-    .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem q (flatMap toBytes w.q.toList)",
-    .notChecked "LayoutAt.LBlocksVecAt" "needs layoutAtB: LBlocksVecAt m.dmem (frameAt m 1896) a.layout.push",
-    .notChecked "LayoutAt.LBlocksVecAt#2" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 24) a.layout.pull",
-    .notChecked "LayoutAt.LBlocksVecAt#3" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 48) a.layout.count",
-    .notChecked "LayoutAt.exists" "needs layoutAtB: ∃ p, VecAt m.dmem (off (frameAt m 1896) 72) p a.layout.placements.length ∧ ∀ (i : ℕ) (h : i < a.layout.plac…",
-    .notChecked "LayoutAt.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 96) a.layout.shape.mu",
-    .notChecked "LayoutAt.UsizeAt#2" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 104) a.layout.shape.nLanes",
-    .notChecked "LayoutAt.Words6At" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 112) a.layout.taus",
-    .notChecked "LayoutAt.Words6At#2" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 160) a.layout.rows",
-    .notChecked "forall" "needs ksAtB: ∀ j < w.words.size, ∃ p, VecAt m.dmem (off virtOut (24 * j)) p (w.words.getD j #[]).size ∧ KsAt m.dmem p (w…",
-    .notChecked "forall#2" "needs ksAtB: ∀ j < w.inputs.size, ∃ p, VecAt m.dmem (off virtIn (24 * j)) p (w.inputs.getD j #[]).size ∧ KsAt m.dmem p (…"] }
+  stops := [atD "site" proveCode 0]
+  premises := W3C7R.fromExecutionK "site" }
 
 end
 

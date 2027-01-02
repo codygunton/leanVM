@@ -135,7 +135,7 @@ def readyB [Kraken.Labels] (s0 s : Stop) : List (String × Bool) :=
     ("rbx", s.reg .rbx == (Kraken.label! "syscall").toBitVec),
     ("rbp", s.reg .rbp == (Kraken.label! "__errno_location").toBitVec), ("df", dfB s),
     ("w16", wordAtB s (s0.reg .rsp - 376#64 + 16#64) 8 (tb + addrOf currentDtpoffLabel).toNat),
-    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num))]
+    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num % 2 ^ 64))]
 
 end
 
@@ -175,13 +175,28 @@ def startStops (nth : Nat) : List StopReq :=
 /-- `StartMid.entry`'s facts at the entry `s` (its `pc` the stop's, RDI the box by `boxOf`), each with its name. -/
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
   [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
+    ("StartBox.dpMapped", mappedAtB s (dpOf s) 56), ("StartBox.dpNoWrap", decide ((dpOf s).toNat + 56 ≤ 2 ^ 64)),
     ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
-    ("startRtSyms", startRtSymsR.all (slotBoundB s)), ("StartStack", startStackB s), ("StartTls", startTlsB s),
-    ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
+    ("startRtSyms", startRtSymsR.all (slotBoundB s)),
+    ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&
+      mappedAtB s (addrOf startVtableLabel) 32 && decide ((addrOf startVtableLabel).toNat + 32 ≤ 2 ^ 64)),
+    ("StartStack", startStackB s), ("StartTls", startTlsB s),
+    ("StartHandle", startHandleB s), ("tpNonzero", tpOf s != 0), ("StartRecord", startRecordB s),
+    ("poolNoWrap", decide ((poolOf s + BitVec.ofNat 64 poolWorkers).toNat + 16 ≤ 2 ^ 64)),
+    ("recordNoWrap",
+      decide ((wpOf s + BitVec.ofNat 64 (workerBytes * numOf s + workerThread)).toNat + 12 ≤ 2 ^ 64)),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
-    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
+    ("dtorsFn", mappedAtB s (addrOf dtorsKeyLabel + 8#64) 8),
+    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)),
+    ("vtNoWrap", decide ((addrOf handleVtableLabel + 32#64).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
+
+/-- **`StackGotApart`** (an internal premise of `start_safe`, no premise of the statement): the runtime's GOT slots
+(`runtimeSyms`) each apart from the stack's region below RSP. -/
+def stackGotApartB [Kraken.Labels] (s : Stop) : Bool :=
+  let sp := s.reg .rsp; let D := startFramesR + startBudget; let lo := (sp - BitVec.ofNat 64 D).toNat
+  runtimeSyms.all fun l ↦ (gotAddr l).toNat + 8 ≤ lo || lo + (D + 8) ≤ (gotAddr l).toNat
 
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
@@ -252,20 +267,26 @@ def blocksApartR : List (List (BitVec 64 × Nat)) → Bool
 def wordsBlocksB [Kraken.Labels] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
 
 /-- `StartImage`'s regions: the GOT slots of `threadSyms` and `startRtSyms`, the worker closure's vtable, the handle
-closure's slot and the `tls_index`es. -/
+closure's slot, the `tls_index`es and `DTORS`' destructor word. -/
 def startImageR [Kraken.Labels] : List (BitVec 64 × Nat) :=
   threadSyms.map (fun l ↦ (gotAddr l, 8)) ++
     startRtSymsR.map (fun l ↦ (gotAddr l, 8)) ++
     [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
-    threadTlsIndexes.map (fun l ↦ (addrOf l, 16))
+    threadTlsIndexes.map (fun l ↦ (addrOf l, 16)) ++ [(addrOf dtorsKeyLabel + 8#64, 8)]
 
-/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes apart from the closure's data, the
-workers' array, the name's copied bytes and the image's words (`startImageR`). -/
+/-- A region apart from the box's 24 bytes at `b`, neither wrapping. -/
+def boxApartR (b : BitVec 64) (r : BitVec 64 × Nat) : Bool :=
+  decide (r.1.toNat + r.2 ≤ 2 ^ 64) && (decide (r.1.toNat + r.2 ≤ b.toNat) || decide (b.toNat + 24 ≤ r.1.toNat))
+
+/-- The regions `StartBoxApart` keeps the box apart from: the closure's data, the workers' array, the name's copied
+bytes and the image's words (`startImageR`). -/
+def boxOthersR [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  [(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR
+
+/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes, not wrapping, apart from each of
+`boxOthersR`. It gives the premise (`boxApart_of`, `RealRun/C12_09StartOf.lean`). -/
 def boxApartB [Kraken.Labels] (s : Stop) : Bool :=
-  let b := (boxOf s).toNat
-  let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ b || b + 24 ≤ a.toNat
-  ([(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR).all
-    apart
+  decide ((boxOf s).toNat + 24 ≤ 2 ^ 64) && (boxOthersR s).all (boxApartR (boxOf s))
 
 /-- **`StartWordsApart.reads`**: each stored region the record fixes apart from the box, the closure's data, the
 workers' array, the name's copied bytes and the image's words (`DTORS` among them). -/
@@ -288,8 +309,8 @@ def startChecks (e g : String) : List Premise :=
     { atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
       (fun _ s ↦ s!"tp {(tpOf s).toNat}")
       "L free: the regions the record fixes, the image's words and L's blocks not checked" with proved := false },
-    { atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
-      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes" with proved := false },
+    atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
+      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes (boxApart_of)",
     { atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
       (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)" with proved := false },
     { atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)
@@ -302,6 +323,9 @@ def startChecks (e g : String) : List Premise :=
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
       (fun h _ ↦ letI : Host := h; s!"DTORS {(addrOf dtorsKeyLabel).toNat}") "std's DTORS key",
+    atHost e "+ StackGotApart: the runtime's GOT slots apart from the stack's region (start_safe's premise)"
+      (fun h s ↦ letI : Host := h; stackGotApartB s) (fun _ s ↦ s!"sp {(s.reg .rsp).toNat}")
+      "runtimeSyms' slots at their labels",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
       check := fun c ↦ c.at e fun s0 ↦ c.at g fun s ↦ c.onHost fun h ↦ letI : Host := h
         let r := readyB s0 s
@@ -315,11 +339,13 @@ def rowC12_09Start : Row where
   premises := [
       .notChecked "ThreadsAt.forall" "a statement on the model: the threads of every state that the run reaches",
       .notChecked "ThreadsAt.forall#2" "free: L (the layout's stacks)",
+      .notChecked "ThreadsAt.LayoutApart" "free: L (the threads' regions apart: blocks, errno words, rseq areas, stacks, records), discharged at the pool's setup",
+      .notChecked "ThreadsAt.TlsIn" "free: L (each block holds the program's thread-locals: at the recorded host, a block of the PT_TLS size 160 by dtpoffIn_recorded)",
       .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
+      .notChecked "SpawnOk" "a statement on the model: every spawn of the library (pthread_create), trusted of glibc",
       .notChecked "s" "a statement on the model: the run's first state",
       .notChecked "forall" "free: Lg",
-      .notChecked "le" "a statement on the model: the moments n and M",
       .notChecked "StartHyp.refl" "free: R (the rely), discharged at the pool's setup",
       .notChecked "StartHyp.trans" "free: R (the rely), discharged at the pool's setup",
       .notChecked "StartHyp.keep" "free: R (the rely), discharged at the pool's setup",
@@ -329,11 +355,13 @@ def rowC12_09Start : Row where
       .notChecked "StartHyp.mapped" "free: R (the rely), discharged at the pool's setup",
       .notChecked "forall#2" "free: F (apart from the start's writes)",
       .notChecked "StartStackIn" "free: L (the layout's stacks), discharged at the pool's setup",
-      .notChecked "StartTlsIn" "free: L (the layout's blocks of thread-local storage), discharged at the pool's setup",
+      .byTheorem "StartTlsFit" "ProverAsm.P03.Recorded.startTlsFit_recorded" "a fact of the program's labels, at the recorded host" [],
       .notChecked "thr" "a statement on the model: the thread's slot in the system's state",
       .notChecked "mode" "a statement on the model: the thread's mode",
+      .notChecked "forall#3" "a statement on the model: no thread at a stop before M (StartSafe's window)",
+      .notChecked "forall#4" "a statement on the model: the start not ended before M (StartSafe's window)",
       .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run",
-      .notChecked "le#2" "free: o (the other threads' references at n, at most x0)",
+      .notChecked "le" "free: o (the other threads' references at 0, at most x0)",
       .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup",
       .notChecked "BoxOn" "a statement on the model: the other threads' moves on the live box, discharged at the pool's setup",
       .notChecked "BoxNotLib" "a statement on the model: the library's bytes while the box is live, discharged at the pool's setup"] ++

@@ -142,6 +142,18 @@ def dispatchOffParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (Stri
       (s!"DispatchOff.vt {v.1}", decide (T < 2) || (offOwnB R s r && offStackB s S [r] && regionsApartB [r] (s.scratches.regions T) &&
         apartB r.1 r.2 (s.reg .r8) 32 && regionsApartB [r] (poolRanges s) && regionsApartB [r] (lateRanges R s)))
 
+/-- The ghosts `b` and `w` of `keepArgs m0 msg b w buf`: `2^(N - b)` rows a window, from row `2^(N - b) · (w - 1)`. -/
+def keepB (a : TfArgs) : Nat := a.N - Nat.log2 a.rows
+def keepW (a : TfArgs) : Nat := (if a.rows = 0 then 0 else a.firstRow / a.rows) + 1
+
+/-- What `keepArgs m0 msg b w buf` fixes of the entry's arguments: the window at `320`, the source at `240` and the sink's data at `296` of one frame, the sink's vtable, and the window's rows for `b`, `w`. -/
+def keepParts [Kraken.Labels] (s : Stop) : List (String × Bool) :=
+  let a := tfArgs s
+  [ ("the window, RDX = R8 + 80", decide (a.win = a.src + 80#64)), ("the sink's data, R9 = R8 + 56", decide (s.reg .r9 = a.src + 56#64)),
+    ("the sink's vtable", decide (a.vt = addrOf ProverAsm.Statement.Commit.X64.commitSinkVtableLabel)),
+    ("windowRows = 2^(N - b), b ≤ 1", decide (a.rows = 2 ^ (a.N - keepB a) ∧ keepB a ≤ 1)),
+    ("0 < w ≤ 2^b, firstRow = windowRows * (w - 1)", decide (0 < keepW a ∧ keepW a ≤ 2 ^ keepB a ∧ a.firstRow = a.rows * (keepW a - 1))) ]
+
 /-- The state clauses of `TransformPre`'s `∃ ev tb, …` but `SinkAdmissible`, `ev` and `tb` the table's buffers in memory. -/
 def tfPreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
   let a := tfArgs s; let T := s.threadCount; let rs := tfRegions s a; let ts := tableRegions transformTables
@@ -194,7 +206,7 @@ def transformEntry (e : String) (S : Nat := tfS) : List Premise :=
     .notChecked "Entry.sink" "free: c.j, c.J, c.H (the sink's job, its bytes and heap): SinkOff is InTaskOff, whose slot and inTask clauses speak of them",
     .notChecked "Entry.pre.pre.exists"
       "a contract over all states: the clause has SinkAdmissible, a contract on the sink's code with the free job c.j; its state clauses are the + line",
-    partsPremise "+ Entry.pre.pre.exists: the state clauses of TransformPre's ∃ ev tb, but SinkAdmissible" e (fun h R s ↦ letI : Host := h; tfPreParts R s S)
+    Premise.onRecords <| partsPremise "+ Entry.pre.pre.exists: the state clauses of TransformPre's ∃ ev tb (left out: SinkAdmissible, the sink's entry in its vtable slot, and the clauses on J and H)" e (fun h R s ↦ letI : Host := h; tfPreParts R s S)
       s!"S = {S}; ev, tb: the table's buffers at rsi + 8 and rsi + 32" ]
 
 end

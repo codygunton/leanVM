@@ -24,7 +24,7 @@ open LeanVM.Parameters (E)
 public section
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- **A block cut's words miss a frame range** `[lo, hi)` that their frame offsets avoid. -/
 theorem Ok.bwordsOff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
@@ -87,9 +87,9 @@ theorem z0_lt' (hx : Ok x) {t ci : Nat} (htl : t < x.y.tasks.length) (hci : ci <
   z0_lt (by have := (R.task hx.reads0 htl).2.2.1; rwa [← task_eq htl] at this) hci
 
 /-- **After the products of sixteen**: the fours' padding, then `ones4`. -/
-theorem prod2_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem prod2_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually ρ.tr (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -102,7 +102,7 @@ theorem prod2_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
   have hlen := lenOf_le x.y t
   have hlive : liveB x.y t ci j ≤ lenOf x.y t := liveB_le
   have hf : fsz = 64752 := rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wProd2 ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC') (cuts := cuts) (jt := jumpTable code) wProd2 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no padding: `len / 4 = live / 4`
     have heq : lenOf x.y t / 4 = liveB x.y t ci j / 4 := by
@@ -157,9 +157,9 @@ theorem prod2_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
     have h33' : g' 33 = BitVec.ofNat 64 (lenOf x.y t) := (hkeep 33 (by decide)).trans f33
     have hin1 := hx.inputsAt hA' rfl rfl fun _ h ↦ h
     have hr1' : x.y.ReadsAt st1.data.dmem := hx.reads hin1
-    refine (hx.padRun hp pad4_ok pad4_walk hA' rfl rfl (so := 3264) (o := 24 * (liveB x.y t ci j / 4))
+    refine (hx.padRun hρ hp pad4_ok pad4_walk hA' rfl rfl (so := 3264) (o := 24 * (liveB x.y t ci j / 4))
       (E := 24 * (lenOf x.y t / 4)) rfl ?_ ?_ ?_ (by omega) (by omega) (by omega) hr1' hA'.kept
-      fun st2 hpc2 hbytes hso hk hkr hdf2 ↦ ?_).mono fun st2 h ↦ ⟨g', h, hkeep⟩
+      fun st2 hpc2 hbytes hso hk hkr hdf2 ↦ ?_).monoR fun st2 h ↦ ⟨g', h, hkeep⟩
     · rw [hA'.m.regs .rsp (.ptr 0 8) rfl]
       show (pad4.envAt k g' st1.data).base 0 + BitVec.ofInt 64 8 = _
       rw [base_of (c := pad4) (j := 17) (n := fsz + 8) rfl, h17']; rfl
@@ -212,9 +212,9 @@ omit [Host] in
 theorem ones16_labels : ∀ p ∈ ones16.labels, pad16.labels.lookup p.1 = some p.2 := by decide
 
 /-- **After the fours' padding**: the sixteens' padding, then `ones16`. -/
-theorem ones16_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem ones16_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH ones4 (Po4 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually ρ.tr (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -227,7 +227,7 @@ theorem ones16_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st
   have hlen := lenOf_le x.y t
   have hlive : liveB x.y t ci j ≤ lenOf x.y t := liveB_le
   have hf : fsz = 64752 := rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOnes4 ⟨trivial, trivial, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC') (cuts := cuts) (jt := jumpTable code) wOnes4 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no padding: `len / 4 = live / 4`
     have heq : lenOf x.y t / 16 = liveB x.y t ci j / 16 := by
@@ -282,9 +282,9 @@ theorem ones16_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st
     have h33' : g' 33 = BitVec.ofNat 64 (lenOf x.y t) := (hkeep 33 (by decide)).trans f33
     have hin1 := hx.inputsAt hA' rfl rfl fun _ h ↦ h
     have hr1' : x.y.ReadsAt st1.data.dmem := hx.reads hin1
-    refine (hx.padRun hp pad16_ok pad16_walk hA' rfl rfl (so := 192) (o := 24 * (liveB x.y t ci j / 16))
+    refine (hx.padRun hρ hp pad16_ok pad16_walk hA' rfl rfl (so := 192) (o := 24 * (liveB x.y t ci j / 16))
       (E := 24 * (lenOf x.y t / 16)) rfl ?_ ?_ ?_ (by omega) (by omega) (by omega) hr1' hA'.kept
-      fun st2 hpc2 hbytes hso hk hkr hdf2 ↦ ?_).mono fun st2 h ↦ ⟨g', h, hkeep⟩
+      fun st2 hpc2 hbytes hso hk hkr hdf2 ↦ ?_).monoR fun st2 h ↦ ⟨g', h, hkeep⟩
     · rw [hA'.m.regs .rsp (.ptr 0 8) rfl]
       show (pad16.envAt k g' st1.data).base 0 + BitVec.ofInt 64 8 = _
       rw [base_of (c := pad16) (j := 17) (n := fsz + 8) rfl, h17']; rfl
