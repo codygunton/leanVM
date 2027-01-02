@@ -138,8 +138,9 @@ x86 side:
      ends at the thread's own state where `AllocCall`'s `back` applies (CallBack, NewBlock or null; EAX 0 or
      LibAbort); `go_malloc` applies `back` with `short` asked only at a null answer. Named premises: `hnot` (no
      library state in order owns a claim byte), `herr`/`hgot` (errno word, GOT), `hhole` (the view maps no hole byte),
-     `hsz` (a handed block: `n < 2^61`, from Handed's `n < 2^56` on rebuild2-secs, and `p + n < 2^64`, NO source
-     yet), `malloc ≠ posix_memalign` labels.
+     `hsz` (a handed block ends below `2^64`: since the merge of main `Handed` gives `n < 2^56`, `p ≠ 0` and
+     `NoWrap` (an end at most `2^64`); the strict end comes with HANDED-END, Main's next trusted landing: keep `hsz`
+     named until then), `malloc ≠ posix_memalign` labels.
    - `ClaimRun.lean`: **`claimsB_of`**: `Gen.Claims` with `Prog c tb k l m H := ∃ bs, InWords bs ⊆ H ∧ ClaimProg ..
      bs` (data and rely per held blocks), a segment's move by `prog_step` (`hseg`: held bytes kept), a call's move
      resetting the run's state to the thread's own (`hcallRun`: the next segment's run; `hcallH`: the held bytes),
@@ -165,9 +166,13 @@ x86 side:
    old `∃ bs, InWords bs ⊆ H ∧ ClaimProg .. (Qc .. short bs)`; every one-step hypothesis takes `short`, `hcallRun`
    gets `C.nul s l → short`; at a step the two runs' held bytes are joined. So a stop in the true run is `stop True`
    with the flag up, in the false run `stop False`: `stop short` with `short → fl` either way.
-   **Glue (landed):** `moves_calloc`/`go_calloc`, `moves_memalign`/`go_memalign` (new named premise `hnz`: a block
-   handed out is not at `0`, `Handed` does not say it; no source), `callBack_of` over any named writes (`Wn`, `X`).
-   `WinInst` has the field `live : Gen.LiveCls A C Prog Lg Bk` (new parameter `Bk`, the allocator's `B`), owed: not
+   **Glue (landed):** `moves_calloc`/`go_calloc`, `moves_memalign`/`go_memalign` (the block not at `0`: `Handed`
+   since the merge), `callBack_of` over any named writes (`Wn`, `X`). Since the merge `AllocCall`'s null arms carry
+   `Host.refuses`, so `go_malloc`/`go_calloc`/`go_memalign` take `href` (null → `Host.refuses`) beside `hshort`. At
+   `Host.because short` it is `hshort` by `rfl` (`refuses := short`). Tying it takes more than one step:
+   `ClaimCall.alloc` at `@AllocCall (Host.because short)`, and the AllocGo conversions (`claimGo_of_allocGo`) from
+   walks at that host (lane B's `EachCause`). Both are owed.
+   `WinInst` has the field `live : Gen.LiveCls A x64Rd C Prog Lg Bk` (new parameter `Bk`, the allocator's `B`), owed: not
    one step (every library call at a phase: `AllocCallIn.others`, `LiveKept`, the futex and start calls).
    Next: `moves_free`/`moves_realloc` (need premises: the freed block live, `B g b.1 b.2`, from `others_keep_live`;
    the held blocks apart, for `CallBack .. (bs.erase b)`); the PLT jump before `moves_tls`; a stop state has no move
@@ -570,7 +575,33 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `claimsB_of`'s `Ow` facts (hOwW, hOwT, hOwSeg, hcallH) | owed by: the concrete Cls of a claim running a word |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
+## U5 and N4 (review; open, PoolInv18's scoping)
+
+- **U5 (approved: `Claims.frame` and `claimsB_of`'s `hrel` get read-only agreement).** Plan: a premise
+  `Agree R (C.ro) m m'` in `Claims.frame` and `hrel`, and a sixth part of `PvK`, `Agree R C.ro (S'.view j) (S.view
+  j)`. `PvK0.withSh` takes it, given at Keep's three `withSh` by a new `HeldOk.ro_agree`: both states' `HeldOk.ro`
+  (memory holds `rv`, no buffer names the byte), via `byte_sview` and `lv_off`. `Flush`/`Next` pass that part. The
+  work is in the mover's two uses (`PubMove` 163, the claim's start; `PubClaim` 125, a claim step). There the frame
+  runs from `A.view (S.view A i) es` to `S'.view A i`. `sd_viewX` needs "no entry landing at once names a read-only
+  byte". `Classified.nowRo` says it only of `roF`, and `CStep` bounds no untracked byte. So either `nowRo` and
+  `CStep` gain `ro` (a Gen change: ask first), or the value is read off the new `HeldOk` after the move. That second
+  route goes through `S'.mem` (a landed entry's value) and `S'.buf i` (no entry names the byte). About 100 lines.
+- **N4.** To drop `Top.lean`'s import of `Pool.WindowThm`, two statement modules are needed:
+  - `Pool/SiteStmt.lean`: SiteForm's statement part, moved (SiteForm imports it). It holds `SiteRow` to
+    `SiteRow.kit_of`, `JobBytes`, `PoolAtOpen` and `SiteAtOpen`, and imports only their definition files:
+    `ProverAsm/Runtime/OpenCheck`, `QuietKit`, `OpenSat`, `ClaimIn` (`DispatchAt`), `BarFix`, `X64/Decoder/Disp`
+    (`dispOf`), and where `PoolThere`, `TlsScratch`, `OffRt`, `CounterRoom`, `DrainPre`, `instrNear` and
+    `OpeningShape` live.
+  - `Pool/WindowStmt.lean`: WindowThm's statement part, moved (WindowThm imports it). It holds `WinCode`,
+    `WinLib`, `SiteClaims`, `tailMem`, `TailTo`, `AtomicAt`, `LibOffAt`, `atomic_of`, `libOff_of`, `NotOut` and
+    `ClaimsPost`, on `SiteStmt` and `BetweenRun`.
+  - Inv's other direct imports of `Pool.*` (`Loads`, `Store`, `Live`, `Mapped`) need a check after the cut.
+  - `Pool.StartAt` and `Pool.Phase0` are imported by nothing (the review): delete them when Main says so.
+
 ## Measured
+
+`Inv/`: 13,638 lines (after the merge of main, U1-U4, N1, N2); `EDGES.md` 0 edges without an arm, `LOADS.md` 0 loads
+in no class (both scripts read Kraken's new `seg` field).
 
 `Inv/`: 13,403 lines (after the start ghost's Gen part with `St` abstract, +467); `EDGES.md` 0 edges without an arm,
 `LOADS.md` 0 loads in no class.
