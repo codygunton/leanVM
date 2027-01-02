@@ -149,7 +149,7 @@ end
 /-! ## A waiting table has no state -/
 
 /-- Every table of at most `f` variables has none. -/
-private theorem none_at {a : TableArgs} : ∀ {r : Nat}, r ≤ a.n → ∀ {sp sp' : Sponge} {d : Driver} {bytes : List UInt8}, transcriptRun (driverAt a r) sp = some (d, sp', bytes) → ∀ t ∈ d.tables, t.tau ≤ a.n - r → t.state = none
+theorem none_at {a : TableArgs} : ∀ {r : Nat}, r ≤ a.n → ∀ {sp sp' : Sponge} {d : Driver} {bytes : List UInt8}, transcriptRun (driverAt a r) sp = some (d, sp', bytes) → ∀ t ∈ d.tables, t.tau ≤ a.n - r → t.state = none
   | 0, _, _, _, _, _, h, t, ht, _ => by
     simp only [driverAt, transcriptRun, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, -, -⟩ := h
