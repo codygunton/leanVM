@@ -309,7 +309,7 @@ omit [Host] in
 theorem unit_bit : ∀ i < 192, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (UnOp.apply .trunc .W32 (BitVec.ofNat 64 i)) = 1#64 <<< (i % 64) := by decide +kernel
 
 /-- The regions and the variables of a column. -/
-abbrev pwE [Host] (c : LCall) (d : MachineData) (q : BitVec 64) (x z : F192) (i : Nat) : Env := VEnv d c.dc [(q + BitVec.ofNat 64 (48 * i), 48)] [] (vals [x.c0, x.c1, 0, z.c0, z.c1, z.c2])
+abbrev pwE (c : LCall) (d : MachineData) (q : BitVec 64) (x z : F192) (i : Nat) : Env := VEnv d c.dc [(q + BitVec.ofNat 64 (48 * i), 48)] [] (vals [x.c0, x.c1, 0, z.c0, z.c1, z.c2])
 
 /-- The words of a new column. -/
 theorem pw_words (hi : i < 192) (W : Went k c lines bl sp' pf' pv σc (pwE c st.data q (pw z i) z i) (toPwA (i / 64)) st st') (rax : reg st.data .rax = BitVec.ofNat 64 i) (rdx : reg st.data .rdx = (pw z i).c2) :

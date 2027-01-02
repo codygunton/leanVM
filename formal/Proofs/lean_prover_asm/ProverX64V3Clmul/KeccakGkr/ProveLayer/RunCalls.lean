@@ -173,7 +173,7 @@ variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region
 theorem LRun.mallocA (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
-      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax)) → Eventually (step1 Host.exe) R st') :
+      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax)) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
   have hrun := hmal σc st.data ⟨hpre, by omega, hcr⟩
@@ -182,7 +182,7 @@ theorem LRun.mallocA (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry 
   have h3 := Skip.saved_own hpost
   obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi (Skip.Frame.of_post hpost hh) h2 h4 (h3.1 .rbp rfl) (List.mem_singleton_self _) fun q hq ↦ .inl hq
   rw [hn] at ha
-  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (ha.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
+  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (ha.imp (fun h ↦ ⟨h.1, a2 h.2.1, h.2.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
 
 /-- **A call of `malloc`** of `n` bytes. -/
 theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)

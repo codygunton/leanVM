@@ -163,7 +163,7 @@ theorem FoldAt.wide (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt 
   · obtain ⟨σ1, a1⟩ := N1.at_
     refine walkO hp he a1 0 (fx := []) [] [] (nw := 0) panRun (by decide) rfl nil_ob nil_ob .nil nil_ob ⟨N1.rax, trivial⟩ trivial trivial trivial trivial fun T hT s2 W2 b2 E2 ↦ ?_
     obtain rfl := List.mem_singleton.mp hT
-    exact refuse hp he (i := 10592) ⟨b2, W2.stop⟩ pa0Run call_3956 rfl N1.null a1.pc W2.reach
+    exact refuse hp he (i := 10592) ⟨b2, W2.stop⟩ pa0Run call_3956 rfl N1.null a1.pc W2.reach N1.why
   obtain ⟨σ1, a1⟩ := N1.at_
   generalize hW : reg s1.data .rax = wi at *
   have E1 := N1.eff ((w, 384) :: mBl a P B V C) fun _ h ↦ .inl h
@@ -298,7 +298,7 @@ theorem FoldAt.images (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
       rw [raxZ_ev, show (oE _ (a.call rt S m0) _ _ _ _).regs .rax = _ from N4.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10599) ⟨b5, W5.stop⟩ pd0Run call_4011 rfl N4.null a4.pc W5.reach
+      exact refuse hp he (i := 10599) ⟨b5, W5.stop⟩ pd0Run call_4011 rfl N4.null a4.pc W5.reach N4.why
   obtain ⟨σ4, a4⟩ := N4.at_
   generalize hR : reg s4.data .rax = rd at *
   have E4 := N4.eff ((wi, 8192) :: (w, 384) :: mBl a P B V C) fun _ h ↦ .inl h

@@ -205,7 +205,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
       mem_of_allOf hcs hc
     have h0 : reg st2.data .rax = 0 := by rw [and64_self'] at h1; simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
     exact .done _ (.inl (layer_lib (i := 2699) (l := "calloc@GOTPCREL") (by decide) rfl q1 hpc1.1 hpc1.2 q2 hpc2 (L2.rsp.trans (by rw [H1.ls.rsp, BitVec.add_assoc]; rfl)) h0 q3
-      (.inl ⟨hpc3.1, by rw [show reg st3.data .rdi = 8#64 from hm3.regs .rdi _ hdi3]; decide⟩)))
+      (.inl ⟨hpc3.1, by rw [show reg st3.data .rdi = 8#64 from hm3.regs .rdi _ hdi3]; decide, (hres.resolve_right fun h ↦ h.1 h0).2⟩)))
   · have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .r12) (reg st2.data .r12)) (BitVec.ofNat 64 0) = true :=
       mem_of_allOf hcs hc
     rw [hr2s .r12 (by simp), h12, and64_self', ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide), decide_eq_true_eq] at h1
@@ -216,7 +216,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
       mem_of_allOf hcs hc
     rw [h0] at h1
     exact absurd h1 (by decide)
-  obtain ⟨hlv, hz, hQo⟩ := hres.resolve_left hax
+  obtain ⟨-, hlv, hz, hQo⟩ := hres.resolve_left fun h ↦ hax h.1
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwfB hme
   have H3 : Hp c 16 X (mBlocks pl 0 T ++ [(p, 128 * T)]) [(0, 16), (176, 184), (11472, 11504)] st.data σ2 st3.data :=
     ⟨L2.same (r' := 16) (hm3.regs .rsp _ hsp3) (hm3.df.trans L2.df) ((hm3.regs .rbp _ (keepR_rbp hkr3)).trans rfl) hd3,

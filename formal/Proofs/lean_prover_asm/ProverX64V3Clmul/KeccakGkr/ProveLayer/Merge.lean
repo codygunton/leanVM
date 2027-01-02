@@ -672,6 +672,7 @@ theorem merge_full (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hfree
   | _, 0, v => v
   | i, f + 1, v => mTotal pl tv (i + 1) f (if (pl i).isSome then xorT v (tv i) else v)
 
+omit [Host] in
 theorem cmp_eq64 (a b : BitVec 64) : CmpOp.apply .eq .W64 a b = decide (a = b) := by
   have := ProverX64V3Clmul.Trace.eq_apply a.isLt b.isLt
   rw [BitVec.ofNat_toNat, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq] at this

@@ -102,7 +102,7 @@ theorem table_nw (he : LEntry c) {t : Label × List UInt8} (ht : t ∈ proveImag
 
 /-- **Closure1's constants along the run.** -/
 theorem skip_consts (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) : SkipConstsAt d.dmem := by
-  refine ⟨fun n hn ↦ ⟨table_bytes he hf h (skip_image.1 n hn).1, table_nw he (skip_image.1 n hn).1, fun h32 ↦ he.link.align _ ((skip_image.1 n hn).2 h32)⟩, fun t ht j hj ↦ ?_, fun t ht ↦ ?_⟩
+  refine ⟨fun n hn ↦ ⟨table_bytes he hf h (skip_image.1 n hn).1, (table_nw he (skip_image.1 n hn).1 :), fun h32 ↦ (he.link.align _ ((skip_image.1 n hn).2 h32) :)⟩, fun t ht j hj ↦ ?_, fun t ht ↦ ?_⟩
   · have hl : j < ((skipJtTargets t).map fun n ↦ ".LSkipClmulSkipBlockClosure1_" ++ toString n).length := by
       rw [List.length_map]; have : (skipJtTargets t).length = 4 := by interval_cases t <;> rfl
       omega
@@ -128,7 +128,7 @@ theorem ro_constB (he : LEntry c) (hf : ImgFree c) (hq : ConstB q) : RoB c q := 
 theorem eval_consts (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) {X : BitVec 64 → Prop} (hX : ∀ q, RoB c q → X q) : EvalConsts X d.dmem := by
   have o1 : (oneLabel, [1, 0, 0, 0]) ∈ proveImageAll.tables := powers_image (List.mem_cons_self ..)
   have o2 : (spillLabel, spillBytes) ∈ proveImageAll.tables := powers_image (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-  exact ⟨fun q hq ↦ hX q (ro_constB he hf (.inl hq)), fun q hq ↦ hX q (ro_constB he hf (.inr (.inl hq))), table_nw he o1, table_nw he o2, table_bytes he hf h o1, table_bytes he hf h o2, he.link.align (spillLabel, 16) skip_image.2.2⟩
+  exact ⟨fun q hq ↦ hX q (ro_constB he hf (.inl hq)), fun q hq ↦ hX q (ro_constB he hf (.inr (.inl hq))), (table_nw he o1 :), (table_nw he o2 :), table_bytes he hf h o1, table_bytes he hf h o2, he.link.align (spillLabel, 16) skip_image.2.2⟩
 
 /-- A word of a table of the linked file along the run. -/
 theorem table_word (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) {l : Label} {bs : List UInt8} {i v : Nat} (hl : (l, bs) ∈ proveImageAll.tables)

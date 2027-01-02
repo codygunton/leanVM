@@ -190,7 +190,7 @@ theorem new_start (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S 
       rw [raxZ_ev, show (oE _ (a.call rt S m0) _ _ _ _).regs .rax = _ from N2.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10568) ⟨b3, W3.stop⟩ nb0Run call_3427 rfl N2.null a2.pc W3.reach
+      exact refuse hp he (i := 10568) ⟨b3, W3.stop⟩ nb0Run call_3427 rfl N2.null a2.pc W3.reach N2.why
   obtain ⟨σ2, a2⟩ := N2.at_
   generalize hW : reg s2.data .rax = W at *
   have E2 := N2.eff (P.blocks a.claim.point.length) fun _ h ↦ .inl h
@@ -221,7 +221,7 @@ theorem new_start (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S 
       rw [raxZ_ev, show (oE _ (a.call rt S m0) _ _ _ _).regs .rax = _ from N4.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10574) ⟨b5, W5.stop⟩ nc0Run call_3434 rfl N4.null a4.pc W5.reach
+      exact refuse hp he (i := 10574) ⟨b5, W5.stop⟩ nc0Run call_3434 rfl N4.null a4.pc W5.reach N4.why
   obtain ⟨σ4, a4⟩ := N4.at_
   generalize hC : reg s4.data .rax = C at *
   have E4 := N4.eff ((W, 38400) :: P.blocks a.claim.point.length) fun _ h ↦ .inl h

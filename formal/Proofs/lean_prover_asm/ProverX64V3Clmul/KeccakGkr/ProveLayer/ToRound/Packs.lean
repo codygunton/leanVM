@@ -143,7 +143,7 @@ theorem SizesAt.packs (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
   · obtain ⟨σ4, a4⟩ := N4.at_
     refine walkO hp he a4 0 (fx := []) [] [] (nw := 0) obnRun (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil (fun _ h ↦ absurd h List.not_mem_nil) ⟨N4.rax, trivial⟩ trivial trivial trivial trivial fun T hT s5 W5 b5 E5 ↦ ?_
     obtain rfl := List.mem_singleton.mp hT
-    exact refuse hp he (i := 10612) ⟨b5, W5.stop⟩ ob0Run call_3720 rfl N4.null a4.pc W5.reach
+    exact refuse hp he (i := 10612) ⟨b5, W5.stop⟩ ob0Run call_3720 rfl N4.null a4.pc W5.reach N4.why
   obtain ⟨σ4, a4⟩ := N4.at_
   generalize hW : reg s4.data .rax = w at *
   have E4 := N4.eff ((u, 384) :: mBl a P B V C) fun _ h ↦ .inl h

@@ -512,7 +512,7 @@ theorem SlotCut.siteJob {kA : Nat} (hpF : NativeRustcX64.Placed ProverSumsClosur
   have hjob : ∀ n, (⟨(foldSE a i m0 ch tw eb).env, addrOf ProveLayer.foldK.vt, n, Host.addrOf (kF + 0)⟩ : Job) = ProveLayer.foldK.job (a.call rt S m0).dc n := fun n ↦ by
     unfold DispSite.job
     rw [show Kraken.label! ProveLayer.foldK.tramp = Host.addrOf (kF + 0) from hpF.label rfl, show (foldSE a i m0 ch tw eb).env = ProveLayer.foldK.e (a.call rt S m0).dc from lf_eq (a.call rt S m0) 1120]
-  refine ⟨?_, fun e hg ↦ (hI hg).mem.ok (.inl rfl), ⟨fun _ ↦ 2, fun e hg ↦ ?_⟩, fun _ h ↦ .inl h, fun q hq ↦ ?_, fun w hw q hq ↦ .inl (ok0.line_slots hw hq), fun cl q hcl hq ↦ ?_, fun q hq ↦ ⟨.inr hq, hB hq⟩, ?_⟩
+  refine ⟨?_, fun e hg ↦ (hI hg).mem.ok (.inl rfl), ⟨fun _ ↦ 2, fun e hg ↦ ?_⟩, fun e hg ↦ ?_, fun _ h ↦ .inl h, fun q hq ↦ ?_, fun w hw q hq ↦ .inl (ok0.line_slots hw hq), fun cl q hcl hq ↦ ?_, fun q hq ↦ ⟨.inr hq, hB hq⟩, ?_⟩
   · obtain ⟨g1, g2, g3⟩ := new_room (ch := ch) he hc hi hR
     obtain ⟨hlive, -⟩ := hc.foldRoom hi ch hR
     have t1 := (tasks_le hlive (hc.foldLay hi ch).pow).1
@@ -525,15 +525,15 @@ theorem SlotCut.siteJob {kA : Nat} (hpF : NativeRustcX64.Placed ProverSumsClosur
     unfold PassRun passJob at this
     rw [hjob] at this
     exact this
+  · obtain ⟨stop, hC, hr⟩ := fold_each fold_runs (tbs := a.X.tbs) (cell := a.X.cell) (vt := addrOf ProveLayer.foldK.vt) hpF hpA (fun _ h ↦ h) (hI hg)
+    exact ⟨stop, hC, fun short ↦ ⟨fun _ ↦ 2, by rw [← hjob]; exact hr short⟩⟩
   · rcases hq with hq | hq
     · exact foldAt_site hz (foldRd_at he F.free hR.sizes.2 hq)
     · exact .inr (.inl (hB hq))
   · rcases hq with hq | ⟨t, _, ht, hq⟩
     · exact .inl (ok0.line_slots hcl.2.2 hq)
     · exact .inr (ok0.taskOut_dst (Nat.lt_of_lt_of_le ht hcl.2.1) hq)
-  · intro s hs s' h
-    obtain rfl := List.mem_singleton.mp hs
-    exact .inr h
+  · exact foldCalls_exits
 
 /-- **The head of the site.** -/
 theorem SlotCut.head {k : Nat} (he : LEntry (a.call rt S m0)) (F : PassFile (a.call rt S m0)) (H : SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 7094))

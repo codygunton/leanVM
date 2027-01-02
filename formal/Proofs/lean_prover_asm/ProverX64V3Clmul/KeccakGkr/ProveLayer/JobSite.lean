@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SiteEnd
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FoldsInl
 public import ProverX64V3Clmul.KeccakGkr.Layer.Slot
+public import ProverAsm.Runtime.X64.CauseDispatch
 
 /-!
 # A dispatch of `prove_layer` whose claims fill their workers' slots (x86-64)
@@ -64,6 +65,11 @@ structure SiteLib [Host] (c : LCall) (S : Nat) : Prop where
 def SiteG [Host] (K : DispSite) (c : LCall) (bl : List Region) (x : BitVec 64) : Prop :=
   (∃ o, 16 ≤ o ∧ o < 74480 ∧ (∀ s ∈ K.slots, o < s.1 ∨ s.1 + s.2.1 ≤ o) ∧ x = c.l + BitVec.ofNat 64 o) ∨ Ours c bl x ∨ RoB c x
 
+/-- The claims' walk on slots for each cause of a refused request, with some number of segments. -/
+abbrev EachRun [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64) (J : BitVec 64 → Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
+    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (e : DataMem) (stop : MachineState → Prop) : Prop :=
+  EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S T tbs True job cell J K R W Q N s e) stop
+
 /-- **The job at the head** `d0`, for `n` tasks on the slots `W`: its bytes `J`, of which the claims read `R` and write `Bf`; in each memory that has the bytes `SiteG` as at the head, the slots are empty and the claims' walk ends at its return or at a refused allocation
 among `calls`. Claim `cl` writes the bytes `O cl` of the output, and leaves `Q cl` there. -/
 structure SiteJob [Host] {α : Type} (K : DispSite) (c : LCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (W : WSlot α) (J R Bf : BitVec 64 → Prop)
@@ -72,6 +78,8 @@ structure SiteJob [Host] {α : Type} (K : DispSite) (c : LCall) (bl : List Regio
   ok : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → W.Ok c.X.T n J R O Q e
   run : ∃ N : Claim → Nat, ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
     ClaimRunSlots c.rt S c.X.T c.X.tbs True (K.job c.dc n) c.X.cell J W.slots (fun _ ↦ R) (W.Wr O) (fun cl _ ↦ Q cl) N (ClaimNull calls) e
+  each : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
+    EachRun c.rt S c.X.T c.X.tbs (K.job c.dc n) c.X.cell J W.slots (fun _ ↦ R) (W.Wr O) (fun cl _ ↦ Q cl) e (ClaimNull calls)
   reads : ∀ x, R x → J x
   src : ∀ x, J x → SiteG K c bl x
   line : ∀ w < c.X.T, ∀ x, W.Line w x → Bf x
@@ -189,8 +197,7 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : LEntry c) (hK : Site
     rcases Nat.eq_zero_or_pos w with rfl | h0
     · exact hdisp.cellE ▸ L.cellNw
     · exact (HP.E.shared.2.2.2.2.2 hT).2.1.2 w h0 hw
-  obtain ⟨N, hrun⟩ := j.run
-  refine Eventually.bind (ClaimRunSlots.dispatch L.drain DA (hrun _ hag) ok.use (fun stk mem ↦ ?_) (L.hole σc _ OF.rtV) fun _ ↦ hids) fun st2 h2 ↦ h2.elim (fun h ↦ .done _ (.inl h)) ?_
+  refine Eventually.bind (ClaimRunSlots.dispatch_some L.drain DA (j.each _ hag) ok.use (fun stk mem ↦ ?_) (L.hole σc _ OF.rtV) fun _ ↦ hids) fun st2 h2 ↦ h2.elim (fun h ↦ .done _ (.inl h)) ?_
   · exact ⟨fun x hx ↦ OF.memV.keep.kept x (hsrc (j.src x hx)).map, fun x hx ↦ (hsrc (j.src x hx)).off hK he hr hT L.stack HP OF (P.C.wait c.X.p m).Slot stk mem, fun _ x _ hx ↦ .inl (j.reads x hx),
       fun cl x hcl hx ↦ ⟨(j.out x (j.wr cl x hcl hx)).1, SiteByte.fixedO hK he L.free hr hT OF (j.out x (j.wr cl x hcl hx)).2 (fun _ ↦ SiteCert.noSlot) stk mem⟩⟩
   rintro ⟨p1, p2, p3, γ, hSR⟩

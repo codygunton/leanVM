@@ -113,6 +113,7 @@ theorem less6 {n : Nat} (h : 6 ≤ n) : BitVec.ofNat 64 n + BitVec.ofNat 64 1844
   obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le' h
   rw [Nat.add_sub_cancel, BitVec.ofNat_add, BitVec.add_assoc, show BitVec.ofNat 64 6 + BitVec.ofNat 64 18446744073709551610 = 0#64 by decide, BitVec.add_zero]
 
+omit [Host] in
 /-- A word of the frame at the machine's offset, as `FW` has it. -/
 theorem fwD {c : LCall} {m : MachineData} {o o' v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 o') 8 v) (e : o' = o + 16) : FW c.m0 m o v := by
   subst e; exact fw_of h
