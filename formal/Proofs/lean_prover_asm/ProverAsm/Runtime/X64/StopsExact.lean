@@ -135,8 +135,8 @@ private def bareSec (l : Kraken.Label) (a : Nat) : FlatSec Instr ConstExpr := �
 /-- Each stop entry at an address of its own. -/
 private def apartSecs : List (FlatSec Instr ConstExpr) := stopEntries.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * e.2)
 
-/-- The same, but `raw_vec::capacity_overflow` (entry 7) is at the address of `raw_vec::handle_error` (entry 8). -/
-private def aliasSecs : List (FlatSec Instr ConstExpr) := stopEntries.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * if e.2 = 7 then 8 else e.2)
+/-- The same, but `raw_vec::capacity_overflow` (entry 8) is at the address of `raw_vec::handle_error` (entry 9). -/
+private def aliasSecs : List (FlatSec Instr ConstExpr) := stopEntries.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * if e.2 = 8 then 9 else e.2)
 
 /-- Each pool end at an address of its own. -/
 private def endApartSecs : List (FlatSec Instr ConstExpr) := poolEnds.zipIdx.map fun e ↦ bareSec e.1 (4096 + 16 * e.2)
