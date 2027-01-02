@@ -129,7 +129,7 @@ structure Words0 (a : LayerArgs) (m0 : MachineData) (P : Ptrs1) (m : MachineData
   rounds : FW m0 m 1096 P.rounds.toNat
 
 /-- **The words up to the last round over the table**: `IN_TASK`'s address, the claim's point. -/
-structure Words1 [Kraken.Labels] (a : LayerArgs) (m0 m : MachineData) : Prop where
+structure Words1 [Host] (a : LayerArgs) (m0 m : MachineData) : Prop where
   inTask : FW m0 m 24 a.X.it.toNat
   nPoint : FW m0 m 152 a.claim.point.length
   point : FW m0 m 560 a.pb.1.toNat

@@ -141,7 +141,6 @@ theorem shares_held [Kraken.Labels] (ps : BitVec 64) (m : MachineData) : ProverA
   simp only [balanceShares, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-omit [Host] in
 theorem shares_keep {P : Reg64 → Prop} (h : ∀ q ∈ balanceShares.start, P q.1) : ∀ r, calleeSaved r = true → r ≠ .rsp → P r := fun r hr hs ↦ by
   obtain ⟨q, hq, rfl⟩ : ∃ q ∈ balanceShares.start, q.1 = r := by
     cases r <;> first | exact absurd hr (by decide) | (show ∃ q ∈ [_, _, _, _, _, _], _; simp)

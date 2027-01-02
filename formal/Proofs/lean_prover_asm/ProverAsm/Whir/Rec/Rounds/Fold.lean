@@ -77,7 +77,7 @@ theorem al {L : List Bool} (h : L.all id = true) (i : Nat) {b : Bool} (hi : L[i]
 theorem rgv {S : SState} {r : Reg64} {v : NativeRustcX64.Sym} (h : rg S r v = true) : S.reg r = some v := by simpa [rg] using h
 
 /-- Two scalars are six words, and a copy of the words is a copy of the scalars. -/
-theorem es2_words [Kraken.Labels] (m0 : MachineData) {d : DataMem} {x : BitVec 64} {u v : E} (h : EsAt d x [u, v]) : ∃ w0 w1 w2 w3 w4 w5 : BitVec 64, WordAt d x 8 w0.toNat ∧ WordAt d (off x 8) 8 w1.toNat ∧ WordAt d (off x 16) 8 w2.toNat ∧
+theorem es2_words [Host] (m0 : MachineData) {d : DataMem} {x : BitVec 64} {u v : E} (h : EsAt d x [u, v]) : ∃ w0 w1 w2 w3 w4 w5 : BitVec 64, WordAt d x 8 w0.toNat ∧ WordAt d (off x 8) 8 w1.toNat ∧ WordAt d (off x 16) 8 w2.toNat ∧
     WordAt d (off x 24) 8 w3.toNat ∧ WordAt d (off x 32) 8 w4.toNat ∧ WordAt d (off x 40) 8 w5.toNat ∧ ∀ d' y, NoWrap y 48 → WordAt d' y 8 w0.toNat → WordAt d' (off y 8) 8 w1.toNat → WordAt d' (off y 16) 8 w2.toNat →
       WordAt d' (off y 24) 8 w3.toNat → WordAt d' (off y 32) 8 w4.toNat → WordAt d' (off y 40) 8 w5.toNat → EsAt d' y [u, v] ∧ BytesAt d' y u.toBytes ∧ BytesAt d' (off y 24) v.toBytes := by
   have hlu : u.toBytes.length = 24 := NativeProver.Transcript.length_toBytes u

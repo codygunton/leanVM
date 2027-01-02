@@ -30,7 +30,7 @@ open Row (lf)
 def LCall.l (c : LCall) : BitVec 64 := lf c.m0 0 - 16#64
 
 /-- **The dispatch kit's context** of the call: the runtime, the dispatch's parameters, the frame, the callees' stack below it. -/
-def LCall.dc [Kraken.Labels] (c : LCall) : DispCtx :=
+def LCall.dc [Host] (c : LCall) : DispCtx :=
   ⟨c.rt, ⟨c.X.T, c.X.p, c.X.wp, c.X.it, c.X.cell, c.X.w0, c.X.tbs, c.X.off⟩, c.l, c.lo, c.l.toNat - c.lo.toNat + 8⟩
 
 /-- **The call's stack has `n` bytes for a callee**, below the frame, the pushed registers and the alignment. -/

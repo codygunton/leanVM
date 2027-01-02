@@ -131,11 +131,11 @@ structure Buf [Host] (x : Cx) (bs : List (BitVec 64 × Nat)) (a : BitVec 64) : P
 def BufO [Host] (x : Cx) (bs : List (BitVec 64 × Nat)) (p : Option (BitVec 64)) : Prop := ∀ a, p = some a → Buf x bs a
 
 /-- A region of one kind. -/
-def Rg [Kraken.Labels] (x : Cx) (p : Option (BitVec 64)) (r : Kd × BitVec 64 × Nat) : Prop :=
+def Rg [Host] (x : Cx) (p : Option (BitVec 64)) (r : Kd × BitVec 64 × Nat) : Prop :=
   0 < r.2.2 ∧ NoWrap r.2.1 r.2.2 ∧ ∀ i < r.2.2, x.In p r.1 (r.2.1 + BitVec.ofNat 64 i)
 
 /-- **The memory that the body keeps**, with the words `l` of the locals. -/
-structure Mem [Kraken.Labels] (x : Cx) (p : Option (BitVec 64)) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
+structure Mem [Host] (x : Cx) (p : Option (BitVec 64)) (l : List (Nat × BitVec 64)) (d : DataMem) : Prop where
   map : ∀ κ q, x.In p κ q → (d.get? q).isSome
   low : ∀ q, scratchRet x.m0 x.S q → (d.get? q).isSome
   fix : ∀ q, x.In p .fix q → d.get? q = x.m0.dmem.get? q

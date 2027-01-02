@@ -69,7 +69,7 @@ def startTlsWordsR : List (Label × Nat) :=
 def inside (a : BitVec 64) (n : Nat) (r : BitVec 64 × Nat) : Bool := decide (n ≤ r.2 ∧ (a - r.1).toNat + n ≤ r.2)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The pool is up at the stop: `TOPOLOGY` has two or more threads, `POOL`'s word and the workers' array are mapped. -/
 def poolUpB (s : Stop) : Bool :=

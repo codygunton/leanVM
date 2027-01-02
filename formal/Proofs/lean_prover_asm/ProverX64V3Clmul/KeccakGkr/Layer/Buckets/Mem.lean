@@ -429,7 +429,7 @@ theorem env_base [Kraken.Labels] {m : MachineData} {r : Nat} {x : Rk} (h : (T.rk
 
 omit [Host] in
 /-- A load of a walk, as the number in memory. -/
-theorem env_load [Kraken.Labels] {m : MachineData} {r o n : Nat} {x : Rk} (h : (T.rks rs)[r]? = some x) :
+theorem env_load [Host] {m : MachineData} {r o n : Nat} {x : Rk} (h : (T.rks rs)[r]? = some x) :
     (Sym.load r o n).eval (T.env L rs m ret) = BitVec.ofNat 64 (wordOf m.dmem ((x.reg L).1 + BitVec.ofNat 64 o) n) := by
   rw [Sym.eval, load_eq_wordOf, env_base h]
   rfl
