@@ -82,7 +82,7 @@ theorem ValOk.to (H : ValOk V o0 o1 m0 m) (hd : Same (FrB m0 voR) m.dmem m'.dmem
     ⟨t (by decide) q7, t (by decide) q8, r12.trans q9⟩, q10.congr hd (by decide) (by decide) (by decide)⟩
 
 /-- The flag's byte. -/
-theorem flag_byte [Kraken.Labels] {c : LCall} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState} {v : Nat} (hv : v = 0 ∨ v = 1) (hm : Match (LEnv m c.dc rs ro ret) S m') (h : wroteAt 0 720 4 (fgS v) S.mem = true) : WordAt m'.dmem (lf c.m0 704) 1 v := by
+theorem flag_byte [Kraken.Labels] {c : LCall} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState} {s : Sym} {v : Nat} (hv : v = 0 ∨ v = 1) (hm : Match (LEnv m c.dc rs ro ret) S m') (h : wroteAt 0 720 4 (flS s v) S.mem = true) : WordAt m'.dmem (lf c.m0 704) 1 v := by
   have hb := hm.bytesAt_write (r := 0) (o := 720) (n := 4) (b := c.l) (sz := 74480) rfl (by decide) (wroteAt_get h) 0 (by simp)
   have hf : ∀ y : BitVec 64, NativeRustcX64.Sym.byteOf (UnOp.trunc.apply .W32 (BinOp.merge.apply .W8 y (BitVec.ofNat 64 v))) 0 = UInt8.ofNat v := fun y ↦ by
     show UInt8.ofNat ((((y.replaceLow ((BitVec.ofNat 64 v).setWidth 8)).setWidth 32).setWidth 64).toNat / 2 ^ (8 * 0)) = UInt8.ofNat v
