@@ -386,7 +386,7 @@ theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Pr
   | _ => exact h.elim
 
 /-- A run that must reach `Q` reaches a state of it, if it starts with the thread's base. -/
-theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
+theorem reached [Host] {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
   have key : ∀ {s P}, Eventually (Host.stepOn e) P s → ∃ s', P s' := fun h ↦ by
     induction h with
     | done s hs => exact ⟨s, hs⟩

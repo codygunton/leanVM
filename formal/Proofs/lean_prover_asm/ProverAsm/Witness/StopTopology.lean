@@ -384,11 +384,9 @@ theorem abortS : AbortApart := ⟨fun e ↦ by
   obtain ⟨ka, ha⟩ := StopLib.abort_in
   obtain ⟨kh, hh⟩ := endsS.error
   exact off_entry hh ha (by decide +kernel) (j := 1) (by decide) (Sym.instr_size_pos (at_index ha (e := 1) rfl)) 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl))), fun e ↦ by
-  obtain ⟨ka, ha⟩ := StopLib.process_in
+  obtain ⟨ka, ha⟩ := StopLib.placedS (f := Place.Runtime1.fAbortInternal) (ProverAsm.Witness.ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns]))
   obtain ⟨kh, hh⟩ := endsS.error
-  refine off_entry hh ha (by decide +kernel) (j := 3) (by decide) ?_ 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 2) rfl)))
-  simp only [Kraken.Layout.size, at_index ha (e := 3) (d := .nops 16) rfl]
-  decide⟩
+  exact off_entry hh ha (by decide +kernel) (j := 1) (by decide) (Sym.instr_size_pos (at_index ha (e := 1) rfl)) 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl)))⟩
 
 /-- The setup's functions are at none of the ends. -/
 theorem clearS : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F := by

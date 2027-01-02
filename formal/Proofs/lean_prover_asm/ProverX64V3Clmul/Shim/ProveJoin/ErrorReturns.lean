@@ -209,7 +209,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
   have hbuf : ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) := fun ⟨h1, h2⟩ ↦ (P.legal.hyp.output.2.2.2.2 h1).1 (BitVec.eq_of_toNat_eq h2)
   have listed : ∀ {n}, ListedStop (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) b tb off (r n) → StopAt r b tb off V eno n := fun h ↦ h.elim .memory .setup
   rcases publication_ends_run (Block := Unit) P.hints P.listed P.more P.entry P.execution P.core P.link E P.execLink P.objects P.library P.profile P.room.1 P.room.2.1 P.room.2.2 ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.kept P.valid P.rate
-    P.trace P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
+    P.trace (by rw [P.start]; exact P.legal.base) P.start P.random P.mask P.tables P.replay with h | ⟨n, h⟩
   swap
   · exact ⟨n, .inr (.inl (.random h))⟩
   cases h with

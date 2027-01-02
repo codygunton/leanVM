@@ -40,7 +40,7 @@ theorem moves_lib {Q : G → Prop} {tb : BitVec 64} {g g' : G} {s : MachineState
       Call.call tb g (view s.1 s.2) (fun g' _ ↦ Q g')) : Q g' := by
   refine h.2 (fun g' _ ↦ Q g') ?_
   rcases h.1 with ⟨hl, hk⟩ | ⟨hl, hk⟩
-  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ h _ _ ↦ h) (hc hl (Call.mono _ _ _ _ _ (fun _ _ _ ↦ trivial) hk))⟩
+  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ h _ _ _ ↦ h) (hc hl (Call.mono _ _ _ _ _ (fun _ _ _ ↦ trivial) hk))⟩
   · exact .inr ⟨hl, stepS.mono (fun _ _ _ _ _ _ ↦ hQ) hk⟩
 
 /-- **A step keeps a fact of the library's state** that the stepping thread's library calls and spawns keep. -/
@@ -142,7 +142,8 @@ theorem wordsOff_of_block {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64
     {r : Run (arch lib Call Spawn)}
     (hok : ∀ m, Call.ok (r.s m).lib) {pb : BitVec 64} {n : Nat} (hB : ∀ m, B (r.s m).lib pb n) {p : BitVec 64}
     (hin : ∀ q, WordByte p q → InRange pb n q) (i : Nat) : WordsOff r p i :=
-  wordsOff_of_live (Img := Img) hAC.2.1 hok fun m q hq ↦ .inl ⟨pb, n, hB m, hin q hq⟩
+  wordsOff_of_live (Img := Img) (fun g h ↦ ⟨(hAC.2.1 g h).1, (hAC.2.1 g h).2.1⟩) hok
+    fun m q hq ↦ .inl ⟨pb, n, hB m, hin q hq⟩
 
 end
 

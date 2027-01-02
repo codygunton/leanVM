@@ -208,9 +208,9 @@ theorem outA_succ (base : BitVec 64) (j : Nat) :
 theorem memcpy_sym : ("memcpy" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
 
 section
-variable [Host] {rt : Runtime} {C : SCtx}
+variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- A byte unmapped after a stretch that unmaps only `Born` bytes is one. -/
 theorem SCtx.born_of_unmapped {C : SCtx} {d : DataMem} (hk : KeptOff C.Born C.d0 d) {q : BitVec 64}
     (h : (d.get? q).isNone) : C.Born q := by
@@ -249,7 +249,7 @@ theorem SMem.frame (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState} {
   · rw [add_ofNat_add_ofNat] at hc
     exact not_wakeSt_off hF le_rfl (by omega) hc
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The header's bytes below `16` are not its length word's. -/
 theorem hdr_lo {sv : BitVec 64} (hnw : NoWrap sv 24) {i : Nat} (hi : i < 16) :
     ¬ InRange (sv + 16#64) 8 (sv + BitVec.ofNat 64 i) := by
@@ -258,7 +258,7 @@ theorem hdr_lo {sv : BitVec 64} (hnw : NoWrap sv 24) {i : Nat} (hi : i < 16) :
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e16]; omega), e16, toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem hdr_sub {sv q : BitVec 64} (h : InRange (sv + 16#64) 8 q) : InRange sv 24 q :=
   inRange_sub (m := 16) h (by decide) (by decide)
 
@@ -296,6 +296,11 @@ theorem hs_wf (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState} {hh : 
     subst hx
     exact ProverX64V3Clmul.Trace.apart_of_not_inRange (show 0 < 24 by decide) (show 0 < 8 by decide)
       fun i hi hin ↦ h.svGot "memcpy" memcpy_sym i hi hin
+
+end
+
+section
+variable [Host] {rt : Runtime} {C : SCtx}
 
 theorem hs_match (h : SFix rt C) {len : Nat} {B : List UInt8} {σ : RtState} {hh : VecHdr}
     {m : MachineData} (hs : SMem rt C len B σ hh m.dmem) (hrsp : reg m .rsp = C.R) (ret : BitVec 64) :
@@ -656,7 +661,7 @@ theorem bytesOf_eq_of_bytesAt {d : DataMem} {a : BitVec 64} {B : List UInt8} (h 
   rfl
 
 section
-variable [Host] {rt : Runtime} {C : SCtx}
+variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
 
 /-- A block live at the start other than `steps`' holds no `Born` byte. -/
 theorem SFix.live_notBorn (h : SFix rt C) {b : BitVec 64 × Nat} (hb : b ∈ C.σ0.live)

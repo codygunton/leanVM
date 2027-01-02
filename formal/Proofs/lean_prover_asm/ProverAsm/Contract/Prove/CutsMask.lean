@@ -58,37 +58,6 @@ private theorem startG_mask : @startG (H.mask N) = @startG H := by
   delta startG
   rw [mask_inst]
 
-private theorem lateOwn_mask : @LateOwn (H.mask N) = @LateOwn H := by
-  delta LateOwn
-  rw [mask_inst]
-
-private theorem setupStatic_mask : @SetupStatic (H.mask N) = @SetupStatic H := by
-  delta SetupStatic
-  rw [mask_inst]
-
-private theorem wordsOff_mask : @WordsOff (H.mask N) = @WordsOff H := by
-  delta WordsOff
-  simp only [setupStatic_mask]
-  rw [mask_inst]
-
-private theorem poolProg_mask : @PoolProg (H.mask N) = @PoolProg H := by
-  delta PoolProg
-  rw [mask_inst]
-
-private theorem buildRot_mask : @buildRot (H.mask N) = @buildRot H := by
-  delta buildRot
-  rw [mask_inst]
-
-private theorem ownFrame_mask : @OwnFrame (H.mask N) = @OwnFrame H := by
-  funext x0 x1 x2
-  refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · obtain ⟨h0, h1, h2, h3, h4, h5⟩ := h
-    exact @OwnFrame.mk H _ _ _
-      (by field_mask h0 []) (by field_mask h1 []) (by field_mask h2 []) (by field_mask h3 []) (by field_mask h4 []) (by field_mask h5 [])
-  · obtain ⟨h0, h1, h2, h3, h4, h5⟩ := h
-    exact @OwnFrame.mk (H.mask N) _ _ _
-      (by field_mask h0 []) (by field_mask h1 []) (by field_mask h2 []) (by field_mask h3 []) (by field_mask h4 []) (by field_mask h5 [])
-
 private theorem bufMem_mask : @BufMem (H.mask N) = @BufMem H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8
   refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
@@ -119,16 +88,6 @@ private theorem firm_mask : @Firm (H.mask N) = @Firm H := by
     exact @Firm.mk (H.mask N) _ _ _ _ _
       (by field_mask h0 []) (by field_mask h1 []) (by field_mask h2 []) (by field_mask h3 [])
 
-private theorem poolPlaces_mask : @PoolPlaces (H.mask N) = @PoolPlaces H := by
-  funext x0 x1 x2 x3 x4 x5 x6
-  refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
-  · obtain ⟨h0, h1, h2, h3⟩ := h
-    exact @PoolPlaces.mk H _ _ _ _ _ _ _
-      (by field_mask h0 [wordsOff_mask, poolProg_mask]) (by field_mask h1 [wordsOff_mask, poolProg_mask]) (by field_mask h2 [wordsOff_mask, poolProg_mask]) (by field_mask h3 [wordsOff_mask, poolProg_mask])
-  · obtain ⟨h0, h1, h2, h3⟩ := h
-    exact @PoolPlaces.mk (H.mask N) _ _ _ _ _ _ _
-      (by field_mask h0 [wordsOff_mask, poolProg_mask]) (by field_mask h1 [wordsOff_mask, poolProg_mask]) (by field_mask h2 [wordsOff_mask, poolProg_mask]) (by field_mask h3 [wordsOff_mask, poolProg_mask])
-
 private theorem noPool_mask : @NoPool (H.mask N) = @NoPool H := by
   funext x0 x1 x2 x3 x4
   unfold NoPool
@@ -140,20 +99,15 @@ private theorem poolAtStart_mask : @PoolAtStart (H.mask N) = @PoolAtStart H := b
   simp only [noPool_mask]
   rw [mask_inst]
 
-theorem tlsByte_mask : @TlsByte (H.mask N) = @TlsByte H := by
-  funext x0 x1 x2
-  unfold TlsByte
-  rw [mask_inst]
-
 theorem poolPlaced_mask : @PoolPlaced (H.mask N) = @PoolPlaced H := by
   funext x0 x1 x2 x3 x4 x5 x6
   refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · obtain ⟨h0, h1, h2, h3⟩ := h
     exact @PoolPlaced.mk H _ _ _ _ _ _ _
-      (by field_mask h0 [tlsByte_mask]) (by field_mask h1 [tlsByte_mask]) (by field_mask h2 [tlsByte_mask]) (by field_mask h3 [tlsByte_mask])
+      (by field_mask h0 []) (by field_mask h1 []) (by field_mask h2 []) (by field_mask h3 [])
   · obtain ⟨h0, h1, h2, h3⟩ := h
     exact @PoolPlaced.mk (H.mask N) _ _ _ _ _ _ _
-      (by field_mask h0 [tlsByte_mask]) (by field_mask h1 [tlsByte_mask]) (by field_mask h2 [tlsByte_mask]) (by field_mask h3 [tlsByte_mask])
+      (by field_mask h0 []) (by field_mask h1 []) (by field_mask h2 []) (by field_mask h3 [])
 
 theorem imageList_mask : @imageList (H.mask N) = @imageList H := by
   funext x0
@@ -163,11 +117,6 @@ theorem imageList_mask : @imageList (H.mask N) = @imageList H := by
 private theorem warmList_mask : @warmList (H.mask N) = @warmList H := by
   funext x0
   unfold warmList
-  rw [mask_inst]
-
-private theorem buildLink_mask : @BuildLink (H.mask N) = @BuildLink H := by
-  unfold BuildLink
-  simp only [buildRot_mask]
   rw [mask_inst]
 
 private theorem dispatchRtAt_mask : @DispatchRtAt (H.mask N) = @DispatchRtAt H := by
@@ -211,8 +160,8 @@ local macro "same_at_mask" h:ident "[" l:Lean.Parser.Tactic.simpLemma,* "]" : ta
     | (simp only [$l,*]; first | exact $h | (rw [mask_inst]; exact $h))
     | (rw [mask_inst] at $h:ident; exact $h)
     | (rw [mask_inst]; exact $h)
-    | (simp only [lateOwn_mask, padAt_mask, bufMem_mask, firm_mask, ownFrame_mask, poolPlaces_mask, poolAtStart_mask, tlsByte_mask, poolPlaced_mask, imageList_mask, warmList_mask, buildLink_mask, jobByte_mask, pastLAt_mask] at $h:ident; first | exact $h | (rw [mask_inst] at $h:ident; exact $h))
-    | (simp only [lateOwn_mask, padAt_mask, bufMem_mask, firm_mask, ownFrame_mask, poolPlaces_mask, poolAtStart_mask, tlsByte_mask, poolPlaced_mask, imageList_mask, warmList_mask, buildLink_mask, jobByte_mask, pastLAt_mask]; first | exact $h | (rw [mask_inst]; exact $h))
+    | (simp only [padAt_mask, bufMem_mask, firm_mask, poolAtStart_mask, poolPlaced_mask, imageList_mask, warmList_mask, jobByte_mask, pastLAt_mask] at $h:ident; first | exact $h | (rw [mask_inst] at $h:ident; exact $h))
+    | (simp only [padAt_mask, bufMem_mask, firm_mask, poolAtStart_mask, poolPlaced_mask, imageList_mask, warmList_mask, jobByte_mask, pastLAt_mask]; first | exact $h | (rw [mask_inst]; exact $h))
     | (unfold Shared at $h:ident ⊢; first
       | (rw [mask_inst] at $h:ident; exact $h)
       | (rw [mask_inst]; exact $h)
@@ -347,7 +296,7 @@ theorem cold1856_mask : @Cx.Cold1856 (H.mask N) = @Cx.Cold1856 H := by
 theorem warm1856_mask : @Cx.Warm1856 (H.mask N) = @Cx.Warm1856 H := by
   funext c s
   unfold Cx.Warm1856
-  simp only [Cx.cell, AtT, at2_mask, pd_mask, started_mask, poolPlaced_mask, poolPlaces_mask]
+  simp only [Cx.cell, AtT, at2_mask, pd_mask, started_mask, poolPlaced_mask]
   rw [mask_inst]
 
 theorem cold2009_mask : @Cx.Cold2009 (H.mask N) = @Cx.Cold2009 H := by

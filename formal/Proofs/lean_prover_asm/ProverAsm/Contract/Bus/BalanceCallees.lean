@@ -290,7 +290,7 @@ def Out (p : BitVec 64) : Prop := ∃ l < 3, ∃ s < 3, InRange (y.bases l s) (2
 
 /-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns, the level
 pointers, `F192::ONE` and the constants of `products_into` and `fill`. -/
-def ReadsAt [Host] (d : DataMem) : Prop :=
+def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
     NoWrap y.data 8 ∧ NoWrap y.c 32 ∧ NoWrap y.tv 24 ∧ NoWrap y.gv 24 ∧ NoWrap y.cv 24 ∧ NoWrap y.pv 72 ∧
@@ -316,7 +316,7 @@ buffers mapped, not wrapping around, 8-aligned
 (`malloc`'s), apart from each other and from `inputs`; every chunk a task copies inside its side
 (`Model.Bus.Leaves.TasksFit`, `Model.Bus.Leaves.buildLeaves_tasksFit`); every block's `rows` such that
 `next_multiple_of(16)` does not overflow (`Model.Bus.Leaves.group_rows`). -/
-def LeavesInv [Host] (y : LeavesJob) (d : DataMem) : Prop :=
+def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
   y.ReadsAt d ∧ (∀ d', (∀ p, y.inputs p → d'.get? p = d.get? p) → y.ReadsAt d') ∧
     (∀ r ∈ y.ins, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (∀ p, y.Out p → ¬ y.inputs p) ∧ (∀ i < 24, y.inputs (addrOf oneLabel + BitVec.ofNat 64 i)) ∧

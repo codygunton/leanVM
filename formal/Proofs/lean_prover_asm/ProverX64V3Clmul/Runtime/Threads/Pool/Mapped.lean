@@ -116,7 +116,7 @@ theorem moves_end {tb : BitVec 64} {g g' : G} {s : MachineState} {d : DataMem} {
   refine h.2 (fun _ x ↦ (∀ e ∈ x.2, ∀ y ∈ e.bytes, y.2 = x.1.data.dmem.get? y.1) ∧
     x.2.foldl Ent.apply d = x.1.data.dmem ∧ (¬ lib s.pc → Kept d x.1.data.dmem)) ?_
   rcases h.1 with ⟨hl, hc⟩ | ⟨hl, hc⟩
-  · refine .inl ⟨hl, Call.mono _ _ _ _ _ (fun g' st _ es he ↦ ⟨fun e he' y hy ↦ ?_, he.1, fun hn ↦ absurd hl hn⟩) hc⟩
+  · refine .inl ⟨hl, Call.mono _ _ _ _ _ (fun g' st _ _ es he ↦ ⟨fun e he' y hy ↦ ?_, he.1, fun hn ↦ absurd hl hn⟩) hc⟩
     rw [← he.1, foldl_apply]
     exact vals_of_nodup _ d (by rw [List.map_flatMap]; exact he.2.1) y (List.mem_flatMap.mpr ⟨e, he', hy⟩)
   · refine .inr ⟨hl, ?_⟩
@@ -140,7 +140,7 @@ theorem moves_lib {tb : BitVec 64} {g g' : G} {s : MachineState} {d : DataMem} {
     (h : Moves (arch lib Call Spawn) tb g (s, d) g' (l, es)) : R g' l := by
   refine h.2 (fun g' x ↦ R g' x.1) ?_
   rcases h.1 with ⟨-, hc⟩ | ⟨hn, -⟩
-  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ hp _ _ ↦ hp.2) (hR _ hc)⟩
+  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ hp _ _ _ ↦ hp.2) (hR _ hc)⟩
   · exact absurd hl hn
 
 /-- **`LibCalls.frame` at a call's end**: a byte off the call's `wr` and the library's bytes before and after it is
@@ -286,7 +286,7 @@ theorem mapInv_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} (h : Step 
       · intro e he; simp at he
       · exact hI.2 j
   | spawn j ht _ hb _ hsp =>
-    obtain ⟨hs1, hs2⟩ := hsp
+    obtain ⟨hs1, hs2, -⟩ := hsp
     dsimp only at hs2
     refine ⟨fun q hq ↦ ?_, fun k ↦ ?_⟩
     · show ((_ : DataMem).get? q).isSome

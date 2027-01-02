@@ -245,7 +245,7 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
   have hpool : ∀ q, @DispatchReads (@instLabelsOfHost H) 0x4000 0x5000 1 0x6000 sTr.dmem q → (sTr.dmem.get? q).isSome := fun q hq ↦ PoolReady.reads_mapped hpre.2.2.2.1 (.inl hq)
   rw [hl] at hpre hpool
   have hsink' := hsink
-  unfold SinkAdmissibleOnce at hsink'
+  unfold SinkAdmissibleOnce dispatchRo at hsink'
   unfold TransformPreOnce TransformPreOnceTo dispatchRo
   rw [hl] at hsink' ⊢
   have hs : StackOk sTr 0 := hpre.2.2.1.1
@@ -317,17 +317,19 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
         (inRegions_head hx),
       fun hx ↦ apart (regionsApart_of [vtR] [(0x32000, 32)] (by decide +kernel)) (inRegions_head hq)
         (inRegions_head hx)⟩
-  · exact apart (regionsApart_of (transformVtables.map fun v ↦ (addrOf v.1 + BitVec.ofNat 64 vtableCall, 8))
+  · exact apart (regionsApart_of (transformVtables.map fun v ↦ (@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8))
       [(0x31000, 16)] (by decide +kernel))
-      ⟨(addrOf v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map_of_mem hv, hq⟩
+      ⟨(@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map.2 ⟨v, hv, rfl⟩, by rw [hl] at hq; exact hq⟩
       (inRegions_head (show InRange 0x31000 16 q from hx))
   · have hq : InRange 0x36000 48 q := hq
     exact off_job (r := (0x36000, 48)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hres hq) hq
   · have hq : InRange 0x32000 32 q := hq
     exact off_job (r := (0x32000, 32)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hsrc hq) hq
   · obtain ⟨rfl, rfl⟩ := ntt_buffers hN
+    rw [hl] at hq
     exact inputs_off htab hq
-  · exact arena_none hf (mapped_inRange (hpre.2.2.1.2.2.2.2.1.1 l hl).1.1 hq)
+  · rw [‹@instLabelsOfHost H = labels›] at hq
+    exact arena_none hf (mapped_inRange (hpre.2.2.1.2.2.2.2.1.1 l hl).1.1 hq)
   · exact apart (regionsApart_of ownLay [vtR] (by decide +kernel)) (jM_in hx) (inRegions_head hq)
   · exact apart (regionsApart_of [vtR] [itR] (by decide +kernel)) (inRegions_head hq) (inRegions_head (by
       rw [e]

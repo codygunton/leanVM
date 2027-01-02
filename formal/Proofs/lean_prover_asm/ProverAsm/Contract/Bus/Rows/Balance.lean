@@ -25,13 +25,13 @@ def busStack (S0 : Nat) : Nat := S0 + 73728
 
 /-- **The vtables `vs` of a function's jobs, which `drain` reads after the function wrote its frame**: off what the call writes (`rw`), off the stack, none of the runtime's, of the pool's or of the
 scratches'. (`TablePre` has these clauses.) -/
-def VtablesOff [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (rw : List (BitVec 64 × Nat)) (vs : List (Label × Label)) (m : MachineData) : Prop :=
+def VtablesOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (rw : List (BitVec 64 × Nat)) (vs : List (Label × Label)) (m : MachineData) : Prop :=
   let ro := vtableRegions (dispatchVtables vs)
   RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro
 
 /-- **The bytes `p` are none that a dispatch reads or that the pool's threads may write at any time**, and not the dispatcher's `IN_TASK`. So they stay across every dispatch of the call, which changes
 both. -/
-def ThreadsOff [Host] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (p : BitVec 64 → Prop) (d : DataMem) : Prop :=
+def ThreadsOff [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (p : BitVec 64 → Prop) (d : DataMem) : Prop :=
   ∀ q, p q → ¬ (DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T sc.tbs d q) ∧ q ≠ tb + addrOf inTaskDtpoffLabel
 
 /-- **The bus's data are those of an honest run**: the layout and the columns are the specification's witness of an execution. Of it follow the columns' lengths, the sizes' bounds, and that the push
@@ -94,7 +94,7 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 vtables are none of the bytes that a dispatch reads from the pool or that the pool's threads write (`vtablesOff`), so they stay across each dispatch, during which a worker can start;
 and so are its constants: off the scratches, the dispatcher's `IN_TASK` and the GOT slots. `runs`: each run of ones that a tree lists ends in the tree. Without it a layer could list so many
 runs that a `Vec` of them has no size, which is a panic. -/
-structure ProductsCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
+structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
   root : rootOf g.D (g.P 1) = rootOf g.D (g.P 0)

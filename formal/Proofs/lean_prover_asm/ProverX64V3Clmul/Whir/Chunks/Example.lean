@@ -58,7 +58,7 @@ theorem gotAddr_eq : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0x6000 
 
 /-- The thread: RDI the environment, the claim `0 .. 1` in RSI and RDX, RSP with the return address below the stack's top. -/
 @[expose] def regs (rdi : BitVec 64) : MachineData :=
-  { regs := { rdi := ⟨rdi⟩, rsi := 0, rdx := 1, rsp := 0x20008 }, dmem := mem }
+  { regs := { rdi := ⟨rdi⟩, rsi := 0, rdx := 1, rsp := 0x20008 }, dmem := mem, fsBase := 0 }
 
 /-- The claim: the one chunk, on the dispatcher's thread. -/
 @[expose] def claim : Claim := ⟨0, 1, 0⟩

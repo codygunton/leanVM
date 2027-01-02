@@ -52,10 +52,17 @@ theorem claimNull_unmask {calls : List LibSite} {st : MachineState} (h : @ClaimN
 private theorem libAbort_unmask {st : MachineState} (h : @LibAbort (@instLabelsOfHost (H.mask N)) st) : LibAbort st := by
   rwa [mask_inst] at h
 
+/-- The exit of a failed allocation of a `Vec` is the same state. -/
+private theorem vecExit_mask : @VecExit (H.mask N) = @VecExit H := by
+  funext st
+  show @FailStop (H.mask N) st = @FailStop H st
+  unfold FailStop
+  rw [mask_inst]
+  rfl
+
 private theorem allocStage_mask {k : Nat} {calls : List (Label × Nat)} : @allocStage (H.mask N) k calls = allocStage k calls := by
   unfold allocStage
-  simp only [mask_addrOf]
-  rw [mask_inst]
+  simp only [mask_addrOf, vecExit_mask]
 
 /-- A stop of a stage of allocations. -/
 private theorem allocStop_unmask {k : Nat} {calls : List (Label × Nat)} {s0 st : MachineState} (h : @StageStop (H.mask N) (@allocStage (H.mask N) k calls) s0 st) : StageStop (allocStage k calls) s0 st := by
@@ -71,14 +78,12 @@ private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineStat
     StageStop (commitStage (transformCalls kg kc) cd kn ks kf) s0 st := by
   have e : @transformCalls (H.mask N) kg kc = transformCalls kg kc := by
     unfold transformCalls ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls ProverAsm.Commit.X64.Once.boxCalls
-    simp only [mask_addrOf]
-    rw [mask_inst]
+    simp only [mask_addrOf, vecExit_mask]
   rw [e] at h
   refine stageStop_unmask (fun c hc ↦ ?_) (fun d hd ↦ ?_) rfl h
   · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc
     refine ⟨List.mem_map.2 ⟨d, hd, ?_⟩, rfl⟩
-    simp only [mask_addrOf]
-    rw [mask_inst]
+    simp only [mask_addrOf, vecExit_mask]
   · simp only [commitStage, commitWith, List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl | rfl | rfl | rfl
     · exact ⟨_, List.mem_cons_self, rfl, fun _ _ h ↦ h⟩
@@ -95,7 +100,7 @@ private theorem failStop_unmask {km ke kp kf : Nat} {s0 st : MachineState} (h : 
   refine stageStop_unmask (fun c hc ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
   obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc
   refine ⟨List.mem_map.2 ⟨d, hd, ?_⟩, rfl⟩
-  rw [mask_inst]
+  rw [vecExit_mask]
 
 private theorem oodStop_unmask {kh kv km ke kp kf : Nat} {s0 st : MachineState}
     (h : @StageStop (H.mask N) (@oodCallStage (H.mask N) kh kv (@SubSite.stage (H.mask N) mleEvalParLabel (@failStage (H.mask N) (@evalParCalls (H.mask N) km ke kp kf)))) s0 st) :

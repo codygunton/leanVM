@@ -42,7 +42,7 @@ private theorem both {P Q : MachineState → Prop} {s : MachineState} (h : Event
 
 /-- One step of a run. -/
 private theorem go {P Q : MachineState → Prop} {s : MachineState} (h : step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) s P)
-    (hP : ∀ t, P t → Eventually (step1 Host.exe) Q t) : Eventually (step1 Host.exe) Q s := .step _ _ (stepAny h) hP
+    (hP : ∀ t, P t → Eventually (step1 Host.exe) Q t) : Eventually (step1 Host.exe) Q s := both (stepAny h) hP
 
 /-- **Each call ends at the named end**. -/
 theorem refused_ends (hA : NativeRustcX64.Placed refusedAtexit kA) (hC : NativeRustcX64.Placed refusedCalloc kC) {m : MachineData}
@@ -137,7 +137,7 @@ theorem refusedLay_ok : refusedLay.structuralOk refusedSpec = true := by
   apply structuralOk_of_linear <;> decide +kernel
 
 /-- The host of this library. -/
-@[instance_reducible] def refusedHost : Host := mkX64Host refusedSpec refusedLay refusedLay_ok
+@[instance_reducible] def refusedHost : Host := mkX64Host refusedSpec refusedLay refusedLay_ok 0
 
 section
 attribute [local instance] refusedHost
@@ -148,10 +148,10 @@ def refusedAt : Nat := (refusedHost.prog.findIdx? (· = .label "__cxa_thread_ate
 theorem refused_place : NativeRustcX64.Placed refusedAtexit refusedAt := by decide +kernel
 
 theorem refused_calloc : ∃ k, NativeRustcX64.Placed refusedCalloc k :=
-  (X64ElfLayout.structuralOk_layout refusedSpec refusedLay refusedLay_ok).1 1 (by decide)
+  (X64ElfLayout.structuralOk_layout refusedSpec refusedLay refusedLay_ok 0).1 1 (by decide)
 
 theorem refused_got : ∀ l ∈ runtimeSyms, gotAddr l = 0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
-  have h := (X64ElfLayout.structuralOk_layout refusedSpec refusedLay refusedLay_ok).2.2
+  have h := (X64ElfLayout.structuralOk_layout refusedSpec refusedLay refusedLay_ok 0).2.2
   have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((refusedLay.lookupGot l).getD 0)).toBitVec = 0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
   have hs : ∀ l ∈ runtimeSyms, (refusedLay.lookupGot l).isSome = true := by decide +kernel
   intro l hl

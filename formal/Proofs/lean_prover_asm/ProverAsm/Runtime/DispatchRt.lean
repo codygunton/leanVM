@@ -407,9 +407,10 @@ theorem poolMem_apart_of_live {σ : RtState} {p wp : BitVec 64} {T : Nat} {d : D
   · exact live_not_both hla hb hwl hw hq h
   · exact live_not_both hla hb (htl i hi ho).1 (ht i hi ho) hq (inRange_parker h)
 
+omit [Host] in
 /-- The bytes of the workers' thread-local storage that `TlsScratch` speaks of: worker `i`'s `SCRATCH` cell and
 its thread's words. -/
-def TlsByte (sc : Scratches) (i : Nat) (q : BitVec 64) : Prop :=
+def TlsByte [Kraken.Labels] (sc : Scratches) (i : Nat) (q : BitVec 64) : Prop :=
   InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q ∨ ThreadWord sc.tbs i q
 
 /-- **The pool ready for a dispatch survives** a change of memory that keeps the mapped bytes it reads
