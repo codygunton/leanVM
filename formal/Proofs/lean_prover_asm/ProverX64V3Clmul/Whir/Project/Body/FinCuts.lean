@@ -14,8 +14,8 @@ public meta import ProverX64V3Clmul.Whir.Project.Body.FoldBits
 `c4528` the ring; `c4564` after the `memset`, `c4573` an element of the ring's sums, `cBit l j` bit `j` of its limb `l`, `c4586`, `c4595` the next limb; `c4606` the copy, `c4612` after it,
 `c4649 n` four words added to the row, `c4665 m` one word. `c4675` the drop of the projection, `c4680` the return.
 
-Ghosts: `93` the blocks of a lane, as the code computes them, `94` their logarithm; `115` the number of patterns, as the code finds it; `116` the pattern, `119` the place of its vector of claims, `117`,
-`118` this vector, `95` its end, `120` the pattern's dots; `121` the claim's place, `96` the claim, `97`–`99` its range. `100`–`147` the words of eight entries of `gamma` and eight dots, `148`–`153` the sums
+Ghosts: `93` the blocks of a lane, as the code computes them, `94` their logarithm; `195` the number of patterns, as the code finds it; `196` the pattern, `199` the place of its vector of claims, `197`,
+`198` this vector, `95` its end, `200` the pattern's dots; `201` the claim's place, `96` the claim, `97`–`99` its range. `100`–`147` the words of eight entries of `gamma` and eight dots, `148`–`153` the sums
 before the reduction; `160`, `161` the entries' and the dots' places, `162` the turn, `163` the turns that are left, `164`, `165` the number of products, `166`, `167` the eights. `168`–`173` the same for a product
 after the eights, `174`–`176` the reduced sum; `177` the row's entry. `178`, `179` the element of the sums and its offset, `180` its place, `181`–`183` its limbs, `184` the bit of the element; `185` the row's entry,
 `186`, `187` the code's count of the vector turns and their end, `188`–`191` a register's words.
@@ -34,23 +34,23 @@ def c4133p : Cut2 := cut 4133 [] [] [] (rY ++ [(.rcx, .var 64), (.rax, .var 65),
 
 /-- The words of the frame from the first pattern on. -/
 def wZ : List Write :=
-  [loc 264 (.var 34), loc 112 (.var 53), loc 48 n53, loc 56 (.var 75), loc 80 (.var 53), loc 8 (.var 70), loc 64 (.lit 1), loc 120 (.var 48), loc 136 (.var 49), loc 144 (.var 115), loc 152 (.var 71),
+  [loc 264 (.var 34), loc 112 (.var 53), loc 48 n53, loc 56 (.var 75), loc 80 (.var 53), loc 8 (.var 70), loc 64 (.lit 1), loc 120 (.var 48), loc 136 (.var 49), loc 144 (.var 195), loc 152 (.var 71),
     loc 160 (.var 62), loc 168 (.var 23), loc 176 (.var 94), loc 184 (.var 64), loc 376 (.var 63), loc 504 (.var 22), loc 520 (.var 65), loc 528 (.var 70), loc 544 (.lit 64), loc 552 (.var 71),
     loc 568 (.var 31), loc 576 (.var 72), loc 592 (.lit 1), loc 600 (.var 73), loc 616 (.lit 1), loc 624 (.var 74)]
 
 def rX : List (Reg64 × Sym) := [(.rsi, .var 51), (.r13, .var 50), (.rdx, .var 93)]
 def r9h : Reg64 × Sym := (.r9, .var 63)
-def patP : Sym := .bin .add .W64 (.var 34) (.bin .mul .W64 (.var 116) (.lit 120))
+def patP : Sym := .bin .add .W64 (.var 34) (.bin .mul .W64 (.var 196) (.lit 120))
 
-def c4163p : Cut2 := cut 4163 [] [] [] (rX ++ [r9h, (.rax, .var 116)]) wZ
-def c4163 : Cut2 := cut 4163 [(119, 16)] [] [] (rX ++ [r9h, (.rax, .var 116)]) (wZ ++ [⟨33, 0, 8, .var 117⟩, ⟨33, 8, 8, .var 118⟩]) [] [(patP, 33, -32)]
+def c4163p : Cut2 := cut 4163 [] [] [] (rX ++ [r9h, (.rax, .var 196)]) wZ
+def c4163 : Cut2 := cut 4163 [(199, 16)] [] [] (rX ++ [r9h, (.rax, .var 196)]) (wZ ++ [⟨33, 0, 8, .var 197⟩, ⟨33, 8, 8, .var 198⟩]) [] [(patP, 33, -32)]
 
-def wC : List Write := loc 72 (.var 116) :: loc 40 (.var 120) :: wZ
-def rC4 : List (Reg64 × Sym) := rX ++ [(.r14, .var 121), (.r12, .var 95)]
+def wC : List Write := loc 72 (.var 196) :: loc 40 (.var 200) :: wZ
+def rC4 : List (Reg64 × Sym) := rX ++ [(.r14, .var 201), (.r12, .var 95)]
 def c4189 : Cut2 := cut 4189 [] [] [] (rC4 ++ [r9h]) wC
 def c4193p : Cut2 := cut 4193 [] [] [] (rC4 ++ [r9h]) wC
-def c4193 : Cut2 := cut 4193 [(121, 8), (97, 16)] [] [] (rC4 ++ [r9h]) (wC ++ [⟨33, 0, 8, .var 96⟩, ⟨34, 0, 8, .var 98⟩, ⟨34, 8, 8, .var 99⟩]) []
-  [(.var 121, 33, 0), (.bin .add .W64 (.var 50) (.bin .shl .W64 (.var 96) (.lit 4)), 34, 0)]
+def c4193 : Cut2 := cut 4193 [(201, 8), (97, 16)] [] [] (rC4 ++ [r9h]) (wC ++ [⟨33, 0, 8, .var 96⟩, ⟨34, 0, 8, .var 98⟩, ⟨34, 8, 8, .var 99⟩]) []
+  [(.var 201, 33, 0), (.bin .add .W64 (.var 50) (.bin .shl .W64 (.var 96) (.lit 4)), 34, 0)]
 
 /-- The sums before the reduction. -/
 def acR : List (RegMm × List Sym) := [(.mm8, [.var 148, .var 150]), (.mm2, [.var 149, .var 151]), (.mm3, [.var 152, .var 153])]

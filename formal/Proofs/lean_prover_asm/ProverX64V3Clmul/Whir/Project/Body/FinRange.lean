@@ -30,9 +30,9 @@ variable [Host] {x : Fx} {k kf ka kd : Nat} {y : Project.Lay} {t : Nat} {o : Bit
 
 omit [Host] in
 theorem v4193 : (rv E4193.S7 .r8 = .bin .add .W64 (.bin .add .W64 (.var 48) (.bin .mul .W64 (.bin .add .W64 SHt (.bin .mul .W64 SHt (.lit 2))) (.lit 8))) (.bin .mul .W64 (.bin .add .W64 LOt (.bin .mul .W64 LOt (.lit 2))) (.lit 8)) ∧
-    rv E4193.S7 .r9 = .bin .add .W64 (.var 120) (.bin .mul .W64 (.bin .add .W64 (.bin .sub .W64 LOt (.var 62)) (.bin .mul .W64 (.bin .sub .W64 LOt (.var 62)) (.lit 2))) (.lit 8)) ∧
+    rv E4193.S7 .r9 = .bin .add .W64 (.var 200) (.bin .mul .W64 (.bin .add .W64 (.bin .sub .W64 LOt (.var 62)) (.bin .mul .W64 (.bin .sub .W64 LOt (.var 62)) (.lit 2))) (.lit 8)) ∧
     rv E4193.S7 .r11 = Mt ∧ rv E4193.S7 .r10 = M2t) ∧ (rv E4193.S8 .r8 = rv E4193.S7 .r8 ∧ rv E4193.S8 .r9 = rv E4193.S7 .r9 ∧ rv E4193.S8 .r11 = rv E4193.S7 .r11 ∧ rv E4193.S8 .r10 = rv E4193.S7 .r10) ∧
-    rv E4193.S8 .rbp = MIt ∧ keepsG [93, 94, 115, 116, 121, 95, 120, 96] (f4193 E4193.S7) = true ∧ keepsG [93, 94, 115, 116, 121, 95, 120, 96] f4193b = true := by decide +kernel
+    rv E4193.S8 .rbp = MIt ∧ keepsG [93, 94, 195, 196, 201, 95, 200, 96] (f4193 E4193.S7) = true ∧ keepsG [93, 94, 195, 196, 201, 95, 200, 96] f4193b = true := by decide +kernel
 
 omit [Host] in
 theorem lo_nv [Kraken.Labels] {E : Env} {a l : Nat} (h62 : (E.vars 62).toNat = l) (h98 : (E.vars 98).toNat = a) : nv E LOt = max a l := by
@@ -108,8 +108,8 @@ theorem cl_walk (T : Tk x k kf ka kd y t o) (H : HAt x k c4193 (six y t b) (AtRn
     refine ⟨?_, ?_, ?_, ?_⟩
     · rw [nv_eval _ (by numc), ← g48]; numc
       adr
-    · show BinOp.apply .add .W64 (g 120) (Sym.eval _ (.bin .mul .W64 _ _)) = _
-      rw [add64, nv_eval _ (by numc; omega), A.cl.v120]; numc
+    · show BinOp.apply .add .W64 (g 200) (Sym.eval _ (.bin .mul .W64 _ _)) = _
+      rw [add64, nv_eval _ (by numc; omega), A.cl.v200]; numc
       rw [shift_add]; congr 2; omega
     · rw [nv_eval _ (by numc; omega)]; numc
       rw [BitVec.toNat_ofNat]; omega

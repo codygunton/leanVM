@@ -31,10 +31,10 @@ def sumsS (S : SState) : List (Nat × Sym) := [(148, lane S .mm8 0), (149, lane 
 /-- The reduced sum, at a leaf. -/
 def sumS (S : SState) : List (Nat × Sym) := [(174, lane S .mm2 0), (175, lane S .mm2 1), (176, rv S .rbp)]
 def r1 (j : Nat) (S : SState) (r : Reg64) : Nat × Sym := (j, rv S r)
-def f4134 : List (Nat × Sym) := [(93, rv E4134.S1 .rdx), (94, wat E4134.S1 0 184), (115, wat E4134.S1 0 152), (116, .lit 0)]
-def f4163n : List (Nat × Sym) := [(116, .bin .add .W64 (.var 116) (.lit 1))]
-def f4163c : List (Nat × Sym) := [(121, .var 117), r1 95 E4163.S1 .r12, (120, wat E4163.S1 0 48)]
-def f4189c : List (Nat × Sym) := [(121, .bin .add .W64 (.lit 8) (.var 121))]
+def f4134 : List (Nat × Sym) := [(93, rv E4134.S1 .rdx), (94, wat E4134.S1 0 184), (195, wat E4134.S1 0 152), (196, .lit 0)]
+def f4163n : List (Nat × Sym) := [(196, .bin .add .W64 (.var 196) (.lit 1))]
+def f4163c : List (Nat × Sym) := [(201, .var 197), r1 95 E4163.S1 .r12, (200, wat E4163.S1 0 48)]
+def f4189c : List (Nat × Sym) := [(201, .bin .add .W64 (.lit 8) (.var 201))]
 def f4193 (S : SState) : List (Nat × Sym) := [r1 160 S .r8, r1 161 S .r9, r1 164 S .r11, r1 165 S .r10] ++ (List.range 6).map fun j ↦ (148 + j, .lit 0)
 def f4193b : List (Nat × Sym) := f4193 E4193.S8 ++ [(162, .lit 0), r1 163 E4193.S8 .rbp]
 noncomputable def f4249 : List (Nat × Sym) := [(162, .bin .add .W64 (.var 162) (.lit 1)), (163, .bin .sub .W64 (.var 163) (.lit 1))] ++ sumsS E4249.S0
@@ -98,8 +98,9 @@ public section
 theorem s4249 : tabsC 54 (endC6 148 fun i ↦ dotT 8 48 i 8) [(sumsS E4249.S0, List.range' 148 6)] [] = true := by decide +kernel
 theorem s4249b : tabsC 54 (endC6 148 fun i ↦ dotT 8 48 i 8) [(sumsS E4249.S1, List.range' 148 6)] [] = true := by decide +kernel
 
-theorem s4429 : ∀ l < 2, acEq 4 (lane E4429.S0 .mm2 l) (redV (sh2 [.var 149, .var 151] l) (.var (148 + 2 * l)) (.var (149 + 2 * l))) = true := by decide +kernel
-theorem s4429b : acEq 4 (rv E4429.S0 .rbp) (redG (shM (.var 153)) (.var 152) (.var 153)) = true := by decide +kernel
+theorem s4429 : ∀ l < 2, acEq 4 (lane E4429.S0 .mm2 l) (redV (sh2 [.var 149, .var 151] l) (.var (148 + 2 * l)) (.var (149 + 2 * l))) = true ∧
+    acEq 4 (lane E4429.S1 .mm2 l) (redV (sh2 [.var 149, .var 151] l) (.var (148 + 2 * l)) (.var (149 + 2 * l))) = true := by decide +kernel
+theorem s4429b : acEq 4 (rv E4429.S0 .rbp) (redG (shM (.var 153)) (.var 152) (.var 153)) = true ∧ acEq 4 (rv E4429.S1 .rbp) (redG (shM (.var 153)) (.var 152) (.var 153)) = true := by decide +kernel
 theorem s4468 : ∀ l < 2, acS 5 (nrm 9 (lane E4468.S0 .mm2 l)) (redS l ga qa (.var (174 + l))) = true := by decide +kernel
 theorem s4468b : acEq 4 (rv E4468.S0 .rbp) (xo (.var 176) (redG (shN h4468) (net 2 cl ga qa) h4468)) = true ∧ acEq 4 h4468 (net 2 ch ga qa) = true := by decide +kernel
 

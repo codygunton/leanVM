@@ -33,32 +33,32 @@ variable [Kraken.Labels] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q
 structure Kp (g : Nat → BitVec 64) : Prop where
   v93 : (g 93).toNat = nB y
   v94 : g 94 = BitVec.ofNat 64 (y.T.laneVars - 10)
-  v115 : (g 115).toNat = y.P
+  v195 : (g 195).toNat = y.P
 
 /-- **Before pattern `p`.** -/
 structure AtPat (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   f : AtF y t o b Q (rowP y Q p) g d
   kp : Kp y g
   hp : p < y.P
-  v116 : (g 116).toNat = p
+  v196 : (g 196).toNat = p
 
 /-- Its vector of claims is known. -/
 structure AtPatR (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   at_ : AtPat y t o b Q p g d
-  v119 : g 119 = y.pp + BitVec.ofNat 64 (120 * p + 32)
-  v117 : g 117 = y.cps p
-  v118 : g 118 = BitVec.ofNat 64 (y.pat p).claims.length
+  v199 : g 199 = y.pp + BitVec.ofNat 64 (120 * p + 32)
+  v197 : g 197 = y.cps p
+  v198 : g 198 = BitVec.ofNat 64 (y.pat p).claims.length
 
 /-- **At claim `i` of pattern `p`**, the row `R`. -/
 structure AtCl (p i : Nat) (R : Array E) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   f : AtF y t o b Q R g d
   kp : Kp y g
   hp : p < y.P
-  v116 : (g 116).toNat = p
+  v196 : (g 196).toNat = p
   hi : i < (y.pat p).claims.length
-  v121 : g 121 = y.cps p + BitVec.ofNat 64 (8 * i)
+  v201 : g 201 = y.cps p + BitVec.ofNat 64 (8 * i)
   v95 : g 95 = y.cps p + BitVec.ofNat 64 (8 * (y.pat p).claims.length)
-  v120 : g 120 = b.q + BitVec.ofNat 64 (24 * (p * len y t))
+  v200 : g 200 = b.q + BitVec.ofNat 64 (24 * (p * len y t))
 
 /-- The claim and its range are known. -/
 structure AtRn (p i : Nat) (R : Array E) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -130,14 +130,14 @@ section
 variable [Kraken.Labels] {y : Project.Lay} {t : Nat} {o : BitVec 64} {b : Pt} {Q : Projection} {p i n : Nat} {R R' : Array E} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 omit [Kraken.Labels] in
-theorem Kp.to (H : Kp y g) (hg : ∀ j ∈ [93, 94, 115], g' j = g j) : Kp y g' :=
-  ⟨by rw [hg _ (by simp)]; exact H.v93, by rw [hg _ (by simp)]; exact H.v94, by rw [hg _ (by simp)]; exact H.v115⟩
+theorem Kp.to (H : Kp y g) (hg : ∀ j ∈ [93, 94, 195], g' j = g j) : Kp y g' :=
+  ⟨by rw [hg _ (by simp)]; exact H.v93, by rw [hg _ (by simp)]; exact H.v94, by rw [hg _ (by simp)]; exact H.v195⟩
 
-theorem AtCl.to (H : AtCl y t o b Q p i R g d) (hg : ∀ j ∈ [93, 94, 115, 116, 121, 95, 120], g' j = g j) (hf : AtF y t o b Q R' g' d') : AtCl y t o b Q p i R' g' d' :=
-  ⟨hf, H.kp.to fun j hj ↦ hg j (by revert hj; simp only [List.mem_cons, List.not_mem_nil, or_false]; omega), H.hp, by rw [hg _ (by simp)]; exact H.v116, H.hi, by rw [hg _ (by simp)]; exact H.v121,
-    by rw [hg _ (by simp)]; exact H.v95, by rw [hg _ (by simp)]; exact H.v120⟩
+theorem AtCl.to (H : AtCl y t o b Q p i R g d) (hg : ∀ j ∈ [93, 94, 195, 196, 201, 95, 200], g' j = g j) (hf : AtF y t o b Q R' g' d') : AtCl y t o b Q p i R' g' d' :=
+  ⟨hf, H.kp.to fun j hj ↦ hg j (by revert hj; simp only [List.mem_cons, List.not_mem_nil, or_false]; omega), H.hp, by rw [hg _ (by simp)]; exact H.v196, H.hi, by rw [hg _ (by simp)]; exact H.v201,
+    by rw [hg _ (by simp)]; exact H.v95, by rw [hg _ (by simp)]; exact H.v200⟩
 
-theorem AtDn.to (H : AtDn y t o b Q p i n g d) (hg : ∀ j ∈ [93, 94, 115, 116, 121, 95, 120, 96, 160, 161, 164, 165], g' j = g j) (hf : AtF y t o b Q (rowC y Q p i) g' d') {m : Nat}
+theorem AtDn.to (H : AtDn y t o b Q p i n g d) (hg : ∀ j ∈ [93, 94, 195, 196, 201, 95, 200, 96, 160, 161, 164, 165], g' j = g j) (hf : AtF y t o b Q (rowC y Q p i) g' d') {m : Nat}
     (ha : ∀ j < 6, g' (148 + j) = acW (cF y Q (clm y p i)) (cG y Q p (clm y p i)) m j) : AtDn y t o b Q p i m g' d' :=
   ⟨H.cl.to (fun j hj ↦ hg j (by revert hj; simp only [List.mem_cons, List.not_mem_nil, or_false]; omega)) hf, by rw [hg _ (by simp)]; exact H.v96, H.lt, by rw [hg _ (by simp)]; exact H.v160,
     by rw [hg _ (by simp)]; exact H.v161, by rw [hg _ (by simp)]; exact H.v164, by rw [hg _ (by simp)]; exact H.v165, ha⟩
@@ -275,38 +275,38 @@ theorem head (T : Tk x k kf ka kd y t o) (h : HAt x k c4114 (six y t b) (AtRow y
 /-! ## A pattern -/
 
 omit [Host] in
-theorem w4163 : (c4163.words.all fun w ↦ !(Nat.beq w.r 33) || (w == ⟨33, 0, 8, .var 117⟩ || w == ⟨33, 8, 8, .var 118⟩)) = true ∧
-    openOk c4163p c4163 [119, 117, 118] [(33, 0), (33, 8)] = true := by decide +kernel
+theorem w4163 : (c4163.words.all fun w ↦ !(Nat.beq w.r 33) || (w == ⟨33, 0, 8, .var 197⟩ || w == ⟨33, 8, 8, .var 198⟩)) = true ∧
+    openOk c4163p c4163 [199, 197, 198] [(33, 0), (33, 8)] = true := by decide +kernel
 
 /-- **The pattern's vector of claims.** -/
 theorem pat_open (T : Tk x k kf ka kd y t o) (H : HAt x k c4163p (six y t b) (AtPat y t o b Q p) g st) : ∃ g', HAt x k c4163 (six y t b) (AtPatR y t o b Q p) g' st := by
   have hp := H.p.hp
   obtain ⟨i1, w1, w2, -⟩ := Tk.clmW T hp
-  refine H.opens T.ok [119, 117, 118] [(33, 0), (33, 8)] (fun j ↦ if j = 119 then y.pp + BitVec.ofNat 64 (120 * p + 32) else if j = 117 then y.cps p else BitVec.ofNat 64 (y.pat p).claims.length) w4163.2
-    (T.good (W := []) (rd := [(119, 16)]) (ow := []) (al := [(patP, 33, -32)]) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun g d _ A ↦ ⟨A.at_.f.gh, fun q hq ↦ ?_, by simp, List.Pairwise.nil, fun q hq ↦ ?_⟩) (fun g' hg ↦ ?_) fun g' hg w hw hx i hi ↦ ?_
-  · obtain rfl := List.mem_singleton.mp hq; show In _ (g 119) 16; rw [A.v119]; exact i1
+  refine H.opens T.ok [199, 197, 198] [(33, 0), (33, 8)] (fun j ↦ if j = 199 then y.pp + BitVec.ofNat 64 (120 * p + 32) else if j = 197 then y.cps p else BitVec.ofNat 64 (y.pat p).claims.length) w4163.2
+    (T.good (W := []) (rd := [(199, 16)]) (ow := []) (al := [(patP, 33, -32)]) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun g d _ A ↦ ⟨A.at_.f.gh, fun q hq ↦ ?_, by simp, List.Pairwise.nil, fun q hq ↦ ?_⟩) (fun g' hg ↦ ?_) fun g' hg w hw hx i hi ↦ ?_
+  · obtain rfl := List.mem_singleton.mp hq; show In _ (g 199) 16; rw [A.v199]; exact i1
   · obtain rfl := List.mem_singleton.mp hq
-    refine ⟨(119, 16), rfl, by decide, ?_⟩
-    show BinOp.apply .add .W64 (g 34) (BinOp.apply .mul .W64 (g 116) (BitVec.ofNat 64 120)) = g 119 + BitVec.ofInt 64 (-32)
-    rw [A.v119, add64, mul64, A.at_.f.gh 34 (by decide) (by decide), ofN A.at_.v116]
+    refine ⟨(199, 16), rfl, by decide, ?_⟩
+    show BinOp.apply .add .W64 (g 34) (BinOp.apply .mul .W64 (g 196) (BitVec.ofNat 64 120)) = g 199 + BitVec.ofInt 64 (-32)
+    rw [A.v199, add64, mul64, A.at_.f.gh 34 (by decide) (by decide), ofN A.at_.v196]
     show y.pp + _ = _
     rw [← BitVec.ofNat_mul, BitVec.ofNat_add, show BitVec.ofInt 64 (-32) = - BitVec.ofNat 64 32 by decide, Nat.mul_comm p]
     bv_omega
   · have A := H.p
-    have k0 : ∀ j, j ∉ [119, 117, 118] → g' j = g j := fun j hj ↦ by rw [hg, ite_eq_right hj]
-    refine ⟨⟨⟨fun j h1 h2 ↦ (k0 j (by simp; omega)).trans (A.f.gh j h1 h2), A.f.pj, A.f.sz, A.f.row⟩, A.kp.to fun j hj ↦ k0 j (by revert hj; simp; omega), hp, by rw [k0 _ (by simp)]; exact A.v116⟩, ?_, ?_, ?_⟩ <;>
+    have k0 : ∀ j, j ∉ [199, 197, 198] → g' j = g j := fun j hj ↦ by rw [hg, ite_eq_right hj]
+    refine ⟨⟨⟨fun j h1 h2 ↦ (k0 j (by simp; omega)).trans (A.f.gh j h1 h2), A.f.pj, A.f.sz, A.f.row⟩, A.kp.to fun j hj ↦ k0 j (by revert hj; simp; omega), hp, by rw [k0 _ (by simp)]; exact A.v196⟩, ?_, ?_, ?_⟩ <;>
       rw [hg] <;> simp
   · have hw' := List.all_eq_true.mp w4163.1 w hw
     have h33 : w.r = 33 := by simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hx; omega
     rw [h33] at hw'
     simp only [show Nat.beq 33 33 = true from rfl, Bool.not_true, Bool.false_or, Bool.or_eq_true, beq_iff_eq] at hw'
-    have e0 : (c4163.envAt k g' st.data).base 33 = y.pp + BitVec.ofNat 64 (120 * p + 32) := (rs_base (p := (119, 16)) rfl).trans (by show g' 119 = _; rw [hg]; simp)
+    have e0 : (c4163.envAt k g' st.data).base 33 = y.pp + BitVec.ofNat 64 (120 * p + 32) := (rs_base (p := (199, 16)) rfl).trans (by show g' 199 = _; rw [hg]; simp)
     rcases hw' with rfl | rfl
     · have := (Hp.readW H.hp T.ok i1 (i := 0) (by decide) (by rw [show y.pp + BitVec.ofNat 64 (120 * p + 32) + BitVec.ofNat 64 0 = y.pp + BitVec.ofNat 64 (120 * p + 32) from BitVec.add_zero _]; exact w1)).get hi
-      show st.data.dmem.get? ((c4163.envAt k g' st.data).base 33 + _) = some (NativeRustcX64.Sym.byteOf (g' 117) i)
+      show st.data.dmem.get? ((c4163.envAt k g' st.data).base 33 + _) = some (NativeRustcX64.Sym.byteOf (g' 197) i)
       rw [e0, this, hg]; simp
     · have := (Hp.readW H.hp T.ok i1 (i := 8) (by decide) w2).get hi
-      show st.data.dmem.get? ((c4163.envAt k g' st.data).base 33 + _) = some (NativeRustcX64.Sym.byteOf (g' 118) i)
+      show st.data.dmem.get? ((c4163.envAt k g' st.data).base 33 + _) = some (NativeRustcX64.Sym.byteOf (g' 198) i)
       rw [e0, this, hg]; simp
 
 end

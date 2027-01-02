@@ -49,21 +49,21 @@ theorem Tk.rngLt (T : Tk x k kf ka kd y t o) {c : Nat} (hc : c < y.T.ranges.leng
   exact ⟨hall _ (List.mem_flatMap.mpr ⟨_, hmem, by simp⟩), hall _ (List.mem_flatMap.mpr ⟨_, hmem, by simp⟩)⟩
 
 omit [Host] in
-theorem v4163 : rv E4163.S1 .r12 = .bin .add .W64 (.var 117) (.bin .mul .W64 (.var 118) (.lit 8)) ∧
-    wat E4163.S1 0 48 = .bin .add .W64 (.var 70) (.bin .mul .W64 (.bin .add .W64 (.bin .mul .W64 (.var 116) (.var 64)) (.bin .mul .W64 (.bin .mul .W64 (.var 116) (.var 64)) (.lit 2))) (.lit 8)) ∧
-    keepsG [93, 94, 115] f4163n = true ∧ keepsG [93, 94, 115, 116] f4163c = true ∧ keepsG [93, 94, 115, 116, 95, 120] f4189c = true := by decide +kernel
+theorem v4163 : rv E4163.S1 .r12 = .bin .add .W64 (.var 197) (.bin .mul .W64 (.var 198) (.lit 8)) ∧
+    wat E4163.S1 0 48 = .bin .add .W64 (.var 70) (.bin .mul .W64 (.bin .add .W64 (.bin .mul .W64 (.var 196) (.var 64)) (.bin .mul .W64 (.bin .mul .W64 (.var 196) (.var 64)) (.lit 2))) (.lit 8)) ∧
+    keepsG [93, 94, 195] f4163n = true ∧ keepsG [93, 94, 195, 196] f4163c = true ∧ keepsG [93, 94, 195, 196, 95, 200] f4189c = true := by decide +kernel
 
 /-- The ghosts of `L` that an edge keeps, and those below `93`. -/
 theorem keep_lo {L : List Nat} {σ : List (Nat × Sym)} {E : Env} (h : keepsG L σ = true) : ∀ j, 18 ≤ j → j < 93 → gOf σ E j = E.vars j := fun _ _ hj ↦ keepsG_out h (.inl hj)
 
 /-- **To the next pattern.** -/
 theorem to_next (F : AtF y t o b Q (rowP y Q (p + 1)) g st.data) {A : Cut2} {S : SState} {cs : List (SBool × Bool)} {st' : MachineState} {P : (Nat → BitVec 64) → MachineData → Prop} (T : Tk x k kf ka kd y t o)
-    (H : HAt x k A (six y t b) P g st) (K : Kp y g) (v116 : (g 116).toNat = p) (hp : p + 1 < y.P) (hP : y.P < 2 ^ 58) (hl : (⟨cs, S, .at c4163p.i⟩ : Leaf).Holds (A.envAt k g st.data) k st')
+    (H : HAt x k A (six y t b) P g st) (K : Kp y g) (v196 : (g 196).toNat = p) (hp : p + 1 < y.P) (hP : y.P < 2 ^ 58) (hl : (⟨cs, S, .at c4163p.i⟩ : Leaf).Holds (A.envAt k g st.data) k st')
     (he : edgeC 11984 f4163n A c4163p S = true) : ∃ g', HAt x k c4163p (six y t b) (AtPat y t o b Q (p + 1)) g' st' :=
   ⟨_, H.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.f.gh) T.F hl he fun _ hs ↦ ⟨F.calm (keep_lo v4163.2.2.1) hs,
     K.to fun _ hj ↦ keepsG_out v4163.2.2.1 (.inr hj), hp, by
-      show (BinOp.apply .add .W64 (g 116) (BitVec.ofNat 64 1)).toNat = _
-      rw [add64, BitVec.toNat_add, v116, BitVec.toNat_ofNat]; omega⟩⟩
+      show (BinOp.apply .add .W64 (g 196) (BitVec.ofNat 64 1)).toNat = _
+      rw [add64, BitVec.toNat_add, v196, BitVec.toNat_ofNat]; omega⟩⟩
 
 /-- **From a pattern to its first claim**, or past it. -/
 theorem pat_step (T : Tk x k kf ka kd y t o) (H : HAt x k c4163 (six y t b) (AtPatR y t o b Q p) g st) :
@@ -72,42 +72,42 @@ theorem pat_step (T : Tk x k kf ka kd y t o) (H : HAt x k c4163 (six y t b) (AtP
   have A := H.p.at_
   have hp := A.hp
   have hlt := Tk.clmLt T hp
-  have v118 : (g 118).toNat = (y.pat p).claims.length := by rw [H.p.v118]; exact ChunkWalk.toNat_ofNat_of (by omega)
-  have v115 := A.kp.v115
-  have v116 := A.v116
+  have v198 : (g 198).toNat = (y.pat p).claims.length := by rw [H.p.v198]; exact ChunkWalk.toNat_ofNat_of (by omega)
+  have v195 := A.kp.v195
+  have v196 := A.v196
   have v64 := (A.f.gh.nv n).v64
   have hP : y.P < 2 ^ 58 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by have := n.lohi; have := n.hiB; omega)) n.PB
   have skip : (y.pat p).claims.length = 0 → rowP y Q p = rowP y Q (p + 1) := fun h ↦ by rw [← rowC_last hp, h]; rfl
   refine H.walk T.ok T.pc E4163 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
-  · have c1 := (inc_lt hl.2.1.1 (by show (g 116).toNat + 1 < _; omega)).mp.mt (by decide)
+  · have c1 := (inc_lt hl.2.1.1 (by show (g 196).toNat + 1 < _; omega)).mp.mt (by decide)
     have c2 := condT hl.2.1.2.1 (by num_simp; omega)
-    rw [env_vars, v116, v115] at c1; num_at c2
+    rw [env_vars, v196, v195] at c1; num_at c2
     have e : p + 1 = y.P := by omega
     have F := A.f
     rw [skip (by omega), e] at F
     exact .done _ (.inl (.inr ⟨e, _, H.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.gh) T.F hl g4163e fun _ hs ↦ F.calm (fun _ _ _ ↦ rfl) hs⟩))
-  · have c1 := (inc_lt hl.2.1.1 (by show (g 116).toNat + 1 < _; omega)).mpr rfl
+  · have c1 := (inc_lt hl.2.1.1 (by show (g 196).toNat + 1 < _; omega)).mpr rfl
     have c2 := condT hl.2.1.2.1 (by num_simp; omega)
-    rw [env_vars, v116, v115] at c1; num_at c2
+    rw [env_vars, v196, v195] at c1; num_at c2
     have F := A.f
     rw [skip (by omega)] at F
-    exact .done _ (.inl (.inl (to_next F T H A.kp v116 (by omega) hP hl g4163n)))
+    exact .done _ (.inl (.inl (to_next F T H A.kp v196 (by omega) hP hl g4163n)))
   · have c2 := condF hl.2.1.1 (by num_simp; omega)
     num_at c2
     refine .done _ (.inr ⟨_, H.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.f.gh) T.F hl g4163c fun _ hs ↦ ?_⟩)
     have k4 := v4163.2.2.2.1
-    refine ⟨A.f.calm (keep_lo k4) hs, A.kp.to fun j hj ↦ keepsG_out k4 (.inr (by revert hj; simp; omega)), hp, by rw [keepsG_out k4 (.inr (by simp))]; exact v116, by omega, ?_, ?_, ?_⟩
-    · show g 117 = _
-      rw [H.p.v117]; exact (BitVec.add_zero _).symm
+    refine ⟨A.f.calm (keep_lo k4) hs, A.kp.to fun j hj ↦ keepsG_out k4 (.inr (by revert hj; simp; omega)), hp, by rw [keepsG_out k4 (.inr (by simp))]; exact v196, by omega, ?_, ?_, ?_⟩
+    · show g 197 = _
+      rw [H.p.v197]; exact (BitVec.add_zero _).symm
     · show Sym.eval _ (rv E4163.S1 .r12) = _
       rw [v4163.1]
-      show BinOp.apply .add .W64 (g 117) (BinOp.apply .mul .W64 (g 118) (BitVec.ofNat 64 8)) = _
-      rw [add64, mul64, H.p.v117, H.p.v118, ← BitVec.ofNat_mul, Nat.mul_comm]
+      show BinOp.apply .add .W64 (g 197) (BinOp.apply .mul .W64 (g 198) (BitVec.ofNat 64 8)) = _
+      rw [add64, mul64, H.p.v197, H.p.v198, ← BitVec.ofNat_mul, Nat.mul_comm]
     · show Sym.eval _ (wat E4163.S1 0 48) = _
       rw [v4163.2.1]
       show BinOp.apply .add .W64 (g 70) (Sym.eval _ (.bin .mul .W64 _ _)) = _
       rw [add64, nv_eval _ (by num_simp)]; num_simp
-      rw [v116, v64, A.f.gh 70 (by decide) (by decide), show (p * len y t + p * len y t * 2) * 8 = 24 * (p * len y t) by omega]; rfl
+      rw [v196, v64, A.f.gh 70 (by decide) (by decide), show (p * len y t + p * len y t * 2) * 8 = 24 * (p * len y t) by omega]; rfl
 
 /-- **From a claim to the next one**, or past the pattern. -/
 theorem cl_next (T : Tk x k kf ka kd y t o) (H : HAt x k c4189 (six y t b) (AtCl y t o b Q p i (rowC y Q p (i + 1))) g st) :
@@ -117,35 +117,35 @@ theorem cl_next (T : Tk x k kf ka kd y t o) (H : HAt x k c4189 (six y t b) (AtCl
   have hp := A.hp
   have hi := A.hi
   have hlt := Tk.clmLt T hp
-  have v115 := A.kp.v115
-  have v116 := A.v116
+  have v195 := A.kp.v195
+  have v196 := A.v196
   have hP : y.P < 2 ^ 58 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ (by have := n.lohi; have := n.hiB; omega)) n.PB
   have last : i + 1 = (y.pat p).claims.length → AtF y t o b Q (rowP y Q (p + 1)) g st.data := fun h ↦ by
     have F := A.f; rw [h, rowC_last hp] at F; exact F
-  have hend : ∀ v, (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 8) (.var 121)) (.var 95)).eval (c4189.envAt k g st.data) = v → v = decide (i + 1 = (y.pat p).claims.length) := fun v h ↦ by
+  have hend : ∀ v, (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 8) (.var 201)) (.var 95)).eval (c4189.envAt k g st.data) = v → v = decide (i + 1 = (y.pat p).claims.length) := fun v h ↦ by
     rw [ev_eq] at h
     rw [← h, decide_eq_decide]
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 121) = g 95 ↔ _
-    rw [add64, A.v121, A.v95, BitVec.add_comm, shift_add, ptr_eq (by omega) (by omega)]; omega
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 201) = g 95 ↔ _
+    rw [add64, A.v201, A.v95, BitVec.add_comm, shift_add, ptr_eq (by omega) (by omega)]; omega
   refine H.walk T.ok T.pc E4189 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
-  · have c1 := (inc_lt hl.2.1.1 (by show (g 116).toNat + 1 < _; omega)).mp.mt (by decide)
+  · have c1 := (inc_lt hl.2.1.1 (by show (g 196).toNat + 1 < _; omega)).mp.mt (by decide)
     have c2 := of_decide_eq_true (hend _ hl.2.1.2.1).symm
-    rw [env_vars, v116, v115] at c1
+    rw [env_vars, v196, v195] at c1
     have e : p + 1 = y.P := by omega
     have F := last c2
     rw [e] at F
     exact .done _ (.inl (.inr ⟨e, _, H.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.gh) T.F hl g4189e fun _ hs ↦ F.calm (fun _ _ _ ↦ rfl) hs⟩))
-  · have c1 := (inc_lt hl.2.1.1 (by show (g 116).toNat + 1 < _; omega)).mpr rfl
+  · have c1 := (inc_lt hl.2.1.1 (by show (g 196).toNat + 1 < _; omega)).mpr rfl
     have c2 := of_decide_eq_true (hend _ hl.2.1.2.1).symm
-    rw [env_vars, v116, v115] at c1
-    exact .done _ (.inl (.inl (to_next (last c2) T H A.kp v116 (by omega) hP hl g4189n)))
+    rw [env_vars, v196, v195] at c1
+    exact .done _ (.inl (.inl (to_next (last c2) T H A.kp v196 (by omega) hP hl g4189n)))
   · have c2 := of_decide_eq_false (hend _ hl.2.1.1).symm
     have k4 := v4163.2.2.2.2
     refine .done _ (.inr ⟨_, H.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.f.gh) T.F hl g4189c fun _ hs ↦
-      ⟨A.f.calm (keep_lo k4) hs, A.kp.to fun j hj ↦ keepsG_out k4 (.inr (by revert hj; simp; omega)), hp, by rw [keepsG_out k4 (.inr (by simp))]; exact v116, by omega, ?_,
-        by rw [keepsG_out k4 (.inr (by simp))]; exact A.v95, by rw [keepsG_out k4 (.inr (by simp))]; exact A.v120⟩⟩)
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 121) = _
-    rw [add64, A.v121, BitVec.add_comm, shift_add]; rfl
+      ⟨A.f.calm (keep_lo k4) hs, A.kp.to fun j hj ↦ keepsG_out k4 (.inr (by revert hj; simp; omega)), hp, by rw [keepsG_out k4 (.inr (by simp))]; exact v196, by omega, ?_,
+        by rw [keepsG_out k4 (.inr (by simp))]; exact A.v95, by rw [keepsG_out k4 (.inr (by simp))]; exact A.v200⟩⟩)
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (g 201) = _
+    rw [add64, A.v201, BitVec.add_comm, shift_add]; rfl
 
 /-! ## The claim's range -/
 
@@ -167,15 +167,15 @@ theorem cl_open (T : Tk x k kf ka kd y t o) (H : HAt x k c4193p (six y t b) (AtC
   obtain ⟨i2, w2, w3⟩ := Tk.rngW T hc
   refine H.opens T.ok [96, 97, 98, 99] [(33, 0), (34, 0), (34, 8)] (fun j ↦ if j = 96 then BitVec.ofNat 64 (clm y p i) else if j = 97 then y.rgp + BitVec.ofNat 64 (16 * clm y p i) else
     if j = 98 then BitVec.ofNat 64 (y.T.ranges.getD (clm y p i) (0, 0)).1 else BitVec.ofNat 64 (y.T.ranges.getD (clm y p i) (0, 0)).2) w4193.2
-    (T.good (W := []) (rd := [(121, 8), (97, 16)]) (ow := []) (al := [(.var 121, 33, 0), (.bin .add .W64 (.var 50) (.bin .shl .W64 (.var 96) (.lit 4)), 34, 0)]) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl
+    (T.good (W := []) (rd := [(201, 8), (97, 16)]) (ow := []) (al := [(.var 201, 33, 0), (.bin .add .W64 (.var 50) (.bin .shl .W64 (.var 96) (.lit 4)), 34, 0)]) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl
       fun g d _ A ↦ ⟨A.cl.f.gh, fun q hq ↦ ?_, by simp, List.Pairwise.nil, fun q hq ↦ ?_⟩) (fun g' hg ↦ ?_) fun g' hg w hw hx u hu ↦ ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
-    · show In _ (g 121) 8; rw [A.cl.v121]; exact i1
+    · show In _ (g 201) 8; rw [A.cl.v201]; exact i1
     · show In _ (g 97) 16; rw [A.v97]; exact i2
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
-    · exact ⟨(121, 8), rfl, by decide, (BitVec.add_zero _).symm⟩
+    · exact ⟨(201, 8), rfl, by decide, (BitVec.add_zero _).symm⟩
     · refine ⟨(97, 16), rfl, by decide, ?_⟩
       show BinOp.apply .add .W64 (g 50) (BinOp.apply .shl .W64 (g 96) (BitVec.ofNat 64 4)) = g 97 + 0#64
       rw [A.v97, A.v96, add64, shl64 _ (by decide), A.cl.f.gh 50 (by decide) (by decide), BitVec.add_zero, Kernels.nshl, Nat.mul_comm]; rfl
@@ -185,7 +185,7 @@ theorem cl_open (T : Tk x k kf ka kd y t o) (H : HAt x k c4193p (six y t b) (AtC
     have h33 : Nat.ble 33 w.r = true := by simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hx; rw [Nat.ble_eq]; omega
     rw [h33] at hw'
     simp only [Bool.not_true, Bool.false_or, Bool.or_eq_true, beq_iff_eq] at hw'
-    have e1 : (c4193.envAt k g' st.data).base 33 = y.cps p + BitVec.ofNat 64 (8 * i) := (rs_base (p := (121, 8)) rfl).trans (by show g' 121 = _; rw [hg]; simp; exact A.v121)
+    have e1 : (c4193.envAt k g' st.data).base 33 = y.cps p + BitVec.ofNat 64 (8 * i) := (rs_base (p := (201, 8)) rfl).trans (by show g' 201 = _; rw [hg]; simp; exact A.v201)
     have e2 : (c4193.envAt k g' st.data).base 34 = y.rgp + BitVec.ofNat 64 (16 * clm y p i) := (rs_base (p := (97, 16)) rfl).trans (by show g' 97 = _; rw [hg]; simp)
     rcases hw' with (rfl | rfl) | rfl
     · show st.data.dmem.get? ((c4193.envAt k g' st.data).base 33 + _) = some (NativeRustcX64.Sym.byteOf (g' 96) u)
