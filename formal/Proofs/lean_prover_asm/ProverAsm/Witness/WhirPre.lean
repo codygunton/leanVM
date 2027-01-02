@@ -835,10 +835,10 @@ def oa : OpenArgs where
 
 /-- The entry state. -/
 def mO : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspO, rdi := UInt64.ofBitVec aPs, rsi := 16,
+  { regs := { rsp := UInt64.ofBitVec rspO, rdi := UInt64.ofBitVec aPs, rsi := 16,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aData, r8 := UInt64.ofBitVec aConfig,
               r9 := UInt64.ofBitVec aClaims },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkO : StackOk mO S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1214,10 +1214,10 @@ def ra : RecArgs where
 
 /-- The entry state. -/
 def mR : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aConfig, rsi := 16,
+  { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aConfig, rsi := 16,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aBasis, r8 := UInt64.ofBitVec aTarget,
               r9 := UInt64.ofBitVec aData },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkR : StackOk mR SR :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (SR + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1413,7 +1413,7 @@ theorem lanesAt : ProverAsm.Contract.Whir.LaneRoundsAt dm aLanes lr0 terms0 := b
     u 12 (by decide) rfl rfl (by decide), u 13 (by decide) rfl rfl (by decide), by decide, by decide⟩
 
 /-- The fragments' state: RSP `rspF`. -/
-def mF : MachineData := { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm }
+def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm, fsBase := 0 }
 
 theorem stackOkF : StackOk mF S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1525,7 +1525,7 @@ theorem basis_pre : BasisPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW basisLoc s
 /-- The ring switch's state at `open_batch_mixed_whir_stacked`'s site (`openRingLoc`): RSP `rspF`, its frame
 holding the `RingSwitchOpen`'s claims' buffer at `104`, the `ProverState` at `280` and the `RingSwitchOpen` at
 `18072`; RBX the claims' count `1`. -/
-def mG : MachineData := { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm }
+def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm, fsBase := 0 }
 
 theorem stackOkG : StackOk mG S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1623,9 +1623,9 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
 
 /-- `fold_rows` on no rows, width `1`, the challenge `0` at `aTarget`, its result at `aOut`, on `mR`'s stack. -/
 def mFR : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aOut, rsi := UInt64.ofBitVec aW, rdx := 0,
+  { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aOut, rsi := UInt64.ofBitVec aW, rdx := 0,
               rcx := 1, r8 := UInt64.ofBitVec aTarget },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- **`fold_rows`' entry hypotheses hold**, its table `.LCPI693_0` among the callees' at its label. -/
 theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
@@ -1639,9 +1639,9 @@ theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
 
 /-- `fold_rows` on two zero rows at `aOut`, width `1`, the challenge `0` at `aTarget`, its result at `aStates`. -/
 def mFR2 : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aStates, rsi := UInt64.ofBitVec aOut,
+  { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aStates, rsi := UInt64.ofBitVec aOut,
               rdx := 2, rcx := 1, r8 := UInt64.ofBitVec aTarget },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- A prefix of held bytes is held. -/
 theorem holdsAt_prefix {d : DataMem} {a : BitVec 64} {bs bs' : List UInt8} (h : HoldsAt d a bs)

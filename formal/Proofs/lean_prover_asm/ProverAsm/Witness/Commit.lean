@@ -209,7 +209,7 @@ def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
     (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x69000), (scratchDtpoffLabel, Int64.ofNat 0),
-    (gotLabel "__errno_location", Int64.ofNat 0),
+    (gotLabel "__errno_location", Int64.ofNat 0), (".LCPI308_0", Int64.ofNat 0),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),

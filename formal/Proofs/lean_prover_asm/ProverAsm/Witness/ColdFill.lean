@@ -59,6 +59,7 @@ variable [Host] (G C : Label → Nat)
 def mC : MachineData where
   regs := { rsp := 0x40000008, rdi := 0, rsi := 0x20000000, rdx := 0x20000100, rcx := 8 }
   dmem := dC G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **The call**: `SET`'s fill, one worker, no pool, two threads detected; `B` bytes of stack for the C library, `S` for
 the fill. -/
@@ -588,7 +589,7 @@ theorem taskC (hF : HostFacts G C) : tbP + addrOf inTaskDtpoffLabel = BitVec.ofN
     C inTaskDtpoffLabel + 1 ≤ 160 ∧ ProverAsm.Runtime.WordAt (dC G C) (tbP + addrOf inTaskDtpoffLabel) 1 0 := by
   have hit : C inTaskDtpoffLabel + 1 ≤ 160 := (hF.cell _ proveImageAll_statics.inTask).2
   have eit : tbP + addrOf inTaskDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C inTaskDtpoffLabel) :=
-      cell_addr hF proveImageAll_statics.inTask
+      (cell_addr hF proveImageAll_statics.inTask :)
   refine ⟨eit, hit, (first_state hF).inTask.of_agree fun i hi ↦ ?_⟩
   rw [eit]
   exact dC_high hF (by rw [nat_add (by omega)]; omega)
@@ -598,7 +599,7 @@ theorem readyC (hF : HostFacts G C) : PoolAtStart (some 2) σC 1 0 0 (tbP + addr
   have hc := coldC (B := B) hF
   have h1 : C workerIdDtpoffLabel + 8 ≤ 160 := (hF.cell _ proveImageAll_statics.worker).2
   have e : tbP + addrOf workerIdDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C workerIdDtpoffLabel) :=
-      cell_addr hF proveImageAll_statics.worker
+      (cell_addr hF proveImageAll_statics.worker :)
   have a1 : NoWrap (tbP + addrOf workerIdDtpoffLabel) 8 := by
     unfold NoWrap
     rw [e, nat_ofNat (by omega)]

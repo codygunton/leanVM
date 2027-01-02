@@ -44,7 +44,7 @@ def TmG (x : Ctx) (g : Nat → BitVec 64) : Prop := g 35 = x.tp ∧ g 36 = BitVe
 /-- After `posix_memalign`. -/
 def AmQ (x : Ctx) (bf : Option (BitVec 64)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PwQ x g d ∧ TmG x g ∧ 0 < x.T ∧ match bf with
-    | none => (g 34).setWidth 32 ≠ 0
+    | none => (g 34).setWidth 32 ≠ 0 ∧ Host.refuses
     | some p => (g 34).setWidth 32 = 0 ∧ g 38 = p ∧ p ≠ 0
 
 /-- The block's constant and its flag's word. -/
@@ -336,7 +336,7 @@ theorem pw_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code 
         · exact hn1.own _ h
         · exact hk1.isNoneRt h
         · exact h.elim
-      · exact ⟨none, ⟨hlab, σ', hn2, hlv.trans hb1'⟩, hPw, hT1, hT0, h34⟩
+      · exact ⟨none, ⟨hlab, σ', hn2, hlv.1.trans hb1'⟩, hPw, hT1, hT0, h34, hlv.2⟩
     · obtain ⟨bf, hc, hq⟩ := h2.p
       exact ⟨bf, _, ⟨h2.pc, h2.fixed, h2.wf, h2.m, h2.kept, h2.frame, h2.outer, h2.born, hc, hq⟩, regIn_of (B := am) (ks := []) (p := 8) (bd := []) hx (by decide +kernel) hc.1 h2.fixed.base_eq (h2.fixed.regs .rdi) (flat_reg rfl) (fun r h1 h2 ↦ (no_heap h1 h2).elim)⟩
   · have h1 := holds_cond h (c := .cmp .ult .W64 (.load 1 16 8) (.lit 96076792050570582)) (b := false) (by decide +kernel)

@@ -89,6 +89,7 @@ def mT (G C : Label → Nat) (e : Int64) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20004000, rsi := 0x20010000, rdx := 0x20001000, rcx := 1, r8 := 0x20002000,
             r9 := 0x20005000 }
   dmem := dT G C (esT e)
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The memory that the runtime could hand out at the entry: the job's `Fresh`. -/
 def FT (C : Label → Nat) (d : DataMem) (q : BitVec 64) : Prop := RtMem sT 2 (scW C).lines d q

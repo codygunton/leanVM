@@ -407,8 +407,8 @@ theorem am_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code 
   have hfew := hx.few
   have hT64 : x.T < 2 ^ 64 := by omega
   have hstop : ∀ {S : SState} {st' : MachineState}, Match (am.envAt k g st.data) S st'.data → S.reg .rdi = some (.lit 32) →
-      st'.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → (fillSite k).exit st' := fun hm hS hpc ↦
-    .inl ⟨hpc, by rw [show reg _ .rdi = _ from hm.regs .rdi _ hS]; show BitVec.ofNat 64 32 ≠ 0; decide⟩
+      st'.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Host.refuses → (fillSite k).exit st' := fun hm hS hpc href ↦
+    .inl ⟨hpc, by rw [show reg _ .rdi = _ from hm.regs .rdi _ hS]; show BitVec.ofNat 64 32 ≠ 0; decide, href⟩
   have c36 := zero_eval (env := am.envAt k g st.data) (v := .var 36) hT64 hT.2
   have c1 : (SBool.not (.cmp .eq .W64 (.var 36) (.lit 1))).eval (am.envAt k g st.data) = decide (x.T ≠ 1) := by
     show (!(CmpOp.apply .eq .W64 (g 36) (BitVec.ofNat 64 1))) = _
@@ -421,7 +421,7 @@ theorem am_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code 
     cases bf with
     | none =>
       have e1' : (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (g 34) (g 34)) (BitVec.ofNat 64 0))) = false := e1
-      refine absurd ?_ hr'
+      refine absurd ?_ hr'.1
       simpa [CmpOp.apply, BinOp.apply, low, ext, BitVec.setWidth_setWidth_of_le] using e1'
     | some p =>
       refine ⟨p, rfl, ⟨hT0, fun h0 ↦ ?_, hr'.2.1, rfl⟩, hr'.2.1⟩
@@ -443,9 +443,9 @@ theorem am_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code 
       rw [decide_eq_true_eq] at h0
       omega
     refine .done _ (.inr ⟨hA.pc, ?_, ?_⟩)
-    · rw [show reg st.data .rax = g 34 from hA.m.regs .rax (.var 34) (by decide +kernel)]; exact hr'
+    · rw [show reg st.data .rax = g 34 from hA.m.regs .rax (.var 34) (by decide +kernel)]; exact hr'.1
     · exact hA.toAt2.walkIn hp (hA.inRun hr hx) wAm ⟨rfl, rfl, trivial, trivial, trivial, trivial⟩
-        ⟨fun st' h ↦ .done _ (hstop h.1 rAm.1 h.2.2.1), fun st' h ↦ .done _ (hstop h.1 rAm.2 h.2.2.1), fun st' h ↦ (h36 h (by decide +kernel)).elim,
+        ⟨fun st' h ↦ .done _ (hstop h.1 rAm.1 h.2.2.1 hr'.2), fun st' h ↦ .done _ (hstop h.1 rAm.2 h.2.2.1 hr'.2), fun st' h ↦ (h36 h (by decide +kernel)).elim,
           fun st' h ↦ (hno h (by decide +kernel) (by decide +kernel)).elim, fun st' h ↦ (hno h (by decide +kernel) (by decide +kernel)).elim, trivial⟩
   | some q =>
     refine hA.walk hr hp hx wAm ⟨rfl, rfl, trivial, trivial, trivial, trivial⟩

@@ -114,7 +114,7 @@ theorem load_lm {r o : Nat} {b : BitVec 64} {n : Nat} {v : E} (hb : env.regions[
     have := lm_of_bytes hnw h hc ht
     rwa [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, ← Nat.add_assoc] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word that a leaf wrote whole. -/
 theorem wordIn_find {S : SState} {r o : Nat} {w : Sym} (h : wordIn S r o = some w) :
     ∀ t < 8, findWrite r (o + t) S.mem = some (w, t) := by
