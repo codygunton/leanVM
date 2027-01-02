@@ -304,7 +304,7 @@ theorem split_block (h : Buf st.data.dmem e 5 edgeR l) (hj : k < l.length) : (e.
 
 omit G in
 /-- A block of the list is not among those that come before and after it. -/
-theorem not_mid {own l1 mid l2 : List (BitVec 64 × Nat)} (hk : KeptC X.c (depth X.c.m0) σ' X.lines own st.data) (e : own = l1 ++ mid ++ l2) {b : BitVec 64 × Nat} (hb : b ∈ mid) : b ∉ l1 ++ l2 := by
+public theorem not_mid {own l1 mid l2 : List (BitVec 64 × Nat)} (hk : KeptC X.c (depth X.c.m0) σ' X.lines own st.data) (e : own = l1 ++ mid ++ l2) {b : BitVec 64 × Nat} (hb : b ∈ mid) : b ∉ l1 ++ l2 := by
   subst e
   exact not_others hk hb
 
