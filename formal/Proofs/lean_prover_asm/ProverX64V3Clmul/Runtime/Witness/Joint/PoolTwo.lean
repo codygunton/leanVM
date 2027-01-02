@@ -20,7 +20,7 @@ import ProverAsm.Heavy
 
 `P05Setup`, `P05Wait`, `P05HoleWait` and `P05ClaimLib` ask for the library only, whose contracts are `outer_two`.
 
-**What is not here**: `P05DispatchFixed` and `P05AppendReturnFixed`, whose states are inside `segments::run` and its merge; `P05BuildEntryFrozen` with a ready pool; `P05FreshPlacementFrozen`, which asks for the end of a setup that succeeds; `P05BuildNoPool`.
+**What is not here**: `P05DispatchFixed` and `P05AppendReturnFixed`, whose states are inside `segments::run` and its merge; `P05BuildEntryFrozen` with a ready pool; `P05FreshPlacementFrozen`, which asks for the end of a setup that succeeds. `P05BuildNoPool` is in `BuildRun/Stops.lean`.
 
 **What the states do not show.** They are built, not reached. The library is a model on one thread: the second thread is in the runtime's state and in the pool's memory.
 -/
