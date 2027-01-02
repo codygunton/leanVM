@@ -4,6 +4,8 @@ public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.QuietKit
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
+public import ProverAsm.Runtime.X64.PlacedBut
+import ProverAsm.Witness.ImageSplit
 
 /-!
 # The two dispatches of `finish` in `segments::run`: the checks of their openings and of their waits (x86-64)
@@ -19,6 +21,8 @@ checks:
 
 The site holds the pool in RBP; it has no slot of its own in either part. The closing bit is not in a register at the call: each round of the loop loads
 it into RDX. `Window.quiet`, `Window.out`: what the pool's contract asks of the wait, and the registers at its end.
+
+No window and no wait has the directive 2131, the end of the segments' dispatch, and the checks do not read it. So they hold where `segments::run` is placed but for 2131 (`Window.frag`, `Window.waitFrag`).
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -54,7 +58,9 @@ structure Window where
   call : cert.call + 1 = ret
   rd : cert.rd = []
   wr : cert.wr = []
-  check : Open.check cert fin code (headOf cert opn) 60 opn (Open.openSt .rbp [] cert) = true
+  /-- Whatever the directive at 2131 is. -/
+  check : (fun d ↦ Open.check cert fin (code.set 2131 d) (headOf cert opn) 60 opn (Open.openSt .rbp [] cert)) = fun _ ↦ true
+  apart : ret + 18 ≤ 2131 ∨ 2131 < ret
   fixed : fin.fixed cert = true
   regs : fin.regs.lookup .rbp = some (.var 1) ∧ fin.regs.lookup .r13 = some (.var 33) ∧ (kb = true → fin.regs.lookup .rbx = some (.var 21))
   wait : Quiet.check .rbp [] (waitCode ret) 17 (Quiet.start []) = true
@@ -80,7 +86,8 @@ def fixWin : Window where
   call := rfl
   rd := rfl
   wr := rfl
-  check := by decide +kernel
+  check := by kernel_rfl
+  apart := by decide
   fixed := by decide +kernel
   regs := by decide +kernel
   wait := by decide +kernel
@@ -97,7 +104,8 @@ def cntWin : Window where
   call := rfl
   rd := rfl
   wr := rfl
-  check := by decide +kernel
+  check := by kernel_rfl
+  apart := by decide
   fixed := by decide +kernel
   regs := by decide +kernel
   wait := by decide +kernel
@@ -111,21 +119,51 @@ public section
 section
 variable [Host] {k : Nat} {p : BitVec 64} {m : MachineData} (W : Window)
 
+omit [Host] in
+private theorem of_set {α : Type} {F : List α} {n : Nat} {P : List α → Prop} (d : α) (h : ∀ d, P (F.set n d)) : P F := by
+  by_cases hn : n < F.length
+  · have h1 := h F[n]
+    rwa [List.set_getElem_self] at h1
+  · have h1 := h d
+    rwa [List.set_eq_of_length_le (Nat.le_of_not_lt hn)] at h1
+
+/-- The code of the window, where the function is placed but for 2131. -/
+theorem Window.frag (hp : PlacedBut 2131 code k) : ∃ f, Quiet.Frag f k ∧ Open.check W.cert W.fin f (headOf W.cert W.opn) 60 W.opn (Open.openSt .rbp [] W.cert) = true := by
+  have key : ∀ {f : List Directive}, NativeRustcX64.Placed f k → Quiet.Frag f k := fun {f} hp ↦ by
+    have := Quiet.Frag.of_placed hp 0 f.length
+    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
+  rcases hp with hp | ⟨-, d, -, hp⟩
+  · exact ⟨_, key hp, of_set (P := fun f ↦ Open.check W.cert W.fin f (headOf W.cert W.opn) 60 W.opn (Open.openSt .rbp [] W.cert) = true) (.label "") (congrFun W.check)⟩
+  · exact ⟨_, key hp, congrFun W.check d⟩
+
+/-- The code of the wait, where the function is placed but for 2131. -/
+theorem Window.waitFrag (hp : PlacedBut 2131 code k) : Quiet.Frag (waitCode W.ret) (k + W.ret) := by
+  rcases hp with hp | ⟨-, d, -, hp⟩
+  · exact Quiet.Frag.of_placed hp W.ret 18
+  · have e : ((List.set code 2131 d).drop W.ret).take 18 = waitCode W.ret := List.ext_getElem? fun i ↦ by
+      have h := W.apart
+      unfold waitCode
+      rw [List.getElem?_take, List.getElem?_take]
+      split
+      · rw [List.getElem?_drop, List.getElem?_drop, List.getElem?_set_ne (by omega)]
+      · rfl
+    exact e ▸ Quiet.Frag.of_placed hp W.ret 18
+
 /-- **The site meets `QuietWait`**: its call entered at `m` with the pool in RBP; `J` its states before the call. -/
-theorem Window.quiet (hp : NativeRustcX64.Placed code k) {J : MachineState → Prop}
+theorem Window.quiet (hp : PlacedBut 2131 code k) {J : MachineState → Prop}
     (hJ : ∀ st₀, J st₀ → st₀.pc = Kraken.label! drainLabel → rspOf st₀.data = rspOf m → reg st₀.data .rdi = p →
       ∀ g, calleeSaved g = true → st₀.data.regs.get64 g = m.regs.get64 g) (hK : (waitCtx p m).Ok)
     (hret : retOf m = Host.addrOf (k + W.ret)) :
     QuietWait Host.exe p (waitCtx p m).Slot m J (Host.addrOf (k + (W.ret + 17))) (Quiet.Inv (waitCtx p m) (k + W.ret) (waitTable W.ret)) :=
-  Quiet.quietWait_of (K := waitCtx p m) (o := 17) (kn := []) (Quiet.Frag.of_placed hp W.ret 18) hK hJ (fun _ _ h ↦ nomatch h) hret W.wait
+  Quiet.quietWait_of (K := waitCtx p m) (o := 17) (kn := []) (W.waitFrag hp) hK hJ (fun _ _ h ↦ nomatch h) hret W.wait
 
 /-- **At the wait's end** RSP, RBP, R13 and RBX are as the call left them. -/
-theorem Window.out (hp : NativeRustcX64.Placed code k) {st : MachineState} (h : Quiet.Inv (waitCtx p m) (k + W.ret) (waitTable W.ret) st)
+theorem Window.out (hp : PlacedBut 2131 code k) {st : MachineState} (h : Quiet.Inv (waitCtx p m) (k + W.ret) (waitTable W.ret) st)
     (hpc : st.pc = Host.addrOf (k + (W.ret + 17))) :
     rspOf st.data = rspOf m + 8#64 ∧ st.data.regs.get64 .rbp = m.regs.get64 .rbp ∧ st.data.regs.get64 .r13 = m.regs.get64 .r13 ∧
       st.data.regs.get64 .rbx = m.regs.get64 .rbx ∧ st.data.df = false := by
   have hall := List.all_eq_true.mp W.waitOut
-  obtain ⟨x, hx, hxo, t, hs⟩ := Quiet.Inv.out (o := 17) (Quiet.Frag.of_placed hp W.ret 18) h hpc
+  obtain ⟨x, hx, hxo, t, hs⟩ := Quiet.Inv.out (o := 17) (W.waitFrag hp) h hpc
     (fun x hx ↦ of_decide_eq_true (Bool.and_eq_true_iff.mp (hall x hx)).1) W.last
   rcases Bool.or_eq_true_iff.mp (Bool.and_eq_true_iff.mp (hall x hx)).2 with h | h
   · exact absurd hxo (of_decide_eq_true h)

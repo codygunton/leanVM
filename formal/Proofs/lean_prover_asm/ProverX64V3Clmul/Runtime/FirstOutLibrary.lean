@@ -132,7 +132,7 @@ end
 /-! ## `drain` -/
 
 /-- A futex wake on a smaller stack. -/
-private theorem wake_up [Host] {S S' : Nat} (hle : S ≤ S') (h : Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ CallRule m) fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false) :
+theorem wake_up [Host] {S S' : Nat} (hle : S ≤ S') (h : Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ CallRule m) fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false) :
     Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S' m ∧ CallRule m) fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false := fun m ⟨⟨a, hm⟩, hc⟩ hb t ht ↦
   have ⟨h1, h2, ⟨so, sv⟩, hd⟩ := h m ⟨⟨StackOk.down a hle, hm⟩, hc⟩ hb t ht
   ⟨h1, h2, ⟨ProverAsm.Runtime.SameOutside.mono so fun _ ↦ scratch_mono' a hle, sv⟩, hd⟩

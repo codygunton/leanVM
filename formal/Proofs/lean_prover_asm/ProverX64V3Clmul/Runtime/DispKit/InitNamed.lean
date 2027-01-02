@@ -82,8 +82,8 @@ theorem init_step_callOf {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
   · exact get?_of_unwritten hm3 hwf' hwi' fun r hr ↦ by cases hr
   · exact reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hkeep' hr
 
-/-- `init_step_callOf` where the function is placed. -/
-theorem init_step_call (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+/-- `init_step_callOf` where the function is placed, but perhaps for one directive to which the two walks do not come. -/
+theorem init_step_call {c : Nat} (hp : PlacedBut c code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat} [F : FenceAt c code jt cuts] [F' : FenceAt c code jt cuts']
     {s back s' fsz : Nat} {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS fsz) = some lv) (hok : initOk l kr back lv = true)
     (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
@@ -95,12 +95,12 @@ theorem init_step_call (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts'
     (hmap : Mapped st.data.dmem base fsz) (hPnw : NoWrap (addrOf poolLabel) 12)
     (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
     (hun : PoolUninit st.data.dmem)
-    (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
+    (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) (hi : s ∉ F.B := by decide +kernel) (hi' : back ∉ F'.B := by decide +kernel) :
     NamedCall (fun c ↦ c.pc = Kraken.label! l ∧ AtSetupCall k back base kr st.data c.data) Stp
       (fun c e (_ : Unit) ↦ c.pc = Kraken.label! l ∧ AtSetupCall k back base kr st.data c.data ∧ e.pc = retOf c.data ∧ rspOf e.data = rspOf c.data + 8#64 ∧ Q c.data e.data)
       (fun o st' ↦ ∃ c e, o = some (c, e, ()) ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
         (∀ q, st'.data.dmem.get? q = e.data.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg e.data r) ∧ st'.data.df = e.data.df) st :=
-  init_step_callOf (hp.walkFrom s) (hp.walkFrom back) hw hok hw' hok' hspec hQk h16 hnw hpc hrsp hmap hPnw hPmap hap hun hpre
+  init_step_callOf (hp.walkFrom hi) (hp.walkFrom hi') hw hok hw' hok' hspec hQk h16 hnw hpc hrsp hmap hPnw hPmap hap hun hpre
 
 end
 

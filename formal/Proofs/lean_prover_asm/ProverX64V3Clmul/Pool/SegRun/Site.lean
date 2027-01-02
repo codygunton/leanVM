@@ -9,6 +9,7 @@ public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Runtime.QuietKit
 public meta import ProverX64V3Clmul.Pool.FinishCall.PassPool
 public meta import ProverX64V3Clmul.Pool.FinishCall.Window
+import ProverAsm.Witness.ImageSplit
 import ProverAsm.Heavy
 
 /-!
@@ -52,6 +53,9 @@ def jt : List (Nat × Nat) :=
 
 /-- The site's cuts: the inline path, `POOL`'s test, the opening, the release's end, the site's end, and the blocks behind the slow paths. -/
 def cuts : List Nat := [2019, 2024, 2054, 2128, 2131, 4377, 4380, 4383, 4390, 4398, 4405, 4412, 4422, 4432, 4438, 5037, 5043, 5054, 5081]
+
+/-- The site's end, 2131, is a cut: each walk of the site comes to it at most as its last place. -/
+instance fenceEnd : FenceAt 2131 code jt cuts := ⟨[2131], by heavy_decide, Execute.SegRun.Top.code_noInd⟩
 
 /-- Two threads or more. -/
 def cT2 : SBool := (SBool.cmp .ult .W64 tSum (.lit 2)).not
@@ -97,6 +101,8 @@ def segLock : LockCode where
   ed := 448
   vt := segVt
   nS := .load 0 80 8
+  fence := fenceEnd
+  off := by decide +kernel
   sPool := 4380
   sGpc := 4390
   sPoison := 5043
@@ -125,7 +131,8 @@ def segWin : Window where
   call := rfl
   rd := rfl
   wr := rfl
-  check := by decide +kernel
+  check := by kernel_rfl
+  apart := by decide
   fixed := by decide +kernel
   regs := by decide +kernel
   wait := by decide +kernel
@@ -139,6 +146,8 @@ def segUnlock : UnlockCode where
   start := 2083
   out := 2128
   lo := 16
+  fence := fenceEnd
+  off := by decide +kernel
   sGpc := 4405
   sPoison := 5054
   sGpc2 := 4432

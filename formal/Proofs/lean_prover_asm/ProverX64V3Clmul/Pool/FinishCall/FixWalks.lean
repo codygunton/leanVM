@@ -266,6 +266,8 @@ def fixLock : LockCode where
   ed := 704
   vt := fixVt
   nS := .reg .rbx
+  fence := Execute.SegRun.Top.fence2131On (by heavy_decide)
+  off := by decide +kernel
   sPool := 4456
   sGpc := 4468
   sPoison := 5099
@@ -287,6 +289,8 @@ def fixUnlock : UnlockCode where
   start := 3793
   out := 3847
   lo := 80
+  fence := Execute.SegRun.Top.fence2131On (by heavy_decide)
+  off := by decide +kernel
   sGpc := 4484
   sPoison := 5132
   sGpc2 := 4757

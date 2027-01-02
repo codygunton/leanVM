@@ -238,7 +238,7 @@ theorem launch_runs {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LI
   st'.pc = Host.addrOf (c.k + 2131) ∧ SegOut (site c P σ l d) c.rt (segPassJob j d tb) (CellOut (site c P σ l d) j.segs (tableCellZ j.Pages) j.Ran) b st'.data
 
 /-- **The segments' dispatch** with the pool set up, for each stop set `J` of its claims (`hr`), from 2006 to 2131 or a stop. -/
-theorem launch_dispatch_at {J : MachineState → Prop} (hJ : StopsOk J) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+theorem launch_dispatch_at {J : MachineState → Prop} (hJ : StopsOk J) (hp : NativeRustcX64.Sym.PlacedBut 2131 ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs)
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hr : LaunchRuns J c P σ l (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) tb st.data.dmem) :
@@ -261,7 +261,7 @@ theorem launch_dispatch {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.Segment
   launch_dispatch_at joinStop_ok hp L hH A hSd hbud hro fun hs' ↦ launch_runs hps L hH hR A.toPoolSite hSd hbud hdr hro hal hcal hs'
 
 /-- **The segments' dispatch** after the pool's setup in the call, for each stop set `J` of its claims (`hr`), from 2028 to 2131 or a stop. -/
-theorem launch_dispatch_cold_at {J : MachineState → Prop} (hJ : StopsOk J) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+theorem launch_dispatch_cold_at {J : MachineState → Prop} (hJ : StopsOk J) (hp : NativeRustcX64.Sym.PlacedBut 2131 ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs)
     (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (hit : WordAt st.data.dmem (c.R + BitVec.ofNat 64 64) 8 (site c P σ l st.data.dmem).it.toNat)
     (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)

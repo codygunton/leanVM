@@ -8,6 +8,7 @@ public import Elf.X64.Sym.Walk
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Bridge.ProverAsm.Statement.Runtime.Pool
 public import ProverAsm.Runtime.FinishSite
+public import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
 
 /-!
 # The dispatches of `segments::run`: the lock and the release (x86-64)
@@ -19,6 +20,8 @@ and in the payload's jump. Each pass gives its walks
 (`Fix.fixLock`, `Fix.fixUnlock`, `cntLock`, `cntUnlock`).
 
 Region 0 is `run`'s frame from `R - 8`, so the frame's word at `R + o` is `load 0 (o + 8)`.
+
+No walk comes to 2131, the end of the segments' dispatch, but as its last place (`fence`). So each holds where `segments::run` is placed but for the instruction there.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCall
@@ -106,6 +109,8 @@ structure LockCode where
     wroteAt 0 (lo + 8) 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) s3.mem = true
   /-- The lock's address is a word of the frame below the environment. -/
   low : lo + 8 ≤ 448
+  fence : FenceAt 2131 code jt cuts
+  off : start ∉ fence.B
 
 /-! ## The locks' release -/
 
@@ -169,6 +174,8 @@ structure UnlockCode where
   rel : s5.reg .rsp = some (.ptr 0 8) ∧ s5.mem = [⟨1, 536, 4, .lit 0⟩, ⟨1, 544, 4, .lit 0⟩, ⟨1, 552, 8, .lit 0⟩] ∧
     writesIn [1] s5 = true ∧ (kb = true → s5.reg .rbx = some (.reg .rbx))
   low : lo + 8 ≤ 2448
+  fence : FenceAt 2131 code jt cuts
+  off : start ∉ fence.B
 
 end
 

@@ -440,7 +440,7 @@ variable [Host] {k : Nat} {F : SiteG} {rt : Runtime} {j : PassJob} {lo : Nat} {e
 
 /-- **A pass's dispatch**, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRunsIn`): a claim stopped, or the
 wait is over, RSP, RBP, R13 and, where the site needs it, RBX are as at the opening, and memory is as `JobStep`, `End` and `Woken` say of a sequential view `m` of `drain`'s call. -/
-theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
+theorem pool_run (W : Window) (hp : PlacedBut 2131 code k)
     (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T)
     (hlo8 : lo + 8 ≤ 448)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + W.opn)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hrbp : reg st.data .rbp = F.p)
@@ -541,14 +541,12 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     exact Open.Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)
   have hSat : Open.Sat KO 0 1#64 (Open.openSt .rbp [] W.cert) st.data :=
     Open.sat_open (K := KO) (pR := .rbp) (ps := []) hMem hrsp hrbp rfl hgen (fun _ ho ↦ nr ho) (fun _ ho ↦ absurd ho List.not_mem_nil) hdf
-  have hfrag : Quiet.Frag code k := by
-    have := Quiet.Frag.of_placed hp 0 code.length
-    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
-  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin code k (headOf W.cert W.opn) 60 r st'
+  obtain ⟨fr, hfrag, hcheck⟩ := W.frag hp
+  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin fr k (headOf W.cert W.opn) 60 r st'
   have hopen : QuietOpen Host.exe rt F.Sd F.T F.wp F.σ K.Slot (fun _ ↦ False) st m JO
-      (Open.bound (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin code k (headOf W.cert W.opn) 60) := by
+      (Open.bound (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin fr k (headOf W.cert W.opn) 60) := by
     rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk W.check W.fixed hpc hSat rfl rfl (by omega) hpp.align h.stack.align (fun q ⟨_, ho, _⟩ ↦ nr ho)
+    exact Open.quietOpen_view (K := KO) hfrag hKOk hcheck W.fixed hpc hSat rfl rfl (by omega) hpp.align h.stack.align (fun q ⟨_, ho, _⟩ ↦ nr ho)
       (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ nw ho⟩) hshut
   have hKok : K.Ok := ⟨hrbpm, show Reg64.rbp ≠ .rsp from nofun, by
     show F.p.toNat + (poolExited + 8) ≤ 2 ^ 64
@@ -595,7 +593,7 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     hwait, hwoken, hend⟩
 
 /-- **From the end of the wait to the pass's end.** -/
-theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} {m : MachineData}
+theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : PlacedBut 2131 code k) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} {m : MachineData}
     {σ' : RtState} {l' : Nat → BitVec 64 × Nat} (hpc : st.pc = Host.addrOf (k + U.start)) (hrsp : reg st.data .rsp = F.R) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (hdf : st.data.df = false) (P : F.Pub j lo e m.dmem) (hrspm : rspOf m = F.R - 8#64)
     (hwait : ∃ j, Waited F.p j st.data.dmem) (hwoken : Woken F.T F.wp F.σ.thr m.dmem st.data.dmem)
@@ -735,7 +733,7 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
 
 /-- **A dispatched pass**: from `POOL`'s test, with two threads or more, the pass's memory `Near` and the `Pool` as at the pass's start, the pinned code
 reaches a stop entry (a claim's), or the pass's end with `PoolOut`. -/
-theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.ed) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
+theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.ed) (hp : PlacedBut 2131 code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R)
     (hdf : st.data.df = false) (hcount : (C.lock.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 j.n) ∨
       ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)

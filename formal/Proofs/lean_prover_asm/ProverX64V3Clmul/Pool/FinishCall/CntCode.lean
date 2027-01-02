@@ -71,6 +71,8 @@ def cntLock : LockCode where
   ed := 704
   vt := cntVt
   nS := .load 0 88 8
+  fence := Execute.SegRun.Top.fence2131On (by heavy_decide)
+  off := by decide +kernel
   sPool := 4491
   sGpc := 4503
   sPoison := 5142
@@ -92,6 +94,8 @@ def cntUnlock : UnlockCode where
   start := 4024
   out := 4565
   lo := 128
+  fence := Execute.SegRun.Top.fence2131On (by heavy_decide)
+  off := by decide +kernel
   sGpc := 4539
   sPoison := 5159
   sGpc2 := 4769

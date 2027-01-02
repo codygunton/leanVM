@@ -34,6 +34,11 @@ def coldJt : List (Nat × Nat) := (4382, 2028) :: jt
 /-- The cuts of the walk from `POOL`'s test to the setup's call: the lock after it. -/
 def coldCuts : List Nat := [2028, 2054]
 
+/-- The walks to the setup's call and back from it do not come to 2131. -/
+instance fenceCold : FenceAt 2131 code coldJt coldCuts := Execute.SegRun.Top.fence2131On (by heavy_decide)
+
+instance fenceBack : FenceAt 2131 code coldJt [2028] := Execute.SegRun.Top.fence2131On (by heavy_decide)
+
 end
 
 set_option Elab.async false
@@ -74,6 +79,8 @@ def segLockCold : LockCode where
   ed := 448
   vt := segVt
   nS := .load 0 80 8
+  fence := fenceEnd
+  off := by decide +kernel
   sPool := 4380
   sGpc := 4390
   sPoison := 5043

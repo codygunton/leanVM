@@ -127,7 +127,7 @@ theorem headPlace (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + Walk
 end ColdSite
 
 /-- **`cold_setup_src`, and std's and the random tables' statics there, with the call `s` of `POOL`'s setup and its return `e` named** (`SegSetupAt`), and the pool that this call made. -/
-theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitOf W Stp c.rt Si tb off)
+theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Sym.PlacedBut 2131 code k) (hinit : PoolInitOf W Stp c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)

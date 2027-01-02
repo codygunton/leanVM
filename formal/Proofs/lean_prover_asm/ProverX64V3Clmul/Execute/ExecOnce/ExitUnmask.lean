@@ -117,7 +117,7 @@ private theorem answered_unmask {s s' : MachineState} {l : Label} {e : Int64} {C
   obtain ⟨c, r, h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨c, r, callsAt_unmask h1, reaches_unmask h2, h3, h4, h5, reaches_unmask h6⟩
 
-private theorem dtorNoMemory_unmask {m : MachineData} {s : MachineState} (h : @DtorNoMemory (H.mask N) m s) : DtorNoMemory m s := by
+theorem dtorNoMemory_unmask {m : MachineData} {s : MachineState} (h : @DtorNoMemory (H.mask N) m s) : DtorNoMemory m s := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   unfold LibAbort at h1
   rw [mask_inst] at h1 h4
