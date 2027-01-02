@@ -3,7 +3,7 @@ import ProverAsm.Commit.X64.CallMatrixTarget
 import ProverAsm.Model.KeccakGkr.Stage.LayerAt
 import ProverX64V3Clmul.KeccakGkr.Rows.Stack
 import ProverX64V3Clmul.KeccakGkr.WitLayer.WordsTarget
-import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
+import ProverX64V3Clmul.KeccakGkr.Prove.TCallShared
 import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
 import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1
 import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
@@ -117,6 +117,11 @@ structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
   dtpoff : ScratchDtpoff off
   atexit : CxaThreadAtexitLinked
+
+/-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
+theorem LayerEntry.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : LayerArgs} {d : Nat} {m : MachineData} (H : LayerEntry rt S tb cell off a d m) :
+    SharedApart a.σ S a.X.p a.X.wp a.X.T a.X.cell a.sc ((reg m .rsi, psSize) :: ((reg m .rdi, 456) :: (reg m .rcx, 48) :: (reg m .r9, 456) :: scratchBlocks a.table a.pads ++ claimBlocks a.pb a.wb) ++ a.heap.blocks) m [] :=
+  H.pre.1.sharedApart
 
 /-! ## The ends -/
 
@@ -288,6 +293,7 @@ theorem rounds_range (steps : Nat) : 6 ≤ packLog steps + 1 := Nat.succ_le_succ
 
 end checks
 
+#guard_axioms LayerEntry.sharedApart
 #guard_axioms layer_no_hidden_alloc
 #guard_axioms productSent_isCall
 #guard_axioms tableBound_isCall

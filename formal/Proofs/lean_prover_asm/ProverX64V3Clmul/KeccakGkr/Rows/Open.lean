@@ -111,6 +111,11 @@ structure OpenEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 6
   inTask : a.X.it = tb + addrOf inTaskDtpoffLabel
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
 
+/-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
+theorem OpenEntry.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : OpenCall} {m : MachineData} (H : OpenEntry rt S tb cell off a m) :
+    SharedApart a.σ S a.X.p a.X.wp a.X.T a.X.cell a.sc ((reg m .rsi, psSize) :: ((reg m .rdi, 48) :: (a.ca, 456) :: (a.ea, 24) :: (a.ia, 72) :: ProverX64V3Clmul.KeccakGkr.Prove.claimBlocks a.pb a.wb ++ a.moved.taken) ++ a.heap.blocks) m [] :=
+  H.pre.1.sharedApart
+
 /-! ## The ends -/
 
 /-- **The functions that allocate in a job of `open`**: the folds' tables, with `BitFold::new` and the vector's growth that they call, and the slots' slices. -/
@@ -265,6 +270,7 @@ theorem openTranscript_unique {σ σ' : RtState} {sp sp' : Sponge} {pf pf' : Lis
 
 end checks
 
+#guard_axioms OpenEntry.sharedApart
 #guard_axioms open_no_hidden_alloc
 #guard_axioms OpenEntry.model
 #guard_axioms openReturn_shape
