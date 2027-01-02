@@ -1,0 +1,229 @@
+import ProverX64V3Clmul.Runtime.Threads.Inv.ClaimGo
+
+/-!
+# A claim's call of the allocator, as a move of the thread model
+
+`ClaimGo`'s segment ends take a call as one step and go on from every return its sequential contract allows
+(`AllocCall`'s `back`: `CallBack` and, for an allocation, a `NewBlock` or a null answer). The thread model takes the
+call as one move of the library (`arch`'s `step` at a place of `lib`: `Call.call` on the thread's view), which
+`AllocCalls` makes `AllocCallIn`. Here: a move of a thread standing where the claim's walk is at the call, from a
+view that agrees with the walk's state on the claim's bytes (`AllocRd`), ends where `back` applies to the thread's
+own state after the move.
+
+- `callBack_of`: a return of `LibCallAt` is `CallBack`'s;
+- `moves_tls`: `__tls_get_addr`, from the library's entry that the stub's jump reaches (`TlsCalls`);
+- `moves_malloc`: `malloc` (`AllocCalls`), RAX null or a `NewBlock`;
+- `moves_dtor`: `__cxa_thread_atexit_impl` (`StartCalls`), EAX `0` or `LibAbort`.
+
+Their facts of the instance are named premises: the library owns none of the claim's bytes in any state in order
+(`hnot`), nor the thread's `errno` word or the GOT (`herr`, `hgot`); the view maps no byte of the hole (`hhole`); a
+block handed out is below `2 ^ 61` bytes and ends below `2 ^ 64` (`hsz`: Handed's `n < 2 ^ 56` on rebuild2-secs,
+447dc73fba, until that rebuild lands here; the end below `2 ^ 64` has no source yet).
+-/
+
+namespace ProverAsm.Threads.Inv
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+local notation "A" => arch lib Call Spawn
+
+omit [Host] in
+/-- Byte `i < n` past `a` is in the `n` bytes from `a`. -/
+theorem inRange_of_lt {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
+  simp only [InRange]
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
+
+omit [Host] in
+/-- The return address's 8 bytes are in a call's stack. -/
+theorem scratchRet_ret {m : MachineData} {n : Nat} (h : StackOk m n) {j : Nat} (hj : j < 8) :
+    scratchRet m n (rspOf m + BitVec.ofNat 64 j) := by
+  have e : rspOf m + BitVec.ofNat 64 j = rspOf m - BitVec.ofNat 64 n + BitVec.ofNat 64 (n + j) := by
+    have := h.1
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  rw [e]
+  exact inRange_of_lt (by omega)
+
+/-- **The return of a claim's call is `CallBack`'s**: a return of `LibCallAt` (the library's states before and
+after in order, `g` and `g''`) from the view `d` of the walk's state `st`, the call writing the caller's `errno`
+word at most, none of the claim's bytes the library's. -/
+theorem callBack_of {rt : Runtime} {off tb : BitVec 64} {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData}
+    {bs : List (BitVec 64 × Nat)} {st s : MachineState} {d : DataMem} {g g'' : G} (hh : HeapCall rt S S' m st)
+    (hok : Call.ok g) (hok'' : Call.ok g'') (hnot : ∀ g, Call.ok g → ∀ q, AllocRd S R W m bs q → ¬ Call.own g q)
+    (herr : ∀ q, InRange (tb + off) 4 q → ¬ AllocRd S R W m bs q)
+    (hag : ∀ q, AllocRd S R W m bs q → d.get? q = st.data.dmem.get? q)
+    (hpc' : s.pc = retOf (view st d).data) (hrsp' : rspOf s.data = rspOf (view st d).data + 8#64)
+    (hso : SameOutside (view st d).data.dmem s.data.dmem
+      (fun q ↦ libWr rt (fun _ ↦ InRange (tb + off) 4) (view st d).data q ∨ Call.own g q ∨ Call.own g'' q))
+    (hsv : SavedOff (fun q ↦ Call.own g'' q ∨ False) (view st d).data s.data) (hdf' : s.data.df = false) :
+    CallBack S S' R W m bs (fun _ ↦ False) st s := by
+  have hst : StackOk st.data rt.budget := ProverX64V3Clmul.Runtime.StackOk.mono hh.stack hh.budget
+  have hscr := Site.stackOk_scr hh.stack hh.budget
+  refine ⟨?_, hrsp', hsv.1, hdf', fun q hq hs _ ↦ ?_, fun q hq hm ↦ ?_⟩
+  · rw [hpc']
+    exact ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦
+      hag _ (.inr (.inr (.inl (hh.sub _ (hscr.2 _ (scratchRet_ret hst hj))))))
+  · -- off the call's stack and the `errno` word, a byte of the claim's is none of the library's: kept
+    rw [hso q ?_]
+    · exact hag q hq
+    rintro ((h | h) | h | h)
+    · exact hs (hscr.1 q h)
+    · exact herr q h hq
+    · exact hnot g hok q hq h
+    · exact hnot g'' hok'' q hq h
+  · exact hsv.2 q (fun h ↦ h.elim (hnot g'' hok'' q hq) id) (by show (d.get? q).isSome; rw [hag q hq]; exact hm)
+
+/-- **A claim's `__tls_get_addr` as a move**: the walk's state `st` is at the stub `__tls_get_addr@PLT`, whose jump
+through the GOT slot (an instruction step) brings the thread to the library's entry with `st`'s registers. From there,
+on a view `d` agreeing with `st` on the claim's bytes, the move ends at a return, `CallBack` from `st`, RAX the
+thread's block plus the offset in the `tls_index`, the library's state unchanged. -/
+theorem moves_tls {rt : Runtime} {off : BitVec 64} (hT : TlsCalls rt Call off) {S S' : Nat} {R W : BitVec 64 → Prop}
+    {m : MachineData} {bs : List (BitVec 64 × Nat)} {tb : BitVec 64} {st : MachineState} (hh : HeapCall rt S S' m st)
+    (hidx : ∀ q, InRange (reg st.data .rdi) 16 q → R q) (hnw : NoWrap (reg st.data .rdi) 16)
+    (hmap : Mapped st.data.dmem (reg st.data .rdi) 16) (hlib : lib (Kraken.label! "__tls_get_addr")) {g : G}
+    (hok : Call.ok g) (hnot : ∀ g, Call.ok g → ∀ q, AllocRd S R W m bs q → ¬ Call.own g q)
+    (herr : ∀ q, InRange (tb + off) 4 q → ¬ AllocRd S R W m bs q)
+    {l0 : MachineState} {d : DataMem} (hv : view l0 d = ⟨{ st.data with dmem := d }, Kraken.label! "__tls_get_addr"⟩)
+    (hag : ∀ q, AllocRd S R W m bs q → d.get? q = st.data.dmem.get? q)
+    {g' : G} {l : MachineState} {es : List Ent} (hmv : Moves A tb g (l0, d) g' (l, es)) :
+    (A).view d es = l.data.dmem ∧ g' = g ∧ CallBack S S' R W m bs (fun _ ↦ False) st l ∧
+      reg l.data .rax = tb + BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rdi + 8#64) 8) := by
+  have hpc0 : l0.pc = Kraken.label! "__tls_get_addr" := congrArg (·.pc) hv
+  have hst : StackOk st.data rt.budget := ProverX64V3Clmul.Runtime.StackOk.mono hh.stack hh.budget
+  have hsc : ∀ q, scratchRet st.data rt.budget q → AllocRd S R W m bs q := fun q hq ↦
+    .inr (.inr (.inl (hh.sub q ((Site.stackOk_scr hh.stack hh.budget).2 q hq))))
+  -- the `tls_index`'s offset word is in its 16 bytes
+  have hin : ∀ i < 8, InRange (reg st.data .rdi) 16 (reg st.data .rdi + 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have e : reg st.data .rdi + 8#64 + BitVec.ofNat 64 i = reg st.data .rdi + BitVec.ofNat 64 (8 + i) := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    rw [e]
+    exact inRange_of_lt (by omega)
+  obtain ⟨-, -, hiff⟩ := hT tb g ⟨{ st.data with dmem := d }, Kraken.label! "__tls_get_addr"⟩ rfl
+  refine hmv.2 (fun g'' x ↦ (A).view d x.2 = x.1.data.dmem ∧ g'' = g ∧
+      CallBack S S' R W m bs (fun _ ↦ False) st x.1 ∧
+      reg x.1.data .rax = tb + BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rdi + 8#64) 8))
+    (.inl ⟨hpc0 ▸ hlib, ?_⟩)
+  show Call.call tb g (view l0 d) _
+  rw [hv]
+  refine (hiff _).2 ⟨rfl, ⟨hok, ⟨hst.1, hst.2.1, fun i hi ↦ ?_⟩, hh.df.2, hh.df.1,
+    fun q hq ↦ hnot g hok q (hsc q hq), fun i hi ↦ ?_, hnw⟩, ?_⟩
+  · show (d.get? (rspOf st.data - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i)).isSome
+    rw [hag _ (hsc _ (inRange_of_lt hi))]
+    exact hst.2.2 i hi
+  · show (d.get? (reg st.data .rdi + BitVec.ofNat 64 i)).isSome
+    rw [hag _ (.inl (hidx _ (inRange_of_lt hi)))]
+    exact hmap i hi
+  rintro s ⟨hpc', hrsp', hrax, hso, hsv, -, hdf'⟩ es hes
+  have hw : wordOf d (reg st.data .rdi + 8#64) 8 = wordOf st.data.dmem (reg st.data .rdi + 8#64) 8 :=
+    wordOf_congr fun i hi ↦ hag _ (.inl (hidx _ (hin i hi)))
+  exact ⟨hes.1, rfl, callBack_of hh hok hok hnot herr hag hpc' hrsp'
+    (fun p hp ↦ hso p fun h ↦ hp (h.elim .inl (.inr ∘ .inl))) ⟨hsv.1, fun p hp ↦ hsv.2 p fun h ↦ hp (.inl h)⟩ hdf',
+    hrax.trans (by rw [← hw])⟩
+
+/-- **A claim's `malloc` as a move**: from a view `d` agreeing with the walk's state `st` on the claim's bytes, the
+library in order, the move ends at `l` with the view after it `l`'s memory, `CallBack` from `st`, and RAX null or a
+`NewBlock` of the size asked, aligned as `malloc`'s. -/
+theorem moves_malloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop}
+    {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt Al Call off B K Img)
+    (hlbl : Al.malloc = "malloc")
+    (hsz : ∀ g g' m' p n, Handed Call B (fun _ ↦ False) g g' m' p n → n < 2 ^ 61 ∧ p.toNat + n < 2 ^ 64)
+    {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {tb : BitVec 64}
+    {st : MachineState} (hh : HeapCall rt S S' m st) (hpc : st.pc = Kraken.label! "malloc")
+    (hpos : 0 < (reg st.data .rdi).toNat) (hlib : lib st.pc) {g : G} (hok : Call.ok g)
+    (hnot : ∀ g, Call.ok g → ∀ q, AllocRd S R W m bs q → ¬ Call.own g q)
+    (herr : ∀ q, InRange (tb + off) 4 q → ¬ AllocRd S R W m bs q ∧ ¬ Call.own g q)
+    (hgot : ∀ x ∈ runtimeSyms, ∀ i < 8, ¬ Call.own g (gotAddr x + BitVec.ofNat 64 i))
+    {l0 : MachineState} {d : DataMem} (hv : view l0 d = view st d)
+    (hag : ∀ q, AllocRd S R W m bs q → d.get? q = st.data.dmem.get? q) (hhole : ∀ q, InHole q → (d.get? q).isNone)
+    {g' : G} {l : MachineState} {es : List Ent} (hmv : Moves A tb g (l0, d) g' (l, es)) :
+    (A).view d es = l.data.dmem ∧ CallBack S S' R W m bs (fun _ ↦ False) st l ∧
+      (reg l.data .rax = 0 ∨ NewBlock S R W m bs l.data.dmem (reg l.data .rax) (reg st.data .rdi).toNat ∧
+        MallocAligned (reg st.data .rdi).toNat (reg l.data .rax)) := by
+  have hpc0 : l0.pc = st.pc := congrArg (·.pc) hv
+  have hst : StackOk st.data rt.budget := ProverX64V3Clmul.Runtime.StackOk.mono hh.stack hh.budget
+  -- the call's stack is the claim's
+  have hsc : ∀ q, scratchRet st.data rt.budget q → AllocRd S R W m bs q := fun q hq ↦
+    .inr (.inr (.inl (hh.sub q ((Site.stackOk_scr hh.stack hh.budget).2 q hq))))
+  have hheap : HeapPc Al (view st d).pc := .inl (.inl (by rw [hlbl]; exact hpc))
+  obtain ⟨-, -, hiff, -⟩ := hA.2.2 tb g (view st d) hheap
+  refine hmv.2 (fun _ x ↦ (A).view d x.2 = x.1.data.dmem ∧ CallBack S S' R W m bs (fun _ ↦ False) st x.1 ∧
+      (reg x.1.data .rax = 0 ∨ NewBlock S R W m bs x.1.data.dmem (reg x.1.data .rax) (reg st.data .rdi).toNat ∧
+        MallocAligned (reg st.data .rdi).toNat (reg x.1.data .rax))) (.inl ⟨hpc0 ▸ hlib, ?_⟩)
+  show Call.call tb g (view l0 d) _
+  rw [hv]
+  -- the library's state after the call is in order too (`ok_keep`)
+  refine Call.mono _ _ _ _ _
+    (fun g'' s (h : (Call.ok g'' → _) ∧ (Call.ok g → Call.ok g'')) ↦ h.1 (h.2 hok)) ?_
+  refine Call.ok_keep _ _ _ _ ((hiff _).2 (.inr (.inl
+    ⟨by rw [hlbl]; exact hpc, hok, ⟨hst.1, hst.2.1, fun i hi ↦ ?_⟩, hh.df.2, hh.df.1, ?_, hpos, ?_⟩)))
+  · show (d.get? (rspOf st.data - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i)).isSome
+    rw [hag _ (hsc _ (inRange_of_lt hi))]
+    exact hst.2.2 i hi
+  · rintro q (hq | hq | hq)
+    · exact hnot g hok q (hsc q hq)
+    · exact hq.elim
+    · exact (herr q hq).2
+  rintro g'' s ⟨hpc', hrsp', hso, hsv, hhk, hdf', -, hH⟩ hok'' es hes
+  refine ⟨hes.1, callBack_of hh hok hok'' hnot (fun q h ↦ (herr q h).1) hag hpc' hrsp' hso hsv hdf', ?_⟩
+  by_cases h0 : reg s.data .rax = 0
+  · exact .inl h0
+  obtain ⟨hHd, hal⟩ := hH h0
+  -- the block's bytes were the library's
+  have hin : ∀ q, InRange (reg s.data .rax) (reg st.data .rdi).toNat q → Call.own g q := fun q hq ↦ by
+    have h := ((hHd.2.2.1 _ hq).1).resolve_right id
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h
+  refine .inr ⟨⟨h0, hpos, hHd.2.2.2.1, hHd.2.2.2.2, (hsz _ _ _ _ _ hHd).2, fun q hq hr ↦ hnot g hok q hr (hin q hq),
+    (hsz _ _ _ _ _ hHd).1, fun q hq hho ↦ ?_, fun x hx i hi hq ↦ hgot x hx i hi (hin _ hq)⟩, hal⟩
+  have hmq := hHd.2.2.2.1 _ hq
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hmq
+  have := hhk q hho (hhole q hho)
+  rw [Option.isNone_iff_eq_none] at this
+  rw [this] at hmq
+  exact absurd hmq (by simp)
+
+/-- **A claim's `__cxa_thread_atexit_impl` as a move** (the tail call of std's `register`): as `moves_malloc`, the
+move ends at a return with EAX `0`, `CallBack` from `st`, or where the library ends the process (`LibAbort`: it had no
+memory for the destructor's record). -/
+theorem moves_dtor {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
+    (hS : StartCalls rt Call lib off B K) {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData}
+    {bs : List (BitVec 64 × Nat)} {tb : BitVec 64} {st : MachineState} (hh : HeapCall rt S S' m st)
+    (hpc : st.pc = Kraken.label! "__cxa_thread_atexit_impl") (hdso : reg st.data .rdx = addrOf dsoHandleWordLabel)
+    (hlib : lib st.pc) {g : G} (hok : Call.ok g)
+    (hnot : ∀ g, Call.ok g → ∀ q, AllocRd S R W m bs q → ¬ Call.own g q)
+    (herr : ∀ q, InRange (tb + off) 4 q → ¬ AllocRd S R W m bs q ∧ ¬ Call.own g q)
+    {l0 : MachineState} {d : DataMem} (hv : view l0 d = view st d)
+    (hag : ∀ q, AllocRd S R W m bs q → d.get? q = st.data.dmem.get? q)
+    {g' : G} {l : MachineState} {es : List Ent} (hmv : Moves A tb g (l0, d) g' (l, es)) :
+    (A).view d es = l.data.dmem ∧
+      (CallBack S S' R W m bs (fun _ ↦ False) st l ∧ (reg l.data .rax).setWidth 32 = 0#32 ∨ LibAbort l) := by
+  have hpc0 : l0.pc = st.pc := congrArg (·.pc) hv
+  have hst : StackOk st.data rt.budget := ProverX64V3Clmul.Runtime.StackOk.mono hh.stack hh.budget
+  have hsc : ∀ q, scratchRet st.data rt.budget q → AllocRd S R W m bs q := fun q hq ↦
+    .inr (.inr (.inl (hh.sub q ((Site.stackOk_scr hh.stack hh.budget).2 q hq))))
+  obtain ⟨-, -, hiff, -⟩ := hS tb g (view st d) ⟨_, by simp [startLabels], hpc⟩
+  refine hmv.2 (fun _ x ↦ (A).view d x.2 = x.1.data.dmem ∧
+      (CallBack S S' R W m bs (fun _ ↦ False) st x.1 ∧ (reg x.1.data .rax).setWidth 32 = 0#32 ∨ LibAbort x.1))
+    (.inl ⟨hpc0 ▸ hlib, ?_⟩)
+  show Call.call tb g (view l0 d) _
+  rw [hv]
+  refine Call.mono _ _ _ _ _
+    (fun g'' s (h : (Call.ok g'' → _) ∧ (Call.ok g → Call.ok g'')) ↦ h.1 (h.2 hok)) ?_
+  refine Call.ok_keep _ _ _ _ ((hiff _).2 (.inl ⟨⟨hpc, hok, ⟨hst.1, hst.2.1, fun i hi ↦ ?_⟩, hh.df.2, hh.df.1, ?_,
+    hdso, ?_⟩, fun g'' s _ _ hfs _ _ _ _ _ es hes ↦ ⟨hes.1, .inr hfs.1⟩⟩))
+  · show (d.get? (rspOf st.data - BitVec.ofNat 64 rt.budget + BitVec.ofNat 64 i)).isSome
+    rw [hag _ (hsc _ (inRange_of_lt hi))]
+    exact hst.2.2 i hi
+  · rintro q (hq | hq | hq)
+    · exact hnot g hok q (hsc q hq)
+    · exact hq.elim
+    · exact (herr q hq).2
+  rintro g'' s ⟨hpc', hrsp', hso, hsv, -, hdf', -, hax⟩ hok'' es hes
+  exact ⟨hes.1, .inl ⟨callBack_of hh hok hok'' hnot (fun q h ↦ (herr q h).1) hag hpc' hrsp' hso hsv hdf', hax⟩⟩

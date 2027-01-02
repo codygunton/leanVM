@@ -245,10 +245,12 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
       (Quiet.Inv ⟨L.p, d.vw σ o, d.P.pR, d.P.offs⟩ (d.kS + d.P.ret) d.P.table) d.stop
   claimsInv : ∀ d', d.JobAt d' → d.JInv d'
   /-- The claims' walks in `ClaimGo`'s form (`ClaimsGo`). The old form (`SeqOffLib.Claims`) is false for every claim
-  that calls the library but for a memory call (`eventually_off_lib`). -/
+  that calls the library but for a memory call (`eventually_off_lib`). The stop set does not depend on `short` until
+  lane B's `DrainStop` lands (`d.stop` then takes it). -/
   claimsRun : ∀ cell, (∀ q, InRange cell 8 q → ¬ d.J q ∧ ¬ d.R q) →
     Shape L.T d.job d.JInv d.J d.R d.eff d.W ∧
-      ClaimsGo lib rt d.S L.T d.tbs d.job cell d.JInv d.J d.Pre d.CR d.CW d.oR d.oW d.held d.Sh d.stop d.End d.N
+      ClaimsGo lib rt d.S L.T d.tbs d.job cell d.JInv d.J d.Pre d.CR d.CW d.oR d.oW d.held d.Sh (fun _ ↦ d.stop)
+        d.End d.N
   claimsFenced : ∀ cell c m (tr : List MachineState),
     ClaimTrace lib rt d.S (d.tbs c.worker) d.job cell d.JInv d.J c m tr → NtFenced Host.exe tr
   /-- The claims do not panic: every state of the claims' stop set ends the process. The claims' sequential proofs

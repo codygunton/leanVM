@@ -331,6 +331,15 @@ structure HeldCls (Lo : G → BitVec 64 → Prop) : Prop where
   held : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x
 
+/-- **The moves keep the live blocks** (`Bk g q n`: the library's state `g` has a live block of `n` bytes at `q`):
+a move of a thread at a phase keeps every live block; a claimer's move keeps every live block whose first byte it
+does not hold (`H`): only the thread that holds a block frees or resizes it. -/
+structure LiveCls (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop) (Lc : G → Prop)
+    (Bk : G → BitVec 64 → Nat → Prop) : Prop where
+  ph : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → ∀ q n, Bk g q n → Bk g' q n
+  claim : ∀ c tb k g s m g' l es H, Prog c tb k s m H → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
+    Lc g → ∀ q n, Bk g q n → ¬ H q → Bk g' q n
+
 variable {A R C P} in
 theorem Claims.not_out {V : M} {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop}
     {Post : Nat → M → Prop} {Lc : G → Prop} {Lo : G → BitVec 64 → Prop}

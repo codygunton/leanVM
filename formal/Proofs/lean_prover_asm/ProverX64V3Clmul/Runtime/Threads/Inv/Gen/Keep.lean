@@ -601,4 +601,37 @@ theorem others_free_apart (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classi
     · exact absurd hsp ((thr_moves hC hcls hthr hph hms hbody hlc hi ht).2 _ _ _ _ _)
   · rw [(flush_shape hf).2.1] at hl; exact hl
 
+/-- **Another thread's move keeps every live block of which thread `k` holds the first byte live, with its size**
+(`Bk`, the form AltLib3 carries): at a phase by `LiveCls.ph`; in a claim by `LiveCls.claim`, the block's first byte
+being `k`'s and so not the claimer's (`HeldOk.apart`); a mode change or a flush leaves the library's state. -/
+theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A R C P V Prog Post Lc Lo)
+    (hcls : Classified A R C P) (hLv : LiveCls A C Prog Lc Bk) {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L}
+    {ps : Nat → Ph} {jc : Nat → Nat} (hI : InvW A R C P V Prog Post Hb Lo S ls ms ps jc) (hlc : Lc S.lib)
+    (hk : k < P.T) (hik : i ≠ k) (h : Step A i S S' ∨ Flush A i S S') :
+    ∀ q n, Hb k q → Bk S.lib q n → Bk S'.lib q n := by
+  intro q n hq hb
+  rcases h with hs | hf
+  · obtain ⟨hthr, -, hph, hms, hbody, -, -, hh⟩ := hI
+    obtain ⟨t, ht⟩ := step_thr hs
+    have hti := hthr i
+    rw [ht] at hti
+    have hi : i < P.T := Classical.byContradiction fun h ↦ by simp [h] at hti
+    -- the move `Moves A t.tb S.lib (t.st, d) S'.lib (l, es)` of thread `i` from the view `d` it reads
+    have hmv : ∀ d l es, Moves A t.tb S.lib (t.st, d) S'.lib (l, es) → d = S.view A i → Bk S'.lib q n := by
+      intro d l es hmv hd
+      subst hd
+      rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | ⟨-, hp, -⟩
+      · by_cases htk : C.ph t.st = some .take
+        · exact hLv.ph _ _ _ _ _ _ _ _ htk hmv hlc q n hb
+        · exact hLv.claim c t.tb (ls i) S.lib t.st _ S'.lib l es _ hprog htk hmv hlc q n hb
+            fun h ↦ hh.apart i k hi hk hik q h hq
+      · exact hLv.ph _ _ _ _ _ _ _ _ hp hmv hlc q n hb
+    rcases step_shape_lib hs ht with ⟨-, -, -, hlb⟩ | ⟨g, l, es, -, hm, -, -, -, -, -, hlb, -⟩ |
+        ⟨g, l, es, hb0, hm, -, -, -, -, -, hlb, -⟩ | ⟨g, l, m, o, hsp⟩
+    · rw [hlb]; exact hb
+    · subst hlb; exact hmv _ _ _ hm rfl
+    · subst hlb; exact hmv _ _ _ hm (by simp [Sys.view, hb0, Arch.view])
+    · exact absurd hsp ((thr_moves hC hcls hthr hph hms hbody hlc hi ht).2 _ _ _ _ _)
+  · rw [(flush_shape hf).2.1]; exact hb
+
 end ProverAsm.Threads.Inv.Gen
