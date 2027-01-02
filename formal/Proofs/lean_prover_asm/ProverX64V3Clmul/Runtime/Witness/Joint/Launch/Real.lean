@@ -67,7 +67,7 @@ theorem real_exists : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off
   obtain ⟨kp, cd, Sw, Q, hT⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of Q
   obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT'⟩ := ready_of Q E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT
-  obtain ⟨t, j, c, R, H1, r, bl1, tab, -, -, -, -, ⟨L, F, -, hst, -, -, hpool, -, -⟩, -, -, -, -, -, htls, ⟨h1, h2, h3, W, hE⟩, hr, ⟨n1, n2, n3⟩, hh, -⟩ :=
+  obtain ⟨t, j, c, R, H1, r, bl1, tab, -, -, -, -, -, ⟨L, F, -, hst, -, -, hpool, -, -⟩, -, -, -, -, -, htls, ⟨h1, h2, h3, W, hE⟩, hr, ⟨n1, n2, n3⟩, hh, -⟩ :=
     seg_call_low_meets E hpre hheap hrsp hT' rfl rfl rfl rfl
   have hu := n3 Q.warm
   obtain ⟨P, l, hS⟩ : ∃ P l, SiteFor c c.σ0 c.tb0 c.bl0 c.m0.dmem P l := by
