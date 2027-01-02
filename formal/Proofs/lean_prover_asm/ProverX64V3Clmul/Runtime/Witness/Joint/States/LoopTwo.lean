@@ -499,7 +499,7 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
       since := fun h2 ↦ .of_agree (fun q _ h ↦ mapd q h) (fun q h ↦ .inl (.inl (up' h))) (fun w _ q h ↦ absurd h (no_line (i := w))) ⟨s.threads.1, s.threads.2⟩ (ProverX64V3Clmul.Runtime.PoolAt.array (g0.disp.pool h2).pool).2
         (fun q hq ↦ sameX q (ProverX64V3Clmul.Mle.FillTab.Disp.shared_of_workers h2 hq)) fun q hq ↦ sameX q (g0.disp.shared_of_id hq) }
     · have hseg : segN (callK B S G C) = 1 := by unfold segN; rw [sh]; rfl
-      have hpt : ptLen (callK B S G C) = 6 := by unfold ptLen ProverX64V3Clmul.KeccakGkr.Prove.segment; rw [length_sampledN, sh, hseg]
+      have hpt : ptLen (callK B S G C) = 6 := by unfold ptLen ProverX64V3Clmul.KeccakGkr.Prove.segment; rw [length_sampledN, sh, hseg]; rfl
       have hsz : ScratchSized (callK B S G C) (tbOf (gL (callK B S G C))) (pdOf (gL (callK B S G C))) := by
         unfold ScratchSized
         rw [hpt, hseg]
