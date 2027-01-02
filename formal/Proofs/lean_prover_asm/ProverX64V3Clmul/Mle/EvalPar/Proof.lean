@@ -99,7 +99,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd)
     (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
-    (hbad : ¬ (ParFits len n ∨ SmallTable len n) → ∀ st, AtStop st → Stp st)
+    (hbad : ¬ ParFits len n → ∀ st, AtStop st → Stp st)
     (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hNam : FailNames G Stp (parCalls k)) :
     MleEvalParSpecIn Stp rt0 rt S cell tb off T len n := by
   intro σ pool wp sc table point htb hoff hlen hn m hpre

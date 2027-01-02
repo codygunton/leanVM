@@ -120,38 +120,7 @@ theorem mleEval_in_libc {G : Label → MachineState → Prop} {Stp : MachineStat
 
 /-- **`mle_eval_par` from the placed code of the functions it runs** (itself, the rows' trampoline and row evaluation, `mle_eval`,
 `packed_eq`, `fold_ladder`, `fill_eq_table` with its trampoline, `fill_eq_doubling`) and the runtime's contracts they use, with its stops in
-`Stp`: a failed allocation of `evalParCalls`, or any stop entry on sizes that the code does not take (neither `ParFits` nor a
-`SmallTable`, which `mle_eval` gets before the assertions) or for `2^56` threads or more. -/
-theorem mleEvalPar_takes_libc {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {km kt kr ke kp kl kf kd kj T len n : Nat}
-    (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
-    (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
-    (hpr : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr)
-    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
-    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
-    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
-    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
-    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
-    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
-    (hfit : rt.budget ≤ S0) (hmal : AllocsVia rt G Stp (calleeStack S0)) (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
-    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
-    (hS : closedStack S0 ≤ S) (hNam : FailNames G Stp (evalParCalls km ke kp kf))
-    (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hbad : ¬ (ParFits len n ∨ SmallTable len n) → ∀ st, AtStop st → Stp st) :
-    MleEvalParSpecIn Stp rt rt S cell tb off T len n := by
-  obtain ⟨h24, h0t, -, h0c, -, h160, hev, -⟩ := closed_budget S0
-  have hN2 : FailNames G Stp (evalCalls ke kp kf) := hNam.sub fun _ ↦ List.mem_append_right _
-  have hN3 : FailNames G Stp (packedCalls kp ++ fillCalls kf) := hN2.sub fun _ ↦ List.mem_append_right _
-  exact mleEvalPar_run (St := max S0 24) (Sd := claimStack S0) hpm hpt hpr Weaker.rfl Weaker.rfl Weaker.rfl
-    (fun hsm ↦ mleEval_in_libc hpe hpp hpl hpf hpd hpj hfit hmal hfree htls hplt hdr (Nat.le_trans hev hS) hN2 hfew
-      fun h ↦ absurd hsm.2 h)
-    (fun pool wp sc thr r htb hoff _ ↦ packedEq_in_libc (X := mleDisp T pool wp cell sc thr) hpp hpf hpd hpj
-      hfit hmal hfree htls hplt hdr htb rfl hoff hN3 hfew r)
-    (fun pool wp sc thr r htb hoff _ ↦ fillTab_in_libc (X := mleDisp T pool wp cell sc thr) hpf hpd hpj
-      hfit hmal.malloc hfree htls hplt hdr htb rfl hoff (hN3.sub fun _ ↦ List.mem_append_right _) hfew r)
-    (hmal.malloc _ (Nat.mul_pos (by decide) (Nat.two_pow_pos _))) (hmal.memalign _ _) (hfree.up h0c) (htls.up h0c) hplt (htls.up h0t)
-    (Nat.le_trans hfit h0t) h24 (Nat.le_refl _) (ProverX64V3Clmul.Pool.MleEvalPar.mleDrain_of hpt hpr hdr (Nat.le_trans hfit h0t) h24 (Nat.le_refl _))
-    (Nat.le_refl _) hS h160 hbad hfew (hNam.sub fun _ ↦ List.mem_append_left _)
-
-/-- **`mleEvalPar_takes_libc`**, any stop entry allowed on sizes that the assertions do not take. -/
+`Stp`: a failed allocation of `evalParCalls`, or any stop entry on sizes that the assertions do not take or for `2^56` threads or more. -/
 theorem mleEvalPar_in_libc {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {km kt kr ke kp kl kf kd kj T len n : Nat}
     (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
     (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
@@ -166,8 +135,20 @@ theorem mleEvalPar_in_libc {G : Label → MachineState → Prop} {Stp : MachineS
     (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
     (hS : closedStack S0 ≤ S) (hNam : FailNames G Stp (evalParCalls km ke kp kf))
     (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hbad : ¬ ParFits len n → ∀ st, AtStop st → Stp st) :
-    MleEvalParSpecIn Stp rt rt S cell tb off T len n :=
-  mleEvalPar_takes_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hfree htls hplt hdr hS hNam hfew fun h ↦ hbad fun h' ↦ h (.inl h')
+    MleEvalParSpecIn Stp rt rt S cell tb off T len n := by
+  obtain ⟨h24, h0t, -, h0c, -, h160, hev, -⟩ := closed_budget S0
+  have hN2 : FailNames G Stp (evalCalls ke kp kf) := hNam.sub fun _ ↦ List.mem_append_right _
+  have hN3 : FailNames G Stp (packedCalls kp ++ fillCalls kf) := hN2.sub fun _ ↦ List.mem_append_right _
+  exact mleEvalPar_run (St := max S0 24) (Sd := claimStack S0) hpm hpt hpr Weaker.rfl Weaker.rfl Weaker.rfl
+    (fun hsm ↦ mleEval_in_libc hpe hpp hpl hpf hpd hpj hfit hmal hfree htls hplt hdr (Nat.le_trans hev hS) hN2 hfew
+      fun h ↦ absurd hsm.2 h)
+    (fun pool wp sc thr r htb hoff _ ↦ packedEq_in_libc (X := mleDisp T pool wp cell sc thr) hpp hpf hpd hpj
+      hfit hmal hfree htls hplt hdr htb rfl hoff hN3 hfew r)
+    (fun pool wp sc thr r htb hoff _ ↦ fillTab_in_libc (X := mleDisp T pool wp cell sc thr) hpf hpd hpj
+      hfit hmal.malloc hfree htls hplt hdr htb rfl hoff (hN3.sub fun _ ↦ List.mem_append_right _) hfew r)
+    (hmal.malloc _ (Nat.mul_pos (by decide) (Nat.two_pow_pos _))) (hmal.memalign _ _) (hfree.up h0c) (htls.up h0c) hplt (htls.up h0t)
+    (Nat.le_trans hfit h0t) h24 (Nat.le_refl _) (ProverX64V3Clmul.Pool.MleEvalPar.mleDrain_of hpt hpr hdr (Nat.le_trans hfit h0t) h24 (Nat.le_refl _))
+    (Nat.le_refl _) hS h160 hbad hfew (hNam.sub fun _ ↦ List.mem_append_left _)
 
 /-- **`mle_eval_par`'s contract with its stops told apart** (`MleEvalParSpecAlloc`), from the placed code of the
 functions it runs (itself, the rows' trampoline and row evaluation, `mle_eval`, `packed_eq`, `fold_ladder`,
