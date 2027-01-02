@@ -107,7 +107,7 @@ theorem top_back (E : ExIn rt S S' y J e tb c m) (T : (exCe S y tb c m).Top st.d
   exact fr_back E hsp hb (by omega) h2 fun h ↦ by have := hX q h; omega
 
 /-- The slot holds the same blocks as at the entry, as long as the claim has not written it. -/
-theorem ex_mid (E : ExIn rt S S' y J e tb c m) (N : ExNow S y tb c m bs d) (bs' : List (BitVec 64 × Nat)) : SlotMid y.K c.worker (y.K.H c.worker m.dmem) bs' d := by
+theorem ex_mid (N : ExNow S y tb c m bs d) (bs' : List (BitVec 64 × Nat)) : SlotMid y.K c.worker (y.K.H c.worker m.dmem) bs' d := by
   have h : y.K.H c.worker d = y.K.H c.worker m.dmem := expand_blocks _ _ _ fun q hq ↦ N.same q (.inr (.inl (.inl hq)))
   unfold SlotMid
   rw [h]
@@ -343,7 +343,7 @@ theorem ex_first (E : ExIn rt S S' y J e tb c m) (hpl : NativeRustcX64.Placed Cl
   · have h := o8 q hq
     exact ⟨.inr (.inl ((E.scr q).2 (by clear * - h hr v1 v3 v4 h5; omega))), fun h' ↦ by have := (sr q).1 h'; clear * - h this hr v1 v3 h5; omega⟩
   have N := Z.now.back E Z.rsp (fun q hq ↦ (E.scr q).2 (by have h := o8 q hq; clear * - h hr v1 v3 v4 h5; omega)) b
-  refine ⟨ex_mid E N _, ?_⟩
+  refine ⟨ex_mid N _, ?_⟩
   rw [AllocGo]
   rcases hres with ⟨hf, rfl, hR⟩ | ⟨hf, p, hpw, nb, hal, rfl⟩
   · have K := exCe_ok E N
@@ -371,7 +371,7 @@ theorem ex_later (E : ExIn rt S S' y J e tb c m) (hpl : NativeRustcX64.Placed Cl
     refine ⟨fun q hq ↦ by rw [hd q hq]; exact Q.now.map q hq, fun q hq ↦ (hd q ?_).trans (Q.now.same q hq), Q.now.blocks⟩
     rcases hq with (h | h | h) | h
     exacts [.inl (.inl h), .inl (.inr ⟨trivial, h⟩), .inr (.inr (.inr (.inl h))), .inr (.inl h)]
-  refine ⟨ex_mid E N _, ?_⟩
+  refine ⟨ex_mid N _, ?_⟩
   rw [AllocGo]
   have K := exCe_ok E N
   have A := K.atX (k := k) (i := 36) (st := ⟨{ s.data with dmem := d' }, s.pc⟩) rfl Q.at'.pc (Q.at'.rsp.trans (congrArg (· - 1880#64) (E.frame _ _)))
@@ -401,7 +401,7 @@ theorem ex_go (E : ExIn rt S S' y J e tb c m) (hpl : NativeRustcX64.Placed Closu
   refine (run_kept (ex_enter E hpl)).monoR fun s ⟨A, w1, w2⟩ ↦ .inr ⟨⟨w1, w2⟩, ?_⟩
   refine .tls (ex_heap E A.now A.rsp A.df) A.pc (fun q hq ↦ .inl ⟨_, E.idx, by rwa [A.rdi] at hq⟩) (by rw [A.rdi]; exact E.places.noWrap _ E.idx) fun s' b ax ↦ ?_
   have B := ex_back E A b ax
-  refine ⟨ex_mid E B.now _, ?_⟩
+  refine ⟨ex_mid B.now _, ?_⟩
   by_cases h0 : WordAt m.dmem (y.slot c.worker) 8 (2 ^ 64 - 1)
   exacts [ex_first E hpl hpe hst h0 B, ex_later E hpl hpe h0 B]
 
