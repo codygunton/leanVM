@@ -13,8 +13,7 @@ two segments of the prediction.
 - `warm_job`, `cold_job`: it is a job that the pool may run, at the launch and at each pool that the setup makes (`ColdPool`), and its claims stop only at a failed allocation;
 - **`dispatch_warm_two`**, **`dispatch_cold_two`**: all premises of the clauses hold together; `WarmMet.goes`, `ColdMet.goes`: the clauses applied there.
 
-**What it does not show**: a run that sets the pool up (the heap is full), and the clauses for one thread (`P05InlineSegmentEntry`, `P05InlineSegmentExit`):
-a launch of segments has two threads or more (`threads_two_of_launch`), so the prover does not take that way.
+**What it does not show**: a run that sets the pool up (the heap is full).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint.Launch
