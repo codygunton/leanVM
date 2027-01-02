@@ -160,7 +160,7 @@ theorem bumpQ (hv : bp < 2 ^ 64) : ProverAsm.Runtime.WordAt (dQ ws bp G C) bumpW
 /-! ## The heap -/
 
 /-- The runtime's facts at the bump value `bp`. -/
-def HeapQ (ws : List Nat) (G C : Label → Nat) (σ : RtState) (bp : Nat) : Prop := HeapInv σ (dQ ws bp G C) bp ∧ LiveApart σ (dQ ws bp G C) ∧ GotSlots σ (dQ ws bp G C)
+@[expose] def HeapQ (ws : List Nat) (G C : Label → Nat) (σ : RtState) (bp : Nat) : Prop := HeapInv σ (dQ ws bp G C) bp ∧ LiveApart σ (dQ ws bp G C) ∧ GotSlots σ (dQ ws bp G C)
 
 omit [End] in
 theorem slot_low (hF : HostFacts G C) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :

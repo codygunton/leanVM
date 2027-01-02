@@ -20,18 +20,18 @@ variable [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {n
 /-- `startBlocks`' pairs that the `errno` word's block is in: the thread-local words' block before it, the record's
 before it, the handle's `ArcInner` after it. -/
 theorem errno_pairs (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
-    (∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q) ∧
+    (∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q) ∧
     (∀ r ∈ [(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4)], ∀ q,
-      InRange r.1 r.2 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q) ∧
-    (∀ q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ InRange tp 40 q) := by
+      InRange r.1 r.2 q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q) ∧
+    (∀ q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ InRange tp 40 q) := by
   have hb := hw.blocks
   unfold startBlocks at hb
   have h0 := (List.pairwise_cons.1 hb).1
   have hb1 := (List.pairwise_cons.1 hb).2
   have h1 := (List.pairwise_cons.1 hb1).1
   have hb3 := (List.pairwise_cons.1 (List.pairwise_cons.1 (List.pairwise_cons.1 hb1).2).2).1
-  have m3 : [((L.tls i).1 + L.errnoOff, 4)] ∈ [[(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8),
-      (onceAddr wp num, 4)], [(addrOf dtorsKeyLabel, 8)], [((L.tls i).1 + L.errnoOff, 4)], [(tp, 40)]] :=
+  have m3 : [((L.tb i) + L.errnoOff, 4)] ∈ [[(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8),
+      (onceAddr wp num, 4)], [(addrOf dtorsKeyLabel, 8)], [((L.tb i) + L.errnoOff, 4)], [(tp, 40)]] :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   refine ⟨fun w hw' q hq ↦ h0 _ m3 _ (List.mem_map_of_mem hw') _ List.mem_cons_self q hq,
     fun r hr q hq ↦ h1 _ (List.mem_cons_of_mem _ List.mem_cons_self) _ hr _ List.mem_cons_self q hq,
@@ -39,23 +39,23 @@ theorem errno_pairs (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
 
 /-- **The thread's `errno` word is off the box** (`StartWordsApart.reads`). -/
 theorem errno_box (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
-    ∀ q, InRange box 24 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q := fun q hq he ↦
-  (hw.reads [((L.tls i).1 + L.errnoOff, 4)]
+    ∀ q, InRange box 24 q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q := fun q hq he ↦
+  (hw.reads [((L.tb i) + L.errnoOff, 4)]
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-    ((L.tls i).1 + L.errnoOff, 4) List.mem_cons_self q he).1 hq
+    ((L.tb i) + L.errnoOff, 4) List.mem_cons_self q he).1 hq
 
 /-- **The thread's `errno` word is off every fact's region** (`StartWordsApart`: its block is apart from the
 thread-local words', the record's and the handle's, and off the box, the closure's data, the workers' array, the name
 and the image's words). -/
 theorem factsOff_errno (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
-    FactsOff L i box tp dp p wp np nl num (InRange ((L.tls i).1 + L.errnoOff) 4) := by
+    FactsOff L i box tp dp p wp np nl num (InRange ((L.tb i) + L.errnoOff) 4) := by
   obtain ⟨-, hrec, htp⟩ := errno_pairs hw
-  have hm : [((L.tls i).1 + L.errnoOff, 4)] ∈ startBlocks L i tb tp wp num :=
+  have hm : [((L.tb i) + L.errnoOff, 4)] ∈ startBlocks L i tb tp wp num :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have hr : ∀ q, InRange ((L.tls i).1 + L.errnoOff) 4 q →
+  have hr : ∀ q, InRange ((L.tb i) + L.errnoOff) 4 q →
       ¬ InRange box 24 q ∧ ¬ InRange dp 56 q ∧ ¬ InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∧
         ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q :=
-    hw.reads [((L.tls i).1 + L.errnoOff, 4)] hm ((L.tls i).1 + L.errnoOff, 4) List.mem_cons_self
+    hw.reads [((L.tb i) + L.errnoOff, 4)] hm ((L.tb i) + L.errnoOff, 4) List.mem_cons_self
   exact
     { dp := fun q hq he ↦ (hr q he).2.1 hq
       workers := fun q hq he ↦ (hr q he).2.2.1 hq

@@ -19,7 +19,8 @@ Three calls: **later**, which finds a ready pool of two threads; **first use**, 
 - `proveRun_later`, `proveRun_firstUse`: C11.06 and C11.07 for Prove.
 - `execute_later`, `execute_firstUse`: C11.06 and C11.07 for Execute.
 - `packet_later`, `packet_firstUse`: C5.08.
-- `start_later`, `start_firstUse`: C11.02, the decoder, at the call of `start` on the execution of Prove.
+
+C11.01 and C11.02 are in `Records.lean`.
 -/
 
 namespace ProverEnd.EntryTwo
@@ -247,26 +248,18 @@ theorem firstUse_call : ∃ (_ : Host) (p : Thread) (K : BitVec 64 → Prop) (σ
   obtain ⟨r, r', h⟩ := end_of detected h1 h2
   exact ⟨host2, thr, thr.file, σN, mT, _, _, r, r', _, detected.inv, h, hT, (pool_kept detected).2 no_pool⟩
 
-section
-attribute [local instance high] instLabelsOfHost
-attribute [local instance high] host2
-
-/-- Before the first call the count of threads is not known. -/
-theorem count_unknown {ra : BitVec 64} (T : Nat) : ¬ TopologyAt T (atCall xI aI ra mN).dmem := fun ⟨_, _, _, _, h, _⟩ ↦ by
-  have h3 : ProverAsm.Runtime.WordAt (atCall xI aI ra mN).dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 := fresh_pool.2.of_agree fun i hi ↦ by
-    rw [ProverAsm.Runtime.add_ofNat_add]
-    exact same_static fresh topo_static (show 16 + i < 24 by omega)
-  exact absurd (h.2.symm.trans h3.2) (by decide)
-
-end
-
 /-- **C11.11, the first call of a process** that starts at `m0`. Its count of threads is not known yet. -/
 theorem first_call : ∃ (_ : Host) (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r r' : Nat → MachineState) (e : BitVec 64),
     Started p σ m0 ∧ EndPremises p p.file σ m0 m a r r' e ∧ PoolUninit m.dmem ∧ ∀ T, ¬ TopologyAt T m.dmem := by
   let _ : Host := host2
   obtain ⟨ra, h1, h2⟩ := ret_free
+  have none_ : ∀ T, ¬ TopologyAt T (atCall xI aI ra mN).dmem := fun T ⟨_, _, _, _, h, _⟩ ↦ by
+    have h3 : ProverAsm.Runtime.WordAt (atCall xI aI ra mN).dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 := fresh_pool.2.of_agree fun i hi ↦ by
+      rw [ProverAsm.Runtime.add_ofNat_add]
+      exact same_static fresh topo_static (show 16 + i < 24 by omega)
+    exact absurd (h.2.symm.trans h3.2) (by decide)
   obtain ⟨r, r', h⟩ := end_of fresh h1 h2
-  exact ⟨host2, thr, σN, mN, _, _, r, r', _, started, h, (pool_kept fresh).2 fresh_pool.1, count_unknown⟩
+  exact ⟨host2, thr, σN, mN, _, _, r, r', _, started, h, (pool_kept fresh).2 fresh_pool.1, none_⟩
 
 /-! ## C11.06 and C11.07 · Prove -/
 
@@ -496,41 +489,6 @@ theorem packet_firstUse : ∃ (_ : Host) (c : PacketCall) (e : BitVec 64) (r : N
   rw [c2, e1]
   exact ⟨hT, (pool_kept detected).2 no_pool⟩
 
-/-! ## C11.02 · The decoder -/
-
-/-- **The premises of `DecodeMappedRecords` at the call of `start`** that an execution of Prove makes at its place `i`. `StartMeets`: `start`'s code, its precondition with an input in memory, and the calls for random bytes. -/
-def DecodePremises [Host] (r : Nat → MachineState) (i : Nat) : Prop := ∃ (rt : ProverAsm.Runtime.Runtime) (S L Sw off : Nat) (tls : BitVec 64) (x : Input) (V : ProverAsm.Runtime.Hrk.Seen) (e : BitVec 64),
-  RuntimeContracts rt L Sw tls (tls + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec rt L ∧ Frozen.P06.SeedLinked Frozen.P06.pinnedFns ∧ ProverX64V3Clmul.DispKit.LibDf rt L tls off ∧ Frozen.P06.SeedStacks S L Sw ∧
-    Frozen.P06.StartMeets rt S L tls x V e r i
-
-theorem decode_of [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64}
-    (P : ProveRun r b x R M t tb off Sw S Sc kp ke V e) : ∃ i, DecodePremises r i := by
-  obtain ⟨i, h⟩ := Frozen.P06.start_at_prove P.listed P.entry P.link ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.trace P.start P.random P.mask
-  have b1 := P.library.build
-  have b2 := P.library.worker
-  have hf : ProverX64V3Clmul.Shim.Start.fsz = 976 := rfl
-  exact ⟨i, b.rt, b.S, b.rt.budget, Sw, off, tb, x, V, e, P.library.contracts, P.profile, Frozen.P06.seedLinked_of P.listed P.more P.tables, P.library.df, ⟨by omega, by omega⟩, h⟩
-
-/-- **C11.02 in a later call**: the execution starts at Prove's entry with a pool of two threads, and its place `i` is the call of `start`. -/
-theorem start_later : ∃ (_ : Host) (r : Nat → MachineState) (i : Nat), DecodePremises r i ∧ (r 0).pc = Kraken.label! proveLabel ∧ TopologyAt 2 (r 0).data.dmem ∧ ¬ PoolUninit (r 0).data.dmem := by
-  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, -, h1, h2, -⟩ := proveRun_later
-  obtain ⟨i, h⟩ := decode_of P
-  refine ⟨H, r, i, h, ?_, ?_⟩
-  · rw [P.start]
-    exact (P.entry.label (j := 0) (l := ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel) rfl).symm
-  · rw [P.start]
-    exact ⟨h1, h2⟩
-
-/-- **The same at the first use of the pool.** -/
-theorem start_firstUse : ∃ (_ : Host) (r : Nat → MachineState) (i : Nat), DecodePremises r i ∧ (r 0).pc = Kraken.label! proveLabel ∧ TopologyAt 2 (r 0).data.dmem ∧ PoolUninit (r 0).data.dmem := by
-  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, -, h1, h2⟩ := proveRun_firstUse
-  obtain ⟨i, h⟩ := decode_of P
-  refine ⟨H, r, i, h, ?_, ?_⟩
-  · rw [P.start]
-    exact (P.entry.label (j := 0) (l := ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel) rfl).symm
-  · rw [P.start]
-    exact ⟨h1, h2⟩
-
 end ProverEnd.EntryTwo
 
 #guard_axioms ProverEnd.EntryTwo.later_call
@@ -542,5 +500,3 @@ end ProverEnd.EntryTwo
 #guard_axioms ProverEnd.EntryTwo.execute_firstUse
 #guard_axioms ProverEnd.EntryTwo.packet_later
 #guard_axioms ProverEnd.EntryTwo.packet_firstUse
-#guard_axioms ProverEnd.EntryTwo.start_later
-#guard_axioms ProverEnd.EntryTwo.start_firstUse

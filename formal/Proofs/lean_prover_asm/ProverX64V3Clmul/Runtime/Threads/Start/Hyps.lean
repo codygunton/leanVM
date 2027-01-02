@@ -135,7 +135,7 @@ def StartNoRead [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (L : PoolLayout) (box : BitVec 64)
     (n M : Nat) : Prop :=
-  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q) n n M
+  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q) n n M
 
 /-- **No state of `Lg` owns a byte the rely keeps**: `R` ignores the library's bytes (`StartHyp.lib`) and keeps `K`
 (`StartHyp.keep`), so a byte of both could be changed and kept at once. So the kept bytes of the view after a library
