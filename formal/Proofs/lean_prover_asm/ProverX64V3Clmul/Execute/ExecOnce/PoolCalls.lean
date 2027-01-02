@@ -86,7 +86,7 @@ variable [Host] {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {Z : B
 theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.PlanJob.HeldLink.pooled {V' : ExecVocab} {X Hq : BitVec 64 → Prop} {r : RtState} {d : MachineData} (h : PlanJob.HeldLink V.Sh V' rt X r d Hq) :
     PlanJob.HeldLinkOf (PoolOf W) (V.pooled hV W).Sh V' rt X r d Hq :=
   let ⟨h1, H1, h2, h3, h4⟩ := h
-  ⟨h1, H1, h2, h3, fun r' d' H' W' hQ a b ↦ let ⟨Hq', g1, g2⟩ := h4 r' d' H' W' a b; ⟨Hq', ⟨g1, hQ⟩, g2⟩⟩
+  ⟨h1, H1, h2, h3, fun r' d' H' W' hQ hw a b ↦ let ⟨Hq', g1, g2⟩ := h4 r' d' H' W' hw a b; ⟨Hq', ⟨g1, hQ⟩, g2⟩⟩
 
 /-- `PlanSite` does not read the names. -/
 theorem PlanSite.names {V' : ExecVocab} {Stp : MachineState → Prop} {tb cell : BitVec 64} {off St Sp Sd : Nat} {σe : RtState} (h : PlanSite Stp rt (onceCall V rt S σ H program m) σe tb cell off St Sp Sd) :

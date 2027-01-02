@@ -90,7 +90,7 @@ theorem first_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [h
   · obtain ⟨hpd, hn, perf, eff, hTT, H, P, -⟩ := hT
     obtain ⟨m1, N, -⟩ := newPool (k := k) F hl hreads hc (P.toPast h) E hn (by omega) hSi
     exact (d3_warm hp hpR hpL hpLin N rfl h hL hF hTT H hpc hd hbud hS2 hSd hlin).mono fun st hy ↦
-      hy.imp (hst.fail _) fun ⟨s2, hj⟩ ↦ .inr (.inr ⟨σ, σ', p, wp', m1, _, _, g1, s2, N, hj⟩)
+      hy.imp (fun h ↦ hst.fail _ (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail h)) fun ⟨s2, hj⟩ ↦ .inr (.inr ⟨σ, σ', p, wp', m1, _, _, g1, s2, N, hj⟩)
 
 end
 
