@@ -134,14 +134,12 @@ theorem pattern_placed (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hn : a
   have hS := E.stack
   have hm : maxStackedClaims = 512 := rfl
   have b1 := (Blocks.stack_facts E.pre).1
-  have hsz := low_size (i := i) b1
   have hcount : (pats a i).length ≤ i := (after_sizes (a := a) b1 (Nat.le_of_lt hi)).count
   have B := h.built
   have hxo : ∀ c ∈ newBlocks a cb fb p1 p2 b, c ∈ own := fun c hc ↦ B.mid.held _ (List.mem_append_left _ hc)
   have hpats : ∀ c ∈ patternsBlocks st.data.dmem (ofr m0 5296) (pats a i).length, c ∈ own ∧ c ∉ newBlocks a cb fb p1 p2 b := B.pats
   have hnd : (newBlocks a cb fb p1 p2 b ++ (vecBlock st.data.dmem (ofr m0 5296) 120 ++ elemBlocks st.data.dmem (ofr m0 5296) (pats a i).length)).Nodup := B.pats_nodup
-  have hnv := List.nodup_append.mp (List.nodup_append.mp hnd).2.1
-  obtain ⟨-, c3, c4, c5, c6, -, c8⟩ := id hv
+  obtain ⟨-, c3, c4, -⟩ := id hv
   have hV : vecBlock st.data.dmem (ofr m0 5296) 120 = [(q, 120 * pcap)] := vecBlock_one c0 c3 (by omega)
   have hqo : (q, 120 * pcap) ∈ own := (hpats _ (List.mem_append_left _ (hV ▸ List.mem_cons_self))).1
   have hlq := own_live B.mid.kept hqo

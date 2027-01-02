@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 
 - `Built`: the cut's facts with the terms `T` at 5248 and the lanes' factors `F` at 11864, and some more blocks, `x`, that the body took. The cuts from 2532 to 3438 are of this form.
 - `Built.quiet`: after a piece that leaves the terms and the factors. `Built.sub`, `Built.add`: fewer and more words.
-- `built_walk`: a walk from such a state that writes the frame and held blocks. `Built.leaf`, `leaf_call`: the state at a leaf.
+- `built_go`, `kept_go`: a walk from such a state that writes the frame and held blocks. `Built.leaf`, `leaf_call`: the state at a leaf.
 - `Built.gamma`: an element of `gamma`, as a region of a template.
 -/
 
@@ -146,31 +146,8 @@ theorem leaf_call {A : Cut2} {g : Nat → BitVec 64} {lf : Leaf} (hK : LeafKeeps
   obtain ⟨k1, k2, -⟩ := hK (o := 0) (f' := openFrame + 8) lim hsp (Nat.zero_add _) hw (frame_writes hl)
   exact ⟨k1, k2.frame, k2.held.sub fun b hb ↦ List.mem_filter.mpr ⟨hb, rfl⟩, k2.state⟩
 
-/-- **A walk** from such a state, that writes the frame and the held blocks `wr`. -/
-theorem built_walk (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Built' σ' own x Te F more st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own) {A : Cut2} {g : Nat → BitVec 64}
-    {rs : List (BitVec 64 × Nat)}
-    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hv : A.vregs = []) (hbd : A.bounds = []) (hrs : A.regions g = frameReg m0 openFrame 16 :: rs)
-    (hr : ∀ r ∈ rs, Seen S m0 16 st.data.dmem r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i))
-    (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
-    (hwords : ∀ w ∈ A.words, WordAt st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)).toNat)
-    (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
-    (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
-    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st) {R : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' → LeafKeeps rt S σ T pool wp tb cell sc a m0 lines σ' own wr A g lf st.data st'.data →
-      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
-  have hS := E.stack
-  have hF : openFrame = 18056 := rfl
-  have hb := kept_clr E.home (by omega) h.mid.kept
-  refine open_walk E hb wr hwr hw hv hbd hrs hr hp hpc hregs hwords hlab hal hret hs (allOf_of_forall fun lf hlf st' hl hr' hK ↦ mem_of_allOf cont hlf st' hl hr' fun {o f'} lim hsp ho hwn hlim ↦ ?_)
-  obtain ⟨k1, k2, k3⟩ := hK (o := o) (f' := f') lim hsp ho hwn fun p hp ↦ (hlim p hp).imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b n hb ↦ ⟨(h2 b n hb).1, .inr (h2 b n hb).2⟩⟩
-  refine ⟨kept_of_clr E.home (by omega) k1 ((k3 _ E.home.taskOff.1 fun p hp h0 b n hbn hq ↦ ?_).trans h.task), k2, k3⟩
-  rcases hlim p hp with h1 | ⟨-, h2⟩
-  · exact h0 h1.1
-  · obtain ⟨-, b', hb', h3⟩ := h2 b n hbn
-    exact own_task E hb (hwr b' hb') (h3 _ hq) rfl
-
-/-- **A walk** from such a state, with the facts of its template one after the other; the first register of the template is RSP. The frame is there with `N` bytes of stack arguments. -/
-theorem built_go {N : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Built' σ' own x Te F more st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own) {A : Cut2} {g : Nat → BitVec 64}
+/-- **A walk** from a state of which only the cut's invariant is known, with the facts of its template one after the other; the first register of the template is RSP. The frame is there with `N` bytes of stack arguments. -/
+theorem kept_go {N : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ' lines own st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own) {A : Cut2} {g : Nat → BitVec 64}
     {rs : List (BitVec 64 × Nat)}
     {regs : List (Reg64 × Sym)} {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 openFrame N :: rs)
     (hr : AllOf (Seen S m0 N st.data.dmem) rs) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i))
@@ -184,20 +161,35 @@ theorem built_go {N : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h 
       Eventually (step1 Host.exe) R st') lv) (hN : N ≤ 16 := by decide) : Eventually (step1 Host.exe) R st := by
   have hS := E.stack
   have hF : openFrame = 18056 := rfl
-  have hb := kept_clr E.home (by omega) h.mid.kept
+  have hb := kept_clr E.home (by omega) h
   refine open_walk_all E hb wr hwr hw (fun p hp ↦ mem_of_allOf hv hp) (fun p hp ↦ mem_of_allOf hbd hp) hrs (fun r hx ↦ mem_of_allOf hr hx) hp hpc (fun p hp ↦ ?_) (fun w hx ↦ mem_of_allOf hwords hx) (fun p hp ↦ mem_of_allOf hlab hp)
     (fun p hp ↦ mem_of_allOf hal hp) hret hs (allOf_of_forall fun lf hlf st' hl hr' hK ↦ mem_of_allOf cont hlf st' hl hr' fun {o f'} lim hsp ho hwn hlim ↦ ?_) hN
   · rw [he] at hp
     rcases List.mem_cons.mp hp with rfl | hp
     · rw [show (Sym.ptr 0 8).eval (A.envAt k g st.data) = (A.envAt k g st.data).base 0 + BitVec.ofInt 64 8 from rfl, show (A.envAt k g st.data).base 0 = (((A.regions g)[0]?).map (·.1)).getD 0 from rfl, hrs]
-      exact h.mid.kept.rsp.trans (body_rsp openFrame)
+      exact h.rsp.trans (body_rsp openFrame)
     · exact mem_of_allOf hregs hp
   obtain ⟨k1, k2, k3⟩ := hK (o := o) (f' := f') lim hsp ho hwn fun p hp ↦ (hlim p hp).imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, fun b n hb ↦ ⟨(h2 b n hb).1, .inr (h2 b n hb).2⟩⟩
-  refine ⟨kept_of_clr E.home (by omega) k1 ((k3 _ E.home.taskOff.1 fun p hp h0 b n hbn hq ↦ ?_).trans h.task), k2, k3⟩
+  refine ⟨kept_of_clr E.home (by omega) k1 ((k3 _ E.home.taskOff.1 fun p hp h0 b n hbn hq ↦ ?_).trans (task_zero h.inTask)), k2, k3⟩
   rcases hlim p hp with h1 | ⟨-, h2⟩
   · exact h0 h1.1
   · obtain ⟨-, b', hb', h3⟩ := h2 b n hbn
     exact own_task E hb (hwr b' hb') (h3 _ hq) rfl
+
+/-- **A walk** from such a state, as `kept_go`. -/
+theorem built_go {N : Nat} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Built' σ' own x Te F more st.data) (wr : List (BitVec 64 × Nat)) (hwr : ∀ b ∈ wr, b ∈ own) {A : Cut2} {g : Nat → BitVec 64}
+    {rs : List (BitVec 64 × Nat)}
+    {regs : List (Reg64 × Sym)} {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 openFrame N :: rs)
+    (hr : AllOf (Seen S m0 N st.data.dmem) rs) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i))
+    (he : A.regs = (.rsp, .ptr 0 8) :: regs) (hregs : AllOf (fun p ↦ reg st.data p.1 = p.2.eval (A.envAt k g st.data)) regs)
+    (hwords : AllOf (fun w ↦ WordAt st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)).toNat) A.words)
+    (hlab : AllOf (fun p ↦ (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) A.labels)
+    (hal : AllOf (fun p ↦ p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) A.aliases)
+    (hv : AllOf (fun p ↦ VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) A.vregs) (hbd : AllOf (fun p ↦ (p.1.eval (A.envAt k g st.data)).toNat < p.2) A.bounds)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st) {R : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' → LeafKeeps rt S σ T pool wp tb cell sc a m0 lines σ' own wr A g lf st.data st'.data →
+      Eventually (step1 Host.exe) R st') lv) (hN : N ≤ 16 := by decide) : Eventually (step1 Host.exe) R st := 
+  kept_go E h.mid.kept wr hwr hw hrs hr hp hpc he hregs hwords hlab hal hv hbd hret hs cont hN
 
 /-- **An element of a `Vec`** whose block is held, as a region. -/
 theorem elem_seen {α : Type} {v p : BitVec 64} {size align : Nat} {elem : BitVec 64 → α → Prop} {xs : List α} {d : DataMem} (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k)
@@ -229,7 +221,7 @@ theorem Built.gamma (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (h : Built
 
 end
 
-#guard_axioms built_walk
+#guard_axioms kept_go
 #guard_axioms built_go
 #guard_axioms Built.gamma
 
