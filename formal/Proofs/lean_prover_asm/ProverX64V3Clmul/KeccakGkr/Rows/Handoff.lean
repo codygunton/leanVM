@@ -30,8 +30,8 @@ def SlicePcsHandoff [Host] : Prop :=
 
 /-- **It is a part of `ToPcsOpen`.** -/
 theorem slicePcsHandoff_of [Host] (h : ToPcsOpen) : SlicePcsHandoff := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h2 h3 h4 h5 h6 h7 h8 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h9 r i h10 h11 h12
-  obtain ⟨j, hj, h⟩ := h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h2 h3 h4 h5 h6 h7 h8 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h9 r i h10 h11 h12
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h2 h3 h4 h5 h6 h7 hh h8 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h9 r i h10 h11 h12
+  obtain ⟨j, hj, h⟩ := h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h2 h3 h4 h5 h6 h7 hh h8 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h9 r i h10 h11 h12
   refine ⟨j, hj, h.imp_left ?_⟩
   rintro ⟨v, r, o, op, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, a, hpc, hret, hrun, hheld, hentry, ⟨hps, -⟩, ⟨hμ, -⟩, -, ⟨hring, hlay, hpt, hsl⟩, -⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hrdi, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hr9, hopen, -, -, h64, -⟩ := hentry.pre

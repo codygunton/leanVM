@@ -124,7 +124,7 @@ structure AtProve [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : 
 
 /-- **`prove_execution`'s entry in the call**, after `AtProve`: `execute_with` gave the run `e` and the lanes `ks`, with
 their blocks `ebl` and `kbl`; the runtime is at `σ1` and the state is `mx`; and the pool there is `pool`, set up or not
-(`cold`). -/
+(`cold`): `given` says that the process then has none, since `pool` alone holds in a process with a pool too. -/
 structure AtProveExecution [CallShape] [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block))
     (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64)
     (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState)
@@ -141,6 +141,7 @@ structure AtProveExecution [CallShape] [Host] {Block : Type} (C : Callees (Entry
   tables : TablesBuilt mx.dmem
   sizes : RunSizes mx
   pool : WarmBaseAt cold σ1 mx tb off (b.S - 1024) 0 (fun _ ↦ False) 0 0 T pool wp cell sc
+  given : PoolGiven b.rt σ1 tb off bl mx sc cold
 
 /-- The stack of the callees of `prove_execution`, below its frame. -/
 abbrev execStack (b : ProverX64V3Clmul.Shim.Ctx) : Nat := b.S - 3968
@@ -267,7 +268,7 @@ theorem prove_execution_ends_causes_on [CallShape] {Lc : ProverAsm.Contract.Prov
   have he' := he
   rw [hS] at he' hL hstk
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
-  obtain ⟨cold, T, pool, wp, sc, hW, hrun'⟩ := prove_execution_to_ood_shared_causes_on hLc (C := C) K he' A.shared.image
+  obtain ⟨cold, T, pool, wp, sc, hW, hun, hrun'⟩ := prove_execution_to_ood_shared_causes_on hLc (C := C) K he' A.shared.image
       A.shared.writes
     A.shared.hole ht hb L.build L.path (by omega) hlib.2.2.2.2.2.2.2.2.1
     (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by
@@ -277,7 +278,7 @@ theorem prove_execution_ends_causes_on [CallShape] {Lc : ProverAsm.Contract.Prov
     (by have := B.worker; omega) (by omega) B.df.bcmp hstk hL hM hC hrun (X.span program e ks A.made
     hran)
   have hA : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc :=
-    ⟨A, hran, ⟨H, he⟩, hc, hb, hz, by rw [hS]; exact hW⟩
+    ⟨A, hran, ⟨H, he⟩, hc, hb, hz, by rw [hS]; exact hW, hun⟩
   refine hrun'.mono fun st h ↦ ?_
   rcases h with ⟨hpc, h⟩ | h | h
   · exact .ood hA hpc h

@@ -313,8 +313,8 @@ theorem rt_call_eff (h : BalanceEntry rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   · exact hGr r b n hr i hi hc
 
 /-- **The runtime across a leaf that writes only the frame below the return address.** -/
-theorem rtAt_leaf (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? = some (17, fsz + 72)) {Sy : SState}
+theorem rtAt_leaf {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st rel) (h0 : c.rs[0]? = some (17, fsz + 72)) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, fsz)] = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
   hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
@@ -324,8 +324,8 @@ theorem rtAt_leaf (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
     fun l hl i hi hp => (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA h0 hp).1
 
 /-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
-theorem leaf_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? = some (17, fsz + 72))
+theorem leaf_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st rel) (h0 : c.rs[0]? = some (17, fsz + 72))
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
     st1.data.dmem.get? p = st.data.dmem.get? p :=
@@ -334,8 +334,8 @@ theorem leaf_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
 /-- **A byte is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
 frame, the result or a born region, when it is neither the stack arguments' nor the result's, none of the runtime's,
 off the stack, not outer memory and data memory at the entry. -/
-theorem byte_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem byte_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64}
@@ -392,8 +392,8 @@ theorem byte_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
 
 /-- **An input is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
 frame, the result or a born region: the inputs are none of these, of the heap part, nor outer memory. -/
-theorem input_kept (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem input_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :

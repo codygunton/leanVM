@@ -438,7 +438,7 @@ theorem prove_execution_to_ood_shared_causes_on [CallShape] {Z H : BitVec 64 →
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
+    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ PoolGiven rt σ tb off bl mx sc cold ∧
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
@@ -448,7 +448,7 @@ theorem prove_execution_to_ood_shared_causes_on [CallShape] {Z H : BitVec 64 →
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨cold, T, pool, wp, sc, hW, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht
-  exact ⟨cold, T, pool, wp, sc, hW, prove_execution_to_ood_causes_on hLc (C := C) K hW hP hpl hG hT hb
+  exact ⟨cold, T, pool, wp, sc, hW, hG, prove_execution_to_ood_causes_on hLc (C := C) K hW hP hpl hG hT hb
     hbl hpath hSf hfree hlo B hw hR hSw hS hbc hpre hstk hL hM hC hrun hspan⟩
 
 /-- **`prove_execution_to_ood_shared_causes_on` for the C entry's program** (`shimRepr`). -/
@@ -467,7 +467,7 @@ theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
+    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ PoolGiven rt σ tb off bl mx sc cold ∧
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
@@ -498,7 +498,7 @@ theorem prove_execution_to_ood_shared_on [CallShape] {Z H : BitVec 64 → Prop} 
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
+    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ PoolGiven rt σ tb off bl mx sc cold ∧
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
@@ -507,8 +507,8 @@ theorem prove_execution_to_ood_shared_on [CallShape] {Z H : BitVec 64 → Prop} 
         ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  let ⟨cold, T, pool, wp, sc, hW, h⟩ := prove_execution_to_ood_shared_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc hstk hL hM hC hrun hspan
-  ⟨cold, T, pool, wp, sc, hW, h.mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))⟩
+  let ⟨cold, T, pool, wp, sc, hW, hun, h⟩ := prove_execution_to_ood_shared_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc hstk hL hM hC hrun hspan
+  ⟨cold, T, pool, wp, sc, hW, hun, h.mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))⟩
 
 /-- **`prove_execution_to_ood_shared_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData}
@@ -526,7 +526,7 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)
     (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60) :
-    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
+    ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb off (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ PoolGiven rt σ tb off bl mx sc cold ∧
       Eventually (step1 Host.exe) (fun st ↦
         (st.pc = Host.addrOf (k + 3748) ∧ OodOf cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)

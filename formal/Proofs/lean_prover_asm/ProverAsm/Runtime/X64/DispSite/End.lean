@@ -319,8 +319,18 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     (apart_of (by decide) (by decide) fun q h1 h2 ↦ (hst2 q (.inr h2)).2 h1)
     (fun c hc ↦ (O.pub.guard c hc).of_agree fun i hi ↦ hfr _ (fw (hC.lslot c hc) hi)
       (npr (hC.lslot c hc) (hC.cert.2.2.2.2.2.2 c (List.mem_append_left _ (List.mem_append_left _ hc))) i hi))
-    (fun c hc ↦ (O.pub.pslot c hc).2.of_agree fun i hi ↦ hfr _ (fw (O.pub.pslot c hc).1 hi)
-      (npr (O.pub.pslot c hc).1 (hC.cert.2.2.2.2.2.2 c (List.mem_append_right _ (hC.rd.1.2 c hc))) i hi))
+    (fun c hc ↦ (List.mem_append.1 hc).elim (fun hc ↦ (O.pub.pslot c hc).2.of_agree fun i hi ↦ hfr _ (fw (O.pub.pslot c hc).1 hi)
+      (npr (O.pub.pslot c hc).1 (hC.cert.2.2.2.2.2.2 c (List.mem_append_right _ (hC.rd.1.2 c hc))) i hi)) fun hc ↦ by
+      obtain ⟨x, hx, e⟩ := List.mem_filterMap.1 hc
+      split at e
+      swap
+      · cases e
+      rename_i e1
+      obtain rfl := Option.some.inj e
+      have h1 : x.1 + 8 ≤ C.N := (hC.frW _ (hC.cert.2.2.2.1 x hx)).1
+      have hw := hq.wins x hx
+      rw [show C.winV pool s x.2 = pool from ite_eq_left e1] at hw
+      exact hw.of_agree fun i hi ↦ (hfm _ (fw h1 hi)).1)
     ⟨hP2w (by decide) (by decide) O.pub.lock, hP2w (by decide) (by decide) O.mutex,
         hP2w (by decide) (by decide) O.payload, hgw⟩).mono fun st6 Z ↦ ?_
   -- At the end.
@@ -480,8 +490,13 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
         exact hx
       have h1 : c + 8 ≤ C.N := (hC.frW _ (hC.cert.2.2.2.1 _ hw)).1
       refine hz.trans ?_
+      have hne : r ≠ C.pO := by
+        have hf := hC.fin
+        unfold SiteC.finOk at hf
+        exact of_decide_eq_true (List.all_eq_true.1 (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hf).2).1 _ hp')
+      have hv : C.winV pool s r = reg s r := ite_eq_right hne
       show BitVec.ofNat 64 (wordOf st.data.dmem (F + BitVec.ofNat 64 c) 8) = reg s r
-      rw [((hq.wins _ hw).of_agree fun i hi ↦ (hfm _ (fw h1 hi)).1).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      rw [← hv, ((hq.wins _ hw).of_agree fun i hi ↦ (hfm _ (fw h1 hi)).1).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     | wait j =>
       refine hz.trans ((hq.waits r j (.inl hp')).trans (congrArg _ (wordOf_congr fun i hi ↦ ?_)))
       have hjl : j < C.slots.length := (hC.waits _ hp').1 j List.mem_cons_self

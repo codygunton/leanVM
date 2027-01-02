@@ -376,7 +376,7 @@ theorem cX2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
       (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st (relK σ0 T sc m0) :=
+      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => Rebuilds T m0) g st (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   obtain ⟨-, -, -, ⟨ok, wr, cov⟩⟩ := wX_ok
   have hT : (g 58).toNat ≠ 0 := let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ := hA'.p; h.pos

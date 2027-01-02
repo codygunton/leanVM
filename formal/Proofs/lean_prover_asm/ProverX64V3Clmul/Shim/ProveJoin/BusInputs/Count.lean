@@ -73,7 +73,7 @@ theorem Loop.countB (hpl : Placed peCode k) (ht : t < 6) {nP nQ : Nat} (h : Lp 2
 set_option maxHeartbeats 1600000 in
 /-- **The count side of table `t`**: from 4033 to 4200. -/
 theorem Loop.count (hpl : Placed peCode k) (hgrow : ProverAsm.Runtime.X64.ReserveVerifier.ReserveAllocSpec rt Sr 16) (hcmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre Sr m ∧ CallRule m) fun m m' ↦ BcmpPost Sr m m' ∧ m'.df = false) (hSr : Sr + 2888 + 112 ≤ S)
-    (Ro : RoAt S σ T pool wp tb cell sc blocks rw m0 [(addrOf cntL, 3)]) (hc : BytesAt m0.dmem (addrOf cntL) [99, 110, 116]) (E : Ends s0 k R) (ht : t < 6) (ht' : t < ss.length) (h : Lp 2936 σ' own vP vQ vC (aB (t + 1)) (aB (t + 1)) (aC t) tp tc ss t (pushWs tp tc t ss[t]) st)
+    (Ro : RoAt S σ T pool wp tb cell sc blocks rw m0 [(addrOf cntL, 3)]) (hc : BytesAt m0.dmem (addrOf cntL) [99, 110, 116]) (E : Ends s0 k R) (ht : t < 6) (ht' : t < ss.length) (h : Lp 2936 σ' own vP vQ vC (aB (t + 1)) (aB (t + 1)) (aC t) tp tc ss t (pullWs tp tc t ss[t]) st)
     (hpc : st.pc = Host.addrOf (k + 4033)) (r1 : reg st.data .r10 = BitVec.ofNat 64 (t + 2)) (r2 : reg st.data .r13 = vP.ptr) (r3 : reg st.data .rbp = BitVec.ofNat 64 (aB (t + 1))) (r4 : reg st.data .r14 = BitVec.ofNat 64 (aB (t + 1))) (w2 : rowV t ss[t] 2 = nS t)
     (w1 : BitVec.ofNat 64 (rowV t ss[t] 1) = ss[t].columns.ptr)
     (cont : ∀ st' σ'' own'' (vC' : VecHdr), Lp 2936 σ'' own'' vP vQ vC' (aB (t + 1)) (aB (t + 1)) (aC (t + 1)) tp tc ss t (midWs tp tc t ss[t]) st' → (st'.pc = Host.addrOf (k + 4200) ∧ reg st'.data .r14 = (Kraken.label! "free").toBitVec ∧ reg st'.data .r13 = vP.ptr ∧ reg st'.data .rbp = BitVec.ofNat 64 (aB (t + 1)) ∧ reg st'.data .r15 = BitVec.ofNat 64 (nS t) ∧ reg st'.data .rsi = BitVec.ofNat 64 (aC (t + 1))) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -90,7 +90,7 @@ theorem Loop.count (hpl : Placed peCode k) (hgrow : ProverAsm.Runtime.X64.Reserv
   have f1 : FrSame m0 [(120, 128), (144, 152), (192, 200), (1728, 1736)] st.data.dmem st1.data.dmem := G.frame.mono rfl
   obtain ⟨y1, y2, y3, y4, -⟩ := G.words
   have tl : t + 2 < 2 ^ 64 ∧ aB (t + 1) < 2 ^ 64 := by omega
-  have h1 := (h.keep (ws' := rowW t ss[t] ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat)] ++ [(336, aC t)] ++ loopW tp tc) N1 f1 o1 (fun _ hp ↦ by simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp ⊢; tauto) rfl).add
+  have h1 := (h.keep (ws' := rowW t ss[t] ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat), (160, rowV t ss[t] 0), (1280, aB (t + 1))] ++ [(336, aC t)] ++ loopW tp tc) N1 f1 o1 (fun _ hp ↦ by simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp ⊢; tauto) rfl).add
     (ws' := [(120, t + 2), (144, aB (t + 1)), (192, rowV t ss[t] 1), (1728, aB (t + 1))]) fun p hp ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl
