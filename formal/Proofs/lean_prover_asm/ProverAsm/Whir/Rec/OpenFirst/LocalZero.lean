@@ -61,7 +61,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {T : Nat} {pool wp t
 theorem KeccakRoom.body {S : Nat} (h : KeccakRoom S) : recFrame + 8 ≤ S := Nat.le_trans (Nat.le_add_left _ _) h
 
 /-- The registers that the local tree's code keeps over the zero blocks. -/
-def regs3 : List Reg64 := [.rbx, .r13, .r15]
+@[expose] def regs3 : List Reg64 := [.rbx, .r13, .r15]
 
 theorem ptr1168 {es : List (BitVec 64 × Nat)} {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} (hA : Mid8At m0 es A g) : (NativeRustcX64.Sym.ptr 0 1176).eval (A.envAt k g d) = fr m0 1168 := ptr8 hA 1168
 
