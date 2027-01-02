@@ -327,6 +327,36 @@ x86 side:
    when that statement lands here (not in this branch's trusted `Design/X64.lean`).
    **`Classified.smv` on x86: proved** (`Classify.moves_view`, `smv_x64`: every move lands its end's memory), given
    the concrete `C.sm l q = l.data.dmem.get? q`.
+4i. **PoolInv14.**
+   - **FOUND FALSE, fixed in Gen (Main told): two missing `Ev` arms.** (1) `drain` leaves without a ticket: at D 20-23,
+     57-59 and 93-95 a load of the counter at or past `n` goes to the epilogue. `Ev.take` gained a third arm:
+     `Q ∧ P.n ≤ wd ctr ∧ C.ph l = some (if wk then .exit else .close)`. `Pub.bufT` now allows `Ph.bt` (take, claim,
+     exit, close: a thread that left by a load may still buffer its last claim's output until its exit's or close's
+     locked step). `pub_quietX` lets nX grow, `drawn` comes from the load, and `pub_wdW` says a view of the pool's words
+     is memory's at any phase. (2) A worker's first load of the generation (W 50-53) may go straight to the join.
+     `Ev.start` gained start→gated with `rem = wd gen`. Liveness: take→close lowers thread 0's rank and take→exit a
+     worker's `sbw`; the counter never falls (`Live.ctr_move`).
+   - **`Inv/EDGES.md`, `scripts/phase-edges.py`** (committed, exits 1 on an edge without an arm): every control-flow
+     edge of W, D and E between places in different phases, against `Ev`'s arms and the instruction each arm needs.
+     0 edges without an arm, every arm used. 10 edges are ruled out by named facts: the idle/take facts (`LoopOk`; job
+     not null), `RoAg` (TOPOLOGY, the array's length), and two the start ghost owes (W 16, and W 28's idle
+     alternative).
+   - **The concrete x86 C (`Inv/Cls.lean`)**: `x64Cls L k m0 Rx O`. At the loop it is the EDGES table (`lk`,
+     `lk_steady` by `decide +kernel`, `loopIdx_at`, `ph_at`). `rem` is R13 in the spin and park, and R12 on the join
+     path and in drain (190 and 206 read `idle` with R12). `LoopOk` holds the idle facts. ro, roF, rv (`m0` at S0), rq
+     (a slot's handle), rgb, rd (its `Once` word = 0), rqo and sm are definitional. OWED: `O`, the reading at drain,
+     the dispatch, the start outside the loop and the claims (`ph`, `rem`, `wk`, `nul`, `pw`, `th`).
+   - **The third view binding, `Cls.th` (FOUND FALSE, Main approved).** `Classified`'s ∀-tb fields can read the
+     state's frame only if `pv tb` holds it, that is only if tb is the state's own thread. So `SmAg R C tb m s` is now
+     `C.th tb s ∧` the agreement on `pv tb`. `Priv.sm`/`PrivW.sm` carry `th` for every thread, and `Classified.smv`
+     takes `SmAg` of the move's start and gives it of its end. This is the third binding of a view, beside `Priv.sm`
+     (the view agrees with the state's copy on its private bytes) and `RoAg` (the read-only values). On x86,
+     `th tb l := (at a loop place of a phase: LoopTh L tb l) ∧ O.th tb l`: the 72-byte loop frame is in tb's thread's
+     stack and `CURRENT` in its TLS. `smv_x64` now asks `hth`, that every move keeps `th` (OWED: at drain's return to
+     205 it comes from `O.th`).
+   - **`ev_load63` (`Inv/ClassifyLoop.lean`, proved)**: `Classified.ev` at W 63 on `x64Cls`, idle to idle or gated,
+     `LoopOk` carried by `loopOk_of`. Named premises: the generation mapped in the view (`hmap`; the no-step lemma
+     for an unmapped load is owed) and `hnl` (from `LibOffInstr`).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -344,7 +374,9 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.own, pv | owed by: the concrete `Gen.Cls` (definitional) |
 | X64Inst.T, words | owed by: the concrete `Gen.Site` from the layout |
 | X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
-| X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5) |
+| X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5; `ClassifyLoop.ev_load63` on `x64Cls`; the closed list of phase changes: `EDGES.md`) |
+| X64Inst.cls.smv | proved from `th` kept by every move (`smv_x64`'s `hth`, owed) |
+| the concrete C | `Inv/Cls.lean` at the loop; `O` (drain, dispatch, start outside the loop, claims) owed |
 | X64Inst.out, freeSafe, sleep; WinInst.dec (Dec and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
 | WinInst.claims | reduced: `ClaimRun.claimsB_of` (proved, over ClaimGo's segments, with the flag: `ProgF`) from its one-step hypotheses; the call cases: `ClaimCallStep` (tls, malloc, calloc, memalign, dtor moves; free, realloc owed; Open 4b) |
 | WinInst.live (`Gen.LiveCls`, for `others_keep_live`) | owed by: `AllocCallIn.others`, the other calls' `LiveKept` (not one step) |
@@ -368,6 +400,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 12,009 lines (after the two arms, `Cls.th`, `Cls.lean`, `ev_load63`); `EDGES.md`: 0 edges without an arm.
 
 `Inv/`: 11,552 lines (after the guarded read-only bytes and `smv_x64`).
 

@@ -157,7 +157,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     obtain ⟨hwp, htdp, hnow, hX, hnh⟩ := key _ _ _ _ hmv rfl
     obtain ⟨-, hpv, -, -⟩ := priv_sd (Hb := Hb) hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd hlj
       (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
-      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hmv)
+      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smv _ _ _ _ _ _ _ (hpr.sm i hi t ht) hmv)
     refine ⟨(hpv j hj hji).1, (hpv j hj hji).2.1, fun c hpj ↦ hxc c (fun x hx ↦ ?_) (hbj j hji),
       (hpv j hj hji).2.2.2⟩
     have hc : P.Cl c := (inv_claim hbody hj hpj).2
@@ -168,7 +168,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     obtain ⟨hwp, htdp, hnow, hX, hnh⟩ := key _ _ _ _ hmv' rfl
     obtain ⟨-, hpv, -, -⟩ := priv_sd (Hb := Hb) hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd hlj
       (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
-      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hmv')
+      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smv _ _ _ _ _ _ _ (hpr.sm i hi t ht) hmv')
     refine ⟨(hpv j hj hji).1, (hpv j hj hji).2.1, fun c hpj ↦ hxc c (fun x hx ↦ ?_) (hbj j hji),
       (hpv j hj hji).2.2.2⟩
     have := hX c hpj x hx

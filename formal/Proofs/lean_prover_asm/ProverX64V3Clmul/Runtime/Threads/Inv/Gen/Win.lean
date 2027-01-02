@@ -116,16 +116,18 @@ theorem privW_other (hL : Laws A R) {S S' : Sys L M B G} (hpw : PrivW A R C P S)
     fun a h1 ha e he x hn j h2 hj hja ↦ by
       rw [(hT j h2 hj).1]; rw [(hT a h1 ha).2] at he; exact hpw.buf a h1 ha e he x hn j h2 hj hja,
     fun a h1 ha g hg ↦ by rw [(hT a h1 ha).1]; rw [(hT a h1 ha).2] at hg; exact hpw.td a h1 ha g hg,
-    fun a h1 ha t' ht' x hx ↦ ?_, fun x hx ↦ ⟨(hro x hx).1.trans (hpw.ro x hx).1,
+    fun a h1 ha t' ht' ↦ ?_, fun x hx ↦ ⟨(hro x hx).1.trans (hpw.ro x hx).1,
       fun j hj e he hn ↦ (hpw.ro x hx).2 j hj e ((hro x hx).2 j hj e he hn) hn⟩⟩
   obtain ⟨t, ht⟩ := hex a h1 ha
   obtain ⟨⟨t'', ht'', hst, htb⟩, hb⟩ := hoth a h1 ha t ht
   rw [ht'] at ht''
   obtain rfl := Option.some.inj ht''
-  have hx' : C.pv (tbOf S a) x := by rw [tbOf_some ht, ← htb]; exact hx
+  rw [hst, htb]
+  refine ⟨(hpw.sm a h1 ha t ht).1, fun x hx ↦ ?_⟩
+  have hx' : C.pv (tbOf S a) x := by rw [tbOf_some ht]; exact hx
   have hv : R.byte (S'.view A a) x = R.byte (S.view A a) x := by
     rw [byte_sview hL, byte_sview hL, hb, hm a h1 ha x hx']
-  rw [hv, hst]; exact hpw.sm a h1 ha t ht x (htb ▸ hx)
+  rw [hv]; exact (hpw.sm a h1 ha t ht).2 x hx
 
 /-- **A worker's moving step at a phase keeps the workers' private bytes** (`priv_sd` for the workers). -/
 theorem privW_sd (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G} {i : Nat} (h1 : 1 ≤ i)
@@ -142,7 +144,7 @@ theorem privW_sd (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G
   have htS : tbOf S i = t.tb := tbOf_some ht
   have hne : ∀ j, 1 ≤ j → j < P.T → j ≠ i → tbOf S j ≠ t.tb := fun j h2 hj hji ↦ htS ▸ hpw.dtb j i h2 hj h1 hi hji
   refine ⟨fun a b ha1 ha hb1 hb hab ↦ by rw [hT a ha1 ha, hT b hb1 hb]; exact hpw.dtb a b ha1 ha hb1 hb hab,
-    fun k hk1 hk e he x hn j hj1 hj hjk ↦ ?_, fun k hk1 hk g' hg' ↦ ?_, fun k hk1 hk t' ht' x hx ↦ ?_,
+    fun k hk1 hk e he x hn j hj1 hj hjk ↦ ?_, fun k hk1 hk g' hg' ↦ ?_, fun k hk1 hk t' ht' ↦ ?_,
     fun x hx ↦ ⟨(sd_mem hL hsd fun e he ↦ hnr e he x hx).trans (hpw.ro x hx).1, fun j hj e he hn ↦
       (hpw.ro x hx).2 j hj e (sd_bufx hsd (fun e he ↦ hnr e he x hx) j e he hn) hn⟩⟩
   · rw [hT j hj1 hj]
@@ -165,18 +167,23 @@ theorem privW_sd (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G
       · rw [hb'] at hg'; cases hg'
     · rw [hsd.1 k hki] at hg'; exact hpw.td k hk1 hk g' hg'
   · have htk : t'.tb = tbOf S k := by rw [← hT k hk1 hk, tbOf_some ht']
+    rw [htk]
     by_cases hki : k = i
     · subst hki
       rw [ht'] at hli
       simp only [Option.map_some, Option.some.injEq] at hli
       subst hli
-      rw [htk, htS] at hx
+      rw [htS]
+      have hs' := hcls.smv _ _ _ _ _ _ _ hsm hmv
+      refine ⟨hs'.1, fun x hx ↦ ?_⟩
       rw [sd_viewX hL (fun e he hn hne ↦ hcls.nowPv _ _ e x _ (by rw [hp]; simp) hn hne hx) hsd, ← byte_view hL]
-      exact hcls.smv _ _ _ _ _ _ _ hmv x hx
-    · rw [htk] at hx
-      obtain ⟨t0, ht0, hst⟩ := thr_st (hlj k hki).symm ht'
-      rw [sd_other hL (fun e he hn ↦ hwr e he x hn _ (hne k hk1 hk hki) hx) hsd hki, ← hst]
-      exact hpw.sm k hk1 hk t0 ht0 x (by rw [← tbOf_some ht0]; exact hx)
+      exact hs'.2 x hx
+    · obtain ⟨t0, ht0, hst⟩ := thr_st (hlj k hki).symm ht'
+      have hs0 := hpw.sm k hk1 hk t0 ht0
+      rw [tbOf_some ht0, ← hst]
+      refine ⟨hs0.1, fun x hx ↦ ?_⟩
+      rw [sd_other hL (fun e he hn ↦ hwr e he x hn _ (hne k hk1 hk hki) (by rw [tbOf_some ht0]; exact hx)) hsd hki]
+      exact hs0.2 x hx
 
 /-- **A worker's flush keeps the workers' private bytes** (`priv_flush` for the workers). -/
 theorem privW_flush (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T)
@@ -200,7 +207,7 @@ theorem privW_flush (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h1 : 1 ≤ i
   refine ⟨fun a b ha1 ha hb1 hb hab ↦ by rw [htb, htb]; exact hpw.dtb a b ha1 ha hb1 hb hab,
     fun k hk1 hk e' he' x hn j hj1 hj hjk ↦ by
       rw [htb]; exact hpw.buf k hk1 hk e' (flush_sub hf k e' he') x hn j hj1 hj hjk,
-    fun k hk1 hk g' hg' ↦ ?_, fun k hk1 hk t' ht' x hx ↦ ?_, fun x hx ↦ ⟨?_, fun j hj e he hn ↦
+    fun k hk1 hk g' hg' ↦ ?_, fun k hk1 hk t' ht' ↦ ?_, fun x hx ↦ ⟨?_, fun j hj e he hn ↦
       (hpw.ro x hx).2 j hj e (flush_sub hf j e he) hn⟩⟩
   rotate_left 2
   · rcases hfl with hc | ⟨Pe, e, Qe, hb, -, hm, -⟩
@@ -212,8 +219,9 @@ theorem privW_flush (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h1 : 1 ≤ i
     · subst hki; obtain ⟨g, hg, hs⟩ := hsub g' hg'; exact td_sub (hpw.td k hk1 hk g hg) hs
     · rw [hbj k hki] at hg'; exact hpw.td k hk1 hk g' hg'
   · rw [hthr] at ht'
+    refine ⟨(hpw.sm k hk1 hk t' ht').1, fun x hx ↦ ?_⟩
     rw [hag k hk1 hk x (by rw [tbOf_some ht']; exact hx)]
-    exact hpw.sm k hk1 hk t' ht' x hx
+    exact (hpw.sm k hk1 hk t' ht').2 x hx
 
 /-- The pool's legal state reads the workers' states and buffers, and memory at the generation and the entry word. -/
 theorem legal_same {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} (hlg : Legal R C P S ps ls)

@@ -225,7 +225,9 @@ it wrote): on its thread's private bytes they are the thread's view (`Priv.sm`),
 (`PrivW.ro`; on x86 the job's words are read-only only up to `out`: thread 0 writes them at the next dispatch);
 `rq`, the GUARDED read-only bytes, their value `rv` once their guard word (bytes `rgb x`) reads complete (`rd`),
 written before that only by their owner's start (thread pointer `rqo x`; on x86 a worker's slot's handle, guarded
-by the slot's `Once` word, which thread 0's wake loops test before they read the handle). -/
+by the slot's `Once` word, which thread 0's wake loops test before they read the handle); `th tb s`, the state `s` is
+thread `tb`'s (on x86: at a place of the loop, its stack and thread-locals are that thread's), so that its private
+bytes `pv tb` hold the frame the state reads (`SmAg`). -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
@@ -242,6 +244,7 @@ structure Cls (L : Type) where
   rgb : BitVec 64 → BitVec 64 → Prop
   rd : (BitVec 64 → Option UInt8) → BitVec 64 → Prop
   rqo : BitVec 64 → BitVec 64
+  th : BitVec 64 → L → Prop
 
 /-- The read-only bytes of the memory whose bytes are `f`: the read-only ones and the guarded ones whose guard reads
 complete. -/
@@ -258,8 +261,8 @@ section
 variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site)
 
 /-- **The memory `m` a thread whose pointer is `tb` reads agrees with its state `s` on its private bytes** (`Cls.sm`):
-the moves the classification speaks of are from such a memory only. -/
-def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop := ∀ x, C.pv tb x → R.byte m x = C.sm s x
+and the state is the thread's (`Cls.th`): the moves the classification speaks of are from such a memory only. -/
+def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop := C.th tb s ∧ ∀ x, C.pv tb x → R.byte m x = C.sm s x
 
 /-- **The memory `m` has the read-only values on the bytes `F`** (`Cls.rv`). -/
 def RoAg (F : (BitVec 64 → Option UInt8) → BitVec 64 → Prop) (m : M) : Prop :=
@@ -360,7 +363,7 @@ structure Classified : Prop where
   nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
   td : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
-  smv : ∀ tb g s m g' l es, Moves A tb g (s, m) g' (l, es) → SmAg R C tb (A.view m es) l
+  smv : ∀ tb g s m g' l es, SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) → SmAg R C tb (A.view m es) l
   ro : (∀ x, C.roF x → C.ro x) ∧
     ∀ x, C.ro x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
   nowRo : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.ro x

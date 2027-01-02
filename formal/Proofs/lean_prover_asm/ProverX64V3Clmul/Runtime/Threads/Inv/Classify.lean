@@ -148,12 +148,13 @@ theorem moves_view {s : MachineState} {dm : DataMem} {tb : BitVec 64} {g g' : G}
   · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ _ es' he ↦ he.1) hc⟩
   · exact .inr ⟨hn, stepS.mono (fun _ _ _ _ _ hcs ↦ view_entries hcs _) hs⟩
 
-/-- **`Classified.smv` on `X64.arch`**, for a classification whose state's copy of memory is the state's own `dmem`:
-a move leaves the copy as the view it wrote, on every byte. -/
-theorem smv_x64 {C : Gen.Cls MachineState} (hsm : ∀ l q, C.sm l q = l.data.dmem.get? q) :
-    ∀ tb g s m g' l es, Moves (arch lib Call Spawn) tb g (s, m) g' (l, es) →
-      Gen.SmAg x64Rd C tb ((arch lib Call Spawn).view m es) l := fun _ _ _ _ _ _ _ h x _ ↦ by
-  rw [hsm, ← moves_view h]; rfl
+/-- **`Classified.smv` on `X64.arch`**, for a classification whose state's copy of memory is the state's own `dmem`
+and whose `th` every move keeps (`hth`): a move leaves the copy as the view it wrote, on every byte. -/
+theorem smv_x64 {C : Gen.Cls MachineState} (hsm : ∀ l q, C.sm l q = l.data.dmem.get? q)
+    (hth : ∀ tb g s m g' l es, C.th tb s → Moves (arch lib Call Spawn) tb g (s, m) g' (l, es) → C.th tb l) :
+    ∀ tb g s m g' l es, Gen.SmAg x64Rd C tb m s → Moves (arch lib Call Spawn) tb g (s, m) g' (l, es) →
+      Gen.SmAg x64Rd C tb ((arch lib Call Spawn).view m es) l := fun _ _ _ _ _ _ _ hs h ↦
+  ⟨hth _ _ _ _ _ _ _ hs.1 h, fun x _ ↦ by rw [hsm, ← moves_view h]; rfl⟩
 
 /-- **The generation's `lock incq` on `X64.arch`, as a step of the run** (the landed `Start.rmw_mem`, an `IncStep`
 at directive `j` of the placed code): the thread's buffer is empty before and after (a draining step), the word at

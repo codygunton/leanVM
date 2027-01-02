@@ -47,11 +47,11 @@ theorem priv_same {S S' : Sys L M B G} (hm : S'.mem = S.mem) (hb : S'.buf = S.bu
   ⟨fun a b ha hb' hab ↦ by rw [ht, ht]; exact h.dtb a b ha hb' hab,
     fun k hk e he x hn j hj hjk ↦ by rw [ht]; rw [hb] at he; exact h.buf k hk e he x hn j hj hjk,
     fun k hk g hg ↦ by rw [ht]; rw [hb] at hg; exact h.td k hk g hg,
-    fun k hk t' ht' x hx ↦ by
+    fun k hk t' ht' ↦ by
       obtain ⟨t, h0, hs⟩ := thr_st (hst k).symm ht'
       have htb : t'.tb = t.tb := by have := ht k; simpa [tbOf, ht', h0] using this
       have hv : S'.view A k = S.view A k := by simp only [Sys.view, hm, hb]
-      rw [hv, ← hs]; exact h.sm k hk t h0 x (htb ▸ hx)⟩
+      rw [hv, ← hs, htb]; exact h.sm k hk t h0⟩
 
 /-- **A step keeps every thread that was there, with its thread pointer.** -/
 theorem step_tb {S S' : Sys L M B G} {i : Nat} (h : Step A i S S') {j : Nat} {t : Thr L}
@@ -176,14 +176,15 @@ theorem priv_flush (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (hpr : Priv A 
         rw [hbj k hki, hm, hL.apply, lastV_nn fun hn ↦ hpr.buf i hi e he x hn k hk hki hx]
   refine ⟨⟨fun a b ha hb hab ↦ by rw [htb, htb]; exact hpr.dtb a b ha hb hab,
     fun k hk e' he' x hn j hj hjk ↦ by rw [htb]; exact hpr.buf k hk e' (flush_sub hf k e' he') x hn j hj hjk,
-    fun k hk g' hg' ↦ ?_, fun k hk t' ht' x hx ↦ ?_⟩, fun k hk ↦ ⟨htb k, hag k hk⟩⟩
+    fun k hk g' hg' ↦ ?_, fun k hk t' ht' ↦ ?_⟩, fun k hk ↦ ⟨htb k, hag k hk⟩⟩
   · rw [htb]
     by_cases hki : k = i
     · subst hki; obtain ⟨g, hg, hs⟩ := hsub g' hg'; exact td_sub (hpr.td k hk g hg) hs
     · rw [hbj k hki] at hg'; exact hpr.td k hk g' hg'
   · rw [hthr] at ht'
+    refine ⟨(hpr.sm k hk t' ht').1, fun x hx ↦ ?_⟩
     rw [hag k hk x (by rw [tbOf_some ht']; exact hx)]
-    exact hpr.sm k hk t' ht' x hx
+    exact (hpr.sm k hk t' ht').2 x hx
 
 /-- **A moving step of thread `i` keeps the private bytes**: every other thread's pointer and view of its own, and
 thread `i`'s view of its own is the step's entries applied to the view it read. -/
@@ -206,7 +207,7 @@ theorem priv_sd (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
   have hagi : Agree R (C.pv (tbOf S i)) (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
     rw [sd_viewX hL (fun e he hn hne ↦ hnow e he hn x hne hx) hsd, byte_view hL]
   refine ⟨⟨fun a b ha hb hab ↦ by rw [hT a ha, hT b hb]; exact hpr.dtb a b ha hb hab,
-    fun k hk e he x hn j hj hjk ↦ ?_, fun k hk g' hg' ↦ ?_, fun k hk t' ht' x hx ↦ ?_⟩,
+    fun k hk e he x hn j hj hjk ↦ ?_, fun k hk g' hg' ↦ ?_, fun k hk t' ht' ↦ ?_⟩,
     fun j hj hji ↦ ⟨hT j hj, fun x hx ↦ sd_other hL (fun e he hn ↦ hwr e he x hn _
       (hpr.dtb j i hj hi hji) hx) hsd hji, hlj j hji,
       fun x hx ↦ sd_other hL (fun e he hn ↦ hwh e he x hn j hj hji hx) hsd hji⟩, hT i hi, fun x hx ↦ ?_⟩
@@ -227,15 +228,18 @@ theorem priv_sd (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
       · rw [hb'] at hg'; cases hg'
     · rw [hsd.1 k hki] at hg'; exact hpr.td k hk g' hg'
   · have htk : t'.tb = tbOf S k := by rw [← hT k hk, tbOf_some ht']
-    rw [htk] at hx
+    rw [htk]
     by_cases hki : k = i
     · subst hki
       rw [ht'] at hli
       cases hli
-      rw [hagi x hx]; exact hsmv x hx
+      exact ⟨hsmv.1, fun x hx ↦ by rw [hagi x hx]; exact hsmv.2 x hx⟩
     · obtain ⟨t, ht, hst⟩ := thr_st (hlj k hki).symm ht'
-      rw [sd_other hL (fun e he hn ↦ hwr e he x hn _ (hpr.dtb k i hk hi hki) hx) hsd hki, ← hst]
-      exact hpr.sm k hk t ht x (by rw [← tbOf_some ht]; exact hx)
+      have hsm := hpr.sm k hk t ht
+      rw [tbOf_some ht, ← hst]
+      refine ⟨hsm.1, fun x hx ↦ ?_⟩
+      rw [sd_other hL (fun e he hn ↦ hwr e he x hn _ (hpr.dtb k i hk hi hki) (by rw [tbOf_some ht]; exact hx)) hsd hki]
+      exact hsm.2 x hx
   · exact hagi x hx
 
 /-- No thread is in a claim before the publication. -/
@@ -354,7 +358,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv e he x hn tb' (htS ▸ hne))
     (htS ▸ hcls.td _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv)
     (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (by rw [hphi]; simp) hn hne)
-    (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hmv)
+    (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hsm hmv)
   replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   have hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
     rw [sd_viewX hL (fun e he _ hne ↦ hnm e he x hne i hi hx) hsd, byte_view hL]
@@ -496,7 +500,7 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
-    (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hmv)
+    (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm hli (htS ▸ hcls.smv _ _ _ _ _ _ _ (hpr.sm i hi t ht) hmv)
   replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   refine ⟨upd Hb i H', fl ∨ C.nul t.st l, ls, upd ms i l, ps, jc, ⟨fun j ↦ ?_,
     fun j hj ↦ by rw [hsd.1 j (by omega)]; exact hbT j hj, hph, fun j hj hnc ↦ ?_,
