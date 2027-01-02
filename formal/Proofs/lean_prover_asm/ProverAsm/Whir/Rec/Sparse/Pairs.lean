@@ -63,7 +63,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
   {qp vp p : BitVec 64} {qc vc n : Nat} {X V : Nat → Nat}
 
 /-- **`j` pairs are written.** -/
-def CopyAt (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (d1 : DataMem) (own1 own2 : List (BitVec 64 × Nat)) (σ' : RtState)
+@[expose] def CopyAt (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (d1 : DataMem) (own1 own2 : List (BitVec 64 × Nat)) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (mA : MachineData) (p : BitVec 64) (n : Nat) (X V : Nat → Nat) (j : Nat) (st : MachineState) : Prop :=
   Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines own L st.data ∧ StepKept m0 own2 mA st.data ∧ Has (4 * j) (pairW X V) p st.data ∧
     reg st.data .rax = p ∧ reg st.data .rcx = BitVec.ofNat 64 j ∧ reg st.data .r15 = BitVec.ofNat 64 n
