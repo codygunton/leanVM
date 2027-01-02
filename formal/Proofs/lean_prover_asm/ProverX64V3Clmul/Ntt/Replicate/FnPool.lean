@@ -27,10 +27,15 @@ public section
 
 variable [Host] {k kt : Nat} {rt : Runtime} {X : RX}
 
-/-- **The locks' release**, to `IN_TASK`'s clear. -/
-theorem release (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ' : RtState}
+/-- The bytes `release` reads: the `Pool` and `GLOBAL_PANIC_COUNT`. -/
+def releaseRd (X : RX) (q : BitVec 64) : Prop :=
+  InRange X.pool poolBytes q ∨ InRange (addrOf globalPanicCountLabel) 8 q
+
+/-- **The locks' release, each step within its footprint**: it reads the `Pool` and `GLOBAL_PANIC_COUNT`
+(`releaseRd`) and writes the `Pool` alone. -/
+theorem release_acc (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ' : RtState}
     {lc : Nat → BitVec 64 × Nat} {st5 : MachineState} (hA : AtWait k rt X σ' lc st5) :
-    Eventually (step1 Host.exe) (AtDone k rt X σ' lc) st5 := by
+    Eventually (step1Acc (releaseRd X) (InRange X.pool poolBytes) Host.exe) (AtDone k rt X σ' lc) st5 := by
   obtain ⟨hfb, h1, h2, -, hFnw⟩ := h.geo hS
   unfold NoWrap at hFnw
   have PP := h.poolPre hT
@@ -89,8 +94,24 @@ theorem release (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 �
     show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg st5.data .rbp) (reg st5.data .rbp))
       (BitVec.ofNat 64 0)) = false
     rw [hA.rbp]; decide
-  refine walk_cases hp wUnlock hwf5
-    (fun lf hlf ↦ retOk_of_isAt (unlockLeaves _ wUnlock lf hlf).1) hA.pc hm5' fun lf hlf st6 h6 ↦ ?_
+  have hreg : ∀ r b n, env5.regions[r]? = some (b, n) →
+      r = 0 ∧ b = X.pool ∧ n = poolBytes ∨ r = 1 ∧ b = addrOf globalPanicCountLabel ∧ n = 8 := by
+    intro r b n hr
+    match r, hr with
+    | 0, hr => cases hr; exact .inl ⟨rfl, rfl, rfl⟩
+    | 1, hr => cases hr; exact .inr ⟨rfl, rfl, rfl⟩
+    | _ + 2, hr => exact absurd hr (by simp [env5])
+  refine walk_casesAcc hp wUnlock hwf5
+    (fun lf hlf ↦ retOk_of_isAt (unlockLeaves _ wUnlock lf hlf).1)
+    (fun r b n hr i hi ↦ by
+      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
+      · exact .inl (inRange_add_lt hi)
+      · exact .inr (inRange_add_lt hi))
+    (fun r b n hr hro i hi ↦ by
+      rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨rfl, -, -⟩
+      · exact inRange_add_lt hi
+      · exact absurd (List.mem_singleton_self 1) hro)
+    hA.pc hm5' fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, hcs6, hpc6⟩ := h6
   rcases (unlockLeaves _ wUnlock lf hlf).2 with ⟨hst6, hmem6, hwi6, hk6⟩ | ⟨c, hc, hcin⟩
   swap
@@ -149,6 +170,12 @@ theorem release (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 �
   · exact (hoff q fun hin ↦ (h.reads (.inl ⟨hT, .inl hin⟩)).2.2.2
       ⟨_, List.mem_append_right _ RX.Pre.win_mem, hq⟩).trans (hA.win q hq)
 
+/-- **The locks' release**, to `IN_TASK`'s clear. -/
+theorem release (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ' : RtState}
+    {lc : Nat → BitVec 64 × Nat} {st5 : MachineState} (hA : AtWait k rt X σ' lc st5) :
+    Eventually (step1 Host.exe) (AtDone k rt X σ' lc) st5 :=
+  (release_acc hp h hS hT hA).step1
+
 /-- **The pool's path**: from `POOL`'s test (68) with two tasks and two threads, to `IN_TASK`'s clear (351). -/
 theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kt)
     (h : X.Pre rt)
@@ -163,6 +190,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Replic
 end
 
 #guard_axioms release
+#guard_axioms release_acc
 #guard_axioms pool_path
 
 end ProverX64V3Clmul.Ntt.ReplicateFn

@@ -51,7 +51,7 @@ theorem restrictTo_get? {M : BitVec 64 → Prop} {d : DataMem} {q : BitVec 64} :
 (`Sym.step1Acc M M`), from the state's own memory. From the view that keeps only `M`'s bytes the step succeeds
 (`FrameStep`), so each span it asks is mapped there (`step1_mapped`), so in `M`; and the state's memory agrees with that
 view on `M` (`step1Acc_agree`). -/
-theorem FrameStep.acc {M : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop} (h : FrameStep M s P) :
+theorem FrameStep.accAg {M : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop} (h : FrameStep M s P) :
     Sym.step1Acc M M Host.exe s fun st ↦ ∃ m₁ : MachineData, P ⟨m₁, st.pc⟩ ∧ Ag M M m₁.dmem st.data.dmem ∧
       st.data = { m₁ with dmem := st.data.dmem } := by
   have hag : AgreeOn M s.data.dmem (restrictTo M s.data.dmem) := fun q hq ↦ by
@@ -68,6 +68,29 @@ theorem FrameStep.acc {M : BitVec 64 → Prop} {s : MachineState} {P : MachineSt
   have h2 := step1Acc_agree (m := { s.data with dmem := restrictTo M s.data.dmem }) (d₂ := s.data.dmem)
     (fun q hq ↦ hag q (hq.elim id id)) h1
   exact Kraken.Effects.AllAcc.post (fun _ ⟨m₁, hp, ha, he⟩ ↦ ⟨m₁, hp.1, ha, he⟩) h2
+
+omit [Host] in
+/-- Checked accesses and a post of the same effects: both at once. -/
+theorem _root_.Kraken.Effects.AllAcc.and_all {Rd Wr : BitVec 64 → Prop} {P Q : MachineState → Prop} {e : Effects}
+    (h : e.AllAcc Rd Wr P) (h' : e.All Q) : e.AllAcc Rd Wr fun s ↦ P s ∧ Q s := by
+  induction e with
+  | done a => exact ⟨h, h'⟩
+  | @undefined _ _ cont ih => exact fun v => ih v (h v) (h' v)
+  | require_read_access sp cont ih => exact ⟨h.1, ih () h.2 h'⟩
+  | require_write_access sp cont ih => exact ⟨h.1, ih () h.2 h'⟩
+  | require_exec_access p cont ih => exact ih () h h'
+  | _ => exact h.elim
+
+/-- **A step within `M` is a step accessing only `M`, with its own post**: `FrameStep.accAg`, and the step from the
+state's own memory (a view agreeing with itself) ends in `P`. -/
+theorem FrameStep.acc {M : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop} (h : FrameStep M s P) :
+    Sym.step1Acc M M Host.exe s P :=
+  Kraken.Effects.AllAcc.post (fun _ h ↦ h.2.1) (Kraken.Effects.AllAcc.and_all h.accAg (h _ fun _ _ ↦ rfl))
+
+/-- **A run within `M` accesses only `M`.** -/
+theorem Eventually.frameAcc {M : BitVec 64 → Prop} {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (FrameStep M) Q s) : Eventually (Sym.step1Acc M M Host.exe) Q s :=
+  Eventually.of_imp (fun _ _ h ↦ h.acc) h
 
 /-- **The frame run**: a run to `Q` on a memory whose domain is `d₀`'s, all of it in `M`, is a run of `FrameStep M`
 steps from every larger memory, to `Q` read on a sub-memory. -/
