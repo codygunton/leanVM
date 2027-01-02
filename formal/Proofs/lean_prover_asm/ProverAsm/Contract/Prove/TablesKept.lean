@@ -102,6 +102,9 @@ theorem startStatics_apart : ∀ l ∈ startStatics, (Obj.static l).In proveImag
   decide +kernel
 
 /-- **`execute_with` writes no byte of `TABLES`**, where none is in a live block. -/
+set_option maxHeartbeats 4000000 in
+set_option profiler true in
+set_option profiler.threshold 200 in
 theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
     (hq : InRange (addrOf gPowTablesLabel) 56 q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
     ¬ (readyVocab tb cell off σs ms).writes σ d H q := by
