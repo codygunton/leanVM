@@ -61,7 +61,7 @@ theorem cEnd_free (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hfre
     rw [hrdi]
     obtain ⟨-, hnb, hlv⟩ := hB1.2 _
       (List.mem_append_left _ (List.mem_append_left _ (by rw [hjw]; exact List.mem_singleton_self _)))
-    exact ⟨hlv, hnb.1, hnb.2.1⟩
+    exact ⟨hlv, hnb.1, hnb.2.1, fun i hi hs => stack_srcW h (callee_stack h.toBalanceEntry hSr hrsp1 hs).1 (hnb.2.2 i hi).1⟩
   have he : callEntry ((cH s).envAt k g st.data) lf.stop = some (Kraken.Labels.label! "free") := by
     rw [hstop]; rfl
   refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
