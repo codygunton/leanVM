@@ -104,7 +104,7 @@ theorem topo_apart (H : Home') {r : BitVec 64 × Nat} (h : Seen S m0 m.dmem r) (
   Fragment.apart_of_disjoint h.pos (by decide) h.noWrap H.wraps.1 hr
 
 omit [Host] in
-theorem topo_got [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)} {m0 : MachineData}
+theorem topo_got [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)} {m0 : MachineData}
     (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) {l : Label} (hl : l ∈ runtimeSyms) (hn : NoWrap (gotAddr l) 8) : Apart (addrOf topologyLabel) 20 (gotAddr l) 8 :=
   Fragment.apart_of_disjoint (by decide) (by decide) H.wraps.1 hn fun q hq hq' ↦ by
     have := H.got q (.inl (.inr (.inl hq))) l hl _ hq'

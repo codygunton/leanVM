@@ -86,7 +86,7 @@ theorem and_self_zero (x : BitVec 64) {b : Bool} (h : CmpOp.eq.apply .W64 (BinOp
   rw [e] at h
   exact eq64 h
 
-theorem align_ok [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {a : Nat} (hb : env.base r = b) (ha : b.toNat % 32 = 0 ∧ a = 32 ∨ b.toNat % 16 = 0 ∧ a = 16) : ((alignFact r a).1.eval env).toNat < (alignFact r a).2 := by
+theorem align_ok [Host] {env : Env} {r : Nat} {b : BitVec 64} {a : Nat} (hb : env.base r = b) (ha : b.toNat % 32 = 0 ∧ a = 32 ∨ b.toNat % 16 = 0 ∧ a = 16) : ((alignFact r a).1.eval env).toNat < (alignFact r a).2 := by
   rcases ha with ⟨ha, rfl⟩ | ⟨ha, rfl⟩
   · simp only [alignFact, Sym.eval, BinOp.apply, hb]
     simp [ext, low, Width.bits]

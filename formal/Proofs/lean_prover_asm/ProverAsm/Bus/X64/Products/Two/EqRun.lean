@@ -49,7 +49,7 @@ structure FirstEq (m0 : MachineData) (W : EqBufs) (eq : SplitEq) (m : MachineDat
 end
 
 /-- The address and the number of the high coordinates. -/
-theorem first_hi [Kraken.Labels] {env : Env} {a p : BitVec 64} {n b c : Nat} (h18 : env.vars 18 = a) (h19 : env.vars 19 = BitVec.ofNat 64 n) (h20 : env.vars 20 = BitVec.ofNat 64 b) (ha : p = off a 24) (hn : n = b + c) :
+theorem first_hi [Host] {env : Env} {a p : BitVec 64} {n b c : Nat} (h18 : env.vars 18 = a) (h19 : env.vars 19 = BitVec.ofNat 64 n) (h20 : env.vars 20 = BitVec.ofNat 64 b) (ha : p = off a 24) (hn : n = b + c) :
     firstC.hiA.eval env = off p (24 * b) ∧ firstC.hiN.eval env = BitVec.ofNat 64 c := by
   constructor
   · show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (BinOp.apply .add .W64 (env.vars 18) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (env.vars 20) (BinOp.apply .mul .W64 (env.vars 20) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8))) = _

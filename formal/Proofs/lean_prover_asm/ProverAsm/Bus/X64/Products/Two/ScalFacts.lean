@@ -42,7 +42,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {p e n r q : Nat}
+variable [Host] {env : Env} {p e n r q : Nat}
 
 theorem unitS_eval (h1 : env.vars 30 = BitVec.ofNat 64 p) (h2 : env.vars 31 = BitVec.ofNat 64 e) : ScalW.unitS.eval env = BitVec.ofNat 64 (16 * (p + e)) := by
   show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (env.vars 31) (env.vars 30)) (BitVec.ofNat 64 4) = _
@@ -51,7 +51,7 @@ theorem unitS_eval (h1 : env.vars 30 = BitVec.ofNat 64 p) (h2 : env.vars 31 = Bi
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ceil_eq {w : Nat} (hw : 0 < w) (n : Nat) : (n + w - 1) / w = n / w + if n % w = 0 then 0 else 1 := by
   have h := Nat.div_add_mod n w
   have hm := Nat.mod_lt n hw
@@ -89,7 +89,7 @@ theorem sumS_eval {R : Nat} (h1 : env.vars 21 = BitVec.ofNat 64 n) (h2 : env.var
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem trunc32 (h : n < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 n) = BitVec.ofNat 64 n := by
   show BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 n)) = _
   apply BitVec.eq_of_toNat_eq

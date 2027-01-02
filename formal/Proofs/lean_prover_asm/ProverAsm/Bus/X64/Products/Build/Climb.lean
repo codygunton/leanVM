@@ -107,7 +107,7 @@ theorem andm {x : Nat} (h : x < 2 ^ 59) : BinOp.and.apply .W64 (BitVec.ofNat 64 
   exact and_low (a := 57) h
 
 /-- The values of the code's numbers for a level of `N` scalars. -/
-theorem nums [Kraken.Labels] {env : Env} {v N : Nat} (hv : env.vars v = BitVec.ofNat 64 N) (h0 : 0 < N) (hN : N < 2 ^ 60) : (fullS v).eval env = BitVec.ofNat 64 (N / 4) ∧ (restS v).eval env = BitVec.ofNat 64 (N % 4) ∧ (moreS v).eval env = BitVec.ofNat 64 (moreN N) ∧
+theorem nums [Host] {env : Env} {v N : Nat} (hv : env.vars v = BitVec.ofNat 64 N) (h0 : 0 < N) (hN : N < 2 ^ 60) : (fullS v).eval env = BitVec.ofNat 64 (N / 4) ∧ (restS v).eval env = BitVec.ofNat 64 (N % 4) ∧ (moreS v).eval env = BitVec.ofNat 64 (moreN N) ∧
     (capS v).eval env = BitVec.ofNat 64 (capOf N) ∧ (bytesS v).eval env = BitVec.ofNat 64 (24 * capOf N) := by
   have e1 : (fullS v).eval env = BitVec.ofNat 64 (N / 4) := by
     show BinOp.shr.apply .W64 (env.vars v) (BitVec.ofNat 64 2) = _

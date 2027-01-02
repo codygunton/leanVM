@@ -83,7 +83,7 @@ theorem tree_mono : ∀ t : Fin 3, ((frOf [(0, 0, 8)] ++ [(1808 + 104 * t.val, 1
   decide
 
 /-- The one constant of `leave_groups`. -/
-theorem one_regions [Kraken.Labels] : tableRegions leaveGroupsRodata = [((Kraken.label! oneLabel).toBitVec, 24)] := by
+theorem one_regions [Host] : tableRegions leaveGroupsRodata = [((Kraken.label! oneLabel).toBitVec, 24)] := by
   show [(_, (wordsLE [1, 0, 0]).length)] = _
   rw [show (wordsLE [1, 0, 0]).length = 24 by decide]
 

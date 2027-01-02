@@ -47,9 +47,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {p b n : Nat}
+variable [Host] {env : Env} {p b n : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem next_le (p b : Nat) (hb : b < 59) (hp : p < 2 ^ 11) : p + 1 ≤ (p / 2 ^ b + 1) * 2 ^ b ∧ (p / 2 ^ b + 1) * 2 ^ b < 2 ^ 60 := by
   have h1 := Nat.lt_div_mul_add (a := p) (Nat.two_pow_pos b)
   have h2 := Nat.div_mul_le_self p (2 ^ b)
@@ -106,7 +106,7 @@ theorem scalar_add (h22 : env.vars 22 = BitVec.ofNat 64 p) (i : Nat) : (Sym.bin 
   show BinOp.apply .add .W64 (scalarS.eval env) (BitVec.ofNat 64 i) = _
   rw [scalarS_eval h22, Lin.add_apply, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bit2 : ∀ m < 256, ((BitVec.setWidth 64 (BitVec.ofNat 8 m &&& BitVec.setWidth 8 (4#64))).setWidth 8 == BitVec.setWidth 8 (0#64)) = decide (m / 4 % 2 = 0) := by decide +kernel
 
 theorem evenS_eval (h20 : env.vars 20 = BitVec.ofNat 64 n) : evenS.eval env = decide (n / 4 % 2 = 0) := by

@@ -41,7 +41,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {a : Sym} {x n : Nat}
+variable [Host] {env : Env} {a : Sym} {x n : Nat}
 
 theorem leC_eval {b : Nat} (h : a.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) (hb : b < 2 ^ 64) {t : Bool} (e : (LoopW.leC a b).eval env = t) : t = decide (x ≤ b) := by
   have e' : (CmpOp.ult.apply .W64 (a.eval env) (BitVec.ofNat 64 b) || CmpOp.eq.apply .W64 (a.eval env) (BitVec.ofNat 64 b)) = t := e
@@ -54,7 +54,7 @@ theorem zeroS_eval (h : a.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) {t : B
   rw [h, Lin.and_apply, BitVec.and_self] at e'
   exact cmp_eq hx (by decide) e'
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shr_ofNat {k : Nat} (hx : x < 2 ^ 64) (hk : k < 64) : BinOp.apply .shr .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 k) = BitVec.ofNat 64 (x / 2 ^ k) := by
   rw [shr_apply _ hk]
   refine ofNat_of_toNat ?_
@@ -65,7 +65,7 @@ theorem groupsS_eval (h : env.vars 23 = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) : L
   rw [h, Lin.add_apply, ← BitVec.ofNat_add, shr_ofNat (by omega) (by decide)]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rest_eval (hx : x < 2 ^ 64) : BinOp.apply .and .W32 (BitVec.ofNat 64 x) (BitVec.ofNat 64 1984) = BitVec.ofNat 64 (64 * (x / 64 % 32)) := by
   show BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 x) &&& BitVec.setWidth 32 (BitVec.ofNat 64 1984)) = _
   refine ofNat_of_toNat ?_

@@ -58,7 +58,7 @@ structure Rg (C : Hv) (c : Nat) (e : BitVec 64) (V : Buf) (m : MachineData) : Pr
   fin : reg m .rdx = e
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A run's halved bounds.** -/
 theorem lo_eval {a : Nat} (ha : a < 2 ^ 63) (h23 : env.vars 23 = BitVec.ofNat 64 a) : loS.eval env = BitVec.ofNat 64 ((a + 2 ^ 1 - 1) / 2 ^ 1) := by
