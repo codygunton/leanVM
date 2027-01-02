@@ -32,20 +32,20 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Block `_343`: word 728 of the frame goes to R12, and R13 is `1`. -/
-def atF : Cut2 where
+def atFirst1 : Cut2 where
   i := 2453
   rs := [(17, 7840)]
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 728 (.var 18)]
 
-sym_walk wF := run code [] [2456] atF.i atF.S
+sym_walk wFirst1 := run code [] [2456] atFirst1.i atFirst1.S
 
-theorem wF_ok : writesWithin wF.S0 [] = true ∧ wF.S0.reg .rsp = some (.ptr 0 (8 : Nat)) ∧ wF.S0.reg .r12 = some (.var 18) ∧ wF.S0.reg .r13 = some (.lit 1) ∧ wF.S0.reg .r15 = some (.reg .r15) ∧
-    wF.S0.reg .r9 = some (.reg .r9) ∧ wF.S0.reg .rdx = some (.reg .rdx) ∧ wF.S0.reg .rcx = some (.reg .rcx) := by decide +kernel
+theorem wFirst_ok : writesWithin wFirst1.S0 [] = true ∧ wFirst1.S0.reg .rsp = some (.ptr 0 (8 : Nat)) ∧ wFirst1.S0.reg .r12 = some (.var 18) ∧ wFirst1.S0.reg .r13 = some (.lit 1) ∧ wFirst1.S0.reg .r15 = some (.reg .r15) ∧
+    wFirst1.S0.reg .r9 = some (.reg .r9) ∧ wFirst1.S0.reg .rdx = some (.reg .rdx) ∧ wFirst1.S0.reg .rcx = some (.reg .rcx) := by decide +kernel
 
 end
 
-theorem oneF : OneRegion atF recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, by decide⟩
+theorem oneF : OneRegion atFirst1 recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, by decide⟩
 
 public section
 
@@ -101,17 +101,17 @@ theorem first_commit (hp : Placed recCode k) (hS : recFrame + 8 ≤ S) (hE : Rec
   let g : Nat → BitVec 64 := fun j ↦ if j = 17 then rspOf m0 - BitVec.ofNat 64 (recFrame + 8) else BitVec.ofNat 64 (a.levels.length - 1)
   have hg : g 17 = rspOf m0 - BitVec.ofNat 64 (recFrame + 8) := rfl
   have h18 : (BitVec.ofNat 64 (a.levels.length - 1)).toNat = a.levels.length - 1 := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hlt
-  refine frame_walk H hAr hk hS hp wF oneF hg hpc (fun p hp' ↦ ?_) (fun w hw ↦ ?_) ⟨trivial, trivial⟩ hr ⟨fun st1 hl1 hr1 ↦ ?_, trivial⟩
-  · simp only [atF, List.mem_cons, List.not_mem_nil, or_false] at hp'
+  refine frame_walk H hAr hk hS hp wFirst1 oneF hg hpc (fun p hp' ↦ ?_) (fun w hw ↦ ?_) ⟨trivial, trivial⟩ hr ⟨fun st1 hl1 hr1 ↦ ?_, trivial⟩
+  · simp only [atFirst1, List.mem_cons, List.not_mem_nil, or_false] at hp'
     subst hp'
     refine hk.rsp.trans ((ptr_slot oneF hg 0).trans ?_).symm
     simp [slot]
-  · simp only [atF, List.mem_cons, List.not_mem_nil, or_false] at hw
+  · simp only [atFirst1, List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
     show WordAt _ (fr m0 728) 8 (BitVec.ofNat 64 (a.levels.length - 1)).toNat
     rw [h18]
     exact h728
-  obtain ⟨o1, o2, o3, o4, o5, o6, o7, o8⟩ := wF_ok
+  obtain ⟨o1, o2, o3, o4, o5, o6, o7, o8⟩ := wFirst_ok
   obtain ⟨hk1, -, -⟩ := frame_leaf (f' := recFrame) (o := 8) H hAr hk (by decide) hS oneF hg hl1 o2 (by omega) o1 (by decide)
   have hd : st1.data.dmem = st.data.dmem := ProverAsm.Commit.X64.Keep.dmem_ext (hl1.1.sameOutside_within (frame_wf H hAr hk hS oneF hg) o1 · fun ⟨_, hp, _⟩ ↦ absurd hp List.not_mem_nil)
   have hrsp : rspOf st1.data = rspOf st.data := hk1.rsp.trans hk.rsp.symm

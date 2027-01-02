@@ -78,7 +78,8 @@ theorem free_one {x : Nat × Nat × Nat × Nat} (hx : x ∈ freesR) (hM : Way σ
     Eventually (step1 Host.exe) R st := by
   obtain ⟨h1, h2⟩ := (show ∀ x ∈ freesR, x.2.1 + 8 ≤ recFrame ∧ x.2.2.1 + 8 ≤ recFrame by decide) x hx
   have e : recFrame = 7816 := rfl
-  exact free_opt_of hp hfree H hAr hSr (List.all_eq_true.mp freesR_ok x hx) ⟨h1, h2⟩ hM hsub (hB.trans (frBuf_same hM.frame rfl rfl (by show _ ≤ recFrame + 8 + 8; omega) (by show _ ≤ recFrame + 8 + 8; omega)).symm) hpc hr cont
+  exact free_opt_of hp hfree H hAr hSr (List.all_eq_true.mp freesR_ok x hx) ⟨h1, h2⟩ hM hsub (hB.trans (frBuf_same hM.frame rfl rfl (by show _ ≤ recFrame + 8 + 8; omega) (by show _ ≤ recFrame + 8 + 8; omega)).symm) hpc hr fun st' σ'' h1 h2 h3 h4 ↦
+    cont st' σ'' h1 h2 (fun r hr ↦ h3 r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto)) h4
 
 omit hfree hAr hSr hp in
 theorem none_extra (m : MachineData) : Extra S m0 m [] := ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩

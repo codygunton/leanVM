@@ -30,7 +30,7 @@ variable [Host] {rt : Runtime} {S Sr Sg Ns : Nat} {σ σ' : RtState} {T : Nat} {
 /-- **From the end of the last level's rounds (2456) to its queries (7712).** Conditions not shown together: no example state is given here. -/
 theorem commit_last (hp : Placed recCode k) (hadd : ScalarSpec rt Sr) (hG : GrindAllocOffSpec rt Sg tb cell sc.off) (hSa : CallSpec rt Ns) (hnA : addScalarStack Sr + (recFrame + 8) ≤ S)
     (hnG : grindStack Sg + (recFrame + 8) ≤ S) (hnS : Ns + (recFrame + 8) ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
-    (hv : a.levels[i]? = some level) (hi : 1 ≤ i) (hlast : i + 1 = a.levels.length) (hc : roundsAt keccakF1600 a.levels (recStart a W) i = some s) (hsz : s.p.size = 2 ^ s.mu) (hlen : s.ps.proof.length < 2 ^ 60)
+    (hv : a.levels[i]? = some level) (hi : 1 ≤ i) (hlast : i + 1 = a.levels.length) (hc : roundsAt keccakF1600 a.levels (recStart a W) i = some s) (hsz : s.p.size = 2 ^ s.mu) (hlen : s.ps.proof.length < 2 ^ 60 + 2 ^ 20)
     (h : AtCommit rt S σ T pool wp tb cell sc a m0 σ' own i level before s st.data) (hpc : st.pc = Host.addrOf (k + 2456)) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ LastQueried k rt S σ T pool wp tb cell sc a W m0 i level before st' ∨ NoNonceLast k rt S σ T pool wp tb cell sc a W m0 i level before st' ∨
       StageStop (recStage k) s0 st') st := by

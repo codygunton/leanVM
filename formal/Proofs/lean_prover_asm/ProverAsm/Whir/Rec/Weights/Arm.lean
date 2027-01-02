@@ -134,7 +134,7 @@ theorem rate_bits : ∀ a b : Fin 64, b.val ≤ a.val → BinOp.apply .and .W32 
 theorem arm_choice (hp : Placed recCode k) (hS : recFrame + 8 ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (Z : LevelSizes s level next qs)
     (h : AtFolded rt S σ T pool wp tb cell sc a m0 σ' own i level next before s z qs lam st.data) (hpc : st.pc = Host.addrOf (k + 4641)) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtFolded rt S σ T pool wp tb cell sc a m0 σ' own i level next before s z qs lam st'.data ∧ Reaches s0 st' ∧
-      ((st'.pc = Host.addrOf (k + 4697) ∧ (s.mu < 12 ∨ qs.length ≤ 8 * 2 ^ level.logInvRate)) ∨
+      ((st'.pc = Host.addrOf (k + 4697) ∧ reg st'.data .rsi = BitVec.ofNat 64 s.mu ∧ (s.mu < 12 ∨ qs.length ≤ 8 * 2 ^ level.logInvRate)) ∨
         (st'.pc = Host.addrOf (k + 4652) ∧ 12 ≤ s.mu ∧ 8 * 2 ^ level.logInvRate < qs.length ∧ reg st'.data .rbx = BitVec.ofNat 64 (s.mu + level.logInvRate) ∧ reg st'.data .r15 = BitVec.ofNat 64 level.logInvRate))) st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -194,8 +194,8 @@ theorem arm_choice (hp : Placed recCode k) (hS : recFrame + 8 ≤ S) (hE : RecEn
       · exact rg .r13 rfl
       · exact rg .rdi rfl
     refine .done _ ⟨hF, hr1, ?_⟩
-  · exact .inl ⟨hl.2.2, .inl (of_decide_eq_true (hlt _ hl.2.1.1).symm)⟩
-  · exact .inl ⟨hl.2.2, .inr (of_decide_eq_true (hle _ hl.2.1.1).symm)⟩
+  · exact .inl ⟨hl.2.2, rg .rsi (v := .var 19) rfl, .inl (of_decide_eq_true (hlt _ hl.2.1.1).symm)⟩
+  · exact .inl ⟨hl.2.2, rg .rsi (v := .var 19) rfl, .inr (of_decide_eq_true (hle _ hl.2.1.1).symm)⟩
   · have h1 := of_decide_eq_false (hle _ hl.2.1.1).symm
     have h2 := of_decide_eq_false (hlt _ hl.2.1.2.1).symm
     exact .inr ⟨hl.2.2, by omega, by omega, (rg .rbx (v := lgE) rfl).trans elg, (rg .r15 (v := rtE) rfl).trans ert⟩

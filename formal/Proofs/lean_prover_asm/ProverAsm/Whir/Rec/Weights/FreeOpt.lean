@@ -25,7 +25,7 @@ at the call. -/
 def freeOk (jt : List (Nat × Nat)) (cuts : List Nat) (x : Nat × Nat × Nat × Nat) : Bool := match run recCode jt cuts (atF x.1 x.2.1 x.2.2.1 x.2.2.2).i (atF x.1 x.2.1 x.2.2.1 x.2.2.2).S with
   | some [⟨c0, S0, t0⟩, ⟨c1, S1, t1⟩] => decide (c0 = [(.cmp .eq .W64 (.var 19) (.lit 0), true)] ∧ c1 = [(.cmp .eq .W64 (.var 19) (.lit 0), false)] ∧ t0 = .at x.2.2.2 ∧ t1 = .call "free" x.2.2.2) &&
       (writesWithin S0 [] && writesWithin S1 [(0, 0, 8)] && S0.reg .rsp == some (.ptr 0 (8 : Nat)) && S1.reg .rsp == some (.ptr 0 (0 : Nat)) && S1.reg .rdi == some (.var 20) &&
-        [Reg64.rbx, .rbp].all fun r ↦ S0.reg r == some (.reg r) && S1.reg r == some (.reg r))
+        [Reg64.rbx, .rbp, .r12].all fun r ↦ S0.reg r == some (.reg r) && S1.reg r == some (.reg r))
   | _ => false
 
 end
@@ -35,7 +35,7 @@ public section
 theorem free_run {jt : List (Nat × Nat)} {cuts : List Nat} {x : Nat × Nat × Nat × Nat} (h : freeOk jt cuts x = true) : ∃ S0 S1, run recCode jt cuts (atF x.1 x.2.1 x.2.2.1 x.2.2.2).i (atF x.1 x.2.1 x.2.2.1 x.2.2.2).S =
       some [⟨[(.cmp .eq .W64 (.var 19) (.lit 0), true)], S0, .at x.2.2.2⟩, ⟨[(.cmp .eq .W64 (.var 19) (.lit 0), false)], S1, .call "free" x.2.2.2⟩] ∧
     writesWithin S0 [] = true ∧ writesWithin S1 [(0, 0, 8)] = true ∧ S0.reg .rsp = some (.ptr 0 (8 : Nat)) ∧ S1.reg .rsp = some (.ptr 0 (0 : Nat)) ∧ S1.reg .rdi = some (.var 20) ∧
-      ∀ r ∈ [Reg64.rbx, .rbp], S0.reg r = some (.reg r) ∧ S1.reg r = some (.reg r) := by
+      ∀ r ∈ [Reg64.rbx, .rbp, .r12], S0.reg r = some (.reg r) ∧ S1.reg r = some (.reg r) := by
   unfold freeOk at h
   split at h
   · rename_i c0 S0 t0 c1 S1 t1 he
@@ -53,12 +53,12 @@ theorem _root_.ProverAsm.Whir.Rec.Commit.Mid.drop0 {f : Nat} {own : List (BitVec
     Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines own L m :=
   ⟨⟨h.kept, fun i hi hr ↦ h.frame i hi fun r hr' ↦ (List.mem_append.mp hr').elim (hr r) fun hx ↦ by rw [List.mem_singleton.mp hx]; exact .inr (Nat.zero_le _), h.same, h.sub⟩, h.state⟩
 
-/-- **A buffer that the frame names is freed**, if it is one: `B` is its block, or nothing. RBX and RBP stay. -/
+/-- **A buffer that the frame names is freed**, if it is one: `B` is its block, or nothing. RBX, RBP and R12 stay. -/
 theorem free_opt_of (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (hSr : Sr + (recFrame + 8) ≤ S)
     {jt : List (Nat × Nat)} {cuts : List Nat} {x : Nat × Nat × Nat × Nat} (hx : freeOk jt cuts x = true) (hco : x.2.1 + 8 ≤ recFrame ∧ x.2.2.1 + 8 ≤ recFrame)
     (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines (B ++ D) L st.data) (hsub : ∀ b ∈ own1, b ∈ D) (hB : B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 st.data)
     (hpc : st.pc = Host.addrOf (k + x.1)) (hr : Reaches s0 st)
-    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines D L st'.data → st'.pc = Host.addrOf (k + x.2.2.2) → (∀ r ∈ [Reg64.rbx, .rbp], reg st'.data r = reg st.data r) → Reaches s0 st' →
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines D L st'.data → st'.pc = Host.addrOf (k + x.2.2.2) → (∀ r ∈ [Reg64.rbx, .rbp, .r12], reg st'.data r = reg st.data r) → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hS : recFrame + 8 ≤ S := by omega
   have hk := hM.kept
@@ -96,7 +96,7 @@ theorem free_opt_of (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (H : Home r
       obtain rfl := List.mem_singleton.mp hp'
       exact .inl ⟨rfl, by decide⟩
     refine free_mid (b := b) hfree H hAr hSr (hM.trans_keep hM1) hsub ((rg .rdi a5).trans hb.symm) hl.2.2.1 hr1 fun s2 σ2 hM2 hpc2 hsv hr2 ↦ ?_
-    exact cont s2 σ2 hM2.drop0 (hpc2.trans hl.2.2.2) (fun r hr ↦ (hsv r ((show ∀ r ∈ [Reg64.rbx, .rbp], calleeSaved r = true by decide) r hr)).trans (rg r (a6 r hr).2)) hr2
+    exact cont s2 σ2 hM2.drop0 (hpc2.trans hl.2.2.2) (fun r hr ↦ (hsv r ((show ∀ r ∈ [Reg64.rbx, .rbp, .r12], calleeSaved r = true by decide) r hr)).trans (rg r (a6 r hr).2)) hr2
 
 end
 

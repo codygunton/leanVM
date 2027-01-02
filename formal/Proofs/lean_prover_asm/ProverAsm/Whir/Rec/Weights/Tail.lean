@@ -29,7 +29,15 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 : MachineData} {d1 : DataMem} {own1 B D : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState} {L : List (Nat × Nat)} {R : MachineState → Prop}
 
-/-- **A buffer that the frame names is freed**, if it is one: `B` is its block, or nothing. -/
+/-- **A buffer that the frame names is freed**, if it is one, at a site of which `freeOk` holds: `B` is its block, or nothing. -/
+theorem free_at (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (hSr : Sr + (recFrame + 8) ≤ S)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {x : Nat × Nat × Nat × Nat} (hx : freeOk jt cuts x = true) (hco : x.2.1 + 8 ≤ recFrame ∧ x.2.2.1 + 8 ≤ recFrame) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines (B ++ D) L st.data) (hsub : ∀ b ∈ own1, b ∈ D) (hB : B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 st.data)
+    (hpc : st.pc = Host.addrOf (k + x.1)) (hr : Reaches s0 st)
+    (cont : ∀ st' σ'', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines D L st'.data → st'.pc = Host.addrOf (k + x.2.2.2) → (∀ r ∈ [Reg64.rbx, .r12], reg st'.data r = reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  free_opt_of hp hfree H hAr hSr hx hco hM hsub hB hpc hr fun st' σ'' h1 h2 h3 h4 ↦ cont st' σ'' h1 h2 (fun r hr ↦ h3 r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto)) h4
+
+/-- The same for the eleven buffers of a level. -/
 theorem free_opt (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (hSr : Sr + (recFrame + 8) ≤ S)
     {x : Nat × Nat × Nat × Nat} (hx : x ∈ frees) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines (B ++ D) L st.data) (hsub : ∀ b ∈ own1, b ∈ D) (hB : B.map (·.1) = frBuf m0 x.2.1 x.2.2.1 st.data)
     (hpc : st.pc = Host.addrOf (k + x.1)) (hr : Reaches s0 st)
