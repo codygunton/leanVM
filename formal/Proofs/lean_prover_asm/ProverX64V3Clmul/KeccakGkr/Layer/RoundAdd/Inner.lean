@@ -51,7 +51,7 @@ def innerS : SState :=
     [alignFact 0 32, alignFact 0 16]
     ((.reg .rsp, 0, 0) :: rowBases.zipIdx.map fun (b, i) ↦ (ixS b, i + 1, 0))
 
-/-- `jumpTable code`, written out (`#eval jumpTable code`): the walks' jump hints, so that a walk's
+/-- `jumpTable code`, written out: the walks' jump hints, so that a walk's
 kernel check does not search the code for them. -/
 def jumps : List (Nat × Nat) :=
   [(39, 994), (42, 994), (44, 994), (46, 994), (48, 994), (50, 994), (59, 1101), (66, 1101),
