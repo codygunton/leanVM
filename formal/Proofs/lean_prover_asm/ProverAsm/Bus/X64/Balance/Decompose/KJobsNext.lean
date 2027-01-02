@@ -144,7 +144,7 @@ theorem jEnd_eval [Kraken.Labels] {env : Env} {j len : Nat} (h143 : env.vars 143
 
 /-- `JbF`'s job address, at `cJw s`. -/
 theorem PJw.job {s j : Nat} [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
-    {a : BalanceArgs} {g : Nat → BitVec 64} {d : MachineData} (hP : PJw rt S σ0 m0 a o s j g d) :
+    {a : BalanceArgs} {o : Origin} {g : Nat → BitVec 64} {d : MachineData} (hP : PJw rt S σ0 m0 a o s j g d) :
     g 143 = off (g 82) (16 * j) := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, ⟨⟨⟨⟨cs0, ⟨hb, _⟩, _⟩, _⟩, _⟩, _⟩⟩ := hP
   exact hb.2.2.2.2.1
@@ -415,7 +415,7 @@ theorem cJw_free (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hfree
     rw [hrdi]
     obtain ⟨-, hnb, hlv⟩ := hB1.2 _
       (List.mem_append_left _ (List.mem_append_left _ (by rw [hjw]; exact List.mem_singleton_self _)))
-    exact ⟨hlv, hnb.1, hnb.2.1⟩
+    exact ⟨hlv, hnb.1, hnb.2.1, fun i hi hs => stack_srcW h (callee_stack h.toBalanceEntry hSr hrsp1 hs).1 (hnb.2.2 i hi).1⟩
   have he : callEntry env lf.stop = some (Kraken.Labels.label! "free") := by rw [hstop]; rfl
   refine (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
     (Qc := fun m m' => FreePost rt Sr σ (16 * (g 84).toNat) m m' ∧ m'.df = false)

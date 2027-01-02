@@ -240,8 +240,7 @@ theorem cJs_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
       answered_of_leaf hl hstop h.2 hB.pc (by
         rw [hrsp1, show rspOf st2.data = _ from hB.m.regs .rsp (.ptr 0 8) rfl]
         show ((cJa s).envAt k _ st2.data).base 0 + BitVec.ofInt 64 8 = _
-        rw [Env.base_eq (Balance.region0 hB rfl)]
-        rfl)⟩) False.elim
+        exact congrArg (· + BitVec.ofInt 64 8) (Env.base_eq (Balance.region0 hB rfl (d := st2.data))))⟩) False.elim
   obtain ⟨⟨σ', hpost, hres, hh⟩, hdf2⟩ := hq2
   replace hpost : RtPostGive rt Sr σ σ' (fun _ => False) (InBlk []) st1.data st2.data := give_mono hpost fun _ h => h.elim
   have hcall := rt_call_eff_mixW (B := cJa s) (g' := (cbA s).ghosts (cJs s) lf.S ((cJs s).envAt k g st.data) st2.data)

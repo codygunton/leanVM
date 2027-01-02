@@ -145,7 +145,8 @@ theorem JmF.claims_len [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s j
     rw [List.length_take]
     have : (sideJobs a r s cs0).length ≤ 16 * min (sideBlks a s).length 3 := h2
     omega
-  rw [hcs, hv0, List.length_append, jobClaims, List.length_map, ← hv0]
+  have h4 : cs0.length = (sidesVal a r s).2.length := congrArg List.length hv0
+  rw [hcs, List.length_append, jobClaims, List.length_map]
   omega
 
 /-! ## The point's copy dangling -/
@@ -231,7 +232,7 @@ theorem claims_grow (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     · rw [h0']; decide
     · have hx : (g 35, 56 * (g 34).toNat) ∈ claimsW g0 := by
         rw [claimsW, h34, h35]; simp only [h0', ↓reduceIte, List.mem_singleton]
-      exact (hrt1.2.1.1.2.2 _ (hB1.2 _ (hCin _ hx)).2.2).2.2.2.1
+      exact Nat.lt_trans (hrt1.2.1.1.2.2 _ (hB1.2 _ (hCin _ hx)).2.2).2.2.2.1 (by decide)
   -- the claims' `RawVecInner` in the frame, at `256`
   have hnone : ∀ o, 8 ≤ o → ∀ t < 8, findWrite 0 (o + t) lf.S.mem = none := fun o ho t ht => by
     rw [hws]

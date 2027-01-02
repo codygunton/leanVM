@@ -46,7 +46,7 @@ theorem PSide.jobs_new {s : Nat}
   obtain ⟨-, -, -, σ, hrt, -, -, -, -, -, -, -, -, -, -, -, -, -, L, -, -, -, hB, -⟩ := hP
   have hx : (g 82, 16 * (g 84).toNat) ∈ jobsW g ++ claimsW g ++ L :=
     List.mem_append_left _ (List.mem_append_left _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton]))
-  exact ⟨(hrt.2.1.1.2.2 _ (hB.2 _ hx).2.2).2.2.2.1, σ, (hB.2 _ hx).2.1⟩
+  exact ⟨Nat.lt_trans (hrt.2.1.1.2.2 _ (hB.2 _ hx).2.2).2.2.2.1 (by decide), σ, (hB.2 _ hx).2.1⟩
 
 omit [Kraken.Labels] in
 /-- No claim among all of them: the column not known at the point. -/

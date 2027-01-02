@@ -92,11 +92,13 @@ theorem Exact.push {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitV
   have e' : (cs ++ [c]).getD cs.length default = c := by rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _)]; simp
   have hpb : pointBlocks (fun i => if i = cs.length then p else pts i) (cs ++ [c]) = pointBlocks pts cs ++ CutState.vb 24 (p, c.point.length) := by
     unfold pointBlocks
-    rw [List.length_append, List.length_singleton, List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, e', ite_eq_left rfl]
+    rw [List.length_append, List.length_singleton, List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, e']
+    dsimp only
+    rw [ite_eq_left rfl]
     refine congrArg (· ++ _) (List.flatMap_congr fun i hi => ?_)
     have hi := List.mem_range.mp hi
     rw [e i hi, ite_eq_right (by omega)]
-  refine ⟨Fs, _, ?_, h2, fun i hi => ?_⟩
+  refine ⟨Fs, fun i => if i = cs.length then p else pts i, ?_, h2, fun i hi => ?_⟩
   · rw [hpb, ← List.append_assoc]
     exact (List.perm_append_comm).trans (h1.append_right _)
   · rw [List.length_append, List.length_singleton] at hi
@@ -297,11 +299,10 @@ theorem PSideG.claim (h : BalanceInputs rt S σ0 a m0) {s j : Nat} (hs : s < 3)
     refine ⟨h1, h2, hk _ h3, fun hc => h4 (hc.imp (hinB p) fun hA => ?_)⟩
     rwa [decAvoid_ghosts fun i _ hi h1 h2 h3 => hg i (by omega) h3] at hA
   · rw [staticRegs_ghosts hgs] at hx
-    rw [hjw', hcw']
     exact hWf.1 x hx i hi ∘ hinB _
   · have hi36 : i < 141 ∧ i ≠ 36 := by
       simp only [liveGhosts, List.mem_cons, List.not_mem_nil, or_false] at hi; omega
-    rw [hg i hi36.1 hi36.2, hjw', hcw']
+    rw [hg i hi36.1 hi36.2]
     exact hWf.2 i hi ∘ hinB _
   · -- the blocks
     exact (hB.perm hperm.symm).step (fun _ h => h) (Kept.toRel hk) fun x hx i hi => ((hB.2 x (hperm.mem_iff.mp hx)).2.1.2.2 i hi).2
@@ -318,7 +319,7 @@ theorem PSideG.claim (h : BalanceInputs rt S σ0 a m0) {s j : Nat} (hs : s < 3)
       · simp [h0]
       · rw [ite_eq_right h0, ite_eq_right (show (g 141).toNat ≠ 0 from fun he => h0 (BitVec.eq_of_toNat_eq he))]
     rw [hvb]
-    refine Exact.push (hX.keep hnw0 hag0 hX.form (.inr ⟨_, List.mem_cons_self, le_rfl, le_rfl⟩) (fun l _ => hg _ (by omega) (by omega)) h35) ?_
+    refine Exact.push (hX.keep (C := [(g 35, 56 * cs.length)]) hnw0 hag0 hX.form (.inr ⟨(g 35, 56 * cs.length), List.mem_cons_self, le_rfl, le_rfl⟩) (fun l _ => hg _ (by omega) (by omega)) h35) ?_
     rw [h35, ← hslot]
     refine ⟨?_, hw8⟩
     show UsizeAt _ _ (zeta.take (jobOf a (w, beta, zeta) s (sidesVal a (w, beta, zeta) s).2 j).2).length

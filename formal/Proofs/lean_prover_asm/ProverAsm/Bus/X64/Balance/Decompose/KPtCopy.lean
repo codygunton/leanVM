@@ -146,7 +146,7 @@ theorem cJa_copy (h : BalanceInputs rt S σ0 a m0) (hSm : Sm + fsz ≤ S) (hcpy 
   have hzl : 24 * (g 141).toNat ≤ 24 * zeta.length := by have : (g 141).toNat ≤ zeta.length := hκ; omega
   have hznot : ∀ i < 24 * (g 141).toNat, ¬InBlk (ptW g) (g 55 + BitVec.ofNat 64 i) := fun i hi hb =>
     hWf.1 (g 55, 24 * zeta.length) List.mem_cons_self i (by omega)
-      (InBlk.mono (fun _ hy => List.mem_append_left _ (List.mem_append_right _ hy)) hb)
+      (InBlk.mono (fun _ hy => pt_mem hy) hb)
   have hzmap : Mapped st1.data.dmem (g 55) (24 * zeta.length) := fun i hi => by
     rw [hz.2 i (by rw [length_flatMap_toBytes]; exact hi)]; rfl
   -- `memcpy`'s precondition
