@@ -5,6 +5,7 @@ public import ProverAsm.Witness.StopPoolRun
 public import ProverAsm.Witness.AbortChain
 public import ProverAsm.Layout.X64.Build.S1
 import ProverAsm.Layout.X64.Build.Start
+import ProverAsm.Runtime.LibcWitness.Alloc
 import ProverAsm.Runtime.X64.MaskedCall
 import ProverX64V3Clmul.Runtime.EachState
 import ProverAsm.Heavy
@@ -14,7 +15,7 @@ import ProverAsm.Heavy
 
 With a full heap of the model library, the first call of the build, `malloc` for the buffer of the powers, returns null, and the run from directive 118 is at `raw_vec::handle_error` (`build_stops`).
 
-- `fullRt B L`: the model library's runtime in the states with a full heap and the live blocks `L`. **`malloc` meets its contract there** (`malloc_full_spec`), and so no call of `malloc` gives a block: a live block that was not there before contradicts the invariant.
+- `fullRt B L`: the model library's runtime in the states with a full heap and the live blocks `L`. **`malloc` meets its contract there** (`malloc_full_spec`), and so no call of `malloc` gives a block: a live block that was not there before contradicts the invariant. So does `calloc` (`calloc_full_spec`).
 - **`OffSetups`**: no run from a state comes to the entry of `TOPOLOGY`'s setup, nor to the one of `POOL`'s. Then the conditions on the system at these entries hold (`OffSetups.system`).
 - **`build_off`**: this holds for the build's start with a full heap.
 
@@ -73,6 +74,78 @@ theorem malloc_full_spec [Host] {k B S : Nat} {L : List (BitVec 64 × Nat)} (hp 
   (malloc_none (Wr := fun _ ↦ True) hp hpre.2.1.2.1 (stackOk_zero hpre.1) rfl rfl).step1.monoR fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦
     ⟨h1, h2, ⟨σ, rtPost_same hpre ⟨h5, fun p h ↦ by rw [h3]; exact h⟩ h3 _, .inl ⟨h4, rfl⟩, holeKept_of_eq h3⟩, h6.trans hr.2⟩
 
+/-- **`calloc` with a full heap returns `0`**, and it writes nothing. -/
+theorem calloc_none [Host] {k B S : Nat} {σ : RtState} {m : MachineData} (hp : NativeRustcX64.Placed lib0 k) (hpre : RtPre (wrt B) S σ m) (hf : Full m.dmem) (hpos : 0 < (reg m .rdi).toNat * (reg m .rsi).toNat) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.dmem = m.dmem ∧ reg st.data .rax = 0 ∧ Saved m st.data) ⟨m, Kraken.label! "calloc"⟩ := by
+  have hstk0 := stackOk_zero hpre.1
+  rw [LibcWitness.lbl hp (i := 31) rfl]
+  refine LibcWitness.run0 hp rfl (by simp [ca0]) e_ca0 (fun _ h ↦ nomatch h) rfl fun st1 hm1 hpc1 ↦ ?_
+  have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
+  have hs1 : Saved m st1.data := Match.saved (match_nil _) hm1 (Env.wf_nil _) rfl (by decide)
+  have hsp1 : reg st1.data .rsp = rspOf m := Match.reg_eq (match_nil _) hm1 rfl rfl
+  have hrax1 : reg st1.data .rax = reg m .rdi * reg m .rsi := by
+    show st1.data.regs.get64 .rax = _
+    rw [hm1.regs .rax _ rfl]
+    simp [Sym.eval, BinOp.apply]
+  have hpc1 := LibcWitness.pc_cond (P := 2 ^ 64 ≤ (reg m .rdi).toNat * (reg m .rsi).toNat) hpc1 (by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
+    exact mulC_eq _ _)
+  by_cases hov : 2 ^ 64 ≤ (reg m .rdi).toNat * (reg m .rsi).toNat
+  · rw [ite_eq_left hov, LibcWitness.lbl hp (i := 35) rfl] at hpc1
+    refine LibcWitness.run0 hp rfl (by simp [ca4]) e_ca4 (fun _ h ↦ nomatch h) hpc1 fun st2 hm2 hpc2 ↦ ?_
+    simp only [PcOk] at hpc2
+    have hd2 := (hm2.dmem_eq (Env.wf_nil _) rfl).trans hd1
+    have hs2 := hs1.trans (Match.saved (match_nil _) hm2 (Env.wf_nil _) rfl (by decide))
+    have hrax2 : reg st2.data .rax = 0 := hm2.regs .rax _ rfl
+    exact (LibcWitness.ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc2 hstk0 ((Match.reg_eq (match_nil _) hm2 rfl rfl).trans hsp1) hd2).mono
+      fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4.trans hrax2, hs2.trans h5⟩
+  rw [ite_eq_right hov] at hpc1
+  refine LibcWitness.run0 hp rfl (by simp [ca1]) e_ca1 (fun _ h ↦ nomatch h) hpc1 fun st2 hm2 hpc2 ↦ ?_
+  simp only [PcOk] at hpc2
+  rw [LibcWitness.lbl hp (i := 23) rfl] at hpc2
+  have hd2 := (hm2.dmem_eq (Env.wf_nil _) rfl).trans hd1
+  have hs2 := hs1.trans (Match.saved (match_nil _) hm2 (Env.wf_nil _) rfl (by decide))
+  have hsp2 : reg st2.data .rsp = rspOf m := (Match.reg_eq (match_nil _) hm2 rfl rfl).trans hsp1
+  have hrdi2 : (reg st2.data .rdi).toNat = (reg m .rdi).toNat * (reg m .rsi).toNat := by
+    show (st2.data.regs.get64 .rdi).toNat = _
+    rw [hm2.regs .rdi _ rfl]
+    show (reg st1.data .rax).toNat = _
+    rw [hrax1, BitVec.toNat_mul, Nat.mod_eq_of_lt (by omega)]
+  have hr82 : (reg st2.data .r8).toNat = 1 := by
+    show (st2.data.regs.get64 .r8).toNat = _
+    rw [hm2.regs .r8 _ rfl]
+    rfl
+  refine (core_room hp hpre hpc2 hd2 (by rw [hrdi2]; exact hpos)).bind fun st3 ⟨hpc3, hk3, hres⟩ ↦ ?_
+  -- a block would move the bump word past the heap's end
+  obtain ⟨h0, hd3, -⟩ | ⟨-, h, hi, hI⟩ := hres
+  case inr =>
+    obtain rfl := WordAt.inj hi.bump hf.bump
+    have h1 := hI.hi
+    have h2 : heapEnd = 0x20000000 := rfl
+    unfold bumpNext at h1
+    omega
+  refine disp hp hpc3 (by rw [hk3.r8, hr82]) fun st4 hpc4 hk4 ha4 hd4 ↦ ?_
+  have hs4 := hs2.trans (hk3.saved.trans hk4.saved)
+  have hsp4 : reg st4.data .rsp = rspOf m := hk4.rsp.trans (hk3.rsp.trans hsp2)
+  refine LibcWitness.run0 hp (i := 33) rfl (by simp [ca2]) e_ca2 (fun _ h ↦ nomatch h) hpc4 fun st5 hm5 hpc5 ↦ ?_
+  have hd5 := (hm5.dmem_eq (Env.wf_nil _) rfl).trans hd4
+  have hs5 := hs4.trans (Match.saved (match_nil _) hm5 (Env.wf_nil _) rfl (by decide))
+  have hsp5 : reg st5.data .rsp = rspOf m := (Match.reg_eq (match_nil _) hm5 rfl rfl).trans hsp4
+  have ha5 : reg st5.data .rax = reg st3.data .rax := (Match.reg_eq (match_nil _) hm5 rfl rfl).trans ha4
+  have hpc5 := LibcWitness.pc_cond (P := reg st3.data .rax = 0) hpc5 (by
+    rw [NativeRustcX64.Mem.eval_test_self]
+    simp only [Sym.eval, Env.ofMachine_regs]
+    rw [show st4.data.regs.get64 .rax = reg st3.data .rax from ha4, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+    rfl)
+  rw [ite_eq_left h0, LibcWitness.lbl hp (i := 36) rfl] at hpc5
+  exact (LibcWitness.ret0 hp (i := 36) rfl (by simp [ca5]) e_ca5 rfl rfl rfl (by decide) hpc5 hstk0 hsp5 (hd5.trans hd3)).mono
+    fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4.trans (ha5.trans h0), hs5.trans h5⟩
+
+/-- **`calloc` with a full heap meets its contract**, in the runtime whose live blocks do not change. -/
+theorem calloc_full_spec [Host] {k B S : Nat} {L : List (BitVec 64 × Nat)} (hp : NativeRustcX64.Placed lib0 k) (hdf : DfKept) : CallocSpec (fullRt B L) S := fun σ ↦
+  spec_df' hdf (fun _ h ↦ h.2.2.df) fun _ ⟨hpre, hpos, _⟩ ↦ (calloc_none (B := B) hp ⟨hpre.1, hpre.2.1.1, hpre.2.2⟩ hpre.2.1.2.1 hpos).mono fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
+    ⟨h1, h2, σ, ⟨rtPost_same hpre h5 h3 _, .inl ⟨h4, rfl⟩, holeKept_of_eq h3⟩, fun h ↦ absurd h4 h⟩
+
 section
 variable [Host] {k : Nat} {B S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
@@ -127,18 +200,28 @@ theorem clear_setups (hS : SetupsPlaced) {F : List Directive} (h : apartSetups F
   · exact off_entry hF h2 h.2 (List.getElem?_eq_some_iff.1 i2).1 (Sym.instr_size_pos (at_index h2 i2)) i hi hz (hb.trans (label_next h2 e2))
 
 /-- **The run after a failed allocation does not come to a setup.** -/
-theorem abort_off (hS : SetupsPlaced) {p st : MachineState} (hp : FailStop p) (hr : Runs Host.exe p st) : ¬ AtSetup st.pc := by
+theorem abort_off (hS : SetupsPlaced) {p st : MachineState} (hp : AllocAbort p) (hr : Runs Host.exe p st) : ¬ AtSetup st.pc := by
   obtain ⟨k0, k1, k2, k3, k4, hch⟩ := hS.chain
   have ha : ∀ F ∈ chain, apartSetups F = true := by decide +kernel
-  rcases abort_runs hch hS.apart.1 hS.apart.2 (AllocAbort.of_raw hp.1 hp.2) hr with rfl | h
-  · rw [hp.1, show Kraken.label! rawVecHandleErrorLabel = _ from label_next hch.error (e := 0) rfl]
-    exact clear_setups hS (ha _ (by simp [chain])) _ hch.error 1 (by decide) (Sym.instr_size_pos (at_index hch.error (e := 1) rfl))
+  rcases abort_runs hch hS.apart.1 hS.apart.2 hp hr with rfl | h
+  · obtain ⟨l, hl, e⟩ := hp.1
+    rw [e]
+    simp only [ProverAsm.Statement.allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
+    rcases hl with rfl | rfl | rfl | rfl
+    · rw [label_next hch.alloc (e := 0) rfl]
+      exact clear_setups hS (ha _ (by simp [chain])) _ hch.alloc 1 (by decide) (Sym.instr_size_pos (at_index hch.alloc (e := 1) rfl))
+    · rw [label_next hch.handler (e := 0) rfl]
+      exact clear_setups hS (ha _ (by simp [chain])) _ hch.handler 1 (by decide) (Sym.instr_size_pos (at_index hch.handler (e := 1) rfl))
+    · rw [label_next hch.oom (e := 0) rfl]
+      exact clear_setups hS (ha _ (by simp [chain])) _ hch.oom 1 (by decide) (Sym.instr_size_pos (at_index hch.oom (e := 1) rfl))
+    · rw [label_next hch.error (e := 0) rfl]
+      exact clear_setups hS (ha _ (by simp [chain])) _ hch.error 1 (by decide) (Sym.instr_size_pos (at_index hch.error (e := 1) rfl))
   · obtain ⟨⟨⟨F, hF, k, hk, i, hi, hz, e⟩, -⟩, -⟩ := h.at hch
     rw [e]
     exact clear_setups hS (ha F hF) k hk i hi hz
 
-/-- **A run that stops at its first allocation comes to no setup**, if it does so on the host where the setups' entries are masked too. -/
-theorem off_of_masked (hS : SetupsPlaced) {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (AtBad AtSetup)))) FailStop s) : OffSetups s := fun st hr ↦ by
+/-- **A run that stops at a failed allocation comes to no setup**, if it does so on the host where the setups' entries are masked too. -/
+theorem off_of_masked (hS : SetupsPlaced) {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (AtBad AtSetup)))) AllocAbort s) : OffSetups s := fun st hr ↦ by
   have key : ¬ AtSetup st.pc := by
     rcases each_state (I := fun s ↦ ¬ AtSetup s.pc) (eventually_shut h) hr with h1 | ⟨p, hp, hr'⟩
     · exact h1
@@ -159,13 +242,14 @@ theorem build_off {k kl B S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} 
   have r := @build_stops (H.mask (AtBad AtSetup)) k B S σ T cold pool wp cell tb sc a m0 kl (hp.mask fun i hi hz ↦ clear_setups hS code_apart _ hp i hi hz) (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz)
     (by rw [mask_inst]; exact buildPre_full h hf) h8 ha h0 hs
   rw [mask_addrOf, mask_inst] at r
-  exact r
+  exact eventually_weaken _ _ _ _ (fun _ h ↦ .of_raw h.1 h.2) r
 
 end
 
 end
 
 #guard_axioms malloc_full_spec
+#guard_axioms calloc_full_spec
 #guard_axioms build_stops
 #guard_axioms build_off
 

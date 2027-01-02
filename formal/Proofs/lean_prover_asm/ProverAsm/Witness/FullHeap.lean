@@ -117,6 +117,12 @@ theorem heap_full_out {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d 
       owns := ⟨hs ++ [h + 8], [], 0, hb ▸ hw.snoc (n := n) keepH (hv2 ▸ put_word _ a v2), wt, ⟨ht.1, ht.2.1, .inl ⟨rfl, rfl⟩⟩, fun _ ↦ Iff.rfl⟩ }
   · refine out p (fun h1 ↦ hp (ownB p h1.1 (by omega))) fun h1 ↦ hp ((hi.free p (by omega) (by omega)).1)
 
+/-- **The heap is full where the bump value is its end**, if no thread has started. -/
+theorem full_of_inv {σ : RtState} {d : DataMem} (hi : HeapInv σ d 536870912) (h1 : σ.tls 1 = 0) : Full d := by
+  obtain ⟨_, _, _, -, hv, ht, -⟩ := hi.owns
+  obtain ⟨rfl, rfl⟩ := ht.none (by decide) h1
+  exact ⟨hi.bump, hv⟩
+
 /-- The same, where only bytes that the runtime owned are changed. -/
 theorem heap_full {σ : RtState} {d : DataMem} {h : Nat} (hi : HeapInv σ d h) (h1 : σ.tls 1 = 0) (hh : h ≤ 0x1fffffe0) :
     ∃ own' d', HeapInv ⟨own', σ.live, σ.tls, σ.thr, σ.arg⟩ d' 536870912 ∧ Full d' ∧ (∀ p, own' p → σ.own p) ∧ SameOutside d d' σ.own ∧ Kept d d' := by
