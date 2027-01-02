@@ -37,7 +37,7 @@ theorem z2_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m
   refine .done _ ⟨_, AtS.edge C hA hm hpc okZ cks.2.2.2.2.2.2.2.2.2.2.2.1 (by
     rw [bl2, h0]; rfl)
     fun _ _ _ _ _ ↦ ⟨regs_flat C ⟨hb.g4, hb.g3, hb.g18, hb.g19⟩ rfl rfl rfl, (fun _ hq ↦ nomatch hq),
-      tab_bound hb.g19 I.al, ⟨hV.congr fun a _ ↦ same_nil hA hm (ww_edge okZ) a, h22, ⟨?_, ?_⟩, ?_⟩,
+      tab_bound hb.g19 I.al, ⟨hV.congr fun a _ ↦ same_nil hA hm (ww_edge okZ) a, h22, ⟨?_, ?_⟩, ?_, fun _ ↦ rfl⟩,
       ⟨lw 0, lw 1, lw 2⟩⟩⟩
   · show BitVec.ofNat 64 8 ≠ 0
     decide
@@ -77,7 +77,7 @@ theorem rqf_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
   obtain ⟨e1, e2, σ, H, H', ⟨hV, hred⟩, hpost, hng⟩ := hA.exit C hm hpc okR cks.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hV' := hV.congr fun a ha ↦ hA.kept_blk C cks.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (ww_exit okR) hm H ha
     fun r hr ↦ nomatch hr
-  obtain ⟨⟨h20, h25, hes⟩, h22, h26, hps⟩ := hV'
+  obtain ⟨⟨h20, h25, hes⟩, h22, h26, hps, h8⟩ := hV'
   have hb1 : (rqf.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 72) := by
     show some (g 5, 72) = _
     rw [hA.base1]
@@ -100,7 +100,7 @@ theorem rqf_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
   refine .done _ ⟨e1, e2, σ, g 25, g 26, hpost, hng, H'.hole, H'.df,
     ⟨⟨⟨_, u0, u1, by rw [csOf_length]; exact u2, by rw [csOf_length], by omega, h25.1, h25.2⟩, hes⟩,
       ⟨⟨_, u3, by rw [off_off]; exact u4, by rw [off_off, psOf_length]; exact u5, by rw [psOf_length], by omega,
-        h26.1, h26.2⟩, hps⟩, by simpa [scaledForm] using hc'.2⟩, u0, u3, by rw [H'.live]; rfl, ?_, ?_⟩
+        h26.1, h26.2⟩, hps⟩, by simpa [scaledForm] using hc'.2⟩, u0, u3, by rw [H'.live]; rfl, ?_, ?_, h8⟩
   · by_cases h0 : f.coeffs.size = 0
     · exact .inl h0
     · refine .inr (H'.fresh C ?_ (by omega))

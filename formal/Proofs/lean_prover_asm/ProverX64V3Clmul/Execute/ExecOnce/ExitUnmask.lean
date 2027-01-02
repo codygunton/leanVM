@@ -88,7 +88,7 @@ theorem runsBy_unmask {R : MachineState → Prop} {s s' : MachineState} (h : Run
     · exact h3 (fun s ↦ RunsBy Host.exe R s _ → RunsBy Host.exe R _ _) (hs _ id) ih
     · exact .step h1 ⟨Q, hs.2⟩ (fun Q' h' ↦ h3 Q' (stepOff.mask ⟨hs.1, h'⟩)) ih
 
-private theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
+theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
   induction h with
   | refl a => exact .refl a
   | step h2 h3 _ ih =>
@@ -97,7 +97,7 @@ private theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s 
     · exact h3 (fun s ↦ Reaches s _ → Reaches _ _) (hs _ id) ih
     · exact .step ⟨Q, hs.2⟩ (fun Q' h' ↦ h3 Q' (stepOff.mask ⟨hs.1, h'⟩)) ih
 
-private theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h : @CallsAt (H.mask N) s l e c) : CallsAt s l e c := by
+theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h : @CallsAt (H.mask N) s l e c) : CallsAt s l e c := by
   obtain ⟨h1, h2, h3⟩ := h
   rw [mask_inst] at h2
   exact ⟨reaches_unmask h1, h2, h3⟩
@@ -105,6 +105,13 @@ private theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h :
 private theorem answered_unmask {s s' : MachineState} {l : Label} {e : Int64} {C : BitVec 32 → Prop} (h : @Answered (H.mask N) s l e C s') : Answered s l e C s' := by
   obtain ⟨c, r, h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨c, r, callsAt_unmask h1, reaches_unmask h2, h3, h4, h5, reaches_unmask h6⟩
+
+private theorem dtorNoMemory_unmask {m : MachineData} {s : MachineState} (h : @DtorNoMemory (H.mask N) m s) : DtorNoMemory m s := by
+  obtain ⟨h1, h2, c, r, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
+  unfold LibAbort at h1
+  have h3 := reaches_unmask h3
+  rw [mask_inst] at h1 h3 h4
+  exact ⟨h1, h2, c, r, h3, h4, h5, h6, reaches_unmask h7, h8, h9, h10, reaches_unmask h11⟩
 
 /-- **The named ends of `POOL`'s setup at the masked host are named ends at the first one.** -/
 theorem poolInitEnd_unmask {s s' : MachineState} (h : @PoolInitEnd (H.mask N) s s') : PoolInitEnd s s' := by
@@ -124,6 +131,9 @@ theorem poolInitEnd_unmask {s s' : MachineState} (h : @PoolInitEnd (H.mask N) s 
     rw [mask_addrOf] at h1
     rw [mask_inst] at h2
     exact .start (placed_unmask closure_noData code) (callsAt_unmask h1) h2
+  | dtor call entry handle at_ =>
+    rw [mask_inst] at entry handle
+    exact .dtor (reaches_unmask call) entry handle (dtorNoMemory_unmask at_)
   | capacity h1 h2 h3 =>
     rw [mask_inst] at h1 h3
     exact .capacity h1 h2 h3
@@ -154,10 +164,10 @@ theorem topologyEnd_unmask {Bad : Int64 → Prop} {Stp Stp' : MachineState → P
   cases h with
   | stop h => exact .inl (.stop (hS _ h))
   | request h =>
-    obtain ⟨l, hl, hpc, t, ht, h0, h⟩ := h
+    obtain ⟨l, hl, hpc, hk, t, ht, h0, h⟩ := h
     rw [mask_inst] at hpc
     rcases Trace.of_exit ht with ⟨-, ht'⟩ | ⟨n, u, hn, -, hu, e, hs⟩
-    · exact .inl (.request ⟨l, hl, hpc, t, ht', h0, h.imp_right fun ⟨e, he, h⟩ ↦ ⟨e, errnoFrom_unmask he, h⟩⟩)
+    · exact .inl (.request ⟨l, hl, hpc, hk, t, ht', h0, h.imp_right fun ⟨e, he, h⟩ ↦ ⟨e, errnoFrom_unmask he, h⟩⟩)
     · refine .inr ⟨.inr ⟨l, hl, hpc⟩, u, hu, (e 0 (Nat.zero_le _)).trans h0, n, by rw [e n (Nat.le_refl _)]; exact hn, ?_⟩
       rcases h with h | ⟨_, _, h⟩
       · exact .inl fun j h1 h2 hb ↦ h j h1 (e j (Nat.le_of_lt h2) ▸ hb)

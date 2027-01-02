@@ -12,9 +12,9 @@ import ProverAsm.Heavy
 
 The end theorems compare `pc` with a label's address. `stopsApart` (`LoadedStops.lean`) is one `Bool` on a layout. With `structuralOkExt` it gives `StopsInj`:
 
-- **`stops_inj_of_layout`**: 40 of the 42 stop entries have different addresses. The other two, `abort` and `_Unwind_Resume`, are the library's (`importedStops`), and a layout may be without them. `stops_injAll_of_layout`: all 42, if the layout has these two.
+- **`stops_inj_of_layout`**: all stop entries but `_Unwind_Resume` have different addresses, if the layout has the C library's `abort`. These two are the libraries' (`importedStops`), and a layout may be without them. `stops_injAll_of_layout`: all 42, if it has both.
   `resume_apart`, `handleError_apart` and `stop_ne` are the premises of `allocAbort_not_resume`, `joinStop_least` and `other_entry`;
-- **`AllocExact`**, `allocAbort_exact`, `allocationStop_exact`, `failStop_exact`: a state that the ends call a failed allocation is at such an entry, at the address of no other of the 40, and is no capacity overflow. So it is at no panic's entry. `AllocExact.all`: nor at the library's two;
+- **`AllocExact`**, `allocAbort_exact`, `allocationStop_exact`, `failStop_exact`: a state that the ends call a failed allocation is at such an entry, at the address of no other but perhaps `_Unwind_Resume`, and is no capacity overflow. So it is at no panic's entry. `AllocExact.all`: nor at `_Unwind_Resume`;
 - **`exact_on_path`**: the same for each state of the list that an end theorem gives, a witness path and not a given execution.
 
 **`alias_refused`**: `structuralOkExt` alone does not give this. It accepts a layout with all stop entries and two of them at one address; `stopsApart` refuses this layout. No theorem here says that `proverFileOk` does not give it. By reading, the
@@ -32,18 +32,18 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
-/-- **The 40 stop entries that the file has itself have different addresses**: all but `abort` and `_Unwind_Resume` (`importedStops`). -/
-def StopsInj [Kraken.Labels] : Prop := ∀ s ∈ stopEntries, s ∉ importedStops → ∀ l ∈ stopEntries, l ∉ importedStops → Kraken.label! l = Kraken.label! s → l = s
+/-- **41 of the 42 stop entries have different addresses**: all but `_Unwind_Resume`, which is a library's. -/
+def StopsInj [Kraken.Labels] : Prop := ∀ s ∈ stopEntries, s ≠ "_Unwind_Resume" → ∀ l ∈ stopEntries, l ≠ "_Unwind_Resume" → Kraken.label! l = Kraken.label! s → l = s
 
 /-- **All 42 stop entries have different addresses.** -/
 def StopsInjAll [Kraken.Labels] : Prop := ∀ s ∈ stopEntries, ∀ l ∈ stopEntries, Kraken.label! l = Kraken.label! s → l = s
 
 /-- **A failed allocation's entry, by its address**: one of the three entries that say only this, or `raw_vec::handle_error` with the size's error in RDI (`0` there is a capacity overflow); and the address of no other
-stop entry of the file itself, such as `capacity_overflow`, `resume_unwind` or a panic's. `AllocExact.all` has the two of the library too. -/
+stop entry but `_Unwind_Resume`, such as `capacity_overflow`, `resume_unwind`, a panic's or the C library's `abort`. `AllocExact.all` has `_Unwind_Resume` too. -/
 structure AllocExact [Kraken.Labels] (st : MachineState) : Prop where
   entry : (∃ l ∈ allocFailureEntries, l ≠ rawVecHandleErrorLabel ∧ st.pc = Kraken.label! l) ∨ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0
   overflow : ¬ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 0)
-  others : ∀ l ∈ stopEntries, l ∉ allocFailureEntries → l ∉ importedStops → st.pc ≠ Kraken.label! l
+  others : ∀ l ∈ stopEntries, l ∉ allocFailureEntries → l ≠ "_Unwind_Resume" → st.pc ≠ Kraken.label! l
 
 end
 
@@ -53,11 +53,11 @@ section
 variable [Kraken.Labels] {st : MachineState}
 
 omit [Kraken.Labels] in
-private theorem alloc_stops : ∀ l ∈ allocFailureEntries, l ∈ stopEntries ∧ l ∉ importedStops := by decide +kernel
+private theorem alloc_stops : ∀ l ∈ allocFailureEntries, l ∈ stopEntries ∧ l ≠ "_Unwind_Resume" := by decide +kernel
 omit [Kraken.Labels] in
 private theorem raw_alloc : rawVecHandleErrorLabel ∈ allocFailureEntries := by decide +kernel
 omit [Kraken.Labels] in
-private theorem raw_not_abort : ∀ l ∈ abortEntries, (l ∈ stopEntries ∧ l ∉ importedStops) ∧ l ≠ rawVecHandleErrorLabel := by decide +kernel
+private theorem raw_not_abort : ∀ l ∈ abortEntries, (l ∈ stopEntries ∧ l ≠ "_Unwind_Resume") ∧ l ≠ rawVecHandleErrorLabel := by decide +kernel
 
 /-- From the one form that all three stops have. -/
 theorem allocationStop_exact (hi : StopsInj) (h : AllocationStop st) : AllocExact st := by
@@ -92,22 +92,24 @@ theorem exact_on_path [Host] (hi : StopsInj) {a : MachineState} {E : List Machin
   h.mono fun _ ⟨l, h1, h2⟩ ↦ ⟨l, h1, h2, fun _ _ h ↦ h.elim (allocAbort_exact hi) fun h ↦ h.elim (allocationStop_exact hi) (failStop_exact hi)⟩
 
 /-- **The addresses under one load base**: `base` added to both leaves different addresses different. This is for one part of a process, moved as a whole. It says nothing of two parts that are moved independently, such as the executable and a library. -/
-theorem real_ne [Kraken.Labels] (hi : StopsInj) (base : BitVec 64) {s l : Kraken.Label} (hs : s ∈ stopEntries) (hs' : s ∉ importedStops) (hl : l ∈ stopEntries) (hl' : l ∉ importedStops) (h : l ≠ s) :
+theorem real_ne [Kraken.Labels] (hi : StopsInj) (base : BitVec 64) {s l : Kraken.Label} (hs : s ∈ stopEntries) (hs' : s ≠ "_Unwind_Resume") (hl : l ∈ stopEntries) (hl' : l ≠ "_Unwind_Resume") (h : l ≠ s) :
     (Kraken.label! l).toBitVec + base ≠ (Kraken.label! s).toBitVec + base := fun e ↦
   h (hi s hs hs' l hl hl' (Int64.toBitVec_inj.mp (by simpa using congrArg (· - base) e)))
 
 section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)}
 
-/-- **The file's own stop entries of a checked layout have different addresses.** -/
-theorem stops_inj_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) :
+/-- **The stop entries of a checked layout but `_Unwind_Resume` have different addresses**, if the layout has the C library's `abort`. -/
+theorem stops_inj_of_layout (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (ha : (layoutAddr spec lay X "abort").isSome) :
     letI : Host := mkX64HostExt spec lay X hX
     StopsInj := by
-  have some {s : Kraken.Label} (h1 : s ∈ stopEntries) (h2 : s ∉ importedStops) : (layoutAddr spec lay X s).isSome := by
+  have some {s : Kraken.Label} (h1 : s ∈ stopEntries) (h2 : s ≠ "_Unwind_Resume") : (layoutAddr spec lay X s).isSome := by
     have h := List.all_eq_true.mp h s h1
     split at h
     · next a ha => rw [ha]; rfl
-    · exact absurd (List.contains_iff_mem.mp h) h2
+    · have h := List.contains_iff_mem.mp h
+      simp only [importedStops, List.mem_cons, List.not_mem_nil, or_false] at h
+      exact h.elim (fun e ↦ e ▸ ha) fun e ↦ absurd e h2
   exact fun s h1 h1' l h2 h2' e ↦ stop_unique hX h s h1 (some h1 h1') l (some h2 h2') e
 
 /-- **All 42**, if the layout has the two that are the library's too. -/

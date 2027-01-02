@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.LeafFill.RowHead
 /-!
 # `LeafBlock::fill`: its contract
 
-`fill_spec`: the pinned code meets `FillSpec`. It asks for the contracts of `posix_memalign` and `free`, and for 320 bytes of stack more than they
+`fill_fn`: in every run that has its bytes, the pinned code meets its contract (`FillFn`). `fill_spec`: so it meets `FillSpec`, in the program's own run. It asks for the contracts of `posix_memalign` and `free`, and for 320 bytes of stack more than they
 take. The run returns with the model's `fill` in the output, or stops at a refused allocation (`AllocStop`).
 -/
 
@@ -43,55 +43,84 @@ theorem ok_of {rt : Runtime} {S : Nat} {σ : RtState} {lb : ProverAsm.Model.Bus.
   omega
 
 /-- **The whole run.** -/
-theorem run (hp : Placed code k) (hx : Ok x) {Sr : Nat} (hmem : PosixMemalignSpec x.rt Sr) (hfree : FreeSpec x.rt Sr) (hS : Sr + 320 ≤ x.S) :
-    Eventually (step1 Host.exe) (fun st ↦ Fin x st ∨ AllocStop st) ⟨x.m0, Host.addrOf k⟩ := by
+theorem run {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hS : Sr + 320 ≤ x.S) :
+    Eventually ρ.tr (fun st ↦ Fin x st ∨ FailAt ρ (fillSite k) st) ⟨x.m0, Host.addrOf k⟩ := by
   have tail : ∀ {bf : Option (BitVec 64)} {g : Nat → BitVec 64} {st : MachineState}, At k x bf cd (CdQ x bf) g st →
-      Eventually (step1 Host.exe) (fun st ↦ Fin x st ∨ AllocStop st) st := fun h ↦
-    (cd_step hp hx h).bind fun _ ⟨_, h⟩ ↦ (fr_step hp hx hfree hS lanes_size h).bind fun _ ⟨_, h⟩ ↦ (fd_step hp hx h).bind fun _ ⟨_, h⟩ ↦
-      (ex_step hp hx h).bind fun _ ⟨_, h⟩ ↦ (rows_loop hp hx rfl h).mono fun _ h ↦ .inl h
-  refine (start hp hx).bind fun _ ⟨_, h⟩ ↦ (pw_step hp hx hmem hS h).bind fun _ h ↦ ?_
+      Eventually ρ.tr (fun st ↦ Fin x st ∨ FailAt ρ (fillSite k) st) st := fun h ↦
+    (cd_step hr hp hx h).bindR fun _ ⟨_, h⟩ ↦ (fr_step hr hp hx hS lanes_size h).bindR fun _ ⟨_, h⟩ ↦ (fd_step hr hp hx h).bindR fun _ ⟨_, h⟩ ↦
+      (ex_step hr hp hx h).bindR fun _ ⟨_, h⟩ ↦ (rows_loop hr hp hx rfl h).monoR fun _ h ↦ .inl h
+  refine (start hr hp hx).bindR fun _ ⟨_, h⟩ ↦ (pw_step hr hp hx hS h).bindR fun _ h ↦ ?_
   rcases h with ⟨_, h⟩ | ⟨_, _, h⟩
   · exact tail h
-  · refine (am_step hp hx h).bind fun _ h ↦ ?_
+  · refine (am_step hr hp hx h).bindR fun _ h ↦ ?_
     rcases h with ⟨_, h⟩ | h
     · exact tail h
     · exact .done _ (.inr h)
 
-/-- **`LeafBlock::fill` meets its contract.** -/
-theorem fill_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hmem : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr) (hS : Sr + 320 ≤ S) :
+/-- **`LeafBlock::fill` in the run `ρ`**, with `S` bytes of stack: from `FillPre`, its stack, inputs and output the run's, it returns as `FillPost`, or the run is at `Stp`. -/
+@[expose] def FillFn (ρ : RunCfg) (S : Nat) (Stp : MachineState → Prop) : Prop :=
+  ∀ σ lb tp z0 out cols cs inputs m, FillPre ρ.rt S σ lb tp z0 out cols cs inputs m → ρ.OnStk S m → (∀ d a, inputs a → ρ.Rd d a) →
+    (∀ d a, InRange (reg m .rdx) (24 * out.size) a → ρ.Rd d a ∧ ρ.Wr d a) →
+    Eventually ρ.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ FillPost ρ.rt S σ lb z0 out cols m st.data) ∨ Stp st)
+      ⟨m, Kraken.label! fillLabel⟩
+
+/-- **The end of the run is the contract's.** -/
+theorem Fin.post (hx : Ok x) {st : MachineState} (hf : Fin x st) :
+    st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ FillPost x.rt x.S x.σ0 x.lb x.z0 x.out x.cols x.m0 st.data := by
+  obtain ⟨hpc, hrsp, hsv, hsm, ⟨σ', hn, hb⟩, hax, hdx, hsl⟩ := hf
+  refine ⟨hpc, hrsp, σ', ⟨rtPost_saved hsv fun _ h ↦ h, hn.inv, hn.live, hsm.mono fun q hq ↦ ?_, fun q hq ↦ ?_, hn.tail.1, hn.tail.2⟩, hn.own, hb, hax,
+    by rw [hdx]; exact hx.len, hsl, hn.hole, hn.df⟩
+  · have low : ∀ {q : BitVec 64}, (rspOf x.m0).toNat - x.S ≤ q.toNat → q.toNat < (rspOf x.m0).toNat → scratch x.m0 x.S q := fun h1 h2 ↦ by
+      have := (lowStack_nat hx.pre.1 (Nat.zero_le x.S)).mpr ⟨h1, by omega⟩
+      unfold LowStack at this
+      exact this
+    have hfb : x.fb.toNat = (rspOf x.m0).toNat - 320 := frame_nat hx.pre.1 hx.frame
+    have hst : x.S ≤ (rspOf x.m0).toNat := hx.pre.1.1
+    have hfr : 320 ≤ x.S := hx.frame
+    rcases hq with hq | hq | (hq | hq) | (hq | hq) | hq
+    · have h1 : x.fb.toNat ≤ q.toNat := hq.1
+      have h2 : q.toNat < x.fb.toNat + 320 := hq.2
+      exact .inr (.inl (low (by omega) (by omega)))
+    · exact .inr (.inr (.inl hq))
+    · exact .inl hq
+    · exact .inr (.inr (.inr hq))
+    · exact .inl hq
+    · have h1 : (rspOf x.m0).toNat - x.S ≤ q.toNat ∧ q.toNat < (rspOf x.m0).toNat - 320 := (lowStack_nat hx.pre.1 hx.frame).mp hq
+      exact .inr (.inl (low (by omega) (by omega)))
+    · exact .inr (.inr (.inr hq))
+  · exact (hn.own q hq).imp_right .inl
+
+/-- **`LeafBlock::fill` meets its contract** in every run, which ends at the call of `posix_memalign` that refused the coefficients' buffer (`FailAt`). -/
+theorem fill_fn (hp : Placed code k) {ρ : RunCfg} {S Sr : Nat} (hh : ρ.Heap ρ.rt Sr) (hS : Sr + 320 ≤ S) : FillFn ρ S (FailAt ρ (fillSite k)) := by
+  intro σ lb tp z0 out cols cs inputs m h h1 h2 h3
+  let x : Ctx := ⟨ρ.rt, S, σ, lb, tp, z0, out, cols, cs, inputs, m⟩
+  have hx : Ok x := ok_of h (Nat.le_trans (Nat.le_add_left _ _) hS)
+  have hr : InRun ρ x Sr := ⟨hh, h1, h2, h3⟩
+  have he : Kraken.label! fillLabel = Host.addrOf k := hp.label (j := 0) (by decide +kernel)
+  rw [he]
+  exact (run hr hp hx hS).monoR fun st hf ↦ hf.imp_left (Fin.post hx)
+
+/-- The exit of `fill`'s refused allocation is a named stop. -/
+theorem fillSite_exit {st : MachineState} (h : (fillSite k).exit st) : AllocStop st := h.symm
+
+/-- **`LeafBlock::fill` meets its contract** in the program's own run. -/
+theorem fill_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hmal : MallocSpec rt Sr) (hmem : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr) (hS : Sr + 320 ≤ S) :
     FillSpec rt S := by
   intro σ lb tp z0 out cols cs inputs m h
-  have hx := ok_of h (by omega)
-  rw [show Kraken.label! fillLabel = Host.addrOf (k + 0) from hp.label (by decide +kernel)]
-  refine (run hp hx hmem hfree hS).mono fun st hf ↦ ?_
-  rcases hf with ⟨hpc, hrsp, hsv, hsm, ⟨σ', hn, hb⟩, hax, hdx, hsl⟩ | hf
-  · refine .inl ⟨hpc, hrsp, σ', ⟨rtPost_saved hsv fun _ h ↦ h, hn.inv, hn.live, hsm.mono fun q hq ↦ ?_, fun q hq ↦ ?_, hn.tail.1, hn.tail.2⟩, hn.own, hb, hax,
-      by rw [hdx]; exact hx.len, hsl, hn.hole, hn.df⟩
-    · have low : ∀ {q : BitVec 64}, (rspOf m).toNat - S ≤ q.toNat → q.toNat < (rspOf m).toNat → scratch m S q := fun h1 h2 ↦ by
-        have := (lowStack_nat hx.pre.1 (Nat.zero_le S)).mpr ⟨h1, by omega⟩
-        unfold LowStack at this
-        exact this
-      have hfb : (rspOf m - BitVec.ofNat 64 320).toNat = (rspOf m).toNat - 320 := frame_nat hx.pre.1 hx.frame
-      have hst : S ≤ (rspOf m).toNat := hx.pre.1.1
-      rcases hq with hq | hq | (hq | hq) | (hq | hq) | hq
-      · have h1 : (rspOf m - BitVec.ofNat 64 320).toNat ≤ q.toNat := hq.1
-        have h2 : q.toNat < (rspOf m - BitVec.ofNat 64 320).toNat + 320 := hq.2
-        exact .inr (.inl (low (by omega) (by omega)))
-      · exact .inr (.inr (.inl hq))
-      · exact .inl hq
-      · exact .inr (.inr (.inr hq))
-      · exact .inl hq
-      · have h1 : (rspOf m).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m).toNat - 320 := (lowStack_nat hx.pre.1 hx.frame).mp hq
-        exact .inr (.inl (low (by omega) (by omega)))
-      · exact .inr (.inr (.inr hq))
-    · exact (hn.own q hq).imp_right .inl
-  · refine .inr ⟨?_, hf⟩
+  refine Eventually.bind (fill_fn (ρ := seqCfg rt) hp (heap_seq hmal hmem hfree) hS σ lb tp z0 out cols cs inputs m h (fun _ _ ↦ trivial) (fun _ _ _ ↦ trivial)
+    fun _ _ _ ↦ ⟨trivial, trivial⟩) fun st hf ↦ ?_
+  rcases hf with hf | hf
+  · exact .done _ (.inl hf)
+  · refine hf.seq.mono fun st h ↦ .inr ?_
+    have hf := fillSite_exit h
+    refine ⟨?_, hf⟩
     rcases hf with h | h
     · exact ⟨_, by simp [stopEntries, handleAllocErrorLabel], h⟩
     · exact ⟨_, by simp [stopEntries, rawVecHandleErrorLabel], h.1⟩
 
 end
 
+#guard_axioms fill_fn
 #guard_axioms fill_spec
 
 end ProverAsm.Bus.X64.LeafFill

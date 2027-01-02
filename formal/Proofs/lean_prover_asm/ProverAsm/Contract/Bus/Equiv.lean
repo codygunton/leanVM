@@ -148,7 +148,7 @@ theorem represents_busFormTerms (t : TableInputData)
     rcases hterm with (rfl | ⟨ci, -, rfl⟩) | ⟨p, -, rfl⟩ <;> simp
 
 /-- The setup of the inputs `ts` at the point `zeta`. -/
-def setupOf (zeta : List E) (ts : List TableInputData) : ProverAsm.Model.Table.Setup :=
+@[expose] def setupOf (zeta : List E) (ts : List TableInputData) : ProverAsm.Model.Table.Setup :=
   let logs := ts.map (·.tau)
   let terms := (ts.map busFormTerms).toArray
   let F0 := tableColsA ts

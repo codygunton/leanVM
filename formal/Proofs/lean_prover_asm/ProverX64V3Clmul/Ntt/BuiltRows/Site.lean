@@ -391,7 +391,7 @@ the job's arguments, its regions, and the contract of `run_layers`.
   source). -/
 structure BrAt [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) : Prop where
   entryOk : LocalJob.EntryOk D
-  stop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
+  stop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
   small : x.need < 2 ^ 55
   code : NativeRustcX64.Placed x.v.code k
   reserve : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka

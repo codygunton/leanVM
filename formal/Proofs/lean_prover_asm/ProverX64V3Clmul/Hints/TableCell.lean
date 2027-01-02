@@ -29,7 +29,7 @@ def hdrOf (d : DataMem) (a : BitVec 64) : GPowHdr where
   coarse := ⟨wordBv d (a + BitVec.ofNat 64 coarseOff + 8#64), wordBv d (a + BitVec.ofNat 64 coarseOff + 24#64 + 8#64)⟩
 
 /-- What the allocator says of each block that it hands out (`LiveMapped`), without its bytes. -/
-def BlockOk (b : Region) : Prop := b.1 ≠ 0 ∧ 0 < b.2 ∧ b.2 < 2 ^ 63 ∧ b.1.toNat + b.2 < 2 ^ 64
+def BlockOk (b : Region) : Prop := b.1 ≠ 0 ∧ 0 < b.2 ∧ b.2 < 2 ^ 61 ∧ b.1.toNat + b.2 < 2 ^ 64
 
 /-- **`TABLE` as a cell**: its 664 bytes are the word's and the value's; the last 4, padding that nobody reads or writes, count as the value's. -/
 def tableCell [Kraken.Labels] : OnceCell where

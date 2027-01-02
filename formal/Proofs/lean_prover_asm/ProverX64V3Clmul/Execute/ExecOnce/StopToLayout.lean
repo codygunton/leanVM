@@ -112,7 +112,12 @@ theorem poolInitEnd_kind {s0 q : MachineState} (h : PoolInitEnd s0 q) :
   | thread code h => exact .inr (.inl ⟨_, code, h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ ⟨_, by decide, h.1⟩⟩)
   | attr code h => exact .inr (.inl ⟨_, code, h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ ⟨_, by decide, h.1⟩⟩)
   | ids _ h => exact .inr (.inr ⟨_, by simp [poolEndLabels], h⟩)
-  | start _ _ h => exact .inr (.inr (h.elim (fun h ↦ ⟨_, by simp [poolEndLabels], h⟩) fun h ↦ ⟨_, by simp [poolEndLabels], h.1⟩))
+  | start _ _ h =>
+    rcases h with h | h | h
+    · exact .inr (.inr ⟨_, by simp [poolEndLabels], h⟩)
+    · exact .inr (.inr ⟨_, by simp [poolEndLabels], h.1⟩)
+    · exact .inl ⟨_, by decide +kernel, h⟩
+  | dtor _ _ _ h => exact .inl ⟨_, by decide +kernel, h.1⟩
   | capacity h => exact .inl ⟨_, by decide +kernel, h⟩
 
 omit [Host] in

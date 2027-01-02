@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.Mle.MleEval.Rows
 - `row_end`: from 129 (`AtFold h`), `wFold` folds the sums' halves, the reductions run on Kraken's
   semantics (`rowTail_spec`, directives 139 to 156), and `wRowEnd` stores row `h`'s value
   (`rowVal`) at `buf + 24 h`: `L21` for the next row, or `L24` (247) past the last (`AtL24`).
-- `rows_run`: from `L21` with `h` rows written, `L24` with all `R`.
+- `rows_in`, `rows_run`: from `L21` with `h` rows written, `L24` with all `R`.
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval
@@ -59,11 +59,11 @@ end
 
 public section
 
-variable [Host] {k : Nat} {X : RowCtx} {m1 : MachineData}
+variable [Host] {k : Nat} {X : RowCtx} {m1 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A row's start**: the sums zero, `L22` after no chunk. -/
 theorem row_start (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : MachineState}
-    (A : AtL21 k X m1 h st) : Eventually (step1 Host.exe) (DotAt k X m1 h 0) st := by
+    (A : AtL21 k X m1 h st) : Eventually (step1Acc Rd Wr Host.exe) (DotAt k X m1 h 0) st := by
   obtain ⟨hpc, B, hrcx, hr12, hr15, hlt, hrows⟩ := A
   set d := st.data
   let env : Env := Env.ofMachine d [] (fun _ ↦ 0) 0
@@ -75,7 +75,7 @@ theorem row_start (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Mach
       trivial trivial trivial
     exact match_withAtoms (fun _ ↦ rfl) _ h0
   obtain ⟨hmem, hr9, hr10, hkeep, hv0, hv1, hv2, hv3⟩ := row_out
-  refine walk_then hp wRow hwf ⟨trivial, trivial⟩ hpc hm ⟨fun st1 h1 ↦ ?_, trivial⟩
+  refine walk_thenIn hp wRow hwf (.of trivial) ⟨trivial, trivial⟩ hpc hm ⟨fun st1 h1 ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h1
   have hreg : ∀ r v, wRow.S0.reg r = some v → reg st1.data r = v.eval env := fun r v hv ↦ hm1.regs r v hv
   have kreg : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r12, .r13, .r14, .r15],
@@ -101,9 +101,9 @@ theorem row_start (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Mach
   · rw [hreg _ _ hr10]; rfl
 
 /-- **A row's end**: its value stored, `L21` for the next row or `L24` past the last. -/
-theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : MachineState}
+theorem row_end (hp : Placed code k) (hpre : RowPre X m1) (hg : RowIn X Rd Wr) {h : Nat} {st : MachineState}
     (F : AtFold k X m1 h st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st := by
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st := by
   obtain ⟨hpc, B, hrcx, hr12, hr15, hlt, hacc, hrows⟩ := F
   have hP := hpre.hP
   have hW := hpre.hW
@@ -124,7 +124,7 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
       trivial trivial trivial
     exact match_withAtoms (fun _ ↦ rfl) _ h0
   obtain ⟨hmem1, hr151, hkeep1, hv01, hv11, hv21, hv31, hv41⟩ := fold_out
-  refine walk_then hp wFold hwf ⟨trivial, trivial⟩ hpc hm ⟨fun st1 h1 ↦ ?_, trivial⟩
+  refine walk_thenIn hp wFold hwf (.of trivial) ⟨trivial, trivial⟩ hpc hm ⟨fun st1 h1 ↦ ?_, trivial⟩
   obtain ⟨hm1, -, hpc1⟩ := h1
   have hreg1 : ∀ r v, wFold.S0.reg r = some v → reg st1.data r = v.eval env :=
     fun r v hv ↦ hm1.regs r v hv
@@ -158,8 +158,8 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
     have := hp.1.slice' 139 18 (by have := code_len; omega)
     rwa [rowTail_eq] at this
   have hlT : rowTailProg.length = 18 := by decide
-  refine eventually_trans _ _ _ _ (eventually_of_directives hkT
-    (Q := Eventually (step1 Host.exe) _) ?_) fun _ h ↦ h
+  refine Eventually.bindR (eventuallyAcc_of_directives hkT rowTail_noMem
+    (Q := Eventually (step1Acc Rd Wr Host.exe) _) ?_) fun _ h ↦ h
   rw [hlT, sizesFrom_eq_ofFn]
   refine rowTail_spec _ d1 _ _ _ (u.d0.lane 64 0) (u.d1.lane 64 0) (u.d0.lane 64 1) (u.d1.lane 64 1)
     (u.d2.lane 64 0) (u.d2.lane 64 1) ?_ ?_ ?_ ?_ ?_ fun regs z sf hregs2 hz2 hxx hr11 ↦ ?_
@@ -332,7 +332,7 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
         rw [toNat_ofNat_lt (show X.P < 2 ^ 64 by omega)] at this
         simp at this
         omega
-  refine walk_then hp wRowEnd hwf'.toWFRo ⟨trivial, trivial, trivial⟩
+  refine walk_thenIn hp wRowEnd hwf'.toWFRo (.of ⟨rwIn fun j hj ↦ by rw [hBp, addr_ofNat_add]; exact hg.buf _ (by omega), trivial⟩) ⟨trivial, trivial, trivial⟩
     (by show _ = Host.addrOf (k + 157); rw [show k + 139 + 18 = k + 157 by omega]) hm'
     ⟨fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
   · obtain ⟨hm3, hc3, hpc3⟩ := h3
@@ -349,21 +349,37 @@ theorem row_end (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : Machin
     obtain ⟨B3, h3rcx, -, -, hrows3⟩ := step st3 hm3
     exact .done _ (.inr ⟨hpc3, B3, he ▸ h3rcx, he ▸ hrows3⟩)
 
-/-- **Every row**: from `L21` after `h` rows, `L24` with all `R`. -/
-theorem rows_run (hp : Placed code k) (hpre : RowPre X m1) :
+/-- **Every row, within the loop's bytes**: from `L21` after `h` rows, `L24` with all `R`. -/
+theorem rows_in (hp : Placed code k) (hpre : RowPre X m1) (hg : RowIn X Rd Wr) :
     ∀ (e h : Nat) (st : MachineState), e = X.R - h → AtL21 k X m1 h st →
-      Eventually (step1 Host.exe) (AtL24 k X m1) st := by
+      Eventually (step1Acc Rd Wr Host.exe) (AtL24 k X m1) st := by
   intro e
   induction e with
   | zero => intro h st he A; have := A.lt; omega
   | succ e ih =>
     intro h st he A
-    refine Eventually.bind (row_start hp hpre A) fun st1 D ↦ ?_
-    refine Eventually.bind (dot_run hp hpre X.W8 0 st1 (by omega) D) fun st2 F ↦ ?_
-    refine Eventually.bind (row_end hp hpre F) fun st3 h3 ↦ ?_
+    refine Eventually.bindR (row_start hp hpre A) fun st1 D ↦ ?_
+    refine Eventually.bindR (dot_run hp hpre hg X.W8 0 st1 (by omega) D) fun st2 F ↦ ?_
+    refine Eventually.bindR (row_end hp hpre hg F) fun st3 h3 ↦ ?_
     rcases h3 with A' | L
     · exact ih (h + 1) st3 (by omega) A'
     · exact .done _ L
+
+/-- **Every row, on the machine.** -/
+theorem rows_run (hp : Placed code k) (hpre : RowPre X m1) (e h : Nat) (st : MachineState) (he : e = X.R - h)
+    (A : AtL21 k X m1 h st) : Eventually (step1 Host.exe) (AtL24 k X m1) st :=
+  (rows_in (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpre
+    ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩ e h st he A).step1
+
+/-- **`dot_step`, on the machine.** -/
+theorem dot_step_run (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : MachineState} (D : DotAt k X m1 h c st) :
+    Eventually (step1 Host.exe) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st :=
+  (dot_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpre ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩ D).step1
+
+/-- **`row_end`, on the machine.** -/
+theorem row_end_run (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} {st : MachineState} (F : AtFold k X m1 h st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st :=
+  (row_end (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hpre ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩ F).step1
 
 end
 

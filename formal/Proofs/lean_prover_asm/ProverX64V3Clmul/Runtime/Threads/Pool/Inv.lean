@@ -140,9 +140,9 @@ theorem plain_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib s
       by simp only [Sys.set, ite_true]⟩
   | execD ht' _ _ _ _ hd _ _ =>
     rw [ht] at ht'; cases ht'
-    exact absurd (hd.resolve_right hns) hnd
+    exact absurd (hd.resolve_right fun h ↦ hns h.1) hnd
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl

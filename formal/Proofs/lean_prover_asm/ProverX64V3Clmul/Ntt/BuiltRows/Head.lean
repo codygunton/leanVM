@@ -536,7 +536,7 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     {s : MachineState} (T : Tasked k D x c m0 i st.data.dmem s) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x i (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s
           (Post0 D (Loc D x i (At2 k D x)) c m0 e γ st fun _ => False)) s := by
   have hO := C.at_.entryOk
   have hroom := C.at_.roomRt
@@ -574,7 +574,7 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid (fun q hq => hC.saved.2 q (T.kept q hq)) hs2 hC.df (j := 160)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+    refine hq2.cxa trivial (fun h => h) (fun _ h => C.at_.stop _ (.inr h)) (Nat.succ_ne_zero e) (Nat.le_refl _)
       (.of_sub C.pre.align (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 168 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>
@@ -603,7 +603,7 @@ theorem head_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.sto
     (hdf : st.data.df = false) (h : At1 k D x c m0 i (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x i (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s
           (Post0 D (Loc D x i (At2 k D x)) c m0 e γ st fun _ => False)) st := by
   obtain ⟨⟨line, hline, htok⟩, hsp, hbx, h13, ⟨hpc, hax, hF⟩ | ⟨hpc, h15, hF⟩⟩ := h
   · refine (toRun (tls_run C hpc hsp hax h13 hF)).bindR fun s1 ⟨a1, a2, a3, a4, a8, a9, a5, a6, a7⟩ => ?_

@@ -246,7 +246,7 @@ theorem sizes_all (e : TailEnv Stp rt S Sc σ0 m0 k) (C : CalE Stp rt Sc) (hP : 
   rcases h1 with ⟨hT, g1, h1⟩ | h1
   swap
   · exact .done _ (.inr h1)
-  refine Eventually.bind (step587 e C.mal hP htau hka hlm hlb h1) fun st2 h2 ↦ ?_
+  refine Eventually.bind (step587 e hP htau hka hlm hlb h1) fun st2 h2 ↦ ?_
   rcases h2 with ⟨p, g2, h2⟩ | h2
   swap
   · exact .done _ (.inr h2)

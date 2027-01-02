@@ -79,14 +79,15 @@ def valM (c : Call) : VModel where
   sumv := fun t ↦ ofE ((atM c).sums.getD (2 * t) 0)
 
 /-- **`WORKER_ID`'s `tls_index` in the linked file**, which the job's claims read (`__tls_get_addr`'s argument): `16` bytes of data memory, constant
-(`Ro`) and none of the dispatch's shared bytes, its offset word `0`; and that the dispatching thread's `WORKER_ID` cell is in its block, where
+(`Ro`) and none that the pool or its threads use (`Used`; they may read it, as the
+linker can make one index for the module), its offset word `0`; and that the dispatching thread's `WORKER_ID` cell is in its block, where
 `prove`'s inline path reads it. -/
 structure WorkerIdx (c : Call) : Prop where
   map : Mapped c.m0.dmem (addrOf workerIdTlsIndex) 16
   nw : NoWrap (addrOf workerIdTlsIndex) 16
   off : WordAt c.m0.dmem (addrOf workerIdTlsIndex + 8#64) 8 0
   ro : ∀ i < 16, Ro c (addrOf workerIdTlsIndex + BitVec.ofNat 64 i) ∧
-    ¬ c.X.Shared c.lines c.m0.dmem (addrOf workerIdTlsIndex + BitVec.ofNat 64 i)
+    ¬ Used c.X c.lines c.m0.dmem (addrOf workerIdTlsIndex + BitVec.ofNat 64 i)
   cell : WorkerIdCell c.X
   cellNw : NoWrap c.X.cell 8
 
