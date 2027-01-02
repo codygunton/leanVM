@@ -77,6 +77,7 @@ theorem eqTable_at (hL : ListPlaced) (h : RuntimeContracts rt S0 Sw tb cell off)
     exact .of_raw at_.1 at_.2
   | sub mem => exact absurd mem List.not_mem_nil
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
 /-- **`add_scalar` leaves the hole alone**, or an allocation was refused. -/
 theorem addScalar_at (hL : ListPlaced) (h : RuntimeContracts rt S0 Sw tb cell off) (hO : HoleOff rt) : AddScalarAt rt (S0 + 80) := fun σ sponge proof openings h' x hl m hm ↦ by

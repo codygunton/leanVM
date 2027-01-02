@@ -75,27 +75,15 @@ public section
 
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState}
 
-/-- **A walk with the run**, in any environment on the state's memory with the frame first: every leaf is at one of `Ts`, or dead: at a cut, with a condition of `dead`, none of which holds. -/
-theorem LRun.goD {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
-    {r0 : Nat} (hr : rspOf st.data = c.l + BitVec.ofNat 64 r0) (hdf : st.data.df = false) {i : Nat} (hpc : st.pc = Host.addrOf (k + i))
-    {env : Env} (e0 : env.mem0 = st.data.dmem) (e1 : env.df = st.data.df) (e2 : env.regions[0]? = some (c.l, 74480)) (hwf : env.WFRo) {S0 : SState} (hm0 : Match env S0 st.data)
-    {dead : List (SBool × Bool)} (hd : ∀ p ∈ dead, p.1.eval env ≠ p.2) {Ts : List To} (hw : ∃ lv, run code jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ deadLf dead lf || Ts.any (·.ok lf)) = true)
-    (hret : ∀ T ∈ Ts, T.stop.RetOk env k) (hB : ∀ T ∈ Ts, ∀ q, T.Heap env q → Ours c bl q)
+/-- **With the run**, in any environment on the state's memory with the frame first: from leaves that the run comes to, each at one of `Ts`, or dead: at a cut, with a condition of `dead`, none of which holds. -/
+theorem LRun.goH (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
+    {r0 : Nat} (hr : rspOf st.data = c.l + BitVec.ofNat 64 r0) (hdf : st.data.df = false)
+    {env : Env} (e0 : env.mem0 = st.data.dmem) (e1 : env.df = st.data.df) (e2 : env.regions[0]? = some (c.l, 74480)) (hwf : env.WFRo)
+    {dead : List (SBool × Bool)} (hd : ∀ p ∈ dead, p.1.eval env ≠ p.2) {Ts : List To} {lv : List Leaf} (hl : ∀ lf ∈ lv, deadLf dead lf = true ∨ ∃ T ∈ Ts, T.ok lf = true)
+    (hev : Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st) (hB : ∀ T ∈ Ts, ∀ q, T.Heap env q → Ours c bl q)
     {R : MachineState → Prop} (cont : ∀ T ∈ Ts, ∀ st', Went k c lines bl sp' pf' pv σc env T st st' → Eventually (step1 Host.exe) R st') (e3 : env.regs .rbp = reg st.data .rbp := by rfl) :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨lv, hw, hall⟩ := hw
-  have hl : ∀ lf ∈ lv, deadLf dead lf = true ∨ ∃ T ∈ Ts, T.ok lf = true := fun lf hlf ↦ (Bool.or_eq_true_iff.mp (List.all_eq_true.mp hall lf hlf)).imp_right List.any_eq_true.mp
   have L0 := h.lst he hr hdf
-  have hev : Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st := by
-    refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st' h' ↦ .done _ ⟨lf, hlf, h'⟩
-    rcases hl lf hlf with hx | ⟨T, hT, ho⟩
-    · unfold deadLf at hx
-      split at hx
-      · next h0 => rw [h0]; trivial
-      · cases hx
-    simp only [To.ok, Bool.and_eq_true, decide_eq_true_eq] at ho
-    rw [ho.1.1.1.1.1.1.1.1.1]
-    exact hret T hT
   refine (eventually_reaches hev).bind fun st' ⟨⟨lf, hlf, hm, hcs, hst⟩, hre⟩ ↦ ?_
   rcases hl lf hlf with hx | ⟨T, hT, ho⟩
   · unfold deadLf at hx
@@ -158,6 +146,28 @@ theorem LRun.goD {code : List Directive} {jt : List (Nat × Nat)} {cuts : List N
     unfold memByte at this
     rw [keepsBy_none (hsz ▸ (h7 x hx).2) hj hoff, e0] at this
     exact this
+
+/-- **A walk with the run**, in any environment on the state's memory with the frame first: every leaf is at one of `Ts`, or dead: at a cut, with a condition of `dead`, none of which holds. -/
+theorem LRun.goD {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)
+    {r0 : Nat} (hr : rspOf st.data = c.l + BitVec.ofNat 64 r0) (hdf : st.data.df = false) {i : Nat} (hpc : st.pc = Host.addrOf (k + i))
+    {env : Env} (e0 : env.mem0 = st.data.dmem) (e1 : env.df = st.data.df) (e2 : env.regions[0]? = some (c.l, 74480)) (hwf : env.WFRo) {S0 : SState} (hm0 : Match env S0 st.data)
+    {dead : List (SBool × Bool)} (hd : ∀ p ∈ dead, p.1.eval env ≠ p.2) {Ts : List To} (hw : ∃ lv, run code jt cuts i S0 = some lv ∧ lv.all (fun lf ↦ deadLf dead lf || Ts.any (·.ok lf)) = true)
+    (hret : ∀ T ∈ Ts, T.stop.RetOk env k) (hB : ∀ T ∈ Ts, ∀ q, T.Heap env q → Ours c bl q)
+    {R : MachineState → Prop} (cont : ∀ T ∈ Ts, ∀ st', Went k c lines bl sp' pf' pv σc env T st st' → Eventually (step1 Host.exe) R st') (e3 : env.regs .rbp = reg st.data .rbp := by rfl) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨lv, hw, hall⟩ := hw
+  have hl : ∀ lf ∈ lv, deadLf dead lf = true ∨ ∃ T ∈ Ts, T.ok lf = true := fun lf hlf ↦ (Bool.or_eq_true_iff.mp (List.all_eq_true.mp hall lf hlf)).imp_right List.any_eq_true.mp
+  have hev : Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st := by
+    refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc hm0 fun lf hlf st' h' ↦ .done _ ⟨lf, hlf, h'⟩
+    rcases hl lf hlf with hx | ⟨T, hT, ho⟩
+    · unfold deadLf at hx
+      split at hx
+      · next h0 => rw [h0]; trivial
+      · cases hx
+    simp only [To.ok, Bool.and_eq_true, decide_eq_true_eq] at ho
+    rw [ho.1.1.1.1.1.1.1.1.1]
+    exact hret T hT
+  exact h.goH he hr hdf e0 e1 e2 hwf hd hl hev hB cont e3
 
 /-- **A walk with the run**, in any environment on the state's memory with the frame first: every leaf is at one of `Ts`. -/
 theorem LRun.goE {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k) (he : LEntry c) {st : MachineState} (h : LRun c lines bl sp' pf' pv σc st.data)

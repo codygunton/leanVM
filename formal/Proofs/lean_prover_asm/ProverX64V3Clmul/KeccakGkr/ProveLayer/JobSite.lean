@@ -150,7 +150,7 @@ omit [Host] in
 /-- The slots across what leaves their bytes alone. -/
 theorem SlotsAt.move [Kraken.Labels] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (ok : W.Ok c.X.T n J R O Q e) {d3 : DataMem}
     (h : ∀ w < c.X.T, ∀ x, W.Line w x ∨ (∃ b ∈ W.slots.H w d2, InRange b.1 b.2 x) → d3.get? x = d2.get? x) : SlotsAt c W σc lines d1 n σ' lines' cs d3 := by
-  have hH : ∀ w < c.X.T, W.slots.H w d3 = W.slots.H w d2 := fun w hw ↦ ok.use.blocks w _ _ fun x hx ↦ h w hw x (.inl hx)
+  have hH : ∀ w < c.X.T, W.slots.H w d3 = W.slots.H w d2 := fun w hw ↦ ok.held w _ _ fun x hx ↦ h w hw x (.inl hx)
   refine ⟨hS.tiles, fun w hw ↦ ok.use.keep w _ _ _ (hS.after w hw) fun x hx ↦ h w hw x (hx.imp_right fun hx ↦ hx), fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩
   · rw [hH w hw] at hb
     exact hS.live w hw b hb
@@ -333,7 +333,7 @@ theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJob 
       have hj := P.job x (ok.line w x hw hx).1
       refine A.body.same _ fun hx' ↦ hx'.elim (hnz hj.1 hj.2.1) fun hx' ↦ hx'.elim (fun hx' ↦ ?_) hj.2.2.2
       exact (hWl hx').elim (ok.apart w 0 hw hT0 hne x hx) fun ho ↦ (ok.out cl x hcl ho).2 w hw hx
-    exact ⟨(ok.use.blocks w _ _ hl).trans (hinit w hw).1, ok.use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
+    exact ⟨(ok.held w _ _ hl).trans (hinit w hw).1, ok.use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
   have hb0 : ∀ b ∈ W.slots.H 0 st.data.dmem, b ∈ bs := fun b hb ↦ (D5 b hb).resolve_left fun h ↦ by rw [show cl.worker = 0 from rfl, hH0] at h; exact absurd h List.not_mem_nil
   refine ⟨⟨⟨A.body.at_, htls, fun i hi x hx ↦ .inr (.inr ⟨i, hi, hx⟩), fun b hb _ ↦ hold b hb, fun x hx ↦ hz (A.body.own x hx), hborn, A.body.thr⟩, fun x hx hm ↦ A.body.kept x (fun h ↦ hx (hz h)) hm, fun x hx ↦ A.body.same x fun h ↦ ?_,
     ⟨⟨rfl, hn, Nat.le_refl _, hT0, Nat.le_refl _⟩, fun w hw ↦ ?_, fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩, fun _ h ↦ List.mem_singleton.mp h ▸ D0⟩, D1, D2, D3, D4⟩
