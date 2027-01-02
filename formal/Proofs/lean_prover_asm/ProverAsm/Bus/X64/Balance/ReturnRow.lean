@@ -98,7 +98,7 @@ theorem AtReturn.back_row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs 
   have hcl : ∀ b ∈ Cs.blocks (busProofOf c.a s).claims, b ∈ pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims := fun _ hb ↦ List.mem_append_right _ hb
   have hz : ∀ b ∈ vb 24 z, b ∈ pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims := fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
   refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row hown, h.claims.row hcl, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb hz h.point.1.le⟩,
-    fun l hl ↦ (h.forms l hl).row fun _ hb ↦ List.mem_append_left _ (List.mem_append_right _ (formBlocks_mem hl _ hb)), ?_⟩
+    fun l hl ↦ (h.forms l hl).row fun _ hb ↦ List.mem_append_left _ (List.mem_append_right _ (formBlocks_mem hl _ hb)), ?_, h.claims.own fun _ hb ↦ hcl _ (List.mem_append_left _ hb)⟩
   obtain ⟨_, hrun, -⟩ := h.back.run
   have hnd := ProverAsm.Whir.Rec.Kit.own_nodup h.back.own hrun.1.2.1
   have hperm : (pv.block 1 ++ ((((List.range (busProofOf c.a s).claims.length).flatMap fun i ↦ vb 24 (Cs.points i, ((busProofOf c.a s).claims.getD i default).point.length)) ++ vb 56 Cs.buf) ++ vb 24 z ++

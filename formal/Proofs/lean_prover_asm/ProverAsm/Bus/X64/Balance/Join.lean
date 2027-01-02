@@ -13,6 +13,7 @@ import ProverAsm.Bus.X64.Balance.Trees.Products
 import ProverAsm.Bus.X64.Balance.Leaves.RunProof
 import ProverAsm.Bus.X64.Balance.AtPoint
 import ProverAsm.Bus.X64.Balance.Forms.Join
+import ProverAsm.Bus.X64.Balance.Decompose.LoopEnd
 import ProverAsm.Bus.X64.Balance.Share.Begin
 import ProverAsm.Bus.X64.Balance.Return
 import ProverAsm.Bus.X64.LeafFns.Push.Abort
@@ -26,7 +27,7 @@ import ProverAsm.Heavy
 The stretches between the cuts of `CutState.lean`, joined. Each row's run ends at the row's cut or at a refused allocation (`BalanceRefused`).
 
 - `to_products`, `leaves_at_products_call` (C8.02): from the entry to the call of `prove_products_with`, 3466. The premise `HonestRoots` is a theorem of `Proofs/prover_end`.
-- `to_claims`, `decomposition_loop` (C8.06): to the end of the loop over the sides, 5321. Its premises are the row of `prove_products_with` (`ProductsReturn`, C8.05) and the loop itself (`SidesRun`).
+- `to_claims`, `decomposition_loop` (C8.06): to the end of the loop over the sides, 5321. Its premise besides is the row of `prove_products_with` (`ProductsReturn`, C8.05).
 - `to_return`, `bytecode_share_return` (C8.07): to the return, with the same premises.
 -/
 
@@ -43,14 +44,6 @@ open LeanVM.Protocol.Verifier (ColumnClaim)
 
 /-- The state at the entry of the call `c`. -/
 def Call.start [Kraken.Labels] (c : Call) : MachineState := ⟨c.m0, Kraken.label! proveBalanceLabel⟩
-
-/-- **The loop over the three sides** (directives 4805 to 5321), in a run from the entry: from its head with no side done it comes to its end with the three sides decomposed, or an allocation was refused.
-
-Open premise of `to_claims` and `to_return`. Writer: the proof of the loop (`Balance/Decompose`). -/
-def SidesRun [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
-  BusCalls rt S0 Sw tb cell offS → ∀ k, Placed balanceCode k → ∀ c : Call, c.rt = rt → c.tb = tb → c.cell = cell → busStack S0 ≤ c.S → c.rt.budget = S0 → c.sc.off = offS → AtEntry c →
-    ∀ F z Fs Cs pv s sp bytes σ' lines st, AtSide c 0 F z Fs Cs pv s [] [] sp bytes σ' lines st.data → st.pc = Host.addrOf (k + 4805) → Reaches c.start st →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 5321) ∧ ∃ Fs Cs pv' fs cs sp' bytes' σ'' lines', AtClaims c F z Fs Cs pv' s fs cs sp' bytes' σ'' lines' st'.data) ∨ BalanceRefused k c.start st') st
 
 end
 
@@ -106,7 +99,7 @@ public theorem to_products (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Pla
   exact (ProverAsm.Bus.X64.Balance.Trees.leaves_products hB hp hS hE hroots p6 h6 r6).mono fun st7 h7 ↦ h7.elim .inr fun ⟨_, σ7, h7, r7⟩ ↦ .inl ⟨⟨_, _, _, _, σ7, _, h7⟩, r7⟩
 
 /-- **From the entry to the end of the loop over the sides** (5321), or a refused allocation. -/
-public theorem to_claims (hP : ProductsReturn c.rt S0 Sw c.tb c.cell offS) (hL : SidesRun c.rt S0 Sw c.tb c.cell offS) (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0)
+public theorem to_claims (hP : ProductsReturn c.rt S0 Sw c.tb c.cell offS) (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0)
     (ho : c.sc.off = offS) (hE : AtEntry c) (hroots : HonestRoots) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5321) ∧ (∃ F z Fs Cs pv s fs cs sp bytes σ' lines, AtClaims c F z Fs Cs pv s fs cs sp bytes σ' lines st.data) ∧ Reaches c.start st) ∨ BalanceRefused k c.start st) c.start := by
   refine (to_products hB hp hS hbud ho hE hroots).bind fun st1 h1 ↦ h1.elim (fun ⟨⟨F, g, s, sp, σ1, l1, h1⟩, r1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
@@ -114,14 +107,14 @@ public theorem to_claims (hP : ProductsReturn c.rt S0 Sw c.tb c.cell offS) (hL :
   have r2 := r1.trans r2
   refine (eventually_reaches (forms_step hB hp hS hE h2 p2 r2)).bind fun st3 ⟨h3, r3⟩ ↦ h3.elim (fun ⟨p3, Fs, Cs, σ3, h3⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   have r3 := r2.trans r3
-  exact (eventually_reaches (hL hB k hp c rfl rfl rfl hS hbud ho hE _ _ _ _ _ _ _ _ _ _ _ h3 p3 r3)).mono fun st4 ⟨h4, r4⟩ ↦
+  exact (eventually_reaches (sides_step hB hp hS hbud ho hE h3 p3 r3)).mono fun st4 ⟨h4, r4⟩ ↦
     h4.imp_left fun ⟨p4, Fs, Cs, pv, fs, cs, sp, bytes, σ4, l4, h4⟩ ↦ ⟨p4, ⟨_, _, Fs, Cs, pv, _, fs, cs, sp, bytes, σ4, l4, h4⟩, r3.trans r4⟩
 
 /-- **From the entry to the return**, or a refused allocation. -/
-public theorem to_return (hP : ProductsReturn c.rt S0 Sw c.tb c.cell offS) (hL : SidesRun c.rt S0 Sw c.tb c.cell offS) (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0)
+public theorem to_return (hP : ProductsReturn c.rt S0 Sw c.tb c.cell offS) (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0)
     (ho : c.sc.off = offS) (hE : AtEntry c) (hroots : HonestRoots) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ z Fs Cs pv s sp bytes σ', AtReturn c z Fs Cs pv s sp bytes σ' st) ∨ BalanceRefused k c.start st) c.start := by
-  refine (to_claims hP hL hB hp hS hbud ho hE hroots).bind fun st1 h1 ↦ h1.elim (fun ⟨p1, ⟨F, z, Fs, Cs, pv, s, fs, cs, sp, bytes, σ1, l1, h1⟩, r1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine (to_claims hP hB hp hS hbud ho hE hroots).bind fun st1 h1 ↦ h1.elim (fun ⟨p1, ⟨F, z, Fs, Cs, pv, s, fs, cs, sp, bytes, σ1, l1, h1⟩, r1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine (eventually_reaches (shares_step hB hS hbud ho hE hp h1 p1 r1)).bind fun st2 ⟨h2, r2⟩ ↦ h2.elim (fun ⟨p2, wb, sb, pv2, ws, ss, sp2, b2, σ2, l2, h2⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   exact (folded_step hB hp hS hE h2 p2 (r1.trans r2)).mono fun st3 h3 ↦ h3.imp_left fun ⟨pv3, sp3, b3, σ3, h3⟩ ↦ ⟨_, _, _, pv3, _, sp3, b3, σ3, h3⟩
 
@@ -138,17 +131,17 @@ public theorem leaves_at_products_call (hroots : HonestRoots) : LeavesAtProducts
   have hE : AtEntry c := ⟨hC⟩
   (to_products (c := c) hB hp hS hbud ho hE hroots).mono fun _ h ↦ h.imp_left fun ⟨⟨_, _, _, _, _, _, h⟩, _⟩ ↦ h.row hE
 
-/-- **C8.06**, from C8.05 and the loop over the sides. -/
-public theorem decomposition_loop (hroots : HonestRoots) (hP : ProductsReturn rt S0 Sw tb cell offS) (hL : SidesRun rt S0 Sw tb cell offS) : DecompositionLoop rt S0 Sw tb cell offS := fun hB _ hp S σ T pool wp sc a m0 hS hbud ho hC ↦
+/-- **C8.06**, from C8.05. -/
+public theorem decomposition_loop (hroots : HonestRoots) (hP : ProductsReturn rt S0 Sw tb cell offS) : DecompositionLoop rt S0 Sw tb cell offS := fun hB _ hp S σ T pool wp sc a m0 hS hbud ho hC ↦
   let c : Call := ⟨rt, S, σ, T, pool, wp, tb, cell, sc, a, m0⟩
   have hE : AtEntry c := ⟨hC⟩
-  (to_claims (c := c) hP hL hB hp hS hbud ho hE hroots).mono fun _ h ↦ h.imp_left fun ⟨hpc, ⟨_, _, _, _, _, _, _, _, _, _, _, _, h⟩, _⟩ ↦ ⟨hpc, h.row hE⟩
+  (to_claims (c := c) hP hB hp hS hbud ho hE hroots).mono fun _ h ↦ h.imp_left fun ⟨hpc, ⟨_, _, _, _, _, _, _, _, _, _, _, _, h⟩, _⟩ ↦ ⟨hpc, h.row hE⟩
 
-/-- **C8.07**, from C8.05 and the loop over the sides. -/
-public theorem bytecode_share_return (hroots : HonestRoots) (hP : ProductsReturn rt S0 Sw tb cell offS) (hL : SidesRun rt S0 Sw tb cell offS) : BytecodeShareReturn rt S0 Sw tb cell offS := fun hB _ hp S σ T pool wp sc a m0 hS hbud ho hC ↦
+/-- **C8.07**, from C8.05. -/
+public theorem bytecode_share_return (hroots : HonestRoots) (hP : ProductsReturn rt S0 Sw tb cell offS) : BytecodeShareReturn rt S0 Sw tb cell offS := fun hB _ hp S σ T pool wp sc a m0 hS hbud ho hC ↦
   let c : Call := ⟨rt, S, σ, T, pool, wp, tb, cell, sc, a, m0⟩
   have hE : AtEntry c := ⟨hC⟩
-  (to_return (c := c) hP hL hB hp hS hbud ho hE hroots).mono fun _ h ↦ h.imp_left fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ h.back_row
+  (to_return (c := c) hP hB hp hS hbud ho hE hroots).mono fun _ h ↦ h.imp_left fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ h.back_row
 
 end
 
