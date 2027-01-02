@@ -38,7 +38,7 @@ theorem build_cuts_targets (s : Seed) : ∃ (rt : Runtime) (S Sf Sw : Nat) (pool
     (∃ g st, AtB k σ T sc a (tb + addrOf inTaskDtpoffLabel) m c339 (PF rt S σ T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m) g st) ∧
     (∃ g st, AtB k σ T sc a (tb + addrOf inTaskDtpoffLabel) m c1038 (PE rt S σ T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m) g st) ∧
     ∃ Q, ∀ t < 6, ∃ g st, ProverAsm.Layout.X64.Build.T.AtT k m (cPd t) (PS4 none Q rt S σ T pool wp cell sc a k tb m t (freed1 a) (RowS σ T sc m t (freed1 a))) g st := by
-  obtain ⟨rt, S, Sf, Sw, Sd, pool, wp, cell, tb, k, σ, T, sc, a, m, h1, ⟨f0, f1, f2, f3, f4, f5, f6, f7, f8, f9⟩, h339, h1038, -, Q, hQ⟩ := build_cuts_run s
+  obtain ⟨rt, S, Sf, Sw, Sd, pool, wp, cell, tb, k, σ, T, sc, a, m, h1, -, ⟨f0, f1, f2, f3, f4, f5, f6, f7, f8, f9⟩, h339, h1038, -, Q, hQ⟩ := build_cuts_run s
   exact ⟨rt, S, Sf, Sw, pool, wp, cell, tb, k, σ, T, sc, a, m, h1, ⟨f0, f1, Sd, f2, f3, f4, f5, f6, f7, f8, f9⟩, h339, h1038, Q, hQ⟩
 
 /-- **The four targets apply at those states**: the run from `c339` (`AllocatedWindows`), from `c1038` (`CarveAndPad`), and for each table the build's call of its fill (`FillCallFrom`: C7.05 to C7.07). -/

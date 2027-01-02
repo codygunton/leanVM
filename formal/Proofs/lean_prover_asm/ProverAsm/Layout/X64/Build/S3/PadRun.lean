@@ -132,6 +132,24 @@ theorem PV.keep (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
       (fun x hx _ ↦ hs x hx) (winsAt_of_eq hb.wins fun q hq ↦ hs (g 173, 16 * nCols) (by simp [blocksE]) q hq),
           hX σ ba b hl hx⟩
 
+/-- **`q` across a walk** that writes the frame and `IN_TASK`: its bytes stay. -/
+theorem PV.kp (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hA : AtT cd m0 A P g st)
+    (hrs : A.rs = rsE)
+    (hp : PV cold rt S σ0 T pool wp cell sc a cd tb m0 X g st.data) {lS : SState} (hm : Match (A.envAt cd g st.data) lS
+    st1.data)
+    (hw : writesWithin lS limF = true) (he : ∀ j < 200, g' j = g j) : Kp g st.data.dmem g' st1.data.dmem := by
+  obtain ⟨hB, b, wins, h1, h2, h3, h4, σ, ba, hP, hb, hx⟩ := hp
+  have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.base.2.2.2.1
+  have hso := hm.sameOutside_within hA.wf hw
+  have hW : ∀ q, InLim (A.envAt cd g st.data) limF q → Fragment.InFrag m0 2888 q ∨
+      InRange (tb + addrOf inTaskDtpoffLabel) 1 q := fun q hq ↦
+    inLimF h hA (by rw [hrs]; rfl) (by rw [hrs]; rfl) h56 hq
+  have hl : ∀ q, LooseF σ0 T sc [] m0 q → st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ hso q fun hx ↦ by
+    have hlo := loose_off (fr := []) h hS8 (fun _ hb ↦ absurd hb List.not_mem_nil) hq
+    exact (hW q hx).elim hlo.1 hlo.2.1
+  exact hb.kp (split_size h1) he fun x hx _ q hq ↦ hl q (looseF_own (hb.byte hx hq).2.1)
+
 /-- **The `Blocks`' length** (ghost 29). -/
 theorem blocks_len (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) {it : BitVec 64}
     {d : MachineData}

@@ -38,6 +38,13 @@ variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {col
     (tb : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
   (∃ g, AtT cd m0 c1856 (PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st) ∨ Stp st
 
+/-- **D3's start** with `q` kept from the cut with ghosts `g0` and memory `d0`. -/
+@[expose] def At1856K (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+    (pool wp cell : BitVec 64) (sc : Scratches)
+    (a : BuildArgs) (cd : Nat)
+    (tb : BitVec 64) (m0 : MachineData) (g0 : Nat → BitVec 64) (d0 : DataMem) (st : MachineState) : Prop :=
+  (∃ g, AtT cd m0 c1856 (PD cold rt S σ0 T pool wp cell sc a cd tb m0) g st ∧ Kp g0 d0 g st.data.dmem) ∨ Stp st
+
 omit [Host] in
 theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
     i = 1829 ∧ t.e.call = some blockLanes ∨ i = 1856 ∧ t = { e := { B := c1856 } } := by
@@ -50,8 +57,9 @@ theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
 /-- **From `block_lanes_into`'s return** to D3's start. -/
 theorem padr_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hA : AtT cd m0 c1829 (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
+    (hA : AtT cd m0 c1829 (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g st) {g0 : Nat → BitVec 64} {d0 : DataMem}
+    (hK : Kp g0 d0 g st.data.dmem) :
+    Eventually (step1 Host.exe) (At1856K Stp cold rt S σ0 T pool wp cell sc a cd tb m0 g0 d0) st := by
   obtain ⟨L, hR, h215, hpast, hV⟩ := hA.p
   refine AtT.walkB hp hA padr_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkQ at hc
@@ -82,7 +90,7 @@ theorem padr_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPre
     have he : ∀ j < 209, gOf (σB { B := c1856 } lf.S) (c1829.envAt cd g st.data) j = g j := fun j hj ↦ gOf_low o2 _ hj
     refine .done _ (.inl ⟨_, hA.edge hm hpc hok (fresh2_none o1) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ hq ↦
         absurd hq List.not_mem_nil)
-      fun _ _ _ ↦ ⟨L, ?_, .inr ⟨?_, hpast, ?_⟩⟩⟩)
+      (fun _ _ _ ↦ ⟨L, ?_, .inr ⟨?_, hpast, ?_⟩⟩), hK.trans (hV.kp h hS8 hA rfl hm hw (fun j hj ↦ he j (by omega)))⟩)
     · exact ⟨hR.log, hR.nine, hR.small, hR.le, hR.steps, (he 29 (by omega)).trans hR.n,
         ((he 205 (by omega)).trans hR.exec).trans (he 29 (by omega)).symm,
         (gOf_none (Option.isNone_iff_eq_none.1 n2)).trans hR.rows, (gOf_none (Option.isNone_iff_eq_none.1 n3)).trans
@@ -125,8 +133,9 @@ theorem padr_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPre
 theorem end_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
-    (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
+    (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) {g0 : Nat → BitVec 64} {d0 : DataMem}
+    (hK : Kp g0 d0 g st.data.dmem) :
+    Eventually (step1 Host.exe) (At1856K Stp cold rt S σ0 T pool wp cell sc a cd tb m0 g0 d0) st := by
   have hS8 : 8 ≤ S := by omega
   refine AtT.walkB hp hA pad_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkP at hc
@@ -173,7 +182,7 @@ theorem end_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreA
           (gOf_some (beq_iff_eq.2 n213)) (gOf_some (beq_iff_eq.2 n214))
     refine .done _ (.inl ⟨_, hA.edge hm hpc hok (fresh2_none o1) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ hq ↦
         absurd hq List.not_mem_nil)
-      fun _ _ _ ↦ ⟨L, hR, .inl ⟨gOf_some (beq_iff_eq.2 g6), fun hx ↦ absurd ((hpast true c3).2 hx) (by decide), ?_⟩⟩⟩)
+      (fun _ _ _ ↦ ⟨L, hR, .inl ⟨gOf_some (beq_iff_eq.2 g6), fun hx ↦ absurd ((hpast true c3).2 hx) (by decide), ?_⟩⟩), hK.trans (hV.kp h hS8 hA rfl hm hw he)⟩)
     have h204 : gOf (σB { B := c1856 } lf.S) (c1790.envAt cd g st.data) 204 = g 204 :=
         gOf_none (Option.isNone_iff_eq_none.1 n204)
     exact hV.keep h hS8 hA rfl hm hw he h204 fun _ _ _ _ _ ↦ trivial
@@ -189,7 +198,18 @@ theorem end_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreA
     obtain rfl := Option.some.inj ht'
     exact (lanes_step (Stp := Stp) h hSr hbl hA ht hs1 hok ho hw hnum n215 r1 r2 r3 r4 hsl c1 c2 c3 hl).bind fun st2
         hx ↦
-      hx.elim (fun ⟨g', hA'⟩ ↦ padr_step hp h hS8 hA') fun hx ↦ .done _ (.inr hx)
+      hx.elim (fun ⟨g', hA', hK'⟩ ↦ padr_step hp h hS8 hA' (hK.trans hK')) fun hx ↦ .done _ (.inr hx)
+
+/-- **S3: from D2's end (1552) to D3's start (1856)**, or a stop: `build`'s windows, the rows' numbers, the padding
+block's lanes. -/
+theorem s3_run_kp (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
+    (hbl : BlockLanesS Stp rt Sr)
+    (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    Eventually (step1 Host.exe) (At1856K Stp cold rt S σ0 T pool wp cell sc a cd tb m0 g st.data.dmem) st :=
+  Eventually.bind (wins_run (Stp := Stp) hp h (by omega) hA) fun _ hx ↦ hx.elim (fun ⟨_, hA, hK⟩ ↦ end_step hp h hSr hbl hA hK)
+      fun hx ↦
+      .done _ (.inr hx)
 
 /-- **S3: from D2's end (1552) to D3's start (1856)**, or a stop: `build`'s windows, the rows' numbers, the padding
 block's lanes. -/
@@ -198,9 +218,7 @@ theorem s3_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt 
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st :=
-  Eventually.bind (wins_run (Stp := Stp) hp h (by omega) hA) fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ end_step hp h hSr hbl hA)
-      fun hx ↦
-      .done _ (.inr hx)
+  (s3_run_kp hp h hSr hbl hA).mono fun _ hx ↦ hx.imp (fun ⟨g, hA, _⟩ ↦ ⟨g, hA⟩) id
 
 end
 

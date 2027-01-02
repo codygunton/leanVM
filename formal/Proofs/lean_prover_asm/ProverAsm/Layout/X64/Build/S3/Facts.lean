@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Build.S3.Wins
 public import ProverAsm.Layout.X64.Build.T.Past
+public import ProverAsm.Layout.X64.Build.S3.Kp
 
 /-!
 # The facts along S3's windows (x86-64)
@@ -85,7 +86,7 @@ theorem wins_edge (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
     (hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data)
     (hP : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
         (fun _ ↦ False) σ st.data)
-    (hb : BufMem σ0 m0 a g ba b wins σ st.data) {L : SState} (hm : Match (A.envAt k g st.data) L st1.data)
+    (hb : BufMem σ0 m0 a g ba b wins σ st.data) (hq : b.q.size = (g 94).toNat) {L : SState} (hm : Match (A.envAt k g st.data) L st1.data)
     (hw : writesWithin L lim3 = true)
     (he : ∀ j < 200, g' j = g j) {f : Nat → Option (Sym × Sym)} (hf : winsLeaf L f = true) (hs : wins'.size = nCols)
     (hc : ∀ c < nCols, match f c with
@@ -97,7 +98,7 @@ theorem wins_edge (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
     BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g' st1.data ∧
       PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 sc.lines []
           (fun _ ↦ False) σ st1.data ∧
-      BufMem σ0 m0 a g' ba b wins' σ st1.data := by
+      BufMem σ0 m0 a g' ba b wins' σ st1.data ∧ Kp g st.data.dmem g' st1.data.dmem := by
   have h56 : g 56 = tb + addrOf inTaskDtpoffLabel := hB.base.2.2.2.1
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
@@ -122,7 +123,7 @@ theorem wins_edge (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
         have : Std.Symm BlockApart := ⟨fun _ _ ↦ hsym⟩
         exact hb.apart.forall hx hwm hne q hq hy
   refine ⟨hB.keep he hm.df fun q hq ↦ hsame (gbOf g) (by simp [blocksE]) ?_ q hq, hP1,
-    hb.keep he (fun x hx h0 ↦ ⟨(hb.fresh x hx h0).1, fun i hi ↦ hk _ ((hb.fresh x hx h0).2.2.1 i hi)⟩) hsame ?_⟩
+    hb.keep he (fun x hx h0 ↦ ⟨(hb.fresh x hx h0).1, fun i hi ↦ hk _ ((hb.fresh x hx h0).2.2.1 i hi)⟩) hsame ?_, hb.kp hq he hsame⟩
   · intro hg
     refine (List.pairwise_cons.1 hb.apart).1 (g 173, 16 * nCols) (by simp) (g 173) ?_ (by simp [InRange, nCols])
     rw [hg]

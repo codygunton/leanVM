@@ -283,6 +283,7 @@ attribute [local instance high] instLabelsOfHost
 theorem build_cuts_run (s : Seed) : ∃ (rt : Runtime) (S Sf Sw Sd : Nat) (pool wp cell tb : BitVec 64) (k : Nat) (σ : RtState) (T : Nat) (sc : Scratches) (a : BuildArgs) (m : MachineData),
     (2 ≤ T ∧ Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ BuildCalls rt Sw tb cell sc.off ∧ BuildStack rt S ∧ StopFacts a ∧ TausFit a.layout ∧
       PoolPlaced σ T pool wp cell sc m.dmem ∧ sc.tbs 0 = tb ∧ BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) ∧
+    (a.LanesHeld ∧ (2 ≤ T → PoolPlaces σ T pool wp cell sc m.dmem)) ∧
     (Sf + 8 ≤ S ∧ rt.budget + 72464 ≤ Sf ∧ Sd ≤ Sw ∧ 72464 + Sd + drainFrame ≤ Sf ∧ ProverAsm.Contract.Layout.FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd ∧
       ProverAsm.Contract.Layout.FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd ∧ ProverAsm.Contract.Layout.FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd ∧
       ProverAsm.Contract.Layout.FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd ∧ rt.budget + 8 + 51600 ≤ Sd ∧ ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd) ∧
@@ -316,6 +317,7 @@ theorem build_cuts_run (s : Seed) : ∃ (rt : Runtime) (S Sf Sw Sd : Nat) (pool 
   have f8 : ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd := by omega
   refine ⟨wrt B, 0x40000, Sf, Sw, Sd, pE, wE, cellW, tbP, k, σ, 2, scW (startOf cellsAt), argsF s d, mS s d,
     ⟨Nat.le_refl 2, hk, hc, build_stack hB, stop_facts, taus_fit, placedE H hostFacts2 hT, rfl, pre_of_grown H hostFacts2 hT (by decide) (Nat.le_refl _)⟩,
+    ⟨(by decide : lanesA ≠ 0), fun _ ↦ placesE H hostFacts2 hT⟩,
     ⟨f0, f1, hd ▸ hw, f2, f3, f4, f5, f6, f7, f8⟩, ?_, ?_, ?_, (51200, baC.q), fun t ht ↦ ?_⟩
   · have hX := ok_front M (SameLen.refl _) (tk := 1) (by decide)
     obtain ⟨σ2, d2, H2⟩ := grown2 H hostFacts2 s (t := 0) (by decide)

@@ -68,7 +68,7 @@ theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
 theorem first_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
+    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 g st.data.dmem 0) st := by
   obtain ⟨⟨hB0, b, wins, hsp, σ, ba, P0, hb⟩, h91⟩ := hA.p
   have hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data := ⟨hB0, h91⟩
   have hP := P0.toL h
@@ -228,8 +228,9 @@ theorem first_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPr
 theorem slot_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hk : k < 49)
-    (hA : AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
-    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
+    (hA : AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) {g0 : Nat → BitVec 64} {d0 : DataMem}
+    (hK : Kp g0 d0 g st.data.dmem) :
+    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 g0 d0 (k + 1)) st := by
   obtain ⟨hB, b, wins, hsp, hsz, hle, -, h204, ⟨hkn, h202, h203⟩, σ, ba, hP, hb⟩ := hA.p
   obtain ⟨h96, h61⟩ := hB.steps
   have hs0 : 0 < stepsOf a := Nat.two_pow_pos _
@@ -320,8 +321,8 @@ theorem slot_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPre
         rcases Nat.lt_or_ge (k + 1) (nSp (stepsOf a) (wins.getD 5 Win.empty)) with hx | hx
         · exact hx
         · rw [Nat.sub_eq_zero_of_le hx, Nat.zero_mul] at hv; omega
-      refine .done _ (.inl ⟨hk1, _, wins_to h hS8 hA rfl hB hsp hsz hle hP hb hl ht hs hok ho hf key (Nat.le_of_lt hpos)
-          (h204' g4) ⟨hpos, ?_, ?_⟩⟩)
+      refine .done _ (.inl ⟨hk1, _, Kp.lift (wins_to h hS8 hA rfl hB hsp hsz hle hP hb hl ht hs hok ho hf key (Nat.le_of_lt hpos)
+          (h204' g4) ⟨hpos, ?_, ?_⟩) hK⟩)
       · rw [gOf_some g2, hr1]
       · rw [gOf_some g3, h204' g4]
         show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (g 96) (BitVec.ofNat 64 8)) (g 203) = _
@@ -341,8 +342,8 @@ theorem slot_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPre
         rcases Nat.lt_or_ge (k + 1) (nSp (stepsOf a) (wins.getD 5 Win.empty)) with hx | hx
         · exact absurd (Nat.le_mul_of_pos_left _ (Nat.sub_pos_of_lt hx)) hv
         · omega
-      exact .done _ (.inr (.inl ⟨_, wins_to h hS8 hA rfl hB hsp hsz hle hP hb hl ht hs hok ho hf key (Nat.le_of_eq hz)
-          (h204' g4) hz⟩))
+      exact .done _ (.inr (.inl ⟨_, Kp.lift (wins_to h hS8 hA rfl hB hsp hsz hle hP hb hl ht hs hok ho hf key (Nat.le_of_eq hz)
+          (h204' g4) hz) hK⟩))
   · rcases hc with ⟨⟨hc, -⟩, -⟩ | ⟨-, ⟨⟨⟨⟨⟨hs1, -⟩, -⟩, -⟩, -⟩, -⟩ | ⟨⟨hs1, -⟩, -⟩⟩
     · unfold isStop at hc
       rcases hs with hs | hs <;> rw [hs] at hc <;> cases hc
@@ -368,17 +369,17 @@ abbrev noX : RtState → BufAddrs → Bufs → MachineData → Prop := fun _ _ _
 
 theorem loop_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
-    ∀ n k st, 49 - k < n → AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe)
+    ∀ {g0 : Nat → BitVec 64} {d0 : DataMem} n k st, 49 - k < n → AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 g0 d0 k st → Eventually (step1 Host.exe)
         (fun st ↦
-      (∃ g, AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ Stp st) st := by
-  intro n
+      (∃ g, AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st ∧ Kp g0 d0 g st.data.dmem) ∨ Stp st) st := by
+  intro g0 d0 n
   induction n with
   | zero => intro k st hn; omega
   | succ n ih =>
     intro k st hn hx
-    rcases hx with ⟨hk, g, hA⟩ | ⟨g, hA⟩ | hx
-    · exact Eventually.bind (slot_step (Stp := Stp) hp h hS8 hk hA) fun st1 h1 ↦ ih (k + 1) st1 (by omega) h1
-    · refine .done _ (.inl ⟨g, hA.imp ?_⟩)
+    rcases hx with ⟨hk, g, hA, hK⟩ | ⟨g, hA, hK⟩ | hx
+    · exact Eventually.bind (slot_step (Stp := Stp) hp h hS8 hk hA hK) fun st1 h1 ↦ ih (k + 1) st1 (by omega) h1
+    · refine .done _ (.inl ⟨g, hA.imp ?_, hK⟩)
       obtain ⟨hB, b, wins, h1, h2, h3, -, h5, rfl, σ, ba, h7, h8⟩ := hA.p
       exact ⟨hB, b, wins, h1, h2, h3, h5, σ, ba, h7, h8, trivial⟩
     · exact .done _ (.inr hx)
@@ -387,9 +388,9 @@ theorem loop_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreA
 theorem wins_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790
-        (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨
-        Stp st) st :=
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtT cd m0 c1790
+        (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g' st' ∧ Kp g st.data.dmem g' st'.data.dmem) ∨
+        Stp st') st :=
   Eventually.bind (first_step (Stp := Stp) hp h hS8 hA) fun st1 h1 ↦ loop_run hp h hS8 _ 0 st1 (Nat.lt_succ_self _) h1
 
 end

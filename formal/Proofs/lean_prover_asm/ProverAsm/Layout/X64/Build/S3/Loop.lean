@@ -93,9 +93,9 @@ variable [Host] {rt₀ rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold :
 @[expose] def AfterW (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (cd : Nat) (tb : BitVec 64)
-    (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=
-  (k < 49 ∧ ∃ g, AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) ∨
-    (∃ g, AtT cd m0 c1790 (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (fun _ qk ↦ k = nSp (stepsOf a) qk) k) g st) ∨
+    (m0 : MachineData) (g0 : Nat → BitVec 64) (d0 : DataMem) (k : Nat) (st : MachineState) : Prop :=
+  (k < 49 ∧ ∃ g, AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st ∧ Kp g0 d0 g st.data.dmem) ∨
+    (∃ g, AtT cd m0 c1790 (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (fun _ qk ↦ k = nSp (stepsOf a) qk) k) g st ∧ Kp g0 d0 g st.data.dmem) ∨
     Stp st
 
 omit [Host] in
@@ -137,7 +137,7 @@ theorem wins_to (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
     (h204 : gOf (σB t.e lf.S) (A.envAt cd g st.data) 204 = g 95 + BitVec.ofNat 64 (8 * (wins.getD 5 Win.empty).off))
     (hX : X (gOf (σB t.e lf.S) (A.envAt cd g st.data)) (wins.getD 5 Win.empty)) :
     AtT cd m0 t.e.B (PW cold rt S σ0 T pool wp cell sc a cd tb m0 X k) (gOf (σB t.e lf.S)
-        (A.envAt cd g st.data)) st1 := by
+        (A.envAt cd g st.data)) st1 ∧ Kp g st.data.dmem (gOf (σB t.e lf.S) (A.envAt cd g st.data)) st1.data.dmem := by
   obtain ⟨hm, -, hpc⟩ := hl
   rw [hs] at hpc
   obtain ⟨n1, n2, n3, n4⟩ := tgtW_plain ht
@@ -150,9 +150,9 @@ theorem wins_to (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
         hok.1.elim edgeOk2_of_edgeOkF id
     simp only [edgeOk2, Bool.and_eq_true] at h2
     exact h2.1.1.2
-  obtain ⟨r1, r2, r3⟩ := wins_edge h hS8 hA hrs hB hP hb hm hw he hf (by rw [winsK_size, winsV_size, hsz]) hc
-  refine hA.edge hm hpc hok (fresh2_none h1) (fun q hq ↦ by rw [n1] at hq; exact absurd hq List.not_mem_nil)
-    (fun q hq ↦ by rw [n2] at hq; exact absurd hq List.not_mem_nil) fun _ _ _ ↦ ?_
+  obtain ⟨r1, r2, r3, r4⟩ := wins_edge h hS8 hA hrs hB hP hb (split_size hsp) hm hw he hf (by rw [winsK_size, winsV_size, hsz]) hc
+  refine ⟨hA.edge hm hpc hok (fresh2_none h1) (fun q hq ↦ by rw [n1] at hq; exact absurd hq List.not_mem_nil)
+    (fun q hq ↦ by rw [n2] at hq; exact absurd hq List.not_mem_nil) fun _ _ _ ↦ ?_, r4⟩
   exact ⟨r1, b, wins, by rw [he 94 (by omega)]; exact hsp, hsz, hle, hk, by rw [he 95 (by omega)]; exact h204, hX, σ,
       ba, r2, r3⟩
 

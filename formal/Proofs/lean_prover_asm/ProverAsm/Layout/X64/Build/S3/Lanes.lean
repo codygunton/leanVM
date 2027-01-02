@@ -52,7 +52,7 @@ theorem lanes_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
     (pastR, false) = true)
     (hl : lf.Holds (c1790.envAt cd g st.data) cd st1) :
     Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtT cd m0 c1829
-        (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g' st2) ∨
+        (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g' st2 ∧ Kp g st.data.dmem g' st2.data.dmem) ∨
         Stp st2) st1 := by
   obtain rfl := Option.some.inj ht
   have hS8 : 8 ≤ S := by omega
@@ -60,6 +60,7 @@ theorem lanes_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
   rw [hstop] at hpc
   obtain ⟨_, _, _, _, _, _, _, _, _, hP0, _⟩ := id hA.p
   have h1 := hA.p.keep h hS8 hA rfl hm hw (g' := g) (X' := noX) (fun _ _ ↦ rfl) rfl fun _ _ _ _ _ ↦ trivial
+  have hk1 : Kp g st.data.dmem g st1.data.dmem := hA.p.kp h hS8 hA rfl hm hw (fun _ _ ↦ rfl)
   obtain ⟨hB, b, wins, w1, w2, w3, w4, σ, ba, P, hb, -⟩ := h1
   have h58 := steps_fit w1 hb hB.steps.2
   obtain ⟨o1, o2⟩ := oldTo_spec ho (.inr (.inl ⟨_, hstop⟩)) (t :=
@@ -126,10 +127,10 @@ theorem lanes_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
       · unfold Apart
         rw [toN _ (by decide), toN _ (by decide)]
         omega
-  refine (hA.callS (Stp := Stp) (P' := PL cold rt S σ0 T pool wp cell sc a cd tb m0) (l := blockLanes)
+  refine (hA.callS (Stp := Stp) (P' := fun g' d ↦ PL cold rt S σ0 T pool wp cell sc a cd tb m0 g' d ∧ Kp g st.data.dmem g' d.dmem) (l := blockLanes)
     (t := { e := { B := c1829, call := some blockLanes, resM := resBL, clim := [(0, 2200, 2224)] } }) hm hok hpc rfl
     (hbl σ 12) hpreB
-    fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩) id
+    fun st2 hq ↦ ?_).mono fun _ hx ↦ hx.imp (fun ⟨g', _, hA'⟩ ↦ ⟨g', hA'.imp hA'.p.1, hA'.p.2⟩) id
   obtain ⟨σ', ptr, cap, hpost, hng, hhole, hlive, hdf2, hvec, hcap, hfresh, hwords⟩ := hq
   generalize hg' : gC (σB { B := c1829, call := some blockLanes, resM := resBL, clim := [(0, 2200, 2224)] } lf.S) []
       resBL (c1790.envAt cd g st.data) st2.data = g'
@@ -190,6 +191,7 @@ theorem lanes_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
       fun x hx q hq ↦ by
     obtain ⟨b1, b2, b3⟩ := blk x hx q hq
     exact hpost.2.2.2.1 q (hoff b1 b2 b3)
+  have hkp : Kp g st.data.dmem g' st2.data.dmem := hk1.trans (hb.kp (split_size w1) he fun x hx _ q hq ↦ hsame x hx q hq)
   have kb : ∀ x ∈ keptB g, x ∈ blocksE g ba b := fun x hx ↦ by
     simp only [keptB, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl <;> simp [blocksE]
@@ -249,13 +251,13 @@ theorem lanes_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
       obtain ⟨hn, hs⟩ := blocks_len h hB.base
       exact ((gl 215 (by decide)).trans (gOf_some (beq_iff_eq.2 hn215))).trans
         (rows_eval (E := c1790.envAt cd g st.data) hn hs hR.log).1
-    refine ⟨L, hR, h215, (hpast false c3).1 rfl, hB.keep he (hdf2.trans hB.base.1.symm) fun q hq ↦ hsame _
+    refine ⟨⟨L, hR, h215, (hpast false c3).1 rfl, hB.keep he (hdf2.trans hB.base.1.symm) fun q hq ↦ hsame _
         (by simp [blocksE])
         q hq, b, wins,
       by rw [he 94 (by omega)]; exact w1, w2, w3, by rw [h204, he 95 (by omega)]; exact w4, σ', ba, P2,
       hb.keep he (fun x hx h0 ↦ ⟨hkl _ (hb.fresh x hx h0).1, (P2.rt.1.2.1.2.2 x (hkl _ (hb.fresh x hx h0).1)).1⟩)
           (fun x hx _ ↦ hsame x hx)
-        (winsAt_of_eq hb.wins fun q hq ↦ hsame (g 173, 16 * nCols) (by simp [blocksE]) q hq), ?_⟩
+        (winsAt_of_eq hb.wins fun q hq ↦ hsame (g 173, 16 * nCols) (by simp [blocksE]) q hq), ?_⟩, hkp⟩
     have hb1 : (g' 207, 8 * (g' 206).toNat) = (ptr, 8 * cap') := by rw [hw207, hcapN]
     refine ⟨by rw [hb1]; exact hfresh.2.1, by rw [hcapN]; exact ⟨hle, hlt⟩, hw208, fun i hi hq ↦ ?_, fun q hq ↦
         ?_, fun x hx q hq hq2 ↦ ?_, fun i hi ↦ ?_⟩
