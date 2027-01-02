@@ -35,12 +35,12 @@ theorem adv_at90 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
-    (hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q)
+    (hEo : ∀ g q, InRange ((L.tb i) + L.errnoOff) 4 q → ¬ Call.own g q)
     (hlive : DtorsLive r i K n M) (hkh : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) {kl : Nat}
     (hpll : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl) :
@@ -100,15 +100,15 @@ theorem adv_at90 (hsys : lib (Kraken.label! "syscall"))
   let Lg' : G → Prop := fun g ↦ Lg g ∧ K g (keyOf u3.data)
   have hyL : StartHyp Call Lg' R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num) :=
     hy.mono_lg fun _ h ↦ h.1
-  rcases lcall_upto (Kx := fun g ↦ K g (keyOf u3.data)) (Wn := InRange ((L.tls i).1 + L.errnoOff) 4)
+  rcases lcall_upto (Kx := fun g ↦ K g (keyOf u3.data)) (Wn := InRange ((L.tb i) + L.errnoOff) 4)
       (Qp := LibRetQ L i u3.data Lg' (startKeep Call B K)) hsys hsp hy hstk hap hwa hG hI hcnt hnr hown hl
       hL.spec_ne_free (tFrame hf3.common.stack).1 (tFrame hf3.common.stack).2.2 (Nat.le_refl _) (by decide)
       (e := 72) (by decide) (by decide) hT3.rsp (by rw [hT3.rsp]; bv_omega) hf3.common.stack hf3.df
       hf3.common.dtors hce hp4 hm4M hc4 (fun k' hk hkM ↦ hlv k' (by omega) hkM) (fun _ h ↦ .inr h)
       (fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩) (fun hsite ↦
-        ⟨lib_at (Lg := Lg') (Rl := fun _ ↦ noBytes) (Wl := fun _ _ ↦ InRange ((L.tls i).1 + L.errnoOff) 4)
+        ⟨lib_at (Lg := Lg') (Rl := fun _ ↦ noBytes) (Wl := fun _ _ ↦ InRange ((L.tb i) + L.errnoOff) 4)
             (Rel := fun _ ↦ noBytes) (Pre := fun g m ↦ K g (keyOf m)) (Post := startKeep Call B K)
-            (Wn := InRange ((L.tls i).1 + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
+            (Wn := InRange ((L.tb i) + L.errnoOff) 4) hyL hl (hL.start_ne_sys hlm)
             (start_cut (Lg := Lg') hL.start hlm
               (fun _ _ _ h ↦ h.elim (fun h ↦ absurd h.1 hL.spec_ne.1) (fun h ↦ h.2))
               fun _ _ _ h ↦ startIn_setspecific h)
