@@ -35,7 +35,7 @@ def ovfC : SBool := .not (.cmp .eq .W8 (.bin .or .W8 (over thr7 9223372036854775
 def wPar : List Want :=
   [{ dead := true, stop := some (.at 8753), conds := [(ovfC, true)] }, { dead := true, stop := some (.at 3457), conds := [(zeroS thr7, true), (ovfC, false)] },
     { call := true, stop := some (.call "posix_memalign" 3267), regs := [(.rdi, .ptr 0 ((1472 + 8 : Nat) : Int)), (.rsi, .lit 128), (.rdx, thr7), (.rbx, .var 31), (.r14, thr), (.r12, .reg .r12)] ++ both
-      wr := [(128, 136), (1472, 1480), (2128, 2144)], words := [(128, .var 30), (2128, .ptr 0 ((1728 + 8 : Nat) : Int))] }]
+      wr := [(128, 136), (1472, 1480), (2128, 2144)], words := [(128, .var 30), (2128, .ptr 0 ((1728 + 8 : Nat) : Int)), (1472, .lit 0)] }]
 
 /-- `posix_memalign` gave an error. -/
 def errC : SBool := .not (.cmp .eq .W32 (.bin .and .W32 (.var 21) (.var 21)) (.lit 0))
