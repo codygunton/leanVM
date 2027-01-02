@@ -36,7 +36,7 @@ public section
 /-! ## The parts of `walkConsts` -/
 
 section Mem
-variable [Kraken.Labels]
+variable [Host]
 
 theorem lookup_mem {l : Label} (hl : l ∈ lookupLabels) : (addrOf l, 16) ∈ walkConsts :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _

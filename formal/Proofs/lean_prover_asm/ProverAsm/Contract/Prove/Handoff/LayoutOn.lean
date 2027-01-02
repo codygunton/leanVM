@@ -92,7 +92,7 @@ theorem layout_at_execution [CallShape] (K : RunCode cd) (L : BuildRunLink) (E :
   have hown : ∀ r, ProverX64V3Clmul.DispKit.CallOrEnd (fun _ ↦ AllocAbort) (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) cd d r) (LayoutBack b.rt (execStack b) d r) :=
     fun r m hm ↦ (layoutOf_placed_alloc hlo) r _ _ _ m hm.1
   obtain ⟨k, -, hs⟩ := (front_cut_to W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hpre hL hM h0 hA (powLens_of hrun hpre.1 hL hA)
-    (ProverX64V3Clmul.DispKit.callOrStop_own hown fun _ _ h1 h2 ↦ ProverX64V3Clmul.DispKit.noReturn_of ht' hown h1 h2)).along_trace ht' (i := 0) hd
+    (ProverX64V3Clmul.DispKit.callOrStop_own hown fun _ _ h1 h2 ↦ ProverX64V3Clmul.DispKit.noReturn_of ht' ((ht.base j).trans hbase) hown h1 h2)).along_trace ht' ((ht.base j).trans hbase) (i := 0) hd
   exact ⟨j, d, hj, hd, hA, k, hs.imp And.left fun h ↦ h.imp And.left (·.on)⟩
 
 end

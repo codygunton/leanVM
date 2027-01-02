@@ -73,6 +73,13 @@ theorem run_of_exitHost (hE : QuietAt A) (h : Eventually (@NativeRustcX64.step1 
         rwa [e]
     · exact .step _ (fun _ ↦ False) (fun h ↦ absurd h hb) fun _ h ↦ h.elim
 
+/-- A failed allocation there is one here. -/
+theorem allocAbort_exitHost : @AllocAbort (exitHost A) = AllocAbort := by
+  funext st
+  unfold AllocAbort
+  rw [mask_inst]
+  rfl
+
 theorem Clear.placed (h : Clear Fs A) {F : List Directive} {k : Nat} (hF : F ∈ Fs) (hp : Placed F k) : @Placed (exitHost A) F k :=
   hp.mask fun j hj hz hc ↦ h F hF k hp _ hc ⟨j, hj, hz, rfl⟩
 
@@ -98,7 +105,7 @@ theorem layoutOf_first (C : LayoutCode) (E : LayoutSecs l secs p q v) (hA : Clea
     rw [mask_inst]
     exact hm)
   refine run_of_exitHost hE ?_
-  rw [mask_inst] at h
+  rw [allocAbort_exitHost, mask_inst] at h
   exact h
 
 end

@@ -1139,7 +1139,7 @@ theorem stand_contracts {B S : Nat} (h : B ≤ S) (Sw : Nat) : RuntimeContracts 
     WarmProve.cellW (startOf cellsAt scratchDtpoffLabel) := by
   obtain ⟨⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩⟩ := stand_placed
   obtain ⟨_, h6⟩ := placedS_Isa_OnceCall
-  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
+  exact runtime_pinned h1 flagsS h2 h3 h6 h4 h5 trivial ⟨h, Eq.symm (cellsS (by decide +kernel)), fun _ => trivial⟩ Sw _
 
 theorem stand_bcmp (S : Nat) : BcmpSpecDf S := by
   obtain ⟨⟨_, h⟩, -⟩ := stand_placed

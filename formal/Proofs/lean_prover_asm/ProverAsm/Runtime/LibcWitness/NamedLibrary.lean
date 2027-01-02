@@ -32,7 +32,7 @@ theorem nameProg_bytes : ∀ ls : List Label, bytes (nameProg ls) = ls.length
   | [] => rfl
   | l :: ls => by
     have ih := nameProg_bytes ls
-    have e : bytes (nameProg (l :: ls)) = 1 + bytes (nameProg ls) := by simp [nameProg, bytes, unit, ByteArray.size]; omega
+    have e : bytes (nameProg (l :: ls)) = 1 + bytes (nameProg ls) := by simp [nameProg, bytes, unit, ByteArray.size]
     rw [e, ih, List.length_cons, Nat.add_comm]
 
 theorem nameProg_mem {ls : List Label} {d : Directive} (h : d ∈ nameProg ls) : (∃ l, d = .label l) ∨ IsData d := by
