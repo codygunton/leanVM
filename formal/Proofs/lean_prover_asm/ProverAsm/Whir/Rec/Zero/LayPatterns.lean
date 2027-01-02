@@ -127,7 +127,7 @@ theorem pat_div (hp : Placed recCode k) (H : Home rt S σ T pool wp tb cell sc b
     obtain ⟨M3, w3, g4, -⟩ := seg_leaf H hAr hS M2.kept hA3 ProverAsm.Whir.Rec.OpenFirst.extra_nil M2.sub hl3 (f' := recFrame) (o := 8) (lim := [(0, 296, 304), (0, 408, 424)]) hsp (by omega) hww fun q hq ↦ .inl (by revert q; decide)
     have pw3 : ∀ {o q : Nat}, (o, q) ∈ [(400, 752), (408, 3136), (288, 400)] → FrWord m0 o (frA m0 q) s3.data := fun h ↦ by have := w3 (hwd _ h); rwa [wide_ptr hA3 _] at this
     have f3 : FrSame m0 recFrame frN (frOf [(0, 296, 304), (0, 408, 424)]) st.data.dmem s3.data.dmem := by have := M3.frame; rwa [d2] at this
-    refine cont s3 (M2.trans_keep M3) f3 ((g4 .r14 h14).trans hv14) (fun r hr ↦ (g4 r (hkeep r hr)).trans (k2 r (.inl (by revert r; decide)))) ⟨words2 (pw3 (by simp)) (pw3 (by simp)), pw3 (by simp)⟩ hl3.2.2 r3
+    refine cont s3 (M2.trans_keep M3) f3 ((g4 .r14 h14).trans hv14) (fun r hr ↦ (g4 r (hkeep r hr)).trans (k2 r (by revert r; decide) (by revert r; decide))) ⟨words2 (pw3 (by simp)) (pw3 (by simp)), pw3 (by simp)⟩ hl3.2.2 r3
   rcases hv with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · refine seg_walk H hS hp M2.kept wP3 hA3 ProverAsm.Whir.Rec.OpenFirst.extra_nil p2 hregs (fun w' hw' ↦ absurd hw' List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil)
       (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) ⟨trivial, trivial⟩ r2 ⟨fin _ _ ?_ rfl (by decide +kernel) rfl (by decide +kernel) (by decide +kernel), trivial⟩

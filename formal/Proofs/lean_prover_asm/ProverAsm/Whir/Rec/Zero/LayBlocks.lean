@@ -94,7 +94,7 @@ theorem refused_walk (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hS : 
 
 /-- **A division**, its remainder too. -/
 theorem div_rem (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {i : Nat} (hi : recCode[i]? = some (divDir w r)) (hpc : st.pc = Host.addrOf (k + i)) (hdx : reg st.data .rdx = 0)
-    (hne : low w (reg st.data r) ≠ 0) (hr : Reaches s0 st) (cont : ∀ st', st'.pc = Host.addrOf (k + (i + 1)) → st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → (∀ r, calleeSaved r = true ∨ r = .rsi → reg st'.data r = reg st.data r) →
+    (hne : low w (reg st.data r) ≠ 0) (hr : Reaches s0 st) (cont : ∀ st', st'.pc = Host.addrOf (k + (i + 1)) → st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → (∀ r, r ≠ .rax → r ≠ .rdx → reg st'.data r = reg st.data r) →
       rspOf st'.data = rspOf st.data → reg st'.data .rax = udivW w (reg st.data .rax) (reg st.data r) → reg st'.data .rdx = umodW w (reg st.data .rax) (reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨m, pc⟩ := st
   change pc = _ at hpc
@@ -103,8 +103,8 @@ theorem div_rem (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64)
   have hm : Match (Env.ofMachine m [] qr 0) (init []) m := match_ofMachine trivial trivial trivial trivial trivial
   have h := step_div hw (i := 0) (j := 1) (placed_infix hp hi) hm (by rw [show m.regs.get64 .rdx = 0 from hdx]; rcases hw with rfl | rfl <;> rfl) hne rfl rfl
   refine (eventually_reaches h).bind fun s ⟨⟨h1, h2⟩, hr'⟩ ↦ ?_
-  have hk : ∀ r, calleeSaved r = true ∨ r = .rsi → (afterDiv 0 1 (init [])).reg r = some (.reg r) := by intro r h; cases r <;> first | rfl | exact absurd h (by simp [calleeSaved])
-  exact cont s h1 (h2.dmem_eq (Env.wf_nil _ _ _) rfl) h2.df (fun r hr ↦ h2.regs r _ (hk r hr)) (h2.regs .rsp (.reg .rsp) rfl) (h2.regs .rax (.var 0) rfl) (h2.regs .rdx (.var 1) rfl) (hr.trans hr')
+  have hk : ∀ r, r ≠ .rax → r ≠ .rdx → (afterDiv 0 1 (init [])).reg r = some (.reg r) := by intro r h h'; cases r <;> first | rfl | exact absurd rfl h | exact absurd rfl h'
+  exact cont s h1 (h2.dmem_eq (Env.wf_nil _ _ _) rfl) h2.df (fun r hr hr' ↦ h2.regs r _ (hk r hr hr')) (h2.regs .rsp (.reg .rsp) rfl) (h2.regs .rax (.var 0) rfl) (h2.regs .rdx (.var 1) rfl) (hr.trans hr')
 
 end
 
@@ -156,7 +156,7 @@ theorem lay_rest (hp : Placed recCode k) (H : Home rt S σ T pool wp tb cell sc 
     rw [a1, c1, e6] at a2
     rw [a1, c1, e7] at x2
     have M2 := (hM.trans_keep M1).still H (by omega) d2 f2 sp2
-    have i2 : reg s2.data .rsi = fr m0 136 := (k2 .rsi (.inr rfl)).trans (q1 .rsi (o := 136) rfl)
+    have i2 : reg s2.data .rsi = fr m0 136 := (k2 .rsi (by decide) (by decide)).trans (q1 .rsi (o := 136) rfl)
     let g3 := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [BitVec.ofNat 64 (2 ^ (v - 10)), BitVec.ofNat 64 0]
     have hA3 : WideAt m0 recFrame [] (atL3 1584) g3 := rfl
     refine seg_walk H hS hp M2.kept wL3b hA3 ProverAsm.Whir.Rec.OpenFirst.extra_nil p2 (fun q hq ↦ ?_) (fun w' hw' ↦ absurd hw' List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil)
@@ -175,7 +175,7 @@ theorem lay_rest (hp : Placed recCode k) (H : Home rt S σ T pool wp tb cell sc 
     have x960 : FrWord m0 960 p.toNat s1.data := w1 (o := 960) (v := .var 18) (by decide +kernel)
     have x968 : FrWord m0 968 1024 s1.data := w1 (o := 968) (v := .var 20) (by decide +kernel)
     have r14' : reg s3.data .r14 = BitVec.ofNat 64 (2 ^ (v - 10)) := (g4 .r14 rfl).trans e8
-    refine cont s3 (M2.trans_keep M3) (M1.frame.trans f3) ((g4 .rbx rfl).trans ((k2 .rbx (.inl rfl)).trans b1)) r14' ((g4 .r13 rfl).trans ((k2 .r13 (.inl rfl)).trans (g1 .r13 rfl))) (mv x464 (by decide) (by decide)) ⟨fun i hi ↦ ?_, ?_⟩ ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, ?_⟩ hl3.2.2 r3
+    refine cont s3 (M2.trans_keep M3) (M1.frame.trans f3) ((g4 .rbx rfl).trans ((k2 .rbx (by decide) (by decide)).trans b1)) r14' ((g4 .r13 rfl).trans ((k2 .r13 (by decide) (by decide)).trans (g1 .r13 rfl))) (mv x464 (by decide) (by decide)) ⟨fun i hi ↦ ?_, ?_⟩ ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, ?_⟩ hl3.2.2 r3
     · have hi : i < 5 := hi
       have e : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
       rcases e with rfl | rfl | rfl | rfl | rfl

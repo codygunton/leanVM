@@ -52,7 +52,9 @@ end
 public section
 
 theorem app_one2 {α : Type} (x : α) (A B : List α) : x :: (A ++ B) = [x] ++ A ++ B := rfl
-theorem app_grow {α : Type} (x : α) (X A B : List α) : x :: (X ++ A ++ B) = (x :: X) ++ A ++ B := rfl
+theorem app_two {α : Type} (x y : α) (A B : List α) : x :: y :: (A ++ B) = [x, y] ++ A ++ B := rfl
+theorem app_three {α : Type} (x y z : α) (A B : List α) : x :: y :: z :: (A ++ B) = [x, y, z] ++ A ++ B := rfl
+theorem app_four {α : Type} (x y z t : α) (A B : List α) : x :: y :: z :: t :: (A ++ B) = [x, y, z, t] ++ A ++ B := rfl
 
 section
 variable [Host] {rt : Runtime} {S Sr Se Sc : Nat} {σ σ' σ2 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
@@ -66,7 +68,6 @@ theorem lifted_keep {own1 : List (BitVec 64 × Nat)} (h : LiftedAt a m0 threads 
   simp only [Bool.and_eq_true] at hc
   have hl : 24 * (a.B.terms.lift (lastRow a threads)).toList.length ≤ 24 * 2 ^ a.laneVars := by
     rw [Array.length_toList, size_lift _ _ (by rw [hsh.low, Z.terms.1]; exact Z.mu.1), Z.terms.1]
-    exact Nat.le_refl _
   exact ⟨⟨hM.word h.ptr.1 hc.1 (by decide), h.ptr.2⟩, hM.word h.size hc.2 (by decide), (Eqs.ofOwn hM.same (.inr ⟨_, hw, rfl, hl⟩)).es h.values⟩
 
 /-- **From a cut to the next.** -/
@@ -131,8 +132,8 @@ theorem lifted_drop (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hrf : ring
     rw [eR]
     exact ringsBlocks_same M.frame (by decide) (by decide) hx (M.same.sub fun b hb ↦ List.mem_append_left _ (eR ▸ List.mem_append_right _ hb))
   have hR2 := (rings_each w1520).symm.trans eR2
-  have hv : ProverX64V3Clmul.Shim.Drop.VecOk s2.data.dmem (fr m0 1504) := by
-    unfold ProverX64V3Clmul.Shim.Drop.VecOk ProverAsm.Model.End.fieldOf
+  have hv : ProverX64V3Clmul.DropGlue.VecOk s2.data.dmem (fr m0 1504) := by
+    unfold ProverX64V3Clmul.DropGlue.VecOk ProverAsm.Model.End.fieldOf
     have e0 : fr m0 1504 + BitVec.ofNat 64 (8 * 0) = fr m0 1504 := BitVec.add_zero _
     have e2 : fr m0 1504 + BitVec.ofNat 64 (8 * 2) = fr m0 1520 := (fr_off 1504 16).symm
     rw [e0, e2, w1504.2, w1520.2]
@@ -141,7 +142,6 @@ theorem lifted_drop (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hrf : ring
   · rw [folds_free, ← List.map_append, hR2]
   · obtain ⟨b, hb, hw⟩ := fn_within (R := rFold) rfl rfl hv hr
     exact ⟨b, hR2 ▸ List.mem_append_right _ hb, hw⟩
-  have hc : LaneCut rt S σ T pool wp tb cell sc a m0 σ' lines pb sp threads w [] st.data → True := fun _ ↦ trivial
   obtain ⟨g1, g2⟩ := lanes_keep (q := 1168) h.lanes h.rs M3 (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ (eA ▸ hb))) (by decide +kernel)
   refine cont s3 σ3 ⟨zero_keep (q := 1168) h.base M3 ?_ (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_right _ (eS ▸ hb))) (by decide +kernel), more_keep (q := 1168) h.more M3 (by decide +kernel), g1, g2, lifted_keep h.lifted Z hsh M3 List.mem_cons_self (by decide)⟩ (p3.trans hl.2.2.2) r3
   rw [lanes_same (q := 1168) M3 (by decide +kernel), ← eA, ← eS]
@@ -161,7 +161,9 @@ theorem lane_weights (hp : Placed recCode k) (hspec : ∀ X S σ lines D r, Spec
   have hk := h.base.kept
   obtain ⟨z, ez⟩ : ∃ z, z = (lanesAfter keccakF1600 a threads 6).1.rs := ⟨_, rfl⟩
   have hz6 : z.length = 6 := ez ▸ Z.rs
-  obtain ⟨p, hv, he⟩ := ez ▸ h.lanes.rs
+  have hrs := h.lanes.rs
+  rw [← ez] at hrs
+  obtain ⟨p, hv, he⟩ := hrs
   obtain ⟨cap, v0, v8, v16, hcap, hcap63, hp0, hp8⟩ := id hv
   have hbl : blkAt st.data.dmem (fr m0 1376) 24 = [(p, 24 * cap)] := by
     unfold blkAt
@@ -199,7 +201,7 @@ theorem lane_weights (hp : Placed recCode k) (hspec : ∀ X S σ lines D r, Spec
     ⟨⟨hk2, M1.frame.trans f2, M1.same.trans (o2.sub fun _ hb ↦ List.mem_cons_of_mem _ hb), fun _ hb ↦ List.mem_cons_of_mem _ hb⟩, fun q hq ↦ (o2 _ List.mem_cons_self q hq).trans (M1.state q hq)⟩
   have M3 := mid_order (own' := (w, 24 * 2 ^ a.laneVars) :: (b, 24 * 64) :: O) M2 (fun c hc ↦ (List.Perm.swap _ _ _).mem_iff.mp hc) ((List.Perm.swap _ _ _).nodup_iff.mp (own_nodup hk2.own hk2.la))
     fun c hc ↦ (List.mem_cons.mp hc).elim (fun e ↦ e ▸ List.mem_cons_self) fun hc ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc)
-  refine cont s2 σ2 l2 b (h.keep Z hsh M3 (by rw [eO]; exact (app_grow _ _ _ _).symm ▸ rfl) (fun c hc ↦ List.mem_cons_of_mem _ (eO ▸ hc)) List.mem_cons_self (by decide +kernel) (by decide)) (words3 y0 y8 y16) ?_ (p2.trans hl.2.2.2) r2
+  refine cont s2 σ2 l2 b (h.keep Z hsh M3 (by rw [eO]; exact app_two _ _ _ _) (fun c hc ↦ List.mem_cons_of_mem _ (eO ▸ hc)) List.mem_cons_self (by decide +kernel) (by decide)) (words3 y0 y8 y16) ?_ (p2.trans hl.2.2.2) r2
   obtain ⟨b', hv', -⟩ := hvh
   have eb : b' = b := by
     have h1 : wordOf s2.data.dmem (off (fr m0 1680) 8) 8 = b'.toNat := usize_word hv'.1.choose_spec.2.1

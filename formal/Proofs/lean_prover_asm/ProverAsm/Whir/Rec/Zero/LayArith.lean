@@ -62,6 +62,21 @@ theorem short_nat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : CmpOp.app
   have h1 : x ||| y < 2 ^ 32 := (Nat.div_eq_zero_iff_lt (by decide)).mp h
   exact ⟨Nat.lt_of_le_of_lt Nat.left_le_or h1, Nat.lt_of_le_of_lt Nat.right_le_or h1⟩
 
+theorem short_true {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) : CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BinOp.apply .or .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 y)) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) = true := by
+  refine (is_eq rfl).mp (BitVec.eq_of_toNat_eq ?_)
+  have e : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
+  simp only [BinOp.apply, low_W64, ext_W64, e]
+  show ((BitVec.ofNat 64 x ||| BitVec.ofNat 64 y) >>> 32).toNat = 0
+  rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, nat64 (by omega), nat64 (by omega), Nat.shiftRight_eq_div_pow]
+  exact Nat.div_eq_of_lt (Nat.or_lt_two_pow hx hy)
+
+/-- `8 x + 4 (8 x)`: the bytes of `n` elements of 40 bytes. -/
+theorem bytes40 (n : Nat) : BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8)) (BinOp.apply .mul .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 4)) =
+    BitVec.ofNat 64 (40 * n) := by
+  rw [mul_nat64, mul_nat64, add_nat64]
+  congr 1
+  omega
+
 theorem low_nat {w : Width} {x : Nat} (hx : x < 2 ^ w.bits) (hw : w = .W32 ∨ w = .W64) : (low w (BitVec.ofNat 64 x)).toNat = x := by
   rcases hw with rfl | rfl <;> simp only [low, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat] at hx ⊢ <;> omega
 
