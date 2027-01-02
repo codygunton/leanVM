@@ -36,7 +36,7 @@ def formatImage : Image where
   slots := [(strWriteVtLabel, 0, stringDropLabel), (strWriteVtLabel, 24, writeStrLabel)]
 
 /-- `LayoutOfImagePre` with the constants of `format_inner`. -/
-def LayoutOfFormatPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
+def LayoutOfFormatPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   LayoutOfImagePre rt S σ logBc logMem rows m ∧ ImageRead formatImage σ S [(reg m .rdi, 208), (reg m .rcx, 48)] m
 

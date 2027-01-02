@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.SeqHost
+import ProverAsm.Heavy
 
 /-!
 # A host with given labels
@@ -109,11 +110,13 @@ public theorem labelHost_labels {L : Kraken.Labels} {ls : List Label} (h : ∀ l
       have h3 := (mem_rows.mp (prog_at (fun _ _ ↦ Nat.zero_le _) rows_sorted hg)).2
       rw [Nat.zero_add] at h3
       obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp ((h l).mpr hl)
-      refine (Kraken.label?_eq_some_addrOf hk).trans ?_
-      rw [show Kraken.Executable.addrOf _ k = _ from seq_addr (p := prog 0 (rows L ls)) (hb := rows_lt) k, h3, ha]
+      dsimp only at h3
+      refine (Kraken.label?_eq_some_addrOf (p := Host.prog) hk).trans
+        ((congrArg some (seq_addr (p := prog 0 (rows L ls)) (hb := rows_lt) k)).trans ?_)
+      rw [h3, ha]
       unfold val
       rw [ha]
-      exact congrArg some (by simp [← Int64.toBitVec_inj])
+      exact congrArg some (by simp)
     · have e1 : (@instLabelsOfHost H).label? l = none := by
         rw [Option.eq_none_iff_forall_not_mem]
         intro a ha
@@ -122,7 +125,8 @@ public theorem labelHost_labels {L : Kraken.Labels} {ls : List Label} (h : ∀ l
         obtain ⟨k, hk, e⟩ := List.getElem_of_mem hd
         cases d <;> simp at he
         subst he
-        exact hl (mem_rows.mp (prog_at (k := k) (fun _ _ ↦ Nat.zero_le _) rows_sorted (by rw [List.getElem?_eq_getElem hk, e]))).1
+        have hg := (List.getElem?_eq_getElem hk).trans (congrArg some e)
+        exact hl (mem_rows.mp (prog_at (T := rows L ls) (b := 0) (fun _ _ ↦ Nat.zero_le _) rows_sorted hg)).1
       rw [e1]
       exact (Option.not_isSome_iff_eq_none.mp fun hx ↦ hl ((h l).mp hx)).symm
   obtain ⟨f⟩ := L

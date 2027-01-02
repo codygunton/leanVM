@@ -299,7 +299,7 @@ theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8)
     (hgk : GhostsKept σs [j] keep7 = true) {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64), g' = gC σs [(.rax, j)] [] (c.envAt k g st.data) d2 →
       d2.df = false → SameBlks bs st.data.dmem d2.dmem →
-      (g' j = 0 ∧ Blks rt σ0 m0 bs d2 ∨ g' j ≠ 0 ∧ Blks rt σ0 m0 ((g' j, z) :: bs) d2) → P' g' d2) :
+      (g' j = 0 ∧ Blks rt σ0 m0 bs d2 ∧ Host.refuses ∨ g' j ≠ 0 ∧ Blks rt σ0 m0 ((g' j, z) :: bs) d2) → P' g' d2) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
       (rtRel σ0.own)) st1 := by
   have hw := callOk2_within hok
@@ -363,7 +363,7 @@ theorem malloc_held (hC : Ctx 608 S [] σ0 m0) (h16 : (rspOf m0).toNat % 16 = 8)
     exact (edge_cov hA hc hB hd (gk 17 (by decide)) ht h).imp_right (Or.imp_right .inl)
   · rw [hj]
     rcases hal2.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-    · exact .inl ⟨h0, σ2, hrt2, by rw [hl2.1, hl1], hnb2⟩
+    · exact .inl ⟨h0, ⟨σ2, hrt2, by rw [hl2.1, hl1], hnb2⟩, hl2.2⟩
     · rw [hdi] at hl2 hH hal8
       refine .inr ⟨h0, σ2, hrt2, by rw [hl2, hl1]; rfl, fun b hb => ?_⟩
       rcases List.mem_cons.mp hb with rfl | hb

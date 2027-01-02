@@ -154,7 +154,7 @@ def layoutImage : Image where
 /-! ## The condition at a call -/
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **The objects of `I` at a call** from `m`, with the runtime at `σ` and `S` bytes of stack: the linked addresses,
 the bytes, and that each byte is data memory, none of the runtime's, off the call's stack and off the regions `areas`

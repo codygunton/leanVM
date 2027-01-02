@@ -81,7 +81,7 @@ theorem program_run_from_trace [shape : CallShape] {tp : Bool} {W Et Ep : Machin
     -- The state at the call, and the program is the input's.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramRunEnd tp Et Ep Block (progCtx k rt T σ m) tb off cd S H x program bl) n := by
@@ -133,7 +133,7 @@ theorem program_run_from_trace [shape : CallShape] {tp : Bool} {W Et Ep : Machin
         · exact .setup h
         · exact .segment (.inr ⟨h.1, h.2.1⟩)
   rw [← h0] at both
-  obtain ⟨n, h⟩ := CanEach.met (i := 0) both ht
+  obtain ⟨n, h⟩ := CanEach.met (i := 0) both ht hbase
   refine ⟨n, h.mono fun l hl ⟨j1, j2⟩ ↦ ?_⟩
   rw [h0] at hl j1 j2 ⊢
   by_cases hn : ∃ q ∈ (⟨m, Host.addrOf k⟩ :: l : List MachineState), Stop q

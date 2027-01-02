@@ -111,7 +111,7 @@ theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
     obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv hM hex
     have calls := calls_of_call_in (μ := .each) (ws := true) (md := .alloc) (Block := Block) (b := b) (W := fun q ↦ AtStop q ∨ OrOff (ColdEnd b Et) r q ∨ OrOff (ColdEnd b Ep) r q) (N := PagesOf) hasAlloc_alloc (fun _ _ h ↦ h) hfit
       (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hN' hl hm hcd hpl hks hke L E B hge h1 h2 h3 hv hρ hex Rp hparts A0 hs I.loaded I.tables hpre hin hLw hser (D := [])
-    obtain ⟨n, a1, L', a2, h⟩ : ∃ n, Met r _ n := CanEach.met (t := r) (i := 0) (by rw [h0]; exact fun T M st g1 g2 g3 ↦ calls T M st g1 g2 ((List.sublist_append_right _ _).trans (hpc ▸ g3))) hr
+    obtain ⟨n, a1, L', a2, h⟩ : ∃ n, Met r _ n := CanEach.met (t := r) (i := 0) (by rw [h0]; exact fun hb T M st g1 g2 g3 ↦ calls hb T M st g1 g2 ((List.sublist_append_right _ _).trans (hpc ▸ g3))) hr hbase
     refine ⟨m1, y, es, hser, n, a1, L', a2, h, fun q hq hs ↦ ?_⟩
     obtain ⟨i, rfl⟩ : ∃ i, r i = q := by
       rcases List.mem_cons.1 (names_mem a2 hq) with rfl | h

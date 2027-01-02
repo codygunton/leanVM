@@ -65,7 +65,7 @@ theorem shift32 {a b : Nat} (ha : a < 64) (hb : b ≤ a) :
     BinOp.apply .and .W32 (BinOp.apply .sub .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 x)) (BitVec.ofNat 64 y))
       (BitVec.ofNat 64 63) = BitVec.ofNat 64 (x - y)) a ha b (by omega) hb
 
-theorem ule_ev [Kraken.Labels] {env : Env} {a b : Sym} {m n : Nat} (ha : a.eval env = BitVec.ofNat 64 m)
+theorem ule_ev [Host] {env : Env} {a b : Sym} {m n : Nat} (ha : a.eval env = BitVec.ofNat 64 m)
     (hb : b.eval env = BitVec.ofNat 64 n) (hm : m < 2 ^ 64) (hn : n < 2 ^ 64) :
     (SBool.or (.cmp .ult .W64 a b) (.cmp .eq .W64 a b)).eval env = decide (m ≤ n) := by
   show ((SBool.cmp .ult .W64 a b).eval env || (SBool.cmp .eq .W64 a b).eval env) = _
@@ -95,7 +95,7 @@ structure RebP (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep m
 /-- After the `malloc` of the records. -/
 def AtNV (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep maxG nl n : Nat) (ps : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 41 = 0 ∨ ∃ r q L, RebP rt σ0 m0 N start deep maxG nl n ps L 4 [] 0 r q g d
+  (g 41 = 0 → Host.refuses) ∧ (g 41 = 0 ∨ ∃ r q L, RebP rt σ0 m0 N start deep maxG nl n ps L 4 [] 0 r q g d)
 
 /-- With the block of the records. -/
 def AtNW (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N start deep maxG nl n : Nat) (ps : List Nat)
@@ -495,6 +495,7 @@ theorem nA_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
       (z := 192) (by rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 192) rfl]; rfl) (by decide) (σs := []) (j := 41) (lim := [(0, 0, 608)])
       (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl
       (by decide +kernel) fun d2 g' hg' hdf2 hs hres => ?_
+    refine ⟨fun h0 => ProverAsm.Runtime.cause_of_null hres h0, ?_⟩
     rcases hres with ⟨h0, -⟩ | ⟨h0, hb⟩
     · exact .inl h0
     have hk : ∀ j ∈ 24 :: 43 :: 44 :: 45 :: 46 :: 47 :: 48 :: 49 :: 50 :: 51 :: keepR, g' j = g j := fun j hj => by
@@ -523,14 +524,14 @@ theorem nV_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Rebuilt rt S σ0 N s
       (AtNW rt σ0 m0 N start deep maxG nl n ps) g st' (rtRel σ0.own)) st := by
   have hc : Std1 nV = true := by decide +kernel
   refine At2.walk hp hA (cuts := cutsR) (jt := jtR) wNV ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st1 ⟨hm, hc0, hpc⟩ => ?_, fun st1 ⟨hm, ht, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (hA.p.1 ((zero_test (.var 41) hc0.1).mp rfl))))
   · have h0 : g 41 ≠ 0 := fun h => by
       have := (zero_test (env := nV.envAt k g st.data) (.var 41) ht.1).mpr h
       cases this
-    obtain ⟨r, q, L, hP⟩ := hA.p.resolve_left h0
+    obtain ⟨r, q, L, hP⟩ := hA.p.2.resolve_left h0
     have hok : edgeOk2 [(33, .var 41)] nV nW 7 wNV.S1 [(0, 0, 608)] = true := by decide +kernel
     obtain ⟨h1, hs⟩ := hP.toRebC.leaf hW hS hA hc (by decide) hm (edgeOk2_within hok)
       (g' := gOf [(33, .var 41)] (nV.envAt k g st.data)) fun j hj => ghostsKept_gOf (by decide +kernel) hj

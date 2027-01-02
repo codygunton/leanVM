@@ -138,7 +138,7 @@ private theorem retained_two [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {�
   -- a stop of the run is one of the build's
   have hstop : ∀ {e}, ColdEndStopOf Ep (ProverX64V3Clmul.Runtime.holeRt rt m.dmem) Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩ e →
       BuildStopOf Ep rt k tb tlsOff m e := fun he ↦
-    he.imp (·.failure) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
+    he.imp (fun hx ↦ ⟨hx.failure.1, hx.2.2, hx.failure.2⟩) fun he ↦ ⟨hc.once, ⟨T, h2, ht⟩, Si, B.pool, he⟩
   refine (coldCx_run_ends hE W F.args.lanesHeld F.spanBound F.link n1 F.imageOffFrame hc hT F.dispatcher B hcb hka hfc hcs).mono
     fun cut hx ↦ ?_
   rcases hx with hx | ⟨hpc, hw, hx⟩

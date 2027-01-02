@@ -727,12 +727,12 @@ private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : 
     hcb.counters hcb.memory K.fills B.pad B.malloc B.calloc B.realloc B.aligned B.free B.memset B.tls B.plt B.drain B.budget
     B.claim B.copyM B.linear (htb.symm ▸ B.lone) B.memcpy B.memcpyM B.mem B.fillB B.fillS B.fillD B.fillL).mono fun cut hx ↦ ?_
   rcases hx with hx | ⟨hpc, hw, hx⟩
-  · exact .inl (.inl hx.failure)
+  · exact .inl (.inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩)
   obtain ⟨⟨σw, hw⟩, hle⟩ := hwin hw
   refine .inr ⟨hpc, σw, hw, hx.mono fun joined hx ↦ ?_⟩
-  refine hx.imp (fun hx ↦ .inl hx.failure) fun ⟨hpc, hks, hx⟩ ↦ ⟨hpc, hks, hx.bind fun mid hx ↦ ?_⟩
+  refine hx.imp (fun hx ↦ .inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩) fun ⟨hpc, hks, hx⟩ ↦ ⟨hpc, hks, hx.bind fun mid hx ↦ ?_⟩
   rcases hx with hx | ⟨-, -, hx⟩
-  · exact .done _ (.inl (.inl hx.failure))
+  · exact .done _ (.inl (.inl ⟨hx.failure.1, hx.2.2, hx.failure.2⟩))
   exact hx.mono fun stop ⟨hpc, hE, hQ⟩ ↦ .inr ⟨hpc, hend hle hpc hE hQ⟩
 
 /-- **A start that does not set the pool up** has a pool at 118, or one thread: it is a `WarmStart`, and what the build leaves from there is as the next stage wants it. -/

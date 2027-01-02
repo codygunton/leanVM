@@ -42,25 +42,25 @@ structure P02Fixed (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (Xs : Lis
   /-- **In the place of the old checker's four clauses.** It has `PinnedEntries`, `ET_DYN`, immediate binding, `PT_INTERP`. -/
   file : LinkedFileFacts bs fs ts Xs k top
   /-- Frozen `CodePlacedAt`: each pinned function is in the program at its address, each instruction with its size in the file. -/
-  placed : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  placed : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     ∀ g ∈ fs, ∃ m, Placed g.1.2 m ∧ _root_.Host.addrOf m = Int64.ofNat g.2.1 ∧
       ∀ j (hj : j < g.1.2.length), sizedByLayout g.1.2[j] = true → _root_.Host.layout.size (m + j) = (instrSizeList g.1.2 g.2.2).getD j 0
   /-- Frozen `LinkedPlaces`: the relocated tables and the statics of the pinned lists. -/
-  relocated : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  relocated : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     Frozen.LinkedPlaces
   /-- Frozen `LinkedTlsLayout`: the file's one thread-local segment, and each thread-local's offset from the thread pointer. -/
-  threadLocals : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  threadLocals : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     OldElf.LinkedTlsLayout bs
   /-- The constant of `place_value` at a multiple of 32, the table of `bounded_dlog` at a multiple of 8. -/
-  aligned : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  aligned : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0
   /-- The table of `bounded_dlog` is a pinned static of 664 bytes, in the layout. -/
   table : ∃ t ∈ pinnedSpec.dataSecs, t.1 = ExecuteTableLabel ∧ (t.2.map OldElf.RelroItem.size).sum = 664 ∧ (layoutAddr (specOf fs ts) (layOf fs ts) Xs t.1).isSome = true
   /-- `SCRATCH`'s offset from the thread pointer, of the file and of the host. -/
-  scratch : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  scratch : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     OldElf.linkedScratchOff bs = some Frozen.hostScratchOff
   /-- Each label of the layout is resolved, at its address. The frozen text has it for the old checker's table. -/
-  labels : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  labels : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     ∀ l v, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some v → Kraken.Labels.label? l = some (Int64.ofNat v)
   /-- No writable segment has the file bytes of a function, of a read-only table or of a relocated table; each table has an address. -/
   aliasCode : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ g ∈ fs, Frozen.NoFileAlias f g.2.1 g.2.2.sum
@@ -69,7 +69,7 @@ structure P02Fixed (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (Xs : Lis
   aliasRelocated : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ t ∈ pinnedSpec.relroSecs,
     ∃ v, layoutAddr (specOf fs ts) (layOf fs ts) Xs t.1 = some v ∧ Frozen.NoFileAlias f v (t.2.map OldElf.RelroItem.size).sum
   /-- There is a pinned access to `SCRATCH`, and at each pinned thread-local access the file has the linker's 12 bytes. -/
-  pairs : letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+  pairs : ∀ Lb Rf tp, letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     (∃ m, Frozen.PinnedTlsPair m ProverAsm.Runtime.scratchTlsIndexLabel) ∧
       ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ m ld, Frozen.PinnedTlsPair m ld →
         ∃ bytes, f.vaddrToSlice (_root_.Host.addrOf m).toBitVec.toNat 12 = some bytes ∧ OldElf.x64RelaxedTlsAt bytes 0 = true

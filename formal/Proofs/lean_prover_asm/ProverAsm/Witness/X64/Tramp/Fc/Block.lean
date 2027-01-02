@@ -34,7 +34,7 @@ def PB [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     x.Held [(g 34, 102400), (g 33, 102400), (g 32, 102400)]
 
 /-- After the slice (`c653`): the state the inputs sliced, `u` zeros. -/
-def P653 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P653 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB x g d ∧ RoundSt x g 0 d.dmem
 
 /-- The slice's frame ranges, as ranges of the frame's region. -/

@@ -137,7 +137,7 @@ structure TailPre (k : Nat) (rt : Runtime) (S : Nat) (σv σ : RtState) (m : Mac
   slot : ∀ i < 8, ¬σv.own (gotAddr "free" + BitVec.ofNat 64 i)
 
 /-- The ghosts of the tail. -/
-def gT [Host] (m : MachineData) (out f bp : BitVec 64) (tot : Nat) (pt pl : BitVec 64) (j : Nat) : BitVec 64 :=
+def gT (m : MachineData) (out f bp : BitVec 64) (tot : Nat) (pt pl : BitVec 64) (j : Nat) : BitVec 64 :=
   if j = 24 then pl else if j = 38 then BitVec.ofNat 64 tot else if j = 40 then out else if j = 41 then pt
   else if j = 54 then f else if j = 55 then bp else if j = 57 then gotAddr "free" else fixedG m 608 j
 

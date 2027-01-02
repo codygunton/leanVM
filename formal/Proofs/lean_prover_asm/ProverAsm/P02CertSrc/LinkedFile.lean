@@ -95,7 +95,7 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
   functions : fs.map (·.1) = ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore
   entries : ProverAsm.Inventory.PinnedEntries
   places : ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true,
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+    ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0
   interp : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∃ p ∈ f.phdrs, p.pType = PT_INTERP
   statics : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → staticsOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) = true

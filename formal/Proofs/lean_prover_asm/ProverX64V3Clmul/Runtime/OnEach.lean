@@ -43,12 +43,14 @@ inductive OnEach [Host] (P : List MachineState → MachineState → Prop) : List
   | done {T : List MachineState} {st : MachineState} : P T st → OnEach P T st
   | step {T : List MachineState} {st : MachineState} (mid : MachineState → Prop) : Host.step st mid → (∀ q, mid q → OnEach P (T ++ [q]) q) → OnEach P T st
 
-/-- **Each trace from `b` comes to a state up to which its own states have `P`**: `P` holds of the list of them, where some may be named more than once in one place. -/
-def EachTrace [Host] (b : MachineState) (P : List MachineState → Prop) : Prop := OnEach (fun T st ↦ Trail b T st ∧ ∃ M, Names (b :: T) M ∧ P M) [] b
+/-- **Each trace from `b` comes to a state up to which its own states have `P`**: `P` holds of the list of them, where some may be named more than once in one place.
+It speaks of the thread whose FS base is `Host.tp`, as `step1` does: from a `b` with another base it says nothing. -/
+def EachTrace [Host] (b : MachineState) (P : List MachineState → Prop) : Prop :=
+  b.data.fsBase = Host.tp → OnEach (fun T st ↦ Trail b T st ∧ ∃ M, Names (b :: T) M ∧ P M) [] b
 
-/-- **Each trace from `b` whose states are named with `C`, then `a`, goes on to one with `P`**, a fact of the list of its named states that stays when more of them are named. -/
+/-- **Each trace from `b` whose states are named with `C`, then `a`, goes on to one with `P`**, a fact of the list of its named states that stays when more of them are named. As in `EachTrace`, `b` is a state of the thread. -/
 def CanEach [Host] (b : MachineState) (C : List MachineState) (a : MachineState) (P : List MachineState → Prop) : Prop :=
-  ∀ T M st, Trail b T st → Names (b :: T) M → C ++ [a] <+ M → OnEach (fun T' _ ↦ ∃ M', Names (b :: T') M' ∧ M <+ M' ∧ ∀ L, M' <+ L → P L) T st
+  b.data.fsBase = Host.tp → ∀ T M st, Trail b T st → Names (b :: T) M → C ++ [a] <+ M → OnEach (fun T' _ ↦ ∃ M', Names (b :: T') M' ∧ M <+ M' ∧ ∀ L, M' <+ L → P L) T st
 
 /-- **The two kinds of a chain.** `path`: a path that the machine can take to the state where a run is. `each`: the trace itself. -/
 inductive ChainKind | path | each
@@ -212,18 +214,18 @@ end
 
 /-- Nothing more to do. -/
 theorem CanEach.pure (h : ∀ L, C ++ [a] <+ L → P L) : CanEach b C a P :=
-  fun _ M _ _ hM hc ↦ .done ⟨M, hM, .refl _, fun _ hL ↦ h _ (hc.trans hL)⟩
+  fun _ _ M _ _ hM hc ↦ .done ⟨M, hM, .refl _, fun _ hL ↦ h _ (hc.trans hL)⟩
 
 theorem CanEach.mono (h : CanEach b C a P) (hp : ∀ L, C ++ [a] <+ L → P L → P' L) : CanEach b C a P' :=
-  fun T M st hT hM hc ↦ (h T M st hT hM hc).mono fun _ _ ⟨M', k1, k2, k3⟩ ↦ ⟨M', k1, k2, fun L hL ↦ hp L (hc.trans (k2.trans hL)) (k3 L hL)⟩
+  fun hb T M st hT hM hc ↦ (h hb T M st hT hM hc).mono fun _ _ ⟨M', k1, k2, k3⟩ ↦ ⟨M', k1, k2, fun L hL ↦ hp L (hc.trans (k2.trans hL)) (k3 L hL)⟩
 
 /-- **Two facts on the same path.** -/
 theorem CanEach.and (h : CanEach b C a P) (h' : CanEach b C a P') : CanEach b C a (fun L ↦ P L ∧ P' L) :=
-  fun T M st hT hM hc ↦ ((h T M st hT hM hc).trace hT).bind fun T1 st1 ⟨hT1, M1, k1, k2, k3⟩ ↦ (h' T1 M1 st1 hT1 k1 (hc.trans k2)).mono fun _ _ ⟨M2, j1, j2, j3⟩ ↦
+  fun hb T M st hT hM hc ↦ ((h hb T M st hT hM hc).trace hT).bind fun T1 st1 ⟨hT1, M1, k1, k2, k3⟩ ↦ (h' hb T1 M1 st1 hT1 k1 (hc.trans k2)).mono fun _ _ ⟨M2, j1, j2, j3⟩ ↦
     ⟨M2, j1, k2.trans j2, fun L hL ↦ ⟨k3 L (j2.trans hL), j3 L hL⟩⟩
 
 /-- **One more state on the path**, after `a`: one with `Q`, and the path goes on from it. -/
-theorem CanEach.next (hb : b.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanEach b (C ++ [a]) q P) : CanEach b C a P := fun T M st hT hM hc ↦ by
+theorem CanEach.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanEach b (C ++ [a]) q P) : CanEach b C a P := fun hb T M st hT hM hc ↦ by
   obtain ⟨u, v, rfl, h1, h2⟩ := List.append_sublist_iff.1 hc
   obtain ⟨v1, v, rfl⟩ := List.append_of_mem (List.singleton_sublist.1 h2)
   obtain ⟨l, e, hl⟩ := hM.steps hT
@@ -234,9 +236,9 @@ theorem CanEach.next (hb : b.data.fsBase = Host.tp) (h : Eventually (step1 Host.
   -- a state with `Q` among the named ones
   have here : ∀ q ∈ a :: v, Q q → Runs Host.exe a q → OnEach (fun T' _ ↦ ∃ M', Names (b :: T') M' ∧ u ++ v1 ++ a :: v <+ M' ∧ ∀ L, M' <+ L → P L) T st := fun q hq h3 h4 ↦ by
     rcases List.mem_cons.1 hq with rfl | hq
-    · exact (k q h3 hba h4 T _ st hT (hM.twice rfl) (by simpa using hu.append (List.Sublist.cons_cons q (List.Sublist.cons_cons q (List.nil_sublist v))))).mono
+    · exact (k q h3 hba h4 hb T _ st hT (hM.twice rfl) (by simpa using hu.append (List.Sublist.cons_cons q (List.Sublist.cons_cons q (List.nil_sublist v))))).mono
         fun _ _ ⟨M', j1, j2, j3⟩ ↦ ⟨M', j1, ((List.Sublist.refl _).append (List.sublist_cons_self q _)).trans j2, j3⟩
-    · exact k q h3 hba h4 T _ st hT hM (by simpa using hu.append (List.Sublist.cons_cons a (List.singleton_sublist.2 hq)))
+    · exact k q h3 hba h4 hb T _ st hT hM (by simpa using hu.append (List.Sublist.cons_cons a (List.singleton_sublist.2 hq)))
   rcases hs.met (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h) with ⟨q, hq, h3, h4⟩ | hq
   · exact here q hq h3 h4
   · refine (hq.onEach ((runs_base hT.runs).trans hb) hT).bind fun T' q ⟨hT', ⟨h3, h4⟩, r, e'⟩ ↦ ?_
@@ -255,7 +257,7 @@ theorem CanEach.next (hb : b.data.fsBase = Host.tp) (h : Eventually (step1 Host.
       | cons d v ih => exact List.mem_cons_of_mem _ (ih hs.2)
     · replace hT' : Trail b (T ++ r ++ [d]) q := by simpa using hT'
       obtain rfl : q = d := hT'.last
-      refine (k q h3 hba h4 (T ++ (r ++ [q])) _ q (by simpa using hT') (hM.append (r ++ [q])) ?_).mono fun _ _ ⟨M', j1, j2, j3⟩ ↦ ⟨M', j1, (List.sublist_append_left _ _).trans j2, j3⟩
+      refine (k q h3 hba h4 hb (T ++ (r ++ [q])) _ q (by simpa using hT') (hM.append (r ++ [q])) ?_).mono fun _ _ ⟨M', j1, j2, j3⟩ ↦ ⟨M', j1, (List.sublist_append_left _ _).trans j2, j3⟩
       have := (hu.append (List.Sublist.cons_cons a (List.nil_sublist v))).append (List.sublist_append_right r [q])
       simpa using this
 
@@ -279,22 +281,24 @@ theorem CanIn.and (h : CanIn μ b C a P) (h' : CanIn μ b C a P') : CanIn μ b C
   · exact CanEach.and h h'
 
 /-- **One more state on the path**, after `a`: one with `Q`, and the path goes on from it. -/
-theorem CanIn.next (hb : b.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanIn μ b (C ++ [a]) q P) : CanIn μ b C a P := by
+theorem CanIn.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs Host.exe b a → Runs Host.exe a q → CanIn μ b (C ++ [a]) q P) : CanIn μ b C a P := by
   cases μ
   · exact Can.next h k
-  · exact CanEach.next hb h k
+  · exact CanEach.next h k
 
 /-- **On each trace from `b`** there is a state up to which the trace's own states have `P`, or the trace has not come so far and goes on to one. -/
 theorem CanIn.each (h : CanIn .each b [] b P) : EachTrace b P :=
-  ((h [] [b] b rfl (.refl _) (.refl _)).trace rfl).mono fun _ _ ⟨h1, M, h2, _, h3⟩ ↦ ⟨h1, M, h2, h3 _ (.refl _)⟩
+  fun hb ↦ ((h hb [] [b] b rfl (.refl _) (.refl _)).trace rfl).mono fun _ _ ⟨h1, M, h2, _, h3⟩ ↦ ⟨h1, M, h2, h3 _ (.refl _)⟩
 
 /-- A further fact of the named states: they are a run with each state of it (`Steps`). -/
 theorem EachTrace.mono (h : EachTrace b P) (hp : ∀ l st, Steps b l st → P (b :: l) → P' (b :: l)) : EachTrace b P' :=
-  OnEach.mono h fun _ _ ⟨h1, _, h2, h3⟩ ↦ let ⟨_, e, h4⟩ := h2.steps h1; ⟨h1, _, h2, e ▸ hp _ _ h4 (e ▸ h3)⟩
+  fun hb ↦ OnEach.mono (h hb) fun _ _ ⟨h1, _, h2, h3⟩ ↦ let ⟨_, e, h4⟩ := h2.steps h1; ⟨h1, _, h2, e ▸ hp _ _ h4 (e ▸ h3)⟩
 
 /-- **For each run some list of its states has `P`.** This forgets that it is the run's own list. -/
-theorem EachTrace.steps (h : EachTrace b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps b l st ∧ P (b :: l)) b :=
-  h.eventually.mono fun _ ⟨_, h1, _, h2, h3⟩ ↦ (h2.steps h1).elim fun l ⟨e, h⟩ ↦ ⟨l, h, e ▸ h3⟩
+theorem EachTrace.steps (h : EachTrace b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps b l st ∧ P (b :: l)) b := by
+  by_cases hb : b.data.fsBase = Host.tp
+  · exact (h hb).eventually.mono fun _ ⟨_, h1, _, h2, h3⟩ ↦ (h2.steps h1).elim fun l ⟨e, h⟩ ↦ ⟨l, h, e ▸ h3⟩
+  · exact .step _ (fun _ ↦ False) (fun h ↦ absurd h hb) fun _ h ↦ h.elim
 
 end
 

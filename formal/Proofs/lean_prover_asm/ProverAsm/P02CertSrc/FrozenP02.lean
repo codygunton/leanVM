@@ -204,7 +204,7 @@ theorem addr_unique (F : LinkedFileFacts bs fs ts Xs k top) {s : FlatSec Instr C
     {j : Nat} {l : Label} (hj : s.prog[j]? = some (.label l)) {v : Nat} (hv : layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some v) :
     Int64.ofNat (s.vaddr + secOffset s j) = Int64.ofNat v := by
   obtain ⟨⟨s', hs', j', hj', rfl⟩, -⟩ := layoutAddr_at hv
-  exact (main_label F.layout.1 hs hj).symm.trans (main_label F.layout.1 hs' hj')
+  exact (main_label (Lb := .none _ _) (Rf := True) (tp := 0) F.layout.1 hs hj).symm.trans (main_label (Lb := .none _ _) (Rf := True) (tp := 0) F.layout.1 hs' hj')
 
 /-- **Every entry of the old label table is a label of the old host, at its address.** -/
 theorem labels_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOld fs ts Xs order).structuralOkExt pinnedSpec X = true) :
@@ -282,7 +282,7 @@ theorem addr_of_facts (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (
   obtain ⟨a, ha, e, -⟩ := F.bound hf hl
   obtain ⟨⟨s, hs, j, hj, rfl⟩, -⟩ := layoutAddr_at ha
   have h1 := labels_of_facts F hX l _ ht
-  have h2 := main_label F.layout.1 hs hj
+  have h2 := main_label (Lb := Lb) (Rf := Rf) (tp := tp) F.layout.1 hs hj
   rw [e] at h1
   unfold addrOf
   exact congrArg Int64.toBitVec ((@Kraken.Labels.label!_of_label? (@instLabelsOfHost (OldElf.mkX64HostExt pinnedSpec (layOld fs ts Xs order) X hX)) _ _ h1).trans h2.symm)
@@ -307,7 +307,8 @@ theorem table_label (F : LinkedFileFacts bs fs ts Xs k top) : ExecuteTableLabel 
 theorem aligned_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOld fs ts Xs order).structuralOkExt pinnedSpec X = true) :
     letI : _root_.Host := OldElf.mkX64HostExt pinnedSpec (layOld fs ts Xs order) X hX
     ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0 := by
-  obtain ⟨hM, -, h1, h2⟩ := F.places
+  obtain ⟨hM, hpl⟩ := F.places
+  obtain ⟨-, h1, h2⟩ := hpl (.none _ _) True 0
   obtain ⟨f, hf, -⟩ := F.parse
   obtain ⟨t, ht, e⟩ := place_mem
   have m1 : (t, certAddr fs ts Xs t.1) ∈ pinnedSpec.rodataSecs.zip (layOld fs ts Xs order).rodataAddrs := zip_mem layOld_rodata ht
@@ -321,8 +322,8 @@ theorem aligned_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOld f
   obtain ⟨a, -, ha⟩ := F.wholes f hf t ht
   obtain ⟨⟨s, hs, j, hj, -⟩, -⟩ := layoutAddr_at ha
   rw [e] at hj
-  have q1 := addr_of_facts F hX (List.mem_flatMap.mpr ⟨s, hs, List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hj, rfl⟩⟩) p1
-  have q2 := addr_of_facts F hX (table_label F) p2
+  have q1 := addr_of_facts (Lb := .none _ _) (Rf := True) (tp := 0) F hX (List.mem_flatMap.mpr ⟨s, hs, List.mem_filterMap.mpr ⟨_, List.mem_of_getElem? hj, rfl⟩⟩) p1
+  have q2 := addr_of_facts (Lb := .none _ _) (Rf := True) (tp := 0) F hX (table_label F) p2
   unfold ExecutePlaceValueAligned at h1 ⊢
   unfold ExecuteTableAligned at h2 ⊢
   rw [q1, q2]
@@ -500,7 +501,7 @@ theorem pair_bytes [_root_.Host] (F : LinkedFileFacts bs fs ts Xs k top) {f : Fi
   have hj : j < g.1.2.length := (List.getElem?_eq_some_iff.mp h0).1
   have hs : fnSec g ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) Xs := by rw [raw_secs]; exact List.mem_append_left _ (List.mem_map.mpr ⟨g, hg, rfl⟩)
   have hS := F.code f hf (fnSec g) (List.mem_append_left _ (List.mem_map.mpr ⟨g, hg, rfl⟩)) (List.any_eq_true.mpr ⟨_, List.mem_of_getElem? h0, rfl⟩)
-  obtain ⟨-, -, -, -, -, hr⟩ := hS.pair_site F.layout.1 hs hl h0
+  obtain ⟨-, -, -, -, -, hr⟩ := hS.pair_site (Lb := .none _ _) (Rf := True) (tp := 0) F.layout.1 hs hl h0
   obtain ⟨-, -, s, -, hv, -⟩ := (id hS : SecCode _ _ _)
   have hr := hr s hv
   have hz := slice_size hv

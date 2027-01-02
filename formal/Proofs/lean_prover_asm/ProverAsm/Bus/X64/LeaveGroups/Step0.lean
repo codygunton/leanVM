@@ -52,7 +52,7 @@ they were, or a new live block of `1536 n` bytes. -/
 def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ Konst ly b g ∧ g 22 = BitVec.ofNat 64 (nG ly) ∧ GrpKept m0 b d ∧
-    ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 26 = 0 ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 26 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 26 ≠ 0 ∧ σ1.live = (g 26, 1536 * nG ly) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 26) (1536 * nG ly) ∧
         MallocAligned (1536 * nG ly) (g 26)))
 
@@ -260,7 +260,7 @@ theorem Inp.entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr 
         cases this
     · -- the block
       rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
-      · exact .inl ⟨h0, hl.1⟩
+      · exact .inl ⟨h0, hl⟩
       · refine .inr ⟨h0, hl, ⟨hH.1, hH.2.1, fun i hi ↦ ⟨?_, (hH.2.2 i hi).2.1⟩⟩, hal16⟩
         rcases (hH.2.2 i hi).1 with h | h | h
         · exact .inl h
