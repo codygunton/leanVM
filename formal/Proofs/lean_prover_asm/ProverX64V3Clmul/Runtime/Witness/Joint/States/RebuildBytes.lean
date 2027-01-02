@@ -185,14 +185,21 @@ theorem sP_ok : ∀ i < 212, sP i ≠ 0 ∧ (sP i).toNat % 8 = 0 ∧ (sP i).toNa
 /-- A claim's 56 bytes. -/
 def slotB (p : BitVec 64) (c : StackPoint) : List UInt8 := hdr 42 p c.lowPoint.length ++ w c.offset ++ c.value.toBytes
 
-/-- **The claims and the output claim.** -/
+/-- **The words that the code drops from**: the output claim's buffers a second time (88, 136, 232, 464, 472); nothing at the bus's point and forms (344 to 440) and at the tables' claims (816 to 840). -/
+def dropW : List (Nat × Nat) := [(88, 1600), (136, aI.toNat), (232, aW.toNat), (464, aB.toNat), (472, 4096)] ++ ((List.range 12).map (fun i ↦ (344 + 8 * i, 0)) ++ (List.range 3).map fun i ↦ (816 + 8 * i, 0))
+
+/-- **The claims, the output claim and the words of `dropW`.** -/
 def newE (cs : List StackPoint) (o : ProverAsm.Model.Orch.OutputClaim) : List Ent :=
   [(fA 296, 24, hdr 212 aS cs.length), (fA 1712, 96, hdr 42 aI o.inst.length ++ hdr 1600 aW 1600 ++ hdr 4096 aB 4096 ++ o.value.toBytes), (aS, 0x3000, pad 0x3000 (chunks cs.length fun i ↦ slotB (sP i) (cs.getD i ⟨0, [], 0⟩))),
-    (aI, 0x400, pad 0x400 (es o.inst)), (aW, 38400, es o.weights), (aB, 98304, es o.blockWeights.toList)] ++ (List.range 212).map fun i ↦ (sP i, 0x400, pad 0x400 (es (cs.getD i ⟨0, [], 0⟩).lowPoint))
+    (aI, 0x400, pad 0x400 (es o.inst)), (aW, 38400, es o.weights), (aB, 98304, es o.blockWeights.toList)] ++ (List.range 212).map (fun i ↦ (sP i, 0x400, pad 0x400 (es (cs.getD i ⟨0, [], 0⟩).lowPoint))) ++
+  dropW.map fun p ↦ (fA p.1, 8, w p.2)
 
-def regsO : List (BitVec 64 × Nat) := [(fA 296, 24), (fA 1712, 96), (aS, 0x3000), (aI, 0x400), (aW, 38400), (aB, 98304)] ++ (List.range 212).map fun i ↦ (sP i, 0x400)
+/-- Their places in the frame. -/
+def frameO : List (BitVec 64 × Nat) := [(fA 296, 24), (fA 1712, 96)] ++ dropW.map fun p ↦ (fA p.1, 8)
 
-theorem regsO_ok : LayOk regsO ∧ (∀ r ∈ regsO, r ∈ [(fA 296, 24), (fA 1712, 96)] ∨ r ∈ newO) ∧ LayOk ([(fA 296, 24), (fA 1712, 96)] ++ regsN) := by decide +kernel
+def regsO : List (BitVec 64 × Nat) := [(fA 296, 24), (fA 1712, 96), (aS, 0x3000), (aI, 0x400), (aW, 38400), (aB, 98304)] ++ (List.range 212).map (fun i ↦ (sP i, 0x400)) ++ dropW.map fun p ↦ (fA p.1, 8)
+
+theorem regsO_ok : LayOk regsO ∧ (∀ r ∈ regsO, r ∈ frameO ∨ r ∈ newO) ∧ LayOk (frameO ++ regsN) := by decide +kernel
 
 theorem length_slotB (p : BitVec 64) (c : StackPoint) : (slotB p c).length = 56 := by
   unfold slotB
@@ -205,7 +212,7 @@ variable {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {q : L
 
 theorem places_new : (newE cs o).map (fun e ↦ (e.1, e.2.1)) = regsO := by
   unfold newE regsO
-  rw [List.map_append, List.map_map]
+  rw [List.map_append, List.map_append, List.map_map, List.map_map]
   rfl
 
 theorem get_short (hc : ∀ p ∈ cs, p.lowPoint.length ≤ 15 ∧ p.offset < 2 ^ 64) (i : Nat) : (cs.getD i ⟨0, [], 0⟩).lowPoint.length ≤ 15 ∧ (cs.getD i ⟨0, [], 0⟩).offset < 2 ^ 64 := by
@@ -217,6 +224,10 @@ theorem get_short (hc : ∀ p ∈ cs, p.lowPoint.length ≤ 15 ∧ p.offset < 2 
 theorem new_len (hn : cs.length ≤ 212) (hc : ∀ p ∈ cs, p.lowPoint.length ≤ 15 ∧ p.offset < 2 ^ 64) (ho : o.inst.length ≤ 9 ∧ o.weights.length = 1600 ∧ o.blockWeights.size = 4096) : ∀ e ∈ newE cs o, e.2.2.length = e.2.1 := by
   obtain ⟨o1, o2, o3⟩ := ho
   intro e he
+  rcases List.mem_append.1 he with he | he
+  swap
+  · obtain ⟨p, -, rfl⟩ := List.mem_map.1 he
+    exact length_w _
   rcases List.mem_append.1 he with he | he
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl
@@ -236,7 +247,7 @@ theorem partsO (V : Vals W z ps sp q) (hL : a.L = W.layout) (hs : s.point.length
   refine (partsT (ret := ret) V hL hs hg hp).grow nextT newO_eq.1 newO_eq.2.1 newO_eq.2.2.1 ⟨newO_eq.2.2.2.1, newO_eq.2.2.2.2⟩ (new_len hn hc ho) (by rw [places_new]; exact regsO_ok.1) fun e he ↦ ?_
   have h : (e.1, e.2.1) ∈ regsO := by rw [← places_new (cs := cs) (o := o)]; exact List.mem_map_of_mem (f := fun e : Ent ↦ (e.1, e.2.1)) he
   refine (regsO_ok.2.1 _ h).imp (fun h ↦ ?_) id
-  refine ⟨(show ∀ r ∈ [(fA 296, 24), (fA 1712, 96)], 0x3FE480 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x3FF008 by decide) _ h, fun e' he' ↦ ?_⟩
+  refine ⟨(show ∀ r ∈ frameO, 0x3FE480 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x3FF008 by decide +kernel) _ h, fun e' he' ↦ ?_⟩
   have off1 : ∀ r ∈ regsN, Apart r.1 r.2 e.1 e.2.1 := fun r hr ↦ Or.symm ((List.pairwise_append.1 regsO_ok.2.2.2).2.2 _ h r hr)
   have h' : (e'.1, e'.2.1) ∈ regsFix ++ (ownC ++ (regsLive ++ (regsCall ++ (regsBus ++ regsIn)))) := by
     rw [← places_rest (W := W) (z := z) (ps := ps) (q := q) (a := a) (s := s) (xi := xi) (ret := ret) (sp1 := sp4) (pf := pf)]
@@ -269,7 +280,7 @@ theorem slots_in (hn : cs.length ≤ 212) (hc : ∀ p ∈ cs, p.lowPoint.length 
     obtain ⟨g1, g2⟩ := holdsAt_append g12
     rw [length_hdr] at g2
     rw [List.length_append, length_hdr, length_w] at g3
-    have hp := H _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 (show i < 212 by omega), rfl⟩))
+    have hp := H _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨i, List.mem_range.2 (show i < 212 by omega), rfl⟩)))
     have e1 : ((List.range cs.length).map sP)[i] = sP i := by rw [List.getElem_map, List.getElem_range]
     have e2 : cs[i] = cs.getD i ⟨0, [], 0⟩ := (List.getD_eq_getElem _ _ hi).symm
     rw [e1, e2]

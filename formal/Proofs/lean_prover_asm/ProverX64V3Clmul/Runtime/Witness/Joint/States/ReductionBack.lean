@@ -104,7 +104,7 @@ theorem partsV {W : Witness} {z : List E × E} {ps : ProverState} {q : List K} {
 /-! ## The state -/
 
 /-- The registers at the return. -/
-def regsR' : Reg64s := { rsp := 0x3FE490 }
+def regsR' (i : BitVec 64) : Reg64s := { rsp := 0x3FE490, rbx := ⟨i⟩, rbp := 42, r15 := 0x3FE850 }
 
 section
 variable [Host] [End] {G C : Label → Nat} {σ σ2 : RtState} {d d2 : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K} {s : BusState} {xi : E} {chi : List E} {r : E} {o : ProverAsm.Model.Orch.OutputClaim}
@@ -144,7 +144,7 @@ variable (L : Later G C σ σ2 d d2 W z ps sp q s xi chi r o sp4 bytes ret f g o
 include L
 
 local notation "dV" => dmB d2 W (restV W z ps sp q s xi chi r o sp5 (ps.proof ++ bytes ++ b3) ret g op)
-local notation "mK" => mB (regsK (colF W)) (dmK d W z ps sp q s xi chi r o sp4 bytes ret g)
+local notation "mK" => mB (regsK (colF W) (idxF W)) (dmK d W z ps sp q s xi chi r o sp4 bytes ret g)
 
 theorem Later.holdsU {e : Ent} (he : e ∈ fixE W z ps q ++ (liveF W ++ (callE ret sp5 (ps.proof ++ bytes ++ b3) ++ inputE (argsE W ps sp) s xi))) : HoldsAt dV e.1 e.2.2 :=
   L.proc.holds (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ he)))
@@ -203,8 +203,13 @@ theorem common_v {sp' sp'' : Sponge} {pf pf' : List UInt8} {a : BalanceArgs} {cs
     · exact .inl (List.mem_append_left _ (List.mem_append_right _ he))
   · exact .inl (List.mem_append_right _ he)
 
+omit [Host] [End] L in
+/-- The registers that a callee keeps. -/
+theorem regs_back (c i : BitVec 64) (a b : DataMem) : ∀ r, calleeSaved r = true → reg (mB (regsR' i) a) r = reg (mB (regsK c i) b) r := fun r hr ↦ by
+  cases r <;> first | exact absurd hr (by decide) | rfl
+
 /-- **The callee returned.** -/
-theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ) 2 pE wE tbP cellW (scW C) [(aPf, 0x100000)] [(fA 2640, 48), (fA 960, 288), (aPf, 0x100000)] mK (held σ2) ((aPf, 0x100000) :: newV) ⟨mB regsR' dV, retOf mK⟩ := by
+theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ) 2 pE wE tbP cellW (scW C) [(aPf, 0x100000)] [(fA 2640, 48), (fA 960, 288), (aPf, 0x100000)] mK (held σ2) ((aPf, 0x100000) :: newV) ⟨mB (regsR' (idxF W)) dV, retOf mK⟩ := by
   have low := L.call.low
   have hM := L.more.from'
   rw [next_x, newV_eq.2.1] at hM
@@ -219,7 +224,7 @@ theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ)
         exact .inl ⟨_, List.mem_cons_self, hp⟩
       · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
         exact .inr (hM _ h i hi)
-  · cases r <;> first | exact absurd hr (by decide) | exact Eq.trans (b := 0#64) rfl rfl
+  · cases r <;> first | exact absurd hr (by decide) | exact regs_back _ _ _ _ _ rfl
   · rcases List.mem_cons.1 hb with rfl | hb
     · exact List.mem_append_left _ aPf_K
     · exact List.mem_append_right _ hb
@@ -235,9 +240,22 @@ theorem Later.back : Back ProverAsm.Witness.States.holeLib (sC - 2944) (held σ)
     omega
 
 /-- **All clauses of `ReductionBack` hold.** -/
-theorem Later.reductionBack : ReductionBack ProverAsm.Witness.States.holeLib (sC - 2944) tbP cellW (C scratchDtpoffLabel) (keccakSteps W) (keccakColumn W) (callK C σ W o sp4 (ps.proof ++ bytes) f g mK) ⟨mB regsR' dV, retOf mK⟩ := by
+theorem Later.reductionBack : ReductionBack ProverAsm.Witness.States.holeLib (sC - 2944) tbP cellW (C scratchDtpoffLabel) (keccakSteps W) (keccakColumn W) (callK C σ W o sp4 (ps.proof ++ bytes) f g mK) ⟨mB (regsR' (idxF W)) dV, retOf mK⟩ := by
   obtain ⟨h1, h2⟩ := op_in L.inOp L.point L.slices (own := (aPf, 0x100000) :: newV) fun _ h ↦ List.mem_cons_of_mem _ h
-  exact ⟨held σ2, (aPf, 0x100000) :: newV, op, sp5, b3, L.back, L.run, L.now, h1, h2⟩
+  refine ⟨held σ2, (aPf, 0x100000) :: newV, op, sp5, b3, L.back, L.run, L.now, h1, h2, (aPf, 0x100000) :: newV, ?_, nodup_of named_v.2 fun b hb ↦ (named_v.1 b hb).2.2, fun _ h ↦ h⟩
+  have g := L.inOp (fA 2640, 48, hdr 42 aOp op.point.length ++ hdr 64 aSl op.slices.length) List.mem_cons_self
+  obtain ⟨g1, g2⟩ := holdsAt_append g
+  rw [length_hdr] at g2
+  have e1 := (vec_one (vecAt_of g1 ⟨by rw [L.point]; decide, by decide, by decide, by decide⟩) (by decide)).1
+  have e2 := (vec_one (vecAt_of g2 ⟨by rw [L.slices], by decide, by decide, by decide⟩) (by decide)).1
+  have e3 : proofFree dV (fA 960) = [aPf] := by
+    obtain ⟨-, ⟨⟨w1, w2, -, -⟩, -⟩, -⟩ := L.psPre.1
+    unfold proofFree
+    rw [vecFree_at w1 w2]
+    rfl
+  show [aPf, aOp, aSl] = proofFree dV (fA 960) ++ ProverX64V3Clmul.DropGlue.vecFree dV (fA 2640) ++ ProverX64V3Clmul.DropGlue.vecFree dV (off (fA 2640) 24)
+  rw [e1, e2, e3]
+  rfl
 
 end
 

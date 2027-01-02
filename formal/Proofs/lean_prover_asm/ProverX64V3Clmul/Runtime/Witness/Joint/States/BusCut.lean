@@ -176,7 +176,7 @@ theorem live_at [Kraken.Labels] {own others : List (BitVec 64 × Nat)} {dx : Dat
         have := congrArg BitVec.toNat he
         rw [colP_at (by omega), colP_at (by omega)] at this
         omega
-    layout := by rw [xf_eq]; exact ⟨layout_at H, l1, l2, l3⟩
+    layout := by rw [xf_eq]; exact ⟨layout_at H, l1, l2, l3, height1⟩
     shape := by rw [xf_eq, xf_eq, xf_eq, hk]; exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel)⟩
     input := fun p hp ↦ by
       rw [xf_eq]

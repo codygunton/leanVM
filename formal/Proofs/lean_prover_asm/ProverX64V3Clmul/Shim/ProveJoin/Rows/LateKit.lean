@@ -62,6 +62,43 @@ def SlotsHeld (own : List (BitVec 64 × Nat)) (d : DataMem) (p b : BitVec 64) (p
 def OutputHeld (own : List (BitVec 64 × Nat)) (d : DataMem) (p : BitVec 64) (o : ProverAsm.Model.Orch.OutputClaim) : Prop :=
   VecHeld own d p o.inst ∧ VecHeld own d (ProverAsm.Statement.Commit.off p 24) o.weights ∧ VecHeld own d (ProverAsm.Statement.Commit.off p 48) o.blockWeights.toList ∧ BytesAt d (ProverAsm.Statement.Commit.off p 72) o.value.toBytes
 
+/-! ## What the code drops from the Keccak reduction to its return -/
+
+open ProverX64V3Clmul.DropGlue (vecFree vecVecFree optVecFree arrayFree ptrOf VecOk)
+open ProverAsm.Model.End (fieldOf)
+
+/-- The buffer `p` of a `Vec` with the capacity `cap`, whose two words the frame has in two places. -/
+def bufFree (cap : Nat) (p : BitVec 64) : List (BitVec 64) := if cap = 0 then [] else [p]
+
+/-- What the drop of a `RingSwitchOpen` at `a` frees: each claim's point and, if it is there, its slices, then the array. -/
+def ringFree (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
+  arrayFree 48 (ptrOf d a 1) (fieldOf d a 2) (fun p ↦ vecFree d p ++ optVecFree d (ProverAsm.Statement.Commit.off p 24)) ++ vecFree d a
+
+/-- **The addresses that `prove_execution` frees before its return**, but for the `Layout`'s, in the order of the code, for the call entered at `mx`; `cap` is RBP: the opening's claims at 296; the output claim's three buffers, whose capacities are RBP and the words
+88 and 472, and whose addresses the words 136, 232 and 464; the tables' claims at 816; the bus's point at 344 and the three sides' forms at 368; the tables' spans at 96; the three owners' `Vec`s at 1264; the two `Vec`s of columns at 1848. -/
+def lateFree (d : DataMem) (mx : MachineData) (cap : BitVec 64) : List (BitVec 64) :=
+  vecsFree 56 [0] d (xf mx 296) ++ (bufFree cap.toNat (ptrOf d (xf mx 136) 0) ++ bufFree (fieldOf d (xf mx 88) 0) (ptrOf d (xf mx 232) 0) ++ bufFree (fieldOf d (xf mx 472) 0) (ptrOf d (xf mx 464) 0)) ++
+    claimsFree d (xf mx 816) ++ vecFree d (xf mx 344) ++ ((List.range 3).flatMap fun l ↦ vecsFree 72 [0, 24] d (xf mx (368 + 24 * l))) ++ [ptrOf d (xf mx 96) 0] ++
+    ((List.range 3).flatMap fun s ↦ vecFree d (xf mx (1264 + 24 * s))) ++ (vecVecFree d (xf mx 1848) ++ vecVecFree d (xf mx 1872))
+
+/-- The `Vec`s whose elements these drops read: the word of the frame and the element's size. -/
+def lateRows : List (Nat × Nat) := [(296, 56), (816, 48), (368, 72), (392, 72), (416, 72), (1848, 24), (1872, 24)]
+
+/-- **What `prove_execution` holds to drop before its return**, for the call entered at `mx`, in the state `m`: the blocks `bl` in the order of their drops, then the `Layout`'s `ls`. `first` and `firstRows`: the addresses that the code frees before those of `lateFree`,
+and the `Vec`s whose elements it reads for them.
+
+- `frees`, `rows`: the blocks are at those addresses, and the elements that a drop reads are in one of them, no more than the capacity;
+- `layout`: the `Layout` at 1896, with coordinates of height 2 at most;
+- `held`: all are held, each is named once, and none is in `others`, the blocks that another function takes, which are held and named once too;
+- `result`: the result's address. -/
+structure LateOwn [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (first : List (BitVec 64)) (firstRows : List (Nat × Nat)) (mx : MachineData) (cap : BitVec 64) (bl ls : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs)
+    (m : MachineData) : Prop where
+  frees : bl.map (·.1) = first ++ lateFree m.dmem mx cap
+  rows : ∀ r ∈ firstRows ++ lateRows, VecOk m.dmem (xf mx r.1) ∧ (fieldOf m.dmem (xf mx r.1) 2 ≠ 0 → ∃ c ∈ bl, Shim.Drop.Within (ptrOf m.dmem (xf mx r.1) 1) (r.2 * fieldOf m.dmem (xf mx r.1) 2) c.1 c.2)
+  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) ls L ∧ ProverAsm.Contract.Bus.LayoutDrop.layoutHeight L ≤ 2
+  held : (∀ c ∈ bl ++ ls, c ∈ own) ∧ (bl ++ ls).Nodup ∧ others.Nodup ∧ ∀ c ∈ others, c ∈ own ∧ c ∉ bl ++ ls
+  result : WordAt m.dmem (xf mx 1816) 8 (reg mx .rdi).toNat
+
 /-! ## The ends -/
 
 open ProverX64V3Clmul.KeccakGkr in

@@ -81,12 +81,13 @@ def ReductionBack [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
   ∃ σ' own op sp bytes, Back rt S c.σ c.X.T c.X.p c.X.wp tb cell ⟨c.X.tbs, off, c.lines⟩ (c.h.proof.block 1) ((reg c.m0 .rdi, 48) :: (reg c.m0 .rdx, ProverAsm.Statement.TranscriptTier.psSize) :: c.h.proof.block 1) c.m0 σ' own st ∧
     transcriptRun ((stageWitness steps col fun _ ↦ 0).prove stageLayer col c.output) c.sp = some (op, sp, bytes) ∧
     TranscriptNow own σ' st.data.dmem (reg c.m0 .rdx) ⟨c.sp, c.pf, c.os, c.h⟩ sp bytes ∧
-    VecHeld own st.data.dmem (reg c.m0 .rdi) op.point ∧ VecHeld own st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24) op.slices
+    VecHeld own st.data.dmem (reg c.m0 .rdi) op.point ∧ VecHeld own st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24) op.slices ∧
+    Named own (proofFree st.data.dmem (reg c.m0 .rdx) ++ ProverX64V3Clmul.DropGlue.vecFree st.data.dmem (reg c.m0 .rdi) ++ ProverX64V3Clmul.DropGlue.vecFree st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24))
 
 /-- **C9.17:wholeKeccak, the Keccak reduction**: the whole run of `Witness::prove`, over the twelve layers and the opening.
 
 At the return the transcript is the specification's after the reduction: the segment's challenges, the committed part of the claim, the layers, then the opening with its 64 slices. The result has the opening's point and
-slices. The witness, the column and the output claim are as they were.
+slices, each in a block of its own, which the caller can free. The witness, the column and the output claim are as they were.
 
 The one other end is a refused allocation, of this function, of one that it calls, or of a job. The rows C9.12 to C9.17 are places on this way, and their proofs are parts of this one. The cut is the return, so the run comes to
 it once. -/
@@ -111,12 +112,14 @@ def ReductionAt [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime)
     SlotsHeld own st.data.dmem (xf mx 296) b ptrs v.W.layout.stackLog (openingClaims x v r) ∧
     KeccakCall rt (S - 2944) tb cell offS (keccakSteps v.W) (keccakColumn v.W) c ∧ c.m0 = st.data ∧ c.σ = σ' ∧ (c.X.T = T' ∧ c.X.p = pool' ∧ c.X.wp = wp' ∧ c.X.tbs = sc'.tbs ∧ c.lines = sc'.lines) ∧
     c.output = toGkrOutputClaim o ∧ (c.sp = sp ∧ c.pf = v.ps.proof ++ bytes ∧ c.os = [] ∧ ∀ b ∈ c.h.blocks, b ∈ own) ∧
-    reg st.data .rdi = xf mx 2640 ∧ reg st.data .rdx = xf mx 960 ∧ reg st.data .rsi = xf mx 480 ∧ reg st.data .r9 = xf mx 1712
+    reg st.data .rdi = xf mx 2640 ∧ reg st.data .rdx = xf mx 960 ∧ reg st.data .rsi = xf mx 480 ∧ reg st.data .r9 = xf mx 1712 ∧
+    (reg st.data .rbx).toNat = (v.W.layout.placement qkeccak).index ∧ reg st.data .r15 = xf mx 960 ∧
+    ∃ bl ls L, LateOwn own (takenLater own c.h bufs q zb mx st.data) (ProverX64V3Clmul.DropGlue.witnessFree st.data.dmem (xf mx 480)) [(480, 40)] mx (reg st.data .rbp) bl ls L st.data
 
 /-- **C9.12:proveEntry, the call of the Keccak reduction**: from the entry of `prove_execution` to its call of `Witness::prove`, over `from_committed`.
 
 At the call the callee's whole entry holds (`KeccakCall`), for the steps and the committed column of the witness. **The output claim is the one of the table claims** (`DrawsRun`), and the transcript is as at `ToKeccak`: nothing is
-drawn or sent between. The opening's claims and the commitment are still held.
+drawn or sent between. The opening's claims and the commitment are still held, and so is what the code drops from here on (`LateOwn`), the witness first.
 
 The ends are those of `ToKeccak`, with the allocations of `from_committed` and of its job. The call is made once. -/
 def ToKeccakProve [Host] : Prop :=

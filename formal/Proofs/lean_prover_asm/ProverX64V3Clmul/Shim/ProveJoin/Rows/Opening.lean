@@ -42,13 +42,18 @@ def PcsOpenRefused [Host] (k : Nat) (s0 st : MachineState) : Prop :=
   let F := ProverX64V3Clmul.Whir.PcsOpen.code
   ∃ calls, jobAllocs calls ∧ StageStop { stageOf F k 0 F.length with disps := [⟨Kraken.label! pcsLabel, calls⟩] } s0 st
 
-/-- **`pcs::open` has returned at `st`**, from its call at `m0` with the arguments `a`. `PcsReturn` says what it gives. -/
+/-- The blocks that `pcs::open` takes at its call: the stack's, the commitment's and the transcript's. -/
+def openGiven (a : PcsOpenArgs) (d : DataMem) : List (BitVec 64 × Nat) := a.owned ++ [a.oodBlock d] ++ a.psBufs.blocks
+
+/-- **`pcs::open` has returned at `st`**, from its call at `m0` with the arguments `a`. `PcsReturn` says what it gives. The transcript's blocks are the one result in the heap (`Back`): none is one that the caller kept, and none is a scratch's line. -/
 def OpeningBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PcsOpenPost rt S σ T pool wp cell tb sc a m0 st.data ∧
-    (Accepts a.program (some a.script) a.sponge a.trees →
-      match proveFrom keccakF1600 a.program (some a.script) (transcriptState a.sponge a.proof a.openings) a.trees with
-      | none => (reg st.data .rax).toNat % 256 = 1
-      | some ps' => (reg st.data .rax).toNat % 256 = 0 ∧ ∃ (σ' : RtState) (own : _), TranscriptAt own a.ps ps' st.data ∧ (∀ b ∈ own, b ∈ σ'.live) ∧ rt.Inv σ' st.data.dmem)
+  PcsOpenPost rt S σ T pool wp cell tb sc a m0 st.data ∧
+    ∃ σ' sponge' proof' openings' bufs', Back rt S σ T pool wp tb cell sc (openGiven a m0.dmem) ((a.ps, proverStateBytes) :: openGiven a m0.dmem) m0 σ' bufs'.blocks st ∧
+      ProverStateAt st.data.dmem a.ps sponge' proof' openings' bufs' ∧
+      (Accepts a.program (some a.script) a.sponge a.trees →
+        match proveFrom keccakF1600 a.program (some a.script) (transcriptState a.sponge a.proof a.openings) a.trees with
+        | none => (reg st.data .rax).toNat % 256 = 1
+        | some ps' => (reg st.data .rax).toNat % 256 = 0 ∧ ProverAsm.Model.Transcript.Holds ps'.fs sponge' ∧ ps'.proof = proof' ∧ ps'.openings = openings')
 
 /-- **C10.12:pcsOpen, `pcs::open` to its return**: from its entry, over the opening and the drop of its own blocks.
 

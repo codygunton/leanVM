@@ -418,6 +418,22 @@ theorem Proc.kept {δ : Nat} (hR : R.rsp.toBitVec = fA 0 - BitVec.ofNat 64 δ) :
     exact lines_none (C := C) (i := i) (p := b.1) (by rw [e]; exact inRange_self (P.parts.pos _ hb))
   frame := P.frame
   image := P.image
+  result := by
+    have hr : reg (mxC (dxC G C W)) .rdi = BitVec.ofNat 64 0x102000 := rfl
+    have hn : ∀ {p : BitVec 64}, InRange (reg (mxC (dxC G C W)) .rdi) 296 p → 0x102000 ≤ p.toNat ∧ p.toNat < 0x102128 := fun h ↦ ProverAsm.Runtime.LibcWitness.rgN (A := 0x102000) (n := 296) h (by decide)
+    refine ⟨by rw [hr]; unfold NoWrap; decide, fun l hl i hi hx ↦ ?_, fun p hp ↦ ?_⟩
+    · have h1 := hn hx
+      obtain ⟨e, -, h2⟩ := P.hF.slot l (List.mem_append_right _ hl)
+      rw [e, ProverAsm.Witness.EntryLoaded.nat_add (by omega)] at h1
+      omega
+    · have h1 := hn hp
+      obtain ⟨o, h2, h3, h4, h5⟩ := P.ok (p := p) (.inl (by omega))
+      refine ⟨o.mapped, fun h ↦ by have := stk h; omega, o.own, fun b hb hx ↦ ?_, o.regs, fun h ↦ by have := P.img h; omega, fun h ↦ o.work (.inl h), fun h ↦ o.work (.inr h), h2⟩
+      rcases P.live.1 hb with hb | hb
+      · have := (P.blk ⟨b, hb, hx⟩).2
+        omega
+      · have := ProverAsm.Witness.WriterStart.live_at hb hx
+        omega
   apart := P.apart
   own := ⟨fun b hb ↦ P.live.2 (.inl hb), P.parts.lay.2.imp fun h ↦ h, fun b hb ↦ (P.frame (R := R)).live b (P.live.2 (.inl hb))⟩
 end

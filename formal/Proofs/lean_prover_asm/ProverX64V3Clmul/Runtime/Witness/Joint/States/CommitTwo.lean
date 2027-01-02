@@ -179,7 +179,7 @@ theorem Now.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.Sta
       · obtain rfl := List.mem_singleton.1 (show b ∈ [(aProof, 248)] from hb)
         exact t _ (by simp [takP])
     commitment := P.commitment
-    layoutAt := by rw [xf_eq]; exact ⟨layout_at H, l1, l2, l3⟩
+    layoutAt := by rw [xf_eq]; exact ⟨layout_at H, l1, l2, l3, height1⟩
     sides := fun d' hd ↦ by
       rw [xf_eq] at hd
       obtain ⟨h1, h2, h3⟩ := sides_at H V.honest (fun b hb ↦ by have := toB_at hb; unfold NoWrap; omega) hd
