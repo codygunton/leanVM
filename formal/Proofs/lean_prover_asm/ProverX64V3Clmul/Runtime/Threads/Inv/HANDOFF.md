@@ -357,6 +357,17 @@ x86 side:
    - **`ev_load63` (`Inv/ClassifyLoop.lean`, proved)**: `Classified.ev` at W 63 on `x64Cls`, idle to idle or gated,
      `LoopOk` carried by `loopOk_of`. Named premises: the generation mapped in the view (`hmap`; the no-step lemma
      for an unmapped load is owed) and `hnl` (from `LibOffInstr`).
+   - **`ev_join201` (proved)**: the join's `lock cmpxchg` at W 201, gated to take (`Sets` +1, `direct`, ¬Closed) or
+     gated (Q's locked disjunct). The table carries the join path's register facts (`JoinFact`: SF at 199, RAX not
+     closed at 200, RCX = RAX + 1 at 201). Added premise: the entry word is off the thread's private bytes (`hpe`).
+   - `LoopTh` now also binds the slot: `[rsp+8]` is the worker's number i with `L.tb i = tb`, and `[rsp+56] = 3 i`.
+     `Classified.own` at W 75/102 (`xchgb` at `[p+576] + 8 [rsp+56] + 16`) rests on that and on `RoAg` giving
+     `[p+576] = rv = L.wp` (a fact of `m0`, the memory at S0). OWED: the proof, and the bytes of slot i + 16 in
+     `x64Own`'s slot disjunct ((q - wp) / 24 = i).
+   - Next, by kind: a quiet step (e.g. W 57, the frame store; needs a one-step walk of it), a library call (the futex
+     at W 173; its callee's phase is `O`'s, read at the return place), `own` at 75/102, `rqOff`/`nowRo` on x86 (item
+     3; W touches no slot +0..15 but at the start: LOADS.md), the claims' rely over `ro`, then the start ghost (item
+     2, limit 700).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -401,7 +412,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 12,009 lines (after the two arms, `Cls.th`, `Cls.lean`, `ev_load63`); `EDGES.md`: 0 edges without an arm.
+`Inv/`: 12,099 lines (after the two arms, `Cls.th`, `Cls.lean`, `ev_load63`, `ev_join201`); `EDGES.md`: 0 edges
+without an arm.
 
 `Inv/`: 11,552 lines (after the guarded read-only bytes and `smv_x64`).
 

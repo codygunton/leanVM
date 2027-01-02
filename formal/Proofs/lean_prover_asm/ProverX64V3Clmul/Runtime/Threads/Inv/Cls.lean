@@ -93,7 +93,7 @@ end
 
 /-- **How the classification reads a place of the workers' loop** (`Inv/EDGES.md`'s `W`). -/
 inductive LK where
-  | start | idle | idleG | idle12 | gated | gatedT | take | exit | stopIS | none
+  | start | idle | idleG | idle12 | gated | gatedS | gatedA | gatedJ | gatedT | take | exit | stopIS | none
   deriving DecidableEq
 
 /-- **The loop's table**, by directive: a directive of no step reads as the instruction after it. -/
@@ -101,7 +101,8 @@ def lk (j : Nat) : LK :=
   if j ≤ 51 then .start else if j ≤ 53 then .idleG else if j ≤ 63 then .idle else if j ≤ 65 then .idleG
   else if j ≤ 103 then .idle else if j ≤ 105 then .idleG else if j = 106 then .gated else if j ≤ 146 then .none
   else if j ≤ 179 then .idle else if j ≤ 187 then .none else if j ≤ 190 then .idle12 else if j = 191 then .idle
-  else if j ≤ 193 then .idleG else if j ≤ 201 then .gated else if j = 202 then .gatedT else if j ≤ 204 then .take
+  else if j ≤ 193 then .idleG else if j ≤ 198 then .gated else if j = 199 then .gatedS else if j = 200 then .gatedA
+  else if j = 201 then .gatedJ else if j = 202 then .gatedT else if j ≤ 204 then .take
   else if j = 205 then .exit else if j = 206 then .idle12 else if j = 207 then .idle else if j ≤ 209 then .idleG
   else if j = 210 then .gated else if j ≤ 239 then .none else if j ≤ 251 then .start else if j ≤ 281 then .none
   else if j ≤ 283 then .stopIS else .none
@@ -119,6 +120,14 @@ def LoopOk (L : PoolLayout) (m0 : DataMem) (l : MachineState) : Prop :=
       WordAt m0 (L.p + BitVec.ofNat 64 poolWorkers + 8#64) 8 len ∧ n < len) ∧
     ∃ a c, WordAt l.data.dmem (rspOf l.data + 16#64) 8 a ∧ WordAt l.data.dmem (BitVec.ofNat 64 a) 8 c ∧ 2 < c
 
+/-- **What a place of the join path knows of its registers**: after the entry word's `test` (199) SF is its sign bit;
+past the `js` (200) it is not closed; at the `lock cmpxchg` (201) RCX is one more. -/
+def JoinFact : LK → MachineState → Prop
+  | .gatedS, l => l.data.status.sf = (reg l.data .rax).msb
+  | .gatedA, l => (reg l.data .rax).toNat < Gen.closedBit
+  | .gatedJ, l => (reg l.data .rax).toNat < Gen.closedBit ∧ reg l.data .rcx = reg l.data .rax + 1#64
+  | _, _ => True
+
 open Classical in
 /-- The phase at a place of the loop read as `k`, of the state `l`. -/
 noncomputable def loopPh (L : PoolLayout) (m0 : DataMem) : LK → MachineState → Option Ph
@@ -126,11 +135,11 @@ noncomputable def loopPh (L : PoolLayout) (m0 : DataMem) : LK → MachineState �
   | .none, _ => none
   | .stopIS, l => if reg l.data .r15 = rspOf l.data + 32#64 then
       (if LoopOk L m0 l then some .idle else none) else some .start
-  | k, l => if LoopOk L m0 l then
+  | k, l => if LoopOk L m0 l ∧ JoinFact k l then
       match k with
       | .idle | .idle12 => some .idle
       | .idleG => some (if reg l.data .r12 = reg l.data .r13 then .idle else .gated)
-      | .gated => some .gated
+      | .gated | .gatedS | .gatedA | .gatedJ => some .gated
       | .gatedT => some (if l.data.status.zf then .take else .gated)
       | .take => some .take
       | .exit => some .exit
@@ -142,16 +151,20 @@ and in `drain` (which saves it), and on the way from one to the other (190, 206)
 def loopRem : LK → MachineState → Nat
   | .idle, l | .stopIS, l => (reg l.data .r13).toNat
   | .idleG, l => (if reg l.data .r12 = reg l.data .r13 then reg l.data .r13 else reg l.data .r12).toNat
-  | .idle12, l | .gated, l | .gatedT, l | .take, l | .exit, l => (reg l.data .r12).toNat
+  | .idle12, l | .gated, l | .gatedS, l | .gatedA, l | .gatedJ, l | .gatedT, l | .take, l | .exit, l =>
+    (reg l.data .r12).toNat
   | _, _ => 0
 
 /-- **A state at a place of the loop is thread `tb`'s**: its loop frame (72 bytes at RSP) is in the stack of the
 layout's thread whose pointer is `tb`, and the word `[rsp+16]` points into its thread-locals (`CURRENT`). So the
-frame and `CURRENT` are its private bytes, which the view it reads agrees on (`SmAg`). -/
+frame and `CURRENT` are its private bytes, which the view it reads agrees on (`SmAg`). That thread is the worker
+whose number the frame holds (`[rsp+8]`, set at 35), and `[rsp+56]` is three times it (18: its slot's offset in words,
+which the park path's `xchgb` at 75 and 102 indexes). -/
 def LoopTh (L : PoolLayout) (tb : BitVec 64) (l : MachineState) : Prop :=
   ∃ i < L.T, L.tb i = tb ∧ (∀ q, InRange (rspOf l.data) 72 q → InRange (L.stack i).1 (L.stack i).2 q) ∧
-    ∀ a, WordAt l.data.dmem (rspOf l.data + 16#64) 8 a → ∀ q, InRange (BitVec.ofNat 64 a) 8 q →
-      InRange (L.tls i).1 (L.tls i).2 q
+    (∀ a, WordAt l.data.dmem (rspOf l.data + 16#64) 8 a → ∀ q, InRange (BitVec.ofNat 64 a) 8 q →
+      InRange (L.tls i).1 (L.tls i).2 q) ∧
+    WordAt l.data.dmem (rspOf l.data + 8#64) 8 i ∧ WordAt l.data.dmem (rspOf l.data + 56#64) 8 (3 * i)
 
 /-- A worker's slot in the array: the bytes of slot `i`'s handle. -/
 def SlotH (L : PoolLayout) (i : Nat) (x : BitVec 64) : Prop :=
