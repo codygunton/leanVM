@@ -192,7 +192,7 @@ theorem Body.swapVec [Kraken.Labels] {size : Nat} {tb tb' : BitVec 64 × Nat} {L
 allocation is refused. -/
 theorem Body.pushTerms {co : ProverAsm.Model.Bus.Leaves.Coord} {w x : E} {ts : Array ProverAsm.Model.Bus.Leaves.Term} {tb : BitVec 64 × Nat} {pub : Nat} (hj : ∃ calls, leafJobAllocs calls) (hl : pushTermsLabel ∈ balanceCallees) (hT : PushTermsAbort c.rt Sr)
     (hE : AtEntry c) (hb : Body c σ' lines (vb 48 tb ++ R') 8 st.data) (hS : Sr + 2576 ≤ c.S) (hh : co.height ≤ 1) (hpc : st.pc = Kraken.label! pushTermsLabel)
-    (hco : ∀ d, c.a.InputsAt c.m0 d → TCoordAt d (reg st.data .rdi) co) (hw : NoWrap (reg st.data .rdi) 32) (hsi : reg st.data .rsi = bf c.m0 272) (hdx : (reg st.data .rdx).toNat = pub) (hcx : reg st.data .rcx = bf c.m0 1392)
+    (hco : ∀ d, (∀ q, c.a.inputs q → d.get? q = c.m0.dmem.get? q) → TCoordAt d (reg st.data .rdi) co) (hw : NoWrap (reg st.data .rdi) 32) (hsi : reg st.data .rsi = bf c.m0 272) (hdx : (reg st.data .rdx).toNat = pub) (hcx : reg st.data .rcx = bf c.m0 1392)
     (hr8 : reg st.data .r8 = bf c.m0 2080) (ew : BytesAt st.data.dmem (bf c.m0 272) w.toBytes) (ex : BytesAt st.data.dmem (bf c.m0 2080) x.toBytes) (hpub : ∀ s ∈ co.publics, pub + s < 2 ^ 64) (hts : TermsAt st.data.dmem (bf c.m0 1392) tb.1 ts)
     (hcap : UsizeAt st.data.dmem (bf c.m0 1392) tb.2) (hfit : PushTermsFit co ts) (hs : Reaches s0 st) (hR : ∀ st', BalanceRefused k s0 st' → R st')
     (cont : ∀ σ'' (tb' : BitVec 64 × Nat) st2, st2.pc = retOf st.data → Body c σ'' lines (vb 48 tb' ++ R') 0 st2.data → Stay c [(1392, 1416), (2080, 2104)] ((balancePs c.m0, 288) :: R') st.data st2.data →
@@ -239,7 +239,7 @@ theorem Body.pushTerms {co : ProverAsm.Model.Bus.Leaves.Coord} {w x : E} {ts : A
   have hpre : PushTermsPre c.rt Sr σ' co w pub ts x tb.1 tb.2 c.a.inputs st.data ∧ PushTermsFit co ts := by
     unfold PushTermsPre
     simp only [hsi, hcx, hr8]
-    refine ⟨⟨hk.rule H (by decide) (by omega), hk.rtPre H (by decide) (by omega), hco _ (hE.call.inputs.stable _ fun q hq ↦ hb.inputs hE hq), hw, fun d hd ↦ hco d (hE.call.inputs.stable _ fun q hq ↦ (hd q hq).trans (hb.inputs hE hq)),
+    refine ⟨⟨hk.rule H (by decide) (by omega), hk.rtPre H (by decide) (by omega), hco _ fun q hq ↦ hb.inputs hE hq, hw, fun d hd ↦ hco d fun q hq ↦ (hd q hq).trans (hb.inputs hE hq),
       ew, hdx, hpub, hts, hcap, ?_, ex, t2, j2, ⟨⟨fun b hx ↦ ?_, ?_⟩, fun t ht ↦ ?_, hroAp⟩, fun q hq ↦ ?_⟩, hfit⟩
     · by_cases h0 : tb.2 = 0
       · exact .inl h0
