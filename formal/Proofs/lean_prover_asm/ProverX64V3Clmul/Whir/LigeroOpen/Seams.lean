@@ -7,10 +7,10 @@ public import ProverAsm.Commit.X64.Finish.Nodes
 /-!
 # `LigeroWitness::open` after the opened rows: the cuts between its parts
 
-Each part of the code goes from one of these cuts to the next: `c193` the groups of the queries are there, `c356` the local tree too, `c385` the queries sorted and each once, `c644` the rows' tokens, `c961` all tokens of the opening.
+Each part of the code goes from one of these cuts to the next: `c193` the groups of the queries are there, `c356` the local tree too, `c385` the queries sorted and each once, `c643` the rows' tokens, `c960` all tokens of the opening.
 
 Ghosts that stay from their cut on: `33` the capacity of the groups' list, `34` its buffer, `35` its length; `36` the local tree's buffer, `37` its count of nodes, `44` the count of its leaves; `38` the sorted queries' buffer, `39` their
-count; `40` the tokens' list, `41` its capacity, `42` its length; `45` the scalars of the result.
+count; `40` the tokens' list, `41` its capacity, `42` its length; `45` the scalars of the result; `46` the tree's nodes, `47` their count.
 -/
 
 namespace ProverX64V3Clmul.Whir.LigeroOpen
@@ -44,11 +44,11 @@ def c356 : Cut2 := L.cut 356 [(4, 176)] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22)
 def c385 : Cut2 := L.cut 385 [] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22), (.r15, .var 37), (.r13, .lit 16), (.rbx, .var 25), (.r14, .var 38), (.r8, .var 39)]
   (fw 80 (.var 27) :: fw 144 (.var 43) :: (WG ++ WM)) (ret := 405)
 
-def c644 : Cut2 := L.cut 644 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r14, .var 38), (.r9, .var 42)]
-  ([fw 376 (.var 41), fw 384 (.var 40), fw 16 (.var 37), fw 160 (.var 39), fw 144 (.var 43), fw 40 (.var 34), fw 248 (.var 33), fw 208 (.var 35), fw 88 (.var 36), fw 184 (.var 44), fw 48 (.var 25), fw 136 (.var 4), fw 152 (.var 28)] ++ WE)
+def c643 : Cut2 := L.cut 643 [(4, 176)] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r14, .var 38), (.r9, .var 42)]
+  ([⟨4, 128, 8, .var 46⟩, ⟨4, 136, 8, .var 47⟩, fw 376 (.var 41), fw 384 (.var 40), fw 16 (.var 37), fw 160 (.var 39), fw 144 (.var 43), fw 40 (.var 34), fw 248 (.var 33), fw 208 (.var 35), fw 88 (.var 36), fw 184 (.var 44), fw 48 (.var 25), fw 136 (.var 4), fw 152 (.var 28)] ++ WE) (aliases := [(.var 4, 4, 0)])
 
-def c961 : Cut2 := L.cut 961 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r14, .var 38), (.r15, .var 37)]
-  ([fw 96 (.var 41), fw 104 (.var 40), fw 112 (.var 42), fw 40 (.var 34), fw 248 (.var 33), fw 88 (.var 36)] ++ WE) (ret := 976)
+def c960 : Cut2 := L.cut 960 [] [] [] [(.rsp, .ptr 0 8), (.rbx, .var 25), (.r14, .var 38), (.r15, .var 37)]
+  ([fw 96 (.var 41), fw 104 (.var 40), fw 112 (.var 42), fw 40 (.var 34), fw 248 (.var 33), fw 88 (.var 36)] ++ WE) (ret := 975)
 
 /-! ## What the blocks hold -/
 
@@ -150,13 +150,15 @@ structure Tk [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVe
   g42 : g 42 = BitVec.ofNat 64 ts.length
 
 /-- **The rows' tokens**, one of each query, ascending. -/
-structure F644 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (ts : List (BitVec 64 × List UInt8)) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure F643 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (ts : List (BitVec 64 × List UInt8)) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Tk v ob gp gc lp (v.onceO qb) tp v.once.length ts g d where
   g39 : g 39 = BitVec.ofNat 64 v.once.length
+  g46 : g 46 = v.a.b.nodes
+  g47 : g 47 = BitVec.ofNat 64 (ProverAsm.Statement.Commit.cutNodes v.a.N (cutOf v.a.N) v.a.word).length
   toks : ts.map (·.2) = v.once.map fun q ↦ (v.a.word q).flatMap LeanVM.Parameters.K.toBytes
 
 /-- **All tokens**: from the last to the first they are the canonical opening. -/
-structure F961 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure F960 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Tk v ob gp gc lp (.any (qb, 8 * v.nq)) tp tc ts g d where
   some : ts ≠ [] ∧ ∀ t ∈ ts, 0 < t.2.length
   few : (ts.flatMap (·.2)).length < 2 ^ 51
