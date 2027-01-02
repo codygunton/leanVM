@@ -126,7 +126,7 @@ theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0
   have w26 : (g 26).toNat % 8 = 0 := by omega
   refine ⟨σ, bufs' (nG ly) (g 26) b.op, ⟨saved_rt _ hsv fun _ h ↦ h, hrt.1.1, hrt.1.2.1, hfr.mono fun a h ↦ ?_,
       fun a ho ↦ (hown a ho).elim .inl fun h ↦ .inr (h.imp id fun ⟨x, hx, hxa⟩ ↦ ⟨x, List.mem_cons_of_mem _ hx, hxa⟩),
-      hrt.1.2.2, hrt.2.2⟩, hd, hrt.2.1, hl2.1, fun x hx ↦ (hl2.2 x hx).symm.imp_right fun e ↦ ?_, fun x hx ↦ ?_, fun p ⟨x, hx, hp⟩ ↦ ?_, ?_, ?_, rfl, .inr ⟨rfl, rfl, rfl, rfl, hws 8 (by decide), keepB, ?_⟩⟩
+      hrt.1.2.2, hrt.2.2⟩, hd, hrt.2.1, hl2.1, fun x hx ↦ (hl2.2 x hx).symm.imp_right fun e ↦ ?_, fun x hx ↦ ?_, fun p ⟨x, hx, hp⟩ ↦ ?_, ?_, ?_, rfl, .inr ⟨rfl, rfl, rfl, rfl, hws 8 (by decide), keepB, ?_, rfl⟩⟩
   · rcases h with h | ⟨i, hi, rfl⟩ | h | (h | h) | h
     · exact .inr (.inl (I.frame_scratch hS h).1)
     · exact .inr (.inr (.inl ⟨_, List.mem_cons_self, inRange_add_lt (by omega) (by omega)⟩))

@@ -541,7 +541,7 @@ def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st :
 
 /-- `leave_groups`' return: the state is the model's `leaveGroups`, with the buffers `b'`, its blocks live. With no
 groups the code returns at once, `b' = b` and the state's bytes are the same; otherwise it writes the rows in a
-fresh block from `malloc`, frees `b`'s blocks and leaves `groups` and
+fresh block from `malloc` (of `64 * st.groups.size` scalars), frees `b`'s blocks and leaves `groups` and
 `spare` as two empty `Vec`s (their pointers dangle at `64`) and the same `ones`. Every live block but `b`'s kept, and no new one but `b'`'s; memory changed only in the state, `b`'s blocks, the
 runtime's memory and the stack; the hole left alone (`HoleKept`); the direction flag clear. The runtime does not own the state's 104 bytes: only its
 old blocks may be freed, and `free` may unmap them. -/
@@ -554,7 +554,8 @@ def LeaveGroupsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     b'.At m'.dmem (reg m .rdi) ∧ b'.op = b.op ∧
     (b' = b ∧ (∀ i < 104, m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∨
       b'.gcap = 0 ∧ b'.scap = 0 ∧ b'.gp = 64 ∧ b'.sp = 64 ∧ UsizeAt m'.dmem (off (reg m .rdi) 64) 0 ∧
-        (∀ i < 104, 72 ≤ i → m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap))
+        (∀ i < 104, 72 ≤ i → m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)) ∧ Fresh S σ σ' m m' b'.vp (24 * b'.vcap) ∧
+        b'.vcap = 64 * st.groups.size)
 
 /-- **`leave_groups`' contract**. It returns, or stops at a refused
 allocation of the rows (`AllocStop`); no check of the Rust fails. -/

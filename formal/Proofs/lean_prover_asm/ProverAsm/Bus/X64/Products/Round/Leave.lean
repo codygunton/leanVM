@@ -212,7 +212,7 @@ theorem leave_tree (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proof
   have inkp : ∀ b ∈ O ++ restBlocks g B P R L t more, b ∈ own ∧ b ∉ (L t).toLayerBufs.blocks := fun b hb ↦ ⟨hpermO.mem_iff.mpr (List.mem_append_right _ hb), fun hx ↦ hnd.2.2 b hx b hb rfl⟩
   -- The blocks of the new state: the old ones, or one that was none of the frame's.
   have hnew : ∀ b ∈ b'.blocks, ∀ q, InRange b.1 b.2 q → σ'.own q ∨ (st1.data.dmem.get? q).isNone ∨ InRegions (L t).toLayerBufs.blocks q := fun b hb q hq' ↦ by
-    rcases hcase with ⟨rfl, -⟩ | ⟨c1, c2, -, -, -, -, hfr⟩
+    rcases hcase with ⟨rfl, -⟩ | ⟨c1, c2, -, -, -, -, hfr, -⟩
     · exact .inr (.inr ⟨b, hb, hq'⟩)
     · obtain rfl : b = (b'.vp, 24 * b'.vcap) := by
         obtain ⟨hb, h0⟩ := List.mem_filter.mp hb
