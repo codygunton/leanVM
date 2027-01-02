@@ -34,9 +34,11 @@ set_option Elab.async false
 
 /-- **What slot `w` holds**: no vector (`v w = none`), or a vector at `p` with the bytes `a w`. -/
 def SlotIs (sl : BitVec 64) (v : Nat → Option (BitVec 64)) (a : Nat → Nat → UInt8) (d : DataMem) (w : Nat) : Prop :=
-  match v w with
-  | none => WordAt d (slotOf sl w + BitVec.ofNat 64 0) 8 (2 ^ 64 - 1) ∧ a w = fun _ ↦ 0
-  | some p => SlotVec (slotOf sl w) 64 d p (a w)
+  (v w = none ∧ WordAt d (slotOf sl w + BitVec.ofNat 64 0) 8 (2 ^ 64 - 1) ∧ a w = fun _ ↦ 0) ∨ ∃ p, v w = some p ∧ SlotVec (slotOf sl w) 64 d p (a w)
+
+/-- The vector of slot `w`, as its words say. -/
+def vecAt (sl : BitVec 64) (d : DataMem) (w : Nat) : Option (BitVec 64) :=
+  if wordOf d (slotOf sl w + BitVec.ofNat 64 0) 8 = 2 ^ 64 - 1 then none else some (BitVec.ofNat 64 (wordOf d (slotOf sl w + BitVec.ofNat 64 8) 8))
 
 /-- The vectors' blocks from slot `i` on, `n` slots. -/
 def vecsB (v : Nat → Option (BitVec 64)) : Nat → Nat → List Region
@@ -59,6 +61,24 @@ structure SliceEnd [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Nat
 end
 
 public section
+
+/-- A slot after its claims, as its words say. -/
+theorem slotK_is {sl : BitVec 64} {δ : Nat → Nat → UInt8} {a : Nat → Nat → UInt8} {w : Nat} {ks : List Claim} {d : DataMem} (ha : a w = accOf δ ks) (h : (slotK sl 64 δ).I w ks d) : SlotIs sl (vecAt sl d) a d w := by
+  unfold slotK at h
+  dsimp only at h
+  refine h.elim (fun ⟨e, h⟩ ↦ ?_) fun ⟨_, p, h⟩ ↦ ?_
+  · have hv : vecAt sl d w = none := ite_eq_left h.2
+    exact .inl ⟨hv, h, by rw [ha, e]; rfl⟩
+  · have hv : vecAt sl d w = some p := by
+      unfold vecAt
+      have h1 : ¬wordOf d (slotOf sl w + BitVec.ofNat 64 0) 8 = 2 ^ 64 - 1 := by rw [h.cap.2]; exact Nat.ne_of_lt (Nat.lt_of_le_of_lt (m := 100) (Nat.le_of_ble_eq_true rfl) (by decide))
+      rw [ite_eq_right h1, h.ptr.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    exact .inr ⟨p, hv, by rw [ha]; exact h⟩
+
+theorem slotK_blocks {sl : BitVec 64} {δ : Nat → Nat → UInt8} {w : Nat} {d : DataMem} : (slotK sl 64 δ).H w d = ((vecAt sl d w).map fun p ↦ (p, 196608)).toList := by
+  unfold slotK vecAt
+  dsimp only
+  split <;> rfl
 
 /-- The blocks of the slots, one slot after the other. -/
 theorem vecsB_eq {W : Nat → List Region} {v : Nat → Option (BitVec 64)} : ∀ (n i : Nat), (∀ w, i ≤ w → w < i + n → W w = ((v w).map fun p ↦ (p, 196608)).toList) → (List.range' i n).flatMap W = vecsB v i n
@@ -86,6 +106,7 @@ theorem SliceHead.at (he : OEntry c) (F : SliceFile c) (H : SliceHead c lines in
       cnt := by
         show BinOp.apply .shl .W64 (BinOp.apply .shr .W64 ((Sym.load 0 560 8).eval _) (BitVec.ofNat 64 8)) (reg st.data .r13) = _
         rw [l, H.r13, ProverX64V3Clmul.Trace.shr_apply hn64 8 (by decide), show (6#64 : BitVec 64) = BitVec.ofNat 64 6 from rfl, ProverX64V3Clmul.Trace.shl_apply _ 6 (by decide)]
+        exact congrArg (BitVec.ofNat 64) (by show 2 ^ 6 * (c.n / 2 ^ 8) = (c.n >>> 8) * 64; rw [Nat.shiftRight_eq_div_pow, Nat.mul_comm]; rfl)
       nLt := by show (c.n >>> 8) * 64 < 2 ^ 64; omega
       inv := R.headInv (sliceFit F) he F.free
       df := H.body.df
@@ -105,32 +126,17 @@ theorem SliceHead.dispatch (hp : Placed openCode k) (h1 : Placed ProverX64V3Clmu
   have hBf : ∀ q, sliceBf c sl q → Ours c ((sl, 128 * c.X.T) :: tabsBl c inP ptP Q) q := fun q hq ↦ .inr ⟨_, mem0, hq⟩
   -- What each slot holds.
   have hI := D.slots.after
-  let v : Nat → Option (BitVec 64) := fun w ↦ if wordOf s.data.dmem (slotOf sl w + BitVec.ofNat 64 0) 8 = 2 ^ 64 - 1 then none else some (BitVec.ofNat 64 (wordOf s.data.dmem (slotOf sl w + BitVec.ofNat 64 8) 8))
   let a : Nat → Nat → UInt8 := fun w ↦ accOf (sliceEnv c Q x.rs).delta (cs.filter (·.worker == w))
-  have hW : ∀ w, (sliceSl c Q sl x.rs).H w s.data.dmem = ((v w).map fun p ↦ (p, 196608)).toList := fun w ↦ by
-    show (if _ then _ else _) = _
-    simp only [v]
-    split <;> rfl
-  have hslots : ∀ w < c.X.T, SlotIs sl v a s.data.dmem w := fun w hw ↦ by
-    unfold SlotIs
-    rcases hI w hw with ⟨e, h⟩ | ⟨-, p, h⟩
-    · have hv : v w = none := ite_eq_left h.2
-      rw [hv]
-      exact ⟨h, by simp only [a]; rw [e]; rfl⟩
-    · have hv : v w = some p := by
-        simp only [v]
-        rw [h.cap.2, ite_eq_right (by decide), h.ptr.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      rw [hv]
-      exact h
+  have hslots : ∀ w < c.X.T, SlotIs sl (vecAt sl s.data.dmem) a s.data.dmem w := fun w hw ↦ slotK_is rfl (hI w hw)
   obtain ⟨R', K⟩ := D.run he (sliceFit F) F.free R (H.body.rsp.trans (of_eq c 0)) H.body.df hBf fun w _ ↦ by
-    rw [hW w]
-    cases v w with
+    rw [slotK_blocks]
+    cases vecAt sl s.data.dmem w with
     | none => exact ⟨fun _ h ↦ absurd h List.not_mem_nil, .nil⟩
     | some p => exact ⟨fun b hb ↦ by rw [List.mem_singleton.mp hb]; exact (by decide : 0 < 196608), List.pairwise_singleton ..⟩
-  have hsl : slotsB (sliceSl c Q sl x.rs) c.X.T s.data.dmem = vecsB v 0 c.X.T := by
+  have hsl : slotsB (sliceSl c Q sl x.rs) c.X.T s.data.dmem = vecsB (vecAt sl s.data.dmem) 0 c.X.T := by
     unfold slotsB
     rw [List.range_eq_range']
-    exact vecsB_eq _ _ fun w _ _ ↦ hW w
+    exact vecsB_eq _ _ fun w _ _ ↦ slotK_blocks
   rw [hsl] at R'
   have hsh : ∀ q, LineB c lines q ∨ c.X.W lines st.data.dmem q → c.X.Shared lines st.data.dmem q := fun q hq ↦ hq.elim (fun hq ↦ .inl (.inr (.inr hq))) fun hq ↦ .inl hq
   have hap := (List.pairwise_cons.mp R.blApart).1
@@ -145,7 +151,7 @@ theorem SliceHead.dispatch (hp : Placed openCode k) (h1 : Placed ProverX64V3Clmu
     · exact fun h ↦ R.stackX q (.inl h) (hsh q (.inr hq))
     · exact ours_stk he R (hBf q hq)
   have hb : ∀ b ∈ c.baseB inP ptP, b ∈ tabsBl c inP ptP Q := fun _ h ↦ List.mem_append_right _ h
-  refine ⟨D.pc, ⟨lines', σ', v, a, ?_⟩, Y.fit hb (by decide)⟩
+  refine ⟨D.pc, ⟨lines', σ', vecAt sl s.data.dmem, a, ?_⟩, Y.fit hb (by decide)⟩
   have hM := slice_model (Q := Q) he x.rs
   have hti : ProverAsm.Runtime.Tiles c.X.T 0 ((c.shape.n >>> 8) * 2 ^ c.shape.slotLog) cs := by rw [shape_slotLog, shape_n]; exact D.slots.tiles
   exact
@@ -157,7 +163,7 @@ theorem SliceHead.dispatch (hp : Placed openCode k) (h1 : Placed ProverX64V3Clmu
       own := ⟨Y.fw (by decide) H.own.1, Y.fw (by decide) H.own.2⟩
       caps := ⟨Y.fw (by decide) H.caps.1, Y.fw (by decide) H.caps.2.1⟩
       slots := hslots
-      sum := fun j hj ↦ slots_total hM (by have := he.facts.steps; omega) hti (by rw [shape_slotLog]; exact hj) }
+      sum := fun j hj ↦ slots_total hM (by rw [hrl]; show 8 ≤ c.P + 4; have := he.facts.steps; omega) hti (by rw [shape_slotLog]; exact hj) }
 
 end
 
