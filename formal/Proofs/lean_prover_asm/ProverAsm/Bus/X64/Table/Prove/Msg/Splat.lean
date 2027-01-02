@@ -258,7 +258,7 @@ theorem splat_turn (hij : SplatLoop i j src) (H : HomeC c) (hp : Placed tableCod
       exact cont st1 (all _ rfl st1 hl' k1 (s' bs hdisj) same) r1 (.inr ⟨by omega, hl'.2.2⟩)
 
 /-- **The loop.** -/
-theorem splat_loop (hij : SplatLoop i j src) (H : HomeC c) (hp : Placed tableCode k) {s q : BitVec 64} {bl : BitVec 64 × Nat} {m : MachineData} {s0 : MachineState} {R : MachineState → Prop}
+public theorem splat_loop (hij : SplatLoop i j src) (H : HomeC c) (hp : Placed tableCode k) {s q : BitVec 64} {bl : BitVec 64 × Nat} {m : MachineData} {s0 : MachineState} {R : MachineState → Prop}
     (hbl : bl ∈ bs ∧ bl.1 = s ∧ 32 * l.length ≤ bl.2) (hq : (q, 256 * l.length) ∈ own) (hq32 : q.toNat % 32 = 0) (hbs : ∀ b ∈ bs, b ∈ own ∧ b ≠ (q, 256 * l.length)) (hl : LinAt m.dmem s l)
     (hbp : reg m .rbp = rspOf c.m0 - 8#64) (hs : reg m src = s) (hax : reg m .rax = q)
     (cont : ∀ st', SplatAt c σ' lines own bs l q l.length m st'.data → Reaches s0 st' → st'.pc = Host.addrOf (k + j) → Eventually (step1 Host.exe) R st') :
