@@ -73,7 +73,7 @@ theorem keccakReturn_of {rt : Runtime} {S0 Sw off : Nat} {tb cell : BitVec 64} (
     (hopen : ∀ N X, 8520 + S0 ≤ N → X.tbs 0 = tb → X.cell = cell → X.off = off → OpenAbortSpec rt N X) : KeccakReturn rt S0 Sw tb cell off := by
   intro hB hO k hk S steps col c hS hb H
   have H' := H.atStack hS
-  have hn := proveNeeds_of hB hO hS hb H' rfl (layerAt_of hlayer hB hS hb H') (openAt_of hopen hS H')
+  have hn := proveNeeds_of hB hO hS hb H' rfl (layerAt_of hlayer hB hO hS hb H') (openAt_of hopen hS H')
   have hpc : Kraken.label! proveSym = Host.addrOf k := hk.label (j := 0) rfl
   have h := prove_ends (c := Rows.atStack c S0) hk H'.pre hn
   rw [← hpc] at h

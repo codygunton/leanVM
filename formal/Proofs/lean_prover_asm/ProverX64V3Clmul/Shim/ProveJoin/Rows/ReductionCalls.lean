@@ -101,8 +101,27 @@ theorem KeccakCall.readyAt (H : KeccakCall rt S tb cell off steps col c) {lines 
   obtain ⟨-, t2, t3⟩ := H.thread
   exact R.poolReady H.pre (by rw [t2, t3]; exact H.ready)
 
+/-- The offset words of the file's `tls_index` structures, at a state of the run: no code writes them. -/
+theorem KeccakCall.indexAt (H : KeccakCall rt S tb cell off steps col c) {lines : Nat → BitVec 64 × Nat} {bl : List TranscriptTier.Region} {pv : VecHdr} {σ : RtState} {sp : Sponge} {pf : List UInt8} {m : MachineData}
+    (R : RunT c lines bl sp pf pv σ m) : ∀ l ∈ proveImageAll.tls, WordAt m.dmem (addrOf l + 8#64) 8 0 := fun l hl ↦ (H.index l hl).of_agree fun i hi ↦ by
+  have hq : ProverAsm.Statement.Commit.X64.InRegions proveImageAll.fixed (addrOf l + 8#64 + BitVec.ofNat 64 i) := ⟨_, ProverAsm.Contract.Prove.EntryImage.tls_fixed hl, by
+    rw [show (8#64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Runtime.add_ofNat_add]
+    exact ProverAsm.Runtime.inRange_offset (show 8 + i < 16 by omega)⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := H.image.2 _ hq
+  refine R.frame.2.2.2.1 _ ?_
+  rintro (h | (((h | h | h) | h | h)) | (h | h) | h)
+  · exact h2 h
+  · exact h3 (by rw [← H.sizes.2]; exact h)
+  · exact h5 h
+  · exact h7 h
+  · exact h6 ⟨_, List.mem_append_left _ (List.mem_append_left _ h.choose_spec.1), h.choose_spec.2⟩
+  · exact h4 ⟨_, List.mem_cons_self .., h⟩
+  · exact h7 (.inr (.inr h))
+  · exact h6 ⟨_, List.mem_append_left _ (List.mem_append_left _ h.choose_spec.1), h.choose_spec.2⟩
+  · exact not_unm_of_isSome h1 h
+
 /-- **`prove_layer` at its calls**, from the whole layer's row. -/
-theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls rt S0 Sw tb cell off) (hS : keccakNeed S0 ≤ S) (hb : rt.budget = S0) (H : KeccakCall rt S tb cell off steps col c) : LayerAt c stageLayer := by
+theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hS : keccakNeed S0 ≤ S) (hb : rt.budget = S0) (H : KeccakCall rt S tb cell off steps col c) : LayerAt c stageLayer := by
   intro lines bl pv σ Rd cl pb wb tb' pdb sp pf m R hr hrdx hRd hlay hsz hpre himg
   obtain ⟨e1, e2, e3⟩ := H.shape
   have he := H.pre
@@ -119,6 +138,8 @@ theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls
     pre := by rw [hw]; exact hpre
     image := himg
     link := H.link
+    index := H.indexAt R
+    threads := fun i hi q hq ↦ H.threads i hi q hq
     step := ⟨by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq], hd⟩
     column := H.column
     point := s1
@@ -142,7 +163,7 @@ theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls
     thread := H.thread
     dtpoff := H.dtpoff
     atexit := H.atexit }
-  refine (layerReturn_contract hL hB hk (by show 108664 + S0 ≤ c.S; omega) hb hE).mono fun st ↦ Or.imp (fun h ↦ ⟨h.1, h.2.1, by have h := h.2.2; rw [hw] at h; exact h⟩) fun ⟨calls, ⟨ks, _, e⟩, h⟩ ↦
+  refine (layerReturn_contract hL hB hO hk (by show 108664 + S0 ≤ c.S; omega) hb hE).mono fun st ↦ Or.imp (fun h ↦ ⟨h.1, h.2.1, by have h := h.2.2; rw [hw] at h; exact h⟩) fun ⟨calls, ⟨ks, _, e⟩, h⟩ ↦
     stageStop_alloc layer_dtors (by rw [e]; exact aborts_codes fun _ ↦ aborts_allocs) h
 
 /-- **`open` at its call**, from its contract for callers with a stack of at least `8520` bytes more than the library's. -/

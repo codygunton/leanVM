@@ -44,8 +44,8 @@ def keccakNeed (S0 : Nat) : Nat := S0 + 122880
 - `column`: the column is the one that the build writes for the steps' inputs. With it each layer is the specification's;
 - `weights`: the output claim has a weight for each of the 1600 positions, by which the bounds checks hold;
 - `image`: the linked file's read-only objects are in memory, off all that the call writes;
-- `link`, `index`, `threads`, `vts`: these objects are where the link puts them, by which the constants are aligned; each `tls_index` of the file has the offset `0`; no word of a thread is one that the program only
-  reads; no vtable wraps around. The jobs' dispatches in `prove_layer` and `open` need them. `prove_execution` has them: its entry's image (`CallImage`), which its cuts keep (`ImageKept`);
+- `link`, `index`, `threads`: these objects are where the link puts them, by which the constants are aligned; each `tls_index` of the file has the offset `0`; no word of a thread is one that the program only
+  reads. The jobs' dispatches in `prove_layer` and `open` need them. `prove_execution` has them: its entry's image (`CallImage`), which its cuts keep (`ImageKept`);
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and the thread's `IN_TASK` is clear;
 - `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked;
 - `ground`: no challenge of a grind waits in the sponge. Each caller has it, and each layer asks it;
@@ -60,7 +60,6 @@ structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   link : LinkOk proveImageAll
   index : ∀ l ∈ proveImageAll.tls, WordAt c.m0.dmem (addrOf l + 8#64) 8 0
   threads : ∀ i < c.X.T, ∀ q, TlsByte ⟨c.X.tbs, off, c.lines⟩ i q → ¬ FixedByte q
-  vts : ∀ s ∈ proveImageAll.slots, NoWrap (addrOf s.1) 48
   ready : PoolReady c.σ c.X.T c.X.p c.X.wp cell ⟨c.X.tbs, off, c.lines⟩ c.m0.dmem
   inTask : c.X.it = tb + addrOf inTaskDtpoffLabel ∧ WordAt c.m0.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   thread : c.X.tbs 0 = tb ∧ c.X.cell = cell ∧ c.X.off = off
