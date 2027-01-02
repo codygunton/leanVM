@@ -1,9 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Loop
+public import Elf.X64.Sym.Cfg.Acc
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
-public import Elf.X64.Sym.Cfg.Acc
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Extend.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormSpecExtend
@@ -69,8 +69,7 @@ sym_walk wDone := run code (jumpTable code) cuts done.i done.S
 
 /-- **The return** from `done`: `SpecExtendPost`. -/
 theorem done_stepR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k)
-    (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
         (rtRel (σX σ0 b).own)) (hin : done.In Rd Wr g) :
@@ -171,7 +170,6 @@ theorem done_stepR {tr : MachineState → (MachineState → Prop) → Prop} {Rd 
     exact ⟨hP.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx)),
       fun i hi => hk _ ((hnb x (List.mem_append_left _ hx)).1 i hi), (hnb x (List.mem_append_left _ hx)).2.1⟩
 
-/-- **The return** from `done`: `SpecExtendPost`. -/
 theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
