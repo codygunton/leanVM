@@ -34,6 +34,12 @@ def unsplit (s : Sym) : Sym :=
     if r = r' then r else s
   | _ => s
 
+/-- **A network whose words are themselves**, where the code moved one of them through its halves. -/
+def flat : Sym → Sym
+  | .bin op w a b => unsplit (.bin op w (flat a) (flat b))
+  | .un op w a => .un op w (flat a)
+  | s => s
+
 /-- A word's XOR leaves, through halves. -/
 def leaves (w : Sym) : List Sym := (ops w).flatMap fun l => ops (unsplit l)
 
@@ -73,7 +79,7 @@ def shufOk (s : Sym) (k : Nat) (Y D : Nat → Sym) : Bool :=
   | some x =>
     (s == shufLaneSym tabV [x, x] 0 || s == shufLaneSym tabV [x, x] 1) &&
       match unsplit x with
-      | .bin .shr .W64 h (.lit 60) => sameNet h (net k ch Y D)
+      | .bin .shr .W64 h (.lit 60) => sameNet (flat h) (net k ch Y D)
       | _ => false
   | none => false
 
@@ -82,7 +88,7 @@ def foldOkL (ls : List Sym) (lv k : Nat) (Y D : Nat → Sym) : Bool :=
   match addSelf? ls with
   | none => false
   | some h =>
-    sameNet h (net k ch Y D) &&
+    sameNet (flat h) (net k ch Y D) &&
     match rm1 (.var lv) ls with
     | none => false
     | some l1 => match rm1 (.bin .add .W64 h h) l1 with
@@ -94,7 +100,7 @@ def foldOkL (ls : List Sym) (lv k : Nat) (Y D : Nat → Sym) : Bool :=
           | none => false
           | some sh => match rm1 sh l3 with
             | none => false
-            | some l4 => sameNet (foldXo l4) (xo (net k cl Y D) (net k ch Y D))
+            | some l4 => sameNet (flat (foldXo l4)) (xo (net k cl Y D) (net k ch Y D))
 
 /-- **A limb of the fold** (`foldOkL`). -/
 def foldOk (w : Sym) (lv k : Nat) (Y D : Nat → Sym) : Bool := foldOkL (leaves w) lv k Y D
@@ -168,6 +174,14 @@ theorem unsplit_eval (s : Sym) : (unsplit s).eval env = s.eval env := by
     · rfl
   · rfl
 
+theorem flat_eval : (s : Sym) → (flat s).eval env = s.eval env
+  | .bin op w a b => by
+    rw [flat, unsplit_eval]
+    simp only [Sym.eval, flat_eval a, flat_eval b]
+  | .un op w a => by simp only [flat, Sym.eval, flat_eval a]
+  | .lit _ | .reg _ | .var _ | .ptr _ _ | .label _ | .load _ _ _ | .loadx _ _ _ _ | .retAddr
+  | .vreg _ _ | .tern _ _ _ _ _ | .ite _ _ _ => by simp only [flat]
+
 theorem leaves_xsum (w : Sym) : xsum env (leaves w) = w.eval env := by
   rw [← ops_xsum w, leaves]
   generalize ops w = l
@@ -211,7 +225,7 @@ theorem shufOk_eval {s : Sym} {k : Nat} {Y D : Nat → Sym} (h : shufOk s k Y D 
     split at hx
     · rename_i hn hu
       have hxv : x.eval env = (net k ch Y D).eval env >>> 60 := by
-        rw [← unsplit_eval x, hu, ← sameNet_eval (env := env) hx]
+        rw [← unsplit_eval x, hu, ← sameNet_eval (env := env) hx, flat_eval]
         simp only [Sym.eval]
         exact shr64 _ (by decide)
       let m : BitVec 128 := BitVec.ofLanes .W128 .W64 (fun q => (vlaneAt [x, x] q.val).eval env) (by decide)
@@ -256,10 +270,11 @@ theorem foldOkL_eval {ls : List Sym} {lv k : Nat} {Y D : Nat → Sym} (h : foldO
               have hshv := shufOk_eval (env := env) hsh'
               have hl4 : l4 ≠ [] := by
                 rintro rfl
-                simp [sameNet, foldXo, terms] at h
+                simp [sameNet, foldXo, flat, terms] at h
               have hrest := sameNet_eval (env := env) h
-              rw [foldXo_eval l4 hl4] at hrest
+              rw [flat_eval, foldXo_eval l4 hl4] at hrest
               have hhv := sameNet_eval (env := env) hH
+              rw [flat_eval] at hhv
               have hz : xsum env l2 = (BinOp.apply .shl .W64 ((zS hh).eval env) (BitVec.ofNat 64 3)) ^^^ xsum env l3 := by
                 cases e : rm1 (.bin .shl .W64 (zS hh) (.lit 3)) l2 with
                 | some l3' =>

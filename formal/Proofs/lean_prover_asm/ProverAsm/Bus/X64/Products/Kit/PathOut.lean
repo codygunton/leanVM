@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.Kit.PathRo
 import ProverAsm.Bus.X64.Products.Kit.Stage
+import ProverAsm.Bus.X64.Products.Kit.RustHeap
 import ProverAsm.Bus.X64.Products.Keep
 import ProverAsm.Transcript.X64Tier.Common
 import ProverAsm.Runtime.X64.GotSlots
@@ -9,9 +10,9 @@ import ProverAsm.Runtime.Fragment
 import ProverAsm.Heavy
 
 /-!
-# A closure that writes a held block
+# A new block, and a closure that writes a held one
 
-`Path.out`: a closure whose outputs are places of the frame and parts of one block of the stretch. `out_pre`: what such a closure asks of its entry (`TaskPre`, `TaskData`).
+`Path.alloc`: a block from Rust's allocator. `Path.out`: a closure whose outputs are places of the frame and parts of one block of the stretch. `out_pre`: what such a closure asks of its entry (`TaskPre`, `TaskData`).
 -/
 
 namespace ProverAsm.Bus.X64.Products.Kit
@@ -155,8 +156,38 @@ theorem Path.out (H : Home') (hps : PsIn rw ps t) (hop : ∀ b ∈ openBlocks t.
   · exact cont st' ha.pc (P.after hk ha hL (fun _ h ↦ h) (fun b hb ↦ fil (P.mem hb) fun e ↦ hn (e ▸ hb)) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨pin b hb, fil (pin b hb) (pc b hb)⟩)) ha.frame ha.regs
       (fun b hb hne ↦ ha.blocks b (fil hb hne)) (fun q hq hn ↦ hsm c hcm q hq hn) hq.2.2.2 ha.reach
 
+/-- **`__rust_alloc(n, 8)`**: a refusal, or a block more. -/
+theorem Path.alloc (H : Home') (hps : PsIn rw ps t) (hal : RustAllocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (hop : ∀ b ∈ openBlocks t.heap, b ∈ σ.live) {n : Nat}
+    (P : Path' L hold h0 lines (depth m0 + 8) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Kraken.label! rustAllocLabel) (hdi : (reg st.data .rdi).toNat = n) (hsi : (reg st.data .rsi).toNat = 8) (hn : 0 < n) (hs : Reaches s0 st)
+    (cont : ∀ st' σ'' l2', (reg st'.data .rax = 0 ∧ l2' = l2 ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ l2' = (reg st'.data .rax, n) :: l2) → Path' L hold h0 lines (depth m0) l1 l2' σ'' pv sp bytes st'.data →
+      After m0 rw s0 st rustAllocLabel [] (l1 ++ pv.block 1 ++ l2) st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+  refine rust_alloc_step H hal hSr P.kept hpc hdi hsi hn hs fun st' σ'' own' hc hk ha ↦ ?_
+  have pin : ∀ b ∈ pv.block 1, b ∈ l1 ++ pv.block 1 ++ l2 := fun b hb ↦ List.mem_append_left _ (List.mem_append_right _ hb)
+  rcases hc with ⟨hx, rfl⟩ | ⟨hx, h8, rfl⟩
+  · exact cont st' σ'' l2 (.inl ⟨hx, rfl⟩) (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨pin b hb, pin b hb⟩)) ha
+  · refine cont st' σ'' _ (.inr ⟨hx, h8, rfl⟩) (P.after (hk.perm List.perm_middle) ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) (fun b hb ↦ ?_)
+      (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨List.mem_cons_of_mem _ (pin b hb), pin b hb⟩)) ha
+    exact (List.mem_append.mp (P.sub b hb)).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_cons_of_mem _ h)
+
+/-- **The stretch over writes to the frame and to the block `c`**, which it does not hold. -/
+theorem Path.wrote (H : Home') (hps : PsIn rw ps t) {f f' : Nat} {m m' : MachineData} (P : Path' L hold h0 lines f l1 l2 σ' pv sp bytes m) (hk : KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines (l1 ++ pv.block 1 ++ l2) m')
+    (hb : reg m' .rbp = reg m .rbp) (h13 : reg m' .r13 = reg m .r13) (hf : FrSame m0 L1 m.dmem m'.dmem) (hL : within L1 L = true) (hc : c ∈ l1 ++ l2) (hn : c ∉ hold)
+    (hs : ∀ q, ¬ scratchRet m0 S q → ¬ InRange c.1 c.2 q → m'.dmem.get? q = m.dmem.get? q) : Path' L hold h0 lines f' l1 l2 σ' pv sp bytes m' := by
+  have hcm : c ∈ l1 ++ pv.block 1 ++ l2 := (List.mem_append.mp hc).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _)
+  have pc : ∀ x ∈ pv.block 1, x ≠ c := fun x hx e ↦ by
+    have h1 := List.nodup_append.mp (own_nodup P.kept)
+    have h2 := List.nodup_append.mp h1.1
+    exact (List.mem_append.mp hc).elim (fun h ↦ h2.2.2 c h x hx e.symm) fun h ↦ h1.2.2 x (List.mem_append_right _ hx) c h e
+  have own : ∀ b ∈ l1 ++ pv.block 1 ++ l2, b ≠ c → ∀ q, InRange b.1 b.2 q → m'.dmem.get? q = m.dmem.get? q := fun b hb hne q hq ↦ hs q (P.kept.own_stk H hb hq) fun hx ↦ hne (own_eq P.kept hb hcm hq hx)
+  refine ⟨hk, hb.trans P.rbp, h13.trans P.r13, P.frame.into hf hL, P.sub, P.own.trans fun b hb q hq ↦ own b (P.mem hb) (fun e ↦ hn (e ▸ hb)) q hq, ?_⟩
+  refine ProverAsm.Bus.X64.Products.Frame.TranscriptIn.keep P.tr (fun q ⟨r, hr, hq⟩ ↦ ?_) (ProverAsm.Transcript.X64Tier.ProverStateAt.live P.tr.2)
+  rcases ps_blocks hps hr with hr | hr
+  · exact hs q (fun hx ↦ H.stk_blocks hx (inl_reg ⟨r, hr, hq⟩)) fun hx ↦ P.kept.own_rw H hcm hx ⟨r, hr, hq⟩
+  · exact own r (List.mem_append_left _ (List.mem_append_right _ hr)) (pc r hr) q hq
+
 end
 
+#guard_axioms Path.alloc
 #guard_axioms out_pre
 #guard_axioms Path.out
 
