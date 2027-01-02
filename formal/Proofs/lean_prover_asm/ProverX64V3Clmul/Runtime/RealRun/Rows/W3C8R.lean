@@ -72,7 +72,8 @@ def balanceCallK : List Premise := [
   .notChecked "BalanceCall.inputsGot" "no check yet",
   .notChecked "BalanceCall.vtablesOff" "no check yet",
   .notChecked "BalanceCall.bytecode" "no check yet",
-  .notChecked "BalanceCall.hole" "no check yet"]
+  .notChecked "BalanceCall.hole" "no check yet",
+  .notChecked "BalanceCall.rcOff" "no check yet"]
 
 /-- The `ProverState` at `prove_balance`'s entry: the eighth stack word. -/
 def balancePs (s : Stop) : BitVec 64 := BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 64) 8)
