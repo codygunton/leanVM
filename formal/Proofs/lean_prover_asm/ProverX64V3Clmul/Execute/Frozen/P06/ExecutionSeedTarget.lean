@@ -48,7 +48,7 @@ def executionSeed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Run
   SeedLinked fns → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off → SeedStacks startStack libcStack workerStack →
   -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them.
   (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
-    ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r rt libcStack e V →
+    ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → (r 0).data.fsBase = Host.tp → HrkCallsOn r rt libcStack e V →
     ∀ σ x R buf cap m, r i = ⟨m, Host.addrOf k⟩ → σ.tls 0 = tls → StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m → PathMaskAt m.dmem →
       ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨
         AllocationAbort (r j) ∨ RandomBytesEnd r V e i j)) ∧

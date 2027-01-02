@@ -64,6 +64,7 @@ open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites StartRefusedAt StartEnd
 structure StartMeets [Host] (rt : Runtime) (startStack L : Nat) (tls : BitVec 64) (x : Input) (V : Seen) (e : BitVec 64) (r : Nat → MachineState) (i : Nat) : Prop where
   place : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k ∧ (r i).pc = Host.addrOf k
   trace : Trace r
+  base : (r 0).data.fsBase = Host.tp
   calls : HrkCallsOn r rt L e V
   pre : ∃ σ R buf cap, σ.tls 0 = tls ∧ StartPreK rt startStack (StartWrites tls) tls σ x R buf cap (r i).data
   mask : PathMaskAt (r i).data.dmem
@@ -99,8 +100,8 @@ variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {st
 theorem StartMeets.goes {x : Input} {V : Seen} {e : BitVec 64} {r : Nat → MachineState} {i : Nat} (h : StartMeets rt startStack L tls x V e r i) (hRC : RuntimeContracts rt L Sw tls cell off) (hG : GetenvDbgProfSpec rt L)
     (hF : SeedLinked fns) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) (hS : SeedStacks startStack L Sw) :
     ∃ σ j, i ≤ j ∧ ((r j).pc = retOf (r i).data ∧ rspOf (r j).data = rspOf (r i).data + 8#64 ∧ StartPostTables rt startStack σ x (r i).data (r j).data ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
-  obtain ⟨⟨k, hk, hpc⟩, ht, hL, ⟨σ, R, buf, cap, h1, h2⟩, h3⟩ := h
-  exact ⟨σ, (p06_seedFixed hRC hG hF hdk hS).1 k hk r i V e ht hL σ x R buf cap (r i).data (by rw [← hpc]) h1 h2 h3⟩
+  obtain ⟨⟨k, hk, hpc⟩, ht, hb, hL, ⟨σ, R, buf, cap, h1, h2⟩, h3⟩ := h
+  exact ⟨σ, (p06_seedFixed hRC hG hF hdk hS).1 k hk r i V e ht hb hL σ x R buf cap (r i).data (by rw [← hpc]) h1 h2 h3⟩
 
 /-- **The second clause gives its conclusion at this state**: the interpreter's call, of which the first facts stand here, or an end with a name. -/
 theorem OnceMeets.goes {x : Input} {p : ProverAsm.Model.Shim.Program} {c : ExecOnce.Call} {seg : Bool} {w : RunStart} {st : MachineState} (h : OnceMeets rt L tls cell off kl x p c seg w st) (hRC : RuntimeContracts rt L Sw tls cell off)
@@ -128,7 +129,7 @@ theorem start_at_prove (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.Lea
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace hr hbase h0
   obtain ⟨ks, hks⟩ : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k :=
     hl (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) (a := ProverAsm.Statement.X64.proveFns) rfl, List.mem_of_getElem? (i := 8) rfl⟩)
-  refine ⟨i, ⟨ks, hks, by rw [hi]; exact hks.label (j := 0) rfl⟩, hr, hL, ⟨b.σ₀, R, b.buf, b.cap, I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls, by rw [hi]; exact startPre_fixed hpre⟩, by
+  refine ⟨i, ⟨ks, hks, by rw [hi]; exact hks.label (j := 0) rfl⟩, hr, hbase, hL, ⟨b.σ₀, R, b.buf, b.cap, I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls, by rw [hi]; exact startPre_fixed hpre⟩, by
     rw [hi]; exact ProverX64V3Clmul.Shim.StartK.pathMask_start I.image (ProverX64V3Clmul.Shim.StartK.pathMaskImage_iff.2 hmask) hat⟩
 
 /-- **One execution of the prover from its entry comes to a call of `execute_once`** (`OwnOnce`); or in the place of it to a `BeforeOnce`.
