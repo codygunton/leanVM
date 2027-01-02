@@ -51,7 +51,7 @@ theorem base_reg (hA : AtO (pa rt S σ m gv r0) k 6 [1] (arm t) (blF h) (HdF h p
   rw [← hbase, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   exact hA.fixed.regs .rdx
 
-/-- **The arms of `Col` and `Scaled`**, for a coefficient `cs` that the arm adds to. -/
+/-- What `Array.modify` changes. -/
 theorem modify_ok {cs : Array E} {i : Nat} {u : E → E} : (cs.modify i u).size = cs.size ∧ (∀ j (h1 : j < cs.size) (h2 : j < (cs.modify i u).size), j ≠ i → (cs.modify i u)[j] = cs[j]) ∧
     ∀ (h1 : i < cs.size) (h2 : i < (cs.modify i u).size), (cs.modify i u)[i] = u cs[i] := by
   refine ⟨Array.size_modify .., fun j h1 h2 hj ↦ ?_, fun h1 h2 ↦ ?_⟩
@@ -158,7 +158,7 @@ theorem app_step {q : Nat × Nat × E} (hp : Placed code k) (C : (pa rt S σ m (
   generalize gOf σA (app.envAt k g st.data) = g1 at hB hg hne
   have r6 : (appO.regions g1)[6]? = some (off (g 40) (40 * L), 40) := congrArg (fun a ↦ some (a, 40)) hg
   have b6 : (appO.envAt k g1 st.data).base 6 = off (g 40) (40 * L) := Env.base_eq r6
-  have hB2 := AtO.ali hB [(ple, 6, 0)] fun q hq ↦ by
+  have hB2 : AtO (pa rt S σ m (vblk pp 40 cap ++ vblk h.cp 24 h.n) r0) k 6 [1] appA (blF h) (fun _ _ ↦ True) g1 st := AtO.ali hB [(ple, 6, 0)] fun q hq ↦ by
     obtain rfl := List.mem_singleton.mp hq
     have e1 := place_eval (env := appO.envAt k g1 st.data) (s := 4) (bs := .var 40) (x := .var 33) (b := g 40) (i := L) (((hne 33 (by decide)).trans H.len).trans (by rw [hL])) (hne 40 (by decide))
     rw [show (1 + 4) * 8 * L = 40 * L by omega] at e1
@@ -178,7 +178,8 @@ theorem app_step {q : Nat × Nat × E} (hp : Placed code k) (C : (pa rt S σ m (
       rwa [show x.eval (appA.envAt k g1 st.data) = _ from he, ofNat_toNat_lt hv] at this
   have hnew : PrAt st1.data.dmem (off (g 40) (40 * L)) q := by
     have h0 := wd (o := 0) (.head _) (by decide) N1.a.1 N1.a.2
-    refine ⟨Push.at0 h0, wd (o := 8) (.tail _ (.head _)) (by decide) N1.b.1 N1.b.2, usize_e fun l hl ↦ ?_⟩
+    rw [show ∀ a : BitVec 64, off a 0 = a from BitVec.add_zero] at h0
+    refine ⟨h0, wd (o := 8) (.tail _ (.head _)) (by decide) N1.b.1 N1.b.2, usize_e fun l hl ↦ ?_⟩
     rw [off_off]
     interval_cases l
     · exact wd (o := 16) (.tail _ (.tail _ (.head _))) (by decide) (N1.c 0 (by decide)) (limbW_lt _ _)
@@ -195,7 +196,9 @@ theorem app_step {q : Nat × Nat × E} (hp : Placed code k) (C : (pa rt S σ m (
       cases hbb
       exact .inl ⟨_, List.mem_singleton_self _, (NativeRustcX64.Sym.inRange_iff (hB.wf.noWrap 6 _ _ r6)).mpr (by simp only at h1 h2; omega)⟩
     · obtain rfl := List.mem_singleton.mp hq
-      have hr1 := (regs_at hB).2.1
+      have hr1 : (appO.regions g1)[1]? = some (reg m .rcx, 72) := by
+        show some (g1 Reg64.rcx.idx, 72) = _
+        rw [show g1 Reg64.rcx.idx = reg m .rcx from hB.fixed.regs .rcx]
       have hbb : (appO.regions g1)[1]? = some (b, sz') := hbb
       have e := hbb.symm.trans hr1
       cases e
@@ -353,7 +356,7 @@ theorem prod_arm {i j : Nat} {v : K} (F : Fy (pa rt S σ m (vblk pp 40 cap ++ vb
       (Pc := fun c ↦ c = max (2 * (BitVec.ofNat 64 (g 30).toNat).toNat) 4)
       (bl' := fun g ↦ (g 40, 40 * (g 30).toNat) :: vblk h.cp 24 h.n) (P' := GrewF h f (i - base, j - base, w * ofK v) (g 30).toNat)
       (Pre := fun σ' m' ↦ GrowOnePreFor 40 rt Sc σ' ⟨BitVec.ofNat 64 (g 30).toNat, g 40⟩ m')
-      C hA hm hpc (fun σ' ↦ hgr σ' _ ?_) okG ckG hSc (by decide) hrdi (by rw [b1]; rfl)
+      C hA hm hpc (fun σ' ↦ hgr σ' _ ?_) okG ckG hSc (by decide) hrdi (by rw [b1])
       (fun q ↦ ?_) (g 30).isLt (fun c h ↦ by omega) hmine .rfl
       (fun q hq ↦ (inRegions_nil hq).elim) (fun σ' H' hrt hsp ↦ ?_)
       (fun d2 ↦ rfl) fun d2 d hcp hsz hal hby hrs ↦ ?_) fun st2 h' ↦ h'.elim (fun ⟨g', hB⟩ ↦ grown_step hp C H.hd hfl hB) fun h' ↦ .done _ (.inr h')
