@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 
 From directive 3089 on the three levels' nine `Vec`s are in the iterators at `288`, `376` and `480`. For each side its three go to the tree's `Leaves` at `1392 + 96 s`, with a `Vec` of its ranges of ones.
 
-- `Tr l X`: what all cuts to 3359 have. The trees of the sides below `l` are made, with the ranges in the buffers `O`; the blocks `X` are held too.
+- `Tr l X`: what all cuts to 3359 have. `ends` are the ends of the three iterators over the levels' `Vec`s. The trees of the sides below `l` are made, with the ranges in the buffers `O`; the blocks `X` are held too.
 - `acc l j`: the ranges that the first `j` `LeafBlock`s give to side `l`. Sorted they are the side's ranges of ones (`ones_sorted`).
 -/
 
@@ -86,6 +86,7 @@ structure Tr [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) 
   ptrs : ∀ k < 3, ∀ i < 3, PtrOk (V k i)
   ones : ∀ i < l, ((onesM c.a s i).length ≤ (O i).2 ∧ RangesAt m.dmem (O i).1 (onesM c.a s i)) ∧ (O i).2 < 2 ^ 63 ∧ PtrOk (O i).1
   done : ∀ i < l, TreeW c V s O i m
+  ends : FW c m 280 3 ∧ FW c m 368 3 ∧ FW c m 472 3
 
 end
 
@@ -212,7 +213,8 @@ theorem Tr.step (hE : AtEntry c) (h : Tr c F B V G ts s sp O l X σ' lines m) (h
   have rd : ∀ {y}, y ∈ ownT c F B V G ts s O l → y ∈ psRegion c :: ownT c F B V G ts s O l := List.mem_cons_of_mem _
   refine ⟨base_keep hE h.base ((own_app (F := F) X').symm ▸ hb') hs (by decide) List.mem_cons_self fun b hb ↦ rd (heap_ownT hb), blocksOk_keep hE h.base.body hb' h.blocks hs (by decide) fun b hb ↦ rd (B_ownT hb),
     groupsOk_keep h.groups hs (by decide) fun b hb ↦ rd (G_ownT hb), tasksOk_keep h.tasks hs (by decide) fun b hb ↦ rd (ts_ownT hb), hs.fw h.nBlocks (by decide) (by omega), hs.fw h.stop (by decide) (by omega),
-    hs.fw h.bytes (by decide) (by omega), hs.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, h.ptrs, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+    hs.fw h.bytes (by decide) (by omega), hs.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, h.ptrs, fun i hi ↦ ?_, fun i hi ↦ ?_,
+    ⟨hs.fw h.ends.1 (by decide) (by omega), hs.fw h.ends.2.1 (by decide) (by omega), hs.fw h.ends.2.2 (by decide) (by omega)⟩⟩
   · obtain ⟨g1, g2, g3⟩ := h.iters k hk i hi
     have ho : 288 ≤ itOff k ∧ itOff k ≤ 480 := by unfold itOff; split <;> omega
     have cl : ∀ o, itOff k ≤ o → o < itOff k + 72 → clear scanL o = true := fun o h1 h2 ↦ by

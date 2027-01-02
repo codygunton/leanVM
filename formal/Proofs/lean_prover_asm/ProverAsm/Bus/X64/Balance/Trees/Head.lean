@@ -56,7 +56,7 @@ def AtEnd [Host] (k : Nat) (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (t
 
 def W0 : Prop := ∃ S0, run code jtT [3147] q0.i q0.S = some [⟨[], S0, .at 3147⟩] ∧
   lfOk [] 0 q0 8 [(0, 280, 584)] [(.rdx, .lit 0), (.r10, .ptr 0 296), (.rsi, va 27)]
-    ((List.range 3).flatMap fun k ↦ (List.range 3).flatMap fun i ↦ (List.range 3).map fun j ↦ (itOff k + 24 * i + 8 * j, va (9 * k + 3 * i + j))) S0 = true
+    (((List.range 3).flatMap fun k ↦ (List.range 3).flatMap fun i ↦ (List.range 3).map fun j ↦ (itOff k + 24 * i + 8 * j, va (9 * k + 3 * i + j))) ++ [(280, .lit 3), (368, .lit 3), (472, .lit 3)]) S0 = true
 
 /-- The test of a capacity against the niche of `None`. -/
 def cNone (i : Nat) : SBool := .cmp .eq .W64 (va i) (.lit 18446744073709551615)
@@ -151,7 +151,7 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
     have hst : Stay c [(272, 576)] (psRegion c :: (ownT c F B V G ts s O 0 ++ [])) st.data st1.data := K.stay0 hE b (fun y hy ↦ List.mem_cons.mp hy) rfl rfl
     have rd : ∀ {y}, y ∈ ownT c F B V G ts s O 0 → y ∈ psRegion c :: (ownT c F B V G ts s O 0 ++ []) := fun h ↦ List.mem_cons_of_mem _ (List.mem_append_left _ h)
     have hwd : ∀ n < 3, ∀ i < 3, ∀ j < 3, FW c st1.data (itOff n + 24 * i + 8 * j) (vs.getD (9 * n + 3 * i + j) 0).toNat := fun n hk i hi j hj ↦
-      mem_of_allOf hws (a := (itOff n + 24 * i + 8 * j, va (9 * n + 3 * i + j))) (List.mem_flatMap.mpr ⟨n, List.mem_range.mpr hk, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩⟩) |> fun h ↦ by
+      mem_of_allOf hws (a := (itOff n + 24 * i + 8 * j, va (9 * n + 3 * i + j))) (List.mem_append_left _ (List.mem_flatMap.mpr ⟨n, List.mem_range.mpr hk, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩⟩)) |> fun h ↦ by
         have gv : (Sym.var (40 + (9 * n + 3 * i + j))).eval (q0.envAt k (gh c.m0 ([] ++ []) vs) st.data) = vs.getD (9 * n + 3 * i + j) 0 := by
           show gh c.m0 ([] ++ []) vs (40 + (9 * n + 3 * i + j)) = _
           unfold gh
@@ -162,7 +162,7 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
     refine ⟨⟨⟨σ', ?_⟩, .inl ⟨by decide, hl1.2.2, r1, r2, r3⟩⟩, hr.trans hr1⟩
     refine ⟨?_, blocksOk_keep hE b hb1 h.blocks hst rfl fun y hy ↦ rd (B_ownT hy), groupsOk_keep h.groups hst rfl fun y hy ↦ rd (G_ownT hy), tasksOk_keep h.tasks hst rfl fun y hy ↦ rd (ts_ownT hy),
       hst.fw h.nBlocks (by decide) (by omega), hst.fw h.stop (by decide) (by omega), hst.fw h.bytes (by decide) (by omega), hst.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
-      fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
+      fun i hi ↦ absurd hi (Nat.not_lt_zero _), ⟨mem_of_allOf hws (a := (280, .lit 3)) (List.mem_append_right _ (by simp)), mem_of_allOf hws (a := (368, .lit 3)) (List.mem_append_right _ (by simp)), mem_of_allOf hws (a := (472, .lit 3)) (List.mem_append_right _ (by simp))⟩⟩
     · exact base_keep hE h.base (by rw [own_app]; exact hb1) hst (by decide) List.mem_cons_self fun y hy ↦ rd (heap_ownT hy)
     · obtain ⟨e1, e2, e3⟩ := hv k hk i hi
       have w0 := hwd k hk i hi 0 (by decide)

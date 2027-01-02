@@ -202,7 +202,7 @@ theorem tree_step (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h :
     have tr : Tr c F B V G ts s sp (putO O l b) (l + 1) [] σ' lines st1.data := by
       refine ⟨base_keep hE h.base (by rw [List.append_nil]; exact hbd) hst hclr' List.mem_cons_self fun y hy ↦ rd (heap_ownT hy), blocksOk_keep hE h.body K.body h.blocks hst hclr fun y hy ↦ rd (B_ownT hy),
         groupsOk_keep h.groups hst hclr fun y hy ↦ rd (G_ownT hy), tasksOk_keep h.tasks hst hclr fun y hy ↦ rd (ts_ownT hy), fw h.nBlocks (by omega) (by omega), fw h.stop (by omega) (by omega), fw h.bytes (by omega) (by omega), fw h.first (by omega) (by omega),
-        fun n hn i hi ↦ ?_, fun n hn i hi ↦ slotsAt_keep (h.slots n hn i hi) (hst.held (.inr ⟨_, rd (lev_ownT hn hi), rfl, Nat.mul_le_mul_left _ siz_capT⟩)), h.ptrs, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+        fun n hn i hi ↦ ?_, fun n hn i hi ↦ slotsAt_keep (h.slots n hn i hi) (hst.held (.inr ⟨_, rd (lev_ownT hn hi), rfl, Nat.mul_le_mul_left _ siz_capT⟩)), h.ptrs, fun i hi ↦ ?_, fun i hi ↦ ?_, ⟨fw h.ends.1 (by omega) (by omega), fw h.ends.2.1 (by omega) (by omega), fw h.ends.2.2 (by omega) (by omega)⟩⟩
       · obtain ⟨g1, g2, g3⟩ := h.iters n hn i hi
         have ho : itOff n ≤ 480 := by unfold itOff; split <;> omega
         exact ⟨fw g1 (by omega) (by omega), fw g2 (by omega) (by omega), fw g3 (by omega) (by omega)⟩
