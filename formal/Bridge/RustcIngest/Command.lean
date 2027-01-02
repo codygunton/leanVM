@@ -86,11 +86,24 @@ def elaborateFile (files recorded : Array File) (path missing : String) : Comman
   let some (_, source) := files.find? (·.1 == path) | throwError missing
   elaborateSource path source
 
+/-- What the module `path` of `elaborateModule` records of the generated `files`: a function's `Names` the
+function's other modules, a scheme's program its `Offsets` and `Labels` and the root module. -/
+def recordFor (ns path : String) (files : Array File) : Array File :=
+  let pieces := path.splitOn "/"
+  let stem := (path.dropEnd ".lean".length).toString
+  if pieces.length ≥ 5 && pieces.getLast? == some "Names.lean" then files.filter (·.1 != path)
+  else if pieces.length == 3 && files.any (·.1 == s!"{stem}/Offsets.lean") then
+    files.filter fun (p, _) => p == s!"{stem}/Offsets.lean" || p == s!"{stem}/Labels.lean" || p == s!"{ns}/Code.lean"
+  else #[]
+
 /-- The assembly `asm` and optional naming and alignment files are package-relative,
-Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`. -/
+Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`, unless an imported
+module recorded the module's source (`recordFor`). -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String)
     (zeroAlignsFile : Option String := none) : CommandElabM Unit := do
+  if let some source ← recordedSource? path then
+    return ← elaborateSource path source
   let zeroAligns ← match zeroAlignsFile with
     | some file => do
       let text ← IO.FS.readFile (← packageFile file)
@@ -103,9 +116,8 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     | some file => readNames (← packageFile file)
     | none => pure {}
   let files ← filesForModule arch (← getEnv) names inputs path
-  let some (_, source) := files.find? (fun file => file.1 == path)
-    | throwError "the assembly does not produce module {path}; run {wrappersScript schemes}"
-  elaborateSource path source
+  elaborateFile files (recordFor ns path files) path
+    s!"the assembly does not produce module {path}; run {wrappersScript schemes}"
 
 /-- Ingest one function from the package-relative assembly `asm`, with the zero-padding alignment table `aligns`,
 directly into the current module: all its modules, or with `part` only the one named `part` of the function split
