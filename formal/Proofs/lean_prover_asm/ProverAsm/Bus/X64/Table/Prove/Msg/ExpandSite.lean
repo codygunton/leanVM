@@ -2,9 +2,9 @@ module
 
 public import ProverAsm.Bus.X64.Table.Prove.Msg.Swept
 public import ProverAsm.Runtime.ClaimAlloc
-import ProverAsm.Bus.X64.Table.Prove.DispStep
-import ProverAsm.Bus.X64.Table.Prove.Msg.Env
-import ProverAsm.Bus.X64.Table.Prove.Disp.ExpandOk
+public import ProverAsm.Bus.X64.Table.Prove.DispStep
+public import ProverAsm.Bus.X64.Table.Prove.Msg.Env
+public import ProverAsm.Bus.X64.Table.Prove.Disp.ExpandOk
 import ProverAsm.Bus.X64.Table.Jobs.ExpClaims
 import ProverAsm.Bus.X64.Table.Jobs.Share
 import ProverAsm.Runtime.X64.Reach
@@ -46,14 +46,14 @@ section
 variable [Host] {c : TCall} {k r i Sd : Nat} {g q v s : BitVec 64} {rs : List (BitVec 64)} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {P : Ptrs} {d : Driver} {sp : Sponge} {bytes : List UInt8} {pv : VecHdr} {m : MachineData}
 
 /-- A byte of a region that is apart from the GOT slots. -/
-theorem got_point {a x : BitVec 64} {n : Nat} (h : GotApart a n) (hx : InRange a n x) : GotApart x 1 := fun l hl j hj hy ↦ h l hl j hj (by rw [task_byte hy]; exact hx)
+public theorem got_point {a x : BitVec 64} {n : Nat} (h : GotApart a n) (hx : InRange a n x) : GotApart x 1 := fun l hl j hj hy ↦ h l hl j hj (by rw [task_byte hy]; exact hx)
 
 section
 variable (he : Entry c) (H : HomeC c) (h : Busy c r i g q rs v s σ' lines P d sp bytes pv m)
 include H h
 
 /-- The two blocks that the claims write, and that no other held block is one of them. -/
-theorem made_blocks : (v, 384 * sideOf c r i d) ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ∧ (s, slotBytes * c.T) ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ∧
+public theorem made_blocks : (v, 384 * sideOf c r i d) ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ∧ (s, slotBytes * c.T) ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ∧
     (v, 384 * sideOf c r i d) ≠ (s, slotBytes * c.T) ∧
     ∀ b ∈ ownE c i g q rs [] P d pv, b ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ∧ b ≠ (v, 384 * sideOf c r i d) ∧ b ≠ (s, slotBytes * c.T) := by
   have hn := own_nodup (h.keptC H)
@@ -63,7 +63,7 @@ theorem made_blocks : (v, 384 * sideOf c r i d) ∈ ownE c i g q rs [(v, 384 * s
   exact ⟨hp.mem_iff.mpr (.tail _ (.head _)), hp.mem_iff.mpr (.head _), fun e ↦ n1 (e ▸ .head _), fun b hb ↦ ⟨hp.mem_iff.mpr (.tail _ (.tail _ hb)), fun e ↦ n3 (e ▸ hb), fun e ↦ n1 (.tail _ (e ▸ hb))⟩⟩
 
 /-- A byte that the claims write is in one of two blocks. -/
-theorem made_reg {x : BitVec 64} (hx : Made (jobX c r i g q rs v s P d) x) : ∃ b ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv, InRange b.1 b.2 x ∧ (b = (v, 384 * sideOf c r i d) ∨ b = (s, slotBytes * c.T)) := by
+public theorem made_reg {x : BitVec 64} (hx : Made (jobX c r i g q rs v s P d) x) : ∃ b ∈ ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv, InRange b.1 b.2 x ∧ (b = (v, 384 * sideOf c r i d) ∨ b = (s, slotBytes * c.T)) := by
   obtain ⟨b1, b2, -⟩ := made_blocks H h
   rcases hx with hx | hx
   · exact ⟨_, b2, hx, .inr rfl⟩
@@ -72,7 +72,7 @@ theorem made_reg {x : BitVec 64} (hx : Made (jobX c r i g q rs v s P d) x) : ∃
 include he
 
 /-- **A byte of the job** is one that a claim may use, none of a GOT slot, and not `IN_TASK`. -/
-theorem j_byte (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) {x : BitVec 64} (hx : jobJ (jobX c r i g q rs v s P d) x) :
+public theorem j_byte (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) {x : BitVec 64} (hx : jobJ (jobX c r i g q rs v s P d) x) :
     JobByte expandSite σ' c.T c.pool c.wp c.cell { c.sc with lines := lines } (topOf c.m0 (clr (itOf c) m)) (gf c.m0 0) Sd lines σ' m x ∧ GotApart x 1 ∧ x ≠ itOf c := by
   have hk := h.keptC H
   have ts := taskStep_clr h.some
@@ -113,7 +113,7 @@ theorem j_byte (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) {x : BitVec 64} (
     exact ⟨RoAt.job_byte H hk (he.ro.sub hm) (he.off_shared fun u hu ↦ inputs_sub (hm u hu)) (fun u hu ↦ List.mem_singleton.mp hu ▸ hg') hS (by decide) ts ⟨t, .head _, hx⟩, got_point hg' hx, (he.ro.free x ⟨t, ht, hx⟩).2.2.2⟩
 
 /-- **Where the job's bytes lie.** -/
-theorem places_at (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) :
+public theorem places_at (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) :
     ProverAsm.Bus.X64.Table.Places c.T (tasksN c r) (jobJ (jobX c r i g q rs v s P d)) (jobX c r i g q rs v s P d).objs (jobX c r i g q rs v s P d).slotV (jobX c r i g q rs v s P d).own := by
   have hk := h.keptC H
   have hr0 := H.rsp
@@ -284,19 +284,8 @@ public theorem expand_site {ke kn : Nat} (he : Entry c) (hpc : Placed tableCode 
     obtain ⟨w, hw, hb⟩ := List.mem_flatMap.mp hb
     exact hend.held w (List.mem_range.mp hw) b hb
   have hpos : ∀ b ∈ hs, 0 < b.2 := fun b hb ↦ (k1.la.2.2 b (hhs b hb).1).2.2.2.2.1
-  have hp3 : (ownE c i g q rs ((v, 384 * sideOf c r i d) :: (s, slotBytes * c.T) :: hs) P d pv).Perm (ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ++ hs) := by
-    refine (ownE_cons.trans (.cons _ ownE_cons)).trans (.trans ?_ (List.Perm.append_right hs (ownE_cons.trans (.cons _ ownE_cons)).symm))
-    refine .cons _ (.cons _ ?_)
-    show (P.blocks c.a.n ++ (entBlocks (tab d i).form g q rs ++ hs) ++ pv.block 1).Perm (P.blocks c.a.n ++ (entBlocks (tab d i).form g q rs ++ []) ++ pv.block 1 ++ hs)
-    simp only [List.append_assoc, List.append_nil]
-    exact .append_left _ (.append_left _ (.append_left _ (.append_left _ List.perm_append_comm)))
-  have hnd : hs.Nodup := by
-    refine List.nodup_flatMap.mpr ⟨fun w hw ↦ ?_, List.Pairwise.imp_of_mem (fun {w w'} hw hw' hne ↦ ?_) (List.nodup_range (n := c.T))⟩
-    · show (if _ then _ else _ : List _).Nodup
-      split
-      · exact .nil
-      · exact List.nodup_singleton _
-    · exact fun b hb hb' ↦ hend.apart w (List.mem_range.mp hw) w' (List.mem_range.mp hw') hne b hb hb'
+  have hp3 : (ownE c i g q rs ((v, 384 * sideOf c r i d) :: (s, slotBytes * c.T) :: hs) P d pv).Perm (ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv ++ hs) := ownE_hs
+  have hnd : hs.Nodup := heldBy_nodup hend.apart
   have k2 : KeptC c (depth c.m0) σ1 l1 (ownE c i g q rs ((v, 384 * sideOf c r i d) :: (s, slotBytes * c.T) :: hs) P d pv) (clr (itOf c) st.data) := by
     refine disp_more H hk h.some V expandSite_ok hT hS' rfl E hW (fun b hb ↦ (List.mem_append.mp (hp3.mem_iff.mp hb)).imp_right fun hb ↦ ⟨(hhs b hb).1, (hhs b hb).2.1, fun hx ↦ ?_⟩) ?_
     · obtain ⟨j, hj, e⟩ := List.mem_map.mp hx
@@ -318,10 +307,10 @@ public theorem expand_site {ke kn : Nat} (he : Entry c) (hpc : Placed tableCode 
   exact
     { buf := by rw [hh]; exact h.slots.job.buf.stay he H s1 k2 (fun _ hb ↦ hb) e14 e12
       done := let ⟨cs, hcs⟩ := hend.done; ⟨cs, hcs.keep hin.slotsEnd hin.stateEnd hJ'⟩
-      words := ⟨s1.word (os := [1248]) (by decide) (by decide) h.slots.words.1, s1.word (os := [1064]) (by decide) (by decide) (h.env.nat 0 rfl (by omega)), s1.word (os := [1072]) (by decide) (by decide) (h.env.get 1 rfl)⟩
+      words := ⟨s1.word (os := [1248]) (by decide) (by decide) h.slots.words.1, s1.word (os := [1064]) (by decide) (by decide) (h.env.nat 0 rfl (by omega)), s1.word (os := [1072]) (by decide) (by decide) (h.env.get 1 rfl), s1.word (os := [352]) (by decide) (by decide) h.slots.words.2.2.2⟩
       align := h.slots.align
       some := i1
-      regs := ⟨(hr (.r15, .rel 520) (.tail _ (.tail _ (.tail _ (.head _))))).trans ((rel (by decide) h.slots.words.2.2).trans (bv s)), (hr (.r13, .rel 96) (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))).trans (rel (by decide) h.slots.words.2.1)⟩
+      regs := ⟨(hr (.r15, .rel 520) (.tail _ (.tail _ (.tail _ (.head _))))).trans ((rel (by decide) h.slots.words.2.2.1).trans (bv s)), (hr (.r13, .rel 96) (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))).trans (rel (by decide) h.slots.words.2.1)⟩
       rbx := (hr (.rbx, .rel 1256) (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))).trans ((rel (by decide) h.slots.job.buf.ent.lin.record).trans (bv _)) }
 
 end

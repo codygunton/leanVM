@@ -42,7 +42,7 @@ structure Swept [Host] (c : TCall) (r i : Nat) (g q : BitVec 64) (rs : List (Bit
     (bytes : List UInt8) (pv : VecHdr) (m : MachineData) : Prop where
   buf : Buf c r i g q rs v ((s, slotBytes * c.T) :: heldBy (jobX c r i g q rs v s P d) (clr (itOf c) m).dmem) σ' lines P d sp bytes pv (clr (itOf c) m)
   done : ∃ cs, SlotsDone (jobX c r i g q rs v s P d) (tasksN c r) cs (clr (itOf c) m).dmem
-  words : FW c (clr (itOf c) m) 1248 c.T ∧ FW c (clr (itOf c) m) 1064 c.T ∧ FW c (clr (itOf c) m) 1072 s.toNat
+  words : FW c (clr (itOf c) m) 1248 c.T ∧ FW c (clr (itOf c) m) 1064 c.T ∧ FW c (clr (itOf c) m) 1072 s.toNat ∧ FW c (clr (itOf c) m) 352 (slotBytes * c.T)
   align : s.toNat % 128 = 0
   some : (m.dmem.get? (itOf c)).isSome
   regs : SlotRegs c s m
@@ -83,6 +83,24 @@ theorem made_vec (hn : NoWrap y.base (192 * (2 * y.side))) {t x : Nat} (hx : x �
   have e : (y.vec x).toNat = y.base.toNat + 192 * x := toNat_add_ofNat _ _ (by have := y.base.isLt; omega)
   rw [inRange_iff (by rw [e]; omega), e] at hq
   exact .inr ((inRange_iff (by omega)).mpr (by omega))
+
+/-- More blocks at the end. -/
+theorem ownE_hs {c : TCall} {i : Nat} {g q : BitVec 64} {rs : List (BitVec 64)} {a b : BitVec 64 × Nat} {hs : List (BitVec 64 × Nat)} {P : Ptrs} {d : Driver} {pv : VecHdr} :
+    (ownE c i g q rs (a :: b :: hs) P d pv).Perm (ownE c i g q rs [a, b] P d pv ++ hs) := by
+  refine (ownE_cons.trans (.cons _ ownE_cons)).trans (.trans ?_ (List.Perm.append_right hs (ownE_cons.trans (.cons _ ownE_cons)).symm))
+  refine .cons _ (.cons _ ?_)
+  show (P.blocks c.a.n ++ (entBlocks (tab d i).form g q rs ++ hs) ++ pv.block 1).Perm (P.blocks c.a.n ++ (entBlocks (tab d i).form g q rs ++ []) ++ pv.block 1 ++ hs)
+  simp only [List.append_assoc, List.append_nil]
+  exact .append_left _ (.append_left _ (.append_left _ (.append_left _ List.perm_append_comm)))
+
+/-- The slots' blocks are different, where no two slots have one. -/
+theorem heldBy_nodup (h : ∀ w < y.T, ∀ w' < y.T, w ≠ w' → ∀ b ∈ y.K.H w d, b ∉ y.K.H w' d) : (heldBy y d).Nodup := by
+  refine List.nodup_flatMap.mpr ⟨fun w _ ↦ ?_, List.Pairwise.imp_of_mem (fun {w w'} hw hw' hne ↦ ?_) (List.nodup_range (n := y.T))⟩
+  · show (if _ then _ else _ : List _).Nodup
+    split
+    · exact .nil
+    · exact List.nodup_singleton _
+  · exact fun b hb hb' ↦ h w (List.mem_range.mp hw) w' (List.mem_range.mp hw') hne b hb hb'
 
 theorem SlotsDone.keep (h : SlotsDone y n cs d) (hn : NoWrap y.slots (1280 * y.T)) (hn' : NoWrap y.base (192 * (2 * y.side))) (hs : ∀ q, Made y q → d'.get? q = d.get? q) : SlotsDone y n cs d' :=
   ⟨h.tiles, fun w hw ↦ slot_keep (h.slot w hw) fun q hq ↦ hs q (made_slot hn hw hq),

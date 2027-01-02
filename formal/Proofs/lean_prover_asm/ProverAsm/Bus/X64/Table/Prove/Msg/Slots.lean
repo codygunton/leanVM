@@ -47,7 +47,7 @@ def Empties (d : DataMem) (s : BitVec 64) (t : Nat) : Prop := ∀ w < t, WordAt 
 structure Slots [Host] (c : TCall) (r i : Nat) (g q : BitVec 64) (rs : List (BitVec 64)) (v s : BitVec 64) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (P : Ptrs) (d : Driver) (sp : Sponge)
     (bytes : List UInt8) (pv : VecHdr) (m : MachineData) : Prop where
   job : JobW c r i g q rs v [(s, slotBytes * c.T)] σ' lines P d sp bytes pv m
-  words : FW c m 1248 c.T ∧ FW c m 96 c.T ∧ FW c m 520 s.toNat
+  words : FW c m 1248 c.T ∧ FW c m 96 c.T ∧ FW c m 520 s.toNat ∧ FW c m 352 (slotBytes * c.T)
   align : s.toNat % 128 = 0
   rbx : reg m .rbx = recOf P i
 
@@ -86,8 +86,8 @@ theorem JobW.keptC (H : HomeC c) (h : JobW c r i g q rs v xb σ' lines P d sp by
 
 theorem Slots.stay (he : Entry c) (H : HomeC c) (h : Slots c r i g q rs v s σ' lines P d sp bytes pv m) (w : Stay c L bs m m') (hk : KeptC c (depth c.m0) σ'' lines' (ownE c i g q rs [(v, 384 * sideOf c r i d), (s, slotBytes * c.T)] P d pv) m')
     (hb : ∀ b ∈ ownE c i g q rs [] P d pv, b ∈ bs) (h14 : reg m' .r14 = reg m .r14) (h12 : reg m' .r12 = reg m .r12) (hbx : reg m' .rbx = reg m .rbx)
-    (hc : (entClear L && clearAll L bufOs && clearAll L cloOs && clearAll L runOs) = true := by decide) (hc' : clearAll L [1248, 96, 520] = true := by decide) : Slots c r i g q rs v s σ'' lines' P d sp bytes pv m' :=
-  ⟨h.job.stay he H w hk hb h14 h12 hc, ⟨w.word hc' (by decide) h.words.1, w.word hc' (by decide) h.words.2.1, w.word hc' (by decide) h.words.2.2⟩, h.align, hbx.trans h.rbx⟩
+    (hc : (entClear L && clearAll L bufOs && clearAll L cloOs && clearAll L runOs) = true := by decide) (hc' : clearAll L [1248, 96, 520, 352] = true := by decide) : Slots c r i g q rs v s σ'' lines' P d sp bytes pv m' :=
+  ⟨h.job.stay he H w hk hb h14 h12 hc, ⟨w.word hc' (by decide) h.words.1, w.word hc' (by decide) h.words.2.1, w.word hc' (by decide) h.words.2.2.1, w.word hc' (by decide) h.words.2.2.2⟩, h.align, hbx.trans h.rbx⟩
 
 omit [Host] in
 theorem Empties.keep {d1 d2 : DataMem} {t n : Nat} (h : Empties d1 s t) (hs : Same d1 d2 s n) (hn : slotBytes * t ≤ n) : Empties d2 s t := fun w hw ↦ word_same (h w hw) (hs.part _ _ (by unfold slotBytes at *; omega))
@@ -214,7 +214,7 @@ theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalign
     have w1248 : FW c st3.data 1248 c.T := by
       have h1 := tmpl_word H hrs2 hl3 (o := 1248) (v := .bin .add .W64 (.var 23) (.var 22)) (by decide +kernel)
       rwa [hsum', ofNat_word (by omega)] at h1
-    exact .done _ (.inl ⟨hl3.2.2, σ2, s, ⟨hJ, ⟨w1248, (s2.trans s3' fun _ h ↦ h).word (os := [96]) (by decide) (by decide) w96, tmpl_word H hrs2 hl3 (o := 520) (v := .var 21) (by decide +kernel)⟩, hal, rg3 (v := .var 25) (by decide +kernel)⟩,
+    exact .done _ (.inl ⟨hl3.2.2, σ2, s, ⟨hJ, ⟨w1248, (s2.trans s3' fun _ h ↦ h).word (os := [96]) (by decide) (by decide) w96, tmpl_word H hrs2 hl3 (o := 520) (v := .var 21) (by decide +kernel), (s2.trans s3' fun _ h ↦ h).word (os := [352]) (by decide) (by decide) w352⟩, hal, rg3 (v := .var 25) (by decide +kernel)⟩,
       perf, eff, hTT.symm, (rg3 (v := .bin .add .W64 (.var 23) (.var 22)) (by decide +kernel)).trans hsum', rg3 (v := .var 22) (by decide +kernel), rg3 (v := .var 23) (by decide +kernel)⟩)
   refine memalign_step (n := slotBytes * c.T) (o := 640) (k := 7) H hpm hSr k1 hl1.2.2.1 ((rg (q := .rdi) (v := .ptr 0 648) (by decide +kernel)).trans f640) (show 640 + 8 ≤ 3840 by decide)
     (by rw [show reg st1.data .rsi = _ from rg (q := .rsi) (v := .lit 128) (by decide +kernel)]; rfl) (by decide) hdx (by unfold slotBytes; omega) r1 (fun st2 σ2 hx k2 a2 ↦ ?_) fun st2 σ2 s hx hal hw k2 a2 ↦ ?_
@@ -379,7 +379,7 @@ theorem four_turn (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) {
   refine held_walk (A := fourT) (vs := vs) (st := ⟨m, _⟩) [(1, 3848)] (V := InRange (off s (slotBytes * (4 * t))) 3848) (fun x hx ↦ ⟨_, hso, hin x hx⟩) H hk h.fill.1.job.buf.ent.act.turn.body.rbp hp wFour hrs
     ⟨(own_seen H hk hso).part (o := slotBytes * (4 * t)) (k := 3848) (by unfold slotBytes; simp only; omega) (by decide), trivial⟩ ⟨trivial, trivial⟩
     (fun w hw ↦ by rw [List.mem_singleton.mp hw]; exact ⟨by decide, fun b n hb ↦ by obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hb.symm.trans hreg)); exact ⟨le_rfl, fun _ h ↦ h⟩⟩) rfl rfl
-    ⟨h.rsi.trans (add_ofInt_zero _).symm, h.rcx, h.rdx, h.rax, trivial⟩ ⟨frame_in H hrs (.of h.fill.1.words.2.2 rfl), trivial⟩ trivial trivial (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) ⟨trivial, trivial, trivial, trivial⟩ (Reaches.refl _)
+    ⟨h.rsi.trans (add_ofInt_zero _).symm, h.rcx, h.rdx, h.rax, trivial⟩ ⟨frame_in H hrs (.of h.fill.1.words.2.2.1 rfl), trivial⟩ trivial trivial (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) ⟨trivial, trivial, trivial, trivial⟩ (Reaches.refl _)
     ⟨⟨8, [], [(1, 0, 3848)], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 s' same ↦ ?_⟩, ⟨8, [], [(1, 0, 3848)], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 s' same ↦ ?_⟩,
       ⟨8, [], [(1, 0, 3848)], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 s' same ↦ ?_⟩, trivial⟩
   all_goals
@@ -445,7 +445,7 @@ theorem fill_head (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
       · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hT (Nat.pow_le_pow_right (by decide) (by omega)))]
         rfl
     · simp [h2]
-  refine table_walk (st := ⟨m, _⟩) H hk h.job.buf.ent.act.turn.body.rbp hp wFill hrs trivial trivial rfl rfl ⟨hcx, h13, h15, trivial⟩ ⟨frame_in H hrs (.ofNat h.words.2.1), frame_in H hrs (.of h.words.2.2 rfl), trivial⟩ trivial trivial
+  refine table_walk (st := ⟨m, _⟩) H hk h.job.buf.ent.act.turn.body.rbp hp wFill hrs trivial trivial rfl rfl ⟨hcx, h13, h15, trivial⟩ ⟨frame_in H hrs (.ofNat h.words.2.1), frame_in H hrs (.of h.words.2.2.1 rfl), trivial⟩ trivial trivial
     (fun _ h ↦ by cases h) (bs := []) rfl rfl ⟨trivial, trivial, trivial, trivial⟩ (Reaches.refl _)
     ⟨⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 s1 ↦ ?_⟩, ⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 s1 ↦ ?_⟩, ⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl r1 k1 s1 ↦ ?_⟩, trivial⟩
   · have ec := hl.2.1.1
