@@ -48,7 +48,6 @@ structure ORun (c : OCall) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
   ret : retOf {d with regs := c.m0.regs} = retOf c.m0
   hole : HoleKept c.m0 d
   keep : ∀ b ∈ c.σ.live, 0 < b.2 → b ∉ c.takes → (∀ i < c.X.T, b ≠ lineBlock (c.lines i)) → b ∈ σc.live
-  newLive : ∀ b ∈ σc.live, b ∉ c.σ.live → ∀ p, InRange b.1 b.2 p → Prov c p
   blocks : ∀ b ∈ bl, b ∈ σc.live ∧ 0 < b.2 ∧ ∀ p, InRange b.1 b.2 p → Prov c p
   blApart : bl.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
   blOff : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p ∧ ¬InRange c.ps psSize p ∧ ¬InRegions (hT c pv).blocks p

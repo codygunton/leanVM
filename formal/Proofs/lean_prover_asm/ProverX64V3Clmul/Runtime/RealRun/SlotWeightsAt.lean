@@ -73,9 +73,9 @@ def swParts (R : Rec) (s : Stop) (S : Nat) : Parts :=
     ("apart", fun _ ↦ pairsApartB [(s.reg .rdi, 24), (s.reg .rcx, 48), (pp, 24 * np), (wp, 24 * nw), (t, 16)]),
     ("dNotStack", fun _ ↦ offStackB s S' (dW R s)), ("dNotGot", fun _ ↦ regionsApartB (dW R s) runtimeGotRanges),
     ("eqStack", fun _ ↦ swRoomB (np - (swShape s).packVars) S),
-    ("pointS", fun _ ↦ decide (24 * np < 2 ^ 64) && regionsApartB [(pp, 24 * np)] (dSh R s)), ("one", fun _ ↦ constB s oneConst 16 1), ("oneA", fun _ ↦ areaDB R s S' (addrOf oneConst) 16),
+    ("pointS", fun _ ↦ decide (24 * np < 2 ^ 64) && regionsApartB [(pp, 24 * np)] (dSh R s)), ("one", fun _ ↦ constB s oneConst 16 1), ("oneA", fun _ ↦ areaRoB R s S' (addrOf oneConst) 16),
     ("s32", fun _ ↦ constB s spill32 32 spill32Word), ("s32Al", fun _ ↦ alignedB spill32 32), ("s32A", fun _ ↦ areaRoB R s S' (addrOf spill32) 32),
-    ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaDB R s S' (addrOf spill16) 16),
+    ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaRoB R s S' (addrOf spill16) 16),
     ("disp", fun _ ↦ dispAtB R s), ("stackX", fun _ ↦ stackDB R s S'), ("there", fun _ ↦ thereB R s)]
 
 omit [Kraken.Labels] in

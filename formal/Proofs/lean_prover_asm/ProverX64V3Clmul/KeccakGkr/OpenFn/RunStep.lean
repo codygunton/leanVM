@@ -175,7 +175,6 @@ theorem ORun.entry (he : OEntry c) : ORun c c.lines c.mv.taken c.sp c.pf c.h.pro
   ret := rfl
   hole := .refl _
   keep _ h _ _ _ := h
-  newLive _ h h' := absurd h h'
   blocks b h := ⟨he.live b (List.mem_append_right _ h), he.takenPos b h, fun _ hp ↦ .inr (.inr (.inr ⟨b, List.mem_append_right _ h, hp⟩))⟩
   blApart := by
     have hpw := he.rsPair
@@ -290,7 +289,7 @@ theorem ORun.writePs {sp2 : Sponge} {pf2 : List UInt8} (he : OEntry c) (h : ORun
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hag q (Disp.shared_of_array hT hq)
   refine ⟨Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim) fun p hp ↦ ?_, ?_,
-    h.hole.trans (.of_sameOutside hs fun q hq ↦ ?_), h.keep, h.newLive, h.blocks, h.blApart, fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
+    h.hole.trans (.of_sameOutside hs fun q hq ↦ ?_), h.keep, h.blocks, h.blApart, fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk hag, h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, fun q hq ↦ by rw [hsh]; exact h.argsX q hq,
     hps, h.pvFrom,
     fun hT ↦ (h.since hT).trans (h.disp.since_write hT hk hag)⟩
@@ -361,7 +360,7 @@ theorem ORun.call (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {σ2 : 
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hag q (Disp.shared_of_array hT hq)
   refine ⟨Frame.drop_gift (Frame.drop_born ((h.frame.trans hf).mono (fun _ h ↦ h) fun _ h ↦ h) fun p hp ↦ ?_) fun p hp ↦ (hGP p hp).imp_right id,
-    ?_, h.hole.trans hhole, fun b hb hpos h1 h2 ↦ ?_, fun b hb hnb p hp ↦ ?_, fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1, fun p hp ↦ ?_⟩, hap,
+    ?_, h.hole.trans hhole, fun b hb hpos h1 h2 ↦ ?_, fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1, fun p hp ↦ ?_⟩, hap,
     fun b hb p hp ↦ ?_, h.disp.of_run hf hag hGS (fun i hi hpos ↦ ?_) fun b hb ↦ (hnew b hb).imp_right fun hb p hp ↦ (hBS p (hb p hp)).2,
     h.linesFrom, fun q hq ↦ ?_, fun q hq ↦ by rw [hsh]; exact h.argsX q hq, hps, fun p hp ↦ (hpv p hp).elim (h.pvFrom p) fun hp ↦ (hBS p hp).1, fun hT ↦
       since_give (h.since hT) hf (fun q hq ↦ (hGP q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr (.inl h))) fun h ↦
@@ -392,8 +391,6 @@ theorem ORun.call (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {σ2 : 
     rcases hlive b (h.keep b hb hpos h1 h2) with h' | ⟨-, hg⟩
     · exact h'
     · exact absurd (hGP _ (hg b.1 (inRange_first hpos))) (he.live_notProv hb h1 h2 (inRange_first hpos))
-  · -- a new live block
-    exact (hnew b hb).elim (fun h' ↦ h.newLive b h' hnb p hp) fun h' ↦ (hBS p (h' p hp)).1
   · exact (hbl b hb).2.2.1.elim (fun h' ↦ (h.blocks b h').2.2 p hp) fun h' ↦ (hBS p (h' p hp)).1
   · rw [hsh]
     have hP : Prov c p ∧ ¬c.X.Shared lines d.dmem p :=
