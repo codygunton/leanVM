@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.Open.Calls.Disp
 public import ProverAsm.Runtime.ClaimAlloc
+public import ProverAsm.Runtime.X64.CauseDispatch
 public import ProverAsm.Runtime.X64.HoleOff
 import ProverAsm.Runtime.Order
 import ProverAsm.Runtime.EndState
@@ -33,13 +34,13 @@ structure SlotsBody [Host] (C : SiteC) (rt : Runtime) (T : Nat) (tbs : Nat → B
     (K : Slots) (R W : Claim → BitVec 64 → Prop) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (N : Claim → Nat) (Wr : BitVec 64 → Prop) (s : MachineData) : Prop where
   data : job.data = rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
-  tasks : job.tasks = (reg s C.tk).toNat
+  tasks : job.tasks = (C.tkVal s (rspOf m0 - BitVec.ofNat 64 F)).toNat
   small : job.tasks < 2 ^ 62
   bytes : ∀ q, J q → (FrLow m0 F q ∧ ¬ FrW C (rspOf m0 - BitVec.ofNat 64 F) q) ∨ InRegions own q ∨ InRegions ts q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q
   writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
   wr : ∀ q, Wr q → InRegions own q
-  run : ClaimRunSlots rt Sd T tbs True job cell J K R W Q N (fun _ ↦ False) s.dmem
+  run : EachCause (fun h e ↦ @ClaimRunSlots h rt Sd T tbs True job cell J K R W Q N e s.dmem) (fun _ ↦ False)
   use : SlotUse T job.tasks J K R W Q s.dmem
   none : ∀ c bs d, Q c bs d → bs = []
 
@@ -113,8 +114,9 @@ theorem disp_slots (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Cal
     rw [i1] at hb
     exact (nomatch hb)
   have huse : SlotUse T job.tasks J K R W Q m.dmem := { B.use with init := hinit }
-  refine (ClaimRunSlots.dispatch hd hA (ids := True) (fun c hc m' ks h1 h2 h3 h4 hh h5 ↦ B.run c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
-    (h5 q hq).trans (hm q (hq.1.elim (B.reads c q hc) fun hx ↦ (B.writes c q hc hx).1))) huse hJ (hhole _ _ hA.rtAt.1) (fun _ ↦ hnw)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?_
+  obtain ⟨stp, hcs, hrn⟩ := B.run.mono fun _ h ↦ h.elim
+  refine (ClaimRunSlots.dispatch_each hd hA (ids := True) (N := N) ⟨stp, hcs, fun short c hc m' ks h1 h2 h3 h4 hh h5 ↦ hrn short c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
+    (h5 q hq).trans (hm q (hq.1.elim (B.reads c q hc) fun hx ↦ (B.writes c q hc hx).1))⟩ huse hJ (hhole _ _ hA.rtAt.1) (fun _ ↦ hnw)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?_
   obtain ⟨h1, h2⟩ := slots_end (there_wp hA.there) (fun c q hc hq ↦ (B.writes c q hc hq).2) hγ
   exact ⟨a, b, w, h1, h2⟩
 

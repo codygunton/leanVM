@@ -202,7 +202,7 @@ theorem oh_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c �
       rw [Env.base_eq (n := 24) (env := B.envAt k (gOf σR E0) st'.data) h11, add64, e45, e53,
         show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, BitVec.sub_add_cancel]
       rfl
-  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wOh
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wOh
     ⟨rfl, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
     fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,

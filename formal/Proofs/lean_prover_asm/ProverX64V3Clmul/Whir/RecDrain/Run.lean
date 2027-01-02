@@ -57,7 +57,7 @@ theorem sCall (rt : Runtime) (hp : Placed code k) (hr : Runs tr S m P c) (h : Pr
   have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans h.rdi
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m) (n := 112) (by omega)
-  refine At2.walkR hr hp hA (cut_in h hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wPre ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR (fun s P h ↦ .single (hr s P h)) hp hA (cut_in h hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wPre ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have r0 : (pre.envAt k g st.data).regions[0]? = some (rspOf m - BitVec.ofNat 64 112, 120) := region_get h hA hc hb (d := st.data) (i := 0) (by decide)
   have r1 : (pre.envAt k g st.data).regions[1]? = some (P.data, 16) := region_get h hA hc hb (d := st.data) (i := 1) (by decide)
   have r3 : (pre.envAt k g st.data).regions[3]? = some (P.v, 24) := region_get h hA hc hb (d := st.data) (i := 3) (by decide)

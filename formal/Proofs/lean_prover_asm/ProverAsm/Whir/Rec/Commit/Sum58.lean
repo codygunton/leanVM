@@ -118,7 +118,7 @@ theorem sum_pool (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
   have hok : (tasksOf P).Ok T (job58 m0 p.length).tasks (jb58 P) st.data.dmem := ProverX64V3Clmul.Whir.RecDrain.ok hi hpc'
   have B : SlotsBody site58 rt T sc.tbs cell m0 recFrame Sd ((buf, 128 * T) :: own1) sumRo (job58 m0 p.length) (jb58 P) (slotsOf P) (fun _ ↦ rdB P) (tasksOf P).W (tasksOf P).Q (fun _ ↦ 1) (InRange buf (128 * T)) st.data := by
     refine ⟨rfl, rfl, rbx.symm, by show (p.length + 2048 - 1) / 2048 < _; omega, jb_bytes (by omega) H a1.2 a2.2, fun _ _ _ hq ↦ .inl hq, fun c q hc hq ↦ ?_, fun q hq ↦ ⟨_, List.mem_cons_self, hq⟩,
-      rec_run hpt rfl hen rfl hbud hi hpc', hok.use, fun _ _ _ hq ↦ hq.1⟩
+      ⟨fun _ _ ↦ False, .none, fun short ↦ @rec_run (Host.because short) _ _ _ _ _ _ _ _ _ _ hpt rfl hen rfl hbud hi hpc'⟩, hok.use, fun _ _ _ hq ↦ hq.1⟩
     have hq : InRange buf (128 * T) q := hq.elim (fun hq ↦ ProverX64V3Clmul.Whir.RecDrain.slot_sub (P := P) hc.2.2 hq) fun ⟨_, _, hq⟩ ↦ hq.elim
     exact ⟨.inr hq, hq⟩
   refine (disp_slots H h (args_of hE hI) site58_ok hpl (siteRo58 hE hI) ((ro_of hE hI).sub sumRo_sub) L (by decide) (by decide) hS hT (by decide) (by decide) (fun _ hx ↦ (nomatch hx)) (by omega) hd hhole B hpc).mono

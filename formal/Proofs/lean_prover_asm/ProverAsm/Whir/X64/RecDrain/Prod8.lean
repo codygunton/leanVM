@@ -132,7 +132,7 @@ theorem h8_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c �
   have hkr := keptR hpre hS hA hc hb (by decide +kernel)
   set E0 := h8.envAt k g st.data with hE0
   obtain ⟨⟨p0, p1, p2⟩, e0, e1, e2⟩ := row_limbs (env := E0) hpre hkr hRw hRB rfl rfl
-  refine At2.walkR hl hp hA (row_in hpre hS hA hc hb (by decide +kernel) rfl hRw hRB) (cuts := cuts) (jt := jumpTable code) w8 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (row_in hpre hS hA hc hb (by decide +kernel) rfl hRw hRB) (cuts := cuts) (jt := jumpTable code) w8 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have g60 : ∀ i < 60, gOf σ18 E0 i = g i := fun i hi => gOf_lt (by decide) hi
   obtain ⟨hLp', hRw', hRB', hAcc', hb'⟩ := front_keep g60 hLp hRw hRB hAcc hb
@@ -160,7 +160,7 @@ theorem l18_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c 
     shuf_spill hv6 hj ((hv6 j (by omega)).trans hx) (nib_lt x)
   have hs0 := hsh 0 (by decide) (g 62) (shr64 _ (by decide))
   have hs1 := hsh 1 (by decide) (g 63) (shr64 _ (by decide))
-  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wL18 ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wL18 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have g60 : ∀ i < 60, gOf σL2 E0 i = g i := fun i hi => gOf_lt (by decide) hi
   obtain ⟨hLp', hRw', hRB', hAcc', hb'⟩ := front_keep g60 hLp hRw hRB hAcc hb
@@ -232,7 +232,7 @@ theorem l28_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c 
       i < 10 → (regs0 m0 P c)[i]? = some (b, n) → (B.envAt k g' d).base i = b :=
     fun {B g' d} hB e17 e5 e18 hb' {i b n} hi h => Env.base_eq (n := n)
       (show (B.regions g')[i]? = _ by rw [regions_eq hB (e17.trans h17) (e5.trans h5) (e18.trans h18) hb' hi, h])
-  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wL28 ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wL28 ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · -- the next row
     have hR : ¬rowsOf P.p.length t - j - 1 = 0 := by

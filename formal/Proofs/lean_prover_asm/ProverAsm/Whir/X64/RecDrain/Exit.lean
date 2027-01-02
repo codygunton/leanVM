@@ -132,7 +132,7 @@ theorem ex_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c �
   set E0 := ex.envAt k g st.data with hE0
   have hb9 : E0.regions[9]? = some (P.slot c.worker, 32) := by
     show (ex.regions g)[9]? = _; rw [regions_eq hc h17 h5 h18 hb (by decide)]; rfl
-  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wEx ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wEx ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hpc', hrsp, hsv, hso⟩ := At2.exit hA hm hpc (lim := [(9, 0, 32)]) (by decide +kernel)
   -- the slot's bytes

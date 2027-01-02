@@ -198,7 +198,7 @@ theorem entry_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P 
     obtain ⟨h1, h2⟩ := entry_lim hpre hS h17 h
     obtain ⟨h1', h2', -⟩ := frame_ok hpre hS h1 h2
     exact ⟨h1', h2', frame_stack hpre hS h1 h2⟩
-  refine At2.walkR hl hp hA (entry_in hpre hS h17 h5 h18) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (entry_in hpre hS h17 h5 h18) (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E0 := entry.envAt k (gE m0 P c) m0 with hE0
   have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 112)]) (by decide +kernel)

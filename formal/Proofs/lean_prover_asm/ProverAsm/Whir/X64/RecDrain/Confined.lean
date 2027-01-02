@@ -39,7 +39,7 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState} {m0 : MachineData}
 
 /-- The machine's steps with no bound take the claim's. -/
-theorem runs_step1 : Runs (step1 Host.exe) S m0 P c := fun _ _ h => Kraken.Effects.AllAcc.all h
+theorem runs_step1 : Runs (_root_.step1 Host.exe) S m0 P c := fun _ _ h => Kraken.Effects.AllAcc.all h
 
 /-- A region after the frame is of bytes that the claim reads. -/
 theorem regs0_rd {i : Nat} (h0 : 0 < i) {b : BitVec 64} {n : Nat} (h : (regs0 m0 P c)[i]? = some (b, n)) : ∀ j < n, RdC S m0 P c (b + BitVec.ofNat 64 j) := by

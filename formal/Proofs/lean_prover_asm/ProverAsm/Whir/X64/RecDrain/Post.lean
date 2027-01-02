@@ -164,7 +164,7 @@ theorem post_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c
   have hw : ∀ {i : Nat} {b : BitVec 64} {n off v : Nat}, 0 < i → i < 9 → (regs0 m0 P c)[i]? = some (b, n) →
       off + 8 ≤ n → WordAt m0.dmem (b + BitVec.ofNat 64 off) 8 v → E0.load i off 8 = BitVec.ofNat 64 v :=
     fun hi0 hi hbi hoff hwd => region_word hpre hS hc h17 h5 h18 hb hkr hi0 hi hbi hoff hwd
-  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial, trivial⟩ ?_
+  refine At2.walkR (fun s P h ↦ .single (hl s P h)) hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   · -- the worker's slot is one of the view's `T`
     have hT := hpre.wk

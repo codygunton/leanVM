@@ -60,8 +60,7 @@ theorem readO {A : Cut2} {r sz o w n : Nat} {b p : BitVec 64} {F : Nat → Nat} 
 /-! ## Numbers -/
 
 section
-omit [Host]
-variable [Kraken.Labels] {E : Env} {a : Sym} {m : Nat}
+variable {E : Env} {a : Sym} {m : Nat}
 
 theorem nv_dec (h : a.eval E = BitVec.ofNat 64 m) (h1 : 1 ≤ m) (h2 : m < 2 ^ 64) : (Sym.bin .add .W64 a (.lit 18446744073709551615)).eval E = BitVec.ofNat 64 (m - 1) := by
   refine (nv_add h (nv_lit _)).trans (BitVec.eq_of_toNat_eq ?_)
@@ -81,7 +80,7 @@ theorem nv_sl (h : a.eval E = BitVec.ofNat 64 m) (hm : m < 64) : (sl a).eval E =
   refine (nv_ite (nv_lt h63 (nv_lit 64) (by omega) (by decide)) (nv_shlv (nv_lit 1) h63 hm) (nv_lit 0)).trans (num_eq ?_)
   rw [ite_eq_left hm, Nat.one_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pow_lt {m : Nat} (h : m < 64) : 2 ^ m < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) h
 
 end
