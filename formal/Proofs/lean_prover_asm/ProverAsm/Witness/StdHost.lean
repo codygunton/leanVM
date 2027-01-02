@@ -160,6 +160,8 @@ def bytesWith (h : Host) (p : Program) : Nat :=
   layout := stripLayout h (h.prog ++ q)
   library := .none _ _
   refuses := h.refuses
+  secs := []
+  secs_law := by simp
   addr_determines_offset _ _ e := offset_of_addr hb e
 
 section

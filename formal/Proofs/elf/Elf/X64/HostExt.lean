@@ -87,6 +87,12 @@ def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Ins
         (.int64 0) (lay.sortedSectionsExt spec X) hne rfl hX.1.2
   library := library
   refuses := refuses
+  secs := flatSecRanges (lay.sortedSectionsExt spec X)
+  secs_law := by
+    rw [Sizes.toLayout_apply]
+    have hX' := hX
+    simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hX'
+    exact flatSecRanges_law (lay.flatLayoutExt spec X) (.int64 0) (lay.sortedSectionsExt spec X) rfl hX'.1.2
 
 /-- The bytes of the first `j` directives of a section. -/
 def secOffset (s : FlatSec Instr ConstExpr) (j : Nat) : Nat :=

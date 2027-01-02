@@ -34,6 +34,8 @@ theorem tsize (n : Nat) : (Kraken.Layout.apply tprog tlay).sizeBefore n = 0 := b
   layout := tlay
   library := .none _ _
   refuses := True
+  secs := []
+  secs_law := by simp
   addr_determines_offset := fun j k _ ↦ by rw [tsize, tsize]
 
 /-- A worker's thread-local image from the loader's words alone. -/
