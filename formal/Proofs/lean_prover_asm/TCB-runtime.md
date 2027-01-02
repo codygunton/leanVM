@@ -23,6 +23,26 @@ What is assumed of the real C library, each by its name in Lean:
 
 No contract and no end statement says that `DBG_PROF` is unset. The proof of the code that reads the key needs that premise, with the result that the pinned `std::env::var::inner` then stores: the words `1` and `2^64 - 1` (assembly lines 416427 to 416438, then 416476 to 416483).
 
+## What the end theorems take of the C library
+
+The end theorems on `leanvm_prover_execute` and `leanvm_prover_prove` (`ExecuteCorrect`, `ProveCorrect`) take the C library by its answers, not by its contracts. The premise `Library` (`ProverX64V3Clmul/Shim/ExecuteJoin/ClosedText.lean`) has three parts:
+
+| Part | What it assumes | State |
+| --- | --- | --- |
+| `LibraryAnswers rt S tb` (`ProverX64V3Clmul/Runtime/LibraryAnswers.lean`) | Each answer of the C library to a call is the call's return, as the contract of the function says. The functions: `malloc`, `calloc`, `realloc`, `posix_memalign`, `free`, `memcpy`, `memmove`, `memset`, `bcmp`, `syscall` (the futex wake), `__tls_get_addr`, `log10` and `__cxa_thread_atexit_impl`. Each is an entry of the library. `__cxa_thread_atexit_impl` returns, or the process ends at `abort`, where the library has no memory for the record. If a request for memory got none, then `Host.refuses` holds (`cause`). Each function but `log10` returns with the direction flag clear | Trusted |
+| `RuntimeCode rt S Sw tb cell off` (the same file) | The contracts of the setups of `TOPOLOGY` and `POOL`, of `drain`, of `Once::call`, and of the linkage table's entry of `__tls_get_addr`, and two facts on the model (`RuntimeFits`, the place of `WORKER_ID`). All of it is code of the linked file or a fact on the model | The setups and `Once::call`: proved from their placed code and the functions that they call. `drain`: open until the theorem on the threads. The linkage table's entry: a check on the linked file |
+| `GetenvDbgProfSpec rt S` | The environment does not set `DBG_PROF` | Trusted, a limit on the caller's process |
+
+**`library_iff`** (`ClosedText.lean`): `Library` says the same as `RuntimeContracts`, `LibDf` and `GetenvDbgProfSpec` together with `LibraryAnswers`. So beyond the contracts only `LibraryAnswers` is assumed, and the contracts of the C library below follow from it (`LibraryAnswers.contracts`).
+
+**What an answer says more than a contract.** A contract says what a call comes to in the end. An answer is one step of the execution, from the entry to the return. So a refused request for memory is a step of the run that failed, and a theorem can name it (`NoMemory`). The library also passes no address of the prover during the call: `LibraryAnswers.masked` gives the same premise at a host where code of the prover is data.
+
+**What is not assumed.** That a call has an answer (`HostLib.Live`): a library that never answers meets the premise. It is asked only of calls in the thread of `Host.tp`, from a state that the contract takes.
+
+**The premise can be met.** `ProverAsm/Witness/ModelLibrary.lean` has a library beside the placed code of the prover (`hostM`) that meets it (`answersM`, `codeM`), with a pool of two threads, and at which no other label of the program is at a stop entry (`aloneM`). It is a model. It says nothing of glibc.
+
+The functions that only the setups call (`pthread_create`, `pthread_attr_*`, `sysconf`, `dlsym`, `getenv` and the others of `SetupLibc` and `SpawnExternal`) are not in `LibraryAnswers`. The contracts of the setups stand for them in `RuntimeCode`, and `LibraryContracts` has their own contracts.
+
 ## Trusted contracts
 
 | Contract | Callee (label) | What it assumes |
