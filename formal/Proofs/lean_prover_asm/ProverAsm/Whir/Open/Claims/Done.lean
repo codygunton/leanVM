@@ -56,7 +56,7 @@ theorem claim_done (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hfree : Fr
     ⟨rfl, trivial⟩ trivial trivial trivial ⟨rfl, trivial⟩ hr ⟨fun z hl hz hK ↦ ?_, trivial⟩
   have hc := leaf_call hK [(0, 0, 8)] (by decide +kernel) (by decide +kernel) (by decide +kernel)
   refine go_free (b := (b, 32 * a.μ)) (x := []) (more' := loopWords a pw) E hfree hSr B hc (by decide +kernel) rfl (fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)) hl.2.2.1 (go_reg hl .rdi (.var 20) (by decide +kernel) rfl) hz
-    fun r σ2 hpc2 hsv _ hr2 B2 ↦ .done _ ⟨hr2, hpc2.trans hl.2.2.2, σ2, _, B2, ?_, ?_, ?_⟩
+    fun r σ2 hpc2 hsv _ _ hr2 B2 ↦ .done _ ⟨hr2, hpc2.trans hl.2.2.2, σ2, _, B2, ?_, ?_, ?_⟩
   · refine (hsv .r12 rfl).trans (go_reg hl .r12 (.bin .add .W64 (.var 19) (.lit 1)) (by decide +kernel) ?_)
     show BinOp.add.apply .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 1) = _
     rw [addW, ← BitVec.ofNat_add]
