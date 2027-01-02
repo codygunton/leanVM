@@ -96,7 +96,7 @@ theorem BaseG.congr {g g' : Nat → BitVec 64} (h : BaseG y g) (hg : ∀ j, 17 �
   exact (hg _ (by omega) (by omega)).trans (h.2.1 r q hr)
 
 /-- An edge keeps them. -/
-theorem BaseG.next {g : Nat → BitVec 64} (h : BaseG y g) {A : Cut2} {k : Nat} [Host] {d : MachineData}
+theorem BaseG.next {g : Nat → BitVec 64} (h : BaseG y g) {A : Cut2} {k : Nat} {d : MachineData}
     {σ : List (Nat × Sym)} (hσ : ∀ j ∈ 47 :: List.range' 17 10, σ.lookup j = none) :
     BaseG y (gOf σ (A.envAt k g d)) := by
   have at' : ∀ j ∈ 47 :: List.range' 17 10, gOf σ (A.envAt k g d) j = g j := fun j hj ↦ by
@@ -189,7 +189,7 @@ theorem Ok.regOk (hy : Ok y) {c : Cut2} (hc : c.rs = rs) {g : Nat → BitVec 64}
 
 /-- **The alignment facts** of every cut. -/
 theorem Ok.bounds (hy : Ok y) {c : Cut2} {t : List (Nat × Nat)} (hc : c.rs = rs ++ t)
-    (hb : c.bounds = [frameAlign, poolAlign]) {g : Nat → BitVec 64} (hB : BaseG y g) [Host] {k : Nat} {d : MachineData} :
+    (hb : c.bounds = [frameAlign, poolAlign]) {g : Nat → BitVec 64} (hB : BaseG y g) {k : Nat} {d : MachineData} :
     ∀ q ∈ c.bounds, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
   intro q hq
   have reg : ∀ {r j n : Nat}, rs[r]? = some (j, n) → r < 11 → (c.envAt k g d).base r = g j := fun {r j n} h hr ↦ by
@@ -218,9 +218,9 @@ theorem Ok.bounds (hy : Ok y) {c : Cut2} {t : List (Nat × Nat)} (hc : c.rs = rs
 /-- The cuts' heap part: every byte that may have changed off the dirty ranges. -/
 abbrev Hx (y : Ctx) : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a ↦ y.x.Out a ∨ Unm y.x.m0 a
 
-variable [Host] {k : Nat}
+variable {k : Nat}
 
-omit [Host] [Host] in
+omit [Host] in
 theorem inRange_of {a b : BitVec 64} {n : Nat} (h1 : b.toNat ≤ a.toNat) (h2 : a.toNat < b.toNat + n) : InRange b n a := by
   unfold InRange
   rw [BitVec.toNat_sub]
@@ -257,7 +257,6 @@ theorem Ok.cov (hy : Ok y) {B : Cut2} {t : List (Nat × Nat)} (hB : B.rs = rs ++
   have := a.isLt
   exact ⟨_, hd, _, _, hr, by show y.x.fr.toNat + 0 ≤ _; omega, by show _ < y.x.fr.toNat + 224; omega⟩
 
-omit [Host] in
 /-- A byte of the frame is on the stack. -/
 theorem Ok.frameClean (hy : Ok y) {a : BitVec 64} (h : InRange y.x.fr 224 a) : Clean y.x a ∧ scratch y.x.m0 y.x.S a := by
   have hf := hy.x.fr_toNat
@@ -267,13 +266,11 @@ theorem Ok.frameClean (hy : Ok y) {a : BitVec 64} (h : InRange y.x.fr 224 a) : C
   have hs := hy.x.scratchOf (a := a) (by omega) (by omega)
   exact ⟨hy.x.stackClean (by unfold scratch scratchRet InRange at *; omega), hs⟩
 
-omit [Host] in
 /-- A byte of one of the function's blocks is outer memory. -/
 theorem blockOut {bs : List (BitVec 64 × Nat)} {d : DataMem} (hrt : RtNow y.x bs d) {b : BitVec 64 × Nat}
     (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) : y.x.Out p ∨ Unm y.x.m0 p :=
   (hrt.block hb hp).imp_left fun h ↦ .inr (.inl h)
 
-omit [Host] in
 /-- **A window in one of the function's blocks is a new region.** -/
 theorem Ok.freshWin (hy : Ok y) {B : Cut2} {j N : Nat} (hB : B.rs = rs ++ [(j, N)]) (hN : 0 < N) (hbo : 11 ∈ B.born)
     {g : Nat → BitVec 64} (hg : BaseG y g) {d : MachineData} {bs : List (BitVec 64 × Nat)} (hrt : RtNow y.x bs d.dmem)

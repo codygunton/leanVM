@@ -192,7 +192,7 @@ theorem total_append (F G : ℕ → F192) (n : Nat) (ks : List Claim) (c : Claim
 section
 variable [Host] {E : MsgEnv} {F G : ℕ → F192} {e : DataMem} {B : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Slots of different workers are apart. -/
 theorem slotV_inj (h : NoWrap E.slots (128 * E.T)) {w w' : Nat} (h1 : w < E.T) (h3 : w' < E.T) {q : BitVec 64} (hq : E.slotV w q) (hq' : E.slotV w' q) : w = w' := by
   unfold NoWrap at h

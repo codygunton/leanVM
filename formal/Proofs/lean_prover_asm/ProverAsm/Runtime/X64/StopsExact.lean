@@ -72,7 +72,7 @@ theorem allocationStop_exact (hi : StopsInj) (h : AllocationStop st) : AllocExac
 
 /-- `raw_vec::handle_error` with an error of the size. -/
 theorem failStop_exact (hi : StopsInj) (h : ProverAsm.Runtime.FailStop st) : AllocExact st :=
-  allocationStop_exact hi ⟨⟨_, raw_alloc, h.1⟩, fun _ ↦ h.2⟩
+  allocationStop_exact hi ⟨⟨_, raw_alloc, h.1⟩, h.2.2, fun _ ↦ h.2.1⟩
 
 /-- **`AllocAbort` is no overflow's entry and no panic's.** -/
 theorem allocAbort_exact (hi : StopsInj) (h : AllocAbort st) : AllocExact st :=

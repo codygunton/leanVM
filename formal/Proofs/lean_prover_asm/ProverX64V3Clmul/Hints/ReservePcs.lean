@@ -72,7 +72,7 @@ theorem reserve_pcs_few (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGl
         split <;> omega
       have h2 := Nat.mul_le_mul hs h1
       have h3 := Nat.le_of_dvd (by decide) hdvd
-      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2
+      omega)).mono fun _ h ↦ h.imp_right fun h ↦ .of_raw h.1 h.2.1 h.2.2
 
 end
 

@@ -22,7 +22,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-private theorem segJt_pos [Kraken.Labels] {r : Region} (hr : r ∈ segJtRegions) : 0 < r.2 := by
+private theorem segJt_pos [Host] {r : Region} (hr : r ∈ segJtRegions) : 0 < r.2 := by
   simp only [segJtRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
   · show 0 < 4 * (segJtTargets 0).length; decide

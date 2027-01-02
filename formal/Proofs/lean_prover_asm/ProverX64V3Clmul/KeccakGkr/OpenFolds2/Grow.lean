@@ -160,7 +160,7 @@ theorem back_null (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : M
   have W := winsFr (bs := bs) hx h.mem
   have ea : (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 199)).toBitVec).regs .rax = 0#64 := h.rax
   refine (ClaimNull.of_run (s := .c "realloc" (Host.addrOf (k + 146)) VecExit) (by simp [foldCalls]) h.pc h.rax href
-    (W.walkR (fun _ _ h ↦ h) hp w146 (ret := (Host.addrOf (k + 199)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩
+    (W.walkR (fun _ _ h ↦ .single h) hp w146 (ret := (Host.addrOf (k + 199)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩
       ⟨fun s ⟨_, c1, _⟩ ↦ ?_, fun s ⟨h1, _, h3⟩ ↦ ?_, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   · exfalso
     have := c1.1
@@ -168,7 +168,7 @@ theorem back_null (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : M
     exact this ea
   · refine .done _ ⟨h3.1, ?_⟩
     rw [show reg s.data .rdi = _ from h1.regs .rdi (.lit 8) (by decide +kernel)]
-    exact (by decide : 8#64 ≠ 0#64)
+    exact ⟨by show (8 : BitVec 64) ≠ 0; decide, href⟩
 
 /-- **From `realloc`'s return** to the store, with the new block. -/
 theorem back_step (hx : x.Ok) (hp : Placed code k) {st : MachineState} (h : AtBack x k t j i V st) (hi1 : 1 ≤ i) (hi : i < 64 * x.y.m t) (hcap : i ≤ 64 * 2 ^ (j + 1))

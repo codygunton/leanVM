@@ -240,7 +240,7 @@ theorem jt_safe {r : Region} (hr : r ∈ segJtRegions) {q : BitVec 64} (hq : InR
 end
 
 /-- The jump tables' regions are not empty. -/
-theorem segJt_pos [Kraken.Labels] : ∀ r ∈ segJtRegions, 0 < r.2 := by
+theorem segJt_pos [Host] : ∀ r ∈ segJtRegions, 0 < r.2 := by
   intro r hr
   simp only [segJtRegions, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl <;> simp [segJtTargets]

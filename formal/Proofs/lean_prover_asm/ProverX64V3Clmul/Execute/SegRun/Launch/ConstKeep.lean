@@ -232,9 +232,8 @@ theorem ro_of_sofar [Host] {c : Ctx} (so : Sofar c σ lv tb d)
     · obtain ⟨hi, e⟩ := eq_add_of_inRange hin
       exact src (e ▸ h _ hi)
 
-omit [Host] in
 /-- **The segment workers' jump tables stay** where memory agrees on their bytes. -/
-theorem segJtAt_agree [Kraken.Labels] (h : SegRun.SegJtAt d) (hag : ∀ r ∈ SegRun.segJtRegions, ∀ p, InRange r.1 r.2 p → d'.get? p = d.get? p) :
+theorem segJtAt_agree (h : SegRun.SegJtAt d) (hag : ∀ r ∈ SegRun.segJtRegions, ∀ p, InRange r.1 r.2 p → d'.get? p = d.get? p) :
     SegRun.SegJtAt d' := by
   intro t ht j hj
   obtain ⟨v, hw, hv⟩ := h t ht j hj

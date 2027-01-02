@@ -251,7 +251,7 @@ theorem c141_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)
   obtain ⟨hT, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
     w141 ⟨trivial, rfl, trivial⟩ ?_)
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf (halloc.resolve_right fun h ↦ h.1 (eq_of_test hc.1)).2 hp hx hA rfl f20 hm w141_regs.1 w141_rdi (by decide) hpc).monoR fun _ h ↦
       .inr ⟨(hA.m.regs .rax (.var 33) rfl).trans (eq_of_test hc.1), h⟩,
@@ -309,7 +309,7 @@ theorem c147_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)
   obtain ⟨hT, h33, hmap33, hnw33, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
     w147 ⟨trivial, trivial, trivial⟩ ?_)
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf (halloc.resolve_right fun h ↦ h.1 (eq_of_test hc.1)).2 hp hx hA rfl f20 hm w147_rsp w147_rdi (by decide) hpc).monoR fun _ h ↦
       .inr ⟨(hA.m.regs .rax (.var 34) rfl).trans (eq_of_test hc.1), h⟩,

@@ -41,7 +41,7 @@ def EntryWr [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : Machi
   HeldMem σ H q ∨ Src0 ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0 q
 
 /-- **A byte that the call `d` of `segments::run` only reads**: its read-only data, the shared reads `R`, the plan's first word. -/
-def CallRo [Kraken.Labels] (R : BitVec 64 → Prop) (d : MachineData) (q : BitVec 64) : Prop :=
+def CallRo [Host] (R : BitVec 64 → Prop) (d : MachineData) (q : BitVec 64) : Prop :=
   InRegions segRunImageRegions q ∨ R q ∨ InRange (reg d .rsi) 8 q
 
 /-- **The shared memory at the call `d` of `segments::run`**, for the shared reads `R`, the callee's blocks `bl` and `TABLE` at `t`: the pool is in the ready state, in memory

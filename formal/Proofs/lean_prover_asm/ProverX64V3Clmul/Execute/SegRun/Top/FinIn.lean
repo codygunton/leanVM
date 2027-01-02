@@ -47,8 +47,7 @@ omit [Host] in
 theorem vt_ro [Host] (t : Tbl) : (t.vt + BitVec.ofNat 64 vtableCall, 8) ∈ segRunRoRegions :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨_, vt_append t, rfl⟩)))
 
-omit [Host] in
-theorem tls_ro [Kraken.Labels] : (addrOf inTaskTlsld, 16) ∈ segRunRoRegions :=
+theorem tls_ro : (addrOf inTaskTlsld, 16) ∈ segRunRoRegions :=
   List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (.head _)))
 
 namespace FinCut

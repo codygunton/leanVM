@@ -536,7 +536,7 @@ theorem seg_claims_abort (hp : Placed code k) (hj : j.Ok e J) (hS : rt.budget �
     ∃ N : Claim → Nat, ∀ e', (∀ q, j.Rd e q ∨ j.Wr 0 j.segs q → e'.get? q = e.get? q) →
       ClaimRunOnce (tableCellZ j.Pages) rt j.Sd T' tbs False job cell J (fun _ ↦ j.Rd e) j.W j.Ran N stop e' :=
   seg_claims_at hp hj hS (fun _ h ↦ h) (.inr hN) (fun _ _ hpc hr ⟨⟨l, hl, e⟩, h⟩ ↦
-    hst _ ⟨⟨l, hl, hpc.trans e⟩, h.of_eq hpc (congrArg (·.get64 .rdi) hr)⟩) hcal hdata htasks hentry
+    hst _ ⟨⟨l, hl, hpc.trans e⟩, h.1.of_eq hpc (congrArg (·.get64 .rdi) hr), h.2⟩) hcal hdata htasks hentry
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A byte that a claim writes, one of its segments writes. -/
