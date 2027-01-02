@@ -103,7 +103,7 @@ structure OodMore (σ' : RtState) (sponge : Sponge) (proof : List UInt8) (stack 
 
 /-- **The two blocks that `ood_sample` leaves are no scratch line of the end, and share no byte**: the runtime goes from
 `σ` to `σ'` with the scratches' lines `lines'` at the end. -/
-@[expose] def OodBlocks [Host] (rt : Runtime) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
+@[expose] def OodBlocks [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (buf : BitVec 64) (cap0 : Nat) (m0 d : MachineData) : Prop :=
   ∃ lines', DispatchRt rt σ σ' pool wp cell T sc [(buf, cap0)] lines' m0 d ∧
     Keep.OffLines T lines' (claimBlockOf m0 d.dmem) ∧ Keep.OffLines T lines' (proofBlockOf m0 d.dmem) ∧
