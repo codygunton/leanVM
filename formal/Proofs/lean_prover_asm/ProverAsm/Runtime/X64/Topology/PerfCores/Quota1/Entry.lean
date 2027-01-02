@@ -206,7 +206,9 @@ theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     have hC2 := h2.cr 8 rfl
     have hJ : JB rt S σ0 tb R m0 u v 8 C P 0#64 D Q N st2.data := by
       have hC3 := ((hC2.addW (x := 0#64) (by
-          exact h2.word (o := 40) (v := .lit 0) (by decide) (by decide +kernel) rfl)).addW
+          first
+            | exact h2.word (o := 40) (v := .lit 0) (by decide) (by decide +kernel) rfl
+            | exact h2.word (o := 40) (v := .load 0 344 8) (by decide) (by decide +kernel) (zero64 h2.hc.2.1))).addW
         (x := v.rp) (h2.word (o := 56) (v := .load 0 352 8) (by decide) (by decide +kernel) (ld1 (by simp) _))).addW
         (x := v.M) (h2.word (o := 64) (v := .load 0 336 8) (by decide) (by decide +kernel) (ld1 (by simp) _))
       refine ⟨⟨⟨⟨σ, hC3.withFr (hC3.fr.sub fun q hq ↦ ?_)⟩, Nat.zero_le _, hle2, v.wk u⟩, hm,
