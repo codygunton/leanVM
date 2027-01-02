@@ -116,14 +116,15 @@ theorem FnPre.body (h : FnPre rt S Y A m) {h1 h2 q : Nat} (hF : F ≤ S) (h8 : F
 /-- **Out of the function**: at the return address, with RSP above it. -/
 theorem FnPre.ret (h : FnPre rt S Y A m) {h1 h2 q : Nat} {st : MachineState} (hR : Rel (Y.frame (A.r .rsp) F h1 h2 q) B m st.data) (hpc : st.pc = retOf m) (hsp : B.r .rsp = A.r .rsp + 8#64)
     (hsv : ∀ r, calleeSaved r = true → B.r r = A.r r) :
-    ∃ A', FnPost Y A A' m st ∧ (∀ i < Y.N, A'.M (.v i) = B.M (.v i)) ∧ ∀ r, A'.r r = B.r r := by
+    ∃ A', FnPost Y A A' m st ∧ (∀ i < Y.N, A'.M (.v i) = B.M (.v i)) ∧ (∀ r, A'.r r = B.r r) ∧ ∀ i < Y.NB, A'.M (.b i) = B.M (.b i) := by
   have b := h.base
   obtain ⟨A', e1, e2, e3⟩ := Rel.make (Y := Y) (m0 := m) hR.df (fun p hp ↦ hR.same p fun hW ↦ hp ((frame_W b.hi p).mp hW)) hR.kept fun l hl i hi ↦ hR.kept _ (by rw [h.rel.mem l hl i hi]; rfl)
-  refine ⟨A', ⟨e1, hpc, ?_, fun r hr ↦ ?_⟩, fun i hi ↦ ?_, fun r ↦ ?_⟩
+  refine ⟨A', ⟨e1, hpc, ?_, fun r hr ↦ ?_⟩, fun i hi ↦ ?_, fun r ↦ ?_, fun i hi ↦ ?_⟩
   · rw [e2, hR.regs, hsp]
   · rw [e2, hR.regs, hsv r hr]
   · rw [e3 _ rfl, ← hR.word_eq (l := .v i) hi rfl]; rfl
   · rw [e2, hR.regs]
+  · rw [e3 _ rfl, ← hR.word_eq (l := .b i) hi rfl]; rfl
 
 omit [Host] in
 /-- No cell of the function but the callee's return address is in the stack below its frame. -/
