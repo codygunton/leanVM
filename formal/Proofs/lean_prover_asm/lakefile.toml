@@ -83,6 +83,7 @@ defaultTargets = [
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
+  "ProverAsmBusLeafFns",
   "ProverAsmBusCoarsen",
   "ProverAsmBusLeaveGroups",
   "ProverAsmBusProductsInto",
