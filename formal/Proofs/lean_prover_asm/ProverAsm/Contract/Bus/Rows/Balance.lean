@@ -92,7 +92,7 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 
 /-- **The entry of `prove_products_with`**: its precondition; the push and the pull tree have one root, which the code asserts; the numbers by which no size overflows; and the jobs'
 vtables are none of the words that the pool's threads write, so they stay across each dispatch;
-and so are its constants: off the scratches and the dispatcher's `IN_TASK`. -/
+and so are its constants: off the scratches, the dispatcher's `IN_TASK` and the GOT slots. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -100,7 +100,8 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   threads : FewThreads T
   proof : g.ps.proof.length < 2 ^ 32
   vtablesOff : ∀ q, InRegions (vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
-  constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel)
+  constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel) ∧
+    ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2
 
 /-! ## The rows -/
 
@@ -158,6 +159,13 @@ def DecompositionLoop [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) 
       VecHeld own st.data.dmem (bf m0 1392) s.point ∧ ClaimsHeld own st.data.dmem (bf m0 248) (busProofOf a s).claims ∧
       ∀ l < 3, FormsHeld own st.data.dmem (bf m0 (1888 + 24 * l)) (sideForms a s l)
 
+/-- **`leaf::prove_balance` has returned at `st`**, from its call at `m0`. `BytecodeShareReturn` says what it gives. -/
+def BalanceBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+  ∃ σ' own s sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) m0 σ' own st ∧
+    transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs m0) a.ps sp bytes ∧
+    ClaimsHeld own st.data.dmem (reg m0 .rdi) (busProofOf a s).claims ∧ VecHeld own st.data.dmem (off (reg m0 .rdi) 24) s.point ∧
+    ∀ l < 3, FormsHeld own st.data.dmem (off (reg m0 .rdi) (48 + 24 * l)) (sideForms a s l)
+
 /-- **C8.07, the bytecode's share and the bus's return**: the whole run of `leaf::prove_balance`.
 
 At the return the transcript is the specification's after the whole bus phase (`busAt … 3`, which is `busFast`): the share, the four rounds over the slots, the program's last value. The result holds the five
@@ -166,10 +174,7 @@ claims, the point and the three sides' forms (`busProofOf`). The program's last 
 The one other end is a refused allocation. The cut is the return, so the run comes to it once. -/
 def BytecodeShareReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (offS : Nat) : Prop :=
   FromBalance rt S0 Sw tb cell offS fun _ S σ T pool wp sc a m0 st ↦
-    ∃ σ' own s sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) m0 σ' own st ∧
-      transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs m0) a.ps sp bytes ∧
-      ClaimsHeld own st.data.dmem (reg m0 .rdi) (busProofOf a s).claims ∧ VecHeld own st.data.dmem (off (reg m0 .rdi) 24) s.point ∧
-      ∀ l < 3, FormsHeld own st.data.dmem (off (reg m0 .rdi) (48 + 24 * l)) (sideForms a s l)
+    BalanceBack rt S σ T pool wp tb cell sc a m0 st
 
 end
 

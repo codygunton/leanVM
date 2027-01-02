@@ -21,6 +21,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail.Tree
 
+open ProverAsm.Bus.X64.LayoutOf.Body (FrameOk MallocAt CallocAt ownMallocs ownCallocs)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutLayoutOf
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
@@ -213,18 +214,18 @@ theorem ckL (j : Nat) (h1 : 1 ≤ j) (h2 : j < 9) : leafCk j = true := by
   exacts [ckL1, ckL2, ckL3, ckL4, ckL5, ckL6, ckL7, ckL8]
 
 /-- **All pairs in the tree**: the ten leaves and the root are open. -/
-theorem build (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hQ : Stays R Q)
+theorem build (e : TailEnv Stp rt S Sc σ0 m0 k) (hQ : Stays R Q)
     (hA : St rt S σ0 m0 k R Q o0 [] g0 st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q (vC 9) [] g' st1) ∨ Stp st1) st := by
   have hN : ∀ {A B C : Cut2} {ns : List Nat} {j sz : Nat} {g : Nat → BitVec 64} {st : MachineState},
       8 ≤ sz → sz < 2 ^ 64 →
       (j = 96 ∨ 100 ≤ j ∧ j < 110) →
       (toCall ns A B "malloc" [(.rdi, .lit sz)] [(.rax, j)] [] [] [] && toNew B C j) = true →
-      B.rs = A.rs → C.rs = B.rs ++ [(j, sz)] → 8 ≤ B.rs.length → Gk g0 g → St rt S σ0 m0 k R Q A [] g st →
+      B.i ∈ ownMallocs → B.rs = A.rs → C.rs = B.rs ++ [(j, sz)] → 8 ≤ B.rs.length → Gk g0 g → St rt S σ0 m0 k R Q A [] g st →
       Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Gk g0 g' ∧ St rt S σ0 m0 k R Q C [] g' st1) ∨ Stp st1) st :=
-    fun h1 h2 hj hck hr hr' h8 hg hA ↦ by
+    fun h1 h2 hj hck hin hr hr' h8 hg hA ↦ by
       obtain ⟨k1, k2⟩ := bAnd hck
-      refine (St.new e.hp e.ok e.hS hQ e.stop hmal h1 h2 k1 k2 hr hr' h8 hA).mono fun st1 h ↦ h.imp_left
+      refine (St.new e.hp e.ok e.hS hQ e.mal hin h1 h2 k1 k2 hr hr' h8 hA).mono fun st1 h ↦ h.imp_left
         fun ⟨g', h1, h2⟩ ↦ ⟨g', fun i hi hi' ↦ (h1 i fun e ↦ ?_).trans (hg i hi hi'), h2⟩
       subst e
       exact hj.elim hi hi'
@@ -241,7 +242,7 @@ theorem build (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hQ :
       intro j g st hj h1 hg h
       have hck : leafCk j = true := ckL j h1 (by omega)
       refine Eventually.bind (hN (B := uC (j + 1)) (C := vC (j + 1)) (j := 101 + j) (by decide) (by decide)
-        (.inr ⟨by omega, by omega⟩) hck ?_ ?_ ?_ hg h) fun st1 h ↦ h.elim
+        (.inr ⟨by omega, by omega⟩) hck (by show 1377 ∈ ownMallocs; decide) ?_ ?_ ?_ hg h) fun st1 h ↦ h.elim
           (fun ⟨g1, hg1, h1⟩ ↦ ih (j + 1) g1 st1 (by omega) (by omega) hg1 h1) fun h ↦ .done _ (.inr h)
       · show (_ : List (Nat × Nat)) ++ rsU (j + 1) = _ ++ (rsU j ++ [(100 + j, 192)])
         obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
@@ -254,11 +255,11 @@ theorem build (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hQ :
           show _ ≤ ((eT [] bdA).rs ++ rsU (j + 1)).length
           rw [List.length_append]
           exact Nat.le_add_right _ _)
-  refine Eventually.bind (hN (B := Tree.m0) (C := v0) (by decide) (by decide) (.inr (by decide)) ckO rfl rfl
+  refine Eventually.bind (hN (B := Tree.m0) (C := v0) (by decide) (by decide) (.inr (by decide)) ckO (by decide) rfl rfl
     (by decide +kernel) (fun _ _ _ ↦ rfl) hA) fun st1 h ↦ h.elim (fun ⟨g1, hg1, h1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-  refine Eventually.bind (hN (B := m1) (C := v1) (by decide) (by decide) (.inl rfl) ckV rfl rfl
+  refine Eventually.bind (hN (B := m1) (C := v1) (by decide) (by decide) (.inl rfl) ckV (by decide) rfl rfl
     (by decide +kernel) hg1 h1) fun st2 h ↦ h.elim (fun ⟨g2, hg2, h2⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-  refine Eventually.bind (hN (B := uC 1) (C := vC 1) (by decide) (by decide) (.inr (by decide)) ckU rfl rfl
+  refine Eventually.bind (hN (B := uC 1) (C := vC 1) (by decide) (by decide) (.inr (by decide)) ckU (by decide) rfl rfl
     (by decide +kernel) hg2 h2) fun st3 h ↦ h.elim (fun ⟨g3, hg3, h3⟩ ↦ hL 8 1 g3 st3 rfl (by decide) hg3 h3)
       fun h ↦ .done _ (.inr h)
 
@@ -488,7 +489,7 @@ theorem tree_at (hw : ∀ w ∈ z0.words, ∀ i < w.n, st.data.dmem.get? ((z0.en
       · exact hv _ hr
 
 /-- **1234 to 1479.** -/
-theorem segH (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hfree : FreeSpec rt Sc) (hcpy : MemcpySpec rt Sc)
+theorem segH (e : TailEnv Stp rt S Sc σ0 m0 k) (hfree : FreeSpec rt Sc) (hcpy : MemcpySpec rt Sc)
     (hmov : MemmoveSpec rt Sc) : SegH Stp rt S σ0 m0 k := by
   intro kap bl P hk hP g st hA
   have hlt : ∀ i < 108, (kvOf kap i).2 < 2 ^ 64 := fun i hi ↦ by
@@ -497,7 +498,7 @@ theorem segH (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hfree
   obtain ⟨g0, hv, h0⟩ := start e hk hP hA
   have hQ1 : Stays (kapB g0 :: bl) (Kp P kap g0) := kp_stays hP hk.1
   have hQ : Stays (Rg bl g0) (Kp P kap g0) := stays_mono hQ1 fun b hb ↦ .tail _ hb
-  refine Eventually.bind (build e hmal hQ h0) fun st1 h ↦ h.elim (fun ⟨g1, hg1, h1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine Eventually.bind (build e hQ h0) fun st1 h ↦ h.elim (fun ⟨g1, hg1, h1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   -- the block of the pairs
   refine Eventually.bind (St.cut (B := x0) (ex' := [(g1 93, 1728)]) e.hp e.ok ckX (List.sublist_cons_self _ _) .rfl h1)
     fun st2 h2 ↦ ?_

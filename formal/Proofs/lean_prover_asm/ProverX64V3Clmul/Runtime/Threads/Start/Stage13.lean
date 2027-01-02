@@ -210,7 +210,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         · exact hregB q hq (hblkB g hg _ rdi q hob)
         · exact hstko g q (hstk q hq) ho
         · exact hstko g' q (hstk q hq) ho
-      · exact fun h ↦ h.elim (hstko g q (hstk q hq)) fun h ↦ h.elim (hstko g' q (hstk q hq)) id
+      · exact fun h ↦ h.elim (hstko g' q (hstk q hq)) id
   -- it reads the stack and the box, kept within `boxRel`, and writes them
   have hAt : Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) (boxRel box R)
       (fun g ↦ Lg g ∧ B g box 24) s :=
@@ -221,7 +221,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         rw [(hA.2.2 _ g (view s d) (.inr pc)).2.1] at hq
         exact (hwrB g hg (view s d).data rdi q hq).elim (fun h ↦ .inl (hstk q (hreg q (scratch_ret h))))
           fun h ↦ .inr (.inl h))
-  have hlive : BoxLive sp s := .inr (.inr (.inr ⟨fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrlive⟩))
+  have hlive : BoxLive sp s := .inr (.inr (.inr ⟨.inl fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrlive⟩))
   rcases free_upto hsys hsp r i n hyB.trans hk hg hbo hblk (fun g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg)
       (F₂ := fun q ↦ F q ∨ (¬ scratchRet s.data rt.budget q ∧ ¬ InRange box 24 q))
       (K := StartKept L i box tp dp p wp np nl num) (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq)

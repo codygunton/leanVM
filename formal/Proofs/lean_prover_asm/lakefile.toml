@@ -78,6 +78,7 @@ defaultTargets = [
   "ProverAsmWhirOpen",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
+  "ProverAsmBusTable",
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
@@ -384,6 +385,12 @@ globs = ["ProverAsm.Bus.X64.Products.+"]
 name = "ProverAsmBusRms"
 roots = []
 globs = ["ProverAsm.Bus.X64.Rms.+"]
+
+# The contracts of `table_sumcheck::prove`'s three dispatched jobs (`ProverAsm/Bus/X64/Table*`).
+[[lean_lib]]
+name = "ProverAsmBusTable"
+roots = []
+globs = ["ProverAsm.Bus.X64.Table.+"]
 
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.

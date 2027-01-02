@@ -64,6 +64,13 @@ structure Ok (F : Nat) (x : Ctx) : Prop where
   ok : x.J.Ok
   mapped : ∀ d, x.J.ChunkInv d → ∀ q, x.J.Reads q → (d.get? q).isSome
 
+/-- What a claim finds at the entry of its trampoline, from the calling rule and the entry's other facts. -/
+theorem ok_of_rule {F : Nat} {x : Ctx} (hr : CallRule x.m0) (st : x.c.start < x.c.stop) (le : x.c.stop ≤ (x.J.n + x.J.w - 1) / x.J.w)
+    (rdi : x.m0.regs.get64 .rdi = x.J.data) (rsi : (x.m0.regs.get64 .rsi).toNat = x.c.start) (rdx : (x.m0.regs.get64 .rdx).toNat = x.c.stop)
+    (stk : StackOk x.m0 x.S) (room : F ≤ x.S) (off : ChunkJob.Off x.J x.m0 x.S) (inv : x.J.ChunkInv x.m0.dmem) (ok : x.J.Ok)
+    (mapped : ∀ d, x.J.ChunkInv d → ∀ q, x.J.Reads q → (d.get? q).isSome) : Ok F x :=
+  ⟨st, le, rdi, rsi, rdx, stk, room, hr, off, inv, ok, mapped⟩
+
 /-- **What all cuts of a job's code have**: the frame's size, the read-only regions (a ghost for the base, and the size), the labels at regions' bases,
 the words known in them, and `N`: the ghosts `18` to `N` stand for the job's own words. -/
 structure Lay where

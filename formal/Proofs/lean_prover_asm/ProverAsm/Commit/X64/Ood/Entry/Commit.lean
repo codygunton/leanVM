@@ -37,6 +37,25 @@ def commitSlots : List (Nat × Nat) :=
 theorem commitSlots_eq (m : MachineData) : proveCommitLoc.results m ++ proveCommitLoc.frame m =
     commitSlots.map fun s => (frameAt m s.1, s.2) := rfl
 
+/-- The eight-byte words of `prove_execution`'s frame that no code from 2656 to 3748 writes and that the code after 3748 reads, by their offset from RSP. -/
+def keptWords : List Nat := [224, 920, 1696, 1832, 1840, 1848, 1856, 1864, 1872, 1880, 1888]
+
+/-- They are in the frame, off the `ProverState`, off `commitSlots` and off what `ood_sample` writes. -/
+theorem keptWords_ok : ∀ o ∈ keptWords, o + 8 ≤ 2888 ∧ (o + 8 ≤ 960 ∨ 1248 ≤ o) ∧ (∀ s ∈ commitSlots, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1) ∧
+    ∀ s ∈ [(960, 288), (2360, 56), (320, 24), (480, 40), (1344, 24), (2192, 168), (2416, 16)], s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1 := by
+  decide
+
+/-- **The frame is where it was, and those words are as they were.** -/
+def WordsKept (m m' : MachineData) : Prop :=
+  rspOf m' = rspOf m ∧ ∀ o ∈ keptWords, ∀ i < 8, m'.dmem.get? (frameAt m o + BitVec.ofNat 64 i) = m.dmem.get? (frameAt m o + BitVec.ofNat 64 i)
+
+theorem WordsKept.trans {m m' m'' : MachineData} (h : WordsKept m m') (h' : WordsKept m' m'') : WordsKept m m'' := by
+  have e : ∀ o, frameAt m' o = frameAt m o := fun o => by unfold frameAt; rw [h.1]
+  refine ⟨h'.1.trans h.1, fun o ho i hi => ?_⟩
+  have h2 := h'.2 o ho i hi
+  rw [e] at h2
+  exact h2.trans (h.2 o ho i hi)
+
 /-- They lie in the frame, off the `ProverState` and off the words `136` and `1696`. -/
 theorem commitSlots_ok : ∀ s ∈ commitSlots, s.1 + s.2 ≤ 2888 ∧ (s.1 + s.2 ≤ 960 ∨ 1248 ≤ s.1) ∧
     (s.1 + s.2 ≤ 136 ∨ 144 ≤ s.1) ∧ (s.1 + s.2 ≤ 1696 ∨ 1704 ≤ s.1) := by

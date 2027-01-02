@@ -175,13 +175,24 @@ def startStops (nth : Nat) : List StopReq :=
 /-- `StartMid.entry`'s facts at the entry `s` (its `pc` the stop's, RDI the box by `boxOf`), each with its name. -/
 def startEntryB [Host] (s : Stop) : List (String × Bool) :=
   [("StartBox", startBoxB s), ("StartBox.noWrap", decide ((boxOf s).toNat + 24 ≤ 2 ^ 64)),
+    ("StartBox.dpMapped", mappedAtB s (dpOf s) 56), ("StartBox.dpNoWrap", decide ((dpOf s).toNat + 56 ≤ 2 ^ 64)),
     ("FreshTls", freshTlsB s), ("ThreadImage", threadImageB s),
-    ("startRtSyms", startRtSymsR.all (slotBoundB s)), ("StartStack", startStackB s), ("StartTls", startTlsB s),
+    ("startRtSyms", startRtSymsR.all (slotBoundB s)),
+    ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&
+      mappedAtB s (addrOf startVtableLabel) 32 && decide ((addrOf startVtableLabel).toNat + 32 ≤ 2 ^ 64)),
+    ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
+    ("dtorsFn", mappedAtB s (addrOf dtorsKeyLabel + 8#64) 8),
     ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
+
+/-- **`StackGotApart`** (an internal premise of `start_safe`, no premise of the statement): the runtime's GOT slots
+(`runtimeSyms`) each apart from the stack's region below RSP. -/
+def stackGotApartB [Kraken.Labels] (s : Stop) : Bool :=
+  let sp := s.reg .rsp; let D := startFramesR + startBudget; let lo := (sp - BitVec.ofNat 64 D).toNat
+  runtimeSyms.all fun l ↦ (gotAddr l).toNat + 8 ≤ lo || lo + (D + 8) ≤ (gotAddr l).toNat
 
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
@@ -252,20 +263,26 @@ def blocksApartR : List (List (BitVec 64 × Nat)) → Bool
 def wordsBlocksB [Kraken.Labels] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
 
 /-- `StartImage`'s regions: the GOT slots of `threadSyms` and `startRtSyms`, the worker closure's vtable, the handle
-closure's slot and the `tls_index`es. -/
+closure's slot, the `tls_index`es and `DTORS`' destructor word. -/
 def startImageR [Kraken.Labels] : List (BitVec 64 × Nat) :=
   threadSyms.map (fun l ↦ (gotAddr l, 8)) ++
     startRtSymsR.map (fun l ↦ (gotAddr l, 8)) ++
     [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
-    threadTlsIndexes.map (fun l ↦ (addrOf l, 16))
+    threadTlsIndexes.map (fun l ↦ (addrOf l, 16)) ++ [(addrOf dtorsKeyLabel + 8#64, 8)]
 
-/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes apart from the closure's data, the
-workers' array, the name's copied bytes and the image's words (`startImageR`). -/
+/-- A region apart from the box's 24 bytes at `b`, neither wrapping. -/
+def boxApartR (b : BitVec 64) (r : BitVec 64 × Nat) : Bool :=
+  decide (r.1.toNat + r.2 ≤ 2 ^ 64) && (decide (r.1.toNat + r.2 ≤ b.toNat) || decide (b.toNat + 24 ≤ r.1.toNat))
+
+/-- The regions `StartBoxApart` keeps the box apart from: the closure's data, the workers' array, the name's copied
+bytes and the image's words (`startImageR`). -/
+def boxOthersR [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  [(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR
+
+/-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes, not wrapping, apart from each of
+`boxOthersR`. It gives the premise (`boxApart_of`, `RealRun/C12_09StartOf.lean`). -/
 def boxApartB [Kraken.Labels] (s : Stop) : Bool :=
-  let b := (boxOf s).toNat
-  let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ b || b + 24 ≤ a.toNat
-  ([(dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16), (npOf s, min (nlOf s - 1) 15)] ++ startImageR).all
-    apart
+  decide ((boxOf s).toNat + 24 ≤ 2 ^ 64) && (boxOthersR s).all (boxApartR (boxOf s))
 
 /-- **`StartWordsApart.reads`**: each stored region the record fixes apart from the box, the closure's data, the
 workers' array, the name's copied bytes and the image's words (`DTORS` among them). -/
@@ -288,8 +305,8 @@ def startChecks (e g : String) : List Premise :=
     { atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
       (fun _ s ↦ s!"tp {(tpOf s).toNat}")
       "L free: the regions the record fixes, the image's words and L's blocks not checked" with proved := false },
-    { atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
-      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes" with proved := false },
+    atHost e "StartBoxApart" (fun h s ↦ letI : Host := h; boxApartB s)
+      (fun _ s ↦ s!"box {(boxOf s).toNat}") "the regions the record fixes (boxApart_of)",
     { atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
       (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)" with proved := false },
     { atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)
@@ -302,6 +319,9 @@ def startChecks (e g : String) : List Premise :=
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
       (fun h _ ↦ letI : Host := h; s!"DTORS {(addrOf dtorsKeyLabel).toNat}") "std's DTORS key",
+    atHost e "+ StackGotApart: the runtime's GOT slots apart from the stack's region (start_safe's premise)"
+      (fun h s ↦ letI : Host := h; stackGotApartB s) (fun _ s ↦ s!"sp {(s.reg .rsp).toNat}")
+      "runtimeSyms' slots at their labels",
     { name := "+ ready: StartEnd.ready at the first generation load", stops := [e, g]
       check := fun c ↦ c.at e fun s0 ↦ c.at g fun s ↦ c.onHost fun h ↦ letI : Host := h
         let r := readyB s0 s
@@ -317,6 +337,7 @@ def rowC12_09Start : Row where
       .notChecked "ThreadsAt.forall#2" "free: L (the layout's stacks)",
       .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
+      .notChecked "SpawnOk" "a statement on the model: every spawn of the library (pthread_create), trusted of glibc",
       .notChecked "s" "a statement on the model: the run's first state",
       .notChecked "forall" "free: Lg",
       .notChecked "le" "a statement on the model: the moments n and M",

@@ -208,7 +208,7 @@ theorem Before.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lan
   rcases harm with ⟨h0, -⟩ | ⟨-, w, xs, hv, hxs0, hrows⟩ | ⟨h0, -⟩
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
   · have hA := WordsPre.of_pre h hm h1 (by decide) hv
-    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, hm.dim, hm.fits, ?_, (hm.subBlocks h1 deep hdeep).1⟩
+    refine ⟨deep, xs, w, hA, h1, hdeep, hsd, hdN, hN63, hxs0, hrows, hm.dim, by have := hm.fits; omega, ?_, (hm.subBlocks h1 deep hdeep).1⟩
     have := (hm.subBlocks h1 deep hdeep).2
     rwa [(ProverAsm.Bus.X64.wordAt_of_usizeAt hA.cwLen).2] at this
   · exact absurd (hw1.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2) (by decide)
