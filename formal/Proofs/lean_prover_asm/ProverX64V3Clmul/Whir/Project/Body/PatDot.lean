@@ -104,7 +104,7 @@ theorem dot_loop (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ r m (g : Nat �
     intro m g st hr H
     have D := H.p
     have v128 := D.v128
-    refine H.walkJ T.ok T.pc P3456 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+    refine H.walk T.ok T.pc P3456 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
     · have c := condT hl.2.1.1 (by num_simp; omega)
       num_at c
       omega
@@ -120,7 +120,7 @@ theorem dot_loop (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ r m (g : Nat �
     have hm := D.hm
     have v127 := D.v127
     have v128 := D.v128
-    refine H.walkJ T.ok T.pc P3456 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+    refine H.walk T.ok T.pc P3456 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
     · refine ih (m + 1) _ st' (by omega) (H.to T.ok (good3456 T n) T.F hl q3456 fun hp' hs ↦ ⟨D.at_.to (fun _ hj ↦ keeps_out k3456.1 hj) (D.at_.rg.pj.same hs fun q hq ↦ absurd hq lim_none),
         by omega, ?_, (gOf_out (by decide +kernel)).trans D.v126, ?_, ?_, ?_, ?_, dot_step T n H⟩)
       · show BinOp.apply .add .W64 (BitVec.ofNat 64 192) (g 125) = _
@@ -152,7 +152,7 @@ theorem dot_done (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3501 (
   have hlo : ∀ l < 3, (lo2 l).eval (c3501.envAt k g st.data) = ps y t p h l pl 1024 := fun l hl ↦ (xor64 _ _).trans (hS l hl).1
   have hhi : ∀ l < 3, (hi2 l).eval (c3501.envAt k g st.data) = ps y t p h l ph 1024 := fun l hl ↦ (xor64 _ _).trans (hS l hl).2
   obtain ⟨z1, z2, z3, z4, z5⟩ := s3501
-  refine H.walkJ T.ok T.pc P3501 ⟨trivial, trivial⟩ ⟨fun st' hl ↦ .done _ ⟨_, H.to T.ok (good3536 T n) T.F hl q3501 fun hp' hs ↦ ?_⟩, trivial⟩
+  refine H.walk T.ok T.pc P3501 ⟨trivial, trivial⟩ ⟨fun st' hl ↦ .done _ ⟨_, H.to T.ok (good3536 T n) T.F hl q3501 fun hp' hs ↦ ?_⟩, trivial⟩
   have hd : P.dots.size = y.P := A.rg.pj.ds
   refine ⟨A.to (fun _ hj ↦ keeps_out k3456.2.2.2.1 hj) ?_, ?_, el_q n (A.rg.gh 70 (by decide) (by decide)) A.v118 A.v121 hp hhl rfl⟩
   swap

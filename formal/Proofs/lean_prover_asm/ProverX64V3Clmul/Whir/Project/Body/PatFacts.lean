@@ -42,8 +42,6 @@ public section
 section
 variable {y : Project.Lay} {t : Nat}
 
-theorem PP_zero (s : Nat) : PP y t s 0 = prS y t s := rfl
-
 theorem PP_last (s : Nat) : PP y t s y.P = prM y t s := by
   unfold PP prM
   rw [List.take_of_length_le (by simp [Project.Lay.P])]

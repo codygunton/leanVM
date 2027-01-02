@@ -41,7 +41,7 @@ public section
 theorem h3546 : edgeC 11984 [(118, .var 115)] c3546 c3560 R3546.S0 = true := by decide +kernel
 theorem h3560 : edgeC 11984 [] c3560 c3567 R3560.S0 = true ∧ edgeC 11984 [(127, .bin .add .W64 (.var 68) (.var 118))] c3560 c3564 R3560.S0 = true := by decide +kernel
 theorem h3564 : edgeC 11984 r3581 c3564 c3581 R3564.S0 = true ∧ edgeC 11984 [] c3564 c3567 R3564.S0 = true := by decide +kernel
-theorem h3567 : callC 11984 [] [] c3567 c3575 R3567.S0 [] [] = true ∧ R3567.S0.reg .rsp = some (.ptr 0 0) ∧ R3567.S0.reg .rdi = some (.var 73) ∧ R3567.S0.reg .rsi = some (.lit 1) ∧
+theorem h3567 : callC 11984 [] [] c3567 c3575 R3567.S0 [] [(0, 0, 8)] = true ∧ R3567.S0.reg .rsp = some (.ptr 0 0) ∧ R3567.S0.reg .rdi = some (.var 73) ∧ R3567.S0.reg .rsi = some (.lit 1) ∧
     R3567.S0.reg .rdx = some (.var 74) ∧ R3567.S0.reg .rcx = some (.lit 1) ∧ R3567.S0.reg .r8 = some (.var 71) ∧ R3567.S0.reg .r9 = some (.lit 64) := by decide +kernel
 theorem h3575 : edgeC 11984 r3581 c3575 c3581 R3575.S0 = true := by decide +kernel
 theorem h3581 : edgeC 11984 n3581 c3581 c3554 R3581.S1 = true ∧ edgeC 11984 n3581 c3581 c3554 R3581.S2 [(35, 0, 24)] = true ∧ edgeC 11984 r3644 c3581 (c3644 0) R3581.S5 [(35, 0, 24)] = true := by decide +kernel

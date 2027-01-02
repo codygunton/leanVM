@@ -60,7 +60,7 @@ theorem act_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3416 (f
       A.rg.pj.start, Nat.add_comm (Body.lo y t)]
     exact hr.2)
   have t2 := tag_eq (env := c3416.envAt k g st.data) (r := 36) (B := (P.dots.getD p none).isSome) ((rs_base (p := (120, 32)) rfl).trans A.v120) (tag_w (A.rg.pj.dt p hp))
-  refine H.walkJ T.ok T.pc P3416 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc P3416 ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · have c := condT hl.2.1.1 (by num_simp; omega)
     num_at c
     omega
@@ -144,7 +144,7 @@ theorem pat_first (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3389 
   have hq := q_lt (y := y) (t := t) (h := 0) hp (by omega)
   have sh : shl5.eval (c3389.envAt k g st.data) = BitVec.ofNat 64 (32 * p) := by
     unfold shl5; rw [nv_eval _ (by num_simp)]; num_simp; rw [v116, Nat.mul_comm]
-  refine H.walkJ T.ok T.pc P3389 ⟨trivial, trivial⟩ ⟨fun st' hl ↦ .done _ ⟨_, H.to T.ok (good3408 T) T.F hl q3389 fun hp' hs ↦
+  refine H.walk T.ok T.pc P3389 ⟨trivial, trivial⟩ ⟨fun st' hl ↦ .done _ ⟨_, H.to T.ok (good3408 T) T.F hl q3389 fun hp' hs ↦
     ⟨D.rg.to (fun j hj ↦ gOf_out fun q hq ↦ ?_) ?_, hp, Nat.le_refl _, hw.1, ?_, ?_, D.rg.v115, ?_, ?_, ?_⟩⟩, trivial⟩
   · simp only [p3389, List.mem_cons, List.not_mem_nil, or_false] at hq hj
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega
@@ -169,7 +169,7 @@ theorem next_block (T : Tk x k kf ka kd y t o) (n : Nums y t) {u : Nat} (hu : h 
   have V := A.rg.gh.nv n
   have v31 := V.v31; have v110 := A.v110; have v117 := A.rg.v117; have v118 := A.v118
   have hhi : sHi y t s < 2 ^ 64 := by rw [← v117]; exact (g 117).isLt
-  refine H2.walkJ T.ok T.pc P3404 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  refine H2.walk T.ok T.pc P3404 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · have c := inc_eq hl.2.1.2.1 (by show (g 118).toNat + 1 < _; omega)
     simp only [env_vars, eq_iff_iff, iff_true] at c
     omega
@@ -203,7 +203,7 @@ theorem pat_loop (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ r p, p + r + 1
       have v31 := V.v31; have v110 := A.v110; have v117 := A.rg.v117; have v118 := A.v118
       have hn := n.PB; have hP : y.P ≤ nB y * y.P := Nat.le_mul_of_pos_left _ (by have := n.nRl; have := n.nR0; omega)
       have hhi : sHi y t s < 2 ^ 64 := by rw [← v117]; exact (g2 117).isLt
-      refine H2.walkJ T.ok T.pc P3404 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+      refine H2.walk T.ok T.pc P3404 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
       · refine .done _ ⟨_, H2.to T.ok (good3546 T) T.F hl q3404e fun hp' hs ↦ A.rg.to (fun _ _ ↦ rfl) ?_⟩
         rw [← PP_last, show y.P = p + 1 by omega, ← PB_last A.hp, ← hu, Nat.add_zero, PB_succ A.lo]
         exact A.rg.pj.same hs fun q hq ↦ absurd hq lim_none
@@ -227,7 +227,7 @@ theorem pat_loop (T : Tk x k kf ka kd y t o) (n : Nums y t) : ∀ r p, p + r + 1
       have V := A.rg.gh.nv n
       have v31 := V.v31; have v110 := A.v110; have v117 := A.rg.v117; have v118 := A.v118
       have hhi : sHi y t s < 2 ^ 64 := by rw [← v117]; exact (g2 117).isLt
-      refine H2.walkJ T.ok T.pc P3404 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+      refine H2.walk T.ok T.pc P3404 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
       · have c := condT hl.2.1.1 (by num_simp; omega)
         num_at c
         omega
@@ -255,7 +255,7 @@ theorem patterns (T : Tk x k kf ka kd y t o) (n : Nums y t) : Patterns x k y t o
   have hw := sw_num D.lt
   have v31 := V.v31; have v64 := V.v64; have v114 := D.v114; have v115 := D.v115
   have hP := n.P0
-  refine H.walkJ T.ok T.pc P3370 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  refine H.walk T.ok T.pc P3370 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · have c := condT hl.2.1.1 (by num_simp; omega)
     num_at c
     omega
