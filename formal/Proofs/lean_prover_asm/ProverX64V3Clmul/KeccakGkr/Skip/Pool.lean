@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Fresh
+public import ProverX64V3Clmul.KeccakGkr.Layer.Slot
 public import ProverX64V3Clmul.KeccakGkr.Skip.AssemblyClaim
 public import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
 public import ProverAsm.Runtime.X64.StageStop
@@ -103,11 +104,11 @@ def SkipPlace [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) 
 
 /-- **What the job leaves** in the memory `d` when the site's wait is over, for the dispatch `D`: there are claims `cs` that tile the tasks, so that worker `w`'s slot is
 empty if it ran none of them, and else holds the state after the tasks of its own, in their order. The full slots' blocks are live blocks in memory that the runtime could hand
-out at the dispatch's start. -/
+out at the dispatch's start; no two slots share one, and none is a worker's scratch line. -/
 def SkipLeft [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (D : Disp) (d : DataMem) : Prop :=
   ∃ cs γ, Tiles D.T 0 M.tasks cs ∧
     (∀ w < D.T, (skipSlots E M).I w (cs.filter (·.worker == w)) d ∧ ∀ b ∈ (skipSlots E M).H w d, b ∈ γ.rt.live ∧
-      ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧
+      (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧ (∀ w' < D.T, w' ≠ w → b ∉ (skipSlots E M).H w' d) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧
     LocalReal D False (fun c ↦ InRange (slotAddr E c.worker) 32) (fun _ _ _ ↦ True) γ d
 
 end
@@ -298,8 +299,8 @@ theorem skip_dispatch (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed Witn
     refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun c q hc hq ↦ .inl (hq.imp_right (h.line_slots hc.2.2)), fun c q hc hq ↦ ?_⟩
     have := h.line_slots hc.2.2 hq
     exact ⟨.inr this, P2 q this⟩
-  · obtain ⟨cs, gs, h5, h6, h7, h8⟩ := h4.out
-    exact ⟨cs, γ, h5, fun w hw ↦ ⟨(h7 w hw).1, fun b hb ↦ ((h7 w hw).2 b hb).2⟩, h8⟩
+  · obtain ⟨cs, h5, h6, h7⟩ := h4.outS
+    exact ⟨cs, γ, h5, h6, h7⟩
 
 #guard_axioms skip_dispatch
 
