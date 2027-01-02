@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At the call of table `t`'s fill**: its four arguments, the `FillCtx`'s words, `IN_TASK` clear. -/
-structure FillRegs [Kraken.Labels] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) (W : Array Win) (t : Nat)
+structure FillRegs [Host] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) (W : Array Win) (t : Nat)
     (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   rsp : rspOf d = Fragment.fragBase m0
