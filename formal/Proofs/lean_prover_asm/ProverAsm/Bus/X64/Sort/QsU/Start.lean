@@ -302,7 +302,7 @@ theorem pz_step (hp : Placed code k) (hpre : Pre rt S L σ xs m0) (hS : F ≤ S)
 /-! ## The partition's start -/
 
 section
-variable [Host] {E : Env}
+variable {E : Env}
 
 theorem ev_end {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) :
     (Sym.bin .add .W64 (.var 20) (.bin .mul .W64 (.var 21) (.lit 8))).eval E = E.vars 20 + BitVec.ofNat 64 (8 * n) := by

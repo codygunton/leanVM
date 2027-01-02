@@ -254,6 +254,7 @@ theorem seamG_old (i : Nat) (h1 : 31 ≤ i) (h2 : i < 144 ∨ 147 ≤ i) : seamG
 
 end
 
+omit [Host] in
 /-- The sides' blocks, at two entries with the same arguments. -/
 theorem sideBlocks_here {m0 m1 m2 : MachineData} (h : stackArg (here m0 m2) 1 = stackArg (here m0 m1) 1) : ∀ l < 3, sideBlocks (here m0 m2) l = sideBlocks (here m0 m1) l := fun l hl ↦ by
   have e : ∀ r, reg (here m0 m2) r = reg (here m0 m1) r := fun _ ↦ rfl

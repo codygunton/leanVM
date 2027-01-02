@@ -89,7 +89,7 @@ theorem loopCallees (hB : BusCalls rt S0 Sw tb cell offS) : LoopCallees rt k s0 
 /-- A refused `__rust_alloc` of the loop's own. -/
 theorem AllocRef.refused (hB : BusCalls rt S0 Sw tb cell offS) {i : Nat} (hi : (i, rustAllocLabel) ∈ (callsIn balanceCode 0 balanceCode.length).map fun c ↦ (c.1, c.2.getD "")) (h : AllocRef k (i + 1) s0 st) : BalanceRefused k s0 st :=
   let ⟨he, _, hc, hpc, hr⟩ := h
-  balance_lib hi allocOf_rust (leafJob_allocs hB.list) hc rfl hpc hr he
+  balance_lib hi allocOf_rust (leafJob_allocs hB.list) ⟨hc, fun _ ↦ he.elim (·.2.2) (·.2)⟩ rfl hpc hr he
 
 end
 
