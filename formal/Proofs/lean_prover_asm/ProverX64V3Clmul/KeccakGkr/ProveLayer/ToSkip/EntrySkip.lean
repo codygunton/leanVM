@@ -37,13 +37,13 @@ variable [Host] {rt : Runtime} {S off d k kf kJ kL ku kn kp kJ' kL' S0 Sc Si Sa 
 theorem entry_skipCut (hp : Placed Row.layerCode k) (h : LayerEntry rt S tb cell off a d m0) (he : LEntry (a.call rt S m0)) (L : ProductLib (a.call rt S m0) (packLog a.steps) kf kJ kL S0 Sc Si Sa Sj Sj')
     (L' : SkipLib (a.call rt S m0) (packLog a.steps) ku kn kp S0 Sc Sq Sm) (M : PhaseLib (a.call rt S m0) kJ' kL' St St') (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hT : 640 * a.X.T < 2 ^ 63) {s0 : MachineState}
     (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
-    Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data) s0 := by
+    Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data ∧ P.point.toNat % 8 = 0) s0 := by
   obtain ⟨V, W⟩ := h.witM
   have N := h.nums
   refine bindR (entry_groups hp h he L L' hT h0 hpc) fun s1 ⟨p1, _, _, _, _, _, _, _, _, _, _, _, H1⟩ _ ↦ ?_
   refine bindR (groups_to_sums hp he N L.file W L.lib L' M (by show a.X.T < 2 ^ 56; omega) p1 H1) fun s2 ⟨p2, _, _, _, H2⟩ _ ↦ ?_
-  refine bindR (sums_to_head hp L.lib he N h.masks N.point p2 H2) fun s3 ⟨p3, _, _, H3⟩ _ ↦ ?_
-  exact skip_rounds hp L.lib he N L.eq L.eqS (eq_fits L'.eqFits) hbind hSb (h.short he) p3 H3
+  refine bindR (sums_to_head hp L.lib he N h.masks N.point p2 H2) fun s3 ⟨p3, _, _, H3, hal⟩ _ ↦ ?_
+  exact (skip_rounds hp L.lib he N L.eq L.eqS (eq_fits L'.eqFits) hbind hSb (h.short he) p3 H3).mono fun _ h ↦ h.imp_left fun ⟨p4, _, _, _, _, _, _, _, H4, e⟩ ↦ ⟨p4, _, _, _, _, _, _, _, H4, e ▸ hal⟩
 
 end
 

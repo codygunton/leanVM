@@ -163,20 +163,28 @@ theorem AtL.refused (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c l
   rw [W.regs (.rdi, .lit v) (List.mem_singleton_self _)]
   exact hv
 
+/-- **A call of `malloc`** as `AtCall.malloc`, with the block's alignment. -/
+theorem AtCall.mallocA {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "malloc" (i + 1) st) {n : Nat} (hn : (reg st.data .rdi).toNat = n)
+    (hpos : 0 < n) (hi : (i, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+    (hw : ∃ lv, run Row.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
+    (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
+      (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → MallocAligned n (reg st'.data .rax) → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
+  refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax))))
+    (fun R hR ↦ H.run.mallocA L.malloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
+  have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
+  rcases h4 with ⟨h4, hR⟩ | ⟨⟨hne, hR, hb⟩, hal⟩
+  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
+    exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
+  · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre) hal
+
 /-- **A call of `malloc`**: its block, or the piece ends. -/
 theorem AtCall.malloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "malloc" (i + 1) st) {n : Nat} (hn : (reg st.data .rdi).toNat = n)
     (hpos : 0 < n) (hi : (i, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length) {jt : List (Nat × Nat)} {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
     (hw : ∃ lv, run Row.layerCode jt cuts (i + 1) (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr e v].any (·.ok lf)) = true)
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
-      (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
-  refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data))
-    (fun R hR ↦ H.run.malloc L.malloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
-  have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨hne, hR, hb⟩
-  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
-    exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
-  · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
+      (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st :=
+  H.mallocA L hp he h0 hn hpos hi hv hw fun st' σ' h1 h2 h3 h4 h5 h6 _ ↦ cont st' σ' h1 h2 h3 h4 h5 h6
 
 /-- **A call of `calloc`**: its block, all zero, or the piece ends. -/
 theorem AtCall.calloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row.layerCode k) (he : LEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc "calloc" (i + 1) st) {n : Nat}

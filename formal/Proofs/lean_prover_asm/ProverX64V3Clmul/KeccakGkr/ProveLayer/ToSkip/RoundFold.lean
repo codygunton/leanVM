@@ -270,29 +270,29 @@ theorem folded_end (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (
 /-- **One skip round**, from its head to the next one's place, or a refused allocation. -/
 theorem skip_round (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
     (hSe : ∀ j ≤ 3, Fits (a.call rt S m0) (frameSize + stackFor j Sc)) (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hF : ShortIn a) (hpc : st.pc = Host.addrOf (k + 2975)) (V : RoundHead rt S a d i m0 lines P sums x sp pf pv σc st.data) :
-    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + if i = 3 then 3418 else 2975) ∧ ∃ lines' P' sums' x' sp' pf' pv' σ', RoundEnd rt S a d i m0 lines' P' sums' x' sp' pf' pv' σ' st'.data) st :=
+    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + if i = 3 then 3418 else 2975) ∧ ∃ lines' P' sums' x' sp' pf' pv' σ', RoundEnd rt S a d i m0 lines' P' sums' x' sp' pf' pv' σ' st'.data ∧ P'.point = P.point) st :=
   bindR (round_eq hp he N heq hSc hSe hpc V) fun _ ⟨p1, _, _, _, V1⟩ _ ↦ bindR (round_bind hbind hSb hp he N hF p1 V1) fun _ ⟨p2, _, _, _, _, _, V2⟩ _ ↦
-    bindR (round_folded hp L he N V.sumsOf.size p2 V2) fun _ ⟨p3, _, _, V3⟩ _ ↦ (folded_end hp L he N p3 V3).mono fun _ ⟨p4, _, V4⟩ ↦ .inl ⟨p4, _, _, _, _, _, _, _, _, V4⟩
+    bindR (round_folded hp L he N V.sumsOf.size p2 V2) fun _ ⟨p3, _, _, V3⟩ _ ↦ (folded_end hp L he N p3 V3).mono fun _ ⟨p4, _, V4⟩ ↦ .inl ⟨p4, _, _, _, _, _, _, _, _, V4, rfl⟩
 
 /-- **The skip rounds**, from the first one's head to `SkipCut`, or a refused allocation. -/
 theorem skip_rounds (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) T d) (heq : EqTableAbort rt Sc (a.call rt S m0).X) (hSc : 160 ≤ Sc)
     (hSe : ∀ j ≤ 3, Fits (a.call rt S m0) (frameSize + stackFor j Sc)) (hbind : BindAt rt Sb) (hSb : Fits (a.call rt S m0) (bindStack Sb)) (hF : ShortIn a) (hpc : st.pc = Host.addrOf (k + 2975)) (V : RoundHead rt S a d 0 m0 lines P sums x sp pf pv σc st.data) :
-    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3418) ∧ ∃ lines' P' x' sp' pf' pv' σ', SkipCut rt S a d m0 lines' P' x' sp' pf' pv' σ' st'.data) st := by
+    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3418) ∧ ∃ lines' P' x' sp' pf' pv' σ', SkipCut rt S a d m0 lines' P' x' sp' pf' pv' σ' st'.data ∧ P'.point = P.point) st := by
   have hT := N.low
   have hl : a.claim.point.length = T + 1 := N.point
   have all : ∀ n i, n + i = 3 → ∀ {lines P sums x sp pf pv σc} {st : MachineState}, st.pc = Host.addrOf (k + 2975) → RoundHead rt S a d i m0 lines P sums x sp pf pv σc st.data →
-      Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3418) ∧ ∃ lines' P' x' sp' pf' pv' σ', SkipCut rt S a d m0 lines' P' x' sp' pf' pv' σ' st'.data) st := by
+      Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 3418) ∧ ∃ lines' P' x' sp' pf' pv' σ', SkipCut rt S a d m0 lines' P' x' sp' pf' pv' σ' st'.data ∧ P'.point = P.point) st := by
     intro n
     induction n with
     | zero =>
       intro i hi lines P sums x sp pf pv σc st hpc V
       obtain rfl : i = 3 := by omega
-      exact (skip_round hp L he N heq hSc hSe hbind hSb hF hpc V).mono fun _ h ↦ h.imp_left fun ⟨p1, _, _, _, _, _, _, _, _, V1⟩ ↦ ⟨p1, _, _, _, _, _, _, _, V1.skipCut (by omega)⟩
+      exact (skip_round hp L he N heq hSc hSe hbind hSb hF hpc V).mono fun _ h ↦ h.imp_left fun ⟨p1, _, _, _, _, _, _, _, _, V1, e⟩ ↦ ⟨p1, _, _, _, _, _, _, _, V1.skipCut (by omega), e⟩
     | succ n ih =>
       intro i hi lines P sums x sp pf pv σc st hpc V
-      refine bindR (skip_round hp L he N heq hSc hSe hbind hSb hF hpc V) fun _ ⟨p1, _, _, _, _, _, _, _, _, V1⟩ _ ↦ ?_
+      refine bindR (skip_round hp L he N heq hSc hSe hbind hSb hF hpc V) fun _ ⟨p1, _, _, _, _, _, _, _, _, V1, e⟩ _ ↦ ?_
       rw [ite_eq_right (by omega)] at p1
-      exact ih (i + 1) (by omega) p1 (V1.head (by omega))
+      exact (ih (i + 1) (by omega) p1 (V1.head (by omega))).mono fun _ h ↦ h.imp_left fun ⟨p2, _, _, _, _, _, _, _, V2, e2⟩ ↦ ⟨p2, _, _, _, _, _, _, _, V2, e2.trans e⟩
   exact all 3 0 rfl hpc V
 
 end

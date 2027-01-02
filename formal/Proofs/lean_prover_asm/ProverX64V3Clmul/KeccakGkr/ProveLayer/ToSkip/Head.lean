@@ -49,7 +49,7 @@ theorem sums_to_head (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl)
     (hb : 5 ≤ packLog a.steps ∧ ProverAsm.Model.KeccakGkr.Layer.BlocksHold (layerView a.witness) d (packLog a.steps) (layerMasks a.word (packLog a.steps) (11 - d)))
     (hlen : a.claim.point.length = packLog a.steps + 1) (hpc : st.pc = Host.addrOf (k + 2952)) (V : SumsCut rt S a d m0 lines P Q e p Z x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 2975) ∧ ∃ q σ', RoundHead rt S a d 0 m0 lines ⟨P, Q, e, p, Z, q⟩
-      (ProverAsm.Model.KeccakGkr.Layer.skipSums (layerView a.witness) d a.claim x.s (ProverAsm.Model.KeccakGkr.Layer.binarySums a.claim (perPackOf a d) x.s)) x sp pf pv σ' st'.data) st := by
+      (ProverAsm.Model.KeccakGkr.Layer.skipSums (layerView a.witness) d a.claim x.s (ProverAsm.Model.KeccakGkr.Layer.binarySums a.claim (perPackOf a d) x.s)) x sp pf pv σ' st'.data ∧ q.toNat % 8 = 0) st := by
   have hl : a.claim.point.length = T + 1 := N.point
   have hT : T ≤ 51 := N.high
   set n := a.claim.point.length with hn
@@ -64,8 +64,8 @@ theorem sums_to_head (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl)
   have rdi1 : reg s1.data .rdi = BitVec.ofNat 64 (24 * n) := W1.reg (r := .rdi) (v := .bin .add .W64 (.bin .mul .W64 (lS 168) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (lS 168) (.lit 8)) (.lit 2))) (by simp [toHa]) (by
     rw [ev_bin, ev_bin, ev_bin, ev_bin, ld w152, ev_lit, ev_lit, ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.add_apply, ← BitVec.ofNat_add]
     exact congrArg _ (by omega))
-  refine H1.malloc L hp he W1.reach (i := 2957) (n := 24 * n) (by rw [rdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) call2957 (by decide) okhr fun s2 σ2 H2 hne K2 _ B2 _ ↦ ?_
-  generalize hg : reg s2.data .rax = q at H2 hne
+  refine H1.mallocA L hp he W1.reach (i := 2957) (n := 24 * n) (by rw [rdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) (by omega) call2957 (by decide) okhr fun s2 σ2 H2 hne K2 _ B2 _ hal ↦ ?_
+  generalize hg : reg s2.data .rax = q at H2 hne hal
   have K12 := W1.andThen rfl (rs := []) (by simp) (K2.ke [])
   have F2 := K12.same sumsR
   have B12 := (W1.blocks he H0.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl).trans B2
@@ -83,7 +83,7 @@ theorem sums_to_head (hp : Placed Row.layerCode k) (L : Lib (a.call rt S m0) Sl)
   have r14 : reg s2.data .r14 = BitVec.ofNat 64 n := (K2.regs .r14 rfl).trans (W1.reg (v := lS 168) (by simp [toHa]) (ld w152))
   have hnn : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   obtain ⟨hrs, hst⟩ := at_zero V.drive
-  refine .done _ (.inl ⟨H3.pc, q, σ2, ?_⟩)
+  refine .done _ (.inl ⟨H3.pc, q, σ2, ?_, hal 3 (by decide) (show 2 ^ 3 ≤ 24 * n by omega)⟩)
   exact
     { toCommon := Common.next V.toCommon H3.run H3.rbp H3.df H3.saved (Xs (by decide)) Bp V.ground V.drive
       rsp := H3.rsp.trans (lf_eq (a.call rt S m0) 0).symm

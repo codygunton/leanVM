@@ -168,11 +168,12 @@ theorem entry_block [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) (hI
   rw [h0, show BitVec.ofNat 64 0 = (0#64) from rfl, BitVec.add_zero] at h3
   rw [← BitVec.add_sub_cancel a.X.tb (addrOf inTaskDtpoffLabel), h3, BitVec.add_sub_cancel]
 
-/-- **From the entry to the end of the skip rounds, with the row's premises**: `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole, what the linked file has at the call
+/-- **From the entry to both cuts, with the row's premises**: `ProductCut` at `1239` and `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole, what the linked file has at the call
 (`LinkedAt`). -/
-theorem layer_to_skip (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0)
+theorem layer_cuts (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0)
     {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
-    Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data) s0 := by
+    Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 1239) ∧ ∃ lines P sp pf pv σ', ProductCut rt S a d m0 lines P sp pf pv σ' st.data) s0 ∧
+      Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data ∧ P.point.toNat % 8 = 0) s0 := by
   have hL := hB.list
   have hC := hB.contracts
   have hw := hB.worker
@@ -289,7 +290,14 @@ theorem layer_to_skip (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp
         rw [t1, t2, t3]
         exact hC.contracts (by omega) (by omega) }
     jobs := ⟨_, _, _, q1, q3, q4⟩ }
-  exact entry_skipCut hp h he L L' M (bind_at hL hC hO) (fits (by show 48 + addScalarStack (S0 + 80) ≤ _; omega)) hT h0 hpc
+  exact ⟨entry_productCut hp h he L hT h0 hpc, entry_skipCut hp h he L L' M (bind_at hL hC hO) (fits (by show 48 + addScalarStack (S0 + 80) ≤ _; omega)) hT h0 hpc⟩
+
+/-- **From the entry to the end of the skip rounds, with the row's premises**: `SkipCut` at `3418`, or an allocation was refused. Besides the row's: no state of the library has data in the hole, what the linked file has at the call
+(`LinkedAt`). -/
+theorem layer_to_skip (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed Row.layerCode k) (hS : layerStack S0 ≤ S) (hb : rt.budget = S0) (h : LayerEntry rt S tb cell off a d m0) (hI : LinkedAt off a m0)
+    {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
+    Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 3418) ∧ ∃ lines P x sp pf pv σ', SkipCut rt S a d m0 lines P x sp pf pv σ' st.data ∧ P.point.toNat % 8 = 0) s0 :=
+  (layer_cuts hB hO hp hS hb h hI h0 hpc).2
 
 end
 
