@@ -1,0 +1,9 @@
+name = "csl2"
+defaultTargets = ["Csl2"]
+
+[[require]]
+name = "iris"
+path = "../../iris-trial/iris-lean/Iris"
+
+[[lean_lib]]
+name = "Csl2"
