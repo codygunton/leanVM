@@ -449,7 +449,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (fun p hp ↦ by
       obtain ⟨t, ht1, ht2, rfl⟩ := frame_of_inRange hp
       exact he.frame_stack (by omega))
-    hkeep hdisp hnew harr (nb := (buf, 24 * N)) (by positivity) hlive
+    hkeep hdisp (fun i hi p hp ↦ (hnew i hi p hp).imp_right (Or.imp_right fun h ↦ .inr (.inr h))) harr (nb := (buf, 24 * N)) (by positivity) hlive
     (fun p hp ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
       exact (hown j hj).imp_right .inl)
