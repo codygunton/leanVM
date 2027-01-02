@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Products.Confined
 public import ProverAsm.Bus.X64.Products.Slots.Admissible
 public import ProverAsm.Bus.X64.Products.Slots.Contract
+public import ProverAsm.Runtime.X64.DrainCause
 import ProverAsm.Heavy
 
 /-!

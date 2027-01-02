@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Balance.Leaves.Begun
 public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Whir.Rec.Kit.Cuts
 public import ProverAsm.Runtime.X64.LoneAlloc
+public import ProverAsm.Runtime.X64.CauseDispatch
 import ProverAsm.Heavy
 
 /-!
