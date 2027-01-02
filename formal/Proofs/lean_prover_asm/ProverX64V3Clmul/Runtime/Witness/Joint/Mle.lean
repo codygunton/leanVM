@@ -35,7 +35,7 @@ example : ∃ ke kd km kp, Placed MultilinearEqEval.code ke ∧ Placed Multiline
   exact ⟨ke, kd, km, kp, he, hd, hm, hp, Deployment.C1.Target.c108FieldSites ke kd km kp he hd hm hp⟩
 
 /-- The state of the scalar product's cut: XMM0 holds the spill table, every other register `0`. -/
-def mScalar : MachineData := { fsBase := 0, zmms := { zmm0 := ProverAsm.FieldE.gSpill.zeroExtend 512 } }
+def mScalar : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, zmms := { zmm0 := ProverAsm.FieldE.gSpill.zeroExtend 512 } }
 
 /-- The factor that `mScalar`'s registers hold, `0`. -/
 def zero192 : ProverAsm.FieldE.F192 := ⟨0, 0, 0⟩

@@ -522,7 +522,7 @@ theorem heap0 (hF : HostFacts G C) : HeapOk G C σ2 0x100004C0 := by
 theorem heap_next {σ : RtState} {h n h' : Nat} (H : HeapOk G C σ h) (hn : (h = 0x100004C0 ∧ n = 0x80000) ∨ (h = 0x100804D0 ∧ n = 0x80000) ∨ (h = 0x101004E0 ∧ n = 0x260))
     (hb : bumpNext h n = h') (h64 : h' < 2 ^ 64) : HeapOk G C (grant σ (BitVec.ofNat 64 (h + 16)) n) h' := by
   subst hb
-  have A := HeapInv.alloc (m := { fsBase := 0, regs := {}, dmem := dB h G C }) (d := dB (bumpNext h n) G C) H.1 H.2.1 H.2.2 (by omega) (by omega) (bump_at h64) (size_at hn)
+  have A := HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := {}, dmem := dB h G C }) (d := dB (bumpNext h n) G C) H.1 H.2.1 H.2.2 (by omega) (by omega) (bump_at h64) (size_at hn)
     (fun p h1 _ ↦ same_bump h1) fun p hp ↦ dL_some (by
       have hp : ((dB h G C).get? p).isSome := hp
       rw [dL_get] at hp

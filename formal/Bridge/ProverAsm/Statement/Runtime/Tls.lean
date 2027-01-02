@@ -95,10 +95,10 @@ def startStatics : List (Label × Nat) := [
   ("_RNvNtNtNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14stack_overflow11thread_info9SPIN_LOCK", 8),
   ("_RNvNtNtNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14stack_overflow11thread_info4LOCK", 8)]
 
-/-- The functions that the code of the pool's threads calls through the GOT, some of them also in `runtimeSyms`: `syscall` for the futex calls, and `__tls_get_addr`, whose slot its procedure linkage table entry reads. -/
+/-- The functions that the code of the pool's threads calls through the GOT, besides `runtimeSyms`. -/
 def threadSyms : List Label :=
   ["__errno_location", "pthread_setspecific", "pthread_self", "pthread_setname_np", "pthread_key_create",
-    "pthread_key_delete", "syscall", "__tls_get_addr"]
+    "pthread_key_delete"]
 
 /-- The `tls_index` of the local-dynamic access to `SPAWN_HOOKS`: the `…SPAWN_HOOKS…@TLSLD` operand. -/
 def spawnHooksTlsIndexLabel : Label :=

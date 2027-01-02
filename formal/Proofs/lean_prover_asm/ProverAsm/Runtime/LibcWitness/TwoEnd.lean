@@ -514,7 +514,7 @@ inductive MRun : Conf → Conf → Prop
 /-- The trampoline's registers for worker `w`, task `w`, at its worker's place. -/
 def ent (w : Bool) : MachineData where
   regs := { rsp := .ofBitVec (stk w.toNat), rdi := 0x9000, rsi := .ofNat w.toNat, rdx := .ofNat (w.toNat + 1) }
-  fsBase := 0
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- A worker's own view at a claim's start: the shared memory, and the worker's number in both `WORKER_ID` words that it could read it from. -/
 noncomputable def vw (C : Conf) (w : Bool) : DataMem := put (put (merge D.Local mem C.mem) 0x30000080#64 (BitVec.ofNat 64 w.toNat)) 0x10000410#64 (BitVec.ofNat 64 w.toNat)
