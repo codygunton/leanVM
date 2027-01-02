@@ -36,7 +36,7 @@ def cuts : List Nat := [5485, 5493, 5529, 6056, 6062, 6072, 5475, 5159, 2689]
 
 /-- The ranges of the frame that the code writes, besides the state of the tree `t`. -/
 def wrF : List (Nat × Nat) :=
-  [(40, 64), (96, 104), (128, 136), (160, 168), (224, 232), (336, 344), (464, 472), (672, 696), (1216, 1240), (1440, 1448), (1472, 1496), (1680, 1696), (2128, 2144), (2448, 2456), (2840, 2864), (2872, 2880)]
+  [(40, 64), (96, 104), (128, 136), (160, 168), (224, 232), (336, 344), (464, 472), (672, 696), (1440, 1448), (1472, 1496), (1680, 1696), (2128, 2144), (2448, 2456), (2840, 2864), (2872, 2880)]
 @[inherit_doc wrF] def wr (t : Nat) : List (Nat × Nat) := wrF ++ [(tr t, tr t + 24), (tr t + 72, tr t + 104)]
 
 /-- **The head** (5485): the challenge is ghosts 20 to 22. -/
@@ -176,10 +176,11 @@ def atEnd (t : Nat) : Cut2 where
   words := [fw 672 (.var 20), fw 680 (.var 21), fw 688 (.var 22), fw 1440 (at0 (tr t + 72)), fw 56 (.lit (104 * t)), fw 2864 (.var 23), fw 2880 (.var 23)]
   bounds := frameBounds [(672, 16)]
 
-def wEnd (t : Nat) : List Want :=
-  let w : Want := { regs := both, wr := [(tr t + 72, tr t + 96)], words := [(tr t + 72, .var 20), (tr t + 80, .var 21), (tr t + 88, .var 22)] }
-  if t < 2 then [{ w with stop := some (.at 5485), regs := (.rbx, .lit (104 * (t + 1))) :: both }]
-  else [{ dead := true, conds := [(.not (.cmp .eq .W64 (.var 23) (.var 23)), true)] }, { w with stop := some (.at 2689) }]
+/-- What the code leaves at 5475, whether another tree follows or none. -/
+def wStore (t : Nat) : Want := { regs := both, wr := [(tr t + 72, tr t + 96)], words := [(tr t + 72, .var 20), (tr t + 80, .var 21), (tr t + 88, .var 22)] }
+
+@[inherit_doc wStore] def wNext (t : Nat) : List Want := [{ wStore t with stop := some (.at 5485), regs := (.rbx, .lit (104 * (t + 1))) :: both }]
+@[inherit_doc wStore] def wDone : List Want := [{ dead := true, conds := [(.not (.cmp .eq .W64 (.var 23) (.var 23)), true)] }, { wStore 2 with stop := some (.at 2689) }]
 
 end
 
