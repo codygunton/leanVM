@@ -2504,7 +2504,8 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     a-threads3 f64e0b4aae, and shifts `Kb`: `Kb j (b + m)`), `startSafeAt_after` (`StartSafeAt` on `r` at `b + M`,
     entered at `n ≤ b`, no `StartEnd` in `[n, b)` ⇒ on `r.after b` from `0` at `M`), `quiet_after`, `atomOn_after`.
   - 6a53d9f1d7 (trusted docstring): `FatalEnd`'s reviewer wording.
-  - The cut (trusted, plan owner's yes; read 34; `drafts/live/STARTSAFE-CUT.diff`): `FatalEnd rt C lib B K W g st P`
+  - 15c5e6c98c, the cut (trusted, plan owner's yes; read 34 with its S1: `Lg` only up to `M`, so `hown`, `Guard.of_all`,
+    `box_guard`, `free_upto` take bounds; `drafts/live/STARTSAFE-CUT.diff`): `FatalEnd rt C lib B K W g st P`
     fences `g'` (owns every byte `g` owns, `LiveKept B K`); `StartSafe` at `n = 0`, its window before the first stop of
     any thread (`NoStop (EndStop lib)`, `Ends`' form) and the start's end; `startSafe_of`'s hrun `∃ B K, LibContracts ∧`
     the five facts in that window, `DtorsLive r i K 0 M` bounded (the old `∀ M'` was unsatisfiable: known-faults row
@@ -2515,9 +2516,13 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `lib (label! "syscall")`, the library's sections being placed code): `∀ c k j i, Placed c k → c[j]? = some (.instr i)
     → ¬ lib (addrOf (k + j))`, proved from `TextOk.off` (an instruction has positive size, so at a library entry it
     would be data); `ProgPc` then asks an instruction, and its builders (`progPc_of`, `CodePc.prog`, `HeadPc.prog`,
-    `stub_prog`, the kits' `hprog` from `Ok₀` at every index, labels included) need the instruction fact: from the
-    walker (`walk_okPc`: an executed directive is an instruction) or per code (`decide`: each label followed by an
-    instruction at the same address). Pool's users switch after the merge (ThreadPool41). (1) the split: the start's own
+    `stub_prog`, the kits' `hprog` from `Ok₀` at every index, labels included) need the instruction fact. A thread does
+    stand at a label's index (a jump's target), at the address of the next instruction (a label has size 0), so the
+    fact to carry is "the index reaches an instruction through labels only" (per code, by `decide`; check first that the
+    start's codes hold no other zero- or positive-size directive such as an alignment, else restrict `Ok₀`). Pattern
+    for the size: `Cfg.placed_infix hp hj`, `Kraken.Layout.size`, `Host.layout.instrSize_pos` (`Start/Count.lean`'s
+    `not_lib_at`, `Start/LazyCas.lean`). Pool's users switch after the merge (ThreadPool41). Pool's `startIn_of_safe`
+    still takes an unbounded `hstop` (its `StartIn` quantifies every `m`). (1) the split: the start's own
     steps keep DTORS' key and the box block live (`LiveKept` of each call), proved in stages 0-17 (the invariant
     threaded through `Advance`), so `DtorsLive`/`BoxBlock` speak only of the others' moves; then example (a)
     (EXAMPLES-TWO-THREADS.tsv: a second worker at its start, thread 0 in the site's wait `QuietWait`, `wait_upto'` and
