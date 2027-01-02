@@ -1,8 +1,8 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.ProveLayer.TaskSum
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RunArr
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.S1Head
-public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.TaskSum
+public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.RunArr
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.S1Head
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
 import ProverAsm.Heavy
@@ -188,13 +188,6 @@ variable [Host] {k : Nat} {c : LCall} {P d S : Nat} {lines : Nat → BitVec 64 �
 omit [Host] in
 /-- A pointer's word, by the pointer itself. -/
 theorem ptrW {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNat) : WordAt d a 8 (x + BitVec.ofInt 64 0).toNat := by rwa [ProverX64V3Clmul.Trace.add_ofInt_zero]
-
-omit [Host] in
-/-- One region is apart from the others. -/
-theorem ap_one (r : BitVec 64 × Nat) (ro : List Nat) : ∀ i j a b, [r][i]? = some a → [r][j]? = some b → i ≠ j → i + 1 ∉ ro → Apart a.1 a.2 b.1 b.2
-  | 0, 0, _, _, _, _, h, _ => absurd rfl h
-  | 0, _ + 1, _, _, _, h, _, _ => by cases h
-  | _ + 1, _, _, _, h, _, _, _ => by cases h
 
 /-- What the tasks' loop keeps. -/
 def twR : List Reg64 := [.r15, .r13, .r11, .r12, .r14, .rbx, .rdi]
