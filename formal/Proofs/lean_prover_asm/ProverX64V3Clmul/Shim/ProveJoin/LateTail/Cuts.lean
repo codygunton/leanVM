@@ -45,7 +45,7 @@ abbrev eTurn : List Exp := [here 6483 [(alC, true)] [(.rbp, .var 20)] [] [],
   here 6542 [(alC, false), (isZ (.var 23), true)] [(.rbp, .var 20), (.rbx, .var 22)] [⟨1, 0, 8, ad (.lit 4) (.var 19)⟩] [] [] [(1, 0, 8)],
   here 6472 [(alC, false), (isZ (.var 23), false)] [(.rbp, .var 20), (.rbx, .var 22), (.r14, .var 23), (.r15, ad (.var 22) (.lit 32))] [⟨1, 0, 8, ad (.lit 4) (.var 19)⟩] [] [] [(1, 0, 8)]]
 /-- The copy of the `ProverState` for `into_proof`. -/
-abbrev cCopy : Cut2 := tm 6483 6489 [(.rbp, .var 18)] [gotW 1] [(22, 8)] [1] [(gotLabel "memcpy", 1)]
+abbrev cCopy : Cut2 := tm 6483 6489 [(.rbp, .var 18)] [⟨1, 0, 8, .label "memcpy"⟩] [(22, 8)] [1] [(gotLabel "memcpy", 1)]
 abbrev eCopy : List Exp := [into "memcpy" 6489 [] [(.rbp, .var 18), (.rbx, fp 480), (.rdi, fp 480), (.rsi, fp 960), (.rdx, .lit 288)] [] []]
 abbrev intoL : Label := "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState10into_proof"
 abbrev cInto : Cut2 := tm 6489 6492 [(.rbp, .var 18), (.rbx, .var 19)] []

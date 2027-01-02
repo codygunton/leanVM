@@ -129,9 +129,26 @@ theorem forms_free (d : DataMem) (a : BitVec 64) : ProverX64V3Clmul.DropGlue.Fie
   simp [ProverX64V3Clmul.DropGlue.Fields.Fn.free, ProverX64V3Clmul.DropGlue.Fields.busForms3, ProverX64V3Clmul.DropGlue.Fields.Part.free, ProverX64V3Clmul.DropGlue.Fields.Rows.free, ProverX64V3Clmul.DropGlue.Fields.Rows.freeTo,
     ProverX64V3Clmul.DropGlue.RowSet.upToL, ProverX64V3Clmul.DropGlue.Fields.fsFree, ProverX64V3Clmul.DropGlue.Fields.Fld.free, vecsFree, arrayFree, List.range_succ, off]
 
-theorem forms_reads (d : DataMem) (a : BitVec 64) : ProverX64V3Clmul.DropGlue.Fields.busForms3.reads d a =
-    (List.range 3).flatMap fun j ↦ if fieldOf d (a + BitVec.ofNat 64 (24 * j)) 2 = 0 then [] else [(ptrOf d (a + BitVec.ofNat 64 (24 * j)) 1, 72 * fieldOf d (a + BitVec.ofNat 64 (24 * j)) 2)] := by
-  simp [ProverX64V3Clmul.DropGlue.Fields.Fn.reads, ProverX64V3Clmul.DropGlue.Fields.busForms3, ProverX64V3Clmul.DropGlue.Fields.Part.reads, List.range_succ]
+/-- What the drop of an array at `o` reads. -/
+def arrayReads (d : DataMem) (a : BitVec 64) (sz o : Nat) : List HeapBlock := if fieldOf d (a + BitVec.ofNat 64 o) 2 = 0 then [] else [(ptrOf d (a + BitVec.ofNat 64 o) 1, sz * fieldOf d (a + BitVec.ofNat 64 o) 2)]
+
+theorem reads_rows (d : DataMem) (a : BitVec 64) (R : ProverX64V3Clmul.DropGlue.Fields.Rows) : ProverX64V3Clmul.DropGlue.Fields.Part.reads d a (.rows R) = arrayReads d a R.sz R.o := rfl
+
+theorem reads_buf (d : DataMem) (a : BitVec 64) (o : Nat) : ProverX64V3Clmul.DropGlue.Fields.Part.reads d a (.buf o) = [] := rfl
+
+theorem forms_parts : ProverX64V3Clmul.DropGlue.Fields.busForms3.ps = [.rows ⟨0, 72, [⟨0, false⟩, ⟨24, false⟩], 32, 4, false, 1⟩, .buf 0, .rows ⟨24, 72, [⟨0, false⟩, ⟨24, false⟩], 32, 5, false, 1⟩, .buf 24,
+    .rows ⟨48, 72, [⟨0, false⟩, ⟨24, false⟩], 32, 5, false, 1⟩, .buf 48] := rfl
+
+/-- What the drop of six parts reads, the arrays at `x`, `y` and `z`. -/
+theorem parts_reads (d : DataMem) (a : BitVec 64) (x y z : ProverX64V3Clmul.DropGlue.Fields.Rows) (u v w : Nat) :
+    [.rows x, .buf u, .rows y, .buf v, .rows z, .buf w].flatMap (ProverX64V3Clmul.DropGlue.Fields.Part.reads d a) = arrayReads d a x.sz x.o ++ (arrayReads d a y.sz y.o ++ arrayReads d a z.sz z.o) := by
+  rw [List.flatMap_cons, List.flatMap_cons, List.flatMap_cons, List.flatMap_cons, List.flatMap_cons, List.flatMap_cons, List.flatMap_nil, reads_rows, reads_rows, reads_rows, reads_buf, reads_buf, reads_buf, List.nil_append, List.nil_append, List.nil_append, List.append_nil]
+
+theorem range_three {α : Type} (f : Nat → List α) : (List.range 3).flatMap f = f 0 ++ (f 1 ++ f 2) := by simp [List.range_succ]
+
+theorem forms_reads (d : DataMem) (a : BitVec 64) : ProverX64V3Clmul.DropGlue.Fields.busForms3.reads d a = (List.range 3).flatMap fun j ↦ arrayReads d a 72 (24 * j) := by
+  unfold ProverX64V3Clmul.DropGlue.Fields.Fn.reads
+  rw [forms_parts, parts_reads, range_three]
 
 theorem forms_ok {d : DataMem} {a : BitVec 64} (h : ∀ j < 3, DropGlue.VecOk d (a + BitVec.ofNat 64 (24 * j))) : ProverX64V3Clmul.DropGlue.Fields.busForms3.okAt d a := by
   intro p hp
