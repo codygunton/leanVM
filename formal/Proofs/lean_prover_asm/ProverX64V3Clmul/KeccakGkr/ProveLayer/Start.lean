@@ -199,6 +199,7 @@ theorem skipRd_cases {M : SkipModel} {WitFp : BitVec 64 → Prop} {W R q G p x :
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
   · exact h.elim
 
+omit [Host] in
 /-- What the dispatch writes is `IN_TASK`, the call's stack or the pool's memory. -/
 theorem dispW_cases (hf : FrameOk skipK c) {d0 : MachineData} {p : BitVec 64} (h : DispW skipK c d0 p) :
     p = c.X.it ∨ (skipK.Stk c p ∧ ∀ j, 1024 ≤ j → j < 74480 → p ≠ c.base + BitVec.ofNat 64 j) ∨

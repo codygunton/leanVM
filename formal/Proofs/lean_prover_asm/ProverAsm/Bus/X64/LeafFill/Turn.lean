@@ -27,7 +27,7 @@ theorem xo_eval [Kraken.Labels] {env : Env} (a b : Sym) : (xo a b).eval env = a.
   simp [xo, Sym.eval, BinOp.apply, low]
 
 /-- **A term added to the sums.** -/
-theorem acc_eval [Kraken.Labels] {env : Env} {S : SState} (h : accOk S = true) {l c : Nat} (hl : l < 4) (hc : c < 3) :
+theorem acc_eval [Host] {env : Env} {S : SState} (h : accOk S = true) {l c : Nat} (hl : l < 4) (hc : c < 3) :
     red ((laneOf S (acReg c l) (2 * (l / 2))).eval env) ((laneOf S (acReg c l) (2 * (l / 2) + 1)).eval env) =
       red (env.vars (acL c l)) (env.vars (acL c l + 1)) ^^^ rp (env.vars (120 + 4 * c + l)) (env.vars (132 + l)) := by
   have h1 := List.all_eq_true.mp (List.all_eq_true.mp h c (List.mem_range.mpr hc)) l (List.mem_range.mpr hl)
