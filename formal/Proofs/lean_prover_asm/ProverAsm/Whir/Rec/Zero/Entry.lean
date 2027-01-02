@@ -41,6 +41,7 @@ structure At58 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
   kept : CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ sc.lines (own0 a m0) m
   same : OwnSame ((a.ps, proverStateBytes) :: own0 a m0) m0.dmem m.dmem
   words : Ws m0 (words58 a) m
+  arg : FrWord m0 7824 a.ps.toNat m
   rsi : reg m .rsi = BitVec.ofNat 64 (a.μ - 6)
   r9 : reg m .r9 = BitVec.ofNat 64 a.nLanes
   r10 : reg m .r10 = BitVec.ofNat 64 64
@@ -206,7 +207,7 @@ theorem enter_checks (hp : Placed recCode k) (hS : recFrame + 8 ≤ S) (hE : Rec
           rwa [show (7800 : Nat) = recFrame - 16 from rfl, push _ (by decide)] at this
         · have := word (o := 7808) (v := .var 26) (by decide +kernel)
           rwa [show (7808 : Nat) = recFrame - 8 from rfl, push _ (by decide)] at this
-    refine cont st' ⟨ProverAsm.Whir.Rec.Rounds.kept_sub hk0 o1 o2, fun b hb q hq ↦ hsame q fun hx ↦ ?_, fun w hw' ↦ ?_, rg .rsi _ rfl n1, rg .r9 (.bin .shr .W64 (.var 33) (.bin .sub .W64 (.var 24) (.lit 6))) rfl ?_, rg .r10 _ rfl rfl, rg .r11 _ rfl rfl,
+    refine cont st' ⟨ProverAsm.Whir.Rec.Rounds.kept_sub hk0 o1 o2, fun b hb q hq ↦ hsame q fun hx ↦ ?_, fun w hw' ↦ ?_, ?_, rg .rsi _ rfl n1, rg .r9 (.bin .shr .W64 (.var 33) (.bin .sub .W64 (.var 24) (.lit 6))) rfl ?_, rg .r10 _ rfl rfl, rg .r11 _ rfl rfl,
       rg .r12 (.bin .add .W64 (.bin .shr .W64 (.var 33) (.bin .sub .W64 (.var 24) (.lit 6))) (.lit 18446744073709551615)) rfl ?_, rg .r13 _ rfl rfl, rg .r14 (.var 31) rfl rfl, rg .r15 (.ptr 1 0) rfl (p0 _), rg .rbx (.var 23) rfl rfl,
       rg .rbp (.bin .and .W32 (.bin .add .W32 (.bin .sub .W64 (.var 24) (.lit 6)) (.un (.bytes 0 4) .W64 (.var 32))) (.lit 63)) rfl ?_⟩ hl.2.2 hr1
     · have hx' : scratchRet m0 S q := H.stkR.mpr (by have := H.stk.mp hx; omega)
@@ -228,6 +229,17 @@ theorem enter_checks (hp : Placed recCode k) (hS : recFrame + 8 ≤ S) (hE : Rec
         rwa [show (Sym.ptr 5 0).eval _ = a.configBufs.folds + BitVec.ofInt 64 0 from rfl, p0] at this
       · have := word (o := 2648) (v := .ptr 4 0) (by decide +kernel)
         rwa [show (Sym.ptr 4 0).eval _ = a.configBufs.rates + BitVec.ofInt 64 0 from rfl, p0] at this
+    · have e1 : slot m0 recFrame 7824 = off (rspOf m0) 8 := by
+        unfold slot off
+        simp only [recFrame]
+        bv_omega
+      show WordAt st'.data.dmem (slot m0 recFrame 7824) 8 a.ps.toNat
+      rw [e1]
+      refine ProverAsm.Runtime.LocalJob.wordAt_congr (stack_word hE) fun i hi ↦ hsame _ fun hx ↦ ?_
+      have h7 := H.stk.mp hx
+      have h8 := hAr.wrap
+      rw [show off (rspOf m0) 8 + BitVec.ofNat 64 i = rspOf m0 + BitVec.ofNat 64 (8 + i) by rw [off, BitVec.add_assoc, ← BitVec.ofNat_add], toNat_add_ofNat _ _ (by omega)] at h7
+      omega
     · show BinOp.apply .shr .W64 (BitVec.ofNat 64 a.stack.length) (BinOp.apply .sub .W64 (BitVec.ofNat 64 a.μ) (BitVec.ofNat 64 6)) = _
       rw [n1, hN.len, n5]
     · show BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 a.stack.length) (BinOp.apply .sub .W64 (BitVec.ofNat 64 a.μ) (BitVec.ofNat 64 6))) (BitVec.ofNat 64 18446744073709551615) = _

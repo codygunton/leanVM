@@ -179,6 +179,17 @@ structure ArgWords (a : RecArgs) (d : DataMem) : Prop where
   stack : Mapped d a.stackVec 24
   basisMap : Mapped d a.basis 160
 
+/-- The argument on the stack. -/
+theorem stack_word (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) : WordAt m0.dmem (off (rspOf m0) 8) 8 a.ps.toNat := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ha, -, hm, -⟩ := hE.pre
+  exact ⟨hm, ha⟩
+
+/-- **The transcript at the entry.** -/
+theorem state_entry (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) : ProverStateAt m0.dmem a.ps a.sponge a.proof a.openings a.psBufs ∧ ProverAsm.Model.Transcript.Holds (transcriptState a.sponge a.proof a.openings).fs a.sponge := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := hE.pre
+  obtain ⟨⟨_, hS, -⟩, -⟩ := id h
+  exact ⟨h, rfl, rfl, hS.1, rfl⟩
+
 theorem arg_words (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hN : Nums a) : ArgWords a m0.dmem := by
   obtain ⟨-, -, -, -, -, -, hc, -, -, -, hs, -, -, -, -, hb, -, -, -, hd, -⟩ := hE.pre
   obtain ⟨q, rest, hh⟩ := hN.head
