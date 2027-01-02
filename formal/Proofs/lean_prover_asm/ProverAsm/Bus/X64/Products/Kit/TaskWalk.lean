@@ -21,6 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 structure Twin (it : BitVec 64) (a m : MachineData) : Prop where
   rsp : rspOf m = rspOf a
   df : m.df = a.df
+  regs : ∀ r, reg m r = reg a r
   same : ∀ q, q ≠ it → m.dmem.get? q = a.dmem.get? q
   zero : m.dmem.get? it = some 0
 
@@ -40,6 +41,7 @@ public section
 theorem zeroTwin_twin (it : BitVec 64) (a : MachineData) : Twin it a (zeroTwin it a) where
   rsp := rfl
   df := rfl
+  regs _ := rfl
   same q hq := by
     show (a.dmem.insert it 0)[q]? = a.dmem[q]?
     rw [Std.ExtHashMap.getElem?_insert]
