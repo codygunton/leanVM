@@ -130,7 +130,7 @@ theorem Now.busHeld : BusHeld busB (mxC (dxC G C W)) aM s mM := by
     have hw : ∀ {i o v : Nat}, (trE sp1 0x100000 aPf (ps.proof ++ bytes).length)[i]? = some (fA o, 8, w v) → v < 2 ^ 64 → WordAt dM (fA o) 8 v := fun hi hv ↦
       ProverAsm.Bus.X64.wordAt_of_usizeAt (usizeAt_of (P.inCall (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_of_getElem? hi)))) hv)
     unfold proofFree
-    rw [fo, vecFree_at (cap := 0x100000) (ptr := aPf) (hw (i := 1) rfl (by decide)) (by rw [fo]; exact hw (i := 2) rfl (by decide))]
+    rw [fo, show 960 + TranscriptTier.proofOff = 1200 from rfl, vecFree_at (cap := 0x100000) (ptr := aPf) (hw (i := 1) rfl (by decide)) (by rw [fo]; exact hw (i := 2) rfl (by decide))]
     rfl
   rw [hp]
   exact ⟨(aPf, 0x100000) :: freeP.map fun i ↦ (uP i, uN), by rw [List.map_cons, List.map_map]; rfl, freeP_ok.1, freeP_ok.2⟩
