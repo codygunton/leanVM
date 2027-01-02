@@ -58,7 +58,7 @@ theorem Inp.foot_not_stack {p : BitVec 64} (h : Foot (reg m0 .rdi) ly b p) : ¬s
       omega
     · refine inr (blocks_regs (m0 := m0) (ly := ly) (x := (b.gp, 1536 * b.gcap)) ?_) (by simp only; omega) h
       simp [LayerBufs.blocks, List.mem_filter]; omega
-  · exact inr (ones_mem m0 ly b) le_rfl h
+  · exact inr (ones_mem m0 b (by unfold InRange at h; omega)) le_rfl h
 
 /-- A byte of the frame below the return address is scratch stack. -/
 theorem Inp.frame_scratch (hS : 256 ≤ S) {a : BitVec 64} (h : InRange (rspOf m0 - BitVec.ofNat 64 256) 256 a) :

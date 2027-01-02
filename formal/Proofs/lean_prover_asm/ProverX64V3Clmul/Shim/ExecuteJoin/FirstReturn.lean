@@ -408,21 +408,24 @@ theorem atExit_of {Sb Sc kl : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineS
 
 end
 
-/-- **The first return of a legal call is right, or the call came to an end with a name before**, if each host has `EntryReturn`. -/
-theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := by
-  intro c hl hc r V e ht A h0
-  let u := haltAt (· ∈ [retOf c.m]) r
-  have hr : retOf (r 0).data = retOf c.m := by rw [h0]; rfl
-  have hH : @HrkCallsOn (exitOf c) u c.rt c.rt.budget e V := by
+/-- **The execution that stands still at the return address of the call** is one of the host with data there, with the premises on it. -/
+theorem stands_still [H : Host] {c : Call} {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (ht : Trace r) (A : AtExit c r V e) (h0 : r 0 = c.start) :
+    ∃ (u : Nat → MachineState) (φ : Nat → Nat), Halted (· = retOf c.m) r u φ ∧ @Trace (exitOf c) u ∧ @HrkCallsOn (exitOf c) u c.rt c.rt.budget e V ∧ u 0 = @Call.start (@instLabelsOfHost (exitOf c)) c := by
+  have hH : @HrkCallsOn (exitOf c) (haltAt (· ∈ [retOf c.m]) r) c.rt c.rt.budget e V := by
     obtain ⟨R0, R1, R2, R3, R4⟩ := A.random
     exact @HrkCallsWith.mk (exitOf c) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.m]) r
-  have P := P.congr fun _ ↦ List.mem_singleton
-  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e ht.haltAt hH (by
-    show haltAt _ r 0 = _
-    rw [haltAt_zero, h0]
-    unfold Call.start
-    rw [mask_inst])
+  refine ⟨_, φ, P.congr fun _ ↦ List.mem_singleton, ht.haltAt, hH, ?_⟩
+  rw [haltAt_zero, h0]
+  unfold Call.start
+  rw [mask_inst]
+
+/-- **The first return of a legal call is right, or the call came to an end with a name before**, if each host has `EntryReturn`. -/
+theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := by
+  intro c hl hc r V e ht A h0
+  have hr : retOf (r 0).data = retOf c.m := by rw [h0]; rfl
+  obtain ⟨u, φ, P, hu, hH, hu0⟩ := stands_still ht A h0
+  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e hu hH hu0
   exact ⟨φ j, fun l hl' ↦ hr ▸ P.off j l hl', hj.imp (fun hE ↦ end_back (hr ▸ P) hc.outside hr (end_unmask hE)) fun hR ↦ P.right (right_unmask hR)⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin

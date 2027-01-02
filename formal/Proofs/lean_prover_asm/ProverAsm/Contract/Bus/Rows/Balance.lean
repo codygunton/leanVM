@@ -48,8 +48,9 @@ overflows; and six clauses that the precondition does not have:
   (`GotSlots`) and so is its stack (`GotOffStack`);
 - `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
 - `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
-- `bytecodeRo`: that slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the pool's threads read. The caller gives it: the slice is in a live heap block, which is none
-  of the linked file's read-only data and GOT;
+- `inputsRo`: the inputs are in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the pool's threads read: the call evaluates the bytecode and each committed column. The caller gives it: the
+  inputs are in live heap blocks and in its own frame, which are none of the linked file's read-only data and GOT;
+- `rcOff`: the `tls_index` of `IN_TASK` and the round constants, which the call only reads, are apart. `ProductsPre` asks it, and `BalancePre` says of what is only read nothing but that it is off the writes. The linked file gives it: the one is in the GOT, the other in read-only data;
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
 The conditions hold together at a state with a ready pool of two threads and the witness of an execution with one step (`Joint/States/BusCallTwo.lean`). -/
@@ -65,9 +66,10 @@ structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T
   inputsGot : ∀ q, a.inputs q → GotApart q 1
   vtablesOff : ThreadsOff σ T pool wp tb cell sc (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) m.dmem
   bytecode : BitVec.ofNat 64 (stackArg m 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg m 4)).toNat % 8 = 0
-  bytecodeRo : ∀ q, InRange (BitVec.ofNat 64 (stackArg m 4)) (8 * a.L.bytecode.length) q →
+  inputsRo : ∀ q, a.inputs q →
     ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q
   hole : HoleUnmapped m.dmem
+  rcOff : Apart (addrOf inTaskTlsIndexLabel) 16 ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize
 
 /-! ## The state at a cut -/
 
@@ -189,6 +191,9 @@ end
 /-! ## The checks -/
 
 public section
+
+/-- **`prove_balance` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem balance_dtors : dtorsOf balanceCode 0 balanceCode.length = [] := by decide +kernel
 
 /-- **Other claims do not fit**: the memory at a `Vec` of claims holds one list of columns, points and values. -/
 theorem claims_unique {own own' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {cs cs' : List LeanVM.Protocol.Verifier.ColumnClaim} (h : ClaimsHeld own d p cs) (h' : ClaimsHeld own' d p cs') : cs = cs' := by

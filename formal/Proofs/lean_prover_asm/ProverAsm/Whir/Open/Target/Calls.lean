@@ -159,6 +159,17 @@ theorem open_subs {calls : List LibSite} : (openStage k calls).subs = (stageOf P
   generalize stageOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code k 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length = G
   rfl
 
+theorem open_dtors {calls : List LibSite} : (openStage k calls).dtors = dtorsOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length := by
+  unfold openStage stageOf
+  generalize dtorsOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length = G
+  rfl
+
+/-- **An end for want of memory inside a function that the code calls at directive `i`**, one of `dtorFns` (the recursive prover), is a named stop. -/
+theorem open_memory {calls : List LibSite} {l : Label} {c : MachineState} (hl : l ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length).filterMap
+    (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup) (i : Nat) (hi : (i, some l) ∈ callsIn ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length)
+    (hd : l ∈ dtorFns) (hr : Reaches s0 c) (hc : c.pc = Kraken.label! l) (h : Reaches c st) (ha : ProverX64V3Clmul.Runtime.MemoryAbort st) : StageStop (openStage k calls) s0 st :=
+  .call (by rw [open_subs]; exact stage_sub hl) (by rw [open_dtors]; exact mem_dtorsOf hi hd) hr hc h ha
+
 omit [Host] in
 theorem powers_mem : powersLabel ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length).filterMap (·.2)).filter
     fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel

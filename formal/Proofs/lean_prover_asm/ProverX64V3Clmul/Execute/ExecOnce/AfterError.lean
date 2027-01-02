@@ -76,7 +76,6 @@ structure CallerInput [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Stat
   out : ∀ p, InRange b.outp 32 p → ¬ InRange b.buf b.cap p ∧ ¬ scratchRet b.m0 (ProverX64V3Clmul.Shim.frameSize + b.S) p ∧ ¬ b.σ₀.own p
   buf : ∀ p, InRange b.buf b.cap p → ¬ scratchRet b.m0 (ProverX64V3Clmul.Shim.frameSize + b.S) p ∧ ¬ b.σ₀.own p
   outWrap : NoWrap b.outp 32
-  empty : b.cap = 0 → ∀ o ∈ (b.hjt, 64) :: b.objs, Apart o.1 o.2 b.buf 0
   got : ∀ p, R p ∨ InRange b.outp 32 p ∨ InRange b.buf b.cap p → GotApart p 1
   live : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + ProverX64V3Clmul.Shim.frameSize + 8)
 
@@ -122,7 +121,6 @@ theorem CallerInput.toProve (C : CallerInput b x R) (hr : RtAt b.rt b.σ₀ b.m0
   out := C.out
   buf := C.buf
   outWrap := C.outWrap
-  empty := C.empty
   got := C.got
   live := C.live
 

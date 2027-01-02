@@ -216,7 +216,7 @@ theorem step_cM0 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 0) (PB rt S σ0 m0 a X 0) g st2 (rtRel σ0.own)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM0 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wM0_ok.1) (by decide) hpc
+    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wM0_ok.1) (by decide) hpc
         (fun h => absurd h (by decide))).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 201) rfl).trans (z_of_test hc)⟩,
      fun _ ⟨hm, hc, hpc⟩ _ => .done _ (.inr ⟨_, null_cB0 h hS hA hm hpc (nz201 hc fun h1 h0 => by
@@ -267,7 +267,7 @@ theorem step_cM1 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 1) (PB rt S σ0 m0 a X 1) g st2 (rtRel σ0.own)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM1 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wM1_ok.1) (by decide) hpc
+    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wM1_ok.1) (by decide) hpc
         (fun h => absurd h (by decide))).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 201) rfl).trans (z_of_test hc)⟩,
      fun _ ⟨hm, hc, hpc⟩ _ => .done _ (.inr ⟨_, null_cBs h hS (.inl rfl) hA hm hpc (nz_test hc) wM1_ok.2⟩), trivial⟩
@@ -279,7 +279,7 @@ theorem step_cM2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     Eventually (step1 Host.exe) (fun st2 => (RefusedExit st2 ∧ Reaches st st2 ∧ reg st.data .rax = 0) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cB 2) (PB rt S σ0 m0 a X 2) g st2 (rtRel σ0.own)) st :=
   At2.walkReach hp hA (cuts := fcuts) (jt := jumpTargets) wM2 ⟨trivial, trivial, trivial⟩
-    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_leaf hp hA rfl hm (by simpa [stopChk] using wM2_ok.1) (by decide) hpc
+    ⟨fun _ ⟨hm, hc, hpc⟩ r => (refused_form hp hA rfl hm (by simpa [stopChk] using wM2_ok.1) (by decide) hpc
         (fun h => absurd h (by decide))).mono
       fun _ ⟨h, r2⟩ => .inl ⟨h, r.trans r2, (hA.m.regs .rax (.var 201) rfl).trans (z_of_test hc)⟩,
      fun _ ⟨hm, hc, hpc⟩ _ => .done _ (.inr ⟨_, null_cBs h hS (.inr rfl) hA hm hpc (nz_test hc) wM2_ok.2⟩), trivial⟩

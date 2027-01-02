@@ -53,7 +53,7 @@ def KeepWindowReturn [Host] : Prop :=
       Sink.SinkSpecTo ProverX64V3Clmul.Runtime.AllocAbort rt Ss (keepSink m0) j (readJ m0 lanes pin) (readHeap lanes m0 pin) → j.Steps →
       j.Composes (readJ m0 lanes pin) (readHeap lanes m0 pin) →
       (∀ q, InRange buf (8 * winWords m0 b) q → ¬ j.Fresh q) →
-      Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨
+      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.MemoryAbort st ∨
         st.pc = Host.addrOf (k + 3568) ∧ rspOf st.data = rspOf m + 8#64 ∧
         TransformPost rt Sr σ T pool wp cell { sc with lines := lines } args j (readHeap lanes m0 pin) m st.data ∧
         HoleKept m st.data ∧ ExactPlanAt T args (reg m .rdi) st.data.dmem) ⟨m, Kraken.label! transformLabel⟩
@@ -71,7 +71,7 @@ public section
 
 /-- **The stops of `transform` are failed allocations and the C library's end**, for a sink with no other stop. -/
 theorem allocStops [Host] (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) :
-    TransformStops (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ProverX64V3Clmul.Runtime.AllocAbort where
+    TransformStops ProverX64V3Clmul.Runtime.MemoryAbort ProverX64V3Clmul.Runtime.AllocAbort where
   ok := ⟨fun _ h => h.elim (·.atStop) fun h => ⟨"abort", List.mem_cons_self, h⟩, .inl fun _ h => h.elim (·.2) fun h => .inl ⟨_, by simp [abortEntries], h⟩⟩
   grow := h.imp fun _ h => ⟨h, fun _ h => h.imp_left fun h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
     .of_alloc fun h => .of_raw h.1 h.2⟩

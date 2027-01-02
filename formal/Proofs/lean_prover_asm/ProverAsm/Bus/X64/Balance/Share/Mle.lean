@@ -180,7 +180,7 @@ theorem AtEntry.kappa_lt (hE : AtEntry c) : c.a.L.logBytecode < 62 := by
   have : 2 ^ 62 ≤ 2 ^ c.a.L.logBytecode := Nat.pow_le_pow_right (by decide) (by omega)
   omega
 
-/-- **A region of the inputs is off the other data that `mle_eval_par` reads**, by the caller's clause (`h`, `BalanceCall.bytecodeRo`'s text). -/
+/-- **A region of the inputs is off the other data that `mle_eval_par` reads**, by the caller's clause (`h`, `BalanceCall.inputsRo`'s text). -/
 theorem off_mleRo {q : BitVec 64} (h : ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q) :
     ¬ InRegions CutState.mleRo q := fun hx ↦ h (by
   have tb : ∀ t ∈ oodTables, t ∈ balanceRodata := by decide +kernel
@@ -200,7 +200,7 @@ theorem AtEntry.colRo (hE : AtEntry c) {j : Nat} (hj : j < 16) : Ro' [(colPtr c 
   have hpos := Nat.two_pow_pos c.a.L.logBytecode
   obtain ⟨hnw, sub⟩ := hE.col_in hj
   refine ⟨(hE.inputRo (by omega) hnw fun q hq ↦ hin q (sub q hq)).1, fun q hq ↦ ?_⟩
-  obtain ⟨h3, h4⟩ := hE.call.bytecodeRo q (sub q hq)
+  obtain ⟨h3, h4⟩ := hE.call.inputsRo q (hin q (sub q hq))
   exact ⟨off_mleRo h3, h4⟩
 
 /-- **The entry of `mle_eval_par`** in the body: a table `t` of the inputs at `p`, the first coordinates `pt` of a held point, the result at the frame's `o`. -/
