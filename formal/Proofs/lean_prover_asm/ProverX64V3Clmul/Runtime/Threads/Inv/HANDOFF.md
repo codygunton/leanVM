@@ -244,7 +244,26 @@ x86 side:
 4e. **ProgF (landed, ebe594c08d).** `ProgS` records that a guarded byte of word `j` in `H` is held only while the
    claim's state runs `j` (`Ow`); `Claims.wait`/`fin` are proved for every held set. Owed instance facts: `hOwW`,
    `hOwT`, `hOwSeg`, `hcallH`'s `Ow`.
-4f. **The start slot (ThreadStart41/42, a-startslot 0204104862, to merge).** `Classified.ev`/`own` at `.start` FOUND
+4g. **PoolInv12.** Merged a-startslot 187d1c5d56: `start_arrive`, `arrive_endStop`, `start_entries` over own ∪ box24 ∪
+   tp8, `Examples/StartTwo.lean`. Landed (d678d361e2):
+   - Finding (d2) CUT: `x64Own`'s array disjunct is the worker's own slot (slot `i` for thread `i`, as Site0's
+     `onceAddr wp i`); its statics leave out `Start.StartImage`, `p + poolWorkers` (16) and the array besides
+     `ThreadRo`. No trusted change.
+   - `RunOk.wt` carries an empty buffer for a thread that is not running (`run_step`, `RunOk.same`).
+   - `Woke.resume_of`: `WinInst.woke`'s one step. Owed: at a woken thread's state, the wait at `syscall` with
+     `FutexWaitPre` on its view and `Call.call` with no post (the contract's premises kept while it sleeps).
+   - `Fields.ro_of`: `WinInst.ro` from `PoolThere.ro` and the layout premise `hreg` (a worker's record, TLS, errno,
+     stack off `ThreadRo`).
+   **FOUND FALSE (told Main):** `Classified.ev`'s `Keep` at the joined phases. `drain` overwrites R13, where the loop
+   keeps the remembered generation (Drain/Steps: R13 = vtable at 20), and `Classified` quantifies over every view `m`,
+   so no state-only `C.rem` works. The same root cause blocks the loop's other registers across `drain` (RBX, RBP,
+   R14 restored from drain's frame, Drain/Run `Inv.saves`) and the park path's frame words (sp+16, sp+56, sp+64).
+   Proposed: a Cls field `sm : L → M` (x86: `l.data.dmem`), an `InvW` clause (the view agrees with `sm` on the
+   thread's private bytes), and `Classified` over the `m` that agree with `sm s` on `pv tb`. The plan owner had
+   approved a ghost generation instead; the ruling is pending.
+   Item 1 (start ghost): the plan owner's ruling is ONE induction `∀ r k, InvR r k` on runs from S0, the state
+   invariant a corollary by `Reach ↔ a run from S0`, and `thr_cases`' third arm once. Limit 700 lines. Not started.
+4f. **The start slot (ThreadStart41/42, a-startslot 0204104862, merged).** `Classified.ev`/`own` at `.start` FOUND
    FALSE for every m (told Main). Agreed: relational `Kp`/`Kl`, prefix-form `StartSlot` joined with the invariant by
    induction on time; a ghost `sg` with one `St` clause at `.start`; `.start` ghost as a claim is (`InvW` exempts it
    from `ph`/`wk`/`ms = ls`); x86 C's one field (c1) at the loop's first generation load; the F-union for the start's
@@ -277,7 +296,7 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | WinInst.lgIdle | owed by: the concrete `Lg` (definitional: ok and NoOwn of `IdleW`) |
 | WinInst.keepIdle | owed by: a free worker's calls (`alloc_keeps`, the pool's blocks live, futex and start calls) |
 | WinInst.freeOff | owed by: the free phases' walks, `OwnApart`, NoOwn `IdleW`, `AllocCalls` (image) |
-| WinInst.ro | owed by: the layout (`ThreadRo` off the pool's block); `x64Own`'s statics now leave out `ThreadRo` |
+| WinInst.ro | proved from `PoolThere.ro` and the layout premise `hreg`: `Fields.ro_of` |
 | Classified.ownE | owed by: the free phases' per-instruction cases (the join's `lock cmpxchg` on the entry word, futex calls) |
 | `ThreadsAt`, `SpawnOk` | Window's own premises (used by `window_of`) |
 | WinInst.safe | owed by: the walks and the claims' safety (hardest, second) |
@@ -286,11 +305,13 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` along the run | proved: `Window.ok_along` (from `Call.ok` at S0, via `lgIdle` at `lg0`) |
 | WinConcl.after, the whole of WinConcl | proved: `After.win_after`, `After.window_of` |
 | WinConcl.idle, after's `IdleAt` | proved from `After.IdleInst` (owed, one step) |
-| WinInst.woke | owed by: the futex wait's return (x86) |
+| WinInst.woke | one step proved (`Woke.resume_of`); owed: the wait's contract premises at a woken thread's state |
 | `claimsB_of`'s `Ow` facts (hOwW, hOwT, hOwSeg, hcallH) | owed by: the concrete Cls of a claim running a word |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 10,925 lines (after the x64Own cut, `resume_of`, `ro_of`; with ClassifyStart and StartTwo's merge).
 
 `Inv/`: 10,484 lines (after the pool's `pend_one`); 10,436 after S2 and ProgF; 10,330 after liveness alone.
 
