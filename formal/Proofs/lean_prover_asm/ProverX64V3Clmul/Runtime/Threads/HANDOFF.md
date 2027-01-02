@@ -2872,6 +2872,17 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     at `k` → the buffer names no record byte).
   - Left: `once_body`/`hd_init` still duplicate the new versions (`start_safe` uses them; it does not take `hrs`).
     The pool line's `Woken` from `OnceWin` is not done.
+  - `dlogOnceAcquire`'s example (C12.15): not started. The plan owner's route, after the rebuild: `TableBuilt` from
+    the landed producer `Hints/Init/Seq.table_init_spec` (`TableInitSpec`, a `SpecOrAbort`) run on a witness host
+    whose malloc answers every request. At rebuild2-gen 04ab44b920 `AllocAbort` carries `Host.refuses`, a field of
+    `Host`; MallocSpec's null arm gives `Host.refuses`, so a witness host with `refuses := False` (its malloc proved
+    never to answer `0`) makes the abort arm absurd (`h.2.2`), with no change to `TableInitSpec`. Still to find or
+    prove for that host's runtime: `(seqCfg rt).Ok` and `ClosureIn` (no lemma known); `OnceCallSpec` from
+    `OnceWalk.onceCall_spec` (`LibcWitness/Pinned/WithPool`). `postCallback` (`OncePhase … 1`) is then that memory
+    with the word set to `1` (`Conf` is plain data: `mem`, `gh`, `next`, `thr`). The symbolic route (the table
+    written by a definition, `babyTable`'s sizes by `GPow.dense_spec` + `Index.WF.len_le` + `Tight`) was stopped.
+  - P03/HostImage (step 3 of the ThreadStart38 list): not started; waits for RebuildGen's word that P03Rec/Library is
+    green on rebuild2-gen.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
