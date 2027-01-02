@@ -96,9 +96,9 @@ were the runtime's or unmapped in `m0`; the frame's `33896` bytes from `F - 8` o
 weights' `38400` bytes data memory off it and not the runtime's in `m0`. A stop, or at `kE` a new
 vector `buf` (`NewVec`), live; the run's effect a `Frame` from the call and from `m0`; the frame
 unchanged; `buf`'s bytes the runtime's or unmapped at the call. -/
-theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT kE : Nat}
-    (hc : c < 3) (hs : LibSite.c "malloc" (Host.addrOf kT) VecExit ∈ skipCalls k) (hcopy : CopyGoal c kT kE) {σ0 σ : RtState} {m0 : MachineData}
-    {V : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0) {F W : BitVec 64} {st : MachineState}
+theorem alloc_step {E : RunCfg} {rt : Runtime} {S S' j : Nat} {In : BitVec 64 → Prop} {c kT kE : Nat}
+    (hc : c < 3) (hs : LibSite.c "malloc" (Host.addrOf kT) VecExit ∈ skipCalls k) (hcopy : ∀ Rd Wr, CopyGoal Rd Wr c kT kE) {σ0 σ : RtState} {m0 : MachineData}
+    {V : BitVec 64 → Prop} (hE : AllocRun E rt S' m0 S In) (h0 : RtPre rt S σ0 m0) {F W : BitVec 64} {st : MachineState}
     (hf : Frame rt σ0 σ V (fun _ ↦ False) m0 st.data)
     (hV : ∀ p, V p → scratchRet m0 S p ∨ σ0.own p ∨ (m0.dmem.get? p).isNone)
     (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf kT)
@@ -107,8 +107,8 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
     (hdf : CallRule st.data) (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
     (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
-      ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p) :
-    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ σ' buf,
+      ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p) (hWI : ∀ p, InRange W 38400 p → In p) :
+    Eventually E.tr (fun st' ↦ SkipFail E k st' ∨ ∃ σ' buf,
       st'.pc = Host.addrOf kE ∧ rspOf st'.data = F ∧ reg st'.data .rax = buf ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
       Frame rt σ0 σ' (fun p ↦ V p ∨ scratchRet m0 S p ∨ InRange buf 12800 p) (fun _ ↦ False)
@@ -145,9 +145,9 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
         · exact h3 h
         · exact h1 h
         · exact not_isNone_of_isSome h2 h
-  refine (alloc_copy (k := k) hmal hc hs hcopy hpc hret hrsp hrdi hrbx hpre hdf hfrM hfrN (fun p hp ↦ hown p (hfr p hp)) hWN fun p hp ↦
+  refine (alloc_copy (k := k) hE hc hs hcopy hpc hret hrsp hrdi hrbx hpre hdf hfrM hfrN (fun p hp ↦ hown p (hfr p hp)) hWN (fun p hp ↦
       ⟨(hWst p hp).1, by rw [(hWst p hp).2]; exact (hW p hp).2.1,
-        fun h ↦ (hW p hp).2.2 (hsc p h)⟩).mono
+        fun h ↦ (hW p hp).2.2 (hsc p h)⟩) (hE.onStk hS0 htop hj' hS) hfr hWI).monoR
     fun st' h ↦ h.imp id
       fun ⟨σ', buf, hne, hpc', hrsp', hrax', hcs, hdf', hl, hlive, hbN, hbi, hw⟩ ↦
       ⟨σ', buf, hpc', hrsp', hrax', hcs, hdf', ?_, ?_, fun p hp ↦ ?_, hlive,
@@ -195,8 +195,8 @@ stop, or at `b35`: three new vectors `wb c` (`NewVec`), pairwise apart and live;
 RAX the last, RBX the weights; the first two vectors' headers at `F - 8 + 544` and
 `F - 8 + 568`; the rest of the frame unchanged but for the return address at `F - 8`; the run's
 effect a `Frame` from `m0`. -/
-theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S')
-    {σ0 σ : RtState} {m0 : MachineData} {V : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
+theorem init_run (hp : Placed code k) {E : RunCfg} {rt : Runtime} {S S' j : Nat} {In : BitVec 64 → Prop}
+    {σ0 σ : RtState} {m0 : MachineData} {V : BitVec 64 → Prop} (hE : AllocRun E rt S' m0 S In) (h0 : RtPre rt S σ0 m0)
     {F run initS W : BitVec 64} {n : Nat} {st : MachineState}
     (hf : Frame rt σ0 σ V (fun _ ↦ False) m0 st.data)
     (hV : ∀ p, V p → scratchRet m0 S p ∨ σ0.own p ∨ (m0.dmem.get? p).isNone)
@@ -212,8 +212,9 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     (hWN : NoWrap W (24 * n))
     (hW : ∀ p, InRange W (24 * n) p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
-    (hdf : st.data.df = false) (hal : F.toNat % 16 = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨
+    (hdf : st.data.df = false) (hal : F.toNat % 16 = 0)
+    (hrI : ∀ p, InRange run 24 p → In p) (hiI : ∀ p, InRange initS 16 p → In p) (hWI : ∀ p, InRange W (24 * n) p → In p) :
+    Eventually E.tr (fun st' ↦ SkipFail E k st' ∨
       ∃ (σ' : RtState) (wb : ℕ → BitVec 64),
       st'.pc = Host.addrOf (k + b35Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rax = wb 2 ∧
       reg st'.data .rbx = W ∧
@@ -271,8 +272,9 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
       exact hv.fresh i hi
   -- `b7`, `b8`: the length check and the first `malloc`.
-  refine (weights_call hp hpc hrsp (hfrM (hf.stk h0)) hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn hn16 hapR hapI
-    (hf.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG).bind fun st1 ⟨hpc1, hret1, hrsp1, hrdi1, hrbx1, hreg1, hk1, hs1, hdf1⟩ ↦ ?_
+  refine (hE.acc.run _ _ (weights_call hp hpc hrsp (hfrM (hf.stk h0)) hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn hn16 hapR hapI
+    (hf.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG (fun p h ↦ hE.stk_in _ p (hfr p h)) (hE.acc.got _ _ hmalS (by decide))
+    (fun p h ↦ hE.inp _ p (hrI p h)) fun p h ↦ hE.inp _ p (hiI p h))).bindR fun st1 ⟨hpc1, hret1, hrsp1, hrdi1, hrbx1, hreg1, hk1, hs1, hdf1⟩ ↦ ?_
   have hl1 : Frame rt σ σ (InRange (F - 8#64) 8) (fun _ ↦ False) st.data st1.data :=
     Frame.stack_writes h0 hf hk1 hs1 (fun p h ↦ hfr p (hhdr (o := 0) (by decide) (.inl h)))
       fun _ h ↦ h.elim
@@ -283,17 +285,18 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
   have hW' : ∀ p, InRange W 38400 p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p :=
     fun p hp ↦ hW p (by unfold InRange at hp ⊢; omega)
+  have hWI' : ∀ p, InRange W 38400 p → In p := fun p hp ↦ hWI p (by unfold InRange at hp ⊢; omega)
   -- `b9` to `b16`: the first vector.
-  refine (alloc_step (k := k) hmal (c := 0) (by decide) (by simp [skipCalls]) (copy0_goal hp) h0 hf1
+  refine (alloc_step (k := k) (c := 0) (by decide) (by simp [skipCalls]) (fun _ _ ↦ copy0_goal hp) hE h0 hf1
     (fun p h ↦ h.elim (hV p) .inl) hpc1 hret1 hrsp1 hj hS hrdi1 hrbx1 (.of (by rw [hrsp1, BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega) (hdf1.trans hdf)) hfr hfrN
-    hWN' hW').bind fun st2 h2 ↦ ?_
+    hWN' hW' hWI').bindR fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, b0, hpc2, hrsp2, hrax2, hcs2, hdf2, hf2, hl2, hfp2, hlive2, hv0, -⟩
   · exact .done _ (.inl h2)
   -- `b17`: the first vector's header and the second `malloc`.
   obtain ⟨hx17, hm17, hrdi17, hrsp17, hk17⟩ := i17_out
-  refine (hdr_call (o := 544) (b17_in_code.trans hp.1 (by decide)) (hx17 ▸ i17.run)
+  refine (hE.acc.run _ _ (hdr_call (o := 544) (b17_in_code.trans hp.1 (by decide)) (hx17 ▸ i17.run)
     (by rw [hm17]; decide) (by rw [hm17]; decide) (by decide) hrdi17 hrsp17 hk17 hpc2 hrsp2 hrax2
-    (hfrM (hf2.stk h0)) hfrN (hf2.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG).bind
+    (hfrM (hf2.stk h0)) hfrN (hf2.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG (fun p h ↦ hE.stk_in _ p (hfr p h)) (hE.acc.got _ _ hmalS (by decide)))).bindR
     fun st3 ⟨hpc3, hret3, hrsp3, hrdi3, hreg3, hh3, hk3, hs3, hdf3⟩ ↦ ?_
   have hl3 := Frame.stack_writes h0 hf2 hk3 hs3 (fun p h ↦ hfr p (hhdr (by decide) h))
     fun _ h ↦ h.elim
@@ -306,22 +309,22 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
   have hv0' := hv0.of_frame hl3
     (fun i hi h ↦ hv0.not_scratchRet h0 i hi (hfr _ (hhdr (by decide) h))) fun _ _ h ↦ h
   -- `b18` to `b25`: the second vector.
-  refine (alloc_step (k := k) hmal (c := 1) (by decide) (by simp [skipCalls]) (copy1_run hp) h0 hf3
+  refine (alloc_step (k := k) (c := 1) (by decide) (by simp [skipCalls]) (fun _ _ ↦ copy1_run hp) hE h0 hf3
     (fun p h ↦ by
       rcases h with h | h | h
       exacts [hV p h, .inl h, .inr (hfresh hv0 p h)])
     hpc3 (hret3.trans (by rw [Nat.add_assoc, b17_next])) hrsp3 hj hS hrdi3
     ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1))
-    (.of_push hal hrsp3 (hdf3.trans hdf2)) hfr hfrN hWN' hW').bind fun st4 h4 ↦ ?_
+    (.of_push hal hrsp3 (hdf3.trans hdf2)) hfr hfrN hWN' hW' hWI').bindR fun st4 h4 ↦ ?_
   rcases h4 with h4 | ⟨σ2, b1, hpc4, hrsp4, hrax4, hcs4, hdf4, hf4, hl4, hfp4, hlive4, hv1, hb1⟩
   · exact .done _ (.inl h4)
   have hv0'' := hv0'.of_frame hl4
     (fun i hi h ↦ h.elim (hv0'.not_scratchRet h0 i hi) (hv0'.not_inRange hb1 i hi)) fun _ _ h ↦ h
   -- `b26`: the second vector's header and the third `malloc`.
   obtain ⟨hx26, hm26, hrdi26, hrsp26, hk26⟩ := i26_out
-  refine (hdr_call (o := 568) (b26_in_code.trans hp.1 (by decide)) (hx26 ▸ i26.run)
+  refine (hE.acc.run _ _ (hdr_call (o := 568) (b26_in_code.trans hp.1 (by decide)) (hx26 ▸ i26.run)
     (by rw [hm26]; decide) (by rw [hm26]; decide) (by decide) hrdi26 hrsp26 hk26 hpc4 hrsp4 hrax4
-    (hfrM (hf4.stk h0)) hfrN (hf4.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG).bind
+    (hfrM (hf4.stk h0)) hfrN (hf4.2.2.2.2.2.1.1 _ hmalS).1 hgotN hapG (fun p h ↦ hE.stk_in _ p (hfr p h)) (hE.acc.got _ _ hmalS (by decide)))).bindR
     fun st5 ⟨hpc5, hret5, hrsp5, hrdi5, hreg5, hh5, hk5, hs5, hdf5⟩ ↦ ?_
   have hl5 := Frame.stack_writes h0 hf4 hk5 hs5 (fun p h ↦ hfr p (hhdr (by decide) h))
     fun _ h ↦ h.elim
@@ -337,14 +340,14 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
   have hv1' := hv1.of_frame hl5
     (fun i hi h ↦ hv1.not_scratchRet h0 i hi (hfr _ (hhdr (by decide) h))) fun _ _ h ↦ h
   -- `b27` to `b34`: the third vector.
-  refine (alloc_step (k := k) hmal (c := 2) (by decide) (by simp [skipCalls]) (copy2_run hp) h0 hf5
+  refine (alloc_step (k := k) (c := 2) (by decide) (by simp [skipCalls]) (fun _ _ ↦ copy2_run hp) hE h0 hf5
     (fun p h ↦ by
       rcases h with h | h | h | h
       exacts [hV p h, .inl h, .inr (hfresh hv0 p h), .inr (hfresh hv1 p h)])
     hpc5 (hret5.trans (by rw [Nat.add_assoc, b26_next])) hrsp5 hj hS hrdi5
     ((hreg5 .rbx (by decide) (by decide)).trans ((hcs4 .rbx rfl).trans
       ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1))))
-    (.of_push hal hrsp5 (hdf5.trans hdf4)) hfr hfrN hWN' hW').mono fun st6 h6 ↦ ?_
+    (.of_push hal hrsp5 (hdf5.trans hdf4)) hfr hfrN hWN' hW' hWI').monoR fun st6 h6 ↦ ?_
   rcases h6 with h6 | ⟨σ3, b2, hpc6, hrsp6, hrax6, hcs6, hdf6, hf6, hl6, hfp6, hlive6, hv2, hb2⟩
   · exact .inl h6
   have hv0₆ := hv0₅.of_frame hl6

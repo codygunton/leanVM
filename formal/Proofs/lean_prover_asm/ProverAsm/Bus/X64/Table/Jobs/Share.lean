@@ -218,7 +218,8 @@ theorem expand_use [Host] : ExpandShares := fun y J e hi hp ↦
     frame := fun c bs d d' hc h hd t ht v hv ↦ x8At_agree (h t ht v hv) fun q hq ↦
       have ho : y.own c q := ⟨t, ht, v, hv, hq⟩
       hd q (.inl ⟨.inr (.inr ho), (hp.own c hc q ho).2.2.2 _ hc.2.2⟩)
-    blocks := blocks
+    blocks := fun w d d' h ↦ blocks w d d' fun q hq ↦ h q (.inl hq)
+    stay := Slots.stays blocks
     keep := fun w ks d d' h hd ↦ by
       have hV : ∀ {o n : Nat} {q : BitVec 64}, o + n ≤ 1184 → InRange (off (y.slot w) o) n q → d'.get? q = d.get? q := fun ho hq ↦
         hd _ (.inl (inRange_sub ho (by decide) hq))

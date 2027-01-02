@@ -17,8 +17,8 @@ copies it to a block of the heap: `b35` stores the third vector's header and the
 - `BoxAt`: the box's bytes, its zeros and its three headers.
 - `FrameKept`: the frame's bytes outside what the run writes.
 - `box_copy`: from `b35` to `b40`, the box.
-- `box_run`: from `b40` to `b43` or `b135`: the totals (`calloc`, `b40`, its null result to
-  `handle_error`, `b41`, `b170`) and the slot's four words (`b42`), then the claim's test.
+- `totals_run`: from `b40` to `b42`: the totals (`calloc`, `b40`, its null result to `handle_error`, `b41`, `b170`).
+- `slot_store`: `b42`: the slot's four words and the claim's test, in any run that may write the slot.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
@@ -83,7 +83,7 @@ theorem test64_eq (x : BitVec 64) :
     CmpOp.apply .eq .W64 (BinOp.apply .and .W64 x x) (BitVec.ofNat 64 0) = (x == 0) := by
   simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits]
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 theorem label_37_eq (hp : Placed code k) :
     Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_37" = Host.addrOf (k + b160Offset) :=
@@ -94,8 +94,9 @@ alone that calls `l`, the frame at RSP: `l`'s entry, the registers the block's. 
 theorem fS_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
     (hk : blk.IsInfixAt Host.prog kb) (hx : exec blk fS = some (S', .call l))
     {F : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf kb) (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! l ∧ ∃ env, Match env S' st'.data) st := by
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Kraken.label! l ∧ ∃ env, Match env S' st'.data) st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (kb + blk.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -105,21 +106,24 @@ theorem fS_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
     show reg st.data .rsp = F - 8#64 + BitVec.ofInt 64 8
     rw [show BitVec.ofInt 64 8 = 8#64 from BitVec.ofInt_natCast 64 8, BitVec.sub_add_cancel]
     exact hrsp
-  exact exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ⟨hpc2.1, env, hm2⟩
+  exact exec_atAF hk hx hwf (fun _ _ ↦ rfl)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hFr p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hFr p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc hm fun st2 hm2 hpc2 ↦ .done _ ⟨hpc2.1, env, hm2⟩
 
 /-- **`handle_alloc_error`** (`b160`). -/
 theorem alloc_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b160Offset)) (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) BoxExit st :=
-  (fS_stop (b160_in_code.trans hp.1 (by decide)) (p160_out.1 ▸ p160.run) hpc hrsp hfrM hfrN).mono fun _ h ↦ h.1
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) BoxExit st :=
+  (fS_stop (b160_in_code.trans hp.1 (by decide)) (p160_out.1 ▸ p160.run) hpc hrsp hfrM hfrN hFr).monoR fun _ h ↦ h.1
 
 /-- **`handle_error`** of the totals (`b170`). -/
 theorem totals_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b170Offset)) (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) VecExit st :=
-  (fS_stop (b170_in_code.trans hp.1 (by decide)) (p170_out.1 ▸ p170.run) hpc hrsp hfrM hfrN).mono fun _ ⟨h, _, hm⟩ ↦
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) VecExit st :=
+  (fS_stop (b170_in_code.trans hp.1 (by decide)) (p170_out.1 ▸ p170.run) hpc hrsp hfrM hfrN hFr).monoR fun _ ⟨h, _, hm⟩ ↦
     ⟨h, by rw [NativeRustcX64.reg, hm.regs .rdi _ p170_rdi]; exact (by decide : (8#64 : BitVec 64) ≠ 0)⟩
 
 theorem label_40_eq (hp : Placed code k) :
@@ -129,11 +133,12 @@ theorem label_40_eq (hp : Placed code k) :
 /-- **`posix_memalign` failed** (`b37`): from its return with an error code in RAX to `handle_alloc_error`. -/
 theorem box_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b37Offset)) (hrsp : rspOf st.data = F) (h0 : (reg st.data .rax).setWidth 32 ≠ 0)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) BoxExit st := by
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) BoxExit st := by
   obtain ⟨hx, hm, hk⟩ := i37_out
-  refine exec_at (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf st.data)
-    (fun _ h ↦ by rw [hx] at h; cases h) hpc (noS_match st.data) fun s5 hm5 hpc5 ↦ ?_
+  refine exec_atAF (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf st.data)
+    (fun _ h ↦ by rw [hx] at h; cases h) noRegs_in hpc (noS_match st.data) fun s5 hm5 hpc5 ↦ ?_
   rw [hx] at hpc5
   have hc37 : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval
       (Env.ofMachine st.data []) = !((reg st.data .rax).setWidth 32 == 0) := by
@@ -145,16 +150,17 @@ theorem box_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     refine pc_cond_true hpc5 ?_
     rw [hc37]
     simpa using h0
-  exact alloc_error_call hp hpc5' ((noS_reg hm5 hk (r := .rsp) (by rfl)).trans hrsp) (by rw [hm5.dmem_eq (noS_wf _) hm]; exact hfrM) hfrN
+  exact alloc_error_call hp hpc5' ((noS_reg hm5 hk (r := .rsp) (by rfl)).trans hrsp) (by rw [hm5.dmem_eq (noS_wf _) hm]; exact hfrM) hfrN hFr
 
 /-- **`calloc` failed** (`b41`): from its return with a null answer to `handle_error`. -/
 theorem totals_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b41Offset)) (hrsp : rspOf st.data = F) (h0 : reg st.data .rax = 0)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) VecExit st := by
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
   obtain ⟨hx, hm, hk⟩ := i41_out
-  refine exec_at (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf st.data)
-    (fun _ h ↦ by rw [hx] at h; cases h) hpc (noS_match st.data) fun s3 hm3 hpc3 ↦ ?_
+  refine exec_atAF (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf st.data)
+    (fun _ h ↦ by rw [hx] at h; cases h) noRegs_in hpc (noS_match st.data) fun s3 hm3 hpc3 ↦ ?_
   rw [hx] at hpc3
   have hc41 : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval
       (Env.ofMachine st.data []) = (reg st.data .rax == 0) := by
@@ -163,18 +169,17 @@ theorem totals_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState}
   have hpc3' : s3.pc = Host.addrOf (k + b170Offset) := by
     rw [← label_40_eq hp]
     exact pc_cond_true hpc3 (by rw [hc41, h0]; rfl)
-  exact totals_error_call hp hpc3' ((noS_reg hm3 hk (r := .rsp) (by rfl)).trans hrsp) (by rw [hm3.dmem_eq (noS_wf _) hm]; exact hfrM) hfrN
+  exact totals_error_call hp hpc3' ((noS_reg hm3 hk (r := .rsp) (by rfl)).trans hrsp) (by rw [hm3.dmem_eq (noS_wf _) hm]; exact hfrM) hfrN hFr
 
 /-- **The box** (`b35` to `b39`), from Closure1's entry `m0`: at `b35`, RSP `F` (`32`-aligned),
 RAX the third weight vector `b2`, the first two vectors' headers at `F - 8 + 544` and
 `F - 8 + 568`, after a run from `m0` with no gifts, the frame's `33896` bytes from `F - 8` on `m0`'s
-stack, `j` bytes below `m0`'s RSP. The stop of a failed `posix_memalign`, or at `b40` a live block `q` of `30112` bytes,
+stack, `j` bytes below `m0`'s RSP. A failed `posix_memalign`, or at `b40` a live block `q` of `30112` bytes,
 `32`-aligned, the runtime's or unmapped at `b35`, holding the box (`BoxAt`); R15 `q`; the run's
 effect a `Frame` that writes `m0`'s stack and `q` and gives the runtime nothing; the frame's other
 bytes kept (`FrameKept`). -/
-theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec rt S')
-    (hmc : MemcpySpec rt S') (hpm : PosixMemalignSpec rt S') {σ0 σ : RtState} {m0 : MachineData}
-    {V : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0) {F b0 b1 b2 : BitVec 64} {st : MachineState}
+theorem box_copy (hp : Placed code k) {E : RunCfg} {rt : Runtime} {S S' j : Nat} {In : BitVec 64 → Prop} {σ0 σ : RtState} {m0 : MachineData}
+    {V : BitVec 64 → Prop} (hE : AllocRun E rt S' m0 S In) (h0 : RtPre rt S σ0 m0) {F b0 b1 b2 : BitVec 64} {st : MachineState}
     (hf : Frame rt σ0 σ V (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b35Offset)) (hrsp : rspOf st.data = F)
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
@@ -184,7 +189,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hh0 : WordsAt st.data.dmem (F - 8#64 + 544#64) 3 (fun t ↦ [1600#64, b0, 1600#64].getD t 0))
     (hh1 : WordsAt st.data.dmem (F - 8#64 + 568#64) 3 (fun t ↦ [1600#64, b1, 1600#64].getD t 0))
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ (σ1 : RtState) (q : BitVec 64),
+    Eventually E.tr (fun st' ↦ SkipFail E k st' ∨ ∃ (σ1 : RtState) (q : BitVec 64),
       st'.pc = Host.addrOf (k + b40Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = q ∧
       (∀ r, calleeSaved r = true → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
@@ -198,6 +203,9 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n :=
     fun n ↦ BitVec.ofInt_natCast 64 n
   have hF8 : (F - 8#64).toNat + 8 = F.toNat := by bv_omega
+  have hFE : ∀ d p, InRange (F - 8#64) 33896 p → E.Rd d p ∧ E.Wr d p := fun d p h ↦ hE.stk_in d p (hfr p h)
+  have hGE : ∀ {f : Label}, f ∈ runtimeSyms → f ≠ "__tls_get_addr" → ∀ d p, InRange (gotAddr f) 8 p → E.Rd d p := fun h1 h2 d ↦ hE.acc.got d _ h1 h2
+  have hOn : ∀ {m : MachineData}, rspOf m = F - 8#64 → E.OnStk S' m := fun hr ↦ hE.onStk h0.1.1 h0.1.2.1 (by rw [hr]; exact hj) hS
   -- The frame's bytes, as numbers.
   have hFr : ∀ {p : BitVec 64}, InRange (F - 8#64) 33896 p ↔
       (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 33896 :=
@@ -239,7 +247,8 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hm1 : Match env1 i35S st.data :=
     (callS_match hrsp (hf.2.2.2.2.2.1.1 _ hms_).1).withBound (frame_align rfl hF8 hal hfrN)
   obtain ⟨hx35, hw35, hh35, -, hrdi35, hrdx35, hrsi35, hrsp35, hk35⟩ := i35_out
-  refine exec_at_ro (b35_in_code.trans hp.1 (by decide)) (hx35 ▸ i35.run) hwf1 (fun _ _ ↦ rfl)
+  refine hE.exec_at (b35_in_code.trans hp.1 (by decide)) (hx35 ▸ i35.run) hwf1 (fun _ _ ↦ rfl)
+    (callEnv_in (hFE _) (hGE hms_ (by decide) _))
     hpc hm1 fun s1 hm1' hpc1 ↦ ?_
   have hrsp1 : rspOf s1.data = F - 8#64 := by
     show reg s1.data .rsp = _
@@ -334,7 +343,9 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hmsG : GotApart (reg s1.data .rdi) (reg s1.data .rdx).toNat := by
     rw [hrdi1, hrdx1]
     exact hgotW (by decide) (by decide)
-  refine memset_call hms hpc1.1 hpre1 (.of_push (by omega) hrsp1 hdf1) hmsM hmsN hmsn hmsA hmsO hmsG
+  refine memset_callR hE.memset hpc1.1 ⟨hOn hrsp1, by
+      rw [hrdi1, hrdx1]
+      exact fun p h ↦ (hFE _ p (hsub (o := 3752) (n := 30016) (by decide) (by decide) h)).2⟩ hpre1 (.of_push (by omega) hrsp1 hdf1) hmsM hmsN hmsn hmsA hmsO hmsG
     fun s2 hpc2 hrsp2 hcs2 hdf2 hF2 hzero2 ↦ ?_
   rw [hrdi1, hrdx1, show (30016#64 : BitVec 64).toNat = 30016 from rfl] at hF2
   rw [hrdi1, hrdx1, hrsi1, show (30016#64 : BitVec 64).toNat = 30016 from rfl,
@@ -348,7 +359,8 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hwf3 : env3.WFRo := callEnv_wf (hfM (hF02.stk h0)) hfrN (hF02.2.2.2.2.2.1.1 _ hpm_).1.1
     (hF02.2.2.2.2.2.1.1 _ hpm_).2.1 (hapG hpm_)
   obtain ⟨hx36, hm36, hrdi36, hrsi36, hrdx36, hrsp36, hk36⟩ := i36_out
-  refine exec_at_ro (b36_in_code.trans hp.1 (by decide)) (hx36 ▸ i36.run) hwf3 (fun _ _ ↦ rfl)
+  refine hE.exec_at (b36_in_code.trans hp.1 (by decide)) (hx36 ▸ i36.run) hwf3 (fun _ _ ↦ rfl)
+    (callEnv_in (hFE _) (hGE hpm_ (by decide) _))
     hpc2 (callS_match hrsp2 (hF02.2.2.2.2.2.1.1 _ hpm_).1) fun s3 hm3 hpc3 ↦ ?_
   have hrsp3 : rspOf s3.data = F - 8#64 := by
     show reg s3.data .rsp = _
@@ -413,7 +425,9 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hpmG : GotApart (reg s3.data .rdi) 8 := by
     rw [hrdi3]
     exact hgotW (by decide) (by decide)
-  refine posix_memalign_call hpm hpc3.1 hpre3 (.of_push (by omega) hrsp3 (hm3.df.trans hdf2))
+  refine posix_memalign_callR (hE.memalign σ) hpc3.1 ⟨hOn hrsp3, by
+      rw [hrdi3]
+      exact fun p h ↦ hE.stk p (hfr p (hsub (o := 544) (n := 8) (by decide) (by decide) h))⟩ hpre3 (.of_push (by omega) hrsp3 (hm3.df.trans hdf2))
     ⟨5, by decide, by rw [hrsi3]; rfl⟩ hpmM hpmN hpmO hpmG (by rw [hrdx3]; decide)
     fun s4 σ1 hpc4 hrsp4 hsv4 hdf4 hF4 hres ↦ ?_
   rw [hpc3.2, Nat.add_assoc, b36_next] at hpc4
@@ -425,12 +439,12 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   rcases hres with ⟨he, q, hwq, hh, hq32, hl1⟩ | ⟨he, hl1⟩
   swap
   · -- A failure: `handle_alloc_error`.
-    exact (skipStop_of (s := ⟨"posix_memalign", Host.addrOf (k + b37Offset), fun v ↦ v.setWidth 32 ≠ 0, BoxExit, fun _ _ ↦ True⟩)
-      (by simp [skipCalls]) hpc4 he (box_fail hp hpc4 hrsp4 he (hfM hk04) hfrN)).mono fun _ h ↦ .inl h
+    exact .done _ (.inl ⟨⟨"posix_memalign", Host.addrOf (k + b37Offset), fun v ↦ v.setWidth 32 ≠ 0, BoxExit, fun _ _ ↦ True⟩,
+      by simp [skipCalls], hpc4, he, box_fail hp hpc4 hrsp4 he (hfM hk04) hfrN (hFE _)⟩)
   -- `b37`: the result's test.
   obtain ⟨hx37, hm37, hk37⟩ := i37_out
-  refine exec_at (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf s4.data)
-    (fun _ h ↦ by rw [hx37] at h; cases h) hpc4 (noS_match s4.data) fun s5 hm5 hpc5 ↦ ?_
+  refine hE.exec_at (b37_in_code.trans hp.1 (by decide)) i37.run (noS_wf s4.data).toWFRo
+    (fun _ h ↦ by rw [hx37] at h; cases h) noRegs_in hpc4 (noS_match s4.data) fun s5 hm5 hpc5 ↦ ?_
   rw [hx37] at hpc5
   have hd5 : s5.data.dmem = s4.data.dmem := hm5.dmem_eq (noS_wf _) hm37
   have hreg5 : ∀ r, reg s5.data r = reg s4.data r := fun r ↦ noS_reg hm5 hk37 (by rfl)
@@ -463,8 +477,8 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
       rw [hd5]
       exact hwq), BitVec.ofNat_toNat, BitVec.setWidth_eq]
   obtain ⟨hx38, hm38, hr1538, hrsp38, hk38⟩ := i38_out
-  refine exec_at_ro (b38_in_code.trans hp.1 (by decide)) (hx38 ▸ i38.run) hwf6
-    (fun _ h ↦ by cases h) hpc5' hm6 fun s6 hm6' hpc6 ↦ ?_
+  refine hE.exec_at (b38_in_code.trans hp.1 (by decide)) (hx38 ▸ i38.run) hwf6
+    (fun _ h ↦ by cases h) (envIn_regs ⟨⟨wr_all (fun p h ↦ (hFE _ p h).1) (Nat.le_refl _) (by decide), .inl (by simp [env6])⟩, trivial⟩) hpc5' hm6 fun s6 hm6' hpc6 ↦ ?_
   have hc38 : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 0 544 8) (.load 0 544 8)) (.lit 0)).eval
       env6 = (q == 0) := by
     simp only [SBool.eval, Sym.eval]
@@ -494,7 +508,8 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
   have hwf7 : env7.WFRo := callEnv_wf hfrM6 hfrN (hF06.2.2.2.2.2.1.1 _ hmc_).1.1
     (hF06.2.2.2.2.2.1.1 _ hmc_).2.1 (hapG hmc_)
   obtain ⟨hx39, hm39, hrdi39, hrsi39, hrdx39, hrsp39, hk39⟩ := i39_out
-  refine exec_at_ro (b39_in_code.trans hp.1 (by decide)) (hx39 ▸ i39.run) hwf7 (fun _ _ ↦ rfl)
+  refine hE.exec_at (b39_in_code.trans hp.1 (by decide)) (hx39 ▸ i39.run) hwf7 (fun _ _ ↦ rfl)
+    (callEnv_in (hFE _) (hGE hmc_ (by decide) _))
     hpc6' (callS_match hrsp6 (hF06.2.2.2.2.2.1.1 _ hmc_).1) fun s7 hm7 hpc7 ↦ ?_
   have hrsp7 : rspOf s7.data = F - 8#64 := by
     show reg s7.data .rsp = _
@@ -609,7 +624,11 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     rcases hqf i' hi' with h' | h'
     · exact hgs.2.2 i hi (he' ▸ h')
     · exact not_isNone_of_isSome (hgs.1.1 i hi) (he' ▸ h')
-  refine memcpy_call hmc hpc7.1 hpre7 (.of_push (by omega) hrsp7 (hm7.df.trans (hm6'.df.trans (hm5.df.trans hdf4))))
+  refine memcpy_callR hE.memcpy hpc7.1 ⟨hOn hrsp7, by
+      rw [hrsi7, hrdx7]
+      exact fun p h ↦ (hFE _ p (hsub (o := 3752) (n := 30112) (by decide) (by decide) h)).1, by
+      rw [hrdi7, hrdx7]
+      exact fun p h ↦ (hE.live_in hpre7.2.1 hpre7.2.2.1 (by rw [hl1]; exact List.mem_cons_self) p h).2⟩ hpre7 (.of_push (by omega) hrsp7 (hm7.df.trans (hm6'.df.trans (hm5.df.trans hdf4))))
     hcpM hcpN hcpn hcpsM hcpsN hcpA hcpS hcpO hcpG fun s8 hpc8 hrsp8 hcs8 hdf8 hF8 hcopy ↦ ?_
   rw [hrdi7, hrdx7, show (30112#64 : BitVec 64).toNat = 30112 from rfl] at hF8
   rw [hrdi7, hrsi7, hrdx7, show (30112#64 : BitVec 64).toNat = 30112 from rfl] at hcopy
@@ -709,41 +728,26 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
           omega) hnq) id hpM7,
       hkeep17 p hp h8 (by omega) (by omega), hs1 p (by omega)]
 
-/-- **The totals and the slot** (`b40` to `b42`), from Closure1's entry `m0`: at `b40`, RSP `F`, R12
-the worker's slot (`32` bytes of data memory off `m0`'s stack, not the runtime's at `m0`, off the
-GOT slots), the claim's end `stop` at `F + 248`, after a run from `m0`. A stop, or a live block `tot` of `3640` zero bytes, the slot holding the box
-(R15), `65`, `tot` and `65`, RDI the claim's start (R14), to `b43` when it is below `stop` and to
-`b135` when not; the run's effect a `Frame` that writes `m0`'s stack, `tot` and the slot; the
-frame's bytes from `F` but the out word kept. -/
-theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : CallocSpec rt S')
-    {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0)
-    {F slot : BitVec 64} {stop : Nat} {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b40Offset)) (hrsp : rspOf st.data = F)
-    (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
-    (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
-    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hr12 : reg st.data .r12 = slot)
-    (hslN : NoWrap slot 32) (hal : F.toNat % 32 = 0)
-    (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
-    (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
-    (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ (σ' : RtState) (tot : BitVec 64),
-      st'.pc = (if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
-        else Host.addrOf (k + b135Offset)) ∧
-      rspOf st'.data = F ∧ reg st'.data .rdi = reg st.data .r14 ∧
-      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
-      Frame rt σ σ' (fun p ↦ scratchRet m0 S p ∨ InRange tot 3640 p ∨ InRange slot 32 p)
-        (fun _ ↦ False) st.data st'.data ∧
+/-- **The totals** (`b40`, `b41`), from Closure1's entry `m0`: at `b40`, RSP `F`, after a run from `m0`. A failed `calloc`, or at `b42` a live block
+of `3640` zero bytes at RAX; the run's effect a `Frame` that writes `m0`'s stack; the callee-saved registers, and the frame's bytes from `F` but the
+out word, kept. -/
+theorem totals_run (hp : Placed code k) {E : RunCfg} {rt : Runtime} {S S' j : Nat} {In : BitVec 64 → Prop} {σ0 σ : RtState} {m0 : MachineData}
+    {W : BitVec 64 → Prop} (hE : AllocRun E rt S' m0 S In) (h0 : RtPre rt S σ0 m0) {F : BitVec 64} {st : MachineState}
+    (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data) (hpc : st.pc = Host.addrOf (k + b40Offset)) (hrsp : rspOf st.data = F)
+    (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S) (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
+    (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hal : F.toNat % 32 = 0) (hdf : st.data.df = false) :
+    Eventually E.tr (fun st' ↦ SkipFail E k st' ∨ ∃ (σ' : RtState) (tot : BitVec 64), st'.pc = Host.addrOf (k + b42Offset) ∧
+      rspOf st'.data = F ∧ reg st'.data .rax = tot ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ st'.data.df = false ∧
+      Frame rt σ σ' (fun p ↦ scratchRet m0 S p ∨ InRange tot 3640 p) (fun _ ↦ False) st.data st'.data ∧
       σ'.live = (tot, 3640) :: σ.live ∧ tot ≠ 0 ∧ NoWrap tot 3640 ∧ Mapped st'.data.dmem tot 3640 ∧
-      (∀ i < 3640, (σ.own (tot + BitVec.ofNat 64 i) ∨
-          (st.data.dmem.get? (tot + BitVec.ofNat 64 i)).isNone) ∧
-        ¬ σ'.own (tot + BitVec.ofNat 64 i)) ∧
+      (∀ i < 3640, (σ.own (tot + BitVec.ofNat 64 i) ∨ (st.data.dmem.get? (tot + BitVec.ofNat 64 i)).isNone) ∧ ¬ σ'.own (tot + BitVec.ofNat 64 i)) ∧
       (∀ i < 3640, st'.data.dmem.get? (tot + BitVec.ofNat 64 i) = some 0) ∧
-      WordsAt st'.data.dmem slot 4 (fun t ↦ [reg st.data .r15, 65#64, tot, 65#64].getD t 0) ∧
       ∀ p, InRange (F - 8#64) 33896 p → (F - 8#64).toNat + 8 ≤ p.toNat →
         ¬ InRange (F - 8#64 + 544#64) 8 p → st'.data.dmem.get? p = st.data.dmem.get? p) st := by
   have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n :=
     fun n ↦ BitVec.ofInt_natCast 64 n
   have hF8 : (F - 8#64).toNat + 8 = F.toNat := by bv_omega
+  have hFE : ∀ d p, InRange (F - 8#64) 33896 p → E.Rd d p ∧ E.Wr d p := fun d p h ↦ hE.stk_in d p (hfr p h)
   have hG : ∀ p : BitVec 64, False → InRange (F - 8#64 + 544#64) 8 p := fun _ h ↦ h.elim
   have hFr : ∀ {p : BitVec 64}, InRange (F - 8#64) 33896 p ↔
       (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 33896 :=
@@ -757,27 +761,14 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
       (F - 8#64).toNat + 544 ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 552 := fun p h ↦ by
     rw [inRange_win (by omega) (by decide)] at h
     exact h
-  have hwin' : ∀ o i, o + i < 33896 →
-      (F - 8#64 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (F - 8#64).toNat + o + i :=
-    fun o i h ↦ by rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
-      toNat_add_ofNat _ _ (by omega)]
-  -- The slot: off `m0`'s stack, so apart from the frame and the gifts.
-  have hslF : ∀ p, InRange slot 32 p → ¬ InRange (F - 8#64) 33896 p := fun p h hF ↦
-    (hsl p h).2.2 (hfr p hF)
-  have hslGf : ∀ p, InRange slot 32 p → ¬ False := fun p h hg ↦
-    hslF p h (hFr.2 (by have := hout p (hG p hg); omega))
-  have hnownσ' : ∀ p, InRange slot 32 p → ¬ σ.own p := fun p h ho ↦ by
-    rcases hf.2.2.2.2.1 p ho with h' | h' | h'
-    · exact (hsl p h).1 h'
-    · exact not_isNone_of_isSome (hsl p h).2.1 h'
-    · exact hslGf p h h'
   -- `b40`: `calloc(3640, 1)`.
   have hca_ : "calloc" ∈ runtimeSyms := by simp [runtimeSyms]
   let env1 := callEnv st.data F "calloc" (Host.addrOf (k + b40Offset + b40.length))
   have hwf1 : env1.WFRo := callEnv_wf (hfM (hf.stk h0)) hfrN (hf.2.2.2.2.2.1.1 _ hca_).1.1
     (hf.2.2.2.2.2.1.1 _ hca_).2.1 (hapG hca_)
   obtain ⟨hx40, hm40, hrdi40, hrsi40, hrsp40, hk40⟩ := i40_out
-  refine exec_at_ro (b40_in_code.trans hp.1 (by decide)) (hx40 ▸ i40.run) hwf1 (fun _ _ ↦ rfl)
+  refine hE.exec_at (b40_in_code.trans hp.1 (by decide)) (hx40 ▸ i40.run) hwf1 (fun _ _ ↦ rfl)
+    (callEnv_in (hFE _) (hE.acc.got _ _ hca_ (by decide)))
     hpc (callS_match hrsp (hf.2.2.2.2.2.1.1 _ hca_).1) fun s1 hm1 hpc1 ↦ ?_
   have hrsp1 : rspOf s1.data = F - 8#64 := by
     show reg s1.data .rsp = _
@@ -817,19 +808,19 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
           hrsp1] at hs
         omega
       · exact h
-  refine calloc_call hca hpc1.1 hpre1 (by rw [hrdi1, hrsi1]; decide) (.of_push (by omega) hrsp1 (hm1.df.trans hdf)) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
+  refine calloc_callR (hE.calloc σ) hpc1.1 (hE.onStk h0.1.1 h0.1.2.1 (by rw [hrsp1]; exact hj) hS) hpre1 (by rw [hrdi1, hrsi1]; decide) (.of_push (by omega) hrsp1 (hm1.df.trans hdf)) fun s2 σ2 hpc2 hrsp2 hsv2 hdf2 hF2 hres ↦ ?_
   rw [hpc1.2, Nat.add_assoc, b40_next] at hpc2
   rw [hrsp1, BitVec.sub_add_cancel] at hrsp2
   rw [hrdi1, hrsi1, show (3640#64 : BitVec 64).toNat * (1#64 : BitVec 64).toNat = 3640 from rfl]
     at hres
   rcases hres with ⟨he, hl2⟩ | ⟨hne, hh, hzero, hl2⟩
   · -- A null block: `handle_error`.
-    exact (skipStop_of (s := .c "calloc" (Host.addrOf (k + b41Offset)) VecExit) (by simp [skipCalls]) hpc2 he
-      (totals_fail hp hpc2 hrsp2 he (hfM ((hF01.trans hF2).stk h0)) hfrN)).mono fun _ h ↦ .inl h
+    exact .done _ (.inl ⟨.c "calloc" (Host.addrOf (k + b41Offset)) VecExit, by simp [skipCalls], hpc2, he,
+      totals_fail hp hpc2 hrsp2 he (hfM ((hF01.trans hF2).stk h0)) hfrN (hFE _)⟩)
   -- `b41`: the totals' null test.
   obtain ⟨hx41, hm41, hk41⟩ := i41_out
-  refine exec_at (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf s2.data)
-    (fun _ h ↦ by rw [hx41] at h; cases h) hpc2 (noS_match s2.data) fun s3 hm3 hpc3 ↦ ?_
+  refine hE.exec_at (b41_in_code.trans hp.1 (by decide)) i41.run (noS_wf s2.data).toWFRo
+    (fun _ h ↦ by rw [hx41] at h; cases h) noRegs_in hpc2 (noS_match s2.data) fun s3 hm3 hpc3 ↦ ?_
   rw [hx41] at hpc3
   have hd3 : s3.data.dmem = s2.data.dmem := hm3.dmem_eq (noS_wf _) hm41
   have hreg3 : ∀ r, reg s3.data r = reg s2.data r := fun r ↦ noS_reg hm3 hk41 (by rfl)
@@ -856,14 +847,38 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
           rw [scratch_iff (by rw [hrsp1]; have := h0.1.1; omega), hrsp1] at h
           omega) id (hF01.stk' h0 (hfr p hp)),
         hs1 p (by omega)]
-  -- `b42`: the slot's words, the claim's test.
-  have hslM : Mapped s3.data.dmem slot 32 := fun i hi ↦ by
-    have h := hsl _ (inRange_add (by decide) hi)
-    rw [hd3]
-    exact (hF01.trans hF2).kept_at h.2.1 h.1 (by simp)
+  have htotf : ∀ i < 3640, σ.own (reg s2.data .rax + BitVec.ofNat 64 i) ∨
+      (s1.data.dmem.get? (reg s2.data .rax + BitVec.ofNat 64 i)).isNone := fun i hi ↦
+    ((hh.2.2 i hi).1).imp_right fun h ↦ h.elim id False.elim
+  have hsb : ∀ p, scratch s1.data S' p → scratchRet m0 S p :=
+    fun p h ↦ scratch_below (T := S) h0.1.1 h0.1.2.1 (by rw [hrsp1]; exact hj) hS h
+  refine .done _ (.inr ⟨σ2, reg s2.data .rax, hpc3', hrsp3, hreg3 .rax, fun r hr ↦ ?_, hm3.df.trans hdf2, ?_, hl2, hne, hh.2.1,
+    fun i hi ↦ by rw [hd3]; exact hh.1 i hi, fun i hi ↦ ⟨(htotf i hi).elim .inl fun h ↦ hF1.fresh_at h, (hh.2.2 i hi).2.1⟩,
+    fun i hi ↦ ?_, hkeepF⟩)
+  · rw [hreg3, NativeRustcX64.reg, hsv2.1 r hr, ← NativeRustcX64.reg, hreg1 r (by rintro rfl; exact absurd hr (by decide))
+      (by rintro rfl; exact absurd hr (by decide)) (by rintro rfl; exact absurd hr (by decide))]
+  · refine ((hF1.trans hF2).congr hd3).mono (fun p h ↦ ?_) fun _ h ↦ h.elim id id
+    rcases h with h | h
+    · exact .inl (hfr p (hFr.2 (by omega)))
+    · exact .inl (hsb p h)
+  · rw [hd3, hzero i (by rw [List.length_replicate]; exact hi), List.getElem_replicate]
+
+/-- **The slot's words and the claim's test** (`b42`): at `b42`, RSP `F`, R12 the worker's slot (`32` bytes of data memory off the frame), the claim's end
+`stop` at `F + 248`. The slot holds the box (R15), `65`, the totals (RAX) and `65`; RDI the claim's start (R14); to `b43` when it is below `stop` and to
+`b135` when not. The run writes the slot only. -/
+theorem slot_store (hp : Placed code k) {C : Conf} {F slot : BitVec 64} {stop : Nat} {s3 : MachineState} (hpc3' : s3.pc = Host.addrOf (k + b42Offset))
+    (hrsp3 : rspOf s3.data = F) (hfM : Mapped s3.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
+    (hr12s : reg s3.data .r12 = slot) (hslM : Mapped s3.data.dmem slot 32) (hslN : NoWrap slot 32) (hslF : ∀ p, InRange slot 32 p → ¬ InRange (F - 8#64) 33896 p)
+    (hstop : WordAt s3.data.dmem (F + 248#64) 8 stop) (hCF : ∀ p, InRange (F - 8#64) 33896 p → C.Rd p) (hCs : ∀ p, InRange slot 32 p → C.Rd p ∧ C.Wr p) :
+    Eventually C.tr (fun st' ↦ st'.pc = (if (reg s3.data .r14).toNat < stop then Host.addrOf (k + b43Offset) else Host.addrOf (k + b135Offset)) ∧
+      rspOf st'.data = F ∧ reg st'.data .rdi = reg s3.data .r14 ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg s3.data r) ∧
+      st'.data.df = s3.data.df ∧ Kept s3.data.dmem st'.data.dmem ∧ SameOutside s3.data.dmem st'.data.dmem (InRange slot 32) ∧
+      WordsAt st'.data.dmem slot 4 (fun t ↦ [reg s3.data .r15, 65#64, reg s3.data .rax, 65#64].getD t 0)) s3 := by
+  have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n :=
+    fun n ↦ BitVec.ofInt_natCast 64 n
   let env4 : Env := { Env.ofMachine s3.data [(F - 8#64, 33896), (slot, 32)] with roRegions := [0] }
   have hwf4 : env4.WFRo := by
-    refine Env.wf_of_ro ⟨⟨hfM hk03, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hslM, hslN⟩,
+    refine Env.wf_of_ro ⟨⟨hfM, show NoWrap (F - 8#64) 33896 from hfrN⟩, ⟨hslM, hslN⟩,
       trivial⟩ ?_
     intro r r' b b' n n' hro hne h1 h2
     have hr : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
@@ -880,9 +895,6 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
       hslF _ (inRange_add (n := 32) (by decide) hi) h
     unfold Apart at h ⊢
     exact h.symm
-  have hr12s : reg s3.data .r12 = slot := by
-    rw [hreg3, NativeRustcX64.reg, hsv2.1 .r12 rfl, ← NativeRustcX64.reg,
-      hreg1 .r12 (by decide) (by decide) (by decide), hr12]
   have hm4 : Match env4 i42S s3.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · show reg s3.data .rsp = F - 8#64 + BitVec.ofInt 64 8
@@ -892,7 +904,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
       rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
       exact hr12s
   have hstop64 : stop < 2 ^ 64 := by
-    have h := ProverX64V3Clmul.Pool.GPowers.wordOf_lt st.data.dmem (F + 248#64) 8
+    have h := ProverX64V3Clmul.Pool.GPowers.wordOf_lt s3.data.dmem (F + 248#64) 8
     rw [hstop.2] at h
     exact h
   have h256 : F - 8#64 + BitVec.ofNat 64 256 = F + 248#64 := by bv_omega
@@ -900,18 +912,11 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
     refine load_of_word (b := F - 8#64) (l := 33896) rfl ?_
     show WordAt s3.data.dmem _ 8 stop
     rw [h256]
-    refine hstop.of_agree fun i hi ↦ hkeepF _ ?_ ?_ ?_
-    · rw [← h256]
-      exact hFr.2 (by rw [hwin' 256 i (by omega)]; omega)
-    · rw [← h256, hwin' 256 i (by omega)]
-      omega
-    · intro h
-      have := hout _ h
-      rw [← h256, hwin' 256 i (by omega)] at this
-      omega
+    exact hstop
   obtain ⟨hx42, hm42, hrdi42, hrsp42, hr1242, hk42⟩ := i42_out
-  refine exec_at_ro (b42_in_code.trans hp.1 (by decide)) (hx42 ▸ i42.run) hwf4
-    (fun _ h ↦ by cases h) hpc3' hm4 fun s4 hm4' hpc4 ↦ ?_
+  refine exec_atC (b42_in_code.trans hp.1 (by decide)) (hx42 ▸ i42.run) hwf4
+    (fun _ h ↦ by cases h) (envIn_regs ⟨⟨wr_all hCF (Nat.le_refl _) (by decide), .inl (by simp [env4])⟩,
+      ⟨wr_all (fun p h ↦ (hCs p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCs p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc3' hm4 fun s4 hm4' hpc4 ↦ ?_
   have hreg4 : ∀ r, r ≠ .rdi → r ≠ .rsp → r ≠ .r12 → reg s4.data r = reg s3.data r :=
     fun r h1 h2 h3 ↦ by
       rw [NativeRustcX64.reg, hm4'.regs r _ (hk42 r (mem_allRegs r) (all_ne3 h1 h2 h3))]
@@ -925,16 +930,12 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
     rw [NativeRustcX64.reg, hm4'.regs .r12 _ hr1242]
     show slot + BitVec.ofInt 64 0 = slot
     rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
-  -- The registers from `b40` to `b42`'s start.
-  have hreg03 : ∀ r, r ≠ .rdi → r ≠ .rsi → r ≠ .rsp → calleeSaved r = true →
-      reg s3.data r = reg st.data r := fun r h1 h2 h3 hr ↦ by
-    rw [hreg3, NativeRustcX64.reg, hsv2.1 r hr, ← NativeRustcX64.reg, hreg1 r h1 h2 h3]
   have hcsne : ∀ r, calleeSaved r = true → r ≠ .rdi ∧ r ≠ .rsi ∧ r ≠ .rsp := fun r hr ↦
     ⟨by rintro rfl; exact absurd hr (by decide), by rintro rfl; exact absurd hr (by decide),
       by rintro rfl; exact absurd hr (by decide)⟩
-  have hrdi4 : reg s4.data .rdi = reg st.data .r14 := by
+  have hrdi4 : reg s4.data .rdi = reg s3.data .r14 := by
     rw [NativeRustcX64.reg, hm4'.regs .rdi _ hrdi42]
-    exact hreg03 .r14 (by decide) (by decide) (by decide) rfl
+    rfl
   -- The slot's writes.
   have hs4 : SameOutside s3.data.dmem s4.data.dmem (InRange slot 32) := fun p hp ↦
     hm4'.get?_mem0_ro hwf4 fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ hp (by
@@ -945,74 +946,34 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
         simp only [env4, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
           Option.some.injEq, Prod.mk.injEq] at hb <;> obtain ⟨rfl, rfl⟩ := hb <;>
         simp only at h1 h2 <;> omega)
-  have hF02 := hF01.trans hF2
-  have hslown : ∀ p, InRange slot 32 p → ¬ σ2.own p := fun p h ho ↦ by
-    rcases hF02.2.2.2.2.1 p ho with h' | h' | (h' | h') | h'
-    · exact (hsl p h).1 h'
-    · exact not_isNone_of_isSome (hsl p h).2.1 h'
-    · exact hslGf p h h'
-    · exact h'
-    · exact h'
-  have hF4 : Frame rt σ2 σ2 (InRange slot 32) (fun _ ↦ False) s3.data s4.data :=
-    Frame.of_heap_writes (by rw [hd3]; exact hF2.2.1) (by rw [hd3]; exact hF2.2.2.1)
-      (by rw [hd3]; exact hF2.2.2.2.2.2.1) (hm4'.kept_ro hwf4) hs4 hslown
-      (fun p hp ↦ by obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp; exact hslM i hi)
-      fun l hl i hi h ↦ hslG l hl i hi h
   have hslw : WordsAt s4.data.dmem slot 4
-      (fun t ↦ [reg st.data .r15, 65#64, reg s2.data .rax, 65#64].getD t 0) := fun t ht ↦ by
+      (fun t ↦ [reg s3.data .r15, 65#64, reg s3.data .rax, 65#64].getD t 0) := fun t ht ↦ by
     have hw := ProverX64V3Clmul.Pool.GPowers.wordAt_of_bytesAt
       (hm4'.bytesAt_write (r := 1) (o := 8 * t) (n := 8) rfl (by omega) (i42_slot t ht))
     have hv : ([Sym.reg .r15, .lit 65, .reg .rax, .lit 65].getD t (.lit 0)).eval env4 =
-        [reg st.data .r15, 65#64, reg s2.data .rax, 65#64].getD t 0 := by
+        [reg s3.data .r15, 65#64, reg s3.data .rax, 65#64].getD t 0 := by
       rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 by omega) with rfl | rfl | rfl | rfl
-      · exact hreg03 .r15 (by decide) (by decide) (by decide) rfl
-      · rfl
-      · exact hreg3 .rax
-      · rfl
+      all_goals rfl
     rwa [hv] at hw
   -- The claim's test.
   have hc42 : (SBool.not (.cmp .ult .W64 (.reg .r14) (.load 0 256 8))).eval env4 =
-      !decide ((reg st.data .r14).toNat < stop) := by
+      !decide ((reg s3.data .r14).toNat < stop) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hl4, BitVec.ult]
-    rw [show env4.regs .r14 = reg st.data .r14 from hreg03 .r14 (by decide) (by decide) (by decide) rfl,
+    rw [show env4.regs .r14 = reg s3.data .r14 from rfl,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt hstop64]
-  have hpc4' : s4.pc = if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
+  have hpc4' : s4.pc = if (reg s3.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
       else Host.addrOf (k + b135Offset) := by
-    by_cases hlt : (reg st.data .r14).toNat < stop
+    by_cases hlt : (reg s3.data .r14).toNat < stop
     · simp only [hlt, ↓reduceIte]
       rw [pc_cond_false hpc4 (by rw [hc42]; simp [hlt]), Nat.add_assoc, b42_next]
     · simp only [hlt, ↓reduceIte]
       rw [← label_157_eq hp]
       exact pc_cond_true hpc4 (by rw [hc42]; simp [hlt])
-  -- The totals, apart from the slot.
-  have htotf : ∀ i < 3640, σ.own (reg s2.data .rax + BitVec.ofNat 64 i) ∨
-      (s1.data.dmem.get? (reg s2.data .rax + BitVec.ofNat 64 i)).isNone := fun i hi ↦
-    ((hh.2.2 i hi).1).imp_right fun h ↦ h.elim id False.elim
-  have htotsl : ∀ i < 3640, ¬ InRange slot 32 (reg s2.data .rax + BitVec.ofNat 64 i) := fun i hi h ↦ by
-    rcases htotf i hi with h' | h'
-    · exact hnownσ' _ h h'
-    · exact not_isNone_of_isSome (hF01.kept_at (hsl _ h).2.1 (hsl _ h).1 (by simp)) h'
-  have hsb : ∀ p, scratch s1.data S' p → scratchRet m0 S p :=
-    fun p h ↦ scratch_below (T := S) h0.1.1 h0.1.2.1 (by rw [hrsp1]; exact hj) hS h
-  refine .done _ (.inr ⟨σ2, reg s2.data .rax, hpc4', hrsp4, hrdi4, fun r hr ↦ ?_,
-    hm4'.df.trans (hm3.df.trans hdf2), ?_, hl2, hne, hh.2.1,
-    fun i hi ↦ hm4'.kept_ro hwf4 _ (by show (s3.data.dmem.get? _).isSome = true; rw [hd3]; exact hh.1 i hi),
-    fun i hi ↦ ⟨(htotf i hi).elim .inl fun h ↦ hF1.fresh_at h, (hh.2.2 i hi).2.1⟩,
-    fun i hi ↦ ?_, hslw, fun p hp h8 hno ↦ ?_⟩)
-  · by_cases h12 : r = .r12
-    · subst h12
-      rw [hr144, hr12]
-    · obtain ⟨h1, h2, h3⟩ := hcsne r hr
-      rw [hreg4 r h1 h3 h12, hreg03 r h1 h2 h3 hr]
-  · refine (((hF1.trans hF2).congr hd3).trans hF4).mono (fun p h ↦ ?_) fun _ h ↦ ?_
-    · rcases h with (h | h) | h
-      · exact .inl (hfr p (hFr.2 (by omega)))
-      · exact .inl (hsb p h)
-      · exact .inr (.inr h)
-    · rcases h with (h | h) | h <;> exact h
-  · rw [hs4 _ (htotsl i hi), hd3, hzero i (by rw [List.length_replicate]; exact hi),
-      List.getElem_replicate]
-  · rw [hs4 p fun h ↦ hslF p h hp, hkeepF p hp h8 hno]
+  refine .done _ ⟨hpc4', hrsp4, hrdi4, fun r hr ↦ ?_, hm4'.df, hm4'.kept_ro hwf4, hs4, hslw⟩
+  by_cases h12 : r = .r12
+  · subst h12
+    rw [hr144, hr12s]
+  · exact hreg4 r (hcsne r hr).1 (hcsne r hr).2.2 h12
 
 end
 

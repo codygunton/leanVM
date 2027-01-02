@@ -38,6 +38,19 @@ theorem lay_base0 : (lay.env m V).base 0 = reg m .rsp := rfl
 theorem lay_base1 : (lay.env m V).base 1 = reg m .r15 := rfl
 theorem lay_vars : (lay.env m V).vars = V := rfl
 
+/-- `run_group` reads and writes its frame and its box, and reads the jump tables. -/
+theorem lay_rgIn {Rd Wr : BitVec 64 → Prop} {F box : BitVec 64} (hF : reg m .rsp = F) (hb : reg m .r15 = box)
+    (hC : ∀ p, InRange F 6304 p ∨ InRange box 30112 p → Rd p ∧ Wr p) (hR : ∀ p, InRange (Kraken.label! jt0).toBitVec 16 p ∨ InRange (Kraken.label! jt1).toBitVec 16 p → Rd p) : RgIn Rd Wr lay V m := by
+  intro r b n hr i hi
+  have h4 : r < 4 := (List.getElem?_eq_some_iff.mp hr).1
+  rcases (show r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 by omega) with rfl | rfl | rfl | rfl <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+  · have := hC (reg m .rsp + BitVec.ofNat 64 i) (.inl (by rw [hF]; exact ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))
+    exact ⟨this.1, fun _ ↦ this.2⟩
+  · have := hC (reg m .r15 + BitVec.ofNat 64 i) (.inr (by rw [hb]; exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (Nat.lt_of_lt_of_le hi (by decide))))
+    exact ⟨this.1, fun _ ↦ this.2⟩
+  · exact ⟨hR _ (.inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)), fun h ↦ absurd (by decide) h⟩
+  · exact ⟨hR _ (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)), fun h ↦ absurd (by decide) h⟩
+
 /-- A word of eight bytes of a template, as a `WordAt`. -/
 theorem AtCut.wordAt {L : Layout} {T : CutT} (h : AtCut L T V m) {r off : Nat} {s : Sym}
     (hw : (⟨r, off, 8, s⟩ : Write) ∈ T.words) :
@@ -158,16 +171,21 @@ theorem cofByte_eq {env : Env} (hv : env.vars = V) {c kk q s i : Nat} (hk : kk <
 end
 
 section
-variable [Host] {V : Nat → BitVec 64} {half k : Nat}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {half k : Nat}
 
 /-- **The cofactor loop between the walks**: from `b91` at `T91 half` to `b92` at `T92 half`. -/
 theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
-    (hpc : st.pc = Host.addrOf (k + b91Offset)) (hA : AtCut lay (T91 half) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
+    (hpc : st.pc = Host.addrOf (k + b91Offset)) (hA : AtCut lay (T91 half) V st.data) (hC : RgIn C.Rd C.Wr lay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
       AtCut lay (T92 half) V st'.data ∧ Keeps lay V st.data st'.data) st := by
   have hin := cof_in hh hA
   have hrax : reg st.data .rax = raxAt 0 := (hA.reg (t91_rax half hh)).trans rfl
-  refine (cof_loop hp st hpc hin hrax).mono fun st' ⟨hpc', hrax', hregs, h12, h14, hdf, hmem⟩ ↦
+  refine (cof_loop hp st hpc hin hrax (fun i hi ↦ by
+    have := hC 1 (reg st.data .r15) 30016 rfl (21760 + i) (by omega)
+    rw [BitVec.ofNat_add, ← BitVec.add_assoc] at this
+    exact ⟨this.1, this.2 (by decide)⟩) (fun p hp ↦ by
+    have : C.Rd (reg st.data .rsp + _) := (hC 0 _ 6304 rfl (p - reg st.data .rsp).toNat hp).1
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, show reg st.data .rsp + (p - reg st.data .rsp) = p by bv_omega] at this)).monoR fun st' ⟨hpc', hrax', hregs, h12, h14, hdf, hmem⟩ ↦
     ⟨hpc', ?_⟩
   obtain ⟨hnw0, hnw1, hap, hmap0, hmap1⟩ := lay_facts hA
   have hat : lay.at st'.data V = lay.at st.data V := by
