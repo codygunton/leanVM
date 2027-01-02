@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Start.Theorem
+import ProverX64V3Clmul.Runtime.Threads.Start.BufNew
 import ProverX64V3Clmul.Runtime.Threads.Start.OnceSegsR
 import ProverX64V3Clmul.Runtime.Threads.Pool.Rely
 
@@ -22,7 +23,8 @@ word (`Start/OnceWalksR.lean`). Both drain the buffer. So:
 - after the `xchgl`, the same with the record again (`F ∪ RecW`): the word is `0` and the handle word `tp`.
 
 `keep_span` is the span lemma; `lock_upto` a drained step at a known moment; `trace_pre`, `trace_post` the trace
-(`OnceTrace`) before the `lock cmpxchgl` and after the `xchgl`; `buf_new` the empty buffer at a thread's first moment.
+(`OnceTrace`) before the `lock cmpxchgl` and after the `xchgl`. The empty buffer at a thread's first moment is
+`buf_new` (`Start/BufNew.lean`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -36,35 +38,6 @@ open ProverAsm.Threads.Pool (BufIn bufIn_next view_eq)
 byte of a thread's stack (`OwnApart (ThreadsOwn L)`). `rec_off` needs all of `L.stack i`, as `StartWrO` does. -/
 def RecOffStack [Kraken.Labels] (L : PoolLayout) (i : Nat) (wp : BitVec 64) (num : Nat) : Prop :=
   ∀ q, RecW wp num q → ¬ InRange (L.stack i).1 (L.stack i).2 q
-
-/-! ## A thread's first moment -/
-
-section
-variable {Lx Mx Bx Gx : Type} {A : Arch Lx Mx Bx Gx}
-
-/-- **A thread that a step makes has an empty buffer**: no step but a spawn makes a thread, and the spawn gives it an
-empty buffer (`Step.spawn`). -/
-theorem step_new {j i : Nat} {S S' : Sys Lx Mx Bx Gx} (h : Step A j S S') (h0 : S.thr i = none) {t : Thr Lx}
-    (h1 : S'.thr i = some t) : S'.buf i = [] := by
-  cases h <;> simp only [Sys.set] at h1 ⊢ <;> split_ifs at h1 ⊢ <;> simp_all
-
-/-- A flush makes no thread. -/
-theorem flush_thr {j : Nat} {S S' : Sys Lx Mx Bx Gx} (h : Flush A j S S') : S'.thr = S.thr := by
-  cases h with
-  | head => unfold Sys.pop; split <;> rfl
-  | pass => rfl
-
-/-- **A thread's buffer is empty at its first moment**: none at `k`, a thread at `k + 1`. -/
-theorem buf_new (r : Run A) {i k : Nat} (h0 : (r.s k).thr i = none) {t : Thr Lx}
-    (h1 : (r.s (k + 1)).thr i = some t) : (r.s (k + 1)).buf i = [] := by
-  rcases r.next k with h | h | ⟨-, -, h⟩
-  · exact step_new h h0 h1
-  · rw [flush_thr h, h0] at h1
-    cases h1
-  · rw [h, h0] at h1
-    cases h1
-
-end
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
