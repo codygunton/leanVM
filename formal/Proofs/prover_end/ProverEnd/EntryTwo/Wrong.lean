@@ -92,6 +92,8 @@ def mB (ρ : Nat) (ra s v : BitVec 64) : MachineData :=
 section
 variable {ρ : Nat} {ra s v : BitVec 64}
 
+theorem mB_dmem : (mB ρ ra s v).dmem = (atCall (xR ρ) aI ra mN).dmem := rfl
+
 theorem mB_ret (h : ρ < 2 ^ 32) : retOf (mB ρ ra s v) = Int64.ofBitVec ra := ret_at (m0 := mN) (ra := ra) (small_rate h)
 
 theorem mB_between : Between thr thr.file σN mN σN (mB ρ ra s v) :=
@@ -103,6 +105,23 @@ theorem mB_proper (h : ρ < 2 ^ 32) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ s
   let ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩ := proper_prove (x := xR ρ) (A := aI) (ra := ra) fresh (small_rate h) valid_small fits_in h1 h2
   ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩
 
+theorem mB_regs : reg (mB ρ ra s v) .rax = s ∧ reg (mB ρ ra s v) .rdx = v ∧ reg (mB ρ ra s v) .rdi = 0x31000000#64 ∧ reg (mB ρ ra s v) .rsi = 0x3F000000#64 ∧ rspOf (mB ρ ra s v) = 0x40000008#64 := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- A byte of the caller's input. -/
+theorem in_byte : (args (xR ρ) aI).R 0x31000020#64 := by
+  have h1 : recSize (xR ρ) aI = 8 * off aI 7 + (nameBytes aI.names).length := recSize_eq
+  have h2 : 24 + (bodyWords aI).length = off aI 7 := body_length
+  generalize off aI 7 = n, (nameBytes aI.names).length = k, (bodyWords aI).length = l at h1 h2
+  show 0x31000000 ≤ 0x31000020 ∧ 0x31000020 < 0x31000000 + recSize (xR ρ) aI
+  rw [h1]
+  omega
+
+/-- The prover's variables are below `0x5000000`. -/
+theorem static_low {l : Label × Nat} (hl : l ∈ proveImageAll.statics) {i : Nat} (hi : i < l.2) : (addrOf l.1 + BitVec.ofNat 64 i).toNat < 0x5000000 := by
+  have h1 := WarmProve.static_rg hostFacts2 hl (inRange_add hi)
+  have h2 := WarmProve.static_at hostFacts2 hl
+  omega
+
 /-- `Once` of `TOPOLOGY` is not done yet. -/
 theorem mB_topo : WordAt (mB ρ ra s v).dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 := fresh_pool.2.of_agree fun i hi ↦ by
   rw [add_ofNat_add]
@@ -113,7 +132,7 @@ theorem no_count {d : DataMem} (h : WordAt d (addrOf topologyLabel + BitVec.ofNa
 /-- The byte at `p` of the caller's memory. -/
 theorem mB_some {p : BitVec 64} (h1 : 4096 ≤ p.toNat) (h2 : p.toNat < 0x40001000) : ((mB ρ ra s v).dmem.get? p).isSome := callMem_some (Nat.le_refl _) h1 h2
 
-private theorem byt_out : ∀ j : Fin 16, byt (0x3F000010 + j.val) = 0 := by decide +kernel
+private theorem byt_out : ∀ j : Fin 16, ProverAsm.Runtime.LibcWitness.SetupRun.byt (0x3F000010 + j.val) = 0 := by decide +kernel
 
 /-- The two words of the result are 0 at the call. -/
 theorem mB_out (h : ρ < 2 ^ 32) {p : BitVec 64} (h1 : 0x3F000010 ≤ p.toNat) (h2 : p.toNat < 0x3F000020) : (mB ρ ra s v).dmem.get? p = some 0 := by
@@ -135,6 +154,22 @@ theorem mB_out (h : ρ < 2 ^ 32) {p : BitVec 64} (h1 : 0x3F000010 ≤ p.toNat) (
   rfl
 
 end
+
+theorem rate_five : ¬ (xR 5).RateOk := fun h ↦ absurd h.2 (by decide)
+
+private theorem zero_bytes : ∀ i < 8, (leBytes 8 0)[i]? = some 0 := by decide
+
+/-- Zeros at the two words of the result. -/
+theorem zero_out {d : DataMem} (h : ∀ p : BitVec 64, 0x3F000010 ≤ p.toNat → p.toNat < 0x3F000020 → d.get? p = some 0) : OutputWritten d 0x3F000000#64 0 0 := by
+  have h8 : ∀ {i : Nat}, i < (leBytes 8 0).length → i < 8 := fun h ↦ by simpa [leBytes] using h
+  have key : ∀ o, o = 16 ∨ o = 24 → ∀ i (hi : i < (leBytes 8 0).length), d.get? (at' 0x3F000000#64 o + BitVec.ofNat 64 i) = some (leBytes 8 0)[i] := fun o ho i hi ↦ by
+    have hi8 := h8 hi
+    have e := zero_bytes i hi8
+    rw [List.getElem?_eq_getElem hi] at e
+    rw [e]
+    unfold at'
+    exact h _ (by rcases ho with rfl | rfl <;> bv_omega) (by rcases ho with rfl | rfl <;> bv_omega)
+  exact ⟨⟨by decide, key 16 (.inl rfl), fun _ _ ↦ trivial⟩, ⟨by decide, key 24 (.inr rfl), fun _ _ ↦ trivial⟩⟩
 
 /-! ## The steps -/
 
@@ -176,7 +211,7 @@ private theorem ret_returns {s : BitVec 64} (hs : s ≠ 0#64) : ∃ (entry : Int
     exact ret_off h1)
   have rax : ∀ i ≤ 1, reg (r i).data .rax ≠ 0#64 := cases1 (P := fun i ↦ reg (r i).data .rax ≠ 0#64) (by rw [h0]; exact hs) (by rw [e1]; exact hs)
   refine ⟨_, _, _, r, _, mB_between, hP, hr, h0, he, back, by rw [e1]; rfl, no_refusal off rax (Nat.le_refl _), fun h ↦ ?_⟩
-  refine must_return h started mB_between hP hr h0 he (J := 1) back.1 (fun i hi ↦ ?_) off rax (cases1 (P := fun i ↦ ∀ T, ¬ TopologyAt T (r i).data.dmem) (by rw [h0]; exact no_count mB_topo) (by rw [e1]; exact no_count mB_topo))
+  refine must_return h started mB_between hP hr h0 he (J := 1) back.1 (fun i hi ↦ ?_) off rax (cases1 (P := fun i ↦ ∀ T, ¬ TopologyAt T (r i).data.dmem) (by rw [h0]; exact no_count (mB_topo (ρ := 1) (ra := ra) (s := s) (v := 0))) (by rw [e1]; exact no_count (mB_topo (ρ := 1) (ra := ra) (s := s) (v := 0))))
   obtain rfl : i = 0 := by omega
   rw [h0, hret]
   exact (off_code h1 _).symm
@@ -206,51 +241,30 @@ theorem no_request_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : R
 
 /-! ## A byte outside -/
 
-/-- **An entry that returns properly but for one write does not meet the text**: a proper first call of it at the rate 5 returns with status 16 and the right words in the output, and it has changed a byte of the caller's input. -/
-theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
-    CodeLoaded ∧ ProvePlacement p ∧ Library p ∧ NoProcessBytes p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ ProperProve p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
-    BackFrom m (r 2) ∧ status (r 2).data = 16 ∧ ProveOutcome a.x (reg m .rsi) a.buf a.cap (r 2).data.dmem 16 ∧ (∃ q, a.R q ∧ (r 2).data.dmem.get? q ≠ m.dmem.get? q) ∧ ¬ ProveCallsCorrect p entry := by
-  let _ : Host := host2
-  obtain ⟨ra, h1, h2⟩ := ret_free
-  obtain ⟨k, hk⟩ := mount_in
+section
+attribute [local instance high] instLabelsOfHost
+attribute [local instance high] host2
+
+/-- **The store and the `ret` after it**, from a proper call at the rate 5 whose state is `m`: with 16 in RAX, and in RDX a word whose first byte is not the input's byte at `0x31000020`. -/
+private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1 : 2 ^ 31 ≤ ra.toNat) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k)
+    (hv : some (UInt8.ofNat (v.toNat / 256 ^ 0)) ≠ m.dmem.get? 0x31000020#64) (hret : retOf m = Int64.ofBitVec ra) (hP : ProperProve thr thr.file σN (args (xR 5) aI) m) (hB : Between thr thr.file σN mN σN m)
+    (hout : ∀ p : BitVec 64, 0x3F000010 ≤ p.toNat → p.toNat < 0x3F000020 → m.dmem.get? p = some 0) (htopo : WordAt m.dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3)
+    (hsome : ∀ p : BitVec 64, 4096 ≤ p.toNat → p.toNat < 0x40001000 → (m.dmem.get? p).isSome) (hrax : reg m .rax = 16#64) (hrdx : reg m .rdx = v) (hrdi : reg m .rdi = 0x31000000#64) (hrsi : reg m .rsi = 0x3F000000#64)
+    (hrsp : rspOf m = 0x40000008#64) (hretw : Mapped m.dmem 0x40000008#64 8) : ∃ r : Nat → MachineState, Trace r ∧ r 0 = ⟨m, Host.addrOf (k + 7)⟩ ∧ KeepsOff thr (retOf m) r bumpW ∧ BackFrom m (r 2) ∧ status (r 2).data = 16 ∧
+      ProveOutcome (xR 5) (reg m .rsi) (args (xR 5) aI).buf (args (xR 5) aI).cap (r 2).data.dmem 16 ∧ (∃ q, (args (xR 5) aI).R q ∧ (r 2).data.dmem.get? q ≠ m.dmem.get? q) ∧ ¬ ProveCallsCorrect thr (Host.addrOf (k + 7)) := by
   have d6 := placed_get hk (j := 6) rfl
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
-  have h5 : 5 < 2 ^ 32 := by decide
-  obtain ⟨v, hv⟩ : ∃ v : BitVec 64, some (UInt8.ofNat (v.toNat / 256 ^ 0)) ≠ (mB 5 ra 16#64 0#64).dmem.get? 0x31000020#64 := by
-    by_cases h : some (0 : UInt8) = (mB 5 ra 16#64 0#64).dmem.get? 0x31000020#64
-    · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
-    · exact ⟨0, h⟩
-  have hv : some (UInt8.ofNat (v.toNat / 256 ^ 0)) ≠ (mB 5 ra 16#64 v).dmem.get? 0x31000020#64 := hv
-  have hret : retOf (mB 5 ra 16#64 v) = Int64.ofBitVec ra := mB_ret h5
-  have hP := mB_proper (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 h1 h2
-  have hout := fun p ↦ mB_out (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 (p := p)
-  have htopo := mB_topo (ρ := 5) (ra := ra) (s := 16#64) (v := v)
-  have hsome := fun p ↦ mB_some (ρ := 5) (ra := ra) (s := 16#64) (v := v) (p := p)
-  have hB := mB_between (ρ := 5) (ra := ra) (s := 16#64) (v := v)
-  have hrax : reg (mB 5 ra 16#64 v) .rax = 16#64 := rfl
-  have hrdx : reg (mB 5 ra 16#64 v) .rdx = v := rfl
-  have hrdi : reg (mB 5 ra 16#64 v) .rdi = 0x31000000#64 := rfl
-  have hrsi : reg (mB 5 ra 16#64 v) .rsi = 0x3F000000#64 := rfl
-  have hrsp : rspOf (mB 5 ra 16#64 v) = 0x40000008#64 := rfl
-  have hretw : Mapped (mB 5 ra 16#64 v).dmem 0x40000008#64 8 := ret_mapped
-  generalize mB 5 ra 16#64 v = m at hv hret hP hout htopo hsome hB hrax hrdx hrdi hrsi hrsp hretw
   obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 7)⟩
   have he : KeepsOff thr (retOf m) r bumpW := hret ▸ keeps_off h1 hr
-  have hq : (args (xR 5) aI).R 0x31000020#64 := by
-    show inAt ≤ (0x31000020#64 : BitVec 64).toNat ∧ (0x31000020#64 : BitVec 64).toNat < inAt + recSize (xR 5) aI
-    have : recSize (xR 5) aI = 8 * off aI 7 + (nameBytes aI.names).length := recSize_eq
-    have h24 : 24 + (bodyWords aI).length = off aI 7 := body_length
-    have hI : inAt = 0x31000000 := rfl
-    have e : (0x31000020#64 : BitVec 64).toNat = 0x31000020 := rfl
-    omega
+  have hq : (args (xR 5) aI).R 0x31000020#64 := in_byte
   have hmap : Mapped m.dmem 0x31000020#64 8 := fun i hi ↦ hsome _ (by bv_omega) (by bv_omega)
   -- the store, and the return after it
   let m1 : MachineData := { m with dmem := put m.dmem 0x31000020#64 v }
   have far : ∀ q, ¬ InRange 0x31000020#64 8 q → m1.dmem.get? q = m.dmem.get? q := fun q h ↦ put_out h
   have hret1 : retOf m1 = retOf m := by
     unfold retOf
-    refine congrArg (fun x ↦ Int64.ofBitVec (BitVec.ofInt 64 (Option.getD x 0))) (loadInt_congr fun i hi ↦ far _ fun hx ↦ ?_)
+    refine congrArg (fun x ↦ Int64.ofBitVec (BitVec.ofInt 64 (Option.getD x 0))) (LibcWitness.loadInt_congr fun i hi ↦ far _ fun hx ↦ ?_)
     have hs : rspOf m1 = 0x40000008#64 := hrsp
     rw [hs] at hx
     unfold InRange at hx
@@ -275,26 +289,23 @@ theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : 
     rw [show 0x31000020#64 + BitVec.ofNat 64 0 = 0x31000020#64 by decide] at h
     rw [hd]
     exact fun h' ↦ hv (h.symm.trans h')
-  have zero : ∀ i < 8, some (0 : UInt8) = some (leBytes 8 0)[i]! := by decide
   have out : ProveOutcome (xR 5) (reg m .rsi) (args (xR 5) aI).buf (args (xR 5) aI).cap (r 2).data.dmem 16 := by
-    refine .inr (.inr (.inr (.inl ⟨rfl, fun h ↦ absurd h.2 (by decide), ?_⟩)))
-    have h8 : ∀ {i : Nat}, i < (leBytes 8 0).length → i < 8 := fun h ↦ by simpa [leBytes] using h
-    have key : ∀ o, o = 16 ∨ o = 24 → ∀ i (hi : i < (leBytes 8 0).length), (r 2).data.dmem.get? (at' (reg m .rsi) o + BitVec.ofNat 64 i) = some (leBytes 8 0)[i] := fun o ho i hi ↦ by
-      have hi8 := h8 hi
-      rw [hrsi, hd]
-      unfold at'
-      rw [far _ (by unfold InRange; rcases ho with rfl | rfl <;> bv_omega), hout _ (by rcases ho with rfl | rfl <;> bv_omega) (by rcases ho with rfl | rfl <;> bv_omega), zero i hi8, getElem!_pos _ i hi]
-    exact ⟨⟨by decide, key 16 (.inl rfl), fun _ _ ↦ trivial⟩, ⟨by decide, key 24 (.inr rfl), fun _ _ ↦ trivial⟩⟩
-  refine ⟨host2, thr, _, σN, mN, m, _, r, _, loaded, placement, library, noProcessBytes, started, hB, hP, hr, h0, he, back, st, out, ⟨_, hq, changed⟩, fun h ↦ ?_⟩
+    refine .inr (.inr (.inr (.inl ⟨rfl, rate_five, ?_⟩)))
+    rw [hrsi, hd]
+    refine zero_out fun q h1 h2 ↦ ?_
+    rw [far _ (by unfold InRange; bv_omega)]
+    exact hout _ h1 h2
+  refine ⟨r, hr, h0, he, back, st, out, ⟨_, hq, changed⟩, fun h ↦ ?_⟩
   have cases2 : ∀ {P : Nat → Prop}, P 0 → P 1 → P 2 → ∀ i ≤ 2, P i := fun h0 h1 h2 i hi ↦ by
     obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
     exacts [h0, h1, h2]
   have hax : reg m .rax ≠ 0#64 := by rw [hrax]; decide
   have topo1 : WordAt m1.dmem (addrOf topologyLabel + BitVec.ofNat 64 16) 4 3 := htopo.of_agree fun i hi ↦ far _ fun hx ↦ by
-    have h3 := WarmProve.static_rg hostFacts2 topo_static (inRange_add (show 16 + i < 24 by omega))
-    have h4 := WarmProve.static_at hostFacts2 topo_static
+    have h3 := static_low topo_static (show 16 + i < 24 by omega)
     rw [add_ofNat_add] at hx
     unfold InRange at hx
+    dsimp only at h3
+    generalize addrOf topologyLabel + BitVec.ofNat 64 (16 + i) = q at hx h3
     bv_omega
   have R : ∃ K' σ', ReturnedProve thr thr.file σN (args (xR 5) aI) m K' σ' r 2 := by
     refine must_return h started hB hP hr h0 he (J := 2) back.1 (fun i hi ↦ ?_)
@@ -319,7 +330,33 @@ theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : 
   · exact (hP.apart.1 _ hq).2.2 (Nat.lt_of_lt_of_le hx (Nat.le_add_right _ _))
   · exact hc.1 hx
   · exact hc.2 hx
-  · exact not_none_of_some (hmap 0 (by decide)) (by simpa using hx)
+  · exact ProverAsm.Runtime.not_none_of_some (hmap 0 (by decide)) (by simpa using hx)
+
+end
+
+/-- **An entry that returns properly but for one write does not meet the text**: a proper first call of it at the rate 5 returns with status 16 and the right words in the output, and it has changed a byte of the caller's input. -/
+theorem wrong_write_refused : ∃ (_ : Host) (p : Thread) (entry : Int64) (σ : RtState) (m0 m : MachineData) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
+    CodeLoaded ∧ ProvePlacement p ∧ Library p ∧ NoProcessBytes p ∧ Started p σ m0 ∧ Between p p.file σ m0 σ m ∧ ProperProve p p.file σ a m ∧ Trace r ∧ r 0 = ⟨m, entry⟩ ∧ KeepsOff p (retOf m) r e ∧
+    BackFrom m (r 2) ∧ status (r 2).data = 16 ∧ ProveOutcome a.x (reg m .rsi) a.buf a.cap (r 2).data.dmem 16 ∧ (∃ q, a.R q ∧ (r 2).data.dmem.get? q ≠ m.dmem.get? q) ∧ ¬ ProveCallsCorrect p entry := by
+  let _ : Host := host2
+  obtain ⟨ra, h1, h2⟩ := ret_free
+  obtain ⟨k, hk⟩ := mount_in
+  have h5 : 5 < 2 ^ 32 := by decide
+  obtain ⟨v, hv⟩ : ∃ v : BitVec 64, some (UInt8.ofNat (v.toNat / 256 ^ 0)) ≠ (atCall (xR 5) aI ra mN).dmem.get? 0x31000020#64 := by
+    by_cases h : some (0 : UInt8) = (atCall (xR 5) aI ra mN).dmem.get? 0x31000020#64
+    · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
+    · exact ⟨0, h⟩
+  have hv : some (UInt8.ofNat (v.toNat / 256 ^ 0)) ≠ (mB 5 ra 16#64 v).dmem.get? 0x31000020#64 := by rw [mB_dmem]; exact hv
+  have hret : retOf (mB 5 ra 16#64 v) = Int64.ofBitVec ra := mB_ret h5
+  have hP := mB_proper (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 h1 h2
+  have hout := fun p ↦ mB_out (ρ := 5) (ra := ra) (s := 16#64) (v := v) h5 (p := p)
+  have htopo := mB_topo (ρ := 5) (ra := ra) (s := 16#64) (v := v)
+  have hsome := fun p ↦ mB_some (ρ := 5) (ra := ra) (s := 16#64) (v := v) (p := p)
+  have hB := mB_between (ρ := 5) (ra := ra) (s := 16#64) (v := v)
+  obtain ⟨hrax, hrdx, hrdi, hrsi, hrsp⟩ := mB_regs (ρ := 5) (ra := ra) (s := 16#64) (v := v)
+  have hretw : Mapped (mB 5 ra 16#64 v).dmem 0x40000008#64 8 := ret_mapped
+  obtain ⟨r, hr, h0, he, h⟩ := store_refused h1 hk hv hret hP hB hout htopo hsome hrax hrdx hrdi hrsi hrsp hretw
+  exact ⟨host2, thr, _, σN, mN, _, _, r, _, loaded, placement, library, noProcessBytes, started, hB, hP, hr, h0, he, h⟩
 
 end ProverEnd.EntryTwo.Wrong
 
