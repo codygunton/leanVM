@@ -91,6 +91,10 @@ theorem go_word (hrs : A.regions g = frameReg m0 openFrame 16 :: rs) (hl : lf.Ho
   have := tmpl_word (st := st) hrs hl h
   rwa [hx] at this
 
+/-- A word of another region at a leaf. -/
+theorem go_word' (hl : lf.Holds (A.envAt k g st.data) k st') {r o n : Nat} {b : BitVec 64} (hb : (A.regions g)[r]? = some (b, n)) (v : Sym) (h : hasWord A lf.S r o v = true) {x : BitVec 64}
+    (hx : v.eval (A.envAt k g st.data) = x) : WordAt st'.data.dmem (off b o) 8 x.toNat := hx ▸ leaf_word hl.1 h hb
+
 /-- A word of another region at a leaf, looked up through copies. -/
 theorem go_dig (hl : lf.Holds (A.envAt k g st.data) k st') {r o n : Nat} {b : BitVec 64} (hb : (A.regions g)[r]? = some (b, n)) (v : Sym) (h : digWord A lf.S r o v = true) {x : BitVec 64}
     (hx : v.eval (A.envAt k g st.data) = x) : WordAt st'.data.dmem (off b o) 8 x.toNat := hx ▸ leaf_dig hl.1 h hb
