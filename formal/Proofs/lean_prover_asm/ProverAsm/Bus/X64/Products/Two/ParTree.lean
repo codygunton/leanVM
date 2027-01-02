@@ -122,8 +122,8 @@ theorem parallel_tree (H : Home') (hC : ProductsCall rt S σ T pool wp tb cell s
     have k272 : FW m0 st6.data 272 (BitVec.ofNat 64 eq.loBits).toNat := by rw [nat (by have := A.first.bits.2; omega)]; exact f16.word rfl (by decide) A.first.bits.1
     refine gather_tree H hop hp hfree hSr h1 hfew P6 (fun x hx ↦ P.sub x hx) Acc6 (f := ProverAsm.Model.Gkr.Vertical.message s.values s.ones eq) (fun i hi ↦ ?_) pc6 (f6.word rfl (by decide) k224)
       (f6.word rfl (by decide) (f5.word rfl (by decide) (f4.word rfl (by decide) (f3.word rfl (by decide) (f2.word rfl (by decide) w96))))) k272 s6 fun st7 σ7 pc7 P7 f7 o7 r7 G7 s7 ↦ ?_
-    · rw [ite_eq_left hi, tg5.2 i hi, ← List.range_eq_range', xorAll_congr fun j _ ↦ accW_msg _ hi]
-      exact msgW_sum _ i _
+    · rw [ite_eq_left hi, tg5.2 i hi, ← List.range_eq_range']
+      exact (xorAll_congr (f := fun j ↦ accW (msgVal s eq j) i) (g := fun j ↦ msgW (ProverAsm.Model.Gkr.Vertical.messageTask s.values s.ones eq j) i) fun j _ ↦ accW_msg _ hi).trans (msgW_sum _ i _)
     · have f17 := f16.trans f7
       have o57 : OwnSame hold w4.dmem st6.data.dmem := fun x hx y hy ↦ (o6 y (P4.kept.own_stk H (P4.mem hx) hy)).trans (o5 y (P4.kept.own_stk H (P4.mem hx) hy))
       refine cont st7 σ7 lines4 pc7 P7 (A.keep ht (f17.mono (by decide)) (o13.trans (o4.trans (o57.trans o7))) hW hb) (fun o ho v h ↦ ?_) r7 G7 s7
