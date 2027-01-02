@@ -70,7 +70,7 @@ end
 
 public section
 
-theorem call3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := call_3710
+theorem call3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ callsIn ProverX64V3Clmul.KeccakGkr.Rows.layerCode 0 ProverX64V3Clmul.KeccakGkr.Rows.layerCode.length := call_3710
 
 section
 variable [Kraken.Labels] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
