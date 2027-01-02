@@ -41,9 +41,10 @@ theorem _root_.Eventually.bindR {σ : Type} {R : σ → (σ → Prop) → Prop} 
 /-- A run within one environment's regions is one within another's with the same regions. -/
 theorem _root_.Eventually.envCongr {env env' : Env} (hr : env.regions = env'.regions)
     (hro : env.roRegions = env'.roRegions) {exe : Executable} {P : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1Env env exe) P s) : Eventually (step1Env env' exe) P s := by
+    (h : Eventually (step1Env env exe) P s) (hrb : env.roBytes = env'.roBytes := by rfl) :
+    Eventually (step1Env env' exe) P s := by
   have h1 : env.Rd = env'.Rd := by funext q; simp only [Env.Rd, hr]
-  have h2 : env.Wr = env'.Wr := by funext q; simp only [Env.Wr, hr, hro]
+  have h2 : env.Wr = env'.Wr := by funext q; simp only [Env.Wr, Env.RoB, hr, hro, hrb]
   show Eventually (step1Acc env'.Rd env'.Wr exe) P s
   rw [← h1, ← h2]
   exact h

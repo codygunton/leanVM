@@ -146,7 +146,7 @@ theorem match_setReg [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) (r : Reg64) {v : Sym} (hv : m.regs.get64 r = v.eval env) :
     Match env (S.setReg r (some v)) m := by
   refine ⟨fun r' u h ↦ ?_, hm.flags, hm.regions, hm.mem, hm.labels, hm.bounds, hm.aliases,
-    hm.outside, hm.known, hm.roRegions, hm.vregs, hm.df⟩
+    hm.outside, hm.known, hm.roRegions, hm.vregs, hm.df, hm.roBytes⟩
   rcases S.reg_setReg r r' (some v) h with ⟨rfl, hu⟩ | ⟨-, hu⟩
   · cases hu; exact hv
   · exact hm.regs r' u hu

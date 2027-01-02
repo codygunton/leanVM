@@ -77,7 +77,7 @@ theorem wstepE {sizes ro : List Nat} {regs : List (Reg64 × Sym)} {labs : List (
     Eventually (OnlyW Wr) R st := by
   subst hro
   refine walkE hp hw hwf ?_ (retsTo_ok hj rfl) hpc ?_ lim hlim cont
-  · rintro p ⟨r, b, n, hreg, hnr, i, hi, rfl⟩
+  · rintro p ⟨r, b, n, hreg, hnr, i, hi, rfl, -⟩
     have hreg' : ((fr F m0, F + 8) :: (Ws ++ Rs))[r]? = some (b, n) := hreg
     have hnr' : r ∉ List.range' (Ws.length + 1) Rs.length := hnr
     rcases r with _ | r

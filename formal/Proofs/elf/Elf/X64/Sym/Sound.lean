@@ -363,7 +363,7 @@ theorem match_init [Kraken.Labels] {env : Env} {regions : List Nat} {known : Lis
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) →
       x.eval env = env.base r + BitVec.ofInt 64 o)
     (hmem : m.dmem = env.mem0)
-    (hro : env.roRegions = [] := by rfl) (hdf : m.df = env.df := by rfl) :
+    (hro : env.roRegions = [] := by rfl) (hdf : m.df = env.df := by rfl) (hrb : env.roBytes = [] := by rfl) :
     Match env (init regions known labels bounds aliases) m where
   regs r v h := by
     unfold SState.reg init at h
@@ -392,6 +392,7 @@ theorem match_init [Kraken.Labels] {env : Env} {regions : List Nat} {known : Lis
   roRegions := hro.symm
   vregs := by intro r ls h; cases h
   df := hdf
+  roBytes := hrb.symm
 
 end
 

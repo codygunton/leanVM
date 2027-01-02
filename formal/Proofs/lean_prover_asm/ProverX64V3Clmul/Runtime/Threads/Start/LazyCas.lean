@@ -105,7 +105,7 @@ theorem cas30 (hp : Placed LazyKeyLazyInit.code k) (hnw : NoWrap dtorsAt 8) (hma
       obtain ⟨rfl, rfl⟩ := hr
       exact ProverAsm.Runtime.LibcWitness.inRange_ofNat hi (by decide)
     | _ + 1, hr => simp at hr
-  · obtain ⟨r, b, n, hr, -, i, hi, rfl⟩ := hq
+  · obtain ⟨r, b, n, hr, -, i, hi, rfl, -⟩ := hq
     match r, hr with
     | 0, hr =>
       simp at hr

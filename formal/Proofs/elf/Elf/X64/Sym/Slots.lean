@@ -404,7 +404,7 @@ theorem Match.storeSlots (hm : Match env S m) (hwf : env.WFRo) {a u x : Sym} {n 
     have := le_toNat_sub k (b + BitVec.ofNat 64 (o + s * X)) n (by omega) (by omega)
     omega
   refine ⟨hm.regs, hm.flags, hm.regions, fun r' b' sz' hb' i hi => ?_, hm.labels,
-    hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions, hm.vregs, hm.df⟩
+    hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions, hm.vregs, hm.df, hm.roBytes⟩
   · have hK : (b' + BitVec.ofNat 64 i).toNat = b'.toNat + i :=
       toNat_add_ofNat b' i (by have := hwf.noWrap r' b' sz' hb'; omega)
     show _ = memByte env ((List.range B).map (slotWrite S.mem r o s n x u) ++ S.mem) r' b' i
@@ -530,7 +530,8 @@ theorem Match.storeAt (hm : Match env S m) (hwf : env.WFRo) {a u : Sym} {n : Nat
     (hval : ∀ t < n, (Int.toBytes n val)[t]? = some (byteOf (u.eval env) t)) :
     (Mem.loadInt m.dmem (a.eval env) n).isSome ∧
       Match env S' { m with dmem := Mem.storeInt m.dmem (a.eval env) n val } := by
-  unfold SState.storeAt at h
+  replace h := (SState.storeAt_eq h).1
+  unfold SState.storeAt0 at h
   cases hacc : S.access a n with
   | none =>
     rw [hacc] at h
@@ -565,7 +566,7 @@ theorem Match.storeAt (hm : Match env S m) (hwf : env.WFRo) {a u : Sym} {n : Nat
         have := le_toNat_sub k (b + BitVec.ofNat 64 o) n (by omega) (by omega)
         omega
       refine ⟨hm.regs, hm.flags, hm.regions, fun r' b' sz' hb' i hi => ?_, hm.labels,
-        hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions, hm.vregs, hm.df⟩
+        hm.bounds, hm.aliases, fun k hk => ?_, hm.known, hm.roRegions, hm.vregs, hm.df, hm.roBytes⟩
       · have hK : (b' + BitVec.ofNat 64 i).toNat = b'.toNat + i :=
           toNat_add_ofNat b' i (by have := hwf.noWrap r' b' sz' hb'; omega)
         by_cases hin : r' = r ∧ o ≤ i ∧ i < o + n

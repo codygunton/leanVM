@@ -605,7 +605,7 @@ theorem acc_at (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {r : Reg
     (hnw : a.toNat + n ≤ 2 ^ 64) (hn : n < 2 ^ 64) :
     step1Acc (InRange a n) (InRange a n) Host.exe ⟨m, Host.addrOf (k + j)⟩
       (fun st ↦ Match (envA m a n) S' st.data ∧ st.pc = Host.addrOf (k + j + 1)) :=
-  Kraken.Effects.AllAcc.mono (fun _ h ↦ envA_in hn h) (fun _ ⟨r, b, n', hr, _, i, hi, hq⟩ ↦ envA_in hn ⟨r, b, n', hr, i, hi, hq⟩)
+  Kraken.Effects.AllAcc.mono (fun _ h ↦ envA_in hn h) (fun _ ⟨r, b, n', hr, _, i, hi, hq, _⟩ ↦ envA_in hn ⟨r, b, n', hr, i, hi, hq⟩)
     (DrainWalk.oneStep_sound hp hj (envA_wf hmap hnw).toWFRo
       (match_ofMachine ⟨rfl, trivial⟩ ⟨ha, trivial⟩ trivial trivial trivial))
 
@@ -641,7 +641,7 @@ theorem acc_flag (hp : Placed Closure0Closure1Closure12.code k) {j : Nat} {b i :
     step1Acc (InRange a 1) (InRange a 1) Host.exe ⟨m, Host.addrOf (k + j)⟩
       (fun st ↦ Match (envA m a 1) S' st.data ∧ st.pc = Host.addrOf (k + j + 1)) :=
   Kraken.Effects.AllAcc.mono (fun _ h ↦ envA_in (by decide) h)
-    (fun _ ⟨r, b, n', hr, _, i, hi, hq⟩ ↦ envA_in (by decide) ⟨r, b, n', hr, i, hi, hq⟩)
+    (fun _ ⟨r, b, n', hr, _, i, hi, hq, _⟩ ↦ envA_in (by decide) ⟨r, b, n', hr, i, hi, hq⟩)
     (DrainWalk.oneStep_sound hp hj (envA_wf hmap hnw).toWFRo
       (match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
         rw [hsym]
@@ -754,7 +754,7 @@ theorem cas154 (hp : Placed Closure0Closure1Closure12.code k) {m : MachineData} 
     rw [hk.cons.1]
     exact Host.layout.instrSize_pos _
   refine Kraken.Effects.AllAcc.mono (fun _ h ↦ envA_in (by decide) h)
-    (fun _ ⟨r, b, n', hr, _, i, hi, hq⟩ ↦ envA_in (by decide) ⟨r, b, n', hr, i, hi, hq⟩)
+    (fun _ ⟨r, b, n', hr, _, i, hi, hq, _⟩ ↦ envA_in (by decide) ⟨r, b, n', hr, i, hi, hq⟩)
     ((DrainWalk.step1Acc_of_interp hk hz (ok_lockCmpxchgFork ⟨Host.addrOf (k + 154), Host.addrOf (k + 154 + 1)⟩
       hwf.toWFRo hm casPR_eq)).post ?_)
   rintro st ⟨⟨hs, -⟩ | ⟨hs, -⟩, hpc⟩

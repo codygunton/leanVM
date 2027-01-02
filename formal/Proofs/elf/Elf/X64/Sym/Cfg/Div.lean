@@ -172,7 +172,7 @@ theorem Match.vars {S : SState} {m : MachineData} (hm : Match env S m) (hS : stF
   simp only [stFree, Bool.and_eq_true, List.all_eq_true] at hS
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hr, hcf⟩, hzf⟩, hsf⟩, hof⟩, hmem⟩, hbd⟩, hal⟩, hkn⟩, hvr⟩ := hS
   refine ⟨fun r s h => ?_, ?_, hm.regions, fun r b n hb i hi => ?_, hm.labels, fun x n h => ?_,
-    fun x r o h => ?_, hm.outside, fun w hw i hi => ?_, hm.roRegions, fun r ls h => ?_, hm.df⟩
+    fun x r o h => ?_, hm.outside, fun w hw i hi => ?_, hm.roRegions, fun r ls h => ?_, hm.df, hm.roBytes⟩
   · have hs : symFree j s = true := by
       unfold SState.reg at h
       cases hg : S.regs[r.idx]? with

@@ -57,6 +57,9 @@ structure SState where
   /-- The known vector registers, each the list of its 64-bit lanes, lowest first; the lanes past
   the list are zero (what a VEX write leaves above its width). A register not listed is unknown. -/
   vregs : List (RegMm × List Sym) := []
+  /-- Bytes of writable regions that symbolic stores cannot target: `(r, o, n)` is region `r`'s `n` bytes from
+  offset `o` (the words of a region that other threads read, say). -/
+  roBytes : List (Nat × Nat × Nat) := []
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- How a block ends. -/

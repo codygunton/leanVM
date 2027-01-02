@@ -41,6 +41,11 @@ structure Env where
   zmms : RegMm → BitVec 512 := fun _ => 0
   /-- The direction flag, which no instruction the executor runs changes. -/
   df : Bool := false
+  /-- Bytes of writable regions that symbolic stores never write to (`SState.roBytes`). -/
+  roBytes : List (Nat × Nat × Nat) := []
+
+/-- Byte `i` of region `r` is one of `env.roBytes`. -/
+def Env.RoB (env : Env) (r i : Nat) : Prop := ∃ e ∈ env.roBytes, e.1 = r ∧ e.2.1 ≤ i ∧ i < e.2.1 + e.2.2
 
 /-- The low `w.bits` bits of a 64-bit value, as Kraken reads a register of width `w`. -/
 def low (w : Width) (x : BitVec 64) : w.type := x.setWidth w.bits
@@ -345,6 +350,11 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
     first
     | rfl
     | solve_by_elim [Match.df]
+  roBytes : S.roBytes = env.roBytes := by
+    first
+    | rfl
+    | exact Eq.trans (Eq.trans rfl (Match.roBytes ‹Match _ _ _›)) rfl
+    | (dsimp only; first | rfl | exact Eq.trans (Eq.trans rfl (Match.roBytes ‹Match _ _ _›)) rfl)
 
 /-- Where a block's exit leaves the machine, `next` the address after the block. A call leaves the
 return address at RSP (`retOf`); a return goes to the address it popped. -/

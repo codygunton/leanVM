@@ -74,7 +74,7 @@ theorem to_onceP (hp : NativeRustcX64.Placed codeE k) (h : Entry rt Sc σ T tb m
       rw [show BitVec.ofInt 64 48 = BitVec.ofNat 64 48 by decide, BitVec.sub_add_cancel]
     exact hb.withKnownBytes (known_word (x := 3) hfresh (by decide) rfl)
   refine walkE0 hp pI hwf (fun p hw ↦ ?_) (fun lf hlf ↦ ?_) rfl hm fun lf hlf st hh ↦ ?_
-  · obtain ⟨r, b, n, hreg, hnr, i, hi, rfl⟩ := hw
+  · obtain ⟨r, b, n, hreg, hnr, i, hi, rfl, -⟩ := hw
     rcases r with _ | _ | r
     · cases hreg
       exact .inl (hBs _ (ProverAsm.Runtime.X64.PoolInit.inRange_ofNat hi (Nat.lt_trans hi (by decide))))
@@ -145,7 +145,7 @@ theorem to_closureP {ko : Nat} (hp : NativeRustcX64.Placed codeE k) (ho : Native
       exact ⟨fun hs ↦ (hvoff q hq).1 (hsr q hs), fun hq' ↦ (hvoff q hq).2.2 (by rwa [a.rdi] at hq')⟩
   obtain ⟨hwf, hm0⟩ := entry_match hpre hw3' rfl (Host.addrOf (ko + 77)).toBitVec
   refine walkE0 ho entry3_eq hwf (fun p hw ↦ ?_) (fun lf hlf ↦ ?_) (hpc1.trans (entry_pc ho)) hm0 fun lf hlf st2 hl ↦ ?_
-  · obtain ⟨r, b, n, hreg, hnr, i, hi, hpi⟩ := hw
+  · obtain ⟨r, b, n, hreg, hnr, i, hi, hpi, -⟩ := hw
     rcases r with _ | _ | _ | _ | _ | r
     · cases hreg
       refine .inl (hsr _ ?_)
@@ -182,7 +182,7 @@ theorem to_mallocP {kc : Nat} {Wr : BitVec 64 → Prop} (hp : NativeRustcX64.Pla
   obtain ⟨p, q, hwp, hwq, hw0, hT, -⟩ := h.topo
   have hwf := entry_wf (k := kc) h fun _ ↦ P
   have hWr : ∀ x, (entryE kc m c fun _ ↦ P).Wr x → Wr x := fun x hw ↦ by
-    obtain ⟨r, b, n, hreg, hnr, i, hi, rfl⟩ := hw
+    obtain ⟨r, b, n, hreg, hnr, i, hi, rfl, -⟩ := hw
     rcases r with _ | _ | _ | _ | _ | r
     · cases hreg
       exact hW _ (fb_sr0 h.rtp (ProverAsm.Runtime.X64.PoolInit.inRange_ofNat hi (Nat.lt_trans hi (by decide))))
@@ -249,7 +249,7 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
   refine (malloc_full hl (hfull fun p hp ↦ (hs2 p hp).trans (hs1 p hp)) s2 hpc2 rfl).bindR fun st3 ⟨hpc3, hsp3, hd3, ha3, h13c, _⟩ ↦ ?_
   have hwf := frame_wf hc.rtp (d := st3.data) (fun q _ hq ↦ hd3 ▸ hk2 q hq) (Host.addrOf (kc + 743)).toBitVec
   refine walkE0 hp' cF hwf (fun x hw ↦ ?_) (fun lf hlf ↦ ?_) (hpc3.trans hret2) ?_ fun lf hlf st' hh ↦ ?_
-  · obtain ⟨r, b, n, hreg, hnr, i, hi, rfl⟩ := hw
+  · obtain ⟨r, b, n, hreg, hnr, i, hi, rfl, -⟩ := hw
     rcases r with _ | r
     · cases hreg
       exact hW _ (fb_sr0 hc.rtp (ProverAsm.Runtime.X64.PoolInit.inRange_ofNat hi (Nat.lt_trans hi (by decide))))

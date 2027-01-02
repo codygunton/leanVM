@@ -38,7 +38,8 @@ theorem SState.reg_setReg_of {S : SState} {r : Reg64} {u : Sym} (hu : S.reg r = 
 
 theorem SState.storeAt_reg {S S' : SState} {a u : Sym} {n : Nat} (h : S.storeAt a n u = some S')
     (r : Reg64) : S'.reg r = S.reg r := by
-  unfold SState.storeAt at h
+  replace h := (SState.storeAt_eq h).1
+  unfold SState.storeAt0 at h
   cases hacc : S.access a n with
   | none =>
     rw [hacc] at h

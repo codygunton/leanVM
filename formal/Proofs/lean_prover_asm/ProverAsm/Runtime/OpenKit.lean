@@ -353,7 +353,7 @@ theorem word_step (hf : Frag f k) (hK : K.Ok) {ins : Instr} {x : Word} {a : Sym}
         · obtain ⟨r, b, n, hr, j, hj, rfl⟩ := hq
           obtain ⟨-, rfl, rfl⟩ := one_region hr
           exact inRange_at hj (by omega)
-        · obtain ⟨r, b, n, hr, hro, j, hj, rfl⟩ := hq
+        · obtain ⟨r, b, n, hr, hro, j, hj, rfl, -⟩ := hq
           obtain ⟨rfl, rfl, rfl⟩ := one_region hr
           refine ⟨?_, inRange_at hj (by omega)⟩
           cases hrw : x.rw K.C with

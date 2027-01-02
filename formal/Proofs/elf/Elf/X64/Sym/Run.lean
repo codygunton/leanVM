@@ -520,6 +520,7 @@ theorem Match.withReg (hm : Match env S m) {r : Reg64} {v : Sym}
   known := hm.known
   roRegions := hm.roRegions
   vregs := hm.vregs
+  roBytes := hm.roBytes
 
 /-- **An alias the machine state satisfies** may be added. -/
 theorem Match.withAlias (hm : Match env S m) {x : Sym} {r : Nat} {o : Int}

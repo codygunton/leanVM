@@ -77,7 +77,7 @@ def rebaseOk (S T : SState) : Bool :=
     T.flags == ⟨some .flagCF, some .flagZF, some .flagSF, some .flagOF⟩ &&
     T.mem.isEmpty && T.regions == S.regions && T.labels == S.labels &&
     T.bounds.all (fun b => S.bounds.contains b && fixedSym b.1) && T.aliases.isEmpty &&
-    T.known.all (knownOk S) && T.roRegions == S.roRegions &&
+    T.known.all (knownOk S) && T.roRegions == S.roRegions && T.roBytes == S.roBytes &&
     T.vregs.all fun e => vregOk S e.1 e.2
 
 /-- A location's lane `j` is known at the end of a run: a known vector register, a stack slot in
@@ -138,7 +138,7 @@ theorem load_envOf (hm : Match env S m) (hwf : env.WFRo) {r o n : Nat} {b : BitV
     (envOf env m).load r o n = (loadSym S.mem r o n).eval env := by
   have hmin : Match (envOf env m)
       { regs := [], flags := ⟨none, none, none, none⟩, mem := [], regions := [],
-        roRegions := env.roRegions } m :=
+        roRegions := env.roRegions, roBytes := env.roBytes } m :=
     { regs := fun r v h => by simp [SState.reg] at h
       flags := by refine ⟨?_, ?_, ?_, ?_⟩ <;> intro _ h <;> cases h
       regions := fun r n h => by simp at h
@@ -188,7 +188,7 @@ theorem eval_inSym_envOf (hm : Match env S m) (hwf : env.WFRo) {L : Loc}
 theorem rebase (hm : Match env S m) (hwf : env.WFRo) (h : rebaseOk S T = true) :
     Match (envOf env m) T m := by
   simp only [rebaseOk, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, List.isEmpty_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hregs, hfl⟩, hmem⟩, hrg⟩, hlab⟩, hbd⟩, hal⟩, hkn⟩, hro⟩, hvr⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hregs, hfl⟩, hmem⟩, hrg⟩, hlab⟩, hbd⟩, hal⟩, hkn⟩, hro⟩, hrb⟩, hvr⟩ := h
   have hwf' := wfRo_envOf hm hwf
   exact
     { regs := fun r v hv => by
@@ -229,6 +229,7 @@ theorem rebase (hm : Match env S m) (hwf : env.WFRo) (h : rebaseOk S T = true) :
           rw [hno i hi]
         · exact nomatch hreg
       roRegions := hro.trans hm.roRegions
+      roBytes := hrb.trans hm.roBytes
       vregs := fun r ls hl j hj => by
         have := hvr (r, ls) (mem_of_vlookup hl)
         simp only [vregOk, Bool.or_eq_true, beq_iff_eq] at this
