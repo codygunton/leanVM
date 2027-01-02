@@ -55,8 +55,8 @@ def SkipModel.claim (M : SkipModel) (st : SkipBlock × (ℕ → ℕ → BitVec 6
 def SkipModel.after (M : SkipModel) (ks : List Claim) : SkipBlock × (ℕ → ℕ → BitVec 64) := ks.foldl M.claim M.fresh
 
 /-- **A full slot holds the state `st`**: its words the box, `65`, the totals and `65`; the box's headers of the weights, each of capacity and length `1600`; the weights' and
-the totals' words. Its blocks are apart and do not wrap around, and the box is `32`-aligned. The box's other bytes are no state: a task writes them before it reads them. -/
-structure SlotHolds (E : SkipEnv) (w : Nat) (st : SkipBlock × (ℕ → ℕ → BitVec 64)) (d : DataMem) : Prop where
+the totals' words. Its blocks are apart and do not wrap around, the box is `32`-aligned, and they are off the runtime's GOT slots. The box's other bytes are no state: a task writes them before it reads them. -/
+structure SlotHolds [Kraken.Labels] (E : SkipEnv) (w : Nat) (st : SkipBlock × (ℕ → ℕ → BitVec 64)) (d : DataMem) : Prop where
   words : WordsAt d (slotAddr E w) 4 fun t ↦ [(slotPlace d E w).box, 65#64, (slotPlace d E w).buf, 65#64].getD t 0
   hdr : ∀ c < 3, WordAt d (hdrAddr (slotPlace d E w).box c 0) 8 1600 ∧ WordAt d (hdrAddr (slotPlace d E w).box c 1) 8 ((slotPlace d E w).wb c).toNat ∧
     WordAt d (hdrAddr (slotPlace d E w).box c 2) 8 1600
@@ -65,10 +65,11 @@ structure SlotHolds (E : SkipEnv) (w : Nat) (st : SkipBlock × (ℕ → ℕ → 
   apart : (slotPlace d E w).blocks.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
   noWrap : ∀ b ∈ (slotPlace d E w).blocks, NoWrap b.1 b.2
   align : (slotPlace d E w).box.toNat % 32 = 0
+  got : ∀ b ∈ (slotPlace d E w).blocks, GotApart b.1 b.2
 
 open Classical in
 /-- **The workers' slots**: an empty one holds no block; a full one holds its box, its weights and its totals, and the state after the worker's claims. -/
-noncomputable def skipSlots (E : SkipEnv) (M : SkipModel) : Slots where
+noncomputable def skipSlots [Kraken.Labels] (E : SkipEnv) (M : SkipModel) : Slots where
   V w := InRange (slotAddr E w) 32
   H w d := if SlotFull d E w then (slotPlace d E w).blocks else []
   I w ks d := (ks = [] → ¬ SlotFull d E w) ∧ (ks ≠ [] → SlotFull d E w ∧ SlotHolds E w (M.after ks) d)
@@ -152,19 +153,19 @@ theorem slotBlocks_eq (h : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.
   simp only [Place.blocks]
   rw [h1, h2, hw 0 (by decide), hw 1 (by decide), hw 2 (by decide)]
 
-theorem skipSlots_full (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
+theorem skipSlots_full [Kraken.Labels] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
 
-theorem skipSlots_empty (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
+theorem skipSlots_empty [Kraken.Labels] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
 
 /-- A word that a full slot's facts speak of, in a memory with the same line and blocks. -/
-theorem SlotHolds.congr {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
+theorem SlotHolds.congr [Kraken.Labels] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
     (hb : ∀ q, InWords (slotPlace d E w).blocks q → d'.get? q = d.get? q) : SlotHolds E w st d' := by
   have box := fun q hq ↦ hb q ⟨_, mem_blocks_box _, hq⟩
   obtain ⟨e1, e2⟩ := slotBox_eq hV
   obtain ⟨e3, e4⟩ := slotBlocks_eq hV fun q hq ↦ box q (boxHdr_in hq)
   have hh : ∀ c < 3, ∀ t < 3, ∀ {v}, WordAt d (hdrAddr (slotPlace d E w).box c t) 8 v → WordAt d' (hdrAddr (slotPlace d E w).box c t) 8 v := fun c hc t ht _ h ↦
     h.of_agree fun i hi ↦ box _ (boxHdr_in (hdr_in hc ht hi))
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [e1, e2]
     exact fun t ht ↦ (h.words t ht).of_agree fun i hi ↦ hV _ (inRange_off (by omega) (by decide))
   · rw [e1]
@@ -177,6 +178,7 @@ theorem SlotHolds.congr {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : Slo
   · rw [e4]; exact h.apart
   · rw [e4]; exact h.noWrap
   · rw [e1]; exact h.align
+  · rw [e4]; exact h.got
 
 end
 
