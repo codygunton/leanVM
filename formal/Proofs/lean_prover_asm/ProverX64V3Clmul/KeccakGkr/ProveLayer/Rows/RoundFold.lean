@@ -45,7 +45,7 @@ def Rx.more (x : Rx) (b : Region) : Rx := { x with bl := b :: x.bl }
 
 /-- **The answer of `malloc`**: refused, or a new block. -/
 def Asked [Host] (s0 : MachineState) (c : LCall) (x : Rx) (half : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  (g 60 = 0 ∧ NullFrom s0 "malloc" st) ∨ (g 60 ≠ 0 ∧ Rx.Run (Rx.more x (g 60, 96 * half)) c st.data)
+  (g 60 = 0 ∧ NullFrom s0 "malloc" st ∧ Host.refuses) ∨ (g 60 ≠ 0 ∧ Rx.Run (Rx.more x (g 60, 96 * half)) c st.data)
 
 /-- The model's state at the next round. -/
 def foldV (v : RV) (b : E) : RV := { v with n := v.n + 1, t := localFold v.t b }
@@ -244,7 +244,7 @@ theorem ask_call (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S)
     (hA2 : TAt k c c9059W (RS c E v x) g st) (h72 : g 72 = g 41 + BitVec.ofNat 64 (24 * v.cs.length)) (h57 : g 57 = BitVec.ofNat 64 half) (h9 : inG g 9 = toF b) :
     Goes k s0 (fun st2 ↦ ∃ (st1 : MachineState) (σ2 : RtState), Match (c9059W.envAt k g st.data) w9059.S1 st1.data ∧ retOf st1.data = Host.addrOf (k + 9082) ∧ RS c E (chalV v b) x (more42 v g) st1.data ∧
       st2.pc = retOf st1.data ∧ (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) ∧ LSt c.dc 16 (Keep c x.σ st1.data.dmem) [(0, 16)] st1.data σ2 st2.data ∧
-      ((reg st2.data .rax = 0 ∧ NullFrom s0 "malloc" st2 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data) ∨
+      ((reg st2.data .rax = 0 ∧ NullFrom s0 "malloc" st2 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data ∧ Host.refuses) ∨
         (reg st2.data .rax ≠ 0 ∧ LRun c x.lines ((reg st2.data .rax, 96 * half) :: x.bl) x.sp x.pf x.pv σ2 st2.data))) st := by
   have hP := hA2.p
   have w57 : (Sym.var 57).eval (c9059W.envAt k g st.data) = BitVec.ofNat 64 half := h57
@@ -260,7 +260,7 @@ theorem ask_call (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S)
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ wrote_9059.2.2, nv_add h5 (nv_mul h5 2), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
   refine Goes.cpsR (P := fun st2 ↦ ∃ σ2, st2.pc = retOf st1.data ∧ (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) ∧ LSt c.dc 16 (Keep c x.σ st1.data.dmem) [(0, 16)] st1.data σ2 st2.data ∧
-      ((reg st2.data .rax = 0 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data) ∨ Got c x.lines x.bl x.sp x.pf x.pv x.σ st1.data.dmem (reg st2.data .rax) (96 * half) σ2 st2.data))
+      ((reg st2.data .rax = 0 ∧ LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data ∧ Host.refuses) ∨ Got c x.lines x.bl x.sp x.pf x.pv x.σ st1.data.dmem (reg st2.data .rax) (96 * half) σ2 st2.data))
     (fun R cont ↦ hR3.run.malloc hmal hSi he hrsp1 hR3.df hpc hdi (by omega) fun st2 σ2 a1 a2 a3 a4 ↦ cont st2 ⟨σ2, a1, a2, a3, a4⟩) ?_
   rintro st2 ⟨σ2, hpc2, hsv, hL, hans⟩ hre hr0
   refine .done ⟨st1, σ2, hm, hret, hR3, hpc2, hsv, hL, hans.imp (fun h ↦ ⟨h.1, ?_, h.2⟩) fun h ↦ ⟨h.1, h.2.1⟩⟩
@@ -318,7 +318,7 @@ theorem ask (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi
       have e : ∀ j, 127 ≤ j → j < 130 → g5 j = g j := fun j h h' ↦ l5 j h' (by omega) (by omega) (by omega)
       rw [e 127 (by decide) (by decide), e 128 (by decide) (by decide), e 129 (by decide) (by decide)]
   refine .done ⟨x5, g5, hA5, ?_⟩
-  rcases hans with ⟨h0, hn0, -⟩ | ⟨h0, h'⟩
+  rcases hans with ⟨h0, hn0, -, why⟩ | ⟨h0, h'⟩
   · exact .inl ⟨e60.trans h0, hn0⟩
   · exact .inr ⟨fun e ↦ h0 (e60.symm.trans e), h'⟩
 
@@ -348,8 +348,8 @@ theorem fold (hp : Placed code k) (he : LEntry c) (hsz : v.t.size = 2 * half) (h
     rfl
   refine ProverAsm.Runtime.At2.walkReach hp hA w9082 ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ hre ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ hre ↦ ?_, trivial⟩
   · have h0 := of_decide_eq_true (hc60.symm.trans hc.1)
-    obtain ⟨-, hn⟩ := hans.resolve_right fun h ↦ h.1 h0
-    refine .done _ ⟨hr0.trans hre, .inr (refused_lib call_malloc rfl hn hA.pc hre (.inl ⟨hpc.1, ?_⟩))⟩
+    obtain ⟨-, hn, why⟩ := hans.resolve_right fun h ↦ h.1 h0
+    refine .done _ ⟨hr0.trans hre, .inr (refused_lib call_malloc rfl hn hA.pc hre (.inl ⟨hpc.1, ?_, why⟩))⟩
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ null_9082]
     exact (by decide : (8#64 : BitVec 64) ≠ 0)
   have h0 := of_decide_eq_false (hc60.symm.trans hc.1)

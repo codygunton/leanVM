@@ -78,9 +78,8 @@ theorem FOk.pad (hx : FOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.se
   exact ⟨by omega, by rw [← h3.2]; exact wordOf_lt_pow _ _ 8⟩
 
 section
-variable [Host] {E : Env} {g : Nat}
+variable {E : Env} {g : Nat}
 
-omit [Host] in
 theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eval E).toNat = 1 % g ∧ (one48T.eval E).toNat = 4800 * (1 % g) := by
   have c : (SBool.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))).eval E = !decide (g = 1) := by rw [cv_not, cv_eq, h, tn_lit]
   have e : ∀ n : Nat, (Sym.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit n) (.lit 0)).eval E = if g = 1 then 0#64 else BitVec.ofNat 64 n := fun n ↦ by
@@ -93,7 +92,7 @@ theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eva
   · subst h1; decide
   · rw [Nat.mod_eq_of_lt (by omega : 1 < g), ite_eq_right h1, ite_eq_right h1]; decide
 
-omit [Host] [Host] in
+omit [Host] in
 /-- **A row that is in the buffer passes the slice's check.** -/
 theorem slice_ok {i e : Nat} (h : i < e) (he : e ≤ 4) :
     ¬ (18446744073709551616 - i * 4800 % 18446744073709551616 + 4800 * e) % 18446744073709551616 < 4800 ∧

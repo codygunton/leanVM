@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Share.Found
+public import ProverAsm.Whir.Rec.Kit.Heap
 public import ProverAsm.Bus.X64.Balance.Share.Round
 import all ProverAsm.Bus.X64.Balance.Share.Walks
 import ProverAsm.Bus.X64.Balance.AtPoint

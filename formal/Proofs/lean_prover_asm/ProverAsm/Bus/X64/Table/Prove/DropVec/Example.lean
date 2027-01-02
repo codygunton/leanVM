@@ -74,6 +74,7 @@ theorem regs_apart : regs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
 def mE (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20001000 }
   dmem := d
+  fsBase := 0
 
 theorem part {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) (o : Nat) {ws : List UInt8} (e : (bs.drop o).take ws.length = ws) : BytesAt d (off a o) ws := fun i hi ↦ by
   have hl : i < ((bs.drop o).take ws.length).length := by rw [e]; exact hi

@@ -173,7 +173,7 @@ theorem test {stop P : MachineState → Prop} (hp : Placed code k) (hst : ∀ s,
         rw [and_self_eq, h0]
         rfl
     refine ((ClaimNull.of_run (Rd := AllocRd S R W m0 bs) (Wr := AllocWr S W m0 bs) hs h.pc h0 (why h0) ?_).of_lift fun _ P h ↦ .step _ P (.inl (step1Acc_iff.mp h)) fun _ h ↦ .done _ h).monoR fun s hs ↦ hP s (hst s hs)
-    refine Cl.runL (fun _ _ h ↦ h) hp (c.regs h.pm (rs := []) fun _ h ↦ (nomatch h)) (ret := 0) hw h.pc (mt h.rsp) (fun lf hlf ↦ ?_) fun hwf lf hlf st1 h1 h2 h3 h4 ↦ ?_
+    refine Cl.runL (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp (c.regs h.pm (rs := []) fun _ h ↦ (nomatch h)) (ret := 0) hw h.pc (mt h.rsp) (fun lf hlf ↦ ?_) fun hwf lf hlf st1 h1 h2 h3 h4 ↦ ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
@@ -183,7 +183,7 @@ theorem test {stop P : MachineState → Prop} (hp : Placed code k) (hst : ∀ s,
     obtain ⟨r1, r2, r3⟩ := hS
     obtain ⟨s1, s2⟩ := c.chg hwf h1 (lim := []) (by simp [writesWithin, r1]) rfl
     have e1 : rspOf st1.data = frm m0 := (h1.regs _ _ r2).trans (by show frm m0 - 8#64 + 8#64 = _; rw [BitVec.sub_add_cancel])
-    refine Cl.runL (fun _ _ h ↦ h) hp (c.regs (c.step h.pm s1 s2) (rs := []) fun _ h ↦ (nomatch h)) (ret := (Host.addrOf (k + jf)).toBitVec) hf h3 (mt e1) (fun lf hlf ↦ ?_) fun hwf lf hlf st2 h1 h2 h3 h4 ↦ ?_
+    refine Cl.runL (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp (c.regs (c.step h.pm s1 s2) (rs := []) fun _ h ↦ (nomatch h)) (ret := (Host.addrOf (k + jf)).toBitVec) hf h3 (mt e1) (fun lf hlf ↦ ?_) fun hwf lf hlf st2 h1 h2 h3 h4 ↦ ?_
     · obtain rfl := List.mem_singleton.1 hlf
       rfl
     obtain rfl := List.mem_singleton.1 hlf
@@ -262,7 +262,7 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     have e : (frm m0 + BitVec.ofNat 64 (o + i)).toNat = (frm m0).toNat + (o + i) := Sym.toNat_add_ofNat _ _ (by omega)
     exact hsame _ (.inr (.inr (.inl (by rw [c.stk_iff, e]; omega)))) (.inr (by rw [e]; omega))
-  · rcases hr with ⟨-, rfl⟩ | ⟨hN, -, -, rfl⟩
+  · rcases hr with ⟨-, rfl, -⟩ | ⟨hN, -, -, rfl⟩
     · exact hb1
     · refine ⟨fun b hm ↦ ?_, List.pairwise_cons.2 ⟨fun b hm q h1 h2 ↦ hN.off q h1 (.inr (.inr (.inr (.inr ⟨b, hm, h2⟩)))), hb1.pw⟩⟩
       rcases List.mem_cons.1 hm with rfl | hm
@@ -274,7 +274,7 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
           · exact .inr (.inr (.inr (.inl h)))
           · cases h)⟩
       · exact hb1.each b hm
-  · rcases hr with ⟨h0, h1⟩ | ⟨hN, hA, hZ, h1⟩
+  · rcases hr with ⟨h0, h1, why⟩ | ⟨hN, hA, hZ, h1⟩
     · exact .inl ⟨h0, h1⟩
     · exact .inr ⟨hN.ne, h1, hA 4 (Nat.le_refl 4) h0, fun i hi ↦ by have := hZ i (by rw [List.length_replicate]; exact hi); rwa [List.getElem_replicate] at this⟩
 
