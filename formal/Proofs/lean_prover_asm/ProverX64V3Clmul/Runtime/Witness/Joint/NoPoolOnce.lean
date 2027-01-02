@@ -55,9 +55,10 @@ theorem once_meets_cold : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off kl 
   obtain ⟨t, j, ht, h0, hpc, hpre, hown, -, hT⟩ := once_reached (So := 12000 + segRunFrame + frameSize) hp hw hst (H.sharedCall shaped_shim hF hX) (H.tables hF hX) (contracts_up L.contracts.1 (by decide)).1 (by decide) (H.topology hF hX)
   have hmade : ProverX64V3Clmul.Shim.StartProgram EntryLoaded.wInput wProgram := (ProverX64V3Clmul.Shim.startProgram_iff CallInput.valid_input).2 ⟨spelled, program_of⟩
   have hfull : Full (t j).data.dmem := full_of_inv (H.inv.frame hown) (by rw [H.threads.1]; rfl)
+  have hat : (t j).pc = Host.addrOf k := hpc.trans (hk.label (j := 0) rfl)
   have hoff : OffSetups (t j) := by
     have h := once_off BuildRun.Cold.setups_placed StopLib.dfKeptS hk hlib hpre hfull hmade CallInput.valid_input hld.once callRepr_laws callRepr_name (by decide) (by decide) (by decide)
-    rwa [← hk.label (j := 0) rfl, ← hpc] at h
+    rwa [← hat] at h
   have hset : SetupConditions (wrt 2400) EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) kl StartRefused (t j) := ⟨hoff.system, L.parts⟩
   have htb : σ.tls 0 = EntryProve.tbP := hpre.pool.elim fun _ h ↦ h.tls
   exact ⟨_, wrt 2400, 2400 + 10608 + Shim.Start.fsz, 2400, 54288, _, kl, _, _, ⟨L.contracts, L.getenv, seedLinked_of L.list L.more L.tables, L.df, ⟨Nat.le_refl _, by decide⟩⟩, _, _, t, j,
@@ -69,10 +70,12 @@ theorem once_meets_cold : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off kl 
       room := by
         show 2400 + 5896 + 5136 ≤ 12000 + 5136
         decide
-      code := ⟨k, ke, ks, by rw [hpc]; exact hk.label (j := 0) rfl, hk, hke, hks⟩
+      code := ⟨k, ke, ks, hat, hk, hke, hks⟩
       program := hmade
       tables := hpre.tabled (H.tables hF hX)
-      frame := ⟨rfl, by decide⟩
+      frame := ⟨rfl, by
+        show wProgram.decoded.mainFrame < _
+        decide⟩
       names := rfl
       pool := by
         show ∃ pool : PoolSt, pool.At σ (σ.tls 0) _ _ _
