@@ -32,10 +32,8 @@ def tables : List (Label × List UInt8) :=
   [(".LCPI685_0", [1, 2, 3, 4].flatMap wordBytes), (".LCPI685_7", [0, 1, 2, 3].flatMap wordBytes), (".LCPI685_1", wordBytes 4), (".LCPI685_2", wordBytes 8),
     (".LCPI685_3", wordBytes 12), (".LCPI685_4", wordBytes 63), (".LCPI685_5", wordBytes 1), (".LCPI685_6", wordBytes 16), (".LCPI685_8", nibbleReduceBytes)]
 
-/-- **The entry of `eval_sk_at_vks`**, with `S` bytes of stack: the calling rule, the runtime at `σ`, the C library's fixed bytes in place (`memset` reads them) and off what the
-call may write; the result's 24 bytes at RDI; `log_n` in RSI, at most `62`; the constants; all apart. -/
+/-- **The entry of `eval_sk_at_vks`**, with `S` bytes of stack: the calling rule, the runtime at `σ`; the result's 24 bytes at RDI; `log_n` in RSI, at most `62`; the constants; all apart. -/
 structure SkPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logN : Nat) (m : MachineData) : Prop where
-  data : rt.DataOk (fun p ↦ scratchRet m S p ∨ σ.own p ∨ (m.dmem.get? p).isNone) m.dmem
   rt : RtPre rt S σ m
   rule : CallRule m
   rsi : reg m .rsi = BitVec.ofNat 64 logN
