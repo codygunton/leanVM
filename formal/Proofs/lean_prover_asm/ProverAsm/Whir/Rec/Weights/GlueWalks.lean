@@ -97,7 +97,7 @@ def atL : Cut2 where
 /-- The weights are glued (directive 6508). -/
 def atX : Cut2 where
   i := 6508
-  rs := [(17, 7840), (31, 1)]
+  rs := [(17, 7832), (31, 1)]
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 8 (.ptr 1 0)]
 
