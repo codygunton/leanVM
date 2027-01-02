@@ -10,7 +10,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 /-!
 # C4.08:pre: 
 
-`ProverFV.Draft.C4.RowsPreAtL0`. the group return before the L0 `rows` call: the stop `site` is `recursive_prover_with_prepared_basis` directive 3283.
+`Deployment.C4.Target.RowsPreAtL0`. the group return before the L0 `rows` call: the stop `site` is `recursive_prover_with_prepared_basis` directive 3283.
 
 The variables, and how each is read from the record:
 
@@ -51,7 +51,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 def rowC408Pre : Row :=
   let c_h := symOf (ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code)
   let s_h := s!"{c_h}@3283"
-  { id := "C4.08:pre", thm := "ProverFV.Draft.C4.RowsPreAtL0", work := ["C4.08"]
+  { id := "C4.08:pre", thm := "Deployment.C4.Target.RowsPreAtL0", work := ["C4.08"]
     stops := [{ id := s_h, sym := some c_h, directive := some 3283 }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code),

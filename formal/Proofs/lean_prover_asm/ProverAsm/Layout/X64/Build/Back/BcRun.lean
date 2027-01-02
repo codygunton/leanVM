@@ -233,7 +233,7 @@ theorem set2 (hA : AtT cd m0 A (I5 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins
 theorem threads_lt (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) : T < 2 ^ 59 := by
   rcases Nat.lt_or_ge T 2 with h1 | h1
   · omega
-  · have : 24 * T < 2 ^ 63 := (h.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 h1).2.1).2.2.2.1
+  · have : 24 * T < 2 ^ 63 := Nat.lt_trans (h.rtPre.2.2.1.2.2 _ (h.2.2.2.2.1.1.2.2.2.2.2.2.1 h1).2.1).2.2.2.1 (by decide)
     omega
 
 /-- **The chunk is chosen** (2382 to 2421). -/

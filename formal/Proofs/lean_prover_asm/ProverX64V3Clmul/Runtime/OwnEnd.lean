@@ -87,9 +87,9 @@ theorem callOrStop_own (h : ∀ g, CallOrEnd E e (P g) (Q g))
     exact .done _ (.inr (.inl (.own hp hent stays h1 h2)))
 
 /-- **The usual end**: `t` comes from the entry to `E`, and does not return. -/
-theorem noReturn_of (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h : ∀ g, CallOrEnd E e (P g) (Q g)) {p : Nat} {g : γ} (hent : Entered t e P p g) (hret : ∀ n, p ≤ n → ¬ Returned (Q g) (t p).data (t n)) :
+theorem noReturn_of (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : ∀ g, CallOrEnd E e (P g) (Q g)) {p : Nat} {g : γ} (hent : Entered t e P p g) (hret : ∀ n, p ≤ n → ¬ Returned (Q g) (t p).data (t n)) :
     ∃ n, p ≤ n ∧ NoReturn t Q E p g n := by
-  obtain ⟨n, h1, h2⟩ := (h g _ hent.2).along_trace ht hbase (i := p) (by rw [← hent.1])
+  obtain ⟨n, h1, h2⟩ := (h g _ hent.2).along_trace ht hb (i := p) (by rw [← hent.1])
   have hp : t p = ⟨(t p).data, e⟩ := by rw [← hent.1]
   exact ⟨n, h1, hp ▸ h2.resolve_left (hret n h1), hret⟩
 
@@ -110,20 +110,20 @@ theorem TopoInitIn.of_df {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : Topo.Top
     fun q hq ↦ (hown q hq).imp_right fun hx ↦ hx.imp_right (hw q), hgot⟩, p1, p2, p3, p4, p5, p6, p7, p8⟩, hd⟩
 
 /-- **The two setups end only in calls that `t` makes**, or off `t`, by their contracts with the flag (`hdk`) at each stack of at least the library's. -/
-theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hdk : LibDf rt rt.budget tb off) :
+theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (hdk : LibDf rt rt.budget tb off) :
     SetupsEnd (OrOff (TopoOwn t rt tb) t) (OrOff (PoolOwn t rt tb off) t) rt tb off where
   topo {S Rd} hS hRd _ _ := by
     have h : ∀ g : { S : Nat // rt.budget ≤ S } × RtState, CallOrEnd (fun _ ↦ TopologyInitEnd AtStop) (Kraken.label! topologyInitLabel) (TopoInitPre rt g.1.1 (fun σ m ↦ TopoSetupIn g.1.1 σ tb m) g.2)
         (fun m m' ↦ (∃ σ' T, TopoInitPost rt g.1.1 (InStatics (topoStatics tb)) g.2 m m' σ' T) ∧ m'.df = false) := fun g ↦ TopoInitIn.of_df (hdk.topology.up g.1.2) (fun _ _ h ↦ h) (fun _ h ↦ h) g.2
-    exact fun σ m hm ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht hbase h h1 h2) (⟨S, hS⟩, σ) m
+    exact fun σ m hm ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht hb h h1 h2) (⟨S, hS⟩, σ) m
       ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩
   pool {S} hS _ _ := by
     have h : ∀ g : { S : Nat // rt.budget ≤ S } × RtState × Nat, CallOrEnd PoolInitEnd (Kraken.label! poolInitLabel) (PoolInitPre rt g.1.1 g.2.1 g.2.2 tb off)
         (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt g.1.1 off g.2.1 g.2.2 m m' σ' p wp) ∧ m'.df = false) := fun g ↦ (hdk.pool.up g.1.2) g.2.1 g.2.2
-    exact fun σ T ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht hbase h h1 h2) (⟨S, hS⟩, σ, T)
+    exact fun σ T ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht hb h h1 h2) (⟨S, hS⟩, σ, T)
 
 /-- **The places are after `k`**, for an own end at the state `t k`: `t` is at the entry of the call at a place `p ≥ k`, and does not return from there. -/
-theorem OwnEnd.from (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h : ∀ g, CallOrEnd E e (P g) (Q g)) {k : Nat} (hq : OwnEnd t e P Q (NoReturn t Q E) E (t k)) :
+theorem OwnEnd.from (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : ∀ g, CallOrEnd E e (P g) (Q g)) {k : Nat} (hq : OwnEnd t e P Q (NoReturn t Q E) E (t k)) :
     (∃ p g n, k ≤ p ∧ t p = t k ∧ Entered t e P p g ∧ p ≤ n ∧ NoReturn t Q E p g n) ∨
       ∃ p g n, E (t p) (t k) ∧ Entered t e P p g ∧ p ≤ n ∧ Returned (Q g) (t p).data (t n) ∧ RunsBy Host.exe (Returned (Q g) (t p).data) (t p) (t k) := by
   cases hq with
@@ -132,7 +132,7 @@ theorem OwnEnd.from (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h : �
     rcases Nat.le_total k p with hk | hk
     · exact ⟨p, g, n, hk, h1, h2, h3, h4⟩
     · have h2' : Entered t e P k g := by rw [Entered, ← h1]; exact h2
-      obtain ⟨n', h5, h6⟩ := noReturn_of ht hbase h h2' fun j hj ↦ h1 ▸ h4.2 j (Nat.le_trans hk hj)
+      obtain ⟨n', h5, h6⟩ := noReturn_of ht hb h h2' fun j hj ↦ h1 ▸ h4.2 j (Nat.le_trans hk hj)
       exact ⟨k, g, n', Nat.le_refl _, rfl, h2', h5, h6⟩
   | @other p g n h1 h2 h3 h4 h5 => exact .inr ⟨p, g, n, h1, h2, h3, h4, h5⟩
 

@@ -59,14 +59,16 @@ inductive Runs : MachineState → MachineState → Prop
   | step {s s' s'' : MachineState} (h : ∀ P, _root_.step1 Host.exe s P → P s') (h' : Runs s' s'') : Runs s s''
 
 omit [End] [Plc] in
-/-- What a run must reach, some run reaches. -/
-theorem runs_of {P : MachineState → Prop} {s : MachineState} (h : Eventually (_root_.step1 Host.exe) P s) : ∃ s', Runs s s' ∧ P s' := by
-  induction h with
-  | done s h => exact ⟨s, .refl s, h⟩
-  | step s mid h _ ih =>
-    obtain ⟨s1, h1, h2⟩ := all_may h
-    obtain ⟨s2, h3, h4⟩ := ih s1 h1
-    exact ⟨s2, .step h2 h3, h4⟩
+/-- What a run must reach, some run reaches, from a state with the base of the host's thread. -/
+theorem runs_of {P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) P s) : ∃ s', Runs s s' ∧ s'.data.fsBase = Host.tp ∧ P s' := by
+  have key : ∀ {s Q}, Eventually (Host.stepOn Host.exe) Q s → ∃ s', Runs s s' ∧ Q s' := fun h ↦ by
+    induction h with
+    | done s h => exact ⟨s, .refl s, h⟩
+    | step s mid h _ ih =>
+      obtain ⟨s1, h1, h2⟩ := all_may (h.resolve_left fun h ↦ host_noLib _ h.1).2
+      obtain ⟨s2, h3, h4⟩ := ih s1 h1
+      exact ⟨s2, .step h2 h3, h4⟩
+  exact (key (h.atBase hb)).imp fun _ h ↦ ⟨h.1, h.2.2, h.2.1⟩
 
 omit [End] [Plc] in
 theorem lift {t t' : MachineState → (MachineState → Prop) → Prop} (ht : ∀ s P, t s P → t' s P) {P : MachineState → Prop} {s : MachineState}
@@ -548,9 +550,12 @@ structure Reach (k : Nat) (C₀ : Conf) (cs : List Claim) (p : Nat → BitVec 64
   /-- The claims' first tasks are the workers' numbers. -/
   own : ∀ w r, C.thr w = some r → r.c.start = w
   opn : ∀ w r o, C.thr w = some r → r.once = some o → Opened k o.m o.m1
+  /-- Each running claim has the base of the host's thread. -/
+  base : ∀ w r, C.thr w = some r → r.st.data.fsBase = Host.tp
 
-theorem all_moved {C C' : Conf} {w : Nat} {o : Option Running} {d : DataMem} {γ : Ghost} {n : Nat} (h : C.Moved D w o d γ n C') {P : Nat → Claim → Option OnceRun → Prop}
-    (ho : ∀ w r, C.thr w = some r → P w r.c r.once) (hw : ∀ r, o = some r → P w r.c r.once) : ∀ w r, C'.thr w = some r → P w r.c r.once := by
+theorem all_moved {C C' : Conf} {w : Nat} {o : Option Running} {d : DataMem} {γ : Ghost} {n : Nat} (h : C.Moved D w o d γ n C') {P : Nat → Running → Prop}
+    (ho : ∀ w r, C.thr w = some r → P w r) (hw : ∀ r, o = some r → P w r)
+    (hm : ∀ v (r : Running) (M : DataMem), P v r → P v { r with st := ⟨{ r.st.data with dmem := M }, r.st.pc⟩ } := by exact fun _ _ _ h ↦ h) : ∀ w r, C'.thr w = some r → P w r := by
   obtain ⟨-, -, -, h1, h2⟩ := h
   intro v r hr
   by_cases hv : v = w
@@ -560,7 +565,7 @@ theorem all_moved {C C' : Conf} {w : Nat} {o : Option Running} {d : DataMem} {γ
     | some r0 =>
       obtain ⟨M, hM, -⟩ := (h2 v hv).2 r0 e
       obtain rfl := Option.some.inj (hM.symm.trans hr)
-      exact ho v r0 e
+      exact hm v r0 M (ho v r0 e)
 
 theorem heap_view {x C'} (h : GInv x C') {σ : RtState} {d : DataMem} {b : Nat} (hσ : C'.gh.rt = σ) (hv : D.View d C'.mem) (hb : HeapInv σ d b) :
     HeapInv C'.gh.rt C'.mem b := by
@@ -577,7 +582,7 @@ variable {k : Nat} {C₀ C : Conf} {cs : List Claim} {p : Nat → BitVec 64} {b 
 theorem reach_start (w : Bool) (h : Reach k C₀ cs p b wd f C) (hn : C.next = w.toNat) (hf : f w.toNat = none) :
     ∃ C', Reach k C₀ (cs ++ [⟨w.toNat, w.toNat + 1, w.toNat⟩]) p b wd (fun v ↦ if v = w.toNat then some (5, false) else f v) C' ∧
       C'.next = w.toNat + 1 := by
-  obtain ⟨hrun, rfl, hI, hb, hwd, ho, hop⟩ := h
+  obtain ⟨hrun, rfl, hI, hb, hwd, ho, hop, hbs⟩ := h
   have hidle : C.thr w.toNat = none := Option.map_eq_none_iff.1 hf
   let c : Claim := ⟨w.toNat, w.toNat + 1, w.toNat⟩
   let M := vw C w
@@ -617,23 +622,24 @@ theorem reach_start (w : Bool) (h : Reach k C₀ cs p b wd f C) (hn : C.next = w
   obtain ⟨C', hC, -⟩ := moved_to C w.toNat (some ⟨c, m0, 5, ⟨m0, job.entry⟩, none⟩) C.mem C.gh c.stop fun q hq ↦ (hI.prot q (prot_local hq)).1
   have hI' := start_inv hI (c := c) hidle hc hn.symm hp hsl hv hC
   refine ⟨C', ⟨.tail hrun (.start c m0 5 hidle hc hn.symm hp rfl hidw hv hC), stat_moved hC, hI', heap_view hI' (by rw [hC.1]) hC.2.2.1 hb,
-    word_view hC.2.2.1 hwd, all_moved hC (P := fun w c _ ↦ c.start = w) ho fun r e ↦ ?_,
-    fun v r o e1 e2 ↦ all_moved hC (P := fun _ _ on ↦ ∀ o, on = some o → Opened k o.m o.m1) (fun w r h o ho ↦ hop w r o h ho) (fun r e o ho ↦ ?_) v r e1 o e2⟩, hC.2.1⟩
+    word_view hC.2.2.1 hwd, all_moved hC (P := fun w r ↦ r.c.start = w) ho fun r e ↦ ?_,
+    fun v r o e1 e2 ↦ all_moved hC (P := fun _ r ↦ ∀ o, r.once = some o → Opened k o.m o.m1) (fun w r h o ho ↦ hop w r o h ho) (fun r e o ho ↦ ?_) (fun _ _ _ h ↦ h) v r e1 o e2, all_moved hC (P := fun _ r ↦ r.st.data.fsBase = Host.tp) hbs fun r e ↦ ?_⟩, hC.2.1⟩
   · obtain rfl := Option.some.inj e; rfl
   · obtain rfl := Option.some.inj e; cases ho
+  · obtain rfl := Option.some.inj e; exact host_tp.symm
 
 /-- A segment of worker `w`'s claim. -/
 theorem reach_seg (h : Reach k C₀ cs p b wd f C) {w n : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = n + 1) {on : Option OnceRun}
-    {st' : MachineState} {γ' : Ghost} {p' : Nat → BitVec 64} {b' wd' : Nat} (hR : Runs r.st st') (S : Seg C (cs, p) w r n on st' γ' p')
+    {st' : MachineState} {γ' : Ghost} {p' : Nat → BitVec 64} {b' wd' : Nat} (hR : Runs r.st st') (hB : st'.data.fsBase = Host.tp) (S : Seg C (cs, p) w r n on st' γ' p')
     (hb : HeapInv γ'.rt st'.data.dmem b') (hw : WordAt st'.data.dmem onceW 4 wd') (hO : ∀ o, on = some o → Opened k o.m o.m1) :
     ∃ C', Reach k C₀ cs p' b' wd' (fun v ↦ if v = w then some (n, on.isSome) else f v) C' ∧ C'.next = C.next := by
-  obtain ⟨hrun, rfl, hI, -, -, ho, hop⟩ := h
+  obtain ⟨hrun, rfl, hI, -, -, ho, hop, hbs⟩ := h
   obtain ⟨C', hC, -, hI'⟩ := seg_moved hI hr S
   have hm : OnceMove C r on st'.data.dmem := S.once.imp And.left (Or.imp id fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
   exact ⟨C', ⟨.tail hrun (.run w r n on st' γ' hr hl hR S.ghost hm hC), stat_moved hC, hI', heap_view hI' (by rw [hC.1]) hC.2.2.1 hb,
-    word_view hC.2.2.1 hw, all_moved hC (P := fun w c _ ↦ c.start = w) ho fun r' e ↦ by obtain rfl := Option.some.inj e; exact ho w r hr,
-    fun v r' o e1 e2 ↦ all_moved hC (P := fun _ _ on ↦ ∀ o, on = some o → Opened k o.m o.m1) (fun w r h o ho ↦ hop w r o h ho)
-      (fun r' e o ho ↦ by obtain rfl := Option.some.inj e; exact hO o ho) v r' e1 o e2⟩, hC.2.1⟩
+    word_view hC.2.2.1 hw, all_moved hC (P := fun w r ↦ r.c.start = w) ho fun r' e ↦ by obtain rfl := Option.some.inj e; exact ho w r hr,
+    fun v r' o e1 e2 ↦ all_moved hC (P := fun _ r ↦ ∀ o, r.once = some o → Opened k o.m o.m1) (fun w r h o ho ↦ hop w r o h ho)
+      (fun r' e o ho ↦ by obtain rfl := Option.some.inj e; exact hO o ho) (fun _ _ _ h ↦ h) v r' e1 o e2, all_moved hC (P := fun _ r ↦ r.st.data.fsBase = Host.tp) hbs fun r' e ↦ by obtain rfl := Option.some.inj e; exact hB⟩, hC.2.1⟩
 
 theorem reach_thr (h : Reach k C₀ cs p b wd f C) {w n : Nat} {o : Bool} (hf : f w = some (n, o)) :
     ∃ r, C.thr w = some r ∧ r.left = n ∧ r.once.isSome = o ∧ r.c.start = w := by
@@ -651,8 +657,8 @@ theorem none_of {r : Running} (h : r.once.isSome = false) : r.once = none := by
 theorem reach_own (h : Reach k C₀ cs p b wd f C) {w : Nat} (hf : f w = some (5, false)) (hroom : b + 64 ≤ 0x1fffffe0) :
     ∃ C' v, v ≠ 0 ∧ Reach k C₀ cs (upd p w v) (bumpNext b 64) wd (fun u ↦ if u = w then some (4, false) else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, hon, hw⟩ := reach_thr h hf
-  obtain ⟨st', hR, γ', v, hv, S, hb⟩ := runs_of (host_own h.inv hr hl h.heap hroom)
-  obtain ⟨C', h', hn⟩ := reach_seg h hr hl hR S hb (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
+  obtain ⟨st', hR, hB, γ', v, hv, S, hb⟩ := runs_of (h.base w r hr) (host_own h.inv hr hl h.heap hroom)
+  obtain ⟨C', h', hn⟩ := reach_seg h hr hl hR hB S hb (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
   rw [hon, show r.c.start = w from hw] at h'
   exact ⟨C', v, hv, h', hn⟩
 
@@ -660,15 +666,15 @@ theorem reach_own (h : Reach k C₀ cs p b wd f C) {w : Nat} (hf : f w = some (5
 theorem reach_open (hp : NativeRustcX64.Placed libc k) (h : Reach k C₀ cs p b 3 f C) {w : Nat} (hf : f w = some (4, false)) :
     ∃ C', Reach k C₀ cs p b 1 (fun u ↦ if u = w then some (3, true) else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, -, -⟩ := reach_thr h hf
-  obtain ⟨st', hR, o, hO, S, ho, hw⟩ := runs_of (host_open hp h.inv hr hl h.word)
-  exact reach_seg h hr hl hR S (h.heap.frame ho) hw fun o' e ↦ by obtain rfl := Option.some.inj e; exact hO
+  obtain ⟨st', hR, hB, o, hO, S, ho, hw⟩ := runs_of (h.base w r hr) (host_open hp h.inv hr hl h.word)
+  exact reach_seg h hr hl hR hB S (h.heap.frame ho) hw fun o' e ↦ by obtain rfl := Option.some.inj e; exact hO
 
 /-- Worker `w`'s closure allocates. -/
 theorem reach_value (h : Reach k C₀ cs p b wd f C) {w : Nat} (hf : f w = some (3, true)) (hroom : b + 64 ≤ 0x1fffffe0) :
     ∃ C' v, v ≠ 0 ∧ Reach k C₀ cs (upd p 3 v) (bumpNext b 64) wd (fun u ↦ if u = w then some (2, true) else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, hon, -⟩ := reach_thr h hf
-  obtain ⟨st', hR, γ', v, hv, S, hb⟩ := runs_of (host_value h.inv hr hl (fun e ↦ by rw [e] at hon; cases hon) h.heap hroom)
-  obtain ⟨C', h', hn⟩ := reach_seg h hr hl hR S hb (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
+  obtain ⟨st', hR, hB, γ', v, hv, S, hb⟩ := runs_of (h.base w r hr) (host_value h.inv hr hl (fun e ↦ by rw [e] at hon; cases hon) h.heap hroom)
+  obtain ⟨C', h', hn⟩ := reach_seg h hr hl hR hB S hb (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
   rw [hon] at h'
   exact ⟨C', v, hv, h', hn⟩
 
@@ -677,15 +683,15 @@ theorem reach_publish (hp : NativeRustcX64.Placed libc k) (h : Reach k C₀ cs p
     ∃ C', Reach k C₀ cs p b 0 (fun u ↦ if u = w then some (1, false) else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, hon, -⟩ := reach_thr h hf
   obtain ⟨o, ho⟩ := Option.isSome_iff_exists.1 hon
-  obtain ⟨st', hR, S, hq, hw⟩ := runs_of (host_publish hp h.inv hr hl ho (h.opn w r o hr ho))
-  exact reach_seg h hr hl hR S (h.heap.frame hq) hw fun o' e ↦ nomatch e
+  obtain ⟨st', hR, hB, S, hq, hw⟩ := runs_of (h.base w r hr) (host_publish hp h.inv hr hl ho (h.opn w r o hr ho))
+  exact reach_seg h hr hl hR hB S (h.heap.frame hq) hw fun o' e ↦ nomatch e
 
 /-- Worker `w` finds the word COMPLETE. -/
 theorem reach_done (hp : NativeRustcX64.Placed libc k) (h : Reach k C₀ cs p b 0 f C) {w : Nat} (hf : f w = some (4, false)) :
     ∃ C', Reach k C₀ cs p b 0 (fun u ↦ if u = w then some (3, false) else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, hon, -⟩ := reach_thr h hf
-  obtain ⟨st', hR, S, hq⟩ := runs_of (host_done hp h.inv hr hl h.word)
-  have := reach_seg h hr hl hR S (h.heap.frame hq) (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
+  obtain ⟨st', hR, hB, S, hq⟩ := runs_of (h.base w r hr) (host_done hp h.inv hr hl h.word)
+  have := reach_seg h hr hl hR hB S (h.heap.frame hq) (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
   rwa [hon] at this
 
 /-- A cut of worker `w`'s claim. -/
@@ -694,14 +700,14 @@ theorem reach_cut (h : Reach k C₀ cs p b wd f C) {w n : Nat} (hn : 1 ≤ n ∧
   obtain ⟨r, hr, hl, hon, -⟩ := reach_thr h hf
   have ho := none_of hon
   obtain ⟨S, hq⟩ := seg_cut h.inv hr hl (by omega) ho (by omega)
-  exact reach_seg h hr hl (.refl _) S (h.heap.frame hq) (by rw [← ho] at S; exact seg_word S h.word) fun o' e ↦ nomatch e
+  exact reach_seg h hr hl (.refl _) (h.base w r hr) S (h.heap.frame hq) (by rw [← ho] at S; exact seg_word S h.word) fun o' e ↦ nomatch e
 
 /-- Worker `w`'s claim returns. -/
 theorem reach_back (h : Reach k C₀ cs p b wd f C) {w : Nat} (hf : f w = some (1, false)) :
     ∃ C', Reach k C₀ cs p b wd (fun u ↦ if u = w then some (0, false) else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, hon, -⟩ := reach_thr h hf
-  obtain ⟨st', hR, S, hq⟩ := runs_of (host_ret h.inv hr hl)
-  have := reach_seg h hr hl hR S (h.heap.frame hq) (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
+  obtain ⟨st', hR, hB, S, hq⟩ := runs_of (h.base w r hr) (host_ret h.inv hr hl)
+  have := reach_seg h hr hl hR hB S (h.heap.frame hq) (seg_word S h.word) fun o ho ↦ h.opn w r o hr ho
   rwa [hon] at this
 
 /-- A claim that returned ends. -/
@@ -709,7 +715,7 @@ theorem reach_ret (h : Reach k C₀ cs p b wd f C) {w : Nat} (hf : f w = some (0
     ∃ C', Reach k C₀ cs p b wd (fun u ↦ if u = w then none else f u) C' ∧ C'.next = C.next := by
   obtain ⟨r, hr, hl, hon, -⟩ := reach_thr h hf
   have ho := none_of hon
-  obtain ⟨hrun, rfl, hI, hb, hwd, hown, hop⟩ := h
+  obtain ⟨hrun, rfl, hI, hb, hwd, hown, hop, hbs⟩ := h
   obtain ⟨C', hC, -⟩ := moved_to C w none C.mem C.gh C.next fun q hq ↦ (hI.prot q (prot_local hq)).1
   have hI' := ret_inv hI hr hl ho hC
   have hpc : r.st.pc = retOf r.m0 := by
@@ -718,9 +724,9 @@ theorem reach_ret (h : Reach k C₀ cs p b wd f C) {w : Nat} (hf : f w = some (0
     | fin a b c => exact c
     | entry a | own a | init _ a | value _ a | back a => omega
   exact ⟨C', ⟨.tail hrun (.ret w r hr hl ho hpc hC), stat_moved hC, hI', heap_view hI' (by rw [hC.1]) hC.2.2.1 hb, word_view hC.2.2.1 hwd,
-    all_moved hC (P := fun w c _ ↦ c.start = w) hown fun r e ↦ (nomatch e),
-    fun v r' o e1 e2 ↦ all_moved hC (P := fun _ _ on ↦ ∀ o, on = some o → Opened k o.m o.m1) (fun w r h o ho ↦ hop w r o h ho)
-      (fun r' e ↦ (nomatch e)) v r' e1 o e2⟩, hC.2.1⟩
+    all_moved hC (P := fun w r ↦ r.c.start = w) hown fun r e ↦ (nomatch e),
+    fun v r' o e1 e2 ↦ all_moved hC (P := fun _ r ↦ ∀ o, r.once = some o → Opened k o.m o.m1) (fun w r h o ho ↦ hop w r o h ho)
+      (fun r' e ↦ (nomatch e)) (fun _ _ _ h ↦ h) v r' e1 o e2, all_moved hC (P := fun _ r ↦ r.st.data.fsBase = Host.tp) hbs fun r e ↦ (nomatch e)⟩, hC.2.1⟩
 
 /-- Worker `w` waits while another worker's call is open. -/
 theorem reach_waits (h : Reach k C₀ cs p b wd f C) {w v n : Nat} (hf : f w = some (4, false)) (hv : f v = some (n, true)) : Waits C w := by
@@ -728,7 +734,7 @@ theorem reach_waits (h : Reach k C₀ cs p b wd f C) {w v n : Nat} (hf : f w = s
   obtain ⟨r1, hr1, -, hon1, -⟩ := reach_thr h hv
   obtain ⟨o, ho1⟩ := Option.isSome_iff_exists.1 hon1
   obtain ⟨ho, m3, hA, h1⟩ := seg_ask h.inv hr hl
-  obtain ⟨_, hR, rfl⟩ := runs_of (to1 (h1 _ _ (fun st ↦ st = ⟨m3, Kraken.label! onceCallLabel⟩) (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ trivial) rfl))
+  obtain ⟨_, hR, -, rfl⟩ := runs_of (h.base w r hr) (to1 (h1 _ _ (fun st ↦ st = ⟨m3, Kraken.label! onceCallLabel⟩) (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ trivial) rfl))
   have hz := asks_word h.inv hr hA
   exact ⟨r, m3, hr, ho, hR, hA.rdi, (open_running h.inv hr1 (by rw [ho1]; simp)).imp (·.of_agree hz) (·.of_agree hz),
     v, r1, o, fun e ↦ (by rw [e, hf] at hv; cases hv), hr1, ho1, (open_of h.inv hr1 ho1).rdi⟩
@@ -763,12 +769,12 @@ theorem two_overlap : ∃ C₂ C₃ C₄ C₅ C₆, ∃ b₀ b₁ v : BitVec 64,
     WordAt C₆.mem 0x9000#64 8 b₀.toNat ∧ WordAt C₆.mem 0x9008#64 8 b₁.toNat ∧ WordAt C₆.mem 0x9018#64 8 v.toNat := by
   obtain ⟨k, hp⟩ := host_libc
   have h0 : Reach k C₀ [] (fun _ ↦ 0) 0x100004C0 3 (fun _ ↦ none) C₀ := ⟨.refl _, rfl, init_inv, heapInv2,
-    once_mem, (fun _ _ h ↦ nomatch h), fun _ _ _ h ↦ nomatch h⟩
+    once_mem, (fun _ _ h ↦ nomatch h), (fun _ _ _ h ↦ nomatch h), fun _ _ h ↦ nomatch h⟩
   obtain ⟨A1, h1, n1⟩ := reach_start false h0 rfl rfl
   obtain ⟨C2, h2, n2⟩ := reach_start true h1 n1 rfl
   -- The run goes on from `C₂`, from `C₃`, and so on.
   have re : ∀ {A B : Conf} {cs p b wd f}, Reach k A cs p b wd f B → Reach k B cs p b wd f B := fun h ↦
-    ⟨.refl _, h.st, h.inv, h.heap, h.word, h.own, h.opn⟩
+    ⟨.refl _, h.st, h.inv, h.heap, h.word, h.own, h.opn, h.base⟩
   obtain ⟨A2, b0, hb0, h3, n3⟩ := reach_own (w := 0) (re h2) rfl (by decide)
   obtain ⟨C3, h4, n4⟩ := reach_open (w := 0) hp h3 rfl
   obtain ⟨A3, v, hv0, h5, n5⟩ := reach_value (w := 0) (re h4) rfl (by decide)

@@ -29,7 +29,7 @@ open ProverAsm.Model.End (fieldOf)
 arguments in RSI, RCX, R8 and R9 as at the entry, the result in R14, `0` in R15; in the frame the pushed registers, the
 execution's address at `192(%rsp)` and that of its unconstrained reads at `144(%rsp)`; memory changed only in the frame,
 no byte unmapped; the direction flag clear. -/
-structure At69 [Host] (m d : MachineData) : Prop where
+structure At69 [Kraken.Labels] (m d : MachineData) : Prop where
   rsp : rspOf d = rspOf m - BitVec.ofNat 64 hF.P
   df : d.df = false
   kept : Kept m.dmem d.dmem

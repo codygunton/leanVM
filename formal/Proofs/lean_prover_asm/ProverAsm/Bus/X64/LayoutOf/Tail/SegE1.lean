@@ -253,7 +253,7 @@ theorem first_words {env : Env} (h5 : (env.vars 75).toNat ≤ 30) (hq : ∀ x �
       rw [BitVec.add_comm, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega), h75]
 
 /-- **The block of the first six sizes, to the loop's head.** -/
-theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP : Keeps 42 bl P)
+theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
     (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hka : ∀ i < 6, kaT rows i ≤ 30)
     (hlm : (reg m0 .rdx).toNat = lm) (hlb : (reg m0 .rsi).toNat = lb)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e587 (.lit 6)) (fun _ ↦ hT ++ [(g 91, 104 * (g 90).toNat)] ++ bl)
@@ -261,24 +261,22 @@ theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ p g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 0)
       (fun _ ↦ hdB hT (g 91) (g 90).toNat p 6 bl) (fun g' d ↦ HdE rows lb lm P hT (g 91) (g 90).toNat p 6 0 g' d ∧
         g' 123 = off (g 91) (104 * 0)) g' st1) ∨ Stp st1) st := by
-  refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e592
+  refine Eventually.bind (p := fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e592
     (fun g' ↦ mal (g' 125) 48 ++ (hT ++ [(g 91, 104 * (g 90).toNat)] ++ bl)) (fun g' d ↦ (P g' d ∧ TabP hT g' d ∧
-      g' 90 = g 90 ∧ g' 91 = g 91) ∧ ((g' 125 = 0 → Host.refuses) ∧ (g' 125 ≠ 0 → Al8 (g' 125)))) g' st1) ?_
-    fun st1 ⟨g1, hB⟩ ↦ ?_
+      g' 90 = g 90 ∧ g' 91 = g 91) ∧ (g' 125 ≠ 0 ∧ Al8 (g' 125))) g' st1) ∨ Stp st1) ?_ fun st1 h ↦
+        h.elim (fun ⟨g1, hB⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   · refine At2.walk e.hp hA (cuts := []) (jt := J) (shape1 uB) ⟨rfl, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
     obtain ⟨hm, hpc⟩ := holds_get hh
     obtain ⟨k1, k2⟩ := bAnd vB
-    refine AtO.alloc (j := 125) (sz := 48) e.ok hA hm hpc hmal e.hS k1 k2 ?_ (by decide) (fun d2 ↦ rfl)
+    refine AtO.allocAt (B := e592) (j := 125) (sz := 48) e.ok hA hm hpc e.mal (by decide) (by decide : 184 ≤ 912) e.hS k1 k2 ?_ (by decide) (fun d2 ↦ rfl)
       fun d2 d ha hq ↦ ⟨⟨hP g _ d d (fun j _ hj ↦ gC_low (by decide) hj) (fun _ _ ↦ rfl) hq.1, hq.2, rfl, rfl⟩, ha⟩
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (regs_get yB (q := (.rdi, .lit 48)) (by simp))]
     rfl
   have hB := hB.cst
-  obtain ⟨⟨-, -, e90, e91⟩, -⟩ := hB.facts
+  obtain ⟨⟨-, -, e90, e91⟩, hnz, -⟩ := hB.facts
   refine At2.walk e.hp hB (cuts := [594]) (jt := J) (shape2 uC) ⟨rfl, trivial, trivial⟩ ⟨fun st2 hh ↦ ?_,
     fun st2 hh ↦ ?_, trivial⟩
-  · obtain ⟨hm, hpc⟩ := holds_get hh
-    exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inl rfl)
-      ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1 ((null_test (.var 125) hh.2.1.1).mpr rfl)))))
+  · exact (hnz ((null_test (.var 125) hh.2.1.1).mpr rfl)).elim
   have hne : g1 125 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 125) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   have hbl : mal (g1 125) 48 ++ (hT ++ [(g 91, 104 * (g 90).toNat)] ++ bl) =
@@ -290,7 +288,7 @@ theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
   swap
   · obtain ⟨⟨h1, h2, -⟩, h3⟩ := H.box _ fun _ _ _ ↦ rfl
     obtain ⟨-, hw, -⟩ := H.apart.2.2 _ (H.block (b := (g1 125, 48)) (by simp))
-    refine ⟨⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun d hd ↦ ⟨gOf_nil, _, ⟨h1, h2⟩, h3.2 hne, hd⟩⟩
+    refine ⟨⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun d hd ↦ ⟨gOf_nil, _, ⟨h1, h2⟩, h3.2, hd⟩⟩
     obtain rfl := List.mem_singleton.mp hr
     exact ⟨Nat.succ_pos 47, hw, fun a ha ↦ ⟨_, by simp, ha⟩⟩
   rw [gOf_nil] at hC

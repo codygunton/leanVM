@@ -352,9 +352,9 @@ theorem randomStateSpec_false {B S : Nat} (h : 848 ≤ S) (h' : S ≤ 130160) : 
   obtain ⟨_, hq⟩ := panic3
   obtain ⟨t1, t2⟩ := tls3 B 0
   obtain ⟨h1, h2, h3, h4, h5⟩ := state_pre (B := B) h'
-  refine ProverX64V3Clmul.Shim.StartK.not_randomStateSpec hp hl hn hd ho t1 t2 (by omega) h h1 h2 h3 h4 h5 ?_ ?_ <;> rw [state_ret]
-  · exact fun st hs ↦ unwrap_never hu hq (fun i _ ↦ out_ne _) (out_ne _) hs
-  · refine fun st hs ↦ never (J := fun s ↦ s.pc = Int64.ofBitVec (BitVec.allOnes 64)) (fun s hs P hP ↦ ⟨s, hs, out_stays (by rw [hs]; exact out_none) hP⟩) (fun s hs e ↦ ?_) hs
+  refine ProverX64V3Clmul.Shim.StartK.not_randomStateSpec (fun _ h ↦ False.elim h) hp hl hn hd ho t1 t2 (by omega) h h1 h2 h3 h4 h5 rfl ?_ ?_ <;> rw [state_ret]
+  · exact fun st hb hs ↦ unwrap_never hu hq (fun i _ ↦ out_ne _) (out_ne _) (fun h ↦ False.elim h) hb hs
+  · refine fun st hb hs ↦ never (J := fun s ↦ s.pc = Int64.ofBitVec (BitVec.allOnes 64)) (fun s hs P hP ↦ ⟨s, hs, out_stays (by rw [hs]; exact out_none) (hP.resolve_left fun h ↦ False.elim h.1).2⟩) (fun s hs e ↦ ?_) hb hs
     exact out_ne _ ((hs.symm.trans e).trans (hu.label (j := 0) (l := unwrapFailedLabel) (by decide +kernel)))
 
 /-- **At the stack of `start`'s call** in the first call of `Witness/FirstEntry.lean`. -/

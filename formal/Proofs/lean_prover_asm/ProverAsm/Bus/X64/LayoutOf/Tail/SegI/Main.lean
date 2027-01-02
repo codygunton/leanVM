@@ -31,7 +31,7 @@ open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Layout ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.LayoutOf.Body (Al8 Blk Eff blks Same mal mal_ne null_test inRegions_one
-  inRegions_nil inRegions_append inRegions_perm off_off allocStop_of live_apart)
+  inRegions_nil inRegions_append inRegions_perm off_off live_apart)
 open ProverAsm.Bus.X64.LayoutOf.Fn ProverAsm.Bus.X64.LayoutOf.Tail
 open ProverAsm.Bus.X64.LayoutOf.Tail.Tree
 open ProverAsm.Bus.X64 (bytes_of_usizeAt usizeAt_of_bytes byteOf_ofNat)
@@ -480,7 +480,7 @@ def valI (kap : List Nat) (j : Nat) : BitVec 64 :=
   if j < 400 then BitVec.ofNat 64 (kvOf kap (j - 200)).2 else BitVec.ofNat 64 (kap.getD (j - 400) 0)
 
 /-- **1479 to 1840.** -/
-theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI Stp rt S σ0 m0 k := by
+theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) : SegI Stp rt S σ0 m0 k := by
   intro kap bl P hk hP g st hA
   -- the ghosts of the values
   have hfr : ∀ j ∈ gsI, 18 ≤ j ∧ (∀ p ∈ c1479.rs, p.1 ≠ j) ∧ stFree (some j) c1479.S = true := fun j hj ↦ by
@@ -500,10 +500,9 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
         ite_eq_right (by omega), Nat.add_sub_cancel_left]
   obtain ⟨-, σ1, H1⟩ := hB.p
   -- the block of the placements
-  refine Eventually.bind (p := fun st1 ↦ ∃ g1, AtO (lz rt S σ0 m0) k 8 [1] a0
-    (fun g1 ↦ mal (g1 97) 5040 ++ B1479 bl g) (fun g1 d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧
-      ((g1 97 = 0 → Host.refuses) ∧ (g1 97 ≠ 0 → Al8 (g1 97))) ∧
-      P1479 P kap g d) g1 st1) ?_ fun st1 ⟨g1, hC⟩ ↦ ?_
+  refine Eventually.bind (p := fun st1 ↦ (∃ g1, AtO (lz rt S σ0 m0) k 8 [1] a0
+    (fun g1 ↦ mal (g1 97) 5040 ++ B1479 bl g) (fun g1 d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ (g1 97 ≠ 0 ∧ Al8 (g1 97)) ∧
+      P1479 P kap g d) g1 st1) ∨ Stp st1) ?_ fun st1 h ↦ h.elim (fun ⟨g1, hC⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   · have hck := ckMal
     unfold toMal at hck
     split at hck
@@ -521,7 +520,7 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
       unfold gC
       rw [List.find?_cons_of_neg (by simpa only [beq_iff_eq] using fun h : 97 = i ↦ hi h.symm), List.find?_nil]
       rfl
-    refine AtO.alloc (B := a0) (j := 97) (sz := 5040) e.ok hB hm hpc hmal e.hS ok ck ?_ (by decide) (fun d2 ↦ rfl)
+    refine AtO.allocAt (B := a0) (j := 97) (sz := 5040) e.ok hB hm hpc e.mal (by decide) (by decide : 184 ≤ 912) e.hS ok ck ?_ (by decide) (fun d2 ↦ rfl)
       fun d2 d ha hq ↦ ⟨hgi d2, ha, hq⟩
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     rfl
@@ -533,15 +532,13 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
   rename_i lv hw
   have hck := List.all_eq_true.mp hck
   refine Eventually.bind (p := fun st2 ↦ (g1 97 ≠ 0 ∧ AtO (lz rt S σ0 m0) k 8 [1] a1
-    (fun _ ↦ (g1 97, 5040) :: B1479 bl g) (fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧
-      ((g1 97 = 0 → Host.refuses) ∧ (g1 97 ≠ 0 → Al8 (g1 97))) ∧
+    (fun _ ↦ (g1 97, 5040) :: B1479 bl g) (fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ (g1 97 ≠ 0 ∧ Al8 (g1 97)) ∧
       P1479 P kap g d) g1 st2) ∨ Stp st2) ?_
       fun st2 h ↦ h.elim (fun ⟨hne, hD⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   · refine At2.walk e.hp hC (cuts := [1507]) (jt := jI) hw (allOf_of_forall fun lf hl ↦ ?_)
       (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold newI at h <;> split at h
     · rename_i e'
-      rw [Bool.and_eq_true] at h
-      obtain ⟨-, rfl, -⟩ := of_decide_eq_true h.1
+      obtain ⟨-, rfl, -⟩ := of_decide_eq_true (bAnd h).1
       rw [e']
       rfl
     · rename_i e'
@@ -549,14 +546,9 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
       trivial
     · cases h
     · rename_i e'
-      rw [Bool.and_eq_true] at h
-      obtain ⟨hl', hcd⟩ := h
-      obtain ⟨hl', -, hr⟩ := of_decide_eq_true hl'
-      obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp hcd
+      obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp (bAnd h).2
       obtain rfl := of_decide_eq_true hc2
-      rw [e'] at hpc
-      exact .done _ (.inr (e.stop _ (allocStop_of hm hpc (.inr ⟨hl', hr⟩)
-        ((hC.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1.1 ((null_test (.var 97) (mem_of_allOf hcs hc1)).mpr rfl)))))
+      exact (hC.cst.facts.2.1.1 ((null_test (.var 97) (mem_of_allOf hcs hc1)).mpr rfl)).elim
     · rename_i i e'
       rw [e'] at hpc
       simp only [Bool.and_eq_true, decide_eq_true_eq, eF] at h
@@ -565,8 +557,7 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
       obtain rfl := of_decide_eq_true hc2
       have hne : g1 97 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 97) (mem_of_allOf hcs hc1)).mp h)
       refine .done _ (.inl ⟨hne, AtO.edge (B := a1) (σs := []) (bl' := fun _ ↦ (g1 97, 5040) :: B1479 bl g)
-        (P' := fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ ((g1 97 = 0 → Host.refuses) ∧ (g1 97 ≠ 0 → Al8 (g1 97))) ∧
-          P1479 P kap g d) e.ok hC hm hpc
+        (P' := fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ (g1 97 ≠ 0 ∧ Al8 (g1 97)) ∧ P1479 P kap g d) e.ok hC hm hpc
           (edgeOk2_of_edgeOkF ok) ck fun σ' H ↦ ?_⟩)
       rw [mal_ne hne] at H
       exact H
@@ -730,7 +721,7 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
         have hk1 : KapP kap g1 st2.data.dmem := ⟨hK, by rw [hg 91 (by decide) (by decide)]; exact h210, by
           rw [hg 90 (by decide) (by decide)]; exact hk0.2.2⟩
         exact ⟨p1, kapP_agr hk1 hk.1 (List.mem_append_right _ (.head _)) hd2, p2,
-          tree_agr hT (fun b hb ↦ List.mem_append_left _ hb) hd2, plP_agr ⟨hal.2 hne, h4.pl⟩ (.head _) hd⟩
+          tree_agr hT (fun b hb ↦ List.mem_append_left _ hb) hd2, plP_agr ⟨hal.2, h4.pl⟩ (.head _) hd⟩
   rw [hs] at h9
   obtain ⟨hw9, σ9, H9⟩ := h9.p
   exact .done _ (.inl ⟨g1, h9.pc, h9.fixed, h9.wf, h9.m, h9.kept, h9.frame, h9.outer, h9.born, hw9, σ9, H9⟩)

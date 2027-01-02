@@ -133,7 +133,7 @@ theorem Good.thaw (hA : At E S σ0 ps xs m0) (hg : Good E S σ0 m0 d) {q : BitVe
 /-- **The run with the invariant takes the steps in the view.** -/
 theorem At.takes (hA : At E S σ0 ps xs m0) : @TakesV _ hA.view (Run E S σ0 m0) :=
   letI := hA.view
-  ⟨fun _ _ h hg ↦ by
+  ⟨fun _ _ h ↦ .single fun hg ↦ by
     have hk := step1_kept (Kraken.Effects.AllAcc.all h)
     have h2 := step1Acc_iff.mpr (allIn_and (step1Acc_iff.mp (step1Acc_frame h)) hk)
     refine hA.ok.run _ _ (.step _ _ (Kraken.Effects.AllAcc.mono (fun _ ↦ hg.rd hA) (fun q hq ↦ ?_) h2) fun s' ⟨⟨hp, hs⟩, hk⟩ ↦
@@ -208,7 +208,7 @@ theorem formatInner_E (hp : FmtPlaced) (hE : E.Ok) (hS : E.rt.budget + 400 ≤ S
     have _ := hA.takes
     refine (Run.out (formatInner_specV hp hA.lib hS hS' m0 ⟨hpre, fun _ h ↦ h, fun _ h ↦ .inr h, fun _ h ↦ h, fun r hr i hi ↦
       hin.rd r hr _ (inRange_add hi)⟩) ?_).monoR fun st h ↦
-        h.imp_right fun h ↦ hsh.elim (fun hs ↦ hs st h.1) fun hs ↦ hE.stop st h.1 (abort_of_alloc (h.2 hs))
+        h.imp_right fun h ↦ hsh.elim (fun hs ↦ hs st h.1) fun hs ↦ hE.stop st h.1 ⟨abort_of_alloc (h.2 hs), (h.2 hs).2⟩
     exact ⟨SameOutside.refl _ _, hmap, σ0, hrt.2.1, hrt.2.2.1, fun _ ↦ .inl, fun _ hb ↦ hb⟩
 
 /-- **`format_inner` on `ExecError::new`'s template under the run `E`.** -/

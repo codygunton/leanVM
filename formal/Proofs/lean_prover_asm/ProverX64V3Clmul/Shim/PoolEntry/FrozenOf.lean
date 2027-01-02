@@ -404,9 +404,9 @@ theorem not_p05 (h1 : BodiesPlaced (RuntimeBodies ++ FillBodies)) (h2 : RuntimeC
     (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = off) (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : PoolPlacement σ T p wp cell sc m.dmem)
     (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height) (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length)
     (he : ProverAsm.Statement.Commit.off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel) (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0)
-    {t : Nat → MachineState} (hr : ProverX64V3Clmul.DispKit.Trace t) (h0 : t 0 = ⟨m, Kraken.label! v.fill⟩) (hs : ∀ n, ¬ AtStop (t n)) : ¬ P05 rt S Sw tb cell off := fun h ↦ by
+    {t : Nat → MachineState} (hr : ProverX64V3Clmul.DispKit.Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h0 : t 0 = ⟨m, Kraken.label! v.fill⟩) (hs : ∀ n, ¬ AtStop (t n)) : ¬ P05 rt S Sw tb cell off := fun h ↦ by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, h, -⟩ := h hS hcell hoff h2
-  obtain ⟨n, -, hn⟩ := (h Sf Sd h1 h2 h3 h4 h5 h6 h7 v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP⟩).along_trace hr h0
+  obtain ⟨n, -, hn⟩ := (h Sf Sd h1 h2 h3 h4 h5 h6 h7 v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP⟩).along_trace hr hbase h0
   exact hn.elim (fun ⟨_, _, _, _, _, _, hit, _, _, hw⟩ ↦ hne (ProverX64V3Clmul.Shim.PoolEntry.inTask_column (hw i hi hh) hj he hit)) (hs n)
 
 end

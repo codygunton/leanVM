@@ -138,7 +138,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
-    (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hst : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem)
     -- What the caller does after each error return at the place `f`.
@@ -167,7 +167,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
           ⟨D, q, a1, fun L' g ↦ ⟨a3, a4 L' g⟩⟩
       obtain ⟨P, ebl, kbl, σO, HO, hP, h23, hgo⟩ := h.2.choose_spec.2.1
       exact .published hser (met_le h fun _ _ h ↦ h.2) (fun i hi ↦ clean i (hi.trans hn)) hP ⟨σO, HO, h23⟩
-        (after_23 hP.1 hl hm hke hkp L E B hv hρ hr A hb hser ⟨σO, HO, h23⟩ hgo (fun h ↦ (hcell h).imp fun _ h ↦ ⟨(Nat.add_le_add_left hn c).trans h.1, h.2⟩) hrd hrep (next17 hser) (next18 hser) start)
+        (after_23 hP.1 hl hm hke hkp L E B hv hρ hr hbase A hb hser ⟨σO, HO, h23⟩ hgo (fun h ↦ (hcell h).imp fun _ h ↦ ⟨(Nat.add_le_add_left hn c).trans h.1, h.2⟩) hrd hrep (next17 hser) (next18 hser) start)
     cases R.halts hser true with
     | whole chain clean => exact whole true chain clean nofun
     | stopped late =>
@@ -186,7 +186,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
     have b2 := B.once
     have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
     obtain ⟨_, hkx⟩ := (runCode hl hm hke).executeWith
-    obtain ⟨f, hcf, h⟩ := (publish_fault hkp hkx A hst (once_fault (Sc := Sc) (Block := Block) hfit hl hm B hge h1 h2 h3 hv A.made hst hld hNf (.inr ⟨hlarge, rfl⟩)) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).along_trace hr hc
+    obtain ⟨f, hcf, h⟩ := (publish_fault hkp hkx A hst (once_fault (Sc := Sc) (Block := Block) hfit hl hm B hge h1 h2 h3 hv A.made hst hld hNf (.inr ⟨hlarge, rfl⟩)) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by omega) (by omega)).along_trace hr hbase hc
     have listed : ∀ {i}, c ≤ i → ListedStop (OrOff Ef r) (OrOff Ep r) b tb off (r i) ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r i) → ListedStop Ef Ep b tb off (r i) := fun {i} hi h ↦ (h.resolve_right fun h ↦ h (hs i hi)).imp_right (setupStop_on_run ⟨i, rfl⟩)
     -- the first of the returns and of the listed stops
     obtain ⟨g, hcg, -, hg, hmin⟩ := first_from (T := fun i ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program ⟨0, .outOfMemory⟩ m (r i) ∨ ListedStop Ef Ep b tb off (r i)) hcf (h.imp_right (listed hcf))
@@ -204,7 +204,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
         let ⟨D, q, a1, _, a3, a4⟩ := h.cut
         ⟨D, q, a1, fun L' g ↦ ⟨a3, a4 L' g⟩⟩
       obtain ⟨hpc, hgo⟩ := h.2.choose_spec.2.1
-      obtain ⟨g, hng, back⟩ := hgo.along_trace hr rfl
+      obtain ⟨g, hng, back⟩ := hgo.along_trace hr hbase rfl
       rcases first_of (T := fun i ↦ ListedStop Ef Ep b tb off (r i)) (Q := fun i ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m (r i)) hng ⟨back.1, back.2.1, back.2.2.weaken fun h ↦ ExecVocab.topoIf_base h⟩ with ⟨f, hnf, hfg, ret, first⟩ | ⟨l, l1, l2, l3, l4⟩
       · refine .failed hx hrun hal hex (met_le h fun _ _ h ↦ h.2) (fun i hi ↦ clean i (hi.trans hn)) hpc hnf ret first ?_ (nextF hx hal hex ret)
         cases tpr with
@@ -235,7 +235,7 @@ theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
-    (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hst : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem)
     -- What the caller does after each error return at the place `f`.
@@ -250,7 +250,7 @@ theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c :=
-  call_path_on hfit hN hNf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start
+  call_path_on hfit hN hNf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hbase hc hs A hst hld hb next17 next18 nextF hrep start
 
 end
 

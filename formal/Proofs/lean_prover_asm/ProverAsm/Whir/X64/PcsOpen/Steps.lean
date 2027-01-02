@@ -505,7 +505,7 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
   have hblkB : ∀ j < 8 * c, HeapBase σ0 m0 old (v + BitVec.ofNat 64 j) := fun j hj => h.base _ hv _ (inRange_lt hj)
   have hstS := stOk hE ho
   refine call_step hE hS hA hm hpc (hgrow τ ⟨BitVec.ofNat 64 c, v⟩)
-    ⟨ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact hv63, ?_, ⟨?_, ?_⟩, ?_, ?_⟩ hi hok hck
+    ⟨ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf, hrt, hraw, by show 8 * (BitVec.ofNat 64 c).toNat < _; rw [hcn]; exact Nat.lt_trans hv63 (by decide), ?_, ⟨?_, ?_⟩, ?_, ?_⟩ hi hok hck
     (Rc := fun q => τ.own q ∨ scratch st1.data Sg q ∨ InRange v (8 * c) q ∨ (st1.data.dmem.get? q).isNone)
     fun d2 hq => ?_
   · rw [hblk]

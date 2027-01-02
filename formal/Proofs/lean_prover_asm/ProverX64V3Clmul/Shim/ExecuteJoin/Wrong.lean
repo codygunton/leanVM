@@ -230,7 +230,7 @@ theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (
   obtain ⟨k, hk⟩ := mount_in
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm⟩ := written_call 1 0 0 0 0
+  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 0 0 0 0
   obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 8)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
@@ -311,7 +311,7 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     by_cases h : some (0 : UInt8) = (wrote (FirstCall.dX Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) (executionWords ex).length 0).get? 0x28000020#64
     · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
     · exact ⟨0, h⟩
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm⟩ := written_call 3 v 0 0 (executionWords ex).length
+  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 v 0 0 (executionWords ex).length
   obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 7)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
@@ -419,7 +419,7 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
   have t1 := placed_get hs (j := 1) rfl
   have t2 := placed_get hs (j := 2) rfl
   have hl : Kraken.label! "syscall" = Host.addrOf s := hs.label (j := 0) rfl
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
+  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
   obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 319)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he
@@ -490,7 +490,7 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
   have d4 := placed_get hk (j := 14) rfl
   have d5 := placed_get hk (j := 15) rfl
   obtain ⟨ex, hex, n0, hn⟩ := short_result
-  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm⟩ := written_call 3 0 0 0 (executionWords ex).length
+  obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 0 0 0 (executionWords ex).length
   obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ h.elim) ⟨m, Host.addrOf (k + 14)⟩
   obtain ⟨e, he⟩ := c7 r hr
   rw [← hret] at he

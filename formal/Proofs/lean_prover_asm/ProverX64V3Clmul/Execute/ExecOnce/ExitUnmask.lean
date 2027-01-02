@@ -84,20 +84,24 @@ theorem runsBy_unmask {R : MachineState → Prop} {s s' : MachineState} (h : Run
   | refl a => exact .refl a
   | step h1 h2 h3 _ ih =>
     obtain ⟨Q, hQ⟩ := h2
-    rcases step_mask hQ with ⟨-, -, hs⟩ | hs
-    · exact h3 (fun s ↦ RunsBy Host.exe R s _ → RunsBy Host.exe R _ _) (hs _ id) ih
-    · exact .step h1 ⟨Q, hs.2⟩ (fun Q' h' ↦ h3 Q' (stepOff.mask ⟨hs.1, h'⟩)) ih
+    rcases hQ with hL | ⟨hl, hQ⟩
+    · exact .step h1 ⟨Q, .inl hL⟩ (fun Q' h' ↦ h3 Q' (.inl (h'.resolve_right fun h ↦ h.1 hL.1))) ih
+    rcases step_mask_raw hQ with ⟨-, -, hs⟩ | hs
+    · exact h3 (fun s ↦ RunsBy Host.exe R s _ → RunsBy Host.exe R _ _) (.inr ⟨hl, hs _ id⟩) ih
+    · exact .step h1 ⟨Q, .inr ⟨hl, hs.2⟩⟩ (fun Q' h' ↦ h3 Q' (.inr ⟨hl, mask_step1 ⟨hs.1, (h'.resolve_left fun h ↦ hl h.1).2⟩⟩)) ih
 
-private theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
+theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
   induction h with
   | refl a => exact .refl a
   | step h2 h3 _ ih =>
     obtain ⟨Q, hQ⟩ := h2
-    rcases step_mask hQ with ⟨-, -, hs⟩ | hs
-    · exact h3 (fun s ↦ Reaches s _ → Reaches _ _) (hs _ id) ih
-    · exact .step ⟨Q, hs.2⟩ (fun Q' h' ↦ h3 Q' (stepOff.mask ⟨hs.1, h'⟩)) ih
+    rcases hQ with hL | ⟨hl, hQ⟩
+    · exact .step ⟨Q, .inl hL⟩ (fun Q' h' ↦ h3 Q' (.inl (h'.resolve_right fun h ↦ h.1 hL.1))) ih
+    rcases step_mask_raw hQ with ⟨-, -, hs⟩ | hs
+    · exact h3 (fun s ↦ Reaches s _ → Reaches _ _) (.inr ⟨hl, hs _ id⟩) ih
+    · exact .step ⟨Q, .inr ⟨hl, hs.2⟩⟩ (fun Q' h' ↦ h3 Q' (.inr ⟨hl, mask_step1 ⟨hs.1, (h'.resolve_left fun h ↦ hl h.1).2⟩⟩)) ih
 
-private theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h : @CallsAt (H.mask N) s l e c) : CallsAt s l e c := by
+theorem callsAt_unmask {s c : MachineState} {l : Label} {e : Int64} (h : @CallsAt (H.mask N) s l e c) : CallsAt s l e c := by
   obtain ⟨h1, h2, h3⟩ := h
   rw [mask_inst] at h2
   exact ⟨reaches_unmask h1, h2, h3⟩
@@ -142,7 +146,7 @@ theorem poolInitEnd_unmask {s s' : MachineState} (h : @PoolInitEnd (H.mask N) s 
 theorem eventually_of_off {M : Nat → Prop} {P : MachineState → Prop} {s : MachineState} (h : Eventually (stepOff M) P s) : Eventually (step1 Host.exe) P s := by
   induction h with
   | done s h => exact .done s h
-  | step s mid hs _ ih => exact .step s mid hs.2 ih
+  | step s mid hs _ ih => exact .step s mid (fun hb ↦ (hs hb).imp id fun h ↦ ⟨h.1, h.2.2⟩) ih
 
 private theorem errnoFrom_unmask {m : MachineData} {e : BitVec 64} (h : @ErrnoFrom (H.mask N) m e) : ErrnoFrom m e := by
   unfold ErrnoFrom at h
@@ -158,7 +162,7 @@ theorem label_unmask {N : Nat → Prop} [DecidablePred N] {k : Nat} {l : Label} 
   rw [hd, Kraken.Directive.isLabel_iff.1 h1.symm]
 
 /-- **An end of `TOPOLOGY`'s setup at the host with data at `Bad`** is one at the first host, or an execution from there may come to `Bad`. -/
-theorem topologyEnd_unmask {Bad : Int64 → Prop} {Stp Stp' : MachineState → Prop} (hS : ∀ st, Stp st → Stp' st) {st : MachineState} (h : @TopologyInitEnd (H.mask (AtBad Bad)) Stp st) :
+theorem topologyEnd_unmask {Bad : Int64 → Prop} (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) {Stp Stp' : MachineState → Prop} (hS : ∀ st, Stp st → Stp' st) {st : MachineState} (h : @TopologyInitEnd (H.mask (AtBad Bad)) Stp st) :
     TopologyInitEnd Stp' st ∨ RequestIn Bad st := by
   have addr : ∀ n, @Host.addrOf (H.mask (AtBad Bad)) n = Host.addrOf n := fun n ↦ mask_addrOf n
   cases h with
@@ -166,7 +170,7 @@ theorem topologyEnd_unmask {Bad : Int64 → Prop} {Stp Stp' : MachineState → P
   | request h =>
     obtain ⟨l, hl, hpc, hk, t, ht, h0, h⟩ := h
     rw [mask_inst] at hpc
-    rcases Trace.of_exit ht with ⟨-, ht'⟩ | ⟨n, u, hn, -, hu, e, hs⟩
+    rcases Trace.of_exit hL hlv ht with ⟨-, ht'⟩ | ⟨n, u, hn, -, hu, e, hs⟩
     · exact .inl (.request ⟨l, hl, hpc, hk, t, ht', h0, h.imp_right fun ⟨e, he, h⟩ ↦ ⟨e, errnoFrom_unmask he, h⟩⟩)
     · refine .inr ⟨.inr ⟨l, hl, hpc⟩, u, hu, (e 0 (Nat.zero_le _)).trans h0, n, by rw [e n (Nat.le_refl _)]; exact hn, ?_⟩
       rcases h with h | ⟨_, _, h⟩
@@ -178,7 +182,7 @@ theorem topologyEnd_unmask {Bad : Int64 → Prop} {Stp Stp' : MachineState → P
     rw [mask_inst] at h hr
     have code : Host.prog[k]? = some (.label Topo.findMountLabel) := label_unmask code
     simp only [addr] at hr
-    rcases Trace.of_exit ht with ⟨-, ht'⟩ | ⟨n, u, hn, -, hu, e, hs⟩
+    rcases Trace.of_exit hL hlv ht with ⟨-, ht'⟩ | ⟨n, u, hn, -, hu, e, hs⟩
     · exact .inl (.mounts h code t ht' h0 hr)
     · obtain ⟨j, hj, hb, -⟩ := hr n
       rw [hs j hj, ← e n (Nat.le_refl _)] at hb

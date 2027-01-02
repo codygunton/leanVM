@@ -324,10 +324,10 @@ theorem whir_prologue (hp : Placed code k) (hst : StackOk st.data (7824 + S)) (h
     omega
 
 /-- The place where the prologue ends, in an execution. -/
-private theorem prologue_end (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel) (hst : StackOk (t i).data (7824 + S)) :
+private theorem prologue_end (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel) (hst : StackOk (t i).data (7824 + S)) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ rspOf (t p).data = rspOf (t i).data - BitVec.ofNat 64 7816 ∧ (t p).data.df = (t i).data.df ∧
       Kept (t i).data.dmem (t p).data.dmem ∧ SameOutside (t i).data.dmem (t p).data.dmem (whirStack S (t i).data) :=
-  (whir_prologue hp hst hpc).along_trace ht rfl
+  (whir_prologue hp hst hpc).along_trace ht hbase rfl
 
 omit [Host] in
 /-- The frame at `4636`, from RSP `7816` below the entry's and the stack mapped. -/
@@ -347,14 +347,14 @@ private theorem frame_of_stack {m m0 : MachineData} (hst : StackOk m0 (7824 + S)
     omega
 
 /-- **The frame at each place of the function's own run**, from the entry: RSP is `7816` below the entry's and a multiple of 16, the direction flag is clear, and the stack is mapped and not the runtime's. `p` is the end of the prologue. -/
-theorem whir_frame_from_entry (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel) (hdf : (t i).data.df = false)
+theorem whir_frame_from_entry (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel) (hdf : (t i).data.df = false)
     (hal : (rspOf (t i).data).toNat % 16 = 8) (hst : StackOk (t i).data (7824 + S)) (hown : ∀ q, scratchRet (t i).data (7824 + S) q → ¬ σ₀.own q) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧
       ∀ {St : RtState → MachineData → MachineData → Prop} {Ca : RtState → RtState → MachineData → MachineData → Prop} {n : Nat} {σ : RtState},
         (∀ σ σ' m m', Ca σ σ' m m' → CallKeeps (whirStack S (t i).data) σ σ' m m') → OwnRun code k WhirBody St Ca t p σ₀ n σ →
         rspOf (t n).data = rspOf (t i).data - BitVec.ofNat 64 7816 ∧ (t n).data.df = false ∧ (∀ q, whirStack S (t i).data q → ((t n).data.dmem.get? q).isSome ∧ ¬ σ.own q) ∧
           Frame (t n).data 2880 ∧ (rspOf (t n).data + BitVec.ofNat 64 2864) &&& BitVec.ofNat 64 15 = 0 := by
-  obtain ⟨p, h1, h2, h3, h4, h5, -⟩ := prologue_end hp ht hpc hst
+  obtain ⟨p, h1, h2, h3, h4, h5, -⟩ := prologue_end hp ht hbase hpc hst
   refine ⟨p, h1, h2, fun hCa h ↦ ?_⟩
   obtain ⟨h6, h7, h8⟩ := h.frame hp ht whirBody_flat hCa (h4.trans hdf) fun q hq ↦ ⟨h5 q (mapped_of_scratchRet hst hq), hown q hq⟩
   exact ⟨h6.trans h3, h7, h8, frame_of_stack hst hal (h6.trans h3) fun q hq ↦ (h8 q hq).1⟩
@@ -430,7 +430,7 @@ theorem whir_to_retained_call (hp : Placed code k) (hf : Frame st.data 2880) (hp
 /-- **The first site, from the function's entry.** In each execution `t` that is at the function's entry at the place `i`, there is a place `p`, the end of the prologue, such that from each place `n` at directive `4636` to which the
 function's own run comes from `p` (`WhirRun`), the machine comes to one of the exits, a stop in `standard`, the panic of a shift by `63`, or the call of `__rust_alloc_zeroed` with alignment `1` and its request. The premises on the frame, on
 RSP and of `StandardPre` are the entry's (`WhirEntry`). `hr10`: at `4636`, R10 is at least 2. -/
-theorem whir_site_shift_from_entry {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel)
+theorem whir_site_shift_from_entry {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel)
     (he : WhirEntry rt S σ₀ (t i).data) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ → (t n).pc = Host.addrOf (k + 4636) →
       2 ≤ (reg (t n).data .r10).toNat →
@@ -442,7 +442,7 @@ theorem whir_site_shift_from_entry {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1340" ∨
         ∃ m' : MachineData, ZeroedCall k 4888 m' st' ∧ zeroedWrapperRequestFirstAt st' (reg st'.data .rdi).toNat 1) (t n) := by
   have hst := he.rt.1
-  obtain ⟨p, h1, h2, h3, h4, h5, h6⟩ := prologue_end hp ht hpc hst
+  obtain ⟨p, h1, h2, h3, h4, h5, h6⟩ := prologue_end hp ht hbase hpc hst
   have hsn : (rspOf (t i).data - BitVec.ofNat 64 7816).toNat = (rspOf (t i).data).toNat - 7816 :=
     BitVec.toNat_sub_of_le (BitVec.le_def.2 (by have := hst.1; simp only [BitVec.toNat_ofNat]; omega))
   have hp0 : RunAt rt S σ₀ (t i).data (t p).data.dmem := he.runAt.write he h5 h6
@@ -504,7 +504,7 @@ with RSP as at `2496` and `standard`'s return (`StandardPost`) from the call's s
 `StandardPre` at the call is derived from the entry (`WhirEntry`), as `whir_site_shift_from_entry` does at `4654`.
 Open: the dimension RAX + R14 at `2496` between `1` and `63` (`hd1`, `hd63`), and the run (`WhirRun`) up to `2496`, which
 the function's proof has to give. -/
-theorem whir_retained_standard_cut {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t)
+theorem whir_retained_standard_cut {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf q (Kraken.label! standardLabel) (StandardPre rt S σ dim) (StandardPost rt S σ dim)) (hp : Placed code k) {t : Nat → MachineState} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     {i : Nat} (hpc : (t i).pc = Kraken.label! entryLabel) (he : WhirEntry rt S σ₀ (t i).data) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ →
       (t n).pc = Host.addrOf (k + 2496) →
@@ -514,7 +514,7 @@ theorem whir_retained_standard_cut {q : Prop} (hspec : ∀ σ dim, SpecOrAllocIf
         reg m1 .rdi = rspOf (t n).data + BitVec.ofNat 64 1504 ∧
         StandardPost rt S σ (reg (t n).data .rax + reg (t n).data .r14).toNat m1 st'.data) (t n) := by
   have hst := he.rt.1
-  obtain ⟨p, h1, h2, h3, h4, h5, h6⟩ := prologue_end hp ht hpc hst
+  obtain ⟨p, h1, h2, h3, h4, h5, h6⟩ := prologue_end hp ht hbase hpc hst
   have hsn : (rspOf (t i).data - BitVec.ofNat 64 7816).toNat = (rspOf (t i).data).toNat - 7816 :=
     BitVec.toNat_sub_of_le (BitVec.le_def.2 (by have := hst.1; simp only [BitVec.toNat_ofNat]; omega))
   have hp0 : RunAt rt S σ₀ (t i).data (t p).data.dmem := he.runAt.write he h5 h6

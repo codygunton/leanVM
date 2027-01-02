@@ -11,8 +11,8 @@ public import ProverX64V3Clmul.Mle.MleEval.Task.PathC
 /-!
 # `mle_eval`'s contract on any thread (x86-64)
 
-- `task_run`: from `MleEvalTaskPre`, `mle_eval` ends as `TGoal`, for every runtime, from the allocator's
-  contracts and the placed code of the functions it runs.
+- `task_fn`: from `MleEvalTaskPre`, `mle_eval` ends as `TGoal` in any run that gives it the allocator's contracts
+  (`RunCfg.Heap`) and its bytes (`TaskIn`), from the placed code of the functions it runs. `task_run`: on the machine.
 - `mleEvalTask_spec`: `MleEvalTaskSpec`. The hole is left alone (`HoleKept`) because the run is one of
   `holeRt`, the runtime that owns the hole's unmapped bytes and keeps them unmapped: the allocator's
   contracts give theirs for it (`malloc_hole`, `posix_memalign_hole`, `free_hole`).
@@ -29,8 +29,8 @@ open ProverX64V3Clmul.Runtime (holeRt withHole not_own_withHole rtPre_withHole l
 open ProverX64V3Clmul.Mle.SerialRun
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalTaskPre MleEvalTaskPost MleEvalTaskSpec mleEvalLabel mleEvalRo
   mleEvalTables mem_mleEvalRo)
-open ProverX64V3Clmul.Mle.PackedEq (packed_serial_spec)
-open ProverX64V3Clmul.Mle.FoldLadder (fold_ladder_spec)
+open ProverX64V3Clmul.Mle.PackedEq (packed_serial_fn packedSites_exit)
+open ProverX64V3Clmul.Mle.FoldLadder (fold_ladder_fn)
 
 
 public section
@@ -90,22 +90,43 @@ end
 section
 variable [Host] {rt : Runtime} {S Sc : Nat} {ke kp kl kf kd : Nat}
 
+/-- **A run of `mle_eval` on any thread in the run `ρ`**: it returns (`TRet`), or is back from one of its allocations that failed. -/
+theorem task_fn {ρ : RunCfg} (G : ρ.Heap rt Sc) (hpe : Placed Field.MultilinearMleEval.code ke) (hpp : Placed Field.MultilinearPackedEq.code kp)
+    (hpl : Placed Field.MultilinearFoldLadder.code kl) (hpf : Placed Field.MultilinearFillEqTable.code kf)
+    (hpd : Placed Field.MultilinearFillEqDoubling.code kd) (hS : taskStack Sc ≤ S) {σ : RtState}
+    {table : List K} {point : List E} {m0 : MachineData} (hpre : MleEvalTaskPre rt S σ table point m0)
+    (hg : TaskIn ρ S table.length point.length m0) :
+    Eventually ρ.tr (TGoal rt S σ table point m0 fun st ↦ ∃ s ∈ mleSites ke kp, FailAt ρ s st) ⟨m0, Kraken.label! mleEvalLabel⟩ := by
+  have hS' := hS
+  unfold taskStack at hS'
+  have hpre0 := hpre
+  obtain ⟨-, hal, hrt, -, hdx, hlen, -, hr8, hle, -⟩ := hpre0
+  have g := geo hrt.1 (by omega)
+  have hfold := fold_ladder_fn G hpl
+  have hF : ∀ s ∈ mleSites ke kp, ∀ st, FailAt ρ s st → ∃ s ∈ mleSites ke kp, FailAt ρ s st := fun s hs _ h ↦ ⟨s, hs, h⟩
+  exact head_task G.acc hpe (hg.frm G.acc g) g.st hal (by rw [hr8]; exact hle) (by rw [hdx, hlen, hr8])
+    (fun _ H h0 ↦ pathA_task G.acc hg hpe (by omega) hpre H h0)
+    (fun _ H h1 h2 ↦ pathB_task G hg hpe hfold hF (by omega) hpre H h1 h2)
+    fun _ H h3 ↦ pathC_task G hg hpe (packed_serial_fn G hpp hpf hpd) hfold hF hS hpre H h3
+
+/-- Each of `mle_eval`'s allocations that fails ends at `handle_error` with a layout. -/
+theorem mleSites_exit {s : LibSite} (hs : s ∈ mleSites ke kp) {st : MachineState} (he : s.exit st) : VecExit st := by
+  rcases List.mem_cons.mp hs with rfl | hs
+  · exact he
+  rcases List.mem_cons.mp hs with rfl | hs
+  · exact he
+  exact packedSites_exit hs he
+
 /-- **A run of `mle_eval` on any thread**, for every runtime with the allocator's contracts. -/
 theorem task_run (hpe : Placed Field.MultilinearMleEval.code ke) (hpp : Placed Field.MultilinearPackedEq.code kp)
     (hpl : Placed Field.MultilinearFoldLadder.code kl) (hpf : Placed Field.MultilinearFillEqTable.code kf)
     (hpd : Placed Field.MultilinearFillEqDoubling.code kd) (hmal : MallocSpec rt Sc)
     (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hS : taskStack Sc ≤ S) {σ : RtState}
     {table : List K} {point : List E} {m0 : MachineData} (hpre : MleEvalTaskPre rt S σ table point m0) :
-    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) ⟨m0, Kraken.label! mleEvalLabel⟩ := by
-  have hS' := hS
-  unfold taskStack at hS'
-  have hpre0 := hpre
-  obtain ⟨-, hal, hrt, -, hdx, hlen, -, hr8, hle, -⟩ := hpre0
-  have hfold := fold_ladder_spec hpl hfree
-  exact head_task hpe (geo hrt.1 (by omega)).st hal (by rw [hr8]; exact hle) (by rw [hdx, hlen, hr8])
-    (fun _ H h0 ↦ pathA_task hpe (by omega) hpre H h0)
-    (fun _ H h1 h2 ↦ pathB_task hpe hmal hfold (by omega) hpre H h1 h2)
-    fun _ H h3 ↦ pathC_task hpe (packed_serial_spec hpp hpf hpd hmal hpm hfree) hmal hfold hfree hS hpre H h3
+    Eventually (step1 Host.exe) (TGoal rt S σ table point m0 AtAllocFailure) ⟨m0, Kraken.label! mleEvalLabel⟩ :=
+  (task_fn (heap_seq hmal hpm hfree) hpe hpp hpl hpf hpd hS hpre
+    ⟨fun _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩, fun _ _ _ _ _ ↦ trivial⟩).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, hs, h⟩ ↦
+      h.seq.mono fun _ he ↦ .inr (mleSites_exit hs he).failure.1
 
 /-- **`mle_eval`'s contract on any thread** (`MleEvalTaskSpec`), from the placed code of the functions it runs and
 the allocator's contracts with `Sc` bytes of stack. -/
@@ -132,6 +153,7 @@ end
 
 end
 
+#guard_axioms ProverX64V3Clmul.Mle.MleEval.Task.task_fn
 #guard_axioms ProverX64V3Clmul.Mle.MleEval.Task.mleEvalTask_spec
 #guard_axioms ProverX64V3Clmul.Mle.MleEval.Task.mleEvalTask_spec_placed
 

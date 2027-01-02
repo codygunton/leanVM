@@ -29,6 +29,33 @@ set_option linter.unusedSectionVars false
 /-- The block of `n` bytes that an allocation returned: none for a null pointer. -/
 def mal (p : BitVec 64) (n : Nat) : List Blk := if p = 0 then [] else [(p, n)]
 
+/-- The return directives of the code's calls of `malloc`. -/
+def ownMallocs : List Nat := [14, 88, 113, 193, 234, 340, 527, 592, 636, 768, 1032, 1173, 1238, 1360, 1377, 1503]
+
+/-- The return directives of its calls of `calloc`. -/
+def ownCallocs : List Nat := [659]
+
+/-- The 192 bytes from RSP, of a caller's frame: data memory that the runtime does not own. So a call of the runtime keeps them mapped. -/
+def FrameOk [Kraken.Labels] (σ : RtState) (m : MachineData) : Prop :=
+  (rspOf m).toNat + 192 ≤ 2 ^ 64 ∧
+    ∀ i < 192, (m.dmem.get? (rspOf m + BitVec.ofNat 64 i)).isSome ∧ ¬ σ.own (rspOf m + BitVec.ofNat 64 i)
+
+/-- **`malloc`'s contract at the code's own calls**, for the code at `k`: the call returns with a block, or the run is in `Stp`.
+So a code that has this contract has no branch for a null pointer. -/
+def MallocAt [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecTo Stp (Kraken.label! "malloc")
+    (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ FrameOk σ m ∧
+      ∃ i ∈ ownMallocs, retOf m = Host.addrOf (k + i))
+    fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧
+      m'.df = false) ∧ reg m' .rax ≠ 0
+
+/-- **`calloc`'s contract at the code's own calls**, as `MallocAt`. -/
+def CallocAt [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecTo Stp (Kraken.label! "calloc")
+    (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ FrameOk σ m ∧
+      ∃ i ∈ ownCallocs, retOf m = Host.addrOf (k + i))
+    fun m m' ↦ (CallocPost rt S σ m m' ∧ m'.df = false) ∧ reg m' .rax ≠ 0
+
 /-- An address that is a multiple of `8`. -/
 def Al8 (p : BitVec 64) : Prop := p.toNat % 8 = 0
 
@@ -84,10 +111,24 @@ theorem frame_eff {σ2 : RtState} {d2 : MachineData}
       (InRegions []) st.data d2 :=
   (ProverX64V3Clmul.KeccakGkr.Frame.of_post hp).mono (fun _ h ↦ .inl h) fun _ h ↦ h.elim
 
-/-- **A call of `malloc` for `sz` bytes**, its result the ghost `j`: the block is null or new. -/
+/-- At a call of the body the frame is there. -/
+theorem Held.frameOk {bx pad : List Blk} {Q : DataMem → Prop} {d : MachineData} (C : Ctx rt S σ0 lb lm rows m0)
+    (H : Held rt S σ0 m0 bx pad Q σ d) (hsp : rspOf d = base m0) : FrameOk σ d := by
+  obtain ⟨h1, h2, h3, h4⟩ := C.stack
+  have hf : fsz = 912 := rfl
+  refine ⟨by rw [hsp, h4]; omega, fun i hi ↦ ?_⟩
+  have hn := (C.stack_byte (a := rspOf d + BitVec.ofNat 64 i) (by
+    rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff h1 h2, hsp, BitVec.toNat_add, h4, BitVec.toNat_ofNat]
+    omega)).2.1
+  refine ⟨?_, fun h ↦ hn (H.own h)⟩
+  by_contra hc
+  exact hn (H.none_now (by simpa using hc))
+
+/-- **A call of `malloc` for `sz` bytes**, its result the ghost `j`: the block is new. -/
 theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A bx P g st) {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i)) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i)) {Stp : MachineState → Prop} (hmal : MallocAt Stp k rt Sr)
+    (hi : B.i ∈ ownMallocs) (hSr : Sr + fsz ≤ S)
     {j sz : Nat} (hok : callOk2 σs [(.rax, j)] [] A B B.rs.length Sy lim [] [] = true)
     (hck : callCk nb A B σs [(.rax, j)] [] Sy lim [] = true) (hrdi : Sy.reg .rdi = some (.lit sz))
     (hsz : 8 ≤ sz) (hsz' : sz < 2 ^ 63)
@@ -95,16 +136,16 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
       blks nb B (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)).Perm (bx g ++ blks nb A g))
     (hin : ∀ d2, ∀ b ∈ bx g, b ∈ bx' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2))
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
-      ((g' j = 0 → Host.refuses) ∧ (g' j ≠ 0 → Al8 (g' j))) → P g d → P' g' d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtB k nb rt S σ0 m0 B (fun g ↦ mal (g j) sz ++ bx' g) P' g' st2) st1 :=
-        by
+      (g' j ≠ 0 ∧ Al8 (g' j)) → P g d → P' g' d) :
+    Eventually (step1 Host.exe)
+      (fun st2 ↦ (∃ g', AtB k nb rt S σ0 m0 B (fun g ↦ mal (g j) sz ++ bx' g) P' g' st2) ∨ Stp st2) st1 := by
   have hr1 : (reg st1.data .rdi).toNat = sz := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
     exact Nat.mod_eq_of_lt (by omega)
-  refine (AtB.call (Stp := fun _ ↦ False) C hA hm hpc (fun σ ↦ Spec.to (hmal σ)) hok hck hSr
-    (fun σ H hrt _ ↦ ⟨hrt, by omega, (by call_rule H.df)⟩) (bx' := fun g ↦ mal (g j) sz ++ bx' g) (P' := P')
-    fun σ d2 H hsp hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim
-  obtain ⟨⟨σ2, hpost, hres, hhole⟩, hdf⟩ := hq
+  refine AtB.call (Stp := Stp) C hA hm hpc hmal hok hck hSr
+    (fun σ H hrt hsp ↦ ⟨⟨hrt, by omega, (by call_rule H.df)⟩, H.frameOk C hsp, _, hi, hpc.2⟩) (bx' := fun g ↦ mal (g j) sz ++ bx' g) (P' := P')
+    fun σ d2 H hsp hq ↦ ?_
+  obtain ⟨⟨⟨σ2, hpost, hres, hhole⟩, hdf⟩, hnz⟩ := hq
   rw [hr1] at hres
   have hrt := H.rtPre C hsp hSr
   have hgj : gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax := by
@@ -116,22 +157,18 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
     ⟨frame_eff hpost, hpost.1.1, hdf, hhole, ⟨σ.live, .rfl, h1⟩, fun b hb a ha ↦
       (h2 b hb a ha).imp_right .inl⟩
   have hPd : (∀ a, InRegions (bx g ++ blks nb A g) a → ¬ InLim (A.envAt k g st.data) [] a →
-      d2.dmem.get? a = st1.data.dmem.get? a) → ((reg d2 .rax = 0 → Host.refuses) ∧ (reg d2 .rax ≠ 0 → Al8 (reg d2 .rax))) →
+      d2.dmem.get? a = st1.data.dmem.get? a) → Al8 (reg d2 .rax) →
       ∀ d' : DataMem, (∀ a, InRegions ((fun g ↦ mal (g j) sz ++ bx' g)
         (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) a → d'.get? a = d2.dmem.get? a) →
         P' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d' := fun hs hal d' hd' ↦ by
-    refine hP d2 d' (by rw [hgj]; exact hal) (H.box d' fun a ha ↦ ?_)
+    refine hP d2 d' (by rw [hgj]; exact ⟨hnz, hal⟩) (H.box d' fun a ha ↦ ?_)
     obtain ⟨b, hb, hba⟩ := ha
     exact (hd' a ⟨b, List.mem_append_right _ (hin d2 b hb), hba⟩).trans
       (hs a ⟨b, List.mem_append_left _ hb, hba⟩ fun ⟨_, h, _⟩ ↦ nomatch h)
   rcases hres with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
-  · refine ⟨σ2, [], [], bx g ++ blks nb A g, hE [] (by rw [hl.1]; exact .rfl) (fun _ h ↦ nomatch h),
-        (fun _ h ↦ nomatch h),
-      .rfl, ?_, fun hs ↦ hPd hs ⟨fun _ ↦ hl.2, fun h ↦ absurd h0 h⟩⟩
-    simp only [hgj, h0, mal, ite_true, List.nil_append]
-    exact hbl d2
+  · exact absurd h0 hnz
   · refine ⟨σ2, [], [(reg d2 .rax, sz)], bx g ++ blks nb A g, hE _ (by rw [hl]; exact .rfl) (fun b hb a ha ↦ ?_),
-      (fun _ h ↦ nomatch h), .rfl, ?_, fun hs ↦ hPd hs ⟨fun h ↦ absurd h h0, fun _ ↦ hal 3 (by decide) (by omega)⟩⟩
+      (fun _ h ↦ nomatch h), .rfl, ?_, fun hs ↦ hPd hs (hal 3 (by decide) (by omega))⟩
     · rw [List.mem_singleton] at hb
       subst hb
       obtain ⟨i, hi, rfl⟩ := range_offset ha

@@ -218,7 +218,7 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
   stop_leafOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hd hpc
 
 /-- **A failed allocation's call**: the run is at `handle_error` with RDI not `0`. -/
-theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
+theorem fail_siteOf {d : Nat} (hp : WalkFrom code k jt [] d) (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
     (hpc : st.pc = Host.addrOf (k + d))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
     Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi ≠ 0) st := by
@@ -231,18 +231,25 @@ theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : Ma
   have hl : ∀ lf ∈ lv, lf.stop = .call rawVecHandleErrorLabel (d + 1) ∧ lf.S.reg .rdi = some (.reg .rdi) := fun lf
       hlf => by
     simpa only [Bool.and_eq_true, beq_iff_eq] using List.all_eq_true.mp hok lf hlf
-  refine site_walk hp hw (fun lf hlf => ⟨_, (hl lf hlf).1⟩) hpc h8 hmap fun lf hlf st' ⟨hm, _, hs⟩ => ?_
+  refine site_walkOf hp hw (fun lf hlf => ⟨_, (hl lf hlf).1⟩) hpc h8 hmap fun lf hlf st' ⟨hm, _, hs⟩ => ?_
   rw [(hl lf hlf).1] at hs
   refine ⟨hs.1, ?_⟩
   rw [show reg st'.data .rdi = _ from hm.regs .rdi _ (hl lf hlf).2]
   exact hr
+
+/-- `fail_siteOf` where the function is placed. -/
+theorem fail_site (hp : Placed code k) {d : Nat} (hd : d ∈ failSites) {st : MachineState} (hr : reg st.data .rdi ≠ 0)
+    (hpc : st.pc = Host.addrOf (k + d))
+    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg s.data .rdi ≠ 0) st :=
+  fail_siteOf (hp.walkFrom d) hd hr hpc h8 hmap
 
 section
 variable {Stp : MachineState → Prop}
 
 /-- **A leaf at a failed allocation's call** (`failLf`), RSP 8 into the frame region: the run comes to a failed
 allocation (`FailStop`). -/
-theorem fail_leaf_raw (hp : Placed code k)
+theorem fail_leaf_rawOf (hp : ∀ d ∈ stopSites, WalkFrom code k jt [] d)
     {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
@@ -266,10 +273,33 @@ theorem fail_leaf_raw (hp : Placed code k)
   unfold failLf at hf
   rw [hd] at hf
   simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hf
-  refine (fail_site hp hf.1 ?_ hpc h8 hmap).mono fun _ h ↦ ⟨h.1, h.2, href⟩
+  refine (fail_siteOf (hp _ (failSites_stop _ hf.1)) hf.1 ?_ hpc h8 hmap).mono fun _ h ↦ ⟨h.1, h.2, href⟩
   rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hf.2]
   show BitVec.ofNat 64 8 ≠ 0
   decide
+
+/-- `fail_leaf_rawOf` where the function is placed. -/
+theorem fail_leaf_raw (hp : Placed code k)
+    {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
+    (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) : Eventually (step1 Host.exe) FailStop st' :=
+  fail_leaf_rawOf (fun d _ => hp.walkFrom d) hA hrs hm hrsp hf hd hpc href
+
+/-- `fail_leaf_rawOf` where the function is placed but for the directive `c`, to which no stop site's walk comes. -/
+theorem fail_leaf_rawB {c : Nat} [F : FenceAt c code jt []] (hp : PlacedBut c code k)
+    {m0 : MachineData} {Out : BitVec 64 → Prop}
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2896)) {lf : Leaf} (hm : Match (A.envAt k g st.data) lf.S st'.data)
+    (hrsp : lf.S.reg .rsp = some (.ptr 0 8)) (hf : failLf lf = true) {d : Nat} (hd : lf.stop = .at d)
+    (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses)
+    (hi : ∀ d ∈ stopSites, d ∉ F.B := by decide +kernel) : Eventually (step1 Host.exe) FailStop st' :=
+  fail_leaf_rawOf (fun d h => hp.walkFrom (hi d h)) hA hrs hm hrsp hf hd hpc href
 
 /-- **A leaf at a failed allocation's call** (`failLf`), RSP 8 into the frame region: the run is in `Stp`. -/
 theorem fail_leaf (a : ProverAsm.Contract.Layout.BuildArgs) [hs : StopOk Stp a] (hp : Placed code k)

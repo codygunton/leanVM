@@ -77,10 +77,13 @@ defaultTargets = [
   "ProverAsmWhirPcsOpenX64",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
+  "ProverAsmBusBodyKit",
+  "ProverAsmBusTable",
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
   "ProverAsmBusLayoutTables",
   "ProverAsmBusCoarsen",
+  "ProverAsmBusLeaveGroups",
   "ProverAsmBusProductsInto",
   "ProverAsmBusProducts",
   "ProverAsmBusRms",
@@ -355,6 +358,19 @@ name = "ProverAsmBusProductsInto"
 roots = []
 globs = ["ProverAsm.Bus.X64.ProductsInto.+"]
 
+# `QuaternaryLayerState::leave_groups`' machine code against its contract (`ProverAsm/Bus/X64/LeaveGroups*`),
+# through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLeaveGroups"
+roots = []
+globs = ["ProverAsm.Bus.X64.LeaveGroups.+"]
+
+# `LeafBlock::fill`'s machine code (`ProverAsm/Bus/X64/LeafFill*`), through the symbolic executor's cuts.
+[[lean_lib]]
+name = "ProverAsmBusLeafFill"
+roots = []
+globs = ["ProverAsm.Bus.X64.LeafFill.+"]
+
 # `gkr::prove_products_with`'s machine code against its contract (`ProverAsm/Bus/X64/Products*`), through the
 # symbolic executor's cuts, and its callees' contracts (`Products/Defs.lean`).
 [[lean_lib]]
@@ -368,6 +384,18 @@ globs = ["ProverAsm.Bus.X64.Products.+"]
 name = "ProverAsmBusRms"
 roots = []
 globs = ["ProverAsm.Bus.X64.Rms.+"]
+
+# What a cut in the body of a function that dispatches keeps across walks and calls (`ProverAsm/Bus/X64/BodyKit`), for a local area of any size.
+[[lean_lib]]
+name = "ProverAsmBusBodyKit"
+roots = []
+globs = ["ProverAsm.Bus.X64.BodyKit.+"]
+
+# The contracts of `table_sumcheck::prove`'s three dispatched jobs (`ProverAsm/Bus/X64/Table*`).
+[[lean_lib]]
+name = "ProverAsmBusTable"
+roots = []
+globs = ["ProverAsm.Bus.X64.Table.+"]
 
 # `whir_lanes::fold_rows`'s machine code against its contract (`ProverAsm/Whir/X64/FoldRows*`), through the symbolic
 # executor's cuts.

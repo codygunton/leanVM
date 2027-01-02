@@ -12,6 +12,7 @@ import ProverAsm.Heavy
 - **`ThreadRefusedAt k t p n`**: at the place `n` of `t` the setup's closure reports that no thread was made (`675`), or that the rounded stack size was refused (`700`). Before `n`, and from `p` on, `t` calls `pthread_create`, or `pthread_attr_setstacksize` the second time, and
   then that call returns an error: places `p ≤ i < j < n` (`CallAt`);
 - **`AttrRefusedAt`**: the same for std's assertions on `pthread_attr_init` (`646`), on the first `pthread_attr_setstacksize` (`657`) and on `pthread_attr_destroy` (`694`);
+- `DtorEndAt`: at the place `n` the C library had no memory for a destructor's record, at a call that `t` makes from `p` on. It is not said that the call stands before `n`;
 - `KnownEndAt`, `RoomEndAt`: all ends of the setup, with and without the used up thread ids;
 - `ThreadRefusedAt.not_other`, `CallAt.not_after`: controls. Another execution at the same stop with no such call does not meet this, and a call after the stop does not count;
 - **`poolInit_along`**: from each place `p` of `t` where `POOL`'s setup is entered with its precondition, `t` comes to a place where the setup has returned, or to one of `KnownEndAt`. **`poolInit_along_room`**: with ids left, to one of `RoomEndAt`.

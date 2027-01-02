@@ -266,7 +266,7 @@ variable [Host] {c : LCtx} {σ σ' : RtState} {d : DataMem} {ctrl ctrl' : BitVec
 theorem blk (h : LH c σ d ctrl g mp lvh) {b : Region} (hb : b ∈ lb ctrl g lvh) :
     Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ 0 < b.2 ∧ b.2 < 2 ^ 63 := by
   obtain ⟨h1, h2, -, h4, h5, -⟩ := h.la.2.2 b (h.live b hb)
-  exact ⟨h1, h2, h5, h4⟩
+  exact ⟨h1, h2, h5, Nat.lt_trans h4 (by decide)⟩
 
 /-- A block is apart from a range of fixed bytes. -/
 theorem apart_blk (h : LH c σ d ctrl g mp lvh) {b : Region} (hb : b ∈ lb ctrl g lvh)

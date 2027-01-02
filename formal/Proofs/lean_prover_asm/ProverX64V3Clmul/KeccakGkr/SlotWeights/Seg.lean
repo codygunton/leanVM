@@ -395,7 +395,7 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
       (PO rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (¬ SwFits sh c first count ∧ AtStop st') ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
         (PI rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines)) ∧ (g' 28).toNat = (g 28).toNat + 1)
           st := by
@@ -407,8 +407,15 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have hsmall := hpre.small
   have hcnt := hseg.lt
   refine At2.walk hp hA wO ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
+    ⟨fun st' ⟨_, hc, hpc⟩ ↦ .done _ (.inl ⟨fun hf ↦ ?_, _, by simp [stopEntries], hpc.1⟩),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- `eq` has an entry for each segment.
+    have hc1 : (SBool.cmp .eq .W64 (.var 28) (.var 23)).eval (oC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, beq_iff_eq] at hc1
+    have h1 := congrArg BitVec.toNat (hc1.trans hL.len)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
+    have := hf.2.2.1
+    omega
   have hc1 : (SBool.cmp .eq .W64 (.var 28) (.var 23)).eval (oC.envAt k g st.data) = false := hc.1
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, beq_eq_false_iff_ne] at hc1
   have hsl : (g 28).toNat < nOf sh c := by
@@ -485,7 +492,7 @@ theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
       (PI rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (¬ SwFits sh c first count ∧ AtStop st') ∨
       At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC
         (PC rt S σ X lines D m0 sh c wp first count) g st' (rtRel (SwRel σ X lines)))
       st := by
@@ -498,9 +505,31 @@ theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have hwnw : wp.toNat + 24 * c.weights.length ≤ 2 ^ 64 := hpre.weightsA.2.1
   have hlenL := lenOf_le hL.slotLe
   refine At2.walk hp hA wI ⟨rfl, rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
-      fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
+    ⟨fun st' ⟨_, hc, hpc⟩ ↦ .done _ (.inl ⟨fun hf ↦ ?_, _, by simp [stopEntries], hpc.1⟩),
+      fun st' ⟨_, hc, hpc⟩ ↦ .done _ (.inl ⟨fun hf ↦ ?_, _, by simp [stopEntries], hpc.1⟩),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · -- The claim has `1600` weights.
+    have hc1 : (SBool.cmp .eq .W64 (.var 32) (.var 34)).eval (iC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, beq_iff_eq] at hc1
+    have h1 := congrArg BitVec.toNat (hI.seg.g32.symm.trans hc1)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
+    have h2 := hI.jlt
+    have h3 := hf.2.2.2.1
+    unfold jOf at h2
+    omega
+  · -- The segments' entries are in the output.
+    have hc1 : (SBool.not (.cmp .ult .W64 (.bin .add .W64 (.var 29) (.var 34)) (.bin .shl .W64 (.lit 64) (.var 24)))).eval
+        (iC.envAt k g st.data) = true := hc.1
+    have hs : BinOp.apply .shl .W64 (BitVec.ofNat 64 64) (g 24) = BitVec.ofNat 64 (lenOf sh) := by
+      rw [hL.slot]
+      exact (shl_table _ hL.slotLe).1
+    have h2 := hI.jlt
+    have h3 : 1600 * (first + count) ≤ lenOf sh := hf.2.2.2.2
+    unfold jOf at h2
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not, hs] at hc1
+    simp only [BinOp.apply, low_W64, ext_W64, hI.seg.g29, BitVec.toNat_add, BitVec.toNat_ofNat, h64] at hc1
+    have := (g 34).isLt
+    omega
   have hc1 := hc.1
   have hc2 := hc.2.1
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, hvars, Bool.not_eq_false',
@@ -1094,7 +1123,7 @@ theorem segs_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
       (PO rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (¬ SwFits sh c first count ∧ AtStop st') ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
         (PX rt S σ X lines D m0 sh c first count) g' st' (rtRel (SwRel σ X lines)))
       st := by

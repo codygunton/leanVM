@@ -84,12 +84,12 @@ theorem theorems_hold : Theorems where
       hHash pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf
       hMsgBuf hSigBuf hGotSlots
   wrapperBoolCorrect := by
-    intro _ _ _ _ _ _ _ _ _ hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
+    intro h _ _ _ _ _ _ _ _ hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
       msgBytes sigBytes initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf
       hGotSlots
-    have ⟨_, hev⟩ := Wrapper.Xmss.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF
-      hUpdate hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+    have ⟨_, hev⟩ := Wrapper.Xmss.verify_bool_confined (h := h.alone) hBool.alone hVerify.alone hMemcpy.alone
+      hMemset.alone hKeccakF.alone hUpdate.alone hFinalize.alone hHash.alone pkBytes msgBytes sigBytes
+      initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine Eventually.mono (Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
@@ -98,9 +98,9 @@ theorem theorems_hold : Theorems where
     intro _ _ hChk initState retAddr errCode hsp8 hRetAddr hErr
     exact Wrapper.Xmss.verify_checked_invalid hChk initState retAddr errCode hsp8 hRetAddr hErr
   wrapperCheckedInvalidCorrect := by
-    intro _ _ hChk initState retAddr errCode hsp8 hRetAddr hErr
-    have ⟨_, hev⟩ :=
-      Wrapper.Xmss.verify_checked_invalid hChk initState retAddr errCode hsp8 hRetAddr hErr
+    intro h _ hChk initState retAddr errCode hsp8 hRetAddr hErr
+    have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_invalid (h := h.alone) hChk.alone initState retAddr
+      errCode hsp8 hRetAddr hErr
     refine Eventually.mono (Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hdmem, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     have hd1 : d₁' = NativeRustc.restrictMemory initState.dmem
@@ -116,12 +116,12 @@ theorem theorems_hold : Theorems where
       hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperCheckedValidCorrect := by
-    intro _ _ _ _ _ _ _ _ _ hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
+    intro h _ _ _ _ _ _ _ _ hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
       msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf
       hSigBuf hGotSlots
-    have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_valid_confined hChk hVerify hMemcpy hMemset
-      hKeccakF hUpdate hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hValid hStackOk
-      hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+    have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_valid_confined (h := h.alone) hChk.alone hVerify.alone
+      hMemcpy.alone hMemset.alone hKeccakF.alone hUpdate.alone hFinalize.alone hHash.alone pkBytes msgBytes
+      sigBytes initState retAddr hValid hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine Eventually.mono (Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
@@ -131,9 +131,9 @@ theorem theorems_hold : Theorems where
 array that `verifyX64Elf` accepts against `xmssX64ElfSpecFor mode` satisfies, on `mkX64Host`, the
 conclusions of `VerifyConfined` and of the confined theorems of the wrappers that `mode` includes. -/
 theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined mode := by
-  intro elfBytes lay hok
-  have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok
-  let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok)
+  intro elfBytes lay hok tp
+  have ⟨hPlaced, hRodata, _⟩ := verifyX64Elf_layout _ elfBytes lay hok tp
+  let _ : Host := mkX64Host _ lay (verifyX64Elf_structuralOk hok) tp
   have hlen : 7 ≤ (xmssX64ElfSpecFor mode).codeFns.length := by cases mode <;> decide
   obtain ⟨_, hVerify⟩   := hPlaced 0 (by omega)
   obtain ⟨_, hMemcpy⟩   := hPlaced 1 (by omega)

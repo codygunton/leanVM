@@ -597,7 +597,8 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
         (codeLogOf m0) (proveCommitLoc.rate m0) deep
         (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (proveCommitLoc.logN m0 - 6))) r l) hnw
         fun r hr l hl => by have := hrows' r hr l hl; rwa [ite_eq_left rfl] at this⟩,
-        by rw [List.length_ofFn]; exact hpos, fun r hr l hl => ?_⟩)
+        by rw [List.length_ofFn]; exact hpos,
+        ⟨codeLogOf m0, Nat.sub_le _ _, by rw [List.length_ofFn, Nat.mul_comm]⟩, fun r hr l hl => ?_⟩)
       have hrl : r * rwOf m0 + l < 2 ^ codeLogOf m0 * rwOf m0 := by
         have := Nat.mul_le_mul_right (rwOf m0) (show r + 1 ≤ 2 ^ codeLogOf m0 by omega)
         rw [Nat.succ_mul] at this

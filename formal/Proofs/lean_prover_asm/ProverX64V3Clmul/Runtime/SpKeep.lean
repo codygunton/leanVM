@@ -521,7 +521,7 @@ theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true)
 /-- **Each machine step keeps the data memory mapped.** -/
 theorem step1_mapped (h : _root_.step1 Host.exe s P) : _root_.step1 Host.exe s fun s' ↦ Kept s.data.dmem s'.data.dmem := by
   obtain ⟨m, pc⟩ := s
-  refine raw_frame_dmem (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl m.dmem)) h fun m₁ d pc' hf _ p hp ↦ ?_
+  refine step1_frame_dmem (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl m.dmem)) h fun m₁ d pc' hf _ p hp ↦ ?_
   cases h1 : m₁.dmem.get? p with
   | none => rw [(hf.dom p).1 h1] at hp; cases hp
   | some v => rw [hf.sub p v h1]; rfl

@@ -807,7 +807,7 @@ theorem at216 (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
         (room (hf.hm.regs .rax _ rfl)) hf.pc,
       fun st1 hf ↦ at226 hp c D hi more (h.leaf hf rfl rfl (by decide +kernel)) hf.pc, trivial⟩
 
-/-- **The rounds end**: each makes the `Vec` longer, and a block has fewer than `2 ^ 63` bytes. -/
+/-- **The rounds end**: each makes the `Vec` longer, and a block has fewer than `2 ^ 61` bytes. -/
 theorem rounds (D : Deps rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
     ∀ μ σ P C N M (st : MachineState), 2 ^ 63 - N.toNat = μ → Lp rt S σ0 R m0 8 σ P C N M st.data →
       (st.pc = Host.addrOf (k + 216) ∧ Ini C st.data ∨ st.pc = Host.addrOf (k + 226)) →

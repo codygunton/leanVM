@@ -35,14 +35,22 @@ section
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 
-/-- **C9.09 on the joint host**: `Witness::prove`, `BitFold::new` and `slot_weights` are placed; the scan's callees meet their contracts for each call with the runtime `wrt 64` and 160 bytes or more; `eq_table` meets its own for the
-pool of two threads; so the scan goes from 267 to 702 or stops, `BitFold::new` meets its contract, and `slot_weights` too. -/
+/-- **C9.09 on the joint host**: `Witness::prove`, `BitFold::new` and `slot_weights` are placed; the scan's callees meet their contracts for each call
+with the runtime `wrt 64` and 160 bytes or more, `grow_one` with its stop named; `eq_table` meets its own, with its stops named, for the pool of two
+threads. So all three parts of C9.09 apply; the third one is written out for this `eq_table`. -/
 theorem scan_joint {S : Nat} (hS : 64 ≤ S) :
-    (∃ k, Placed WitnessProve.code k) ∧ (∀ c : Prove.Call, c.rt = wrt 64 → 160 ≤ c.S → Prove.ScanH c) ∧ Prove.Scan702Stmt Prove.ScanH ∧
-    ProverX64V3Clmul.BitFold.NewSpec (wrt 64) S ∧ ProverX64V3Clmul.Mle.EqTab.EqTableSpec (wrt 64) (calleeStack 64) dispJ ∧
-    ∃ k, Placed OpenSlotWeights.code k ∧ ∀ σ lines sh c pp wp first count (st : MachineState), st.pc = Host.addrOf k →
+    (∃ k, Placed WitnessProve.code k) ∧
+    (∀ c : Prove.Call, c.rt = wrt 64 → 160 ≤ c.S → MallocSpec c.rt c.S ∧ ReallocSpec c.rt c.S ∧
+      ProverX64V3Clmul.Runtime.GrowOneStopFor AllocStop ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) ∧
+    (∃ k, Placed ProverX64V3Clmul.Field.BitFoldNew.code k) ∧ MallocSpec (wrt 64) S ∧ MemsetSpec (wrt 64) S ∧ MemcpySpec (wrt 64) S ∧
+    Deployment.C9.Target.WeightScanAndBitTables (wrt 64) S ∧
+    ∃ k ke kf, Placed OpenSlotWeights.code k ∧ Placed ProverX64V3Clmul.Field.MultilinearEqTable.code ke ∧
+      ∀ σ lines sh c pp wp first count (st : MachineState), st.pc = Host.addrOf k →
       SlotWeights.SwPre (wrt 64) S (calleeStack 64) σ dispJ lines (dispJ.W lines st.data.dmem) sh c pp wp first count st.data →
-      Eventually (step1 Host.exe) (fun e ↦ AtStop e ∨ e.pc = retOf st.data ∧ rspOf e.data = rspOf st.data + 8#64 ∧
+      SlotWeights.SwFits sh c first count →
+      Eventually (step1 Host.exe) (fun e ↦
+        StageStop (failStage (SlotWeights.swCalls k ++ (ProverX64V3Clmul.Mle.eqTabCalls ke ++ ProverX64V3Clmul.Mle.fillCalls kf))) st e ∨
+        e.pc = retOf st.data ∧ rspOf e.data = rspOf st.data + 8#64 ∧
         SlotWeights.SwPost (wrt 64) S σ dispJ lines (dispJ.W lines st.data.dmem) sh c first count st.data e.data) st := by
   have lib : ∀ {S}, 64 ≤ S → MallocSpec (wrt 64) S ∧ ReallocSpec (wrt 64) S ∧ FreeSpec (wrt 64) S ∧ MemsetSpec (wrt 64) S ∧ MemcpySpec (wrt 64) S := fun h ↦ by
     obtain ⟨⟨-, -, hmc, -, hms, -, hmal, -, hrea, -, hfree, -⟩, -⟩ := stand_contracts h 0
@@ -53,16 +61,15 @@ theorem scan_joint {S : Nat} (hS : 64 ≤ S) :
   obtain ⟨kg, hg⟩ := placedS (f := Place.Std1.fRawVecGrowOne5) (Place.Lists.in_Std1 (List.mem_of_getElem? (show Place.Std1.fns[28]? = some Place.Std1.fRawVecGrowOne5 from rfl))) (by decide +kernel)
   obtain ⟨kf, hf⟩ := placedS (f := Place.Std1.fRawVecInnerFinishGrow4) (Place.Lists.in_Std1 (List.mem_of_getElem? (show Place.Std1.fns[34]? = some Place.Std1.fRawVecInnerFinishGrow4 from rfl))) (by decide +kernel)
   obtain ⟨_, _, _, _, _, _, _, _, _, hM⟩ := mle_premises
-  have hfill := fillTab_spec_libc (X := dispJ) hM.fill hM.doubling hM.job hM.fits hM.malloc hM.free hM.tls hM.plt hM.drain WarmProve.tb_eq.symm rfl rfl
-  have hc : 64 ≤ calleeStack 64 := by decide
-  have heq := ProverX64V3Clmul.Mle.EqTab.eq_table_spec he (lib hc).1 hfill
+  have heq := ProverX64V3Clmul.Mle.EvalPar.eqTable_named_libc (X := dispJ) he hM.fill hM.doubling hM.job hM.fits hM.malloc hM.free hM.tls hM.plt hM.drain WarmProve.tb_eq.symm rfl rfl
   have hT := Deployment.C9.Target.WeightScanAndBitTables_holds (rt := wrt 64) (S := S)
   obtain ⟨hmal, hrea, hfree, hms, hmc⟩ := lib hS
-  refine ⟨placedS (f := Place.KeccakGkr5.fWitnessProve) (Place.Lists.in_KeccakGkr5 (List.mem_of_getElem? (show Place.KeccakGkr5.fns[0]? = some Place.KeccakGkr5.fWitnessProve from rfl))) (by decide +kernel), fun c hr h ↦ ?_, hT.1, hT.2.1 kb hb hmal hms hmc, heq, k, hk, fun σ lines sh c pp wp first count st hpc hpre ↦
-    hT.2.2 k _ σ dispJ lines sh c pp wp first count st hk heq hmal (lib (by omega)).2.2.1 hpc hpre⟩
-  unfold Prove.ScanH
+  refine ⟨placedS (f := Place.KeccakGkr5.fWitnessProve) (Place.Lists.in_KeccakGkr5 (List.mem_of_getElem? (show Place.KeccakGkr5.fns[0]? = some Place.KeccakGkr5.fWitnessProve from rfl))) (by decide +kernel), fun c hr h ↦ ?_,
+    ⟨kb, hb⟩, hmal, hms, hmc, hT, k, ke, _, hk, he, fun σ lines sh c pp wp first count st hpc hpre hfit ↦
+      (hT.2.2 k _ σ dispJ lines sh c pp wp first count st _ _ hk heq hmal (lib (by omega)).2.2.1 hpc hpre).mono fun _ h ↦
+        h.imp_left fun h ↦ h.named ⟨hfit, (by decide : 2 < 2 ^ 56)⟩⟩
   rw [hr]
-  exact ⟨(lib (by omega)).1, (lib (by omega)).2.1, ProverAsm.Runtime.X64.GrowOneKg.grow_one_kg_spec hg hf (lib (Nat.le_refl 64)).1 (lib (Nat.le_refl 64)).2.1 (by omega)⟩
+  exact ⟨(lib (by omega)).1, (lib (by omega)).2.1, Prove.growOne_named hg hf (lib (Nat.le_refl 64)).1 (lib (Nat.le_refl 64)).2.1 (by omega)⟩
 
 end
 

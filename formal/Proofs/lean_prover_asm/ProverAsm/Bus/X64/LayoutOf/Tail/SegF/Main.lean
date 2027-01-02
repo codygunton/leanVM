@@ -27,16 +27,17 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail.Filter
 
+open ProverAsm.Bus.X64.LayoutOf.Body (FrameOk MallocAt CallocAt ownMallocs ownCallocs)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg NativeRustcX64.Sym.Known
 open ProverX64V3Clmul.Witness.LayoutLayoutOf
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Layout
 open ProverAsm.Bus.X64.LayoutOf.Body (Al8 Blk blks Same mal mal_ne vblk null_test leafWord inRegions_one inRegions_nil
-  inRegions_append inRegions_perm off_off allocStop_of live_apart)
+  inRegions_append inRegions_perm off_off live_apart)
 open ProverAsm.Bus.X64.LayoutOf.Fn ProverAsm.Bus.X64.LayoutOf.Tail
 open ProverAsm.Bus.X64.LayoutOf.Tail.Tree (ky ky_eq ky_lt liveC shut gOf_shut setGs usize_agr Stays kp_stays)
-open ProverAsm.Runtime.X64.ReserveVerifier (reserveSym ReservePre ReserveAllocSpec GrowFits)
+open ProverAsm.Runtime.X64.ReserveVerifier (reserveSym ReservePre GrowFits)
 open ProverAsm.Statement.RawVec
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open ProverAsm.Bus.X64 (usizeAt_of_bytes)
@@ -153,14 +154,14 @@ theorem call_to {jt : List (Nat × Nat)} {l : Label} {args : List (Reg64 × Sym)
 
 /-- **A `malloc` and the test of its result**, ghost `j`: the block is new, or the code stops. -/
 theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : z.F = 912) (hS : Sc + 912 ≤ z.S)
-    (hstop : ∀ st, AllocStop st → Stp st) (hmal : MallocSpec z.rt Sc) (h1 : malCk jt nb A B j sz = true)
+    (hmal : MallocAt Stp k z.rt Sc) (hi : B.i ∈ ownMallocs) (h1 : malCk jt nb A B j sz = true)
     (h2 : nulCk jt nb B C j = true) (hs : 8 ≤ sz) (hs' : sz < 2 ^ 64) (hC : ∀ g, blks nb C g = [])
     (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ g' j ≠ 0 ∧ Al8 (g' j) ∧
       AtO z k nb [1] C (fun _ ↦ (g' j, sz) :: L) (fun _ ↦ Q) g' st1) ∨ Stp st1) st := by
-  refine Eventually.bind (p := fun st1 ↦ ∃ g1, AtO z k nb [1] B (fun g1 ↦ mal (g1 j) sz ++ L)
-    (fun g1 d ↦ (∀ i, i ≠ j → g1 i = g i) ∧ ((g1 j = 0 → Host.refuses) ∧ (g1 j ≠ 0 → Al8 (g1 j))) ∧ Q d) g1 st1) ?_
-    fun st1 ⟨g1, hB⟩ ↦ ?_
+  refine Eventually.bind (p := fun st1 ↦ (∃ g1, AtO z k nb [1] B (fun g1 ↦ mal (g1 j) sz ++ L)
+    (fun g1 d ↦ (∀ i, i ≠ j → g1 i = g i) ∧ (g1 j ≠ 0 ∧ Al8 (g1 j)) ∧ Q d) g1 st1) ∨ Stp st1) ?_ fun st1 h ↦
+      h.elim (fun ⟨g1, hB⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   · unfold malCk at h1
     split at h1
     swap
@@ -179,7 +180,7 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     have hgj : ∀ d2, Cfg.gC [] [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax := fun d2 ↦ by
       unfold Cfg.gC
       rw [List.find?_cons_of_pos (by simp)]
-    refine AtO.alloc (B := B) (j := j) (sz := sz) (bl' := fun g' ↦ mal (g' j) sz ++ L) O hA hm hpc hmal
+    refine AtO.allocAt (B := B) (j := j) (sz := sz) (bl' := fun g' ↦ mal (g' j) sz ++ L) O hA hm hpc hmal hi (by omega)
       (by rw [hz]; exact hS) (callOk2_of_callOkX ok) (by rw [hz]; exact ck) ?_ hs (fun d2 ↦ by simp only [hgj])
       fun d2 d ha hq ↦ ⟨hgi d2, ha, hq⟩
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
@@ -194,8 +195,7 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
   refine At2.walk hp hB (cuts := [C.i]) (jt := jt) hw (allOf_of_forall fun lf hl ↦ ?_)
     (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold nulS at h <;> split at h
   · rename_i e'
-    rw [Bool.and_eq_true] at h
-    obtain ⟨-, rfl, -⟩ := of_decide_eq_true h.1
+    obtain ⟨-, rfl, -⟩ := of_decide_eq_true (bAnd h).1
     rw [e']
     rfl
   · rename_i e'
@@ -203,14 +203,9 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     trivial
   · cases h
   · rename_i e'
-    rw [Bool.and_eq_true] at h
-    obtain ⟨hl', hcd⟩ := h
-    obtain ⟨hl', -, hr⟩ := of_decide_eq_true hl'
-    obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp hcd
+    obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp (bAnd h).2
     obtain rfl := of_decide_eq_true hc2
-    rw [e'] at hpc
-    exact .done _ (.inr (hstop _ (allocStop_of hm hpc (.inr ⟨hl', hr⟩)
-      ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1.1 ((null_test (.var j) (mem_of_allOf hcs hc1)).mpr rfl)))))
+    exact (hB.cst.facts.2.1.1 ((null_test (.var j) (mem_of_allOf hcs hc1)).mpr rfl)).elim
   · rename_i i e'
     rw [e'] at hpc
     simp only [Bool.and_eq_true, decide_eq_true_eq, eN] at h
@@ -220,7 +215,7 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     have hne : g1 j ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var j) (mem_of_allOf hcs hc1)).mp h)
     obtain ⟨-, σ1, H1⟩ := hB.p
     obtain ⟨f1, f2, -⟩ := H1.box _ fun _ _ _ ↦ rfl
-    refine .done _ (.inl ⟨g1, f1, hne, f2.2 hne, ?_⟩)
+    refine .done _ (.inl ⟨g1, f1, hne, f2.2, ?_⟩)
     refine AtO.edge (B := C) (σs := []) (bl' := fun _ ↦ (g1 j, sz) :: L) (P' := fun _ ↦ Q) O hB hm hpc
       (edgeOk2_of_edgeOkF ok) (by rw [hz]; exact ck) fun σ' H ↦ ?_
     rw [hC]
@@ -273,7 +268,7 @@ theorem full (h : (roomC i false).1.eval (A.envAt k g st.data) = false) (hi : i 
   rw [← h1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
 
 /-- **The search for column `i + 1`**, and the growth of the buffer if it is full. -/
-theorem find_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hQ : Stays R Q) (hi : i < 107)
+theorem find_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResVTo Stp rt Sc) (hQ : Stays R Q) (hi : i < 107)
     (hA : Ft (lz rt S σ0 m0) k R Q g0 (sC i) (i + 1) (i + 1) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Ft (lz rt S σ0 m0) k R Q g0 (pC i) (i + 1) (i + 2) g' st1) ∨ Stp st1)
       st := by
@@ -382,8 +377,7 @@ theorem find_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt
           show 8 * max (i + 1 + 1) (max (2 * (BitVec.ofNat 64 (i + 1)).toNat) 4) + 8 ≤ 2 ^ 63
           rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
           omega
-        refine (hres σ _ m ⟨hpre.1, hf⟩).mono fun st2 hs ↦ hs.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, ?_⟩) fun h ↦
-          e.stop _ (h.2 trivial)
+        refine (hres σ _ m ⟨hpre.1, hf⟩).mono fun st2 hs ↦ hs.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, ?_⟩
         unfold ReservePostFor at h3
         rw [hpre.2.1, hpre.2.2] at h3
         exact h3
@@ -542,7 +536,7 @@ theorem push_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hQ : Stays R Q) (hi : i < 
   · exact p5 j (by omega)
 
 /-- **All the rounds.** -/
-theorem filter (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hQ : Stays R Q) :
+theorem filter (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResVTo Stp rt Sc) (hQ : Stays R Q) :
     ∀ (n i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + n = 106 →
       Ft (lz rt S σ0 m0) k R Q g0 (sC i) (i + 1) (i + 1) g st →
       Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Ft (lz rt S σ0 m0) k R Q g0 eC 108 108 g' st1) ∨ Stp st1) st
@@ -612,7 +606,7 @@ theorem consts {cs : List (Label × Nat)} {ws : List Write} (e : TailEnv Stp rt 
   · cases h
 
 /-- **763 to 1047.** -/
-theorem segF (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hres : ReserveAllocSpec rt Sc 8) :
+theorem segF (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResVTo Stp rt Sc) :
     SegF Stp rt S σ0 m0 k := by
   intro kap bl P hk hP g st hA
   -- the constants
@@ -633,7 +627,7 @@ theorem segF (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hres 
     exact this
   have h1 : AtO (lz rt S σ0 m0) k 22 [1] a1 _ _ g0 st := consts e ckCw hB1
   -- the buffer with column 0
-  refine Eventually.bind (mal_step (B := a2) (C := a3) (j := 97) (sz := 32) e.hp e.ok rfl e.hS e.stop hmal ckM ckN
+  refine Eventually.bind (mal_step (B := a2) (C := a3) (j := 97) (sz := 32) e.hp e.ok rfl e.hS e.mal (by decide) ckM ckN
     (by decide) (by decide) (fun g ↦ blks_nil a3 rfl g) h1) fun st1 h ↦
       h.elim (fun ⟨g1, hg1, _, hal, h2⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   obtain ⟨ok, ck⟩ := bAnd ckO
@@ -699,7 +693,7 @@ theorem segF (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hres 
       have : b0.rs.all (fun p : Nat × Nat ↦ decide (p.1 < 400)) = true := by decide +kernel
       have := of_decide_eq_true (List.all_eq_true.mp this p hp)
       omega
-  refine Eventually.bind (mal_step (B := b1) (C := b2) (j := 92) (sz := 864) e.hp e.ok rfl e.hS e.stop hmal ckMb ckNb
+  refine Eventually.bind (mal_step (B := b1) (C := b2) (j := 92) (sz := 864) e.hp e.ok rfl e.hS e.mal (by decide) ckMb ckNb
     (by decide) (by decide) (fun g ↦ rfl) h7) fun st4 h ↦
       h.elim (fun ⟨g6, hg6, _, hal6, h8⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   obtain ⟨-, σ8, H8⟩ := h8.p

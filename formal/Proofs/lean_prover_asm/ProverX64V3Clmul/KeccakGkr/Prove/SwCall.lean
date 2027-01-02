@@ -209,6 +209,35 @@ theorem slotLog_shM (he : Entry c) : (shM c).slotLog ≤ 10 := by
   exact (SlotWeights.slotF_table _ h2 h1).2
 
 
+/-- **The sizes at `Witness::prove`'s call of `slot_weights`** fit its checks (`SwFits`): the point has the instance's variables and one challenge for
+each doubling of the segments, the claim has the `1600` weights that `prove` asserts, and the output has `25` slots of `64` entries for each segment. -/
+theorem swFits_prove (he : Entry c) (hw : c.output.weights.length = 1600) :
+    SlotWeights.SwFits (shM c) (firstM c) 1 ((shM c).segments - 1) := by
+  have hd0 := he.shape.depth_pos
+  have hd24 : c.w.shape.depth ≤ 24 := Nat.le_of_dvd (by decide) he.shape.depth_dvd
+  have h9 := he.shape.nLog_ge
+  have hq : 0 < 24 / c.w.shape.depth := Nat.div_pos hd24 hd0
+  have hpt : (firstM c).point.length = ptLen c := pointM_length he
+  have hsg : (segment c).length = segN c := length_sampledN _ _
+  have key : 24 / c.w.shape.depth ≤ 2 ^ segN c ∧
+      25 * (24 / c.w.shape.depth) ≤ 2 ^ LeanVM.log2Ceil (25 * (24 / c.w.shape.depth)) := by
+    have hdvd := he.shape.depth_dvd
+    unfold segN ProverAsm.Model.KeccakGkr.Shape.segLog ProverAsm.Model.KeccakGkr.Shape.segments
+    simp only
+    generalize c.w.shape.depth = d at hd0 hd24 hdvd
+    interval_cases d <;> first | (exfalso; revert hdvd; decide) | decide
+  obtain ⟨hseg, h25⟩ := key
+  refine ⟨?_, ?_, ?_, hw.ge, ?_⟩
+  · show 4 ≤ c.w.shape.nLog
+    omega
+  · show c.w.shape.nLog - 4 ≤ _
+    rw [hpt]; unfold ptLen; omega
+  · show 24 / c.w.shape.depth - 1 ≤ 2 ^ ((firstM c).point.drop (c.w.shape.nLog - 4)).length
+    rw [List.length_drop, hpt, show ptLen c - (c.w.shape.nLog - 4) = segN c by unfold ptLen; omega]
+    omega
+  · show 1600 * (1 + (24 / c.w.shape.depth - 1)) ≤ 64 * 2 ^ LeanVM.log2Ceil (25 * (24 / c.w.shape.depth))
+    omega
+
 /-- `P252` at a state with the same memory and direction flag. -/
 theorem P252.of_dmem (he : Entry c) {g : Nat → BitVec 64} {d d' : MachineData} (h : P252 c g d)
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) : P252 c g d' := by

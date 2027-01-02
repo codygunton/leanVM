@@ -15,12 +15,13 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail.Tree
 
+open ProverAsm.Bus.X64.LayoutOf.Body (FrameOk MallocAt CallocAt ownMallocs ownCallocs)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutLayoutOf
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutOf.Body (Blk Eff blks mal mal_ne null_test inRegions_one inRegions_nil inRegions_append
-  inRegions_perm live_apart allocStop_of scratchRet_of_scratch)
+  inRegions_perm live_apart scratchRet_of_scratch)
 open ProverAsm.Bus.X64.LayoutOf.Fn ProverAsm.Bus.X64.LayoutOf.Tail
 open ProverX64V3Clmul.KeccakGkr (Frame not_isNone_of_isSome)
 
@@ -328,7 +329,7 @@ theorem St.call (hp : Placed code k) (C : (lz rt S σ0 m0).Ok) (hS : Sc + 912 �
 
 /-- **`malloc`** of ghost `j`, then the test: its block is open at `C`, or the code stops. -/
 theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤ S) (hQ : Stays R Q)
-    (hstop : ∀ st, AllocStop st → Stp st) (hmal : MallocSpec rt Sc) {j sz : Nat} (hsz : 8 ≤ sz) (hsz' : sz < 2 ^ 64)
+    (hmal : MallocAt Stp k rt Sc) (hi : B.i ∈ ownMallocs) {j sz : Nat} (hsz : 8 ≤ sz) (hsz' : sz < 2 ^ 64)
     (hck : toCall ns A B "malloc" [(.rdi, .lit sz)] [(.rax, j)] [] [] [] = true) (hnew : toNew B C j = true)
     (hrs : B.rs = A.rs) (hrc : C.rs = B.rs ++ [(j, sz)]) (h8 : 8 ≤ B.rs.length)
     (hA : St rt S σ0 m0 k R Q A [] g st) :
@@ -340,9 +341,9 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
       show List.drop 8 (B.rs.map _) = List.drop 8 (A.rs.map _)
       rw [hrs]
       exact congrArg (List.drop 8) (List.map_congr_left fun p hp' ↦ by rw [hg _ (hj p hp')])
-  refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k 8 [1] B
-    (fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R))     (fun g' d ↦ ((∀ i, i ≠ j → g' i = g i) ∧ Q d) ∧ (g' j = 0 → Host.refuses)) g' st1 ∧
-      ∀ p ∈ A.rs, p.1 ≠ j) ?_ fun st1 ⟨g1, hB, hj⟩ ↦ ?_
+  refine Eventually.bind (p := fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 8 [1] B
+    (fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R)) (fun g' d ↦ ((∀ i, i ≠ j → g' i = g i) ∧ g' j ≠ 0) ∧ Q d) g' st1 ∧
+      ∀ p ∈ A.rs, p.1 ≠ j) ∨ Stp st1) ?_ fun st1 h ↦ h.elim (fun ⟨g1, hB, hj⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   · unfold toCall at hck
     split at hck
     swap
@@ -386,9 +387,9 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
     have hgj : ∀ d2, gC [] [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax := fun d2 ↦ by
       unfold gC
       rw [List.find?_cons_of_pos (by simp)]
-    refine (AtO.alloc (B := B) (j := j) (sz := sz) (bl' := fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R)) O hA hm hpc hmal
-      hS ok ck ?_ hsz (fun d2 ↦ ?_) fun d2 d ha hq ↦ ⟨⟨hgi d2, hq⟩, ha.1⟩).mono
-      fun _ ⟨g', h⟩ ↦ ⟨g', h, hj⟩
+    refine (AtO.allocAt (B := B) (j := j) (sz := sz) (bl' := fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R)) O hA hm hpc
+      hmal hi (by decide : 184 ≤ 912) hS ok ck ?_ hsz (fun d2 ↦ ?_) fun d2 d ha hq ↦ ⟨⟨hgi d2, ha.1⟩, hq⟩).mono fun _ h ↦
+        h.imp_left fun ⟨g', h⟩ ↦ ⟨g', h, hj⟩
     · show (reg st1.data .rdi).toNat = sz
       rw [show reg st1.data .rdi = _ from hr]
       show (BitVec.ofNat 64 sz).toNat = sz
@@ -403,8 +404,7 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
     refine At2.walk hp hB (cuts := [C.i]) (jt := jH) hw (allOf_of_forall fun lf hl ↦ ?_)
       (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold newS at h <;> split at h
     · rename_i e
-      rw [Bool.and_eq_true] at h
-      obtain ⟨-, rfl⟩ := of_decide_eq_true h.1
+      obtain ⟨-, rfl⟩ := of_decide_eq_true (bAnd h).1
       rw [e]
       rfl
     · rename_i e
@@ -412,14 +412,9 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
       trivial
     · cases h
     · rename_i e
-      rw [Bool.and_eq_true] at h
-      obtain ⟨hl', hcd⟩ := h
-      obtain ⟨hl', -⟩ := of_decide_eq_true hl'
-      obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp hcd
+      obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp (bAnd h).2
       obtain rfl := of_decide_eq_true hc2
-      rw [e] at hpc
-      exact .done _ (.inr (hstop _ (allocStop_of hm hpc (.inl hl')
-        ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2 ((null_test (.var j) (mem_of_allOf hcs hc1)).mpr rfl)))))
+      exact (hB.cst.facts.1.2 ((null_test (.var j) (mem_of_allOf hcs hc1)).mpr rfl)).elim
     · rename_i i e
       rw [e] at hpc
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h

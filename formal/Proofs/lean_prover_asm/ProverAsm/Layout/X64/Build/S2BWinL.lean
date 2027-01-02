@@ -214,7 +214,7 @@ theorem winEdge_parts {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} {i : N
   · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
 /-- **`c919` to `c940`**: the windows' pointer kept at `80(%rsp)`. -/
-theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c919_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c919 tgt919 f919 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (XWin σs m0 a 0) g st) :
@@ -228,7 +228,7 @@ theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     c940_bounds c940_aliases hA hm hpc hσ hpB hok hcov fun _ _ c hc => absurd hc (Nat.not_lt_zero _))
 
 /-- **`vbroadcasti128`** (`c940` to `c941`): no byte written. -/
-theorem c940_step' (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c940_step' (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c940 (XWin σs m0 a 0) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
@@ -242,7 +242,7 @@ theorem c940_step' (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     ⟨X919.walk h hS8 hA c940_rs c940_dirty hB.2.2.2.1 hx.1 hm hw hkb, fun c hc => absurd hc (Nat.not_lt_zero _)⟩
 
 /-- **`c941` to the windows' loop** (`cWinV 0`). -/
-theorem c941_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c941_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c941 tgt941 f941 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c941 (XWin σs m0 a 0) g st) :
@@ -257,7 +257,7 @@ theorem c941_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 
 /-- **A turn of the windows' loop** (`cWinV j`, `j < 12`): windows `16 j` to `16 j + 15` the empty slice, on to
 `cWinV (j + 1)`. -/
-theorem cWinV_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem cWinV_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {j : Nat} (hj : j < 12)
     (hw : walkOkBG (cWinV j) (tgtWinV j) (fWinV j) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV j) (XWin σs m0 a (16 * j)) g st) :

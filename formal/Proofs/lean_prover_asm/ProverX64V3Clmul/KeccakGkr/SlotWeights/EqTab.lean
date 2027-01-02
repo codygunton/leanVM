@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 /-!
 # `eq_table`'s contract at `slot_weights`' call
 
-`eqCall_of_spec`: `eq_table`'s contract (`EqTab.EqTableSpec`) gives `EqCall`, the hypothesis
+`eqCall_of_spec`: `eq_table`'s contract (`EqTab.EqTableIn`) gives `EqCall`, the hypothesis
 `edgeEntry` takes. At the call, `SwPre` at the entry and the call's facts (`EqCallPre`) give
 `EqTabPre` (`eqTabPre_of`).
 
@@ -24,7 +24,7 @@ open ProverAsm.Runtime hiding Disp
 open ProverAsm.Model.KeccakGkr (Shape)
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
-open ProverX64V3Clmul.Mle.EqTab (EqTableSpec EqTabPre EqTabPost)
+open ProverX64V3Clmul.Mle.EqTab (EqTableIn EqTabPre EqTabPost)
 
 public section
 
@@ -225,9 +225,9 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {pp wp : BitVec 64} {first count : Nat} {m0 : MachineData}
 
 /-- **`eq_table`'s contract gives `EqCall`** at `slot_weights`' call. -/
-theorem eqCall_of_spec (hspec : EqTableSpec rt Sc X)
+theorem eqCall_of_spec {Stp : MachineState → Prop} (hspec : EqTableIn Stp rt Sc X)
     (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) :
-    EqCall rt S σ X lines D m0 sh c pp :=
+    EqCall Stp rt S σ X lines D m0 sh c pp :=
   fun m hc ↦ hspec S σ lines D (rOf sh c) m (eqTabPre_of hpre hc)
 
 end

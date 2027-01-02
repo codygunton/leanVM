@@ -61,6 +61,10 @@ def ClaimNull [Host] (calls : List LibSite) (st : MachineState) : Prop :=
 (`LibAbort`), as it does when it has no memory for the record. -/
 abbrev ClaimStop [Host] (calls : List LibSite) (st : MachineState) : Prop := ClaimNull calls st ∨ LibAbort st
 
+/-- **The stops of claims that may register the destructor of a thread-local**: one of `calls` failed, or the C library ended the process
+(`LibAbort`), as it does when it has no memory for the record. -/
+abbrev ClaimStop [Host] (calls : List LibSite) (st : MachineState) : Prop := ClaimNull calls st ∨ LibAbort st
+
 /-- **A dispatch of a stage whose claims may fail**: `start`, a place that the stage's run to the dispatch passes, and the calls by which a
 claim can fail. The claims run on the pool's workers or on the caller's own thread. -/
 structure ClaimSite where

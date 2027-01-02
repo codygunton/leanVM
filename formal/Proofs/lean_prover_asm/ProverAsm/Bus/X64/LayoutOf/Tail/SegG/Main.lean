@@ -421,7 +421,7 @@ theorem offs_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hstk : StackTo Stp rt Sc) 
 /-! ## The segment -/
 
 /-- **1047 to 1234.** -/
-theorem segG (e : TailEnv Stp rt S Sc σ0 m0 k) (hstk : StackTo Stp rt Sc) (hmal : MallocSpec rt Sc)
+theorem segG (e : TailEnv Stp rt S Sc σ0 m0 k) (hstk : StackTo Stp rt Sc)
     (hfree : FreeSpec rt Sc) (hsort : SortedTo Stp rt Sc) : SegG Stp rt S σ0 m0 k := by
   intro kap bl P hk hP g st hA
   have hlen := szOf_length (kap := kap)
@@ -559,7 +559,7 @@ theorem segG (e : TailEnv Stp rt S Sc σ0 m0 k) (hstk : StackTo Stp rt Sc) (hmal
     · exact ⟨_, .tail _ (.tail _ (.tail _ hb)), h⟩
   set g4 := gOf sgS (s3.envAt k g3 st1.data) with hg4
   -- the block of the pairs
-  refine Eventually.bind (mal_step (B := p0) (C := p1) (j := 93) (sz := 1728) e.hp e.ok rfl e.hS e.stop hmal ckM ckN
+  refine Eventually.bind (mal_step (B := p0) (C := p1) (j := 93) (sz := 1728) e.hp e.ok rfl e.hS e.mal (by decide) ckM ckN
     (by decide) (by decide) (fun g ↦ rfl) h7) fun st3 h ↦
       h.elim (fun ⟨g5, hg5, _, hal, h8⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   have hg : ∀ j, 40 ≤ j → j < 400 → j ≠ 93 → j ≠ 95 → g5 j = g1 j := fun j h1 h2 h3 h4 ↦ by

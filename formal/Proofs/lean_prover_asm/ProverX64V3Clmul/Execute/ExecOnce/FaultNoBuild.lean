@@ -439,7 +439,7 @@ section
 variable [Host] {t : Nat → MachineState} {M : Nat → Prop} {P : MachineState → Prop} {s : MachineState}
 
 /-- **An execution comes to what each run comes to, and before that it is at no masked address**, if no run steps from one. -/
-theorem off_along_trace (ht : Trace t) (h : Eventually (stepOff M) P s) : ∀ {i : Nat}, t i = s → ∃ n, i ≤ n ∧ P (t n) ∧ ∀ j, i ≤ j → j < n → ¬ ExitAt M (t j).pc := by
+public theorem off_along_trace (ht : Trace t) (h : Eventually (stepOff M) P s) : ∀ {i : Nat}, t i = s → ∃ n, i ≤ n ∧ P (t n) ∧ ∀ j, i ≤ j → j < n → ¬ ExitAt M (t j).pc := by
   induction h with
   | done s h => exact fun {i} hi ↦ ⟨i, Nat.le_refl _, hi ▸ h, fun j h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
   | step s mid hs _ ih =>
@@ -517,7 +517,7 @@ private theorem call_of_started_placed {So ke : Nat} (W : WayPlaced b.k ke) (hlk
   refine (started_to_ends (C := faultCallees (Block := Unit) ⟨0, .outOfMemory⟩) (G := fun PR' _ ↦ PR' = shimRepr) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart W.prove I.keys I.inputMapped
     (fun _ _ _ _ _ _ ↦ ⟨shimRepr, fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) _ hkd hkh hf (by omega), rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1
     hlib0.2.2.2.2.2.2.2.2.1 hr).mono fun st h ↦ ?_
-  rcases h with ⟨hpc, PR', σ, program, bl, rfl, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ | ⟨h1, -⟩
+  rcases h with ⟨hpc, PR', σ, program, bl, rfl, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, -⟩ | ⟨h1, -⟩
   · exact .inr ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, a7, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk W.exec.2.2, a9, a10⟩
   · exact .inl ⟨h1.1, h1.2.1⟩
 
@@ -528,11 +528,11 @@ theorem entry_any {ke pc : Nat} {f : Exec.Fault} {r : Nat → MachineState} {E :
     (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
-    (hmask : PathMaskAt b.m0.dmem) (ht : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hmask : PathMaskAt b.m0.dmem) (ht : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     (hleaf : ∀ G : Nat → Prop, (∀ k, AtStop (r k) → G k) → (∀ k, E k → G k) → ∀ a m, AtStart b m → r a = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.startLabel⟩ → LeafLater r a G b.rt b.rt.budget) :
     ∃ k, (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k := by
-  refine entry_on_start (Refused := fun k ↦ (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k) W.prove L I ht h0 (fun G hR hA m hat hpre K ↦ ?_) (fun _ ↦ id) (fun _ h ↦ .inl (.inr (.inl (.stop (allocAbort_ok.1 _ h))))) fun s hs hrun ↦ ?_
-  · exact .done _ (start_of_leaf_placed hs0 hsp hrp B hT0 I.image hmask ht (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ hleaf G (fun k h ↦ hR k (.inl (.inr (.inl (.stop h))))) (fun k h ↦ hR k (.inr h)) a m hat hs) hpre K)
+  refine entry_on_start (Refused := fun k ↦ (((r k).pc = retOf b.m0 ∧ rspOf (r k).data = rspOf b.m0 + 8#64) ∨ StopOrPoolEnd tb off ⟨b.m0, Host.addrOf b.k⟩ (r k)) ∨ E k) W.prove L I ht hbase h0 (fun G hR hA m hat hpre K ↦ ?_) (fun _ ↦ id) (fun _ h ↦ .inl (.inr (.inl (.stop (allocAbort_ok.1 _ h))))) fun s hs hrun ↦ ?_
+  · exact .done _ (start_of_leaf_placed hs0 hsp hrp B hT0 I.image hmask ht hbase (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ hleaf G (fun k h ↦ hR k (.inl (.inr (.inl (.stop h))))) (fun k h ↦ hR k (.inr h)) a m hat hs) hpre K)
   · refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_placed W hlk hxo B I hMx hs)).bind fun st ⟨h, hrun'⟩ ↦ ?_
     rcases h with h | ⟨hpc, σ, program, bl, C⟩
     · exact .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, .inl (.inl (hi ▸ h))⟩

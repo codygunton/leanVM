@@ -161,7 +161,7 @@ noncomputable def toMal : Bool :=
 def newI (lf : Leaf) : Bool :=
   match lf.stop with
   | .call l i => decide (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ i = a0.ret ∧ lf.S.reg .rdi = some (.lit 8)) &&
-      lf.conds.any (fun c ↦ decide (c = ((Tree.liveC 97).1, true)))
+      lf.conds.any fun c ↦ decide (c = ((Tree.liveC 97).1, true))
   | .at i => decide (i = a1.i) && lf.conds.any (fun c ↦ decide (c = Tree.liveC 97)) && eF [] a0 a1 lf.S a0.dirty
   | _ => false
 

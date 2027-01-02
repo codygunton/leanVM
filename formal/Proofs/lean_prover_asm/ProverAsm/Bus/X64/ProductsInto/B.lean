@@ -100,7 +100,7 @@ theorem load_of_bytes {env : Env} {r off : Nat} {x : BitVec 64}
   omega
 
 section
-variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 /-- The table's words at the entry are `tblConst`'s. -/
 theorem tblWord_eq {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {i : Nat} (hi : i < 4) : tblWord m0 i = tblConst i := by
@@ -115,10 +115,10 @@ theorem tblWord_eq {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {i : Nat}
     Option.getD_some]
 
 /-- **The tail's body**: row `i` stored, then the tail's head at row `i + 1`. -/
-theorem b_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hmul : TailMulEq)
+theorem b_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) (hmul : TailMulEq)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually ρ.tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) t (Pt S cur m0) g' st' ∧
         (g' 27).toNat = (g 27).toNat + 1) st := by
   have hP := hA.p
@@ -158,7 +158,14 @@ theorem b_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
     rcases this with h | rfl
     · exact .inl ⟨q, h, bb, sz, hb, h1, h2'⟩
     · exact .inr ⟨_, List.mem_singleton_self _, bb, sz, hb, h1, h2'⟩
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB ⟨trivial, trivial, trivial, trivial⟩ ?_
+  have hin5 : ∀ i < 96, ρ.Rd st.data.dmem (g 35 + BitVec.ofNat 64 i) := fun i hi => by
+    rw [hP.inb, addr_add]
+    exact hI.inp _ _ (by omega)
+  have hin6 : ∀ i < 24, ρ.Rd st.data.dmem (g 28 + BitVec.ofNat 64 i) ∧ ρ.Wr st.data.dmem (g 28 + BitVec.ofNat 64 i) := fun i hi => by
+    rw [hP.r9, addr_add]
+    exact hI.out _ _ (by omega)
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hB (rs := [(35, 96), (28, 24)]) rfl (by decide) (by decide) rfl rfl ⟨roIn (by decide) hin5, rwIn hin6, trivial⟩)
+    (cuts := cuts) (jt := jumpTable code) wB ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `panic_bounds_check` at `4i + 2`: impossible
     have c1 := hc.1

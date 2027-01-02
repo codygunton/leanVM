@@ -164,7 +164,7 @@ private theorem setupStop_down {Et Ep : MachineState → Prop} {s0 st : MachineS
 open ProverX64V3Clmul.Shim.StartK in
 /-- **The first clause.** -/
 private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : SeedLinked fns) (hS : libcStack + 10608 + Shim.Start.fsz ≤ startStack) {k i : Nat} {r : Nat → MachineState} {V : Seen}
-    {e buf : BitVec 64} {cap : Nat} {σ : RtState} {x : Input} {R : BitVec 64 → Prop} {m : MachineData} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hr : Trace r) (hL : HrkCallsOn r rt libcStack e V)
+    {e buf : BitVec 64} {cap : Nat} {σ : RtState} {x : Input} {R : BitVec 64 → Prop} {m : MachineData} (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r rt libcStack e V)
     (hi : r i = ⟨m, Host.addrOf k⟩) (ht : σ.tls 0 = tls) (hpre : StartPreK rt startStack (StartWrites tls) tls σ x R buf cap m) (hmask : PathMaskAt m.dmem) :
     ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ StartPostTables rt startStack σ x m (r j).data ∨ AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
   obtain ⟨S, rfl⟩ : ∃ S, startStack = S + Shim.Start.fsz := ⟨startStack - Shim.Start.fsz, by omega⟩
@@ -177,14 +177,14 @@ private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls
     · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inl (hs ▸ h)⟩
     · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ h))⟩
     · exact h
-  have hleaf : LeafLater r i G rt libcStack := leafLater_on hF.random hL hr (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
+  have hleaf : LeafLater r i G rt libcStack := leafLater_on hF.random hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
     fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
   have h := start_callOr_cont_of_contracts (E := Later r i G) (SM := StartWrites tls) (S := S) (x := x) (R := R) hk hl (startPlaced_of hF.placed) hRC hF.tables (by omega)
     (fun σ m1 h1 h2 kR ↦ (randomState_later (p := i) (G := G) hF.random hleaf htls hplt (by omega) (by omega) hmask σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st h).mono
       fun _ h ↦ .inr (.inr h)) hpre
   rw [← hl] at hi
   subst ht
-  obtain ⟨j, h1, h2⟩ := later_of_eventually hr (h.mono hend) i (Nat.le_refl _) hi
+  obtain ⟨j, h1, h2⟩ := later_of_eventually hr hbase (h.mono hend) i (Nat.le_refl _) hi
   exact ⟨j, h1, h2.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, startPostTables_of c⟩⟩
 
 open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce in

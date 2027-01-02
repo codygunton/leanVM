@@ -32,7 +32,7 @@ set_option Elab.async false
 def heightsOf (rows : Vector Nat 6) : List Nat := tableLogHeightsRs rows.toList
 
 /-- A pointer that is null or aligned. -/
-def AlM [Host] (j : Nat) (g : Nat → BitVec 64) : Prop := (g j = 0 → Host.refuses) ∧ (g j ≠ 0 → Al8 (g j))
+def AlM (j : Nat) (g : Nat → BitVec 64) : Prop := g j ≠ 0 ∧ Al8 (g j)
 
 /-- The four row counts less one. -/
 def P26 (rows : Vector Nat 6) (g : Nat → BitVec 64) (_ : DataMem) : Prop :=
@@ -162,6 +162,8 @@ public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sr lb lm : Nat} {σ0 : RtState} {rows : Vector Nat 6} {m0 : MachineData}
 
+variable {Stp : MachineState → Prop}
+
 /-- A row count, loaded. -/
 theorem AtB.loadRow {nb : Nat} {A : Cut2} {bx : (Nat → BitVec 64) → List Blk} {P : (Nat → BitVec 64) → DataMem → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A bx P g st)
@@ -177,25 +179,28 @@ theorem Ctx.row_lt (C : Ctx rt S σ0 lb lm rows m0) {i : Nat} (hi : i < 6) : row
   C.pre.1.2.2.2.2.2.2.2.2.1 i hi
 
 /-- To the first `malloc`'s return. -/
-theorem stepE (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a14 (fun g ↦ mal (g 40) 48 ++ [])
-      (fun g _ ↦ AlM 40 g) g st) ⟨m0, Host.addrOf k⟩ := by
+theorem stepE (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocAt Stp k rt Sr) (hSr : Sr + fsz ≤ S) :
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 a14 (fun g ↦ mal (g 40) 48 ++ [])
+      (fun g _ ↦ AlM 40 g) g st) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
   have hA := C.atEntry (k := k) (cs := csA) (als := alsA) (bx := fun _ ↦ []) (P := fun _ _ ↦ True) csA_ok 14
     (fun _ ↦ trivial) rfl
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) wE ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  exact AtB.alloc (B := a14) (bx' := fun _ ↦ []) (P' := fun g _ ↦ AlM 40 g) C hA hm hpc hmal hSr okE ckE rE (by decide)
+  exact AtB.alloc (B := a14) (bx' := fun _ ↦ []) (P' := fun g _ ↦ AlM 40 g) C hA hm hpc hmal (by decide) hSr okE ckE rE (by decide)
     (by decide) (fun _ ↦ .rfl) (fun _ _ h ↦ nomatch h) fun _ _ hal _ ↦ hal
 
 /-- The test of its result. -/
 theorem step14 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k 13 rt S σ0 m0 a14 (fun g ↦ mal (g 40) 48 ++ []) (fun g _ ↦ AlM 40 g) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a16 (fun _ ↦ [])
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a16 (fun _ ↦ [])
         (fun _ _ ↦ True) g st)
       st := by
+  have hnz : g 40 ≠ 0 := by
+    obtain ⟨σ, H⟩ := hA.p
+    exact (H.box _ fun _ _ ↦ rfl).1
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w14 ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inr ⟨rfl, r14⟩) (null_ghost hA (fun h ↦ h.1) hc.1))),
-      fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨_, AtB.edge (B := a16) (σs := []) C hA hm hpc ok14 ck14 fun σ H ↦ ?_⟩),
+    ⟨fun st1 ⟨_, hc, _⟩ ↦ (hnz ((null_test (.var 40) hc.1).mpr rfl)).elim,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (⟨_, AtB.edge (B := a16) (σs := []) C hA hm hpc ok14 ck14 fun σ H ↦ ?_⟩),
           trivial⟩
   have hne : g 40 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 40) hc.1).mp h)
   refine H.move ?_ fun _ _ ↦ trivial
@@ -256,17 +261,17 @@ theorem step26 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat �
   rcases hj' with rfl | rfl | rfl | rfl <;> rfl
 
 /-- `taus`, and the second `malloc`. -/
-theorem step48 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocSpec rt Sr) (hSr : Sr + fsz ≤ S)
+theorem step48 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocAt Stp k rt Sr) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k 13 rt S σ0 m0 a48 (fun _ ↦ []) (P48 rows) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a88 (fun g ↦ mal (g 41) 96 ++ [])
-      (fun g _ ↦ AlM 41 g ∧ g 42 = g 40 ∧ Taus rows g) g st) st := by
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 a88 (fun g ↦ mal (g 41) 96 ++ [])
+      (fun g _ ↦ AlM 41 g ∧ g 42 = g 40 ∧ Taus rows g) g st) ∨ Stp st) st := by
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w48 ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨σ, H⟩ := hA.p
   have hP : P48 rows g st.data.dmem := H.box _ fun _ _ ↦ rfl
   refine AtB.alloc (B := a88) (σs := σ48) (bx' := fun _ ↦ [])
       (P' := fun g _ ↦ AlM 41 g ∧ g 42 = g 40 ∧ Taus rows g) C hA hm
-    hpc hmal hSr ok48 ck48 r48 (by decide) (by decide) (fun _ ↦ .rfl) (fun _ _ h ↦ nomatch h) fun d2 _ hal _ ↦
+    hpc hmal (by decide) hSr ok48 ck48 r48 (by decide) (by decide) (fun _ ↦ .rfl) (fun _ _ h ↦ nomatch h) fun d2 _ hal _ ↦
       ⟨hal, ?_, fun j hj ↦ ?_⟩
   · show (a48.envAt k g st.data).base 13 + BitVec.ofInt 64 0 = g 40
     rw [Env.base_eq (env := a48.envAt k g st.data) (b := g 40) (n := 48) rfl]
@@ -309,30 +314,33 @@ theorem step48 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : Mal
 /-- The test of its result; the heights' buffer is closed. -/
 theorem step88 (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k 13 rt S σ0 m0 a88 (fun g ↦ mal (g 41) 96 ++ []) (fun g _ ↦ AlM 41 g ∧ g 42 = g 40 ∧ Taus rows g) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
+    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
       (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) st := by
+  have hnz : g 41 ≠ 0 := by
+    obtain ⟨σ, H⟩ := hA.p
+    exact (H.box _ fun _ _ ↦ rfl).1.1
   refine At2.walk hp hA (cuts := [16, 26, 48, 90]) (jt := jumpTable code) w88 ⟨rfl, trivial, trivial⟩
-    ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inl (allocStop_of hm hpc (.inl rfl) (null_ghost hA (fun h ↦ h.1.1) hc.1))),
-      fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (.inr ⟨_, AtB.edge (B := a90) (σs := []) C hA hm hpc ok88 ck88 fun σ H ↦ ?_⟩),
+    ⟨fun st1 ⟨_, hc, _⟩ ↦ (hnz ((null_test (.var 41) hc.1).mpr rfl)).elim,
+      fun st1 ⟨hm, hc, hpc⟩ ↦ .done _ (⟨_, AtB.edge (B := a90) (σs := []) C hA hm hpc ok88 ck88 fun σ H ↦ ?_⟩),
           trivial⟩
   have hne : g 41 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 41) hc.1).mp h)
   obtain ⟨h1, h2, h3⟩ := H.box _ fun _ _ ↦ rfl
-  refine H.move ?_ fun _ _ ↦ ⟨h1.2 hne, h3⟩
+  refine H.move ?_ fun _ _ ↦ ⟨h1.2, h3⟩
   show ([(g 42, 48)] ++ [(g 41, 96)]).Perm (mal (g 41) 96 ++ [] ++ [(g 40, 48)])
   rw [mal_ne hne, h2]
   exact .swap _ _ _
 
 /-- **The prologue and the tables' heights.** -/
-theorem heights_run (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocSpec rt Sr)
+theorem heights_run (hp : Placed code k) (C : Ctx rt S σ0 lb lm rows m0) (hmal : MallocAt Stp k rt Sr)
     (hSr : Sr + fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocStop st ∨ ∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
-      (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) ⟨m0, Host.addrOf k⟩ := by
-  refine Eventually.bind (stepE hp C hmal hSr) fun st ⟨g, hA⟩ ↦ ?_
-  refine Eventually.bind (step14 hp C hA) fun st h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun ⟨g, hA⟩ ↦ ?_
+    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtB k 13 rt S σ0 m0 a90 (fun g ↦ [(g 42, 48)])
+      (fun g _ ↦ Al8 (g 41) ∧ Taus rows g) g st) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
+  refine Eventually.bind (stepE hp C hmal hSr) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine Eventually.bind (step14 hp C hA) fun st ⟨g, hA⟩ ↦ ?_
   refine Eventually.bind (step16 hp C hA) fun st ⟨g, hA⟩ ↦ ?_
   refine Eventually.bind (step26 hp C hA) fun st ⟨g, hA⟩ ↦ ?_
-  refine Eventually.bind (step48 hp C hmal hSr hA) fun st ⟨g, hA⟩ ↦ ?_
-  exact step88 hp C hA
+  refine Eventually.bind (step48 hp C hmal hSr hA) fun st h ↦ h.elim (fun ⟨g, hA⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  exact (step88 hp C hA).mono fun _ ↦ .inl
 
 end
 

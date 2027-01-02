@@ -319,7 +319,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         have hmem : (hc.ptr, 24 * hc.cap.toNat) ∈ hc.block 24 := by
           simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
         have hb : (hc.ptr, 24 * hc.cap.toNat) ∈ σ'.live := by rw [r.call.live]; exact (r.rsz.live _ hmem).1
-        have h63 : 24 * hc.cap.toNat < 2 ^ 63 := (hlaH.2.2 _ hb).2.2.2.1
+        have h63 : 24 * hc.cap.toNat < 2 ^ 63 := Nat.lt_trans (hlaH.2.2 _ hb).2.2.2.1 (by decide)
         refine notBufN ⟨_, hmem, ?_⟩
         obtain ⟨j, hj, rfl⟩ : ∃ j, j < 8 ∧ q = centry hc.ptr c + 16#64 + BitVec.ofNat 64 j :=
           ⟨_, hw, (addr_of_sub' _ q).symm⟩
@@ -497,7 +497,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         have hmem : (hc.ptr, 24 * hc.cap.toNat) ∈ hc.block 24 := by
           simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
         have hb2 : (hc.ptr, 24 * hc.cap.toNat) ∈ σ'.live := by rw [r.call.live]; exact (r.rsz.live _ hmem).1
-        have h63 : 24 * hc.cap.toNat < 2 ^ 63 := (hlaH.2.2 _ hb2).2.2.2.1
+        have h63 : 24 * hc.cap.toNat < 2 ^ 63 := Nat.lt_trans (hlaH.2.2 _ hb2).2.2.2.1 (by decide)
         refine notHc ⟨_, hmem, ?_⟩
         obtain ⟨j, hj, rfl⟩ : ∃ j, j < 8 ∧ q = centry hc.ptr c + 16#64 + BitVec.ofNat 64 j :=
           ⟨_, hw, (addr_of_sub' _ q).symm⟩
@@ -537,7 +537,7 @@ theorem XHead.poolMulStart (hcode : Placed code K0) (h : AppendCallSite rt S Sw 
         have hmem : (hc.ptr, 24 * hc.cap.toNat) ∈ hc.block 24 := by
           simp only [VecHdr.block, hc0, ↓reduceIte, List.mem_singleton]
         have hb : (hc.ptr, 24 * hc.cap.toNat) ∈ σ'.live := by rw [r.call.live]; exact (r.rsz.live _ hmem).1
-        have h63 : 24 * hc.cap.toNat < 2 ^ 63 := (hlaH.2.2 _ hb).2.2.2.1
+        have h63 : 24 * hc.cap.toNat < 2 ^ 63 := Nat.lt_trans (hlaH.2.2 _ hb).2.2.2.1 (by decide)
         refine a3 ⟨_, hb, ?_⟩
         obtain ⟨j, hj, he⟩ : ∃ j, j < 8 ∧ slot C.F o + BitVec.ofNat 64 i = centry hc.ptr c + 16#64 + BitVec.ofNat 64 j :=
           ⟨_, hw', (addr_of_sub' _ _).symm⟩

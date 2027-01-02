@@ -85,7 +85,7 @@ theorem publication_own_ends
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from Prove's entry.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- Only where the pool is not set up at the entry: the ends of the two setups that are allowed, `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. `setupsEnd_run` gives them with no premise, `setupsEnd_known` with named ends for `POOL`.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     -- The contract of `start`.
@@ -103,10 +103,10 @@ theorem publication_own_ends
     · obtain ⟨c, -, _, _, _, _, _, h⟩ := hy
       exact called h
     · exact .startup (Nat.find_spec hx) (fun _ hj ↦ Nat.find_min hx hj) fun c hc h ↦ hy ⟨c, hc, h⟩
-  refine (entry_on_trace (G := fun _ ↦ PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x) hp L I hr h0 hstart
+  refine (entry_on_trace (G := fun _ ↦ PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x) hp L I hr hbase h0 hstart
     (fun _ h ↦ startup h) fun s hs _ ↦ .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, ?_⟩).elim fun _ h ↦ h
   subst hi
-  obtain ⟨c, hic, h⟩ := (call_of_started_built (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hs).along_trace hr rfl
+  obtain ⟨c, hic, h⟩ := (call_of_started_built (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hs).along_trace hr hbase rfl
   rcases h with (h | h) | ⟨hpc, σ, program, bl, h, htab⟩
   · by_cases hy : ∃ c' ≤ c, ∃ i σ program bl m, ProveCall r b tb off M t x i c' σ program bl m
     · obtain ⟨c', -, _, _, _, _, _, h⟩ := hy
@@ -134,7 +134,7 @@ theorem publication_own_each {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {K : Pth
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from Prove's entry.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- `POOL`'s setup: few threads at each entry of it on `r`, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
     (hfew : ∀ p T, (r p).pc = Kraken.label! poolInitLabel → TopologyAt T (r p).data.dmem → T < threadCap) (hb : initStack Sp ≤ b.rt.budget) (hp0 : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hloop : LoopPlaced kl) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal b.rt Sp S0 off At K St lib W)
@@ -145,7 +145,7 @@ theorem publication_own_each {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {K : Pth
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x :=
-  publication_own_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr h0 (fun _ ↦ setupsEnd_known hr B hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hstart hex
+  publication_own_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr hbase h0 (fun _ ↦ setupsEnd_known hr hbase B hfew hb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hstart hex
 
 /-- **The published run in one given execution of a later call of Prove**, where the pool is set up at the entry. No end inside a setup is listed: a listed stop is a failed allocation (`listedStop_none`). -/
 theorem publication_own_later
@@ -161,7 +161,7 @@ theorem publication_own_later
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from Prove's entry.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The pool is set up at the entry.
     (hpool : ¬ PoolUninit b.m0.dmem)
     -- The contract of `start`.
@@ -169,7 +169,7 @@ theorem publication_own_later
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x :=
-  publication_own_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr h0 (fun h ↦ absurd h hpool) hstart hex
+  publication_own_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hr hbase h0 (fun h ↦ absurd h hpool) hstart hex
 
 /-- With no allowed end of a setup, a listed stop is a failed allocation. -/
 theorem listedStop_none {q : MachineState} (h : ListedStop (fun _ ↦ False) (fun _ ↦ False) b tb off q) : AllocAbort q :=

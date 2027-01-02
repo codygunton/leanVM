@@ -16,8 +16,8 @@ the program, meets its contract (`FillDblPre`, `FillDblPost`): `out[x] = eq(r, x
 - `levels`: each level is `level_step`, then `.LBB758_2` (`wNext`, `next_step`) goes on to the next
   level's head, or, after the last, restores the registers and returns (`final_of_exit`).
 
-**`fill_eq_doubling_df`**: it also keeps the direction flag, its code having no `cld` or `std`: the
-contract in the host stripped of them (`stripDfHost`), lifted back.
+**`fill_eq_doubling_in`**: a run that reads and writes only the function's bytes (`FillDblIn`), and keeps the direction flag. `fill_eq_doubling_spec` and
+`fill_eq_doubling_df` are the contract on the machine, without and with the flag.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillDbl
@@ -27,13 +27,13 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Mle
 open ProverX64V3Clmul.Mle.EqEval (EAt load_eq_wordOf' load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Calib (frameEnv frame_noWrap frame_add load_ret)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll wordAt16)
-open ProverAsm.Runtime (WordAt addrOf)
+open ProverAsm.Runtime (WordAt addrOf EnvIn walk_thenIn rwIn roIn)
 
 @[expose] public section
 
 /-- Back at the caller with the contract's postcondition. -/
 def Final [Host] (r : List E) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillDblPost r m0 st.data
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillDblPost r m0 st.data ∧ st.data.df = m0.df
 
 /-- The entry's environment: region 0 the frame, region 1 `out[0]`, regions 2 and 3 the constants
 (read-only). -/
@@ -229,10 +229,10 @@ theorem final_of_exit (hpre : FillDblPre r m0) {d : MachineData} {st' : MachineS
       EAt st'.data.dmem (reg m0 .rdx + BitVec.ofNat 64 (24 * x)) (eqWeight r x))
     (hsame : ∀ p, ¬ InRange (reg m0 .rdx) (24 * 2 ^ r.length) p →
       ¬ InRange (stackBelow m0 152) 152 p → st'.data.dmem.get? p = m0.dmem.get? p)
-    (hsaved : ∀ q ∈ savedRegs, reg st'.data q = reg m0 q) (hkept : Kept m0.dmem st'.data.dmem) :
-    Final r m0 st' := by
-  refine ⟨hpc.trans (load_ret hpre.stack hret), ?_, hvals,
-    fun p hp ↦ hsame p (fun h ↦ hp (.inl h)) (fun h ↦ hp (.inr h)), fun q hq ↦ ?_, hkept⟩
+    (hsaved : ∀ q ∈ savedRegs, reg st'.data q = reg m0 q) (hkept : Kept m0.dmem st'.data.dmem)
+    (hdf : st'.data.df = m0.df) : Final r m0 st' := by
+  refine ⟨hpc.trans (load_ret hpre.stack hret), ?_, ⟨hvals,
+    fun p hp ↦ hsame p (fun h ↦ hp (.inl h)) (fun h ↦ hp (.inr h)), fun q hq ↦ ?_, hkept⟩, hdf⟩
   · show reg st'.data .rsp = _
     rw [hrsp, show BitVec.ofInt 64 160 = BitVec.ofNat 64 (152 + 8) from rfl, frame_add]
   · have hq' : q ∈ savedRegs := by cases q <;> simp_all [calleeSaved, savedRegs]
@@ -264,12 +264,12 @@ end
 
 public section
 
-variable [Host] {k : Nat} {r : List E} {m0 : MachineData}
+variable [Host] {k : Nat} {r : List E} {m0 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **`.LBB758_2`**: after level `i`, the next level's head, or, after the last, the return. -/
-theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : i < r.length)
+theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) (hg : FillDblIn r m0 Rd Wr) {i : Nat} (hi : i < r.length)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 22)) (hL : LevelAt r m0 i (i + 1) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 27) ∧ i + 1 < r.length ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 27) ∧ i + 1 < r.length ∧
       LevelAt r m0 (i + 1) (i + 1) st'.data) ∨ Final r m0 st') st := by
   have hn := length_lt hpre.nwO
   have hnwR := hpre.nwR
@@ -290,7 +290,7 @@ theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : 
       trivial trivial trivial).withVReg .mm1 (vecOk_table hL.tab)
   have hrdi : env.regs .rdi = reg m0 .rdi + BitVec.ofNat 64 (24 * i) := hL.rdi
   have hrax : env.regs .rax = reg m0 .rdi + BitVec.ofNat 64 (24 * r.length) := hL.rax
-  refine walk_then hp wNext hwf (by simp [AllOf, Stop.RetOk]) hpc hm
+  refine walk_thenIn hp wNext hwf (.of ⟨rwIn hg.frame, trivial⟩) (by simp [AllOf, Stop.RetOk]) hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · -- The return.
     obtain ⟨hm', hc, hpc'⟩ := h
@@ -301,7 +301,7 @@ theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : 
     obtain ⟨hmem, hsp, hbx, h12, h13, h14, h15, hbp⟩ := nextRet
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem
     refine .done _ (.inr (final_of_exit hpre (ret_same hpre hL) hpc' (hm'.regs _ _ hsp)
-      (fun x hx ↦ ?_) (fun p hO hF ↦ ?_) (fun q hq ↦ ?_) (fun p hp ↦ ?_)))
+      (fun x hx ↦ ?_) (fun p hO hF ↦ ?_) (fun q hq ↦ ?_) (fun p hp ↦ ?_) (hm'.df.trans hL.df)))
     · rw [hd]
       have := hL.vals x (by rwa [hlast])
       rwa [hlast, List.take_length] at this
@@ -342,7 +342,8 @@ theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : 
       vals := fun x hx ↦ by rw [hd]; exact hL.vals x hx
       same := fun p hO hF ↦ by rw [hd]; exact hL.same p hO hF
       saved := fun j hj ↦ by rw [hd]; exact hL.saved j hj
-      kept := fun p hp ↦ by rw [hd]; exact hL.kept p hp }⟩)
+      kept := fun p hp ↦ by rw [hd]; exact hL.kept p hp
+      df := hm'.df.trans hL.df }⟩)
     · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hrdi]
       rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add, Nat.mul_one]
     · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64,
@@ -350,31 +351,31 @@ theorem next_step (hp : Placed code k) (hpre : FillDblPre r m0) {i : Nat} (hi : 
       rw [← BitVec.ofNat_add]
 
 /-- **The level loop**: from the head of level `i`, the return. -/
-theorem levels (hp : Placed code k) (hpre : FillDblPre r m0) :
+theorem levels (hp : Placed code k) (hpre : FillDblPre r m0) (hg : FillDblIn r m0 Rd Wr) :
     ∀ (e i : Nat) (st : MachineState), e = r.length - i → i < r.length →
       st.pc = Host.addrOf (k + 27) → LevelAt r m0 i i st.data →
-      Eventually (step1 Host.exe) (Final r m0) st := by
+      Eventually (step1Acc Rd Wr Host.exe) (Final r m0) st := by
   intro e
   induction e with
   | zero => intro i st he hi; omega
   | succ e ih =>
     intro i st he hi hpc hL
-    refine Eventually.bind (level_step hp hpre hi hpc hL) fun st1 ⟨hpc1, hE⟩ ↦ ?_
-    refine Eventually.bind (next_step hp hpre hi hpc1 (hE.levelAt hpre hi hL)) fun st2 h ↦ ?_
+    refine Eventually.bindR (level_step hp hpre hg hi hpc hL) fun st1 ⟨hpc1, hE⟩ ↦ ?_
+    refine Eventually.bindR (next_step hp hpre hg hi hpc1 (hE.levelAt hpre hi hL)) fun st2 h ↦ ?_
     rcases h with ⟨hpc2, hi', hL'⟩ | hf
     · exact ih (i + 1) st2 (by omega) hi' hpc2 hL'
     · exact .done _ hf
 
 /-! ## The function -/
 
-/-- **`fill_eq_doubling` meets its contract.** -/
-theorem fill_eq_doubling_spec (hp : Placed code k) (r : List E) :
-    Spec (Kraken.label! entryLabel) (FillDblPre r) (FillDblPost r) := by
-  intro m hpre
+/-- **`fill_eq_doubling`'s run within its bytes**, to its return with the table and the direction flag as at the entry. -/
+theorem fill_eq_doubling_in (hp : Placed code k) {m : MachineData} (hpre : FillDblPre r m) (hg : FillDblIn r m Rd Wr) :
+    Eventually (step1Acc Rd Wr Host.exe) (Final r m) ⟨m, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   have hn := length_lt hpre.nwO
-  show Eventually _ (Final r m) _
-  refine walk_then hp wEntry (entry_wf hpre) (by simp [AllOf, Stop.RetOk]) rfl (entry_match hpre)
+  have h1n : 1 ≤ 2 ^ r.length := Nat.one_le_two_pow
+  refine walk_thenIn hp wEntry (entry_wf hpre)
+    (.of ⟨rwIn hg.frame, rwIn fun t ht ↦ hg.out t (by omega), roIn (by simp) hg.one, roIn (by simp) hg.s32, trivial⟩) (by simp [AllOf, Stop.RetOk]) rfl (entry_match hpre)
     ⟨fun st h ↦ ?_, fun st h ↦ ?_, trivial⟩
   · -- `r` empty: the return.
     obtain ⟨hm, hc, hpc⟩ := h
@@ -387,7 +388,7 @@ theorem fill_eq_doubling_spec (hp : Placed code k) (r : List E) :
     obtain ⟨hO1, hsame, -, hkept⟩ := entry_mem hpre hm hmem
     refine .done _ (final_of_exit hpre (d := m) (fun _ _ ↦ rfl) hpc (hm.regs _ _ hsp)
       (fun x hx ↦ ?_) hsame (fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hkeep hq)
-      hkept)
+      hkept hm.df)
     obtain rfl : x = 0 := by simp at hx; omega
     rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact hO1
@@ -401,7 +402,7 @@ theorem fill_eq_doubling_spec (hp : Placed code k) (r : List E) :
     obtain ⟨hO1, hsame, hsav, hkept⟩ := entry_mem hpre hm hmem
     have hk : ∀ q ∈ [Reg64.rcx, .rsi, .rdi], reg st.data q = reg m q :=
       fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hkeep hq
-    refine levels hp hpre _ 0 st rfl (by omega) hpc {
+    refine levels hp hpre hg _ 0 st rfl (by omega) hpc {
       rsp := (hm.regs _ _ hsp).trans (by show stackBelow m 152 + BitVec.ofInt 64 0 = _; simp)
       rdx := (hm.regs _ _ hdx).trans (by show reg m .rdx + BitVec.ofInt 64 0 = _; simp)
       rcx := hk .rcx (by simp)
@@ -415,7 +416,8 @@ theorem fill_eq_doubling_spec (hp : Placed code k) (r : List E) :
       vals := fun x hx ↦ ?_
       same := hsame
       saved := hsav
-      kept := hkept }
+      kept := hkept
+      df := hm.df }
     obtain rfl : x = 0 := by simp at hx; omega
     rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact hO1
@@ -424,17 +426,17 @@ end
 
 public section
 
-/-- The function has no `cld` or `std`. -/
-theorem code_noDf : code.all noDf = true := by decide +kernel
-
-/-- **`fill_eq_doubling` meets its contract and keeps the direction flag**, in any host. -/
-theorem fill_eq_doubling_df [h : Host] {k : Nat} (hp : Placed code k) (r : List E) :
+/-- **`fill_eq_doubling` meets its contract and keeps the direction flag.** -/
+theorem fill_eq_doubling_df [Host] {k : Nat} (hp : Placed code k) (r : List E) :
     Spec (Kraken.label! entryLabel) (FillDblPre r)
-      (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df) := by
-  have hspec := @fill_eq_doubling_spec (stripDfHost h) k (hp.toStripDf code_noDf) r
-  rw [stripDfHost_labels h] at hspec
-  exact fun m hm ↦ (Eventually.lift_stripDf (hspec m hm)).mono
-    fun _ ⟨⟨hpc, hrsp, hpost⟩, hdf⟩ ↦ ⟨hpc, hrsp, hpost, hdf⟩
+      (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df) := fun _ hm ↦
+  (fill_eq_doubling_in (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hm ⟨fun _ _ ↦ ⟨trivial, trivial⟩, fun _ _ ↦ ⟨trivial, trivial⟩,
+    fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ ↦ trivial⟩).step1
+
+/-- **`fill_eq_doubling` meets its contract.** -/
+theorem fill_eq_doubling_spec [Host] {k : Nat} (hp : Placed code k) (r : List E) :
+    Spec (Kraken.label! entryLabel) (FillDblPre r) (FillDblPost r) := fun m hm ↦
+  (fill_eq_doubling_df hp r m hm).mono fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 end
 

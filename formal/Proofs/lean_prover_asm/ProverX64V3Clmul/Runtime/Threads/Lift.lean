@@ -26,7 +26,9 @@ that and more: `drain`'s adds that the counter, which the others write, only gro
   entries of it that land at once, on the library's bytes, change nothing the thread sees, `view_split`);
 - `run_lift`: in a fair run in which, from `n₀` on and while the thread's steps have kept `F`, every move but the
   thread's own steps keeps `R` on its view (the other threads' steps and flushes, and its own flushes), the thread
-  reaches the end of its run: `drains` empties its buffer before a draining step, and weak fairness gives it its steps.
+  reaches the end of its run: `drains` empties its buffer before a draining step, and weak fairness gives it its steps;
+- `step_lib_nolib`, `step_lib_post`: the library's state across a thread's step, kept by an instruction, and meeting
+  the contract of a library call.
 -/
 
 namespace ProverAsm.Threads.Lift
@@ -77,11 +79,14 @@ theorem others_keep {S S' : Sys L M B G} {i j : Nat} {t : Thr L} (hs : Step A j 
   | sleep => simp [Sys.set, hij, ht]
   | spurious => simp [Sys.set, hij, ht]
   | resume => simp [Sys.set, hij, ht]
-  | wake W _ _ _ _ _ _ hW _ =>
+  | wake W R _ _ _ _ _ _ hW hR _ =>
     by_cases hw : W i
     · obtain ⟨t', ht', hm⟩ := hW i hw
       rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-    · simp [hij, hw, ht]
+    · by_cases hrr : R i
+      · obtain ⟨⟨t', ht', hm⟩, -⟩ := hR i hrr
+        rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+      · simp [hij, hw, hrr, ht]
   | spawn jj _ _ _ hj _ =>
     have hi : i ≠ jj := by intro e; subst e; rw [ht] at hj; cases hj
     simp [hij, hi, ht]
@@ -506,8 +511,8 @@ theorem can_step_buf2 (hsys : lib (Kraken.label! "syscall"))
   have hwt : (arch lib Call Spawn).wait t.st = none := by simp [arch, hns]
   have hfl : FlushAt Host.exe t.st ↔ FlushAt Host.exe s := by simp only [FlushAt, InstrAt, hpc, hregs, hfs]
   have hdir : (arch lib Call Spawn).direct t.st ↔ FlushAt Host.exe s := by
-    show FlushAt Host.exe t.st ∨ t.st.pc = Kraken.label! "syscall" ↔ _
-    exact ⟨fun h ↦ h.elim hfl.1 fun h ↦ absurd h hns, fun h ↦ .inl (hfl.2 h)⟩
+    show FlushAt Host.exe t.st ∨ (t.st.pc = Kraken.label! "syscall" ∧ _) ↔ _
+    exact ⟨fun h ↦ h.elim hfl.1 fun h ↦ absurd h.1 hns, fun h ↦ .inl (hfl.2 h)⟩
   -- What a successor from a view `d` at which the thread stands, the library's state going from `g` to `g'`,
   -- gives: `R` does not look at the bytes the library owns after a library call, and the entries of a call name
   -- distinct bytes.
@@ -664,7 +669,7 @@ theorem can_step_buf2 (hsys : lib (Kraken.label! "syscall"))
       exact h3 q ⟨hF.1, fun ho ↦ hF.2 (htk q hF.1 ho), hF.2⟩
     | sleep ht' _ _ hw =>
       rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-    | wake _ ht' _ _ hk =>
+    | wake _ _ ht' _ _ hk =>
       rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
     | spurious ht' hm =>
       rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
@@ -723,6 +728,82 @@ open Classical in
 theorem held_nolib {l : MachineState} (hl : ¬ lib l.pc) (g : G) (es : List Ent) :
     (arch lib Call Spawn).held l g es = es :=
   List.filter_eq_self.mpr fun e _ ↦ by simp [arch, hl]
+
+/-- **A step from a place that is none of the C library's leaves the library's state as it was**: an instruction
+(`arch`'s step passes its own library state on), or a move that does not step (a sleep, a wake-up for no reason);
+a futex call and a `pthread_create` stand at places of the library. -/
+theorem step_lib_nolib (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent G}
+    {i : Nat} {t : Thr MachineState} (h : Step (arch lib Call Spawn) i S S') (ht : S.thr i = some t)
+    (hl : ¬ lib t.st.pc) : S'.lib = S.lib := by
+  have hmv : ∀ {d g' x}, Moves (arch lib Call Spawn) t.tb S.lib (t.st, d) g' x → g' = S.lib := fun hm ↦
+    hm.2 (fun g' _ ↦ g' = S.lib) (by
+      rcases hm.1 with ⟨hl', -⟩ | ⟨hl', hs⟩
+      · exact absurd hl' hl
+      · exact .inr ⟨hl', stepS.mono (fun _ _ _ _ _ _ ↦ rfl) hs⟩)
+  have hns : t.st.pc ≠ Kraken.label! "syscall" := fun e ↦ hl (e ▸ hsys)
+  have hwk : (arch lib Call Spawn).wake t.st = none := by simp [arch, hns]
+  cases h with
+  | @exec _ g l es ht' _ _ _ _ _ hm _ => rw [ht] at ht'; cases ht'; exact hmv hm
+  | @execD _ g l es m ht' _ _ _ _ _ hm _ => rw [ht] at ht'; cases ht'; exact hmv hm
+  | sleep => rfl
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
+  | spurious => rfl
+  | @resume _ g l es m ht' _ _ hm _ => rw [ht] at ht'; cases ht'; exact hmv hm
+  | spawn _ ht' _ _ _ hsp' => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hsp'.1) hl
+
+open Classical in
+/-- **A library call's step meets its contract on the run's states**: thread `i`, running at a place of the C
+library other than `syscall`, where no `pthread_create` starts, steps by a call whose contract, on its view and the
+library's state, guarantees `Q`. After the step `Q` holds of the library's state and the thread's new state, whose
+memory is the view after the step at every byte the library does not own after it. -/
+theorem step_lib_post {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr MachineState}
+    (h : Step (arch lib Call Spawn) i S S') (ht : S.thr i = some t) (hr : t.mode = .run) (hl : lib t.st.pc)
+    (hns : t.st.pc ≠ Kraken.label! "syscall")
+    (hnsp : ∀ g' st' o, ¬ Spawn t.tb S.lib (view t.st (S.view (arch lib Call Spawn) i)) g' st' o)
+    {Q : G → MachineState → Prop} (hc : Call.call t.tb S.lib (view t.st (S.view (arch lib Call Spawn) i)) Q) :
+    ∃ l, S'.thr i = some { t with st := l } ∧ Q S'.lib l ∧
+      ∀ q, ¬ Call.own S'.lib q → (S'.view (arch lib Call Spawn) i).get? q = l.data.dmem.get? q := by
+  have hmem : S.buf i = [] → S.view (arch lib Call Spawn) i = S.mem := fun hb ↦ by
+    simp [Sys.view, Arch.view, hb]
+  have hwk : (arch lib Call Spawn).wake t.st = none := by simp [arch, hns]
+  have hwt : (arch lib Call Spawn).wait t.st = none := by simp [arch, hns]
+  -- a successor from the view `d`: `Q`, and the call's entries, which name distinct bytes and make its end
+  have key : ∀ d, Call.call t.tb S.lib (view t.st d) Q → ∀ g' x, Moves (arch lib Call Spawn) t.tb S.lib (t.st, d) g' x →
+      Q g' x.1 ∧ (arch lib Call Spawn).view d x.2 = x.1.data.dmem ∧ ((x.2.flatMap Ent.bytes).map Prod.fst).Nodup :=
+    fun d hcd g' x hm ↦ hm.2 (fun g' x ↦ Q g' x.1 ∧ (arch lib Call Spawn).view d x.2 = x.1.data.dmem ∧
+        ((x.2.flatMap Ent.bytes).map Prod.fst).Nodup)
+      (.inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ hq _ hes ↦ ⟨hq, hes.1, by rw [List.map_flatMap]; exact hes.2.1⟩) hcd⟩)
+  cases h with
+  | @exec _ g l es ht' _ _ _ _ _ hm _ =>
+    rw [ht] at ht'; cases ht'
+    obtain ⟨hQ, h1, hnd⟩ := key _ hc _ _ hm
+    refine ⟨l, by simp [Sys.set], hQ, fun q hq ↦ ?_⟩
+    simp only [Sys.view, Sys.set, ite_true]
+    unfold Arch.view Arch.landed Arch.held
+    rw [flatten_push]
+    rcases split_get _ h1 hnd q with h | ⟨-, hq'⟩
+    · exact h
+    · simp only [List.mem_map, List.mem_flatMap, List.mem_filter] at hq'
+      obtain ⟨y, ⟨e, ⟨-, hn⟩, hy⟩, rfl⟩ := hq'
+      exact absurd ((of_decide_eq_true hn).2.2 y hy) hq
+  | @execD _ g l es m ht' _ _ _ hb _ hm hvw =>
+    rw [ht] at ht'; cases ht'
+    rw [hmem hb] at hc
+    obtain ⟨hQ, h1, -⟩ := key _ hc _ _ hm
+    have hE : (S.set i { t with st := l } m [] g).view (arch lib Call Spawn) i = l.data.dmem := by
+      simp only [Sys.view, Sys.set, ite_true, List.flatten_nil]
+      rw [← hvw, ← h1]
+      rfl
+    exact ⟨l, by simp [Sys.set], hQ, fun q _ ↦ by rw [hE]⟩
+  | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk
+  | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | spawn _ ht' _ hb _ hsp' =>
+    rw [ht] at ht'; cases ht'
+    rw [hmem hb] at hnsp
+    exact (hnsp _ _ _ hsp'.1).elim
 
 /-! ## The run -/
 

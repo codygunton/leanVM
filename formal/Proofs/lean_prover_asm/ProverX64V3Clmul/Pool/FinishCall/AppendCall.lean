@@ -84,7 +84,7 @@ theorem FinPre.app_blk (h : F.FinPre rt) {b : BitVec 64 × Nat} (hb : b ∈ F.A.
 omit H in
 theorem FinPre.app_pos (h : F.FinPre rt) {b : BitVec 64 × Nat} (hb : b ∈ F.A.sfBlks ++ F.A.Bs) : 0 < b.2 ∧ b.2 < 2 ^ 63 :=
   have := h.live.2.2 b (h.blks.live b hb)
-  ⟨this.2.2.2.2.1, this.2.2.2.1⟩
+  ⟨this.2.2.2.2.1, Nat.lt_trans this.2.2.2.1 (by decide)⟩
 
 /-- The parts' array is none of the caller's blocks. -/
 theorem Here.pp_ne (hL : F.L ≠ 0) {b : BitVec 64 × Nat} (hb : b ∈ F.A.sfBlks ++ F.A.Bs) : b ≠ (pp, 24 * F.L) := fun e ↦ by

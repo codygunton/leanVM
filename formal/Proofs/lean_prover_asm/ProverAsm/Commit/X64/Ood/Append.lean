@@ -402,7 +402,7 @@ theorem cW_run (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof b
   -- the proof's bytes and the value's
   have hPB : ProofBytesAt s.data.dmem (proveOodLoc.ps m0) pv.ptr (proof ++ (valOf sponge stack m0).toBytes) := by
     obtain ⟨⟨wcap, wptr, wlen, -⟩, -, hpb⟩ := hps.2.1
-    refine ⟨pv.cap.toNat, ?_, ?_, ?_, by rw [List.length_append, hvlen]; exact hroom, hliveB.2.2.2.1, hliveB.2.2.1,
+    refine ⟨pv.cap.toNat, ?_, ?_, ?_, by rw [List.length_append, hvlen]; exact hroom, Nat.lt_trans hliveB.2.2.2.1 (by decide), hliveB.2.2.1,
       by unfold NoWrap at hnwB ⊢; rw [List.length_append, hvlen]; omega, ?_⟩
     · refine Bus.X64.usizeAt_of_wordAt (ProverAsm.Transcript.X64Tier.WordAt.keep wcap hs fun i hi => ?_) pv.cap.isLt
       rw [show proveOodLoc.ps m0 + BitVec.ofNat 64 ProverAsm.Statement.TranscriptTier.proofOff + BitVec.ofNat 64 i =

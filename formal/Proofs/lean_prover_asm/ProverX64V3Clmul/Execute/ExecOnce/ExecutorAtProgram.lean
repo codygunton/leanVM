@@ -82,7 +82,7 @@ theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hpre : CpuProvePreGot (owned Lw) rt T σ x program bl x.rho m)
     (hin : InputsOff (owned Lw) H (fun _ ↦ False) T σ program bl m) (hLw : ∀ c ∈ Lw, c ∈ σ.live) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- Only where the pool is not set up at the call: the ends of the two setups that are allowed, or a state that is at no place of `r`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- The statement's executor halts, with the facts on its replay.
@@ -106,7 +106,7 @@ theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
     have hn : r n = ⟨(r n).data, Kraken.label! executeOnceLabel⟩ := by rw [← hO.pc]
     have A : OwnOnce b tb off (S + segRunFrame + frameSize) (fun _ ↦ H) x program bl σ m bl true (r n).data := ⟨hM, I.shared, hpc ▸ .refl _, hs, I.loaded, I.tables, p1, p2, hc ▸ hn ▸ hr.runs (Nat.zero_le n)⟩
     exact ⟨w, n, hF, hO.pc, A, first_once_vec (V := publishVocab tb off σ m m.dmem) (Z := callMine T m) (Sc := T - 1024) (So := S + segRunFrame + frameSize) hkp hkw hpl hρ hpre ⟨tabled_start hs.shared.1, hs.shared.2⟩ hin
-      I.shared.hole (fun q hq ↦ I.shared.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (by omega) (by omega) hr hc hF hO.pc, stages_of_own (b := b) hfit hN' hl hm hpl hks hke L B hge h1 h2 h3 hv hex A hr h0 hn⟩
+      I.shared.hole (fun q hq ↦ I.shared.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (by omega) (by omega) hr hc hF hO.pc, stages_of_own (b := b) hfit hN' hl hm hpl hks hke L B hge h1 h2 h3 hv hex A hr hbase h0 hn⟩
   · -- the whole call
     obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv hM hex
     have calls := calls_of_call_in (μ := .each) (ws := true) (md := .alloc) (Block := Block) (b := b) (W := fun q ↦ AtStop q ∨ OrOff (ColdEnd b Et) r q ∨ OrOff (ColdEnd b Ep) r q) (N := PagesOf) hasAlloc_alloc (fun _ _ h ↦ h) hfit
@@ -141,11 +141,11 @@ theorem executor_at_program_warm [shape : CallShape]
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hpre : CpuProvePreGot (owned Lw) rt T σ x program bl x.rho m)
     (hin : InputsOff (owned Lw) H (fun _ ↦ False) T σ program bl m) (hLw : ∀ c ∈ Lw, c ∈ σ.live) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ExecutorAtProgram (fun _ ↦ False) (fun _ ↦ False) Block r (progCtx kp rt T σ m) tb off cd S kp kw k ks ke H x Rp program bl :=
-  executor_at_program hfit hl hm hkp hcd hkw hpl hks hke L E B hge h1 h2 h3 I hM hpre hin hLw hv hρ hr h0 (fun hu ↦ absurd hu hpool) hex Rp hparts
+  executor_at_program hfit hl hm hkp hcd hkw hpl hks hke L E B hge h1 h2 h3 I hM hpre hin hLw hv hρ hr hbase h0 (fun hu ↦ absurd hu hpool) hex Rp hparts
 
 end
 

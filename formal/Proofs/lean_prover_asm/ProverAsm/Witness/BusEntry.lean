@@ -453,7 +453,7 @@ theorem rtPreE (m : MachineData) (hd : m.dmem = dmE) (hg : GotOffStack m 0) (h :
     ⟨fun _ _ _ _ h ↦ h, by simp only [σE, LiveDisjoint, Apart]; decide, fun b hb ↦
       ⟨hd ▸ mappedE ((show ∀ b ∈ σE.live, b ∈ entsE.map fun e ↦ (e.1, e.2.1) by decide +kernel) b hb),
         (show ∀ b ∈ σE.live, b.1.toNat + b.2 ≤ 2 ^ 64 by decide) b hb,
-        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 by decide) b hb⟩⟩,
+        (show ∀ b ∈ σE.live, b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 by decide) b hb⟩⟩,
     fun _ _ h ↦ h, hd ▸ gotSlotsE, hg⟩
 
 theorem stackOkE (m : MachineData) (i : Nat) (hi : i < entsE.length) (hr : rspOf m = entsE[i].1)
@@ -512,6 +512,13 @@ theorem mappedVtE : ∀ v ∈ vtE, Mapped dmE (addrOf v.1) (vtableCall + 8) := b
 
 /-- The regions of `table_sumcheck::prove`'s and `fill_eq_table`'s vtables are data memory. -/
 theorem mappedTableVtE : ∀ r ∈ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)), Mapped dmE r.1 r.2 := by
+  intro r hr
+  simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map] at hr
+  obtain ⟨v, hv, rfl⟩ := hr
+  exact mappedVtE v (by simp only [vtE, List.mem_append] at hv ⊢; tauto)
+
+/-- The regions of `prove_products_with`'s and `fill_eq_table`'s vtables are data memory. -/
+theorem mappedProductsVtE : ∀ r ∈ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)), Mapped dmE r.1 r.2 := by
   intro r hr
   simp only [vtableRegions, dispatchVtables, List.map_map, List.mem_map] at hr
   obtain ⟨v, hv, rfl⟩ := hr
@@ -788,7 +795,12 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
-       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
+       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩, tlsIndexE _ (by decide),
+    rodataSafeE _ (by decide +kernel) (mapped_regions_append (fun r hr ↦ tlsMappedE r (by
+      simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hr ⊢
+      exact .inr hr)) mappedProductsVtE),
+    regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), scratchPreE _ (by decide +kernel),
+    fun q hq ↦ regionsApart_of [(0x6000, 8)] _ (by decide +kernel) q ⟨_, List.mem_singleton_self _, workerMemE hq⟩⟩
 
 /-! ## `table_sumcheck::prove` -/
 

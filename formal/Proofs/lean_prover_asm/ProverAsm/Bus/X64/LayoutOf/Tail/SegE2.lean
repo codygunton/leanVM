@@ -14,6 +14,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Bus.X64.LayoutOf.Tail
 
+open ProverAsm.Bus.X64.LayoutOf.Body (FrameOk MallocAt CallocAt ownMallocs ownCallocs)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Witness.LayoutLayoutOf
 open LeanVM.Protocol.Verifier ProverAsm.Model.Layout
@@ -134,14 +135,15 @@ theorem open_words {A : Cut2} {Sy : SState} (hm : Match (A.envAt k g st.data) Sy
       exact this
 
 /-- **`calloc`** of one times `n` bytes. -/
-theorem callocTo (h : CallocSpec rt S) {n : Nat} (hn : 8 ≤ n) :
-    CTo Stp rt S "calloc" (fun _ ↦ []) (fun _ ↦ []) [] (fun _ m ↦ (reg m .rdi).toNat = n ∧ (reg m .rsi).toNat = 1)
-      fun _ came m' ↦ came = mal (reg m' .rax) n ∧ ((reg m' .rax = 0 → Host.refuses) ∧ (reg m' .rax ≠ 0 → Al8 (reg m' .rax) ∧
-        BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) := by
-  intro σ m ⟨hc, h1, h2⟩
+theorem callocTo (h : CallocAt Stp k rt S) {n : Nat} (hn : 8 ≤ n) :
+    CTo Stp rt S "calloc" (fun _ ↦ []) (fun _ ↦ []) [] (fun σ m ↦ ((reg m .rdi).toNat = n ∧
+        (reg m .rsi).toNat = 1) ∧ FrameOk σ m ∧ ∃ i ∈ ownCallocs, retOf m = Host.addrOf (k + i))
+      fun _ came m' ↦ (came = mal (reg m' .rax) n ∧ (reg m' .rax ≠ 0 → Al8 (reg m' .rax) ∧
+        BytesAt m'.dmem (reg m' .rax) (List.replicate n 0))) ∧ reg m' .rax ≠ 0 := by
+  intro σ m ⟨hc, ⟨h1, h2⟩, h3⟩
   have hnn : (reg m .rdi).toNat * (reg m .rsi).toNat = n := by rw [h1, h2, Nat.mul_one]
-  refine (h σ m ⟨hc.pre, by rw [hnn]; omega, .of hc.al hc.df⟩).mono fun st ⟨e1, e2, ⟨σ2, ⟨hpost, hres, hhole⟩, hz⟩, hdf⟩ ↦
-    .inl ⟨e1, e2, σ2, mal (reg st.data .rax) n, ?_, rfl, ?_⟩
+  refine (h σ m ⟨⟨hc.pre, by rw [hnn]; omega, .of hc.al hc.df⟩, h3⟩).mono fun st h ↦ h.imp_left
+    fun ⟨e1, e2, ⟨⟨σ2, ⟨hpost, hres, hhole⟩, hz⟩, hdf⟩, hnz⟩ ↦ ⟨e1, e2, σ2, mal (reg st.data .rax) n, ?_, ⟨rfl, ?_⟩, hnz⟩
   · rw [hnn] at hres
     have hE : ∀ came : List Blk, σ2.live.Perm (came ++ σ.live) → (∀ b ∈ came, ∀ a, InRange b.1 b.2 a →
         σ.own a ∨ (m.dmem.get? a).isNone) → Eff rt S σ σ2 (InRegions []) [] came m st.data := fun came h1 h2 ↦
@@ -156,8 +158,8 @@ theorem callocTo (h : CallocSpec rt S) {n : Nat} (hn : 8 ≤ n) :
       obtain rfl := List.mem_singleton.mp hb
       obtain ⟨i, hi, rfl⟩ := range_offset ha
       exact (hh.2.2 i hi).1.imp_right fun h ↦ h.resolve_right id
-  · rw [hnn] at hres hz
-    refine ⟨fun h0 ↦ ProverAsm.Runtime.cause_of_null hres h0, fun h0 ↦ ?_⟩
+  · intro h0
+    rw [hnn] at hres hz
     rcases hres with ⟨h0', -⟩ | ⟨-, -, hal, -⟩
     · exact absurd h0' h0
     · exact ⟨hal 3 (by decide) (by omega), (hz h0).2⟩
@@ -251,13 +253,13 @@ theorem open622 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j 
 theorem keep127 : ∀ i ∈ gsE ++ 123 :: (List.range 13).map (140 + ·), keepG [] [(.rax, 127)] [] i = true := by decide
 
 /-- **After `calloc`**. -/
-theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
+theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j < 6)
     (h0 : g (70 + j) = 0)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (b622 j 653 659) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
         (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧
-          (g' (70 + j)).toNat = 0 ∧ (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
+          (g' (70 + j)).toNat = 0 ∧ (g' 127 ≠ 0 ∧ ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
       Stp st1) st := by
   obtain ⟨-, hw0, -, hw1⟩ := ln_succ j hj
   obtain ⟨x0, x1⟩ := yE j hj
@@ -269,10 +271,10 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
   have hb8 : blks (nbT []) (b622 j 653 659) g = [(g 123, 104)] := rfl
   refine (AtO.callH (Stp := Stp) (B := e636 j 659) (P' := fun came g' d ↦ came = mal (g' 127) (8 * wdT j) ∧
     OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' (70 + j)).toNat = 0 ∧
-      (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) e.ok hA hm hpc
-    (callocTo hcal (n := 8 * wdT j) (by omega)) k1 k2 e.hS (gv := []) .rfl (fun a h ↦ ?_)
+      (g' 127 ≠ 0 ∧ ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) e.ok hA hm hpc
+    (callocTo e.cal (n := 8 * wdT j) (by omega)) k1 k2 e.hS (gv := []) .rfl (fun a h ↦ ?_)
     (fun _ _ _ _ hb ↦ nomatch hb) .nil (fun a ha ↦ (inRegions_nil ha).elim) (fun a ⟨_, h, _⟩ ↦ nomatch h)
-    (fun _ _ _ ↦ ⟨?_, ?_⟩) fun σ came d2 H h1 hs hno d' hd' ↦ ?_).mono fun st2 h ↦ h.imp_left fun ⟨came, g', hB⟩ ↦ ?_
+    (fun _ H hsp ↦ ⟨⟨?_, ?_⟩, H.frameOk e.ok hsp (by decide : 184 ≤ 912), 659, by decide, hpc.2⟩) fun σ came d2 H h1 hs hno d' hd' ↦ ?_).mono fun st2 h ↦ h.imp_left fun ⟨came, g', hB⟩ ↦ ?_
   · obtain ⟨-, σ, H⟩ := hA.p
     exact H.op_byte h
   · rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (regs_get x0 (q := (.rdi, .lit (8 * wdT j))) (by simp))]
@@ -282,17 +284,18 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
   · have e127 : gC [] [(.rax, 127)] [] ((b622 j 653 659).envAt k g st.data) d2 127 = reg d2 .rax := by
       unfold gC
       rw [List.find?_cons_of_pos (by simp)]
-    obtain ⟨h1, h2⟩ := h1
+    obtain ⟨⟨h1, h2⟩, hnz⟩ := h1
     rw [hb8] at hd'
     have hO : OpT rows lb lm P hT q cT p c j bl g d' := H.box d' fun a ha hn ↦
       (hd' a (inRegions_append.mpr (.inr ha)) hn).trans (hs a ha)
     refine ⟨by rw [e127]; exact h1, hO.ghosts hP (Nat.le_of_lt hj) (hkg d2) fun i hi ↦ gC_other (keep127 i hi), ?_,
-      by rw [e127]; exact h2.1, ?_⟩
+      ?_⟩
     · rw [hkg d2 (70 + j) (by omega) (by omega), h0]
       rfl
     · rw [e127]
-      intro hne i hi
-      obtain ⟨-, hz⟩ := h2.2 hne
+      refine ⟨hnz, fun i hi ↦ ?_⟩
+      have hne := hnz
+      obtain ⟨-, hz⟩ := h2 hne
       have hc : ∀ x < 8 * wdT j, d'.get? (off (reg d2 .rax) x) = some 0 := fun x hx ↦ by
         have hin : InRegions came (off (reg d2 .rax) x) := by
           rw [h1, mal_ne hne]
@@ -311,35 +314,35 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
     exact ⟨g', weak hB fun d hd ↦ hd.2⟩
 
 /-- **After `malloc`**. -/
-theorem step631 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
+theorem step631 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (b622 j 631 636) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636)
+    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636)
       (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl)
-      (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses)) g' st1) st := by
+      (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ g' 127 ≠ 0) g' st1) ∨ Stp st1) st := by
   obtain ⟨-, hw0, -, hw1⟩ := ln_succ j hj
   obtain ⟨x0, x1⟩ := yE j hj
   refine At2.walk e.hp hA (cuts := []) (jt := J) (shape1 (uE1 j hj)) ⟨rfl, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
   obtain ⟨hm, hpc⟩ := holds_get hh
   obtain ⟨k1, k2⟩ := bAnd (vE1 j hj)
-  refine (AtO.alloc (B := e636 j 636) (j := 127) (sz := 8 * wdT j) (bl' := fun g' ↦ mal (g' 127) (8 * wdT j) ++
-    hdB hT q cT p c bl) (P' := fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses))
-    e.ok hA hm hpc hmal e.hS k1 k2 ?_ (by omega)
+  refine (AtO.allocAt (B := e636 j 636) (j := 127) (sz := 8 * wdT j) (bl' := fun g' ↦ mal (g' 127) (8 * wdT j) ++
+    hdB hT q cT p c bl) (P' := fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ g' 127 ≠ 0) e.ok hA hm
+    hpc e.mal (show 636 ∈ ownMallocs by decide) (by decide : 184 ≤ 912) e.hS k1 k2 ?_ (by omega)
     (fun d2 ↦ rfl) fun d2 d ha hq ↦ ⟨hq.ghosts hP (Nat.le_of_lt hj) (fun i _ hi ↦ gC_low (by decide) hi)
-      (fun i hi ↦ gC_other (keep127 i hi)), ha.1⟩).mono fun st2 ⟨g', hB⟩ ↦ ⟨g', hB.cst⟩
+      fun i hi ↦ gC_other (keep127 i hi), ha.1⟩).mono fun st2 h ↦ h.imp_left fun ⟨g', hB⟩ ↦ ⟨g', hB.cst⟩
   rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (regs_get x1 (q := (.rdi, .lit (8 * wdT j))) (by simp))]
   exact ofNat_toNat' (by omega)
 
 /-- **The allocation**: zeros when the height is 0. -/
-theorem step622 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hcal : CallocSpec rt Sc)
+theorem step622 (e : TailEnv Stp rt S Sc σ0 m0 k)
     (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (p622 j) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
         (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧
-          (g' (70 + j)).toNat = 0 ∧ (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
+          (g' (70 + j)).toNat = 0 ∧ (g' 127 ≠ 0 ∧ ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
       (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636) (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl)
-        (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses)) g' st1) ∨ Stp st1) st := by
+        (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ g' 127 ≠ 0) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [631, 653]) (jt := J) (shape2 (uE j hj)) ⟨trivial, trivial, trivial⟩
       ⟨fun st1 hh ↦ ?_,
     fun st1 hh ↦ ?_, trivial⟩
@@ -348,12 +351,12 @@ theorem step622 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hc
     have hB := edgeN (B := b622 j 653 659) (P' := fun _ d ↦ OpT rows lb lm P hT q cT p c j bl g d) e.ok rfl hA hm hpc
       (vEa j hj) .rfl rfl fun σ H ↦ ⟨H.opn, fun d hd ↦ H.box d hd⟩
     rw [gOf_nil] at hB
-    exact (step653 e hcal hP hj h0 (P := P) (weak (A := b622 j 653 659) hB fun _ h ↦ h)).mono fun _ h ↦ h.imp_right .inr
+    exact (step653 e hP hj h0 (P := P) (weak (A := b622 j 653 659) hB fun _ h ↦ h)).mono fun _ h ↦ h.imp_right .inr
   · obtain ⟨hm, hpc⟩ := holds_get hh
     have hB := edgeN (B := b622 j 631 636) (P' := fun _ d ↦ OpT rows lb lm P hT q cT p c j bl g d) e.ok rfl hA hm hpc
       (vEb j hj) .rfl rfl fun σ H ↦ ⟨H.opn, fun d hd ↦ H.box d hd⟩
     rw [gOf_nil] at hB
-    exact (step631 e hmal hP hj (P := P) (weak (A := b622 j 631 636) hB fun _ h ↦ h)).mono fun _ h ↦ .inr (.inl h)
+    exact (step631 e hP hj (P := P) (weak (A := b622 j 631 636) hB fun _ h ↦ h)).mono fun _ h ↦ .inr h
 
 end
 

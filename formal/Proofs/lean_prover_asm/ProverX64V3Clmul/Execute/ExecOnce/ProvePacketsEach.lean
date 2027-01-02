@@ -118,15 +118,15 @@ theorem prove_packets_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     PlacesOrEnd md C₀ b tb off cd M t x Rp r := by
   classical
   by_cases hi : ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
   · exact .inr (.inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩))
-  rcases prove_build_each (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 with ⟨i0, i1, σ, _, hold, a, hle, h, -⟩ | ⟨-, h | h | ⟨i, h, -⟩⟩
+  rcases prove_build_each (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr hbase h0 with ⟨i0, i1, σ, _, hold, a, hle, h, -⟩ | ⟨-, h | h | ⟨i, h, -⟩⟩
   · have hs := h.2.1
     have stop : ∀ {i : Nat}, ¬ StopAt r b.rt cd tb off (r i1).data i := fun h ↦ hi ⟨_, .build (by rw [← hs]; exact h0 ▸ hr.runs (Nat.zero_le i1)) h.1⟩
-    obtain ⟨i2, a2, h'⟩ := h.retained hr hl hm hcd B
+    obtain ⟨i2, a2, h'⟩ := h.retained hr hbase hl hm hcd B
     obtain ⟨p2, hw, i3, a3, h'⟩ := h'.resolve_left stop
     obtain ⟨p3, hk, i4, a4, h'⟩ := h'.resolve_left stop
     obtain ⟨p4, he, σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, -, -, i5, a5, p5, σd, d1, d2, d3, d4, d5, d6, d7⟩ := h'.resolve_left stop

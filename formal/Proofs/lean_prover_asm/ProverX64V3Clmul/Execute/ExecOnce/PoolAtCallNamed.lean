@@ -91,7 +91,7 @@ theorem pool_at_prove_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St 
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- `POOL`'s setup: few threads at each entry of it on `r`, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
@@ -104,8 +104,8 @@ theorem pool_at_prove_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St 
     PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolSetupStartAt (SetupEndOn kl W b.rt tb off r) r b ke tb off x) x ∨
       ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq
-  exact (poolAtCall_of hl B (publication_ends_known hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hrep)).setup_prove hl hm hke B hr
-    (setupsEnd_known hr B hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt)
+  exact (poolAtCall_of hl B (publication_ends_known hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr hbase h0 hL hmask hT0 hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt hrep)).setup_prove hl hm hke B hr
+    (setupsEnd_known hr hbase B hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt)
 
 end
 

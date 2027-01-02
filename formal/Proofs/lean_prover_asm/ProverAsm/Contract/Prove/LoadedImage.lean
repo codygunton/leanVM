@@ -115,7 +115,7 @@ theorem sub_add_left (I J : Image) : I.Sub (I.add J) where
   groups _ h := List.mem_append_left _ h
 
 section
-variable [Host] (I : Image)
+variable [Kraken.Labels] (I : Image)
 
 /-- The read-only objects' bytes. -/
 def readOnly : List (BitVec 64 × Nat) :=
@@ -141,7 +141,7 @@ end
 end Image
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-! ## What the linked file gives -/
 
@@ -269,11 +269,11 @@ theorem GroupApart.pairwise {g : List (Label × List UInt8) × List (Label × Na
 
 /-! ## Fewer objects -/
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem append_sub {α : Type _} {a b c d : List α} (h1 : a ⊆ c) (h2 : b ⊆ d) : a ++ b ⊆ c ++ d := fun _ hx =>
   (List.mem_append.mp hx).elim (fun h => List.mem_append_left _ (h1 h)) fun h => List.mem_append_right _ (h2 h)
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem map_sub {α β : Type _} {a b : List α} (f : α → β) (h : a ⊆ b) : a.map f ⊆ b.map f := fun x hx => by
   obtain ⟨y, hy, hxy⟩ := List.mem_map.mp hx
   exact List.mem_map.mpr ⟨y, h hy, hxy⟩

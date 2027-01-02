@@ -80,7 +80,7 @@ theorem finRows (h : FinLay c F.σ F.d bl own obl F.L F.base rh Nr hk nk hc hl X
     by_cases h0 : (tableHdr rh tb.idx).outer.cap = 0
     · rw [h0]
       decide
-    · exact (h.la.2.2 _ (h.live_bl (h.blMem _ (List.mem_append_left _ (h.outer_run tb (List.mem_append_left _ (mem_vecBlock _ 24 h0))))))).2.2.2.1
+    · exact Nat.lt_trans (h.la.2.2 _ (h.live_bl (h.blMem _ (List.mem_append_left _ (h.outer_run tb (List.mem_append_left _ (mem_vecBlock _ 24 h0))))))).2.2.2.1 (by decide)
   · rw [V.c0, V.start]
     refine Nat.le_of_eq ((h.tabs tb).2.2.1.trans ?_)
     show (Nr tb + 16384 - 1) / 16384 = (Nr tb + 16383) / 16384

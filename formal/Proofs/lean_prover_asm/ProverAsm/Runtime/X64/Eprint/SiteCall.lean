@@ -243,15 +243,15 @@ theorem site_message {R : Retries rt} {S0 S1 Sa ke kf ks ka ki : Nat} {e T A r0 
 /-- **The same in one given execution**, from its place `p`: it returns from `__eprint`, or it is at the stop after a `write` that it made and that failed,
 or a call of `write` has no return, or `EINTR` comes for ever. -/
 theorem site_ends {t : Nat → MachineState} {p S0 S1 Sa ke kf ks ka ki : Nat} {e T A r0 : BitVec 64} {ret : Int64} {ps : List FmtPiece} {xs : List Arg}
-    (ht : Trace t) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki) (hM : Shape A ps xs)
+    (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki) (hM : Shape A ps xs)
     (hxs : ∀ x ∈ xs, ArgOk rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e x)
     (hpre : Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = ret ∧
       rspOf st1.data = r0 ∧ EprintPre rt S σ tb (message T A ps xs) st1.data) (t p)) :
     CallEnds rt S σ tb e t p ret r0 := by
-  obtain ⟨q, h0, h1, h2, h3, E⟩ := hpre.along_trace ht rfl
+  obtain ⟨q, h0, h1, h2, h3, E⟩ := hpre.along_trace ht hbase rfl
   refine ⟨q, h0, h2, h3, h1, ?_⟩
   have hq : t q = ⟨(t q).data, Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel⟩ := congrArg (fun x ↦ (⟨(t q).data, x⟩ : MachineState)) h1
-  rcases eprint_ends ht K.stack K.stack0 K.stack1 K.eprint K.writer K.tls K.plt K.calls hM hxs E hq with ⟨j, h4, h5, h6⟩ | ⟨j, h4⟩ | ⟨i, h4, h5⟩
+  rcases eprint_ends ht hbase K.stack K.stack0 K.stack1 K.eprint K.writer K.tls K.plt K.calls hM hxs E hq with ⟨j, h4, h5, h6⟩ | ⟨j, h4⟩ | ⟨i, h4, h5⟩
   · exact .inl ⟨j, h4, h5, h6⟩
   · exact .inr (.inl ⟨j, h4⟩)
   · exact .inr (.inr ⟨i, h4, h5⟩)

@@ -52,7 +52,7 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC307Stops : Row :=
-  { id := "C3.07:stops", thm := "Deployment.C3.C307CalleeStops", work := ["C3.07"]
+  { id := "C3.07:stops", thm := "Deployment.C3.C307CalleeStops", draft := true, work := ["C3.07"]
     stops := []
     premises := [
       .notChecked "le" "free: Sr, Ssend: the stacks of the model, chosen; no run fixes them",

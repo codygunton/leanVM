@@ -180,7 +180,7 @@ theorem once_post {Rel : OnceRel RunTrace Block} (hV : VStable V)
         unfold VecHdr.block
         rw [ite_eq_right h0]
         exact List.mem_singleton_self _)
-      exact (hrt.at'.2.1.2.2 _ (hblk _ hb).2).2.2.2.1
+      exact Nat.lt_trans (hrt.at'.2.1.2.2 _ (hblk _ hb).2).2.2.2.1 (by decide)
   · rw [f1, f2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     refine (runRepr Block).lanesAt_frame hks fun i hi ↦ hret.kept _ (.inr (.inr ?_))
     have hle := hv.2.2.2

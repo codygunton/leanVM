@@ -165,7 +165,7 @@ theorem plan_claims (hM : PlanMem d e ls hp) (hcl : ∀ w < T, ClosFn rt S (tbs 
     (hJ : ∀ q, JobRd d e ls hp q ∨ e.Slots 0 e.tasks q → J q) :
     ClaimRunSlots rt S T tbs False job cell J .none (fun _ ↦ JobRd d e ls hp) (fun c ↦ e.Slots c.start c.stop) (PartsOf d e ls hp)
       (fun c ↦ closEnds (claimArgs e ls hp c)) stop d := by
-  intro c hc m _ hP hgs _ hJm ho _ _
+  intro c hc m _ hP hgs _ hJm _ ho _ _
   obtain ⟨hc1, hc2, hw⟩ := hc
   rw [hn] at hc2
   obtain ⟨p1, p2, p3, p4, p5, p6, -, -, -, p10⟩ := hP

@@ -20,21 +20,17 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
-contract assumptions (`LibContracts`, a thread's `errno` word `off` from its block), the library in order in every
-state of `Lg` (`ok`), the entries the start calls at places of the library, `syscall` too, and `pthread_create` at none
-of the start's entries. The `Spawn` premises are in the drain's forms (`Site/MemCall.lean`'s `hsp`,
-`Site/Generic.lean`'s `hspL`): `spawnLib` is `hspL`, `spawnMem` is `hsp`; `spawnOff` adds the start's own entries.
-`start_safe` takes it at `L.errnoOff`, from `StartSafe`'s `LibModel` (condition C1), never at a free `off`. -/
+contract assumptions (`LibContracts`, a thread's `errno` word `off` from its block, `lib` the library's text
+`TextOk`, whose `entries` put the start's entries, `syscall` too, at places of the library: `StartLibs.sys` and its
+neighbours), the library in order in every state of `Lg` (`ok`), and `pthread_create` at none of the start's entries.
+The `Spawn` premises are in the drain's forms (`Site/MemCall.lean`'s `hsp`, `Site/Generic.lean`'s `hspL`): `spawnLib`
+is `hspL`, `spawnMem` is `hsp`; `spawnOff` adds the start's own entries. `start_safe` takes it at `L.errnoOff`, from
+`StartSafe`'s `LibModel` (condition C1), never at a free `off`. -/
 structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) (rt : Runtime)
     (off : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Lg : G → Prop) : Prop
     extends LibContracts rt Call lib off B K where
   ok : ∀ g, Lg g → Call.ok g
-  sys : lib (Kraken.label! "syscall")
-  startLib : ∀ pc, StartPc pc → lib pc
-  memLib : ∀ pc, MemPc pc → lib pc
-  tlsLib : lib (Kraken.label! "__tls_get_addr")
-  freeLib : lib (Kraken.label! glibcAlloc.free)
   spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
   spawnMem : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc
   spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
@@ -44,6 +40,22 @@ section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
+
+theorem StartLibs.sys (h : StartLibs lib Call Spawn rt off B K Lg) : lib (Kraken.label! "syscall") :=
+  h.text.entries _ (by simp [libEntries])
+
+theorem StartLibs.startLib (h : StartLibs lib Call Spawn rt off B K Lg) : ∀ pc, StartPc pc → lib pc := by
+  rintro _ ⟨l, hl, rfl⟩
+  exact h.text.entries _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hl)))
+
+theorem StartLibs.memLib (h : StartLibs lib Call Spawn rt off B K Lg) : ∀ pc, MemPc pc → lib pc := by
+  rintro _ (rfl | rfl | rfl | rfl) <;> exact h.text.entries _ (by simp [libEntries])
+
+theorem StartLibs.tlsLib (h : StartLibs lib Call Spawn rt off B K Lg) : lib (Kraken.label! "__tls_get_addr") :=
+  h.text.entries _ (by simp [libEntries])
+
+theorem StartLibs.freeLib (h : StartLibs lib Call Spawn rt off B K Lg) : lib (Kraken.label! glibcAlloc.free) :=
+  h.text.entries _ (by simp [libEntries, glibcAlloc])
 
 theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
     Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall" := fun e ↦ by
@@ -73,6 +85,28 @@ def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   ∀ k, n ≤ k → k ≤ M → ∀ v, v ≠ 0 →
     WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
     ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
+
+/-- **A key thread `i`'s start made stays live across the others' moves** (from `n` up to `M`): a key `v` that a step
+of thread `i` made live at some `j` (not live before it) and that has been live since, is still live after another
+thread's move at `k`. An internal premise of `start_safe` beside `DtorsLive`, discharged at the pool's setup: only a
+key's maker deletes it, and each live key is distinct. The program's deletes of a pthread key are the two in std's
+`LazyKey::lazy_init` (22 and 33), each of a key that `lazy_init` made itself; thread 0 makes and deletes no pthread key
+between dispatches (the between-calls scan lists `pthread_key_delete` only in std's thread-local destructor fallback,
+dead under `CxaThreadAtexitLinked`). `lazy_init`'s deletes ask the key live where they start. -/
+def KeysHeld [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    (r : Run (arch lib Call Spawn)) (i : Nat) (K : G → Nat → Prop) (n M : Nat) : Prop :=
+  ∀ k, n ≤ k → k < M → ¬ Lift.IS r i k → ∀ v,
+    (∃ j, n ≤ j ∧ j < k ∧ Lift.IS r i j ∧ ¬ K (r.s j).lib v ∧ ∀ j', j < j' → j' ≤ k → K (r.s j').lib v) →
+    K (r.s (k + 1)).lib v
+
+/-- **The start's stack holds no byte of the runtime's GOT slots** (`runtimeSyms`): `pthread_key_create`'s out word,
+in `lazy_init`'s frame, is `GotApart` as its contract asks. An internal premise of `start_safe`, discharged at the
+pool's setup: the thread's stack is its own mapping (`L.stack i`, `StartStackIn`), apart from the image, which holds
+the GOT. No fact of the start's premises gives it: `StartStackApart` keeps apart the GOT slots of `StartImage` only.
+The row checks it (`+ StackGotApart`). -/
+def StackGotApart [Kraken.Labels] (rt : Runtime) (sp : BitVec 64) : Prop :=
+  GotApart (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)
 
 /-- **The box is a live block of the library's, of 24 bytes, while it is live** (thread `i`'s start, from `n` up to
 `M`, `B` the live blocks of `LibContracts`): at each moment thread `i` stands where its box is live (`BoxLive`), the

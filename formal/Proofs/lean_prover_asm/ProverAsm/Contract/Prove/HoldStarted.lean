@@ -532,6 +532,18 @@ theorem old_same (Z : Restart b tb σ' L m1 m d) (he : EntryBase b x R) (h1 : (b
   · exact h4 h
   · exact none_some h (Z.old h1 h2).1
 
+/-- **The output's buffer is at `start`'s return as at the entry.** -/
+theorem buf_same (Z : Restart b tb σ' L m1 m d) (he : EntryBase b x R) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) :
+    b.SameBuf b.m0 m := fun q hq ↦ by
+  have hob := obj_byte he (.inr (.inr hq))
+  refine Z.old_same he hob.1 hob.2 (fun h ↦ ?_) fun h ↦ (writes_facts himg h).2.2.2.2 (.inr (.inr (.inl (by rw [Nat.one_mul]; exact hq))))
+  have hp := he.apart
+  have hnw := he.noWrap
+  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hp hnw
+  obtain ⟨⟨-, -, -, hSB⟩, ⟨-, -, -⟩, ⟨-, hOB⟩, -, -⟩ := hp
+  obtain ⟨hnS, -, hnO, -, hnB⟩ := hnw
+  exact h.elim (fun h ↦ Fragment.not_apart hnS hnB h hq hSB) fun h ↦ Fragment.not_apart hnO hnB h hq hOB
+
 /-- A byte of a block that is new since the entry was the runtime's or not data memory. -/
 theorem new_byte (Z : Restart b tb σ' L m1 m d) (hc : c ∈ σ'.live) (hn : c ∉ b.σ₀.live) (hq : InRange c.1 c.2 q) :
     b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone := by

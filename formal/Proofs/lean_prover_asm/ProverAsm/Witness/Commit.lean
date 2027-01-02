@@ -174,7 +174,7 @@ theorem vtEnts_len [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
 
 /-- **The vtables `vs` hold their functions** in a memory holding `vtEnts base vs`, when the labels put the `i`-th
 vtable at `base + 64 i`. -/
-theorem vtablesAt_ents [Host] {d : DataMem} {base : Nat} {vs : List (Label × Label)}
+theorem vtablesAt_ents [Kraken.Labels] {d : DataMem} {base : Nat} {vs : List (Label × Label)}
     (hb : base + 0x40 * vs.length ≤ 2 ^ 64)
     (ha : ∀ i < vs.length, addrOf (vs.getD i default).1 = BitVec.ofNat 64 (base + 0x40 * i))
     (hh : ∀ e ∈ vtEnts base vs, HoldsAt d e.1 e.2.2) : VtablesAt d vs := by
@@ -193,7 +193,7 @@ theorem vtablesAt_ents [Host] {d : DataMem} {base : Nat} {vs : List (Label × La
   omega
 
 /-- Vtables among those `vs` hold. -/
-theorem vtablesAt_sub {d : DataMem} [Host] {vs ws : List (Label × Label)} (h : VtablesAt d vs)
+theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Label)} (h : VtablesAt d vs)
     (hs : ∀ v ∈ ws, v ∈ vs) : VtablesAt d ws :=
   fun v hv ↦ h v (hs v hv)
 
@@ -203,12 +203,12 @@ theorem vtablesAt_sub {d : DataMem} [Host] {vs ws : List (Label × Label)} (h : 
 other read-only tables from `0x80000`, four of them at the address of an equal one (`tabIdx`), the vtable of
 `absorb`'s `OnceLock` closure at `0x91000`, `IN_TASK`'s `tls_index` at `0x67000` and its `@DTPOFF` `0x100`, `WORKER_ID`'s `tls_index` at `0x68000` and its `@DTPOFF`
 `-0x31000`, so that the scratches' block `sc` (`0x37000`) plus it is `WORKER_ID`'s word at `0x6000`;
-`SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` `0`, the scratches' `off`); the jump table of the gathered pass's
+`SCRATCH`'s `tls_index` at `0x69000` (its `@DTPOFF` is `0`, the scratches' `off`); the jump table of the gathered pass's
 closure and its targets at `0x6A000`; every runtime function (`runtimeSyms`) at `0x401000`. -/
 def commitLabelTab : List (Label × Int64) :=
   [(topologyLabel, 0x2000), (poolLabel, 0x3000), (globalPanicCountLabel, 0x6008), (frobeniusLabel, 0x81000),
     (inTaskTlsIndexLabel, 0x67000), (inTaskDtpoffLabel, 0x100),
-    (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x69000),
+    (workerIdTlsIndexLabel, 0x68000), (workerIdDtpoffLabel, -0x31000), (scratchTlsIndexLabel, 0x69000), (scratchDtpoffLabel, Int64.ofNat 0),
     (".LCPI638_0", 0x80000), (".LCPI638_1", 0x80020), (".LCPI638_2", 0x80028), (".LCPI638_3", 0x80030),
     (".LCPI638_4", 0x80038), (".LCPI638_5", 0x80040),
     (".LCPI615_0", 0x80060), (".LCPI615_1", 0x80080), (".LCPI615_2", 0x800A0), (".LCPI615_3", 0x800C0),
@@ -229,13 +229,13 @@ def vtC : List (Label × Label) :=
   commitVtables ++ transformVtables ++ rowsVtables ++ mleEvalVtables ++ fillEqVtables
 
 /-- `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, the read-only tables from `0x80000` (`commitLabelTab`), the
-vtables `vtC` from `0x90000`, `64` bytes apart, the rest at `0`; the GOT slot of the `j`-th of `runtimeSyms` at
+vtables `vtC` from `0x90000`, `64` bytes apart, no address for any other label; the GOT slot of the `j`-th of `runtimeSyms` at
 `8 j`. -/
 @[instance_reducible, local instance] def labels : Kraken.Labels where
-  label? l := some <| if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
-    else if l ∈ vtC.map (·.1) then Int64.ofNat (0x90000 + 0x40 * (vtC.map (·.1)).idxOf l)
-    else if l ∈ runtimeSyms then 0x401000
-    else (commitLabelTab.lookup l).getD 0
+  label? l := if l ∈ gotLabels then some (Int64.ofNat (8 * gotLabels.idxOf l))
+    else if l ∈ vtC.map (·.1) then some (Int64.ofNat (0x90000 + 0x40 * (vtC.map (·.1)).idxOf l))
+    else if l ∈ runtimeSyms then some 0x401000
+    else commitLabelTab.lookup l
 
 /-- Each table's region in the memory (`ents`). `.LCPI747_0` is at `.LCPI615_15`, and `.LCPI636_0` and `.LCPI637_0` at
 `.LCPI635_0`: the linker merges equal constants, and `StandardPre`, `TransformPre`, `RowsPre` and `CommitPre` let them
@@ -624,7 +624,7 @@ theorem hold_sub {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : HoldsAt d 
 theorem noWrap_of {a : BitVec 64} {n : Nat} (h : a.toNat + n ≤ 2 ^ 64) : NoWrap a n := h
 
 /-- The slot of the `j`-th of `runtimeSyms` at `g + 8 j` is the number `g + 8 j`. -/
-theorem toNat_gotAddr [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+theorem toNat_gotAddr [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hgn : g + 104 ≤ 2 ^ 64) {l : Label} (hl : l ∈ runtimeSyms) :
     (gotAddr l).toNat = g + 8 * runtimeSyms.idxOf l := by
   have := runtimeSyms_idxOf_lt l hl
@@ -632,7 +632,7 @@ theorem toNat_gotAddr [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = 
 
 /-- With the runtime's GOT slots the 13 words from `g`, the `n` bytes from `a`, not wrapping around
 and apart from the 104 bytes, hold none of them. -/
-theorem gotApart_at [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hgn : g + 104 ≤ 2 ^ 64)
     (h : g + 104 ≤ a.toNat ∨ a.toNat + n ≤ g) : GotApart a n := by
   intro l hl i hi hr
@@ -642,11 +642,11 @@ theorem gotApart_at [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = Bi
   omega
 
 /-- Worker `0`'s words are its `WORKER_ID` alone. -/
-theorem threadWord_zero [Host] {tbs : Nat → BitVec 64} {p : BitVec 64} (h : ThreadWord tbs 0 p) :
+theorem threadWord_zero [Kraken.Labels] {tbs : Nat → BitVec 64} {p : BitVec 64} (h : ThreadWord tbs 0 p) :
     InRange (tbs 0 + addrOf workerIdDtpoffLabel) 8 p := h.resolve_right fun h ↦ Nat.lt_irrefl 0 h.1
 
 /-- **The last clauses of `TlsScratch` on one worker**, a runtime that owns nothing: the `WORKER_ID` word at `cell` is mapped, off the `SCRATCH` cell at `c`, and neither is in a live block. -/
-theorem tls_word [Host] {σ : RtState} {d : DataMem} {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so : Nat}
+theorem tls_word [Kraken.Labels] {σ : RtState} {d : DataMem} {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so : Nat}
     (hc : tbs 0 + addrOf workerIdDtpoffLabel = cell) (hs : scratchCell (tbs 0) so = c) (ho : ∀ p, ¬ σ.own p)
     (hm : Mapped d cell 8)
     (hap : ∀ p, InRange cell 8 p → ¬ InRange c scratchCellBytes p)
@@ -663,7 +663,7 @@ theorem tls_word [Host] {σ : RtState} {d : DataMem} {tbs : Nat → BitVec 64} {
 
 /-- **`CellsGot` on one worker**, the GOT slots at the 13 words from `g`: the `SCRATCH` cell at `c` and the `WORKER_ID` word at
 `cell` are off them. -/
-theorem cellsGot_one [Host] {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so g : Nat}
+theorem cellsGot_one [Kraken.Labels] {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so g : Nat}
     (hc : tbs 0 + addrOf workerIdDtpoffLabel = cell) (hs : scratchCell (tbs 0) so = c)
     (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l)) (hgn : g + 104 ≤ 2 ^ 64)
     (hcw : cell.toNat + 8 ≤ 2 ^ 64 ∧ (g + 104 ≤ cell.toNat ∨ cell.toNat + 8 ≤ g)) (hw : c.toNat + scratchCellBytes ≤ 2 ^ 64)
@@ -679,7 +679,7 @@ theorem cellsGot_one [Host] {tbs : Nat → BitVec 64} {cell c : BitVec 64} {so g
     omega
 
 /-- **The memory of the pool's threads on one worker** is its `WORKER_ID` word at `cell`. -/
-theorem workerMem_one [Host] {σ : RtState} {d : DataMem} {wp cell : BitVec 64} {tbs : Nat → BitVec 64}
+theorem workerMem_one [Kraken.Labels] {σ : RtState} {d : DataMem} {wp cell : BitVec 64} {tbs : Nat → BitVec 64}
     (hc : tbs 0 + addrOf workerIdDtpoffLabel = cell) {q : BitVec 64} (h : WorkerMem σ wp 1 tbs d q) :
     InRange cell 8 q := by
   obtain ⟨i, hi, h⟩ := h.resolve_right fun h ↦ absurd h.1 (by decide)
@@ -696,7 +696,7 @@ theorem gotWords_of {d : DataMem} {g v : Nat} {bs : List UInt8} (h : HoldsAt d (
 
 /-- With the runtime's GOT slots the 13 words from `g`, each holding `v`, every runtime symbol's
 label: the slots of a runtime that owns nothing, its live blocks apart from them. -/
-theorem gotSlots_at [Host] {σ : RtState} {d : DataMem} {g v : Nat}
+theorem gotSlots_at [Kraken.Labels] {σ : RtState} {d : DataMem} {g v : Nat}
     (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
     (hv : ∀ l ∈ runtimeSyms, (Kraken.Labels.label! l).toBitVec.toNat = v)
     (hw : ∀ j < 13, WordAt d (BitVec.ofNat 64 (g + 8 * j)) 8 v) (hgn : g + 104 ≤ 2 ^ 64) (ho : ∀ p, ¬ σ.own p)
@@ -926,19 +926,19 @@ theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (L
   rw [TableAt, TableDataAt, BufAt, hm]
   exact ⟨⟨hh, hal⟩, mapped_of hh _ (le_refl _), hs.1, hs.2⟩
 
-theorem tablesAt_append [Host] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
+theorem tablesAt_append [Kraken.Labels] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
     (h' : TablesAt m n ts') : TablesAt m n (ts ++ ts') :=
   fun t ht ↦ (List.mem_append.mp ht).elim (h t) (h' t)
 
 /-- The tables' regions are data memory where the tables hold. -/
-theorem mapped_tables [Host] {m : MachineData} {n : Nat} {ts : List (Label × List UInt8)}
+theorem mapped_tables [Kraken.Labels] {m : MachineData} {n : Nat} {ts : List (Label × List UInt8)}
     (h : TablesAt m n ts) : ∀ r ∈ tableRegions ts, Mapped m.dmem r.1 r.2 := by
   intro r hr
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
   exact (h t ht).2.1
 
 /-- The round constants' bytes are data memory where they hold. -/
-theorem mapped_rc [Host] {d : DataMem} (h : TranscriptTier.RcAt d) :
+theorem mapped_rc [Kraken.Labels] {d : DataMem} (h : TranscriptTier.RcAt d) :
     Mapped d TranscriptTier.rcAddr TranscriptTier.rcSize := fun i hi ↦ by
   rw [h i (by rw [← rcW_eq, length_rcW]; exact hi)]; rfl
 
@@ -1001,9 +1001,9 @@ theorem twiddle_pre : TwiddlePre 1 0 0 sTw := by
 /-! ## `run_layers` -/
 
 def sRl : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspRl, rdi := UInt64.ofBitVec nttP, rsi := 0x20000, rdx := 2,
+  { regs := { rsp := UInt64.ofBitVec rspRl, rdi := UInt64.ofBitVec nttP, rsi := 0x20000, rdx := 2,
               rcx := 0, r8 := 0, r9 := 1 },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- The one layer of `standard(1)` on two rows, one word each, from `0x20000`. -/
 def aRl : RunLayersArgs := ⟨1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
@@ -1137,7 +1137,7 @@ theorem sinkAdmissible_w (cell : BitVec 64) (Inv : DataMem → Prop) (Ready : Cl
 /-- **The writing sink's calls are admissible**: each claim writes `1` at `0x61000`, a byte of the job's word
 there; concurrent claims race on it only as an aligned word written with the same byte, so they commute
 (`sinkAdmissible_w`). -/
-theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
+theorem sinkAdmissible [H : Host] (hl : @instLabelsOfHost H = labels) {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink} {j : SinkJob} {first k : Nat}
     {blk : Nat → List K} (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64) (Pre Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (Ready : Claim → DataMem → Prop)
     (Free : BitVec 64 → Prop) (hR : ∀ c d d', Ready c d → KeptOff Free d d' → Ready c d') (hI : ∀ d d', Inv d → KeptOff Free d d' → Inv d')
@@ -1146,7 +1146,7 @@ theorem sinkAdmissible {exe : Executable} {rt : Runtime} {Ss : Nat} {sink : Sink
     (hcell : ∀ i < 8, cell + BitVec.ofNat 64 i ≠ 0x61000) :
     SinkAdmissible exe rt Ss sink j first k blk σ T sc cell (fun _ ↦ wr) Eq Pre Inv J H Ready Free rs n :=
   let ⟨hu, hcf, hif, his, hrs, hff, hrace, hat, hcom, hrf⟩ := sinkAdmissible_w cell Inv Ready Free hR hI hcell
-  ⟨_, _, _, _, hu, hcf, fun _ _ h ↦ h.elim, hif, his, hrs, hff, hJ, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
+  ⟨_, _, _, _, hu, hcf, fun _ _ h ↦ h.elim, hif, his, hrs, hff, fun p hp ↦ by rw [hl]; exact hJ p hp, fun _ p hp ↦ by subst hp; exact ⟨hW.1, hW.2.1⟩,
     Or.inl ⟨_, fun _ _ h ↦ h, hrace, hat, hcom, hrf⟩⟩
 
 /-- No thread has panicked: `GLOBAL_PANIC_COUNT`, at `0x6008`, is zero. -/
@@ -1184,7 +1184,7 @@ theorem poolMem_in {q : BitVec 64} (h : PoolMem 0x4000 0x5000 1 dm q) : InRegion
 
 /-- The statics a dispatch reads, at any labels with `TOPOLOGY` at `0x2000`, `POOL` at `0x3000` and
 `GLOBAL_PANIC_COUNT` at `gp`, and `WORKER_ID` at `cell`. -/
-theorem statics_in [Host] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
+theorem statics_in [Kraken.Labels] (ht : addrOf topologyLabel = (0x2000 : BitVec 64))
     (hp : addrOf poolLabel = (0x3000 : BitVec 64)) {cell gp q : BitVec 64} (hg : addrOf globalPanicCountLabel = gp)
     (h : InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
       InRange cell 8 q ∨ InRange (addrOf globalPanicCountLabel) 8 q) : InRegions (staticsLay cell gp) q := by
@@ -1218,7 +1218,7 @@ theorem workerMem_in {q : BitVec 64} (h : WorkerMem σ 0x5000 1 scr.tbs dm q) : 
 apart: the pool's memory in the regions `PL`, the statics a dispatch reads in `SL` (`TOPOLOGY`'s and `POOL`'s
 not wrapping), apart from each other, none of the runtime's, above the GOT and not wrapping, and apart from the
 stack and the return address, the scratches and `rs`. -/
-theorem sharedApart_regions [Host] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
+theorem sharedApart_regions [Kraken.Labels] {σ : RtState} {S : Nat} {pool wp cell : BitVec 64} {T : Nat}
     {sc : Scratches} {rs ix : List (BitVec 64 × Nat)} {m : MachineData} (PL SL : List (BitVec 64 × Nat))
     (hp : ∀ q, PoolMem pool wp T m.dmem q → InRegions PL q)
     (hs : ∀ q, InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
@@ -1346,9 +1346,9 @@ theorem inlineDispatchPre (m : MachineData) (hd : m.dmem = dm) (vs : List (Label
   exact ⟨rodataSafe _ hb (mapped_regions_append hm mapped_tls), hsc, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
 
 def sTr : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,
+  { regs := { rsp := UInt64.ofBitVec rspTr, rdi := 0x36000, rsi := UInt64.ofBitVec nttP, rdx := 0x30000,
               rcx := 1, r8 := 0x32000, r9 := 0x34000 },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- One lane-major word, a window of one row, `start = 1` of `standard(1)`, the sink at `0x34000`. -/
 def aTr : TransformArgs :=
@@ -1491,7 +1491,7 @@ theorem stackOffLive_of {a : BitVec 64} {n : Nat}
 and the dispatch's shared memory, each block's fit, the calls admissible (`Adm`, off the regions at `sTr`), the
 heap (ignoring what `transform` writes), `J` mapped, the window's words off the heap, and the memory the runtime
 could hand out among `j.Fresh`. -/
-theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
+theorem transform_pre_of [H : Host] (hl : @instLabelsOfHost H = labels) (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat))
     (hready : j.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1)
       (blockRows aTr.N aTr.start aTr.numNtts (aTr.blockLog 1) aTr.lane) dm)
@@ -1514,6 +1514,8 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
     (hfresh : ∀ p, RtMem σ 1 scr.lines dm p → j.Fresh p) :
     TransformPre exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr j J H sTr := by
   have ht : TablesAt sTr 0 transformTables := tablesAt_of sTr rfl _ _ (by decide)
+  unfold TransformPre
+  rw [hl]
   refine ⟨rfl, by decide, rtPre _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOk0 sTr 24 (by decide) rfl rfl (by decide) (by decide)), poolReady,
     hready, hstack, hwin, hfits, ht,
     vtablesAt_transform, nttEv,
@@ -1542,11 +1544,11 @@ theorem transform_pre_of (exe : Executable) (Ss : Nat) (j : SinkJob) (J : BitVec
   · rw [aTr_regions]; exact regionsApart_of _ _ (by decide)
 
 /-- **`transform`'s preconditions hold, with a sink** whose job bytes are a live block that its heap keeps. -/
-theorem transform_pre :
+theorem transform_pre [H : Host] (hl : @instLabelsOfHost H = labels) :
     TransformPre ⟨0, []⟩ rt 0 0 σ 1 0x4000 0x5000 0x6000 scr aTr sinkJob jobBytes jobHeap sTr := by
-  refine transform_pre_of _ _ sinkJob jobBytes jobHeap ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩
+  refine transform_pre_of hl _ _ sinkJob jobBytes jobHeap ⟨mapped_jobBytes, fun _ _ _ h ↦ h, fun _ _ ↦ ⟨rfl, mapped_61000⟩⟩
     (fun _ ↦ jobBytes_off_stack) sinkCall_clauses.2.2.2.2.2.2 (fun _ _ ↦ trivial) (fun p hp ↦ ?_)
-    (sinkAdmissible _ 1 _ 0x6000 _ _ _ _ _ _
+    (sinkAdmissible hl _ 1 _ 0x6000 _ _ _ _ _ _
       (fun _ _ _ h hk i h1 h2 ↦ ⟨(h i h1 h2).1, (h i h1 h2).2.1, (h i h1 h2).2.2.1,
         hk _ (jobBytes_off_cells (by unfold jobBytes InRange; decide)) (h i h1 h2).2.2.2⟩)
       (fun _ _ h hk i hi ↦ hk _ (jobBytes_off_cells (jobBytes_at hi)) (h i hi)) (fun _ ↦ jobBytes_offRt) _ _
@@ -1579,9 +1581,9 @@ theorem sinkJob_clauses {S : Nat} {job : Job} {cell : BitVec 64} {Inv : DataMem 
 /-! ## `rows` -/
 
 def sRo : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspRo, rdi := 0x40000, rsi := UInt64.ofBitVec nttP, rdx := 0x41000,
+  { regs := { rsp := UInt64.ofBitVec rspRo, rdi := 0x40000, rsi := UInt64.ofBitVec nttP, rdx := 0x41000,
               rcx := 0x42000, r8 := 1, r9 := 0x43000 },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- The lanes of one lane-major word. -/
 def laneRo : Nat → Array K := laneMsg (zs 1) 1 1 (2 ^ (1 - 1))
@@ -1706,7 +1708,10 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil, fun _ ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil, ?_, ?_,
     rodataSafe _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht)
       (mapped_vt_ood (commitVtables ++ transformVtables) fun _ h ↦ by
-        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc), holeUnmapped_dm⟩
+        simp only [vtC, List.mem_append] at h ⊢; tauto)) mapped_panicRc), holeUnmapped_dm,
+    ⟨(show gotAddr "__errno_location" = (BitVec.ofNat 64 0 : BitVec 64) by decide) ▸
+        mapped_of (hold 64 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) 8 (by decide),
+      noWrap_of (by decide), by unfold scratchRet InRange; decide⟩⟩
   · exact regionsRo_dm _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   swap
   · exact scratchPre _ (by decide)

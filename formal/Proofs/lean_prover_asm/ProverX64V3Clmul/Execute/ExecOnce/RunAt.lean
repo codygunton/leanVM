@@ -47,7 +47,7 @@ theorem prove_run_at
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The random bytes: the contracts of the five functions that ask for them, in the place of a contract of `start`. They allow a refusal.
     (hL : HrkLibc Q b.rt.budget eno V)
     -- The file `f` has the statement's read-only tables, and its read-only bytes are in memory at the entry. `hT0`: `TABLES` is not at address 0.
@@ -55,7 +55,7 @@ theorem prove_run_at
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ StartRefusedAt b V eno t' k :=
-  prove_run_trace (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht) hex Rp hparts
+  prove_run_trace (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht hbase h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht hbase) hex Rp hparts
 
 end
 

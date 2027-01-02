@@ -47,7 +47,7 @@ theorem prove_call_row_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : O
     -- The state at the call, with the input.
     (I : LegalCall b x R tb cell off M t) (hv : ValidInput x)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`.
@@ -57,17 +57,17 @@ theorem prove_call_row_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : O
     CallRow r Block Et Ep (PoolSet r b.rt tb off m.dmem) kp ke k ks kw b tb off S (callMem tb M t) (ProveBack r b tb off M t x) (PoolStartRow Ep r b ke tb off x) x σ program bl m c := by
   obtain rfl := I.cellEq
   have C := Q.known
-  refine call_row hf (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1.pre.2.1 C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
+  refine call_row hf (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hbase Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1.pre.2.1 C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
-    hrep fun _ hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN) |>.row
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
+    hrep fun _ hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hbase hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN) |>.row
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     have h17 := hs.1.elim (·.2) fun h ↦ absurd (Array.toList_eq_nil_iff.1 h.1) hne
     exact ⟨n, hfn, back (.unwritten hρ hU h17 hs.2), h17⟩
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     have h18 := hs.1.elim (fun h ↦ absurd (Array.toList_eq_nil_iff.2 hread) h.1) (·.2.2)
     obtain ⟨Rp, hparts⟩ := hrep ex hx
     exact ⟨n, hfn, back (.stack hρ hx (hlarge.proof_none hv C.1.made hser hx Rp hparts) h18 hs.2), h18⟩
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_fault_return (Block := Block) hl hp L hxo B I hρ C h).along_trace hr rfl
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_fault_return (Block := Block) hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     refine ⟨n, hfn, back ?_, hs.1⟩
     by_cases hU : x.ReadsUnwritten
     · exact .after hρ hU (by rw [hs.1]; exact ⟨hal.1, hal.2.1⟩) hs.2
@@ -88,13 +88,13 @@ theorem prove_call_row {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : Option
     -- The state at the call, with the input.
     (I : LegalCall b x R tb cell off M t) (hv : ValidInput x)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- A call of `cpu::prove` on `r`, at a rate that is taken.
     (Q : CallPlace r b tb off R M t x i c σ program bl m) (hρ : x.RateOk) :
     CallRow r Block (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (PoolSet r b.rt tb off m.dmem) kp ke k ks kw b tb off S (callMem tb M t) (ProveBack r b tb off M t x) (PoolStartRow (PoolOwn r b.rt tb off) r b ke tb off x) x σ program bl m c :=
-  prove_call_row_ends hf hl hm hp hke hkp hk hks hkw L E hxo B hge h1 h2 h3 I hv hr h0 hrep (by obtain rfl := I.cellEq; exact setupsEnd_run hr B) Q hρ
+  prove_call_row_ends hf hl hm hp hke hkp hk hks hkw L E hxo B hge h1 h2 h3 I hv hr hbase h0 hrep (by obtain rfl := I.cellEq; exact setupsEnd_run hr hbase B) Q hρ
 
 end
 

@@ -151,14 +151,14 @@ section
 variable [Host] {k kf : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : VecHdr}
   {m0 : MachineData}
 
-/-- A live block of a header has fewer than `2^63` bytes: so has its capacity. -/
+/-- A live block of a header has fewer than `2^61` bytes, so its capacity is below `2^63`. -/
 theorem cap_lt (hpre : ReservePreFor 1 1 false rt S σ0 h m0) : h.cap.toNat < 2 ^ 63 := by
   by_cases h0 : h.cap = 0
   · simp [h0]
   · have h0' : ¬h.cap = 0#64 := h0
     have hb : (h.ptr, 1 * h.cap.toNat) ∈ h.block 1 := by simp [VecHdr.block, h0']
     have := ((hpre.2.1.2.2.1).2.2 _ ((hpre.2.2.2.2.1 _ hb).1)).2.2.2.1
-    simpa using this
+    exact Nat.lt_trans (by simpa using this) (show 2 ^ 61 < 2 ^ 63 by decide)
 
 /-- The overflow stop: `handle_error` with RDI `0`. -/
 theorem ovf_stopW (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}

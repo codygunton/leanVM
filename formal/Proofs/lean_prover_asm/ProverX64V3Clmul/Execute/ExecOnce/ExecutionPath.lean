@@ -88,7 +88,7 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The replay of an execution.
@@ -101,7 +101,7 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
   swap
   · -- no call of `cpu::prove` with a rate that is taken
     have none : ∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk := fun i c σ program bl m Q hρ ↦ hcall ⟨i, c, σ, program, bl, m, Q, hρ⟩
-    refine (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ hN) hrep).imp (fun h ↦ ?_) fun h ↦ ⟨none, h⟩
+    refine (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr hbase h0 (startOnTrace_calls hl B hT0 hr hbase hL I.image hmask) (fun _ ↦ hN) hrep).imp (fun h ↦ ?_) fun h ↦ ⟨none, h⟩
     cases h with
     | early order started back status => exact .early none order started back status
     | startup stop first before => exact .startup none stop first before
@@ -116,24 +116,24 @@ theorem prove_execution_path_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} 
     · obtain ⟨i, c, σ, program, bl, m, Q, hO⟩ := h
       exact ⟨i, c, σ, program, bl, m, Q, hρ, .inl hO⟩
     refine ⟨i, c, σ, program, bl, m, Q, hρ, .inr ⟨fun i c σ program bl m Q hO ↦ h ⟨i, c, σ, program, bl, m, Q, hO⟩, ?_⟩⟩
-    obtain ⟨j, hij, hj | ⟨hpc, σ', program', bl', C, htab, hO⟩⟩ := (call_of_started_owned (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx Q.started).along_trace hr rfl
+    obtain ⟨j, hij, hj | ⟨hpc, σ', program', bl', C, htab, Lw, hO, hsb⟩⟩ := (call_of_started_kept (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx Q.started).along_trace hr hbase rfl
     · exact ⟨j, hij, hj⟩
     have hret := C.ret
     obtain ⟨m', hc⟩ : ∃ m, r j = ⟨m, Kraken.label! cpuProveLabel⟩ := ⟨(r j).data, by rw [← hpc]⟩
-    rw [hc] at C htab hret hO
-    exact absurd ⟨i, j, σ', program', bl', m', ⟨hij, Q.started, hc, hret, C, htab⟩, hO⟩ h
+    rw [hc] at C htab hret hO hsb
+    exact absurd ⟨i, j, σ', program', bl', m', ⟨hij, Q.started, hc, hret, C, htab, hsb⟩, Lw, hO⟩ h
   have C := Q.known
-  refine .inl (.called Q hρ hown (call_path hf (fun _ ↦ hN) (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
+  refine .inl (.called Q hρ hown (call_path hf (fun _ ↦ hN) (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hbase Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
-    hrep fun hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN)))
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
+    hrep fun hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hbase hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN)))
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     have h17 := hs.1.elim (·.2) fun h ↦ absurd (Array.toList_eq_nil_iff.1 h.1) hne
     exact ⟨n, hfn, back (.unwritten hρ hU h17 hs.2), h17⟩
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     have h18 := hs.1.elim (fun h ↦ absurd (Array.toList_eq_nil_iff.2 hread) h.1) (·.2.2)
     obtain ⟨Rp, hparts⟩ := hrep ex hx
     exact ⟨n, hfn, back (.stack hρ hx (hlarge.proof_none hv C.1.made hser hx Rp hparts) h18 hs.2), h18⟩
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_fault_return (Block := Block) hl hp L hxo B I hρ C h).along_trace hr rfl
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_fault_return (Block := Block) hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     refine ⟨n, hfn, back ?_, hs.1⟩
     by_cases hU : x.ReadsUnwritten
     · exact .after hρ hU (by rw [hs.1]; exact ⟨hal.1, hal.2.1⟩) hs.2
@@ -156,14 +156,14 @@ theorem prove_execution_path {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : 
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ProvePath r Block (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) kp ke k ks kw b tb off S R M t (PoolSetupStartAt (PoolOwn r b.rt tb off) r b ke tb off x) x ∨
       (∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk) ∧ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
-  prove_execution_path_ends hf hl hm hp hke hkp hk hks hkw L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep (setupsEnd_run hr B)
+  prove_execution_path_ends hf hl hm hp hke hkp hk hks hkw L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr hbase h0 hL hmask hT0 hrep (setupsEnd_run hr hbase B)
 
 end
 

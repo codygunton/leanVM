@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.LoopWalks
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # `build_leaves`' trampoline: a stream copy's loop of non-temporal stores
@@ -225,13 +226,13 @@ theorem nt_next (hL : L.Ok) (hl : NtOk A Sv B) (h : NtHead L A Sv B c d) {d' : M
 end
 
 section
-variable [Host] {k : Nat} {L : NtLoop} {A Sv : BitVec 64} {B : Nat}
+variable [Host] {k : Nat} {L : NtLoop} {A Sv : BitVec 64} {B : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **An iteration**: from the head at `c`, the chunk at `c` copied, then the head at `c + 64` or
 the exit. -/
-theorem nt_iter (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B) (c : Nat)
+theorem nt_iter (hA : ∀ i < B, Rd (A + BitVec.ofNat 64 i) ∧ Wr (A + BitVec.ofNat 64 i)) (hSv : ∀ i < B, Rd (Sv + BitVec.ofNat 64 i)) (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B) (c : Nat)
     (d : MachineData) (hc : c + 64 ≤ B) (h : NtHead L A Sv B c d) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦
       Copied d.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside d.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept d.dmem st.data.dmem ∧ NtKeep L d st.data ∧
@@ -245,7 +246,14 @@ theorem nt_iter (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B
       Kept d.dmem st.data.dmem ∧ NtKeep L d st.data := fun st hm ↦
     ⟨nt_bytes hL hl h hc hm, nt_same hL hl h hc hm, hm.kept_ro hwf,
       fun r h1 h2 ↦ nt_regs hL hl h hm h1 h2, hm.df⟩
-  refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ rfl (nt_match hL hl h)
+  have hin : ProverAsm.Runtime.EnvIn Rd Wr (ntEnv L d A Sv B c) := by
+    have h1 : L.T.ro = [1] := hL.2.1
+    refine ProverAsm.Runtime.EnvIn.of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ ?_, ProverAsm.Runtime.roIn ?_ fun i hi ↦ ?_, trivial⟩
+    · rw [add_ofNat_add]; exact hA _ (by omega)
+    · show 1 ∈ L.T.ro
+      rw [h1]; exact List.mem_singleton_self 1
+    · rw [add_ofNat_add]; exact hSv _ (by omega)
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf hin ⟨trivial, trivial, trivial⟩ rfl (nt_match hL hl h)
     ⟨fun st ⟨hm, hc', hpc⟩ ↦ ?_, fun st ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hlt : c + 64 < B := by
       have := hc'.1
@@ -265,13 +273,13 @@ theorem nt_iter (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B
 /-- **A stream copy's loop**: from its head at `0` with `B > 0`, the machine reaches its exit with
 the `B` bytes at `A` those at `Sv`, memory written only there, the registers but the offset's and
 those an iteration overwrites kept. -/
-theorem ntLoop_spec (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B) (hB : 0 < B)
+theorem ntLoop_spec (hA : ∀ i < B, Rd (A + BitVec.ofNat 64 i) ∧ Wr (A + BitVec.ofNat 64 i)) (hSv : ∀ i < B, Rd (Sv + BitVec.ofNat 64 i)) (hp : Placed code k) (hL : L.Ok) (hw : L.Walk) (hl : NtOk A Sv B) (hB : 0 < B)
     {d : MachineData} (h : NtHead L A Sv B 0 d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + L.out) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + L.out) ∧
       Copied d.dmem st.data.dmem A Sv B ∧ SameOutside d.dmem st.data.dmem (InRange A B) ∧
       Kept d.dmem st.data.dmem ∧ NtKeep L d st.data) ⟨d, Host.addrOf (k + L.head)⟩ := by
   have := ntLoop (head := Host.addrOf (k + L.head)) (out := Host.addrOf (k + L.out))
-    (NtHead L A Sv B) (NtKeep L) NtKeep.trans hl.dstNoWrap hl.srcNoWrap hl.apart (nt_iter hp hL hw hl)
+    (NtHead L A Sv B) (NtKeep L) NtKeep.trans hl.dstNoWrap hl.srcNoWrap hl.apart (nt_iter hA hSv hp hL hw hl)
     (B / 64 - 1) (c := 0) (by have := hl.Bmod; omega) h
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.add_zero, Nat.sub_zero] at this
   exact this

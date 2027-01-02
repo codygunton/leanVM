@@ -345,6 +345,7 @@ def A (L : Nat) : ASrc where
 /-- `L567`'s memory, and the RSP whose `3016` bytes of stack and return address are `run`'s stack and frame. -/
 def m0 (L : Nat) : MachineData where
   regs := { rsp := 0x20988 }
+  fsBase := 0
   dmem := mem L 0
 
 /-- **The witness's values.** Output `j`'s fixup adds `3 + j` to its row's first count. -/

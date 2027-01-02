@@ -69,7 +69,7 @@ theorem buildTs_pos : ∀ t ∈ buildTs, 0 < t.2.length := by decide +kernel
 
 omit [Host] in
 theorem buildVtables_mem {v : Label × Nat} (hv : v ∈ buildVtables) : v ∈ proveImageAll.reads :=
-  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hv))
+  List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hv)))
 
 omit [Host] in
 theorem buildVtables_pos : ∀ v ∈ buildVtables, 0 < v.2 := by decide +kernel

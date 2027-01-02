@@ -27,18 +27,20 @@ public section
 section
 variable [Host]
 
-/-- **No run from `J` surely comes to `Q`.** -/
-theorem never {J Q : MachineState → Prop} (hJ : ∀ s, J s → ∀ P, step1 Host.exe s P → ∃ s', J s' ∧ P s') (hQ : ∀ s, J s → ¬ Q s) {s : MachineState} (hs : J s) :
+/-- **No run from `J` surely comes to `Q`**, in the host's thread (`hb`). -/
+theorem never {J Q : MachineState → Prop} (hJ : ∀ s, J s → ∀ P, Host.step s P → ∃ s', J s' ∧ P s') (hQ : ∀ s, J s → ¬ Q s) {s : MachineState} (hb : s.data.fsBase = Host.tp) (hs : J s) :
     ¬ Eventually (step1 Host.exe) Q s := fun h ↦ by
+  have h := h.atBase hb
+  clear hb
   induction h with
-  | done s h => exact hQ s hs h
+  | done s h => exact hQ s hs h.1
   | step s mid h1 _ ih =>
     obtain ⟨s', h2, h3⟩ := hJ s hs mid h1
     exact ih s' h3 h2
 
 /-- **At an address with no directive the step changes nothing.** -/
-theorem out_stays {s : MachineState} (h : Host.exe.directivesAtAddress s.pc = []) {P : MachineState → Prop} (hs : step1 Host.exe s P) : P s := by
-  unfold step1 Executable.step at hs
+theorem out_stays {s : MachineState} (h : Host.exe.directivesAtAddress s.pc = []) {P : MachineState → Prop} (hs : _root_.step1 Host.exe s P) : P s := by
+  unfold _root_.step1 Executable.step at hs
   rw [h] at hs
   exact hs
 
@@ -91,11 +93,11 @@ variable [Host] {k : Nat}
 
 /-- **A directive of positive size, run from its address, is one step**: what the step surely reaches, its semantics does. -/
 theorem interp_of_step1 {d : Directive} (hd : Host.prog[k]? = some d) (hz : 0 < Host.layout.size k) {post : MachineState → Prop} {s : MachineData}
-    (h : step1 Host.exe ⟨s, Host.addrOf k⟩ post) :
+    (h : _root_.step1 Host.exe ⟨s, Host.addrOf k⟩ post) :
     (Directive.interp d s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ (fun s' ↦ .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' ↦ .done ⟨s', a⟩)).All post := by
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos hz).symm⟩
-  unfold step1 Executable.step at h
+  unfold _root_.step1 Executable.step at h
   dsimp only at h
   rw [show Host.exe = Host.prog.toExecutable from rfl,
     Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd (by omega))] at h
@@ -123,18 +125,18 @@ theorem zero_label {l : Label} (h : Host.prog[k]? = some (.label l)) : Host.addr
   rw [Host.addrOf_succ h, show Host.layout.size k = 0 by simp only [Kraken.Layout.size, h]]
   exact Int64.add_zero _
 
-/-- **`unwrap_failed` never comes back** where `panic_fmt` is `ud2`: no run from it surely comes to an address `a` that is none of the two functions'. -/
+/-- **`unwrap_failed` never comes back** where `panic_fmt` is `ud2`, and no entry of the library (`hl`): no run from it in the host's thread surely comes to an address `a` that is none of the two functions'. -/
 theorem unwrap_never {kp : Nat} {a : Int64} (hp : NativeRustcX64.Placed uCode k) (hq : NativeRustcX64.Placed panicCode kp) (ha : ∀ i ≤ 19, a ≠ Host.addrOf (k + i)) (ha' : a ≠ Host.addrOf kp)
-    {s : MachineState} (hs : s.pc = Kraken.label! unwrapFailedLabel) : ¬ Eventually (step1 Host.exe) (fun st ↦ st.pc = a) s := by
+    (hl : ¬ Host.library.entry (Host.addrOf kp)) {s : MachineState} (hb : s.data.fsBase = Host.tp) (hs : s.pc = Kraken.label! unwrapFailedLabel) : ¬ Eventually (step1 Host.exe) (fun st ↦ st.pc = a) s := by
   have h0 : Host.addrOf (k + 0 + 1) = Host.addrOf (k + 0) := zero_label (hp.1.getElem?_of (show uCode[0]? = some (.label unwrapFailedLabel) by decide +kernel) rfl)
   have hq0 : Host.addrOf (kp + 0 + 1) = Host.addrOf (kp + 0) := zero_label (hq.1.getElem?_of (show panicCode[0]? = some (.label panicFmtLabel) from rfl) rfl)
   have hlp : Kraken.label! panicFmtLabel = Host.addrOf kp := hq.label (j := 0) rfl
-  refine never (J := fun s ↦ (∃ i, 1 ≤ i ∧ i ≤ 19 ∧ s.pc = Host.addrOf (k + i)) ∨ s.pc = Host.addrOf kp) ?_ ?_ (.inl ⟨1, Nat.le_refl _, by decide, ?_⟩)
+  refine never (J := fun s ↦ (∃ i, 1 ≤ i ∧ i ≤ 19 ∧ s.pc = Host.addrOf (k + i)) ∨ s.pc = Host.addrOf kp) ?_ ?_ hb (.inl ⟨1, Nat.le_refl _, by decide, ?_⟩)
   · rintro ⟨m, _⟩ (⟨i, h1, h2, rfl⟩ | rfl) P h
     · by_cases hi : i = 19
       · subst hi
         have hd := hp.1.getElem?_of u_call rfl
-        have h := interp_of_step1 hd (instr_size_pos hd) h
+        have h := interp_of_step1 hd (instr_size_pos hd) (h.resolve_left fun h ↦ instr_off hd h.1).2
         obtain ⟨m', h⟩ : ∃ m', P ⟨m', Kraken.label! panicFmtLabel⟩ := by
           simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, ConstExpr.interp!, Kraken.Effects.All] at h
           obtain ⟨m', h⟩ := store_goes (a := Kraken.label! panicFmtLabel) _ _ _ (fun m' P h ↦ ⟨m', by
@@ -156,11 +158,12 @@ theorem unwrap_never {kp : Nat} {a : Int64} (hp : NativeRustcX64.Placed uCode k)
           swap
           · cases hc
           have hd := hp.1.getElem?_of hg rfl
-          have h := interp_of_step1 hd (instr_size_pos hd) h
+          have h := interp_of_step1 hd (instr_size_pos hd) (h.resolve_left fun h ↦ instr_off hd h.1).2
           simp only [Directive.interp, Instr.interp, Kraken.Effects.All] at h
           obtain ⟨m', h⟩ := @op_goes _ ⟨.W64⟩ _ _ _ hc _ _ _ P h
           exact ⟨_, .inl ⟨j + 2, by omega, by omega, rfl⟩, h⟩
-    · rw [show kp = kp + 0 from rfl, ← hq0] at h
+    · have h := (h.resolve_left fun h ↦ hl h.1).2
+      rw [show kp = kp + 0 from rfl, ← hq0] at h
       have hd := hq.1.getElem?_of (show panicCode[1]? = some (.byteArray ⟨#[0x0f, 0x0b]⟩) from rfl) rfl
       exact (interp_of_step1 hd (by simp only [Kraken.Layout.size, hd]; decide) h).elim
   · rintro s (⟨i, h1, h2, h3⟩ | h3) h

@@ -35,7 +35,7 @@ structure DrawsSite where
   buf : Nat := 0
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **The state at the start**, with `S` bytes of stack below RSP: the direction flag clear, RSP a multiple of 16, the
 stack, the frame and the buffer data memory; the sponge in the frame with no grind's challenge waiting; the round

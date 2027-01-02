@@ -284,7 +284,7 @@ end
 /-- **D3 with the pool that its own dispatch set up**: from the instruction after the test (1895) to S4's start (2009),
 or to a stop where
 the allocator fails. -/
-theorem d3_warm (hp : Placed code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     (N : NewPool rt rt₀ S σ0 σ1 σ σ' T pool wp cell tb sc a k m0 m1 d.data e.data) (hT : threadsOf cold T0 = T)

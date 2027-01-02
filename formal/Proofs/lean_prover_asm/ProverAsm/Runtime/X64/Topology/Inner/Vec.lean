@@ -192,7 +192,7 @@ theorem St.bufRd (h : St rt S F σ0 take R gs m0 d σ L ex ws m) (hb : ∀ b ∈
 theorem St.buf_lt (h : St rt S F σ0 take R gs m0 d σ L ex ws m) (hb : ∀ b ∈ bufBlk p cap, b ∈ L) : cap < 2 ^ 63 := by
   rcases Nat.eq_zero_or_pos cap with h0 | h0
   · omega
-  · exact (h.body.at_.2.1.2.2 _ (h.body.mem_live (hb _ (mem_buf h0)))).2.2.2.1
+  · exact Nat.lt_trans (h.body.at_.2.1.2.2 _ (h.body.mem_live (hb _ (mem_buf h0)))).2.2.2.1 (by decide)
 
 /-- **Blocks held at once share no byte.** -/
 theorem St.apart2 (h : St rt S F σ0 take R gs m0 d σ L ex ws m) {A B : List Blk} (hL : L.Perm (A ++ B))

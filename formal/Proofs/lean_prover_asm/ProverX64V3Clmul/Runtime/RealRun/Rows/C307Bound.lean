@@ -40,7 +40,7 @@ def c307S : Nat := libStackW2 + 80
 def rowC307Bound : Row :=
   let c_r := symOf (ProverX64V3Clmul.Runtime.ReserveFiatShamir.code)
   let s_r := c_r
-  { id := "C3.07:bound", thm := "Deployment.C3.C307ReserveBound", work := ["C3.07"]
+  { id := "C3.07:bound", thm := "Deployment.C3.C307ReserveBound", draft := true, work := ["C3.07"]
     stops := [{ id := s_r, sym := some c_r }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Runtime.ReserveFiatShamir.code),

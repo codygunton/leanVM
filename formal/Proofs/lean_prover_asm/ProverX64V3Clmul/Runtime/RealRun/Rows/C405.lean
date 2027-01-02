@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.GatheredClaim
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
+public import ProverX64V3Clmul.Runtime.RealRun.PoolKit
 
 /-!
 # C4.05 on a record: a claim's loops of `GatheredPass::run`
@@ -64,7 +65,7 @@ def c405 : Row where
   premises := [
     placedPremise "Placed" ProverX64V3Clmul.Ntt.RunClosure0.code, codeAt runClosure0Sym "gp_claim",
     .notChecked "LoopCalls" "contracts of Stage::fill, run_layers and the stage's layers over all states",
-    atClaim "Site.ok" fun h R s ↦ letI : Host := h; entryParts R s,
+    (atClaim "Site.ok" fun h R s ↦ letI : Host := h; entryParts R s).onRecords,
     atClaim "Site.entry" fun h _ s ↦ letI : Host := h; [("the vtable's function", fun _ ↦ decide ((poolJobOf s).entry = Kraken.label! ProverX64V3Clmul.Ntt.RunClosure0.entryLabel))],
     atClaim "Site.data" fun h _ s ↦ letI : Host := h; [("the pool's word", fun _ ↦ decide ((poolJobOf s).data = (gjobOf s).env))],
     atClaim "Site.inv" fun h _ s ↦ letI : Host := h; invParts s (gjobOf s),
@@ -99,7 +100,6 @@ def c405 : Row where
     atClaim "LaneOk.tabs" fun h _ _ ↦ letI : Host := h; transformTables.map fun t ↦ (t.1, fun _ ↦ noWrapB (addrOf t.1) t.2.length && decide ((addrOf t.1).toNat % tableAlign t.1 = 0)),
     atClaim "tasks" fun h _ s ↦ letI : Host := h; [("step / 8", fun _ ↦ decide ((poolJobOf s).tasks = (gjobOf s).gp.step / 8))],
     onJob "le" fun _ ↦ decide (claimBudget + claimN ≤ claimS),
-    onJob "forall" fun _ ↦ true,
     atClaim "ClaimOf.lt" fun h _ s ↦ letI : Host := h; [("start < stop", fun _ ↦ decide ((claimOf s).start < (claimOf s).stop))],
     atClaim "ClaimOf.le" fun h _ s ↦ letI : Host := h; [("stop ≤ tasks", fun _ ↦ decide ((claimOf s).stop ≤ (poolJobOf s).tasks))],
     atClaim "ClaimOf.lt#2" fun h _ s ↦ letI : Host := h; [("worker < T, of the arriving thread", fun _ ↦ decide ((claimOf s).worker < s.threadCount) && s.tbs (claimOf s).worker == BitVec.ofNat 64 s.thread.fsBase)],
@@ -123,8 +123,8 @@ def c405 : Row where
     atLoop "GhostOk.forall" fun h _ s0 s ↦ letI : Host := h; [("tokLiveB", fun _ ↦ tokLiveB s0 s)],
     atLoop "GhostOk.forall#2" fun h _ s0 s ↦ letI : Host := h; [("tokApartB", fun _ ↦ tokApartB s0 s)],
     atLoop "GhostOk.forall#3" fun _ _ _ _ ↦ [],
-    atLoop "Solid" fun h R s0 s ↦ letI : Host := h; solidParts R s0 s,
-    atLoop "forall#2" fun h R s0 s ↦ letI : Host := h; [("rtMemB", fun _ ↦ (lineTok (claimLine s0 s)).all (rtMemB R s0))]]
+    (atLoop "Solid" fun h R s0 s ↦ letI : Host := h; solidParts R s0 s).onRecords,
+    atLoop "forall" fun h R s0 s ↦ letI : Host := h; [("rtMemB", fun _ ↦ (lineTok (claimLine s0 s)).all (rtMemB R s0))]]
 
 end
 

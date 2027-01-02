@@ -57,15 +57,12 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
     (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659) (fun _ ↦ mal (g 127) (8 * wdT j) ++ hdB hT q cT p c bl)
       (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' (70 + j)).toNat = 0 ∧
-        (g' 127 = 0 → Host.refuses) ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g st) :
+        (g' 127 ≠ 0 ∧ ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (RdE rows lb lm P hT q cT p c j pv) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [710]) (jt := J) (shape2 (uG j hj)) ⟨rfl, trivial, trivial⟩ ⟨fun st1 hh ↦ ?_,
     fun st1 hh ↦ ?_, trivial⟩
-  · obtain ⟨hm, hpc⟩ := holds_get hh
-    exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inr ⟨rfl,
-      regs_get (yF j hj).2 (q := (.rdi, .lit 8)) (by simp)⟩)
-      ((hA.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.2.1 ((null_test (.var 127) hh.2.1.1).mpr rfl)))))
+  · exact (hA.facts.2.2.1 ((null_test (.var 127) hh.2.1.1).mpr rfl)).elim
   have hne : g 127 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 127) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   rw [mal_ne hne] at hA
@@ -94,7 +91,7 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
   refine ⟨h4.move hP (Nat.le_of_lt hj) (gOf_kg (by decide)) (fun i hi ↦ gOf_other (keepF i (List.mem_append_left _ hi)))
     fun _ _ ↦ rfl, ghostsF h123, gOf_other (keepF 127 (by decide)), fun i hi ↦ ?_⟩
   rw [h0]
-  refine ProverAsm.Bus.X64.UsizeAt.of_eq (h3.2 hne i hi) fun x hx ↦ hd0 _ (inRegions_append.mpr (.inl
+  refine ProverAsm.Bus.X64.UsizeAt.of_eq (h3.2 i hi) fun x hx ↦ hd0 _ (inRegions_append.mpr (.inl
     (inRegions_one.mpr ?_)))
   show InRange (g 127) (8 * wdT j) (off (off (g 127) (8 * i)) x)
   rw [ProverAsm.Bus.X64.LayoutOf.Body.off_off]
@@ -103,16 +100,13 @@ theorem step659 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
 /-- **After `malloc`**: the table closed, the new block open. -/
 theorem step636 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636) (fun _ ↦ mal (g 127) (8 * wdT j) ++ hdB hT q cT p c bl)
-      (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧ (g' 127 = 0 → Host.refuses)) g st) :
+      (fun g d ↦ OpT rows lb lm P hT q cT p c j bl g d ∧ g 127 ≠ 0) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e638 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧
         g 123 = off q (104 * j) ∧ g 127 = pv) g' st1) ∨ Stp st1) st := by
   refine At2.walk e.hp hA (cuts := [638]) (jt := J) (shape2 (uF j hj)) ⟨rfl, trivial, trivial⟩ ⟨fun st1 hh ↦ ?_,
     fun st1 hh ↦ ?_, trivial⟩
-  · obtain ⟨hm, hpc⟩ := holds_get hh
-    exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inr ⟨rfl,
-      regs_get (yF j hj).1 (q := (.rdi, .lit 8)) (by simp)⟩)
-      ((hA.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2 ((null_test (.var 127) hh.2.1.1).mpr rfl)))))
+  · exact (hA.facts.2 ((null_test (.var 127) hh.2.1.1).mpr rfl)).elim
   have hne : g 127 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 127) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   rw [mal_ne hne] at hA
@@ -172,14 +166,14 @@ theorem step638 (e : TailEnv Stp rt S Sc σ0 m0 k) (hP : Keeps 42 bl P)
     rw [h3]
 
 /-- **From the loop's head to 710.** -/
-theorem fill_run (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hcal : CallocSpec rt Sc)
+theorem fill_run (e : TailEnv Stp rt S Sc σ0 m0 k)
     (hP : Keeps 42 bl P) (htau : ∀ g d, P g d → ∀ i < 6, (g (70 + i)).toNat = kaT rows i) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e622 j) (fun _ ↦ hdB hT q cT p c bl)
       (fun g d ↦ HdE rows lb lm P hT q cT p c j g d ∧ g 123 = off q (104 * j)) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ pv g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl) (RdE rows lb lm P hT q cT p c j pv) g' st1) ∨ Stp st1) st := by
   obtain ⟨g1, h1⟩ := open622 e hP hj hA
-  refine Eventually.bind (step622 e hmal hcal hP hj h1) fun st1 h2 ↦ ?_
+  refine Eventually.bind (step622 e hP hj h1) fun st1 h2 ↦ ?_
   rcases h2 with ⟨g2, h2⟩ | ⟨g2, h2⟩ | h2
   · exact step659 e hP htau hj h2
   · refine Eventually.bind (step636 e hP hj h2) fun st2 h3 ↦ ?_

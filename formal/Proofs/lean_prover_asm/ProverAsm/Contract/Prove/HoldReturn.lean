@@ -328,7 +328,7 @@ theorem started_return (hc : c = b.watch H Q) (he : EntryBase b x R) (K : HoldEn
     (hL : ∀ q, InRegions H.L q → ¬ R q ∧ ¬ InRange b.jt 20 q ∧ ¬ InRange b.hjt 64 q) (hla : LiveApart b.σ₀ b.m0.dmem) (hQ : ∀ l, Q l → (∀ c ∈ b.σ₀.live, c ∈ l) ∧ NewOrOld b l)
     (hfree : FreeSpec b.rt b.S) (hdrop : ProgramDropSpec PR (b.hide H).rt b.S)
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨ EndHeld C b H x st) s := by
+    Eventually (step1 Host.exe) (fun st ↦ ((AtCpuProve H Q PR b x st ∧ b.SameBuf s.data st.data) ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨ EndHeld C b H x st) s := by
   refine started_ends hc he K hp (E := EndHeld C b H x) (fun hr hB ↦ (entry2_ended (K.hide he hL) (runOk_hide hr) hp (FreeSpec.hide hfree) hdrop
     (bad_hide K he hL hc hQ hB)).mono fun _ ↦ ended_hide K hla) (fun h hn ↦ ⟨h, ?_⟩) hA
   obtain ⟨r', rfl, hr, hX, hh⟩ := rtNow_base K hc hn
@@ -512,7 +512,7 @@ theorem prove_to_return {S : MachineState → Prop} {Trace Block : Type} {PR : P
     rw [e1, e2] at h
     exact h
   refine (started_return (C := C) rfl Z.base K hp hL Z.step.apart (fun _ h ↦ h.2) hfree (hdrop _ (FreeSpec.hide hfree')) (at_watch hcut rfl hcut.p.hole (hcut.p.watch K))).mono fun st' h ↦ ?_
-  rcases h with ⟨h, h0⟩ | ⟨hF, σ, hn, hH, hb, hnew⟩
+  rcases h with ⟨⟨h, -⟩, h0⟩ | ⟨hF, σ, hn, hH, hb, hnew⟩
   · exact .inl ⟨h.1, h.2.1, Z.at_call he' hcw hX himg hR (fun _ h ↦ h.1) h0 h⟩
   · obtain ⟨t', h⟩ := Z.kept hcw hX himg hn hH hb hnew
     exact .inr (.inr ⟨Z.at_.final he' hla hF, σ, t', h⟩)

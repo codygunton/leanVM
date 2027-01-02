@@ -517,7 +517,8 @@ theorem Fm.blkRd (h : Fm rt S σ0 R m0 d σ L ex m) {p : BitVec 64} {n : Nat} (h
 /-- A block's size, and its end. -/
 theorem Fm.blk_lt (h : Fm rt S σ0 R m0 d σ L ex m) {p : BitVec 64} {n : Nat} (hb : (p, n) ∈ L) :
     n < 2 ^ 63 ∧ 0 < n ∧ p.toNat + n < 2 ^ 64 :=
-  (h.body.at_.2.1.2.2 _ (h.body.mem_live hb)).2.2.2
+  have h1 := (h.body.at_.2.1.2.2 _ (h.body.mem_live hb)).2.2.2
+  ⟨Nat.lt_trans h1.1 (by decide), h1.2⟩
 
 /-- A part of one of the function's blocks, as a walk's range. -/
 theorem Fm.blkWin (h : Fm rt S σ0 R m0 d σ L ex m) (he : Ent rt S σ0 tb m0) {p : BitVec 64} {n o k : Nat}

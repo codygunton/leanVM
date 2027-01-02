@@ -28,7 +28,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 @[expose] public section
 
-variable [Host] {σ : RtState} {m : MachineData} {S : Nat} {rs ts : List (BitVec 64 × Nat)}
+variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {rs ts : List (BitVec 64 × Nat)}
 
 /-- The writable regions are `Regions`. -/
 theorem RegionsRo.regions (h : RegionsRo σ m S rs ts) : Regions σ m S rs := h.1
@@ -72,7 +72,7 @@ theorem RegionsRo.of_regions (h : Regions σ m S (rs ++ ts)) : RegionsRo σ m S 
   exact ⟨⟨fun r hr ↦ hall r (List.mem_append_left _ hr), hrs⟩, fun t ht ↦ hall t (List.mem_append_right _ ht),
     fun t ht r hr ↦ ProverAsm.Commit.X64.Apart.symm (hx r hr t ht)⟩
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- No byte is in two regions that are apart. -/
 theorem not_both_apart {a a' q : BitVec 64} {n n' : Nat} (h : NoWrap a n) (h' : NoWrap a' n') (hap : Apart a n a' n') (hq : InRange a n q)
     (hq' : InRange a' n' q) : False := by
