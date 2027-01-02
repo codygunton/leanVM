@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 - `once_closed_seg`: `once_in` with `walk::<Mem>` proved (`walkMem_placed`); `once_closed_in`: with `segments::run` too (`segRun_once`), for each stop set (`OnceStops`). The runtime is the one whose budget is
   the contracts' own stack `S0`, because `execute_once`'s other callees take the C library at the runtime's budget. No contract reads the budget but `drain`'s;
 - `once_closed`: its stops in a set that has `ColdStop`; `OnceStops.tied`: for the runs from a given state, so that a stop inside a setup is one that such a run reaches
-  (`SetupStopIn`); `OnceStops.call`: in the run of the call itself.
+  (`SetupStopIn`); `OnceStops.call`: in the run of the call itself. No end theorem uses `once_closed` today: they take the forms with named stops (`once_closed_seg_tight_from`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

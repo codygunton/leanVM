@@ -55,6 +55,64 @@ def buildPreK (stop : String) : List Premise := [
 def stackK (key stop : String) (n : Nat) (what : String) : Premise :=
   atStop stop key (fun s ↦ decide (n ≤ buildStack s)) (fun s ↦ s!"{what} = {n} > S = {buildStack s}") s!"S := buildStack, rt.budget = {budget}"
 
+/-- Checks that stand beside the premises: each name begins with `+`. They are of an entry state whose clauses the statement has under one name of its own. -/
+def beside (ps : List Premise) : List Premise := ps.map fun p ↦ { p with name := "+ " ++ p.name }
+
+/-- `ListPlaced` and `MorePlaced` at the stop `stop`, under the keys `l` and `m`. -/
+def listsPlacedK (l m stop : String) : List Premise := [
+  atHost stop l (fun h _ ↦ letI : Host := h; ProverAsm.Statement.X64.proverFunctions.all fun F ↦ placedB F.2)
+    (fun h _ ↦ letI : Host := h; s!"not placed: {(ProverAsm.Statement.X64.proverFunctions.filter fun F ↦ !placedB F.2).map (·.1)}") "the functions of proverFunctions",
+  atHost stop m (fun h _ ↦ letI : Host := h; ProverAsm.Statement.X64.proverFunctionsMain.all fun F ↦ placedB F.2)
+    (fun h _ ↦ letI : Host := h; s!"not placed: {(ProverAsm.Statement.X64.proverFunctionsMain.filter fun F ↦ !placedB F.2).map (·.1)}") "the functions of proverFunctionsMain"]
+
+/-- The premises of a text on one execution from the entry of `prove_execution` (`AtProveExecution`), the stop `stop`: only the code's places are checked. -/
+def fromExecutionK (stop : String) : List Premise := [
+  .notChecked "RunCode.entry" "no check yet: these functions are at their places",
+  .notChecked "RunCode.cpuProve" "no check yet: these functions are at their places",
+  .notChecked "RunCode.executeWith" "no check yet: these functions are at their places",
+  .notChecked "RunCode.build" "no check yet: these functions are at their places",
+  .notChecked "RunCode.alloc" "no check yet: these functions are at their places",
+  .notChecked "RunCode.fills" "no check yet: these functions are at their places",
+  .notChecked "RunCode.layout" "no check yet: these functions are at their places",
+  .notChecked "RunCode.commit" "no check yet: these functions are at their places",
+  .notChecked "RunCode.dropTrace" "no check yet: these functions are at their places",
+  .notChecked "RunCode.dropLayout" "no check yet: these functions are at their places",
+  .notChecked "RunCode.dropCoords" "no check yet: these functions are at their places"] ++ listsPlacedK "ListPlaced" "MorePlaced" stop ++ [
+  .notChecked "ProveLink.toBuildRunLink" "no check yet: the place of an object of the file",
+  .notChecked "ProveLink.claim" "no check yet: the place of an object of the file",
+  .notChecked "ProveLink.gPow" "no check yet: the place of an object of the file",
+  .notChecked "LayoutSecs.ok" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.prefixIn" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.headIn" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.writeIn" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.prefixAt" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.headAt" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.writeAt" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.prefixPos" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.headPos" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.headLen" "no check yet: three sections of the file are at their labels",
+  .notChecked "LayoutSecs.writeLen" "no check yet: three sections of the file are at their labels",
+  .notChecked "ProveLibraryDf.df" "a contract over all states (LibDf: the direction flag at a return)",
+  .notChecked "ProveLibraryDf.contracts.Contracts.RuntimeFits" "free: rt.budget, the C library's stack (RuntimeFits)",
+  eqCellK "ProveLibraryDf.contracts.Contracts.eq_cell",
+  .notChecked "ProveLibraryDf.build" "no check yet: the stack of the whole call",
+  .notChecked "ProveLibraryDf.layout" "no check yet: the stack of the whole call",
+  .notChecked "ProveLibraryDf.once" "free: So, the stack of the setup",
+  .notChecked "ProveLibraryDf.worker" "free: Sw, a worker's stack",
+  .notChecked "le" "free: Sw, a worker's stack",
+  .notChecked "ProveModel.once" "a statement on the model",
+  .notChecked "ProveModel.known" "a statement on the model",
+  .notChecked "ProveModel.span" "a statement on the model",
+  .notChecked "AtProveExecution.prove" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "AtProveExecution.ran" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "AtProveExecution.entry" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "AtProveExecution.call" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "AtProveExecution.tables" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "AtProveExecution.sizes" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "AtProveExecution.pool" "no check yet: the state at the entry of prove_execution, with the executor's values",
+  .notChecked "Trace" "a statement on the model",
+  .notChecked "eq_r" "free: r and i, an execution that is at the entry at the place i"] ++ contractsOf "ProveLibraryDf.contracts"
+
 /-- `BuildStack rt S` (`Bundles.lean`: the stack at 118 that main's segment theorems ask), by its parts, at `rt.budget = budget`. -/
 def buildStackK (stop : String) : List Premise := [
   stackK "BuildStack.drain" stop (budget + 48 + ProverAsm.Runtime.drainFrame + 8) "rt.budget + 48 + drainFrame + 8",
@@ -214,6 +272,7 @@ address at each entry. `tkeys`: the text's constraint on `t`; `sf`: the key of `
 def fillRowR (id thm : String) (ts : List Nat) (tkeys : List Premise) (sf : String) : Row where
   id := id
   thm := thm
+  draft := true
   work := [id]
   stops := fillStopsR ts
   premises := tkeys ++ placedK ++ [
@@ -236,6 +295,7 @@ open W3C7R
 def w3C702At339 : Row := Row.gid {
   id := "C7.02:at339"
   thm := "DeploymentDraft.C7_02.FirstPowersAt339"
+  draft := true
   work := ["C7.02"]
   stops := [atD "build" proveCode 118]
   premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" }
@@ -244,6 +304,7 @@ def w3C702At339 : Row := Row.gid {
 def w3C703 : Row := Row.gid {
   id := "C7.03"
   thm := "DeploymentDraft.C7_03.CarveAndPad"
+  draft := true
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "pad" proveCode 1038 "build"]
   premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ buildPreK "build" ++ cutK "AtB" "pad" 1038 }
@@ -252,6 +313,7 @@ def w3C703 : Row := Row.gid {
 def w3C703Windows : Row := Row.gid {
   id := "C7.03:windows"
   thm := "DeploymentDraft.C7_03.AllocatedWindows"
+  draft := true
   work := ["C7.03"]
   stops := [atD "build" proveCode 118, afterD "split" proveCode 339 "build"]
   premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++
@@ -267,6 +329,7 @@ def w3C703Windows : Row := Row.gid {
 def w3C704 : Row := Row.gid {
   id := "C7.04"
   thm := "DeploymentDraft.C7_04.StatePrefixReturn"
+  draft := true
   work := ["C7.04"]
   stops := [atD "build" proveCode 118, afterD "carved" proveCode 1552 "build"]
   premises := placedK ++ buildCallsLoneK "BuildCalls" "build" ++ buildStackK "build" ++ stopFactsK "build" ++ buildPreK "build" ++

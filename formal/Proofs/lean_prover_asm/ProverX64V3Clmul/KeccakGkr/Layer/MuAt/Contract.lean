@@ -7,6 +7,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProtocolMuAt
 public import Bridge.ProverX64V3Clmul.Code.Field.FieldPowers
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import ProverX64V3Clmul.Shim.Spec
 
 /-!
 # `mu_at`'s contract on x86-64
@@ -28,7 +29,7 @@ inputs: `out` (384 bytes), `s` and its constants as `Powers.Area`s (with `S + mu
 `powers`' `S`), `out` apart from the GOT, `s`' limbs at RSI; `RMFE`'s first `2112` bytes, `emb`'s
 words among them, apart from the stack.
 
-`MuAtPost rt S σ s`: the callee-saved registers and data memory kept, the direction flag clear;
+`MuAtPost rt S σ s`: the callee-saved registers and the data memory off the runtime's kept, the direction flag clear;
 `out`'s entry `i` an `F192` that is `Clmul.muAt s i` in `E`; the run's effect a `Frame` from the
 entry that writes only the stack below RSP and `out`, gives the runtime nothing, and leaves the
 live blocks as they were.
@@ -87,21 +88,21 @@ structure MuAtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F
 def MuAtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧ ∃ σ' : RtState,
+  SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ σ' : RtState,
     (∀ i < 16, ∃ e : F192, F192At m'.dmem (out + BitVec.ofNat 64 (24 * i)) e ∧
       e.toE = ProverAsm.Model.KeccakGkr.Clmul.muAt s.toE i) ∧
     Frame rt σ σ' (fun p ↦ scratch m (S + muFrame + powersFrame) p ∨ InRange out 384 p)
       (fun _ ↦ False) m m' ∧ σ'.live = σ.live
 
-/-- **`mu_at`'s contract**: it returns as `MuAtPost`, or stops. -/
+/-- **`mu_at`'s contract**: it returns as `MuAtPost`, or stops on an allocation failure. -/
 def MuAtSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ s, SpecOrStop (Kraken.Labels.label! muAtLabel) (MuAtPre rt S σ s) (MuAtPost rt S σ s)
+  ∀ σ s, Shim.SpecOrAlloc (Kraken.Labels.label! muAtLabel) (MuAtPre rt S σ s) (MuAtPost rt S σ s)
 
 /-- **What is to be proved of `mu_at`**: placed, with `powers` placed, the runtime's contracts give
 its own. -/
 def MuAtCorrect : Prop :=
   ∀ [Host] {k : Nat} (_hPlaced : Placed ProverX64V3Clmul.KeccakGkr.ProtocolMuAt.code k)
-    {kp : Nat} (_hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (_hdk : DfKept) (rt : Runtime)
+    {kp : Nat} (_hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (rt : Runtime)
     (S : Nat) (_hmal : MallocSpec rt S) (_hcpy : MemcpySpec rt S) (_hfree : FreeSpec rt S), MuAtSpec rt S
 
 end

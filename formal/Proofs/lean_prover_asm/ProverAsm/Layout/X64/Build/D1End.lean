@@ -79,7 +79,7 @@ theorem AtOpen.buf_ne (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) (
   exact absurd h0 (Nat.lt_irrefl _)
 
 /-- `d1_run`'s second part from the entry `mE` that holds the frame: from the wait's end. -/
-theorem rel_core (hp : Placed code k) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ S) (hT : 2 ≤ T) {mE : MachineData}
+theorem rel_core (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ S) (hT : 2 ≤ T) {mE : MachineData}
     (E : EntryOk rt₀ (S + 2880) σ T pool wp cell sc a.taken (addrOf gPowersVtableLabel) mE)
     (ed : mE.dmem = m0.dmem) (hSF : S ≤ (rspOf m0).toNat) (hF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64)
     (hsc : ∀ q, scratchRet mE (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat + 2888)
@@ -474,7 +474,7 @@ theorem gpc_noWrap (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc prov
   exact hp.1.1
 
 /-- **`g_powers`' dispatch, whole**: from the store that opens it (259) to the end of the locks' release (339). -/
-theorem d1_run (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+theorem d1_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :

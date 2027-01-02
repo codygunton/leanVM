@@ -226,7 +226,7 @@ theorem seg0 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun st₁ => RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ)
-        (jWr D True y.W c m0 γ) st₁ (SegPost D True A y.W Q n (Bd k D y Rest) c m0 0 γ st fun _ => False)) st := by
+        (jWr D True y.W c m0 γ) D.stop st₁ (SegPost D True A y.W Q n (Bd k D y Rest) c m0 0 γ st fun _ => False)) st := by
   obtain ⟨r, a⟩ := hb
   obtain ⟨d, hd⟩ := a.data
   have hO := h.ok

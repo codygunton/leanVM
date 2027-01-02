@@ -122,12 +122,13 @@ theorem wake_succ {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off)
           m'.df = false) (view t.st S.mem).data x.1)
         (.inl ⟨hl, (hiff _).2 ⟨hW.1, hW.2.1, hW.2.2.1, hW.2.2.2.1, hW.2.2.2.2.1, hW.2.2.2.2.2.1,
           hW.2.2.2.2.2.2.1, fun g' st' hr es hes ↦
-            ⟨hes, hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.2.1⟩⟩⟩)
+            ⟨hes, hr.1, hr.2.1, hr.2.2.1, ⟨hr.2.2.2.1.1, fun q hq ↦ hr.2.2.2.1.2 q fun h ↦ hq (.inr h)⟩,
+              hr.2.2.2.2.2.1⟩⟩⟩)
     · exact absurd (hpc ▸ hsys) hnl
   cases h with
   | exec ht' _ _ _ _ hnd _ _ =>
     rw [ht] at ht'; cases ht'
-    exact absurd (.inr hpc) hnd
+    exact absurd (.inr ⟨hpc, BitVec.eq_of_toNat_eq hargs.1⟩) hnd
   | execD ht' _ _ _ hb _ hm hvw =>
     rw [ht] at ht'; cases ht'
     obtain ⟨hes, hret⟩ := core hb hm
@@ -147,7 +148,7 @@ theorem wake_succ {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off)
       · have : (reg t.st.data .rdx).toNat = 137 := by rw [h137]; rfl
         exact absurd (this.symm.trans h129) (by decide)
     · exact absurd hw (by simp)
-  | wake _ ht' _ hb _ hm hvw _ _ =>
+  | wake _ _ ht' _ hb _ hm hvw _ _ =>
     rw [ht] at ht'; cases ht'
     obtain ⟨hes, hret⟩ := core hb hm
     refine ⟨hb, _, _, _, by simp, hb, ?_, hes, hret⟩

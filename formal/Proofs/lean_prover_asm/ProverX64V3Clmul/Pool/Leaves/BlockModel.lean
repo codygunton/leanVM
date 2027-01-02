@@ -66,10 +66,10 @@ def lv2B : Levels :=
       writeAt ((stB y t ci j).1.fours (blkOf y t j).side) (posB y t ci j / 4) (f4B y t ci j)
       else (stB y t ci j).1.fours s }
 
-/-- **The output's bytes during a copy**: those of the levels `lv` over `d0`, but the `n` bytes
+/-- **The output's bytes `O` during a copy**: those of the levels `lv` over `d0`, but the `n` bytes
 at `dst`, which hold the `n` bytes at `src`. -/
-def LvCopy (y : LeavesJob) (d0 : DataMem) (lv : Levels) (dst src : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
-  (∀ p, y.Out p → ¬ InRange dst n p → d.get? p = (lvWrite y.bases lv d0).get? p) ∧
+def LvCopy (y : LeavesJob) (O : BitVec 64 → Prop) (d0 : DataMem) (lv : Levels) (dst src : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
+  (∀ p, O p → ¬ InRange dst n p → d.get? p = (lvWrite y.bases lv d0).get? p) ∧
     ∀ i < n, d.get? (dst + BitVec.ofNat 64 i) = d.get? (src + BitVec.ofNat 64 i)
 
 end
@@ -364,9 +364,9 @@ theorem lvAt_of_copy {y : LeavesJob} (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases
     (hsz : ∀ l < 3, ∀ s < 3, (lv.get l s).size = y.levelLen l s)
     (hother : ∀ l' < 3, ∀ s' < 3, (l', s') ≠ (l, s) → lv'.get l' s' = lv.get l' s')
     (hset : lv'.get l s = writeAt (lv.get l s) pos src) (hpos : pos + src.size ≤ y.levelLen l s)
-    (hw : Written src src.size) {d0 d : DataMem} {a : BitVec 64}
-    (hc : LvCopy y d0 lv (y.bases l s + BitVec.ofNat 64 (24 * pos)) a (24 * src.size) d)
-    (hsl : SlotsAt d a src) : LvAt y d0 lv' d :=
+    (hw : Written src src.size) {O : BitVec 64 → Prop} {d0 d : DataMem} {a : BitVec 64}
+    (hc : LvCopy y O d0 lv (y.bases l s + BitVec.ofNat 64 (24 * pos)) a (24 * src.size) d)
+    (hsl : SlotsAt d a src) : LvAt y O d0 lv' d :=
   lvAt_copy hf hap hl hs hsz hother hset hpos hw hc.1 fun q hq v hv r hr ↦ by
     have hnw := hsl.1
     unfold NoWrap at hnw
