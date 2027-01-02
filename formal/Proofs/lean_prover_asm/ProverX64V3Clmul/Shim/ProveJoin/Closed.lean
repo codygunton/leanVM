@@ -185,8 +185,8 @@ private theorem placement_mask (L : ProvePlacement p) : @ProvePlacement (H.mask 
   all_goals rwa [mask_inst]
 
 private theorem proper_mask (hl : AllPlaced) (C : ProperProve p K σ a m) : @ProperProve (exitHost [retOf m]) p K σ a m := by
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16⟩ := C
-  exact @ProperProve.mk (exitHost [retOf m]) p K σ a m a1 a2 a3 a4 a5 a6 a7 a8 a9 (ProverX64V3Clmul.Shim.ExecuteJoin.offCode_mask hl a10) (by rwa [mask_inst]) a12 a13 a14 a15 a16
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15⟩ := C
+  exact @ProperProve.mk (exitHost [retOf m]) p K σ a m a1 a2 a3 a4 a5 a6 a7 a8 (ProverX64V3Clmul.Shim.ExecuteJoin.offCode_mask hl a9) (by rwa [mask_inst]) a11 a12 a13 a14 a15
 
 end
 

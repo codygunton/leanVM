@@ -662,7 +662,7 @@ theorem callerInput_of (h : (laterParts R s D).all (·.2 ()) = true) : CallerInp
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hst⟩, -⟩, -⟩, hso⟩, -⟩, -⟩, -⟩, -⟩, hsg⟩ := h5
   refine
     { input := ?_, output := ?_, align := by rw [show (laterCtx rs (laterOwn s D) R s rt k).m0 = s.data from rfl, Stop.rsp_data]; exact h3, df := df_of h4, stack := stack_of hst
-      stackOwn := fun p hp ho ↦ ?_, stackGot := fun l hl i hi hp ↦ ?_, areas := fun p hp ↦ ?_, out := fun p hp ↦ ?_, buf := fun p hp ↦ ?_, outWrap := ?_, empty := fun h ↦ absurd h hcap
+      stackOwn := fun p hp ho ↦ ?_, stackGot := fun l hl i hi hp ↦ ?_, areas := fun p hp ↦ ?_, out := fun p hp ↦ ?_, buf := fun p hp ↦ ?_, outWrap := ?_
       got := fun p hp ↦ ?_, live := fun b hb ↦ ?_ }
   · show InputAt (InRegions D.regs) s.data.dmem (reg s.data .rdi) D.x
     rw [show reg s.data .rdi = s.reg .rdi from Stop.reg_data s .rdi]

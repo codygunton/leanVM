@@ -654,6 +654,13 @@ theorem scratchPre (rs : List (BitVec 64 × Nat))
       (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scW rs :=
   regionsApart_of _ _ h
 
+/-- No byte of the scratch is on the stack or the return address. -/
+theorem scratchOffStack (m : MachineData) (S : Nat)
+    (h : ∀ r ∈ scW.regions 1, ∀ r' ∈ [(rspOf m - BitVec.ofNat 64 S, S + 8)], r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+      r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) :
+    ∀ p, InRegions (scW.regions 1) p → ¬ scratchRet m S p :=
+  fun p hp hs ↦ scratchPre _ h p hp ⟨_, List.mem_singleton_self _, hs⟩
+
 theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h1 : ∀ r ∈ rs, ProverAsm.Witness.Commit.OffStackD m S r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
@@ -1179,7 +1186,7 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), jobTablesAt mO rfl (by decide), jumpsW,
     tlsIndexW _ (by decide), tlsIndexW _ (by decide), rodataSafe_of _ (by decide +kernel) openRo_mapped,
-    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, claimOnceVtableAt_dm,
+    scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel), claimOnceVtableAt_dm,
     ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸
         mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide),
       noWrap_of (by decide), by unfold scratchRet InRange; decide⟩,
@@ -1374,7 +1381,7 @@ theorem rec_taken : ra.taken mR.dmem = owned0 := by
 theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.replicate (2 ^ 16) 0) mR where
   pre := rec_pre
   jobs := ⟨regionsRo_of mR SR _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), rodataSafe_of _ (by decide +kernel) fun r hr ↦ openRo_mapped r (recRo_sub r hr),
-    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
+    scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel), jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
     ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
       by unfold scratchRet InRange; decide⟩,
     by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩

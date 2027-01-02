@@ -19,7 +19,7 @@ lanes (`wLp`) and reaches the inlined `keccak_f` (4237): `PushDone`, from which 
 (`RoundsPre`).
 
 - `lanesCap_of_held`: the `Vec<Lanes>`'s buffer, `200 · cap` bytes, is below `2^63`: when the
-  capacity is not `0` it is a live block, which the runtime keeps below `2^61` bytes
+  capacity is not `0` it is a live block, which the runtime keeps below `2^56` bytes
   (`LiveMapped`).
 - `On.lanesGrowPre`: `grow_one`'s precondition (`GrowOnePreFor 200`) at its call from the loop.
 - `push_at`: the push from its state (`LanesAt`) to 4237, the loop with the lanes pushed
@@ -42,7 +42,7 @@ variable [Host] {c : Ctx} {s : LS} {L : Nat}
 
 /-- **The `Vec<Lanes>`'s buffer is below `2^63` bytes**: when its capacity is not `0`, its block
 `(ptr, 200 · cap)` is one of the loop's blocks, live (`Held.live`), which the runtime keeps below
-`2^61` bytes (`LiveMapped`). -/
+`2^56` bytes (`LiveMapped`). -/
 theorem lanesCap_of_held {d d' : DataMem} (H : Held c s d) (hlm : LiveMapped s.σ d') :
     lanesBytes * s.hk.cap.toNat < 2 ^ 63 := by
   by_cases h0 : s.hk.cap = 0

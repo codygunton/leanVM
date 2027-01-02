@@ -351,7 +351,7 @@ theorem balance_pre_two (hS : S ≤ 0x100000) : BalancePre rt S σ 2 pE wE cellW
   · exact hro
   · exact H.rodata rfl low
   · exact scratchPre (σ := σ) hT fun r hr ↦ (A.kinds r hr).imp_right (Or.imp_right (hst r))
-  · exact scratch_off hT hs
+  · exact fun _ h ↦ hs.scratch hF hT h
   · exact hsh
   · exact H.index hF oodIndex_mem.1
   · exact H.index hF oodIndex_mem.2
