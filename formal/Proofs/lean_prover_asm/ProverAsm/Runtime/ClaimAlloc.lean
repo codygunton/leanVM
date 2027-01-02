@@ -190,8 +190,17 @@ structure ClaimBytes [Kraken.Labels] (D : Disp) (J : BitVec 64 → Prop) (R W : 
   got : ∀ q, HeapGot q → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
     ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
 
+/-- `SlotUse.stay` for slots whose own bytes tell their blocks. -/
+theorem Slots.stays {K : Slots} (h : ∀ w d d', (∀ q, K.V w q → d'.get? q = d.get? q) → K.H w d' = K.H w d) (w : Nat) (d₀ d d' : DataMem)
+    (h1 : ∀ b ∈ K.H w d₀, b ∈ K.H w d) (h2 : ∀ q, K.V w q ∨ InWords (K.H w d₀) q → d'.get? q = d.get? q) : ∀ b ∈ K.H w d₀, b ∈ K.H w d' :=
+  fun b hb ↦ h w d d' (fun q hq ↦ h2 q (.inl hq)) ▸ h1 b hb
+
 /-- **What such a job shows of its slots** `K`, `e` the memory at the dispatch's start (`SlotJob`'s fields that do not speak of the machine): a
-worker's slot is among the bytes that its claims write. -/
+worker's slot is among the bytes that its claims write.
+
+- `blocks`: the slot's blocks are read from its own bytes and from these blocks (a block may hold the address of another);
+- `stay`: a memory that agrees with `d` on the slot and on the blocks that it held in `d₀` still has these blocks in the slot. Where the slot's own
+  bytes tell its blocks, this is `Slots.stays`. -/
 structure SlotUse (T n : Nat) (J : BitVec 64 → Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (e : DataMem) : Prop where
   apart : ∀ c c', ClaimOf T n c → ClaimOf T n c' → RangesApart c c' → ∀ q, W c q → W c' q ∨ R c' q → c.worker = c'.worker ∧ K.V c.worker q
@@ -200,7 +209,9 @@ structure SlotUse (T n : Nat) (J : BitVec 64 → Prop) (K : Slots) (R W : Claim 
   slot : ∀ w q, w < T → K.V w q → J q
   frame : ∀ c bs d d', ClaimOf T n c → Q c bs d →
     (∀ q, (R c q ∨ W c q) ∧ ¬ K.V c.worker q ∨ (∃ b ∈ bs, b ∉ K.H c.worker d ∧ InRange b.1 b.2 q) → d'.get? q = d.get? q) → Q c bs d'
-  blocks : ∀ w d d', (∀ q, K.V w q → d'.get? q = d.get? q) → K.H w d' = K.H w d
+  blocks : ∀ w d d', (∀ q, K.V w q ∨ InWords (K.H w d) q → d'.get? q = d.get? q) → K.H w d' = K.H w d
+  stay : ∀ w d₀ d d', (∀ b ∈ K.H w d₀, b ∈ K.H w d) → (∀ q, K.V w q ∨ InWords (K.H w d₀) q → d'.get? q = d.get? q) → ∀ b ∈ K.H w d₀, b ∈ K.H w d' := by
+    exact Slots.stays fun _ _ _ _ ↦ rfl
   keep : ∀ w ks d d', K.I w ks d → (∀ q, K.V w q ∨ InWords (K.H w d) q → d'.get? q = d.get? q) → K.I w ks d'
   init : ∀ w < T, K.H w e = [] ∧ K.I w [] e
 
@@ -819,10 +830,10 @@ theorem live_one {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : BitVe
     fun h ↦ Or.symm h)).1 b' ((List.mem_erase_of_ne hne.symm).2 hb')
 
 omit [Host] in
-/-- The slot's bytes are among those that a claim writes, so its blocks are the same in two memories that agree on these. -/
+/-- The slot's bytes are among those that a claim writes, so its blocks are as at the claim's entry in a memory that agrees on these. -/
 theorem SlotUse.held {e : DataMem} (hK : SlotUse D.T D.job.tasks J K R W Q e) {c : Claim} (hc : ClaimOf D.T D.job.tasks c) {m0 : MachineData}
-    {d d' : DataMem} (h : ∀ q, K.Wr W m0 c q → d'.get? q = d.get? q) : K.H c.worker d' = K.H c.worker d :=
-  hK.blocks _ _ _ fun q hq ↦ h q (.inl (hK.sub c q hc hq))
+    {d' : DataMem} (h : ∀ q, K.Wr W m0 c q → d'.get? q = m0.dmem.get? q) : K.H c.worker d' = K.H c.worker m0.dmem :=
+  hK.blocks _ _ _ fun q hq ↦ h q (hq.imp_left (hK.sub c q hc))
 
 /-- **A job of such claims is a `SlotJob`** of `N c + 1` segments. -/
 theorem ClaimRunSlots.slotJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W)
@@ -846,12 +857,12 @@ theorem ClaimRunSlots.slotJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W)
   keep w ks d d' h he := by
     refine ⟨hK.keep w ks d d' h.1 he, ?_⟩
     show ∀ b ∈ K.H w d', _
-    rw [hK.blocks w d d' fun q hq ↦ he q (.inl hq)]
+    rw [hK.blocks w d d' he]
     exact h.2
   init w hw := by
     obtain ⟨h1, h2⟩ := hK.init w hw
     have hV : ∀ q, K.V w q → D.mem.get? q = D.m.dmem.get? q := fun q hq ↦ (hJ.job q (hK.slot w q hw hq)).1
-    have hH : K.H w D.mem = [] := (hK.blocks w _ _ hV).trans h1
+    have hH : K.H w D.mem = [] := (hK.blocks w _ _ fun q hq ↦ hq.elim (hV q) fun ⟨b, hb, _⟩ ↦ (nomatch (h1 ▸ hb : b ∈ []))).trans h1
     refine ⟨hH, ⟨hK.keep w _ _ _ h2 fun q hq ↦ hq.elim (hV q) fun ⟨b, hb, _⟩ ↦ (nomatch (h1 ▸ hb : b ∈ [])), ?_⟩⟩
     show ∀ b ∈ K.H w D.mem, _
     rw [hH]
@@ -890,8 +901,7 @@ theorem ClaimRunSlots.slotJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W)
       · exact hag q (.inr (.inr (.inr (.inr ⟨b, ht ▸ List.mem_append_left _ hb, hq⟩))))
     · refine .inr (.inr ⟨h1, h2, h3, h4, h5, h6, ?_⟩)
       show ∀ b ∈ K.H c.worker m0.dmem, b ∈ K.H c.worker M'
-      rw [hK.held (m0 := m0) (d := st.data.dmem) hco fun q hq ↦ hag' q (.inr (.inr hq))]
-      exact h7
+      exact hK.stay _ _ _ _ h7 fun q hq ↦ hag' q (.inr (.inr (hq.imp_left (hK.sub c q hco))))
   walk c m0 i γ st hco hi hb hg _ hpl hsrc _ _ htok hhs hhole := by
     obtain ⟨hstk, hcp, hnum, hout, ⟨ks, hks, hplace⟩, bs, line, hh, hbd⟩ := hb
     have hw := hco.2.2
@@ -1039,7 +1049,7 @@ theorem ClaimRunAlloc.localJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W
       fun _ h ↦ (nomatch h)⟩
   · exact ⟨fun c c' h h' ha q hq hq' ↦ (hq'.elim (hap c c' h h' ha q hq).1 (hap c c' h h' ha q hq).2).elim, fun _ _ _ _ _ _ h ↦ h.elim,
       fun _ _ _ h ↦ h.elim, fun _ _ _ h ↦ h.elim, fun c bs d d' _ h he ↦ ⟨h.1, fun q hq ↦ (he q (.inl ⟨.inr hq, id⟩)).trans (h.2 q hq)⟩,
-      fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ _ ↦ trivial, fun _ _ ↦ ⟨rfl, trivial⟩⟩
+      fun _ _ _ _ ↦ rfl, Slots.stays fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ _ ↦ trivial, fun _ _ ↦ ⟨rfl, trivial⟩⟩
 
 end
 

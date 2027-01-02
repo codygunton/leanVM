@@ -119,7 +119,7 @@ theorem word_acc (sb : SkipBlock) {p k : Nat} (hp : p < 130) (hk : k < 4) (s : F
   rw [h1, h2, h3]
 
 section
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 /-- **One `run_group`**: from the prologue of group `half` at the model's sums, `b124` at
 `run_group`'s sums on the model. -/
@@ -128,14 +128,17 @@ theorem group_step (hp : Placed code k) {m0 : MachineData} {F box blk : BitVec 6
     (hin : StageIn m0 F box blk wb sb block) {r zs half : Nat} (hh : half < 2)
     (htend : tendOk half = true) {Mdl : SkipBlock}
     (hpk : ∀ x < 5, ∀ q < 32, ∀ s < 4, Mdl.packs x q s = staged embedR block r zs x q s)
-    (st : MachineState) (h : At90 k m0 F box sb.weights embedR block r zs half Mdl.acc st) :
-    Eventually (step1 Host.exe) (At124 k m0 F box sb.weights embedR block r zs half
+    (st : MachineState) (h : At90 k m0 F box sb.weights embedR block r zs half Mdl.acc st)
+    (hC : ∀ p, InRange F 6304 p ∨ InRange box 30112 p → C.Rd p ∧ C.Wr p)
+    (hCr : ∀ p, (∃ c < 3, InRange (wb c) 12800 p) ∨ InRange blk 102400 p ∨ SkipConstFp p → C.Rd p) :
+    Eventually C.tr (At124 k m0 F box sb.weights embedR block r zs half
       (Mdl.runGroup half (wload sb.weights r zs)).acc) st := by
   set G := geoOf F box blk wb with hGdef
   have hG : GeoOk G st.data.dmem := geoOk_of hin h.kept.1 h.kept.2.1
   set V := Vlay st.data.dmem G (reg st.data .rax) with hV
   have hA : AtCut lay (T90 half) V st.data := atCut_T90 hG h.rsp h.r15 h.r14 h.r10 h.base
-  refine (runGroup_model hp hh st hG.jtAt h.pc hA).mono fun st' ⟨hpc', hA', hk', hw'⟩ ↦ ?_
+  refine (runGroup_model hp hh st hG.jtAt h.pc hA (lay_rgIn h.rsp h.r15 hC fun p h ↦ hCr p (.inr (.inr (.inr
+    (h.elim (fun h ↦ ⟨0, by decide, h⟩) fun h ↦ ⟨1, by decide, h⟩)))))).monoR fun st' ⟨hpc', hA', hk', hw'⟩ ↦ ?_
   obtain ⟨hrsp', hr15'⟩ := lay_at_regs hk'.1
   have hF : reg st'.data .rsp = F := hrsp'.trans h.rsp
   have hbox : reg st'.data .r15 = box := hr15'.trans h.r15

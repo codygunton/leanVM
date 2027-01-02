@@ -53,7 +53,7 @@ structure SlotIn (E : SkipEnv) (T w stop : Nat) (F : BitVec 64) (d : DataMem) : 
 end
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 theorem b3_at (hp : Placed code k) : b3.IsInfixAt Host.prog (k + b3Offset) :=
   b3_in_code.trans hp.1 (by decide)
@@ -117,8 +117,8 @@ memory and the direction flag unchanged. -/
 theorem claim_test (hp : Placed code k) {F : BitVec 64} {stop : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
-    (hstop : WordAt st.data.dmem (F + 248#64) 8 stop) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧
+    (hstop : WordAt st.data.dmem (F + 248#64) 8 stop) (hCF : ∀ p, InRange (F - 8#64) 33896 p → C.Rd p ∧ C.Wr p) :
+    Eventually C.tr (fun st' ↦ st'.data.dmem = st.data.dmem ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       st'.pc = (if (reg st.data .rdi).toNat < stop then Host.addrOf (k + b43Offset)
         else Host.addrOf (k + b135Offset))) st := by
@@ -139,7 +139,8 @@ theorem claim_test (hp : Placed code k) {F : BitVec 64} {stop : Nat} {st : Machi
   have hlt : (reg st.data .rdi).ult (BitVec.ofNat 64 stop) = decide ((reg st.data .rdi).toNat < stop) := by
     rw [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hstop64]
   obtain ⟨hx5, hmem5, hk5⟩ := q5_out
-  refine exec_at (b5_at hp) q5.run hwf5 (fun _ h ↦ by rw [hx5] at h; cases h) hpc hm5
+  refine exec_atCF (b5_at hp) q5.run hwf5 (fun _ h ↦ by rw [hx5] at h; cases h)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc hm5
     fun st3 hm3 hpc3 ↦ ?_
   rw [hx5] at hpc3
   have hreg3 := fS_keep rfl hrsp hm3 fun r ↦ hk5 r (mem_allRegs r)
@@ -169,7 +170,8 @@ theorem claim_test (hp : Placed code k) {F : BitVec 64} {stop : Nat} {st : Machi
       rw [show BitVec.ofInt 64 8 = 8#64 from hz 8, BitVec.sub_add_cancel]
       exact hrsp3
     obtain ⟨hx6, hmem6, hk6⟩ := q6_out
-    refine exec_at (b6_at hp) q6.run hwf6 (fun _ h ↦ by rw [hx6] at h; cases h) hpc3 hm6
+    refine exec_atCF (b6_at hp) q6.run hwf6 (fun _ h ↦ by rw [hx6] at h; cases h)
+      (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc3 hm6
       fun st4 hm4 hpc4 ↦ ?_
     rw [hx6] at hpc4
     have hreg4 := fS_keep rfl hrsp3 hm4 fun r ↦ hk6 r (mem_allRegs r)
@@ -186,8 +188,10 @@ theorem slot_run (hp : Placed code k) {E : SkipEnv} {T w stop : Nat} {F : BitVec
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hin : SlotIn E T w stop F st.data.dmem) (hrsp : rspOf st.data = F)
     (hrbx : reg st.data .rbx = E.view) (hr15 : reg st.data .r15 = E.env)
-    (hrax : reg st.data .rax + (Kraken.label! dtpoffL).toBitVec = E.cell) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ rspOf st'.data = F ∧
+    (hrax : reg st.data .rax + (Kraken.label! dtpoffL).toBitVec = E.cell)
+    (hCF : ∀ p, InRange (F - 8#64) 33896 p → C.Rd p ∧ C.Wr p)
+    (hCr : ∀ p, InRange E.view 24 p ∨ InRange E.env 16 p ∨ InRange E.run 24 p ∨ InRange E.cell 8 p ∨ InRange (slotAddr E w) 32 p → C.Rd p) :
+    Eventually C.tr (fun st' ↦ st'.data.dmem = st.data.dmem ∧ rspOf st'.data = F ∧
       reg st'.data .rbx = E.view ∧ reg st'.data .r15 = E.env ∧
       reg st'.data .r14 = reg st.data .r14 ∧ reg st'.data .rdi = reg st.data .r14 ∧
       reg st'.data .r12 = slotAddr E w ∧ reg st'.data .r13 = E.fold ∧ reg st'.data .rcx = E.run ∧
@@ -238,7 +242,9 @@ theorem slot_run (hp : Placed code k) {E : SkipEnv} {T w stop : Nat} {F : BitVec
   have hl3w : env3.load 2 0 8 = BitVec.ofNat 64 w :=
     load_of_word rfl (by rw [BitVec.add_zero]; exact hin.cell)
   obtain ⟨hx3, hmem3, hrax3, hrbx3, hrsp3, hk3⟩ := q3_out
-  refine exec_at_ro (b3_at hp) q3.run hwf3 (fun _ h ↦ by rw [hx3] at h; cases h) hpc hm3
+  refine exec_atC (b3_at hp) q3.run hwf3 (fun _ h ↦ by rw [hx3] at h; cases h)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all (fun p h ↦ hCr p (.inl h)) (Nat.le_refl _) (by decide), .inl (by simp [env3])⟩, ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inr (.inl h))))) (Nat.le_refl _) (by decide), .inl (by simp [env3])⟩, trivial⟩) hpc hm3
     fun st1 hm1 hpc1 ↦ ?_
   rw [hx3] at hpc1
   have hw64 : w % 2 ^ 64 = w := Nat.mod_eq_of_lt (by omega)
@@ -323,7 +329,12 @@ theorem slot_run (hp : Placed code k) {E : SkipEnv} {T w stop : Nat} {F : BitVec
     · show slotA.eval env4 = slotAddr E w + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero, hslotA]
   obtain ⟨hx4, hmem4, hrcx4, hrdi4, hr124, hr134, hrbx4, hrsp4, hr154, hk4⟩ := q4_out
-  refine exec_at_ro (b4_at hp) q4.run hwf4 (fun _ h ↦ by rw [hx4] at h; cases h) hpc1 hm4
+  refine exec_atC (b4_at hp) q4.run hwf4 (fun _ h ↦ by rw [hx4] at h; cases h)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all (fun p h ↦ hCr p (.inl h)) (Nat.le_refl _) (by decide), .inl (by simp [env4])⟩,
+      ⟨wr_all (fun p h ↦ hCr p (.inr (.inl h))) (Nat.le_refl _) (by decide), .inl (by simp [env4])⟩,
+      ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inl h)))) (Nat.le_refl _) (by decide), .inl (by simp [env4])⟩,
+      ⟨wr_all (fun p h ↦ hCr p (.inr (.inr (.inr (.inr h))))) (Nat.le_refl _) (by decide), .inl (by simp [env4])⟩, trivial⟩) hpc1 hm4
     fun st2 hm2 hpc2 ↦ ?_
   rw [hx4] at hpc2
   have hd2 : st2.data.dmem = st.data.dmem := (hm2.dmem_eq_ro hwf4 hmem4).trans hd1
@@ -379,7 +390,7 @@ theorem slot_run (hp : Placed code k) {E : SkipEnv} {T w stop : Nat} {F : BitVec
       simp only [SBool.eval, CmpOp.apply, Sym.eval, hcap]
       simpa [SlotFull] using hfull
     refine (claim_test (stop := stop) hp hpc2 hrsp2 (by rw [hd2]; exact hin.frM) hin.frN
-      (by rw [hd2]; exact hin.stop)).mono fun st3 ⟨hd3, hreg3, hdf3, hpc3⟩ ↦
+      (by rw [hd2]; exact hin.stop) hCF).monoR fun st3 ⟨hd3, hreg3, hdf3, hpc3⟩ ↦
         ⟨hd3.trans hd2, (hreg3 .rsp).trans hrsp2, (hreg3 .rbx).trans hrbx2, (hreg3 .r15).trans hr152,
           (hreg3 .r14).trans (hreg2 .r14 (by simp)), (hreg3 .rdi).trans hrdi2,
           (hreg3 .r12).trans hr122, (hreg3 .r13).trans hr132, (hreg3 .rcx).trans hrcx2,

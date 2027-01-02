@@ -99,6 +99,20 @@ def StageSpec [Host] (k : Nat) : Prop :=
       ∀ p, ¬ InRange box 30016 p → ¬ (InRange (F - 8#64) 33896 p ∧ ¬ StageKeep F p) →
         st'.data.dmem.get? p = st.data.dmem.get? p) st
 
+/-- **`StageSpec` under the run `C`**, which may write the first `6304` bytes of the frame and the box, and reads these, the weights, the block and the constants. -/
+def StageSpecW [Host] (C : Conf) (k : Nat) : Prop :=
+  ∀ (st : MachineState) (F box blk : BitVec 64) (wb : ℕ → BitVec 64) (sb : SkipBlock)
+    (block : ℕ → BitVec 64), st.pc = Host.addrOf (k + b51Offset) →
+    StageIn st.data F box blk wb sb block →
+    (∀ p, InRange F 6304 p ∨ InRange box 30112 p → C.Rd p ∧ C.Wr p) →
+    (∀ p, (∃ c < 3, InRange (wb c) 12800 p) ∨ InRange blk 102400 p ∨ SkipConstFp p → C.Rd p) →
+    Eventually C.tr (fun st' ↦
+      st'.pc = Host.addrOf (k + b127Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
+      reg st'.data .rbp = reg st.data .rbp ∧ st'.data.df = false ∧
+      AccAt st'.data.dmem box (sb.run embedR block) ∧ Kept st.data.dmem st'.data.dmem ∧
+      ∀ p, ¬ InRange box 30016 p → ¬ (InRange (F - 8#64) 33896 p ∧ ¬ StageKeep F p) →
+        st'.data.dmem.get? p = st.data.dmem.get? p) st
+
 end
 
 end ProverX64V3Clmul.KeccakGkr.Skip

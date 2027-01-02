@@ -52,7 +52,7 @@ theorem blockOk_fin (half : Nat) (hh : half < 2) : blockOk half (Tfin half) = tr
   simp [xeq_refl]
 
 section
-variable [Host] {V : Nat → BitVec 64} {half k : Nat} {m m' : MachineData}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {half k : Nat} {m m' : MachineData}
 
 /-- The jumps' targets do not depend on the block's words. -/
 theorem JtOk.re (hJ : JtOk V) {env : Env} : JtOk (reV half env V) := fun t ht j hj e he ↦ by
@@ -99,20 +99,21 @@ end
 public section
 
 section
-variable [Host] {V : Nat → BitVec 64} {half k : Nat}
+variable [Host] {C : Conf} {V : Nat → BitVec 64} {half k : Nat}
 
 /-- **`run_group`'s machine run**: from `b90` at `T90 half` to `b124` at a template with the words of `Tend half`, whose block is the model's; the
 regions where they were and the memory outside them kept. -/
 theorem runGroup_run (hp : Placed code k) (hh : half < 2) (hJ : JtOk V) (st : MachineState)
-    (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 half) V st.data) :
+    (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 half) V st.data) (hC : RgIn C.Rd C.Wr lay V st.data) :
     ∃ T, blockOk half T = true ∧ (∀ w ∈ (Tend half).words, w ∈ T.words) ∧
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
+      Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
         AtCut lay T V st'.data ∧ Keeps lay V st.data st'.data) st := by
   refine ⟨Tfin half, blockOk_fin half hh, fun w hw ↦ List.mem_append_left _ hw, ?_⟩
-  refine (head_run hp hh st hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
-  refine (cof_step hp hh st1 hpc1 hA1).bind fun st2 ⟨hpc2, hA2, hk2⟩ ↦ ?_
-  refine (first_run hp hh hJ st2 hpc2 hA2).bind fun st3 ⟨hpc3, hA3, hk3⟩ ↦ ?_
-  refine (second_run hp hh (hJ.re (half := half) (env := lay.env st3.data V)) 35 (Nat.le_refl _) st3 hpc3 (rebase hh hA3)).mono fun st4 ⟨hpc4, hA4, hk4⟩ ↦ ?_
+  refine (head_run hp hh st hpc hA hC).bindR fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_
+  refine (cof_step hp hh st1 hpc1 hA1 (hC.keeps hk1)).bindR fun st2 ⟨hpc2, hA2, hk2⟩ ↦ ?_
+  refine (first_run hp hh hJ st2 hpc2 hA2 ((hC.keeps hk1).keeps hk2)).bindR fun st3 ⟨hpc3, hA3, hk3⟩ ↦ ?_
+  refine (second_run hp hh (hJ.re (half := half) (env := lay.env st3.data V)) 35 (Nat.le_refl _) st3 hpc3 (rebase hh hA3)
+    (((hC.keeps hk1).keeps hk2).keeps hk3)).monoR fun st4 ⟨hpc4, hA4, hk4⟩ ↦ ?_
   have hk4 : Keeps lay V st3.data st4.data := hk4
   exact ⟨hpc4, at_Tfin hh hk4.1 hA3 hA4, ((hk1.trans hk2).trans hk3).trans hk4⟩
 

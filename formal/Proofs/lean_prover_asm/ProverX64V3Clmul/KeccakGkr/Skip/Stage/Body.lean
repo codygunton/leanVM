@@ -237,7 +237,7 @@ theorem bodyT_regs (r zs x c p : ℕ) : ∀ q ∈ (bodyT r zs x c p).regs, (body
 /-! ## The body -/
 
 section
-variable [Host] {V : ℕ → BitVec 64} {k0 : ℕ}
+variable [Host] {C : Conf} {V : ℕ → BitVec 64} {k0 : ℕ}
 
 theorem Keeps.setV {V V' : ℕ → BitVec 64} {m m' : MachineData} (hag : ∀ i < 30000, V' i = V i) (h : Keeps slay V' m m') : Keeps slay V m m' := by
   have e : slay.at m V' = slay.at m V := slay_at_low hag
@@ -274,8 +274,9 @@ theorem loads_ok {block : ℕ → BitVec 64} {p : ℕ} (hp : p < 1600) {mA mB : 
 theorem fill_ok (hp : Placed code k0) {r zs x s p : ℕ} (hx5 : x < 5) (hs4 : s < 4) (hemb : EmbedOk) (hstore : storeB x s = true) {block : ℕ → BitVec 64} {W : List Write}
     (hW : ∀ w ∈ W, lowB w.v = true ∧ carryB (wrS x s) w = true) (hV : ∀ q < 32, V (packVar x q s) = (embedR (words block p) q).setWidth 64)
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (k0 + 402)) (hA1 : AtCut slay ⟨(bodyT r zs x s p).regs ++ [], bodyW r zs x ++ W, []⟩ V st1.data)
-    (hvec : ∀ q ∈ embedT.vregs, VecOk (slay.env st1.data (bodyV V (words block p))) q.2 (st1.data.zmms.get512 q.1)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
+    (hvec : ∀ q ∈ embedT.vregs, VecOk (slay.env st1.data (bodyV V (words block p))) q.2 (st1.data.zmms.get512 q.1))
+    (hC : RgIn C.Rd C.Wr slay V st1.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
       AtCut slay ⟨(bodyT r zs x (s + 1) p).regs, bodyW r zs x ++ (embWords x s ++ W), []⟩ V st'.data ∧ Keeps slay V st1.data st'.data) st1 := by
   obtain ⟨hemb, hval⟩ := hemb
   let w := words block p
@@ -294,9 +295,9 @@ theorem fill_ok (hp : Placed code k0) {r zs x s p : ℕ} (hx5 : x < 5) (hs4 : s 
     (fun u hu ↦ List.mem_append_left _ (maskC_sub u hu)) fun q hq ↦ hB1.2.vregs _ _ (by
       simp only [embedT, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl <;> rfl)
-  refine (carry_ok hp hemb hpc1 hN2 (W := bodyW r zs x ++ W) (R := slotR x s ++ restR r zs p) (AtCut.bytes hB1 (fun _ h ↦ h) fun u hu ↦
+  refine (carry_ok hp hemb hpc1 hN2 (RgIn.setV hC hlow) (W := bodyW r zs x ++ W) (R := slotR x s ++ restR r zs p) (AtCut.bytes hB1 (fun _ h ↦ h) fun u hu ↦
     (List.mem_append.mp hu).elim (fun h ↦ carry_nil (bodyW_ok u h).2.1) fun h ↦ carry_nil (hW u h).2) fun q hq ↦
-      ⟨?_, lowB_closed _ (hlowT q (List.mem_append_left _ (List.mem_append_right _ hq))), hR1 q (List.mem_append_left _ (List.mem_append_right _ hq))⟩).bind
+      ⟨?_, lowB_closed _ (hlowT q (List.mem_append_left _ (List.mem_append_right _ hq))), hR1 q (List.mem_append_left _ (List.mem_append_right _ hq))⟩).bindR
     fun st2 ⟨hpc2, ⟨lf2, hrun2, _, hm2⟩, hA2, hK2⟩ ↦ ?_
   · simp only [slotR, restR, rowR, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -322,9 +323,9 @@ theorem fill_ok (hp : Placed code k0) {r zs x s p : ℕ} (hx5 : x < 5) (hs4 : s 
     (fun u hu ↦ List.mem_append_right _ (List.mem_append_left _ (maskC_sub u hu))) fun q hq ↦ hB2.2.vregs _ _ (by
       simp only [storeT, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl <;> rfl)
-  refine (carry_ok hp hstore hpc2 hN3 (W := bodyW r zs x ++ W) (R := [(.rdi, .lit (8 * p))]) (AtCut.bytes hB2 (fun _ h ↦ h) fun u hu ↦
+  refine (carry_ok hp hstore hpc2 hN3 (RgIn.keeps (RgIn.setV hC hlow) hK2) (W := bodyW r zs x ++ W) (R := [(.rdi, .lit (8 * p))]) (AtCut.bytes hB2 (fun _ h ↦ h) fun u hu ↦
     (List.mem_append.mp hu).elim (fun h ↦ carry_wrS (bodyW_ok u h).2.1 (bodyW_ok u h).2.2) fun h ↦ (hW u h).2) fun q hq ↦
-      ?_).mono fun st3 ⟨hpc3, ⟨lf3, _, hP3, hm3⟩, hA3, hK3⟩ ↦ ?_
+      ?_).monoR fun st3 ⟨hpc3, ⟨lf3, _, hP3, hm3⟩, hA3, hK3⟩ ↦ ?_
   · obtain rfl := List.mem_singleton.mp hq
     exact ⟨by simp, rfl, hR2 _ (List.mem_append_right _ (List.mem_append_right _ (by simp [restR])))⟩
   simp only [Bool.and_eq_true, beq_iff_eq] at hP3
@@ -392,16 +393,16 @@ theorem body_ok (hp : Placed code k0) {r zs k : ℕ} (hr : r < 5) (hzs : zs < 16
     (hW : ∀ w ∈ W, lowB w.v = true ∧ carryB wrN w = true ∧ carryB (wrS ((k + 1) / 4) ((k + 1) % 4)) w = true)
     (hV : ∀ q < 32, V (packVar ((k + 1) / 4) q ((k + 1) % 4)) = (embedR (words block (embPos r zs (k + 1))) q).setWidth 64)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + 575)) (hB : BlockAt V block st.data)
-    (hA : AtCut slay ⟨(bodyT r zs (k / 4) (k % 4 + 1) (embPos r zs k)).regs, bodyW r zs (k / 4) ++ W, []⟩ V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
+    (hA : AtCut slay ⟨(bodyT r zs (k / 4) (k % 4 + 1) (embPos r zs k)).regs, bodyW r zs (k / 4) ++ W, []⟩ V st.data) (hC : RgIn C.Rd C.Wr slay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
       AtCut slay ⟨(bodyT r zs ((k + 1) / 4) ((k + 1) % 4 + 1) (embPos r zs (k + 1))).regs, bodyW r zs ((k + 1) / 4) ++ (embWords ((k + 1) / 4) ((k + 1) % 4) ++ W), []⟩ V st'.data ∧
       Keeps slay V st.data st'.data) st := by
   have hR0 := AtCut.regs_all hA fun q hq ↦ (bodyT_regs _ _ _ _ _ q hq).1
   have hA0 : AtCut slay (bodyT r zs (k / 4) (k % 4 + 1) (embPos r zs k)) V st.data :=
     AtCut.sub hA hR0 (fun w hw ↦ List.mem_append_left _ hw) fun p hp ↦ absurd hp List.not_mem_nil
-  refine (carry_ok hp hnext hpc hA0 (W := W) (R := []) (AtCut.bytes hA (fun w hw ↦ List.mem_append_right _ hw) fun w hw ↦ (hW w hw).2.1) fun p hp ↦ absurd hp List.not_mem_nil).bind
+  refine (carry_ok hp hnext hpc hA0 hC (W := W) (R := []) (AtCut.bytes hA (fun w hw ↦ List.mem_append_right _ hw) fun w hw ↦ (hW w hw).2.1) fun p hp ↦ absurd hp List.not_mem_nil).bindR
     fun st1 ⟨hpc1, ⟨lf1, _, hP1, hm1⟩, hA1, hK1⟩ ↦ ?_
-  exact (fill_ok hp (by omega) (by omega) hemb hstore (fun w hw ↦ ⟨(hW w hw).1, (hW w hw).2.2⟩) hV hpc1 hA1 (loads_ok (by unfold embPos; omega) hB hm1 hP1)).mono
+  exact (fill_ok hp (by omega) (by omega) hemb hstore (fun w hw ↦ ⟨(hW w hw).1, (hW w hw).2.2⟩) hV hpc1 hA1 (loads_ok (by unfold embPos; omega) hB hm1 hP1) (hC.keeps hK1)).monoR
     fun st' ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, hK1.trans h3⟩
 
 end
