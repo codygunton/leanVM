@@ -76,7 +76,7 @@ theorem rec_image_at (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thre
   have hro := read_only hF
   have hit := it_at hT
   have lt : ∀ r ∈ readOnly, ∀ q, InRange r.1 r.2 q → q.toNat < 0x5000000 := fun r h q hq ↦ by
-    have := (hro r h).1.1
+    have := (hro r h).1.2.1
     have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
     omega
   have used : ∀ {q : BitVec 64}, q.toNat < 0x40001000 → σ.own q → 0x10000000 ≤ q.toNat := fun hl ho ↦ (own_at (H.own (by omega) ho)).1.1
@@ -88,7 +88,7 @@ theorem rec_image_at (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thre
       exact List.mem_append_right _ h
   have shared : ∀ {q : BitVec 64}, DispatchReads pE wE 2 cellW (mR d).dmem q ∨ WorkerMem σ wE 2 (scW C).tbs (mR d).dmem q → Busy q := fun h ↦ H.busy hF hT h
   refine ⟨⟨fun r h ↦ ?_, fun r h hq ↦ ?_⟩, fun r h ↦ (hro r h).2.2, ?_, fun q ⟨r, h, hq⟩ ⟨r', h', hq'⟩ ↦ ?_, got_free hF fun q hq ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, ?_⟩
-  · obtain ⟨⟨h1, h2, h3⟩, h4, -⟩ := hro r h
+  · obtain ⟨⟨-, h1, h2, h3⟩, h4, -⟩ := hro r h
     exact ⟨h4, by unfold NoWrap; omega, h2, fun q hq ↦ H.some q (by have := lt r h q hq; omega), fun q hq ho ↦ by have := lt r h q hq; have := used (by omega) ho; omega,
       fun q hq hx ↦ by have := lt r h q hq; have := (hs.area hx).1; omega, fun q hq hx ↦ h3 q hq (shared hx), fun q hq hx ↦ h3 q hq (scratch_busy hT hx)⟩
   · have := lt r h _ hq
