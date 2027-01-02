@@ -161,7 +161,7 @@ theorem LRun.scratch_keep [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64
   refine ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hb (.inr (by rw [e]; rfl)), fun h ↦ hb (.inl h), fun hs ↦ (he.rsOff q (out_rs (.inr hq))).1 (he.stk_ret hs)⟩
 
 /-- A byte of a block that the run holds is one that a stretch keeps. -/
-theorem LRun.block_keep [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} (he : LEntry c)
+theorem LRun.blk_keep [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} (he : LEntry c)
     (R : LRun c lines bl sp pf pv σ m) {b : Region} (hb : b ∈ bl) {q : BitVec 64} (hq : InRange b.1 b.2 q) : Keep c σ m.dmem q := by
   have hn := R.live_off (R.blocks b hb).1 hq
   refine ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hn (.inr (by rw [e]; rfl)), fun h ↦ hn (.inl h), fun hs ↦ (R.block_off he hb hq).1 (he.stk_ret hs)⟩
@@ -172,7 +172,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {lines : Nat → BitVec 64 × 
 theorem RdHeld.keep (he : LEntry (a.call rt S m0)) (R : LRun (a.call rt S m0) lines bl sp pf pv σ m) (hsub : ∀ b ∈ P.blocks a.claim.point.length, b ∈ bl) (H : RdHeld a m0 P h x bd tw padsW m)
     {q : BitVec 64} (hq : ObjB a P h tw q) : Keep (a.call rt S m0) σ m.dmem q := by
   rcases hq with ⟨b, hb, hq⟩ | hq | hq
-  · exact R.block_keep he (hsub b hb) hq
+  · exact R.blk_keep he (hsub b hb) hq
   · refine R.scratch_keep he ⟨_, List.mem_cons_self .., ?_⟩
     obtain ⟨h1, h2⟩ := H.rows_in
     obtain ⟨h3, h4⟩ := h2 h

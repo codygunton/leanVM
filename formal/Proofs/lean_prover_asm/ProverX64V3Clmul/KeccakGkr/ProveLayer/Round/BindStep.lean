@@ -116,7 +116,7 @@ theorem bind_keep (he : LEntry (a.call rt S m0)) {m : MachineData} (R : LRun (a.
     (List.mem_append.mp hb).imp (fun h ↦ ⟨b, h, hin⟩) fun h ↦ by rw [List.mem_singleton.mp h] at hin; exact hin
   rcases hq with ⟨b, hb, hq⟩ | hq
   · have hoff := R.blOff b (hsub b hb) q hq
-    exact ⟨R.block_keep he (hsub b hb) hq, fun h ↦ (split h).elim (fun h ↦ hoff.2.2 (hpv h)) (R.apart_byte (hsub b hb) hpt (hA b hb) hq), hoff.2.1⟩
+    exact ⟨R.blk_keep he (hsub b hb) hq, fun h ↦ (split h).elim (fun h ↦ hoff.2.2 (hpv h)) (R.apart_byte (hsub b hb) hpt (hA b hb) hq), hoff.2.1⟩
   · have hr : InRegions (a.call rt S m0).rs q := out_rs (.inr hq)
     have hps := R.obj_ps he (.inr hr)
     exact ⟨R.scratch_keep he hq, fun h ↦ (split h).elim (fun h ↦ hps (.inr (hpv h))) fun h ↦ (R.block_off he hpt h).2.2 hr, fun h ↦ hps (.inl h)⟩

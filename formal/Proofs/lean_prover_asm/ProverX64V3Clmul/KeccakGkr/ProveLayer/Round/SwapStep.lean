@@ -145,7 +145,7 @@ theorem SwapCut.step (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt
     L1.sameFr (c := a.call rt S m0) rfl (by decide)
   have sub : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ restR ++ [(704, 705), (192, 208), (256, 272), (352, 360), (512, 520), (800, 808), (288, 296), (456, 464), (64, 72), (160, 168), (1408, 1416)]) →
     Same (FrB m0 R) st.data.dmem s1.data.dmem := fun h q hq ↦ S1 q (hq.mem h)
-  have hrest := H.rest.to (sub fun _ h ↦ List.mem_append_left _ h) fun q ⟨b, hb, hq⟩ ↦ (L1.keep q (H.pt.run.block_keep he hb hq)).1
+  have hrest := H.rest.to (sub fun _ h ↦ List.mem_append_left _ h) fun q ⟨b, hb, hq⟩ ↦ (L1.keep q (H.pt.run.blk_keep he hb hq)).1
   have hz := H.rest.sizes
   have scr : ∀ {q}, InRange a.table.1 (8 * a.table.2) q ∨ InRange a.pads.1 76800 q → s1.data.dmem.get? q = st.data.dmem.get? q := fun {q} hq ↦ (L1.keep q (H.pt.run.scratch_keep he (by
     rcases hq with hq | hq

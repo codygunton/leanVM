@@ -369,7 +369,7 @@ theorem rs_keep (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {q : BitVec 
   exact ⟨Option.isSome_iff_ne_none.mpr fun e ↦ hb (.inr (by rw [e]; rfl)), fun h ↦ hb (.inl h), fun hs ↦ (he.rsOff q hq).1 (he.stk_ret hs)⟩
 
 theorem KeptB.keep (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {b : Region} (hb : KeptB c bl b) {q : BitVec 64} (hq : InRange b.1 b.2 q) : Keep c σ m.dmem q :=
-  hb.elim (fun hb ↦ R.block_keep he hb hq) fun hb ↦ rs_keep he R ⟨b, hb, hq⟩
+  hb.elim (fun hb ↦ R.blk_keep he hb hq) fun hb ↦ rs_keep he R ⟨b, hb, hq⟩
 
 /-- **From the kit's state**: what it keeps, but `G` and `D`, which are off `K`. -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LSt.eff {r : Nat} {X : BitVec 64 → Prop} (L : LSt c.dc r X W m σ' m') (hX : ∀ b ∈ K, ∀ q, InRange b.1 b.2 q → X q) : Eff c K W m.dmem m'.dmem := by
