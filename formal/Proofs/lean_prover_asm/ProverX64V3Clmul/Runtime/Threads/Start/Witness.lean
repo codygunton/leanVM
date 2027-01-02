@@ -1564,7 +1564,8 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
     (lib : Int64 → Prop) (off : BitVec 64) (Th Img : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt.loose C ∧ TlsCalls rt C off ∧ ErrnoCalls rt C off ∧
       FutexCalls rt C off ∧ StartCalls rt C lib off WLib.B WLib.K ∧ AllocCalls rt glibcAlloc C off WLib.B WLib.K Img ∧
-      (∀ lib, OthersFenced lib C) ∧ OwnApart C Th ∧ MapsKept C ∧ OtherCalls rt C off WLib.B WLib.K := by
+      (∀ lib, OthersFenced lib C) ∧ OwnApart C Th ∧ MapsKept C ∧ OtherCalls rt C off WLib.B WLib.K ∧
+      (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
   have hts : Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall" := by
@@ -1581,7 +1582,7 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
     ⟨fun g p n n' ↦ g.uniq p n n', fun g _ ↦ ⟨fun p n hB i hi ↦ g.bo p n hB i hi,
       fun q hq ho ↦ (g.ohole q ho).2 (.inr hq)⟩, fun tb g st hs ↦ ?_⟩, fun _ _ _ _ _ _ ↦ rfl,
     fun g q hq ho ↦ (g.ohole q ho).2 (.inl hq), fun tb g st P h ↦ s_maps glibcAlloc rt lib off tb g st P h,
-    fun row hrow tb g st hat ↦ ?_, fun tb g st P hpc h ↦ ?_⟩
+    ⟨fun row hrow tb g st hat ↦ ?_, fun tb g st P hpc h ↦ ?_⟩, fun _ ↦ trivial, fun _ _ ↦ Iff.rfl⟩
   · funext q; simp only [sRd, WakeAt, WaitAt, OtherIn, hm, not_true_eq_false, and_false, false_and, or_self,
       ite_false, wRd, ite_true]
   · funext q; simp only [sWr, WakeAt, WaitAt, OtherIn, hm, not_true_eq_false, and_false, false_and, or_self,
@@ -1709,8 +1710,9 @@ whether the host places the stub `__tls_get_addr@PLT` is not asked here. -/
 theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart) (rt : Runtime)
     (lib : Int64 → Prop) (hT : TextOk lib) (off : BitVec 64) (Th : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C lib off ∧ (∀ lib, OthersFenced lib C) ∧
-      OwnApart C Th := by
-  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho, hmk, hoc⟩ := libCalls_all_exist hA hS hO rt lib off Th HostImage
-  exact ⟨C, ⟨WLib.B, WLib.K, ⟨hm, ht, he, hf, hs, hal, hA, hS, hmk, hoc, hO, hT⟩⟩, hfe, ho⟩
+      OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
+  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho, hmk, hoc, hok, hown⟩ :=
+    libCalls_all_exist hA hS hO rt lib off Th HostImage
+  exact ⟨C, ⟨WLib.B, WLib.K, ⟨hm, ht, he, hf, hs, hal, hA, hS, hmk, hoc, hO, hT⟩⟩, hfe, ho, hok, hown⟩
 
 end ProverAsm.Threads.Start
