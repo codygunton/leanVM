@@ -19,9 +19,9 @@ public section
 
 variable [Host] {rt : Runtime} {S : Nat}
 
-theorem CxaThreadAtexitSpec.plain (h : CxaThreadAtexitSpec rt S) (Sh : Shared) : CxaThreadAtexitSpec (plainRt rt Sh) S := fun σ m ⟨hp, h1⟩ ↦ by
+theorem CxaThreadAtexitSpec.plain (h : CxaThreadAtexitSpec rt S) (Sh : Shared) : CxaThreadAtexitSpec (plainRt rt Sh) S := fun σ m hp h1 h2 ↦ by
   obtain ⟨r, H, rfl, hr, hs, -, hst⟩ := rtPre_unview hp
-  exact (h r m ⟨hr, h1⟩).mono fun _ ⟨a, b, ⟨r', hA, hl, hh⟩, c⟩ ↦ ⟨a, b, ⟨plainView r' H,
+  exact (h r m hr h1 h2).mono fun _ ↦ .imp_left fun ⟨a, b, ⟨r', hA, hl, hh⟩, c⟩ ↦ ⟨a, b, ⟨plainView r' H,
     plain_post hs hA (fun q hq ↦ hst q (.inl hq)) (fun b hb _ ↦ hl ▸ hb) fun b hb ↦ .inl (hl ▸ hb), by simp only [view, hl], hh⟩, c⟩
 
 theorem PosixMemalignSpec.plain (h : PosixMemalignSpec rt S) (Sh : Shared) : PosixMemalignSpec (plainRt rt Sh) S :=

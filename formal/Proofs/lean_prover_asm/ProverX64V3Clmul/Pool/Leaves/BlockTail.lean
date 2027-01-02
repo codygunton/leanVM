@@ -112,14 +112,14 @@ theorem Ok.lvAt_full (hx : Ok x) {l ci j : Nat} {g : Nat → BitVec 64} {d : Mac
     (hset : lv'.get l (blkOf x.y (tk g) j).side =
       writeAt ((cLv x.y (tk g) ci j l).get l (blkOf x.y (tk g) j).side) (cPos x.y (tk g) ci j l)
         (cPart x.y (tk g) ci j l)) :
-    LvAt x.y (bef x (tk g)) lv' d.dmem := by
+    LvAt x.y x.W (bef x (tk g)) lv' d.dmem := by
   obtain ⟨hC, -, -, hlc, h1, h4, h16, -, hs⟩ := h
   have hj : j < (grpOf x.y (tk g)).length := hC.2.2.2.2.2.1
   have hw := written_B (ci := ci) hx.filled hj
   have hfit := hx.copyFit hC (l := l)
-  have hap := fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.2.2
+  have hap := fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.2
   have e : ∀ {a : Array (Option E)}, 24 * a.size = cN x.y (tk g) l →
-      LvCopy x.y (bef x (tk g)) (cLv x.y (tk g) ci j l) (cDst x.y (tk g) ci j l) (off x.fb (cSo l))
+      LvCopy x.y x.W (bef x (tk g)) (cLv x.y (tk g) ci j l) (cDst x.y (tk g) ci j l) (off x.fb (cSo l))
         (24 * a.size) d.dmem := fun h2 ↦ by rw [h2]; exact hlc
   rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl
   · refine lvAt_of_copy hx.fit hap hl hs hsz hother hset ?_ (by rw [cPart, size_lvsB]; exact hw.1) (a := stage x) ?_ h1
@@ -137,7 +137,7 @@ end
 /-! ## A copy's tail -/
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 omit [Host] in
 theorem noWrap_sub {D : BitVec 64} {N c : Nat} (h : NoWrap D N) (hc : c ≤ N) :
@@ -167,7 +167,7 @@ theorem cHB_mod8 {y : LeavesJob} {t ci j l : Nat} (h8 : (cDst y t ci j l).toNat 
 
 /-- **Copy `l`'s tail**: `memcpy` of the bytes after its 64-byte blocks, then `B` with the part
 copied whole, or a refused allocation. -/
-theorem Ok.copyTail (hx : Ok x) (hms : MemcpySpec x.rt x.S') {A B : Cut2}
+theorem Ok.copyTail (hρ : InRun ρ x) (hx : Ok x) (hms : MemcpyFn ρ x.S') {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {l ci j : Nat} (hl : l < 3)
@@ -182,7 +182,7 @@ theorem Ok.copyTail (hx : Ok x) (hms : MemcpySpec x.rt x.S') {A B : Cut2}
     (hrsi : reg st1.data .rsi = off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l))
     (hrdx : (reg st1.data .rdx).toNat = cN x.y (tk g) l - (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l))
     (hP : ∀ d2 : MachineData, PCb x l (cN x.y (tk g) l) ci j g d2 → x.y.ReadsAt d2.dmem → P' g d2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k x.m0 fsz x.Out NoH B P' g st2 (rtRel x.σ0.own) ∨ AllocStop st2) st1 := by
+    Eventually ρ.tr (fun st2 ↦ At2 k x.m0 fsz x.Out NoH B P' g st2 (rtRel x.σ0.own) ∨ Stp st2) st1 := by
   obtain ⟨hC, hrt, hdf, -, -, -, -, -, hs⟩ := id h0
   have hcN : cH x.y (tk g) ci j l + cB x.y (tk g) ci j l ≤ cN x.y (tk g) l := cHB_le
   obtain ⟨h8, hnw, hout⟩ := hx.dstOut hC hs hl
@@ -196,13 +196,13 @@ theorem Ok.copyTail (hx : Ok x) (hms : MemcpySpec x.rt x.S') {A B : Cut2}
     rw [off, off, ProverAsm.Witness.X64.Tramp.add_ofNat_add]
   rw [hsrc] at hrsi hap
   have hDo : ∀ i < cN x.y (tk g) l - (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l),
-      x.y.Out (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l) +
+      x.W (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l) +
         BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]; exact hout _ (by omega)
   have e0 : gOf [] (A.envAt k g st.data) = g := funext fun _ ↦ gOf_var rfl
-  refine (hx.memcpyCall hms hA hArs hAl hAd hAb hC hrt hdf hm hpc hi hrsp hok hBrs hBd hrdi hrsi hrdx
+  refine (hx.memcpyCall hρ hms hA hArs hAl hAd hAb hC hrt hdf hm hpc hi hrsp hok hBrs hBd hrdi hrsi hrdx
       (by omega) hDo (noWrap_sub (by unfold NoWrap; omega) hcN) hap hapR
-      fun st2 hcp hso2 hk2 _ hdf2 ↦ ?_).mono fun st2 h ↦ by rwa [e0] at h
+      fun st2 hcp hso2 hk2 _ hdf2 ↦ ?_).monoR fun st2 h ↦ by rwa [e0] at h
   have hin2 := hx.inputs_copy hin hDo hso2
   have hr2 : x.y.ReadsAt st2.data.dmem := hx.reads hin2
   rw [e0]

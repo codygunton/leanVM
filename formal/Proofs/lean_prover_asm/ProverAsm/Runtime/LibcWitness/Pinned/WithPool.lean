@@ -99,9 +99,9 @@ theorem TlsGetAddrSpec.withPool (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (p
   (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
 
 theorem CxaThreadAtexitSpec.withPool (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (pooled rt) S :=
-  fun σ m ⟨hp, h1⟩ ↦
+  fun σ m hp h1 h2 ↦
   have ⟨hp, ht⟩ := hp.of_withPool
-  (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
+  (h σ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', ha.withPool ht, hk⟩, e3⟩
 
 theorem TopologyInitSpec.withPool (h : TopologyInitSpec rt S tb) : TopologyInitSpec (pooled rt) S tb :=
   fun σ m ⟨hp, h1⟩ ↦

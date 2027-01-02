@@ -56,15 +56,15 @@ private theorem shared_bytes {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Pro
       exact absurd hin (((hs.image r hr).2 q' hr').2 c hc)
     · exact .inl (.inl (.inr ⟨c, hc, ⟨q', .inr hq', hin⟩, hx⟩))
 
-/-- **A proper call, on an execution that stands still at the return address**, comes to an end, or returns properly and leaves the invariant. -/
+/-- **A proper call, on an execution that stands still at the return address**, comes to an end, or ends for its threads, or returns properly and leaves the invariant. -/
 theorem prove_halted (h1 : ToExecution)
     (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c3 : ∀ [Host], BusToTables) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed) (h9 : ReturnGrows) (hR : Replays)
     (hl : AllPlaced) (L : ProvePlacement p) (B : Library p) (Hh : NoProcessBytes p) {a : Args} (I : Inv p σ K m) (C : ProperProve p K σ a m) {r : Nat → MachineState} {e : BitVec 64} (hr : Trace r) (h0 : r 0 = ⟨m, Kraken.label! proveLabel⟩)
-    (hH : ProverAsm.Runtime.Hrk.HrkCallsOn r p.rt p.rt.budget e anyAnswer) (hF : FewOn r) (hh : Halts1 (retOf m) r) :
-    Ends e r ∨ ∃ j, NotLeft r j ∧ ∃ K' σ', ReturnedProve p K σ a m K' σ' r j ∧ Inv p σ' K' (r j).data := by
+    (hH : ProverAsm.Runtime.Hrk.HrkCallsOn r p.rt p.rt.budget e anyAnswer) (hh : Halts1 (retOf m) r) :
+    Ends e r ∨ (∃ j, NotLeft r j ∧ ManyThreads r j) ∨ ∃ j, NotLeft r j ∧ ∃ K' σ', ReturnedProve p K σ a m K' σ' r j ∧ Inv p σ' K' (r j).data := by
   obtain ⟨k, hk⟩ := placed_at hl.1 9 (b := 10) rfl rfl
   obtain ⟨kp, hkp⟩ := placed_at hl.1 9 (b := 0) rfl rfl
   obtain ⟨ke, hke⟩ := placed_at hl.1 9 (b := 1) rfl rfl
@@ -107,13 +107,12 @@ theorem prove_halted (h1 : ToExecution)
       mask := (hs.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
       tables := L.positive _ (by simp)
       replay := hR a.x }
-    few := hF
     worker := r2
     link := L.prove
     hole := Hh.holeOff
     halts := hh
     apart := C.handlers }
-  refine (prove_return h1 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 H).imp_right ?_
+  refine (prove_return h1 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 H).imp_right fun h ↦ h.imp_right ?_
   rintro ⟨j, hj, w1, w2, w3⟩
   obtain ⟨σ', M', t', k1, k2, k3, k4, k5, k6⟩ := h9 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j w3
   have hst : ∀ q, (ctxOf p σ a m k (a.n - 912)).Stack q → InRange (rspOf m - BitVec.ofNat 64 a.n) a.n q := fun q hq ↦ by
@@ -206,7 +205,7 @@ theorem proveCorrect_of_pieces (h1 : ToExecution)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed)
     (h9 : ReturnGrows) (hR : Replays) : ProveCorrect := by
   intro H p hl L B Hh
-  refine ⟨Inv p, fun σ m ↦ inv_start L.toPlacement, fun σ K m σ' m' ↦ inv_step, fun σ K m a I C r e hr h0 hH hF ↦ ?_⟩
+  refine ⟨Inv p, fun σ m ↦ inv_start L.toPlacement, fun σ K m σ' m' ↦ inv_step, fun σ K m a I C r e hr h0 hH ↦ ?_⟩
   have placed : AllPlaced := ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩
   have out : OffCode (retOf m) := C.outside
   have placed' : @AllPlaced (exitHost [retOf m]) := ⟨fun f hf ↦ (placed.1 f hf).imp fun _ ↦ ProverX64V3Clmul.Shim.ExecuteJoin.list_mask out (List.mem_append_left _ hf), fun f hf ↦ (placed.2 f hf).imp fun _ ↦ ProverX64V3Clmul.Shim.ExecuteJoin.list_mask out (List.mem_append_right _ hf)⟩
@@ -219,10 +218,13 @@ theorem proveCorrect_of_pieces (h1 : ToExecution)
     exact @ProverAsm.Runtime.Hrk.HrkCallsWith.mk (exitHost [retOf m]) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   have first : ∀ {j}, NotLeft u j → NotLeft r (φ j) := fun {j} _ l hl ↦ by rw [hr0]; exact P.off j l hl
   have res := @prove_halted (exitHost [retOf m]) p σ K m h1 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 h3 h4 h5 h6 h7 h8 h9 hR placed' (placement_mask L) hH.library Hh a (inv_mask.2 I) (proper_mask placed C) u e hr.haltAt
-    (by show haltAt _ r 0 = _; rw [haltAt_zero, h0, mask_inst]) hu (fun q T hT ↦ hF (φ q) T (by rw [P.at_, mask_inst] at hT; exact hT)) (halts_of P)
-  rcases res with ⟨j, hj, hE⟩ | ⟨j, hj, K', σ', ret, inv⟩
+    (by show haltAt _ r 0 = _; rw [haltAt_zero, h0, mask_inst]) hu (halts_of P)
+  rcases res with ⟨j, hj, hE⟩ | ⟨j, hj, hs, i, hi, T, hT, hn⟩ | ⟨j, hj, K', σ', ret, inv⟩
   · exact ⟨φ j, first hj, .inl (ProverX64V3Clmul.Shim.ExecuteJoin.end_back (hr0 ▸ P) out hr0 (ProverX64V3Clmul.Shim.ExecuteJoin.end_unmask hE))⟩
-  refine ⟨φ j, first hj, .inr ⟨K', σ', ?_, ?_⟩⟩
+  · rw [P.at_, mask_inst] at hs hT
+    have mono : φ i ≤ φ j := by rcases P.place with ⟨z, _, h⟩ | h <;> simp only [h] <;> omega
+    exact ⟨φ j, first hj, .inr (.inl ⟨hs, φ i, mono, T, hT, hn⟩)⟩
+  refine ⟨φ j, first hj, .inr (.inr ⟨K', σ', ?_, ?_⟩)⟩
   · obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14⟩ := ret
     rw [ProverX64V3Clmul.Shim.ExecuteJoin.noMemory_mask] at b3
     rw [mask_inst] at b12

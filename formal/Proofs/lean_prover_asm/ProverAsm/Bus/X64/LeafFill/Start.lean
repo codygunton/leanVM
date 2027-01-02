@@ -105,8 +105,8 @@ theorem entry_at (hx : Ok x) : At k x none entry (fun _ _ ↦ True) (entryG x.m0
   have e3 := hro _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
   have got : ∀ l ∈ runtimeSyms, ∀ i < 8, x.m0.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       some (byteOf (Kraken.label! l).toBitVec i) := fun l hl i hi ↦ GotSlots.byte hx.pre.2.2.2.2.1 hl hi
-  refine At2.toRel (At2.entry2b (bd := labB) hwf (fun w hw i hi ↦ ?_) (fun r b n hr i hi ho ↦ ?_)
-    (labB_ok (k := k) (A := entry) hx (by rw [hrs]; rfl) hlab h17) ?_)
+  refine ⟨At2.toRel (At2.entry2b (bd := labB) hwf (fun w hw i hi ↦ ?_) (fun r b n hr i hi ho ↦ ?_)
+    (labB_ok (k := k) (A := entry) hx (by rw [hrs]; rfl) hlab h17) ?_), fun r b n hr i hi ↦ ?_⟩
   · have b2 : (entry.envAt k (entryG x.m0 320 labs) x.m0).base 2 = addrOf ".LCPI382_0" := hbase 2 (by decide)
     have b3 : (entry.envAt k (entryG x.m0 320 labs) x.m0).base 3 = addrOf ".LCPI382_1" := hbase 3 (by decide)
     have b4 : (entry.envAt k (entryG x.m0 320 labs) x.m0).base 4 = addrOf ".LCPI382_2" := hbase 4 (by decide)
@@ -143,6 +143,14 @@ theorem entry_at (hx : Ok x) : At k x none entry (fun _ _ ↦ True) (entryG x.m0
       · exact (hx.rd h).2.1 ho
       · exact (hx.rd h).2.2.1 (lowStack_ret hx.pre.1 hx.frame ho)
   · exact ⟨⟨hlab, x.σ0, ⟨hx.df, hx.pre.2.1, hx.pre.2.2.1, .refl hx.pre.2.2.2.2.1, fun _ h ↦ .inl h, fun _ _ h ↦ h⟩, rfl⟩, trivial⟩
+  · obtain ⟨h1, h2, -⟩ := h8 hr
+    have h := h2.2 i hi
+    unfold kindOf at h
+    split at h
+    · exact .inl h
+    · refine .inr (.inl ⟨?_, h⟩)
+      show r ∈ [1, 2, 3, 4, 5, 6, 7]
+      simp; omega
 
 /-! ## The block -/
 
@@ -271,8 +279,8 @@ theorem flat_reg {B : Cut2} (hB : B.rs.drop 8 = []) {g' : Nat → BitVec 64} {ks
   cases hq
 
 omit [Host] in
-theorem flat_reg₂ {B : Cut2} (hB : B.rs.drop 8 = []) {g' : Nat → BitVec 64} {d : DataMem} :
-    ∀ r, 8 ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) → Mapped d b n := fun r hr b n hb ↦ by
+theorem flat_reg₂ {bf : Option (BitVec 64)} {B : Cut2} (hB : B.rs.drop 8 = []) {g' : Nat → BitVec 64} {d : DataMem} :
+    ∀ r, 8 ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) → HeapIn x bf d b n := fun r hr b n hb ↦ by
   obtain ⟨q, hq, -⟩ := reg_ge hr hb
   rw [hB] at hq
   cases hq
@@ -286,9 +294,9 @@ theorem out_kind {r : Nat} (h1 : 8 ≤ r) (h2 : kindOf [.out] r = .heap) : False
   · simp [kindOf, show r ≠ 0 by omega, show ¬ r < 8 by omega,
       List.getElem?_eq_none (show [Kd.out].length ≤ r - 8 by simp; omega)] at h2
 
-theorem ones_loop (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {g : Nat → BitVec 64} {st : MachineState},
+theorem ones_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {g : Nat → BitVec 64} {st : MachineState},
     At k x none ones (fun g d ↦ OnesQ x g d ∧ (g 32 - g 31).toNat = n) g st →
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none od (F1 x) g' st') st := by
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none od (F1 x) g' st') st := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
   intro g st hA
@@ -326,7 +334,7 @@ theorem ones_loop (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {g : Nat → 
         | 0, _ => exact ⟨.lit 1, vOnes.1, rfl⟩
         | 1, _ => exact ⟨.lit 0, vOnes.2.1, rfl⟩
         | 2, _ => exact ⟨.lit 0, vOnes.2.2, rfl⟩
-  refine At2.walk hp hA wOnes ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wOnes ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hne := hcond.symm.trans hc.1
     rw [decide_eq_true_eq] at hne
     have h33' : (add (.var 33) (.lit 24)).eval (ones.envAt k g st.data) = x.op + BitVec.ofNat 64 (24 * (j + 1)) := by
@@ -397,9 +405,9 @@ theorem z0_word (hx : Ok x) (h4 : g 4 = reg x.m0 .rsi) : g 4 = BitVec.ofNat 64 x
   h4.trans (BitVec.eq_of_toNat_eq (by rw [hx.z0, nat64 (by have := hx.z0lt; omega)]))
 
 /-- **The first power**, then the second's start. -/
-theorem g1_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp1.h (PowQ (F1 x) x.z0 e) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none gp2.h (PowQ (F2 x) (x.z0 + 1) (x.z0 + 1)) g' st') st := by
-  refine pow_loop hp hx (N := gp2.h) (sN := fun v ↦ sPow (zPlus 1) ++ [(54, v)]) (Z := .cmp .eq .W64 (zPlus 1) (.lit 0)) wG1 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
+theorem g1_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp1.h (PowQ (F1 x) x.z0 e) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none gp2.h (PowQ (F2 x) (x.z0 + 1) (x.z0 + 1)) g' st') st := by
+  refine pow_loop hr hp hx (N := gp2.h) (sN := fun v ↦ sPow (zPlus 1) ++ [(54, v)]) (Z := .cmp .eq .W64 (zPlus 1) (.lit 0)) wG1 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
     rfl rfl (keep_F1 hx) (fun g d hF ↦ (zPlus_eval hx hF.1 (by decide) (by decide)).2) (fun g d d' v hF hS hv ↦ ?_) hA
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl | rfl | rfl
@@ -415,9 +423,9 @@ theorem g1_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp1
       hF.move hx rfl rfl hS, hv⟩
 
 /-- **The second power**, then the third's start. -/
-theorem g2_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp2.h (PowQ (F2 x) (x.z0 + 1) e) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none gp3.h (PowQ (F3 x) (x.z0 + 2) (x.z0 + 2)) g' st') st := by
-  refine pow_loop hp hx (N := gp3.h) (sN := fun v ↦ sPow (zPlus 2) ++ [(55, v)]) (Z := .cmp .eq .W64 (zPlus 2) (.lit 0)) wG2 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
+theorem g2_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp2.h (PowQ (F2 x) (x.z0 + 1) e) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none gp3.h (PowQ (F3 x) (x.z0 + 2) (x.z0 + 2)) g' st') st := by
+  refine pow_loop hr hp hx (N := gp3.h) (sN := fun v ↦ sPow (zPlus 2) ++ [(55, v)]) (Z := .cmp .eq .W64 (zPlus 2) (.lit 0)) wG2 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
     rfl rfl (keep_F2 hx) (fun g d hF ↦ (zPlus_eval hx hF.1.1 (by decide) (by decide)).2) (fun g d d' v hF hS hv ↦ ?_) hA
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl | rfl | rfl
@@ -433,9 +441,9 @@ theorem g2_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp2
       ⟨hF.1.move hx rfl rfl hS, hF.2⟩, hv⟩
 
 /-- **The third power**, then the fourth's start. -/
-theorem g3_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp3.h (PowQ (F3 x) (x.z0 + 2) e) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none gp4.h (PowQ (F4 x) (x.z0 + 3) (x.z0 + 3)) g' st') st := by
-  refine pow_loop hp hx (N := gp4.h) (sN := fun v ↦ sPow (zPlus 3) ++ [(56, v)]) (Z := .cmp .eq .W64 (zPlus 3) (.lit 0)) wG3 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
+theorem g3_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp3.h (PowQ (F3 x) (x.z0 + 2) e) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none gp4.h (PowQ (F4 x) (x.z0 + 3) (x.z0 + 3)) g' st') st := by
+  refine pow_loop hr hp hx (N := gp4.h) (sN := fun v ↦ sPow (zPlus 3) ++ [(56, v)]) (Z := .cmp .eq .W64 (zPlus 3) (.lit 0)) wG3 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
     rfl rfl (keep_F3 hx) (fun g d hF ↦ (zPlus_eval hx hF.1.1.1 (by decide) (by decide)).2) (fun g d d' v hF hS hv ↦ ?_) hA
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl | rfl | rfl
@@ -451,9 +459,9 @@ theorem g3_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp3
       ⟨⟨hF.1.1.move hx rfl rfl hS, hF.1.2⟩, hF.2⟩, hv⟩
 
 /-- **The fourth power.** -/
-theorem g4_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp4.h (PowQ (F4 x) (x.z0 + 3) e) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none pw (PwQ x) g' st') st := by
-  refine pow_loop hp hx (N := pw) (sN := fun v ↦ [(57, v)]) (Z := .lit false) wG4 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
+theorem g4_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp4.h (PowQ (F4 x) (x.z0 + 3) e) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none pw (PwQ x) g' st') st := by
+  refine pow_loop hr hp hx (N := pw) (sN := fun v ↦ [(57, v)]) (Z := .lit false) wG4 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
     rfl rfl (keep_F4 hx) (fun g d hF ↦ rfl) (fun g d d' v hF hS hv ↦ ?_) hA
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl
@@ -466,15 +474,15 @@ theorem g4_loop (hp : Placed code k) (hx : Ok x) {e : Nat} (hA : At k x none gp4
   · exact ⟨⟨⟨⟨hF.1.1.1.move hx rfl rfl hS, hF.1.1.2⟩, hF.1.2⟩, hF.2⟩, hv⟩
 
 /-- **After the ones**: the first power's start, or with `z0 = 0` the second's. -/
-theorem od_step (hp : Placed code k) (hx : Ok x) (hA : At k x none od (F1 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none gp2.h (PowQ (F2 x) (x.z0 + 1) (x.z0 + 1)) g' st') st := by
+theorem od_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hA : At k x none od (F1 x) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none gp2.h (PowQ (F2 x) (x.z0 + 1) (x.z0 + 1)) g' st') st := by
   obtain ⟨-, hF⟩ := hA.p
   have hz := hx.z0lt
   have h4 : (g 4).toNat = x.z0 := by rw [hF.1]; exact hx.z0
   have hcond : (SBool.cmp .eq .W64 (.var 4) (.lit 0)).eval (od.envAt k g st.data) = decide (x.z0 = 0) := by
     show CmpOp.apply .eq .W64 (g 4) (BitVec.ofNat 64 0) = _
     rw [eq64, h4]; rfl
-  refine At2.walk hp hA wOd ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wOd ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h0 := hcond.symm.trans hc.1
     rw [decide_eq_true_eq] at h0
     refine .done _ ⟨_, edge0 (B := gp2.h) hx hA hm hpc eOd2 rfl rfl fun hS ↦ ?_⟩
@@ -482,12 +490,12 @@ theorem od_step (hp : Placed code k) (hx : Ok x) (hA : At k x none od (F1 x) g s
     exact ⟨by decide, by decide, rfl, rfl, (gWord_eq_powAcc _).symm, hF.move hx rfl rfl hS, by rw [h0]; rfl⟩
   · have h0 := hcond.symm.trans hc.1
     rw [decide_eq_false_iff_not] at h0
-    refine g1_loop hp hx (e := x.z0) (edge0 (B := gp1.h) hx hA hm hpc eOd1 rfl rfl fun hS ↦ ?_)
+    refine g1_loop hr hp hx (e := x.z0) (edge0 (B := gp1.h) hx hA hm hpc eOd1 rfl rfl fun hS ↦ ?_)
     exact ⟨by omega, by omega, z0_word hx hF.1, rfl, (gWord_eq_powAcc _).symm, hF.move hx rfl rfl hS⟩
 
 /-- **From the entry to the four powers.** -/
-theorem start (hp : Placed code k) (hx : Ok x) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none pw (PwQ x) g' st') ⟨x.m0, Host.addrOf k⟩ := by
+theorem start {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none pw (PwQ x) g' st') ⟨x.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hx
   obtain ⟨hn, hc0⟩ := nS_eval hx hA
   have hN := hx.N_lt
@@ -496,9 +504,9 @@ theorem start (hp : Placed code k) (hx : Ok x) :
   have h2 : (Sym.var 2).eval (entry.envAt k (entryG x.m0 320 labs) x.m0) = BitVec.ofNat 64 x.N :=
     (g2_eq hA).trans (BitVec.eq_of_toNat_eq (by rw [hx.len, nat64 (by omega)]))
   have go : ∀ st', (∃ g', At k x none od (F1 x) g' st') →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none pw (PwQ x) g' st') st' := fun st' ⟨g', h⟩ ↦
-    (od_step hp hx h).bind fun _ ⟨_, h⟩ ↦ (g2_loop hp hx h).bind fun _ ⟨_, h⟩ ↦ (g3_loop hp hx h).bind fun _ ⟨_, h⟩ ↦ g4_loop hp hx h
-  refine At2.walk hp hA wEntry ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+      Eventually ρ.tr (fun st' ↦ ∃ g', At k x none pw (PwQ x) g' st') st' := fun st' ⟨g', h⟩ ↦
+    (od_step hr hp hx h).bindR fun _ ⟨_, h⟩ ↦ (g2_loop hr hp hx h).bindR fun _ ⟨_, h⟩ ↦ (g3_loop hr hp hx h).bindR fun _ ⟨_, h⟩ ↦ g4_loop hr hp hx h
+  refine hA.walk hr hp hx wEntry ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have h0 := hc0.symm.trans hc.1
     rw [decide_eq_true_eq] at h0
     refine go _ ⟨_, edge0 (B := od) hx hA hm hpc eEnt0 rfl rfl fun hS ↦ ?_⟩
@@ -514,9 +522,9 @@ theorem start (hp : Placed code k) (hx : Ok x) :
     have g33 : gOf sEnt1 (entry.envAt k (entryG x.m0 320 labs) x.m0) 33 = x.op + BitVec.ofNat 64 (24 * x.n) := by
       show BinOp.apply .add .W64 (entryG x.m0 320 labs 3) ((x24 nS).eval _) = _
       rw [add64, x24_eval hn, h3]
-    refine (ones_loop hp hx (edge (B := ones) (Q' := fun g d ↦ OnesQ x g d ∧ (g 32 - g 31).toNat = (BitVec.ofNat 64 (24 * x.N) - BitVec.ofNat 64 (24 * x.n)).toNat)
+    refine (ones_loop hr hp hx (edge (B := ones) (Q' := fun g d ↦ OnesQ x g d ∧ (g 32 - g 31).toNat = (BitVec.ofNat 64 (24 * x.N) - BitVec.ofNat 64 (24 * x.n)).toNat)
       hx hA hm hpc eEnt1 (fun a h ↦ absurd h not_inLim_nil) (inK_slot hx rfl g33 (by omega) (by decide))
-      (fun r h1 h2 ↦ (out_kind h1 h2).elim) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq) ?_)).bind go
+      (fun r h1 h2 ↦ (out_kind h1 h2).elim) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq) ?_)).bindR go
     · have hq' : q = (add (.var 3) (.var 31), 8, 0) := List.mem_singleton.mp hq
       subst hq'
       show BinOp.apply .add .W64 (entryG x.m0 320 labs 3) ((x24 nS).eval (entry.envAt k (entryG x.m0 320 labs) x.m0)) =

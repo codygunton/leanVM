@@ -64,35 +64,37 @@ theorem TopoOrOut.call (h : TopoOrOut entry P Q) (hpc : st.pc = entry) (hP : P s
 theorem errnoFrom {S : Nat} {σ : RtState} {e : BitVec 64} {m : MachineData} (h : ErrnoLocationSpec rt S e) (hm : CallPre rt S σ m) : ErrnoFrom m e := (h σ m hm).mono fun _ h ↦ ⟨⟨h.1, h.2.1⟩, h.2.2.2.1⟩
 
 /-- **A request returns with its postcondition, or it need not get an answer.** -/
-theorem request_out {l : Label} (hl : l ∈ topoRequests) (hpc : st.pc = Kraken.label! l) {R : MachineState → Prop} (h : OnRuns st R) :
+theorem request_out {l : Label} (hl : l ∈ topoRequests) (hsys : l = "syscall" → reg st.data .rdi = 318#64 ∨ reg st.data .rdi = 332#64) (hpc : st.pc = Kraken.label! l) {R : MachineState → Prop} (h : OnRuns st R) :
     Eventually (step1 Host.exe) (fun r ↦ R r ∨ TopoOut r) st := by
   by_cases hu : ∃ t, Trace t ∧ t 0 = st ∧ ∀ j, 0 < j → ¬ BackFrom st.data (t j)
   · obtain ⟨t, h1, h2, h3⟩ := hu
-    exact .done _ (.inr (.request ⟨l, hl, hpc, t, h1, h2, .inl h3⟩))
+    exact .done _ (.inr (.request ⟨l, hl, hpc, hsys, t, h1, h2, .inl h3⟩))
   · refine eventually_iff_traces.mpr fun t ht h0 ↦ ?_
     rcases h t ht 0 h0 with ⟨j, -, hj⟩ | hn
     · exact ⟨j, .inl hj⟩
     · exact absurd ⟨t, ht, h0, hn⟩ hu
 
 /-- **A contract of a function that asks the system**, at a call. -/
-theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.out {l : Label} (h : CallSpec OnRuns l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) (hl : l ∈ topoRequests := by decide) :
+theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.out {l : Label} (h : CallSpec OnRuns l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) (hl : l ∈ topoRequests := by decide)
+    (hsys : l = "syscall" → reg st.data .rdi = 318#64 ∨ reg st.data .rdi = 332#64 := by exact fun h ↦ absurd h (by decide)) :
     Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Q st.data r.data) ∨ TopoOut r) st :=
-  request_out hl hpc (h.apply hpc hP)
+  request_out hl hsys hpc (h.apply hpc hP)
 
 /-- `CallSpec.out` in a walk whose goal `G` has the setup's ends: what is left is the return. -/
 theorem _root_.ProverAsm.Runtime.Hrk.CallSpec.go {l : Label} {G : MachineState → Prop} (h : CallSpec OnRuns l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) (hG : ∀ r, TopoOut r → G r)
-    (k : ∀ r, (r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Q st.data r.data) → Eventually (step1 Host.exe) G r) (hl : l ∈ topoRequests := by decide) :
+    (k : ∀ r, (r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Q st.data r.data) → Eventually (step1 Host.exe) G r) (hl : l ∈ topoRequests := by decide)
+    (hsys : l = "syscall" → reg st.data .rdi = 318#64 ∨ reg st.data .rdi = 332#64 := by exact fun h ↦ absurd h (by decide)) :
     Eventually (step1 Host.exe) G st :=
-  (h.out hpc hP hl).bind fun _ hr ↦ hr.elim (k _) fun hr ↦ .done _ (hG _ hr)
+  (h.out hpc hP hl hsys).bind fun _ hr ↦ hr.elim (k _) fun hr ↦ .done _ (hG _ hr)
 
 /-- **A loop that makes a request again while its result asks for it.** `Inv` holds at its head. From there each run comes to the goal, or to the request of `l` that returns to `a` with RSP `sp`;
 from its return, to the goal, or to the head again if the result asks for it. -/
 theorem ask_loop {l : Label} (hl : l ∈ topoRequests) {e : BitVec 64} {a : Int64} {sp : BitVec 64} {Inv Goal : MachineState → Prop} (out : ∀ s, TopoOut s → Goal s)
     (step : ∀ s, Inv s → Eventually (step1 Host.exe) (fun c ↦ Goal c ∨ (c.pc = Kraken.label! l ∧ retOf c.data = a ∧ rspOf c.data + 8#64 = sp ∧ ErrnoFrom c.data e ∧
       Eventually (step1 Host.exe) (fun r ↦ Goal r ∨ (r.pc = a ∧ rspOf r.data = sp ∧ Eventually (step1 Host.exe) (fun s' ↦ Goal s' ∨ (Asks e l r.data ∧ Inv s')) r)) c)) s)
-    (hs : Inv st) : Eventually (step1 Host.exe) Goal st := by
-  refine eventually_iff_traces.mpr fun t ht h0 ↦ Classical.byContradiction fun hn ↦ ?_
-  have no : ∀ j, ¬ Goal (t j) := fun j hj ↦ hn ⟨j, hj⟩
+    (hs : Inv st) (hn : l ≠ "syscall" := by decide) : Eventually (step1 Host.exe) Goal st := by
+  refine eventually_iff_traces.mpr fun t ht h0 ↦ Classical.byContradiction fun hg ↦ ?_
+  have no : ∀ j, ¬ Goal (t j) := fun j hj ↦ hg ⟨j, hj⟩
   -- One round: the request, its return, the head again.
   have round : ∀ i, Inv (t i) → ∃ c r s, i ≤ c ∧ c < r ∧ r ≤ s ∧ ((t c).pc = Kraken.label! l ∧ retOf (t c).data = a ∧ rspOf (t c).data + 8#64 = sp ∧ ErrnoFrom (t c).data e) ∧
       ((t r).pc = a ∧ rspOf (t r).data = sp ∧ Asks e l (t r).data) ∧ Inv (t s) := fun i hi ↦ by
@@ -114,7 +116,7 @@ theorem ask_loop {l : Label} (hl : l ∈ topoRequests) {e : BitVec 64} {a : Int6
       obtain ⟨_, _, s', h3, h4, h5, -, -, h6⟩ := round s h2
       exact ⟨s', by omega, h6⟩
   -- After the first request there is always one more return that asks again.
-  refine no c (out _ (.request ⟨l, hl, c1, fun n ↦ t (c + n), fun n ↦ ht (c + n), rfl, .inr ⟨e, he, fun N ↦ ?_⟩⟩))
+  refine no c (out _ (.request ⟨l, hl, c1, fun h ↦ absurd h hn, fun n ↦ t (c + n), fun n ↦ ht (c + n), rfl, .inr ⟨e, he, fun N ↦ ?_⟩⟩))
   obtain ⟨s, h1, h2⟩ := inv (c + N)
   obtain ⟨_, r, _, h3, h4, -, -, ⟨r1, r2, r3⟩, -⟩ := round s h2
   refine ⟨r - c, by omega, ?_⟩

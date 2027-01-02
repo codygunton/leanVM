@@ -136,7 +136,7 @@ theorem asked_call (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
     (hS : Frame (capW x m0 (cellOf D c)) m0 s.data.dmem)
     (hF : ScratchF s.data.dmem (cellOf D c) line (2 ^ 64 - 1) len)
     (hc : SegCall D True (fun _ _ => False) c m0 γ st.data.dmem D.rt.budget s.data) :
-    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+    RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s
       (Post0 D (Loc D x (At3 k ka kf D x)) c m0 e γ st fun _ => False) := by
   have hroom := C.at_.roomRt
   have h0 := C.pre.stack
@@ -232,7 +232,7 @@ theorem borrow_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
     (hdf : st.data.df = false) (h : At2 k D x c m0 (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => D.stop s ∨ Post0 D (Loc D x (At3 k ka kf D x)) c m0 e γ st (fun _ => False) s ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s
           (Post0 D (Loc D x (At3 k ka kf D x)) c m0 e γ st fun _ => False)) st := by
   obtain ⟨⟨line, hline, htok⟩, hsp, hpc, h14, hbp, hF⟩ := h
   have h0 := C.pre.stack
@@ -249,7 +249,7 @@ theorem borrow_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
         ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf j nc v s.data.dmem s1 →
         ((line.2 = 0 ∧ j = 98 ∧ v = reg s.data .r12) ∨ (line.2 ≠ 0 ∧ j = 66 ∧ v = 64#64 ∧
           ReservePcsSeg.W8 s1.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))) →
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s1
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s1
           (Post0 D (Loc D x (At3 k ka kf D x)) c m0 e γ st fun _ => False) := by
       intro j v hM hv
       -- the growth wrote its own frames only

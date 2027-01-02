@@ -22,7 +22,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 /-- **`DTORS`' load in the run** (`thread_start` 24 or 86): thread `i`'s step reads the key from its view, so RDI
 after it is the word the view holds in `DTORS` after it, the view unchanged by the step. -/
 theorem dtors_mem (hsys : lib (Kraken.label! "syscall"))
-    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : LibOffProg lib) {k j : Nat}
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hlib : TextOk lib) {k j : Nat}
     (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k) (hj : j = 24 ∨ j = 86) {i : Nat}
     {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState} (h : Step (arch lib Call Spawn) i S S')
     (ht : S.thr i = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + j))
@@ -70,14 +70,14 @@ runs at `M` from a place of `Ok`, or took the load at some `m' < M`. Then it sta
 `m' + 1`, RDI the word its view holds in `DTORS` then, and the count on its view still its `x` plus the others'. -/
 theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (r : Run (arch lib Call Spawn)) (i n : Nat)
-    (hlib : LibOffProg lib) (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
+    (hlib : TextOk lib) (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
     (hG : Guard r i F R Lg Inv n n M) {k j : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
     (hj : j = 24 ∨ j = 86) {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {s : MachineState}
     {mid : MachineState → Prop} (hs : StepP lib Call Spawn tb F W Rd R Lg Ok Inv s mid)
     (hpc : s.pc = Host.addrOf (k + j)) (hmapR : ∀ d, R s.data.dmem d → Mapped d (addrOf dtorsKeyLabel) 8)
     (hnw : NoWrap (addrOf dtorsKeyLabel) 8) {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
     (hnr : Lift.NoReadOn r i F W n m M) {tp : BitVec 64} {o : Nat → Nat} (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
     (hx : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (x + o m)) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
       reg s'.data .rdi =
@@ -114,14 +114,14 @@ theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
 /-- **Stage `5` advances**: `DTORS`' load (86), to 87 (stage `6`) with the key it read, or the start runs at `M`. -/
 theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 5 := by

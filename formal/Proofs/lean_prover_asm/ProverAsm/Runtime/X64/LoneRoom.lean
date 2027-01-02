@@ -39,7 +39,7 @@ structure RoomLib [Host] (rt : Runtime) (R : Nat → Runtime) (tb : BitVec 64) :
   room : ∀ r σ σ' d, (R r).Inv σ d → rt.Inv σ' d → (R r).Inv σ' d
   free : ∀ r, FreeSpec (R r) rt.budget
   tls : ∀ r, TlsGetAddrSpec (R r) rt.budget tb
-  cxa : ∀ r, CxaThreadAtexitSpec (R r) rt.budget
+  cxa : ∀ r, CxaReturnsSpec (R r) rt.budget
   memalign : ∀ k n a, k ≤ 12 → PosixMemalignTo (R (alignedRoom n + a)) (R a) False rt.budget (2 ^ k) n
 
 /-- **The end of a segment where allocations do not fail**: a boundary, a call of `free` or of a function that allocates
@@ -105,9 +105,9 @@ theorem RoomLib.segEnd (L : RoomLib rt R tb) {σ₀ : RtState} {C a r : Nat}
       obtain ⟨h1, h2, ⟨σ', hp, h3⟩, h4⟩ := h
       exact ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', RtPostRel.weak (hw r) hp, h3⟩, h4⟩, L.mono ha _ _ hp.2.1⟩
     · obtain rfl : σ = σ₀ := e
-      have F : CxaThreadAtexitSpec (R r) S := (L.cxa r).up hb
+      have F : CxaReturnsSpec (R r) S := (L.cxa r).up hb
       refine (call_at (F σ) hpc ⟨RtPre.inv hpre hI, hdf, hdso⟩).monoR fun st' h => ?_
-      obtain ⟨h1, h2, ⟨σ', hp, h3⟩, h4⟩ := h
+      obtain ⟨h1, h2, ⟨⟨σ', hp, h3⟩, -⟩, h4⟩ := h
       exact ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', RtPostRel.weak (hw r) hp, h3⟩, h4⟩, L.mono ha _ _ hp.2.1⟩
   · obtain rfl : σ = σ₀ := e
     have F : PosixMemalignTo (R (alignedRoom n + a)) (R a) False S (2 ^ k) n := (L.memalign k n a hk).up hb

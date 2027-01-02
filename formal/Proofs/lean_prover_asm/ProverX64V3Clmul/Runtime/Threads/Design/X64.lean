@@ -507,13 +507,21 @@ def FatalStop [Kraken.Labels] (lib : Int64 → Prop) (st : MachineState) : Prop 
 every state at which the library ends the process (`FatalStop lib`), its RSP and return address within the call's
 own stack below the caller's return address, memory changed only on `libWr` and the bytes the library owns before or
 after, no byte unmapped that the library does not own at the end (`abort` unmaps nothing before the process dies),
-the hole still unmapped, is an end of the call, at any library state `g'`. glibc's
-`__cxa_thread_atexit_impl` ends so when it has no memory for the destructor's record (`calloc(1, 32)` refused, then
-`__libc_fatal`: the sequential `DtorNoMemory` names the cause; in the thread model the end is allowed at every such
-call). -/
+the hole still unmapped, is an end of the call, at a library state `g'` fenced so: every byte `g` owns it owns (it may
+own more: `__libc_message` maps a fresh block for its message), and every live block and key (`B`, `K`) stays live.
+Ghost state after the process's death has no meaning, so no real run is lost; the fence keeps what the other threads'
+premises speak of (a live key, a live block) as it was. No fence on the bytes `g'` takes is needed, nor could one be
+kept (`LibCalls.agree` restates the call from a memory that agrees only on its footprint, where a byte unmapped in one
+memory may be mapped in the other): a live block stays none of the library's (`LiveKept` with `AllocCalls`), the
+threads' own bytes stay none of it (`OwnApart`, of every state), and so does the image (`AllocCalls`' `Img`).
+glibc's `__cxa_thread_atexit_impl` ends so when it has no memory for the destructor's record
+(`calloc(1, 32)` refused, then `__libc_fatal`: the sequential `DtorNoMemory` names the cause; in the thread model the
+end is allowed at every such call). -/
 def FatalEnd [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 → Prop)
-    (W : MachineData → BitVec 64 → Prop) (g : G) (st : MachineState) (P : G → MachineState → Prop) : Prop :=
-  ∀ g' st', FatalStop lib st' → (∀ j < 8, scratchRet st.data rt.budget (rspOf st'.data + BitVec.ofNat 64 j)) →
+    (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (W : MachineData → BitVec 64 → Prop) (g : G)
+    (st : MachineState) (P : G → MachineState → Prop) : Prop :=
+  ∀ g' st', (∀ q, C.own g q → C.own g' q) → LiveKept B K (fun _ ↦ False) g g' → FatalStop lib st' →
+    (∀ j < 8, scratchRet st.data rt.budget (rspOf st'.data + BitVec.ofNat 64 j)) →
     SameOutside st.data.dmem st'.data.dmem (fun q ↦ libWr rt W st.data q ∨ C.own g q ∨ C.own g' q) →
     KeptOff (C.own g') st.data.dmem st'.data.dmem → HoleKept st.data st'.data → P g' st'
 
@@ -539,7 +547,7 @@ def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (lib 
     LiveKept B K (fun _ ↦ False) g g' ∧ ∀ q, C.own g q → C.own g' q
   (LibCallAt rt C "__cxa_thread_atexit_impl" no (fun _ ↦ InRange (tb + off) 4) no
     (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel) (fun g' m m' ↦ keep g' m m' ∧ (reg m' .rax).setWidth 32 = 0)
-    g st P ∧ FatalEnd rt C lib (fun _ ↦ InRange (tb + off) 4) g st P) ∨
+    g st P ∧ FatalEnd rt C lib B K (fun _ ↦ InRange (tb + off) 4) g st P) ∨
   LibCallAt rt C "pthread_self" no no no (fun _ ↦ True) keep g st P ∨
   LibCallAt rt C "pthread_setname_np" (fun m ↦ InRange (reg m .rsi) 16) no no
     (fun m ↦ Mapped m.dmem (reg m .rsi) 16 ∧ NoWrap (reg m .rsi) 16 ∧
@@ -1152,7 +1160,7 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
 omit [Host] in
-/-- **The ends of the process**: a named abort (`AbortStop`), or the C library ending the process (`FatalStop lib`:
+/-- **The ends of the process**: a named abort (`AbortStop`, C `abort` among them from any place), or the C library ending the process (`FatalStop lib`:
 `abort` called from the library's places, as `__cxa_thread_atexit_impl` without memory for its record). `Ends` applies
 it to a thread's stored state, whose return slot it reads: sound, because the library's own call of `abort` wrote that
 slot, within the call's stack (`FatalEnd`). Std's `abort_internal` (asm 402869, the pin's only reference to `abort`:
@@ -1170,15 +1178,14 @@ def EndStop [Kraken.Labels] (st : MachineState) : Prop := ProcAbort lib st ∨ P
 
 omit [Host] in
 /-- **The panic stops**: the stop entries (`AtStop`) that are not an end of the process (`EndStop`). A thread at one
-is not counted as an end: most are panics, which the pool catches while the other threads run on; C `abort` called
-from the program (std's `abort_internal`, reached only after a panic) does end the process but is left here on
-purpose, so that no run ending in it meets `Ends`. -/
+is not counted as an end: they are panics, which the pool catches while the other threads run on. C `abort` is not among
+them: it is a named abort (`AbortStop`), whoever calls it, so a thread there is at an end of the process. -/
 def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ EndStop lib st
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds with
 the stop entries split into the ends of the process (`EndStop`: the named aborts, the C library's fatal end and a
-thread's thread-local key refused; any other `abort_internal` stays a panic stop) and the panic stops (`PanicStop`):
+thread's thread-local key refused) and the panic stops (`PanicStop`):
 up to the first stop
 entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
 nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's

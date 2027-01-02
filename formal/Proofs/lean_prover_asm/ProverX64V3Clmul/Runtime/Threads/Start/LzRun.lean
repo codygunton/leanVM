@@ -93,8 +93,8 @@ structure LzFacts (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp n
   r15 : reg u .r15 = tp
   df : u.df = false
 
-/-- `DTORS`' 8 bytes are off the box (`StartWordsApart.reads`). -/
-theorem dtors_box (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) :
+/-- The box is off `DTORS`' 8 bytes (`StartWordsApart.reads`; `Stage13.dtors_box` the other way). -/
+theorem box_dtors (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num) :
     ∀ q, InRange box 24 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q := fun q hq hd ↦
   (hwa.reads [(addrOf dtorsKeyLabel, 8)] (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) _
     List.mem_cons_self q hd).1 hq
@@ -120,7 +120,7 @@ theorem LzFacts.tr (htls : StartTlsIn L i (L.tls i).1)
     mp_tr (h.common.tlsMap w hw).1 (by have := (h.common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff q (ko_tls (htls w hw q hq)) (hXt w hw q hq)
   exact ⟨common_trX hX hoff h.common htm hmap hcnt hD,
-    box_trX hX hoff (fun q hq hx ↦ hx.elim (errno_box hwa q hq) (dtors_box hwa q hq)) h.boxW,
+    box_trX hX hoff (fun q hq hx ↦ hx.elim (errno_box hwa q hq) (box_dtors hwa q hq)) h.boxW,
     ⟨wa_tr h.hooks.1 (by decide) fun q hq ↦ hoff q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
         (hXt _ hh0 q (in_wide hq (by decide))),
       wa_tr h.hooks.2 (by decide) fun q hq ↦
@@ -229,7 +229,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-  (hlib : LibOffProg lib)
+  (hlib : TextOk lib)
   {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
   {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
   {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -240,7 +240,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
   {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
   (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-  (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+  (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
   (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q) (hgot : StackGotApart rt sp)
 
 include hsys hsp hlib hy hFW hstk hap hG hI hcnt hown in
@@ -260,7 +260,7 @@ theorem lz_walk {b : BitVec 64} {len : Nat} (hfr : ∀ q, InRange b len q → St
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         ∀ v, KeysKept r i K m m' v := by
   rcases fr_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hstk hap hfr (Ok₀ := LzPc) (fun _ h ↦ h.code)
-      (fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩) (eventually_keepOk h) hp hmM hc with
+      (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) (eventually_keepOk h) hp hmM hc with
     hrun | ⟨m', u', hm, hm', ⟨hQ, hso⟩, hp', hc', hd', hst⟩
   · exact .inl hrun
   exact .inr ⟨m', u', hm, hm', hQ, hso, hp', hc', hd', fun _ ↦
@@ -290,7 +290,7 @@ theorem lz_fn (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) {kl j : Nat}
   rcases ro_upto_st hsys hsp hlib hy hG.prog hcnt hown (a := addrOf dtorsKeyLabel + 8#64) (len := 8)
       (fun q hq ↦ (ko_img (L := L) (i := i) (box := box) (tp := tp) (dp := dp) (p := p) (wp := wp) (np := np)
         (nl := nl) (num := num) (.inr (.inr (.inr (.inr (.inr hq)))))).1) (Ok₀ := LzPc) (fun _ h ↦ h.code)
-      (fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩) (LazyInit.fn_run hpl hj hpc hmf hnw) hp hmM hc with
+      (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) (LazyInit.fn_run hpl hj hpc hmf hnw) hp hmM hc with
     hrun | ⟨m', u', hm, hm', ⟨hpc', -, hrg, hdf, hmem⟩, hp', hc', hd', hst⟩
   · exact .inl hrun
   exact .inr ⟨m', u', hm, hm', hpc', hrg, hdf, hmem, hp', hc', hd', fun _ ↦
@@ -349,7 +349,7 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
   have hrsp : rspOf s1.data = sp - 128#64 + BitVec.ofNat 64 8 := by rw [hdeep]; bv_omega
   -- the call instruction, at states off the C library's places
   rcases got_upto_st hsys hsp hlib hy hFW hstk hap hG.prog hcnt hown hpl (LazyInit.lzOk hpl) (fun _ h ↦ h.code)
-      (fun s h ↦ ⟨hI.lazy s h, hlib.not_lib (LzPc.code h).prog⟩) hfb.1 hfb.2.2 hw hcl (Nat.le_refl _) (by decide)
+      (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) hfb.1 hfb.2.2 hw hcl (Nat.le_refl _) (by decide)
       hj hls hu.pc hrsp hfb.2.1 hf.common.image hf.common.rtGot hf.common.gotNoWrap hp1 hm1M hc1 with
     hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, hd2, hst2⟩
   · exact .inl hrun
@@ -360,7 +360,7 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
   -- the library's step
   rcases lcall_upto_w (Kx := fun _ ↦ True) (Lw := Lw) (Wn := Wn) (Qp := Qp) hsys hsp hy hstk hap hwa hG hI hcnt hnr
       hown hl hlf hfb.1 hfb.2.2 (Nat.le_refl _) (by decide) (e := 120) (by decide) (by decide) hrsp hdeep
-      hf.common.stack hf.df hf.common.dtors hce hp2 hm2M hc2 (fun _ _ ↦ trivial)
+      hf.common.stack hf.df hf.common.dtors hce hp2 hm2M hc2 (fun _ _ _ ↦ trivial)
       (fun q h ↦ .inl (hlz.1 q (in_sub (o := 12) (hWn q h) (by decide) (by decide)))) hQp (hstep s2 hce)
       (hlw m2 hm2 hKK2) with
     hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3, -, hno3, hIS3, hlp3⟩
@@ -510,7 +510,7 @@ include hsys hsp hlib hy hFW hstk htls hap hwa hG hI hcnt hown in
 the thread's one step. Either the key is installed (ZF set, the registers kept) and live from `m' + 1` on, or
 another thread's key was there first (ZF clear, RAX that key, the other registers kept), and that key is live from
 `m' + 1` on (`DtorsLive`). -/
-theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : ∀ M', DtorsLive r i K n M') {kl : Nat}
+theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : DtorsLive r i K n M) {kl : Nat}
     (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl) {s : MachineState} {m : Nat}
     (hu : LAt kl (sp - 120#64) 30 s) (hf : LzFacts L i rt sp box tp dp p wp np nl num s.data)
     (hrax : reg s.data .rax = 0#64) (hrdi : reg s.data .rdi ≠ 0#64)
@@ -524,13 +524,13 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : ∀ M', Dto
         (∀ q, InRange (sp - 120#64 + BitVec.ofNat 64 24) 24 q → u.data.dmem.get? q = s.data.dmem.get? q) ∧
         (∀ v, KeysKept r i K m (m' + 1) v) ∧
         ((u.data.status.zf = true ∧ (∀ g, reg u.data g = reg s.data g) ∧
-            ∀ k', m' + 1 ≤ k' → K (r.s k').lib ((reg s.data .rdi).setWidth 32).toNat) ∨
+            ∀ k', m' + 1 ≤ k' → k' ≤ M → K (r.s k').lib ((reg s.data .rdi).setWidth 32).toNat) ∨
           (u.data.status.zf = false ∧ (∀ g, g ≠ .rax → reg u.data g = reg s.data g) ∧
-            ∀ k', m' + 1 ≤ k' → K (r.s k').lib ((reg u.data .rax).setWidth 32).toNat)) := by
+            ∀ k', m' + 1 ≤ k' → k' ≤ M → K (r.s k').lib ((reg u.data .rax).setWidth 32).toNat)) := by
   have hnD : (addrOf dtorsKeyLabel).toNat + 8 ≤ 2 ^ 64 := by have := (addrOf dtorsKeyLabel).isLt; omega
   have hlz := stkFrame hf.common.stack (o := 120) (len := 48) (by decide) (by decide)
   have hLz : LzPc s.pc := ⟨kl, 30, hpl, by decide, hu.pc⟩
-  have hl : ¬ lib s.pc := hlib.not_lib (LzPc.code hLz).prog
+  have hl : ¬ lib s.pc := not_lib_lz hlib hLz
   have hA := cas_stepA (Spawn := Spawn) (tb := (L.tls i).1) (F := F) (Wa := fun _ ↦ False) hpl hy
     (fun q hF hd ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inl hd))))))) hF) hu.pc hl hf.common.dtors hal
   have hs : StepP lib Call Spawn (L.tls i).1 F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
@@ -593,8 +593,8 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : ∀ M', Dto
     refine .inr ⟨m', view s' ((r.s (m' + 1)).view (arch lib Call Spawn) i), hm', hm'M,
       ⟨hpc31, (hregs .rsp).trans hu.rsp, (hregs .rbp).trans hu.rbp, hlzm⟩,
       hf.tr htls hwa (fun q hq hx ↦ hkeep q hq.1 fun hd ↦ hx (.inr hd)) hmap hcnt' hw.1 (hregs .r14) (hregs .r15)
-        hdf', hp'v, hc', fun h0 ↦ hv0 (hw.2.symm.trans h0.2), hfr, hKK, .inl ⟨hzf, hregs, fun k' h1 ↦ ?_⟩⟩
-    have h := hlive k' (m' + 1) (by omega) h1 _ hv0 hw k' h1 (Nat.le_refl _)
+        hdf', hp'v, hc', fun h0 ↦ hv0 (hw.2.symm.trans h0.2), hfr, hKK, .inl ⟨hzf, hregs, fun k' h1 hkM ↦ ?_⟩⟩
+    have h := hlive (m' + 1) (by omega) (by omega) _ hv0 hw k' h1 hkM
     rwa [BitVec.toNat_setWidth]
   · -- another thread's key first
     have hne0 : wordOf ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ≠ 0 := by
@@ -604,8 +604,8 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : ∀ M', Dto
       hf.tr htls hwa (fun q hq hx ↦ hkeep q hq.1 fun hd ↦ hx (.inr hd)) hmap hcnt' (by rw [heqv]; exact hDm)
         (hregs .r14 (by decide)) (hregs .r15 (by decide)) hdf', hp'v, hc',
       fun h0 ↦ hne0 (by rw [← heqv]; exact h0.2), hfr, hKK,
-      .inr ⟨hzf, hregs, fun k' h1 ↦ ?_⟩⟩
-    have h := hlive k' m' (by omega) (by omega) _ hne0 ⟨hDm, rfl⟩ k' (by omega) (Nat.le_refl _)
+      .inr ⟨hzf, hregs, fun k' h1 hkM ↦ ?_⟩⟩
+    have h := hlive m' (by omega) (by omega) _ hne0 ⟨hDm, rfl⟩ k' (by omega) hkM
     show K (r.s k').lib ((reg s'.data .rax).setWidth 32).toNat
     rw [hrax', BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide)]
     exact h
@@ -669,7 +669,7 @@ theorem lz_end {x0 : Nat} {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.La
   · exact .inl (h60 h6)
   · have h := hrsi h6
     rw [← hrsi'] at h
-    exact .inr ⟨h47 h6, h⟩
+    exact .inr (.inl ⟨h47 h6, h⟩)
 
 include hsys hsp hlib hL hy hFW hstk htls hap hwa hG hI hcnt hnr hown hstko in
 /-- **`lazy_init` from its `lock cmpxchgq`** (30, RAX `0`, RDI the key it made, not `0`: made live by thread `i`'s
@@ -677,7 +677,7 @@ step at `c` and kept live by its steps since), `thread_start` placed at `k` with
 frame: the start runs at `M`, or it ended refused (a failed `pthread_key_delete` of its own key, 60), or at `m'` it
 stands back in `thread_start` at 91 with `LzFacts`, RBX the box, the count carried, `DTORS` set, and the key in RAX
 (the installed one) live from `m'` on. -/
-theorem lz_30 {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : ∀ M', DtorsLive r i K n M')
+theorem lz_30 {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : DtorsLive r i K n M)
     (hkh : KeysHeld r i K n M) {kl k : Nat} (hpll : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl)
     {w : Nat} (hw : Int64.ofBitVec (BitVec.ofNat 64 w) = Host.addrOf (k + 91)) {u : MachineState} {m : Nat}
     (hu : LAt kl (sp - 120#64) 30 u) (hf : LzFacts L i rt sp box tp dp p wp np nl num u.data)
@@ -694,7 +694,7 @@ theorem lz_30 {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : �
         SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 ∧
-        ∀ k', m' ≤ k' → K (r.s k').lib ((reg u'.data .rax).setWidth 32).toNat := by
+        ∀ k', m' ≤ k' → k' ≤ M → K (r.s k').lib ((reg u'.data .rax).setWidth 32).toNat := by
   have hlz := stkFrame hf.common.stack (o := 120) (len := 48) (by decide) (by decide)
   rcases lz_cas hsys hsp hlib hy hFW hstk htls hap hwa hG hI hcnt hown hal hlive hpll hu hf hrax hrdi hp hmM hc with
     hrun | ⟨m1, u1, hm1, hm1M, hlat1, hf1, hp1, hc1, hd1, hfr1, hKK1, hcase⟩
@@ -715,9 +715,9 @@ theorem lz_30 {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : �
         hp2 hm2M hc2 with
       hrun | ⟨m3, u3, hm3, hm3M, hT3, hf3, hrbx3, hrax3, hp3, hc3, hd3, -⟩
     · exact .inl hrun
-    refine .inr (.inr ⟨m3, u3, by omega, hm3M, hT3, hf3, hrbx3, hp3, hc3, hd3 (hd2 hd1), fun k' hk ↦ ?_⟩)
+    refine .inr (.inr ⟨m3, u3, by omega, hm3M, hT3, hf3, hrbx3, hp3, hc3, hd3 (hd2 hd1), fun k' hk hkM ↦ ?_⟩)
     rw [hrax3, hrax2, hregs1 .rdi]
-    exact hlv k' (by omega)
+    exact hlv k' (by omega) hkM
   -- lost: delete its own key (33), then return with the installed one
   rcases hQ2 with ⟨-, hz, -⟩ | ⟨hlat2, -, hrbx2, hrdi2, hk2⟩
   · exact absurd (hz.symm.trans hzf) (by decide)
@@ -746,9 +746,9 @@ theorem lz_30 {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : �
     hrun | ⟨m5, u5, hm5, hm5M, hT5, hf5, hrbx5, hrax5, hp5, hc5, hd5, -⟩
   · exact .inl hrun
   refine .inr (.inr ⟨m5, u5, by omega, hm5M, hT5, hf5, hrbx5, hp5, hc5, hd5 (hd4 (hd3 (hd2 hd1))),
-    fun k' hk ↦ ?_⟩)
+    fun k' hk hkM ↦ ?_⟩)
   rw [hrax5, hrax4, hsv3 .rbx rfl, hrbx2]
-  exact hlv k' (by omega)
+  exact hlv k' (by omega) hkM
 
 include hsys hsp hlib hL hy hFW hstk htls hap hwa hG hI hcnt hnr hown hstko hgot in
 /-- **`lazy_init`, from its entry** (`LEntry`, its frame at `sp - 120`, RBX the box, RBP `sp - 8`, the return address
@@ -756,7 +756,7 @@ include hsys hsp hlib hL hy hFW hstk htls hap hwa hG hI hcnt hnr hown hstko hgot
 then installs its key (`lz_30`). The start runs at `M`, or it ended refused (out of keys, 47; two keys `0`, 55; a
 failed delete, 60), or at `m'` it stands back in `thread_start` at 91 with `LzFacts`, RBX the box, the count
 carried, `DTORS` set, and the key in RAX live from `m'` on. -/
-theorem lz_run {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : ∀ M', DtorsLive r i K n M')
+theorem lz_run {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : DtorsLive r i K n M)
     (hkh : KeysHeld r i K n M) {kl k : Nat} (hpll : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code kl)
     {w : Nat} (hw : Int64.ofBitVec (BitVec.ofNat 64 w) = Host.addrOf (k + 91)) {s : MachineState} {m : Nat}
     (hu : LEntry kl (sp - 120#64) s) (hf : LzFacts L i rt sp box tp dp p wp np nl num s.data)
@@ -771,7 +771,7 @@ theorem lz_run {x0 : Nat} (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hlive : 
         SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R u' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (2 + o m') ∧
         ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 ∧
-        ∀ k', m' ≤ k' → K (r.s k').lib ((reg u'.data .rax).setWidth 32).toNat := by
+        ∀ k', m' ≤ k' → k' ≤ M → K (r.s k').lib ((reg u'.data .rax).setWidth 32).toNat := by
   have hlz := stkFrame hf.common.stack (o := 120) (len := 48) (by decide) (by decide)
   -- 0 → 5: the prologue
   rcases lz_walk (K := K) hsys hsp hlib hy hFW hstk hap hG hI hcnt hown hlz.1

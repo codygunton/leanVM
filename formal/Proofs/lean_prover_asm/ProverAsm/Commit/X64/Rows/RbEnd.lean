@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # `additive_ntt_f64::rows` of a codeword that is not kept
 
 - `BtSite.fin`: from the end of the last dispatch (2161) to the return, where `RowsPost` holds;
-- `rows_rebuilt`: the whole arm of tag 2, from the entry to the return or to a failed allocation.
+- `rows_rebuilt`: the whole arm of tag 2, from the entry to the return, to a failed allocation or to the C library's `abort`.
 -/
 
 namespace ProverAsm.Commit.X64.Rows
@@ -317,7 +317,8 @@ theorem fin (hbs : bs = btL cap n ps X g) (hp : Placed code k) (hfree : FreeSpec
 
 end BtSite
 
-/-- **`rows` of a codeword that is not kept**, from the entry to the return or to a failed allocation. `kb` and `kl` are
+/-- **`rows` of a codeword that is not kept**, from the entry to the return, to a failed allocation or to the C library's `abort`
+(a claim on a worker registers a destructor). `kb` and `kl` are
 the places of the closure of `Rebuild::run` and of `stage_fill`, `kd` that of the last dispatch's closure. -/
 theorem rows_rebuilt {ka kf kr kb kl kd N0 Sd Sc : Nat} (hp : Placed code k) (hmal : MallocSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hres : ReserveStopFor AllocAbort pcsReserveSym 48 8 rt Sr) (hSr : Sr + 608 ≤ S)
@@ -333,7 +334,7 @@ theorem rows_rebuilt {ka kf kr kb kl kd N0 Sd Sc : Nat} (hp : Placed code k) (hm
     (hok : ∀ deep maxG nl, Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0 →
       RebuildOk N start deep maxG nl n msg.length) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨deep, maxG, nl, hW⟩ := Rebuilt.of_pre hpre hmore h2
   have hN : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
     obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre
@@ -341,7 +342,7 @@ theorem rows_rebuilt {ka kf kr kb kl kd N0 Sd Sc : Nat} (hp : Placed code k) (hm
   obtain ⟨ev, tb, hN⟩ := hN
   refine (rebuild_site hp hmal hres hSr hnext hSn hpre hmore hW (hok _ _ _ hW)).bind fun st1 h1 => ?_
   rcases h1 with h1 | ⟨L, cap, cs, g, σ, h1⟩
-  · exact .done _ (.inr h1)
+  · exact .done _ (.inr (.inl h1))
   refine (built_site hp hmal hfree hres hSr hN hE hkb hkl hent hb1 hb2 hb3 h1).bind fun st2 h2 => ?_
   rcases h2 with h2 | ⟨σf, d1, X, val, cap, parts, ls, bs, W, g, σ, h2, hbs⟩
   · exact .done _ (.inr h2)

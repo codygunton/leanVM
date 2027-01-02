@@ -72,10 +72,11 @@ theorem byte_zero {d : DataMem} {a : BitVec 64} (h : d.get? a = some 0) : WordAt
     rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero _, h]
     rfl
 
-/-- **The transpose's callees on the caller's thread**, with the stop of a refused `posix_memalign`. -/
+/-- **The transpose's callees on the caller's thread**, with the stops of a refused `posix_memalign` and of a
+destructor's record that the C library has no memory for. -/
 theorem Call.Parts.callees (H : c.Parts Ss k Sc St Sg Sr)
     (hgrow : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf ∧
-      ∀ st, ClaimNull (growCalls kf) st → Stp st) :
+      ∀ st, ClaimStop (growCalls kf) st → Stp st) :
     TlmCalleesTo Stp c.rt (c.rt.budget + 128) (c.sc.tbs 0) 512 := by
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
@@ -84,9 +85,9 @@ theorem Call.Parts.callees (H : c.Parts Ss k Sc St Sg Sr)
   have h1 : c.rt.budget ≤ c.rt.budget + 128 := Nat.le_add_right _ _
   exact ⟨hmc.up h1, hms.up h1, htls.up h1, hplt, fun σ m hm =>
     ProverX64V3Clmul.Runtime.Register.register_specR hkr (C := ProverAsm.Runtime.X64.Conf.all)
-      (hcxa.up h1).toR σ m ⟨hm, .all⟩,
+      (hcxa.up h1).toR (fun _ _ _ => .inl fun _ h => hnull _ (.inr h.1)) σ m ⟨hm, .all⟩,
     ProverX64V3Clmul.Ntt.Transpose.ReserveCall.reserve_linesTo hka hkf hpma hmc hfree (Nat.le_refl _)
-      (fun h => absurd h (by decide)) hnull (by decide)⟩
+      (fun h => absurd h (by decide)) (fun _ h => hnull _ (.inl h)) (by decide)⟩
 
 /-- What the transpose and the passes need. -/
 theorem Call.Parts.env (H : c.Parts Ss k Sc St Sg Sr) (hst : TransformStops Stp StpS) (E : c.Entry it)

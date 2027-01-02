@@ -71,7 +71,7 @@ theorem LG.out4 (hx : Ok x) {s : Nat} {d : MachineData} (h : LG x bf s g d) : In
 /-- The regions of a cut with the four slots alone. -/
 theorem out_reg (hx : Ok x) {s : Nat} {d d' : MachineData} (hL : LG x bf s g d) {g' : Nat → BitVec 64} (h46 : g' 46 = g 46) :
     ∀ (i : Nat) (q : Nat × Nat), [(46, 96)][i]? = some q → InK x ([Kd.out].getD i .frm) (g' q.1) q.2 ∧
-      ([Kd.out].getD i .frm = .heap → Mapped d'.dmem (g' q.1) q.2) := fun i q hq ↦ by
+      ([Kd.out].getD i .frm = .heap → HeapIn x bf d'.dmem (g' q.1) q.2) := fun i q hq ↦ by
   rcases i with _ | i
   · cases hq
     exact ⟨by show InK x .out (g' 46) 96; rw [h46]; exact hL.out4 hx, fun h ↦ by cases h⟩
@@ -131,8 +131,8 @@ theorem colS_eval {env : Env} {r w i z : Nat} (h : (Sym.load r 0 8).eval env = B
   rfl
 
 /-- **At a column**: its four words. -/
-theorem lc_step (hp : Placed code k) (hx : Ok x) {s j i : Nat} (hA : At k x bf lc (LcQ x bf s j i) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf lk (LkQ x bf s j) g' st') st := by
+theorem lc_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s j i : Nat} (hA : At k x bf lc (LcQ x bf s j i) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf lk (LkQ x bf s j) g' st') st := by
   obtain ⟨-, hL, hS, hT, hC, hsrc, h86, h88, h140⟩ := hA.p
   have hro := hL.rows hx
   have hcov : ∃ h : i < x.cols.length, x.z0 + 4 * s + 4 ≤ x.cols[i].length := by
@@ -154,7 +154,7 @@ theorem lc_step (hp : Placed code k) (hx : Ok x) {s j i : Nat} (hA : At k x bf l
       !(CmpOp.apply .eq .W64 (g 81) ((Sym.load 9 8 8).eval (lc.envAt k g st.data)))) = false
     rw [hl, hT.g81, gt_eval (by omega) hlen64]
     exact decide_eq_false (by omega)
-  refine At2.walk hp hA wLc ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wLc ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · exact absurd (c4.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
   · exact absurd (c3.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
   · have hg := gOf_ge (n := 132) (σ := sLcK) (by decide) (env := lc.envAt k g st.data)
@@ -180,8 +180,8 @@ theorem col_of (hx : Ok x) {s j i : Nat} {d : MachineData} (hL : LG x bf s g d) 
   exact ⟨h, by omega, (hx.cols.2.2 i h).2.1.1⟩
 
 /-- **At a product**: the products of the two columns' words. -/
-theorem lp_step (hp : Placed code k) (hx : Ok x) {s j i i' : Nat} (hA : At k x bf lp (LpQ x bf s j i i') g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf lk (LkQ x bf s j) g' st') st := by
+theorem lp_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s j i i' : Nat} (hA : At k x bf lp (LpQ x bf s j i i') g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf lk (LkQ x bf s j) g' st') st := by
   obtain ⟨-, hL, hS, hT, hC, hsrc, h84, h86, h88, h89, h140, h141⟩ := hA.p
   have hro := hL.rows hx
   obtain ⟨hi, hlen, hl64⟩ := col_of hx hL hT.lt (i := i) (by rw [hsrc]; exact List.mem_cons_self ..)
@@ -214,7 +214,7 @@ theorem lp_step (hp : Placed code k) (hx : Ok x) {s j i i' : Nat} (hA : At k x b
       CmpOp.apply .eq .W64 (g 81) ((Sym.load 11 8 8).eval (lp.envAt k g st.data))) = true
     rw [hl', hT.g81, le_eval (by omega) hl64']
     exact decide_eq_true hlen'
-  refine At2.walk hp hA wLp ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine hA.walk hr hp hx wLp ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · exact absurd (c4.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
   · exact absurd (c3.symm.trans (holds_cond h (b := true) (by decide +kernel))) (by decide)
@@ -244,13 +244,13 @@ theorem lt_set (hx : Ok x) {s j : Nat} (hA : At k x bf lt (LtQ x bf s j) g st) (
   have one : ∀ {g : Nat → BitVec 64} (i : Nat) (w : BitVec 64), i < 4 → At k x bf lt (LtQ x bf s j) g st →
       At k x bf lt (LtQ x bf s j) (setG g (200 + i) w) st := fun {g} i w hi h ↦ by
     have hne : ∀ j < 200, setG g (200 + i) w j = g j := fun j hj ↦ setG_ne (by omega)
-    refine h.update (by omega) (fun p hp ↦ ?_) (by interval_cases i <;> decide +kernel) (fun _ ↦ Iff.rfl) ?_
+    refine h.update (by omega) (fun p hp ↦ ?_) (by interval_cases i <;> decide +kernel) ?_
     · have : lt.rs.all (fun p ↦ decide (p.1 < 200)) = true := by decide
       have := List.all_eq_true.mp this p hp
       rw [decide_eq_true_eq] at this
       omega
-    · obtain ⟨⟨hl, hc⟩, hL, hS, hT, h84, h85⟩ := h.p
-      exact ⟨⟨fun j h1 h2 ↦ (hne j (by omega)).trans (hl j h1 h2), hc⟩, hL.move hx h (fun j hj ↦ hne j (by omega)) ⟨fun _ _ ↦ rfl, fun _ h ↦ h⟩,
+    · obtain ⟨-, hL, hS, hT, h84, h85⟩ := h.p
+      exact ⟨hL.move hx h (fun j hj ↦ hne j (by omega)) ⟨fun _ _ ↦ rfl, fun _ h ↦ h⟩,
         hS.move fun j hj _ ↦ hne j (by omega), hT.move fun j hj _ ↦ hne j (by omega), (hne 84 (by decide)).trans h84,
         (hne 85 (by decide)).trans (h85.trans (by rw [hne 38 (by decide)]))⟩
   have h := one 3 (v 3) (by decide) (one 2 (v 2) (by decide) (one 1 (v 1) (by decide) (one 0 (v 0) (by decide) hA)))
@@ -263,8 +263,8 @@ theorem co_of {s j : Nat} (hL : LG x bf s g st.data) (h85 : g 85 = g 38 + BitVec
   (h q hq l hl).trans (load_co (A := lt) hL (r := 10) (w := 85) (n := 96) rfl h85 hj hq hl)
 
 /-- **A term**: from the head of the loop over the terms to the accumulation. -/
-theorem lt_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA0 : At k x bf lt (LtQ x bf s j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf lk (LkQ x bf s j) g' st') st := by
+theorem lt_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA0 : At k x bf lt (LtQ x bf s j) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf lk (LkQ x bf s j) g' st') st := by
   let i1 := match (x.tm j).1 with | .col i => i | .prod i _ => i | .index => 0
   let i2 := match (x.tm j).1 with | .col _ => 0 | .prod _ i => i | .index => 0
   obtain ⟨g, hA, hv⟩ := lt_set hx hA0 fun m ↦ match m with
@@ -287,7 +287,7 @@ theorem lt_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA0 : At k x bf lt
     rw [h, eq64, ← decide_not]
     congr 1
     exact propext ⟨fun h e ↦ h (by rw [e]; rfl), fun h e ↦ h (BitVec.eq_of_toNat_eq e)⟩
-  refine At2.walk hp hA wLt ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wLt ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · -- a column
     have hc := holds_cond h (c := zeroS (.load 9 0 8)) (b := true) (by decide +kernel)
     have hsrc : ∃ i, (x.tm j).1 = .col i := by
@@ -308,7 +308,7 @@ theorem lt_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA0 : At k x bf lt
     have h88 : gOf sLtC (lt.envAt k g st.data) 88 = x.ent i := h200
     have h140 : gOf sLtC (lt.envAt k g st.data) 140 = x.cw i (x.z0 + 4 * s) := h202
     have hk := col_kinds hx hi (z := x.z0 + 4 * s) (m := 4) hlen (by decide)
-    refine lc_step hp hx (i := i) (edgeF (B := lc) (Q' := LcQ x bf s j i) hx hA h.1 h.2.2 eLtC (l := [(46, 96), (88, 16), (140, 32)]) rfl (by decide)
+    refine lc_step hr hp hx (i := i) (edgeF (B := lc) (Q' := LcQ x bf s j i) hx hA h.1 h.2.2 eLtC (l := [(46, 96), (88, 16), (140, 32)]) rfl (by decide)
       (fun r q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq) fun _ ↦ ⟨hL', ?_, ?_, co_of (k := k) hL h85 hT.lt ?_, hsrc, h86, h88, h140⟩)
     · rcases r with _ | _ | _ | r
       · cases hq
@@ -394,7 +394,7 @@ theorem lt_step (hp : Placed code k) (hx : Ok x) {s j : Nat} (hA0 : At k x bf lt
       rw [add_ofNat, add_ofNat] at this
       rw [add_ofNat]
       exact (hL'.inp _ (hx.tmIn (48 * j + (16 + t)) (by omega))).trans this
-    refine lp_step hp hx (i := i) (i' := i') (edgeF (B := lp) (Q' := LpQ x bf s j i i') hx hA h.1 h.2.2 eLtP
+    refine lp_step hr hp hx (i := i) (i' := i') (edgeF (B := lp) (Q' := LpQ x bf s j i i') hx hA h.1 h.2.2 eLtP
       (l := [(46, 96), (84, 48), (88, 16), (89, 16), (140, 32), (141, 32)]) rfl (by decide)
       (fun r q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq) fun _ ↦ ⟨hL', ?_, ?_, co_of (k := k) hL h85 hT.lt ?_, hsrc, h84', h86, h88, h89, h140, h141⟩)
     · rcases r with _ | _ | _ | _ | _ | _ | r
