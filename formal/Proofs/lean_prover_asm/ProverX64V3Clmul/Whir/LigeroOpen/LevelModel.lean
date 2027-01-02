@@ -169,30 +169,48 @@ omit [Kraken.Labels] in
 theorem once_len : v.once.length ≤ v.nq := known_le known_once
 
 omit [Kraken.Labels] in
+theorem flat_le {α : Type} {n : Nat} : ∀ {l : List (List α)}, (∀ t ∈ l, t.length ≤ n) → l.flatten.length ≤ n * l.length
+  | [], _ => by simp
+  | t :: l, h => by
+    have h1 := h t List.mem_cons_self
+    have h2 := flat_le fun u hu ↦ h u (List.mem_cons_of_mem _ hu)
+    rw [List.flatten_cons, List.length_append, List.length_cons, Nat.mul_succ]
+    omega
+
+omit [Kraken.Labels] in
+/-- **The tokens after `l` levels**: none is empty; how many they are, and how many bytes. -/
 theorem acc_len (hq : ∀ q ∈ v.a.qs, q < 2 ^ v.a.N) (hw : ∀ q < 2 ^ v.a.N, (v.a.word q).length = 48) :
-    ∀ l, (∀ t ∈ (v.acc l).1, 0 < t.length ∧ t.length ≤ 384) ∧ (v.acc l).1.length ≤ v.nq * (l + 1)
+    ∀ l, (∀ t ∈ (v.acc l).1, 0 < t.length) ∧ v.once.length ≤ (v.acc l).1.length ∧ (v.acc l).1.length ≤ v.nq * (l + 1) ∧ (v.acc l).1.flatten.length ≤ v.nq * (384 + 32 * l)
   | 0 => by
-    refine ⟨fun t ht ↦ ?_, ?_⟩
-    · obtain ⟨q, hq', rfl⟩ := List.mem_map.mp (show t ∈ v.rowT from ht)
+    have h : ∀ t ∈ v.rowT, t.length = 384 := fun t ht ↦ by
+      obtain ⟨q, hq', rfl⟩ := List.mem_map.mp ht
       obtain ⟨p, hp, e⟩ := (known_once.2 q).mp hq'
       have e : p = q := e
       rw [ProverAsm.Contract.Commit.length_flatMap_toBytes, hw q (e ▸ hq p hp)]
-      decide
-    · show (v.once.map _).length ≤ _
-      rw [List.length_map, Nat.zero_add, Nat.mul_one]
-      exact once_len
+    have hl : v.rowT.length = v.once.length := List.length_map ..
+    have h1 := once_len (v := v)
+    refine ⟨fun t ht ↦ by rw [h t ht]; decide, Nat.le_of_eq hl.symm, by show v.rowT.length ≤ _; omega, ?_⟩
+    have := flat_le fun t ht ↦ Nat.le_of_eq (h t ht)
+    rw [hl] at this
+    show v.rowT.flatten.length ≤ _
+    omega
   | l + 1 => by
-    obtain ⟨h1, h2⟩ := acc_len hq hw l
+    obtain ⟨h1, h2, h3, h4⟩ := acc_len hq hw l
     rw [Vw.acc_succ]
-    refine ⟨fun t ht ↦ ?_, ?_⟩
-    · rcases List.mem_append.mp (show t ∈ (v.acc l).1 ++ _ from ht) with ht | ht
-      · exact h1 t ht
-      · obtain ⟨i, -, rfl⟩ := List.mem_map.mp ht
-        rw [ProverAsm.Commit.X64.Finish.length_digestBytes]
-        decide
-    · show ((v.acc l).1 ++ _).length ≤ _
-      rw [List.length_append, List.length_map, Nat.mul_succ]
-      exact Nat.add_le_add h2 (Nat.le_trans (List.length_filter_le _ _) (known_le (known_acc l)))
+    generalize hT : (((v.acc l).2.filter fun i ↦ i ^^^ 1 ∉ (v.acc l).2).map fun i ↦ KeccakHash.digestBytes (v.node l (i ^^^ 1))) = T
+    have hd : ∀ t ∈ T, t.length = 32 := fun t ht ↦ by
+      rw [← hT] at ht
+      obtain ⟨i, -, rfl⟩ := List.mem_map.mp ht
+      exact ProverAsm.Commit.X64.Finish.length_digestBytes _
+    have hn : T.length ≤ v.nq := by
+      rw [← hT, List.length_map]
+      exact Nat.le_trans (List.length_filter_le _ _) (known_le (known_acc l))
+    have hf := flat_le fun t ht ↦ Nat.le_of_eq (hd t ht)
+    have e : (openLevel v.node (v.acc l) l).1 = (v.acc l).1 ++ T := by rw [← hT]; rfl
+    rw [e, List.flatten_append, List.length_append, List.length_append]
+    refine ⟨fun t ht ↦ (List.mem_append.mp ht).elim (h1 t) fun ht ↦ by rw [hd t ht]; decide, by omega, by rw [Nat.mul_succ]; omega, ?_⟩
+    rw [show 384 + 32 * (l + 1) = 384 + 32 * l + 32 by omega, Nat.mul_add v.nq _ 32]
+    omega
 
 /-- **All levels' tokens are the canonical opening.** -/
 theorem opening_all (h : Tr x v) : (v.acc v.a.N).1.reverse.flatten =
