@@ -72,7 +72,7 @@ theorem home_of (hS : 3184 ≤ S) : Home rt S σ T pool wp tb cell sc (taken g) 
   have hR := call_regions hC
   obtain ⟨hpre, htb, -, -, -, -, -⟩ := hC
   have hlm := leaves_mapped hpre
-  obtain ⟨-, h16, hrt, hready, hres, hlv, hlt, -, ⟨hps, -, -⟩, ⟨-, htr⟩, -, -, -, -, hscr, hoffs, ⟨-, hw1, hw2, hshared, hro, hstart⟩, -, -, ht0⟩ := hpre
+  obtain ⟨-, h16, hrt, hready, hres, hlv, hlt, -, ⟨hps, -, -⟩, ⟨-, htr⟩, -, -, -, -, hscr, hoffs, ⟨-, hw1, hw2, hshared, hro, hstart⟩, -, -, ht0, -⟩ := hpre
   rw [htb] at hscr hshared hro ht0
   have sub : ∀ {r}, r ∈ written g m0 ++ taken g → r ∈ g.regions m0 := written_mem.mp
   have hps' := ProverAsm.Transcript.X64Tier.ProverStateAt.mapped hps
