@@ -61,10 +61,27 @@ theorem entries_refused {own : List (BitVec 64 × Nat)} (H : Home rt S σ T pool
     (r15 : reg st.data .r15 = BitVec.ofNat 64 8) (hpc : st.pc = Host.addrOf (k + 1166)) (hr : Reaches s0 st) (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') : Eventually (step1 Host.exe) R st :=
   refused8 H hS hp hk wRE1 ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl r15 rfl rfl hpc hr stop
 
+/-- **The return of the refused allocation** (directive 1182) goes to the one call that ends the run. -/
+theorem refused_return {own : List (BitVec 64 × Nat)} (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Args σ T pool wp tb cell sc taken a.ps m0 8) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
+    (hk : CallKept rt S σ T pool wp tb cell sc recFrame taken a.ps m0 σ' lines own st.data) (rax : reg st.data .rax = 0) (r15 : reg st.data .r15 = BitVec.ofNat 64 8) (w224 : FrWord m0 224 1 st.data) (hpc : st.pc = Host.addrOf (k + 1182)) (hr : Reaches s0 st)
+    (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') : Eventually (step1 Host.exe) R st := by
+  let g := gv st.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) []
+  have hA : WideAt m0 recFrame [] atRE0 g := rfl
+  refine seg_walk H hS hp hk wRE0 hA ProverAsm.Whir.Rec.OpenFirst.extra_nil hpc (fun q hq ↦ ?_) (fun w' hw' ↦ ?_) (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil)
+    (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) ⟨trivial, trivial⟩ hr ⟨fun s1 hl r1 ↦ ?_, trivial⟩
+  · simp only [atRE0, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact .inl rfl
+    · exact .inr (.inr rax)
+  · obtain rfl := List.mem_singleton.mp hw'
+    exact ⟨rfl, .inl ⟨rfl, by decide, w224⟩⟩
+  obtain ⟨M1, -, g1, -⟩ := seg_leaf H hAr hS hk hA ProverAsm.Whir.Rec.OpenFirst.extra_nil (fun _ hb ↦ hb) hl (f' := recFrame) (o := 8) (lim := []) rfl (by omega) (by decide +kernel) fun q hq ↦ absurd hq List.not_mem_nil
+  exact entries_refused H hS hp M1.kept ((g1 .r15 rfl).trans r15) hl.2.2 r1 stop
+
 /-- **From directive 1128 to the allocation's return** (1182): RAX is the buffer, or 0. -/
 theorem lanes_move (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hsh : TermsShape a.μ a.B.terms)
     (h : AtLift rt S σ T pool wp tb cell sc a m0 σ' lines pb sp threads st.data) (hpc : st.pc = Host.addrOf (k + 1128)) (hr : Reaches s0 st)
-    (refused : ∀ st' σ2, CallKept rt S σ T pool wp tb cell sc recFrame taken a.ps m0 σ2 lines (laneBlocks m0 2176 st.data ++ (stayBlocks a m0.dmem ++ pb.blocks)) st'.data → st'.pc = Host.addrOf (k + 1182) → reg st'.data .rax = 0 → reg st'.data .r15 = BitVec.ofNat 64 8 →
+    (refused : ∀ st' σ2, CallKept rt S σ T pool wp tb cell sc recFrame taken a.ps m0 σ2 lines (laneBlocks m0 2176 st.data ++ (stayBlocks a m0.dmem ++ pb.blocks)) st'.data → st'.pc = Host.addrOf (k + 1182) → reg st'.data .rax = 0 → reg st'.data .r15 = BitVec.ofNat 64 8 → FrWord m0 224 1 st'.data →
       Reaches s0 st' → (∀ st'', Reaches st' st'' → RefusedExit st'' → StageStop (recStage k) s0 st'') → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ2 x, Mid rt S σ T pool wp tb cell sc taken a.ps m0 st.data.dmem (laneBlocks m0 2176 st.data ++ (stayBlocks a m0.dmem ++ pb.blocks)) recFrame σ2 lines ((x, 176) :: (laneBlocks m0 2176 st.data ++ (stayBlocks a m0.dmem ++ pb.blocks))) (frOf ((0, 0, 8) :: limR0)) st'.data →
       Moves st.data.dmem st'.data.dmem (fr m0 2176) (fr m0 1168) 248 → (FrWord m0 224 1 st'.data ∧ FrWord m0 336 1024 st'.data ∧ FrWord m0 280 (wordOf st'.data.dmem (fr m0 1336) 8) st'.data ∧ FrWord m0 560 a.nTerms st'.data) →
@@ -157,7 +174,7 @@ theorem lanes_move (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr :
     have e : (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 10)) (BitVec.ofNat 64 63))).toNat = 1024 := by decide +kernel
     rwa [e] at h1
   refine alloc_mid halloc H hAr hSr (i := 1181) (by heavy_decide) (Mid.start M1.kept) hl.2.2.1 hl.2.2.2 r1 (n := 176) (by decide) hdi (g1 .rsi rfl)
-    (fun s2 σ2 M2 p2 a2 k2 r2 stop ↦ refused s2 σ2 M2.kept p2 a2 ((k2 .r15 rfl).trans (g1 .r15 rfl)) r2 stop) fun s2 σ2 M2 p2 a2 al2 no2 k2 r2 ↦ ?_
+    (fun s2 σ2 M2 p2 a2 k2 r2 stop ↦ refused s2 σ2 M2.kept p2 a2 ((k2 .r15 rfl).trans (g1 .r15 rfl)) (M2.frame.frWord x224 rfl (by decide)) r2 stop) fun s2 σ2 M2 p2 a2 al2 no2 k2 r2 ↦ ?_
   have mv : ∀ {o x : Nat}, FrWord m0 o x s1.data → o + 8 ≤ frN → FrWord m0 o x s2.data := fun hw ho ↦ M2.frame.frWord hw rfl ho
   have e12 : Eqs s1.data.dmem s2.data.dmem (fr m0 1168) 248 := M2.frame.fr (by decide) (by decide)
   have e1336 : wordOf s2.data.dmem (fr m0 1336) 8 = wordOf s1.data.dmem (fr m0 1336) 8 := (M2.frame.fr (n := 8) (by decide) (by decide)).word
@@ -166,6 +183,7 @@ theorem lanes_move (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr :
 
 end
 
+#guard_axioms refused_return
 #guard_axioms lanes_move
 
 end
