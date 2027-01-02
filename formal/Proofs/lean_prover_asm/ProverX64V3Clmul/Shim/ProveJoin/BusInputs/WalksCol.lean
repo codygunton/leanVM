@@ -24,7 +24,7 @@ private theorem col6 : ∀ i < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (180
 
 /-- **A column's walk.** -/
 theorem okCol {i p : Nat} (hi : i < 210) (hp : p < 2) : walkOkJ jt [4625, 4661] (cCol i p) (eCol i p) = true := by
-  have key : ∀ k, k ≤ i → i < k + 30 → (∀ j < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (k + j) p) (eCol (k + j) p) = true) → walkOk [4625, 4661] (cCol i p) (eCol i p) jt = true := fun k h1 h2 h ↦ by
+  have key : ∀ k, k ≤ i → i < k + 30 → (∀ j < 30, ∀ p < 2, walkOkJ jt [4625, 4661] (cCol (k + j) p) (eCol (k + j) p) = true) → walkOkJ jt [4625, 4661] (cCol i p) (eCol i p) = true := fun k h1 h2 h ↦ by
     have := h (i - k) (by omega) p hp
     rwa [Nat.add_sub_cancel' h1] at this
   by_cases h1 : i < 30
