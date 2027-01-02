@@ -1,3 +1,4 @@
+import ProverX64V3Clmul.Runtime.Threads.Pool.SiteKit
 import ProverAsm.Layout.X64.Build.D3.Join
 import ProverAsm.Layout.X64.Build.Front
 import ProverX64V3Clmul.Shim.C12.PowersSafeTarget
@@ -169,11 +170,25 @@ theorem to_writer_build {Stp : MachineState → Prop} [StopOk Stp a] (hp : Place
   · exact (to_writer hp hpR hpL hpLin h hL hT hT64 hbud hS hSd hlin hd hA hN).mono fun _ h ↦ .inr h
   · exact .done _ (.inl hs)
 
+/-- **A `DispSite` site at its opening, in the pool's form** (`SiteAtOpen`), its job's bytes as before the publication. -/
+theorem AtDispSite.form {C : SiteC} {k : Nat} {rt : Runtime} {S Sd : Nat} {σ0 : RtState} {T : Nat} {pool wp cell F : BitVec 64} {sc : Scratches} {mE : MachineData}
+    {o : MachineState} (hC : C.Ok) (hPl : C.Plain) (hbud : rt.budget ≤ Sd + drainFrame) (h : AtDispSite C k rt S σ0 T pool wp cell sc mE F Sd o) :
+    ∃ (σ : RtState) (job : Job) (J : BitVec 64 → Prop) (s : DataMem), ProverAsm.Threads.Pool.SiteAtOpen C.row k rt Sd T cell pool F job (fun d ↦ ∀ q, J q → d.get? q = s.get? q) o
+      (C.row.view k Sd T pool wp F σ.thr o.data) := by
+  obtain ⟨_, σ, s, _, job, J, _, _, _, _, _, P, O, -, JT⟩ := h
+  exact ⟨σ, job, J, s.dmem, ProverAsm.Runtime.X64.DispSite.siteAtOpen hPl P O (ProverAsm.Runtime.X64.DispSite.at_call hC P O JT.toJobSt) hbud fun _ h ↦ h⟩
+
+omit [Host] in
+/-- The committed writer's site meets the premises of `AtDispSite.form`. -/
+theorem writer_plain : (site3At 1892).Ok ∧ (site3At 1892).Plain := ⟨site3_ok.toOk, rfl, rfl, rfl, rfl, rfl⟩
+
 end Writer
 
 #guard_axioms to_powers_span
 #guard_axioms to_powers_claims
 #guard_axioms to_writer
 #guard_axioms to_writer_build
+#guard_axioms AtDispSite.form
+#guard_axioms writer_plain
 
 end Deployment.C12.Openings

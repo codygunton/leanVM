@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.WaitFacts
 import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.DispatchAbort
 import ProverX64V3Clmul.Shim.C12.JoinedReleaseTarget
+import ProverX64V3Clmul.Runtime.Threads.Pool.SiteKit
 import ProverAsm.Contract.Prove.InTaskOff
 import ProverAsm.Heavy
 
@@ -9,7 +10,7 @@ import ProverAsm.Heavy
 
 `lock_released`: from the dispatch's lock (`AtLock`, directive 262) the run is at the store that opens the dispatch, where every premise
 of `Deployment.C12.Target.joinedDispatchRelease` holds, the claims' safety among them (`plan_safe`); so its end holds there (`Released`): the
-wait, the release and the pool ready again, or a stop of a claim. The result that it names is a task's slot: the number of the
+wait, the release and the pool ready again, or a stop of a claim. The opening is also in the pool's form (`SiteAtOpen`). The result that it names is a task's slot: the number of the
 streams' ids in the task's part, and its flag.
 
 `to_plan_released`: the same from the head of the dispatch (directive 244), with the setups done, two threads or more and two tasks or
@@ -75,6 +76,8 @@ theorem partBytes_at {N : BitVec 64 → Prop} {d : DataMem} {a : BitVec 64} {h :
     rw [show a + 40#64 + BitVec.ofNat 64 8 = a + 48#64 by rw [BitVec.add_assoc]; rfl, h]
     simp [partBytes]
 
+theorem plan_plain : site.Plain := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 section
 variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat} {tb cell : BitVec 64} {off T : Nat}
   {σs : RtState} {ms : MachineData} {r r1 : RtState} {H H1 M Hq : BitVec 64 → Prop} {g : Nat → BitVec 64} {st s : MachineState} {d1 : MachineData} {t : Option GPowHdr}
@@ -107,6 +110,8 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
     (hd : DrainSpecMachine rt Sd cell off) (hcl : ∀ tb', ClosFn rt Sd tb' stop) (A : AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s)
     {i : Nat} (hi : i < (eoPlan c g hs.length).tasks) :
     Eventually (step1 Host.exe) (fun o ↦ ProverAsm.Runtime.X64.DispSite.AtOpen site k rt r1 T p wp cell sc (entAt c s.data.dmem) [] (siteF c) sc.lines r1 s.data o ∧
+      ProverAsm.Threads.Pool.SiteAtOpen site.row k rt Sd T cell p (siteF c) (planJob (eoPlan c g hs.length)) (fun d ↦ ∀ q, planJ s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) hp q → d.get? q = s.data.dmem.get? q) o
+        (site.row.view k Sd T p wp (siteF c) r1.thr o.data) ∧
       Released eoD k (planCtx rt c T p wp cell sc) r1 stop ((eoPlan c g hs.length).slot i + 40#64)
         (partBytes (numberTask (taskHints (eoLists nc hs) i))) o) s := by
   have R1 := E.real
@@ -141,8 +146,9 @@ theorem lock_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs
   have hfrS : ∀ q, InRange (c.fr.base - 8#64) 2912 q → OnStk c q := fun q hq ↦
     (kit_stk (rt := rt) (X := ⟨T, p, wp, sc.tbs 0 + addrOf inTaskDtpoffLabel, cell, 0, sc.tbs, sc.off⟩) he hS8).1 (hfr.frame_stk hq)
   have hn2 : 2 ≤ (eoPlan c g hs.length).tasks := A.n2
-  refine (at_open site_ok hp' P A.pc A.st.rsp A.st.df).mono fun o O ↦ ⟨O, ?_⟩
+  refine (at_open site_ok hp' P A.pc A.st.rsp A.st.df).mono fun o O ↦ ?_
   have AC := at_call site_ok P O JT.toJobSt
+  refine ⟨O, ProverAsm.Runtime.X64.DispSite.siteAtOpen plan_plain P O AC hbud fun _ h ↦ h, ?_⟩
   have DA := AC.dispatchAt site_ok hp' P O hbud hst
   obtain ⟨μ, hopen⟩ := DA.opened
   obtain ⟨hpR, -, -, -⟩ := AC.keeps site_ok
@@ -385,6 +391,8 @@ theorem to_plan_released (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc
     (hi : i < (eoPlan c g hs.length).tasks) :
     Eventually (step1 Host.exe) (fun o ↦ ∃ (r1 : RtState) (p wp : BitVec 64) (sc : Scratches) (s : MachineData),
       ProverAsm.Runtime.X64.DispSite.AtOpen site k rt r1 T p wp cell sc (entAt c s.dmem) [] (siteF c) sc.lines r1 s o ∧
+      ProverAsm.Threads.Pool.SiteAtOpen site.row k rt Sd T cell p (siteF c) (planJob (eoPlan c g hs.length)) (fun d ↦ ∀ q, planJ s.dmem (eoPlan c g hs.length) (eoLists nc hs) hp q → d.get? q = s.dmem.get? q) o
+        (site.row.view k Sd T p wp (siteF c) r1.thr o.data) ∧
       Released eoD k (planCtx rt c T p wp cell sc) r1 AllocAbort ((eoPlan c g hs.length).slot i + 40#64)
         (partBytes (numberTask (taskHints (eoLists nc hs) i))) o) st := by
   have hS : 8 ≤ c.S := by omega

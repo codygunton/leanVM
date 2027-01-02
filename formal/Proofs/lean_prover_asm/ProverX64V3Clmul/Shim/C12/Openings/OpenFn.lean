@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.KeccakGkr.OpenFn.Join
 import ProverX64V3Clmul.KeccakGkr.StepSums.SiteOpen
 import ProverX64V3Clmul.KeccakGkr.RowsSums.SiteKit
+import ProverX64V3Clmul.Runtime.Threads.Pool.SiteKit
 import ProverAsm.Heavy
 
 /-!
@@ -12,6 +13,8 @@ refused allocation (`OpenRefused`):
 - `to_openSums`: the step sums' dispatch (601), with `StepSums.SiteOpen.AtOpen`;
 - `to_openFirst`: the dispatch that makes the first rows (1010), with `OpenSite.AtOpen` and the site's checks (`firstSite_ok`);
 - `to_openNext`: the one that folds the rows in round `r` (1453), with the same (`nextSite_ok`).
+
+Each opening is also in the pool's form (`SiteAtOpen`), with the job's invariant at the view of `drain`'s call; `sum_kit` to `next_row` are the checks of the three rows.
 -/
 
 namespace Deployment.C12.Openings
@@ -55,6 +58,42 @@ theorem job_open (P : SiteKit K) (hp : Placed openCode k) (he : OEntry c) (hK : 
 theorem room_of (hr : ORun c lines bl sp pf pv σ st.data) (hT : 2 ≤ c.X.T) (hn : n < 2 ^ 58) : CounterRoom c.X.T n 0 := by
   have := threads_lt hr hT
   exact ⟨Nat.zero_le _, by omega⟩
+
+/-- **The opening in the pool's form**, from the kit's facts there. -/
+theorem kit_form (P : SiteKit K) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp pf pv σ st.data) (hT : 2 ≤ c.X.T) (hn : n < 2 ^ 58) {o : MachineState}
+    (hcore : AtCore K k c.dc P.C.pR P.C.opn n st.data o) (OF : OpenFacts K c.dc σ lines n S st.data o.data (P.C.view openCode k c.dc S σ.thr o.data)) {JobAt : DataMem → Prop}
+    (hjob : JobAt (P.C.view openCode k c.dc S σ.thr o.data).dmem) :
+    ProverAsm.Threads.Pool.SiteAtOpen (P.C.row openCode) k c.rt S c.X.T c.X.cell c.X.p (c.l + 16#64) (K.job c.dc n) JobAt o
+      ((P.C.row openCode).view k S c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data) :=
+  SiteCert.siteAtOpen (hr.headInv hK he L.free) L.stack (by have := L.budget; show c.rt.budget ≤ _; omega) hcore (room_of hr hT hn) hr.disp.w0E OF hjob
+
+/-! The checks of the three rows. -/
+
+omit [Host] in
+theorem sum_kit : (sumC.row openCode).KitOk = true := by decide +kernel
+
+omit [Host] in
+theorem sum_row : (sumC.row openCode).Ok = true := by decide +kernel
+
+omit [Host] in
+theorem first_kit : (firstC.row openCode).KitOk = true := by decide +kernel
+
+omit [Host] in
+theorem first_row : (firstC.row openCode).Ok = true := by decide +kernel
+
+omit [Host] in
+theorem next_kit : (nextC.row openCode).KitOk = true := by decide +kernel
+
+omit [Host] in
+theorem next_row : (nextC.row openCode).Ok = true := by decide +kernel
+
+/-- The rows' invariant at the view of the call. -/
+theorem rows_at (hK : SiteFit K) (he : OEntry c) (hr : ORun c lines bl sp pf pv σ st.data) {E : RowsSums.RsEnv} {src : RowsSums.RowSrc} {lc : Label} {N : Nat} (hs : src.Local)
+    (hinv : RowsSums.RsInv E src lc c.X.T N st.data.dmem) (hrd : ∀ x, RowsSums.RsRd E src lc x → SiteG K c bl x) (hrw : (E.rowsP, 96 * N) ∈ bl) (hsl : (E.slots, 128 * c.X.T) ∈ bl)
+    {o m : MachineData} (OF : OpenFacts K c.dc σ lines n S st.data o m) : RowsSums.RsInv E src lc c.X.T N m.dmem := by
+  have src' : ∀ x, RowsSums.RsJ E src lc c.X.T N x → SiteG K c bl x := fun x hx ↦
+    hx.elim (hrd x) fun hx ↦ .inr (.inl (.inr (hx.elim (fun h ↦ ⟨_, hrw, h⟩) fun h ↦ ⟨_, hsl, h⟩)))
+  exact hinv.frame hs (fun q hq ↦ (SiteG.byte hK he hr (hrd q hq)).pub hK OF.memV.keep) fun q hq ↦ OF.memV.keep.kept q (SiteG.byte hK he hr (src' q hq)).map
 
 /-! ## The sites of the rows -/
 
@@ -142,7 +181,9 @@ variable [Host] {k S : Nat} {c : OCall} {st : MachineState} {lines : Nat → Bit
 theorem sums_open (hp : Placed openCode k) (he : OEntry c) (hK : SiteFit sumK) (L : SiteLib c S) (H : At559 k c lines inP hs hd ho tn gs suP σ st)
     (hT : 2 ≤ c.X.T) (hn : 2 ≤ c.n / 512) :
     Eventually (step1 Host.exe) (fun o ↦ StepSums.SiteOpen.AtOpen k c.rt S c.X.T c.X.tbs c.X.off c.X.cell σ lines c.X.p c.X.wp (c.l + 16#64)
-      (sumY c inP hs hd ho tn gs suP) o) st := by
+      (sumY c inP hs hd ho tn gs suP) o ∧
+      ProverAsm.Threads.Pool.SiteAtOpen (sumC.row openCode) k c.rt S c.X.T c.X.cell c.X.p (c.l + 16#64) (StepSums.job (sumY c inP hs hd ho tn gs suP)) (StepSums.Inv (sumY c inP hs hd ho tn gs suP)) o
+        ((sumC.row openCode).view k S c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data)) st := by
   obtain ⟨-, hn5, hn56⟩ := he.n_ge
   have hR := H.s.run
   have htk := (sumY_tasks (inP := inP) (hs := hs) (hd := hd) (ho := ho) (tn := tn) (gs := gs) (suP := suP) he).1
@@ -150,8 +191,8 @@ theorem sums_open (hp : Placed openCode k) (he : OEntry c) (hK : SiteFit sumK) (
   rw [htk] at hk
   have HP := hR.openPre hK he L.free hT hk.rsp
   have hinv0 := H.inv he L.free hK
-  refine (job_open sumKit hp he hK L hR hk hT hn).mono fun o ⟨hcore, hshut, OF⟩ ↦ ?_
-  have OF : OpenFacts sumK c.dc σ lines (c.n / 512) S st.data o.data (StepSums.SiteOpen.view k S c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data) := OF
+  refine (job_open sumKit hp he hK L hR hk hT hn).mono fun o ⟨hcore, hshut, OF0⟩ ↦ ?_
+  have OF : OpenFacts sumK c.dc σ lines (c.n / 512) S st.data o.data (StepSums.SiteOpen.view k S c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data) := OF0
   generalize hm : StepSums.SiteOpen.view k S c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data = m at OF
   have hbuf : ∀ {q}, InRange (sumY c inP hs hd ho tn gs suP).buf (24 * (sumY c inP hs hd ho tn gs suP).N) q → InRange suP (24 * c.n) q := fun {q} h ↦ by
     rw [sumY_N] at h; exact h
@@ -184,6 +225,7 @@ theorem sums_open (hp : Placed openCode k) (he : OEntry c) (hK : SiteFit sumK) (
   have htop := hf.top
   have h24 := hf.f24
   have h16 : (c.l + 16#64).toNat = c.l.toNat + 16 := NativeRustcX64.Sym.toNat_add_ofNat _ _ (by show c.dc.base.toNat + 16 < _; omega)
+  refine ⟨?_, by rw [← hjob]; exact kit_form sumKit he hK L hR hT (by omega) hcore OF0 hinv⟩
   exact {
     pc := hcore.pc
     rsp := hcore.rsp
@@ -216,7 +258,9 @@ theorem sums_open (hp : Placed openCode k) (he : OEntry c) (hK : SiteFit sumK) (
 theorem to_openSums {S0 : Nat} (L : OpenLibs S0 k c) (he : OEntry c) (h0 : st.data = c.m0) (hpc : st.pc = Host.addrOf (k + 0))
     (hT : 2 ≤ c.X.T) (hn : 2 ≤ c.n / 512) :
     Eventually (step1 Host.exe) (OutL k st fun o ↦ ∃ (y : StepSums.Layout) (σ : RtState) (lines : Nat → BitVec 64 × Nat),
-      StepSums.SiteOpen.AtOpen k c.rt (claimRoom S0) c.X.T c.X.tbs c.X.off c.X.cell σ lines c.X.p c.X.wp (c.l + 16#64) y o) st := by
+      StepSums.SiteOpen.AtOpen k c.rt (claimRoom S0) c.X.T c.X.tbs c.X.off c.X.cell σ lines c.X.p c.X.wp (c.l + 16#64) y o ∧
+      ProverAsm.Threads.Pool.SiteAtOpen (sumC.row openCode) k c.rt (claimRoom S0) c.X.T c.X.cell c.X.p (c.l + 16#64) (StepSums.job y) (StepSums.Inv y) o
+        ((sumC.row openCode).view k (claimRoom S0) c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data)) st := by
   obtain ⟨_, _, _, _, _, L⟩ := L.start
   have hp := L.code
   refine bindR (((prologue hp he h0 hpc).bind fun _ h ↦ gamma_run L.duplex hp he h).mono fun _ h ↦ .inl h) fun s1 h1 _ ↦ ?_
@@ -235,7 +279,9 @@ theorem to_openFirst {S0 : Nat} (L : OpenLibs S0 k c) (he : OEntry c) (h0 : st.d
     (hT : 2 ≤ c.X.T) (hn : 2 ≤ RowsSums.tasks c.n) :
     Eventually (step1 Host.exe) (OutL k st fun o ↦ firstSite.Ok ∧ ∃ (σ : RtState) (lines : Nat → BitVec 64 × Nat),
       OpenSite.AtOpen firstSite k c.rt (claimRoom S0) c.X.T c.X.tbs c.X.off c.X.cell σ lines c.X.p c.X.wp (c.l + 16#64)
-        (firstK.job c.dc (RowsSums.tasks c.n)) o) st := by
+        (firstK.job c.dc (RowsSums.tasks c.n)) o ∧
+      ∃ E src, ProverAsm.Threads.Pool.SiteAtOpen (firstC.row openCode) k c.rt (claimRoom S0) c.X.T c.X.cell c.X.p (c.l + 16#64) (firstK.job c.dc (RowsSums.tasks c.n))
+        (RowsSums.RsInv E src RowsSums.C12.tabL c.X.T c.n) o ((firstC.row openCode).view k (claimRoom S0) c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data)) st := by
   obtain ⟨_, _, C⟩ := L.steps
   obtain ⟨_, _, _, _, _, B⟩ := L.start
   refine bindR (open_start B he h0 hpc) fun _ ⟨p, _, _, _, _, H⟩ _ ↦ ?_
@@ -247,14 +293,18 @@ theorem to_openFirst {S0 : Nat} (L : OpenLibs S0 k c) (he : OEntry c) (h0 : st.d
     unfold RowsSums.tasks RowsSums.rowChunk
     omega
   exact (job_open firstKit C.code he (firstFit C.file) C.site M2.body.run hk hT hn).mono fun o ⟨hcore, hshut, OF⟩ ↦
-    .inl ⟨firstSite_ok, _, _, site_atOpen firstSite (j := 1010) rfl he (firstFit C.file) C.site M2.body.run hT hlt hcore hshut OF⟩
+    .inl ⟨firstSite_ok, _, _, site_atOpen firstSite (j := 1010) rfl he (firstFit C.file) C.site M2.body.run hT hlt hcore hshut OF, firstE c P sl, firstSrc c P _,
+      kit_form firstKit he (firstFit C.file) C.site M2.body.run hT hlt hcore OF (rows_at (firstFit C.file) he M2.body.run (RowsSums.openSrc_local ..) (M2.inv he C.file).1 (M2.inv he C.file).2
+        (by simp [firstE, StepPtrs.blocks]) (List.mem_cons_self ..) OF)⟩
 
 /-- **From the entry of `open` to the opening of the dispatch that folds the rows** in round `r` over the step, or to a refused allocation. -/
 theorem to_openNext {S0 : Nat} (L : OpenLibs S0 k c) (he : OEntry c) (h0 : st.data = c.m0) (hpc : st.pc = Host.addrOf (k + 0))
     (hT : 2 ≤ c.X.T) {r : Nat} (hr : r < c.nv) (hn : 2 ≤ RowsSums.tasks (2 ^ (c.nv - (r + 1)))) :
     Eventually (step1 Host.exe) (OutL k st fun o ↦ nextSite.Ok ∧ ∃ (σ : RtState) (lines : Nat → BitVec 64 × Nat),
       OpenSite.AtOpen nextSite k c.rt (claimRoom S0) c.X.T c.X.tbs c.X.off c.X.cell σ lines c.X.p c.X.wp (c.l + 16#64)
-        (nextK.job c.dc (RowsSums.tasks (2 ^ (c.nv - (r + 1))))) o) st := by
+        (nextK.job c.dc (RowsSums.tasks (2 ^ (c.nv - (r + 1))))) o ∧
+      ∃ E src, ProverAsm.Threads.Pool.SiteAtOpen (nextC.row openCode) k c.rt (claimRoom S0) c.X.T c.X.cell c.X.p (c.l + 16#64) (nextK.job c.dc (RowsSums.tasks (2 ^ (c.nv - (r + 1)))))
+        (RowsSums.RsInv E src RowsSums.C1.tabL c.X.T (2 ^ (c.nv - (r + 1)))) o ((nextC.row openCode).view k (claimRoom S0) c.X.T c.X.p c.X.wp (c.l + 16#64) σ.thr o.data)) st := by
   obtain ⟨_, _, C⟩ := L.steps
   refine bindR (L.toRound he hr h0 hpc) fun _ ⟨p, _, _, _, _, _, _, _, _, H⟩ _ ↦ ?_
   refine H.draw C.code he C.add C.addRoom C.duplex p (.refl _) fun _ σ1 pv1 ch sp1 pf1 H1 p1 r1 ↦ ?_
@@ -266,12 +316,20 @@ theorem to_openNext {S0 : Nat} (L : OpenLibs S0 k c) (he : OEntry c) (h0 : st.da
     unfold RowsSums.tasks RowsSums.rowChunk
     omega
   exact (job_open nextKit C.code he (nextFit C.file) C.site H2.body.run hk hT hn).mono fun o ⟨hcore, hshut, OF⟩ ↦
-    .inl ⟨nextSite_ok, _, _, site_atOpen nextSite (j := 1453) rfl he (nextFit C.file) C.site H2.body.run hT hlt hcore hshut OF⟩
+    .inl ⟨nextSite_ok, _, _, site_atOpen nextSite (j := 1453) rfl he (nextFit C.file) C.site H2.body.run hT hlt hcore hshut OF, nextE c rwN sl, nextSrc c _ _ ch (2 ^ (c.nv - r)) (2 ^ (c.nv - (r + 1))),
+      kit_form nextKit he (nextFit C.file) C.site H2.body.run hT hlt hcore OF (rows_at (nextFit C.file) he H2.body.run (RowsSums.pairsSrc_local ..) (H2.inv he C.file).1 (H2.inv he C.file).2
+        (by simp [nextE, headBl]) (by simp [nextE, headBl]) OF)⟩
 
 end
 
 #guard_axioms to_openSums
 #guard_axioms to_openFirst
 #guard_axioms to_openNext
+#guard_axioms sum_kit
+#guard_axioms sum_row
+#guard_axioms first_kit
+#guard_axioms first_row
+#guard_axioms next_kit
+#guard_axioms next_row
 
 end Deployment.C12.Openings
