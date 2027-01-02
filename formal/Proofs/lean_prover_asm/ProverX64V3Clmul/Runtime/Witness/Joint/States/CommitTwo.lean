@@ -276,7 +276,6 @@ theorem Proc.frame : FrameKept sC (mxC (dxC G C W)) (held σ) (mdC (dmC d W z ps
     show Mapped (dmC d W z ps sp q) (rspOf (mxC (dxC G C W)) - BitVec.ofNat 64 sC) (sC + 8)
     rw [lowM]
     exact P.mapped (by decide)
-  low := by rw [rspM]; decide
   own p hp ho := by have := stk hp; have := P.ownAt ho; omega
   live b hb := by
     have hm : NoWrap b.1 b.2 ∧ ∀ i < b.2, ¬ (b.1 + BitVec.ofNat 64 i).toNat < 0x10000000 := by
@@ -488,7 +487,7 @@ theorem Proc.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.St
         · have := ProverAsm.Runtime.LibcWitness.rgN (A := 0x100000) (n := 152) hp (by decide); omega
         · have := ProverAsm.Runtime.LibcWitness.rgN (A := 0x101000) (n := 8 * 32) hp (by decide); omega
       obtain ⟨o, h2, h3, -⟩ := P.ok (p := p) (.inl (by omega))
-      exact ⟨⟨o.mapped, fun h ↦ by have := stk h; omega, o.own, o.regs, fun h ↦ by have := (P.blk h).2; omega, fun h ↦ o.work (.inl (.inl h)), fun _ ↦ h3, h2⟩, o.got⟩
+      exact ⟨⟨o.mapped, fun h ↦ by have := stk h; omega, o.own, o.regs, fun h ↦ by have := (P.blk h).2; omega, fun h ↦ o.work (.inl (.inl h)), fun _ ↦ h3, h2⟩, o.got, fun ⟨r, hr, hx⟩ ↦ by have := P.img ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hx⟩; omega, o.work⟩
     bound := by rw [xf_eq]; exact wordAt H (by decide +kernel)
     shape := by rw [xf_eq, xf_eq, xf_eq, hk]; exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel)⟩
     input := fun p hp ↦ by

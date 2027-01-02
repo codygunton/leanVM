@@ -323,6 +323,7 @@ theorem loose_writes (h : Loose σ (sc.blocks T) (buildFreed a m1) mx.dmem q) : 
 theorem top {j : Nat} (hj : j < 56) : m'.dmem.get? (rspOf mx - 48#64 + BitVec.ofNat 64 j) = d.dmem.get? (rspOf mx - 48#64 + BitVec.ofNat 64 j) := by
   have hlow := Z.entry.low
   have hlt := (rspOf mx).isLt
+  have htop := Z.entry.pre.1.1.1.1.2.1
   have hP : hF.P = 2936 := rfl
   have hq : scratchRet mx (S + hF.P + 8) (rspOf mx - 48#64 + BitVec.ofNat 64 j) := by
     have e : rspOf mx - 48#64 + BitVec.ofNat 64 j = rspOf mx - BitVec.ofNat 64 (S + hF.P + 8) + BitVec.ofNat 64 (S + 2896 + j) := by
@@ -513,7 +514,6 @@ theorem kept {own : List (BitVec 64 × Nat)} (hdf : m'.df = false) (ho : ∀ b �
     frame := {
       rule := Z.entry.layout.align
       stack := ⟨hrt.1.1, hrt.1.2.1, fun i hi ↦ (Z.stack (inRange_offset hi)).1⟩
-      low := Z.entry.low
       own := fun q hq ↦ (Z.stack hq).2.1
       live := fun b hb ↦ Z.offStack hb
       got := hrt.2.2.2.2.2 }

@@ -30,7 +30,7 @@ structure EntryHeld [CallShape] [Host] {Block : Type} (cold : Option Nat) (rt : 
   tables : GPowTablesAt σ mx.dmem
   built : TablesBuilt mx.dmem
   layout : LayoutPre (S + hF.P + 8) σ mx
-  low : S + hF.P + 8 + 8 ≤ (rspOf mx).toNat
+  low : S + hF.P + 8 ≤ (rspOf mx).toNat
 
 section
 variable [CallShape] [Host] {Block : Type} {cold : Option Nat} {rt : Runtime} {S : Nat} {σ σ1 σ' : RtState} {T T' : Nat} {pool wp pool' wp' cell tb q : BitVec 64} {off : Nat} {sc sc' : Scratches} {x : ProverAsm.Statement.Input}

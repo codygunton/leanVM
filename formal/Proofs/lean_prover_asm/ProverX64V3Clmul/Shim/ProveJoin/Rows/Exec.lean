@@ -87,11 +87,10 @@ def xf (mx : MachineData) (o : Nat) : BitVec 64 := rspOf mx - 2936#64 + BitVec.o
 def poolOf (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) : PoolSt := if cold.isSome then .cold (sc.lines 0) else .warm T pool wp sc
 
 /-- **The whole stack of the call entered at `mx`**, `S` bytes below its RSP with its return address, at a state `m` of the body: it is data memory, and none of it is the runtime's, in a live heap block, or a GOT
-slot. The body and its callees write their frames there. RSP is as at the entry, `8` modulo `16`; the stack begins above address `8`, which is the buffer's address in an empty `Vec`. -/
+slot. The body and its callees write their frames there. RSP is as at the entry, `8` modulo `16`. -/
 structure FrameKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState) (m : MachineData) : Prop where
   rule : (rspOf mx).toNat % 16 = 8
   stack : StackOk {m with regs := mx.regs} S
-  low : S + 8 ≤ (rspOf mx).toNat
   own : ∀ q, scratchRet mx S q → ¬ σ'.own q
   live : ∀ b ∈ σ'.live, OffStack mx S b.1 b.2
   got : GotOffStack mx S

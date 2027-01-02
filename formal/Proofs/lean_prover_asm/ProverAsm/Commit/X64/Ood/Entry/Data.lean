@@ -83,7 +83,8 @@ def OodStop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (
       DataAt σ0 σe T sc lines' m0 msg (endBlocks m0 d.dmem) (frameAt m0 2192) d.dmem ∧ HoleKept m0 d ∧
       ∃ b, ProverDataAt d.dmem (frameAt m0 2192) b (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
         BlocksApart (openBlocks b m0 d.dmem) ∧
-        OpenKeeps rt S σ0 T pool wp cell sc m0 d.dmem (openBlocks b m0 d.dmem) [proofBlockOf m0 d.dmem] σe lines' d
+        OpenKeeps rt S σ0 T pool wp cell sc m0 d.dmem (openBlocks b m0 d.dmem) [proofBlockOf m0 d.dmem] σe lines' d ∧
+        OffLines T lines' (proofBlockOf m0 d.dmem)
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
@@ -111,9 +112,9 @@ theorem proofHdr_eq (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p 
 theorem OodStop.ofBudget {B : Nat}
     (h : OodStop (rt.withBudget B) S σ0 T pool wp cell sc msg sponge proof m0 d) :
     OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 d :=
-  have ⟨σ', lines, buf, cap, m, h1, h2, h3, σe, lines', h4, h5, h6, h7, h8, b, h9, h10, h11⟩ := h
+  have ⟨σ', lines, buf, cap, m, h1, h2, h3, σe, lines', h4, h5, h6, h7, h8, b, h9, h10, h11, h12⟩ := h
   ⟨σ', lines, buf, cap, m, h1, h2, h3, σe, lines', h4, h5, h6, h7, h8, b, h9, h10,
-    ⟨h11.rt, h11.ready, h11.shared, h11.blocks, h11.slots⟩⟩
+    ⟨h11.rt, h11.ready, h11.shared, h11.blocks, h11.slots⟩, h12⟩
 
 /-- **From 3677 to 3748 with the `ProverData`.** -/
 theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -126,7 +127,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
     (hq : OodEnd rt S σ' T pool wp cell { sc with lines := lines } (rootObserved sponge (commitRoot m0 msg))
       (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m d) :
     OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 d := by
-  obtain ⟨σe, hpost, hmore, lines', hD, hlc, -, hcp⟩ := hq
+  obtain ⟨σe, hpost, hmore, lines', hD, hlc, hlp, hcp⟩ := hq
   have hpost' := hpost
   obtain ⟨ptr, cap', zp, zcap, -, -, -, hkp, hs, -,
     ⟨_, -, u248, -⟩, u240, hreg, ⟨_, -, u8, -⟩, -, u0, hfz, -⟩ :=
@@ -209,6 +210,7 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
   have hbC : claimBlockOf m d.dmem = claimBlockOf m0 d.dmem := by unfold claimBlockOf; rw [fa]
   have hbP : proofBlockOf m d.dmem = proofBlockOf m0 d.dmem := by unfold proofBlockOf; rw [fa]
   rw [hbC] at hlc
+  rw [hbP] at hlp
   rw [hbC, hbP] at hcp
   have hlaE := hD.1.2.1
   have hmemE : claimBlockOf m0 d.dmem ∈ endBlocks m0 d.dmem := List.mem_cons_of_mem _ (List.mem_singleton_self _)
@@ -217,8 +219,8 @@ theorem ood_stop (hS : 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveC
     rw [proofHdr_eq e]
     exact ⟨ha.rt, ha.kept, ha.same, ha.live, ha.fresh⟩
   refine ⟨σ', lines, buf, cap, m, hpre, ⟨ha.rsp, hway⟩, hw, σe, lines', hpost', hmore, hD, hdat',
-    hho.trans hmore.hole, b, hd, ?_, hD.1, hD.2.2.1,
-    fun q hq => shared_back ha.rt (shared_back hD hq), fun r hr h0 => ?_, fun q hq => ?_⟩
+    hho.trans hmore.hole, b, hd, ?_, ⟨hD.1, hD.2.2.1,
+    fun q hq => shared_back ha.rt (shared_back hD hq), fun r hr h0 => ?_, fun q hq => ?_⟩, hlp⟩
   · -- the claim's point is none of the `ProverData`'s blocks, and all are live
     refine List.pairwise_append.mpr ⟨hap, List.pairwise_singleton _ _, fun r hr c hc h1 h2 => ?_⟩
     obtain rfl := List.mem_singleton.mp hc

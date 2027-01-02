@@ -60,7 +60,7 @@ private theorem line_live (hP : PoolReady σ T pool wp cell sc m.dmem) {i : Nat}
   (hP.1.2.2.2.1 i hi).2.1 (ProverAsm.Runtime.line_pos hq)
 
 /-- A live block that is neither a line nor one of `bs` has no byte of these. -/
-private theorem not_given (hla : LiveApart σ m.dmem) (hP : PoolReady σ T pool wp cell sc m.dmem) (hbs : ∀ b ∈ bs, b ∈ σ.live) {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hn : b ∉ bs) (hl : b ∉ sc.blocks T)
+theorem not_given (hla : LiveApart σ m.dmem) (hP : PoolReady σ T pool wp cell sc m.dmem) (hbs : ∀ b ∈ bs, b ∈ σ.live) {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hn : b ∉ bs) (hl : b ∉ sc.blocks T)
     (hq : InRange b.1 b.2 q) : ¬ Given σ T sc bs m q := by
   rintro ((h | h | ⟨i, hi, h⟩) | ⟨c, hc, h⟩)
   · exact ProverAsm.Commit.X64.Keep.live_not_own hla hb hq h
@@ -82,6 +82,7 @@ def StopAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : Bi
     ∃ b, ProverAsm.Statement.Whir.ProverDataAt d.dmem (frameAt m0 2192) b (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
       ProverAsm.Commit.X64.Keep.BlocksApart (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) ∧
       OpenKeeps rt S σ0 T pool wp cell sc m0 d.dmem (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem] σe lines' d ∧
+      ProverAsm.Commit.X64.Keep.OffLines T lines' (ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem) ∧
       ∀ r ∈ ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem ++ [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem], 0 < r.2 → ∀ q, InRange r.1 r.2 q → G q
 
 omit [Kraken.Labels] in
@@ -133,8 +134,8 @@ theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (
     · obtain rfl := List.mem_singleton.1 hc
       exact g3 q (haFresh q h)
   have hat : StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σe lines (Given σ T sc bs m) m' := by
-    obtain ⟨b, h1, h2, h3⟩ := hbuf
-    refine ⟨σ1, l1, buf, cap, m1, hr1, hwd, hpost0, hmore, hdat, b, h1, h2, h3, fun r hr h0 q hq ↦ ?_⟩
+    obtain ⟨b, h1, h2, h3, h4⟩ := hbuf
+    refine ⟨σ1, l1, buf, cap, m1, hr1, hwd, hpost0, hmore, hdat, b, h1, h2, h3, h4, fun r hr h0 q hq ↦ ?_⟩
     obtain ⟨ptr, cap', zp, zcap, -, -, -, -, -, -, ⟨_, -, u248, -⟩, u240, hreg, ⟨_, -, u8, -⟩, -, u0, hfz, -⟩ := hpost0
     have fa : ∀ o, frameAt m1 o = frameAt m3 o := fun o ↦ by unfold frameAt; rw [hr1]
     rcases List.mem_append.1 hr with hr | hr
