@@ -73,11 +73,21 @@ private theorem self_mem {b : BitVec 64 × Nat} (h0 : 0 < b.2) : InRange b.1 b.2
 
 variable {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
 
+/-- `OodStop` at the state `d` with the runtime there at `σe` and the scratches with the lines `lines'`. -/
+def StopAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (m0 : MachineData) (σe : RtState) (lines' : Nat → BitVec 64 × Nat) (d : MachineData) : Prop :=
+  ∃ σ' lines buf cap m, rspOf m = rspOf m0 ∧ (frameWord m 120 = proveCommitLoc.logN m0 ∧ frameWord m 136 = proveCommitLoc.rate m0) ∧
+    ProverAsm.Commit.X64.Ood.OodPostAt rt S σ' σe T pool wp cell { sc with lines := lines } proveOodLoc (ProverAsm.Statement.TranscriptTier.rootObserved sponge (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) buf cap msg m d ∧
+    ProverAsm.Commit.X64.Ood.OodMore σe (ProverAsm.Statement.TranscriptTier.rootObserved sponge (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (ProverAsm.Commit.X64.Ood.Entry.commitRoot m0 msg)) msg m d ∧
+    ProverAsm.Commit.X64.Keep.DataAt σ0 σe T sc lines' m0 msg (ProverAsm.Commit.X64.Ood.Entry.endBlocks m0 d.dmem) (frameAt m0 2192) d.dmem ∧
+    ∃ b, ProverAsm.Statement.Whir.ProverDataAt d.dmem (frameAt m0 2192) b (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
+      ProverAsm.Commit.X64.Keep.BlocksApart (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) ∧
+      OpenKeeps rt S σ0 T pool wp cell sc m0 d.dmem (ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem) [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem] σe lines' d
+
 /-- **The run from 2656 to 3748**: `m` is the state at 2656, `m3` at 3267 and `m'` at 3748; `bs` are the trace's blocks. The premises are what `drop_commit_to` says of the first part, and what is known at 2656. -/
 theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (pv.block 1) q → Lent σ m bs q) (hr : rspOf m3 = rspOf m)
     {rs ro : List (BitVec 64 × Nat)} (hla : LiveApart σ m.dmem) (hP : PoolReady σ T pool wp cell sc m.dmem) (hF : FragmentFrame σ pool wp cell T sc S 2888 rs m ro) (hb : LendOff σ S T pool wp cell sc msg bs m)
     (ho : OodEntry S σ3 T pool wp cell sc msg sponge proof pv p0 m3) (hq : OodStop rt S σ3 T pool wp cell sc msg sponge proof m3 m') :
-    ∃ σ' lines, Carried rt S σ T pool wp cell sc bs m σ' lines m' := by
+    ∃ σ' lines, Carried rt S σ T pool wp cell sc bs m σ' lines m' ∧ StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σ' lines m' := by
   have hQ : ∀ q, Untouched S σ T pool wp sc bs m q → m'.dmem.get? q = m.dmem.get? q := fun q h ↦ untouched_commit h hst hpv hr hP hF hb ho hq
   have harr : 2 ≤ T → ∀ p, InRange wp (workerBytes * T) p → m3.dmem.get? p = m.dmem.get? p := fun h2 p hp ↦ by
     have hm : PoolMem pool wp T m.dmem p := ⟨h2, .inr (.inl hp)⟩
@@ -89,7 +99,8 @@ theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (
     · exact .inl (.inl h)
     · exact .inl (.inr (.inl h))
     · exact .inr h
-  obtain ⟨σ1, l1, buf, cap, m1, -, ⟨hr1, hway⟩, -, σe, lines, hpost, -, hD, -, hhole, -⟩ := hq
+  obtain ⟨σ1, l1, buf, cap, m1, -, ⟨hr1, hway⟩, hwd, σe, lines, hpost, hmore, hD, hdat, hhole, hbuf⟩ := hq
+  have hat : StopAt rt S σ3 T pool wp cell sc msg sponge proof m3 σe lines m' := ⟨σ1, l1, buf, cap, m1, hr1, hwd, hpost, hmore, hdat, hbuf⟩
   rw [proofHdr_eq ho] at hway
   obtain ⟨haRt, haKept, -, haLive, haFresh⟩ := hway
   obtain ⟨_, _, _, _, hrs, -, -, hk2, -⟩ := hpost
@@ -118,8 +129,8 @@ theorem carried_of_stop (hst : Still S σ m bs σ3 m3) (hpv : ∀ q, InRegions (
     · exact .inl ((ProverX64V3Clmul.Runtime.poolMem_congr_of harr q).mp h)
     · exact .inr ⟨h2, lateMem_threads hst.threads h⟩
   have hln : ∀ i < T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q → Given σ T sc bs m q := fun i hi q h ↦ ge q (.inr (.inr ⟨i, hi, h⟩))
-  refine ⟨σe, lines, hrs.trans (hr1.trans hr), hD.1, hD.2.2.1, fun q h ↦ ?_, fun b hb' h0 hn hl ↦ ?_, fun q h ↦ ge q (h.imp_right .inl), hln, fun b hb ↦ ?_, hpool,
-    hst.threads.trans (haRt.2.2.2.2.2.2.2.trans hD.2.2.2.2.2.2.2), hst.hole.trans hhole⟩
+  refine ⟨σe, lines, ⟨hrs.trans (hr1.trans hr), hD.1, hD.2.2.1, fun q h ↦ ?_, fun b hb' h0 hn hl ↦ ?_, fun q h ↦ ge q (h.imp_right .inl), hln, fun b hb ↦ ?_, hpool,
+    hst.threads.trans (haRt.2.2.2.2.2.2.2.trans hD.2.2.2.2.2.2.2), hst.hole.trans hhole⟩, hat⟩
   · have e := hQ q h
     have hg : ¬ Given σ T sc bs m q := by
       rintro ((hx | hx | ⟨i, hi, hx⟩) | hx)

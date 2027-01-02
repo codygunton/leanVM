@@ -12,7 +12,7 @@ namespace ProverX64V3Clmul.Shim.ProveJoin.BusInputs
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.LayoutDrop
+open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.LayoutDrop ProverAsm.Contract.Bus.Callees
 
 variable [Host] {rt : Runtime} {S T : Nat} {σ σ' σe : RtState} {pool wp tb cell : BitVec 64} {off' : Nat} {sc : Scratches}
   {lines : Nat → BitVec 64 × Nat} {hold bs : List (BitVec 64 × Nat)} {m m2 m' : MachineData} {a : BuildArgs} {w : ProverAsm.Model.Witness.Columns.StackWitness}
