@@ -61,18 +61,18 @@ theorem go_malloc (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hmal : Mall
 theorem go_free (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hfree : FreeSpec rt Sr) (hSr : Sr + (openFrame + 8) ≤ S) {b : BitVec 64 × Nat} (B : Built' σ' own (b :: x) Te F more m)
     (hc : CallKept rt S σ T pool wp tb cell sc (openFrame + 8) taken a.ps m0 σ' lines own c.data ∧ Same m0 a.ps L own m.dmem c.data.dmem) (hL : keepsAll L = true) (hk : keepsWords L more' = true)
     (hs : ∀ w ∈ more', w ∈ more) (hpc : c.pc = Kraken.label! "free") (hdi : reg c.data .rdi = b.1) (hr : Reaches s0 c)
-    (cont : ∀ r σ'', r.pc = retOf c.data → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem → Reaches s0 r →
-      Built' σ'' (own.filter (· ≠ b)) x Te F more' r.data → Eventually (step1 Host.exe) R r) : Eventually (step1 Host.exe) R c := by
+    (cont : ∀ r σ'', r.pc = retOf c.data → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem →
+      Same m0 a.ps [] (own.filter (· ≠ b)) c.data.dmem r.data.dmem → Reaches s0 r → Built' σ'' (own.filter (· ≠ b)) x Te F more' r.data → Eventually (step1 Host.exe) R r) : Eventually (step1 Host.exe) R c := by
   obtain ⟨hk1, hs1⟩ := hc
   have hb : b ∈ own := B.mid.held b (List.mem_append_left _ List.mem_cons_self)
   have hnx := List.nodup_cons.mp (List.nodup_append.mp B.busy_nodup).1
   refine (eventually_reaches (free_step E.home E.args hfree hSr (by decide) (by decide) hk1 hb hpc hdi (R := fun r ↦ ∃ σ'', r.pc = retOf c.data ∧ (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) ∧
-    Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem ∧ Built' σ'' (own.filter (· ≠ b)) x Te F more' r.data) fun r σ2 hpc2 hk2 hsv hfr how hps ↦ .done _ ⟨σ2, hpc2, hsv, ?_⟩)).bind
-    fun r ⟨⟨σ2, h1, h2, h3, h4⟩, h5⟩ ↦ cont r σ2 h1 h2 h3 (hr.trans h5) h4
+    Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem ∧ Same m0 a.ps [] (own.filter (· ≠ b)) c.data.dmem r.data.dmem ∧ Built' σ'' (own.filter (· ≠ b)) x Te F more' r.data) fun r σ2 hpc2 hk2 hsv hfr how hps ↦ .done _ ⟨σ2, hpc2, hsv, ?_⟩)).bind
+    fun r ⟨⟨σ2, h1, h2, h3, h3', h4⟩, h5⟩ ↦ cont r σ2 h1 h2 h3 h3' (hr.trans h5) h4
   have mf : ∀ {b'}, b' ∈ own.filter (· ≠ b) ↔ b' ∈ own ∧ b' ≠ b := fun {b'} ↦ by simp [List.mem_filter]
   have h3 : Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem :=
     (List.append_nil L ▸ (show Same m0 a.ps L (own.filter (· ≠ b)) m.dmem c.data.dmem from ⟨hs1.frame, hs1.held.sub fun b hb ↦ (mf.mp hb).1, hs1.state⟩).trans ⟨hfr, how, hps⟩ fun _ h ↦ h)
-  refine ⟨h3, B.quiet hk2 ⟨h3.frame, h3.held.sub fun b' hb' ↦ ?_, h3.state⟩ hL (fun b' hb' hx ↦ mf.mpr ⟨hb', fun e ↦ hx (e ▸ List.mem_cons_self)⟩) (fun b' hb' ↦ mf.mpr ⟨B.mid.held b' (List.mem_append_left _ (List.mem_cons_of_mem _ hb')),
+  refine ⟨h3, ⟨hfr, how, hps⟩, B.quiet hk2 ⟨h3.frame, h3.held.sub fun b' hb' ↦ ?_, h3.state⟩ hL (fun b' hb' hx ↦ mf.mpr ⟨hb', fun e ↦ hx (e ▸ List.mem_cons_self)⟩) (fun b' hb' ↦ mf.mpr ⟨B.mid.held b' (List.mem_append_left _ (List.mem_cons_of_mem _ hb')),
     fun e ↦ hnx.1 (e ▸ hb')⟩) hnx.2 (fun _ hb ↦ .inl (List.mem_cons_of_mem _ hb)) (h3.words hk fun w hw ↦ B.mid.more w (hs w hw))⟩
   obtain ⟨h1, h2⟩ := List.mem_filter.mp hb'
   exact mf.mpr ⟨h1, fun e ↦ of_decide_eq_true h2 (e ▸ List.mem_cons_self)⟩
