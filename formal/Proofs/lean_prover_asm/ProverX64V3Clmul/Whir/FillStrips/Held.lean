@@ -108,6 +108,7 @@ structure Hd [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (m : Machin
   lt : w < c.stop
   occ : D.occ.getD w false = true
   loc : WA b2.1 (lpW D w) (cnt' D w) d
+  top : b3.1.toNat + b3.2 < 2 ^ 64
 
 end
 

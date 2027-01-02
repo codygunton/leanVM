@@ -169,7 +169,7 @@ def NatsAt (d : DataMem) (v : BitVec 64) (xs : List Nat) : Prop := ∀ i < xs.le
 It reads the words, its stack and `memcpy`'s GOT slot, writes the words and its stack, and has no other end. -/
 def SortUsizeIn [Host] (rt : Runtime) (Q : Nat) : Prop :=
   ∀ (m : MachineData) (xs : List Nat) (Rd Wr : BitVec 64 → Prop), 21 ≤ xs.length → (reg m .rsi).toNat = xs.length → NatsAt m.dmem (reg m .rdi) xs →
-    (reg m .rdi).toNat + 8 * xs.length < 2 ^ 63 → StackOk m Q → CallRule m → WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat →
+    (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64 → 8 * xs.length < 2 ^ 63 → StackOk m Q → CallRule m → WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat →
     NoWrap (gotAddr "memcpy") 8 → (∀ q, scratchRet m Q q → ¬ InRange (reg m .rdi) (8 * xs.length) q ∧ ¬ InRange (gotAddr "memcpy") 8 q) →
     (∀ q, InRange (reg m .rdi) (8 * xs.length) q → ¬ InRange (gotAddr "memcpy") 8 q) →
     (∀ q, InRange (reg m .rdi) (8 * xs.length) q ∨ scratchRet m Q q → Rd q ∧ Wr q) → (∀ q, InRange (gotAddr "memcpy") 8 q → Rd q) →
@@ -178,7 +178,7 @@ def SortUsizeIn [Host] (rt : Runtime) (Q : Nat) : Prop :=
       ∃ ys : List Nat, ys.Perm xs ∧ ys.Pairwise (· ≤ ·) ∧ NatsAt m'.dmem (reg m .rdi) ys) m)
       ⟨m, Kraken.label! ProverAsm.Contract.Sort.ipnsortUsizeLabel⟩
 
-/-- **To prove: the closure meets the contract**, on `1136` bytes of stack and its callees': the C library's, and the sort's `Q`.
+/-- **The closure meets the contract**, on `1136` bytes of stack and its callees': the C library's, and the sort's `Q`.
 It calls the allocator twice, and four times for each occupied window. Its only stops are its refused allocations (`hstop`).
 No GOT slot lies in `stage`. -/
 def FillStripsRun [Host] : Prop :=

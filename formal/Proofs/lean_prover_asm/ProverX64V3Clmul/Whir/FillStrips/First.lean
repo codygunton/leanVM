@@ -145,7 +145,7 @@ theorem toH (hp : Placed code k) (h : Clm A D c m S) (hb : padR m = b) (hS : 113
     · have := hcs (zeroS (v 50), false) (by simp [Ed.to])
       rw [zero_eval] at this
       exact absurd h0 (of_decide_eq_false this)
-  · obtain rfl : bs' = [(g3 50, 24576)] := hr.resolve_left fun h ↦ h0 h.1
+  · obtain rfl : bs' = [(g3 50, 24576)] := (hr.resolve_left fun h ↦ h0 h.1).1
     refine Cl.runs (Eventually.bindR (P := fun st ↦ ∃ g, AT A D c m S k b [(g3 50, 24576)] st3.data.dmem (cA7 (pd b))
       (fun g _ ↦ (Arg c g ∧ g 50 = g3 50) ∧ g 57 = g3 50 + BitVec.ofNat 64 (192 * 0) ∧ g 60 = BitVec.ofNat 64 (1016 - 8 * 0)) g st) ?_ fun st4 ⟨g4, h4⟩ ↦
         Eventually.monoR (zero7 hp h hs3 rfl h4) fun st5 ⟨g5, h5⟩ ↦ .inr (cont st5 _ g5 _ rfl hs3 h5))

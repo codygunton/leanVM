@@ -316,7 +316,7 @@ theorem Cl.malloc (c : Cl L G Fix W R m S) (hsg : Sg Fix W m S bs d) (hS : L.F +
     (hco : callOk L [(.rax, j)] A B SS = true) (hrsp : SS.reg .rsp = some (.ptr 0 0)) {N : Nat} (hN : (reg st1.data .rdi).toNat = N) (h0 : 0 < N) (h63 : N < 2 ^ 63)
     (hbo : baseOk L B = true) (hln : ∀ p ∈ B.labels, B.labels.lookup p.1 = some p.2) (hal : B.aliases = []) (hbd : B.bounds = [])
     (cont : ∀ st' bs' g', Sg Fix W m S bs' st'.data.dmem → AS L G Fix W m S k bs' st'.data.dmem B (fun _ ↦ Same W bs st.data.dmem) g' st' →
-      (g' j = 0 ∧ bs' = bs ∨ bs' = (g' j, N) :: bs) → (∀ i, i ≠ j → g' i = g i) → AllocGo rt S tb R W m (fun _ _ ↦ True) stop End n bs' st') :
+      (g' j = 0 ∧ bs' = bs ∨ bs' = (g' j, N) :: bs ∧ (g' j).toNat + N < 2 ^ 64) → (∀ i, i ≠ j → g' i = g i) → AllocGo rt S tb R W m (fun _ _ ↦ True) stop End n bs' st') :
     AllocGo rt S tb R W m (fun _ _ ↦ True) stop End (n + 1) bs st1 := by
   have r1 := rsp_base hA hsA hm hrsp
   refine goCall (.malloc (c.heap hsg hA hm r1 hS) hpc.1 (by omega) fun st' bs' hb hr ↦ ?_)
@@ -327,7 +327,7 @@ theorem Cl.malloc (c : Cl L G Fix W R m S) (hsg : Sg Fix W m S bs d) (hS : L.F +
     (hr.imp And.right fun h ↦ ⟨(reg st'.data .rax, (reg st1.data .rdi).toNat), h.1, h.2.2⟩) hbo hln hal hbd id
   refine cont st' bs' _ h1 h2 ?_ fun i hi ↦ gC_ne fun q hq ↦ ?_
   · rw [hj, ← hN]
-    exact hr.imp_right fun h ↦ h.2.2
+    exact hr.imp_right fun h ↦ ⟨h.2.2, h.1.top⟩
   · rw [List.mem_singleton] at hq; subst hq; exact fun e ↦ hi e.symm
 
 /-- **At a call of `free`** of the block `b`, the rest of the claim from its return. -/

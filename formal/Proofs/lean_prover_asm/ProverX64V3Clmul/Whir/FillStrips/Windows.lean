@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Whir.FillStrips.First
 # The sparse transform's first pass: the loop over the windows
 
 - `HAt`, `SAt`: the cut at a window's start, and the cut at the test of `occupied` for a window that holds a nonzero (`occ1`).
-- `WinRun`: **what is left to prove of an occupied window**: from `SAt` at window `w` to `HAt` at `w + 1`, by four calls of the allocator.
+- `WinRun`: **the run of an occupied window**: from `SAt` at window `w` to `HAt` at `w + 1`, by four calls of the allocator.
 - `windows`: from the first window to the claim's return, from `WinRun`. `fillStripsRun_of`: the job's contract from `WinRun`.
 -/
 

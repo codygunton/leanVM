@@ -89,7 +89,6 @@ def eX0 (p : Nat) : List Ed := [⟨[], .ret (v 16), fun S ↦ exitOk (L p).F (cX
 
 /-! ## A window's nonzeros -/
 
-def dS1 : List (SBool × Bool) := [(.not (ltS (v 53) (v 44)), true), (zeroS (v 45), true)]
 def noOcc : SBool := .cmp .eq .W8 (.load 22 0 1) (.lit 0)
 def eS1 (p : Nat) : List Ed :=
   [.to (L p) (cS1 p) (cS p) [(53, pl (v 53) 1)] [(noOcc, true)],
@@ -304,10 +303,14 @@ def tab3 (i : Sym) (t : Sym) : List (Nat × Sym) :=
     (85, addS t (addS (.lit 4096) (mulS (shrS i 16) (.lit 8))))]
 def dbl (s : Nat) : Sym := shlS (addS ld0 ld0) s
 def dbl2 (s : Nat) : Sym := shlS (lp (mulS ld0 (.lit 2)) 2) s
+/-- The words before a block, and the place of its first half. -/
+def el3 (s : Nat) : Sym := addS (dbl s) (mulS (dbl s) (.lit 2))
+def hfS (s : Nat) : Sym := addS (v 50) (mulS (el3 s) (.lit 8))
 def dB (s : Nat) : List (SBool × Bool) := [(ltS (dbl2 s) (dbl s), true), (gtS (dbl2 s) (.lit 1024), true), (ltS (subS (dbl2 s) (dbl s)) (.lit (2 ^ s)), true)]
 def eB (b : Bool) (s p : Nat) : List Ed :=
   if b then [.to (L p) (cB true s p) (cI true s p) ((69, addS (v 72) (v 67)) :: tab3 (addS (v 72) (v 67)) (v 73))]
-  else [.toG (L p) (cB false s p) (cI0 s p) [56, 58, 80, 81, 82, 92, 69] (tab3 (addS (v 72) ld0) (v 73))]
+  else [.to (L p) (cB false s p) (cI0 s p) ([(56, hfS s), (58, lp (hfS s) (24 * 2 ^ s)), (80, subS (dbl2 s) (dbl s)), (81, subS (subS (dbl2 s) (dbl s)) (.lit (2 ^ s))), (82, dbl s),
+    (92, el3 s), (69, addS (v 72) ld0)] ++ tab3 (addS (v 72) ld0) (v 73))]
 def farS : SBool := .not (ltS (v 69) (.lit 16777216))
 /-- The row is past the table. -/
 def dI (b : Bool) (s : Nat) : List (SBool × Bool) := if b then [(ltS (v 46) (v 98), true)] else [(.not (ltS (.lit s) (v 46)), true)]
@@ -380,7 +383,7 @@ def eX (b : Bool) (s p : Nat) : List Ed :=
 def eO (b : Bool) (s p : Nat) : List Ed :=
   let A := cO b s p
   if b then [.to (L p) A (cX b s p) [(60, .lit (2 ^ s)), (61, .lit 0), (57, v 56), (59, v 58)], .to (L p) A (cV b s p) [(60, .lit (2 ^ s)), (61, .lit 0), (57, v 56), (59, v 58)]]
-  else [.toG (L p) A (cX b s p) [61] [(60, .lit (2 ^ s)), (57, v 56), (59, v 58)], .toG (L p) A (cV b s p) [61] [(60, .lit (2 ^ s)), (57, v 56), (59, v 58)]]
+  else [.to (L p) A (cX b s p) [(60, .lit (2 ^ s)), (61, addS (lp (v 50) 16) (shlS (v 92) 3)), (57, v 56), (59, v 58)], .to (L p) A (cV b s p) [(60, .lit (2 ^ s)), (61, v 56), (57, v 56), (59, v 58)]]
 def more4 : SBool := .not (eqS (addS (.lit (2 ^ 64 - 4)) (v 60)) (.lit 0))
 def eV (b : Bool) (s p : Nat) : List Ed :=
   let A := cV b s p
