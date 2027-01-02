@@ -427,7 +427,7 @@ theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.State
   exact {
     df := rfl
     align := show (0x3FE488#64).toNat % 16 = 8 by decide
-    rt := L.rt
+    rt := ProverAsm.Contract.Bus.Balance.loose_pre L.rt
     result := P.proc.mapped (a := fA 480) (by decide)
     top := show (0x3FE488#64).toNat + 72 ≤ 2 ^ 64 by decide
     args := P.proc.mapped (a := fA 0) (by decide)
@@ -459,6 +459,25 @@ theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.State
       rw [ers]
       exact ⟨h1, o.own, h2, o.mapped⟩ }
 
+/-- The bytecode's words are in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem Now.code_ro {q : BitVec 64} (hq : InRange 0x101000#64 (8 * 32) q) :
+    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := by
+  have hq := ProverAsm.Runtime.LibcWitness.rgN (A := 0x101000) hq (by decide)
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, fun ht ↦ by
+    obtain ⟨r, hr, hx⟩ := WarmProve.ro_fixed ht
+    have := image_where P.proc.hF (List.mem_append_left _ hr) hx
+    omega⟩
+  have st : Fix r := by
+    rcases List.mem_append.1 hr with hr | hr
+    · exact fix_ro r (List.mem_append_left _ hr)
+    · obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hr
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hp
+      refine ⟨Nat.succ_pos _, read_fixed (l := (v.1, vtableCall + 8)) (readsE v ?_)⟩
+      simp only [List.mem_append] at hv ⊢
+      tauto
+  have := image_where P.proc.hF (List.mem_append_left _ st.2) hx
+  omega
+
 /-- **The callee's whole precondition.** -/
 theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.holeLib S (held σ) 2 pE wE tbP cellW (scW C) (argsE W ps sp) (mE d W z ps sp q ret) := by
   have h := P.vals.honest
@@ -483,7 +502,9 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
       rw [← e] at h2
       omega⟩
     bytecode := by rw [P.argWord 4 0x101000 (by decide) rfl (by decide)]; decide
-    hole := B.hole }
+    bytecodeRo := fun q hq ↦ P.code_ro (by rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from h.code_length] at hq; exact hq)
+    hole := B.hole
+    rcOff := ProverAsm.Witness.BusTwo.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, ProverAsm.Statement.TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
 
 /-! ## The state -/
 
