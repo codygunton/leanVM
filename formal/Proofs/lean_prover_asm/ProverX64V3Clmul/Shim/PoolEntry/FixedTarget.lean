@@ -29,6 +29,8 @@ open Wave0.Runtime Frozen.P05
 - `P05DispatchFixed`, `P05AppendReturnFixed` and `P05BuildProgressFixed`: the segments' claims, the functions that grow a `Vec` and `block_lanes_into` stop only at a failed allocation. The placed code gives this (`reserve_core_if`, `event_abort`,
   `ReserveS.of_placed`, `BlockLanesS.of_placed`; for the claims `segRun_libs`).
 
+`P05DispatchFixed` has no clause on a dispatch with one thread: a launch of the segments has two threads or more (`P05LaunchTwoThreads`), and the code tests it before the launch.
+
 `P05BuildNoPool` is the build that starts with no pool and sets it up itself.
 
 **The ends of a run that does not return.**

@@ -93,6 +93,27 @@ def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E
       ∀ e < 24 * nc, ∀ h < 2, ∀ i < 32,
         m'.dmem.get? (off N (entryBytes * e + 32 * h + i)) = some (bf.nibbles e h i)
 
+/-- **The same with what a caller needs whose own memory has the result's place**: the direction flag is clear, and the runtime owns no byte of the place (`NoGift`). `T`, `N`: the two new blocks, the first at a multiple of 8. -/
+def NewOut [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ws : List E) (m m' : MachineData) : Prop :=
+  let n := newStack S; let out := reg m .rdi; let nc := ws.length / 8; let bf := bitFoldNew ws.toArray
+  ws.length = 8 * nc ∧ nc ∈ chunkCounts ∧ m'.df = false ∧
+    ∃ σ' T N, RtPost rt n σ σ' (InRange out outBytes) m m' ∧ NoGift σ σ' m ∧ T.toNat % 8 = 0 ∧
+      Handed n σ σ' (fun _ ↦ False) m m' T (tableBytes * nc) ∧
+      Handed n σ σ' (fun _ ↦ False) m m' N (entryBytes * (24 * nc)) ∧
+      σ'.live = (N, entryBytes * (24 * nc)) :: (T, tableBytes * nc) :: σ.live ∧
+      (UsizeAt m'.dmem out nc ∧ UsizeAt m'.dmem (off out 8) T.toNat ∧
+        UsizeAt m'.dmem (off out 16) nc ∧ UsizeAt m'.dmem (off out 24) (24 * nc) ∧
+        UsizeAt m'.dmem (off out 32) N.toNat ∧ UsizeAt m'.dmem (off out 40) (24 * nc) ∧
+        UsizeAt m'.dmem (off out 48) nc) ∧
+      (∀ j < nc, ∀ v < 259,
+        BytesAt m'.dmem (off T (tableBytes * j + 24 * v)) (E.toBytes (bf.tables j v))) ∧
+      ∀ e < 24 * nc, ∀ h < 2, ∀ i < 32,
+        m'.dmem.get? (off N (entryBytes * e + 32 * h + i)) = some (bf.nibbles e h i)
+
+theorem NewOut.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ws : List E} {m m' : MachineData} (h : NewOut rt S σ ws m m') : NewPost rt S σ ws m m' :=
+  let ⟨h1, h2, _, σ', T, N, h3, _, _, h4, h5, h6, ⟨w0, w1, w2, w3, w4, w5, w6⟩, h7, h8⟩ := h
+  ⟨h1, h2, σ', T, N, h3, h4, h5, h6, w0, w1, w2, w3, w4, w5, w6, h7, h8⟩
+
 /-- **`BitFold::new`'s contract**: it returns as `NewPost`, or stops (a row of another length, or an
 allocation failed). -/
 def NewSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

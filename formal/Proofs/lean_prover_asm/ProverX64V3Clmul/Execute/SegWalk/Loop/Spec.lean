@@ -33,9 +33,9 @@ theorem pieces_ofE {kD : Nat} (hR : E.Ok) (hF : E.Full) (hpl : NativeRustcX64.Pl
     (hE : ExecErrorNewE E rt (S - (walkFrame + 8))) : Pieces E K LK rt S k where
   entry := entry_piece hR HL SL hpl
   head := head_piece hR hF hE hpl
-  top := fun _ _ _ _ _ _ hCI h ↦ top_piece hR hCI hpl h
+  top := fun _ _ _ _ _ _ hCI h ↦ (top_piece hR hCI hpl h).monoR fun _ ↦ .inl
   next := fun _ _ _ _ _ _ hCI h ↦ next_piece hR hCI hpl h
-  disp := fun _ _ _ _ _ hCI h ↦ disp_piece hR hCI hpl h
+  disp := fun _ _ _ _ _ hCI h ↦ (disp_piece hR hCI hpl h).monoR fun _ ↦ .inl
   back := fun _ _ _ _ _ hCI h ↦ back_piece hR hCI hpl h
   exit := by
     rintro c a st ⟨rfl, rfl, rfl, rfl⟩ hCI h

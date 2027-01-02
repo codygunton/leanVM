@@ -69,22 +69,24 @@ def atW : Cut2 := { tmpl 3016 [(.r14, .var 18), (.r12, .var 19), (.r15, .var 20)
 def atX : Cut2 := tmpl 3091 [(.r14, .var 18), (.r12, .var 19), (.r15, .var 20), (.rbx, .var 21), (.rbp, .var 22)] []
 
 /-- **The ranges are done**: the patterns, and `gamma`. -/
-def atQ : Cut2 := tmpl 2997 [(.rbp, .var 18), (.r15, .var 19)] [fw 5312 (.var 20), fw 5304 (.var 21), fw 5256 (.var 22), fw 5264 (.var 23)]
+def atQ : Cut2 := tmpl 2997 [(.rbp, .var 18), (.r15, .var 19)] [fw 5312 (.var 20), fw 5304 (.var 21), fw 5256 (.var 22), fw 5264 (.var 23)] [] 3460
 
 /-- **The next pattern**, at R12. -/
 def atM : Cut2 := tmpl 3110 [(.r12, .var 19), (.rbp, .var 20), (.r14, .var 21), (.r15, .var 22)] [fw 24 (.var 23), ⟨1, 0, 8, .label "malloc"⟩] [(18, 8)] 3114 [(gotLabel "malloc", 1)] [1]
 
 /-- **Its bytes are in the new block**, or it is refused. -/
-def atN : Cut2 := tmpl 3114 [(.rax, .var 18), (.r12, .var 19), (.rbp, .var 20), (.r14, .var 21), (.r15, .var 22)] [fw 24 (.var 23), fw 32 (.var 24)]
+def atN : Cut2 := tmpl 3114 [(.rax, .var 18), (.r12, .var 19), (.rbp, .var 20), (.r14, .var 21), (.r15, .var 22)] [fw 24 (.var 23), fw 32 (.var 24)] [] 3460
 
 /-- **The next block**, RDI, of the pattern in region 1. -/
 def atH : Cut2 := tmpl 3134 [(.rax, .var 19), (.rbx, .var 20), (.r12, .ptr 1 0), (.r11, .ptr 1 120), (.rdi, .var 21), (.r10, .var 22), (.rbp, .var 23), (.r14, .var 24), (.r15, .var 25)]
   [⟨1, 32, 8, .var 26⟩, ⟨1, 40, 8, .var 27⟩] [(18, 120)]
 
+/-- The start of the claim's blocks in `gamma`. -/
+def elemIx : Sym := .bin .shl .W64 (.var 33) (.var 23)
 /-- **The next claim of the pattern**, in region 1; region 2 is its element of `gamma` at the block. -/
 def atC : Cut2 := { tmpl 3144 [(.rsi, .var 20), (.r9, .var 21), (.rcx, .var 22), (.rbp, .var 23), (.r14, .var 24), (.r8, .var 25), (.rbx, .var 26), (.rdi, .var 27), (.r12, .var 28), (.r11, .var 29), (.r10, .var 30), (.r15, .var 31)]
-  [fw 24 (.var 32), ⟨1, 0, 8, .var 33⟩] [(18, 8), (19, 24)] with
-  aliases := [(.bin .add .W64 (.var 22) (.var 21), 1, 0)] }
+  [fw 24 (.var 32), ⟨1, 0, 8, .var 33⟩] [(18, 8), (19, 24)] 3475 with
+  aliases := [(.bin .add .W64 (.var 22) (.var 21), 1, 0), (.bin .add .W64 (.var 25) (.bin .mul .W64 (.bin .add .W64 elemIx (.bin .mul .W64 elemIx (.lit 2))) (.lit 8)), 2, 0)] }
 /-- No claim is left. -/
 def atC0 : Cut2 := tmpl 3144 [(.rsi, .var 20), (.r9, .var 20), (.rcx, .var 22), (.rbp, .var 23), (.r14, .var 24), (.r8, .var 25), (.rbx, .var 26), (.rdi, .var 27), (.r12, .var 28), (.r11, .var 29), (.r10, .var 30), (.r15, .var 31)] []
 
@@ -99,7 +101,7 @@ def atE : Cut2 := tmpl 3165 [(.rbx, .var 20), (.r12, .ptr 1 0), (.r11, .ptr 1 12
 def atD : Cut2 := tmpl 3170 [(.rbx, .var 20), (.r12, .ptr 1 0), (.rbp, .var 21), (.r14, .var 22), (.r15, .var 23)] [fw 24 (.var 24), fw 56 (.var 25)] [(18, 120)]
 
 /-- The jumps of this stretch. -/
-def jt : List (Nat × Nat) := [(2996, 3007), (3000, 3172), (3002, 3092), (3006, 3456), (3014, 3033), (3032, 2997), (3042, 3055), (3044, 3051), (3046, 3051), (3050, 3039), (3053, 3057), (3068, 3078), (3070, 3080), (3072, 3080), (3075, 3065), (3076, 3080), (3087, 3016), (3091, 3016), (3100, 3110), (3109, 3172), (3115, 4458), (3121, 3134), (3125, 4389), (3133, 3165), (3138, 3123), (3146, 3126), (3150, 3468), (3152, 3430), (3156, 3128), (3159, 3128), (3162, 3144), (3163, 3128), (3167, 3102), (3171, 3102), (3434, 3471), (3453, 3476), (3460, 4490), (3467, 4490)]
+def jt : List (Nat × Nat) := [(2996, 3007), (3000, 3172), (3002, 3092), (3006, 3456), (3014, 3033), (3032, 2997), (3042, 3055), (3044, 3051), (3046, 3051), (3050, 3039), (3053, 3057), (3068, 3078), (3070, 3080), (3072, 3080), (3075, 3065), (3076, 3080), (3087, 3016), (3091, 3016), (3100, 3110), (3109, 3172), (3115, 4458), (3121, 3134), (3125, 4389), (3133, 3165), (3138, 3123), (3146, 3126), (3150, 3468), (3152, 3430), (3156, 3128), (3159, 3128), (3162, 3144), (3163, 3128), (3167, 3102), (3171, 3102), (3434, 3471), (3453, 3476), (3460, 4490), (3467, 4490), (4460, 3456)]
 
 def cuts : List Nat := [2997, 3016, 3033, 3039, 3057, 3065, 3080, 3110, 3128, 3134, 3144, 3165, 3172]
 

@@ -137,7 +137,7 @@ def tB : Cut2 := tmpl 2793 [(.rbx, .var 19)]
 def tC : Cut2 := tmpl 2807 [(.rax, .var 18), (.rbx, .var 19), (.rbp, .var 20), (.r14, .var 21)]
   [fw 10280 (.var 22)] [] 4438 [] [] []
 
-/-- **2817**: eight entries of the table, region 1, go to region 2 by planes. -/
+/-- **2817**: eight entries of the table, region 1, go to region 2 by pairs. -/
 def tD : Cut2 := { tmpl 2817 [(.rax, .var 20), (.rcx, .var 21), (.rdx, .var 22), (.rbx, .var 23), (.rbp, .var 24), (.r14, .var 25)]
   [⟨1, 0, 8, .var 26⟩, ⟨1, 8, 8, .var 27⟩, ⟨1, 16, 8, .var 28⟩, ⟨1, 24, 8, .var 29⟩, ⟨1, 32, 8, .var 30⟩, ⟨1, 40, 8, .var 31⟩, ⟨1, 48, 8, .var 32⟩, ⟨1, 56, 8, .var 33⟩, ⟨1, 64, 8, .var 34⟩, ⟨1, 72, 8, .var 35⟩, ⟨1, 80, 8, .var 36⟩, ⟨1, 88, 8, .var 37⟩, ⟨1, 96, 8, .var 38⟩, ⟨1, 104, 8, .var 39⟩, ⟨1, 112, 8, .var 40⟩, ⟨1, 120, 8, .var 41⟩, ⟨1, 128, 8, .var 42⟩, ⟨1, 136, 8, .var 43⟩, ⟨1, 144, 8, .var 44⟩, ⟨1, 152, 8, .var 45⟩, ⟨1, 160, 8, .var 46⟩, ⟨1, 168, 8, .var 47⟩, ⟨1, 176, 8, .var 48⟩, ⟨1, 184, 8, .var 49⟩] [(18, 192), (19, 192)] 0 [] [1] [(.bin .add .W64 (.var 24) (.var 21), 1, 0), (.bin .add .W64 (.var 20) (.var 21), 2, 0)] with
   vregs := []
@@ -151,7 +151,7 @@ def tK : Cut2 := tmpl 2849 [(.rbx, .var 19), (.rbp, .var 20), (.r14, .var 21)]
 def tL : Cut2 := tmpl 2856 [(.rax, .var 18), (.rbx, .var 19), (.rbp, .var 20), (.r14, .var 21)]
   [fw 10280 (.var 22), fw 16 (.var 23)] [] 4433 [] [] []
 
-/-- **2873**: eight entries of the table, region 1, go to region 2 by pairs. -/
+/-- **2873**: eight entries of the table, region 1, go to region 2 by planes. -/
 def tO : Cut2 := { tmpl 2873 [(.rax, .var 20), (.rcx, .var 21), (.rdx, .var 22), (.rbx, .var 23), (.rbp, .var 24), (.r14, .var 25), (.r15, .var 50)]
   [⟨1, 0, 8, .var 26⟩, ⟨1, 8, 8, .var 27⟩, ⟨1, 16, 8, .var 28⟩, ⟨1, 24, 8, .var 29⟩, ⟨1, 32, 8, .var 30⟩, ⟨1, 40, 8, .var 31⟩, ⟨1, 48, 8, .var 32⟩, ⟨1, 56, 8, .var 33⟩, ⟨1, 64, 8, .var 34⟩, ⟨1, 72, 8, .var 35⟩, ⟨1, 80, 8, .var 36⟩, ⟨1, 88, 8, .var 37⟩, ⟨1, 96, 8, .var 38⟩, ⟨1, 104, 8, .var 39⟩, ⟨1, 112, 8, .var 40⟩, ⟨1, 120, 8, .var 41⟩, ⟨1, 128, 8, .var 42⟩, ⟨1, 136, 8, .var 43⟩, ⟨1, 144, 8, .var 44⟩, ⟨1, 152, 8, .var 45⟩, ⟨1, 160, 8, .var 46⟩, ⟨1, 168, 8, .var 47⟩, ⟨1, 176, 8, .var 48⟩, ⟨1, 184, 8, .var 49⟩] [(18, 192), (19, 192)] 0 [] [1] [(.bin .add .W64 (.var 24) (.var 21), 1, 160), (.bin .add .W64 (.var 20) (.var 21), 2, 160)] with
   vregs := []

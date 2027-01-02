@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.WitLayer.Exec
 public import ProverX64V3Clmul.KeccakGkr.Skip.Contract
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverX64V3Clmul.Pool.GPowers.Fill
+public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Acc
 
 /-!
 # `Witness::layer` meets its contract (x86-64)
@@ -12,6 +13,7 @@ public import ProverX64V3Clmul.Pool.GPowers.Fill
 **`layer_spec`**: on a witness laid out as `WitAt` says, `Witness::layer` meets `Skip.LayerSpec`
 with the witness's invariant `WitAt`, its bytes `WitFp` and its blocks `blocksOf`, for any bound on
 `g`. **`layer_has`**: it does not stop on a block that exists (`HasBlock`), as each written block of a full witness does (`WitV.Full.has`).
+**`layer_hasR`**: the same under any step relation that takes the steps within the witness's bytes and the call's stack (`In`), as in a claim of the pool.
 
 The witness (`WitV`): its extents, each a run of `count` blocks from block `first` whose data holds
 `dat` (`Ext`), in a buffer of 40-byte headers; the padding extent, if any; `written`. `layer(round,
@@ -28,9 +30,9 @@ extent's load by `wLoad`); the found extent (`found_step`, `wFound`) and the pad
 namespace ProverX64V3Clmul.KeccakGkr.WitLayer
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.WitnessLayer
-open NativeRustcX64.Sym.Cfg (stopS stop_call)
+open NativeRustcX64.Sym.Cfg (stopS stop_callAcc)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
-open NativeRustcX64.Sym.Cfg (stopS stop_call)
+open ProverX64V3Clmul.KeccakGkr.FoldGroup (Lift walk_dfR)
 
 @[expose] public section
 
@@ -119,6 +121,18 @@ data. -/
 def WitFp (w : BitVec 64) (V : WitV) (p : BitVec 64) : Prop :=
   InRange w 88 p ∨ InRange V.extsPtr (40 * V.exts.length) p ∨
     ∃ e ∈ V.exts ++ V.pad.toList, InRange e.ptr (8 * e.len) p
+
+/-- **What a call entered at `m0` may touch**, under the step relation `tr`: `tr` takes every step that reads only `Rd` and writes only `Wr`, the
+witness's bytes are in `Rd`, and the call's `S` bytes of stack are in both. -/
+structure In [Host] (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat) (w : BitVec 64) (V : WitV)
+    (m0 : MachineData) : Prop where
+  lift : Lift tr Rd Wr
+  wit : ∀ q, WitFp w V q → Rd q
+  stk : ∀ q, scratchRet m0 S q → Rd q ∧ Wr q
+
+/-- The environment of a walk of the function: its frame, and the regions `rest`, those of `ro` read-only. -/
+abbrev fEnv (m0 m : MachineData) (rest : List (BitVec 64 × Nat)) (ro : List Nat) : Env :=
+  { Calib.frameEnv m0 m 8 rest with roRegions := ro }
 
 end
 
@@ -257,9 +271,11 @@ theorem frame_mapped (hst : StackOk m0 S) (hS : 16 ≤ S) (hk : Kept m0.dmem m.d
 theorem fenv_wf (hst : StackOk m0 S) (hS : 16 ≤ S) (hk : Kept m0.dmem m.dmem) {a : BitVec 64}
     {n : Nat} (hn : 0 < n) (hnw : NoWrap a n) (hm : Mapped m.dmem a n)
     (hap : ∀ i < n, ¬ scratchRet m0 S (a + BitVec.ofNat 64 i)) :
-    (Calib.frameEnv m0 m 8 [(a, n)]).WF := by
+    (fEnv m0 m [(a, n)] [1]).WFRo := by
   have hfnw : NoWrap (stackBelow m0 8) 16 :=
     Calib.frame_noWrap (ProverX64V3Clmul.Runtime.StackOk.mono hst (by omega))
+  suffices h : (Calib.frameEnv m0 m 8 [(a, n)]).WF from
+    ⟨h.noWrap, h.mapped, fun r r' b b' n n' _ hne ↦ h.disjoint r r' b b' n n' hne⟩
   refine Env.wf_of ⟨⟨frame_mapped hst hS hk, hfnw⟩, ⟨hm, hnw⟩, trivial⟩
     (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
   rw [List.mem_singleton] at he
@@ -268,16 +284,28 @@ theorem fenv_wf (hst : StackOk m0 S) (hS : 16 ≤ S) (hk : Kept m0.dmem m.dmem) 
     hap j hj (he ▸ frame_scratch hst hS (by omega))
 
 theorem fenv_wf0 (hst : StackOk m0 S) (hS : 16 ≤ S) (hk : Kept m0.dmem m.dmem) :
-    (Calib.frameEnv m0 m 8 []).WF :=
-  Env.wf_of ⟨⟨frame_mapped hst hS hk,
+    (fEnv m0 m [] []).WFRo :=
+  (Env.wf_of (env := Calib.frameEnv m0 m 8 []) ⟨⟨frame_mapped hst hS hk,
     Calib.frame_noWrap (ProverX64V3Clmul.Runtime.StackOk.mono hst (by omega))⟩, trivial⟩
-    (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
+    (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)).toWFRo
+
+/-- A walk's regions are within what the call may touch. -/
+theorem fenv_in [Host] {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop} {w : BitVec 64} {V : WitV}
+    (A : In tr Rd Wr S w V m0) (hst : StackOk m0 S) (hS : 16 ≤ S) {rest : List (BitVec 64 × Nat)} {ro : List Nat}
+    (hr : ∀ r ∈ rest, ∀ i < r.2, WitFp w V (r.1 + BitVec.ofNat 64 i)) (hro : ∀ j < rest.length, j + 1 ∈ ro) :
+    ProverAsm.Runtime.EnvIn Rd Wr (fEnv m0 m rest ro) := by
+  intro r b n hb i hi
+  cases r with
+  | zero => cases hb; exact ⟨(A.stk _ (frame_scratch hst hS hi)).1, fun _ ↦ (A.stk _ (frame_scratch hst hS hi)).2⟩
+  | succ r =>
+    have hb : rest[r]? = some (b, n) := hb
+    exact ⟨A.wit _ (hr _ (List.mem_of_getElem? hb) i hi), fun h ↦ absurd (hro r (List.getElem?_eq_some_iff.mp hb).1) h⟩
 
 end Frame
 
 /-! ## The run -/
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
 
 /-- The goal of a run from `m0`: back at the caller with `layer`'s postcondition, or at a stop, which a run reaches only if the block does not exist. -/
 abbrev Goal (S : Nat) (w : BitVec 64) (V : WitV) (m0 : MachineData) (st : MachineState) : Prop :=
@@ -308,16 +336,23 @@ structure Call (S : Nat) (w : BitVec 64) (V : WitV) (m0 : MachineData) (d1 : Dat
   wit : WitAt w V d1
   apart : ∀ p, scratchRet m0 S p → ¬ WitFp w V p
 
-theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData}
+theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} (A : In tr Rd Wr S w V m0)
     {d1 : DataMem} (C : Call S w V m0 d1) {st : MachineState} (hrsp : rspOf st.data = stackBelow m0 8)
     (hmem : st.data.dmem = d1) {d : Nat} (hd : d = 49 ∨ d = 54 ∨ d = 59 ∨ d = 64)
     (hpc : st.pc = Host.addrOf (k + d)) (hno : ¬ HasBlock V (reg m0 .rsi).toNat (reg m0 .rdx).toNat) :
-    Eventually (step1 Host.exe) (Goal S w V m0) st := by
+    Eventually tr (Goal S w V m0) st := by
   have hst := C.stack
   have hS := C.hS
   have hT := hst.1
   have hF : (stackBelow m0 8).toNat = (rspOf m0).toNat - 8 := Calib.stackBelow_toNat (by omega)
   have h8 : 8 ≤ (rspOf st.data).toNat := by rw [hrsp, hF]; omega
+  have hsc : ∀ i < 8, scratchRet m0 S (rspOf st.data - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have := hst.2.1
+    have e : (rspOf st.data - 8#64).toNat = (rspOf m0).toNat - 16 := by
+      rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, KeccakGkr.toNat_sub_of_le h8, hrsp, hF]
+      omega
+    rw [KeccakGkr.scratchRet_iff hst.1 hst.2.1, toNat_add_ofNat _ _ (by rw [e]; omega), e]
+    omega
   -- The callee's return address goes to the 8 bytes below RSP, the call's stack.
   have hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8 := fun i hi ↦ by
     rw [hmem]
@@ -339,14 +374,14 @@ theorem stop_at (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV} {m0 : 
       omega] at this
   have hcall : ∀ {lv : List Leaf}, (∀ lf ∈ lv, ∃ l ∈ stopEntries, ∃ d', lf.stop = .call l d') →
       lv.length = 1 → run code (jumpTable code) [] d stopS = some lv →
-      Eventually (step1 Host.exe) (Goal S w V m0) st := by
+      Eventually tr (Goal S w V m0) st := by
     intro lv hl h1 hw
     match lv, h1 with
     | [lf], _ =>
       obtain ⟨l, hle, d', hs⟩ := hl lf (List.mem_singleton_self _)
-      exact (stop_call hp hw (d' := d') (fun lf' hlf' ↦ by
-        rw [List.mem_singleton] at hlf'; subst hlf'; exact ⟨l, hle, hs⟩) hpc h8 hmap).mono
-        fun _ h ↦ .inr ⟨h, hno⟩
+      exact ((stop_callAcc hp hw (d' := d') (fun lf' hlf' ↦ by
+        rw [List.mem_singleton] at hlf'; subst hlf'; exact ⟨l, hle, hs⟩) hpc h8 hmap (fun i hi ↦ (A.stk _ (hsc i hi)).1)
+        fun i hi ↦ (A.stk _ (hsc i hi)).2).of_imp A.lift).monoR fun _ h ↦ .inr ⟨h, hno⟩
   rcases hd with rfl | rfl | rfl | rfl
   · exact hcall (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], _, rfl⟩)
@@ -404,8 +439,8 @@ theorem ret_at {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} {d1 : Dat
   · rw [hmem]; exact C.kept
 
 /-- RSP at the frame's start, in a walk's state. -/
-theorem rsp_ptr0 {m0 m m' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Calib.frameEnv m0 m 8 rest) S m') (h : S.reg .rsp = some (.ptr 0 0)) :
+theorem rsp_ptr0 {m0 m m' : MachineData} {rest : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
+    (hm : Match (fEnv m0 m rest ro) S m') (h : S.reg .rsp = some (.ptr 0 0)) :
     rspOf m' = stackBelow m0 8 := by
   show m'.regs.get64 .rsp = _
   rw [hm.regs .rsp _ h]
@@ -413,17 +448,17 @@ theorem rsp_ptr0 {m0 m m' : MachineData} {rest : List (BitVec 64 × Nat)} {S : S
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- Memory after a walk without writes. -/
-theorem mem_nil {m0 m m' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (Calib.frameEnv m0 m 8 rest) S m') (hwf : (Calib.frameEnv m0 m 8 rest).WF)
+theorem mem_nil {m0 m m' : MachineData} {rest : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
+    (hm : Match (fEnv m0 m rest ro) S m') (hwf : (fEnv m0 m rest ro).WFRo)
     (h : S.mem = []) : m'.dmem = m.dmem :=
-  hm.dmem_eq hwf h
+  hm.dmem_eq_ro hwf h
 
 /-- The return address and RSP at a walk's `ret` from the frame's offset `8`. -/
 theorem ret_frame {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} {d1 : DataMem}
-    (C : Call S w V m0 d1) {m m' : MachineData} {rest : List (BitVec 64 × Nat)} {Sx : SState}
-    (hd : m.dmem = d1) (hm : Match (Calib.frameEnv m0 m 8 rest) Sx m')
+    (C : Call S w V m0 d1) {m m' : MachineData} {rest : List (BitVec 64 × Nat)} {ro : List Nat} {Sx : SState}
+    (hd : m.dmem = d1) (hm : Match (fEnv m0 m rest ro) Sx m')
     (hsp : Sx.reg .rsp = some (.ptr 0 16)) {pc : Int64}
-    (hpc : pc = Int64.ofBitVec ((Sym.load 0 8 8).eval (Calib.frameEnv m0 m 8 rest))) :
+    (hpc : pc = Int64.ofBitVec ((Sym.load 0 8 8).eval (fEnv m0 m rest ro))) :
     pc = retOf m0 ∧ rspOf m' = rspOf m0 + 8#64 := by
   have hst8 : StackOk m0 8 := ProverX64V3Clmul.Runtime.StackOk.mono C.stack (by have := C.hS; omega)
   refine ⟨hpc.trans (Calib.load_ret hst8 fun j hj ↦ ?_), ?_⟩
@@ -484,40 +519,41 @@ theorem bounds_of_conds {len off : BitVec 64}
     · rw [← BitVec.ult_iff_lt] at h; rw [h] at h1; cases h1.1
     · exact h1.2 h
 
-omit [Host] in
 /-- A region of the witness's bytes in the walks' environment. -/
-theorem wit_region {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} {d1 : DataMem}
+theorem wit_region {S : Nat} {w : BitVec 64} {V : WitV} {m0 : MachineData} {d1 : DataMem} (A : In tr Rd Wr S w V m0)
     (C : Call S w V m0 d1) {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hm : Mapped d1 a n)
     (hfp : ∀ i < n, WitFp w V (a + BitVec.ofNat 64 i)) {m : MachineData} (hd : m.dmem = d1)
-    (hn : 0 < n) : (Calib.frameEnv m0 m 8 [(a, n)]).WF :=
-  fenv_wf C.stack C.hS (hd ▸ C.kept) hn hnw (hd ▸ hm) fun i hi h ↦ C.apart _ h (hfp i hi)
+    (hn : 0 < n) : (fEnv m0 m [(a, n)] [1]).WFRo ∧ ProverAsm.Runtime.EnvIn Rd Wr (fEnv m0 m [(a, n)] [1]) :=
+  ⟨fenv_wf C.stack C.hS (hd ▸ C.kept) hn hnw (hd ▸ hm) fun i hi h ↦ C.apart _ h (hfp i hi),
+    fenv_in A C.stack C.hS (fun r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact hfp)
+      fun j hj ↦ by rw [show j = 0 from Nat.lt_one_iff.mp hj]; exact List.mem_singleton_self _⟩
 
 /-- **The found extent `i`** (directive 20): the block's bounds checked, then its address returned. -/
 theorem found_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
-    {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) {i : Nat} (hi : i < V.exts.length)
+    {m0 : MachineData} (A : In tr Rd Wr S w V m0) {d1 : DataMem} (C : Call S w V m0 d1) {i : Nat} (hi : i < V.exts.length)
     (hext : V.extOf (reg m0 .rdx).toNat = some V.exts[i]) (hg : (reg m0 .rdx).toNat < V.written)
     {st : MachineState} (U : Cur m0 d1 st) (hpc : st.pc = Host.addrOf (k + 20))
     (hrcx : reg st.data .rcx = V.extsPtr + BitVec.ofNat 64 (40 * i))
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 V.exts[i].first)
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 V.exts[i].count) :
-    Eventually (step1 Host.exe) (Goal S w V m0) st := by
+    Eventually tr (Goal S w V m0) st := by
   obtain ⟨-, -, -, -, -, -, hn, hxnw, hxm, hx, -⟩ := C.wit
   obtain ⟨⟨e8, e16, e24, e32⟩, hok⟩ := hx i hi
   have hnw : NoWrap (V.extsPtr + BitVec.ofNat 64 (40 * i)) 40 := by
     unfold NoWrap at hxnw ⊢
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
-  have hwf := wit_region C hnw (fun j hj ↦ by rw [addr_add]; exact hxm _ (by omega))
+  obtain ⟨hwf, hin⟩ := wit_region A C hnw (fun j hj ↦ by rw [addr_add]; exact hxm _ (by omega))
     (fun j hj ↦ by rw [addr_add]; exact .inr (.inl (inRange_add' hxnw (by omega)))) U.mem
     (by omega)
-  let env := Calib.frameEnv m0 st.data 8 [(V.extsPtr + BitVec.ofNat 64 (40 * i), 40)]
+  let env := fEnv m0 st.data [(V.extsPtr + BitVec.ofNat 64 (40 * i), 40)] [1]
   have hm : Match env foundS st.data := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show rspOf st.data = stackBelow m0 8 + BitVec.ofInt 64 0
       rw [U.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · show reg st.data .rcx = (V.extsPtr + BitVec.ofNat 64 (40 * i)) + BitVec.ofInt 64 0
       rw [hrcx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine Eventually.bind (walk_keeps_df hp wFound hwf.toWFRo (fun lf hlf ↦ by
+  refine Eventually.bindR (walk_dfR hp A.lift wFound hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrax, hsv⟩ := found_ok
@@ -545,11 +581,11 @@ theorem found_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     exact this
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl <;> obtain ⟨hm', hc, hpc'⟩ := hh
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun h ↦ ?_
+  · refine stop_at hp A C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun h ↦ ?_
     have hy := hyes h
     simp only [CondsOk, AllOf, and_true] at hc
     exact Bool.noConfusion (hy.2.symm.trans hc)
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun h ↦ ?_
+  · refine stop_at hp A C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun h ↦ ?_
     have hy := hyes h
     simp only [CondsOk, AllOf, and_true] at hc
     exact Bool.noConfusion (hy.1.symm.trans hc.1)
@@ -577,21 +613,21 @@ theorem found_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
 /-- **The padding** (directive 34, `g ≥ written`): `None` panics; else the block's bounds checked,
 then its address returned. -/
 theorem pad_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
-    {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1)
+    {m0 : MachineData} (A : In tr Rd Wr S w V m0) {d1 : DataMem} (C : Call S w V m0 d1)
     (hg : ¬ (reg m0 .rdx).toNat < V.written) {st : MachineState} (U : Cur m0 d1 st)
     (hpc : st.pc = Host.addrOf (k + 34)) (hrdi : reg st.data .rdi = w) :
-    Eventually (step1 Host.exe) (Goal S w V m0) st := by
+    Eventually tr (Goal S w V m0) st := by
   have hW := C.wit
   obtain ⟨hwm, hwnw, -, -, -, -, -, -, -, -, hpad⟩ := hW
-  have hwf := wit_region C hwnw hwm (fun j hj ↦ .inl (inRange_add' hwnw hj)) U.mem (by omega)
-  let env := Calib.frameEnv m0 st.data 8 [(w, 88)]
+  obtain ⟨hwf, hin⟩ := wit_region A C hwnw hwm (fun j hj ↦ .inl (inRange_add' hwnw hj)) U.mem (by omega)
+  let env := fEnv m0 st.data [(w, 88)] [1]
   have hm : Match env padS st.data := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · show rspOf st.data = stackBelow m0 8 + BitVec.ofInt 64 0
       rw [U.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     · show reg st.data .rdi = w + BitVec.ofInt 64 0
       rw [hrdi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine Eventually.bind (walk_keeps_df hp wPad hwf.toWFRo (fun lf hlf ↦ by
+  refine Eventually.bindR (walk_dfR hp A.lift wPad hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   obtain ⟨hrsp0, hmem0, hrsp1, hmem1, hrsp2, hmem2, hrsp3, hmem3, hrax, hsv⟩ := pad_ok
@@ -621,15 +657,15 @@ theorem pad_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     exact ⟨this.1, this.2, by rw [hcap]; exact beq_eq_false_iff_ne.mpr hcn⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl <;> obtain ⟨hm', hc, hpc'⟩ := hh
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun h ↦ ?_
+  · refine stop_at hp A C (rsp_ptr0 hm' hrsp0) ((mem_nil hm' hwf hmem0).trans U.mem) (by simp) hpc' fun h ↦ ?_
     have hy := hyes h
     simp only [CondsOk, AllOf, and_true] at hc
     exact Bool.noConfusion (hy.2.2.symm.trans hc)
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun h ↦ ?_
+  · refine stop_at hp A C (rsp_ptr0 hm' hrsp1) ((mem_nil hm' hwf hmem1).trans U.mem) (by simp) hpc' fun h ↦ ?_
     have hy := hyes h
     simp only [CondsOk, AllOf, and_true] at hc
     exact Bool.noConfusion (hy.2.1.symm.trans hc.1)
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp2) ((mem_nil hm' hwf hmem2).trans U.mem) (by simp) hpc' fun h ↦ ?_
+  · refine stop_at hp A C (rsp_ptr0 hm' hrsp2) ((mem_nil hm' hwf hmem2).trans U.mem) (by simp) hpc' fun h ↦ ?_
     have hy := hyes h
     simp only [CondsOk, AllOf, and_true] at hc
     exact Bool.noConfusion (hy.1.symm.trans hc.1)
@@ -699,20 +735,21 @@ theorem rcx_alias {x b : BitVec 64} (h : x + 40#64 = b) : x = b + BitVec.ofInt 6
 
 /-- **The search's head** (`wTest`): no extent left panics; else on to the extent's load. -/
 theorem test_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
-    {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) (hg : (reg m0 .rdx).toNat < V.written) {i : Nat} {st : MachineState}
+    {m0 : MachineData} (A : In tr Rd Wr S w V m0) {d1 : DataMem} (C : Call S w V m0 d1) (hg : (reg m0 .rdx).toNat < V.written) {i : Nat} {st : MachineState}
     (T : Srch k 10 V m0 d1 i st)
     (cont : i < V.exts.length → ∀ st', Srch k 13 V m0 d1 i st' →
-      Eventually (step1 Host.exe) (Goal S w V m0) st') :
-    Eventually (step1 Host.exe) (Goal S w V m0) st := by
+      Eventually tr (Goal S w V m0) st') :
+    Eventually tr (Goal S w V m0) st := by
   have hn : 40 * V.exts.length < 2 ^ 64 := C.wit.2.2.2.2.2.2.1
   have hwf := fenv_wf0 C.stack C.hS (m := st.data) (T.mem ▸ C.kept)
-  let env := Calib.frameEnv m0 st.data 8 []
+  have hin := fenv_in (m := st.data) (rest := []) (ro := []) A C.stack C.hS (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ absurd h (Nat.not_lt_zero _)
+  let env := fEnv m0 st.data [] []
   have hm : Match env testS st.data :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨by
+    match_ofMachine_ro (ro := []) ⟨rfl, trivial⟩ ⟨by
       show rspOf st.data = stackBelow m0 8 + BitVec.ofInt 64 0
       rw [T.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero], trivial⟩
       trivial trivial trivial
-  refine Eventually.bind (walk_keeps_df hp wTest hwf.toWFRo (fun lf hlf ↦ by
+  refine Eventually.bindR (walk_dfR hp A.lift wTest hwf hin (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl <;> trivial) T.pc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   obtain ⟨hrsp, hmem, hkeep⟩ := test_ok
@@ -733,7 +770,7 @@ theorem test_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     have hk : ∀ r ∈ (Reg64.rax :: .rcx :: .rsi :: .rdx :: savedRegs), reg st'.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
     have hmem' := (mem_nil hm' hwf hmem).trans T.mem
-  · refine stop_at hp C (rsp_ptr0 hm' hrsp) hmem' (by simp) hpc' ?_
+  · refine stop_at hp A C (rsp_ptr0 hm' hrsp) hmem' (by simp) hpc' ?_
     simp only [CondsOk, AllOf, SBool.eval, CmpOp.apply, low_W64, and_true, Sym.eval, BinOp.apply,
       ext_W64, BitVec.and_self] at hc
     have h0 : (reg st.data .rax == 0#64) = true := hc
@@ -763,30 +800,30 @@ theorem test_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
 /-- **The search**, from extent `i` on: an extent that ends after `g` is found (`found_step`), none
 left panics. -/
 theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
-    {m0 : MachineData} {d1 : DataMem} (C : Call S w V m0 d1) (hg : (reg m0 .rdx).toNat < V.written) :
+    {m0 : MachineData} (A : In tr Rd Wr S w V m0) {d1 : DataMem} (C : Call S w V m0 d1) (hg : (reg m0 .rdx).toNat < V.written) :
     ∀ e i (st : MachineState), V.exts.length - i = e → Srch k 10 V m0 d1 i st →
-      Eventually (step1 Host.exe) (Goal S w V m0) st := by
+      Eventually tr (Goal S w V m0) st := by
   obtain ⟨-, -, -, -, -, -, hn, hxnw, hxm, hx, -⟩ := C.wit
   intro e
   induction e with
   | zero =>
     intro i st he T
-    exact test_step hp C hg T fun hi ↦ by omega
+    exact test_step hp A C hg T fun hi ↦ by omega
   | succ e ih =>
     intro i st he T
-    refine test_step hp C hg T fun hi st1 L ↦ ?_
+    refine test_step hp A C hg T fun hi st1 L ↦ ?_
     obtain ⟨⟨e8, e16, e24, e32⟩, hok⟩ := hx i hi
     let ex := V.exts[i]
     have hnw : NoWrap (V.extsPtr + BitVec.ofNat 64 (40 * i)) 40 := by
       unfold NoWrap at hxnw ⊢
       rw [toNat_add_ofNat _ _ (by omega)]
       omega
-    have hwf := wit_region C hnw (fun j hj ↦ by rw [addr_add]; exact hxm _ (by omega))
+    obtain ⟨hwf, hin⟩ := wit_region A C hnw (fun j hj ↦ by rw [addr_add]; exact hxm _ (by omega))
       (fun j hj ↦ by rw [addr_add]; exact .inr (.inl (inRange_add' hxnw (by omega)))) L.mem
       (by omega)
-    let env := Calib.frameEnv m0 st1.data 8 [(V.extsPtr + BitVec.ofNat 64 (40 * i), 40)]
+    let env := fEnv m0 st1.data [(V.extsPtr + BitVec.ofNat 64 (40 * i), 40)] [1]
     have hm : Match env loadS st1.data := by
-      refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
+      refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
       · show rspOf st1.data = stackBelow m0 8 + BitVec.ofInt 64 0
         rw [L.rsp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       · exact rcx_alias L.rcx
@@ -802,7 +839,7 @@ theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
     have hlt : ((reg m0 .rdx).ult (BitVec.ofNat 64 (ex.first + ex.count))) =
         decide ((reg m0 .rdx).toNat < ex.first + ex.count) := by
       rw [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hok.1]
-    refine Eventually.bind (walk_keeps_df hp wLoad hwf.toWFRo (fun lf hlf ↦ by
+    refine Eventually.bindR (walk_dfR hp A.lift wLoad hwf hin (fun lf hlf ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial) L.pc hm) fun st2 ⟨lf, hlf, hh, hdf⟩ ↦ ?_
     obtain ⟨hrsp, hmem, hkeep, hrcx, hrax, hrdi, hr8⟩ := load_ok
@@ -847,7 +884,7 @@ theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
           rw [← hrdx, ← hend]; exact hc
         rw [hlt] at h2
         simpa using h2
-      refine found_step hp C hi (extOf_eq hi hgt L.before) hg
+      refine found_step hp A C hi (extOf_eq hi hgt L.before) hg
         ⟨rsp_ptr0 hm' hrsp, hmem', hdf.trans L.df, ?_, ?_, fun r hr ↦ ?_⟩ hpc' ?_ ?_ ?_
       · rw [hk .rsi (by simp)]; exact L.rsi
       · rw [hk .rdx (by simp)]; exact L.rdx
@@ -860,27 +897,30 @@ theorem search_step (hp : Placed code k) {S : Nat} {w : BitVec 64} {V : WitV}
         rw [hm'.regs .r8 _ hr8]
         exact hcount
 
-/-- **A call of `Witness::layer`** returns the block, or stops, and it stops only if the block does not exist. -/
-theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64} {V : WitV} {m0 : MachineData} (hst : StackOk m0 S) (hrdi : reg m0 .rdi = w)
+/-- **A call of `Witness::layer`**, under `tr`, returns the block, or stops, and it stops only if the block does not exist. -/
+theorem layer_runR (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64} {V : WitV} {m0 : MachineData} (A : In tr Rd Wr S w V m0) (hst : StackOk m0 S) (hrdi : reg m0 .rdi = w)
     (hW : WitAt w V m0.dmem) (hap : ∀ p, scratchRet m0 S p → ¬ WitFp w V p) (hdf : m0.df = false) :
-    Eventually (step1 Host.exe) (Goal S w V m0) ⟨m0, Kraken.label! Skip.layerLabel⟩ := by
+    Eventually tr (Goal S w V m0) ⟨m0, Kraken.label! Skip.layerLabel⟩ := by
   rw [show Skip.layerLabel = entryLabel from rfl, hp.label entry_at,
     show entryOffset = 0 from rfl, Nat.add_zero]
   have hwnw : NoWrap w 88 := hW.2.1
-  have hwf : (Calib.frameEnv m0 m0 8 [(w, 88)]).WF :=
+  have hwf : (fEnv m0 m0 [(w, 88)] [1]).WFRo :=
     fenv_wf hst hS (fun _ h ↦ h) (by omega) hwnw hW.1 fun i hi h ↦
       hap _ h (.inl (inRange_add' hwnw hi))
-  let env := Calib.frameEnv m0 m0 8 [(w, 88)]
+  have hin : ProverAsm.Runtime.EnvIn Rd Wr (fEnv m0 m0 [(w, 88)] [1]) :=
+    fenv_in A hst hS (fun r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact fun i hi ↦ .inl (inRange_add' hwnw hi))
+      fun j hj ↦ by rw [show j = 0 from Nat.lt_one_iff.mp hj]; exact List.mem_singleton_self _
+  let env := fEnv m0 m0 [(w, 88)] [1]
   have hm : Match env entryS m0 := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · show rspOf m0 = stackBelow m0 8 + BitVec.ofInt 64 8
       unfold stackBelow
       rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, BitVec.sub_add_cancel]
     · show reg m0 .rdi = w + BitVec.ofInt 64 0
       rw [hrdi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-  refine (walk_keeps_df hp wEntry hwf.toWFRo (fun lf hlf ↦ by
+  refine (walk_dfR hp A.lift wEntry hwf hin (st := ⟨m0, Host.addrOf (k + 0)⟩) (fun lf hlf ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
-    rcases hlf with rfl | rfl <;> trivial) rfl hm).bind fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
+    rcases hlf with rfl | rfl <;> trivial) rfl hm).bindR fun st1 ⟨lf, hlf, hh, hdf1⟩ ↦ ?_
   obtain ⟨hrsp0, hmem0, hrdi0, hk0, hrsp1, hmem1, hk1, hrcx1, hrax1⟩ := entry_ok
   have hst8 : StackOk m0 8 := ProverX64V3Clmul.Runtime.StackOk.mono hst (by omega)
   have hF : (stackBelow m0 8).toNat = (rspOf m0).toNat - 8 := Calib.stackBelow_toNat hst8.1
@@ -890,7 +930,7 @@ theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64}
     intro Sx hm1 hmx
     have hsame : SameOutside m0.dmem st1.data.dmem (InRange (stackBelow m0 8) 8) := by
       intro p hp'
-      refine hm1.get?_mem0 hwf fun ⟨w', hw', b, sz, hbs, h1, h2⟩ ↦ hp' ?_
+      refine hm1.get?_mem0_ro hwf fun ⟨w', hw', b, sz, hbs, h1, h2⟩ ↦ hp' ?_
       rw [hmx, List.mem_singleton] at hw'
       subst hw'
       simp only [env, Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq,
@@ -906,7 +946,7 @@ theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64}
       rw [NativeRustcX64.Sym.inRange_iff (by rw [hF]; omega), hF] at h
       rw [KeccakGkr.scratchRet_iff hst.1 hst.2.1]
       omega
-    exact ⟨hS, hst, hsame, hm1.kept hwf, witFrame w V m0.dmem st1.data.dmem hW
+    exact ⟨hS, hst, hsame, hm1.kept_ro hwf, witFrame w V m0.dmem st1.data.dmem hW
       fun p hp' ↦ hsame p (fun h ↦ hfp p h hp'), hap⟩
   have hcur : ∀ {Sx : SState}, Match env Sx st1.data → Sx.reg .rsp = some (.ptr 0 0) →
       keepsAll Sx (.rsi :: .rdx :: savedRegs) = true → Cur m0 st1.data.dmem st1 := by
@@ -925,7 +965,7 @@ theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64}
         rw [← hwr]; exact hc
       rw [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hW.2.2.2.2.2.1] at h2
       simpa using h2
-    exact pad_step hp (hcall hm1 hmem0) hg (hcur hm1 hrsp0 hk0) hpc1 (by
+    exact pad_step hp A (hcall hm1 hmem0) hg (hcur hm1 hrsp0 hk0) hpc1 (by
       show st1.data.regs.get64 .rdi = _
       rw [hm1.regs .rdi _ hrdi0]
       show w + BitVec.ofInt 64 0 = w
@@ -940,7 +980,7 @@ theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64}
     have hptr : env.load 1 8 8 = V.extsPtr := KeccakF.load_of_wordAt hW.2.2.1
     have hlen : env.load 1 16 8 = BitVec.ofNat 64 V.exts.length := KeccakF.load_of_wordAt hW.2.2.2.1
     have hn : 40 * V.exts.length < 2 ^ 64 := hW.2.2.2.2.2.2.1
-    refine search_step hp (hcall hm1 hmem1) hg _ 0 st1 rfl
+    refine search_step hp A (hcall hm1 hmem1) hg _ 0 st1 rfl
       ⟨hcur hm1 hrsp1 hk1, hpc1, ?_, ?_, Nat.zero_le _, fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
     · show st1.data.regs.get64 .rcx + 40#64 = _
       rw [hm1.regs .rcx _ hrcx1]
@@ -955,6 +995,19 @@ theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64}
         BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 3 = 8#64 from rfl,
         show 40 * V.exts.length = V.exts.length * 8 + V.exts.length * 8 * 4 by ring]
       simp only [BitVec.ofNat_add, BitVec.ofNat_mul]
+
+/-- **A call of `Witness::layer`** returns the block, or stops, and it stops only if the block does not exist. -/
+theorem layer_run (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64} {V : WitV} {m0 : MachineData} (hst : StackOk m0 S) (hrdi : reg m0 .rdi = w)
+    (hW : WitAt w V m0.dmem) (hap : ∀ p, scratchRet m0 S p → ¬ WitFp w V p) (hdf : m0.df = false) :
+    Eventually (step1 Host.exe) (Goal S w V m0) ⟨m0, Kraken.label! Skip.layerLabel⟩ :=
+  layer_runR (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hS ⟨.plain, fun _ _ ↦ trivial, fun _ _ ↦ ⟨trivial, trivial⟩⟩ hst hrdi hW hap hdf
+
+/-- **`Witness::layer` returns each block that the witness has**, in a run within the witness's bytes and the call's stack. -/
+theorem layer_hasR (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) {w : BitVec 64} {V : WitV} {m0 : MachineData} (A : In tr Rd Wr S w V m0) (hst : StackOk m0 S)
+    (hrdi : reg m0 .rdi = w) (hhas : HasBlock V (reg m0 .rsi).toNat (reg m0 .rdx).toNat) (hW : WitAt w V m0.dmem)
+    (hap : ∀ p, scratchRet m0 S p → ¬ WitFp w V p) (hdf : m0.df = false) :
+    Eventually tr (RetOf (Skip.LayerPost S (WitFp w V) (blocksOf V)) m0) ⟨m0, Kraken.label! Skip.layerLabel⟩ :=
+  (layer_runR hp hS A hst hrdi hW hap hdf).monoR fun _ h ↦ h.resolve_right fun h ↦ h.2 hhas
 
 /-- **`Witness::layer` meets its contract**, for any bound on `g`, with `16` bytes of stack. -/
 theorem layer_spec (hp : Placed code k) {S : Nat} (hS : 16 ≤ S) (w : BitVec 64)
@@ -1001,4 +1054,5 @@ end
 end ProverX64V3Clmul.KeccakGkr.WitLayer
 
 #guard_axioms ProverX64V3Clmul.KeccakGkr.WitLayer.layer_has
+#guard_axioms ProverX64V3Clmul.KeccakGkr.WitLayer.layer_hasR
 #guard_axioms ProverX64V3Clmul.KeccakGkr.WitLayer.WitV.Full.has

@@ -61,7 +61,8 @@ theorem go_copy (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hcpy : Memcpy
     (hs : ∀ w ∈ more', w ∈ more) {b b' : BitVec 64 × Nat} {n : Nat} (hb : b ∈ x) (hb' : b' ∈ own) (hne : b ≠ b') (h0 : 0 < n) (hn : n ≤ b.2) (hn' : n ≤ b'.2) (hpc : c.pc = Kraken.label! "memcpy")
     (hdi : reg c.data .rdi = b.1) (hsi : reg c.data .rsi = b'.1) (hdx : (reg c.data .rdx).toNat = n) (hr : Reaches s0 c)
     (cont : ∀ r, r.pc = retOf c.data → (∀ g, calleeSaved g = true → reg r.data g = reg c.data g) → (∀ i < n, r.data.dmem.get? (b.1 + BitVec.ofNat 64 i) = m.dmem.get? (b'.1 + BitVec.ofNat 64 i)) →
-      Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem → Reaches s0 r → Built' σ' own x Te F more' r.data → Eventually (step1 Host.exe) R r) : Eventually (step1 Host.exe) R c := by
+      Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem → Same m0 a.ps [] (own.filter (· ≠ b)) c.data.dmem r.data.dmem → Reaches s0 r → Built' σ' own x Te F more' r.data → Eventually (step1 Host.exe) R r) :
+    Eventually (step1 Host.exe) R c := by
   obtain ⟨hk1, hs1⟩ := hc
   have hbo : b ∈ own := B.mid.held b (List.mem_append_left _ hb)
   have hl := block_lent E.home hk1 (by decide) hSr hbo (o := 0) (k := n) (by omega)
@@ -73,11 +74,10 @@ theorem go_copy (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hcpy : Memcpy
   refine copy_step E.home hk1 (by decide) (by decide) hSr hdi hdx h0 hw hD hr hcpy hpc hsi (fun i hi ↦ l1 i (by omega)) (by unfold NoWrap at *; omega) hap fun r hpc2 hk2 hsv hcp hso hr2 ↦ ?_
   have hf : ∀ c ∈ own.filter (· ≠ b), c ∈ own ∧ c ≠ b := fun c hc ↦ by simpa [List.mem_filter] using hc
   have hsub : ∀ {q}, InRange b.1 n q → InRange b.1 b.2 q := fun hq ↦ Nat.lt_of_lt_of_le hq hn
-  have h3 : Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem := by
-    have h2 : Same m0 a.ps [] (own.filter (· ≠ b)) c.data.dmem r.data.dmem :=
-      ⟨fr_out E.home hk1 hSr hso E.args hsp.fr, own_out E.home hk1 hSr hso (fun c hc ↦ (hf c hc).1) fun c hc q hq hq' ↦ (hf c hc).2 (own_eq hk1 (hf c hc).1 hbo hq (hsub hq')), ps_out E.home hk1 hSr hso hsp.ps⟩
-    exact List.append_nil L ▸ (show Same m0 a.ps L (own.filter (· ≠ b)) m.dmem c.data.dmem from ⟨hs1.frame, hs1.held.sub fun c hc ↦ (hf c hc).1, hs1.state⟩).trans h2 fun _ h ↦ h
-  refine cont r hpc2 hsv (fun i hi ↦ (hcp i hi).trans (hs1.held b' hb' _ (inRange_lt' (by omega)))) h3 hr2 ?_
+  have h2 : Same m0 a.ps [] (own.filter (· ≠ b)) c.data.dmem r.data.dmem :=
+    ⟨fr_out E.home hk1 hSr hso E.args hsp.fr, own_out E.home hk1 hSr hso (fun c hc ↦ (hf c hc).1) fun c hc q hq hq' ↦ (hf c hc).2 (own_eq hk1 (hf c hc).1 hbo hq (hsub hq')), ps_out E.home hk1 hSr hso hsp.ps⟩
+  have h3 : Same m0 a.ps L (own.filter (· ≠ b)) m.dmem r.data.dmem := List.append_nil L ▸ (show Same m0 a.ps L (own.filter (· ≠ b)) m.dmem c.data.dmem from ⟨hs1.frame, hs1.held.sub fun c hc ↦ (hf c hc).1, hs1.state⟩).trans h2 fun _ h ↦ h
+  refine cont r hpc2 hsv (fun i hi ↦ (hcp i hi).trans (hs1.held b' hb' _ (inRange_lt' (by omega)))) h3 h2 hr2 ?_
   refine B.quiet hk2 ⟨h3.frame, h3.held.sub fun c hc ↦ ?_, h3.state⟩ hL (fun _ hb _ ↦ hb) (fun b hb ↦ B.mid.held b (List.mem_append_left _ hb)) (List.nodup_append.mp B.busy_nodup).1 (fun _ hb ↦ .inl hb) (h3.words hk fun w hw ↦ B.mid.more w (hs w hw))
   obtain ⟨y1, y2⟩ := List.mem_filter.mp hc
   exact List.mem_filter.mpr ⟨y1, by simpa using fun e : c = b ↦ of_decide_eq_true y2 (e ▸ hb)⟩

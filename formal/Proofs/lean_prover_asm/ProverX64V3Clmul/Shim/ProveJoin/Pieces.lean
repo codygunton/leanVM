@@ -6,13 +6,13 @@ import ProverAsm.Heavy
 /-!
 # The pieces of Prove's end statement
 
-Each open piece of `ProveCorrect` is here as one premise with a name. None is a field of a structure.
+Each piece of `ProveCorrect` is here as one statement with a name. None is a field of a structure.
 
 **All speak of an execution `r` of a legal call (`ProveRun`) that stands still at the return address of the call** (`Halts1`). The end statement is taken at the host that has data there, so this is no loss: it makes "the first return" the same as "a return".
 
 On the way of the proof:
 
-- `ToExecution`: `r` passed the entry of `prove_execution` with what the executor left there;
+- `ToExecution`: `r` passed the entry of `prove_execution` with what the executor left there (proved, `toExecution`);
 - from that entry to the return with the specification's proof: the rows of C8, C9 and C10, and the stretches between them (`Rows/Stages.lean`);
 - `FromExecutionReturn`: from there to `cpu::prove`'s return.
 
@@ -65,7 +65,7 @@ structure ExecutionPlace [Host] (r : Nat → MachineState) (b : Ctx) (x : Input)
   entry : AtProveExecution C b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc
   clean : ∀ j, i ≤ j → ¬ FrontErr (warmHold σ1 tb T pool wp sc mx.dmem) C b.rt (execStack b) ke σ1 x program e ks ebl kbl x.rho mx (r j)
 
-/-- **Open: the entry of `prove_execution` on the same execution.** An execution that comes to the build's start passed the entry of `prove_execution` after its call of `cpu::prove`. -/
+/-- **The entry of `prove_execution` on the same execution** (proved, `toExecution` in `ToExecution.lean`). An execution that comes to the build's start passed the entry of `prove_execution` after its call of `cpu::prove`. -/
 def ToExecution : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
   ∃ C Rel σ1 e ks ebl kbl mx cold T pool wp sc q, c ≤ q ∧ ExecutionPlace r b x M t tb off ke σ program bl m C Rel σ1 e ks ebl kbl mx cold T pool wp sc q
 

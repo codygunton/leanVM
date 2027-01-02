@@ -1,20 +1,21 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.ColdExecution
 import ProverAsm.Witness.FullHeap
+import ProverAsm.Witness.StopConditions
 import ProverAsm.Contract.Prove.PublishCaller
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 import ProverAsm.Heavy
 
 /-!
-# A call of `cpu::prove` in a process with no pool and a full heap (x86-64)
+# A call of `cpu::prove` in a process with no pool (x86-64)
 
-The call of `ColdExecution.lean` (`mK`: `TOPOLOGY` says two threads, no pool is set up, `TABLES` is built), with two changes of its memory:
+The call of `ColdExecution.lean` (`mK`: `TOPOLOGY` says two threads, no pool is set up, `TABLES` is built), with one change of its memory, and a second one for the full heap:
 
 - the bytes that the image fixes are those of the file, the executor's read-only objects too, which `ColdCaller.lean`'s memory does not have;
 - the rest of the model library's heap is given out, so each allocation fails.
 
-**`ColdFull ws G C σ d`**: a runtime's state `σ` and a memory `d` of that kind. `cold_full_state`: there is one. From it: `cpu::prove`'s precondition (`ColdFull.pre`), the shared memory (`ColdFull.sharedCall`), the image that the
-executor reads (`ColdFull.loaded`), and the start of the published run (`ColdFull.start`).
+**`ColdMem ws G C e σ d`**: a runtime's state `σ` and a memory `d` of that kind, the heap's end at `e`. `cold_state`: there is one with the heap as in `mK`; `cold_full_state`: and one with a full heap. From it: `cpu::prove`'s precondition (`ColdMem.pre`), the shared memory (`ColdMem.sharedCall`), the image that the
+executor reads (`ColdMem.loaded`), and the start of the published run (`ColdMem.start`).
 
 **What it does not show**: that a run of the prover comes to this state.
 -/
@@ -41,9 +42,9 @@ attribute [-instance] ProverAsm.Model.End.Repr.shimShape
 /-- A byte that the image of the C entry and of the executor fixes. -/
 abbrev ImageByte [Kraken.Labels] (q : BitVec 64) : Prop := InRegions entryImage.fixed q
 
-/-- **The state after the heap is given out**: the file's bytes where the image fixes them, and else `dK`'s, but in the bump word and in the size of the last block. -/
-structure ColdFull [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) (σ : RtState) (d : DataMem) : Prop where
-  inv : HeapInv σ d 536870912
+/-- **The state at the call**, where the heap ends at `e`: the file's bytes where the image fixes them, and else `dK`'s, but in the bump word and in the size of the last block. -/
+structure ColdMem [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) (e : Nat) (σ : RtState) (d : DataMem) : Prop where
+  inv : HeapInv σ d e
   own : ∀ q, σ.own q → σK.own q
   live : σ.live = σK.live
   threads : SameThreads σK σ
@@ -78,14 +79,14 @@ theorem mine_atF {d : DataMem} {q : BitVec 64} (h : callMine stackX (mF d) q) : 
 attribute [local instance high] instLabelsOfHost
 
 section
-variable [Host] {ws : List Nat} {G C : Label → Nat} {B : Nat} {q : BitVec 64} {σ : RtState} {d : DataMem} {L : CallShape} {bl : List HeapBlock}
+variable [Host] {ws : List Nat} {G C : Label → Nat} {B : Nat} {q : BitVec 64} {σ : RtState} {d : DataMem} {e : Nat} {L : CallShape} {bl : List HeapBlock}
 
 theorem image_low (hF : HostFacts G C) (hX : InWindows) (h : ImageByte q) : q.toNat < 0x10000000 := by
   obtain ⟨r, hr, hq⟩ := h
   exact region_lt hF hX (List.mem_append_left _ hr) hq
 
-/-- **There is such a state.** -/
-theorem cold_full_state (hF : HostFacts G C) (hX : InWindows) : ∃ σ d, ColdFull ws G C σ d := by
+/-- **There is such a state**, with the runtime's state of `mK`. -/
+theorem cold_state (hF : HostFacts G C) (hX : InWindows) : ∃ d, ColdMem ws G C 0x101008C0 σK d := by
   classical
   let dE : DataMem := writeBytes ∅ 0#64 (fun i ↦ ((if ImageByte (BitVec.ofNat 64 i) then FirstCall.dX G C else dK ws 0x101008C0 G C).get? (BitVec.ofNat 64 i)).getD 0) 0x40001000
   have get : ∀ q, dE.get? q = (if ImageByte q then FirstCall.dX G C else dK ws 0x101008C0 G C).get? q := fun q ↦ by
@@ -105,7 +106,19 @@ theorem cold_full_state (hF : HostFacts G C) (hX : InWindows) : ∃ σ d, ColdFu
       split <;> simp [*]
   have hi : HeapInv σK dE 0x101008C0 := (heapK hF).1.frame fun q hq ↦ by
     rw [get, ite_eq_right fun h ↦ by have := image_low hF hX h; have := ownK hq; omega]
-  obtain ⟨own', d', a1, -, a3, -, a5, a6⟩ := ProverAsm.Witness.StopRun.heap_full_out hi rfl (by decide)
+  exact ⟨dE, {
+    inv := hi
+    own := fun _ h ↦ h
+    live := rfl
+    threads := ⟨rfl, rfl⟩
+    fixed := fun q hq ↦ by rw [get, ite_eq_left hq]
+    same := fun q h1 _ _ ↦ by rw [get, ite_eq_right h1]
+    below := some_iff }⟩
+
+/-- **There is one whose heap is full.** -/
+theorem cold_full_state (hF : HostFacts G C) (hX : InWindows) : ∃ σ d, ColdMem ws G C 536870912 σ d := by
+  obtain ⟨dE, E⟩ := cold_state (ws := ws) hF hX
+  obtain ⟨own', d', a1, -, a3, -, a5, a6⟩ := ProverAsm.Witness.StopRun.heap_full_out E.inv rfl (by decide)
   refine ⟨_, d', {
     inv := a1
     own := a3
@@ -113,28 +126,28 @@ theorem cold_full_state (hF : HostFacts G C) (hX : InWindows) : ∃ σ d, ColdFu
     threads := ⟨rfl, rfl⟩
     fixed := fun q hq ↦ by
       have := image_low hF hX hq
-      rw [a6 q (by omega) (by omega), get, ite_eq_left hq]
-    same := fun q h1 h2 h3 ↦ by rw [a6 q h2 (by omega), get, ite_eq_right h1]
-    below := fun q ↦ ⟨fun h ↦ ?_, fun h ↦ a5 q ((some_iff q).2 h)⟩ }⟩
+      rw [a6 q (by omega) (by omega), E.fixed q hq]
+    same := fun q h1 h2 h3 ↦ by rw [a6 q h2 (by omega), E.same q h1 h2 h3]
+    below := fun q ↦ ⟨fun h ↦ ?_, fun h ↦ a5 q ((E.below q).2 h)⟩ }⟩
   by_contra hc
   rw [a6 q (by omega) (by omega)] at h
-  exact hc ((some_iff q).1 h)
+  exact hc ((E.below q).1 h)
 
-namespace ColdFull
+namespace ColdMem
 
-theorem high (hF : HostFacts G C) (hX : InWindows) (H : ColdFull ws G C σ d) (h : 0x10000008 ≤ q.toNat) (h' : q.toNat < 0x101008C8 ∨ 0x101008D0 ≤ q.toNat) : d.get? q = (dK ws 0x101008C0 G C).get? q :=
+theorem high (hF : HostFacts G C) (hX : InWindows) (H : ColdMem ws G C e σ d) (h : 0x10000008 ≤ q.toNat) (h' : q.toNat < 0x101008C8 ∨ 0x101008D0 ≤ q.toNat) : d.get? q = (dK ws 0x101008C0 G C).get? q :=
   H.same q (fun hi ↦ by have := image_low hF hX hi; omega) (by omega) (by omega)
 
-theorem mapped (H : ColdFull ws G C σ d) {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped d (BitVec.ofNat 64 A) n := fun i hi ↦ (H.below _).2 (by rw [nat_add (by omega)]; omega)
+theorem mapped (H : ColdMem ws G C e σ d) {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped d (BitVec.ofNat 64 A) n := fun i hi ↦ (H.below _).2 (by rw [nat_add (by omega)]; omega)
 
-theorem hole (H : ColdFull ws G C σ d) : HoleUnmapped d := fun p hp ↦ by
+theorem hole (H : ColdMem ws G C e σ d) : HoleUnmapped d := fun p hp ↦ by
   have hp : 2 ^ 62 ≤ p.toNat := hp.1
   cases hv : d.get? p with
   | none => rfl
   | some _ => have := (H.below p).1 (by rw [hv]; rfl); omega
 
 /-- A GOT slot holds its label's address. -/
-theorem slot (hF : HostFacts G C) (H : ColdFull ws G C σ d) {l : Label} (hl : l ∈ runtimeSyms) : ProverAsm.Runtime.WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := by
+theorem slot (hF : HostFacts G C) (H : ColdMem ws G C e σ d) {l : Label} (hl : l ∈ runtimeSyms) : ProverAsm.Runtime.WordAt d (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := by
   have h1 := FirstCall.slotX hF (List.mem_append_right _ hl)
   have h2 := ((heapK (ws := ws) hF).2.2.1 l hl).1
   refine h2.of_agree fun i hi ↦ ?_
@@ -143,7 +156,7 @@ theorem slot (hF : HostFacts G C) (H : ColdFull ws G C σ d) {l : Label} (hl : l
   · exact (H.fixed _ h).trans ((h1.get? hi).trans (h2.get? hi).symm)
   · exact H.same _ h (by omega) (by omega)
 
-theorem apart (H : ColdFull ws G C σ d) (hF : HostFacts G C) : LiveApart σ d := by
+theorem apart (H : ColdMem ws G C e σ d) (hF : HostFacts G C) : LiveApart σ d := by
   obtain ⟨h1, h2, h3⟩ := (heapK (ws := ws) hF).2.1
   refine ⟨fun b hb i hi ho ↦ h1 b (H.live ▸ hb) i hi (H.own _ ho), ?_, fun b hb ↦ ⟨fun i hi ↦ ?_, (h3 b (H.live ▸ hb)).2⟩⟩
   · unfold LiveDisjoint
@@ -151,11 +164,11 @@ theorem apart (H : ColdFull ws G C σ d) (hF : HostFacts G C) : LiveApart σ d :
     exact h2
   · exact (H.below _).2 (((after_call (ws := ws) hF).below _).1 ((h3 b (H.live ▸ hb)).1 i hi))
 
-theorem got (H : ColdFull ws G C σ d) (hF : HostFacts G C) : GotSlots σ d := by
+theorem got (H : ColdMem ws G C e σ d) (hF : HostFacts G C) : GotSlots σ d := by
   obtain ⟨h1, h2, h3⟩ := (heapK (ws := ws) hF).2.2
   exact ⟨fun l hl ↦ ⟨slot hF H hl, (h1 l hl).2.1, fun i hi ho ↦ (h1 l hl).2.2 i hi (H.own _ ho)⟩, fun b hb ↦ h2 b (H.live ▸ hb), h3⟩
 
-theorem rt (H : ColdFull ws G C σ d) (hF : HostFacts G C) (B : Nat) : RtPre (wrt B) stackX σ (mF d) := by
+theorem rt (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (B : Nat) : RtPre (wrt B) stackX σ (mF d) := by
   refine ⟨⟨by show 0x20000 ≤ (0x40000008#64).toNat; decide, by show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide, fun i hi ↦ (H.below _).2 ?_⟩, ⟨_, H.inv⟩, H.apart hF, fun p hp ho ↦ ?_, H.got hF, fun l hl i hi hq ↦ ?_⟩
   · have := (stack_atF (d := d) (ProverAsm.Runtime.inRange_add hi)).2
     omega
@@ -166,7 +179,7 @@ theorem rt (H : ColdFull ws G C σ d) (hF : HostFacts G C) (B : Nat) : RtPre (wr
     have := slot_low hF hl hi
     omega
 
-theorem program (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) : HasProgram ws d where
+theorem program (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) : HasProgram ws d where
   heap i hi := by
     have e : (BitVec.ofNat 64 newHeap + BitVec.ofNat 64 i).toNat = newHeap + i := nat_add (by unfold newHeap; omega)
     exact (H.high hF hX (by rw [e]; unfold newHeap; omega) (by rw [e]; unfold newHeap; omega)).trans (has_program.heap i hi)
@@ -175,7 +188,7 @@ theorem program (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows)
     exact (H.high hF hX (by rw [e]; unfold progAt; omega) (by rw [e]; unfold progAt; omega)).trans (has_program.prog i hi)
 
 /-- **`cpu::prove`'s precondition.** -/
-theorem pre (H : ColdFull ws G C σ d) (hP : Shaped L ws bl) (hF : HostFacts G C) (hX : InWindows) (B : Nat) :
+theorem pre (H : ColdMem ws G C e σ d) (hP : Shaped L ws bl) (hF : HostFacts G C) (hX : InWindows) (B : Nat) :
     ProverX64V3Clmul.Shim.CpuProvePreGot (@callRepr L) (wrt B) stackX σ wInput wProgram bl wInput.rho (mF d) := by
   refine ⟨H.rt hF B, ⟨show (0x40000008#64).toNat % 16 = 8 by decide, rfl⟩, hP.prog _ (H.program hF hX), fun b hb ↦ H.live ▸ live_blocksK (hP.sub b hb), fun b hb i hi hs ↦ ?_, slice_nil,
     ⟨[], fun _ _ ↦ slice_nil, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, fun j hj ↦ ?_, rfl, fun o ho ↦ ?_,
@@ -204,11 +217,11 @@ theorem pre (H : ColdFull ws G C σ d) (hP : Shaped L ws bl) (hF : HostFacts G C
       rw [nat_add (by omega)] at this
       omega
 
-theorem heldMem (H : ColdFull ws G C σ d) {M : BitVec 64 → Prop} (h : HeldMem σ M q) : HeldMem σK M q := by
+theorem heldMem (H : ColdMem ws G C e σ d) {M : BitVec 64 → Prop} (h : HeldMem σ M q) : HeldMem σK M q := by
   unfold HeldMem at h ⊢
   rwa [H.live] at h
 
-end ColdFull
+end ColdMem
 
 /-- **No byte that the image fixes is the call's own or held.** -/
 theorem image_offF (hF : HostFacts G C) (hX : InWindows) (h : ImageByte q) : ¬ callMine stackX (mF d) q ∧ ¬ HeldMem σK (sharedK C) q := by
@@ -231,27 +244,33 @@ theorem image_offF (hF : HostFacts G C) (hX : InWindows) (h : ImageByte q) : ¬ 
     omega
 
 /-- A static object's bytes are as in `dK`. -/
-theorem ColdFull.static (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) (hq : InRange (addrOf s.1) s.2 q) :
+theorem ColdMem.static (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) (hq : InRange (addrOf s.1) s.2 q) :
     d.get? q = (dK ws 0x101008C0 G C).get? q := by
   have := static_low hF hs hq
   exact H.same q (fun ⟨r, hr, hx⟩ ↦ (linkL hF hX).off r hr (addrOf s.1, s.2) (List.mem_map.2 ⟨s, List.mem_append_left _ hs, rfl⟩) q hx hq) (by omega) (by omega)
 
-namespace ColdFull
+namespace ColdMem
 
-theorem topology (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) : TopologyAt 2 d :=
+theorem topology (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) : TopologyAt 2 d :=
   ProverX64V3Clmul.Runtime.TopologyAt.of_agree ((after_call (ws := ws) hF).topology hF) fun _ hi ↦ H.static hF hX two_statics.1 (Nat.lt_of_lt_of_le (ProverAsm.Runtime.inRange_add hi) (by decide))
 
-theorem uninit (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) : PoolUninit d := ((after_call (ws := ws) hF).uninit hF).of_agree fun i hi ↦ by
+theorem counter (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) : ProverAsm.Runtime.WordAt d (addrOf ProverAsm.Runtime.X64.PoolInit.threadIdCounterLabel) 8 0 :=
+  (ProverAsm.Witness.StopRun.counter_built hF).of_agree fun i hi ↦ by
+    have hq := ProverAsm.Runtime.inRange_add (a := addrOf ProverAsm.Runtime.X64.PoolInit.threadIdCounterLabel) hi
+    have := static_low hF ProverAsm.Witness.StopRun.counter_static hq
+    exact (H.static hF hX ProverAsm.Witness.StopRun.counter_static hq).trans ((after_call (ws := ws) hF).same _ (free_ownC (by omega)) (by unfold Args; omega))
+
+theorem uninit (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) : PoolUninit d := ((after_call (ws := ws) hF).uninit hF).of_agree fun i hi ↦ by
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ProverAsm.Runtime.add_ofNat_add]
   exact H.static hF hX dispatch_statics.1 (ProverAsm.Runtime.inRange_add (by show 8 + i < 16; omega))
 
-theorem tables (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) : TablesBuilt d := by
+theorem tables (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) : TablesBuilt d := by
   refine (wordOf_congr fun i hi ↦ ?_).trans ((after_call (ws := ws) hF).tables hF)
   rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
   exact H.static hF hX two_statics.2.1 (ProverAsm.Runtime.inRange_add (by show 48 + i < 56; omega))
 
 /-- **The shared state at the call**, that of `mK`. -/
-theorem shared (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) :
+theorem shared (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) :
     (readyVocab tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σ (mF d)).Sh.At σ (mF d).dmem (sharedK C) := by
   have h0 : (readyVocab tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σK (mK ws G C)).Sh.At σK (mK ws G C).dmem (sharedK C) := (after_call hF).shared hF rfl
   have off := (readyVocab tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σK (mK ws G C)).Sh.off h0
@@ -266,7 +285,7 @@ theorem shared (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) 
   exact (heapK (ws := ws) hF).1.ownBump _ (by omega)
 
 /-- **The image at the call**, with the executor's objects. -/
-theorem image (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) :
+theorem image (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) :
     CallImage entryImage σ tbP (C scratchDtpoffLabel) stackX 0 (fun _ ↦ False) 0 0 (mF d) := by
   obtain ⟨_⟩ := WarmProve.end_exists
   have L := callImageL hF hX
@@ -307,7 +326,7 @@ theorem image (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) :
       cellsOff := L.held.cellsOff
       cellsApart := L.held.cellsApart } }
 
-theorem sharedCall (H : ColdFull ws G C σ d) (hP : Shaped L ws bl) (hF : HostFacts G C) (hX : InWindows) :
+theorem sharedCall (H : ColdMem ws G C e σ d) (hP : Shaped L ws bl) (hF : HostFacts G C) (hX : InWindows) :
     SharedCall (@callRepr L) tbP (tbP + addrOf workerIdDtpoffLabel) (C scratchDtpoffLabel) σ (mF d) (sharedK C) stackX σ wProgram bl (mF d) where
   shared := ⟨H.shared hF hX, fun p hp ↦ by
     have h := ((after_call (ws := ws) hF).held hF (H.heldMem hp)).2
@@ -324,7 +343,7 @@ theorem sharedCall (H : ColdFull ws G C σ d) (hP : Shaped L ws bl) (hF : HostFa
     omega
 
 /-- **The executor's image at the call.** -/
-theorem loaded (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) (hl : ListPlaced) :
+theorem loaded (H : ColdMem ws G C e σ d) (hF : HostFacts G C) (hX : InWindows) (hl : ListPlaced) :
     ExecLoaded (fun q ↦ callMine stackX (mF d) q ∨ HeldMem σ (sharedK C) q) σ (mF d) tbP (C scratchDtpoffLabel) := by
   have I := H.image hF hX
   refine .of_callImage ((I.of_sub (prove_sub_all.trans proveAll_sub_entry)).exec (ObjectsAt.of_callImage I (prove_sub_all.trans proveAll_sub_entry) execOnly_sub_entry)) (fun q hq hz ↦ ?_) H.hole
@@ -339,7 +358,7 @@ theorem loaded (H : ColdFull ws G C σ d) (hF : HostFacts G C) (hX : InWindows) 
   exact hz.elim h1 fun h ↦ h2 (H.heldMem h)
 
 /-- **The published run starts at the call.** -/
-theorem start (H : ColdFull ws G C σ d) (hP : Shaped L ws bl) (hF : HostFacts G C) (hX : InWindows) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (B : Nat) :
+theorem start (H : ColdMem ws G C e σ d) (hP : Shaped L ws bl) (hF : HostFacts G C) (hX : InWindows) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (B : Nat) :
     PublishStart (wrt B) tbP (C scratchDtpoffLabel) stackX wInput wProgram bl wInput.rho σ (sharedK C) (mF d) :=
   publish_start (H.pre hP hF hX B) (H.sharedCall hP hF hX) {
     res := .inl (by decide : (0x28000400#64).toNat + 216 ≤ (0x28000500#64).toNat)
@@ -351,11 +370,11 @@ theorem start (H : ColdFull ws G C σ d) (hP : Shaped L ws bl) (hF : HostFacts G
     pubRes := .inr (by decide : (0x28000500#64).toNat + 296 ≤ (0x28000640#64).toNat)
     pubGot := got_objects hF (A := 0x28000640) (by decide) (by decide) } CallInput.rate_ok hpath
 
-end ColdFull
+end ColdMem
 
 end
 
-#guard_axioms ColdFull.loaded
-#guard_axioms ColdFull.start
+#guard_axioms ColdMem.loaded
+#guard_axioms ColdMem.start
 
 end ProverAsm.Witness.States

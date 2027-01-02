@@ -1,9 +1,11 @@
-import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
-import ProverX64V3Clmul.KeccakGkr.Prove.Run
-import ProverX64V3Clmul.KeccakGkr.Prove.Shape
-import ProverX64V3Clmul.Hints.Words
-import ProverAsm.Model.KeccakGkr.Witness.Equiv
-import ProverAsm.Model.KeccakGkr.Open.Commit
+module
+
+public import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
+public import ProverX64V3Clmul.KeccakGkr.Prove.Run
+public import ProverX64V3Clmul.KeccakGkr.Prove.Shape
+public import ProverX64V3Clmul.Hints.Words
+public import ProverAsm.Model.KeccakGkr.Witness.Equiv
+public import ProverAsm.Model.KeccakGkr.Open.Commit
 import ProverAsm.Heavy
 
 /-!
@@ -23,6 +25,8 @@ namespace ProverX64V3Clmul.KeccakGkr.WitLayer
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Model.KeccakGkr.Witness
 open ProverX64V3Clmul.KeccakGkr.WitnessLayer
+
+@[expose] public section
 
 section
 
@@ -180,6 +184,8 @@ theorem rebuilt_block {shape : Shape} (hv : shape.Valid) {instances : Nat} {comm
 
 end
 
+end
+
 end ProverX64V3Clmul.KeccakGkr.WitLayer
 
 namespace Deployment.C9.Target
@@ -187,6 +193,8 @@ namespace Deployment.C9.Target
 open NativeRustcX64 ProverAsm.Runtime LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.KeccakGkr
 open ProverAsm.Model.KeccakGkr.Witness
 open ProverX64V3Clmul ProverX64V3Clmul.KeccakGkr
+
+@[expose] public section
 
 /-- **C9.05, the words of a layer.** In one sentence: on the witness that `from_committed` rebuilds from the
 committed column, `Witness::layer(round, g)` returns a pointer to block `g` of the input states for round
@@ -231,6 +239,8 @@ theorem LayerReturnsStates_holds [Host] : LayerReturnsStates := by
     rw [hbl, BitVec.testBit_toNat]
     exact fromCommitted_layer hv _ hcol hpad hr hg hj hi ht
   · exact absurd hhas hn
+
+end
 
 end Deployment.C9.Target
 
