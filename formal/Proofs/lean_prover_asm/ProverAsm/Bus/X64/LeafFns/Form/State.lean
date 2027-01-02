@@ -230,7 +230,7 @@ theorem HdF.congr {g g' : Nat → BitVec 64} {d : DataMem} (H : HdF h pp0 cap0 f
 
 theorem blF_congr {g g' : Nat → BitVec 64} (h30 : g' 30 = g 30) (h40 : g' 40 = g 40) : blF h g' = blF h g := by unfold blF; rw [h30, h40]
 
-/-- **A coordinate, a word or a scalar read from the inputs** at a cut: the regions' bases. -/
+/-- The regions of a cut. -/
 theorem regs_at {t i ret : Nat} {op : List (Nat × Nat)} {rg : List (Reg64 × Sym)} {ws : List Write} {bl : (Nat → BitVec 64) → List Blk} {P : (Nat → BitVec 64) → DataMem → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtO (pa rt S σ m gv r0) k 6 [1] (mk t i ret op rg ws) bl P g st) :
     let R := (mk t i ret op rg ws).regions g
