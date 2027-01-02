@@ -448,7 +448,7 @@ def w3C805 : Row := Row.gid {
     .notChecked "pre.ProductsPre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTl…",
     .notChecked "pre.ProductsPre.Regions" "needs regionsB: Regions σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskT…",
     .notChecked "pre.ProductsPre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTas…",
-    .notChecked "pre.ProductsPre.forall#3" "needs a check of this clause: ∀ r ∈ sc.regions T, OffStack m S r.1 r.2",
+    .notChecked "pre.ProductsPre.forall#3" "needs a check of this clause: ∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p",
     sharedPremise "pre.ProductsPre.SharedApart" "entry" 2048 productsAreas productsRo,
     .notChecked "pre.ProductsPre.Mapped#2" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
     .notChecked "pre.ProductsPre.WordAt" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",

@@ -433,7 +433,9 @@ jump tables, `JumpTab`; the `tls_index`es of `SCRATCH` and `WORKER_ID` with offs
 `CommitPre`; the GOT slot of `__errno_location`, which `Once::call` loads, `OnceErrnoSlot`, as `OncePre` asks it; the
 jobs' vtables and `grind`'s) is off the stack, none of the runtime's or the pool's, apart from the
 regions and the blocks and from the scratches, but may share bytes (`RegionsRo`: the linker merges equal constants and
-may make one `tls_index` for the module); the workers' scratches are off the stack, which the dispatches need.
+may make one `tls_index` for the module); no byte of the workers' scratches is on the stack or the return
+address, which the dispatches need (by byte, as `InlineDispatchPre` has it: a line of capacity `0` holds none, and its
+pointer is not stated).
 `SCRATCH`'s `@DTPOFF` is `sc.off` (`ScratchDtpoff`: `transform`'s jobs reach the scratch through `__tls_get_addr`
 and it), and `__cxa_thread_atexit_impl` is linked (`CxaThreadAtexitLinked`: a thread's first use of its `SCRATCH`
 registers the destructor through it, and else std's list of destructors, which no clause gives), as `TransformMore`
@@ -465,7 +467,7 @@ def OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     SharedApart σ S pool wp T cell sc (a.regions ++ a.owned ++ a.psBufs.blocks) m [] ∧
     TablesAt m S openJobTables ∧ (∀ j ∈ openJumps, JumpTab m.dmem j.1 j.2.length fun i ↦ j.2.getD i "") ∧
     TlsIndexAt m.dmem (addrOf scratchTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
-    RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
+    RodataSafe σ pool wp T m.dmem openRo ∧ ScratchPre T sc openRo ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt m.dmem ∧ OnceErrnoSlot S m ∧ ScratchDtpoff sc.off ∧
     CxaThreadAtexitLinked ∧ a.rest.length + 1 ≤ LeanVM.Protocol.Verifier.maxStackedClaims
 
