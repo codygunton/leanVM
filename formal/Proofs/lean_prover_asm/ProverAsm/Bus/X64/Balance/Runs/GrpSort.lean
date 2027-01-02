@@ -43,6 +43,7 @@ def Offs (d : DataMem) (p : BitVec 64) (bs : List LeafBlock) : Prop := ∀ j (h 
 structure Sorted1 [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (js : List Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
   at_ : PtrBuf c own1 lines d1 (js.map (ptrTo buf)) ps m
   range : ∀ j ∈ js, j < bs.length
+  nodup : js.Nodup
   sorted : js.map (bs.getD · default) = sortedOf bs sh
   cap : FW c m 96 ps.2
   ptr : FW c m 160 ps.1.toNat
@@ -159,7 +160,7 @@ theorem ptrs_call (C : GrpCtx k Sr c bs buf own1 d1 s0) (hoff : Offs d1.dmem buf
   have hst := h.stay.more t1 (sub_cons _ _) (by decide)
   have t2 := t2 own1 h.others
   have hl : (stableSort (fun j ↦ (bs.getD j default).offset) (refTo bs sh bs.length)).length = (refTo bs sh bs.length).length := List.length_mergeSort _
-  refine cont (stableSort (fun j ↦ (bs.getD j default).offset) (refTo bs sh bs.length)) st2 ⟨⟨⟨_, b2⟩, hst.more t2 (fun _ h ↦ h) (by decide), ?_, h.buf, by rw [← q2]; exact e2⟩, fun j hj ↦ refTo_lt j (List.mem_mergeSort.mp hj), sorted_refs bs sh, t2.fw (t1.fw w1 (by decide) (by decide)) (by decide) (by decide), t2.fw (t1.fw w2 (by decide) (by decide)) (by decide) (by decide), ?_⟩
+  refine cont (stableSort (fun j ↦ (bs.getD j default).offset) (refTo bs sh bs.length)) st2 ⟨⟨⟨_, b2⟩, hst.more t2 (fun _ h ↦ h) (by decide), ?_, h.buf, by rw [← q2]; exact e2⟩, fun j hj ↦ refTo_lt j (List.mem_mergeSort.mp hj), (List.mergeSort_perm _ _).nodup_iff.mpr (List.nodup_range.filter _), sorted_refs bs sh, t2.fw (t1.fw w1 (by decide) (by decide)) (by decide) (by decide), t2.fw (t1.fw w2 (by decide) (by decide)) (by decide) (by decide), ?_⟩
     (p1.trans hret) s2
   · rw [List.length_map, hl]
     rw [List.length_map] at hlen
@@ -221,7 +222,7 @@ theorem ptrs_sorted (C : GrpCtx k Sr c bs buf own1 d1 s0) (hoff : Offs d1.dmem b
       refine W4.go grN2_walk s4 fun lf5 st5 hlf5 hl5 hs5 ↦ ?_
       simp only [grNLf, atStill, Bool.and_eq_true] at hlf5
       obtain ⟨b5, t5, -⟩ := W4.still hl5 hlf5.2 (by decide)
-      exact cont js st5 ⟨h4.at_.keep b5 t5 (by decide), h4.range, h4.sorted, t5.fw h4.cap (by decide) (by decide), t5.fw h4.ptr (by decide) (by decide), t5.fw h4.count (by decide) (by decide)⟩ (at_pc hl5 (beq_iff_eq.mp hlf5.1)) hs5
+      exact cont js st5 ⟨h4.at_.keep b5 t5 (by decide), h4.range, h4.nodup, h4.sorted, t5.fw h4.cap (by decide) (by decide), t5.fw h4.ptr (by decide) (by decide), t5.fw h4.count (by decide) (by decide)⟩ (at_pc hl5 (beq_iff_eq.mp hlf5.1)) hs5
     · obtain ⟨p1, p2, b3, t3, -⟩ := W1.calls hl2 q1 (by decide)
       refine ptrs_call C hoff hsorts.few at1 w1 w2 w3 b1 b3 ⟨t3.fr.mono (by decide), t3.own⟩ p1 p2 (by rw [regIs_eval hl2 q3]; ev) (by rw [regIs_eval hl2 q2]; ev; exact nx) (by omega) hs2 fun js st4 h4 p4 s4 ↦ ?_
       obtain ⟨_, b4⟩ := h4.at_.body
@@ -229,7 +230,7 @@ theorem ptrs_sorted (C : GrpCtx k Sr c bs buf own1 d1 s0) (hoff : Offs d1.dmem b
       refine W4.go grN_walk s4 fun lf5 st5 hlf5 hl5 hs5 ↦ ?_
       simp only [grNLf, atStill, Bool.and_eq_true] at hlf5
       obtain ⟨b5, t5, -⟩ := W4.still hl5 hlf5.2 (by decide)
-      exact cont js st5 ⟨h4.at_.keep b5 t5 (by decide), h4.range, h4.sorted, t5.fw h4.cap (by decide) (by decide), t5.fw h4.ptr (by decide) (by decide), t5.fw h4.count (by decide) (by decide)⟩ (at_pc hl5 (beq_iff_eq.mp hlf5.1)) hs5
+      exact cont js st5 ⟨h4.at_.keep b5 t5 (by decide), h4.range, h4.nodup, h4.sorted, t5.fw h4.cap (by decide) (by decide), t5.fw h4.ptr (by decide) (by decide), t5.fw h4.count (by decide) (by decide)⟩ (at_pc hl5 (beq_iff_eq.mp hlf5.1)) hs5
   · -- One pointer.
     have h2 := ge_false (has_eval m2 hl.2.1)
     ev at h2
@@ -238,7 +239,7 @@ theorem ptrs_sorted (C : GrpCtx k Sr c bs buf own1 d1 s0) (hoff : Offs d1.dmem b
     obtain ⟨j, hj⟩ := List.length_eq_one_iff.mp (show (refTo bs sh bs.length).length = 1 by omega)
     have hsrt := sorted_refs bs sh
     rw [hj] at hsrt at1 w3
-    exact cont [j] st1 ⟨at1, fun i hi ↦ refTo_lt (sh := sh) i (by rw [hj]; exact hi), by rw [← hsrt, show stableSort _ [j] = [j] from List.mergeSort_singleton _], w1, w2, w3⟩ (at_pc hl (beq_iff_eq.mp m1)) hs1
+    exact cont [j] st1 ⟨at1, fun i hi ↦ refTo_lt (sh := sh) i (by rw [hj]; exact hi), List.nodup_singleton _, by rw [← hsrt, show stableSort _ [j] = [j] from List.mergeSort_singleton _], w1, w2, w3⟩ (at_pc hl (beq_iff_eq.mp m1)) hs1
 
 end
 

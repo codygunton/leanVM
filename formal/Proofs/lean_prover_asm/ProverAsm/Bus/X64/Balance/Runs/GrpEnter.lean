@@ -75,7 +75,7 @@ theorem grps_start (C : GrpCtx k Sr c bs buf own0 d0 s0) (hal : RustAllocSpec c.
   refine b1.rustAlloc C.jobs hal hE (by omega) p1 p2 alloc1659 (n := 24 * shs.length) (by rw [regIs_eval hl l2]; ev; exact h.r15) (by rw [regIs_eval hl l3]; rfl) (by omega) hs1 fun σ2 st2 p3 b2 t2 r2 s2 g2 ↦ ?_
   have hst1 : Stay c (frOf [(0, 0, 8)]) ((balancePs c.m0, 288) :: (vb 16 ts ++ own0)) st.data st2.data := t1.more t2 (fun _ h ↦ h) (by decide)
   have e8 : reg st2.data .rbx = BitVec.ofNat 64 8 := (r2 _ rfl).trans ((regIs_eval hl l4).trans rfl)
-  refine alloc_walk (σ2 := σ2) grB_walk (fun own' hb' ↦ walkL (i := 1660) (ret := 1762) (regs := [(.rax, .var 18), (.rbx, .lit 8), (.r15, .var 19)]) (words := [Whir.Rec.Kit.fw 112 (.var 20)]) (vs := [reg st2.data .rax, reg st2.data .r15, BitVec.ofNat 64 shs.length]) hE C.placed (by omega) hb' p3
+  refine alloc_walk (σ2 := σ2) grB_walk (fun own' _ hb' ↦ walkL (i := 1660) (ret := 1762) (regs := [(.rax, .var 18), (.rbx, .lit 8), (.r15, .var 19)]) (words := [Whir.Rec.Kit.fw 112 (.var 20)]) (vs := [reg st2.data .rax, reg st2.data .r15, BitVec.ofNat 64 shs.length]) hE C.placed (by omega) hb' p3
     ⟨rv rfl, e8, rv rfl, trivial⟩ ⟨⟨rfl, by decide, Nat.zero_le _, wv (wn (hst1.fw h.count (by decide) (by decide)))⟩, trivial⟩) rfl b2 g2 s2 hR fun g3 g4 W3 lf3 st3 hlf3 hl3 hs3 ↦ ?_
   simp only [grBq, atStill, Bool.or_eq_true, Bool.and_eq_true] at hlf3
   rcases hlf3 with q0 | ⟨⟨⟨⟨⟨⟨q1, q2⟩, q3⟩, q4⟩, q5⟩, q6⟩, q7⟩

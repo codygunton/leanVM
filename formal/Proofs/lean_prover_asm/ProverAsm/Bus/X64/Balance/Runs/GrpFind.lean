@@ -119,12 +119,12 @@ variable [Host] {k Sr : Nat} {c : Call} {bs : List LeafBlock} {buf ps : BitVec 6
 
 /-- **The test of an allocation's answer**, which is the ghost 18 of the template `A`: a refusal ends the run, a block goes on with the walk. -/
 theorem alloc_walk {own : List (BitVec 64 × Nat)} {σ2 : RtState} {n ret : Nat} {rs : List (BitVec 64 × Nat)} {A : Cut2} {g : Nat → BitVec 64} {cs : List Nat} {q : Leaf → Bool} (hok : walkOk cs A (fun lf ↦ refLf ret lf || (tested (.var 18) true lf && q lf)) = true)
-    (mk : ∀ own', Body c σ2 lines own' 0 st.data → Walk k c own' σ2 lines rs A g st) (e18 : g 18 = reg st.data .rax) (hb : Body c σ2 lines own 0 st.data ∨ reg st.data .rax ≠ 0) (hg : GotBlock k c lines own n s0 σ2 st) (hs : Reaches s0 st) (hR : ∀ st', BalanceRefused k s0 st' → R st')
+    (mk : ∀ own', (∀ b ∈ own, b ∈ own') → Body c σ2 lines own' 0 st.data → Walk k c own' σ2 lines rs A g st) (e18 : g 18 = reg st.data .rax) (hb : Body c σ2 lines own 0 st.data ∨ reg st.data .rax ≠ 0) (hg : GotBlock k c lines own n s0 σ2 st) (hs : Reaches s0 st) (hR : ∀ st', BalanceRefused k s0 st' → R st')
     (cont : reg st.data .rax ≠ 0 → (reg st.data .rax).toNat % 8 = 0 → Walk k c ((reg st.data .rax, n) :: own) σ2 lines rs A g st → ∀ lf st2, q lf = true → lf.Holds (A.envAt k g st.data) k st2 → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
   have e18 : (Sym.var 18).eval (A.envAt k g st.data) = reg st.data .rax := var_eval.trans e18
   rcases hg with ⟨g1, g2⟩ | ⟨g1, g2, g3⟩
-  · refine (mk _ (hb.resolve_right fun h ↦ h g1)).go hok (.refl _) fun lf st2 hlf hl hs2 ↦ ?_
+  · refine (mk _ (fun _ h ↦ h) (hb.resolve_right fun h ↦ h g1)).go hok (.refl _) fun lf st2 hlf hl hs2 ↦ ?_
     simp only [refLf, Bool.or_eq_true, Bool.and_eq_true] at hlf
     rcases hlf with ⟨-, ⟨m1, m3⟩ | m1⟩ | ⟨m1, -⟩
     · exact .done _ (hR st2 (g2 st2 hs2 (.inl ⟨(call_pc hl (beq_iff_eq.mp m1)).1, by rw [regIs_eval hl m3]; simp only [Sym.eval]; decide⟩)))
@@ -132,7 +132,7 @@ theorem alloc_walk {own : List (BitVec 64 × Nat)} {σ2 : RtState} {n ret : Nat}
     · have h0 := tested_eval m1 hl.2.1
       rw [e18, g1] at h0
       exact absurd h0 (by decide)
-  · have W := mk _ g3
+  · have W := mk _ (fun _ h ↦ List.mem_cons_of_mem _ h) g3
     refine W.go hok hs fun lf st2 hlf hl hs2 ↦ ?_
     simp only [refLf, Bool.or_eq_true, Bool.and_eq_true] at hlf
     rcases hlf with ⟨m1, -⟩ | ⟨-, m1⟩
@@ -302,7 +302,7 @@ theorem find_first (C : GrpCtx k Sr c bs buf own1 d1 s0) (hsh : sh.1 < 2 ^ 64 �
       obtain ⟨p1, p2, b1, t1, r1⟩ := W.calls hl l2 (by decide)
       have hdi : (reg st1.data .rdi).toNat = 32 := by rw [regIs_eval hl l5]; rfl
       refine b1.malloc C.jobs C.malloc hE (by omega) p1 p2 malloc1835 hdi (by decide) hs1 fun σ2 st2 p3 b2 t2 r2 s2 g2 ↦ ?_
-      refine alloc_walk (σ2 := σ2) grE_walk (fun own' hb' ↦ walkL (i := 1836) (ret := 4493) (regs := [(.rax, .var 18)]) (words := []) (vs := [reg st2.data .rax]) hE C.placed (by omega) hb' p3 ⟨rv rfl, trivial⟩ trivial) rfl b2 g2 s2 hR
+      refine alloc_walk (σ2 := σ2) grE_walk (fun own' _ hb' ↦ walkL (i := 1836) (ret := 4493) (regs := [(.rax, .var 18)]) (words := []) (vs := [reg st2.data .rax]) hE C.placed (by omega) hb' p3 ⟨rv rfl, trivial⟩ trivial) rfl b2 g2 s2 hR
         fun g3 g4 W3 lf3 st3 hlf3 hl3 hs3 ↦ ?_
       simp only [grEq, atStill, Bool.and_eq_true] at hlf3
       obtain ⟨⟨q1, q2⟩, q3⟩ := hlf3
