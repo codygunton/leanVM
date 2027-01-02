@@ -25,8 +25,10 @@ def elaborateSource (path source : String) : CommandElabM Unit := do
         logError (← message.data.toString)
       throwError "invalid generated command in {path}"
     if Parser.isTerminalCommand command then break
+    -- Without info trees: the generated source is in no file, and the module's `.ilean` would collect a
+    -- reference for every term of it.
     withReader (fun context => { context with fileName := path, fileMap := input.fileMap }) do
-      elabCommand command
+      withEnableInfoTree false <| elabCommand command
     state := next
 
 /-- Function modules parse only their function; aggregate modules check the whole program. -/
