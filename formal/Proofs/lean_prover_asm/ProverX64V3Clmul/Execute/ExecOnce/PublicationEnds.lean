@@ -182,7 +182,7 @@ theorem publication_ends {Refused : Nat → Prop}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry. `hstart`: `start`'s contract on `r`. It allows a refusal.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace r Refused shimRepr b tb x R)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace r Refused shimRepr b tb x R)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the entry.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     -- The replay of an execution.
@@ -192,10 +192,10 @@ theorem publication_ends {Refused : Nat → Prop}
   have hbuf : ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) := fun ⟨h1, h2⟩ ↦ (I.hyp.output.2.2.2.2 h1).1 (BitVec.eq_of_toNat_eq h2)
   -- some place is past `start`, or an allocation failed
   have hx : (∃ k, LeftStart r Block b tb off R M t x k ∨ AllocAbort (r k)) ∨ ∃ k, Refused k := by
-    refine (entry_on_start (G := fun _ ↦ (∃ k, LeftStart r Block b tb off R M t x k ∨ AllocAbort (r k)) ∨ ∃ k, Refused k) hp L I hr h0 hstart (fun k h ↦ .inr ⟨k, h⟩) (fun i h ↦ .inl ⟨i, .inr h⟩)
+    refine (entry_on_start (G := fun _ ↦ (∃ k, LeftStart r Block b tb off R M t x k ∨ AllocAbort (r k)) ∨ ∃ k, Refused k) hp L I hr hbase h0 hstart (fun k h ↦ .inr ⟨k, h⟩) (fun i h ↦ .inl ⟨i, .inr h⟩)
       fun s hs _ ↦ .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, .inl ?_⟩).elim fun _ h ↦ h
     subst hi
-    obtain ⟨c, hic, h⟩ := (call_of_started_built (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hs).along_trace hr rfl
+    obtain ⟨c, hic, h⟩ := (call_of_started_built (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hs).along_trace hr hbase rfl
     rcases h with (h | h) | ⟨hpc, σ, program, bl, C, htab⟩
     · exact ⟨c, .inl (.inr ⟨i, hic, hs, h⟩)⟩
     · exact ⟨c, .inr h⟩
@@ -224,7 +224,7 @@ theorem publication_ends {Refused : Nat → Prop}
       · exact .rate Q hρ ⟨k, h1, h3⟩
       · exact .early hik hs h3 (noRun_status hv hrate hbuf h3.ret.2.2.2.2.1)
       · exact .rateStop Q hρ h1 h3 (fun j hj hlt ↦ (h4 j hj hlt).2) fun j hj hjk hL ↦ (Nat.lt_or_eq_of_le hjk).elim (fun hlt ↦ (h4 j hj hlt).1 hL) fun e ↦ h5 (e ▸ hL)
-    obtain ⟨n, hcn, h | h | h⟩ := (rate_of_known (C₀ := noRun (Block := Block)) hl hm hp hke L.path hxo B I hρ (.inr ⟨rfl, σ, program, bl, C⟩)).along_trace hr hc
+    obtain ⟨n, hcn, h | h | h⟩ := (rate_of_known (C₀ := noRun (Block := Block)) hl hm hp hke L.path hxo B I hρ (.inr ⟨rfl, σ, program, bl, C⟩)).along_trace hr hbase hc
     · refine done hcn (.inl (.inl ⟨h, ?_⟩))
       cases h.status with
       | rate _ status _ => exact status
@@ -237,18 +237,18 @@ theorem publication_ends {Refused : Nat → Prop}
   have b2 := B.once
   have hst : PublishStart b.rt tb off b.S x program bl x.rho σ (callMem tb M t m.dmem) m := publish_start A.pre A.shared C.2.1 hρ L.path
   have hN' : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off := fun hu ↦ hN (Classical.byContradiction fun h ↦ pool_at_call A h hu)
-  refine .called Q hρ (call_ends (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) A C.2.1 htab hc
+  refine .called Q hρ (call_ends (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr hbase (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) A C.2.1 htab hc
     (fun hser ↦ once_run (Sc := Sc) hf hl hm B hge h1 h2 h3 hv A.made hst C.2.2.1 hN' hser) (fun hrun ↦ once_fault (Sc := Sc) hf hl hm B hge h1 h2 h3 hv A.made hst C.2.2.1 hN' hrun)
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
-    hrep fun hz h hR hM ↦ poolStart_of_known (runCode hl hm hke) B hr hz h hR hM)
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
+    hrep fun hz h hR hM ↦ poolStart_of_known (runCode hl hm hke) B hr hbase hz h hR hM)
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     have h17 := hs.1.elim (·.2) fun h ↦ absurd (Array.toList_eq_nil_iff.1 h.1) hne
     exact ⟨n, hfn, back (.unwritten hρ hU h17 hs.2), h17⟩
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     have h18 := hs.1.elim (fun h ↦ absurd (Array.toList_eq_nil_iff.2 hread) h.1) (·.2.2)
     obtain ⟨Rp, hparts⟩ := hrep ex hx
     exact ⟨n, hfn, back (.stack hρ hx (hlarge.proof_none hv A.made hser hx Rp hparts) h18 hs.2), h18⟩
-  · obtain ⟨n, hfn, hs, back⟩ := (prove_fault_return (Block := Block) hl hp L hxo B I hρ C h).along_trace hr rfl
+  · obtain ⟨n, hfn, hs, back⟩ := (prove_fault_return (Block := Block) hl hp L hxo B I hρ C h).along_trace hr hbase rfl
     refine ⟨n, hfn, back ?_, hs.1⟩
     by_cases hU : x.ReadsUnwritten
     · exact .after hρ hU (by rw [hs.1]; exact ⟨hal.1, hal.2.1⟩) hs.2
@@ -270,13 +270,13 @@ theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
-  publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_run hr B) hrep
+  publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr hbase h0 (startOnTrace_calls hl B hT0 hr hbase hL I.image hmask) (fun _ ↦ setupsEnd_run hr hbase B) hrep
 
 /-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
 theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop}
@@ -291,7 +291,7 @@ theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl 
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- `POOL`'s setup: few threads at each entry of it on `r`, its placed code, its stack in the library's, and the contracts of what it calls. `W`: the ends of a new thread's start.
@@ -302,8 +302,8 @@ theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl 
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
-  publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask)
-    (fun _ ↦ setupsEnd_known hr B hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hrep
+  publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr hbase h0 (startOnTrace_calls hl B hT0 hr hbase hL I.image hmask)
+    (fun _ ↦ setupsEnd_known hr hbase B hfew hpb hp0 hp1 hloop hP H hS hS' hmal hre hpos hmc hcxa htls hplt) hrep
 
 end
 

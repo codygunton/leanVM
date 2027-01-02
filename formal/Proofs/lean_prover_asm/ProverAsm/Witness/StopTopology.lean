@@ -200,8 +200,9 @@ theorem entry_of_cold {rt : Runtime} {Sc : Nat} {tb : BitVec 64} {σ : RtState} 
 
 end
 
-/-- std's `process::abort` and the C library's `abort` are not at the address of `raw_vec::handle_error`. -/
-@[expose] def AbortApart [Host] : Prop := Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel ∧ Kraken.label! "abort" ≠ Kraken.label! rawVecHandleErrorLabel
+/-- std's `process::abort` and `abort_internal` and the C library's `abort` are not at the address of `raw_vec::handle_error`. -/
+@[expose] def AbortApart [Host] : Prop := Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel ∧ Kraken.label! "abort" ≠ Kraken.label! rawVecHandleErrorLabel ∧
+  Kraken.label! "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal" ≠ Kraken.label! rawVecHandleErrorLabel
 
 /-- **A run to the first failed allocation**, from its proof on this host and on the one where `Ends` is masked. `hW`: the 64 bytes below RSP there are in `W`; what the run calls after it writes only these. -/
 theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {k0 k1 k2 k3 k4 : Nat} {P P' : MachineState → Prop} (hE : EndsPlaced) (hc : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
@@ -211,12 +212,12 @@ theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : I
   refine ⟨fun st hr ↦ ?_, fun st hr ↦ ?_⟩
   · rcases runs_past h hr with h1 | ⟨p, ⟨hp, h1⟩, hr'⟩
     · exact h1
-    rcases abort_runs hc ha.1 ha.2 (hP p hp) hr' with rfl | h2
+    rcases abort_runs hc ha.1 ha.2.1 ha.2.2 (hP p hp) hr' with rfl | h2
     · exact h1
     · exact fun q hq ↦ ((h2.at hc).2 q fun hx ↦ hq (hW p hp q hx)).trans (h1 q hq)
   · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut hb h') hr with h1 | ⟨p, hp, hr'⟩
     · exact .inl h1
-    rcases abort_runs hc ha.1 ha.2 (hP' p hp).1 hr' with rfl | h2
+    rcases abort_runs hc ha.1 ha.2.1 ha.2.2 (hP' p hp).1 hr' with rfl | h2
     · exact .inr (hP' _ hp).2
     · exact .inl (chain_off hE hc h2)
 
@@ -382,7 +383,12 @@ theorem abortS : AbortApart := ⟨fun e ↦ by
   decide, fun e ↦ by
   obtain ⟨ka, ha⟩ := StopLib.abort_in
   obtain ⟨kh, hh⟩ := endsS.error
-  exact off_entry hh ha (by decide +kernel) (j := 1) (by decide) (Sym.instr_size_pos (at_index ha (e := 1) rfl)) 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl)))⟩
+  exact off_entry hh ha (by decide +kernel) (j := 1) (by decide) (Sym.instr_size_pos (at_index ha (e := 1) rfl)) 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl))), fun e ↦ by
+  obtain ⟨ka, ha⟩ := StopLib.process_in
+  obtain ⟨kh, hh⟩ := endsS.error
+  refine off_entry hh ha (by decide +kernel) (j := 3) (by decide) ?_ 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 2) rfl)))
+  simp only [Kraken.Layout.size, at_index ha (e := 3) (d := .nops 16) rfl]
+  decide⟩
 
 /-- The setup's functions are at none of the ends. -/
 theorem clearS : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F := by

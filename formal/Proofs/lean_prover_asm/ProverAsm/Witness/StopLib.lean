@@ -39,7 +39,7 @@ def panicL : Label := "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt"
 def panicCode : List Directive := [.label panicL, .nops 16]
 
 /-- std's `process::abort`, a label with no code, so that it has an address of its own. -/
-def processCode : List Directive := [.label "_RNvNtCs8ZKwes1zzDd_3std7process5abort", .nops 16]
+def processCode : List Directive := [.label "_RNvNtCs8ZKwes1zzDd_3std7process5abort", .nops 16, .label "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal", .nops 16]
 
 /-- The kernel's functions, and those for the random keys. -/
 def kernelCode : Program := (zeroLabels.flatMap zeroCode) ++ (openAnyCode ++ (getrandomCode ++ (errnoCode ++ (Abort.backCode ++ (panicCode ++ processCode)))))

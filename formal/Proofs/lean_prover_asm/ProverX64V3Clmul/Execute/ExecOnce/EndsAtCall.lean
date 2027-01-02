@@ -67,9 +67,9 @@ theorem program_ends_run
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallEnds r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B
+  (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B
 
 /-- **The same where `TOPOLOGY` is set at the entry** (`hT`, which no caller is shown to meet): for a run that halts no listed stop is inside its setup. -/
 theorem program_ends_set_run
@@ -88,9 +88,9 @@ theorem program_ends_set_run
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallEnds r Block PagesOf (fun _ ↦ False) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 true :=
-  (program_ends_set hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr B
+  (program_ends_set hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr hbase h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B
 
 /-- **P.05 for one given execution of a Rust caller's call of `cpu::prove`**, with the setups' ends in calls that it makes. -/
 theorem pool_at_program_run
@@ -107,10 +107,10 @@ theorem pool_at_program_run
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     PoolAtCall rt Sw tb (tb + addrOf workerIdDtpoffLabel) off
       (CallEnds r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0) :=
-  poolAtCall_of hl B (program_ends_run hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0)
+  poolAtCall_of hl B (program_ends_run hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0)
 
 end
 
@@ -134,7 +134,7 @@ theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The replay of an execution.
@@ -144,7 +144,7 @@ theorem pool_at_prove_run {V : Hrk.Seen} {eno : BitVec 64}
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) :=
   by
   obtain rfl := I.cellEq
-  exact (poolAtCall_of hl B (publication_ends_run hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 hL hmask hT0 hrep)).setup_prove hl hm hke B hr (setupsEnd_run hr B)
+  exact (poolAtCall_of hl B (publication_ends_run hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr hbase h0 hL hmask hT0 hrep)).setup_prove hl hm hke B hr hbase (setupsEnd_run hr hbase B)
 
 end
 

@@ -226,22 +226,22 @@ theorem pool_message {R : Retries rt} (hS : 112 + S0 ≤ S) (hS0 : 112 + Sa ≤ 
 
 /-- **The same in one given execution**, at `721` at the place `p`: it comes to `std::process::abort`, or `__eprint` is at its stop after a
 `write` that this execution made and that failed, or it stays in the calls of `write` (`EprintStuck`). -/
-theorem pool_message_at {t : Nat → MachineState} {p : Nat} (ht : Trace t) (hS : 112 + S0 ≤ S) (hS0 : 112 + Sa ≤ S0) (hSa : 216 + S1 ≤ Sa)
+theorem pool_message_at {t : Nat → MachineState} {p : Nat} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hS : 112 + S0 ≤ S) (hS0 : 112 + Sa ≤ S0) (hSa : 216 + S1 ≤ Sa)
     (hp : NativeRustcX64.Placed code k) (hpe : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.StdioEprint.code ke) (hC : WriterCode kf ks ka ki)
     (hU : UsizeCode kn kg kp) (htls : TlsGetAddrSpec rt S0 tb) (hplt : PltJmp "__tls_get_addr")
     (W : WriteCalls rt (CallThen t) (fun _ _ _ _ ↦ True) S1 e)
     (hx : ArgOk rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e (errorArg (rspOf (t p).data + 48#64) (reg (t p).data .r14) cst))
     (hpc : (t p).pc = Host.addrOf (k + 721)) (h : Site rt S σ tb 272 (t p).data) (hM : PoolMsg σ S tb (t p).data cst) :
     (∃ j, p ≤ j ∧ (t j).pc = Kraken.label! processAbortLabel) ∨ (∃ q j, p ≤ q ∧ StderrAt t q e j) ∨ ∃ i, p ≤ i ∧ EprintStuck t e i := by
-  obtain ⟨q, h0, h1, h2, -, E⟩ := (pool_eprintPre hp hpc h hM).along_trace ht rfl
+  obtain ⟨q, h0, h1, h2, -, E⟩ := (pool_eprintPre hp hpc h hM).along_trace ht hbase rfl
   have hq : t q = ⟨(t q).data, Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel⟩ := congrArg (fun x ↦ (⟨(t q).data, x⟩ : MachineState)) h1
   have hxs : ∀ x ∈ poolArgs (t p).data cst, ArgOk rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e x := fun x hx' ↦ by
     simp only [poolArgs, List.mem_cons, List.not_mem_nil, or_false] at hx'
     rcases hx' with rfl | rfl
     · exact usize_argOk W hC hU hSa _
     · exact hx
-  rcases eprint_ends ht hS hS0 (by omega) hpe hC htls hplt W (poolShape (args_even h)) hxs E hq with ⟨j, h3, h4, h5⟩ | ⟨j, h3⟩ | ⟨i, h3, h4⟩
-  · obtain ⟨l, h6, h7⟩ := (to_abort hp h2 E h4 h5).along_trace ht rfl
+  rcases eprint_ends ht hbase hS hS0 (by omega) hpe hC htls hplt W (poolShape (args_even h)) hxs E hq with ⟨j, h3, h4, h5⟩ | ⟨j, h3⟩ | ⟨i, h3, h4⟩
+  · obtain ⟨l, h6, h7⟩ := (to_abort hp h2 E h4 h5).along_trace ht hbase rfl
     exact .inl ⟨l, by omega, h7⟩
   · exact .inr (.inl ⟨q, j, h0, h3⟩)
   · exact .inr (.inr ⟨i, by omega, h4⟩)

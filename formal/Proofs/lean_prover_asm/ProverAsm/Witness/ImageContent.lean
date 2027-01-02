@@ -46,7 +46,7 @@ def Src.len : Src → Nat
   | .rel ts => 4 * ts.length
 
 /-- The byte `i` of a piece of the object at `tbl`. -/
-def Src.byte [Host] (tbl : BitVec 64) : Src → Nat → UInt8
+def Src.byte [Kraken.Labels] (tbl : BitVec 64) : Src → Nat → UInt8
   | .bytes bs, i => bs.getD i 0
   | .word l, i => UInt8.ofNat ((addrOf l).toNat / 256 ^ i)
   | .rel ts, i => UInt8.ofNat (((addrOf (ts.getD (i / 4) "") - tbl).setWidth 32).toNat / 256 ^ (i % 4))
@@ -92,7 +92,7 @@ def agree (p q : Piece) : Bool :=
     (decide (q.off + q.src.len ≤ p.off) || sameSrc p.off p.src q.off q.src))
 
 /-- **What the check means**: a byte that both pieces cover is the same in both. -/
-def Agrees [Host] (p q : Piece) : Prop :=
+def Agrees [Kraken.Labels] (p q : Piece) : Prop :=
   ∀ l o, covers l o p = true → covers l o q = true →
     p.src.byte (addrOf p.label) (o - p.off) = q.src.byte (addrOf q.label) (o - q.off)
 
@@ -100,7 +100,7 @@ theorem prefix_get {a b : List UInt8} (h : a <+: b) {k : Nat} (hk : k < a.length
   obtain ⟨t, rfl⟩ := h
   exact (List.getElem?_append_left hk).symm
 
-theorem sameSrc_byte [Host] {o o' k : Nat} {s s' : Src} {tbl : BitVec 64} (h : sameSrc o s o' s' = true)
+theorem sameSrc_byte [Kraken.Labels] {o o' k : Nat} {s s' : Src} {tbl : BitVec 64} (h : sameSrc o s o' s' = true)
     (h1 : o ≤ k) (h2 : k < o + s.len) (h3 : o' ≤ k) (h4 : k < o' + s'.len) :
     s.byte tbl (k - o) = s'.byte tbl (k - o') := by
   cases s with
@@ -143,7 +143,7 @@ theorem sameSrc_byte [Host] {o o' k : Nat} {s s' : Src} {tbl : BitVec 64} (h : s
       obtain ⟨e, e'⟩ := (Bool.and_eq_true _ _).mp h
       rw [beq_iff_eq.mp e, beq_iff_eq.mp e']
 
-theorem agree_sound [Host] {p q : Piece} (h : agree p q = true) : Agrees p q := by
+theorem agree_sound [Kraken.Labels] {p q : Piece} (h : agree p q = true) : Agrees p q := by
   intro l o hp hq
   obtain ⟨p1, p2, p3⟩ := covers_iff.mp hp
   obtain ⟨q1, q2, q3⟩ := covers_iff.mp hq
@@ -161,16 +161,16 @@ theorem agree_sound [Host] {p q : Piece} (h : agree p q = true) : Agrees p q := 
   rw [e]
   exact sameSrc_byte h p2 p3 q2 q3
 
-theorem Agrees.refl [Host] (p : Piece) : Agrees p p := fun _ _ _ _ => rfl
+theorem Agrees.refl [Kraken.Labels] (p : Piece) : Agrees p p := fun _ _ _ _ => rfl
 
-theorem Agrees.symm [Host] {p q : Piece} (h : Agrees p q) : Agrees q p := fun l o hq hp => (h l o hp hq).symm
+theorem Agrees.symm [Kraken.Labels] {p q : Piece} (h : Agrees p q) : Agrees q p := fun l o hq hp => (h l o hp hq).symm
 
 /-- Pieces of labels with different numbers agree. -/
-theorem agrees_of_key [Host] {p q : Piece} (h : labelKey p.label ≠ labelKey q.label) : Agrees p q :=
+theorem agrees_of_key [Kraken.Labels] {p q : Piece} (h : labelKey p.label ≠ labelKey q.label) : Agrees p q :=
   fun _ _ hp hq => absurd (congrArg labelKey ((covers_iff.mp hp).1.trans (covers_iff.mp hq).1.symm)) h
 
 /-- All pieces of `P` agree. -/
-def Consistent [Host] (P : List Piece) : Prop := ∀ p ∈ P, ∀ q ∈ P, Agrees p q
+def Consistent [Kraken.Labels] (P : List Piece) : Prop := ∀ p ∈ P, ∀ q ∈ P, Agrees p q
 
 /-! ## The check, only for labels that come twice
 
@@ -230,7 +230,7 @@ def checkPairs : List Piece → Bool
   | [] => true
   | p :: ps => ps.all (agree p) && checkPairs ps
 
-theorem checkPairs_sound [Host] : ∀ {P : List Piece}, checkPairs P = true → Consistent P
+theorem checkPairs_sound [Kraken.Labels] : ∀ {P : List Piece}, checkPairs P = true → Consistent P
   | [], _, _, h, _, _ => absurd h List.not_mem_nil
   | a :: P, h, p, hp, q, hq => by
     have h : (P.all (agree a) && checkPairs P) = true := h
@@ -250,7 +250,7 @@ theorem checkPairs_sound [Host] : ∀ {P : List Piece}, checkPairs P = true → 
 noncomputable def checkAll (P : List Piece) : Bool :=
   checkPairs (P.filter fun p ↦ hasBit (dupBits P) (pieceBit p))
 
-theorem consistent_of_check [Host] {P : List Piece} (h : checkAll P = true) : Consistent P := by
+theorem consistent_of_check [Kraken.Labels] {P : List Piece} (h : checkAll P = true) : Consistent P := by
   intro p hp q hq
   by_cases he : labelKey p.label = labelKey q.label
   · have hb : pieceBit p = pieceBit q := congrArg (Nat.mod · 65537) he
@@ -265,7 +265,7 @@ theorem consistent_of_check [Host] {P : List Piece} (h : checkAll P = true) : Co
 /-! ## The memory -/
 
 section
-variable [Host] {I : Image} {L : List Label} {P : List Piece} {d : DataMem}
+variable [Kraken.Labels] {I : Image} {L : List Label} {P : List Piece} {d : DataMem}
 
 /-- **The byte at the address `a`** of the windows of `L`: the first piece of `P` that covers it, or `0`. -/
 def imgByte (L : List Label) (P : List Piece) (a : Nat) : UInt8 :=
@@ -277,7 +277,7 @@ def imgByte (L : List Label) (P : List Piece) (a : Nat) : UInt8 :=
 def Holds (L : List Label) (P : List Piece) (d : DataMem) : Prop :=
   ∀ a, 0x1000000 ≤ a → a < 0x1000000 + 0x4000 * L.length → d.get? (BitVec.ofNat 64 a) = some (imgByte L P a)
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem getD_idxOf {l : Label} (hl : l ∈ L) : L.getD (L.idxOf l) "" = l := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (List.idxOf_lt_length_of_mem hl),
     List.getElem_idxOf (List.idxOf_lt_length_of_mem hl), Option.getD_some]
@@ -304,7 +304,7 @@ theorem piece_at (hd : Holds L P d) (hc : Consistent P) {p : Piece} (hp : p ∈ 
     rw [Nat.add_sub_cancel_left] at this
     exact this
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The code reaches a jump's target: the 32-bit distance of two addresses below `2 ^ 31`, sign-extended, is exact. -/
 theorem rel_exact {a b : BitVec 64} (ha : a.toNat < 2 ^ 31) (hb : b.toNat < 2 ^ 31) :
     a + ((b - a).setWidth 32).signExtend 64 = b := by
@@ -319,7 +319,7 @@ theorem rel_exact {a b : BitVec 64} (ha : a.toNat < 2 ^ 31) (hb : b.toNat < 2 ^ 
     split <;> split <;> omega
   rw [e, BitVec.add_comm, BitVec.sub_add_cancel]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem tableAlign_window (l : Label) : tableAlign l ∣ 0x4000 := by
   unfold tableAlign
   repeat' split

@@ -152,7 +152,7 @@ System V ABI: the code moves 16 aligned bytes to its frame, and `keccak_f` needs
 bytes below `2^64` (the code multiplies by 8 in 64 bits: `row_words = 2^61 + 1` would pass the asserts and store
 `row_bytes = 8`); `keccak_f`'s round constants in place, apart from the result, off the stack and none of the
 runtime's. -/
-def NewPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
+def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords dataWords leafWords : Nat)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
     ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Keccak.keccakFTables ∧
@@ -164,7 +164,7 @@ def NewPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves rowWords da
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
 flag clear; the result written, not given to the runtime (`NoGift`); every block live after the call that was
 not before it fresh (`Fresh`); the builder and its buffers pairwise apart; the hole left alone (`HoleKept`). -/
-def NewPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
+def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
@@ -176,7 +176,7 @@ def NewPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowW
 
 /-- **`new`'s return with the counters aligned**: `NewPost`, and each level's counters are at a multiple of `8`, as
 `calloc` hands them out. -/
-def NewPostAligned [Host] (rt : Runtime) (S : Nat) (σ : RtState)
+def NewPostAligned [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
     (lanes numLeaves rowWords dataWords leafWords : Nat) (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
@@ -186,7 +186,7 @@ def NewPostAligned [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (builderRegions (reg m .rdi) np up ups none st).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
     HoleKept m m' ∧ ∀ u ∈ ups, u.toNat % 8 = 0
 
-theorem NewPostAligned.post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {lanes nl rw dw lw : Nat}
+theorem NewPostAligned.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {lanes nl rw dw lw : Nat}
     {m m' : MachineData} (h : NewPostAligned rt S σ lanes nl rw dw lw m m') : NewPost rt S σ lanes nl rw dw lw m m' :=
   let ⟨σ', np, up, ups, h1, h2, h3, h4, h5, h6, h7, h8, h9, _⟩ := h
   ⟨σ', np, up, ups, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
@@ -213,7 +213,7 @@ def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1)
 /-- **What `Once::call` asks of the GOT slot of `__errno_location`** (the last two clauses of `OncePre`), at a function
 with `S` bytes of stack that calls it on the `Once` word at `w`: the slot in place off the stack (`OnceErrnoSlot`) and
 apart from the word. The image's GOT gives it: `RtPre` does not speak of this slot. -/
-def OnceErrnoOk [Host] (S : Nat) (m : MachineData) (w : BitVec 64) : Prop :=
+def OnceErrnoOk [Kraken.Labels] (S : Nat) (m : MachineData) (w : BitVec 64) : Prop :=
   OnceErrnoSlot S m ∧ Apart w 4 (gotAddr "__errno_location") 8
 
 /-- `absorb`'s entry state: the runtime at `σ`; the direction flag clear (it calls `memcpy` and the Keccak
@@ -227,7 +227,7 @@ builder's regions, the rows, the tables and the slot are apart, off the stack, n
 from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. The GOT slot of `__errno_location`,
 which `Once::call` loads, is in place (`OnceErrnoOk`, the `Once` word at the builder's `304`) and none of the
 runtime's. -/
-def AbsorbPre [Host] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
   let rs := (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
@@ -249,7 +249,7 @@ runtime's memory and the stack, and in the builder only in the slots of the node
 counters, the `OnceLock` and the block's flag (`BuilderWrites`); the builder's regions written, not given to
 the runtime (`NoGift`); one flag per block, `num_leaves / n`; every node written before still written
 (`Grows`), so a slot `absorb` leaves holds its node. -/
-def AbsorbPost [Host] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def AbsorbPost [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m m' : MachineData) : Prop :=
   let rows := rowsOf st.leaves.rowBytes xs
@@ -292,7 +292,7 @@ count `n > 0`; the three off the stack, apart, none of the runtime's and apart f
 `0`, never `1` (running): the sequential view of std's `Once::call` (`OnceCallSpec`), whose calls on one `Once`
 linearize at the initializer's store of `0`, so a claim racing another thread's finds the flags initialized by
 it. -/
-def OnceInitPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
+def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     OnceLockAt m.dmem (reg m .rdi) fp ∧ ClaimOnceVtableAt m.dmem ∧
@@ -302,7 +302,7 @@ def OnceInitPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : O
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
 runtime's memory and the stack; the runtime owns none of the `OnceLock`; the hole left alone (`HoleKept`). -/
-def OnceInitPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
+def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m m' : MachineData) : Prop :=
   ∃ σ' fp', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ (∀ x, InRange (reg m .rdi) 24 x → ¬ σ'.own x) ∧
     KeepsLive σ σ' ∧ m'.df = false ∧
@@ -325,7 +325,7 @@ RDI, its 328 bytes data memory, its regions apart and off the stack, its nodes' 
 tree keeps, every group `complete` climbs written and the counts it adds into below `2^64` (`CompleteOk`:
 `complete`'s safety contract, which `absorb` meets from the units' `Stage`); the tables of `absorbTables` in
 place, apart from the builder's regions, and `memcpy`'s GOT slot, which `hash_many_from_state_uninit` reads. -/
-def CompletePre [Host] (rt : Runtime) (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def CompletePre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (level first n : Nat) (m : MachineData) : Prop :=
   let rs := builderRegions (reg m .rdi) np up ups fp st
   StackOk m S ∧
@@ -372,7 +372,7 @@ result's 40 bytes at RDI; the builder in state `st` at RSI, its 328 bytes data m
 blocks of the sizes `builderRegions` gives, which `finish` takes, its flags some blocks done (`FlagsAt`, which
 `absorb` keeps). The result and the builder's regions are apart, off the stack, none of the runtime's and apart
 from its GOT slots (`Regions`), which `realloc` and `free` are called through. -/
-def FinishPre [Host] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ BuilderAt m.dmem (reg m .rsi) lanes st np up ups fp ∧
     Mapped m.dmem (reg m .rsi) builderBytes ∧ Mapped m.dmem (reg m .rdi) cutTreeBytes ∧
@@ -385,7 +385,7 @@ block of at least their bytes, handed out of the runtime's memory, unmapped memo
 buffer (`Handed`: `realloc` may reuse it); the caller's other blocks that are not empty stay live, and no
 other block is new; the runtime owns none of the result. The builder's blocks it gives back may be gone from
 memory (`RtPostRel`). -/
-def FinishPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
   ∃ σ' t np', st.finish = some t ∧
@@ -398,7 +398,7 @@ def FinishPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np
 
 /-- **`finish`'s return with the block's exact size**: `FinishPost`, where the nodes' block has the capacity of the
 result's `Vec`, `32 * cap` bytes. -/
-def FinishPostCap [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
+def FinishPostCap [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
   ∃ σ' t np', st.finish = some t ∧
@@ -409,7 +409,7 @@ def FinishPostCap [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) 
       Handed S σ σ' (InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) m m' np' (32 * cap) ∧
       (∀ b ∈ σ.live, 0 < b.2 → b ∉ rs.tail → b ∈ σ'.live) ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', 32 * cap)
 
-theorem FinishPostCap.post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {st : Builder} {np up : BitVec 64}
+theorem FinishPostCap.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {m m' : MachineData}
     (h : FinishPostCap rt S σ st np up ups fp m m') : FinishPost rt S σ st np up ups fp m m' :=
   let ⟨σ', t, np', h1, h2, h3, h4, cap, _, h5, h6, h7, h8, h9⟩ := h

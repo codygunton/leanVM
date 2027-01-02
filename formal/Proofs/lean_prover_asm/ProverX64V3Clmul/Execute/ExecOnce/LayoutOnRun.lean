@@ -57,15 +57,15 @@ theorem prove_layout_on {r : Nat → MachineState}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- One execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ i, (ReturnK C₀ b tb x (r i) ∨ AllocAbort (r i) ∨
         ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
           (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r i) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (r i))) ∨
       AtPublishedEntry Block b tb cell off (callMem tb M t) x (r i) ∧ ThroughLayout r b.rt (execStack b) cd (r i).data i := by
-  obtain ⟨i, -, h⟩ := (prove_to_published_entry_called (C₀ := C₀) (Block := Block) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).along_trace hr h0
+  obtain ⟨i, -, h⟩ := (prove_to_published_entry_called (C₀ := C₀) (Block := Block) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).along_trace hr hbase h0
   refine ⟨i, h.symm.imp id fun ⟨h, _⟩ ↦ ⟨h, ?_⟩⟩
   obtain ⟨σ, program, bl, m, m1, y, es, P, C, A, -, hser, hP, hC, hat, -⟩ := h
-  refine layout_at_execution (runCode hl hm hcd) L E B (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A hat (fun e ks h ↦ ?_) hr
+  refine layout_at_execution (runCode hl hm hcd) L E B (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A hat (fun e ks h ↦ ?_) hr hbase
   obtain rfl := Except.ok.inj (Prod.mk.inj ((hC _ _ _).symm.trans h)).1
   exact Array.toList_eq_nil_iff.2 (hser.noted_nil hv A.made hex)
 

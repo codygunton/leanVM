@@ -146,24 +146,24 @@ theorem not_lib_of_image {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (Fla
 
 /-! ## The sequential contracts need the library's code -/
 
-/-- **A data block does not step**: at a directive `.byteArray bs` with bytes, Kraken's step ends in `unimplemented`. -/
+/-- **A data block does not step**: at a directive `.byteArray bs` with bytes, the machine's own step ends in `unimplemented`. -/
 theorem stuck_of_data [Host] {k : Nat} {bs : ByteArray} (hd : Host.prog[k]? = some (.byteArray bs))
     (hz : 0 < Host.layout.size k) (hb : 0 < bs.size) {s : MachineData} {P : MachineState → Prop} :
-    ¬ step1 Host.exe ⟨s, Host.addrOf k⟩ P := fun h ↦ by
+    ¬ _root_.step1 Host.exe ⟨s, Host.addrOf k⟩ P := fun h ↦ by
   have := LibcWitness.interp_of_step1 hd hz h
   simp [Directive.interp, ByteArray.isEmpty, Nat.pos_iff_ne_zero.mp hb, Kraken.Effects.All] at this
 
-/-- **A contract at a data block holds only of states that return where they start**: no run from it takes a step,
-so `Spec`'s `Eventually` holds only at once. -/
+/-- **A contract at a data block that is no entry of the library holds, in the host's thread, only of states that return where they start**: no run
+from it takes a step, so `Spec`'s `Eventually` holds only at once. -/
 theorem spec_at_data [Host] {k : Nat} {bs : ByteArray} (hd : Host.prog[k]? = some (.byteArray bs))
     (hz : 0 < Host.layout.size k) (hb : 0 < bs.size) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Spec (Host.addrOf k) P Q) {m : MachineData} (hm : P m) : retOf m = Host.addrOf k := by
+    (hl : ¬ Host.library.entry (Host.addrOf k)) (h : Spec (Host.addrOf k) P Q) {m : MachineData} (hm : P m) (hbase : m.fsBase = Host.tp) : retOf m = Host.addrOf k := by
   cases h m hm with
   | done _ h => exact h.1.symm
-  | step _ mid h1 _ => exact absurd h1 (stuck_of_data hd hz hb)
+  | step _ mid h1 _ => exact absurd ((h1 hbase).resolve_left fun h ↦ hl h.1).2 (stuck_of_data hd hz hb)
 
-/-- **A library function whose section has only a data block after its label meets no contract but vacuously**, in
-an extended host: each state of the precondition has its return address at the function's entry. So P.02's host
+/-- **A library function whose section has only a data block after its label, and which is no entry of the host's library, meets no contract but vacuously**, in
+an extended host: each state of the thread with the base `tp` of the precondition has its return address at the function's entry. So P.02's host
 with the recorded library's placeholders (`P03Rec/Library.lean`'s `body`, one byte `0xcc` per function) meets
 `MemcpySpec`, `MemsetSpec` and the other contracts of `RuntimeContracts` only if their preconditions hold of no
 state that returns elsewhere: the contracts need the library's code in the host. -/
@@ -172,8 +172,8 @@ theorem spec_data_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSe
     {j : Nat} {l : Label} {bs : ByteArray} (hj : s.prog[j]? = some (.label l))
     (hj1 : s.prog[j + 1]? = some (.byteArray bs)) (hn : j + 1 < s.dirSizes.length) (hb : 0 < bs.size) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
-    ∀ (P : MachineData → Prop) (Q : MachineData → MachineData → Prop), Spec (Kraken.label! l) P Q →
-      ∀ m, P m → retOf m = Kraken.label! l := by
+    ¬ Host.library.entry (Kraken.label! l) → ∀ (P : MachineData → Prop) (Q : MachineData → MachineData → Prop), Spec (Kraken.label! l) P Q →
+      ∀ m, P m → m.fsBase = tp → retOf m = Kraken.label! l := by
   let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨k, hP, -, hsz⟩ := X64ElfLayout.structuralOkExt_addrOf_size hX hs
   have hl1 := (List.getElem?_eq_some_iff.mp hj1).1
@@ -190,9 +190,9 @@ theorem spec_data_sec {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSe
   have ha : Kraken.label! l = Host.addrOf (k + (j + 1)) := by
     rw [hP.label hj, ← Nat.add_assoc, Host.addrOf_succ ((hget j (by omega)).trans hj), h0]
     simp
-  intro P Q h m hm
-  rw [ha] at h ⊢
-  exact spec_at_data ((hget (j + 1) hl1).trans hj1) (h1 ▸ hb) hb h hm
+  intro he P Q h m hm hbase
+  rw [ha] at he h ⊢
+  exact spec_at_data ((hget (j + 1) hl1).trans hj1) (h1 ▸ hb) hb he h hm hbase
 
 #guard_axioms not_noCodeAt_sec
 #guard_axioms not_noCodeAt_import

@@ -85,25 +85,25 @@ section
 variable [Host] {V : Seen} {rt : Runtime} {Q : Retries rt} {S Sh St : Nat} {e tb : BitVec 64} {SM : BitVec 64 → Prop} {t : Nat → MachineState} {p : Nat} {G : Nat → Prop}
 
 /-- The leaf with contracts that say nothing of how often a result may ask again. -/
-theorem leafLater_ends (hr : RandomPlaced) (hL : HrkCalls rt Sh e V) (ht : Trace t) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i) : LeafLater t p G rt Sh := by
+theorem leafLater_ends (hr : RandomPlaced) (hL : HrkCalls rt Sh e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i) : LeafLater t p G rt Sh := by
   obtain ⟨-, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
-  exact fun σ m hm hpm K ↦ hashmap_random_keys_ends (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hm hpm K (fun i k ↦ hG i k m) fun i ↦ hE i m
+  exact fun σ m hm hpm K ↦ hashmap_random_keys_ends (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hbase hm hpm K (fun i k ↦ hG i k m) fun i ↦ hE i m
 
 /-- The leaf with contracts that say of a request only what holds if it returns. -/
-theorem leafLater_on (hr : RandomPlaced) (hL : HrkCallsOn t rt Sh e V) (ht : Trace t) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i)
+theorem leafLater_on (hr : RandomPlaced) (hL : HrkCallsOn t rt Sh e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i)
     (hB : ∀ i k m, p ≤ i → EntropyBlocked t i m k → G k) : LeafLater t p G rt Sh := by
   obtain ⟨-, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
-  exact fun σ m hm hpm K ↦ hashmap_random_keys_on (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hm hpm K (fun i k ↦ hG i k m) (fun i ↦ hE i m) fun i k ↦ hB i k m
+  exact fun σ m hm hpm K ↦ hashmap_random_keys_on (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hbase hm hpm K (fun i k ↦ hG i k m) (fun i ↦ hE i m) fun i k ↦ hB i k m
 
 /-- The leaf where each request on `t` returns. -/
-theorem leafLater_back (hr : RandomPlaced) (hL : HrkCallsWith rt (CallBack t) (fun _ _ _ _ ↦ True) Sh e V) (ht : Trace t) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i) : LeafLater t p G rt Sh := by
+theorem leafLater_back (hr : RandomPlaced) (hL : HrkCallsWith rt (CallBack t) (fun _ _ _ _ ↦ True) Sh e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) (hE : ∀ i m, p ≤ i → EntropyEndless t i e m → G i) : LeafLater t p G rt Sh := by
   obtain ⟨-, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
-  exact fun σ m hm hpm K ↦ leaf_ends (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hm K (fun i k h1 h2 h _ ↦ hG i k m h1 h2 (h hpm)) (Kq := fun _ _ ↦ True) (fun i hi h ↦ hE i m hi h.endless) fun j _ _ _ h1 _ _ _ _ hc ↦ ⟨trivial, .inl ((hc j h1).imp fun _ h ↦ ⟨Nat.le_of_lt h.1, h.2⟩)⟩
+  exact fun σ m hm hpm K ↦ leaf_ends (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hbase hm K (fun i k h1 h2 h _ ↦ hG i k m h1 h2 (h hpm)) (Kq := fun _ _ ↦ True) (fun i hi h ↦ hE i m hi h.endless) fun j _ _ _ h1 _ _ _ _ hc ↦ ⟨trivial, .inl ((hc j h1).imp fun _ h ↦ ⟨Nat.le_of_lt h.1, h.2⟩)⟩
 
 /-- The leaf where the library's state bounds the results that ask again. -/
-theorem leafLater_of_retries (hr : RandomPlaced) (hL : HrkLibc Q Sh e V) (ht : Trace t) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) : LeafLater t p G rt Sh := by
+theorem leafLater_of_retries (hr : RandomPlaced) (hL : HrkLibc Q Sh e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hG : ∀ i k m, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) : LeafLater t p G rt Sh := by
   obtain ⟨-, ⟨_, h2⟩, ⟨_, h3⟩, ⟨_, h4⟩, ⟨_, h5⟩, ⟨_, h6⟩, ⟨_, h7⟩⟩ := hr
-  exact fun σ m hm hpm K ↦ hashmap_random_keys_later (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hm hpm K fun i k ↦ hG i k m
+  exact fun σ m hm hpm K ↦ hashmap_random_keys_later (Nat.le_refl _) h2 h3 h4 h5 h6 h7 hL ht hbase hm hpm K fun i k ↦ hG i k m
 
 /-- **`RandomState::new` in one given execution, with what follows its return.** -/
 theorem randomState_later {d0 : DataMem} (hr : RandomPlaced) (hleaf : LeafLater t p G rt Sh) (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr")
@@ -122,7 +122,7 @@ private theorem at_dir (h : ListPlaced) (a : Nat) {i : Nat} {dir : List (String 
 
 /-- **The call of `start` in one given execution, with what follows its return**, from the leaf in this form. Of the placed code only `start`, its callees and those of the random keys are asked. -/
 theorem start_of_leaf_placed (hs0 : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hsp : StartPlaced) (hr : RandomPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) (ht : Trace t)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) {m : MachineData} (hat : AtStart b m)
     (hleaf : ∀ a, p ≤ a → t a = ⟨m, Kraken.label! startLabel⟩ → LeafLater t a G b.rt b.rt.budget)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
@@ -139,51 +139,51 @@ theorem start_of_leaf_placed (hs0 : ∃ k, NativeRustcX64.Placed ProverX64V3Clmu
   have hend : ∀ st, ((st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ StartPostK shimRepr b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m st.data) ∨
       ProverX64V3Clmul.Runtime.AllocAbort st ∨ Later t a G st) → Later t a G st := fun st h ↦ by
     rcases h with ⟨h1, h2, h3⟩ | h | h
-    · exact fun i hi hs ↦ later_of_eventually ht (K st h1 h2 h3) i (Nat.le_trans ha hi) hs
+    · exact fun i hi hs ↦ later_of_eventually ht hbase (K st h1 h2 h3) i (Nat.le_trans ha hi) hs
     · exact fun i hi hs ↦ ⟨i, Nat.le_refl _, hA i (Nat.le_trans ha hi) (hs ▸ h)⟩
     · exact h
   have h := start_callOr_cont_of_contracts (E := Later t a G) (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) hsp B.contracts hT0 (by omega)
     (fun σ m1 h1 h2 kR ↦ (randomState_later (p := a) (G := G) hr (hleaf a ha hs) htls hplt (by omega) (by omega) hm
       σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st (by rwa [e1] at h)).mono fun _ h ↦ .inr (.inr h)) (by rwa [e1])
   rw [e1] at h
-  exact later_of_eventually ht (h.mono hend) a (Nat.le_refl _) hs
+  exact later_of_eventually ht hbase (h.mono hend) a (Nat.le_refl _) hs
 
 /-- **The call of `start` in one given execution, with what follows its return**, from the leaf in this form, where the ingested functions are in the program. -/
 theorem start_of_leaf (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) (ht : Trace t)
+    (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) {m : MachineData} (hat : AtStart b m)
     (hleaf : ∀ a, p ≤ a → t a = ⟨m, Kraken.label! startLabel⟩ → LeafLater t a G b.rt b.rt.budget)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK shimRepr b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (step1 Host.exe) (Later t p G) r) :
     Later t p G ⟨m, Kraken.label! startLabel⟩ :=
-  start_of_leaf_placed (at_dir hl 9 (i := 8) (dir := proveFns) rfl rfl) (startPlaced_of_list hl) (randomPlaced_of_list hl) B hT0 himg hmask ht hA hat hleaf hpre K
+  start_of_leaf_placed (at_dir hl 9 (i := 8) (dir := proveFns) rfl rfl) (startPlaced_of_list hl) (randomPlaced_of_list hl) B hT0 himg hmask ht hbase hA hat hleaf hpre K
 
 /-- **The call of `start` from the loaded file**, where the library's state bounds the results that ask again (`Retries`). -/
 theorem start_later_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    (hL : HrkLibc Q b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t)
+    (hL : HrkLibc Q b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) (hG : ∀ k, StartRefusedAt b V e t k → G k) {m : MachineData} (hat : AtStart b m)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK shimRepr b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (step1 Host.exe) (Later t p G) r) :
     Later t p G ⟨m, Kraken.label! startLabel⟩ :=
-  start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hA hat (fun a _ hs ↦ leafLater_of_retries (randomPlaced_of_list hl) hL ht fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) hpre K
+  start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hbase hA hat (fun a _ hs ↦ leafLater_of_retries (randomPlaced_of_list hl) hL ht hbase fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) hpre K
 
 /-- **The call of `start` from the loaded file, with contracts that say nothing of how often a request may be asked again.** `G` then has `StartEndlessAt` too. -/
 theorem start_ends_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    (hL : HrkCalls b.rt b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t)
+    (hL : HrkCalls b.rt b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) (hG : ∀ k, StartRefusedAt b V e t k → G k) (hE : ∀ k, StartEndlessAt b e t k → G k) {m : MachineData} (hat : AtStart b m)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK shimRepr b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (step1 Host.exe) (Later t p G) r) :
     Later t p G ⟨m, Kraken.label! startLabel⟩ :=
-  start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hA hat (fun a _ hs ↦ leafLater_ends (randomPlaced_of_list hl) hL ht (fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, hs, hat, h2⟩) hpre K
+  start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hbase hA hat (fun a _ hs ↦ leafLater_ends (randomPlaced_of_list hl) hL ht hbase (fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, hs, hat, h2⟩) hpre K
 
 /-- **The call of `start` from the loaded file, with contracts that say of a request only what holds if it returns.** `G` then has `StartBlockedAt` too. -/
 theorem start_on_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
-    (hL : HrkCallsOn t b.rt b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t)
+    (hL : HrkCallsOn t b.rt b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) (hG : ∀ k, StartRefusedAt b V e t k → G k) (hE : ∀ k, StartEndlessAt b e t k → G k) (hB : ∀ k, StartBlockedAt b t k → G k) {m : MachineData} (hat : AtStart b m)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → StartPostK shimRepr b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x m r.data → Eventually (step1 Host.exe) (Later t p G) r) :
     Later t p G ⟨m, Kraken.label! startLabel⟩ :=
-  start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hA hat (fun a _ hs ↦ leafLater_on (randomPlaced_of_list hl) hL ht (fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) (fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, hs, hat, h2⟩) fun i k mh h1 h2 ↦ hB k ⟨a, i, m, mh, h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h, hs, hat, h2⟩) hpre K
+  start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hbase hA hat (fun a _ hs ↦ leafLater_on (randomPlaced_of_list hl) hL ht hbase (fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) (fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, hs, hat, h2⟩) fun i k mh h1 h2 ↦ hB k ⟨a, i, m, mh, h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h, hs, hat, h2⟩) hpre K
 
 end
 

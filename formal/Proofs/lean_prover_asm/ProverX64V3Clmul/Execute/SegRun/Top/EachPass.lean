@@ -90,10 +90,10 @@ theorem PassOnTrace.map {Setup' : MachineState → Prop} {j : Nat} (hF : ∀ q, 
   ⟨h.bounds, h.head, h.walks.imp fun _ ⟨a, b, h⟩ ↦ ⟨a, b, h.imp fun _ ⟨a, h⟩ ↦ ⟨a, h.imp_right fun ⟨y, m, a1, a2, a3, h⟩ ↦ ⟨y, m, a1, a2, a3, h.map hF⟩⟩⟩⟩
 
 /-- A call of the walk comes to its return. -/
-theorem Serial.AtWalk.onTrace (hr : Trace r) (W : WalkFails c) {i v : Nat} {stop : ProverAsm.Model.Execute.Stop} (hin : WalkMem.WalkIn stop x) (h : AtWalk c i x stop (r v)) : WalkOnTrace r c i x stop v := by
+theorem Serial.AtWalk.onTrace (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (W : WalkFails c) {i v : Nat} {stop : ProverAsm.Model.Execute.Stop} (hin : WalkMem.WalkIn stop x) (h : AtWalk c i x stop (r v)) : WalkOnTrace r c i x stop v := by
   obtain ⟨h1, h2, σ, es, bl, tb, hm⟩ := h
   refine ⟨h1, h2, σ, es, bl, tb, hm, fun a ha ↦ ?_⟩
-  obtain ⟨j, hj, h | h⟩ := (W x stop hin σ es bl tb _ hm).along_trace hr (i := v) (by rw [← h1])
+  obtain ⟨j, hj, h | h⟩ := (W x stop hin σ es bl tb _ hm).along_trace hr hbase (i := v) (by rw [← h1])
   · exact ⟨j, hj, .inr h⟩
   · exact ⟨j, hj, .inl (h.abort fun ⟨_, he⟩ ↦ nomatch ha.symm.trans he)⟩
 
@@ -103,33 +103,33 @@ theorem Serial.AtWalk.walkIn {i pc pc' mk k : Nat} {y : WalkState GPow} (h : AtW
   exact .at_mark h.planWF h.streamsLen hm hz
 
 /-- The later calls of the walk. -/
-theorem Serial.A2.LaterWalks.onTrace (hr : Trace r) (W : WalkFails c) {Out Out' Fin : MachineState → Prop} (hO : ∀ q, Out q → Out' q) {pc mk m k w : Nat} (hm : interpMark c.plan pc = some mk) (hz : SizesBy x) (h : A2.LaterWalks c pc mk Out Fin m k x (r w)) :
+theorem Serial.A2.LaterWalks.onTrace (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (W : WalkFails c) {Out Out' Fin : MachineState → Prop} (hO : ∀ q, Out q → Out' q) {pc mk m k w : Nat} (hm : interpMark c.plan pc = some mk) (hz : SizesBy x) (h : A2.LaterWalks c pc mk Out Fin m k x (r w)) :
     LaterOnTrace r c pc mk Out' Fin m k x w := by
   induction m generalizing k x w with
   | zero =>
-    obtain ⟨q, hq, h⟩ := Eventually.along_trace h hr rfl
+    obtain ⟨q, hq, h⟩ := Eventually.along_trace h hr hbase rfl
     exact ⟨q, hq, h.imp_left (hO _)⟩
   | succ m ih =>
-    obtain ⟨q, hq, h | ⟨x', h1, h2, h3⟩⟩ := Eventually.along_trace h hr rfl
+    obtain ⟨q, hq, h | ⟨x', h1, h2, h3⟩⟩ := Eventually.along_trace h hr hbase rfl
     · exact ⟨q, hq, .inl (hO _ h)⟩
     · have hz' := hz.reaches h1.reaches
-      exact ⟨q, hq, .inr ⟨x', h1, h2.onTrace hr W (h2.walkIn hm hz'), ih hz' h3⟩⟩
+      exact ⟨q, hq, .inr ⟨x', h1, h2.onTrace hr hbase W (h2.walkIn hm hz'), ih hz' h3⟩⟩
 
 /-- **From the loop's head through the walks and the launch of one pass.** `hs`: only a failed allocation stops its serial part. `hcl`, `hcl'`: the claims' stops. `hset`: the setup's contract with its stops in `Setup`. -/
-theorem pass_onTrace (hr : Trace r) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : ∀ st, PassStop c s st → AllocAbort st) (hcl : Prep.ClaimRuns AllocAbort c S)
+theorem pass_onTrace (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (L : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : ∀ st, PassStop c s st → AllocAbort st) (hcl : Prep.ClaimRuns AllocAbort c S)
     (hcl' : ∀ (P : PoolPlace) (σ1 : RtState) (l : Nat → BitVec 64 × Nat) (lv : List ProverAsm.Statement.TranscriptTier.Region) (tb : Option ProverX64V3Clmul.Hints.GPowHdr) (d1 : DataMem), LaunchLib (coldCtx c P σ1 l lv tb d1) off S → Prep.ClaimRuns AllocAbort (coldCtx c P σ1 l lv tb d1) S)
     (hcb : ∀ (σ1 : RtState) (pn : List ProverAsm.Statement.TranscriptTier.Region), Prep.ClaimRuns AllocAbort (c.rebase σ1 pn) S)
     (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off)
     (hb : LoopBy s) (hsh : ShortBy s) {j : Nat} (h : Face44 c s (r j)) : PassOnTrace Setup off r c s j := by
   refine ⟨hb, h, ?_⟩
   have out : ∀ q, PassOver c s q → PassLeft c s q := fun q h ↦ h.imp_right fun h ↦ h.elim (hs q) id
-  obtain ⟨v, hv, a, hq⟩ := (pass_walks L.join L.walk hb.sizes (ShortBy.short hsh) h).along_trace hr rfl
-  refine ⟨v, hv, a.onTrace hr L.walk (.first hb.sizes), ?_⟩
-  obtain ⟨q, hq, h | ⟨y, mk, h1, h2, h3, h4⟩⟩ := hq.along_trace hr rfl
+  obtain ⟨v, hv, a, hq⟩ := (pass_walks L.join L.walk hb.sizes (ShortBy.short hsh) h).along_trace hr hbase rfl
+  refine ⟨v, hv, a.onTrace hr hbase L.walk (.first hb.sizes), ?_⟩
+  obtain ⟨q, hq, h | ⟨y, mk, h1, h2, h3, h4⟩⟩ := hq.along_trace hr hbase rfl
   · exact ⟨q, hq, .inl (out _ h)⟩
   have hz := hb.sizes.reaches h1.reaches
-  refine ⟨q, hq, .inr ⟨y, mk, h1, h2, h3.onTrace hr L.walk (h3.walkIn h2 hz), ?_⟩⟩
-  refine Serial.A2.LaterWalks.onTrace hr L.walk out h2 hz (h4.fin fun st ⟨t, yp, p, n, es, bl, own, σ, tb, hR, hP⟩ ↦ ?_)
+  refine ⟨q, hq, .inr ⟨y, mk, h1, h2, h3.onTrace hr hbase L.walk (h3.walkIn h2 hz), ?_⟩⟩
+  refine Serial.A2.LaterWalks.onTrace hr hbase L.walk out h2 hz (h4.fin fun st ⟨t, yp, p, n, es, bl, own, σ, tb, hR, hP⟩ ↦ ?_)
   refine (Prep.ready_toLaunch L.join.lib.placed L.join.lib.layout F.own L.merge.alloc L.merge.memcpy F.gpow hR hP).mono fun st1 h ↦ ?_
   rcases h with h | ⟨bl, own, σ, it, bp, ob, hm, pg, hLa, hP1, hr1, hF, hK, hbx, h112⟩
   · exact .inl (.inr (.inr h))
@@ -137,7 +137,7 @@ theorem pass_onTrace (hr : Trace r) (L : CallLib c tls cell off Sd) (F : LaunchL
   exact .inr ⟨t, yp, p, n, S, F.claimRoom, (joins_of_launch_at Prep.allocAbort_ok hcl (fun K ↦ hcl' _ _ _ _ _ _ (F.cold K)) L F hb hset hN).imp_right fun h ↦ h.entry Prep.allocAbort_ok hcb L F hb hset⟩
 
 /-- **From `segments::run`'s entry, each pass of the model's run in the execution `r`**, or a stop, which may also be later than the pass's head. `U`: the pool was not set up; only then a setup's stops are asked for. -/
-theorem segRun_each [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (hi : r i = ⟨e.m0, Host.addrOf e.k⟩) (hp : Merge.MergePlaced) (hR : LibSpecs e.rt e.rt.budget) (hf : RunFits e.plan e.x0) (hk : FewKit e.K)
+theorem segRun_each [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hi : r i = ⟨e.m0, Host.addrOf e.k⟩) (hp : Merge.MergePlaced) (hR : LibSpecs e.rt e.rt.budget) (hf : RunFits e.plan e.x0) (hk : FewKit e.K)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hpre : Leave.StartPre e) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S) (hpool : PoolRest e e.σ0 e.tb0 e.bl0 e.m0.dmem) (hx : LoopBy e.x0) (hx' : ShortBy e.x0)
     (hU : e.E.writes e.m0 (addrOf poolLabel) → U) (h1 : ∀ st, AllocAbort st → Stop st) (h2 : U → PoolEnds Stop e.rt (e.σ0.tls 0) off)
     (hset : U → ∀ Si, e.rt.budget ≤ Si → PoolInitSpec e.rt Si (e.σ0.tls 0) off → PoolInitIn Setup e.rt Si (e.σ0.tls 0) off) (hn : PassHead e.plan e.threads e.x0 k s) :
@@ -174,7 +174,7 @@ theorem segRun_each [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (h
         cases Walk.det walk hw'
         cases body_det pass hb'
         exact .inr ⟨c', hc', hs', h⟩
-  obtain ⟨j, hj, h | ⟨c, hc, hs, h⟩⟩ := head.along_trace hr hi
+  obtain ⟨j, hj, h | ⟨c, hc, hs, h⟩⟩ := head.along_trace hr hbase hi
   · exact ⟨j, hj, .inl h⟩
   obtain ⟨⟨hla, L1, F1⟩, hw⟩ := hc
   have hf1 : RunFits c.plan c.x0 := by rw [hla.plan, hla.start]; exact hf
@@ -182,7 +182,7 @@ theorem segRun_each [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r) (h
   have hN := KitStops.narrow (Stp := AllocAbort) (off := off) (Sc := S) hp (by rw [hla.rt]; exact hR : LibSpecs c.rt c.rt.budget) hf1 fun _ h ↦ h
   have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
   obtain ⟨_, hps⟩ := F1.closure
-  refine ⟨j, hj, .inr ⟨c, hla, L1.join.lib.layout, pass_onTrace hr L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
+  refine ⟨j, hj, .inr ⟨c, hla, L1.join.lib.layout, pass_onTrace hr hbase L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
     (fun P σ1 l lv tb d1 F' ↦ Prep.claimRuns_narrow (c := coldCtx c P σ1 l lv tb d1) hps F'.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) (fun σ1 pn ↦ Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F1.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) ?_ hs.1 hs.2 h⟩⟩
   intro h' Si hSi hsp
   rw [hla.rt] at hSi

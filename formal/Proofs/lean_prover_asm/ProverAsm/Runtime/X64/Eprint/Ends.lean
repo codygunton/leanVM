@@ -116,14 +116,14 @@ theorem keeps_runs {s0 : MachineState} {G : MachineState → Prop} :
     rw [e1, e2]
     exact ⟨hr, h3, h5⟩
 
-private theorem laterF_of (ht : Trace t) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) {F : Kept} {s : MachineState}
+private theorem laterF_of (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) {F : Kept} {s : MachineState}
     (h : Eventually (step1 Host.exe) (LaterF t p top G B F) s) : LaterF t p top G B F s := fun i hp hi hb hF ↦ by
-  obtain ⟨j, h1, h2⟩ := h.along_trace ht hi
+  obtain ⟨j, h1, h2⟩ := h.along_trace ht hbase hi
   obtain ⟨k, h3, h4⟩ := h2 j (Nat.le_trans hp h1) rfl (hB i j h1 hb) (hF.trans fun _ _ ⟨hx, a, b, g1, g2, g3, g4⟩ ↦ ⟨hx, a, b, g1, g2, by omega, g4⟩)
   exact ⟨k, Nat.le_trans h1 h3, h4⟩
 
 /-- **The ends for one given execution.** `N` is a place after which no call of `write` returns with `EINTR`. -/
-theorem keeps_at (ht : Trace t) {m : MachineData} {N : Nat} (hN : ∀ j, N ≤ j → p ≤ j → ¬ WriteAsks t m e j)
+theorem keeps_at (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) {m : MachineData} {N : Nat} (hN : ∀ j, N ≤ j → p ≤ j → ¬ WriteAsks t m e j)
     (hG : ∀ i, p ≤ i → WriteBlocked t m i → G i) :
     Keeps rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) e (rspOf m).toNat (fun n ↦ LaterF t p (rspOf m).toNat G fun i ↦ N ≤ i + n)
       (fun n ↦ LaterF t p (rspOf m).toNat G fun i ↦ n ≠ 0 ∧ N ≤ i + (n - 1)) where
@@ -131,7 +131,7 @@ theorem keeps_at (ht : Trace t) {m : MachineData} {N : Nat} (hN : ∀ j, N ≤ j
   start _ n := ⟨n, trivial, fun _ _ h ↦ h⟩
   frame _ _ := trivial
   down {_ _ _ _ n F st} _ _ h := .done _ fun i hp hs hc hF ↦
-    laterF_of ht (fun _ _ _ _ ↦ by omega) (h (n - 1) (by omega) trivial) i hp hs hc.2 hF
+    laterF_of ht hbase (fun _ _ _ _ ↦ by omega) (h (n - 1) (by omega) trivial) i hp hs hc.2 hF
   call {n F st P} hl hdi hx h hc := by
     refine .done _ fun i hp hi hb hF ↦ ?_
     have hs : st = ⟨st.data, Kraken.label! "write"⟩ := congrArg (fun q ↦ (⟨st.data, q⟩ : MachineState)) hl
@@ -148,9 +148,9 @@ theorem keeps_at (ht : Trace t) {m : MachineData} {N : Nat} (hN : ∀ j, N ≤ j
     obtain ⟨k, h4, h5⟩ : ∃ k, j ≤ k ∧ G k := by
       by_cases ha : FailedIntr e (t j).data
       · have hlt := Nat.lt_of_not_ge fun h ↦ hN i h hp ⟨st.data, _, j, hij, hx, hdi, hi.trans hs, hr, ha⟩
-        exact laterF_of (B := fun i ↦ n ≠ 0 ∧ N ≤ i + (n - 1)) ht (fun _ _ _ h ↦ ⟨h.1, by omega⟩)
+        exact laterF_of (B := fun i ↦ n ≠ 0 ∧ N ≤ i + (n - 1)) ht hbase (fun _ _ _ h ↦ ⟨h.1, by omega⟩)
           (hc _ (fun _ _ h i hp hi hb hF ↦ h i hp hi (by omega) hF) fun _ _ _ h ↦ h) j (by omega) rfl ⟨by omega, by omega⟩ hF'
-      · exact laterF_of (B := fun i ↦ N ≤ i + n) ht (fun _ _ _ _ ↦ by omega) (hc _ (fun _ _ h ↦ h) fun h ↦ absurd h ha) j (by omega) rfl (by omega) hF'
+      · exact laterF_of (B := fun i ↦ N ≤ i + n) ht hbase (fun _ _ _ _ ↦ by omega) (hc _ (fun _ _ h ↦ h) fun h ↦ absurd h ha) j (by omega) rfl (by omega) hF'
     exact ⟨k, by omega, h5⟩
 
 /-! ## `core::fmt::write` -/
@@ -198,7 +198,7 @@ theorem fmtWriteSpec {Sa : Nat} (W : WriteCalls rt Comes R.Lowers S0 e) (hC : Wr
   exact (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h).mono fun st ⟨h1, h2⟩ ↦ h1.resolve_left (fun h ↦ h h2) fun _ _ h ↦ h.elim
 
 /-- **`core::fmt::write` in one given execution, with each of its ends named.** -/
-theorem fmtWriteEnds {Sa : Nat} (ht : Trace t) (W : WriteCalls rt (CallThen t) (fun _ _ _ _ ↦ True) S0 e) (hC : WriterCode kf k ka ki)
+theorem fmtWriteEnds {Sa : Nat} (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (W : WriteCalls rt (CallThen t) (fun _ _ _ _ ↦ True) S0 e) (hC : WriterCode kf k ka ki)
     (hS : 112 + Sa ≤ S) (hSa : 112 + S0 ≤ Sa) (hM : Shape A ps xs)
     (hxs : ∀ x ∈ xs, ArgOk rt (CallThen t) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) Sa e x) :
     FmtWriteEnds t rt S e (message T A ps xs) := fun σ m i hw hi ↦ by
@@ -207,9 +207,9 @@ theorem fmtWriteEnds {Sa : Nat} (ht : Trace t) (W : WriteCalls rt (CallThen t) (
   obtain ⟨N, hN⟩ : ∃ N, ∀ j, N ≤ j → i ≤ j → ¬ WriteAsks t m e j := Classical.byContradiction fun h ↦
     he fun N ↦ Classical.byContradiction fun h' ↦ h ⟨N, fun j h1 h2 h3 ↦ h' ⟨j, h1, h2, h3⟩⟩
   let G : Nat → Prop := fun j ↦ (i < j ∧ BackFrom m (t j) ∧ WritePost rt S σ e (WriteAt t i j) m (t j).data) ∨ WriteBlocked t m j
-  have h := fmt_through (σ := σ) (a := reg m .rdi) (keeps_at (rt := rt) (G := G) ht hN fun _ _ ↦ .inr) W hC hS hSa hxs m (hw.fmtTo hM) N
+  have h := fmt_through (σ := σ) (a := reg m .rdi) (keeps_at (rt := rt) (G := G) ht hbase hN fun _ _ ↦ .inr) W hC hS hSa hxs m (hw.fmtTo hM) N
     (fun _ _ ↦ False) fun n' F' r _ hb hq ↦ .done _ fun j hj hs _ hF ↦ ⟨j, Nat.le_refl _, .inl ?_⟩
-  · obtain ⟨k, h1, h2⟩ := laterF_of ht (fun _ _ _ _ ↦ by omega) h i (Nat.le_refl _) hi (Nat.le_add_left _ _) fun _ _ h ↦ h.elim
+  · obtain ⟨k, h1, h2⟩ := laterF_of ht hbase (fun _ _ _ _ ↦ by omega) h i (Nat.le_refl _) hi (Nat.le_add_left _ _) fun _ _ h ↦ h.elim
     exact h2.elim (fun h ↦ .inl ⟨k, h⟩) fun h ↦ .inr (.inl ⟨k, h1, h⟩)
   · have hne : i ≠ j := fun h ↦ by
       have h1 := hb.2

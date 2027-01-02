@@ -101,6 +101,19 @@ theorem placedBut_label (hp : Placed F k) {l : Label} (hl : F[c]? = some (.label
   rw [← Nat.add_assoc, Host.addrOf_succ hk]
   simp [Kraken.Layout.size, hk]
 
+/-- **No instruction of a placed function is an entry of the library.** -/
+theorem instr_noLib (hp : Placed F k) {i : Instr} (hi : F[c]? = some (.instr i)) : ¬ Host.library.entry (Host.addrOf (k + c)) := by
+  have hc : c < F.length := (List.getElem?_eq_some_iff.1 hi).1
+  exact instr_off (((List.isInfixAt_iff_getElem?.1 hp.1 c hc).trans (List.getElem?_eq_getElem hc).symm).trans hi)
+
+/-- The same for a label before an instruction. -/
+theorem label_noLib (hp : Placed F k) {l : Label} (hl : F[c]? = some (.label l)) {i : Instr} (hi : F[c + 1]? = some (.instr i)) : ¬ Host.library.entry (Host.addrOf (k + c)) := by
+  have hc : c < F.length := (List.getElem?_eq_some_iff.1 hl).1
+  have hk : Host.prog[k + c]? = some (.label l) := (List.isInfixAt_iff_getElem?.1 hp.1 c hc).trans ((List.getElem?_eq_getElem hc).symm.trans hl)
+  have h := instr_noLib hp hi
+  rw [← Nat.add_assoc, Host.addrOf_succ hk] at h
+  simpa [Kraken.Layout.size, hk] using h
+
 end
 
 section
@@ -110,20 +123,20 @@ variable {H H' : Host} {rt₀ rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ0 : RtState
 /-- **1856 to 2009: the first place at the address of 2009 is the join, or a stop comes before it.** -/
 theorem site_first (hH : H' = cutHost H (cd + 2009)) (hp : @Placed H CpuProveExecution.code cd) [StopOk Stp a] (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR) (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd)
-    (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
+    (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) (hbase : s.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 2009)) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨_, h9⟩ := code_2009
   obtain ⟨_, h10⟩ := code_2010
   have hb : @PlacedBut H' 2010 CpuProveExecution.code cd := hH ▸ @placedBut_label H _ _ _ hp _ h9 _ h10
   have r := site_named (Stp := Stp) hb hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo g s hA
   subst hH
-  exact (@firstAt_iff H _ _ _).2 r
+  exact (@firstAt_iff H _ _ _ (fun _ e ↦ e ▸ @label_noLib H _ _ _ hp _ h9 _ h10) hbase).2 r
 
 /-- **2009 to 2656: the first place at the address of 2656 is the build's end, or a stop comes before it.** -/
 theorem run_2009_first {Q : BitVec 64 × BitVec 64} (hH : H' = cutHost H (cd + 2656)) (hp : @Placed H CpuProveExecution.code cd) [PanicOk Stp a] (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd)
     (hSf : Sd + drainFrame + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
-    (hfills : FillsRunP Stp rt S cd T pool wp cell tb sc) (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    (hfills : FillsRunP Stp rt S cd T pool wp cell tb sc) (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) (hbase : st.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 2656)) (fun st' ↦ Stp st' ∨ st'.pc = @Host.addrOf H (cd + 2656) ∧ @BuildPostRtTabs (@instLabelsOfHost H) rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) st := by
   obtain ⟨_, h56⟩ := code_2656
   have hb : @PlacedBut H' 2656 CpuProveExecution.code cd := hH ▸ @placedBut_mask H _ _ _ hp _ h56 _ rfl
@@ -132,7 +145,7 @@ theorem run_2009_first {Q : BitVec 64 × BitVec 64} (hH : H' = cutHost H (cd + 2
   subst hH
   rw [mask_inst] at r
   simp only [mask_addrOf] at r
-  exact (@firstAt_iff H _ _ _).2 r
+  exact (@firstAt_iff H _ _ _ (fun _ e ↦ e ▸ @instr_noLib H _ _ _ hp _ h56) hbase).2 r
 
 end
 

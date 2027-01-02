@@ -168,16 +168,16 @@ theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : 
     (hent : Eventually (step1 Host.exe) (fun st ↦ AtExecutionWith (OwnBlocks σ (Hm m.dmem)) (lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) (runRepr Block) b.rt tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st ∧
       TablesBuilt st.data.dmem ∧ PoolOf W st.data.dmem) (r p))
     -- `r` is one execution, and the ends of the setups on it.
-    (hr : Trace r) (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :
     PoolAfter23 r Block Ep W ke b tb off x Rp program p := by
   have K := runCode hl hm hke
   have b1 := B.build
   have hS : execStack b = b.S - 3968 := rfl
   -- `prove_execution`'s entry
-  obtain ⟨q, hpq, hE, htab, hpool⟩ := hent.along_trace hr rfl
+  obtain ⟨q, hpq, hE, htab, hpool⟩ := hent.along_trace hr hbase rfl
   let C := lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩
   -- the build's start, or an end before it
-  obtain ⟨z, hqz, h⟩ := (start118_pool (C := C) hasAlloc_alloc K L E B hv (runsProg_of_serial (C := C) hv A.made hser hex Rp hparts hP rfl) A hE htab hpool).along_trace hr rfl
+  obtain ⟨z, hqz, h⟩ := (start118_pool (C := C) hasAlloc_alloc K L E B hv (runsProg_of_serial (C := C) hv A.made hser hex Rp hparts hP rfl) A hE htab hpool).along_trace hr hbase rfl
   rcases h with ⟨pi, hold, σB, a, M, h, hback⟩ | h
   swap
   · exact .ended ⟨hpq, hqz⟩ hE.1 hpool ⟨C, h⟩
@@ -202,14 +202,14 @@ theorem pool_row {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Hm : DataMe
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem) (hser : SerialRun x program m1 y es)
     -- `r` is one execution, with the call at the place `c`.
-    (hr : Trace r) (hrun : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c)) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hrun : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c)) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :
     PoolRow r Block md Et Ep (PoolSet r b.rt tb off m.dmem) kp ke b tb off (Hm m.dmem) x Rp σ program bl m y es c := by
   -- the calls of `execute_once`, on the states of `r`
   have hrun : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! cpuProveLabel⟩ := by rwa [← hc]
   obtain ⟨n, -, Ls, hM, h⟩ := ((runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (C := []) (a0 := ⟨m, Kraken.label! cpuProveLabel⟩) hrun hmd (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
-    (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hpl hks hkw B hge h1 h2 h3 A hs hld hb hv hser).each).met_from hr hc
+    (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hpl hks hkw B hge h1 h2 h3 A hs hld hb hv hser).each).met_from hr hbase hc
   by_cases hstop : ∃ q ∈ Ls, WayStopOf md (OrOff Et r) (OrOff Ep r) b tb off q
   · obtain ⟨q, hq, h⟩ := hstop
     obtain ⟨j, -, rfl, -⟩ : Visits (fun i ↦ r (c + i)) 0 [q] (0 + n) := Names.visits (t := fun i ↦ r (c + i)) (p := 0) (d := n) hM (List.singleton_sublist.2 hq)
@@ -227,7 +227,7 @@ theorem pool_row {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Hm : DataMe
   obtain ⟨j, -, rfl, -⟩ : Visits (fun i ↦ r (c + i)) 0 [p] (0 + n) := Names.visits (t := fun i ↦ r (c + i)) (p := 0) (d := n) hM ((List.sublist_append_right _ _).trans hp)
   have hA : MidPoolOf (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ (r (c + j)) := hA
   obtain ⟨-, P, ebl, kbl, σO, HO, hNP, -, hent⟩ := id hA
-  exact .published (Nat.le_add_right c j) hA (pool_after_23 (Block := Block) hl hm hke L E B hv hex Rp hparts A hser hNP.1 (hent.mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1.execution (C := lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) rfl, h2, h3⟩) hr hN)
+  exact .published (Nat.le_add_right c j) hA (pool_after_23 (Block := Block) hl hm hke L E B hv hex Rp hparts A hser hNP.1 (hent.mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1.execution (C := lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) rfl, h2, h3⟩) hr hbase hN)
 
 end
 
@@ -248,11 +248,11 @@ theorem pool_row_program {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} (hmd
     -- The state at the call, the program is the input's, and its run.
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed, as in `pool_row`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     PoolRow r Block md Et Ep (PoolSet r rt tb off m.dmem) kp ke (progCtx kp rt T σ m) tb off H x Rp σ program bl m y es 0 :=
-  pool_row (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hmd hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hex Rp hparts (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables hser hr
+  pool_row (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hmd hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hex Rp hparts (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables hser hr hbase
     (by rw [h0]; exact .refl _) (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl])) hN
 
 /-- **The same with no free set of ends**: a stop in a setup has its call on `r` (`TopoOwn`, `PoolOwn`). **Limit**: a setup of `PoolSet` is one that `r` calls; the text does not say that it is before the place where the pool is seen. -/
@@ -270,9 +270,9 @@ theorem pool_row_program_own
     -- The state at the call, the program is the input's, and its run.
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     PoolRow r Block .alloc (TopoOwn r rt tb) (PoolOwn r rt tb off) (PoolSet r rt tb off m.dmem) kp ke (progCtx kp rt T σ m) tb off H x Rp σ program bl m y es 0 :=
-  pool_row_program (md := .alloc) hf hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hρ hex Rp hparts I hM hser hr h0 fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B
+  pool_row_program (md := .alloc) hf hl hm hke hkp hpl hks hkw L E B hge h1 h2 h3 hv hρ hex Rp hparts I hM hser hr hbase h0 fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr hbase B
 
 end
 

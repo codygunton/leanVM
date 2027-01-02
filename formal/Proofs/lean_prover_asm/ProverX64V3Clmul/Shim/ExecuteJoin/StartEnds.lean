@@ -33,7 +33,7 @@ def StartEnd (c : Call) (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (i
   (BackFrom (r i).data (r j) ∧ StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x (r i).data (r j).data) ∨ AllocAbort (r j) ∨ RandomBytesEnd r V e i j
 
 /-- **`start` in one execution**: it comes to one of its ends. -/
-theorem start_comes_back {c : Call} {k : Nat} (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (hr : Trace r) (hL : HrkCallsOn r c.rt c.rt.budget e V) {i : Nat} (A : AtStart c k (r i)) :
+theorem start_comes_back {c : Call} {k : Nat} (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r c.rt c.rt.budget e V) {i : Nat} (A : AtStart c k (r i)) :
     ∃ j, i ≤ j ∧ StartEnd c r V e i j := by
   have hroom := hc.room.start
   have hfs : Start.fsz = 976 := rfl
@@ -51,14 +51,14 @@ theorem start_comes_back {c : Call} {k : Nat} (hl : AllPlaced) (hc : c.Legal) {r
     · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inl (hs ▸ ⟨⟨h1, h2⟩, h3⟩)⟩
     · exact fun a _ hs ↦ ⟨a, Nat.le_refl _, .inr (.inl (hs ▸ h))⟩
     · exact h
-  have hleaf : LeafLater r i (StartEnd c r V e i) c.rt c.rt.budget := leafLater_on hR hL hr (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
+  have hleaf : LeafLater r i (StartEnd c r V e i) c.rt c.rt.budget := leafLater_on hR hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
     fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
   have h := start_callOr_cont_of_contracts (E := Later r i (StartEnd c r V e i)) (SM := InRegions (startWrites c.tb)) (S := c.S - Start.fsz) (x := c.x) (R := c.R) hk (hk.label (j := 0) rfl) (startPlaced_of_list hl.1) hRC hc.tables (by omega)
     (fun σ m1 h1 h2 kR ↦ (randomState_later (p := i) (G := StartEnd c r V e i) hR hleaf htls hplt (by omega) (by omega) A.mask σ m1 h1 h2 fun st h3 h4 h5 ↦ (kR st h3 h4 h5).mono fun st h ↦ hend st (by rwa [e1] at h)).mono
       fun _ h ↦ .inr (.inr h)) (by rw [e1]; exact A.pre)
   rw [e1] at h
   have hi : r i = ⟨(r i).data, Kraken.label! startLabel⟩ := by rw [← A.pc]
-  exact later_of_eventually hr (h.mono hend) i (Nat.le_refl _) hi
+  exact later_of_eventually hr hbase (h.mono hend) i (Nat.le_refl _) hi
 
 /-- **The cause of a failure of `start`, open.** An execution in which the call of `start` ends has an end of that call with its cause: if it is the return with a status in the slot, or a failed allocation, then a request for memory inside the call, before that end, was refused.
 The contracts of `start`'s callees say that a function succeeds or fails. They do not say why it failed, so they do not give this. -/

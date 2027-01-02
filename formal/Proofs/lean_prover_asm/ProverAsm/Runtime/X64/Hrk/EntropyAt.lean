@@ -289,7 +289,7 @@ theorem hashmap_random_keys_sites (hS : 832 + S0 ≤ S)
     Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   have hL' : HrkCallsWith rt (fun st P ↦ (∃ σ, CallPre rt S0 σ st.data) ∧ CallThen t st P) (fun _ _ _ _ ↦ True) S0 e V :=
     ⟨hL.errno, fun σ m hm ↦ ⟨⟨σ, hm.2.1⟩, hL.getrandom σ m hm⟩, fun σ m hm ↦ ⟨⟨σ, hm.1⟩, hL.syscall σ m hm⟩, fun σ m hm ↦ ⟨⟨σ, hm.1⟩, hL.read σ m hm⟩, fun σ m hm ↦ ⟨⟨σ, hm.1⟩, hL.open64 σ m hm⟩⟩
-  leaf_ends hS hp hpn hpd hpo hpi hpc hL' ht hm K (fun _ k _ _ _ ↦ hG k) hE fun {i st _ l} j hi hs hj h1 h2 h3 h4 h7 hc ↦ .intro ⟨hc.1, h7⟩ <| (hc.2 j h1).imp (fun ⟨j', h5, h6⟩ ↦ ⟨j', Nat.le_of_lt h5, h6⟩) fun h ↦
+  leaf_ends hS hp hpn hpd hpo hpi hpc hL' ht hbase hm K (fun _ k _ _ _ ↦ hG k) hE fun {i st _ l} j hi hs hj h1 h2 h3 h4 h7 hc ↦ .intro ⟨hc.1, h7⟩ <| (hc.2 j h1).imp (fun ⟨j', h5, h6⟩ ↦ ⟨j', Nat.le_of_lt h5, h6⟩) fun h ↦
     hB i j hi ⟨k, ko, hp, hpo, hs, hj, l, st.data, ⟨hc.1, h7⟩, h3, h4, by rw [h1, ← h2], h⟩
 
 /-- **The same where the library's state bounds the results that ask again** (`Retries`): then the requests are not asked again for ever. -/
@@ -301,7 +301,7 @@ theorem hashmap_random_keys_later (hS : 832 + S0 ≤ S)
     (hL : HrkLibc R S0 e V) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
     (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := fun _ hi hs ↦
-  leaf_later (I := R.Left) hS hp hpn hpd hpo hpi hpc hL.lowers ht hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) hi hs (B := fun _ _ ↦ True) (C := fun _ _ ↦ True) (q := 0) trivial
+  leaf_later (I := R.Left) hS hp hpn hpd hpo hpi hpc hL.lowers ht hbase hm K (fun i k h1 h2 h _ ↦ hG i k h1 h2 (h hpm)) hi hs (B := fun _ _ ↦ True) (C := fun _ _ ↦ True) (q := 0) trivial
     (fun _ _ ↦ keeps_at ht hbase (fun _ ↦ Main.own_ne) (K := fun _ _ ↦ True) (fun _ _ h _ _ _ _ hc ↦ ⟨trivial, .inl (hc.along_trace ht hbase h)⟩) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ ↦ trivial) (fun _ _ _ _ _ _ _ ↦ trivial) (fun h _ ↦ (R.total _ _ h).imp fun _ h ↦ ⟨h, fun _ _ ↦ trivial⟩) (fun h h' ↦ R.frame _ _ _ _ h h')
       fun _ hu h _ ↦ let ⟨n', h1, h2⟩ := hu _ h; ⟨n', h1, h2, trivial⟩) fun _ _ _ _ ↦ trivial
 

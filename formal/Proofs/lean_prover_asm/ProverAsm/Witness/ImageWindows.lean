@@ -51,7 +51,7 @@ theorem align_labels {I : Image} {a : Label × Nat} (h : a ∈ I.aligns) : a.1 �
 /-! ## The conditions -/
 
 /-- **The layout**: the labels `L` at `A`, each with `W` bytes of its own, and the GOT slots of `gs` at `G`. -/
-structure Windows [Host] (L gs : List Label) (A W G : Label → Nat) (lo hi : Nat) : Prop where
+structure Windows [Kraken.Labels] (L gs : List Label) (A W G : Label → Nat) (lo hi : Nat) : Prop where
   addr : ∀ l ∈ L, addrOf l = BitVec.ofNat 64 (A l)
   top : ∀ l ∈ L, A l + W l ≤ 2 ^ 32
   got : ∀ l ∈ L, A l + W l ≤ lo ∨ hi ≤ A l
@@ -80,9 +80,9 @@ structure Fits (I : Image) (A W : Label → Nat) : Prop where
 /-! ## The linked addresses -/
 
 section
-variable [Host] {I : Image} {A W G : Label → Nat} {lo hi : Nat}
+variable [Kraken.Labels] {I : Image} {A W G : Label → Nat} {lo hi : Nat}
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem toNat_ofNat {B : Nat} (h : B < 2 ^ 64) : (BitVec.ofNat 64 B).toNat = B := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
@@ -292,7 +292,7 @@ theorem idxAddr_apart {L : List Label} {a b : Label} (ha : a ∈ L) (hb : b ∈ 
   omega
 
 /-- **The windows of a host** that puts the labels at `idxAddr` and the GOT slots at `G` below 16 MiB. -/
-theorem idxWindows [Host] {L gs : List Label} {G : Label → Nat} {lo hi : Nat} (hlen : L.length ≤ 0x20000)
+theorem idxWindows [Kraken.Labels] {L gs : List Label} {G : Label → Nat} {lo hi : Nat} (hlen : L.length ≤ 0x20000)
     (hhi : hi ≤ 0x1000000) (haddr : ∀ l ∈ L, addrOf l = BitVec.ofNat 64 (idxAddr L l))
     (hslot : ∀ l ∈ gs ++ runtimeSyms, gotAddr l = BitVec.ofNat 64 (G l) ∧ lo ≤ G l ∧ G l + 8 ≤ hi)
     (hslots : ∀ a ∈ gs, ∀ b ∈ runtimeSyms, G a + 8 ≤ G b ∨ G b + 8 ≤ G a) :

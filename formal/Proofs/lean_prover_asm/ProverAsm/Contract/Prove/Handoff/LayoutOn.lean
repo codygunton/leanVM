@@ -54,7 +54,7 @@ theorem layout_at_execution [CallShape] (K : RunCode cd) (L : BuildRunLink) (E :
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {t : Nat → MachineState} {i : Nat}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho (t i))
     (hu : ∀ e ks, C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) → e.unconstrainedReads = [])
-    (ht : ProverX64V3Clmul.DispKit.Trace t) : ThroughLayout t b.rt (execStack b) cd (t i).data i := by
+    (ht : ProverX64V3Clmul.DispKit.Trace t) (hbase : (t 0).data.fsBase = Host.tp) : ThroughLayout t b.rt (execStack b) cd (t i).data i := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
   generalize hst : t i = st at hpc he hc ⊢
   obtain ⟨mx, pc⟩ := st
@@ -80,7 +80,7 @@ theorem layout_at_execution [CallShape] (K : RunCode cd) (L : BuildRunLink) (E :
   obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, -, -, -⟩ := pool_shared he' A.shared.image A.shared.writes A.shared.hole L.path hn
   obtain ⟨_, hp2⟩ := K.dropTrace
   -- to 69
-  obtain ⟨j, hj, hs⟩ := (prove_head K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1).along_trace ht hst
+  obtain ⟨j, hj, hs⟩ := (prove_head K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1).along_trace ht hbase hst
   rcases hs with ⟨h0, hpc, hA⟩ | hs
   swap
   · exact absurd (hu e ks hran) hs.1

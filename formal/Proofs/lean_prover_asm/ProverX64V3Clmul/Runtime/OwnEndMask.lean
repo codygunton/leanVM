@@ -29,9 +29,9 @@ section
 variable [H : Host] {N : Nat → Prop} [DecidablePred N] {γ : Type _} {t : Nat → MachineState} {e : Int64} {P : γ → MachineData → Prop} {Q : γ → MachineData → MachineData → Prop} {F : Nat → γ → Nat → Prop} {E : MachineState → MachineState → Prop}
 
 /-- **A callee's contract at the masked host, with the ends that `t`, an execution of the first host, itself has.** -/
-theorem callOrStop_own_mask (h : ∀ g m, P g m → Eventually (step1 (@Host.exe (H.mask N))) (fun st ↦ Returned (Q g) m st ∨ E ⟨m, e⟩ st) ⟨m, e⟩)
+theorem callOrStop_own_mask (h : ∀ g m, P g m → Eventually (@step1 (H.mask N) (@Host.exe (H.mask N))) (fun st ↦ Returned (Q g) m st ∨ E ⟨m, e⟩ st) ⟨m, e⟩)
     (hF : ∀ p g, Entered t e P p g → (∀ n, p ≤ n → ¬ Returned (Q g) (t p).data (t n)) → ∃ n, p ≤ n ∧ F p g n) (g : γ) (m : MachineData) (hm : P g m) :
-    Eventually (step1 (@Host.exe (H.mask N))) (fun st ↦ Returned (Q g) m st ∨ OrOff (OwnEnd t e P Q F E) t st) ⟨m, e⟩ := by
+    Eventually (@step1 (H.mask N) (@Host.exe (H.mask N))) (fun st ↦ Returned (Q g) m st ∨ OrOff (OwnEnd t e P Q F E) t st) ⟨m, e⟩ := by
   by_cases hon : ∃ p, t p = ⟨m, e⟩
   swap
   · exact ends_here (.inr fun i hi ↦ hon ⟨i, hi⟩)
@@ -50,11 +50,11 @@ theorem callOrStop_own_mask (h : ∀ g m, P g m → Eventually (step1 (@Host.exe
     exact ends_here (.inl (.own hp hent stays h1 h2))
 
 /-- **`POOL`'s setup at the masked host, with the ends of the calls that `t` makes.** `hdk`: the library at the first host; `h`: the setup's contract at the masked one. -/
-theorem poolInit_own_mask {rt : Runtime} {tb : BitVec 64} {off S : Nat} (ht : Trace t) (hdk : LibDf rt rt.budget tb off) (hS : rt.budget ≤ S) (h : ∀ S, rt.budget ≤ S → @PoolInitEnds (H.mask N) rt S tb off) :
+theorem poolInit_own_mask {rt : Runtime} {tb : BitVec 64} {off S : Nat} (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (hdk : LibDf rt rt.budget tb off) (hS : rt.budget ≤ S) (h : ∀ S, rt.budget ≤ S → @PoolInitEnds (H.mask N) rt S tb off) :
     @PoolInitIn (H.mask N) (OrOff (PoolOwn t rt tb off) t) rt S tb off := by
   have hR : ∀ g : { S : Nat // rt.budget ≤ S } × RtState × Nat, CallOrEnd PoolInitEnd (Kraken.label! poolInitLabel) (PoolInitPre rt g.1.1 g.2.1 g.2.2 tb off)
       (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt g.1.1 off g.2.1 g.2.2 m m' σ' p wp) ∧ m'.df = false) := fun g ↦ (hdk.pool.up g.1.2) g.2.1 g.2.2
-  have hM : ∀ (g : { S : Nat // rt.budget ≤ S } × RtState × Nat) m, PoolInitPre rt g.1.1 g.2.1 g.2.2 tb off m → Eventually (step1 (@Host.exe (H.mask N)))
+  have hM : ∀ (g : { S : Nat // rt.budget ≤ S } × RtState × Nat) m, PoolInitPre rt g.1.1 g.2.1 g.2.2 tb off m → Eventually (@step1 (H.mask N) (@Host.exe (H.mask N)))
       (fun st ↦ Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt g.1.1 off g.2.1 g.2.2 m m' σ' p wp) ∧ m'.df = false) m st ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st) ⟨m, Kraken.label! poolInitLabel⟩ := fun g m hm ↦ by
     have h1 := h g.1.1 g.1.2 g.2.1 g.2.2
     unfold CallOrEnd at h1
@@ -62,7 +62,7 @@ theorem poolInit_own_mask {rt : Runtime} {tb : BitVec 64} {off S : Nat} (ht : Tr
     exact ends_to (h1 m hm) fun _ h _ ↦ poolInitEnd_unmask h
   unfold PoolInitIn CallOrStop
   rw [mask_inst]
-  exact fun σ T m hm ↦ callOrStop_own_mask hM (fun p g h1 h2 ↦ noReturn_of ht hR h1 h2) (⟨S, hS⟩, σ, T) m hm
+  exact fun σ T m hm ↦ callOrStop_own_mask hM (fun p g h1 h2 ↦ noReturn_of ht hb hR h1 h2) (⟨S, hS⟩, σ, T) m hm
 
 end
 

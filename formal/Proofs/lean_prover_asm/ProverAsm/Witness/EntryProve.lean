@@ -77,7 +77,7 @@ def slotLabels : List Label := (proveImageAll.got ++ proveImageAll.weak) ++ runt
 
 /-- **The host's addresses**: the image's labels in their windows, the GOT slots at `G` and the thread-locals' offsets
 at `C`; the jump tables' targets are near, and `__cxa_thread_atexit_impl` is linked. -/
-structure HostFacts [Host] (G C : Label → Nat) : Prop where
+structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   data : ∀ l ∈ proveLabels, addrOf l = BitVec.ofNat 64 (idxAddr proveLabels l)
   few : proveLabels.length ≤ 4096
   slot : ∀ l ∈ slotLabels, gotAddr l = BitVec.ofNat 64 (G l) ∧ 160 ≤ G l ∧ G l + 8 ≤ 648
@@ -95,7 +95,7 @@ theorem syms_nodup : runtimeSyms.Nodup := by decide +kernel
 /-! ## The memory -/
 
 section
-variable [Host] {G C : Label → Nat}
+variable [Kraken.Labels] {G C : Label → Nat}
 
 /-- The byte at `i` of the GOT: a slot holds the address of its label. -/
 def slotByte (G : Label → Nat) (i : Nat) : UInt8 :=
@@ -116,7 +116,7 @@ def bytP (G C : Label → Nat) (i : Nat) : UInt8 :=
 /-- The entry's data memory: every byte below `0x40001000`. -/
 def dP (G C : Label → Nat) : DataMem := writeBytes ∅ 0#64 (bytP G C) 0x40001000
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The low end of the stack of `n` bytes. -/
 theorem stack_low {n : Nat} (hn : n ≤ 0x4000) :
     0x40000008#64 - BitVec.ofNat 64 n = BitVec.ofNat 64 (0x40000008 - n) := by
@@ -127,6 +127,7 @@ theorem stack_low {n : Nat} (hn : n ≤ 0x4000) :
 /-- The entry's state: `EntryLoaded`'s with this memory. -/
 def mP (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
+  fsBase := 0
   dmem := dP G C
 
 theorem dP_get (p : BitVec 64) :
@@ -190,7 +191,7 @@ theorem slot_word (hF : HostFacts G C) {l : Label} (hl : l ∈ slotLabels) :
     show UInt8.ofNat ((addrOf l').toNat / 256 ^ (G l + i - G l')) = _
     rw [he, Nat.add_sub_cancel_left]
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- Bytes that are all `0`. -/
 theorem zero_word {d : DataMem} {a : BitVec 64} {n : Nat} (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some 0) :
     ProverAsm.Runtime.WordAt d a n 0 := wordAt_of_digits (Nat.pow_pos (by decide)) fun i hi =>
@@ -201,7 +202,7 @@ def pieceLabels : List Label :=
   proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++
     (proveImageAll.jumps.map (·.1) ++ proveImageAll.onces.map (·.1))))
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem piece_label {p : Piece} (hp : p ∈ ImageWindows.pieces proveImageAll) : p.label ∈ pieceLabels := by
   rcases List.mem_append.mp hp with hp | hp
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hp
@@ -226,12 +227,12 @@ def zeroLabels : List Label :=
   proveImageAll.tls ++ [globalPanicCountLabel, envLockLabel, minStackDlsymLabel, spawnMinLabel, hrkAvail, hrkInsecure,
     hrkDevice]
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- No piece has one of these labels. -/
 theorem zero_off : ∀ k ∈ zeroLabels.map NativeRustc.ElfWitness.labelKey,
     k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by decide +kernel
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem zero_labels : ∀ l ∈ zeroLabels, l ∈ proveLabels := fun l hl => by
   rcases List.mem_append.mp hl with hl | hl
   · exact fixed_labels (List.mem_append_right _ hl)
@@ -240,7 +241,7 @@ theorem zero_labels : ∀ l ∈ zeroLabels, l ∈ proveLabels := fun l hl => by
     obtain ⟨s, h, rfl⟩ := List.mem_map.mp (hs l hl)
     exact static_labels (proveImageAll_statics.statics s h)
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The window and the place in it, from the address. -/
 theorem window {b m k j : Nat} (hj : j < m) : (b + m * k + j - b) / m = k ∧ (b + m * k + j - b) % m = j := by
   have h0 : 0 < m := Nat.lt_of_le_of_lt (Nat.zero_le j) hj
@@ -297,7 +298,7 @@ theorem tls_zero {A n : Nat} (h : 0x30000000 ≤ A ∧ A + n ≤ 0x31000000)
   unfold bytP
   rw [ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_right (by omega)]
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem locals_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (workerIdDtpoffLabel, 8) ∧
     ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (inTaskDtpoffLabel, 1) ∧
     ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (spawnHooksDtpoffLabel, 16) := by decide +kernel
@@ -435,7 +436,7 @@ theorem held_apart (hF : HostFacts G C) :
     have := rgN hq' (by omega)
     rcases hF.cells a ha b hb hab with h | h <;> omega
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- `POOL`'s panics, std's lock and the other statics that `first_state` needs are among the labels with zeros. -/
 theorem zero_mem : (globalPanicCountLabel ∈ zeroLabels ∧ envLockLabel ∈ zeroLabels ∧ minStackDlsymLabel ∈ zeroLabels) ∧
     spawnMinLabel ∈ zeroLabels ∧ hrkAvail ∈ zeroLabels ∧ hrkInsecure ∈ zeroLabels ∧ hrkDevice ∈ zeroLabels := by

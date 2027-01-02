@@ -93,7 +93,7 @@ compute the pair count as `(n >> 1) & 0x03FFFFFFFFFFFFFE`, asm 293 and 303, whic
 `2^59 ≤ n < 2^60`); the slice off the stack, none of the runtime's (`Regions`); the direction flag clear; RSP 8 past a
 multiple of 16, as the System V ABI has it at a function's entry (the unstable sorts spill elements below RSP with the
 aligned `vmovaps`, which faults otherwise). -/
-def SortPre [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+def SortPre [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (xs : List α) (m : MachineData) : Prop :=
   let v := reg m .rdi
   RtPre rt S σ m ∧ ElemsAt At sz m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧ n0 ≤ xs.length ∧
@@ -102,7 +102,7 @@ def SortPre [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- A sort's return: memory changed only in the slice (`RtPost`), which the runtime does not own after and which holds
 `ys`, a permutation of `xs` with `Sorted ys`; the live blocks as they were; the direction flag clear. -/
-def SortPost [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+def SortPost [Kraken.Labels] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Sorted : List α → Prop) (xs : List α)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi
@@ -133,7 +133,7 @@ def IpnsortRangeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- The pointers `ps` increase (the caller collects them from `blocks.iter()`); the `offset` of the `LeafBlock` at each,
 at `p + 32`, is `key p`; its 8 bytes off the stack, none of the runtime's and apart from the slice of `ps` at `v`. -/
-def OffsetsAt [Host] (σ : RtState) (S : Nat) (m : MachineData) (v : BitVec 64) (ps : List Nat)
+def OffsetsAt [Kraken.Labels] (σ : RtState) (S : Nat) (m : MachineData) (v : BitVec 64) (ps : List Nat)
     (key : Nat → Nat) : Prop :=
   ps.Pairwise (· < ·) ∧ ∀ p ∈ ps, UsizeAt m.dmem (off (BitVec.ofNat 64 p) 32) (key p) ∧
     Regions σ m S [(v, 8 * ps.length), (off (BitVec.ofNat 64 p) 32, 8)]

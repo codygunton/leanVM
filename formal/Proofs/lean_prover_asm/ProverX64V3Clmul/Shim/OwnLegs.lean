@@ -111,7 +111,7 @@ theorem head_body {rt : Runtime} {S : Nat} {σ : RtState} {a' : RunMem} {B : Bit
     have h2 := unmask_body (k := ke) (n := 69) (s := ⟨m, Host.addrOf ke⟩) h1
     refine Eventually.of_imp (fun _ _ h ↦ ⟨.inr h.1, h.2⟩) (Eventually.monoR h2 fun _ h ↦ ⟨h.1.trans (mask_addrOf _), ?_⟩ : Eventually (stepOn (InBody ke 69)) _ _)
     have h3 := h.2
-    rw [mask_inst] at h3
+    rw [mask_inst (H := H.bodyAt m.fsBase) (M := OffBody ke 69)] at h3
     exact h3
   · refine List.isInfixAt_iff_getElem?.2 fun i hi ↦ ?_
     rw [sl_len (by omega)] at hi
