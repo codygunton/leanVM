@@ -10,9 +10,12 @@ call as one move of the library (`arch`'s `step` at a place of `lib`: `Call.call
 view that agrees with the walk's state on the claim's bytes (`AllocRd`), ends where `back` applies to the thread's
 own state after the move.
 
+- `claimSteps_stepA`: a segment of `ClaimStep`s is a run of `StepA` within a rely (`calloc` as a leaf and
+  `Once::call` owed);
 - `callBack_of`: a return of `LibCallAt` is `CallBack`'s;
 - `moves_tls`: `__tls_get_addr`, from the library's entry that the stub's jump reaches (`TlsCalls`);
-- `moves_malloc`: `malloc` (`AllocCalls`), RAX null or a `NewBlock`;
+- `moves_malloc`: `malloc` (`AllocCalls`), RAX null or a `NewBlock`; `go_malloc`: then `AllocCall`'s `back` applies
+  at the thread's own state, `short` asked at a null answer only;
 - `moves_dtor`: `__cxa_thread_atexit_impl` (`StartCalls`), EAX `0` or `LibAbort`.
 
 Their facts of the instance are named premises: the library owns none of the claim's bytes in any state in order
@@ -78,6 +81,33 @@ theorem callBack_of {rt : Runtime} {off tb : BitVec 64} {S S' : Nat} {R W : BitV
     · exact hnot g hok q hq h
     · exact hnot g'' hok'' q hq h
   · exact hsv.2 q (fun h ↦ h.elim (hnot g'' hok'' q hq) id) (by show (d.get? q).isSome; rw [hag q hq]; exact hm)
+
+/-- **A segment of a claim's walk is a run within a rely** (`Site.eventually_runStepIn`'s argument, for
+`ClaimStep`): an instruction step by `Lift.stepA_of_acc`, a memory call by `stepAt_mem` and `atomAt_mem`; the other
+one-step calls of a segment (`calloc` taken as a leaf, `Once::call`) by their own `StepA` (`hleaf`, `honce`: owed). -/
+theorem claimSteps_stepA {rt : Runtime} {tb : BitVec 64} {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop}
+    {Lg : G → Prop} (hC : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
+    (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃)
+    (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
+    (hF : ∀ q, F q → ¬ Wr q)
+    (hleaf : ∀ s post, LeafCallIn rt Rd Wr s post → ¬ MemCallIn rt Rd Wr s post →
+      Lift.StepA lib Call Spawn tb F Wr Rd R Lg s post)
+    (honce : ∀ s post, OnceCallIn Host.exe rt Rd Wr s post → Lift.StepA lib Call Spawn tb F Wr Rd R Lg s post)
+    {Q : MachineState → Prop} {s : MachineState} (h : Eventually (ClaimStep lib Host.exe rt Rd Wr) Q s) :
+    Eventually (Lift.StepA lib Call Spawn tb F Wr Rd R Lg) Q s := by
+  induction h with
+  | done s hq => exact .done s hq
+  | step s mid hs _ ih =>
+    rcases hs with ⟨hl, hs⟩ | hs | hs
+    · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ Site.mem_allAddrs q) hF hl
+        (step1Acc_iff.mpr hs)) ih
+    · by_cases hm : MemCallIn rt Rd Wr s mid
+      · exact .step s mid ⟨Site.stepAt_mem hC hA hlibM hsp hAg hM hRo hW (fun q _ ↦ Site.mem_allAddrs q) hF hm,
+          Site.atomAt_mem hC hA hlibM hAg hm⟩ ih
+      · exact .step s mid (hleaf s mid hs hm) ih
+    · exact .step s mid (honce s mid hs) ih
 
 /-- **A claim's `__tls_get_addr` as a move**: the walk's state `st` is at the stub `__tls_get_addr@PLT`, whose jump
 through the GOT slot (an instruction step) brings the thread to the library's entry with `st`'s registers. From there,
@@ -188,6 +218,29 @@ theorem moves_malloc {rt : Runtime} {Al : AllocEntries} {off : BitVec 64} {B : G
   rw [Option.isNone_iff_eq_none] at this
   rw [this] at hmq
   exact absurd hmq (by simp)
+
+/-- **After `malloc`'s move the walk goes on at the thread's own state** (`ClaimCall.alloc`'s `malloc` case, with
+`moves_malloc`'s end): with the blocks then held, `short` given at a null answer only (`hshort`; `NullAt` holds of no
+block handed out, `malloc`'s entry being no `posix_memalign`'s). -/
+theorem go_malloc {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)}
+    {st l : MachineState} {short : Prop} {on : Option OnceRun}
+    {G : List (BitVec 64 × Nat) → Option OnceRun → MachineState → Prop}
+    (back : ∀ st' bs', CallBack S S' R W m bs (fun _ ↦ False) st st' →
+      (reg st'.data .rax = 0 ∧ bs' = bs ∨
+        NewBlock S R W m bs st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
+          MallocAligned (reg st.data .rdi).toNat (reg st'.data .rax) ∧
+          bs' = (reg st'.data .rax, (reg st.data .rdi).toNat) :: bs) → (NullAt st st' → short) → G bs' on st')
+    (hpc : st.pc = Kraken.label! "malloc") (hne : Kraken.label! "malloc" ≠ Kraken.label! "posix_memalign")
+    (hcb : CallBack S S' R W m bs (fun _ ↦ False) st l)
+    (hr : reg l.data .rax = 0 ∨ NewBlock S R W m bs l.data.dmem (reg l.data .rax) (reg st.data .rdi).toNat ∧
+      MallocAligned (reg st.data .rdi).toNat (reg l.data .rax))
+    (hshort : reg l.data .rax = 0 → short) : ∃ bs', G bs' on l := by
+  rcases hr with h0 | ⟨hnb, hal⟩
+  · exact ⟨bs, back l bs hcb (.inl ⟨h0, rfl⟩) fun _ ↦ hshort h0⟩
+  · refine ⟨_, back l _ hcb (.inr ⟨hnb, hal, rfl⟩) fun hn ↦ ?_⟩
+    rcases hn.2 with ⟨-, h0⟩ | ⟨hp, -⟩
+    · exact absurd h0 hnb.ne
+    · exact absurd (hpc.symm.trans hp) hne
 
 /-- **A claim's `__cxa_thread_atexit_impl` as a move** (the tail call of std's `register`): as `moves_malloc`, the
 move ends at a return with EAX `0`, `CallBack` from `st`, or where the library ends the process (`LibAbort`: it had no

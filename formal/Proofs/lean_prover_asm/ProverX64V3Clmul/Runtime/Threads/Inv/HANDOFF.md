@@ -121,18 +121,45 @@ x86 side:
      `AtomFacts` now bound a step's reads by `Trk ∨ pv ∨ own ∨ ro` at a phase and `∨ H` in a claim, so no thread reads
      another's held block), `Window`/`After` (`X64Inst.held : HeldCls`), `ClaimRun.claims_of` (old form: runs that take
      no block, `hhs`).
-   - Not done: `Gen.others_keep_live` (a move of another thread keeps thread 0's live blocks live with their sizes:
-     needs `HStep`/`HeldCls` to speak of blocks, not bytes; AltLib2 carries it as its premise).
+   - `Gen.others_keep_live` (Keep.lean, landed): another thread's move keeps every live block `Bk g q n` of which
+     thread `k` holds the first byte live, with its size; on the NEW instance field `Gen.LiveCls A C Prog Lc Bk`
+     (Site.lean: a move at a phase keeps every live block; a claimer's move keeps those whose first byte it does not
+     hold). On x86 (`Bk :=` AllocCalls' `B`, `Lc := Lg`) it is owed by `AllocCallIn`'s `others` and the other calls'
+     `LiveKept`; not in `X64Inst`/`WinInst` yet. AltLib3 told.
    - `inv_start` asks two S0 facts more: `TD` on the library's bytes in each group, and `run`.
-4b. **Next (step 2, not started):** `claims_of` over `ClaimGo` (`Prog c tb k l m H := ∃ bs n on s, At .. ∧ ClaimGo-rest
-   n bs on s ∧ H = bytes of bs`); `StepAt` for the tls, allocator and dtor calls (as `stepAt_mem`); the SitePrem field
-   tying `End` to `eff`/`Post` (`hpost`). NewBlock's `size < 2^61`: its source is Handed's `n < 2^56` (AltLib2's
-   447dc73fba on rebuild2-secs), to be used in the allocator's `StepAt`.
-   Lane B (DRAIN-CAUSE, `DrainStop`): the run-specific `short` ("a claim's request for memory got none in this
-   dispatch, or the library's own request inside `__cxa_thread_atexit_impl`"). Today `ClaimGo`'s stop carries no cause
-   and `AllocCall`'s null branches record nothing. Plan: a ghost flag in `InvW` set by a null answer (or the dtor's
-   abort) inside a claim, carried by `HStep`, with `ClaimGo`'s stop `stop short` and the null branches receiving
-   `short`; the run-defined alternative needs `WinInst.claims` to depend on the run, which it does not.
+4b. **Step 2 (in progress, 75393f9518 and after).** Landed:
+   - `ClaimGo`'s `short` (lane B's DrainStop, run-specific): `ClaimGo .. short stop ..`, `stop : Prop → state → Prop`;
+     `ClaimCall.alloc`'s continuation is `(NullAt st st' → short) → G`, `NullAt` a return (RSP + 8, so no `pause`)
+     from malloc/calloc/realloc with RAX 0 or posix_memalign with EAX ≠ 0; `dtor.abort : LibAbort → short → stop`;
+     `ClaimsGo` is `∀ short`; `SitePrem.claimsRun` passes `fun _ ↦ d.stop` until DrainStop lands (then `d.stop`
+     takes `short`). Conversions (`claimGo_of_in/tls/allocGo`) hold for every `short`.
+   - `ClaimCallStep.lean`: `claimSteps_stepA` (a segment is a `StepA` run within a rely: instructions, memory calls;
+     `hleaf` (calloc as a leaf) and `honce` (`Once::call`) owed); `callBack_of`; `moves_tls`, `moves_malloc`,
+     `moves_dtor`: the call as a MOVE of the thread model from a view agreeing with the walk's state on `AllocRd`
+     ends at the thread's own state where `AllocCall`'s `back` applies (CallBack, NewBlock or null; EAX 0 or
+     LibAbort); `go_malloc` applies `back` with `short` asked only at a null answer. Named premises: `hnot` (no
+     library state in order owns a claim byte), `herr`/`hgot` (errno word, GOT), `hhole` (the view maps no hole byte),
+     `hsz` (a handed block: `n < 2^61`, from Handed's `n < 2^56` on rebuild2-secs, and `p + n < 2^64`, NO source
+     yet), `malloc ≠ posix_memalign` labels.
+   - `ClaimRun.lean`: `ClaimProgB` (ClaimProg for the blocks `bs`), `progB_step` (inside a segment), `progB_call`
+     (a call resets the run's state to the thread's own: `Rel` reflexive).
+   Findings that shape the rest:
+   - Lift's `StepAt` does NOT fit the allocator: its library case asks an end that takes no byte (for progress), and
+     `AllocCalls` gives no such end (its one sure end may be a success). So the claims' calls go through `Moves` (the
+     `moves_*` lemmas) and the invariant gives progress (no buffer names a library byte, so `gives` never blocks).
+   - A call's end must reset the sequential state to the thread's own (`progB_call`): a rely-related end loses the
+     new block's bytes (`NewBlock` asks them mapped, calloc/realloc their contents).
+   - `Gen.Claims.start` gives `Prog .. H` for EVERY `H`: so `Prog` can only ask `InWords bs ⊆ H` (not `=`).
+   - `ClaimsGo`'s `End` is the claim's RETURN to the trampoline; `Prog` must go on to `take` (the trampoline's return
+     and `drain`'s steps back to `take`): an `End → Eventually StepA .. Qtake` tail is owed (as the old `Qc`).
+   - The flag (short's cause in the invariant) is not in `InvW` yet: `Prog` must carry `∃ short, (short → fl) ∧
+     ClaimGo short ..` with `fl` a ghost of `InvW` set by a claimer's move with `NullAt` (or the dtor's LibAbort) and
+     kept; `Prog`'s arity has no room for `fl` today (add it to `Prog`'s arguments, or to `HStep`).
+   Next: `claims_of` over `ClaimProgB` (the old `claims_of` with `progB_step`/`progB_call` in `step`, the segment's
+   run from `claimSteps_stepA` with `Rel bs := Agree (Xc ∪ pv tb ∪ AllocRd bs)`), then glue for tls/dtor/free/
+   realloc/calloc/memalign as `go_malloc`, the PLT jump before `moves_tls`, the `End → take` tail, the flag, `hpost`.
+   Lane B (DRAIN-CAUSE, `DrainStop`): Main approved the ghost FLAG (`WinInst.claims` is fixed before the run, so a
+   run-defined `short` would make it depend on the run).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -171,4 +198,4 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 8,340 lines (held-bytes ghost landed); `Upto.lean` about 290, `ClaimRun.lean` about 140.
+`Inv/`: 8,710 lines (after step 2's first part); `ClaimCallStep.lean` about 260, `ClaimRun.lean` about 175.

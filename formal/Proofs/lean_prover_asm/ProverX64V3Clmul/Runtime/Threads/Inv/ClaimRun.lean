@@ -90,6 +90,35 @@ theorem prog_step {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
     show (⟨{ l.data with dmem := (A).view m es }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := (A).view m es }, l.pc⟩
     rw [hv, ← heq]
 
+variable (lib Call Spawn) in
+/-- **A claim's state over `ClaimGo`** (Open 4b): as `ClaimProg`, for the blocks `bs` the claim holds, the segment's
+run within `Rel bs` to its end `Q bs` (a call of `ClaimCall`, the claim's end or a stop). A call resets the run's
+state to the thread's own after the move (`progB_call`): the call's ends are stated of the state the thread reaches
+(`moves_malloc`, `moves_tls`, `moves_dtor`), not within a rely. -/
+def ClaimProgB (tb : BitVec 64) (F W Rd : List (BitVec 64 × Nat) → BitVec 64 → Prop)
+    (Rel : List (BitVec 64 × Nat) → DataMem → DataMem → Prop) (Lg : G → Prop)
+    (Q : List (BitVec 64 × Nat) → MachineState → Prop) (l : MachineState) (m : DataMem) : Prop :=
+  ∃ bs, ClaimProg lib Call Spawn tb (F bs) (W bs) (Rd bs) (Rel bs) Lg (Q bs) l m
+
+/-- **Inside a segment, a move keeps `ClaimProgB`** with the same blocks (`prog_step`). -/
+theorem progB_step {F W Rd : List (BitVec 64 × Nat) → BitVec 64 → Prop}
+    {Rel : List (BitVec 64 × Nat) → DataMem → DataMem → Prop} {Q : List (BitVec 64 × Nat) → MachineState → Prop}
+    {bs : List (BitVec 64 × Nat)} {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
+    (h : ClaimProg lib Call Spawn tb (F bs) (W bs) (Rd bs) (Rel bs) Lg (Q bs) l0 m)
+    (hnq : ∀ s, At (Rel bs) ⟨l0, tb, .run⟩ m s → ¬ Q bs s) (hLg : Lg g) (hmv : Moves A tb g (l0, m) g' (l, es)) :
+    ClaimProgB lib Call Spawn tb F W Rd Rel Lg Q l ((A).view m es) :=
+  ⟨bs, prog_step h hnq hLg hmv⟩
+
+/-- **At a segment's end, the call's move starts the next segment at the thread's own state**: `Rel` reflexive,
+the view after the move the thread's memory, and the next segment's run from there. -/
+theorem progB_call {F W Rd : List (BitVec 64 × Nat) → BitVec 64 → Prop}
+    {Rel : List (BitVec 64 × Nat) → DataMem → DataMem → Prop} {Q : List (BitVec 64 × Nat) → MachineState → Prop}
+    (hrefl : ∀ bs d, Rel bs d d) {l : MachineState} {m : DataMem} {es : List Ent} (hv : (A).view m es = l.data.dmem)
+    {bs' : List (BitVec 64 × Nat)}
+    (hgo : Eventually (StepA lib Call Spawn tb (F bs') (W bs') (Rd bs') (Rel bs') Lg) (Q bs') l) :
+    ClaimProgB lib Call Spawn tb F W Rd Rel Lg Q l ((A).view m es) :=
+  ⟨bs', l, ⟨by rw [hv], by rw [hv]; exact hrefl bs' _⟩, hgo⟩
+
 /-- **The claims' sequential facts from the claims' runs within a rely** (`Gen.Claims`, `Prog c tb k := ClaimProg ..
 (Qc c tb k)`, the run's end depending on the call `k`): for each claim `c` and claimer `tb` a rely `Rel c tb`,
 transitive and implied by agreement on the claim's bytes and the claimer's private bytes, and the run's data (`Fc`,
