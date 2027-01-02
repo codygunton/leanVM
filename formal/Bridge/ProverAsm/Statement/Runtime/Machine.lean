@@ -523,7 +523,7 @@ a stop that the claims may reach (`DrainStop`, which names `Host.refuses` for a 
 holds of the memory for some ghost state. (This memory is a view: it agrees with the real one on every byte that the runtime does not own; workers that did not join can still be
 inside the C library, LibraryView in `TCB-runtime.md`.)
 
-And `Post` holds the FIRST time after `o` that the wait is over (`Over`), if no claim stopped before: the machine goes on from no state with `Over`. So a state with `Over` and without `Post` is no way to a later end.
+And for a job whose stops all end the process: no run passes, after `o`, a state where the wait is over (`Over`) at which `Post` fails, unless a claim stopped before. So the FIRST state after `o` where the wait is over has the job's `Post`.
 
 The job's `Post` must hold for every real end, not only for the machine's: the claims' stacks and the counts are others (`EndMem`), and the pool's threads may have
 started late, slept or woken (`Late`). So a `Post` that states a byte of a worker's stack or record, of another worker's thread-local words, of the runtime's memory or
@@ -534,7 +534,7 @@ where a claim got a null answer and went on, and the stop names `Host.refuses`. 
 
 That the wait ENDS is assumed (**WaitEnds**, with FairWorkers above). If a claim has
 panicked, `drain` returns too and the site waits too, but it then raises the panic again (`std::panic::resume_unwind`, in all pinned
-sites): this run is among those that stop (`StopsOk`), and nothing is said of its memory. Of the memory before that, `drain`'s return included, nothing is said. -/
+sites): this run is among those that stop (`StopsOk`), and nothing is said of its memory. The clause on the first state does not speak of such a job. Of the memory before that, `drain`'s return included, nothing is said. -/
 def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
@@ -551,9 +551,9 @@ def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : N
       D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
         ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') X Inv fp) →
     Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨
-      st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o ∧
+      st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o ∧ ((∀ short st, stop short st → AbortStop st) →
       let Over := fun st : MachineState ↦ st.pc = out ∧ I st ∧ ∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem
-      step1 Host.exe o (Eventually (fun s P ↦ ¬ Over s ∧ step1 Host.exe s P) fun st ↦ DrainStop stop st ∨ Over st ∧ ∃ γ, Post γ st.data.dmem)
+      step1 Host.exe o (Eventually (fun s P ↦ ¬ Over s ∧ step1 Host.exe s P) fun st ↦ DrainStop stop st ∨ Over st ∧ ∃ γ, Post γ st.data.dmem))
 
 /-- **The pool's dispatch contract**, for every job: `DrainSpecMachine`. -/
 abbrev DrainSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop := DrainSpecMachine rt S cell off
