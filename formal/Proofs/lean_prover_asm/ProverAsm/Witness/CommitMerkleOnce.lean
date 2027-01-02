@@ -319,7 +319,7 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
         (inRegions_head hx)⟩
   · exact apart (regionsApart_of (transformVtables.map fun v ↦ (@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8))
       [(0x31000, 16)] (by decide +kernel))
-      ⟨(@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map_of_mem hv, hq⟩
+      ⟨(@addrOf labels v.1 + BitVec.ofNat 64 vtableCall, 8), List.mem_map.2 ⟨v, hv, rfl⟩, hq⟩
       (inRegions_head (show InRange 0x31000 16 q from hx))
   · have hq : InRange 0x36000 48 q := hq
     exact off_job (r := (0x36000, 48)) (regionsApart_of ownLay _ (by decide +kernel)) (mapped_inRange hres hq) hq
