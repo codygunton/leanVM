@@ -12,12 +12,12 @@ namespace Deployment.C9.Target
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 open ProverX64V3Clmul.KeccakGkr
 
-/-- **C9.07: `PolyEval::new`.** With `powers` and the library's contracts, the constructor returns the tables of the point `s` (`PolyEvalPost`), or stops at a failed allocation. That `s` is the sampled challenge, and the later
+/-- **C9.07: `PolyEval::new`.** With `powers` and the library's contracts, the constructor returns the tables of the point `s` (`PolyEvalPost`), or stops at a failed allocation (`AllocAbort`), not at an overflow or a panic. That `s` is the sampled challenge, and the later
 use of the tables, are C9.13. -/
 def PolyEvalSetup [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ k kp σ s, Placed PolyEvalNew.code k → Placed ProverX64V3Clmul.Field.FieldPowers.code kp →
     MallocSpec rt S → MemsetSpec rt S → MemmoveSpec rt S → FreeSpec rt S →
-    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! PolyEvalNew.entryLabel)
+    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! PolyEvalNew.entryLabel)
     (PolyEval.PolyEvalPre rt S σ s) (PolyEval.PolyEvalPost rt S σ s)
 
 theorem PolyEvalSetup_holds [Host] {rt S} : PolyEvalSetup rt S :=

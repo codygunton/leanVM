@@ -182,6 +182,7 @@ theorem SlotTasks.Ok.use (ok : J.Ok T n B e) : SlotUse T n B J.K (fun _ ↦ J.R)
     have htn : t < n := by have := hc.2.1; omega
     exact ok.new t htn d d' (h.2 t ht) fun q hq ↦ hd q (.inl ⟨.inr (.inr ⟨t, ht, hq⟩), (ok.own t htn q hq).2.1 _ hc.2.2⟩)⟩
   blocks w d d' _ := (ok.noBlock w d').trans (ok.noBlock w d).symm
+  stay := Slots.stays fun w d d' _ ↦ (ok.noBlock w d').trans (ok.noBlock w d).symm
   keep w ks d d' h hd := ok.keep w ks d d' h fun q hq ↦ hd q (.inl hq)
   init w hw := ⟨ok.noBlock w e, ok.init w hw⟩
 

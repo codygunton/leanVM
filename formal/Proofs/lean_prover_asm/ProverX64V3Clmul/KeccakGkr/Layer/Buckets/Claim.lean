@@ -289,7 +289,7 @@ theorem partRuns : PartRuns := by
   have hlt : (reg m .rsi).toNat < (reg m .rdx).toNat := by rw [p2, p3]; exact hc.1
   have hMid : ∀ bs d, (∀ q, (partSlot E M).slots.Wr ((partSlot E M).Wr fun _ _ ↦ False) m c q → d.get? q = m.dmem.get? q) →
       SlotMid (partSlot E M).slots c.worker ((partSlot E M).slots.H c.worker m.dmem) bs d := fun bs d hd ↦ by
-    have : (partSlot E M).slots.H c.worker d = (partSlot E M).slots.H c.worker m.dmem := h.ok.use.blocks _ _ _ fun q hq ↦ hd q (.inl (.inl hq))
+    have : (partSlot E M).slots.H c.worker d = (partSlot E M).slots.H c.worker m.dmem := h.ok.use.blocks _ _ _ fun q hq ↦ hd q (hq.imp_left .inl)
     exact ⟨fun b hb ↦ by rw [this]; exact hb, fun b hb ↦ .inl (by rwa [this] at hb)⟩
   -- the job's ranges at the claim's entry
   have jin : ∀ d : DataMem, (∀ q, PartRd E M q → d.get? q = m.dmem.get? q) → Jin rt S S' E M (RdNum True tb (PartRd E M)) e d := fun d hd ↦ ⟨h, fun _ hq ↦ .inl hq, fun q hq ↦ (hd q hq).trans (eqR q hq)⟩
