@@ -37,9 +37,6 @@ def prodArgs (c : Call) (V : Lev) (s : BusState) (sp : Sponge) (O : Nat → BitV
   bufs := fun t ↦ ⟨(V 0 t, capT c s 0 t), (V 1 t, capT c s 1 t), (V 2 t, capT c s 2 t), O t⟩
   ps := { c.a.ps with sponge := sp }
 
-/-- **The clause that the state does not give**: each worker's scratch is off the callee's stack, also the address of an empty line, of which the runtime's contracts say nothing. -/
-def LinesOff [Kraken.Labels] (c : Call) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop := ∀ r ∈ Scratches.regions { c.sc with lines := lines } c.T, OffStack m (c.S - 2464) r.1 r.2
-
 end
 
 public section
@@ -102,7 +99,7 @@ section
 variable [Host] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {ts : BitVec 64 × Nat} {s : BusState} {sp : Sponge} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {O : Nat → BitVec 64 × Nat} {s0 st : MachineState} {k Sr : Nat} {m0 : MachineData}
 
 /-- **The callee's entry, from the state behind the last side.** -/
-theorem atProducts_of (hE : AtEntry c) (hS : 2464 ≤ c.S) (hroots : HonestRoots) {σ0 : RtState} (h : Tr c F B V G ts s sp O 3 [] σ0 lines m0) (ha : AtEnter k c F V s O lines σ' m0 st) (hOff : LinesOff c lines st.data) :
+theorem atProducts_of (hE : AtEntry c) (hS : 2464 ≤ c.S) (hroots : HonestRoots) {σ0 : RtState} (h : Tr c F B V G ts s sp O 3 [] σ0 lines m0) (ha : AtEnter k c F V s O lines σ' m0 st) :
     AtProducts k c F (prodArgs c V s sp O) s sp σ' lines st := by
   obtain ⟨hpc, hback, hb, hst, hcp, r1, r2, r3⟩ := ha
   have hh := hE.call.honest
@@ -162,7 +159,7 @@ theorem atProducts_of (hE : AtEntry c) (hS : 2464 ≤ c.S) (hroots : HonestRoots
     wordsP := h.base.wordsP.keep hst rfl
     sides := h.base.sides.keep hst rfl (hF _ (List.mem_cons_of_mem _ (List.mem_append_left _ List.mem_cons_self))) (hF _ List.mem_cons_self)
     nPub := hst.fw h.blocks.nPub rfl (by omega)
-    call := products_call hE hb' hS rfl hsent hsub hnd r1 r2 r3 hlv (by rw [show (prodArgs c V s sp O).leaves 0 = leavesM c.a s 0 from rfl, hv0]; exact hlenD.symm) (hroots _ _ hh _ _ hw16) (fun t ↦ ones_le hh t) hOff
+    call := products_call hE hb' hS rfl hsent hsub hnd r1 r2 r3 hlv (by rw [show (prodArgs c V s sp O).leaves 0 = leavesM c.a s 0 from rfl, hv0]; exact hlenD.symm) (hroots _ _ hh _ _ hw16) (fun t ↦ ones_le hh t)
     depth := ⟨rfl, busDepth_pos _⟩
     leaves := rfl
     ps := rfl
@@ -174,10 +171,10 @@ theorem atProducts_of (hE : AtEntry c) (hS : 2464 ≤ c.S) (hroots : HonestRoots
 theorem range_sorts {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) : RangeSorts c.rt (S0 + 15296) := fun _ hx σ ↦
   (ProverAsm.Bus.X64.Sort.IpnRange.ipnsort_few ⟨placed_at hB (d := 0) (i := 9) rfl rfl, placed_at hB (d := 0) (i := 13) rfl rfl, placed_at hB (d := 0) (i := 11) rfl rfl, placed_at hB (d := 0) (i := 12) rfl rfl, placed_at hB (d := 0) (i := 10) rfl rfl⟩ (by omega) c.rt hx σ).spec
 
-/-- **From the serial pass to the product trees' call** (3089 to 3466): the run comes to `prove_products_with` with the three trees of the specification's leaves, or an allocation was refused. That the state is `AtProducts` needs `LinesOff` there, the one clause of `ProductsPre` that is open. -/
+/-- **From the serial pass to the product trees' call** (3089 to 3466): the run comes to `prove_products_with` with the three trees of the specification's leaves, or an allocation was refused. -/
 theorem leaves_products {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed code k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (hroots : HonestRoots)
     (hpc : st.pc = Host.addrOf (k + 3089)) (h : AtLeaves c F B V G ts s sp σ' lines st.data) (hr : Reaches s0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ BalanceRefused k s0 st' ∨ ∃ O σ'', (LinesOff c lines st'.data → AtProducts k c F (prodArgs c V s sp O) s sp σ'' lines st') ∧ Reaches s0 st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ BalanceRefused k s0 st' ∨ ∃ O σ'', AtProducts k c F (prodArgs c V s sp O) s sp σ'' lines st' ∧ Reaches s0 st') st := by
   have hS1 : S0 + 73728 ≤ c.S := hS
   obtain ⟨_, hpr⟩ := placed_at hB (d := 10) (i := 47) rfl rfl
   obtain ⟨_, hpg⟩ := placed_at hB (d := 10) (i := 13) rfl rfl

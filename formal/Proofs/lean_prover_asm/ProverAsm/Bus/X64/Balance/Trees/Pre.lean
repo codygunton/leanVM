@@ -144,11 +144,11 @@ theorem lent_of (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c
   · exact hnd.imp_of_mem fun {x y} hx hy hne ↦ ap (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hy))) fun q hq hq' ↦
       hne (own_eq h (ho x hx) (ho y hy) hq hq')
 
-/-- **The entry of `prove_products_with`**, from the body's state at the call. `hOff` is the one clause that the state does not give: a worker's empty line has an address of which nothing is known. -/
+/-- **The entry of `prove_products_with`**, from the body's state at the call. -/
 theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c.S) {g : ProductsArgs} (hps : g.ps = { c.a.ps with sponge := sp }) (hsent : Sent c c.a.ps.heap.proof sp [] σ' m) (ho : ∀ x ∈ c.a.ps.heap.blocks ++ g.taken, x ∈ own)
     (hnd : (c.a.ps.heap.blocks ++ g.taken).Nodup) (hdi : reg m .rdi = bf c.m0 1392) (hsi : reg m .rsi = bf c.m0 272) (hdx : reg m .rdx = balancePs c.m0)
     (hlv : ∀ t : Fin 3, LeavesAt m.dmem (off (bf c.m0 272) (leavesBytes * t.val)) (g.bufs t) (g.leaves t) ∧ LeavesOf (g.P t) g.D (g.leaves t)) (hD : g.D = LeanVM.log2Ceil (g.leaves 0).values.length) (hroot : rootOf g.D (g.P 1) = rootOf g.D (g.P 0))
-    (hruns : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D) (hOff : ∀ r ∈ Scratches.regions { c.sc with lines := lines } c.T, OffStack m (c.S - 2464) r.1 r.2) :
+    (hruns : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D) :
     ProductsCall c.rt (c.S - 2464) σ' c.T c.pool c.wp c.tb c.cell { c.sc with lines := lines } g m := by
   have H := hE.home
   have h := b.call
@@ -206,7 +206,7 @@ theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464
     exact this
   have sh := hL.sharedApart H h h48 hf hSr R
   refine ⟨⟨h.df, ?_, h.rtPre H hf hSr, h.ready, ?_, ?_, fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ hx)), hD, psNow, ⟨(R.sub fun _ ↦ inTb).tablesAt H h hf hSr fun t ht ↦ htab0.1 t (List.mem_append_right _ ht), ?_⟩,
-    (J.sub fun _ hr ↦ List.mem_append_right _ hr).vtablesAt H h fun v hv ↦ hvt0 v (mem_vts hv), ?_, ?_, ?_, ?_, hOff, ?_, hti.1, hti.2.2, by rw [etb]; exact h.inTask, J.tlsIndexAt H h mwk htw0, J.rodataSafe H h, ?_, ?_, ?_⟩, etb, hroot, hE.call.threads, by rw [hps]; exact hE.call.proof,
+    (J.sub fun _ hr ↦ List.mem_append_right _ hr).vtablesAt H h fun v hv ↦ hvt0 v (mem_vts hv), ?_, ?_, ?_, ?_, fun _ hq ↦ h.scr_stack H hf hSr hq, ?_, hti.1, hti.2.2, by rw [etb]; exact h.inTask, J.tlsIndexAt H h mwk htw0, J.rodataSafe H h, ?_, ?_, ?_⟩, etb, hroot, hE.call.threads, by rw [hps]; exact hE.call.proof,
     fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩
   · rw [h.rsp, H.sub (by omega)]
     have := H.align
