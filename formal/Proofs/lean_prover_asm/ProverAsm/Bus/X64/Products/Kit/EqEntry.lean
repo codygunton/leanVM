@@ -139,6 +139,7 @@ theorem eq_table_abort {S0 Sw off : Nat} (hB : BusCalls rt S0 Sw tb cell off) (h
     exact .of_raw at_.1 at_.2
   | sub mem => exact absurd mem List.not_mem_nil
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
 end
 

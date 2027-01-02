@@ -30,6 +30,7 @@ def slotB (E : PartEnv) (M : PartModel) (T : Nat) (d : DataMem) : List Region :=
 /-- **At `741`**, the jobs done by the claims `cs`: the run with the slots' blocks; what `603` has but the word at `80`, which the site takes; each worker's slot empty or with the sums of its claims' tasks, in their order. -/
 structure At741 [Host] (k : Nat) (c : LCall) (P d : Nat) (V : WitLayer.WitV) (rounds wt ob sb q : BitVec 64) (lines : Nat → BitVec 64 × Nat) (σc : RtState) (cs : List Claim) (st : MachineState) : Prop where
   at_ : AtL k c lines (slotB (partE c rounds wt ob sb q) (partM c P d V) c.X.T st.data.dmem ++ ((q, 128 * c.X.T) :: blG c P rounds wt ob sb)) c.sp c.pf c.h.proof σc 741 st
+  it : FWs c st.data.dmem [(40, c.X.it)]
   words : FWs c st.data.dmem (Wsl c c.X.T q ++ (Wjob c c.X.T ob sb ++ (W471 c P rounds wt ob).drop 1))
   data : JobData c P d rounds wt ob sb st.data.dmem
   tiles : Tiles c.X.T 0 (c.tk P) cs
@@ -103,7 +104,7 @@ theorem PartEnd.cut (he : LEntry c) (N : Nums c P pd) (J : JobFile c) (H : At603
   have hq272 : BitVec.ofNat 64 (wordOf st.data.dmem (c.l + BitVec.ofNat 64 272) 8) = q := by
     rw [(H.words (272, q) (by simp [Wsl])).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hLS : ∀ x, LineB c lines x → c.X.Shared lines st.data.dmem x := fun x hx ↦ Disp.shared_iff.mpr (.inr hx)
-  refine ⟨⟨⟨E.site.rsp, E.rbp.trans H.at_.rbp, E.site.df, saved_keep' he hr H.at_.saved K fun x hx ↦ .inl fun hs ↦ ?_, R⟩, E.pc⟩, FWs.keep (ws := Wsl c c.X.T q ++ (Wjob c c.X.T ob sb ++ (W471 c P rounds wt ob).drop 1)) (fun p hp ↦ H.words p ?_) K (offW_of (by rfl)), H.data.same fun b hb x hx ↦ (K.keep x ?_).1, ?_, hS.after, E.r12.trans hq272, E.r14.trans H.r14⟩
+  refine ⟨⟨⟨E.site.rsp, E.rbp.trans H.at_.rbp, E.site.df, saved_keep' he hr H.at_.saved K fun x hx ↦ .inl fun hs ↦ ?_, R⟩, E.pc⟩, fun p hp ↦ by obtain rfl := List.mem_singleton.mp hp; exact E.it, FWs.keep (ws := Wsl c c.X.T q ++ (Wjob c c.X.T ob sb ++ (W471 c P rounds wt ob).drop 1)) (fun p hp ↦ H.words p ?_) K (offW_of (by rfl)), H.data.same fun b hb x hx ↦ (K.keep x ?_).1, ?_, hS.after, E.r12.trans hq272, E.r14.trans H.r14⟩
   · rcases hx with hx | hx | hx
     · exact hr.stackX x (.inl hs) (hLS x hx)
     · exact hr.stackX x (.inl hs) (.inl hx)

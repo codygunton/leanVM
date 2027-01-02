@@ -57,6 +57,8 @@ theorem block_cap {v : VecHdr} {n : Nat} (h0 : 0 < n) (h : n ≤ v.cap.toNat) : 
 theorem PList.keep {d d' : DataMem} {v : VecHdr} {n : Nat} {src : List Nat} (h : PList d v n src) (hs : OwnSame (v.block 16) d d') : PList d' v n src :=
   ⟨h.room, h.top, fun j hj ↦ word_block (b := (v.ptr, 16 * v.cap.toNat)) (fun q hq ↦ hs _ (by rw [block_cap (Nat.lt_of_le_of_lt (Nat.zero_le j) hj) h.room]; exact List.mem_singleton_self _) q hq) (by have := h.room; simp only; omega) (h.vals j hj)⟩
 
+theorem word_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := h.2 ▸ ProverAsm.Runtime.wordOf_lt_pow d a 8
+
 /-- A word whose bytes are at another address. -/
 theorem word_move {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt d a n v) (hk : ∀ i < n, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : WordAt d' a' n v := by
   refine ⟨fun i hi ↦ (congrArg Option.isSome (hk i hi)).trans (h.1 i hi), ?_⟩
@@ -133,7 +135,7 @@ theorem tables_six : tablesRs.length = 6 := by decide +kernel
 abbrev hdrs : List Nat := [1264, 1272, 1712, 1720, 320, 328]
 
 /-- **The loop after code that wrote the ranges `L` of the frame**, none of the lists' headers, and no byte of a block. -/
-theorem Loop.keep (h : Lp f σ' own vP vQ vC nP nQ nZ tp tc ss t ws st) (N : Now f' (loopXs vP vQ vC tp tc ss t) σ'' own'' st') (hf : FrSame m0 L st.data.dmem st'.data.dmem) (hs : OwnSame (loopXs vP vQ vC tp tc ss t) st.data.dmem st'.data.dmem)
+theorem Loop.keep (h : Lp f σ' own vP vQ vC nP nQ nZ tp tc ss t ws st) (N : Now f' (loopXs vP vQ vC tp tc ss t) σ'' own'' st') (hf : FrSame m0 L st.data.dmem st'.data.dmem) (hs : OwnSame (loopXs vP vQ vC tp tc ss t ++ own0) st.data.dmem st'.data.dmem)
     (hw : ∀ p ∈ ws', p ∈ ws) (hc : ((hdrs ++ ws'.map (·.1)).all fun o ↦ clear L o 8 && Nat.ble (o + 8) 2888) = true) : Lp f' σ'' own'' vP vQ vC nP nQ nZ tp tc ss t ws' st' := by
   rw [List.all_append, Bool.and_eq_true] at hc
   obtain ⟨c1, c2⟩ := hc
@@ -141,7 +143,7 @@ theorem Loop.keep (h : Lp f σ' own vP vQ vC nP nQ nZ tp tc ss t ws st) (N : Now
     have := List.all_eq_true.mp c1 o ho
     rw [Bool.and_eq_true, Nat.ble_eq] at this
     exact hf.word this.1 this.2 hv
-  have m : ∀ {Ys : List (BitVec 64 × Nat)}, (∀ b ∈ Ys, b ∈ loopXs vP vQ vC tp tc ss t) → OwnSame Ys st.data.dmem st'.data.dmem := fun hY b hb ↦ hs b (hY b hb)
+  have m : ∀ {Ys : List (BitVec 64 × Nat)}, (∀ b ∈ Ys, b ∈ loopXs vP vQ vC tp tc ss t) → OwnSame Ys st.data.dmem st'.data.dmem := fun hY b hb ↦ hs b (List.mem_append_left _ (hY b hb))
   refine ⟨N, h.six, h.P.keep (m fun b hb ↦ ?_), h.Q.keep (m fun b hb ↦ ?_), h.C.keep (m fun b hb ↦ ?_), ⟨w _ (by simp) h.hP.1, w _ (by simp) h.hP.2⟩, ⟨w _ (by simp) h.hQ.1, w _ (by simp) h.hQ.2⟩, ⟨w _ (by simp) h.hC.1, w _ (by simp) h.hC.2⟩,
     (h.ws.sub hw).keep hf c2, h.tabs.keep (z := 104 * tc) (by have := h.six.2; omega) tables_six (fun q hq ↦ hs (tp, 104 * tc) (by simp [loopXs]) q hq) (m fun b hb ↦ ?_)⟩ <;> simp [hb, loopXs]
 

@@ -330,6 +330,38 @@ theorem Proc.apart : ApartKept sC (mxC (dxC G C W)) (held σ) 2 pE wE tbP cellW 
       omega
 
 omit [Host] [End] P in
+/-- A byte of the image is none of the runtime's at the entry, in no live block and in no object of the call. -/
+theorem off_run {q : BitVec 64} (h : q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x40000000)) : OffRun (held σL) sC 0 (fun _ ↦ False) 0 0 (mxC d) q := by
+  refine ⟨fun ho ↦ ho.elim (fun ho ↦ by have := ownK ho; omega) fun ho ↦ by have := ho.1; omega, fun b hb hx ↦ by have := ProverAsm.Witness.WriterStart.live_at hb hx; omega, ?_⟩
+  rintro (hx | hx | hx | hx)
+  · exact hx
+  · have hx : InRange (BitVec.ofNat 64 0x100000) 32 q := hx
+    have := ProverAsm.Runtime.LibcWitness.rgN hx (by decide)
+    omega
+  · exact absurd hx (Nat.not_lt_zero _)
+  · have := stk hx
+    omega
+
+/-- **The linked file's image at the entry.** -/
+theorem Proc.callImage : CallImage proveImageAll (held σL) tbP (C scratchDtpoffLabel) sC 0 (fun _ ↦ False) 0 0 (mxC (dxC G C W)) where
+  link := link_ok P.hF
+  file := P.entry.file
+  loader := (loaded P.hF).loader.of_same fun _ hr _ hq ↦ (P.entry.fixSame hr hq).trans ((dT_fixed P.hF hr hq).trans (dC_fixed P.hF hr hq))
+  held := {
+    held := fun r hr ↦ ⟨fun i hi ↦ P.entry.some (by have := image_where P.hF hr (ProverAsm.Runtime.inRange_add hi); omega), fun q hq ↦ off_run (by have := image_where P.hF hr hq; omega)⟩
+    cells := fun r hr ↦ by
+      obtain ⟨A, e, h1, h2⟩ := cell_at P.hF hr
+      have key : ∀ q, InRange r.1 r.2 q → 0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0 := fun q hq ↦ by
+        rw [e] at hq
+        have := ProverAsm.Runtime.LibcWitness.rgN hq (by omega)
+        omega
+      exact ⟨fun i hi ↦ P.entry.some (by have := key _ (ProverAsm.Runtime.inRange_add hi); omega), fun q hq ↦ off_run (by have := key q hq; omega)⟩
+    cellsNoWrap := (EntryProve.held_apart P.hF).cellsNoWrap
+    cellsGot := (EntryProve.held_apart P.hF).cellsGot
+    cellsOff := (EntryProve.held_apart P.hF).cellsOff
+    cellsApart := (EntryProve.held_apart P.hF).cellsApart }
+
+omit [Host] [End] P in
 /-- Each byte that the code may change is one of `ExecWrites`. -/
 theorem lines_none {i : Nat} {p : BitVec 64} : ¬ InRange (lineBlock ((scW C).lines i)).1 (lineBlock ((scW C).lines i)).2 p := WarmProve.no_line (i := i)
 
