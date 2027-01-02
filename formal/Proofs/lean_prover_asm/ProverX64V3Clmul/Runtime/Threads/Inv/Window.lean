@@ -34,9 +34,9 @@ ask of the steps (`atom`, `Lg`, `libf`, `lg0`); at each state of the invariant, 
 steps, ends the process or is thread 0 at `out` (`safe`), a woken one returns from its futex wait (`woke`), thread 0
 at the place `out` is at the phase `out` (`outPh`), and there, with every claim's `Post`, in `I`, the wait over, `Post`
 of its view (`atOut`); and no thread at a phase stands at a place of `A` (`avoid`). After `out` (`After.lean`): a
-state of `Lg` is in order and owns no byte of `IdleW L` (`lgIdle`); a free worker's move from a state in order that
-owns none keeps that (`keepIdle`: the allocator keeps live blocks, `AllocCalls`, and the pool's blocks are live), and
-its steps off the library there touch no byte the library owns (`freeOff`); no byte a free worker may write is one of
+state of `Lg` is in order and owns no byte of `IdleW L` (`lgIdle`; a free worker's move keeps that and the array's
+pointer and length off the library by `X64Inst.held`'s `lo`); a free worker's steps off the library there touch no
+byte the library owns (`freeOff`); no byte a free worker may write is one of
 the read-only words only the threads' code reads, and none of those is the entry word's (`ro`); the moves keep the
 live blocks `Bk` (the allocator's, `AllocCalls`' `B`) but those the claimer holds (`live`, for
 `Gen.others_keep_live`). A worker still in its start (the site's start predicate `St`, `start_move`'s prefix) is
@@ -81,14 +81,6 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
   libf : LibFacts lib Call C Prog Lg
   lg0 : Lg S0.lib
   lgIdle : ∀ g, Lg g → Call.ok g ∧ NoOwn Call (IdleW L) g
-  keepIdle : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
-    (p : Gen.Ph), C.ph s = some p → p.free → Call.ok g → NoOwn Call (IdleW L) g → Moves A tb g (s, m) g' (l, es) →
-    NoOwn Call (IdleW L) g'
-  /-- A free worker's move gives the library none of the array's pointer and length. -/
-  keepArr : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
-    (p : Gen.Ph), C.ph s = some p → p.free → Call.ok g →
-    NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g → Moves A tb g (s, m) g' (l, es) →
-    NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g'
   /-- A free worker's step off the library, at a view agreeing with its state (`SmAg`) and with the read-only
   values (`RoAg`), the library in order owning no byte of `IdleW L` nor the array's pointer and length, touches no
   byte the library owns. -/
