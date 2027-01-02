@@ -79,10 +79,10 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
   · exact .inr ⟨h0, RtNow.alloc he hrt hk hal.1 hH hlive (ht _ _)⟩
 
 /-- **`BitFold::new`'s run and its named stops**: a panic for a row that is not of one of the lengths `chunkCounts`, or one of the two `malloc`s that
-failed (`nullCalls`). -/
-theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
+failed (`nullCalls`).-/
+theorem new_ends_out (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
     {ws : List E} {m0 : MachineData} (hpre : NewPre rt S σ ws m0) : Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ ws m0 st.data) ∨
+      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewOut rt S σ ws m0 st.data) ∨
       (AtStop st ∧ ¬ (ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)) ∨ ClaimNull (nullCalls k) st) ⟨m0, Kraken.label! newLabel⟩ := by
   let c : Call := ⟨True, fun _ _ ↦ True, rt, S, σ, ws, m0⟩
   have he : Entry c := Entry.of hpre
@@ -117,7 +117,14 @@ theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpe
   refine Eventually.bind (X64.Conf.fix_run (tabDone_call hp he hI hA3) hd3) fun st4 ⟨⟨σ', hM4, hB4⟩, _⟩ ↦ ?_
   refine Eventually.bind (hM4.run he trivial (fun _ _ ↦ trivial) hmal) fun st5 h5 ↦ ?_
   obtain ⟨g5, hA5⟩ := hB4 _ st5 h5 (key h5).2
-  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp (fun h ↦ h.post trivial) .inr
+  exact (X64.Conf.fix_run (nibs_run hp he hI hA5) (key h5).1).monoR fun st h ↦ h.1.imp (fun h ↦ h.out trivial) .inr
+
+/-- The same with the shorter result. -/
+theorem new_ends (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hcpy : MemcpySpec rt S) {σ : RtState}
+    {ws : List E} {m0 : MachineData} (hpre : NewPre rt S σ ws m0) : Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NewPost rt S σ ws m0 st.data) ∨
+      (AtStop st ∧ ¬ (ws.length = 8 * (ws.length / 8) ∧ ws.length / 8 ∈ chunkCounts)) ∨ ClaimNull (nullCalls k) st) ⟨m0, Kraken.label! newLabel⟩ :=
+  (new_ends_out hp hmal hset hcpy hpre).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩
 
 /-- **`BitFold::new` meets its contract**, the runtime's `malloc`, `memset` and `memcpy` meeting theirs. -/
 theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpec rt S)
