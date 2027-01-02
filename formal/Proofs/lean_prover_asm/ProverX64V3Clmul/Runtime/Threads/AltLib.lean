@@ -277,14 +277,16 @@ alone, and a real post, stripped, is one of them (`freePost_strip`). -/
 
 section Counter
 
-/-- **The counter runtime**: a memory whose counter at `τ` reads `i < M` admits the state `gs i` only, with the thread
-law of the named workers (their `CURRENT` words among the fake bytes when the workers' blocks are fake). -/
-def rtC (B : Nat) (cur τ : BitVec 64) (gs : Nat → RtState) (M : Nat)
-    (hτ : ∀ i q, InRange τ 8 q → (gs i).own q) : Runtime where
+/-- **The counter runtime**: a memory whose counter, the `L` bytes at `τ`, reads `i < M` admits the state `gs i` only,
+with the thread law of the named workers (their `CURRENT` words among the fake bytes when the workers' blocks are fake).
+The width is chosen per prefix: a prefix of `k` steps makes at most `k` library calls, so `L` bytes with `k < 256 ^ L`
+count them all, and no bound on the run is needed. -/
+def rtC (B L : Nat) (cur τ : BitVec 64) (gs : Nat → RtState) (M : Nat)
+    (hτ : ∀ i q, InRange τ L q → (gs i).own q) : Runtime where
   budget := B
   current := cur
   pre _ := True
-  Inv σ d := ∃ i < M, WordAt d τ 8 i ∧ σ = gs i ∧ ∀ j, 0 < j → σ.tls j ≠ 0 → ThreadRec cur σ d j
+  Inv σ d := ∃ i < M, WordAt d τ L i ∧ σ = gs i ∧ ∀ j, 0 < j → σ.tls j ≠ 0 → ThreadRec cur σ d j
   inv_frame σ d d' h hs := by
     obtain ⟨i, hi, hw, he, hr⟩ := h
     subst he
@@ -301,8 +303,8 @@ def rtC (B : Nat) (cur τ : BitVec 64) (gs : Nat → RtState) (M : Nat)
 
 /-- **The pin**: at a memory whose counter reads `i`, the counter runtime admits `gs i` and no other state. So each
 contract, stated for every admitted state, is asked at call `i` of `gs i` alone. -/
-theorem rtC_pin {B : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {σ : RtState} {d : DataMem} {i : Nat}
-    (h : (rtC B cur τ gs M hτ).Inv σ d) (hw : WordAt d τ 8 i) : σ = gs i := by
+theorem rtC_pin {B L : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {σ : RtState} {d : DataMem} {i : Nat}
+    (h : (rtC B L cur τ gs M hτ).Inv σ d) (hw : WordAt d τ L i) : σ = gs i := by
   obtain ⟨j, -, hj, he, -⟩ := h
   rw [he, show j = i from hj.2.symm.trans hw.2]
 
@@ -356,14 +358,14 @@ real runtime from `σr` to `σr'`, the stripped memories, the state `gs i` at th
 next state `gs (i + 1)` with the same own bytes `O` and the same threads, its live blocks in place after the call
 (`hla'`) and off the slots, and the counter runtime's invariant after the call, the stripped call takes the counter
 runtime from `gs i` to `gs (i + 1)`. -/
-theorem rtPostRel_strip' {B : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
+theorem rtPostRel_strip' {B L : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     (hR : RtPostRel rt S σr σr' G G m m') (hs : Strip σr W O m.dmem a)
     (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q) (hown : ∀ j, (gs j).own = O)
     (hgot : GotSlots (gs i) a) (hgs : GotOffStack m S) (hla' : LiveApart (gs (i + 1)) a')
     (hgl' : ∀ b ∈ (gs (i + 1)).live, GotApart b.1 b.2)
     (hgG : ∀ l ∈ runtimeSyms, ∀ k < 8, ¬ G (gotAddr l + BitVec.ofNat 64 k))
-    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B cur τ gs M hτ).Inv (gs (i + 1)) a') :
-    RtPostRel (rtC B cur τ gs M hτ) S (gs i) (gs (i + 1)) G G { m with dmem := a } { m' with dmem := a' } := by
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    RtPostRel (rtC B L cur τ gs M hτ) S (gs i) (gs (i + 1)) G G { m with dmem := a } { m' with dmem := a' } := by
   have hO : ∀ q, O q = (gs i).own q := fun q ↦ by rw [hown]
   obtain ⟨hgw, -, hgp⟩ := hgot
   refine ⟨⟨hR.1.1, fun q hq hm ↦ ?_⟩, hinv, hla', fun q hq ↦ ?_, fun q hq ↦ .inl (by rw [hown] at hq ⊢; exact hq),
@@ -401,15 +403,15 @@ theorem liveApart_strip {σ σn : RtState} (hR : RtPostRel rt S σr σr' G G m m
   exact strip_kept hR (fun _ h ↦ h) hs hs' hWW hOk (hmap k hk) (hfar b hb k hk)
 
 /-- `rtPostRel_strip'` for a call that keeps a sublist of the live blocks, away from what it writes or releases. -/
-theorem rtPostRel_strip {B : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
+theorem rtPostRel_strip {B L : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     (hR : RtPostRel rt S σr σr' G G m m') (hs : Strip σr W O m.dmem a)
     (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q) (hown : ∀ j, (gs j).own = O)
     (hla : LiveApart (gs i) a) (hgot : GotSlots (gs i) a) (hgs : GotOffStack m S)
     (hsub : (gs (i + 1)).live.Sublist (gs i).live)
     (hfar : ∀ b ∈ (gs (i + 1)).live, ∀ k < b.2, ¬ G (b.1 + BitVec.ofNat 64 k))
     (hgG : ∀ l ∈ runtimeSyms, ∀ k < 8, ¬ G (gotAddr l + BitVec.ofNat 64 k))
-    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B cur τ gs M hτ).Inv (gs (i + 1)) a') :
-    RtPostRel (rtC B cur τ gs M hτ) S (gs i) (gs (i + 1)) G G { m with dmem := a } { m' with dmem := a' } :=
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    RtPostRel (rtC B L cur τ gs M hτ) S (gs i) (gs (i + 1)) G G { m with dmem := a } { m' with dmem := a' } :=
   rtPostRel_strip' hR hs hs' hWW hown hgot hgs (liveApart_strip hR hs hs' hWW (hown i) (hown (i + 1)) hla hsub hfar)
     (fun b hb ↦ hgot.2.1 b (hsub.subset hb)) hgG hth hinv
 
@@ -461,18 +463,18 @@ the real runtime from `σr` to `σr'` as `Allocated` says; the memories are stri
 above `2 ^ 56`, where the real process maps nothing (`hlow`), and off the hole; the bytes `W` that others write are
 mapped program bytes at the call; the next state adds the block, or keeps the blocks on a failure. Then the stripped
 call is an allocation at the counter runtime for `gs i`. -/
-theorem allocated_strip {B n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
+theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     {align : BitVec 64 → Prop} {why : Prop}
     (hreal : Allocated rt S σr σr' m m' (reg m' .rax) n align why)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
     (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat) (hlow : ∀ q, (m'.dmem.get? q).isSome → q.toNat < 2 ^ 56)
     (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ False)
     (hnW : reg m' .rax ≠ 0 → ∀ j < n, ¬ W' (reg m' .rax + BitVec.ofNat 64 j)) (hown : ∀ j, (gs j).own = O)
-    (hpre : RtPre (rtC B cur τ gs M hτ) S (gs i) { m with dmem := a })
+    (hpre : RtPre (rtC B L cur τ gs M hτ) S (gs i) { m with dmem := a })
     (hlive0 : reg m' .rax = 0 → (gs (i + 1)).live = (gs i).live)
     (hlive : reg m' .rax ≠ 0 → (gs (i + 1)).live = (reg m' .rax, n) :: (gs i).live)
-    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B cur τ gs M hτ).Inv (gs (i + 1)) a') :
-    Allocated (rtC B cur τ gs M hτ) S (gs i) (gs (i + 1)) { m with dmem := a } { m' with dmem := a' } (reg m' .rax) n
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    Allocated (rtC B L cur τ gs M hτ) S (gs i) (gs (i + 1)) { m with dmem := a } { m' with dmem := a' } (reg m' .rax) n
       align why := by
   obtain ⟨-, -, hla, -, hgot, hgs⟩ := hpre
   obtain ⟨hR, hc, hk⟩ := hreal
@@ -570,17 +572,17 @@ theorem not_inRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k 
 the real runtime from `σr` to `σr'` as `FreePost` says; the memories are stripped from the real ones with the other
 library's bytes `O` off the hole; the next state drops the block. Then the stripped call is `free`'s post at the counter
 runtime for `gs i`, the ONE state the counter admits, whatever the real runtime's other bytes. -/
-theorem freePost_strip {B n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
+theorem freePost_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     (hreal : ((reg m .rdi = 0 ∧ RtPost rt S σr σr' (fun _ ↦ False) m m') ∨
       (reg m .rdi ≠ 0 ∧ RtPostRel rt S σr σr' (InRange (reg m .rdi) n) (InRange (reg m .rdi) n) m m')) ∧ HoleKept m m')
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
     (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a')
     (hWW : ∀ q, W' q → W q ∨ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q)) (hown : ∀ j, (gs j).own = O)
-    (hpre : FreePre (rtC B cur τ gs M hτ) S (gs i) n { m with dmem := a })
+    (hpre : FreePre (rtC B L cur τ gs M hτ) S (gs i) n { m with dmem := a })
     (hlive0 : reg m .rdi = 0 → (gs (i + 1)).live = (gs i).live)
     (hlive : reg m .rdi ≠ 0 → (gs (i + 1)).live = (gs i).live.erase (reg m .rdi, n))
-    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B cur τ gs M hτ).Inv (gs (i + 1)) a') :
-    FreePost (rtC B cur τ gs M hτ) S (gs i) n { m with dmem := a } { m' with dmem := a' } := by
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    FreePost (rtC B L cur τ gs M hτ) S (gs i) n { m with dmem := a } { m' with dmem := a' } := by
   obtain ⟨⟨-, -, hla, -, hgot, hgs⟩, hblk⟩ := hpre
   -- The hole: stripping maps nothing there, and the real call maps none of it.
   have hk := holeKept_strip (a := a) hreal.2 hhole hOh hs'
