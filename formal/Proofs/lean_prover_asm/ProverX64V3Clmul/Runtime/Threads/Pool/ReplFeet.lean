@@ -87,7 +87,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
     (hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
     (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
-    (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
+    (hmapEm : ∀ m, m ≤ b → Mapped (r.s m).mem (entryAt L.p) 8)
+    (hmapXm : ∀ m, m ≤ b → Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
     {s e : Nat} (PS : PoolSetup r L Bo s) (hone : OpenOnceGen r L.p s e)
@@ -185,10 +186,10 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
       ∀ q, Img q → ¬ Call.own g q)
-    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hok : ∀ k, k ≤ b → Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
     (hlive : ∀ k q, k ≤ b → DispB D X (replJob env cp) (replJ env cp) (replR env cp) (regionsW (taskReg cp) (ntask cp))
         cell (replStack Smc) ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
-    (hlivP : ∀ k q, InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
+    (hlivP : ∀ k q, k ≤ b → InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)

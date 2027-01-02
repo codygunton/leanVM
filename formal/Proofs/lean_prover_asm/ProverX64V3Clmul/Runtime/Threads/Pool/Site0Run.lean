@@ -207,8 +207,8 @@ where the pool's invariant holds, thread 0 runs with no entry on the words and, 
 join (`hroom`, `JoinsBounded`'s): thread 0 still has none after it; an open entry word stays open, a closed one stays;
 with no worker joined `exited` stays (none exits). -/
 theorem others_wait {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes)
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m : Nat}
+    (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64} (hnw : NoWrap p poolBytes) {T m : Nat}
+    (hmapE : Mapped (r.s m).mem (entryAt p) 8) (hmapX : Mapped (r.s m).mem (exitedAt p) 8)
     (hinv : PoolAt r p T m) (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
     (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1)) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
@@ -228,13 +228,13 @@ theorem others_wait {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl
     · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1) · le_rfl)
       exact ⟨hb', fun h ↦ by rw [he]; exact h, fun _ ↦ he, fun _ ↦ hx⟩
     · obtain ⟨-, -, -, -, -, ⟨-, hrax, he, he'⟩ | ⟨-, hmem⟩⟩ :=
-        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst
+        join_step hsys hsp hp ht hr hpc hl201 hb hnw hmapE hcx hst
       · have hopen : ¬ Closed (wordsAt (r.s m).mem p).entry := by unfold Closed closedBit; omega
         have := hroom hopen
         exact ⟨hb', fun _ ↦ by unfold Closed; omega, fun h ↦ absurd h hopen, fun _ ↦ he'⟩
       · exact ⟨hb', fun h ↦ by simp only [wordsAt, hmem]; exact h, fun _ ↦ by simp only [wordsAt, hmem],
           fun _ ↦ by simp only [wordsAt, hmem]⟩
-    · obtain ⟨-, -, he, -⟩ := exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX m)
+    · obtain ⟨-, -, he, -⟩ := exit_step hsys hsp hp ht hr hpc hl205 hb hnw hmapX
         (exited_lt (by omega) (hT hst) hn hinv) hst
       exact ⟨hb', fun h ↦ by rw [he]; exact h, fun _ ↦ he,
         fun hz ↦ absurd hn (not_joined_of_zero (J := fun j ↦ JoinedH r p j m) hz (by omega) (hT hst))⟩
@@ -249,8 +249,8 @@ the pool's words while thread 0 has no entry on them): at a move that is not thr
 open, a closed one stays, and `Waited` stays. -/
 theorem hent_of_pool {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {p : BitVec 64}
-    (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
+    (hnw : NoWrap p poolBytes) {T m : Nat} (hmapE : ∀ m', m' ≤ m + 1 → Mapped (r.s m').mem (entryAt p) 8)
+    (hmapX : ∀ m', m' ≤ m + 1 → Mapped (r.s m').mem (exitedAt p) 8) (hinv : PoolAt r p T m)
     (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
     (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1)) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
@@ -264,7 +264,8 @@ theorem hent_of_pool {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     ∀ j, Waited p j ((r.s m).view (arch lib Call Spawn) 0) →
       Waited p j ((r.s (m + 1)).view (arch lib Call Spawn) 0) := by
   obtain ⟨hw1, ho, hc, hx⟩ :=
-    others_wait hsys hsp hp hl201 hl205 hnw hmapE hmapX hinv hT hwork hlw h0 hlive hw0 hroom
+    others_wait hsys hsp hp hl201 hl205 hnw (hmapE m (by omega)) (hmapX m (by omega)) hinv hT hwork hlw h0 hlive hw0
+      hroom
   have eE : p + BitVec.ofNat 64 poolEntry = entryAt p := rfl
   have eX : p + BitVec.ofNat 64 poolExited = exitedAt p := rfl
   -- on the pool's words, the view is memory
@@ -273,9 +274,10 @@ theorem hent_of_pool {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     ⟨wordAt_congr fun i hi ↦ (view0_words hn (ha i hi)).symm, wordAt_congr fun i hi ↦ view0_words hn (ha i hi)⟩
   have hE : ∀ i < 8, WordByte p (entryAt p + BitVec.ofNat 64 i) := fun i hi ↦ .inl (in_lt hi (by decide))
   have hX : ∀ i < 8, WordByte p (exitedAt p + BitVec.ofNat 64 i) := fun i hi ↦ .inr (in_lt hi (by decide))
-  have hEm : WordAt (r.s m).mem (entryAt p) 8 (wordsAt (r.s m).mem p).entry := ⟨hmapE m, rfl⟩
-  have hEm' : WordAt (r.s (m + 1)).mem (entryAt p) 8 (wordsAt (r.s (m + 1)).mem p).entry := ⟨hmapE (m + 1), rfl⟩
-  have hXm' : WordAt (r.s (m + 1)).mem (exitedAt p) 8 (wordsAt (r.s (m + 1)).mem p).exited := ⟨hmapX (m + 1), rfl⟩
+  have hEm' : WordAt (r.s (m + 1)).mem (entryAt p) 8 (wordsAt (r.s (m + 1)).mem p).entry :=
+    ⟨hmapE (m + 1) le_rfl, rfl⟩
+  have hXm' : WordAt (r.s (m + 1)).mem (exitedAt p) 8 (wordsAt (r.s (m + 1)).mem p).exited :=
+    ⟨hmapX (m + 1) le_rfl, rfl⟩
   rw [eE]
   refine ⟨fun v hv ↦ ?_, fun j ⟨hj1, hj2⟩ ↦ ?_⟩
   · have hv' : (wordsAt (r.s m).mem p).entry = v := ((toMem m hw0 _ hE v).1 hv).2

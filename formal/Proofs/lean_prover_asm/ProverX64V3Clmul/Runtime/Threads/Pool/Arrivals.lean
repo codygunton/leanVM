@@ -267,10 +267,10 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
   (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-  {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-  (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+  {p : BitVec 64} {N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+  (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
   (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-  (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
+  (sp cura q56 cv : Nat → BitVec 64)
   (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
 
 include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
@@ -291,10 +291,10 @@ theorem joinsUpTo_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i)
       hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
     · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1) · (by omega))).1).elim
     · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
-        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE s) hcx hst
+        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE s (by omega)) hcx hst
       · unfold Closed closedBit; omega
       · exact (hne (by simp only [wordsAt, hmem])).elim
-    · exact (hne (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX s)
+    · exact (hne (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX s (by omega))
         (exited_lt hj1 hjT hn (hpool s (by omega))) hst).2.2.1).elim
 
 end

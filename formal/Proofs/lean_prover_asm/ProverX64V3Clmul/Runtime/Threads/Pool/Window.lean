@@ -141,7 +141,7 @@ entries on them are as they were, or its first one lands. -/
 theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     {r : Run (arch lib Call Spawn)} {p : BitVec 64} (hnw : NoWrap p poolBytes)
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
+    {T m : Nat} (hmapE : Mapped (r.s m).mem (entryAt p) 8) (hinv : PoolAt r p T m)
     (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
     (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1))
@@ -172,7 +172,7 @@ theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
     · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1) · le_rfl)
       exact same ht0 hb0 he hx
     · obtain ⟨-, -, -, -, -, ⟨-, hrax, -, -⟩ | ⟨-, hmem⟩⟩ :=
-        join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst
+        join_step hsys hsp hp ht hr hpc hl201 hb hnw hmapE hcx hst
       · exact absurd hcl (by unfold Closed closedBit; omega)
       · exact same ht0 hb0 (by simp only [wordsAt, hmem]) (by simp only [wordsAt, hmem])
     · exact absurd hn (joinedAny_zero_iff.1 hq _ (by omega) (hT hst))
@@ -213,7 +213,7 @@ section
 variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
   {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
   {r : Run (arch lib Call Spawn)} {p : BitVec 64} (hnw : NoWrap p poolBytes)
-  (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
+  {T m : Nat} (hmapE : Mapped (r.s m).mem (entryAt p) 8) (hinv : PoolAt r p T m)
   (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
   (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
   (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1)) (h0 : ¬ IS r 0 m)

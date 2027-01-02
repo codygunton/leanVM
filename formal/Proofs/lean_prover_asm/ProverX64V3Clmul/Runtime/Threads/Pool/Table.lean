@@ -297,8 +297,8 @@ theorem wpos_at (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T M : Nat}
+    {p : BitVec 64} {T M : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ M → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ M → Mapped (r.s m).mem (exitedAt p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     {sp cura q56 cv : Nat → BitVec 64} {Bo F : Nat → BitVec 64 → Prop}
     (H : ∀ j, 1 ≤ j → j < T → OffHyp (Call := Call) k r p (sp j) (cura j) (q56 j) (cv j) j (Bo j) (F j) T M M)

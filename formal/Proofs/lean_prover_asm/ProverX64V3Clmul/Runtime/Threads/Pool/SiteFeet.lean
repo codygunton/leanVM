@@ -392,7 +392,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
     (hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
     (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
-    (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
+    (hmapEm : ∀ m, m ≤ b → Mapped (r.s m).mem (entryAt L.p) 8)
+    (hmapXm : ∀ m, m ≤ b → Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
     -- the generation: thread 0's opening `[s, e)` moving it at most once, its buffer there off it
@@ -492,12 +493,12 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     {Bl : G → BitVec 64 → Nat → Prop} {Img Th : BitVec 64 → Prop}
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
       ∀ q, Img q → ¬ Call.own g q)
-    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
-    -- the dispatch's bytes live blocks, image or threads' own in the window's states (a later job frees them),
-    -- the pool's in every state
+    (hok : ∀ k, k ≤ b → Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    -- the dispatch's bytes and the pool's live blocks, image or threads' own in the window's states (a later job
+    -- frees the dispatch's)
     (hlive : ∀ k q, k ≤ b → DispB D X job J R W cell S ctr q →
       (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
-    (hlivP : ∀ k q, InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
+    (hlivP : ∀ k q, k ≤ b → InRange L.p poolBytes q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ u, D u → BufIn r (th u) (n u) (B u)) (ha0 : a ≤ n 0)
     (hrunK : ∀ u m, KpD D n b u m → ∃ t, (r.s m).thr (th u) = some t ∧ t.mode = .run)
     (hQ : ∀ j m, Q j m → (∀ u, th u = j → ¬ InD r D th n X AtStop b u m) ∧ a ≤ m ∧ m < b)
@@ -567,10 +568,10 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   obtain ⟨hc0, hm0⟩ : wordOf (r.s a).mem ctr 8 ≤ job.tasks ∧ Mapped (r.s a).mem ctr 8 := by
     obtain ⟨a₀, e, rfl, hz, hm⟩ := hz0
     exact ctr_window_start hz hm job.tasks
-  -- the pool's words and the generation are none of the library's: the pool is a live block in every state
-  have hlP : ∀ m q, InRange L.p poolBytes q → ¬ Call.own (r.s m).lib q :=
+  -- the pool's words and the generation are none of the library's: the pool is a live block in the window's states
+  have hlP : ∀ m q, m ≤ b → InRange L.p poolBytes q → ¬ Call.own (r.s m).lib q :=
     notOwn_of hAC hok hTh (Z := fun q ↦ InRange L.p poolBytes q) hlivP
-  have hlF : ∀ m q, FG L.p q → ¬ Call.own (r.s m).lib q := fun m q h ↦ hlP m q (fg_pool hnw h)
+  have hlF : ∀ m q, m ≤ b → FG L.p q → ¬ Call.own (r.s m).lib q := fun m q hm h ↦ hlP m q hm (fg_pool hnw h)
   -- what a drain of the dispatch writes is off the pool's words, the generation and the array word: its stack and
   -- claims' bytes and its buffer at entry off the pool (`hDP`), the counter the pool's word at 128
   have wrDZ : ∀ u m q, D u → WrD r (th u) (n u) (X u) W S (wk u) (B u) m q →
@@ -718,8 +719,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
   have hlo : ∀ k q, k ≤ b → DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q := fun k q hk h ↦ by
     rcases hlive k q hk h with h | h | h
-    · exact ownOff_of hAC (hok k) (.inl h)
-    · exact ownOff_of hAC (hok k) (.inr h)
+    · exact ownOff_of hAC (hok k hk) (.inl h)
+    · exact ownOff_of hAC (hok k hk) (.inr h)
     · exact hTh _ q h
   have hLg : ∀ u, D u → ∀ k, k ≤ b → siteLg Call (X u) job J R (cell u) S (r.s k).lib := fun u hD k hk q hq ↦
     hlo k q hk (hq.elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inr (.inr ⟨u, hD, h⟩)))
@@ -728,8 +729,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       ¬ Call.own (r.s (m + 1)).lib q := fun i m hi _ q hq ↦
     hlo (m + 1) q hi.2.2 (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
       fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ .inr (.inl ⟨_, h⟩))
-  have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
-    hlP (m + 1) q (ctr_pool hnw (hctr ▸ h))
+  have hlc : ∀ m q, m < b → InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q hm h ↦
+    hlP (m + 1) q hm (ctr_pool hnw (hctr ▸ h))
   have hInKp : ∀ u m, InD r D th n X AtStop b u m → KpD D n b u m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   -- a drain entered before `b` is among the canonical ones up to `b`
   have hDsb : ∀ u, D u → n u < b → Drains k r L.p (fun j ↦ sp0 j - 376#64)
@@ -817,7 +818,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   have hk0D : ∀ m u, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → th u = 0 →
       InD r D th n X AtStop b u m → IS r 0 m → Keep0At r L.p L.T m := fun m u hg hu hin hIS ↦
     keep0_foot hIS (exE 0 m (hg 0 m (Nat.lt_succ_self m)).2 u hu hin).1
-      (fun q h hw ↦ hDwF u m q hin.1 (by rw [hu]; exact h) (.inl hw)) fun q h ↦ hlF (m + 1) q (.inl h)
+      (fun q h hw ↦ hDwF u m q hin.1 (by rw [hu]; exact h) (.inl hw)) fun q h ↦ hlF (m + 1) q hin.2.2.1 (.inl h)
   -- what the dispatch's drains write is off the generation
   have dwG : ∀ j m q, Dw j m q → ¬ GenByte L.p q := by
     subst eDw
@@ -829,7 +830,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
   have hmvM : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M ≤ b →
       ∀ m, 0 ≤ m → m < M → GenMoves r L.p m → IS r 0 m ∧ s ≤ m ∧ m < e := by
     intro M hg hM m _ hmM hmv
-    have hlg : ∀ q, GenByte L.p q → ¬ Call.own (r.s (m + 1)).lib q := fun q h ↦ hlF (m + 1) q (.inr h)
+    have hlg : ∀ q, GenByte L.p q → ¬ Call.own (r.s (m + 1)).lib q := fun q h ↦ hlF (m + 1) q (by omega) (.inr h)
     -- a mover other than thread 0 in its opening is within the table, off the generation
     have htab : ¬ (r.who m = 0 ∧ s ≤ m ∧ m < e) → ¬ GenMoves r L.p m := fun hn ↦
       gen_still (hg (r.who m) m hmM).1 (fun q hw hq ↦ by
@@ -920,7 +921,7 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hl201 := hl201) (hl205 := hl205) (hsys := hsys) (hsp := hsp) (hst0 := hst0) (hnw := hnw) (h0 := h0)
     (hnone := hnone) (hmapG := hmapG) (hmapE := hmapE) (hmapEm := hmapEm) (hmapXm := hmapXm) (hT := hT)
     (hT32 := hT32) (hgen := fun M hg (hM : M < b) ↦ hgen M hg hM.le) (h0P := h0P) (hPF0 := hPF0) (hPS0 := hPS0)
-    (hlw := fun _ _ _ m q _ h ↦ hlF m q (.inl h))
+    (hlw := fun _ _ _ m q hm h ↦ hlF m q hm (.inl h))
     (hsite := fun m hg (hmb : m < b) hpool hwk hw hs ↦ by
       by_cases hq : Q 0 m
       · exact (hk0Q m hg hq ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))
@@ -929,8 +930,8 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
         exact (hk0D m u hg hu hin ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))
       -- up to `s` the opening's tail; from `s` on thread 0 is in `Q` or `drain`
       rcases Nat.lt_or_ge m s with hms | hms
-      · exact tail_keep hsys hsp hp hl201 hnw hmapEm hT (fun m q h ↦ hlF m q (.inl h)) hCW htail (Nat.zero_le m) hms
-          hpool hwk ⟨hw, hs⟩
+      · exact tail_keep hsys hsp hp hl201 hnw hmapEm hT (fun m q hm h ↦ hlF m q hm (.inl h)) hCW htail (Nat.zero_le m)
+          hms hmb hpool hwk ⟨hw, hs⟩
       · exact ((h0Q m hms hmb ⟨hw, hs⟩).elim hq fun h ↦ hd h).elim)
     (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (xF := xF)
     (hSt := hSt) (hthr := hthr) (hS := hS) (hfK := hfK)

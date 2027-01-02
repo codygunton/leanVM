@@ -86,7 +86,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
     (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m ∧ (r.s m).buf j = [])
     (hmapG : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 0) 8)
     (hmapE : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (L.p + BitVec.ofNat 64 256) 8)
-    (hmapEm : ∀ m, Mapped (r.s m).mem (entryAt L.p) 8) (hmapXm : ∀ m, Mapped (r.s m).mem (exitedAt L.p) 8)
+    (hmapEm : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt L.p) 8)
+    (hmapXm : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt L.p) 8)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < L.T)
     (hT32 : L.T < 2 ^ 32)
     (hgen : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → Hz M → GenSite r L.p M)
@@ -198,6 +199,11 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         OffBuf k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) j (Bo j) L.T M := by
   have hapW := hapW_of hPA hKb hDw
+  -- the pool's words mapped in memory up to a horizon `M ≤ N`
+  have hEmB : ∀ M, M ≤ N → ∀ m, m ≤ M → Mapped (r.s m).mem (entryAt L.p) 8 :=
+    fun _ hM m h ↦ hmapEm m (Nat.le_trans h hM)
+  have hXmB : ∀ M, M ≤ N → ∀ m, m ≤ M → Mapped (r.s m).mem (exitedAt L.p) 8 :=
+    fun _ hM m h ↦ hmapXm m (Nat.le_trans h hM)
   have hzb : ∀ M, Hz M → ∀ m < M, Hz m := fun M hM m h ↦ hz_le hHd hM h.le
   -- `ParkFeet` at the horizon `M`, its moments below within `Hz`, from the footprints below `M` and the layout
   have hPF : ∀ M, FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex M → (∀ m < M, Hz m) →
@@ -254,7 +260,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
           (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j (m + 1)) → ∀ m' ≤ m + 1, PoolAt r L.p L.T m' :=
     fun m hg hM hN hG hD1 m' hm' ↦
-      poolInv_run_gen hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
+      poolInv_run_gen hsys hsp hp hlibP hl201 hl205 hnw (hEmB _ (hHzN m (hM m (Nat.lt_succ_self m))))
+        (hXmB _ (hHzN m (hM m (Nat.lt_succ_self m)))) hT (fun j ↦ sp0 j - 376#64)
         (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
         (fun j ↦ L.record j + 16#64) (hW1 m hg hM hD1) hT32
         (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg hM i h1 h2)) hG h0P
@@ -275,7 +282,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
         have hW := hW1 m hg (hzb _ hM) (hDr (m + 1) hg hM hF)
         have hpool := hpoolOf m hg (hzb _ hM) (fun x hx ↦ hHz (m + 1) hM x (by omega)) (hgen (m + 1) hg hM)
           (hDr (m + 1) hg hM hF)
-        exact joinsUpTo_of hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (fun j ↦ sp0 j - 376#64)
+        exact joinsUpTo_of hsys hsp hp hlibP hl201 hl205 hnw (hEmB _ (hHzN _ hM).le) (hXmB _ (hHzN _ hM).le) hT
+          (fun j ↦ sp0 j - 376#64)
           (fun j ↦ Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel)) (fun j ↦ BitVec.ofNat 64 (3 * num j))
           (fun j ↦ L.record j + 16#64) hW (fun i h1 h2 ↦ parkBack_of_off (hH1 m hg (hzb _ hM) i h1 h2))
           (hgen (m + 1) hg hM) hpool (hHz (m + 1) hM)
@@ -300,7 +308,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       | zero => exact wpos_zero ((hb0e j hj hjT).mono offFs_out)
       | succ m =>
         have hm : Hz m := hHd m hM
-        exact wpos_at hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT (hH1 m hg (hzb _ hM))
+        exact wpos_at hsys hsp hp hlibP hl201 hl205 hnw (hEmB _ (hHzN _ hM).le) (hXmB _ (hHzN _ hM).le) hT
+          (hH1 m hg (hzb _ hM))
           (hW1 m hg (hzb _ hM) (hDr (m + 1) hg hM fun m' hm' ↦ hFJ m' (hbelow _ _ hm'.le hg) (hz_le hHd hM hm'.le)))
           hT32 (hgen (m + 1) hg hM) h0P
           (fun m'' hm'' ↦ hsite m'' (fun j' l h ↦ hg j' l (by omega)) (hz_le hHd hM (by omega))) (hHz m hm) j hj hjT
@@ -324,7 +333,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
     · obtain rfl : m = 0 := by omega
       exact (hb0e j hj hjT).mono offFs_out
   | succ m =>
-    exact ⟨hpoolOf m (hgAll _) hM hN hG hD1, wpos_at hsys hsp hp hlibP hl201 hl205 hnw hmapEm hmapXm hT
+    exact ⟨hpoolOf m (hgAll _) hM hN hG hD1, wpos_at hsys hsp hp hlibP hl201 hl205 hnw
+      (hEmB _ (hHzN m (hM m (Nat.lt_succ_self m)))) (hXmB _ (hHzN m (hM m (Nat.lt_succ_self m)))) hT
       (hH1 m (hgAll _) hM) (hW1 m (hgAll _) hM hD1) hT32 hG h0P
       (fun m'' hm'' ↦ hsite m'' (hgAll _) (hM m'' (by omega))) hN, hPM,
       fun j hj hjT ↦ off_foot (hH1 m (hgAll _) hM j hj hjT)⟩

@@ -541,7 +541,7 @@ include hsys hsp hp hlib hnw W in
 /-- **A worker's step from where it stands after its join at `a`**: it stands somewhere after it, of a rank no lower;
 and if the step is a join, the rank was `1` and is at least `2` after it. -/
 theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
+    (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p sp cura q56 cv T i N) {m ph : Nat} (ham : a < m)
     (hpool : ∀ m' ≤ m, PoolAt r p T m') (hns : ∀ n₀ ≤ m, ¬ StopAt r i n₀) (hN : NoStopBefore r T (m + 1))
     (hmN : m < N)
@@ -615,8 +615,8 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   | join t ht hr hw hcx hR h12 hne hx =>
     by_cases hIS : IS r i m
     · obtain ⟨-, l, hl, hpc', hrg, hcase⟩ :=
-        join_step hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m) hcx hIS.2
-      obtain ⟨hbe, l', hl', hdf, hso⟩ := join_frame hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m) hIS.2
+        join_step hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m hmN.le) hcx hIS.2
+      obtain ⟨hbe, l', hl', hdf, hso⟩ := join_frame hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m hmN.le) hIS.2
       have hll : l' = l := congrArg Thr.st (Option.some.inj (hl'.symm.trans hl))
       subst hll
       have hwl : WReg k sp p 202 l' :=
@@ -695,9 +695,9 @@ theorem jpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
     exact ⟨ph', hJ, hle, fun hj ↦ absurd hj (not_joins W (fun hIS ↦ hq' m hnm (Nat.lt_succ_self m) hIS) hmN)⟩
   | ret d t ht hr hw hR hj h12 hx =>
     by_cases hIS : IS r i m
-    · obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, -⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m)
+    · obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, -⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m hmN.le)
         (exited_lt hi hT hj (hpool m (Nat.le_refl _))) hIS.2
-      obtain ⟨hbe, l', hl', hdf, hso⟩ := exit_frame hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m) hIS.2
+      obtain ⟨hbe, l', hl', hdf, hso⟩ := exit_frame hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m hmN.le) hIS.2
       have hll : l' = l := congrArg Thr.st (Option.some.inj (hl'.symm.trans hl))
       subst hll
       have h0 := direct_empty hsp ht hr (by rw [hw.1]; exact hl205)
@@ -772,7 +772,7 @@ include hsys hsp hp hlib hnw W in
 /-- **Along the run after the join at `a`**: where the generation stays `g`, the worker stands somewhere, of rank at
 least `2` after any later join. -/
 theorem jpos_run (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
+    (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) (hpark : ParkBack k r p sp cura q56 cv T i N) {c : Nat}
     (hpool : ∀ m' ≤ c, PoolAt r p T m')
     (hns : ∀ n₀ ≤ c, ¬ StopAt r i n₀) (hN : NoStopBefore r T c) (hcN : c ≤ N)
@@ -801,8 +801,8 @@ theorem gen_moves_between (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T i N : Nat} {sp cura q56 cv : BitVec 64}
+    {p : BitVec 64} {T i N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {sp cura q56 cv : BitVec 64}
     (W : WorkerHyp k r p sp cura q56 cv T i N) (hpark : ParkBack k r p sp cura q56 cv T i N) (hi : 1 ≤ i)
     (hT : i < T) {a b c : Nat} (hab : a < b) (hbc : b < c)
     (ha : JoinsAt r p i a) (hb : JoinsAt r p i b) (hc : JoinsAt r p i c) (hpool : ∀ m' ≤ c, PoolAt r p T m')
@@ -873,10 +873,10 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
   (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib)
   (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-  {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-  (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+  {p : BitVec 64} {N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+  (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
   (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-  (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
+  (sp cura q56 cv : Nat → BitVec 64)
   (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N)
 
 include hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT hW in
@@ -902,11 +902,11 @@ theorem entry_moves (hgen : GenSite r p N) {m : Nat} (hpool : ∀ m' ≤ m, Pool
         hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
       · exact .inl (wordsSame_of_quietAt hs hq ((hW _ h1 hTm).lw (m + 1) · hmN)).1
       · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
-          join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hs
+          join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m hmN.le) hcx hs
         · have hopen : ¬ Closed (wordsAt (r.s m).mem p).entry := by unfold Closed closedBit; omega
           exact .inr (.inr (.inr ⟨hopen, he, h1, hTm, ⟨rfl, hs⟩, by omega⟩))
         · exact .inl (by simp only [wordsAt, hmem])
-      · exact .inl (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX m)
+      · exact .inl (exit_step hsys hsp hp ht hr hpc hl205 hb hnw (hmapX m hmN.le)
           (exited_lt h1 hTm hn (hpool m (Nat.le_refl _))) hs).2.2.1
   · rcases (flush_words hc hfl).2 with ⟨-, he, -⟩ | ⟨e, B, hb, -, hm⟩
     · exact .inl he

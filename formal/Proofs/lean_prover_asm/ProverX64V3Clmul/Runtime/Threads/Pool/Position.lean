@@ -854,7 +854,7 @@ include hsys hsp hp hlib hnw W in
 unless the worker has stood at a stop entry, and the worker stands somewhere after it. -/
 theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205)))
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
+    (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) {m : Nat} (hpool : ∀ m' ≤ m, PoolAt r p T m') (hN : NoStopBefore r T (m + 1))
     (hmN : m < N)
     (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i m) :
@@ -919,8 +919,8 @@ theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (
     by_cases hIS : IS r i m
     · refine ⟨fun _ _ ↦ .inr (.inl ⟨t, ht, hr, hw.1, hw.2.2, hcx, hax, hn⟩), ?_⟩
       obtain ⟨-, l, hl, hpc', hrg, hcase⟩ :=
-        join_step hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m) hcx hIS.2
-      obtain ⟨hbe, l', hl', hdf, hso⟩ := join_frame hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m) hIS.2
+        join_step hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m hmN.le) hcx hIS.2
+      obtain ⟨hbe, l', hl', hdf, hso⟩ := join_frame hsys hsp hp ht hr hw.1 hl201 hw.2.2 hnw (hmapE m hmN.le) hIS.2
       have hll : l' = l := congrArg Thr.st (Option.some.inj (hl'.symm.trans hl))
       subst hll
       have hwl : WReg k sp p 202 l' :=
@@ -992,9 +992,9 @@ theorem wpos_step (hob : OffBuf k r p sp cura q56 cv i Bo T N) (hl201 : ¬ lib (
   | ret t ht hr hw hR hj hX hF =>
     by_cases hIS : IS r i m
     · refine ⟨fun _ _ ↦ .inr (.inr ⟨t, ht, hr, hw.1, hw.2.2, hj⟩), ?_⟩
-      obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, hx⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m)
+      obtain ⟨-, ⟨l, hl, hpc', hrg⟩, he, hx⟩ := exit_step hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m hmN.le)
         (exited_lt hi hT hj (hpool m (Nat.le_refl _))) hIS.2
-      obtain ⟨hbe, l', hl', hdf, hso⟩ := exit_frame hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m) hIS.2
+      obtain ⟨hbe, l', hl', hdf, hso⟩ := exit_frame hsys hsp hp ht hr hw.1 hl205 hw.2.2 hnw (hmapX m hmN.le) hIS.2
       have hll : l' = l := congrArg Thr.st (Option.some.inj (hl'.symm.trans hl))
       subst hll
       -- the exit drains the buffer
@@ -1049,7 +1049,7 @@ its buffer there `hb0`). -/
 theorem wpos_upto (hob : OffBuf k r p sp cura q56 cv i Bo T N)
     (hb0 : BufIn r i 0 (fun q ↦ InRange (wframe sp) 80 q ∨ Bo q))
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205)))
-    (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8)
+    (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8)
     (hi : 1 ≤ i) (hT : i < T) {M : Nat} (hpool : ∀ m' ≤ M, PoolAt r p T m') (hN : NoStopBefore r T M)
     (hMN : M ≤ N) :
     ∀ m ≤ M, WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i m := by
@@ -1069,10 +1069,10 @@ theorem worker_wstep (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
-    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+    {p : BitVec 64} {N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-    (sp cura q56 cv : Nat → BitVec 64) {N : Nat}
+    (sp cura q56 cv : Nat → BitVec 64)
     (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) (cura i) (q56 i) (cv i) T i N) :
     ∀ m, (∀ m' ≤ m, PoolAt r p T m') → NoStopBefore r T (m + 1) → m < N → 1 ≤ r.who m →
       Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m :=
@@ -1091,8 +1091,8 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hlib : LibOffProg lib)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) (r : Run (arch lib Call Spawn))
-    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N : Nat} (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
+    {p : BitVec 64} {T N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hsite : ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') →
       (∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →

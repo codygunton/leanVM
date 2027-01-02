@@ -293,12 +293,12 @@ theorem ownOff_of {Bl : G → BitVec 64 → Nat → Prop} {Img : BitVec 64 → P
 theorem notOwn_of {r : Run (arch lib Call Spawn)} {Bl : G → BitVec 64 → Nat → Prop} {Img Th Z : BitVec 64 → Prop}
     (hAC : ∀ g, Call.ok g → (∀ p n, Bl g p n → ∀ i < n, ¬ Call.own g (p + BitVec.ofNat 64 i)) ∧
       ∀ q, Img q → ¬ Call.own g q)
-    (hok : ∀ k, Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
-    (hZ : ∀ k q, Z q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q) :
-    ∀ k q, Z q → ¬ Call.own (r.s k).lib q := fun k q hq ↦ by
-  rcases hZ k q hq with h | h | h
-  · exact ownOff_of hAC (hok k) (.inl h)
-  · exact ownOff_of hAC (hok k) (.inr h)
+    {N : Nat} (hok : ∀ k, k ≤ N → Call.ok (r.s k).lib) (hTh : OwnApart Call Th)
+    (hZ : ∀ k q, k ≤ N → Z q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q) :
+    ∀ k q, k ≤ N → Z q → ¬ Call.own (r.s k).lib q := fun k q hk hq ↦ by
+  rcases hZ k q hk hq with h | h | h
+  · exact ownOff_of hAC (hok k hk) (.inl h)
+  · exact ownOff_of hAC (hok k hk) (.inr h)
   · exact hTh _ q h
 
 /-- **`WordsOff` from the pool being a live block or image bytes** in every state of the run, each in order. -/
@@ -556,9 +556,9 @@ def WStep (k : Nat) (r : Run (arch lib Call Spawn)) (p : BitVec 64) (i m : Nat) 
 /-- **A worker's step keeps the invariant**, whichever it is. -/
 theorem worker_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-    (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)} {p : BitVec 64}
-    (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N m i : Nat} (hjb : JoinsBounded r p T N) (hmN : m < N)
+    (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T N m i : Nat}
+    (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) (hjb : JoinsBounded r p T N) (hmN : m < N)
     (hi : 1 ≤ i)
     (hT : i < T) (hw : r.who m = i) (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1)))
     (hlw : WordsOff r p i N) (hws : WStep k r p i m) (hist : ∀ m' ≤ m, PoolAt r p T m')
@@ -566,8 +566,9 @@ theorem worker_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
   have hinv := hist m (Nat.le_refl _)
   rcases hws with hq | ⟨t, ht, hr, hpc, hb, hcx, hax, hn⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
   · exact poolInv_worker hi hs hq hlw hmN hinv
-  · exact poolInv_join hsys hsp hp hi hT hw hs ht hr hpc hb hcx hax hl201 hnw (hmapE m) (hjb m hmN hist hns) hn hinv
-  · exact poolInv_exit hsys hsp hp hi hT hw hs ht hr hpc hl205 hb hnw (hmapX m) hn hinv
+  · exact poolInv_join hsys hsp hp hi hT hw hs ht hr hpc hb hcx hax hl201 hnw (hmapE m hmN.le) (hjb m hmN hist hns) hn
+      hinv
+  · exact poolInv_exit hsys hsp hp hi hT hw hs ht hr hpc hl205 hb hnw (hmapX m hmN.le) hn hinv
 
 /-- **The pool's invariant along a run up to `M`, the workers discharged**: it holds at every moment up to `M` when
 it holds at the start, every step is by a thread below `T`, thread 0's steps before `M` keep it (the sites'
@@ -577,8 +578,8 @@ at a stop entry before `M`. -/
 theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) (r : Run (arch lib Call Spawn))
-    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N : Nat} (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
+    {p : BitVec 64} {T N : Nat} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, m ≤ N → Mapped (r.s m).mem (exitedAt p) 8) (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i N)
     {M : Nat} (hMN : M ≤ N)

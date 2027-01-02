@@ -59,9 +59,9 @@ def OpenTail (r : Run (arch lib Call Spawn)) (p : BitVec 64) (w s : Nat) : Prop 
 
 variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
   {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
-  (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
+  (hnw : NoWrap p poolBytes) {N : Nat} (hmapE : ∀ m, m ≤ N → Mapped (r.s m).mem (entryAt p) 8)
   (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
-  (hlF : ∀ m q, WordByte p q → ¬ Call.own (r.s m).lib q)
+  (hlF : ∀ m q, m ≤ N → WordByte p q → ¬ Call.own (r.s m).lib q)
 include hsys hsp hp hl201 hnw hmapE hT hlF
 
 /-- **The windows along the tail**: with the pool closed and quiet at `w`, the invariant up to `M` and each worker's
@@ -70,7 +70,7 @@ step below `M` a `WStep`, the pool is closed and quiet up to the store to `exite
 theorem tail_carry {w s x : Nat} {eX : Ent} (hwx : w ≤ x) (hcw : CW r p T w)
     (hsh : ∀ m, w ≤ m → m < x → IS r 0 m → Lift.QuietAt r 0 (WordByte p) m ∨ ∃ e, Store0 r m e ∧ IsZ (p + 128#64) e)
     (hx : IS r 0 x) (hX : Store0 r x eX) (hzX : IsZ (exitedAt p) eX) (hno : ∀ m, x < m → m + 1 < s → ¬ IS r 0 m)
-    {M : Nat} (hpool : ∀ m' ≤ M, PoolAt r p T m')
+    {M : Nat} (hMN : M ≤ N) (hpool : ∀ m' ≤ M, PoolAt r p T m')
     (hwk : ∀ m', m' < M → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
       WStep k r p (r.who m') m') :
     ∀ m, w ≤ m → m ≤ M → m < s → (m ≤ x → CW r p T m) ∧ (x < m → Win r p T m) := by
@@ -82,14 +82,14 @@ theorem tail_carry {w s x : Nat} {eX : Ent} (hwx : w ≤ x) (hcw : CW r p T w)
     have ih := ih (by omega) (by omega)
     have hinv := hpool m (by omega)
     have hwork := hwk m (by omega)
-    have hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1) := fun _ _ _ m' q _ ↦ hlF m' q
+    have hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1) := fun _ _ _ m' q hm' ↦ hlF m' q (by omega)
     by_cases h0 : IS r 0 m
     · rcases Nat.lt_trichotomy m x with hmx | hmx | hxm
       · -- a step of the code between the sites, or the store to the counter
         have hc := ih.1 hmx.le
         have hc' : CW r p T (m + 1) := by
           rcases hsh m hwm hmx h0 with hq | ⟨e, he, hz⟩
-          · exact cw_quietAt hc h0 hq (hlF (m + 1))
+          · exact cw_quietAt hc h0 hq (hlF (m + 1) · (by omega))
           · exact cw_counter hc h0.2 he (counter_off hz)
         exact ⟨fun _ ↦ hc', fun h ↦ absurd h (by omega)⟩
       · -- the store to `exited`
@@ -97,29 +97,32 @@ theorem tail_carry {w s x : Nat} {eX : Ent} (hwx : w ≤ x) (hcw : CW r p T w)
         exact ⟨fun h ↦ absurd h (by omega), fun _ ↦ (win_of_exited (ih.1 le_rfl) hx.2 hX hzX hinv).2⟩
       · exact absurd h0 (hno m hxm (by omega))
     · -- another thread's move, or a flush
-      refine ⟨fun h ↦ cw_next hsys hsp hp hl201 hnw hmapE hinv (hT m) hwork hlw h0 (ih.1 (by omega)), fun h ↦ ?_⟩
+      refine ⟨fun h ↦ cw_next hsys hsp hp hl201 hnw (hmapE m (by omega)) hinv (hT m) hwork hlw h0 (ih.1 (by omega)),
+        fun h ↦ ?_⟩
       have hxm : x < m := by
         rcases Nat.lt_or_ge x m with h' | h'
         · exact h'
         · obtain rfl : m = x := by omega
           exact absurd hx h0
-      exact win_next hsys hsp hp hl201 hnw hmapE hinv (hT m) hwork hlw h0 (ih.2 hxm)
+      exact win_next hsys hsp hp hl201 hnw (hmapE m (by omega)) hinv (hT m) hwork hlw h0 (ih.2 hxm)
 
 /-- **Thread 0's steps along the tail keep the pool's invariant** (`site_feet`'s `hsite` from `w` to `s`): a step of
 the code between the sites on a buffer with no entry on the words (`keep0_quiet`), the store to the counter
 (`opening_off`), the store to `exited` in the closed and quiet pool (`win_of_exited`), the store to the entry word in
 the window between the two (`opening_entry_of_win`). -/
 theorem tail_keep {w s : Nat} (hcw : CW r p T w) (ht : OpenTail r p w s) {m : Nat} (hwm : w ≤ m) (hms : m < s)
+    (hmN : m < N)
     (hpool : ∀ m' ≤ m, PoolAt r p T m')
     (hwk : ∀ m', m' < m → 1 ≤ r.who m' → Step (arch lib Call Spawn) (r.who m') (r.s m') (r.s (m' + 1)) →
       WStep k r p (r.who m') m') (hIS : IS r 0 m) :
     PoolAt r p T (m + 1) := by
   obtain ⟨x, eX, eE, hwx, hxs, hsh, hx, hX, hzX, hno, hEs, hzE⟩ := ht
-  have hc := tail_carry hsys hsp hp hl201 hnw hmapE hT hlF hwx hcw hsh hx hX hzX hno hpool hwk m hwm le_rfl hms
+  have hc := tail_carry hsys hsp hp hl201 hnw hmapE hT hlF hwx hcw hsh hx hX hzX hno hmN.le hpool hwk m hwm le_rfl
+    hms
   have hinv := hpool m le_rfl
   rcases Nat.lt_trichotomy m x with hmx | hmx | hxm
   · rcases hsh m hwm hmx hIS with hq | ⟨e, he, hz⟩
-    · exact (keep0_quiet hIS hq (hlF (m + 1)) (hc.1 hmx.le).2.1).1 hinv
+    · exact (keep0_quiet hIS hq (hlF (m + 1) · hmN) (hc.1 hmx.le).2.1).1 hinv
     · exact opening_off he (counter_off hz) hinv
   · subst hmx
     exact (win_of_exited (hc.1 le_rfl) hIS.2 hX hzX hinv).1
