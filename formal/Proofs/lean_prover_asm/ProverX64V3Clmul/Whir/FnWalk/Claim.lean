@@ -98,6 +98,30 @@ theorem Cl.ok [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) 
   fixMap := fun q hq ↦ by show (d.get? q).isSome; rw [hs.fix q hq]; exact c.fixMap q hq
   ownMap := fun q hq ↦ hq.elim (hs.out q) fun ⟨b, hb, hi⟩ ↦ ((hs.blk b hb).2 q hi).1
 
+/-- **What an edge leaves as it was** that writes to the block `b` at most: the bytes of the job and of the other blocks. -/
+theorem Sg.keep [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) {b : BitVec 64 × Nat} (hb : b ∈ bs) {X : BitVec 64 → Prop} (hX : ∀ q, X q → InRange b.1 b.2 q)
+    {d0 d' : DataMem} (h : ∀ q, ¬ scratch m S q → ¬ X q → d'.get? q = d0.get? q) :
+    (∀ q, W q → d'.get? q = d0.get? q) ∧ ∀ b' ∈ bs, b' ≠ b → ∀ q, InRange b'.1 b'.2 q → d'.get? q = d0.get? q := by
+  refine ⟨fun q hq ↦ h q (fun hsc ↦ (c.off q (LibcWitness.scratch_scratchRet hsc)).2 hq) fun hx ↦ ((hs.blk b hb).2 q (hX q hx)).2.2.1 hq, fun b' hb' hne q hq ↦
+    h q (fun hsc ↦ ((hs.blk b' hb').2 q hq).2.2.2 (LibcWitness.scratch_scratchRet hsc)) fun hx ↦ ?_⟩
+  have h1 := (inRange_iff (hs.blk b hb).1).1 (hX q hx)
+  have h2 := (inRange_iff (hs.blk b' hb').1).1 hq
+  have h3 : Apart b.1 b.2 b'.1 b'.2 := by
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hb
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hb'
+    have hp := List.pairwise_iff_getElem.mp hs.apart
+    rcases Nat.lt_trichotomy i j with hl | rfl | hl
+    · exact hp i j hi hj hl
+    · exact absurd rfl hne
+    · have := hp j i hj hi hl
+      unfold Apart at this ⊢; omega
+  unfold Apart at h3; omega
+
+/-- **What an edge leaves as it was** that writes to the frame only. -/
+theorem Sg.keep0 [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) {env : Env} {d0 d' : DataMem}
+    (h : ∀ q, ¬ scratch m S q → ¬ InLim env [] q → d'.get? q = d0.get? q) : Same W bs d0 d' := fun q hq ↦
+  h q (fun hsc ↦ ((c.ok hs).off q (LibcWitness.scratch_scratchRet hsc)).2 hq) (by rintro ⟨_, h, _⟩; cases h)
+
 /-- `n` bytes of a block are an own region. -/
 theorem blkReg {b : BitVec 64 × Nat} (hb : b ∈ bs) (hN : NoWrap b.1 b.2) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ b.2) :
     Reg (fxOf Fix W m S bs d).Own (b.1 + BitVec.ofNat 64 o) n := regSub hN ho hn fun _ hq ↦ .inr ⟨b, hb, hq⟩
@@ -318,6 +342,11 @@ theorem Cl.free (c : Cl L G Fix W R m S) (hsg : Sg Fix W m S bs d) (hS : L.F + r
   refine goCall (.free (c.heap hsg hA hm r1 hS) hpc.1 hb hbj fun st' hbk ↦ ?_)
   obtain ⟨h1, h2⟩ := c.after (M := fun _ ↦ Same W (bs.erase b) st.data.dmem) hsg hA hsA hsB hm hco r1 hpc.2 hS hbk List.erase_sublist (.inl rfl) hbo hln hal hbd id
   exact cont st' _ h1 h2 fun i ↦ gC_ne (by simp)
+
+/-- **At the call of `handle_error`**, with a number that is not `0`. -/
+theorem vecExit {r N : Nat} {SS : SState} (hm : Match (A.envAt k g st.data) SS st1.data)
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" r)) (hrdi : SS.reg .rdi = some (.lit N)) (hN : BitVec.ofNat 64 N ≠ 0) :
+    VecExit st1 := ⟨hpc.1, by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact hN⟩
 
 /-- **A refused allocation**: from its return the claim runs to `handle_error`. -/
 theorem Cl.null (c : Cl L G Fix W R m S) {Cs : List LibSite} (hmem : LibSite.c "malloc" (Host.addrOf (k + A.i)) VecExit ∈ Cs)

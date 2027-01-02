@@ -34,6 +34,7 @@ theorem kG : ∀ b : Bool, Chk (cG (pd b)) (dG) (eG (pd b)) := by decide +kernel
 theorem kGb : ∀ b : Bool, Chk (cGb (pd b)) (dGb) (eGb (pd b)) := by decide +kernel
 theorem kGe : ∀ b : Bool, Chk (cGe 54 (pd b)) ([]) (eGe (pd b)) := by decide +kernel
 theorem kAb : ∀ b : Bool, Chk (cAb (pd b)) ([]) (eAb (pd b)) := by decide +kernel
+theorem kNo : ∀ b : Bool, ∀ q ∈ [(2176, 2180), (2180, 2184), (2185, 2189)], Chk (cNo q.1 q.2 (pd b)) ([]) (eNo q.2) := by decide +kernel
 
 end
 

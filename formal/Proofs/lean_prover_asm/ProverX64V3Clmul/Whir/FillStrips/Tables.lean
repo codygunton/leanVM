@@ -72,7 +72,9 @@ def failE (i : Nat) (cs : List (SBool × Bool)) : Ed := ⟨cs, .at i, fun _ ↦ 
 
 def eE (p : Nat) : List Ed := [.to (L p) (cE p) (cP0 p) [(63, rspS p)]]
 def eP (p : Nat) : List Ed := [callE p "malloc" [(.rax, 50)] (cP p) (cA p) [(.rdi, .lit 24576)]]
-def eA (p : Nat) : List Ed := [failE 2176 [(zeroS (v 50), true)], .to (L p) (cA p) (cA7 p) [(57, v 50), (60, .lit 1016)] [(zeroS (v 50), false)]]
+/-- To `handle_error`, with a number that is not `0`. -/
+def eNo (r : Nat) : List Ed := [⟨[], .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" r, fun S ↦ S.reg .rdi == some (.lit 8)⟩]
+def eA (p : Nat) : List Ed := [.to (L p) (cA p) (cNo 2176 2180 p) [] [(zeroS (v 50), true)], .to (L p) (cA p) (cA7 p) [(57, v 50), (60, .lit 1016)] [(zeroS (v 50), false)]]
 def more7 : SBool := .not (eqS (addS (.lit (2 ^ 64 - 8)) (v 60)) (.lit 0))
 def eA7 (p : Nat) : List Ed :=
   [.to (L p) (cA7 p) (cA7 p) [(57, .ptr 22 192), (60, addS (.lit (2 ^ 64 - 8)) (v 60))] [(more7, true)] [(22, 0, 192)],
@@ -120,7 +122,7 @@ def cntS : Sym := subS (v 65) (v 64)
 def eF0 (p : Nat) : List Ed := [⟨[], .call "malloc" 302, fun S ↦ callOk (L p) [(.rax, 51)] (cF0 p) (cAl0 p) S && S.reg .rsp == some (.ptr 0 0) &&
   S.reg .rdi == some (mulS cntS (.lit 8))⟩]
 def eAl (p : Nat) : List Ed :=
-  [failE 2185 [(zeroS (v 51), true)], .to (L p) (cAl p) (cG p) [(57, v 56), (56, addS (v 56) (shlS (v 54) 5)), (60, .lit 0)] [(zeroS (v 51), false)]]
+  [.to (L p) (cAl p) (cNo 2185 2189 p) [] [(zeroS (v 51), true)], .to (L p) (cAl p) (cG p) [(57, v 56), (56, addS (v 56) (shlS (v 54) 5)), (60, .lit 0)] [(zeroS (v 51), false)]]
 def elemS : Sym := .bin .sub .W64 (.load 22 0 8) atS
 def dG : List (SBool × Bool) := [(.not (ltS elemS (.lit 1024)), true)]
 def dataS (i : Sym) : Sym := addS (v 50) (mulS (addS i (mulS i (.lit 2))) (.lit 8))
@@ -132,7 +134,7 @@ def eGb (p : Nat) : List Ed :=
   [.to (L p) (cGb p) (cG p) [(57, pl (v 57) 32), (60, lp (v 60) 1)] [(lastG, false)] [(23, 0, 24), (24, 0, 8)] storesG,
     .to (L p) (cGb p) (cGe 60 p) [(60, lp (v 60) 1)] [(lastG, true)] [(23, 0, 24), (24, 0, 8)] storesG]
 def eGe (p : Nat) : List Ed := [callE p "malloc" [(.rax, 52)] (cGe 54 p) (cAb p) [(.rdi, mulS (v 54) (.lit 8))]]
-def eAb (p : Nat) : List Ed := [failE 2180 [(zeroS (v 52), true)], .to (L p) (cAb p) (cT0 p) [] [(zeroS (v 52), false)]]
+def eAb (p : Nat) : List Ed := [.to (L p) (cAb p) (cNo 2180 2184 p) [] [(zeroS (v 52), true)], .to (L p) (cAb p) (cT0 p) [] [(zeroS (v 52), false)]]
 
 /-! ## The blocks' numbers of a sparse step -/
 
