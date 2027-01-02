@@ -59,6 +59,11 @@ theorem rowsOf_congr {ord st : ℕ → ℕ → ℕ} (h : ∀ dg < 24, (∀ v < 2
   unfold rowsOf
   rw [hl]
 
+/-- A task's rows, whatever the payloads' block held. -/
+theorem rowsOf_task {ord st : ℕ → ℕ → ℕ} (h : ∀ dg < 24, (∀ v < 256, st dg v ≤ st dg (v + 1)) ∧ st dg 256 ≤ 1600 ∧ ∀ p < 1600, ord dg p < 1600) (Bw : ℕ → BitVec 64)
+    (Pl : ℕ → Part) {r : ℕ} (hr : r < 192) : rowsOf ord st (payloadsLoop Bw Pl) r = rowsOf ord st (payloadsLoop Bw fun _ ↦ partZero) r :=
+  rowsOf_congr h (fun _ hj ↦ (payloadsLoop_eq _ _ hj).trans (payloadsLoop_eq _ _ hj).symm) hr
+
 section
 variable [Host] {L : Lay} {S' k : Nat} {C : Conf} {d0 : DataMem} {E : PartEnv} {M : PartModel} {sl rb stp : BitVec 64}
 
@@ -66,6 +71,7 @@ theorem SumsAt.keep (hg : Geo L S' C) {s : ℕ → F192Unreduced} {d d' : DataMe
     (hl : ∀ p ∈ lim, p.1 < 4 ∧ p.2.2 ≤ sz p.1 ∧ p.1 ≠ 3) : SumsAt L s d' := fun n hn j hj ↦
   (hg.w hc (i := 3) (by decide) (show 48 * n + 8 * j + 8 ≤ 73728 by omega) fun p hp ↦ ⟨(hl p hp).1, (hl p hp).2.1, fun e ↦ absurd e (hl p hp).2.2⟩).trans (h n hn j hj)
 
+omit [Host] in
 theorem wordAt_of {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNat) : wordAt d a = v := by
   unfold wordAt
   rw [h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -124,13 +130,13 @@ theorem slt_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {s0 : MachineS
     trivial
   obtain rfl := List.mem_singleton.1 hlf
   obtain ⟨g1, g2, g3, g4, g5, g6⟩ := slt_regs
-  have hc := hL.same g2
+  have hc := hL.same (S' := S') g2
   refine cont s1 (hL.at' rfl g1 h0.df h0.live hc limNil_ok) ⟨((hL.kr g1) .rbp (by decide) rfl).trans rbp, ?_, hL.reg g5, ?_⟩ (hL.reg g3) hc
   · exact (hL.reg g4).trans (J.ptr.rSl.ld rfl h0.live (by decide) J.slP)
   · exact (hL.reg g6).trans (J.ptr.rSl.ld rfl h0.live (by decide) J.slL)
 
 /-- **The end of a task** (`1863 → 84`, `1869`). -/
-theorem fin_step (B : Body L S' C k d0) {fo : BitVec 64} {t e : Nat} (ht : t + 1 < 2 ^ 64) (he : e < 2 ^ 64) {s0 : MachineState} (h0 : At L S' k d0 1863 s0)
+theorem fin_step (B : Body L S' C k d0) {t e : Nat} (ht : t + 1 < 2 ^ 64) (he : e < 2 ^ 64) {s0 : MachineState} (h0 : At L S' k d0 1863 s0)
     (r12 : reg s0.data .r12 = BitVec.ofNat 64 e) (w16 : L.w s0.data.dmem 0 16 = sl) (w304 : L.w s0.data.dmem 0 304 = BitVec.ofNat 64 (t + 1)) {P : MachineState → Prop}
     (cont : ∀ s1, At L S' k d0 (if t + 1 = e then 1869 else 84) s1 → Kr [.rax, .rbx, .rdx, .r14] s0.data s1.data → reg s1.data .rbx = sl → reg s1.data .rdx = BitVec.ofNat 64 1 →
       reg s1.data .r14 = BitVec.ofNat 64 (t + 1) → Chg L S' [] s0.data.dmem s1.data.dmem → Eventually C.tr P s1) : Eventually C.tr P s0 := by
@@ -147,15 +153,17 @@ theorem fin_step (B : Body L S' C k d0) {fo : BitVec 64} {t e : Nat} (ht : t + 1
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl <;> rfl
   rw [← hS] at g1 g2 g3 g4 g5
-  have hc := hL.same g2
+  have hc := hL.same (S' := S') g2
   refine cont s1 (hL.at' (i := if t + 1 = e then 1869 else 84) ?_ g1 h0.df h0.live hc limNil_ok) (hL.kr g1) ((hL.reg g3).trans l16) (hL.reg g4) ((hL.reg g5).trans l304) hc
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   have q := l304.eq e12 ht he
   rcases hlf with rfl | rfl
-  · have := cond1 hL.conds
-    sorry
-  · have := cond1 hL.conds
-    sorry
+  · have := (eval_not q).symm.trans (cond1 hL.conds)
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at this
+    rw [ite_eq_right this]
+  · have := (eval_not q).symm.trans (cond1 hL.conds)
+    simp only [Bool.not_eq_false', decide_eq_true_eq] at this
+    rw [ite_eq_left this]
 
 /-- The frame's words in a task. -/
 @[expose] def tskF (L : Lay) (fo sl stp : BitVec 64) (t : Nat) : List (Nat × BitVec 64) :=
@@ -170,6 +178,65 @@ theorem tskF_mem {fo : BitVec 64} {t : Nat} : (8, fo) ∈ tskF L fo sl stp t ∧
     (304, BitVec.ofNat 64 (t + 1)) ∈ tskF L fo sl stp t ∧ (312, BitVec.ofNat 64 t) ∈ tskF L fo sl stp t ∧ (0, L.sums) ∈ tskF L fo sl stp t ∧ (24, 1536#64) ∈ tskF L fo sl stp t := by
   simp [tskF, tskW]
 
+omit [Host] in
+theorem tskF_masks {fo : BitVec 64} {t : Nat} {p : Nat × BitVec 64} (h : p ∈ masks) : p ∈ tskF L fo sl stp t := by simp [tskF, tskW, h]
+
+omit [Host] in
+theorem tskF_tail {fo : BitVec 64} {t : Nat} {p : Nat × BitVec 64} (h : p ∈ (304, BitVec.ofNat 64 (t + 1)) :: tskW fo sl stp) : p ∈ tskF L fo sl stp t := by
+  rcases List.mem_cons.1 h with rfl | h <;> simp [tskF, *]
+
+/-- **A task's payloads** (`84 → 493`), from whatever the payloads' block held. -/
+theorem task_pay (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {kL : Nat} (hpL : Placed WitnessLayer.code kL) (h16 : 16 ≤ S') {acc : ℕ → F192Unreduced} {t : Nat}
+    (ht : t < M.tasks) {s0 : MachineState} (h : TskI L S' k d0 E.fold sl rb stp acc t s0) {P : MachineState → Prop}
+    (cont : ∀ s1 bk Pl, At L S' k d0 493 s1 → PayR L bk rb s1.data → Fw L (tskF L E.fold sl stp t) s1.data.dmem → SumsAt L acc s1.data.dmem →
+      PayAt L (payloadsLoop (M.block t) Pl) s1.data.dmem → Eventually C.tr P s1) : Eventually C.tr P s0 := by
+  have hg := B.geo
+  refine head_step B J ht h fun s1 h1 di1 si1 dx1 bx1 bp1 c1 f1 ↦ ?_
+  refine lay_call B J hpL h16 ht h1 di1 si1 dx1 fun s2 h2 k2 c2 hB ↦ ?_
+  refine slt_step B J h2 ((k2 .rbx rfl).trans bx1) ((k2 .rbp rfl).trans bp1) fun s3 h3 pr3 ax3 c3 ↦ ?_
+  replace c3 := c2.join c3
+  have f3 : Fw L (tskF L E.fold sl stp t) s3.data.dmem := hg.fw (fl := []) (ol := []) f1 c3 (tskF_avoids (by decide)) rfl fun _ h ↦ (nomatch h)
+  have S3 := (h.sums.keep hg c1 (by decide)).keep hg c3 (by decide)
+  have hP : PayAt L (fun p i ↦ (L.w s3.data.dmem 1 (192 * p + 8 * i)).toNat) s3.data.dmem := fun p _ i _ ↦ by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  refine pay_stage B hB h3 pr3 ax3 (f3.sub fun p hp ↦ tskF_masks hp) hP fun s4 h4 pr4 c4 P4 ↦ ?_
+  have f4 := hg.fw (fl := (64, 72) :: flPay) (ol := [(1, 0, plBytes)]) f3 c4 (tskF_avoids (by decide)) (by decide) (by decide)
+  have S4 := S3.keep hg c4 (by decide)
+  exact cont s4 _ _ h4 pr4 f4 S4 P4
+
+/-- **A task's rows** (`493 → 1327`): those of the model. -/
+theorem task_rows (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ → F192Unreduced} {t : Nat} {bk : BitVec 64} {Pl : ℕ → Part} {s4 : MachineState}
+    (h4 : At L S' k d0 493 s4) (pr4 : PayR L bk rb s4.data) (f4 : Fw L (tskF L E.fold sl stp t) s4.data.dmem) (S4 : SumsAt L acc s4.data.dmem)
+    (P4 : PayAt L (payloadsLoop (M.block t) Pl) s4.data.dmem) {P : MachineState → Prop}
+    (cont : ∀ s1, At L S' k d0 1327 s1 → reg s1.data .r13 = E.fold → reg s1.data .rbp = rb → reg s1.data .rbx = 1#64 → L.w s1.data.dmem 0 672 = L.rows →
+      Fw L (tskF L E.fold sl stp t) s1.data.dmem → SumsAt L acc s1.data.dmem →
+      RowsAt L (rowsOf M.ord M.st (payloadsLoop (M.block t) fun _ ↦ partZero)) 192 s1.data.dmem → Eventually C.tr P s1) : Eventually C.tr P s4 := by
+  have hg := B.geo
+  refine rows_stage B J.grp J.ptr h4 pr4 (f4 (8, E.fold) tskF_mem.1) (f4 (16, sl) tskF_mem.2.1) P4 fun s5 h5 r13 rbp rbx w672 c5 R5 ↦ ?_
+  have f5 := hg.fw (fl := flRows) (ol := [(2, 0, rowsBytes)]) f4 c5 (tskF_avoids (by decide)) (by decide) (by decide)
+  have S5 := S4.keep hg c5 (by decide)
+  exact cont s5 h5 r13 rbp rbx w672 f5 S5 fun r hr i hi ↦ (R5 r hr i hi).trans (congrArg (fun p : Part ↦ BitVec.ofNat 64 (p i)) (rowsOf_task J.grp.ok _ _ hr))
+
+/-- **A task's sums** (`1327 → 1863`). -/
+theorem task_sums (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ → F192Unreduced} {t : Nat} (ht : t < M.tasks) {R : ℕ → Part} {s5 : MachineState}
+    (h5 : At L S' k d0 1327 s5) (r13 : reg s5.data .r13 = E.fold) (rbp : reg s5.data .rbp = rb) (rbx : reg s5.data .rbx = 1#64) (w672 : L.w s5.data.dmem 0 672 = L.rows)
+    (f5 : Fw L (tskF L E.fold sl stp t) s5.data.dmem) (S5 : SumsAt L acc s5.data.dmem) (R5' : RowsAt L R 192 s5.data.dmem) {P : MachineState → Prop}
+    (cont : ∀ s1, At L S' k d0 1863 s1 → WrdR L rb E.weightsV stp E.fold t s1.data → Fw L ((304, BitVec.ofNat 64 (t + 1)) :: tskW E.fold sl stp) s1.data.dmem →
+      SumsAt L (sumsLoop acc (M.wt t).toE R) s1.data.dmem → Eventually C.tr P s1) : Eventually C.tr P s5 := by
+  have hg := B.geo
+  refine sums_stage B (wE := (M.wt t).toE) (stp := stp) (J.wgt t ht) h5 r13 rbp rbx (fun p hp ↦ ?_) R5' S5 fun s6 h6 w6 c6 S6 ↦ ?_
+  · simp only [sumW0, List.mem_cons, List.not_mem_nil, or_false] at hp
+    obtain ⟨-, -, m3, -, m5, m6, m7⟩ := tskF_mem (L := L) (fo := E.fold) (sl := sl) (stp := stp) (t := t)
+    rcases hp with rfl | rfl | rfl | rfl | rfl
+    · exact f5 _ m6
+    · exact f5 _ m7
+    · exact f5 _ m3
+    · exact f5 _ m5
+    · exact w672
+  have f6 : Fw L ((304, BitVec.ofNat 64 (t + 1)) :: tskW E.fold sl stp) s6.data.dmem :=
+    hg.fw (fl := (0, 8) :: flCol) (ol := [(3, 0, sumsBytes)]) (f5.sub (l' := (304, BitVec.ofNat 64 (t + 1)) :: tskW E.fold sl stp) fun p hp ↦ tskF_tail hp) c6
+      (show avoids _ ([304, 8, 16, 296] ++ (List.range 4).flatMap fun j ↦ [7584 + 8 * j, 7616 + 8 * j]) = true by decide) (by decide) (by decide)
+  exact cont s6 h6 w6 f6 S6
+
 /-- **A task** (`84 → 84`, `1869`): `partTask` on the sums. -/
 theorem task_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {kL : Nat} (hpL : Placed WitnessLayer.code kL) (h16 : 16 ≤ S') {acc : ℕ → F192Unreduced} {t e : Nat}
     (ht : t < M.tasks) (he : e < 2 ^ 64) {s0 : MachineState} (h : TskI L S' k d0 E.fold sl rb (BitVec.ofNat 64 e) acc t s0) {P : MachineState → Prop}
@@ -177,39 +244,9 @@ theorem task_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {kL : Nat} (h
       (t + 1 = e → At L S' k d0 1869 s1 ∧ reg s1.data .rbp = rb ∧ SumsAt L (partTask M acc t) s1.data.dmem) → Eventually C.tr P s1) : Eventually C.tr P s0 := by
   have hg := B.geo
   have t64 := J.fit.1
-  refine head_step B J ht h fun s1 h1 di1 si1 dx1 bx1 bp1 c1 f1 ↦ ?_
-  refine lay_call B J hpL h16 ht h1 di1 si1 dx1 fun s2 h2 k2 c2 hB ↦ ?_
-  refine slt_step B J h2 ((k2 .rbx rfl).trans bx1) ((k2 .rbp rfl).trans bp1) fun s3 h3 pr3 ax3 c3 ↦ ?_
-  replace c3 := c2.join c3
-  have f3 : Fw L (tskF L E.fold sl (BitVec.ofNat 64 e) t) s3.data.dmem := hg.fw (fl := []) (ol := []) f1 c3 (tskF_avoids (by decide)) rfl fun _ h ↦ (nomatch h)
-  have S3 := (h.sums.keep hg c1 (by decide)).keep hg c3 (by decide)
-  have hP : PayAt L (fun p i ↦ (L.w s3.data.dmem 1 (192 * p + 8 * i)).toNat) s3.data.dmem := fun p _ i _ ↦ by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  refine pay_stage B hB h3 pr3 ax3 (f3.sub fun p hp ↦ by unfold tskF tskW; iterate 7 apply List.mem_cons_of_mem; exact hp) hP fun s4 h4 pr4 c4 P4 ↦ ?_
-  have f4 := hg.fw (fl := (64, 72) :: flPay) (ol := [(1, 0, plBytes)]) f3 c4 (tskF_avoids (by decide)) (by decide) (by decide)
-  have S4 := S3.keep hg c4 (by decide)
-  refine rows_stage B J.grp J.ptr h4 pr4 (f4 _ tskF_mem.1) (f4 _ tskF_mem.2.1) P4 fun s5 h5 r13 rbp rbx w672 c5 R5 ↦ ?_
-  have f5 := hg.fw (fl := flRows) (ol := [(2, 0, rowsBytes)]) f4 c5 (tskF_avoids (by decide)) (by decide) (by decide)
-  have S5 := S4.keep hg c5 (by decide)
-  have R5' : RowsAt L (rowsOf M.ord M.st (payloadsLoop (M.block t) fun _ ↦ partZero)) 192 s5.data.dmem := fun r hr i hi ↦ by
-    rw [← rowsOf_congr J.grp.ok (fun j hj ↦ (payloadsLoop_eq _ _ hj).trans (payloadsLoop_eq _ _ hj).symm) hr]
-    exact R5 r hr i hi
-  refine sums_stage B (wE := (M.wt t).toE) (J.wgt t ht) h5 r13 rbp rbx (fun p hp ↦ ?_) R5' S5 fun s6 h6 w6 c6 S6 ↦ ?_
-  · simp only [sumW0, List.mem_cons, List.not_mem_nil, or_false] at hp
-    obtain ⟨-, -, m3, -, m5, m6, m7⟩ := tskF_mem (L := L) (fo := E.fold) (sl := sl) (stp := BitVec.ofNat 64 e) (t := t)
-    rcases hp with rfl | rfl | rfl | rfl | rfl
-    · exact f5 _ m6
-    · exact f5 _ m7
-    · exact f5 _ m3
-    · exact f5 _ m5
-    · exact w672
-  have f6 : Fw L ((304, BitVec.ofNat 64 (t + 1)) :: tskW E.fold sl (BitVec.ofNat 64 e)) s6.data.dmem :=
-    hg.fw (fl := (0, 8) :: flCol) (ol := [(3, 0, sumsBytes)]) (f5.sub (l' := (304, BitVec.ofNat 64 (t + 1)) :: tskW E.fold sl (BitVec.ofNat 64 e)) fun p hp ↦ by
-      unfold tskF
-      rcases List.mem_cons.1 hp with rfl | hp
-      · simp
-      · iterate 4 apply List.mem_cons_of_mem
-        exact hp) c6
-      (show avoids _ ([304, 8, 16, 296] ++ (List.range 4).flatMap fun j ↦ [7584 + 8 * j, 7616 + 8 * j]) = true by decide) (by decide) (by decide)
+  refine task_pay B J hpL h16 ht h fun s4 bk Pl h4 pr4 f4 S4 P4 ↦ ?_
+  refine task_rows B J h4 pr4 f4 S4 P4 fun s5 h5 r13 rbp rbx w672 f5 S5 R5 ↦ ?_
+  refine task_sums B J ht h5 r13 rbp rbx w672 f5 S5 R5 fun s6 h6 w6 f6 S6 ↦ ?_
   refine fin_step B (t := t) (by omega) he h6 w6.r12 (f6 (16, sl) (by simp [tskW])) (f6 (304, _) List.mem_cons_self) fun s7 h7 k7 bx7 dx7 r7 c7 ↦ ?_
   have f7 : Fw L (tskW E.fold sl (BitVec.ofNat 64 e)) s7.data.dmem :=
     hg.fw (fl := []) (ol := []) (f6.sub fun p hp ↦ List.mem_cons_of_mem _ hp) c7 (tskW_avoids (by decide)) rfl fun _ h ↦ (nomatch h)
@@ -224,7 +261,7 @@ theorem task_loop (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {kL : Nat} (h
       (∀ s1, At L S' k d0 1869 s1 → reg s1.data .rbp = rb → SumsAt L ((List.range' t (n + 1)).foldl (partTask M) acc) s1.data.dmem → Eventually C.tr P s1) → Eventually C.tr P s0
   | 0, t, acc, hn, s0, h, cont => task_step B J hpL h16 (by omega) (Nat.lt_of_le_of_lt he J.fit.1) h fun s1 _ h1 ↦ by
       obtain ⟨a, b, c⟩ := h1 hn
-      exact cont s1 a b c
+      exact cont s1 a b (by rw [List.range'_succ, List.range'_zero, List.foldl_cons, List.foldl_nil]; exact c)
   | n + 1, t, acc, hn, s0, h, cont => task_step B J hpL h16 (by omega) (Nat.lt_of_le_of_lt he J.fit.1) h fun s1 h1 _ ↦
       task_loop B J hpL h16 he n (t + 1) _ (by omega) s1 (h1 (by omega)) fun s2 a b c ↦ cont s2 a b (by rwa [List.range'_succ, List.foldl_cons])
 
