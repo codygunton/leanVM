@@ -1,5 +1,4 @@
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.Freed
-import ProverAsm.Witness.X64.FromCommitted.Entry
 import ProverAsm.Heavy
 
 /-!
@@ -40,8 +39,16 @@ theorem OwnAt.keep {d d' : DataMem} {a : BitVec 64} {v : Nat} (h : OwnAt d a v) 
 theorem OwnL.keep {d d' : DataMem} {q : BitVec 64} {o n z : Nat} (h : OwnL d q o n) (hz : 24 * n ≤ z) (hs : ∀ p, InRange q z p → d'.get? p = d.get? p) : OwnL d' q o n := fun j hj ↦
   (h j hj).keep fun i hi ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hs _ (inRange_lt' (by omega))
 
+/-- A word of a constant's bytes. -/
+theorem table_word {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) {o v : Nat} (hv : v < 256 ^ 8) (hb : ∀ i < 8, bs[o + i]? = some (UInt8.ofNat (v / 256 ^ i))) : WordAt d (a + BitVec.ofNat 64 o) 8 v := by
+  refine ProverAsm.Runtime.wordAt_of_digits hv fun i hi ↦ ?_
+  obtain ⟨hlt, he⟩ := List.getElem?_eq_some_iff.mp (hb i hi)
+  have := h (o + i) hlt
+  rw [BitVec.ofNat_add, ← BitVec.add_assoc, he] at this
+  exact this
+
 /-- What a walk writes for the source `v`. -/
-theorem own_words [Kraken.Labels] {m0 : MachineData} {d : DataMem} {E : Env} {v : Nat} {a : BitVec 64} (hv : v < 8) (hb : E.base 1 = a) (h : AllOf (fun w ↦ WordAt d (place m0 E w) 8 (w.v.eval E).toNat) (ownW v)) : OwnAt d a v := by
+theorem own_words [Host] {m0 : MachineData} {d : DataMem} {E : Env} {v : Nat} {a : BitVec 64} (hv : v < 8) (hb : E.base 1 = a) (h : AllOf (fun w ↦ WordAt d (place m0 E w) 8 (w.v.eval E).toNat) (ownW v)) : OwnAt d a v := by
   have e0 : ∀ x, WordAt d (E.base 1 + BitVec.ofNat 64 0) 8 x → WordAt d a 8 x := fun x h ↦ by rw [hb] at h; exact word_zero.mp h
   have hb6 : ∀ t < 6, [6, 21, 36, 44, 59, 73].getD t 0 < 2 ^ 64 := by decide
   by_cases h2 : v < 2
@@ -68,7 +75,7 @@ theorem ro_own {f : Nat} {ts : List (BitVec 64 × Nat)} (h : KeptAt rt S σ T po
   obtain ⟨h1, h2, -, -⟩ := Ro.free q hq
   obtain ⟨r, hr, hin⟩ := hq
   have hm := mapped_in (Ro.map r hr) hin
-  rcases h.own_src hb hx with (hx | hx | ⟨i, hi, hx⟩) | ⟨c, hc, hx⟩
+  rcases h.own_src hb hx with (hx | hx | ⟨_, hi, hx⟩) | ⟨c, hc, hx⟩
   · exact h1 hx
   · exact ProverAsm.Runtime.not_none_of_some hm hx
   · exact h2 (let ⟨c, hc, hx⟩ := line_region hi hx; ⟨c, List.mem_append_left _ hc, hx⟩)
@@ -77,7 +84,7 @@ theorem ro_own {f : Nat} {ts : List (BitVec 64 × Nat)} (h : KeptAt rt S σ T po
 /-- A read-only region is a region of a template, apart from a part of a held block. -/
 theorem ro_seen {f : Nat} {ts : List (BitVec 64 × Nat)} (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own st.data) (Ro : RoAt S σ T pool wp tb cell sc blocks rw m0 ts) {r : BitVec 64 × Nat} (hr : r ∈ ts) (h0 : 0 < r.2) :
     Seen S m0 st.data.dmem r ∧ ∀ c : BitVec 64 × Nat, ∀ b ∈ own, Seen S m0 st.data.dmem c → (∀ q, InRange c.1 c.2 q → InRange b.1 b.2 q) → Apart c.1 c.2 r.1 r.2 :=
-  ⟨⟨h0, (Ro.off r hr).1, fun i hi ↦ (Ro.now H h ⟨r, hr, inRange_lt' hi⟩).2.1, fun _ hq ↦ (Ro.now H h ⟨r, hr, hq⟩).2.2.2.2.2⟩,
+  ⟨⟨h0, (Ro.off r hr).1, fun _ hi ↦ (Ro.now H h ⟨r, hr, inRange_lt' hi⟩).2.1, fun _ hq ↦ (Ro.now H h ⟨r, hr, hq⟩).2.2.2.2.2⟩,
     fun _ _ hb hc hs ↦ ProverAsm.Runtime.Fragment.apart_of_disjoint hc.pos h0 hc.noWrap (Ro.off r hr).1 fun q h1 h2 ↦ ro_own H h Ro ⟨r, hr, h2⟩ hb (hs q h1)⟩
 
 omit H in
@@ -111,12 +118,12 @@ theorem own_regions {f : Nat} (h : KeptAt rt S σ T pool wp tb cell sc f blocks 
 
 /-- The words of the first columns now. -/
 theorem base_words {f : Nat} (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own st.data) (Ro : RoAt S σ T pool wp tb cell sc blocks rw m0 [(addrOf basesL, 48)]) (hB : BytesAt m0.dmem (addrOf basesL) basesB) : ∀ t < 6, WordAt st.data.dmem (addrOf basesL + BitVec.ofNat 64 (8 * t)) 8 (BitVec.ofNat 64 (bases.getD t 0)).toNat := fun t ht ↦
-  word_ofNat (Ro.word H h (List.mem_singleton_self _) (by simp only; omega) (ProverAsm.Witness.X64.FromCommitted.wordAt_table hB (bases_word t ht).1 (bases_word t ht).2))
+  word_ofNat (Ro.word H h (List.mem_singleton_self _) (by simp only; omega) (table_word hB (bases_word t ht).1 (bases_word t ht).2))
 
 /-- **The owners while they are written**: `n` of them in the buffer `q` of `z` bytes, from the source `o` on. -/
 structure Ows (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks W : List (BitVec 64 × Nat)) (m0 : MachineData) (lines' : Nat → BitVec 64 × Nat) (own0 : List (BitVec 64 × Nat)) (d0 : DataMem) (s0 : MachineState)
     (dx : DataMem) (Xs : List (BitVec 64 × Nat)) (bp q : BitVec 64) (o z n f : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (ws : List (Nat × Nat)) (st : MachineState) : Prop where
-  now : Now f ((q, z) :: (bp, 2672) :: Xs) σ' own st
+  now : Nw rt S σ T pool wp tb cell sc blocks W m0 lines' own0 d0 s0 f ((q, z) :: (bp, 2672) :: Xs) σ' own st
   all : PList st.data.dmem (allV bp) 167 srcAll
   mine : OwnL st.data.dmem q o n
   ws : Ws m0 st.data.dmem ws
@@ -125,8 +132,8 @@ structure Ows (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell
 local notation "Ow" => Ows rt S σ T pool wp tb cell sc blocks W m0 lines' own0 d0 s0
 
 /-- A turn's writes. -/
-theorem Ows.step {bp q : BitVec 64} {o z n c : Nat} (h : Ow dx Xs bp q o z n 2936 σ' own ws st) {rs : List (BitVec 64 × Nat)} {E : Env} {e : Exp} (G : Got S m0 rs E k e st.data.dmem s0 st') (hk : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own st'.data)
-    (hr : rs[0]? = some (q + BitVec.ofNat 64 (24 * n), 24)) (hb : E.base 1 = q + BitVec.ofNat 64 (24 * n)) (hn : 24 * n + 24 ≤ z) (ho : o + n < 167) (hl : e.lim = [(0, 0, 8), (1, 0, 24)]) (hw : AllOf (fun w ↦ WordAt st'.data.dmem (place m0 E w) 8 (w.v.eval E).toNat) (ownW (srcAll.getD (o + n) 0)))
+theorem Ows.step {bp q : BitVec 64} {o z n : Nat} (h : Ow dx Xs bp q o z n 2936 σ' own ws st) {rs : List (BitVec 64 × Nat)} {E : Env} {e : Exp} (G : Got S m0 rs E k e st.data.dmem s0 st') (hk : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own st'.data)
+    (hr : rs[0]? = some (q + BitVec.ofNat 64 (24 * n), 24)) (hb : E.base 1 = q + BitVec.ofNat 64 (24 * n)) (hn : 24 * n + 24 ≤ z) (ho : o + n < 167) (hl : e.lim = [(1, 0, 24)]) (hw : AllOf (fun w ↦ WordAt st'.data.dmem (place m0 E w) 8 (w.v.eval E).toNat) (ownW (srcAll.getD (o + n) 0)))
     (hc : ((ws.map (·.1)).all fun o ↦ clear [] o 8 && Nat.ble (o + 8) 2888) = true) : Ow dx Xs bp q o z (n + 1) f σ' own ws st' := by
   have hne : (bp, 2672) ≠ (q, z) := fun e ↦ (List.nodup_cons.mp h.now.nd).1 (by rw [← e]; simp)
   obtain ⟨N1, o1, o2⟩ := h.now.write H (b := (q, z)) (a := q + BitVec.ofNat 64 (24 * n)) (z := 24) (lo := 0) (hi := 24) (u := 24 * n) G hk (by simp) hr rfl hn (by rw [hl]; rfl) (by rw [hl]; rfl)

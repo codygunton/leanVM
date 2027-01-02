@@ -126,7 +126,7 @@ abbrev cOwn2' : Cut2 := tm 4439 4510 [(.rax, .var 18), (.rbx, L 1416), (.rbp, L 
 abbrev cBlk (s v : Nat) : Cut2 := tm (if s = 1 then 4465 else 4534) 0 [(.rax, .var 18), (.rdx, .ptr 1 16), (.rcx, .var 19), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 2 0), (.r15, .var 20)] (⟨2, 0, 8, L v⟩ :: baseW 3)
   [(40, 24), (41, 16), (42, 48)] [2, 3] [(basesL, 3)]
 abbrev cOwn3 : Cut2 := tm 4482 4503 [(.rax, .var 18), (.rbp, L 59), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 59)] [] [(40, 2672)] [1]
-abbrev cOwn3' : Cut2 := tm 4503 4510 [(.rax, .var 18), (.rbx, L 1176), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] []
+abbrev cOwn3' : Cut2 := tm 4503 4510 [(.rax, .var 18), (.rbx, L 1176), (.rbp, L 59), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] []
 
 /-! ## The spans, and the columns -/
 
@@ -268,8 +268,8 @@ abbrev eBlk (s v : Nat) : List Exp := let n := if s = 1 then 59 else 49
   let rs : List (Reg64 × Sym) := [(.rax, .var 18), (.rcx, ad (.var 19) (L 1)), (.rdx, .ptr 1 40), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 2 16), (.r15, .var 20)]
   [here (if s = 1 then 4478 else 4549) [(isE (.ptr 2 0) (.var 21), true)] [] [] [], here (if s = 1 then 4482 else 4547) [(isE (L n) (ad (.var 19) (L 1)), true), (isE (.ptr 2 0) (.var 21), false)] rs (ownW v) [] [] [(1, 0, 24)],
     here (if s = 1 then 4465 else 4534) [(isE (L n) (ad (.var 19) (L 1)), false), (isE (.ptr 2 0) (.var 21), false)] rs (ownW v) [] [] [(1, 0, 24)]]
-abbrev eOwn3 : List Exp := [into allocL 4503 [] [(.rbx, L 1176), (.rsi, L 8), (.rdi, L 1176), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 49)] [fw 504 (L 59), fw 512 (.var 18), fw 520 (L 59)] [(504, 528)]]
-abbrev eOwn3' : List Exp := [here 4534 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, L 0), (.rdx, ad (.var 18) (L 16)), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] [] [], into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
+abbrev eOwn3 : List Exp := [into allocL 4503 [] [(.rbx, L 1176), (.rbp, L 59), (.rsi, L 8), (.rdi, L 1176), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 49)] [fw 504 (L 59), fw 512 (.var 18), fw 520 (L 59)] [(504, 528)]]
+abbrev eOwn3' : List Exp := [here 4534 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, L 0), (.rdx, ad (.var 18) (L 16)), (.rbp, L 59), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] [] [], into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
 /-- The owners' three `Vec`s, at 1344. -/
 abbrev eSrcF : List Exp := [into "free" 4566 [] [(.rdi, .var 19)] [fw 1344 (L 59), fw 1352 (.var 20), fw 1360 (L 59), fw 1368 (L 59), fw 1376 (.var 21), fw 1384 (L 59), fw 1392 (L 49), fw 1400 (.var 18), fw 1408 (L 49)] [(528, 544), (1344, 1416)]]
 
