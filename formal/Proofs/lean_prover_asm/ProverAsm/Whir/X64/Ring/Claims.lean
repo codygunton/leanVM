@@ -444,7 +444,7 @@ theorem cM_step (hp : Placed code k)
       trivial⟩
   · obtain ⟨hm, hc, hpc⟩ := hh
     exact (eventually_reaches (fail_leaf hp hA rfl hm hrsp0 (by decide +kernel) (.inr rfl) hpc
-      (ProverAsm.Runtime.cause_of_null hcase ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mp rfl)))).mono fun _ ⟨hs, hr'⟩ =>
+      (ProverAsm.Runtime.cause_of_null (p := g 26) (hcase.imp_left fun h ↦ ⟨h.1, trivial, h.2⟩) ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mp rfl)))).mono fun _ ⟨hs, hr'⟩ =>
       .inr ⟨(ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mp rfl, hr.trans hr', hs⟩
   obtain ⟨hm, hc, hpc⟩ := hh
   have h0 : g 26 ≠ 0 := fun h0 =>

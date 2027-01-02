@@ -61,7 +61,7 @@ theorem step437 (hp : Placed code k) (hD : DuplexSpec) (h : BalanceEntry rt S σ
     Eventually (step1 Host.exe) (fun st' => (NativeRustcX64.reg st.data .rax = 0 ∧ VecExit st') ∨ ∃ g',
       At2 k m0 fsz (Out σ0 S pool wp T sc a m0) (Hp σ0 m0) (cS 1) (PSm rt σ0 m0 a Q n 1) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) w437 ⟨trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w437_rsp (.inr rfl) hpc (ProverAsm.Runtime.cause_of_null hA.p (zero_cond' hc.1))).mono fun _ h =>
+    ⟨fun st' ⟨hm, hc, hpc⟩ => (refused_leaf hp hA rfl hm w437_rsp (.inr rfl) hpc (ProverAsm.Runtime.cause_of_null (p := g 79) (hA.p.imp_left fun h ↦ ⟨h.1, trivial, h.2⟩) (zero_cond' hc.1))).mono fun _ h =>
         .inl ⟨(hA.m.regs .rax _ rfl).trans (zero_cond' hc.1), h⟩,
       fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have h79 : g 79 ≠ 0 := nz_cond hc.1

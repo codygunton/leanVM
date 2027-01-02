@@ -196,7 +196,7 @@ theorem Body.reserve {k k' kf Sr size n o : Nat} {h : VecHdr} {R' : List (BitVec
     rw [hsi] at q5 q8
     rw [hdx] at q5
     exact cont σ'' h' st2 p1 q1 q2 q3 q4 q5.1 q6 q7 q8 (hs.trans hs2)
-  · exact .done _ (hR st2 (refused_sub hj reserve_callee hs hpc hs2 (.of_raw p1 p2)))
+  · exact .done _ (hR st2 (refused_sub hj reserve_callee hs hpc hs2 (.of_raw p1 p2.1 p2.2)))
 
 end
 

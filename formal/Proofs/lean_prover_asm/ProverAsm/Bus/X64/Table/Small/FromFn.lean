@@ -128,7 +128,7 @@ theorem fnS_ok : stFree none (fnP.S []) = true ∧ stFree none (fnE.S []) = true
 public section
 
 /-- The step relation of the whole code takes each step. -/
-theorem lift1 [Host] : ∀ s P, step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe s P → Eventually (step1 Host.exe) P s := fun _ _ h ↦ LibcWitness.stepAny (step1Acc_iff.mp h)
+theorem lift1 [Host] : ∀ s P, step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe s P → Eventually (step1 Host.exe) P s := fun _ _ h ↦ .one (Kraken.Effects.AllAcc.all h)
 
 theorem in_true {p : Ph} {bs : List (BitVec 64 × Nat)} : p.In (fun _ ↦ True) (fun _ ↦ True) bs := fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩
 

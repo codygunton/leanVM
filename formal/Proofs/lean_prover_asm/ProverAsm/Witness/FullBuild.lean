@@ -4,6 +4,7 @@ public import ProverAsm.Witness.StopTopology
 public import ProverAsm.Witness.StopPoolRun
 public import ProverAsm.Witness.AbortChain
 public import ProverAsm.Layout.X64.Build.S1
+import ProverAsm.Contract.Prove.CutsMask
 import ProverAsm.Layout.X64.Build.Start
 import ProverAsm.Runtime.LibcWitness.Alloc
 import ProverAsm.Runtime.X64.MaskedCall
@@ -70,9 +71,9 @@ theorem OffSetups.system [Host] {s : MachineState} (h : OffSetups s) : SetupSyst
   ⟨fun _ hr ↦ absurd rfl (h _ hr).1, fun _ hr ↦ absurd rfl (h _ hr).2⟩
 
 /-- **`malloc` with a full heap meets its contract**, in the runtime whose live blocks do not change. -/
-theorem malloc_full_spec [Host] {k B S : Nat} {L : List (BitVec 64 × Nat)} (hp : NativeRustcX64.Placed lib0 k) : MallocSpec (fullRt B L) S := fun σ m ⟨hpre, _, hr⟩ ↦
+theorem malloc_full_spec [Host] {k B S : Nat} {L : List (BitVec 64 × Nat)} (hp : NativeRustcX64.Placed lib0 k) (hR : Host.refuses) : MallocSpec (fullRt B L) S := fun σ m ⟨hpre, _, hr⟩ ↦
   (malloc_none (Wr := fun _ ↦ True) hp hpre.2.1.2.1 (stackOk_zero hpre.1) rfl rfl).step1.monoR fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦
-    ⟨h1, h2, ⟨σ, rtPost_same hpre ⟨h5, fun p h ↦ by rw [h3]; exact h⟩ h3 _, .inl ⟨h4, rfl⟩, holeKept_of_eq h3⟩, h6.trans hr.2⟩
+    ⟨h1, h2, ⟨σ, rtPost_same hpre ⟨h5, fun p h ↦ by rw [h3]; exact h⟩ h3 _, .inl ⟨h4, rfl, hR⟩, holeKept_of_eq h3⟩, h6.trans hr.2⟩
 
 /-- **`calloc` with a full heap returns `0`**, and it writes nothing. -/
 theorem calloc_none [Host] {k B S : Nat} {σ : RtState} {m : MachineData} (hp : NativeRustcX64.Placed lib0 k) (hpre : RtPre (wrt B) S σ m) (hf : Full m.dmem) (hpos : 0 < (reg m .rdi).toNat * (reg m .rsi).toNat) :
@@ -142,21 +143,20 @@ theorem calloc_none [Host] {k B S : Nat} {σ : RtState} {m : MachineData} (hp : 
     fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4.trans (ha5.trans h0), hs5.trans h5⟩
 
 /-- **`calloc` with a full heap meets its contract**, in the runtime whose live blocks do not change. -/
-theorem calloc_full_spec [Host] {k B S : Nat} {L : List (BitVec 64 × Nat)} (hp : NativeRustcX64.Placed lib0 k) (hdf : DfKept) : CallocSpec (fullRt B L) S := fun σ ↦
+theorem calloc_full_spec [Host] {k B S : Nat} {L : List (BitVec 64 × Nat)} (hp : NativeRustcX64.Placed lib0 k) (hdf : DfKept) (hR : Host.refuses) : CallocSpec (fullRt B L) S := fun σ ↦
   spec_df' hdf (fun _ h ↦ h.2.2.df) fun _ ⟨hpre, hpos, _⟩ ↦ (calloc_none (B := B) hp ⟨hpre.1, hpre.2.1.1, hpre.2.2⟩ hpre.2.1.2.1 hpos).mono fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
-    ⟨h1, h2, σ, ⟨rtPost_same hpre h5 h3 _, .inl ⟨h4, rfl⟩, holeKept_of_eq h3⟩, fun h ↦ absurd h4 h⟩
+    ⟨h1, h2, σ, ⟨rtPost_same hpre h5 h3 _, .inl ⟨h4, rfl, hR⟩, holeKept_of_eq h3⟩, fun h ↦ absurd h4 h⟩
 
 section
 variable [Host] {k : Nat} {B S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
-omit [Host] in
 /-- The build's start for the runtime with a full heap. -/
-theorem buildPre_full [Kraken.Labels] (h : BuildPreAt cold (wrt B) S σ T pool wp cell tb sc proveBuildLoc a m0) (hf : Full m0.dmem) : BuildPreAt cold (fullRt B σ.live) S σ T pool wp cell tb sc proveBuildLoc a m0 := by
+theorem buildPre_full (h : BuildPreAt cold (wrt B) S σ T pool wp cell tb sc proveBuildLoc a m0) (hf : Full m0.dmem) : BuildPreAt cold (fullRt B σ.live) S σ T pool wp cell tb sc proveBuildLoc a m0 := by
   obtain ⟨h1, h2, h3, ⟨r1, r2, r3⟩, h5⟩ := h
   exact ⟨h1, h2, h3, ⟨r1, ⟨r2, hf, rfl⟩, r3⟩, h5⟩
 
 /-- **The build with a full heap stops at its first allocation**: from directive 118 the run comes to `raw_vec::handle_error`. -/
-theorem build_stops {kl : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hl : NativeRustcX64.Placed lib0 kl) (h : BuildPreAt cold (fullRt B σ.live) S σ T pool wp cell tb sc proveBuildLoc a m0)
+theorem build_stops {kl : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hl : NativeRustcX64.Placed lib0 kl) (hR : Host.refuses) (h : BuildPreAt cold (fullRt B σ.live) S σ T pool wp cell tb sc proveBuildLoc a m0)
     (h8 : 8 ≤ S) (ha : StopFacts a) (h0 : 0 < a.run.span) (hs : a.run.span < 2 ^ 64) : Eventually (step1 Host.exe) FailStop ⟨m0, Host.addrOf (k + 118)⟩ := by
   have : PanicOk (fun _ ↦ False) a := ⟨.inl ha⟩
   have hst : AtB k σ T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0) ⟨m0, Host.addrOf (k + c0.i)⟩ :=
@@ -173,7 +173,7 @@ theorem build_stops {kl : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prov
   have noZ : ∀ {g : Nat → BitVec 64} {st : MachineState}, ¬ AtB k σ T sc a (tb + addrOf inTaskDtpoffLabel) m0 cZ (PZ (fullRt B σ.live) S σ k (tb + addrOf inTaskDtpoffLabel) m0) g st := fun hA ↦ by
     obtain ⟨hB, _, hrb, hb⟩ := hA.p
     exact hb.elim (fun hb ↦ n0 hB hb.1) (none hrb)
-  refine (c0_stepC (Stp := fun _ ↦ False) (Sr := 0) hp h h8 (malloc_full_spec hl) hst).bind fun s hs ↦ ?_
+  refine (c0_stepC (Stp := fun _ ↦ False) (Sr := 0) hp h h8 (malloc_full_spec hl hR) hst).bind fun s hs ↦ ?_
   rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩ | hs
   · exact (cM_stepC hp h h8 { hA with p := hA.p.1 }).mono fun _ h ↦ h.elim (fun ⟨_, h⟩ ↦ (noZ h).elim) (·.1)
   · exact (noZ hA).elim
@@ -203,7 +203,7 @@ theorem clear_setups (hS : SetupsPlaced) {F : List Directive} (h : apartSetups F
 theorem abort_off (hS : SetupsPlaced) {p st : MachineState} (hp : AllocAbort p) (hr : Runs Host.exe p st) : ¬ AtSetup st.pc := by
   obtain ⟨k0, k1, k2, k3, k4, hch⟩ := hS.chain
   have ha : ∀ F ∈ chain, apartSetups F = true := by decide +kernel
-  rcases abort_runs hch hS.apart.1 hS.apart.2 hp hr with rfl | h
+  rcases abort_runs hch hS.apart.1 hS.apart.2.1 hS.apart.2.2 hp hr with rfl | h
   · obtain ⟨l, hl, e⟩ := hp.1
     rw [e]
     simp only [ProverAsm.Statement.allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
@@ -221,9 +221,9 @@ theorem abort_off (hS : SetupsPlaced) {p st : MachineState} (hp : AllocAbort p) 
     exact clear_setups hS (ha F hF) k hk i hi hz
 
 /-- **A run that stops at a failed allocation comes to no setup**, if it does so on the host where the setups' entries are masked too. -/
-theorem off_of_masked (hS : SetupsPlaced) {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (AtBad AtSetup)))) AllocAbort s) : OffSetups s := fun st hr ↦ by
+theorem off_of_masked (hS : SetupsPlaced) (hlib : ∀ a, ¬ Host.library.entry a) {s : MachineState} (hb : s.data.fsBase = Host.tp) (h : Eventually (@NativeRustcX64.step1 (H.mask (AtBad AtSetup)) (@Host.exe (H.mask (AtBad AtSetup)))) AllocAbort s) : OffSetups s := fun st hr ↦ by
   have key : ¬ AtSetup st.pc := by
-    rcases each_state (I := fun s ↦ ¬ AtSetup s.pc) (eventually_shut h) hr with h1 | ⟨p, hp, hr'⟩
+    rcases each_state (I := fun s ↦ ¬ AtSetup s.pc) (eventually_shut (fun a _ ↦ hlib a) hb h) hr with h1 | ⟨p, hp, hr'⟩
     · exact h1
     · exact abort_off hS hp hr'
   exact ⟨fun e ↦ key (.inl e), fun e ↦ key (.inr e)⟩
@@ -235,14 +235,14 @@ omit H in
 theorem lib_apart : apartSetups lib0 = true := by decide +kernel
 
 /-- **The build with a full heap comes to no setup.** -/
-theorem build_off {k kl B S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} (hS : SetupsPlaced)
+theorem build_off {k kl B S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData} (hS : SetupsPlaced) (hlib : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) (hb : m0.fsBase = Host.tp)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hl : Placed lib0 kl) (h : BuildPreAt cold (wrt B) S σ T pool wp cell tb sc proveBuildLoc a m0) (hf : Full m0.dmem) (h8 : 8 ≤ S) (ha : StopFacts a)
     (h0 : 0 < a.run.span) (hs : a.run.span < 2 ^ 64) : OffSetups ⟨m0, Host.addrOf (k + 118)⟩ := by
-  refine off_of_masked hS ?_
-  have r := @build_stops (H.mask (AtBad AtSetup)) k B S σ T cold pool wp cell tb sc a m0 kl (hp.mask fun i hi hz ↦ clear_setups hS code_apart _ hp i hi hz) (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz)
-    (by rw [mask_inst]; exact buildPre_full h hf) h8 ha h0 hs
-  rw [mask_addrOf, mask_inst] at r
-  exact eventually_weaken _ _ _ _ (fun _ h ↦ .of_raw h.1 h.2) r
+  refine off_of_masked hS hlib hb ?_
+  have r := @build_stops (H.mask (AtBad AtSetup)) k B S σ T cold pool wp cell tb sc a m0 kl (hp.mask fun i hi hz ↦ clear_setups hS code_apart _ hp i hi hz) (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz) hR
+    (by rw [ProverAsm.Contract.Prove.EntryImage.buildPreAt_mask]; exact buildPre_full h hf) h8 ha h0 hs
+  rw [mask_addrOf] at r
+  exact eventually_weaken _ _ _ _ (fun _ h ↦ .of_raw (by have h1 := h.1; rw [mask_inst] at h1; exact h1) h.2.1 h.2.2) r
 
 end
 

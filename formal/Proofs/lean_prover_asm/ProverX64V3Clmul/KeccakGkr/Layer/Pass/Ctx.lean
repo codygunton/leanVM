@@ -81,7 +81,7 @@ abbrev rd (bs : List (BitVec 64 × Nat)) : BitVec 64 → Prop := AllocRd x.S x.R
 abbrev wr (bs : List (BitVec 64 × Nat)) : BitVec 64 → Prop := AllocWr x.S x.WN x.m0 bs
 
 /-- The claim's own steps. -/
-abbrev tr [Host] (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose (x.rd bs) (x.wr bs)
+abbrev tr (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose (x.rd bs) (x.wr bs)
 
 /-- **The bytes of each kind**, `p` the buffer. -/
 def In (p : Option (BitVec 64)) : Kd → BitVec 64 → Prop

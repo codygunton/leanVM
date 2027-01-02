@@ -130,7 +130,7 @@ theorem seg_call_low_meets [Host] {B k ks ke km Sw S0 T : Nat} {σ : RtState} {x
       (NoWrap (addrOf topologyLabel) 20 ∧ (∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0) ∧
         (¬ PoolUninit m0.dmem → ¬ PoolUninit c.m0.dmem)) ∧ (∃ hb ≤ 0x10300BD0, HeapInv c.σ0 c.m0.dmem hb) ∧
       (rspOf c.m0).toNat ≤ (rspOf m).toNat ∧ ∀ q, ¬ σ.own q → ¬ InRange (rspOf m - 2896#64) 2896 q → c.m0.dmem.get? q = m.dmem.get? q := by
-  obtain ⟨wb, t, j, r, tab, ht, h0, h, hbump, hback⟩ := seg_call_low E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4
+  obtain ⟨wb, t, j, r, tab, ht, h0, h, hbump, hback⟩ := seg_call_low E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4
   obtain ⟨-, hnw, pb, bl1, -, hpc, -, hP, hC, ⟨R', hTi⟩, H1, g1, g2⟩ := h
   let e0 : SegRun.Top.Ctx :=
     { K := tightKit R', KSreads := R', KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := (wrt B).withBudget B, S := (B + 6688), σ0 := r,

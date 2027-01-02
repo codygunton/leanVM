@@ -29,7 +29,7 @@ open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.L
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (Trace exists_trace LibDf)
+open ProverX64V3Clmul.DispKit (Trace trace_exists LibDf)
 open ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverAsm.Statement.Closed (Args Bytes CodeLoaded Inv KeepsOff Library Placement Proper Started inv_step inv_start pinnedImage)
 open Frozen.P06 (SeedLinked SeedStacks StartMeets pinnedFns seedLinked_of seedStacks_of_library start_at_prove)
@@ -142,6 +142,7 @@ structure TwoCall (b : ProverX64V3Clmul.Shim.Ctx) (R M : BitVec 64 → Prop) (t 
   objects : ExecOnlyAt b.σ₀ tbP (ProverX64V3Clmul.Shim.frameSize + b.S) 1 (InMem R b.m0.dmem) b.buf b.cap b.m0
   ret : retOf b.m0 = noCode
   out : b.buf = 0 ∧ b.cap = 0
+  base : b.m0.fsBase = Host.tp
 
 /-- `TABLE` whose `Once` word is the image's is not built. -/
 theorem table_none {σ : RtState} {d : DataMem} {t : Option ProverX64V3Clmul.Hints.GPowHdr} (h : ProverX64V3Clmul.Hints.DlogTableAt σ d t)
@@ -173,7 +174,7 @@ theorem warm_call_at [ProverAsm.Runtime.LibcWitness.Two.End] : ∃ b R M, TwoCal
       rw [ProverAsm.Runtime.add_ofNat_add]
       exact far ProverX64V3Clmul.Hints.tableLabel (by decide +kernel) _ (by unfold ProverX64V3Clmul.Hints.onceOff; omega)
   obtain rfl := table_none hI2.ready.table tab
-  refine ⟨retB (warmB k0), LaterCall.inputR, _, ⟨rfl, rfl, hk, { K2 with table := hI2.ready.table, tableApart := hI2.ready.tableApart }, J, fun p hp ↦ ?_, hI2, hO2, hret, rfl, rfl⟩, fun hu ↦ hU (hu.of_agree fun i hi ↦ ?_),
+  refine ⟨retB (warmB k0), LaterCall.inputR, _, ⟨rfl, rfl, hk, { K2 with table := hI2.ready.table, tableApart := hI2.ready.tableApart }, J, fun p hp ↦ ?_, hI2, hO2, hret, ⟨rfl, rfl⟩, rfl⟩, fun hu ↦ hU (hu.of_agree fun i hi ↦ ?_),
     ProverX64V3Clmul.Runtime.TopologyAt.of_agree hTop fun i hi ↦ far topologyLabel (by decide +kernel) i (Nat.lt_of_lt_of_le hi (by decide)), h1, rfl, fun q hq ↦ ?_⟩
   · show ((retWritten _).dmem.get? p).isSome
     rw [retWritten_get]
@@ -249,7 +250,7 @@ theorem detected_call : ∃ b R M t, TwoCall b R M t ∧ PoolUninit b.m0.dmem �
     live := fun _ h ↦ nomatch h }
   obtain ⟨t'', hI, hO, -⟩ := K.laterCalls (b := bF k0 B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) hI0 hO0 hr2.2.1 hr2.2.2 { b with m0 := detect m } wInput argR (congrArg wrt hB.symm)
     (K.here (hB ▸ hr2)) hk C fun q hq ↦ ⟨fun hx ↦ (w6.own q hq).2 (hK q (.inl hx)), fun hx ↦ (w6.own q hq).2 (hK q (.inr (.inl hx)))⟩
-  refine ⟨{ b with m0 := detect m }, argR, M', t'', ⟨rfl, rfl, hk, { K with table := hI.ready.table, tableApart := hI.ready.tableApart }, C.toProve hr2 K.hole, fun p hp ↦ ?_, hI, hO, ?_, rfl, rfl⟩, hU w8, detect_topology m⟩
+  refine ⟨{ b with m0 := detect m }, argR, M', t'', ⟨rfl, rfl, hk, { K with table := hI.ready.table, tableApart := hI.ready.tableApart }, C.toProve hr2 K.hole, fun p hp ↦ ?_, hI, hO, ?_, ⟨rfl, rfl⟩, w6.thread⟩, hU w8, detect_topology m⟩
   · refine detect_kept m p ?_
     rw [hm]
     show ((wrote (FirstCall.dX _ _) 0 0).get? p).isSome
@@ -270,7 +271,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {R M : BitVec 64 → Prop} {t : Option 
 /-- **All premises at Prove's entry**, on an execution from there. -/
 theorem TwoCall.entry (h : TwoCall b R M t) : ∃ Sw S Sc ke kp k ks kw T, EntryPremises b wInput (InMem R b.m0.dmem) M tbP offT Sw S Sc ke kp k ks kw t T bumpW seenE := by
   obtain ⟨b0, _, _, Sw, S, Sc, ke, kp, k, ks, kw, _, h0, -, -, k0, rfl⟩ := cold_entry (Sl := 400) (by decide)
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨b.m0, Host.addrOf b.k⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Host.addrOf b.k⟩
   have hl := h0.library
   have hg := h0.getenv
   have hs := h0.claimStack
@@ -283,6 +284,7 @@ theorem TwoCall.entry (h : TwoCall b R M t) : ∃ Sw S Sc ke kp k ks kw T, Entry
     legal := h.legal
     kept := h.state.mem_off
     trace := hT
+    base := by rw [hT0]; exact h.base
     entry := hT0
     random := ?_
     mask := pathMask_of_legal h.legal }⟩
@@ -303,7 +305,7 @@ theorem TwoCall.seed_start (h : TwoCall b R M t) : ∃ (Sw : Nat) (T : Nat → M
   have I := E.legal
   obtain ⟨hst, -⟩ := seedStacks_of_library E.library E.claimStack E.workerStack E.callerStack
   obtain ⟨i, -, m, hi, hat, hpre, -⟩ := (ProverAsm.Contract.Prove.to_start (PR := ProverAsm.Model.End.Repr.shimRepr) I.hyp I.image E.prove E.link.path I.hole I.ready.random I.live fun q hq hx ↦
-    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace E.trace E.entry
+    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace E.trace E.base E.entry
   obtain ⟨kt, hkt⟩ : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k :=
     E.list (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) (a := ProverAsm.Statement.X64.proveFns) rfl, List.mem_of_getElem? (i := 8) rfl⟩)
   refine ⟨Sw, T, i, ⟨E.library.contracts, E.getenv, seedLinked_of E.list E.more E.tables, E.library.df, hst⟩, ⟨⟨kt, hkt, by rw [hi]; exact hkt.label (j := 0) rfl⟩, E.trace, E.random,
@@ -329,8 +331,8 @@ caller's own steps keep it. -/
 theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Closed.Thread) (K : BitVec 64 → Prop) (a : Args) (r : Nat → MachineState) (e : BitVec 64),
     CodeLoaded ∧ Placement p ∧ Library p ∧ Inv p b.σ₀ K b.m0 ∧ Proper p K b.σ₀ a b.m0 ∧ Trace r ∧ r 0 = ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩ ∧ KeepsOff p (retOf b.m0) r e ∧ ∃ ex, a.x.execution = .ok ex := by
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, -, -, c4, -, c5, -, ex, -, -, -, -, e1, e2, e3, -, en⟩ := written_call 0 0 0 0 0
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩
-  obtain ⟨e, he⟩ := c5 T hT
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Kraken.label! ProverAsm.Statement.executeLabel⟩
+  obtain ⟨e, he⟩ := c5 T hT (by rw [hT0]; exact h.base)
   have J := h.input
   have hr := J.rt
   have rng : ∀ q, ¬ InRange b.buf (8 * b.cap) q := fun q hq ↦ by

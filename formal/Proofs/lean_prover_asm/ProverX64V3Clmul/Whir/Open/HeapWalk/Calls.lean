@@ -250,7 +250,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
     (by simpa only [List.all_eq_true, Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq, Nat.ble_eq] using hok'.1.2)).1
   have hr := h.rsp hm hs
   obtain ⟨c1, c2⟩ := hx.callee hr hS hh hdf
-  refine h.call hx hm hpc (Qc := fun m m' ↦ (∃ σ', Allocated x.rt S0 σr σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
+  refine h.call hx hm hpc (Qc := fun m m' ↦ (∃ σ', Allocated x.rt S0 σr σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
     fun d2 hq ↦ ?_
   obtain ⟨⟨σ', ha⟩, hdf'⟩ := hq
   have ho := hh.malloc hx.st (by omega) ha fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)

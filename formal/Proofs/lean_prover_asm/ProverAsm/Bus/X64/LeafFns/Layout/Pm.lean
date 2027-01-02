@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LeafFns.Layout.Copy
 public import ProverAsm.Bus.X64.LeafFns.Layout.Start
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.AllocStop
+import ProverAsm.Bus.X64.LayoutTables.Leaf
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LeafFns.Layout.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafLayout

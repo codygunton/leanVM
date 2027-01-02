@@ -37,7 +37,7 @@ def LCall.dc [Host] (c : LCall) : DispCtx :=
 def Fits (c : LCall) (n : Nat) : Prop := n + 74552 ≤ c.N
 
 /-- **The bytes that a stretch keeps**: data memory, but the stack's and the runtime's. -/
-def Keep [Kraken.Labels] (c : LCall) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop := (d.get? q).isSome ∧ ¬σ.own q ∧ ¬skipK.Stk c.dc q
+def Keep [Host] (c : LCall) (σ : RtState) (d : DataMem) (q : BitVec 64) : Prop := (d.get? q).isSome ∧ ¬σ.own q ∧ ¬skipK.Stk c.dc q
 
 end
 

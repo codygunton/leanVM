@@ -213,8 +213,8 @@ theorem seg_hint_met : ∃ (_ : Host) (rt : Runtime) (T : Nat) (reads : BitVec 6
       exact x5_streams
     · rw [hpc] at h
       cases h
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨m', Host.addrOf k⟩
-  obtain ⟨i, -, hpc, c, s, hp, sp, hc, h1, h2, h3, h4⟩ := run.along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨m', Host.addrOf k⟩
+  obtain ⟨i, -, hpc, c, s, hp, sp, hc, h1, h2, h3, h4⟩ := run.along_trace ht (by rw [h0]; rfl) h0
   exact ⟨_, rt, j.S, reads, Ent, j.F e, j.Sd, 0, j.Rd0 e, j.W bothC, j.Pages, m, m.dmem, k, m', t, i, c, s, hp, sp,
     ⟨SegRun.Worker.claimTable A.ok A.entry, W.walk, W.rowSet, W.callees, W.dlog, Nat.le_of_eq A.stack.symm⟩, hk, ht, h0, hpc, rfl, hK ▸ hc, h1, h2, h3, h4⟩
 
@@ -254,8 +254,8 @@ theorem seg_keccak_met : ∃ (_ : Host) (rt : Runtime) (T : Nat) (reads : BitVec
       obtain ⟨M, -, hmodel, hroom, hlanes, -⟩ := op_model hCI pass hf hr1 hp1 hn1 hfrom hks (by rw [hpc3]; decide)
       have hG : (gRt rt j e m 0).Inv = c.rt.Inv := by rw [hc.2.2.1]; rfl
       exact ⟨hpc2, reRt (gRt rt j e m 0) c, s, ⟨hc.1, hc.2.1, rfl, hc.2.2.2⟩, OpPre.reRt hG pre, hmodel, LoopIn.reRt (hCI.loopIn pre.on acc.toAcc M), hroom, hlanes⟩
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨{ m' with regs := { m'.regs with rsi := ⟨kpl⟩ } }, Host.addrOf k⟩
-  obtain ⟨i, -, hpc, c, s, hc, h1, h2, h3, h4, h5⟩ := run.along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨{ m' with regs := { m'.regs with rsi := ⟨kpl⟩ } }, Host.addrOf k⟩
+  obtain ⟨i, -, hpc, c, s, hc, h1, h2, h3, h4, h5⟩ := run.along_trace ht (by rw [h0]; rfl) h0
   exact ⟨_, rt, j.S, reads, Ent, j.F e, j.Sd, 0, j.Rd0 e, j.W bothC, j.Pages, m, m.dmem, k, _, t, i, c, s,
     ⟨SegRun.Worker.claimTable A.ok A.entry, W.walk, W.rowSet, W.callees, W.dlog, Nat.le_of_eq A.stack.symm⟩, hk, ht, h0, hpc, rfl, hK ▸ hc, h1, h2, h3, h4, h5⟩
 

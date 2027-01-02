@@ -76,7 +76,7 @@ theorem no_pool_conditions (adv : LeanVM.Prover.Exec.Advice) (pi : LeanVM.Semant
   have hfacts := stopFacts_of_run F.rows F.layout F.admitted (by rw [span_eq]; decide)
   exact ⟨wrt 2400, startOf cellsAt scratchDtpoffLabel, cd, _, _, _, _, _, _, kl, σ, _, _, mS (seedN (inputN adv pi)) d, PlacedCode.runCode L.list L.more hp, ColdLibsDf.of_contracts L.contracts L.df (Nat.le_refl (2400 + 124488)) L.worker,
     Nat.le_add_right _ _, entry_at H hF h8 hS rfl rfl rfl, powers_at H hF, rest_at H hF h8 hS, F.cold.once, topoE H hF,
-    (build_off setups_placed hp hlib F.toWarmStartAt.buildPre hfull h8 ⟨hfacts.span, hfacts.memLen, hfacts.rows, hfacts.len, hfacts.height, hfacts.heightLt, hfacts.window, hfacts.memory, hfacts.ops⟩
+    (build_off setups_placed (fun _ h ↦ h) trivial rfl hp hlib F.toWarmStartAt.buildPre hfull h8 ⟨hfacts.span, hfacts.memLen, hfacts.rows, hfacts.len, hfacts.height, hfacts.heightLt, hfacts.window, hfacts.memory, hfacts.ops⟩
       (show 0 < argsS.run.span by rw [span_eq]; decide) (show argsS.run.span < 2 ^ 64 by rw [span_eq]; decide)).system, L.parts⟩
 
 end

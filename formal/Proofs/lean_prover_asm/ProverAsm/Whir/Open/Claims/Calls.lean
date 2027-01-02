@@ -3,6 +3,7 @@ module
 public import ProverAsm.Whir.Open.Claims.Kit
 public import ProverAsm.Whir.Open.Calls.Malloc
 public import ProverAsm.Whir.Open.Free
+public import ProverAsm.Whir.Rec.Kit.Heap
 import ProverAsm.Heavy
 
 /-!

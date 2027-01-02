@@ -134,13 +134,13 @@ theorem Body.sendCall {m : MachineData} {st2 : MachineState} (hB : BusCalls c.rt
   rw [List.append_nil]
   exact List.all_eq_true.mpr fun r hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, by simp⟩))
 
-omit [Host] in
 /-- The callee-saved registers at the start of a run of such calls. -/
-theorem shares_held [Kraken.Labels] (ps : BitVec 64) (m : MachineData) : ProverAsm.Transcript.X64Tier.ObserveSite.Held balanceShares balanceShares.start ps m m := by
+theorem shares_held (ps : BitVec 64) (m : MachineData) : ProverAsm.Transcript.X64Tier.ObserveSite.Held balanceShares balanceShares.start ps m m := by
   refine ⟨rfl, fun q hq ↦ ?_, fun o ho ↦ absurd ho List.not_mem_nil⟩
   simp only [balanceShares, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
+omit [Host] in
 theorem shares_keep {P : Reg64 → Prop} (h : ∀ q ∈ balanceShares.start, P q.1) : ∀ r, calleeSaved r = true → r ≠ .rsp → P r := fun r hr hs ↦ by
   obtain ⟨q, hq, rfl⟩ : ∃ q ∈ balanceShares.start, q.1 = r := by
     cases r <;> first | exact absurd hr (by decide) | (show ∃ q ∈ [_, _, _, _, _, _], _; simp)

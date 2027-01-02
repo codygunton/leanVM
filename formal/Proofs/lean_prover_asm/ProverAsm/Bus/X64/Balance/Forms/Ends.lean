@@ -129,7 +129,7 @@ theorem lib_mem {F : List Directive} {i : Nat} {l f : Label} {fails : BitVec 64 
 /-- **A refused allocation of a call of a code's stage**: a call of the allocation `f` at directive `i` of the code, answered `v` that is a refusal, the run then on to the exit. -/
 theorem lib_stop {F : List Directive} {d : List ClaimSite} {i : Nat} {l f : Label}
     (hi : (i, l) ∈ (callsIn F 0 F.length).map fun c ↦ (c.1, c.2.getD "")) (hl : allocOf.lookup l = some (f, (· = 0)))
-    {s0 r st : MachineState} {v : BitVec 64} (hc : Given f s0 r v) (hv : v = 0)
+    {s0 r st : MachineState} {v : BitVec 64} (hc : CallAnswered f s0 r v ∧ (v = 0 → Host.refuses)) (hv : v = 0)
     (hpc : r.pc = Host.addrOf (k + (i + 1))) (hr : Reaches r st) (he : RefusedAt st) :
     StageStop { stageOf F k 0 F.length with disps := d } s0 st := by
   obtain ⟨⟨c, h1, h2, h3, h4, h5, h6⟩, why⟩ := hc
@@ -139,7 +139,7 @@ theorem lib_stop {F : List Directive} {d : List ClaimSite} {i : Nat} {l f : Labe
 /-- **A refused allocation of a call of the function.** -/
 theorem balance_lib {i : Nat} {l f : Label}
     (hi : (i, l) ∈ (callsIn balanceCode 0 balanceCode.length).map fun c ↦ (c.1, c.2.getD "")) (hl : allocOf.lookup l = some (f, (· = 0)))
-    (hf : ∃ calls, leafJobAllocs calls) {s0 r st : MachineState} {v : BitVec 64} (hc : Given f s0 r v) (hv : v = 0)
+    (hf : ∃ calls, leafJobAllocs calls) {s0 r st : MachineState} {v : BitVec 64} (hc : CallAnswered f s0 r v ∧ (v = 0 → Host.refuses)) (hv : v = 0)
     (hpc : r.pc = Host.addrOf (k + (i + 1))) (hr : Reaches r st) (he : RefusedAt st) : BalanceRefused k s0 st :=
   let ⟨calls, hcalls⟩ := hf
   ⟨calls, hcalls, lib_stop hi hl hc hv hpc hr he⟩

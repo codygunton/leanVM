@@ -117,9 +117,9 @@ theorem once_reached [CallShape] {kp kw S So Th off : Nat} {rt : Runtime} {tb : 
       ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S m0 q ∨ HeldMem σ H q) σ m0 callRepr rt So σ H x program bl true (t j).data ∧
       (∀ p, σ.own p → (t j).data.dmem.get? p = m0.dmem.get? p) ∧ (rspOf (t j).data).toNat = (rspOf m0).toNat - 1696 ∧ TopologyAt Th (t j).data.dmem ∧
       ∀ {a : BitVec 64}, ¬ scratchRet m0 S a → ¬ InRange (reg m0 .rdi) 296 a → (∀ l ∈ runtimeSyms, ¬ InRange (gotAddr l) 8 a) → (t j).data.dmem.get? a = m0.dmem.get? a := by
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨m0, Kraken.label! cpuProveLabel⟩
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨m0, Kraken.label! cpuProveLabel⟩
   obtain ⟨j, -, w, g1, g2, g3, -⟩ := (publish_through_second (Sc := S - 1024) (So := So) (Block := Unit) (N := fun _ _ ↦ True) (e := ProverAsm.Witness.ExecutionEntry.run0 Unit) (ks := ProverAsm.Witness.ExecutionEntry.lanes0) hp hw hst hsh hb hmc
-    (by omega) (by omega)).along_trace ht h0
+    (by omega) (by omega)).along_trace ht (by rw [h0]; rfl) h0
   obtain ⟨p1, -, -, -, -, -, -, -, -, -, p2, -⟩ := hst.pre
   have hr : S ≤ (rspOf m0).toNat := p1.1.1
   have hr' : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := p1.1.2.1

@@ -159,8 +159,8 @@ theorem eventually_of_directivesW [Host] {C : WConf} {a : BitVec 64} (hW : ∀ q
         match r, hb, hr with
         | 0, hb, _ => cases hb; rw [e]; exact Cfg.inRange_base_add hj
         | 1, _, hr => exact absurd (List.mem_singleton_self _) hr)) h)
-    refine eventually_trans _ _ _ _ (Eventually.of_imp hl (Host.eventually_of_interpE (env := msgEnv s a) hk
-      (post := fun st ↦ (AtMsg a st → Eventually C.tr Q st) ∧ AtMsg a st) ?_)) fun _ h ↦ h.1 h.2
+    refine Eventually.thenR hl (Host.eventually_of_interpE (env := msgEnv s a) hk
+      (post := fun st ↦ (AtMsg a st → Eventually C.tr Q st) ∧ AtMsg a st) ?_) fun _ h ↦ h.1 h.2
     refine Kraken.Effects.AllAcc.mono (fun q _ ↦ ⟨1, 0#64, 2 ^ 64, rfl, q.toNat, q.isLt, by simp⟩) (fun q hq ↦ ⟨0, a, 480, rfl, by simp [msgEnv], (q - a).toNat, hq, by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩)
       (WrOk.acc (Directive.interp_cont d _ (P := Q) (jmp₁ := fun a s' ↦ .done ⟨s', a⟩) (fun m₁ h' ↦ ?_) (fun a m₁ h' _ ↦ .done _ h') h)

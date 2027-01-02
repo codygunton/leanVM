@@ -155,7 +155,7 @@ theorem Nw.alloc (hal : RustAllocSpec rt Sr) (hHole : HoleOff rt) (hSr : Sr + 28
   rw [hdi, hsi] at hc
   have hh : HoleKept st.data m' := fun p hq _ ↦ hHole _ _ hp.2.1 p hq
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
-  rcases hc with ⟨hx, hlv⟩ | ⟨hx, hha, hal, hlv⟩
+  rcases hc with ⟨hx, hlv, _⟩ | ⟨hx, hha, hal, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e

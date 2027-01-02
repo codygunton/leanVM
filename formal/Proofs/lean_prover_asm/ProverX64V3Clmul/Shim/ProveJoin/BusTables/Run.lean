@@ -114,7 +114,7 @@ theorem draw (hdu : DuplexSpec) (hSr : Sr + 2888 + 112 ≤ S) (h296 : 296 ≤ Sr
 
 /-- **The array and the addresses** before the loop, or `malloc` refuses. -/
 theorem setup (hmal : MallocSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (hpl : Placed peCode k)
-    (null : ∀ st', st'.pc = Kraken.label! handleL → reg st'.data .rdi = 8#64 → AnsweredVia s0 "malloc" (Host.addrOf (k + 4875)) (· = 0) (fun _ _ ↦ True) st' → R st')
+    (null : ∀ st', st'.pc = Kraken.label! handleL → reg st'.data .rdi = 8#64 → Host.refuses → AnsweredVia s0 "malloc" (Host.addrOf (k + 4875)) (· = 0) (fun _ _ ↦ True) st' → R st')
     (hpc : st.pc = Host.addrOf (k + 4873)) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' ((L.pow, 72) :: own) st.data) (hs : Reaches s0 st) (G0 : Given m0 own L zp zl st.data.dmem) (r1 : reg st.data .rbx = L.spans)
     (w1 : WordAt st.data.dmem (fr m0 304) 8 L.pow.toNat) (w2 : WordAt st.data.dmem (fr m0 312) 8 3) (hP : EsAt st.data.dmem L.pow [L.w 0, L.w 1, L.w 2])
     (cont : ∀ (st' : MachineState) (σ'' : RtState) (arr : BitVec 64), st'.pc = Host.addrOf (k + 4935) → KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' ((arr, 576) :: (L.pow, 72) :: own) st'.data → MallocAligned 576 arr → Src m0 ((L.pow, 72) :: own) L st'.data.dmem →
@@ -135,7 +135,7 @@ theorem setup (hmal : MallocSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (hpl : Pla
     ⟨(G2.sides 0 (by omega)).2, v1, (G2.sides 0 (by omega)).1, v2, (G2.sides 1 (by omega)).2, (G2.sides 1 (by omega)).1, (G2.sides 2 (by omega)).2, (G2.sides 2 (by omega)).1, trivial⟩ rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ (by decide)
     ⟨fun st3 G3 hk3 ↦ ?_, fun st3 G3 hk3 ↦ ?_, trivial⟩
   · have hz : reg st2.data .rax = 0 := (isZ_iff G3.conds.1).mp rfl
-    refine .done _ (null st3 G3.pc.1 G3.regs.1 ?_)
+    refine .done _ (null st3 G3.pc.1 G3.regs.1 (hc.resolve_right fun h ↦ h.1 hz).2.2 ?_)
     have := A.answered (· = 0) hz st3 G3.reach
     rwa [G.pc.2] at this
   · have hz : reg st2.data .rax ≠ 0 := fun hz ↦ absurd ((isZ_iff G3.conds.1).mpr hz) (by decide)
@@ -185,7 +185,7 @@ theorem finish (hfree : FreeSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (hpl : Pla
 
 /-- **The stretch**, from the bus's return to the call of the table sumcheck. -/
 theorem run (X : Libs rt Sr) (hmal : MallocSpec rt Sr) (hpw : PowersSpec rt Sr) (hdu : DuplexSpec) (hSr : Sr + 2888 + 112 ≤ S) (h296 : 296 ≤ Sr) (hpl : Placed peCode k) (Ro : RunRo S σ T pool wp tb cell sc blocks rw m0) (N : Nums L)
-    (null : ∀ st', st'.pc = Kraken.label! handleL → reg st'.data .rdi = 8#64 → AnsweredVia s0 "malloc" (Host.addrOf (k + 4875)) (· = 0) (fun _ _ ↦ True) st' → R st')
+    (null : ∀ st', st'.pc = Kraken.label! handleL → reg st'.data .rdi = 8#64 → Host.refuses → AnsweredVia s0 "malloc" (Host.addrOf (k + 4875)) (· = 0) (fun _ _ ↦ True) st' → R st')
     (stop : ∀ l ∈ [powersLabel, scaledLabel, coreReserveSym], ∀ c st', Reaches s0 c → c.pc = Kraken.label! l → Reaches c st' → Runtime.AllocAbort st' → R st')
     (hpc : st.pc = Host.addrOf (k + 4854)) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' own st.data) (hs : Reaches s0 st) (G0 : Given m0 own L zp zl st.data.dmem) (r1 : reg st.data .rbx = L.spans)
     (hF : FsAt st.data.dmem (fr m0 960) sp) (hg : sp.ground = none) (hw : LeanVM.Protocol.Verifier.powers (challengeOf (duplexed sp).state) 3 = [L.w 0, L.w 1, L.w 2])

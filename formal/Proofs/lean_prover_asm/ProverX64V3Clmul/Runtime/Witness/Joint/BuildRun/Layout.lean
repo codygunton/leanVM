@@ -183,16 +183,19 @@ abbrev resA : BitVec 64 := 0x230000
 def m69 (s : Seed) (d : DataMem) : MachineData where
   regs := { rsp := UInt64.ofBitVec rsp, rsi := UInt64.ofBitVec pg, rcx := UInt64.ofBitVec bk, r8 := UInt64.ofBitVec piA, r9 := 1, r14 := UInt64.ofBitVec resA }
   dmem := dF s d
+  fsBase := 0
 
 /-- **The entry of `layout_of`**: the result at `2432` of the frame, the two sizes, the row counts at `480`. -/
 def mE (s : Seed) (d : DataMem) : MachineData where
   regs := { rsp := 0xFFFF8, rdi := 0x100980, rsi := 3, rdx := 5, rcx := 0x1001E0 }
   dmem := dF s d
+  fsBase := 0
 
 /-- **Directive 118**: the registers that the fragment leaves, in the memory of `Start.lean`. -/
 def m118 (s : Seed) (d : DataMem) : MachineData where
   regs := { rsp := UInt64.ofBitVec rsp, r12 := UInt64.ofBitVec pg, rbx := UInt64.ofBitVec bk, r13 := 1, rbp := 3, r14 := UInt64.ofBitVec resA }
   dmem := dE s d
+  fsBase := 0
 
 section
 variable {s : Seed} {d : DataMem} {q : BitVec 64}

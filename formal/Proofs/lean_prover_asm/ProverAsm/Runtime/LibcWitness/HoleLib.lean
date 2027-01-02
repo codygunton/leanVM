@@ -182,6 +182,12 @@ theorem CxaThreadAtexitSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : 
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
   exact (eventually_none hL (h r m hr h1 h2)).mono fun _ ⟨h3, k⟩ ↦ h3.imp_left fun ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn fun q hq ↦ k q (hU q hq), hh⟩, c⟩
 
+/-- The library's `__cxa_thread_atexit_impl` that always returns. -/
+theorem CxaReturnsSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : CxaReturnsSpec rt S) : CxaReturnsSpec (rt.unmapped U) S := fun σ m ⟨hp, h1, h2⟩ ↦ by
+  obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
+  exact (spec_none hL (h r) ⟨hr, h1, h2⟩ hU).mono fun _ ⟨⟨a, b, ⟨⟨σ', hA, hl, hh⟩, h0⟩, c⟩, k⟩ ↦
+    ⟨a, b, ⟨⟨σ'.addOwn U, hA.addOwn k, hl, hh⟩, h0⟩, c⟩
+
 /-- `getenv`'s contract at `DBG_PROF`. -/
 theorem GetenvDbgProfSpec.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : GetenvDbgProfSpec rt S) : GetenvDbgProfSpec (rt.unmapped U) S := fun σ m ⟨hp, h1, h2, h3, h4, h5⟩ ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
@@ -206,7 +212,7 @@ theorem CContracts.unmapped (hL : ∀ a, ¬ Host.library.entry a) (h : CContract
     rintro _ d ⟨r, rfl, h, -⟩
     exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩
   exact ⟨h.memcpy.of_inv hi, h.memmove.of_inv hi, h.memset.of_inv hi, h.bcmp, h.malloc.unmapped hL, h.calloc.unmapped hL, h.realloc.unmapped hL, h.memalign.unmapped hL, h.free.unmapped hL, h.futexWake, h.tls.unmapped hL, h.plt,
-    h.log10.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, h, fun _ hq ↦ .inl hq⟩), h.cxa.unmapped hL⟩
+    h.log10.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, h, fun _ hq ↦ .inl hq⟩), h.cxa.unmapped hL, h.cxaReturns.unmapped hL⟩
 
 theorem callSpec_none (hL : ∀ a, ¬ Host.library.entry a) {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallSpec Comes l P Q) {m : MachineData} (hm : P m) (hU : NoneOf U m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∧ NoneOf U st.data.dmem) ⟨m, Kraken.label! l⟩   := spec_none hL (P := P) (Q := Q) h hm hU
@@ -225,7 +231,7 @@ theorem HrkCallsWith.unmapped (hL : ∀ a, ¬ Host.library.entry a) {e : BitVec 
   · exact (callSpec_none hL (h.open64 r) ⟨⟨hr, h1⟩, by_ h2, h3⟩ hU).mono fun _ ⟨⟨a, b, c, e⟩, k⟩ ↦ ⟨a, b, io k c, e⟩
 
 /-- **The pinned `drain` meets its contract on a host of one thread.** -/
-theorem drain_unmapped (hL : ∀ a, ¬ Host.library.entry a) {k kc ks ko kd B off : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
+theorem drain_unmapped (hL : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) {k kc ks ko kd B off : Nat} {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks) (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (htn : NoWrap (addrOf topologyLabel) topoBytes) :
     DrainSpec ((wrt B).unmapped U) S (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
@@ -234,8 +240,8 @@ theorem drain_unmapped (hL : ∀ a, ¬ Host.library.entry a) {k kc ks ko kd B of
     generalize addrOf workerIdDtpoffLabel = x at hce
     generalize BitVec.ofNat 64 tlsBase = y at hce ⊢
     bv_omega
-  have C : CContracts ((wrt B).unmapped U) B (BitVec.ofNat 64 tlsBase) := (cContracts (B := B) (S := B) hp hno hc hs).unmapped hL
-  have L : LoneLib ((wrt B).unmapped U) (BitVec.ofNat 64 tlsBase) := ⟨(loneLib_pinned (B := B) hp hno hc hs ho).mem.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), C.plt, C.tls, C.cxa, C.memalign, C.malloc, C.calloc, C.free, C.realloc⟩
+  have C : CContracts ((wrt B).unmapped U) B (BitVec.ofNat 64 tlsBase) := (cContracts (B := B) (S := B) hp hno hc hs hR).unmapped hL
+  have L : LoneLib ((wrt B).unmapped U) (BitVec.ofNat 64 tlsBase) := ⟨(loneLib_pinned (B := B) hp hno hc hs ho hR).mem.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), C.plt, C.tls, C.cxa, C.memalign, C.malloc, C.calloc, C.free, C.realloc⟩
   refine (DrainWalk.drain_alone hd ho L C.futexWake ?_ htn htb hpre hce hrt hoff P hen hex hqo hq hsafe).mono ?_
   · rintro _ _ d ⟨r, rfl, h, -⟩ ⟨r', rfl, h', -⟩ q ho
     exact ho.imp_left (DrainWalk.ownFixed_witness B r r' d h h' q)
@@ -256,7 +262,7 @@ variable [Host] {k : Nat} {U : BitVec 64 → Prop}
 
 /-- **All of the runtime's contracts for the witness's runtime that owns `U`**, with the premises and the stacks of `cold_contracts_at`. What that theorem does not show this one does not either: with two threads the setup of the
 pool never returns on this host, and `drain` is run by one thread. -/
-theorem cold_contracts_unmapped (hL : ∀ a, ¬ Host.library.entry a) (U : BitVec 64 → Prop) (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel) (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0)
+theorem cold_contracts_unmapped (hL : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) (U : BitVec 64 → Prop) (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel) (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0)
     {Sl lib Sc B Sw : Nat} (h1 : Sl + 400 ≤ Sc) (h2 : 416 ≤ Sc) (h3 : Sc + 896 ≤ B) (h5 : B + 51888 ≤ Sw) (h6 : B = Sl + 1312)
     (hstk : ∀ rt : Runtime, rt.budget = B → ProverAsm.Runtime.Spawn.StackLeft rt Sc Sw lib) (off : Nat) :
     SpawnExternal ((wrt B).unmapped U) Sc Sl off refAttrs noKeys Sw lib StartRefused ∧
@@ -272,7 +278,7 @@ theorem cold_contracts_unmapped (hL : ∀ a, ¬ Host.library.entry a) (U : BitVe
   obtain ⟨_, haf⟩ := hp.affinity
   obtain ⟨⟨_, a1⟩, ⟨_, a2⟩, ⟨_, a3⟩, -, ⟨_, a5⟩, ⟨_, a6⟩, ⟨_, a7⟩, ⟨_, a8⟩⟩ := hp.threads
   obtain ⟨_, hst⟩ := hp.start
-  have CC : ∀ S, CContracts ((wrt B).unmapped U) S (BitVec.ofNat 64 tlsBase) := fun S ↦ (cContracts (B := B) (S := S) hlib hno hmc hms).unmapped hL
+  have CC : ∀ S, CContracts ((wrt B).unmapped U) S (BitVec.ofNat 64 tlsBase) := fun S ↦ (cContracts (B := B) (S := S) hlib hno hmc hms hR).unmapped hL
   have C := CC Sl
   have L : LibraryAt ((wrt B).unmapped U) Sl (BitVec.ofNat 64 tlsBase) := ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩
   have hlc : SpawnLibc ((wrt B).unmapped U) refAttrs Sc := spawnLibc_threads a1 a2 a3 a5 a6 a7
@@ -283,7 +289,7 @@ theorem cold_contracts_unmapped (hL : ∀ a, ¬ Host.library.entry a) (U : BitVe
     obtain ⟨Sa, hSa⟩ : ∃ Sa, B = 832 + 80 + Sa + 176 := ⟨B - 1088, by omega⟩
     have := TopoStop.topologyInit_stops (tb := BitVec.ofNat 64 tlsBase) t1 t2 t3 t4 (OnceWalk.onceCall_spec hon) (CC Sa).malloc (CC Sa).free hp.opens (st haf)
     rwa [← hSa] at this
-  exact ⟨H, runtimeContracts_of_library hp.setup L h1 h2 h3 ⟨Nat.le_refl _, hcur B, fun _ ↦ trivial⟩ rfl hT (fun _ _ _ ↦ drain_unmapped hL hlib hno hmc hms hon hdr htn) (Nat.le_trans (Nat.le_add_right B 51888) h5) hP H,
+  exact ⟨H, runtimeContracts_of_library hp.setup L h1 h2 h3 ⟨Nat.le_refl _, hcur B, fun _ ↦ trivial⟩ rfl hT (fun _ _ _ ↦ drain_unmapped hL hR hlib hno hmc hms hon hdr htn) (Nat.le_trans (Nat.le_add_right B 51888) h5) hP H,
     poolInitIn_of_library hp.setup L h1 h2 h3 hP H⟩
 
 end

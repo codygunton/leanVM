@@ -72,7 +72,7 @@ theorem entry_at [Two.End] (Block : Type) {σ : RtState} {d : DataMem} (H : OneM
   obtain ⟨C₀, hC, ho⟩ := callees_one (Block := Block) (run0 Block) lanes0
   have A := entry_of_more (B := libBudget) H hC shaped_shim hostFacts2 ColdFill.threads2 (fun l hl ↦ windows2 l hl) list2 (callMem_eq hostFacts2)
   have hole : ∀ {d : DataMem}, HoleUnmapped d → NoneOf InHole d := fun h q hq ↦ Option.isNone_iff_eq_none.mp (h q hq)
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨mX d, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨mX d, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
   have L := library_hole offH
   exact ⟨C₀, _, cd, t, {
     code := runCode P.list P.more P.execution

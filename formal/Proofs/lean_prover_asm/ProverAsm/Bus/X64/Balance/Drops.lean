@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance (code)
 def vals [Kraken.Labels] (vs : List (BitVec 64)) : List (BitVec 64) := gotAddr "free" :: vs
 
 /-- **What a step of this stretch leaves**: the frame and the stack arguments, the blocks `K`, the `ProverState`, every byte that only the caller uses, and the hole. -/
-structure Same [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (pst : BitVec 64) (mb : MachineData) (K : List (BitVec 64 × Nat))
+structure Same [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (pst : BitVec 64) (mb : MachineData) (K : List (BitVec 64 × Nat))
     (m m' : MachineData) : Prop where
   fr : FrSame mb 2456 (2456 + 8 + 64) [] m.dmem m'.dmem
   own : OwnSame K m.dmem m'.dmem
@@ -37,7 +37,7 @@ structure Same [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell 
   hole : HoleKept m m'
 
 /-- **The blocks `K` go to the caller and the blocks `R` are still to be freed**; the rest is as in `m1`. -/
-def Left [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (mb : MachineData)
+def Left [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (mb : MachineData)
     (lines' : Nat → BitVec 64 × Nat) (K R : List (BitVec 64 × Nat)) (m1 m : MachineData) : Prop :=
   (∃ σ' own, CallKept rt S σ T pool wp tb cell sc 2456 blocks ps mb σ' lines' own m ∧ ∀ b ∈ R ++ K, b ∈ own) ∧ Same S σ T pool wp cell sc blocks ps mb K m1 m
 
@@ -46,7 +46,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {mb : MachineData} {K : List (BitVec 64 × Nat)}
+variable [Host] {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {mb : MachineData} {K : List (BitVec 64 × Nat)}
   {m m' m'' : MachineData}
 
 theorem Same.refl : Same S σ T pool wp cell sc blocks ps mb K m m := ⟨fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ h ↦ h⟩
@@ -57,7 +57,7 @@ theorem Same.trans (h : Same S σ T pool wp cell sc blocks ps mb K m m') (h' : S
 /-- A word of the frame. -/
 theorem Same.word (h : Same S σ T pool wp cell sc blocks ps mb K m m') {o v : Nat} (ho : o + 8 ≤ 2528) (hw : WordAt m.dmem (slot mb 2456 o) 8 v) : WordAt m'.dmem (slot mb 2456 o) 8 v := h.fr.word rfl ho hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem free_sym : "free" ∈ runtimeSyms := by decide +kernel
 
 end

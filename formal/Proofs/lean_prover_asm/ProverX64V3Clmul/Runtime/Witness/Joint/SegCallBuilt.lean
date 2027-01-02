@@ -152,6 +152,7 @@ theorem seg_call_built_of (hw : ∀ σ d, HeapInv σ d 0x10300BD0 → rt.Inv σ 
 
 /-- The same for the witness's runtime. -/
 theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hks : NativeRustcX64.Placed SegmentsRun.code ks) (hke : NativeRustcX64.Placed ExecuteMem.code ke)
+    (hnl : ∀ a, ¬ Host.library.entry a) (htp : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp)
     (hs : PublishStart ((wrt B).withBudget B) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr ((wrt B).withBudget B) (S + segRunFrame + frameSize) σ H
@@ -182,6 +183,7 @@ def lowRt (S B : Nat) : Runtime :=
 
 /-- **The call of `segments::run` from the built state**, and where the heap ends there: at most where it ended in the built state. -/
 theorem seg_call_low (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hks : NativeRustcX64.Placed SegmentsRun.code ks) (hke : NativeRustcX64.Placed ExecuteMem.code ke)
+    (hnl : ∀ a, ¬ Host.library.entry a) (htp : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp)
     (hs : PublishStart ((wrt B).withBudget B) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr ((wrt B).withBudget B) (S + segRunFrame + frameSize) σ H
