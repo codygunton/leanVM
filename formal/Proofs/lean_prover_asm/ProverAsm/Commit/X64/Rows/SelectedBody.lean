@@ -63,8 +63,7 @@ theorem rowsEnv_of (hl : ListPlaced) {cell tb : BitVec 64} {off : Nat} (hR : Run
       lib := ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hB.1 hbc
       drain := hB.2.1 _ (by omega) hSw }⟩
 
-/-- **`rows` of a codeword that is kept** returns with the rows, in a block that is no line of a scratch, or the process ends: at a failed allocation, or at the C library's
-own `abort`, where a worker registers a thread-local's destructor and there is no memory for the record. -/
+/-- **`rows` of a codeword that is kept** returns with the rows, in a block that is no line of a scratch, or the process ends at a failed allocation or at the C library's `abort`. -/
 theorem selected_kept_off (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {kr N start n : Nat} {lane : Nat → Array K} {msg : List K} {ps : List Nat} {m : MachineData}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code kr)
@@ -87,8 +86,7 @@ theorem selected_kept_off (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp ce
       (ProverX64V3Clmul.Hints.reserve_pcs_few hE.reserve hE.grow hL (Nat.le_refl _) (by decide) (by decide) (by decide)
         (by decide)) (by omega) hE hkb (hkb.label (j := 0) rfl) hpre hmore h1
 
-/-- **`rows` of a codeword that is kept** returns with the rows, or the process ends: at a failed allocation, or at the C library's
-own `abort`, where a worker registers a thread-local's destructor and there is no memory for the record. -/
+/-- **`rows` of a codeword that is kept** returns with the rows, or the process ends at a failed allocation. -/
 theorem selected_kept (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {kr N start n : Nat} {lane : Nat → Array K} {msg : List K} {ps : List Nat} {m : MachineData}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code kr)

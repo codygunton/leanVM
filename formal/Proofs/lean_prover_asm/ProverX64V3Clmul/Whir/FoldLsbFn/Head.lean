@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Whir.FnDisp.Heap
 public import ProverX64V3Clmul.Whir.FnDisp.Entry
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.Eval
 public import ProverX64V3Clmul.Whir.Slots.Vals
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 

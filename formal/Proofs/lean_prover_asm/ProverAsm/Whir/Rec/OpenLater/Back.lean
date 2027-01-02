@@ -163,9 +163,12 @@ theorem add_pre (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hA : Args 
     · rw [List.mem_singleton] at hr
       subst hr
       exact Fragment.apart_of_disjoint (Nat.succ_pos 287) (Nat.succ_pos 23) hpsw.1 hw fun q hq hq' ↦ H.stk_blocks (hstk q hq') ⟨_, List.mem_cons_self, hq⟩
-  · rcases List.mem_cons.mp hx with rfl | hx
-    · exact h.own.live _ hob
-    · exact h.own.live _ (hb _ (pos hx h0))
+  · have hxo : x ∈ own := (List.mem_cons.mp hx).elim (fun e ↦ e ▸ hob) fun hx ↦ hb _ (pos hx h0)
+    have hxw : NoWrap x.1 x.2 := (h.la.2.2 _ (h.own.live _ hxo)).2.1
+    rw [hdi, hsi]
+    exact ⟨h.own.live _ hxo, offStack_of H h h8 hSr hxw (fun q hq hx ↦ h.own_stk H hxo hq (stk_ret H (h.callee_ret H h8 hSr hx))) (by omega),
+      Fragment.apart_of_disjoint h0 (Nat.succ_pos 287) hxw hpsw.1 fun q hq hq' ↦ h.own_ps H hxo hq hq',
+      Fragment.apart_of_disjoint h0 (Nat.succ_pos 23) hxw hw fun q hq hq' ↦ h.own_stk H hxo hq (hstk q hq')⟩
   · have hne : b.blocks = [b.proof].filter (fun r ↦ 0 < r.2) ++ vecBlock b :: b.each.filter fun r ↦ 0 < r.2 := by
       unfold PsBufs.blocks
       rw [show b.proof :: vecBlock b :: b.each = [b.proof] ++ vecBlock b :: b.each from rfl, List.filter_append, List.filter_cons_of_pos (a := vecBlock b) (by show decide (0 < 24 * b.openings.2) = true; exact decide_eq_true (by omega))]
