@@ -285,6 +285,14 @@ x86 side:
    from `ph`/`wk`/`ms = ls`); x86 C's one field (c1) at the loop's first generation load; the F-union for the start's
    buffer (own ∪ box24 ∪ tp8). Finding (d2): `x64Own`'s array disjunct covers EVERY worker's record: cut it to the
    worker's own slot (and keep `p + poolWorkers` out of its statics disjunct if `L.statics` can hold it).
+   Owed to the start slot (PoolInv13, `LOADS.md`): a started worker has `id::ID ≠ 0` and `CURRENT > 2` in its TLS,
+   so the loop's `ThreadId::new`/`Thread::new` path (W 116-131) is on no phase.
+4h. **Load classes (PoolInv13).** `LOADS.md`, written by `scripts/load-classes.py` (exits 1 on a load in no class):
+   every load of the workers' loop, `drain`, one dispatch (`execute_once`) and the three wake loops, by view class.
+   FOUND FALSE first: `Classified.ev`/`own` at the park path's xchg (W 72→75, 98→102: the array pointer `p+576`
+   read from a view that is arbitrary off the private bytes). Rulings: the read-only class next (limit 250), then the
+   handle as a `ShW` owned by a START (`once_mem`; `pub_view` gives thread 0 the handle after it saw the `Once` word at
+   `0`: every wake loop tests it first, `E` 433-435).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -326,6 +334,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`LOADS.md`: 0 loads in no class with the start-Once and read-only classes as named (both owed in Gen).
 
 `Inv/`: 11,190 lines (after the uniform fix, `claim_off_drainFrame`, `prog_enabled`).
 
