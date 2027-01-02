@@ -69,6 +69,23 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
       return dir / rel
   throwError "no Lake package above {file}"
 
+/-- Generated modules that a module of the ingestion records for the modules that import it: these elaborate
+their source from the record (`recordedSource?`) and do not ingest the assembly again. -/
+initialize recordExt : SimplePersistentEnvExtension File Unit ←
+  registerSimplePersistentEnvExtension { addEntryFn := fun _ _ => (), addImportedFn := fun _ => () }
+
+/-- The source of the module `path` as a module this one imports recorded it. -/
+def recordedSource? (path : String) : CommandElabM (Option String) := do
+  return (recordExt.toEnvExtension.getState (← getEnv)).importedEntries.findSome? fun files =>
+    (files.find? (·.1 == path)).map (·.2)
+
+/-- Records the generated files `recorded` for the modules that import this one, then elaborates the module
+`path` of `files`. -/
+def elaborateFile (files recorded : Array File) (path missing : String) : CommandElabM Unit := do
+  for file in recorded do modifyEnv (recordExt.addEntry · file)
+  let some (_, source) := files.find? (·.1 == path) | throwError missing
+  elaborateSource path source
+
 /-- The assembly `asm` and optional naming and alignment files are package-relative,
 Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
@@ -92,10 +109,16 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 
 /-- Ingest one function from the package-relative assembly `asm`, with the zero-padding alignment table `aligns`,
 directly into the current module: all its modules, or with `part` only the one named `part` of the function split
-into parts (`fnModules` with `split`): `Names`, `Part<p>`, or `short` for the function's module that joins them. -/
+into parts (`fnModules` with `split`): `Names`, which records the function's other modules, or `Part<p>` or
+`short` for the function's module that joins them, which import `Names` and elaborate what it recorded. -/
 def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (asm aligns ns dir fnSym short : String) (lbl : String := short)
     (part : Option String := none) (jumps : Bool := false) : CommandElabM Unit := do
+  let mod := s!"{ns}.Code.{dir}.{short}"
+  let path? := part.map fun m => modPath (if m == short then mod else s!"{mod}.{m}")
+  if let some path := path? then
+    if let some source ← recordedSource? path then
+      return ← elaborateSource path source
   let assembly ← IO.FS.readFile (← packageFile asm)
   let zeros ← IO.FS.readFile (← packageFile aligns)
   let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
@@ -105,14 +128,11 @@ def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
   let fn ← ingestFunction arch (← getEnv) names rawFn (some lbl)
   let (files, _) := fnModules arch dir fn (split := part.isSome) (jumps := jumps)
-  match part with
+  match path? with
   | none => for (p, src) in files do elaborateSource p src
-  | some m =>
-    let mod := s!"{ns}.Code.{dir}.{short}"
-    let path := modPath (if m == short then mod else s!"{mod}.{m}")
-    let some (_, src) := files.find? (·.1 == path)
-      | throwError "{fnSym} has no module {path}; run the ingestion's ingest/wrappers.sh"
-    elaborateSource path src
+  | some path =>
+    let recorded := if part == some "Names" then files.filter (·.1 != path) else #[]
+    elaborateFile files recorded path s!"{fnSym} has no module {path}; run the ingestion's ingest/wrappers.sh"
 
 /-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
 def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
