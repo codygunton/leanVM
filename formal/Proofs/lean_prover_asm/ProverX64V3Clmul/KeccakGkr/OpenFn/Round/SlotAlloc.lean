@@ -103,14 +103,14 @@ theorem ovB_low [Kraken.Labels] {env : Env} {old v t : Sym} (h : (v.eval env).to
   show BitVec.setWidth 8 (BinOp.apply .merge .W8 (old.eval env) 0#64) = 0
   simp only [BinOp.apply, low, BitVec.replaceLow]
   generalize old.eval env = x
-  bv_decide
+  bv_normalize
 
 theorem ovC_none [Kraken.Labels] {env : Env} {a b : Sym} (ha : (a.eval env).setWidth 8 = 0) (hb : (b.eval env).setWidth 8 = 0) : (ovC a b).eval env = true := by
   show CmpOp.apply .eq .W8 (BinOp.apply .or .W8 (a.eval env) (b.eval env)) (BitVec.ofNat 64 0) = true
   generalize a.eval env = x at *
   generalize b.eval env = y at *
   simp only [CmpOp.apply, BinOp.apply, low, ext] at *
-  bv_decide
+  bv_normalize
 
 section
 variable [Kraken.Labels] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
