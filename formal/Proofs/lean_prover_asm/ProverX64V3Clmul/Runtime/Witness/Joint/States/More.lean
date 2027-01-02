@@ -114,7 +114,7 @@ theorem Grown.more (hF : HostFacts G C) (H : Grown G C σ d bl) {h : Nat} (hi : 
     kept := hk0
     same := fun q hq he ↦ (out q he).trans (A.same q hq) }, holdsAt_storeAll es d1 hlen hlay⟩
   · obtain ⟨e', -, h⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hq : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+    have hq : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
       rw [e', nat_add (by omega)]
       omega
     rcases ent e he _ hx with h | ⟨b, hb, h⟩

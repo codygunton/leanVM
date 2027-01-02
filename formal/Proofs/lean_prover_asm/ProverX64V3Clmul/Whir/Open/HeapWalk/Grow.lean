@@ -266,7 +266,7 @@ theorem HAt.grow (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     refine ⟨c2, c1, by rw [hrdi]; exact hv, ?_, fun b hb ↦ ?_, ⟨fun r hr' ↦ ?_, ?_⟩, ?_, fun l hl i hi hq ↦ ?_⟩
     · by_cases h0 : hd.cap = 0
       · rw [h0]; show size * 0 < _; omega
-      · exact (hcl _ (hlast h0)).2.2.2.1
+      · exact Nat.lt_trans (hcl _ (hlast h0)).2.2.2.1 (by decide)
     · rw [hcb] at hb
       exact ⟨hlv b hb, (hcl b hb).1, (hcl b hb).2.1⟩
     · rw [hcb, hrdi] at hr'

@@ -159,7 +159,9 @@ theorem open_subs {calls : List LibSite} : (openStage k calls).subs = (stageOf P
   generalize stageOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code k 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length = G
   rfl
 
-theorem open_dtors {calls : List LibSite} : (openStage k calls).dtors = dtorsOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length := rfl
+theorem open_dtors {calls : List LibSite} : (openStage k calls).dtors = dtorsOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length := by
+  unfold openStage stageOf
+  generalize dtorsOf ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length = G
 
 /-- **An end for want of memory inside a function that the code calls at directive `i`**, one of `dtorFns` (the recursive prover), is a named stop. -/
 theorem open_memory {calls : List LibSite} {l : Label} {c : MachineState} (hl : l ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length).filterMap
