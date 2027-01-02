@@ -950,7 +950,7 @@ globs = ["ProverAsm.P02CertSrc.+"]
 [[lean_lib]]
 name = "ProverAsmP03Src"
 roots = []
-globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "ProverAsm.P03.End", "ProverAsm.P03.Model", "ProverAsm.P03.Stub", "ProverAsm.P03.Refuted", "ProverAsm.P03.Fixed", "ProverAsm.P03.P03Target"]
+globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "ProverAsm.P03.LoadBase", "ProverAsm.P03.End", "ProverAsm.P03.Model", "ProverAsm.P03.Stub", "ProverAsm.P03.Refuted", "ProverAsm.P03.Fixed", "ProverAsm.P03.P03Target"]
 
 # P.03 for the linked test file and its recording (`scripts/p03record/build.sh` writes `ProverAsm/P03Rec/`; Git ignores it). Not a default target: it needs the P.02 certificate and the recording.
 [[lean_lib]]
