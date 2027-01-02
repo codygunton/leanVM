@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.MemLibc
 public import ProverX64V3Clmul.Shim.StartK.CalleesDef
 public import ProverX64V3Clmul.Shim.StartK.OrCont
 public import ProverX64V3Clmul.Shim.StartK.Placed

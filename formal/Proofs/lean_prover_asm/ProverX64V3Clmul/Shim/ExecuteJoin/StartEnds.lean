@@ -79,11 +79,16 @@ theorem Call.Legal.startRoom {c : Call} (hc : c.Legal) : c.rt.budget + 10608 + S
   have h4 : c.S = c.n - entryFrame := rfl
   omega
 
-/-- **`start` in one execution** from a legal call, where the system may refuse random bytes. -/
+/-- **`start` in one execution**, where the system may refuse random bytes. -/
+theorem start_comes_random {c : Call} (L : StartHost c.rt c.rt.budget c.tb) (hroom : c.rt.budget + 10608 + Start.fsz ≤ c.S) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r c.rt c.rt.budget e V)
+    {i : Nat} (hpc : (r i).pc = Kraken.label! startLabel) (hpre : StartPreK c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x c.R c.buf c.cap (r i).data) (hmask : PathMaskAt (r i).data.dmem) : ∃ j, i ≤ j ∧ StartEnd c r V e i j :=
+  start_comes L hroom hr hbase hpc hpre hmask (leafLater_on L.random hL hr hbase (fun _ _ _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun _ _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
+    fun _ _ _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2)))
+
+/-- **`start` in one execution** from a legal call. -/
 theorem start_comes_back {c : Call} {k : Nat} (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r c.rt c.rt.budget e V) {i : Nat} (A : AtStart c k (r i)) :
     ∃ j, i ≤ j ∧ StartEnd c r V e i j :=
-  start_comes (hc.startHost hl) hc.startRoom hr hbase A.pc A.pre A.mask (leafLater_on (hc.startHost hl).random hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
-    fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2)))
+  start_comes_random (hc.startHost hl) hc.startRoom hr hbase hL A.pc A.pre A.mask
 
 /-- **The cause of a failure of `start`, open.** An execution in which the call of `start` ends has an end of that call with its cause: if it is the return with a status in the slot, or a failed allocation, then a request for memory inside the call, before that end, was refused.
 **`start_cause`** (`StartCause.lean`) proves this with two premises that are not here: that the library beside the program answers as its contracts say (`LibraryBeside`), and that no other code is at a stop entry (`LabelsAlone`). Without them it is not to be had: the contracts say what a call comes to in the end, and not by what states. -/

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.MemLibc
 public import ProverX64V3Clmul.Shim.ProgramNew.All
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sorts
 public import ProverX64V3Clmul.Shim.ProgramNew.KeccakHash.Spec

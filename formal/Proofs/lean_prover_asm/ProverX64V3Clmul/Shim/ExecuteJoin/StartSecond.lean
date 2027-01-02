@@ -95,36 +95,101 @@ theorem startHost_second {rt : Runtime} {S : Nat} {tb : BitVec 64} {r : Nat → 
     exact @RandomPlaced.mk (K.second (· ∈ A) no why) (op 41 rfl b1) (op 42 rfl b2) (op 43 rfl b3) (op 44 rfl b4) (op 45 rfl b5) (op 46 rfl b6) hO
   · obtain ⟨kO, hO⟩ := hO
     exact @MemLibc.mk (K.second (· ∈ A) no why) _ _ (fun m hm ↦ run_second (B.memcpy m hm)) (fun m hm ↦ run_second (B.memmove m hm)) (fun m hm ↦ run_second (B.memset m hm)) m1 m2 m3 m4 (fun σ n m hm ↦ run_second (B.free σ n m hm))
-      fun _ ↦ @ProverAsm.Runtime.X64.OnceWalk.onceCall_spec (K.second (· ∈ A) no why) _ _ _ hO
+      fun _ ↦ letI := K.second (· ∈ A) no why; ProverAsm.Runtime.OnceWalk.onceCall_spec hO
 
 /-! ## The data -/
 
-private theorem content_second {σ : RtState} {d : DataMem} (h : @StaticsContent K σ d) : @StaticsContent (K.second (· ∈ A) no why) σ d := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun k hk ↦ ?_, ?_, ?_, ?_⟩
-  all_goals first
-    | (rw [second_labels]; assumption)
-    | skip
-  have h := h9 k (placed_unmask (H := K) (by decide +kernel) hk)
-  unfold DecodeOp.TableAt DecodeOp.tab at h ⊢
+/-- What the data hold speaks of labels, of memory, and of where `decode_op` is. -/
+private theorem table_second {d : DataMem} {k : Nat} : @DecodeOp.TableAt (K.second (· ∈ A) no why) d k = @DecodeOp.TableAt K d k := by
+  unfold DecodeOp.TableAt DecodeOp.tab
   simp only [second_addrOf]
   rw [second_labels]
-  exact h
 
-private theorem statics_second {σ : RtState} {d : DataMem} {stk : BitVec 64 × Nat} {objs : List (BitVec 64 × Nat)} (h : @StartStatics K σ d stk objs) : @StartStatics (K.second (· ∈ A) no why) σ d stk objs := by
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  refine ⟨content_second h1, fun d' hd ↦ content_second (h2 d' ?_), ?_, ?_⟩
-  · unfold staticsIn staticRegions startRo at hd ⊢
-    rwa [second_labels] at hd
-  all_goals
-    unfold staticsIn staticRegions startRo at *
-    rwa [second_labels]
+private theorem decode_noData : noData Prove.LeanvmProverPinDecodeOp.code = true := by decide +kernel
+
+/-- The data in one host are the data in another one with the same labels, if each place of `decode_op` in the second is one in the first. -/
+private theorem contentK_of {H H' : Host} {σ : RtState} {d : DataMem} (e : @instLabelsOfHost H' = @instLabelsOfHost H) (ht : ∀ k, @Placed H' Prove.LeanvmProverPinDecodeOp.code k → @Placed H Prove.LeanvmProverPinDecodeOp.code k)
+    (he : ∀ k, @DecodeOp.TableAt H' d k = @DecodeOp.TableAt H d k) (h : @StartK.StaticsContent H σ d) : @StartK.StaticsContent H' σ d := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun k hk ↦ he k ▸ h9 k (ht k hk), ?_, ?_, ?_, ?_⟩
+  · rw [e]; exact h1
+  · rw [e]; exact h2
+  · rw [e]; exact h3
+  · rw [e]; exact h4
+  · rw [e]; exact h5
+  · rw [e]; exact h6
+  · rw [e]; exact h7
+  · rw [e]; exact h8
+  · rw [e]; exact h10
+  · rw [e]; exact h11
+  · rw [e]; exact h12
+  · rw [e]; exact h13
+
+private theorem contentK_second (hA : @Clear K startBodies A) {σ : RtState} {d : DataMem} : @StartK.StaticsContent (K.second (· ∈ A) no why) σ d ↔ @StartK.StaticsContent K σ d :=
+  ⟨contentK_of second_labels.symm (fun k hp ↦ second_placed hp fun j hj hz hc ↦ hA _ (List.mem_of_getElem? (i := 7) rfl) k hp _ hc ⟨j, hj, hz, rfl⟩) fun _ ↦ table_second.symm,
+    contentK_of second_labels (fun _ hk ↦ placed_unmask (H := K) decode_noData hk) fun _ ↦ table_second⟩
+
+private theorem content_of {H H' : Host} {σ : RtState} {d : DataMem} (e : @instLabelsOfHost H' = @instLabelsOfHost H) (ht : ∀ k, @Placed H' Prove.LeanvmProverPinDecodeOp.code k → @Placed H Prove.LeanvmProverPinDecodeOp.code k)
+    (he : ∀ k, @DecodeOp.TableAt H' d k = @DecodeOp.TableAt H d k) (h : @Shim.StaticsContent H σ d) : @Shim.StaticsContent H' σ d := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun k hk ↦ he k ▸ h8 k (ht k hk), ?_, ?_, ?_, ?_⟩
+  · rw [e]; exact h1
+  · rw [e]; exact h2
+  · rw [e]; exact h3
+  · rw [e]; exact h4
+  · rw [e]; exact h5
+  · rw [e]; exact h6
+  · rw [e]; exact h7
+  · rw [e]; exact h9
+  · rw [e]; exact h10
+  · rw [e]; exact h11
+  · rw [e]; exact h12
+
+private theorem content_second {σ : RtState} {d : DataMem} : @Shim.StaticsContent K σ d → @Shim.StaticsContent (K.second (· ∈ A) no why) σ d :=
+  content_of second_labels (fun _ hk ↦ placed_unmask (H := K) decode_noData hk) fun _ ↦ table_second
+
+private theorem ro_second : @StartK.startRo (K.second (· ∈ A) no why) = @StartK.startRo K := by
+  unfold StartK.startRo
+  rw [second_labels]
+
+private theorem regions_second : @StartK.staticRegions (K.second (· ∈ A) no why) = @StartK.staticRegions K := by
+  unfold StartK.staticRegions
+  rw [ro_second, second_labels]
+
+private theorem staticsK_second (hA : @Clear K startBodies A) {σ : RtState} {d : DataMem} {stk : BitVec 64 × Nat} {objs : List (BitVec 64 × Nat)} : @StartK.StartStatics (K.second (· ∈ A) no why) σ d stk objs ↔ @StartK.StartStatics K σ d stk objs := by
+  unfold StartK.StartStatics StartK.staticsIn
+  simp only [regions_second, contentK_second hA]
+  rw [second_labels]
+
+private theorem statics_second {σ : RtState} {d : DataMem} {stk : BitVec 64 × Nat} {objs : List (BitVec 64 × Nat)} (h : @Shim.StartStatics K σ d stk objs) : @Shim.StartStatics (K.second (· ∈ A) no why) σ d stk objs := by
+  obtain ⟨h1, gb, h2, h3, h4⟩ := h
+  refine ⟨content_second h1, gb, fun d' hd ↦ content_second (h2 d' ?_), ?_, ?_⟩
+  · rwa [second_labels] at hd
+  all_goals rwa [second_labels]
 
 /-- **`start`'s precondition** goes over. -/
-theorem startPre_second {rt : Runtime} {S : Nat} {SM R : BitVec 64 → Prop} {tb buf : BitVec 64} {σ : RtState} {x : Input} {cap : Nat} {m : MachineData} (h : @StartPreK K rt S SM tb σ x R buf cap m) : @StartPreK (K.second (· ∈ A) no why) rt S SM tb σ x R buf cap m := by
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩, g1, g2, g3⟩ := h
-  refine ⟨⟨?_, h2, h3, h4, h5, h6, ?_, ?_, h9, ?_, ?_⟩, statics_second g1, ?_, ?_⟩
-  all_goals skip
+theorem startPre_second (hA : @Clear K startBodies A) {rt : Runtime} {S : Nat} {SM R : BitVec 64 → Prop} {tb buf : BitVec 64} {σ : RtState} {x : Input} {cap : Nat} {m : MachineData} (h : @StartPreK K rt S SM tb σ x R buf cap m) : @StartPreK (K.second (· ∈ A) no why) rt S SM tb σ x R buf cap m := by
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩, g1, g2, ⟨k1, k2, k3, k4, k5, k6, k7, k8⟩, g4, g5⟩ := h
+  refine ⟨⟨?_, h2, h3, h4, h5, h6, ?_, ?_, h9, statics_second h10, ?_⟩, (staticsK_second hA).2 g1, ?_, ⟨?_, ?_, ?_, ?_, fun σs stk objs hs d' hd ↦ ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  · rw [second_labels]; exact h1
+  · rw [second_labels]; exact h7
+  · rw [second_labels]; exact h8
+  · unfold StartSMApart at h11 ⊢
+    rw [second_labels]; exact h11
+  · rw [ro_second]; exact g2
+  · rw [second_labels]; exact k1
+  · rw [second_labels]; exact k2
+  · rw [second_labels]; exact k3
+  · rw [second_labels]; exact k4
+  · refine (staticsK_second hA).2 (k5 σs stk objs ((staticsK_second hA).1 hs) d' ?_)
+    rwa [second_labels] at hd
+  · unfold StartK.staticsIn at k6 ⊢
+    rw [regions_second, second_labels]; exact k6
+  · rw [second_labels]; exact k7
+  · rw [second_labels]; exact k8
+  · unfold TailPre at g4 ⊢
+    rw [second_labels]; exact g4
+  · rw [second_labels]; exact g5
 
 /-- **`start`'s postcondition** comes back, where a request can be refused at the first host. -/
 theorem startPost_second (href : @Host.refuses K) {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop} {tb : BitVec 64} {σ : RtState} {x : Input} {m m' : MachineData} (h : @StartPostK (K.second (· ∈ A) no why) shimRepr rt S SM tb σ x m m') : @StartPostK K shimRepr rt S SM tb σ x m m' := by
@@ -138,7 +203,7 @@ theorem entropy_second (hA : @Clear K startBodies A) {r u : Nat → MachineState
     (E : @EntropyAt (K.second (· ∈ A) no why) u h V e m p) : @EntropyAt K r (i + min h n) V e m (i + min p n) := by
   obtain ⟨⟨⟨⟨⟨d1, d2⟩, s33⟩, s68⟩, s142⟩, s95⟩ : ((((noData Isa.LinuxHashmapRandomKeys.code = true ∧ noData Runtime.FileOpenC.code = true) ∧ siteOk Isa.LinuxHashmapRandomKeys.code 33 = true) ∧ siteOk Isa.LinuxHashmapRandomKeys.code 68 = true) ∧
       siteOk Isa.LinuxHashmapRandomKeys.code 142 = true) ∧ siteOk Runtime.FileOpenC.code 95 = true := by simpa only [Bool.and_eq_true] using random_sites
-  letI := K
+  let _ := K
   have off : ∀ {kh ko : Nat}, Placed Isa.LinuxHashmapRandomKeys.code kh → Placed Runtime.FileOpenC.code ko → ∀ {l a}, LeafSite kh ko l a → a ∉ A := fun {kh ko} h1 h2 {l a} hs ha ↦ by
     have g1 := hA _ (List.mem_of_getElem? (i := 42) rfl) kh h1 a ha
     have g2 := hA _ (List.mem_of_getElem? (i := 45) rfl) ko h2 a ha
