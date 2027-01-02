@@ -114,11 +114,13 @@ def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   safety for the others; BETWEEN speaks of thread 0 alone); the others keep off thread 0's bytes (`KeepMine`); the
   pool is in its legal state (`Gen.PoolOk` of the site's `cls` and `site`: each worker free, its buffer on its own
   bytes and off the tracked ones, the entry word closed), which `Gen.legal_next` hands to the next site's
-  `SitePrem.legal0`; and the library owns none of thread 0's held bytes (what `BetweenStep` asks). Thread 0's own
-  facts after `out` are `Disc`'s. The hand-over is at the next site's `o₂`, the state BEFORE its opening's first
-  plain stores (counter, `exited`, then the entry word): `Disc` forbids those stores, so the previous window's
-  `after` ends there and the next site's `Window`, whose `S0` is that state, covers the opening's stores with its own
-  `KeepMine` (workers idle until the entry word lands; the plan owner's U2, second option);
+  `SitePrem.legal0`. Thread 0's own facts after `out` are `Disc`'s; that the library owns none of thread 0's held
+  bytes (what `BetweenStep` asks) is not here: it rests on thread 0's own library calls after `out`, BETWEEN's
+  ground, and RUN discharges it from the stretch's `RunsMine` (its `heldStep`). The hand-over is at the next site's
+  `o₂`, the state BEFORE its opening's first plain stores (counter, `exited`, then the entry word): `Disc` forbids
+  those stores, so the previous window's `after` ends there and the next site's `Window`, whose `S0` is that state,
+  covers the opening's stores with its own `KeepMine` (workers idle until the entry word lands; the plan owner's U2,
+  second option);
 - `live`: in a fair run thread 0 reaches `out` or a thread ends the process (`Gen.live_out`, from `X64Inst.dec` and
   `X64Inst.sleep`, progress at the invariant's states, and `Run.Fair`). -/
 structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
@@ -141,8 +143,7 @@ structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
     (∀ i, i ≠ 0 → AtomicAt lib Call Spawn r i k ∧ LibOffAt lib Call Spawn r i k) ∧
       (∀ i t, 1 ≤ i → i < L.T → (r.s k).thr i = some t → t.mode = .run → (r.s k).buf i = [] →
         (∃ S', Step (arch lib Call Spawn) i (r.s k) S') ∨ EndStop lib t.st ∨ PanicStop lib t.st) ∧
-      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk x64Rd d.cls d.site (r.s k) ∧
-      NoOwn Call (Mine L (Held lib Call Spawn r H n (k - n))) (r.s k).lib
+      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk x64Rd d.cls d.site (r.s k)
   live : r.Fair → ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) ∨
     ∃ i t, (r.s n).thr i = some t ∧ EndStop lib t.st
 

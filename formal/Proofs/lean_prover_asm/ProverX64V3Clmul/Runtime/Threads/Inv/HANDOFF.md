@@ -1,55 +1,69 @@
 # The pool's invariant route (Inv/): where it stands
 
 Branch `prover-fv/worker/a/a-poolinv`. Top and shape (statements only): `Top.lean`, `Shape.lean`; x86's hardest
-classification cases: `Classify.lean`; the toy instance: `Abs/Machine.lean`.
+classification cases: `Classify.lean`; the toy instance: `Abs/Machine.lean`; WINDOW from the invariant: `Upto.lean`,
+`Window.lean`.
 
-## Done (`Gen/`, no sorry; axioms propext, Classical.choice, Quot.sound)
+## Done (no sorry; axioms propext, Classical.choice, Quot.sound)
 
-The invariant on the run's own states of ANY `Arch` read through `Gen.Rd` (`Laws`), its steps classified
-(`Gen.Classified`, `Gen.Ev` per protocol phase `Gen.Ph`), a site of T threads and n tasks (`Gen.Site`, `Site.Ok`),
-the claims' sequential facts as `Gen.Claims` (`Prog c`, `Post c`).
+`Gen/` (any `Arch` read through `Gen.Rd`, `Laws`; steps classified, `Gen.Classified`; site `Gen.Site`, `Site.Ok`;
+claims' sequential facts `Gen.Claims`):
 
-- `Inv.lean`: `Inv` = threads at phases + `Pre` (before the publication) or `Pub` (ghost claim map, ghost joins `jc`,
-  cap ≤ 3 per worker, counter room, `drawn`) + `OwnBuf` (each free worker's buffer on its own bytes, `Cls.own` of
-  its thread pointer).
-- The own-bytes clause (Main's ruling): `Cls.own tb`, the bytes a free worker with thread pointer `tb` may write
-  (its own and the pool's idle ones), and `Classified.own`: a free worker's buffered step adds entries on those only.
-- `Keep.lean`, `inv_move`: every flush and every step but thread 0's from `out` keeps `Inv` (`own_sd`, `step_tb`).
-- `Out.lean`: `inv_upto` (the invariant along a run up to thread 0's first arrival at `out`); `inv_out`/`pub_out`
-  (at `out`: `Legal`, thread 0's buffer off the tracked bytes, `exited` = joins, every claim's `Post` on thread 0's
-  view); `inv_start` (`Legal` + thread 0 before its first store → `Inv`, `V` its view); `legal_step` (from `Legal` a
-  worker's move keeps `Legal` and every tracked byte); `legal_next` (a second call composes: `Legal` for `P` is
-  `Legal` for the next site `P'` of the same pool whose claims' bytes are `Apart` from `Cls.own`);
-  `refused_writes_output`. `Legal` speaks of the workers only (thread 0's buffer is the caller's between calls).
-- `Win.lean` (WINDOW's general half): `inv_reachPre` (the invariant at every state reached before a stop or thread
-  0's arrival at `out`); `PoolOk` (Legal with the workers at their phases), `inv_poolOk` (at `out`), `pool_move`,
-  `pool_run` (kept after `out` by workers' moves and by other threads' moves leaving the generation and the entry
-  word: thread 0 under `Disc`), `pool_safe` (free workers step), `pool_keep` (no worker's buffer holds a byte of
-  `Mine`).
-- `Live.lean`, `LiveOut.lean` (WINDOW's `live`, general): `fair_steps`/`steps_again` (a fair run moves a running
-  thread), `Modes` (only free workers sleep), `ctr_move` (the counter does not fall after the publication), `reach`
-  (a goal by a lexicographic measure), `rho0_step` (thread 0's measure), `reach_wait`, `rhoW_step`, `free_stay`,
-  `worker_frees`, `all_free`, and `live_out`: in a fair run from a state of the invariant thread 0 reaches `out` or a
-  thread stops, for an instance with `Dec` (a measure falling at moves that stay at a phase), only free workers
-  sleeping, and progress at the invariant's states.
-- The statement (Main's approval): `Inv/Shape.lean` `WinConcl` restated (safe/upto cut at the first arrival at
-  `out`; `after`: the others' AtomicAt/LibOffAt, the workers' safety, KeepMine, `Gen.PoolOk`; ClosedPool gone;
-  SiteIn hands on `PoolOk`). `Inv/Top.lean`: SiteData carries `cls`/`site`; `x64Rd`, `x64Own`, `x64Own_mine` (a
-  lemma: no layout premise needed); `X64Inst` (the x86 instance's obligations) and `legal0` in SitePrem.
+- `Inv.lean`: `Inv` = threads at phases + `Pre` or `Pub` + `OwnBuf` + `Priv` (the threads' private bytes
+  `Cls.pv tb`: distinct pointers, no buffer on another thread's private byte, TD on its own). `tbOf S i`.
+- `Keep.lean`: `inv_move` (every flush, every step but thread 0's from `out`); `priv_sd`, `priv_flush`.
+- `Out.lean`: `inv_upto`, `inv_out`/`pub_out`, `inv_start` (now also asks `Priv`), `legal_step`, `legal_next`.
+- `Win.lean`: `inv_reachPre`, `PoolOk`, `inv_poolOk`, `pool_move`, `pool_run`, `pool_safe`, `pool_keep`.
+- `Live.lean`, `LiveOut.lean`: `live_out`.
+- `Frame.lean`: `Touch`, `ev_trk`, `step_keep`, `flush_keep`: at an invariant state another thread's step or any
+  flush leaves a thread's view of its private bytes and, in claim `c`, of `Xc c`.
+- `Claims.frame` is over `Xc c` AND the claimer's `pv tb` (`Prog c tb`): a claim may use its stack; `start` gives
+  `Prog` of the view after the claim's first step.
+
+x86 side:
+
+- `Top.lean`: `x64Pv` (a thread's TLS block, errno word, stack in `L`), `X64Inst.pv`.
+- `Upto.lean`: `Fr`, `fr_move`, `fr_window`, `st_window`, `AtomFacts`, `atomicAt_upto`; `LibFacts`, `step_lib`,
+  `lg_run`, `libOffAt_upto`.
+- `Window.lean`: `WinInst`; `win_inv`, `win_safe`, `win_upto`, `win_atOut`, `win_avoid`, `win_live`: WinConcl's
+  `safe`, `upto`, `atOut`, `avoid`, `live` from `X64Inst` + `WinInst`.
 
 ## Open
 
-1. The X64 instance (`X64Inst`'s fields for the real sites): `Laws` for `X64.Ent.apply`/`Ent.Pass`; a concrete
-   `Gen.Cls` (phases by pc and state) and `Gen.Site` from the layout and the claims; `Classified` (~20 cases beyond
-   the five in `Classify.lean`); `freeSafe`, `dec`, `sleep`; `Claims` from `SitePrem.claimsRun`/`ClaimTrace` (not
-   yet a field: `live_out`/`inv_upto` take it); progress at the invariant's states.
-2. WINDOW itself (stated, not proved): what is left beyond the general half is x86's: `upto`'s and `after`'s
-   AtomicAt/LibOffAt (per-step facts of the instance, with the invariant's frame), KeepMine's step clause, `atOut`'s
-   `I`/`Waited`/`Post` from `pub_out` and the claims, `avoid`. DRAINENDS-CUT has no user yet.
-3. BETWEEN (thread 0's between-dispatch stretches): waiting on BetweenFrame2's measurement; nothing built on it.
-4. Premises at the recorded host (ProverAsm/P03, avoidLib by decide); the two-thread example on the repaired TLS.
+1. WinConcl's `after` (not proved). Its `NoOwn Call (Mine L (Held ..)) ..` conjunct is dropped (Main's ruling): RUN
+   discharges it from BetweenStep's stretch (RunsMine's heldStep), as its docstring says. Left: others'
+   AtomicAt/LibOffAt after `out`, workers' safety (`Gen.pool_safe`), KeepMine (`Gen.pool_keep` + the mover's step:
+   needs `Classified` to cover a free worker's step on memory too: entries on `own tb` or the entry word), `PoolOk`
+   (`Gen.pool_run`, bounded to `k`). All need the library to own no byte of the generation and `Pool::entry` after
+   each of thread 0's steps (Disc's `Quiet` exempts bytes the library owns after): the pool's block live across
+   thread 0's calls after `out` is BETWEEN's ground too (Pool/Live `block_run` asks that no thread frees it). Main:
+   `Call.ok` at S0 and spawns keeping it may be X64Inst premises (SpawnOk does NOT give ok kept: checked); the rest
+   to be derived from AllocCalls/PoolLive, not assumed.
+2. Every field below is one step from an invariant state (or a state fact at S0); none may stay a premise.
+3. Stage 4: recorded-host premises; the two-thread example.
+
+## The instance's fields (X64Inst, WinInst): status
+
+Hardest first (pick): `WinInst.claims` and `WinInst.safe` at the claim phases: they tie the claims' sequential
+confined runs (`SitePrem.claimsRun`, `SeqOffLib.Claims`, `ClaimTrace`) to the invariant's per-step `Prog c tb` with
+the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record of a claim's state; the ~20
+`Classified.ev` cases follow that choice.
+
+| field | status |
+| --- | --- |
+| X64Inst.laws | owed by: `Ent.apply`/`Ent.Pass` vs `x64Rd` (site-free) |
+| X64Inst.own, pv | owed by: the concrete `Gen.Cls` (definitional) |
+| X64Inst.T, words | owed by: the concrete `Gen.Site` from the layout |
+| X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
+| X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5) |
+| X64Inst.out, freeSafe, dec, sleep | owed by: the concrete Cls, the walks, the loops' bounds |
+| WinInst.claims | owed by: `claimsRun`/`ClaimTrace` (hardest, first) |
+| WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
+| WinInst.atom (reads, wr, others) | owed by: the claims' footprints (`RunStepOff`), the walks |
+| WinInst.libf, lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
+| WinInst.safe | owed by: the walks and the claims' safety (hardest, second) |
+| WinInst.outPh, atOut, avoid | owed by: the concrete Cls, `hsite`, `avoid*` |
 
 ## Measured
 
-`Gen/`: 4,331 lines (3,031 after the own-bytes clause, 2,836 before it); `Win.lean` 192, `Live.lean` 391,
-`LiveOut.lean` 718.
+`Inv/`: 6,028 lines; `Gen/` 4,689 (`Frame.lean` 199), `Upto.lean` 233, `Window.lean` 138.
