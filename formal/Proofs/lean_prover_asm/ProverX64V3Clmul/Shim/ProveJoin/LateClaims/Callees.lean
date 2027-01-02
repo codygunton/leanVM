@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.BodyKit.EqTable
 public import ProverX64V3Clmul.Shim.ProveJoin.LateClaims.Kit
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import ProverX64V3Clmul.Runtime.AllocAbort
@@ -19,7 +20,6 @@ import ProverAsm.Heavy
 
 - `duplex_step`: a challenge, at the word `o` of the frame, from the sponge at the word `a`.
 - `eqRo`, `EqEntry`: the read-only data of `eq_table` and of its job, and what the start says of it.
-- `EqTableAbort`: `eq_table` returns, or an allocation was refused.
 - `eq_parts`: what the dispatch inside it asks (`DispParts`), at a call from the body.
 - `eq_table_step`: the call: the three words of the result in the frame, the table in a new held block.
 -/
@@ -62,11 +62,6 @@ structure EqEntry [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb
   tls : TlsIndexAt m0.dmem (addrOf inTaskTlsIndexLabel)
   panic : NoWrap (addrOf globalPanicCountLabel) 8
   few : FewThreads T
-
-/-- **`eq_table` returns, or an allocation was refused.** -/
-def EqTableAbort [Host] (rt : Runtime) (Sc : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ X : ProverX64V3Clmul.Mle.FillTab.Disp, X.tb = tb → X.cell = cell → X.off = off → FewThreads X.T → ∀ S σ lines D r,
-    SpecOrAbort (Kraken.label! eqTableLabel) (EqTabPre rt S Sc σ X lines D r) (EqTabPost rt S σ X lines D r)
 
 end
 
@@ -288,7 +283,7 @@ theorem duplex_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hD :
 @[expose] def eqStack (Sc : Nat) : Nat := Sc + 1504
 
 /-- **`eq_table`** of the elements `r` in the held block `b`: its `Vec` is at the word `o` of the frame, its table in a new held block. -/
-theorem eq_table_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (Q : EqEntry S σ T pool wp tb cell sc blocks rw m0) (hspec : EqTableAbort rt Sc tb cell sc.off) (hSc : 160 ≤ Sc)
+theorem eq_table_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (Q : EqEntry S σ T pool wp tb cell sc blocks rw m0) (hspec : ProverAsm.Bus.X64.BodyKit.EqTableAbort rt Sc tb cell sc.off) (hSc : 160 ≤ Sc)
     (hS : eqStack Sc + 3000 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (2936 + 8) blocks W m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! eqTableLabel)
     (hdi : reg st.data .rdi = fr m0 o) (ho : o + 24 ≤ 2888) (hdx : reg st.data .rdx = BitVec.ofNat 64 r.length) (hlen : r.length < 59) (hr : EsAt st.data.dmem (reg st.data .rsi) r)
     (hb : r.length ≠ 0 → b ∈ own ∧ ∀ q, InRange (reg st.data .rsi) (24 * r.length) q → InRange b.1 b.2 q) (hs : Reaches s0 st) (stop : ∀ st', Reaches st st' → AllocAbort st' → R st')
