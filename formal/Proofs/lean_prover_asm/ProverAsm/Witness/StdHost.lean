@@ -121,7 +121,7 @@ theorem Extends.libDf (e : Extends h h') {rt : Runtime} {S off : Nat} {tb : BitV
     (p : @PoolInitIn h (fun st ↦ st.pc = @Kraken.label! (@instLabelsOfHost h) handleAllocErrorLabel ∧ h.refuses) rt S tb off) : @LibDf h' rt S tb off := by
   unfold BcmpSpecDf at b
   unfold Topo.TopologyInitDfIn ProverAsm.Runtime.SpecOr at t
-  unfold PoolInitIn ProverAsm.Runtime.PoolInitPre ProverAsm.Runtime.PoolInitPost at p
+  unfold PoolInitIn ProverAsm.Runtime.PoolInitPre ProverAsm.Runtime.PoolInitPost ProverAsm.Runtime.PoolWrites at p
   rw [← e.labels] at b t p
   exact @LibDf.mk h' _ _ _ _ (fun m hm ↦ e.lift (b m hm)) (fun σ m hm ↦ (e.lift (t σ m hm)).mono fun _ hx ↦ hx.imp_right False.elim)
     fun σ T m hm ↦ (e.lift (p σ T m hm)).mono fun _ hx ↦ hx.imp_right fun ha ↦ @PoolInitEnd.alloc h' _ _ ⟨.inl ha.1, e.1.2.2.2.mpr ha.2⟩
