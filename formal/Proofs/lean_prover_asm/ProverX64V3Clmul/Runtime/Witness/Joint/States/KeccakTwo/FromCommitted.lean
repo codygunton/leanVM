@@ -5,8 +5,8 @@ import ProverAsm.Heavy
 /-!
 # A call of `Witness::from_committed` with two threads
 
-`from_committed_two`: the whole precondition of `from_committed` (`FromCommittedPre`) holds at one state of the two-thread model host, with a ready pool whose second worker is there, for the committed column of one step.
-It is for each host with the addresses `HostFacts` and `ThreadFacts`, and uses no place of the library's code.
+`from_committed_at`: the whole precondition of `from_committed` (`FromCommittedPre`) holds at one state of the two-thread model host, with a ready pool whose second worker is there, for the committed column of one step.
+It is for any data of the call that have this column at `0x20040000`, and for each host with the addresses `HostFacts` and `ThreadFacts`, and uses no place of the library's code.
 -/
 
 namespace ProverAsm.Witness.KeccakTwo
@@ -25,20 +25,17 @@ theorem fc_slots : ∀ v ∈ fromCommittedVtables, (v.1, vtableCall, v.2) ∈ pr
 theorem fc_aligns : ∀ a ∈ fcAligns, a.1 ∈ proveLabels ∧ a.2 ∣ 0x4000 := by decide +kernel
 
 /-- **The registers and the memory at the call**: the result goes to the caller's frame. -/
-def mFc [Kraken.Labels] [End] (G C : Label → Nat) : MachineData where
+def mFc [Kraken.Labels] [End] (es : List ProverAsm.Witness.Commit.Ent) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x220001F0, rsi := 9, rdx := 12, rcx := 1, r8 := 0x20040000, r9 := 0x8000 }
-  dmem := dT G C entK
+  dmem := dT G C es
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Kraken.Labels] [End] {es : List ProverAsm.Witness.Commit.Ent} {G C : Label → Nat}
 
-theorem fc_regions : fromCommittedRegions (mFc G C) colV = [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 262144)] := by
+theorem fc_regions : fromCommittedRegions (mFc es G C) colV = [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 262144)] := by
   show [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 8 * colV.size)] = _
   rw [colV_size]
   exact congrArg (fun n ↦ [_, (BitVec.ofNat 64 0x20040000, n)]) (by decide : 8 * 2 ^ 15 = 262144)
-
-theorem col_ks : KsAt (dT G C entK) (BitVec.ofNat 64 0x20040000) colV.toList :=
-  ⟨by rw [Array.length_toList, colV_size]; unfold NoWrap; decide, col_holds⟩
 
 omit [End] in
 /-- The clauses on regions, for the library that owns the hole. -/
@@ -55,7 +52,7 @@ omit [Kraken.Labels] [End] in
 theorem rodata_hole {d : DataMem} {L : List (BitVec 64 × Nat)} (h : RodataSafe sT pE wE 2 d L) (hU : NoneOf InHole d) : RodataSafe sK pE wE 2 d L := fun r hr ↦
   ⟨(h r hr).1, fun i hi ↦ ⟨fun ho ↦ ho.elim ((h r hr).2 i hi).1 (hU.absurd ((h r hr).1 i hi)), ((h r hr).2 i hi).2⟩⟩
 
-theorem shared_hole (hF : HostFacts G C) (hT : ThreadFacts C) {es : List ProverAsm.Witness.Commit.Ent} (hD : Data es) {m : MachineData} (hm : m.dmem = dT G C es) {S : Nat} {rs ro : List (BitVec 64 × Nat)} (h : SharedApart sT S pE wE 2 cellW (scW C) rs m ro) :
+theorem shared_hole (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {m : MachineData} (hm : m.dmem = dT G C es) {S : Nat} {rs ro : List (BitVec 64 × Nat)} (h : SharedApart sT S pE wE 2 cellW (scW C) rs m ro) :
     SharedApart sK S pE wE 2 cellW (scW C) rs m ro := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   refine ⟨h1, h2, h3, fun q hq ↦ ?_, fun h q hq ↦ ?_, h6⟩
@@ -78,13 +75,12 @@ theorem shared_hole (hF : HostFacts G C) (hT : ThreadFacts C) {es : List ProverA
     have := (fixed_off hF hr hin).1
     omega
 
-/-- **`from_committed`'s precondition with two threads.** -/
-theorem from_committed_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S : Nat} (hS : S ≤ 0x100000) :
-    FromCommittedPre ((wrt B).unmapped InHole) S sK 2 pE wE cellW (scW C) ⟨9, 12⟩ 1 colV (mFc G C) := by
-  have hD := data_keccak
-  have hs : StackAt (mFc G C) S 0x21F00000 0x22000008 := stack_keccak rfl hS
+/-- **`from_committed`'s precondition with two threads**, for any data `es` of the call with the column. -/
+theorem from_committed_at (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hc : HoldsAt (dT G C es) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes)) {B S : Nat} (hS : S ≤ 0x100000) :
+    FromCommittedPre ((wrt B).unmapped InHole) S sK 2 pE wE cellW (scW C) ⟨9, 12⟩ 1 colV (mFc es G C) := by
+  have hs : StackAt (mFc es G C) S 0x21F00000 0x22000008 := stack_keccak rfl hS
   have hx := index_args (G := G) hF hT hD
-  have ha : ArgRegs (fromCommittedRegions (mFc G C) colV) 0x21F00000 0x22000008 := by
+  have ha : ArgRegs (fromCommittedRegions (mFc es G C) colV) 0x21F00000 0x22000008 := by
     rw [fc_regions]
     exact arg_regs hF (by decide) (by unfold Apart; decide)
   have hix : ∀ r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel], Still r := still_index (ls := [inTaskTlsIndexLabel]) hF fun l h ↦ by
@@ -94,7 +90,7 @@ theorem from_committed_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S : Nat}
     rcases List.mem_append.mp h with h | h
     · exact (List.mem_append.mp h).elim (still_tables hF fc_tables t) (still_vtables hF fc_slots t)
     · exact hix t h
-  have hL : ∀ r ∈ fromCommittedRegions (mFc G C) colV ++ tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ [((scW C).tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+  have hL : ∀ r ∈ fromCommittedRegions (mFc es G C) colV ++ tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ [((scW C).tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel], (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨
         r ∈ tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] := fun r h ↦ by
     simp only [List.mem_append] at h ⊢
@@ -104,7 +100,7 @@ theorem from_committed_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S : Nat}
     · exact .inr (.inr (.inl (.inr h)))
     · exact .inr (.inl (List.mem_singleton.mp h))
     · exact .inr (.inr (.inr h))
-  refine ⟨rfl, by show (BitVec.ofNat 64 0x22000008).toNat % 16 = 8; decide, rtPre_unmapped (rt := wrt B) (hs.rtPre hF hD rfl) (none_hole hD), ready_two hF hT hD, rfl, rfl, validV, rfl, by show 1 ≤ 2 ^ 9; decide, by show (0x8000#64).toNat = colV.size; rw [colV_size]; decide, col_ks,
+  refine ⟨rfl, by show (BitVec.ofNat 64 0x22000008).toNat % 16 = 8; decide, rtPre_unmapped (rt := wrt B) (hs.rtPre hF hD rfl) (none_hole hD), ready_two hF hT hD, rfl, rfl, validV, rfl, by show 1 ≤ 2 ^ 9; decide, by show (0x8000#64).toNat = colV.size; rw [colV_size]; decide, ⟨by rw [Array.length_toList, colV_size]; unfold NoWrap; decide, hc⟩,
     by rw [colV_size]; show 25 * 2 ^ 9 ≤ 2 ^ 15; decide, by decide, dT_mapped (A := 0x220001F0) hD (by decide), hs.tables hF hD rfl fc_tables, fun a h ↦ ?_, fun v hv ↦ vtables_at hF hD fc_slots hv, rc_at hF hD, hx.1.1, hx.1.2, hx.2,
     regions_hole (ha.regions hF hT hts hs) (fun r h ↦ ?_), args_scratch hT hts hL, args_panic hF hT hD rfl hL hts hs, rodata_hole (args_rodata hF hD rfl (ts := tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
       [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]) (fun t h ↦ ?_) (fun r h ↦ ?_)) (none_hole hD), shared_hole hF hT hD rfl (args_shared hF hT hD rfl hL hts hs), fun p hp ↦ hs.scratch hF hT hp, hole_unmapped hD⟩
@@ -143,4 +139,4 @@ end
 
 end ProverAsm.Witness.KeccakTwo
 
-#guard_axioms ProverAsm.Witness.KeccakTwo.from_committed_two
+#guard_axioms ProverAsm.Witness.KeccakTwo.from_committed_at
