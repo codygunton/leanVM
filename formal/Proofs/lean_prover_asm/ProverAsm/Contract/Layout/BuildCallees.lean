@@ -509,7 +509,7 @@ def fillColRegions (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) :
 
 /-- **What a fill's claims find of `TABLES`**: it holds the powers of `g` in its buffers, which are apart from the job's
 bytes (`FillJ`) and the windows of the height; it is built; its buffers are `tb`, those at the dispatch. -/
-def FillTables [Host] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
+def FillTables [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
     (d : DataMem) : Prop :=
   GPowTablesMem (fun b ↦ ∀ i < b.2, ¬ FillJ kind y a (b.1 + BitVec.ofNat 64 i) ∧
       ¬ InRegions (fillColRegions kind a) (b.1 + BitVec.ofNat 64 i)) d ∧ TablesBuilt d ∧ gPowBlocks d = tb
