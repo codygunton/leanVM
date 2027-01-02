@@ -52,21 +52,15 @@ theorem near_hole (h : F.PassCtx rt) {d : DataMem} (hd : F.Near d) (hh : HoleUnm
     cases this
   · rw [hd.same q hn]; exact hh q hq
 
-/-- **The segments' job runs** (see the module's docstring). `hn0`: there is a segment. `hhu`: no byte of the hole is data memory. `hew`: the GOT slot of
-`__errno_location` does not wrap around. `hrun`: each claim's confined walk, and what the job shows of its bytes and of the cell, at each memory with the job
-published. -/
-theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt) (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hT : 2 ≤ F.T)
-    (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8) {ids : Prop} (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8)
-    {stop : MachineState → Prop} {own : Prop → MachineState → Prop} (hC : CauseStops own stop) (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
-      (∀ short : Prop, ∃ N, @ClaimRunOnce (Host.because short) O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N (fun st ↦ own short st ∨ stop st) m.dmem) ∧
-        OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) :
-    F.JobRunsIn rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) stop := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
-  obtain ⟨hwalk, hU⟩ := hrun m P hrsp hrdi
-  have hc0 : ClaimOf F.T n ⟨0, 1, 0⟩ := ⟨Nat.zero_lt_one, hn0, by show 0 < F.T; omega⟩
-  have key := ClaimRunOnce.dispatch hd hA (hC.ok hA.stops) (fun short ↦ (hwalk short).choose_spec) hU (fun stk mem ↦ ⟨(hJ stk mem).mapped, (hJ stk mem).off, (hJ stk mem).reads, fun c q hc hq ↦
-    (hJ stk mem).writes c q hc (.inl hq)⟩) (fun stk mem q hq ↦ ((hJ stk mem).writes _ q hc0 (.inr hq)).2) (near_hole h P.near hhu) hew hnw
+/-- **What the end of a dispatch of the segments' job says**: from the claims' end (`CellReal`) to `CellOut`, or a claim's stop. -/
+theorem cell_end (hj : F.JobPreWide (cellJob n J Rd Wr W O)) {stop : MachineState → Prop} {own : Prop → MachineState → Prop} (hC : CauseStops own stop) {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}
+    (P : F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem) (hrdi : reg m .rdi = F.p) (hA : DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf (cellJob n J Rd Wr W O)) F.cell F.σ F.lines F.wp o m slot priv out J₀ I stop) {st : MachineState}
+    (h1 : DrainStop (fun short st ↦ own short st ∨ stop st) st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      ∃ γ, CellReal (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf (cellJob n J Rd Wr W O)) F.cell F.σ F.lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False O W Q γ st.data.dmem) :
+    stop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
+      (∃ σ' l', F.JobStep rt (cellJob n J Rd Wr W O) m st.data.dmem σ' l' ∧ CellOut F n O Q m st.data.dmem σ' l') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem := by
   have ewp := there_wp hA.there
-  refine key.mono fun st h1 ↦ h1.imp hC.drain fun ⟨hpc, hI, hw, γ, g, cs, ht, hcs, hnw3, hg, ⟨cs', gs, l', h1, h2, h3, h4, h5, h6, h7, h8, _, h10⟩, hwk⟩ ↦ ?_
+  refine h1.imp hC.drain fun ⟨hpc, hI, hw, γ, g, cs, ht, hcs, hnw3, hg, ⟨cs', gs, l', h1, h2, h3, h4, h5, h6, h7, h8, _, h10⟩, hwk⟩ ↦ ?_
   obtain rfl := h1.eq_of_subset ht fun c hc ↦ (h2 c hc).1.2
   refine ⟨hpc, hI, hw, ⟨γ.rt, l', ⟨h5, h8, fun q q1 q2 q3 q4 q5 ↦ ?_, ewp ▸ hwk.2⟩, ?_⟩, ?_⟩
   · rw [← hrdi] at q2
@@ -129,6 +123,21 @@ theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt
               (List.mem_append_right _)
           · exact List.mem_append_left _ (List.mem_flatMap.2 ⟨c, hc, by simp only [ite_eq_right e]; exact hb⟩)
   · exact ewp ▸ hwk.1
+
+/-- **The segments' job runs** (see the module's docstring). `hn0`: there is a segment. `hhu`: no byte of the hole is data memory. `hew`: the GOT slot of
+`__errno_location` does not wrap around. `hrun`: each claim's confined walk, and what the job shows of its bytes and of the cell, at each memory with the job
+published. -/
+theorem cell_runs (hd : DrainSpecMachine rt F.Sd F.cell F.off) (h : F.PassCtx rt) (hj : F.JobPreWide (cellJob n J Rd Wr W O)) (hn0 : 0 < n) (hT : 2 ≤ F.T)
+    (hhu : HoleUnmapped F.d) (hew : NoWrap (gotAddr "__errno_location") 8) {ids : Prop} (hnw : ids → ∀ w < F.T, NoWrap (F.tbs w + addrOf workerIdDtpoffLabel) 8)
+    {stop : MachineState → Prop} {own : Prop → MachineState → Prop} (hC : CauseStops own stop) (hrun : ∀ m : MachineData, F.Pub (cellJob n J Rd Wr W O) 16 e m.dmem → rspOf m = F.R - 8#64 → reg m .rdi = F.p →
+      (∀ short : Prop, ∃ N, @ClaimRunOnce (Host.because short) O rt F.Sd F.T F.tbs ids (F.jobOf (cellJob n J Rd Wr W O)) F.cell J (fun _ ↦ Rd) W Q N (fun st ↦ own short st ∨ stop st) m.dmem) ∧
+        OnceUse F.T n J O (fun _ ↦ Rd) W Q m.dmem) :
+    F.JobRunsIn rt (cellJob n J Rd Wr W O) 16 e (CellOut F n O Q) stop := fun {o m slot priv out J₀ I} P hrsp hrdi hA hJ ↦ by
+  obtain ⟨hwalk, hU⟩ := hrun m P hrsp hrdi
+  have hc0 : ClaimOf F.T n ⟨0, 1, 0⟩ := ⟨Nat.zero_lt_one, hn0, by show 0 < F.T; omega⟩
+  have key := ClaimRunOnce.dispatch hd hA (hC.ok hA.stops) (fun short ↦ (hwalk short).choose_spec) hU (fun stk mem ↦ ⟨(hJ stk mem).mapped, (hJ stk mem).off, (hJ stk mem).reads, fun c q hc hq ↦
+    (hJ stk mem).writes c q hc (.inl hq)⟩) (fun stk mem q hq ↦ ((hJ stk mem).writes _ q hc0 (.inr hq)).2) (near_hole h P.near hhu) hew hnw
+  exact key.mono fun st h1 ↦ cell_end hj hC P hrdi hA h1
 
 /-! ## `TABLE` -/
 

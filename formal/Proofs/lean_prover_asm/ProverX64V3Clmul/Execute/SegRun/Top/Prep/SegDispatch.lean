@@ -170,17 +170,19 @@ theorem joinStop_ok : StopsOk JoinStop :=
 /-- **The callees' contracts under each claim's run of the job** `j`, whose bytes are as in `d`: the claims' walks take them (`seg_claims`). -/
 @[expose] def JobCallees (rt : Runtime) (j : SegJob GPow) (d : DataMem) : Prop := ∀ short : Prop, @JobCalleesAt (Host.because short) AtAllocFailure rt j d
 
-/-- **`launch_runs` for each stop set `Stp`** of the claims' runs, `J` their stops as the pool sees them: `Stp` has every allocation failure, or the failed allocations and the claims
-need no more (`hN`). `ends` names `Stp` for each cause of a refused request. -/
-theorem launch_runs_at {Stp J : MachineState → Prop} {ends : Prop → MachineState → Prop} (hC : CauseStops ends Stp) (hP : ∀ short st, allocN (Host.because short) st → ends short st)
+/-- **The claims of a launch, as the pool takes them**: the stops `own` that they have for each cause, each claim's confined walk, and the use of `TABLE`, at each publication of the job. `launch_runs_at` and `launch_instance_at` (`Prep/LaunchInstance.lean`) take the dispatch from it. Its premises are those of `launch_runs_at`. -/
+theorem launch_claims {Stp J : MachineState → Prop} {ends : Prop → MachineState → Prop} (hC : CauseStops ends Stp) (hP : ∀ short st, allocN (Host.because short) st → ends short st)
     (hN : (∀ short st, AtAllocFailure st → ends short st) ∨ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Narrow st.data.dmem)
     (hst : ∀ s st : MachineState, st.pc = s.pc → st.data.regs = s.data.regs → Stp s → J st) {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LIn c s t yp p n es' bl own σ tb ob pg r st)
     (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
-    (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+    (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ short, @JobCalleesAt (Host.because short) (ends short) c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem) {e : DataMem} (hs' : SameOutside st.data.dmem e (InRange (site c P σ l st.data.dmem).it 1)) :
-    (site c P σ l st.data.dmem).JobRunsIn c.rt (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) 16 e
-      (CellOut (site c P σ l st.data.dmem) (segmentCount n c.threads) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran) J := by
+    ∃ own' : Prop → MachineState → Prop, CauseStops own' J ∧ 0 < segmentCount n c.threads ∧ HoleUnmapped (site c P σ l st.data.dmem).d ∧
+      ∀ m : MachineData, (site c P σ l st.data.dmem).Pub (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) 16 e m.dmem → rspOf m = (site c P σ l st.data.dmem).R - 8#64 → reg m .rdi = (site c P σ l st.data.dmem).p →
+        (∀ short : Prop, ∃ N, @ClaimRunOnce (Host.because short) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) c.rt (site c P σ l st.data.dmem).Sd (site c P σ l st.data.dmem).T (site c P σ l st.data.dmem).tbs False ((site c P σ l st.data.dmem).jobOf (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)) (site c P σ l st.data.dmem).cell
+          (jobBytes (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) (fun _ ↦ (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb).Rd) (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb).W (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran N (fun st ↦ own' short st ∨ J st) m.dmem) ∧
+        OnceUse (site c P σ l st.data.dmem).T (segmentCount n c.threads) (jobBytes (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (fun _ ↦ (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb).Rd) (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb).W (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran m.dmem := by
   have hj := launch_jobPre (S := S) L hH A hro
   have hk := launchJob_ok (S := S) L hH hR
   have hn0 : 0 < segmentCount n c.threads := by
@@ -197,8 +199,7 @@ theorem launch_runs_at {Stp J : MachineState → Prop} {ends : Prop → MachineS
   have hN := fun short : Prop ↦ hG short (rt := c.rt) (T' := c.threads) (tbs := P.tbs) (cell := P.cell) (stop := fun u ↦ own' short u ∨ J u)
     (job := (site c P σ l st.data.dmem).jobOf (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)) hps (hk.because short) hbud (hP short)
     (hN.imp (· short) (·.because short)) (fun s u h1 h2 h3 ↦ .inl ⟨s, h1, h2, h3⟩) (hcal short) rfl rfl rfl
-  refine fun {o m slot priv out J₀ I} ↦ cell_runs (ids := False) hdr A.ctx hj hn0 (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hhu
-    L.launch.env.1.consts.1.2.1.2.1.2.1 (fun h ↦ h.elim) hO fun m Pb _ _ ↦ ?_
+  refine ⟨own', hO, hn0, hhu, fun m Pb _ _ ↦ ?_⟩
   -- the job's bytes are as at the launch
   have hsame : ∀ q, jobBytes (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb q → m.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ by
     rcases launch_quiet L hH A hro hq with ⟨i, h1, h2, rfl⟩ | h
@@ -216,6 +217,21 @@ theorem launch_runs_at {Stp J : MachineState → Prop} {ends : Prop → MachineS
   · refine (seg_use hk (hT.of_agree fun q hq ↦ Pb.near.still (A.table q hq).1) hal (fun h e q hq ↦ ?_) hrt.2.2 hrt.2.1).congr hw
     have hm : TableMem tb q := .inr ⟨h, e, hq⟩
     exact ⟨.inr (.inr (.inr hm)), fun h ↦ launchJob_notTable L hH h hm⟩
+
+/-- **`launch_runs` for each stop set `Stp`** of the claims' runs, `J` their stops as the pool sees them: `Stp` has every allocation failure, or the failed allocations and the claims
+need no more (`hN`). `ends` names `Stp` for each cause of a refused request. -/
+theorem launch_runs_at {Stp J : MachineState → Prop} {ends : Prop → MachineState → Prop} (hC : CauseStops ends Stp) (hP : ∀ short st, allocN (Host.because short) st → ends short st)
+    (hN : (∀ short st, AtAllocFailure st → ends short st) ∨ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Narrow st.data.dmem)
+    (hst : ∀ s st : MachineState, st.pc = s.pc → st.data.regs = s.data.regs → Stp s → J st) {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LIn c s t yp p n es' bl own σ tb ob pg r st)
+    (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
+    (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
+    (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) (hal : (addrOf tableLabel).toNat % 8 = 0)
+    (hcal : ∀ short, @JobCalleesAt (Host.because short) (ends short) c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem) {e : DataMem} (hs' : SameOutside st.data.dmem e (InRange (site c P σ l st.data.dmem).it 1)) :
+    (site c P σ l st.data.dmem).JobRunsIn c.rt (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) 16 e
+      (CellOut (site c P σ l st.data.dmem) (segmentCount n c.threads) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran) J := by
+  obtain ⟨own', hO, hn0, hhu, hcl⟩ := launch_claims hC hP hN hst hps L hH hR A hSd hbud hro hal hcal hs'
+  exact fun {o m slot priv out J₀ I} ↦ cell_runs (ids := False) hdr A.ctx (launch_jobPre (S := S) L hH A hro) hn0 (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hhu
+    L.launch.env.1.consts.1.2.1.2.1.2.1 (fun h ↦ h.elim) hO hcl
 
 /-- **The segments' job runs** at each memory that differs from the launch's in `IN_TASK` only: each claim's walk is `seg_claims`'. -/
 theorem launch_runs {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LIn c s t yp p n es' bl own σ tb ob pg r st)

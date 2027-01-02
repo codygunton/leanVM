@@ -163,6 +163,24 @@ def JobRuns [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : Data
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
       (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
 
+/-- **`JobRunsIn` for runs in the sense `Rn`**, at a dispatch whose window has its states in `A`. -/
+def JobRunsBy [Host] (F : SiteG) (Rn : (MachineState → Prop) → MachineState → Prop) (A : MachineState → Prop) (rt : Runtime) (j : PassJob) (lo : Nat) (e : DataMem)
+    (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (stop : MachineState → Prop) : Prop :=
+  ∀ {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop}, A o → (∀ s, J₀ s → A s) → F.Pub j lo e m.dmem →
+    rspOf m = F.R - 8#64 → reg m .rdi = F.p →
+    DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I stop →
+    (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv stop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
+    Rn (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
+      (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
+
+/-- **The window `W` opens at the state `o`, with all its states in `A`**: from the store that opens the dispatch the site goes on to `drain`'s call, whatever the pool's threads do (`QuietOpen`). -/
+def Opens [Host] (F : SiteG) (W : Window) (k : Nat) (rt : Runtime) (A : MachineState → Prop) (o : MachineState) : Prop :=
+  ∀ slot : BitVec 64 → Prop, (F.openCtx W.cert o.data).Ok → o.pc = Host.addrOf (k + W.opn) → Open.Sat (F.openCtx W.cert o.data) 0 1#64 (Open.openSt .rbp [] W.cert) o.data →
+    rt.budget ≤ F.Sd + drainFrame → F.p.toNat % 128 = 0 → F.R.toNat % 16 = 0 → (∃ v, entryClosed ≤ v ∧ WordAt o.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) →
+    ∃ J μ, QuietOpen Host.exe rt F.Sd F.T F.wp F.σ slot (fun _ ↦ False) o ((F.openCtx W.cert o.data).view W.fin (Host.addrOf (k + W.cert.call + 1)) o.data) J μ ∧ (∀ s, J s → A s) ∧
+      ∀ s, J s → s.pc = Kraken.label! drainLabel → rspOf s.data = rspOf ((F.openCtx W.cert o.data).view W.fin (Host.addrOf (k + W.cert.call + 1)) o.data) → reg s.data .rdi = F.p →
+        ∀ g, calleeSaved g = true → s.data.regs.get64 g = ((F.openCtx W.cert o.data).view W.fin (Host.addrOf (k + W.cert.call + 1)) o.data).regs.get64 g
+
 end SiteG
 
 end
@@ -438,16 +456,28 @@ section
 variable [Host] {k : Nat} {F : SiteG} {rt : Runtime} {j : PassJob} {lo : Nat} {e : DataMem}
   {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
 
-/-- **A pass's dispatch**, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRunsIn`): a claim stopped, or the
+/-- **The window opens where the site's code is placed.** -/
+theorem opens_of_placed (W : Window) (hp : NativeRustcX64.Placed code k) {o : MachineState} : F.Opens W k rt (fun _ ↦ True) o := fun slot hK hpc hs hb hal hF hshut ↦ by
+  have hfrag : Quiet.Frag code k := by
+    have := Quiet.Frag.of_placed hp 0 code.length
+    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
+  have no : ∀ {o : Nat} {P : Prop}, o ∈ W.cert.rd → P := fun ho ↦ by rw [W.rd] at ho; exact absurd ho List.not_mem_nil
+  have nw : ∀ {o : Nat} {P : Prop}, o ∈ W.cert.wr → P := fun ho ↦ by rw [W.wr] at ho; exact absurd ho List.not_mem_nil
+  have hvr := Open.viewRegs_get (K := F.openCtx W.cert o.data) (fin := W.fin) o.data.regs
+  exact ⟨_, _, Open.quietOpen_view (K := F.openCtx W.cert o.data) hfrag hK W.check W.fixed hpc hs rfl rfl hb hal hF (fun q ⟨_, ho, _⟩ ↦ no ho)
+    (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ nw ho⟩) hshut, fun _ _ ↦ trivial,
+    Open.saved_of (K := (F.openCtx W.cert o.data).seen W.fin (Host.addrOf (k + W.cert.call + 1)) o.data) (by rw [show reg ((F.openCtx W.cert o.data).view W.fin (Host.addrOf (k + W.cert.call + 1)) o.data) .rdi = F.p from hvr.1]; exact hal) hvr.1 hvr.2.1⟩
+
+/-- **`pool_run` for runs in the sense `Rn`**, with the window's states in `A`: a pass's dispatch, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRunsBy`): a claim stopped, or the
 wait is over, RSP, RBP, R13 and, where the site needs it, RBX are as at the opening, and memory is as `JobStep`, `End` and `Woken` say of a sequential view `m` of `drain`'s call. -/
-theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
+theorem pool_runBy (W : Window) {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) {A : MachineState → Prop} (hp : NativeRustcX64.Placed code k)
     (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T)
     (hlo8 : lo + 8 ≤ 448)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + W.opn)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (P0 : F.Pub j lo e st.data.dmem)
-    {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j lo e End stop)
+    (hO : F.Opens W k rt A st) (hAo : A st) {stop : MachineState → Prop} (hrun : F.JobRunsBy Rn A rt j lo e End stop)
     (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
+    Rn (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
       reg st'.data .r13 = 0#64 ∧ (W.kb = true → reg st'.data .rbx = reg st.data .rbx) ∧ st'.data.df = false ∧ ∃ m : MachineData, F.Pub j lo e m.dmem ∧ rspOf m = F.R - 8#64 ∧ reg m .rdi = F.p ∧
         (∃ j, Waited F.p j st'.data.dmem) ∧ Woken F.T F.wp F.σ.thr m.dmem st'.data.dmem ∧
         ∃ σ' lines', F.JobStep rt j m st'.data.dmem σ' lines' ∧ End m st'.data.dmem σ' lines')) st := by
@@ -541,15 +571,10 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     exact Open.Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)
   have hSat : Open.Sat KO 0 1#64 (Open.openSt .rbp [] W.cert) st.data :=
     Open.sat_open (K := KO) (pR := .rbp) (ps := []) hMem hrsp hrbp rfl hgen (fun _ ho ↦ nr ho) (fun _ ho ↦ absurd ho List.not_mem_nil) hdf
-  have hfrag : Quiet.Frag code k := by
-    have := Quiet.Frag.of_placed hp 0 code.length
-    rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
-  let JO : MachineState → Prop := fun st' ↦ ∃ r, Open.Pos (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin code k (headOf W.cert W.opn) 60 r st'
-  have hopen : QuietOpen Host.exe rt F.Sd F.T F.wp F.σ K.Slot (fun _ ↦ False) st m JO
-      (Open.bound (KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) W.fin code k (headOf W.cert W.opn) 60) := by
+  obtain ⟨JO, μO, hopen, hJA, hJs⟩ := hO K.Slot hKOk hpc hSat (by omega) hpp.align h.stack.align hshut
+  have hopen : QuietOpen Host.exe rt F.Sd F.T F.wp F.σ K.Slot (fun _ ↦ False) st m JO μO := by
     rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk W.check W.fixed hpc hSat rfl rfl (by omega) hpp.align h.stack.align (fun q ⟨_, ho, _⟩ ↦ nr ho)
-      (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ nw ho⟩) hshut
+    exact hopen
   have hKok : K.Ok := ⟨hrbpm, show Reg64.rbp ≠ .rsp from nofun, by
     show F.p.toNat + (poolExited + 8) ≤ 2 ^ 64
     unfold NoWrap poolBytes at hpnw
@@ -578,15 +603,12 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     quiet := by
       rw [hrdi]
       refine W.quiet hp ?_ hKok hret1
-      have hal : (reg (KO.view W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) .rdi).toNat % 128 = 0 := by
-        rw [show reg (KO.view W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) .rdi = F.p from hvr.1]
-        exact hpp.align
       rw [hm]
-      exact Open.saved_of (K := KO.seen W.fin (Host.addrOf (k + W.cert.call + 1)) st.data) hal hvr.1 hvr.2.1
+      exact hJs
     stops := hst
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (hKS q h).elim) False.elim
     pool := fun _ _ ↦ barFix_of_since (sc := F.sc) hT E hL hSO }
-  refine (hrun hP1 hrspm hrdi hDA fun stk' mem ↦ hP1.jobOk h hx hT rfl hrspm hrdi hKS stop stk' mem).mono fun st3 h3 ↦ ?_
+  refine kit.mono (hrun hAo hJA hP1 hrspm hrdi hDA fun stk' mem ↦ hP1.jobOk h hx hT rfl hrspm hrdi hKS stop stk' mem) fun st3 h3 ↦ ?_
   rcases h3 with hstop | ⟨hpc3, hI3, hwait, hend, hwoken⟩
   · exact .inl hstop
   obtain ⟨hrsp3, hrbp3, hr133, hrbx3, hdf3⟩ := W.out hp hI3 hpc3
@@ -594,13 +616,28 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
   exact .inr ⟨hpc3, by show rspOf st3.data = _; rw [hrsp3, hrspm, BitVec.sub_add_cancel], hrbp3.trans hrbpm, hr133.trans hr13m, fun hb ↦ hrbx3.trans (hrbxm hb), hdf3, m, hP1, hrspm, hrdi,
     hwait, hwoken, hend⟩
 
+/-- **A pass's dispatch**, from the store that opens it to the end of the site's wait, under the pool's one contract (`JobRunsIn`): a claim stopped, or the
+wait is over, RSP, RBP, R13 and, where the site needs it, RBX are as at the opening, and memory is as `JobStep`, `End` and `Woken` say of a sequential view `m` of `drain`'s call. -/
+theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
+    (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T)
+    (hlo8 : lo + 8 ≤ 448)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + W.opn)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hrbp : reg st.data .rbp = F.p)
+    (hr13 : reg st.data .r13 = 0#64) (P0 : F.Pub j lo e st.data.dmem)
+    {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j lo e End stop)
+    (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
+      reg st'.data .r13 = 0#64 ∧ (W.kb = true → reg st'.data .rbx = reg st.data .rbx) ∧ st'.data.df = false ∧ ∃ m : MachineData, F.Pub j lo e m.dmem ∧ rspOf m = F.R - 8#64 ∧ reg m .rdi = F.p ∧
+        (∃ j, Waited F.p j st'.data.dmem) ∧ Woken F.T F.wp F.σ.thr m.dmem st'.data.dmem ∧
+        ∃ σ' lines', F.JobStep rt j m st'.data.dmem σ' lines' ∧ End m st'.data.dmem σ' lines')) st :=
+  pool_runBy W .ev hp hbud h hx hT hlo8 hpc hrsp hdf hrbp hr13 P0 (opens_of_placed W hp) trivial (fun _ _ ↦ hrun) hshut hst
+
 /-- **From the end of the wait to the pass's end.** -/
-theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} {m : MachineData}
+theorem pool_release (U : UnlockCode) (hU : U.lo = lo) {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) (hp : WalkIn Rn code k U.jt U.cuts U.start) (h : F.PassCtx rt) (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} {m : MachineData}
     {σ' : RtState} {l' : Nat → BitVec 64 × Nat} (hpc : st.pc = Host.addrOf (k + U.start)) (hrsp : reg st.data .rsp = F.R) (hrbp : reg st.data .rbp = F.p)
     (hr13 : reg st.data .r13 = 0#64) (hdf : st.data.df = false) (P : F.Pub j lo e m.dmem) (hrspm : rspOf m = F.R - 8#64)
     (hwait : ∃ j, Waited F.p j st.data.dmem) (hwoken : Woken F.T F.wp F.σ.thr m.dmem st.data.dmem)
     (hE : F.JobStep rt j m st.data.dmem σ' l') (hend : End m st.data.dmem σ' l') :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + U.out) ∧ F.PoolOut rt j lo e U.kb (reg st.data .rbx) End st'.data) st := by
+    Rn (fun st' ↦ st'.pc = Host.addrOf (k + U.out) ∧ F.PoolOut rt j lo e U.kb (reg st.data .rbx) End st'.data) st := by
   have hpp := h.poolPre hT
   have hnw := h.pool_nw hT
   have hanw := (PoolAt.array hpp.pool).2
@@ -660,8 +697,8 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
     hkm (offRt_not_rtMem (h.stk_off hq).2 (h.stk_off hq).1) (h.stk_off hq).1
   have hnp := PoolAt.noPanic hpp.pool
   have hla : WordAt m.dmem (F.R + BitVec.ofNat 64 U.lo) 8 (F.p + BitVec.ofNat 64 poolDispatchLock).toNat := by rw [hU]; exact P.lockAddr
-  refine (U.run hp hSP (P.lock.of_agree fun i hi ↦ ?_) (hw0 (by decide) hidle0.panicLock) (hw0 (by decide) hidle0.payload) (fun i hi ↦ ?_) hnw
-    (hnp.of_agree fun i hi ↦ ?_) (hla.of_agree fun i hi ↦ ?_) (fun i hi ↦ hstk (hF.frame_stk hi)) hpc hrsp hrbp hr13).mono fun st4 h4 ↦ ?_
+  refine kit.mono (U.run kit hp hSP (P.lock.of_agree fun i hi ↦ ?_) (hw0 (by decide) hidle0.panicLock) (hw0 (by decide) hidle0.payload) (fun i hi ↦ ?_) hnw
+    (hnp.of_agree fun i hi ↦ ?_) (hla.of_agree fun i hi ↦ ?_) (fun i hi ↦ hstk (hF.frame_stk hi)) hpc hrsp hrbp hr13) fun st4 h4 ↦ ?_
   · rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
     exact hpb _ (by unfold poolDispatchLock poolBytes; omega) (by unfold poolDispatchLock; omega)
   · have hm : PoolMem F.p F.wp F.T F.d (F.p + BitVec.ofNat 64 i) := ⟨hT, .inl (inRange_add (by decide) hi)⟩
@@ -733,15 +770,16 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
     exact ⟨scratchAt_keep h1 (fun q hq ↦ hs4 q fun hin ↦ (hpoff q hin).2.2.2 i hi (.inl hq))
       fun q hq ↦ hk4 q (live_mapped hrt2.2.1 (h2 (linePos hq)) hq), h2, h3, h5, h6, fun q hq ↦ ⟨hk4 q (h7 q hq).1, (h7 q hq).2⟩, h8⟩
 
-/-- **A dispatched pass**: from `POOL`'s test, with two threads or more, the pass's memory `Near` and the `Pool` as at the pass's start, the pinned code
+/-- **`pool_pass` for runs in the sense `Rn`**, with the window's states in `A`: a dispatched pass: from `POOL`'s test, with two threads or more, the pass's memory `Near` and the `Pool` as at the pass's start, the pinned code
 reaches a stop entry (a claim's), or the pass's end with `PoolOut`. -/
-theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.ed) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
+theorem pool_passBy (C : PassCode) {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) {A : MachineState → Prop} (hl : WalkIn Rn code k C.lock.jt C.lock.cuts C.lock.start) (hu : WalkIn Rn code k C.unlock.jt C.unlock.cuts C.unlock.start)
+    (hO : ∀ o, F.Opens C.win k rt A o) (hAo : ∀ s : MachineState, s.pc = Host.addrOf (k + C.win.opn) → A s) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.ed) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
     (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R)
     (hdf : st.data.df = false) (hcount : (C.lock.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 j.n) ∨
       ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)
     (hpool : ∀ i < poolBytes, st.data.dmem.get? (F.p + BitVec.ofNat 64 i) = F.d.get? (F.p + BitVec.ofNat 64 i))
-    {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
+    {stop : MachineState → Prop} (hrun : F.JobRunsBy Rn A rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    Rn (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
       F.PoolOut rt j C.lock.lo st.data.dmem C.win.kb (reg st.data .rbx) End st'.data)) st := by
   have hlow := C.lock.low
   have hpp : PoolPre F.p F.wp F.T F.it F.cell F.σ st.data.dmem := by
@@ -752,20 +790,32 @@ theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.e
       rwa [BarFix.at_off] at this
     · have hc := h.pool_clean hT hq
       exact N.same q fun hn ↦ hn.elim hc.2.1 fun hn ↦ hn.elim hc.2.2 fun hn ↦ hin hn.2
-  refine (C.lock.run hp (h.sitePlace hT) (n := j.n) (by have := hx.tasks; omega) hpp
-    (fun i hi ↦ N.kept _ (h.stk_off (h.stack.frame.frame_stk hi)).1) hpc hrsp hdf hcount).bind fun st1 ⟨hpc1, L1, hrbx1⟩ ↦ ?_
+  refine kit.bind (C.lock.run kit hl (h.sitePlace hT) (n := j.n) (by have := hx.tasks; omega) hpp
+    (fun i hi ↦ N.kept _ (h.stk_off (h.stack.frame.frame_stk hi)).1) hpc hrsp hdf hcount) fun st1 ⟨hpc1, L1, hrbx1⟩ ↦ ?_
   have P : F.Pub j C.lock.lo st.data.dmem st1.data.dmem := .of_lock h hT hlow N hpool (hvt ▸ hed ▸ L1)
   have hshut : ∃ v, entryClosed ≤ v ∧ WordAt st1.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v := by
     obtain ⟨v, hv, hw⟩ := hpp.closed
     refine ⟨v, hv, hw.of_agree fun i hi ↦ ?_⟩
     rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
     exact L1.pool _ (by unfold poolEntry poolBytes; omega) (.inr (by unfold poolEntry; omega))
-  refine (pool_run C.win hp hbud h hx hT hlow (by rw [hpc1, C.opn]) L1.rsp L1.df L1.rbp L1.r13 P hrun hshut hst).bind fun st2 h2 ↦ ?_
+  refine kit.bind (pool_runBy C.win kit hp hbud h hx hT hlow (by rw [hpc1, C.opn]) L1.rsp L1.df L1.rbp L1.r13 P (hO _) (hAo _ (by rw [hpc1, C.opn])) hrun hshut hst) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hrsp2, hrbp2, hr132, hrbx2, hdf2, m, hPm, hrspm, -, hwait, hwoken, σ', l', hE, hend⟩
-  · exact .done _ (.inl h2)
-  · exact (pool_release C.unlock C.lo hp h hx hT (by rw [hpc2, C.fin]) hrsp2 hrbp2 hr132 hdf2 hPm hrspm hwait hwoken hE hend).mono
+  · exact kit.done (.inl h2)
+  · exact kit.mono (pool_release C.unlock C.lo kit hu h hx hT (by rw [hpc2, C.fin]) hrsp2 hrbp2 hr132 hdf2 hPm hrspm hwait hwoken hE hend)
       fun _ ⟨hpc3, hrsp3, hdf3, hrbx3, ho⟩ ↦
         .inr ⟨hpc3, hrsp3, hdf3, fun hb ↦ (hrbx3 (C.kb.trans hb)).trans ((hrbx2 hb).trans hrbx1), ho⟩
+
+/-- **A dispatched pass**: from `POOL`'s test, with two threads or more, the pass's memory `Near` and the `Pool` as at the pass's start, the pinned code
+reaches a stop entry (a claim's), or the pass's end with `PoolOut`. -/
+theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.ed) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt)
+    (hx : F.JobPreWide j) (hT : 2 ≤ F.T) {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R)
+    (hdf : st.data.df = false) (hcount : (C.lock.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 j.n) ∨
+      ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)
+    (hpool : ∀ i < poolBytes, st.data.dmem.get? (F.p + BitVec.ofNat 64 i) = F.d.get? (F.p + BitVec.ofNat 64 i))
+    {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
+      F.PoolOut rt j C.lock.lo st.data.dmem C.win.kb (reg st.data .rbx) End st'.data)) st :=
+  pool_passBy C .ev (hp.walkIn _) (hp.walkIn _) (fun _ ↦ opens_of_placed C.win hp) (fun _ _ ↦ trivial) hvt hed hp hbud h hx hT hpc hrsp hdf hcount N hpool (fun _ _ ↦ hrun) hst
 
 #guard_axioms pool_pass
 

@@ -74,10 +74,10 @@ theorem frame_not_it (h : F.PassCtx rt) {o : Nat} (ho : o < 2448) : ¬ InRange F
   h.itStk (BarFix.one hin ▸ (h.frame_byte ho).2)
 
 /-- **The site's head**: `IN_TASK` found clear and set, `TOPOLOGY`'s threads: two or more, `POOL`'s test (`2024`); else the inline path (`2019`). -/
-theorem seg_head (hp : NativeRustcX64.Placed code k) (h : HeadPlace F) (hit : WordAt F.d F.it 1 0)
+theorem seg_head {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) (hp : WalkIn Rn code k jt cuts 2006) (h : HeadPlace F) (hit : WordAt F.d F.it 1 0)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006))
     (hrsp : reg st.data .rsp = F.R) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = Host.addrOf (k + 2024) ∧ 2 ≤ F.T) ∨ (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2)) ∧
+    Rn (fun st' ↦ ((st'.pc = Host.addrOf (k + 2024) ∧ 2 ≤ F.T) ∨ (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2)) ∧
       reg st'.data .rsp = F.R ∧ st'.data.df = st.data.df ∧ reg st'.data .rbx = reg st.data .rbx ∧ Kept F.d st'.data.dmem ∧
       SameOutside F.d st'.data.dmem (InRange F.it 1)) st := by
   have hF := h.frame
@@ -132,21 +132,21 @@ theorem seg_head (hp : NativeRustcX64.Placed code k) (h : HeadPlace F) (hit : Wo
       refine (get?_of_unwritten hm hwf hwi fun r hr b sz hb hin ↦ ?_).trans (by show st.data.dmem.get? q = _; rw [hmem])
       rw [List.mem_singleton] at hr; subst hr; rw [hb2] at hb; cases hb
       exact hq hin⟩
-  refine walk_then hp sH_eq hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
+  refine hp.then sH_eq hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc, -⟩, -⟩; rw [c_in] at hc; cases hc
   · rintro st' ⟨-, ⟨hc, -⟩, -⟩; rw [c_topo] at hc; cases hc
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc, -⟩, hpc'⟩
     rw [c_T] at hc
-    exact .done _ ⟨.inl ⟨hpc', by simpa using hc⟩, post hm'⟩
+    exact kit.done ⟨.inl ⟨hpc', by simpa using hc⟩, post hm'⟩
   · rintro ⟨d, pc⟩ ⟨hm', ⟨hc, -⟩, hpc'⟩
     rw [c_T] at hc
-    exact .done _ ⟨.inr ⟨hpc', by simpa using hc⟩, post hm'⟩
+    exact kit.done ⟨.inr ⟨hpc', by simpa using hc⟩, post hm'⟩
 
 /-- **The site's last step**: `IN_TASK` cleared. -/
-theorem seg_clear (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2128))
+theorem seg_clear {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) (hp : WalkIn Rn code k jt cuts 2128) (h : F.PassCtx rt) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2128))
     (hrsp : reg st.data .rsp = F.R) (hfm : Mapped st.data.dmem (F.R - 8#64) 2456) (him : (st.data.dmem.get? F.it).isSome)
     (hwit : WordAt st.data.dmem (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2131) ∧ reg st'.data .rsp = F.R ∧ st'.data.df = st.data.df ∧
+    Rn (fun st' ↦ st'.pc = Host.addrOf (k + 2131) ∧ reg st'.data .rsp = F.R ∧ st'.data.df = st.data.df ∧
       reg st'.data .rbx = reg st.data .rbx ∧ WordAt st'.data.dmem F.it 1 0 ∧ Kept st.data.dmem st'.data.dmem ∧
       SameOutside st.data.dmem st'.data.dmem (InRange F.it 1)) st := by
   let env : Env := renv F.R st.data [(F.it, 1)] []
@@ -168,9 +168,9 @@ theorem seg_clear (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {st : M
     exact (BitVec.add_zero _).symm
   obtain ⟨hs, hmem, hbx, hwi⟩ := sC_S
   have hb1 : env.regions[1]? = some (F.it, 1) := rfl
-  refine walk_then hp sC_eq hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
+  refine hp.then sC_eq hwf ⟨trivial, trivial⟩ hpc hm0 ⟨?_, trivial⟩
   rintro ⟨d, pc⟩ ⟨hm', -, hpc'⟩
-  refine .done _ ⟨hpc', (hm'.regs .rsp _ hs).trans (rsp8 F.R), hm'.df, hm'.regs .rbx _ hbx, ?_, fun q hq ↦ hm'.kept_ro hwf q hq, fun q hq ↦ ?_⟩
+  refine kit.done ⟨hpc', (hm'.regs .rsp _ hs).trans (rsp8 F.R), hm'.df, hm'.regs .rbx _ hbx, ?_, fun q hq ↦ hm'.kept_ro hwf q hq, fun q hq ↦ ?_⟩
   · have hw := ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm' hb1 (off := 0) (n := 1) (v := .lit 0) (x := 0) (by decide)
       (wroteAt_get (by rw [hmem]; decide)) rfl (by decide) (by decide)
     rwa [add_ofNat_zero] at hw
@@ -182,16 +182,17 @@ theorem seg_clear (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {st : M
 @[expose] def SegPass (C : PassCode) : Prop :=
   C.lock.vt = segVt ∧ C.lock.ed = 448 ∧ C.lock.lo = 16 ∧ C.lock.nS = .load 0 (72 + 8) 8 ∧ C.unlock.out = 2128 ∧ C.win.kb = true
 
-/-- **From the lock to the site's end**, with two threads or more, at a memory that differs from the site's start in `IN_TASK` only. -/
-theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hT : 2 ≤ F.T)
+/-- **`seg_pass` for runs in the sense `Rn`**, with the window's states in `A`: from the lock to the site's end, with two threads or more, at a memory that differs from the site's start in `IN_TASK` only. -/
+theorem seg_passBy (C : PassCode) (hC : SegPass C) {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) {A : MachineState → Prop} (hl : WalkIn Rn code k C.lock.jt C.lock.cuts C.lock.start)
+    (hu : WalkIn Rn code k C.unlock.jt C.unlock.cuts C.unlock.start) (hc : WalkIn Rn code k jt cuts 2128) (hO : ∀ o, F.Opens C.win k rt A o) (hAo : ∀ s : MachineState, s.pc = Host.addrOf (k + C.win.opn) → A s) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hT : 2 ≤ F.T)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
     (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPreWide (segJob n J Rd Wr W))
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {stop : MachineState → Prop}
-    (hrun : ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop)
+    (hrun : ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsBy Rn A rt (segJob n J Rd Wr W) 16 e End stop)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hk1 : Kept F.d st.data.dmem) (hs1 : SameOutside F.d st.data.dmem (InRange F.it 1)) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
+    Rn (fun st' ↦ stop st' ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st := by
   obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hC
   have N1 : F.Near st.data.dmem := ⟨hk1, fun q hq ↦ hs1 q fun hin ↦ hq (.inr (.inl hin))⟩
@@ -199,10 +200,10 @@ theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed cod
     fun ho hw ↦ hw.of_agree fun i hi ↦ by
       rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
       exact hs1 _ (frame_not_it h (by omega))
-  refine (SiteG.pool_pass C c1 c2 hp hbud h hj hT hpc hrsp hdf (.inr ⟨72, c4, hw1 (by decide) hn⟩) N1
-    (fun i hi ↦ hs1 _ (h.pool_clean hT ⟨hT, .inl (inRange_ofLt hi)⟩).2.2) (c3 ▸ hrun _ hk1 hs1) hst).bind fun st2 h2 ↦ ?_
+  refine kit.bind (SiteG.pool_passBy C kit hl hu hO hAo c1 c2 hp hbud h hj hT hpc hrsp hdf (.inr ⟨72, c4, hw1 (by decide) hn⟩) N1
+    (fun i hi ↦ hs1 _ (h.pool_clean hT ⟨hT, .inl (inRange_ofLt hi)⟩).2.2) (c3 ▸ hrun _ hk1 hs1) hst) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hrsp2, hdf2, hbx2, hfr2, hst2, σ', l', m, d, hr, hrt, htl, hN, hrspm, hE, hkd, hsd⟩
-  · exact .done _ (.inl h2)
+  · exact kit.done (.inl h2)
   rw [c5] at hpc2
   have hfr : ∀ o < 2448, o < 16 ∨ 24 ≤ o → st2.data.dmem.get? (F.R + BitVec.ofNat 64 o) = F.d.get? (F.R + BitVec.ofNat 64 o) := fun o ho hl ↦
     (hfr2 o ho (by rw [c3]; exact hl)).trans (hs1 _ (frame_not_it h ho))
@@ -214,7 +215,7 @@ theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed cod
     · exact hst2 q (h.stat (.inl hq)) fun hw ↦ (hj.wrJ q hw).2.2.1 (.inl hq)
     · exact hst2 q (h.stat (.inr hq)) fun hw ↦ (hj.wrJ q hw).2.2.1 (.inr hq)
     · exact hst2 q (h.ro hT hq) fun hw ↦ (hj.wrJ q hw).2.2.2 hT hq
-  refine (seg_clear hp h hpc2 hrsp2 (fun i hi ↦ kept (.inl (h.stack.frame.frame_stk hi))) (kept (.inr (.inl (BarFix.self _)))) (hwit.of_agree fun i hi ↦ ?_)).mono
+  refine kit.mono (seg_clear kit hc h hpc2 hrsp2 (fun i hi ↦ kept (.inl (h.stack.frame.frame_stk hi))) (kept (.inr (.inl (BarFix.self _)))) (hwit.of_agree fun i hi ↦ ?_))
     fun st3 ⟨hpc3, hrsp3, hdf3, hbx3, hit3, hk3, hs3⟩ ↦ .inr ⟨hpc3, ?_⟩
   · rw [ProverAsm.Runtime.add_ofNat_add_ofNat]
     exact hfr _ (by omega) (by omega)
@@ -226,6 +227,19 @@ theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed cod
       it := hit3
       still := fun q hq hw ↦ (hs3 q hq.it).trans (hst2 q hq hw)
       next := ⟨σ', l', st2.data.dmem, hr, hC, ⟨hk3, fun q hq ↦ hs3 q fun hin ↦ hq (.inr (.inl hin))⟩, hs3, m, d, hN, hrspm, hE, hkd, hsd⟩ }
+
+/-- **From the lock to the site's end**, with two threads or more, at a memory that differs from the site's start in `IN_TASK` only. -/
+theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F.Sd) (h : F.PassCtx rt) (hT : 2 ≤ F.T)
+    (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
+    (hn : WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n) (hj : F.JobPreWide (segJob n J Rd Wr W))
+    {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    {stop : MachineState → Prop}
+    (hrun : ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
+    (hk1 : Kept F.d st.data.dmem) (hs1 : SameOutside F.d st.data.dmem (InRange F.it 1)) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
+      (st'.pc = Host.addrOf (k + 2131) ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st :=
+  seg_passBy C hC .ev (hp.walkIn _) (hp.walkIn _) (hp.walkIn _) (fun _ ↦ SiteG.opens_of_placed C.win hp) (fun _ _ ↦ trivial) hp hbud h hT hwit hn hj (fun e h1 h2 _ _ _ _ _ _ _ _ _ ↦ hrun e h1 h2) hpc hrsp hdf hk1 hs1 hst
 
 /-- **The segments' dispatch**: from the site's start (`2006`), with `IN_TASK` clear, the pool set up (`PassCtx`), the task count `j.n` the frame's word at
 `72`, the pinned code reaches a stop entry (a claim's), the inline path (`2019`) with fewer than two threads and only `IN_TASK` changed, or the site's end
@@ -242,7 +256,7 @@ theorem seg_dispatch_in (hp : NativeRustcX64.Placed code k) (hbud : rt.budget �
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st := by
-  refine (seg_head hp (headPlace h) hit hwit hpc hrsp hmem).bind fun st1 ⟨hpc1, hrsp1, hdf1, hbx1, hk1, hs1⟩ ↦ ?_
+  refine (seg_head .ev (hp.walkIn _) (headPlace h) hit hwit hpc hrsp hmem).bind fun st1 ⟨hpc1, hrsp1, hdf1, hbx1, hk1, hs1⟩ ↦ ?_
   rcases hpc1 with ⟨hpc1, hT⟩ | ⟨hpc1, hT⟩
   swap
   · exact .done _ (.inr (.inl ⟨hpc1, hT, hrsp1, hdf1.trans hdf, hbx1, hk1, hs1⟩))

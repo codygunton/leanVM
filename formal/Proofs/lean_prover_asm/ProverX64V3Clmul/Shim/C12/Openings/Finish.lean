@@ -63,7 +63,7 @@ theorem to_fixups [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {F : FinG
       (h.ctx.pool_clean hT hq).1 (.inl ho)
     rw [hm2]
     exact hpool1 hT q hq
-  refine (Fix.passCode.lock.run hp (h.ctx.sitePlace hT) (n := (F.fixJob sb).n) (by have := hj.tasks; omega) hpp
+  refine (Fix.passCode.lock.run .ev (hp.walkIn _) (h.ctx.sitePlace hT) (n := (F.fixJob sb).n) (by have := hj.tasks; omega) hpp
     (fun i hi ↦ N.kept _ (h.ctx.stk_off (h.ctx.stack.frame.frame_stk hi)).1) hpc2 hrsp2 (hdf2.trans hdf1)
     (.inl ⟨rfl, (hreg2 .rbx (by simp [Fix.pubKeep])).trans H.rbx⟩)).mono fun o ⟨hpc3, L, _⟩ ↦ .inr ?_
   have P : F.Pub (F.fixJob sb) Fix.passCode.lock.lo st2.data.dmem o.data.dmem :=

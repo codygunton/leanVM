@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.LockCode
 public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import ProverX64V3Clmul.Runtime.Join
 public import ProverX64V3Clmul.Trace.Common
+public import ProverAsm.Runtime.X64.RunKit
 
 /-!
 # The dispatches of `segments::run`: the lock and the release, run (x86-64)
@@ -103,12 +104,12 @@ theorem and64_self (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
 variable [Host] {k : Nat}
 
 /-- **The dispatch lock and the job's words**: from `POOL`'s test, or from after it (`LockCode.test`), to the store that opens the dispatch. -/
-theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat} {R it cell p wp : BitVec 64} {T : Nat} {σ : RtState} (hF : SitePlace S R p)
+theorem LockCode.run (W : LockCode) {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) (hp : WalkIn Rn code k W.jt W.cuts W.start) {S : Nat} {R it cell p wp : BitVec 64} {T : Nat} {σ : RtState} (hF : SitePlace S R p)
     {n : Nat} (hn : n < 2 ^ 64) {st : MachineState} (hpp : PoolPre p wp T it cell σ st.data.dmem)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hpc : st.pc = Host.addrOf (k + W.start)) (hrsp : reg st.data .rsp = R)
     (hdf : st.data.df = false) (hcount : (W.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 n) ∨
       ∃ o, W.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (R + BitVec.ofNat 64 o) 8 n) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧
+    Rn (fun st' ↦ st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧
       reg st'.data .rbx = reg st.data .rbx) st := by
   have hpa := hpp.pool
   set d := st.data.dmem with hd
@@ -170,14 +171,14 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
     · rw [e]
       exact renv_word (st := st.data) (rs := [(addrOf poolLabel, poolStaticBytes), (addrOf globalPanicCountLabel, 8), (p, poolBytes)]) (ro := [1, 2])
         (vars := fun _ ↦ 0) (ret := 0) h
-  have key : ∀ (d' : MachineData) (pc : Int64), Match env W.s3 d' → pc = Host.addrOf (k + W.opn) → Eventually (step1 Host.exe) (fun st' ↦
+  have key : ∀ (d' : MachineData) (pc : Int64), Match env W.s3 d' → pc = Host.addrOf (k + W.opn) → Rn (fun st' ↦
       st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧ reg st'.data .rbx = reg st.data .rbx) ⟨d', pc⟩ := fun d' pc hm' hpc' ↦ by
     have hb0 : env.regions[0]? = some (R - 8#64, 2456) := rfl
     have hb3 : env.regions[3]? = some (p, poolBytes) := rfl
     have hw : ∀ {o n x : Nat} {v : Sym}, o + n ≤ poolBytes → wroteAt 3 o n v W.s3.mem = true → v.eval env = BitVec.ofNat 64 x → x < 256 ^ n →
         n ≤ 8 → WordAt d'.dmem (p + BitVec.ofNat 64 o) n x := fun ho hw hv hx hn ↦
       ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm' hb3 ho (wroteAt_get hw) hv hx hn
-    refine .done _ ⟨hpc', ⟨(hm'.regs .rsp _ hs).trans (rsp8 R), hm'.df.trans hdf, (hm'.regs .rbp _ hbp).trans hLp, hm'.regs .r13 _ h13,
+    refine kit.done ⟨hpc', ⟨(hm'.regs .rsp _ hs).trans (rsp8 R), hm'.df.trans hdf, (hm'.regs .rbp _ hbp).trans hLp, hm'.regs .r13 _ h13,
       fun q hq ↦ hm'.kept_ro hwf q hq, fun q hq ↦ ?_, fun i hi hP ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hm'.regs .rbx _ hbx⟩
     · refine frame_same hm' hwf hb0 (rs := [3]) hwi (P := fun i ↦ W.lo + 8 ≤ i ∧ i < W.lo + 16) (fun i _ hP ↦ findWrite_none ?_)
         (fun hin hP ↦ hq (.inl ((win_iff hF.frame (by omega) (by decide) hin).mpr hP))) fun r hr b sz hb hin ↦ ?_
@@ -209,12 +210,12 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
       rwa [fr_add] at h
   have e := W.eq
   cases ht : W.test <;> rw [ht] at e
-  · refine walk_then hp e hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
+  · refine hp.then e hwf ⟨trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, trivial⟩
     · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_gpc] at hc1; cases hc1
     · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_poison] at hc1; cases hc1
     · rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩; exact key d' pc hm' hpc'
     · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_lock] at hc1; cases hc1
-  · refine walk_then hp e hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
+  · refine hp.then e hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0 ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
     · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_pool] at hc1; cases hc1
     · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_gpc] at hc1; cases hc1
     · rintro st' ⟨-, ⟨hc1, -⟩, -⟩; rw [c_poison] at hc1; cases hc1
@@ -223,14 +224,14 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
 
 /-- **The locks' release** : under `JoinAt` but for the two counts, both locks free and no payload after; memory changed only
 in the `Pool`, at the two locks' futex words and the payload's first word. -/
-theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S : Nat} {R p : BitVec 64} (hF : SitePlace S R p) {st : MachineState}
+theorem UnlockCode.run (W : UnlockCode) {Rn : (MachineState → Prop) → MachineState → Prop} (kit : RunKit Rn) (hp : WalkIn Rn code k W.jt W.cuts W.start) {S : Nat} {R p : BitVec 64} (hF : SitePlace S R p) {st : MachineState}
     (hlock : WordAt st.data.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 1)
     (hpl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicLock) 5 0) (hpay : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicPayload) 8 0)
     (hpm : Mapped st.data.dmem p poolBytes) (hpnw : NoWrap p poolBytes) (hnp : NoPanic st.data.dmem)
     (hla : WordAt st.data.dmem (R + BitVec.ofNat 64 W.lo) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hpc : st.pc = Host.addrOf (k + W.start)) (hrsp : reg st.data .rsp = R)
     (hrbp : reg st.data .rbp = p) (hr13 : reg st.data .r13 = 0#64) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + W.out) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
+    Rn (fun st' ↦ st'.pc = Host.addrOf (k + W.out) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange p poolBytes) ∧
       (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →
         st'.data.dmem.get? (p + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
@@ -286,7 +287,7 @@ theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S :
   obtain ⟨hs, hmem, hwi, hbx⟩ := W.rel
   have hb1 : env.regions[1]? = some (p, poolBytes) := rfl
   have heq := W.eq
-  have hout : ∀ {d' : MachineData} {pc : Int64}, Match env W.s5 d' → pc = Host.addrOf (k + W.out) → Eventually (step1 Host.exe)
+  have hout : ∀ {d' : MachineData} {pc : Int64}, Match env W.s5 d' → pc = Host.addrOf (k + W.out) → Rn
       (fun st' ↦ st'.pc = Host.addrOf (k + W.out) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange p poolBytes) ∧
       (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →
@@ -296,7 +297,7 @@ theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S :
     fun {d' pc} hm' hpc' ↦ by
     have hz : ∀ {o n : Nat}, o + n ≤ poolBytes → n ≤ 8 → wroteAt 1 o n (.lit 0) W.s5.mem = true → WordAt d'.dmem (p + BitVec.ofNat 64 o) n 0 :=
       fun hon hn hw ↦ ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm' hb1 hon (wroteAt_get hw) (x := 0) rfl (Nat.pow_pos (by decide)) hn
-    refine .done _ ⟨hpc', (hm'.regs .rsp _ hs).trans (rsp8 R), hm'.df, fun q hq ↦ hm'.kept_ro hwf q hq, fun q hq ↦ ?_, fun i hi hj ↦ ?_,
+    refine kit.done ⟨hpc', (hm'.regs .rsp _ hs).trans (rsp8 R), hm'.df, fun q hq ↦ hm'.kept_ro hwf q hq, fun q hq ↦ ?_, fun i hi hj ↦ ?_,
       hz (by decide) (by decide) (by rw [hmem]; decide), hz (by decide) (by decide) (by rw [hmem]; decide),
       hz (by decide) (by decide) (by rw [hmem]; decide), fun hb ↦ hm'.regs .rbx _ (hbx hb)⟩
     · refine get?_of_unwritten hm' hwf hwi fun r hr b sz hb hin ↦ ?_
@@ -308,7 +309,7 @@ theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S :
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl <;> simp only at hr ⊢ <;> omega
   cases hj : W.jne <;> rw [hj] at heq
-  · refine walk_then hp heq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
+  · refine hp.then heq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
       ⟨?_, ?_, ?_, ?_, ?_, fun ⟨_, _⟩ ⟨hm', _, hpc'⟩ ↦ hout hm' hpc', ?_, ?_, trivial⟩
     all_goals rintro st' ⟨-, ⟨hc, -⟩, -⟩
     · rw [c_g] at hc; cases hc
@@ -319,7 +320,7 @@ theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S :
     · rw [c_np] at hc; cases hc
     · rw [c_pl] at hc; cases hc
   · have c_np' : cNoPay.not.eval env = false := by simp only [SBool.eval, c_np, Bool.not_true]
-    refine walk_then hp heq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
+    refine hp.then heq hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ hpc hm0
       ⟨?_, ?_, ?_, ?_, ?_, ?_, fun ⟨_, _⟩ ⟨hm', _, hpc'⟩ ↦ hout hm' hpc', ?_, trivial⟩
     all_goals rintro st' ⟨-, ⟨hc, -⟩, -⟩
     · rw [c_g] at hc; cases hc

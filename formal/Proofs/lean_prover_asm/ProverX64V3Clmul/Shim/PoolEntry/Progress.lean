@@ -50,7 +50,7 @@ theorem p05_inlineSegmentExit : P05InlineSegmentExit rt tb cell off := by
   have hd : ∀ q, d.dmem.get? q = st.data.dmem.get? q := fun q ↦ hm.get?_mem0_ro hwf fun ⟨w, hx, _⟩ ↦ by
     rw [hw'] at hx
     exact List.not_mem_nil hx
-  refine (seg_clear hp h hpc2 ((hm.regs .rsp _ hs).trans (rsp8 F.R)) (fun i hi ↦ by rw [hd]; exact hfm i hi)
+  refine (seg_clear .ev (hp.walkIn _) h hpc2 ((hm.regs .rsp _ hs).trans (rsp8 F.R)) (fun i hi ↦ by rw [hd]; exact hfm i hi)
     (by rw [hd, hmem]; exact h.itM) (hw.of_agree fun i _ ↦ hd _)).mono fun st3 ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦
     ⟨h1, h2, (h3.trans hm.df).trans hdf, h4.trans (hm.regs .rbx _ hbx), h5, fun q hq ↦ h6 q (by rw [hd]; exact hq),
         fun q hq ↦ (h7 q hq).trans (hd q)⟩

@@ -126,8 +126,13 @@ theorem headPlace (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + Walk
 
 end ColdSite
 
+/-- **The walks of `segments::run` in the setup of the pool**: from 2006 to `POOL`'s test, from there to the setup's call, and from its return to 2028. -/
+@[expose] def ColdWalks [Host] (k : Nat) : Prop := WalkFrom code k Pool.SegRun.jt Pool.SegRun.cuts 2006 ∧ WalkFrom code k coldJt coldCuts 2024 ∧ WalkFrom code k coldJt [2028] 4382
+
+theorem ColdWalks.of_placed [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) : ColdWalks k := ⟨hp.walkFrom _, hp.walkFrom _, hp.walkFrom _⟩
+
 /-- **`cold_setup_src`, and std's and the random tables' statics there, with the call `s` of `POOL`'s setup and its return `e` named** (`SegSetupAt`), and the pool that this call made. -/
-theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustcX64.Placed code k) (hinit : PoolInitOf W Stp c.rt Si tb off)
+theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Prop} {k : Nat} (hp : ColdWalks k) (hinit : PoolInitOf W Stp c.rt Si tb off)
     (h : ColdSite I c σ tb off line d) (hF : FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (h16 : 8 ≤ c.S + WalkMem.walkFrame)
     (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
@@ -161,7 +166,7 @@ theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Pro
     omega)
   have low : ∀ {q}, InRange (c.R - 16#64) 16 q → InRange (c.R - 16#64) coldFrame q := fun hq ↦ Nat.lt_of_lt_of_le hq (show 16 ≤ coldFrame by decide)
   have fnw : NoWrap (c.R - 16#64) coldFrame := by unfold NoWrap coldFrame; omega
-  refine NamedCall.pre (seg_head (F := site c (noPool tb off Sd) σ (fun _ ↦ line) d) hp (h.headPlace hF) hit hwit hpc hrsp hmem)
+  refine NamedCall.pre (seg_head (F := site c (noPool tb off Sd) σ (fun _ ↦ line) d) .ev (NativeRustcX64.Sym.WalkFrom.walkIn hp.1) (h.headPlace hF) hit hwit hpc hrsp hmem)
     fun st1 ⟨hpc1, hrsp1, hdf1, hbx1, hk1, hs1⟩ ↦ ?_
   have hpc1 : st1.pc = Host.addrOf (k + 2024) := by
     rcases hpc1 with ⟨hpc1, -⟩ | ⟨-, hT⟩
@@ -176,8 +181,8 @@ theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Pro
   have p12 : ∀ i < 12, InRange (addrOf poolLabel) 16 (addrOf poolLabel + BitVec.ofNat 64 i) := fun i hi ↦ by
     have := (inRange_ofLt hi : InRange (addrOf poolLabel) 12 _)
     exact Nat.lt_of_lt_of_le this (by decide)
-  refine (init_step_call (Stp := Stp) (P := PoolInitPre c.rt Si σ c.threads tb off)
-    (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt Si off σ c.threads m m' σ' p wp ∧ W p) ∧ m'.df = false) hp
+  refine (init_step_callOf (Stp := Stp) (P := PoolInitPre c.rt Si σ c.threads tb off)
+    (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt Si off σ c.threads m m' σ' p wp ∧ W p) ∧ m'.df = false) hp.2.1 hp.2.2
     sIc_run sIc_ok sJc_run sJc_ok (hinit σ c.threads)
     (fun m m' hq q hin hqm ↦ by
       obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq
@@ -308,7 +313,7 @@ theorem cold_setup_std {Stp : MachineState → Prop} {k : Nat} (hp : NativeRustc
           (∀ q, ProverAsm.Statement.Commit.X64.InRegions ((setUpScratches σ' off line).regions c.threads) q → ScrSrc σ d tb line q) ∧
           StdUsable tb st'.data.dmem ∧ RandomStatics st'.data.dmem ∧
           SetupStep c (fun q ↦ PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) σ d σ' st'.data.dmem)) st :=
-  (cold_setup_std_call (Sd := Sd) hp hinit.of_true h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
+  (cold_setup_std_call (Sd := Sd) (.of_placed hp) hinit.of_true h hF hal hSi h16 hit hwit hpc hrsp hdf hmem).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
     fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, _, a1, a2, a3, a4, a5, h⟩ ↦ .inr ⟨a1, a2, a3, a4, a5, σ', p, wp, h⟩
 
 /-- **`cold_setup`, and where the scratches' bytes come from** (`ScrSrc`). -/

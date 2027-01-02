@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Execute.SegRun.Top.ColdWalk
+import ProverX64V3Clmul.Execute.SegRun.Top.ColdMask
 import ProverAsm.Contract.Prove.ColdPool
 import ProverAsm.Witness.StopConditions
 import ProverAsm.Witness.FullBuild
@@ -59,7 +59,7 @@ theorem launch_setup {k : Nat} (hp : NativeRustcX64.Placed code k) (h : ColdSite
     omega)
   have low : ∀ {q}, InRange (c.R - 16#64) 16 q → InRange (c.R - 16#64) coldFrame q := fun hq ↦ Nat.lt_of_lt_of_le hq (show 16 ≤ coldFrame by decide)
   have fnw : NoWrap (c.R - 16#64) coldFrame := by unfold NoWrap coldFrame; omega
-  refine (seg_head (F := site c (noPool tb off 0) σ (fun _ ↦ line) d) hp (h.headPlace hF) hit hwit hpc hrsp hmem).bind fun st1 ⟨hpc1, hrsp1, hdf1, hbx1, hk1, hs1⟩ ↦ ?_
+  refine (seg_head (F := site c (noPool tb off 0) σ (fun _ ↦ line) d) .ev (hp.walkIn _) (h.headPlace hF) hit hwit hpc hrsp hmem).bind fun st1 ⟨hpc1, hrsp1, hdf1, hbx1, hk1, hs1⟩ ↦ ?_
   have hpc1 : st1.pc = Host.addrOf (k + 2024) := by
     rcases hpc1 with ⟨hpc1, -⟩ | ⟨-, hT⟩
     · exact hpc1
@@ -105,17 +105,6 @@ def AtKick [Host] (I : Image) (c : SegRun.Top.Ctx) (σ : RtState) (tb : BitVec 6
 
 section
 variable [H : Host] {N : Nat → Prop} [DecidablePred N] {I : Image} {c : SegRun.Top.Ctx} {σ : RtState} {tb : BitVec 64} {off Si : Nat} {line : BitVec 64 × Nat} {d : DataMem} {s : MachineState}
-
-/-- The same call at a host with data in the place of some directives. -/
-def maskCtx (N : Nat → Prop) [DecidablePred N] (c : SegRun.Top.Ctx) : @SegRun.Top.Ctx (H.mask N) :=
-  @SegRun.Top.Ctx.mk (H.mask N) c.K c.KSreads c.KSentries (@ProverX64V3Clmul.Execute.ExecOnce.DispatchEnv.mk (H.mask N) c.E.Ok c.E.writes c.E.reads c.E.needs c.E.fresh_ok c.E.one_le c.E.keep c.E.reads_frame c.E.writes_frame c.E.fresh_ok_of c.E.needs_frame
-    c.E.not_needs c.E.reads_own (by rw [mask_inst]; exact c.E.topo) (by rw [mask_inst]; exact c.E.topoReads)) c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0 c.k
-
-/-- The facts at the launch speak of labels only. -/
-theorem coldSite_mask (h : ColdSite I c σ tb off line d) : @ColdSite (H.mask N) I (maskCtx N c) σ tb off line d := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  refine @ColdSite.mk (H.mask N) I (maskCtx N c) σ tb off line d ?_ ?_ h3 ?_ h5 h6 ?_ ?_
-  all_goals rwa [mask_inst]
 
 theorem atKick_unmask (h : @AtKick (H.mask N) I (maskCtx N c) σ tb off Si line d s) : AtKick I c σ tb off Si line d s := by
   unfold AtKick KickW at h ⊢

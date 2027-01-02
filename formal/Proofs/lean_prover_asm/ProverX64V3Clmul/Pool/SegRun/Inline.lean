@@ -185,7 +185,7 @@ theorem seg_inline (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) (hT : 
   have hd : ∀ q, d.dmem.get? q = st1.data.dmem.get? q := fun q ↦ hm.get?_mem0_ro hwf fun ⟨w, hw', _⟩ ↦ by
     rw [hw] at hw'
     exact List.not_mem_nil hw'
-  refine (seg_clear hp h hpc2 ((hm.regs .rsp _ hs).trans (rsp8 F.R)) (fun i hi ↦ by rw [hd]; exact kept (.inl (hF.frame_stk hi)))
+  refine (seg_clear .ev (hp.walkIn _) h hpc2 ((hm.regs .rsp _ hs).trans (rsp8 F.R)) (fun i hi ↦ by rw [hd]; exact kept (.inl (hF.frame_stk hi)))
     (by rw [hd]; exact kept (.inr (.inl (BarFix.self _)))) (hwit.of_agree fun i hi ↦ ?_)).mono
     fun st3 ⟨hpc3, hrsp3, hdf3, hbx3, hit3, hk3, hs3⟩ ↦ .inr ⟨hpc3, ?_⟩
   · rw [ProverAsm.Runtime.add_ofNat_add_ofNat]

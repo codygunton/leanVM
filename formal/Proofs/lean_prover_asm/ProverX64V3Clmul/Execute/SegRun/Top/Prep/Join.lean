@@ -273,7 +273,7 @@ theorem launch_setup_call {Stp : MachineState → Prop} (hp : Placed ProverX64V3
     have h1 : c.S + segRunFrame ≤ (rspOf c.m0).toNat := so.rtPre.1.1
     unfold segRunFrame at h1
     omega)
-  refine (cold_setup_std_call (Sd := Sd) hp hinit C hF hR16 hSi (by omega) hit hwit b.at'.1 b.at'.2 b.df rfl).mono fun _ st1 ⟨s', e, σ1, p', wp, ho, hWp, hpc1, hrsp1, hdf1, hbx1, hfr1, home, main, fresh, src, scr, std, random, H⟩ ↦ ?_
+  refine (cold_setup_std_call (Sd := Sd) (.of_placed hp) hinit C hF hR16 hSi (by omega) hit hwit b.at'.1 b.at'.2 b.df rfl).mono fun _ st1 ⟨s', e, σ1, p', wp, ho, hWp, hpc1, hrsp1, hdf1, hbx1, hfr1, home, main, fresh, src, scr, std, random, H⟩ ↦ ?_
   have hO := L.layout.objs_pos
   obtain ⟨pn, hpn, so1, S1, hq1⟩ := cold_next so ⟨hF, hR16, hsd, fun q hq ↦ (stk_iff c _ q).1 hq⟩ H home main fresh src held L.orig.table (fun q hq ↦ (hW q hq).1)
     (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
