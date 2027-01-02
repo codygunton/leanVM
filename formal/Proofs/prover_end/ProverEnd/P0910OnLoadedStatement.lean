@@ -20,7 +20,8 @@ that it passed (`StopAt`), with no place from the last cut up to the stop at the
 - *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `LibDf` (only `bcmp` and the two setups
   return with the direction flag clear), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
   `budget + 51888 ≤ Sw`, and the contracts of the five functions that `start` asks for random bytes, on the execution (`HrkCallsOn`: what holds
-  if a call returns; not that it returns, nor that it succeeds). No contract of `start` is a premise.
+  if a call returns; not that it returns, nor that it succeeds). No contract of `start` is a premise. The C library's answers (`LibraryAnswers`);
+  and what is neither the prover's code nor a dispatch passes none of five addresses, nor `drain`'s entry (`PassesFront`).
 - *Earlier ends and the caller:* the rest of the call (`CallRest`), the memory of an earlier call off the executor's read-only objects (`hMx`),
   a valid input with rate 1 to 4, the statement's executor halts on it, and `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for
   `md = .alloc`).
@@ -73,14 +74,16 @@ def BuildOnLoaded : Prop :=
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The C library's answers. The setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
-      (_hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb) (_hP : PassesNoCut cd b.rt tb off)
+      -- The C library's answers.
+      (_hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
       (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
       -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
-      {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), FirstOrStartEnd md C₀ b tb off cd Sw M t x (replayFactsOf hex) V e r
+      {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V)
+      -- What is neither the prover's code nor a dispatch passes none of five addresses (`WrongPlace`), nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
+      (_hP : PassesFront b cd tb off r e V), FirstOrStartEnd md C₀ b tb off cd Sw M t x (replayFactsOf hex) V e r
 
 /-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`).
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/

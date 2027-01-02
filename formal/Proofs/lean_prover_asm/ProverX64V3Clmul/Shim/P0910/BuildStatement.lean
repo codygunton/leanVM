@@ -6,20 +6,21 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 /-!
 # P.09 and P.10: the build in one execution of Prove, the statements
 
-`P09` and `P10` are the statement of
-`prove_build_first` with the random keys for memory with the path's constant (`BuildEach`: `prove_build_first`, with `start`'s contract at
-Prove's one call from `startEnds_of_keys`), on each modeled execution `r` from the entry of the C shim `leanvm_prover_prove`, placed at `b.k`. **They are not `Frozen.P09` and `Frozen.P10`**, which start at 118 of `prove_execution` for every state with `Entry`.
+`P09` and `P10` are the statement of `prove_build_first_on` (`BuildEach`), on each modeled execution `r` from the entry of the C shim `leanvm_prover_prove`, placed at `b.k`. **They are not `Frozen.P09` and `Frozen.P10`**, which start at 118 of `prove_execution` for every state with `Entry`.
 One text gives both rows. P.09's part is the first place of `FirstPlaces`: 1856, with `WindowAt`. P.10's part is the rest: the join at 2009 with
 the state's words, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), for one state of the pool and one witness. Each place
 is that or a stop of the build (`StopAt`) after the cuts that it passed, and at the stop or later a stop entry (`StopEntry`). Each place before, from
-the last cut on, at the next cut's address is inside a dispatch of the pool (`CutOrStopFirst`, `InDispatch`).
+the last cut on, at the next cut's address is inside a dispatch of the pool (`CutOrStopFirst`, `InDispatch`). Before the build's start, and on an
+execution that is never there, each place at the address of 118, of a cut or of Prove's return, before the start or the end that the text names, is
+inside a dispatch too (`FirstOrStartEnd`, `WrongPlace`).
 
 **Premises left.**
 - *Linked file:* the placed code (`ListPlaced`, `MorePlaced`, the shim, `prove_execution`, `execute_once`, `segments::run`, `execute`'s memory
   walk), the link (`BuildRunLink`, `LayoutSecs`, `ExecLink`) and the executor's read-only objects at the entry (`ExecOnlyAt`). That the real file
   meets them is not shown.
-- *Runtime:* the C library's answers (`LibraryAnswers`); the setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry
-  (`PassesNoCut`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`: only `bcmp` and the two setups return with the direction flag
+- *Runtime:* the C library's answers (`LibraryAnswers`); what is neither the prover's code nor a dispatch passes none of these five addresses, nor
+  `drain`'s entry (`PassesFront`): the setups of `TOPOLOGY` and `POOL`, the stub of `__tls_get_addr`, `getenv` of `DBG_PROF`, and each request for
+  random bytes up to its return; the return address is in neither the prover's code nor the C library's; the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`: only `bcmp` and the two setups return with the direction flag
   clear), `getenv` of
   `DBG_PROF` (`GetenvDbgProfSpec`), the three stack bounds `h1`–`h3`, the tables' label at a nonzero address (`hT0`), the contracts of the five
   functions that `start` asks for random bytes, on the execution `r` (`HrkCallsOn`: what holds if a call returns; not that it returns, nor that
@@ -75,8 +76,8 @@ def BuildEach [Host] : Prop :=
     (_hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (_B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
-    -- The C library's answers. The setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
-    (_hA : LibraryAnswers b.rt b.rt.budget tb) (_hP : PassesNoCut cd b.rt tb off)
+    -- The C library's answers.
+    (_hA : LibraryAnswers b.rt b.rt.budget tb)
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
@@ -86,7 +87,9 @@ def BuildEach [Host] : Prop :=
     -- `r` is one execution from the entry, which goes on as long as the machine can step. `_hbase`: it is the host's thread.
     {r : Nat → MachineState} (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds. `_hmask`: 16 bytes of a constant are as in the file.
-    {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
+    {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem)
+    -- What is neither the prover's code nor a dispatch passes none of five addresses (`WrongPlace`), nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
+    (_hP : PassesFront b cd tb off r e V),
     FirstOrStartEnd md C₀ b tb off cd Sw M t x Rp V e r
 
 /-- **P.09**: from the build's start at 118, the window at 1856, or a stop of the build before the window (`BuildEach`).

@@ -39,7 +39,7 @@ namespace ProverX64V3Clmul.Shim.StartK
 open ProverX64V3Clmul.Shim.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.X64
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced ListPlacedBut)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul.DispKit (Runs)
@@ -59,12 +59,12 @@ public section
 section
 variable [Host]
 
-private theorem at_dir (h : ListPlaced) (a : Nat) {i : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : proverDirs[a]? = some dir)
-    (hb : dir[i]? = some (l, F)) : ∃ k, NativeRustcX64.Placed F k :=
-  h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+private theorem at_dir (h : ListPlacedBut) (a : Nat) {i : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : proverDirs[a]? = some dir)
+    (hb : dir[i]? = some (l, F)) (h1 : (a, i) ≠ (8, 10) := by decide) (h2 : (a, i) ≠ (9, 1) := by decide) : ∃ k, NativeRustcX64.Placed F k :=
+  h.at_ ha hb h1 h2
 
 /-- **The code of `RandomState::new`, of `hashmap_random_keys` and of its callees**, from the list. -/
-theorem randomPlaced_of_list (h : ListPlaced) : RandomPlaced where
+theorem randomPlaced_of_list (h : ListPlacedBut) : RandomPlaced where
   new := at_dir h 4 (i := 32) (dir := isaFns) rfl rfl
   leaf := at_dir h 4 (i := 25) (dir := isaFns) rfl rfl
   error := at_dir h 4 (i := 3) (dir := isaFns) rfl rfl

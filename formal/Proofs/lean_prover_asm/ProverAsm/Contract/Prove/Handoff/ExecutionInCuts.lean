@@ -43,7 +43,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 open ProverAsm.Commit.X64.Ood.Entry (LendOff)
 open ProverAsm.Statement.Commit (off)
-open ProverAsm.Contract.Prove.PlacedCode (RunCode)
+open ProverAsm.Contract.Prove.PlacedCode (RunCode FrontCode)
 open ProverAsm.Model.End (HeapBlock)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run prove_head)
 open ProverX64V3Clmul.DispKit (Runs Can CanIn ChainKind LegRead namedLeg firstLeg first_or leg_first)
@@ -439,8 +439,9 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cel
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **`execution_inCuts_ends` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem execution_inCuts_causes_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`prove_execution` in a call of Prove, from its entry to the build's start**, step by step: the state at 69, or the return of a run with unconstrained reads (`FrontErr`); from 69 the build's start at 118 with its facts, or the error exit at 112 (`FrontErr`), or a stop inside `layout_of`. The run comes to no cut of the build
+(`FrontCode`). Where no pool is at 118, none was at Prove's entry. -/
+theorem execution_to118 [CallShape] {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : FrontCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -448,11 +449,17 @@ theorem execution_inCuts_causes_in [CallShape] {μ : ChainKind} {Bs : HeapBlock 
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      CanIn μ b0 C0 st (fun L ↦ ExecutionInOf namedLeg Ep Lc Bs cold C (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x program e ks
-        bl ebl kbl x.rho img steps st.data L (C0 ++ [st])) := by
+      Eventually (step1 Host.exe) (fun s ↦ FrontErr (warmHold σ1 tb T pool wp sc st.data.dmem) C b.rt (execStack b) cd σ1 x program e ks ebl kbl x.rho st.data s ∨
+        ∃ d, s = ⟨d, Host.addrOf (cd + 69)⟩ ∧ At69 st.data d ∧ Eventually (step1 Host.exe) (fun s' ↦ FrontErr (warmHold σ1 tb T pool wp sc st.data.dmem) C b.rt (execStack b) cd σ1 x program e ks ebl kbl x.rho st.data s' ∨
+          LayoutStopOf Lc b.rt (execStack b) cd d s' ∨
+          ∃ (m1 : MachineData) (σ2 : RtState) (a : BuildArgs), s' = ⟨m1, Host.addrOf (cd + 118)⟩ ∧
+            At118At cold b.rt (warmHold σ1 tb T pool wp sc st.data.dmem) st.data (execStack b + 8) σ1 T pool wp cell tb sc st.data d σ2 m1 ∧
+            Entry b.rt (execStack b + 8) σ2 tb off x (reg st.data .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧ BuildRest (execStack b + 8) σ2 tb off a m1 ∧ ProgramPowersAt σ2 m1.dmem ∧
+            (PoolUninit m1.dmem → PoolUninit b.m0.dmem) ∧
+            ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ2 tb off M m1 ∧ BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ2 tb M t a m1 ∧ BlocksFrom Bs m σ2 M a m1) s) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc, hkb⟩ := h
   obtain ⟨mx, pc⟩ := st
-  obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)
+  obtain rfl : pc = Host.addrOf cd := hpc.trans K.entry
   have h1 := B.build
   have h2 := B.layout
   have hP : hF.P = 2936 := rfl
@@ -471,30 +478,54 @@ theorem execution_inCuts_causes_in [CallShape] {μ : ChainKind} {Bs : HeapBlock 
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
-  have hB : ColdLibsDf b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb off :=
-    ColdLibsDf.of_contracts B.contracts B.df (by omega) B.worker
-  have hlo := LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
+  have hlo := LayoutCall.of_front K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
   obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, hpl, hG, hP⟩ := pool_shared he' A.shared.image A.shared.writes A.shared.hole L.path ht
   have hK := he'.coldCaller A.shared.image A.shared.writes fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1
   obtain ⟨_, hp2⟩ := K.dropTrace
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, ?_⟩
-  refine .next (prove_head (S := execStack b) K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1) fun s hs _ _ ↦ ?_
+  refine (prove_head (S := execStack b) K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre.1).mono fun s hs ↦ ?_
   rcases hs with ⟨hu, hpc, hA⟩ | hs
   swap
-  · exact .pure fun _ hL ↦ ⟨s, hL, .inl (.inl hs)⟩
+  · exact .inl (.inl hs)
   obtain ⟨d, pc⟩ := s
   obtain rfl : pc = _ := hpc
-  refine .next (front_cut_alloc W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hlo hpre hL hM hu hA (powLens_of hrun hpre.1 hL hA)) fun s' hs' _ _ ↦ ?_
+  refine .inr ⟨d, rfl, hA, (front_cut_alloc W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hlo hpre hL hM hu hA (powLens_of hrun hpre.1 hL hA)).mono fun s' hs' ↦ ?_⟩
   rcases hs' with ⟨hpc, σ', h1'⟩ | ⟨hpc, he2⟩ | hs'
   · obtain ⟨m1, pc⟩ := s'
     obtain rfl : pc = _ := hpc
     obtain ⟨a, hE, hR, hpow, hfr⟩ := entry_at118 W hP hpl hG hT hb L.build L.path hpre hstk hL hM hC hrun hspan h1' (A.made.stacked hv) rfl hK.late
     obtain ⟨M, t, hMr, hB', hBl⟩ := he'.build118 A.shared.image A.shared.writes h1' hR.image hfr hkb
-    have hN' := fun h ↦ hN (Classical.byContradiction fun hn ↦ he'.pool118 h1' hn h)
-    exact ((build_onPath_ends_in hN' K hE hB hpow hR hMr.ready hMr.safe).and (build_inCuts_ends_in hN' K hE hB hpow hR hMr.ready hMr.safe)).mono fun _ hL h ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, _, hL,
-      .inr (.inr ⟨m1, σ', a, rfl, h1', hE, hR, hpow, M, t, hMr, hB', hBl, h.1, h.2⟩)⟩⟩
-  · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inl (.inr ⟨hpc, d, hA, he2⟩)⟩⟩
-  · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inr (.inl (hs'.to hLc))⟩⟩
+    exact .inr (.inr ⟨m1, σ', a, rfl, h1', hE, hR, hpow, fun h ↦ Classical.byContradiction fun hn ↦ he'.pool118 h1' hn h, M, t, hMr, hB', hBl⟩)
+  · exact .inl (.inr ⟨hpc, d, hA, he2⟩)
+  · exact .inr (.inl (hs'.to hLc))
+
+/-- **`execution_inCuts_ends` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
+theorem execution_inCuts_causes_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      CanIn μ b0 C0 st (fun L ↦ ExecutionInOf namedLeg Ep Lc Bs cold C (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x program e ks
+        bl ebl kbl x.rho img steps st.data L (C0 ++ [st])) := by
+  have h1 := B.build
+  have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
+  subst hcell
+  have hB : ColdLibsDf b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb off :=
+    ColdLibsDf.of_contracts B.contracts B.df (by show b.rt.budget + 124488 ≤ b.S - 3968 + 8; omega) B.worker
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, h⟩ := execution_to118 hLc K.front L E B hv hX A h hb
+  refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, .next h fun s hs _ _ ↦ ?_⟩
+  rcases hs with hs | ⟨d, rfl, hA, h⟩
+  · exact .pure fun _ hL ↦ ⟨s, hL, .inl hs⟩
+  refine .next h fun s' hs' _ _ ↦ ?_
+  rcases hs' with hs' | hs' | ⟨m1, σ', a, rfl, h1', hE, hR, hpow, hun, M, t, hMr, hB', hBl⟩
+  · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inl hs'⟩⟩
+  · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inr (.inl hs')⟩⟩
+  have hN' := fun h ↦ hN (hun h)
+  exact ((build_onPath_ends_in hN' K hE hB hpow hR hMr.ready hMr.safe).and (build_inCuts_ends_in hN' K hE hB hpow hR hMr.ready hMr.safe)).mono fun _ hL h ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, _, hL,
+    .inr (.inr ⟨m1, σ', a, rfl, h1', hE, hR, hpow, M, t, hMr, hB', hBl, h.1, h.2⟩)⟩⟩
 
 /-- `execution_inCuts_causes_in` for some path (`Can`). -/
 theorem execution_inCuts_causes [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)

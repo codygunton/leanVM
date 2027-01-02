@@ -36,7 +36,7 @@ namespace ProverX64V3Clmul.Shim.StartK
 open ProverX64V3Clmul.Shim.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.X64
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
-open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced ListPlacedBut)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul.DispKit (Trace Later later_of_eventually)
@@ -116,9 +116,9 @@ end
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {V : Seen} {Q : Retries b.rt} {Sw So off : Nat} {e tb cell : BitVec 64} {x : Input} {R : BitVec 64 → Prop} {t : Nat → MachineState} {p : Nat} {G : Nat → Prop}
 
-private theorem at_dir (h : ListPlaced) (a : Nat) {i : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : proverDirs[a]? = some dir)
-    (hb : dir[i]? = some (l, F)) : ∃ k, NativeRustcX64.Placed F k :=
-  h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+private theorem at_dir (h : ListPlacedBut) (a : Nat) {i : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : proverDirs[a]? = some dir)
+    (hb : dir[i]? = some (l, F)) (h1 : (a, i) ≠ (8, 10) := by decide) (h2 : (a, i) ≠ (9, 1) := by decide) : ∃ k, NativeRustcX64.Placed F k :=
+  h.at_ ha hb h1 h2
 
 /-- **The call of `start` in one given execution, with what follows its return**, from the leaf in this form. Of the placed code only `start`, its callees and those of the random keys are asked. -/
 theorem start_of_leaf_placed (hs0 : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hsp : StartPlaced) (hr : RandomPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
@@ -149,7 +149,7 @@ theorem start_of_leaf_placed (hs0 : ∃ k, NativeRustcX64.Placed ProverX64V3Clmu
   exact later_of_eventually ht hbase (h.mono hend) a (Nat.le_refl _) hs
 
 /-- **The call of `start` in one given execution, with what follows its return**, from the leaf in this form, where the ingested functions are in the program. -/
-theorem start_of_leaf (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem start_of_leaf (hl : ListPlacedBut) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) {m : MachineData} (hat : AtStart b m)
     (hleaf : ∀ a, p ≤ a → t a = ⟨m, Kraken.label! startLabel⟩ → LeafLater t a G b.rt b.rt.budget)

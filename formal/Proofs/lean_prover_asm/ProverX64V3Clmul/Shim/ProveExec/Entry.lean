@@ -3,6 +3,7 @@ module
 import ProverX64V3Clmul.Runtime.DfRun
 import ProverX64V3Clmul.Runtime.BodyStep
 public import ProverX64V3Clmul.Shim.ProveExec.Ret
+public import ProverAsm.Layout.X64.Frag.FrontPlaced
 
 /-!
 # The head of `cpu::prove_execution` (`0` to `69`, or the return with `Err(UnconstrainedReads)`)
@@ -17,6 +18,7 @@ Only `free`'s contract is a premise. Each theorem holds for every runtime.
 
 namespace ProverX64V3Clmul.Shim.ProveExec
 
+open ProverAsm.Layout.X64.Frag (FrontPlaced)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Shim.Drop
@@ -159,10 +161,10 @@ theorem head_ok_of {k : Nat} (hin : (sl pe 0 15).IsInfixAt Host.prog (k + 0)) (h
         rfl }
 
 /-- **The head** of the placed function. -/
-theorem head_ok {k : Nat} (hp : Placed pe k) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
+theorem head_ok {k : Nat} (hp : FrontPlaced k) (h : HeadPre rt S σ a B m) (hu : a.urLen = 0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ⟨m, Host.addrOf k⟩ := by
   have hl := pe_len
-  exact head_ok_of (sl_in hp (by omega) (by decide)) (hp.label pe_labels.2.2.2.2.2.2.2) h hu
+  exact head_ok_of (head_in hp.take (by omega) (by decide)) (head_label hp.take (by decide) pe_labels.2.2.2.2.2.2.2) h hu
 
 /-- **The head of `cpu::prove_execution` for a run with unconstrained reads**: from its entry, the return with `Err(UnconstrainedReads)`. Of the function only the 69 directives before the layout
 are asked to be placed. -/
@@ -261,7 +263,7 @@ theorem head_err {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code
 
 /-- **The head of `cpu::prove_execution`**: from its entry, directive 69 with no unconstrained read, or the return with
 `Err(UnconstrainedReads)`. -/
-theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+theorem head_spec {k k2 Sf : Nat} (hp : FrontPlaced k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) :
     Eventually (step1 Host.exe) (fun st ↦
       (a.urLen = 0 ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
@@ -269,7 +271,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
         HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data)) ⟨m, Host.addrOf k⟩ := by
   by_cases hu : a.urLen = 0
   · exact (head_ok hp h hu).mono fun _ h ↦ .inl ⟨hu, h⟩
-  · exact (head_err (hp.take 69) hp2 hS hfree h hu).mono fun _ h ↦ .inr ⟨hu, h⟩
+  · exact (head_err (by have h := hp.take.take 69; rwa [List.take_take, show min 69 118 = 69 from rfl] at h) hp2 hS hfree h hu).mono fun _ h ↦ .inr ⟨hu, h⟩
 
 end
 

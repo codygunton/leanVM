@@ -275,11 +275,11 @@ private theorem world_here {e : Nat} (hr : Trace r) (hbase : (r 0).data.fsBase =
   pool := poolTied rfl id (((setupsEnd_own hr hbase hdf).pool (Nat.le_add_right _ 8) (poolSpec_of (hdf.pool.up (Nat.le_add_right _ 8))) (hdf.pool.up (Nat.le_add_right _ 8))).hole d) s
 
 omit H in
-private theorem cut_codes' : ([(1856, 1856), (2009, 2010), (2656, 2656)].all fun p ↦ (match CpuProveExecution.code[p.2]? with | some (Kraken.Directive.instr _) => true | _ => false) && siteOk CpuProveExecution.code p.1 &&
+private theorem cut_codes' : ([(118, 119), (1856, 1856), (2009, 2010), (2656, 2656)].all fun p ↦ (match CpuProveExecution.code[p.2]? with | some (Kraken.Directive.instr _) => true | _ => false) && siteOk CpuProveExecution.code p.1 &&
     (p.1 == p.2 || p.1 + 1 == p.2 && match CpuProveExecution.code[p.1]? with | some (.label _) => true | _ => false)) = true := by heavy_decide
 
-/-- The instruction `e` of the cut `n`. -/
-private theorem cut_at {e n : Nat} (hp : Placed CpuProveExecution.code k) (hn : (n, e) ∈ [(1856, 1856), (2009, 2010), (2656, 2656)]) :
+/-- **The instruction `e` of the cut `n`**: it is at the cut's address. -/
+theorem cut_at {e n : Nat} (hp : Placed CpuProveExecution.code k) (hn : (n, e) ∈ [(118, 119), (1856, 1856), (2009, 2010), (2656, 2656)]) :
     ((∃ i, CpuProveExecution.code[e]? = some (.instr i)) ∧ siteOk CpuProveExecution.code n = true) ∧ Host.addrOf (k + e) = Host.addrOf (k + n) := by
   have h := List.all_eq_true.1 cut_codes' _ hn
   simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
@@ -294,9 +294,18 @@ private theorem cut_at {e n : Nat} (hp : Placed CpuProveExecution.code k) (hn : 
       · next l hl => exact addrOf_label (hp.1.getElem?_of hl rfl)
       · cases h3
 
+/-- **`drain`'s entry**: its address, which is not one of the C library's. -/
+theorem drain_at (hkd : Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) : Kraken.label! drainLabel = Host.addrOf (kd + 0) ∧ siteOk ProverX64V3Clmul.Pool.ParallelDrain.code 0 = true ∧ apart CpuProveExecution.code ProverX64V3Clmul.Pool.ParallelDrain.code = true ∧
+    ¬ Host.library.entry (Kraken.label! drainLabel) := by
+  have h := drain_sites
+  simp only [Bool.and_eq_true] at h
+  have hdl : Kraken.label! drainLabel = Host.addrOf (kd + 0) := hkd.label drain_zero
+  obtain ⟨_, h1⟩ := drain_one
+  exact ⟨hdl, h.1, h.2, hdl ▸ label_noLib hkd drain_zero h1⟩
+
 /-- **At the host that stands still at a wrong arrival at the cut `n`.** -/
 private theorem world_stand {e n p l : Nat} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (K : RunCode k) (hkd : Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (L : LibraryAnswers rt rt.budget tb)
-    (C : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdf : LibDf rt rt.budget tb off) (hS : rt.budget + 124488 ≤ S) (hSw : rt.budget + 51888 ≤ Sw) (hn : (n, e) ∈ [(1856, 1856), (2009, 2010), (2656, 2656)])
+    (C : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdf : LibDf rt rt.budget tb off) (hS : rt.budget + 124488 ≤ S) (hSw : rt.budget + 51888 ≤ Sw) (hn : (n, e) ∈ [(118, 119), (1856, 1856), (2009, 2010), (2656, 2656)])
     (P : PassesNot (fun a ↦ a = Host.addrOf (k + n) ∨ a = Kraken.label! drainLabel) rt tb off) (ho : ¬ InDispatch rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off r p l) :
     World H (standHost H (· = Host.addrOf (k + n)) (Kraken.label! drainLabel) r p l) e k rt S tb off d (ColdTiedOf (OrOff (PoolOwn r rt tb off) r) (holeRt rt d) (rt.budget + 8) tb off s) := by
   obtain ⟨⟨⟨i, hi⟩, hsite⟩, haddr⟩ := cut_at K.main hn
@@ -331,7 +340,7 @@ private theorem world_stand {e n p l : Nat} (hr : Trace r) (hbase : (r 0).data.f
 
 /-- **A stretch of the build on one execution**: from a theorem at each host with what the stretch takes, `r` comes to its end, and each place before at the address of the cut is inside a dispatch. -/
 private theorem stretch {e n i : Nat} {G : MachineState → Prop} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (K : RunCode k) (hkd : Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (L : LibraryAnswers rt rt.budget tb)
-    (C : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdf : LibDf rt rt.budget tb off) (hS : rt.budget + 124488 ≤ S) (hSw : rt.budget + 51888 ≤ Sw) (hn : (n, e) ∈ [(1856, 1856), (2009, 2010), (2656, 2656)])
+    (C : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdf : LibDf rt rt.budget tb off) (hS : rt.budget + 124488 ≤ S) (hSw : rt.budget + 51888 ≤ Sw) (hn : (n, e) ∈ [(118, 119), (1856, 1856), (2009, 2010), (2656, 2656)])
     (P : PassesNot (fun a ↦ a = Host.addrOf (k + n) ∨ a = Kraken.label! drainLabel) rt tb off)
     (T : ∀ H', World H H' e k rt S tb off d (ColdTiedOf (OrOff (PoolOwn r rt tb off) r) (holeRt rt d) (rt.budget + 8) tb off s) → Eventually (@NativeRustcX64.step1 H' (@Host.exe H')) G (r i)) :
     ∃ j, i ≤ j ∧ G (r j) ∧ ∀ l, i ≤ l → l < j → (r l).pc = Host.addrOf (k + n) → InDispatch rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off r i l :=

@@ -15,7 +15,7 @@ so this module is not a part of `Shim/StartK/Placed.lean`.
 namespace ProverX64V3Clmul.Shim.StartK
 
 open NativeRustcX64 ProverAsm.Statement.X64
-open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
+open ProverAsm.Contract.Prove.PlacedCode (ListPlacedBut)
 
 set_option Elab.async false
 
@@ -24,27 +24,27 @@ public section
 variable [Host]
 
 /-- The function at place `b` of the directory at place `a`. -/
-private theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String}
-    {F : Program} (ha : proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, Placed F k :=
-  h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+private theorem placed_at (h : ListPlacedBut) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String}
+    {F : Program} (ha : proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) (h1 : (a, b) ≠ (8, 10)) (h2 : (a, b) ≠ (9, 1)) : ∃ k, Placed F k :=
+  h.at_ ha hb h1 h2
 
-private theorem fieldAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : fieldFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 3 rfl hb
+private theorem fieldAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : fieldFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 3 rfl hb (by simp) (by simp)
 
-private theorem isaAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : isaFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 4 rfl hb
+private theorem isaAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : isaFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 4 rfl hb (by simp) (by simp)
 
-private theorem proveAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : proveFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 9 rfl hb
+private theorem proveAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : proveFns[b]? = some (l, F)) (hn : b ≠ 1 := by decide) :
+    ∃ k, Placed F k := placed_at h 9 rfl hb (by simp) (by simpa using hn)
 
-private theorem runtimeAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : runtimeFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 10 rfl hb
+private theorem runtimeAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : runtimeFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 10 rfl hb (by simp) (by simp)
 
-private theorem verifierAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : verifierFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 13 rfl hb
+private theorem verifierAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : verifierFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 13 rfl hb (by simp) (by simp)
 
 /-- **The code of `start`'s callees** from the list. -/
-theorem startPlaced_of_list (h : ListPlaced) : StartPlaced where
+theorem startPlaced_of_list (h : ListPlacedBut) : StartPlaced where
   finishGrow := isaAt h 39 rfl
   finishGrowB7 := isaAt h 37 rfl
   vecOp := proveAt h 3 rfl

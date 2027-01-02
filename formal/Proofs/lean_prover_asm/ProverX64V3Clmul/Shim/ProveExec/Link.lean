@@ -17,6 +17,7 @@ memory's pages, their `Vec`'s buffer and the trace's blocks; the result owns the
 
 namespace ProverX64V3Clmul.Shim.ProveExec
 
+open ProverAsm.Layout.X64.Frag (FrontPlaced)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Model.End ProverAsm.Statement
 open ProverAsm.Model.Orch LeanVM LeanVM.Prover ProverAsm.Contract.Prove ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Statement.Commit (off)
@@ -115,7 +116,7 @@ theorem ErrPost.freed {C : Callees (EntryTypes Trace Block)} {a : RunMem} {B : B
 
 /-- **The head of `cpu::prove_execution` on its own precondition**: directive 69 for a run without unconstrained reads,
 or the return with the function's postcondition, the hole left alone. -/
-theorem prove_head [Host] {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2)
+theorem prove_head [Host] {k k2 Sf : Nat} (hp : FrontPlaced k) (hp2 : Placed code1.code k2)
     (hS : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf) (C : Callees (EntryTypes Trace Block)) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m) :
     Eventually (step1 Host.exe) (fun st ↦

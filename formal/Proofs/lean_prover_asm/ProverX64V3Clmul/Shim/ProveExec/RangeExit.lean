@@ -25,6 +25,7 @@ with `free`'s stack `Sf`, the drop needs `Sf + 256` bytes below the frame.
 
 namespace ProverX64V3Clmul.Shim.ProveExec
 
+open ProverAsm.Layout.X64.Frag (FrontPlaced)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
 open ProverX64V3Clmul.KeccakGkr ProverAsm.Statement.Commit ProverAsm.Contract.Layout
 open ProverX64V3Clmul.Shim.Drop
@@ -145,7 +146,7 @@ theorem fragRt_frame {W : BitVec 64 → Prop} {d' : MachineData} (hf : FragRt rt
 /-! ## The call at `112` -/
 
 /-- **The call of the layout's drop**, from `112` to `113`: the blocks `bs` of the layout are given back. -/
-theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) (hp4 : Placed cCode k4)
+theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed (pe.take 118) k) (hp3 : Placed lCode k3) (hp4 : Placed cCode k4)
     (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) (hA : At69 m d)
     (hP : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d) {W : BitVec 64 → Prop} {bs : List Blk}
     {L : ProverAsm.Model.Layout.LayoutRs} {st : MachineState} (hW : Frame rt σ σ1 W (fun _ ↦ False) d st.data)
@@ -181,7 +182,7 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
   obtain ⟨S', x, hx, rfl, ⟨hmem, hrsp, hkeep⟩, hrdi⟩ := xLayoutDrop
   refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call dropLayoutLabel) (Host.addrOf (k + 112 + (sl pe 112 1).length)) st')
-    (sl_in hp (by omega) (by decide)) hx hwf (fun _ _ ↦ rfl) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    (head_in hp (by omega) (by decide)) hx hwf (fun _ _ ↦ rfl) hpc hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   have hsv := hm.saved hm2 hwf rfl hkeep
   have hst : (rspOf st.data - 8#64).toNat = (rspOf d).toNat - 8 := by
@@ -297,7 +298,7 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
 
 /-- **The return with `Err(WitnessOutOfRange)`**: from the `Err` exit of the `layout_of` fragment at `112`, what every
 error exit leaves (`ErrPost`), the error's tag and the stack's log-size in the result's first two words. -/
-theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hp3 : Placed lCode k3)
+theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : FrontPlaced k) (hp2 : Placed code1.code k2) (hp3 : Placed lCode k3)
     (hp4 : Placed cCode k4) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m)
     (hA : At69 m d) (hP : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d) (hu : a.urLen = 0) {st : MachineState}
     (hE : LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data)
@@ -311,7 +312,7 @@ theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.
   have hW := fragRt_frame hf hng hth
   obtain ⟨n1, n2, n3⟩ := h.nums hA
   have hr' : (rspOf st.data).toNat = (rspOf d).toNat := by rw [hr]
-  refine drop_step hp hp3 hp4 hS hfree h hA hP hW hr
+  refine drop_step hp.take hp3 hp4 hS hfree h hA hP hW hr
       (hregs (.rdi, fun m ↦ frameAt m 2432) (by simp [proveLayoutOfLoc])) hfr hL
     (layoutHeight_layoutOf _ _ _) hpc
     fun st3 σ2 hD hlv hh3 hdf3 hr3 hsv3 hpc3 ↦ ?_
@@ -412,7 +413,7 @@ theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.
   have hall' := hall.shrink (G' := fun _ ↦ False) fun p hp ↦ .inr
       ((hbs p hp).imp_right fun hx ↦ isNone_of_kept hA.kept hx)
   have hbo : ∀ b ∈ bs, b ∉ σ.live := fun b hb ↦ (hfr b hb).2.2
-  refine (range_ret hp hp2 (by omega) hfree h hAt hall' (fun _ hp ↦ hp)
+  refine (range_ret hp.take hp2 (by omega) hfree h hAt hall' (fun _ hp ↦ hp)
     (fun b hb ↦ by rw [hlv]; exact mem_eraseAll (hf.2.2.1 b hb) fun hx ↦ hbo b hx hb)
     (fun b hb ↦ live_after hL hW.2.2.1 (by rwa [hlv] at hb))
     (((hA.seg h (Z := fun _ ↦ True) fun _ _ ↦ trivial).hole.trans hL.hole).trans hh3)).mono
@@ -450,7 +451,7 @@ variable [Host] {Trace Block : Type} {PR : ProgramRepr} {XR : ExecRepr Trace Blo
 /-- **From the `Err` exit of the `layout_of` fragment (112) to the return**, with the function's postcondition for
 `Err(WitnessOutOfRange)`, the hole left alone. `hmodel`: the layout that the code computed from the run in memory has
 the model's stack. -/
-theorem range_return {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hp3 : Placed lCode k3)
+theorem range_return {k k2 k3 k4 Sf : Nat} (hp : FrontPlaced k) (hp2 : Placed code1.code k2) (hp3 : Placed lCode k3)
     (hp4 : Placed cCode k4) (hS : Sf + 256 ≤ S) (hfree : FreeSpec rt Sf)
     (C : Callees (EntryTypes Trace Block)) (hX : HeadRepr XR)
     (h : ProveExecutionFreedPre PR XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)

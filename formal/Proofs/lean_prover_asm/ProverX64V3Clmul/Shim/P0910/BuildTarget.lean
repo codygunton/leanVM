@@ -34,7 +34,7 @@ link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks 
 at 118 (`BuildStart`), and so is `Entry`. So it speaks of one execution `r` from there, and says nothing of a state at 118 that the execution does not reach with `BuildStart`. A text that starts at 118 for every state with
 `Entry` can not be proved from its premises (`Frozen.P09`, `Frozen.P10`; `p09_frozen` and `p10_frozen` derive them with exactly these facts as hypotheses).
 
-**Premises.** The placed code, the link, and the executor's read-only objects (`ExecOnlyAt`); the legal call of the shim (`LegalCall`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`, `LibraryAnswers`; `PassesNoCut`;
+**Premises.** The placed code, the link, and the executor's read-only objects (`ExecOnlyAt`); the legal call of the shim (`LegalCall`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`, `LibraryAnswers`; `PassesFront`;
 `GetenvDbgProfSpec`, `h1`–`h3`); the tables' label at a nonzero address (`hT0`); the contracts of the five functions for random bytes on the execution (`HrkCallsOn`), and the path's constant at the entry (`PathMaskAt`); the
 statement's executor halts, with its replay's facts; and `md.Ok x.adv`.
 
@@ -43,10 +43,12 @@ statement's executor halts, with its replay's facts; and `md.Ok x.adv`.
 
 **What is allowed at 118.** The bytecode counts' buffer has alignment 4, not 8 (`TraceAt`), and tables of equal bytes may share an address (`LinkOk`).
 
-**First arrival.** From the last cut on, each place at the address of 1856, 2009 or 2656 before the one that the theorem names is inside a dispatch of the pool: the execution called `drain`, and the end that `drain`'s contract names for the call has not come (`InDispatch`). So a run that is at a cut without its claim outside the
-dispatches, and fails an allocation later, does not meet this theorem. For this two facts on code with no dispatch in it are premises (`PassesNoCut`): the setup of `POOL`, and the stub of `__tls_get_addr`, pass neither a cut nor `drain`'s entry.
+**First arrival.** Five addresses are those of the build's start (118), of the cuts 1856, 2009 and 2656, and of Prove's return (`WrongPlace`). From the last cut on, each place at the next cut's address before the one that the theorem names is inside a dispatch of the pool: the execution called `drain`, and the
+end that `drain`'s contract names for the call has not come (`InDispatch`). Before the build's start the same holds for the five addresses, unless an end of the call came no later. Where the execution is at no state at 118 with `BuildStart`, it holds for the five addresses at each place before the first end of the call. So a run that is at
+such an address without its claim outside the dispatches, and fails an allocation later, does not meet this theorem. For this, what is neither the prover's code nor a dispatch passes none of the five addresses, nor `drain`'s entry (premise `PassesFront`): the setups of `TOPOLOGY` and `POOL`, the stub of `__tls_get_addr`, `getenv` of `DBG_PROF`, and
+each request for random bytes up to its return; and the return address is in neither the prover's code nor the C library's.
 
-**Limits.** Inside a dispatch no place is excluded, as `drain`'s contract says where a dispatch ends, and not which addresses it passes. Where `r` is at no state at 118 with `BuildStart`, nothing is said of its places at 1856, 2009 and 2656. The place at 2658 is one after 2656 with its claim, not the first one.
+**Limits.** Inside a dispatch no place is excluded, as `drain`'s contract says where a dispatch ends, and not which addresses it passes. After the build's start nothing is said of the places at Prove's return address. The place at 2658 is one after 2656 with its claim, not the first one.
 
 **The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `LegalCall` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p09 [Host] : Prop :=
@@ -64,8 +66,8 @@ def p09 [Host] : Prop :=
     (_hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (_B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
-    -- The C library's answers. The setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
-    (_hA : LibraryAnswers b.rt b.rt.budget tb) (_hP : PassesNoCut cd b.rt tb off)
+    -- The C library's answers.
+    (_hA : LibraryAnswers b.rt b.rt.budget tb)
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
@@ -75,7 +77,9 @@ def p09 [Host] : Prop :=
     -- `r` is one execution from the entry, which goes on as long as the machine can step. `_hbase`: it is the host's thread.
     {r : Nat → MachineState} (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds. `_hmask`: 16 bytes of a constant are as in the file.
-    {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
+    {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem)
+    -- What is neither the prover's code nor a dispatch passes none of five addresses (`WrongPlace`), nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
+    (_hP : PassesFront b cd tb off r e V),
     FirstOrStartEnd md C₀ b tb off cd Sw M t x Rp V e r
 
 theorem p09_eq [Host] : Deployment.P09.Target.p09 = ProverAsm.Wave0.Build.P09 := rfl

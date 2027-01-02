@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.StatementX64.Functions
 public import ProverAsm.Commit.X64.Keep.CommitCode
 public import ProverAsm.Contract.Prove.LayoutPlaced
+public import ProverAsm.Layout.X64.Frag.FrontPlaced
 public import ProverAsm.Layout.X64.Build.Run
 public import ProverAsm.Layout.X64.Build.S3.Fail
 public import ProverAsm.Layout.X64.Build.S4.Fills
@@ -48,6 +49,17 @@ structure RunCode [Host] (cd : Nat) : Prop where
   fills : S4.FillsCode
   layout : LayoutCode
   commit : CodePlaced commitCode
+  dropTrace : ∃ k, Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k
+  dropLayout : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutLayout.code k
+  dropCoords : ∃ k, Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k
+
+/-- **The premises on placed code of the run from `cpu::prove`'s entry to the build's start (118), or to its return with an error**, with `prove_execution` at `cd`. This run does not come to the instructions of `backSites` (`FrontPlaced`), so it is the same at a host with data at one of
+them. -/
+structure FrontCode [Host] (cd : Nat) : Prop where
+  main : ProverAsm.Layout.X64.Frag.FrontPlaced cd
+  cpuProve : ∃ k, Placed ProverX64V3Clmul.Prove.CpuProve.code k
+  executeWith : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k
+  layout : LayoutCode
   dropTrace : ∃ k, Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k
   dropLayout : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutLayout.code k
   dropCoords : ∃ k, Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k
@@ -230,6 +242,16 @@ theorem runCode (h : ListPlaced) (e : MorePlaced) {cd : Nat}
     dropLayout := witnessAt h 14 rfl
     dropCoords := busAt h 61 rfl }
 
+/-- **The placed code up to the build's start**, where `drain` and `prove_execution` are not in the list. -/
+theorem frontCode (h : ListPlacedBut) (e : MorePlaced) {cd : Nat} (hp : ProverAsm.Layout.X64.Frag.FrontPlaced cd) : FrontCode cd where
+  main := hp
+  cpuProve := h.at_ (a := 9) (b := 0) rfl rfl (by decide) (by decide)
+  executeWith := h.at_ (a := 2) (b := 9) rfl rfl (by decide) (by decide)
+  layout := layoutCode h e.layout
+  dropTrace := h.at_ (a := 2) (b := 85) rfl rfl (by decide) (by decide)
+  dropLayout := h.at_ (a := 15) (b := 14) rfl rfl (by decide) (by decide)
+  dropCoords := h.at_ (a := 0) (b := 61) rfl rfl (by decide) (by decide)
+
 /-- `prove_execution` is in the program. -/
 theorem execution_placed (h : ListPlaced) : ∃ cd, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd :=
   proveAt h 1 rfl
@@ -243,6 +265,13 @@ theorem exists_runCode (h : ListPlaced) (e : MorePlaced) : ∃ cd, RunCode cd :=
 theorem RunCode.main {cd : Nat} (K : RunCode cd) : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd :=
   let ⟨_, _, _, _, _, _, _, _, _, _, _, hc, _⟩ := K.build
   hc.main
+
+theorem RunCode.front {cd : Nat} (K : RunCode cd) : FrontCode cd := ⟨K.main, K.cpuProve, K.executeWith, K.layout, K.dropTrace, K.dropLayout, K.dropCoords⟩
+
+instance {cd : Nat} : Coe (RunCode cd) (FrontCode cd) := ⟨RunCode.front⟩
+
+/-- The function's entry is its place. -/
+theorem FrontCode.entry {cd : Nat} (K : FrontCode cd) : Kraken.label! ProverX64V3Clmul.Prove.CpuProveExecution.entryLabel = Host.addrOf (cd + 0) := K.main.take.label (j := 0) rfl
 
 end
 

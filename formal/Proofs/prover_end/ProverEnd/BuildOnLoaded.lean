@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 and to the packet at 2656 and at 2658, for one state of the pool and one witness, with each stop of the build after the cuts that it passed and before the next; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). `prove_build_of_call`: the same with the
 call as one premise (`CallOnFile`).
 
-**`prove_build_on_loaded_on`**, **`prove_build_of_call_on`**: the same by `prove_build_first_on`: each place at the next cut's address before the one that the theorem names is inside a dispatch of the pool. With the contracts of the five functions for random bytes on the execution (`HrkCallsOn`) in the place of the random keys. The path's constant is in memory by a third check on the file (`pathMaskFileOk`). They have the three ends of `start` without random bytes (`FirstOrStartEnd`). Two more premises: `LibraryAnswers` and `PassesNoCut`.
+**`prove_build_on_loaded_on`**, **`prove_build_of_call_on`**: the same by `prove_build_first_on`: each place at the next cut's address before the one that the theorem names is inside a dispatch of the pool, and so is each place at a wrong address before the build's start or the first end (`FirstOrStartEnd`). With the contracts of the five functions for random bytes on the execution (`HrkCallsOn`) in the place of the random keys. The path's constant is in memory by a third check on the file (`pathMaskFileOk`). They have the three ends of `start` without random bytes (`FirstOrStartEnd`). Two more premises: `LibraryAnswers` and `PassesFront`.
 
 **The premises are those of `prove_run_on_loaded`**; `hmd` asks `eventsFit` for `md = .alloc` only. `LibDf` asks that `bcmp` and the two setups return with the direction flag clear. The random keys: `RandomStateMasked`, for memory with the
 path's constant, has no end for a refused request for random bytes, and it is not known that it can hold; `start`'s contract at Prove's call comes from it (`startEnds_of_keys`).
@@ -98,15 +98,15 @@ theorem prove_build_of_call_on [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Prove
     (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
-    (hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb) (hP : PassesNoCut cd b.rt tb off)
+    (hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb)
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
-    {V : Hrk.Seen} {e : BitVec 64} (hL : Hrk.HrkCallsOn r b.rt b.rt.budget e V) (hmask : Hrk.PathMaskAt b.m0.dmem) :
+    {V : Hrk.Seen} {e : BitVec 64} (hL : Hrk.HrkCallsOn r b.rt b.rt.budget e V) (hmask : Hrk.PathMaskAt b.m0.dmem) (hP : PassesFront b cd tb off r e V) :
     FirstOrStartEnd md C₀ b tb off cd Sw M t x (replayFactsOf hex) V e r := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_build_first_on hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects F.tables B hge hA hP h1 h2 h3 F.legal F.apart hv hρ
-    hex (replayFactsOf hex) (replayParts_of_execute hex _) hr hbase h0 hL hmask
+  exact prove_build_first_on hmd F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects F.tables B hge hA h1 h2 h3 F.legal F.apart hv hρ
+    hex (replayFactsOf hex) (replayParts_of_execute hex _) hr hbase h0 hL hmask hP
 
 /-- **One execution of Prove in a process that loaded a checked file**, for each call, first or later, where `start`'s random bytes come from the contracts of the single calls that ask for them:
 the build from its start; or no state at 118 with `BuildStart`, and a return of Prove, a listed state, or `start` without random bytes (`FirstOrStartEnd`).
@@ -131,19 +131,21 @@ theorem prove_build_on_loaded_on {spec : X64ElfSpec} {lay : X64ElfLayout} {X : L
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The C library's answers. The setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
-      (_hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb) (_hP : PassesNoCut cd b.rt tb off)
+      -- The C library's answers.
+      (_hA : ProverX64V3Clmul.DispKit.LibraryAnswers b.rt b.rt.budget tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
       (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
       -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
-      {V : Hrk.Seen} {e : BitVec 64} (_hL : Hrk.HrkCallsOn r b.rt b.rt.budget e V), FirstOrStartEnd md C₀ b tb off cd Sw M t x (replayFactsOf hex) V e r := by
+      {V : Hrk.Seen} {e : BitVec 64} (_hL : Hrk.HrkCallsOn r b.rt b.rt.budget e V)
+      -- What is neither the prover's code nor a dispatch passes none of five addresses (`WrongPlace`), nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
+      (_hP : PassesFront b cd tb off r e V), FirstOrStartEnd md C₀ b tb off cd Sw M t x (replayFactsOf hex) V e r := by
   let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld hrule P C hMx hRC hdk hge hS hSw hA hP hv hρ hex hr hbase h0 V e hL
-  exact prove_build_of_call_on hmd hrule (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hA hP hv hρ hex hr hbase h0 hL (pathMask_of_file hX hmask hld)
+  intro b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld hrule P C hMx hRC hdk hge hS hSw hA hv hρ hex hr hbase h0 V e hL hP
+  exact prove_build_of_call_on hmd hrule (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hA hv hρ hex hr hbase h0 hL (pathMask_of_file hX hmask hld) hP
 
 end
 

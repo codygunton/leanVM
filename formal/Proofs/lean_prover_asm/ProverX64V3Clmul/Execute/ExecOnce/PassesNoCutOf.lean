@@ -5,7 +5,7 @@ import ProverAsm.Heavy
 /-!
 # The setup of `POOL` passes no cut of the build (x86-64)
 
-`PassesNoCut` is a premise of P.09 and P.10. **`passesNoCut_of_code`** proves it from the placed code of the setup and of what it calls: none of these functions has an instruction at a cut of `prove_execution` or at `drain`'s entry (by their labels).
+`PassesNoCut` is a part of `PassesFront`, a premise of P.09 and P.10 (`PassesFront.noCut`): that of the setup of `POOL` and of the stub, at the build's three cuts. **`passesNoCut_of_code`** proves it from the placed code of the setup and of what it calls: none of these functions has an instruction at a cut of `prove_execution` or at `drain`'s entry (by their labels).
 
 What is left is not the prover's code (`SetupPasses`), at the host with data at the cut and at `drain`'s entry:
 

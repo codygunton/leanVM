@@ -48,7 +48,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {a : RunMem} {B : Bi
 /-- **From `113` to the return**, if the run from the entry wrote only the call's stack and the result's first 32 bytes
 (`hf`, `hW`) and the live blocks are the entry's: what every error exit leaves (`ErrPost`), the result's 32 bytes as at
 `113`. -/
-theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+theorem range_ret {k k2 Sf : Nat} (hp : Placed (pe.take 118) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) {st : MachineState} (hA : AtRange k a m st)
     {W : BitVec 64 → Prop} (hf : Frame rt σ σ1 W (fun _ ↦ False) m st.data)
     (hW : ∀ p, W p → scratch m (S + hF.P + 8) p ∨ InRange (reg m .rdi) 32 p) (hl : KeepsLive σ σ1)
@@ -75,7 +75,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   refine hm0.df_then (exec_at (R := fun st1 ↦ Match (FE hF m st.data [(reg m .rcx, 24)] 0) S1 st1.data ∧
       PcOk (FE hF m st.data [(reg m .rcx, 24)] 0) (.cond (.not (cz 0)) ".LCpuProveExecution_2")
         (Host.addrOf (k + 113 + (sl pe 113 4).length)) st1)
-    (sl_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) hA.pc hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    (head_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) hA.pc hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf hmem1
   have hsp1 : rspOf st1.data = rspOf m - BitVec.ofNat 64 hF.P :=
@@ -98,14 +98,14 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
           ∀ q, InRange (reg m .rdi) 32 q → st'.data.dmem.get? q = st.data.dmem.get? q) st2 := by
     intro st2 hd hsp hdf h14 h15 hpc
     rw [← hd]
-    exact tail_ret (hp.take 69) hp2 hS hfree h
+    exact tail_ret (by have h := hp.take 69; rwa [List.take_take, show min 69 118 = 69 from rfl] at h) hp2 hS hfree h
       { rsp := hsp, df := hdf, words := by rw [hd]; exact hA.words, slotE := by rw [hd]; exact hA.slotE
         slotU := by rw [hd]; exact hA.slotU, r14 := h14, r15 := h15, pc := hpc }
       (hf.congr hd) hW hl ho fun q hq hn ↦ by rw [hd]; exact hh q hq hn
   by_cases h0 : a.lanesCap = 0
   swap
   · simp only [h0, decide_false, Bool.not_false, ↓reduceIte] at hpc1
-    exact go st1 hd1 hsp1 (hdf1.trans hA.df) h14 h151 (.inl ⟨h0, hcx, hpc1.trans (hp.label pe_labels.2.1)⟩)
+    exact go st1 hd1 hsp1 (hdf1.trans hA.df) h14 h151 (.inl ⟨h0, hcx, hpc1.trans (head_label hp (by decide) pe_labels.2.1)⟩)
   simp only [h0, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc1
   -- no lanes' buffer: the jump past its `free`
   have hk1 : Left σ (a.given B m.dmem (reg m .rdx)) [] m st1.data.dmem := by rw [hd1]; exact hk
@@ -115,13 +115,13 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   obtain ⟨S2, x2, hx2, rfl, hmem2, hs2⟩ := xSkip
   refine hm1'.df_then (exec_at (R := fun st2 ↦ Match (FE hF m st1.data [] 0) S2 st2.data ∧
       PcOk (FE hF m st1.data [] 0) (.jump ".LCpuProveExecution_3") (Host.addrOf (k + 117 + (sl pe 117 1).length)) st2)
-    (sl_in hp (by omega) (by decide)) hx2 hwf1 (fun _ h ↦ by cases h) hpc1 hm1' fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    (head_in hp (by omega) (by decide)) hx2 hwf1 (fun _ h ↦ by cases h) hpc1 hm1' fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   have kp : ∀ r ∈ [Reg64.rsp, .r15, .rcx, .r14], st2.data.regs.get64 r = st1.data.regs.get64 r := fun r hr ↦
     reg_kept hm1' hm2 (hs2 r hr).1 (hs2 r hr).2
   exact go st2 ((hm2.dmem_eq hwf1 hmem2).trans hd1) ((kp .rsp (by simp)).trans hsp1)
     ((hdf2.trans hdf1).trans hA.df) ((kp .r14 (by simp)).trans h14) ((kp .r15 (by simp)).trans h151)
-    (.inr ⟨h0, hpc2.trans (hp.label pe_labels.2.2.1)⟩)
+    (.inr ⟨h0, hpc2.trans (head_label hp (by decide) pe_labels.2.2.1)⟩)
 
 end
 

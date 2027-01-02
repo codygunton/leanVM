@@ -5,6 +5,7 @@ import ProverX64V3Clmul.Runtime.Ghost.Cfg
 public import ProverAsm.Layout.X64.Frag.Kit
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Layout.X64.Frag.Walks
+public import ProverAsm.Layout.X64.Frag.FrontPlaced
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public meta import ProverAsm.Layout.X64.Frag.Walks
 
@@ -12,7 +13,7 @@ public meta import ProverAsm.Layout.X64.Frag.Walks
 # The `layout_of` fragment from its start to `layout_of`'s return (`c0` to `cL`)
 
 At `c0` the state is the start `m0` (`P0`). The walk `w0` reaches the call of `panic_fmt` (a length that is not a
-power of two, `stop_site`) or `layout_of`'s call (`start_call`): there the lengths are powers of two, their
+power of two, `FrontPlaced.stop_site`) or `layout_of`'s call (`start_call`): there the lengths are powers of two, their
 `tzcnt` their `log2` (`log2_of_popcnt`), the row counts copied to `480(%rsp)`, and `LayoutOfPre` holds: the
 runtime as at the start (the walk writes only frame slots), the `Layout`'s slot and the row counts' array off the
 callee's stack. After `layout_of` the cut is `cL` with `PL`: the lengths, the ghosts, the runtime after the call
@@ -85,22 +86,15 @@ theorem popcnt_of_pow {n : Nat} (h : n < 2 ^ 64) (hp : n = 2 ^ n.log2) :
 section
 variable [Host] {k : Nat}
 
-/-- **The stop call** (1266): from a state there whose 8 bytes below RSP are data memory, the run is at a stop. -/
-theorem stop_site (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1266))
-    (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
-  stop_call hp wStop (fun lf hlf => by
-    simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
-
 /-- **A leaf at the stop call**, RSP 8 into the frame region. -/
-theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
+theorem stop_leaf (hp : FrontPlaced k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
     (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2888 + 8)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 1266)) :
     Eventually (step1 Host.exe) AtStop st' :=
-  hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_site hp) hpc
+  hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => hp.stop_site) hpc
 
 variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
   {m0 : MachineData}
@@ -108,7 +102,7 @@ variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
 /-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract at this call (`hlo`, with
 `Sl + 8 ≤ S` bytes of stack and its stops in `Stp`) returns at `cL` with `PL`, or the run is in `Stp`. `hstop`: with a
 length that is no power of two, a run of the machine to a stop is a run of `tr` to `Stp`. -/
-theorem start_call_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hp : Placed code k) (hW : WalksAt tr (LengthsIn m0) code k jt cuts c0) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
+theorem start_call_in {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} (hp : FrontPlaced k) (hW : WalksAt tr (LengthsIn m0) code k jt cuts c0) (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hSl : Sl + 8 ≤ S)
     (hlo : ∀ m, LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
         (proveLayoutOfLoc.rows m0) m ∧ LayoutCalled k m0 m →
