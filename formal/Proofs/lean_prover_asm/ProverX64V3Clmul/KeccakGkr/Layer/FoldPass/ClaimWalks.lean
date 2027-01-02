@@ -38,14 +38,11 @@ def s0 : SState := initRo [1] [1528, 16] [(.rsp, .ptr 0 1520), (.rdi, .ptr 1 0)]
 def slotT : Sym := ad (.load 2 0 8) (.bin .shl .W64 (ad (.bin .mul .W64 (.load 3 0 8) (.load 2 8 8)) (.bin .mul .W64 (.bin .mul .W64 (.load 3 0 8) (.load 2 8 8)) (.lit 4))) (.lit 7))
 
 def s14 : SState := fr [16, 24, 8, 24, 640] [1, 2, 3, 4] [(.rbx, .ptr 1 0), (.r14, .ptr 2 0)] [] [(ad (.reg .rax) (.label workerIdDtpoffLabel), 3, 0), (.load 1 8 8, 4, 0), (slotT, 5, 0)]
-def s1019 : SState := fr [24, 16, 8, 8, 640] [1, 2, 3, 4] [(.rcx, .ptr 1 0), (.r14, .ptr 5 0)] [("calloc@GOTPCREL", 4)] [(.load 1 0 8, 2, 0), (.load 2 8 8, 3, 0)]
-def s1041 : SState := fr [8, 640] [1] [(.r14, .ptr 2 0)] [("memset@GOTPCREL", 1)] []
 def frS : SState := fr [] [] [] [] []
 def s33 : SState := fr [80, 640] [1] [(.r14, .ptr 2 0), (.rbp, .ptr 1 0)] [] []
 def s61 : SState := fr [8] [1] [] [] [(.load 0 192 8, 1, 0)]
 def s81 : SState := fr [80, 8, 8, 64, 16, 24, 8] [1, 2, 3, 4, 5, 6, 7] [(.rbp, .ptr 1 0)] []
   [(.load 1 8 8, 2, 0), (.load 1 16 8, 3, 0), (.load 1 24 8, 4, 0), (.load 4 16 8, 5, 0), (.load 4 8 8, 6, 0), (.load 4 0 8, 7, 0)]
-def s137 : SState := frS
 def sEq : SState := fr [24] [1] [] [] [(.load 0 144 8, 1, 0)]
 def s829 : SState := fr [8] [1] [] [] [(.load 0 136 8, 1, 0)]
 def s838 : SState := fr [80] [1] [(.rbp, .ptr 1 0)] [] []
@@ -53,8 +50,6 @@ def s838 : SState := fr [80] [1] [(.rbp, .ptr 1 0)] [] []
 def eqIx : Sym := .bin .mul .W64 (ad (ad (.load 0 208 8) (.bin .mul .W64 (.load 3 0 8) (.reg .rbx))) (.bin .mul .W64 (ad (.load 0 208 8) (.bin .mul .W64 (.load 3 0 8) (.reg .rbx))) (.lit 2))) (.lit 8)
 def s948 : SState := { fr [80, 24, 8, 24] [1, 2, 3, 4] [(.rbp, .ptr 1 0)] [] [(.load 1 56 8, 2, 0), (.load 1 64 8, 3, 0), (ad (.load 2 8 8) eqIx, 4, 0)] with
   bounds := [alignFactAt 0 600 16] }
-def s978 : SState := fr [80, 8, 8, 8, 8] [1, 2, 3, 4, 5] [(.rbp, .ptr 1 0)] [("memcpy@GOTPCREL", 5)] [(.load 1 72 8, 2, 0), (.load 0 200 8, 3, 0), (.load 0 136 8, 4, 0)]
-def s46 : SState := fr [8] [1] [] [("memcpy@GOTPCREL", 1)] []
 def s1059 : SState := initRo [0] [56] [(.rsp, .ptr 0 (-1464))]
 
 end
