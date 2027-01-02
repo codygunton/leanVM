@@ -129,6 +129,7 @@ end
 section
 variable [Kraken.Labels] {y : Project.Lay} {t : Nat} {o : BitVec 64} {b : Pt} {Q : Projection} {p i n : Nat} {R R' : Array E} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
+omit [Kraken.Labels] in
 theorem Kp.to (H : Kp y g) (hg : ∀ j ∈ [93, 94, 115], g' j = g j) : Kp y g' :=
   ⟨by rw [hg _ (by simp)]; exact H.v93, by rw [hg _ (by simp)]; exact H.v94, by rw [hg _ (by simp)]; exact H.v115⟩
 
@@ -157,7 +158,23 @@ theorem Sh.of (T : Tk x k kf ka kd y t o) {d : DataMem} (h : Pj y t b Q d) : Sh 
 theorem gd0 (T : Tk x k kf ka kd y t o) {W : List Write} {B : Cut2} (hs : Walk.Shape { L0 with words := W } [] [] [] B) (ha : B.aliases = jobA) {F : (Nat → BitVec 64) → MachineData → Prop}
     (h : ∀ g d, F g d → Gh y t o b g) {new : List (BitVec 64 × Nat)} : Good x k B new F := T.good0 hs ha fun g d H ↦ ⟨b, h g d H⟩
 
+omit [Host] in
 theorem ofN {v : BitVec 64} {n : Nat} (h : v.toNat = n) : v = BitVec.ofNat 64 n := by rw [← h, ofNat_toNat]
+
+omit [Host] in
+/-- The choice of two equal numbers. -/
+theorem nv_same [Kraken.Labels] {E : Env} {c : SBool} {a b : Sym} {n : Nat} (ha : nv E a = n) (hb : nv E b = n) : nv E (.ite c a b) = n := by
+  unfold nv; split <;> assumption
+
+omit [Host] in
+/-- The test of a number against itself. -/
+theorem ok_zero [Kraken.Labels] {E : Env} {a : Sym} {n : Nat} (ha : ok E a) (h : nv E a = n) (hn : n < 2 ^ 64) : okB E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)) := by
+  unfold okB; exact ⟨by unfold ok; exact ⟨ha, ha⟩, by unfold ok; trivial, by unfold nv; rw [h, Nat.and_self]; exact ⟨hn, by decide⟩⟩
+omit [Host] in
+theorem zero_iff [Kraken.Labels] {E : Env} {a : Sym} {n : Nat} (h : nv E a = n) : nbP E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)) ↔ n = 0 := by
+  unfold nbP nv; rw [h, Nat.and_self]
+omit [Host] in
+theorem zero_of [Kraken.Labels] {E : Env} {a : Sym} {n : Nat} (hc : nbP E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0))) (h : nv E a = n) : n = 0 := (zero_iff h).1 hc
 
 /-! ## From the row to the first pattern -/
 
@@ -172,9 +189,11 @@ theorem shl94 (h1 : 10 ≤ y.T.laneVars) (h2 : y.T.laneVars < 64) {g : Nat → B
   obtain ⟨k1, k2⟩ := key _ h1 h2
   rw [k1]; exact ⟨k2, rfl⟩
 
+omit [Host] in
 theorem v4134 : wat E4134.S1 0 152 = .ite (.cmp .ult .W64 (.var 112) (.var 31)) (.var 112) (.var 31) := by decide +kernel
 
-theorem w4133 : ((cE true).regs.all fun q ↦ !(Nat.beq q.1.idx 0) || q == (.rax, .un .trunc .W32 (.var 65))) = true := by decide +kernel
+omit [Host] in
+theorem w4133 : ((cE true).regs.all fun q ↦ !(Nat.beq q.1.idx 0) || decide (q = (.rax, .un .trunc .W32 (.var 65)))) = true := by decide +kernel
 
 /-- **From the row to the first pattern.** -/
 theorem head (T : Tk x k kf ka kd y t o) (h : HAt x k c4114 (six y t b) (AtRow y t o b Q) g st) :
@@ -201,11 +220,9 @@ theorem head (T : Tk x k kf ka kd y t o) (h : HAt x k c4114 (six y t b) (AtRow y
       Eventually (x.c.tr (six y t b ++ x.old)) (fun st' ↦ ∃ g', HAt x k c4163p (six y t b) (AtPat y t o b Q 0) g' st') st := fun g st h ↦ by
     have v31 := (h.p.1.gh.nv n).v31
     have v112 := h.p.2
-    refine h.walkJ T.ok T.pc E4134 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ .done _ ⟨_, h.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.f.gh) T.F hl g4134 fun _ hs ↦ ?_⟩, trivial⟩
-    · have c := condT hl.2.1.1 (by num_simp; omega)
-      num_at c
-      rw [v112, v31] at c
-      simp only [Nat.lt_irrefl, decide_false, Bool.false_eq_true, ite_false, Nat.and_self] at c
+    refine h.walk T.ok T.pc E4134 ⟨trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ .done _ ⟨_, h.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.f.gh) T.F hl g4134 fun _ hs ↦ ?_⟩, trivial⟩
+    · have e := nv_same (c := .cmp .ult .W64 (.var 112) (.var 31)) (E := (cR true).envAt k g st.data) (a := .var 112) (b := .var 31) (by unfold nv; exact v112) (by unfold nv; exact v31)
+      have := zero_of (condT hl.2.1.1 (ok_zero (by num_simp; omega) e (by omega))) e
       omega
     · have hk : ∀ j, j < 93 → gOf f4134 ((cR true).envAt k g st.data) j = g j := fun j hj ↦ keepsG_out (L := []) (by decide +kernel) (.inl hj)
       obtain ⟨s1, s2⟩ := shl94 (k := k) hSh.lane.1 hSh.lane.2 (h.p.1.gh 52 (by decide) (by decide)) (A := cR true) (d := st.data)
@@ -214,8 +231,7 @@ theorem head (T : Tk x k kf ka kd y t o) (h : HAt x k c4114 (six y t b) (AtRow y
       · show (Sym.eval _ (rv E4134.S1 .rdx)).toNat = _
         rw [s1, h10]; exact ChunkWalk.toNat_ofNat_of (by omega)
       · show (Sym.eval _ (wat E4134.S1 0 152)).toNat = _
-        rw [v4134, nv_eval _ (by num_simp; omega)]; num_simp
-        rw [v112, v31, BitVec.toNat_ofNat]; simp; omega
+        rw [v4134, nv_eval _ (by num_simp; omega), nv_same (a := .var 112) (b := .var 31) (n := y.P) (by unfold nv; exact v112) (by unfold nv; exact v31), BitVec.toNat_ofNat]; omega
   have next : ∀ (c : Bool) g st, (c = true → y.P * len y t < 2 ^ 32 ∧ len y t < 2 ^ 32) → HAt x k (cE c) (six y t b) (AtRow y t o b Q) g st →
       Eventually (x.c.tr (six y t b ++ x.old)) (fun st' ↦ ∃ g', HAt x k c4163p (six y t b) (AtPat y t o b Q 0) g' st') st := fun c g st hc h ↦ by
     have hq : y.P * len y t / len y t = y.P := Nat.mul_div_cancel _ hlen
@@ -228,10 +244,10 @@ theorem head (T : Tk x k kf ka kd y t o) (h : HAt x k c4114 (six y t b) (AtRow y
     · cases c with
       | true => exact fin _ st2 h2
       | false =>
-        refine h2.walkJ T.ok T.pc E4130 ⟨trivial, trivial⟩ ⟨fun st' hl ↦ fin _ st' (h2.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.1.gh) T.F hl g4130 fun _ hs ↦
+        refine h2.walk T.ok T.pc E4130 ⟨trivial, trivial⟩ ⟨fun st' hl ↦ fin _ st' (h2.to T.ok (gd0 T (L.cut_shape _ _ _ _ _ _ _ _ _) rfl fun _ _ h ↦ h.1.gh) T.F hl g4130 fun _ hs ↦
           ⟨h2.p.1.calm (fun _ _ _ ↦ rfl) hs, h2.p.2⟩), trivial⟩
   have hor : (y.P * len y t) ||| len y t < 2 ^ 64 := Nat.or_lt_two_pow (by omega) (by omega)
-  refine h.walkJ T.ok T.pc E4114 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
+  refine h.walk T.ok T.pc E4114 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' hl ↦ ?_, fun st' hl ↦ ?_, fun st' hl ↦ ?_, trivial⟩
   · have c := condT hl.2.1.1 (by num_simp; omega)
     num_at c; omega
   · have c := condT hl.2.1.1 (by num_simp; rw [v65, v64]; exact ⟨hor, by omega⟩)
@@ -258,13 +274,14 @@ theorem head (T : Tk x k kf ka kd y t o) (h : HAt x k c4114 (six y t b) (AtRow y
 
 /-! ## A pattern -/
 
+omit [Host] in
 theorem w4163 : (c4163.words.all fun w ↦ !(Nat.beq w.r 33) || (w == ⟨33, 0, 8, .var 117⟩ || w == ⟨33, 8, 8, .var 118⟩)) = true ∧
     openOk c4163p c4163 [119, 117, 118] [(33, 0), (33, 8)] = true := by decide +kernel
 
 /-- **The pattern's vector of claims.** -/
 theorem pat_open (T : Tk x k kf ka kd y t o) (H : HAt x k c4163p (six y t b) (AtPat y t o b Q p) g st) : ∃ g', HAt x k c4163 (six y t b) (AtPatR y t o b Q p) g' st := by
   have hp := H.p.hp
-  obtain ⟨i1, w1, w2, -⟩ := T.clmW hp
+  obtain ⟨i1, w1, w2, -⟩ := Tk.clmW T hp
   refine H.opens T.ok [119, 117, 118] [(33, 0), (33, 8)] (fun j ↦ if j = 119 then y.pp + BitVec.ofNat 64 (120 * p + 32) else if j = 117 then y.cps p else BitVec.ofNat 64 (y.pat p).claims.length) w4163.2
     (T.good (W := []) (rd := [(119, 16)]) (ow := []) (al := [(patP, 33, -32)]) ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl fun g d _ A ↦ ⟨A.at_.f.gh, fun q hq ↦ ?_, by simp, List.Pairwise.nil, fun q hq ↦ ?_⟩) (fun g' hg ↦ ?_) fun g' hg w hw hx i hi ↦ ?_
   · obtain rfl := List.mem_singleton.mp hq; show In _ (g 119) 16; rw [A.v119]; exact i1
@@ -282,7 +299,7 @@ theorem pat_open (T : Tk x k kf ka kd y t o) (H : HAt x k c4163p (six y t b) (At
   · have hw' := List.all_eq_true.mp w4163.1 w hw
     have h33 : w.r = 33 := by simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hx; omega
     rw [h33] at hw'
-    simp only [Nat.beq_self_eq_true, Bool.not_true, Bool.false_or, Bool.or_eq_true, beq_iff_eq] at hw'
+    simp only [show Nat.beq 33 33 = true from rfl, Bool.not_true, Bool.false_or, Bool.or_eq_true, beq_iff_eq] at hw'
     have e0 : (c4163.envAt k g' st.data).base 33 = y.pp + BitVec.ofNat 64 (120 * p + 32) := (rs_base (p := (119, 16)) rfl).trans (by show g' 119 = _; rw [hg]; simp)
     rcases hw' with rfl | rfl
     · have := (Hp.readW H.hp T.ok i1 (i := 0) (by decide) (by rw [show y.pp + BitVec.ofNat 64 (120 * p + 32) + BitVec.ofNat 64 0 = y.pp + BitVec.ofNat 64 (120 * p + 32) from BitVec.add_zero _]; exact w1)).get hi

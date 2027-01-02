@@ -4,12 +4,13 @@ public import ProverX64V3Clmul.Whir.Project.Body.FinModel
 public import ProverX64V3Clmul.Whir.Project.Body.FinCuts
 public import ProverX64V3Clmul.Whir.Project.Body.Row
 public import ProverX64V3Clmul.Whir.Project.Body.PatAt
+public import ProverX64V3Clmul.Whir.Project.Body.FoldKit
 
 /-!
 # The closure of `Terms::project`: the steps of its finish
 
 - `HAt.opens`: at the same place, a cut with more regions, whose bases are new ghosts, and with the words in them.
-- `Fx.base`, `HAt.frame1`, `HAt.frame8`: the frame's base; a byte of the frame that a leaf keeps, and a word that it writes. `HAt.walkBd`: a walk with bounds besides the cut's.
+- `HAt.aligned`: the alignment of a slot of the frame.
 - `AtF`: the facts of every cut of the finish: the flushed projection `Q` in its blocks, and the row `R`.
 - `Tk.gamW`, `Tk.rngW`, `Tk.clmW`: the entries of `gamma`, the claims' ranges and a pattern's claims in memory.
 -/
@@ -18,35 +19,9 @@ namespace ProverX64V3Clmul.Whir.Project.Walk
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
-@[expose] public section
-
-/-- The frame's base. -/
-def Fx.base (x : Fx) : BitVec 64 := rspOf x.m0 - BitVec.ofNat 64 x.F
-
-/-- The ranges of region `0` in `lims` are off byte `i`, the others are in written regions. -/
-def offF0 (A : Cut2) (lims : List (Nat × Nat × Nat)) (i : Nat) : Prop :=
-  ∀ q ∈ lims, if q.1 = 0 then i < q.2.1 ∨ q.2.2 ≤ i else q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1
-
-end
-
 public section
 
 variable [Host] {x : Fx} {k : Nat} {A B : Cut2} {new : List (BitVec 64 × Nat)} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-
-/-- **A walk with more bounds.** -/
-theorem HAt.walkBd (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {j : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {bs : List (Sym × Nat)}
-    (hb : ∀ q ∈ bs, (q.1.eval (A.envAt k g st.data)).toNat < q.2) (hrun : run code j cuts A.i (Body.withB A bs) = some lv)
-    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (x.c.tr (new ++ x.old)) R st') lv) : Eventually (x.c.tr (new ++ x.old)) R st := by
-  have hin := h.regs.within hx h.at2.fixed
-  refine walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hrun h.at2.wf hret (hin.rd _ _) (hin.wr _ _) h.at2.pc ?_ cont
-  exact { h.at2.m with
-    bounds := fun s n hs ↦ by
-      rcases List.mem_append.mp (show (s, n) ∈ bs ++ A.S.bounds from hs) with hs | hs
-      · exact hb _ hs
-      · exact h.at2.m.bounds s n hs }
-
-theorem HAt.base17 (h : HAt x k A new P g st) : g 17 = x.base := base_eq h.at2.fixed
 
 /-- The frame's alignment, at an offset. -/
 theorem HAt.aligned (h : HAt x k A new P g st) (hx : Ok x) {o : Nat} (ho : (o + 8) % 16 = 0) : ((alignFactAt 0 o 16).1.eval (A.envAt k g st.data)).toNat < (alignFactAt 0 o 16).2 := by
@@ -59,45 +34,6 @@ theorem HAt.aligned (h : HAt x k A new P g st) (hx : Ok x) {o : Nat} (ho : (o + 
   rw [rs_base h.regs.fr, h5, BitVec.ofInt_natCast, BitVec.toNat_and, show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-/-- **A byte of the frame that a leaf keeps.** -/
-theorem HAt.frame1 (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {lims : List (Nat × Nat × Nat)} (hw : writesWithin S lims = true)
-    {i : Nat} (hi : i < x.F + 8) (ho : offF0 A lims i) : st'.data.dmem.get? (x.base + BitVec.ofNat 64 i) = st.data.dmem.get? (x.base + BitVec.ofNat 64 i) := by
-  have hfr := hx.frameB h.at2.fixed hi
-  rw [h.base17] at hfr
-  have r0 : (A.envAt k g st.data).regions[0]? = some (x.base, x.F + 8) := by rw [← h.base17]; show (A.regions g)[0]? = _; rw [Cut.regions_get, h.regs.fr]; rfl
-  refine hm.sameOutside_within h.at2.wf hw _ fun ⟨q, hq, bb, sz, hb, e1, e2⟩ ↦ ?_
-  have hc := ho q hq
-  by_cases h0 : q.1 = 0
-  · rw [ite_eq_left h0] at hc
-    rw [h0] at hb
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (r0.symm.trans hb))
-    rw [hfr.2] at e1 e2
-    omega
-  · rw [ite_eq_right h0] at hc
-    have hz : sizeAt A.toCut q.1 = sz := sizeAt_of (show (A.regions g)[q.1]? = some (bb, sz) from hb)
-    have := h.at2.wf.disjointOf q.1 0 bb x.base sz (x.F + 8) hc.1 h0 hb r0
-    rw [hfr.2] at e1 e2
-    rw [hz] at hc
-    omega
-
-/-- **A word of the frame that a leaf writes.** -/
-theorem HAt.frame8 (h : HAt x k A new P g st) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {i : Nat} (hi : i + 8 ≤ x.F + 8) (h8 : i % 8 = 0) (ha : wal S 0 = true) (ho : wok S 0 i = true) :
-    W8 st'.data.dmem (x.base + BitVec.ofNat 64 i) ((wat S 0 i).eval (A.envAt k g st.data)) := by
-  rw [← h.base17]
-  exact wrote8 hm (show (A.regions g)[0]? = some (g 17, x.F + 8) from by rw [Cut.regions_get, h.regs.fr]; rfl) hi h8 ha ho
-
-/-- **Ghosts that the cut does not mention** may have any values. -/
-theorem HAt.sets (v : Nat → BitVec 64) : ∀ {l : List Nat} {g : Nat → BitVec 64}, HAt x k A new P g st → (∀ j ∈ l, 18 ≤ j ∧ stFree (some j) A.S = true ∧ A.rs.all (fun p ↦ p.1 != j) = true) →
-    ∃ g', HAt x k A new (fun _ _ ↦ True) g' st ∧ ∀ j, g' j = if j ∈ l then v j else g j
-  | [], g, h, _ => ⟨g, h.imp fun _ ↦ trivial, fun j ↦ by simp⟩
-  | i :: l, g, h, hl => by
-    obtain ⟨g', h1, h2⟩ := HAt.sets v h fun j hj ↦ hl j (List.mem_cons_of_mem _ hj)
-    obtain ⟨a1, a2⟩ := hl i (List.mem_cons_self ..)
-    refine ⟨_, h1.set (P' := fun _ _ ↦ True) i (v i) a1 a2 trivial, fun j ↦ ?_⟩
-    by_cases e : j = i
-    · subst e; rw [setG_eq]; simp
-    · rw [setG_ne e, h2]; simp [e]
-
 /-- The check of `HAt.opens`. -/
 @[expose] def openOk (A B : Cut2) (l : List Nat) (xw : List (Nat × Nat)) : Bool :=
   recutOk A B [] xw && l.all fun j ↦ Nat.ble 18 j && stFree (some j) A.S && A.rs.all fun p ↦ p.1 != j
@@ -109,7 +45,7 @@ theorem HAt.opens (h : HAt x k A new P g st) (hx : Ok x) (l : List Nat) (xw : Li
       some (NativeRustcX64.Sym.byteOf (w.v.eval (B.envAt k g' st.data)) i)) : ∃ g', HAt x k B new P' g' st := by
   simp only [openOk, Bool.and_eq_true, List.all_eq_true, Nat.ble_eq] at hok
   obtain ⟨hok, hl⟩ := hok
-  obtain ⟨g', h1, h2⟩ := HAt.sets v h (l := l) fun j hj ↦ ⟨(hl j hj).1.1, (hl j hj).1.2, by simpa only [List.all_eq_true] using (hl j hj).2⟩
+  obtain ⟨g', h1, h2⟩ := HAt.setL v (h.imp (P' := fun _ _ ↦ True) fun _ ↦ trivial) (l := l) fun j hj ↦ ⟨(hl j hj).1.1, (hl j hj).1.2, by simpa only [List.all_eq_true] using (hl j hj).2⟩
   have hP' := hP g' h2
   obtain ⟨hR, ha⟩ := hG g' st.data hP' h.hp
   exact ⟨g', h1.recut hx [] xw hok hR ha (fun p _ h ↦ absurd h List.not_mem_nil) (hw g' h2) hP'⟩
