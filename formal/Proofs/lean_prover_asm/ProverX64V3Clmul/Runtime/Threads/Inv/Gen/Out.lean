@@ -29,18 +29,36 @@ theorem Ph.free_of {p : Ph} (hw : p.wrk = true) (hj : p.jn.toNat = 0) : p.free =
   cases p <;> simp_all [Ph.wrk, Ph.jn, Ph.free]
 
 /-- **The pool's legal state** (with respect to the tracked bytes of `P`): each worker free, remembering a
-generation not past the pool's, no buffer holding a tracked byte, the entry word closed. One predicate for the end
-of one call and the start of the next. -/
+generation not past the pool's, its buffer holding no tracked byte and its own bytes only (`Cls.own` of its thread
+pointer), the entry word closed. One predicate for the end of one call and the start of the next (`legal_next`). -/
 structure Legal (R : Rd M B) (C : Cls L) (P : Site) (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) : Prop where
   free : ∀ i, 1 ≤ i → i < P.T → (ps i).free
   rem : ∀ i, 1 ≤ i → i < P.T → ps i ≠ .start → C.rem (ls i) ≤ W R S P.gen
-  off : ∀ i < P.T, Off R P.Trk (S.buf i).flatten
+  off : ∀ i, 1 ≤ i → i < P.T → Off R P.Trk (S.buf i).flatten
+  own : ∀ i, 1 ≤ i → i < P.T → ∃ t, S.thr i = some t ∧ ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x
   closed : Closed (W R S P.ent)
 
-/-- **At `out`**: the pool legal, `exited` the joins, every claim's `Post` on thread 0's view. -/
+theorem Legal.ownBuf {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} (h : Legal R C P S ps ls) :
+    OwnBuf R C P S ps := fun i t h1 hi ht _ ↦ by
+  obtain ⟨t', ht', h⟩ := h.own i h1 hi
+  rw [ht] at ht'; cases ht'; exact h
+
+/-- `OwnBuf` with every worker there and free: `Legal`'s `own`. -/
+theorem own_legal {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
+    (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hown : OwnBuf R C P S ps)
+    (hf : ∀ i, 1 ≤ i → i < P.T → (ps i).free) (i : Nat) (h1 : 1 ≤ i) (hi : i < P.T) :
+    ∃ t, S.thr i = some t ∧ ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x :=
+  let ⟨t, ht⟩ := thr_some (s := ls i) (by rw [hthr i]; simp [hi])
+  ⟨t, ht, hown i t h1 hi ht (hf i h1 hi)⟩
+
+/-- **At `out`**: the pool legal, thread 0's buffer off the tracked bytes, `exited` the joins, every claim's
+`Post` on thread 0's view. -/
 theorem pub_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B G}
-    {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) (h0 : ps 0 = .out) :
-    Legal R C P S ps ls ∧ W R S P.ent = W R S P.exi + closedBit ∧ ∀ c, P.Cl c → Post c (S.view A 0) := by
+    {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc)
+    (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hown : OwnBuf R C P S ps)
+    (hT : 0 < P.T) (h0 : ps 0 = .out) :
+    Legal R C P S ps ls ∧ Off R P.Trk (S.buf 0).flatten ∧ W R S P.ent = W R S P.exi + closedBit ∧
+      ∀ c, P.Cl c → Post c (S.view A 0) := by
   have hJ := sumTo_eq_zero (hP.out h0)
   have hfree : ∀ i, 1 ≤ i → i < P.T → (ps i).free := fun i h1 hi ↦ by
     have h1' := hJ i hi
@@ -60,8 +78,9 @@ theorem pub_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B
   have he := hP.ent
   have hb := hP.bal
   rw [h0] at he
-  refine ⟨⟨hfree, fun i h1 hi hs ↦ hP.rem i h1 hi hs, hoff, by unfold Closed; simp [Ph.cl0] at he; omega⟩,
-    by simp [Ph.cl0] at he; rw [hP.out h0] at hb; omega, fun c hc ↦ ?_⟩
+  refine ⟨⟨hfree, fun i h1 hi hs ↦ hP.rem i h1 hi hs, fun i _ hi ↦ hoff i hi,
+    own_legal hthr hown hfree, by unfold Closed; simp [Ph.cl0] at he; omega⟩,
+    hoff 0 hT, by simp [Ph.cl0] at he; rw [hP.out h0] at hb; omega, fun c hc ↦ ?_⟩
   have hdr := hP.drawn (by rw [h0]; rfl)
   rcases hP.claims c hc with ⟨h1, -⟩ | ⟨k, hk, h1, -⟩ | ⟨k, hk, h1, -⟩ | ⟨-, -, k, hk, h2, -⟩
   · exact absurd hc.1 (by omega)
@@ -74,7 +93,7 @@ theorem pub_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B
 /-- No worker stands at `out`. -/
 theorem inv_no_out {S : Sys L M B G} (hI : Inv A R C P V Prog Post S) {i : Nat} {t : Thr L} (hi0 : i ≠ 0)
     (ht : S.thr i = some t) : C.ph t.st ≠ some .out := fun ho ↦ by
-  obtain ⟨ls, ps, jc, hthr, -, hph, hb⟩ := hI
+  obtain ⟨ls, ps, jc, hthr, -, hph, hb, -⟩ := hI
   have := hthr i
   rw [ht] at this
   by_cases hi : i < P.T
@@ -89,7 +108,8 @@ theorem inv_no_out {S : Sys L M B G} (hI : Inv A R C P V Prog Post S) {i : Nat} 
 /-- **The invariant along a run**, from a state of it, up to and including thread 0's first arrival at `out`. -/
 theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
     {r : Run A} (h0 : Inv A R C P V Prog Post (r.s 0)) {n : Nat}
-    (hn : ∀ k < n, ∀ t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out) : ∀ k ≤ n, Inv A R C P V Prog Post (r.s k)
+    (hn : ∀ k < n, ∀ t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out) :
+    ∀ k ≤ n, Inv A R C P V Prog Post (r.s k)
   | 0, _ => h0
   | k + 1, hk => by
     have ih := inv_upto hL hC hok hcls h0 hn k (by omega)
@@ -100,6 +120,27 @@ theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
       · exact inv_no_out ih hw ht ho
     · exact inv_move hL hC hok hcls ih (.inl hf)
     · rw [he]; exact ih
+
+/-- **At thread 0's arrival at `out`**, from the invariant: the threads at their phases, the pool legal, thread 0's
+buffer off the tracked bytes, `exited` the joins, every claim's `Post` on thread 0's view. -/
+theorem inv_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B G}
+    (hI : Inv A R C P V Prog Post S) {t : Thr L} (ht : S.thr 0 = some t) (ho : C.ph t.st = some .out) :
+    ∃ (ls : Nat → L) (ps : Nat → Ph), (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) ∧
+      (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧ ps 0 = .out ∧
+      Legal R C P S ps ls ∧ Off R P.Trk (S.buf 0).flatten ∧ W R S P.ent = W R S P.exi + closedBit ∧
+      ∀ c, P.Cl c → Post c (S.view A 0) := by
+  obtain ⟨ls, ps, jc, hthr, -, hph, hb, hown⟩ := hI
+  have h0 := hthr 0
+  rw [ht] at h0
+  have hT : 0 < P.T := Classical.byContradiction fun h ↦ by simp [h] at h0
+  simp only [Option.map_some, hT, ↓reduceIte, Option.some.injEq] at h0
+  have hp0 : ps 0 = .out := by
+    have := (hph 0 hT).1
+    rw [← h0, ho, Option.some.injEq] at this
+    exact this.symm
+  rcases hb with ⟨hp, -⟩ | hP
+  · rcases hp.p0 with ⟨k, -, h⟩ | h <;> rw [hp0] at h <;> cases h
+  · exact ⟨ls, ps, hthr, hph, hp0, pub_out hC hL hP hthr hown hT hp0⟩
 
 end ProverAsm.Threads.Inv.Gen
 
@@ -124,14 +165,14 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     gen := hg
     rem := fun i h1 hi hs ↦ hg ▸ hlg.rem i h1 hi hs
     closed := hlg.closed
-    bw := fun i _ hi ↦ hlg.off i hi
+    bw := hlg.off
     view := fun _ _ ↦ rfl
     vctr := fun h ↦ absurd h0 h
     vexi := fun h ↦ by rw [h0] at h; simp at h
     ng := hog
     b0 := fun _ ↦ ⟨hF, hoe⟩
     b1 := fun h ↦ by rw [h0] at h; cases h
-    td := htd }, fun _ ↦ rfl⟩⟩
+    td := htd }, fun _ ↦ rfl⟩, hlg.ownBuf⟩
 
 end ProverAsm.Threads.Inv.Gen
 
@@ -145,14 +186,16 @@ variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
 pool's legal state keeps it, and keeps every tracked byte of memory and of every view (the claims' outputs
 above all: the result stays). -/
 theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
-    {ls : Nat → L} (hlg : Legal R C P S ps ls) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T)
-    (hph : C.ph (ls i) = some (ps i)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
-    (hsd : SD A S S' i (ls i) g es) (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) :
+    {ls : Nat → L} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none)
+    (hph : ∀ j < P.T, C.ph (ls j) = some (ps j)) (hlg : Legal R C P S ps ls) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T)
+    {t : Thr L} (ht : S.thr i = some t) {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
+    (hmv : Moves A t.tb g0 (ls i, S.view A i) g (l, es))
+    (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) :
     ∃ p', C.ph l = some p' ∧ Legal R C P S' (upd ps i p') (upd ls i l) ∧ Agree R P.Trk S'.mem S.mem ∧
       ∀ j, Agree R P.Trk (S'.view A j) (S.view A j) := by
-  have hev := hcls.ev tb g0 (ls i) (S.view A i) g l es (ps i) hph hmv
+  have hev := hcls.ev _ g0 (ls i) (S.view A i) g l es (ps i) (hph i hi) hmv
   have hvw : ∀ a, (∀ x, In8 a x → P.Trk x) → wd (R.byte (S.view A i)) a = W R S a := fun a ha ↦
-    wd_congr fun x hx ↦ view_off hL (hlg.off i hi) x (ha x hx)
+    wd_congr fun x hx ↦ view_off hL (hlg.off i h1 hi) x (ha x hx)
   have hf := hlg.free i h1 hi
   have hr := hlg.rem i h1 hi
   have key : ∀ p', C.ph l = some p' → p'.free → (p' ≠ .start → C.rem l ≤ W R S P.gen) →
@@ -160,16 +203,21 @@ theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B
         Agree R P.Trk S'.mem S.mem ∧ ∀ j, Agree R P.Trk (S'.view A j) (S.view A j) := fun p' hl hp' hr' hq ↦ by
     obtain ⟨hm, hv, hE, -⟩ := sd_quiet hL hsd hq
     have hg : W R S' P.gen = W R S P.gen := W_congr fun x hx ↦ hm x (Site.trk_gen hx)
-    refine ⟨p', hl, ⟨fun j h1' hj ↦ ?_, fun j h1' hj hs ↦ ?_, fun j hj e he x hn hx ↦
-      hlg.off j hj e (hE j e he x hn hx) x hn hx, by rw [W_congr fun x hx ↦ hm x (Site.trk_ent hx)]; exact hlg.closed⟩,
-      hm, hv⟩
-    · by_cases hji : j = i
+    have hfr : ∀ j, 1 ≤ j → j < P.T → (upd ps i p' j).free := fun j h1' hj ↦ by
+      by_cases hji : j = i
       · subst hji; rw [upd_same]; exact hp'
       · rw [upd_ne ps p' hji]; exact hlg.free j h1' hj
-    · rw [hg]
-      by_cases hji : j = i
-      · subst hji; rw [upd_same] at hs; rw [upd_same]; exact hr' hs
-      · rw [upd_ne ps p' hji] at hs; rw [upd_ne ls l hji]; exact hlg.rem j h1' hj hs
+    have hown := own_sd hcls hthr hph hlg.ownBuf (fun h ↦ by rw [h] at hf; cases hf) ht hsd hmv htb hl
+    refine ⟨p', hl, ⟨hfr, fun j h1' hj hs ↦ ?_, fun j h1' hj e he x hn hx ↦
+      hlg.off j h1' hj e (hE j e he x hn hx) x hn hx, fun j h1' hj ↦
+        let ⟨t, ht, _⟩ := hlg.own j h1' hj
+        let ⟨t', ht', _⟩ := htb j t ht
+        ⟨t', ht', hown j t' h1' hj ht' (hfr j h1' hj)⟩,
+      by rw [W_congr fun x hx ↦ hm x (Site.trk_ent hx)]; exact hlg.closed⟩, hm, hv⟩
+    rw [hg]
+    by_cases hji : j = i
+    · subst hji; rw [upd_same] at hs; rw [upd_same]; exact hr' hs
+    · rw [upd_ne ps p' hji] at hs; rw [upd_ne ls l hji]; exact hlg.rem j h1' hj hs
   generalize hp : ps i = p at hev hf hr
   cases p with
   | start =>
@@ -193,5 +241,24 @@ theorem refused_writes_output {tb : BitVec 64} {g0 g : G} {s : L} {m : M} {l : L
     {x : BitVec 64} (hs : C.ph s = some .idle) (hmv : Moves A tb g0 (s, m) g (l, es)) (he : e ∈ es)
     (hn : R.Names e x) (hx : P.Trk x) : ¬ Classified A R C P :=
   fun hc ↦ (hc.ev tb g0 s m g l es .idle hs hmv).2.1 e he x hn hx
+
+/-- **The site's claims' bytes lie off every byte a free worker may write** (`Cls.own`, whatever its thread
+pointer): a premise of the layout, once for each site. -/
+def Apart (C : Cls L) (P : Site) : Prop := ∀ tb x, C.own tb x → ¬ P.X x
+
+/-- **A second call composes**: the pool's legal state for the site `P` is its legal state for the next site `P'`,
+of the same pool (its threads, its words) with its claims' bytes apart from the free workers' (`Apart`): the
+start premise of `inv_start` for `P'`. -/
+theorem legal_next {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {P' : Site} (hlg : Legal R C P S ps ls)
+    (hT : P'.T = P.T) (hw : P'.ctr = P.ctr ∧ P'.exi = P.exi ∧ P'.ent = P.ent ∧ P'.gen = P.gen)
+    (hap : Apart C P') : Legal R C P' S ps ls := by
+  obtain ⟨hc, he, hn, hg⟩ := hw
+  have hW : ∀ x, P'.Wd x → P.Wd x := fun x h ↦ by unfold Site.Wd at h ⊢; rwa [hc, he, hn, hg] at h
+  refine ⟨fun i h1 hi ↦ hlg.free i h1 (hT ▸ hi), fun i h1 hi hs ↦ by rw [hg]; exact hlg.rem i h1 (hT ▸ hi) hs,
+    fun i h1 hi e hm x hx hX ↦ ?_, fun i h1 hi ↦ hlg.own i h1 (hT ▸ hi), by rw [hn]; exact hlg.closed⟩
+  rcases hX with hX | hX
+  · obtain ⟨t, -, ho⟩ := hlg.own i h1 (hT ▸ hi)
+    exact hap t.tb x (ho e hm x hx) hX
+  · exact hlg.off i h1 (hT ▸ hi) e hm x hx (.inr (hW x hX))
 
 end ProverAsm.Threads.Inv.Gen

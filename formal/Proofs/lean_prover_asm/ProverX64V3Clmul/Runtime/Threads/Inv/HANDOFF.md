@@ -10,26 +10,27 @@ The invariant on the run's own states of ANY `Arch` read through `Gen.Rd` (`Laws
 the claims' sequential facts as `Gen.Claims` (`Prog c`, `Post c`).
 
 - `Inv.lean`: `Inv` = threads at phases + `Pre` (before the publication) or `Pub` (ghost claim map, ghost joins `jc`,
-  cap ≤ 3 per worker, counter room, `drawn`).
-- `Keep.lean`, `inv_move`: every flush and every step but thread 0's from `out` keeps `Inv`.
-- `Out.lean`: `inv_upto` (the invariant along a run up to thread 0's first arrival at `out`); `pub_out` (at `out`:
-  `Legal`, `exited` = joins, the entry word closed, every claim's `Post` on thread 0's view); `inv_start` (`Legal` +
-  thread 0 before its first store → `Inv`, `V` its view); `legal_step` (from `Legal` a worker's move keeps `Legal`
-  and every tracked byte); `refused_writes_output`.
+  cap ≤ 3 per worker, counter room, `drawn`) + `OwnBuf` (each free worker's buffer on its own bytes, `Cls.own` of
+  its thread pointer).
+- The own-bytes clause (Main's ruling): `Cls.own tb`, the bytes a free worker with thread pointer `tb` may write
+  (its own and the pool's idle ones), and `Classified.own`: a free worker's buffered step adds entries on those only.
+- `Keep.lean`, `inv_move`: every flush and every step but thread 0's from `out` keeps `Inv` (`own_sd`, `step_tb`).
+- `Out.lean`: `inv_upto` (the invariant along a run up to thread 0's first arrival at `out`); `inv_out`/`pub_out`
+  (at `out`: `Legal`, thread 0's buffer off the tracked bytes, `exited` = joins, every claim's `Post` on thread 0's
+  view); `inv_start` (`Legal` + thread 0 before its first store → `Inv`, `V` its view); `legal_step` (from `Legal` a
+  worker's move keeps `Legal` and every tracked byte); `legal_next` (a second call composes: `Legal` for `P` is
+  `Legal` for the next site `P'` of the same pool whose claims' bytes are `Apart` from `Cls.own`);
+  `refused_writes_output`. `Legal` speaks of the workers only (thread 0's buffer is the caller's between calls).
 
 ## Open
 
-1. `Legal` is relative to one site's tracked bytes (`Off P.Trk` of the buffers). Composing a second call (Cody:
-   the end state IS the next start premise) needs the workers' buffered bytes off EVERY site's tracked bytes: the
-   classification must say what a free worker writes (its own bytes), not only "no tracked byte". Decide: add
-   `Own` to `Gen.Cls`/`Ev`'s free phases, or a layout premise.
-2. The X64 instance: `Laws` for `X64.Ent.apply`/`Ent.Pass`; `Classified` for `X64.arch` (~20 cases beyond the five
+1. The X64 instance: `Laws` for `X64.Ent.apply`/`Ent.Pass`; `Classified` for `X64.arch` (~20 cases beyond the five
    in `Classify.lean`); `Claims` from `SitePrem.claimsRun`/`ClaimTrace`; `Site.Ok` from the layout (room, T, G0).
-3. WINDOW from these: `safe` (progress), `upto` (Atomic/LibOff: facts of x86 steps, not of the invariant), `live`
+2. WINDOW from these: `safe` (progress), `upto` (Atomic/LibOff: facts of x86 steps, not of the invariant), `live`
    (Run.Fair), `after` with Cody's answer (trap (b): RUN takes `afterRet_at`; the end carries `Legal`).
-4. Trap (a) (BETWEEN's RunsMine): waiting on BetweenPrice.
-5. Premises at the recorded host (ProverAsm/P03, avoidLib by decide); the two-thread example on the repaired TLS.
+3. BETWEEN (thread 0's between-dispatch stretches): waiting on BetweenFrame2's measurement; nothing built on it.
+4. Premises at the recorded host (ProverAsm/P03, avoidLib by decide); the two-thread example on the repaired TLS.
 
 ## Measured
 
-`Gen/`: 2,836 lines (limit 2,000 for stage 1: over, reported).
+`Gen/`: 3,031 lines after the own-bytes clause (2,836 before it).

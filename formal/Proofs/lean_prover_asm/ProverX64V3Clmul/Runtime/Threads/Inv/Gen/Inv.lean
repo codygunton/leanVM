@@ -108,11 +108,6 @@ def wrk : Ph → Bool
   | start | idle | gated | take | got _ | claim _ | exit => true
   | _ => false
 
-/-- A worker not joined. -/
-def free : Ph → Bool
-  | start | idle | gated => true
-  | _ => false
-
 /-- Holding the ticket `c`. -/
 def holds (c : Nat) : Ph → Prop
   | got c' | claim c' => c' = c
@@ -196,13 +191,18 @@ structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat →
   /-- Thread 0 drew its ticket past the tasks: every claim's ticket is drawn. -/
   drawn : (ps 0).d0 P.n → P.n ≤ W R S P.ctr
 
+/-- **Each free worker's buffer holds its own bytes only**: `Cls.own` of its thread pointer. -/
+def OwnBuf (S : Sys L M B G) (ps : Nat → Ph) : Prop :=
+  ∀ i t, 1 ≤ i → i < P.T → S.thr i = some t → (ps i).free → ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x
+
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, each at a phase, thread 0 the dispatcher, and
-`Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there. -/
+`Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there; each free
+worker's buffer on its own bytes. -/
 def Inv (S : Sys L M B G) : Prop :=
   ∃ (ls : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
     (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
     (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
-    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc)
+    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) ∧ OwnBuf R C P S ps
 
 end
 

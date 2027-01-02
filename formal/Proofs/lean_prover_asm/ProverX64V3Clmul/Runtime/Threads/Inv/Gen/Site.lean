@@ -81,6 +81,11 @@ inductive Ph where
   | out
   deriving DecidableEq
 
+/-- A worker not joined: in its start, its loop, or gated. -/
+def Ph.free : Ph → Bool
+  | .start | .idle | .gated => true
+  | _ => false
+
 /-- **The pool's site.** -/
 structure Site where
   T : Nat
@@ -156,11 +161,14 @@ theorem stw_wd {k : Nat} {x : BitVec 64} (h : In8 (P.stw k) x) : P.Wd x := by
 end Site
 
 /-- **How the invariant reads a thread's state**: its phase (`none`: no place of the pool's protocol), the
-generation it remembers, whether it is a worker. -/
+generation it remembers, whether it is a worker; and `own tb`, the bytes a free worker whose thread pointer is `tb`
+may write: its own (its stack, its thread-locals) and those of the pool's that an idle worker writes, the same for
+every site. -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
   wk : L → Bool
+  own : BitVec 64 → BitVec 64 → Prop
 
 variable {L M B G : Type}
 
@@ -222,10 +230,13 @@ def Ev : Ph → L → M → L → List B → Prop
       (C.ph l = some (.wait j) ∨ C.ph l = some .out ∧ wd (R.byte m) P.exi = j)
   | .out, _, _, _, _ => True
 
-/-- **The machine's steps are classified**: every move of a thread at a phase is that phase's `Ev`; an entry that
+/-- **The machine's steps are classified**: every move of a thread at a phase is that phase's `Ev`; a free
+worker's buffered step adds entries on its own bytes only (`Cls.own`), not merely on no tracked byte; an entry that
 lands at once (the library's own bytes) names no tracked byte; no thread at a phase spawns. -/
 structure Classified : Prop where
   ev : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
+  own : ∀ tb g s m g' l es p, C.ph s = some p → p.free → ¬ A.direct s → Moves A tb g (s, m) g' (l, es) →
+    ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
   now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
 
