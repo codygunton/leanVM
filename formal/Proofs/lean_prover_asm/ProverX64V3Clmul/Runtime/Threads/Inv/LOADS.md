@@ -8,8 +8,12 @@ join and the release; all 71 dispatches share the kit's head and tail shapes), a
 
 The classes, and what the invariant says of a view there:
 
-- **private**: the thread's stack, TLS and `errno` (`Cls.pv`). A step reads them from its state's copy (`Cls.sm`,
-  `Priv.sm`).
+- **private**: the thread's stack, TLS and `errno`, and a worker's `Thread`'s two `Arc` counts (the first 16 bytes
+  of its record) (`Cls.pv`). A step reads them from its state's copy (`Cls.sm`, `Priv.sm`). No other thread touches
+  the counts inside the window or after `out`: thread 0 made the `Thread` before S0; its three wake loops read only
+  the parker word `+40`, through the handle it loaded (`E` 438, `X` 154, `K` 5111: `unpark` takes `&self`, no
+  clone); `drain` and the dispatch never load the record; thread 0 drops its handle only at the pool's teardown,
+  outside the run.
 - **tracked**: the pool's words (`Site.Trk`). Their values are the protocol's, in `Pub`/`Pre`.
 - **read-only** (the class owed next, `Cls.ro` with fixed values): `p+576`/`p+584` (the array's pointer and length),
   the job `p+512..535` (fixed from before S0 to the window's end, so it belongs to the site), the job's vtable,
@@ -41,7 +45,7 @@ start: `exited` counts only the workers that joined) reads:
 | exited `p+384` | W 205 (the exit's own `lock inc`) | `IdleW` (`poolExited`) |
 | array pointer and length `p+576..591` | W 14, 21 (start), 69, 72, 95, 98 (park path) | **NONE**: the NAMED hypothesis of `PoolOk` ("thread 0 keeps `p+576..591` after `out`"), on BETWEEN's ledger; `IdleBytes` gains it in the seam's trusted group (plan owner) |
 | slot `i`: handle +0, `Once` +8, parked byte +16 | W 31, 244 (start), 75, 102 | `IdleBytes` (`InRange L.wp (workerBytes * L.T)`) |
-| the record `h`: `Arc` counts (+0, +8), parker word (+40) | W 27, 39, 83, 86, 89, 139, 145, 154, 160, 261, 274 | `IdleBytes` (`L.record i`, `threadBytes` = 48), if `h = L.record i`: `CURRENT - 16 = L.record i` is owed by the start slot |
+| the record `h`: `Arc` counts (+0, +8, private), parker word (+40, own) | W 27, 39, 83, 86, 89, 139, 145, 154, 160, 261, 274 | `IdleBytes` (`L.record i`, `threadBytes` = 48): `h = L.record i` because the loop's facts say `CURRENT = L.record i + 16` (`LoopOk`; the start ghost establishes it at a worker's first loop entry, HANDOFF 4f) |
 | GOT slots (`syscall`, `__errno_location`, `pthread_setspecific`), `COUNTER`, `DTORS`, the start's statics | W 48, 49 (start); 116-184 (excluded path) | `L.statics` ⊆ `IdleW` (their docstring lists them) |
 | `TOPOLOGY`, the job `p+512..535`, the vtable, the counter | `drain` only | not read at a free phase (`drain` runs only joined; `roF` leaves them out) |
 
@@ -50,10 +54,10 @@ start: `exited` counts only the workers that joined) reads:
 | W | 14 | `[r14+584]` | read-only | array pointer/length `p+576`/`p+584` |
 | W | 21 | `[r14+576]` | read-only | array pointer/length `p+576`/`p+584` |
 | W | 24 | `[rax+@_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF]` | private | TLS (`WORKER_ID`, `IN_TASK`, `CURRENT`) |
-| W | 27 | `[rax+-16]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 27 | `[rax+-16]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | W | 31 | `[r13+8]` | start | slot `i`'s `Once` +8 |
 | W | 36 | `[rsp+24]` | private | stack |
-| W | 39 | `[rdi+0]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 39 | `[rdi+0]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | W | 48 | `[rip:syscall@GOTPCREL]` | read-only | GOT slot |
 | W | 49 | `[rip:__errno_location@GOTPCREL]` | read-only | GOT slot |
 | W | 51 | `[r14+0]` | tracked | generation `p` |
@@ -66,9 +70,9 @@ start: `exited` counts only the workers that joined) reads:
 | W | 76 | `[r14+0]` | tracked | generation `p` |
 | W | 79 | `[rsp+16]` | private | stack |
 | W | 80 | `[rax+0]` | private | TLS (`CURRENT`, `id::ID`, through `[rsp+16]`/`[rsp+48]`) |
-| W | 83 | `[r12+-16]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 83 | `[r12+-16]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | W | 86 | `[r12+40]` | own | parker word `h+40` (also thread 0's wake) |
-| W | 89 | `[r12+0]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 89 | `[r12+0]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | W | 90 | `[rsp+64]` | private | stack |
 | W | 95 | `[r14+584]` | read-only | array pointer/length `p+576`/`p+584` |
 | W | 96 | `[rsp+8]` | private | stack |
@@ -84,7 +88,7 @@ start: `exited` counts only the workers that joined) reads:
 | W | 124 | `[rsp+48]` | private | stack |
 | W | 131 | `[rip:_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable5DTORS]` | excluded | `DTORS` (only on `Thread::new`'s path, `CURRENT` ≤ 2) |
 | W | 135 | `[rip:pthread_setspecific@GOTPCREL]` | read-only | GOT slot |
-| W | 139 | `[r12+0]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 139 | `[r12+0]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | W | 143 | `[rsp+16]` | private | stack |
 | W | 145 | `[r12+40]` | own | parker word `h+40` (also thread 0's wake) |
 | W | 154 | `[r13+0]` | own | parker word `h+40` (also thread 0's wake) |
@@ -101,9 +105,9 @@ start: `exited` counts only the workers that joined) reads:
 | W | 220 | `[rsp+8]` | private | stack |
 | W | 244 | `[r13+8]` | start | slot `i`'s `Once` +8 |
 | W | 258 | `[rsp+24]` | private | stack |
-| W | 261 | `[rax+0]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 261 | `[rax+0]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | W | 263 | `[rsp+24]` | private | stack |
-| W | 274 | `[r12+0]` | own | `Arc` count of `h` (from `CURRENT`) |
+| W | 274 | `[r12+0]` | private | `Arc` count of `h` (from `CURRENT`; the worker's record's first 16 bytes, `x64Pv`) |
 | D | 8 | `[rdi+512]` | read-only | the job `p+512..535` (per site) |
 | D | 12 | `[rdi+520]` | read-only | the job `p+512..535` (per site) |
 | D | 13 | `[rdi+528]` | read-only | the job `p+512..535` (per site) |

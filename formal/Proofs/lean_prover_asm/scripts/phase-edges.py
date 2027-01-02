@@ -38,7 +38,8 @@ def rng(a, b, ph):
 PHASES = {
     "W": {
         **rng(0, 51, "start"), **rng(52, 53, "idle|gated"), **rng(54, 64, "idle"), **rng(64, 65, "idle|gated"),
-        **rng(66, 103, "idle"), **rng(104, 105, "idle|gated"), 106: "gated", **rng(107, 146, "none"),
+        **rng(66, 91, "idle"), **rng(92, 93, "none"), **rng(94, 103, "idle"), **rng(104, 105, "idle|gated"),
+        106: "gated", **rng(107, 146, "none"),
         **rng(147, 179, "idle"), **rng(180, 187, "none"), **rng(188, 191, "idle"), **rng(192, 193, "idle|gated"),
         **rng(194, 201, "gated"), 202: "gated|take", **rng(203, 204, "take"), 205: "exit", **rng(206, 207, "idle"),
         **rng(208, 209, "idle|gated"), 210: "gated", **rng(211, 239, "none"), **rng(240, 251, "start"),
@@ -68,7 +69,10 @@ INFEASIBLE = {
     ("W", 84, 282): {("idle", "start"): "idle's facts: R15 = `rsp + 32` (set at 47, not written after)"},
     ("W", 71, 214): {"*": "idle's facts: `[rsp+8]` (private, `Cls.sm`) < the array's length (read-only, `RoAg`)"},
     ("W", 97, 218): {"*": "idle's facts: `[rsp+8]` (private, `Cls.sm`) < the array's length (read-only, `RoAg`)"},
-    ("W", 82, 107): {"*": "idle's facts: `CURRENT` > 2 in its TLS (private; the start slot sets it, HANDOFF 4f)"},
+    ("W", 82, 107): {"*": "idle's facts: `CURRENT` = the worker's record + 16, above 2 (private; `LoopOk`, the start "
+                          "ghost sets it, HANDOFF 4f)"},
+    ("W", 91, 92): {"*": "idle's facts: ZF clear at 90-91 (the `Arc` count's `lock dec` at 89 leaves it ≥ 1: the "
+                         "count is ≥ 2 from the `lock inc` at 83, `CntFact`), so `drop_slow` (92-93) is at no phase"},
     ("D", 10, 105): {"*": "take's facts: the job pointer `p+512` is not null (read-only, `RoAg`)"},
     ("D", 16, 110): {"*": "`TOPOLOGY`'s `Once` word reads complete (read-only, `RoAg`)"},
     ("D", 27, 113): {"*": "`TOPOLOGY`'s count is not 0 (read-only, `RoAg`)"},

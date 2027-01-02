@@ -358,7 +358,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv e he x hn tb' (htS ▸ hne))
     (htS ▸ hcls.td _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv)
     (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (by rw [hphi]; simp) hn hne)
-    (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hsm hmv)
+    (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smAgP hphi hsm (hcls.roAg hro) hmv)
   replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   have hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
     rw [sd_viewX hL (fun e he _ hne ↦ hnm e he x hne i hi hx) hsd, byte_view hL]
@@ -500,7 +500,8 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
   have hex : ∀ j < P.T, ∃ tj, S.thr j = some tj := fun j hj ↦ thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
-    (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm hli (htS ▸ hcls.smv _ _ _ _ _ _ _ (hpr.sm i hi t ht) hmv)
+    (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm hli
+    (htS ▸ hcls.smAg (hpr.sm i hi t ht) hmv fun hn ↦ hC.th _ _ _ _ _ _ _ hprog' (hln.resolve_left hn))
   replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   refine ⟨upd Hb i H', fl ∨ C.nul t.st l, ls, upd ms i l, ps, jc, ⟨fun j ↦ ?_,
     fun j hj ↦ by rw [hsd.1 j (by omega)]; exact hbT j hj, hph, fun j hj hnc ↦ ?_,

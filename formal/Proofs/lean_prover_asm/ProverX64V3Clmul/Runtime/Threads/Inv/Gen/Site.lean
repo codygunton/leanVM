@@ -261,8 +261,11 @@ section
 variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site)
 
 /-- **The memory `m` a thread whose pointer is `tb` reads agrees with its state `s` on its private bytes** (`Cls.sm`):
-and the state is the thread's (`Cls.th`): the moves the classification speaks of are from such a memory only. -/
-def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop := C.th tb s ∧ ∀ x, C.pv tb x → R.byte m x = C.sm s x
+and, at a phase, the state is the thread's (`Cls.th`): the moves the classification speaks of are from such a memory
+only. `th` is asked at a phase only: a state at no phase (a claim's, the library's) may move to any place (its target
+read from a byte no binding speaks of), so no state-only `th` that binds a frame is kept by every move. -/
+def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop :=
+  (C.ph s ≠ none → C.th tb s) ∧ ∀ x, C.pv tb x → R.byte m x = C.sm s x
 
 /-- **The memory `m` has the read-only values on the bytes `F`** (`Cls.rv`). -/
 def RoAg (F : (BitVec 64 → Option UInt8) → BitVec 64 → Prop) (m : M) : Prop :=
@@ -346,8 +349,9 @@ spawns; every move's entries name no other thread's private byte (`wr`), and no 
 its own (`td`). Each speaks only of the memories that agree with the state on its private bytes (`SmAg`: a step reads
 its own frame from its state) and have the read-only values on the read-only bytes of its phase (`RoAg`, `roOf`: a
 step reads the array's pointer, the job, the GOT from memory), and a move leaves its state's copy as the view it wrote
-there (`smv`). The read-only bytes are off the tracked, private, free workers' and shared words' bytes, `roF` among
-them, and an entry landing at once names none (`ro`, `nowRo`). -/
+there (`smv`), and a move at a phase that lands at a phase leaves a state of the same thread (`thv`; a claim's return to
+`take` is `Claims.th`'s). The read-only bytes are off the tracked, private, free workers' and shared words' bytes,
+`roF` among them, and an entry landing at once names none (`ro`, `nowRo`). -/
 structure Classified : Prop where
   ev : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
@@ -363,7 +367,10 @@ structure Classified : Prop where
   nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
   td : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
-  smv : ∀ tb g s m g' l es, SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) → SmAg R C tb (A.view m es) l
+  smv : ∀ tb g s m g' l es, SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
+    ∀ x, C.pv tb x → R.byte (A.view m es) x = C.sm l x
+  thv : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+    Moves A tb g (s, m) g' (l, es) → C.ph l ≠ none → C.th tb l
   ro : (∀ x, C.roF x → C.ro x) ∧
     ∀ x, C.ro x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
   nowRo : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.ro x
@@ -388,6 +395,20 @@ variable {A R C P} in
 theorem Classified.roAg (h : Classified A R C P) {p : Ph} {m : M} (hr : RoAg R C C.roA m) :
     RoAg R C (C.roOf p) m :=
   fun x hx ↦ hr x (h.roOf_ro p hx)
+
+variable {A R C P} in
+/-- **A move leaves `SmAg` of the view it wrote**, given the state after it is the thread's if at a phase. -/
+theorem Classified.smAg (h : Classified A R C P) {tb : BitVec 64} {g g' : G} {s l : L} {m : M} {es : List B}
+    (hsm : SmAg R C tb m s) (hmv : Moves A tb g (s, m) g' (l, es)) (hth : C.ph l ≠ none → C.th tb l) :
+    SmAg R C tb (A.view m es) l :=
+  ⟨hth, h.smv _ _ _ _ _ _ _ hsm hmv⟩
+
+variable {A R C P} in
+/-- **A move at a phase leaves `SmAg` of the view it wrote** (`smv`, `thv`). -/
+theorem Classified.smAgP (h : Classified A R C P) {tb : BitVec 64} {g g' : G} {s l : L} {m : M} {es : List B}
+    {p : Ph} (hp : C.ph s = some p) (hsm : SmAg R C tb m s) (hro : RoAg R C (C.roOf p) m)
+    (hmv : Moves A tb g (s, m) g' (l, es)) : SmAg R C tb (A.view m es) l :=
+  h.smAg hsm hmv (h.thv _ _ _ _ _ _ _ _ hp hsm hro hmv)
 
 /-- **A claim's step, as the invariant needs it** (claim `c`, the claimer's thread pointer `tb`, from `s`, the
 library's state `g` after it, to `l` with the entries `es`): its entries on the tracked bytes are on `c`'s output, no
@@ -525,6 +546,7 @@ structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec
   spawn : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → ∀ g d g' l m' o,
     ¬ A.spawn tb g (s, d) g' (l, m') o
   done : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = some .take → Keep C k s ∧ Post c m
+  th : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = some .take → C.th tb s
   noPh : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = none ∨ C.ph s = some .take
   wait : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → ∀ a v, A.wait s = some (a, v) →
     A.direct s ∧ (∃ j < P.ns, a = (P.sh j).fa ∧ (P.sh j).q v) ∧ (∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x) ∧

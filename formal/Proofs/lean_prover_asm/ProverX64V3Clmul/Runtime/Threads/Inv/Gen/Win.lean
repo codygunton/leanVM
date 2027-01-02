@@ -174,7 +174,7 @@ theorem privW_sd (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G
       simp only [Option.map_some, Option.some.injEq] at hli
       subst hli
       rw [htS]
-      have hs' := hcls.smv _ _ _ _ _ _ _ hsm hmv
+      have hs' := hcls.smAgP hp hsm hro hmv
       refine ⟨hs'.1, fun x hx ↦ ?_⟩
       rw [sd_viewX hL (fun e he hn hne ↦ hcls.nowPv _ _ e x _ (by rw [hp]; simp) hn hne hx) hsd, ← byte_view hL]
       exact hs'.2 x hx

@@ -142,10 +142,12 @@ def x64Own (L : PoolLayout) (tb q : BitVec 64) : Prop :=
 
 /-- **A thread's private bytes**, its thread pointer `tb`: the program's thread-locals, the `errno` word and the stack
 of the thread of `L` whose block pointer is `tb` (`ThreadsOwn`'s regions of one thread; `LayoutApart` keeps two
-threads' apart). -/
+threads' apart), and a worker's `Thread`'s two `Arc` counts (the first 16 bytes of its record): inside the window no
+other thread touches them (thread 0 made the `Thread` before `S0`, unparks it through a reference to the parker word
+at `+40`, and drops its handle only at the pool's teardown; `Inv/LOADS.md`). -/
 def x64Pv (L : PoolLayout) (tb q : BitVec 64) : Prop :=
   ∃ i < L.T, L.tb i = tb ∧ (InRange (L.tls i).1 (L.tls i).2 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q ∨
-    InRange (L.stack i).1 (L.stack i).2 q)
+    InRange (L.stack i).1 (L.stack i).2 q ∨ 0 < i ∧ InRange (L.record i) 16 q)
 
 /-- **No byte a free worker may write is thread 0's** (`Mine` leaves out the idle pool's bytes and the statics). -/
 theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVec 64} (h : x64Own L tb q) :

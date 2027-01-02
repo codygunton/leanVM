@@ -166,10 +166,15 @@ def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   covers the opening's stores with its own `KeepMine` (workers idle until the entry word lands; the plan owner's U2,
   second option);
 - `live`: in a fair run thread 0 reaches `out` or a thread ends the process (`Gen.live_out`, from `X64Inst.dec` and
-  `X64Inst.sleep`, progress at the invariant's states, and `Run.Fair`). -/
+  `X64Inst.sleep`, progress at the invariant's states, and `Run.Fair`);
+- `passNoExit` (`ThreadsPassNoExit`): before thread 0's first arrival at `out`, no thread stands at an address of
+  `B`, the addresses `Window` assumes off the placed code the run steps in (`PassOff`: the workers' loop, the site's
+  code with thread 0's dispatch, `drain`, the claims' code, the library). So the run from the opening to `out` steps
+  only in that code. Lane B's `SetupsPass.drain` takes it through the seam's bridge theorem (S3): the masked host
+  masks every thread's steps. -/
 structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
-    (d : SiteData (G := G)) (r : Run (arch lib Call Spawn)) : Prop where
+    (d : SiteData (G := G)) (B : Int64 → Prop) (r : Run (arch lib Call Spawn)) : Prop where
   safe : ∀ S, ReachPre (arch lib Call Spawn) (fun l ↦ EndStop lib l ∨ PanicStop lib l ∨ l.pc = out) S0 S →
     ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
       (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st ∨ t.st.pc = out
@@ -193,16 +198,30 @@ structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
       IdleAt L d.σ d.tbs d.off d.lines ((r.s k).view (arch lib Call Spawn) 0)
   live : r.Fair → ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) ∨
     ∃ i t, (r.s n).thr i = some t ∧ EndStop lib t.st
+  passNoExit : ∀ k i t, NotOut lib Call Spawn r out 0 k → (r.s k).thr i = some t → ¬ B t.st.pc
+
+/-- **The addresses `B` are off the placed code the run from the opening to `out` steps in**: the workers' loop,
+the site's code (thread 0's dispatch), `drain`, the library, and every state of a claim's confined run (as
+`SitePrem`'s `avoid*` fields for thread 0's `A`). -/
+structure PassOff (rt : Runtime) (L : PoolLayout) (d : SiteData (G := G)) (B : Int64 → Prop) : Prop where
+  loop : ∀ i, i < Closure0Closure1Closure12.code.length → ¬ B (Host.addrOf (d.k + i))
+  site : ∀ i, i < d.P.code.length → ¬ B (Host.addrOf (d.kS + i))
+  drain : ∀ i, i < ParallelDrain.code.length → ¬ B (Host.addrOf (d.kD + i))
+  libr : ∀ pc, lib pc → ¬ B pc
+  claims : ∀ cell, (∀ q, InRange cell 8 q → ¬ d.J q ∧ ¬ d.R q) → ∀ c, ClaimOf L.T d.job.tasks c →
+    ∀ m (tr : List MachineState), ClaimTrace lib rt d.S (d.tbs c.worker) d.job cell d.JInv d.J c m tr →
+      ∀ s ∈ tr, ¬ B s.pc
 
 /-- **WINDOW** (stated, not proved: the invariant's theorem): for every site meeting `SitePrem`, under `DrainEnds`'
-own four hypotheses, every run from its `S0` meets `WinConcl`. -/
+own four hypotheses, every run from its `S0` meets `WinConcl`, for every `B` off the code the run steps in. -/
 def Window : Prop :=
   ∀ (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64) (I : MachineState → Prop)
-    (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) (d : SiteData (G := G)),
+    (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) (d : SiteData (G := G))
+    (B : Int64 → Prop),
     SitePrem lib Call Spawn rt L S0 out I Post H A d →
     ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
-    SpawnOk Call Spawn rt L →
-    ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → WinConcl lib Call Spawn rt L S0 out I Post H A d r
+    SpawnOk Call Spawn rt L → PassOff lib rt L d B →
+    ∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → WinConcl lib Call Spawn rt L S0 out I Post H A d B r
 
 /-! ## BETWEEN: thread 0's stretch keeps the discipline, one moment at a time -/
 

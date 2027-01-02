@@ -368,6 +368,34 @@ x86 side:
      at W 173; its callee's phase is `O`'s, read at the return place), `own` at 75/102, `rqOff`/`nowRo` on x86 (item
      3; W touches no slot +0..15 but at the start: LOADS.md), the claims' rely over `ro`, then the start ghost (item
      2, limit 700).
+4j. **PoolInv15.** Three fields FOUND FALSE (Main told, approved), fixed:
+   - **F1 (Gen): `Classified.smv`'s `th` part** (th kept by EVERY move from EVERY state) cannot hold for any `th` that
+     binds a frame: `Priv.sm` asked `th` at every thread's state, claims included, and a claim's move whose target
+     comes from a byte no binding speaks of (an indirect call after a load from the job or the heap, a library call's
+     end: `Call` is arbitrary) may land at a loop place with any RSP. Fix: `SmAg` asks `th` only at a phase
+     (`C.ph s ≠ none → C.th tb s`); `smv` gives the agreement only (`smv_x64`, no premise); `th` at a phase landing
+     comes from the new one-step field `Classified.thv` (a move at a phase), `Claims.th` (a claim's state at `take`;
+     `claimsB_of`'s new `hthT`), the start ghost (item 4: `thv` at `.start` with `ev` there) and `inv_start`.
+     `Classified.smAg`, `smAgP` package them (Keep, Frame, Win).
+   - **F2 (x86 C): the park path's remembered generation.** W 148 `lea r13,[r12+40]` puts the parker word in R13
+     until 90 reads the generation back from `[rsp+64]`: `loopRem` = R13 there made `ev` false at 148. Fix: the frame
+     word `[rsp+64]` (`frRem`) at 88-90 and 147-179; where R13 is the remembered generation from 57 on, the place
+     fact `FrR` (R13 = `[rsp+64]`).
+   - **F3/F4 (x86 C and instance): the park path's facts.** `ev` was false at W 83/86/89/148-160 (writes through
+     R12/R13 from `CURRENT`, only known > 2), at 89 (the count's `lock dec` could reach the call of `drop_slow` at
+     92-93, no arm to none) and at 173 (the `syscall` is constrained only under `FutexWaitPre`). Fix: `x64Pv` gains a
+     worker's `Arc` counts `[record i, +16)` (no other thread touches them: `LOADS.md`); `LoopTh` asks `0 < i`;
+     `LoopOk` adds RBX/RBP the GOT's `syscall`/`__errno_location`, the frame mapped, `CURRENT = recOf + 16`;
+     `CntFact` (count in `[1, 2^62)`, `[2, 2^62]` between the `lock inc` at 83 and the `lock dec` at 89); `PlaceFact`
+     per tag (`idleC`, `idleC2`, `idleH`, `park k` with `ParkFact`'s stages up to `FutexWaitPre`, `idleZ`/`idleRZ`:
+     ZF clear after 89); 92-93 at no phase (`EDGES.md`: W 91→92 ruled out). `phOf`, `facts_of_loopPh`, `loopPh_of`
+     read the table. OWED by the start ghost at a worker's first loop entry: `CURRENT = record i + 16`, count ≥ 1
+     (the start's `CURRENT` reference), RBX/RBP, the frame (4f); by `Claims.th` at `take`: drain's frame and the
+     count (O's `th` at drain carries the caller's loop facts).
+   - **`ThreadsPassNoExit` (`WinConcl.passNoExit`, plan owner via Main):** before thread 0's first arrival at `out`
+     no thread stands at an address of `B`, `Window` assuming `PassOff` (B off W, the site's code, `drain`, the
+     claims' traces, the library). OWED: `window_of` takes it as `hpass`.
+   - `ev_load63`, `ev_join201` re-proved on the new table (`loopOk_of`, `cntIn_of`, `frR_of`, `recOf_of`).
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -386,7 +414,10 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.T, words | owed by: the concrete `Gen.Site` from the layout |
 | X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
 | X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5; `ClassifyLoop.ev_load63` on `x64Cls`; the closed list of phase changes: `EDGES.md`) |
-| X64Inst.cls.smv | proved from `th` kept by every move (`smv_x64`'s `hth`, owed) |
+| X64Inst.cls.smv | proved (`smv_x64`: the agreement only, F1) |
+| X64Inst.cls.thv | owed: per phase move (`LoopTh` kept at the loop; O's `th` at `drain`, the dispatch, library states) |
+| WinConcl.passNoExit (`ThreadsPassNoExit`) | owed (`window_of`'s `hpass`): the window's steps by phase, the claims' traces |
+| `claimsB_of`'s `hthT` (`Claims.th`) | owed: the claim's `take` state carries O's `th` (drain's frame, the loop's facts) |
 | the concrete C | `Inv/Cls.lean` at the loop; `O` (drain, dispatch, start outside the loop, claims) owed |
 | X64Inst.out, freeSafe, sleep; WinInst.dec (Dec and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
 | WinInst.claims | reduced: `ClaimRun.claimsB_of` (proved, over ClaimGo's segments, with the flag: `ProgF`) from its one-step hypotheses; the call cases: `ClaimCallStep` (tls, malloc, calloc, memalign, dtor moves; free, realloc owed; Open 4b) |
@@ -411,6 +442,9 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 12,309 lines (after F1-F4 and `ThreadsPassNoExit`); `EDGES.md` 0 edges without an arm, `LOADS.md` 0 loads in
+no class.
 
 `Inv/`: 12,099 lines (after the two arms, `Cls.th`, `Cls.lean`, `ev_load63`, `ev_join201`); `EDGES.md`: 0 edges
 without an arm.

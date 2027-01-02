@@ -18,8 +18,9 @@ business, `Inv/LOADS.md`). The rows marked "start ghost" are item 2's; the other
 | W | 51 | W 52 | next | start→gated | start→gated (load of the generation) |
 | W | 63 | W 64 | next | idle→gated | idle→gated (load of the generation) |
 | W | 71 | W 214 | taken | idle→none | infeasible: idle's facts: `[rsp+8]` (private, `Cls.sm`) < the array's length (read-only, `RoAg`) |
-| W | 82 | W 107 | taken | idle→none | infeasible: idle's facts: `CURRENT` > 2 in its TLS (private; the start slot sets it, HANDOFF 4f) |
+| W | 82 | W 107 | taken | idle→none | infeasible: idle's facts: `CURRENT` = the worker's record + 16, above 2 (private; `LoopOk`, the start ghost sets it, HANDOFF 4f) |
 | W | 84 | W 282 | taken | idle→start | infeasible: idle's facts: R15 = `rsp + 32` (set at 47, not written after) |
+| W | 91 | W 92 | fall | idle→none | infeasible: idle's facts: ZF clear at 90-91 (the `Arc` count's `lock dec` at 89 leaves it ≥ 1: the count is ≥ 2 from the `lock inc` at 83, `CntFact`), so `drop_slow` (92-93) is at no phase |
 | W | 97 | W 218 | taken | idle→none | infeasible: idle's facts: `[rsp+8]` (private, `Cls.sm`) < the array's length (read-only, `RoAg`) |
 | W | 103 | W 104 | next | idle→gated | idle→gated (load of the generation) |
 | W | 191 | W 192 | next | idle→gated | idle→gated (load of the generation) |

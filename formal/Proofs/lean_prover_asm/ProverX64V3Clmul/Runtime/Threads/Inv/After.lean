@@ -52,7 +52,14 @@ theorem pv_worker {L : PoolLayout} (hinj : ∀ a b, a < L.T → b < L.T → L.tb
     (h1 : 1 ≤ i) (hi : i < L.T) {x : BitVec 64} (hx : x64Pv L (L.tb i) x) : WorkerW L x ∧ IdleW L x := by
   obtain ⟨i', hi', he, hr⟩ := hx
   obtain rfl := hinj i' i hi' hi he
-  exact ⟨.inr (.inr ⟨i', by omega, hi', .inr hr⟩), .inl (.inr (.inr (.inr ⟨i', by omega, hi', .inr hr⟩)))⟩
+  have hr' : InRange (L.record i') threadBytes x ∨ InRange (L.tls i').1 (L.tls i').2 x ∨
+      InRange ((L.tb i') + L.errnoOff) 4 x ∨ InRange (L.stack i').1 (L.stack i').2 x := by
+    rcases hr with hr | hr | hr | ⟨-, hr⟩
+    · exact .inr (.inl hr)
+    · exact .inr (.inr (.inl hr))
+    · exact .inr (.inr (.inr hr))
+    · exact .inl (by unfold InRange at hr ⊢; unfold threadBytes; omega)
+  exact ⟨.inr (.inr ⟨i', by omega, hi', hr'⟩), .inl (.inr (.inr (.inr ⟨i', by omega, hi', hr'⟩)))⟩
 
 /-- **Memory keeps a byte that thread 0's view keeps** when thread 0's buffer names it neither before nor after. -/
 theorem mem_keep (hL : Gen.Laws A x64Rd) {S S' : Sys MachineState DataMem Ent G} {x : BitVec 64}
@@ -772,10 +779,13 @@ theorem win_keepRo : ∀ n, NotOut lib Call Spawn r out 0 n → (∃ t, (r.s n).
 
 /-- **WINDOW's conclusion from the invariant**: for a site whose data reads the threads by `C` and the site by `P`,
 with the x86 instance's facts (`X64Inst`, `WinInst`), `DrainEnds`' `ThreadsAt` and `SpawnOk`, every run from `S0`
-meets `WinConcl`. -/
-theorem window_of {d : SiteData (G := G)} {H : List (BitVec 64 × Nat)} (hd : d.cls = C) (hs : d.site = P)
-    (hT : 0 < P.T) (hId : IdleInst lib Call Spawn L C P S0 Prog PostC Lg (IdleAt L d.σ d.tbs d.off d.lines)) :
-    WinConcl lib Call Spawn rt L S0 out I Post H As d r := by
+meets `WinConcl`. `ThreadsPassNoExit` (`hpass`) is OWED: the window's steps by phase and the claims' traces give it
+when they are proved. -/
+theorem window_of {d : SiteData (G := G)} {H : List (BitVec 64 × Nat)} {B : Int64 → Prop} (hd : d.cls = C)
+    (hs : d.site = P) (hT : 0 < P.T)
+    (hId : IdleInst lib Call Spawn L C P S0 Prog PostC Lg (IdleAt L d.σ d.tbs d.off d.lines))
+    (hpass : ∀ k i t, NotOut lib Call Spawn r out 0 k → (r.s k).thr i = some t → ¬ B t.st.pc) :
+    WinConcl lib Call Spawn rt L S0 out I Post H As d B r := by
   subst hd hs
   exact { safe := fun _ hS _ _ ht hr hb ↦ win_safe hX hW hS ht hr hb
           upto := fun i j hn _ ↦ win_upto hX hW h0 i j hn
@@ -785,7 +795,8 @@ theorem window_of {d : SiteData (G := G)} {H : List (BitVec 64 × Nat)} (hd : d.
           after := fun n hn hat k hnk hD ho hns ↦
             let h := win_after hX hW hTA hSO h0 H n hn hat k hnk hD ho hns
             ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, win_idleAft hX hW hTA hSO h0 hId hn hat hnk hD⟩
-          live := fun hf ↦ win_live hX hW h0 hT hf }
+          live := fun hf ↦ win_live hX hW h0 hT hf
+          passNoExit := hpass }
 
 end
 

@@ -207,7 +207,9 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
       Eventually (StepA lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg)
         (Qc c tb k short bs) s → Qc c tb k short bs s)
     (hpost : ∀ c tb k short bs l s d, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ d s →
-      Qc c tb k short bs s → Gen.Keep C k l ∧ Post c d) (hso : Gen.ShOk x64Rd C P) :
+      Qc c tb k short bs s → Gen.Keep C k l ∧ Post c d)
+    (hthT : ∀ c tb k short bs l s d, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ d s →
+      Qc c tb k short bs s → C.th tb l) (hso : Gen.ShOk x64Rd C P) :
     Gen.Claims A x64Rd C P V (ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P) Post Lg Call.own where
   frame _ _ _ _ _ _ _ _ h hx hp hH hs :=
     ⟨progS_frame htr hrel h.1 hx hp hH hs, fun hn ↦ progS_frame htr hrel (h.2 hn) hx hp hH hs⟩
@@ -258,6 +260,9 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
   done c tb k s m _ _ h hs :=
     let ⟨bs, _, _, s', hat, hev⟩ := h.1
     hpost c tb k True bs s s' m hs hat (hend c tb k True bs s m s' hs hat hev)
+  th c tb k s m _ _ h hs :=
+    let ⟨bs, _, _, s', hat, hev⟩ := h.1
+    hthT c tb k True bs s s' m hs hat (hend c tb k True bs s m s' hs hat hev)
   noPh c tb k s m _ _ h := let ⟨bs, _, _, hprog⟩ := h.1; hph c tb k True bs s m hprog
   wait c tb k s m H _ h hs a v hw :=
     let ⟨bs, _, hg, hprog⟩ := h.1
