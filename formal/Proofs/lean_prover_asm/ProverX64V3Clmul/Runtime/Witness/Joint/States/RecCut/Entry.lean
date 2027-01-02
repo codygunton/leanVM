@@ -6,6 +6,7 @@ import ProverAsm.Model.Whir.StackOpen.Table
 import ProverAsm.Model.Whir.StackOpen.Weight
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Heavy
+import ProverAsm.Whir.Rec.OpenFirst.Packet
 
 /-!
 # A state at the entry of the recursive prover whose tree is cut, with two threads
@@ -450,6 +451,7 @@ theorem rec_entry_cut {rt : Runtime} (H : Grown G C σ d blocks) (hd : ∀ e ∈
   few := ⟨(by decide : 0 < 2 ^ 50), by show x.proof.length < _; rw [x.proof_len]; decide, by unfold FewThreads; decide⟩
   takenApart := by rw [taken_eq hd]; decide +kernel
   backing := backing_cut hd
+  dataMap := ProverAsm.Whir.Rec.OpenFirst.data_mapped (data_at hd) ((wordW hd (a := aData) (n := 0) (by decide +kernel)).trans_ne (by decide))
 
 /-- **`RecImage` holds at this state.** -/
 theorem rec_image_cut (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0xF0000) : RecImage S σ 2 pE wE (tbE 0) cellW (scW C) (ra x) (mR d) := by

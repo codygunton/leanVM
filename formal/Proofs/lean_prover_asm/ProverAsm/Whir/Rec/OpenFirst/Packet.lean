@@ -126,6 +126,10 @@ theorem data_words (h : ProverDataAt d p b logN ρ msg) {o : Nat} (h8 : o % 8 = 
   · exact ⟨_, t32⟩
   · exact ⟨_, hrw⟩
 
+/-- **The `ProverData` is data memory** where its codeword keeps a buffer. -/
+theorem data_mapped (h : ProverDataAt d p b logN ρ msg) (h2 : wordOf d p 8 ≠ 2) : Mapped d p proverDataBytes :=
+  mapped_words (n := 21) fun _ hk ↦ data_words h (by omega) (by omega) fun _ ↦ h2
+
 end
 
 section
