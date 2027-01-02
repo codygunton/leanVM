@@ -328,7 +328,7 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
   · obtain ⟨rfl, rfl⟩ := ntt_buffers hN
     rw [hl] at hq
     exact inputs_off htab hq
-  · rw [hl] at hq
+  · rw [‹@instLabelsOfHost H = labels›] at hq
     exact arena_none hf (mapped_inRange (hpre.2.2.1.2.2.2.2.1.1 l hl).1.1 hq)
   · exact apart (regionsApart_of ownLay [vtR] (by decide +kernel)) (jM_in hx) (inRegions_head hq)
   · exact apart (regionsApart_of [vtR] [itR] (by decide +kernel)) (inRegions_head hq) (inRegions_head (by
