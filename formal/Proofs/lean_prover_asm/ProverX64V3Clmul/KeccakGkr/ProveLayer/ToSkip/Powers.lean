@@ -284,7 +284,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.AtL.quiet (he : LEntry c) (
   have R : LRun c lines bl sp' pf' pv σc st'.data := H.run.write he (by rw [hm]; exact fun _ h ↦ h) (Wk := fun _ ↦ False) (fun _ _ ↦ by rw [hm]) fun _ h ↦ h.elim
   have L := (R.lst he (r := 16) (hr.trans H.rsp) (hdf.trans H.df)).sub (X' := KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ by rw [hm]; exact hq.1
   exact ⟨⟨⟨hr.trans H.rsp, hb.trans H.rbp, hdf.trans H.df, by rw [hm]; exact H.saved, R⟩, hpc⟩, hrs,
-    ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, fun q hq ↦ ⟨by rw [hm], (L.keep q hq).2⟩, L.low, fun _ _ _ ↦ by rw [hm], .of_sameOutside (R := fun _ ↦ False) (fun _ _ ↦ by rw [hm]) fun _ h ↦ False.elim h⟩⟩
+    ⟨L.fr, L.off, L.rsp, L.df, hb, L.stk, L.rt, fun q hq ↦ ⟨by rw [hm], (L.keep q hq).2⟩, L.low, fun _ _ _ ↦ by rw [hm], .of_sameOutside (R := fun _ ↦ False) (fun _ _ ↦ by rw [hm]) fun _ h ↦ False.elim h⟩⟩
 
 /-- A word that a walk wrote in the region `r`. -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Went.hw {env : Env} {T : To} (W : Went k c lines bl sp' pf' pv σc env T st st') {r o sz : Nat} {b : BitVec 64} {v : Sym} {x : BitVec 64} (h : (r, o, v) ∈ T.words) (hb : env.regions[r]? = some (b, sz))

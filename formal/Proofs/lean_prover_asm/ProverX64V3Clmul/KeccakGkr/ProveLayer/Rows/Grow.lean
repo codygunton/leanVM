@@ -91,7 +91,7 @@ theorem LRun.grow {sym : Label} {size align : Nat} (hg : GrowOneAbortFor sym siz
     have hla := h.frame.2.2.1
     have hkp : ∀ x ∈ keep, x ∈ σ'.live := fun x hx ↦ (hlv' x).mpr (.inr ((List.mem_erase_of_ne fun e ↦ hnk (by rw [← e]; exact hx)).mpr (h.blocks x (hkeep.subset hx)).1))
     have first : ∀ {x : Region}, x ∈ σc.live → InRange x.1 x.2 x.1 := fun hx ↦ ProverX64V3Clmul.KeccakGkr.SlotWeights.inRange_first (hla.2.2 _ hx).2.2.2.2.1
-    have hA := h.after (bl' := (h'.ptr, size * h'.cap.toNat) :: keep) (D := fun _ ↦ False) (dr := [(0, 16), (o, o + 16)]) he hr hdf hSi hF h2 hdf' (List.mem_cons_self ..)
+    have hA := h.after (bl' := (h'.ptr, size * h'.cap.toNat) :: keep) (D := fun _ ↦ False) (dr := [(0, 16), (o, o + 16)]) he hr hdf hSi hF h2 hdf' (hsv.1 .rbp rfl) (List.mem_cons_self ..)
       (fun q hq ↦ hq.imp_right fun hq ↦ .inl ?_) (fun _ hq ↦ hq.elim) (fun q ⟨x, hx, hq⟩ ↦ ⟨x, by rw [List.mem_singleton.mp hx]; exact hb, hq⟩) (fun x hx ↦ ?_) (fun x hx ↦ ?_)
       (fun x hx ↦ ?_) (List.pairwise_cons.mpr ⟨fun x hx ↦ ?_, h.blApart.sublist hkeep⟩)
     · exact cont st' σ' h' h1 (fun r hr' ↦ hpost.1.1 r hr') hA.1 hA.2 hraw' hcap hbytes

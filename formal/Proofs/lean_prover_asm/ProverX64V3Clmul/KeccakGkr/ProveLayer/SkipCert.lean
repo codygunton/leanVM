@@ -25,7 +25,7 @@ sym_walk ksOpen := run code jumpTargets (skipCuts [2599]) 2570 (lockS 74480)
 theorem skipOpen [Kraken.Labels] : run code jumpTargets (skipCuts [2599]) skipH.pool (lockS 74480) = some (leavesOf (run code jumpTargets (skipCuts [2599]) 2570 (lockS 74480))) :=
   ksOpen.trans (by rw [ksOpen]; rfl)
 
-theorem skipOpen_ok : leavesOk (fun lf ↦ lockCore skipK skipRs .r13 2599 lf && (openRest lf && [Reg64.r12].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
+theorem skipOpen_ok : leavesOk (fun lf ↦ lockCore skipK skipRs .r13 2599 lf && (openRest lf && [Reg64.r12, .rbp].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
     (leavesOf (run code jumpTargets (skipCuts [2599]) 2570 (lockS 74480))) = true := by
   rw [ksOpen]; heavy_decide
 
@@ -35,7 +35,7 @@ theorem skipOpen_ok : leavesOk (fun lf ↦ lockCore skipK skipRs .r13 2599 lf &&
   opn := 2599
   fuel := 60
   pR := .r13
-  keep := [.r12]
+  keep := [.r12, .rbp]
   len := 20
   over := 19
 

@@ -95,7 +95,7 @@ theorem AtCall.pure {R : MachineState → Prop} {Si : Nat} (hSi : Fits c Si) (he
       | none => exact absurd (.inr (by rw [hx]; rfl)) (ok q h).1
       | some _ => rfl
     · exact hq.elim (fun h ↦ hpre.2.2.2.2.2 l hl i hi (scratch_ret h)) fun h ↦ (ok _ h).2.2 l hl i hi rfl
-  obtain ⟨R1, L1⟩ := H.run.after he H.rsp H.df hSi (dr := [(0, 16)]) (D := D) hF h2 h5 (List.mem_cons_self ..) (fun q hq ↦ hq.imp_right .inr) hD (fun _ h ↦ h.elim) (fun b hb ↦ .inl hb) (fun b hb ↦ .inl hb)
+  obtain ⟨R1, L1⟩ := H.run.after he H.rsp H.df hSi (dr := [(0, 16)]) (D := D) hF h2 h5 (h3.1 .rbp rfl) (List.mem_cons_self ..) (fun q hq ↦ hq.imp_right .inr) hD (fun _ h ↦ h.elim) (fun b hb ↦ .inl hb) (fun b hb ↦ .inl hb)
     (bl' := bl) (fun b hb ↦ ⟨(H.run.blocks b hb).1, .inl hb⟩) H.run.blApart
   exact cont st' (H.back he h1 h3.1 L1 (fun q hq ↦ hq.elim False.elim fun h ↦ ours_stk he H.run (hD q h)) R1) ⟨h3.1, L1⟩ h6 (h0.trans hre)
 

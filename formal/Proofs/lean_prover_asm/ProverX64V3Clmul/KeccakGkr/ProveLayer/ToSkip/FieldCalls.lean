@@ -162,7 +162,7 @@ theorem LRun.square (hsq : ESquareSpec Si) (hSi : Fits c Si) (he : LEntry c) (h 
       h.frameTables he hr hdf hSi ho.1 (by decide) ho.2 square_image (by decide)⟩
   refine Eventually.bind ((hsq x).apply hpc hpre) fun st' ⟨h1, h2, hsv, hv, hs, hdf'⟩ ↦ ?_
   rw [hdi] at hv hs
-  obtain ⟨a1, a2⟩ := h.wrote he hr hdf hSi ho.2 hsv.2 hs h2 (hdf'.trans hdf)
+  obtain ⟨a1, a2⟩ := h.wrote he hr hdf hSi ho.2 hsv.2 hs h2 (hdf'.trans hdf) (hsv.1 .rbp rfl)
   exact cont st' h1 (fun r hr ↦ hsv.1 r hr) a1 a2 (.of_bytes (by have := hv.2; rwa [List.flatMap_singleton] at this))
 
 /-- **A call of `<E as Mul>::mul`** of the element at the frame's offset `p` and the element `y` at `b`, a constant, its result at `o`. -/
@@ -182,7 +182,7 @@ theorem LRun.mul (hmul : EMulSpec Si) (hSi : Fits c Si) (he : LEntry c) (h : LRu
       fo.1, fo.2, fp.2, hy.noWrap, h.stackApart he hr hdf hSi hy.noWrap (by decide) fun q hq hs ↦ (hy.off q hq).1 (he.stk_ret (scratchRet_stk he.frameOk.1 hr (he.fits hSi) hs))⟩
   refine Eventually.bind ((hmul x y).apply hpc hpre) fun st' ⟨h1, h2, hsv, hv, hs, hdf'⟩ ↦ ?_
   rw [hdi] at hv hs
-  obtain ⟨a1, a2⟩ := h.wrote he hr hdf hSi ho.2 hsv.2 hs h2 (hdf'.trans hdf)
+  obtain ⟨a1, a2⟩ := h.wrote he hr hdf hSi ho.2 hsv.2 hs h2 (hdf'.trans hdf) (hsv.1 .rbp rfl)
   exact cont st' h1 (fun r hr ↦ hsv.1 r hr) a1 a2 (.of_bytes (by have := hv.2; rwa [List.flatMap_singleton] at this))
 
 /-- **A call of `mu_at`** on the element at the frame's offset `p`, its 16 weights at `o`. Its other end is a failed allocation. -/
@@ -239,7 +239,7 @@ theorem LRun.muAt (hmu : MuAtAt c.rt Si) (hSi : Fits c (Si + muFrame + powersFra
   swap
   · exact .done _ (hab st' h' hre)
   rw [hdi] at hv hF
-  obtain ⟨a1, a2⟩ := h.after (bl' := bl) (D := fun _ ↦ False) he hr hdf hSi (Skip.Frame.of_base hF hhk) h2 hdf' (dr := [(0, 16), (o, o + 384)]) (List.mem_cons_self ..)
+  obtain ⟨a1, a2⟩ := h.after (bl' := bl) (D := fun _ ↦ False) he hr hdf hSi (Skip.Frame.of_base hF hhk) h2 hdf' (hsv.1 .rbp rfl) (dr := [(0, 16), (o, o + 384)]) (List.mem_cons_self ..)
     (fun q hq ↦ hq.imp_right fun hq ↦ .inl <| by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, add_add_ofNat _ _ _⟩) (fun _ hq ↦ hq.elim)

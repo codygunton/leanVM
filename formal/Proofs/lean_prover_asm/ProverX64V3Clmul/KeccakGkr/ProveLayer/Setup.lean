@@ -97,12 +97,12 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
       wroteAt 0 49888 8 (.ptr 0 1104) lf.S.mem && wroteAt 0 49896 8 (.ptr 0 2448) lf.S.mem &&
       wroteAt 0 1264 8 (.load 0 360 8) lf.S.mem && wroteAt 0 1272 8 (.reg .r13) lf.S.mem &&
       wroteAt 0 3024 8 (.ptr 0 1264) lf.S.mem && wroteAt 0 3040 8 (.reg .r14) lf.S.mem &&
-      keepsBy 0 74480 [(1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)] lf.S.mem)
+      keepsBy 0 74480 [(1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)] lf.S.mem && keepR [.rbp] lf.S)
 
 @[expose] def okSB (lf : Leaf) : Bool :=
   decide (lf.stop = .call hErr 2473) && decide ((fitC, false) ∈ lf.conds) ||
     (decide (lf.stop = .at 2474) && decide ((fitC, true) ∈ lf.conds) && writesIn [0] lf.S &&
-      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx] lf.S && decide (lf.S.reg .r12 = some thrS) &&
+      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .rbx] lf.S && decide (lf.S.reg .r12 = some thrS) &&
       decide (lf.S.reg .r14 = some (.load 1 0 8)) && decide (lf.S.reg .r15 = some (.load 1 8 8)) &&
       decide (lf.S.reg .rdx = some bytS) && wroteAt 0 176 8 bytS lf.S.mem &&
       keepsBy 0 74480 [(176, 184)] lf.S.mem)
@@ -110,7 +110,7 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 @[expose] def okSC (lf : Leaf) : Bool :=
   decide ((zC .rdx, true) ∈ lf.conds) && decide (lf.stop = .at 2498) ||
     (decide (lf.stop = .call "posix_memalign" 2482) && writesIn [0] lf.S &&
-      decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR [.rbx, .r12, .r14, .r15, .rdx] lf.S &&
+      decide (lf.S.reg .rsp = some (.ptr 0 8)) && keepR [.rbp, .rbx, .r12, .r14, .r15, .rdx] lf.S &&
       decide (lf.S.reg .rdi = some (.ptr 0 11472)) && decide (lf.S.reg .rsi = some (.lit 128)) &&
       keepsBy 0 74480 [(8, 16), (11472, 11480)] lf.S.mem && decide (lf.S.reg .r13 = some (.lit 128)))
 
@@ -118,7 +118,7 @@ abbrev hErr : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
   decide (lf.stop = .call hErr 2473) && decide (lf.S.reg .rdi = some (.reg .r13)) &&
       (decide ((paC, true) ∈ lf.conds) || decide ((paC, false) ∈ lf.conds) && decide ((nullC, true) ∈ lf.conds)) ||
     (decide (lf.stop = .at 2498) && decide ((paC, false) ∈ lf.conds) && writesIn [0] lf.S &&
-      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx, .r12, .r14, .r15] lf.S &&
+      decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .rbx, .r12, .r14, .r15] lf.S &&
       wroteAt 0 112 8 (.reg .r12) lf.S.mem && wroteAt 0 208 8 (.load 0 11472 8) lf.S.mem &&
       keepsBy 0 74480 [(112, 120), (208, 216)] lf.S.mem)
 
@@ -255,7 +255,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
         rcases this with h | h | h
         · exact .inl h
         · exact .inr (.inl (by omega))
-        · exact .inr (.inr h)) (by simp) (fun _ h ↦ h) (r' := 8) hsp
+        · exact .inr (.inr h)) (by simp) (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr)
   have hdi1 : reg st1.data .rdi = c.base + BitVec.ofNat 64 11472 := (hm1.regs .rdi _ hdi).trans
     (congrArg (c.base + ·) (show BitVec.ofInt 64 11472 = BitVec.ofNat 64 11472 by decide))
   have hsi1 : reg st1.data .rsi = 128#64 := hm1.regs .rsi _ hsi
@@ -276,7 +276,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
     exact ⟨(L1.frameAt (by omega)).2, L1.offScratch hSi (by omega) (by omega)⟩
   · rw [hdi1]; exact L1.gotFrame (by decide)
   have L2 : LSt c 16 X [(0, 16), (11472, 11480)] st.data σ' st2.data :=
-    L1.call hSi (D := fun _ ↦ False) hF hrsp2 hdf2 (fun q hq ↦ by
+    L1.call hSi (D := fun _ ↦ False) hF hrsp2 hdf2 (hsv.1 .rbp rfl) (fun q hq ↦ by
       rcases hq with hq | hq
       · exact .inl hq
       · rw [hdi1] at hq
@@ -285,7 +285,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
       (fun _ h ↦ h.elim) fun _ h ↦ h.elim
   have kr2 : ∀ r ∈ [Reg64.rbx, .r12, .r14, .r15], reg st2.data r = reg st.data r := fun r hr ↦
     (hsv.1 r ((by decide : ∀ r ∈ [Reg64.rbx, .r12, .r14, .r15], calleeSaved r = true) r hr)).trans
-      (kr1 r (List.mem_append_left [Reg64.rdx] hr))
+      (kr1 r (List.mem_cons_of_mem _ (List.mem_append_left [Reg64.rdx] hr)))
   have hm2 : Match (LEnv st2.data c [] [] (Host.addrOf (k + 2473)).toBitVec) suD st2.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨L2.rsp, trivial⟩ trivial trivial trivial
   obtain ⟨lv, hw, hall⟩ := okSD_run
@@ -327,10 +327,10 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   · exact absurd hz hne
   rw [hdx1] at hH hlive
   have L3 : LSt c 16 X [(0, 16), (11472, 11480), (112, 120), (208, 216)] st.data σ' st3.data :=
-    L2.walk hm3 hwf2 rfl rfl rfl hwi3 hko3 (by simp) (by simp) (r' := 16) hsp3
+    L2.walk hm3 hwf2 rfl rfl rfl hwi3 hko3 (by simp) (by simp) (r' := 16) hsp3 (keepR_rbp hkr3)
   have kr3 := keepR_get hkr3 hm3 (m := st2.data) fun _ ↦ rfl
   have hreg : ∀ r ∈ [Reg64.rbx, .r12, .r14, .r15], reg st3.data r = reg st.data r := fun r hr ↦
-    (kr3 r hr).trans (kr2 r hr)
+    (kr3 r (List.mem_cons_of_mem _ hr)).trans (kr2 r hr)
   have hword : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 74480 → wroteAt 0 o 8 v lf.S.mem = true →
       WordAt st3.data.dmem (c.base + BitVec.ofNat 64 o) 8
         (v.eval (LEnv st2.data c [] [] (Host.addrOf (k + 2473)).toBitVec)).toNat := fun ho hw ↦
@@ -391,11 +391,11 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
     simp only [okSA, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with h | h
     · rw [h.1]; trivial
-    · rw [h.1.1.1.1.1.1.1.1.1.1.1.1.1.1]; trivial
+    · rw [h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1]; trivial
   obtain ⟨hm1, hcs, hpc1⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okSA, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with ⟨-, hc⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hbx⟩, w1⟩, w2⟩, w3⟩, w4⟩, w5⟩, w6⟩, w7⟩, w8⟩, w9⟩, w10⟩, hko⟩
+  rcases hl with ⟨-, hc⟩ | ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hbx⟩, w1⟩, w2⟩, w3⟩, w4⟩, w5⟩, w6⟩, w7⟩, w8⟩, w9⟩, w10⟩, hko⟩, hkr⟩
   · have h0 := mem_of_allOf hcs hc
     have : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32
       ((LEnv st.data c [(q, 88), (addrOf topologyLabel, 20)] [1, 2]).load 2 16 4)
@@ -405,7 +405,7 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   rw [hs1] at hpc1
   have L1 : LSt c 16 X [(0, 16), (1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)]
       st.data σ st1.data :=
-    h.walk hm1 hwf0 rfl rfl rfl hwi hko (by simp) (fun ab hab ↦ List.mem_cons_of_mem _ hab) (r' := 16) hsp
+    h.walk hm1 hwf0 rfl rfl rfl hwi hko (by simp) (fun ab hab ↦ List.mem_cons_of_mem _ hab) (r' := 16) hsp (keepR_rbp hkr)
   have hword : ∀ {o : Nat} {v : Sym}, o + 8 ≤ 74480 → wroteAt 0 o 8 v lf.S.mem = true →
       WordAt st1.data.dmem (c.base + BitVec.ofNat 64 o) 8
         (v.eval (LEnv st.data c [(q, 88), (addrOf topologyLabel, 20)] [1, 2])).toNat := fun ho hw ↦
@@ -475,7 +475,7 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
     omega
   rw [hs1] at hpc2
   have L2 : LSt c 16 X [(0, 16), (176, 184)] st1.data σ st2.data :=
-    L1.rebase.walk hm2 hwf1 rfl rfl rfl hwi2 hko2 (by simp) (by simp) (r' := 16) hsp2
+    L1.rebase.walk hm2 hwf1 rfl rfl rfl hwi2 hko2 (by simp) (by simp) (r' := 16) hsp2 (keepR_rbp hkr)
   have kr2 := keepR_get hkr hm2 (m := st1.data) fun _ ↦ rfl
   have hb2 : WordAt st2.data.dmem (c.base + BitVec.ofNat 64 176) 8 (128 * T) := by
     have := ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm2.bytesAt_write (r := 0) (o := 176) (n := 8) rfl
@@ -499,7 +499,7 @@ theorem setup_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
   refine .inr ⟨hpc3, p, σ', ⟨?_, hsl, hlive, fun q hq ↦ ?_, hth, hbx3.trans ((kr2 .rbx (by simp)).trans hbx1),
     ?_, ?_, ⟨?_, ?_⟩, ⟨?_, ?_⟩, fun e he ↦ ?_, ?_, hcap⟩⟩
   · have L := L12.trans L3
-    refine ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, L.keep, by simp, fun j hj ho ↦ L.frame j hj fun ab hab ↦ ho ab ?_, L.hole⟩
+    refine ⟨L.fr, L.off, L.rsp, L.df, L.rbp, L.stk, L.rt, L.keep, by simp, fun j hj ho ↦ L.frame j hj fun ab hab ↦ ho ab ?_, L.hole⟩
     exact (by decide : ∀ ab ∈ [(0, 16), (1024, 1032), (1264, 1280), (1800, 1808), (3024, 3048), (49872, 49904)] ++
       [(0, 16), (176, 184)] ++ [(0, 16), (11472, 11480), (112, 120), (208, 216)], ab ∈ suDirty) ab hab
   · obtain ⟨h1, h2, h3⟩ := hoff q hq

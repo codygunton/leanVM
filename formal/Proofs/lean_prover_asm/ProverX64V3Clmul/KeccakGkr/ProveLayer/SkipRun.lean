@@ -95,7 +95,7 @@ theorem skip_inl (hp : Placed ProverProveLayer.code k) (L : SkipJobLib c kJ kL S
   have hLA := N.hp.ls.rt.2.1
   have hlv : ∀ b ∈ mBlocks pl 0 c.X.T, b ∈ σ'.live := fun b hb ↦ N.hp.live b (List.mem_append_left _ hb)
   refine ⟨σ', lines', pl, tv,
-    { pc := N.pc, r12 := N.r12, r13 := N.r13, site := ?_, keep := fun b hb _ ↦ N.live b hb, born := hborn
+    { pc := N.pc, r12 := N.r12, rbp := N.rbp, r13 := N.r13, site := ?_, keep := fun b hb _ ↦ N.live b hb, born := hborn
       live := fun b hb ↦ ⟨hlv b hb, hborn b (hlv b hb) (N.newB b hb), fun i hi hl ↦ ?_⟩, apart := ?_, slots := N.slots, total := fun i _ t _ ↦ congrFun (congrFun N.total i) t }⟩
   · rw [show (skipE c.dc p W R c.wit g).slots = p from rfl, hMT] at E
     exact E
@@ -119,7 +119,7 @@ theorem SkipEnd.cut {pl : ℕ → Option Place} {tv : ℕ → ℕ → ℕ → Bi
       LSt c.dc 16 (KeepBut c σc st.data.dmem (LineB c lines) fun q ↦ c.X.W lines st.data.dmem q ∨ InRange p (128 * c.X.T) q) (siteDr skipK) st.data σ' st1.data := by
   have hLA := E.site.rt.2.1
   have hRB : ∀ {x}, RtMem σc c.X.T lines st.data.dmem x → Born σc st.data.dmem x ∨ LineB c lines x := fun hx ↦ hx.elim (fun h ↦ .inl (.inl h)) fun hx ↦ hx.elim (fun h ↦ .inl (.inr h)) .inr
-  refine H.run.site hK he J.free H.head.rsp H.head.df E.site (fun x hx ↦ ⟨_, H.slotsIn, hx⟩) E.keep (fun b hb ↦ or_iff_not_imp_left.mpr fun hn x hx ↦ hRB (E.born b hb hn x hx)) (fun b hb ↦ ?_) E.apart
+  refine H.run.site hK he J.free H.head.rsp H.head.df E.rbp E.site (fun x hx ↦ ⟨_, H.slotsIn, hx⟩) E.keep (fun b hb ↦ or_iff_not_imp_left.mpr fun hn x hx ↦ hRB (E.born b hb hn x hx)) (fun b hb ↦ ?_) E.apart
   obtain ⟨l1, l2, l3⟩ := E.live b hb
   refine ⟨l1, (hLA.2.2 b l1).2.2.2.2.1, fun x hx ↦ ⟨hRB (l2 x hx), fun ⟨i, hi, hl⟩ ↦ ?_⟩⟩
   have hpos : 0 < (lines' i).2 := by

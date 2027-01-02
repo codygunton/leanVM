@@ -37,9 +37,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The ranges of `WordsR`. -/
-abbrev wordsRR : List (Nat × Nat) := [(8, 16), (640, 648), (1416, 1432), (992, 1000), (1888, 1912), (1648, 1664), (1000, 1008)]
-
 /-- What the skip phase keeps of the frame. -/
 abbrev sumsR : List (Nat × Nat) := fldR ++ (344, 352) :: wordsRR ++ commonR
 
@@ -157,13 +154,13 @@ theorem sumsAt_congr {D : DataMem} {Z : BitVec 64} {s : F192} {v w : ℕ → ℕ
     rw [show (56 : ℕ) = 8 * 7 from rfl, eval_eq, eval_eq, wordsPoly_congr (hv j hj)], h.2⟩
 
 set_option maxHeartbeats 800000 in
-/-- **From the dispatch's end to the ternary points' sums** (`2689` to `2952`), or a refused allocation. `RBP` is a premise of the cut: `tail_run` does not say that it is kept. -/
+/-- **From the dispatch's end to the ternary points' sums** (`2689` to `2952`), or a refused allocation. -/
 theorem merge_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (hK : SiteFit skipK) (W : WitM (a.call rt S m0) P V) (L : Lib (a.call rt S m0) S0)
     (hpn : Placed PolyEvalNew.code kn) (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmv : MemmoveSpec rt S0) (hfit : Fits (a.call rt S m0) (S0 + PolyEval.frameBytes + Field.Powers.powersFrame))
     (H : GroupsCut rt S a d m0 lines Q t e p g x sp pf pv σc st.data)
     (A : AtStart k (a.call rt S m0).dc (Plain (a.call rt S m0).dc σc st.data) (skipM a d V x.s) (WitLayer.WitAt (a.call rt S m0).wit V) (WitLayer.WitFp (a.call rt S m0).wit V) p Q.rounds (a.call rt S m0).wit g σc lines st.data q σ1 s1)
     {σ2 : RtState} {lines' : Nat → BitVec 64 × Nat} {pl : ℕ → Option Skip.Place} {tv : ℕ → ℕ → ℕ → BitVec 64} {s2 : MachineState} (E : SkipEnd k (a.call rt S m0) (skipM a d V x.s) q σ1 lines s1.data σ2 lines' pl tv s2) :
-    Eventually (step1 Host.exe) (OutL k s2 fun s3 ↦ s3.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ', reg s3.data .rbp = rspOf m0 - 8#64 → SumsCut rt S a d m0 lines' Q t e p Z x sp pf pv σ' s3.data) s2 := by
+    Eventually (step1 Host.exe) (OutL k s2 fun s3 ↦ s3.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ', SumsCut rt S a d m0 lines' Q t e p Z x sp pf pv σ' s3.data) s2 := by
   have HA := AtStart.site_at he N J hK W H A
   obtain ⟨R2', C⟩ := E.cut he J hK HA
   have TW := H.tail he N J
@@ -280,8 +277,8 @@ theorem merge_run (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (
     rw [show (toF x.s).toE = x.s from toE_toF _] at h
     rw [← skipSums_view N W]
     exact h
-  exact fun hbp ↦
-    { toCommon := Common.next H.toCommon R3 hbp T.ls.df sv3 (Xs (by decide)) Bp H.ground H.drive
+  exact
+    { toCommon := Common.next H.toCommon R3 (T.ls.rbp.trans (C.rbp.trans (A.ls.rbp.trans H.rbp))) T.ls.df sv3 (Xs (by decide)) Bp H.ground H.drive
       rsp := T.ls.rsp.trans (lf_eq c 0).symm
       rbx := T.rbx
       wordsR := hwR
@@ -295,11 +292,11 @@ structure PhaseLib [Host] (c : LCall) (kJ kL S S' : Nat) : Prop where
   job : SkipJobLib c kJ kL S S'
   jobs : ∃ k1 k3 k4, Placed ProverPartClosure1.code k1 ∧ Placed ProverSumsClosure1.code k3 ∧ Placed ProverSumsClosure12.code k4
 
-/-- **From the groups' weights to the ternary points' sums** (`2425` to `2952`), by both paths of the dispatch, or a refused allocation. `RBP` is as the cut asks by premise: the phase's stretches do not say that they keep it. -/
+/-- **From the groups' weights to the ternary points' sums** (`2425` to `2952`), by both paths of the dispatch, or a refused allocation. -/
 theorem groups_to_sums {Sc Sq Sm ku : Nat} (hp : Placed Row.layerCode k) (he : LEntry (a.call rt S m0)) (N : Nums (a.call rt S m0) P d) (J : JobFile (a.call rt S m0)) (W : WitM (a.call rt S m0) P V) (L : Lib (a.call rt S m0) S0)
     (L' : SkipLib (a.call rt S m0) P ku kn kp S0 Sc Sq Sm) (M : PhaseLib (a.call rt S m0) kJ kL Sj Sj') (hT : a.X.T < 2 ^ 56) (hpc : st.pc = Host.addrOf (k + 2425)) (H : GroupsCut rt S a d m0 lines Q t e p g x sp pf pv σc st.data) :
     Eventually (step1 Host.exe) (OutL k st fun s3 ↦ s3.pc = Host.addrOf (k + 2952) ∧
-      ∃ lines' Z σ', reg s3.data .rbp = rspOf m0 - 8#64 → SumsCut rt S a d m0 lines' Q t e p Z x sp pf pv σ' s3.data) st := by
+      ∃ lines' Z σ', SumsCut rt S a d m0 lines' Q t e p Z x sp pf pv σ' s3.data) st := by
   have hK : SiteFit skipK := ⟨rfl, by decide, by decide +kernel, L'.vt⟩
   obtain ⟨k1, k3, k4, p1, p3, p4⟩ := M.jobs
   refine bindR (groups_head hp L he N J L'.vt W hT hpc H) fun s1 ⟨q, σ1, A⟩ _ ↦ ?_

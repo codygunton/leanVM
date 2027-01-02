@@ -122,6 +122,7 @@ theorem LRun.lst (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {r : Nat
   off _ hq := hq.2.2
   rsp := hr
   df := hdf
+  rbp := rfl
   stk q hq := by
     have hs := he.stk_ret hq
     refine ⟨h.stackMapped he hs, fun ho ↦ h.fix_off he (.inl hs) (.inl ho), fun l hl i hi hin ↦ ?_⟩
@@ -136,7 +137,7 @@ theorem LRun.lst (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {r : Nat
 /-- A state that starts from its own memory, with more ranges. -/
 theorem LSt.more {dc : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m0 m : MachineData} {σ : RtState}
     (h : LSt dc r X [(0, 16)] m0 σ m) (hlow : (0, 16) ∈ dr) : LSt dc r X dr m0 σ m :=
-  ⟨h.fr, h.off, h.rsp, h.df, h.stk, h.rt, h.keep, hlow, fun j hj ho ↦ h.frame j hj fun ab hab ↦ ho ab (by rw [List.mem_singleton.mp hab]; exact hlow), h.hole⟩
+  ⟨h.fr, h.off, h.rsp, h.df, h.rbp, h.stk, h.rt, h.keep, hlow, fun j hj ho ↦ h.frame j hj fun ab hab ↦ ho ab (by rw [List.mem_singleton.mp hab]; exact hlow), h.hole⟩
 
 /-- **Across writes on the frame**: the run goes on. -/
 theorem LRun.writeStk (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem (skipK.Stk c.dc)) :

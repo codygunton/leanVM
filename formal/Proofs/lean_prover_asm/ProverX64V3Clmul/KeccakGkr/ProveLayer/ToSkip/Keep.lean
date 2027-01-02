@@ -35,6 +35,9 @@ abbrev pointR : List (Nat × Nat) := [(32, 48), (64, 80), (160, 176), (1416, 143
 /-- The ranges of `WordsV`. -/
 abbrev wordsVR : List (Nat × Nat) := (8, 16) :: (640, 648) :: (1888, 1912) :: (1648, 1664) :: (1000, 1008) :: pointR
 
+/-- The ranges of `WordsR`. -/
+abbrev wordsRR : List (Nat × Nat) := [(8, 16), (640, 648), (1416, 1432), (992, 1000), (1888, 1912), (1648, 1664), (1000, 1008)]
+
 end
 
 public section
@@ -100,6 +103,14 @@ theorem WordsV.congr {P : Ptrs1} {dd : Nat} {x : LayerState} (h : WordsV a m0 P 
   packW := fwSame hd (by decide) h.packW
   limit := fwSame hd (by decide) h.limit
   point := h.point.congr (hd.mono fun _ h ↦ h.sub (by decide))
+  value := h.value.congr hd (by decide)
+  kappa := h.kappa.congr hd (by decide) (by decide) (by decide)
+  perPack := h.perPack.congr hp
+
+theorem WordsR.congr {P : Ptrs1} {dd : Nat} {x : LayerState} (h : WordsR a m0 P dd x d) (hd : Same (FrB m0 wordsRR) d d') (hp : Same (BlB P.blocks) d d') : WordsR a m0 P dd x d' where
+  packW := fwSame hd (by decide) h.packW
+  limit := fwSame hd (by decide) h.limit
+  point := h.point.congr hd (by decide) (by decide) (by decide)
   value := h.value.congr hd (by decide)
   kappa := h.kappa.congr hd (by decide) (by decide) (by decide)
   perPack := h.perPack.congr hp

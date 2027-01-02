@@ -70,7 +70,7 @@ sym_walk ktbA := run code jumpTargets (tbCuts.erase 2778) 2778 suD
 
 @[expose] def okTA (lf : Leaf) : Bool :=
   decide (lf.stop = .call PolyEvalNew.entryLabel 2784) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 5328)) && decide (lf.S.reg .rsi = some (.ptr 0 2000)) &&
+    keepR [.rbp, .r13] lf.S && decide (lf.S.reg .rdi = some (.ptr 0 5328)) && decide (lf.S.reg .rsi = some (.ptr 0 2000)) &&
     decide (lf.S.reg .rdx = some (.lit 56)) && keepsBy 0 74480 [(0, 16)] lf.S.mem
 
 theorem okTA_run : ∃ lv, run code jumpTargets (tbCuts.erase 2778) 2778 suD = some lv ∧ lv.all okTA = true :=
@@ -130,7 +130,7 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
   rw [hs1] at hpc1
   have kr := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   obtain ⟨H1, o1⟩ := H.step hm1 hwf rfl rfl rfl hwi hko (dr' := [(0, 16), (5328, 5352)]) (by simp)
-    (fun ab hab ↦ by rw [List.mem_singleton.mp hab]; simp) (r' := 8) hsp
+    (fun ab hab ↦ by rw [List.mem_singleton.mp hab]; simp) (r' := 8) hsp (keepR_rbp hkr)
   have L1 := H1.ls
   have hf := L1.fr
   have hfN : c.base.toNat + 74480 ≤ 2 ^ 64 := hf.frame_nw
@@ -238,7 +238,7 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat] at c2
   rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_add_ofNat, hdx1] at c3
   rw [hcap, hdx1] at c1
-  have L2 := L1.call hS (D := fun _ ↦ False) (Skip.Frame.of_base hF hhk) hrsp2 hdf2 (fun q hq ↦ by
+  have L2 := L1.call hS (D := fun _ ↦ False) (Skip.Frame.of_base hF hhk) hrsp2 hdf2 (hsv.1 .rbp rfl) (fun q hq ↦ by
     rcases hq with hq | hq
     · exact .inl hq
     · obtain ⟨i, hi, rfl⟩ := Skip.eq_add_of_inRange hq

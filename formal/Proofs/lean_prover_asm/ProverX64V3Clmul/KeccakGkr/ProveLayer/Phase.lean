@@ -70,7 +70,7 @@ variable [Kraken.Labels] {c : DispCtx} {X : BitVec 64 → Prop} {dr : List (Nat 
 theorem LSt.self {r : Nat} (h : LSt c r X dr m0 σ m) {X' : BitVec 64 → Prop} (hX : ∀ q, X' q → X q) {Ls : List (BitVec 64 × Nat)}
     (hl : ∀ x ∈ Ls, x ∈ σ.live) (ho : ∀ x ∈ Ls, ∀ q, InRange x.1 x.2 q → ¬ X' q ∧ ¬ skipK.Stk c q) :
     Hp c r X' Ls [(0, 16)] m σ m := by
-  refine ⟨⟨h.fr, ?_, h.rsp, h.df, h.stk, h.rt, ?_, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩, hl, fun x hx q hq ↦ (ho x hx q hq).1⟩
+  refine ⟨⟨h.fr, ?_, h.rsp, h.df, rfl, h.stk, h.rt, ?_, by simp, fun _ _ _ ↦ rfl, HoleKept.refl _⟩, hl, fun x hx q hq ↦ (ho x hx q hq).1⟩
   · rintro q (hq | ⟨x, hx, hq⟩)
     · exact h.off q (hX q hq)
     · exact (ho x hx q hq).2

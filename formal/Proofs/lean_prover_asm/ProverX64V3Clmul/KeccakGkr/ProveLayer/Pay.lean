@@ -45,7 +45,7 @@ abbrev endS : Sym := .bin .add .W64 (.reg .r13) (.load 0 176 8)
 
 @[expose] def okPayA (lf : Leaf) : Bool :=
   decide (lf.stop = .call "calloc" 2700) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-    keepR [.r12, .r13] lf.S && decide (lf.S.reg .rdi = some (.lit 3640)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
+    keepR [.rbp, .r12, .r13] lf.S && decide (lf.S.reg .rdi = some (.lit 3640)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
     wroteAt 0 176 8 endS lf.S.mem && keepsBy 0 74480 [(0, 16), (176, 184), (11472, 11504)] lf.S.mem
 
 @[expose] def okPayB (lf : Leaf) : Bool :=
@@ -53,7 +53,7 @@ abbrev endS : Sym := .bin .add .W64 (.reg .r13) (.load 0 176 8)
     (decide (lf.stop = .at 2772) && decide ((zC .r12, true) ∈ lf.conds)) ||
     (decide (lf.stop = .at 2713) && decide ((zC .rax, false) ∈ lf.conds) && decide (lf.S.mem = []) &&
       decide (lf.S.reg .rsp = some (.ptr 0 16)) && decide (lf.S.reg .r13 = some (.reg .rax)) &&
-      decide (lf.S.reg .rbx = some (.load 0 176 8)) && decide (lf.S.reg .r14 = some (.load 0 208 8)))
+      decide (lf.S.reg .rbx = some (.load 0 176 8)) && decide (lf.S.reg .r14 = some (.load 0 208 8)) && keepR [.rbp] lf.S)
 
 /-- The slots' capacity is zero. -/
 abbrev capT : SBool := .cmp .eq .W64 (.load 0 112 8) (.lit 0)
@@ -61,7 +61,7 @@ abbrev capT : SBool := .cmp .eq .W64 (.load 0 112 8) (.lit 0)
 @[expose] def okPC (lf : Leaf) : Bool :=
   decide ((capT, true) ∈ lf.conds) && decide (lf.stop = .at 2778) ||
     (decide (lf.stop = .call "free" 2778) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
-      keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.load 0 208 8)) && keepsBy 0 74480 [(0, 16)] lf.S.mem)
+      keepR [.rbp, .r13] lf.S && decide (lf.S.reg .rdi = some (.load 0 208 8)) && keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
 theorem okPayA_run : ∃ lv, run code jumpTargets pyCuts 2689 pyA = some lv ∧ lv.all okPayA = true :=
   ⟨_, kpyA, by heavy_decide⟩
@@ -132,7 +132,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
   rw [hs1] at hpc1
   have kr1 := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
   obtain ⟨H1, o1⟩ := H.step hm1 hwfA rfl rfl rfl hwi hko (dr' := [(0, 16), (176, 184), (11472, 11504)]) (by simp)
-    (fun _ h ↦ h) (r' := 8) hsp
+    (fun _ h ↦ h) (r' := 8) hsp (keepR_rbp hkr)
   have hend : endS.eval (LEnv st.data c ([] ++ [(gotAddr "calloc", 8)]) [1] (Host.addrOf (k + 2700)).toBitVec) =
       p + BitVec.ofNat 64 (128 * T) := by
     have hadd : ∀ a b : BitVec 64, BinOp.apply .add .W64 a b = a + b := fun a b ↦ by
@@ -186,7 +186,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
       rcases hab with rfl | rfl | rfl <;> simp only <;> omega) hw
   -- `2700`: null stops
   have hr2s : ∀ r ∈ [Reg64.r12, .r13], reg st2.data r = reg st.data r := fun r hr ↦
-    (hr2 r ((by decide : ∀ r ∈ [Reg64.r12, .r13], calleeSaved r = true) r hr)).trans (kr1 r hr)
+    (hr2 r ((by decide : ∀ r ∈ [Reg64.r12, .r13], calleeSaved r = true) r hr)).trans (kr1 r (List.mem_cons_of_mem _ hr))
   obtain ⟨hmB, hwfB⟩ := suD_match L2 (Host.addrOf (k + 10556)).toBitVec
   obtain ⟨lv, hw, hall⟩ := okPayB_run
   refine andReach (walk_cases hp hw hwfB (fun lf hlf ↦ ?_) (hpc2.trans hpc1.2) hmB fun lf hlf st3 h' ↦ .done _ fun q3 ↦ ?_)
@@ -195,11 +195,11 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
     rcases this with (h | h) | h
     · rw [h.1.1]; rfl
     · rw [h.1]; trivial
-    · rw [h.1.1.1.1.1.1]; trivial
+    · rw [h.1.1.1.1.1.1.1]; trivial
   obtain ⟨hm3, hcs, hpc3⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
   simp only [okPayB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
-  rcases hl with (⟨⟨hs3, hc⟩, hdi3⟩ | ⟨-, hc⟩) | ⟨⟨⟨⟨⟨⟨hs3, hc⟩, hme⟩, hsp3⟩, hr13⟩, hbx⟩, hr14⟩
+  rcases hl with (⟨⟨hs3, hc⟩, hdi3⟩ | ⟨-, hc⟩) | ⟨⟨⟨⟨⟨⟨⟨hs3, hc⟩, hme⟩, hsp3⟩, hr13⟩, hbx⟩, hr14⟩, hkr3⟩
   · rw [hs3] at hpc3
     have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = true :=
       mem_of_allOf hcs hc
@@ -219,7 +219,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
   obtain ⟨hlv, hz, hQo⟩ := hres.resolve_left hax
   have hd3 : st3.data.dmem = st2.data.dmem := hm3.dmem_eq_ro hwfB hme
   have H3 : Hp c 16 X (mBlocks pl 0 T ++ [(p, 128 * T)]) [(0, 16), (176, 184), (11472, 11504)] st.data σ2 st3.data :=
-    ⟨L2.same (r' := 16) (hm3.regs .rsp _ hsp3) (hm3.df.trans L2.df) hd3,
+    ⟨L2.same (r' := 16) (hm3.regs .rsp _ hsp3) (hm3.df.trans L2.df) ((hm3.regs .rbp _ (keepR_rbp hkr3)).trans rfl) hd3,
       fun x hx ↦ by rw [hlv]; exact List.mem_cons_of_mem _ (H.live x hx), H.offX⟩
   have h176c : WordAt st2.data.dmem (c.base + BitVec.ofNat 64 176) 8 (p + BitVec.ofNat 64 (128 * T)).toNat :=
     L2r.word (by decide) (fun i hi ab hab ↦ by rw [List.mem_singleton] at hab; subst hab; simp only; omega) h176a
@@ -273,7 +273,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
   rw [hs5] at hpc5
   have kr5 := keepR_get hkr5 hm5 (m := st4.data) fun _ ↦ rfl
   refine H34.walkFree (Ls' := []) hSi hfree (H34.step hm5 hwfC rfl rfl rfl hwi5 hko5 (dr' := [(0, 16)]) (by simp) (fun _ h ↦ h)
-    (r' := 8) hsp5) hpc5.1 hpc5.2 (b := (p, 128 * T)) ((hm5.regs .rdi _ hdi5).trans (eval_load64 (r := 0)
+    (r' := 8) hsp5 (keepR_rbp hkr5)) hpc5.1 hpc5.2 (b := (p, 128 * T)) ((hm5.regs .rdi _ hdi5).trans (eval_load64 (r := 0)
       (hw4 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) h208))) (by simp) (by simp)
     fun st6 σ6 hpc6 hr6 A6 _ ↦ .done _ (.inr ⟨hpc6, _, σ6, ?_, ⟨?_, fun q hq ↦ ⟨fun h ↦ (hQo q hq).1 (.inl h), (hQo q hq).2.1⟩⟩,
       ?_, ?_, fun x hx hn ↦ ?_, fun x hx ↦ List.mem_cons.mp (hlv ▸ k4 x (A6.back x hx)),

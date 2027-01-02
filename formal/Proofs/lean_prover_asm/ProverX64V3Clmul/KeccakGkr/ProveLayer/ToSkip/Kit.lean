@@ -113,7 +113,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.blockReg (he : LEntry 
 
 /-- **After a callee that writes only its stack and the frame's `n` bytes from `o`.** -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.wrote (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {o n : Nat} (ho : o + n ≤ 74480)
-    (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem fun q ↦ InRange (c.l + BitVec.ofNat 64 o) n q ∨ scratch d Si q) (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) :
+    (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem fun q ↦ InRange (c.l + BitVec.ofNat 64 o) n q ∨ scratch d Si q) (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp) :
     LRun c lines bl sp' pf' pv σc d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16), (o, o + n)] d σc d' := by
   have hst : ∀ q, (scratch d Si q ∨ InRange (c.l + BitVec.ofNat 64 o) n q) → scratchRet c.m0 c.N q := fun q hq ↦ he.stk_ret <| by
     rcases hq with hq | hq
@@ -124,7 +124,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.wrote (he : LEntry c) 
   have hF : Skip.Frame c.rt σc σc (fun q ↦ scratch d Si q ∨ InRange (c.l + BitVec.ofNat 64 o) n q) (fun _ ↦ False) d d' :=
     Skip.Frame.of_heap_writes h.frame.2.1 h.frame.2.2.1 h.frame.2.2.2.2.2.1 hk (fun q hq ↦ hs q fun h' ↦ hq h'.symm) (fun q hq ho ↦ h.fix_off he (.inl (hst q hq)) (.inl ho))
       (fun q hq ↦ h.stackMapped he (hst q hq)) fun l hl i hi hq ↦ (h.got_off he hl hi).1 (hst _ hq)
-  exact h.after (bl' := bl) (D := fun _ ↦ False) he hr hdf hSi hF hr' hdf' (List.mem_cons_self ..) (fun q hq ↦ hq.imp_right fun hq ↦ .inl <| by
+  exact h.after (bl' := bl) (D := fun _ ↦ False) he hr hdf hSi hF hr' hdf' hbp' (List.mem_cons_self ..) (fun q hq ↦ hq.imp_right fun hq ↦ .inl <| by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, add_add_ofNat _ _ _⟩) (fun _ hq ↦ hq.elim)
     (fun _ hq ↦ hq.elim) (fun _ hb ↦ .inl hb) (fun _ hb ↦ .inl hb) (fun b hb ↦ ⟨(h.blocks b hb).1, .inl hb⟩) h.blApart

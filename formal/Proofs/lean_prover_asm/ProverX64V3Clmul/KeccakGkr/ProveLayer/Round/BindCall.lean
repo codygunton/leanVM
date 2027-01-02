@@ -196,7 +196,7 @@ theorem LRun.bind (hbind : BindAt c.rt S) (hSi : Fits c (bindStack S)) (he : LEn
   have hfrom : ∀ b ∈ pv'.block 1 ++ [(p, 24 * cap)], ∀ q, InRange b.1 b.2 q → Born σc st.data.dmem q ∨ InRegions (pv.block 1 ++ [(p, 24 * cap)]) q := fun b hb q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     exact or_assoc.mpr ((hhd b hb).2.2 i hi).1
-  obtain ⟨a1, a2⟩ := h.moved (D := fun _ ↦ False) (gone := [(p, 24 * cap)]) (keep := bl') (nb := [(p, 24 * cap)]) (pv' := pv') he hr hdf hSi hF h2 hdf' (List.mem_cons_self ..) hWd (fun _ hq ↦ hq.elim)
+  obtain ⟨a1, a2⟩ := h.moved (D := fun _ ↦ False) (gone := [(p, 24 * cap)]) (keep := bl') (nb := [(p, 24 * cap)]) (pv' := pv') he hr hdf hSi hF h2 hdf' (hpost.1.1 .rbp rfl) (List.mem_cons_self ..) hWd (fun _ hq ↦ hq.elim)
     (fun b hb ↦ List.mem_singleton.mp hb ▸ hbl) hsub (fun b hb hb' ↦ hno (List.mem_singleton.mp hb' ▸ hb)) hps hsw (fun b hb ↦ .inr (hfrom b hb)) hap
   refine cont st' σ' pv' r v sp2 pf2 h1 hpost.regs hdr a1 (a2.sub fun q hq ↦ ⟨hq.1, hq.2.1, fun h' ↦ hq.2.2 (h'.resolve_right id)⟩) hbo hbv ⟨by rw [← hcN]; exact w1, w2, ?_⟩ hpb
   rw [List.length_append] at w3

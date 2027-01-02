@@ -64,6 +64,7 @@ structure SkipEnd [Host] (k : Nat) (c : LCall) (M : SkipModel) (p : BitVec 64) (
     (pl : ℕ → Option Place) (tv : ℕ → ℕ → ℕ → BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 2689)
   r12 : reg st.data .r12 = reg d0 .r12
+  rbp : reg st.data .rbp = reg d0 .rbp
   r13 : reg st.data .r13 = p
   site : SiteEnd skipK c σc lines (InRange p (128 * c.X.T)) d0 σ' lines' st.data
   keep : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live
@@ -179,16 +180,17 @@ theorem skip_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (J : Job
   obtain ⟨-, -, lines', -, -, -, hWM, hwk, hll⟩ := hL.waitMemL (c := c.dc) (K := skipK) (Bf := InRange p (128 * c.X.T)) hwp OF.rdi fun cl x hc hx ↦ hln cl.worker hc.2.2 x hx
   rw [OF.rdi] at p3
   have hBk : ∀ x, InRange p (128 * c.X.T) x → ¬skipK.Stk c.dc x ∧ ¬c.dc.X.Shared lines st.data.dmem x := H.site.slotsOff
-  have hbp' : reg st2.data .r12 = reg st.data .r12 := by
-    refine (r2 .r12 (List.mem_cons_of_mem _ (by simp [skipC]))).trans ((hVR.2.2.2 .r12 (by simp [skipC])).trans ((hbp .r12 (by simp)).trans ?_))
-    exact h.regs (.r12, .reg .r12) (by simp [skipRs])
-  refine (after_waitMem hp hk HP hT skipD.okSl (kr := [.r12]) (lockO := 80) (lk := false) skipD.okIt rfl rfl (fun h ↦ absurd h (by decide)) skipD.wU skipD.okU L.stack hBk OF hWM p3 hwk p1
+  have hbp' : ∀ r ∈ [Reg64.r12, .rbp], reg st2.data r = reg st.data r := fun r hr' ↦ by
+    refine (r2 r (List.mem_cons_of_mem _ hr')).trans ((hVR.2.2.2 r hr').trans ((hbp r hr').trans ?_))
+    exact h.regs (r, .reg r) (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'; rcases hr' with rfl | rfl <;> simp [skipRs])
+  refine (after_waitMem hp hk HP hT skipD.okSl (kr := [.r12, .rbp]) (lockO := 80) (lk := false) skipD.okIt rfl rfl (fun h ↦ absurd h (by decide)) skipD.wU skipD.okU L.stack hBk OF hWM p3 hwk p1
     (by rw [show reg st2.data .rsp = _ from r1, hVR.2.1, BitVec.sub_add_cancel]) ((r2 .r13 (by simp [skipC])).trans hVR.2.2.1) r3 (fun x v hx ↦ ?_)).mono fun st' E ↦ .inr ?_
   · simp only [knDrain, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hx
     obtain ⟨⟨r, hr', rfl, rfl⟩, -⟩ := hx
-    have e : r = (.r12, .kept .r12) := by simpa [skipK] using hr'
-    subst e
-    exact hbp'
+    have e : r = (.r12, .kept .r12) ∨ r = (.rbp, .kept .rbp) := by simpa [skipK] using hr'
+    rcases e with rfl | rfl
+    · exact hbp' .r12 (by simp)
+    · exact hbp' .rbp (by simp)
   have hrt2 : ∀ {x}, RtMem σc c.X.T lines m.dmem x → RtMem σc c.X.T lines st.data.dmem x := fun {x} hx ↦ hx.imp_right fun hx ↦ hx.imp_left fun hx ↦ by
     cases hy : st.data.dmem.get? x with
     | none => rfl
@@ -225,7 +227,7 @@ theorem skip_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (J : Job
     · exact absurd rfl hne
     · exact (hp j i hj hi hij).symm
   refine ⟨γ.rt, lines', skipPl st'.data.dmem (skipE c.dc p W R c.wit g), fun w ↦ (SkipModel.after ⟨c.X.T, Wt, step, bks, ws, gs, nG⟩ (cs.filter (·.worker == w))).2,
-    { pc := E.pc, r12 := E.regs (.r12, .kept .r12) (by simp [skipK]), r13 := (E.regs (.r13, .word 208) (by simp [skipK])).trans ?_, site := .of_open hT L.hole E
+    { pc := E.pc, r12 := E.regs (.r12, .kept .r12) (by simp [skipK]), rbp := E.regs (.rbp, .kept .rbp) (by simp [skipK]), r13 := (E.regs (.r13, .word 208) (by simp [skipK])).trans ?_, site := .of_open hT L.hole E
       keep := fun b hb hne ↦ s4 b hb hne, born := fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx), live := fun b hb ↦ ?_, apart := ?_, slots := fun w hw ↦ (hsl w hw).1
       total := mTotal_mixed H.site.inv.enough p4 fun w hw ↦ (hsl w hw).2.imp (fun h ↦ ⟨h.1, rfl⟩) id }⟩
   · show BitVec.ofNat 64 (wordOf st.data.dmem (c.l + BitVec.ofNat 64 208) 8) = p

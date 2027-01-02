@@ -89,7 +89,7 @@ theorem LRun.polyEval (hev : PolyEvalAt c.rt Si) (hSi : Fits c (Si + PolyEval.fr
     unfold LiveDisjoint at hpw
     rw [hl] at hpw
     exact (List.pairwise_cons.mp hpw).1 b (h.blocks b hb).1
-  obtain ⟨a1, a2⟩ := h.after (bl' := (buf, 147456) :: bl) (D := fun _ ↦ False) he hr hdf hSi (Skip.Frame.of_base hF hhk) h2 hdf' (dr := [(0, 16), (o, o + 24)]) (List.mem_cons_self ..)
+  obtain ⟨a1, a2⟩ := h.after (bl' := (buf, 147456) :: bl) (D := fun _ ↦ False) he hr hdf hSi (Skip.Frame.of_base hF hhk) h2 hdf' (hsv.1 .rbp rfl) (dr := [(0, 16), (o, o + 24)]) (List.mem_cons_self ..)
     (fun q hq ↦ hq.imp_right fun hq ↦ .inl <| by
       obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, add_add_ofNat _ _ _⟩) (fun _ hq ↦ hq.elim)
