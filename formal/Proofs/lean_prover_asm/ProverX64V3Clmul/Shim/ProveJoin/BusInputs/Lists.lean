@@ -57,6 +57,20 @@ theorem block_cap {v : VecHdr} {n : Nat} (h0 : 0 < n) (h : n ≤ v.cap.toNat) : 
 theorem PList.keep {d d' : DataMem} {v : VecHdr} {n : Nat} {src : List Nat} (h : PList d v n src) (hs : OwnSame (v.block 16) d d') : PList d' v n src :=
   ⟨h.room, h.top, fun j hj ↦ word_block (b := (v.ptr, 16 * v.cap.toNat)) (fun q hq ↦ hs _ (by rw [block_cap (Nat.lt_of_le_of_lt (Nat.zero_le j) hj) h.room]; exact List.mem_singleton_self _) q hq) (by have := h.room; simp only; omega) (h.vals j hj)⟩
 
+/-- More pairs after the first `o`, in the same buffer. -/
+theorem PList.fill {d d' : DataMem} {v : VecHdr} {o n : Nat} {src : List Nat} (h : PList d v o src) (hr : o + n ≤ v.cap.toNat) (hw : ∀ j < n, WordAt d' (v.ptr + BitVec.ofNat 64 (16 * (o + j))) 8 (src.getD (o + j) 0))
+    (hk : ∀ i < 16 * o, d'.get? (v.ptr + BitVec.ofNat 64 i) = d.get? (v.ptr + BitVec.ofNat 64 i)) : PList d' v (o + n) src :=
+  ⟨hr, h.top, fun j hj ↦ by
+    by_cases hx : j < o
+    · exact (h.vals j hx).of_agree fun i hi ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hk _ (by omega)
+    · have := hw (j - o) (by omega)
+      rwa [Nat.add_sub_cancel' (by omega : o ≤ j)] at this⟩
+
+/-- The list in another buffer with the same bytes. -/
+theorem PList.moved {d d' : DataMem} {v v' : VecHdr} {n : Nat} {src : List Nat} (h : PList d v n src) (hr : n ≤ v'.cap.toNat) (ht : v'.cap.toNat < 2 ^ 60)
+    (hk : ∀ i < 16 * n, d'.get? (v'.ptr + BitVec.ofNat 64 i) = d.get? (v.ptr + BitVec.ofNat 64 i)) : PList d' v' n src :=
+  ⟨hr, ht, fun j hj ↦ (h.vals j hj).of_agree fun i hi ↦ by simp only [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hk _ (by omega)⟩
+
 /-- **The blocks of the tables from `t` on.** -/
 def rest (ss : List TableShape) (t : Nat) : List (BitVec 64 × Nat) := (ss.drop t).flatMap TableShape.blocks
 
@@ -83,8 +97,8 @@ abbrev loopXs (vP vQ vC : VecHdr) (tp : BitVec 64) (tc : Nat) (ss : List TableSh
 /-- The words of the frame that the loop keeps: the sides' lengths, and where the tables are. -/
 abbrev loopW (tp : BitVec 64) (tc : Nat) : List (Nat × Nat) := [(72, 59), (80, tc), (88, 59), (136, 49), (96, tp.toNat), (104, (tp + 624#64).toNat)]
 
-/-- **The loop in table `t`**: the lists have `nP`, `nQ` and `nZ` sources. -/
-structure Loop (f : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (vP vQ vC : VecHdr) (nP nQ nZ : Nat) (tp : BitVec 64) (tc : Nat) (ss : List TableShape) (t : Nat) (st : MachineState) : Prop where
+/-- **The loop in table `t`**: the lists have `nP`, `nQ` and `nZ` sources; `ws` has the words of the frame that it holds. -/
+structure Loop (f : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (vP vQ vC : VecHdr) (nP nQ nZ : Nat) (tp : BitVec 64) (tc : Nat) (ss : List TableShape) (t : Nat) (ws : List (Nat × Nat)) (st : MachineState) : Prop where
   now : Nw rt S σ T pool wp tb cell sc blocks W m0 lines' own0 d0 s0 f (loopXs vP vQ vC tp tc ss t) σ' own st
   six : ss.length = 6 ∧ 6 ≤ tc
   P : PList st.data.dmem vP nP srcB
@@ -93,12 +107,44 @@ structure Loop (f : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (vP vQ 
   hP : WordAt st.data.dmem (fr m0 1264) 8 vP.cap.toNat ∧ WordAt st.data.dmem (fr m0 1272) 8 vP.ptr.toNat
   hQ : WordAt st.data.dmem (fr m0 1712) 8 vQ.cap.toNat ∧ WordAt st.data.dmem (fr m0 1720) 8 vQ.ptr.toNat
   hC : WordAt st.data.dmem (fr m0 320) 8 vC.cap.toNat ∧ WordAt st.data.dmem (fr m0 328) 8 vC.ptr.toNat
-  ws : Ws m0 st.data.dmem (loopW tp tc)
+  ws : Ws m0 st.data.dmem ws
   tabs : TabsAt st.data.dmem tp ss t
 
 end
 
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks W : List (BitVec 64 × Nat)} {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat}
+  {own own'' own0 : List (BitVec 64 × Nat)} {d0 : DataMem} {s0 st st' : MachineState} {f f' nP nQ nZ tc t : Nat} {vP vQ vC vP' vQ' vC' : VecHdr} {tp : BitVec 64} {ss : List TableShape} {ws ws' : List (Nat × Nat)} {L : List (Nat × Nat)}
+
+local notation "Lp" => Loop rt S σ T pool wp tb cell sc blocks W m0 lines' own0 d0 s0
+local notation "Now" => Nw rt S σ T pool wp tb cell sc blocks W m0 lines' own0 d0 s0
+
+omit [Host] in
+theorem tables_six : tablesRs.length = 6 := by decide +kernel
+
+/-- The offsets of the lists' headers. -/
+abbrev hdrs : List Nat := [1264, 1272, 1712, 1720, 320, 328]
+
+/-- **The loop after code that wrote the ranges `L` of the frame**, none of the lists' headers, and no byte of a block. -/
+theorem Loop.keep (h : Lp f σ' own vP vQ vC nP nQ nZ tp tc ss t ws st) (N : Now f' (loopXs vP vQ vC tp tc ss t) σ'' own'' st') (hf : FrSame m0 L st.data.dmem st'.data.dmem) (hs : OwnSame (loopXs vP vQ vC tp tc ss t) st.data.dmem st'.data.dmem)
+    (hw : ∀ p ∈ ws', p ∈ ws) (hc : ((hdrs ++ ws'.map (·.1)).all fun o ↦ clear L o 8 && Nat.ble (o + 8) 2888) = true) : Lp f' σ'' own'' vP vQ vC nP nQ nZ tp tc ss t ws' st' := by
+  rw [List.all_append, Bool.and_eq_true] at hc
+  obtain ⟨c1, c2⟩ := hc
+  have w : ∀ o ∈ hdrs, ∀ {v : Nat}, WordAt st.data.dmem (fr m0 o) 8 v → WordAt st'.data.dmem (fr m0 o) 8 v := fun o ho v hv ↦ by
+    have := List.all_eq_true.mp c1 o ho
+    rw [Bool.and_eq_true, Nat.ble_eq] at this
+    exact hf.word this.1 this.2 hv
+  have m : ∀ {Ys : List (BitVec 64 × Nat)}, (∀ b ∈ Ys, b ∈ loopXs vP vQ vC tp tc ss t) → OwnSame Ys st.data.dmem st'.data.dmem := fun hY b hb ↦ hs b (hY b hb)
+  refine ⟨N, h.six, h.P.keep (m fun b hb ↦ ?_), h.Q.keep (m fun b hb ↦ ?_), h.C.keep (m fun b hb ↦ ?_), ⟨w _ (by simp) h.hP.1, w _ (by simp) h.hP.2⟩, ⟨w _ (by simp) h.hQ.1, w _ (by simp) h.hQ.2⟩, ⟨w _ (by simp) h.hC.1, w _ (by simp) h.hC.2⟩,
+    (h.ws.sub hw).keep hf c2, h.tabs.keep (z := 104 * tc) (by have := h.six.2; omega) tables_six (fun q hq ↦ hs (tp, 104 * tc) (by simp [loopXs]) q hq) (m fun b hb ↦ ?_)⟩ <;> simp [hb, loopXs]
+
+theorem Loop.add (h : Lp f σ' own vP vQ vC nP nQ nZ tp tc ss t ws st) (hw : Ws m0 st.data.dmem ws') : Lp f σ' own vP vQ vC nP nQ nZ tp tc ss t (ws' ++ ws) st :=
+  ⟨h.now, h.six, h.P, h.Q, h.C, h.hP, h.hQ, h.hC, fun p hp ↦ (List.mem_append.mp hp).elim (hw p) (h.ws p), h.tabs⟩
+
+end
+
 #guard_axioms TabsAt.keep
+#guard_axioms Loop.keep
 #guard_axioms srcB_at
 
 end ProverX64V3Clmul.Shim.ProveJoin.BusInputs
