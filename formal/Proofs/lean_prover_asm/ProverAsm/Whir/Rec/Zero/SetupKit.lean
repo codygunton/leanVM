@@ -56,20 +56,20 @@ theorem regions_apart (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) : Apar
 
 /-- **A constant of the body**, as a region that a walk reads. -/
 theorem const_region (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
-    (hk : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own m) {l : Label} {v : Nat} (hl : (l, wordBytes v) ∈ recTables) (hv : v < 2 ^ 64) :
+    (hk : CallKept rt S σ T pool wp tb cell sc f (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' own m) {l : Label} {v : Nat} (hl : (l, wordBytes (UInt64.ofNat v)) ∈ recTables) (hv : v < 2 ^ 64) :
     Extra S m0 m [(addrOf l, 8)] ∧ WordAt m.dmem (addrOf l + BitVec.ofNat 64 0) 8 (BitVec.ofNat 64 v).toNat := by
   have H := home_of hE hI htb
   have R := ro_of hE hI
   obtain ⟨-, -, -, -, ⟨-, -, htab, -⟩, -⟩ := hE.pre
-  have hl' : (l, wordBytes v) ∈ recTables ++ calleeTables := List.mem_append_left _ hl
+  have hl' : (l, wordBytes (UInt64.ofNat v)) ∈ recTables ++ calleeTables := List.mem_append_left _ hl
   have hro : (addrOf l, 8) ∈ readOnly := List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, hl', rfl⟩))
-  obtain ⟨-, hb, h2, -⟩ := htab _ hl
+  obtain ⟨⟨hb, -⟩, -, h2, -⟩ := htab _ hl'
   have h2 : NoWrap (addrOf l) 8 := h2
   have hin : ∀ q, InRange (addrOf l) 8 q → InRegions readOnly q := fun q hq ↦ ⟨_, hro, hq⟩
   refine ⟨⟨fun r hr ↦ List.mem_singleton.mp hr ▸ ⟨fun i hi ↦ (R.now H hk (hin _ (inRange_lt' hi))).2.1, h2, Nat.succ_pos _⟩, fun r hr q hq ↦ ?_, List.pairwise_singleton _ _⟩, ?_⟩
   · rw [List.mem_singleton.mp hr] at hq
     exact (R.now H hk (hin q hq)).2.2.2.2.2
-  · have h0 : WordAt m0.dmem (addrOf l) 8 v := ProverAsm.Bus.X64.wordAt_of_usizeAt hb
+  · have h0 : WordAt m0.dmem (addrOf l) 8 v := ProverAsm.Bus.X64.wordAt_of_usizeAt ⟨hv, hb⟩
     rw [nat64 hv, show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _]
     exact h0.of_agree fun i hi ↦ (R.now H hk (hin _ (inRange_lt' hi))).1
 
