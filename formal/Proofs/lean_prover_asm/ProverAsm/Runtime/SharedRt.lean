@@ -45,7 +45,7 @@ def HeldMem (σ : RtState) (H : BitVec 64 → Prop) (p : BitVec 64) : Prop :=
 - `off`: the bytes that it holds are data memory, none of the runtime's and in no GOT slot;
 - `step`: it stays in another memory and at another state of the runtime with the same threads, if the held bytes keep
   their values and stay off the runtime's memory, each live block that has one stays live, and no new block has one. -/
-structure Shared [Host] where
+structure Shared [Kraken.Labels] where
   At : RtState → DataMem → (BitVec 64 → Prop) → Prop
   off : ∀ {σ d H}, At σ d H → ∀ p, H p → (d.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1
   step : ∀ {σ σ' d d' H}, At σ d H → SameThreads σ σ' → LiveApart σ' d' → (∀ p, H p → d'.get? p = d.get? p) →

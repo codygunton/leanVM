@@ -165,14 +165,14 @@ theorem entry_return [Host] (h1 : EntryToStart) (h2 : StartEndsFrom) (h3 : Start
       (ProverAsm.Model.End.fieldOf (r j).data.dmem (reg (r i1).data .rdi) 0 = 2 ^ 64 - 1 → NoMemory r i1 j)) ∨ ∃ j, End e r j := by
     obtain ⟨j, l, h | h | h⟩ := h2 c k hl hc r V e hr hbase hH i1 a1
     · exact .inl ⟨j, l, h⟩
-    · exact .inr ⟨j, .memory (noMemory_from h.2 (Nat.le_refl _)) h.1⟩
+    · exact .inr ⟨j, .memory (noMemory_from h.2 (Nat.le_refl _)) ⟨h.1.1, h.1.2.1⟩⟩
     · cases h with
       | refused o s => exact .inr ⟨j, random_end o.2 (.inl s)⟩
       | unanswered o s => exact .inr ⟨j, random_end (V := V) o.2 (.inr s)⟩
       | endless o s =>
         rcases hA c k hl hk hc r hr h0 V e i1 j _ a1 o s with ⟨j, l, h | h | ⟨_, _, o, s⟩⟩ | ⟨⟨j, _, q, no⟩, hn⟩
         · exact .inl ⟨j, l, h⟩
-        · exact .inr ⟨j, .memory (noMemory_from h.2 (Nat.le_refl _)) h.1⟩
+        · exact .inr ⟨j, .memory (noMemory_from h.2 (Nat.le_refl _)) ⟨h.1.1, h.1.2.1⟩⟩
         · exact .inr ⟨j, random_end o s⟩
         · exact .inr ⟨j, .again q no hn⟩
   obtain ⟨j1, l1, b1, p1, q1⟩ | ⟨j, h⟩ := hst

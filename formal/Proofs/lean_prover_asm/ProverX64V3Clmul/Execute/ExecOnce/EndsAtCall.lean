@@ -69,7 +69,7 @@ theorem program_ends_run
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallEnds r Block PagesOf (TopoOwn r rt tb) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B
+  (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr hbase fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B
 
 /-- **The same where `TOPOLOGY` is set at the entry** (`hT`, which no caller is shown to meet): for a run that halts no listed stop is inside its setup. -/
 theorem program_ends_set_run
@@ -90,7 +90,7 @@ theorem program_ends_set_run
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     CallEnds r Block PagesOf (fun _ ↦ False) (PoolOwn r rt tb off) (TopoOwn r rt tb) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolSetupStartAt (PoolOwn r rt tb off) r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 true :=
-  (program_ends_set hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr hbase h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B
+  (program_ends_set hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr hbase h0 fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B).ends.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (b := (progCtx kp rt T σ m)) (runCode hl hm hke) B hr hbase fun _ ↦ setupsEnd_run (b := (progCtx kp rt T σ m)) hr hbase B
 
 /-- **P.05 for one given execution of a Rust caller's call of `cpu::prove`**, with the setups' ends in calls that it makes. -/
 theorem pool_at_program_run
