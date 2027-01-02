@@ -19,9 +19,11 @@ of the thread at `k` needs none of them at `k`, so `start_safe` up to `k + 1` as
 - `start_move`: `start_safe`'s premises with the others' keeps before `k`, the library's facts up to `k + 1`, no end
   of the start up to `k`, and the thread's move at `k`: the move keeps `F`, and after it the thread runs at a place
   of its start or stands at an end of it.
-- `bufIn_own_step`, `start_entries` (`Inv` terms): with `F` the bytes that are not the worker's own (`C.own tb`), a
-  move that keeps `F` keeps the worker's buffer on its own bytes, and its entries (`Gen.SD`'s step) name no tracked
-  byte or leave the tracked bytes as they were on memory; the entries it buffers are its own bytes.
+- `born_bufIn`, `bufIn_own_step`, `start_entries` (`Inv` terms): with `F` the bytes off `O` (the worker's own, its
+  box and its handle's count), the buffer is on `O` at birth, a move that keeps `F` keeps it there, and its entries
+  (`Gen.SD`'s step) name no tracked byte or leave the tracked bytes as they were on memory; those it buffers are on `O`;
+- `start_arrive`, `arrive_endStop`: with the start's phase ghost, the classification's one field at the loop's
+  directive 51 (`idle`, `rem` = R13, a worker) makes the arrival `idle` with `rem = 0`, or an end of the process.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -237,30 +239,30 @@ theorem bufIn_own_step (hb : Pool.BufIn r i k O) (hq : Lift.IS r i k → Lift.Qu
   Pool.bufIn_next hb fun hIS e he ↦ ((hq hIS).2 e he).imp id fun h y hy ↦ Classical.not_not.mp (h y hy)
 
 /-- **The entries of a worker's move in its start** (`Gen.SD`'s step at `k`, from `t.st` with the library's state
-`g` after it), the move keeping the bytes that are not the worker's own (`F := ¬ C.own`, `start_move`) and the
-worker's buffer on its own bytes at `k`: its buffer stays on its own bytes; the entries name no tracked byte, or (its
-buffer empty, the step on memory) the tracked bytes stay on memory; and in a buffering step (`SD`'s first case) the
-entries it buffers are its own bytes. Premises: the tracked bytes are off the worker's own and off the library's after
-the move, and an entry that lands at once names no tracked byte (`Classified.now`). -/
-theorem start_entries {C : Gen.Cls MachineState} {P : Gen.Site} {R : Gen.Rd DataMem Ent}
-    (hRby : ∀ m q, R.byte m q = m.get? q) (hRbs : ∀ e, R.bytes e = e.bytes) {tb : BitVec 64}
-    (hq : Lift.QuietAt r i (fun q ↦ ¬ C.own tb q) k) (hb : Pool.BufIn r i k (C.own tb))
-    (hTrk : ∀ x, P.Trk x → ¬ C.own tb x) (hTl : ∀ x, P.Trk x → ¬ Call.own (r.s (k + 1)).lib x)
+`g` after it), `O` the bytes the worker may buffer (its own, its box and its handle's count: `F := ¬ O` in
+`start_move`), the move keeping the bytes off `O` and the worker's buffer on `O` at `k`: its buffer stays on `O`;
+the entries name no tracked byte, or (its buffer empty, the step on memory) the tracked bytes stay on memory; and in a
+buffering step (`SD`'s first case) the entries it buffers are on `O`. Premises: the tracked bytes are off `O` and off
+the library's after the move, and an entry that lands at once names no tracked byte (`Classified.now`). -/
+theorem start_entries {P : Gen.Site} {R : Gen.Rd DataMem Ent}
+    (hRby : ∀ m q, R.byte m q = m.get? q) (hRbs : ∀ e, R.bytes e = e.bytes)
+    (hq : Lift.QuietAt r i (fun q ↦ ¬ O q) k) (hb : Pool.BufIn r i k (O))
+    (hTrk : ∀ x, P.Trk x → ¬ O x) (hTl : ∀ x, P.Trk x → ¬ Call.own (r.s (k + 1)).lib x)
     {s : MachineState} {g : G} {es : List Ent}
     (hnow : ∀ e ∈ es, (arch lib Call Spawn).now s g e = true → ∀ x, R.Names e x → ¬ P.Trk x)
     (hsd : Gen.SD (arch lib Call Spawn) (r.s k) (r.s (k + 1)) i s g es) :
-    Pool.BufIn r i (k + 1) (C.own tb) ∧
+    Pool.BufIn r i (k + 1) (O) ∧
       (Gen.Off R P.Trk es ∨ Gen.Agree R P.Trk ((arch lib Call Spawn).view ((r.s k).view (arch lib Call Spawn) i) es)
         ((r.s k).view (arch lib Call Spawn) i)) ∧
       ((r.s (k + 1)).buf i = (if ((arch lib Call Spawn).held s g es).isEmpty then (r.s k).buf i
           else (r.s k).buf i ++ [(arch lib Call Spawn).held s g es]) →
-        ∀ e ∈ (arch lib Call Spawn).held s g es, ∀ x, R.Names e x → C.own tb x) := by
-  have hb' : Pool.BufIn r i (k + 1) (C.own tb) := fun e he y hy ↦
+        ∀ e ∈ (arch lib Call Spawn).held s g es, ∀ x, R.Names e x → O x) := by
+  have hb' : Pool.BufIn r i (k + 1) (O) := fun e he y hy ↦
     ((hq.2 e he).elim (fun h ↦ hb e h y hy) fun h ↦ Classical.not_not.mp (h y hy))
   -- an entry the step buffers is in the buffer after it, so on the worker's own bytes
   have hheld : (r.s (k + 1)).buf i = (if ((arch lib Call Spawn).held s g es).isEmpty then (r.s k).buf i
       else (r.s k).buf i ++ [(arch lib Call Spawn).held s g es]) →
-      ∀ e ∈ (arch lib Call Spawn).held s g es, ∀ x, R.Names e x → C.own tb x := fun hbuf e he x ⟨y, hy, hx⟩ ↦ by
+      ∀ e ∈ (arch lib Call Spawn).held s g es, ∀ x, R.Names e x → O x := fun hbuf e he x ⟨y, hy, hx⟩ ↦ by
     have hin : e ∈ ((r.s (k + 1)).buf i).flatten := by
       rw [(Gen.held_flat hbuf).1]
       exact List.mem_append_right _ he
@@ -280,27 +282,49 @@ theorem start_entries {C : Gen.Cls MachineState} {P : Gen.Site} {R : Gen.Rd Data
     have := hq.1 x ⟨hTrk x ht, hTl x ht⟩
     rwa [hv] at this
 
-/-- **The phase after a worker's move in its start** (`start_move`'s second part, `l` the thread's state after the
-move): at a place of its start the worker is at `start` again, at an end of it `start` (a stop) or `idle` with the
-remembered generation `0` (`StartEnd.ready`: R13 is `0` at the loop head), which is at most any generation word.
-The two premises are the classification's (`C`) of the states the start reaches. -/
-theorem start_next {C : Gen.Cls MachineState} {P : Gen.Site} {R : Gen.Rd DataMem Ent} {m : DataMem}
-    {sp tb p wp tp : BitVec 64} {x0 num : Nat} {l : MachineState}
-    (hl : ((r.s (k + 1)).thr i).map Thr.st = some l)
-    (hph : Start.StartPlace lib l.pc → C.ph l = some .start)
-    (hend : Start.StartEnd lib sp tb p wp tp x0 num (view l ((r.s (k + 1)).view (arch lib Call Spawn) i)) →
-      C.ph l = some .start ∨ C.ph l = some .idle ∧ C.rem l = 0)
-    (h : (∃ t', (r.s (k + 1)).thr i = some t' ∧ Start.StartPlace lib t'.st.pc) ∨
-      ∃ t', (r.s (k + 1)).thr i = some t' ∧ t'.mode = .run ∧
-        Start.StartEnd lib sp tb p wp tp x0 num (view t'.st ((r.s (k + 1)).view (arch lib Call Spawn) i))) :
-    C.ph l = some .start ∨ C.ph l = some .idle ∧ C.rem l ≤ Gen.wd (R.byte m) P.gen := by
-  rcases h with ⟨t', ht', hp⟩ | ⟨t', ht', -, he⟩
-  · rw [ht'] at hl
-    cases hl
-    exact .inl (hph hp)
-  · rw [ht'] at hl
-    cases hl
-    exact (hend he).imp id fun h ↦ ⟨h.1, by rw [h.2]; exact Nat.zero_le _⟩
+/-- **A worker's arrival at the end of its start, as the classification reads it** (`l` the worker's state, `m` its
+view): with `C` reading the pool loop's directive 51 (the first generation load) as `idle`, the remembered
+generation R13 and a worker's kind, the one end of the start that is not a stop (`StartEnd.ready`, R13 `0`) is at
+`idle` with `rem` `0`; the others are ends of the process (`handle_alloc_error` as `AbortStop`, a refused key, the C
+library's fatal end on the view). So no premise on `C` at the start's other places is needed when the start's phase
+is ghost (as a claim's is). -/
+theorem start_arrive {C : Gen.Cls MachineState} {l : MachineState} {m : DataMem} {sp tb p wp tp : BitVec 64}
+    {x0 num : Nat}
+    (h51 : ∀ l k, Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k → l.pc = Host.addrOf (k + 51) →
+      C.ph l = some .idle ∧ C.rem l = (reg l.data .r13).toNat ∧ C.wk l = true)
+    (he : Start.StartEnd lib sp tb p wp tp x0 num (view l m)) :
+    (C.ph l = some .idle ∧ C.rem l = 0 ∧ C.wk l = true) ∨ AbortStop l ∨ ProverAsm.Runtime.Spawn.StartRefused l ∨
+      FatalStop lib (view l m) := by
+  cases he with
+  | refused hrf => exact .inr (.inr (.inl hrf))
+  | fatal hf => exact .inr (.inr (.inr hf))
+  | alloc hal => exact .inr (.inl (.inl ⟨handleAllocErrorLabel, by simp [abortEntries, handleAllocErrorLabel], hal⟩))
+  | ready code at_ _ _ r13 =>
+    obtain ⟨hph, hrem, hwk⟩ := h51 l _ code at_
+    refine .inl ⟨hph, ?_, hwk⟩
+    have h0 : reg l.data .r13 = 0#64 := r13
+    rw [hrem, h0]
+    rfl
+
+/-- **The arrival's stops on the thread's own state** (`NoStop (EndStop lib)` reads `t.st`): `start_arrive`, with
+the C library's fatal end moved from the view `m` to `l`, given that `l` and `m` hold the same return word at RSP
+(`FatalStop` reads it; the named premise `hret`). -/
+theorem arrive_endStop {C : Gen.Cls MachineState} {l : MachineState} {m : DataMem} {sp tb p wp tp : BitVec 64}
+    {x0 num : Nat}
+    (h51 : ∀ l k, Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k → l.pc = Host.addrOf (k + 51) →
+      C.ph l = some .idle ∧ C.rem l = (reg l.data .r13).toNat ∧ C.wk l = true)
+    (hret : Mem.loadInt m (rspOf l.data) 8 = Mem.loadInt l.data.dmem (rspOf l.data) 8)
+    (he : Start.StartEnd lib sp tb p wp tp x0 num (view l m)) :
+    (C.ph l = some .idle ∧ C.rem l = 0 ∧ C.wk l = true) ∨ EndStop lib l := by
+  rcases start_arrive h51 he with h | h | h | ⟨hpc, hl⟩
+  · exact .inl h
+  · exact .inr (.inl (.inl h))
+  · exact .inr (.inr h)
+  · refine .inr (.inl (.inr ⟨hpc, ?_⟩))
+    have e : retOf (view l m).data = retOf l.data := by
+      simp only [retOf, X64.view, rspOf] at hret ⊢
+      rw [hret]
+    rwa [e] at hl
 
 end
 
