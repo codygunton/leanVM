@@ -228,7 +228,8 @@ theorem expand_to {ke kn : Nat} (hp : Placed ProverX64V3Clmul.Bus.Closure6Closur
         exact e ▸ hn
       · exact (H.start hT).2.1.2 w h0 hw
     have hU := expand_use (jobX c r i g q rs v s P d) _ _ hin' hpl'
-    refine (ClaimRunSlots.dispatch_each hd hA (expand_each hp hpn (Nat.le_max_left _ _) hE hin' hpl') hU hJ (fun q hq ↦ ?hole) fun _ ↦ hid).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
+    let y := jobX c r i g q rs v s P d
+    refine (ClaimRunSlots.dispatch_each (ids := True) (K := y.K) (R := fun _ ↦ InRegions y.objs) (W := y.W) (Q := y.Q) (N := fun _ ↦ 2) hd hA (expand_each hp hpn (Nat.le_max_left _ _) hE hin' hpl') hU hJ (fun q hq ↦ ?hole) fun _ ↦ hid).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case hole =>
       rw [← Option.not_isSome, hmap q, ← clr_some h.some, Option.not_isSome]
       exact hk.hole q hq (hhu q hq)

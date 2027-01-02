@@ -84,9 +84,8 @@ theorem gh_far {hd : List (BitVec 64)} {f : Nat → BitVec 64} {n j : Nat} (hj :
     List.getD_eq_getElem _ _ (by simpa using hj)]
   simp
 
-omit [Host] in
 /-- **The groups at a leaf** whose check is `groupsOk`. -/
-theorem groups_leaf [Kraken.Labels] [LocalArea] {m0 d d1 : MachineData} {A : Cut2} {S : SState} {e : List (Sym × List Term)} {g : Nat → BitVec 64} {ret : BitVec 64} {b : Nat → BitVec 64} {t : Nat → List Term} (hm : Match (A.env g d ret) S d1) (he : ∀ p ∈ e, p.1.eval (A.env g d ret) = den b p.2)
+theorem groups_leaf [LocalArea] {m0 d d1 : MachineData} {A : Cut2} {S : SState} {e : List (Sym × List Term)} {g : Nat → BitVec 64} {ret : BitVec 64} {b : Nat → BitVec 64} {t : Nat → List Term} (hm : Match (A.env g d ret) S d1) (he : ∀ p ∈ e, p.1.eval (A.env g d ret) = den b p.2)
     (h : groupsOk A S e t = true) (hb : (A.regions g)[0]? = some (frameReg m0)) (hs : ∀ o, (frameReg m0).1 + BitVec.ofNat 64 (o + 8) = gf m0 o) : GroupsAt m0 (fun j ↦ den b (t j)) d1 := by
   simp only [groupsOk, Bool.and_eq_true] at h
   refine ⟨fun p hp j hj ↦ ?_, fun p hp j hj ↦ ?_⟩
@@ -128,16 +127,15 @@ theorem Cleared.stay (he : Entry c) (H : HomeC c) (h : Cleared c r i X q σ' lin
   have k2 := k1.sub (own' := P.blocks c.a.n ++ pv.block 1) (fun _ h ↦ .tail _ h) (List.nodup_cons.mp (own_nodup k1)).2
   exact ⟨h.held.stay he H (s.sub fun _ h ↦ .tail _ h) k2 hL.1, k1, h.many, h.active, h.state, s.word hL.2 (.head _) h.len, s.word hL.2 (.tail _ (.head _)) h.count, h12.trans h.r12, h14.trans h.r14, h15.trans h.r15⟩
 
-omit [Host] in
 /-- The test of a slot's tag. -/
-theorem tag_cond [Kraken.Labels] {env : Env} {t : Nat} (h : (Sym.var 25).eval env = BitVec.ofNat 64 t) (ht : t = 0 ∨ t = 1) : (SBool.not (.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 25)) (.lit 1))).eval env = decide (¬ t = 1) := by
+theorem tag_cond {env : Env} {t : Nat} (h : (Sym.var 25).eval env = BitVec.ofNat 64 t) (ht : t = 0 ∨ t = 1) : (SBool.not (.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 25)) (.lit 1))).eval env = decide (¬ t = 1) := by
   show (!CmpOp.eq.apply .W8 ((UnOp.bytes 0 1).apply .W64 ((Sym.var 25).eval env)) (BitVec.ofNat 64 1)) = _
   rw [h]
   rcases ht with rfl | rfl <;> decide
 
 omit [Host] in
 /-- A word that the memories agree on. -/
-theorem slotW_agree [Kraken.Labels] {d d' : DataMem} {a : BitVec 64} {j : Nat} (hm : ∀ t < 8, (d.get? (a + BitVec.ofNat 64 (32 + 8 * j) + BitVec.ofNat 64 t)).isSome)
+theorem slotW_agree {d d' : DataMem} {a : BitVec 64} {j : Nat} (hm : ∀ t < 8, (d.get? (a + BitVec.ofNat 64 (32 + 8 * j) + BitVec.ofNat 64 t)).isSome)
     (h : ∀ t < 8, d'.get? (a + BitVec.ofNat 64 (32 + 8 * j) + BitVec.ofNat 64 t) = d.get? (a + BitVec.ofNat 64 (32 + 8 * j) + BitVec.ofNat 64 t)) : slotW d' a j = slotW d a j := by
   have h1 : ProverAsm.Runtime.WordAt d (a + BitVec.ofNat 64 (32 + 8 * j)) 8 (wordOf d (a + BitVec.ofNat 64 (32 + 8 * j)) 8) := ⟨hm, rfl⟩
   exact congrArg _ (h1.of_agree h).2
