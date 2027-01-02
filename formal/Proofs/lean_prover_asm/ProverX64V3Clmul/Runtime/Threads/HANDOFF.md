@@ -2658,6 +2658,31 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `thread_start`'s entry; thread 0 in the wait), `Lg := fun g ↦ g = WLib.empty ThS`, `F := fun _ ↦ False`,
     `x0 = 1`, `StartTlsFit`/`DTORS` from P03. Row in EXAMPLES-TWO-THREADS.tsv stays 'no, in work'.
   - Left after (a1): the split, (a2), example (b), `once_mem`/`once_buf`.
+- **Worker `ThreadStart34`** (gate list `/tmp/ts33-gate.txt` on Lucy + the new modules below; no merge of fork main
+  since 161a22098d, which holds 93d721b39c): **example (a1) closed** at the recorded host.
+  - `Examples/MemList.lean`: `memOf ws` (a memory from a list of words `(a, v, n)`, the first winning), `WsApart`,
+    `memOf_get_in`, `memOf_word`, `memOf_word_tail`, `memOf_head_word`, `memOf_isSome`; numbers of regions
+    (`inRange_nat`, `inR`, `apart_nat`, `wsApart_of_nat`, `sep`, `noWrap_of_in`).
+  - `Examples/StartLabels.lean`: the example's label facts as ONE boolean `a1Check f` over the labels' numbers `f`
+    (image words below `0x40000000` and apart, `DTORS` apart from `StartImage`, the TLS cells apart, `thread_start`
+    at none of `stopLs`, the three `tls_index`es at ONE address: the recorded linker made one index, so the example
+    holds one such word); `at_of_low`, `apart_of_B`, `ne_of_B`, `eq_of_B`, `cell_of_B`; `endStop_pc`, `startEnd_pc`.
+  - `Examples/StartEntry.lean`: the worker's objects (`exBox`, `exDp`, `exNp`, `exTp` = `exL.record 1`, RSP
+    `exSp1` = `0x6001FFF8`) and the memory `exD` (pool words: entry `1`, exited `0`, workers' array, length `2`; the
+    record's `Once` `3`; box; closure data; handle count `2`; stack; TLS block zeros but `SPAWN_HOOKS`' state byte;
+    `imgWs`: GOT slots, vtables, `tls_index`, `DTORS` `0`). `Examples/StartFacts.lean`: `wThr`, `exD_startAt`
+    (`StartAt.entry`, so `StartMid`, `o = 1`), `ex_stackIn`, `ex_stackApart`, `ex_countApart`, `ex_boxApart`,
+    `ex_wordsApart` (budget `≤ 0x8000`). NB: everything host-dependent is under `[Host]`, not `[Kraken.Labels]`
+    (`startTlsIn_of` is stated with `[Host]`: a mismatch timed out in `whnf`).
+  - `Examples/StartA1.lean` `start_a1`: from `start_global_of` and `wait_run` over `ReplWait` (thread 0 alone moves),
+    every premise of `StartSafe` is fed to it (`StartSafe … → StartSafeAt r 1 0 …` for every `M`): `exLg` (empty
+    library state), `exRr` (`exR` on `StartKept`), `F` empty, `x0 = 1`; `KeepOn`/`CountOn`/`BoxOn` because memory
+    changes only at the entry word (`exR_same`, `kept_off`), `BoxNotLib` as `WLib.empty` owns nothing, `NoStop` and
+    no `StartEnd` by places (`repl_pc`, `hk0`; the worker's RSP for `ready`).
+  - `ProverAsm/P03/StartA1.lean` (in ProverAsmP03's globs): `a1Check_recorded`, `repl_recorded` (replicate's wait
+    directives 109-127 at none of `stopLs`), `start_a1_recorded`. Row C12.09: `partly`.
+  - Next: the split (plan above, ThreadStart33's entry), then (a2) at the same state (`startSafe_of`'s `DtorsLive`,
+    `BoxBlock`), then example (b) C12.15 and `once_mem`/`once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
