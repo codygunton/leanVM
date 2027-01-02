@@ -397,7 +397,7 @@ theorem Now.call : KeccakCall ProverAsm.Witness.States.holeLib (sC - 2944) tbP c
       · obtain rfl := List.mem_singleton.1 (show b ∈ [(aPf, 0x100000)] from hb)
         exact off (a := aPf) (n := 0x100000) (by omega) (by omega) hq
     link := (loaded hF).link
-    index := fun l hl' ↦ (P.proc.now.index hl').1
+    index := fun l hl' ↦ (P.proc.now.index hl').2.2
     threads := ProverAsm.Witness.LayerTwo.threads_off hF P.proc.hT
     ready := P.proc.now.ready
     inTask := by

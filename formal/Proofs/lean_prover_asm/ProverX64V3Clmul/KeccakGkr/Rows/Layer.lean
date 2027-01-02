@@ -207,7 +207,7 @@ the same of each.
 *The return*: the landed postcondition (`ProveLayerPost`) for the specification's layer. The next claim is at the result, in blocks of its own, and the transcript has the layer. So these three give
 `prove_layer`'s contract with a refused allocation as its one other end (`layerReturn_contract`).
 
-The table's rows in the power basis, the padding rows and the sums of a pass are facts of the proof's invariant and not of this row. -/
+The table's rows in the power basis and its padding rows are in the target `JoinedLayerTables` (`TableHeld`), which no caller needs. The sums of a pass are facts of the proof's invariant. -/
 def LayerTablesAndPass [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   (∀ r, 4 ≤ r → FromLayer rt S0 Sw tb cell off fun k S a d m0 st ↦ r < a.claim.point.length → st.pc = Host.addrOf (k + tableBound) ∧ ∃ σ' lines own x sp pf, LayerKept rt S tb a m0 σ' lines own st.data ∧
     drive (a.at_ d (r + 1)) a.sponge a.proof = some (x, sp, pf) ∧ LayerTranscript own σ' a m0 sp pf st.data ∧ RoundHeld own a m0 x st.data) ∧

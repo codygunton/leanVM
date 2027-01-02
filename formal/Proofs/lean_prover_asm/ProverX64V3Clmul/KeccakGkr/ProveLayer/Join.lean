@@ -48,6 +48,14 @@ structure RowCall [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off
   budget : rt.budget = S0
   entry : LayerEntry rt S tb cell off a d m0
 
+/-- **The table at a cut of the rounds over it**, `x` the specification's state there. The table's rows are in the power basis of `x.s`, the first `live` ones of each segment (`TableOk`, `TailRep`). Each later row of a
+segment is the padding row that the scratch holds for it, so no row is read that no one wrote. With these, the table stands for all rows of the packs `base` (`TableRepr`), which the last challenges, one or two, fold
+into the packs of `x`: the code folds the table only before its next pass. -/
+def TableHeld (a : LayerArgs) (m0 : MachineData) (x : LayerState) (m : MachineData) : Prop :=
+  ∃ (h : Bool) (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (base : PackState) (cs : List E), TableOk a m0 h tw padsW m ∧
+    ProverAsm.Model.KeccakGkr.Callees.TailRep x.s tw ts ∧ ProverAsm.Model.KeccakGkr.Callees.RepArr x.s padsW pads ∧ ProverAsm.Model.KeccakGkr.Layer.TableRepr base.get ts.layout ts.src pads ∧
+    1 ≤ cs.length ∧ cs.length ≤ 2 ∧ x.st = cs.foldl packFold base
+
 /-- **The claim on the last row** (`8263` to the return), or a refused allocation. The state at the start is `RowCut`, with the next point's buffer aligned; the end is the postcondition for the specification's layer. -/
 def LastStretch [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   ∀ {k S : Nat} {a : LayerArgs} {d : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {row : BitVec 64} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {st : MachineState},
@@ -181,20 +189,32 @@ theorem RowCall.atRow (R : RowCall rt S0 Sw tb cell off k S a d m0) {s0 : Machin
   bindR (R.first h0 hpc) fun _ ⟨g1, _, _, _, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦
     (first_to_last R.calls R.hole R.placed R.stack R.budget R.entry H g1).mono fun _ h ↦ h.imp_left fun ⟨g2, _, _, _, _, _, _, _, _, H2⟩ ↦ ⟨g2, _, _, _, _, _, _, _, _, H2, hal⟩
 
+/-- **Each round over the table**, with the table. -/
+theorem rounds_tables {r : Nat} (h4 : 4 ≤ r) : FromLayer rt S0 Sw tb cell off fun k S a d m0 st ↦ r < a.claim.point.length → st.pc = Host.addrOf (k + tableBound) ∧ ∃ σ' lines own x sp pf, LayerKept rt S tb a m0 σ' lines own st.data ∧
+    drive (a.at_ d (r + 1)) a.sponge a.proof = some (x, sp, pf) ∧ LayerTranscript own σ' a m0 sp pf st.data ∧ RoundHeld own a m0 x st.data ∧ TableHeld a m0 x st.data := by
+  intro hB hO k hp S a d m0 hS hb h
+  have R : RowCall rt S0 Sw tb cell off k S a d m0 := ⟨hB, hO, hp, hS, hb, h⟩
+  have he := h.entry hS
+  obtain ⟨_, hj⟩ := jobs_placed hB.list
+  have hpc : Kraken.label! proveLayerSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  by_cases hr : r < a.claim.point.length
+  · refine (eventually_reaches (R.atRound h4 hr (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, _, x, ch, _, _, ts, _, _, sp, pf, pv, σ, H, hal⟩ _ ↦ ?_) (·.row hj rfl hre)
+    have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length := List.mem_append_left _ (List.mem_append_right _ (by simp))
+    exact ⟨by rw [g, tableBound_isCall.1], σ, lines, _, _, sp, pf, H.body.kept h hS, H.drive, H.body.transcript,
+      ⟨point_held H.body.run H.words3 ((layerAt_length (show r + 1 ≤ _ from hr) H.drive).le.trans hr) hb (List.mem_append_right _ hb) hal, value_held he H.value⟩,
+      _, _, ts, _, _, _, ts.bound ++ [ch], H.table, H.rep.1, H.rep.2, H.inv.table, by simp, by have := H.inv.bound; simpa using this, by rw [List.foldl_append, ← H.inv.fold]; rfl⟩
+  · exact .done _ (.inl fun h ↦ absurd h hr)
+
 /-- **The row C9.14 from its last stretch**, for each call. -/
 theorem layer_tables_of (L : LastStretch rt S0 Sw tb cell off) : LayerTablesAndPass rt S0 Sw tb cell off := by
-  refine ⟨fun r h4 hB hO k hp S a d m0 hS hb h ↦ ?_, fun hB hO k hp S a d m0 hS hb h ↦ ?_, fun hB hO k hp S a d m0 hS hb h ↦ ?_⟩
+  refine ⟨fun r h4 hB hO k hp S a d m0 hS hb h ↦ (rounds_tables h4 hB hO k hp S a d m0 hS hb h).mono fun _ h ↦ h.imp_left fun h hr ↦ ?_, fun hB hO k hp S a d m0 hS hb h ↦ ?_, fun hB hO k hp S a d m0 hS hb h ↦ ?_⟩
+  · obtain ⟨g, σ', lines, own, x, sp, pf, h1, h2, h3, h4, -⟩ := h hr
+    exact ⟨g, σ', lines, own, x, sp, pf, h1, h2, h3, h4⟩
   all_goals
     have R : RowCall rt S0 Sw tb cell off k S a d m0 := ⟨hB, hO, hp, hS, hb, h⟩
     have he := h.entry hS
     obtain ⟨_, hj⟩ := jobs_placed hB.list
     have hpc : Kraken.label! proveLayerSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  · by_cases hr : r < a.claim.point.length
-    · refine (eventually_reaches (R.atRound h4 hr (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, _, x, ch, _, _, _, _, _, sp, pf, pv, σ, H, hal⟩ _ ↦ ?_) (·.row hj rfl hre)
-      have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length := List.mem_append_left _ (List.mem_append_right _ (by simp))
-      exact ⟨by rw [g, tableBound_isCall.1], σ, lines, _, _, sp, pf, H.body.kept h hS, H.drive, H.body.transcript,
-        point_held H.body.run H.words3 ((layerAt_length (show r + 1 ≤ _ from hr) H.drive).le.trans hr) hb (List.mem_append_right _ hb) hal, value_held he H.value⟩
-    · exact .done _ (.inl fun h ↦ absurd h hr)
   · have h783 : Kraken.label! ".LProverProveLayer_783" = Host.addrOf (k + 8263) := hp.label (j := 8263) (by decide +kernel)
     refine (eventually_reaches (R.atRow (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, row, x, sp, pf, pv, σ, H, hal⟩ ↦ ?_) (·.row hj rfl hre)
     have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length ++ [(row, 38400)] := List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp)))
