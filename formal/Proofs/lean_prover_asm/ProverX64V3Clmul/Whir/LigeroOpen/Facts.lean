@@ -84,7 +84,7 @@ structure Ok' [Kraken.Labels] (x : Fx) (v : Vw) : Prop where
   qw : v.a.q.toNat + 8 * v.nq < 2 ^ 64
   qgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange v.a.q (8 * v.nq) (gotAddr l + BitVec.ofNat 64 i)
   nq0 : 0 < v.nq
-  few : v.nq * 2 ^ cutOf v.a.N < 2 ^ 51
+  few : v.nq * 2 ^ cutOf v.a.N < 2 ^ 38
   mono : ∀ i j, i < j → j < v.ps.length → v.p i < v.p j
   find : ∀ t < v.nq, ∃ s < v.ps.length, v.p s = v.q t
 
@@ -215,6 +215,9 @@ theorem Ok'.sizes (hv : Ok' x v) : v.nq < 2 ^ 51 := by
   have := hv.few
   have h1 : v.nq * 1 ≤ v.nq * 2 ^ cutOf v.a.N := Nat.mul_le_mul_left _ (Nat.two_pow_pos _)
   omega
+
+/-- The queries are so few that the opening's bytes are fewer than `2 ^ 51`. -/
+theorem Ok'.nq38 (hv : Ok' x v) : v.nq < 2 ^ 38 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ (Nat.two_pow_pos _)) hv.few
 
 /-- The regions of a cut. -/
 theorem Gh.regs (hv : Ok' x v) (h : Gh v g) {new : List (BitVec 64 × Nat)} (hp : Hp x new d) {i ret : Nat} {rd rb ow : List (Nat × Nat)} {regs : List (Reg64 × Sym)} {words : List Write} {al : List (Sym × Nat × Int)}
