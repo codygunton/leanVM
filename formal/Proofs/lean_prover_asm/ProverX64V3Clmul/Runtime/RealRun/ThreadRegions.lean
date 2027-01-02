@@ -26,9 +26,13 @@ structure TlsShape where
   statics : Nat
   /-- The distance from the thread pointer down to `errno`. -/
   errnoBelow : Nat
+  /-- The lowest byte of the libraries' static TLS below the thread pointer (`libc`'s block starts there). -/
+  libs : Nat
+  /-- The distance from the thread pointer down to the `rseq` area (`__rseq_offset`, 32 bytes): the end of the static TLS, the top of the usable stack is there. -/
+  rseqBelow : Nat
 
 /-- `wave0.elf` with glibc 2.41: `0xa0`, `0xa0 + 8 + 0x88`, `0xa0 + 8 + 0x88 - 0x28`. -/
-def recordedShape : TlsShape := ⟨0xa0, 0x130, 0x108⟩
+def recordedShape : TlsShape := ⟨0xa0, 0x160, 0x108, 0x130, 0x160⟩
 
 /-- The threads of a stop by thread id: the first is the process's first thread. -/
 def ths (s : Stop) : List Thread := (s.threads.toArray.qsort fun a b ↦ decide (a.tid < b.tid)).toList
@@ -47,7 +51,7 @@ less the thread's `errno` word (which is `libc`'s thread-local but the thread's 
 (`SpawnOk`: the new thread's descriptor); `Stop.σ.own` leaves the workers' out with their stack mappings. -/
 def Stop.tcbRegions (P : TlsShape) (s : Stop) : List (BitVec 64 × Nat) :=
   s.threads.flatMap fun t ↦
-    (thrPtr t - BitVec.ofNat 64 P.statics, P.statics - P.errnoBelow) ::
+    (thrPtr t - BitVec.ofNat 64 P.libs, P.libs - P.errnoBelow) ::
     (thrPtr t - BitVec.ofNat 64 P.errnoBelow + 4#64, P.errnoBelow - 4 - P.prog) ::
       (if t.stackLo ≤ t.fsBase ∧ t.fsBase < t.stackHi then [(thrPtr t, t.stackHi - t.fsBase)] else [])
 

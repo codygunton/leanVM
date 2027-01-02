@@ -55,8 +55,9 @@ structure RLayout where
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
   record : Nat → BitVec 64
-  tp : Nat → BitVec 64
+  tb : Nat → BitVec 64
   errnoOff : BitVec 64
+  rseqOff : BitVec 64
 
 /-- `startTlsWords`: the thread-local words a worker's start touches (`LayoutOf.lean`: equal to the statement's). -/
 def startTlsWordsR : List (Label × Nat) :=
@@ -86,9 +87,9 @@ def layoutReal (P : TlsShape) (s : Stop) : RLayout :=
         if i == 0 then (BitVec.ofNat 64 t.stackLo, t.stackHi - t.stackLo)
         else (BitVec.ofNat 64 t.stackLo, (tp i - BitVec.ofNat 64 P.statics).toNat - t.stackLo)
     record := fun i ↦ if up && s.started i then s.threadRec i else 0
-    tp := tp
+    tb := fun i ↦ match ts[i]? with | some t => (tlsOf P t).1 + BitVec.ofNat 64 P.prog | none => 0
     errnoOff := 0 - BitVec.ofNat 64 P.errnoBelow
-    }
+    rseqOff := 0 - BitVec.ofNat 64 P.rseqBelow }
 
 /-- **The stack a thread may use below RSP**: a worker's start (`startDepth`: `startFrames` 2048 and `rt.budget` 2048), the largest of the budgets. -/
 def stackBudget : Nat := 2048 + 2048
@@ -106,12 +107,11 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
   let L := layoutReal P s; let up := poolUpB s
   let offs := startTlsWordsR.map fun w ↦ (addrOf w.1, w.2)
   let cur := addrOf currentDtpoffLabel; let wid := addrOf workerIdDtpoffLabel
-  let tb0 : Nat → BitVec 64 := fun i ↦ (L.tls i).1
-  let tbE : Nat → BitVec 64 := fun i ↦ (L.tls i).1 + BitVec.ofNat 64 (L.tls i).2
+  let tbE : Nat → BitVec 64 := L.tb
   let who := fun (i : Nat) (t : Thread) ↦ s!"thread {i} (tid {t.tid}, tp {lhb (thrPtr t)})"
   let errno := fun (t : Thread) ↦ (errnoOf P t).1
   let regs : Nat → Thread → List (String × (BitVec 64 × Nat)) := fun i t ↦
-    [(s!"stack {i}", L.stack i), (s!"tls {i}", L.tls i), (s!"errno {i}", (errno t, 4))] ++
+    [(s!"stack {i}", L.stack i), (s!"tls {i}", L.tls i), (s!"errno {i}", (errno t, 4)), (s!"rseq {i}", (thrPtr t + L.rseqOff, 32))] ++
       (if L.record i == 0 then [] else [(s!"record {i}", (L.record i, threadBytes))])
   let allRegs : List (String × (BitVec 64 × Nat)) :=
     ((List.range (ths s).length).filterMap fun i ↦ ((ths s)[i]?).map (regs i)).flatten ++
@@ -123,7 +123,7 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
     if inside (tb i + cur) 8 (L.tls i) then none
     else some s!"{who i t}: CURRENT cell at tb + {lhb cur} = {lhb (tb i + cur)} (tb = {lhb (tb i)}) is outside (L.tls i) = {lrng (L.tls i)}"
   let ownBy := fun (own : BitVec 64 → Nat → Bool) ↦ perThread s fun i t ↦
-    let bad := (regs i t).filter fun r ↦ !own r.2.1 r.2.2 && !r.1.startsWith "record"
+    let bad := (regs i t).filter fun r ↦ !own r.2.1 r.2.2 && !r.1.startsWith "record" && !r.1.startsWith "rseq"
     if bad.isEmpty then none
     else some s!"{who i t}: has bytes of the runtime's own: {", ".intercalate (bad.map fun r ↦ s!"{r.1} {lrng r.2}")}"
   let ts := ths s
@@ -142,12 +142,13 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
   let curReal := fun (tb : Nat → BitVec 64) ↦ perThread s fun i t ↦
     if tb i + cur == thrPtr t + cur then none
     else some s!"{who i t}: the model's CURRENT cell {lhb (tb i + cur)} is not the real one {lhb (thrPtr t + cur)}"
-  [ ("tbStart", fun _ ↦ perThread s fun i t ↦
-      if thrPtr t == tb0 i then none
-      else some s!"{who i t}: tb = tp = {lhb (thrPtr t)} but (L.tls i).1 = {lhb (tb0 i)}; (L.tls i) = {lrng (L.tls i)}"),
-    ("tbEnd", fun _ ↦ perThread s fun i t ↦
+  let dtp := R.image.dtpoff.map fun l ↦ (BitVec.ofNat 64 l.2, l.1)
+  [ ("tbEnd", fun _ ↦ perThread s fun i t ↦
       if thrPtr t == tbE i then none
-      else some s!"{who i t}: tb = tp = {lhb (thrPtr t)} but (L.tls i).1 + (L.tls i).2 = {lhb (tbE i)}"),
+      else some s!"{who i t}: tb = tp = {lhb (thrPtr t)} but L.tb i = (L.tls i).1 + (L.tls i).2 = {lhb (tbE i)}"),
+    ("tlsIn", fun _ ↦ perThread s fun i t ↦
+      (dtp.find? fun l ↦ !inside (tbE i + l.1) (0 - l.1).toNat (L.tls i)).map fun l ↦
+        s!"{who i t}: the thread-local {l.2} at tb + {lhb l.1} ({(0 - l.1).toNat} bytes) is not in (L.tls i) = {lrng (L.tls i)}"),
     ("number", fun _ ↦ perThread s fun i t ↦
       let v := wordVal s (thrPtr t + wid) 8
       let st := up && s.started i
@@ -156,11 +157,7 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
     ("stack", fun _ ↦ perThread s fun i t ↦
       let sp := (t.r "rsp").toBitVec
       if inside sp 8 (L.stack i) then none else some s!"{who i t}: rsp {lhb sp} (+8) is outside (L.stack i) = {lrng (L.stack i)}"),
-    ("startTlsReal", fun _ ↦ startTls fun i ↦ (L.tp i)),
-    ("startTlsStart", fun _ ↦ startTls tb0),
-    ("errnoA", fun _ ↦ perThread s fun i t ↦
-      if (L.tls i).1 + L.errnoOff == errno t then none
-      else some s!"{who i t}: (L.tls i).1 + errnoOff = {lhb ((L.tls i).1 + L.errnoOff)} but the errno word is {lhb (errno t)} (errnoOff = -{lhx P.errnoBelow} from tb)"),
+    ("startTlsReal", fun _ ↦ startTls L.tb),
     ("errnoB", fun _ ↦ perThread s fun i t ↦
       if tbE i + L.errnoOff == errno t then none
       else some s!"{who i t}: tb + errnoOff = {lhb (tbE i + L.errnoOff)} but the errno word is {lhb (errno t)}"),
@@ -172,14 +169,12 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
         match allRegs[a]?, allRegs[b]? with
         | some x, some y => if a < b && !apartB x.2.1 x.2.2 y.2.1 y.2.2 then some s!"{x.1} {lrng x.2} meets {y.1} {lrng y.2}" else none
         | _, _ => none),
-    ("curStart", fun _ ↦ curIn tb0),
     ("curEnd", fun _ ↦ curIn tbE),
     ("ownRaw", fun _ ↦ ownBy fun a n ↦ (notOwnedB R s a n || insideB a n (s.threadBlocks P)) && regionsApartB [(a, n)] (s.tcbRegions P)),
     ("ownP", fun _ ↦ ownBy fun a n ↦ (offOwnB R s (a, n) || insideB a n (s.threadBlocks P)) && regionsApartB [(a, n)] (s.tcbRegions P)),
     ("paStack", fun _ ↦ workerApart "stack" (fun i ↦ some (L.stack i)) fun i j ↦ i != j),
     ("paArr", fun _ ↦ workerApart "array word" (fun i ↦ if i == 0 then some (L.p + 576#64, 8) else none) fun _ _ ↦ true),
     ("paCnt", fun _ ↦ workerApart "handle count" (fun i ↦ if L.record i == 0 then none else some (L.record i, 8)) fun i j ↦ i != j),
-    ("paCurStart", fun _ ↦ (curReal tb0).orElse fun _ ↦ (curIn tb0).orElse fun _ ↦ workerApart "CURRENT cell" (curCell tb0) fun i j ↦ i != j),
     ("paCurEnd", fun _ ↦ (curReal tbE).orElse fun _ ↦ (curIn tbE).orElse fun _ ↦ workerApart "CURRENT cell" (curCell tbE) fun i j ↦ i != j),
     ("stackBudget", fun _ ↦ perThread s fun i t ↦
       let sp := (t.r "rsp").toBitVec; let B := stackBudget
@@ -243,8 +238,9 @@ def layoutThreadsAt : Row where
     [ .notChecked "c1:Reach" "free: S (each recorded moment is a state of the run; the + checks read them)",
       .notChecked "c1:thr" "free: i, t (each thread of the record, ranged over by the + checks)",
       .notChecked "c2:thr" "free: i, t (each thread of the record, ranged over by the + checks)" ] ++
-    layoutPremises "tbStart" "ThreadsAt: t.tb = (L.tls i).1 (tb at the block's START, as written)" ++
-    layoutPremises "tbEnd" "ThreadsAt: t.tb = (L.tls i).1 + (L.tls i).2 (tb at the block's END, the repair)" ++
+    layoutPremises "tbEnd" "ThreadsAt: t.tb = L.tb i = (L.tls i).1 + (L.tls i).2 (tb at the block's END)" ++
+    layoutPremises "tlsIn" "TlsIn: every @DTPOFF thread-local of the program, whole, lies in L.tls i" ++
+    layoutPremises "apart" "LayoutApart: the threads' regions (tls, errno, rseq, stack, record) and the pool's are pairwise apart" ++
     layoutPremises "number" "ThreadsAt: i < L.T, and WORKER_ID is the thread's number" ++
     layoutPremises "stack" "ThreadsAt: RSP and RSP + 7 in L.stack i" ++
     layoutPremises "stackBudget" "StackBudget: the startDepth (4096) bytes below RSP and its return slot in the USABLE stack [lo, tb - 0x130) (thread 0: its mapping), not the mapping"
@@ -257,8 +253,7 @@ def layoutStartTlsIn : Row where
   premises :=
     [ .notChecked "mem" "free: w (each word of startTlsWords, ranged over by the + checks)",
       .notChecked "InRange" "free: q (a byte of the word, ranged over by the + checks)" ] ++
-    layoutPremises "startTlsReal" "StartTlsIn L i tb, tb the real thread pointer (t0.tb of StartSafe)" ++
-    layoutPremises "startTlsStart" "StartTlsIn L i (L.tls i).1 (tb as LzRun, Stage9 and others use it)"
+    layoutPremises "startTlsReal" "StartTlsIn L i tb, tb the real thread pointer (t0.tb of StartSafe)"
 
 /-- **`OwnApart (ThreadsOwn L)` on the recorded processes**: the threads' stacks, blocks and `errno` words against the runtime's own and against each other. -/
 def layoutOwnApart : Row where
@@ -272,8 +267,7 @@ def layoutOwnApart : Row where
     layoutPremises "apart" "the threads' stacks, blocks, errno words, records, the pool and the array are pairwise apart" ++
     layoutPremises "mapped" "the stacks, blocks, errno words and records are mapped" ++
     layoutPremises "sizes" "no region of all memory: each region is non-empty and under 2^32 bytes" ++
-    layoutPremises "errnoA" "errno word = (L.tls i).1 + L.errnoOff (ThreadsOwn, IdleBytes)" ++
-    layoutPremises "errnoB" "errno word = tb + L.errnoOff, tb at the END (SpawnOk, LibModel's ErrnoCalls)" ++
+    layoutPremises "errnoB" "errno word = L.tb i + L.errnoOff (SpawnOk, LibModel's ErrnoCalls, ThreadsOwn, IdleBytes)" ++
     [ { name := "+ errno's place: rax - fs_base at each return of __errno_location is -0x108", stops := [],
         check := fun c ↦ errnoObserved c.rcd },
       { name := "+ the program's @DTPOFF offsets lie in [-0xa0, 0) (PT_TLS memsz)", stops := [],
@@ -289,12 +283,11 @@ def layoutPoolApart : Row where
   stops := []
   premises :=
     [ .notChecked "A.kept" "open: K i and box i (the start's kept bytes) are not recorded; their layout part is in A.stack, A.cnt and A.cur",
-      layoutKey "paStack" "A.stack", layoutKey "paArr" "A.arr", layoutKey "paCnt" "A.cnt", layoutKey "paCurStart" "A.cur" ] ++
+      layoutKey "paStack" "A.stack", layoutKey "paArr" "A.arr", layoutKey "paCnt" "A.cnt", layoutKey "paCurEnd" "A.cur" ] ++
     layoutPremises "paStack" "PoolApart.stack: L.stack i off every other worker's footprint (its blocks, the entry word, exited)" ++
     layoutPremises "paArr" "PoolApart.arr: the array word off every worker's footprint" ++
     layoutPremises "paCnt" "PoolApart.cnt: the handle's count off every other worker's footprint" ++
-    layoutPremises "paCurStart" "PoolApart.cur: the CURRENT cell at blockOf (L.tls i).1 off is the real one, in L.tls i, off the others" ++
-    layoutPremises "paCurEnd" "PoolApart.cur: the CURRENT cell at blockOf (the block's END) off is the real one, in L.tls i, off the others" ++
+    layoutPremises "paCurEnd" "PoolApart.cur: the CURRENT cell at blockOf (L.tb i) off is the real one, in L.tls i, off the others" ++
     [ .notChecked "h0S" "open: thread 0's footprint off the stack: a site's obligation, not the layout",
       .notChecked "hDS" "open: drain's writes off the stack: a site's obligation, not the layout",
       .notChecked "Hz" "a free predicate",

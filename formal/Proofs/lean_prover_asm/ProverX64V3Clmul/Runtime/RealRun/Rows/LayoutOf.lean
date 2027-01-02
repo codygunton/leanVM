@@ -17,8 +17,8 @@ def RLayout.toPool (L : RLayout) : PoolLayout where
   tls := L.tls
   stack := L.stack
   record := L.record
-  tp := L.tp
   errnoOff := L.errnoOff
+  rseqOff := L.rseqOff
   statics := fun _ ↦ False
 
 theorem startTlsWordsR_eq : startTlsWordsR = startTlsWords := rfl
