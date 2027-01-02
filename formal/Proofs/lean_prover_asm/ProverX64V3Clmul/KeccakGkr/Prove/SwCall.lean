@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Before `slot_weights`** (`c252`, `c253`): `P244`, the output's `block_weights` (ghosts `54`
 its buffer, `55` its length, read bytes), the segments `24 / depth` (`56`), the remainder (`63`). -/

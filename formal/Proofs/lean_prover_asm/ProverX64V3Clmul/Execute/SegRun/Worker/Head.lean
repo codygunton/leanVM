@@ -185,7 +185,7 @@ theorem aliases_head {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc) {en
       show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
     congr 2
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A word below `2 ^ 64`, as a `BitVec`'s number. -/
 theorem toNat_of_word {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
     (BitVec.ofNat 64 v).toNat = v := by

@@ -212,7 +212,7 @@ theorem inG_of {d : DataMem} {a : BitVec 64} {y : F192} {g : Nat → BitVec 64} 
   exact congr (congr (congrArg F192.mk (e 0 (by decide))) (e 1 (by decide))) (e 2 (by decide))
 
 /-- A part of an object that the closure reads. -/
-theorem obj_sub [Kraken.Labels] {x : Cx} {a : BitVec 64} {M o m : Nat} (h : NoWrap a M) (hs : o + m ≤ M) (h0 : 0 < m) (hR : ∀ q, InRange a M q → x.R q) :
+theorem obj_sub [Host] {x : Cx} {a : BitVec 64} {M o m : Nat} (h : NoWrap a M) (hs : o + m ≤ M) (h0 : 0 < m) (hR : ∀ q, InRange a M q → x.R q) :
     Obj x (a + BitVec.ofNat 64 o) m := by
   refine ⟨(noWrap_sub h hs h0).1, h0, fun i hi ↦ .inl (hR _ ?_)⟩
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

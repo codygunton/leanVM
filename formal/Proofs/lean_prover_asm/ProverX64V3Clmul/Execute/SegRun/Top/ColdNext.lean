@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 @[expose] public section
 
 /-- **A byte of the call's that is in no object of the setups**: data memory, not the runtime's, off the stack and off the dispatcher's line. -/
-def Plain [Kraken.Labels] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
+def Plain [Host] (c : Ctx) (σ : RtState) (tb : BitVec 64) (line : BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
   (d.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ scratchRet c.m0 (c.S + segRunFrame) q ∧ (∀ o ∈ setupObjs, ¬ InRange (o.at tb).1 (o.at tb).2 q) ∧
     ¬ InRange (lineBlock line).1 (lineBlock line).2 q
 

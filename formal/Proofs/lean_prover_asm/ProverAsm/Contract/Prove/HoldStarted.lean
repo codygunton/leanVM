@@ -424,7 +424,7 @@ theorem to_start {PR : ProgramRepr} (he : EntryHyp b x R)
     by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he' rfl (hfx' _),
     fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
       (h.elim id False.elim)),
-    hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, σ', hrp, hpost, hlv⟩
+    hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, σ', hrp, hpost, hlv.1⟩
   rcases h with h | h | h
   · refine .inl ⟨(0, 48, 344), by simp, b.base, frameSize + 8, hb0, ?_⟩
     unfold Ctx.res at h

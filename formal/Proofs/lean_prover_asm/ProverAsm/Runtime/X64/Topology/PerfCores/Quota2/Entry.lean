@@ -37,7 +37,7 @@ abbrev preW (u : JU) (C P D Q N : BitVec 64) : List (Nat × BitVec 64) :=
   (24, C) :: (32, P) :: (vecW 72 D Q N ++ u.ws)
 
 /-- **The state before the path's length is in the frame.** -/
-def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+def Pre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (u : JU) (C P D Q N : BitVec 64) (m : MachineData) : Prop :=
   N.toNat ≤ D.toNat ∧ ∃ σ, Cr rt S σ0 tb R m0 8 σ (pL C P D Q u.B) (preW u C P D Q N) m
 
