@@ -27,7 +27,7 @@ variable {rt : Runtime} {S S0 Sw off d k : Nat} {tb cell : BitVec 64} {a : Layer
 
 /-- **The next claim's point so far**, in the block that the run holds for it. -/
 theorem point_held [Kraken.Labels] {bl : List ProverAsm.Statement.TranscriptTier.Region} {own : List (BitVec 64 × Nat)} (hr : LRun (a.call rt S m0) lines bl sp pf pv σc m) (W : Words3 a m0 P x m) (hlen : x.rs.length ≤ a.claim.point.length)
-    (hb : (P.point, 24 * a.claim.point.length) ∈ bl) (ho : (P.point, 24 * a.claim.point.length) ∈ own) (hal : P.point.toNat % 8 = 0) : VecHeld own m.dmem (lf m0 1432) x.rs := by
+    (hb : (P.point, 24 * a.claim.point.length) ∈ bl) (ho : (P.point, 24 * a.claim.point.length) ∈ own) (hal : P.point.toNat % 8 = 0) : ProverAsm.Contract.Prove.Cut.VecHeld own m.dmem (lf m0 1432) x.rs := by
   obtain ⟨-, n1, n2, n3, -⟩ := hr.frame.2.2.1.2.2 _ (hr.blocks _ hb).1
   have n1 : P.point.toNat + 24 * a.claim.point.length ≤ 2 ^ 64 := n1
   refine ⟨P.point, ⟨⟨a.claim.point.length, Round.usize_word W.pointCap, ?_, ?_, hlen, by omega, n2, hal⟩, ?_, elemsAt_bytes.mp W.rs⟩, .inr ⟨_, ho, rfl, Nat.mul_le_mul_left 24 hlen⟩⟩
