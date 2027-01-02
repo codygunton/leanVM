@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.Mle.EvalPar
 
 open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime hiding Disp
-open ProverAsm.Statement.Commit
+open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverAsm.Contract.Commit.Room (allocsVia_from)
 open ProverX64V3Clmul.Mle.FillTab (Disp FillTabPre FillTabPost)
@@ -123,6 +123,30 @@ theorem mleEvalPar_named_libc {km kt kr ke kp kl kf kd kj : Nat}
     hfree htls hplt hdr hS .stopIf (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
     σ pool wp sc table point htb hoff rfl rfl m hm)
 
+/-- **`mle_eval_par` with its stops named, for a small whole table too** (`SmallTable`, a point of fewer than three coordinates included). -/
+theorem mleEvalPar_takes_named {km kt kr ke kp kl kf kd kj : Nat}
+    (hpm : Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km)
+    (hpt : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
+    (hpr : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr)
+    (hpe : Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke)
+    (hpp : Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp)
+    (hpl : Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl)
+    (hpf : Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf)
+    (hpd : Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd)
+    (hpj : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj)
+    (hfit : rt.budget ≤ S0) (hmal : MallocSpec rt S0) (hpma : PosixMemalignSpec rt S0)
+    (hfree : FreeSpec rt S0) (htls : TlsGetAddrSpec rt S0 tb)
+    (hplt : PltJmp "__tls_get_addr") (hdr : DrainSpec rt (claimStack S0) cell off) {S : Nat}
+    (hS : closedStack S0 ≤ S) : ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
+      SpecNamed (failStage (evalParCalls km ke kp kf)) (FewThreads T ∧ (ParFits table.length point.length ∨ SmallTable table.length point.length)) (Kraken.label! mleEvalParLabel)
+        (MleEvalParPre rt S σ T pool wp cell sc table point) (MleEvalParPost rt S σ T pool wp cell sc table point) :=
+  fun σ T pool wp sc table point htb hoff m hm ↦ by
+  obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
+  exact StopIf.of_run (mleEvalPar_takes_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit
+    ((allocsVia_from ⟨m, _⟩ (hmal.up h0c) (hpma.up h0c)).mono fun _ ↦ .inr)
+    hfree htls hplt hdr hS .stopIf (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
+    σ pool wp sc table point htb hoff rfl rfl m hm)
+
 end
 
 #guard_axioms fillTab_named_libc
@@ -130,5 +154,6 @@ end
 #guard_axioms packedEq_named_libc
 #guard_axioms mleEval_named_libc
 #guard_axioms mleEvalPar_named_libc
+#guard_axioms mleEvalPar_takes_named
 
 end ProverX64V3Clmul.Mle.EvalPar
