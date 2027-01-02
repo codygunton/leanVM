@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Examples.FutexCycle
 import ProverX64V3Clmul.Runtime.Threads.Examples.MemOf
+import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
 
 /-!
 # A run with a worker parked for ever (threads, the examples)
@@ -155,6 +156,58 @@ theorem parked_run (c : Cyc G) (hi : c.i ≠ 0) (t0 : Thr MachineState) (d : Dat
   refine cyc_run H ⟨fun j _ ↦ ⟨rfl, rfl⟩, rfl, fun e he ↦ by simp [parkS] at he, fun q _ ↦ ?_,
     .sleep ⟨wSt c, c.tb, .asleep c.pk⟩ (by simp [parkS, hi]) rfl rfl rfl (wSt_futV c d Y)⟩
   simp [Sys.view, Arch.view, parkS]
+
+/-! ## What the cycle's invariant gives at each moment -/
+
+variable {c : Cyc G} {M0 : DataMem}
+
+/-- **Where the worker is**: at `syscall`, or running at no place of the library. -/
+theorem cpos_pc (hT : TextOk lib) (hp : Placed Closure0Closure1Closure12.code c.k) {S : Sys MachineState DataMem Ent G}
+    (h : CPos lib Call Spawn c S) :
+    ∃ t, S.thr c.i = some t ∧ t.tb = c.tb ∧ (t.st.pc = Kraken.label! "syscall" ∨ (¬ lib t.st.pc ∧ t.mode = .run)) := by
+  rcases h with ⟨t, ht, htb, -, -, hf⟩ | ⟨t, ht, htb, -, -, hf⟩ | ⟨t, s, ht, htb, hm, hat, he⟩
+  · exact ⟨t, ht, htb, .inl hf.1.1.1⟩
+  · exact ⟨t, ht, htb, .inl hf.1.1.1⟩
+  · have hpc : t.st.pc = s.pc := congrArg (·.pc) hat.1
+    refine ⟨t, ht, htb, ?_⟩
+    cases he with
+    | done _ hg =>
+      rcases hg with hg | hg | hg
+      · exact .inr ⟨by rw [hpc, hg.1.pc]; exact loopOff hT hp (by decide +kernel) (pos154 hp), hm⟩
+      · exact .inr ⟨by rw [hpc, hg.1.pc]; exact loopOff hT hp (by decide +kernel) (pos160 hp), hm⟩
+      · exact .inl (hpc.trans hg.1.1.1)
+    | step _ _ hs _ => exact .inr ⟨hpc ▸ hs.2, hm⟩
+
+/-- **Memory off the worker's frame and parker is `M0`**: its buffer holds only those bytes. -/
+theorem cyc_mem {S0 S : Sys MachineState DataMem Ent G} (I : CycInv lib Call Spawn c M0 S0 S) :
+    ∀ q, ¬ c.Wb q → S.mem.get? q = M0.get? q := fun q hq ↦ by
+  have hn : q ∉ (((S.buf c.i).flatten).flatMap Ent.bytes).map Prod.fst := by
+    simp only [List.mem_map, List.mem_flatMap]
+    rintro ⟨y, ⟨e, he, hy⟩, rfl⟩
+    exact hq (I.buf e he y hy)
+  have h1 := Lift.get_apply_nmem q _ S.mem hn
+  have h2 := I.view q fun h ↦ hq (.inl h)
+  rw [← h1]
+  exact h2
+
+/-- **A set mapped at the start stays mapped**, on every view, the library owning none of it: the worker's library
+calls (the futex's returns) unmap nothing the library does not own (`MapsKept`), and it is at no spawn. -/
+theorem cyc_mapped (H : CycHyp lib Call Spawn c M0) (hMK : MapsKept Call)
+    (hns : ∀ tb g st g' st' o, Spawn tb g st g' st' o → st.pc ≠ Kraken.label! "syscall")
+    {S0 : Sys MachineState DataMem Ent G} {r : Run (arch lib Call Spawn)} (hw : ∀ n, r.who n = c.i)
+    (hI : ∀ n, CycInv lib Call Spawn c M0 S0 (r.s n)) {X : BitVec 64 → Prop} (h0 : MapInv X (r.s 0)) :
+    ∀ m, MapInv X (r.s m) := fun m ↦
+  mapInv_run (N := m) h0 (fun n _ q _ ho ↦ H.own q ((hI (n + 1)).glib ▸ ho)) (fun n _ t ht ↦ by
+    rw [hw n] at ht ⊢
+    obtain ⟨t', ht', -, hpc⟩ := cpos_pc H.hT H.hp (hI n).pos
+    rw [ht] at ht'; cases ht'
+    refine ⟨fun hl _ _ hm q _ hs ↦ moves_lib (R := fun g' st ↦ ∀ q, ¬ Call.own g' q →
+        (((r.s n).view (arch lib Call Spawn) c.i).get? q).isSome → (st.data.dmem.get? q).isSome) hl
+      (fun _ hc ↦ hMK _ _ _ _ hc) hm q (fun ho ↦ H.own q ((hI (n + 1)).glib ▸ ho)) hs, fun _ _ hsp ↦ ?_⟩
+    have hl : lib t.st.pc := (H.hsp _ _ _ _ _ _ hsp : lib (view t.st _).pc)
+    rcases hpc with h | ⟨h, -⟩
+    · exact absurd h (hns _ _ _ _ _ _ hsp : (view t.st _).pc ≠ _)
+    · exact absurd hl h) m (Nat.le_refl m)
 
 end
 

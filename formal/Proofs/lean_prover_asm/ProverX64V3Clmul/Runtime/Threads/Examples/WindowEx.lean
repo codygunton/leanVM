@@ -37,6 +37,22 @@ def BlEx {G : Type} (L : PoolLayout) (_ : G) (p : BitVec 64) (n : Nat) : Prop :=
 theorem pthread_lib {lib : Int64 → Prop} (hT : TextOk lib) : lib (Kraken.label! "pthread_create") :=
   hT.entries _ (by simp [libEntries])
 
+/-- `__errno_location` is a place of the library whose text is `lib` (`ParkFeet.herr`). -/
+theorem errno_lib {lib : Int64 → Prop} (hT : TextOk lib) : lib (Kraken.label! "__errno_location") :=
+  hT.entries _ (by simp [libEntries])
+
+/-- `pthread_create` is not `syscall` (`OtherApart`). -/
+theorem pthread_ne_syscall (hO : OtherApart) : Kraken.label! "pthread_create" ≠ Kraken.label! "syscall" := fun e ↦
+  hO.2 (Kraken.label! "pthread_create") (List.mem_map.mpr ⟨"pthread_create", by simp [otherNames], rfl⟩)
+    (by simp [e])
+
+/-- **`ParkFeet.hns` for `spawnAt`**: a succeeding `pthread_create` is at neither `syscall` nor `__errno_location`. -/
+theorem spawnAt_ns (hO : OtherApart) (hne : Kraken.label! "pthread_create" ≠ Kraken.label! "__errno_location")
+    {G : Type} (L : PoolLayout) (i : Nat) (sp : BitVec 64) :
+    ∀ tb (g : G) st g' st' o, spawnAt L i sp tb g st g' st' o →
+      st.pc ≠ Kraken.label! "syscall" ∧ st.pc ≠ Kraken.label! "__errno_location" :=
+  fun _ _ _ _ _ _ h ↦ ⟨h.1 ▸ pthread_ne_syscall hO, h.1 ▸ hne⟩
+
 theorem pthread_not_mem (hO : OtherApart) : ¬ MemPc (Kraken.label! "pthread_create") := by
   have h := hO.2 (Kraken.label! "pthread_create")
     (List.mem_map.mpr ⟨"pthread_create", by simp [otherNames], rfl⟩)
