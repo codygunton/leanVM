@@ -31,40 +31,64 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-/-- **`t` can be the state after `s`**: it is in each set that the step from `s` surely reaches. -/
-def CanFollow [Host] (s t : MachineState) : Prop := t.data.fsBase = s.data.fsBase ∧ ∀ Q : MachineState → Prop, Host.step s Q → Q t
+/-- **`t` can be the state after `s`**: the machine has a step from `s`, and `t` is in each set that this step surely reaches. -/
+def CanFollow [Host] (s t : MachineState) : Prop := t.data.fsBase = s.data.fsBase ∧ (∃ Q : MachineState → Prop, Host.step s Q) ∧ ∀ Q : MachineState → Prop, Host.step s Q → Q t
 
-/-- **The premises of `drain`'s contract** (`DrainSpecMachine`) for one dispatch, word for word. -/
-structure DrainPremises [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat) (Post : Ghost → DataMem → Prop)
-    (slot : BitVec 64 → Prop) (out : Int64) (priv : BitVec 64 → Prop) (J I : MachineState → Prop) (stop : Prop → MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData) : Prop where
-  pre : DrainPre S T job cell c 0 m
-  cellAt : cell = tbs 0 + addrOf workerIdDtpoffLabel
-  rtAt : RtAt rt σ m.dmem
-  scratch : TlsScratch σ T tbs off lines m.dmem
-  got : CellsGot T tbs off
-  offRt : ∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p
-  there : PoolThere S T tbs off cell σ lines job wp m
-  room : CounterRoom T job.tasks c
-  entry : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0
-  exited : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0
-  opening : QuietOpen Host.exe rt S T wp σ slot priv o m J μ
-  wait : QuietWait Host.exe (reg m .rdi) slot m J out I
-  stops : ∀ short, StopsOk (stop short)
-  safe : ∀ (short : Prop) stk mem, Placed S T stk σ m mem →
-    let D : Disp := ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel, WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop short⟩
-    D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
-      ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') X Inv fp
+/-- **One instance of `drain`'s contract** (`DrainSpecMachine`): what the contract is for all of. `T`: the threads; `job`, `c`: the job and the counter's first value; `σ`, `tbs`, `lines`: the runtime and the threads' memory; `Post`: what the job leaves; `slot`, `out`, `priv`, `J`, `I`, `stop`, `μ`, `wp`: the site's side; `o`: the
+state at the dispatch's opening; `m`: the sequential view. -/
+structure DrainInstance where
+  T : Nat
+  job : Job
+  c : Nat
+  σ : RtState
+  tbs : Nat → BitVec 64
+  lines : Nat → BitVec 64 × Nat
+  Post : Ghost → DataMem → Prop
+  slot : BitVec 64 → Prop
+  out : Int64
+  priv : BitVec 64 → Prop
+  J : MachineState → Prop
+  I : MachineState → Prop
+  stop : Prop → MachineState → Prop
+  μ : MachineState → Nat
+  wp : BitVec 64
+  o : MachineState
+  m : MachineData
 
-/-- **The end that `drain`'s contract names**: a claim of the dispatch stopped, or the site's wait is over at the instruction `out`, in a state of the site's `I`, where the job's `Post` holds. -/
-def DrainEnd [Host] (m : MachineData) (Post : Ghost → DataMem → Prop) (out : Int64) (I : MachineState → Prop) (stop : Prop → MachineState → Prop) (st : MachineState) : Prop :=
-  DrainStop stop st ∨ st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem
+/-- **The premises of `drain`'s contract** for the instance `x`, word for word (`drainSpec_iff`). Only this definition, `DrainEnd`, `drainSpec_iff` and the change of the host (`Under.premises`) have the contract's words; all else speaks of these. -/
+structure DrainPremises [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) (x : DrainInstance) : Prop where
+  pre : DrainPre S x.T x.job cell x.c 0 x.m
+  cellAt : cell = x.tbs 0 + addrOf workerIdDtpoffLabel
+  rtAt : RtAt rt x.σ x.m.dmem
+  scratch : TlsScratch x.σ x.T x.tbs off x.lines x.m.dmem
+  got : CellsGot x.T x.tbs off
+  offRt : ∀ p, scratchRet x.m (S + drainFrame) p → OffRt x.σ x.T x.tbs off x.lines p
+  there : PoolThere S x.T x.tbs off cell x.σ x.lines x.job x.wp x.m
+  room : CounterRoom x.T x.job.tasks x.c
+  entry : WordAt x.m.dmem (reg x.m .rdi + BitVec.ofNat 64 poolEntry) 8 0
+  exited : WordAt x.m.dmem (reg x.m .rdi + BitVec.ofNat 64 poolExited) 8 0
+  opening : QuietOpen Host.exe rt S x.T x.wp x.σ x.slot x.priv x.o x.m x.J x.μ
+  wait : QuietWait Host.exe (reg x.m .rdi) x.slot x.m x.J x.out x.I
+  stops : ∀ short, StopsOk (x.stop short)
+  safe : ∀ (short : Prop) stk mem, Placed S x.T stk x.σ x.m mem →
+    let D : Disp := ⟨rt, S, x.T, x.tbs, off, x.job, cell, x.σ, x.lines, x.c, x.m, stk, mem, fun w ↦ x.tbs w + addrOf workerIdDtpoffLabel, WorkerIdsOk S x.T x.tbs off cell x.σ x.lines x.m, x.slot, x.priv, x.stop short⟩
+    D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S x.T stk x.m j M d →
+      ∀ σ' d', Late rt x.T x.wp x.tbs γ.rt d σ' d' → x.Post { γ with rt := σ' } d') X Inv fp
 
-/-- **`d` is a call of `drain` in a dispatch whose contract names the end `E`**: from the opening `o`, where the premises of `DrainSpecMachine` hold, a run comes to `d` before the end `E`; `d` is a state of the site's `J` at `drain`'s entry, with RSP and RDI as in the sequential view `m`.
+/-- **The end that `drain`'s contract names** for the instance `x`: a claim of the dispatch stopped, or the site's wait is over at the instruction `out`, in a state of the site's `I`, where the job's `Post` holds. -/
+def DrainEnd [Host] (x : DrainInstance) (st : MachineState) : Prop :=
+  DrainStop x.stop st ∨ st.pc = x.out ∧ x.I st ∧ (∃ j < entryClosed, Waited (reg x.m .rdi) j st.data.dmem) ∧ ∃ γ, x.Post γ st.data.dmem
+
+/-- **`drain`'s contract, by its instances**: from the opening of each instance with the premises each run comes to the end. -/
+theorem drainSpec_iff [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat} : DrainSpecMachine rt S cell off ↔ ∀ x : DrainInstance, DrainPremises rt S cell off x → Eventually (step1 Host.exe) (DrainEnd x) x.o :=
+  ⟨fun h x P ↦ h x.T x.job x.c x.σ x.tbs x.lines x.Post x.slot x.out x.priv x.J x.I x.stop x.μ x.wp x.o x.m P.pre P.cellAt P.rtAt P.scratch P.got P.offRt P.there P.room P.entry P.exited P.opening P.wait P.stops P.safe,
+    fun h T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 ↦ h ⟨T, job, c, σ, tbs, lines, Post, slot, out, priv, J, I, stop, μ, wp, o, m⟩ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩⟩
+
+/-- **`d` is a call of `drain` in a dispatch whose contract names the end `E`**: from the opening `x.o` of an instance with the contract's premises a run comes to `d` before the end `E`; `d` is a state of the site's `J` at `drain`'s entry, with RSP and RDI as in the sequential view `x.m`.
 
 `E` belongs to SOME instance of the contract (a job, its claims, an exit `out`) that holds at this call. -/
 def DrainCall [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) (d : MachineState) (E : MachineState → Prop) : Prop :=
-  ∃ T job c σ tbs lines Post slot out priv J I stop μ wp o m, DrainPremises rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m ∧ J d ∧ RunsBy Host.exe E o d ∧
-    d.pc = Kraken.label! drainLabel ∧ rspOf d.data = rspOf m ∧ reg d.data .rdi = reg m .rdi ∧ E = DrainEnd m Post out I stop
+  ∃ x, DrainPremises rt S cell off x ∧ x.J d ∧ RunsBy Host.exe E x.o d ∧ d.pc = Kraken.label! drainLabel ∧ rspOf d.data = rspOf x.m ∧ reg d.data .rdi = reg x.m .rdi ∧ E = DrainEnd x
 
 /-- **At the place `l` the execution `r` is inside a dispatch** that it made from the place `p` on: it called `drain` at a place `i`, and a run from this call comes to the state at `l`, with no end of the dispatch before or at it. `S` to `Sw`: the stacks for which the contract is a premise.
 
@@ -195,11 +219,9 @@ private theorem Under.wait (h : Under A B) {p : BitVec 64} {slot : BitVec 64 →
   obtain ⟨h1, h2, h3, h4⟩ := hc
   exact @QuietWait.mk (@instLabelsOfHost B) _ _ _ _ _ _ _ (h.labels ▸ h1) h2 (fun st hI ↦ (h3 st hI).imp_right (Or.imp h.stepIn fun ⟨g1, g2⟩ ↦ ⟨h.atomic g1, h.stepIn g2⟩)) fun st hI hl ↦ Eventually.of_imp (fun _ _ ↦ h.step) (h4 st hI hl)
 
-private theorem Under.premises (h : Under A B) {S off T c : Nat} {cell : BitVec 64} {job : Job} {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {Post : Ghost → DataMem → Prop} {slot : BitVec 64 → Prop} {out : Int64}
-    {priv : BitVec 64 → Prop} {J I : MachineState → Prop} {stop : Prop → MachineState → Prop} {μ : MachineState → Nat} {wp : BitVec 64} {o : MachineState} {m : MachineData}
-    (hc : @DrainPremises A rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m) : @DrainPremises B rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m := by
+private theorem Under.premises (h : Under A B) {S off : Nat} {cell : BitVec 64} {x : DrainInstance} (hc : @DrainPremises A rt S cell off x) : @DrainPremises B rt S cell off x := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := hc
-  refine @DrainPremises.mk B _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (h.labels ▸ h1) (h.labels ▸ h2) (h.labels ▸ h3) (h.labels ▸ h4) (h.labels ▸ h5) (h.labels ▸ h6) (h.labels ▸ h7) h8 h9 h10 (h.opening h11) (h.wait h12) (h.labels ▸ h13)
+  refine @DrainPremises.mk B _ _ _ _ _ (h.labels ▸ h1) (h.labels ▸ h2) (h.labels ▸ h3) (h.labels ▸ h4) (h.labels ▸ h5) (h.labels ▸ h6) (h.labels ▸ h7) h8 h9 h10 (h.opening h11) (h.wait h12) (h.labels ▸ h13)
     fun short stk mem hp ↦ ?_
   have g := h14 short stk mem hp
   rw [h.labels] at g
@@ -343,7 +365,7 @@ variable [H : Host] {B : Int64 → Prop} {D : Int64} {r : Nat → MachineState} 
 
 /-- A step, with what can follow it. -/
 private theorem step_follow {Q : MachineState → Prop} (h : Host.step s Q) : Host.step s fun t ↦ Q t ∧ CanFollow s t ∧ (∃ R, Host.step s R) ∧ StepTo Host.exe s t :=
-  stepOn_mono (fun _ h ↦ ⟨h.1.1, ⟨h.1.2, h.2.2⟩, h.2.1, h.2.2⟩) (stepOn_meet (stepOn_fs h))
+  stepOn_mono (fun _ h ↦ ⟨h.1.1, ⟨h.1.2, h.2.1, h.2.2⟩, h.2.1, h.2.2⟩) (stepOn_meet (stepOn_fs h))
 
 /-- **From a state that a run from the call `r i` reaches before the end `E`**: the run to `E` is one of the host that stands still at `r l`, if no such run reaches `r l`. -/
 private theorem run_on {i : Nat} (hn : ¬ (RunsBy Host.exe E (r i) (r l) ∧ ¬ E (r l))) (h : Eventually (step1 Host.exe) E s) (hr : RunsBy Host.exe E (r i) s) :
@@ -360,7 +382,7 @@ private theorem run_on {i : Nat} (hn : ¬ (RunsBy Host.exe E (r i) (r l) ∧ ¬ 
     have hf := step_follow (hs hb)
     refine .step _ (fun t ↦ mid t ∧ CanFollow s t ∧ (∃ R, Host.step s R) ∧ StepTo Host.exe s t) (fun _ ↦ ?_) fun t ⟨h1, _, h3, h4⟩ ↦ ih t h1 (hr.trans (.step hE h3 h4 (.refl t)))
     by_cases hx : B s.pc ∨ s.pc = D
-    · exact standHost_at hx hl fun t ht ↦ ht.2 _ hf
+    · exact standHost_at hx hl fun t ht ↦ ht.2.2 _ hf
     · exact (standHost_step (fun h ↦ hx (.inl h)) fun h ↦ hx (.inr h)).2 hf
 
 omit H in
@@ -399,10 +421,10 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
     (hBD : ¬ B (Kraken.label! drainLabel)) (he : Host.library.entry (Kraken.label! "syscall"))
     (hw : ∀ S', rt.budget ≤ S' → Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S' m ∧ CallRule m) fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) (hn : ¬ InDispatch rt S Sw cell off r p l) :
     @DrainSpecMachine (standHost H B (Kraken.label! drainLabel) r p l) rt S' cell off := by
-  intro T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 hq h12 h13 h14
-  have P := stand_under.premises (@DrainPremises.mk (standHost H B (Kraken.label! drainLabel) r p l) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 hq h12 h13 h14)
-  have hE : Eventually (step1 Host.exe) (DrainEnd m Post out I stop) o := C T job c σ tbs lines Post slot out priv J I stop μ wp o m P.pre P.cellAt P.rtAt P.scratch P.got P.offRt P.there P.room P.entry P.exited P.opening P.wait P.stops P.safe
-  obtain ⟨hshut, hopens, -, -, -, -, hquiet, -⟩ := hq
+  refine (@drainSpec_iff (standHost H B (Kraken.label! drainLabel) r p l) _ _ _ _).2 fun x P' ↦ ?_
+  have P := stand_under.premises P'
+  have hE : Eventually (step1 Host.exe) (DrainEnd x) x.o := drainSpec_iff.1 C x P
+  obtain ⟨hshut, hopens, -, -, -, -, hquiet, -⟩ := @DrainPremises.opening (standHost H B (Kraken.label! drainLabel) r p l) _ _ _ _ _ P'
   -- a confined step of this host, and the step of the first host from the same state
   have both : ∀ {s : MachineState} {Rd Wr : BitVec 64 → Prop} {P mid : MachineState → Prop}, step1In (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l)) Rd Wr s P → ¬ P s → Host.step s mid →
       @Host.step (standHost H B (Kraken.label! drainLabel) r p l) s fun t ↦ P t ∧ mid t ∧ (∃ R, Host.step s R) ∧ StepTo Host.exe s t := fun {s _ _ P mid} h hm hs ↦ by
@@ -412,8 +434,8 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
     have hk' := (standHost_step (fun h ↦ hx (.inl h)) fun h ↦ hx (.inr h)).1 hk
     refine (standHost_step (fun h ↦ hx (.inl h)) fun h ↦ hx (.inr h)).2 (stepOn_mono (fun t ht ↦ ⟨ht.2.2.2 _ hk', ht.1, ht.2.2⟩) (step_follow hs))
   -- from a state of the site in the window
-  have window : ∀ s, Eventually (step1 Host.exe) (DrainEnd m Post out I stop) s → J s → RunsBy Host.exe (DrainEnd m Post out I stop) o s →
-      Eventually (@NativeRustcX64.step1 (standHost H B (Kraken.label! drainLabel) r p l) (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l))) (DrainEnd m Post out I stop) s := fun s h ↦ by
+  have window : ∀ s, Eventually (step1 Host.exe) (DrainEnd x) s → x.J s → RunsBy Host.exe (DrainEnd x) x.o s →
+      Eventually (@NativeRustcX64.step1 (standHost H B (Kraken.label! drainLabel) r p l) (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l))) (DrainEnd x) s := fun s h ↦ by
     induction h with
     | done s h => exact fun _ _ ↦ .done _ h
     | step s mid hs hmid ih =>
@@ -421,10 +443,10 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
       by_cases hb : s.data.fsBase = Host.tp
       swap
       · exact .step _ (fun _ ↦ False) (fun h ↦ absurd h hb) fun _ h ↦ h.elim
-      by_cases hEs : DrainEnd m Post out I stop s
+      by_cases hEs : DrainEnd x s
       · exact .done _ hEs
-      have go : ∀ {Rd Wr : BitVec 64 → Prop}, step1In (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l)) Rd Wr s (fun t ↦ J t ∧ μ t < μ s) →
-          Eventually (@NativeRustcX64.step1 (standHost H B (Kraken.label! drainLabel) r p l) (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l))) (DrainEnd m Post out I stop) s := fun h ↦
+      have go : ∀ {Rd Wr : BitVec 64 → Prop}, step1In (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l)) Rd Wr s (fun t ↦ x.J t ∧ x.μ t < x.μ s) →
+          Eventually (@NativeRustcX64.step1 (standHost H B (Kraken.label! drainLabel) r p l) (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l))) (DrainEnd x) s := fun h ↦
         .step _ _ (fun _ ↦ both h (fun h ↦ absurd h.2 (Nat.lt_irrefl _)) (hs hb)) fun t ht ↦ ih t ht.2.1 ht.1.1 (hR.trans (.step hEs ht.2.2.1 ht.2.2.2 (.refl t)))
       rcases hquiet s hJ with ⟨hpc, hsp, hdi⟩ | ⟨a, -, hs1⟩ | ⟨a, -, -, hs1⟩ | ⟨S1, g1, -, -, hpc, hfw, hcr, hret⟩
       · rw [standHost_labels] at hpc
@@ -433,16 +455,16 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
         · classical
           change (if B s.pc then (if s = r l then t = s else CanFollow s t) else if s.pc = Kraken.label! drainLabel then (∃ i, p ≤ i ∧ i ≤ l ∧ r i = s) ∧ CanFollow s t else Host.library.ans s t) at ht
           rw [ite_eq_right (hpc ▸ hBD), ite_eq_left hpc] at ht
-          exact ⟨ht.1, ht.2.2 _ hf⟩
+          exact ⟨ht.1, ht.2.2.2 _ hf⟩
         · subst i3
-          exact run_on (fun h ↦ hn ⟨i, i1, i2, S', _, hS, hS', ⟨T, job, c, σ, tbs, lines, Post, slot, out, priv, J, I, stop, μ, wp, o, m, P, hJ, hR, hpc, hsp, hdi, rfl⟩, h⟩) (hmid t t1) (.step hEs t3 t4 (.refl t))
+          exact run_on (fun h ↦ hn ⟨i, i1, i2, S', _, hS, hS', ⟨x, P, hJ, hR, hpc, hsp, hdi, rfl⟩, h⟩) (hmid t t1) (.step hEs t3 t4 (.refl t))
       · exact go hs1
       · exact go hs1
       · rw [standHost_labels] at hpc
         have he' : Host.library.entry s.pc := hpc ▸ he
         have hx1 : ¬ B s.pc := fun h ↦ hB _ h he'
         have hx2 : s.pc ≠ Kraken.label! drainLabel := fun h ↦ hD (h ▸ he')
-        refine .step _ (fun t ↦ (J t ∧ μ t < μ s) ∧ mid t ∧ (∃ R, Host.step s R) ∧ StepTo Host.exe s t) (fun _ ↦ (standHost_step hx1 hx2).2 ?_) fun t ht ↦ ih t ht.2.1 ht.1.1 (hR.trans (.step hEs ht.2.2.1 ht.2.2.2 (.refl t)))
+        refine .step _ (fun t ↦ (x.J t ∧ x.μ t < x.μ s) ∧ mid t ∧ (∃ R, Host.step s R) ∧ StepTo Host.exe s t) (fun _ ↦ (standHost_step hx1 hx2).2 ?_) fun t ht ↦ ih t ht.2.1 ht.1.1 (hR.trans (.step hEs ht.2.2.1 ht.2.2.2 (.refl t)))
         have hf := step_follow (hs hb)
         refine .inl ⟨he', fun t ht ↦ ?_⟩
         have hm := (hf.resolve_right fun h ↦ h.1 he').2 t ht
@@ -451,12 +473,12 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
         obtain rfl : pc = _ := hpc
         exact hw S1 g1 d ⟨hfw, hcr⟩ hb t ht
   -- the opening
-  by_cases hEo : DrainEnd m Post out I stop o
+  by_cases hEo : DrainEnd x x.o
   · exact .done _ hEo
   cases hE with
   | done _ h => exact .done _ h
   | step _ mid hs hmid =>
-    by_cases hb : o.data.fsBase = Host.tp
+    by_cases hb : x.o.data.fsBase = Host.tp
     swap
     · exact .step _ (fun _ ↦ False) (fun h ↦ absurd h hb) fun _ h ↦ h.elim
     refine .step _ _ (fun _ ↦ both hopens ?_ (hs hb)) fun t ht ↦ window t (hmid t ht.2.1) ht.1.2 (.step hEo ht.2.2.1 ht.2.2.2 (.refl t))
@@ -487,47 +509,91 @@ theorem InDispatch.ahead {rt : Runtime} {S Sw : Nat} {cell : BitVec 64} {off : N
     ∃ i, p ≤ i ∧ i ≤ l ∧ ∃ S' E, DrainCall rt S' cell off (r i) E ∧ ¬ E (r l) ∧ Eventually (step1 Host.exe) E (r l) := by
   obtain ⟨i, h1, h2, S', E, h3, h4, hc, h5, h6⟩ := h
   refine ⟨i, h1, h2, S', E, hc, h6, ?_⟩
-  obtain ⟨T, job, c, σ, tbs, lines, Post, slot, out, priv, J, I, stop, μ, wp, o, m, P, -, hR, -, -, -, rfl⟩ := hc
-  have hE := C S' h3 h4 T job c σ tbs lines Post slot out priv J I stop μ wp o m P.pre P.cellAt P.rtAt P.scratch P.got P.offRt P.there P.room P.entry P.exited P.opening P.wait P.stops P.safe
-  by_cases ho : o.data.fsBase = Host.tp
+  obtain ⟨x, P, -, hR, -, -, -, rfl⟩ := hc
+  have hE := drainSpec_iff.1 (C S' h3 h4) x P
+  by_cases ho : x.o.data.fsBase = Host.tp
   · exact (still_ahead ho hE (hR.trans h5)).1
   · -- the base is kept, so the opening has it too
     exact absurd ((run_base (hR.trans h5)).symm.trans ((hr.base l).trans hb)) ho
 
 /-! ## The first arrival -/
 
+omit H in
+/-- An execution stays where the machine has no step. -/
+private theorem stuck_last {H : Host} (hr : @Trace H r) {j : Nat} (h : ¬ ∃ Q, @Host.step H (r j) Q) (hjl : j ≤ l) : r l = r j := by
+  induction l, hjl using Nat.le_induction with
+  | base => rfl
+  | succ n _ ih => exact ((hr n).resolve_left fun h' ↦ h (ih ▸ h'.1)).2.trans ih
+
+omit H in
+/-- **At the place `l` itself the host stands still.** -/
+private theorem stand_last {H : Host} (hl : B (r l).pc) : (∃ Q, @Host.step (standHost H B D r p l) (r l) Q) ∧ ∀ Q : MachineState → Prop, @Host.step (standHost H B D r p l) (r l) Q → Q (r l) := by
+  classical
+  refine ⟨⟨fun _ ↦ True, .inl ⟨.inr (.inl hl), fun _ _ ↦ trivial⟩⟩, fun Q hQ ↦ (hQ.resolve_right fun h ↦ h.1 (.inr (.inl hl))).2 _ ?_⟩
+  show if B (r l).pc then (if r l = r l then r l = r l else @CanFollow H (r l) (r l)) else _
+  rw [ite_eq_left hl, ite_eq_left rfl]
+
+omit H in
+/-- **Before it each step of `r` is one of that host.** -/
+private theorem stand_next {H : Host} (hr : @Trace H r) {j : Nat} (h1 : p ≤ j) (hjl : j < l) (hx : r j ≠ r l) :
+    (∃ Q, @Host.step (standHost H B D r p l) (r j) Q) ∧ ∀ Q : MachineState → Prop, @Host.step (standHost H B D r p l) (r j) Q → Q (r (j + 1)) := by
+  classical
+  have hm : ∃ Q, @Host.step H (r j) Q := Classical.byContradiction fun h ↦ hx (stuck_last hr h (Nat.le_of_lt hjl)).symm
+  have fol : @CanFollow H (r j) (r (j + 1)) := ⟨(hr.base (j + 1)).trans (hr.base j).symm, hm, ((hr j).resolve_right fun h ↦ h.1 hm).2⟩
+  by_cases hc : B (r j).pc ∨ (r j).pc = D
+  · refine ⟨⟨fun _ ↦ True, .inl ⟨.inr hc, fun _ _ ↦ trivial⟩⟩, fun Q hQ ↦ (hQ.resolve_right fun h ↦ h.1 (.inr hc)).2 _ ?_⟩
+    show if B (r j).pc then (if r j = r l then _ else @CanFollow H (r j) _) else if (r j).pc = D then (∃ i, p ≤ i ∧ i ≤ l ∧ r i = r j) ∧ @CanFollow H (r j) _ else _
+    by_cases hx1 : B (r j).pc
+    · rw [ite_eq_left hx1, ite_eq_right hx]
+      exact fol
+    · rw [ite_eq_right hx1, ite_eq_left (hc.resolve_left hx1)]
+      exact ⟨⟨j, h1, Nat.le_of_lt hjl, rfl⟩, fol⟩
+  · have e := fun Q ↦ standHost_step (H := H) (r := r) (p := p) (l := l) (Q := Q) (fun h ↦ hc (.inl h)) fun h ↦ hc (.inr h)
+    exact ⟨hm.imp fun Q ↦ (e Q).2, fun Q hQ ↦ fol.2.2 Q ((e Q).1 hQ)⟩
+
 /-- What the host that stands still at `r l` surely reaches from a place of `r` up to `l`, `r` reaches by `l`. -/
 private theorem stand_meets (hr : Trace r) (hb : (r 0).data.fsBase = Host.tp) (hl : B (r l).pc) {G : MachineState → Prop} (h : Eventually (@NativeRustcX64.step1 (standHost H B D r p l) (@Host.exe (standHost H B D r p l))) G s) :
     ∀ j, p ≤ j → j ≤ l → r j = s → ∃ a, p ≤ a ∧ a ≤ l ∧ G (r a) := by
-  classical
   induction h with
   | done s h => exact fun j h1 h2 e ↦ ⟨j, h1, h2, e ▸ h⟩
   | step s mid hs _ ih =>
     intro j h1 h2 e
     have hs := hs ((congrArg (·.data.fsBase) e).symm.trans ((hr.base j).trans hb))
-    have fol : j < l → CanFollow s (r (j + 1)) := fun _ ↦ by
-      refine ⟨?_, fun Q hQ ↦ ?_⟩
-      · rw [← e, hr.base, hr.base j]
-      · rw [← e] at hQ
-        exact ((hr j).resolve_right fun h ↦ h.1 ⟨Q, hQ⟩).2 Q hQ
-    have at_ : B s.pc ∨ s.pc = D → ∀ t, (@Host.library (standHost H B D r p l)).ans s t → mid t := fun hx ↦ (hs.resolve_right fun h ↦ h.1 (.inr hx)).2
-    by_cases hx : s = r l
-    · refine ih s (at_ (.inl (hx ▸ hl)) s ?_) j h1 h2 e
-      show if B s.pc then (if s = r l then s = s else CanFollow s s) else _
-      rw [ite_eq_left (show B s.pc from hx ▸ hl), ite_eq_left hx]
-    have hjl : j < l := Nat.lt_of_le_of_ne h2 fun h ↦ hx (h ▸ e.symm)
-    refine ih (r (j + 1)) ?_ (j + 1) (Nat.le_succ_of_le h1) hjl rfl
-    by_cases hx1 : B s.pc
-    · refine at_ (.inl hx1) _ ?_
-      show if B s.pc then (if s = r l then _ else CanFollow s _) else _
-      rw [ite_eq_left hx1, ite_eq_right hx]
-      exact fol hjl
-    by_cases hx2 : s.pc = D
-    · refine at_ (.inr hx2) _ ?_
-      show if B s.pc then _ else if s.pc = D then (∃ i, p ≤ i ∧ i ≤ l ∧ r i = s) ∧ CanFollow s _ else _
-      rw [ite_eq_right hx1, ite_eq_left hx2]
-      exact ⟨⟨j, h1, h2, e⟩, fol hjl⟩
-    · exact (fol hjl).2 _ ((standHost_step hx1 hx2).1 hs)
+    subst e
+    by_cases hx : r j = r l
+    · exact ih (r j) (by rw [hx] at hs ⊢; exact (stand_last hl).2 _ hs) j h1 h2 rfl
+    have hjl : j < l := Nat.lt_of_le_of_ne h2 fun h ↦ hx (congrArg r h)
+    exact ih (r (j + 1)) ((stand_next hr h1 hjl hx).2 _ hs) (j + 1) (Nat.le_succ_of_le h1) hjl rfl
+
+omit H in
+/-- **The execution that stands still from its first place `n` on with the state `r l`** is one of that host. -/
+theorem standHost_trace {H : Host} (hr : @Trace H r) (hl : B (r l).pc) {n : Nat} (hn : n ≤ l) (e : r n = r l) (hf : ∀ j < n, r j ≠ r l) : @Trace (standHost H B D r 0 l) fun j ↦ r (min j n) := fun j ↦ by
+  dsimp only
+  rcases Nat.lt_or_ge j n with hj | hj
+  · rw [Nat.min_eq_left (Nat.le_of_lt hj), Nat.min_eq_left hj]
+    exact .inl (stand_next hr (Nat.zero_le _) (Nat.lt_of_lt_of_le hj hn) (hf j hj))
+  · rw [Nat.min_eq_right hj, Nat.min_eq_right (Nat.le_succ_of_le hj), e]
+    exact .inl (stand_last hl)
+
+omit H in
+/-- **A possible run of that host is one of the first host**: at a changed address it goes on as the first host does, or it stays. -/
+theorem runsBy_stand {H : Host} {E : MachineState → Prop} {a b : MachineState} (h : @RunsBy (standHost H B D r p l) (@Host.exe (standHost H B D r p l)) E a b) : @RunsBy H (@Host.exe H) E a b := by
+  classical
+  induction h with
+  | refl a => exact .refl a
+  | @step a b c h1 h2 h3 _ ih =>
+    by_cases hc : B a.pc ∨ a.pc = D
+    · have ha : (@Host.library (standHost H B D r p l)).ans a b := h3 _ (.inl ⟨.inr hc, fun _ h ↦ h⟩)
+      change (if B a.pc then (if a = r l then b = a else @CanFollow H a b) else if a.pc = D then (∃ i, p ≤ i ∧ i ≤ l ∧ r i = a) ∧ @CanFollow H a b else H.library.ans a b) at ha
+      by_cases hx1 : B a.pc
+      · rw [ite_eq_left hx1] at ha
+        split at ha
+        · exact ha ▸ ih
+        · exact .step h1 ha.2.1 ha.2.2 ih
+      · rw [ite_eq_right hx1, ite_eq_left (hc.resolve_left hx1)] at ha
+        exact .step h1 ha.2.2.1 ha.2.2.2 ih
+    · have e := fun Q ↦ standHost_step (H := H) (r := r) (p := p) (l := l) (Q := Q) (fun h ↦ hc (.inl h)) fun h ↦ hc (.inr h)
+      exact .step h1 (h2.imp fun Q ↦ (e Q).1) (fun Q hQ ↦ h3 Q ((e Q).2 hQ)) ih
 
 /-- **The first arrival, from a theorem for each host.** `G`: what the run from the place `p` of `r` surely reaches (`h`). If this holds too at each host that stands still at a place of `r` in `B` inside no dispatch (`T`), then `r` comes to a place with `G`, and each place before at an address of `B` is inside a dispatch. -/
 theorem first_outside {rt : Runtime} {S Sw : Nat} {cell : BitVec 64} {off : Nat} {G : MachineState → Prop} (hr : Trace r) (hb : (r 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) G (r p))
@@ -545,6 +611,9 @@ end
 
 end ProverX64V3Clmul.DispKit
 
+#guard_axioms ProverX64V3Clmul.DispKit.drainSpec_iff
 #guard_axioms ProverX64V3Clmul.DispKit.standHost_drain
 #guard_axioms ProverX64V3Clmul.DispKit.InDispatch.ahead
+#guard_axioms ProverX64V3Clmul.DispKit.standHost_trace
+#guard_axioms ProverX64V3Clmul.DispKit.runsBy_stand
 #guard_axioms ProverX64V3Clmul.DispKit.first_outside
