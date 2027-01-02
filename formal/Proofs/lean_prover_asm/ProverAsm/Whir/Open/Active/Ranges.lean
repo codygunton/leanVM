@@ -82,7 +82,8 @@ theorem ranges_len (a : OpenArgs) (c : Nat) : (rangeTerms a c).ranges.length = c
 
 theorem rangeAt_eqs {d d' : DataMem} {p : BitVec 64} {r : Nat × Nat} (h : Eqs d d' p 16) (hx : RangeAt d p r) : RangeAt d' p r := rangeAt_keep h hx
 
-theorem range_label : ProverX64V3Clmul.Std.RawVecGrowOne3.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+theorem range_label : ProverX64V3Clmul.Std.RawVecGrowOne3.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup :=
+  callee_of_site 3090 (by decide +kernel) (by decide +kernel)
 
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m m' : MachineData} {k c : Nat}
   {lines : Nat → BitVec 64 × Nat} {own x : List (BitVec 64 × Nat)} {e pt pw : BitVec 64 × Nat} {ct cw : Nat} {s0 st : MachineState} {calls : List LibSite} {gp q : BitVec 64}

@@ -513,7 +513,7 @@ theorem shape_of : RecShape (ra x) := by
 
 /-! ## The entry -/
 
-theorem recTables_mem : ∀ t ∈ recTables ++ calleeTables, t ∈ proveImageAll.tables := by decide +kernel
+theorem recTables_mem : ∀ t ∈ recTables ++ calleeTables, t ∈ proveImageAll.tables := by mem_by_index
 theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by decide +kernel
 theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by decide +kernel
 theorem once_slot : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots := by decide +kernel

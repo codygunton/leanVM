@@ -203,16 +203,18 @@ theorem stack_open (hS : S ≤ 0xF0000) : StackAt (mO d) S 0x21210008 0x21300008
 /-! ## The image -/
 
 omit [Kraken.Labels] [End] in
-theorem openTables_mem : ∀ t ∈ openTables ++ calleeTables, t ∈ proveImageAll.tables := by decide +kernel
+theorem openTables_mem : ∀ t ∈ openTables ++ calleeTables, t ∈ proveImageAll.tables := by mem_by_index
 omit [Kraken.Labels] [End] in
-theorem pcsTables_mem : ∀ t ∈ pcsOpenTables, t ∈ proveImageAll.tables := by decide +kernel
+theorem pcsTables_mem : ∀ t ∈ pcsOpenTables, t ∈ proveImageAll.tables := by mem_by_index
 omit [Kraken.Labels] [End] in
 theorem jobTables_mem : ∀ t ∈ openJobTables, t ∈ proveImageAll.tables := by decide +kernel
 omit [Kraken.Labels] [End] in
 theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by decide +kernel
 omit [Kraken.Labels] [End] in
 theorem callee_slots : ∀ v ∈ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables,
-    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := fun _ hv ↦
+  (show ∀ y ∈ (whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables).map fun v ↦ (v.1, vtableCall, v.2),
+    y ∈ proveImageAll.slots by mem_by_index) _ (List.mem_map_of_mem hv)
 omit [Kraken.Labels] [End] in
 theorem open_slots : ∀ v ∈ openVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
 omit [Kraken.Labels] [End] in

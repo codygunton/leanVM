@@ -1,5 +1,6 @@
 import ProverAsm.P03Rec.Library
 import ProverX64V3Clmul.Runtime.Threads.Start.Theorem
+import ProverAsm.Heavy
 
 /-!
 # A worker's start: its premises on the code, the labels and the library's places, at the recorded host
@@ -93,6 +94,12 @@ theorem dtors_align_recorded :
   rw [place_label ha]
   simpa using h8
 
+/-- A code of the certificate's functions, found by its index: a `decide` of `f.1.2 = c` would compare the code with
+itself directive by directive, the labels byte by byte. -/
+theorem any_code {c : List Directive} (h : c ∈ fs.map (·.1.2)) : (fs.any fun f ↦ decide (f.1.2 = c)) = true := by
+  obtain ⟨f, hf, rfl⟩ := List.mem_map.1 h
+  exact List.any_eq_true.2 ⟨f, hf, decide_eq_true rfl⟩
+
 /-- The start's codes are the certificate's functions. -/
 theorem start_codes_ok :
     [ProverX64V3Clmul.Runtime.ThreadStart.code, ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code,
@@ -101,7 +108,13 @@ theorem start_codes_ok :
       ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code, ProverX64V3Clmul.Std.GetOrInitClosure0.code,
       ProverX64V3Clmul.Isa.OnceCall.code, ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code].all
       (fun c ↦ fs.any fun f ↦ decide (f.1.2 = c)) = true := by
-  decide +kernel
+  have h : ∀ c ∈ [ProverX64V3Clmul.Runtime.ThreadStart.code, ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code,
+      ProverX64V3Clmul.Pool.Closure0Closure1Shim.code, ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code,
+      ProverX64V3Clmul.Runtime.SpawnHooksDrop.code, ProverX64V3Clmul.Runtime.DropBoxFnOnceSlice.code,
+      ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code, ProverX64V3Clmul.Std.GetOrInitClosure0.code,
+      ProverX64V3Clmul.Isa.OnceCall.code, ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code], c ∈ fs.map (·.1.2) := by
+    mem_by_index
+  exact List.all_eq_true.2 fun c hc ↦ any_code (h c hc)
 
 /-- **The stub `__tls_get_addr@PLT` is placed** in the recorded host: the linker's stub section. -/
 theorem stub_recorded :

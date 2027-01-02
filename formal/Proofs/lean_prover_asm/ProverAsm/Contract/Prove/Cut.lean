@@ -115,6 +115,12 @@ theorem _root_.ProverAsm.Runtime.StageStop.call [Host] {G : Stage} {l : Label} {
 theorem mem_dtorsOf {F : List Directive} {lo hi i : Nat} {l : Label} (h : (i, some l) ∈ callsIn F lo hi) (hl : l ∈ dtorFns) : l ∈ dtorsOf F lo hi :=
   List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, h, rfl⟩, decide_eq_true hl⟩
 
+/-- **A function that the code `F` calls at directive `i`** and that is no stop entry is one of the stage's callees. To decide the
+call at `i` is much cheaper than to decide the membership itself: the kernel would compare the labels of the list without duplicates pair by pair. -/
+theorem callee_of_site {F : List Directive} {lo hi : Nat} {l : Label} (i : Nat) (h : (i, some l) ∈ callsIn F lo hi) (hs : decide (l ∉ stopEntries ∧ '@' ∉ l.toList) = true) :
+    l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup :=
+  List.mem_dedup.mpr (List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, h, rfl⟩, hs⟩)
+
 variable {d : DataMem} {a p : BitVec 64}
 
 theorem flat_unique : ∀ {xs ys : List E} {p : BitVec 64}, BytesAt d p (xs.flatMap E.toBytes) → BytesAt d p (ys.flatMap E.toBytes) → xs.length = ys.length → xs = ys

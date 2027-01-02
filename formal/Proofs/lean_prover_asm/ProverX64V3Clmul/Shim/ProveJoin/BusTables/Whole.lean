@@ -36,7 +36,9 @@ theorem stretch_bounds : busNext = 4854 ∧ tableCall = 5289 := by decide +kerne
 
 /-- The three functions of the stretch that may end in a refused allocation. -/
 theorem stretch_subs : ∀ l ∈ [powersLabel, scaledLabel, coreReserveSym],
-    l ∈ (((callsIn execCode 4854 5289).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+    l ∈ (((callsIn execCode 4854 5289).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup :=
+  List.forall_mem_cons.2 ⟨callee_of_site 4872 (by decide +kernel) (by decide +kernel), List.forall_mem_cons.2 ⟨callee_of_site 4958 (by decide +kernel) (by decide +kernel),
+    List.forall_mem_singleton.2 (callee_of_site 5257 (by decide +kernel) (by decide +kernel))⟩⟩
 
 /-- Its own allocation is the array's. -/
 theorem stretch_malloc : (4874, "malloc@GOTPCREL") ∈ (callsIn execCode 4854 5289).map fun c ↦ (c.1, c.2.getD "") := by decide +kernel

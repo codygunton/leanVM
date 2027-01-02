@@ -3,6 +3,8 @@ module
 public meta import Lean.Elab.Tactic.Basic
 public meta import Lean.Elab.Command
 public meta import Lean.Util.CollectAxioms
+public meta import Lean.Meta.Tactic.AuxLemma
+public meta import Std.Data.HashMap
 
 /-!
 # `heavy_decide`, the heavy-check tactic
@@ -25,6 +27,14 @@ directory; the nightly job does, and the gate before a merge to an upstream bran
 the guard does not tell them apart: `escape-scan.py` (no `native_decide` outside this file) and the kernel mode (the
 three axioms exactly) catch a stray one. The guard is a convenience next to the proof; `run/axioms.sh` is the
 authority on the package's axioms.
+
+Two tactics check an equation of literals in the kernel without evaluating a decision procedure, in both modes:
+
+- `kernel_rfl` closes `a = b` by `rfl`, which only the kernel checks;
+- `mem_by_index` closes `a ∈ L` and `∀ x ∈ A, x ∈ B`, for closed lists: it finds each element's index in the terms
+  of the list here (an untrusted search), and the kernel checks `L[i]? = some a` by `rfl`. A `decide` of such a
+  membership compares the elements with their derived equality, and on labels the kernel builds each string's bytes
+  and compares them byte by byte; `rfl` compares two literals.
 -/
 
 public meta section
@@ -68,5 +78,133 @@ open Lean Elab Command in
     unless bad.isEmpty do
       throwError m!"'{c}' depends on axioms beyond the mode's ({if kernel then "kernel" else "development"}): \
         {bad.qsort Name.lt |>.toList}"
+
+open Lean Elab Tactic Meta in
+/-- Closes `a = b` by `rfl`, which only the kernel checks. -/
+elab "kernel_rfl" : tactic => withMainContext do
+  let g ← getMainGoal
+  let ty := (← instantiateMVars (← g.getType)).consumeMData
+  let some (α, a, _) := ty.eq? | throwError "kernel_rfl: not an equality"
+  if ty.hasMVar || ty.hasFVar then throwError "kernel_rfl: the statement is not closed"
+  g.assign (mkConst (← mkAuxLemma [] ty (mkApp2 (mkConst ``Eq.refl [← getLevel α]) α a)))
+
+end
+
+public section
+
+/-- The elements of `A` are those of `B` at the indexes `is`. -/
+theorem ProverAsm.forall_mem_of_idx {α : Type _} {A B : List α} (is : List Nat) (h : A.map some = is.map fun i ↦ B[i]?) :
+    ∀ x ∈ A, x ∈ B := by
+  induction A generalizing is with
+  | nil => intro x hx; cases hx
+  | cons a A ih =>
+    cases is with
+    | nil => cases h
+    | cons i is =>
+      simp only [List.map_cons, List.cons.injEq] at h
+      intro x hx
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact List.mem_of_getElem? h.1.symm
+      · exact ih is h.2 x hx
+
+/-- A check of a list from `i` on, as the check of `k` elements and of the rest: a long `decide` of `L.all p` split into
+declarations of their own, each of which the kernel forgets before the next. -/
+theorem ProverAsm.all_drop_of {α : Type _} {p : α → Bool} {L : List α} (i k : Nat)
+    (h1 : ((L.drop i).take k).all p = true) (h2 : (L.drop (i + k)).all p = true) : (L.drop i).all p = true := by
+  rw [← List.take_append_drop k (L.drop i), List.all_append, h1, Bool.true_and, List.drop_drop]
+  first | exact h2 | (rw [Nat.add_comm]; exact h2)
+
+end
+
+public meta section
+
+namespace ProverAsm.MemByIndex
+open Lean Meta Elab Tactic
+
+/-- The elements of a closed list, by weak head normal forms. -/
+partial def listElems (e : Expr) (acc : Array Expr := #[]) : MetaM (Array Expr) := do
+  let e ← whnfD e
+  match_expr e with
+  | List.cons _ h t => listElems t (acc.push h)
+  | List.nil _ => return acc
+  | _ => throwError "mem_by_index: not a list literal: {e}"
+
+/-- The string first in a pair, if it has one. -/
+def key (e : Expr) : MetaM (Option String) := do
+  match (← whnfD e).getAppFnArgs with
+  | (``Prod.mk, #[_, _, k, _]) => match ← whnfD k with
+    | .lit (.strVal s) => return some s
+    | _ => return none
+  | _ => return none
+
+/-- The list and the element of a membership `x ∈ L`. -/
+def memArgs? (e : Expr) : Option (Expr × Expr) :=
+  match e.getAppFnArgs with
+  | (``Membership.mem, #[_, _, _, L, x]) => some (L, x)
+  | _ => none
+
+/-- A list's elements, with the first index of each term and, when asked, the strings first in them. -/
+structure Table where
+  elems : Array Expr
+  first : Std.HashMap Expr Nat
+  keys : Option (Array (Option String)) := none
+
+def Table.of (L : Expr) : MetaM Table := do
+  let es ← listElems L
+  let mut first : Std.HashMap Expr Nat := {}
+  for h : i in [:es.size] do
+    unless first.contains es[i] do first := first.insert es[i] i
+  return { elems := es, first }
+
+/-- The index of `a` in the list: the same term, else a term that unifies at reducible transparency, else the first
+pair with the same string first. The kernel checks the element there. -/
+def Table.find (t : Table) (a : Expr) : MetaM (Nat × Table) := do
+  let a ← instantiateMVars a
+  if let some i := t.first[a]? then return (i, t)
+  for h : i in [:t.elems.size] do
+    if ← withReducible (isDefEq a t.elems[i]) then return (i, t)
+  let t ← match t.keys with
+    | some _ => pure t
+    | none => do pure { t with keys := some (← t.elems.mapM key) }
+  if let some k ← key a then
+    if let some i := t.keys.get!.findIdx? (· == some k) then return (i, t)
+  throwError "mem_by_index: no element of the list is {a}"
+
+/-- A closed proof term of `ty`, by `rfl` checked by the kernel alone. -/
+def rflLemma (ty : Expr) : MetaM Expr := do
+  let ty ← instantiateMVars ty
+  if ty.hasMVar || ty.hasFVar then throwError "mem_by_index: the statement is not closed: {ty}"
+  let some (_, lhs, _) := ty.eq? | throwError "mem_by_index: not an equality: {ty}"
+  return mkConst (← mkAuxLemma [] ty (← mkEqRefl lhs))
+
+end ProverAsm.MemByIndex
+
+open Lean Elab Tactic Meta ProverAsm.MemByIndex in
+/-- Closes `a ∈ L` or `∀ x ∈ A, x ∈ B`, the lists closed: the index of each element is found here in the lists'
+terms, and the kernel checks `L[i]? = some a` by `rfl` (`ProverAsm.forall_mem_of_idx` for all of `A` at once). -/
+elab "mem_by_index" : tactic => withMainContext do
+  let g ← getMainGoal
+  let ty := (← instantiateMVars (← g.getType)).consumeMData
+  match ty with
+  | .forallE _ α (.forallE _ hA body _) _ =>
+    let (some (A, x), some (B, y)) := (memArgs? hA, memArgs? body)
+      | throwError "mem_by_index: the goal is not `∀ x ∈ A, x ∈ B`"
+    unless x == .bvar 0 && y == .bvar 1 && !A.hasLooseBVars && !B.hasLooseBVars do
+      throwError "mem_by_index: the goal is not `∀ x ∈ A, x ∈ B`"
+    let mut t ← Table.of B
+    let mut is : Array Nat := #[]
+    for a in ← listElems A do
+      let (i, t') ← t.find a
+      t := t'
+      is := is.push i
+    let p ← mkAppOptM ``ProverAsm.forall_mem_of_idx #[some α, some A, some B, some (toExpr is.toList)]
+    let .forallE _ hty _ _ ← whnfR (← inferType p) | throwError "mem_by_index: unexpected lemma"
+    g.assign (mkApp p (← rflLemma hty))
+  | _ =>
+    let some (L, a) := memArgs? ty | throwError "mem_by_index: the goal is not `a ∈ L`"
+    let (i, _) ← (← Table.of L).find a
+    let lhs ← mkAppM ``GetElem?.getElem? #[L, mkNatLit i]
+    let h ← rflLemma (← mkEq lhs (← mkAppM ``Option.some #[a]))
+    g.assign (← mkAppM ``List.mem_of_getElem? #[h])
 
 end
