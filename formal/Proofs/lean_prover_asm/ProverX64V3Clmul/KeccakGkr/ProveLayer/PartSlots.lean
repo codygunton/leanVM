@@ -98,16 +98,16 @@ theorem LRun.tls (htls : TlsGetAddrSpec c.rt Si c.X.tb) (hplt : PltJmp "__tls_ge
 /-- **A call of `posix_memalign`** of `n` bytes aligned to `128`, the pointer's word at the frame's offset `o`. -/
 theorem AtCall.memalign (L : Lib c S) (he : LEntry c) {j : Nat} (H : AtCall k c lines bl sp' pf' pv σc "posix_memalign" j st) {o n : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 8 ≤ 74480)
     (hsi : reg st.data .rsi = 128#64) (hn : (reg st.data .rdx).toNat = n) (hpos : 0 < n)
-    (null : ∀ st' σ', AtL k c lines bl sp' pf' pv σ' j st' → (reg st'.data .rax).setWidth 32 ≠ 0 → Kp c σc [(0, 16), (o, o + 8)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' → Reaches st st' → Eventually (step1 Host.exe) R st')
+    (null : ∀ st' σ', AtL k c lines bl sp' pf' pv σ' j st' → (reg st'.data .rax).setWidth 32 ≠ 0 → Kp c σc [(0, 16), (o, o + 8)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' → Reaches st st' → Host.refuses → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ' q, AtL k c lines ((q, n) :: bl) sp' pf' pv σ' j st' → (reg st'.data .rax).setWidth 32 = 0 → q ≠ 0 → q.toNat % 128 = 0 → WordAt st'.data.dmem (c.l + BitVec.ofNat 64 o) 8 q.toNat →
       Kp c σc [(0, 16), (o, o + 8)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' → BlSame bl st.data.dmem st'.data.dmem → Reaches st st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16), (o, o + 8)] st.data σ' st'.data ∧
-      (((reg st'.data .rax).setWidth 32 ≠ 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨
+      (((reg st'.data .rax).setWidth 32 ≠ 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨
         ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (c.l + BitVec.ofNat 64 o) 8 q.toNat ∧ q.toNat % (reg st.data .rsi).toNat = 0 ∧ Got c lines bl sp' pf' pv σc st.data.dmem q n σ' st'.data)))
     (fun R hR ↦ H.run.memalign L.memalign L.fits he H.rsp H.df H.pc hdi ho ho' ⟨7, by decide, by rw [hsi]; rfl⟩ hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
   have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16), (o, o + 8)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨h4, q, w, hal, hne, hR, -⟩
-  · exact null st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) h4 ⟨h2, h3'⟩ hre
+  rcases h4 with ⟨h4, hR, why⟩ | ⟨h4, q, w, hal, hne, hR, -⟩
+  · exact null st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) h4 ⟨h2, h3'⟩ hre why
   · rw [hsi] at hal
     exact cont st' σ' q (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) h4 hne hal w ⟨h2, h3'⟩ ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) hre
 
@@ -315,7 +315,7 @@ theorem slots_alloc (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) 
   have B1 := W1.blocks he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl
   have D1 : JobData c P d rounds wt ob sb st1.data.dmem := (JobData.mk Q.rounds Q.weights Q.groups).same B1
   refine H1.memalign L he (o := 11472) (n := 128 * c.X.T) (W1.reg (v := .ptr 0 11472) (by simp [toSlA]) rfl) (by decide) (by decide) (W1.reg (v := .lit 128) (by simp [toSlA]) rfl)
-    (by rw [W1.reg (r := .rdx) (v := slN) (by simp [toSlA]) eN, BitVec.toNat_ofNat]; omega) (by omega) (fun st2 σ2 H2 hax K2 re ↦ ?_) fun st2 σ2 q H2 hax hne hal hq K2 B2 re ↦ .done _ (.inl ⟨q, σ2, ⟨H2, K2.fw f1, D1.same B2, hal, ?_, ?_⟩, hax, hne, hq, ?_, ?_⟩)
+    (by rw [W1.reg (r := .rdx) (v := slN) (by simp [toSlA]) eN, BitVec.toNat_ofNat]; omega) (by omega) (fun st2 σ2 H2 hax K2 re why ↦ ?_) fun st2 σ2 q H2 hax hne hal hq K2 B2 re ↦ .done _ (.inl ⟨q, σ2, ⟨H2, K2.fw f1, D1.same B2, hal, ?_, ?_⟩, hax, hne, hq, ?_, ?_⟩)
   · -- refused
     have a12 : reg st2.data .r12 = 128#64 := (K2.regs .r12 rfl).trans (W1.reg (v := .lit 128) (by simp [toSlA]) rfl)
     have hc : slR.eval (VEnv st2.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + 522)).toBitVec) = true := by
@@ -323,7 +323,7 @@ theorem slots_alloc (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) 
       rw [Round.eax0]
       simpa using hax
     have fin : ∀ b st3, Went k c lines (blG c P rounds wt ob sb) c.sp c.pf c.h.proof σ2 (VEnv st2.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + 522)).toBitVec) (toSlR [(slR, b)]) st2 st3 → Row.LayerRefused k st st3 := fun b st3 W3 ↦ by
-      refine .inl (stop_lib (mem_libs call531 (f := "posix_memalign") (fails := fun v ↦ v.setWidth 32 ≠ 0) rfl) W1.reach H1.pc H1.ret re (H2.pc.trans H1.ret.symm) (by rw [H2.rsp, H1.rsp]; exact (add_add_ofNat c.l 8 8).symm) hax W3.reach (.inl ⟨W3.stop.1, ?_⟩))
+      refine .inl (stop_lib (mem_libs call531 (f := "posix_memalign") (fails := fun v ↦ v.setWidth 32 ≠ 0) rfl) W1.reach H1.pc H1.ret re (H2.pc.trans H1.ret.symm) (by rw [H2.rsp, H1.rsp]; exact (add_add_ofNat c.l 8 8).symm) hax W3.reach (.inl ⟨W3.stop.1, ?_, why⟩))
       rw [W3.regs (.rdi, .lit 128) (List.mem_singleton_self _)]
       exact (by decide : BitVec.ofNat 64 128 ≠ 0)
     exact H2.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + 522)).toBitVec (known := [(.r12, .lit 128)]) okslR trivial trivial (ap_ro (by simp)) ⟨a12, trivial⟩ trivial trivial trivial ⟨by dsimp only; rw [hc]; decide, trivial⟩ ⟨rfl, rfl, trivial⟩
