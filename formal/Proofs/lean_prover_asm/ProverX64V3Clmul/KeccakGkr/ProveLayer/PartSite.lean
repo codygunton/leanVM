@@ -53,7 +53,7 @@ abbrev partCuts (l : List Nat) : List Nat := l ++ [730] ++ (jumpTargets.map Prod
 @[expose] def partRs : List (Reg64 × Sym) := [(.r13, partK.nS), (.rbx, partK.itS), (.r12, .reg .r12)]
 
 /-- The wake loop's registers. -/
-@[expose] def partR : WakeRegs := ⟨.r13, .rbx, .r15, .rbp, []⟩
+@[expose] def partR : WakeRegs := ⟨.r13, .rbx, .r15, .rbp, [.r12]⟩
 
 /-- The pool's path's cuts. -/
 abbrev partPool : List Nat := partCuts [2382, 658, 2392, 664, 675, 680, 741]
@@ -64,13 +64,18 @@ sym_walk kpSetup := run code jumpTargets partPool 2382 (wake0S .r12)
 sym_walk kpCall := run code jumpTargets partPool 658 (callS 74480)
 sym_walk kpJ0 := run code jumpTargets partPool 661 (joinS .r12)
 sym_walk kpClose := run code jumpTargets partPool 664 (joinS .r12)
-sym_walk kpUn := run code jumpTargets partPool 680 (unS 74480 40 80 .r12 [] false)
+sym_walk kpUn := run code jumpTargets partPool 680 (unS 74480 40 80 .r12)
 sym_walk kpWHead := run code jumpTargets (partCuts [2392, 658, 2399]) 2392 partR.wakeS
 sym_walk kpWPark := run code jumpTargets (partCuts [2392, 658, 2399]) 2399 partR.parkSG
 sym_walk kpWBack := run code jumpTargets (partCuts [2392, 658, 2399]) 2410 (init [])
 sym_walk kpInl := run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480)
 sym_walk kpClr := run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx])
 sym_walk kpOpen := run code jumpTargets (partCuts [649]) 620 (lockS 74480)
+
+/-- A walk's leaves. -/
+@[expose] def leavesOf : Option (List Leaf) → List Leaf
+  | some l => l
+  | none => []
 
 variable [Kraken.Labels]
 
@@ -148,29 +153,29 @@ theorem partH_ok : leafOk partK partRs kpHead.S2 = true ∧ leafOk partK partRs 
 
 omit [Kraken.Labels] in
 theorem partD_okL : leavesOk (lockGood partK partRs .r12 .rbx [] 2382 .rdx false) lockBad
-    (lvOf (run code jumpTargets partPool 620 (lockS 74480))) = true := by
+    (leavesOf (run code jumpTargets partPool 620 (lockS 74480))) = true := by
   rw [kpLock]; heavy_decide
 
 omit [Kraken.Labels] in
 theorem partD_okS : setupOk partR .r12 .rbx (krW [] .rdx false) (DispWake.got partW).sysR (DispWake.got partW).head
-    (lvOf (run code jumpTargets partPool 2382 (wake0S .r12))) = true := by
+    (leavesOf (run code jumpTargets partPool 2382 (wake0S .r12))) = true := by
   rw [kpSetup]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okC : callOk .r12 (krW [] .rdx false) partK.back (lvOf (run code jumpTargets partPool 658 (callS 74480))) = true := by
+theorem partD_okC : callOk .r12 (krW [] .rdx false) partK.back (leavesOf (run code jumpTargets partPool 658 (callS 74480))) = true := by
   rw [kpCall]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okJ : j0Ok .r12 [] 664 .rdx false (lvOf (run code jumpTargets partPool 661 (joinS .r12))) = true := by
+theorem partD_okJ : j0Ok .r12 [] 664 .rdx false (leavesOf (run code jumpTargets partPool 661 (joinS .r12))) = true := by
   rw [kpJ0]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem partD_okCl : leavesOk (closeGood .r12 [] 680 .rdx) (closeBad .rdx) (lvOf (run code jumpTargets partPool 664 (joinS .r12))) = true := by
+theorem partD_okCl : leavesOk (closeGood .r12 [] 680 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets partPool 664 (joinS .r12))) = true := by
   rw [kpClose]; heavy_decide
 
 omit [Kraken.Labels] in
 theorem partD_okU : leavesOk (unlockGood partK []) unlockBad
-    (lvOf (run code jumpTargets partPool 680 (unS 74480 40 80 .r12 [] false))) = true := by
+    (leavesOf (run code jumpTargets partPool 680 (unS 74480 40 80 .r12))) = true := by
   rw [kpUn]; heavy_decide
 
 /-- **The site's walks on the pool's path.** -/
@@ -183,29 +188,28 @@ theorem partD_okU : leavesOk (unlockGood partK []) unlockBad
   lim := .rbx
   kr := []
   wake0 := 2382
-  lvL := lvOf (run code jumpTargets partPool 620 (lockS 74480))
+  lvL := leavesOf (run code jumpTargets partPool 620 (lockS 74480))
   wL := kpLock.trans (by rw [kpLock]; rfl)
   okL := partD_okL
   R := partR
   Wk := .got partW
-  lvS := lvOf (run code jumpTargets partPool 2382 (wake0S .r12))
+  lvS := leavesOf (run code jumpTargets partPool 2382 (wake0S .r12))
   wS := kpSetup.trans (by rw [kpSetup]; rfl)
   okS := partD_okS
   okKr := by decide
-  lvC := lvOf (run code jumpTargets partPool 658 (callS 74480))
+  lvC := leavesOf (run code jumpTargets partPool 658 (callS 74480))
   wC := kpCall.trans (by rw [kpCall]; rfl)
   okC := partD_okC
   cl := 664
   un := 680
   lockO := 80
-  lk := false
-  lvJ := lvOf (run code jumpTargets partPool 661 (joinS .r12))
+  lvJ := leavesOf (run code jumpTargets partPool 661 (joinS .r12))
   wJ := kpJ0.trans (by rw [kpJ0]; rfl)
   okJ := partD_okJ
-  lvCl := lvOf (run code jumpTargets partPool 664 (joinS .r12))
+  lvCl := leavesOf (run code jumpTargets partPool 664 (joinS .r12))
   wCl := kpClose.trans (by rw [kpClose]; rfl)
   okCl := partD_okCl
-  lvU := lvOf (run code jumpTargets partPool 680 (unS 74480 40 80 .r12 [] false))
+  lvU := leavesOf (run code jumpTargets partPool 680 (unS 74480 40 80 .r12))
   wU := kpUn.trans (by rw [kpUn]; rfl)
   okU := partD_okU
   okCR := by decide
@@ -219,12 +223,12 @@ theorem partD_okU : leavesOk (unlockGood partK []) unlockBad
 
 omit [Kraken.Labels] in
 theorem partI_okI : inlOk partK [(.rbx, .it), (.r12, .kept .r12)]
-    (lvOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))) = true := by
+    (leavesOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))) = true := by
   rw [kpInl]; heavy_decide
 
 omit [Kraken.Labels] in
 theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12)]
-    (lvOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))) = true := by
+    (leavesOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))) = true := by
   rw [kpClr]; heavy_decide
 
 /-- **The site's inline path and clear.** -/
@@ -233,13 +237,13 @@ theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12)]
   cuts := partCuts [739, 741]
   tr := [(.rbx, .it), (.r12, .kept .r12)]
   itR := [.rbx]
-  lvI := lvOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))
+  lvI := leavesOf (run code jumpTargets (partCuts [739, 741]) 732 (inlS 74480))
   wI := kpInl.trans (by rw [kpInl]; rfl)
   okI := partI_okI
-  lvT := lvOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))
+  lvT := leavesOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))
   wT := kpClr.trans (by rw [kpClr]; rfl)
   okT := partI_okT
-  lvE := lvOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))
+  lvE := leavesOf (run code jumpTargets (partCuts [739, 741]) 739 (clrS partK [.rbx]))
   wE := kpClr.trans (by rw [kpClr]; rfl)
   okE := partI_okT
   okItR := by decide
@@ -249,17 +253,17 @@ theorem partI_okT : clrOk partK [(.rbx, .it), (.r12, .kept .r12)]
 /-! ## The window and the wait -/
 
 /-- **The lock's walk to the opening** (directive `649`): the job's words written, `Pool::entry` unwritten. -/
-theorem partOpen : run code jumpTargets (partCuts [649]) partH.pool (lockS 74480) = some (lvOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) :=
+theorem partOpen : run code jumpTargets (partCuts [649]) partH.pool (lockS 74480) = some (leavesOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) :=
   kpOpen.trans (by rw [kpOpen]; rfl)
 
 omit [Kraken.Labels] in
 theorem partOpen_ok : leavesOk (fun lf ↦ lockCore partK partRs .r12 649 lf && (openRest lf && ([] : List Reg64).all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
-    (lvOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) = true := by
+    (leavesOf (run code jumpTargets (partCuts [649]) 620 (lockS 74480))) = true := by
   rw [kpOpen]; heavy_decide
 
 /-- The site's window, from `Pool::entry`'s store to `drain`'s call, and its wait. The wake loop reads a worker's flag at `2393` and steps R13 by 24. -/
 @[expose] def partC : SiteCert where
-  cert := ⟨660, 2393, [.r13], [], [], [(".LBB228_257", 2382), (".LBB228_258", 2388), (".LBB228_259", 2392), (".LBB228_95", 658), (".LBB228_889", 10051)]⟩
+  cert := ⟨660, 2393, [.r13], [], [], [(".LProverProveLayer_257", 2382), (".LProverProveLayer_258", 2388), (".LProverProveLayer_259", 2392), (".LProverProveLayer_95", 658), (".LProverProveLayer_889", 10051)]⟩
   opn := 649
   fuel := 60
   pR := .r12
