@@ -1,0 +1,269 @@
+import ProverX64V3Clmul.Runtime.Threads.Start.Safe
+import ProverX64V3Clmul.Runtime.Threads.Start.Switch
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage0
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage1
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage2
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage3
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage4
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage5
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage6
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage7
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage8
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage10
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage11
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage12
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage13
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage14
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage15
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage16
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage17
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage18
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage19
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage20
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage21
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage22
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage23Adv
+
+/-!
+# A thread's start is safe (threads, a thread's start)
+
+`start_safe`: `StartSafe`'s conclusion from its premises, its library contracts at `L.errnoOff` (`LibContracts`, of
+`StartSafe`'s `LibModel`, condition C1), and the start's internal premises (`Start/Hyps.lean`: the library in order on
+`Lg`, `pthread_create` at none of the start's entries, `DtorsLive`, `KeysHeld`, `StackGotApart`, `BoxBlock`,
+`StartNoRead`; `CxaThreadAtexitLinked`; the start's functions placed in the image, `register`'s followed by an
+instruction), each discharged at the pool's setup. The library's places are off the start's code by the library's
+text (`TextOk`, of `LibContracts`; `Start/TextOff.lean`). Every stage advances (`Stage0` to `Stage23Adv`), within
+its rely (`startRs`: `boxRel box R` up to the box's `free`, stage `15`, then `R`), so `startSafeAt_of` gives
+`StartSafeAt`.
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+
+/-- **The stages' relies**: `boxRel box R` up to the box's `free` (stage `15`), `R` after it. -/
+def startRs (box : BitVec 64) (R : DataMem → DataMem → Prop) (j : Nat) : DataMem → DataMem → Prop :=
+  if j ≤ 15 then boxRel box R else R
+
+theorem startRs_pre {box : BitVec 64} {R : DataMem → DataMem → Prop} {j : Nat} (hj : j ≤ 15) :
+    startRs box R j = boxRel box R := by
+  simp [startRs, hj]
+
+theorem startRs_post {box : BitVec 64} {R : DataMem → DataMem → Prop} {j : Nat} (hj : 16 ≤ j) :
+    startRs box R j = R := by
+  simp [startRs, show ¬ j ≤ 15 by omega]
+
+section
+variable {L M B G : Type} {A : Arch L M B G}
+
+/-- Every state of a run is reached from its first. -/
+theorem reach_run (r : Run A) : ∀ n, Reach A (r.s 0) (r.s n)
+  | 0 => .refl _
+  | n + 1 => by
+    rcases r.next n with h | h | ⟨-, -, h⟩
+    · exact .tail _ (reach_run r n) h
+    · exact .flush _ (reach_run r n) h
+    · rw [h]; exact reach_run r n
+
+end
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {R : DataMem → DataMem → Prop} {F Rd : BitVec 64 → Prop} {r : Run (arch lib Call Spawn)} {i n : Nat}
+  {tb : BitVec 64} {rt : Runtime} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
+
+/-- A stage before the free, within `boxRel box R`, among `startRs`. -/
+theorem adv_pre {j : Nat} (hj : j ≤ 14)
+    (h : Advance r i n tb F Rd (fun _ ↦ boxRel box R) rt sp box tp dp p wp np x0 num nl o M j) :
+    Advance r i n tb F Rd (startRs box R) rt sp box tp dp p wp np x0 num nl o M j :=
+  h.rel (startRs_pre (by omega)) fun j' _ d d' hd ↦ by
+    unfold startRs
+    split
+    · exact hd
+    · exact hd.1
+
+/-- A stage after the free, within `R`, among `startRs`. -/
+theorem adv_post {j : Nat} (hj : 16 ≤ j)
+    (h : Advance r i n tb F Rd (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o M j) :
+    Advance r i n tb F Rd (startRs box R) rt sp box tp dp p wp np x0 num nl o M j :=
+  h.rel (startRs_post hj) fun j' hj' d d' hd ↦ by rw [startRs_post (by omega)]; exact hd
+
+/-- No stage from `startStages` on. -/
+theorem adv_none {Rs : Nat → DataMem → DataMem → Prop} {j : Nat} (hj : startStages ≤ j) :
+    Advance r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o M j :=
+  fun _ _ _ _ hs ↦ absurd hs.lt (by omega)
+
+end
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+
+/-- **A thread's start is safe** (`StartSafe`'s conclusion, `start_safe`): for the library's contracts at the layout's
+`errno` offset (`LibContracts … L.errnoOff B K`, `StartSafe`'s `LibModel`) and the start's internal premises, thread
+`i`, standing at `n` at a place of its start with `StartSafe`'s premises, is at `StartSafeAt` at `M`: it runs there
+from a place of its start, or its start ended by `M` (`StartEnd`). -/
+theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
+    {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop} {B : G → BitVec 64 → Nat → Prop}
+    {K : G → Nat → Prop}
+    -- the start's internal premises about the library and the image
+    (hok : ∀ g, Lg g → Call.ok g)
+    (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hspM : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
+    (hspO : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
+      ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr" ∧ st.pc ≠ Kraken.label! glibcAlloc.free)
+    (hln : CxaThreadAtexitLinked)
+    {kts kst klz ks kh kr kd kg kl ki ko kc : Nat}
+    (hkts : Placed ProverX64V3Clmul.Runtime.ThreadStart.code kts) (hkst : Placed tlsStubCode kst)
+    (hklz : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code klz)
+    (hks : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+    (hkh : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
+    (hkr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hkd : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
+    (hkg : Placed ProverX64V3Clmul.Runtime.DropBoxFnOnceSlice.code kg)
+    (hkl : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code kl)
+    (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
+    (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
+    (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
+    (hkrT : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i))
+    -- `StartSafe`'s premises, its `LibModel` at `B` and `K`
+    (hTh : ThreadsAt lib Call Spawn L S0) (hC : LibContracts rt Call lib L.errnoOff B K)
+    (hO : OwnApart Call (ThreadsOwn L))
+    (r : Run (arch lib Call Spawn)) (hr0 : r.s 0 = S0)
+    {i n M : Nat} {t0 : Thr MachineState} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat}
+    (hLg : ∀ k, k ≤ M → Lg (r.s k).lib) (hnM : n ≤ M)
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
+    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0)
+    (ht0 : (r.s n).thr i = some t0) (hrun : t0.mode = .run)
+    (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i t0.tb)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
+    (hca : StartCountApart L i box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
+    (hwa : StartWordsApart L i t0.tb box tp dp p wp np nl num)
+    (hmid : StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
+      ((r.s n).view (arch lib Call Spawn) i))
+    (hk : Lift.KeepOn r i F R n n M) (hox : o n ≤ x0) (hcnt : CountOn r i F tp o n M)
+    (hbo : BoxOn r i F sp box n M) (hbl : BoxNotLib r i sp box n M)
+    -- the start's internal premises about the run
+    (hlive : DtorsLive r i K n M) (hkeys : KeysHeld r i K n M) (hgot : StackGotApart rt sp)
+    (hblk : BoxBlock r i sp box B n M) (hnr : StartNoRead r i F L box n M) :
+    StartSafeAt r i n F sp t0.tb p wp tp x0 num M := by
+  -- thread `i` is one of `L`'s, its block `L`'s
+  obtain ⟨hi, htbL⟩ := hTh.1 (r.s n) (hr0 ▸ reach_run r n) i t0 ht0
+  have hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg :=
+    { hC with ok := hok, spawnLib := hspL, spawnMem := hspM, spawnOff := hspO }
+  have hLB : StartLibs lib Call Spawn rt L.errnoOff B K (LgBox Call Lg box) :=
+    { hC with ok := fun g h ↦ hok g h.1, spawnLib := hspL, spawnMem := hspM, spawnOff := hspO }
+  have hsys := hL.sys
+  have hlib : TextOk lib := hC.text
+  have hR : RegTail := regTail_of hkr hkrT
+  have hstko : ∀ g q, StkOf L i q → ¬ Call.own g q := stk_not_own hO hi
+  have hEo : ∀ g q, InRange ((L.tls i).1 + L.errnoOff) 4 q → ¬ Call.own g q := fun g q hq ↦
+    hO g q ⟨i, hi, .inr (.inr hq)⟩
+  have hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q := fun k q hk hq ↦
+    hy.not_own_mapped (hLg (k + 1) hk) (.inr hq)
+  -- before the free: within `boxRel box R`, under the guard `BoxInv`
+  have hyB := hy.box
+  have hGB := box_guard hk hLg hbo hbl
+  have hIB := boxInv_ok hlib hR hL.freeLib sp
+  -- after it: within `R`
+  have hGA := Guard.of_all hk hLg
+  have hadv : ∀ j, Advance r i n t0.tb F (StartRd L i box tp dp p wp np nl num) (startRs box R) rt sp box tp dp p
+      wp np x0 num nl o M j := fun j ↦ by
+    match j with
+    | 0 => exact adv_pre (by decide) (adv_entry hsys hspL hlib hkts hyB hFW hstk htls hap hGB hIB hcnt hown)
+    | 1 => exact adv_pre (by decide) (adv_at8 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown hox hx0)
+    | 2 => exact adv_pre (by decide) (adv_at14 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hEo hkst)
+    | 3 => exact adv_pre (by decide) (adv_at15 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown)
+    | 4 => exact adv_pre (by decide) (adv_at85 hsys hspL hlib hyB hFW htls hap hca hwa hGB hIB hcnt hown)
+    | 5 => exact adv_pre (by decide) (adv_at86 hsys hspL hlib hyB hstk htls hGB hIB hcnt hown hal)
+    | 6 => exact adv_pre (by decide) (adv_at87 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hEo hlive)
+    | 7 => exact adv_pre (by decide) (adv_at90 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko hEo hlive hkeys hgot hal hklz)
+    | 8 => exact adv_pre (by decide) (adv_at30 hsys hspL hlib hyB hFW hstk htls hap hGB hIB hcnt hown)
+    | 9 => exact adv_pre (by decide) (adv_at35 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown)
+    | 10 => exact adv_pre (by decide) (adv_at40 hsys hspL hlib hyB hFW hstk htls hap hGB hIB hcnt hown)
+    | 11 => exact adv_pre (by decide) (adv_at49 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko)
+    | 12 => exact adv_pre (by decide) (adv_at53 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko)
+    | 13 => exact adv_pre (by decide) (adv_at56 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+        hstko)
+    | 14 => exact adv_pre (by decide) (adv_at58 hsys hspL hlib hyB hFW hstk htls hap hca hwa htbL hGB hIB hcnt hown)
+    | 15 => exact (adv_atFree hsys hspL hlib hR hL hy hFW hstk htls hap hba hwa htbL hk hLg hbo hblk hcnt hnr hown
+        hstko (startRs_pre (by decide)) (startRs_post (by decide)))
+    | 16 => exact adv_post (by decide) (adv_at67 hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown hks)
+    | 17 => exact adv_post (by decide) (adv_atShim hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown)
+    | 18 => exact adv_post (by decide) (adv_atHooks hsys hspL hlib hL hy hFW hstk htls hap hca hba hwa htbL hGA hcnt hnr
+        hown hstko hEo hkh hkst)
+    | 19 => exact adv_post (by decide) (adv_atHkReg hsys hspL hlib hL hy hFW hstk htls hap hba hwa htbL hGA hcnt hnr
+        hown hstko hEo hln hkr)
+    | 20 => exact adv_post (by decide) (adv_atHk92 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown
+        hkd hkg)
+    | 21 => exact adv_post (by decide) (adv_atSh24 hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown hkl)
+    | 22 => exact adv_post (by decide) (adv_atHd11 hsys hspL hlib hL hy hFW hstk htls hap hba hwa htbL hGA hcnt hnr hown
+        hstko hEo hkst)
+    | 23 => exact adv_post (by decide) (adv_atHd12 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown hox
+        hx0 hki hko hkc)
+    | j + 24 => exact adv_none (by unfold startStages; omega)
+  have hRs : ∀ j d, startRs box R j d d := fun j d ↦ by
+    unfold startRs
+    split
+    · exact ⟨hy.refl d, fun _ _ ↦ rfl⟩
+    · exact hy.refl d
+  exact startSafeAt_of hadv hRs ht0 rfl hrun hmid hnM
+
+variable (lib Call Spawn) in
+/-- **The start's statement holds** (`StartSafe`), from the start's internal premises (`start_safe`'s) and the run's
+ones (`hrun`): for some live blocks and keys `B`, `K` of the library's contracts (`LibContracts`, so `StartSafe`'s
+`LibModel` is not used), every run from `S0`, every thread `i` that stands at `0` at a place of its start, its stack in
+`L`'s, and every `M` before the first stop of any thread and the first end of `i`'s start (`StartSafe`'s window).
+`StartSafe`'s `SpawnOk` is not used: no step of the start is a spawn (`hspO`). -/
+theorem startSafe_of {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
+    {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop}
+    (hok : ∀ g, Lg g → Call.ok g)
+    (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hspM : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
+    (hspO : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
+      ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr" ∧ st.pc ≠ Kraken.label! glibcAlloc.free)
+    (hln : CxaThreadAtexitLinked)
+    {kts kst klz ks kh kr kd kg kl ki ko kc : Nat}
+    (hkts : Placed ProverX64V3Clmul.Runtime.ThreadStart.code kts) (hkst : Placed tlsStubCode kst)
+    (hklz : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code klz)
+    (hks : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+    (hkh : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code kh)
+    (hkr : Placed ProverX64V3Clmul.Runtime.Register.code kr)
+    (hkd : Placed ProverX64V3Clmul.Runtime.SpawnHooksDrop.code kd)
+    (hkg : Placed ProverX64V3Clmul.Runtime.DropBoxFnOnceSlice.code kg)
+    (hkl : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code kl)
+    (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
+    (hko : Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
+    (hkc : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code kc)
+    (hkrT : ∃ i, Host.prog[kr + ProverX64V3Clmul.Runtime.Register.code.length]? = some (.instr i))
+    (hrun : ∃ (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop), LibContracts rt Call lib L.errnoOff B K ∧
+      ∀ (r : Run (arch lib Call Spawn)), r.s 0 = S0 → ∀ (i M : Nat) (t0 : Thr MachineState)
+        (sp box tp dp p wp np : BitVec 64) (x0 num nl c : Nat), (r.s 0).thr i = some t0 →
+        StartStackIn L i rt sp →
+        StartMid rt sp t0.tb box tp dp p wp np num nl c (view t0.st ((r.s 0).view (arch lib Call Spawn) i))
+          ((r.s 0).view (arch lib Call Spawn) i) →
+        (∀ j, j < M → NoStop (EndStop lib) (r.s j)) →
+        (∀ j, j < M → ∀ t', (r.s j).thr i = some t' →
+          ¬ StartEnd lib sp t0.tb p wp tp x0 num (view t'.st ((r.s j).view (arch lib Call Spawn) i))) →
+      DtorsLive r i K 0 M ∧ KeysHeld r i K 0 M ∧ StackGotApart rt sp ∧ BoxBlock r i sp box B 0 M ∧
+        StartNoRead r i F L box 0 M) :
+    StartSafe lib Call Spawn rt L S0 Lg R F := by
+  intro hTh _ hO _hSp r hr0 i M t0 sp box tp dp p wp np x0 num nl o hLg hy hFW hx0 hal ht0 hmode
+    hstk htls hap hca hba hwa hmid hst hend hk hox hcnt hbo hbl
+  obtain ⟨B, K, hC, hrun⟩ := hrun
+  obtain ⟨hlive, hkeys, hgot, hblk, hnr⟩ := hrun r hr0 i M t0 sp box tp dp p wp np x0 num nl (o 0) ht0 hstk hmid
+    hst hend
+  exact start_safe hok hspL hspM hspO hln hkts hkst hklz hks hkh hkr hkd hkg hkl hki hko hkc hkrT hTh hC hO r hr0
+    hLg (Nat.zero_le M) hy hFW hx0 hal ht0 hmode hstk htls hap hca hba hwa hmid hk hox hcnt hbo hbl hlive hkeys hgot
+    hblk hnr
+
+end
+
+end ProverAsm.Threads.Start

@@ -19,12 +19,12 @@ open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 
 /-- **What `prove_execution` holds from its call of the table sumcheck on**: the commitment for the opening, the columns' views, the bus's five claims and its point. `a` names the columns and the layout, as the bus
 had them; `s` is the specification's state after the bus. -/
-structure AfterBus (own : List (BitVec 64 × Nat)) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (a : BalanceArgs) (s : BusState) (q : BitVec 64) (stack : List K) (bufs : DataBufs)
+structure AfterBus (own : List (BitVec 64 × Nat)) (T : Nat) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (a : BalanceArgs) (s : BusState) (q : BitVec 64) (stack : List K) (bufs : DataBufs)
     (zb : BitVec 64) (m : MachineData) : Prop where
   data : a.L = W.layout ∧ a.colsA = W.cols
   views : Views own W q a
   columns : ∀ i < a.cols.length, KsAt m.dmem (a.colBufs.getD i 0) (a.cols.getD i [])
-  commitment : CommitmentKept own x W z mx q stack bufs zb m
+  commitment : CommitmentKept own T x W z mx q stack bufs zb m
   claims : ClaimsHeld own m.dmem (xf mx 480) (busProofOf a s).claims
   point : VecHeld own m.dmem (xf mx 504) s.point
 
@@ -58,8 +58,8 @@ def TablesAt [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime) (S
     ta.zeta = s.point ∧ ta.ts.map ProverAsm.Contract.Bus.toInput = busInputs a s xi ∧
     (∀ t < 6, (ta.bufs.getD t default).cols = (a.colBufs.drop (LeanVM.Protocol.Verifier.globalColumnBases.getD t 0)).take (ta.ts.getD t default).cols.length) ∧
     (ta.ps.sponge = sp ∧ ta.ps.proof = ps.proof ++ bytes ∧ ta.ps.openings = [] ∧ reg st.data .r8 = xf mx 960 ∧ ∀ b ∈ ta.ps.heap.blocks, b ∈ own) ∧
-    reg st.data .rdi = xf mx 1712 ∧ AfterBus own x W z mx a s q stack bufs zb st.data ∧
-    reg st.data .r14 = reg st.data .rsi ∧ ∃ rest bus b, InputsOwn own rest st.data.dmem (reg st.data .rsi) ∧ AfterBus rest x W z mx a s q stack bufs zb st.data ∧ (∀ c ∈ ta.ps.heap.blocks, c ∈ rest) ∧
+    reg st.data .rdi = xf mx 1712 ∧ AfterBus own T' x W z mx a s q stack bufs zb st.data ∧
+    reg st.data .r14 = reg st.data .rsi ∧ ∃ rest bus b, InputsOwn own rest st.data.dmem (reg st.data .rsi) ∧ AfterBus rest T' x W z mx a s q stack bufs zb st.data ∧ (∀ c ∈ ta.ps.heap.blocks, c ∈ rest) ∧
       LiveWords rest (takenLater rest ta.ps.heap bufs q zb mx st.data) x W a mx b st.data ∧ BusHeld bus mx a s st.data ∧ ∀ c ∈ bus, c ∈ rest ∧ c ∉ b.all a.cols.length
 
 /-- **C8.08, the table sumcheck's inputs** (`cpu/mod.rs`, `table_inputs`): from the entry of `prove_execution` to its call of `table_sumcheck::prove`, over the whole bus.
@@ -81,6 +81,6 @@ def TableClaimsInExecution [Host] : Prop :=
         transcriptRun ((tableStart a.L a.colsA).bind fun y ↦ (tableSumcheckA y.1.point ts).bind fun c ↦ .ret (y, c)) sp0 = some (((s, xi), chi, ts.flatMap fun t ↦ (tableClaim chi t).2), sp, bytes) ∧
         ExecKept rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ' T' pool' wp' sc' own 0 st.data ∧
         TranscriptNow own σ' st.data.dmem (xf mx 960) ⟨sp0, ps.proof, [], psv⟩ sp bytes ∧
-        TableClaimsHeld own st.data.dmem (xf mx 1712) chi ts ∧ AfterBus own x W z mx a s q stack bufs zb st.data
+        TableClaimsHeld own st.data.dmem (xf mx 1712) chi ts ∧ AfterBus own T' x W z mx a s q stack bufs zb st.data
 
 end ProverX64V3Clmul.Shim.ProveJoin.Rows

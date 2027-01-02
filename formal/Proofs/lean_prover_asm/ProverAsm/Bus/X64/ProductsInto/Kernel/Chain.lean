@@ -70,6 +70,18 @@ theorem regions_of {c : Cut2} (hrs : c.rs = entry.rs) {g : Nat → BitVec 64} (h
     rw [hrs]
   rw [this, entry_regions hg]
 
+/-- **The regions of every cut are the run's bytes.** -/
+theorem cut_in {Rd Wr : BitVec 64 → Prop} (h : ProverAsm.Bus.X64.ProductsInto.KIn m0 Rd Wr) {c : Cut2} (hrs : c.rs = entry.rs) (hro : c.ro = [2, 3, 4, 5, 6])
+    {g : Nat → BitVec 64} (hg : ∀ j < 19, g j = g0 m0 j) : c.In Rd Wr g := by
+  have h0 : ProverAsm.Runtime.RegsIn Rd Wr [2, 3, 4, 5, 6] 0 (kregs m0) :=
+    ⟨ProverAsm.Runtime.rwIn h.frame, ProverAsm.Runtime.rwIn h.res, ProverAsm.Runtime.roIn (by decide) (h.ops .rsi (by simp)),
+      ProverAsm.Runtime.roIn (by decide) (h.ops .rdx (by simp)), ProverAsm.Runtime.roIn (by decide) (h.ops .rcx (by simp)),
+      ProverAsm.Runtime.roIn (by decide) (h.ops .r8 (by simp)), ProverAsm.Runtime.roIn (by decide) h.table, trivial⟩
+  intro r b n hb i hi
+  have hb' : (kregs m0)[r]? = some (b, n) := by rw [← regions_of (k := 0) hrs hg (d := m0)]; exact hb
+  have := h0.get r b n hb' i hi
+  rwa [Nat.zero_add, ← hro] at this
+
 theorem region0_of {c : Cut2} (hrs : c.rs = entry.rs) {g : Nat → BitVec 64} (hg : ∀ j < 19, g j = g0 m0 j)
     {d : MachineData} : (c.envAt k g d).regions[0]? = some (fb m0, 400) := by
   rw [regions_of hrs hg]; rfl

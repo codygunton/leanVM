@@ -1,4 +1,6 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Values
+import ProverX64V3Clmul.Shim.ProveJoin.ManyThreads
+import ProverAsm.Commit.X64.Rows.Backing
 import ProverAsm.Contract.Bus.Rows.Balance
 import ProverAsm.Commit.X64.CallMatrixTarget
 import ProverAsm.Contract.Prove.ProveToOod
@@ -166,11 +168,12 @@ def Views (own : List (BitVec 64 × Nat)) (W : Witness) (q : BitVec 64) (a : Bal
       | none => Held own (a.colBufs.getD i 0) (8 * (a.cols.getD i []).length)
 
 /-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
-buffers held. -/
-def CommitmentKept (own : List (BitVec 64 × Nat)) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (q : BitVec 64) (stack : List K) (bufs : DataBufs) (zb : BitVec 64)
+buffers held; and the plan that the `ProverData` was made with, for `T` threads (`DataBacking`), from which the opening rebuilds rows. -/
+def CommitmentKept (own : List (BitVec 64 × Nat)) (T : Nat) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (q : BitVec 64) (stack : List K) (bufs : DataBufs) (zb : BitVec 64)
     (m : MachineData) : Prop :=
   ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ VecKAt m.dmem (xf mx 1824) q stack ∧ Held own q (8 * stack.length) ∧
-    ProverAsm.Contract.Whir.CommittedAt m.dmem (xf mx 2192) bufs W.layout.stackLog x.rho stack zb z.1 z.2 ∧ Held own zb (24 * z.1.length) ∧ (∀ b ∈ dataBlocks bufs m.dmem (xf mx 2192), b ∈ own)
+    ProverAsm.Contract.Whir.CommittedAt m.dmem (xf mx 2192) bufs W.layout.stackLog x.rho stack zb z.1 z.2 ∧ Held own zb (24 * z.1.length) ∧ (∀ b ∈ dataBlocks bufs m.dmem (xf mx 2192), b ∈ own) ∧
+    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack
 
 /-! ### The words of the frame that the code after the bus reads -/
 
@@ -227,13 +230,13 @@ structure BusCall [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtim
   views : Views own W q a
   transcript : ProverAsm.Model.Transcript.Holds ps.fs a.ps.sponge ∧ a.ps.proof = ps.proof ∧ a.ps.openings = [] ∧ balancePs st.data = xf mx 960 ∧ ∀ b ∈ a.ps.heap.blocks, b ∈ own
   result : reg st.data .rdi = xf mx 480
-  commitment : CommitmentKept own x W z mx q stack bufs zb st.data
+  commitment : CommitmentKept own T' x W z mx q stack bufs zb st.data
   live : ∃ b, LiveWords own (takenLater own a.ps.heap bufs q zb mx st.data) x W a mx b st.data ∧ reg st.data .rbx = b.spans
 
 /-! ## The rows -/
 
 /-- **A row of `prove_execution`**, on each execution `r` that is at its entry at the place `i`: for each call that `cpu::prove` makes after a run of the executor (`AtProveExecution`), the run comes to `Cut`; or it ends before its build with an error of the
-input (`FrontErr`: a read of an unwritten cell, or a witness too large); or an allocation was refused. The premises are those of `prove_execution_ends`,
+input (`FrontErr`: a read of an unwritten cell, or a witness too large); or an allocation was refused; or std ended the process for its threads (`ManyThreads`: `mle_eval_par` runs before the bus). The premises are those of `prove_execution_ends`,
 that all the prover's functions are placed, since the run goes on past the code that `RunCode` names, and that a worker has the stack for the largest job of the leaves (`buildLeaves_sufficient`). -/
 def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     (Cut : (cd : Nat) → (x : ProverAsm.Statement.Input) → (rt : Runtime) → (S : Nat) → (σ : RtState) → (cold : Option Nat) → (T : Nat) → (pool wp tb cell : BitVec 64) → (off : Nat) → (sc : Scratches) →
@@ -243,7 +246,7 @@ def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → ProveModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
     ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
-      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j))
+      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
 
 /-- **C8.01, the bus's inputs** (`cpu/mod.rs`): from the entry of `prove_execution` to its call of `leaf::prove_balance`, over the witness's build, the stack's commitment and the out-of-domain value.
 
@@ -263,7 +266,7 @@ are as the opening will take them.
 - `bytecode`: the program's `Vec` in `bl`, whose buffer the slice is;
 - `hole`: `AtProveExecution.pool` (`WarmBaseAt.hole`) and `kept.hole`.
 
-The ends are the cut, a return with an error of the input before the build, a refused allocation, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to
+The ends are the cut, a return with an error of the input before the build, a refused allocation, an end for the count of threads, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to
 the cut once. -/
 def BusCallInputs [Host] : Prop :=
   FromExecution execJobAllocs balanceCall fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx st ↦

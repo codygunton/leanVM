@@ -255,7 +255,7 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
     have hB := hs.budget
     have hrv : rspOf (view st d).data = rspOf u.data - 8#64 := hce.2.2.1
     have hmap : ∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome := fun q hq hu ↦
-      hko q (fun h ↦ h.elim (hown g q hq) fun h ↦ h.elim (hown g' q hq) (hRel g _ q))
+      hko q (fun h ↦ h.elim (hown g' q hq) (hRel g _ q))
         (hs.view_isSome hy hce hd hq hu hKi)
     refine ⟨hpc'.trans (hs.view_ret hy hce hd hKi), by rw [hrsp, hrv]; bv_omega,
       fun q hq hc hw ↦ ?_, fun q hq _ hu ↦ hmap q hq hu, fun r hr ↦ ?_, hdf, hmap, g, g', (view st d).data, hg,
@@ -355,7 +355,7 @@ the walk `hw` of the call instruction at directive `j` (frame `n` bytes at `b`, 
 holding the function's address and kept (`StartImage`). -/
 theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
     {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wn : BitVec 64 → Prop} {S' : SState}
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {Kp : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt cuts j (cGot l n 8) = some [⟨[], S', .call l (j + 1)⟩])
     (hi : j ∉ cuts)

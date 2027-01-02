@@ -67,7 +67,7 @@ structure Held (H : HoldSet) (σ : RtState) (d : DataMem) : Prop where
   hole : ∀ q, H.F q → InHole q → (H.d₀.get? q).isNone
   own : ∀ q, H.F q → ¬ InHole q → ¬ σ.own q
   vis : ∀ b ∈ σ.live, b ∉ H.L → ∀ i < b.2, ¬ H.F (b.1 + BitVec.ofNat 64 i)
-  hid : ∀ b ∈ H.L, b ∈ σ.live ∧ (NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) ∧
+  hid : ∀ b ∈ H.L, b ∈ σ.live ∧ (NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) ∧
     ∀ i < b.2, H.F (b.1 + BitVec.ofNat 64 i) ∧ ¬ InHole (b.1 + BitVec.ofNat 64 i)
   disj : LiveDisjoint σ
   threads : σ.tls = H.tls ∧ σ.thr = H.thr
