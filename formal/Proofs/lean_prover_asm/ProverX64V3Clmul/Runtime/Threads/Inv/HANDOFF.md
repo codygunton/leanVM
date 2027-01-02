@@ -62,7 +62,19 @@ x86 side:
    `Post c` (`done`); the claimer is settled there (`Gen.inv_settle`). `Prog c tb k s m` is per thread, `k` the call.
    Upto's frame `Fr C P tb p` = private bytes, and the claim's when the ghost phase `p` is one (`fr_window` chains
    the witnesses along the window, `Gen.inv_move_w`).
-3. **The claims' form, approved (Main), not yet in Lean: `ClaimGo`** replaces `SeqOffLib.Claims`/`RunStepOff` in
+3. **`ClaimGo` landed (192d37fba8, `ClaimGo.lean`)**, in the form Main approved last: segment ends `ClaimCall` =
+   `AllocCall`'s (cut, tls, malloc, calloc, memalign, free, realloc: `HeapCall` + `CallBack`, NO runtime state) +
+   `dtor` + `atomic` (SegEnd's case verbatim) + `onceBegin/End/Done/Wait` (SegEnd's four Once cases verbatim), the
+   open `Once` run ClaimGo's index. NOT SegEnd's `RtCallIn`/`FreeIn`/`ReallocIn`: they ask `RtPre rt S σ m` (the
+   runtime's state in the claim's memory), which no claim's sequential proof has and the thread model does not use.
+   Proved: `runStepOff_none`, `eventually_off_lib` (why the old form was hollow), `claimGo_of_in`, `claimGo_of_tls`
+   (read set `R ∨ Num ∨ J`), `claimGo_of_allocGo` (ClaimRunAlloc, ClaimRunSlots, rows' AllocGo walks), all via
+   `TextOk` (`step_lib_stays`). SitePrem: `claimsRun` over `ClaimsGo`, `claimsFenced`/`avoidClaims` over the new
+   `ClaimTrace`, `hT : TextOk lib` (hlibI dropped). SiteData: `N End CR CW Pre oR oW held Sh`. OWED: conversions for
+   sites 1, 36, 47, 48, 50 and the NTT rows with `dtor` (GatheredRun seg 1: its walk is not AllocGo); the three
+   examples; a SitePrem field relating `End` to `eff`/`Post` (hpost).
+   The text below is the earlier plan, kept for the reasoning; where it says SegEnd's call forms, read ClaimCall.
+   **Earlier plan: `ClaimGo`** replaces `SeqOffLib.Claims`/`RunStepOff` in
    `SitePrem.claimsRun`, `claimsFenced` (`ClaimTrace`), `avoidClaims`. The old form is FALSE for every claim that
    calls `__tls_get_addr`, the allocator or `__cxa_thread_atexit_impl` (RunStepOff has no step there), so SitePrem
    was hollow for most sites. Design:
@@ -91,7 +103,30 @@ x86 side:
    - Step (1) of Main's ask (confirm in Lean that the old claimsRun fails on one tls job) not done: by reading,
      at `__tls_get_addr@PLT` RunStepOff's step1In jumps into the library, where no RunStepOff step exists.
 4. `claims_of` (ClaimRun.lean) is restated for the ghost fields (hstart, hcs, hsp, hwt, hph, hnq, hend, hpost) over
-   the OLD ClaimProg; redo it over ClaimGo (3).
+   the OLD ClaimProg; redo it over ClaimGo (3), after the ghost `Hb` (4a).
+4a. **The held-bytes ghost `Hb`: WIP, not landed.** Patch on pfv-a: `~/prover-fv/patches/poolinv6-ghost-wip.patch`
+   (against 192d37fba8, files under Inv/Gen). Design (Main approved the ghost; `claimsFreeFenced` approved on
+   condition of agent StreamFenceScan's scan; do not rely on it before):
+   - Gen param `Lo : G → BitVec 64 → Prop` (the library's bytes; x86 `Call.own`); `Prog` gets the claimer's held set
+     (`Prog c tb k l m H`); `ClaimSt`/`Pub` take `Hb : Nat → BitVec 64 → Prop` (claimer `i`'s `Prog .. (Hb i)`);
+     `InvW A R C P V Prog Post Hb Lo S ls ms ps jc` adds `HeldOk` (apart; off Trk, every pv, every own; off
+     `Lo S.lib`; no other buffer names `Hb i`; no buffer holds a streaming entry on `Lo S.lib`); `Inv .. Lo S := ∃ Hb ..`.
+   - `Claims` (with `Lo`): `frame` also over `Agree H`; `start` for any `H`; `step` returns `H'` and `HStep` (entries
+     on Trk/pv/H/H'/Lo g/Lo g'; new held bytes were `Lo g`, taken by a non-direct call that `gives` every plain entry;
+     `H'` off `Lo g'`, Trk, pv, own; `Lo g' ⊆ Lo g ∪ H`; own streaming entries off `Lo g'`; `now` entries off `H'`).
+     `HeldCls A R C P Lo` (phase moves name Trk/pv/own/Lo g/Lo g' and free nothing).
+   - Done in the patch: Inv.lean, Site.lean, Next.lean (`PvK` carries `Agree (Hb j)`; `claimSt_next`, `pub_next`
+     to a new `Hb'`), PubClaim (`pub_claim` to `upd Hb i H'`), PubMove (`hownH`), Flush (`hvh`), the rest by sed.
+     Red: PubWord 85-86 (`omega` in `pub_join` lost `hs1`: cause not found). To do: Keep (`priv_sd` with the
+     held-avoid hypothesis, a `held_sd` lemma for HeldOk along a step, inv_sd/inv_cstep/inv_flush_w/inv_move_w),
+     Frame (`step_keep`/`flush_keep` give `Agree (Hb j)`), Out/Win/Live/LiveOut/Upto/Window/After/ClaimRun/Abs.
+   - Two gaps found: (1) `step_shape` does not return `Step.exec`'s `gives` guard (needed for a newly held block vs
+     the other buffers): extend it; (2) a claimer's move by `resume` (mode `woken`) has no `gives` guard: show a
+     claimer is never woken (claims never wait, `Claims.wait`) or add it to the invariant. (3) A streaming entry of
+     the claimer's OWN buffer on a block it frees is not excluded by any Claims field: premise `FreeNt` of the move
+     lemmas, owed from `claimsFreeFenced`.
+   - For AltLib2: `others_free_apart` (a worker's claim frees only within its own `Hb j`, apart from thread 0's held
+     blocks) follows from `HeldOk.apart` + `HStep`'s `Lo g' ⊆ Lo g ∪ H`; not stated yet.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
