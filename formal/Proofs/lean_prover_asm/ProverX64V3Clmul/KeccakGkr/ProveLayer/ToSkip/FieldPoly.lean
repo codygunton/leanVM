@@ -38,7 +38,7 @@ section
 variable [Kraken.Labels] {env : Env} {f : F192} {tb : Nat → Nat → Limbs}
 
 /-- Byte `j` of the element. -/
-def byF (f : F192) (j : Nat) : Nat := (toLimbs f (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff
+@[expose] def byF (f : F192) (j : Nat) : Nat := (toLimbs f (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff
 
 omit [Kraken.Labels] in
 theorem byF_lt (f : F192) (j : Nat) : byF f j < 256 := lt_of_le_of_lt Nat.and_le_right (by decide)
