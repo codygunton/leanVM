@@ -41,14 +41,14 @@ set_option maxRecDepth 100000
 
 /-! ## The cuts -/
 
-theorem ok339 : CutOk c339 1 := ⟨.inl rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+theorem ok339 : CutOk c339 1 := ⟨⟨rfl, by decide⟩, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-theorem ok1038 : CutOk c1038 0 := ⟨.inr rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+theorem ok1038 : CutOk c1038 0 := ⟨⟨rfl, by decide +kernel⟩, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-theorem ok1552 : CutOk D2.c1552 1 := ⟨.inr rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+theorem ok1552 : CutOk D2.c1552 1 := ⟨⟨rfl, by decide +kernel⟩, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 theorem okPd : ∀ t < 6, CutOk (cPd t) 0 := fun t ht ↦ by
-  interval_cases t <;> exact ⟨.inr rfl, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  interval_cases t <;> exact ⟨⟨rfl, by decide +kernel⟩, rfl, rfl, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-! ## The model -/
 
@@ -319,10 +319,13 @@ theorem build_cuts_run (s : Seed) : ∃ (rt : Runtime) (S Sf Sw Sd : Nat) (pool 
     ⟨f0, f1, hd ▸ hw, f2, f3, f4, f5, f6, f7, f8⟩, ?_, ?_, ?_, (51200, baC.q), fun t ht ↦ ?_⟩
   · have hX := ok_front M (SameLen.refl _) (tk := 1) (by decide)
     obtain ⟨σ2, d2, H2⟩ := grown2 H hostFacts2 s (t := 0) (by decide)
-    exact ⟨_, _, atB_of hX ok339 H H2 hostFacts2 hT (fun _ ↦ ⟨fun h ↦ absurd h List.not_mem_nil, fun h ↦ absurd h.1 (by decide +kernel)⟩) (by decide) (by decide +kernel) (pfC hX ok339 H H2 hostFacts2 hT (by decide) (Nat.le_refl _))⟩
+    exact ⟨_, _, atB_of hX ok339 H H2 hostFacts2 hT (fun r ↦ ⟨fun h ↦ absurd h List.not_mem_nil, fun h ↦ by have h1 : r < 20 := h.1; omega⟩) (by decide) (by decide +kernel) (pfC hX ok339 H H2 hostFacts2 hT (by decide) (Nat.le_refl _))⟩
   · have hX := ok_front M (SameLen.refl _) (tk := 0) (by decide)
     obtain ⟨σ2, d2, H2⟩ := grown2 H hostFacts2 s (t := 0) (by decide)
-    exact ⟨_, _, atB_of hX ok1038 H H2 hostFacts2 hT (fun r ↦ by rw [show c1038.born = [20, 21, 23] from rfl]; simp [c1038_rs]) (by decide) (by decide +kernel) (peC hX ok1038 H H2 hostFacts2 hT M rfl rfl rfl (by decide) (Nat.le_refl _))⟩
+    exact ⟨_, _, atB_of hX ok1038 H H2 hostFacts2 hT (fun r ↦ by
+      rw [show c1038.born = [20, 21, 23] from rfl, show c1038.rs.length = 24 from rfl]
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      omega) (by decide) (by decide +kernel) (peC hX ok1038 H H2 hostFacts2 hT M rfl rfl rfl (by decide) (Nat.le_refl _))⟩
   · have hX := ok_front M (split_same M.split) (tk := 1) (by decide)
     obtain ⟨σ2, d2, H2⟩ := grown2 H hostFacts2 s (t := 0) (by decide)
     exact ⟨_, _, atT_of hX ok1552 H H2 hostFacts2 hT (by decide +kernel) (pskC hX ok1552 H H2 hostFacts2 hT M rfl rfl (by decide) (Nat.le_refl _))⟩

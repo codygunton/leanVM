@@ -179,6 +179,12 @@ noncomputable def gC (j : Nat) : BitVec 64 :=
   | 223 => BitVec.ofNat 64 (rowN X.t)
   | 224 => BitVec.ofNat 64 (adr 68)
   | 225 => BitVec.ofNat 64 (rowN X.t)
+  | 264 => 1
+  | 265 => pagesA
+  | 266 => 1
+  | 267 => 0
+  | 268 => 4
+  | 271 => 24
   | _ => startG itC (mS s d) j
 
 variable (A : Cut2)
@@ -200,17 +206,17 @@ end
 
 /-- **What the cuts have in common**: their regions, their words, each of them one of the frame, of the start, of the statics, `IN_TASK`'s, or of the arrays of `Vec`s. -/
 structure CutOk (A : Cut2) (tk : Nat) : Prop where
-  rs : A.rs = rsD ∨ A.rs = rsE
+  rs : A.rs = rsE.take A.rs.length ∧ 20 ≤ A.rs.length
   labels : A.labels = labs1
   bounds : A.bounds = boundsD
   vregs : A.vregs = []
-  aliases : ∀ q ∈ A.aliases, q ∈ aliasD ∨ q ∈ alC ∧ A.rs = rsE
+  aliases : ∀ q ∈ A.aliases, q ∈ aliasD ∨ q ∈ alC ∧ 23 ≤ A.rs.length
   ro : ∀ r < A.rs.length, r ∉ A.ro → r = 0 ∨ r = 4 ∨ 20 ≤ r ∧ r ≠ 22
   regs : ∀ p ∈ A.regs, ProverAsm.Witness.WriterCut.still p.2 = true ∧ A.regs.lookup p.1 = some p.2
   lay : LayOk (frameLay A)
   layAt : ∀ r ∈ frameLay A, 0xFFFF8 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x100B48
   words : ∀ x ∈ A.words, ProverAsm.Witness.WriterCut.still x.v = true ∧ (x.r = 0 ∧ x.n = 8 ∨ (x ∈ c0.words ∧ x.r < 19 ∧ x.r ≠ 0) ∨ x ∈ ProverAsm.Witness.WriterCut.staticW.take 6 ∨
-    (x = ⟨4, 0, 1, .lit tk⟩ ∨ A.rs = rsE ∧ (x ∈ ProverAsm.Witness.WriterCut.vecsW 20 101 36 ∨ x ∈ ProverAsm.Witness.WriterCut.vecsW 21 137 27)))
+    (x = ⟨4, 0, 1, .lit tk⟩ ∨ 23 ≤ A.rs.length ∧ (x ∈ ProverAsm.Witness.WriterCut.vecsW 20 101 36 ∨ x ∈ ProverAsm.Witness.WriterCut.vecsW 21 137 27)))
 
 /-- The contents have the right lengths. -/
 structure Cont.Ok (X : Cont) : Prop where

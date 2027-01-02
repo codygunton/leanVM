@@ -58,16 +58,15 @@ theorem startC (H : Grown G C σ d) (hF : HostFacts G C) (hT : ThreadFacts C) :
 
 omit [Host] [End] in
 /-- The cut's regions are a front part of S2's end's. -/
-theorem rs_front (hA : CutOk A X.tk) {r : Nat} {p : Nat × Nat} (h : A.rs[r]? = some p) : rsE[r]? = some p ∧ (r < 20 ∨ A.rs = rsE) := by
-  rcases hA.rs with e | e <;> rw [e] at h
-  · have hl : r < 20 := (List.getElem?_eq_some_iff.1 h).1
-    exact ⟨by rw [rsE, List.getElem?_append_left hl]; exact h, .inl hl⟩
-  · exact ⟨h, .inr e⟩
+theorem rs_front (hA : CutOk A X.tk) {r : Nat} {p : Nat × Nat} (h : A.rs[r]? = some p) : rsE[r]? = some p ∧ r < A.rs.length := by
+  have hl := (List.getElem?_eq_some_iff.1 h).1
+  refine ⟨?_, hl⟩
+  rw [hA.rs.1, List.getElem?_take_of_lt hl] at h
+  exact h
 
 omit [Host] [End] in
-theorem rs_low (hA : CutOk A X.tk) {r : Nat} (hr : r < 20) : A.rs[r]? = rsE[r]? := by
-  rcases hA.rs with e | e <;> rw [e]
-  exact (List.getElem?_append_left hr).symm
+theorem rs_low (hA : CutOk A X.tk) {r : Nat} (hr : r < A.rs.length) : A.rs[r]? = rsE[r]? :=
+  (congrArg (·[r]?) hA.rs.1).trans (List.getElem?_take_of_lt hr)
 
 section
 variable (hX : X.Ok) (hA : CutOk A X.tk) (H : Grown G C σ d) (H2 : Grown2 s d σ σ2 d2 X.t) (hF : HostFacts G C) (hT : ThreadFacts C)
@@ -76,7 +75,7 @@ omit [End] in
 include hA in
 /-- The first 19 regions are the start's. -/
 theorem low_regions {r : Nat} (hr : r < 19) : (A.regions (gC s d k X))[r]? = (c0.regions (startG itC (mS s d)))[r]? := by
-  rw [Cut.regions_get, Cut.regions_get, rs_low hA (by omega), show rsE[r]? = c0.rs[r]? from (by decide +kernel : ∀ r < 19, rsE[r]? = c0.rs[r]?) r hr]
+  rw [Cut.regions_get, Cut.regions_get, rs_low hA (Nat.lt_of_lt_of_le hr (Nat.le_trans (by decide) hA.rs.2)), show rsE[r]? = c0.rs[r]? from (by decide +kernel : ∀ r < 19, rsE[r]? = c0.rs[r]?) r hr]
   cases hq : c0.rs[r]? with
   | none => rfl
   | some p =>
@@ -246,10 +245,9 @@ theorem base_low {r : Nat} (hr : r < 19) (D : MachineData) : (A.envAt k (gC s d 
 
 omit [End] in
 include hA in
-theorem base_E {r : Nat} (hr : r < 20 ∨ A.rs = rsE) (D : MachineData) : (A.envAt k (gC s d k X) D).base r = (Option.map (fun p ↦ gC s d k X p.1) rsE[r]?).getD 0 := by
+theorem base_E {r : Nat} (hr : r < A.rs.length) (D : MachineData) : (A.envAt k (gC s d k X) D).base r = (Option.map (fun p ↦ gC s d k X p.1) rsE[r]?).getD 0 := by
   show (Option.map _ ((A.regions (gC s d k X))[r]?)).getD 0 = _
-  have e : A.rs[r]? = rsE[r]? := hr.elim (rs_low hA) fun h ↦ by rw [h]
-  rw [Cut.regions_get, e, Option.map_map]
+  rw [Cut.regions_get, rs_low hA hr, Option.map_map]
   rfl
 
 /-- The start's pool: `TOPOLOGY`'s counts and word, no panic. -/
@@ -273,7 +271,7 @@ theorem staticC : ∀ x ∈ staticW.take 6, ∀ i < x.n,
   obtain ⟨-, t1, t2, t3, t4⟩ := topoC (s := s) (k := k) (X := X) H hF hT
   have h9 : (A.envAt k (gC s d k X) (mC s d k X A d2)).base 9 = addrOf topologyLabel := base_low hA (by decide) _
   have h11 : (A.envAt k (gC s d k X) (mC s d k X A d2)).base 11 = addrOf globalPanicCountLabel := base_low hA (by decide) _
-  have h19 : (A.envAt k (gC s d k X) (mC s d k X A d2)).base 19 = addrOf ".LCPI325_0" := base_E hA (.inl (by decide)) _
+  have h19 : (A.envAt k (gC s d k X) (mC s d k X A d2)).base 19 = addrOf ".LCPI325_0" := base_E hA (Nat.lt_of_lt_of_le (by decide : 19 < 20) hA.rs.2) _
   have s9 : ∀ o n, o + n ≤ 20 → ∀ i < n, (dC s d k X A d2).get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = (dE s d).get? (addrOf topologyLabel + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun o n ho i hi ↦ low_same (r := 9) (b := addrOf topologyLabel) (n := 20) hX hA H H2 hF hT (by decide) (by decide) rfl (by rw [add_ofNat_add]; exact ProverAsm.Runtime.inRange_add (by omega))
   have s11 : ∀ i < 8, (dC s d k X A d2).get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) = (dE s d).get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) :=
@@ -381,11 +379,11 @@ theorem knownC : ∀ x ∈ A.words, ∀ i < x.n,
     have hw := fun i hi ↦ steps_eq (s := s) (d := d) ▸ hb.words i hi
     have hv := fun i hi ↦ steps_eq (s := s) (d := d) ▸ hb.inputs i hi
     rcases h with h | h
-    · refine vecsC (n := 36) (Q := adr 1) (buf := baC.words) (base_E hA (.inr he) _) rfl (fun i hi ↦ ?_) hw x h i hi
+    · refine vecsC (n := 36) (Q := adr 1) (buf := baC.words) (base_E (r := 20) hA (by omega) _) rfl (fun i hi ↦ ?_) hw x h i hi
       show gC s d k X (101 + i) = _
       unfold gC
       rw [ite_eq_right (by omega), ite_eq_left (by omega), show 101 + i - 101 = i by omega]
-    · refine vecsC (n := 27) (Q := adr 2) (buf := baC.inputs) (base_E hA (.inr he) _) rfl (fun i hi ↦ ?_) hv x h i hi
+    · refine vecsC (n := 27) (Q := adr 2) (buf := baC.inputs) (base_E (r := 21) hA (by omega) _) rfl (fun i hi ↦ ?_) hv x h i hi
       show gC s d k X (137 + i) = _
       unfold gC
       rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show 137 + i - 137 = i by omega]
@@ -407,14 +405,14 @@ theorem matchC : Sym.Match (A.envAt k (gC s d k X) (mC s d k X A d2)) A.S (mC s 
   · rcases hA.aliases q hq with h | ⟨h, he⟩
     · simp only [aliasD, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
-      · refine Eq.trans ?_ (congrArg (· + BitVec.ofInt 64 0) (base_E (r := 19) hA (.inl (by decide)) (mC s d k X A d2)).symm)
+      · refine Eq.trans ?_ (congrArg (· + BitVec.ofInt 64 0) (base_E (r := 19) hA (Nat.lt_of_lt_of_le (by decide : 19 < 20) hA.rs.2) (mC s d k X A d2)).symm)
         exact (BitVec.add_zero _).symm
       · refine Eq.trans ?_ (congrArg (· + BitVec.ofInt 64 0) (base_low (r := 4) hA (by decide) (mC s d k X A d2)).symm)
         exact (BitVec.add_zero _).symm
     · obtain rfl := List.mem_singleton.1 h
-      refine Eq.trans ?_ (congrArg (· + BitVec.ofInt 64 0) (base_E (r := 22) hA (.inr he) (mC s d k X A d2)).symm)
+      refine Eq.trans ?_ (congrArg (· + BitVec.ofInt 64 0) (base_E (r := 22) hA (by omega) (mC s d k X A d2)).symm)
       exact (BitVec.add_zero _).symm
-  · exact boundsD_at (prem8 (s := s) H hF hT) (startC (s := s) (k := k) H hF hT) ((rs_low hA (by decide)).trans rfl) ((rs_low hA (by decide)).trans rfl) hA.bounds (gC17.trans start17.symm) rfl (mC s d k X A d2)
+  · exact boundsD_at (prem8 (s := s) H hF hT) (startC (s := s) (k := k) H hF hT) ((rs_low hA (Nat.lt_of_lt_of_le (by decide) hA.rs.2)).trans rfl) ((rs_low hA (Nat.lt_of_lt_of_le (by decide : 19 < 20) hA.rs.2)).trans rfl) hA.bounds (gC17.trans start17.symm) rfl (mC s d k X A d2)
 
 omit [End] in
 theorem fixedC (h : Fixed (mS s d) 8 (startG itC (mS s d))) : Fixed (mS s d) 8 (gC s d k X) :=
@@ -442,7 +440,7 @@ theorem atT_of (hb : A.born = List.range A.rs.length) {P : (Nat → BitVec 64) �
 
 include hX hA H H2 hF hT in
 /-- **The state is at a cut with its dirty ranges**: the frame's words miss the word at `480`, and the blocks' regions are born. -/
-theorem atB_of {a : BuildArgs} (hb : ∀ r, r ∈ A.born ↔ A.rs = rsE ∧ (r = 20 ∨ r = 21 ∨ r = 23)) (hd : ∀ q ∈ dirtyD, q ∈ A.dirty)
+theorem atB_of {a : BuildArgs} (hb : ∀ r, r ∈ A.born ↔ r < A.rs.length ∧ (r = 20 ∨ r = 21 ∨ r = 23)) (hd : ∀ q ∈ dirtyD, q ∈ A.dirty)
     (hw : ∀ r ∈ frameLay A, r.1.toNat + r.2 ≤ 0xFFFF8 + 480 ∨ 0xFFFF8 + 488 ≤ r.1.toNat) {P : (Nat → BitVec 64) → MachineData → Prop} (hP : P (gC s d k X) (mC s d k X A d2)) :
     AtB k σ 2 (scW C) a itC (mS s d) A P (gC s d k X) (stC s d k X A d2) where
   pc := rfl
@@ -477,7 +475,7 @@ theorem atB_of {a : BuildArgs} (hb : ∀ r, r ∈ A.born ↔ A.rs = rsE ∧ (r =
     · exact ho ⟨_, hm, hq⟩
     · rw [Cut.regions_get] at h
       obtain ⟨p, hp, -⟩ := Option.map_eq_some_iff.1 h
-      exact hn ((hb r).2 ⟨(rs_front hA hp).2.resolve_left (by omega), hr⟩)
+      exact hn ((hb r).2 ⟨(rs_front hA hp).2, hr⟩)
   born := fun r hr b n h i hi ↦ by
     have hq : InRange b n (b + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi
     rcases (region_key hX hA H H2 hF hT h).2.2 with ⟨hx, -⟩ | ⟨-, -, ho⟩
