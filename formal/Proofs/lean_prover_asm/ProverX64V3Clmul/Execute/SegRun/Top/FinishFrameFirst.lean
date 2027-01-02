@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Execute.SegRun.Top.FinishFrameOf
+import ProverX64V3Clmul.Execute.SegRun.Top.FinishFrameCut
 import ProverAsm.Heavy
 
 /-!
