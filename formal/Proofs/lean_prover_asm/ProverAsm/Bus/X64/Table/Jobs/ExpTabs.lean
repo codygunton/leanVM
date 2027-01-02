@@ -3,6 +3,9 @@ module
 public import ProverAsm.Bus.X64.Table.Jobs.ExpKit
 public import ProverAsm.Bus.X64.Table.Jobs.EntStep
 import ProverAsm.Heavy
+meta import Bridge.ProverX64V3Clmul.Code.Bus.Closure6Closure0Closure1
+meta import ProverAsm.Bus.X64.Table.Jobs.ExpKit
+meta import ProverAsm.Bus.X64.Table.Jobs.EntStep
 
 /-!
 # The job of `table_sumcheck::expand`: the block's message, as tables

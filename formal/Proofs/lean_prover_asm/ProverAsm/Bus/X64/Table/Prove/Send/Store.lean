@@ -10,6 +10,8 @@ import all ProverAsm.Bus.X64.Table.Prove.Send.StoreWalk
 import ProverAsm.Transcript.X64Tier.AddRoot.Store
 import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Heavy
+meta import ProverAsm.Bus.X64.Table.Prove.Step
+meta import ProverAsm.Bus.X64.Table.Prove.Send.Walks
 
 /-!
 # A value is absorbed in the sponge (5323 to 5307 or 5392)
