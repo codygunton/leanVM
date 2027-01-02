@@ -167,7 +167,7 @@ theorem en_ret (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines [(ob,
       rw [BitVec.ofInt_natCast, show (896 : Nat) = 888 + 8 from rfl, BitVec.ofNat_add, ← BitVec.add_assoc, pl 888 (by decide) (by decide)]
       simp
     · have sl : ∀ (r : Reg64) (o : Nat), 840 ≤ o → o ≤ 888 → (r, rspOf c.m0 - BitVec.ofNat 64 (888 - o)) ∈ c.slots → (r, c.l + BitVec.ofNat 64 o) ∈ c.slots := fun r o h1 h2 h ↦ by rw [pl o h1 h2]; exact h
-      cases r <;> try cases hr
+      cases r <;> cases hr
       · exact sv .rbx 840 (sl _ _ (by decide) (by decide) (by simp [OCall.slots])) g1
       · exact sv .rbp 880 (sl _ _ (by decide) (by decide) (by simp [OCall.slots])) g6
       · exact sv .r12 848 (sl _ _ (by decide) (by decide) (by simp [OCall.slots])) g2
