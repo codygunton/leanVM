@@ -16,7 +16,7 @@ public meta import ProverAsm.Field.F192Lanes
 # A table's first active round, eight rows a half or more: the walks from the slots' sum to the message (2595 to 2784)
 
 - `upT`: the 36 groups add up to nine, one for each coefficient of each of the three sums (`nine`), and the slots are freed. `constT`: the constant of the form is copied.
-- `dropT`, `dropBackT`: a turn of the loop that frees the right sides; `dropEndT`: their `Vec`. `redT`: the three reductions.
+- `sideT`, `sideBackT`: a turn of the loop that frees the right sides; `sidesEndT`: their `Vec`. `redT`: the three reductions.
 -/
 
 namespace ProverAsm.Bus.X64.Table.Prove.Msg
@@ -60,7 +60,7 @@ def constT : Cut2 where
   ro := [1]
 
 /-- **A turn of the loop over the right sides** (2678). Region 1 is the `Vec`, region 2 the GOT slot of `free`. Ghosts: 21 how many are left, 22 the capacity, 23 the buffer. -/
-def dropT : Cut2 where
+def sideT : Cut2 where
   i := 2678
   ret := 2684
   rs := [(17, 3848), (19, 24), (20, 8)]
@@ -70,14 +70,14 @@ def dropT : Cut2 where
   ro := [1, 2]
 
 /-- **After `free`** (2684). Ghosts: 19 the place in the `Vec`s, 20 how many are left. -/
-def dropBackT : Cut2 where
+def sideBackT : Cut2 where
   i := 2684
   rs := [(17, 3848)]
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r13, .var 19), (.rbx, .var 20)]
   words := []
 
 /-- **Behind the loop** (2685). Region 1 is the GOT slot of `free`. Ghosts: 20 the `Vec`s, 21 their number. -/
-def dropEndT : Cut2 where
+def sidesEndT : Cut2 where
   i := 2685
   ret := 2691
   rs := [(17, 3848), (19, 8)]
@@ -98,9 +98,9 @@ def redT : Cut2 where
 
 sym_walk wUp := run code jumpTargets [2663] upT.i upT.S
 sym_walk wConst := run code jumpTargets [2678, 2685] constT.i constT.S
-sym_walk wDrop := run code jumpTargets [2678, 2685] dropT.i dropT.S
-sym_walk wDropBack := run code jumpTargets [2678, 2685] dropBackT.i dropBackT.S
-sym_walk wDropEnd := run code jumpTargets [2691] dropEndT.i dropEndT.S
+sym_walk wSide := run code jumpTargets [2678, 2685] sideT.i sideT.S
+sym_walk wSideBack := run code jumpTargets [2678, 2685] sideBackT.i sideBackT.S
+sym_walk wSidesEnd := run code jumpTargets [2691] sidesEndT.i sidesEndT.S
 sym_walk wRed := run code jumpTargets [2017, 2024] redT.i redT.S
 
 /-- The names of the sums' words. -/

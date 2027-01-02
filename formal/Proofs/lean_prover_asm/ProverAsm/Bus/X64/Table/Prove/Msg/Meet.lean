@@ -303,7 +303,7 @@ theorem Turn.waiting {ts : List Table} {w w' x : E} (he : Entry c) (H : HomeC c)
   have hch := (he.sizes h.words.lt.le h.run).2
   have W1 := h.words1.stay s c2
   have hb1 : ∀ b ∈ P.blocks c.a.n, b ∈ bs := fun b hx ↦ hb b (List.mem_append_left _ hx)
-  exact ⟨h.lt, h.run, h.body.stay he H s hk fun b hx ↦ hb b (List.mem_append_right _ hx), h.words0.stay s c1, ⟨W1.tables, W1.eqr, W1.chi, W1.limit⟩, h.words2.stay s c3 c4,
+  exact ⟨h.lt, h.run, h.body.stay he H s hk fun b hx ↦ hb b (List.mem_append_right _ hx), h.words0.stay s c1, ⟨W1.tables, W1.eqr, W1.chi, W1.limit, W1.align⟩, h.words2.stay s c3 c4,
     tables_stay h.tables h.six.le s fun b hx ↦ hb1 b (List.mem_append_left _ hx), h.six, eqr_stay h.eqr s hb1 c5, chi_stay h.chi hch.le s hb1, h.words.stay s c6, s.word c7 (by decide) h.triple,
     ⟨low_stay h.sums.k s c8, low_stay h.sums.claim s c9, hw⟩, s.word c7 (by decide) h.claimHi, low_stay h.quadratic s c10⟩
 

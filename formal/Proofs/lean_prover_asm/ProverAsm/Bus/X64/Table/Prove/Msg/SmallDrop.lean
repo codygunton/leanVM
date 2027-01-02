@@ -46,9 +46,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The blocks of the right sides from number `j` on. -/
-def rightsFrom (gs : List (Nat × Lin)) (rs : List (BitVec 64)) (j : Nat) : List (BitVec 64 × Nat) := (rs.zipIdx.drop j).flatMap fun x ↦ someBlock x.1 (256 * (rightOf gs x.2).length)
-
 /-- **What is left after both messages**, while the buffers of `entries` are freed; the thread holds `xb` besides the state's buffer `v`. -/
 structure Left [Host] (c : TCall) (r i : Nat) (g q v : BitVec 64) (xb : List (BitVec 64 × Nat)) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (P : Ptrs) (d : Driver) (sp : Sponge)
     (bytes : List UInt8) (pv : VecHdr) (m : MachineData) : Prop where
@@ -112,20 +109,6 @@ theorem Left.stay (he : Entry c) (H : HomeC c) (h : Left c r i g q v xb σ' line
   have hvm : (v, 192 * widthOf i d) ∈ bs := hb _ (by simp [ownL])
   exact ⟨h.act.stay he H s hk hb' h14 h12 c0, h.few, ⟨w (by decide) h.lin.1, w (by decide) h.lin.2.1, w (by decide) h.lin.2.2⟩, ⟨w (by decide) h.rights.1, w (by decide) h.rights.2⟩, ⟨w (by decide) h.vec.1, w (by decide) h.vec.2⟩, h.align,
     fun j hj ↦ x8_keep (h.state j hj) ((s.blocks.same hvm le_rfl).part _ _ (by simp only; omega)), ⟨low_stay h.zero.1 s c2, w (by decide) h.zero.2⟩, ⟨low_stay h.one.1 s c3, w (by decide) h.one.2⟩, ⟨low_stay h.quadratic.1 s c4, h15.trans h.quadratic.2⟩, h13⟩
-
-omit [Host] in
-theorem rights_all {gs : List (Nat × Lin)} : rightBlocks gs rs = rightsFrom gs rs 0 := rfl
-
-omit [Host] in
-theorem rights_next {gs : List (Nat × Lin)} (h : j < rs.length) : rightsFrom gs rs j = someBlock (rs.getD j 0) (256 * (rightOf gs j).length) ++ rightsFrom gs rs (j + 1) := by
-  unfold rightsFrom
-  rw [List.drop_eq_getElem_cons (by rw [List.length_zipIdx]; exact h), List.flatMap_cons, List.getElem_zipIdx, Nat.zero_add, ← List.getElem_eq_getD (h := h)]
-
-omit [Host] in
-theorem rights_end {gs : List (Nat × Lin)} (h : rs.length ≤ j) : rightsFrom gs rs j = [] := by
-  unfold rightsFrom
-  rw [List.drop_of_length_le (by rw [List.length_zipIdx]; exact h)]
-  rfl
 
 /-- The got slot of `free` as a template's word. -/
 theorem free_got {f : Nat} (hk : KeptC c f σ' lines own m) : ByteWord m.dmem (gotAddr "free" + BitVec.ofNat 64 0) 8 (Kraken.Labels.label! "free").toBitVec := by

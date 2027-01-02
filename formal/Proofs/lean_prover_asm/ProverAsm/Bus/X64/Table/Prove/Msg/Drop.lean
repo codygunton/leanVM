@@ -72,9 +72,6 @@ def SumsOf (c : TCall) (r i : Nat) (d : Driver) (F : Nat → BitVec 64) : Prop :
 def VecsAt (d : DataMem) (g : BitVec 64) (gs : List (Nat × Lin)) (rs : List (BitVec 64)) : Prop :=
   ∀ j < rs.length, WordAt d (off g (24 * j)) 8 (rightOf gs j).length ∧ WordAt d (off g (24 * j + 8)) 8 (rs.getD j 0).toNat
 
-/-- The blocks of the right sides from number `t` on. -/
-def rightsFrom (gs : List (Nat × Lin)) (rs : List (BitVec 64)) (t : Nat) : List (BitVec 64 × Nat) := (rs.zipIdx.drop t).flatMap fun x ↦ someBlock x.1 (256 * (rightOf gs x.2).length)
-
 /-- **The slots are freed** (2663): the sums are in the frame, the right sides are still there. -/
 structure Upped [Host] (c : TCall) (r i : Nat) (v q g : BitVec 64) (rs : List (BitVec 64)) (F : Nat → BitVec 64) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (P : Ptrs) (d : Driver) (sp : Sponge) (bytes : List UInt8)
     (pv : VecHdr) (m : MachineData) : Prop where
@@ -120,17 +117,6 @@ public theorem FrWords.stay {f : Nat → BitVec 64} {locs : List (Nat × Nat)} (
 
 public theorem VecsAt.keep {d d' : DataMem} {g : BitVec 64} {gs : List (Nat × Lin)} {rs : List (BitVec 64)} (h : VecsAt d g gs rs) (hg : Same d d' g (24 * rs.length)) : VecsAt d' g gs rs := fun j hj ↦
   ⟨word_same (h j hj).1 (hg.part _ _ (by omega)), word_same (h j hj).2 (hg.part _ _ (by omega))⟩
-
-theorem rightsFrom_zero {gs : List (Nat × Lin)} {rs : List (BitVec 64)} : rightsFrom gs rs 0 = rightBlocks gs rs := rfl
-
-theorem rightsFrom_succ {gs : List (Nat × Lin)} {rs : List (BitVec 64)} {t : Nat} (h : t < rs.length) : rightsFrom gs rs t = someBlock (rs.getD t 0) (256 * (rightOf gs t).length) ++ rightsFrom gs rs (t + 1) := by
-  unfold rightsFrom
-  rw [List.drop_eq_getElem_cons (by rw [List.length_zipIdx]; exact h), List.flatMap_cons, List.getElem_zipIdx, Nat.zero_add, ← List.getElem_eq_getD (h := h)]
-
-theorem rightsFrom_end {gs : List (Nat × Lin)} {rs : List (BitVec 64)} : rightsFrom gs rs rs.length = [] := by
-  unfold rightsFrom
-  rw [List.drop_of_length_le (by rw [List.length_zipIdx])]
-  rfl
 
 end
 
@@ -239,7 +225,7 @@ theorem up_free (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.rt 
     have e2 : 192 * newVecs c r i d = 384 * sideOf c r i d := by rw [hV, ← Nat.mul_assoc]
     rw [e1]
     refine List.perm_iff_count.mpr fun z ↦ ?_
-    simp only [ownT, ownE, xb0, entBlocks, e2, hE.len, rightsFrom_zero, List.count_append, List.count_cons, List.count_nil]
+    simp only [ownT, ownE, xb0, entBlocks, e2, hE.len, ← rights_all, List.count_append, List.count_cons, List.count_nil]
     omega
   have hsame : ∀ x, Made y x → m.dmem.get? x = d0.get? x := h.same
   have hvb : NoWrap v (384 * sideOf c r i d) := (own_live hk (ownE_more (.head _))).2.1
@@ -409,7 +395,7 @@ theorem drop_turn (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.r
   let p := rs.getD t 0
   let n := (rightOf (tab d i).form.groups t).length
   let vs : List (BitVec 64) := [off g (24 * t), gotAddr "free", BitVec.ofNat 64 (rs.length - t), BitVec.ofNat 64 n, p]
-  have hrs : dropT.regions (gh c vs) = frameReg c.m0 :: [(off g (24 * t), 24), (gotAddr "free", 8)] := rfl
+  have hrs : sideT.regions (gh c vs) = frameReg c.m0 :: [(off g (24 * t), 24), (gotAddr "free", 8)] := rfl
   have e8 : off (off g (24 * t)) 8 = off g (24 * t + 8) := off_off _ _ _
   have hzero : ∀ b : Bool, CmpOp.eq.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 0) = b → b = decide (n = 0) := fun b hb ↦ by
     rw [← hb, eq64, decide_eq_decide]
@@ -417,7 +403,7 @@ theorem drop_turn (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.r
   have e32 : off g (24 * t) + BitVec.ofInt 64 32 = off g (24 * (t + 1) + 8) := by
     rw [show BitVec.ofInt 64 32 = BitVec.ofNat 64 32 from rfl, show 24 * (t + 1) + 8 = 24 * t + 32 by omega]
     exact off_off _ _ _
-  refine table_walk (A := dropT) (st := ⟨m, _⟩) H hk h.tail.act.turn.body.rbp hp wDrop hrs ⟨hsn, got_seen H hk hsm, trivial⟩ ⟨⟨.inl (by decide), trivial⟩, trivial, trivial⟩ rfl rfl
+  refine table_walk (A := sideT) (st := ⟨m, _⟩) H hk h.tail.act.turn.body.rbp hp wSide hrs ⟨hsn, got_seen H hk hsm, trivial⟩ ⟨⟨.inl (by decide), trivial⟩, trivial, trivial⟩ rfl rfl
     ⟨hg.r13.trans e8.symm, hg.rbx, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial (fun _ h ↦ by cases h) (bs := []) rfl rfl ⟨trivial, trivial, rfl, trivial⟩ (Reaches.refl _)
     ⟨⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl _ k1 s1 ↦ ?_⟩, ⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl _ k1 s1 ↦ ?_⟩, ⟨0, [], depth c.m0 + 8, by decide +kernel, by omega, fun st1 hl r1 k1 s1 ↦ ?_⟩, trivial⟩
   · show ByteWord m.dmem (off g (24 * t) + BitVec.ofNat 64 0) 8 _
@@ -432,7 +418,7 @@ theorem drop_turn (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.r
   iterate 2
     have h0 : n = 0 := of_decide_eq_true (hzero _ hl.2.1.2.1).symm
     have e : rightsFrom (tab d i).form.groups rs t = rightsFrom (tab d i).form.groups rs (t + 1) := by
-      rw [rightsFrom_succ ht, show (rightOf (tab d i).form.groups t).length = 0 from h0]
+      rw [rights_next ht, show (rightOf (tab d i).form.groups t).length = 0 from h0]
       rfl
     rw [e] at k1 s1
     have rg := fun {q : Reg64} {v} (hx : SState.reg _ q = some v) ↦ tmpl_reg hl hx
@@ -442,13 +428,13 @@ theorem drop_turn (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.r
   have h0 : ¬ n = 0 := of_decide_eq_false (hzero _ hl.2.1.1).symm
   have rg := fun {q : Reg64} {v} (hx : SState.reg _ q = some v) ↦ tmpl_reg hl hx
   have hpm : (someBlock g (24 * rs.length) ++ rightsFrom (tab d i).form.groups rs t).Perm ((p, 256 * n) :: (someBlock g (24 * rs.length) ++ rightsFrom (tab d i).form.groups rs (t + 1))) := by
-    rw [rightsFrom_succ ht, show someBlock (rs.getD t 0) (256 * (rightOf (tab d i).form.groups t).length) = [(p, 256 * n)] from ite_eq_right (by show ¬ 256 * n = 0; omega)]
+    rw [rights_next ht, show someBlock (rs.getD t 0) (256 * (rightOf (tab d i).form.groups t).length) = [(p, 256 * n)] from ite_eq_right (by show ¬ 256 * n = 0; omega)]
     exact List.perm_middle
   refine h.tail.drop he H hfree hSr hpm s1 k1 hl.2.2.1 (rg (q := .rdi) (v := .var 23) (by decide +kernel)) (rg (q := .r14) (v := .reg .r14) (by decide +kernel)) (rg (q := .r12) (v := .reg .r12) (by decide +kernel)) r1 (by decide)
     fun st2 σ2 T2 s12 s2 p2 r2 sv ↦ ?_
   let vs2 : List (BitVec 64) := [off g (24 * t + 8), BitVec.ofNat 64 (rs.length - t)]
-  have hrs2 : dropBackT.regions (gh c vs2) = frameReg c.m0 :: [] := rfl
-  refine table_walk (A := dropBackT) (st := st2) H (T2.keptC H) T2.act.turn.body.rbp hp wDropBack hrs2 trivial trivial (p2.trans hl.2.2.2) rfl
+  have hrs2 : sideBackT.regions (gh c vs2) = frameReg c.m0 :: [] := rfl
+  refine table_walk (A := sideBackT) (st := st2) H (T2.keptC H) T2.act.turn.body.rbp hp wSideBack hrs2 trivial trivial (p2.trans hl.2.2.2) rfl
     ⟨(sv .r13 rfl).trans ((rg (q := .r13) (v := .ptr 1 8) (by decide +kernel)).trans e8), (sv .rbx rfl).trans (rg (q := .rbx) (v := .var 21) (by decide +kernel)), trivial⟩ trivial trivial trivial (fun _ h ↦ by cases h) (bs := []) rfl rfl
     ⟨trivial, trivial, trivial⟩ r2 ⟨⟨8, [], depth c.m0, by decide +kernel, by omega, fun st3 hl3 _ k3 s3 ↦ ?_⟩, ⟨8, [], depth c.m0, by decide +kernel, by omega, fun st3 hl3 _ k3 s3 ↦ ?_⟩, trivial⟩
   all_goals
@@ -473,15 +459,15 @@ theorem drop_end (he : Entry c) (hp : Placed tableCode k) (hfree : FreeSpec c.rt
   have hlen : rs.length < 2 ^ 64 := by rw [← h.words.2]; exact wordOf_lt_pow _ _ 8
   have hsm : "free" ∈ runtimeSyms := by decide +kernel
   let vs : List (BitVec 64) := [gotAddr "free", g, BitVec.ofNat 64 rs.length]
-  have hrs : dropEndT.regions (gh c vs) = frameReg c.m0 :: [(gotAddr "free", 8)] := rfl
+  have hrs : sidesEndT.regions (gh c vs) = frameReg c.m0 :: [(gotAddr "free", 8)] := rfl
   have hzero : ∀ b : Bool, CmpOp.eq.apply .W64 (BitVec.ofNat 64 rs.length) (BitVec.ofNat 64 0) = b → b = decide (rs.length = 0) := fun b hb ↦ by
     rw [← hb, eq64, decide_eq_decide]
     exact ⟨fun e ↦ by have := congrArg BitVec.toNat e; rwa [ofNat_word hlen] at this, fun e ↦ by rw [e]⟩
-  have e0 : someBlock g (24 * rs.length) ++ rightsFrom (tab d i).form.groups rs rs.length = someBlock g (24 * rs.length) := by rw [rightsFrom_end, List.append_nil]
+  have e0 : someBlock g (24 * rs.length) ++ rightsFrom (tab d i).form.groups rs rs.length = someBlock g (24 * rs.length) := by rw [rights_end le_rfl, List.append_nil]
   have fin : ∀ (st1 : MachineState) (σ2 : RtState), Tail c r i v q [] σ2 lines P d sp bytes pv st1.data → Stay c [] (ownT c r i v q [] P d pv) m st1.data → Dropped c r i v q F σ2 lines P d sp bytes pv st1.data := fun st1 σ2 T s ↦
     have w := fun {o v : Nat} (ho : clearAll [] [o] = true) (hw : FW c m o v) ↦ s.word ho (.head _) hw
     ⟨T, h.sums.stay s (by decide +kernel), h.value, w (by decide) h.const.1, w (by decide) h.const.2.1, w (by decide) h.const.2.2.1, w (by decide) h.const.2.2.2⟩
-  refine table_walk (A := dropEndT) (st := ⟨m, _⟩) H hk h.tail.act.turn.body.rbp hp wDropEnd hrs ⟨got_seen H hk hsm, trivial⟩ ⟨trivial, trivial⟩ rfl rfl ⟨h.r15, trivial⟩ ⟨frame_in H hrs (.ofNat h.words), ?_, trivial⟩ ⟨rfl, trivial⟩ trivial
+  refine table_walk (A := sidesEndT) (st := ⟨m, _⟩) H hk h.tail.act.turn.body.rbp hp wSidesEnd hrs ⟨got_seen H hk hsm, trivial⟩ ⟨trivial, trivial⟩ rfl rfl ⟨h.r15, trivial⟩ ⟨frame_in H hrs (.ofNat h.words), ?_, trivial⟩ ⟨rfl, trivial⟩ trivial
     (fun _ h ↦ by cases h) (bs := []) rfl rfl ⟨trivial, rfl, trivial⟩ (Reaches.refl _)
     ⟨⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl _ k1 s1 ↦ ?_⟩, ⟨0, [], depth c.m0 + 8, by decide +kernel, by omega, fun st1 hl r1 k1 s1 ↦ ?_⟩, trivial⟩
   · show ByteWord m.dmem (gotAddr "free" + BitVec.ofNat 64 0) 8 _

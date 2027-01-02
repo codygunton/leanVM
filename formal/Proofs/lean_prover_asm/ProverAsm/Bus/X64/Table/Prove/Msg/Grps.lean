@@ -68,6 +68,9 @@ def RightsAt (d : DataMem) (g : BitVec 64) (gs : List (Nat × Lin)) (rs : List (
 /-- The blocks of these buffers. -/
 def rightBlocks (gs : List (Nat × Lin)) (rs : List (BitVec 64)) : List (BitVec 64 × Nat) := rs.zipIdx.flatMap fun x ↦ someBlock x.1 (256 * (rightOf gs x.2).length)
 
+/-- The blocks of the right sides from number `j` on. -/
+def rightsFrom (gs : List (Nat × Lin)) (rs : List (BitVec 64)) (j : Nat) : List (BitVec 64 × Nat) := (rs.zipIdx.drop j).flatMap fun x ↦ someBlock x.1 (256 * (rightOf gs x.2).length)
+
 /-- The blocks of the two `Vec`s: the right sides' `Vec`s at `g`, the linear part at `q`, the right sides. -/
 abbrev entBlocks (s : Summand) (g q : BitVec 64) (rs : List (BitVec 64)) : List (BitVec 64 × Nat) := someBlock g (24 * s.groups.length) ++ someBlock q (256 * s.lin.length) ++ rightBlocks s.groups rs
 
@@ -165,6 +168,17 @@ theorem right_snoc {gs : List (Nat × Lin)} {rs : List (BitVec 64)} {p : BitVec 
   unfold rightBlocks
   rw [List.zipIdx_append, List.flatMap_append]
   simp
+
+theorem rights_all {gs : List (Nat × Lin)} {rs : List (BitVec 64)} : rightBlocks gs rs = rightsFrom gs rs 0 := rfl
+
+theorem rights_next {gs : List (Nat × Lin)} {rs : List (BitVec 64)} {j : Nat} (h : j < rs.length) : rightsFrom gs rs j = someBlock (rs.getD j 0) (256 * (rightOf gs j).length) ++ rightsFrom gs rs (j + 1) := by
+  unfold rightsFrom
+  rw [List.drop_eq_getElem_cons (by rw [List.length_zipIdx]; exact h), List.flatMap_cons, List.getElem_zipIdx, Nat.zero_add, ← List.getElem_eq_getD (h := h)]
+
+theorem rights_end {gs : List (Nat × Lin)} {rs : List (BitVec 64)} {j : Nat} (h : rs.length ≤ j) : rightsFrom gs rs j = [] := by
+  unfold rightsFrom
+  rw [List.drop_of_length_le (by rw [List.length_zipIdx]; exact h)]
+  rfl
 
 theorem RightsAt.keep {d d' : DataMem} {g : BitVec 64} {gs : List (Nat × Lin)} {rs : List (BitVec 64)} (h : RightsAt d g gs rs) (hg : Same d d' g (24 * rs.length)) (hb : ∀ b ∈ rightBlocks gs rs, Same d d' b.1 b.2) :
     RightsAt d' g gs rs := fun j hj ↦ by
