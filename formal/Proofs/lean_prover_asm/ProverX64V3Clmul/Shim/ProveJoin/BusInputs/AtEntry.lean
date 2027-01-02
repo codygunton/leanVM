@@ -45,6 +45,17 @@ theorem entry_held (L : ProveLink) (B : ProveLibraryDf b.rt b.S Sw So tb cell of
   rw [Fragment.sub_toNat (by omega)]
   omega
 
+/-- The program's structure is off the live blocks at the entry. -/
+theorem struct_live (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) : ∀ c ∈ σ.live, ∀ q, InRange c.1 c.2 q → ¬ InRange (reg mx .rsi) 216 q := by
+  have h1 := B.build
+  have h2 := B.layout
+  obtain ⟨H, he⟩ := A.entry
+  have P := he.pair A.prove.pre A.call (by omega) (by omega)
+  intro c hc q hx hq
+  rw [P.call.prog] at hq
+  have hb := P.objByte (o := (reg m .rsi, 216)) (by simp) hq
+  exact P.not_live hb.1 hb.2.1 (fun b hb hx ↦ (A.prove.places.live b hb q hx).2.1 hq) c hc hx
+
 /-- **The run at the packet.** -/
 theorem atPacket_of {κ : Nat} {prog : LeanVM.Semantics.LeanIsaProgram} {img : LeanVM.Semantics.MemoryImage κ} {steps : Array LeanVM.Prover.Step} {iv pi : Digest256} {st : MachineState} {ρ : Nat}
     (H : EntryHeld cold b.rt (execStack b) σ T pool wp cell tb off sc x program bl ebl kbl e ks ρ mx) (hc : cell = tb + addrOf workerIdDtpoffLabel)
