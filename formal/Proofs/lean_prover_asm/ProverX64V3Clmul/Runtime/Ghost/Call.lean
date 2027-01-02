@@ -13,7 +13,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 `bs`. The registers, the flags and the program counter are the same; the memories agree on the claim's own bytes (`AllocRd`); the ghost
 memory is the ghost runtime's (`GInv`) at a state whose blocks are `bs`.
 
-`GAlloc g mid`: at `g` the ghost run calls `malloc`, `calloc`, `realloc` or `free` under its contract at the ghost runtime, each return that
+`GAlloc g mid`: at `g` the ghost run calls `malloc`, `calloc`, `realloc`, `posix_memalign` or `free` under its contract at the ghost runtime, each return that
 the contract allows being in `mid`. `GAlloc.lift`: then the claim is at that call in the machine (`AllocCall`), and each return of the real call
 is the `Sim` of a return in `mid`.
 
@@ -41,6 +41,15 @@ structure Sim [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → 
   base : ∀ q, GBase S R W X m q → (g.data.dmem.get? q).isSome
   own : ∃ σ, GInv S tb R W X m σ g.data.dmem ∧ LiveApart σ g.data.dmem ∧ σ.live.Perm bs
 
+/-- **`posix_memalign` has returned**, as its caller needs it (`PosixMemalignPost`, which also says that a failed call leaves the word at `out`): the
+word is written in both cases, and nothing is given to the runtime. -/
+def PosixMemalignBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
+  let out := reg m .rdi; let a := (reg m .rsi).toNat; let n := (reg m .rdx).toNat
+  ∃ σ', RtPost rt S σ σ' (InRange out 8) m m' ∧ NoGift σ σ' m ∧
+    (((reg m' .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt m'.dmem out 8 q.toNat ∧ Handed S σ σ' (fun _ ↦ False) m m' q n ∧
+        q ≠ 0 ∧ q.toNat % a = 0 ∧ σ'.live = (q, n) :: σ.live) ∨
+      ((reg m' .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live)) ∧ HoleKept m m'
+
 /-- **The ghost run is at a call of the allocator**, with `S'` bytes of the claim's stack for it. The call takes no block of `H`. -/
 inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData)
     (g : MachineState) (mid : MachineState → Prop) : Prop where
@@ -61,6 +70,10 @@ inductive GAlloc [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W 
           (q ≠ 0 ∧ RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (InRange p n0) (InRange p n0) m₁ m' ∧
             Handed S' σ σ' (InRange p n0) m₁ m' q n ∧ MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m₁.dmem p (min n0 n)) ∧
             σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m₁ m') ∧ m'.df = false) g.data st' → mid st')
+  | memalign {S' : Nat} {σ : RtState} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
+      (pc : g.pc = Kraken.label! "posix_memalign")
+      (pre : PosixMemalignPre (ghostRt rt S tb R W X m) S' σ g.data ∧ CallRule g.data) (out : ∀ q, InRange (reg g.data .rdi) 8 q → scratchRet m S q)
+      (back : ∀ st', RetOf (fun m₁ m' ↦ PosixMemalignBack (ghostRt rt S tb R W X m) S' σ m₁ m' ∧ m'.df = false) g.data st' → mid st')
   | free {S' : Nat} {σ : RtState} {n : Nat} (budget : rt.budget ≤ S') (sub : ∀ q, scratchRet g.data S' q → scratchRet m S q)
       (pc : g.pc = Kraken.label! "free")
       (pre : RtPre (ghostRt rt S tb R W X m) S' σ g.data ∧ (reg g.data .rdi, n) ∈ σ.live ∧ CallRule g.data) (own : (reg g.data .rdi, n) ∉ H)
@@ -115,18 +128,20 @@ private theorem not_own {σ : RtState} {d : DataMem} (h : GInv S tb R W X m σ d
   · exact h2 (hq.perm hp.symm)
 
 /-- **The ghost's return**, built from the real one (see the module's docstring). `bs₀` are the blocks that the call leaves the claim of `bs`, and `G` the
-bytes of the block that it takes; `L'` are the live blocks then, `bs'` in another order. -/
-theorem ghost_ret {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineState} {bs bs₀ bs' L' : List (BitVec 64 × Nat)} {σ : RtState}
-    {G : BitVec 64 → Prop} (hs : Sim S tb R W X m ⟨gd, gpc⟩ ⟨{ gd with dmem := d }, gpc⟩ bs)
+bytes of the block that it takes, `O` those that it writes for the claim; `L'` are the live blocks then, `bs'` in another order. -/
+private theorem ghost_ret_out {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineState} {bs bs₀ bs' L' : List (BitVec 64 × Nat)} {σ : RtState}
+    {G O : BitVec 64 → Prop} (hs : Sim S tb R W X m ⟨gd, gpc⟩ ⟨{ gd with dmem := d }, gpc⟩ bs)
     (hsub : ∀ q, scratchRet gd S' q → scratchRet m S q)
     (hpre : RtPre (ghostRt rt S tb R W X m) S' σ gd) (hp : σ.live.Perm bs)
-    (hc : CallBack S S' R W m bs₀ (fun _ ↦ False) ⟨{ gd with dmem := d }, gpc⟩ st')
+    (hc : CallBack S S' R W m bs₀ O ⟨{ gd with dmem := d }, gpc⟩ st')
     (h₀ : ∀ b ∈ bs₀, b ∈ bs) (hG : ∀ q, InWords bs q → InWords bs₀ q ∨ G q) (hG' : ∀ q, G q → InWords bs q ∧ ¬ InWords bs₀ q) (hL : L'.Perm bs')
     (hnew : ∀ b ∈ bs', b ∈ bs₀ ∨ NewBlock S R W m bs₀ st'.data.dmem b.1 b.2) (hdis : L'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
-    (hold : ∀ b ∈ bs₀, b ∈ bs') (hx : ∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q) :
+    (hold : ∀ b ∈ bs₀, b ∈ bs') (hx : ∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q)
+    (hO : ∀ q, AnyGot q → ¬ O q) :
     ∃ g', ∃ σ' : RtState, RetOf (fun _ _ ↦ True) gd ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
       Sim S tb R W X m ⟨{ st'.data with dmem := g' }, st'.pc⟩ st' bs' ∧ σ'.live = L' ∧
-      RtPostRel (ghostRt rt S tb R W X m) S' σ σ' G G gd { st'.data with dmem := g' } ∧ HoleKept gd { st'.data with dmem := g' } := by
+      RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (fun q ↦ G q ∨ O q) G gd { st'.data with dmem := g' } ∧
+      HoleKept gd { st'.data with dmem := g' } ∧ ∀ q, σ'.own q → σ.own q ∨ G q := by
   obtain ⟨hstk, hinv, hla, -, hgot, hgs⟩ := hpre
   have hi : GInv S tb R W X m σ gd.dmem := hinv
   have words₀ : ∀ q, InWords bs₀ q → InWords bs q := fun q hq ↦ hq.imp fun b hb ↦ ⟨h₀ b hb.1, hb.2⟩
@@ -172,10 +187,10 @@ theorem ghost_ret {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineS
   have rd₀ : ∀ q, AllocRd S R W m bs₀ q → AllocRd S R W m bs q ∧ AllocRd S R W m bs' q := fun q hq ↦
     (allocRd_iff.mp hq).elim (fun h ↦ ⟨allocRd_iff.mpr (.inl h), allocRd_iff.mpr (.inl h)⟩) fun h ↦
       ⟨allocRd_iff.mpr (.inr (words₀ q h)), allocRd_iff.mpr (.inr (words' q h))⟩
-  have hsame : ∀ q, ¬ (σ.own q ∨ scratch gd S' q ∨ G q ∨ (gd.dmem.get? q).isNone) → g'.get? q = gd.dmem.get? q := by
+  have hsame : ∀ q, ¬ (σ.own q ∨ scratch gd S' q ∨ (G q ∨ O q) ∨ (gd.dmem.get? q).isNone) → g'.get? q = gd.dmem.get? q := by
     intro q hq
-    rcases cases q (fun h ↦ hq (.inl h)) (fun h ↦ hq (.inr (.inr (.inl h)))) with h | ⟨h1, h2⟩
-    · rw [g_rd q (rd₀ q h).2, hc.mem q h (fun hsc ↦ hq (.inr (.inl hsc))) id]
+    rcases cases q (fun h ↦ hq (.inl h)) (fun h ↦ hq (.inr (.inr (.inl (.inl h))))) with h | ⟨h1, h2⟩
+    · rw [g_rd q (rd₀ q h).2, hc.mem q h (fun hsc ↦ hq (.inr (.inl hsc))) fun ho ↦ hq (.inr (.inr (.inl (.inr ho))))]
       exact hs.rd q (rd₀ q h).1
     · exact g_got q h1 h2
   have hkept : ∀ q, ¬ (σ.own q ∨ G q) → (gd.dmem.get? q).isSome → (g'.get? q).isSome := by
@@ -221,21 +236,24 @@ theorem ghost_ret {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineS
     refine (inRange_nat (by omega)).mpr ?_
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : i < 2 ^ 64), Nat.mod_eq_of_lt (by omega), hr]
     omega
+  have howns : ∀ q, ¬ GBase S R W X m q ∧ ¬ InWords L' q → σ.own q ∨ G q := fun q ho ↦ by
+    by_cases hw : InWords σ.live q
+    · exact (hG q (hw.perm hp)).elim (fun h ↦ absurd ((words' q h).perm hL.symm) ho.2) .inr
+    · exact .inl ((hi.own q).mpr ⟨ho.1, hw⟩)
   refine ⟨g', _, ⟨hc.pc.trans hret, hc.rsp, trivial⟩, ⟨rfl, rfl, fun q hq ↦ (g_rd q hq).symm, fun q hq ↦ ?_, _, hinv', hla', hL⟩, rfl,
-    ⟨⟨hc.regs, hkept⟩, hinv', hla', hsame, fun q ho ↦ ?_, ⟨fun l hl ↦ ?_, fun b hb ↦ ?_, hgot.2.2⟩, rfl, rfl⟩, fun q hq hn ↦ ?_⟩
+    ⟨⟨hc.regs, hkept⟩, hinv', hla', hsame, fun q ho ↦ ?_, ⟨fun l hl ↦ ?_, fun b hb ↦ ?_, hgot.2.2⟩, rfl, rfl⟩, fun q hq hn ↦ ?_, howns⟩
   · refine hkept q (not_or.mpr ⟨fun ho ↦ ((hi.own q).mp ho).1 hq, fun hg ↦ ?_⟩) (hs.base q hq)
     exact hi.base q hq ((hG' q hg).1.perm hp.symm)
-  · by_cases hw : InWords σ.live q
-    · refine (hG q (hw.perm hp)).elim (fun h ↦ absurd ((words' q h).perm hL.symm) ho.2) fun h ↦ .inr (.inr h)
-    · exact .inl ((hi.own q).mpr ⟨ho.1, hw⟩)
+  · exact (howns q ho).imp_right fun h ↦ .inr (.inl h)
   · obtain ⟨hw, hnw, -⟩ := hgot.1 l hl
     refine ⟨wordAt_of hw fun q hq ↦ hsame q ?_, hnw, fun i hi' ho ↦ ho.1 (got_base hl (range_at _ hi'))⟩
     have hb : GBase S R W X m q := got_base hl hq
-    rintro (h | h | h | h)
+    rintro (h | h | (h | h) | h)
     · exact ((hi.own q).mp h).1 hb
     · obtain ⟨i, hi', rfl⟩ := range_idx hq
       exact hgs l hl i hi' (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
     · exact hi.base q hb ((hG' q h).1.perm hp.symm)
+    · exact hO q ⟨l, hl, hq⟩ h
     · have := hs.base q hb
       rw [Option.isNone_iff_eq_none] at h
       rw [h] at this
@@ -245,6 +263,21 @@ theorem ghost_ret {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineS
     · exact hb'.got
   · rw [hi.marks q hq] at hn
     exact nomatch hn
+
+/-- **The ghost's return** from a call that writes nothing for the claim. -/
+theorem ghost_ret {gd : MachineData} {gpc : Int64} {d : DataMem} {st' : MachineState} {bs bs₀ bs' L' : List (BitVec 64 × Nat)} {σ : RtState}
+    {G : BitVec 64 → Prop} (hs : Sim S tb R W X m ⟨gd, gpc⟩ ⟨{ gd with dmem := d }, gpc⟩ bs)
+    (hsub : ∀ q, scratchRet gd S' q → scratchRet m S q)
+    (hpre : RtPre (ghostRt rt S tb R W X m) S' σ gd) (hp : σ.live.Perm bs)
+    (hc : CallBack S S' R W m bs₀ (fun _ ↦ False) ⟨{ gd with dmem := d }, gpc⟩ st')
+    (h₀ : ∀ b ∈ bs₀, b ∈ bs) (hG : ∀ q, InWords bs q → InWords bs₀ q ∨ G q) (hG' : ∀ q, G q → InWords bs q ∧ ¬ InWords bs₀ q) (hL : L'.Perm bs')
+    (hnew : ∀ b ∈ bs', b ∈ bs₀ ∨ NewBlock S R W m bs₀ st'.data.dmem b.1 b.2) (hdis : L'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
+    (hold : ∀ b ∈ bs₀, b ∈ bs') (hx : ∀ b ∈ bs', ∀ q, InRange b.1 b.2 q → ¬ X q) :
+    ∃ g', ∃ σ' : RtState, RetOf (fun _ _ ↦ True) gd ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧
+      Sim S tb R W X m ⟨{ st'.data with dmem := g' }, st'.pc⟩ st' bs' ∧ σ'.live = L' ∧
+      RtPostRel (ghostRt rt S tb R W X m) S' σ σ' G G gd { st'.data with dmem := g' } ∧ HoleKept gd { st'.data with dmem := g' } := by
+  obtain ⟨g', σ', h1, h2, h3, h4, h5, -⟩ := ghost_ret_out hs hsub hpre hp hc h₀ hG hG' hL hnew hdis hold hx fun _ _ h ↦ h
+  exact ⟨g', σ', h1, h2, h3, by simpa only [or_false] using h4, h5⟩
 
 /-! ## The calls -/
 
@@ -305,10 +338,10 @@ private theorem erase_facts {σ : RtState} {d : DataMem} {bs : List (BitVec 64 �
     exact not_both (live_apart hla.2.1 _ hb _ (hp.mem_iff.mpr hb') (Ne.symm hne)) (Nat.le_of_lt h1.2.2.2.2.2) (Nat.le_of_lt h2.2.2.2.2.2) hq hq'
 
 /-- A call of the ghost runtime leaves the bytes that the claim has without its blocks, off its stack, and the shared blocks. -/
-private theorem base_same {gd m' : MachineData} {σ σ' : RtState} {G : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} (hi : GInv S tb R W X m σ gd.dmem)
+private theorem base_same_out {gd m' : MachineData} {σ σ' : RtState} {G G' : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} (hi : GInv S tb R W X m σ gd.dmem)
     (hla : LiveApart σ gd.dmem) (hb : ∀ q, GBase S R W X m q → (gd.dmem.get? q).isSome) (hsub : ∀ q, scratchRet gd S' q → scratchRet m S q)
-    (hG : ∀ q, G q → InWords σ.live q) (hH : ∀ b ∈ H, b ∈ σ.live) (hHG : ∀ q, InWords H q → ¬ G q)
-    (h : RtPostRel (ghostRt rt S tb R W X m) S' σ σ' G G gd m') :
+    (hG : ∀ q, G q → InWords σ.live q ∧ ¬ InWords H q ∨ scratchRet m S q) (hH : ∀ b ∈ H, b ∈ σ.live)
+    (h : RtPostRel (ghostRt rt S tb R W X m) S' σ σ' G G' gd m') :
     ∀ q, GBase S R W X m q ∧ ¬ scratchRet m S q ∨ InWords H q → m'.dmem.get? q = gd.dmem.get? q := fun q hq ↦ h.2.2.2.1 q fun h' ↦ by
   have hsome : (gd.dmem.get? q).isSome := by
     rcases hq with hq | ⟨b, hb', hq⟩
@@ -320,10 +353,19 @@ private theorem base_same {gd m' : MachineData} {σ σ' : RtState} {G : BitVec 6
     exact hq.elim (fun hq ↦ h1 hq.1) fun ⟨b, hb', hq⟩ ↦ h2 ⟨b, hH b hb', hq⟩
   · have hs := hsub q (Nat.lt_of_lt_of_le h' (Nat.le_add_right _ _))
     exact hq.elim (fun hq ↦ hq.2 hs) fun ⟨b, hb', hq⟩ ↦ hi.base q (.inl (.inr (.inr (.inl hs)))) ⟨b, hH b hb', hq⟩
-  · exact hq.elim (fun hq ↦ hi.base q hq.1 (hG q h')) fun hq ↦ hHG q hq h'
+  · rcases hG q h' with hg | hs
+    · exact hq.elim (fun hq ↦ hi.base q hq.1 hg.1) hg.2
+    · exact hq.elim (fun hq ↦ hq.2 hs) fun ⟨b, hb', hq⟩ ↦ hi.base q (.inl (.inr (.inr (.inl hs)))) ⟨b, hH b hb', hq⟩
   · rw [Option.isNone_iff_eq_none] at h'
     rw [h'] at hsome
     exact nomatch hsome
+
+private theorem base_same {gd m' : MachineData} {σ σ' : RtState} {G : BitVec 64 → Prop} {H : List (BitVec 64 × Nat)} (hi : GInv S tb R W X m σ gd.dmem)
+    (hla : LiveApart σ gd.dmem) (hb : ∀ q, GBase S R W X m q → (gd.dmem.get? q).isSome) (hsub : ∀ q, scratchRet gd S' q → scratchRet m S q)
+    (hG : ∀ q, G q → InWords σ.live q) (hH : ∀ b ∈ H, b ∈ σ.live) (hHG : ∀ q, InWords H q → ¬ G q)
+    (h : RtPostRel (ghostRt rt S tb R W X m) S' σ σ' G G gd m') :
+    ∀ q, GBase S R W X m q ∧ ¬ scratchRet m S q ∨ InWords H q → m'.dmem.get? q = gd.dmem.get? q :=
+  base_same_out hi hla hb hsub (fun q h ↦ .inl ⟨hG q h, fun hq ↦ hHG q hq h⟩) hH h
 
 /-- What a real call says of a claim that reads the shared blocks `H`, in the terms of a claim that has them. -/
 private theorem back_shared {H bs : List (BitVec 64 × Nat)} {G : BitVec 64 → Prop} {st st' : MachineState}
@@ -436,6 +478,38 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
       refine (hsim.rd _ (allocRd_iff.mpr (.inr ⟨_, List.mem_cons_self, range_at _ ?_⟩))).symm
       simp only [bytesOf, List.length_map, List.length_range] at hi
       exact Nat.lt_of_lt_of_le hi (Nat.min_le_right _ _)
+  | @memalign S' σ budget sub pc pre out back =>
+    obtain ⟨⟨hrt, hal, hmap, hnw, hoff, hgo, hpos⟩, hcr⟩ := pre
+    have hO : ∀ q, AnyGot q → ¬ InRange (reg gd .rdi) 8 q := fun q ⟨l, hl, hq⟩ h ↦ by
+      obtain ⟨i, hi, rfl⟩ := range_idx hq
+      exact hgo l hl i hi h
+    refine ⟨fun st' i ↦ if i then (BitVec.ofNat 64 (wordOf st'.data.dmem (reg gd .rdi) 8), (reg gd .rdx).toNat) :: bs else bs,
+      .memalign (call budget sub hrt hcr) pc hal hpos hnw (fun q hq ↦ ⟨.inr (.inl (out q hq)), ?_⟩) fun st' bs' hc hcase ↦ ?_⟩
+    · obtain ⟨i, hi, rfl⟩ := range_idx hq
+      exact (hoff i hi).2
+    have hpost : ∀ {σ' : RtState} {g' : DataMem}, RtPostRel (ghostRt rt S tb R W X m) S' σ σ' (fun q ↦ False ∨ InRange (reg gd .rdi) 8 q) (fun _ ↦ False) gd
+        { st'.data with dmem := g' } → RtPost (ghostRt rt S tb R W X m) S' σ σ' (InRange (reg gd .rdi) 8) gd { st'.data with dmem := g' } :=
+      fun h ↦ by
+        rwa [show (fun q ↦ False ∨ InRange (reg gd .rdi) 8 q) = InRange (reg gd .rdi) 8 from funext fun _ ↦ false_or _] at h
+    rcases hcase with ⟨h0, rfl⟩ | ⟨h0, p, hw, hb, hal', rfl⟩
+    · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
+      obtain ⟨g', σ', hr, hsim, hl, hrel, hh, hown⟩ := ghost_ret_out (bs₀ := bs' ++ H) (bs' := bs' ++ H) (L' := σ.live) (G := fun _ ↦ False) hs sub hrt
+        (perm hrt) (back_shared hc) (fun _ h ↦ h) (fun _ h ↦ .inl h) (fun _ h ↦ h.elim) (perm hrt) (fun _ h ↦ .inl h) hrt.2.2.1.2.1 (fun _ h ↦ h)
+        (hxs _ hx) hO
+      exact ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hpost hrel, fun q hq ↦ (hown q hq).imp_right False.elim, .inr ⟨h0, hl⟩, hh⟩, hc.df⟩,
+        base_same_out hrt.2.1 hrt.2.2.1 hs.base sub (fun q h ↦ .inr (out q (h.resolve_left id))) (shared hrt) hrel⟩
+    · have hpE : BitVec.ofNat 64 (wordOf st'.data.dmem (reg gd .rdi) 8) = p := by rw [hw.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      refine ⟨⟨true, by simp only [ite_true, hpE]⟩, fun hx ↦ ?_⟩
+      have hb' := new_shared (H := H) hb
+      obtain ⟨g', σ', hr, hsim, hl, hrel, hh, hown⟩ := ghost_ret_out (bs₀ := bs ++ H) (bs' := (p, (reg gd .rdx).toNat) :: (bs ++ H))
+        (L' := (p, (reg gd .rdx).toNat) :: σ.live) (G := fun _ ↦ False) hs sub hrt (perm hrt) (back_shared hc) (fun _ h ↦ h) (fun _ h ↦ .inl h)
+        (fun _ h ↦ h.elim) ((perm hrt).cons _) (fun b hb'' ↦ (List.mem_cons.mp hb'').elim (fun e ↦ .inr (e ▸ hb')) .inl)
+        (new_pairwise hb' (fun b h ↦ (perm hrt).mem_iff.mp h) (fun b h ↦ (hrt.2.2.1.2.2 b h).2.2.2.2) hrt.2.2.1.2.1)
+        (fun _ h ↦ List.mem_cons_of_mem _ h) (hxs _ hx) hO
+      exact ⟨_, hsim, back _ ⟨hr.1, hr.2.1, ⟨σ', hpost hrel, fun q hq ↦ (hown q hq).imp_right False.elim, .inl ⟨h0, p,
+          wordAt_of hw fun q hq ↦ (hsim.rd q (.inr (.inr (.inl (out q hq))))).symm,
+          handed_of hrt.2.1 (perm hrt) sub (fun _ h ↦ .inl h) hb' (hx _ List.mem_cons_self) hrel.2.2.1 (hl ▸ List.mem_cons_self), hb.ne, hal', hl⟩, hh⟩, hc.df⟩,
+        base_same_out hrt.2.1 hrt.2.2.1 hs.base sub (fun q h ↦ .inr (out q (h.resolve_left id))) (shared hrt) hrel⟩
   | @free S' σ n budget sub pc pre own back =>
     have hp := perm pre.1
     have hb₀ : (reg gd .rdi, n) ∈ bs := (List.mem_append.mp (hp.mem_iff.mp pre.2.1)).resolve_right own

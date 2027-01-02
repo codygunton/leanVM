@@ -150,6 +150,10 @@ theorem lateStat_image (ht : sc.tbs 0 = tb) {q : BitVec 64} (hq : InRegions (lat
     · rcases List.mem_cons.mp hr with rfl | hr
       · exact hfix (slot_fixed claim_mem) hx
       · rcases List.mem_append.mp hr with hr | hr
+        swap
+        · rw [List.mem_singleton.mp hr] at hx
+          exact hfix (got_fixed errno_mem) hx
+        rcases List.mem_append.mp hr with hr | hr
         · obtain ⟨w, hw, h1, h2⟩ := statics_in hr
           refine ⟨w, List.mem_append_left _ (List.mem_append_right _ hw), ?_⟩
           rw [h1]
