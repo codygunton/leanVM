@@ -68,8 +68,8 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
 
 /-- **A refused allocation**: a block that calls `handle_error` with the alignment 8. -/
 theorem refused_at {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hS : recFrame + 8 ≤ S)
-    (hp : Placed recCode k) {st : MachineState} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own st.data) {A : Cut2} {S0 : SState} {i1 : Nat}
-    (hw : run recCode jt cuts A.i A.S = some [⟨[], S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i1⟩])
+    (hp : Placed recCode k) {st : MachineState} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own st.data) {jt' : List (Nat × Nat)} {cuts' : List Nat} {A : Cut2} {S0 : SState} {i1 : Nat}
+    (hw : run recCode jt' cuts' A.i A.S = some [⟨[], S0, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i1⟩])
     (hrs : (A.rs = [(17, recFrame + 16)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = [])) (hret : A.ret = i1)
     (hregs : ∀ p ∈ A.regs, p = (.rsp, .ptr 0 8) ∨ ∃ n, p.2 = .lit n ∧ reg st.data p.1 = BitVec.ofNat 64 n) (hdi : S0.reg .rdi = some (.lit 8)) (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
     {R : MachineState → Prop} (stop : ∀ st', Reaches s0 st' → RefusedExit st' → R st') : Eventually (step1 Host.exe) R st := by
