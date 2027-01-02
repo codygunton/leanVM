@@ -83,7 +83,7 @@ theorem inLim_split {env : Env} {l : List (Nat × Nat × Nat)} {a : BitVec 64}
   · exact .inr ⟨_, List.mem_singleton_self _, b, sz, hb, h1, h2⟩
 
 section
-variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 /-- The block's outputs' address. -/
 theorem outAt_eval {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {env : Env} (h3 : env.vars 3 = reg m0 .rdx)
@@ -262,9 +262,9 @@ theorem g29_eq {rt : Runtime} {env : Env} (hpre : ProductsIntoPre rt S cur m0) (
 
 /-- **After the kernel's second call**: the store-back, then the next block, the tail's first row
 or the return. -/
-theorem k2_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
+theorem k2_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k2 (Pk2 S cur m0) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually ρ.tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g' st' ∧
         (g' 22).toNat = (g 22).toNat + 1) ∨
       (∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) b (Pb S cur m0) g' st') ∨
@@ -311,7 +311,16 @@ theorem k2_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S
     show CmpOp.apply .ult .W64 (BinOp.apply .mul .W64 (doneS.eval _) (BitVec.ofNat 64 4)) (g 4) = _
     rw [bult, bmul, hdone, ofNat_mul_small _ _ (by omega) (by omega), h4, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega), Nat.mul_comm (16 * _) 4]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK2
+  have hin5 : ∀ i < 384, ρ.Rd st.data.dmem (g 26 + BitVec.ofNat 64 i) ∧ ρ.Wr st.data.dmem (g 26 + BitVec.ofNat 64 i) := fun i hi => by
+    have h26 : g 26 = reg m0 .rdx + BitVec.ofNat 64 (384 * (g 22).toNat) := by
+      have := hA.m.aliases outAt 5 0 rfl
+      rw [Env.base_eq (show (k2.envAt k g st.data).regions[5]? = some (g 26, 384) from rfl), show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+      rw [← this]
+      exact outAt_eval hpre h3r hblk
+    rw [h26, addr_add]
+    exact hI.out _ _ (by omega)
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hB (rs := [(26, 384)]) rfl (by decide) (by decide) rfl rfl ⟨rwIn hin5, trivial⟩)
+    (cuts := cuts) (jt := jumpTable code) wK2
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

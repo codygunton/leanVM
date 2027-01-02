@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Pool.Leaves.CopyP
+public import ProverX64V3Clmul.Pool.Leaves.Written
 
 /-!
 # `build_leaves`' trampoline: a copy's parts, in memory
@@ -74,16 +74,16 @@ theorem Ok.copyFit (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockC
 /-- The block's side's level `l` buffer: not wrapping, 8-aligned. -/
 theorem Ok.base_fit (hx : Ok x) {l s : Nat} (hl : l < 3) (hs : s < 3) :
     NoWrap (x.y.bases l s) (24 * x.y.levelLen l s) ∧ (x.y.bases l s).toNat % 8 = 0 :=
-  ⟨(hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.1, (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.2.1⟩
+  ⟨(hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).1, (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.1⟩
 
 omit [Host] in
 theorem cN_eq {y : LeavesJob} {t l : Nat} : cN y t l = 24 * (lenOf y t / 4 ^ l) := rfl
 
-/-- **Copy `l`'s destination**: 8-aligned, not wrapping, its bytes output bytes. -/
+/-- **Copy `l`'s destination**: 8-aligned, not wrapping, its bytes the claim's output bytes. -/
 theorem Ok.dstOut (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j)
     (hs : (blkOf x.y (tk g) j).side < 3) {l : Nat} (hl : l < 3) :
     (cDst x.y (tk g) ci j l).toNat % 8 = 0 ∧ NoWrap (cDst x.y (tk g) ci j l) (cN x.y (tk g) l) ∧
-      ∀ i < cN x.y (tk g) l, x.y.Out (cDst x.y (tk g) ci j l + BitVec.ofNat 64 i) := by
+      ∀ i < cN x.y (tk g) l, x.W (cDst x.y (tk g) ci j l + BitVec.ofNat 64 i) := by
   have hfit := hx.copyFit hC (l := l)
   obtain ⟨hnw, h8⟩ := hx.base_fit hl hs
   unfold NoWrap at hnw
@@ -91,9 +91,8 @@ theorem Ok.dstOut (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCt
   have e : (cDst x.y (tk g) ci j l).toNat =
       ((x.y.bases l (blkOf x.y (tk g) j).side).toNat + 24 * cPos x.y (tk g) ci j l) % 2 ^ 64 := by
     rw [cDst, off, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  refine ⟨by omega, by unfold NoWrap; omega, fun i hi ↦ ⟨l, hl, _, hs, ?_⟩⟩
-  rw [inRange_iff (by omega), BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
+  obtain ⟨-, ⟨ht1, ht2, -, -⟩, ⟨-, -, -, -, -, -, -, -, -, hci⟩, -, -, ⟨hj, -, -, -⟩⟩ := hC
+  exact ⟨by omega, by unfold NoWrap; omega, fun i hi ↦ ⟨tk g, ht1, ht2, dst_task hx.filled hci hj hl hs hfit (hx.base_fit hl hs).1 hi⟩⟩
 
 omit [Host] in
 /-- A stage's `cN` bytes: in the frame from `192`. -/
@@ -191,11 +190,11 @@ theorem Ok.pcbStep (hx : Ok x) {l c n ci j : Nat} {g : Nat → BitVec 64} {d d' 
   unfold NoWrap at hfb
   have hf : fsz = 64752 := rfl
   -- a byte of the destination's part is an output byte
-  have hdo : ∀ p, InRange (cDst x.y (tk g) ci j l + BitVec.ofNat 64 c) n p → x.y.Out p := fun p hp ↦ by
+  have hdo : ∀ p, InRange (cDst x.y (tk g) ci j l + BitVec.ofNat 64 c) n p → x.W p := fun p hp ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
     rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]
     exact hout _ (by omega)
-  have hWo : ∀ p, CopyW x p → ¬ x.y.Out p := fun p hp ho ↦ hx.apart p (hx.copyW_ret hp) (.inr ho)
+  have hWo : ∀ p, CopyW x p → ¬ x.W p := fun p hp ho ↦ hx.apart p (hx.copyW_ret hp) (.inr ho)
   -- a stage's byte is written by no part
   have hstage : ∀ o m, 192 ≤ o → o + m ≤ fsz + 8 → ∀ i < m,
       ¬ (InRange (cDst x.y (tk g) ci j l + BitVec.ofNat 64 c) n (off x.fb o + BitVec.ofNat 64 i) ∨

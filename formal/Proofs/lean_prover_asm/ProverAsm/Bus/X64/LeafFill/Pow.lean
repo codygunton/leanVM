@@ -13,7 +13,7 @@ which the bound on the rows excludes (`PowLeaf`).
 
 namespace ProverAsm.Bus.X64.LeafFill
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
+open ProverAsm.Runtime NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverX64V3Clmul.Bus.LeafBlockFill (code)
 open ProverX64V3Clmul.Pool.GPowers (powAcc powAcc_pos powAcc_zero gWord gWord_eq_powAcc)
 open ProverAsm.FieldE (mul64 square64)
@@ -53,19 +53,19 @@ theorem holds_cond {lf : Leaf} {env : Env} {st' : MachineState} (h : lf.Holds en
   obtain ⟨-, h, -⟩ := h
   exact allOf_mem h _ hc
 
-theorem pow_loop (hp : Placed code k) (hx : Ok x) {c : Gp} {N : Cut2} {sN : Sym → List (Nat × Sym)} {Z : SBool} {lv : List Leaf}
+theorem pow_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {c : Gp} {N : Cut2} {sN : Sym → List (Nat × Sym)} {Z : SBool} {lv : List Leaf}
     (hw : run code jt cuts c.h.i c.h.S = some lv) (hlv : ∀ lf ∈ lv, PowLeaf c N sN Z lf)
     (hret : ∀ lf ∈ lv, ∀ env, lf.stop.RetOk env k)
     (hNr : N.rs.length = 8) (hNa : N.aliases = []) {F QN : (Nat → BitVec 64) → MachineData → Prop} (hF : Keeps x F) {b : Nat}
     (hZ : ∀ g d, F g d → Z.eval (c.h.envAt k g d) = false)
     (hN : ∀ g d d' v, F g d → Same x d d' → v.eval (c.h.envAt k g d) = gWord b → QN (gOf (sN v) (c.h.envAt k g d)) d')
     {e : Nat} (hA : At k x bf c.h (PowQ F b e) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf N QN g' st') st := by
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf N QN g' st') st := by
   induction e using Nat.strongRecOn generalizing g st with
   | ind e ih =>
     obtain ⟨-, he0, he, h52, h53, hpw, hf⟩ := hA.p
     obtain ⟨e1, e2, e3, e4⟩ := exp_eval (env := c.h.envAt k g st.data) he h52 h53
-    refine At2.walk hp hA hw (allOf_of_forall fun lf hl ↦ hret lf hl _) (allOf_of_forall fun lf hl st' h ↦ ?_)
+    refine hA.walk hr hp hx hw (allOf_of_forall fun lf hl ↦ hret lf hl _) (allOf_of_forall fun lf hl st' h ↦ ?_)
     have hm := h.1
     rcases hlv lf hl with hz | ⟨v, odd, hv, hev, hr⟩
     · have := holds_cond h hz
