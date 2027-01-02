@@ -115,6 +115,7 @@ def mPost (G C : Label → Nat) : MachineData where
             r13 := UInt64.ofBitVec (BitVec.ofNat 64 (frameWord (mC G C) 136)),
             r14 := UInt64.ofBitVec (BitVec.ofNat 64 (frameWord (mC G C) 1840)) }
   dmem := dP3 G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

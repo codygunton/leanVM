@@ -168,6 +168,7 @@ def refusedWords : List (BitVec 64 × BitVec 64) :=
 def refusedData : MachineData where
   regs := { rsp := 0x9018, rdx := .ofBitVec (Kraken.label! dsoHandleWordLabel).toBitVec }
   dmem := words refusedWords
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem refusedWords_apart : refusedWords.Pairwise fun x y ↦ ∀ i < 8, ¬ InRange x.1 8 (y.1 + BitVec.ofNat 64 i) := by
   have h : (refusedWords.map (·.1)).Pairwise fun x y ↦ ∀ i < 8, ¬ InRange x 8 (y + BitVec.ofNat 64 i) := by

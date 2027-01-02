@@ -60,10 +60,10 @@ def pa : PcsOpenArgs where
 
 /-- The entry state. -/
 def mP : MachineData :=
-  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec aPs, rsi := UInt64.ofBitVec aData,
+  { regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec aPs, rsi := UInt64.ofBitVec aData,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aClaims, r8 := 0,
               r9 := UInt64.ofBitVec aRing },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkP : StackOk mP Sp :=
   ⟨by decide, by decide, mapped_of (hold 20 (by decide) 1 (by decide)) (Sp + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩

@@ -169,6 +169,7 @@ variable [End]
 def mB : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0, rdx := 0, rcx := 1 }
   dmem := dT slotOf (startOf cellsAt) esB
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mB_dmem : mB.dmem = dT slotOf (startOf cellsAt) esB := by unfold mB; rfl
 
@@ -460,6 +461,7 @@ variable [End]
 def mF : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20030000, rsi := 0x20010000 }
   dmem := storeAll baseMem esF
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mF_dmem : mF.dmem = storeAll baseMem esF := by unfold mF; rfl
 
@@ -594,6 +596,7 @@ variable [End]
 def mA : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0, rdx := 0x20040000, rcx := 1 }
   dmem := storeAll baseMem esA
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mA_dmem : mA.dmem = storeAll baseMem esA := by unfold mA; rfl
 

@@ -333,6 +333,7 @@ theorem pathB_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.leng
       walk_thenIn hp wB2 hwf2 hin2 (by simp [AllOf, Stop.RetOk]) hpc2 hm2 ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩⟩))
     · exact fail_at_frame hp hst160 wP315 stops_rdi.2 (by decide) h.2.2
         ((h.1.regs _ _ hsp20).trans rfl) (fun i hi ↦ h.1.kept_ro hwf2 _ (hFm2 i hi)) (hg.frm G.acc g _)
+        (hal.2.1.resolve_right fun h ↦ h.1 hbuf0).2.2
     · have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env2 = false := h.2.1.1
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
         beq_eq_false_iff_ne] at hc

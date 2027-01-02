@@ -38,6 +38,7 @@ variable [End]
 def mCall (es : List Commit.Ent) (rdi rsi rdx : BitVec 64) : MachineData where
   regs := { rsp := 0x20100008, rdi := UInt64.ofBitVec rdi, rsi := UInt64.ofBitVec rsi, rdx := UInt64.ofBitVec rdx }
   dmem := dT slotOf (startOf cellsAt) es
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mCall_rsp (es : List Commit.Ent) (rdi rsi rdx : BitVec 64) : (rspOf (mCall es rdi rsi rdx)).toNat % 16 = 8 := by
   rw [show rspOf (mCall es rdi rsi rdx) = 0x20100008#64 from rfl]

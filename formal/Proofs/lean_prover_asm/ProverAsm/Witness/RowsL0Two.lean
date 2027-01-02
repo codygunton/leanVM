@@ -114,6 +114,7 @@ variable [Host] [End]
 def mL (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000 }
   dmem := dT G C esL
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

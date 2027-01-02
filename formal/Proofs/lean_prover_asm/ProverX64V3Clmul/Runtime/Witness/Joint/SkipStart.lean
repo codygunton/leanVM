@@ -342,6 +342,7 @@ def JobB (q : BitVec 64) : Prop := (0x1000000 ≤ q.toNat ∧ q.toNat < 0x500000
 def mK : MachineData where
   regs := { rsp := 0x21000010, r13 := 1600, r14 := 0x2100C2D0 }
   dmem := dmK
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The caller's bytes. -/
 abbrev plainK : BitVec 64 → Prop := Plain ctxK TwoState.sT mK

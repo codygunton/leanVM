@@ -755,10 +755,10 @@ theorem host_facts : @EntryProve.HostFacts (@instLabelsOfHost host) slotOf (star
 
 /-- **The premises on the linked file hold together on the host**: the objects that the build reads
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
-theorem host_links : @BuildLink (@instLabelsOfHost host) ∧
+theorem host_links : @BuildLink host ∧
     NoWrap (@addrOf (@instLabelsOfHost host) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.build_link (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts,
-    @EntryProve.claim_wrap (@instLabelsOfHost host) slotOf (startOf cellsAt) host_facts⟩
+  ⟨@EntryProve.build_link host slotOf (startOf cellsAt) host_facts,
+    @EntryProve.claim_wrap host slotOf (startOf cellsAt) host_facts⟩
 
 /-- **All clauses at Prove's entry hold together on the host of all pinned functions**, with the 14 contracts of the C
 library and with no premise. -/
@@ -1098,10 +1098,10 @@ theorem factsS : @EntryProve.HostFacts (@instLabelsOfHost hostS) slotOf (startOf
 
 /-- **The premises on the linked file hold together on the host**: the objects that the build reads
 are apart, and `CLAIM_ONCE_VTABLE` does not wrap around. -/
-theorem linksS : @BuildLink (@instLabelsOfHost hostS) ∧
+theorem linksS : @BuildLink hostS ∧
     NoWrap (@addrOf (@instLabelsOfHost hostS) claimOnceVtableLabel) (vtableCallMut + 8) :=
-  ⟨@EntryProve.build_link (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS,
-    @EntryProve.claim_wrap (@instLabelsOfHost hostS) slotOf (startOf cellsAt) factsS⟩
+  ⟨@EntryProve.build_link hostS slotOf (startOf cellsAt) factsS,
+    @EntryProve.claim_wrap hostS slotOf (startOf cellsAt) factsS⟩
 
 theorem threadsS : @WarmProve.ThreadFacts (@instLabelsOfHost hostS) (startOf cellsAt) :=
   @WarmProve.ThreadFacts.mk (@instLabelsOfHost hostS) (startOf cellsAt)

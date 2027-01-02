@@ -69,6 +69,7 @@ abbrev dLv : DataMem := dT slotOf (startOf cellsAt) esL
 def mLv (n : Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0, rdx := 0, rcx := UInt64.ofNat n }
   dmem := dLv
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The call. -/
 def cLv (n : Nat) : Call where

@@ -88,6 +88,7 @@ def RunPremises [Host] (S kb ka kf kr kl N0 : Nat) : Prop :=
 def eR [Host] [End] (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x200FFDA8 }
   dmem := dR G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

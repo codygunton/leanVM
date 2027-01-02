@@ -43,6 +43,7 @@ example : (∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code k) ∧ (�
 def mNew : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20001000, rsi := 1, rdx := 1, rcx := 1, r8 := 18 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atNew : AtP mNew := ⟨rfl, rfl⟩
 

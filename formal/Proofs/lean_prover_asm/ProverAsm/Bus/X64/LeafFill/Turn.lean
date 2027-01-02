@@ -23,7 +23,7 @@ set_option Elab.async false
 
 public section
 
-theorem xo_eval [Kraken.Labels] {env : Env} (a b : Sym) : (xo a b).eval env = a.eval env ^^^ b.eval env := by
+theorem xo_eval [Host] {env : Env} (a b : Sym) : (xo a b).eval env = a.eval env ^^^ b.eval env := by
   simp [xo, Sym.eval, BinOp.apply, low]
 
 /-- **A term added to the sums.** -/

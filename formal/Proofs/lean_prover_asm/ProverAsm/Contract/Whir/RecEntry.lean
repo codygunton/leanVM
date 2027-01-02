@@ -62,7 +62,7 @@ def SubBlocks (d : DataMem) (p : BitVec 64) (N words : Nat) : Prop :=
 bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
 writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. `few`: the vectors of openings
 and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation; and the threads are so few that no block for each thread overflows. `takenApart`: the taken buffers are at different addresses, so the call frees none twice. `backing`: the commitment has the plan that it was made with, from which `rows` rebuilds the rows of the first level. -/
-structure RecEntry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
+structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
   weight : W.size = 2 ^ a.μ ∧ a.B.Represents a.μ W

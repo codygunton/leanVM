@@ -622,8 +622,8 @@ theorem readyC (hF : HostFacts G C) : PoolAtStart (some 2) σC 1 0 0 (tbP + addr
 theorem sharedC (hF : HostFacts G C) (hS : S ≤ 0x1000000) :
     SharedApart σC S 0 0 1 (tbP + addrOf workerIdDtpoffLabel) (callC G C B S).sc [] (mC G C) [] := by
   refine ⟨fun q hq ↦ absurd hq.1 (by decide), Nat.le_trans (Nat.add_le_add_left (by decide) _)
-      (static_nw hF two_statics.1),
-    Nat.le_trans (Nat.add_le_add_left (by decide) _) (static_nw hF dispatch_statics.1), fun q hq ↦ ?_, fun h ↦
+      (static_nw hF two_statics.1 :),
+    Nat.le_trans (Nat.add_le_add_left (by decide) _) (static_nw hF dispatch_statics.1 :), fun q hq ↦ ?_, fun h ↦
         absurd h (by decide), fun h ↦ absurd h (by decide)⟩
   have h2 : (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 + C workerIdDtpoffLabel ≤ q.toNat ∧
       q.toNat < 0x30000000 + C workerIdDtpoffLabel + 8) :=

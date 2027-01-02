@@ -38,6 +38,7 @@ def CallAt (l : Label) (P : MachineData → Prop) (Q : MachineData → MachineDa
 def mArg [End] (rdi rsi rdx : UInt64) : MachineData where
   regs := { rsp := 0x20100000, rdi, rsi, rdx }
   dmem := dT slotOf (startOf cellsAt) []
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
 variable [End] {rdi rsi rdx : UInt64}

@@ -36,7 +36,7 @@ public section
 theorem xor3 (a u s : BitVec 64) : (a ^^^ u) ^^^ s = u ^^^ (a ^^^ s) := by
   rw [BitVec.xor_comm a u, BitVec.xor_assoc]
 
-theorem uNib_eval [Kraken.Labels] {env : Env} {c : Nat} (hc : c < 3) :
+theorem uNib_eval [Host] {env : Env} {c : Nat} (hc : c < 3) :
     (uHi c).eval env = env.vars (161 + 2 * c) ∧ (uNib c).eval env = spill ((uHi c).eval env >>> 60) := by
   have h16 := nib_lt (env.vars 165)
   have e0 : (uHi 0).eval env = env.vars 161 := joinS_eval (.var 161)

@@ -142,18 +142,18 @@ theorem image_at_two (hF : HostFacts G C) : ImageAt 2 (mC G C).dmem := by
   exact {
     tab := fun t h _ => ⟨hf.table t (absorb_mem h), ht (table_fixed (absorb_mem h)),
       hl.linkOff (table_fixed (absorb_mem h))⟩
-    slot := hl.linkOff (slot_fixed claim_mem)
+    slot := (hl.linkOff (slot_fixed claim_mem) :)
     apart := hl.sink_apart.sublist ((List.Sublist.refl _).append (.cons_cons _ (List.nil_sublist _)))
     sinkVt := fun _ hq => hl.sinkVt_off hq
     inputs := fun _ hr _ hq => hl.tables_off hr hq
-    errnoWrap := ht (got_fixed errno_mem)
+    errnoWrap := (ht (got_fixed errno_mem) :)
     errnoStatics := fun q hq ⟨s, hs, h⟩ =>
       (hl.linkOff (got_fixed errno_mem)).statics q hq ⟨s, List.mem_append_left _ hs, h⟩
     errnoOne := fun h => absurd h (Nat.lt_irrefl 2)
     index := index_at hF data_commit ProverAsm.Contract.Prove.EntryImage.scratch_mem
-    indexOff := hl.linkOff (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem)
+    indexOff := (hl.linkOff (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem) :)
     runJt := pass_table hF data_commit
-    runJtOff := hl.linkOff (jump_fixed runClosure_jump)
+    runJtOff := (hl.linkOff (jump_fixed runClosure_jump) :)
     cxa := (loader_at (m := mC G C) hF data_commit rfl).cxa }
 
 /-- **`ImageSource`.** -/
@@ -165,15 +165,15 @@ theorem image_source_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 6
     omega
   refine ⟨image_at_two hF, {
     tab := fun t h _ => run_off hF hT hS (table_fixed (absorb_mem h))
-    slot := run_off hF hT hS (slot_fixed claim_mem)
+    slot := (run_off hF hT hS (slot_fixed claim_mem) :)
     errnoOne := fun h => absurd h (Nat.lt_irrefl 2)
     errnoCell := fun _ q hq h => ?_
-    index := run_off hF hT hS (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem)
-    runJt := run_off hF hT hS (jump_fixed runClosure_jump)
+    index := (run_off hF hT hS (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem) :)
+    runJt := (run_off hF hT hS (jump_fixed runClosure_jump) :)
     dtpoff := (loader_at (m := mC G C) hF data_commit rfl).scratch
     inTask := fun n => inTaskImage_of n fun _ _ hr => off hr
-    inTaskIndex := off (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem)
-    inTaskRunJt := off (jump_fixed runClosure_jump)
+    inTaskIndex := (off (tls_fixed ProverAsm.Contract.Prove.EntryImage.scratch_mem) :)
+    inTaskRunJt := (off (jump_fixed runClosure_jump) :)
     inTaskRead := fun ⟨r, hr, h⟩ => ?_ }⟩
   · have h1 := (fixed_off hF (got_fixed errno_mem) hq).1
     rw [show cellW = tbE 0 + addrOf workerIdDtpoffLabel from congrArg (· + addrOf workerIdDtpoffLabel) tb_eq] at h

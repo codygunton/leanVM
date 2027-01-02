@@ -545,6 +545,7 @@ theorem apartL (hF : HostFacts G C) : LiveApart σL (dL G C) := (heapL hF).2.1
 noncomputable def mL (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x101004F0, rsi := 0x28000300 }
   dmem := dL G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem stack_okL : StackOk (mL G C) stackX := by
   refine ⟨show 0x20000 ≤ (0x40000008#64).toNat by decide, show (0x40000008#64).toNat + 8 ≤ 2 ^ 64 by decide, fun i hi ↦ dL_some ?_⟩
