@@ -36,7 +36,7 @@ set_option Elab.async false
 def FrWords (m0 : MachineData) (ws : List (Nat × Nat)) (m : MachineData) : Prop := ∀ w ∈ ws, w.1 + 8 ≤ frN ∧ FrWord m0 w.1 w.2 m
 
 /-- The ranges that the encode may write, from the plan's end to directive 2780. -/
-def frsG : List (Nat × Nat) := [(0, 8), (120, 136), (168, 184), (280, 328), (392, 448), (960, 1032), (1168, 1496), (3128, 3464)]
+def frsG : List (Nat × Nat) := [(0, 8), (120, 136), (168, 184), (288, 328), (392, 448), (960, 1032), (1168, 1496), (3136, 3464)]
 
 /-- **The plan is made**, at the cut with memory `d1` and the blocks `own1`: the builder at 1168, the tables at 1504, the message in the buffer `q`. `ws`: the words that later steps read. -/
 structure Planned [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (d1 : DataMem)

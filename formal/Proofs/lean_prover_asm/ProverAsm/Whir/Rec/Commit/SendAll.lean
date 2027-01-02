@@ -111,7 +111,7 @@ theorem send_all (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
     (cont : ∀ (st' : MachineState) (σ'' : RtState) (l'' : Nat → BitVec 64 × Nat) (v : VecHdr) (buf : BitVec 64), let z := (sampledN (rootObserved sp (hs.getLast h0)) s.mu).1
       CallKept rt S σ T pool wp tb cell sc recFrame taken a.ps m0 σ'' l'' (((buf, 24 * 2 ^ s.mu) :: without own ((hdrOf pb.proof).block 1)) ++ v.block 1) st'.data →
       FrSame m0 recFrame frN frsS st.data.dmem st'.data.dmem → OwnSame (without own ((hdrOf pb.proof).block 1)) st.data.dmem st'.data.dmem → st'.pc = Host.addrOf (k + 3209) →
-      VecHeld (((buf, 24 * 2 ^ s.mu) :: without own ((hdrOf pb.proof).block 1)) ++ v.block 1) st'.data.dmem (fr m0 2104) (eqTable z).toList →
+      VecHeld [(buf, 24 * 2 ^ s.mu)] st'.data.dmem (fr m0 2104) (eqTable z).toList →
       reg st'.data .rdi = a.ps → reg st'.data .r14 = BitVec.ofNat 64 (eWord (oodSent s z) 0) → reg st'.data .r13 = BitVec.ofNat 64 (eWord (oodSent s z) 2) → FrWord m0 1944 (eWord (oodSent s z) 1) st'.data →
       reg st'.data .r15 = fr m0 3136 → reg st'.data .r12 = 1 → reg st'.data .rbx = fr m0 336 → (withProof pb v).blocks = v.block 1 ++ pb.blocks.drop ((hdrOf pb.proof).block 1).length →
       ProverAsm.Statement.Whir.ProverStateAt st'.data.dmem a.ps (observed (sampledN (rootObserved sp (hs.getLast h0)) s.mu).2 (oodSent s z)) (proof ++ KeccakHash.digestBytes (hs.getLast h0) ++ (oodSent s z).toBytes) openings
@@ -168,7 +168,7 @@ theorem send_all (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
   rw [hwo] at hk5 ho5
   rw [hb1, List.drop_left] at c8
   exact cont s5 σ5 l5 v2 buf hk5 (hf.trans hf5) (o0.trans fun b hb ↦ ho5 b (List.mem_cons_of_mem _ hb)) pc5
-    (vecHeld_sub (VecHeld.keep hQ3 (fun i hi ↦ hf5.byte (o := 2104) (n := 24) (by decide +kernel) (by decide) hi) fun b hb ↦ ho5 b (by rw [List.mem_singleton.mp hb]; exact List.mem_cons_self)) fun b hb ↦ by rw [List.mem_singleton.mp hb]; exact List.mem_append_left _ List.mem_cons_self)
+    (VecHeld.keep hQ3 (fun i hi ↦ hf5.byte (o := 2104) (n := 24) (by decide +kernel) (by decide) hi) fun b hb ↦ ho5 b (by rw [List.mem_singleton.mp hb]; exact List.mem_cons_self))
     c1 c2 c3 c4 c5 c6 c7 c8 c9 hr5
 
 end
