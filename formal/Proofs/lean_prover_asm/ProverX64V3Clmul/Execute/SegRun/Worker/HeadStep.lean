@@ -314,10 +314,10 @@ theorem head_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
     · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcvM h))
         (fun h ↦ Or.inr (Or.inl h))
     · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive hal.2.2) (fun _ h ↦ nomatch h)
+      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive.1 hal.2.2) (fun _ h ↦ nomatch h)
           hmid1.xbDisj,
           hpg, hlg,
-          Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl⟩⟩
+          Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl, hlive.2⟩⟩
       · refine ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept.toRel hal.1 hH hlive hal.2.2)
           ?_ ?_, hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
         · intro b hb

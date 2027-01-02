@@ -244,7 +244,7 @@ variable [Host] {k : Nat} {c : Call} {X R : BitVec 64 → Prop} {Lr : Others} {r
   {d1 : MachineData} {hm : MemHdrs} {lvh : Nat → VecHdr} {st : MachineState} {G j0 v : Nat}
 
 /-- **The facts of the scan**, `v` full buckets' `Vec`s given back. -/
-abbrev PLk [Host] (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (g0 : Nat → BitVec 64) (d1 : MachineData)
+abbrev PLk (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (g0 : Nat → BitVec 64) (d1 : MachineData)
     (hm : MemHdrs) (lvh : Nat → VecHdr) (rest : List Region) (v : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   PX c X R Lr g0 d1 (lvRest hm lvh v ++ ([tblk hm.ctrl hm.t.mask] ++ rest))
 

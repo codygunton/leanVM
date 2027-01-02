@@ -108,6 +108,13 @@ theorem rax_ne_of_null [Host] {env : Env}
     BitVec.and_self, beq_eq_false_iff_ne] at h
   exact h
 
+/-- `malloc`'s null test taken: RAX `0`. -/
+theorem rax_eq_of_null [Host] {env : Env}
+    (h : E4.Deref.Tail.nullC.eval env = true) : env.regs .rax = 0 := by
+  simp only [E4.Deref.Tail.nullC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64,
+    BitVec.and_self, beq_iff_eq] at h
+  exact h
+
 /-- `next`'s result's test, `EAX` against `1`. -/
 theorem noneC_eval [Host] {env : Env} {x : Nat}
     (h : ((env.regs .rax).setWidth 32).toNat = x) : noneC.eval env = !decide (x = 1) := by

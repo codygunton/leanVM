@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverX64V3Clmul.Ntt.Transform.Whole
 public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverX64V3Clmul.Ntt.Transform.FirstData

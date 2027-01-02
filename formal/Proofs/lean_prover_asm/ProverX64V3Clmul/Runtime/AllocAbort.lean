@@ -1,7 +1,6 @@
 module
 
 public import ProverX64V3Clmul.Shim.Spec
-public import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # The allocation failure entries that are also `AbortStop` (x86-64)
@@ -41,10 +40,6 @@ theorem AllocAbort.of_alloc [Host] {st : MachineState}
 theorem AllocAbort.of_raw [Host] {st : MachineState} (h : st.pc = Kraken.label! rawVecHandleErrorLabel) (h0 : reg st.data .rdi ≠ 0) (hr : Host.refuses) :
     AllocAbort st :=
   ⟨⟨_, by simp [allocFailureEntries, rawVecHandleErrorLabel], h⟩, .inr ⟨h, h0⟩, hr⟩
-
-/-- A failed allocation's stop, with the refusal, is an `AllocAbort`. -/
-theorem AllocAbort.of_stop [Host] {st : MachineState} (h : ProverAsm.Runtime.AllocStop st) : AllocAbort st :=
-  h.1.elim (fun h0 ↦ .of_alloc h0 h.2) fun h0 ↦ .of_raw h0.1 h0.2 h.2
 
 /-- A failed allocation's entry is a stop entry. -/
 theorem AllocAbort.atStop [Host] {st : MachineState} (h : AllocAbort st) : AtStop st := by

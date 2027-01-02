@@ -335,8 +335,9 @@ theorem callocC_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
   have hrs : callocC.rs.take 16 = segRs := rfl
   have h9 : E.base 9 = c.E.pr := (seg_base hrs g st.data (by decide) rfl).trans hg.pr
   refine At2.walkE hρ.ok hp hA (hρ.cut16 he hA rfl rfl (by decide) hg hhi) wCallocC ⟨trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC ok_abort.2.2.2 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+    ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact (stop_leaf he hρ hp (B := callocC) rfl hA hm rC ok_abort.2.2.2 (by decide) hpc
+      ((hblk.resolve_right fun h ↦ h.1 (nz_null (E := E) (x := .var 133) (v := g 133) rfl hc0.1)).2.2)).monoR fun _ h ↦ .inl (.inr h)
   have hm : Match E wCallocC.S1 st'.data := hm
   have hpc : st'.pc = Host.addrOf (k + atW.i) := hpc
   have h133 : g 133 ≠ 0 := by
@@ -346,7 +347,7 @@ theorem callocC_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On
     exact h1
   obtain ⟨hxb, hz⟩ : xb = [(g 133, 4 * c.pcs)] ∧ ∀ i < 4 * c.pcs,
       st.data.dmem.get? (g 133 + BitVec.ofNat 64 i) = some 0 := by
-    rcases hblk with ⟨h, -⟩ | ⟨-, h, hz⟩
+    rcases hblk with ⟨h, -, -⟩ | ⟨-, h, hz⟩
     · exact absurd h h133
     · exact ⟨h, hz⟩
   subst hxb
