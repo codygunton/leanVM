@@ -322,19 +322,9 @@ theorem PadM.turn (hadd : AddSpec rt Si) (hSi : Fits (a.call rt S m0) (Si + addF
   have b0 : (eb, 24 * 2 ^ (taskPt a i tw ch).length) ∈ foldK a i P ch tw pw eb := List.mem_cons_self ..
   have q12 := (kr1 .r12 (by simp)).trans R.r12
   have q13 := (kr1 .r13 (by simp)).trans R.r13
-  have sum : Eventually (step1 Host.exe) (fun st' ↦ PdS (a.call rt S m0) lines (foldBl a i P ch tw pw eb) sp pf pv σ (foldK a i P ch tw pw eb) (eb, 24 * 2 ^ (taskPt a i tw ch).length) (24 * (G * j + Ta)) (G - Ta) f s1.data st'.data ∧
-      st'.pc = Host.addrOf (k + 7524) ∧ InXmm st'.data .mm0 (reg st'.data .rcx) (∑ e ∈ Finset.range (G - Ta), f e)) s1 := by
-    cases g with
-    | true =>
-      simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c1
-      refine (S1'.eights hp he hKb b0 hle q12 q13 hn60 _ 0 s1 rfl (by omega) ((W1.regs (.rcx, .lit 0) (by simp [toGC]))) (fun h hh q hq t ht ↦ ?_) W1.stop).bind fun s2 ⟨H2, h2⟩ ↦ ?_
-      · rw [Finset.sum_range_zero, zl _ (by interval_cases h <;> interval_cases t <;> simp [vcR]) q hq]
-        interval_cases t <;> rfl
-      · rcases h2 with ⟨h2, h3⟩ | ⟨h2, h3, h4, h5⟩
-        · exact .done _ ⟨H2, h2, h3⟩
-        · exact H2.rest hp he hKb b0 hle hn60 q13 h4 h3 h5 h2
-    | false => exact S1'.rest hp he hKb b0 hle hn60 q13 hn0 (W1.regs (.rdx, .lit 0) (by simp [toGC])) ⟨zl _ (by simp) 0 (by simp), zl _ (by simp) 1 (by simp), W1.regs (.rcx, .lit 0) (by simp [toGC])⟩ W1.stop
-  refine sum.bind fun s2 ⟨H2, g2, a0, a1, a2⟩ ↦ ?_
+  refine (S1'.all padAt_ok hp he hKb b0 hle q12 q13 hn60 hn0 (g := g) (fun h ↦ by subst h; simp only [Bool.not_eq_true', decide_eq_false_iff_not] at c1; omega) (W1.regs (.rcx, .lit 0) (by simp [toGC])) (fun h ↦ by subst h; exact W1.regs (.rdx, .lit 0) (by simp [toGC])) zl
+    (by have h := W1.stop; cases g <;> exact h)).bind fun s2 ⟨H2, g2, a0, a1, a2⟩ ↦ ?_
+  rw [show padAt.sum = 7524 from rfl] at g2
   have M2 := M1.eff H2.eff (by decide) H2.pt
   -- The call.
   refine H2.pt.walkS hp he g2 7533 (fx := []) (w := []) (r := []) ggRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ no h) (fun _ h ↦ no h) .nil (fun _ h ↦ no h) trivial trivial trivial trivial trivial fun T hTm s3 W3 p3 L3 ↦ ?_
