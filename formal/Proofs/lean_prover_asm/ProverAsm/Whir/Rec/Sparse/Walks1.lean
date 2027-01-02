@@ -57,7 +57,7 @@ def aD : Cut2 where
   i := 4832
   rs := [(17, 7832), (18, 16), (19, 48), (20, 64)]
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 21), (.rdx, .var 22), (.r9, .var 23), (.rsi, .ptr 3 40), (.rdi, .ptr 2 0)]
-  words := []
+  words := [{ r := 1, off := 0, n := 8, v := .var 24 }, { r := 1, off := 8, n := 8, v := .var 25 }, { r := 2, off := 0, n := 8, v := .var 26 }, { r := 2, off := 8, n := 8, v := .var 27 }, { r := 2, off := 16, n := 8, v := .var 28 }, { r := 2, off := 24, n := 8, v := .var 29 }, { r := 2, off := 32, n := 8, v := .var 30 }, { r := 2, off := 40, n := 8, v := .var 31 }]
   aliases := [(.bin .add .W64 (.var 23) (.bin .mul .W64 (.var 21) (.lit 8)), 1, 0)]
 
 /-- The last of an odd number of nonzeros is written (directive 4852): RCX its number, RAX the buffer. -/
@@ -65,7 +65,7 @@ def aE : Cut2 where
   i := 4852
   rs := [(17, 7832), (18, 8), (19, 24), (20, 32)]
   regs := [(.rsp, .ptr 0 8), (.rcx, .var 21), (.rax, .var 22)]
-  words := [fw 40 (.var 23), fw 200 (.var 24)]
+  words := [fw 40 (.var 23), fw 200 (.var 24), { r := 1, off := 0, n := 8, v := .var 25 }, { r := 2, off := 0, n := 8, v := .var 26 }, { r := 2, off := 8, n := 8, v := .var 27 }, { r := 2, off := 16, n := 8, v := .var 28 }]
   aliases := [(.bin .add .W64 (.var 24) (.bin .mul .W64 (.var 21) (.lit 8)), 1, 0), (.bin .add .W64 (.var 22) (.bin .shl .W64 (.var 21) (.lit 5)), 3, 0),
     (.bin .add .W64 (.var 23) (.bin .mul .W64 (.bin .add .W64 (.var 21) (.bin .mul .W64 (.var 21) (.lit 2))) (.lit 8)), 2, 0)]
 
