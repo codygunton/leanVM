@@ -23,7 +23,7 @@ namespace ProverAsm.Whir.Rec.Zero
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Whir.Rec.Kit
-open ProverAsm.Whir.Open (itAt SiteRo Bd Stay Seen ghosts frameReg frame_slot bd_walk LimBd own_live own_eq own_nodup)
+open ProverAsm.Whir.Open (itAt SiteRo Bd BdStay Seen ghosts frameReg frame_slot bd_walk LimBd own_live own_eq own_nodup)
 open ProverAsm.Commit.X64.Keep (add_nat eq_nat)
 open ProverX64V3Clmul.Whir.Project
 open LeanVM.Parameters
@@ -39,7 +39,7 @@ def noBuf (own : List (BitVec 64 × Nat)) (b : BitVec 64 × Nat) : List (BitVec 
 structure TasksAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (buf : BitVec 64) (own : List (BitVec 64 × Nat)) (d1 : DataMem)
     (pn : Nat → BitVec 64) (i : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (L : List (Nat × Nat)) (m : MachineData) : Prop where
   bd : Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 recFrame σ' lines' ((projLay a m0 T buf).blocks pn 0 i ++ own) m
-  stay : Stay m0 recFrame a.ps L (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1 m.dmem
+  stay : BdStay m0 recFrame a.ps L (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1 m.dmem
   rows : ∀ u < i, RowAt m.dmem ((projLay a m0 T buf).outA u) (pn u) ((projLay a m0 T buf).row u)
   r13 : reg m .r13 = BitVec.ofNat 64 (a.nLanes * partsA T a)
 
@@ -96,7 +96,7 @@ theorem LoneEnv.stay (E : LoneEnv rt S Sr σ T pool wp tb cell sc a W m0 buf own
 /-- **To the closure's call** for task `i`. -/
 theorem turn_call (E : LoneEnv rt S Sr σ T pool wp tb cell sc a W m0 buf own d1 k kp kf kd ka vt entry) (h : LoopAt rt S σ T pool wp tb cell sc a m0 buf own d1.dmem pn i σ' lines' st.data) (hpc : st.pc = Host.addrOf (k + 390))
     (hr : Reaches s0 st) (cont : ∀ c, Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 (recFrame + 8) σ' lines' ((projLay a m0 T buf).blocks pn 0 i ++ own) c.data →
-      Stay m0 recFrame a.ps [] ((projLay a m0 T buf).blocks pn 0 i ++ own) st.data.dmem c.data.dmem → reg c.data .rdi = fr m0 2176 → reg c.data .rsi = fr m0 1168 → reg c.data .rdx = BitVec.ofNat 64 i →
+      BdStay m0 recFrame a.ps [] ((projLay a m0 T buf).blocks pn 0 i ++ own) st.data.dmem c.data.dmem → reg c.data .rdi = fr m0 2176 → reg c.data .rsi = fr m0 1168 → reg c.data .rdx = BitVec.ofNat 64 i →
       reg c.data .rbp = buf → (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15], reg c.data r = reg st.data r) → c.pc = Host.addrOf kp → retOf c.data = Host.addrOf (k + 398) → Reaches s0 c → Eventually (step1 Host.exe) R c) :
     Eventually (step1 Host.exe) R st := by
   have H := home_of E.pre E.img E.tbs
@@ -141,7 +141,7 @@ theorem turn_call (E : LoneEnv rt S Sr σ T pool wp tb cell sc a W m0 buf own d1
 /-- **The row goes to its place** (398), after the closure's return with the row's block `p`: the next task's head, or the end. -/
 theorem turn_store (E : LoneEnv rt S Sr σ T pool wp tb cell sc a W m0 buf own d1 k kp kf kd ka vt entry) {p : BitVec 64} (hi : i < a.nLanes * partsA T a)
     (bd : Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 recFrame σ' lines' ((p, 24 * a.nTerms) :: ((projLay a m0 T buf).blocks pn 0 i ++ own)) st.data)
-    (stay : Stay m0 recFrame a.ps [(2176, 2200)] (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1.dmem st.data.dmem)
+    (stay : BdStay m0 recFrame a.ps [(2176, 2200)] (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1.dmem st.data.dmem)
     (rows : ∀ u < i, RowAt st.data.dmem ((projLay a m0 T buf).outA u) (pn u) ((projLay a m0 T buf).row u)) (row : RowAt st.data.dmem (fr m0 2176) p ((projLay a m0 T buf).row i))
     (r13 : reg st.data .r13 = BitVec.ofNat 64 (a.nLanes * partsA T a)) (rbx : reg st.data .rbx = BitVec.ofNat 64 i) (r12 : reg st.data .r12 = BitVec.ofNat 64 (24 * i)) (r14 : reg st.data .r14 = fr m0 1680)
     (r15 : reg st.data .r15 = fr m0 2176) (rbp : reg st.data .rbp = buf) (hpc : st.pc = Host.addrOf (k + 398)) (hr : Reaches s0 st)
@@ -203,7 +203,7 @@ theorem turn_store (E : LoneEnv rt S Sr σ T pool wp tb cell sc a W m0 buf own d
     exact (BitVec.add_zero _).symm
   -- What both leaves have.
   have key : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds (atLb.envAt k g st.data) k st' → (∀ {o f' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + f' = recFrame + 8 → writesWithin lf.S lim = true → LimBd recFrame atLb g tb [(buf, 24 * (a.nLanes * partsA T a))] lim →
-        Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 f' σ' lines' ((p, 24 * a.nTerms) :: (y.blocks pn 0 i ++ own)) st'.data ∧ Stay m0 recFrame a.ps (frOf lim) (((p, 24 * a.nTerms) :: (y.blocks pn 0 i ++ own)).filter (· ∉ [(buf, 24 * (a.nLanes * partsA T a))])) st.data.dmem st'.data.dmem ∧
+        Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 f' σ' lines' ((p, 24 * a.nTerms) :: (y.blocks pn 0 i ++ own)) st'.data ∧ BdStay m0 recFrame a.ps (frOf lim) (((p, 24 * a.nTerms) :: (y.blocks pn 0 i ++ own)).filter (· ∉ [(buf, 24 * (a.nLanes * partsA T a))])) st.data.dmem st'.data.dmem ∧
           ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (atLb.regions g)[p.1]? = some (b, n) → ¬ InRange b n q) → st'.data.dmem.get? q = st.data.dmem.get? q) →
       (lf.S.reg .rsp = some (.ptr 0 8) ∧ writesWithin lf.S [(1, 0, 24)] = true ∧ hasWord atLb lf.S 1 0 (.var 23) = true ∧ hasWord atLb lf.S 1 8 (.var 24) = true ∧ hasWord atLb lf.S 1 16 (.var 25) = true ∧ lf.S.reg .r13 = some (.var 18)) →
       TasksAt rt S σ T pool wp tb cell sc a m0 buf own d1.dmem (fun u ↦ if u = i then p else pn u) (i + 1) σ' lines' [(2176, 2200)] st'.data := by
@@ -283,12 +283,12 @@ theorem lone_loop (E : LoneEnv rt S Sr σ T pool wp tb cell sc a W m0 buf own d1
   have hlt : i < a.nLanes * partsA T a := by omega
   refine turn_call E h hpc hr fun c b1 b2 rdi rsi rdx rbp rg pc ret hr1 ↦ ?_
   have hns : ∀ b ∈ noBuf own (buf, 24 * (a.nLanes * partsA T a)), b ∈ (projLay a m0 T buf).blocks pn 0 i ++ own := fun b hb ↦ List.mem_append_right _ (List.mem_filter.mp hb).1
-  have s1 : Stay m0 recFrame a.ps [(2176, 2200)] (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1.dmem c.data.dmem := (h.stay.trans (b2.weaken (L' := []) hns (by decide))).weaken (fun _ h ↦ h) (by decide)
+  have s1 : BdStay m0 recFrame a.ps [(2176, 2200)] (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1.dmem c.data.dmem := (h.stay.trans (b2.weaken (L' := []) hns (by decide))).weaken (fun _ h ↦ h) (by decide)
   have hM := E.mem.stay E.pre E.img E.tbs s1 (by decide) E.stay b1
   refine (eventually_reaches (task_call E.pre E.img E.tbs E.shape E.proj E.lib E.hole E.ro E.stack E.budget b1 hM (fun b hb ↦ List.mem_append_right _ (E.keep b hb)) hlt rdi rsi rdx pc)).bind fun e ⟨hx, hr2⟩ ↦ ?_
   rcases hx with hx | ⟨σ2, p, pe, cs, b3, s3, row⟩
   · exact .done _ (stop e hx (hr1.trans hr2))
-  have s4 : Stay m0 recFrame a.ps [(2176, 2200)] (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1.dmem e.data.dmem := (s1.trans (s3.weaken hns (L' := [(2176, 2200)]) (by decide))).weaken (fun _ h ↦ h) (by decide)
+  have s4 : BdStay m0 recFrame a.ps [(2176, 2200)] (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1.dmem e.data.dmem := (s1.trans (s3.weaken hns (L' := [(2176, 2200)]) (by decide))).weaken (fun _ h ↦ h) (by decide)
   have same := b2.own.trans s3.own
   have keep : ∀ {r : Reg64}, r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15] → calleeSaved r = true → reg e.data r = reg st.data r := fun h1 h2 ↦ (cs _ h2).trans (rg _ h1)
   refine turn_store E hlt b3 s4 (fun u hu ↦ ?_) row ((keep (by simp) rfl).trans h.r13) ((keep (by simp) rfl).trans h.rbx) ((keep (by simp) rfl).trans h.r12) ((keep (by simp) rfl).trans h.r14) ((keep (by simp) rfl).trans h.r15)

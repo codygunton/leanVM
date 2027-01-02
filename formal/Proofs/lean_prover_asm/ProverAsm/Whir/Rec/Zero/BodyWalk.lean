@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 `Open/Calls/Body.lean` has these for the opening. Here they are for any frame of `F` bytes, as the recursive prover has one.
 
 - `Bd`: what the cut keeps, said of the state with `IN_TASK` cleared. `bd_of`, `Bd.out`: in and out.
-- `Stay`: what a step leaves as it was: the frame outside the ranges `L`, the blocks `bs`, the `ProverState`.
+- `BdStay`: what a step leaves as it was: the frame outside the ranges `L`, the blocks `bs`, the `ProverState`.
 - `bd_leaf`, `bd_walk`: a walk of the body, which may write its frame, `IN_TASK` and the blocks `wr`.
 - `Bd.frame`, `Bd.seen`: regions of a template.
 -/
@@ -33,7 +33,7 @@ structure Bd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
   map : (m.dmem.get? (itAt tb)).isSome
 
 /-- **What a step leaves as it was**: the frame of `F` bytes outside `L`, the blocks `bs`, the `ProverState`. -/
-structure Stay (m0 : MachineData) (F : Nat) (ps : BitVec 64) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop where
+structure BdStay (m0 : MachineData) (F : Nat) (ps : BitVec 64) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop where
   frame : FrSame m0 F (F + 8 + 8) L d d'
   own : OwnSame bs d d'
   state : ∀ q, InRange ps proverStateBytes q → d'.get? q = d.get? q
@@ -46,13 +46,13 @@ end
 
 public section
 
-theorem Stay.trans {m0 : MachineData} {F : Nat} {ps : BitVec 64} {L L' : List (Nat × Nat)} {bs : List (BitVec 64 × Nat)} {d d' d'' : DataMem} (h : Stay m0 F ps L bs d d') (h' : Stay m0 F ps L' bs d' d'') :
-    Stay m0 F ps (L ++ L') bs d d'' := ⟨h.frame.trans h'.frame, h.own.trans h'.own, fun q hq ↦ (h'.state q hq).trans (h.state q hq)⟩
+theorem BdStay.trans {m0 : MachineData} {F : Nat} {ps : BitVec 64} {L L' : List (Nat × Nat)} {bs : List (BitVec 64 × Nat)} {d d' d'' : DataMem} (h : BdStay m0 F ps L bs d d') (h' : BdStay m0 F ps L' bs d' d'') :
+    BdStay m0 F ps (L ++ L') bs d d'' := ⟨h.frame.trans h'.frame, h.own.trans h'.own, fun q hq ↦ (h'.state q hq).trans (h.state q hq)⟩
 
-theorem Stay.refl {m0 : MachineData} {F : Nat} {ps : BitVec 64} {bs : List (BitVec 64 × Nat)} {d : DataMem} : Stay m0 F ps [] bs d d := ⟨fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl⟩
+theorem BdStay.refl {m0 : MachineData} {F : Nat} {ps : BitVec 64} {bs : List (BitVec 64 × Nat)} {d : DataMem} : BdStay m0 F ps [] bs d d := ⟨fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl⟩
 
-theorem Stay.weaken {m0 : MachineData} {F : Nat} {ps : BitVec 64} {L L' : List (Nat × Nat)} {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem} (h : Stay m0 F ps L bs d d') (hs : ∀ b ∈ bs', b ∈ bs)
-    (hl : (L.all fun r ↦ Nat.ble r.2 r.1 || L'.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true) : Stay m0 F ps L' bs' d d' := ⟨h.frame.mono hl, h.own.sub hs, h.state⟩
+theorem BdStay.weaken {m0 : MachineData} {F : Nat} {ps : BitVec 64} {L L' : List (Nat × Nat)} {bs bs' : List (BitVec 64 × Nat)} {d d' : DataMem} (h : BdStay m0 F ps L bs d d') (hs : ∀ b ∈ bs', b ∈ bs)
+    (hl : (L.all fun r ↦ Nat.ble r.2 r.1 || L'.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true) : BdStay m0 F ps L' bs' d d' := ⟨h.frame.mono hl, h.own.sub hs, h.state⟩
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 m : MachineData} {k : Nat}
@@ -104,7 +104,7 @@ theorem Bd.seen (h : Bd rt S σ T pool wp tb cell sc blocks ps m0 f σ' lines ow
 theorem bd_leaf {st' : MachineState} (h : Bd rt S σ T pool wp tb cell sc blocks ps m0 F σ' lines own st.data) (hF : 48 ≤ F)
     (hwf : (A.envAt k g st.data).WFRo) (h0 : (A.regions g)[0]? = some (frameReg m0 F 8)) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') (hwr : ∀ b ∈ wr, b ∈ own)
     {o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = F + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true) (hlim : LimBd F A g tb wr lim) :
-    Bd rt S σ T pool wp tb cell sc blocks ps m0 f' σ' lines own st'.data ∧ Stay m0 F ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
+    Bd rt S σ T pool wp tb cell sc blocks ps m0 f' σ' lines own st'.data ∧ BdStay m0 F ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
       ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (A.regions g)[p.1]? = some (b, n) → ¬ InRange b n q) → st'.data.dmem.get? q = st.data.dmem.get? q := by
   have h1 := H.rsp
   have h2 : (rspOf m0 - BitVec.ofNat 64 (F + 8)).toNat = (rspOf m0).toNat - (F + 8) := H.sub hS
@@ -210,7 +210,7 @@ theorem bd_walk {code : List Directive} (hpl : Placed code k) (h : Bd rt S σ T 
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' →
       (∀ {o f' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + f' = F + 8 → writesWithin lf.S lim = true → LimBd F A g tb wr lim →
-        Bd rt S σ T pool wp tb cell sc blocks ps m0 f' σ' lines own st'.data ∧ Stay m0 F ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
+        Bd rt S σ T pool wp tb cell sc blocks ps m0 f' σ' lines own st'.data ∧ BdStay m0 F ps (frOf lim) (own.filter (· ∉ wr)) st.data.dmem st'.data.dmem ∧
           ∀ q, ¬ scratchRet m0 S q → (∀ p ∈ lim, p.1 ≠ 0 → ∀ b n, (A.regions g)[p.1]? = some (b, n) → ¬ InRange b n q) → st'.data.dmem.get? q = st.data.dmem.get? q) →
       Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
   have hfm := h.frame H hS hAr

@@ -22,7 +22,7 @@ namespace ProverAsm.Whir.Rec.Zero
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Statement.Whir ProverAsm.Statement.Whir.X64 ProverAsm.Whir.Rec.Kit
 open ProverAsm.Runtime.X64.DispSite
-open ProverAsm.Whir.Open (FrLow itAt SiteRo Clr Bd Stay clr_ne clr_get lone_call)
+open ProverAsm.Whir.Open (FrLow itAt SiteRo Clr Bd BdStay clr_ne clr_get lone_call)
 open ProverX64V3Clmul.Whir.Project
 open LeanVM.Parameters
 
@@ -96,7 +96,7 @@ theorem bd_ro (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage
   rwa [clr_ne (R.free q hq).2.2.2] at this
 
 /-- **The job's memory after a step** that leaves the frame outside `L` and the kept blocks. -/
-theorem ProjMem.stay (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hM : ProjMem a m0 T buf s) (h : Stay m0 recFrame a.ps L bs s.dmem s'.dmem)
+theorem ProjMem.stay (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hM : ProjMem a m0 T buf s) (h : BdStay m0 recFrame a.ps L bs s.dmem s'.dmem)
     (hL : (([288, 752, 136, 336, 256, 376, 400, 1504].all fun o ↦ clear L o) && clear L 1168 72 && clear L 1680 16 && clear L 3136 136) = true) (hbs : ∀ b ∈ stayBlocks a m0.dmem, b ∈ bs)
     (hb : Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 f σ' lines' own s') : ProjMem a m0 T buf s' := by
   simp only [Bool.and_eq_true, List.all_eq_true] at hL
@@ -150,7 +150,7 @@ theorem task_call (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecI
     (h : Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 (recFrame + 8) σ' lines' own c.data) (hM : ProjMem a m0 T buf c.data) (hst : ∀ b ∈ stayBlocks a m0.dmem, b ∈ own) (ht : t < a.nLanes * partsA T a)
     (rdi : reg c.data .rdi = fr m0 2176) (rsi : reg c.data .rsi = fr m0 1168) (rdx : reg c.data .rdx = BitVec.ofNat 64 t) (hpc : c.pc = Host.addrOf kp) :
     Eventually (step1 Host.exe) (fun e ↦ ClaimNull (projCalls kp) e ∨ ∃ σ'' p, e.pc = retOf c.data ∧ (∀ r, calleeSaved r = true → reg e.data r = reg c.data r) ∧
-      Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 recFrame σ'' lines' ((p, 24 * a.nTerms) :: own) e.data ∧ Stay m0 recFrame a.ps [(2176, 2200)] own c.data.dmem e.data.dmem ∧
+      Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 recFrame σ'' lines' ((p, 24 * a.nTerms) :: own) e.data ∧ BdStay m0 recFrame a.ps [(2176, 2200)] own c.data.dmem e.data.dmem ∧
       RowAt e.data.dmem (fr m0 2176) p ((projLay a m0 T buf).row t)) c := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
