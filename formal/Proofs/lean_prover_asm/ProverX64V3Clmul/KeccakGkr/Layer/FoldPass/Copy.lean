@@ -89,6 +89,8 @@ public section
 section
 variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t c : Nat}
 
+omit [Kraken.Labels] in
+/-- An address rounded down to a multiple of `64`. -/
 theorem and64 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551552).toNat = x.toNat - x.toNat % 64 := by
   have : x &&& BitVec.ofNat 64 18446744073709551552 = x - (x &&& 63#64) := by bv_decide
   rw [this, BitVec.toNat_sub_of_le (by bv_decide), BitVec.toNat_and]
@@ -194,7 +196,8 @@ theorem CopyM.step (hx : x.Ok (FoldInv x.E T W x.R)) (ht0 : x.c.start ≤ t) (ht
   · by_cases hic : i < c
     · rw [hr _ ((tabR hx ht0 ht (p := some a)).2.2 i (by show i < 38400 * x.M.n t; omega)) fun hq ↦ ?_, ho .buf (by decide) _ (hbuf i (by omega))]
       · exact h.cp i hic
-      · rcases hc with hc | rfl
+      · have hq : InRange (tOut x t + BitVec.ofNat 64 c) e (tOut x t + BitVec.ofNat 64 i) := hq
+        rcases hc with hc | rfl
         · rw [Sym.inRange_iff (by rw [hc]; omega), hc, Sym.toNat_add_ofNat _ _ (by omega)] at hq
           omega
         · exact absurd hq (Nat.not_lt_zero _)
@@ -208,10 +211,12 @@ theorem CopyM.rows (hx : x.Ok (FoldInv x.E T W x.R)) (ht0 : x.c.start ≤ t) (ht
     by_cases hu : u < t
     · exact h.body.tab u h1 hu j hj w hw
     obtain rfl : u = t := by omega
-    refine (h.buf j hj w hw).of_bytes fun i hi ↦ ?_
     have h3 : 38400 * (j + 1) ≤ 38400 * x.M.n u := Nat.mul_le_mul_left _ hj
     have hw : w < 4800 := hw
-    rw [← (row_task hx ht hj hw hi).1, h.cp _ (by omega), add_off]
+    have hv := h.buf j hj w hw
+    refine wordAt_of_digits (by rw [← hv.2]; exact wordOf_lt_pow _ _ 8) fun i hi ↦ ?_
+    rw [← (row_task hx ht hj hw hi).1, h.cp _ (by omega), ← add_off]
+    exact hv.get? hi
 
 end
 
@@ -308,7 +313,7 @@ theorem first_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
     rw [tn_ite, cv_ult, eLen, eH, ite_eq_right (by rw [decide_eq_true_eq]; omega)]
   have num : ∀ {y : Sym} {n : Nat}, (y.eval E).toNat = n → n < 2 ^ 64 → y.eval E = BitVec.ofNat 64 n := fun h hn ↦ BitVec.eq_of_toNat_eq (by rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn])
   have hm : Match E sC st.data := match_ofMachine_ro ⟨hx.hF.symm, rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨h.rsp, h.rbp.trans (ptr0 _).symm, trivial⟩ trivial trivial
-    ⟨(pt (r := 1) rfl a9).trans (ptr0 _).symm, (lc (by simp [lTask])).trans (ptr0 _).symm, (lc (by simp [lTask])).trans (ptr0 _).symm, (ptr0 _).symm, trivial⟩
+    ⟨(pt (r := 1) rfl a9).trans (ptr0 _).symm, (lc (y := x.E.liveP) (by simp [lTask])).trans (ptr0 _).symm, (lc (y := x.E.groupF) (by simp [lTask])).trans (ptr0 _).symm, (ptr0 _).symm, trivial⟩
   refine W1.walk hx.toOk.lift hp w978 (ret := (Host.addrOf (k + 999)).toBitVec) hpc hm ⟨rfl, trivial⟩ ⟨fun s ⟨h1, _, h3⟩ ↦ ?_, trivial⟩
   have hF := hx.hF
   obtain ⟨m1, m2⟩ := h.body.walk hx.toOk hb (Nat.le_of_lt ht) (l' := lTask x W T a t) (rs := [(.fix, x.E.fold, 80), (.fix, x.E.dstP, 8), (.fix, x.E.liveP, 8), (.fix, x.E.groupF, 8),
@@ -351,7 +356,8 @@ theorem turn_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed code
   have al : ∀ o, o = 0 ∨ o = 32 → ((alignFactAt 1 o 32).1.eval E).toNat < (alignFactAt 1 o 32).2 := fun o ho ↦ by
     have e : (Sym.ptr 1 (o : Int)).eval E = tOut x t + BitVec.ofNat 64 (h0 + i) + BitVec.ofNat 64 o := by rcases ho with rfl | rfl <;> rfl
     exact align32 e (by rw [Sym.toNat_add_ofNat _ _ (by omega), tb]; omega)
-  have hm : Match E sL st.data := match_ofMachine_ro ⟨hx.hF.symm, rfl, rfl, trivial⟩ ⟨hrsp, trivial⟩ trivial ⟨al 0 (.inl rfl), al 32 (.inr rfl), trivial⟩
+  have hm : Match E sL st.data := match_ofMachine_ro (sregions := [1472, 64, 64]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [alignFactAt 1 0 32, alignFactAt 1 32 32])
+    (aliases := [(ad (.reg .rcx) (.reg .rsi), 1, 0), (ad (.reg .rdx) (.reg .rsi), 2, 0), (ad (.lit 32) (ad (.reg .rcx) (.reg .rsi)), 1, 32)]) ⟨hx.hF.symm, rfl, rfl, trivial⟩ ⟨hrsp, trivial⟩ trivial ⟨al 0 (.inl rfl), al 32 (.inr rfl), trivial⟩
     ⟨e1.trans (ptr0 _).symm, e2.trans (ptr0 _).symm, by
       show (Sym.bin .add .W64 (.lit 32) (ad (.reg .rcx) (.reg .rsi))).eval E = _
       rw [ea, e1, BitVec.add_comm]; rfl, trivial⟩
@@ -396,6 +402,7 @@ theorem turn_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed code
       exact g1.trans g2.symm
   refine W1.walk hx.toOk.lift hp w1007 (ret := 0) hpc hm (by ats) ⟨fun s ⟨h1, cc, h3⟩ ↦ .done _ ⟨key h1, .inl ⟨?_, h3⟩⟩, fun s ⟨h1, cc, h3⟩ ↦ .done _ ⟨key h1, .inr ⟨?_, h3⟩⟩, trivial⟩
   all_goals
+    replace cc : CondsOk E _ := cc
     ev [e8, e9] at cc
     omega
 
@@ -427,10 +434,10 @@ theorem mid_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed code 
   have ev' : (Sym.bin .and .W64 (.reg .r12) (.lit 18446744073709551552)).eval (wenv st.data [(x.B, x.F)] [] 0) = BitVec.ofNat 64 ((38400 * x.M.n t - headN (tOut x t).toNat) / 64 * 64) :=
     BitVec.eq_of_toNat_eq (by rw [ea, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
   have l24 : (Sym.load 0 24 8).eval (wenv st.data [(x.B, x.F)] [] 0) = a := h.mem.body.mem.load (v := a) (by simp [lTask])
-  have add : ∀ y z : Sym, (Sym.bin .add .W64 y z).eval (wenv st.data [(x.B, x.F)] [] 0) = y.eval _ + z.eval _ := fun _ _ ↦ by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+  have add : ∀ y z : Sym, (Sym.bin .add .W64 y z).eval (wenv st.data [(x.B, x.F)] [] 0) = y.eval (wenv st.data [(x.B, x.F)] [] 0) + z.eval (wenv st.data [(x.B, x.F)] [] 0) := fun _ _ ↦ by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   refine W1.walk hx.toOk.lift hp w999 (ret := 0) hpc hm (by ats) ⟨fun s ⟨h1, cc, h3⟩ ↦ ?_, fun s ⟨h1, cc, h3⟩ ↦ ?_, trivial⟩
   · exfalso
-    have cc := cc.1
+    have cc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .r12) (.lit 18446744073709551552)) (.lit 0)).eval (wenv st.data [(x.B, x.F)] [] 0) = true := cc.1
     rw [cv_eq, ea, tn_lit, decide_eq_true_eq] at cc
     omega
   · have q := quiet W1.wf h1 (by decide +kernel)
@@ -442,9 +449,9 @@ theorem mid_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed code 
     refine (loop_go hx hb hp ht0 ht (l := (38400 * x.M.n t - headN (tOut x t).toNat) / 64 * 64) (by omega) ((38400 * x.M.n t - headN (tOut x t).toNat) / 64 - 1) 0 (by omega) rfl h3
       ⟨M1, (h1.regs .rax _ (by decide +kernel)).trans ev', ?_, ?_, h1.regs .rsi (.lit 0) (by decide +kernel)⟩).monoR fun s' ⟨p, h'⟩ ↦ ⟨p, h'.toMidSt, h'.rax⟩
     · refine (h1.regs .rcx (.bin .add .W64 (.reg .rbx) (.reg .rbp)) (by decide +kernel)).trans ((add _ _).trans ?_)
-      rw [show (Sym.reg .rbx).eval _ = _ from h.rbx, show (Sym.reg .rbp).eval _ = _ from h.rbp, BitVec.add_comm]
+      rw [show (Sym.reg .rbx).eval (wenv st.data [(x.B, x.F)] [] 0) = _ from h.rbx, show (Sym.reg .rbp).eval (wenv st.data [(x.B, x.F)] [] 0) = _ from h.rbp, BitVec.add_comm]
     · refine (h1.regs .rdx (.bin .add .W64 (.reg .rbx) (.load 0 24 8)) (by decide +kernel)).trans ((add _ _).trans ?_)
-      rw [show (Sym.reg .rbx).eval _ = _ from h.rbx, l24, BitVec.add_comm]
+      rw [show (Sym.reg .rbx).eval (wenv st.data [(x.B, x.F)] [] 0) = _ from h.rbx, l24, BitVec.add_comm]
 
 /-- **The last `memcpy`**: all of the task's rows are in the table, and R15 is the next task. -/
 theorem last_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed code k) (ht0 : x.c.start ≤ t) (ht : t < x.c.stop) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 46))
