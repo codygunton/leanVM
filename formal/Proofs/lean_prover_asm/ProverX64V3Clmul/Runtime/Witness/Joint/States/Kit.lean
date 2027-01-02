@@ -7,19 +7,17 @@ import ProverAsm.Heavy
 /-!
 # What the states with two threads share
 
-`Args.lean` has the clauses of a call on arguments in `Area`. The contracts of the bus and of the opening ask more:
+`TwoState.lean` has the memory, `Args.lean` the clauses of a call on arguments in `Area`. The states with live heap blocks (`Heap.lean`, `Near.lean`) and those of the Keccak prover take from here:
 
-- that heap blocks which the call takes are live (`withLive`, `Blocks`): blocks in `Area`, beside those of `sT`. The model
-  allocator does not hand them out, so the runtime is the model's with an invariant that does not read the list of the live
-  blocks (`rtB`);
-- clauses on the image's objects: `still_tables`, `still_vtables`, `still_jumps`, `still_index`; and `Read`, which the GOT
-  slot of `__errno_location` meets too.
+- `Read`: a region of the image that the program only reads, a GOT slot that the runtime does not use among them. `read_tables`, `read_vtables`, `read_jump`, `read_index`, `errno_read` give it
+  for the image's objects; `still_tables`, `still_vtables`, `still_index` give the stronger `Still`, which no GOT slot meets;
+- `CalmAt`, `HeapRegs`: a call's regions, at a runtime state `σ`;
+- `scratchPre`, `scratch_off`: the threads' scratches are off such regions and off the stack.
 -/
 
 namespace ProverAsm.Witness.TwoState
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime XmssAsm.Witness
-open ProverAsm.Runtime.LibcWitness (wrt rgN rgN')
 open ProverAsm.Runtime.LibcWitness.Two (End tbE pE wE)
 open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.WarmProve
@@ -29,34 +27,24 @@ open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X
 
 @[expose] public section
 
-/-- The heap blocks of a call, in `Area`. -/
-structure Blocks (L : List (BitVec 64 × Nat)) : Prop where
-  place : ∀ b ∈ L, 0x20000000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x28000000 ∧ 0 < b.2
-  apart : L.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
+/-- A byte of a call's data: no dispatch and no worker uses it, and the runtime does not own it. -/
+def CalmAt (σ : RtState) (q : BitVec 64) : Prop := ¬ Busy q ∧ ¬ σ.own q ∧ 0x10000000 ≤ q.toNat ∧ q.toNat < 0x28000000
 
-/-- The runtime's state: `sT` with the blocks `L` live. -/
-def withLive (L : List (BitVec 64 × Nat)) : RtState := { sT with live := L ++ sT.live }
+/-- **A call's regions**, off the stack from `lo` to the return address at `R`, pairwise apart. -/
+structure HeapRegs (σ : RtState) (rs : List (BitVec 64 × Nat)) (lo R : Nat) : Prop where
+  calm : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → CalmAt σ q
+  place : ∀ r ∈ rs, 0x10000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧ (r.1.toNat + r.2 ≤ lo ∨ R + 8 ≤ r.1.toNat)
+  apart : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
-/-- The model's runtime, its invariant at the live blocks of `sT`. -/
-def rtB : Runtime where
-  budget := 64
-  current := (wrt 64).current
-  pre := (wrt 64).pre
-  Inv σ d := (wrt 64).Inv { σ with live := sT.live } d
-  inv_frame σ d d' h hs := (wrt 64).inv_frame { σ with live := sT.live } d d' h hs
-  inv_rec σ d h := (wrt 64).inv_rec { σ with live := sT.live } d h
-  inv_tls σ σ' d h h' := (wrt 64).inv_tls { σ with live := sT.live } { σ' with live := sT.live } d h h'
-
-/-- A region that the program only reads, a GOT slot that the runtime does not use among them. -/
+/-- A region of the image that the program only reads, a GOT slot that the runtime does not use among them. -/
 def Read [Kraken.Labels] (r : BitVec 64 × Nat) : Prop :=
-  r.1.toNat + r.2 ≤ 0x5000000 ∧ GotApart r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ Busy q
+  160 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x5000000 ∧ GotApart r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ Busy q
 
 end
 
 public section
 
-variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs ts L : List (BitVec 64 × Nat)} {m : MachineData}
-  {S lo R : Nat}
+variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {L : List (BitVec 64 × Nat)} {m : MachineData} {S lo R : Nat}
 
 /-! ## The image's objects -/
 
@@ -110,21 +98,40 @@ theorem still_index (hF : HostFacts G C) {ls : List Label} (h : ∀ l ∈ ls, l 
 theorem still_rc (hF : HostFacts G C) : Still (TranscriptTier.rcAddr, TranscriptTier.rcSize) :=
   still_obj hF (table_label rc_table) (tables_calm _ rc_table) (by decide)
 
+/-- What is `Still` is only read. -/
 theorem read_still (hF : HostFacts G C) {r : BitVec 64 × Nat} (h : Still r) : Read r :=
-  ⟨h.2.1, got_free hF fun q hq => by have := (h.2.2 q hq).1; omega, fun q hq => (h.2.2 q hq).2⟩
+  ⟨Nat.le_trans (by decide) h.1, h.2.1, got_free hF fun q hq ↦ Nat.le_trans (by decide) (h.2.2 q hq).1.1, fun q hq ↦ (h.2.2 q hq).2⟩
+
+theorem read_part (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) (hq : ∀ s ∈ busyStatics, s.1 ≠ l) {o n : Nat} (hn : o + n ≤ 0x4000) :
+    Read (addrOf l + BitVec.ofNat 64 o, n) := read_still hF (still_part hF hl hq hn)
+
+theorem read_obj (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) (hq : ∀ s ∈ busyStatics, s.1 ≠ l) {n : Nat} (hn : n ≤ 0x4000) : Read (addrOf l, n) :=
+  read_still hF (still_obj hF hl hq hn)
+
+theorem read_tables (hF : HostFacts G C) {tb : List (Label × List UInt8)} (h : ∀ t ∈ tb, t ∈ proveImageAll.tables) : ∀ r ∈ tableRegions tb, Read r := fun r hr ↦
+  read_still hF (still_tables hF h r hr)
+
+theorem read_vtables (hF : HostFacts G C) {vs : List (Label × Label)} (h : ∀ v ∈ vs, (v.1, vtableCall, v.2) ∈ proveImageAll.slots) :
+    ∀ r ∈ vtableRegions (dispatchVtables vs), Read r := fun r hr ↦ read_still hF (still_vtables hF h r hr)
+
+theorem read_jump (hF : HostFacts G C) {j : Label × List Label} (h : j ∈ proveImageAll.jumps) : Read (addrOf j.1, 4 * j.2.length) :=
+  read_still hF (still_jump hF h)
+
+theorem read_index (hF : HostFacts G C) {ls : List Label} (h : ∀ l ∈ ls, l ∈ proveImageAll.tls) : ∀ r ∈ tlsIndexRegions (ls.map addrOf), Read r := fun r hr ↦
+  read_still hF (still_index hF h r hr)
 
 /-- The GOT slot of `__errno_location`. -/
 theorem errno_at (hF : HostFacts G C) : (gotAddr "__errno_location").toNat = G "__errno_location" ∧
-    160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 648 := by
+    160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 4744 := by
   obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
   rw [e, nat_ofNat (by omega)]
   exact ⟨rfl, h1, h2⟩
 
 theorem errno_read (hF : HostFacts G C) : Read (gotAddr "__errno_location", 8) := by
   obtain ⟨e, h1, h2⟩ := errno_at hF
-  refine ⟨by dsimp only; omega, fun l hl i hi h => ?_, fun q hq hb => ?_⟩
+  refine ⟨by dsimp only; omega, by dsimp only; omega, fun l hl i hi h ↦ ?_, fun q hq hb ↦ ?_⟩
   · obtain ⟨e', h3, h4⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hne : ("__errno_location" : Label) ≠ l := fun h => absurd hl (h ▸ by decide +kernel)
+    have hne : ("__errno_location" : Label) ≠ l := fun h ↦ absurd hl (h ▸ by decide +kernel)
     have h5 := (hF.slots "__errno_location" (by decide +kernel) l (List.mem_append_right _ hl)).resolve_left hne
     have := (NativeRustcX64.Sym.inRange_iff (by dsimp only; omega)).mp h
     rw [e', nat_add (by omega)] at this
@@ -141,43 +148,18 @@ theorem errno_read (hF : HostFacts G C) : Read (gotAddr "__errno_location", 8) :
     · have := (win_low hF hw).1
       omega
 
-/-! ## The clauses on regions -/
+/-! ## The scratches -/
 
-/-- **`RegionsRo`** for the arguments and `IN_TASK`'s byte, with regions that are only read. -/
-theorem ArgRegs.regionsRead (hF : HostFacts G C) (hT : ThreadFacts C) (hr : ArgRegs rs lo R) (hts : ∀ t ∈ ts, Read t)
-    (hs : StackAt m S lo R) : RegionsRo sT m S (rs ++ [(itT, 1)]) ts := by
-  refine ⟨(hr.regions hF hT (ts := []) (fun _ h => absurd h List.not_mem_nil) hs).1, fun t ht => ?_, fun t ht r h => ?_⟩
-  · obtain ⟨h1, h2, -⟩ := hts t ht
-    refine ⟨hs.low_off h1, fun i hi ho => ?_, h2⟩
-    have h3 := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := t.1) hi)
-    have h4 : 0x10000000 ≤ (t.1 + BitVec.ofNat 64 i).toNat := (own_at ho).1.1
-    omega
-  · have h1 := (hts t ht).1
-    have h2 := it_at hT
-    rcases List.mem_append.mp h with h | h
-    · have := (hr.place r h).1
-      exact .inl (by omega)
-    · obtain rfl := List.mem_singleton.mp h
-      exact .inl (by dsimp only; omega)
-
-/-- **`RegionsRo`** for the arguments alone. -/
-theorem ArgRegs.regionsArgs (hF : HostFacts G C) (hT : ThreadFacts C) (hr : ArgRegs rs lo R) (hts : ∀ t ∈ ts, Read t)
-    (hs : StackAt m S lo R) : RegionsRo sT m S rs ts :=
-  (hr.regionsRead hF hT hts hs).mono (List.sublist_append_left _ _) fun _ h => h
-
-/-- **`ScratchPre`** for calm regions, `IN_TASK`'s byte and regions that are only read. -/
-theorem scratch_read (hT : ThreadFacts C)
-    (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → Calm q) ∨ r = (itT, 1) ∨ Read r) : ScratchPre 2 (scW C) L :=
-  fun q hq ⟨r, h, hin⟩ => by
+/-- No scratch has a byte of regions that are calm, of `IN_TASK` or that are only read. -/
+theorem scratchPre (hT : ThreadFacts C) (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → CalmAt σ q) ∨ r = (itT, 1) ∨ Read r) : ScratchPre 2 (scW C) L := fun q hq ⟨r, h, hin⟩ ↦ by
   rcases hL r h with h | rfl | h
   · exact (h q hin).1 (scratch_busy hT hq)
   · obtain rfl : q = itT := byte_one hin
     exact it_scratch hT hq
-  · exact h.2.2 q hin (scratch_busy hT hq)
+  · exact h.2.2.2 q hin (scratch_busy hT hq)
 
-/-- **No scratch is on the stack**, region by region. -/
-theorem StackAt.scratch_off (hT : ThreadFacts C) (hs : StackAt m S lo R) : ∀ r ∈ (scW C).regions 2, OffStack m S r.1 r.2 :=
-  fun r hr => by
+/-- No scratch is on the stack. -/
+theorem scratch_off (hT : ThreadFacts C) (hs : StackAt m S lo R) : ∀ r ∈ (scW C).regions 2, OffStack m S r.1 r.2 := fun r hr ↦ by
   have h1 := hs.low
   have h2 := hs.top
   have h3 := hs.room
@@ -201,124 +183,14 @@ theorem StackAt.scratch_off (hT : ThreadFacts C) (hs : StackAt m S lo R) : ∀ r
       dsimp only
       omega))
 
-variable [End]
-
-/-- **`RodataSafe`** for regions below the heap. -/
-theorem rodata_low (hD : Data es) (hm : m.dmem = dT G C es) (hL : ∀ r ∈ L, r.1.toNat + r.2 ≤ 0x5000000) :
-    RodataSafe sT pE wE 2 m.dmem L := fun r hr => by
-  have h1 := hL r hr
-  have key : ∀ i < r.2, (r.1 + BitVec.ofNat 64 i).toNat < 0x5000000 := fun i hi => by
-    have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := r.1) hi)
-    omega
-  rw [hm]
-  refine ⟨fun i hi => dT_some hD (by have := key i hi; omega), fun i hi => ⟨fun ho => ?_, fun hp => ?_⟩⟩
-  · have := key i hi
-    have := (own_at ho).1
-    omega
-  · have := key i hi
-    have := pool_at hD hp
-    omega
-
-omit [End] in
-theorem panic_place (hF : HostFacts G C) : TranscriptTier.panicCountAddr.toNat + 8 ≤ 0x5000000 := (panic_low hF).1
-
-/-- **The round constants.** -/
-theorem rc_at (hF : HostFacts G C) (hD : Data es) : TranscriptTier.RcAt (dT G C es) := ((file_at hF hD).table _ rc_table).1
-
-/-- **A jump table of the image.** -/
-theorem jump_at (hF : HostFacts G C) (hD : Data es) {j : Label × List Label} (hj : j ∈ proveImageAll.jumps) :
-    JumpTab (dT G C es) j.1 j.2.length fun i ↦ j.2.getD i "" := fun i hi => by
-  obtain ⟨v, h1, h2⟩ := (file_at hF hD).jump j hj i hi
-  refine ⟨v, h1, ?_⟩
-  dsimp only
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
-  exact h2
-
-/-- **`OnceErrnoSlot`.** -/
-theorem StackAt.errno (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C es) (hs : StackAt m S lo R) :
-    OnceErrnoSlot S m := by
-  obtain ⟨e, h1, h2⟩ := errno_at hF
-  refine ⟨fun i hi => ?_, by unfold NoWrap; omega, fun i hi h => ?_⟩
-  · rw [hm]
-    have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := gotAddr "__errno_location") hi)
-    exact dT_some hD (by omega)
-  · have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := gotAddr "__errno_location") hi)
-    have h3 := hs.area h
-    unfold Area at h3
-    omega
-
-/-! ## Live blocks -/
-
-/-- The blocks are live beside the others. -/
-theorem live_blocks (hF : HostFacts G C) (hD : Data es) (hL : Blocks L) : LiveApart (withLive L) (dT G C es) := by
-  obtain ⟨h1, h2, h3⟩ := (rtAt hF hD).2.1
-  have area : ∀ b ∈ L, ∀ q, InRange b.1 b.2 q → Area q := fun b hb q hq => by
-    obtain ⟨p1, p2, -⟩ := hL.place b hb
-    have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
-    exact ⟨by omega, by omega⟩
-  refine ⟨fun b hb i hi => ?_, List.pairwise_append.mpr ⟨hL.apart, h2, fun b hb b' hb' => ?_⟩, fun b hb => ?_⟩
-  · rcases List.mem_append.mp hb with hb | hb
-    · exact free_own hF (.inl (area b hb _ (ProverAsm.Runtime.inRange_add hi)))
-    · exact h1 b hb i hi
-  · obtain ⟨-, hw, -, -, hp, -⟩ := h3 b' hb'
-    have hq := live_at hb' (ProverAsm.Runtime.inRange_add (a := b'.1) (show b'.2 - 1 < b'.2 by omega))
-    have hlt := b'.1.isLt
-    unfold NoWrap at hw
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat] at hq
-    have := (hL.place b hb).1
-    exact .inr (by omega)
-  · rcases List.mem_append.mp hb with hb | hb
-    · obtain ⟨p1, p2, p3⟩ := hL.place b hb
-      refine ⟨fun i hi => dT_some hD ?_, by unfold NoWrap; omega, fun h => ?_, by omega, p3, by omega⟩
-      · have := (area b hb _ (ProverAsm.Runtime.inRange_add hi)).2
-        omega
-      · rw [h] at p1
-        exact absurd p1 (by decide)
-    · exact h3 b hb
-
-/-- **`RtPre`**, with the blocks live. -/
-theorem StackAt.rtBlocks (hF : HostFacts G C) (hD : Data es) (hm : m.dmem = dT G C es) (hL : Blocks L)
-    (hs : StackAt m S lo R) : RtPre rtB S (withLive L) m := by
-  obtain ⟨h1, h2, -, h4, h5, h6⟩ := hs.rtPre hF hD hm
-  refine ⟨h1, h2, by rw [hm]; exact live_blocks hF hD hL, h4, ⟨h5.1, fun b hb => ?_, h5.2.2⟩, h6⟩
-  rcases List.mem_append.mp hb with hb | hb
-  · obtain ⟨p1, p2, -⟩ := hL.place b hb
-    refine got_free hF fun q hq => ?_
-    have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
-    omega
-  · exact h5.2.1 b hb
-
-/-- **`PoolReady`**, with the blocks live. -/
-theorem ready_blocks (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) (hL : Blocks L) :
-    PoolReady (withLive L) 2 pE wE cellW (scW C) (dT G C es) := by
-  have byte : ∀ i < 2, ∀ q, TlsByte (scW C) i q → (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) ∨
-      (0x10000390 ≤ q.toNat ∧ q.toNat < 0x10000428) := fun i hi q h => by
-    rcases h with h | h
-    · have h : InRange (scratchCell (tbE i) (C scratchDtpoffLabel)) scratchCellBytes q := h
-      rw [cell_eq hT] at h
-      exact local_block hT hi scratch_mem h
-    · obtain ⟨l, hl, -, h⟩ := word_local h
-      exact local_block hT hi hl h
-  refine ProverAsm.Runtime.PoolReady.of_agree_lines (pool_readyT hF hT hD) ⟨rfl, rfl⟩ (live_blocks hF hD hL)
-    (fun i hi q hq => dT_some hD ?_) (fun _ _ _ => rfl) (fun _ _ h => absurd h (Nat.lt_irrefl 0))
-    (fun b hb _ => List.mem_append_right _ hb) (fun _ _ h => .inl h) (fun b hb => ?_) fun _ _ => rfl
-  · have := byte i hi q (.inr hq)
-    omega
-  · rcases List.mem_append.mp hb with hb | hb
-    · refine .inr fun i hi q hq h => ?_
-      have h1 := byte i hi q hq
-      obtain ⟨p1, p2, -⟩ := hL.place b hb
-      have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp h
-      omega
-    · exact .inl hb
+/-- **The round constants**, in the memory with a call's data. -/
+theorem rc_at [End] {es : List Ent} (hF : HostFacts G C) (hD : Data es) : TranscriptTier.RcAt (dT G C es) := ((file_at hF hD).table _ rc_table).1
 
 end
 
-#guard_axioms ArgRegs.regionsRead
-#guard_axioms scratch_read
-#guard_axioms rodata_low
-#guard_axioms StackAt.rtBlocks
-#guard_axioms ready_blocks
-#guard_axioms jump_at
+#guard_axioms read_still
+#guard_axioms errno_read
+#guard_axioms scratchPre
+#guard_axioms scratch_off
 
 end ProverAsm.Witness.TwoState

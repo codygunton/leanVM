@@ -975,6 +975,13 @@ structure PoolLayout where
   p : BitVec 64
   wp : BitVec 64
   T : Nat
+  /-- Thread `i`'s block of the PROGRAM's thread-local storage, `(start, size)`: the executable's static TLS block,
+  which x86-64 (variant II) places directly below the thread pointer, so the block ENDS at the thread's block pointer
+  (`PoolLayout.tb`, `Thr.tb`, what its `__tls_get_addr` returns: with local-dynamic relaxed in the executable, the
+  thread pointer `%fs:0` itself). Every thread-local of the program is in it (`ThreadsAt`, `TlsIn`). The libraries'
+  static TLS blocks, farther below, and the TCB (glibc's `struct pthread`) at the thread pointer and above are the C
+  library's own bytes (`Call.own`), but for the thread's `errno` word and its `rseq` area, which have clauses of their
+  own (`errnoOff`, `rseqOff`). -/
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
   /-- Worker `i`'s thread record: the `Arc` block of its `std::thread::Thread` (`threadBytes`, `RtState.thr`), which
@@ -982,23 +989,45 @@ structure PoolLayout where
   worker (its start, each `park`), and its parker word (offset `threadParker`) at each sleep and wake. It is never
   freed: the pool is leaked and no worker ends, so the count stays positive (`PoolLive`). -/
   record : Nat → BitVec 64
-  /-- Each thread's thread pointer (`%fs`'s base: its TCB, glibc's `struct pthread`), which is not its block of
-  thread-local storage `tls`: the program reaches its thread-locals only through `__tls_get_addr`. It places the
-  thread's `rseq` area (`Rseq`). -/
-  tp : Nat → BitVec 64
-  /-- The distance from a thread's block of thread-local storage to its `errno` word (4 bytes, a thread-local of the
-  C library): what `__errno_location` adds to the thread's block (`ErrnoCalls`). -/
+  /-- The distance from a thread's block pointer (`PoolLayout.tb`) to its `errno` word (4 bytes, a thread-local of
+  the C library, in its static TLS block, below the program's): what `__errno_location` adds to the thread's block
+  pointer (`ErrnoCalls`). One value for the process, the same for every thread: it depends on the libraries loaded. -/
   errnoOff : BitVec 64
+  /-- The distance from a thread's block pointer to its `rseq` area (glibc's `__rseq_offset`, `Rseq`). One value for
+  the process. -/
+  rseqOff : BitVec 64
   /-- The statics and GOT slots that the pool's threads read or write while idle or starting: `syscall`'s and
   `__errno_location`'s GOT slots (233800, 233801), `pthread_setspecific`'s (233890), `ThreadId::new::COUNTER`
   (233875), std's `DTORS` (233886): `TCB-runtime.md`'s `threadSyms` and `startStatics`. -/
   statics : BitVec 64 → Prop
 
+omit [Host] in
+/-- **Thread `i`'s block pointer**: the end of its block of the program's thread-local storage (`PoolLayout.tls`), the
+thread pointer: what its `__tls_get_addr` returns (`Thr.tb`). -/
+def PoolLayout.tb (L : PoolLayout) (i : Nat) : BitVec 64 := (L.tls i).1 + BitVec.ofNat 64 (L.tls i).2
+
+omit [Host] in
+/-- **Thread `i`'s regions** in `L`: its block of the program's thread-local storage, its `errno` word, its `rseq`
+area (`Rseq`, 32 bytes), its stack and its thread record (`L.record i`, `threadBytes`; thread 0's, which no clause
+reads, is any place apart from the others). -/
+def PoolLayout.regions (L : PoolLayout) (i : Nat) : List (BitVec 64 × Nat) :=
+  [L.tls i, (L.tb i + L.errnoOff, 4), (L.tb i + L.rseqOff, 32), L.stack i, (L.record i, threadBytes)]
+
+omit [Host] in
+/-- **The threads' regions are apart**: for threads `i, j < L.T`, each region (`PoolLayout.regions`) does not wrap,
+and two different ones, of two threads or of two kinds, share no byte (they are compared by thread and by kind, so
+two equal regions are refused). This refuses a block that covers memory. -/
+def LayoutApart (L : PoolLayout) : Prop :=
+  (∀ i < L.T, ∀ r ∈ L.regions i, NoWrap r.1 r.2) ∧
+    ∀ i < L.T, ∀ j < L.T, ∀ a b : Nat, (i, a) ≠ (j, b) → ∀ r r' : BitVec 64 × Nat, (L.regions i)[a]? = some r →
+      (L.regions j)[b]? = some r' →
+      ∀ q, InRange r.1 r.2 q → ¬ InRange r'.1 r'.2 q
+
 /-- **The bytes an idle pool still touches** after a dispatch's end: the generation and `Pool::entry` (a late worker
 reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' entries of the array (handle,
 `Once`, parked), and of each WORKER (`0 < i`; thread 0, the caller, is none): its thread record (`L.record`: its
 `Arc`'s counts and its parker word, of a worker started or not), its own thread-locals, its `errno` word (a futex wait
-that fails writes it; it lies `L.errnoOff` from the thread's block, outside it) and its stack. Not the counter,
+that fails writes it; it lies `L.errnoOff` from the thread's block pointer, outside its block) and its stack. Not the counter,
 `exited`, the job's words or the panic slots: only a worker that joined touches those.
 
 The set is right only for the right `L`, fixed from the setup's real layout: `(L.tls i).2` reaches every
@@ -1008,7 +1037,7 @@ statics a late start writes (`startStatics`: `ThreadId`'s `COUNTER`, `key::enabl
 def IdleBytes (L : PoolLayout) (q : BitVec 64) : Prop :=
   InRange L.p 8 q ∨ InRange (L.p + BitVec.ofNat 64 poolEntry) 8 q ∨ InRange L.wp (workerBytes * L.T) q ∨
     (∃ i, 0 < i ∧ i < L.T ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
-      InRange ((L.tls i).1 + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q))
+      InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q))
 
 /-- **The next opening**: `Pool::entry` holds an open count again in memory (`movq $0`, 41518 at site 205, once it
 has left thread 0's buffer). -/
@@ -1016,22 +1045,22 @@ def Opens (L : PoolLayout) (S : Sys MachineState DataMem Ent G) : Prop :=
   ∃ v < entryClosed, WordAt S.mem (L.p + BitVec.ofNat 64 poolEntry) 8 v
 
 omit [Host] in
-/-- **A thread's `rseq` area**, for the thread pointer `tp`: the 32 bytes of glibc's `struct rseq` at `tp - 352`
-(glibc's `__rseq_offset` at the pin; measured on real runs: the kernel wrote 28 of them, at `fs_base - 352`). The
+/-- **Thread `i`'s `rseq` area**: the 32 bytes of glibc's `struct rseq` at `L.rseqOff` from its block pointer (glibc's
+`__rseq_offset`; measured on the recorded runs: the kernel wrote 28 of them, at `fs_base - 352`). The
 kernel writes them by itself at each reschedule of the thread, which the machine does not model
 (`TCB-runtime.md`, the rseq paragraph); no instruction of the program reads them (`scripts/rseq-scan.sh`). So they
 are no thread's own bytes here, even where thread 0's stack or thread-local range reaches them. -/
-def Rseq (tp q : BitVec 64) : Prop := InRange (tp - 352#64) 32 q
+def Rseq (L : PoolLayout) (i : Nat) (q : BitVec 64) : Prop := InRange (L.tb i + L.rseqOff) 32 q
 
 /-- **Thread 0's bytes**, holding the heap blocks `H`: its stack, its block of thread-local storage and its `errno`
 word, the program's image (`HostImage`: its code and data, `.bss` included), and the blocks of `H`; less its `rseq`
-area (`Rseq`, at its thread pointer `L.tp 0`), the idle pool's bytes (`IdleBytes`: the workers' entries,
+area (`Rseq L 0`), the idle pool's bytes (`IdleBytes`: the workers' entries,
 records, stacks and thread-locals, the generation and `Pool::entry`) and the statics the pool's threads write
 (`L.statics`). The other threads' bytes and the library's are not in it. -/
 def Mine (L : PoolLayout) (H : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
   (InRange (L.stack 0).1 (L.stack 0).2 q ∨ InRange (L.tls 0).1 (L.tls 0).2 q ∨
-      InRange ((L.tls 0).1 + L.errnoOff) 4 q ∨ HostImage q ∨ ∃ b ∈ H, InRange b.1 b.2 q) ∧
-    ¬ Rseq (L.tp 0) q ∧ ¬ IdleBytes L q ∧ ¬ L.statics q
+      InRange ((L.tb 0) + L.errnoOff) 4 q ∨ HostImage q ∨ ∃ b ∈ H, InRange b.1 b.2 q) ∧
+    ¬ Rseq L 0 q ∧ ¬ IdleBytes L q ∧ ¬ L.statics q
 
 omit [Host] in
 /-- **The held blocks after one call of the allocator `A`** at `pc`, from the caller's data `m` to the call's end `m'`
@@ -1102,17 +1131,21 @@ def OwnApart (Th : BitVec 64 → Prop) : Prop := ∀ g q, Th q → ¬ Call.own g
 
 omit [Host] in
 /-- **The threads' own bytes** in the layout `L`: for each of its `T` threads, its stack, its block of thread-local
-storage and its `errno` word, `L.errnoOff` from that block. `DrainEnds` asks `OwnApart` of exactly these, and ties
+storage and its `errno` word, `L.errnoOff` from its block pointer. `DrainEnds` asks `OwnApart` of exactly these, and ties
 each to the real threads (`ThreadsAt`, `LibModel`'s `ErrnoCalls`). -/
 def ThreadsOwn (L : PoolLayout) (q : BitVec 64) : Prop :=
   ∃ i < L.T, InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
-    InRange ((L.tls i).1 + L.errnoOff) 4 q
+    InRange ((L.tb i) + L.errnoOff) 4 q
 
 omit [Host] in
-/-- **Thread `i`'s bytes that its spawn may write** in the layout `L`: its stack, its block of thread-local storage
-and its thread record (`L.record`). -/
+/-- **Thread `i`'s bytes that its spawn may write** in the layout `L`: every byte of its regions
+(`PoolLayout.regions`): its block of the program's thread-local storage (the loader's image of `.tdata`, zeros after
+it), its `errno` word (libc's `.tbss`, which `pthread_create` zeroes in the creator's call: a thread's own, never the
+library's, `ThreadsOwn`), its `rseq` area (which `start_thread` initialises), its stack and its thread record. The
+libraries' other thread-locals and the TCB are the library's own bytes (`Call.own`), which the spawn may write
+anyway. -/
 def NewThr (L : PoolLayout) (i : Nat) (q : BitVec 64) : Prop :=
-  InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange (L.record i) threadBytes q
+  ∃ r ∈ L.regions i, InRange r.1 r.2 q
 
 omit [Host] in
 /-- **`pthread_create` in the thread model** (trusted, of the library that the program is linked with), the threads'
@@ -1120,8 +1153,9 @@ layout `L`: a spawn by the thread whose block is at `tb` changes only the creato
 (`pthread_create`'s frame, `rt.budget` bytes: `libWr`, as a library call), the handle's word (the 8 bytes at RDI),
 the creator's `errno` word (`L.errnoOff` from its block: a failed `mmap` of the stack sets it), the library's own bytes
 before or after it (the new thread's descriptor, glibc's `struct pthread`) and the new thread's bytes (`NewThr L i`:
-its stack, its TLS block, its start record, for the `i < L.T` whose block is the new thread's, `t.tb`; a failed spawn,
-`o = none`, has none), so no other thread's: a worker that runs keeps its stack while the next one is spawned; and no
+its regions, its TLS block, `errno` word, `rseq` area, stack and record, for the `i < L.T` whose block is the new
+thread's, `t.tb`; a failed spawn, `o = none`, has none), so no other thread's: a worker that runs keeps its stack while
+the next one is spawned; and no
 byte of data memory that the library does not own after it loses its mapping. The creator returns as from a library
 call (`LibCallAt`'s `RetOf`: at its return address, RSP 8 higher, the callee-saved registers kept, the direction flag
 clear), with EAX (RAX's low 32 bits) `0` exactly when a thread was made (`o = some t`). The new thread `t` is running
@@ -1134,30 +1168,40 @@ starts. `Spawn` constrained nowhere else could change any byte (the 29th read's 
 
 Not said here, and where it is: (1) the new thread's thread-locals, the loader's image of `.tdata` with zeros after
 it in its block: the machine has no FS base, the program reaching its thread-locals only through `__tls_get_addr`,
-which returns `t.tb` plus the offset (`TlsCalls`; `L.tp i`, the thread pointer, only places the `rseq` area), and the
+which returns `t.tb` plus the offset (`TlsCalls`), and the
 words a worker's start reads are `FreshTls` of `StartSafe`'s `StartMid` at the start's entry, a premise discharged
-at the pool's setup, with `StartTlsIn`; (2) that `NewThr L i` is no running thread's: `Step.spawn` gives the new
-thread a free number `j` and `ThreadsAt` puts it at `L.tls j` in every reached state, so `i = j` and no running
-thread is `j`'s when `L`'s blocks are apart, and `L`'s stacks, blocks and records apart from each other, which no
-premise states yet: a premise of the pool's setup. -/
+at the pool's setup, in the block by `TlsIn`; (2) that `NewThr L i` is no running thread's: `Step.spawn` gives the new
+thread a free number `j` and `ThreadsAt` puts it at `L.tb j` in every reached state, so `i = j` and no running
+thread is `j`'s, the threads' regions, records among them, being apart (`ThreadsAt`'s `LayoutApart`). -/
 def SpawnOk (rt : Runtime) (L : PoolLayout) : Prop :=
   ∀ tb g st g' st' o, Spawn tb g st g' st' o →
     RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦
         libWr rt (fun m q ↦ InRange (reg m .rdi) 8 q ∨ InRange (tb + L.errnoOff) 4 q) m q ∨
-        Call.own g q ∨ Call.own g' q ∨ ∃ t, o = some t ∧ ∃ i < L.T, t.tb = (L.tls i).1 ∧ NewThr L i q) ∧
+        Call.own g q ∨ Call.own g' q ∨ ∃ t, o = some t ∧ ∃ i < L.T, t.tb = (L.tb i) ∧ NewThr L i q) ∧
       SavedOff (Call.own g') m m' ∧ m'.df = false ∧ ((reg m' .rax).setWidth 32 = 0#32 ↔ o.isSome)) st.data st' ∧
-    ∀ t, o = some t → ∃ i < L.T, t.tb = (L.tls i).1 ∧ t.mode = .run ∧
+    ∀ t, o = some t → ∃ i < L.T, t.tb = (L.tb i) ∧ t.mode = .run ∧
       t.st.pc = Int64.ofBitVec (reg st.data .rdx) ∧ reg t.st.data .rdi = reg st.data .rcx ∧ t.st.data.df = false ∧
       (rspOf t.st.data).toNat % 16 = 8 ∧ InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
+omit [Host] in
+/-- **Every thread-local of the program is in each thread's block**: for every label of the program whose name ends
+in `@DTPOFF` (all of them: the program's own inventory of its thread-locals, at their offsets from the block
+pointer), the bytes from its place up to the block pointer lie in `L.tls i`. So the block holds each thread-local
+whole, whatever its width. -/
+def TlsIn [Kraken.Labels] (L : PoolLayout) : Prop :=
+  ∀ i < L.T, ∀ (l : Label) (a : Int64), l.endsWith "@DTPOFF" = true → Kraken.Labels.label? l = some a →
+    ∀ q, InRange (L.tb i + a.toBitVec) (0#64 - a.toBitVec).toNat q → InRange (L.tls i).1 (L.tls i).2 q
+
 /-- **The layout is the threads'**: in every state reachable from `S0`, thread `i` is one of `L`'s `T` threads and
-its block of thread-local storage is at `L`'s (`Thr.tb`, which its `__tls_get_addr` returns); and each thread of
-`S0` stands in its stack (RSP and the return address inside `L.stack i`). -/
+its block pointer is `L`'s (`Thr.tb`, which its `__tls_get_addr` returns, the end of `L.tls i`); each thread of `S0`
+stands in its stack (RSP and the return address inside `L.stack i`); the threads' regions are apart
+(`LayoutApart`); and every thread-local of the program is in each thread's block (`TlsIn`). -/
 def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
-  (∀ S, Reach (arch lib Call Spawn) S0 S → ∀ i t, S.thr i = some t → i < L.T ∧ t.tb = (L.tls i).1) ∧
-    ∀ i t, S0.thr i = some t → InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
-      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
+  (∀ S, Reach (arch lib Call Spawn) S0 S → ∀ i t, S.thr i = some t → i < L.T ∧ t.tb = L.tb i) ∧
+    (∀ i t, S0.thr i = some t → InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
+      InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)) ∧
+    LayoutApart L ∧ TlsIn L
 
 omit [Host] in
 /-- **The ends of the process**: a named abort (`AbortStop`, C `abort` among them from any place), or the C library ending the process (`FatalStop lib`:
@@ -1214,8 +1258,9 @@ word is where its `__errno_location` says, the library's calls meeting their con
 /- The use parameters, which the end theorem fixes (30th read; `Threads/HANDOFF.md`, "Use parameters"):
    - `S0`: the site's state, with `ThreadsAt` discharged from the setup, not assumed at the top;
    - `L.p`: the pool's address, `reg m .rdi` at the site's call of `drain` (`POOL`);
-   - `L.stack`, `L.tls`: the real sizes (the real stacks, the program's `PT_TLS` segment);
-   - `L.statics`: lane B's rows 11 to 13 (20th read); `L.tp`, `L.record`: the real ones;
+   - `L.stack`, `L.tls`: the real sizes (the program's `PT_TLS` segment; a worker's usable stack, below its static
+     TLS and TCB, which glibc puts at the top of the worker's stack mapping);
+   - `L.statics`: lane B's rows 11 to 13 (20th read); `L.errnoOff`, `L.rseqOff`, `L.record`: the real ones;
    - `out`: the site's `DrainOutAt`, from the call's return address;
    - `I`: the site's `QuietWait` invariant (26th read); `Post`: the job's own;
    - `H`: the caller's held list, from the job's `Post` (the runtime's live blocks, LibraryView);

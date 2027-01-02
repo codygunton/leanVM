@@ -116,7 +116,7 @@ theorem cold_at (hF : HostFacts G C) : ColdAt proveImageAll (wrt 1712) σ0 tbP (
       rw [cold_none (by omega) fun hx ↦ by have := low p hx; omega]
       rfl }
   · obtain ⟨e1, -, h2⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hb : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+    have hb : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
       rw [e1, ← BitVec.ofNat_add, BitVec.toNat_ofNat]
       omega
     have := low _ hx

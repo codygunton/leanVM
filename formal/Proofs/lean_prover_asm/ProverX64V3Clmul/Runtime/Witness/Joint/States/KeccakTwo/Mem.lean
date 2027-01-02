@@ -288,9 +288,9 @@ theorem rc_apart : (∀ s ∈ busyStatics, s.1 ≠ ProverAsm.Statement.Keccak.rc
 
 /-- **Where the bytes of a dispatch are.** -/
 theorem shared_kinds (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {q : BitVec 64} (h : (dispK C).Shared (scW C).lines (dT G C es) q) :
-    Busy q ∨ q = itT ∨ q.toNat < 648 ∨ ∃ l ∈ readLabels, Win l q := by
+    Busy q ∨ q = itT ∨ q.toNat < 4744 ∨ ∃ l ∈ readLabels, Win l q := by
   obtain ⟨m1, m2, m3⟩ := dispatch_mem
-  have ro : ∀ {q}, ThreadRo q → q.toNat < 648 ∨ ∃ l ∈ readLabels, Win l q := fun h ↦ (ro_at hF h).imp id fun ⟨l, hl, h⟩ ↦ ⟨l, List.mem_append_left _ hl, h⟩
+  have ro : ∀ {q}, ThreadRo q → q.toNat < 4744 ∨ ∃ l ∈ readLabels, Win l q := fun h ↦ (ro_at hF h).imp id fun ⟨l, hl, h⟩ ↦ ⟨l, List.mem_append_left _ hl, h⟩
   have it : ∀ {q}, InRange (dispK C).it 1 q → q = itT := fun h ↦ by
     rw [ProverX64V3Clmul.Mle.FillTab.mleDisp_it] at h
     exact byte_one h

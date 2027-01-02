@@ -35,12 +35,12 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
     {kl : Nat} (hkl : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code kl)
     (hgn : ∀ l ∈ threadSyms ++ startRtSyms, NoWrap (gotAddr l) 8)
     {s : MachineState} {m : Nat} (hmM : m ≤ M)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s m)
-    (hat : HAt kl (sp - 376#64) p 251 s) (f : LhF rt sp (L.tls i).1 tp p wp num s.data.dmem)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s m)
+    (hat : HAt kl (sp - 376#64) p 251 s) (f : LhF rt sp (L.tb i) tp p wp num s.data.dmem)
     (hslot : WordAt s.data.dmem (sp - 376#64 + BitVec.ofNat 64 24) 8 0) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
-      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
+      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
@@ -126,7 +126,7 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hox : o n ≤ x0) (hx0 : x0 + 3 < 2 ^ 63)
     {ki ko kc : Nat} (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
@@ -186,7 +186,7 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
         · exact hs (hfl.1 q (in_sub h (by decide) (by decide)))
         · exact hr h, hmem3 q]
   -- a thread-local word of the start, from `s1` to `s5`
-  have hT : ∀ {l : Label} {k : Nat}, (l, k) ∈ startTlsWords → ∀ q, InRange (blockOf (L.tls i).1 (addrOf l)) k q →
+  have hT : ∀ {l : Label} {k : Nat}, (l, k) ∈ startTlsWords → ∀ q, InRange (blockOf (L.tb i) (addrOf l)) k q →
       s5.data.dmem.get? q = s1.data.dmem.get? q := fun hw q hq ↦
     have hin := tls_in htls hw q hq
     (carry q (hap q (ko_tls hin).2) (rec_tls hwa hw q hq)).trans
