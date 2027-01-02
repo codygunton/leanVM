@@ -71,6 +71,38 @@ theorem apart_sub_left {a b : BitVec 64} {n k o j : Nat} (h : Apart b k a n) (hj
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {F n ke : Nat} {s0 st : MachineState} {R : MachineState → Prop}
 
+/-- **A part of a region** in the place of the region, before read-only data. The list `ts` is a variable here: for the function's own tables the kernel would evaluate them. -/
+theorem regions_sub {ρ : RtState} {m : MachineData} {s : Nat} {v : BitVec 64} {b : BitVec 64 × Nat} {l ts : List (BitVec 64 × Nat)} {o k w : Nat} (h : RegionsRo ρ m s ((v, w) :: b :: l) ts) (hk : o + k ≤ b.2)
+    (hw : b.1.toNat + b.2 < 2 ^ 64) : RegionsRo ρ m s ([(v, w), (off b.1 o, k)] ++ l) ts := by
+  obtain ⟨⟨hrg, hp⟩, htb, hta⟩ := h
+  have hfb := hrg b (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hpc1 := List.pairwise_cons.mp hp
+  have hpc2 := List.pairwise_cons.mp hpc1.2
+  have efo : (off b.1 o).toNat = b.1.toNat + o := toNat_add_ofNat _ _ (by omega)
+  have hmem : ∀ r ∈ l, r ∈ (v, w) :: b :: l := fun r hr ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
+  have hfin : ∀ i < k, InRange b.1 b.2 (off b.1 o + BitVec.ofNat 64 i) := fun i hi ↦ by
+    rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact inRange_lt' (by omega)
+  refine ⟨⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ apart_sub_left (hpc2.1 r hr) hk hw, hpc2.2⟩⟩⟩, htb, fun t ht r hr ↦ ?_⟩
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact hrg _ List.mem_cons_self
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · refine ⟨⟨by unfold NoWrap; simp only; omega, apart_sub_left hfb.1.2 hk hw⟩, fun i hi ↦ ?_, fun l hl i hi hin ↦ ?_⟩
+        · have := hfb.2.1 (o + i) (by simp only at hi; omega)
+          simp only
+          rwa [off_off']
+        · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
+          exact hfb.2.2 l hl i hi (e ▸ hfin j hj)
+      · exact hrg r (hmem r hr)
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact apart_sub (hpc1.1 b List.mem_cons_self) hk hw
+    · exact hpc1.1 r (List.mem_cons_of_mem _ hr)
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact hta t ht _ List.mem_cons_self
+    · rcases List.mem_cons.mp hr with rfl | hr
+      · exact apart_sub (hta t ht b (List.mem_cons_of_mem _ List.mem_cons_self)) hk hw
+      · exact hta t ht r (hmem r hr)
+
 /-- **`extend_table`**, called from the body: the `Vec` at `v` with the elements `out`; the factors `fs` at the offset `o` of the held block `b`. -/
 theorem extend_step {v p : BitVec 64} {L : List (Nat × Nat)} {out : List E} {fs : List Factor} {b : BitVec 64 × Nat} {o : Nat} (H : Home rt S σ T pool wp tb cell sc blocks ps m0)
     (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hx : ExtendSpec ke rt Sr) (Ro : RoAt S σ T pool wp tb cell sc blocks ps m0 (tableRegions ProverX64V3Clmul.Whir.ExtendTable.tables))
@@ -125,12 +157,7 @@ theorem extend_step {v p : BitVec 64} {L : List (Nat × Nat)} {out : List E} {fs
     · simp only
       rw [NativeProver.Transcript.length_toBytes]
       decide
-  obtain ⟨⟨hrg, hpw'⟩, htb, hta⟩ := hL.regionsRo H h (by omega) (by omega) hSr (fun r hr h0 ↦ absurd h0 (hz r hr)) hpw Ro ht fun r hr h0 ↦ absurd h0 (hz r hr)
-  have hmem : ∀ r ∈ (v, 24) :: vecBlock st.data.dmem v 24, r ∈ (v, 24) :: b :: vecBlock st.data.dmem v 24 := fun r hr ↦
-    (List.mem_cons.mp hr).elim (fun e ↦ e ▸ List.mem_cons_self) fun hr ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
-  have hfb := hrg b (List.mem_cons_of_mem _ List.mem_cons_self)
-  have hpc1 := List.pairwise_cons.mp hpw'
-  have hpc2 := List.pairwise_cons.mp hpc1.2
+  have hReg := hL.regionsRo H h (by omega) (by omega) hSr (fun r hr h0 ↦ absurd h0 (hz r hr)) hpw Ro ht fun r hr h0 ↦ absurd h0 (hz r hr)
   have efo : (off b.1 o).toNat = b.1.toNat + o := toNat_add_ofNat _ _ (by omega)
   have hfin : ∀ i < 32 * fs.length, InRange b.1 b.2 (off b.1 o + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -146,27 +173,7 @@ theorem extend_step {v p : BitVec 64} {L : List (Nat × Nat)} {out : List E} {fs
     · exact fun i hi ↦ mapped_in (own_live h hb).1 (hfin i hi)
     · unfold ProverX64V3Clmul.Whir.ExtendTable.Args.regions
       rw [hbk]
-      refine ⟨⟨fun r hr ↦ ?_, ?_⟩, htb, fun t ht r hr ↦ ?_⟩
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · exact hrg _ List.mem_cons_self
-        · rcases List.mem_cons.mp hr with rfl | hr
-          · refine ⟨⟨by unfold NoWrap; simp only; omega, apart_sub_left hfb.1.2 hk hblt⟩, fun i hi ↦ ?_, fun l hl i hi hin ↦ ?_⟩
-            · have := hfb.2.1 (o + i) (by simp only at hi; omega)
-              simp only
-              rwa [off_off']
-            · obtain ⟨j, hj, e⟩ := ProverAsm.Commit.X64.InRange.exists hin
-              exact hfb.2.2 l hl i hi (e ▸ hfin j hj)
-          · exact hrg r (hmem r (List.mem_cons_of_mem _ hr))
-      · refine List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, hpc2.2⟩⟩
-        · rcases List.mem_cons.mp hr with rfl | hr
-          · exact apart_sub (hpc1.1 b List.mem_cons_self) hk hblt
-          · exact hpc1.1 r (List.mem_cons_of_mem _ hr)
-        · exact apart_sub_left (hpc2.1 r hr) hk hblt
-      · rcases List.mem_cons.mp hr with rfl | hr
-        · exact hta t ht _ List.mem_cons_self
-        · rcases List.mem_cons.mp hr with rfl | hr
-          · exact apart_sub (hta t ht b (List.mem_cons_of_mem _ List.mem_cons_self)) hk hblt
-          · exact hta t ht r (hmem r (List.mem_cons_of_mem _ hr))
+      exact regions_sub hReg hk hblt
   refine call_step ((hx σ' _).orAbort (allocEnds_ok _ _ _)) hpc hP hr (fun st' hpc' hsp hQ hr' ↦ ?_) stop
   obtain ⟨σ'', h', hR, hno, ⟨g0, g1, g2, g3⟩, g4, g5, g6, g7, hsw, hmv, hdf⟩ := hQ
   simp only [hbk] at hR hsw hmv
