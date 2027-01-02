@@ -610,7 +610,7 @@ theorem can_step_buf2 (hsys : lib (Kraken.label! "syscall"))
         .execD ht hr hwk (fun a v e => (by rw [hwt] at e; cases e)) hb (hdir.2 hFl) hm rfl⟩
     · obtain ⟨g', ⟨l, es⟩, hm, hmono⟩ := moves S.lib _ hg hv hag
       exact ⟨t, ht, fun a e => (by rw [hr] at e; cases e), _,
-        .exec ht hr hwk hwt trivial (fun h ↦ hFl (hdir.1 h)) hm fun _ _ _ _ ⟨_, x, _, ho, hno⟩ ↦
+        .exec ht hr hwk hwt trivial (fun h ↦ hFl (hdir.1 h)) hm fun _ _ _ _ ⟨x, _, ho, hno⟩ ↦
           hno (hmono x.1 ho)⟩
   · intro hLg'
     cases h' with
