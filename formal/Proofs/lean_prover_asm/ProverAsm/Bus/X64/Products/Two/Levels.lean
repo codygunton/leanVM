@@ -141,8 +141,8 @@ theorem one_tree (H : Home') (hp : Placed productsCode k) (Ro : RoAt S σ T pool
       (by rw [List.length_append, List.length_replicate]; exact v1)), v1, v2, v3, v4⟩
     have K2 : ∀ o w V' xs', Made m0 o w V' xs' st.data → (∀ x ∈ V'.block 24, x ∈ l2) → ((List.range 13).all fun i ↦ clear (treeL t.val) (o + 8 * i) 8 && Nat.ble (o + 8 * i + 8) 3072) = true → Made m0 o w V' xs' st2.data :=
       fun o w V' xs' h6 h7 h8 ↦ h6.keep P2.frame h8 P2.own fun x hx ↦ nl x (h7 x hx)
-  · exact cont st2 σ1 V xs _ (join P P2 hh1 hL) y M2 T2 U2 K2 P2.frame h5 hs2 (.inl ⟨h, rfl, hpc2, h1, h2', h3, h4⟩)
-  · exact cont st2 σ1 V xs _ (join P P2 hh1 hL) y M2 T2 U2 K2 P2.frame (fun h0 ↦ by omega) hs2 (.inr ⟨h, rfl, hpc2, hr, h1, h2', h3, h4⟩)
+  · exact cont st2 σ1 V xs _ (Path.join P P2 hh1 hL) y M2 T2 U2 K2 P2.frame h5 hs2 (.inl ⟨h, rfl, hpc2, h1, h2', h3, h4⟩)
+  · exact cont st2 σ1 V xs _ (Path.join P P2 hh1 hL) y M2 T2 U2 K2 P2.frame (fun h0 ↦ by omega) hs2 (.inr ⟨h, rfl, hpc2, hr, h1, h2', h3, h4⟩)
 
 /-- The ranges that the code from 2039 to 2332 writes. -/
 def levelsL : List (Nat × Nat) := [(128, 136), (488, 512), (2584, 2592), (1472, 1496), (160, 168), (224, 232), (1216, 1240), (672, 984), (2288, 2296), (1808, 2120)]

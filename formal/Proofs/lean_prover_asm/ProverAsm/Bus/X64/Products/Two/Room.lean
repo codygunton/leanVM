@@ -105,7 +105,7 @@ theorem room (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt Sr) 
     have h2 := congrArg BitVec.toNat (zs.symm.trans h1)
     rw [ofNat_word (by omega)] at h2
     have h3 : 24 * r = 0 := h2
-    exact cont st1 σ' ⟨8, 0⟩ (pc rfl rfl G.conds.1 (G.stop _ rfl)) (join P P1 P.sub hL) P1.own P1.frame (mk w1.1 w1.2.1 w1.2.2.1 (by decide) (by decide) (by decide)) (by show r ≤ 0; omega) hs1
+    exact cont st1 σ' ⟨8, 0⟩ (pc rfl rfl G.conds.1 (G.stop _ rfl)) (Path.join P P1 P.sub hL) P1.own P1.frame (mk w1.1 w1.2.1 w1.2.2.1 (by decide) (by decide) (by decide)) (by show r ≤ 0; omega) hs1
   refine P0.want H (psIn g m0) hp (c := (0, 0)) room_ok.1 room_stay.1 hrs (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact got_seen H P.kept hsy) (List.pairwise_singleton _ _) hpc (fun p hp' ↦ ?_) (fun w hw' ↦ ?_)
     (fun p hp' ↦ by rw [List.mem_singleton.mp hp']; exact bg) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (.inl (List.all_eq_true.mpr fun w hw ↦ hwr w (List.mem_append_left _ hw)))
     (fun w hw p hp' ↦ by rw [List.isEmpty_iff.mp (hwr w (List.mem_append_left _ hw))] at hp'; cases hp') hs
@@ -135,7 +135,7 @@ theorem room (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt Sr) 
   have some : ∀ (b : Bool) (st3 : MachineState), Got rt S σ T pool wp tb cell sc (taken g) (g.regions m0) m0 σ2 lines (l1 ++ pv.block 1 ++ ((reg st2.data .rax, 24 * r) :: l2)) atGiven (ghosts m0 vs2) k st2.data (roomW [] b (.var 21) (.var 23)) st3 →
       Path' roomL (l1 ++ l2) st.data lines (depth m0) l1 ((reg st2.data .rax, 24 * r) :: l2) σ2 pv sp bytes st3.data → Reaches s0 st3 → Eventually (step1 Host.exe) R st3 := fun b st3 G P3 hs3 ↦ by
     obtain ⟨-, f3, -, -, w3, -⟩ := G.live rfl
-    exact cont st3 σ2 V (pc rfl rfl G.conds.1 (G.stop _ rfl)) (by rw [vb]; exact join P P3 P.sub hL) P3.own P3.frame (mk (word_nat (show r < 2 ^ 64 by omega) w3.1) w3.2.1 w3.2.2.1 (show r < _ by omega) hx (hal 3 (by decide) (by omega))) le_rfl hs3
+    exact cont st3 σ2 V (pc rfl rfl G.conds.1 (G.stop _ rfl)) (by rw [vb]; exact Path.join P P3 P.sub hL) P3.own P3.frame (mk (word_nat (show r < 2 ^ 64 by omega) w3.1) w3.2.1 w3.2.2.1 (show r < _ by omega) hx (hal 3 (by decide) (by omega))) le_rfl hs3
   refine P2.want H (psIn g m0) hp (c := (0, 0)) room_ok.2.1 room_stay.2.1 hrs2 (fun _ h ↦ by cases h) .nil (ha.pc.trans hst.2) (fun p hp' ↦ ?_) (fun w hw' ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
     (.inl (List.all_eq_true.mpr fun w hw ↦ hwr w (List.mem_append_right _ hw))) (fun w hw p hp' ↦ by rw [List.isEmpty_iff.mp (hwr w (List.mem_append_right _ hw))] at hp'; cases hp') ha.reach
     ⟨fun st3 G3 _ _ ↦ ?_, fun st3 G3 hs3 hlv ↦ some true st3 G3 (hlv rfl).1 hs3, fun st3 G3 hs3 hlv ↦ some false st3 G3 (hlv rfl).1 hs3, trivial⟩

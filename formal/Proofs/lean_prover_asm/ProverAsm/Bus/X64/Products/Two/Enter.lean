@@ -250,7 +250,7 @@ public theorem enter {rt : Runtime} {S Sr : Nat} {σ : RtState} {T : Nat} {pool 
     ((r2.1.trans (r1 .rbx (.head _))).trans hpl.2) (by omega) r2.2.1 (f12.word (by decide) (by decide) hpc2.1) (f12.word (by decide) (by decide) hpp.1) (G2.stop _ rfl) hs2 (R := fun st ↦ _ ∨ ProductsRefused k _ st) (fun _ h ↦ .inr h)
     fun st3 σ3 V xs hpc3 Q3 y M3 trees3 r14 a488 a496 a504 a2584 a2288 a128 hs3 ↦ ?_
   have P1h := P1.less (hold' := hold) fun b hb ↦ (List.mem_append.mp hb).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _)
-  have Q13 := join P1h Q3 (fun _ h ↦ h) enterL_ok.2.2.2.2
+  have Q13 := Path.join P1h Q3 (fun _ h ↦ h) enterL_ok.2.2.2.2
   have fx3 := w.fixed.keep Q13.frame (by decide) Q13.own fun x hx ↦ List.mem_append_left _ hx
   have en3 := w.ends.keep Q13.frame (by decide)
   have E3 : ∀ t, Pre g m0 B t st3.data := fun t ↦ match t with
@@ -263,7 +263,7 @@ public theorem enter {rt : Runtime} {S Sr : Nat} {σ : RtState} {T : Nat} {pool 
   -- the room for the challenges
   refine room H hp hmal hSr hop (n := n) (r := g.D - n) (by omega) hD56 (by omega) Q4 enterL_ok.2.2.1 r14' (f4.word (by decide) (by decide) a2288) (f4.word (by decide) (by decide) en3.rounds) (f4.word (by decide) (by decide) fx3.depth) hpc4 hs4
     (fun _ h ↦ .inr h) fun st5 σ5 RB hpc5 Q5 o5 f5 hR hRc hs5 ↦ ?_
-  have PF := join P1h Q5 (fun _ h ↦ h) enterL_ok.2.2.2.2
+  have PF := Path.join P1h Q5 (fun _ h ↦ h) enterL_ok.2.2.2.2
   have fx := w.fixed.keep PF.frame (by decide) PF.own fun x hx ↦ List.mem_append_left _ hx
   have en := w.ends.keep PF.frame (by decide)
   have kw : ∀ {o v : Nat}, clear runsL o 8 = true → clear roomL o 8 = true → o + 8 ≤ 3072 → FW m0 st3.data o v → FW m0 st5.data o v := fun c1 c2 ho h ↦ f5.word c2 ho (f4.word c1 ho h)

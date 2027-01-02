@@ -15,10 +15,9 @@ import ProverAsm.Heavy
 /-!
 # The next message's weights: values and lanes
 
-- `lowS_eval`, `fromS_eval`, `highS_eval`, `bytesS_eval`: the numbers and addresses that the code computes, as numbers.
+- `lowS_eval`, `fromS_eval`, `bytesS_eval`: the numbers and addresses that the code computes, as numbers.
 - `es_part`: some elements of a list in memory. `limb_word`: a limb of an element, as the word of a template.
-- `x8_of_writes`: the 192 bytes that a turn of the copy writes are eight elements with their lanes in columns. `x8_keep`: such bytes across a step.
-- `InRound.more_perm`: the other blocks of a round in another order.
+- `x8_of_words`: 24 words that are eight elements with their lanes in columns. `x8_keep`: such bytes across a step.
 -/
 
 namespace ProverAsm.Bus.X64.Products.Round
@@ -26,6 +25,7 @@ namespace ProverAsm.Bus.X64.Products.Round
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Callees ProverAsm.Model.Bus.Stages ProverAsm.Bus.X64.Stages
 open NativeRustcX64.Sym.Lin (add_apply mul_apply or_apply)
+open ProverAsm.Bus.X64.Products.Split (minS halfS lowS eightsS bytesS joinS)
 open ProverAsm.Bus.X64.Products.RowText ProverAsm.Bus.X64.Products.Kit ProverAsm.Bus.X64.Products.Frame
 open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
 
@@ -63,7 +63,7 @@ theorem shr_apply (x : BitVec 64) {k : Nat} (hk : k < 64) : BinOp.apply .shr .W6
   simp only [BitVec.setWidth_eq]
   rfl
 
-variable [Kraken.Labels] {env : Env} {r n b : Nat}
+variable [Kraken.Labels] {env : Env} {r n b : Nat} {l : Sym}
 
 theorem leftS_eval (h20 : env.vars 20 = BitVec.ofNat 64 r) (h21 : env.vars 21 = BitVec.ofNat 64 (n + (r + 2))) : Weights.leftS.eval env = BitVec.ofNat 64 n := by
   show BinOp.apply .sub .W64 (env.vars 21) (BinOp.apply .add .W64 (BitVec.ofNat 64 2) (env.vars 20)) = _
@@ -72,8 +72,8 @@ theorem leftS_eval (h20 : env.vars 20 = BitVec.ofNat 64 r) (h21 : env.vars 21 = 
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-theorem minS_eval (h : Weights.leftS.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) : Weights.minS.eval env = BitVec.ofNat 64 (min n 3) := by
-  show (if CmpOp.ult.apply .W64 (Weights.leftS.eval env) (BitVec.ofNat 64 3) then Weights.leftS.eval env else BitVec.ofNat 64 3) = _
+theorem minS_eval (h : l.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) : (minS l).eval env = BitVec.ofNat 64 (min n 3) := by
+  show (if CmpOp.ult.apply .W64 (l.eval env) (BitVec.ofNat 64 3) then l.eval env else BitVec.ofNat 64 3) = _
   rw [h]
   cases e : CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 3) with
   | true =>
@@ -83,19 +83,18 @@ theorem minS_eval (h : Weights.leftS.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^
     have := of_decide_eq_false (cmp_ult (by omega) (by decide) e).symm
     rw [ite_eq_right (by decide), Nat.min_eq_right (by omega)]
 
-theorem halfS_eval (h : Weights.leftS.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) : Weights.halfS.eval env = BitVec.ofNat 64 ((n + 1) / 2) := by
-  show BinOp.apply .sub .W64 (Weights.leftS.eval env) (BinOp.apply .shr .W64 (Weights.leftS.eval env) (BitVec.ofNat 64 1)) = _
+theorem halfS_eval (h : l.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) : (halfS l).eval env = BitVec.ofNat 64 ((n + 1) / 2) := by
+  show BinOp.apply .sub .W64 (l.eval env) (BinOp.apply .shr .W64 (l.eval env) (BitVec.ofNat 64 1)) = _
   rw [h, sub_apply, shr_apply _ (by decide)]
   refine ofNat_of_toNat ?_
   rw [BitVec.toNat_sub, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   omega
 
 /-- **The number of the low coordinates**, as the code computes it. -/
-theorem lowS_eval (h20 : env.vars 20 = BitVec.ofNat 64 r) (h21 : env.vars 21 = BitVec.ofNat 64 (n + (r + 2))) (hn : n + (r + 2) < 2 ^ 63) : Weights.lowS.eval env = BitVec.ofNat 64 (lowOf n) := by
-  have h := leftS_eval h20 h21
+theorem lowS_eval (h : l.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 63) : (lowS l).eval env = BitVec.ofNat 64 (lowOf n) := by
   have h1 := minS_eval h (by omega)
   have h2 := halfS_eval h (by omega)
-  show (if CmpOp.ult.apply .W64 (Weights.minS.eval env) (Weights.halfS.eval env) || CmpOp.eq.apply .W64 (Weights.minS.eval env) (Weights.halfS.eval env) then Weights.halfS.eval env else Weights.minS.eval env) = _
+  show (if CmpOp.ult.apply .W64 ((minS l).eval env) ((halfS l).eval env) || CmpOp.eq.apply .W64 ((minS l).eval env) ((halfS l).eval env) then (halfS l).eval env else (minS l).eval env) = _
   rw [h1, h2]
   unfold lowOf
   cases e1 : CmpOp.ult.apply .W64 (BitVec.ofNat 64 (min n 3)) (BitVec.ofNat 64 ((n + 1) / 2)) with
@@ -120,30 +119,22 @@ theorem fromS_eval (h20 : env.vars 20 = BitVec.ofNat 64 r) : Weights.fromS.eval 
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-/-- **The address of the first high coordinate.** -/
-theorem highS_eval (h22 : env.vars 22 = BitVec.ofNat 64 b) : Weights.highS.eval env = off (env.vars 20) (24 * b) := by
-  show BinOp.apply .add .W64 (env.vars 20) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (env.vars 22) (BinOp.apply .mul .W64 (env.vars 22) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
-  rw [h22]
-  simp only [add_apply, mul_apply, ← BitVec.ofNat_add, ← BitVec.ofNat_mul]
-  rw [show (b + b * 2) * 8 = 24 * b by omega]
-
-theorem eightsS_eval (h25 : env.vars 25 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : Weights.eightsS.eval env = BitVec.ofNat 64 (n / 8) := by
-  show BinOp.apply .shr .W64 (env.vars 25) (BitVec.ofNat 64 3) = _
-  rw [h25, shr_apply _ (by decide)]
+theorem eightsS_eval (h22 : env.vars 22 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : eightsS.eval env = BitVec.ofNat 64 (n / 8) := by
+  show BinOp.apply .shr .W64 (env.vars 22) (BitVec.ofNat 64 3) = _
+  rw [h22, shr_apply _ (by decide)]
   refine ofNat_of_toNat ?_
   rw [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   omega
 
 /-- **The bytes of the block for the factors eight at a time.** -/
-theorem bytesS_eval (h25 : env.vars 25 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : Weights.bytesS.eval env = BitVec.ofNat 64 (192 * (n / 8)) := by
-  show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (Weights.eightsS.eval env) (BitVec.ofNat 64 6))
-    (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (Weights.eightsS.eval env) (BitVec.ofNat 64 6)) (BitVec.ofNat 64 2)) = _
-  rw [eightsS_eval h25 hn, shl_apply _ (by decide), add_apply, mul_apply]
+theorem bytesS_eval (h22 : env.vars 22 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : bytesS.eval env = BitVec.ofNat 64 (192 * (n / 8)) := by
+  show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (eightsS.eval env) (BitVec.ofNat 64 6)) (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (eightsS.eval env) (BitVec.ofNat 64 6)) (BitVec.ofNat 64 2)) = _
+  rw [eightsS_eval h22 hn, shl_apply _ (by decide), add_apply, mul_apply]
   refine ofNat_of_toNat ?_
   rw [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-theorem joinS_eval (v : Sym) : (Weights.joinS v).eval env = v.eval env := by
+theorem joinS_eval (v : Sym) : (joinS v).eval env = v.eval env := by
   show BinOp.apply .or .W64 (UnOp.apply .trunc .W32 (v.eval env)) (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 (v.eval env) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 32)) = _
   rw [or_apply, shr_apply _ (by decide), shl_apply _ (by decide)]
   exact ProverAsm.Bus.X64.LayoutOf.Tail.Pairs.dw_or (v.eval env)
@@ -186,20 +177,15 @@ theorem es_one (h : EsAt d a xs) {i : Nat} (hi : i < xs.length) : EsAt d (off a 
 theorem limb_word {x : E} (h : EsAt d a [x]) (k : Fin 3) : ByteWord d (off a (8 * k.val)) 8 (limbWord x k) :=
   .of (ProverAsm.Bus.X64.LayoutTables.Pair.wordAt_of_usizeAt (ProverAsm.Bus.X64.LayoutTables.esAt_limb h k)) rfl
 
-/-- **The bytes that a turn of the copy writes**: eight elements, their lanes in columns. -/
-theorem x8_of_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {q : BitVec 64} (hb : env.regions[2]? = some (q, 192)) {v : Nat → E}
-    (hv : ∀ i < 8, ∀ k : Fin 3, env.vars (30 + (3 * i + k.val)) = limbWord (v i) k)
-    (hw : ∀ h < 2, ∀ (k : Fin 3) (j : Fin 4) (t : Nat), t < 8 → findWrite 2 (96 * h + (32 * k.val + 8 * j.val + t)) S.mem = some (Weights.joinS (.var (30 + (3 * (4 * h + j.val) + k.val))), t)) :
-    X8At m.dmem q v := by
-  have key : ∀ h < 2, X4At m.dmem (q + BitVec.ofNat 64 (96 * h)) fun p ↦ v (4 * h + p.val) := fun h hh ↦ by
-    have := ProverAsm.Bus.X64.Products.Closure.x4At_of_words (ProverAsm.Bus.X64.Products.Closure.wordsAt_of_writes hm hb (o := 96 * h) (by omega)
-      (sy := fun k j ↦ Weights.joinS (.var (30 + (3 * (4 * h + j.val) + k.val)))) (hw h hh))
-    convert this using 2 with p
-    unfold ProverAsm.Bus.X64.Products.Closure.laneOf
-    simp only [joinS_eval]
-    show _ = E.ofLimbs (K.ofBitVec (env.vars _)) (K.ofBitVec (env.vars _)) (K.ofBitVec (env.vars _))
-    rw [hv _ (by omega) 0, hv _ (by omega) 1, hv _ (by omega) 2]
-    rfl
+/-- **Eight elements with their lanes in columns**, from their 24 words. -/
+theorem x8_of_words {q : BitVec 64} {v : Nat → E} (hw : ∀ h < 2, ∀ (k : Fin 3) (j : Fin 4), WordAt d (q + BitVec.ofNat 64 (96 * h + (32 * k.val + 8 * j.val))) 8 (limbWord (v (4 * h + j.val)) k).toNat) : X8At d q v := by
+  have key : ∀ h < 2, X4At d (q + BitVec.ofNat 64 (96 * h)) fun p ↦ v (4 * h + p.val) := fun h hh ↦ by
+    have := ProverAsm.Bus.X64.Products.Closure.x4At_of_words (d := d) (a := q + BitVec.ofNat 64 (96 * h)) (w := fun k j ↦ limbWord (v (4 * h + j.val)) k) fun k j t ht ↦ by
+      have := ByteWord.of (hw h hh k j) rfl t ht
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add] at this ⊢
+      rw [show 96 * h + (32 * k.val + 8 * j.val + t) = 96 * h + (32 * k.val + 8 * j.val) + t by omega]
+      exact this
+    exact this
   constructor
   · have := key 0 (by decide)
     simpa using this
@@ -213,20 +199,6 @@ theorem x8_keep {v : Nat → E} (h : X8At d a v) (hs : Ag d d' a 192) : X8At d' 
   exact ⟨⟨x, Ag.bytes hx (hs.head (by omega)), hx'⟩, y, Ag.bytes hy (hs.part (by omega)), hy'⟩
 
 end memory
-
-section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {g : ProductsArgs} {m0 m : MachineData} {rw' : List (BitVec 64 × Nat)}
-  {lines : Nat → BitVec 64 × Nat} {j r n : Nat} {x y : RoundState} {c : E} {sp : Sponge} {bytes : List UInt8} {B : Bufs} {P R : Buf} {L : Fin 3 → TreeBufs} {ls : Fin 3 → Layer}
-  {more more' : List (BitVec 64 × Nat)}
-
-/-- **The other blocks of a round**, in another order. -/
-theorem InRound.more_perm (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0)
-    (h : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more σ' lines B P R L ls m) (hp : more'.Perm more) :
-    InRound rt S σ T pool wp tb cell sc g m0 j r n x y c sp bytes more' σ' lines B P R L ls m :=
-  have hk := (kept_body H).mp h.walking.kept
-  { h with walking := { h.walking with kept := (kept_body H).mpr (hk.perm (List.Perm.append_left _ (List.Perm.append_left _ hp))) } }
-
-end
 
 end
 

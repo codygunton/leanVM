@@ -134,6 +134,11 @@ theorem Path.less {m : MachineData} (P : Path' L hold h0 lines f l1 l2 σ' pv sp
 theorem Path.wide {m : MachineData} {L' : List (Nat × Nat)} (P : Path' L hold h0 lines f l1 l2 σ' pv sp bytes m) (h : within L L' = true) : Path' L' hold h0 lines f l1 l2 σ' pv sp bytes m :=
   ⟨P.kept, P.rbp, P.r13, FrSame.into (fun _ _ _ ↦ rfl) P.frame h, P.sub, P.own, P.tr⟩
 
+/-- **One stretch after another.** -/
+theorem Path.join {m m' : MachineData} {L' : List (Nat × Nat)} {lines' : Nat → BitVec 64 × Nat} {f' : Nat} (P : Path' L hold h0 lines f l1 l2 σ' pv sp bytes m) (P' : Path' L' hold' m lines' f' l1' l2' σ'' pv' sp' bytes' m') (hh : ∀ b ∈ hold, b ∈ hold')
+    (hL : within L' L = true) : Path' L hold h0 lines' f' l1' l2' σ'' pv' sp' bytes' m' :=
+  ⟨P'.kept, P'.rbp.trans P.rbp, P'.r13.trans P.r13, P.frame.into P'.frame hL, fun b hb ↦ P'.sub b (hh b hb), P.own.trans (P'.own.sub hh), P'.tr⟩
+
 /-- A register that the leaf leaves alone. -/
 theorem same_reg (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data)) {lf : Leaf} {st1 : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st1) {rs : List Reg64} (h : sameRegs A lf.S rs = true)
     {r : Reg64} (hr : r ∈ rs) : reg st1.data r = reg st.data r := by

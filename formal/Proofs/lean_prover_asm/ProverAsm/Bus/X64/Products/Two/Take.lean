@@ -56,12 +56,6 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
 local notation "Path'" => Path rt S σ T pool wp tb cell sc (taken g) (g.regions m0) m0 (reg m0 Reg64.rdx) g.ps
 local notation "Home'" => Home rt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) (g.regions m0) m0
 
-omit [Host] in
-/-- One stretch after another. -/
-theorem join [Host] {L2 hold2 a1 a2 : List _} {f f' : Nat} {σ1 : RtState} {pv1 : VecHdr} {sp1 : Sponge} {bytes1 : List UInt8} {m1 m2 : MachineData} (P1 : Path' L hold h0 lines f a1 a2 σ1 pv1 sp1 bytes1 m1)
-    (P2 : Path' L2 hold2 m1 lines f' l1 l2 σ' pv sp bytes m2) (hh : ∀ b ∈ hold, b ∈ hold2) (hL : within L2 L = true) : Path' L hold h0 lines f' l1 l2 σ' pv sp bytes m2 :=
-  ⟨P2.kept, P2.rbp.trans P1.rbp, P2.r13.trans P1.r13, P1.frame.into P2.frame hL, fun b hb ↦ P2.sub b (hh b hb), P1.own.trans (P2.own.sub hh), P2.tr⟩
-
 /-- **The header of the level `N` is an empty `Vec`'s.** -/
 theorem header (H : Home') {m m1 : MachineData} {t : Fin 3} {N n : Nat} (hN : N < n) (hND : N ≤ g.D) (hk : KeptAt rt S σ T pool wp tb cell sc (depth m0) (taken g) (g.regions m0) m0 σ' lines own m) (ho : ∀ x ∈ B.treeBlocks g t, x ∈ own)
     (hnd : (B.treeBlocks g t).Nodup) (tree : TreeAt g m0 B (2624 + 24 * t.val) n t m) (hf : FrSame m0 padL m.dmem m1.dmem)
@@ -210,7 +204,7 @@ theorem take (H : Home') (hp : Placed productsCode k) (Ro : RoAt S σ T pool wp 
       (T1 : TreeAt g m0 (takeLevel B t N) (2624 + 24 * t.val) N t st1.data) (P2 : Path' padL (treesOf (takeLevel B t N) g ++ l2) st1.data lines (depth m0) (treesOf (takeLevel B t N) g) (V.block 24 ++ l2) σ2 pv sp bytes st2.data),
       st2.pc = Host.addrOf (k + (new t.val).j) → EsAt st2.data.dmem V.ptr (xs ++ List.replicate (pad xs.length) 1) → xs.length + pad xs.length ≤ V.cap → V.cap < 2 ^ 59 → V.ptr ≠ 0 → V.ptr.toNat % 8 = 0 → FW m0 st2.data 1472 V.cap →
       FW m0 st2.data 1480 V.ptr.toNat → reg st2.data (new t.val).rR = BitVec.ofNat 64 (xs.length + pad xs.length) → (∀ p ∈ live t.val, reg st2.data p.1 = reg st.data p.1) → Reaches s0 st2 → Eventually (step1 Host.exe) R st2 :=
-    fun V σ2 P1 F1 T1 P2 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 ↦ cont _ σ2 V xs h1 (join P1 P2 hh hL) y h2 h3 h4 h5 h6 h7 h8 h9 (T1.keep (by
+    fun V σ2 P1 F1 T1 P2 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 ↦ cont _ σ2 V xs h1 (Path.join P1 P2 hh hL) y h2 h3 h4 h5 h6 h7 h8 h9 (T1.keep (by
       have a := (P2.frame.ag (o := 2624) (n := 72) (by decide) (by decide)).part (o := 24 * t.val) (k := 24) (by omega)
       rwa [off, ← gf_add] at a) P2.own fun x hx ↦ List.mem_append_left _ (tree_mem t x hx)) (F1.into P2.frame (by decide)) h10 h11
   have nin : ∀ {V : Buf} {m : MachineData} {σ2 : RtState}, KeptAt rt S σ T pool wp tb cell sc (depth m0) (taken g) (g.regions m0) m0 σ2 lines (V.block 24 ++ (treesOf (takeLevel B t N) g ++ pv.block 1 ++ l2)) m → ∀ x ∈ V.block 24, x ∉ treesOf (takeLevel B t N) g ++ l2 :=

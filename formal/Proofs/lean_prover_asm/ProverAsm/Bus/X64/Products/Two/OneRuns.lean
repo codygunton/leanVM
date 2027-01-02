@@ -158,7 +158,7 @@ theorem one_runs (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt 
     mem_of_allOf r2 (List.mem_append_right _ hx)
   have ev : (Sym.var 23).eval ((atFin t.val).envAt k (ghosts m0 vs) st1.data) = BitVec.ofNat 64 v' := rfl
   have vb : V.cap ≠ 0 → (V.ptr, 16 * V.cap) ∈ l1 ++ pv.block 1 ++ (V.block 16 ++ l2) := fun h ↦ List.mem_append_right _ (List.mem_append_left _ (by rw [Buf.block, ite_eq_right h]; exact List.mem_singleton_self _))
-  refine cont st2 σ1 V (G2.stop _ rfl) (join P P2 P.sub hL) P2.own P2.frame ⟨word_nat hcap w2.1, w2.2.1, word_nat hlen w2.2.2.1, X1.keep fun i hi ↦ ?_⟩ (fun h2 ↦ ?_) (fun h2 ↦ ?_) hs2
+  refine cont st2 σ1 V (G2.stop _ rfl) (Path.join P P2 P.sub hL) P2.own P2.frame ⟨word_nat hcap w2.1, w2.2.1, word_nat hlen w2.2.2.1, X1.keep fun i hi ↦ ?_⟩ (fun h2 ↦ ?_) (fun h2 ↦ ?_) hs2
   · exact q2 _ (P1.kept.own_stk H (vb (by omega)) (inRange_lt' hi)) fun h ↦ absurd rfl h
   · rw [ite_eq_left h2] at fin
     exact ⟨(fin _ (.head _)).trans (ev.trans (congrArg _ (ite_eq_left h2))), fin _ (.tail _ (.head _)), fin _ (.tail _ (.tail _ (.head _))), fin _ (.tail _ (.tail _ (.tail _ (.head _))))⟩
@@ -212,7 +212,7 @@ theorem all_runs (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt 
     (v := 0) (a := 0) (fun h ↦ absurd h (by decide)) (f3.word d3 (by decide) b128) hpc3 hs3 stop fun st4 σ4 V2 hpc4 P4 o4 f4 R2 _ r4 hs4 ↦ ?_
   have R0'' := R0'.keep (by decide) (g4 0 (by decide) (by decide)).2 f4 o4 fun x hx ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ hx))
   have R1' := R1.keep (by decide) (g4 1 (by decide) (by decide)).2 f4 o4 fun x hx ↦ List.mem_append_right _ (List.mem_append_left _ hx)
-  exact cont st4 σ4 ![V0, V1, V2] hpc4 (join P P4 P.sub hL) P4.own P4.frame (by intro t; match t with | 0 => exact R0'' | 1 => exact R1' | 2 => exact R2) (r4 rfl) hs4
+  exact cont st4 σ4 ![V0, V1, V2] hpc4 (Path.join P P4 P.sub hL) P4.own P4.frame (by intro t; match t with | 0 => exact R0'' | 1 => exact R1' | 2 => exact R2) (r4 rfl) hs4
 
 end
 
