@@ -88,11 +88,11 @@ theorem RunAt.replace (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl ob n
     · exact .inr ⟨(hpos x (hob x hxo)).ne', fun p hp ↦ ⟨⟨x, hxo, hp⟩, (hobB p ⟨x, hxo, hp⟩).1⟩⟩
     · exact .inl (hlive x hx hxo)
   · rcases (hnb x hx).2 with hxo | hby
-    · exact (hobB p ⟨x, hxo, hp⟩).2.1
+    · exact ⟨(hobB p ⟨x, hxo, hp⟩).1, (hobB p ⟨x, hxo, hp⟩).2.1⟩
     · rcases hby p hp with h | h | h
-      · exact (hr.off_of_born he (.inl h)).1
-      · exact (hr.off_of_born he (.inr h)).1
-      · exact (hobB p h).2.1
+      · exact ⟨hr.born (.inl h), (hr.off_of_born he (.inl h)).1⟩
+      · exact ⟨hr.born (.inr h), (hr.off_of_born he (.inr h)).1⟩
+      · exact ⟨(hobB p h).1, (hobB p h).2.1⟩
   · rcases mem_replBl.mp hx with hx | ⟨hxb, hxo⟩
     · obtain ⟨hl, hor⟩ := hnb x hx
       refine ⟨hl, fun p hp ↦ ?_⟩

@@ -85,6 +85,7 @@ theorem Away.openedN (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (h
     (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) {d2 : DataMem} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st' : MachineState}
     (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
     (E : ProverX64V3Clmul.DispKit.OpenEnd K.kit k c σc lines Bf d d2 σ' lines' st')
+    (hnl : ∀ b ∈ σ'.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p)
     {nb : List Region} (hnb : NewBlocks c σc lines d σ' lines' nb) :
     Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' (nb ++ bl) σ' st'.data := by
   have hrun := h.run
@@ -177,7 +178,7 @@ theorem Away.openedN (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (h
     · exact .inr (.inr (.inr h'))
     · exact .inr (.inr (.inl h'))
   have hrun' : RunAt c lines' (nb ++ bl) (sp1 c) σ' st'.data := by
-    refine RunAt.dispatchW (nb := nb) he hrun hf (fun q hq ↦ ?_) (fun b hb _ hne ↦ hlv b hb hne) hdisp' (fun i hi q hq ↦ ?_) (fun _ ↦ hL) hpos
+    refine RunAt.dispatchW (nb := nb) he hrun hf (fun q hq ↦ ?_) (fun b hb _ hne ↦ hlv b hb hne) hdisp' (fun i hi q hq ↦ ?_) (fun _ ↦ hL) hnl hpos
       hnb
     · rcases hq with hq | hq | hq
       · rcases hDW q hq with hq | hq | hq | hq
@@ -214,9 +215,10 @@ theorem Away.opened (he : Entry c) (h : Away k c A P g st0 W lines bl σc d) (hT
     (hr : rspOf d = c.base + 16#64) (hsl : ProverX64V3Clmul.DispKit.slotsOk K.kit = true) (hpos : ∀ b ∈ bl, 0 < b.2) {Bf : BitVec 64 → Prop}
     (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q) {d2 : DataMem} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st' : MachineState}
     (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
-    (E : ProverX64V3Clmul.DispKit.OpenEnd K.kit k c σc lines Bf d d2 σ' lines' st') :
+    (E : ProverX64V3Clmul.DispKit.OpenEnd K.kit k c σc lines Bf d d2 σ' lines' st')
+    (hnl : ∀ b ∈ σ'.live, b ∉ σc.live → ∀ p, InRange b.1 b.2 p → RtMem σc c.X.T lines d.dmem p) :
     Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' bl σ' st'.data :=
-  h.openedN he hT hvt hr hsl hpos hBf hlv E (nb := []) fun _ hb ↦ absurd hb List.not_mem_nil
+  h.openedN he hT hvt hr hsl hpos hBf hlv E hnl (nb := []) fun _ hb ↦ absurd hb List.not_mem_nil
 
 end
 

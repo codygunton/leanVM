@@ -230,7 +230,8 @@ theorem PK.call (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d' 
     (hGb : ∀ b ∈ segBl c g, ∀ p, InRange b.1 b.2 p → ¬G' p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
-    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨
+      ∀ p, InRange b.1 b.2 p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
@@ -417,7 +418,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
           ¬PsBytes c p) →
         (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → PK c bl' g' st2.data := fun hbl' hdj ↦
       (PK.call he hP1 hrun1 (fun _ h ↦ h) hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim)
-        (fun _ _ _ _ h ↦ h) (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.disp.new_off ⟨hpost, hres⟩) hbl' hdj hdf2).congr (hg 30 (by decide) (by decide) (by decide))
+        (fun _ _ _ _ h ↦ h) (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.newOk (ProverX64V3Clmul.KeccakGkr.SlotWeights.new_src ⟨hpost, hres⟩)) hbl' hdj hdf2).congr (hg 30 (by decide) (by decide) (by decide))
         (hg 31 (by decide) (by decide) (by decide)) (hg 35 (by decide) (by decide) (by decide))
         (hg 36 (by decide) (by decide) (by decide)) (hg 37 (by decide) (by decide) (by decide))
     have hsegc : segBl c g' = segBl c g :=

@@ -95,7 +95,7 @@ theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
     Disp.shared_congr fun hT q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)
   refine ⟨(h.frame.trans hf).mono
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs)))
-      (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
+      (fun _ h ↦ h.elim id False.elim), h.keep, h.newLive, h.blocks,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q hq p hp,
     h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun _ h ↦ h.elim)
       (fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos') fun _ hb ↦ .inl hb,

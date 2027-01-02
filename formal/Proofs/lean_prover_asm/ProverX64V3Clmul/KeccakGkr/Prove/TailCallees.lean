@@ -148,7 +148,8 @@ def Gv (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (h : PsHeap)
 changed only in `W` (the call's own results), the transcript and its proof's block, the dispatches'
 bytes, the runtime's memory, the stack and where it was unmapped; the runtime owning only what it
 may hand out (`Gv`); the transcript with its proof's new block `pv`, from `Gv`; the live blocks of
-positive size kept but the proof's, the old lines' and `F`'s; the dispatch's shared memory with new
+positive size kept but the proof's, the old lines' and `F`'s; a block that is live now and was not at the call, from `Gv` (the caller keeps its
+stack and the linked file off the live blocks); the dispatch's shared memory with new
 lines from `Gv`, none of the transcript's; with two threads the pool's threads as `CallSince` says (a
 worker may start at any time, so its entry of the workers' array may change), the call giving back
 at most the proof's old block and `F`; the hole left alone (`HoleKept`); the handed-out blocks `nb`
@@ -164,6 +165,7 @@ def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
     (∀ p, σ'.own p → Gv σ X lines h F m p) ∧
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
       b ∉ F → b ∈ σ'.live) ∧
+    (∀ b ∈ σ'.live, b ∉ σ.live → ∀ p, InRange b.1 b.2 p → Gv σ X lines h F m p) ∧
     HoleKept m m' ∧
     ∃ pv, ProverStateAt σ' m'.dmem ps sp' pf' os { h with proof := pv } ∧
       (∀ p, InRegions (pv.block 1) p → Gv σ X lines h F m p) ∧

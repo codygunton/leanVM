@@ -257,7 +257,8 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
         rw [hrdi1] at hp
         exact (hR1.blocks _ List.mem_cons_self).2 p hp
   refine ⟨⟨fun r hr ↦ (hsv2 r hr).trans (hcs' r hr), hF.1⟩, hdf2, σ', g 25, hF,
-    w0, w8, w16, fun e he ↦ ?_, hL.bne, hL.bal, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_, l', ?_, hR1.born,
+    w0, w8, w16, fun e he ↦ ?_, hL.bne, hL.bal, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_,
+    fun b hb ↦ hR1.newLive b (by rw [hl2] at hb; exact List.mem_of_mem_erase hb), l', ?_, hR1.born,
     fun i hi p hp hin ↦ ?_, fun hT ↦ since_give (hR1.since hT) hf2
       (fun q hq ↦ .inl ((hR1.blocks _ List.mem_cons_self).2 q (by rw [hrdi1] at hq; exact hq)))
       (PoolAt.array (hR1.disp.pool hT).pool).2 (fun q hq ↦ hf2.2.2.2.1 q (hnS q (Mle.FillTab.Disp.shared_of_workers hT hq)))

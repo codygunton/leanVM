@@ -50,6 +50,8 @@ theorem tables_const : tableB oneConst 16 1 = true ∧ tableB spill32 32 spill32
 
 theorem slots_const : ((foldsVt, 40, foldsTramp) : Label × Nat × Label) ∈ proveImageAll.slots ∧ (sumsVt, 40, sumsTramp) ∈ proveImageAll.slots ∧ (vVt, 40, vTramp) ∈ proveImageAll.slots := by decide +kernel
 
+theorem slots_labels : ∀ s ∈ proveImageAll.slots, s.1 ∈ proveLabels := by decide +kernel
+
 theorem got_sub : gotSyms.Sublist runtimeSyms := by decide
 
 section
@@ -278,6 +280,17 @@ theorem keccak_call_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S : Nat} (h
   column := ⟨inputsV, rfl, colV_written⟩
   weights := length_weights
   image := image_off hF hT data_keccak rfl (A := 0x20001000) (P := 0x20090000) (stack_keccak rfl hS') (by decide) (by decide)
+  link := link_ok hF
+  index := (loader_at (m := mK G C) hF data_keccak rfl).tls
+  vts s hs := by
+    have h := part_at hF (slots_labels s hs) (o := 0) (n := 48) (by omega)
+    have e : (addrOf s.1).toNat = idxAddr proveLabels s.1 := (congrArg BitVec.toNat (BitVec.add_zero (addrOf s.1))).symm.trans h.1
+    unfold NoWrap
+    omega
+  threads := fun i hi q h ⟨r, hr, hq⟩ ↦ by
+    have h1 := (fixed_off hF hr hq).1
+    have h2 := tls_at hT hi h
+    omega
   ready := ready_two hF hT data_keccak
   inTask := by
     rw [tb_eq]
@@ -288,7 +301,7 @@ theorem keccak_call_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S : Nat} (h
   atexit := (loader_at (m := mK G C) hF data_keccak rfl).cxa
   ground := rfl
   few := by show FewThreads 2; unfold FewThreads; decide
-  proof := by show ([] : List UInt8).length < 2 ^ 32; decide
+  proof := by show ([] : List UInt8).length < 2 ^ 31; decide
 
 end
 

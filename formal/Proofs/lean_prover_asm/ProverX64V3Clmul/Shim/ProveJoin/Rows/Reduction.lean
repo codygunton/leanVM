@@ -3,6 +3,8 @@ import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
 import ProverAsm.Contract.Prove.ImageListsAll
 import ProverX64V3Clmul.KeccakGkr.Prove.Facts
 import ProverX64V3Clmul.KeccakGkr.Prove.TCallShared
+import ProverAsm.Runtime.X64.HoleOff
+import ProverAsm.Contract.Prove.HoldCommit
 import ProverAsm.Heavy
 
 /-!
@@ -18,6 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Balance ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove
 open ProverAsm.Model.KeccakGkr.Stage (stageWitness stageLayer toGkrOutputClaim packLog)
 open ProverAsm.Model.End (HeapBlock errTag fieldOf)
+open ProverAsm.Contract.Prove.EntryImage (FixedByte LinkOk proveImageAll)
 open ProverX64V3Clmul.KeccakGkr (WitnessProve.code)
 open ProverX64V3Clmul.KeccakGkr.Prove (proveFrame proveSym)
 open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
@@ -41,10 +44,12 @@ def keccakNeed (S0 : Nat) : Nat := S0 + 122880
 - `column`: the column is the one that the build writes for the steps' inputs. With it each layer is the specification's;
 - `weights`: the output claim has a weight for each of the 1600 positions, by which the bounds checks hold;
 - `image`: the linked file's read-only objects are in memory, off all that the call writes;
+- `link`, `index`, `threads`, `vts`: these objects are where the link puts them, by which the constants are aligned; each `tls_index` of the file has the offset `0`; no word of a thread is one that the program only
+  reads; no vtable wraps around. The jobs' dispatches in `prove_layer` and `open` need them. `prove_execution` has them: its entry's image (`CallImage`), which its cuts keep (`ImageKept`);
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and the thread's `IN_TASK` is clear;
 - `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked;
 - `ground`: no challenge of a grind waits in the sponge. Each caller has it, and each layer asks it;
-- `few`, `proof`: the numbers by which no size overflows. -/
+- `few`, `proof`: the numbers by which no size overflows. `open` and each layer ask a proof shorter than `2 ^ 32` bytes, and the twelve layers before the last of these calls add less than `2 ^ 17`. -/
 structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (steps : Nat) (col : Array K) (c : ProverX64V3Clmul.KeccakGkr.Prove.Call) : Prop where
   pre : ProverX64V3Clmul.KeccakGkr.Prove.Entry c
   sizes : c.rt = rt ∧ c.S + proveFrame = S
@@ -52,6 +57,10 @@ structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   column : ∃ inputs : Array LeanVM.Semantics.KeccakState, inputs.size = steps ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog steps) inputs col
   weights : c.output.weights.length = 1600
   image : ImageOff c.σ c.X c.lines S (reg c.m0 .rdx) [(reg c.m0 .rdi, 48)] c.h c.m0
+  link : LinkOk proveImageAll
+  index : ∀ l ∈ proveImageAll.tls, WordAt c.m0.dmem (addrOf l + 8#64) 8 0
+  threads : ∀ i < c.X.T, ∀ q, TlsByte ⟨c.X.tbs, off, c.lines⟩ i q → ¬ FixedByte q
+  vts : ∀ s ∈ proveImageAll.slots, NoWrap (addrOf s.1) 48
   ready : PoolReady c.σ c.X.T c.X.p c.X.wp cell ⟨c.X.tbs, off, c.lines⟩ c.m0.dmem
   inTask : c.X.it = tb + addrOf inTaskDtpoffLabel ∧ WordAt c.m0.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
   thread : c.X.tbs 0 = tb ∧ c.X.cell = cell ∧ c.X.off = off
@@ -60,7 +69,7 @@ structure KeccakCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   atexit : CxaThreadAtexitLinked
   ground : c.sp.ground = none
   few : FewThreads c.X.T
-  proof : c.pf.length < 2 ^ 32
+  proof : c.pf.length < 2 ^ 31
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, the result, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
 theorem KeccakCall.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off steps : Nat} {col : Array K} {c : ProverX64V3Clmul.KeccakGkr.Prove.Call} (H : KeccakCall rt S tb cell off steps col c) :
@@ -83,7 +92,7 @@ def ReductionBack [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64)
     TranscriptNow own σ' st.data.dmem (reg c.m0 .rdx) ⟨c.sp, c.pf, c.os, c.h⟩ sp bytes ∧
     VecHeld own st.data.dmem (reg c.m0 .rdi) op.point ∧ VecHeld own st.data.dmem (ProverAsm.Statement.Commit.off (reg c.m0 .rdi) 24) op.slices
 
-/-- **C9.17:wholeKeccak, the Keccak reduction**: the whole run of `Witness::prove`, over the twelve layers and the opening.
+/-- **C9.17:wholeKeccak, the Keccak reduction**: the whole run of `Witness::prove`, over the twelve layers and the opening. The library's states have no data in the hole (`HoleOff`), as at C10.12:pcsOpen.
 
 At the return the transcript is the specification's after the reduction: the segment's challenges, the committed part of the claim, the layers, then the opening with its 64 slices. The result has the opening's point and
 slices. The witness, the column and the output claim are as they were.
@@ -91,7 +100,7 @@ slices. The witness, the column and the output claim are as they were.
 The one other end is a refused allocation, of this function, of one that it calls, or of a job. The rows C9.12 to C9.17 are places on this way, and their proofs are parts of this one. The cut is the return, so the run comes to
 it once. -/
 def KeccakReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  BusCalls rt S0 Sw tb cell off → ∀ k, Placed WitnessProve.code k → ∀ S steps col (c : ProverX64V3Clmul.KeccakGkr.Prove.Call), keccakNeed S0 ≤ S → rt.budget = S0 → KeccakCall rt S tb cell off steps col c →
+  BusCalls rt S0 Sw tb cell off → HoleOff rt → ∀ k, Placed WitnessProve.code k → ∀ S steps col (c : ProverX64V3Clmul.KeccakGkr.Prove.Call), keccakNeed S0 ≤ S → rt.budget = S0 → KeccakCall rt S tb cell off steps col c →
     Eventually (step1 Host.exe) (fun st ↦
       ReductionBack rt S tb cell off steps col c st ∨
       ∃ calls, keccakJobAllocs calls ∧ StageStop { stageOf WitnessProve.code k 0 WitnessProve.code.length with disps := [⟨Kraken.label! proveSym, calls⟩] } ⟨c.m0, Kraken.label! proveSym⟩ st) ⟨c.m0, Kraken.label! proveSym⟩
