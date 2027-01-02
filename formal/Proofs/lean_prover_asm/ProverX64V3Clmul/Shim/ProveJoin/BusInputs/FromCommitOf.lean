@@ -34,6 +34,10 @@ local notation "piX" => publicInputDigest x.input
 local notation "wit" => witnessBlocks m2.dmem (frameAt m2 1824)
 local notation "lay" => layoutBlocks a.layout m2.dmem (frameAt m2 1896)
 
+/-- **The commitment at 2192 has the plan of its sizes** (`DataBacking`), for the number of threads and for a message of the stack's length, with the sizes that the frame has at 3748. -/
+def PlanAtEnd (mx : MachineData) (d : DataMem) : Prop :=
+  ∀ (T : Nat) (msg : List K), TopologyAt T d → msg.length = wordOf d (xf mx 1840) 8 → Deployment.C4.Target.DataBacking d (xf mx 2192) T (wordOf d (xf mx 2416) 8) (wordOf d (xf mx 2424) 8) msg
+
 omit [Host] in
 /-- **Named blocks**: of blocks that are each named once and share no byte, those at the addresses of the stack and of the point are these two. -/
 theorem taken_ok {own C Ly D P : List (BitVec 64 × Nat)} {s z : BitVec 64 × Nat} (ho : own.Perm (s :: (C ++ (Ly ++ (D ++ (z :: P)))))) (hn : own.Nodup) (hi : ∀ b ∈ own, ∀ c ∈ own, b.1 = c.1 → b = c) :
@@ -71,11 +75,11 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
     (h3 : rspOf m3 = rspOf m2 ∧ proveCommitLoc.msg m3 = proveCommitLoc.msg m2 ∧ proveCommitLoc.logN m3 = proveCommitLoc.logN m2 ∧ proveCommitLoc.rate m3 = proveCommitLoc.rate m2)
     (hw : WordsKept m2 st.data) (hin : ∀ w ∈ inputSlots piX, ProverAsm.Runtime.WordAt st.data.dmem (frameAt m2 w.1) 8 w.2.toNat) (hsz : CommitSizes Y.q.toList m2)
     (hg : GotApart (reg mx .rsi) 216) (hso : ∀ q, InRange (reg mx .rsi) 216 q → ¬ StatByte tb q ∧ ¬ InRange (addrOf dlogTableLabel) 664 q) (hsl : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ InRange (reg mx .rsi) 216 q) (hnew : ∀ b ∈ bl, b ∉ ebl ++ kbl)
-    (hbk : Deployment.C4.Target.DataBacking st.data.dmem (frameAt m3 2192) T' (proveCommitLoc.logN m3) (proveCommitLoc.rate m3) Y.q.toList) :
+    (hbk : PlanAtEnd mx st.data.dmem) :
     ∃ W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes,
       CommitReturned cd x rt (S + hF.P + 8) σ cold T pool wp tb cell off' sc ebl kbl mx W z ps σ' T' pool' wp' sc' own t q stack bufs zb columns layout L program bytes st := by
   have hpre := Z.entry.pre.1.1
-  obtain ⟨hrt, hcr, hprog, -, -, hlive, -, -, hrho, hr1, hr4, -⟩ := id hpre
+  obtain ⟨hrt, hcr, hprog, -, -, hlive, -, -, hrho, hr1, hr4, hobj⟩ := id hpre
   -- the specification's witness
   obtain ⟨W, hW⟩ := witness_of_start R F hv
   obtain ⟨chunk, hc, hb⟩ := Z.built.build
@@ -163,6 +167,16 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
   have hmem : ∀ c, c ∈ vecBlock st.data.dmem (xf mx 1824) 8 :: (colBlocks st.data.dmem (xf mx 1848) (xf mx 1872) 36 27 ++ (lay ++ (dataBlocks b st.data.dmem (xf mx 2192) ++ (claimBlockOf m3 st.data.dmem :: [proofBlockOf m3 st.data.dmem])))) → c ∈ own := fun c hc ↦ hperm.mem_iff.2 hc
   have eo : ∀ o k, ProverAsm.Statement.Commit.off (xf mx o) k = xf mx (o + k) := fun o k ↦ by unfold ProverAsm.Statement.Commit.off xf; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   have ea : ∀ o k, ProverAsm.Statement.at' (xf mx o) k = xf mx (o + k) := eo
+  have hplan : Deployment.C4.Target.DataBacking st.data.dmem (xf mx 2192) T' W.layout.stackLog x.rho Y.q.toList := by
+    have hl := hmore.logN.2
+    have hr := hmore.rate.2
+    rw [hmf] at hl hr
+    have h := hbk T' Y.q.toList Z.carried.ready.1.1 (by
+      have h := hw.2 1840 (by decide)
+      rw [Z.frame] at h
+      rw [ProverAsm.Model.End.Repr.wordOf_agree h, ← Z.frame]
+      exact hsz.len.symm)
+    rwa [hl, hr, hratem, hm1, hlog] at h
   -- the witness in memory
   obtain ⟨-, -, -, ⟨⟨v0, -, -, -, -, n1, n2, n3⟩, -⟩, hf', -, -⟩ := Z.carriedW hw
   rw [hf'] at v0 n1 n2 n3
@@ -196,7 +210,7 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
       rw [List.mem_singleton.1 hc]
       simp only [List.mem_cons, List.mem_append, true_or, or_true])⟩
     commitment := by
-      refine ⟨hcut, k1, .inr ⟨_, hmem _ List.mem_cons_self, rfl, k2⟩, ⟨fun i hi ↦ ?_, hdata, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩, .inr ⟨claimBlockOf m3 st.data.dmem, hmem _ (by simp), rfl, ?_⟩, fun c hc ↦ hmem c (by simp [hc]), by rw [← hfr, ← hlog, ← hrate]; exact hbk, ?_⟩
+      refine ⟨hcut, k1, .inr ⟨_, hmem _ List.mem_cons_self, rfl, k2⟩, ⟨fun i hi ↦ ?_, hdata, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩, .inr ⟨claimBlockOf m3 st.data.dmem, hmem _ (by simp), rfl, ?_⟩, fun c hc ↦ hmem c (by simp [hc]), hplan, ?_⟩
       · rw [← hfr]
         exact (hkeep.slots _ (ProverAsm.Runtime.inRange_add hi)).2.1.1
       · rw [eo, hcb]
@@ -231,8 +245,12 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
     virtual := cV
     program := by
       rw [hcode]
-      refine ⟨wrsi, hword (by decide) p1, hword (by decide) p2, ⟨p3.1, fun i hi ↦ ((Z.still ho (hcod _ (ProverAsm.Runtime.inRange_add ?_))).1).trans (p3.2 i hi)⟩, p4, p5, fun q hq ↦ (Z.still ho (hq.elim (fun hq ↦ hstr q (inRange_le hq (by decide))) (hcod q))).2⟩
-      rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi
+      refine ⟨?_, wrsi, hword (by decide) p1, hword (by decide) p2, ⟨p3.1, fun i hi ↦ ((Z.still ho (hcod _ (ProverAsm.Runtime.inRange_add ?_))).1).trans (p3.2 i hi)⟩, p4, p5, fun q hq ↦ (Z.still ho (hq.elim (fun hq ↦ hstr q (inRange_le hq (by decide))) (hcod q))).2⟩
+      · have := (hobj (reg mx .rsi, 216) (by simp)).2.1
+        unfold NoWrap at this ⊢
+        dsimp only at this
+        omega
+      · rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi
     bound := w920
     shape := by
       obtain ⟨s1, s2⟩ := shape_model a.trace.keccak.size
@@ -249,6 +267,32 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
       rw [show (⟨pv, ⟨0, p⟩, []⟩ : PsHeap).blocks = _ from hpb]
       exact taken_ok hperm hnd hinj }
 
+/-- **The run from the entry to 3748 with the plan of the commitment**: `entry_to_packet`, whose end also has `PlanAtEnd`. -/
+def EntryToPlan : Prop :=
+  ∀ {Block : Type} (C : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
+    (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → PlacedCode.ListPlaced → PlacedCode.MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
+    ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → InputModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
+    AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
+    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧
+      ((∃ t, x.execution = .ok t ∧ ∃ R : ReplayFacts x.prog x.input t, RunKnownAt x.prog t.memory R.steps e program ks ∧
+        PacketReached cd b.rt (execStack b + 8) σ cold T pool wp tb cell off sc e program ks (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) x.prog t.memory R.steps ebl kbl mx (r j) ∧
+        PlanAtEnd mx (r j).data.dmem) ∨
+      FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused execJobAllocs cd execCode.length cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
+
+/-- **C8.01's first part** from the run to 3748 with the plan of the commitment. -/
+theorem fromCommit_of (H : EntryToPlan) : FromCommit := by
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hSw X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i ht hi
+  obtain ⟨j, hj, h⟩ := H C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hSw X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i ht hi
+  refine ⟨j, hj, h.imp_left fun ⟨t, hex, R, _, hp, hbk⟩ ↦ ?_⟩
+  obtain ⟨hH, -, hCa, hcell, hS⟩ := entry_held L B A
+  obtain ⟨hpc, σ1, d, m1, a, σ', T', pool', wp', sc', Y, Q, m2, σe, lines, σ3, m3, Z, F, -, -, hstop, h3, -, hw, hin, hsz⟩ := atPacket_of hH hcell hp
+  have hx := X.valid
+  have hs := A.prove.made.stacked hx
+  obtain ⟨Hh, he⟩ := A.entry
+  rw [hS]
+  exact Z.returned hpc hex R hx.1 (by rw [hs]) hs F hstop h3 hw hin hsz hCa.got (fun q hq ↦ struct_off he hq) (struct_live B A) hCa.new hbk
+
+#guard_axioms fromCommit_of
 #guard_axioms AtPacket.returned
 
 end ProverX64V3Clmul.Shim.ProveJoin.BusInputs

@@ -64,7 +64,7 @@ structure CommitReturned [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt :
   columnsAt : columns.map (·.1) = vecVecFree st.data.dmem (xf mx 1848) ++ vecVecFree st.data.dmem (xf mx 1872) ∧ VecOk st.data.dmem (xf mx 1848) ∧ VecOk st.data.dmem (xf mx 1872) ∧
     ∀ r ∈ vecVecReads st.data.dmem (xf mx 1848) ++ vecVecReads st.data.dmem (xf mx 1872), ∃ c ∈ columns, Shim.Drop.Within r.1 r.2 c.1 c.2
   virtual : VirtualAt st.data.dmem mx (W.cols.toList.map Array.toList) columns
-  program : WordAt st.data.dmem (xf mx 224) 8 program.toNat ∧ WordAt st.data.dmem (off program 136) 8 bytes.toNat ∧ WordAt st.data.dmem (off program 144) 8 W.layout.bytecode.length ∧
+  program : NoWrap program 152 ∧ WordAt st.data.dmem (xf mx 224) 8 program.toNat ∧ WordAt st.data.dmem (off program 136) 8 bytes.toNat ∧ WordAt st.data.dmem (off program 144) 8 W.layout.bytecode.length ∧
     KsAt st.data.dmem bytes W.layout.bytecode ∧ bytes ≠ 0 ∧ bytes.toNat % 8 = 0 ∧
     ∀ p, InRange program 152 p ∨ InRange bytes (8 * W.layout.bytecode.length) p → BusTables.Free S mx σ' T' pool' wp' tb sc' own st.data.dmem p ∧ GotApart p 1 ∧ ¬ InRegions proveImageAll.fixed p ∧
       ¬ (DispatchReads pool' wp' T' cell st.data.dmem p ∨ WorkerMem σ' wp' T' sc'.tbs st.data.dmem p)

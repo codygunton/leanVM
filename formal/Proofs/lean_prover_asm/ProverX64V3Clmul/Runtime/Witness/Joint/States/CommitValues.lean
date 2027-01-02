@@ -4,6 +4,7 @@ import ProverX64V3Clmul.Shim.ProveJoin.Examples.Opening
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Values
 import ProverAsm.Witness.LayoutHeap
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.SidesOf
+import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.BusStartOf
 import ProverAsm.Heavy
 
 /-!
@@ -27,6 +28,7 @@ open ProverAsm.Witness.BusTwo ProverAsm.Witness.SmallInput
 open ProverAsm.Witness.LayoutHeap (layoutK layoutK_eq)
 open ProverAsm.Statement.Commit ProverAsm.Contract.Bus.Callees ProverAsm.Contract.Bus.LayoutDrop
 open ProverX64V3Clmul.Shim.ProveJoin.Rows (BusStart)
+open ProverX64V3Clmul.Shim.ProveJoin.BusInputs (sample_ground observe_ground scalar_proof length_E scalars_run)
 
 set_option maxRecDepth 100000
 
@@ -75,37 +77,6 @@ theorem slots_none {W : Witness} (h : Honest W) : L1.placements ≠ W.layout.pla
 
 /-! ## The transcript -/
 
-theorem duplex_ground (π : KeccakState → KeccakState) (fs : ProverAsm.Model.Transcript.FsState) : (fs.duplex π).2.ground = fs.ground := by
-  unfold ProverAsm.Model.Transcript.FsState.duplex
-  generalize π fs.state = s
-  rfl
-
-theorem sample_ground {π : KeccakState → KeccakState} {ps : ProverState} (h : ps.fs.ground = none) : (ps.sample π).2.fs.ground = none ∧ (ps.sample π).2.proof = ps.proof := by
-  constructor
-  · rw [ProverAsm.Model.Transcript.sample_fs, ProverAsm.Model.Transcript.FsState.sample, h]
-    exact (duplex_ground π _).trans h
-  · unfold ProverState.sample
-    generalize ps.fs.sample π = r
-    rfl
-
-theorem absorb_ground (π : KeccakState → KeccakState) (fs : ProverAsm.Model.Transcript.FsState) (x : E) (t : UInt64) : (fs.absorb π x t).ground = fs.ground := by
-  have h : (if fs.nPending = rateScalars then (fs.duplex π).2 else fs).ground = fs.ground := by
-    split
-    · exact duplex_ground π fs
-    · rfl
-  unfold ProverAsm.Model.Transcript.FsState.absorb
-  exact h
-
-theorem observe_ground {π : KeccakState → KeccakState} {fs : ProverAsm.Model.Transcript.FsState} {x : E} (h : fs.ground = none) : (fs.observe π x).ground = none :=
-  (absorb_ground π fs x _).trans h
-
-theorem scalar_proof (π : KeccakState → KeccakState) (ps : ProverState) (x : E) : (ps.addScalar π x).proof = ps.proof ++ x.toBytes ∧ (ps.addScalar π x).fs = ps.fs.observe π x := by
-  unfold ProverState.addScalar ProverState.send
-  generalize ps.fs.observe π x = f
-  exact ⟨rfl, rfl⟩
-
-theorem length_E (x : E) : x.toBytes.length = 24 := rfl
-
 theorem ood_run {π : KeccakState → KeccakState} (stack : Array K) : ∀ (n : Nat) (ps : ProverState) (k : List E → List E) (c : Nat), (∀ z, (k z).length = z.length + c) → ps.fs.ground = none →
     ∀ {r}, play π ((Script.sampleN n).bind fun z ↦ (Script.sendE (mleK stack (k z))).bind fun _ ↦ .ret (k z, mleK stack (k z))) ps = some r →
       r.1.1.length = n + c ∧ r.2.proof.length = ps.proof.length + 24 ∧ r.2.fs.ground = none
@@ -122,17 +93,6 @@ theorem ood_run {π : KeccakState → KeccakState} (stack : Array K) : ∀ (n : 
     have := ood_run stack n (ps.sample π).2 (fun z ↦ k ((ps.sample π).1 :: z)) (c + 1) (fun z ↦ by rw [hk, List.length_cons]; omega) g1 h
     rw [g2] at this
     exact ⟨by rw [this.1]; omega, this.2⟩
-
-theorem scalars_run {π : KeccakState → KeccakState} : ∀ (xs : List E) (ps : ProverState), ps.fs.ground = none → (ps.addScalars π xs).fs.ground = none ∧ (ps.addScalars π xs).proof.length = ps.proof.length + 24 * xs.length
-  | [], _, h => ⟨h, rfl⟩
-  | x :: xs, ps, h => by
-    obtain ⟨e1, e2⟩ := scalar_proof π ps x
-    obtain ⟨h1, h2⟩ := scalars_run xs (ps.addScalar π x) (by rw [e2]; exact observe_ground h)
-    have e : ps.addScalars π (x :: xs) = (ps.addScalar π x).addScalars π xs := by unfold ProverState.addScalars; rw [List.foldl_cons]
-    rw [e]
-    refine ⟨h1, h2.trans ?_⟩
-    rw [e1, List.length_append, length_E, List.length_cons]
-    omega
 
 /-! ## All values -/
 
