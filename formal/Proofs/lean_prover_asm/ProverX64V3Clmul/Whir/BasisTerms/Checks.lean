@@ -57,6 +57,7 @@ sym_walk_shared wG5 := run code (jumpTable code) cuts cG5.i cG5.S
 sym_walk_shared wF7 := run code (jumpTable code) cuts cF7.i cF7.S
 sym_walk_shared wc63 := run code (jumpTable code) cuts c63.i c63.S
 sym_walk_shared wc69 := run code (jumpTable code) cuts c69.i c69.S
+sym_walk_shared wc72 := run code (jumpTable code) cuts c72.i c72.S
 sym_walk_shared wC4 := run code (jumpTable code) cuts cC4.i cC4.S
 sym_walk_shared wc91 := run code (jumpTable code) cuts c91.i c91.S
 sym_walk_shared wc74 := run code (jumpTable code) cuts c74.i c74.S
@@ -191,7 +192,7 @@ theorem eWY : edgeS L [] loc σWY cW cY wW.S1 = true := by decide +kernel
 theorem eYZ : edgeS L entryX loc [] cY cZ wY.S0 = true := by decide +kernel
 theorem eYB : edgeS L entryX loc σYB cY cB wY.S0 = true := by decide +kernel
 theorem eBS : edgeS L entryX loc σBS cB cS wB.S4 = true := by decide +kernel
-theorem eSD0 : edgeS L [] loc σSD0 cS (cSD false) wS.S0 = true := by decide +kernel
+theorem eSD0 : edgeS L [] loc σSD0 cS (cSD false) wS.S1 = true := by decide +kernel
 theorem eSD1 : edgeS L [] loc σSD1 cS (cSD true) wS.S0 = true := by decide +kernel
 theorem eSQR : edgeS L [] loc [] (cSQ false) (cSQ true) wSQ.S0 = true := by decide +kernel
 theorem eSRC : edgeS L [] loc σSRC (cSQ true) cSC wSR.S0 = true := by decide +kernel
@@ -206,6 +207,7 @@ theorem eF63 : edgeS L [] loc σF63 cF7 c63 wF7.S0 = true := by decide +kernel
 theorem eB6363 : edgeS L [] (loc ++ [(122, 48), (123, 32), (124, 16)]) σB6363 c63 c63 wc63.S0 = true := by decide +kernel
 theorem eB6369 : edgeS L [] (loc ++ [(122, 48), (123, 32), (124, 16)]) σB6369 c63 c69 wc63.S3 = true := by decide +kernel
 theorem eB6969 : edgeS L [(74, 99456), (75, 49728)] (loc ++ [(123, 16), (124, 8), (122, 24)]) σB6969 c69 c69 wc69.S0 = true := by decide +kernel
+theorem eB6972 : edgeS L [(74, 99456), (75, 49728)] (loc ++ [(123, 16), (124, 8), (122, 24)]) [] c69 c72 wc69.S1 = true := by decide +kernel
 theorem eB6991 : edgeS L [(74, 99456), (75, 49728)] (loc ++ [(123, 16), (124, 8), (122, 24)]) σB6991 c69 c91 wc69.S2 = true := by decide +kernel
 theorem eC491 : edgeS L [] loc σC491 cC4 c91 wC4.S0 = true := by decide +kernel
 theorem eB9174 : edgeS L [] loc σB9174 c91 c74 wc91.S0 = true := by decide +kernel
@@ -235,6 +237,8 @@ theorem cC01 : memsetOkO L [] 42 locN cC0 cC1 wC0.S0 = true := by decide +kernel
 theorem cC12 : memsetOkO L [] 42 locN cC1 cC2 wC1.S0 = true := by decide +kernel
 theorem cC23 : memsetOkO L [] 42 locN cC2 cC3 wC2.S0 = true := by decide +kernel
 
+theorem cC724 : memsetOkO L [] 42 locN c72 cC4 wc72.S0 = true := by decide +kernel
+
 /-! ## The patterns' words -/
 
 /-- Limb `l` of the pattern's weight, and of entry `e` of the eight of its table. -/
@@ -260,6 +264,7 @@ theorem storeF1 : stored wF.S1 14 192 (fun _ ↦ .lit 0) = true := by decide +ke
 theorem keepPA : ∀ j < 100, sv σPA j = .var j := by decide +kernel
 theorem keepMK : ∀ j < 100, sv σMK j = .var j := by decide +kernel
 theorem keepVO : ∀ j < 100, sv σVO j = .var j := by decide +kernel
+theorem keepG45 : ∀ j < 200, sv σG45 j = .var j := by decide +kernel
 
 end
 
