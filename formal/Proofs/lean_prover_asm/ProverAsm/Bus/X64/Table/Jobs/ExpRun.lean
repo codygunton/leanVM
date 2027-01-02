@@ -130,13 +130,13 @@ theorem exCe_wr (K : (exCe S y tb c m).Ok (InWords bs) d) : ∀ q, ((exCe S y tb
   exacts [.inl h, .inr (.inr h), .inr (.inl (K.sub h).1)]
 
 /-- A step of the code in its aligned frame, and one in the entry's. -/
-theorem exCe_lift (K : (exCe S y tb c m).Ok (InWords bs) d) : ∀ s P, step1Acc ((exCe S y tb c m).v (InWords bs) d).Rd ((exCe S y tb c m).v (InWords bs) d).Wr Host.exe s P → exTr rt S y tb c m bs s P := fun s P h ↦
-  runStepIn_mono (exCe_rd K) (exCe_wr K) (.inl h)
+theorem exCe_lift (K : (exCe S y tb c m).Ok (InWords bs) d) : ∀ s P, step1Acc ((exCe S y tb c m).v (InWords bs) d).Rd ((exCe S y tb c m).v (InWords bs) d).Wr Host.exe s P → exTr rt S y tb c m bs s P := fun _ _ h ↦
+  runStepIn_mono (exCe_rd K) (exCe_wr K) (.inl (step1Acc_iff.mp h))
 
-theorem exCe_liftE (d : DataMem) : ∀ s P, step1Acc ((exCe S y tb c m).e d).Rd ((exCe S y tb c m).e d).Wr Host.exe s P → exTr rt S y tb c m bs s P := fun s P h ↦
+theorem exCe_liftE (d : DataMem) : ∀ s P, step1Acc ((exCe S y tb c m).e d).Rd ((exCe S y tb c m).e d).Wr Host.exe s P → exTr rt S y tb c m bs s P := fun _ _ h ↦
   runStepIn_mono (fun q hq ↦ by
     rcases hq with (h | h | h) | h | h
-    exacts [.inl (.inl h), .inl (.inr ⟨trivial, h⟩), .inr (.inr (.inr (.inl h))), .inr (.inl h), .inr (.inr (.inl h))]) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h)) (.inl h)
+    exacts [.inl (.inl h), .inl (.inr ⟨trivial, h⟩), .inr (.inr (.inr (.inl h))), .inr (.inl h), .inr (.inr (.inl h))]) (fun q hq ↦ hq.elim .inl fun h ↦ .inr (.inl h)) (.inl (step1Acc_iff.mp h))
 
 theorem ev_mono {Rd Rd' Wr Wr' : BitVec 64 → Prop} {P : MachineState → Prop} {st : MachineState} (h1 : ∀ q, Rd q → Rd' q) (h2 : ∀ q, Wr q → Wr' q) (h : Eventually (RunStepIn Host.exe rt.loose Rd Wr) P st) :
     Eventually (RunStepIn Host.exe rt.loose Rd' Wr') P st := Eventually.of_imp (fun _ _ h ↦ runStepIn_mono h1 h2 h) h
