@@ -133,10 +133,16 @@ structure F798 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp
 structure F808 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (qo : Obj) (i : Nat) (p : BitVec 64) (xs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends FT v ob gp gc lp qb tp tc ts l K (osN v ob gp gc lp qo tp tc ts (.bytes p 32 xs)) i g d where
   g67 : g 67 = p
-  lt : ts.length < tc
 structure F709 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (qo : Obj) (i : Nat) (p : BitVec 64) (xs : List UInt8) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends F808 v ob gp gc lp qb tp tc ts l K qo i p xs g d where
+  lt : ts.length < tc
   g70 : g 70 = at8 tp (3 * ts.length)
+
+/-- While the known nodes change: `K` were there at the level's start. -/
+structure FD [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp : BitVec 64) (tc : Nat) (ts : List (BitVec 64 × List UInt8)) (l K : Nat) (os : List Obj) (g : Nat → BitVec 64) (d : MachineData) : Prop
+    extends Ld v ob gp gc lp qb tp tc ts l os g d where
+  g54 : g 54 = BitVec.ofNat 64 K
+  g68 : g 68 = BitVec.ofNat 64 (8 * K)
 
 end
 
@@ -193,6 +199,10 @@ theorem Tu.keep (h : Tu v qb l K g) (hg : ∀ j, 54 ≤ j → j < 60 ∨ j = 68 
   obtain ⟨h54, h55, h56, h57, h58, h59, h68⟩ := h
   constructor <;> rw [hg _ (by decide) (by decide)] <;> assumption
 
+/-- The same where the blocks hold other things. -/
+theorem Ld.keep' {os' : List Obj} (h : Ld v ob gp gc lp qb tp tc ts l os g d) (hg : ∀ j < 54, g' j = g j) (hb : Blk os' d'.dmem) : Ld v ob gp gc lp qb tp tc ts l os' g' d' :=
+  { toLv := h.toLv.keep fun j hj _ ↦ hg j (by omega), toLi := h.toLi.keep hg, blk := hb, le := h.le }
+
 /-- A step that writes the frame only leaves the blocks. -/
 theorem Blk.still {env : Env} (h : Blk os d.dmem) (hs : Same x (blks os) d.dmem d'.dmem (InLim env [])) : Blk os d'.dmem := h.keep hs (fun _ ho ↦ mem_blks ho) fun _ _ _ _ ↦ noW
 
@@ -222,6 +232,11 @@ theorem loc_mem {qo : Obj} (hc : 0 < cutOf v.a.N) : v.locO lp v.lc ∈ osR v ob 
 end
 
 /-! ## The cuts' regions -/
+
+/-- The known nodes' block: its size, and its place. -/
+theorem kn_size {x : Fx} {v : Vw} [Kraken.Labels] (hv : Ok' x v) {qb : BitVec 64} {K : Nat} {G : Nat → Nat} {os : List Obj} {d : MachineData} (hp : Hp x (blks os) d) (h : Blk os d.dmem) (hm : v.kn qb K G ∈ os) :
+    K ≤ v.nq ∧ v.nq < 2 ^ 38 ∧ qb.toNat + 8 * v.nq < 2 ^ 64 ∧ ProverX64V3Clmul.Whir.Open.Has K G qb d :=
+  ⟨by have : 8 * K ≤ 8 * v.nq := (h.all _ hm).1; omega, hv.nq38, (hp.size (mem_blks hm)).2.2.2, (h.all _ hm).2⟩
 
 /-- A cut without regions of its own. -/
 theorem gd0 [Host] {x : Fx} {v : Vw} (hv : Ok' x v) {k i ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {new : List (BitVec 64 × Nat)} {F : (Nat → BitVec 64) → MachineData → Prop} (hF : ∀ g d, F g d → Gh v g) :

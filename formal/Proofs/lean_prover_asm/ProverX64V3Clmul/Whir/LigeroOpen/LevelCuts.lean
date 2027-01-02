@@ -11,7 +11,7 @@ public import Elf.X64.Sym.WalkCmd
 From `c643` to `c960`, the tree's levels from the leaves up. One level (`c683`):
 
 - for each known node (`c725`) its sibling is searched among the known nodes (`c737`, `c747`). One that is not known is a node of the tree or, below the cut, of the local tree, in the group that a second search finds (`c761`, `c782`). Its
-  digest (`c793`) goes to a new block (`c796`, `c798t`, `c798l`), and the block to the list (`c709`), which grows where it is full (`c808`); `c721`: the node is done;
+  digest (`c793`) goes to a new block (`c796`, `c798t`, `c798l`), and the block to the list (`c709`), which grows where it is full (`c805`, `c808`); `c721`: the node is done;
 - the known nodes become their parents, in place: of two siblings the second one is dropped (`c811` to `c873`), and each number is halved, sixteen a turn (`c918`), four a turn (`c944`) or one by one (`c954`); `c676`: the level is done.
 
 Ghosts of the loop: `48` the tree's height, `49` the address `-8 -` the nodes' buffer, `51` twice the leaves, `50` that at the cut, `52` twice the local leaves, `53` the level, `54` the count of the known nodes. Of a level: `55` the mask of
@@ -53,17 +53,19 @@ def c793 : Cut2 := L.cut 793 [] [] [] (RT ++ [(.r13, .var 65), (.rbp, .var 66)])
 def c796 : Cut2 := L.cut 796 [] [] [] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (ret := 1101)
 def adS : Sym := .bin .add .W64 (.var 66) (.bin .shl .W64 (.var 65) (.lit 5))
 /-- The digest is in the tree. -/
-def c798t : Cut2 := L.cut 798 [(70, 32)] [] [(67, 32)] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (aliases := [(adS, 4, 0), (.var 67, 5, 0)]) (ret := 808)
+def c798t : Cut2 := L.cut 798 [(70, 32)] [] [(67, 32)] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (aliases := [(adS, 4, 0), (.var 67, 5, 0)])
 /-- The digest is in the local tree. -/
-def c798l : Cut2 := L.cut 798 [] [(70, 32)] [(67, 32)] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (aliases := [(adS, 4, 0), (.var 67, 5, 0)]) (ret := 808)
+def c798l : Cut2 := L.cut 798 [] [(70, 32)] [(67, 32)] (RT ++ [(.r13, .var 65), (.rbp, .var 66), (.rax, .var 67)]) WT (aliases := [(adS, 4, 0), (.var 67, 5, 0)])
+/-- The list is full. -/
+def c805 : Cut2 := L.cut 805 [] [] [] (RT ++ [(.r12, .var 67), (.r13, .var 42)]) WT (ret := 808)
 def c808 : Cut2 := L.cut 808 [] [] [] (RT ++ [(.r12, .var 67), (.r13, .var 42)]) WT
 def nxT : Sym := .bin .add .W64 (.var 40) (.bin .mul .W64 (.bin .add .W64 (.var 42) (.bin .mul .W64 (.var 42) (.lit 2))) (.lit 8))
 def c709 : Cut2 := L.cut 709 [] [] [(70, 24)] (RT ++ [(.r12, .var 67), (.r13, .var 42)]) WT (aliases := [(nxT, 4, 0)])
 
 /-- The registers while the siblings are dropped. -/
-def RD : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r14, .var 38), (.rdi, .var 54), (.rbx, .var 25), (.r15, .var 37)]
+def RD : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r9, .var 28), (.r14, .var 38), (.rdi, .var 54), (.rbx, .var 25), (.r15, .var 37)]
 def WD : List Write := [fw 136 (.var 68), fw 8 (.var 53)] ++ WL
-def c811 : Cut2 := L.cut 811 [] [] [] [(.rsp, .ptr 0 8), (.r14, .var 38), (.rdi, .var 54)] WD
+def c811 : Cut2 := L.cut 811 [] [] [] [(.rsp, .ptr 0 8), (.r9, .var 28), (.r14, .var 38), (.rdi, .var 54)] WD
 def c817 : Cut2 := L.cut 817 [] [(38, 16)] [] RD WD (aliases := [(.var 38, 4, 0)])
 /-- The search for the first two siblings. -/
 def c832 : Cut2 := L.cut 832 [] [] [] (RD ++ [(.rcx, .var 63), (.rdx, .var 61)]) WD
@@ -78,7 +80,7 @@ def c873 : Cut2 := L.cut 873 [] [(71, 8)] [(70, 16)] RE WD (aliases := [(pw (.va
 def c881 : Cut2 := L.cut 881 [] [(71, 8)] [(70, 16)] RE WD (aliases := [(pw (.var 38) (.var 61), 4, -8), (pw (.var 38) (.var 62), 5, 8)])
 
 /-- The registers while the numbers are halved: RAX is their count, RCX their end. -/
-def RH : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r14, .var 38), (.rbx, .var 25), (.r15, .var 37), (.rax, .var 61)]
+def RH : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.r9, .var 28), (.r14, .var 38), (.rbx, .var 25), (.r15, .var 37), (.rax, .var 61)]
 def WH : List Write := fw 8 (.var 53) :: WL
 def c898 : Cut2 := L.cut 898 [] [] [] (RH ++ [(.rcx, .var 62)]) WH
 def c918 : Cut2 := L.cut 918 [] [] [(70, 128)] (RH ++ [(.rcx, .var 62), (.rdx, .var 63), (.rdi, .var 64), (.rsi, .var 65), (.r8, .var 66)]) WH (aliases := [(pw (.var 38) (.var 66), 4, 0)])
@@ -87,8 +89,8 @@ def c954 : Cut2 := L.cut 954 [] [] [(65, 8)] (RH ++ [(.rcx, .var 62), (.rsi, .va
 /-- The level is done. -/
 def c676 : Cut2 := L.cut 676 [] [] [] RH WH
 
-/-- The cuts at which the walks of the levels stop. -/
-def cutsB : List Nat := [676, 683, 709, 721, 725, 737, 747, 761, 782, 793, 796, 798, 808, 811, 817, 832, 834, 845, 850, 860, 869, 873, 881, 898, 918, 944, 954, 960, 1019, 1043, 1277, 1279, 1313]
+/-- The cuts at which the walks of the levels stop, and the places that no run comes to: among them `1224`, `1227`, `1238` and `1243`, the panics of the searches. -/
+def cutsB : List Nat := [676, 683, 709, 721, 725, 737, 747, 761, 782, 793, 796, 798, 805, 808, 811, 817, 832, 834, 845, 850, 860, 869, 873, 881, 898, 918, 944, 954, 960, 1019, 1043, 1224, 1227, 1238, 1243, 1277, 1279, 1313]
 
 /-! ## The walks -/
 
@@ -109,6 +111,7 @@ sym_walk w793 := run code (jumpTable code) cutsB c793.i c793.S
 sym_walk w796 := run code (jumpTable code) cutsB c796.i c796.S
 sym_walk w798t := run code (jumpTable code) cutsB c798t.i c798t.S
 sym_walk w798l := run code (jumpTable code) cutsB c798l.i c798l.S
+sym_walk w805 := run code (jumpTable code) cutsB c805.i c805.S
 sym_walk w808 := run code (jumpTable code) cutsB c808.i c808.S
 sym_walk w709 := run code (jumpTable code) cutsB c709.i c709.S
 sym_walk w811 := run code (jumpTable code) cutsB c811.i c811.S

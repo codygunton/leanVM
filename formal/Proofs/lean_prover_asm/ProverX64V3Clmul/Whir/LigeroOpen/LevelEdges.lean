@@ -70,12 +70,12 @@ theorem e796t : edgeC 656 s796 c796 c798t w796.S1 = true := by decide +kernel
 theorem e796l : edgeC 656 s796 c796 c798l w796.S1 = true := by decide +kernel
 theorem e798t : edgeC 656 s808 c798t c709 w798t.S0 [(5, 0, 32)] = true := by decide +kernel
 theorem e798l : edgeC 656 s808 c798l c709 w798l.S0 [(5, 0, 32)] = true := by decide +kernel
-theorem g798t : callC 656 [] [] c798t c808 w798t.S1 [(5, 0, 32)] [(0, 104, 120)] m798 = true := by decide +kernel
-theorem g798l : callC 656 [] [] c798l c808 w798l.S1 [(5, 0, 32)] [(0, 104, 120)] m798 = true := by decide +kernel
-theorem r798t : w798t.S1.reg .rsp = some (.ptr 0 0) ∧ w798t.S1.reg .rdi = some (.ptr 0 104) := by decide +kernel
-theorem r798l : w798l.S1.reg .rsp = some (.ptr 0 0) ∧ w798l.S1.reg .rdi = some (.ptr 0 104) := by decide +kernel
-theorem w4t : ∀ S ∈ [w798t.S0, w798t.S1, w798l.S0, w798l.S1], ∀ j < 4, ∀ t < 8, findWrite 5 (8 * j + t) S.mem = some (.load 4 (8 * j) 8, t) := by decide +kernel
-theorem w41 : ∀ S ∈ [w798t.S1, w798l.S1], ∀ t < 8, findWrite 0 (104 + t) S.mem = some (.var 41, t) ∧ findWrite 0 (112 + t) S.mem = some (.var 40, t) := by decide +kernel
+theorem e798t' : edgeC 656 [] c798t c805 w798t.S0 [(5, 0, 32)] = true := by decide +kernel
+theorem e798l' : edgeC 656 [] c798l c805 w798l.S0 [(5, 0, 32)] = true := by decide +kernel
+theorem g805 : callC 656 [] [] c805 c808 w805.S0 [] [(0, 104, 120)] m798 = true := by decide +kernel
+theorem r805 : w805.S0.reg .rsp = some (.ptr 0 0) ∧ w805.S0.reg .rdi = some (.ptr 0 104) := by decide +kernel
+theorem w4t : ∀ S ∈ [w798t.S0, w798l.S0], ∀ j < 4, ∀ t < 8, findWrite 5 (8 * j + t) S.mem = some (.load 4 (8 * j) 8, t) := by decide +kernel
+theorem w41 : ∀ t < 8, findWrite 0 (104 + t) w805.S0.mem = none ∧ findWrite 0 (112 + t) w805.S0.mem = none := by decide +kernel
 theorem e808 : edgeC 656 s808 c808 c709 w808.S0 = true := by decide +kernel
 theorem e709 : edgeC 656 s709 c709 c721 w709.S0 [(4, 0, 24)] = true := by decide +kernel
 theorem m709 : ∀ t < 8, findWrite 4 (0 + t) w709.S0.mem = some (.lit 32, t) ∧ findWrite 4 (8 + t) w709.S0.mem = some (.var 67, t) ∧ findWrite 4 (16 + t) w709.S0.mem = some (.lit 32, t) := by decide +kernel
