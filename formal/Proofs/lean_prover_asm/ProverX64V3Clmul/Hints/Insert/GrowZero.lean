@@ -318,7 +318,8 @@ theorem edgeM (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {g : Nat �
           let ⟨_, hv, hne⟩ := s177_rdi; hne ((h.2 _ hv).symm.trans h0))
           (hnull (by
             have h := hcs.1
-            simpa only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] using h))),
+            simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h
+            exact h))),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have h29 : g 29 ≠ 0 := by

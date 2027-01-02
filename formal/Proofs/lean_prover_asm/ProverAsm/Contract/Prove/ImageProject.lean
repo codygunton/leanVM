@@ -140,40 +140,64 @@ theorem LinkOk.sinkVt_off (h : LinkOk proveImageAll) {q : BitVec 64} (hq : InRan
   · exact Fragment.not_apart (nw (sinkRo_fixed hr)) hs hin hq hk
   · exact Fragment.not_apart hs (nw (sinkRo_fixed hr)) hq hin hk
 
+/-- A region of `transform`'s tables is fixed and apart from a region that the sink's code only reads. -/
+theorem LinkOk.tables_key_tr (h : LinkOk proveImageAll) {r r' : BitVec 64 × Nat}
+    (hr : r ∈ ProverAsm.Statement.tableRegions transformTables)
+    (hr' : r' ∈ sinkRo) : r ∈ proveImageAll.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
+  have htab : ∀ {t}, t ∈ proveImageAll.tables → (addrOf t.1, t.2.length) ∈ proveImageAll.readOnly := fun ht =>
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
+  refine ⟨table_fixed (I := proveImageAll) (transform_mem ht), ?_⟩
+  obtain ⟨h1, -, h3⟩ := h.groups _ sinkGroup_mem
+  rcases List.mem_append.mp hr' with hr' | hr'
+  · obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
+    obtain ⟨t', ht', h0⟩ := List.mem_map.mp hr'
+    rw [← h0]
+    exact .inr (h4 t' ht' t ht (absorb_transform_bytes t' ht' t ht))
+  · rcases List.mem_cons.mp hr' with h0 | hr'
+    · rw [h0]
+      exact .inl (h3 t (List.mem_append_right _ ht) _ List.mem_cons_self)
+    · rw [List.mem_singleton.mp hr']
+      exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
+        (List.mem_append_left _ errno_mem))
+
+/-- `SCRATCH`'s `tls_index` is fixed and apart from a region that the sink's code only reads. -/
+theorem LinkOk.tables_key_tls (h : LinkOk proveImageAll) {r' : BitVec 64 × Nat} (hr' : r' ∈ sinkRo) :
+    (addrOf scratchTlsIndexLabel, 16) ∈ proveImageAll.fixed ∧
+      (Apart (addrOf scratchTlsIndexLabel) 16 r'.1 r'.2 ∨ Apart r'.1 r'.2 (addrOf scratchTlsIndexLabel) 16) := by
+  have hslot : claimOnceSlot ∈ proveImageAll.readOnly := List.mem_append_right _ (List.mem_append_left _
+    (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))
+  have htab : ∀ {t}, t ∈ proveImageAll.tables → (addrOf t.1, t.2.length) ∈ proveImageAll.readOnly := fun ht =>
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
+  refine ⟨tls_fixed (I := proveImageAll) scratch_mem, .inl ?_⟩
+  rcases List.mem_append.mp hr' with hr' | hr'
+  · obtain ⟨t, ht, h0⟩ := List.mem_map.mp hr'
+    rw [← h0]
+    exact h.tlsOff _ scratch_mem _ (htab (absorb_mem ht))
+  · rcases List.mem_cons.mp hr' with h0 | hr'
+    · rw [h0]
+      exact h.tlsOff _ scratch_mem _ hslot
+    · rw [List.mem_singleton.mp hr']
+      exact h.gotOff _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, scratch_mem, rfl⟩)) _
+        (List.mem_append_left _ errno_mem)
+
+/-- A region of `transform`'s tables or `SCRATCH`'s `tls_index` is fixed and apart from a region that the sink's code
+only reads. -/
+theorem LinkOk.tables_key (h : LinkOk proveImageAll) {r r' : BitVec 64 × Nat}
+    (hr : r ∈ ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)])
+    (hr' : r' ∈ sinkRo) : r ∈ proveImageAll.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
+  rcases List.mem_append.mp hr with hr | hr
+  · exact h.tables_key_tr hr hr'
+  · rw [List.mem_singleton.mp hr]
+    exact h.tables_key_tls hr'
+
 /-- **`transform`'s tables and `SCRATCH`'s `tls_index` share no byte with what the sink's code only reads.** -/
 theorem LinkOk.tables_off (h : LinkOk proveImageAll) {r : BitVec 64 × Nat}
     (hr : r ∈ ProverAsm.Statement.tableRegions transformTables ++ [(addrOf scratchTlsIndexLabel, 16)]) {q : BitVec 64}
     (hq : InRange r.1 r.2 q) : ¬ InRegions sinkRo q := fun ⟨r', hr', hin⟩ => by
   have nw : ∀ {r : BitVec 64 × Nat}, r ∈ proveImageAll.fixed → NoWrap r.1 r.2 := fun hr =>
     h.noWrap _ (List.mem_append_left _ hr)
-  have hslot : claimOnceSlot ∈ proveImageAll.readOnly := List.mem_append_right _ (List.mem_append_left _
-    (List.mem_map.mpr ⟨_, claim_mem, rfl⟩))
-  have htab : ∀ {t}, t ∈ proveImageAll.tables → (addrOf t.1, t.2.length) ∈ proveImageAll.readOnly := fun ht =>
-    List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, ht, rfl⟩))
-  have key : r ∈ proveImageAll.fixed ∧ (Apart r.1 r.2 r'.1 r'.2 ∨ Apart r'.1 r'.2 r.1 r.2) := by
-    rcases List.mem_append.mp hr with hr | hr
-    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-      refine ⟨table_fixed (I := proveImageAll) (transform_mem ht), ?_⟩
-      obtain ⟨h1, -, h3⟩ := h.groups _ sinkGroup_mem
-      rcases List.mem_append.mp hr' with hr' | hr'
-      · obtain ⟨-, -, h4⟩ := List.pairwise_append.mp h1
-        obtain ⟨t', ht', rfl⟩ := List.mem_map.mp hr'
-        exact .inr (h4 t' ht' t ht (absorb_transform_bytes t' ht' t ht))
-      · rcases List.mem_cons.mp hr' with rfl | hr'
-        · exact .inl (h3 t (List.mem_append_right _ ht) _ List.mem_cons_self)
-        · obtain rfl := List.mem_singleton.mp hr'
-          exact .inl (h.gotOff _ (List.mem_append_left _ (htab (transform_mem ht))) _
-            (List.mem_append_left _ errno_mem))
-    · obtain rfl := List.mem_singleton.mp hr
-      refine ⟨tls_fixed (I := proveImageAll) scratch_mem, .inl ?_⟩
-      rcases List.mem_append.mp hr' with hr' | hr'
-      · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr'
-        exact h.tlsOff _ scratch_mem _ (htab (absorb_mem ht))
-      · rcases List.mem_cons.mp hr' with rfl | hr'
-        · exact h.tlsOff _ scratch_mem _ hslot
-        · obtain rfl := List.mem_singleton.mp hr'
-          exact h.gotOff _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, scratch_mem, rfl⟩)) _
-            (List.mem_append_left _ errno_mem)
+  have key := h.tables_key hr hr'
   rcases key.2 with hk | hk
   · exact Fragment.not_apart (nw key.1) (nw (sinkRo_fixed hr')) hq hin hk
   · exact Fragment.not_apart (nw (sinkRo_fixed hr')) (nw key.1) hin hq hk

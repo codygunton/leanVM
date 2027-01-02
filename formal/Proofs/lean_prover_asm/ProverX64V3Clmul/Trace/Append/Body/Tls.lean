@@ -329,7 +329,7 @@ theorem append_tls (hcode : Placed code K0) (htls : TlsGetAddrSpec rt S C.tbk) (
     by rw [hrdi1]; exact hx.noWrap, .of_push h.frameFit.al hrsp1 hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', hpost, hlive, hrax2, hhole⟩, hdf2⟩ ↦ ?_
   have hsv := hpost.1
   -- A call that hands out nothing is an allocation that failed: what the resize keeps survives it.
-  have ha : Allocated rt S σ σ' d1 st2.data 0 0 (fun _ ↦ True) Host.refuses := ⟨hpost, .inl ⟨rfl, hlive⟩, hhole⟩
+  have ha : Allocated rt S σ σ' d1 st2.data 0 0 (fun _ ↦ True) := ⟨hpost, .inl ⟨rfl, hlive, trivial⟩, hhole⟩
   obtain ⟨hrs2, hkeep2, hfr2, -, -, -⟩ := hrs1.malloc hry hrsp1 ha
   have keepJ : ∀ q, ¬ σ.own q → (st.data.dmem.get? q).isSome → ¬ low C.F S q →
       st2.data.dmem.get? q = st.data.dmem.get? q := fun q ho hm hl ↦

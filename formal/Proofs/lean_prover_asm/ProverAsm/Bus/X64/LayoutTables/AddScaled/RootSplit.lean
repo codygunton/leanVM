@@ -250,7 +250,7 @@ theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 176, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h176 : g' 176 ≠ 0 := fun h0 => by have := (zero_test (.var 176) hcd.1).mpr h0; cases this
-  obtain ⟨-, h177, l, kup, r, hU, hK, h175⟩ := hA.p.resolve_left h176
+  obtain ⟨-, h177, l, kup, r, hU, hK, h175⟩ := hA.p.resolve_left fun h => h176 h.1
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st.data.dmem := hA.kept
   obtain ⟨σ, bl, hWM, -, hbl, -⟩ := up_worldM hU

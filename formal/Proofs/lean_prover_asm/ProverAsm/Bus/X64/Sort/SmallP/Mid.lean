@@ -46,7 +46,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} {m0 : MachineData}
 
 /-- A presort leaf's range in the scratch is outer memory. -/
-theorem rest_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {n3 n4 a3 b3 b4 : Nat}
+theorem rest_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {n3 n4 a3 b3 b4 : Nat}
     (hE3 : E.regions[3]? = some (sp m0, n3)) (hE4 : E.regions[4]? = some (el (sp m0) (hl xs), n4))
     (h3 : b3 ≤ 1152) (h4 : 24 * hl xs + b4 ≤ 1152) (g : Nat → BitVec 64) :
     ∀ a, InLim E [(3, a3, b3), (4, 0, b4)] a → Out S 40 m0 a ∨ Hs m0 24 xs.length g a := by
@@ -57,7 +57,7 @@ theorem rest_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} 
   · exact .inl (rest_sp hpre hSt hE4 h4 ⟨_, List.mem_singleton_self _, h⟩)
 
 /-- A presort leaf's writes, on the stack. -/
-theorem stack_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {n3 n4 a3 b3 b4 : Nat}
+theorem stack_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {n3 n4 a3 b3 b4 : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hE3 : E.regions[3]? = some (sp m0, n3))
     (hE4 : E.regions[4]? = some (el (sp m0) (hl xs), n4)) (h3 : b3 ≤ 1152) (h4 : 24 * hl xs + b4 ≤ 1152) :
     ∀ a, InLim E (frD ++ [(3, a3, b3), (4, 0, b4)]) a →
@@ -74,7 +74,7 @@ theorem stack_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env}
 
 /-- **A scratch byte a presort leaf keeps**: outside its ranges `[a3, b3)` of the scratch's first half and `[0, b4)` of
 its second. -/
-theorem keep_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {n3 n4 a3 b3 b4 : Nat}
+theorem keep_two (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {n3 n4 a3 b3 b4 : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hE3 : E.regions[3]? = some (sp m0, n3))
     (hE4 : E.regions[4]? = some (el (sp m0) (hl xs), n4)) (h4 : 24 * hl xs + b4 ≤ 1152) {j : Nat}
     (hj : j < 24 * hl xs) (hout : j < a3 ∨ b3 ≤ j) :

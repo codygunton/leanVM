@@ -61,7 +61,7 @@ def SpecStop [Host] (E : RunCfg) (entry : Int64) (P : MachineData → Prop) (Q :
 
 /-- **What a proof may take of the run `E`** (see the module's docstring). -/
 structure Ok [Host] (E : RunCfg) : Prop where
-  stop : ∀ st, AtAllocFailure st → AbortStop st → E.Stp st
+  stop : ∀ st, AtAllocFailure st → AbortStop st ∧ Host.refuses → E.Stp st
   run : ∀ s P, Eventually (step1Acc (E.Rd s.data.dmem) (E.Wr s.data.dmem) Host.exe) P s → Eventually E.tr P s
   own : ∀ d q, E.RB q → E.Rd d q
   ownW : ∀ d q, E.WB q → E.Wr d q
@@ -210,7 +210,7 @@ theorem RunCfg.Ok.withStp (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st,
   { h with stop := fun st h' _ ↦ hs st h' }
 
 /-- **A run with its stop set named**: any set that contains the failed allocations. -/
-theorem RunCfg.Ok.stopAt (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → AbortStop st → Stp st) :
+theorem RunCfg.Ok.stopAt (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → AbortStop st ∧ Host.refuses → Stp st) :
     ({ E with Stp := Stp } : RunCfg).Ok :=
   { h with stop := hs }
 

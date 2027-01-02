@@ -68,7 +68,7 @@ theorem liftL_call {m1 : MachineData} (ht : Sink.Tail m m1) :
     Absorb.LiftL S m1 (step1Acc (prefixRd S m) (scratchRet m S) Host.exe) := by
   have hsr : ∀ q, scratchRet m1 S q → scratchRet m S q := fun q hq ↦ by
     unfold scratchRet at hq ⊢; rwa [Sink.rspOf_tail ht] at hq
-  refine fun _ _ h ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) hsr h
+  refine fun _ _ h ↦ .step _ _ (Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) hsr h) fun _ hq ↦ .done _ hq
   rcases hq with hq | hq | hq
   · exact .inl (hsr q hq)
   · rw [ht.2.2.1] at hq; exact .inr (.inr (.inl hq))

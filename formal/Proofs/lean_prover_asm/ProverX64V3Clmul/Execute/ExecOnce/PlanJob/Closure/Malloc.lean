@@ -135,6 +135,10 @@ theorem go_hint1 (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) 
       exact gOf_lt (m := 40) (by decide) (by omega) _, rfl, hK⟩
   refine go_call (.malloc (hA.heap (CC.ok he) (show 0 < frameSize by decide) hbud hk1 hsp (by call_rule hC1.df)) hpc.1 (by omega) fun st2 bs' hb hres ↦ ?_)
   obtain ⟨g1, g2, g3⟩ := hgg st2.data
+  have hcause : reg st2.data .rax = 0#64 → Host.refuses := fun h0 ↦ by
+    rcases hres with ⟨-, -, hr'⟩ | ⟨hnew, -, -⟩
+    · exact hr'
+    · exact absurd h0 hnew.ne
   have fin : ∀ cs', bs' = cs' ++ cur → (∀ q, InWords cs' q → ¬ AllocRd (c.S + frameSize) c.R c.W c.m0 cur q) → BlocksIn st2.data.dmem cs' →
       (cs'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) → cs' = (if reg st2.data .rax = 0#64 then [] else idsBlk (reg st2.data .rax) (K + 1)) →
       GO rt tb stop c n bs' st2 := fun cs' e hoff hbl hpw hcs ↦ by
@@ -148,7 +152,7 @@ theorem go_hint1 (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) 
     refine ih _ _ st2 (hA.call (cur := cur) (CC.ok he) hm rfl ok_hint1 (hb.pc.trans hpc.2) hsp hb.rsp hb.regs hf (fun _ h ↦ h.elim) rfl hC.bg.base rfl
       (show ∀ r < 6, r ∈ mal.ro ↔ r ∈ baseRo by decide) hC2.bg.base (fun q hq ↦ by cases hq)
       (fun q hq ↦ align_ok he (base_at (B := mal) (more := []) rfl hC2.bg k _ (r := 0) (by decide) rfl) q hq)
-      ⟨hs, h, names, pr, p, ?_, (g1 _ (by decide)).trans h29, hN2, hrl, ⟨v, (congrArg (BitVec.setWidth 32) (g1 35 (by decide))).trans v1, v2⟩, ?_⟩)
+      ⟨hs, h, names, pr, p, ?_, (g1 _ (by decide)).trans h29, hN2, hrl, ⟨v, (congrArg (BitVec.setWidth 32) (g1 35 (by decide))).trans v1, v2⟩, ?_, ?_⟩)
     · rw [hcs] at hC2 ⊢
       show Cm c _ _ _ t hs (h.blocks ++ if gC σMal [(.rax, 39)] [] (hint1.envAt k g st.data) st2.data 39 = 0#64 then [] else
         idsBlk (gC σMal [(.rax, 39)] [] (hint1.envAt k g st.data) st2.data 39) (cap1 (gC σMal [(.rax, 39)] [] (hint1.envAt k g st.data) st2.data)))
@@ -157,6 +161,9 @@ theorem go_hint1 (he : c.Entry) (hbud : rt.budget ≤ c.S) (hp : Placed code k) 
     · unfold cap1
       rw [g3, toNat_of_ofNat rfl (by omega)]
       omega
+    · intro h0
+      rw [g2] at h0
+      exact hcause h0
   rcases hres with ⟨h0, rfl, hr'⟩ | ⟨hnew, -, rfl⟩
   · exact fin [] rfl (fun q ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil (ite_eq_left h0).symm
   · rw [hdi] at hnew
@@ -354,11 +361,11 @@ theorem at_store (he : c.Entry) (hA : c.x.At k cur A P g st) {S : SState} (hm : 
 theorem go_mal (he : c.Entry) (hp : Placed code k) (hstp : ∀ st, Runtime.AllocAbort st → stop st) {r n : Nat}
     (hA : c.x.At k cur mal (P_mal c t r cur) g st) (ih : ∀ g' st2, c.x.At k cur first (P_first c t r cur) g' st2 → GO rt tb stop c n cur st2) :
     GO rt tb stop c n cur st := by
-  obtain ⟨hs, h, names, pr, p, hC, h29, hN, hrl, hv, hcap⟩ := hA.at2.p
+  obtain ⟨hs, h, names, pr, p, hC, h29, hN, hrl, hv, hcap, hcz⟩ := hA.at2.p
   have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 39) (.var 39)) (.lit 0)).eval (mal.envAt k g st.data) = decide (g 39 = 0#64) := eval_isZero
-  refine .runs (hA.walk hp wMal ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (hstp _ (.of_raw hpc.1 (by
+  refine .runs (hA.walk hp wMal ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ .done _ (.inl (hstp _ (.of_raw hpc.1 (by
       rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 4) (by decide +kernel)]
-      exact (by decide : (4#64 : BitVec 64) ≠ 0))))),
+      exact (by decide : (4#64 : BitVec 64) ≠ 0)) (hcz (of_decide_eq_true (hz.symm.trans hc0.1)))))),
     fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (ih (gOf [] (mal.envAt k g st.data)) st' ?_)), trivial⟩)
   have h0 := of_decide_eq_false (hz.symm.trans hc.1)
   have hw := edgeOk2_within ok_mal

@@ -24,7 +24,7 @@ public section
 
 /-- **`ExecError::new` under the run `E`**, given `format_inner`'s contract with `S'` bytes of stack, with `S' + 144`. -/
 theorem execErrorNew_run [Host] {k : Nat} (hp : Placed code k) {E : RunCfg} (hE : E.Ok) {Stp : MachineState → Prop}
-    (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st → Stp st) {S' : Nat} (hb : E.rt.budget ≤ S')
+    (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → ProverAsm.Runtime.AbortStop st ∧ Host.refuses → Stp st) {S' : Nat} (hb : E.rt.budget ≤ S')
     (hfmt : ∀ σ, SiteFormatFn Stp E E.rt S' σ) (σ0 : RtState) (m0 : MachineData) (hpre : Pre E E.rt (S' + 144) σ0 m0) :
     Eventually E.tr (Done Stp E.rt (S' + 144) σ0 m0) ⟨m0, Kraken.label! execErrorNewLabel⟩ := by
   rw [show Kraken.label! execErrorNewLabel = Host.addrOf k from hp.label (j := 0) rfl]

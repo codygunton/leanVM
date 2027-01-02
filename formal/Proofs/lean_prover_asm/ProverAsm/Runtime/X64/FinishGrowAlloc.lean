@@ -60,10 +60,10 @@ end
 
 /-- **`finish_grow`'s return**, for the alignment `al`: the error `1` and the old block, the error's first word not `0` when the layout is valid; or `0`
 and a new block of `n = size · new_cap` bytes with `n + al ≤ 2 ^ 63`, aligned as `malloc`'s, which starts with the old block's bytes. -/
-def FgOut (size al : Nat) (m : MachineData) (cs' : List (BitVec 64 × Nat)) (m' : MachineData) : Prop :=
+def FgOut [Host] (size al : Nat) (m : MachineData) (cs' : List (BitVec 64 × Nat)) (m' : MachineData) : Prop :=
   let n := nbOf size m; let q := word m'.dmem (reg m .rdi + 8#64)
   m'.df = false ∧
-    ((word m'.dmem (reg m .rdi) = 1#64 ∧ cs' = old size m ∧ (n + al ≤ 2 ^ 63 → q ≠ 0)) ∨
+    ((word m'.dmem (reg m .rdi) = 1#64 ∧ cs' = old size m ∧ (n + al ≤ 2 ^ 63 → q ≠ 0 ∧ Host.refuses)) ∨
       (word m'.dmem (reg m .rdi) = 0#64 ∧ n + al ≤ 2 ^ 63 ∧ MallocAligned n q ∧ BlocksMapped m'.dmem [(q, n)] ∧
         BytesAt m'.dmem q (NativeRustcX64.bytesOf m.dmem (reg m .rdx) (min (size * (reg m .rsi).toNat) n)) ∧ cs' = [(q, n)]))
 
@@ -75,7 +75,7 @@ def MalQ (size : Nat) (m0 : MachineData) (_g : Nat → BitVec 64) (d : MachineDa
 def PostQ [Host] (size S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (cs' : List (BitVec 64 × Nat))
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63 ∧
-    ((g 20 = 0 ∧ cs' = old size m0) ∨
+    ((g 20 = 0 ∧ cs' = old size m0 ∧ Host.refuses) ∨
       (NewBlock S R W m0 [] d.dmem (g 20) (nbOf size m0) ∧ MallocAligned (nbOf size m0) (g 20) ∧
         BytesAt d.dmem (g 20) (NativeRustcX64.bytesOf m0.dmem (reg m0 .rdx) (min (size * (reg m0 .rsi).toNat) (nbOf size m0))) ∧
         cs' = [(g 20, nbOf size m0)]))
@@ -257,7 +257,7 @@ theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Writ
     (b := (reg m0 .rdx, size * (reg m0 .rsi).toNat)) (by rw [hcs]; exact List.mem_singleton_self _) hrdi1
     (by rw [hrsi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq ↦ ⟨trivial, ?_⟩⟩)
   rcases hq with ⟨h0, hq, rfl, hr'⟩ | ⟨hq, hnew, hal, hby, rfl⟩
-  · obtain ⟨g', hA'⟩ := ret_at h hS hA (entry_regions F ret m0) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks⟩⟩
+  · obtain ⟨g', hA'⟩ := ret_at h hS hA (entry_regions F ret m0) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks, hr'⟩⟩
     exact cont g' st2 _ hA'
   · have he : cs.erase (reg m0 .rdx, size * (reg m0 .rsi).toNat) = [] := by rw [hcs, List.erase_cons_head]
     rw [he] at hq hnew ⊢
@@ -295,7 +295,7 @@ theorem malloc_go {i r n : Nat} {regs : List (Reg64 × Sym)} {words : List Write
     (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (own_mapped hA.kept (.inr (.inr (.inl hq))) (stack_mapped h.stack hq)))
       (by call_rule hm.df.trans hdf)) hpc.1 (by rw [hrdi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq hres ↦ ⟨trivial, ?_⟩⟩)
   rcases hres with ⟨h0, rfl, hr'⟩ | ⟨hnew, hal, rfl⟩
-  · obtain ⟨g', hA'⟩ := ret_at h hS hA (mid_regions hA) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks⟩⟩
+  · obtain ⟨g', hA'⟩ := ret_at h hS hA (mid_regions hA) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks, hr'⟩⟩
     exact cont g' st2 _ hA'
   · rw [hrdi1] at hnew hal ⊢
     rw [hcs] at hnew ⊢
@@ -358,9 +358,9 @@ theorem post_ret (h : FgIn size S R W cs m0) (hF : F ≤ S) {regs : List (Reg64 
     rw [← hz]
     exact congrArg (!·) (cZero_spec (x := .var 20) rfl)
   refine ⟨hr cs', h1, h2, h3, hm.df.trans hdf, ?_⟩
-  rcases hcase with ⟨hg, hcs⟩ | ⟨hnew, hal, hby, hcs⟩
+  rcases hcase with ⟨hg, hcs, hcause⟩ | ⟨hnew, hal, hby, hcs⟩
   · obtain rfl : b = false := by rw [h20, hg]; rfl
-    refine .inl ⟨h0, hcs, fun _ hq ↦ ?_⟩
+    refine .inl ⟨h0, hcs, fun _ ↦ ⟨fun hq ↦ ?_, hcause⟩⟩
     rw [h8] at hq
     have h8' : g 8 = 0 := hq
     rw [show g 8 = reg m0 .r8 from hA.fixed.regs .r8] at h8'

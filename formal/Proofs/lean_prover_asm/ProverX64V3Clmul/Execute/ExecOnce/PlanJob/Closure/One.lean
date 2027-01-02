@@ -51,7 +51,7 @@ abbrev cap1 (g : Nat → BitVec 64) : Nat := (g 40).toNat + 1
 
 /-- After it. -/
 def P_mal (r : Nat) : List Region → (Nat → BitVec 64) → MachineData → Prop :=
-  P1 c t (fun g ↦ if g 39 = 0#64 then [] else idsBlk (g 39) (cap1 g)) (fun g p names pr ↦ More c t g 35 p names [] pr ∧ cap1 g < 2 ^ 34) r
+  P1 c t (fun g ↦ if g 39 = 0#64 then [] else idsBlk (g 39) (cap1 g)) (fun g p names pr ↦ More c t g 35 p names [] pr ∧ cap1 g < 2 ^ 34 ∧ (g 39 = 0#64 → Host.refuses)) r
 
 /-- At the first id. -/
 def P_first (r : Nat) : List Region → (Nat → BitVec 64) → MachineData → Prop :=

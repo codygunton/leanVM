@@ -140,7 +140,7 @@ structure Ok (S S' : Nat) : Prop where
 end
 
 /-- **What a claim reads** but the column's blocks of its tasks: the environment's words, the inputs, the padding lanes, the constants. -/
-def Rd [Kraken.Labels] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
+def Rd [Host] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
 
 /-- A claim's calls of the allocator. -/
 def calls (cl : Claim) : Nat := 4 * (min cl.stop e.written - cl.start)

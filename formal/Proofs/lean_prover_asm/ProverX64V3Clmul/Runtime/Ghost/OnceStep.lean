@@ -460,7 +460,7 @@ theorem AbortStop.of_eq {s st : MachineState} (hpc : st.pc = s.pc) (hr : reg st.
   exact h
 
 /-- **A claim's ghost run that uses the cell is its walk in the machine** (see the module's docstring). -/
-theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → AbortStop st → stop st) {Q : MachineState → Prop} {g : MachineState}
+theorem once_go (hO : O.Ok S R W m) (hst : ∀ st, AtAllocFailure st → AbortStop st ∧ Host.refuses → stop st) {Q : MachineState → Prop} {g : MachineState}
     (h : Eventually (OnceStep O F rt S tb R W m) Q g) : ∀ (bs : List (BitVec 64 × Nat)) (md : OnceMode) (st : MachineState), md.open? = none →
       OSim O F S tb R W m md g st bs → ∃ k, OnceGo O rt S tb (RdF R F) W m stop (OEnds S tb O F R W m Q) k bs md st := by
   have hE : ∀ bs st d', OEnds S tb O F R W m Q bs st → (∀ q, AllocRd S (RdF R F) W m bs q → d'.get? q = st.data.dmem.get? q) →

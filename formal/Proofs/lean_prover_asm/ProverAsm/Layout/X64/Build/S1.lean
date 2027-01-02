@@ -57,7 +57,7 @@ def PB (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d 
 handed out along the fragment. -/
 def PM (rt : Runtime) (S : Nat) (σs : RtState) (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB k it m0 g d ∧ ∃ σ, Along rt S σs it m0 σ d ∧
-    (g 22 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
+    ((g 22 = 0 ∧ Host.refuses) ∨ (g 22 ≠ 0 ∧ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d))
 
 /-- The facts at `cZ`: `PB`'s; `Along` at some `σ`; the buffer (ghost 22) the dangling `8` when `n = 0`, else a
 block of `8 n` bytes handed out along the fragment. -/
@@ -380,9 +380,9 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
           · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
             exact (hH.2.2 j hj).1.elim .inl fun h => .inr (h.resolve_right id)
           · exact absurd hb hn
-    · rcases hres with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
-      · exact .inl h0'
-      · refine .inr ?_
+    · rcases hres with ⟨h0', -, hcs⟩ | ⟨hne, hH, -, hl⟩
+      · exact .inl ⟨h0', hcs⟩
+      · refine .inr ⟨hne, ?_⟩
         rw [hrdi] at hH hl
         exact freshK_handed hRt.2.2.1 hrb hH (by rw [hl]; exact List.mem_cons_self)
           (Nat.mul_pos (by decide) hnp)
@@ -428,7 +428,7 @@ theorem cM_stepC (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
       show (g 22 == BitVec.ofNat 64 0) = true → _
       simp
-    exact (fail_leaf_raw (lf := ⟨[], wM.S0, _⟩) hp hA hrs hm r1 wM_fail rfl hpc).mono fun _ h => .inr ⟨h, h0⟩
+    exact (fail_leaf_raw (lf := ⟨[], wM.S0, _⟩) hp hA hrs hm r1 wM_fail rfl hpc (hbuf.resolve_right fun hh => hh.1 h0).2).mono fun _ h => .inr ⟨h, h0⟩
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wM_z_ok
   have hw : writesWithin wM.S1 [] = true := by
@@ -445,7 +445,7 @@ theorem cM_stepC (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp ce
     · exact ha.elim
   · rw [hg]
     refine ⟨⟨hm.df.trans hB.1, hB.2⟩, σ, hrb1, .inr ?_⟩
-    rcases hbuf with h0 | hf
+    rcases hbuf with ⟨h0, -⟩ | ⟨-, hf⟩
     · -- a null block took the branch to 7571
       exfalso
       revert hc
@@ -584,9 +584,9 @@ theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   · rw [hgC j (by omega)]; exact hB.2.2.2.2.1 j h1 h2
   · rw [hgC 26 (by decide), hgC 22 (by decide)]; exact hB.2.2.2.2.2
   · rw [hgC 22 (by decide), hgC 26 (by decide)]
-    rcases hbuf with h0 | hf
+    rcases hbuf with h0 | ⟨hne, hf⟩
     · exact .inl h0
-    · refine .inr (freshK_step hf (hlive ▸ hf.1) fun i hi => hpost.1.2 _ (fun hx => ?_) (hm.kept_ro hA.wf _ (hf.2.2.1 i hi)))
+    · refine .inr ⟨hne, freshK_step hf (hlive ▸ hf.1) fun i hi => hpost.1.2 _ (fun hx => ?_) (hm.kept_ro hA.wf _ (hf.2.2.1 i hi))⟩
       exact hx.elim (hrb1.rt.2.1.1 _ hf.1 i hi) id
 
 end

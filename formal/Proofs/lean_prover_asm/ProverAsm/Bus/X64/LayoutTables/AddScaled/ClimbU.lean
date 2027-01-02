@@ -80,7 +80,7 @@ theorem nodeAt_idx {d : DataMem} {h : Nat} {p : BitVec 64} {j : Nat} {n : Node}
   exact hn.2.2.1.2
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {hl : Nat} {p : Node} {i : Nat} {ctx : Path} {l r : Node} {kup : KV}
   {ws : List (BitVec 64 × Nat)} {g' : Nat → BitVec 64} {d : MachineData}
 

@@ -153,7 +153,7 @@ theorem length_nttEvals_one : (nttEvals 1).length = 1 := by simp [nttEvals, eval
 
 /-- The `call` slots of the vtables `vs`, the `i`-th's vtable at `base + 64 i`: each holds its function's address,
 whatever the labels make it. -/
-def vtEnts [Host] (base : Nat) (vs : List (Label × Label)) : List Ent :=
+def vtEnts [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) : List Ent :=
   (List.range vs.length).map fun i ↦
     (BitVec.ofNat 64 (base + 0x40 * i + vtableCall), 8, wordBytes (Kraken.label! (vs.getD i default).2).toUInt64)
 
@@ -161,12 +161,12 @@ def vtEnts [Host] (base : Nat) (vs : List (Label × Label)) : List Ent :=
 def vtLay (base n : Nat) : List (BitVec 64 × Nat) :=
   (List.range n).map fun i ↦ (BitVec.ofNat 64 (base + 0x40 * i + vtableCall), 8)
 
-theorem vtEnts_lay [Host] (base : Nat) (vs : List (Label × Label)) :
+theorem vtEnts_lay [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
     (vtEnts base vs).map (fun e ↦ (e.1, e.2.1)) = vtLay base vs.length := by
   simp only [vtEnts, vtLay, List.map_map]
   rfl
 
-theorem vtEnts_len [Host] (base : Nat) (vs : List (Label × Label)) :
+theorem vtEnts_len [Kraken.Labels] (base : Nat) (vs : List (Label × Label)) :
     ∀ e ∈ vtEnts base vs, e.2.2.length = e.2.1 := by
   intro e he
   obtain ⟨i, -, rfl⟩ := List.mem_map.1 he

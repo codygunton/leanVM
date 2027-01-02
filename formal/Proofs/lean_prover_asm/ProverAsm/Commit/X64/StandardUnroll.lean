@@ -175,7 +175,6 @@ theorem unroll_match (c : Env0 rt S σ0 dim m0) {q : Nat} (hq : q < 3) {d : Mach
       rfl (hT 0 (by decide)) (hkw 0 (by decide))) rfl (hT 1 (by decide)) (hkw 1 (by decide)))
     rfl (hT 2 (by decide)) (hkw 2 (by decide))) rfl (hT 3 (by decide)) (hkw 3 (by decide))
 
-omit [Host] in
 /-- **`b8 + q`'s stores**: `FillSt` kept, the words `16 q` to `16 q + 15` written. -/
 theorem unroll_mem (c : Env0 rt S σ0 dim m0) {q : Nat} (hdq : 16 * (q + 1) ≤ dim) {d d' : MachineData}
     {S' : SState} (hF : FillSt rt S σ0 dim m0 σ B d) (hfill : Filled d.dmem B (16 * q))
@@ -428,7 +427,7 @@ theorem fill_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st :
       (hpc3.trans (hp.label label_109_at)) (frame_match hc3.rsp _) fun s' hm' hpc' => ?_
     rw [stop1_exit] at hpc'
     have hF : F ∧ Host.refuses := by
-      rcases h.res with ⟨-, h', hr⟩ | ⟨h', -⟩
+      rcases h.res with ⟨-, h', -, hr⟩ | ⟨h', -⟩
       · exact ⟨h', hr⟩
       · exact absurd hB h'
     exact .done _ (.inr (stop_alloc hF.1 hpc'.1 (hm'.regs .rdi _ stop1_rdi) hF.2))

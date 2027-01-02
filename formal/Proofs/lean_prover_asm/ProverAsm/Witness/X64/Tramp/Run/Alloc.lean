@@ -231,7 +231,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     intro h0; rw [h0] at h; exact absurd h (by decide)
   obtain ⟨rfl, hheld⟩ : bs = [(g 32, blockBytes)] ∧ Held x bs st.data.dmem := by
     rcases hrt with h0 | ⟨-, h⟩
-    · exact absurd h0 h32
+    · exact absurd h0.1 h32
     · exact h
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_88.2.1
   have hWs : ∀ a, InLim env [(4, 0, 1320)] a → scratchRet x.m0 x.S a := fun a h ↦ hx.limFrame rfl f20 h
@@ -283,7 +283,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   obtain ⟨rfl, hheld, hz⟩ : bs = blks g ∧ Held x bs st.data.dmem ∧ BytesAt st.data.dmem (g 38)
       (List.replicate blockBytes 0) := by
     rcases hrt with h0 | ⟨-, h⟩
-    · exact absurd h0 h38
+    · exact absurd h0.1 h38
     · exact h
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_94.2.1
   have hWs : ∀ a, InLim (c94.envAt k g st.data) [(4, 0, 1320)] a → scratchRet x.m0 x.S a :=

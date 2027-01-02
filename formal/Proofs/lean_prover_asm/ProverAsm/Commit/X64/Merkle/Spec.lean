@@ -120,7 +120,7 @@ theorem new_specAt [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! n
 assertion that the arguments do not meet, from the allocator's contracts alone. -/
 theorem new_keccak [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Srt nl rw dw lw : Nat} {σ0 : RtState} {m0 : MachineData}
     (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) (hmal : MallocSpec rt Srt) (hcal : CallocSpec rt Srt) (hz : 0 < zbOf dw lw) :
-    Eventually (step1 Host.exe) (fun st => KeccakAt k st ∨ FailStop st ∨ (AtStop st ∧ ¬ NewArgs nl rw dw lw)) ⟨m0, Host.addrOf k⟩ :=
+    Eventually (_root_.step1 Host.exe) (fun st => KeccakAt k st ∨ FailStop st ∨ (AtStop st ∧ ¬ NewArgs nl rw dw lw)) ⟨m0, Host.addrOf k⟩ :=
   (step0_cA (R := fun _ => rt) (F := True ∧ Host.refuses) (G := fun _ _ => True ∧ Host.refuses) (Stp := fun _ => False) hp hpre hS (Rooms.const hmal hcal).cause.via
     (entry_at (k := k) hpre hS).toRel).bind fun st' h =>
     have stop : ∀ {s}, AtStop s ∧ NewStop (True ∧ Host.refuses) nl rw dw lw s → KeccakAt k s ∨ FailStop s ∨ (AtStop s ∧ ¬ NewArgs nl rw dw lw) :=

@@ -63,7 +63,7 @@ theorem outR_ra (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A : Cut2} {P : (N
   omega
 
 /-- The left half sorted, kept by a leaf that writes the scratch's right half. -/
-theorem keepL (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Host] {E : Env} {t n lo : Nat}
+theorem keepL (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {t n lo : Nat}
     (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48)) (hr : E.regions[2]? = some (el (sp m0) t, n))
     (hlo : 24 * hl xs ≤ 24 * t + lo) (hhi : 24 * t + (lo + 24) ≤ 1152) {d d' : DataMem}
     (hso : SameOutside d d' (InLim E (frD ++ [(2, lo, lo + 24)]))) {SL : List T} (hSL : SL.Perm (srcL xs))

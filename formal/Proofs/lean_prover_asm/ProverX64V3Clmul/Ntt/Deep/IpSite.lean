@@ -282,7 +282,7 @@ def At3 [Host] (k ka kf : Nat) (D : Disp) (x : IpArgs) (c : Claim) (m0 : Machine
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   ∃ line len, (tk = lineTok line ∧ Ready k x m0 i (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf x m0 i (cellOf D c) line len sv nc st ∧ Grows x m0 (cellOf D c) len st.data.dmem ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 

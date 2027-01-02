@@ -40,7 +40,7 @@ def P_grow (r : Nat) : List Region → (Nat → BitVec 64) → MachineData → P
 
 /-- After it: the ids in the new block at ghost 47, or none. -/
 def P_grown (r : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG c g ∧ (g 47 = 0#64 ∨ ∃ hs h names pr p ids, Cm c cur g d t hs (h.blocks ++ idsBlk (g 47) (g 44).toNat) ∧ g 29 = c.e.slots ∧
+  BaseG c g ∧ (g 47 = 0#64 → Host.refuses) ∧ (g 47 = 0#64 ∨ ∃ hs h names pr p ids, Cm c cur g d t hs (h.blocks ++ idsBlk (g 47) (g 44).toNat) ∧ g 29 = c.e.slots ∧
     NumS c d.dmem 200 h names pr p ∧ (p.rem c.ls).length = r ∧ IdsAt d.dmem (g 47) (g 44).toNat ids ∧ g 45 = BitVec.ofNat 64 ids.length ∧
     ids.length < (g 44).toNat ∧ More c t g 35 p names ids pr)
 

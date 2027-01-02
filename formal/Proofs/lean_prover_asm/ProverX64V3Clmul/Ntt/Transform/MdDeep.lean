@@ -65,7 +65,7 @@ theorem Call.DeepEnv.caps {c : Call} {d : DataMem} (h : c.DeepEnv d) :
     h.data, h.logTask, fun _ hx => Option.some.inj hx ▸ ⟨h.planVt, h.dataVt⟩⟩
 
 /-- **The deep pass's dispatch, or none**: at 1160 with every layer done, or at 1021 with the job in the frame. -/
-def Call.MidEnd [Host] (c : Call) (k : Nat) (it : BitVec 64) (s : MachineState) : Prop :=
+def Call.MidEnd (c : Call) (k : Nat) (it : BitVec 64) (s : MachineState) : Prop :=
   c.AtM k it c1160m c.NoDeep s ∨ (c.AtM k it c1021 c.Deep s ∧ c.DeepEnv s.data.dmem)
 
 end

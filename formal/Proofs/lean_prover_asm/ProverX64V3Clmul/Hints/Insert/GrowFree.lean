@@ -43,7 +43,7 @@ abbrev bF (hc : IndexHdr) (t : Index) (g : Nat → BitVec 64) : List Region :=
 
 /-- At `86`, after the old tags' `free`: the new slots zero, the new tags zero, the slots' header
 new; the old slots in ghost `34`, their capacity in ghost `37`. -/
-structure FI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure FI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   n : g 21 = BitVec.ofNat 64 t.slots.size
   n58 : t.slots.size < 2 ^ 58
@@ -55,7 +55,7 @@ structure FI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : Index
   hdr : VecHdrAt d.dmem (aOf m0) ⟨BitVec.ofNat 64 (2 * t.slots.size), g 29⟩ (2 * t.slots.size)
 
 /-- **The re-insertion after `i` old slots**: `Index.regrow t i` at the `Index`, in the new blocks. -/
-structure RI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure RI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (i : Nat) : Prop where
   n : g 21 = BitVec.ofNat 64 t.slots.size
   n58 : t.slots.size < 2 ^ 58

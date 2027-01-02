@@ -122,7 +122,6 @@ public section
 variable [Host] {k : Nat} {rt : Runtime} {X : RX}
 
 section
-variable [Kraken.Labels]
 
 /-- The frame's geometry: `176 ≤ S`, the frame's base `176` below RSP, mapped, not wrapping. -/
 theorem RX.Pre.geo (h : X.Pre rt) (hS : 176 ≤ X.S) :

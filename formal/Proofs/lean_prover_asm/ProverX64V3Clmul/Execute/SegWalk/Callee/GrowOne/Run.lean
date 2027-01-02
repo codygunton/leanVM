@@ -40,7 +40,7 @@ theorem growOne_L (hE : E.Ok) {code : List Directive} {sym : Label} {size align 
     (by omega) hsz hsz64 hdvd h0 σ h m hpre hin.stk hin.hdr hin.thaw
     fun st h hr ↦ hin.fit.elim (fun hA ↦ hA st ⟨_, by simp [ProverAsm.Statement.allocFailureEntries], h⟩) fun hf ↦
       have a := ProverX64V3Clmul.Runtime.AllocAbort.of_raw h (hr hf).1 (hr hf).2
-      hE.stop st a.1 a.2.1
+      hE.stop st a.1 a.2
 
 /-- `grow_one` of the pending counts' `Vec<(u8, u32)>`. -/
 theorem pendGrow_L (hE : E.Ok) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecGrowOne4.code k)

@@ -90,7 +90,7 @@ theorem blk_heapish [Host] {σ' : RtState} {q : BitVec 64 × Nat} {d : MachineDa
 /-! ## The arguments' windows -/
 
 section
-variable [Kraken.Labels] (he : Entry c)
+variable [Host] (he : Entry c)
 include he
 
 theorem args_noWrap : c.ha.ptr.toNat + argBytes * c.nArgs ≤ 2 ^ 64 := he.argsArea.2.1

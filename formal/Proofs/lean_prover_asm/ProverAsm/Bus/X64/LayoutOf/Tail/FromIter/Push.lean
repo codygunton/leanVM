@@ -208,7 +208,7 @@ theorem grow (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.rt Sr
   have ck := k467
   rw [Bool.and_eq_true] at ck
   obtain ⟨⟨hRg, ⟨h39, h42, h44⟩, ⟨h40, hc⟩, hw⟩, hQ⟩ := AtO.fact hB
-  refine Eventually.bind (p := fun st2 ↦ (∃ g', AtF z k c473 (fun _ ↦ (q, 32 * cap) :: rest) (fun g _ ↦ g 64 = 0) g'
+  refine Eventually.bind (p := fun st2 ↦ (∃ g', AtF z k c473 (fun _ ↦ (q, 32 * cap) :: rest) (fun g _ ↦ g 64 = 0 ∧ Host.refuses) g'
       st2) ∨ ∃ p g', AtF z k c473 (fun _ ↦ (p, 32 * (2 * cap)) :: rest) (fun g d ↦ ((R g ∧ ((g 42).toNat = cs.length ∧
         (g 44).toNat = 2 * cap) ∧ Rm D T rem g ∧ Cw t g) ∧ g 64 = p ∧ p ≠ 0 ∧ Al8 p) ∧
           (ArrAt CoordE 32 d p cs [] ∧ Qr d)) g' st2) ?_ fun st2 h ↦ ?_
@@ -233,13 +233,13 @@ theorem grow (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.rt Sr
     · exact hd.move coordE_movable (fun i hi ↦ hs i (by omega)) fun _ h ↦ (inRegions_nil h).elim
   clear hB hQ
   rcases h with ⟨g2, hC⟩ | ⟨p, g2, hC⟩
-  · refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w473 ⟨rfl, trivial, trivial⟩
-      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g473⟩))), fun st1 ⟨_, hcd, _⟩ ↦ ?_,
-        trivial⟩
-    have h0 : g2 64 = 0 := by
+  · have hz : g2 64 = 0 ∧ Host.refuses := by
       obtain ⟨-, ρ, H⟩ := hC.p
       exact H.box _ fun _ _ _ ↦ rfl
-    exact Bool.noConfusion ((null_test (.var 64) hcd.1).mp h0)
+    refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w473 ⟨rfl, trivial, trivial⟩
+      ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g473⟩) hz.2)), fun st1 ⟨_, hcd, _⟩ ↦ ?_,
+        trivial⟩
+    exact Bool.noConfusion ((null_test (.var 64) hcd.1).mp hz.1)
   · have rp : Rd z k T D ((p, 32 * (2 * cap)) :: rest) (Bq p cs Qr) := r.buf (by omega) (by omega)
     obtain ⟨⟨⟨hRg, ⟨h42, h44⟩, ⟨h40, hc⟩, hw⟩, h64, hp0, hal⟩, -⟩ := AtO.fact hC
     refine At2.walk r.hp hC (cuts := cuts) (jt := jumpTable code) w473 ⟨rfl, trivial, trivial⟩
