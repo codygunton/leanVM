@@ -28,7 +28,7 @@ namespace ProverX64V3Clmul.DispKit
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.X64.PoolInit
 open ProverAsm.Statement (allocFailureEntries)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 
 @[expose] public section
 
@@ -93,7 +93,7 @@ theorem site_off (hs : LabelsAlone stopLabels) (hp : LoopPlaced k) {j : Nat} (hj
 /-- **An end of the setup that is at a stop entry is a failed allocation, or the C library's `abort`.** `hs`: no other label is at the address of a stop entry. `hid`, `hW`: the function that std calls for used up thread ids is at no stop entry, and an end of a new thread's
 start is at none but `abort` (`StartRefused`). -/
 theorem KnownEnd.stop (hs : LabelsAlone stopLabels) (hp : LoopPlaced k) (hid : ∀ l ∈ stopEntries, Kraken.label! idExhaustedLabel ≠ Kraken.label! l) (hW : ∀ st, W st → AtStop st → LibAbort st)
-    (h : KnownEnd k W s0 st) (hst : AtStop st) : AllocAbort st ∨ LibAbort st := by
+    (h : KnownEnd k W s0 st) (hst : AtStop st) : MemoryAbort st := by
   obtain ⟨l, hl, e⟩ := hst
   rcases h with h | h | h | h | h | ⟨_, -, -, -, h⟩
   · exact .inl h

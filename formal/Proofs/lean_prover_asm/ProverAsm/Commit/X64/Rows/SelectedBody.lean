@@ -73,7 +73,7 @@ theorem selected_kept (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp cell :
     (hmore : RowsMore S σ T pool wp sc N n ps m)
     (ht : UsizeAt m.dmem (reg m .rdx) 0 ∨ UsizeAt m.dmem (reg m .rdx) 1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      RowsPost rt S σ T pool wp cell sc N start n lane ps m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st)
+      RowsPost rt S σ T pool wp cell sc N start n lane ps m st.data) ∨ ProverX64V3Clmul.Runtime.MemoryAbort st)
       ⟨m, Kraken.label! rowsLabel⟩ := by
   have hB := hR.withBudget
   obtain ⟨-, -, hcpy, hmv, hset, -, hmal, hcal, hre, -, hfree, -⟩ := hB.1

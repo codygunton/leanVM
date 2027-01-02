@@ -186,6 +186,9 @@ end
 
 public section
 
+/-- **`prove_balance` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem balance_dtors : dtorsOf balanceCode 0 balanceCode.length = [] := by decide +kernel
+
 /-- **Other claims do not fit**: the memory at a `Vec` of claims holds one list of columns, points and values. -/
 theorem claims_unique {own own' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {cs cs' : List LeanVM.Protocol.Verifier.ColumnClaim} (h : ClaimsHeld own d p cs) (h' : ClaimsHeld own' d p cs') : cs = cs' := by
   obtain ⟨b, hv, -, hc⟩ := h

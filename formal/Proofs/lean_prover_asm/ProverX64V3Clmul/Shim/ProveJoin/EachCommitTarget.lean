@@ -33,7 +33,7 @@ section
 variable [H : Host] {N : Nat → Prop} [DecidablePred N]
 
 /-- **A stop of a stage without dispatches at the masked host is one at the first host**: the calls are the same, and an end of a callee is an end of the same callee there. -/
-theorem stageStop_unmask {G' G : Stage} (libs : ∀ c ∈ G'.libs, c ∈ G.libs ∧ c.why = fun _ _ ↦ True) (subs : ∀ d ∈ G'.subs, ∃ d2 ∈ G.subs, d2.entry = d.entry ∧ ∀ c st, d.Ends c st → d2.Ends c st) (disps : G'.disps = []) {s0 st : MachineState}
+theorem stageStop_unmask {G' G : Stage} (libs : ∀ c ∈ G'.libs, c ∈ G.libs ∧ c.why = fun _ _ ↦ True) (subs : ∀ d ∈ G'.subs, ∃ d2 ∈ G.subs, d2.entry = d.entry ∧ ∀ c st, d.Ends c st → d2.Ends c st) (disps : G'.disps = []) (dtors : G'.dtors = []) {s0 st : MachineState}
     (h : @StageStop (H.mask N) G' s0 st) : StageStop G s0 st := by
   cases h with
   | lib mem at_ answered =>
@@ -44,6 +44,7 @@ theorem stageStop_unmask {G' G : Stage} (libs : ∀ c ∈ G'.libs, c ∈ G.libs 
     rw [mask_inst] at entry
     exact .sub h1 (reaches_unmask call) (h2 ▸ entry) (h3 _ _ ends)
   | claim mem => exact absurd mem (disps ▸ List.not_mem_nil)
+  | record mem => exact absurd mem (dtors ▸ List.not_mem_nil)
 
 theorem claimNull_unmask {calls : List LibSite} {st : MachineState} (h : @ClaimNull (H.mask N) calls st) : ClaimNull calls st :=
   let ⟨s, h1, r, h2, h3, h4, h5⟩ := h
@@ -60,12 +61,12 @@ private theorem allocStage_mask {k : Nat} {calls : List (Label × Nat)} : @alloc
 /-- A stop of a stage of allocations. -/
 private theorem allocStop_unmask {k : Nat} {calls : List (Label × Nat)} {s0 st : MachineState} (h : @StageStop (H.mask N) (@allocStage (H.mask N) k calls) s0 st) : StageStop (allocStage k calls) s0 st := by
   rw [allocStage_mask] at h
-  exact stageStop_unmask (fun c hc ↦ ⟨hc, by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; rfl⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  exact stageStop_unmask (fun c hc ↦ ⟨hc, by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; rfl⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
 
 private theorem transcriptStop_unmask {kh : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@transcriptStage (H.mask N) kh) s0 st) : StageStop (transcriptStage kh) s0 st :=
   stageStop_unmask (fun _ h ↦ absurd h List.not_mem_nil) (fun d hd ↦ by
     obtain rfl := List.mem_singleton.1 hd
-    exact ⟨_, List.mem_singleton_self _, rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl h
+    exact ⟨_, List.mem_singleton_self _, rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl rfl h
 
 private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@commitStage (H.mask N) (@transformCalls (H.mask N) kg kc) cd kn ks kf) s0 st) :
     StageStop (commitStage (transformCalls kg kc) cd kn ks kf) s0 st := by
@@ -74,7 +75,7 @@ private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineStat
     simp only [mask_addrOf]
     rw [mask_inst]
   rw [e] at h
-  refine stageStop_unmask (fun c hc ↦ ?_) (fun d hd ↦ ?_) rfl h
+  refine stageStop_unmask (fun c hc ↦ ?_) (fun d hd ↦ ?_) rfl rfl h
   · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc
     refine ⟨List.mem_map.2 ⟨d, hd, ?_⟩, rfl⟩
     simp only [mask_addrOf]
@@ -92,7 +93,7 @@ private theorem failStop_unmask {km ke kp kf : Nat} {s0 st : MachineState} (h : 
     unfold evalParCalls ProverX64V3Clmul.Mle.EvalPar.evalCalls ProverX64V3Clmul.Mle.parCalls ProverX64V3Clmul.Mle.mleCalls ProverX64V3Clmul.Mle.packedCalls ProverX64V3Clmul.Mle.fillCalls
     simp only [mask_addrOf]
   rw [e] at h
-  refine stageStop_unmask (fun c hc ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  refine stageStop_unmask (fun c hc ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc
   refine ⟨List.mem_map.2 ⟨d, hd, ?_⟩, rfl⟩
   rw [mask_inst]
@@ -106,7 +107,7 @@ private theorem oodStop_unmask {kh kv km ke kp kf : Nat} {s0 st : MachineState}
     · exact ⟨_, List.mem_cons_self, rfl, fun _ _ h ↦ transcriptStop_unmask h⟩
     · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, fun _ _ h ↦ allocStop_unmask h⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl, fun _ _ h ↦ failStop_unmask h⟩
-    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl h
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl rfl h
 
 /-- **Code that is placed at the masked host at all is there where it is at the first host**, if it begins with a label and has no data. -/
 private theorem placed_back {F : List Directive} {k : Nat} (h0 : ∃ l, F[0]? = some (.label l)) (hF : noData F = true) (h : Placed F k) (h' : ∃ k', @Placed (H.mask N) F k') : @Placed (H.mask N) F k := by

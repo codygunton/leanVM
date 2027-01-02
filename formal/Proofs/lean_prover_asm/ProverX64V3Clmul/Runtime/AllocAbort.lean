@@ -21,6 +21,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 /-- **An allocation failure's entry that is an `AbortStop`.** -/
 def AllocAbort [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st
 
+/-- **The process ends for want of memory**: a refused allocation is at its handler (`AllocAbort`), or the C library, with no memory for the record of a destructor, has ended the process (`LibAbort`). A function that
+dispatches a job whose claims register the destructor of a thread-local has these ends, and so has each function that calls it. -/
+abbrev MemoryAbort [Kraken.Labels] (st : MachineState) : Prop := AllocAbort st ∨ LibAbort st
+
 /-- **A contract whose run returns or reaches `AllocAbort`**: from `entry`, in any state `m` satisfying `P`, the machine inevitably returns as in `Spec`
 or reaches `AllocAbort`. -/
 def SpecOrAbort [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
@@ -47,6 +51,10 @@ theorem AllocAbort.atStop [Kraken.Labels] {st : MachineState} (h : AllocAbort st
   refine ⟨l, ?_, h⟩
   simp only [allocFailureEntries, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl <;> simp [stopEntries]
+
+/-- **An end for want of memory is a stop entry.** -/
+theorem MemoryAbort.atStop [Kraken.Labels] {st : MachineState} (h : MemoryAbort st) : AtStop st :=
+  h.elim AllocAbort.atStop fun h ↦ ⟨"abort", List.mem_cons_self, h⟩
 
 theorem SpecOrAbort.orAlloc [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : SpecOrAbort entry P Q) :
     Shim.SpecOrAlloc entry P Q := fun m hm ↦ (h m hm).mono fun _ h ↦ h.imp_right (·.1)
